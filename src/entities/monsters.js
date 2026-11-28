@@ -3,6 +3,7 @@ import { wormSand } from './sandwormAI.js';
 import { CROC_ZONE } from './oasiscrocAI.js';
 import { WOLF_SCALE, ALPHA_SCALE, WOLF_PACKS, WOLF_PACK_SIZE } from './wolfAI.js';
 import { NORTH_FOREST_KINDS } from '../world/northForest.js';
+import { REGIONS, landsNear, nextRegionType, inLands, REGION_MIN_FROM_PLAYER, REGION_NPC_CLEAR, REGION_CULL } from './regionMobs.js';
 import { OASIS } from '../world/desert.js';
 import { buildSlime, buildBoar, buildWraith, buildBudgeDragon, buildFowl } from './creatures.js';
 import { buildDarksycleDragon } from './darksycle.js';
@@ -2094,7 +2095,8 @@ export class Spawner {
     this.fillDesert();
     this.fillOasis();
     this.fillWolves();
-    const alive = g.monsters.filter((m) => !m.dead && m.type !== 'chicken' && m.type !== 'orcscout' && m.type !== 'snowyeti' && m.type !== 'volcanum' && !KNIGHT_TYPES.has(m.type) && !FAMILY_BY_TYPE.has(m.type)).length;
+    this.fillRegions();
+    const alive = g.monsters.filter((m) => !m.dead && !m.region && m.type !== 'chicken' && m.type !== 'orcscout' && m.type !== 'snowyeti' && m.type !== 'volcanum' && !KNIGHT_TYPES.has(m.type) && !FAMILY_BY_TYPE.has(m.type)).length;
     if (alive >= this.max) return;
     const spot = this.pickSpot();
     if (!spot) return;
@@ -2103,7 +2105,7 @@ export class Spawner {
     if (spot.nearGate) type = r < 0.35 ? 'voidslime' : r < 0.7 ? 'wraith' : 'slime';
     else type = r < 0.45 ? 'slime' : r < 0.85 ? 'boar' : 'voidslime';
     if (g.sky.night > 0.6 && r > 0.6) type = 'wraith';
-    const drakes = g.monsters.filter((m) => !m.dead && m.type === 'budgedragon').length;
+    const drakes = g.monsters.filter((m) => !m.dead && !m.region && m.type === 'budgedragon').length;
     if (!spot.nearGate && drakes < 2 && this.rng.next() < 0.3) type = 'budgedragon';
     this.spawn(type, spot.x, spot.z);
     if (spot.nearGate) g.audio.portal();
@@ -2147,7 +2149,7 @@ export class Spawner {
     const peak = this.game.world.yetiPeak;
     if (!peak) return;
     const g = this.game;
-    const n = g.monsters.filter((m) => !m.dead && m.type === 'snowyeti').length;
+    const n = g.monsters.filter((m) => !m.dead && !m.region && m.type === 'snowyeti').length;
     if (n >= 4) return;
     this.yetiT = (this.yetiT || 0) + 1;
     if (this.yetiT < 14) return;
@@ -2300,7 +2302,7 @@ export class Spawner {
     this.jungleT = (this.jungleT || 0) + 1;
     if (this.jungleT < 4) return;
     for (const [type, quota] of Object.entries(JUNGLE_QUOTA)) {
-      const n = g.monsters.filter((m) => !m.dead && m.type === type).length;
+      const n = g.monsters.filter((m) => !m.dead && !m.region && m.type === type).length;
       if (n >= quota) continue;
       const at = this.jungleSpot(type);
       if (!at) continue;
@@ -2468,6 +2470,62 @@ export class Spawner {
     if (!at) return;
     this.wolfT = 0;
     this.spawnPack(at, false);
+  }
+
+  /** A roaming spot in one of the region's lands near the hunter: standable, dry, clear, away from villagers. */
+  regionSpot(lands, type) {
+    const g = this.game;
+    const w = g.world;
+    const P = g.player.pos;
+    const npcs = g.ambient?.npcs || [];
+    for (let n = 0; n < 30; n++) {
+      const land = lands[this.rng.int(0, lands.length - 1)];
+      const x = land.x0 + this.rng.range(14, 130);
+      const z = land.z0 + this.rng.range(14, 130);
+      if (!this.standable(x, z)) continue;
+      if (typeof w.isWater === 'function' && w.isWater(x, z)) continue;
+      const hh = w.heightAt(x, z);
+      if (hh < 0.9 || hh > (type === 'snowyeti' ? STAND_MAX_H : 7)) continue;
+      if (typeof w.free === 'function' && !w.free(x, z, 1.5)) continue;
+      if (Math.hypot(x - P.x, z - P.z) < REGION_MIN_FROM_PLAYER) continue;
+      if (npcs.some((v) => Math.hypot(v.x - x, v.z - z) < REGION_NPC_CLEAR)) continue;
+      return { x, z };
+    }
+    return null;
+  }
+
+  /** Fills the regions the hunter is near, one monster per region every couple of ticks, up to each quota. */
+  fillRegions() {
+    const g = this.game;
+    if (g.world?.realm && g.world.realm !== 'over') return;
+    const lands = g.world?.lands || [];
+    const P = g.player.pos;
+    this.regionT = this.regionT || {};
+    // Clear what every hunter in the world has left far behind, unless it is chasing someone.
+    const hunters = [P, ...[...(g.remotes?.values?.() || [])].filter((r) => r && Number.isFinite(r.x))];
+    for (const m of g.monsters) {
+      if (!m.region || m.dead || m.remove) continue;
+      if (m.state !== 'idle' && m.state !== 'wander') continue;
+      if (hunters.every((h) => Math.hypot(m.x - h.x, m.z - h.z) > REGION_CULL)) m.remove = true;
+    }
+    for (const region of REGIONS) {
+      const near = landsNear(lands, region, P);
+      if (!near.length) continue;
+      // Quotas count only this region's monsters in the lands round the hunter.
+      const local = g.monsters.filter((m) => m.region === region.id && !m.remove && inLands(near, m.x, m.z));
+      const type = nextRegionType(region, local);
+      if (!type) {
+        this.regionT[region.id] = 0;
+        continue;
+      }
+      this.regionT[region.id] = (this.regionT[region.id] || 0) + 1;
+      if (this.regionT[region.id] < 2) continue;
+      const at = this.regionSpot(near, type);
+      if (!at) continue;
+      this.regionT[region.id] = 0;
+      const m = this.spawn(type, at.x, at.z, false);
+      m.region = region.id;
+    }
   }
 
   fillOrcs() {

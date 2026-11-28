@@ -203,3 +203,11 @@
 ### 2026-11-28T18:55Z — Harness: real-loop pack showed 0 damage in 10 s (not a game defect)
 - Observation: in the browser at about 2.4 fps (swiftshader), 10 s of wall time is only a few seconds of game time; the pack was still howling and circling.
 - Rerun for 30 s: lunges landed (a 5-damage bite; the next one blocked by invulnerability frames, as designed).
+
+### 2026-11-28T19:40Z — Regional roamers: Seawind stayed empty (iteration 1)
+- Task: populate empty regions with existing monsters (loop task 3).
+- Attempt: one quota per region, counted across the whole region.
+- Exact error (browser audit): at Seawind `{"arctic:snowyeti":1}` only; no meadow monsters, because the nine meadow monsters spawned at Harefield still filled the region's quota.
+- Root cause: region-wide quota with no clean-up; the region spans eight tiles.
+- Retry reason: design flaw found by the audit; the unit test had only covered one neighbourhood.
+- Outcome: quotas count only monsters in the lands round the hunter; idle regional monsters more than 320 from every hunter (local and party friends) are cleared without kill or loot. Tests added for both; rerun audit fills Seawind.
