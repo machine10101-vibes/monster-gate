@@ -297,3 +297,10 @@
   - Renders reviewed: side idle, three-quarter snarl, walk, howl, coiled lunge, gallop (howl pose and open mouth fixed after first review; see failures.md).
   - Model cost: 42 k triangles per wolf (tiger 63 k, raptor 61 k); up to 4 packs only while near the forest.
 - Release: not merged. Needs human approval (new monster gold and part drops are an economy change; team-workflow requires approval for merges).
+
+### 2026-11-28 — Critic review (latest 10 failures) and Director pick for the next task
+- Recurring theme, third time now: browser checks timed in wall-clock time under swiftshader (about 2.4 fps) — the roll sampler, the 30 ms swing sampler, and the 10 s wolf damage window. Each looked like a game defect until rerun longer.
+- Second theme: visual defects that unit tests cannot see (open-sea foam line, wolf howl pose, wolf open mouth) were caught only by render review, which worked.
+- Proposal for human approval (not applied): add to AGENTS.md "Verification commands": "In browser checks, wait on game-time conditions (summed dt or a state change), never on fixed wall-clock waits; swiftshader runs the game at about 2–3 fps." Verification plan: convert the shared harness waits and rerun the roll and wolf checks.
+- Director audit for the next task: many built tiles still have no monsters. Nothing spawns in the Northern Jungle (Fernreach, Mistvale, Vinecrest, Sunfeather), the Arctic ring outside Rimefang (Snowfall, Icewind, Glimmerfrost away from the yetis, Frostshore, Glacier Bay) or Seawind Leas; the roaming spawner only covers about 38 units round Oakhollow. Next task (P1/P2): give each empty region a fitting population from existing monsters, with quotas and near-only spawning like the wolves. It changes where gold and parts come from, so it needs approval before release.
+- Session status: 2 of 3 tasks done (Northern Forest live at af8c290; Timberfang Wolf verified at 4c3529a, waiting for approval). Not starting the next task until the wolf release is decided, so the branch holds one reviewable change.
