@@ -184,3 +184,22 @@
 - Roll check sampled `player.state` 6 × 60 ms and missed one roll at low swiftshader frame rate (stamina 70, enough to roll); rerun: all four spots rolled.
 - `hud.openPanel('map')` called without the game argument threw `reading 'world'`; the signature is `openPanel(name, game)`. Opened the map with the M key instead; 0 page errors.
 - The background Vite server hit its 30 minute limit mid-run; restarted with a longer limit.
+
+### 2026-11-28T18:20Z — Timberfang Wolf: ring put a 4-wolf pack in front of the hunter (iteration 1)
+- Task: wolf packs for the Northern Forest (Director-selected loop task).
+- Attempt: ring places spread over min(0.78 turn, n × 1.15 rad) behind the hunter.
+- Exact error: `tests/timber-wolf.test.js` "the ring places wolves…": `4 wolves: none straight in front` (outer places 0.84 rad off the hunter's facing).
+- Root cause: the spread for four wolves reached round to the hunter's front quarter.
+- Retry reason: the spread constant was wrong, not the test (flanking wolves should never sit in front).
+- Outcome: spread min(0.7 turn, n × 1.1 rad); 9 / 9 pass, five repeat runs green.
+
+### 2026-11-28T18:40Z — Timberfang Wolf: howl pose tipped the whole body up (iteration 2)
+- Attempt: howl folded the hind legs into a sit; the ground fit pitched the root by the leg-height difference.
+- Exact error (render review): the wolf stood near-vertical with its forelegs in the air.
+- Root cause: the sitting fold raised the hind chain's foot height a lot, so the root pitch (clamped at ±0.6) plus an extra sit pitch over-rotated it.
+- Retry reason: a visual defect found in review.
+- Outcome: a standing howl (slight haunch drop, muzzle to the sky), root pitch clamped to ±0.35; re-rendered and correct. Also found in review: the open jaw read as a second head (pale inside); the palate, tongue and lip edges are now painted dark.
+
+### 2026-11-28T18:55Z — Harness: real-loop pack showed 0 damage in 10 s (not a game defect)
+- Observation: in the browser at about 2.4 fps (swiftshader), 10 s of wall time is only a few seconds of game time; the pack was still howling and circling.
+- Rerun for 30 s: lunges landed (a 5-damage bite; the next one blocked by invulnerability frames, as designed).

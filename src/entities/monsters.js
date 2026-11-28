@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { wormSand } from './sandwormAI.js';
 import { CROC_ZONE } from './oasiscrocAI.js';
+import { WOLF_SCALE, ALPHA_SCALE, WOLF_PACKS, WOLF_PACK_SIZE } from './wolfAI.js';
+import { NORTH_FOREST_KINDS } from '../world/northForest.js';
 import { OASIS } from '../world/desert.js';
 import { buildSlime, buildBoar, buildWraith, buildBudgeDragon, buildFowl } from './creatures.js';
 import { buildDarksycleDragon } from './darksycle.js';
@@ -151,7 +153,7 @@ export class Monster {
     this.obj.add(built.root);
     game.scene.add(this.obj);
     this.obj.position.set(x, this.y, z);
-    this.baseScale = type === 'voidslime' ? 1.15 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : 1;
+    this.baseScale = type === 'voidslime' ? 1.15 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : 1;
     this.air = false;
     this.attacking = false;
     this.chargeDir = new THREE.Vector3();
@@ -2091,6 +2093,7 @@ export class Spawner {
     this.fillTrex();
     this.fillDesert();
     this.fillOasis();
+    this.fillWolves();
     const alive = g.monsters.filter((m) => !m.dead && m.type !== 'chicken' && m.type !== 'orcscout' && m.type !== 'snowyeti' && m.type !== 'volcanum' && !KNIGHT_TYPES.has(m.type) && !FAMILY_BY_TYPE.has(m.type)).length;
     if (alive >= this.max) return;
     const spot = this.pickSpot();
@@ -2382,6 +2385,89 @@ export class Spawner {
       this.spawn(type, at.x, at.z);
       return;
     }
+  }
+
+  /** The six Northern Forest lands, where the wolf packs den. */
+  forestLands() {
+    return (this.game.world?.lands || []).filter((l) => NORTH_FOREST_KINDS.includes(l.kind));
+  }
+
+  /** Wolf packs alive now, one per den. */
+  wolfPacks() {
+    const dens = new Set();
+    for (const m of this.game.monsters) if (!m.dead && m.type === 'timberwolf') dens.add(`${m.home.x},${m.home.z}`);
+    return dens.size;
+  }
+
+  /** A den for a wolf pack: dry forest floor clear of trees and water, apart from the other packs, out of the hunter's sight. */
+  denSpot(minFromPlayer = 34) {
+    const g = this.game;
+    const w = g.world;
+    const lands = this.forestLands();
+    if (!lands.length) return null;
+    const P = g.player.pos;
+    for (let n = 0; n < 40; n++) {
+      const land = lands[this.rng.int(0, lands.length - 1)];
+      const x = land.x0 + this.rng.range(18, 126);
+      const z = land.z0 + this.rng.range(18, 126);
+      if (!this.standable(x, z)) continue;
+      if (typeof w.isWater === 'function' && w.isWater(x, z)) continue;
+      const hh = w.heightAt(x, z);
+      if (hh < 1.2 || hh > 7) continue;
+      if (typeof w.free === 'function' && !w.free(x, z, 2.5)) continue;
+      if (minFromPlayer && Math.hypot(x - P.x, z - P.z) < minFromPlayer) continue;
+      if (g.monsters.some((m) => !m.dead && m.type === 'timberwolf' && Math.hypot(m.home.x - x, m.home.z - z) < 40)) continue;
+      return { x, z };
+    }
+    return null;
+  }
+
+  /** Three or four wolves round a den; the first is the alpha, bigger, and the one the pack follows. */
+  spawnPack(at, fx = true) {
+    const n = this.rng.int(WOLF_PACK_SIZE[0], WOLF_PACK_SIZE[1]);
+    const pack = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + this.rng.range(-0.4, 0.4);
+      const r = i === 0 ? 0 : this.rng.range(1.8, 3.4);
+      let x = at.x + Math.cos(a) * r;
+      let z = at.z + Math.sin(a) * r;
+      if (!this.standable(x, z)) {
+        x = at.x;
+        z = at.z;
+      }
+      const m = this.spawn('timberwolf', x, z, fx);
+      m.home = { x: at.x, z: at.z };
+      if (i === 0) {
+        m.alpha = true;
+        m.baseScale = WOLF_SCALE * ALPHA_SCALE;
+        m.phase = -1; // the lowest phase leads the pack
+      }
+      pack.push(m);
+    }
+    return pack;
+  }
+
+  /** Wolf packs den in the Northern Forest while a hunter is near; a pack returns a while after the last of it falls. */
+  fillWolves() {
+    const g = this.game;
+    if (g.world?.realm && g.world.realm !== 'over') return;
+    const lands = this.forestLands();
+    if (!lands.length) return;
+    const P = g.player.pos;
+    const near = lands.some((l) => P.x >= l.x0 - 40 && P.x < l.x0 + 184 && P.z >= l.z0 - 40 && P.z < l.z0 + 184);
+    if (!near) return;
+    const packs = this.wolfPacks();
+    if (packs >= WOLF_PACKS) {
+      this.wolfT = 0;
+      return;
+    }
+    this.wolfT = (this.wolfT || 0) + 1;
+    // The first packs are already there when a hunter arrives; after that, one returns every half minute or so.
+    if (packs > 1 && this.wolfT < 9) return;
+    const at = this.denSpot();
+    if (!at) return;
+    this.wolfT = 0;
+    this.spawnPack(at, false);
   }
 
   fillOrcs() {
