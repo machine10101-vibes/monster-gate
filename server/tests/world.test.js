@@ -125,6 +125,36 @@ test('one server hit broadcasts the same damage and HP to both nearby players', 
   a.close(); b.close(); await srv.close();
 });
 
+test('server drives a monster after its client controller stalls and resolves one attack', async () => {
+  let clock = 10_000;
+  const monster = { id: 'paused_controller', type: 'boar', x: 72, y: 3.2, z: 72,
+    homeX: 72, homeZ: 72, zone: 'Oakhollow', hp: 40, maxHp: 40, level: 2,
+    dmg: 4, speed: 3, aggro: 12, respawn: 30, state: 'idle' };
+  const srv = await startWorld({ monsters: [monster], now: () => clock });
+  const a = await open(srv.url), b = await open(srv.url);
+  const frames = []; collect(b, frames);
+  const wa = await hello(a, 'ann', { name: 'Ann' });
+  const wb = await hello(b, 'bea', { name: 'Bea' });
+  Object.assign(srv.world.players.get(wa.you.id), { x: 82, z: 72 });
+  const target = srv.world.players.get(wb.you.id);
+  Object.assign(target, { x: 78, z: 72, hp: 20 });
+  monster.controllerId = wa.you.id;
+  monster.lastMoveAt = clock;
+  clock += 500;
+  srv.world.tickUncontrolledMonsters(clock);
+  assert.equal(monster.x, 72, 'an active controller still drives the monster');
+  clock += 1300;
+  for (let i = 0; i < 35 && target.hp === 20; i++) {
+    srv.world.tickUncontrolledMonsters(clock);
+    clock += 100;
+  }
+  assert.equal(monster.controllerId, null);
+  assert.ok(monster.x > 72 && monster.x < 78, 'fallback monster chases the nearest hunter');
+  assert.equal(target.hp, 16);
+  await waitUntil(() => frames.some((m) => m.type === 'monster_hit' && m.monster_id === monster.id));
+  a.close(); b.close(); await srv.close();
+});
+
 test('healthz CORS and websocket origins allow the live game sites', async () => {
   const srv = await startWorld({ allowedOrigins: LIVE_ORIGINS });
   const url = `http://127.0.0.1:${srv.port}/healthz`;
@@ -186,6 +216,12 @@ test('mocked auth: two clients see each other\'s poses and chat', async () => {
 
   a.send(encode('move', { x: 74, y: 3.2, z: 73, yaw: 0.4, move: 0.8, anim: 0, zone: 'Oakhollow' }));
   await waitUntil(() => bMsgs.some((m) => m.type === 'delta' && m.upsert?.some((p) => (p.name === 'Ann' || p.id === welcomeA.you.id) && p.x >= 73)));
+
+  a.send(encode('move', { x: 74, y: 3.2, z: 73, yaw: 0.4, move: 0, anim: 1,
+    combo: 2, attack_u: 0.55, zone: 'Oakhollow' }));
+  await waitUntil(() => bMsgs.some((m) => m.type === 'delta' && m.upsert?.some((p) => p.id === welcomeA.you.id && p.anim === 1 && p.combo === 2)));
+  assert.equal(bMsgs.find((m) => m.type === 'delta' && m.upsert?.some((p) => p.id === welcomeA.you.id && p.combo === 2))
+    .upsert.find((p) => p.id === welcomeA.you.id).attack_u, 0.55);
 
   a.send(encode('chat', { channel: 'world', text: 'Forge is hot.' }));
   await waitUntil(() => bMsgs.some((m) => m.type === 'chat' && m.text === 'Forge is hot.' && m.from.name === 'Ann'));
