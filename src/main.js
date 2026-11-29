@@ -1504,7 +1504,7 @@ class Game {
         this.roster.touch(Date.now());
         this.roster.save();
         if (session.kind === 'guest') confirmed = true;
-        else if (session.kind === 'email' && !this.cloudSyncing && !this.cloudConflict) {
+        else if (session.kind === 'email' && !this.cloudConflict) {
           confirmed = await Promise.race([
             new Promise(resolve => {
               schedulePush(session, this.roster.data, result => {
