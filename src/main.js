@@ -1207,6 +1207,10 @@ class Game {
       this.remountOnlineClient();
       return;
     }
+    // Friends/social prompts can ask to join while the hunter is already in
+    // World 1. Keep the live socket and pose; re-entering here reloads the
+    // page and makes an existing player appear to join a second time.
+    if (this.started && isWorldOnline(search)) return;
     if (!this.started && !isWorldOnline(search)) {
       this.showWorldPicker();
       return;

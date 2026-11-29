@@ -230,3 +230,9 @@
 - Road audit flagged 123 Silverrun Crossing road cells as cut off: the flood did not walk the timber bridge (a model, not terrain). Test now treats the bridge deck as walkable, as the game does.
 - Founder statues read as messy columns in review: replaced with clean memorial spires. Detail props landed in the village plaza: the elven village and overlook are now enrich clearings.
 - Hunter map still showed square seams: ocean tiles faded to parchment next to land, and built tiles painted all water one pale blue. Ocean tiles now run solid to the land and map water is coloured by depth (deep at the ocean edge), so only the real coastline shows.
+
+### 2026-11-29 — Duplicate World 1 re-entry audit
+- Task: stop Friends/account actions from rejoining an already active World 1 session.
+- Evidence: `joinWorld1()` had no started-online guard and fell through to `enterOnlineWorld()`, which navigates with `join=1`; this reloads the page and starts the join flow again.
+- Correction: guard only `this.started && isWorldOnline(search)` after `shouldFreshMmoClient()`, so an auth-rejected client can still be intentionally remounted.
+- Outcome: automated verification passed; production release pending.

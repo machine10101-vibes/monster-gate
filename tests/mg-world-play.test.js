@@ -455,6 +455,7 @@ test('title, menu, HUD pill, Vite MG_WORLD_URL, picker, and Switch world stay wi
   assert.match(main, /pickWorldOnline[\s\S]*enterOnlineWorld/);
   assert.match(main, /remountOnlineClient/);
   assert.match(main, /shouldFreshMmoClient/);
+  assert.match(main, /if \(this\.started && isWorldOnline\(search\)\) return/);
   assert.doesNotMatch(main, /playAsGuest\(\)[\s\S]{0,80}showWorldPicker/);
   assert.match(hud, /Switch world/);
   assert.match(hud, /set-world1/);
