@@ -17,7 +17,7 @@ import { createSocialRuntime } from './social.js';
 import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
 import { createPvpRuntime } from './pvp.js';
-import { DROPS, GEAR_DROPS, MATERIALS } from '../src/data/catalog.js';
+import { DROPS, GEAR_DROPS, MATERIALS, gearById } from '../src/data/catalog.js';
 import { GOODS } from '../src/data/gathering.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
@@ -82,7 +82,12 @@ export class World {
       parties: { partyOf: (id) => this.social?.parties?.partyOf(id) || null, get: (id) => this.social?.parties?.parties?.get(id) || null },
       persist: this.persist,
       now: this.now,
-      damageFor: (player) => Math.max(4, Math.min(18, 6 + (player.weapon ? 4 : 0))),
+      damageFor: (player) => {
+        const item = gearById(player.weapon)?.item;
+        const base = Number(item?.dmg) || 8;
+        const levelBonus = Math.floor((Number(player.level) || 1) / 10);
+        return Math.max(4, Math.min(250, base + levelBonus));
+      },
       xpFor: (monster) => Math.max(5, monster.level * 18),
       goldFor: (monster) => Math.max(2, monster.level * 5),
       dropsFor: (monster) => (DROPS[monster.type] || []).flatMap((drop) => {
