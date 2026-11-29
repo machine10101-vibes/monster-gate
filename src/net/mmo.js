@@ -596,6 +596,18 @@ export class MmoClient {
       this.view?.applyMonsterState?.(msg);
       return;
     }
+    if (msg.type === 'monster_hit') {
+      const player = this.game?.player;
+      if (player && Number.isFinite(Number(msg.hp))) {
+        player.hp = Math.max(0, Number(msg.hp));
+        player.hurtT = Math.max(player.hurtT || 0, 0.35);
+        if (player.hp === 0) { player.dead = true; player.setState?.('dead', 1); }
+        const [sx, sy] = this.game.screenOf(player.pos.x, player.pos.y + 1.9, player.pos.z);
+        this.game?.hud?.floatText?.(sx, sy, `-${msg.damage}`, 'hurt');
+        this.game?.refreshHud?.();
+      }
+      return;
+    }
     if (msg.type === 'loot_roll') {
       this.showLootRoll(msg);
       return;
@@ -868,7 +880,8 @@ export class MmoClient {
   }
 
   updateMonster(monster) {
-    if (!this.ws || this.ws.readyState !== 1 || this.you?.guest !== false || !monster?.serverId || monster.dead) return false;
+    if (!this.ws || this.ws.readyState !== 1 || this.you?.guest !== false || !monster?.serverId || monster.dead
+      || monster.serverController !== true) return false;
     const now = Date.now();
     const last = this.monsterMoveAt.get(monster.serverId) || 0;
     const previous = this.monsterMovePos.get(monster.serverId);
