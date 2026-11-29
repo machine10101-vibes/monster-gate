@@ -262,6 +262,7 @@ export function monsterView(m) {
     y: m.y,
     z: m.z,
     yaw: m.yaw || 0,
+    state: m.state || 'idle',
     hp: m.hp,
     maxHp: m.maxHp,
     level: m.level,
@@ -375,6 +376,7 @@ export function inAoi(observer, other, radius = AOI_RADIUS) {
   const caveA = observer.zone === 'cave';
   const caveB = other.zone === 'cave';
   if (caveA !== caveB) return false;
+  if ((observer.zone === 'rift') !== (other.zone === 'rift')) return false;
   const dx = (other.x ?? 0) - (observer.x ?? 0);
   const dz = (other.z ?? 0) - (observer.z ?? 0);
   return Math.hypot(dx, dz) <= radius;
