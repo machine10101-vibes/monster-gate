@@ -410,6 +410,9 @@ export class World {
   }
 
   entitiesPayload(session) {
+    for (const monster of this.nearbyMonsters(session)) {
+      if (!monster.rift && !monster.controllerId) monster.controllerId = session.id;
+    }
     return {
       monsters: this.nearbyMonsters(session).map(monsterView),
       nodes: this.nearbyNodes(session).map(nodeView),
