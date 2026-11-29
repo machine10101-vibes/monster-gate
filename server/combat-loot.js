@@ -11,7 +11,8 @@ function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) 
 function orderedMembers(party, players, zone) {
   return (party?.members || [])
     .slice().sort((a, b) => a.joinedAt - b.joinedAt)
-    .map((m) => players.get(m.id)).filter((p) => p && p.userId && !p.guest && p.zone === zone);
+    .map((m) => players.get(m.id)).filter((p) => p && p.userId && !p.guest
+      && (!ISOLATED_AREAS.has(String(zone).toLowerCase()) && !ISOLATED_AREAS.has(String(p.zone).toLowerCase()) || p.zone === zone));
 }
 
 /**
@@ -58,7 +59,9 @@ export function createCombatLoot({
     let best = -1;
     for (const [playerId, amount] of contributions) {
       const player = players.get(playerId);
-      if (!player?.userId || player.zone !== monster.zone || amount <= best) continue;
+      if (!player?.userId || amount <= best) continue;
+      if ((ISOLATED_AREAS.has(String(player.zone).toLowerCase()) || ISOLATED_AREAS.has(String(monster.zone).toLowerCase()))
+          && player.zone !== monster.zone) continue;
       winner = player;
       best = amount;
     }
@@ -143,7 +146,7 @@ export function createCombatLoot({
   }
 
   return {
-    async attack(player, monsterId) {
+    async attack(player, monsterId, rawCombo = 0) {
       const livePlayer = player?.id ? players.get(player.id) : null;
       if (!livePlayer?.userId || livePlayer !== player) throw new Error('Authenticated hunter required.');
       player = livePlayer;
@@ -164,14 +167,18 @@ export function createCombatLoot({
       const last = cooldowns.get(player.id) || 0;
       if (now() - last < ATTACK_COOLDOWN_MS) throw new Error('Attack is not ready.');
       cooldowns.set(player.id, now());
-      const damage = Math.max(1, Math.min(MAX_DAMAGE, Math.floor(Number(damageFor(player)) || 1)));
+      const combo = Number.isInteger(rawCombo) && rawCombo >= 0 && rawCombo <= 2 ? rawCombo : 0;
+      const damage = Math.max(1, Math.min(MAX_DAMAGE, Math.floor(Number(damageFor(player, combo)) || 1)));
       if (!(monster.damageByPlayer instanceof Map)) monster.damageByPlayer = new Map();
-      monster.damageByPlayer.set(player.id, (monster.damageByPlayer.get(player.id) || 0) + damage);
+      const dealt = Math.min(monster.hp, damage);
+      monster.damageByPlayer.set(player.id, (monster.damageByPlayer.get(player.id) || 0) + dealt);
       monster.hp = Math.max(0, monster.hp - damage);
+      monster.hitSeq = (monster.hitSeq || 0) + 1;
       monster.lastAttacker = player.id;
-      broadcast({ type: 'monster_state', id: monster.id, hp: monster.hp, alive: monster.hp > 0 });
+      broadcast({ type: 'monster_state', id: monster.id, hp: monster.hp, alive: monster.hp > 0,
+        damage: dealt, hit_id: monster.hitSeq, attacker_id: player.id });
       if (monster.hp === 0) await kill(monster, player);
-      return { monster_id: monster.id, damage, hp: monster.hp, killed: monster.hp === 0 };
+      return { monster_id: monster.id, damage: dealt, hp: monster.hp, killed: monster.hp === 0, hit_id: monster.hitSeq };
     },
 
     async choose(player, rollId, choice) {
