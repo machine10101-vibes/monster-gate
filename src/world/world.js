@@ -1578,7 +1578,12 @@ export class World {
       let r = 90;
       let g = 150;
       let b = 70;
-      if (h < WATER_Y) [r, g, b] = [60, 130, 190];
+      if (h < WATER_Y) {
+        // Water by depth: pale in the shallows, the open sea's deep blue at the sea floor, so a coast's
+        // own water runs straight into the open-ocean tiles on the map with no square seam.
+        const k = smoothstep(0.1, -2.2, h);
+        [r, g, b] = [80 + (21 - 80) * k, 145 + (69 - 145) * k, 195 + (112 - 195) * k];
+      }
       else if (t === TILE.SNOW) [r, g, b] = [168, 186, 210];
       else if (t === TILE.ICE) [r, g, b] = [132, 176, 206];
       else if (t === TILE.FROST_GRASS) [r, g, b] = [148, 186, 156];

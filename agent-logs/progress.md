@@ -283,3 +283,54 @@
   - Core loop: walk, attack (slime killed) and roll at Oakhollow, Darkbough, the Pinestrand beach and the Mossmere pass.
   - Quest and village: talk → visit → talk completes; five kills advance "board"; the report pays once and nothing on repeat; state and gold survive a reload (no debug).
   - World map shows the new block with ocean north and east.
+- Release: PR #351 merged (squash) as af8c290 after `verify` and `test-and-build` passed. Pages: gh-pages `version.json` build = af8c290. Live.
+
+### 2026-11-28 — Director loop: Timberfang Wolf packs for the Northern Forest
+- Director audit: the six Northern Forest tiles (17–19, 27–29) shipped with no monsters at all (roaming spawns only cover Oakhollow; the debug zone table listed boar and slime there but nothing spawned them). Selected P1/P2: a native pack hunter so the new region has a fight. Other candidates kept for later: the 949 MB heap (risky), party-guest kill credit (gameplay decision), Exchange two-player trade (blocked on deploy).
+- Designer acceptance criteria: packs only in the six forest tiles and only while a hunter is near; 3–4 wolves per pack with one larger alpha; at most 4 packs; first sighting howls the pack in; the pack rings the hunter and works behind them; one wolf attacks at a time (two when enraged); bites from behind or beside land harder ("Flanked"); hit and run; leash home; parts drop and sell at the flat 5 gold; no regressions.
+- Changes: `src/entities/wolfModel.js` (voxel timber wolf: charcoal saddle, grizzled flanks, tawny legs, cream mask and belly, shaggy ruff, bushy black-tipped tail, amber eyes, rigged like the tiger); `src/entities/wolfAI.js` (howl, circle to ring places, snap, telegraphed lunge, retreat, enrage howl; trot, rotary gallop, howl and death poses); `src/entities/forestAI.js` family (level 8, hp 80, dmg 4, speed 5.0, gold 18–32); `Spawner.fillWolves/denSpot/spawnPack` in `monsters.js`; catalog entry, two parts (Timberfang Pelt, Timberfang Fang) with models in `materialsForest.js`; debug zone table now lists the wolf for the six tiles.
+- Tests: new `tests/timber-wolf.test.js` (9): registry and stats; parts, models, flat price; rig; ring places behind and beside, spread; flank rule; pack spawning (only when near, limit, alpha leads, dens apart, inside the forest, respawn delay); pack brain sim (one howl, turns, retreat, flanks hit harder); enraged and lone wolf; leash.
+- Checks: build pass; npm test 596 pass / 0 fail; server smoke pass.
+  - Browser (dev server, guest): packs den in Elmshade and Mossmere; 40 s unprovoked, packs stay within 16 of their dens; provoked 20 s: howl → circle → lungewind → lunge → retreat, max one attacker, 14 bites of which 11 flanks; 0 page errors.
+  - Real input at Darkbough (no debug): walk 1.19, shield up with Shift, roll with Space, a wolf killed with J: kill counted, 2 pelts and 1 fang added; at real frame rate a 30 s run landed a 5-damage bite and the next was blocked by iframes.
+  - Quest/village regression: restless talk → gate → talk done; board kills 1–4 advance; report pays once, again +0; reload keeps board done and 72 gold; 0 page errors.
+  - Renders reviewed: side idle, three-quarter snarl, walk, howl, coiled lunge, gallop (howl pose and open mouth fixed after first review; see failures.md).
+  - Model cost: 42 k triangles per wolf (tiger 63 k, raptor 61 k); up to 4 packs only while near the forest.
+- Release: not merged. Needs human approval (new monster gold and part drops are an economy change; team-workflow requires approval for merges).
+
+### 2026-11-28 — Critic review (latest 10 failures) and Director pick for the next task
+- Recurring theme, third time now: browser checks timed in wall-clock time under swiftshader (about 2.4 fps) — the roll sampler, the 30 ms swing sampler, and the 10 s wolf damage window. Each looked like a game defect until rerun longer.
+- Second theme: visual defects that unit tests cannot see (open-sea foam line, wolf howl pose, wolf open mouth) were caught only by render review, which worked.
+- Proposal for human approval (not applied): add to AGENTS.md "Verification commands": "In browser checks, wait on game-time conditions (summed dt or a state change), never on fixed wall-clock waits; swiftshader runs the game at about 2–3 fps." Verification plan: convert the shared harness waits and rerun the roll and wolf checks.
+- Director audit for the next task: many built tiles still have no monsters. Nothing spawns in the Northern Jungle (Fernreach, Mistvale, Vinecrest, Sunfeather), the Arctic ring outside Rimefang (Snowfall, Icewind, Glimmerfrost away from the yetis, Frostshore, Glacier Bay) or Seawind Leas; the roaming spawner only covers about 38 units round Oakhollow. Next task (P1/P2): give each empty region a fitting population from existing monsters, with quotas and near-only spawning like the wolves. It changes where gold and parts come from, so it needs approval before release.
+- Session status: 2 of 3 tasks done (Northern Forest live at af8c290; Timberfang Wolf verified at 4c3529a, waiting for approval). Not starting the next task until the wolf release is decided, so the branch holds one reviewable change.
+
+### 2026-11-28 — Director loop: roaming monsters for the empty regions (task 3 of 3)
+- Acceptance criteria: the meadow ring (Harefield, Northleas, Goldmead, Brookside, Eastleas, Seawind, Longacre, Hayfield), the Northern Jungle (Fernreach, Mistvale, Vinecrest, Sunfeather) and the Arctic ring (Snowfall, Icewind, Glimmerfrost, Frostshore, Glacier Bay) get roaming monsters from existing types only, near the hunter only, out of sight, never in villages or water or by villagers; older spawners unaffected; nothing in caves; party safety.
+- Changes: `src/entities/regionMobs.js` (regions and quotas: meadows boar 4, slime 4, Budge Dragon 1; Northern Jungle tiger 2, raptor 4; Arctic Snow Yeti 2); `Spawner.fillRegions/regionSpot` in `monsters.js`; regional monsters are tagged and the Oakhollow roamer, Budge Dragon, yeti peak and southern jungle counts now skip them; quotas count the lands round the hunter; idle regional monsters 320+ from every hunter (party friends included) are cleared without loot; debug zone table updated.
+- Tests: new `tests/region-mobs.test.js` (7).
+- Checks: build pass; npm test 603 pass / 0 fail; server smoke pass. Browser (guest): Harefield 9 meadow monsters, Sunfeather 2 tigers + 4 raptors, Icewind 2 yetis, Seawind 9 meadow monsters after the fix; 0 in town zones, water or within 24 of a villager; 30 s unprovoked, all but one moved and none ended in water; Oakhollow roamers 10 at every stop (unchanged). Core loop with real input at Oakhollow, Harefield, Sunfeather, Icewind and Seawind: walk, attack, roll pass. Quest/village/reload regression passes. 0 page errors.
+- Noted: where two neighbourhoods overlap a region can briefly hold up to about twice its quota near a border (Fernreach audit: 3 tigers, 5 raptors).
+- Release: not merged. Needs human approval (more gold and part sources is an economy change). Session task limit reached (3 of 3); loop paused.
+
+### 2026-11-29 — The western peninsula (42, 32), Silverleaf elven village, natural coastlines, open ocean everywhere else
+- Request: build 42 and 32 as a peninsula from 52 in 52's environment, with an elven village on 32; make the edges of all built tiles natural, not a giant square; all remaining unbuilt tiles open ocean.
+- Map (`src/world/tiles.js`): every unbuilt tile is now sea; 42 Mistwood Neck and 32 Silverleaf are built (jungle). Server zone names synced to the client table (rows 3–9 were stale).
+- Coast (`src/world/coast.js`, applied at the end of `generateRing`): one world-space shoreline for every built side that faces ocean: distance to the ocean tiles (soft minimum, so headlands round off; a corner-only ocean tile cuts a round bay) against a wandering offset (3–52 cells), sea floor at the tile edge, sand beach (snowy shingle on Arctic tiles, black sand on volcanic ones), rocky low cliffs in stretches, then the old ground. Seams re-matched. Designed coasts (east coast, northern forest shore, jungle and desert south beaches, Silverrun mouth) untouched. Climb routes, plazas, town paving and mines hold their ground. New beaches take the strand detail kit.
+- Peninsula (`src/world/elven.js`): Silverrun Canopy's jungle (giants, broadleaf, ferns, orchids); a new road north from the Canopy temple through Mistwood Neck to Silverleaf; Silverleaf is a monster-free village tile.
+- Silverleaf village (`src/world/elvenModels.js`): a colonnaded great hall under a long upswept roof, five white-stone houses (one and two storeys) with lit lancet windows and swept leaf roofs, a watchtower with a glowing lantern room, a moonwell with a crystal spire, memorial spires, an arched gate, a low silver-capped wall, lanterns, benches, planters, and a sea overlook north of the village. Five elves (elder, warden, silkweaver, singer, child) with dialogue; NPCs can now have pointed elf ears (`ears: 'elf'` in humanoid.js).
+- Hunter map: ocean tiles solid to the land; map water coloured by depth so the coast reads as one island.
+- Tests: new `tests/peninsula-coast.test.js` (8): tiles and names; coast functions; wandering shores on 13 former square sides; exact seams and untouched designed coasts; walk audit (every needed road reachable, village reachable); neck and plaza; village contents; models. Updated: hunter map test (new all-ocean rule), Sunfeather kit assertion (its new beach takes the strand kit).
+- Checks:
+  - Build pass. npm test 611 pass / 0 fail. Server smoke pass.
+  - World renders (overhead before/after), ground views of seven coasts, village, hall, gate, moonwell, overlook; 0 page errors.
+  - 86 NPC spots, portals, fishing spots, rune gates and chests: all on dry walkable ground.
+  - Core loop with real input at Mistwood Neck, the village gate, the Canopy road and the Harefield coast: walk, attack, roll pass. Elder dialog opens ("Lady Aelwen Silverleaf…").
+  - Performance (high, swiftshader): 293–390 draw calls, 2.0–3.8 M triangles (Canopy road 3.8 M, as Oakhollow's 3.6 M). Load 96 s (91–92 s before).
+  - Quest/village/reload regression passes.
+- Release: not merged; waiting on the user (this branch also carries the unapproved wolf and roamer commits).
+
+### 2026-11-29 — Release: peninsula, wolf packs and roaming monsters
+- Approval: the user asked to merge all the latest upgrades and go live (option 1: all three commits 4c3529a, 5e6b2bb, 5b5a72e).
+- Verification on the branch before the PR: `npm run build` pass; `npm test` 611 pass / 0 fail; `node server/scripts/smoke.mjs` pass; branch diff against main deletes no files.
+- Release status: PR to main and squash merge pending; production check pending (gh-pages version.json build = main short sha).

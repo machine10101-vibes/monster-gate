@@ -49,9 +49,12 @@ export const MATERIALS = {
   croctooth: { name: 'Croc Tooth', desc: 'A pale conical tooth as long as a thumb. Crocodiles grow new ones all their lives; this one never got the chance.' },
   crocscute: { name: 'Croc Back Plate', desc: 'A ridged bony plate from a crocodile\'s back. Bone under the skin, hard as a shield boss.' },
   crocamber: { name: 'Amber Croc Eye', desc: 'A crocodile\'s eye gone hard and clear as amber. It still seems to follow you.' },
+  // Timberfang Wolf parts (level 8).
+  wolfpelt: { name: 'Timberfang Pelt', desc: 'A grey wolf pelt with a charcoal saddle and a cream belly. Thick enough to sleep on snow.' },
+  wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -114,6 +117,10 @@ export const DROPS = {
     { id: 'croctooth', chance: 0.85, qty: [1, 3], rate: 'Common' },
     { id: 'crocscute', chance: 0.5, qty: [1, 2], rate: 'Uncommon' },
     { id: 'crocamber', chance: 0.15, qty: [1, 1], rate: 'Rare' },
+  ],
+  timberwolf: [
+    { id: 'wolfpelt', chance: 1, qty: [1, 2], rate: 'Common' },
+    { id: 'wolffang', chance: 0.6, qty: [1, 2], rate: 'Common' },
   ],
   scorpion: [
     { id: 'scorpchitin', chance: 1, qty: [1, 3], rate: 'Common' },
@@ -210,6 +217,10 @@ export const MONSTERS = [
   {
     id: 'oasiscroc', name: 'Oasis Crocodile', level: 80, temper: 'Vicious', style: 'Ambush Predator', habitat: 'The waterline of the Oasis pool south of Southford',
     desc: 'A long olive crocodile tiled in square scales and blotched brown, with a double crest of plates down its back and a jaw full of pale teeth. Ten of them haunt the Oasis: they bask on the bank, glide through the shallows and patrol the waterline for prey, and never stray far from the water. Up close it bites; from a few lengths away it bursts forward in a lunge; step beside or behind it and the tail lashes round. Watch for the amber glow before each strike.',
+  },
+  {
+    id: 'timberwolf', name: 'Timberfang Wolf', level: 8, temper: 'Cunning', style: 'Pack Hunter', habitat: 'The Northern Forest: Darkbough, Mossmere, Rimewood, Pinestrand, Elmshade and Coldridge',
+    desc: 'A grey timber wolf with a charcoal saddle, a shaggy ruff and amber eyes. Packs of three or four den in the Northern Forest, led by a larger alpha. The first to see you howls and the rest come running. They ring you and work round behind you, then take turns darting in to bite and falling back. A bite from behind or beside lands harder, so keep turning to face them, and hit one during its crouch to knock it off the lunge.',
   },
   {
     id: 'scorpion', name: 'Desert Scorpion', level: 6, temper: 'Wary', style: 'Skirmisher', habitat: 'The dunes around the oasis south of Southford',

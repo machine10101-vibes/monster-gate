@@ -132,6 +132,10 @@ function clearings(world) {
     if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) out.push({ x: p.x, z: p.z, r });
   };
   for (const v of world.tribe?.villages || []) add(v, (v.r || 14) + 5);
+  for (const v of world.elves?.villages || []) {
+    add(v, v.r + 6);
+    add(v.overlook, 9);
+  }
   add(world.demonKeep, 34);
   add(world.holyKeep, 34);
   add(world.warfield, 36);
