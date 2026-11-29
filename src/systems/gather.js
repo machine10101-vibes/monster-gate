@@ -328,23 +328,9 @@ export class Gathering {
     const g = this.game;
     const rock = ROCKS[s.node.type];
     const n = s.node;
-    const online = g.mmo?.marketReady && s.kind === 'mine';
+    const online = g.mmo?.marketReady;
     if (online) {
-      const serverNode = (g.mmo.entities?.nodes || []).find((entry) => (
-        entry.id && entry.type === n.type && Math.hypot((entry.x || 0) - n.x, (entry.z || 0) - n.z) < 1.5
-      ));
-      const nodeId = serverNode?.id || n.serverId || n.id;
-      if (!nodeId) {
-        g.hud.toast('The World 1 mining node is still synchronizing. Try again.', 1600);
-        return;
-      }
-      if (!s.serverPending) {
-        s.serverPending = true;
-        g.mmo.gatherNode(nodeId, (result) => {
-          if (result?.ok) this.cancel();
-          else s.serverPending = false;
-        });
-      }
+      this.gatherOnline(s);
       return;
     }
     if (!n.ready) {
@@ -370,6 +356,24 @@ export class Gathering {
       return;
     }
     this.mined(s, rock, n);
+  }
+
+  gatherOnline(s, catchId = null) {
+    const g = this.game;
+    const n = s.node;
+    const nodeId = n.serverId || (g.mmo.entities?.nodes || []).find((entry) =>
+      entry.type === n.type && Math.hypot(entry.x - n.x, entry.z - n.z) < 1.5)?.id;
+    if (!nodeId || s.serverPending || (s.serverRetryAt || 0) > Date.now()) return;
+    s.serverPending = true;
+    if (!g.mmo.gatherNode(nodeId, (result) => {
+      s.serverPending = false;
+      if (result?.ok) this.cancel();
+      else {
+        g.hud.toast(result?.message || 'That resource is unavailable in World 1.', 1600);
+        s.serverRetryAt = Date.now() + 1500;
+        if (!n.ready) this.cancel();
+      }
+    }, catchId)) s.serverPending = false;
   }
 
   bagGood(id, n, x, y, z) {
@@ -422,6 +426,11 @@ export class Gathering {
     const g = this.game;
     const tree = s.tree;
     const n = s.node;
+    if (g.mmo?.marketReady) {
+      if (!n.ready) { this.cancel(); return; }
+      if (Math.random() <= chopChance(tree, lvl)) this.gatherOnline(s);
+      return;
+    }
     if (!n.ready) {
       this.cancel();
       return;
@@ -924,6 +933,11 @@ export class Gathering {
 
   caught(s, sp, tx, tz) {
     const g = this.game;
+    if (g.mmo?.marketReady) {
+      if (!sp.ready) { this.cancel(); return; }
+      this.gatherOnline(s, s.fish?.id);
+      return;
+    }
     const P = g.player.pos;
     const fish = s.fish;
     const added = this.bagGood(fish.id, 1, tx, sp.y + 0.3, tz);

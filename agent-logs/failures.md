@@ -248,3 +248,33 @@
 - Root cause: the web lookup surface cannot access this service endpoint.
 - Retry strategy: use Render deploy state/events and the repository’s World 1 production verification workflow instead.
 - Outcome: GitHub World 1 production verification passed; Render reports deploy dep-dc5t1it6e07s73c1cqpg on commit 44b9bc7827124b43559501d628b0642e9613b669 as live, with successful deploy_ended event.
+
+### 2026-11-29 — World 1 shared gathering regression test (iteration 1)
+- Task: make wood and fishing rewards authoritative and shared.
+- Attempt: added a two-client gather test after implementing server-owned wood and fish nodes.
+- Exact error: `wood and fish gathering stays server-owned for two nearby players` failed; assertion read `state.goods.birch_log` as undefined.
+- Root cause: the catalog item is `birch_logs` (plural); the test used the wrong item key.
+- Retry strategy: assert the catalog key without changing implementation or weakening the shared-node assertions.
+- Outcome: focused test passed; full verification rerun pending.
+### 2026-11-29 — World 1 damage contribution regression (iteration 2)
+- Task: broadcast the actual damage dealt and count only actual damage for loot ownership.
+- Attempt: cap credited contribution at the monster's remaining HP.
+- Exact error: `solo-world loot goes to the highest damage contributor` expected `ub` but received `ua` (`'ua' !== 'ub'`).
+- Root cause: the fixture monster had 20 HP: player A dealt 10 and player B's nominal 25 was capped to 10, so the old test's expected winner no longer represented highest actual damage.
+- Retry strategy: give the fixture 35 HP so the intended 10-versus-25 contribution scenario still tests the rule, without changing the capped damage implementation.
+- Outcome: focused and full rerun pending.
+### 2026-11-29 — World 1 browser gameplay verification blocked (iteration 3)
+- Task: verify movement, attack, evade, quest and village interactions after the World 1 shared-action changes.
+- Attempt: started the Vite preview and launched local Chromium via puppeteer-core with `--no-sandbox --disable-dev-shm-usage`.
+- Exact error: browser exit code 127, `/usr/bin/chromium: exec: /usr/lib/chromium/chromium: not found`. Cloud browser navigation to `http://127.0.0.1:5173/` returned `net::ERR_CONNECTION_REFUSED` because that browser runs outside this workspace.
+- Root cause: the local browser launcher exists without its executable; the remote browser cannot reach this workspace's loopback server.
+- Retry strategy: keep the complete code and passing automated integration evidence in a draft PR; run a real guest gameplay check in an environment with a working browser before release.
+- Outcome: manual repository verification gate blocked; no production merge or deployment claimed.
+
+### 2026-11-29 — World 1 attack pose replication (iteration 4)
+- Task: synchronize combo phase and monster movement for World 1 observers.
+- Attempt: added a two-client attack pose assertion after adding combo fields to the wire format.
+- Exact error: `mocked auth: two clients see each other's poses and chat` timed out waiting for `anim === 1 && combo === 2` in the observer delta.
+- Root cause: `server/limits.js` rebuilt every accepted movement pose without copying `combo` and `attack_u`; protocol parsing alone did not reach session state.
+- Retry strategy: carry both clamped fields through all movement paths (ordinary, resume, portal), then rerun multiplayer and full suites.
+- Outcome: two-client regression passed after the movement validator carried the fields; full verification passed (624 tests, 41 persistence, build, smoke).

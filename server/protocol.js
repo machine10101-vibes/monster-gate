@@ -204,6 +204,8 @@ export function readMove(msg) {
     yaw: clampNum(msg.yaw, -Math.PI * 8, Math.PI * 8, 0),
     move: clampNum(msg.move, 0, 1, 0),
     anim: animOf(msg.anim ?? msg.state),
+    combo: clampNum(msg.combo, 0, 2, 0),
+    attack_u: clampNum(msg.attack_u, 0, 1, 0),
     held: typeof msg.held === 'string' && msg.held ? String(msg.held).slice(0, 24) : 'blade',
     sheath: typeof msg.sheath === 'string' ? String(msg.sheath).slice(0, 24) : null,
     look: cleanLook(msg.look),
@@ -241,6 +243,8 @@ export function playerView(p, extra = {}) {
     yaw: p.yaw,
     move: p.move,
     anim: p.anim,
+    combo: p.combo ?? 0,
+    attack_u: p.attack_u ?? 0,
     held: p.rosterVisual?.held ?? p.held,
     sheath: p.sheath,
     look: p.rosterVisual?.look ?? p.look,
@@ -262,6 +266,7 @@ export function monsterView(m) {
     y: m.y,
     z: m.z,
     yaw: m.yaw || 0,
+    state: m.state || 'idle',
     hp: m.hp,
     maxHp: m.maxHp,
     level: m.level,
@@ -307,6 +312,8 @@ export function quantizedPlayer(p) {
     yaw: quant(p.yaw, QUANT_YAW),
     move: quant(p.move, QUANT_MOVE),
     anim: p.anim,
+    combo: p.combo ?? 0,
+    attack_u: quant(p.attack_u ?? 0, 0.05),
     held: p.rosterVisual?.held ?? p.held,
     sheath: p.sheath,
     look: p.rosterVisual?.look ?? p.look ?? null,
@@ -318,7 +325,7 @@ export function quantizedPlayer(p) {
   };
 }
 
-const POSE_KEYS = ['name', 'x', 'y', 'z', 'yaw', 'move', 'anim', 'held', 'sheath', 'zone', 'hp', 'pvp_team', 'pvp_dead'];
+const POSE_KEYS = ['name', 'x', 'y', 'z', 'yaw', 'move', 'anim', 'combo', 'attack_u', 'held', 'sheath', 'zone', 'hp', 'pvp_team', 'pvp_dead'];
 
 function sameLook(a, b) {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -375,6 +382,7 @@ export function inAoi(observer, other, radius = AOI_RADIUS) {
   const caveA = observer.zone === 'cave';
   const caveB = other.zone === 'cave';
   if (caveA !== caveB) return false;
+  if ((observer.zone === 'rift') !== (other.zone === 'rift')) return false;
   const dx = (other.x ?? 0) - (observer.x ?? 0);
   const dz = (other.z ?? 0) - (observer.z ?? 0);
   return Math.hypot(dx, dz) <= radius;

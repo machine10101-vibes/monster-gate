@@ -184,6 +184,8 @@ export class RemoteHunter {
     this.tyaw = pose.yaw;
     this.move = pose.move || 0;
     this.state = pose.anim ?? pose.state ?? 0;
+    this.combo = pose.combo || 0;
+    this.attackU = pose.attack_u || 0;
     if (pose.hp != null) this.hp = pose.hp;
     this.dead = this.hp <= 0 || this.state === 3;
     this.ready = true;
@@ -210,7 +212,19 @@ export class RemoteHunter {
     let armR = -0.85 - walk * 0.25 * mv;
     let armL = walk * 0.7 * mv;
     const leg = walk * 0.8 * mv;
-    if (this.state === 1) armR = -2.4;
+    if (this.state === 1) {
+      const u = Math.min(1, Math.max(0, this.attackU || 0));
+      const windup = Math.min(1, u / 0.36);
+      const strike = Math.min(1, Math.max(0, (u - 0.36) / 0.26));
+      const recover = Math.min(1, Math.max(0, (u - 0.62) / 0.38));
+      const side = this.combo === 1 ? -1 : 1;
+      const ranged = /bow|crossbow|wand|staff/.test(this.heldKind || '');
+      armR = ranged ? -1.35 - 0.35 * windup + 0.3 * recover
+        : -0.85 - 1.6 * windup + 2.1 * strike - 0.5 * recover;
+      armL = ranged ? -1.25 : -0.4 - 0.75 * windup + 0.6 * strike;
+      this.pivot.rotation.y += ((ranged ? 0 : side * (0.32 * windup - 0.65 * strike + 0.33 * recover))
+        - this.pivot.rotation.y) * Math.min(1, dt * 16);
+    } else this.pivot.rotation.y += (0 - this.pivot.rotation.y) * Math.min(1, dt * 12);
     if (this.state === 2) this.pivot.rotation.x += (Math.PI - this.pivot.rotation.x) * Math.min(1, dt * 8);
     else this.pivot.rotation.x += (0 - this.pivot.rotation.x) * Math.min(1, dt * 8);
     if (this.state === 3) this.pivot.rotation.x = -1.2;

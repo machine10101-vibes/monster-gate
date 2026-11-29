@@ -42,8 +42,9 @@ export const STATS = {
 
 export const NODE_RESPAWN = {
   copper: 11, tin: 11, iron: 16, coal: 22, mithril: 36, adamite: 48,
+  titanium: 60, platinum: 70,
   birch: 9, oak: 15, maple: 24,
-  shrimp: 8, trout: 8, pikeminnow: 10, salmon: 10,
+  shrimp: 8, trout: 8, pikeminnow: 10, salmon: 10, pike: 12, tuna: 15,
 };
 
 const KEEP_HALF = 34;
@@ -295,7 +296,25 @@ function fishSpots() {
     { kind: 'net', type: 'pikeminnow', z: 258.5, x: 42.9 },
     { kind: 'rod', type: 'salmon', z: 272.5, x: 41.2 },
   ].map((s, i) => node(`fish_river_${i}`, s.kind, s.type, s.x, s.z, 0.35, 'Southford', NODE_RESPAWN[s.type]));
-  return [...lake, ...river];
+  const ice = [[87.5, 55.5], [97.5, 57.5]].map(([lx, lz], i) => {
+    const spot = node(`fish_ice_${i}`, 'rod', 'pike', 432 + lx + 0.5, -288 + lz + 0.5, 2, 'Glimmerfrost', 12);
+    spot.catches = ['pike', 'sturgeon'];
+    return spot;
+  });
+  // Pirate Shore pier: the client places ten spots around its platform.
+  const pierX = -288 + 104.5, pierEnd = 288 + 132;
+  const seaPositions = [];
+  for (const side of [-1, 1]) {
+    for (const dz of [-14, -4]) seaPositions.push([pierX + side * 3.5, pierEnd + dz]);
+    for (const dz of [3, 8]) seaPositions.push([pierX + side * 7.8, pierEnd + dz]);
+  }
+  seaPositions.push([pierX - 2.5, pierEnd + 13.2], [pierX + 2.5, pierEnd + 13.2]);
+  const sea = seaPositions.map(([x, z], i) => {
+    const spot = node(`fish_sea_${i}`, 'rod', 'tuna', x, z, 0, 'Pirate Shore', 15);
+    spot.catches = ['tuna', 'stingray', 'tigershark'];
+    return spot;
+  });
+  return [...lake, ...river, ...ice, ...sea];
 }
 
 export function createNodes() {
@@ -307,7 +326,7 @@ export function createNodes() {
  * mapping server-side prevents a client from choosing an arbitrary inventory
  * id while still allowing the shared node list to remain compact.
  */
-export function gatherYield(node) {
+export function gatherYield(node, requestedType = null) {
   if (!node || typeof node !== 'object') return null;
   if (node.kind === 'mine') {
     const rock = ROCKS[node.type];
@@ -318,7 +337,8 @@ export function gatherYield(node) {
     return tree?.log ? { skill: 'woodcutting', id: tree.log, amount: 1, xp: Number(tree.xp) || 0 } : null;
   }
   if (node.kind === 'net' || node.kind === 'rod') {
-    const fish = FISH[node.type];
+    const fish = FISH[requestedType || node.type];
+    if (requestedType && !(node.catches || [node.type]).includes(requestedType)) return null;
     if (fish && fish.tool === node.kind) {
       return { skill: 'fishing', id: fish.id, amount: 1, xp: Number(fish.xp) || 0 };
     }

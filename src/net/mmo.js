@@ -586,7 +586,7 @@ export class MmoClient {
     }
     if (msg.type === 'monster_state') {
       this.entities.monsters = (this.entities.monsters || []).map((entry) => entry.id === msg.id
-        ? { ...entry, hp: msg.hp, alive: msg.alive, controller_id: msg.controller_id ?? entry.controller_id, x: msg.x ?? entry.x, y: msg.y ?? entry.y, z: msg.z ?? entry.z, yaw: msg.yaw ?? entry.yaw }
+        ? { ...entry, hp: msg.hp, alive: msg.alive, controller_id: msg.controller_id ?? entry.controller_id, x: msg.x ?? entry.x, y: msg.y ?? entry.y, z: msg.z ?? entry.z, yaw: msg.yaw ?? entry.yaw, state: msg.state ?? entry.state }
         : entry);
       for (const monster of this.game?.monsters || []) {
         if (monster.serverId !== msg.id) continue;
@@ -594,6 +594,18 @@ export class MmoClient {
       }
       this.syncAuthoritativeMonsters();
       this.view?.applyMonsterState?.(msg);
+      return;
+    }
+    if (msg.type === 'monster_hit') {
+      const player = this.game?.player;
+      if (player && Number.isFinite(Number(msg.hp))) {
+        player.hp = Math.max(0, Number(msg.hp));
+        player.hurtT = Math.max(player.hurtT || 0, 0.35);
+        if (player.hp === 0) { player.dead = true; player.setState?.('dead', 1); }
+        const [sx, sy] = this.game.screenOf(player.pos.x, player.pos.y + 1.9, player.pos.z);
+        this.game?.hud?.floatText?.(sx, sy, `-${msg.damage}`, 'hurt');
+        this.game?.refreshHud?.();
+      }
       return;
     }
     if (msg.type === 'loot_roll') {
@@ -752,7 +764,8 @@ export class MmoClient {
     const world = this.game?.world;
     if (!nodes.length || !world) return;
     for (const local of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || [])]) {
-      const remote = nodes.find((entry) => entry.type === local.type && Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
+      const remote = nodes.find((entry) => entry.id === local.serverId)
+        || nodes.find((entry) => entry.type === local.type && Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
       if (!remote) continue;
       local.serverId = remote.id;
       local.ready = remote.ready !== false;
@@ -867,18 +880,20 @@ export class MmoClient {
   }
 
   updateMonster(monster) {
-    if (!this.ws || this.ws.readyState !== 1 || this.you?.guest !== false || !monster?.serverId || monster.dead) return false;
+    if (!this.ws || this.ws.readyState !== 1 || this.you?.guest !== false || !monster?.serverId || monster.dead
+      || monster.serverController !== true) return false;
     const now = Date.now();
     const last = this.monsterMoveAt.get(monster.serverId) || 0;
     const previous = this.monsterMovePos.get(monster.serverId);
     const yaw = monster.yaw || 0;
     if (previous && Math.hypot(monster.x - previous.x, monster.z - previous.z) < 0.25
-      && Math.abs(yaw - previous.yaw) < 0.12) return false;
+      && Math.abs(yaw - previous.yaw) < 0.12 && monster.state === previous.state
+      && now - last < 750) return false;
     if (now - last < 220) return false;
     this.monsterMoveAt.set(monster.serverId, now);
-    this.monsterMovePos.set(monster.serverId, { x: monster.x, z: monster.z, yaw });
+    this.monsterMovePos.set(monster.serverId, { x: monster.x, z: monster.z, yaw, state: monster.state });
     this.ws.send(encode('monster_move', {
-      id: monster.serverId, x: monster.x, y: monster.y, z: monster.z, yaw,
+      id: monster.serverId, x: monster.x, y: monster.y, z: monster.z, yaw, state: monster.state,
     }));
     return true;
   }
@@ -902,18 +917,18 @@ export class MmoClient {
     return true;
   }
 
-  attackMonster(monsterId) {
+  attackMonster(monsterId, combo = 0) {
     if (!this.ws || this.ws.readyState !== 1 || !monsterId) return false;
     this.view?.emitMove?.();
-    this.ws.send(encode('attack', { monster_id: String(monsterId) }));
+    this.ws.send(encode('attack', { monster_id: String(monsterId), combo }));
     return true;
   }
 
-  gatherNode(nodeId, done) {
+  gatherNode(nodeId, done, catchId = null) {
     if (!this.ws || this.ws.readyState !== 1 || !nodeId) return false;
     const request_id = `gather_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     this.pendingGather.set(request_id, done || (() => {}));
-    this.ws.send(encode('gather', { node_id: String(nodeId), request_id }));
+    this.ws.send(encode('gather', { node_id: String(nodeId), catch_id: catchId, request_id }));
     return true;
   }
 

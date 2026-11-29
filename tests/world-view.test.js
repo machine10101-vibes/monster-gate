@@ -197,6 +197,9 @@ test('authoritative combat results update local monster health and show server d
   assert.equal(view.applyCombatResult({ monster_id: 'mob-1', damage: 17, hp: 73, killed: false }), true);
   assert.equal(game.monsters[0].hp, 73);
   assert.deepEqual(floats, [[12, 20, '17', '']]);
+  game.monsters[0].lastServerHitId = 4;
+  assert.equal(view.applyCombatResult({ monster_id: 'mob-1', damage: 12, hp: 61, hit_id: 4 }), true);
+  assert.equal(floats.length, 1, 'the acknowledged hit was already drawn by the monster state');
   assert.equal(view.applyCombatResult({ monster_id: 'missing', damage: 9, hp: 0, killed: true }), false);
 });
 

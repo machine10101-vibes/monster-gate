@@ -250,6 +250,8 @@ export function normalizePlayer(raw, fallbackY = 3) {
     yaw: clampNum(raw.yaw ?? raw.heading, -Math.PI * 8, Math.PI * 8, 0),
     move: clampNum(raw.move, 0, 1, 0),
     anim: animOf(raw.anim ?? raw.state),
+    combo: clampNum(raw.combo, 0, 2, 0),
+    attack_u: clampNum(raw.attack_u, 0, 1, 0),
     held: typeof raw.held === 'string' && raw.held ? raw.held : 'blade',
     sheath: typeof raw.sheath === 'string' ? raw.sheath : null,
     look: cleanLook(raw.look),
@@ -418,6 +420,10 @@ export class SnapshotBuffer {
       yaw: angLerp(a.pose.yaw, b.pose.yaw, u),
       move: a.pose.move + (b.pose.move - a.pose.move) * u,
       anim: u < 0.5 ? a.pose.anim : b.pose.anim,
+      combo: u < 0.5 ? a.pose.combo : b.pose.combo,
+      attack_u: a.pose.anim === ANIM.attack && b.pose.anim === ANIM.attack && a.pose.combo === b.pose.combo
+        ? (a.pose.attack_u || 0) + ((b.pose.attack_u || 0) - (a.pose.attack_u || 0)) * u
+        : (u < 0.5 ? a.pose.attack_u : b.pose.attack_u) || 0,
       snapped: false,
     };
   }
@@ -522,7 +528,8 @@ export class WorldView {
     if (monster) {
       if (Number.isFinite(Number(result.hp))) monster.hp = Number(result.hp);
       const point = this.game?.screenOf?.(monster.x, (monster.y || 0) + 2.2, monster.z, true);
-      if (point?.length >= 2 && point[2] !== false && Number.isFinite(Number(result.damage))) {
+      if (point?.length >= 2 && point[2] !== false && Number.isFinite(Number(result.damage))
+        && (result.hit_id == null || monster.lastServerHitId !== result.hit_id)) {
         this.game?.hud?.floatText?.(point[0], point[1], String(Math.max(0, Math.floor(Number(result.damage)))), '');
       }
     }
@@ -661,9 +668,11 @@ export class WorldView {
       yaw: p.yaw,
       move: p.move,
       anim: p.anim,
+      combo: p.combo,
+      attack_u: p.attack_u,
     });
     if (!row.remote.ready) {
-      row.remote.present?.({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, move: p.move, anim: p.anim, hp: p.hp });
+      row.remote.present?.({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, move: p.move, anim: p.anim, combo: p.combo, attack_u: p.attack_u, hp: p.hp });
     }
   }
 
@@ -1328,6 +1337,8 @@ export class WorldView {
       z: p.pos.z,
       yaw: p.yaw,
       anim: animOf(p.state),
+      combo: p.state === 'attack' ? p.combo : 0,
+      attack_u: p.state === 'attack' ? Math.min(1, p.stateT / Math.max(0.01, p.stateDur)) : 0,
       move: p.moveAmt || 0,
       held: p.heldKind || 'blade',
       sheath: p.sheathKind || null,

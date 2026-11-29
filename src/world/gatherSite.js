@@ -240,7 +240,7 @@ function buildLake(world) {
     world.group.add(mesh);
     const sx = Math.min(DOCK.x1 - 0.6, Math.max(DOCK.x0 + 0.55, s.x));
     const sz = Math.min(DOCK.z + DOCK.hw - 0.45, Math.max(DOCK.z - DOCK.hw + 0.45, s.z));
-    return { ...s, id: `${s.kind}${i}`, y: WATER_Y, standX: sx, standZ: sz, standY: DOCK.y, mesh, jump: null, nextJump: 2 + i * 1.7, run: 0.9, from: 0 };
+    return { ...s, id: `${s.kind}${i}`, serverId: `fish_lake_${i}`, y: WATER_Y, standX: sx, standZ: sz, standY: DOCK.y, mesh, jump: null, nextJump: 2 + i * 1.7, run: 0.9, from: 0 };
   });
   world.fishSpots = spots;
   world.fishMats = mats;
@@ -268,7 +268,8 @@ function addFishSpot(world, def, y) {
   mesh.renderOrder = 3;
   world.group.add(mesh);
   const n = world.fishSpots.length;
-  const spot = { ...def, id: `${def.site}${n}`, y, standY: world.heightAt(def.standX, def.standZ), mesh, jump: null, nextJump: 2 + (n % 5) * 1.3 };
+  const offset = def.site === 'river' ? FISH_SPOTS.length : def.site === 'ice' ? FISH_SPOTS.length + RIVER_SPOTS.length : FISH_SPOTS.length + RIVER_SPOTS.length + ICE_HOLES.length;
+  const spot = { ...def, id: `${def.site}${n}`, serverId: `fish_${def.site}_${n - offset}`, y, standY: world.heightAt(def.standX, def.standZ), mesh, jump: null, nextJump: 2 + (n % 5) * 1.3 };
   world.fishSpots.push(spot);
   return spot;
 }
@@ -384,6 +385,7 @@ function buildWoods(world) {
         world.occupy(x, z, 1.55);
         const node = {
           id: `${grove.type}${placed}`,
+          serverId: `tree_${grove.type}_${placed}`,
           type: grove.type,
           x,
           z,

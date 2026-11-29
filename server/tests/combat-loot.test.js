@@ -34,6 +34,7 @@ test('solo-world loot goes to the highest damage contributor', async () => {
   const f = fixture();
   f.a.serverDamage = 10;
   f.b.serverDamage = 25;
+  f.monster.hp = f.monster.maxHp = 35;
   // Remove party membership while keeping both hunters in World 1.
   let t = 10_000;
   f.engine = createCombatLoot({
@@ -56,7 +57,8 @@ test('server attack owns damage, kill, XP, gold, respawn and rejects forged rang
   await assert.rejects(() => f.engine.attack(f.a, 'm1'), /out of range/);
   f.a.x = 0;
   const hit = await f.engine.attack(f.a, 'm1');
-  assert.deepEqual(hit, { monster_id: 'm1', damage: 20, hp: 0, killed: true });
+  assert.deepEqual(hit, { monster_id: 'm1', damage: 20, hp: 0, killed: true, hit_id: 1 });
+  assert.ok(f.messages.some((m) => m.type === 'monster_state' && m.damage === 20 && m.hit_id === 1 && m.attacker_id === 'a'));
   assert.equal(f.monster.dead, true);
   assert.equal(f.grants.filter((g) => g.kind === 'xp').length, 2);
   assert.equal(f.grants.filter((g) => g.kind === 'gold').length, 2);
