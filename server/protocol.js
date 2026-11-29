@@ -265,6 +265,7 @@ export function monsterView(m) {
     maxHp: m.maxHp,
     level: m.level,
     dmg: m.dmg,
+    controller_id: m.controllerId || null,
     zone: m.zone,
     alive: m.hp > 0,
   };

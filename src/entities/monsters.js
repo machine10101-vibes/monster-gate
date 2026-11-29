@@ -316,6 +316,7 @@ export class Monster {
   applyServerState(state) {
     if (!state || !Number.isFinite(Number(state.hp))) return;
     this.serverAuthoritative = true;
+    this.serverController = state.controller_id === this.game?.mmo?.you?.id;
     const previousHp = this.hp;
     const maxHp = Number(state.maxHp ?? state.max_hp);
     if (Number.isFinite(maxHp) && maxHp > 0) this.maxHp = maxHp;
@@ -605,6 +606,10 @@ export class Monster {
         this.hp = state.hp;
         this.obj.position.set(this.x, this.y, this.z);
         this.obj.rotation.y = this.yaw;
+      }
+      if (!this.serverController) {
+        this.animate(dt, 99);
+        return;
       }
     }
     if (this.puppet) {

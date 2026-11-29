@@ -501,6 +501,7 @@ export class Player {
     this.attackStep = step;
     this.attackHitFrac = step ? step.hit : clamp((item.hit ?? item.dur * 0.6) / item.dur, 0.05, 0.9);
     this.setState('attack', item.dur * swing * (step ? step.dur : 1));
+    this.game.mmo?.sendCombatPose?.();
     this.game.audio.swing(weaponFamily(item, item.held || this.heldKind));
   }
 
@@ -942,6 +943,7 @@ export class Player {
     this.castDur = this.castT;
     if (this.state !== 'roll' && this.state !== 'attack' && this.state !== 'dead' && this.state !== 'stagger') {
       this.setState('use', Math.max(0.24, Math.min(0.4, dur)));
+      this.game.mmo?.sendCombatPose?.();
       this.potionDone = true;
     }
   }
