@@ -28,17 +28,18 @@ const BIOMES = {
   J: { id: 'jungle', name: 'Northern Jungle', color: '#3f8f3c', blurb: 'Light jungle, open glades and tribe villages.' },
 };
 
+// Every tile that is not built is open ocean.
 const CODES = [
-  'PPPPPPSSSS',
-  'PFVVFFFFFS',
-  'PFVVJJFFFS',
-  'PRFVJJIIIS',
-  'RRMMMFIIIS',
-  'MRLMOMAHMS',
-  'CRMMRMAHDD',
-  'SCCQQRFFDS',
-  'SSCQQHFFSS',
-  'SSSCSCSSSS',
+  'SSSSSSSSSS',
+  'SSVVSSFFFS',
+  'SSVVJJFFFS',
+  'SJSVJJIIIS',
+  'SJSMMFIIIS',
+  'SRLMOMAHMS',
+  'SRMMRMAHSS',
+  'SCCQQRFFSS',
+  'SSSQQSFFSS',
+  'SSSSSSSSSS',
 ];
 
 /** Tiles that share an edge or a corner with Oakhollow and are built in the world. */
@@ -71,6 +72,8 @@ const RING = {
   '7,2': ['mossmere', 'North of Glimmerfrost. Mossmere is forest round two still meres and mossy crags; a pass climbs south into the glacier, and the meres freeze over toward the snow.'],
   '8,2': ['rimewood', 'North of Glacier Bay. Rimewood is snowy pine forest thawing to green, running east to the beach where floes drift up from the bay.'],
   '2,5': ['lagoon', 'West of Brookside. A pass through the western peaks opens onto Mirrormere Oasis, a turquoise lagoon ringed by palms, ferns and flowering jungle.'],
+  '1,4': ['mistneck', 'North of Silverrun Canopy. Mistwood Neck is the narrow jungle neck of the western peninsula, giant trees and fern under mist, with the sea close on both sides.'],
+  '1,3': ['silverleaf', 'The tip of the western peninsula. Silverleaf is an elven village of white stone and pale timber among the giant trees, looking out over the sea on three sides.'],
   '1,5': ['canopy', 'West of the oasis. Silverrun Canopy is thick jungle under giant trees, with an overgrown stone temple, carved idols and roaming Bengal Tigers.'],
   '2,6': ['sunken', 'South of the oasis, west of Longacre. Southmead is dense jungle with bamboo groves, pools and tall grass, where Battle Raptors hunt in packs.'],
   '1,6': ['tigerwood', 'Southwest of the oasis. Runmouth is a steaming jungle hollow with a wrecked pirate ship half swallowed by roots, haunted by Cursed Pirates.'],
@@ -97,8 +100,8 @@ const NAMES = [
   ['Frostwall', 'High Ice', 'Snowgate', 'White Pass', 'North Peak', 'Stormhorn', 'Gull Deep', 'Grey Narrows', 'Boreal Sea', 'Far North'],
   ['Greymarch', 'Pinehollow', 'Cinderfall', 'Hellspire', 'Northwood', 'Hartwood', 'Pinestrand', 'Elmshade', 'Coldridge', 'Windward Sea'],
   ['Fellwatch', 'Bramblewood', 'Dawnspire', 'The Endless Field', 'Vinecrest', 'Sunfeather', 'Darkbough', 'Mossmere', 'Rimewood', 'Floe Water'],
-  ['Riverwatch', 'Silverbend', 'Fernwood', 'Ashen Road', 'Fernreach', 'Mistvale', 'Rimefang Mesa', 'Glimmerfrost', 'Glacier Bay', 'Northern Sea'],
-  ['Westwater', 'Millrace', 'Buttermead', 'Harefield', 'Northleas', 'Goldmead', 'Snowfall', 'Icewind Reach', 'Frostshore', 'Grey Swell'],
+  ['Riverwatch', 'Silverleaf', 'Fernwood', 'Ashen Road', 'Fernreach', 'Mistvale', 'Rimefang Mesa', 'Glimmerfrost', 'Glacier Bay', 'Northern Sea'],
+  ['Westwater', 'Mistwood Neck', 'Buttermead', 'Harefield', 'Northleas', 'Goldmead', 'Snowfall', 'Icewind Reach', 'Frostshore', 'Grey Swell'],
   ['Westmead', 'Silverrun', 'Mirrormere', 'Brookside', 'Oakhollow', 'Eastleas', 'Gilantre', 'Gilantre', 'Seawind Leas', 'Eastern Sea'],
   ['Sandcliff', 'Runmouth', 'Southmead', 'Longacre', 'Southford', 'Hayfield', 'Gilantre', 'Gilantre', 'Broken Arch', 'Old Stones'],
   ['Seagate', 'Shellbeach', 'Pirate Shore', 'Sunspill', 'Glassroad', 'Reedford', 'Silverrun Reach', 'Elderwood', 'Sunken Yard', 'Grey Sea'],

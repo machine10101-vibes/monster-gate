@@ -199,6 +199,43 @@ function landCacheOf(tileCanvas) {
   return cache;
 }
 
+/** True for a point on an unbuilt (open ocean) tile inside the world grid. */
+function openSeaAt(wx, wz) {
+  const { ftx, ftz } = worldToTileUv(wx, wz);
+  const tx = Math.floor(ftx);
+  const tz = Math.floor(ftz);
+  if (tx < 0 || tz < 0 || tx >= 10 || tz >= 10) return false;
+  return !tileAt(tx, tz)?.built;
+}
+
+/** Open-sea colour, blending into the nearest built tile's own water within a short band of its edge. */
+const SEA_BLEND = 30;
+function seaBeside(wx, wz, cache) {
+  const deep = oceanColor(wx, wz, 1);
+  const { ftx, ftz } = worldToTileUv(wx, wz);
+  const tx = Math.floor(ftx);
+  const tz = Math.floor(ftz);
+  let best = null;
+  let bestD = SEA_BLEND;
+  for (let dz = -1; dz <= 1; dz++)
+    for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dz) continue;
+      const t = tileAt(tx + dx, tz + dz);
+      if (!t?.built) continue;
+      const o = originOf(t);
+      const cx = Math.max(o.x, Math.min(o.x + TILE_SIZE - 0.5, wx));
+      const cz = Math.max(o.z, Math.min(o.z + TILE_SIZE - 0.5, wz));
+      const d = Math.hypot(wx - cx, wz - cz);
+      if (d >= bestD) continue;
+      const c = colorFromLand(t, cx, cz, cache);
+      // Only water at the land's edge carries over; a headland held up to the edge stays a shore.
+      if (!c || !(c[2] > c[0] + 30)) continue;
+      bestD = d;
+      best = c;
+    }
+  return best ? mix3(deep, best, smoothstep(SEA_BLEND, 0, bestD)) : deep;
+}
+
 function colorFromLand(tile, wx, wz, cache) {
   const img = cache.get(tile.id);
   if (!img) return null;
@@ -377,6 +414,11 @@ export function rasterPlaymap({ width, height, minX, minZ, scale = 1, tileCanvas
       const wx = minX + (x + 0.5) / scale;
       const wz = minZ + (y + 0.5) / scale;
       let rgb = cache.size ? builtTerrainColor(wx, wz, cache) : null;
+      if (!rgb && cache.size && openSeaAt(wx, wz)) {
+        // With real terrain, every unbuilt tile is open sea right up to the land, and its blue
+        // runs into the coast water the land painted itself, so no square seam shows.
+        rgb = mix3(parchment(wx, wz), seaBeside(wx, wz, cache), outerRimFade(wx, wz, 1));
+      }
       if (!rgb) {
         rgb = parchment(wx, wz);
         const ow = oceanWeight(wx, wz);

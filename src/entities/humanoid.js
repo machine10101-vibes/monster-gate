@@ -338,6 +338,20 @@ export function buildHumanoid(o = {}) {
           for (let x = 4; x < 16; x++) for (let z = 3; z < 6; z++) H.set(x, y, z, hairAt(x, y, z));
       }
     }
+    // Pointed elven ears: up and back from the side of the head, skin coloured, in front of the hair.
+    if (c.ears === 'elf') {
+      for (const s of [-1, 1]) {
+        const bx = s < 0 ? 3 : 16;
+        for (let k = 0; k < 4; k++) {
+          const x = bx + s * k;
+          for (let y = rowY(5) + k; y < rowY(8) + Math.round(k * 1.4); y++) {
+            if (k === 3 && y < rowY(8)) continue;
+            H.set(x, y, 9, k === 0 ? skinShade : c.skin);
+            if (k < 2) H.set(x, y, 10, skinShade);
+          }
+        }
+      }
+    }
     if (c.hat === 'straw') {
       for (let z = 0; z < 20; z++)
         for (let x = 0; x < 20; x++) {

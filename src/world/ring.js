@@ -8,6 +8,8 @@ import { VOLCANIC_SPECS, volcanicFeature, paintVolcanicCell, dressVolcanic, embe
 import { DESERT_SPECS, desertFeature, paintDesertCell, dressDesert, carveDesert, openLongacreSouth, openDunesEast } from './desert.js';
 import { buildHouse } from './models.js';
 import { NORTH_JUNGLE_SPECS, northFeature, paintNorthCell, dressNorthJungle, northEmber, northChill } from './northJungle.js';
+import { PENINSULA_SPECS, PENINSULA_KINDS, elvenFeature, paintElvenCell, dressElven } from './elven.js';
+import { oceanRectsFor, shapeCoast } from './coast.js';
 import { EAST_COAST_SPECS, coastFeature, paintCoastCell, coastChill, dressFrozenCoast, dressSeawind, OCEAN_FLOOR } from './eastCoast.js';
 import { NORTH_FOREST_SPECS, NORTH_FOREST_KINDS, forestFeature, paintForestCell, forestChill, forestDetailBiome, dressNorthForest } from './northForest.js';
 import { GILANTRE_SPECS, openGilantreWest, carveGilantre, dressGilantre } from './gilantre.js';
@@ -481,6 +483,7 @@ const SPECS = {
   ...NORTH_JUNGLE_SPECS,
   ...EAST_COAST_SPECS,
   ...NORTH_FOREST_SPECS,
+  ...PENINSULA_SPECS,
 };
 
 const HAY = 6;
@@ -662,6 +665,7 @@ function applyFeature(h, x, z, spec) {
   if (spec.arctic) return arcticFeature(h, x, z, spec);
   if (spec.volcanic) return volcanicFeature(h, x, z, spec);
   if (spec.north) return northFeature(h, x, z, spec);
+  if (spec.elven) return elvenFeature(h, x, z, spec);
   if (spec.jungle) return jungleFeature(h, x, z, spec);
   if (spec.desert) return desertFeature(h, x, z, spec);
   if (spec.northForest) return forestFeature(h, x, z, spec, authoredFeature);
@@ -834,6 +838,10 @@ function makeTile(spec, edges) {
         paintNorthCell({ zone, top, tint, forest }, H, x, z, k, k === PATH || mask[i] > 0, n, spec);
         continue;
       }
+      if (spec.elven) {
+        paintElvenCell({ zone, top, tint, forest }, H, x, z, k, k === PATH || mask[i] > 0, n, spec);
+        continue;
+      }
       if (spec.jungle) {
         paintJungleCell({ zone, top, tint, forest }, H, x, z, k, k === PATH || mask[i] > 0, n, spec);
         continue;
@@ -924,6 +932,8 @@ function specEdges(kind, oak, south, made) {
   if (kind === 'lagoon') return { e: colOf(b, 0) };
   if (kind === 'sunken') return { e: colOf(made.longacre, 0), n: rowOf(made.lagoon, W - 1) };
   if (kind === 'canopy') return { e: colOf(made.lagoon, 0) };
+  if (kind === 'mistneck') return { s: rowOf(made.canopy, 0) };
+  if (kind === 'silverleaf') return { s: rowOf(made.mistneck, 0) };
   if (kind === 'tigerwood') return { n: rowOf(made.canopy, W - 1), e: colOf(made.sunken, 0) };
   if (kind === 'pirateshore') return { n: rowOf(made.sunken, W - 1) };
   if (kind === 'shellbeach') return { n: rowOf(made.tigerwood, W - 1), e: colOf(made.pirateshore, 0) };
@@ -1102,7 +1112,7 @@ function arcticPass(data, kind, cut) {
 }
 
 export function generateRing(oak, south) {
-  const order = ['northleas', 'brookside', 'eastleas', 'harefield', 'goldmead', 'longacre', 'hayfield', 'lagoon', 'sunken', 'canopy', 'tigerwood', 'pirateshore', 'shellbeach', 'snowfall', 'icewind', 'rimefang', 'glimmerfrost', 'ashroad', 'warfield', 'dawnspire', 'hellspire', 'cinderfall', 'sunspill', 'glassroad', 'deepwell', 'greenbowl', 'gilantreNw', 'gilantreNe', 'gilantreSw', 'gilantreSe', 'silverrunNorth', 'silverrunWest', 'silverrunEast', 'silverrunRiver', 'silverrunPeak', 'fernreach', 'mistvale', 'vinecrest', 'sunfeather', 'glacierbay', 'frostshore', 'seawind', ...NORTH_FOREST_KINDS];
+  const order = ['northleas', 'brookside', 'eastleas', 'harefield', 'goldmead', 'longacre', 'hayfield', 'lagoon', 'sunken', 'canopy', 'tigerwood', 'pirateshore', 'shellbeach', 'snowfall', 'icewind', 'rimefang', 'glimmerfrost', 'ashroad', 'warfield', 'dawnspire', 'hellspire', 'cinderfall', 'sunspill', 'glassroad', 'deepwell', 'greenbowl', 'gilantreNw', 'gilantreNe', 'gilantreSw', 'gilantreSe', 'silverrunNorth', 'silverrunWest', 'silverrunEast', 'silverrunRiver', 'silverrunPeak', 'fernreach', 'mistvale', 'vinecrest', 'sunfeather', 'glacierbay', 'frostshore', 'seawind', ...NORTH_FOREST_KINDS, ...PENINSULA_KINDS];
   const made = {};
   const lands = [];
   for (const kind of order) {
@@ -1189,7 +1199,74 @@ export function generateRing(oak, south) {
   stitchSilverrunToGilantre(lands);
   stitchSilverrunRiver(lands);
   blendSilverrunEcotones(lands);
+  shapeCoasts(lands);
   return lands;
+}
+
+/** Sides of a land whose coast was designed by its own biome; the shared coast leaves them alone. */
+function designedSides(kind, spec) {
+  const out = [];
+  if (spec.eastCoast || spec.eastShore) out.push('e');
+  if (spec.northShore) out.push('n');
+  if ((spec.jungle && spec.coast) || (spec.desert && spec.beach) || kind === 'silverrunRiver') out.push('s');
+  return out;
+}
+
+/**
+ * Natural coastlines on every edge of the built world that faces open ocean (see coast.js), then
+ * seams re-matched so two lands always meet at the same height.
+ */
+function shapeCoasts(lands) {
+  const built = new Set(TILES.filter((t) => t.built).map((t) => `${t.tx},${t.tz}`));
+  const isOcean = (x, z) => !built.has(`${x},${z}`);
+  const byTile = new Map();
+  for (const land of lands) {
+    const tile = TILES.find((t) => t.kind === land.kind);
+    if (!tile) continue;
+    byTile.set(`${tile.tx},${tile.tz}`, land);
+    const spec = SPECS[land.kind] || GILANTRE_SPECS[land.kind] || {};
+    const rects = oceanRectsFor(tile.tx, tile.tz, isOcean, designedSides(land.kind, spec));
+    if (!rects.length) continue;
+    const style = spec.arctic ? 'arctic' : spec.volcanic ? 'volcanic' : spec.desert ? 'desert' : 'temperate';
+    land.coastCells = shapeCoast(land, rects, style);
+    land.coastStyle = style;
+    // New beaches take the strand detail (driftwood, shells, beach rocks) like the northern shore's.
+    const beach = land.data.coastBeach;
+    const prev = land.detailBiome;
+    if (beach) land.detailBiome = (lx, lz) => (lx >= 0 && lz >= 0 && lx < W && lz < W && beach[lz * W + lx] ? 'strand' : prev ? prev(lx, lz) : null);
+  }
+  // A seam's two border cells must agree; where the coast reached one side further, both take the lower.
+  const touched = new Set();
+  for (const [key, a] of byTile) {
+    const [tx, tz] = key.split(',').map(Number);
+    const east = byTile.get(`${tx + 1},${tz}`);
+    const south = byTile.get(`${tx},${tz + 1}`);
+    if (east && (a.coastCells || east.coastCells)) {
+      for (let k = 0; k < W; k++) {
+        const i = k * W + W - 1;
+        const j = k * W;
+        const m = Math.min(a.data.H[i], east.data.H[j]);
+        if (a.data.H[i] !== m || east.data.H[j] !== m) {
+          a.data.H[i] = m;
+          east.data.H[j] = m;
+          touched.add(a).add(east);
+        }
+      }
+    }
+    if (south && (a.coastCells || south.coastCells)) {
+      for (let k = 0; k < W; k++) {
+        const i = (W - 1) * W + k;
+        const j = k;
+        const m = Math.min(a.data.H[i], south.data.H[j]);
+        if (a.data.H[i] !== m || south.data.H[j] !== m) {
+          a.data.H[i] = m;
+          south.data.H[j] = m;
+          touched.add(a).add(south);
+        }
+      }
+    }
+  }
+  for (const land of lands) if (land.coastCells || touched.has(land)) reslope(land.data.H, land.data.slope);
 }
 
 export function sampleLands(lands, x, z) {
@@ -1477,6 +1554,10 @@ function dressLand(world, land) {
   }
   if (spec.north) {
     dressNorthJungle(world, land, spec);
+    return;
+  }
+  if (spec.elven) {
+    dressElven(world, land, spec);
     return;
   }
   if (spec.jungle) {

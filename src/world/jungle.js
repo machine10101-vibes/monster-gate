@@ -31,7 +31,8 @@ export const JUNGLE_SPECS = {
     knolls: [[30, 40, 10, 3.2], [118, 112, 9, 2.8], [40, 122, 8, 2.2], [120, 30, 8, 2.4]],
     pools: [[28, 102, 8, 6]],
     ruin: { cx: 82, cz: 66, r: 15 },
-    roads: [[[143, 80], [112, 76], [92, 70], [82, 84], [78, 110], [70, 143]]],
+    // The second road leaves the temple north for the peninsula (Mistwood Neck and Silverleaf).
+    roads: [[[143, 80], [112, 76], [92, 70], [82, 84], [78, 110], [70, 143]], [[90, 53], [96, 34], [92, 14], [88, 0]]],
     dress: { giants: 12, broadleaf: 52, palms: 12, bananas: 12, bamboo: 8, bigLeaves: 70, ferns: 62, heliconia: 14, orchids: 26, hibiscus: 6, bushes: 24, mangrove: 4, rocks: 22, boulders: 6 },
   },
   sunken: {
@@ -277,7 +278,9 @@ export function dressJungle(world, land, spec) {
   const D = budgeted(spec.dress, J);
   const jun = (world.jungle ||= { lands: [], yards: [], piers: [], gates: [] });
   // The Northern Jungle keeps its own list so its glades stay free of tigers, raptors and pirates.
-  if (spec.north) (jun.north ||= []).push(land);
+  // The elven village keeps itself free of them too.
+  if (spec.elven) (jun.north ||= []).push(land);
+  else if (spec.north) (jun.north ||= []).push(land);
   else jun.lands.push(land);
 
   const place = (parts, lx, lz, rot, scale, o = {}) => {

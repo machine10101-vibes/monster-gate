@@ -520,16 +520,19 @@ test('Oakhollow guild/tent and Brookside meadow skirts have no 1-unit cracks', (
   assert.equal(whole.cracks, 0, `brookside whole-tile cracks ${whole.cracks}/${whole.samples}`);
 });
 
-test('hunter map paints uncharted parchment and one ocean, not biome blocks', () => {
-  const unbuilt = TILES.find((t) => !t.built && t.biome !== 'sea');
+test('hunter map paints one ocean round the built world, not biome blocks', () => {
+  // Every tile not built is open ocean (2026-11-29): no uncharted land is left on the map.
+  assert.deepEqual(TILES.filter((t) => !t.built && t.biome !== 'sea').map((t) => t.n), []);
   const sea = TILES.find((t) => t.biome === 'sea');
   const built = TILES.find((t) => t.kind === 'oakhollow');
-  assert.ok(unbuilt && sea && built);
-  const uo = originOf(unbuilt);
+  assert.ok(sea && built);
   const so = originOf(sea);
   assert.ok(chartedWeight(72, 76) > 0.8, 'oakhollow stays charted');
-  assert.ok(chartedWeight(uo.x + 72, uo.z + 72) < 0.2, 'planned interior is uncharted');
   assert.ok(oceanWeight(so.x + 72, so.z + 72) > 0.7, 'south sea is one ocean');
+  for (const t of TILES.filter((tt) => !tt.built)) {
+    const o = originOf(t);
+    assert.ok(oceanWeight(o.x + 72, o.z + 72) > 0.7, `tile ${t.n} is ocean on the map`);
+  }
   const rgba = rasterPlaymap({ width: 96, height: 96, minX: -48, minZ: 1080, scale: 1 });
   let blue = 0;
   for (let y = 40; y < 56; y++) {

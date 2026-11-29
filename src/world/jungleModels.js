@@ -3,6 +3,7 @@ import { VoxelModel, RNG, hash3, jitter, mix, shade, clamp } from '../engine/vox
 import { J } from './models.js';
 import { buildShips } from './jungleShips.js';
 import { buildTribeModels, TRIBE_LODS } from './tribeModels.js';
+import { buildElvenModels, ELVEN_LODS } from './elvenModels.js';
 
 /**
  * Props for the tropical jungle oasis tiles and the pirate shipyard: palms, canopy giants,
@@ -69,6 +70,7 @@ export const LODS = {
   pierEnd: { k: 3.2, thr: 0.12 },
   pierPlatform: { k: 2, thr: 0.12 },
   ...TRIBE_LODS,
+  ...ELVEN_LODS,
 };
 export const TIMES = {};
 let curLod = null;
@@ -2599,6 +2601,7 @@ export function buildJungleModels() {
     treasureChest: setLod('treasureChest', buildTreasureChest),
     skullTotems: setLod('skullTotems', buildSkullTotems),
     ...buildTribeModels({ blob, cyl, tube, bundle, setLod }),
+    ...buildElvenModels({ blob, cyl, tube, bundle, setLod }),
     ...Object.fromEntries(
       Object.entries(buildShips({ blob, cyl, leaf, mossify, vines, skullPix, bundle, setLod })).map(([k, v]) => [k, Array.isArray(v[0]) ? v : [v]])
     ),

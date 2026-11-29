@@ -153,7 +153,13 @@ test('Darkbough fades toward Sunfeather\'s jungle on the west, and Sunfeather to
   };
   const d = land('darkbough');
   assert.ok(blue(d, 1, 10) < blue(d, 60, 100) - 0.08, 'jungle-warm green at the west edge, cool forest green inside');
-  assert.ok(land('sunfeather').detailBiome == null, 'Sunfeather keeps its own jungle kit');
+  // Sunfeather keeps its own jungle kit; since 2026-11-29 only its new north beach (open sea) takes the strand kit.
+  const sun = land('sunfeather');
+  for (let z = 50; z < W - 4; z += 6) for (let x = 6; x < W - 6; x += 6) assert.equal(sun.detailBiome?.(x, z) ?? null, null, `Sunfeather jungle at ${x},${z}`);
+  for (let z = 0; z < 60; z++) for (let x = 0; x < W; x++) {
+    const b = sun.detailBiome?.(x, z) ?? null;
+    if (b !== null) assert.equal(b, 'strand', `only beach cells change kit (${x},${z})`);
+  }
   assert.equal(typeof d.detailBiome, 'function');
   assert.equal(d.detailBiome(70, W - 3), 'arctic', 'snow takes the frost kit');
   const p = land('pinestrand');

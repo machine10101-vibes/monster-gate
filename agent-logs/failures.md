@@ -211,3 +211,22 @@
 - Root cause: region-wide quota with no clean-up; the region spans eight tiles.
 - Retry reason: design flaw found by the audit; the unit test had only covered one neighbourhood.
 - Outcome: quotas count only monsters in the lands round the hunter; idle regional monsters more than 320 from every hunter (local and party friends) are cleared without kill or loot. Tests added for both; rerun audit fills Seawind.
+
+### 2026-11-29 — Peninsula and natural coasts: stranded road fragments (iteration 1)
+- Task: tiles 42 and 32 as a jungle peninsula off 52 with an elven village on 32; natural coastlines on every outer edge; unbuilt tiles become ocean.
+- Attempt: kept roads above water inside new bays (a causeway within 7 cells of a road).
+- Exact error (overhead render): a strip of road left standing alone in the sea at Silverrun Crossing's south-west.
+- Root cause: dead-end roads running to the old square edge were protected piecewise, so the coast left islands of road.
+- Retry reason: visual defect.
+- Outcome: no road protection; the sea takes dead-end roads, and a walk audit (now a test) checks that every road a hunter needs stays reachable from Oakhollow.
+
+### 2026-11-29 — Peninsula and natural coasts: ten tests failed after the first coast pass (iteration 2)
+- Exact errors: east coast and northern forest seam/shore tests (bays had been cut into their designed coasts); `seawind east edge at 102: -2.5 vs -2.4` (rounding pushed the sea floor below the ocean edge); Exchange plaza "not level"; Cinderfall cone cell 55,8 sealed (h=-1.5); Greystone summit 23.5 instead of 29; the Northern Jungle source check (a changed line in jungle.js); the hunter map test (it assumed an unbuilt land tile still exists).
+- Root causes: (1) bays on designed coasts changed approved shorelines; (2) rounding below OCEAN_FLOOR; (3) the coast ran under landmarks near the new sea (climb routes, plazas, town paving); (4) an edited line the test pins; (5) the request itself removed all unbuilt land.
+- Retry reason: real regressions, except (5).
+- Outcome: designed coasts and the corners beside them are left alone; heights clamp at the ocean floor; climb cells, town and mine zones and cobble/brick/flagstone hold their ground with a 12-cell fade; the jungle.js line kept as the test pins it with the elven branch before it; the hunter map test now checks the new rule (every unbuilt tile is ocean on the map) and keeps its ocean checks. 611 / 611 pass.
+
+### 2026-11-29 — Peninsula and natural coasts: harness and visual review (iteration 3)
+- Road audit flagged 123 Silverrun Crossing road cells as cut off: the flood did not walk the timber bridge (a model, not terrain). Test now treats the bridge deck as walkable, as the game does.
+- Founder statues read as messy columns in review: replaced with clean memorial spires. Detail props landed in the village plaza: the elven village and overlook are now enrich clearings.
+- Hunter map still showed square seams: ocean tiles faded to parchment next to land, and built tiles painted all water one pale blue. Ocean tiles now run solid to the land and map water is coloured by depth (deep at the ocean edge), so only the real coastline shows.

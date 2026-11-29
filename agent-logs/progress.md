@@ -312,3 +312,20 @@
 - Checks: build pass; npm test 603 pass / 0 fail; server smoke pass. Browser (guest): Harefield 9 meadow monsters, Sunfeather 2 tigers + 4 raptors, Icewind 2 yetis, Seawind 9 meadow monsters after the fix; 0 in town zones, water or within 24 of a villager; 30 s unprovoked, all but one moved and none ended in water; Oakhollow roamers 10 at every stop (unchanged). Core loop with real input at Oakhollow, Harefield, Sunfeather, Icewind and Seawind: walk, attack, roll pass. Quest/village/reload regression passes. 0 page errors.
 - Noted: where two neighbourhoods overlap a region can briefly hold up to about twice its quota near a border (Fernreach audit: 3 tigers, 5 raptors).
 - Release: not merged. Needs human approval (more gold and part sources is an economy change). Session task limit reached (3 of 3); loop paused.
+
+### 2026-11-29 — The western peninsula (42, 32), Silverleaf elven village, natural coastlines, open ocean everywhere else
+- Request: build 42 and 32 as a peninsula from 52 in 52's environment, with an elven village on 32; make the edges of all built tiles natural, not a giant square; all remaining unbuilt tiles open ocean.
+- Map (`src/world/tiles.js`): every unbuilt tile is now sea; 42 Mistwood Neck and 32 Silverleaf are built (jungle). Server zone names synced to the client table (rows 3–9 were stale).
+- Coast (`src/world/coast.js`, applied at the end of `generateRing`): one world-space shoreline for every built side that faces ocean: distance to the ocean tiles (soft minimum, so headlands round off; a corner-only ocean tile cuts a round bay) against a wandering offset (3–52 cells), sea floor at the tile edge, sand beach (snowy shingle on Arctic tiles, black sand on volcanic ones), rocky low cliffs in stretches, then the old ground. Seams re-matched. Designed coasts (east coast, northern forest shore, jungle and desert south beaches, Silverrun mouth) untouched. Climb routes, plazas, town paving and mines hold their ground. New beaches take the strand detail kit.
+- Peninsula (`src/world/elven.js`): Silverrun Canopy's jungle (giants, broadleaf, ferns, orchids); a new road north from the Canopy temple through Mistwood Neck to Silverleaf; Silverleaf is a monster-free village tile.
+- Silverleaf village (`src/world/elvenModels.js`): a colonnaded great hall under a long upswept roof, five white-stone houses (one and two storeys) with lit lancet windows and swept leaf roofs, a watchtower with a glowing lantern room, a moonwell with a crystal spire, memorial spires, an arched gate, a low silver-capped wall, lanterns, benches, planters, and a sea overlook north of the village. Five elves (elder, warden, silkweaver, singer, child) with dialogue; NPCs can now have pointed elf ears (`ears: 'elf'` in humanoid.js).
+- Hunter map: ocean tiles solid to the land; map water coloured by depth so the coast reads as one island.
+- Tests: new `tests/peninsula-coast.test.js` (8): tiles and names; coast functions; wandering shores on 13 former square sides; exact seams and untouched designed coasts; walk audit (every needed road reachable, village reachable); neck and plaza; village contents; models. Updated: hunter map test (new all-ocean rule), Sunfeather kit assertion (its new beach takes the strand kit).
+- Checks:
+  - Build pass. npm test 611 pass / 0 fail. Server smoke pass.
+  - World renders (overhead before/after), ground views of seven coasts, village, hall, gate, moonwell, overlook; 0 page errors.
+  - 86 NPC spots, portals, fishing spots, rune gates and chests: all on dry walkable ground.
+  - Core loop with real input at Mistwood Neck, the village gate, the Canopy road and the Harefield coast: walk, attack, roll pass. Elder dialog opens ("Lady Aelwen Silverleaf…").
+  - Performance (high, swiftshader): 293–390 draw calls, 2.0–3.8 M triangles (Canopy road 3.8 M, as Oakhollow's 3.6 M). Load 96 s (91–92 s before).
+  - Quest/village/reload regression passes.
+- Release: not merged; waiting on the user (this branch also carries the unapproved wolf and roamer commits).
