@@ -130,6 +130,7 @@ export class MmoClient {
     this.socialRequestSeq = 0;
     this.pendingSocial = new Map();
     this.pendingMarket = new Map();
+    this.pendingGather = new Map();
     this.marketSeq = 0;
     this.spendBatch = null;
     this.spendTimer = null;
@@ -635,6 +636,11 @@ export class MmoClient {
       this.game?.applyServerReward?.(msg);
       return;
     }
+    if (msg.type === 'gather_result') {
+      const pending = this.pendingGather.get(String(msg.request_id || ''));
+      if (pending) { this.pendingGather.delete(String(msg.request_id)); pending(msg); }
+      return;
+    }
     if (msg.type === 'combat_result') {
       this.view?.applyCombatResult?.(msg);
       return;
@@ -883,6 +889,14 @@ export class MmoClient {
     if (!this.ws || this.ws.readyState !== 1 || !monsterId) return false;
     this.view?.emitMove?.();
     this.ws.send(encode('attack', { monster_id: String(monsterId) }));
+    return true;
+  }
+
+  gatherNode(nodeId, done) {
+    if (!this.ws || this.ws.readyState !== 1 || !nodeId) return false;
+    const request_id = `gather_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    this.pendingGather.set(request_id, done || (() => {}));
+    this.ws.send(encode('gather', { node_id: String(nodeId), request_id }));
     return true;
   }
 
