@@ -50,6 +50,20 @@ export function createCombatLoot({
     return all.length ? all : [player];
   }
 
+  function contributionWinner(monster, fallback) {
+    const contributions = monster.damageByPlayer;
+    if (!(contributions instanceof Map) || !contributions.size) return fallback;
+    let winner = fallback;
+    let best = -1;
+    for (const [playerId, amount] of contributions) {
+      const player = players.get(playerId);
+      if (!player?.userId || player.zone !== monster.zone || amount <= best) continue;
+      winner = player;
+      best = amount;
+    }
+    return winner;
+  }
+
   async function deliver(item, winner, rewardId) {
     if (claimed.has(rewardId)) return false;
     const result = await grant({ rewardId, kind: item.kind, id: item.id, amount: item.amount }, winner.userId);
@@ -111,6 +125,9 @@ export function createCombatLoot({
       if (goldResult?.granted) broadcast({ type: 'reward_update', kind: 'gold', id: 'gold', amount: goldAmount }, [member]);
     }
     const party = partyFor(killer);
+    // Outside a party, the highest contributor owns the drop. Party loot
+    // remains governed by its configured round-robin or need/greed rules.
+    const lootMembers = party ? members : [contributionWinner(monster, killer)];
     const mode = LOOT_MODES.has(party?.loot) ? party.loot : 'round_robin';
     for (const [i, raw] of dropsFor(monster).entries()) {
       const item = { kind: raw.kind, id: raw.id, amount: Math.max(1, Math.min(99, Math.floor(raw.amount || 1))) };
@@ -119,7 +136,7 @@ export function createCombatLoot({
         const roll = { id: randomUUID(), rewardId, item, partyId: party.id, members, choices: new Map(), expiresAt: now() + ROLL_TTL_MS };
         rolls.set(roll.id, roll);
         broadcast({ type: 'loot_roll', roll_id: roll.id, reward_id: rewardId, item, expires_at: roll.expiresAt, members: members.map((m) => m.id) }, members);
-      } else await roundRobin(item, members, party?.id, rewardId);
+      } else await roundRobin(item, lootMembers, party?.id, rewardId);
     }
     broadcast({ type: 'monster_state', id: monster.id, hp: 0, alive: false, respawn_at: monster.respawnAt });
   }
@@ -138,6 +155,8 @@ export function createCombatLoot({
       if (now() - last < ATTACK_COOLDOWN_MS) throw new Error('Attack is not ready.');
       cooldowns.set(player.id, now());
       const damage = Math.max(1, Math.min(MAX_DAMAGE, Math.floor(Number(damageFor(player)) || 1)));
+      if (!(monster.damageByPlayer instanceof Map)) monster.damageByPlayer = new Map();
+      monster.damageByPlayer.set(player.id, (monster.damageByPlayer.get(player.id) || 0) + damage);
       monster.hp = Math.max(0, monster.hp - damage);
       monster.lastAttacker = player.id;
       broadcast({ type: 'monster_state', id: monster.id, hp: monster.hp, alive: monster.hp > 0 });
@@ -178,6 +197,7 @@ export function createCombatLoot({
           monster.z = monster.homeZ ?? monster.z;
           monster.yaw = 0;
           monster.respawnAt = 0;
+          monster.damageByPlayer = new Map();
           broadcast({
             type: 'monster_state', id: monster.id, hp: monster.hp, alive: true,
             x: monster.x, y: monster.y, z: monster.z, yaw: monster.yaw,

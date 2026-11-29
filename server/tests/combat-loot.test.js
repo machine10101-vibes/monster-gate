@@ -30,6 +30,26 @@ function fixture(mode = 'round_robin') {
   return { engine, a, b, monster, grants, messages, advance: (ms) => { time += ms; } };
 }
 
+test('solo-world loot goes to the highest damage contributor', async () => {
+  const f = fixture();
+  f.a.serverDamage = 10;
+  f.b.serverDamage = 25;
+  // Remove party membership while keeping both hunters in World 1.
+  let t = 10_000;
+  f.engine = createCombatLoot({
+    monsters: [f.monster], players: new Map([['a', f.a], ['b', f.b]]),
+    parties: { partyOf: () => null }, now: () => t,
+    damageFor: (player) => player.serverDamage,
+    persist: { grantOnce: async (g) => { f.grants.push(g); return { granted: true }; } },
+    broadcast: (m) => f.messages.push(m),
+  });
+  await f.engine.attack(f.a, 'm1');
+  f.monster.x = 1;
+  t += 500;
+  await f.engine.attack(f.b, 'm1');
+  assert.equal(f.grants.find((g) => g.kind === 'good').userId, 'ub');
+});
+
 test('server attack owns damage, kill, XP, gold, respawn and rejects forged range', async () => {
   const f = fixture();
   f.a.x = 100;
