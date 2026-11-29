@@ -225,7 +225,8 @@ export function readChat(msg) {
 
 export function readGather(msg) {
   if (msg.type !== TYPES.gather) throw new ProtocolError('protocol', 'Expected gather.');
-  const id = typeof msg.id === 'string' ? msg.id.trim().slice(0, 40) : '';
+  const rawId = typeof msg.id === 'string' ? msg.id : msg.node_id;
+  const id = typeof rawId === 'string' ? rawId.trim().slice(0, 40) : '';
   if (!id) throw new ProtocolError('gather', 'Missing node id.');
   return { id };
 }
