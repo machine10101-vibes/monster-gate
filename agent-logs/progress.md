@@ -329,3 +329,8 @@
   - Performance (high, swiftshader): 293–390 draw calls, 2.0–3.8 M triangles (Canopy road 3.8 M, as Oakhollow's 3.6 M). Load 96 s (91–92 s before).
   - Quest/village/reload regression passes.
 - Release: not merged; waiting on the user (this branch also carries the unapproved wolf and roamer commits).
+
+### 2026-11-29 — Release: peninsula, wolf packs and roaming monsters
+- Approval: the user asked to merge all the latest upgrades and go live (option 1: all three commits 4c3529a, 5e6b2bb, 5b5a72e).
+- Verification on the branch before the PR: `npm run build` pass; `npm test` 611 pass / 0 fail; `node server/scripts/smoke.mjs` pass; branch diff against main deletes no files.
+- Release status: PR to main and squash merge pending; production check pending (gh-pages version.json build = main short sha).
