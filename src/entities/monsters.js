@@ -316,7 +316,7 @@ export class Monster {
   applyServerState(state) {
     if (!state || !Number.isFinite(Number(state.hp))) return;
     this.serverAuthoritative = true;
-    this.serverController = state.controller_id === this.game?.mmo?.you?.id;
+    if (Object.hasOwn(state, 'controller_id')) this.serverController = state.controller_id === this.game?.mmo?.you?.id;
     const previousHp = this.hp;
     const maxHp = Number(state.maxHp ?? state.max_hp);
     if (Number.isFinite(maxHp) && maxHp > 0) this.maxHp = maxHp;
@@ -324,11 +324,14 @@ export class Monster {
     if (Number.isFinite(Number(state.y))) this.y = Number(state.y);
     if (Number.isFinite(Number(state.z))) this.z = Number(state.z);
     if (Number.isFinite(Number(state.yaw))) this.yaw = Number(state.yaw);
+    if (!this.serverController && typeof state.state === 'string') this.state = state.state;
     this.hp = Math.max(0, Math.min(this.maxHp, Number(state.hp)));
-    if (this.hp < previousHp && this.hp > 0) {
-      const dealt = previousHp - this.hp;
+    const freshHit = state.hit_id != null && state.hit_id !== this.lastServerHitId;
+    if (freshHit) this.lastServerHitId = state.hit_id;
+    if (freshHit || (state.hit_id == null && this.hp < previousHp && this.hp > 0)) {
+      const dealt = freshHit ? Number(state.damage) || 0 : previousHp - this.hp;
       this.flash = 0.14;
-      this.game.hud.floatText(...this.game.screenOf(this.x, this.y + 1.6, this.z), String(dealt));
+      if (dealt > 0) this.game.hud.floatText(...this.game.screenOf(this.x, this.y + 1.6, this.z), String(dealt));
       this.game.audio.hit();
     }
     if (this.hp <= 0 && !this.dead) this.die();
@@ -603,6 +606,7 @@ export class Monster {
         this.y = state.y;
         this.z = state.z;
         this.yaw = state.yaw ?? this.yaw;
+        if (!this.serverController && state.state) this.state = state.state;
         this.hp = state.hp;
         this.obj.position.set(this.x, this.y, this.z);
         this.obj.rotation.y = this.yaw;
