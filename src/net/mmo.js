@@ -585,7 +585,7 @@ export class MmoClient {
     }
     if (msg.type === 'monster_state') {
       this.entities.monsters = (this.entities.monsters || []).map((entry) => entry.id === msg.id
-        ? { ...entry, hp: msg.hp, alive: msg.alive, x: msg.x ?? entry.x, y: msg.y ?? entry.y, z: msg.z ?? entry.z, yaw: msg.yaw ?? entry.yaw }
+        ? { ...entry, hp: msg.hp, alive: msg.alive, controller_id: msg.controller_id ?? entry.controller_id, x: msg.x ?? entry.x, y: msg.y ?? entry.y, z: msg.z ?? entry.z, yaw: msg.yaw ?? entry.yaw }
         : entry);
       for (const monster of this.game?.monsters || []) {
         if (monster.serverId !== msg.id) continue;
@@ -881,9 +881,12 @@ export class MmoClient {
 
   attackMonster(monsterId) {
     if (!this.ws || this.ws.readyState !== 1 || !monsterId) return false;
+    this.view?.emitMove?.();
     this.ws.send(encode('attack', { monster_id: String(monsterId) }));
     return true;
   }
+
+  sendCombatPose() { this.view?.emitMove?.(); }
 
   chooseLoot(rollId, choice) {
     if (!this.ws || this.ws.readyState !== 1 || !rollId || !['need', 'greed', 'pass'].includes(choice)) return false;
