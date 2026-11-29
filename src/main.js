@@ -3194,7 +3194,7 @@ class Game {
       return;
     }
     if (m.serverAuthoritative && m.serverId) {
-      this.mmo.attackMonster(m.serverId);
+      this.mmo.attackMonster(m.serverId, this.player?.combo || 0);
       return;
     }
     const serverMob = (this.mmo.entities?.monsters || [])
@@ -3204,7 +3204,7 @@ class Game {
     if (serverMob && serverMob.distance <= 18) {
       m.serverId = serverMob.candidate.id;
       m.serverAuthoritative = true;
-      this.mmo.attackMonster(serverMob.candidate.id);
+      this.mmo.attackMonster(serverMob.candidate.id, this.player?.combo || 0);
     }
   }
 
