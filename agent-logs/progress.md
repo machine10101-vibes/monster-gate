@@ -334,3 +334,12 @@
 - Approval: the user asked to merge all the latest upgrades and go live (option 1: all three commits 4c3529a, 5e6b2bb, 5b5a72e).
 - Verification on the branch before the PR: `npm run build` pass; `npm test` 611 pass / 0 fail; `node server/scripts/smoke.mjs` pass; branch diff against main deletes no files.
 - Release status: PR to main and squash merge pending; production check pending (gh-pages version.json build = main short sha).
+
+### 2026-11-29 — Release record: PR #352 squash-merged to main
+- Approval: the user asked to "merge all the latest upgrades" and go live (all three changes).
+- PR: https://github.com/machine10101-vibes/monster-gate/pull/352. Merge conflicts with the squashed Northern Forest on main were resolved by keeping the branch's version (main's tree matched commit b58d511, so no code changed).
+- Verified on head 81529575: `verify` pass, `test-and-build` pass (x2); earlier local build pass, 611 tests pass, smoke pass.
+- Merged to main as 6f99108 (squash).
+- Production: "World 1 production verification" success and "Build and publish GitHub Pages" success on 6f99108. gh-pages version.json reads `"build": "6f99108"`.
+- Live site: not confirmed from the sandbox (the request to monstergate.online returned no response). Needs a manual check in a browser.
+- Loop status: three-task limit reached for this session; no fourth task started.
