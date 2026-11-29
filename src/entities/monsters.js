@@ -596,10 +596,6 @@ export class Monster {
       this.deadAnim(dt);
       return;
     }
-    if (this.serverAuthoritative && (this.realm || 'over') !== 'rift') {
-      this.serverAuthoritative = false;
-      this.serverId = null;
-    }
     if (this.serverAuthoritative) {
       const state = g.mmo?.entities?.monsters?.find((entry) => entry.id === this.serverId);
       if (state) {

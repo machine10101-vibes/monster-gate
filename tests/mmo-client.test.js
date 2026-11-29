@@ -137,6 +137,21 @@ test('MmoClient maps server frames onto worldView and sends move/chat', async ()
   assert.ok(view.statuses.some((s) => s === 'offline' || s?.status === 'offline'));
 });
 
+test('online overworld monsters become server authoritative and share damage state', () => {
+  const applied = [];
+  const monster = { type: 'boar', realm: 'over', x: 10, z: 10, dead: false, hp: 80, applyServerState(state) { applied.push(state); this.hp = state.hp; } };
+  const game = { monsters: [monster], world: { realm: 'over' }, spawner: { spawn() { return null; } } };
+  const client = new MmoClient(game, stubView(), { WebSocket: FakeSocket, url: 'ws://world.test', guest: false });
+  client.you = { guest: false };
+  client.entities.monsters = [{ id: 'm1', type: 'boar', zone: 'over', x: 10, y: 3, z: 10, hp: 80, alive: true }];
+  client.syncAuthoritativeMonsters();
+  assert.equal(monster.serverId, 'm1');
+  assert.equal(monster.serverAuthoritative, true);
+  client.onFrame(encode('monster_state', { id: 'm1', hp: 55, alive: true }));
+  assert.equal(monster.hp, 55);
+  assert.equal(applied.at(-1).hp, 55);
+});
+
 test('a valid account token wins over a stale guest wallet marker', () => {
   const game = { wallet: { kind: 'guest', accessToken: 'signed-in-account-token' } };
   assert.equal(isGuestSession(game), false);
@@ -432,11 +447,11 @@ test('a live hunter stays online when an attack is rejected', async () => {
   client.dispose();
 });
 
-test('overworld monsters keep local movement and damage on World 1', () => {
+test('overworld monsters use shared World 1 state and damage', () => {
   const slime = {
     type: 'slime', realm: 'over', dead: false, x: 60, z: 40, hp: 30,
     serverAuthoritative: true, serverId: 'field_slime_0',
-    applyServerState() { this.applied = true; this.serverAuthoritative = true; },
+    applyServerState(state) { this.applied = state; this.hp = state.hp; this.serverAuthoritative = true; },
   };
   const game = {
     monsters: [slime],
@@ -450,13 +465,13 @@ test('overworld monsters keep local movement and damage on World 1', () => {
     nodes: [],
   };
   client.syncAuthoritativeMonsters();
-  assert.equal(slime.serverAuthoritative, false);
-  assert.equal(slime.serverId, null);
-  assert.equal(slime.applied, undefined);
-  assert.equal(slime.hp, 30);
+  assert.equal(slime.serverAuthoritative, true);
+  assert.equal(slime.serverId, 'field_slime_0');
+  assert.equal(slime.applied.hp, 8);
+  assert.equal(slime.hp, 8);
   client.onFrame(JSON.stringify({ v: 1, type: 'monster_state', id: 'field_slime_0', hp: 8, alive: true }));
-  assert.equal(slime.hp, 30);
-  assert.equal(slime.serverAuthoritative, false);
+  assert.equal(slime.hp, 8);
+  assert.equal(slime.serverAuthoritative, true);
 });
 
 test('rift monsters stay on the server while the tear is open', () => {

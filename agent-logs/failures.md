@@ -236,3 +236,6 @@
 - Evidence: `joinWorld1()` had no started-online guard and fell through to `enterOnlineWorld()`, which navigates with `join=1`; this reloads the page and starts the join flow again.
 - Correction: guard only `this.started && isWorldOnline(search)` after `shouldFreshMmoClient()`, so an auth-rejected client can still be intentionally remounted.
 - Outcome: automated verification passed; production release pending.
+### 2026-11-29 — World 1 shared state audit
+- Root causes: `MmoClient.syncAuthoritativeMonsters()` filtered entities to `zone === 'rift'`; `Monster.update()` cleared authority for every non-Rift monster; `strikeMonster()` applied local damage unless the monster was in a server-owned Rift. That made each World 1 client fight its own overworld copy. The server combat engine and broadcasts were already shared.
+- Fix: bind all online entities to server ids, apply all `monster_state` frames, and send all authenticated online attacks to `combatLoot`. Sticky panel close was added for scrollable cards.

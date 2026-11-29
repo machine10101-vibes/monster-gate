@@ -588,7 +588,7 @@ export class MmoClient {
         ? { ...entry, hp: msg.hp, alive: msg.alive, x: msg.x ?? entry.x, y: msg.y ?? entry.y, z: msg.z ?? entry.z, yaw: msg.yaw ?? entry.yaw }
         : entry);
       for (const monster of this.game?.monsters || []) {
-        if (monster.serverId !== msg.id || (monster.realm || 'over') !== 'rift') continue;
+        if (monster.serverId !== msg.id) continue;
         monster.applyServerState?.(msg);
       }
       this.syncAuthoritativeMonsters();
@@ -747,13 +747,7 @@ export class MmoClient {
 
   syncAuthoritativeMonsters() {
     if (this.you?.guest !== false || !this.game?.monsters) return;
-    for (const monster of this.game.monsters) {
-      if ((monster.realm || 'over') !== 'rift' && (monster.serverAuthoritative || monster.serverId)) {
-        monster.serverAuthoritative = false;
-        monster.serverId = null;
-      }
-    }
-    const allEntries = (this.entities.monsters || []).filter((entry) => entry.zone === 'rift');
+    const allEntries = this.entities.monsters || [];
     if (!allEntries.length) return;
     for (const entry of allEntries) {
       const existing = this.game.monsters.find((monster) => monster.serverId === entry.id);
@@ -771,8 +765,7 @@ export class MmoClient {
         .map((monster) => ({ monster, distance: Math.hypot(entry.x - monster.x, entry.z - monster.z) }))
         .sort((a, b) => a.distance - b.distance)[0]?.monster;
       if (!local || Math.hypot(entry.x - local.x, entry.z - local.z) > 18) {
-        if (realm === 'rift' && this.game.world?.realm !== 'rift') continue;
-        if (realm === 'cave' && this.game.world?.realm !== 'cave') continue;
+        if (realm !== (this.game.world?.realm || 'over')) continue;
         local = this.game.spawner?.spawn?.(entry.type, entry.x, entry.z, false);
         if (!local) continue;
         local.realm = realm;
@@ -782,12 +775,10 @@ export class MmoClient {
       used.add(entry.id);
       local.applyServerState?.(entry);
     }
-    if (this.game.world?.realm === 'rift') {
-      for (const monster of [...this.game.monsters]) {
-        if (monster.realm === 'rift' && !monster.serverAuthoritative) {
-          monster.dispose?.();
-          this.game.monsters.splice(this.game.monsters.indexOf(monster), 1);
-        }
+    for (const monster of [...this.game.monsters]) {
+      if ((monster.realm || 'over') === (this.game.world?.realm || 'over') && !monster.serverAuthoritative && monster.serverId) {
+        monster.dispose?.();
+        this.game.monsters.splice(this.game.monsters.indexOf(monster), 1);
       }
     }
   }

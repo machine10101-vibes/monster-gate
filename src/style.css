@@ -1165,6 +1165,13 @@ body.touch #top-right {
   pointer-events: auto;
   touch-action: manipulation;
 }
+/* Keep long smithy and inventory panels dismissible while their card scrolls. */
+.panel-card:not(.adventures) #panel-close {
+  position: sticky;
+  top: 6px;
+  float: right;
+  margin: 6px 6px -50px 0;
+}
 .panel-help {
   margin: 12px 0 0;
   color: #b7c0b4;
