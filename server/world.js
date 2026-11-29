@@ -19,7 +19,8 @@ import { createCombatLoot } from './combat-loot.js';
 import { createPvpRuntime } from './pvp.js';
 import { DROPS, GEAR_DROPS, MATERIALS, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, ROCKS, TREES, levelForXp } from '../src/data/gathering.js';
-import { comboStep } from '../src/entities/attackCombos.js';
+import { ITEMS } from '../src/data/items.js';
+import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
 import { WorldMarket } from './market.js';
@@ -84,14 +85,20 @@ export class World {
       persist: this.persist,
       now: this.now,
       damageFor: (player, combo) => {
-        const item = gearById(player.weapon)?.item;
+        const item = (gearById(player.weapon)?.item || ITEMS.find((item) => item.held === player.held) || ITEMS[0]);
         const base = Number(item?.dmg) || 8;
-        const step = item?.kind === 'melee' ? comboStep(item, item.held || player.held, combo) : null;
         const strength = 1 + (levelForXp(player.strengthXp || 0) - 1) * 0.01;
-        return Math.max(1, Math.min(250, Math.round(base * (step?.dmg || 1) * (item?.kind === 'melee' ? strength : 1))));
+        if (item?.kind === 'melee') return rollMeleeDamage(item, combo, { melee: strength }, opts.combatRandom || Math.random);
+        return { damage: Math.round(base * (0.9 + (opts.combatRandom || Math.random)() * 0.25)), crit: false };
+      },
+      cooldownFor: (player, previousCombo, combo) => {
+        const item = (gearById(player.weapon)?.item || ITEMS.find((item) => item.held === player.held) || ITEMS[0]);
+        // Allow the fastest supported passive weapon speed without trusting client timing.
+        const speed = ['dual', 'shortbow'].includes(item?.style) ? 0.79 : item?.style === 'wand' ? 0.82 : 1;
+        return item ? attackContactInterval(item, previousCombo, combo, speed) : 450;
       },
       rangeFor: (player) => {
-        const item = gearById(player.weapon)?.item;
+        const item = (gearById(player.weapon)?.item || ITEMS.find((item) => item.held === player.held) || ITEMS[0]);
         return item?.kind === 'ranged' ? 24 : Math.max(6, Number(item?.reach) || 2.8);
       },
       xpFor: (monster) => Math.max(5, monster.level * 18),
@@ -737,7 +744,7 @@ export class World {
     if (!session.limiter.allowMove()) throw new ProtocolError('rate', 'Slow down.');
     if (typeof msg.monster_id !== 'string' || msg.monster_id.length > 64) throw new ProtocolError('combat', 'Invalid monster.');
     if (this.now() - (session.appearanceCheckedAt || 0) >= 1500) await this.refreshAppearance(session);
-    const result = await this.combatLoot.attack(session, msg.monster_id, msg.combo);
+    const result = await this.combatLoot.attack(session, msg.monster_id, msg.combo, msg.attack_id);
     send(session.ws, 'combat_result', { request_id: String(msg.request_id || ''), ...result });
   }
 
@@ -1082,6 +1089,7 @@ export async function createWorldServer(options = {}) {
     persist,
     env: options.env || process.env,
     now: options.now,
+    combatRandom: options.combatRandom,
     tickMs: options.tickMs,
     verifyToken: options.verifyToken,
     verifyMembership: options.verifyMembership,

@@ -1,0 +1,51 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> monster-gate@0.1.0 build
+> vite build
+
+vite v8.3.6 building client environment for production...
+transforming...
+✓ 314 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/version.json                                                      0.02 kB │ gzip:   0.04 kB
+dist/assets/pixelify-sans-cyrillic-400-normal-DfOZNMlW.woff            4.41 kB
+dist/assets/pixelify-sans-cyrillic-600-normal-B3EuUOZG.woff            4.47 kB
+dist/assets/press-start-2p-latin-ext-400-normal-DBgyq7ky.woff          4.94 kB
+dist/admin.html                                                        5.19 kB │ gzip:   1.74 kB
+dist/assets/pixelify-sans-latin-ext-400-normal-DdH6zlBQ.woff2          5.36 kB
+dist/assets/pixelify-sans-latin-ext-600-normal-Dha6RiOG.woff2          5.56 kB
+dist/assets/press-start-2p-latin-400-normal-KLytu4cr.woff              6.32 kB
+dist/assets/press-start-2p-greek-400-normal-DQfalijU.woff2             6.59 kB
+dist/assets/press-start-2p-cyrillic-ext-400-normal-CIYZrvmP.woff2      6.70 kB
+dist/assets/press-start-2p-cyrillic-400-normal-DBn7fddJ.woff2          6.86 kB
+dist/assets/pixelify-sans-latin-ext-400-normal-BkfTUL4s.woff           7.44 kB
+dist/assets/pixelify-sans-latin-ext-600-normal-CDaIumwU.woff           7.65 kB
+dist/assets/pixelify-sans-latin-400-normal-DLrIX9QE.woff2              7.69 kB
+dist/assets/pixelify-sans-latin-600-normal-Dd_Dy7u5.woff2              8.21 kB
+dist/assets/press-start-2p-latin-ext-400-normal-DpfYvR5A.woff2         9.85 kB
+dist/assets/pixelify-sans-latin-400-normal-JapMNN6Z.woff              10.26 kB
+dist/assets/pixelify-sans-latin-600-normal-BNlgYbDL.woff              10.77 kB
+dist/assets/press-start-2p-latin-400-normal-_wFEWmAB.woff2            12.51 kB
+dist/index.html                                                       24.99 kB │ gzip:   6.33 kB
+dist/assets/title-logo-BPIQHWYh.jpg                                   71.77 kB
+dist/assets/admin-BOdnpKPK.css                                        21.29 kB │ gzip:   5.11 kB
+dist/assets/rotationRecovery-Crx3hQUu.css                             62.35 kB │ gzip:  25.16 kB
+dist/assets/index-CWqQYo33.css                                       187.62 kB │ gzip:  38.87 kB
+dist/assets/rolldown-runtime-4tVxZq34.js                               0.23 kB │ gzip:   0.19 kB
+dist/assets/worldMock-Cw8-4CuX.js                                      6.24 kB │ gzip:   2.39 kB
+dist/assets/mmo-CpkqX6Qj.js                                           31.83 kB │ gzip:  10.31 kB
+dist/assets/admin-CJL02XOl.js                                         37.54 kB │ gzip:  12.69 kB
+dist/assets/worldView-GQcCxhqp.js                                     38.02 kB │ gzip:  12.83 kB
+dist/assets/rotationRecovery-BKAUBJ_y.js                              50.11 kB │ gzip:  18.91 kB
+dist/assets/roster-Dye86NmD.js                                       624.06 kB │ gzip: 188.51 kB
+dist/assets/worldPlay-Cw8O9dEl.js                                    945.92 kB │ gzip: 295.20 kB
+dist/assets/index-DzY17Tuu.js                                      1,111.37 kB │ gzip: 376.83 kB
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0msrc/wallet/membership.js is dynamically imported by src/wallet/settings.js but also statically imported by src/main.js, dynamic import will not move module into another chunk.
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0msrc/wallet/cloud.js is dynamically imported by src/wallet/account.js but also statically imported by src/admin/api.js, src/admin/main.js, src/main.js, src/wallet/link.js, src/wallet/membership.js, dynamic import will not move module into another chunk.
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0msrc/wallet/account.js is dynamically imported by src/wallet/cloud.js, src/wallet/link.js but also statically imported by src/admin/api.js, src/admin/main.js, src/main.js, src/ui/charselect.js, src/wallet/link.js, ..., dynamic import will not move module into another chunk.
+
+✓ built in 971ms

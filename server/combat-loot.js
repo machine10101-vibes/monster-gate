@@ -27,6 +27,7 @@ function orderedMembers(party, players, zone) {
 export function createCombatLoot({
   monsters, players, parties, persist, now = () => Date.now(),
   random = () => randomInt(1, 101), damageFor = (player) => player.serverDamage ?? 8,
+  cooldownFor = () => ATTACK_COOLDOWN_MS,
   dropsFor = (monster) => monster.drops || [],
   rangeFor = (player) => player.held === 'bow' || player.held?.includes('bow') ? 24 : ATTACK_RANGE,
   xpFor = (monster) => Math.max(1, Math.round((monster.level || 1) * 12)),
@@ -146,7 +147,7 @@ export function createCombatLoot({
   }
 
   return {
-    async attack(player, monsterId, rawCombo = 0) {
+    async attack(player, monsterId, rawCombo = 0, attackId = null) {
       const livePlayer = player?.id ? players.get(player.id) : null;
       if (!livePlayer?.userId || livePlayer !== player) throw new Error('Authenticated hunter required.');
       player = livePlayer;
@@ -164,11 +165,25 @@ export function createCombatLoot({
       if (distance(player, monster) > (Number(rangeFor(player)) || ATTACK_RANGE)) {
         throw new Error('Monster is out of range.');
       }
-      const last = cooldowns.get(player.id) || 0;
-      if (now() - last < ATTACK_COOLDOWN_MS) throw new Error('Attack is not ready.');
-      cooldowns.set(player.id, now());
       const combo = Number.isInteger(rawCombo) && rawCombo >= 0 && rawCombo <= 2 ? rawCombo : 0;
-      const damage = Math.max(1, Math.min(MAX_DAMAGE, Math.floor(Number(damageFor(player, combo)) || 1)));
+      const id = Number.isSafeInteger(attackId) && attackId > 0 ? attackId : null;
+      const last = cooldowns.get(player.id);
+      const time = now();
+      // IDs group a short cleave window, not a persistent sequence: Player counters
+      // restart after character changes and reconnects. Server time gates every new swing.
+      const sameSwing = id !== null && last?.id === id && time - last.time <= 150;
+      if (sameSwing) {
+        // One cleave can hit several monsters, but never the same target twice.
+        if (last.combo !== combo || last.weapon !== player.weapon
+            || last.targets.has(monster.id)) throw new Error('Attack already resolved.');
+        last.targets.add(monster.id);
+      } else {
+        if (last && time - last.time < cooldownFor(player, last.combo, combo)) throw new Error('Attack is not ready.');
+        cooldowns.set(player.id, { id, time, combo, weapon: player.weapon, targets: new Set([monster.id]) });
+      }
+      const roll = damageFor(player, combo);
+      const damage = Math.max(1, Math.min(MAX_DAMAGE, Math.floor(Number(roll?.damage ?? roll) || 1)));
+      const crit = !!roll?.crit;
       if (!(monster.damageByPlayer instanceof Map)) monster.damageByPlayer = new Map();
       const dealt = Math.min(monster.hp, damage);
       monster.damageByPlayer.set(player.id, (monster.damageByPlayer.get(player.id) || 0) + dealt);
@@ -176,9 +191,9 @@ export function createCombatLoot({
       monster.hitSeq = (monster.hitSeq || 0) + 1;
       monster.lastAttacker = player.id;
       broadcast({ type: 'monster_state', id: monster.id, hp: monster.hp, alive: monster.hp > 0,
-        damage: dealt, hit_id: monster.hitSeq, attacker_id: player.id });
+        damage: dealt, crit, hit_id: monster.hitSeq, attacker_id: player.id });
       if (monster.hp === 0) await kill(monster, player);
-      return { monster_id: monster.id, damage: dealt, hp: monster.hp, killed: monster.hp === 0, hit_id: monster.hitSeq };
+      return { monster_id: monster.id, damage: dealt, hp: monster.hp, killed: monster.hp === 0, hit_id: monster.hitSeq, ...(typeof roll === 'object' ? { crit } : {}) };
     },
 
     async choose(player, rollId, choice) {

@@ -601,7 +601,7 @@ export class MmoClient {
       if (player && Number.isFinite(Number(msg.hp))) {
         player.hp = Math.max(0, Number(msg.hp));
         player.hurtT = Math.max(player.hurtT || 0, 0.35);
-        if (player.hp === 0) { player.dead = true; player.setState?.('dead', 1); }
+        if (player.hp === 0 && !player.dead) player.die();
         const [sx, sy] = this.game.screenOf(player.pos.x, player.pos.y + 1.9, player.pos.z);
         this.game?.hud?.floatText?.(sx, sy, `-${msg.damage}`, 'hurt');
         this.game?.refreshHud?.();
@@ -920,7 +920,8 @@ export class MmoClient {
   attackMonster(monsterId, combo = 0) {
     if (!this.ws || this.ws.readyState !== 1 || !monsterId) return false;
     this.view?.emitMove?.();
-    this.ws.send(encode('attack', { monster_id: String(monsterId), combo }));
+    const attack_id = this.game?.player?.attackItem?.kind === 'melee' ? this.game.player.attackId : undefined;
+    this.ws.send(encode('attack', { monster_id: String(monsterId), combo, attack_id }));
     return true;
   }
 

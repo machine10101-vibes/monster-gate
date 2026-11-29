@@ -1,0 +1,90 @@
+✔ solo-world loot goes to the highest damage contributor (2.891988ms)
+✔ server attack owns damage, kill, XP, gold, respawn and rejects forged range (1.786478ms)
+✔ weapon reach is respected without inflating melee attacks to bow range (0.351755ms)
+✔ overworld combat remains valid across tile labels while isolated realms stay protected (0.466294ms)
+✔ party loot always opens a roll box and awards the winning roller once (1.232436ms)
+✔ need beats greed; ties resolve by party join order (0.378765ms)
+✔ all-pass need/greed falls back to round robin; duplicate and forged choices fail (2.665917ms)
+✔ expired rolls auto-pass missing members and resolve (4.91913ms)
+✔ equal Need rolls break ties by original party join order (0.380297ms)
+✔ forged session objects cannot attack or submit loot choices (0.575654ms)
+✔ Rift chest items use the same per-item round robin and durable replay protection (0.751141ms)
+✔ Rift chest items honour Need/Greed when party loot mode is enabled (0.224098ms)
+✔ equal Need rolls break ties by original party insertion order (0.233832ms)
+✔ weapon contact timing allows a cleave once per target and rejects duplicate, stale and rapid swings (0.701619ms)
+✔ recreated Player counters can restart at one without bypassing server cadence (0.27305ms)
+✔ healthz reports the world is up (41.035669ms)
+✔ all visible World 1 mine seams have stable authoritative node IDs (1.346383ms)
+✔ World 1 registers every wood grove and lake, river, ice, and sea fishing spot (9.746674ms)
+✔ wood and fish gathering stays server-owned for two nearby players (66.797451ms)
+✔ monster attack pose and movement reach nearby players across a tile label (49.080129ms)
+✔ one server hit broadcasts the same damage and HP to both nearby players (25.994168ms)
+✔ server drives a monster after its client controller stalls and resolves one attack (26.841ms)
+✔ healthz CORS and websocket origins allow the live game sites (19.268701ms)
+✔ hello without a token is a polite auth reject (19.453982ms)
+✔ mocked auth: two clients see each other's poses and chat (120.695667ms)
+✔ speed-check rejects teleports and rate-limits chat (39.009219ms)
+✔ disconnect saves the hunter through openPersistence() (49.615223ms)
+✔ online gathering grants an authoritative item and skill XP before depleting the node (24.805947ms)
+✔ World 1 accepts client node_id for the live Greyrock ore IDs (19.09722ms)
+✔ World 1 attack damage uses the equipped weapon catalog value (35.727193ms)
+✔ reconnect with resumeToken restores the same hunter id (77.927564ms)
+✔ a long lived hunter resumes at the latest pose after the original token expires (34.75683ms)
+✔ a replacement socket loads the previous socket position without a resume token (21.282363ms)
+✔ periodic save commits movement while the hunter remains connected (19.149556ms)
+✔ AOI of 96 units is applied to snapshots and pose deltas (90.709903ms)
+✔ later pose deltas omit unchanged fields (28.075168ms)
+✔ ZONE_CAP rejects a new hunter with zone_full (20.264841ms)
+✔ server broadcasts saved armor and weapon, not client-sent gear (36.998432ms)
+✔ debug and unlock flags are rejected (38.529135ms)
+✔ a taken hunter name is rejected with name_taken (17.738238ms)
+✔ pre-auth messages are rate-limited and then close with 1008 (3.020497ms)
+✔ oversized frames close with 1009 (2.204441ms)
+✔ a single hello still authenticates after pre-auth caps (2.938346ms)
+✔ selected saved roster determines remote weapon model and armor (0.703451ms)
+✔ World 1 starter buffered swings and cleaves use server rolls, broadcast crits and reject repeats (66.244174ms)
+✔ shared melee rolls preserve offline variance, crit, combo and modifier formula for every weapon (10.334667ms)
+✔ contact intervals accept buffered combos including max-speed dual blades and slow hammers (1.796342ms)
+✔ world URL prefers ?world= and VITE_WORLD_URL alias still works (1.520328ms)
+✔ guests stay offline and get a toast; attachMmo is inert without ?mmo=1 (0.631696ms)
+World socket closed undefined 
+World socket closed undefined 
+✔ MmoClient maps server frames onto worldView and sends move/chat (25.446565ms)
+✔ online overworld monsters become server authoritative and share damage state (1.372021ms)
+✔ a valid account token wins over a stale guest wallet marker (0.506102ms)
+✔ auth errors stop reconnect and go offline (20.139327ms)
+World socket closed undefined 
+✔ MG-MMO-4: setToken after auth rejection reconnects without a reload (66.457523ms)
+World socket closed undefined 
+✔ MG-MMO-4: resetAuth and retry work once a new token is present (91.248768ms)
+World socket closed undefined 
+✔ social actions resolve only after a matching server acknowledgement (24.339223ms)
+✔ healthzUrl uses the https form of a wss world URL (0.581883ms)
+World socket closed undefined 
+✔ a live /healthz skips waking and goes connecting then online (31.11582ms)
+World socket closed undefined 
+✔ a sleeping /healthz still opens the socket without a login queue (31.279034ms)
+World socket closed undefined 
+World socket closed undefined 
+World socket closed undefined 
+✔ retry opens the socket again without a wake countdown (62.196388ms)
+✔ a view that throws on waking does not crash the client (0.55322ms)
+World socket closed undefined 
+✔ name_taken is a fatal distinct error on the view (21.500472ms)
+✔ Colosseum ranged attacks can select an opponent at bow range (0.398524ms)
+World socket closed undefined 
+✔ a live hunter stays online when an attack is rejected (21.017353ms)
+✔ overworld monsters use shared World 1 state and damage (0.291497ms)
+✔ rift monsters stay on the server while the tear is open (0.203788ms)
+✔ the Colosseum menu is not pinned to the HUD (0.241173ms)
+✔ Colosseum match offers require an explicit confirmation frame (0.162058ms)
+World socket closed undefined 
+✔ authoritative lethal hit calls the real death lifecycle exactly once; nonlethal hp is not damaged twice (38.158758ms)
+ℹ tests 69
+ℹ suites 0
+ℹ pass 69
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1284.254111

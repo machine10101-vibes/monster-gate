@@ -537,3 +537,28 @@ test('Colosseum match offers require an explicit confirmation frame', () => {
   client.onFrame(JSON.stringify({ v: 1, type: 'pvp_queue', mode: '1v1', status: 'cancelled' }));
   assert.equal(client.pvpProposalId, null);
 });
+
+test('authoritative lethal hit calls the real death lifecycle exactly once; nonlethal hp is not damaged twice', async () => {
+  const { Player } = await import('../src/entities/player.js');
+  let deaths = 0, slowmos = 0;
+  const game = { screenOf: () => [0, 0], hud: { floatText() {} }, refreshHud() {},
+    slowmo() { slowmos++; }, onPlayerDeath() { deaths++; } };
+  const player = Object.assign(Object.create(Player.prototype), { game, hp: 20, dead: false,
+    pos: { x: 0, y: 0, z: 0 }, setState(state, dur) { this.state = state; this.stateDur = dur; } });
+  game.player = player;
+  const client = new MmoClient(game, stubView(), { url: 'ws://world.test', WebSocket: FakeSocket, token: 'ann-token', guest: false, fetch: okFetch() });
+  client.connect();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  client.ws.push({ v: 1, type: 'monster_hit', hp: 7, damage: 13 });
+  assert.equal(player.hp, 7);
+  assert.equal(deaths, 0);
+  client.ws.push({ v: 1, type: 'monster_hit', hp: 0, damage: 7 });
+  client.ws.push({ v: 1, type: 'monster_hit', hp: 0, damage: 7 });
+  player.die();
+  assert.equal(player.dead, true);
+  assert.equal(player.state, 'dead');
+  assert.equal(player.stateDur, 9);
+  assert.equal(deaths, 1);
+  assert.equal(slowmos, 1);
+  client.dispose();
+});
