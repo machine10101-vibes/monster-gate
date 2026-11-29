@@ -69,9 +69,13 @@ test('server attack owns damage, kill, XP, gold, respawn and rejects forged rang
   assert.equal(f.monster.hp, 20);
 });
 
-test('round robin assigns drops in stable party join order and never grants twice', async () => {
+test('party loot always opens a roll box and awards the winning roller once', async () => {
   const f = fixture();
   await f.engine.attack(f.a, 'm1');
+  const roll = f.messages.find((m) => m.type === 'loot_roll');
+  assert.ok(roll);
+  await f.engine.choose(f.a, roll.roll_id, 'greed');
+  await f.engine.choose(f.b, roll.roll_id, 'pass');
   const drop = f.grants.find((g) => g.kind === 'good');
   assert.equal(drop.userId, 'ua');
   assert.equal(f.grants.filter((g) => g.kind === 'good').length, 1);
@@ -134,6 +138,12 @@ test('Rift chest items use the same per-item round robin and durable replay prot
     { kind: 'good', id: 'birch_logs', amount: 1 },
   ];
   await f.engine.distribute(chest, [f.a, f.b], 'p', 'rift:run-1:chest');
+  for (const [index, roll] of f.messages.filter((m) => m.type === 'loot_roll').entries()) {
+    const winner = index % 2 ? f.b : f.a;
+    const loser = winner === f.a ? f.b : f.a;
+    await f.engine.choose(winner, roll.roll_id, 'greed');
+    await f.engine.choose(loser, roll.roll_id, 'pass');
+  }
   assert.equal(f.grants.filter((g) => g.kind === 'gold').length, 2);
   assert.equal(f.grants.find((g) => g.id === 'copper_ore').userId, 'ua');
   assert.equal(f.grants.find((g) => g.id === 'birch_logs').userId, 'ub');
