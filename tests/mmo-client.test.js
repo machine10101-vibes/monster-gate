@@ -139,7 +139,7 @@ test('MmoClient maps server frames onto worldView and sends move/chat', async ()
 
 test('online overworld monsters become server authoritative and share damage state', () => {
   const applied = [];
-  const monster = { type: 'boar', realm: 'over', x: 10, z: 10, dead: false, hp: 80, applyServerState(state) { applied.push(state); this.hp = state.hp; } };
+  const monster = { type: 'boar', realm: 'over', x: 10, z: 10, dead: false, hp: 80, applyServerState(state) { applied.push(state); this.hp = state.hp; this.dead = state.alive === false || state.hp <= 0; } };
   const game = { monsters: [monster], world: { realm: 'over' }, spawner: { spawn() { return null; } } };
   const client = new MmoClient(game, stubView(), { WebSocket: FakeSocket, url: 'ws://world.test', guest: false });
   client.you = { guest: false };
@@ -150,6 +150,9 @@ test('online overworld monsters become server authoritative and share damage sta
   client.onFrame(encode('monster_state', { id: 'm1', hp: 55, alive: true }));
   assert.equal(monster.hp, 55);
   assert.equal(applied.at(-1).hp, 55);
+  client.onFrame(encode('monster_state', { id: 'm1', hp: 0, alive: false }));
+  assert.equal(monster.hp, 0);
+  assert.equal(monster.dead, true);
 });
 
 test('a valid account token wins over a stale guest wallet marker', () => {
