@@ -18,7 +18,8 @@ import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
 import { createPvpRuntime } from './pvp.js';
 import { DROPS, GEAR_DROPS, MATERIALS, gearById } from '../src/data/catalog.js';
-import { GOODS } from '../src/data/gathering.js';
+import { FISH, GOODS, ROCKS, TREES, levelForXp } from '../src/data/gathering.js';
+import { comboStep } from '../src/entities/attackCombos.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
 import { WorldMarket } from './market.js';
@@ -82,9 +83,12 @@ export class World {
       parties: { partyOf: (id) => this.social?.parties?.partyOf(id) || null, get: (id) => this.social?.parties?.parties?.get(id) || null },
       persist: this.persist,
       now: this.now,
-      damageFor: (player) => {
+      damageFor: (player, combo) => {
         const item = gearById(player.weapon)?.item;
-        return Math.max(4, Math.min(250, Number(item?.dmg) || 8));
+        const base = Number(item?.dmg) || 8;
+        const step = item?.kind === 'melee' ? comboStep(item, item.held || player.held, combo) : null;
+        const strength = 1 + (levelForXp(player.strengthXp || 0) - 1) * 0.01;
+        return Math.max(1, Math.min(250, Math.round(base * (step?.dmg || 1) * (item?.kind === 'melee' ? strength : 1))));
       },
       rangeFor: (player) => {
         const item = gearById(player.weapon)?.item;
@@ -227,7 +231,13 @@ export class World {
       else if (msg.type === TYPES.chat) this.chat(session, msg);
       else if (msg.type === TYPES.whisper) await this.social.handle(session,{...msg,type:'whisper'});
       else if (this.social.isSocialType(msg.type)) await this.social.handle(session, msg);
-      else if (msg.type === TYPES.gather) await this.gather(session, msg);
+      else if (msg.type === TYPES.gather) {
+        try { await this.gather(session, msg); }
+        catch (err) {
+          send(session.ws, 'gather_result', { request_id: String(msg.request_id || ''), ok: false, message: err.message });
+          throw err;
+        }
+      }
       else if (this.market.isMarketType(msg.type)) void this.market.handle(session, msg);
       else if (msg.type === 'attack') this.combatAction(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'monster_move') this.moveMonster(session, msg);
@@ -347,6 +357,7 @@ export class World {
       move: pose.move ?? 0, anim: pose.anim ?? 0,
       held: gear.held || 'blade',
       weapon: gear.weapon ?? null,
+      strengthXp: Number(row?.state?.xp?.strength) || 0,
       sheath: pose.sheath ?? null,
       look: gear.look,
       armor: gear.armor || {},
@@ -413,7 +424,7 @@ export class World {
 
   entitiesPayload(session) {
     for (const monster of this.nearbyMonsters(session)) {
-      if (!monster.rift && !monster.controllerId) monster.controllerId = session.id;
+      if (!monster.controllerId && !monster.dead && inAoi(session, monster, (monster.aggro || 12) + 14)) monster.controllerId = session.id;
     }
     return {
       monsters: this.nearbyMonsters(session).map(monsterView),
@@ -427,8 +438,13 @@ export class World {
     session.appearancePending = true;
     session.appearanceCheckedAt = this.now();
     try {
-      const visual = rosterAppearance(await adapter.loadRoster(session.userId), session.name);
-      if (visual && !session.gone) session.rosterVisual = visual;
+      const roster = await adapter.loadRoster(session.userId);
+      const visual = rosterAppearance(roster, session.name);
+      if (visual && !session.gone) {
+        session.rosterVisual = visual;
+        const selected = roster?.chars?.find((char) => String(char.name).toLowerCase() === String(session.name).toLowerCase());
+        if (gearById(selected?.hunt?.weapon)?.type === 'weapon') session.weapon = selected.hunt.weapon;
+      }
     } catch (err) {
       console.warn('roster appearance', err?.message || err);
     } finally {
@@ -488,12 +504,14 @@ export class World {
 
   moveMonster(session, msg) {
     if (session.gone || this.players.get(session.id) !== session || !session.userId || session.guest) return;
+    const t = this.now();
     const monster = this.monsters.find((entry) => entry.id === String(msg.id || ''));
-    if (!monster || monster.dead || monster.hp <= 0 || monster.zone !== session.zone) return;
-    if (monster.controllerId && monster.controllerId !== session.id) return;
+    if (!monster || monster.dead || monster.hp <= 0 || !inAoi(session, monster, (monster.aggro || 12) + 14)) return;
+    const controller = this.players.get(monster.controllerId);
+    if (controller && controller !== session && inAoi(controller, monster, (monster.aggro || 12) + 14)
+        && t - (monster.lastMoveAt || 0) < 1200) return;
     const x = Number(msg.x), y = Number(msg.y), z = Number(msg.z), yaw = Number(msg.yaw);
     if (![x, y, z, yaw].every(Number.isFinite)) return;
-    const t = this.now();
     if (monster.lastMoveAt && t - monster.lastMoveAt < 120) return;
     const dt = monster.lastMoveAt ? Math.max(0.12, Math.min(0.6, (t - monster.lastMoveAt) / 1000)) : 0.25;
     const maxStep = (monster.speed || 2.8) * dt + 0.9;
@@ -511,11 +529,12 @@ export class World {
     monster.y = y;
     monster.z = z;
     monster.yaw = ((yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    if (typeof msg.state === 'string' && /^[a-z][a-z0-9_]{0,23}$/.test(msg.state)) monster.state = msg.state;
     for (const player of this.players.values()) {
       if (inAoi(player, monster, this.aoi)) {
         this._send(player.ws, 'monster_state', {
           id: monster.id, hp: monster.hp, alive: true, controller_id: monster.controllerId || null,
-          x: monster.x, y: monster.y, z: monster.z, yaw: monster.yaw,
+          x: monster.x, y: monster.y, z: monster.z, yaw: monster.yaw, state: monster.state,
         });
       }
     }
@@ -713,7 +732,7 @@ export class World {
     }
     if (!session.limiter.allowMove()) throw new ProtocolError('rate', 'Slow down.');
     if (typeof msg.monster_id !== 'string' || msg.monster_id.length > 64) throw new ProtocolError('combat', 'Invalid monster.');
-    const result = await this.combatLoot.attack(session, msg.monster_id);
+    const result = await this.combatLoot.attack(session, msg.monster_id, msg.combo);
     send(session.ws, 'combat_result', { request_id: String(msg.request_id || ''), ...result });
   }
 
@@ -766,8 +785,10 @@ export class World {
     const node = this.byNode.get(id);
     if (!node) throw new ProtocolError('gather', 'No such node.');
     if (!node.ready || node.busy) throw new ProtocolError('gather', 'That node is not ready.');
-    if (!inAoi(session, node, 8)) throw new ProtocolError('gather', 'Too far from that node.');
-    const reward = gatherYield(node);
+    // Grove trees are placed after terrain and path rejection on the client;
+    // the server's fixed grove anchors can differ by several metres.
+    if (!inAoi(session, node, node.kind === 'chop' ? 15 : 8)) throw new ProtocolError('gather', 'Too far from that node.');
+    const reward = gatherYield(node, msg.catch_id);
     if (!reward) throw new ProtocolError('gather', 'That node has no valid yield.');
     if (!this.persist || !session.userId || session.guest) {
       throw new ProtocolError('auth', 'Sign in to gather online.');
@@ -775,6 +796,11 @@ export class World {
     // Lock before the await: two same-frame requests must never double grant.
     node.busy = true;
     try {
+      const saved = await this.persist.loadCharacter(session.userId);
+      const level = levelForXp(Number(saved?.state?.xp?.[reward.skill]) || 0);
+      const requirement = node.kind === 'mine' ? ROCKS[node.type]?.level
+        : node.kind === 'chop' ? TREES[node.type]?.level : FISH[reward.id]?.level;
+      if (level < (requirement || 1)) throw new ProtocolError('gather', `Requires ${reward.skill} level ${requirement}.`);
       await this.persist.saveCharacter(session.userId, {
         goods: { [reward.id]: reward.amount },
         xp: { [reward.skill]: reward.xp },
@@ -791,7 +817,7 @@ export class World {
     if (reward.xp > 0) send(session.ws, 'reward_update', {
       kind: 'xp', id: reward.skill, amount: reward.xp, source: 'gather', node_id: node.id,
     });
-    send(session.ws, 'gather_result', { request_id: String(msg.request_id || ''), ok: true, node_id: node.id });
+    send(session.ws, 'gather_result', { request_id: String(msg.request_id || ''), ok: true, node_id: node.id, reward_id: reward.id });
   }
 
   persistPose(session, immediate = false) {
