@@ -239,3 +239,12 @@
 ### 2026-11-29 — World 1 shared state audit
 - Root causes: `MmoClient.syncAuthoritativeMonsters()` filtered entities to `zone === 'rift'`; `Monster.update()` cleared authority for every non-Rift monster; `strikeMonster()` applied local damage unless the monster was in a server-owned Rift. That made each World 1 client fight its own overworld copy. The server combat engine and broadcasts were already shared.
 - Fix: bind all online entities to server ids, apply all `monster_state` frames, and send all authenticated online attacks to `combatLoot`. Sticky panel close was added for scrollable cards.
+
+
+### 2026-11-29T07:13Z — Direct World 1 health URL lookup unavailable
+- Task: verify the released World 1 service directly.
+- Attempt: opened https://monster-gate-world-1.onrender.com/healthz through the web lookup tool.
+- Exact error: “URL https://monster-gate-world-1.onrender.com/healthz is not accessible via this tool.”
+- Root cause: the web lookup surface cannot access this service endpoint.
+- Retry strategy: use Render deploy state/events and the repository’s World 1 production verification workflow instead.
+- Outcome: GitHub World 1 production verification passed; Render reports deploy dep-dc5t1it6e07s73c1cqpg on commit 44b9bc7827124b43559501d628b0642e9613b669 as live, with successful deploy_ended event.
