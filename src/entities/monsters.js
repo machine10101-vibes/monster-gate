@@ -314,7 +314,6 @@ export class Monster {
   }
 
   applyServerState(state) {
-    if ((this.realm || 'over') !== 'rift') return;
     if (!state || !Number.isFinite(Number(state.hp))) return;
     this.serverAuthoritative = true;
     const previousHp = this.hp;
