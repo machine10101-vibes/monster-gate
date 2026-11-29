@@ -607,7 +607,7 @@ export class Monster {
         this.obj.position.set(this.x, this.y, this.z);
         this.obj.rotation.y = this.yaw;
       }
-      if (!this.serverController) {
+      if (this.serverController === false) {
         this.animate(dt, 99);
         return;
       }
