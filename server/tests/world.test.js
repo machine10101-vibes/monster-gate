@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { encode, PROTOCOL, TICK_HZ } from '../protocol.js';
+import { createNodes } from '../content.js';
 import { ANN, BEA, collect, hello, once, open, startWorld, waitUntil } from './lib/helpers.js';
 
 test('healthz reports the world is up', async () => {
@@ -24,6 +25,21 @@ const LIVE_ORIGINS = [
   'https://www.monstergate.online',
   'https://machine10101-vibes.github.io',
 ];
+
+test('all visible World 1 mine seams have stable authoritative node IDs', () => {
+  const mines = createNodes().filter((entry) => entry.kind === 'mine');
+  const ids = new Set(mines.map((entry) => entry.id));
+  for (const id of [
+    'ore_copper_0', 'ore_copper_1', 'ore_copper_2', 'ore_copper_3', 'ore_copper_4', 'ore_iron_5',
+    'ore_iron_40', 'ore_iron_41', 'ore_coal_42', 'ore_coal_43', 'ore_mithril_44', 'ore_mithril_45',
+    'ore_adamite_46', 'ore_adamite_47', 'ore_titanium_80', 'ore_titanium_81', 'ore_titanium_82',
+    'ore_platinum_83', 'ore_platinum_84', 'ore_platinum_85',
+  ]) assert.ok(ids.has(id), `server node ${id} must exist`);
+  const coal = mines.find((entry) => entry.id === 'ore_coal_42');
+  assert.deepEqual([coal?.x, coal?.z], [-68.6, 509.8]);
+  assert.equal(mines.find((entry) => entry.id === 'ore_titanium_80')?.zone, 'Cinderfall');
+  assert.equal(mines.find((entry) => entry.id === 'ore_platinum_83')?.zone, 'Glimmerfrost');
+});
 
 test('healthz CORS and websocket origins allow the live game sites', async () => {
   const srv = await startWorld({ allowedOrigins: LIVE_ORIGINS });
@@ -164,6 +180,44 @@ test('online gathering grants an authoritative item and skill XP before depletin
   ws.send(encode('gather', { id: node.id }));
   await waitUntil(() => msgs.some((m) => m.type === 'error' && m.code === 'gather'));
   assert.equal(row.state.goods.copper_ore, 1);
+  ws.close();
+  await srv.close();
+});
+
+test('World 1 accepts client node_id for the live Greyrock ore IDs', async () => {
+  const srv = await startWorld();
+  const ws = await open(srv.url);
+  const msgs = [];
+  collect(ws, msgs);
+  const welcome = await hello(ws, 'ann', { name: 'Ann' });
+  const hunter = srv.world.players.get(welcome.you.id);
+  const node = srv.world.byNode.get('ore_copper_0');
+  assert.ok(node, 'the client-visible copper node is registered');
+  Object.assign(hunter, { x: node.x, z: node.z, zone: node.zone });
+  ws.send(encode('gather', { node_id: node.id, request_id: 'live_ore_test' }));
+  await waitUntil(() => msgs.some((m) => m.type === 'gather_result' && m.request_id === 'live_ore_test' && m.ok));
+  assert.ok(msgs.some((m) => m.type === 'reward_update' && m.kind === 'good' && m.id === 'copper_ore'));
+  ws.close();
+  await srv.close();
+});
+
+test('World 1 attack damage uses the equipped weapon catalog value', async () => {
+  const monster = {
+    id: 'weapon-damage-test', type: 'slime', x: 76, y: 1, z: 72.5, zone: 'Brookside',
+    hp: 100, maxHp: 100, dead: false, level: 1, respawn: 30, drops: [],
+  };
+  const srv = await startWorld({ monsters: [monster] });
+  const ws = await open(srv.url);
+  const msgs = [];
+  collect(ws, msgs);
+  const welcome = await hello(ws, 'ann', { name: 'Ann' });
+  const hunter = srv.world.players.get(welcome.you.id);
+  hunter.weapon = 'holyhammer';
+  ws.send(encode('attack', { monster_id: monster.id }));
+  await waitUntil(() => msgs.some((m) => m.type === 'combat_result' && m.monster_id === monster.id));
+  const hit = msgs.find((m) => m.type === 'combat_result' && m.monster_id === monster.id);
+  assert.equal(hit.damage, 36);
+  assert.equal(hit.hp, 64);
   ws.close();
   await srv.close();
 });
