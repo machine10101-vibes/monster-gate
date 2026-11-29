@@ -328,6 +328,17 @@ export class Gathering {
     const g = this.game;
     const rock = ROCKS[s.node.type];
     const n = s.node;
+    const online = g.mmo?.marketReady && s.kind === 'mine';
+    if (online) {
+      if (!s.serverPending) {
+        s.serverPending = true;
+        g.mmo.gatherNode(n.id, (result) => {
+          if (result?.ok) this.cancel();
+          else s.serverPending = false;
+        });
+      }
+      return;
+    }
     if (!n.ready) {
       this.cancel();
       return;
