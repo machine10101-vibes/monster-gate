@@ -352,3 +352,4 @@
 - Regression coverage: stable IDs for all mine sites; actual World 1 node_id gather succeeds; catalog weapon damage is returned by an online attack; tile-boundary combat works while isolated areas remain protected; confirmed damage updates local HP and shows the authoritative number.
 - Verification: npm test 619 pass / 0 fail; npm run build pass (existing chunk-size and dynamic-import warnings); npm run test:smoke pass; git diff --check pass. No persistence schema changed.
 - Release: PR and production verification pending.
+- Critic proposal (pending human approval): extract ore site coordinates and stable IDs into one shared manifest consumed by client and server; this mining regression recurred because the two independently maintained layouts drifted. Keep the current parity test as a guard while the shared manifest is designed.
