@@ -330,9 +330,17 @@ export class Gathering {
     const n = s.node;
     const online = g.mmo?.marketReady && s.kind === 'mine';
     if (online) {
+      const serverNode = (g.mmo.entities?.nodes || []).find((entry) => (
+        entry.id && entry.type === n.type && Math.hypot((entry.x || 0) - n.x, (entry.z || 0) - n.z) < 1.5
+      ));
+      const nodeId = serverNode?.id || n.id;
+      if (!nodeId) {
+        g.hud.toast('The World 1 mining node is still synchronizing. Try again.', 1600);
+        return;
+      }
       if (!s.serverPending) {
         s.serverPending = true;
-        g.mmo.gatherNode(n.id, (result) => {
+        g.mmo.gatherNode(nodeId, (result) => {
           if (result?.ok) this.cancel();
           else s.serverPending = false;
         });
