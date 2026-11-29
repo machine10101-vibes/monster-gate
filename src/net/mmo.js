@@ -670,6 +670,7 @@ export class MmoClient {
         monsters: msg.entities.monsters || [],
         nodes: msg.entities.nodes || [],
       };
+      this.syncAuthoritativeNodes();
       this.syncAuthoritativeMonsters();
     } else if (msg.type === TYPES.delta) {
       const upsert = [];
@@ -743,6 +744,22 @@ export class MmoClient {
       monsters: patch(this.entities.monsters, entities.monsters),
       nodes: patch(this.entities.nodes, entities.nodes),
     };
+    this.syncAuthoritativeNodes();
+  }
+
+  syncAuthoritativeNodes() {
+    const nodes = this.entities?.nodes || [];
+    const world = this.game?.world;
+    if (!nodes.length || !world) return;
+    for (const local of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || [])]) {
+      const remote = nodes.find((entry) => entry.type === local.type && Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
+      if (!remote) continue;
+      local.serverId = remote.id;
+      local.ready = remote.ready !== false;
+      if (local.respawnT != null && local.ready) local.respawnT = 0;
+      if (local.full) local.full.visible = local.ready;
+      if (local.dead) local.dead.visible = !local.ready;
+    }
   }
 
   applyRewardSnapshot() {
