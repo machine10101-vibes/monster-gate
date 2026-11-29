@@ -781,6 +781,7 @@ export class World {
     if (reward.xp > 0) send(session.ws, 'reward_update', {
       kind: 'xp', id: reward.skill, amount: reward.xp, source: 'gather', node_id: node.id,
     });
+    send(session.ws, 'gather_result', { request_id: String(msg.request_id || ''), ok: true, node_id: node.id });
   }
 
   persistPose(session, immediate = false) {
