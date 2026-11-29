@@ -91,9 +91,9 @@ export function createCombatLoot({
     roll.resolving = true;
     try {
       const entries = [...roll.choices.entries()];
-      const need = entries.filter(([, c]) => c.choice === 'need').sort((a,b) => b[1].value-a[1].value || a[1].order-b[1].order);
-      const greed = entries.filter(([, c]) => c.choice === 'greed').sort((a,b) => b[1].value-a[1].value || a[1].order-b[1].order);
-      const winnerId = (need[0] || greed[0])?.[0];
+      const rollers = entries.filter(([, c]) => c.choice !== 'pass')
+        .sort((a, b) => b[1].value - a[1].value || a[1].order - b[1].order);
+      const winnerId = (rollers[0] || entries[0])?.[0];
       let winner = players.get(winnerId);
       if (winner) await deliver(roll.item, winner, roll.rewardId);
       else winner = await roundRobin(roll.item, roll.members, roll.partyId, roll.rewardId);
@@ -132,7 +132,7 @@ export function createCombatLoot({
     for (const [i, raw] of dropsFor(monster).entries()) {
       const item = { kind: raw.kind, id: raw.id, amount: Math.max(1, Math.min(99, Math.floor(raw.amount || 1))) };
       const rewardId = `kill:${monster.id}:${monster.deathId}:drop:${i}`;
-      if (mode === 'need_greed' && party && members.length > 1) {
+      if (party && members.length > 1) {
         const roll = { id: randomUUID(), rewardId, item, partyId: party.id, members, choices: new Map(), expiresAt: now() + ROLL_TTL_MS };
         rolls.set(roll.id, roll);
         broadcast({ type: 'loot_roll', roll_id: roll.id, reward_id: rewardId, item, expires_at: roll.expiresAt, members: members.map((m) => m.id) }, members);
@@ -225,7 +225,7 @@ export function createCombatLoot({
           continue;
         }
         const rewardId = `${rewardPrefix}:item:${index}`;
-        if (mode === 'need_greed' && party && eligible.length > 1) {
+        if (party && eligible.length > 1) {
           const roll = {
             id: randomUUID(), rewardId, item, partyId, members: eligible,
             choices: new Map(), expiresAt: now() + ROLL_TTL_MS,
