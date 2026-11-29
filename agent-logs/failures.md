@@ -270,3 +270,11 @@
 - Root cause: the local browser launcher exists without its executable; the remote browser cannot reach this workspace's loopback server.
 - Retry strategy: keep the complete code and passing automated integration evidence in a draft PR; run a real guest gameplay check in an environment with a working browser before release.
 - Outcome: manual repository verification gate blocked; no production merge or deployment claimed.
+
+### 2026-11-29 — World 1 attack pose replication (iteration 4)
+- Task: synchronize combo phase and monster movement for World 1 observers.
+- Attempt: added a two-client attack pose assertion after adding combo fields to the wire format.
+- Exact error: `mocked auth: two clients see each other's poses and chat` timed out waiting for `anim === 1 && combo === 2` in the observer delta.
+- Root cause: `server/limits.js` rebuilt every accepted movement pose without copying `combo` and `attack_u`; protocol parsing alone did not reach session state.
+- Retry strategy: carry both clamped fields through all movement paths (ordinary, resume, portal), then rerun multiplayer and full suites.
+- Outcome: two-client regression passed after the movement validator carried the fields; full verification passed (624 tests, 41 persistence, build, smoke).
