@@ -522,7 +522,8 @@ export class WorldView {
     if (monster) {
       if (Number.isFinite(Number(result.hp))) monster.hp = Number(result.hp);
       const point = this.game?.screenOf?.(monster.x, (monster.y || 0) + 2.2, monster.z, true);
-      if (point?.length >= 2 && point[2] !== false && Number.isFinite(Number(result.damage))) {
+      if (point?.length >= 2 && point[2] !== false && Number.isFinite(Number(result.damage))
+        && (result.hit_id == null || monster.lastServerHitId !== result.hit_id)) {
         this.game?.hud?.floatText?.(point[0], point[1], String(Math.max(0, Math.floor(Number(result.damage)))), '');
       }
     }
