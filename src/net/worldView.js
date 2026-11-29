@@ -515,6 +515,20 @@ export class WorldView {
     }
   }
 
+  applyCombatResult(result) {
+    const id = String(result?.monster_id || '');
+    if (!id) return false;
+    const monster = (this.game?.monsters || []).find((entry) => String(entry.serverId || '') === id);
+    if (monster) {
+      if (Number.isFinite(Number(result.hp))) monster.hp = Number(result.hp);
+      const point = this.game?.screenOf?.(monster.x, (monster.y || 0) + 2.2, monster.z, true);
+      if (point?.length >= 2 && point[2] !== false && Number.isFinite(Number(result.damage))) {
+        this.game?.hud?.floatText?.(point[0], point[1], String(Math.max(0, Math.floor(Number(result.damage)))), '');
+      }
+    }
+    return !!monster;
+  }
+
   bindTransport(transport) {
     this.transport = transport || null;
     if (!transport?.on) return this;
