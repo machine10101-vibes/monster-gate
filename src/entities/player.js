@@ -8,6 +8,7 @@ import { SpringSet } from '../engine/motion.js';
 import { skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
 import { weaponFamily, isTwoHandedFamily } from './weaponCombat.js';
+import { rollMeleeDamage } from './combatMath.js';
 import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
 import { SKILL_POSES, samplePose } from './skillPoses.js';
 
@@ -323,6 +324,7 @@ export class Player {
   }
 
   die() {
+    if (this.dead) return;
     this.dead = true;
     this.setState('dead', 9);
     this.deadFx = false;
@@ -490,6 +492,7 @@ export class Player {
   beginAttack(item, combo, hitDone) {
     this.drawWeapon();
     this.attackItem = item;
+    this.attackId = (this.attackId || 0) + 1;
     this.combo = combo;
     this.attackHit = hitDone;
     this.bufferedAttack = null;
@@ -816,7 +819,6 @@ export class Player {
     const mods = skillMods(g);
     if (it.kind === 'melee') {
       const step = this.attackStep;
-      const mult = step?.dmg ?? (this.combo === 2 ? 1.5 : 1);
       const knockMult = step?.knock ?? (this.combo === 2 ? 1.5 : 1);
       const reach = it.reach * (step?.reach ?? (this.combo === 2 ? 1.2 : 1));
       const around = step?.arc === 'full';
@@ -830,8 +832,7 @@ export class Player {
         if (d > reach + m.radius) continue;
         const dot = (dx * f.x + dz * f.z) / (d || 1);
         if (!around && dot < Math.cos(it.arc / 2) && d > m.radius + 0.4) continue;
-        const crit = Math.random() < 0.12 + (mods.crit || 0);
-        const dmgOut = Math.round(it.dmg * mult * (crit ? 1.8 : 1) * (0.9 + Math.random() * 0.25) * mods.melee);
+        const { damage: dmgOut, crit } = rollMeleeDamage(it, this.combo, mods);
         g.strikeMonster(m, dmgOut, dx / (d || 1), dz / (d || 1), it.knock * (mods.knock || 1) * knockMult, crit);
         if (!m.serverAuthoritative) g.gather.train('strength', 2 + dmgOut * 0.8);
         if (mods.poison && !m.dead) m.afflict('poison', 4 + (mods.poisonTime || 0), 4 + (mods.poisonBonus || 0));

@@ -321,13 +321,15 @@ test('World 1 accepts client node_id for the live Greyrock ore IDs', async () =>
   await srv.close();
 });
 
-test('World 1 attack damage uses the equipped weapon catalog value', async () => {
+test('World 1 attack damage uses the equipped weapon catalog value', async (t) => {
   let clock = 10_000;
   const monster = {
     id: 'weapon-damage-test', type: 'slime', x: 76, y: 1, z: 72.5, zone: 'Brookside',
     hp: 100, maxHp: 100, dead: false, level: 1, respawn: 30, drops: [],
   };
-  const srv = await startWorld({ monsters: [monster], now: () => clock });
+  let roll = 0;
+  const srv = await startWorld({ monsters: [monster], now: () => clock, combatRandom: () => (++roll % 2 ? 0.5 : 0.4) });
+  t.after(() => srv.close());
   const ws = await open(srv.url);
   const msgs = [];
   collect(ws, msgs);
@@ -339,7 +341,7 @@ test('World 1 attack damage uses the equipped weapon catalog value', async () =>
   const hit = msgs.find((m) => m.type === 'combat_result' && m.monster_id === monster.id);
   assert.equal(hit.damage, 36);
   assert.equal(hit.hp, 64);
-  clock += 500;
+  clock += 1000; // Heavy hammer contact/recovery exceeds the old fixed 450ms gate.
   ws.send(encode('attack', { monster_id: monster.id, combo: 2 }));
   await waitUntil(() => msgs.filter((m) => m.type === 'combat_result' && m.monster_id === monster.id).length === 2);
   const finisher = msgs.filter((m) => m.type === 'combat_result' && m.monster_id === monster.id)[1];
@@ -611,4 +613,38 @@ test('selected saved roster determines remote weapon model and armor', async () 
   assert.equal(visual.look.skin, 2);
   for (const [slot, id] of Object.entries(armor)) if (slot !== 'quiver') assert.equal(visual.armor[slot], gearById(id).set);
   assert.equal(rosterAppearance(roster, 'Missing'), null);
+});
+
+test('World 1 starter buffered swings and cleaves use server rolls, broadcast crits and reject repeats', async (t) => {
+  let clock = 10_000;
+  const rolls = [0.5, 0, 0.5, 0.99, 0, 0.4, 0.5, 0.4];
+  const monsters = ['cadence-a', 'cadence-b'].map((id) => ({ id, type: 'slime', x: 73, y: 1, z: 73,
+    zone: 'Oakhollow', hp: 100, maxHp: 100, dead: false, level: 1, respawn: 30, drops: [] }));
+  const srv = await startWorld({ monsters, now: () => clock, combatRandom: () => rolls.shift() ?? 0.5 });
+  t.after(() => srv.close());
+  const ws = await open(srv.url), observer = await open(srv.url);
+  t.after(() => { ws.close(); observer.close(); });
+  const frames = [], seen = [];
+  collect(ws, frames); collect(observer, seen);
+  const welcome = await hello(ws, 'ann', { name: 'Ann' });
+  await hello(observer, 'bea', { name: 'Bea' });
+  const hit = (id, combo, attackId) => ws.send(encode('attack', { monster_id: id, combo, attack_id: attackId }));
+  hit('cadence-a', 0, 1); hit('cadence-b', 0, 1);
+  await waitUntil(() => frames.filter((frame) => frame.type === 'combat_result').length === 2);
+  const first = frames.filter((frame) => frame.type === 'combat_result');
+  assert.deepEqual(first.map((frame) => frame.damage), [8, 10]);
+  hit('cadence-a', 0, 1);
+  await waitUntil(() => frames.some((frame) => /already resolved/.test(frame.message || '')));
+  clock += 320; // Hunter Blade buffered contact interval is below the old 450 ms limit.
+  hit('cadence-a', 1, 2);
+  await waitUntil(() => frames.filter((frame) => frame.type === 'combat_result').length === 3);
+  assert.equal(frames.filter((frame) => frame.type === 'combat_result')[2].crit, true);
+  await waitUntil(() => seen.some((frame) => frame.type === 'monster_state' && frame.crit === true));
+  const hunter = srv.world.players.get(welcome.you.id);
+  // The existing town landing and HP synchronization accept the post-faint return.
+  hunter.x = 150; hunter.z = 150; hunter.hp = 0; hunter.lastMonsterHitAt = clock;
+  for (const monster of monsters) { monster.x = 150; monster.z = 150; }
+  clock += 2800;
+  ws.send(encode('move', { x: 72, y: 2, z: 73, hp: 20, anim: 0, zone: 'Oakhollow' }));
+  await waitUntil(() => hunter.x === 72 && hunter.z === 73 && hunter.hp === 20);
 });

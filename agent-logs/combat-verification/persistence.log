@@ -1,0 +1,54 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> monster-gate@0.1.0 test:persistence
+> node --test server/persistence/tests/*.test.js
+
+✔ listFriends is empty until a request exists (4.984984ms)
+✔ requestFriend by name is case-insensitive and lists pending both ways (1.53553ms)
+✔ requestFriend by user id, duplicate is idempotent, reverse auto-accepts (1.158958ms)
+✔ accept / decline / remove (1.574427ms)
+✔ self, unknown name, and missing pending/accepted (1.100423ms)
+✔ friends cap 100 is enforced on request and on both sides of accept (45.636478ms)
+✔ crossed request at cap returns friend_cap and leaves the pending row (30.803607ms)
+✔ noop adapter validates ids and never stores friends (0.478872ms)
+✔ requireUserId on every friends method (0.747575ms)
+✔ block and ignore relations persist independently and can be removed (0.811159ms)
+✔ cancelFriend removes only the outgoing pending request (0.637103ms)
+✔ listing takes the items into escrow; overselling is refused (10.984587ms)
+✔ a listing sells once: gold and items move, a second buy and own buy fail (3.222161ms)
+✔ collect pays the seller once, less the 5% fee (1.846976ms)
+✔ gear lists one piece, cancel returns it, buyers cannot double-own or overspend (7.029409ms)
+✔ expired listings cannot be bought and come back on collect; the open-listing limit holds (2.052507ms)
+✔ spend only lowers counts, never below zero, and rejects negatives (1.317371ms)
+✔ search filters by item, price and seller, sorts and pages; mine shows open and unsettled (10.61872ms)
+✔ save/load round trip keeps xp, bag, gear, bank and quests (5.976228ms)
+✔ debounced queue coalesces two saves into one write (1.240678ms)
+✔ a failed scheduled save remains queued and does not crash the world process (37.338112ms)
+✔ stale version is rejected (1.852545ms)
+✔ import clamps inflated xp, gold, stacks, kills, skills and position (2.107458ms)
+✔ importLocalSave unwraps a roster-shaped account save (1.140672ms)
+✔ unique names and missing rows (2.557427ms)
+✔ retry with backoff then succeeds (18.637815ms)
+✔ flush-on-disconnect and SIGTERM drain the queue (2.835815ms)
+✔ noop adapter never stores a row (0.966015ms)
+✔ Colosseum ratings are bounded and cannot be forged through save import (4.971284ms)
+✔ index re-exports PersistErrorCodes including NAME_TAKEN and friends codes (1.193309ms)
+✔ mapSupabaseError: 23505 on the name index is name_taken, not unavailable (0.59379ms)
+✔ supabase adapter create maps duplicate name 23505 to name_taken (2.516237ms)
+✔ supabase adapter create maps a bare 23505 to name_taken (0.736709ms)
+✔ supabase adapter rename maps name 23505 to name_taken (1.555209ms)
+✔ mapSupabaseError: friendships unique is already_friends, not name_taken (0.234244ms)
+✔ mapSupabaseError: friendships self-check is self (0.302152ms)
+✔ mapSupabaseError: rpc friend_cap / already_friends / not_found / self (0.223918ms)
+✔ supabase adapter requestFriend maps rpc friend_cap (0.772442ms)
+✔ supabase adapter acceptFriend maps rpc friend_cap (0.328191ms)
+✔ supabase adapter requestFriend maps rpc already_friends (0.306459ms)
+✔ supabase adapter keeps other DB failures as unavailable (0.554914ms)
+ℹ tests 41
+ℹ suites 0
+ℹ pass 41
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 261.760078

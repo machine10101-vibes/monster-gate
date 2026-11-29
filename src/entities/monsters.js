@@ -334,7 +334,7 @@ export class Monster {
     if (freshHit || (state.hit_id == null && this.hp < previousHp && this.hp > 0)) {
       const dealt = freshHit ? Number(state.damage) || 0 : previousHp - this.hp;
       this.flash = 0.14;
-      if (dealt > 0) this.game.hud.floatText(...this.game.screenOf(this.x, this.y + 1.6, this.z), String(dealt));
+      if (dealt > 0) this.game.hud.floatText(...this.game.screenOf(this.x, this.y + 1.6, this.z), String(dealt) + (state.crit ? '!' : ''), state.crit ? 'crit' : '');
       this.game.audio.hit();
     }
     if (this.hp <= 0 && !this.dead) this.die();

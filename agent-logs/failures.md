@@ -278,3 +278,42 @@
 - Root cause: `server/limits.js` rebuilt every accepted movement pose without copying `combo` and `attack_u`; protocol parsing alone did not reach session state.
 - Retry strategy: carry both clamped fields through all movement paths (ordinary, resume, portal), then rerun multiplayer and full suites.
 - Outcome: two-client regression passed after the movement validator carried the fields; full verification passed (624 tests, 41 persistence, build, smoke).
+
+### 2026-11-29 — Combat lifecycle investigation, iteration 1
+- Task: World 1 combat fixes.
+- Approach/errors: optional source probes returned `src/systems/skills.js: No such file or directory`; Render read returned `This app tool requires a non-empty string link_id argument`.
+- Root cause: guessed source filename and omitted required account selector before reading complete tool declaration.
+- Retry: located skillMods in skillcast.js; read Render declaration and repeated read using user-provided Primary link_id.
+- Outcome: both reads succeeded; no production mutation.
+
+### 2026-11-29 — Combat focused tests, iteration 1
+- Task: combat lifecycle regression tests.
+- Attempt: focused 38-test run; 37 passed, new lifecycle test reached all assertions then failed cleanup.
+- Exact error: `TypeError: client.stop is not a function`.
+- Root cause: test fixture used an API name that MmoClient does not expose.
+- Retry: use existing dispose() API. Diff review also caught an overly broad text replacement in Monster.applyNet; reverted that unrelated change before testing.
+- Outcome: rerunning focused/full checks as iteration 2; no release.
+
+### 2026-11-29 — Full verification and browser setup, iteration 2
+- Task: combat lifecycle verification.
+- Errors: existing catalog damage integration test assumed fixed 36/54 damage; its failed assertion left its server open and prevented full-run completion. Client source test expected starter hammer data in hud.js after it moved unchanged into data/items.js. Vite --host failed `uv_interface_addresses returned Unknown system error 1`; Chromium startup failed `socket() failed: Operation not permitted (1)`; a separate process network namespace could not reach the preview (`ERR_CONNECTION_REFUSED`).
+- Root causes: old fixed-roll fixture, source-location assertion, environment interface/Unix-socket/network namespace restrictions.
+- Retry: inject deterministic combat RNG in integration fixture and register cleanup; point balance check at shared item data. Bind Vite explicitly to loopback and launch it inside the same headless-shell test process using pipe transport.
+- Outcome: rerunning; no production mutation or release claim.
+
+### 2026-11-29T22:43Z — Combat verification follow-up, iteration 3
+- Task: deterministic integration, reconnect review, and gameplay smoke.
+- Exact failures: `41 !== 36`, `[10,10]` versus `[8,10]`, then `waitUntil timeout`; browser `AssertionError: movement`.
+- Root causes: createWorldServer did not forward the new RNG injection; heavy hammer fixture still advanced only 500ms, shorter than its real combo recovery; town-return fixture placed hostile test monsters at the destination; one-second keyboard hold under slow software rendering did not allow enough frames.
+- Retry: forward RNG through factory; give hammer its actual recovery; leave the fixture enemies at the death location; wait for observable keyboard movement and set the explicit Low-quality preference marker.
+- Review finding: monotonic attack IDs could lock newly constructed Players against retained sessions. IDs now only identify the 150ms cleave window, with server-clock cadence for new swings and tests for lower/repeated reset IDs.
+- Outcome: focused 69/69 and full 630/630 pass; persistence 41/41, build and server smoke pass. Browser gameplay rerun pending.
+- Environment continuity: temporary files/processes were cleared during session interruption; recreated verification logs inside agent-logs/combat-verification and reran checks. GitHub CLI has no login; use the connected GitHub tools for review/release operations.
+
+### 2026-11-29T22:46Z — Release transport fallback
+- Task: publish verified combat branch.
+- Attempt: git push -u origin fix/world1-combat-lifecycle after local commit 1b8351a2.
+- Exact error: `fatal: could not read Username for 'https://github.com': No such device or address`.
+- Root cause: local git/gh has no GitHub credentials.
+- Retry: use the connected GitHub Git-data tools to publish the identical tested tree, then compare its tree SHA to the local commit before creating the PR.
+- Outcome: publication pending; no merge or production claim.

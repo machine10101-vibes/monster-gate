@@ -200,3 +200,42 @@ test('equal Need rolls break ties by original party insertion order', async () =
   await f.engine.choose(f.a, roll.roll_id, 'need');
   assert.equal(f.grants.find((g) => g.kind === 'good').userId, 'ua');
 });
+
+test('weapon contact timing allows a cleave once per target and rejects duplicate, stale and rapid swings', async () => {
+  let time = 0;
+  const player = { id: 'p', userId: 'u', weapon: 'blade', x: 0, z: 0 };
+  const monsters = ['a', 'b'].map((id) => ({ id, hp: 1000, x: 1, z: 0 }));
+  const engine = createCombatLoot({ monsters, players: new Map([['p', player]]), now: () => time,
+    cooldownFor: () => 200, damageFor: () => ({ damage: 12, crit: true }) });
+  assert.equal((await engine.attack(player, 'a', 0, 1)).crit, true);
+  assert.equal((await engine.attack(player, 'b', 0, 1)).damage, 12);
+  await assert.rejects(engine.attack(player, 'a', 0, 1), /already resolved/);
+  await assert.rejects(engine.attack(player, 'a', 1, 2), /not ready/);
+  time = 200;
+  await engine.attack(player, 'a', 1, 2);
+  time = 210;
+  await assert.rejects(engine.attack(player, 'b', 0, 1), /not ready/);
+  time = 400;
+  await engine.attack(player, 'a', 2, 3);
+  time = 551;
+  await assert.rejects(engine.attack(player, 'b', 2, 3), /not ready/);
+  assert.equal(monsters[0].hp, 964);
+  assert.equal(monsters[1].hp, 988);
+});
+
+
+test('recreated Player counters can restart at one without bypassing server cadence', async () => {
+  let time = 10000;
+  const player = { id: 'p', userId: 'u', x: 0, z: 0 };
+  const monster = { id: 'm', hp: 1000, x: 1, z: 0 };
+  const engine = createCombatLoot({ monsters: [monster], players: new Map([['p', player]]),
+    now: () => time, cooldownFor: () => 250 });
+  await engine.attack(player, 'm', 0, 99);
+  await assert.rejects(engine.attack(player, 'm', 0, 1), /not ready/);
+  time += 300;
+  await engine.attack(player, 'm', 0, 1);
+  await assert.rejects(engine.attack(player, 'm', 0, 1), /already resolved/);
+  time += 300;
+  await engine.attack(player, 'm', 0, 1); // Another new Player, same ID as the last swing.
+  assert.equal(monster.hp, 976);
+});

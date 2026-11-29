@@ -367,3 +367,12 @@
 - Implementer: copied combo/attack phase through the movement validator, protocol, snapshot interpolation, and remote hunter pose; smoothed replicated monster movement and advanced remote animation time. A server fallback chases and attacks when the assigned browser controller pauses, with a guard against stale client HP overwrites. Combat refreshes roster equipment before attacks and keeps strength XP current.
 - Tester: `npm test` 624 pass / 0 fail; `npm run test:persistence` 41 pass / 0 fail; `npm run build` pass; `npm run test:smoke` pass. Focused two-client attack phase and paused-controller attack tests passed. `git diff --check` passed.
 - Critic: the server manifest has 24 fixed monsters whereas the client spawner also creates regional and roaming monsters. These unmatched local spawns have no authoritative shared combat identity. This remains a release risk and needs a common server-owned spawn manifest and a two-player browser gameplay pass. No production merge or live deployment verified. Proposal for human review: make a shared spawn catalog and assert every online visible spawn has a server ID, instead of hand-maintaining separate lists.
+
+### 2026-11-29 — World 1 combat lifecycle, sequential Implementer/Tester
+- Branch: fix/world1-combat-lifecycle; prior main a378834d/PR367.
+- Implementer: server contact cadence derives from shared weapon/combo cancel/contact data, bounded fast mastery speed and 35ms jitter allowance. Per-swing targets allow cleaves while duplicate targets and rapid new swings fail. Counter reset review resolved without trusting client timestamps.
+- Damage: share the existing offline melee variance/critical/combo formula; server selects weapon and strength. Base hotbar item data moved unchanged into shared data so starter blade uses its actual 9 damage and 0.4s duration. Critical feedback propagates through monster_state. Existing temporary client skill buffs remain outside server authority; no new damage values trusted from clients.
+- Death: authoritative zero HP invokes guarded Player.die -> Game.onPlayerDeath -> 2800ms town return. Existing persistence/auth/respawn rules unchanged.
+- Tester: 630/630 full; 69/69 focused; 41/41 persistence; build, server smoke, browser movement/attack/evade/faint/town/dialogue/quest pass. See combat-verification/results.md and logs.
+- User explicitly authorized verified merge, publication and release; release pending commit and CI. No production gameplay claim.
+- Critic: cleanup/RNG/observable-wait proposal recorded in results.md; no AGENTS or skill changes.
