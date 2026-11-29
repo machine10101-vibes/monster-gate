@@ -504,7 +504,7 @@ export class World {
     for (const player of this.players.values()) {
       if (inAoi(player, monster, this.aoi)) {
         this._send(player.ws, 'monster_state', {
-          id: monster.id, hp: monster.hp, alive: true,
+          id: monster.id, hp: monster.hp, alive: true, controller_id: monster.controllerId || null,
           x: monster.x, y: monster.y, z: monster.z, yaw: monster.yaw,
         });
       }
