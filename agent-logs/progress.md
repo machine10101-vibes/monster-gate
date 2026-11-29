@@ -343,3 +343,11 @@
 - Production: "World 1 production verification" success and "Build and publish GitHub Pages" success on 6f99108. gh-pages version.json reads `"build": "6f99108"`.
 - Live site: not confirmed from the sandbox (the request to monstergate.online returned no response). Needs a manual check in a browser.
 - Loop status: three-task limit reached for this session; no fourth task started.
+
+### 2026-11-29 — Fix: distant monsters no longer shake the screen
+- Request: a slight screen shake that happens even when standing still.
+- Root cause: `Game.shake()` is global and monsters never checked their distance from the hunter. Sandworms (3 in the desert) run their strike cycle wherever the hunter is, so every erupt, slam, sweep and dive shook the camera of a hunter in a meadow, forest or on the peninsula. Measured: shake calls from `sandwormAI.js` while idle at 8 of 14 tile centres; none from anything else idle.
+- Change: `src/engine/shakeFalloff.js` (full strength within 20 units, fading to 0 at 50); `Game.shake` scales by the distance from the monster being updated (`shakeFrom`, set and always cleared around each `m.update`). The hunter's own shakes (hits, blocks, skills) are unchanged. Boss fights and nearby monsters shake as before.
+- Tests: new `tests/shake-falloff.test.js` (4).
+- Checks: build pass; npm test 615 pass / 0 fail; server smoke pass. Browser (guest): a sandworm 435 units away adds 0 shake, at 6 units 0.5, at 35 units 0.25, at 80 units 0; own shake 0.4 stays 0.4. 60 s idle at Mistwood Neck: 11 shake calls from distant sandworms, applied shake max 0. Core loop (walk, attack, roll) passes at Oakhollow, Harefield, Sunfeather, Icewind and Seawind; 0 page errors.
+- Release: committed on the working branch; not merged or published (not asked).

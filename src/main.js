@@ -105,6 +105,7 @@ import { UNLINKED_CODE, UNLINKED_HINT } from '../supabase/functions/_shared/link
 import { installMockWallet } from './wallet/mock.js';
 import { clearCloudToken, flushCloud, schedulePush, syncHunt } from './wallet/cloud.js';
 import { clamp, lerp } from './engine/voxel.js';
+import { shakeFalloff } from './engine/shakeFalloff.js';
 import { exitGameFullscreen, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
 import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
@@ -2150,6 +2151,9 @@ class Game {
 
   /* ------------------------------ helpers ------------------------------ */
   shake(a) {
+    // A monster's shake fades with its distance from the hunter (see engine/shakeFalloff.js).
+    const src = this.shakeFrom;
+    if (src && this.player) a *= shakeFalloff(Math.hypot(src.x - this.player.pos.x, src.z - this.player.pos.z));
     this.shakeAmt = Math.max(this.shakeAmt, a);
   }
 
@@ -4547,7 +4551,12 @@ class Game {
     for (const r of this.remotes.values()) r.update(dt);
     if (!this.campParked) {
       for (const m of this.monsters) {
-        m.update(dt);
+        this.shakeFrom = m;
+        try {
+          m.update(dt);
+        } finally {
+          this.shakeFrom = null;
+        }
         if (m.serverAuthoritative) this.mmo?.updateMonster?.(m);
       }
       if (this.monsters.some((m) => m.remove)) {
