@@ -269,7 +269,6 @@ export function monsterView(m) {
     controller_id: m.controllerId || null,
     zone: m.zone,
     alive: m.hp > 0,
-    controller_id: m.controllerId || null,
   };
 }
 
