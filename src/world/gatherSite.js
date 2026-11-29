@@ -122,6 +122,7 @@ function addRock(world, type, x, z, i, cx, cz) {
   const inward = Math.atan2(cz - z, cx - x);
   const node = {
     id: `${type}${i}`,
+    serverId: `ore_${type}_${i}`,
     type,
     x,
     z,
