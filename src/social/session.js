@@ -74,6 +74,13 @@ export class SocialSession {
     }
     try {
       const res = await this.backend.act(name, ...args);
+      // Friend mutations can race the server's push notifications (especially
+      // when the other account accepts from a different connection). Fetch a
+      // fresh canonical list before the caller renders the result so both sides
+      // converge immediately instead of leaving a stale "request sent" row.
+      if (res?.ok !== false && name !== 'friend_list' && name.startsWith('friend_')) {
+        await this.backend.act('friend_list');
+      }
       const snap = this.backend.snapshot?.();
       if (snap) this.apply(snap, { type: name, result: res });
       return res && typeof res === 'object' ? res : { ok: true };

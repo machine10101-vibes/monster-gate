@@ -3188,19 +3188,17 @@ class Game {
       this.net.relayHit(m, dmg, dx, dz, knock, crit);
       return;
     }
-    const riftOwned = m.realm === 'rift' && this.riftRun?.serverOwned;
     const serverCombat = this.mmo?.ws?.readyState === 1 && this.mmo.you?.guest === false;
-    if (!riftOwned) {
+    if (!serverCombat) {
       m.takeHit(dmg, dx, dz, knock, crit);
       return;
     }
-    if (!serverCombat) return;
     if (m.serverAuthoritative && m.serverId) {
       this.mmo.attackMonster(m.serverId);
       return;
     }
     const serverMob = (this.mmo.entities?.monsters || [])
-      .filter((candidate) => candidate.zone === 'rift' && candidate.type === m.type)
+      .filter((candidate) => candidate.zone === (m.realm || 'over') && candidate.type === m.type && candidate.alive !== false && candidate.hp > 0)
       .map((candidate) => ({ candidate, distance: Math.hypot(candidate.x - m.x, candidate.z - m.z) }))
       .sort((a, b) => a.distance - b.distance)[0];
     if (serverMob && serverMob.distance <= 18) {
