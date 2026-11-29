@@ -334,3 +334,8 @@
 - Approval: the user asked to merge all the latest upgrades and go live (option 1: all three commits 4c3529a, 5e6b2bb, 5b5a72e).
 - Verification on the branch before the PR: `npm run build` pass; `npm test` 611 pass / 0 fail; `node server/scripts/smoke.mjs` pass; branch diff against main deletes no files.
 - Release status: PR to main and squash merge pending; production check pending (gh-pages version.json build = main short sha).
+
+### 2026-11-29 — Prevent duplicate World 1 re-entry from Friends actions
+- Director: account/friend flow audit found `joinWorld1()` always called `enterOnlineWorld()` after the auth-remount check, even when the hunter was already started on `?mmo=1`. A social prompt or account handoff could therefore reload the page and make a friend action look like a second World 1 join.
+- Designer: preserve the current socket, pose, and started game when already online; retain the auth-rejection remount path and normal picker/entry behavior for hunters not yet in World 1.
+- Implementer: added an early guard after the intentional auth remount check and a regression assertion.
