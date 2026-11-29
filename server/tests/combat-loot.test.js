@@ -69,6 +69,34 @@ test('server attack owns damage, kill, XP, gold, respawn and rejects forged rang
   assert.equal(f.monster.hp, 20);
 });
 
+test('weapon reach is respected without inflating melee attacks to bow range', async () => {
+  const f = fixture();
+  f.monster.hp = 100;
+  f.a.x = -2.4;
+  assert.equal((await f.engine.attack(f.a, 'm1')).damage, 20);
+  f.advance(500);
+  const bow = createCombatLoot({
+    monsters: [f.monster], players: new Map([['a', f.a]]), parties: { partyOf: () => null },
+    now: () => 20_000, rangeFor: (p) => p.held === 'bow' ? 24 : 6,
+    persist: { grantOnce: async () => ({ granted: true }) },
+  });
+  f.a.held = 'bow';
+  f.a.x = -20;
+  assert.equal((await bow.attack(f.a, 'm1')).damage, 20);
+});
+
+test('overworld combat remains valid across tile labels while isolated realms stay protected', async () => {
+  const f = fixture();
+  f.a.zone = 'Brookside';
+  f.monster.x = 4;
+  f.monster.zone = 'Oakhollow';
+  assert.equal((await f.engine.attack(f.a, 'm1')).damage, 20);
+
+  const g = fixture();
+  g.a.zone = 'cave';
+  await assert.rejects(() => g.engine.attack(g.a, 'm1'), /another area/);
+});
+
 test('party loot always opens a roll box and awards the winning roller once', async () => {
   const f = fixture();
   await f.engine.attack(f.a, 'm1');

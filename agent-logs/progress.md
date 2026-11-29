@@ -343,3 +343,13 @@
 - Director: after the active-session fix, the live report exposed three remaining multiplayer correctness gaps and one UI regression: stale friend request state after acceptance, one-way player movement visibility, client-local overworld monsters, and a scrolling smithy close control.
 - Designer: make friend state refresh on both peers, keep bidirectional pose deltas authoritative, bind all online monsters (overworld, cave, and Rift) to server ids and server combat, and keep the panel close control visible while scrolling.
 - Implementer: server already broadcasts accepted friend lists, player deltas, monster state, and shared damage. Client was only binding Rift monsters and explicitly disabling server authority for overworld monsters. The fix removes that Rift-only restriction, routes online attacks through the server, removes the client reset, and makes the close control sticky. Verification pending.
+
+
+### 2026-11-29 — World 1 mining and combat reconciliation
+- Director: the remaining World 1 reports are “No such node” during mining, incorrect or invisible damage feedback, and melee attacks rejected as out of range near tile seams.
+- Designer: make every visible ore seam authoritative with the exact client node IDs and positions; resolve combat by authoritative equipped-weapon stats and world-space reach; keep cave, Rift, and Colosseum isolation; show the server-confirmed damage number to the attacker.
+- Implementer: aligned Greyrock IDs/positions, registered Deepwell, Cinderfall, and Glimmerfrost ore nodes, provided stable server IDs to the client, allowed overworld combat across tile-name boundaries, tied reach/damage to catalog weapon data, and added local damage feedback. Removed the duplicate controller field from monster frames.
+- Regression coverage: stable IDs for all mine sites; actual World 1 node_id gather succeeds; catalog weapon damage is returned by an online attack; tile-boundary combat works while isolated areas remain protected; confirmed damage updates local HP and shows the authoritative number.
+- Verification: npm test 619 pass / 0 fail; npm run build pass (existing chunk-size and dynamic-import warnings); npm run test:smoke pass; git diff --check pass. No persistence schema changed.
+- Release: PR and production verification pending.
+- Critic proposal (pending human approval): extract ore site coordinates and stable IDs into one shared manifest consumed by client and server; this mining regression recurred because the two independently maintained layouts drifted. Keep the current parity test as a guard while the shared manifest is designed.

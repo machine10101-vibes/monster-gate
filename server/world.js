@@ -84,9 +84,11 @@ export class World {
       now: this.now,
       damageFor: (player) => {
         const item = gearById(player.weapon)?.item;
-        const base = Number(item?.dmg) || 8;
-        const levelBonus = Math.floor((Number(player.level) || 1) / 10);
-        return Math.max(4, Math.min(250, base + levelBonus));
+        return Math.max(4, Math.min(250, Number(item?.dmg) || 8));
+      },
+      rangeFor: (player) => {
+        const item = gearById(player.weapon)?.item;
+        return item?.kind === 'ranged' ? 24 : Math.max(6, Number(item?.reach) || 2.8);
       },
       xpFor: (monster) => Math.max(5, monster.level * 18),
       goldFor: (monster) => Math.max(2, monster.level * 5),

@@ -5,6 +5,7 @@ const ATTACK_RANGE = 6;
 const ATTACK_COOLDOWN_MS = 450;
 const ROLL_TTL_MS = 20_000;
 const LOOT_MODES = new Set(['round_robin', 'need_greed']);
+const ISOLATED_AREAS = new Set(['cave', 'rift', 'colosseum']);
 
 function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)); }
 function orderedMembers(party, players, zone) {
@@ -26,7 +27,7 @@ export function createCombatLoot({
   monsters, players, parties, persist, now = () => Date.now(),
   random = () => randomInt(1, 101), damageFor = (player) => player.serverDamage ?? 8,
   dropsFor = (monster) => monster.drops || [],
-  rangeFor = (player) => player.held === 'bow' ? 22 : ATTACK_RANGE,
+  rangeFor = (player) => player.held === 'bow' || player.held?.includes('bow') ? 24 : ATTACK_RANGE,
   xpFor = (monster) => Math.max(1, Math.round((monster.level || 1) * 12)),
   goldFor = (monster) => Math.max(1, Math.round((monster.level || 1) * 3)),
   broadcast = () => {},
@@ -148,7 +149,16 @@ export function createCombatLoot({
       player = livePlayer;
       const monster = monsters.find((m) => m.id === String(monsterId));
       if (!monster || monster.dead || monster.hp <= 0) throw new Error('Monster is not alive.');
-      if (monster.zone !== player.zone || distance(player, monster) > Math.max(ATTACK_RANGE, Number(rangeFor(player)) || ATTACK_RANGE)) {
+      // Overworld zone labels describe the tile where an entity spawned. A
+      // roaming monster and hunter can cross a tile seam while still adjacent.
+      // Keep isolated instances (cave/Rift/Colosseum) separated, then validate
+      // actual world-space distance for overworld combat.
+      const playerIsolated = ISOLATED_AREAS.has(String(player.zone || '').toLowerCase());
+      const monsterIsolated = ISOLATED_AREAS.has(String(monster.zone || '').toLowerCase());
+      if ((playerIsolated || monsterIsolated) && monster.zone !== player.zone) {
+        throw new Error('Monster is in another area.');
+      }
+      if (distance(player, monster) > (Number(rangeFor(player)) || ATTACK_RANGE)) {
         throw new Error('Monster is out of range.');
       }
       const last = cooldowns.get(player.id) || 0;
