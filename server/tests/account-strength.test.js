@@ -27,12 +27,20 @@ test('account strength never lowers XP earned in World 1', async () => {
 });
 
 test('monster strikes respect armor, the dodge roll and the hit grace window', async () => {
-  const { armorReduction, monsterStrikeDamage } = await import('../world.js');
+  const { armorReduction, monsterStrikeDamage, noteRoll } = await import('../world.js');
   const { GEAR } = await import('../../src/data/catalog.js');
   const helm = GEAR.find((g) => g.slot === 'helm' && g.def > 0);
-  const reduction = armorReduction({ helm: helm.id });
+  assert.equal(armorReduction({ helm: helm.id }, {}), 0, 'armor not recorded as crafted is ignored');
+  const reduction = armorReduction({ helm: helm.id }, { [helm.id]: true });
   assert.ok(reduction > 0 && reduction <= 0.5);
-  assert.equal(monsterStrikeDamage({ anim: 2 }, 10, 5000), 0, 'rolling dodges');
+  const hunter = { anim: 2 };
+  noteRoll(hunter, 0, 5000);
+  assert.equal(monsterStrikeDamage(hunter, 10, 5200), 0, 'inside the dodge window');
+  assert.equal(monsterStrikeDamage(hunter, 10, 5500), 10, 'a held roll pose does not extend the window');
+  noteRoll(hunter, 0, 5600);
+  assert.equal(monsterStrikeDamage(hunter, 10, 5700), 10, 'rolls are on cooldown');
+  noteRoll(hunter, 0, 6300);
+  assert.equal(monsterStrikeDamage(hunter, 10, 6400), 0, 'after the cooldown a roll dodges again');
   assert.equal(monsterStrikeDamage({ anim: 0, lastMonsterHitAt: 4500 }, 10, 5000), 0, 'grace after a hit');
   assert.equal(monsterStrikeDamage({ anim: 0 }, 10, 5000), 10);
   assert.equal(monsterStrikeDamage({ anim: 0, damageReduction: 0.5 }, 10, 5000), 5);

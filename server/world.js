@@ -32,16 +32,29 @@ export const MAX_SLOW_S = 6;
 
 /** The saved hunter's learned skills of their own class, for the hit check. */
 /** Same armor reduction the client applies in Progress#reduction (capped at 50%). */
-export function armorReduction(armor) {
+export function armorReduction(armor, crafted) {
   if (!armor || typeof armor !== 'object') return 0;
+  const owned = crafted && typeof crafted === 'object' ? crafted : {};
   let def = 0;
-  for (const slot of ARMOR_SLOTS) def += Number(gearById(armor[slot])?.def) || 0;
+  // Only gear the save also records as crafted counts (stopgap until the server owns gear).
+  for (const slot of ARMOR_SLOTS) if (owned[armor[slot]] === true) def += Number(gearById(armor[slot])?.def) || 0;
   return Math.min(0.5, Math.max(0, def * DEF_PER_POINT));
 }
 
 /** Monster strike after the hunter's dodge, hit grace and armor, matching Player#hurt. */
+export const PVE_ROLL_MS = 420;
+export const PVE_ROLL_COOLDOWN_MS = 1200;
+
+/** A roll pose starts a server-timed dodge window at most once per cooldown. */
+export function noteRoll(session, prevAnim, t) {
+  if (session.anim !== ANIM.roll || prevAnim === ANIM.roll) return;
+  if (t - (session.pveRollAt ?? -Infinity) < PVE_ROLL_COOLDOWN_MS) return;
+  session.pveRollAt = t;
+  session.dodgeUntil = t + PVE_ROLL_MS;
+}
+
 export function monsterStrikeDamage(target, raw, t) {
-  if (target.anim === ANIM.roll) return 0;
+  if (t < (target.dodgeUntil || 0)) return 0;
   if (t - (target.lastMonsterHitAt || -Infinity) < 900) return 0;
   return Math.max(1, Math.round(Math.max(1, raw || 2) * (1 - (target.damageReduction || 0))));
 }
@@ -497,7 +510,7 @@ export class World {
         // Kept apart from strengthXp so it is never written back to the World 1 row, capped
         // at the level-99 total, and used only for monster damage (PvP does not read it).
         session.accountStrengthXp = Math.min(xpForLevel(MAX_LEVEL), Math.max(0, accountStrength));
-        session.damageReduction = armorReduction(selected?.hunt?.armor);
+        session.damageReduction = armorReduction(selected?.hunt?.armor, selected?.hunt?.crafted);
       }
     } catch (err) {
       console.warn('roster appearance', err?.message || err);
@@ -527,10 +540,12 @@ export class World {
     }
     const prevZone = session.zone;
     const prevHp = session.hp;
+    const prevAnim = session.anim;
     const prevX = session.x, prevY = session.y, prevZ = session.z, prevYaw = session.yaw;
     Object.assign(session, result.pose);
     if (!session.pvpMatchId && next.hp != null
       && !(this.now() - (session.lastMonsterHitAt || 0) < 1200 && next.hp > session.hp)) session.hp = next.hp;
+    noteRoll(session, prevAnim, this.now());
     if (session.pvpMatchId) session.zone = prevZone;
     else if (!next.zone || next.zone === 'Oakhollow' || next.zone === prevZone) {
       session.zone = zoneAt(session.x, session.z, session.zone === 'cave' ? 'cave' : 'over');
