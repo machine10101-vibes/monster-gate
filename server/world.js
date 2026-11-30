@@ -476,6 +476,10 @@ export class World {
         const selected = roster?.chars?.find((char) => String(char.name).toLowerCase() === String(session.name).toLowerCase());
         if (gearById(selected?.hunt?.weapon)?.type === 'weapon') session.weapon = selected.hunt.weapon;
         session.skillsLearned = learnedSkills(selected?.hunt?.skills);
+        // Damage scales with Strength; the account record is the full-progress source,
+        // while the World 1 row may hold only gathered deltas. Never lower it.
+        const accountStrength = Number(selected?.hunt?.xp?.strength) || 0;
+        if (accountStrength > (session.strengthXp || 0)) session.strengthXp = accountStrength;
       }
     } catch (err) {
       console.warn('roster appearance', err?.message || err);
