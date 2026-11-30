@@ -22,3 +22,9 @@ test('logout retains session when final cloud confirmation fails', () => {
   assert.match(signOut, /Retry save & log out/);
   assert.ok(signOut.indexOf('if (!confirmed || this.wallet !== session)') < signOut.indexOf('clearAccount();'));
 });
+
+test('logout finishes when the guild already refused the save (409), keeping the hunt locally', () => {
+  assert.match(signOut, /session\.kind === 'email' && this\.cloudConflict/);
+  assert.match(signOut, /session\.kind === 'email' && this\.saveRegressedTold/);
+  assert.match(signOut, /confirmed = true;/);
+});

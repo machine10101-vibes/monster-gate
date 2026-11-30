@@ -380,6 +380,17 @@ export function angLerp(a, b, t) {
   return a + d * t;
 }
 
+function isActionAnim(anim) {
+  return anim === ANIM.attack || anim === ANIM.roll || anim === ANIM.stagger || anim === ANIM.use;
+}
+
+/** Keep a brief attack/roll from being dropped while interpolating toward idle. */
+export function stickyAnim(a, b, u) {
+  if (isActionAnim(a)) return a;
+  if (isActionAnim(b)) return b;
+  return u < 0.5 ? a : b;
+}
+
 /**
  * Time-buffered snapshot interpolation. Render at `now - delay` so the
  * client always has a next pose to blend toward.
@@ -413,17 +424,19 @@ export class SnapshotBuffer {
     const b = f[i];
     const span = b.time - a.time;
     const u = span <= 1e-6 ? 1 : Math.min(1, Math.max(0, (t - a.time) / span));
+    const anim = stickyAnim(a.pose.anim, b.pose.anim, u);
+    const action = anim === a.pose.anim ? a.pose : anim === b.pose.anim ? b.pose : (u < 0.5 ? a.pose : b.pose);
     return {
       x: a.pose.x + (b.pose.x - a.pose.x) * u,
       y: a.pose.y + (b.pose.y - a.pose.y) * u,
       z: a.pose.z + (b.pose.z - a.pose.z) * u,
       yaw: angLerp(a.pose.yaw, b.pose.yaw, u),
       move: a.pose.move + (b.pose.move - a.pose.move) * u,
-      anim: u < 0.5 ? a.pose.anim : b.pose.anim,
-      combo: u < 0.5 ? a.pose.combo : b.pose.combo,
+      anim,
+      combo: action.combo,
       attack_u: a.pose.anim === ANIM.attack && b.pose.anim === ANIM.attack && a.pose.combo === b.pose.combo
         ? (a.pose.attack_u || 0) + ((b.pose.attack_u || 0) - (a.pose.attack_u || 0)) * u
-        : (u < 0.5 ? a.pose.attack_u : b.pose.attack_u) || 0,
+        : (action.attack_u || 0),
       snapped: false,
     };
   }
@@ -527,18 +540,16 @@ export class WorldView {
     const monster = (this.game?.monsters || []).find((entry) => String(entry.serverId || '') === id);
     if (monster) {
       if (Number.isFinite(Number(result.hp))) monster.hp = Number(result.hp);
+      const hitId = result.hit_id;
+      const already = hitId != null && monster.lastServerHitId === hitId;
+      if (hitId != null) monster.lastServerHitId = hitId;
       const point = this.game?.screenOf?.(monster.x, (monster.y || 0) + 2.2, monster.z, true);
-      if (point?.length >= 2 && point[2] !== false && Number.isFinite(Number(result.damage))
-        && (result.hit_id == null || monster.lastServerHitId !== result.hit_id)) {
-        this.game?.hud?.floatText?.(point[0], point[1], String(Math.max(0, Math.floor(Number(result.damage)))), '');
-        // Only the server-confirmed combat result can trigger a hit burst.
-        if (Number(result.damage) > 0 && this.game?.vfx) {
-          const v = this.game.vfx;
-          const x = monster.x, y = (monster.y || 0) + 1.2, z = monster.z;
-          v.flash(x, y, z, 0xffd67a, 1.7, 0.18);
-          v.sparks(x, y, z, [0xffffff, 0xffd67a], 8, 2, 0.06, 0.3, 1);
-        }
+      const dealt = Number(result.damage);
+      if (!already && point?.length >= 2 && point[2] !== false && Number.isFinite(dealt)) {
+        this.game?.hud?.floatText?.(point[0], point[1], String(Math.max(0, Math.floor(dealt))), '');
       }
+      // Sparks/impact/flinch play once per hit_id from whichever frame arrives first.
+      if (dealt > 0) monster.playServerHitFx?.();
     }
     return !!monster;
   }
@@ -646,50 +657,55 @@ export class WorldView {
     const id = String(msg?.caster_id || '');
     const row = this.actors.get(id);
     const v = this.game?.vfx;
-    if (!row || !v || typeof msg?.skill !== 'string') return;
+    if (!row || typeof msg?.skill !== 'string') return;
     const p = row.remote;
     const x = Number.isFinite(p?.x) ? p.x : Number(msg.x);
     const y = Number.isFinite(p?.y) ? p.y : Number(msg.y);
     const z = Number.isFinite(p?.z) ? p.z : Number(msg.z);
     if (![x, y, z].every(Number.isFinite)) return;
+    const yaw = Number.isFinite(Number(msg.yaw)) ? Number(msg.yaw) : (Number.isFinite(p?.yaw) ? p.yaw : 0);
+    p.playSkill?.(msg.skill, yaw);
     const color = msg.skill === 'fireball' || msg.skill === 'meteor' || msg.skill === 'flamewave' ? 0xff8a1e
       : msg.skill.includes('frost') || msg.skill.includes('ice') ? 0x65cfff
       : msg.skill.includes('lightning') || msg.skill === 'spark' ? 0xb4aaff : 0xffd67a;
-    v.glow(x, y + 1.3, z, color, 2.3, 0.4, { grow: 0.6 });
-    v.ring(x, y + 1.3, z, { axis: 'cam', color, r0: 0.15, r1: 1.0, life: 0.35, thick: 0.15 });
-    v.sparks(x, y + 1.3, z, [0xffffff, color], 12, 3, 0.07, 0.45, 2);
-    // A directional launch cue makes projectile casts visible to observers.
-    // The actual projectile flight/impact must be synchronized separately.
+    v?.glow?.(x, y + 1.3, z, color, 2.3, 0.4, { grow: 0.6 });
+    v?.ring?.(x, y + 1.3, z, { axis: 'cam', color, r0: 0.15, r1: 1.0, life: 0.35, thick: 0.15 });
+    v?.sparks?.(x, y + 1.3, z, [0xffffff, color], 12, 3, 0.07, 0.45, 2);
     const projectileSkills = new Set(['fireball', 'frostbolt', 'spark', 'aimedshot', 'poisonvolley', 'plaguearrow']);
-    if (projectileSkills.has(msg.skill)) {
-      const yaw = Number.isFinite(Number(msg.yaw)) ? Number(msg.yaw) : 0;
-      const dx = Math.sin(yaw), dz = Math.cos(yaw);
-      const origin = { x, y: y + 1.3, z };
-      const tip = { x: x + dx * 2.5, y: y + 1.3, z: z + dz * 2.5 };
-      // Cosmetic remote projectile: never applies damage or modifies world entities.
-      const speed = msg.skill === 'fireball' ? 14 : 18;
-      const duration = 0.7;
-      v.add({
-        update(dt, self) {
-          const t = Math.min(duration, self.t);
-          const px = origin.x + dx * speed * t;
-          const pz = origin.z + dz * speed * t;
-          const prev = Math.max(0, t - Math.max(0.025, dt));
-          v.streak(
-            { x: origin.x + dx * speed * prev, y: origin.y, z: origin.z + dz * speed * prev },
-            { x: px, y: origin.y, z: pz },
-            { color, width: msg.skill === 'fireball' ? 0.3 : 0.13, life: 0.14 }
-          );
-          v.glow(px, origin.y, pz, color, msg.skill === 'fireball' ? 1.5 : 0.8, 0.12);
-          // End-of-flight dissipation is cosmetic, never a claimed hit or damage event.
-          if (self.t >= duration) {
-            v.sparks(px, origin.y, pz, [color], 7, 1.6, 0.05, 0.22, 1);
-            return false;
-          }
-          return true;
-        },
+    if (!projectileSkills.has(msg.skill)) return;
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    const speed = msg.skill === 'fireball' ? 14 : 18;
+    const kind = msg.skill === 'fireball' ? 'orb' : msg.skill.includes('frost') || msg.skill.includes('ice') ? 'frost' : msg.skill === 'spark' ? 'bolt' : 'arrow';
+    if (typeof this.game?.spawnProjectile === 'function') {
+      this.game.spawnProjectile({
+        owner: 'remote', cosmetic: true, kind, skill: msg.skill,
+        x: x + dx * 0.6, y: y + 1.3, z: z + dz * 0.6,
+        vx: dx * speed, vz: dz * speed, dmg: 0, life: 0.7, r: 0.4,
       });
+      return;
     }
+    if (!v?.add) return;
+    const origin = { x, y: y + 1.3, z };
+    const duration = 0.7;
+    v.add({
+      update(dt, self) {
+        const t = Math.min(duration, self.t);
+        const px = origin.x + dx * speed * t;
+        const pz = origin.z + dz * speed * t;
+        const prev = Math.max(0, t - Math.max(0.025, dt));
+        v.streak(
+          { x: origin.x + dx * speed * prev, y: origin.y, z: origin.z + dz * speed * prev },
+          { x: px, y: origin.y, z: pz },
+          { color, width: msg.skill === 'fireball' ? 0.3 : 0.13, life: 0.14 }
+        );
+        v.glow(px, origin.y, pz, color, msg.skill === 'fireball' ? 1.5 : 0.8, 0.12);
+        if (self.t >= duration) {
+          v.sparks(px, origin.y, pz, [color], 7, 1.6, 0.05, 0.22, 1);
+          return false;
+        }
+        return true;
+      },
+    });
   }
 
   removePlayer(id) {
@@ -1397,6 +1413,8 @@ export class WorldView {
       anim: animOf(p.state),
       combo: p.state === 'attack' ? p.combo : 0,
       attack_u: p.state === 'attack' ? Math.min(1, p.stateT / Math.max(0.01, p.stateDur)) : 0,
+      // Untrusted shield-up INTENT only. Remotes must not treat this as a confirmed block.
+      block: !!p.shielding,
       move: p.moveAmt || 0,
       held: p.heldKind || 'blade',
       sheath: p.sheathKind || null,
@@ -1673,6 +1691,20 @@ export class WorldView {
         }
         clear();
         for (const [id, r] of keep) g.remotes.set(id, r);
+      };
+    }
+    const player = g.player;
+    if (player && typeof player.setState === 'function' && !player._wvAnimHook) {
+      player._wvAnimHook = true;
+      const inner = player.setState.bind(player);
+      player.setState = (s, dur) => {
+        const prev = player.state;
+        const out = inner(s, dur);
+        if (this.status === STATUS.online && animOf(s) !== animOf(prev) && animOf(s) !== ANIM.idle) {
+          this.moveAcc = 0;
+          this.emitMove();
+        }
+        return out;
       };
     }
     this.wrapped = { step, start, clear };

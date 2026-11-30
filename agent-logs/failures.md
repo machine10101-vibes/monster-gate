@@ -332,3 +332,11 @@
 - Monsters not attacking / animations (diagnosed, cannot confirm without running). Finding: World 1 server-driven monsters run `animate()` without their AI. For the World 1 types (slime, void slime, wraith, boar, Budge Dragon, demon/holy knights, Keep Warden, Darksycle) the animation reads AI fields with fallbacks (knights `m.atk || 'smash'`, Darksycle `{…}[atk] || 0.6`), so no throw was found by reading; any family whose animation needs an AI-only field would now be caught per monster by Fix 1 instead of freezing the frame.
 - Skills not showing (diagnosed). Finding: skill buttons repaint every frame from `progress.equipped()`; casts are blocked only in a PvP match; effects scale with quality density (never 0). No separate fault found; the likely cause was a per-frame exception stopping `refreshHud`, addressed by Fix 1.
 - Blank maps (diagnosed + fixed). Findings: every land, cave and Rift map canvas is painted at world build (1440×1440 at 1 px, within mobile limits). A per-frame exception skipped both the minimap draw and the 3D render; Fix 1 keeps rendering and guards a missing minimap source. Not checked by running.
+
+### 2026-11-30 — World 1 online vis (UI-2/UI-3, 409 regression)
+- Timestamp: 2026-11-30T23:40:00Z. Task: client World 1 visibility + refused-save retry. Iteration: 1.
+- Attempted approach: source-level tests for spawnT countdown and emitMove attack_u.
+- Exact error: `tickServerSpawn(0.6, 0.2) === 0.4` failed with 0.39999999999999997; `attack_u` 0.22/0.4 failed with 0.5499999999999999; `scheduleAccountSave({ force = false } = {)` regex missed `{}`.
+- Root cause: float equality and a regex that stopped before the empty object.
+- Retry reason: loosen equality, fix regex.
+- Outcome: pass. No skill/rule change proposed (one-off float/regex, not a third similar failure).

@@ -138,11 +138,11 @@ export class Progress {
     }
   }
 
-  rememberHunter(hunter) {
+  rememberHunter(hunter, echo = true) {
     const next = normalizeHunter(hunter);
     if (!next) return;
     this.data.hunter = next;
-    this.save();
+    this.save(echo);
   }
 
   get gold() {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildHumanoid, buildHeld, S } from './humanoid.js';
 import { DUAL_KINDS, HIP_WEAPONS, gripRoll, placeSheath } from './weaponModels.js';
 import { lookOptions } from '../systems/roster.js';
+import { SKILL_POSES, samplePose } from './skillPoses.js';
 
 const LOOKS = [
   { tunic: 0x2c3d4a, hair: 0x1c140e, hairStyle: 'messy' },
@@ -16,6 +17,16 @@ function angDiff(a, b) {
   if (d > Math.PI) d -= Math.PI * 2;
   if (d < -Math.PI) d += Math.PI * 2;
   return d;
+}
+
+/** Swing clock when the server pose has anim=1 but no attack_u (mmo.sendMove used to drop it). */
+export const REMOTE_ATTACK_S = 0.45;
+
+export function remoteAttackU(state, attackU, dt = 0, clock = 0) {
+  if (state !== 1) return { u: 0, clock: 0 };
+  if (Number(attackU) > 0) return { u: Math.min(1, Number(attackU)), clock: 0 };
+  const next = Math.min(1, (Number(clock) || 0) + Math.max(0, dt) / REMOTE_ATTACK_S);
+  return { u: next, clock: next * REMOTE_ATTACK_S };
 }
 
 function lookFrom(id, look) {
@@ -59,6 +70,7 @@ export class RemoteHunter {
     this.tyaw = 0;
     this.move = 0;
     this.state = 0;
+    this.attackClock = 0;
     this.hp = 20;
     this.dead = false;
     this.ready = false;
@@ -183,8 +195,11 @@ export class RemoteHunter {
     this.tz = pose.z;
     this.tyaw = pose.yaw;
     this.move = pose.move || 0;
-    this.state = pose.anim ?? pose.state ?? 0;
     this.combo = pose.combo || 0;
+    const nextState = pose.anim ?? pose.state ?? 0;
+    if (nextState !== 1) this.attackClock = 0;
+    else if ((pose.attack_u || 0) <= 0 && this.state !== 1) this.attackClock = 0;
+    this.state = nextState;
     this.attackU = pose.attack_u || 0;
     if (pose.hp != null) this.hp = pose.hp;
     this.dead = this.hp <= 0 || this.state === 3;
@@ -192,6 +207,20 @@ export class RemoteHunter {
     this.obj.visible = true;
     this.obj.position.set(this.x, this.y, this.z);
     this.obj.rotation.y = this.yaw;
+  }
+
+  playSkill(skill, yaw) {
+    const id = typeof skill === 'string' ? skill : '';
+    if (!id) return;
+    const pose = SKILL_POSES[id];
+    this.castSkill = id;
+    this.castT = pose?.dur || 0.4;
+    this.castDur = this.castT;
+    this.state = 5;
+    if (Number.isFinite(Number(yaw))) {
+      this.yaw = Number(yaw);
+      this.tyaw = this.yaw;
+    }
   }
 
   update(dt) {
@@ -212,8 +241,21 @@ export class RemoteHunter {
     let armR = -0.85 - walk * 0.25 * mv;
     let armL = walk * 0.7 * mv;
     const leg = walk * 0.8 * mv;
-    if (this.state === 1) {
-      const u = Math.min(1, Math.max(0, this.attackU || 0));
+    if (this.castT > 0) {
+      this.castT = Math.max(0, this.castT - dt);
+      const pose = SKILL_POSES[this.castSkill];
+      if (pose) {
+        const { v } = samplePose(pose, 1 - this.castT / Math.max(0.01, this.castDur));
+        if (v.armR != null) armR = v.armR;
+        if (v.armL != null) armL = v.armL;
+      } else {
+        armR = -1.65;
+        armL = -1.35;
+      }
+    } else if (this.state === 1) {
+      const swing = remoteAttackU(this.state, this.attackU, dt, this.attackClock || 0);
+      this.attackClock = swing.clock;
+      const u = Math.min(1, Math.max(0, swing.u));
       const windup = Math.min(1, u / 0.36);
       const strike = Math.min(1, Math.max(0, (u - 0.36) / 0.26));
       const recover = Math.min(1, Math.max(0, (u - 0.62) / 0.38));

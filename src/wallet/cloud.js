@@ -13,7 +13,108 @@ let configPromise = null;
 let timer = 0;
 let pending = null;
 let inFlight = null;
-const retryMs = 2000;
+let failStreak = 0;
+export const CLOUD_RETRY_MS = 2000;
+export const CLOUD_RETRY_CAP_MS = 30000;
+export const ACCOUNT_PROGRESS_REGRESSED = 'account_progress_regressed';
+export const SAVE_REFUSED_MSG = 'The account save was refused. Your hunt is still on this device.';
+export const SAVE_REGRESSED_MSG = 'This hunt was not saved to the account because it would lose progress already stored. Your hunt is still on this device.';
+
+let refusedPrint = '';
+let refusedOwner = '';
+
+function refusedStoreKey(session) {
+  return `mg-cloud-refused:${session?.userId || session?.address || ''}`;
+}
+
+function nums(obj) {
+  const out = {};
+  if (!obj || typeof obj !== 'object') return out;
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+  }
+  return out;
+}
+
+/** Monotonic hunt fields the guild rollback guard compares. Position ticks are ignored. */
+export function huntGuardPrint(data) {
+  const list = Array.isArray(data?.roster?.chars) ? data.roster.chars : [];
+  const rows = list.map((c) => {
+    const h = c?.hunt && typeof c.hunt === 'object' ? c.hunt : {};
+    const learned = Object.entries(h.skills?.learned || {}).filter(([, v]) => v === true).map(([k]) => k).sort();
+    const crafted = Object.entries(h.crafted || {}).filter(([, v]) => v === true).map(([k]) => k).sort();
+    const portals = [...(Array.isArray(h.portals) ? h.portals : [])].map(String).sort();
+    return {
+      id: c.id,
+      xp: nums(h.xp),
+      kills: nums(h.kills),
+      rank: Number(h.hunter?.rank) || 0,
+      classId: h.skills?.classId || '',
+      learned,
+      crafted,
+      portals,
+    };
+  }).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  return JSON.stringify(rows);
+}
+
+export function isAccountProgressRegressed(result, localData) {
+  if (!result) return false;
+  if (result.protected === true || result.code === ACCOUNT_PROGRESS_REGRESSED) return true;
+  if (!result.conflict) return false;
+  const remoteAt = Number(result.savedAt) || 0;
+  const localAt = Number(localData?.savedAt) || 0;
+  return localAt >= remoteAt;
+}
+
+export function markSaveRefused(session, data) {
+  refusedOwner = session?.userId || session?.address || '';
+  refusedPrint = huntGuardPrint(data);
+  try {
+    localStorage.setItem(refusedStoreKey(session), JSON.stringify({
+      at: Date.now(),
+      print: refusedPrint,
+      data,
+      code: ACCOUNT_PROGRESS_REGRESSED,
+    }));
+  } catch { /* local hunt remains the copy */ }
+}
+
+export function saveStillRefused(session, data) {
+  const owner = session?.userId || session?.address || '';
+  if (!owner) return false;
+  if (!refusedPrint || owner !== refusedOwner) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(refusedStoreKey(session)) || 'null');
+      if (raw?.print) {
+        refusedPrint = raw.print;
+        refusedOwner = owner;
+      }
+    } catch { /* no prior refusal */ }
+  }
+  return !!refusedPrint && owner === refusedOwner && huntGuardPrint(data) === refusedPrint;
+}
+
+export function resetRefusedSave(session) {
+  const owner = session?.userId || session?.address || refusedOwner;
+  refusedPrint = '';
+  refusedOwner = '';
+  if (!owner) return;
+  try { localStorage.removeItem(`mg-cloud-refused:${owner}`); } catch { /* ignore */ }
+}
+
+/** Logout may finish when the guild stored the hunt, or refused it (keep local). */
+export function logoutCloudFinished(result) {
+  if (!result || result.superseded) return false;
+  if (result.conflict || result.protected || result.code === ACCOUNT_PROGRESS_REGRESSED || result.refused) return true;
+  if (result.taken) return false;
+  return !!(result.revision && !result.error);
+}
+
+export function cloudRetryDelay(streak, base = CLOUD_RETRY_MS, cap = CLOUD_RETRY_CAP_MS) {
+  const n = Math.max(1, Math.floor(Number(streak) || 1));
+  return Math.min(cap, base * (2 ** (n - 1)));
+}
 const outboxKey = session => `mg-cloud-outbox:${session.userId || session.address}`;
 function persist(job) {
   try { localStorage.setItem(outboxKey(job.session), JSON.stringify(job.data)); } catch { /* roster storage remains the fallback */ }
@@ -245,6 +346,16 @@ export async function syncHunt(session, progress, gate = { open: true }) {
 /** Durable, single-flight account save queue. */
 export function schedulePush(session, data, onDone) {
   if (!cloudHuntAllowed(session)) return;
+  if (saveStillRefused(session, data)) {
+    onDone?.({
+      error: true,
+      conflict: true,
+      protected: true,
+      refused: true,
+      code: ACCOUNT_PROGRESS_REGRESSED,
+    });
+    return;
+  }
   const previous = pending;
   pending = { session, data: JSON.parse(JSON.stringify(data)), onDone };
   persist(pending);
@@ -262,18 +373,35 @@ export function flushCloud() {
   pending = null;
   inFlight = Promise.resolve().then(() => pushHunt(job.session, job.data, false)).then(result => {
     if (!result || result.error || result.conflict || !result.revision) {
-      if (!result?.taken && !result?.conflict && !pending) pending = job;
-      job.onDone?.({ ...result, error: true });
+      if (result?.conflict || result?.taken) failStreak = 0;
+      else failStreak += 1;
+      if (isAccountProgressRegressed(result, job.data)) {
+        markSaveRefused(job.session, job.data);
+        acknowledge(job);
+      } else if (!result?.taken && !result?.conflict && !pending) pending = job;
+      job.onDone?.({
+        ...result,
+        error: true,
+        protected: !!(result && isAccountProgressRegressed(result, job.data)),
+        code: result && isAccountProgressRegressed(result, job.data)
+          ? ACCOUNT_PROGRESS_REGRESSED
+          : result?.code,
+      });
     } else {
+      failStreak = 0;
       acknowledge(job);
       job.onDone?.(result);
     }
   }).catch(err => {
+    failStreak += 1;
     if (err?.code !== 'taken' && !pending) pending = job;
     job.onDone?.({ error: true, taken: err?.code === 'taken', message: err?.message });
   }).finally(() => {
     inFlight = null;
-    if (pending) timer = setTimeout(flushCloud, pending === job ? retryMs : 0);
+    if (pending) {
+      const wait = pending === job ? cloudRetryDelay(failStreak) : 0;
+      timer = setTimeout(flushCloud, wait);
+    }
   });
   return inFlight;
 }

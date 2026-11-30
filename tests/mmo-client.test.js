@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  MmoClient, attachMmo, healthzUrl, isGuestSession, parseMmoClientFlags, resolveServerUrl,
+  MmoClient, COMBAT_MOVE_GAP_MS, attachMmo, healthzUrl, isGuestSession, parseMmoClientFlags, resolveServerUrl,
 } from '../src/net/mmo.js';
 import { PROTOCOL, resolveWorldUrl, encode, parseFrame } from '../src/net/worldProtocol.js';
 
@@ -135,6 +135,55 @@ test('MmoClient maps server frames onto worldView and sends move/chat', async ()
 
   client.dispose();
   assert.ok(view.statuses.some((s) => s === 'offline' || s?.status === 'offline'));
+});
+
+test('sendMove includes combo, attack_u, and block so nearby hunters can play the swing', async () => {
+  const view = stubView();
+  const client = new MmoClient({ character: { name: 'Ann' }, wallet: { kind: 'account' } }, view, {
+    url: 'ws://world.test', WebSocket: FakeSocket, token: 'ann-token', guest: false, fetch: okFetch(),
+  });
+  client.connect();
+  await new Promise((r) => setTimeout(r, 20));
+  client.ws.push({
+    v: 1, type: 'welcome', protocol: 1, tickHz: 15,
+    resumeToken: 'r1', you: { id: 'u_ann', name: 'Ann', guest: false },
+  });
+  const sent = client.sendMove({
+    x: 72, y: 3.2, z: 72.5, yaw: 0.2, anim: 1, move: 0, combo: 2, attack_u: 0.55, block: true,
+    held: 'blade', zone: 'Oakhollow', hp: 20, max_hp: 20,
+  });
+  assert.equal(sent, true);
+  const move = parseFrame(client.ws.sent.at(-1));
+  assert.equal(move.type, 'move');
+  assert.equal(move.combo, 2);
+  assert.equal(move.attack_u, 0.55);
+  assert.equal(move.block, true);
+  client.dispose();
+});
+
+test('a burst of attack poses stays at or under 12 moves per second', async () => {
+  const view = stubView();
+  const client = new MmoClient({ character: { name: 'Ann' }, wallet: { kind: 'account' } }, view, {
+    url: 'ws://world.test', WebSocket: FakeSocket, token: 'ann-token', guest: false, fetch: okFetch(),
+  });
+  client.connect();
+  await new Promise((r) => setTimeout(r, 20));
+  client.ws.push({
+    v: 1, type: 'welcome', protocol: 1, tickHz: 15,
+    resumeToken: 'r1', you: { id: 'u_ann', name: 'Ann', guest: false },
+  });
+  const before = client.ws.sent.length;
+  let t = 0;
+  client.now = () => t;
+  const pose = { x: 72, y: 3.2, z: 72.5, yaw: 0, anim: 1, move: 0, combo: 0, attack_u: 0.2, block: false };
+  for (let i = 0; i < 100; i++) {
+    t = i * 10;
+    client.sendMove({ ...pose, attack_u: i / 100 });
+  }
+  const moves = client.ws.sent.slice(before).map((raw) => parseFrame(raw)).filter((m) => m.type === 'move');
+  assert.ok(moves.length <= 12, `burst sent ${moves.length} moves in 1s (gap ${COMBAT_MOVE_GAP_MS}ms)`);
+  assert.ok(moves.length >= 11, `gap must still allow ~12/s, got ${moves.length}`);
+  client.dispose();
 });
 
 test('online overworld monsters become server authoritative and share damage state', () => {
