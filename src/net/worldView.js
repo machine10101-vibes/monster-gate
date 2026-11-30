@@ -674,11 +674,8 @@ export class WorldView {
             { color, width: msg.skill === 'fireball' ? 0.3 : 0.13, life: 0.14 }
           );
           v.glow(px, origin.y, pz, color, msg.skill === 'fireball' ? 1.5 : 0.8, 0.12);
-          if (self.t >= duration) {
-            v.flash(px, origin.y, pz, color, 2.2, 0.2);
-            v.sparks(px, origin.y, pz, [0xffffff, color], 12, 3, 0.07, 0.4, 1);
-            return false;
-          }
+          // A visual flight ending is not a confirmed hit; only combat events can show impacts.
+          if (self.t >= duration) return false;
           return true;
         },
       });
