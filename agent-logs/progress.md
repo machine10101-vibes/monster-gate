@@ -438,3 +438,10 @@
 - Fix 2 (damage numbers): `body.selecting` (character camp) hides `#damage-layer` and `#nameplates`; only `charSelect.close()` removes it, and the title Start button path reaches `start()` without it. `start()` now clears `selecting` unless the camp is open. Test added. Build pass; client tests 571 pass / 0 fail.
 - Diagnosed without a code change (see failures.md): stale cached clients holding server monster control (server fix needs the server test suite), per-family animation fields (now isolated per monster), skills (covered by Fix 1), maps (covered by Fix 1).
 - Release: two local commits (b3f28c8, 383cea3) plus logs; not pushed, not merged, not published (goal forbids network calls).
+
+### 2026-11-30 — World 1 client combat pose, spawn grow-in, refused-save retry
+- Branch: `cursor/mmo-online-vis-49f0` off main `d92d317`.
+- Owner exception: `sendMove` in `src/net/mmo.js` only (combo, attack_u, untrusted `block`, 84 ms extra-move gate). Rest of mmo.js / server / PROTOCOL.md untouched.
+- Checks run: `npm test` 680/680; `npm run build` pass; `node server/scripts/smoke.mjs` pass (`two clients on :46819, move + chat in sync`). Two-client local test `tests/mmo-attack-pose.test.js` proves combo/attack_u reaches the other client. Burst test ≤12 moves/s.
+- Browser gameplay not run (no live app session here). Core loop covered by unit/integration tests only.
+- Release: PR vs main pending; not merged, not published.

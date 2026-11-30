@@ -15,6 +15,9 @@ import { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl }
 
 export { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
 
+/** Min gap between move frames. 84 ms keeps a combat burst at or under MOVE_PER_SEC (12). */
+export const COMBAT_MOVE_GAP_MS = 84;
+
 const SESSION_KEY = 'monster-gate-account-session';
 const ACCOUNT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -120,6 +123,7 @@ export class MmoClient {
     this.authHold = false;
     this.rejectedToken = '';
     this.lastHelloToken = '';
+    this.lastMoveAt = 0;
     this.tokenWatch = 0;
     this.entities = { monsters: [], nodes: [] };
     this.nearby = new Map();
@@ -1057,13 +1061,22 @@ export class MmoClient {
   }
 
   sendMove(pose) {
-    if (!this.ws || this.ws.readyState !== 1 || !this.you || !pose) return;
+    if (!this.ws || this.ws.readyState !== 1 || !this.you || !pose) return false;
+    const now = (this.now || Date.now)();
+    // Extra combat poses (hit / swing / skill) share this gate with the 10 Hz
+    // walk stream so the wire stays at or under the server's 12/s move bucket.
+    if (this.lastMoveAt && now - this.lastMoveAt < COMBAT_MOVE_GAP_MS) return false;
+    this.lastMoveAt = now;
+    // `block` is untrusted client INTENT (shield raised or lowered). The world
+    // server must validate stamina and timing; this client never assumes honour.
     this.ws.send(encode(TYPES.move, {
       x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw,
       anim: pose.anim, move: pose.move,
+      combo: pose.combo, attack_u: pose.attack_u, block: !!pose.block,
       held: pose.held, sheath: pose.sheath,
       look: pose.look, armor: pose.armor, hp: pose.hp, max_hp: pose.max_hp, zone: pose.zone,
     }));
+    return true;
   }
 
   sendChat(msg) {

@@ -154,12 +154,17 @@ async function accountSave(admin: Admin, body: Record<string, unknown>): Promise
     p_progress: merged,
   });
   if (error || !data || typeof data !== "object") return json({ error: "The guild record could not be saved." }, 503);
-  const result = data as { ok?: boolean; revision?: number | string; savedAt?: number | string; progress?: unknown };
+  const result = data as { ok?: boolean; protected?: boolean; revision?: number | string; savedAt?: number | string; progress?: unknown };
   const savedAt = Number(result.savedAt) || Number(merged.savedAt) || 0;
   const revision = Number(result.revision) || 0;
   if (!result.ok) {
+    const protectedSave = result.protected === true;
     return json({
-      error: "A newer hunt is already saved to this account.",
+      error: protectedSave
+        ? "This hunt would lose progress already stored on the account."
+        : "A newer hunt is already saved to this account.",
+      code: protectedSave ? "account_progress_regressed" : undefined,
+      protected: protectedSave,
       progress: result.progress ?? stored ?? null,
       revision,
       savedAt,

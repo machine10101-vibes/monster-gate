@@ -29,7 +29,10 @@ globalThis.fetch = async (url, init = {}) => {
   return { ok: false, status: 404, json: async () => ({}) };
 };
 
-const { schedulePush, flushCloud } = await import('../src/wallet/cloud.js');
+const {
+  ACCOUNT_PROGRESS_REGRESSED, huntGuardPrint, resetRefusedSave, saveStillRefused,
+  schedulePush, flushCloud,
+} = await import('../src/wallet/cloud.js');
 
 const session = { kind: 'email', userId: '00000000-0000-4000-8000-000000000001', accessToken: 'test-access', expiresAt: new Date(Date.now() + 3600e3).toISOString() };
 const OUTBOX = `mg-cloud-outbox:${session.userId}`;
@@ -105,11 +108,56 @@ test('a network error (offline) keeps the save and sends it when the queue is fl
   assert.equal(localStorage.getItem(OUTBOX), null);
 });
 
+test('a 409 account_progress_regressed save is not resent until the hunt actually changes', async () => {
+  resetRefusedSave(session);
+  calls.length = 0;
+  script = [{
+    status: 409,
+    json: {
+      error: 'This hunt would lose progress already stored on the account.',
+      code: ACCOUNT_PROGRESS_REGRESSED,
+      protected: true,
+      revision: 4,
+      savedAt: 5000,
+      progress: { roster: { chars: [{ id: 'a', hunt: { xp: { slayer: 40 } } }] } },
+    },
+  }];
+  const hunt = {
+    savedAt: 8000,
+    roster: { chars: [{ id: 'a', hunt: { xp: { slayer: 10 }, kills: { slime: 1 }, hunter: { rank: 0 }, skills: {}, crafted: {}, portals: [] } }] },
+  };
+  const results = [];
+  schedulePush(session, hunt, (r) => results.push(r));
+  await until(() => results.length >= 1);
+  await wait(400);
+  assert.equal(calls.length, 1, 'the refused payload is not retried');
+  assert.equal(results[0].protected, true);
+  assert.equal(results[0].code, ACCOUNT_PROGRESS_REGRESSED);
+  assert.equal(saveStillRefused(session, hunt), true);
+  const samePrint = huntGuardPrint(hunt);
+  const moved = JSON.parse(JSON.stringify(hunt));
+  moved.savedAt = 9000;
+  moved.roster.chars[0].hunt.hunter = { rank: 0, x: 80, z: 90 };
+  assert.equal(huntGuardPrint(moved), samePrint, 'a pose tick is not a passable change');
+  schedulePush(session, moved, (r) => results.push(r));
+  await wait(200);
+  assert.equal(calls.length, 1, '5s capture of the same hunt does not hit the guild again');
+  assert.equal(results.at(-1).refused, true);
+  const advanced = JSON.parse(JSON.stringify(hunt));
+  advanced.roster.chars[0].hunt.xp.slayer = 12;
+  schedulePush(session, advanced, (r) => results.push(r));
+  await until(() => calls.length >= 2);
+  assert.equal(calls.length, 2, 'a real XP gain is allowed through');
+  resetRefusedSave(session);
+});
+
 test('signed-in hunts checkpoint every 30 seconds and flush as soon as the browser is back online', async () => {
   const { readFileSync } = await import('node:fs');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   const cloud = readFileSync(new URL('../src/wallet/cloud.js', import.meta.url), 'utf8');
   assert.match(main, /const CLOUD_AUTOSAVE_MS = 30000;/);
+  assert.match(main, /const CLOUD_PUSH_MIN_MS = 30000;/);
+  assert.match(main, /scheduleAccountSave\(\{ force = false \} = \{\}\)/);
   assert.match(main, /this\.autosaveTimer = setInterval\(\(\) => \{\n\s*this\.autosaveCloud\(\);/);
   assert.match(cloud, /window\.addEventListener\('online', \(\) => \{ flushCloud\(\); \}\)/);
 });

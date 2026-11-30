@@ -184,6 +184,18 @@ test('WorldView snapshots spawn remotes, emit move/chat, and drop leavers', () =
   assert.equal(moves[0].held, 'blade');
   assert.equal(moves[0].hp, 20);
   assert.equal(moves[0].max_hp, 20);
+  assert.equal(moves[0].combo, 0);
+  assert.equal(moves[0].block, false);
+  game.player.state = 'attack';
+  game.player.combo = 2;
+  game.player.stateT = 0.22;
+  game.player.stateDur = 0.4;
+  game.player.shielding = true;
+  view.emitMove();
+  assert.equal(moves[1].anim, 1);
+  assert.equal(moves[1].combo, 2);
+  assert.ok(Math.abs(moves[1].attack_u - 0.55) < 1e-9);
+  assert.equal(moves[1].block, true);
   assert.equal(view.status, STATUS.online);
   assert.equal(view.online, 9);
 });
@@ -191,16 +203,39 @@ test('WorldView snapshots spawn remotes, emit move/chat, and drop leavers', () =
 test('authoritative combat results update local monster health and show server damage', () => {
   const game = stubGame();
   const floats = [];
+  let sparks = 0;
   game.hud.floatText = (...args) => floats.push(args);
-  game.monsters = [{ serverId: 'mob-1', x: 3, y: 2, z: 4, hp: 90, dead: false }];
+  game.monsters = [{
+    serverId: 'mob-1', x: 3, y: 2, z: 4, hp: 90, dead: false,
+    playServerHitFx() { sparks += 1; return true; },
+  }];
   const view = new WorldView(game, { spawnRemote: stubRemote });
   assert.equal(view.applyCombatResult({ monster_id: 'mob-1', damage: 17, hp: 73, killed: false }), true);
   assert.equal(game.monsters[0].hp, 73);
   assert.deepEqual(floats, [[12, 20, '17', '']]);
+  assert.equal(sparks, 1);
   game.monsters[0].lastServerHitId = 4;
   assert.equal(view.applyCombatResult({ monster_id: 'mob-1', damage: 12, hp: 61, hit_id: 4 }), true);
   assert.equal(floats.length, 1, 'the acknowledged hit was already drawn by the monster state');
+  assert.equal(sparks, 2, 'sparks still play when the number was already shown');
   assert.equal(view.applyCombatResult({ monster_id: 'missing', damage: 9, hp: 0, killed: true }), false);
+});
+
+test('playRemoteSkill plays a body cast and a cosmetic ranged projectile', () => {
+  const game = stubGame();
+  const shots = [];
+  game.spawnProjectile = (o) => shots.push(o);
+  const view = new WorldView(game, { spawnRemote: stubRemote });
+  view.live = true;
+  view.applySnapshot([{ id: 'a', name: 'Ann', x: 70, y: 3, z: 74, yaw: 0.4 }]);
+  const remote = view.actors.get('a').remote;
+  remote.playSkill = function playSkill(skill, yaw) { this.cast = { skill, yaw }; };
+  view.playRemoteSkill({ caster_id: 'a', skill: 'fireball', yaw: 0.4, x: 70, y: 3, z: 74 });
+  assert.equal(remote.cast.skill, 'fireball');
+  assert.equal(shots.length, 1);
+  assert.equal(shots[0].owner, 'remote');
+  assert.equal(shots[0].cosmetic, true);
+  assert.equal(shots[0].dmg, 0);
 });
 
 test('WorldView interpolates before the game step presents a pose', () => {
