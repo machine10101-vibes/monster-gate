@@ -436,3 +436,5 @@
 - Fix 1: per-monster and per-remote-hunter try/catch (reported once through `reportFault`), the frame still renders when `step()` throws, and the minimap skips drawing without a source. Test: `tests/world1-combat.test.js` (one new case); shake test pattern updated for the new loop shape.
 - Checks: build pass; client tests 570 pass / 0 fail.
 - Fix 2 (damage numbers): `body.selecting` (character camp) hides `#damage-layer` and `#nameplates`; only `charSelect.close()` removes it, and the title Start button path reaches `start()` without it. `start()` now clears `selecting` unless the camp is open. Test added. Build pass; client tests 571 pass / 0 fail.
+- Diagnosed without a code change (see failures.md): stale cached clients holding server monster control (server fix needs the server test suite), per-family animation fields (now isolated per monster), skills (covered by Fix 1), maps (covered by Fix 1).
+- Release: two local commits (b3f28c8, 383cea3) plus logs; not pushed, not merged, not published (goal forbids network calls).
