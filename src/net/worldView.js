@@ -651,6 +651,17 @@ export class WorldView {
     v.glow(x, y + 1.3, z, color, 2.3, 0.4, { grow: 0.6 });
     v.ring(x, y + 1.3, z, { axis: 'cam', color, r0: 0.15, r1: 1.0, life: 0.35, thick: 0.15 });
     v.sparks(x, y + 1.3, z, [0xffffff, color], 12, 3, 0.07, 0.45, 2);
+    // A directional launch cue makes projectile casts visible to observers.
+    // The actual projectile flight/impact must be synchronized separately.
+    const projectileSkills = new Set(['fireball', 'frostbolt', 'spark', 'aimedshot', 'poisonvolley', 'plaguearrow']);
+    if (projectileSkills.has(msg.skill)) {
+      const yaw = Number.isFinite(Number(msg.yaw)) ? Number(msg.yaw) : 0;
+      const dx = Math.sin(yaw), dz = Math.cos(yaw);
+      const origin = { x, y: y + 1.3, z };
+      const tip = { x: x + dx * 2.5, y: y + 1.3, z: z + dz * 2.5 };
+      v.streak(origin, tip, { color, width: 0.13, life: 0.3 });
+      v.flash(tip.x, tip.y, tip.z, color, 1.8, 0.18);
+    }
   }
 
   removePlayer(id) {
