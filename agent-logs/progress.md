@@ -392,3 +392,17 @@
 - Tester: 630/630 full; 69/69 focused; 41/41 persistence; build, server smoke, browser movement/attack/evade/faint/town/dialogue/quest pass. See combat-verification/results.md and logs.
 - User explicitly authorized verified merge, publication and release; release pending commit and CI. No production gameplay claim.
 - Critic: cleanup/RNG/observable-wait proposal recorded in results.md; no AGENTS or skill changes.
+
+### 2026-11-30 — World 1: monster attack animations, far damage numbers (partial; decisions pending)
+- Report: on World 1 monsters move and damage numbers show, but the amounts look wrong, monsters do not attack and no attack animation plays.
+- Reproduced against a local World 1 server (`ALLOW_DEV_TOKENS=1`) with a signed-in dev account in a real browser, on top of main 5fd334f (PR #368).
+- Findings:
+  1. Server-driven monsters (no controlling client) do hit the hunter (`monster_hit`, −2 per slime strike) but the server sends a generic `windup/attack/recover`; no type animates `attack`, and the state timer never restarted, so the monster only glowed. Fixed.
+  2. Damage numbers from monster-vs-monster fights anywhere in the world (sandworm smashes) appeared on the hunter's screen. Fixed (only within 45 units).
+  3. Monsters the server does not own (every client-spawned monster beyond the ten Oakhollow field monsters, knights, Keep Warden and dragon) take no damage in World 1: `strikeMonster` sends hits only to server monsters, and an unbound monster is ignored. Their local attacks still hurt the hunter locally. Not changed: letting them take local damage means local kills and rewards in World 1 (economy; needs approval).
+  4. Server damage uses only the saved weapon and strength level; skill and passive bonuses (`skillMods`) are not known to the server, so World 1 hits are lower than solo. Not changed: needs server-side skills (persistence/security; needs approval).
+- Change: `src/entities/serverAnim.js` maps server states to each type's attack state (boar charge, wraith/Budge Dragon bite, knights wind/strike, slime hop); `Monster.applyServerAnimState` restarts the timer; server-driven slimes play a visual hop; far damage numbers hidden.
+- Tests: new `tests/server-anim.test.js` (5), including every server-spawned type having a visible attack.
+- Checks: build pass; npm test 639 pass / 0 fail; server tests 76 pass; server smoke pass. Local World 1 browser: slime states windup→attack with a 1.1-unit hop; boar windup→charge→recover; 0 page errors. Solo core loop (walk, attack, roll) passes at five spots.
+- Not verified: production World 1 (sandbox cannot reach Render or monstergate.online).
+- Release: committed on the working branch; not merged or published.

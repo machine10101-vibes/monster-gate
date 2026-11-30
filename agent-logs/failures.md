@@ -317,3 +317,8 @@
 - Root cause: local git/gh has no GitHub credentials.
 - Retry: use the connected GitHub Git-data tools to publish the identical tested tree, then compare its tree SHA to the local commit before creating the PR.
 - Outcome: publication pending; no merge or production claim.
+
+### 2026-11-30 — World 1 monster attacks and damage (reproduction harness)
+- Iteration 1. Attempt: open the game with a dev token and `?mmo=1&world=ws://localhost:8090`, enter through the guest/solo path. Error: `g.mmo` undefined; the solo pick rewrote the URL without `mmo=1` and set `mg-world-mode` offline. Root cause: harness took the solo path. Retry: restore `?mmo=1` and call `ensureOnlineClient()`. Outcome: attached as a signed-in World 1 player.
+- Iteration 2. Attempt: same harness with a second dev account (2222…). Error: client never reached an authenticated welcome (`attached false`). Root cause: unknown (not investigated; the first account works). Retry: reuse the first dev account. Outcome: pass.
+- Iteration 3. Attempt: the attack-sampling script. Error: `SyntaxError: Unexpected token ')'` in the scratch script. Root cause: harness typo. Retry: fixed. Outcome: pass.

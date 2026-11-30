@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { wormSand } from './sandwormAI.js';
+import { serverAnimState, hopsToAttack, hopHeight } from './serverAnim.js';
+
 import { CROC_ZONE } from './oasiscrocAI.js';
 import { WOLF_SCALE, ALPHA_SCALE, WOLF_PACKS, WOLF_PACK_SIZE } from './wolfAI.js';
 import { NORTH_FOREST_KINDS } from '../world/northForest.js';
@@ -20,6 +22,9 @@ import { clamp, lerp, RNG } from '../engine/voxel.js';
 import { statusFx } from '../systems/skillfx.js';
 import { debugTankHpLabel } from '../debug/flags.js';
 import { ZONE, GATE, TOWN, WATER_Y, CENTER, MINE, LAKE } from '../world/terrain.js';
+
+/** Damage numbers further than this from the hunter are not shown. */
+export const DAMAGE_TEXT_RANGE = 45;
 
 const TAU = Math.PI * 2;
 function angDiff(a, b) {
@@ -308,9 +313,54 @@ export class Monster {
     const sparkCol = ffx ? ffx.spark : this.type === 'chicken' ? [0xfffaf0, 0xf59a2a] : this.type === 'slime' ? [0xa4f58f, 0xffffff] : this.type === 'voidslime' || this.type === 'wraith' ? [0xdcb4ff, 0xffffff] : volc ? [0xffe08a, 0xff5a12, 0xffffff] : dusk ? [0xd8b0ff, 0xffffff] : yeti ? [0xe6f9ff, 0x9fdcff, 0xffffff] : this.type === 'demonknight' ? [0xff8a4a, 0xff3a1a, 0xffffff] : this.type === 'holyknight' ? [0xfff0b0, 0x9fd0ff, 0xffffff] : [0xfff2c0, 0xffb347, 0xffffff];
     g.fx.impact(hx - dx * this.radius * 0.6, hy + 0.2, hz - dz * this.radius * 0.6, dx, dz, sparkCol, (crit ? 0.85 : 0.5) * Math.min(1, 0.4 + dmg / 28));
     g.fx.burst(hx, hy, hz, ffx ? ffx.burst : this.type === 'chicken' ? [0xfffaf0, 0xf59a2a, 0xe03a3a, 0xffffff] : this.type === 'slime' ? [0x57d46c, 0xa4f58f, 0xffffff] : this.type === 'voidslime' || this.type === 'wraith' ? [0xc27bff, 0x8c52da, 0xffffff] : volc ? [0xff5a12, 0xffe08a, 0x1a1210] : dusk ? [0xb25cff, 0x4b3f8c, 0xffffff] : yeti ? [0xb4d0e6, 0xdcecf8, 0xffffff] : this.type === 'demonknight' ? [0x3a3a42, 0x6a6a74, 0xff3a1a] : this.type === 'holyknight' ? [0xdfe1e6, 0xffd27a, 0xffffff] : [0xc9967a, 0xff5a46, 0xffffff], crit ? 6 : 4, 1.15, 0.05, 0.28);
-    g.hud.floatText(...g.screenOf(hx, hy + 0.9, hz), String(dmg) + (crit ? '!' : ''), crit ? 'crit' : '');
+    // Only numbers the hunter could be watching: a sandworm mauling a boar across the map used to
+    // pop its damage onto the hunter's screen.
+    const hp0 = g.player?.pos;
+    if (!hp0 || Math.hypot(hx - hp0.x, hz - hp0.z) <= DAMAGE_TEXT_RANGE) g.hud.floatText(...g.screenOf(hx, hy + 0.9, hz), String(dmg) + (crit ? '!' : ''), crit ? 'crit' : '');
     if ((this.state === 'idle' || this.state === 'wander' || this.state === 'peck') && this.type !== 'chicken') this.state = 'chase';
     if (this.hp <= 0) this.die();
+  }
+
+  /**
+   * Plays a server-driven attack lifecycle with this type's own animation states. The state
+   * timer restarts on every change so a windup builds up instead of snapping to its end pose.
+   */
+  applyServerAnimState(serverState) {
+    const next = serverAnimState(this.type, serverState);
+    if (next === this.state) return;
+    this.state = next;
+    this.t = 0;
+    if (next === 'wind' || next === 'strike' || this.type === 'darksycledragon') this.atk ||= 'slash';
+    if (!hopsToAttack(this.type)) return;
+    if (serverState === 'windup') {
+      // The squash before the leap; the server owns the timing, so the hop itself waits for 'attack'.
+      this.pend = { dx: 0, dz: 0, power: 0 };
+      this.pendT = 0.55;
+    } else if (serverState === 'attack') {
+      this.pend = null;
+      this.svHop = 0;
+      this.game?.fx?.dust?.(this.x, this.y, this.z, 3, 1, this.type === 'slime' ? 0xa4f58f : 0xc99aff);
+    } else this.pend = null;
+  }
+
+  /** Advances the visual hop of a server-driven slime (the server owns its position). */
+  tickServerHop(dt) {
+    if (this.pend) this.pendT = Math.max(0, this.pendT - dt);
+    if (this.svHop == null) return;
+    const HOP = 0.42;
+    this.svHop += dt;
+    const u = this.svHop / HOP;
+    if (u >= 1) {
+      this.svHop = null;
+      this.hover = 0;
+      this.air = false;
+      this.vy = 0;
+      this.landT = 0.26;
+      return;
+    }
+    this.hover = hopHeight(u);
+    this.air = true;
+    this.vy = Math.cos(Math.PI * u) * 6;
   }
 
   applyServerState(state) {
@@ -327,7 +377,7 @@ export class Monster {
       }
       this.serverTarget = target;
     }
-    if (!this.serverController && typeof state.state === 'string') this.state = state.state;
+    if (!this.serverController && typeof state.state === 'string') this.applyServerAnimState(state.state);
     this.hp = Math.max(0, Math.min(this.maxHp, Number(state.hp)));
     const freshHit = state.hit_id != null && state.hit_id !== this.lastServerHitId;
     if (freshHit) this.lastServerHitId = state.hit_id;
@@ -615,7 +665,7 @@ export class Monster {
           this.z += (this.serverTarget.z - this.z) * blend;
           this.yaw += Math.atan2(Math.sin(this.serverTarget.yaw - this.yaw), Math.cos(this.serverTarget.yaw - this.yaw)) * blend;
         }
-        if (!this.serverController && state.state) this.state = state.state;
+        if (!this.serverController && state.state) this.applyServerAnimState(state.state);
         this.hp = state.hp;
         this.obj.position.set(this.x, this.y, this.z);
         this.obj.rotation.y = this.yaw;
@@ -624,6 +674,8 @@ export class Monster {
         this.t += dt;
         this.flash = Math.max(0, this.flash - dt);
         this.hitT = Math.max(0, this.hitT - dt);
+        this.landT = Math.max(0, (this.landT || 0) - dt);
+        this.tickServerHop(dt);
         this.animate(dt, 99);
         return;
       }

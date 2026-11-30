@@ -1,0 +1,30 @@
+/**
+ * World 1 monsters that the server drives arrive with a generic attack lifecycle
+ * (`chase`, `windup`, `attack`, `recover`, `idle`). Each monster type animates its own attack
+ * states, so the generic `attack` matched nothing and the strike never played: the hunter lost
+ * health to a monster that only stood and glowed. This maps the server state to the state the
+ * type's animation understands.
+ */
+const KNIGHTS = new Set(['demonknight', 'holyknight', 'keepwarden']);
+const BITERS = new Set(['wraith', 'budgedragon', 'orcscout']);
+
+export function serverAnimState(type, state) {
+  const s = String(state || 'idle');
+  if (KNIGHTS.has(type)) return s === 'windup' ? 'wind' : s === 'attack' ? 'strike' : s;
+  if (type === 'boar') return s === 'attack' ? 'charge' : s;
+  if (BITERS.has(type)) return s === 'attack' ? 'bite' : s;
+  if (type === 'darksycledragon') return s === 'attack' ? 'recover' : s;
+  // Slimes keep the server names; the hop itself is played by Monster.applyServerAnimState.
+  return s;
+}
+
+/** True for types whose attack is a hop rather than a pose. */
+export function hopsToAttack(type) {
+  return type === 'slime' || type === 'voidslime';
+}
+
+/** Height of the visual attack hop at progress u (0..1). */
+export function hopHeight(u) {
+  if (!(u > 0) || u >= 1) return 0;
+  return Math.sin(Math.PI * u) * 1.1;
+}
