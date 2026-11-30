@@ -15,7 +15,8 @@ test('damage strength comes from the account record when the World 1 row is behi
   const world = worldWithRoster({ chars: [{ name: 'Machine', hunt: { xp: { strength: 59891 } } }] });
   const session = { name: 'Machine', userId: 'u1', strengthXp: 529 };
   await world.refreshAppearance(session);
-  assert.equal(session.strengthXp, 59891);
+  assert.equal(session.accountStrengthXp, 59891);
+  assert.equal(session.strengthXp, 529, 'the World 1 row value is not overwritten');
 });
 
 test('account strength never lowers XP earned in World 1', async () => {
@@ -36,4 +37,13 @@ test('monster strikes respect armor, the dodge roll and the hit grace window', a
   assert.equal(monsterStrikeDamage({ anim: 0 }, 10, 5000), 10);
   assert.equal(monsterStrikeDamage({ anim: 0, damageReduction: 0.5 }, 10, 5000), 5);
   assert.equal(monsterStrikeDamage({ anim: 0, damageReduction: 0.5 }, 1, 5000), 1, 'never below 1');
+});
+
+test('an inflated account Strength XP is capped at level 99', async () => {
+  const { xpForLevel, MAX_LEVEL } = await import('../../src/data/gathering.js');
+  const world = worldWithRoster({ chars: [{ name: 'Machine', hunt: { xp: { strength: 1e12 } } }] });
+  const session = { name: 'Machine', userId: 'u1', strengthXp: 10 };
+  await world.refreshAppearance(session);
+  assert.equal(session.accountStrengthXp, xpForLevel(MAX_LEVEL));
+  assert.equal(session.strengthXp, 10);
 });

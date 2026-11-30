@@ -18,7 +18,7 @@ import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
 import { createPvpRuntime } from './pvp.js';
 import { ARMOR_SLOTS, DEF_PER_POINT, DROPS, GEAR_DROPS, MATERIALS, gearById } from '../src/data/catalog.js';
-import { FISH, GOODS, ROCKS, TREES, levelForXp } from '../src/data/gathering.js';
+import { FISH, GOODS, MAX_LEVEL, ROCKS, TREES, levelForXp, xpForLevel } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
@@ -117,7 +117,7 @@ export class World {
       damageFor: (player, combo) => {
         const item = (gearById(player.weapon)?.item || ITEMS.find((item) => item.held === player.held) || ITEMS[0]);
         const base = Number(item?.dmg) || 8;
-        const strength = 1 + (levelForXp(player.strengthXp || 0) - 1) * 0.01;
+        const strength = 1 + (levelForXp(Math.max(player.strengthXp || 0, player.accountStrengthXp || 0)) - 1) * 0.01;
         if (item?.kind === 'melee') return rollMeleeDamage(item, combo, { melee: strength }, opts.combatRandom || Math.random);
         return { damage: Math.round(base * (0.9 + (opts.combatRandom || Math.random)() * 0.25)), crit: false };
       },
@@ -494,7 +494,9 @@ export class World {
         // Damage scales with Strength; the account record is the full-progress source,
         // while the World 1 row may hold only gathered deltas. Never lower it.
         const accountStrength = Number(selected?.hunt?.xp?.strength) || 0;
-        if (accountStrength > (session.strengthXp || 0)) session.strengthXp = accountStrength;
+        // Kept apart from strengthXp so it is never written back to the World 1 row, capped
+        // at the level-99 total, and used only for monster damage (PvP does not read it).
+        session.accountStrengthXp = Math.min(xpForLevel(MAX_LEVEL), Math.max(0, accountStrength));
         session.damageReduction = armorReduction(selected?.hunt?.armor);
       }
     } catch (err) {
