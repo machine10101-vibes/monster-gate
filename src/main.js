@@ -105,6 +105,7 @@ import { UNLINKED_CODE, UNLINKED_HINT } from '../supabase/functions/_shared/link
 import { installMockWallet } from './wallet/mock.js';
 import { clearCloudToken, flushCloud, schedulePush, syncHunt } from './wallet/cloud.js';
 import { clamp, lerp } from './engine/voxel.js';
+import { shakeFalloff } from './engine/shakeFalloff.js';
 import { exitGameFullscreen, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
 import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
@@ -2154,6 +2155,9 @@ class Game {
 
   /* ------------------------------ helpers ------------------------------ */
   shake(a) {
+    // A monster's shake fades with its distance from the hunter (see engine/shakeFalloff.js).
+    const src = this.shakeFrom;
+    if (src && this.player) a *= shakeFalloff(Math.hypot(src.x - this.player.pos.x, src.z - this.player.pos.z));
     this.shakeAmt = Math.max(this.shakeAmt, a);
   }
 
@@ -2659,7 +2663,7 @@ class Game {
               crit = true;
               dealt = Math.round(dealt * 1.8);
             }
-            this.strikeMonster(mon, dealt, p.vx / d, p.vz / d, p.kind === 'bolt' || p.kind === 'frost' ? 3 : 2, crit);
+            this.strikeMonster(mon, dealt, p.vx / d, p.vz / d, p.kind === 'bolt' || p.kind === 'frost' ? 3 : 2, crit, p.spell ? 'spell' : 'ranged');
             if (!p.skill && (p.kind === 'icicle' || p.kind === 'frost') && !mon.dead) mon.afflict('slow', 1.6, 0.7);
             skillOnHit(this, p, mon);
             this.audio.hit();
@@ -3182,7 +3186,11 @@ class Game {
     P.tryRoll(dir);
   }
 
-  strikeMonster(m, dmg, dx, dz, knock, crit = false) {
+  /**
+   * Every hit on a monster. kind is 'melee', 'ranged', 'spell' or 'dot'. On World 1 the damage the
+   * client worked out (exactly as in solo play) is sent to the server, which bounds and applies it.
+   */
+  strikeMonster(m, dmg, dx, dz, knock, crit = false, kind = 'melee') {
     if (!m || m.dead) return;
     if (this.net?.role === 'guest') {
       this.net.relayHit(m, dmg, dx, dz, knock, crit);
@@ -3193,8 +3201,11 @@ class Game {
       m.takeHit(dmg, dx, dz, knock, crit);
       return;
     }
+    // A mark amplifies every hit but a damage-over-time tick, as Monster.takeHit does in solo.
+    const marked = kind !== 'dot' && m.markT > 0 ? 1 + (m.markAmp || 0.4) : 1;
+    const hit = { damage: Math.max(1, Math.round((Number(dmg) || 1) * marked)), kind, crit: !!crit };
     if (m.serverAuthoritative && m.serverId) {
-      this.mmo.attackMonster(m.serverId, this.player?.combo || 0);
+      this.mmo.attackMonster(m.serverId, this.player?.combo || 0, hit);
       return;
     }
     const serverMob = (this.mmo.entities?.monsters || [])
@@ -3204,7 +3215,7 @@ class Game {
     if (serverMob && serverMob.distance <= 18) {
       m.serverId = serverMob.candidate.id;
       m.serverAuthoritative = true;
-      this.mmo.attackMonster(serverMob.candidate.id, this.player?.combo || 0);
+      this.mmo.attackMonster(serverMob.candidate.id, this.player?.combo || 0, hit);
     }
   }
 
@@ -4549,7 +4560,12 @@ class Game {
     for (const r of this.remotes.values()) r.update(dt);
     if (!this.campParked) {
       for (const m of this.monsters) {
-        m.update(dt);
+        this.shakeFrom = m;
+        try {
+          m.update(dt);
+        } finally {
+          this.shakeFrom = null;
+        }
         if (m.serverAuthoritative) this.mmo?.updateMonster?.(m);
       }
       if (this.monsters.some((m) => m.remove)) {

@@ -335,6 +335,22 @@
 - Verification on the branch before the PR: `npm run build` pass; `npm test` 611 pass / 0 fail; `node server/scripts/smoke.mjs` pass; branch diff against main deletes no files.
 - Release status: PR to main and squash merge pending; production check pending (gh-pages version.json build = main short sha).
 
+### 2026-11-29 — Release record: PR #352 squash-merged to main
+- Approval: the user asked to "merge all the latest upgrades" and go live (all three changes).
+- PR: https://github.com/machine10101-vibes/monster-gate/pull/352. Merge conflicts with the squashed Northern Forest on main were resolved by keeping the branch's version (main's tree matched commit b58d511, so no code changed).
+- Verified on head 81529575: `verify` pass, `test-and-build` pass (x2); earlier local build pass, 611 tests pass, smoke pass.
+- Merged to main as 6f99108 (squash).
+- Production: "World 1 production verification" success and "Build and publish GitHub Pages" success on 6f99108. gh-pages version.json reads `"build": "6f99108"`.
+- Live site: not confirmed from the sandbox (the request to monstergate.online returned no response). Needs a manual check in a browser.
+- Loop status: three-task limit reached for this session; no fourth task started.
+
+### 2026-11-29 — Fix: distant monsters no longer shake the screen
+- Request: a slight screen shake that happens even when standing still.
+- Root cause: `Game.shake()` is global and monsters never checked their distance from the hunter. Sandworms (3 in the desert) run their strike cycle wherever the hunter is, so every erupt, slam, sweep and dive shook the camera of a hunter in a meadow, forest or on the peninsula. Measured: shake calls from `sandwormAI.js` while idle at 8 of 14 tile centres; none from anything else idle.
+- Change: `src/engine/shakeFalloff.js` (full strength within 20 units, fading to 0 at 50); `Game.shake` scales by the distance from the monster being updated (`shakeFrom`, set and always cleared around each `m.update`). The hunter's own shakes (hits, blocks, skills) are unchanged. Boss fights and nearby monsters shake as before.
+- Tests: new `tests/shake-falloff.test.js` (4).
+- Checks: build pass; npm test 615 pass / 0 fail; server smoke pass. Browser (guest): a sandworm 435 units away adds 0 shake, at 6 units 0.5, at 35 units 0.25, at 80 units 0; own shake 0.4 stays 0.4. 60 s idle at Mistwood Neck: 11 shake calls from distant sandworms, applied shake max 0. Core loop (walk, attack, roll) passes at Oakhollow, Harefield, Sunfeather, Icewind and Seawind; 0 page errors.
+- Release: committed on the working branch; not merged or published (not asked).
 ### 2026-11-29 — Prevent duplicate World 1 re-entry from Friends actions
 - Director: account/friend flow audit found `joinWorld1()` always called `enterOnlineWorld()` after the auth-remount check, even when the hunter was already started on `?mmo=1`. A social prompt or account handoff could therefore reload the page and make a friend action look like a second World 1 join.
 - Designer: preserve the current socket, pose, and started game when already online; retain the auth-rejection remount path and normal picker/entry behavior for hunters not yet in World 1.
@@ -376,3 +392,37 @@
 - Tester: 630/630 full; 69/69 focused; 41/41 persistence; build, server smoke, browser movement/attack/evade/faint/town/dialogue/quest pass. See combat-verification/results.md and logs.
 - User explicitly authorized verified merge, publication and release; release pending commit and CI. No production gameplay claim.
 - Critic: cleanup/RNG/observable-wait proposal recorded in results.md; no AGENTS or skill changes.
+
+### 2026-11-30 — World 1: monster attack animations, far damage numbers (partial; decisions pending)
+- Report: on World 1 monsters move and damage numbers show, but the amounts look wrong, monsters do not attack and no attack animation plays.
+- Reproduced against a local World 1 server (`ALLOW_DEV_TOKENS=1`) with a signed-in dev account in a real browser, on top of main 5fd334f (PR #368).
+- Findings:
+  1. Server-driven monsters (no controlling client) do hit the hunter (`monster_hit`, −2 per slime strike) but the server sends a generic `windup/attack/recover`; no type animates `attack`, and the state timer never restarted, so the monster only glowed. Fixed.
+  2. Damage numbers from monster-vs-monster fights anywhere in the world (sandworm smashes) appeared on the hunter's screen. Fixed (only within 45 units).
+  3. Monsters the server does not own (every client-spawned monster beyond the ten Oakhollow field monsters, knights, Keep Warden and dragon) take no damage in World 1: `strikeMonster` sends hits only to server monsters, and an unbound monster is ignored. Their local attacks still hurt the hunter locally. Not changed: letting them take local damage means local kills and rewards in World 1 (economy; needs approval).
+  4. Server damage uses only the saved weapon and strength level; skill and passive bonuses (`skillMods`) are not known to the server, so World 1 hits are lower than solo. Not changed: needs server-side skills (persistence/security; needs approval).
+- Change: `src/entities/serverAnim.js` maps server states to each type's attack state (boar charge, wraith/Budge Dragon bite, knights wind/strike, slime hop); `Monster.applyServerAnimState` restarts the timer; server-driven slimes play a visual hop; far damage numbers hidden.
+- Tests: new `tests/server-anim.test.js` (5), including every server-spawned type having a visible attack.
+- Checks: build pass; npm test 639 pass / 0 fail; server tests 76 pass; server smoke pass. Local World 1 browser: slime states windup→attack with a 1.1-unit hop; boar windup→charge→recover; 0 page errors. Solo core loop (walk, attack, roll) passes at five spots.
+- Not verified: production World 1 (sandbox cannot reach Render or monstergate.online).
+- Release: committed on the working branch; not merged or published.
+
+### 2026-11-30 — World 1: monsters attack again (controller freeze)
+- User clarified: hits land and monsters die, damage seems wrong, monsters move but never attack and no attack animation.
+- Reproduced (local World 1, signed-in dev account, browser): when the hunter's own browser controlled a monster (as the server assigns to a hunter near a monster at snapshot), the client snapped the monster back to the server position every frame, so it crept (2.2 units in 15 s) and never reached the hunter; its monster_move frames kept the server from running its attacks; and a browser-controlled monster has no way to damage a hunter (HP is server-owned). 15 s: only 'chase', 0 damage.
+- Change: shared World 1 monsters are always server-driven on the client (`serverController = false`; no per-frame snap; no monster_move sent); they stand on the client's ground height.
+- Checks: same scenario now windup → attack → recover with the slime hop, 10 monster_hit frames (−2 each, 16 → 0 HP), 0 monster_move sent, 0 page errors. Build pass; npm test 640 pass / 0 fail; server tests 76 pass; server smoke pass; solo core loop passes at five spots.
+- Still open (needs approval): server damage ignores skill and passive bonuses.
+- Release: committed on the working branch; not merged or published.
+
+### 2026-11-30 — World 1 attacks and skills work exactly as in solo (user approved server-side skills)
+- Request: "all the attacks and skills should work the same exact on world 1 as they do for solo offline play."
+- Before: every World 1 hit (melee, skills, spells, projectiles, splash, chains, companion, poison/burn) reached the server as a bare `attack`; the server rolled a plain melee hit from weapon + strength only and refused anything faster than the melee cadence. Statuses existed only on screen (and never ticked down on server monsters).
+- Change:
+  - Client: `strikeMonster(…, kind)` sends the solo-computed damage, kind (melee/ranged/spell/dot) and crit; marks amplify as in solo; server monsters tick poison/burn (sent as `dot` hits) and marks/slows locally; stuns and slows are sent as `monster_status`.
+  - Server: `server/damageCheck.js` bounds client hits (known kind; named skill must exist and be learned per the saved roster; reach per kind; per-hit cap from the weapon, 9× base, skills floor 120, DoT 40, max 1500; rolling 4 s per-monster budget of 6 max hits); one melee swing hits each target once; hits make light monsters flinch out of a windup (solo parity); `monster_status` applies stun (≤ 2.5 s) and slow (≤ 6 s, ≥ ⅓ speed) which the server AI respects; combat frames use their own rate bucket (24/s, burst 40). Frames without damage keep the old server roll.
+- Risk accepted with the user's approval: a modified client can hit as hard as the caps allow (about a strong honest build); it cannot exceed the per-hit cap or the per-monster budget.
+- Tests: new `server/tests/client-hits.test.js` (10), `tests/world1-combat.test.js` (5).
+- Checks: build pass; npm test 655 pass / 0 fail; server tests 86 pass; persistence 41 pass; server smoke pass. Local World 1 browser (signed-in dev account): client sent melee 9, bolt 10, Fireball 8, burn/poison ticks 1,2,2,2,1,2 — the server applied exactly 9, 10, 8, 1,2,2,2,1,2; stun sent. Solo core loop passes at five spots; 0 page errors.
+- Not verified: production (sandbox cannot reach Render). Kill rewards need the production Supabase adapter (local memory adapter refuses grants, pre-existing).
+- Release: committed on the working branch; not merged or published.

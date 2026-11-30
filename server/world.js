@@ -20,10 +20,25 @@ import { createPvpRuntime } from './pvp.js';
 import { DROPS, GEAR_DROPS, MATERIALS, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, ROCKS, TREES, levelForXp } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
+import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
 import { WorldMarket } from './market.js';
+
+/** Longest stun and slow a hunter's skill may put on a shared monster (seconds). */
+export const MAX_STUN_S = 2.5;
+export const MAX_SLOW_S = 6;
+
+/** The saved hunter's learned skills of their own class, for the hit check. */
+function learnedSkills(skills) {
+  if (!skills || typeof skills !== 'object' || !CLASSES[skills.classId]) return {};
+  const out = {};
+  for (const [id, on] of Object.entries(skills.learned || {})) {
+    if (on && SKILLS[id] && SKILLS[id].classId === skills.classId) out[id] = true;
+  }
+  return out;
+}
 
 function send(ws, type, extra) {
   if (ws.readyState !== WebSocket.OPEN) return;
@@ -96,6 +111,10 @@ export class World {
         // Allow the fastest supported passive weapon speed without trusting client timing.
         const speed = ['dual', 'shortbow'].includes(item?.style) ? 0.79 : item?.style === 'wand' ? 0.82 : 1;
         return item ? attackContactInterval(item, previousCombo, combo, speed) : 450;
+      },
+      hitProfile: (player) => {
+        const item = (gearById(player.weapon)?.item || ITEMS.find((item) => item.held === player.held) || ITEMS[0]);
+        return { weaponDmg: Number(item?.dmg) || 8, learned: player.skillsLearned || null };
       },
       rangeFor: (player) => {
         const item = (gearById(player.weapon)?.item || ITEMS.find((item) => item.held === player.held) || ITEMS[0]);
@@ -251,6 +270,7 @@ export class World {
       else if (this.market.isMarketType(msg.type)) void this.market.handle(session, msg);
       else if (msg.type === 'attack') this.combatAction(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'monster_move') this.moveMonster(session, msg);
+      else if (msg.type === 'monster_status') this.monsterStatus(session, msg);
       else if (msg.type === 'loot_roll_choice') this.lootChoice(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'pvp_queue') this.pvp.enqueue(session, String(msg.mode || '1v1'));
       else if (msg.type === 'pvp_confirm') this.pvp.confirm(session, msg.proposal_id, msg.accept === true);
@@ -454,6 +474,7 @@ export class World {
         session.rosterVisual = visual;
         const selected = roster?.chars?.find((char) => String(char.name).toLowerCase() === String(session.name).toLowerCase());
         if (gearById(selected?.hunt?.weapon)?.type === 'weapon') session.weapon = selected.hunt.weapon;
+        session.skillsLearned = learnedSkills(selected?.hunt?.skills);
       }
     } catch (err) {
       console.warn('roster appearance', err?.message || err);
@@ -549,6 +570,33 @@ export class World {
         });
       }
     }
+  }
+
+  /**
+   * A hunter stunned or slowed a shared monster with a skill. Bounded: only a nearby living
+   * monster in the hunter's area, a stun of at most MAX_STUN_S and a slow of at most MAX_SLOW_S
+   * that never takes the monster below a third of its speed.
+   */
+  monsterStatus(session, msg) {
+    if (session.gone || this.players.get(session.id) !== session || !session.userId || session.guest) return;
+    const limiter = session.limiter;
+    if (!(limiter.allowCombat ? limiter.allowCombat() : limiter.allowMove())) return;
+    const monster = this.monsters.find((m) => m.id === String(msg.monster_id || ''));
+    if (!monster || monster.dead || monster.hp <= 0) return;
+    if (Math.hypot(monster.x - session.x, monster.z - session.z) > 34) return;
+    const t = this.now();
+    const time = Number(msg.time);
+    if (!(time > 0)) return;
+    if (msg.kind === 'stun') {
+      monster.stunUntil = Math.max(monster.stunUntil || 0, t + Math.min(MAX_STUN_S, time) * 1000);
+      if (monster.state === 'windup') monster.state = 'chase';
+    } else if (msg.kind === 'slow') {
+      const mul = Number(msg.power);
+      if (!(mul > 0 && mul < 1)) return;
+      monster.slowUntil = Math.max(monster.slowUntil || 0, t + Math.min(MAX_SLOW_S, time) * 1000);
+      monster.slowMul = Math.max(1 / 3, mul);
+    } else return;
+    this.dirtyMonsters.add(monster.id);
   }
 
   actionError(session, err) {
@@ -741,10 +789,15 @@ export class World {
     if (session.gone || this.players.get(session.id) !== session || !session.userId || session.guest) {
       throw new ProtocolError('auth', 'Sign in to fight online.');
     }
-    if (!session.limiter.allowMove()) throw new ProtocolError('rate', 'Slow down.');
+    const limiter = session.limiter;
+    if (!(limiter.allowCombat ? limiter.allowCombat() : limiter.allowMove())) throw new ProtocolError('rate', 'Slow down.');
     if (typeof msg.monster_id !== 'string' || msg.monster_id.length > 64) throw new ProtocolError('combat', 'Invalid monster.');
     if (this.now() - (session.appearanceCheckedAt || 0) >= 1500) await this.refreshAppearance(session);
-    const result = await this.combatLoot.attack(session, msg.monster_id, msg.combo, msg.attack_id);
+    // A hit worked out by the client exactly as in solo play; server/damageCheck.js bounds it.
+    const hit = msg.damage != null
+      ? { damage: Number(msg.damage), kind: String(msg.kind || 'melee'), skill: typeof msg.skill === 'string' ? msg.skill : null, crit: msg.crit === true }
+      : null;
+    const result = await this.combatLoot.attack(session, msg.monster_id, msg.combo, msg.attack_id, hit);
     send(session.ws, 'combat_result', { request_id: String(msg.request_id || ''), ...result });
   }
 
@@ -930,6 +983,13 @@ export class World {
       const dx = target ? target.x - monster.x : (monster.homeX ?? monster.x) - monster.x;
       const dz = target ? target.z - monster.z : (monster.homeZ ?? monster.z) - monster.z;
       const distance = Math.hypot(dx, dz);
+      if (t < (monster.stunUntil || 0)) {
+        // Stunned or flinching: no step, no strike (solo monsters do the same).
+        if (['windup', 'attack'].includes(monster.state)) monster.state = 'recover';
+        monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
+        if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
       if (monster.state === 'windup' && t >= (monster.attackAt || 0)) {
         monster.state = 'attack';
         monster.recoverAt = t + 350;
@@ -953,7 +1013,8 @@ export class World {
           monster.attackAt = t + 550;
         } else if (distance > (target ? 2.5 : 0.5)) {
           monster.state = target ? 'chase' : 'idle';
-          const step = Math.min((monster.speed || 2.8) * dt, distance - (target ? 2.3 : 0));
+          const slowed = t < (monster.slowUntil || 0) ? (monster.slowMul || 1) : 1;
+          const step = Math.min((monster.speed || 2.8) * slowed * dt, distance - (target ? 2.3 : 0));
           const x = monster.x + dx / distance * step;
           const z = monster.z + dz / distance * step;
           if (Math.hypot(x - (monster.homeX ?? x), z - (monster.homeZ ?? z)) <= 36) {
