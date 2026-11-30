@@ -1,0 +1,10 @@
+- Task ID / branch: save-fixes / mg-dev2/save-fixes
+- Iteration (1–6): 1
+- Designer spec and acceptance criteria: Gather grants increment goods/xp; SIGTERM drops players then flushes then closes the queue; account_progress_regressed ignores crafted-item removals; manual hunter function deploy workflow; no production apply; no merge; no src/ edits.
+- Implementer changes and commit: pending commit on this branch (rebase of main 61908c38 / PR #374).
+- Tester commands, results and evidence: `npm test` 689 pass; `npm run test:server` 88 pass; `npm run test:persistence` 46 pass; `npm run build` pass; `node server/scripts/smoke.mjs` pass.
+- Failures and retry reason: none this iteration
+- Critic proposal (optional): source assertion that `server/index.js` does not call `persist.installShutdownHandlers`
+- Risk classification: player persistence + database function + optional edge-function deploy workflow. Human approval required.
+- Human approval / decision: pending
+- Deployment status: not merged, not applied to production Supabase, hunter function not deployed

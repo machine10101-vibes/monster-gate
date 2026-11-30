@@ -3,7 +3,7 @@ import { createNoopAdapter } from './adapters/noop.js';
 import { alreadyImported, PersistenceError } from './errors.js';
 import { requireUserId } from './ids.js';
 import { createSaveQueue } from './queue.js';
-import { extractLocalHunt, mergeState, sanitizeState } from './schema.js';
+import { addCountMaps, applyStateIncrements, extractLocalHunt, mergeState, sanitizeState } from './schema.js';
 
 /**
  * Pluggable character persistence. Pass an adapter, or let
@@ -24,13 +24,13 @@ export function createPersistence(options = {}) {
 
   const signals = [];
 
-  async function write(userId, patch, { importedAt } = {}) {
+  async function write(userId, patch, { importedAt, deltas } = {}) {
     const id = requireUserId(userId);
     let lastError;
     for (let attempt = 0; attempt < 4; attempt++) {
       const current = await adapter.load(id);
       if (!current) throw new PersistenceError('not_found', 'Character not found.');
-      const next = sanitizeState(mergeState(current.state || {}, withSeen(patch)));
+      const next = sanitizeState(applyStateIncrements(mergeState(current.state || {}, withSeen(patch)), deltas));
       try {
         const saved = await adapter.save(id, next, { expectedVersion: current.version, importedAt });
         versions.set(id, Math.max(versions.get(id) || 0, saved.version));
@@ -76,13 +76,24 @@ export function createPersistence(options = {}) {
 
     /**
      * Persist `state`. By default the write is coalesced. Pass
-     * `{ immediate: true }` on disconnect.
+     * `{ immediate: true }` on disconnect. Pass `{ increment: true }` so
+     * `goods` and `xp` map values add onto stored totals instead of replacing keys.
      */
     async saveCharacter(userId, state, opts = {}) {
       const id = requireUserId(userId);
-      const queued = queue.peek(id)?.state;
-      const next = mergeState(queued || {}, state);
-      queue.enqueue(id, next);
+      const queued = queue.peek(id);
+      const patch = { ...state };
+      let deltas = queued?.deltas;
+      if (opts.increment) {
+        deltas = {
+          goods: addCountMaps(queued?.deltas?.goods, state.goods),
+          xp: addCountMaps(queued?.deltas?.xp, state.xp),
+        };
+        delete patch.goods;
+        delete patch.xp;
+      }
+      const next = mergeState(queued?.state || {}, patch);
+      queue.enqueue(id, next, { deltas });
       if (opts.immediate) return queue.flush(id);
       return { ok: true, queued: true, userId: id };
     },
@@ -129,6 +140,7 @@ export function createPersistence(options = {}) {
     installShutdownHandlers(proc = process) {
       const stop = async () => {
         try {
+          if (typeof options.beforeClose === 'function') await options.beforeClose();
           await queue.close();
         } catch (err) {
           options.onError?.(err);

@@ -445,3 +445,15 @@
 - Checks run: `npm test` 680/680; `npm run build` pass; `node server/scripts/smoke.mjs` pass (`two clients on :46819, move + chat in sync`). Two-client local test `tests/mmo-attack-pose.test.js` proves combo/attack_u reaches the other client. Burst test ≤12 moves/s.
 - Browser gameplay not run (no live app session here). Core loop covered by unit/integration tests only.
 - Release: PR vs main pending; not merged, not published.
+
+### 2026-11-30 — Save fixes: gather increment, SIGTERM order, rollback-guard, hunter deploy workflow
+- Branch: `mg-dev2/save-fixes` off main `61908c38` (PR #374, including `code: account_progress_regressed` on hunter 409).
+- Iteration: 1/6. Persistence/auth/schema: human approval required; not merged, not applied to production Supabase, hunter function not deployed.
+- Gather (P0): `saveCharacter(..., { increment: true })` adds goods/xp map deltas. Gather in `server/world.js` uses it. copper_ore 40+1=41, mining 5000+17.5=5017.5 on memory and supabase mock.
+- Shutdown (P2): `server/index.js` no longer registers persist SIGTERM first. Ordered close is `world.close()` (drop+flush) then `persist.close()` (queue close).
+- Rollback guard (P0): new migration `20261130235900_account_progress_regressed_ignore_crafted.sql` redefines `account_progress_regressed` so crafted-item removals never reject. JS mirror tests in `tests/account-progress-regressed.test.js`.
+- Workflow: `.github/workflows/deploy-hunter-function.yml` is `workflow_dispatch` only. Deploy hunter to `xkytkzspqyqjpjsuscbb` using repo secret `SUPABASE_ACCESS_TOKEN`. Must be run manually after Brandon approves; secret must be set. This PR does not run it.
+- Not implemented (note only): future backfill of characters XP from hunter_accounts must cap at `xpForLevel(99)` per skill and flag implausible jumps.
+- Checks: `npm test` 689/689; `npm run test:server` 88/88; `npm run test:persistence` 46/46; `npm run build` pass; `node server/scripts/smoke.mjs` pass. No `src/` edits. Hunter `index.ts` untouched (keeps #374 409 `code`).
+- Critic proposal: add a source assertion that `server/index.js` does not call `persist.installShutdownHandlers` so the dual-SIGTERM race cannot return. Needs human approval before applying as a rule.
+

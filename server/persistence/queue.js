@@ -60,7 +60,7 @@ export function createSaveQueue({
     let lastErr;
     for (let i = 0; i <= retries.length; i++) {
       try {
-        return await save(userId, job.state, { expectedVersion: job.expectedVersion });
+        return await save(userId, job.state, { expectedVersion: job.expectedVersion, deltas: job.deltas });
       } catch (err) {
         lastErr = err;
         if (err?.code === 'conflict' || err?.code === 'not_found' || err?.code === 'invalid' || err?.code === 'name_taken') {
@@ -80,12 +80,13 @@ export function createSaveQueue({
       return pending.get(userId) || null;
     },
 
-    enqueue(userId, state, { expectedVersion } = {}) {
+    enqueue(userId, state, { expectedVersion, deltas } = {}) {
       if (closed) throw new Error('Persistence queue is shut down.');
       const prev = pending.get(userId);
       pending.set(userId, {
         state,
         expectedVersion: expectedVersion ?? prev?.expectedVersion,
+        deltas: deltas !== undefined ? deltas : prev?.deltas,
       });
       schedule(userId);
     },

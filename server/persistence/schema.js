@@ -96,6 +96,36 @@ export function blankState(name = 'Hunter', look = DEFAULT_LOOK) {
   };
 }
 
+/** Add numeric map deltas (gather grants) without replacing sibling keys. */
+export function addCountMaps(base, delta) {
+  const out = {};
+  if (base && typeof base === 'object' && !Array.isArray(base)) {
+    Object.assign(out, base);
+  }
+  if (delta && typeof delta === 'object' && !Array.isArray(delta)) {
+    for (const [key, value] of Object.entries(delta)) {
+      const n = Number(value);
+      if (!Number.isFinite(n) || n === 0) continue;
+      const cur = Number(out[key]);
+      out[key] = (Number.isFinite(cur) ? cur : 0) + n;
+    }
+  }
+  return out;
+}
+
+/** Apply queued goods/xp increments onto a merged hunt. Other fields stay merged. */
+export function applyStateIncrements(state, deltas) {
+  if (!deltas || typeof deltas !== 'object') return state;
+  const next = { ...state };
+  if (deltas.goods && typeof deltas.goods === 'object') {
+    next.goods = addCountMaps(state.goods, deltas.goods);
+  }
+  if (deltas.xp && typeof deltas.xp === 'object') {
+    next.xp = addCountMaps(state.xp, deltas.xp);
+  }
+  return next;
+}
+
 /** Shallow patch onto a previous hunt so partial world-server writes keep bag/xp. */
 export function mergeState(base, patch) {
   const src = base && typeof base === 'object' ? base : {};

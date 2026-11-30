@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { encode, PROTOCOL, TICK_HZ } from '../protocol.js';
 import { createNodes } from '../content.js';
+import { openPersistence } from '../store.js';
 import { ANN, BEA, collect, hello, once, open, startWorld, waitUntil } from './lib/helpers.js';
 
 test('healthz reports the world is up', async () => {
@@ -302,6 +303,47 @@ test('online gathering grants an authoritative item and skill XP before depletin
   assert.equal(row.state.goods.copper_ore, 1);
   ws.close();
   await srv.close();
+});
+
+test('online gathering adds copper ore and mining XP onto stored totals', async () => {
+  const persist = await openPersistence({ memory: true });
+  await persist.createCharacter(ANN, 'Ann', {
+    state: { goods: { copper_ore: 40 }, xp: { mining: 5000 } },
+  });
+  const node = {
+    id: 'ore_inc_copper', kind: 'mine', type: 'copper', x: 72, z: 72, y: 1,
+    zone: 'Oakhollow', ready: true, respawn: 30, respawnAt: 0,
+  };
+  const srv = await startWorld({ persist, nodes: [node] });
+  const ws = await open(srv.url);
+  const msgs = [];
+  collect(ws, msgs);
+  await hello(ws, 'ann', { name: 'Ann' });
+  ws.send(encode('gather', { id: node.id }));
+  await waitUntil(() => msgs.some((m) => m.type === 'gather_result' && m.ok));
+  await srv.world.idle();
+  const row = await srv.persist.loadCharacter(ANN);
+  assert.equal(row.state.goods.copper_ore, 41);
+  assert.equal(row.state.xp.mining, 5017.5);
+  ws.close();
+  await srv.close();
+});
+
+test('world close persists hunters before the save queue shuts down', async () => {
+  const srv = await startWorld();
+  const ws = await open(srv.url);
+  await hello(ws, 'ann', { name: 'Ann' });
+  const hunter = [...srv.world.players.values()][0];
+  hunter.x = 91;
+  hunter.z = 80;
+  await srv.close();
+  const row = await srv.persist.loadCharacter(ANN);
+  assert.equal(row.state.hunter.x, 91);
+  assert.equal(row.state.hunter.z, 80);
+  await assert.rejects(
+    () => srv.persist.saveCharacter(ANN, { gold: 1 }, { immediate: true }),
+    (err) => /Persistence queue is shut down/.test(String(err?.message)),
+  );
 });
 
 test('World 1 accepts client node_id for the live Greyrock ore IDs', async () => {

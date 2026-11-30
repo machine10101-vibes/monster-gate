@@ -8,6 +8,8 @@ export {
   MAX_GOLD,
   MAX_KILLS,
   MAX_STACK,
+  addCountMaps,
+  applyStateIncrements,
   blankState,
   characterView,
   columnsFromState,
