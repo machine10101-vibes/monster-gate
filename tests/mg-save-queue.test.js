@@ -72,7 +72,8 @@ test('one save at a time: changes made during a save are sent once, newest only,
   await wait(300);
   assert.equal(calls.length, 2, 'the in-flight save plus one follow-up, not three');
   assert.equal(calls[1].progress.chars[0].gold, 3, 'the follow-up carries the newest hunt');
-  assert.deepEqual(done.map((d) => d[0]), ['first', 'third']);
+  assert.deepEqual(done.map((d) => d[0]), ['second', 'first', 'third']);
+  assert.deepEqual(done[0][1], { error: true, superseded: true }, 'replaced save is explicitly rejected, never acknowledged');
   assert.equal(localStorage.getItem(OUTBOX), null);
 });
 
