@@ -109,6 +109,7 @@ export class World {
     this.players = new Map();
     this.byUser = new Map();
     this.resume = new Map();
+    this.rollAtByUser = new Map(); // roll cooldown survives reconnects
     this.chatSeq = 0;
     this.timer = null;
     this.saveTimer = null;
@@ -432,6 +433,7 @@ export class World {
     if (session.gone || session.ws.readyState !== WebSocket.OPEN) return;
     this.players.set(session.id, session);
     this.byUser.set(ident.userId, session);
+    if (this.rollAtByUser.has(ident.userId)) session.pveRollAt = this.rollAtByUser.get(ident.userId);
     const token = this.rememberResume(session);
 
     session.maxHp = session.maxHp ?? 20;
@@ -546,6 +548,10 @@ export class World {
     if (!session.pvpMatchId && next.hp != null
       && !(this.now() - (session.lastMonsterHitAt || 0) < 1200 && next.hp > session.hp)) session.hp = next.hp;
     noteRoll(session, prevAnim, this.now());
+    if (session.userId && session.pveRollAt != null) {
+      this.rollAtByUser.set(session.userId, session.pveRollAt);
+      if (this.rollAtByUser.size > 5000) this.rollAtByUser.delete(this.rollAtByUser.keys().next().value);
+    }
     if (session.pvpMatchId) session.zone = prevZone;
     else if (!next.zone || next.zone === 'Oakhollow' || next.zone === prevZone) {
       session.zone = zoneAt(session.x, session.z, session.zone === 'cave' ? 'cave' : 'over');
