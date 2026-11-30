@@ -5,7 +5,7 @@ import { identify, originAllowed, parseOrigins } from './auth.js';
 import { rosterAppearance, appearanceFromState, createMonsters, createNodes, createRiftMonster, gatherYield, persistStateFromSession, spawnPoseFromRow, zoneAt } from './content.js';
 import { applyMove, createBucket, createLimiter } from './limits.js';
 import {
-  AOI_FAR_HZ, AOI_NEAR, AOI_RADIUS, CLOSE_POLICY, CLOSE_TOO_LARGE,
+  ANIM, AOI_FAR_HZ, AOI_NEAR, AOI_RADIUS, CLOSE_POLICY, CLOSE_TOO_LARGE,
   HELLO_MS, IDLE_MS, MAX_PAYLOAD, PRE_AUTH_BURST, PRE_AUTH_PER_SEC,
   PROTOCOL, RESUME_MS, SAVE_MS, TICK_HZ, TYPES,
   encode, errorFrame, inAoi, monsterView, nodeView, parseMessage, parseZoneCap,
@@ -17,7 +17,7 @@ import { createSocialRuntime } from './social.js';
 import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
 import { createPvpRuntime } from './pvp.js';
-import { DROPS, GEAR_DROPS, MATERIALS, gearById } from '../src/data/catalog.js';
+import { ARMOR_SLOTS, DEF_PER_POINT, DROPS, GEAR_DROPS, MATERIALS, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, ROCKS, TREES, levelForXp } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
@@ -31,6 +31,21 @@ export const MAX_STUN_S = 2.5;
 export const MAX_SLOW_S = 6;
 
 /** The saved hunter's learned skills of their own class, for the hit check. */
+/** Same armor reduction the client applies in Progress#reduction (capped at 50%). */
+export function armorReduction(armor) {
+  if (!armor || typeof armor !== 'object') return 0;
+  let def = 0;
+  for (const slot of ARMOR_SLOTS) def += Number(gearById(armor[slot])?.def) || 0;
+  return Math.min(0.5, Math.max(0, def * DEF_PER_POINT));
+}
+
+/** Monster strike after the hunter's dodge, hit grace and armor, matching Player#hurt. */
+export function monsterStrikeDamage(target, raw, t) {
+  if (target.anim === ANIM.roll) return 0;
+  if (t - (target.lastMonsterHitAt || -Infinity) < 900) return 0;
+  return Math.max(1, Math.round(Math.max(1, raw || 2) * (1 - (target.damageReduction || 0))));
+}
+
 function learnedSkills(skills) {
   if (!skills || typeof skills !== 'object' || !CLASSES[skills.classId]) return {};
   const out = {};
@@ -480,6 +495,7 @@ export class World {
         // while the World 1 row may hold only gathered deltas. Never lower it.
         const accountStrength = Number(selected?.hunt?.xp?.strength) || 0;
         if (accountStrength > (session.strengthXp || 0)) session.strengthXp = accountStrength;
+        session.damageReduction = armorReduction(selected?.hunt?.armor);
       }
     } catch (err) {
       console.warn('roster appearance', err?.message || err);
@@ -1018,9 +1034,10 @@ export class World {
       if (monster.state === 'windup' && t >= (monster.attackAt || 0)) {
         monster.state = 'attack';
         monster.recoverAt = t + 350;
-        if (target && distance <= 3.2) {
+        const strike = target && distance <= 3.2 ? monsterStrikeDamage(target, monster.dmg, t) : 0;
+        if (strike > 0) {
           const oldHp = target.hp;
-          target.hp = Math.max(0, oldHp - Math.max(1, monster.dmg || 2));
+          target.hp = Math.max(0, oldHp - strike);
           target.lastMonsterHitAt = t;
           this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: oldHp - target.hp, hp: target.hp });
           this.dirty.add(target.id);

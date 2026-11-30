@@ -24,3 +24,16 @@ test('account strength never lowers XP earned in World 1', async () => {
   await world.refreshAppearance(session);
   assert.equal(session.strengthXp, 900);
 });
+
+test('monster strikes respect armor, the dodge roll and the hit grace window', async () => {
+  const { armorReduction, monsterStrikeDamage } = await import('../world.js');
+  const { GEAR } = await import('../../src/data/catalog.js');
+  const helm = GEAR.find((g) => g.slot === 'helm' && g.def > 0);
+  const reduction = armorReduction({ helm: helm.id });
+  assert.ok(reduction > 0 && reduction <= 0.5);
+  assert.equal(monsterStrikeDamage({ anim: 2 }, 10, 5000), 0, 'rolling dodges');
+  assert.equal(monsterStrikeDamage({ anim: 0, lastMonsterHitAt: 4500 }, 10, 5000), 0, 'grace after a hit');
+  assert.equal(monsterStrikeDamage({ anim: 0 }, 10, 5000), 10);
+  assert.equal(monsterStrikeDamage({ anim: 0, damageReduction: 0.5 }, 10, 5000), 5);
+  assert.equal(monsterStrikeDamage({ anim: 0, damageReduction: 0.5 }, 1, 5000), 1, 'never below 1');
+});
