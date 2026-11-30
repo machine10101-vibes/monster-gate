@@ -531,6 +531,13 @@ export class WorldView {
       if (point?.length >= 2 && point[2] !== false && Number.isFinite(Number(result.damage))
         && (result.hit_id == null || monster.lastServerHitId !== result.hit_id)) {
         this.game?.hud?.floatText?.(point[0], point[1], String(Math.max(0, Math.floor(Number(result.damage)))), '');
+        // Only the server-confirmed combat result can trigger a hit burst.
+        if (Number(result.damage) > 0 && this.game?.vfx) {
+          const v = this.game.vfx;
+          const x = monster.x, y = (monster.y || 0) + 1.2, z = monster.z;
+          v.flash(x, y, z, 0xffd67a, 1.7, 0.18);
+          v.sparks(x, y, z, [0xffffff, 0xffd67a], 8, 2, 0.06, 0.3, 1);
+        }
       }
     }
     return !!monster;
@@ -632,6 +639,57 @@ export class WorldView {
       if (!this.isLocalId(id)) this.drop(String(id));
     }
     this.paintHud();
+  }
+
+  /** Render an incoming skill cast without changing combat or monster health. */
+  playRemoteSkill(msg) {
+    const id = String(msg?.caster_id || '');
+    const row = this.actors.get(id);
+    const v = this.game?.vfx;
+    if (!row || !v || typeof msg?.skill !== 'string') return;
+    const p = row.remote;
+    const x = Number.isFinite(p?.x) ? p.x : Number(msg.x);
+    const y = Number.isFinite(p?.y) ? p.y : Number(msg.y);
+    const z = Number.isFinite(p?.z) ? p.z : Number(msg.z);
+    if (![x, y, z].every(Number.isFinite)) return;
+    const color = msg.skill === 'fireball' || msg.skill === 'meteor' || msg.skill === 'flamewave' ? 0xff8a1e
+      : msg.skill.includes('frost') || msg.skill.includes('ice') ? 0x65cfff
+      : msg.skill.includes('lightning') || msg.skill === 'spark' ? 0xb4aaff : 0xffd67a;
+    v.glow(x, y + 1.3, z, color, 2.3, 0.4, { grow: 0.6 });
+    v.ring(x, y + 1.3, z, { axis: 'cam', color, r0: 0.15, r1: 1.0, life: 0.35, thick: 0.15 });
+    v.sparks(x, y + 1.3, z, [0xffffff, color], 12, 3, 0.07, 0.45, 2);
+    // A directional launch cue makes projectile casts visible to observers.
+    // The actual projectile flight/impact must be synchronized separately.
+    const projectileSkills = new Set(['fireball', 'frostbolt', 'spark', 'aimedshot', 'poisonvolley', 'plaguearrow']);
+    if (projectileSkills.has(msg.skill)) {
+      const yaw = Number.isFinite(Number(msg.yaw)) ? Number(msg.yaw) : 0;
+      const dx = Math.sin(yaw), dz = Math.cos(yaw);
+      const origin = { x, y: y + 1.3, z };
+      const tip = { x: x + dx * 2.5, y: y + 1.3, z: z + dz * 2.5 };
+      // Cosmetic remote projectile: never applies damage or modifies world entities.
+      const speed = msg.skill === 'fireball' ? 14 : 18;
+      const duration = 0.7;
+      v.add({
+        update(dt, self) {
+          const t = Math.min(duration, self.t);
+          const px = origin.x + dx * speed * t;
+          const pz = origin.z + dz * speed * t;
+          const prev = Math.max(0, t - Math.max(0.025, dt));
+          v.streak(
+            { x: origin.x + dx * speed * prev, y: origin.y, z: origin.z + dz * speed * prev },
+            { x: px, y: origin.y, z: pz },
+            { color, width: msg.skill === 'fireball' ? 0.3 : 0.13, life: 0.14 }
+          );
+          v.glow(px, origin.y, pz, color, msg.skill === 'fireball' ? 1.5 : 0.8, 0.12);
+          // End-of-flight dissipation is cosmetic, never a claimed hit or damage event.
+          if (self.t >= duration) {
+            v.sparks(px, origin.y, pz, [color], 7, 1.6, 0.05, 0.22, 1);
+            return false;
+          }
+          return true;
+        },
+      });
+    }
   }
 
   removePlayer(id) {

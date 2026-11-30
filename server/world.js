@@ -271,6 +271,7 @@ export class World {
       else if (msg.type === 'attack') this.combatAction(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'monster_move') this.moveMonster(session, msg);
       else if (msg.type === 'monster_status') this.monsterStatus(session, msg);
+      else if (msg.type === 'skill_cast') this.relaySkillCast(session, msg);
       else if (msg.type === 'loot_roll_choice') this.lootChoice(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'pvp_queue') this.pvp.enqueue(session, String(msg.mode || '1v1'));
       else if (msg.type === 'pvp_confirm') this.pvp.confirm(session, msg.proposal_id, msg.accept === true);
@@ -577,6 +578,23 @@ export class World {
    * monster in the hunter's area, a stun of at most MAX_STUN_S and a slow of at most MAX_SLOW_S
    * that never takes the monster below a third of its speed.
    */
+  /** Cosmetic relay only. Monster damage and health remain authoritative. */
+  relaySkillCast(session, msg) {
+    const id = typeof msg.skill === 'string' ? msg.skill : '';
+    const skill = SKILLS[id];
+    if (!skill || skill.kind === 'passive' || !session.skillsLearned?.[id]) return;
+    const now = this.now();
+    if (!session.skillFxAt) session.skillFxAt = new Map();
+    if (now - (session.skillFxAt.get(id) || 0) < Math.max(300, (Number(skill.cd) || 1) * 600)) return;
+    session.skillFxAt.set(id, now);
+    for (const observer of this.players.values()) {
+      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
+      this._send(observer.ws, 'skill_cast', {
+        caster_id: session.id, skill: id, x: session.x, y: session.y, z: session.z, yaw: session.yaw,
+      });
+    }
+  }
+
   monsterStatus(session, msg) {
     if (session.gone || this.players.get(session.id) !== session || !session.userId || session.guest) return;
     const limiter = session.limiter;
@@ -947,6 +965,9 @@ export class World {
   sendSnapshot(session) {
     if (!session.interest) session.interest = new Map();
     session.interest.clear();
+    // A snapshot replaces the entire entity view; track its AOI membership for future crossings.
+    session.monsterInterest = new Set(this.nearbyMonsters(session).map((m) => m.id));
+    session.nodeInterest = new Set(this.nearbyNodes(session).map((n) => n.id));
     const players = [];
     for (const p of this.nearbyPlayers(session)) {
       const q = quantizedPlayer(p);
@@ -1056,6 +1077,7 @@ export class World {
     const dirtyPlayers = this.dirty.size;
     // Pose broadcasts stay inside the 96-unit AOI. Near hunters (aoiNear)
     // get ~15 Hz patches; the outer ring is about farHz (default 4 Hz).
+    // AOI membership can change when the observer moves even if the entity is idle.
     if (!dirtyPlayers && !hasEntityDelta && !farTick) return;
 
     const online = this.players.size;
@@ -1084,12 +1106,22 @@ export class World {
         upsert.push(patch);
       }
       const entityDelta = {};
-      if (hasEntityDelta) {
-        const mon = dirtyMonsters.filter((m) => inAoi(observer, m, this.aoi)).map(monsterView);
-        const nodes = dirtyNodes.filter((n) => inAoi(observer, n, this.aoi)).map(nodeView);
-        if (mon.length) entityDelta.monsters = { upsert: mon, remove: [] };
-        if (nodes.length) entityDelta.nodes = { upsert: nodes, remove: [] };
-      }
+      if (!observer.monsterInterest) observer.monsterInterest = new Set();
+      if (!observer.nodeInterest) observer.nodeInterest = new Set();
+      // Reconcile visibility independently of dirty state: stationary monsters must appear
+      // when a player enters range, and disappear when they leave it.
+      const visibleMonsters = this.monsters.filter((m) => inAoi(observer, m, this.aoi));
+      const visibleMonsterIds = new Set(visibleMonsters.map((m) => m.id));
+      const mon = visibleMonsters.filter((m) => !observer.monsterInterest.has(m.id) || this.dirtyMonsters.has(m.id)).map(monsterView);
+      const monRemove = [...observer.monsterInterest].filter((id) => !visibleMonsterIds.has(id));
+      observer.monsterInterest = visibleMonsterIds;
+      if (mon.length || monRemove.length) entityDelta.monsters = { upsert: mon, remove: monRemove };
+      const visibleNodes = this.nodes.filter((n) => inAoi(observer, n, this.aoi));
+      const visibleNodeIds = new Set(visibleNodes.map((n) => n.id));
+      const nodes = visibleNodes.filter((n) => !observer.nodeInterest.has(n.id) || this.dirtyNodes.has(n.id)).map(nodeView);
+      const nodeRemove = [...observer.nodeInterest].filter((id) => !visibleNodeIds.has(id));
+      observer.nodeInterest = visibleNodeIds;
+      if (nodes.length || nodeRemove.length) entityDelta.nodes = { upsert: nodes, remove: nodeRemove };
       if (!upsert.length && !remove.length && !entityDelta.monsters && !entityDelta.nodes) continue;
       const payload = {};
       if (upsert.length) payload.upsert = upsert;

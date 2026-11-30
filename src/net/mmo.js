@@ -653,6 +653,10 @@ export class MmoClient {
       if (pending) { this.pendingGather.delete(String(msg.request_id)); pending(msg); }
       return;
     }
+    if (msg.type === 'skill_cast') {
+      this.view?.playRemoteSkill?.(msg);
+      return;
+    }
     if (msg.type === 'combat_result') {
       this.view?.applyCombatResult?.(msg);
       return;
@@ -914,6 +918,13 @@ export class MmoClient {
   claimRiftChest() {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false) return false;
     this.ws.send(encode('rift_chest_claim'));
+    return true;
+  }
+
+  /** Send cosmetic active-skill event to nearby World 1 observers. */
+  sendSkillCast(skill) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false || typeof skill !== 'string') return false;
+    this.ws.send(encode('skill_cast', { skill }));
     return true;
   }
 
