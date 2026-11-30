@@ -947,6 +947,9 @@ export class World {
   sendSnapshot(session) {
     if (!session.interest) session.interest = new Map();
     session.interest.clear();
+    // A snapshot replaces the entire entity view; track its AOI membership for future crossings.
+    session.monsterInterest = new Set(this.nearbyMonsters(session).map((m) => m.id));
+    session.nodeInterest = new Set(this.nearbyNodes(session).map((n) => n.id));
     const players = [];
     for (const p of this.nearbyPlayers(session)) {
       const q = quantizedPlayer(p);
@@ -1056,6 +1059,7 @@ export class World {
     const dirtyPlayers = this.dirty.size;
     // Pose broadcasts stay inside the 96-unit AOI. Near hunters (aoiNear)
     // get ~15 Hz patches; the outer ring is about farHz (default 4 Hz).
+    // AOI membership can change when the observer moves even if the entity is idle.
     if (!dirtyPlayers && !hasEntityDelta && !farTick) return;
 
     const online = this.players.size;
@@ -1084,12 +1088,22 @@ export class World {
         upsert.push(patch);
       }
       const entityDelta = {};
-      if (hasEntityDelta) {
-        const mon = dirtyMonsters.filter((m) => inAoi(observer, m, this.aoi)).map(monsterView);
-        const nodes = dirtyNodes.filter((n) => inAoi(observer, n, this.aoi)).map(nodeView);
-        if (mon.length) entityDelta.monsters = { upsert: mon, remove: [] };
-        if (nodes.length) entityDelta.nodes = { upsert: nodes, remove: [] };
-      }
+      if (!observer.monsterInterest) observer.monsterInterest = new Set();
+      if (!observer.nodeInterest) observer.nodeInterest = new Set();
+      // Reconcile visibility independently of dirty state: stationary monsters must appear
+      // when a player enters range, and disappear when they leave it.
+      const visibleMonsters = this.monsters.filter((m) => inAoi(observer, m, this.aoi));
+      const visibleMonsterIds = new Set(visibleMonsters.map((m) => m.id));
+      const mon = visibleMonsters.filter((m) => !observer.monsterInterest.has(m.id) || this.dirtyMonsters.has(m.id)).map(monsterView);
+      const monRemove = [...observer.monsterInterest].filter((id) => !visibleMonsterIds.has(id));
+      observer.monsterInterest = visibleMonsterIds;
+      if (mon.length || monRemove.length) entityDelta.monsters = { upsert: mon, remove: monRemove };
+      const visibleNodes = this.nodes.filter((n) => inAoi(observer, n, this.aoi));
+      const visibleNodeIds = new Set(visibleNodes.map((n) => n.id));
+      const nodes = visibleNodes.filter((n) => !observer.nodeInterest.has(n.id) || this.dirtyNodes.has(n.id)).map(nodeView);
+      const nodeRemove = [...observer.nodeInterest].filter((id) => !visibleNodeIds.has(id));
+      observer.nodeInterest = visibleNodeIds;
+      if (nodes.length || nodeRemove.length) entityDelta.nodes = { upsert: nodes, remove: nodeRemove };
       if (!upsert.length && !remove.length && !entityDelta.monsters && !entityDelta.nodes) continue;
       const payload = {};
       if (upsert.length) payload.upsert = upsert;
