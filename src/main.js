@@ -1505,7 +1505,14 @@ class Game {
         // Drain any older in-flight autosave before capturing the final logout snapshot.
         // Otherwise flushCloud() can return the older request while the logout
         // callback waits for a newer queued save that has not started yet.
-        if (session.kind === 'email') await flushCloud();
+        if (session.kind === 'email') {
+          const drained = await Promise.race([
+            Promise.resolve(flushCloud()).then(() => true, () => false),
+            new Promise(resolve => { deadline = setTimeout(() => resolve(false), 15000); }),
+          ]);
+          clearTimeout(deadline);
+          if (!drained) throw new Error('Previous cloud save did not finish');
+        }
         this.captureHunter();
         this.progress.save(false);
         this.roster.touch(Date.now());
