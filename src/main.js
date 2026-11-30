@@ -620,6 +620,8 @@ class Game {
     }
     if (this.wallet.kind === 'guest') this.cloudState = 'off';
     document.body.classList.add('hunting');
+    // `selecting` hides the damage numbers and nameplates; it belongs to the character camp only.
+    if (!this.charSelect?.active) document.body.classList.remove('selecting');
     if (this.input.touch && (this.isLandscape() || isTablet())) {
       // Avoid requesting a native orientation lock during the first world entry.
       // Some Android in-app WebViews restart their renderer while changing orientation.

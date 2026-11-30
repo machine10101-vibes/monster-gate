@@ -48,3 +48,7 @@ test('one faulty monster, remote hunter or system cannot freeze the frame or bla
   const hudSrc = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
   assert.match(hudSrc, /if \(!mapSrc\) return;/);
 });
+
+test('starting a hunt never leaves the camp class that hides damage numbers', () => {
+  assert.match(mainSrc, /document\.body\.classList\.add\('hunting'\);[\s\S]{0,200}if \(!this\.charSelect\?\.active\) document\.body\.classList\.remove\('selecting'\);/);
+});
