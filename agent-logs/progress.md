@@ -414,3 +414,15 @@
 - Checks: same scenario now windup → attack → recover with the slime hop, 10 monster_hit frames (−2 each, 16 → 0 HP), 0 monster_move sent, 0 page errors. Build pass; npm test 640 pass / 0 fail; server tests 76 pass; server smoke pass; solo core loop passes at five spots.
 - Still open (needs approval): server damage ignores skill and passive bonuses.
 - Release: committed on the working branch; not merged or published.
+
+### 2026-11-30 — World 1 attacks and skills work exactly as in solo (user approved server-side skills)
+- Request: "all the attacks and skills should work the same exact on world 1 as they do for solo offline play."
+- Before: every World 1 hit (melee, skills, spells, projectiles, splash, chains, companion, poison/burn) reached the server as a bare `attack`; the server rolled a plain melee hit from weapon + strength only and refused anything faster than the melee cadence. Statuses existed only on screen (and never ticked down on server monsters).
+- Change:
+  - Client: `strikeMonster(…, kind)` sends the solo-computed damage, kind (melee/ranged/spell/dot) and crit; marks amplify as in solo; server monsters tick poison/burn (sent as `dot` hits) and marks/slows locally; stuns and slows are sent as `monster_status`.
+  - Server: `server/damageCheck.js` bounds client hits (known kind; named skill must exist and be learned per the saved roster; reach per kind; per-hit cap from the weapon, 9× base, skills floor 120, DoT 40, max 1500; rolling 4 s per-monster budget of 6 max hits); one melee swing hits each target once; hits make light monsters flinch out of a windup (solo parity); `monster_status` applies stun (≤ 2.5 s) and slow (≤ 6 s, ≥ ⅓ speed) which the server AI respects; combat frames use their own rate bucket (24/s, burst 40). Frames without damage keep the old server roll.
+- Risk accepted with the user's approval: a modified client can hit as hard as the caps allow (about a strong honest build); it cannot exceed the per-hit cap or the per-monster budget.
+- Tests: new `server/tests/client-hits.test.js` (10), `tests/world1-combat.test.js` (5).
+- Checks: build pass; npm test 655 pass / 0 fail; server tests 86 pass; persistence 41 pass; server smoke pass. Local World 1 browser (signed-in dev account): client sent melee 9, bolt 10, Fireball 8, burn/poison ticks 1,2,2,2,1,2 — the server applied exactly 9, 10, 8, 1,2,2,2,1,2; stun sent. Solo core loop passes at five spots; 0 page errors.
+- Not verified: production (sandbox cannot reach Render). Kill rewards need the production Supabase adapter (local memory adapter refuses grants, pre-existing).
+- Release: committed on the working branch; not merged or published.

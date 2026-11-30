@@ -228,6 +228,37 @@ export class Monster {
     } else if (kind === 'stun') {
       this.stun = Math.max(this.stun || 0, time);
     }
+    // A World 1 monster's movement and attacks run on the server, so it has to hear about these.
+    if ((kind === 'stun' || kind === 'slow') && this.serverAuthoritative && this.serverId) {
+      this.game?.mmo?.sendMonsterStatus?.(this.serverId, kind, time, kind === 'slow' ? this.slowMul : 0);
+    }
+  }
+
+  /**
+   * Status effects on a server-driven monster: timers run here as in solo, and each poison or
+   * burn tick is sent to the server as a damage-over-time hit instead of being taken off locally.
+   */
+  tickServerStatus(dt) {
+    if (this.dead) return;
+    const tick = (timeKey, dpsKey, accKey, carryKey, color) => {
+      if (!(this[timeKey] > 0)) return;
+      this[timeKey] = Math.max(0, this[timeKey] - dt);
+      this[accKey] = (this[accKey] || 0) + dt;
+      if (this[accKey] < 0.5) return;
+      this[accKey] -= 0.5;
+      this[carryKey] = (this[carryKey] || 0) + (this[dpsKey] || 0) * 0.5;
+      const whole = Math.floor(this[carryKey]);
+      if (whole >= 1) {
+        this[carryKey] -= whole;
+        this.game.strikeMonster(this, whole, 0, 0, 0, false, 'dot');
+      }
+      this.game.fx.burst(this.x, this.y + 0.8 + (this.hover || 0), this.z, color, 3, 1.4, 0.07, 0.35);
+    };
+    tick('poisonT', 'poisonDps', '_poisAcc', '_poisCarry', 0x7dff5a);
+    tick('burnT', 'burnDps', '_burnAcc', '_burnCarry', 0xff7a1a);
+    if (this.slowT > 0) this.slowT = Math.max(0, this.slowT - dt);
+    if (this.markT > 0) this.markT = Math.max(0, this.markT - dt);
+    this.stun = Math.max(0, (this.stun || 0) - dt);
   }
 
   tickStatus(dt) {
@@ -677,6 +708,8 @@ export class Monster {
         this.flash = Math.max(0, this.flash - dt);
         this.hitT = Math.max(0, this.hitT - dt);
         this.landT = Math.max(0, (this.landT || 0) - dt);
+        statusFx(g, this, dt);
+        this.tickServerStatus(dt);
         this.tickServerHop(dt);
         this.animate(dt, 99);
         return;

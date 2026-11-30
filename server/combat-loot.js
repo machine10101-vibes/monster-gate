@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
+import { checkClientHit, BUDGET_WINDOW_MS } from './damageCheck.js';
 
 const MAX_DAMAGE = 250;
 const ATTACK_RANGE = 6;
@@ -6,6 +7,8 @@ const ATTACK_COOLDOWN_MS = 450;
 const ROLL_TTL_MS = 20_000;
 const LOOT_MODES = new Set(['round_robin', 'need_greed']);
 const ISOLATED_AREAS = new Set(['cave', 'rift', 'colosseum']);
+/** Monsters that keep their attack through a hit (solo: Monster.takeHit heavy types). */
+const HEAVY = new Set(['budgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
 
 function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)); }
 function orderedMembers(party, players, zone) {
@@ -28,6 +31,8 @@ export function createCombatLoot({
   monsters, players, parties, persist, now = () => Date.now(),
   random = () => randomInt(1, 101), damageFor = (player) => player.serverDamage ?? 8,
   cooldownFor = () => ATTACK_COOLDOWN_MS,
+  // { weaponDmg, learned } for the client-damage check (server/damageCheck.js).
+  hitProfile = () => ({ weaponDmg: 8, learned: null }),
   dropsFor = (monster) => monster.drops || [],
   rangeFor = (player) => player.held === 'bow' || player.held?.includes('bow') ? 24 : ATTACK_RANGE,
   xpFor = (monster) => Math.max(1, Math.round((monster.level || 1) * 12)),
@@ -146,8 +151,62 @@ export function createCombatLoot({
     broadcast({ type: 'monster_state', id: monster.id, hp: 0, alive: false, respawn_at: monster.respawnAt });
   }
 
+  /** A hit staggers a light monster out of its windup, as Monster.takeHit does in solo play. */
+  function flinch(monster) {
+    if (monster.hp <= 0) return;
+    const t = now();
+    if (!HEAVY.has(monster.type)) {
+      monster.stunUntil = Math.max(monster.stunUntil || 0, t + 280);
+      if (monster.state === 'windup') monster.state = 'chase';
+    } else if (!['windup', 'attack'].includes(monster.state)) {
+      monster.stunUntil = Math.max(monster.stunUntil || 0, t + 100);
+    }
+  }
+
+  /**
+   * A hit the hunter's client worked out exactly as in solo play, accepted inside the bounds in
+   * server/damageCheck.js. One melee swing (attack id) still lands on each target only once.
+   */
+  async function applyClientHit(player, monster, hit, attackId) {
+    const time = now();
+    const kind = String(hit.kind || 'melee');
+    const id = Number.isSafeInteger(attackId) && attackId > 0 ? attackId : null;
+    if (kind === 'melee' && id !== null) {
+      const last = cooldowns.get(player.id);
+      if (last?.id === id && time - last.time <= 600) {
+        if (last.targets.has(monster.id)) throw new Error('Attack already resolved.');
+        last.targets.add(monster.id);
+      } else cooldowns.set(player.id, { id, time, combo: 0, weapon: player.weapon, targets: new Set([monster.id]) });
+    }
+    if (!(monster.recentHits instanceof Map)) monster.recentHits = new Map();
+    const recent = (monster.recentHits.get(player.id) || []).filter((h) => time - h.t < BUDGET_WINDOW_MS);
+    const profile = hitProfile(player) || {};
+    const verdict = checkClientHit({
+      kind, skill: hit.skill ?? null, damage: hit.damage, weaponDmg: profile.weaponDmg,
+      learned: profile.learned || null, dist: distance(player, monster), recent, now: time,
+    });
+    if (!verdict.ok) throw new Error(verdict.reason);
+    recent.push({ t: time, dmg: verdict.damage });
+    monster.recentHits.set(player.id, recent);
+    return landHit(player, monster, verdict.damage, !!hit.crit, true);
+  }
+
+  async function landHit(player, monster, damage, crit, critKnown) {
+    if (!(monster.damageByPlayer instanceof Map)) monster.damageByPlayer = new Map();
+    const dealt = Math.min(monster.hp, damage);
+    monster.damageByPlayer.set(player.id, (monster.damageByPlayer.get(player.id) || 0) + dealt);
+    monster.hp = Math.max(0, monster.hp - damage);
+    monster.hitSeq = (monster.hitSeq || 0) + 1;
+    monster.lastAttacker = player.id;
+    flinch(monster);
+    broadcast({ type: 'monster_state', id: monster.id, hp: monster.hp, alive: monster.hp > 0,
+      damage: dealt, crit, hit_id: monster.hitSeq, attacker_id: player.id });
+    if (monster.hp === 0) await kill(monster, player);
+    return { monster_id: monster.id, damage: dealt, hp: monster.hp, killed: monster.hp === 0, hit_id: monster.hitSeq, ...(critKnown ? { crit } : {}) };
+  }
+
   return {
-    async attack(player, monsterId, rawCombo = 0, attackId = null) {
+    async attack(player, monsterId, rawCombo = 0, attackId = null, hit = null) {
       const livePlayer = player?.id ? players.get(player.id) : null;
       if (!livePlayer?.userId || livePlayer !== player) throw new Error('Authenticated hunter required.');
       player = livePlayer;
@@ -162,6 +221,7 @@ export function createCombatLoot({
       if ((playerIsolated || monsterIsolated) && monster.zone !== player.zone) {
         throw new Error('Monster is in another area.');
       }
+      if (hit && hit.damage != null) return applyClientHit(player, monster, hit, attackId);
       if (distance(player, monster) > (Number(rangeFor(player)) || ATTACK_RANGE)) {
         throw new Error('Monster is out of range.');
       }
@@ -184,16 +244,7 @@ export function createCombatLoot({
       const roll = damageFor(player, combo);
       const damage = Math.max(1, Math.min(MAX_DAMAGE, Math.floor(Number(roll?.damage ?? roll) || 1)));
       const crit = !!roll?.crit;
-      if (!(monster.damageByPlayer instanceof Map)) monster.damageByPlayer = new Map();
-      const dealt = Math.min(monster.hp, damage);
-      monster.damageByPlayer.set(player.id, (monster.damageByPlayer.get(player.id) || 0) + dealt);
-      monster.hp = Math.max(0, monster.hp - damage);
-      monster.hitSeq = (monster.hitSeq || 0) + 1;
-      monster.lastAttacker = player.id;
-      broadcast({ type: 'monster_state', id: monster.id, hp: monster.hp, alive: monster.hp > 0,
-        damage: dealt, crit, hit_id: monster.hitSeq, attacker_id: player.id });
-      if (monster.hp === 0) await kill(monster, player);
-      return { monster_id: monster.id, damage: dealt, hp: monster.hp, killed: monster.hp === 0, hit_id: monster.hitSeq, ...(typeof roll === 'object' ? { crit } : {}) };
+      return landHit(player, monster, damage, crit, typeof roll === 'object');
     },
 
     async choose(player, rollId, choice) {

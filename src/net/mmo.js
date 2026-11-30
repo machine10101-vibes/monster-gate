@@ -917,11 +917,21 @@ export class MmoClient {
     return true;
   }
 
-  attackMonster(monsterId, combo = 0) {
+  attackMonster(monsterId, combo = 0, hit = null) {
     if (!this.ws || this.ws.readyState !== 1 || !monsterId) return false;
     this.view?.emitMove?.();
-    const attack_id = this.game?.player?.attackItem?.kind === 'melee' ? this.game.player.attackId : undefined;
-    this.ws.send(encode('attack', { monster_id: String(monsterId), combo, attack_id }));
+    const melee = !hit || hit.kind === 'melee';
+    const attack_id = melee && this.game?.player?.attackItem?.kind === 'melee' ? this.game.player.attackId : undefined;
+    const extra = hit ? { damage: hit.damage, kind: hit.kind, crit: hit.crit === true } : {};
+    this.ws.send(encode('attack', { monster_id: String(monsterId), combo, attack_id, ...extra }));
+    return true;
+  }
+
+  /** Tell the server a shared monster was stunned or slowed (server/world.js bounds it). */
+  sendMonsterStatus(monsterId, kind, time, power = 0) {
+    if (!this.ws || this.ws.readyState !== 1 || this.you?.guest !== false || !monsterId) return false;
+    if (kind !== 'stun' && kind !== 'slow') return false;
+    this.ws.send(encode('monster_status', { monster_id: String(monsterId), kind, time: Number(time) || 0, power: Number(power) || 0 }));
     return true;
   }
 

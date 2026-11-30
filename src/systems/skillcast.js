@@ -360,7 +360,7 @@ function coneHit(game, reach, dotMin, dmg, knock, fn, kind = 'melee') {
     if (dist > reach + (mon.radius || 0.5)) return;
     const dot = (dx * f.x + dz * f.z) / (dist || 1);
     if (dist > 0.45 && dot < dotMin) return;
-    game.strikeMonster(mon, dealt, f.x, f.z, knock, false);
+    game.strikeMonster(mon, dealt, f.x, f.z, knock, false, kind === 'spell' ? 'spell' : kind === 'ranged' ? 'ranged' : 'melee');
     if (fn) fn(mon);
     n++;
   });
@@ -375,7 +375,7 @@ function radiusHit(game, x, z, radius, dmg, knock, fn, kind = 'melee') {
     const dz = mon.z - z;
     const dist = Math.hypot(dx, dz);
     if (dist > radius + (mon.radius || 0.4) * 0.4) return;
-    if (dealt > 0) game.strikeMonster(mon, dealt, dx / (dist || 1), dz / (dist || 1), knock, false);
+    if (dealt > 0) game.strikeMonster(mon, dealt, dx / (dist || 1), dz / (dist || 1), knock, false, kind === 'spell' ? 'spell' : kind === 'ranged' ? 'ranged' : 'melee');
     if (fn) fn(mon);
     n++;
   });
@@ -734,7 +734,7 @@ function chainLightning(game) {
     if (!cur || cur.dead) break;
     seen.add(cur);
     lightningArc(game, { x, y, z }, { x: cur.x, y: cur.y + 0.9 + (cur.hover || 0), z: cur.z });
-    game.strikeMonster(cur, scaleDmg(game, dmg + bonus, 'spell'), 0.2, 1, 3, false);
+    game.strikeMonster(cur, scaleDmg(game, dmg + bonus, 'spell'), 0.2, 1, 3, false, 'spell');
     if (!cur.dead && mods.burn) applyBurn(game, cur, 4);
     x = cur.x;
     y = cur.y + 1;
@@ -1125,7 +1125,7 @@ function explode(game, proj) {
     const dz = mon.z - m.z;
     const dist = Math.hypot(dx, dz);
     if (dist > r + (mon.radius || 0.4) * 0.3) return;
-    game.strikeMonster(mon, scaleDmg(game, proj.splash || 8, 'spell'), dx / (dist || 1), dz / (dist || 1), 5, false);
+    game.strikeMonster(mon, scaleDmg(game, proj.splash || 8, 'spell'), dx / (dist || 1), dz / (dist || 1), 5, false, 'spell');
     if (!mon.dead && (proj.skill === 'fireball' || proj.skill === 'meteor')) applyBurn(game, mon, 4);
   });
 }
@@ -1134,7 +1134,7 @@ function jumpLightning(game, from, dmg) {
   const next = nearest(game, from.x, from.z, 5, new Set([from]));
   if (!next) return;
   lightningArc(game, { x: from.x, y: from.y + 1, z: from.z }, { x: next.x, y: next.y + 1, z: next.z });
-  game.strikeMonster(next, dmg, 0.2, 1, 2, false);
+  game.strikeMonster(next, dmg, 0.2, 1, 2, false, 'spell');
   const mods = skillMods(game);
   if (!next.dead && mods.burn) applyBurn(game, next, 4);
 }
@@ -1399,7 +1399,7 @@ function tickWolf(game, w, dt) {
     const hx = prey.x - w.x;
     const hz = prey.z - w.z;
     const hd = Math.hypot(hx, hz) || 1;
-    game.strikeMonster(prey, dmg, hx / hd, hz / hd, 2, false);
+    game.strikeMonster(prey, dmg, hx / hd, hz / hd, 2, false, 'spell');
     game.fx.burst(prey.x, prey.y + 0.6, prey.z, [0xfff2c0, 0xc9967a], 4, 2, 0.06, 0.25);
     if (mods.wolfHeal > 0 && !p.dead) {
       const before = p.hp;
