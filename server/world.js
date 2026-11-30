@@ -271,6 +271,7 @@ export class World {
       else if (msg.type === 'attack') this.combatAction(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'monster_move') this.moveMonster(session, msg);
       else if (msg.type === 'monster_status') this.monsterStatus(session, msg);
+      else if (msg.type === 'skill_cast') this.relaySkillCast(session, msg);
       else if (msg.type === 'loot_roll_choice') this.lootChoice(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'pvp_queue') this.pvp.enqueue(session, String(msg.mode || '1v1'));
       else if (msg.type === 'pvp_confirm') this.pvp.confirm(session, msg.proposal_id, msg.accept === true);
@@ -577,6 +578,23 @@ export class World {
    * monster in the hunter's area, a stun of at most MAX_STUN_S and a slow of at most MAX_SLOW_S
    * that never takes the monster below a third of its speed.
    */
+  /** Cosmetic relay only. Monster damage and health remain authoritative. */
+  relaySkillCast(session, msg) {
+    const id = typeof msg.skill === 'string' ? msg.skill : '';
+    const skill = SKILLS[id];
+    if (!skill || skill.kind === 'passive' || !session.skillsLearned?.[id]) return;
+    const now = this.now();
+    if (!session.skillFxAt) session.skillFxAt = new Map();
+    if (now - (session.skillFxAt.get(id) || 0) < Math.max(300, (Number(skill.cd) || 1) * 600)) return;
+    session.skillFxAt.set(id, now);
+    for (const observer of this.players.values()) {
+      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
+      this._send(observer.ws, 'skill_cast', {
+        caster_id: session.id, skill: id, x: session.x, y: session.y, z: session.z, yaw: session.yaw,
+      });
+    }
+  }
+
   monsterStatus(session, msg) {
     if (session.gone || this.players.get(session.id) !== session || !session.userId || session.guest) return;
     const limiter = session.limiter;
