@@ -634,6 +634,25 @@ export class WorldView {
     this.paintHud();
   }
 
+  /** Render an incoming skill cast without changing combat or monster health. */
+  playRemoteSkill(msg) {
+    const id = String(msg?.caster_id || '');
+    const row = this.actors.get(id);
+    const v = this.game?.vfx;
+    if (!row || !v || typeof msg?.skill !== 'string') return;
+    const p = row.remote;
+    const x = Number.isFinite(p?.x) ? p.x : Number(msg.x);
+    const y = Number.isFinite(p?.y) ? p.y : Number(msg.y);
+    const z = Number.isFinite(p?.z) ? p.z : Number(msg.z);
+    if (![x, y, z].every(Number.isFinite)) return;
+    const color = msg.skill === 'fireball' || msg.skill === 'meteor' || msg.skill === 'flamewave' ? 0xff8a1e
+      : msg.skill.includes('frost') || msg.skill.includes('ice') ? 0x65cfff
+      : msg.skill.includes('lightning') || msg.skill === 'spark' ? 0xb4aaff : 0xffd67a;
+    v.glow(x, y + 1.3, z, color, 2.3, 0.4, { grow: 0.6 });
+    v.ring(x, y + 1.3, z, { axis: 'cam', color, r0: 0.15, r1: 1.0, life: 0.35, thick: 0.15 });
+    v.sparks(x, y + 1.3, z, [0xffffff, color], 12, 3, 0.07, 0.45, 2);
+  }
+
   removePlayer(id) {
     this.drop(String(id || ''));
     this.paintHud();
