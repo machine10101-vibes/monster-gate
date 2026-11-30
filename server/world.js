@@ -625,8 +625,12 @@ export class World {
   relaySkillCast(session, msg) {
     const id = typeof msg.skill === 'string' ? msg.skill : '';
     const skill = SKILLS[id];
-    if (!skill || skill.kind === 'passive' || !session.skillsLearned?.[id]) return;
+    // Cosmetic only, so a skill learned since the last account save still shows to others;
+    // damage keeps its learned check. Any cast is limited to one relay per 250 ms.
+    if (!skill || skill.kind === 'passive') return;
     const now = this.now();
+    if (now - (session.skillFxAnyAt ?? -Infinity) < 250) return;
+    session.skillFxAnyAt = now;
     if (!session.skillFxAt) session.skillFxAt = new Map();
     if (now - (session.skillFxAt.get(id) || 0) < Math.max(300, (Number(skill.cd) || 1) * 600)) return;
     session.skillFxAt.set(id, now);
