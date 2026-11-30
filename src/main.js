@@ -1502,6 +1502,10 @@ class Game {
       let confirmed = false;
       let deadline;
       try {
+        // Drain any older in-flight autosave before capturing the final logout snapshot.
+        // Otherwise flushCloud() can return the older request while the logout
+        // callback waits for a newer queued save that has not started yet.
+        if (session.kind === 'email') await flushCloud();
         this.captureHunter();
         this.progress.save(false);
         this.roster.touch(Date.now());
