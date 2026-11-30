@@ -659,8 +659,29 @@ export class WorldView {
       const dx = Math.sin(yaw), dz = Math.cos(yaw);
       const origin = { x, y: y + 1.3, z };
       const tip = { x: x + dx * 2.5, y: y + 1.3, z: z + dz * 2.5 };
-      v.streak(origin, tip, { color, width: 0.13, life: 0.3 });
-      v.flash(tip.x, tip.y, tip.z, color, 1.8, 0.18);
+      // Cosmetic remote projectile: never applies damage or modifies world entities.
+      const speed = msg.skill === 'fireball' ? 14 : 18;
+      const duration = 0.7;
+      v.add({
+        update(dt, self) {
+          const t = Math.min(duration, self.t);
+          const px = origin.x + dx * speed * t;
+          const pz = origin.z + dz * speed * t;
+          const prev = Math.max(0, t - Math.max(0.025, dt));
+          v.streak(
+            { x: origin.x + dx * speed * prev, y: origin.y, z: origin.z + dz * speed * prev },
+            { x: px, y: origin.y, z: pz },
+            { color, width: msg.skill === 'fireball' ? 0.3 : 0.13, life: 0.14 }
+          );
+          v.glow(px, origin.y, pz, color, msg.skill === 'fireball' ? 1.5 : 0.8, 0.12);
+          if (self.t >= duration) {
+            v.flash(px, origin.y, pz, color, 2.2, 0.2);
+            v.sparks(px, origin.y, pz, [0xffffff, color], 12, 3, 0.07, 0.4, 1);
+            return false;
+          }
+          return true;
+        },
+      });
     }
   }
 
