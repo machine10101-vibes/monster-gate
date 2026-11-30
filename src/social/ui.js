@@ -37,6 +37,17 @@ export function mountFriends(body, game) {
   if (game) game.socialTeamTab = false;
 
   const paint = () => {
+    // The MMO socket may already be authenticated while the social adapter is
+    // waiting for its welcome event. Reconcile the actual live client before
+    // showing a misleading Join World 1 prompt.
+    const liveClient = game?.mmo;
+    if (liveClient?.ws?.readyState === 1 && liveClient.you && social?.backend?.kind === 'mmo') {
+      social.backend.probe?.();
+      if (!social.backend.online) {
+        social.backend.applyYou?.(liveClient.you);
+        social.apply?.(social.backend.snapshot(), { type: 'live-session-recovered' });
+      }
+    }
     const snap = social?.snapshot?.() || { mode: 'offline', friends: [], pendingIn: [], pendingOut: [], party: null };
     root.innerHTML = '';
     if (!social || snap.mode === 'offline' || !snap.online) {
