@@ -406,3 +406,11 @@
 - Checks: build pass; npm test 639 pass / 0 fail; server tests 76 pass; server smoke pass. Local World 1 browser: slime states windup→attack with a 1.1-unit hop; boar windup→charge→recover; 0 page errors. Solo core loop (walk, attack, roll) passes at five spots.
 - Not verified: production World 1 (sandbox cannot reach Render or monstergate.online).
 - Release: committed on the working branch; not merged or published.
+
+### 2026-11-30 — World 1: monsters attack again (controller freeze)
+- User clarified: hits land and monsters die, damage seems wrong, monsters move but never attack and no attack animation.
+- Reproduced (local World 1, signed-in dev account, browser): when the hunter's own browser controlled a monster (as the server assigns to a hunter near a monster at snapshot), the client snapped the monster back to the server position every frame, so it crept (2.2 units in 15 s) and never reached the hunter; its monster_move frames kept the server from running its attacks; and a browser-controlled monster has no way to damage a hunter (HP is server-owned). 15 s: only 'chase', 0 damage.
+- Change: shared World 1 monsters are always server-driven on the client (`serverController = false`; no per-frame snap; no monster_move sent); they stand on the client's ground height.
+- Checks: same scenario now windup → attack → recover with the slime hop, 10 monster_hit frames (−2 each, 16 → 0 HP), 0 monster_move sent, 0 page errors. Build pass; npm test 640 pass / 0 fail; server tests 76 pass; server smoke pass; solo core loop passes at five spots.
+- Still open (needs approval): server damage ignores skill and passive bonuses.
+- Release: committed on the working branch; not merged or published.

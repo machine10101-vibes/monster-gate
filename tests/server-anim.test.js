@@ -53,3 +53,10 @@ test('a server state change restarts the animation timer, and far damage numbers
   assert.doesNotMatch(monSrc, /!this\.serverController && (typeof state\.state === 'string'|state\.state)\) this\.state = state\.state/);
   assert.match(monSrc, /Math\.hypot\(hx - hp0\.x, hz - hp0\.z\) <= DAMAGE_TEXT_RANGE\) g\.hud\.floatText/);
 });
+
+test('World 1 monsters are always driven by the server, never by a browser', () => {
+  assert.match(monSrc, /applyServerState\(state\) \{[\s\S]{0,400}this\.serverController = false;/);
+  assert.doesNotMatch(monSrc, /this\.serverController = state\.controller_id === /);
+  assert.doesNotMatch(monSrc, /if \(this\.serverController\) \{\s*this\.x = state\.x;/, 'no per-frame snap that freezes a locally controlled monster');
+  assert.match(monSrc, /const ground = g\.world\?\.heightAt\?\.\(this\.x, this\.z\);/, 'server-driven monsters stand on the ground');
+});

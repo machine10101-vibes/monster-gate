@@ -366,7 +366,10 @@ export class Monster {
   applyServerState(state) {
     if (!state || !Number.isFinite(Number(state.hp))) return;
     this.serverAuthoritative = true;
-    if (Object.hasOwn(state, 'controller_id')) this.serverController = state.controller_id === this.game?.mmo?.you?.id;
+    // The server runs every shared monster's chase, windup and strike, and only it can damage a
+    // hunter. A browser that took control moved the monster locally but could never hurt anyone,
+    // and its moves kept the server from attacking, so the monster crept after the hunter forever.
+    this.serverController = false;
     const previousHp = this.hp;
     const maxHp = Number(state.maxHp ?? state.max_hp);
     if (Number.isFinite(maxHp) && maxHp > 0) this.maxHp = maxHp;
@@ -377,7 +380,7 @@ export class Monster {
       }
       this.serverTarget = target;
     }
-    if (!this.serverController && typeof state.state === 'string') this.applyServerAnimState(state.state);
+    if (typeof state.state === 'string') this.applyServerAnimState(state.state);
     this.hp = Math.max(0, Math.min(this.maxHp, Number(state.hp)));
     const freshHit = state.hit_id != null && state.hit_id !== this.lastServerHitId;
     if (freshHit) this.lastServerHitId = state.hit_id;
@@ -655,22 +658,21 @@ export class Monster {
     if (this.serverAuthoritative) {
       const state = g.mmo?.entities?.monsters?.find((entry) => entry.id === this.serverId);
       if (state) {
-        if (this.serverController) {
-          this.x = state.x; this.y = state.y; this.z = state.z;
-          this.yaw = state.yaw ?? this.yaw;
-        } else if (this.serverTarget) {
+        if (this.serverTarget) {
           const blend = 1 - Math.exp(-dt * 10);
           this.x += (this.serverTarget.x - this.x) * blend;
-          this.y += (this.serverTarget.y - this.y) * blend;
           this.z += (this.serverTarget.z - this.z) * blend;
+          // The server keeps one spawn height; stand on the ground the monster is actually over.
+          const ground = g.world?.heightAt?.(this.x, this.z);
+          this.y = Number.isFinite(ground) ? ground : this.y + (this.serverTarget.y - this.y) * blend;
           this.yaw += Math.atan2(Math.sin(this.serverTarget.yaw - this.yaw), Math.cos(this.serverTarget.yaw - this.yaw)) * blend;
         }
-        if (!this.serverController && state.state) this.applyServerAnimState(state.state);
+        if (state.state) this.applyServerAnimState(state.state);
         this.hp = state.hp;
         this.obj.position.set(this.x, this.y, this.z);
         this.obj.rotation.y = this.yaw;
       }
-      if (this.serverController === false) {
+      {
         this.t += dt;
         this.flash = Math.max(0, this.flash - dt);
         this.hitT = Math.max(0, this.hitT - dt);
