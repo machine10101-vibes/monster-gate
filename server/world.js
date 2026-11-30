@@ -176,6 +176,18 @@ export class World {
     this.saveTimer = null;
   }
 
+  /** Drop every hunter and flush their final saves before the queue closes. */
+  async close() {
+    this.stop();
+    const saves = [];
+    for (const p of [...this.players.values()]) {
+      const saved = this.drop(p, true);
+      if (saved && typeof saved.then === 'function') saves.push(saved);
+    }
+    if (saves.length) await Promise.all(saves);
+    await this.idle();
+  }
+
   get size() {
     return this.players.size;
   }
@@ -887,7 +899,7 @@ export class World {
       await this.persist.saveCharacter(session.userId, {
         goods: { [reward.id]: reward.amount },
         xp: { [reward.skill]: reward.xp },
-      }, { immediate: true });
+      }, { immediate: true, increment: true });
       node.ready = false;
       node.respawnAt = this.now() + (node.respawn || 12) * 1000;
       this.dirtyNodes.add(node.id);
@@ -1231,9 +1243,7 @@ export async function createWorldServer(options = {}) {
   await listen(server, Number.isFinite(port) ? port : 8080);
   world.start();
   const close = async () => {
-    world.stop();
-    for (const p of [...world.players.values()]) world.drop(p, true);
-    await world.idle();
+    await world.close();
     await new Promise((resolve) => wss.close(resolve));
     await new Promise((resolve) => server.close(resolve));
     await persist.close?.();

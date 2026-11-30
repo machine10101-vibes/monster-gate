@@ -5,8 +5,8 @@ import { xpForLevel } from '../../../src/data/gathering.js';
 import { createMemoryAdapter } from '../adapters/memory.js';
 import { createNoopAdapter } from '../adapters/noop.js';
 import { createPersistence } from '../api.js';
-import { NAME_TAKEN_MESSAGE, PersistErrorCodes, PersistenceError } from '../errors.js';
-import { MAX_GOLD, MAX_HP, MAX_KILLS, MAX_STACK, WORLD_BOUNDS } from '../schema.js';
+import { NAME_TAKEN_MESSAGE, PersistErrorCodes, PersistenceError, conflict, notFound } from '../errors.js';
+import { MAX_GOLD, MAX_HP, MAX_KILLS, MAX_STACK, WORLD_BOUNDS, blankState, sanitizeState } from '../schema.js';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const USER_B = '22222222-2222-4222-8222-222222222222';
@@ -256,5 +256,111 @@ test('noop adapter never stores a row', async () => {
   const created = await db.createCharacter(USER, 'Guestlike');
   assert.equal(created.name, 'Guestlike');
   assert.equal(await db.loadCharacter(USER), null);
+  await db.close();
+});
+
+function mockSupabaseAdapter() {
+  const rows = new Map();
+  return {
+    kind: 'supabase',
+    async load(userId) {
+      const row = rows.get(userId);
+      return row ? { ...row, state: structuredClone(row.state) } : null;
+    },
+    async create(userId, name, extra = {}) {
+      const state = sanitizeState({ ...blankState(name, extra.look), ...extra.state, name });
+      const row = { userId, name, version: 1, state, gold: state.gold || 0 };
+      rows.set(userId, row);
+      return { ...row, state: structuredClone(state) };
+    },
+    async save(userId, state, { expectedVersion } = {}) {
+      const current = rows.get(userId);
+      if (!current) throw notFound(userId);
+      if (expectedVersion != null && current.version !== expectedVersion) throw conflict(current);
+      const nextState = sanitizeState({ ...current.state, ...state, name: state.name || current.name });
+      const row = { ...current, version: current.version + 1, state: nextState, gold: nextState.gold };
+      rows.set(userId, row);
+      return { ...row, state: structuredClone(nextState) };
+    },
+  };
+}
+
+async function assertGatherIncrement(adapter) {
+  const db = createPersistence({
+    adapter,
+    debounceMs: 20,
+    intervalMs: 0,
+    autoStart: false,
+    onError: () => {},
+  });
+  await db.createCharacter(USER, 'Arden', {
+    state: { goods: { copper_ore: 40, birch_logs: 2 }, xp: { mining: 5000, woodcutting: 10 } },
+  });
+  await db.saveCharacter(USER, {
+    goods: { copper_ore: 1 },
+    xp: { mining: 17.5 },
+  }, { immediate: true, increment: true });
+  const row = await db.loadCharacter(USER);
+  assert.equal(row.state.goods.copper_ore, 41);
+  assert.equal(row.state.goods.birch_logs, 2);
+  assert.equal(row.state.xp.mining, 5017.5);
+  assert.equal(row.state.xp.woodcutting, 10);
+  await db.close();
+}
+
+test('gather increment adds copper_ore and mining XP (memory adapter)', async () => {
+  await assertGatherIncrement(createMemoryAdapter());
+});
+
+test('gather increment adds copper_ore and mining XP (supabase adapter mock)', async () => {
+  await assertGatherIncrement(mockSupabaseAdapter());
+});
+
+test('saveCharacter without increment still replaces goods keys', async () => {
+  const { db } = persist();
+  await db.createCharacter(USER, 'Arden', { state: { goods: { copper_ore: 40 } } });
+  await db.saveCharacter(USER, { goods: { copper_ore: 1 } }, { immediate: true });
+  const row = await db.loadCharacter(USER);
+  assert.equal(row.state.goods.copper_ore, 1);
+  await db.close();
+});
+
+test('coalesced gather increments add together before the write', async () => {
+  const { db } = persist();
+  await db.createCharacter(USER, 'Arden', {
+    state: { goods: { copper_ore: 40 }, xp: { mining: 5000 } },
+  });
+  await db.saveCharacter(USER, { goods: { copper_ore: 1 }, xp: { mining: 17.5 } }, { increment: true });
+  await db.saveCharacter(USER, { goods: { copper_ore: 1 }, xp: { mining: 17.5 } }, { increment: true, immediate: true });
+  const row = await db.loadCharacter(USER);
+  assert.equal(row.state.goods.copper_ore, 42);
+  assert.equal(row.state.xp.mining, 5035);
+  await db.close();
+});
+
+test('shutdown beforeClose enqueues final hunter saves before the queue closes', async () => {
+  const adapter = createMemoryAdapter();
+  let db;
+  db = createPersistence({
+    adapter,
+    debounceMs: 20,
+    intervalMs: 0,
+    autoStart: false,
+    onError: () => {},
+    beforeClose: async () => {
+      await db.saveCharacter(USER, { gold: 21, hunter: { x: 88 } }, { immediate: true });
+    },
+  });
+  await db.createCharacter(USER, 'Faye');
+  const fakeProc = new EventEmitter();
+  const stop = db.installShutdownHandlers(fakeProc);
+  await stop();
+  const row = await db.loadCharacter(USER);
+  assert.equal(row.gold, 21);
+  assert.equal(row.state.hunter.x, 88);
+  await assert.rejects(
+    () => db.saveCharacter(USER, { gold: 99 }, { immediate: true }),
+    (err) => /Persistence queue is shut down/.test(err.message),
+  );
   await db.close();
 });
