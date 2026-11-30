@@ -328,6 +328,11 @@ export class Gathering {
     const g = this.game;
     const rock = ROCKS[s.node.type];
     const n = s.node;
+    const online = g.mmo?.marketReady;
+    if (online) {
+      this.gatherOnline(s);
+      return;
+    }
     if (!n.ready) {
       this.cancel();
       return;
@@ -351,6 +356,24 @@ export class Gathering {
       return;
     }
     this.mined(s, rock, n);
+  }
+
+  gatherOnline(s, catchId = null) {
+    const g = this.game;
+    const n = s.node;
+    const nodeId = n.serverId || (g.mmo.entities?.nodes || []).find((entry) =>
+      entry.type === n.type && Math.hypot(entry.x - n.x, entry.z - n.z) < 1.5)?.id;
+    if (!nodeId || s.serverPending || (s.serverRetryAt || 0) > Date.now()) return;
+    s.serverPending = true;
+    if (!g.mmo.gatherNode(nodeId, (result) => {
+      s.serverPending = false;
+      if (result?.ok) this.cancel();
+      else {
+        g.hud.toast(result?.message || 'That resource is unavailable in World 1.', 1600);
+        s.serverRetryAt = Date.now() + 1500;
+        if (!n.ready) this.cancel();
+      }
+    }, catchId)) s.serverPending = false;
   }
 
   bagGood(id, n, x, y, z) {
@@ -403,6 +426,11 @@ export class Gathering {
     const g = this.game;
     const tree = s.tree;
     const n = s.node;
+    if (g.mmo?.marketReady) {
+      if (!n.ready) { this.cancel(); return; }
+      if (Math.random() <= chopChance(tree, lvl)) this.gatherOnline(s);
+      return;
+    }
     if (!n.ready) {
       this.cancel();
       return;
@@ -905,6 +933,11 @@ export class Gathering {
 
   caught(s, sp, tx, tz) {
     const g = this.game;
+    if (g.mmo?.marketReady) {
+      if (!sp.ready) { this.cancel(); return; }
+      this.gatherOnline(s, s.fish?.id);
+      return;
+    }
     const P = g.player.pos;
     const fish = s.fish;
     const added = this.bagGood(fish.id, 1, tx, sp.y + 0.3, tz);

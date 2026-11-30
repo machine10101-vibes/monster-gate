@@ -230,3 +230,90 @@
 - Road audit flagged 123 Silverrun Crossing road cells as cut off: the flood did not walk the timber bridge (a model, not terrain). Test now treats the bridge deck as walkable, as the game does.
 - Founder statues read as messy columns in review: replaced with clean memorial spires. Detail props landed in the village plaza: the elven village and overlook are now enrich clearings.
 - Hunter map still showed square seams: ocean tiles faded to parchment next to land, and built tiles painted all water one pale blue. Ocean tiles now run solid to the land and map water is coloured by depth (deep at the ocean edge), so only the real coastline shows.
+
+### 2026-11-29 — Duplicate World 1 re-entry audit
+- Task: stop Friends/account actions from rejoining an already active World 1 session.
+- Evidence: `joinWorld1()` had no started-online guard and fell through to `enterOnlineWorld()`, which navigates with `join=1`; this reloads the page and starts the join flow again.
+- Correction: guard only `this.started && isWorldOnline(search)` after `shouldFreshMmoClient()`, so an auth-rejected client can still be intentionally remounted.
+- Outcome: automated verification passed; production release pending.
+### 2026-11-29 — World 1 shared state audit
+- Root causes: `MmoClient.syncAuthoritativeMonsters()` filtered entities to `zone === 'rift'`; `Monster.update()` cleared authority for every non-Rift monster; `strikeMonster()` applied local damage unless the monster was in a server-owned Rift. That made each World 1 client fight its own overworld copy. The server combat engine and broadcasts were already shared.
+- Fix: bind all online entities to server ids, apply all `monster_state` frames, and send all authenticated online attacks to `combatLoot`. Sticky panel close was added for scrollable cards.
+
+
+### 2026-11-29T07:13Z — Direct World 1 health URL lookup unavailable
+- Task: verify the released World 1 service directly.
+- Attempt: opened https://monster-gate-world-1.onrender.com/healthz through the web lookup tool.
+- Exact error: “URL https://monster-gate-world-1.onrender.com/healthz is not accessible via this tool.”
+- Root cause: the web lookup surface cannot access this service endpoint.
+- Retry strategy: use Render deploy state/events and the repository’s World 1 production verification workflow instead.
+- Outcome: GitHub World 1 production verification passed; Render reports deploy dep-dc5t1it6e07s73c1cqpg on commit 44b9bc7827124b43559501d628b0642e9613b669 as live, with successful deploy_ended event.
+
+### 2026-11-29 — World 1 shared gathering regression test (iteration 1)
+- Task: make wood and fishing rewards authoritative and shared.
+- Attempt: added a two-client gather test after implementing server-owned wood and fish nodes.
+- Exact error: `wood and fish gathering stays server-owned for two nearby players` failed; assertion read `state.goods.birch_log` as undefined.
+- Root cause: the catalog item is `birch_logs` (plural); the test used the wrong item key.
+- Retry strategy: assert the catalog key without changing implementation or weakening the shared-node assertions.
+- Outcome: focused test passed; full verification rerun pending.
+### 2026-11-29 — World 1 damage contribution regression (iteration 2)
+- Task: broadcast the actual damage dealt and count only actual damage for loot ownership.
+- Attempt: cap credited contribution at the monster's remaining HP.
+- Exact error: `solo-world loot goes to the highest damage contributor` expected `ub` but received `ua` (`'ua' !== 'ub'`).
+- Root cause: the fixture monster had 20 HP: player A dealt 10 and player B's nominal 25 was capped to 10, so the old test's expected winner no longer represented highest actual damage.
+- Retry strategy: give the fixture 35 HP so the intended 10-versus-25 contribution scenario still tests the rule, without changing the capped damage implementation.
+- Outcome: focused and full rerun pending.
+### 2026-11-29 — World 1 browser gameplay verification blocked (iteration 3)
+- Task: verify movement, attack, evade, quest and village interactions after the World 1 shared-action changes.
+- Attempt: started the Vite preview and launched local Chromium via puppeteer-core with `--no-sandbox --disable-dev-shm-usage`.
+- Exact error: browser exit code 127, `/usr/bin/chromium: exec: /usr/lib/chromium/chromium: not found`. Cloud browser navigation to `http://127.0.0.1:5173/` returned `net::ERR_CONNECTION_REFUSED` because that browser runs outside this workspace.
+- Root cause: the local browser launcher exists without its executable; the remote browser cannot reach this workspace's loopback server.
+- Retry strategy: keep the complete code and passing automated integration evidence in a draft PR; run a real guest gameplay check in an environment with a working browser before release.
+- Outcome: manual repository verification gate blocked; no production merge or deployment claimed.
+
+### 2026-11-29 — World 1 attack pose replication (iteration 4)
+- Task: synchronize combo phase and monster movement for World 1 observers.
+- Attempt: added a two-client attack pose assertion after adding combo fields to the wire format.
+- Exact error: `mocked auth: two clients see each other's poses and chat` timed out waiting for `anim === 1 && combo === 2` in the observer delta.
+- Root cause: `server/limits.js` rebuilt every accepted movement pose without copying `combo` and `attack_u`; protocol parsing alone did not reach session state.
+- Retry strategy: carry both clamped fields through all movement paths (ordinary, resume, portal), then rerun multiplayer and full suites.
+- Outcome: two-client regression passed after the movement validator carried the fields; full verification passed (624 tests, 41 persistence, build, smoke).
+
+### 2026-11-29 — Combat lifecycle investigation, iteration 1
+- Task: World 1 combat fixes.
+- Approach/errors: optional source probes returned `src/systems/skills.js: No such file or directory`; Render read returned `This app tool requires a non-empty string link_id argument`.
+- Root cause: guessed source filename and omitted required account selector before reading complete tool declaration.
+- Retry: located skillMods in skillcast.js; read Render declaration and repeated read using user-provided Primary link_id.
+- Outcome: both reads succeeded; no production mutation.
+
+### 2026-11-29 — Combat focused tests, iteration 1
+- Task: combat lifecycle regression tests.
+- Attempt: focused 38-test run; 37 passed, new lifecycle test reached all assertions then failed cleanup.
+- Exact error: `TypeError: client.stop is not a function`.
+- Root cause: test fixture used an API name that MmoClient does not expose.
+- Retry: use existing dispose() API. Diff review also caught an overly broad text replacement in Monster.applyNet; reverted that unrelated change before testing.
+- Outcome: rerunning focused/full checks as iteration 2; no release.
+
+### 2026-11-29 — Full verification and browser setup, iteration 2
+- Task: combat lifecycle verification.
+- Errors: existing catalog damage integration test assumed fixed 36/54 damage; its failed assertion left its server open and prevented full-run completion. Client source test expected starter hammer data in hud.js after it moved unchanged into data/items.js. Vite --host failed `uv_interface_addresses returned Unknown system error 1`; Chromium startup failed `socket() failed: Operation not permitted (1)`; a separate process network namespace could not reach the preview (`ERR_CONNECTION_REFUSED`).
+- Root causes: old fixed-roll fixture, source-location assertion, environment interface/Unix-socket/network namespace restrictions.
+- Retry: inject deterministic combat RNG in integration fixture and register cleanup; point balance check at shared item data. Bind Vite explicitly to loopback and launch it inside the same headless-shell test process using pipe transport.
+- Outcome: rerunning; no production mutation or release claim.
+
+### 2026-11-29T22:43Z — Combat verification follow-up, iteration 3
+- Task: deterministic integration, reconnect review, and gameplay smoke.
+- Exact failures: `41 !== 36`, `[10,10]` versus `[8,10]`, then `waitUntil timeout`; browser `AssertionError: movement`.
+- Root causes: createWorldServer did not forward the new RNG injection; heavy hammer fixture still advanced only 500ms, shorter than its real combo recovery; town-return fixture placed hostile test monsters at the destination; one-second keyboard hold under slow software rendering did not allow enough frames.
+- Retry: forward RNG through factory; give hammer its actual recovery; leave the fixture enemies at the death location; wait for observable keyboard movement and set the explicit Low-quality preference marker.
+- Review finding: monotonic attack IDs could lock newly constructed Players against retained sessions. IDs now only identify the 150ms cleave window, with server-clock cadence for new swings and tests for lower/repeated reset IDs.
+- Outcome: focused 69/69 and full 630/630 pass; persistence 41/41, build and server smoke pass. Browser gameplay rerun pending.
+- Environment continuity: temporary files/processes were cleared during session interruption; recreated verification logs inside agent-logs/combat-verification and reran checks. GitHub CLI has no login; use the connected GitHub tools for review/release operations.
+
+### 2026-11-29T22:46Z — Release transport fallback
+- Task: publish verified combat branch.
+- Attempt: git push -u origin fix/world1-combat-lifecycle after local commit 1b8351a2.
+- Exact error: `fatal: could not read Username for 'https://github.com': No such device or address`.
+- Root cause: local git/gh has no GitHub credentials.
+- Retry: use the connected GitHub Git-data tools to publish the identical tested tree, then compare its tree SHA to the local commit before creating the PR.
+- Outcome: publication pending; no merge or production claim.

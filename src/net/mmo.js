@@ -130,6 +130,7 @@ export class MmoClient {
     this.socialRequestSeq = 0;
     this.pendingSocial = new Map();
     this.pendingMarket = new Map();
+    this.pendingGather = new Map();
     this.marketSeq = 0;
     this.spendBatch = null;
     this.spendTimer = null;
@@ -585,14 +586,26 @@ export class MmoClient {
     }
     if (msg.type === 'monster_state') {
       this.entities.monsters = (this.entities.monsters || []).map((entry) => entry.id === msg.id
-        ? { ...entry, hp: msg.hp, alive: msg.alive, x: msg.x ?? entry.x, y: msg.y ?? entry.y, z: msg.z ?? entry.z, yaw: msg.yaw ?? entry.yaw }
+        ? { ...entry, hp: msg.hp, alive: msg.alive, controller_id: msg.controller_id ?? entry.controller_id, x: msg.x ?? entry.x, y: msg.y ?? entry.y, z: msg.z ?? entry.z, yaw: msg.yaw ?? entry.yaw, state: msg.state ?? entry.state }
         : entry);
       for (const monster of this.game?.monsters || []) {
-        if (monster.serverId !== msg.id || (monster.realm || 'over') !== 'rift') continue;
+        if (monster.serverId !== msg.id) continue;
         monster.applyServerState?.(msg);
       }
       this.syncAuthoritativeMonsters();
       this.view?.applyMonsterState?.(msg);
+      return;
+    }
+    if (msg.type === 'monster_hit') {
+      const player = this.game?.player;
+      if (player && Number.isFinite(Number(msg.hp))) {
+        player.hp = Math.max(0, Number(msg.hp));
+        player.hurtT = Math.max(player.hurtT || 0, 0.35);
+        if (player.hp === 0 && !player.dead) player.die();
+        const [sx, sy] = this.game.screenOf(player.pos.x, player.pos.y + 1.9, player.pos.z);
+        this.game?.hud?.floatText?.(sx, sy, `-${msg.damage}`, 'hurt');
+        this.game?.refreshHud?.();
+      }
       return;
     }
     if (msg.type === 'loot_roll') {
@@ -635,6 +648,11 @@ export class MmoClient {
       this.game?.applyServerReward?.(msg);
       return;
     }
+    if (msg.type === 'gather_result') {
+      const pending = this.pendingGather.get(String(msg.request_id || ''));
+      if (pending) { this.pendingGather.delete(String(msg.request_id)); pending(msg); }
+      return;
+    }
     if (msg.type === 'combat_result') {
       this.view?.applyCombatResult?.(msg);
       return;
@@ -664,6 +682,7 @@ export class MmoClient {
         monsters: msg.entities.monsters || [],
         nodes: msg.entities.nodes || [],
       };
+      this.syncAuthoritativeNodes();
       this.syncAuthoritativeMonsters();
     } else if (msg.type === TYPES.delta) {
       const upsert = [];
@@ -737,6 +756,23 @@ export class MmoClient {
       monsters: patch(this.entities.monsters, entities.monsters),
       nodes: patch(this.entities.nodes, entities.nodes),
     };
+    this.syncAuthoritativeNodes();
+  }
+
+  syncAuthoritativeNodes() {
+    const nodes = this.entities?.nodes || [];
+    const world = this.game?.world;
+    if (!nodes.length || !world) return;
+    for (const local of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || [])]) {
+      const remote = nodes.find((entry) => entry.id === local.serverId)
+        || nodes.find((entry) => entry.type === local.type && Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
+      if (!remote) continue;
+      local.serverId = remote.id;
+      local.ready = remote.ready !== false;
+      if (local.respawnT != null && local.ready) local.respawnT = 0;
+      if (local.full) local.full.visible = local.ready;
+      if (local.dead) local.dead.visible = !local.ready;
+    }
   }
 
   applyRewardSnapshot() {
@@ -747,13 +783,7 @@ export class MmoClient {
 
   syncAuthoritativeMonsters() {
     if (this.you?.guest !== false || !this.game?.monsters) return;
-    for (const monster of this.game.monsters) {
-      if ((monster.realm || 'over') !== 'rift' && (monster.serverAuthoritative || monster.serverId)) {
-        monster.serverAuthoritative = false;
-        monster.serverId = null;
-      }
-    }
-    const allEntries = (this.entities.monsters || []).filter((entry) => entry.zone === 'rift');
+    const allEntries = this.entities.monsters || [];
     if (!allEntries.length) return;
     for (const entry of allEntries) {
       const existing = this.game.monsters.find((monster) => monster.serverId === entry.id);
@@ -771,8 +801,7 @@ export class MmoClient {
         .map((monster) => ({ monster, distance: Math.hypot(entry.x - monster.x, entry.z - monster.z) }))
         .sort((a, b) => a.distance - b.distance)[0]?.monster;
       if (!local || Math.hypot(entry.x - local.x, entry.z - local.z) > 18) {
-        if (realm === 'rift' && this.game.world?.realm !== 'rift') continue;
-        if (realm === 'cave' && this.game.world?.realm !== 'cave') continue;
+        if (realm !== (this.game.world?.realm || 'over')) continue;
         local = this.game.spawner?.spawn?.(entry.type, entry.x, entry.z, false);
         if (!local) continue;
         local.realm = realm;
@@ -782,12 +811,10 @@ export class MmoClient {
       used.add(entry.id);
       local.applyServerState?.(entry);
     }
-    if (this.game.world?.realm === 'rift') {
-      for (const monster of [...this.game.monsters]) {
-        if (monster.realm === 'rift' && !monster.serverAuthoritative) {
-          monster.dispose?.();
-          this.game.monsters.splice(this.game.monsters.indexOf(monster), 1);
-        }
+    for (const monster of [...this.game.monsters]) {
+      if ((monster.realm || 'over') === (this.game.world?.realm || 'over') && !monster.serverAuthoritative && monster.serverId) {
+        monster.dispose?.();
+        this.game.monsters.splice(this.game.monsters.indexOf(monster), 1);
       }
     }
   }
@@ -853,18 +880,20 @@ export class MmoClient {
   }
 
   updateMonster(monster) {
-    if (!this.ws || this.ws.readyState !== 1 || this.you?.guest !== false || !monster?.serverId || monster.dead) return false;
+    if (!this.ws || this.ws.readyState !== 1 || this.you?.guest !== false || !monster?.serverId || monster.dead
+      || monster.serverController !== true) return false;
     const now = Date.now();
     const last = this.monsterMoveAt.get(monster.serverId) || 0;
     const previous = this.monsterMovePos.get(monster.serverId);
     const yaw = monster.yaw || 0;
     if (previous && Math.hypot(monster.x - previous.x, monster.z - previous.z) < 0.25
-      && Math.abs(yaw - previous.yaw) < 0.12) return false;
+      && Math.abs(yaw - previous.yaw) < 0.12 && monster.state === previous.state
+      && now - last < 750) return false;
     if (now - last < 220) return false;
     this.monsterMoveAt.set(monster.serverId, now);
-    this.monsterMovePos.set(monster.serverId, { x: monster.x, z: monster.z, yaw });
+    this.monsterMovePos.set(monster.serverId, { x: monster.x, z: monster.z, yaw, state: monster.state });
     this.ws.send(encode('monster_move', {
-      id: monster.serverId, x: monster.x, y: monster.y, z: monster.z, yaw,
+      id: monster.serverId, x: monster.x, y: monster.y, z: monster.z, yaw, state: monster.state,
     }));
     return true;
   }
@@ -888,11 +917,23 @@ export class MmoClient {
     return true;
   }
 
-  attackMonster(monsterId) {
+  attackMonster(monsterId, combo = 0) {
     if (!this.ws || this.ws.readyState !== 1 || !monsterId) return false;
-    this.ws.send(encode('attack', { monster_id: String(monsterId) }));
+    this.view?.emitMove?.();
+    const attack_id = this.game?.player?.attackItem?.kind === 'melee' ? this.game.player.attackId : undefined;
+    this.ws.send(encode('attack', { monster_id: String(monsterId), combo, attack_id }));
     return true;
   }
+
+  gatherNode(nodeId, done, catchId = null) {
+    if (!this.ws || this.ws.readyState !== 1 || !nodeId) return false;
+    const request_id = `gather_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    this.pendingGather.set(request_id, done || (() => {}));
+    this.ws.send(encode('gather', { node_id: String(nodeId), catch_id: catchId, request_id }));
+    return true;
+  }
+
+  sendCombatPose() { this.view?.emitMove?.(); }
 
   chooseLoot(rollId, choice) {
     if (!this.ws || this.ws.readyState !== 1 || !rollId || !['need', 'greed', 'pass'].includes(choice)) return false;

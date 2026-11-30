@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { encode, PROTOCOL, TICK_HZ } from '../protocol.js';
+import { createNodes } from '../content.js';
 import { ANN, BEA, collect, hello, once, open, startWorld, waitUntil } from './lib/helpers.js';
 
 test('healthz reports the world is up', async () => {
@@ -24,6 +25,135 @@ const LIVE_ORIGINS = [
   'https://www.monstergate.online',
   'https://machine10101-vibes.github.io',
 ];
+
+test('all visible World 1 mine seams have stable authoritative node IDs', () => {
+  const mines = createNodes().filter((entry) => entry.kind === 'mine');
+  const ids = new Set(mines.map((entry) => entry.id));
+  for (const id of [
+    'ore_copper_0', 'ore_copper_1', 'ore_copper_2', 'ore_copper_3', 'ore_copper_4', 'ore_iron_5',
+    'ore_iron_40', 'ore_iron_41', 'ore_coal_42', 'ore_coal_43', 'ore_mithril_44', 'ore_mithril_45',
+    'ore_adamite_46', 'ore_adamite_47', 'ore_titanium_80', 'ore_titanium_81', 'ore_titanium_82',
+    'ore_platinum_83', 'ore_platinum_84', 'ore_platinum_85',
+  ]) assert.ok(ids.has(id), `server node ${id} must exist`);
+  assert.deepEqual(mines.find((entry) => entry.id === 'ore_coal_42') && [
+    mines.find((entry) => entry.id === 'ore_coal_42').x,
+    mines.find((entry) => entry.id === 'ore_coal_42').z,
+  ], [-68.6, 509.8]);
+  assert.equal(mines.find((entry) => entry.id === 'ore_titanium_80')?.zone, 'Cinderfall');
+  assert.equal(mines.find((entry) => entry.id === 'ore_platinum_83')?.zone, 'Glimmerfrost');
+});
+
+test('World 1 registers every wood grove and lake, river, ice, and sea fishing spot', () => {
+  const nodes = createNodes();
+  for (const [prefix, count] of [['tree_birch_', 5], ['tree_oak_', 4], ['tree_maple_', 4],
+    ['fish_lake_', 4], ['fish_river_', 6], ['fish_ice_', 2], ['fish_sea_', 10]]) {
+    for (let i = 0; i < count; i++) assert.ok(nodes.some((node) => node.id === `${prefix}${i}`), `${prefix}${i}`);
+  }
+  assert.deepEqual(nodes.find((node) => node.id === 'fish_ice_0')?.catches, ['pike', 'sturgeon']);
+});
+
+test('wood and fish gathering stays server-owned for two nearby players', async () => {
+  const srv = await startWorld();
+  const a = await open(srv.url), b = await open(srv.url);
+  const first = [], second = [];
+  collect(a, first); collect(b, second);
+  const wa = await hello(a, 'ann', { name: 'Ann' });
+  const wb = await hello(b, 'bea', { name: 'Bea' });
+  const tree = srv.world.byNode.get('tree_birch_0');
+  Object.assign(srv.world.players.get(wa.you.id), { x: tree.x, z: tree.z });
+  Object.assign(srv.world.players.get(wb.you.id), { x: tree.x, z: tree.z });
+  a.send(encode('gather', { node_id: tree.id, request_id: 'wood1' }));
+  b.send(encode('gather', { node_id: tree.id, request_id: 'wood2' }));
+  await waitUntil(() => first.some((m) => m.type === 'gather_result' && m.request_id === 'wood1'));
+  await waitUntil(() => second.some((m) => m.type === 'gather_result' && m.request_id === 'wood2'));
+  assert.equal(first.find((m) => m.request_id === 'wood1').ok, true);
+  assert.equal(second.find((m) => m.request_id === 'wood2').ok, false);
+  assert.equal(tree.ready, false);
+  const fish = srv.world.byNode.get('fish_lake_0');
+  Object.assign(srv.world.players.get(wb.you.id), { x: fish.x, z: fish.z });
+  b.send(encode('gather', { node_id: fish.id, catch_id: 'shrimp', request_id: 'fish1' }));
+  await waitUntil(() => second.some((m) => m.type === 'gather_result' && m.request_id === 'fish1'));
+  assert.equal(second.find((m) => m.request_id === 'fish1').reward_id, 'shrimp');
+  await srv.world.idle();
+  assert.equal((await srv.persist.loadCharacter(ANN)).state.goods.birch_logs, 1);
+  assert.equal((await srv.persist.loadCharacter(BEA)).state.goods.shrimp, 1);
+  a.close(); b.close(); await srv.close();
+});
+
+test('monster attack pose and movement reach nearby players across a tile label', async () => {
+  let clock = 10_000;
+  const srv = await startWorld({ now: () => clock });
+  const a = await open(srv.url), b = await open(srv.url);
+  const received = [];
+  collect(b, received);
+  const wa = await hello(a, 'ann', { name: 'Ann' });
+  const wb = await hello(b, 'bea', { name: 'Bea' });
+  const monster = srv.world.monsters.find((m) => m.id === 'field_slime_0');
+  for (const id of [wa.you.id, wb.you.id]) Object.assign(srv.world.players.get(id), {
+    x: monster.x + 2, z: monster.z, zone: 'Brookside',
+  });
+  a.send(encode('monster_move', { id: monster.id, x: monster.x + 0.3, y: monster.y,
+    z: monster.z, yaw: 0.4, state: 'windup' }));
+  await waitUntil(() => received.some((m) => m.type === 'monster_state' && m.id === monster.id && m.state === 'windup'));
+  assert.equal(monster.controllerId, wa.you.id);
+  clock += 1500;
+  b.send(encode('monster_move', { id: monster.id, x: monster.x + 0.3, y: monster.y,
+    z: monster.z, yaw: 0.5, state: 'attack' }));
+  await waitUntil(() => monster.controllerId === wb.you.id);
+  assert.equal(monster.state, 'attack');
+  a.close(); b.close(); await srv.close();
+});
+
+test('one server hit broadcasts the same damage and HP to both nearby players', async () => {
+  const monster = { id: 'shared_hit', type: 'slime', x: 74, y: 3.2, z: 72.5,
+    zone: 'Oakhollow', hp: 100, maxHp: 100, level: 1, respawn: 30 };
+  const srv = await startWorld({ monsters: [monster] });
+  const a = await open(srv.url), b = await open(srv.url);
+  const first = [], second = [];
+  collect(a, first); collect(b, second);
+  await hello(a, 'ann', { name: 'Ann' });
+  await hello(b, 'bea', { name: 'Bea' });
+  a.send(encode('attack', { monster_id: monster.id, combo: 0 }));
+  await waitUntil(() => first.some((m) => m.type === 'combat_result' && m.monster_id === monster.id));
+  await waitUntil(() => second.some((m) => m.type === 'monster_state' && m.id === monster.id && m.hit_id));
+  const hit = first.find((m) => m.type === 'combat_result' && m.monster_id === monster.id);
+  for (const frames of [first, second]) {
+    const state = frames.find((m) => m.type === 'monster_state' && m.id === monster.id && m.hit_id === hit.hit_id);
+    assert.equal(state.damage, hit.damage);
+    assert.equal(state.hp, hit.hp);
+  }
+  a.close(); b.close(); await srv.close();
+});
+
+test('server drives a monster after its client controller stalls and resolves one attack', async () => {
+  let clock = 10_000;
+  const monster = { id: 'paused_controller', type: 'boar', x: 72, y: 3.2, z: 72,
+    homeX: 72, homeZ: 72, zone: 'Oakhollow', hp: 40, maxHp: 40, level: 2,
+    dmg: 4, speed: 3, aggro: 12, respawn: 30, state: 'idle' };
+  const srv = await startWorld({ monsters: [monster], now: () => clock });
+  const a = await open(srv.url), b = await open(srv.url);
+  const frames = []; collect(b, frames);
+  const wa = await hello(a, 'ann', { name: 'Ann' });
+  const wb = await hello(b, 'bea', { name: 'Bea' });
+  Object.assign(srv.world.players.get(wa.you.id), { x: 82, z: 72 });
+  const target = srv.world.players.get(wb.you.id);
+  Object.assign(target, { x: 78, z: 72, hp: 20 });
+  monster.controllerId = wa.you.id;
+  monster.lastMoveAt = clock;
+  clock += 500;
+  srv.world.tickUncontrolledMonsters(clock);
+  assert.equal(monster.x, 72, 'an active controller still drives the monster');
+  clock += 1300;
+  for (let i = 0; i < 35 && target.hp === 20; i++) {
+    srv.world.tickUncontrolledMonsters(clock);
+    clock += 100;
+  }
+  assert.equal(monster.controllerId, null);
+  assert.ok(monster.x > 72 && monster.x < 78, 'fallback monster chases the nearest hunter');
+  assert.equal(target.hp, 16);
+  await waitUntil(() => frames.some((m) => m.type === 'monster_hit' && m.monster_id === monster.id));
+  a.close(); b.close(); await srv.close();
+});
 
 test('healthz CORS and websocket origins allow the live game sites', async () => {
   const srv = await startWorld({ allowedOrigins: LIVE_ORIGINS });
@@ -86,6 +216,12 @@ test('mocked auth: two clients see each other\'s poses and chat', async () => {
 
   a.send(encode('move', { x: 74, y: 3.2, z: 73, yaw: 0.4, move: 0.8, anim: 0, zone: 'Oakhollow' }));
   await waitUntil(() => bMsgs.some((m) => m.type === 'delta' && m.upsert?.some((p) => (p.name === 'Ann' || p.id === welcomeA.you.id) && p.x >= 73)));
+
+  a.send(encode('move', { x: 74, y: 3.2, z: 73, yaw: 0.4, move: 0, anim: 1,
+    combo: 2, attack_u: 0.55, zone: 'Oakhollow' }));
+  await waitUntil(() => bMsgs.some((m) => m.type === 'delta' && m.upsert?.some((p) => p.id === welcomeA.you.id && p.anim === 1 && p.combo === 2)));
+  assert.equal(bMsgs.find((m) => m.type === 'delta' && m.upsert?.some((p) => p.id === welcomeA.you.id && p.combo === 2))
+    .upsert.find((p) => p.id === welcomeA.you.id).attack_u, 0.55);
 
   a.send(encode('chat', { channel: 'world', text: 'Forge is hot.' }));
   await waitUntil(() => bMsgs.some((m) => m.type === 'chat' && m.text === 'Forge is hot.' && m.from.name === 'Ann'));
@@ -164,6 +300,53 @@ test('online gathering grants an authoritative item and skill XP before depletin
   ws.send(encode('gather', { id: node.id }));
   await waitUntil(() => msgs.some((m) => m.type === 'error' && m.code === 'gather'));
   assert.equal(row.state.goods.copper_ore, 1);
+  ws.close();
+  await srv.close();
+});
+
+test('World 1 accepts client node_id for the live Greyrock ore IDs', async () => {
+  const srv = await startWorld();
+  const ws = await open(srv.url);
+  const msgs = [];
+  collect(ws, msgs);
+  const welcome = await hello(ws, 'ann', { name: 'Ann' });
+  const hunter = srv.world.players.get(welcome.you.id);
+  const node = srv.world.byNode.get('ore_copper_0');
+  assert.ok(node, 'the client-visible copper node is registered');
+  Object.assign(hunter, { x: node.x, z: node.z, zone: node.zone });
+  ws.send(encode('gather', { node_id: node.id, request_id: 'live_ore_test' }));
+  await waitUntil(() => msgs.some((m) => m.type === 'gather_result' && m.request_id === 'live_ore_test' && m.ok));
+  assert.ok(msgs.some((m) => m.type === 'reward_update' && m.kind === 'good' && m.id === 'copper_ore'));
+  ws.close();
+  await srv.close();
+});
+
+test('World 1 attack damage uses the equipped weapon catalog value', async (t) => {
+  let clock = 10_000;
+  const monster = {
+    id: 'weapon-damage-test', type: 'slime', x: 76, y: 1, z: 72.5, zone: 'Brookside',
+    hp: 100, maxHp: 100, dead: false, level: 1, respawn: 30, drops: [],
+  };
+  let roll = 0;
+  const srv = await startWorld({ monsters: [monster], now: () => clock, combatRandom: () => (++roll % 2 ? 0.5 : 0.4) });
+  t.after(() => srv.close());
+  const ws = await open(srv.url);
+  const msgs = [];
+  collect(ws, msgs);
+  const welcome = await hello(ws, 'ann', { name: 'Ann' });
+  const hunter = srv.world.players.get(welcome.you.id);
+  hunter.weapon = 'holyhammer';
+  ws.send(encode('attack', { monster_id: monster.id }));
+  await waitUntil(() => msgs.some((m) => m.type === 'combat_result' && m.monster_id === monster.id));
+  const hit = msgs.find((m) => m.type === 'combat_result' && m.monster_id === monster.id);
+  assert.equal(hit.damage, 36);
+  assert.equal(hit.hp, 64);
+  clock += 1000; // Heavy hammer contact/recovery exceeds the old fixed 450ms gate.
+  ws.send(encode('attack', { monster_id: monster.id, combo: 2 }));
+  await waitUntil(() => msgs.filter((m) => m.type === 'combat_result' && m.monster_id === monster.id).length === 2);
+  const finisher = msgs.filter((m) => m.type === 'combat_result' && m.monster_id === monster.id)[1];
+  assert.equal(finisher.damage, 54);
+  assert.equal(finisher.hp, 10);
   ws.close();
   await srv.close();
 });
@@ -430,4 +613,38 @@ test('selected saved roster determines remote weapon model and armor', async () 
   assert.equal(visual.look.skin, 2);
   for (const [slot, id] of Object.entries(armor)) if (slot !== 'quiver') assert.equal(visual.armor[slot], gearById(id).set);
   assert.equal(rosterAppearance(roster, 'Missing'), null);
+});
+
+test('World 1 starter buffered swings and cleaves use server rolls, broadcast crits and reject repeats', async (t) => {
+  let clock = 10_000;
+  const rolls = [0.5, 0, 0.5, 0.99, 0, 0.4, 0.5, 0.4];
+  const monsters = ['cadence-a', 'cadence-b'].map((id) => ({ id, type: 'slime', x: 73, y: 1, z: 73,
+    zone: 'Oakhollow', hp: 100, maxHp: 100, dead: false, level: 1, respawn: 30, drops: [] }));
+  const srv = await startWorld({ monsters, now: () => clock, combatRandom: () => rolls.shift() ?? 0.5 });
+  t.after(() => srv.close());
+  const ws = await open(srv.url), observer = await open(srv.url);
+  t.after(() => { ws.close(); observer.close(); });
+  const frames = [], seen = [];
+  collect(ws, frames); collect(observer, seen);
+  const welcome = await hello(ws, 'ann', { name: 'Ann' });
+  await hello(observer, 'bea', { name: 'Bea' });
+  const hit = (id, combo, attackId) => ws.send(encode('attack', { monster_id: id, combo, attack_id: attackId }));
+  hit('cadence-a', 0, 1); hit('cadence-b', 0, 1);
+  await waitUntil(() => frames.filter((frame) => frame.type === 'combat_result').length === 2);
+  const first = frames.filter((frame) => frame.type === 'combat_result');
+  assert.deepEqual(first.map((frame) => frame.damage), [8, 10]);
+  hit('cadence-a', 0, 1);
+  await waitUntil(() => frames.some((frame) => /already resolved/.test(frame.message || '')));
+  clock += 320; // Hunter Blade buffered contact interval is below the old 450 ms limit.
+  hit('cadence-a', 1, 2);
+  await waitUntil(() => frames.filter((frame) => frame.type === 'combat_result').length === 3);
+  assert.equal(frames.filter((frame) => frame.type === 'combat_result')[2].crit, true);
+  await waitUntil(() => seen.some((frame) => frame.type === 'monster_state' && frame.crit === true));
+  const hunter = srv.world.players.get(welcome.you.id);
+  // The existing town landing and HP synchronization accept the post-faint return.
+  hunter.x = 150; hunter.z = 150; hunter.hp = 0; hunter.lastMonsterHitAt = clock;
+  for (const monster of monsters) { monster.x = 150; monster.z = 150; }
+  clock += 2800;
+  ws.send(encode('move', { x: 72, y: 2, z: 73, hp: 20, anim: 0, zone: 'Oakhollow' }));
+  await waitUntil(() => hunter.x === 72 && hunter.z === 73 && hunter.hp === 20);
 });

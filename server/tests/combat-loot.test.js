@@ -30,13 +30,35 @@ function fixture(mode = 'round_robin') {
   return { engine, a, b, monster, grants, messages, advance: (ms) => { time += ms; } };
 }
 
+test('solo-world loot goes to the highest damage contributor', async () => {
+  const f = fixture();
+  f.a.serverDamage = 10;
+  f.b.serverDamage = 25;
+  f.monster.hp = f.monster.maxHp = 35;
+  // Remove party membership while keeping both hunters in World 1.
+  let t = 10_000;
+  f.engine = createCombatLoot({
+    monsters: [f.monster], players: new Map([['a', f.a], ['b', f.b]]),
+    parties: { partyOf: () => null }, now: () => t,
+    damageFor: (player) => player.serverDamage,
+    persist: { grantOnce: async (g) => { f.grants.push(g); return { granted: true }; } },
+    broadcast: (m) => f.messages.push(m),
+  });
+  await f.engine.attack(f.a, 'm1');
+  f.monster.x = 1;
+  t += 500;
+  await f.engine.attack(f.b, 'm1');
+  assert.equal(f.grants.find((g) => g.kind === 'good').userId, 'ub');
+});
+
 test('server attack owns damage, kill, XP, gold, respawn and rejects forged range', async () => {
   const f = fixture();
   f.a.x = 100;
   await assert.rejects(() => f.engine.attack(f.a, 'm1'), /out of range/);
   f.a.x = 0;
   const hit = await f.engine.attack(f.a, 'm1');
-  assert.deepEqual(hit, { monster_id: 'm1', damage: 20, hp: 0, killed: true });
+  assert.deepEqual(hit, { monster_id: 'm1', damage: 20, hp: 0, killed: true, hit_id: 1 });
+  assert.ok(f.messages.some((m) => m.type === 'monster_state' && m.damage === 20 && m.hit_id === 1 && m.attacker_id === 'a'));
   assert.equal(f.monster.dead, true);
   assert.equal(f.grants.filter((g) => g.kind === 'xp').length, 2);
   assert.equal(f.grants.filter((g) => g.kind === 'gold').length, 2);
@@ -49,9 +71,41 @@ test('server attack owns damage, kill, XP, gold, respawn and rejects forged rang
   assert.equal(f.monster.hp, 20);
 });
 
-test('round robin assigns drops in stable party join order and never grants twice', async () => {
+test('weapon reach is respected without inflating melee attacks to bow range', async () => {
+  const f = fixture();
+  f.monster.hp = 100;
+  f.a.x = -2.4;
+  assert.equal((await f.engine.attack(f.a, 'm1')).damage, 20);
+  f.advance(500);
+  const bow = createCombatLoot({
+    monsters: [f.monster], players: new Map([['a', f.a]]), parties: { partyOf: () => null },
+    now: () => 20_000, rangeFor: (p) => p.held === 'bow' ? 24 : 6,
+    persist: { grantOnce: async () => ({ granted: true }) },
+  });
+  f.a.held = 'bow';
+  f.a.x = -20;
+  assert.equal((await bow.attack(f.a, 'm1')).damage, 20);
+});
+
+test('overworld combat remains valid across tile labels while isolated realms stay protected', async () => {
+  const f = fixture();
+  f.a.zone = 'Brookside';
+  f.monster.x = 4;
+  f.monster.zone = 'Oakhollow';
+  assert.equal((await f.engine.attack(f.a, 'm1')).damage, 20);
+
+  const g = fixture();
+  g.a.zone = 'cave';
+  await assert.rejects(() => g.engine.attack(g.a, 'm1'), /another area/);
+});
+
+test('party loot always opens a roll box and awards the winning roller once', async () => {
   const f = fixture();
   await f.engine.attack(f.a, 'm1');
+  const roll = f.messages.find((m) => m.type === 'loot_roll');
+  assert.ok(roll);
+  await f.engine.choose(f.a, roll.roll_id, 'greed');
+  await f.engine.choose(f.b, roll.roll_id, 'pass');
   const drop = f.grants.find((g) => g.kind === 'good');
   assert.equal(drop.userId, 'ua');
   assert.equal(f.grants.filter((g) => g.kind === 'good').length, 1);
@@ -114,6 +168,12 @@ test('Rift chest items use the same per-item round robin and durable replay prot
     { kind: 'good', id: 'birch_logs', amount: 1 },
   ];
   await f.engine.distribute(chest, [f.a, f.b], 'p', 'rift:run-1:chest');
+  for (const [index, roll] of f.messages.filter((m) => m.type === 'loot_roll').entries()) {
+    const winner = index % 2 ? f.b : f.a;
+    const loser = winner === f.a ? f.b : f.a;
+    await f.engine.choose(winner, roll.roll_id, 'greed');
+    await f.engine.choose(loser, roll.roll_id, 'pass');
+  }
   assert.equal(f.grants.filter((g) => g.kind === 'gold').length, 2);
   assert.equal(f.grants.find((g) => g.id === 'copper_ore').userId, 'ua');
   assert.equal(f.grants.find((g) => g.id === 'birch_logs').userId, 'ub');
@@ -139,4 +199,43 @@ test('equal Need rolls break ties by original party insertion order', async () =
   await f.engine.choose(f.b, roll.roll_id, 'need');
   await f.engine.choose(f.a, roll.roll_id, 'need');
   assert.equal(f.grants.find((g) => g.kind === 'good').userId, 'ua');
+});
+
+test('weapon contact timing allows a cleave once per target and rejects duplicate, stale and rapid swings', async () => {
+  let time = 0;
+  const player = { id: 'p', userId: 'u', weapon: 'blade', x: 0, z: 0 };
+  const monsters = ['a', 'b'].map((id) => ({ id, hp: 1000, x: 1, z: 0 }));
+  const engine = createCombatLoot({ monsters, players: new Map([['p', player]]), now: () => time,
+    cooldownFor: () => 200, damageFor: () => ({ damage: 12, crit: true }) });
+  assert.equal((await engine.attack(player, 'a', 0, 1)).crit, true);
+  assert.equal((await engine.attack(player, 'b', 0, 1)).damage, 12);
+  await assert.rejects(engine.attack(player, 'a', 0, 1), /already resolved/);
+  await assert.rejects(engine.attack(player, 'a', 1, 2), /not ready/);
+  time = 200;
+  await engine.attack(player, 'a', 1, 2);
+  time = 210;
+  await assert.rejects(engine.attack(player, 'b', 0, 1), /not ready/);
+  time = 400;
+  await engine.attack(player, 'a', 2, 3);
+  time = 551;
+  await assert.rejects(engine.attack(player, 'b', 2, 3), /not ready/);
+  assert.equal(monsters[0].hp, 964);
+  assert.equal(monsters[1].hp, 988);
+});
+
+
+test('recreated Player counters can restart at one without bypassing server cadence', async () => {
+  let time = 10000;
+  const player = { id: 'p', userId: 'u', x: 0, z: 0 };
+  const monster = { id: 'm', hp: 1000, x: 1, z: 0 };
+  const engine = createCombatLoot({ monsters: [monster], players: new Map([['p', player]]),
+    now: () => time, cooldownFor: () => 250 });
+  await engine.attack(player, 'm', 0, 99);
+  await assert.rejects(engine.attack(player, 'm', 0, 1), /not ready/);
+  time += 300;
+  await engine.attack(player, 'm', 0, 1);
+  await assert.rejects(engine.attack(player, 'm', 0, 1), /already resolved/);
+  time += 300;
+  await engine.attack(player, 'm', 0, 1); // Another new Player, same ID as the last swing.
+  assert.equal(monster.hp, 976);
 });

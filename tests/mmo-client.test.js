@@ -137,6 +137,24 @@ test('MmoClient maps server frames onto worldView and sends move/chat', async ()
   assert.ok(view.statuses.some((s) => s === 'offline' || s?.status === 'offline'));
 });
 
+test('online overworld monsters become server authoritative and share damage state', () => {
+  const applied = [];
+  const monster = { type: 'boar', realm: 'over', x: 10, z: 10, dead: false, hp: 80, applyServerState(state) { applied.push(state); this.hp = state.hp; this.dead = state.alive === false || state.hp <= 0; } };
+  const game = { monsters: [monster], world: { realm: 'over' }, spawner: { spawn() { return null; } } };
+  const client = new MmoClient(game, stubView(), { WebSocket: FakeSocket, url: 'ws://world.test', guest: false });
+  client.you = { guest: false };
+  client.entities.monsters = [{ id: 'm1', type: 'boar', zone: 'over', x: 10, y: 3, z: 10, hp: 80, alive: true }];
+  client.syncAuthoritativeMonsters();
+  assert.equal(monster.serverId, 'm1');
+  assert.equal(monster.serverAuthoritative, true);
+  client.onFrame(encode('monster_state', { id: 'm1', hp: 55, alive: true }));
+  assert.equal(monster.hp, 55);
+  assert.equal(applied.at(-1).hp, 55);
+  client.onFrame(encode('monster_state', { id: 'm1', hp: 0, alive: false }));
+  assert.equal(monster.hp, 0);
+  assert.equal(monster.dead, true);
+});
+
 test('a valid account token wins over a stale guest wallet marker', () => {
   const game = { wallet: { kind: 'guest', accessToken: 'signed-in-account-token' } };
   assert.equal(isGuestSession(game), false);
@@ -432,11 +450,11 @@ test('a live hunter stays online when an attack is rejected', async () => {
   client.dispose();
 });
 
-test('overworld monsters keep local movement and damage on World 1', () => {
+test('overworld monsters use shared World 1 state and damage', () => {
   const slime = {
     type: 'slime', realm: 'over', dead: false, x: 60, z: 40, hp: 30,
     serverAuthoritative: true, serverId: 'field_slime_0',
-    applyServerState() { this.applied = true; this.serverAuthoritative = true; },
+    applyServerState(state) { this.applied = state; this.hp = state.hp; this.serverAuthoritative = true; },
   };
   const game = {
     monsters: [slime],
@@ -450,13 +468,13 @@ test('overworld monsters keep local movement and damage on World 1', () => {
     nodes: [],
   };
   client.syncAuthoritativeMonsters();
-  assert.equal(slime.serverAuthoritative, false);
-  assert.equal(slime.serverId, null);
-  assert.equal(slime.applied, undefined);
-  assert.equal(slime.hp, 30);
+  assert.equal(slime.serverAuthoritative, true);
+  assert.equal(slime.serverId, 'field_slime_0');
+  assert.equal(slime.applied.hp, 8);
+  assert.equal(slime.hp, 8);
   client.onFrame(JSON.stringify({ v: 1, type: 'monster_state', id: 'field_slime_0', hp: 8, alive: true }));
-  assert.equal(slime.hp, 30);
-  assert.equal(slime.serverAuthoritative, false);
+  assert.equal(slime.hp, 8);
+  assert.equal(slime.serverAuthoritative, true);
 });
 
 test('rift monsters stay on the server while the tear is open', () => {
@@ -518,4 +536,29 @@ test('Colosseum match offers require an explicit confirmation frame', () => {
   assert.equal(sent[0].accept, true);
   client.onFrame(JSON.stringify({ v: 1, type: 'pvp_queue', mode: '1v1', status: 'cancelled' }));
   assert.equal(client.pvpProposalId, null);
+});
+
+test('authoritative lethal hit calls the real death lifecycle exactly once; nonlethal hp is not damaged twice', async () => {
+  const { Player } = await import('../src/entities/player.js');
+  let deaths = 0, slowmos = 0;
+  const game = { screenOf: () => [0, 0], hud: { floatText() {} }, refreshHud() {},
+    slowmo() { slowmos++; }, onPlayerDeath() { deaths++; } };
+  const player = Object.assign(Object.create(Player.prototype), { game, hp: 20, dead: false,
+    pos: { x: 0, y: 0, z: 0 }, setState(state, dur) { this.state = state; this.stateDur = dur; } });
+  game.player = player;
+  const client = new MmoClient(game, stubView(), { url: 'ws://world.test', WebSocket: FakeSocket, token: 'ann-token', guest: false, fetch: okFetch() });
+  client.connect();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  client.ws.push({ v: 1, type: 'monster_hit', hp: 7, damage: 13 });
+  assert.equal(player.hp, 7);
+  assert.equal(deaths, 0);
+  client.ws.push({ v: 1, type: 'monster_hit', hp: 0, damage: 7 });
+  client.ws.push({ v: 1, type: 'monster_hit', hp: 0, damage: 7 });
+  player.die();
+  assert.equal(player.dead, true);
+  assert.equal(player.state, 'dead');
+  assert.equal(player.stateDur, 9);
+  assert.equal(deaths, 1);
+  assert.equal(slowmos, 1);
+  client.dispose();
 });

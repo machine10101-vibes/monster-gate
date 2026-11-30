@@ -1208,6 +1208,10 @@ class Game {
       this.remountOnlineClient();
       return;
     }
+    // Friends/social prompts can ask to join while the hunter is already in
+    // World 1. Keep the live socket and pose; re-entering here reloads the
+    // page and makes an existing player appear to join a second time.
+    if (this.started && isWorldOnline(search)) return;
     if (!this.started && !isWorldOnline(search)) {
       this.showWorldPicker();
       return;
@@ -1501,7 +1505,7 @@ class Game {
         this.roster.touch(Date.now());
         this.roster.save();
         if (session.kind === 'guest') confirmed = true;
-        else if (session.kind === 'email' && !this.cloudSyncing && !this.cloudConflict) {
+        else if (session.kind === 'email' && !this.cloudConflict) {
           confirmed = await Promise.race([
             new Promise(resolve => {
               schedulePush(session, this.roster.data, result => {
@@ -3188,25 +3192,23 @@ class Game {
       this.net.relayHit(m, dmg, dx, dz, knock, crit);
       return;
     }
-    const riftOwned = m.realm === 'rift' && this.riftRun?.serverOwned;
     const serverCombat = this.mmo?.ws?.readyState === 1 && this.mmo.you?.guest === false;
-    if (!riftOwned) {
+    if (!serverCombat) {
       m.takeHit(dmg, dx, dz, knock, crit);
       return;
     }
-    if (!serverCombat) return;
     if (m.serverAuthoritative && m.serverId) {
-      this.mmo.attackMonster(m.serverId);
+      this.mmo.attackMonster(m.serverId, this.player?.combo || 0);
       return;
     }
     const serverMob = (this.mmo.entities?.monsters || [])
-      .filter((candidate) => candidate.zone === 'rift' && candidate.type === m.type)
+      .filter((candidate) => candidate.zone === (m.realm || 'over') && candidate.type === m.type && candidate.alive !== false && candidate.hp > 0)
       .map((candidate) => ({ candidate, distance: Math.hypot(candidate.x - m.x, candidate.z - m.z) }))
       .sort((a, b) => a.distance - b.distance)[0];
     if (serverMob && serverMob.distance <= 18) {
       m.serverId = serverMob.candidate.id;
       m.serverAuthoritative = true;
-      this.mmo.attackMonster(serverMob.candidate.id);
+      this.mmo.attackMonster(serverMob.candidate.id, this.player?.combo || 0);
     }
   }
 

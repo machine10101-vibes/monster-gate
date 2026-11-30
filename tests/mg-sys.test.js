@@ -26,8 +26,8 @@ test('BAL-2 burn chance tapers and burnt fish still grant XP', () => {
 });
 
 test('BAL-3 weapon tiers: starter hammer no longer beats iron or budge swords', () => {
-  const hud = src('../src/ui/hud.js');
-  assert.match(hud, /id: 'hammer'[\s\S]*?dmg: 10/);
+  const items = src('../src/data/items.js');
+  assert.match(items, /id: 'hammer'[\s\S]*?dmg: 10/);
   const iron = gearById('ironsword');
   const budge = gearById('budgeblade');
   assert.equal(iron.item.dmg, 14);

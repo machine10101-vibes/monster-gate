@@ -5,12 +5,14 @@ const ATTACK_RANGE = 6;
 const ATTACK_COOLDOWN_MS = 450;
 const ROLL_TTL_MS = 20_000;
 const LOOT_MODES = new Set(['round_robin', 'need_greed']);
+const ISOLATED_AREAS = new Set(['cave', 'rift', 'colosseum']);
 
 function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)); }
 function orderedMembers(party, players, zone) {
   return (party?.members || [])
     .slice().sort((a, b) => a.joinedAt - b.joinedAt)
-    .map((m) => players.get(m.id)).filter((p) => p && p.userId && !p.guest && p.zone === zone);
+    .map((m) => players.get(m.id)).filter((p) => p && p.userId && !p.guest
+      && (!ISOLATED_AREAS.has(String(zone).toLowerCase()) && !ISOLATED_AREAS.has(String(p.zone).toLowerCase()) || p.zone === zone));
 }
 
 /**
@@ -25,8 +27,9 @@ function orderedMembers(party, players, zone) {
 export function createCombatLoot({
   monsters, players, parties, persist, now = () => Date.now(),
   random = () => randomInt(1, 101), damageFor = (player) => player.serverDamage ?? 8,
+  cooldownFor = () => ATTACK_COOLDOWN_MS,
   dropsFor = (monster) => monster.drops || [],
-  rangeFor = (player) => player.held === 'bow' ? 22 : ATTACK_RANGE,
+  rangeFor = (player) => player.held === 'bow' || player.held?.includes('bow') ? 24 : ATTACK_RANGE,
   xpFor = (monster) => Math.max(1, Math.round((monster.level || 1) * 12)),
   goldFor = (monster) => Math.max(1, Math.round((monster.level || 1) * 3)),
   broadcast = () => {},
@@ -48,6 +51,22 @@ export function createCombatLoot({
     const all = orderedMembers(party, players, player.zone)
       .filter((member) => distance(member, player) <= 40);
     return all.length ? all : [player];
+  }
+
+  function contributionWinner(monster, fallback) {
+    const contributions = monster.damageByPlayer;
+    if (!(contributions instanceof Map) || !contributions.size) return fallback;
+    let winner = fallback;
+    let best = -1;
+    for (const [playerId, amount] of contributions) {
+      const player = players.get(playerId);
+      if (!player?.userId || amount <= best) continue;
+      if ((ISOLATED_AREAS.has(String(player.zone).toLowerCase()) || ISOLATED_AREAS.has(String(monster.zone).toLowerCase()))
+          && player.zone !== monster.zone) continue;
+      winner = player;
+      best = amount;
+    }
+    return winner;
   }
 
   async function deliver(item, winner, rewardId) {
@@ -77,9 +96,9 @@ export function createCombatLoot({
     roll.resolving = true;
     try {
       const entries = [...roll.choices.entries()];
-      const need = entries.filter(([, c]) => c.choice === 'need').sort((a,b) => b[1].value-a[1].value || a[1].order-b[1].order);
-      const greed = entries.filter(([, c]) => c.choice === 'greed').sort((a,b) => b[1].value-a[1].value || a[1].order-b[1].order);
-      const winnerId = (need[0] || greed[0])?.[0];
+      const rollers = entries.filter(([, c]) => c.choice !== 'pass')
+        .sort((a, b) => b[1].value - a[1].value || a[1].order - b[1].order);
+      const winnerId = (rollers[0] || entries[0])?.[0];
       let winner = players.get(winnerId);
       if (winner) await deliver(roll.item, winner, roll.rewardId);
       else winner = await roundRobin(roll.item, roll.members, roll.partyId, roll.rewardId);
@@ -111,38 +130,70 @@ export function createCombatLoot({
       if (goldResult?.granted) broadcast({ type: 'reward_update', kind: 'gold', id: 'gold', amount: goldAmount }, [member]);
     }
     const party = partyFor(killer);
+    // Outside a party, the highest contributor owns the drop. Party loot
+    // remains governed by its configured round-robin or need/greed rules.
+    const lootMembers = party ? members : [contributionWinner(monster, killer)];
     const mode = LOOT_MODES.has(party?.loot) ? party.loot : 'round_robin';
     for (const [i, raw] of dropsFor(monster).entries()) {
       const item = { kind: raw.kind, id: raw.id, amount: Math.max(1, Math.min(99, Math.floor(raw.amount || 1))) };
       const rewardId = `kill:${monster.id}:${monster.deathId}:drop:${i}`;
-      if (mode === 'need_greed' && party && members.length > 1) {
+      if (party && members.length > 1) {
         const roll = { id: randomUUID(), rewardId, item, partyId: party.id, members, choices: new Map(), expiresAt: now() + ROLL_TTL_MS };
         rolls.set(roll.id, roll);
         broadcast({ type: 'loot_roll', roll_id: roll.id, reward_id: rewardId, item, expires_at: roll.expiresAt, members: members.map((m) => m.id) }, members);
-      } else await roundRobin(item, members, party?.id, rewardId);
+      } else await roundRobin(item, lootMembers, party?.id, rewardId);
     }
     broadcast({ type: 'monster_state', id: monster.id, hp: 0, alive: false, respawn_at: monster.respawnAt });
   }
 
   return {
-    async attack(player, monsterId) {
+    async attack(player, monsterId, rawCombo = 0, attackId = null) {
       const livePlayer = player?.id ? players.get(player.id) : null;
       if (!livePlayer?.userId || livePlayer !== player) throw new Error('Authenticated hunter required.');
       player = livePlayer;
       const monster = monsters.find((m) => m.id === String(monsterId));
       if (!monster || monster.dead || monster.hp <= 0) throw new Error('Monster is not alive.');
-      if (monster.zone !== player.zone || distance(player, monster) > Math.max(ATTACK_RANGE, Number(rangeFor(player)) || ATTACK_RANGE)) {
+      // Overworld zone labels describe the tile where an entity spawned. A
+      // roaming monster and hunter can cross a tile seam while still adjacent.
+      // Keep isolated instances (cave/Rift/Colosseum) separated, then validate
+      // actual world-space distance for overworld combat.
+      const playerIsolated = ISOLATED_AREAS.has(String(player.zone || '').toLowerCase());
+      const monsterIsolated = ISOLATED_AREAS.has(String(monster.zone || '').toLowerCase());
+      if ((playerIsolated || monsterIsolated) && monster.zone !== player.zone) {
+        throw new Error('Monster is in another area.');
+      }
+      if (distance(player, monster) > (Number(rangeFor(player)) || ATTACK_RANGE)) {
         throw new Error('Monster is out of range.');
       }
-      const last = cooldowns.get(player.id) || 0;
-      if (now() - last < ATTACK_COOLDOWN_MS) throw new Error('Attack is not ready.');
-      cooldowns.set(player.id, now());
-      const damage = Math.max(1, Math.min(MAX_DAMAGE, Math.floor(Number(damageFor(player)) || 1)));
+      const combo = Number.isInteger(rawCombo) && rawCombo >= 0 && rawCombo <= 2 ? rawCombo : 0;
+      const id = Number.isSafeInteger(attackId) && attackId > 0 ? attackId : null;
+      const last = cooldowns.get(player.id);
+      const time = now();
+      // IDs group a short cleave window, not a persistent sequence: Player counters
+      // restart after character changes and reconnects. Server time gates every new swing.
+      const sameSwing = id !== null && last?.id === id && time - last.time <= 150;
+      if (sameSwing) {
+        // One cleave can hit several monsters, but never the same target twice.
+        if (last.combo !== combo || last.weapon !== player.weapon
+            || last.targets.has(monster.id)) throw new Error('Attack already resolved.');
+        last.targets.add(monster.id);
+      } else {
+        if (last && time - last.time < cooldownFor(player, last.combo, combo)) throw new Error('Attack is not ready.');
+        cooldowns.set(player.id, { id, time, combo, weapon: player.weapon, targets: new Set([monster.id]) });
+      }
+      const roll = damageFor(player, combo);
+      const damage = Math.max(1, Math.min(MAX_DAMAGE, Math.floor(Number(roll?.damage ?? roll) || 1)));
+      const crit = !!roll?.crit;
+      if (!(monster.damageByPlayer instanceof Map)) monster.damageByPlayer = new Map();
+      const dealt = Math.min(monster.hp, damage);
+      monster.damageByPlayer.set(player.id, (monster.damageByPlayer.get(player.id) || 0) + dealt);
       monster.hp = Math.max(0, monster.hp - damage);
+      monster.hitSeq = (monster.hitSeq || 0) + 1;
       monster.lastAttacker = player.id;
-      broadcast({ type: 'monster_state', id: monster.id, hp: monster.hp, alive: monster.hp > 0 });
+      broadcast({ type: 'monster_state', id: monster.id, hp: monster.hp, alive: monster.hp > 0,
+        damage: dealt, crit, hit_id: monster.hitSeq, attacker_id: player.id });
       if (monster.hp === 0) await kill(monster, player);
-      return { monster_id: monster.id, damage, hp: monster.hp, killed: monster.hp === 0 };
+      return { monster_id: monster.id, damage: dealt, hp: monster.hp, killed: monster.hp === 0, hit_id: monster.hitSeq, ...(typeof roll === 'object' ? { crit } : {}) };
     },
 
     async choose(player, rollId, choice) {
@@ -178,6 +229,7 @@ export function createCombatLoot({
           monster.z = monster.homeZ ?? monster.z;
           monster.yaw = 0;
           monster.respawnAt = 0;
+          monster.damageByPlayer = new Map();
           broadcast({
             type: 'monster_state', id: monster.id, hp: monster.hp, alive: true,
             x: monster.x, y: monster.y, z: monster.z, yaw: monster.yaw,
@@ -205,7 +257,7 @@ export function createCombatLoot({
           continue;
         }
         const rewardId = `${rewardPrefix}:item:${index}`;
-        if (mode === 'need_greed' && party && eligible.length > 1) {
+        if (party && eligible.length > 1) {
           const roll = {
             id: randomUUID(), rewardId, item, partyId, members: eligible,
             choices: new Map(), expiresAt: now() + ROLL_TTL_MS,

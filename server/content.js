@@ -41,9 +41,10 @@ export const STATS = {
 };
 
 export const NODE_RESPAWN = {
-  copper: 11, tin: 11, iron: 16, coal: 22, mithril: 36, adamant: 48,
+  copper: 11, tin: 11, iron: 16, coal: 22, mithril: 36, adamite: 48,
+  titanium: 60, platinum: 70,
   birch: 9, oak: 15, maple: 24,
-  shrimp: 8, trout: 8, pikeminnow: 10, salmon: 10,
+  shrimp: 8, trout: 8, pikeminnow: 10, salmon: 10, pike: 12, tuna: 15,
 };
 
 const KEEP_HALF = 34;
@@ -223,21 +224,35 @@ function node(id, kind, type, x, z, y, zone, respawn) {
 }
 
 function mineRocks() {
-  const MINE = { x: 98, z: 66 };
+  const mine = { x: 98, z: 66 };
   const spots = [
-    { type: 'copper', a: -62, r: 3.7 },
-    { type: 'copper', a: 4, r: 3.9 },
-    { type: 'copper', a: 66, r: 3.7 },
-    { type: 'tin', a: -124, r: 3.5 },
-    { type: 'tin', a: 126, r: 3.5 },
-    { type: 'iron', a: 180, r: 2.4 },
+    { type: 'copper', dx: -4.4, dz: -2.6 }, { type: 'copper', dx: -2.2, dz: -3.5 },
+    { type: 'copper', dx: -3.2, dz: -0.6 }, { type: 'copper', dx: 3.1, dz: -3.8 },
+    { type: 'copper', dx: 4.5, dz: -1.7 }, { type: 'iron', dx: -0.8, dz: 4.4 },
   ];
-  return spots.map((spot, i) => {
-    const ang = (spot.a * Math.PI) / 180;
-    const x = MINE.x + Math.cos(ang) * spot.r;
-    const z = MINE.z + Math.sin(ang) * spot.r;
-    return node(`ore_${spot.type}_${i}`, 'mine', spot.type, x, z, 1, 'Oakhollow', NODE_RESPAWN[spot.type]);
-  });
+  const main = spots.map((spot, i) => node(
+    `ore_${spot.type}_${i}`, 'mine', spot.type, mine.x + spot.dx, mine.z + spot.dz,
+    1, 'Oakhollow', NODE_RESPAWN[spot.type],
+  ));
+  // Keep every visible mine server-authoritative. IDs use the same stable
+  // global indices as addRock() in src/world/gatherSite.js.
+  const deepwell = [
+    { type: 'iron', dx: -6.2, dz: 3.1 }, { type: 'iron', dx: -4.1, dz: 4.4 },
+    { type: 'coal', dx: 5.4, dz: -4.2 }, { type: 'coal', dx: 7.1, dz: -2.3 },
+    { type: 'mithril', dx: -1.8, dz: -8.2 }, { type: 'mithril', dx: 0.4, dz: -9.4 },
+    { type: 'adamite', dx: 9.1, dz: 4.8 }, { type: 'adamite', dx: 11.2, dz: 6.1 },
+  ].map((spot, i) => node(
+    `ore_${spot.type}_${40 + i}`, 'mine', spot.type, -74 + spot.dx, 514 + spot.dz,
+    1.2, 'Deepwell', NODE_RESPAWN[spot.type],
+  ));
+  const zoned = [
+    ...[[106, 96], [109, 99], [112, 95]].map(([dx, dz]) => ({ type: 'titanium', x: -288 + dx, z: -576 + dz, zone: 'Cinderfall' })),
+    ...[[112, 36], [115, 39], [110, 41]].map(([dx, dz]) => ({ type: 'platinum', x: 432 + dx, z: -288 + dz, zone: 'Glimmerfrost' })),
+  ].map((spot, i) => node(
+    `ore_${spot.type}_${80 + i}`, 'mine', spot.type, spot.x, spot.z,
+    1, spot.zone, NODE_RESPAWN[spot.type],
+  ));
+  return [...main, ...deepwell, ...zoned];
 }
 
 function groveTrees() {
@@ -281,7 +296,25 @@ function fishSpots() {
     { kind: 'net', type: 'pikeminnow', z: 258.5, x: 42.9 },
     { kind: 'rod', type: 'salmon', z: 272.5, x: 41.2 },
   ].map((s, i) => node(`fish_river_${i}`, s.kind, s.type, s.x, s.z, 0.35, 'Southford', NODE_RESPAWN[s.type]));
-  return [...lake, ...river];
+  const ice = [[87.5, 55.5], [97.5, 57.5]].map(([lx, lz], i) => {
+    const spot = node(`fish_ice_${i}`, 'rod', 'pike', 432 + lx + 0.5, -288 + lz + 0.5, 2, 'Glimmerfrost', 12);
+    spot.catches = ['pike', 'sturgeon'];
+    return spot;
+  });
+  // Pirate Shore pier: the client places ten spots around its platform.
+  const pierX = -288 + 104.5, pierEnd = 288 + 132;
+  const seaPositions = [];
+  for (const side of [-1, 1]) {
+    for (const dz of [-14, -4]) seaPositions.push([pierX + side * 3.5, pierEnd + dz]);
+    for (const dz of [3, 8]) seaPositions.push([pierX + side * 7.8, pierEnd + dz]);
+  }
+  seaPositions.push([pierX - 2.5, pierEnd + 13.2], [pierX + 2.5, pierEnd + 13.2]);
+  const sea = seaPositions.map(([x, z], i) => {
+    const spot = node(`fish_sea_${i}`, 'rod', 'tuna', x, z, 0, 'Pirate Shore', 15);
+    spot.catches = ['tuna', 'stingray', 'tigershark'];
+    return spot;
+  });
+  return [...lake, ...river, ...ice, ...sea];
 }
 
 export function createNodes() {
@@ -293,7 +326,7 @@ export function createNodes() {
  * mapping server-side prevents a client from choosing an arbitrary inventory
  * id while still allowing the shared node list to remain compact.
  */
-export function gatherYield(node) {
+export function gatherYield(node, requestedType = null) {
   if (!node || typeof node !== 'object') return null;
   if (node.kind === 'mine') {
     const rock = ROCKS[node.type];
@@ -304,7 +337,8 @@ export function gatherYield(node) {
     return tree?.log ? { skill: 'woodcutting', id: tree.log, amount: 1, xp: Number(tree.xp) || 0 } : null;
   }
   if (node.kind === 'net' || node.kind === 'rod') {
-    const fish = FISH[node.type];
+    const fish = FISH[requestedType || node.type];
+    if (requestedType && !(node.catches || [node.type]).includes(requestedType)) return null;
     if (fish && fish.tool === node.kind) {
       return { skill: 'fishing', id: fish.id, amount: 1, xp: Number(fish.xp) || 0 };
     }

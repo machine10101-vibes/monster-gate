@@ -314,21 +314,27 @@ export class Monster {
   }
 
   applyServerState(state) {
-    if ((this.realm || 'over') !== 'rift') return;
     if (!state || !Number.isFinite(Number(state.hp))) return;
     this.serverAuthoritative = true;
+    if (Object.hasOwn(state, 'controller_id')) this.serverController = state.controller_id === this.game?.mmo?.you?.id;
     const previousHp = this.hp;
     const maxHp = Number(state.maxHp ?? state.max_hp);
     if (Number.isFinite(maxHp) && maxHp > 0) this.maxHp = maxHp;
-    if (Number.isFinite(Number(state.x))) this.x = Number(state.x);
-    if (Number.isFinite(Number(state.y))) this.y = Number(state.y);
-    if (Number.isFinite(Number(state.z))) this.z = Number(state.z);
-    if (Number.isFinite(Number(state.yaw))) this.yaw = Number(state.yaw);
+    if ([state.x, state.y, state.z].every((value) => Number.isFinite(Number(value)))) {
+      const target = { x: Number(state.x), y: Number(state.y), z: Number(state.z), yaw: Number(state.yaw) || 0 };
+      if (!this.serverTarget || this.serverController || Math.hypot(target.x - this.x, target.z - this.z) > 12) {
+        this.x = target.x; this.y = target.y; this.z = target.z; this.yaw = target.yaw;
+      }
+      this.serverTarget = target;
+    }
+    if (!this.serverController && typeof state.state === 'string') this.state = state.state;
     this.hp = Math.max(0, Math.min(this.maxHp, Number(state.hp)));
-    if (this.hp < previousHp && this.hp > 0) {
-      const dealt = previousHp - this.hp;
+    const freshHit = state.hit_id != null && state.hit_id !== this.lastServerHitId;
+    if (freshHit) this.lastServerHitId = state.hit_id;
+    if (freshHit || (state.hit_id == null && this.hp < previousHp && this.hp > 0)) {
+      const dealt = freshHit ? Number(state.damage) || 0 : previousHp - this.hp;
       this.flash = 0.14;
-      this.game.hud.floatText(...this.game.screenOf(this.x, this.y + 1.6, this.z), String(dealt));
+      if (dealt > 0) this.game.hud.floatText(...this.game.screenOf(this.x, this.y + 1.6, this.z), String(dealt) + (state.crit ? '!' : ''), state.crit ? 'crit' : '');
       this.game.audio.hit();
     }
     if (this.hp <= 0 && !this.dead) this.die();
@@ -596,20 +602,30 @@ export class Monster {
       this.deadAnim(dt);
       return;
     }
-    if (this.serverAuthoritative && (this.realm || 'over') !== 'rift') {
-      this.serverAuthoritative = false;
-      this.serverId = null;
-    }
     if (this.serverAuthoritative) {
       const state = g.mmo?.entities?.monsters?.find((entry) => entry.id === this.serverId);
       if (state) {
-        this.x = state.x;
-        this.y = state.y;
-        this.z = state.z;
-        this.yaw = state.yaw ?? this.yaw;
+        if (this.serverController) {
+          this.x = state.x; this.y = state.y; this.z = state.z;
+          this.yaw = state.yaw ?? this.yaw;
+        } else if (this.serverTarget) {
+          const blend = 1 - Math.exp(-dt * 10);
+          this.x += (this.serverTarget.x - this.x) * blend;
+          this.y += (this.serverTarget.y - this.y) * blend;
+          this.z += (this.serverTarget.z - this.z) * blend;
+          this.yaw += Math.atan2(Math.sin(this.serverTarget.yaw - this.yaw), Math.cos(this.serverTarget.yaw - this.yaw)) * blend;
+        }
+        if (!this.serverController && state.state) this.state = state.state;
         this.hp = state.hp;
         this.obj.position.set(this.x, this.y, this.z);
         this.obj.rotation.y = this.yaw;
+      }
+      if (this.serverController === false) {
+        this.t += dt;
+        this.flash = Math.max(0, this.flash - dt);
+        this.hitT = Math.max(0, this.hitT - dt);
+        this.animate(dt, 99);
+        return;
       }
     }
     if (this.puppet) {
