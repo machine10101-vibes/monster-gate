@@ -426,3 +426,12 @@
 - Checks: build pass; npm test 655 pass / 0 fail; server tests 86 pass; persistence 41 pass; server smoke pass. Local World 1 browser (signed-in dev account): client sent melee 9, bolt 10, Fireball 8, burn/poison ticks 1,2,2,2,1,2 — the server applied exactly 9, 10, 8, 1,2,2,2,1,2; stun sent. Solo core loop passes at five spots; 0 page errors.
 - Not verified: production (sandbox cannot reach Render). Kill rewards need the production Supabase adapter (local memory adapter refuses grants, pre-existing).
 - Release: committed on the working branch; not merged or published.
+
+### 2026-11-30 — Goal: blank maps / no monster attacks / no damage numbers / no skills / no animations (code inspection only)
+- Constraint: no game run, no server, no browser, no network (commits stay local; no push). Checks: `npm run build` and client unit tests `node --test tests/*.js` only.
+- Scan findings (most probable causes):
+  1. One shared cause for all five: `Game.loop` ran `step()` and `renderer.render()` in a single try. Any exception in `step()` (a monster's update, a remote hunter's update, projectiles, HUD) skipped every later system that frame — later monsters (no attacks or animations), HUD refresh (damage numbers, skill bar), the minimap — and the render itself, every frame, after a single toast.
+  2. World 1 server-driven monsters now run `animate()` without their AI (`think`), so a family animation that reads an AI-only field can throw every frame (cannot confirm without running).
+  3. `drawMinimap` called `drawImage` on a possibly missing map source, which throws.
+- Fix 1: per-monster and per-remote-hunter try/catch (reported once through `reportFault`), the frame still renders when `step()` throws, and the minimap skips drawing without a source. Test: `tests/world1-combat.test.js` (one new case); shake test pattern updated for the new loop shape.
+- Checks: build pass; client tests 570 pass / 0 fail.

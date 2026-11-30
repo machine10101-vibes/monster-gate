@@ -30,6 +30,6 @@ test('a bad distance never turns a shake into NaN', () => {
 
 test('only monster updates are attenuated; the hunter\'s own shakes are not', () => {
   assert.match(mainSrc, /shake\(a\) \{[^}]*const src = this\.shakeFrom;[^}]*a \*= shakeFalloff\(/s, 'shake scales by distance when a monster is the source');
-  const loop = mainSrc.match(/for \(const m of this\.monsters\) \{\s*this\.shakeFrom = m;\s*try \{\s*m\.update\(dt\);\s*\} finally \{\s*this\.shakeFrom = null;/);
+  const loop = mainSrc.match(/for \(const m of this\.monsters\) \{\s*this\.shakeFrom = m;\s*try \{\s*m\.update\(dt\);[\s\S]{0,200}?\} finally \{\s*this\.shakeFrom = null;/);
   assert.ok(loop, 'the source is set around each monster update and always cleared');
 });
