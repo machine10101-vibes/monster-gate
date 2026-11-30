@@ -917,6 +917,13 @@ export class MmoClient {
     return true;
   }
 
+  /** Send cosmetic active-skill event to nearby World 1 observers. */
+  sendSkillCast(skill) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false || typeof skill !== 'string') return false;
+    this.ws.send(encode('skill_cast', { skill }));
+    return true;
+  }
+
   attackMonster(monsterId, combo = 0, hit = null) {
     if (!this.ws || this.ws.readyState !== 1 || !monsterId) return false;
     this.view?.emitMove?.();
