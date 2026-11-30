@@ -175,3 +175,13 @@ Server messages: `party_invite {invite_id,from,expires_at}` and `party_state {pa
 
 Client sends `whisper {to,text}`; the server echoes a `chat` frame with `channel: "whisper"` only to sender and recipient. Whisper text is limited to 120 characters and uses the chat rate limit. A `/w Hunter message` command never falls back to public chat when whispers are unavailable.
 
+
+### `shot` (cosmetic basic ranged shot)
+
+Client → server: `{ "type": "shot", "weapon": "bow" | "crossbow" | "wand" | "staff", "yaw": <radians> }`.
+The server ignores any position in the frame, uses its own pose for the hunter, drops unknown
+weapons and anything faster than one shot per 150 ms, then relays to hunters in range:
+
+Server → client: `{ "type": "shot", "caster_id", "weapon", "x", "y", "z", "yaw" }`.
+
+It never deals damage; hits still go through `attack`.

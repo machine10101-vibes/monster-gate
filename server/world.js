@@ -42,6 +42,8 @@ export function armorReduction(armor, crafted) {
 }
 
 /** Monster strike after the hunter's dodge, hit grace and armor, matching Player#hurt. */
+const SHOT_WEAPONS = new Set(['bow', 'crossbow', 'wand', 'staff']);
+
 export const PVE_ROLL_MS = 420;
 export const PVE_ROLL_COOLDOWN_MS = 1200;
 
@@ -301,6 +303,7 @@ export class World {
       else if (msg.type === 'monster_move') this.moveMonster(session, msg);
       else if (msg.type === 'monster_status') this.monsterStatus(session, msg);
       else if (msg.type === 'skill_cast') this.relaySkillCast(session, msg);
+      else if (msg.type === 'shot') this.relayShot(session, msg);
       else if (msg.type === 'loot_roll_choice') this.lootChoice(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'pvp_queue') this.pvp.enqueue(session, String(msg.mode || '1v1'));
       else if (msg.type === 'pvp_confirm') this.pvp.confirm(session, msg.proposal_id, msg.accept === true);
@@ -638,6 +641,26 @@ export class World {
       if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
       this._send(observer.ws, 'skill_cast', {
         caster_id: session.id, skill: id, x: session.x, y: session.y, z: session.z, yaw: session.yaw,
+      });
+    }
+  }
+
+  /**
+   * Cosmetic relay of a basic ranged shot so nearby hunters see the projectile. Position comes
+   * from the server's pose; the client only names the weapon kind and aim. At most one per 150 ms.
+   */
+  relayShot(session, msg) {
+    if (session.gone || !session.authed || this.players.get(session.id) !== session) return;
+    const weapon = SHOT_WEAPONS.has(msg.weapon) ? msg.weapon : '';
+    const yaw = Number(msg.yaw);
+    if (!weapon || !Number.isFinite(yaw)) return;
+    const now = this.now();
+    if (now - (session.shotFxAt ?? -Infinity) < 150) return;
+    session.shotFxAt = now;
+    for (const observer of this.players.values()) {
+      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
+      this._send(observer.ws, 'shot', {
+        caster_id: session.id, weapon, x: session.x, y: session.y, z: session.z, yaw: Math.max(-Math.PI * 8, Math.min(Math.PI * 8, yaw)),
       });
     }
   }
