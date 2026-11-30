@@ -681,8 +681,11 @@ export class WorldView {
             { color, width: msg.skill === 'fireball' ? 0.3 : 0.13, life: 0.14 }
           );
           v.glow(px, origin.y, pz, color, msg.skill === 'fireball' ? 1.5 : 0.8, 0.12);
-          // A visual flight ending is not a confirmed hit; only combat events can show impacts.
-          if (self.t >= duration) return false;
+          // End-of-flight dissipation is cosmetic, never a claimed hit or damage event.
+          if (self.t >= duration) {
+            v.sparks(px, origin.y, pz, [color], 7, 1.6, 0.05, 0.22, 1);
+            return false;
+          }
           return true;
         },
       });
