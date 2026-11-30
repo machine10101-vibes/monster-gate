@@ -245,8 +245,12 @@ export async function syncHunt(session, progress, gate = { open: true }) {
 /** Durable, single-flight account save queue. */
 export function schedulePush(session, data, onDone) {
   if (!cloudHuntAllowed(session)) return;
+  const previous = pending;
   pending = { session, data: JSON.parse(JSON.stringify(data)), onDone };
   persist(pending);
+  // A replaced job must never leave a logout confirmation waiting indefinitely.
+  // The new snapshot remains in the durable outbox and will be sent next.
+  if (previous) previous.onDone?.({ error: true, superseded: true });
   if (!timer && !inFlight) timer = setTimeout(flushCloud, 150);
 }
 
