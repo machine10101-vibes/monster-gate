@@ -237,6 +237,8 @@ export function castSkill(game, id) {
     p.castSkillId = null;
   }
   if (!ok) return false;
+  // Broadcast successful casts once; the world server validates the learned skill.
+  game?.mmo?.sendSkillCast?.(id);
   SKILLFX.castFlourish?.(game, p, id);
   pay(game, skill);
   const haste = skillMods(game).haste || 0;
