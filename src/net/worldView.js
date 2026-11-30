@@ -531,6 +531,13 @@ export class WorldView {
       if (point?.length >= 2 && point[2] !== false && Number.isFinite(Number(result.damage))
         && (result.hit_id == null || monster.lastServerHitId !== result.hit_id)) {
         this.game?.hud?.floatText?.(point[0], point[1], String(Math.max(0, Math.floor(Number(result.damage)))), '');
+        // Only the server-confirmed combat result can trigger a hit burst.
+        if (Number(result.damage) > 0 && this.game?.vfx) {
+          const v = this.game.vfx;
+          const x = monster.x, y = (monster.y || 0) + 1.2, z = monster.z;
+          v.flash(x, y, z, 0xffd67a, 1.7, 0.18);
+          v.sparks(x, y, z, [0xffffff, 0xffd67a], 8, 2, 0.06, 0.3, 1);
+        }
       }
     }
     return !!monster;
