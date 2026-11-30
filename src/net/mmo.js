@@ -653,6 +653,10 @@ export class MmoClient {
       if (pending) { this.pendingGather.delete(String(msg.request_id)); pending(msg); }
       return;
     }
+    if (msg.type === 'skill_cast') {
+      this.view?.playRemoteSkill?.(msg);
+      return;
+    }
     if (msg.type === 'combat_result') {
       this.view?.applyCombatResult?.(msg);
       return;
