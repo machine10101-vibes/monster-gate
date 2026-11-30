@@ -221,6 +221,23 @@ test('authoritative combat results update local monster health and show server d
   assert.equal(view.applyCombatResult({ monster_id: 'missing', damage: 9, hp: 0, killed: true }), false);
 });
 
+test('playRemoteSkill plays a body cast and a cosmetic ranged projectile', () => {
+  const game = stubGame();
+  const shots = [];
+  game.spawnProjectile = (o) => shots.push(o);
+  const view = new WorldView(game, { spawnRemote: stubRemote });
+  view.live = true;
+  view.applySnapshot([{ id: 'a', name: 'Ann', x: 70, y: 3, z: 74, yaw: 0.4 }]);
+  const remote = view.actors.get('a').remote;
+  remote.playSkill = function playSkill(skill, yaw) { this.cast = { skill, yaw }; };
+  view.playRemoteSkill({ caster_id: 'a', skill: 'fireball', yaw: 0.4, x: 70, y: 3, z: 74 });
+  assert.equal(remote.cast.skill, 'fireball');
+  assert.equal(shots.length, 1);
+  assert.equal(shots[0].owner, 'remote');
+  assert.equal(shots[0].cosmetic, true);
+  assert.equal(shots[0].dmg, 0);
+});
+
 test('WorldView interpolates before the game step presents a pose', () => {
   const game = stubGame();
   const view = new WorldView(game, { spawnRemote: stubRemote });

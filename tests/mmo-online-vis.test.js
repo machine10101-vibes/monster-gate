@@ -18,6 +18,8 @@ test('server-driven monsters count down spawnT so grow-in is not stuck at scale 
   const start = monSrc.indexOf('if (this.serverAuthoritative)');
   const server = monSrc.slice(start, monSrc.indexOf('if (this.puppet)'));
   assert.match(server, /this\.spawnT = Math\.max\(0, this\.spawnT - dt\)/);
+  assert.match(server, /this\.animate\(dt, 99\)/);
+  assert.match(monSrc, /const spawnS = easeOutBack\(1 - clamp\(this\.spawnT \/ 0\.6, 0, 1\)\)/);
 });
 
 test('World 1 live sessions do not spawn client-only region packs', () => {
@@ -29,11 +31,17 @@ test('World 1 live sessions do not spawn client-only region packs', () => {
   const update = monSrc.slice(monSrc.indexOf('  update(dt) {'), monSrc.indexOf('  fillChickens(dt)'));
   assert.match(update, /worldCombatLive\(this\.game\)/);
   assert.match(update, /cullLocalOnlineMobs/);
+  assert.match(mainSrc, /const realmOf = \(zone\) => \(zone === 'rift' \? 'rift' : zone === 'cave' \? 'cave' : 'over'\)/);
+  assert.match(mainSrc, /realmOf\(candidate\.zone\) === \(m\.realm \|\| 'over'\)/);
 });
 
 test('a server hit plays impact/sparks/flinch once even if monster_state arrives first', () => {
-  assert.match(monSrc, /playServerHitFx\(\) \{/);
-  assert.match(monSrc, /lastServerHitFx/);
+  const fx = monSrc.slice(monSrc.indexOf('playServerHitFx() {'), monSrc.indexOf('applyServerAnimState(serverState)'));
+  assert.match(fx, /lastServerHitFx/);
+  assert.match(fx, /this\.hitT = 0\.34/);
+  assert.match(fx, /g\.fx\?\.impact\?/);
+  assert.match(fx, /g\.vfx\?\.sparks\?/);
+  assert.match(monSrc, /this\.playServerHitFx\(\)/);
   assert.match(viewSrc, /monster\.playServerHitFx\?\.\(\)/);
   assert.match(monSrc, /Math\.hypot\(this\.x - hp0\.x, this\.z - hp0\.z\) <= DAMAGE_TEXT_RANGE/);
   assert.equal(DAMAGE_TEXT_RANGE, 45);
@@ -74,4 +82,13 @@ test('409 save refusal finishes logout and is not retried', () => {
   assert.match(mainSrc, /session\.kind === 'email' && this\.cloudConflict/);
   assert.match(mainSrc, /saveRegressedTold/);
   assert.match(mainSrc, /rememberHunter\([\s\S]*?false\)/);
+});
+
+test('account saves are change-driven at 30s, with a forced push on hide and logout', () => {
+  assert.match(mainSrc, /const CLOUD_AUTOSAVE_MS = 30000;/);
+  assert.match(mainSrc, /const CLOUD_PUSH_MIN_MS = 30000;/);
+  assert.match(mainSrc, /if \(document\.hidden\) \{[\s\S]{0,180}scheduleAccountSave\(\{ force: true \}\)/);
+  assert.match(mainSrc, /addEventListener\('pagehide'[\s\S]{0,180}scheduleAccountSave\(\{ force: true \}\)/);
+  const signOut = mainSrc.slice(mainSrc.indexOf('async signOut(repromptKlever)'), mainSrc.indexOf('\n  async ', mainSrc.indexOf('async signOut(repromptKlever)') + 10));
+  assert.match(signOut, /schedulePush\(session, this\.roster\.data/);
 });
