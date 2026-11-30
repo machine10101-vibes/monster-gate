@@ -25,6 +25,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Install persistence adapter dependencies
+        run: npm ci --prefix server/persistence
       - name: Stamina XP rollback regression
         run: node --test tests/skill-xp-rollback.test.js
       - name: Full gameplay tests
