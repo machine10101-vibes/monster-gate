@@ -40,3 +40,15 @@ test('stuns and slows on a server monster are sent to the server', () => {
   assert.match(monSrc, /\(kind === 'stun' \|\| kind === 'slow'\) && this\.serverAuthoritative && this\.serverId/);
   assert.match(mmoSrc, /encode\('monster_status', \{ monster_id: String\(monsterId\), kind, time:/);
 });
+
+test('one faulty monster, remote hunter or system cannot freeze the frame or blank the screen', () => {
+  assert.match(mainSrc, /for \(const r of this\.remotes\.values\(\)\) \{\s*try \{\s*r\.update\(dt\);\s*\} catch \(err\) \{\s*this\.reportFault\(err\);/);
+  assert.match(mainSrc, /m\.update\(dt\);\s*if \(m\.serverAuthoritative\) this\.mmo\?\.updateMonster\?\.\(m\);\s*\} catch \(err\) \{\s*this\.reportFault\(err\);/);
+  assert.match(mainSrc, /try \{\s*this\.step\(dt, rawMs \/ 1000\);\s*\} catch \(err\) \{[\s\S]{0,120}this\.reportFault\(err\);\s*\}/);
+  const hudSrc = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
+  assert.match(hudSrc, /if \(!mapSrc\) return;/);
+});
+
+test('starting a hunt never leaves the camp class that hides damage numbers', () => {
+  assert.match(mainSrc, /document\.body\.classList\.add\('hunting'\);[\s\S]{0,200}if \(!this\.charSelect\?\.active\) document\.body\.classList\.remove\('selecting'\);/);
+});

@@ -609,9 +609,12 @@ export class HUD {
     const sx = Math.round(px - origin.x - N / 2);
     const sz = Math.round(pz - origin.z - N / 2);
     const mapScale = cave ? 1 : (world.minimapScale || 1);
+    const mapSrc = cave ? cave.minimap : world.minimapCanvas;
+    // drawImage throws on a missing source, which stopped the whole frame; draw the blank backing instead.
+    if (!mapSrc) return;
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(
-      cave ? cave.minimap : world.minimapCanvas,
+      mapSrc,
       sx * mapScale,
       sz * mapScale,
       N * mapScale,

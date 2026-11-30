@@ -620,6 +620,8 @@ class Game {
     }
     if (this.wallet.kind === 'guest') this.cloudState = 'off';
     document.body.classList.add('hunting');
+    // `selecting` hides the damage numbers and nameplates; it belongs to the character camp only.
+    if (!this.charSelect?.active) document.body.classList.remove('selecting');
     if (this.input.touch && (this.isLandscape() || isTablet())) {
       // Avoid requesting a native orientation lock during the first world entry.
       // Some Android in-app WebViews restart their renderer while changing orientation.
@@ -4509,7 +4511,12 @@ class Game {
         this.slowT -= dt;
         dt *= this.slowK + (1 - this.slowK) * Math.max(0, 1 - this.slowT / 0.25) * (this.slowT < 0.25 ? 1 : 0);
       }
-      this.step(dt, rawMs / 1000);
+      try {
+        this.step(dt, rawMs / 1000);
+      } catch (err) {
+        // Still draw the frame: a fault in one system must not leave the world blank.
+        this.reportFault(err);
+      }
       if (this.world && this.player && this.started) {
         const px = this.player.pos.x;
         const pz = this.player.pos.z;
@@ -4557,16 +4564,26 @@ class Game {
     updateRift(this, dt);
     if (this.player) updateSkillWorld(this, dt);
     this.net.update(dt);
-    for (const r of this.remotes.values()) r.update(dt);
+    // One broken remote hunter or monster must not stop the frame: an exception here used to skip
+    // every later monster (no attacks), the HUD (no damage numbers, skills), the minimap and the render.
+    for (const r of this.remotes.values()) {
+      try {
+        r.update(dt);
+      } catch (err) {
+        this.reportFault(err);
+      }
+    }
     if (!this.campParked) {
       for (const m of this.monsters) {
         this.shakeFrom = m;
         try {
           m.update(dt);
+          if (m.serverAuthoritative) this.mmo?.updateMonster?.(m);
+        } catch (err) {
+          this.reportFault(err);
         } finally {
           this.shakeFrom = null;
         }
-        if (m.serverAuthoritative) this.mmo?.updateMonster?.(m);
       }
       if (this.monsters.some((m) => m.remove)) {
         for (const m of this.monsters) if (m.remove) m.dispose();
