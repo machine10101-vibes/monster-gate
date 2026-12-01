@@ -473,3 +473,47 @@
 - Checks run: `npm test` 680/680; `npm run build` pass; `node server/scripts/smoke.mjs` pass (`two clients on :46819, move + chat in sync`). Two-client local test `tests/mmo-attack-pose.test.js` proves combo/attack_u reaches the other client. Burst test ≤12 moves/s.
 - Browser gameplay not run (no live app session here). Core loop covered by unit/integration tests only.
 - Release: PR vs main pending; not merged, not published.
+
+### 2026-12-01 — Release: PR #376 (hunter level, Attack/Defense, training choice, tougher monsters, World 1 XP split)
+- Merged current main first (PRs #373/#374: World 1 AOI sync, remote skill casts, combat pose, save fixes). Only log files conflicted; one merge interaction fixed (roster.js needed the SKILL_ORDER import main's retainEarnedXp uses). After merge: build pass; npm test 698 pass; server 89 pass; persistence 41 pass; smoke pass; local World 1 browser: monsters attack (9 hits), hit parity exact, stun reaches server; solo core loop passes; 0 page errors.
+- PR #376 checks: verify, test-and-build, verify-xp-persistence all success. Squash-merged to main as 14661ad.
+- GitHub Pages: gh-pages version.json reads "14661ad"; "Build and publish GitHub Pages" and "World 1 production verification" success on 14661ad.
+- World 1 server (Render): /healthz on monster-gate-world-1.onrender.com returns ok (protocol 1). The deployed commit could not be read: no Render API key in this session (credentials cannot be saved here), and /healthz does not report a commit.
+- Database: World 1 reward migration already applied (20261201025044 world_reward_attack_defense_xp).
+
+### 2026-12-01 — World 1 mining: rocks flash, no ore, no respawn
+- Report: mining on World 1 starts, then the ore flashes; no ore arrives and the rock does not reset.
+- Reproduced (local World 1, signed-in dev account, browser): the server grants the ore and Mining XP and marks the rock depleted (`ready: false`), but `MmoClient.syncAuthoritativeNodes` left the local respawn countdown at 0, so the very next frame `gatherSite.js` "respawned" the rock with its sparkle pop. Monster deltas re-run the node sync several times a second, so the rock flickered depleted/full continuously, looked minable while the server refused it ("That node is not ready", no ore), and showed no change when the server really respawned it.
+- Production check (Supabase connector, read-only): no Postgres errors in 24 h; every `characters` PATCH (the server's gather save) returned 200. The server side works; the client display was wrong.
+- Fix: while the server says a node is depleted, its local countdown is held (`Infinity`); when the server says it is ready again the rock grows back (`pop`).
+- Tests: new `tests/world1-mining.test.js` (3); 2 fail with the fix reverted.
+- Checks: build pass; npm test 701 pass / 0 fail; persistence 41 pass; server smoke pass. Browser (local World 1): mined copper at 24 s (ore 0 → 1, 17.5 Mining XP), rock stayed depleted with no flicker, server respawned it 11 s later and it grew back at 34 s. World 1 monster attacks unchanged (9 hits, windup/attack/recover).
+- Release: committed on the working branch; not merged or published.
+
+### 2026-12-01 — World 1: signed-in hunter sent to the sign-in window when hitting a monster
+- Report: signed in and in World 1; hitting a monster opened a window asking to sign in.
+- Findings:
+  - Any `auth` error frame makes the client hold the connection and show the sign-in window (`holdForAuth`), including an action refused mid-game.
+  - The World 1 socket never refreshed the Supabase access token (about one hour). Any reconnect (Render free plan sleeps/wakes the server: restarts at 05:03 and 05:44 UTC today, no `server_failed` events; or a network drop) sent the expired token, the server answered `auth`, and the hunter was asked to sign in.
+  - Render: the live World 1 server is still on 61908c3 (PR #374); the merge of PR #376 (14661ad) did not deploy automatically (no deploy or commit_ignored event for it).
+- Fix (client, `src/net/mmo.js`): the token is refreshed (when within a minute of expiry) before every connect and reconnect, and handed to the socket (`freshenToken`, `refreshAccountSession`); an `auth` refusal after joining reconnects quietly on a fresh socket; a refused sign-in is refreshed and retried once when a refresh is possible, and only then shows the sign-in window.
+- Tests: new `tests/world1-auth.test.js` (4).
+- Checks: build pass; npm test 705 pass / 0 fail; persistence 41 pass; server smoke pass. Local World 1 browser: signed-in join, monsters attack (9 hits), hit parity exact, stun reaches the server, mining depletes and respawns with the ore granted.
+- Release: committed on the working branch with the mining fix (3decf54); not merged or published.
+- Render: deploy of 14661ad (PR #376) triggered through the Render connector (the merge had not auto-deployed); deploy dep-dc768bh5efls73fda49g live at 2026-12-01T06:08:12Z; /healthz ok. The live World 1 server now matches the live client (gh-pages 14661ad).
+
+### 2026-12-01 — World 1: chickens take no damage; XP only for landed strikes; mining still stuck (live)
+- Report: mined ore never goes away or respawns; chickens take no damage; Strength/Attack/Defense XP should come only from successful strikes.
+- Mining: the live client predates the node-sync fix (3decf54, not yet published); the reported symptom is that bug.
+- Chickens: on World 1 a monster the server does not run (chickens, local roamers) had every hit sent to the server, which had nothing to apply it to, so it never took damage. It now takes the hit locally as in solo; its World 1 kill counts for kills and quests but pays no gold, drops or parts (the World 1 economy stays server-side).
+- XP: training ran before the hit was applied, so swings at a chicken on World 1 gave XP for nothing. Strength/Attack/Defense XP is now granted only in the three paths where damage lands (solo takeHit, co-op relay, local-only monster on World 1); misses give none; World 1 server monsters still pay XP on the kill.
+- Tests: `tests/combat-stats.test.js` pin updated (one training helper, called only in the landed paths; World 1 local kill pays nothing).
+- Checks: build pass; npm test 705 pass / 0 fail; persistence 41 pass; smoke pass. Local World 1 browser: a chicken took 12 → 0 and died; 12 landed strikes gave 2.7 XP each, the miss 0; gold +0. Regression: monsters attack (9 hits), hit parity exact (10/11/8 and every damage-over-time tick), stun reaches the server.
+- Release: committed on the working branch; not merged or published.
+- Mining regression on this build (local World 1 browser): rock full → depleted when mined (ore 0 → 1, 17.5 Mining XP) → server respawn 11 s later shows it full again; no flicker.
+
+## 2026-12-01 — No monster sounds behind the login screen or from far away
+- Cause: monsters keep simulating behind the title/character screens, and sandworms hunt scorpions/crocodiles by themselves; their roars and smashes went straight to the speakers with no range or hunt check.
+- Fix: `Audio8.quiet` (tone/noise return early) is set around each monster update from `monsterAudible(started, player, x, z)`: silent before the hunt starts and beyond 60 units (`SOUND_RANGE`, src/engine/shakeFalloff.js). Same pattern as the shake falloff. Hunter, UI and hit sounds are untouched.
+- Verification: title sim (30 s game time) 84 audible monster sounds → 0; `npm test` 706/706; `npm run build` ok; `node server/scripts/smoke.mjs` ok; solo core loop (move, attack, roll in 5 villages) 0 errors.
+- World 1 freeze from character select: not reproduced locally; diagnosis logged in failures.md. Not deployed: branch only, waiting on the user to publish.

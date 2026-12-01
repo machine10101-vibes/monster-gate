@@ -86,7 +86,13 @@ test('World 1 monsters use the same health as solo play', () => {
 test('the game wires misses, armor, Defense and the level plate', () => {
   const main = src('../src/main.js');
   assert.match(main, /if \(weapon && Math\.random\(\) >= hitChance\(this\.progress\?\.level\?\.\('attack'\) \|\| 1, m\.level \|\| 1\)\) \{[\s\S]{0,160}'Miss', 'miss'\);\s*return false;/);
-  assert.match(main, /if \(kind !== 'dot' && !m\.serverAuthoritative\) this\.gather\?\.trainCombat\?\.\(2 \+ \(Number\(dmg\) \|\| 0\) \* 0\.8\);/, 'landed attacks train the selected stats');
+  const strike = main.slice(main.indexOf('  strikeMonster(m, dmg'), main.indexOf('  enterPvpArenaFromServer('));
+  assert.match(strike, /const trainLanded = \(\) => \{\s*if \(kind !== 'dot'\) this\.gather\?\.trainCombat\?\.\(2 \+ \(Number\(dmg\) \|\| 0\) \* 0\.8\);/);
+  // XP only after the damage is applied: never before the miss roll or a dropped hit.
+  assert.equal((strike.match(/trainCombat/g) || []).length, 1, 'one training helper');
+  assert.equal((strike.match(/trainLanded\(\);/g) || []).length, 3, 'trained only in the three landed paths');
+  assert.match(strike, /m\.takeHit\(dmg, dx, dz, knock, crit\);\s*trainLanded\(\);\s*return true;\s*\}\s*$/, 'a monster the server does not run takes the hit on World 1');
+  assert.match(main, /const worldOne = this\.mmo\?\.ws\?\.readyState === 1 && this\.mmo\.you\?\.guest === false;\s*if \(!serverAuthoritative && !worldOne\) \{/, 'its World 1 kill pays no gold or drops');
   const mon = src('../src/entities/monsters.js');
   assert.match(mon, /this\.level = monsterLevel\(type\);\s*this\.armor = monsterArmor\(this\.level\);\s*this\.maxHp = monsterHp\(d\.hp\);/);
   assert.match(mon, /dmg = armoredDamage\(dmg, this\.level\);/);

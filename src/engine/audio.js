@@ -4,6 +4,8 @@ export class Audio8 {
     this.enabled = true;
     this.master = null;
     this.last = {};
+    // Set by the game while a far-off monster (or any monster behind the title screen) updates.
+    this.quiet = false;
   }
 
   unlock() {
@@ -29,7 +31,7 @@ export class Audio8 {
   }
 
   tone(freq, dur, type = 'square', vol = 0.2, slide = 0, delay = 0) {
-    if (!this.ctx || !this.enabled) return;
+    if (!this.ctx || !this.enabled || this.quiet) return;
     const t = this.ctx.currentTime + delay;
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
@@ -45,7 +47,7 @@ export class Audio8 {
   }
 
   noise(dur, vol = 0.2, freq = 1800, q = 0.8, delay = 0) {
-    if (!this.ctx || !this.enabled) return;
+    if (!this.ctx || !this.enabled || this.quiet) return;
     const t = this.ctx.currentTime + delay;
     const s = this.ctx.createBufferSource();
     s.buffer = this.noiseBuf;

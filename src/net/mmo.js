@@ -26,6 +26,15 @@ function isAccountId(value) {
 }
 
 const BACKOFF = [1000, 2000, 4000, 8000, 15000];
+
+/** The signed-in account's session with a current access token (refreshed near expiry). */
+async function defaultRefreshSession({ force = false } = {}) {
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return null;
+  const { readAccount, refreshAccountSession } = await import('../wallet/account.js');
+  const account = readAccount();
+  if (!account?.accessToken) return null;
+  return refreshAccountSession(account, { force });
+}
 const PING_MS = 5_000;
 const TOKEN_WATCH_MS = 400;
 export const WAKE_ETA_SEC = 60;
@@ -405,7 +414,45 @@ export class MmoClient {
     // Choosing World 1 starts the hunt on the socket. A health probe must not
     // hold the player on the login-queue screen.
     this.setStatus(this.attempt ? 'reconnecting' : 'connecting');
+    // A sign-in token lasts about an hour. Reconnecting after a server restart or a network drop
+    // with an expired token was refused as signed out, so refresh it first when it is near expiry.
+    await this.freshenToken();
+    if (gen !== this.wakeGen || this.closed || this.fatal) return;
     this.openSocket();
+  }
+
+  /** True when a refreshed sign-in token could be obtained (a refresher, or a stored refresh token). */
+  canRefreshToken() {
+    if (typeof this.opts.refreshSession === 'function') return true;
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return false;
+    try {
+      const raw = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      return !!(raw && typeof raw.refreshToken === 'string' && raw.refreshToken);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Refreshes the account's sign-in token when it is close to expiry (or always with force) and
+   * hands the new token to the socket. Never throws and never holds a connect for long.
+   */
+  async freshenToken({ force = false } = {}) {
+    const refresh = this.opts.refreshSession ?? defaultRefreshSession;
+    if (typeof refresh !== 'function') return null;
+    try {
+      const session = await Promise.race([
+        refresh({ force }),
+        new Promise((resolve) => setTimeout(() => resolve(null), 6000)),
+      ]);
+      const token = typeof session?.accessToken === 'string' ? session.accessToken : '';
+      if (!token) return null;
+      const wallet = this.game?.wallet;
+      if (wallet && typeof wallet.accessToken === 'string' && wallet.accessToken !== token) wallet.accessToken = token;
+      return session;
+    } catch {
+      return null;
+    }
   }
 
   openSocket() {
@@ -445,7 +492,7 @@ export class MmoClient {
       this.you = null;
       console.info('World socket closed', event?.code, event?.reason || '');
       this.ws = null;
-      if (!this.closed && !this.fatal && !this.authHold) this.schedule();
+      if (!this.closed && !this.fatal && !this.authHold && !this.authRetrying) this.schedule();
     };
     if (typeof ws.addEventListener === 'function') {
       ws.addEventListener('open', onOpen);
@@ -671,6 +718,7 @@ export class MmoClient {
       return;
     }
     if (msg.type === TYPES.welcome) {
+      this.authRetried = false;
       this.attempt = 0;
       this.you = msg.you || null;
       this.updatePvpBoard();
@@ -727,6 +775,33 @@ export class MmoClient {
         return;
       }
       if (msg.code === 'auth') {
+        // Already in World 1: the server refused an action on a connection it no longer treats as
+        // this hunter's (a stale socket after a restart or a second login). Sign in again quietly
+        // on a fresh connection instead of sending a signed-in hunter to the sign-in window.
+        if (this.you && this.ws) {
+          const ws = this.ws;
+          console.info('World 1 refused an action as signed out; reconnecting', msg.message || '');
+          try { ws.close(); } catch { /* the close handler reconnects */ }
+          return;
+        }
+        // The sign-in itself was refused: the token may simply have expired. Refresh it once and
+        // retry before asking the hunter to sign in.
+        if (!this.authRetried && this.canRefreshToken()) {
+          this.authRetried = true;
+          this.authRetrying = true;
+          void this.freshenToken({ force: true }).then((session) => {
+            this.authRetrying = false;
+            if (this.closed || this.fatal) return;
+            if (session?.accessToken) {
+              this.connect();
+              return;
+            }
+            this.holdForAuth();
+            toast(this.game, msg.message || 'Sign in to hunt online. Guests stay solo.');
+            this.setStatus('error', { code: 'auth', message: msg.message || 'Sign in to hunt online.' });
+          });
+          return;
+        }
         this.holdForAuth();
         toast(this.game, msg.message || 'Sign in to hunt online. Guests stay solo.');
         this.setStatus('error', { code: 'auth', message: msg.message || 'Sign in to hunt online.' });
@@ -776,8 +851,19 @@ export class MmoClient {
         || nodes.find((entry) => entry.type === local.type && Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
       if (!remote) continue;
       local.serverId = remote.id;
-      local.ready = remote.ready !== false;
-      if (local.respawnT != null && local.ready) local.respawnT = 0;
+      const ready = remote.ready !== false;
+      const wasReady = local.ready !== false;
+      if (local.respawnT != null) {
+        // The server says when a depleted node comes back. A local countdown left at 0 respawned
+        // it on the very next frame, so the rock flashed full/depleted on every server update and
+        // looked minable while the server still refused it.
+        if (!ready) local.respawnT = Infinity;
+        else if (!wasReady) {
+          local.respawnT = 0;
+          local.pop = 0.0001;
+        }
+      }
+      local.ready = ready;
       if (local.full) local.full.visible = local.ready;
       if (local.dead) local.dead.visible = !local.ready;
     }
