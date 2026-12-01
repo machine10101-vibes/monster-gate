@@ -501,3 +501,12 @@
 - Checks: build pass; npm test 705 pass / 0 fail; persistence 41 pass; server smoke pass. Local World 1 browser: signed-in join, monsters attack (9 hits), hit parity exact, stun reaches the server, mining depletes and respawns with the ore granted.
 - Release: committed on the working branch with the mining fix (3decf54); not merged or published.
 - Render: deploy of 14661ad (PR #376) triggered through the Render connector (the merge had not auto-deployed); deploy dep-dc768bh5efls73fda49g live at 2026-12-01T06:08:12Z; /healthz ok. The live World 1 server now matches the live client (gh-pages 14661ad).
+
+### 2026-12-01 — World 1: chickens take no damage; XP only for landed strikes; mining still stuck (live)
+- Report: mined ore never goes away or respawns; chickens take no damage; Strength/Attack/Defense XP should come only from successful strikes.
+- Mining: the live client predates the node-sync fix (3decf54, not yet published); the reported symptom is that bug.
+- Chickens: on World 1 a monster the server does not run (chickens, local roamers) had every hit sent to the server, which had nothing to apply it to, so it never took damage. It now takes the hit locally as in solo; its World 1 kill counts for kills and quests but pays no gold, drops or parts (the World 1 economy stays server-side).
+- XP: training ran before the hit was applied, so swings at a chicken on World 1 gave XP for nothing. Strength/Attack/Defense XP is now granted only in the three paths where damage lands (solo takeHit, co-op relay, local-only monster on World 1); misses give none; World 1 server monsters still pay XP on the kill.
+- Tests: `tests/combat-stats.test.js` pin updated (one training helper, called only in the landed paths; World 1 local kill pays nothing).
+- Checks: build pass; npm test 705 pass / 0 fail; persistence 41 pass; smoke pass. Local World 1 browser: a chicken took 12 → 0 and died; 12 landed strikes gave 2.7 XP each, the miss 0; gold +0. Regression: monsters attack (9 hits), hit parity exact (10/11/8 and every damage-over-time tick), stun reaches the server.
+- Release: committed on the working branch; not merged or published.

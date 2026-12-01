@@ -2788,7 +2788,10 @@ class Game {
     // A monster killed by the Tyrant Rex (or any other monster) gives the hunter nothing.
     if (m.slainBy) return;
     this.kills++;
-    if (!serverAuthoritative) {
+    // On World 1 gold, drops and parts come only from the server. A monster only this game spawned
+    // (a chicken, a local roamer) still counts for kills and quests but pays nothing here.
+    const worldOne = this.mmo?.ws?.readyState === 1 && this.mmo.you?.guest === false;
+    if (!serverAuthoritative && !worldOne) {
     if (m.type === 'orcscout') {
       if (Math.random() < 0.72) {
         const n = m.def.gold[0] + Math.floor(Math.random() * (m.def.gold[1] - m.def.gold[0] + 1));
@@ -3283,16 +3286,20 @@ class Game {
       this.hud.floatText(...this.screenOf(m.x, m.y + 1.4 + (m.hover || 0), m.z), 'Miss', 'miss');
       return false;
     }
-    // Every landed attack trains the stats the hunter selected (Strength, Attack, Defense), split
-    // evenly. On World 1 a server monster's kill pays its XP instead.
-    if (kind !== 'dot' && !m.serverAuthoritative) this.gather?.trainCombat?.(2 + (Number(dmg) || 0) * 0.8);
+    // Strength/Attack/Defense XP only for a strike that actually lands its damage, split between the
+    // selected stats. On World 1 a server monster's kill pays its XP instead.
+    const trainLanded = () => {
+      if (kind !== 'dot') this.gather?.trainCombat?.(2 + (Number(dmg) || 0) * 0.8);
+    };
     if (this.net?.role === 'guest') {
       this.net.relayHit(m, dmg, dx, dz, knock, crit);
+      trainLanded();
       return true;
     }
     const serverCombat = this.mmo?.ws?.readyState === 1 && this.mmo.you?.guest === false;
     if (!serverCombat) {
       m.takeHit(dmg, dx, dz, knock, crit);
+      trainLanded();
       return true;
     }
     // A mark amplifies every hit but a damage-over-time tick, and armor softens it, as
@@ -3313,7 +3320,13 @@ class Game {
       m.serverId = serverMob.candidate.id;
       m.serverAuthoritative = true;
       this.mmo.attackMonster(serverMob.candidate.id, this.player?.combo || 0, hit);
+      return true;
     }
+    // A monster only this game spawned (chickens, local roamers): the server has nothing to apply
+    // the hit to, so it used to be dropped and the monster never took damage. It takes the hit here,
+    // as in solo; on World 1 its kill pays no gold or drops (see onMonsterKilled).
+    m.takeHit(dmg, dx, dz, knock, crit);
+    trainLanded();
     return true;
   }
 
