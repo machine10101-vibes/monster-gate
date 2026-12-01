@@ -1,6 +1,7 @@
 import { CLASSES } from '../data/skills.js';
 import { LEVEL_SKILLS, MAX_LEVEL, SKILL_ORDER, xpForLevel } from '../data/gathering.js';
 import { iconCanvas } from './icons.js';
+import { TRAINABLE } from '../data/combatStats.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 
@@ -65,6 +66,13 @@ export function mountStats(body, game, initial = null) {
       fill.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%';
       bar.appendChild(fill);
       b.append(n, l, bar);
+      if (TRAINABLE.includes(id) && pr.trainFocus.includes(id)) {
+        b.classList.add('train-on');
+        const t = document.createElement('span');
+        t.className = 'st-train';
+        t.textContent = 'Training';
+        b.appendChild(t);
+      }
       b.onclick = () => {
         sel = id;
         game.audio.select();
@@ -80,6 +88,33 @@ export function mountStats(body, game, initial = null) {
     split.append(main, side);
     root.appendChild(split);
     body.appendChild(root);
+  };
+
+  /** Strength, Attack and Defense: choose which gain XP from attacking monsters (split evenly). */
+  const trainToggle = (id) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'st-trainbox';
+    const on = pr.trainFocus.includes(id);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'st-train-btn' + (on ? ' on' : '');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = on ? 'Training from attacks: On' : 'Training from attacks: Off';
+    btn.onclick = () => {
+      if (!pr.toggleTrainFocus(id)) {
+        game.hud?.toast?.('Keep at least one of Strength, Attack or Defense training.', 2200);
+        return;
+      }
+      game.audio?.select?.();
+      paint();
+    };
+    const note = document.createElement('small');
+    const names = pr.trainFocus.map((x) => LEVEL_SKILLS[x].name);
+    note.textContent = names.length === 1
+      ? `All attack XP goes to ${names[0]}.`
+      : `Attack XP is split evenly between ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}.`;
+    wrap.append(btn, note);
+    return wrap;
   };
 
   const detail = (id) => {
@@ -106,6 +141,7 @@ export function mountStats(body, game, initial = null) {
     rows.className = 'st-rows';
     rows.innerHTML = `<div><span>Current XP</span><b>${fmt(xp)}</b></div><div><span>${next ? 'XP for next level' : 'Max level'}</span><b>${next ? fmt(next) : '—'}</b></div><div><span>Remaining</span><b>${next ? fmt(next - xp) : '—'}</b></div><div><span>Active bonus</span><b>${def.effect(lvl)}</b></div>`;
     card.appendChild(rows);
+    if (TRAINABLE.includes(id)) card.appendChild(trainToggle(id));
     const bar = document.createElement('div');
     bar.className = 'st-bar';
     const fill = document.createElement('i');

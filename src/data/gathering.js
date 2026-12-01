@@ -32,7 +32,7 @@ export const LEVEL_SKILLS = {
     id: 'strength',
     name: 'Strength',
     color: '#ff6a5a',
-    blurb: 'Trained by landing melee blows. Every level adds 1% to melee damage.',
+    blurb: 'Trained by attacking monsters while selected for training. Every level adds 1% to melee damage.',
     effect: (lvl) => `+${lvl - 1}% melee damage`,
     unlocks: [
       [1, 'Hunter strength'],
@@ -74,7 +74,7 @@ export const LEVEL_SKILLS = {
     id: 'attack',
     name: 'Attack',
     color: '#ff9f43',
-    blurb: 'Trained by landing weapon hits. Sets how often your weapon hits land: 78% at level 1, up to 97%. Monsters above your Attack level are harder to hit.',
+    blurb: 'Trained by attacking monsters while selected for training. Sets how often your weapon hits land: 78% at level 1, up to 97%. Monsters above your Attack level are harder to hit.',
     effect: (lvl) => `${Math.round(hitChance(lvl, lvl) * 100)}% hit chance against a monster of your level`,
     unlocks: [
       [1, '78% hit chance'],
@@ -88,7 +88,7 @@ export const LEVEL_SKILLS = {
     id: 'defense',
     name: 'Defense',
     color: '#6aa8ff',
-    blurb: 'Trained by taking hits. Every level cuts the damage you take by 0.4%, up to 40%.',
+    blurb: 'Trained by attacking monsters while selected for training. Every level cuts the damage you take by 0.4%, up to 40%.',
     effect: (lvl) => `${(defenseReduction(lvl) * 100).toFixed(1)}% less damage taken`,
     unlocks: [
       [1, 'Hunter hide'],

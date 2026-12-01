@@ -3201,7 +3201,9 @@ class Game {
       this.hud.floatText(...this.screenOf(m.x, m.y + 1.4 + (m.hover || 0), m.z), 'Miss', 'miss');
       return false;
     }
-    if (weapon) this.gather?.train?.('attack', 2 + (Number(dmg) || 0) * 0.6);
+    // Every landed attack trains the stats the hunter selected (Strength, Attack, Defense), split
+    // evenly. On World 1 a server monster's kill pays its XP instead.
+    if (kind !== 'dot' && !m.serverAuthoritative) this.gather?.trainCombat?.(2 + (Number(dmg) || 0) * 0.8);
     if (this.net?.role === 'guest') {
       this.net.relayHit(m, dmg, dx, dz, knock, crit);
       return true;

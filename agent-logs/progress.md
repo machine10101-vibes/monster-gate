@@ -450,3 +450,11 @@
 - Tests: new `tests/combat-stats.test.js` (8); World 1 hit pin updated for armor.
 - Checks: build pass; npm test 665 pass / 0 fail (client 579); server tests 86 pass; persistence 41 pass; server smoke pass. Browser (solo): slime level 1, 27 HP, 3.4% armor; 40 swings → 29 hits, 11 misses with "Miss"; spells always land; a 10-damage hit takes 10 at Defense 1 and 8 at Defense 48; Attack/Defense XP gained; stats panel shows Hunter level, Attack and Defense. Core loop (walk, attack, roll) passes at five spots; 0 page errors.
 - Release: committed on the working branch; not merged or published.
+
+### 2026-12-01 — Choose which of Strength, Attack and Defense attacks train
+- Request: Strength, Attack and Defense XP come from attacking monsters; the hunter selects which in the skills menu; with several selected, XP is split evenly.
+- Change: `TRAINABLE`, `normalizeFocus`, `splitTraining` in `src/data/combatStats.js`; `Progress.trainFocus` / `toggleTrainFocus` (saved; default all three; the last one cannot be turned off); `Gather.trainCombat` splits each landed attack's XP (2 + 0.8 × damage, the old Strength rate) between the selected stats. Strength no longer trains separately on melee hits, Attack no longer on its own, and Defense no longer from hits taken. Skills menu: "Training" badge on selected tiles and a "Training from attacks" toggle with the split explained on Strength, Attack and Defense. Server save schema keeps the selection.
+- World 1: attacks on monsters the game spawns train the selection as in solo. Kill XP from server-run monsters still goes to Strength: the database function `grant_world_reward` only accepts XP for the original nine skills, so splitting it needs a migration (needs approval and applying to Supabase).
+- Tests: `tests/combat-stats.test.js` now 12 (selection, split, save, menu).
+- Checks: build pass; npm test 669 pass / 0 fail; server tests 86 pass; persistence 41 pass; server smoke pass. Browser (solo): all three selected → 9 landed hits gave 18 XP to each; Attack + Defense → 0 Strength, 18 each; Defense only → 42 Defense; last stat stays on; taking a hit no longer trains Defense; menu shows badges and the toggle.
+- Release: committed on the working branch; not merged or published.

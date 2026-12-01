@@ -19,6 +19,7 @@ import {
 import { PORTAL_IDS } from '../../src/data/portals.js';
 import { QUESTS } from '../../src/data/quests.js';
 import { CLASSES, SKILLS } from '../../src/data/skills.js';
+import { normalizeFocus } from '../../src/data/combatStats.js';
 import { invalid } from './errors.js';
 import { cleanName, nameProblem, requireName } from './names.js';
 
@@ -157,6 +158,8 @@ export function sanitizeState(raw, { importMode = false } = {}) {
     ammo: equipment.ammo,
     quiverLoad: equipment.quiverLoad,
     skills,
+    // Which of Strength, Attack and Defense attacking monsters trains (src/data/combatStats.js).
+    trainFocus: normalizeFocus(hunt.trainFocus),
     seen: normalizeSeen(hunt.seen, kills),
     kills,
     crafted,

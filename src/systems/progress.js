@@ -5,7 +5,7 @@ import { aliasGearId, aliasGoodId } from '../data/metals.js';
 import { PORTAL_IDS } from '../data/portals.js';
 import { readJson, savesFrozen } from './saveio.js';
 import { huntSavePayload, stripDebugGrantedInPlace } from '../debug/transient.js';
-import { hunterLevel } from '../data/combatStats.js';
+import { TRAINABLE, hunterLevel, normalizeFocus } from '../data/combatStats.js';
 import {
   BAG_SLOTS,
   bagSlotsFrom,
@@ -542,6 +542,22 @@ export class Progress {
 
   get totalLevel() {
     return SKILL_ORDER.reduce((n, id) => n + this.level(id), 0);
+  }
+
+  /** Which of Strength, Attack and Defense attacking monsters trains (all three when unset). */
+  get trainFocus() {
+    return normalizeFocus(this.data.trainFocus);
+  }
+
+  /** Turns a trainable stat on or off for attack XP; the last one selected cannot be turned off. */
+  toggleTrainFocus(id) {
+    const cur = this.trainFocus;
+    if (!TRAINABLE.includes(id)) return false;
+    const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+    if (!next.length) return false;
+    this.data.trainFocus = normalizeFocus(next);
+    this.save();
+    return true;
   }
 
   /** Overall hunter level: one level for every ten levels across the combat stats. */

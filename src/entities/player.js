@@ -265,7 +265,6 @@ export class Player {
     const f = this.facing;
     const blocked = this.shielding && this.state !== 'attack' && (f.x * -dx + f.z * -dz) / d > 0.25 && this.stamina > 0;
     if (blocked) {
-      g.gather?.train?.('defense', 1 + dmg * 0.5);
       this.spend(14 + dmg * 3);
       this.stamDelay = 0.9;
       this.knock.set((dx / d) * knock * 0.5, 0, (dz / d) * knock * 0.5);
@@ -298,7 +297,6 @@ export class Player {
       // Defense cuts what is left, and every hit taken trains it.
       dmg = defendedDamage(dmg, g.progress?.level?.('defense') || 1);
     }
-    g.gather?.train?.('defense', 2 + dmg * 1.5);
     this.hp = Math.max(0, this.hp - dmg);
     this.invuln = 0.9;
     this.hurtT = 0.4;
@@ -838,8 +836,7 @@ export class Player {
         const dot = (dx * f.x + dz * f.z) / (d || 1);
         if (!around && dot < Math.cos(it.arc / 2) && d > m.radius + 0.4) continue;
         const { damage: dmgOut, crit } = rollMeleeDamage(it, this.combo, mods);
-        const landed = g.strikeMonster(m, dmgOut, dx / (d || 1), dz / (d || 1), it.knock * (mods.knock || 1) * knockMult, crit);
-        if (landed !== false && !m.serverAuthoritative) g.gather.train('strength', 2 + dmgOut * 0.8);
+        g.strikeMonster(m, dmgOut, dx / (d || 1), dz / (d || 1), it.knock * (mods.knock || 1) * knockMult, crit);
         if (mods.poison && !m.dead) m.afflict('poison', 4 + (mods.poisonTime || 0), 4 + (mods.poisonBonus || 0));
         hits++;
       }

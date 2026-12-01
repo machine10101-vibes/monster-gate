@@ -65,3 +65,21 @@ export function armoredDamage(damage, level) {
 export function monsterHp(baseHp) {
   return Math.max(1, Math.round((Number(baseHp) || 1) * MONSTER_HP_MULT));
 }
+
+/** The stats that attacking monsters trains; the hunter picks which in the skills menu. */
+export const TRAINABLE = ['strength', 'attack', 'defense'];
+
+/** A valid training selection: the chosen trainable stats in menu order; all three when none. */
+export function normalizeFocus(raw) {
+  const set = new Set(Array.isArray(raw) ? raw : []);
+  const out = TRAINABLE.filter((id) => set.has(id));
+  return out.length ? out : TRAINABLE.slice();
+}
+
+/** XP from one attack split evenly between the selected stats: [[id, share], ...]. */
+export function splitTraining(xp, focus) {
+  const amount = Number(xp) || 0;
+  if (!(amount > 0)) return [];
+  const ids = normalizeFocus(focus);
+  return ids.map((id) => [id, amount / ids.length]);
+}

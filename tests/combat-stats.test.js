@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import {
-  COMBAT_STATS, MONSTER_HP_MULT, armoredDamage, defendedDamage, defenseReduction, hitChance,
+  COMBAT_STATS, MONSTER_HP_MULT, TRAINABLE, normalizeFocus, splitTraining, armoredDamage, defendedDamage, defenseReduction, hitChance,
   hunterLevel, monsterArmor, monsterHp, monsterLevel,
 } from '../src/data/combatStats.js';
 import { LEVEL_SKILLS, SKILL_ORDER, xpForLevel } from '../src/data/gathering.js';
@@ -86,14 +86,53 @@ test('World 1 monsters use the same health as solo play', () => {
 test('the game wires misses, armor, Defense and the level plate', () => {
   const main = src('../src/main.js');
   assert.match(main, /if \(weapon && Math\.random\(\) >= hitChance\(this\.progress\?\.level\?\.\('attack'\) \|\| 1, m\.level \|\| 1\)\) \{[\s\S]{0,160}'Miss', 'miss'\);\s*return false;/);
-  assert.match(main, /if \(weapon\) this\.gather\?\.train\?\.\('attack', /);
+  assert.match(main, /if \(kind !== 'dot' && !m\.serverAuthoritative\) this\.gather\?\.trainCombat\?\.\(2 \+ \(Number\(dmg\) \|\| 0\) \* 0\.8\);/, 'landed attacks train the selected stats');
   const mon = src('../src/entities/monsters.js');
   assert.match(mon, /this\.level = monsterLevel\(type\);\s*this\.armor = monsterArmor\(this\.level\);\s*this\.maxHp = monsterHp\(d\.hp\);/);
   assert.match(mon, /dmg = armoredDamage\(dmg, this\.level\);/);
   assert.match(mon, /<small class="mon-lv">Lv \$\{this\.level\}<\/small>/);
   const player = src('../src/entities/player.js');
   assert.match(player, /dmg = defendedDamage\(dmg, g\.progress\?\.level\?\.\('defense'\) \|\| 1\);/);
-  assert.match(player, /const landed = g\.strikeMonster\(/, 'a missed swing trains no Strength');
+  assert.doesNotMatch(player, /train\('strength'|train\?\.\('defense'/, 'Strength and Defense train only through the attack split');
   const world = src('../server/world.js');
   assert.match(world, /defendedDamage\(Math\.max\(1, monster\.dmg \|\| 2\), levelForXp\(target\.defenseXp \|\| 0\)\)/);
+});
+
+test('attack XP goes to the selected stats, split evenly', () => {
+  assert.deepEqual(TRAINABLE, ['strength', 'attack', 'defense']);
+  assert.deepEqual(splitTraining(12, ['strength', 'attack', 'defense']), [['strength', 4], ['attack', 4], ['defense', 4]]);
+  assert.deepEqual(splitTraining(12, ['attack', 'defense']), [['attack', 6], ['defense', 6]]);
+  assert.deepEqual(splitTraining(12, ['defense']), [['defense', 12]]);
+  assert.deepEqual(normalizeFocus([]), TRAINABLE, 'nothing selected means all three');
+  assert.deepEqual(normalizeFocus(['defense', 'strength', 'mining']), ['strength', 'defense'], 'only trainable stats, menu order');
+  assert.deepEqual(splitTraining(0, ['attack']), []);
+});
+
+test('the selection is saved and the last stat cannot be turned off', () => {
+  const p = new Progress();
+  p.loadRaw({});
+  assert.deepEqual(p.trainFocus, TRAINABLE);
+  assert.ok(p.toggleTrainFocus('strength'));
+  assert.ok(p.toggleTrainFocus('attack'));
+  assert.deepEqual(p.trainFocus, ['defense']);
+  assert.equal(p.toggleTrainFocus('defense'), false, 'one must stay selected');
+  assert.deepEqual(p.trainFocus, ['defense']);
+  assert.equal(p.toggleTrainFocus('mining'), false);
+  assert.ok(p.toggleTrainFocus('attack'));
+  assert.deepEqual(p.data.trainFocus, ['attack', 'defense']);
+});
+
+test('the skills menu offers the training toggle for Strength, Attack and Defense', () => {
+  const stats = src('../src/ui/stats.js');
+  assert.match(stats, /if \(TRAINABLE\.includes\(id\)\) card\.appendChild\(trainToggle\(id\)\);/);
+  assert.match(stats, /pr\.toggleTrainFocus\(id\)/);
+  assert.match(stats, /t\.textContent = 'Training';/);
+  const gather = src('../src/systems/gather.js');
+  assert.match(gather, /for \(const \[id, share\] of splitTraining\(xp, this\.game\.progress\?\.trainFocus\)\) this\.train\(id, share\);/);
+});
+
+test('World 1 and cloud saves keep the training selection', async () => {
+  const { sanitizeState } = await import('../server/persistence/schema.js');
+  assert.deepEqual(sanitizeState({ trainFocus: ['defense', 'bogus'] }).trainFocus, ['defense']);
+  assert.deepEqual(sanitizeState({}).trainFocus, TRAINABLE);
 });

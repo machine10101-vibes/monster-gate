@@ -3534,6 +3534,11 @@ body.touch .stash-slot.holding {
 .st-tile::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--sk); border-radius: 4px 0 0 4px; opacity: 0.85; }
 .st-tile.sel { border-color: var(--sk); box-shadow: 0 0 0 1px var(--sk), 0 0 12px -2px var(--sk); }
 .st-tile .st-ico { grid-row: 1 / span 2; width: 32px; height: 32px; image-rendering: pixelated; }
+.st-tile .st-train { position: absolute; top: 4px; right: 6px; padding: 1px 5px; font-size: 9px; letter-spacing: 0.5px; color: #10140c; background: var(--sk); border-radius: 3px; }
+.st-trainbox { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.st-train-btn { padding: 8px 10px; color: #e8ecf2; background: linear-gradient(#2a2f37, #191c21); border: 2px solid #3a3f4a; border-radius: 6px; cursor: pointer; text-align: left; }
+.st-train-btn.on { border-color: var(--sk); box-shadow: 0 0 0 1px var(--sk); color: #fff; }
+.st-trainbox small { color: #aeb6c8; font-size: 11px; }
 .st-name { font-size: 12px; font-weight: 600; }
 .st-lvl { font-family: var(--font-px); font-size: 11px; color: #fff; }
 .st-lvl i { font-style: normal; color: #7b8494; font-size: 8px; margin-left: 1px; }
