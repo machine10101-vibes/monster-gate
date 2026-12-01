@@ -473,3 +473,10 @@
 - Checks run: `npm test` 680/680; `npm run build` pass; `node server/scripts/smoke.mjs` pass (`two clients on :46819, move + chat in sync`). Two-client local test `tests/mmo-attack-pose.test.js` proves combo/attack_u reaches the other client. Burst test ≤12 moves/s.
 - Browser gameplay not run (no live app session here). Core loop covered by unit/integration tests only.
 - Release: PR vs main pending; not merged, not published.
+
+### 2026-12-01 — Release: PR #376 (hunter level, Attack/Defense, training choice, tougher monsters, World 1 XP split)
+- Merged current main first (PRs #373/#374: World 1 AOI sync, remote skill casts, combat pose, save fixes). Only log files conflicted; one merge interaction fixed (roster.js needed the SKILL_ORDER import main's retainEarnedXp uses). After merge: build pass; npm test 698 pass; server 89 pass; persistence 41 pass; smoke pass; local World 1 browser: monsters attack (9 hits), hit parity exact, stun reaches server; solo core loop passes; 0 page errors.
+- PR #376 checks: verify, test-and-build, verify-xp-persistence all success. Squash-merged to main as 14661ad.
+- GitHub Pages: gh-pages version.json reads "14661ad"; "Build and publish GitHub Pages" and "World 1 production verification" success on 14661ad.
+- World 1 server (Render): /healthz on monster-gate-world-1.onrender.com returns ok (protocol 1). The deployed commit could not be read: no Render API key in this session (credentials cannot be saved here), and /healthz does not report a commit.
+- Database: World 1 reward migration already applied (20261201025044 world_reward_attack_defense_xp).
