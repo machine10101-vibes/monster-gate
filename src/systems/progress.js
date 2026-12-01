@@ -206,6 +206,24 @@ export class Progress {
     return this.data.materials[mat] || 0;
   }
 
+  /** Counts a kill and marks the monster seen in the catalog. */
+  recordKill(type) {
+    this.data.kills[type] = this.kills(type) + 1;
+    this.data.seen[type] = true;
+    this.save();
+  }
+
+  /** Rolls a monster's parts and bones into a list for its body: [{ kind: 'good'|'material', id, amount }]. */
+  rollDrops(type) {
+    const out = [];
+    for (const d of dropsOf(type)) {
+      if (Math.random() > d.chance) continue;
+      const n = d.qty[0] + Math.floor(Math.random() * (d.qty[1] - d.qty[0] + 1));
+      out.push({ kind: GOODS[d.id] ? 'good' : 'material', id: d.id, amount: n });
+    }
+    return out;
+  }
+
   /** Records a kill and rolls the monster's parts. Returns {got, leftover}. */
   harvest(type) {
     this.data.kills[type] = this.kills(type) + 1;

@@ -30,6 +30,13 @@ function fixture(mode = 'round_robin') {
   return { engine, a, b, monster, grants, messages, advance: (ms) => { time += ms; } };
 }
 
+/** A kill leaves a body; a solo grant or a party roll starts when a member loots it. */
+async function takeAll(f, who = f.a, which = 'all') {
+  const corpse = f.messages.find((m) => m.type === 'corpse');
+  assert.ok(corpse, 'the kill leaves a body');
+  return f.engine.lootCorpse(who, corpse.corpse_id, which);
+}
+
 test('solo-world loot goes to the highest damage contributor', async () => {
   const f = fixture();
   f.a.serverDamage = 10;
@@ -48,6 +55,9 @@ test('solo-world loot goes to the highest damage contributor', async () => {
   f.monster.x = 1;
   t += 500;
   await f.engine.attack(f.b, 'm1');
+  assert.equal(f.grants.some((g) => g.kind === 'good'), false, 'nothing is granted until the body is looted');
+  await assert.rejects(() => takeAll(f, f.a), /not yours/);
+  await takeAll(f, f.b);
   assert.equal(f.grants.find((g) => g.kind === 'good').userId, 'ub');
 });
 
@@ -110,6 +120,7 @@ test('overworld combat remains valid across tile labels while isolated realms st
 test('party loot always opens a roll box and awards the winning roller once', async () => {
   const f = fixture();
   await f.engine.attack(f.a, 'm1');
+  await takeAll(f);
   const roll = f.messages.find((m) => m.type === 'loot_roll');
   assert.ok(roll);
   await f.engine.choose(f.a, roll.roll_id, 'greed');
@@ -122,6 +133,7 @@ test('party loot always opens a roll box and awards the winning roller once', as
 test('need beats greed; ties resolve by party join order', async () => {
   const f = fixture('need_greed');
   await f.engine.attack(f.a, 'm1');
+  await takeAll(f);
   const roll = f.messages.find((m) => m.type === 'loot_roll');
   assert.ok(roll);
   await f.engine.choose(f.b, roll.roll_id, 'greed');
@@ -132,6 +144,7 @@ test('need beats greed; ties resolve by party join order', async () => {
 test('all-pass need/greed falls back to round robin; duplicate and forged choices fail', async () => {
   const f = fixture('need_greed');
   await f.engine.attack(f.a, 'm1');
+  await takeAll(f);
   const roll = f.messages.find((m) => m.type === 'loot_roll');
   await assert.rejects(() => f.engine.choose({ id: 'intruder' }, roll.roll_id, 'need'), /Authenticated hunter/);
   await f.engine.choose(f.a, roll.roll_id, 'pass');
@@ -143,6 +156,7 @@ test('all-pass need/greed falls back to round robin; duplicate and forged choice
 test('expired rolls auto-pass missing members and resolve', async () => {
   const f = fixture('need_greed');
   await f.engine.attack(f.a, 'm1');
+  await takeAll(f);
   const roll = f.messages.find((m) => m.type === 'loot_roll');
   await f.engine.choose(f.a, roll.roll_id, 'greed');
   f.advance(20_001);
@@ -154,6 +168,7 @@ test('expired rolls auto-pass missing members and resolve', async () => {
 test('equal Need rolls break ties by original party join order', async () => {
   const f = fixture('need_greed');
   await f.engine.attack(f.a, 'm1');
+  await takeAll(f);
   const roll = f.messages.find((m) => m.type === 'loot_roll');
   await f.engine.choose(f.b, roll.roll_id, 'need');
   await f.engine.choose(f.a, roll.roll_id, 'need');
@@ -164,6 +179,7 @@ test('forged session objects cannot attack or submit loot choices', async () => 
   const f = fixture('need_greed');
   await assert.rejects(() => f.engine.attack({ ...f.a }, 'm1'), /Authenticated hunter/);
   await f.engine.attack(f.a, 'm1');
+  await takeAll(f);
   const roll = f.messages.find((m) => m.type === 'loot_roll');
   await assert.rejects(() => f.engine.choose({ ...f.b }, roll.roll_id, 'need'), /Authenticated hunter/);
 });
@@ -203,6 +219,7 @@ test('Rift chest items honour Need/Greed when party loot mode is enabled', async
 test('equal Need rolls break ties by original party insertion order', async () => {
   const f = fixture('need_greed');
   await f.engine.attack(f.a, 'm1');
+  await takeAll(f);
   const roll = f.messages.find((m) => m.type === 'loot_roll');
   await f.engine.choose(f.b, roll.roll_id, 'need');
   await f.engine.choose(f.a, roll.roll_id, 'need');
@@ -246,4 +263,72 @@ test('recreated Player counters can restart at one without bypassing server cade
   time += 300;
   await engine.attack(player, 'm', 0, 1); // Another new Player, same ID as the last swing.
   assert.equal(monster.hp, 976);
+});
+
+
+test('a kill grants XP and gold but leaves the drops on the body', async () => {
+  const f = fixture();
+  await f.engine.attack(f.a, 'm1');
+  assert.equal(f.grants.some((g) => g.kind === 'good'), false);
+  const corpse = f.messages.find((m) => m.type === 'corpse');
+  assert.deepEqual(corpse.items.map((i) => [i.kind, i.id, i.amount]), [['good', 'hide', 1]]);
+  assert.equal(corpse.monster_id, 'm1');
+  assert.equal(corpse.party, true);
+  assert.equal(f.engine.openCorpses(), 1);
+});
+
+test('a solo hunter takes items one by one and the body closes when it is empty', async () => {
+  let t = 10_000;
+  const a = { id: 'a', userId: 'ua', zone: 'Oakhollow', x: 0, z: 0 };
+  const monster = { id: 'm1', type: 'beast', name: 'Beast', zone: 'Oakhollow', x: 2, z: 0, hp: 20, maxHp: 20, level: 1, respawn: 10,
+    drops: [{ kind: 'good', id: 'hide', amount: 1 }, { kind: 'material', id: 'budgescale', amount: 2 }, { kind: 'good', id: 'bones', amount: 1 }] };
+  const grants = []; const messages = [];
+  const engine = createCombatLoot({ monsters: [monster], players: new Map([['a', a]]), parties: { partyOf: () => null }, now: () => t,
+    damageFor: () => 50, persist: { grantOnce: async (g) => { grants.push(g); return { granted: true }; } }, broadcast: (m) => messages.push(m) });
+  await engine.attack(a, 'm1');
+  const corpse = messages.find((m) => m.type === 'corpse');
+  assert.equal(corpse.items.length, 3);
+  assert.equal(corpse.party, false);
+  await engine.lootCorpse(a, corpse.corpse_id, 1);
+  assert.deepEqual(grants.filter((g) => g.kind === 'material').map((g) => [g.id, g.amount]), [['budgescale', 2]]);
+  const update = messages.find((m) => m.type === 'corpse_update');
+  assert.deepEqual(update.items.map((i) => i.id), ['hide', 'bones']);
+  await assert.rejects(() => engine.lootCorpse(a, corpse.corpse_id, 1), /already been looted/);
+  await engine.lootCorpse(a, corpse.corpse_id, 'all');
+  assert.equal(grants.filter((g) => g.kind === 'good').length, 2);
+  assert.ok(messages.some((m) => m.type === 'corpse_gone' && m.corpse_id === corpse.corpse_id));
+  assert.equal(engine.openCorpses(), 0);
+  await assert.rejects(() => engine.lootCorpse(a, corpse.corpse_id, 'all'), /nothing left/);
+});
+
+test('a body can only be looted up close, by an owner, and expires', async () => {
+  const f = fixture();
+  await f.engine.attack(f.a, 'm1');
+  const corpse = f.messages.find((m) => m.type === 'corpse');
+  f.b.x = 40;
+  await assert.rejects(() => f.engine.lootCorpse(f.b, corpse.corpse_id, 'all'), /closer/);
+  const stranger = { id: 'c', userId: 'uc', zone: 'Oakhollow', x: 1, z: 0 };
+  await assert.rejects(() => f.engine.lootCorpse(stranger, corpse.corpse_id, 'all'), /Authenticated hunter/);
+  f.advance(300_001);
+  await f.engine.tick();
+  assert.equal(f.engine.openCorpses(), 0);
+  assert.ok(f.messages.some((m) => m.type === 'corpse_gone'));
+});
+
+test('in a party every member can loot the body but each item goes to a roll', async () => {
+  for (const mode of ['round_robin', 'need_greed']) {
+    const f = fixture(mode);
+    await f.engine.attack(f.a, 'm1');
+    const corpse = f.messages.find((m) => m.type === 'corpse');
+    assert.equal(f.messages.some((m) => m.type === 'loot_roll'), false, 'no roll until someone loots');
+    // The party member who did not strike can open it.
+    await f.engine.lootCorpse(f.b, corpse.corpse_id, 'all');
+    const roll = f.messages.find((m) => m.type === 'loot_roll');
+    assert.ok(roll, `${mode}: the item is rolled for`);
+    assert.deepEqual(roll.members.sort(), ['a', 'b']);
+    assert.equal(f.grants.some((g) => g.kind === 'good'), false, 'nothing is granted before the roll resolves');
+    await f.engine.choose(f.a, roll.roll_id, 'greed');
+    await f.engine.choose(f.b, roll.roll_id, 'need');
+    assert.equal(f.grants.find((g) => g.kind === 'good').userId, 'ub');
+  }
 });

@@ -92,7 +92,7 @@ test('the game wires misses, armor, Defense and the level plate', () => {
   assert.equal((strike.match(/trainCombat/g) || []).length, 1, 'one training helper');
   assert.equal((strike.match(/trainLanded\(\);/g) || []).length, 3, 'trained only in the three landed paths');
   assert.match(strike, /m\.takeHit\(dmg, dx, dz, knock, crit\);\s*trainLanded\(\);\s*return true;\s*\}\s*$/, 'a monster the server does not run takes the hit on World 1');
-  assert.match(main, /onMonsterKilled\(m, \{ serverAuthoritative = false \} = \{\}\) \{[\s\S]{0,400}?if \(!serverAuthoritative\) \{/, 'a monster the server does not run pays the same loot online as in solo');
+  assert.match(main, /onMonsterKilled\(m, \{ serverAuthoritative = false \} = \{\}\) \{[\s\S]{0,700}?if \(!serverAuthoritative\) \{/, 'a monster the server does not run pays the same loot online as in solo');
   assert.doesNotMatch(main, /!serverAuthoritative && !worldOne/);
   const mon = src('../src/entities/monsters.js');
   assert.match(mon, /this\.level = monsterLevel\(type\);\s*this\.armor = monsterArmor\(this\.level\);\s*this\.maxHp = monsterHp\(d\.hp\);/);

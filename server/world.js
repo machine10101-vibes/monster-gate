@@ -277,6 +277,7 @@ export class World {
       else if (msg.type === 'monster_status') this.monsterStatus(session, msg);
       else if (msg.type === 'skill_cast') this.relaySkillCast(session, msg);
       else if (msg.type === 'loot_roll_choice') this.lootChoice(session, msg).catch((err) => this.actionError(session, err));
+      else if (msg.type === 'loot_corpse') this.lootCorpse(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'pvp_queue') this.pvp.enqueue(session, String(msg.mode || '1v1'));
       else if (msg.type === 'pvp_confirm') this.pvp.confirm(session, msg.proposal_id, msg.accept === true);
       else if (msg.type === 'pvp_cancel') this.pvp.cancel(session);
@@ -827,6 +828,19 @@ export class World {
       : null;
     const result = await this.combatLoot.attack(session, msg.monster_id, msg.combo, msg.attack_id, hit);
     send(session.ws, 'combat_result', { request_id: String(msg.request_id || ''), ...result });
+  }
+
+  async lootCorpse(session, msg) {
+    if (session.gone || this.players.get(session.id) !== session || !session.userId || session.guest) {
+      throw new ProtocolError('auth', 'Sign in to loot.');
+    }
+    const limiter = session.limiter;
+    if (!(limiter.allowCombat ? limiter.allowCombat() : limiter.allowMove())) throw new ProtocolError('rate', 'Slow down.');
+    if (typeof msg.corpse_id !== 'string' || msg.corpse_id.length > 64) throw new ProtocolError('loot', 'Invalid body.');
+    const which = msg.index === 'all' || msg.all === true ? 'all' : Number(msg.index);
+    if (which !== 'all' && !Number.isInteger(which)) throw new ProtocolError('loot', 'Invalid loot item.');
+    const result = await this.combatLoot.lootCorpse(session, msg.corpse_id, which);
+    send(session.ws, 'loot_corpse_result', { request_id: String(msg.request_id || ''), ...result });
   }
 
   async lootChoice(session, msg) {

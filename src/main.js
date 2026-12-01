@@ -107,6 +107,7 @@ import { clearCloudToken, flushCloud, logoutCloudFinished, resetRefusedSave, SAV
 import { clamp, lerp } from './engine/voxel.js';
 import { monsterAudible, shakeFalloff } from './engine/shakeFalloff.js';
 import { noteLoot } from './ui/lootFeed.js';
+import { hideLootWindow, lootWindowTarget, refreshLootWindow, showLootWindow } from './ui/lootWindow.js';
 import { armoredDamage, hitChance } from './data/combatStats.js';
 import { exitGameFullscreen, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
@@ -117,6 +118,11 @@ import { ensureMembership } from './wallet/membership.js';
 const CLOUD_AUTOSAVE_MS = 30000;
 const CLOUD_PUSH_MIN_MS = 30000;
 const DEVICE_CHECK_MS = 4000;
+/** Bodies stay this long, up to this many at once, and can be looted from this close. */
+const BODY_TTL_MS = 300000;
+const MAX_BODIES = 20;
+const BODY_RANGE = 6;
+
 const sendingToLedger = typeof location !== 'undefined' && isAdminAccount(readAccount());
 if (sendingToLedger) location.replace(adminHref());
 let rotationReload = false;
@@ -222,6 +228,8 @@ class Game {
     this.audio = new Audio8();
     this.input = new Input(this.canvas);
     this.input.canTabCamera = () => this.started && !this.uiBlocking && !this.hud?.panelOpen;
+    // Right-click on a slain monster's body opens its loot; anywhere else it is still the evade.
+    this.input.onSecondary = (x, y) => this.started && !this.uiBlocking && this.rightClickBody(x, y);
     this.hud.layoutHud();
     const buildEl = document.getElementById('build-id');
     if (buildEl) buildEl.textContent = BUILD_ID;
@@ -233,6 +241,9 @@ class Game {
     this.slowK = 1;
     this.shakeAmt = 0;
     this.monsters = [];
+    // Bodies of slain monsters that still have loot on them, and World 1 bodies announced before the monster dies.
+    this.corpses = [];
+    this.serverCorpses = new Map();
     this.projectiles = [];
     this.pickups = [];
     this.gold = 0;
@@ -2789,44 +2800,32 @@ class Game {
     // A monster killed by the Tyrant Rex (or any other monster) gives the hunter nothing.
     if (m.slainBy) return;
     this.kills++;
-    // A monster the World 1 server runs pays its gold, drops and bones from the server. Every other
-    // monster (a chicken, a local roamer, and all of solo play) pays here, with the same tables.
+    // A monster the World 1 server runs pays its drops from the server (see onServerCorpse). Every other
+    // monster (a chicken, a local roamer, and all of solo play) rolls its loot here, with the same tables.
+    // Either way the loot waits on the body until the hunter takes it.
     if (!serverAuthoritative) {
-    if (m.type === 'orcscout') {
-      if (Math.random() < 0.72) {
-        const n = m.def.gold[0] + Math.floor(Math.random() * (m.def.gold[1] - m.def.gold[0] + 1));
-        const coins = 1 + Math.floor(Math.random() * 3);
-        const each = Math.max(1, Math.ceil(n / coins));
-        for (let i = 0; i < coins; i++) this.dropCoin(m.x, m.y + 0.6, m.z, each);
+      const loot = [];
+      if (m.type === 'orcscout') {
+        if (Math.random() < 0.72) loot.push({ kind: 'gold', id: 'gold', amount: Math.round(m.def.gold[0] + Math.random() * (m.def.gold[1] - m.def.gold[0])) });
+        if (Math.random() < 0.4 && !this.progress.crafted('orcblade')) loot.push({ kind: 'gear', id: 'orcblade', amount: 1 });
+      } else {
+        const [a, b] = m.def.gold;
+        loot.push({ kind: 'gold', id: 'gold', amount: Math.max(1, Math.round(a + Math.random() * (b - a))) });
       }
-      if (Math.random() < 0.4 && !this.progress.crafted('orcblade')) this.dropBlade(m.x, m.y + 0.8, m.z);
+      if (m.type !== 'chicken' && Math.random() < 0.18) this.dropCoin(m.x, m.y + 0.6, m.z, 0, 'heart');
+      for (const d of GEAR_DROPS[m.type] || []) if (Math.random() < d.chance) loot.push({ kind: 'gear', id: d.id, amount: 1 });
+      const hadPoints = this.progress.classId ? this.progress.skillPoints().earned : 0;
+      const fresh = !this.progress.seen(m.type);
+      this.progress.recordKill(m.type);
+      loot.push(...this.progress.rollDrops(m.type));
+      if (this.progress.classId && this.progress.skillPoints().earned > hadPoints) {
+        this.hud.toast('Skill point earned. Press K.', 2200);
+      }
+      if (fresh) this.hud.banner('Catalog updated', m.name, 3000);
+      m.loot = loot.length && !m.debugTank ? { items: loot.map((it, i) => ({ i, ...it })) } : null;
+      if (m.debugTank) grantDebugTankLoot(this, m);
     } else {
-      const [a, b] = m.def.gold;
-      const n = Math.round(a + Math.random() * (b - a));
-      const coins = Math.max(1, Math.min(4, Math.round(n / 2)));
-      const each = Math.ceil(n / coins);
-      for (let i = 0; i < coins; i++) this.dropCoin(m.x, m.y + 0.6, m.z, each);
-    }
-    if (m.type !== 'chicken' && Math.random() < 0.18) this.dropCoin(m.x, m.y + 0.6, m.z, 0, 'heart');
-    for (const d of GEAR_DROPS[m.type] || []) if (Math.random() < d.chance) this.dropGear(d.id, m.x, m.y + 0.9, m.z);
-    const hadPoints = this.progress.classId ? this.progress.skillPoints().earned : 0;
-    const fresh = !this.progress.seen(m.type);
-    const parts = this.progress.harvest(m.type);
-    if (this.progress.classId && this.progress.skillPoints().earned > hadPoints) {
-      this.hud.toast('Skill point earned. Press K.', 2200);
-    }
-    if (parts.got.length) {
-      const line = parts.got.map((d) => `+${d.n} ${MATERIALS[d.id]?.name || GOODS[d.id]?.name || d.id}`).join('   ');
-      if (!m.debugTank) this.hud.toast(line, 2600);
-      this.hud.floatText(...this.screenOf(m.x, m.y + 2.2, m.z), parts.got.map((d) => `+${d.n}`).join(' '), 'gold');
-      this.fx.burst(m.x, m.y + 1, m.z, [0x6fd45a, 0xf1e6c6, 0xffd23f], 12, 3.5, 0.1, 0.8);
-    }
-    if (parts.leftover.length) {
-      for (const d of parts.leftover) this.dropStack(d.k, d.id, d.n, m.x, m.y + 0.9, m.z);
-      this.hud.toast(INVENTORY_FULL, 1800);
-    }
-    if (fresh) this.hud.banner('Catalog updated', m.name, 3000);
-    if (m.debugTank) grantDebugTankLoot(this, m);
+      this.attachServerCorpse(m);
     }
     this.applyJournal(this.journal.onKill(m.type));
     if (this.bounties?.onKill(m.type) && this.hud.panelId === 'quest' && this.hud.journalRefresh) this.hud.journalRefresh();
@@ -2834,6 +2833,234 @@ class Game {
     this.quest.n++;
     if (this.quest.n >= this.quest.total) this.completeQuest();
     else this.syncTracker();
+  }
+
+  /* ------------------------------ bodies and loot ------------------------------ */
+
+  /** A slain monster with loot on it stays where it fell until it is looted (or 5 minutes pass). */
+  addCorpse(m) {
+    m.corpse = true;
+    m.corpseAt = Date.now();
+    this.corpses.push(m);
+    while (this.corpses.length > MAX_BODIES) this.removeCorpse(this.corpses[0], true);
+    if (!this.bodyHinted) {
+      this.bodyHinted = true;
+      this.hud.toast('Right-click a body to loot it.', 3200);
+    }
+  }
+
+  removeCorpse(c, quiet = false) {
+    const at = this.corpses.indexOf(c);
+    if (at >= 0) this.corpses.splice(at, 1);
+    if (lootWindowTarget() === c) hideLootWindow();
+    if (!quiet) this.fx.burst(c.x, c.y + 0.6, c.z, [0xffd23f, 0xffffff, 0xc9b27a], 12, 2.2, 0.08, 0.6);
+    c.dispose();
+  }
+
+  nearestBody(maxD) {
+    const P = this.player?.pos;
+    if (!P) return null;
+    const here = this.world?.realm || 'over';
+    let best = null;
+    let bd = maxD;
+    for (const c of this.corpses) {
+      if (!c.loot?.items?.length || (c.realm || 'over') !== here) continue;
+      const d = Math.hypot(P.x - c.x, P.z - c.z);
+      if (d < bd) {
+        bd = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  updateCorpses(dt) {
+    if (!this.corpses.length) {
+      if (this.bodyPlated) {
+        this.hud.removePlate('body');
+        this.bodyPlated = false;
+      }
+      return;
+    }
+    const P = this.player?.pos;
+    const now = Date.now();
+    const here = this.world?.realm || 'over';
+    for (const c of [...this.corpses]) {
+      if (!c.loot?.items?.length || now - c.corpseAt > BODY_TTL_MS) {
+        this.removeCorpse(c, true);
+        continue;
+      }
+      c.obj.visible = (c.realm || 'over') === here;
+      if (!c.obj.visible || !P) continue;
+      // A small gold glint marks a body that still has loot on it.
+      c.sparkT = (c.sparkT ?? 0) - dt;
+      if (c.sparkT <= 0 && Math.hypot(P.x - c.x, P.z - c.z) < 40) {
+        c.sparkT = 1.2 + Math.random();
+        this.fx.burst(c.x, c.y + 0.5, c.z, [0xffd23f, 0xfff2c0], 3, 0.9, 0.05, 0.6);
+      }
+    }
+    const open = lootWindowTarget();
+    if (open && (!P || !this.corpses.includes(open) || Math.hypot(P.x - open.x, P.z - open.z) > BODY_RANGE + 3)) hideLootWindow();
+    const near = this.started && !lootWindowTarget() && !this.uiBlocking ? this.nearestBody(BODY_RANGE - 1) : null;
+    if (near) {
+      const [sx, sy, vis] = this.screenOf(near.x, near.y + 1.4, near.z, true);
+      this.hud.plate('body', `Slain ${near.name}<small>right-click or F · loot</small>`);
+      this.hud.placePlate('body', sx, sy, vis, { dist: Math.hypot(P.x - near.x, P.z - near.z) });
+      this.bodyPlated = true;
+    } else if (this.bodyPlated) {
+      this.hud.removePlate('body');
+      this.bodyPlated = false;
+    }
+  }
+
+  /** The body under the cursor, by ray first and then by the ground near it (small bodies are hard to hit). */
+  pickBody(clientX, clientY) {
+    if (!this.corpses.length || !this.camera) return null;
+    const nx = (clientX / window.innerWidth) * 2 - 1;
+    const ny = -(clientY / window.innerHeight) * 2 + 1;
+    this.ray.setFromCamera({ x: nx, y: ny }, this.camera);
+    const o = this.ray.ray.origin;
+    const d = this.ray.ray.direction;
+    const here = this.world?.realm || 'over';
+    let best = null;
+    let bestScore = Infinity;
+    for (const c of this.corpses) {
+      if (!c.loot?.items?.length || (c.realm || 'over') !== here || !c.obj.visible) continue;
+      const hits = this.ray.intersectObject(c.obj, true);
+      if (hits.length) {
+        if (hits[0].distance < bestScore) {
+          bestScore = hits[0].distance;
+          best = c;
+        }
+        continue;
+      }
+      if (Math.abs(d.y) < 1e-4) continue;
+      const t = (c.y + 0.4 - o.y) / d.y;
+      if (!(t > 0)) continue;
+      const gap = Math.hypot(o.x + d.x * t - c.x, o.z + d.z * t - c.z);
+      if (gap < 1.6 && 1e6 + gap < bestScore) {
+        bestScore = 1e6 + gap;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  rightClickBody(x, y) {
+    const c = this.pickBody(x, y);
+    if (!c) return false;
+    this.openBody(c);
+    return true;
+  }
+
+  openBody(c) {
+    const P = this.player?.pos;
+    if (!c?.loot?.items?.length || !P) return;
+    if (Math.hypot(P.x - c.x, P.z - c.z) > BODY_RANGE) {
+      this.hud.toast('Move closer to loot the body.', 1600);
+      return;
+    }
+    showLootWindow(c, {
+      onTake: (index) => this.takeFromBody(c, index),
+      onTakeAll: () => this.takeFromBody(c, 'all'),
+      onClose: () => hideLootWindow(),
+    });
+    this.audio.select();
+  }
+
+  /** Takes one item (by its index on the body) or everything. On World 1 the server decides: a solo hunter gets it, a party rolls. */
+  takeFromBody(c, which) {
+    if (!c?.loot) return;
+    if (c.loot.server) {
+      this.mmo?.lootCorpse?.(c.loot.corpseId, which);
+      return;
+    }
+    const items = c.loot.items;
+    if (which === 'all') {
+      for (let k = 0; k < items.length;) {
+        if (this.claimBodyItem(items[k])) items.splice(k, 1);
+        else k++;
+      }
+    } else {
+      const k = items.findIndex((it) => it.i === which);
+      if (k >= 0 && this.claimBodyItem(items[k])) items.splice(k, 1);
+    }
+    this.itemsChanged();
+    if (!items.length) this.removeCorpse(c);
+    else refreshLootWindow(c);
+  }
+
+  /** Moves one body item into the bag. Returns true when it is gone from the body (taken or not needed). */
+  claimBodyItem(item) {
+    const pr = this.progress;
+    if (item.kind === 'gold') {
+      this.addGold(item.amount);
+      this.audio.coin();
+      return true;
+    }
+    if (item.kind === 'gear') {
+      const name = gearById(item.id)?.name || item.id;
+      if (pr.crafted(item.id)) {
+        this.hud.toast(`You already carry ${name}`, 2200);
+        return true;
+      }
+      if (!pr.grantFound(item.id)) {
+        this.hud.toast(INVENTORY_FULL, 1800);
+        return false;
+      }
+      this.applyGear();
+      noteLoot('gear', item.id, 1);
+      this.audio.quest();
+      return true;
+    }
+    const added = item.kind === 'good' ? pr.addGood(item.id, item.amount) : pr.addPart(item.id, item.amount);
+    if (added > 0) {
+      noteLoot(item.kind, item.id, added);
+      item.amount -= added;
+      this.audio.coin();
+    }
+    if (item.amount > 0) {
+      this.hud.toast(INVENTORY_FULL, 1800);
+      return false;
+    }
+    return true;
+  }
+
+  /** World 1: the server announced loot for a monster that has not died on this screen yet. */
+  onServerCorpse(f) {
+    if (!f?.corpse_id || !f.monster_id) return;
+    const loot = {
+      server: true, corpseId: f.corpse_id, party: !!f.party, expiresAt: Number(f.expires_at) || 0,
+      items: (f.items || []).map(({ i, kind, id, amount }) => ({ i, kind, id, amount })),
+    };
+    for (const [k, v] of this.serverCorpses) if (v.expiresAt && v.expiresAt < Date.now()) this.serverCorpses.delete(k);
+    const dying = this.monsters.find((m) => m.serverId === f.monster_id && m.dead);
+    if (dying) dying.loot = loot;
+    else this.serverCorpses.set(f.monster_id, loot);
+  }
+
+  attachServerCorpse(m) {
+    const loot = this.serverCorpses.get(m.serverId);
+    if (!loot) return;
+    this.serverCorpses.delete(m.serverId);
+    m.loot = loot.items.length ? loot : null;
+  }
+
+  onServerCorpseUpdate(f) {
+    const c = this.corpses.find((x) => x.loot?.corpseId === f.corpse_id);
+    const items = (f.items || []).map(({ i, kind, id, amount }) => ({ i, kind, id, amount }));
+    if (c) {
+      c.loot.items = items;
+      refreshLootWindow(c);
+    }
+    for (const v of this.serverCorpses.values()) if (v.corpseId === f.corpse_id) v.items = items;
+  }
+
+  onServerCorpseGone(corpseId) {
+    const c = this.corpses.find((x) => x.loot?.corpseId === corpseId);
+    if (c) this.removeCorpse(c);
+    for (const [k, v] of this.serverCorpses) if (v.corpseId === corpseId) this.serverCorpses.delete(k);
+    for (const m of this.monsters) if (m.loot?.corpseId === corpseId) m.loot = null;
   }
 
   completeQuest() {
@@ -3695,6 +3922,13 @@ class Game {
       }
     }
     if (!this.talkNpc && this.gather.interact()) return;
+    if (!this.talkNpc && !npcNear) {
+      const body = this.nearestBody(BODY_RANGE);
+      if (body) {
+        this.openBody(body);
+        return;
+      }
+    }
     const crate = this.world.storage;
     const sd = crate ? Math.hypot(p.x - crate.x, p.z - crate.z) : 99;
     const closerThanShops = () => {
@@ -4368,6 +4602,7 @@ class Game {
     }
     if (inp.take('escape')) {
       if (hud.panelOpen) hud.closePanel();
+      else if (lootWindowTarget()) hideLootWindow();
       else if (this.talkNpc) {
         hud.hideDialog();
         this.talkNpc = null;
@@ -4717,10 +4952,16 @@ class Game {
         }
       }
       if (this.monsters.some((m) => m.remove)) {
-        for (const m of this.monsters) if (m.remove) m.dispose();
+        for (const m of this.monsters) {
+          if (!m.remove) continue;
+          // A body with loot stays where it fell until it is looted; any other body is cleared.
+          if (m.leaveBody && m.loot?.items?.length) this.addCorpse(m);
+          else m.dispose();
+        }
         this.monsters = this.monsters.filter((m) => !m.remove);
       }
     }
+    this.updateCorpses(dt);
     if (this.started) {
       this.checkDiscoveries(dt);
       this.journalT -= dt;
@@ -4821,7 +5062,7 @@ class Game {
     this.updatePortals();
     updateGatherSites(this.world, dt, t, this);
     this.gather.update(dt);
-    const near = this.ambient.npcs.some((n) => n.near) || this.waygateNear || this.portalNear || this.forgeNear || this.smithyNear || this.alchemyNear || this.marketNear || this.storageNear || this.colosseumNear || !!this.gather.near || this.gather.active;
+    const near = this.ambient.npcs.some((n) => n.near) || this.waygateNear || this.portalNear || this.forgeNear || this.smithyNear || this.alchemyNear || this.marketNear || this.storageNear || this.colosseumNear || !!this.gather.near || this.gather.active || !!this.nearestBody(BODY_RANGE);
     this.hud.setTalkVisible(near && this.input.touch);
     this.hud.layoutInteractPlates();
     this.hud.drawMinimap(this.world, P.pos.x, P.pos.z, P.yaw, this.monsters.filter((m) => !m.dead), this.ambient.npcs, t, this.remotes.values(), this.social);

@@ -62,7 +62,7 @@ test('each Spirit level adds one maximum spirit', () => {
 test('the World 1 server rolls the same tables and a World 1-only monster pays loot online', () => {
   assert.match(src('../server/world.js'), /dropsFor: \(monster\) => dropsOf\(monster\.type\)/);
   assert.match(src('../src/systems/progress.js'), /for \(const d of dropsOf\(type\)\)/);
-  assert.match(src('../src/main.js'), /A monster the World 1 server runs pays its gold, drops and bones from the server/);
+  assert.match(src('../src/main.js'), /A monster the World 1 server runs pays its drops from the server/);
 });
 
 test('Spirit is saved with the hunter', async () => {

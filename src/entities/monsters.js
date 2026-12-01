@@ -1858,7 +1858,10 @@ export class Monster {
     }
     const white = u < 0.1 ? 0.8 * (1 - f) + 0.2 : 0;
     m.mat.emissive.setRGB(white, white, white);
+    // A body with loot on it stays where it fell until it is looted: nothing dissolves or fades away.
+    const keepBody = !!this.loot;
     const dissolve = (start, len, cols, n = 2) => {
+      if (keepBody) return 0;
       const k = clamp((u - start) / len, 0, 1);
       if (k > 0 && k < 1 && Math.random() < dt * 70) {
         for (let i = 0; i < n; i++) {
@@ -1881,7 +1884,7 @@ export class Monster {
         const k = clamp((u - 0.12) / 0.3, 0, 1);
         sy = 1.4 * (1 - k) + 0.1 * k;
         sx = 0.8 + 0.9 * k;
-        const fade = clamp((u - 0.38) / 0.22, 0, 1);
+        const fade = keepBody ? 0 : clamp((u - 0.38) / 0.22, 0, 1);
         sy *= 1 - fade;
         sx *= 1 - fade * 0.7;
       }
@@ -2054,20 +2057,28 @@ export class Monster {
       o.scale.setScalar(bs * (1 - k2 * k2));
     } else {
       const k = clamp(u / dur, 0, 1);
-      this.yaw += dt * (10 + 22 * k);
-      this.hover += dt * (1.2 + 2 * k);
-      const sq = 1 - k * k * 0.95;
+      // A body that stays settles after the first third of the animation instead of spinning away.
+      const settled = keepBody && k >= 0.35;
+      if (!settled) {
+        this.yaw += dt * (10 + 22 * k);
+        this.hover += dt * (1.2 + 2 * k);
+      }
+      const sq = settled ? 1 - 0.35 * 0.35 * 0.95 : 1 - k * k * 0.95;
       o.position.set(this.x, this.y + this.hover, this.z);
       o.rotation.set(0, this.yaw, 0);
-      o.scale.set(bs * sq, bs * (1 + 0.8 * k) * (1 - k * k * 0.9), bs * sq);
-      const fl2 = 0.4 + 0.4 * Math.sin(u * 50);
+      const ks = settled ? 0.35 : k;
+      o.scale.set(bs * sq, bs * (1 + 0.8 * ks) * (1 - ks * ks * 0.9), bs * sq);
+      const fl2 = settled ? 0 : 0.4 + 0.4 * Math.sin(u * 50);
       m.mat.emissive.setRGB(fl2 * 0.5, 0, fl2);
-      if (Math.random() < dt * 80) {
+      if (!settled && Math.random() < dt * 80) {
         const a = u * 18 + Math.random();
         fx.emit(this.x + Math.cos(a) * 0.5 * (1 - k), this.y + this.hover + 0.2 + k * 1.5, this.z + Math.sin(a) * 0.5 * (1 - k), Math.cos(a) * 0.8, 1.4, Math.sin(a) * 0.8, [0xc27bff, 0xffffff, 0x8c52da][Math.floor(Math.random() * 3)], 0.1, 0.5, -0.5);
       }
     }
-    if (u >= dur) this.remove = true;
+    if (u >= dur) {
+      this.remove = true;
+      this.leaveBody = keepBody;
+    }
   }
 
   dispose() {

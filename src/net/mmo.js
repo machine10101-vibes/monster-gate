@@ -659,6 +659,19 @@ export class MmoClient {
       }
       return;
     }
+    if (msg.type === 'corpse') {
+      this.game?.onServerCorpse?.(msg);
+      return;
+    }
+    if (msg.type === 'corpse_update') {
+      this.game?.onServerCorpseUpdate?.(msg);
+      return;
+    }
+    if (msg.type === 'corpse_gone') {
+      this.game?.onServerCorpseGone?.(msg.corpse_id);
+      return;
+    }
+    if (msg.type === 'loot_corpse_result') return;
     if (msg.type === 'loot_roll') {
       this.showLootRoll(msg);
       return;
@@ -1045,6 +1058,13 @@ export class MmoClient {
   }
 
   sendCombatPose() { this.view?.emitMove?.(); }
+
+  /** Asks the server to give this hunter one item (by index) or everything from a slain monster's body. */
+  lootCorpse(corpseId, which) {
+    if (!this.ws || this.ws.readyState !== 1 || !corpseId) return false;
+    this.ws.send(encode('loot_corpse', { corpse_id: String(corpseId), index: which === 'all' ? 'all' : Number(which) }));
+    return true;
+  }
 
   chooseLoot(rollId, choice) {
     if (!this.ws || this.ws.readyState !== 1 || !rollId || !['need', 'greed', 'pass'].includes(choice)) return false;
