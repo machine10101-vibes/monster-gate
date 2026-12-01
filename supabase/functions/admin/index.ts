@@ -8,8 +8,9 @@ import {
   writeAccountSession,
 } from "../_shared/accountSession.js";
 import { summarizeSubscriptions } from "../_shared/subscriptions.js";
+import { countStatOverrides, describeStatChanges, sanitizeStatOverrides } from "../_shared/statBounds.js";
 
-const MAX_BODY = 4096;
+const MAX_BODY = 262144;
 const ADMIN_EMAIL = "monstergateonline@gmail.com";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -129,6 +130,41 @@ async function subscriptions(admin: Admin): Promise<Response> {
   return json({ subscriptions: summarizeSubscriptions({ memberships: memberships.rows, payments: payments.rows }) });
 }
 
+async function statsGet(admin: Admin): Promise<Response> {
+  const { data, error } = await admin.from("stat_overrides").select("data, version, updated_at, updated_by").eq("id", 1).maybeSingle();
+  const log = await admin.from("stat_override_log").select("at, by_email, version, changes").order("id", { ascending: false }).limit(25);
+  if (error || log.error) return json({ error: "The balance record could not be loaded." }, 503);
+  return json({
+    overrides: sanitizeStatOverrides(data?.data),
+    version: Number(data?.version) || 0,
+    updatedAt: data?.updated_at || null,
+    updatedBy: data?.updated_by || null,
+    log: Array.isArray(log.data) ? log.data : [],
+  });
+}
+
+/** Save the whole override document. The caller names the version it edited; a newer save elsewhere is refused. */
+async function statsSave(admin: Admin, email: string, body: Record<string, unknown>): Promise<Response> {
+  const { data: current, error } = await admin.from("stat_overrides").select("data, version").eq("id", 1).maybeSingle();
+  if (error) return json({ error: "The balance record could not be loaded." }, 503);
+  const version = Number(current?.version) || 0;
+  if (Number(body.version) !== version) {
+    return json({ error: "Someone saved a newer balance. Refresh, then apply your changes again.", stale: true, version }, 409);
+  }
+  const before = sanitizeStatOverrides(current?.data);
+  const after = sanitizeStatOverrides(body.overrides);
+  const changes = describeStatChanges(before, after);
+  if (!changes.length) return json({ overrides: after, version, unchanged: true });
+  const next = version + 1;
+  const { data: saved, error: writeError } = await admin.from("stat_overrides")
+    .update({ data: after, version: next, updated_at: new Date().toISOString(), updated_by: email })
+    .eq("id", 1).eq("version", version).select("version").maybeSingle();
+  if (writeError) return json({ error: "The balance could not be saved." }, 503);
+  if (!saved) return json({ error: "Someone saved a newer balance. Refresh, then apply your changes again.", stale: true }, 409);
+  await admin.from("stat_override_log").insert({ by_email: email, version: next, changes });
+  return json({ overrides: after, version: next, count: countStatOverrides(after), changed: changes.length });
+}
+
 function hunterId(raw: unknown): string {
   const value = String(raw || "").trim();
   const id = value.startsWith("acct:") ? value.slice(5) : value;
@@ -214,6 +250,12 @@ export default {
       if (user instanceof Response) return user;
       if (user.role !== "master") return json({ error: "Only the guild master can see subscriptions." }, 403);
       return subscriptions(admin);
+    }
+    if (body.op === "stats_get" || body.op === "stats_save") {
+      const user = await seatStaff(admin, body);
+      if (user instanceof Response) return user;
+      if (user.role !== "master") return json({ error: "Only the guild master can change the balance." }, 403);
+      return body.op === "stats_get" ? statsGet(admin) : statsSave(admin, user.email, body);
     }
     if (body.op === "promote" || body.op === "demote") {
       const user = await seatStaff(admin, body);

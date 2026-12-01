@@ -41,10 +41,16 @@ export function defendedDamage(damage, defenseLevel) {
   return Math.max(1, Math.round(raw * (1 - defenseReduction(defenseLevel))));
 }
 
-const LEVELS = Object.fromEntries(MONSTERS.map((m) => [m.id, m.level]));
+let LEVELS = null;
+
+/** Forget the cached levels, after the guild master changes one (src/data/statOverrides.js). */
+export function refreshMonsterLevels() {
+  LEVELS = null;
+}
 
 /** A monster type's level (catalog); 1 when unlisted. */
 export function monsterLevel(type) {
+  if (!LEVELS) LEVELS = Object.fromEntries(MONSTERS.map((m) => [m.id, m.level]));
   return Math.max(1, Number(LEVELS[type]) || 1);
 }
 

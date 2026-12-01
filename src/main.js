@@ -18,6 +18,7 @@ import { hideRadiusPx, hideUniforms } from './engine/materials.js';
 import { Player } from './entities/player.js';
 import { buildHeld } from './entities/humanoid.js';
 import { Spawner } from './entities/monsters.js';
+import { startStatOverrides } from './net/statLoad.js';
 import { RemoteHunter } from './entities/remote.js';
 import { Session } from './net/session.js';
 import { acquireAutoAttackTarget, attachDebug, grantDebugTankLoot, parseCloudShadowFlag, parseMapLabelsFlag, parsePhotoFlag, setDebugAutoAttack, tickDebugAutoAttack, tickDebugTank } from './debug/flags.js';
@@ -5139,6 +5140,7 @@ async function startGame() {
   }
   if (game.glFailed) return;
   window.__game = game;
+  startStatOverrides();
   try {
     installMockWallet();
     attachDebug(game);

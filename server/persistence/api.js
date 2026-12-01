@@ -66,6 +66,11 @@ export function createPersistence(options = {}) {
       return result;
     },
 
+    /** Balance overrides from the database ({ data, version }); null when the adapter has none. */
+    async loadStatOverrides() {
+      return typeof adapter.loadStatOverrides === 'function' ? adapter.loadStatOverrides() : null;
+    },
+
     async loadCharacter(userId) {
       return remember(await adapter.load(userId));
     },
