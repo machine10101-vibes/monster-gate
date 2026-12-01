@@ -12,3 +12,9 @@ test('a stale pose save does not overwrite a newer stored pose', () => {
   assert.equal(staleSafe(stored, legacy), legacy, 'saves without poseAt are untouched');
   assert.equal(staleSafe({ hunter: { x: 1 } }, stale), stale, 'rows without poseAt accept the save');
 });
+
+test('a far-future poseAt is clamped so it cannot freeze later poses', async () => {
+  const { sanitizeState } = await import('../persistence/schema.js');
+  const out = sanitizeState({ hunter: { x: 1, z: 1, poseAt: 9e15 } });
+  assert.ok(out.hunter.poseAt <= Date.now() + 60_000);
+});
