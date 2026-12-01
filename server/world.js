@@ -112,6 +112,7 @@ export class World {
     this.byUser = new Map();
     this.resume = new Map();
     this.rollAtByUser = new Map(); // roll cooldown survives reconnects
+    this.fxByUser = new Map(); // cosmetic relay limits survive reconnects too
     this.chatSeq = 0;
     this.timer = null;
     this.saveTimer = null;
@@ -437,6 +438,8 @@ export class World {
     this.players.set(session.id, session);
     this.byUser.set(ident.userId, session);
     if (this.rollAtByUser.has(ident.userId)) session.pveRollAt = this.rollAtByUser.get(ident.userId);
+    const fx = this.fxByUser.get(ident.userId);
+    if (fx) Object.assign(session, { skillFxAnyAt: fx.skillFxAnyAt, shotFxAt: fx.shotFxAt, skillFxAt: fx.skillFxAt });
     const token = this.rememberResume(session);
 
     session.maxHp = session.maxHp ?? 20;
@@ -634,6 +637,7 @@ export class World {
     const now = this.now();
     if (now - (session.skillFxAnyAt ?? -Infinity) < 250) return;
     session.skillFxAnyAt = now;
+    this.rememberFx(session);
     if (!session.skillFxAt) session.skillFxAt = new Map();
     if (now - (session.skillFxAt.get(id) || 0) < Math.max(300, (Number(skill.cd) || 1) * 600)) return;
     session.skillFxAt.set(id, now);
@@ -649,6 +653,13 @@ export class World {
    * Cosmetic relay of a basic ranged shot so nearby hunters see the projectile. Position comes
    * from the server's pose; the client only names the weapon kind and aim. At most one per 150 ms.
    */
+  rememberFx(session) {
+    if (!session.userId) return;
+    if (!session.skillFxAt) session.skillFxAt = new Map();
+    this.fxByUser.set(session.userId, { skillFxAnyAt: session.skillFxAnyAt, shotFxAt: session.shotFxAt, skillFxAt: session.skillFxAt });
+    if (this.fxByUser.size > 5000) this.fxByUser.delete(this.fxByUser.keys().next().value);
+  }
+
   relayShot(session, msg) {
     if (session.gone || !session.authed || this.players.get(session.id) !== session) return;
     const weapon = SHOT_WEAPONS.has(msg.weapon) ? msg.weapon : '';
@@ -657,6 +668,7 @@ export class World {
     const now = this.now();
     if (now - (session.shotFxAt ?? -Infinity) < 150) return;
     session.shotFxAt = now;
+    this.rememberFx(session);
     for (const observer of this.players.values()) {
       if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
       this._send(observer.ws, 'shot', {

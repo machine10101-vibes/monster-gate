@@ -8,6 +8,7 @@ test('basic ranged shots are relayed cosmetically, validated and rate limited', 
   let t = 1000;
   fake.now = () => t;
   fake.aoi = 64;
+  fake.fxByUser = new Map();
   fake._send = (ws, type, body) => sent.push({ to: ws.id, type, body });
   const a = { id: 'a', authed: true, ws: { id: 'a' }, x: 10, y: 3, z: 10, yaw: 0 };
   const b = { id: 'b', authed: true, ws: { id: 'b' }, x: 12, y: 3, z: 10, yaw: 0, zone: a.zone };
@@ -22,4 +23,16 @@ test('basic ranged shots are relayed cosmetically, validated and rate limited', 
   assert.equal(sent.length, 1, 'unknown weapon ignored');
   fake.relayShot(a, { weapon: 'wand', yaw: 0.5 });
   assert.equal(sent.length, 2);
+});
+
+test('relay limits are remembered per account for reconnects', () => {
+  const fake = Object.create(World.prototype);
+  fake.now = () => 1000;
+  fake.aoi = 64;
+  fake.fxByUser = new Map();
+  fake._send = () => {};
+  const a = { id: 'a', userId: 'u1', authed: true, ws: {}, x: 0, y: 0, z: 0 };
+  fake.players = new Map([['a', a]]);
+  fake.relayShot(a, { weapon: 'bow', yaw: 0 });
+  assert.equal(fake.fxByUser.get('u1').shotFxAt, 1000);
 });
