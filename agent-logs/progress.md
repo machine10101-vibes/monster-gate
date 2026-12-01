@@ -517,3 +517,8 @@
 - Fix: `Audio8.quiet` (tone/noise return early) is set around each monster update from `monsterAudible(started, player, x, z)`: silent before the hunt starts and beyond 60 units (`SOUND_RANGE`, src/engine/shakeFalloff.js). Same pattern as the shake falloff. Hunter, UI and hit sounds are untouched.
 - Verification: title sim (30 s game time) 84 audible monster sounds → 0; `npm test` 706/706; `npm run build` ok; `node server/scripts/smoke.mjs` ok; solo core loop (move, attack, roll in 5 villages) 0 errors.
 - World 1 freeze from character select: not reproduced locally; diagnosis logged in failures.md. Not deployed: branch only, waiting on the user to publish.
+
+## 2026-12-01 — Release confirmed by the user
+- Live: PR #377 squash-merged as 142ef5a. World 1 Render deploy dep-dc77veuq1p3s73e9rhsg live 08:05:59 UTC. gh-pages version.json build 142ef5a. Post-merge World 1 production verification passed.
+- User confirmation after release: mining works, chickens take damage, and the World 1 freeze from character select no longer occurs.
+- Freeze status: closed by user report. Root cause was not isolated in code; logged in failures.md. Local reproduction never reproduced it.
