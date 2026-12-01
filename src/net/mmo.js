@@ -776,8 +776,19 @@ export class MmoClient {
         || nodes.find((entry) => entry.type === local.type && Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
       if (!remote) continue;
       local.serverId = remote.id;
-      local.ready = remote.ready !== false;
-      if (local.respawnT != null && local.ready) local.respawnT = 0;
+      const ready = remote.ready !== false;
+      const wasReady = local.ready !== false;
+      if (local.respawnT != null) {
+        // The server says when a depleted node comes back. A local countdown left at 0 respawned
+        // it on the very next frame, so the rock flashed full/depleted on every server update and
+        // looked minable while the server still refused it.
+        if (!ready) local.respawnT = Infinity;
+        else if (!wasReady) {
+          local.respawnT = 0;
+          local.pop = 0.0001;
+        }
+      }
+      local.ready = ready;
       if (local.full) local.full.visible = local.ready;
       if (local.dead) local.dead.visible = !local.ready;
     }

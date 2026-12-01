@@ -480,3 +480,12 @@
 - GitHub Pages: gh-pages version.json reads "14661ad"; "Build and publish GitHub Pages" and "World 1 production verification" success on 14661ad.
 - World 1 server (Render): /healthz on monster-gate-world-1.onrender.com returns ok (protocol 1). The deployed commit could not be read: no Render API key in this session (credentials cannot be saved here), and /healthz does not report a commit.
 - Database: World 1 reward migration already applied (20261201025044 world_reward_attack_defense_xp).
+
+### 2026-12-01 — World 1 mining: rocks flash, no ore, no respawn
+- Report: mining on World 1 starts, then the ore flashes; no ore arrives and the rock does not reset.
+- Reproduced (local World 1, signed-in dev account, browser): the server grants the ore and Mining XP and marks the rock depleted (`ready: false`), but `MmoClient.syncAuthoritativeNodes` left the local respawn countdown at 0, so the very next frame `gatherSite.js` "respawned" the rock with its sparkle pop. Monster deltas re-run the node sync several times a second, so the rock flickered depleted/full continuously, looked minable while the server refused it ("That node is not ready", no ore), and showed no change when the server really respawned it.
+- Production check (Supabase connector, read-only): no Postgres errors in 24 h; every `characters` PATCH (the server's gather save) returned 200. The server side works; the client display was wrong.
+- Fix: while the server says a node is depleted, its local countdown is held (`Infinity`); when the server says it is ready again the rock grows back (`pop`).
+- Tests: new `tests/world1-mining.test.js` (3); 2 fail with the fix reverted.
+- Checks: build pass; npm test 701 pass / 0 fail; persistence 41 pass; server smoke pass. Browser (local World 1): mined copper at 24 s (ore 0 → 1, 17.5 Mining XP), rock stayed depleted with no flicker, server respawned it 11 s later and it grew back at 34 s. World 1 monster attacks unchanged (9 hits, windup/attack/recover).
+- Release: committed on the working branch; not merged or published.
