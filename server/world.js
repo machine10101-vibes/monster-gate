@@ -17,7 +17,7 @@ import { createSocialRuntime } from './social.js';
 import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
 import { createPvpRuntime } from './pvp.js';
-import { DROPS, GEAR_DROPS, MATERIALS, gearById } from '../src/data/catalog.js';
+import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, ROCKS, TREES, levelForXp } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
@@ -123,7 +123,7 @@ export class World {
       },
       xpFor: (monster) => Math.max(5, monster.level * 18),
       goldFor: (monster) => Math.max(2, monster.level * 5),
-      dropsFor: (monster) => (DROPS[monster.type] || []).flatMap((drop) => {
+      dropsFor: (monster) => dropsOf(monster.type).flatMap((drop) => {
         if (Math.random() >= drop.chance) return [];
         const [min, max] = drop.qty || [1, 1];
         const amount = min + Math.floor(Math.random() * (max - min + 1));

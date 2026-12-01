@@ -515,6 +515,12 @@ function collect(game) {
         { label: 'Eat', run: (paint) => { if (game.eatGood(id)) paint(); } },
         { label: 'Cook', run: (paint) => { if (game.cookFish(id)) game.hud.closePanel(); else paint(); } },
       ];
+    } else if (g.bury) {
+      sub = `Bury bones to train Spirit: ${g.bury} experience each. You have ${total}.`;
+      actions = [
+        { label: 'Bury', run: (paint) => { if (game.buryBones(1)) paint(); } },
+        { label: 'Bury all', run: (paint) => { if (game.buryBones(total)) paint(); } },
+      ];
     } else if (g.heal) {
       sub = `Eat to restore ${g.heal} health. You have ${total}.`;
       action = 'Eat';

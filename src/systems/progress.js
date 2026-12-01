@@ -1,4 +1,4 @@
-import { ARMOR_SLOTS, DEF_PER_POINT, DROPS, GEAR, MATERIALS, SETS, corePieces, gearById } from '../data/catalog.js';
+import { ARMOR_SLOTS, DEF_PER_POINT, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById } from '../data/catalog.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from '../data/skills.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { aliasGearId, aliasGoodId } from '../data/metals.js';
@@ -212,7 +212,7 @@ export class Progress {
     this.data.seen[type] = true;
     const got = [];
     const leftover = [];
-    for (const d of DROPS[type] || []) {
+    for (const d of dropsOf(type)) {
       if (Math.random() > d.chance) continue;
       const n = d.qty[0] + Math.floor(Math.random() * (d.qty[1] - d.qty[0] + 1));
       const added = GOODS[d.id] ? this.addGood(d.id, n, false) : this.addPart(d.id, n, false);
@@ -401,8 +401,9 @@ export class Progress {
     return this.gearBonus.hp;
   }
 
+  /** Gear spirit plus one point for every Spirit level above 1. */
   get bonusMana() {
-    return this.gearBonus.mana;
+    return this.gearBonus.mana + (this.level('spirit') - 1);
   }
 
   get weaponItem() {

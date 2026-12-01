@@ -35,6 +35,8 @@ export const MATERIALS = {
   raptorclaw: { name: 'Raptor Claw', desc: 'A curved sickle claw from a raptor\'s foot.' },
   scimitar: { name: 'Pirate Scimitar', desc: 'A curved cutlass blade with a brass guard. Salt-stained but sharp.' },
   pirategold: { name: 'Pirate Gold', desc: 'A fistful of doubloons and gold buttons. Spends the same on land.' },
+  holydust: { name: 'Holy Dust', desc: 'A pinch of pale gold dust that the Holy Knight sheds as it falls. It glows faintly in the dark.' },
+  demonash: { name: 'Demon Ash', desc: 'Black ash that still smoulders, shaken from a Demon Knight as it falls apart.' },
   piratebone: { name: 'Pirate Bones', desc: 'Yellowed bones from a pirate who never made port.' },
   sandspine: { name: 'Sand Spine', desc: 'A pale bone spike from a sand worm\'s ridge. It is still warm from the dune.' },
   wormplate: { name: 'Worm Plate', desc: 'A curved plate of sand-coloured hide, ridged like a dune.' },
@@ -94,6 +96,12 @@ export const DROPS = {
     { id: 'yetifang', chance: 0.5, qty: [1, 2], rate: 'Uncommon' },
     { id: 'frostheart', chance: 0.25, qty: [1, 1], rate: 'Rare' },
   ],
+  holyknight: [
+    { id: 'holydust', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  demonknight: [
+    { id: 'demonash', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
+  ],
   tiger: [
     { id: 'tigerskin', chance: 1, qty: [1, 3], rate: 'Common' },
     { id: 'tigerclaw', chance: 0.8, qty: [1, 3], rate: 'Common' },
@@ -137,6 +145,14 @@ export const DROPS = {
     { id: 'scimitar', chance: 0.45, qty: [1, 1], rate: 'Uncommon' },
   ],
 };
+
+/** Every monster leaves bones, which the hunter can bury to train Spirit (see GOODS.bones). */
+export const BONE_DROP = { id: 'bones', chance: 1, qty: [1, 1], rate: 'Common' };
+
+/** A monster's full drop table: its parts and the bones every monster leaves. */
+export function dropsOf(type) {
+  return [...(DROPS[type] || []), BONE_DROP];
+}
 
 export const MONSTERS = [
   {

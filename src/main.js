@@ -2277,7 +2277,7 @@ class Game {
     if (it.bagRef) {
       const ref = it.bagRef;
       if (ref.k === 'gear') { if (!this.progress.worn(ref.id)) this.wearPiece(ref.id); }
-      else if (ref.k === 'good' && this.progress.good(ref.id)) this.eatGood(ref.id);
+      else if (ref.k === 'good' && this.progress.good(ref.id)) { if (ref.id === 'bones') this.buryBones(1); else this.eatGood(ref.id); }
       else this.hud.toast(it.name, 900);
       return;
     }
@@ -2789,10 +2789,9 @@ class Game {
     // A monster killed by the Tyrant Rex (or any other monster) gives the hunter nothing.
     if (m.slainBy) return;
     this.kills++;
-    // On World 1 gold, drops and parts come only from the server. A monster only this game spawned
-    // (a chicken, a local roamer) still counts for kills and quests but pays nothing here.
-    const worldOne = this.mmo?.ws?.readyState === 1 && this.mmo.you?.guest === false;
-    if (!serverAuthoritative && !worldOne) {
+    // A monster the World 1 server runs pays its gold, drops and bones from the server. Every other
+    // monster (a chicken, a local roamer, and all of solo play) pays here, with the same tables.
+    if (!serverAuthoritative) {
     if (m.type === 'orcscout') {
       if (Math.random() < 0.72) {
         const n = m.def.gold[0] + Math.floor(Math.random() * (m.def.gold[1] - m.def.gold[0] + 1));
@@ -3976,6 +3975,21 @@ class Game {
 
   cookFish(id) {
     return this.gather.cook(id);
+  }
+
+  /** Buries bones from the bag. Each one trains Spirit (GOODS.bones.bury XP). Returns how many were buried. */
+  buryBones(count = 1) {
+    const bones = GOODS.bones;
+    const n = Math.min(Math.max(1, Math.floor(count)), this.progress?.good('bones') || 0);
+    if (!bones || n < 1 || !this.player || this.player.dead) return 0;
+    if (!this.progress.takeGood('bones', n)) return 0;
+    const P = this.player.pos;
+    this.fx.burst(P.x, P.y + 0.15, P.z, [0x7a5a3a, 0x9a7a4a, 0xeae0c8], 10, 1.6, 0.07, 0.5);
+    this.audio.pop?.();
+    this.gather.train('spirit', n * bones.bury, true);
+    this.itemsChanged();
+    this.hud.toast(n > 1 ? `You bury ${n} bones.` : 'You bury the bones.', 1400);
+    return n;
   }
 
   eatGood(id) {

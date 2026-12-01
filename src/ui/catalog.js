@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GEAR_DROPS, CORE_SLOTS, DROPS, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
+import { GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { buildHeld, buildHumanoid, meshFrom } from '../entities/humanoid.js';
 import { TALL_KINDS, buildBookModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
@@ -627,8 +627,8 @@ export class Catalog {
       }
       info.appendChild(mk);
     }
-    const drops = DROPS[m.id];
-    if (drops) {
+    const drops = dropsOf(m.id);
+    if (drops.length) {
       info.appendChild(el('h4', null, 'Drops'));
       const row = el('div', 'cat-parts');
       for (const d of drops) {

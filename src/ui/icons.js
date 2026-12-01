@@ -975,6 +975,19 @@ ART.defense = draw((p, line) => {
   line(4, 6, 11, 6, 'h');
 });
 
+ART.spirit = draw((p, line) => {
+  // A spirit wisp: a teardrop flame with a bright core.
+  const widths = [1, 2, 3, 4, 5, 6, 6, 6, 5, 4, 3, 2];
+  widths.forEach((w, i) => {
+    const y = 2 + i;
+    const half = w / 2;
+    for (let x = Math.round(8 - half); x < Math.round(8 + half); x++) p(x, y, i < 3 ? 'i' : i > 9 ? 'C' : 'c');
+  });
+  line(7, 6, 7, 10, 'w');
+  line(8, 7, 8, 9, 'w');
+  p(7, 3, 'w');
+});
+
 ART.smithing = draw((p, line) => {
   for (let y = 10; y <= 14; y++) for (let x = 2; x <= 13; x++) p(x, y, y === 10 ? 's' : 'S');
   line(6, 4, 6, 10, 's');
