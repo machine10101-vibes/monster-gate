@@ -106,7 +106,7 @@ test('the game loads the balance in the browser and the ledger edits it', () => 
   assert.match(fn, /if \(body\.op === "stats_get" \|\| body\.op === "stats_save"\) \{\s*const user = await seatStaff\(admin, body\);[\s\S]*?user\.role !== "master"/);
   assert.match(fn, /\.eq\("id", 1\)\.eq\("version", version\)/, 'a stale save cannot overwrite a newer one');
   assert.match(fn, /from\("stat_override_log"\)\.insert\(/, 'every change is logged');
-  const sql = src('../supabase/migrations/20261201170000_stat_overrides.sql');
+  const sql = src('../supabase/migrations/20261201141212_stat_overrides.sql');
   assert.match(sql, /enable row level security/);
   assert.match(sql, /grant select on public\.stat_overrides to anon, authenticated;/);
   assert.doesNotMatch(sql, /grant (all|insert|update|delete)[^;]*stat_overrides to (anon|authenticated)/, 'players can read, never write');
