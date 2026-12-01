@@ -245,6 +245,7 @@ function mineRocks() {
     { type: 'copper', dx: -4.4, dz: -2.6 }, { type: 'copper', dx: -2.2, dz: -3.5 },
     { type: 'copper', dx: -3.2, dz: -0.6 }, { type: 'copper', dx: 3.1, dz: -3.8 },
     { type: 'copper', dx: 4.5, dz: -1.7 }, { type: 'iron', dx: -0.8, dz: 4.4 },
+    { type: 'iron', dx: 2.5, dz: 4.1 },
   ];
   const main = spots.map((spot, i) => node(
     `ore_${spot.type}_${i}`, 'mine', spot.type, mine.x + spot.dx, mine.z + spot.dz,

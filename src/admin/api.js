@@ -133,3 +133,8 @@ export async function loadPassCodes(session) {
 export async function issuePassCode(session) {
   return postAdminData(session, { op: 'passcode_issue' });
 }
+
+export async function loadSubscriptions(session) {
+  const result = await postAdminData(session, { op: 'subscriptions' });
+  return result.subscriptions && typeof result.subscriptions === 'object' ? result.subscriptions : null;
+}

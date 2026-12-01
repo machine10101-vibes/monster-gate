@@ -12,6 +12,7 @@ import {
   creatureName,
   formatCount,
 } from '../../supabase/functions/_shared/ledger.js';
+import { klvLogoSrc } from '../ui/klvLogo.js';
 
 const RENDER_CAP = 200;
 
@@ -167,6 +168,7 @@ function ledgerTab(model, ui) {
       </button>`).join('')
     : '<p class="empty">No hunts have been written to the guild record yet. Guest hunts stay on the device.</p>';
   return `${cards(model)}
+    ${subscriptionCards(ui.subscriptions)}
     <div class="split">
       ${sheet('Paths', 'Characters', barList(view.classes, 'n', 'data-class', ui.classId))}
       ${sheet('Levels', 'Characters', barList(view.levels, 'n', 'data-band', ui.band))}
@@ -346,6 +348,55 @@ function pathsTab(model, ui) {
   return `<div class="split paths">${groups}</div>${skills}`;
 }
 
+/** The real Klever (KLV) token logo, as shown on KleverScan. */
+export const KLV_LOGO = klvLogoSrc();
+const klvImg = (cls = 'klv-logo') => `<img class="${cls}" src="${KLV_LOGO}" alt="KLV" width="28" height="28" decoding="async" />`;
+
+function klvCard(label, text, hint) {
+  return `<button type="button" class="card klv-card" data-tab="subscriptions">
+    <span>${esc(label)}</span>
+    <b>${klvImg('klv-logo sm')}<i>${esc(text)}</i> <em>KLV</em></b>
+    ${hint ? `<small>${esc(hint)}</small>` : ''}
+  </button>`;
+}
+
+/** Subscription tracker cards: active and inactive Gate Passes, total KLV paid, and KLV paid this month. */
+export function subscriptionCards(sub) {
+  if (!sub) return '';
+  return `<div class="cards sub-cards">
+    ${card('Active subscriptions', sub.active, 'data-tab="subscriptions"', `${formatCount(sub.activePaid)} paid · ${formatCount(sub.activeFree)} free pass`)}
+    ${card('Inactive subscriptions', sub.inactive, 'data-tab="subscriptions"', `${formatCount(sub.expiring7d)} active ones end within 7 days`)}
+    ${klvCard('Total KLV paid', sub.totalKlv, `${formatCount(sub.payments)} payments · ${formatCount(sub.payingAccounts)} accounts`)}
+    ${klvCard('KLV paid this month', sub.monthKlv, sub.month)}
+  </div>`;
+}
+
+export function subscriptionsHtml(ui) {
+  const sub = ui.subscriptions;
+  if (!sub) {
+    return `<section class="sheet mg-frame"><header><span>Gate Pass</span><h2>Subscriptions</h2></header><p class="empty">${esc(ui.subscriptionsError || 'Loading the subscription record…')}</p></section>`;
+  }
+  const max = Math.max(1, ...sub.months.map((m) => Number(m.klvAtomic) || 0));
+  const bars = sub.months.map((m) => {
+    const w = Math.round(((Number(m.klvAtomic) || 0) / max) * 100);
+    return `<div class="bar" style="--p:${w}%"><span>${esc(m.key)}</span><b>${klvImg('klv-logo xs')} ${esc(m.klv)}</b><i></i></div>`;
+  }).join('');
+  return `${subscriptionCards(sub)}
+    <section class="sheet mg-frame sub-sheet">
+      <header><span>Gate Pass</span><h2>Subscriptions</h2></header>
+      <dl class="facts">
+        <div><dt>Active</dt><dd>${esc(formatCount(sub.active))} (${esc(formatCount(sub.activePaid))} paid, ${esc(formatCount(sub.activeFree))} on a free pass)</dd></div>
+        <div><dt>Inactive</dt><dd>${esc(formatCount(sub.inactive))} expired</dd></div>
+        <div><dt>Ending within 7 days</dt><dd>${esc(formatCount(sub.expiring7d))}</dd></div>
+        <div><dt>Total KLV paid</dt><dd>${klvImg('klv-logo xs')} ${esc(sub.totalKlv)} KLV from ${esc(formatCount(sub.payments))} payments</dd></div>
+        <div><dt>Paid in ${esc(sub.month)}</dt><dd>${klvImg('klv-logo xs')} ${esc(sub.monthKlv)} KLV</dd></div>
+      </dl>
+      <h3>KLV paid by month</h3>
+      <div class="bars">${bars}</div>
+      <p class="empty">Months are UTC calendar months. Active means the Gate Pass has not run out yet. Amounts come from the verified on-chain payments recorded in the account system.</p>
+    </section>`;
+}
+
 export function passCodesHtml(ui) {
   const rows = (ui.passCodes || []).map((pass) => {
     const status = pass.redeemed_at
@@ -378,6 +429,7 @@ export function stageHtml(model, ui) {
   if (ui.tab === 'bestiary') return bestiaryTab(model, ui);
   if (ui.tab === 'paths') return pathsTab(model, ui);
   if (ui.tab === 'passes') return passCodesHtml(ui);
+  if (ui.tab === 'subscriptions') return subscriptionsHtml(ui);
   return ledgerTab(model, ui);
 }
 

@@ -654,3 +654,9 @@
  .mg-gatepass-plan { flex-direction:row; align-items:center; justify-content:space-between; }
  .mg-gatepass-plan-total { margin-left:auto; }
 }
+
+/* The real KLV logo beside the live rate and the amount to pay. */
+.mg-gatepass-tokenhead { display:inline-flex; align-items:center; gap:8px; min-width:0; }
+.mg-gatepass-tokenline .mg-gatepass-tokenhead strong { color:inherit; }
+.mg-gatepass-klv { flex:none; width:22px; height:22px; object-fit:contain; border-radius:50%; background:#fff; padding:2px; box-sizing:border-box; }
+.mg-gatepass-klv.lg { width:32px; height:32px; padding:3px; }

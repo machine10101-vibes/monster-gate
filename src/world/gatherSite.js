@@ -17,6 +17,7 @@ export const ROCK_SPOTS = [
   { type: 'copper', dx: 3.1, dz: -3.8 },
   { type: 'copper', dx: 4.5, dz: -1.7 },
   { type: 'iron', dx: -0.8, dz: 4.4 },
+  { type: 'iron', dx: 2.5, dz: 4.1 },
 ];
 
 /** Deepwell pit floor, world offsets from SAND_MINE. */
