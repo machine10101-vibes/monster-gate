@@ -11,6 +11,7 @@ import { weaponFamily, isTwoHandedFamily } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
 import { SKILL_POSES, samplePose } from './skillPoses.js';
+import { defendedDamage } from '../data/combatStats.js';
 
 const R = 0.32;
 const TAU = Math.PI * 2;
@@ -293,6 +294,8 @@ export class Player {
       const faith = this.faithT > 0 ? this.faithDr || 0 : 0;
       const dr = Math.min(0.72, this.reduction + (mods.dr || 0) + (this.shielding ? mods.blockDr || 0 : 0) + (this.bulwarkT > 0 ? 0.45 : 0) + faith);
       dmg = Math.max(1, Math.round(dmg * (1 - dr)));
+      // Defense cuts what is left, and every hit taken trains it.
+      dmg = defendedDamage(dmg, g.progress?.level?.('defense') || 1);
     }
     this.hp = Math.max(0, this.hp - dmg);
     this.invuln = 0.9;
@@ -834,7 +837,6 @@ export class Player {
         if (!around && dot < Math.cos(it.arc / 2) && d > m.radius + 0.4) continue;
         const { damage: dmgOut, crit } = rollMeleeDamage(it, this.combo, mods);
         g.strikeMonster(m, dmgOut, dx / (d || 1), dz / (d || 1), it.knock * (mods.knock || 1) * knockMult, crit);
-        if (!m.serverAuthoritative) g.gather.train('strength', 2 + dmgOut * 0.8);
         if (mods.poison && !m.dead) m.afflict('poison', 4 + (mods.poisonTime || 0), 4 + (mods.poisonBonus || 0));
         hits++;
       }

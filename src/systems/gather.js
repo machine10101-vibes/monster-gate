@@ -5,6 +5,7 @@ import { meshFrom } from '../entities/humanoid.js';
 import { toonMaterial } from '../engine/materials.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
 import { INVENTORY_FULL } from './stacks.js';
+import { splitTraining } from '../data/combatStats.js';
 
 const TOOL_HELD = { mine: 'pick', net: 'fishnet', rod: 'fishrod', chop: 'axe', light: 'tinder' };
 const STRIKE_AT = 0.56;
@@ -52,12 +53,23 @@ export class Gathering {
   train(id, xp, now = false) {
     const game = this.game;
     if (!game.progress || !(xp > 0)) return;
+    const hunterBefore = game.progress.hunterLevel;
     const up = game.progress.addXp(id, xp);
+    const hunterAfter = game.progress.hunterLevel;
     const d = this.drops[id] || (this.drops[id] = { xp: 0, t: 0 });
     d.xp += xp;
     if (now) d.t = 9;
     if (up) this.levelUp(id, up);
+    if (hunterAfter > hunterBefore) {
+      game.hud.banner('Hunter level', `Level ${hunterAfter}`, 3000);
+      game.hud.toast(`Your hunter is now level ${hunterAfter}.`, 3200);
+    }
     if (game.hud.panelId === 'stats') game.onStatsChange?.();
+  }
+
+  /** XP from attacking a monster, split evenly between the stats selected for training. */
+  trainCombat(xp) {
+    for (const [id, share] of splitTraining(xp, this.game.progress?.trainFocus)) this.train(id, share);
   }
 
   levelUp(id, level) {

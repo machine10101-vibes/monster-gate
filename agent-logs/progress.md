@@ -439,6 +439,34 @@
 - Diagnosed without a code change (see failures.md): stale cached clients holding server monster control (server fix needs the server test suite), per-family animation fields (now isolated per monster), skills (covered by Fix 1), maps (covered by Fix 1).
 - Release: two local commits (b3f28c8, 383cea3) plus logs; not pushed, not merged, not published (goal forbids network calls).
 
+### 2026-12-01 — Hunter level, Attack and Defense stats; tougher monsters with levels
+- Request: overall hunter level +1 for every 10 levels of the main stats; new Attack (hit %) and Defense (damage taken) stats; monsters harder to kill (more health, armor), every monster with a level.
+- Change: shared `src/data/combatStats.js` (client and World 1 server):
+  - Hunter level = 1 + floor((sum of Strength, Agility, Stamina, Attack, Defense levels − 5) / 10); shown on the character list and the stats panel; banner when it rises.
+  - Attack: weapon (melee/ranged) hits roll 78% at level 1 → 97%, −0.2% per level a monster is above the hunter's Attack, never below 45%; a miss shows "Miss" and deals nothing (skills, spells and damage over time always land). Trained by landed weapon hits; a missed swing trains no Strength.
+  - Defense: −0.4% damage taken per level, at most 40%, never below 1; trained by hits taken (a little on blocks). Applied in Player.hurt and on the World 1 server (`monster_hit`), which reads Defense XP from the save and the roster.
+  - Monsters: level from the catalog on every monster and its name plate; health ×1.5; armor 3% + 0.4%/level (max 45%) on every hit but damage over time, in solo and on World 1 (the client applies it before sending); World 1 server monsters use the same health.
+  - Attack and Defense join the skill list (`SKILL_ORDER`), so they save locally and in World 1 saves; new icons.
+- Tests: new `tests/combat-stats.test.js` (8); World 1 hit pin updated for armor.
+- Checks: build pass; npm test 665 pass / 0 fail (client 579); server tests 86 pass; persistence 41 pass; server smoke pass. Browser (solo): slime level 1, 27 HP, 3.4% armor; 40 swings → 29 hits, 11 misses with "Miss"; spells always land; a 10-damage hit takes 10 at Defense 1 and 8 at Defense 48; Attack/Defense XP gained; stats panel shows Hunter level, Attack and Defense. Core loop (walk, attack, roll) passes at five spots; 0 page errors.
+- Release: committed on the working branch; not merged or published.
+
+### 2026-12-01 — Choose which of Strength, Attack and Defense attacks train
+- Request: Strength, Attack and Defense XP come from attacking monsters; the hunter selects which in the skills menu; with several selected, XP is split evenly.
+- Change: `TRAINABLE`, `normalizeFocus`, `splitTraining` in `src/data/combatStats.js`; `Progress.trainFocus` / `toggleTrainFocus` (saved; default all three; the last one cannot be turned off); `Gather.trainCombat` splits each landed attack's XP (2 + 0.8 × damage, the old Strength rate) between the selected stats. Strength no longer trains separately on melee hits, Attack no longer on its own, and Defense no longer from hits taken. Skills menu: "Training" badge on selected tiles and a "Training from attacks" toggle with the split explained on Strength, Attack and Defense. Server save schema keeps the selection.
+- World 1: attacks on monsters the game spawns train the selection as in solo. Kill XP from server-run monsters still goes to Strength: the database function `grant_world_reward` only accepts XP for the original nine skills, so splitting it needs a migration (needs approval and applying to Supabase).
+- Tests: `tests/combat-stats.test.js` now 12 (selection, split, save, menu).
+- Checks: build pass; npm test 669 pass / 0 fail; server tests 86 pass; persistence 41 pass; server smoke pass. Browser (solo): all three selected → 9 landed hits gave 18 XP to each; Attack + Defense → 0 Strength, 18 each; Defense only → 42 Defense; last stat stays on; taking a hit no longer trains Defense; menu shows badges and the toggle.
+- Release: committed on the working branch; not merged or published.
+
+### 2026-12-01 — World 1 kill XP follows the training selection (database migration approved)
+- Approval: the user approved the World 1 database migration ("You have my ok to migrate"), with no regressions to the recent World 1 fixes.
+- Migration: `supabase/migrations/20261201120000_world_reward_attack_defense_xp.sql` re-creates `grant_world_reward` identically except that the XP skill list adds 'attack' and 'defense' (a test pins that nothing else changes). Not applied by this session: it must be run against the production Supabase project.
+- Server: a kill's XP is split evenly (whole numbers, same total) between each hunter's selected stats, read from the saved roster (`session.trainFocus`, default all three). A Strength-only hunter keeps the original reward id. If the database rejects an Attack/Defense share (migration not yet applied), that share is granted to Strength so gold and drops still follow. Defense XP rewards update the server's Defense level.
+- Tests: `server/tests/combat-loot.test.js` kill test updated (3 XP grants per member, same total); 3 new kill-XP tests in `server/tests/client-hits.test.js`; migration pin in `tests/combat-stats.test.js`.
+- Checks: build pass; npm test 673 pass / 0 fail; persistence 41 pass; server smoke pass. World 1 regression (local server, signed-in dev account, browser): monsters attack with windup → attack → recover, 9 monster_hit (20 → 2 HP), no client control; hit parity melee 9 / bolt 11 / Fireball 8 / 12 damage-over-time ticks applied exactly as sent; stun reaches the server; 0 page errors.
+- Release: committed on the working branch; not merged or published; migration not applied.
+- Migration applied to production Supabase (project "Monster Gate", xkytkzspqyqjpjsuscbb) through the Supabase connector on 2026-12-01: recorded as 20261201025044 `world_reward_attack_defense_xp`. Before applying, the live `grant_world_reward` was read and matched the repo's original exactly. After: accepts 'attack' and 'defense' and every original skill; still SECURITY DEFINER; anon and authenticated cannot execute; service_role can.
 ### 2026-11-30 — World 1 client combat pose, spawn grow-in, refused-save retry
 - Branch: `cursor/mmo-online-vis-49f0` off main `d92d317`.
 - Owner exception: `sendMove` in `src/net/mmo.js` only (combo, attack_u, untrusted `block`, 84 ms extra-move gate). Rest of mmo.js / server / PROTOCOL.md untouched.

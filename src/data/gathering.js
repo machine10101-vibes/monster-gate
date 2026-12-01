@@ -1,5 +1,6 @@
 /** Skill levels, rocks, trees, fishing spots and the goods they yield. */
 import { COAL_ROCK, METALS, metalBarGood, metalOreGood, metalRock, metalSmelt, miningUnlocks, smithingUnlocks } from './metals.js';
+import { defenseReduction, hitChance } from './combatStats.js';
 
 export const MAX_LEVEL = 99;
 
@@ -24,14 +25,14 @@ export function levelForXp(xp) {
   return lvl;
 }
 
-export const SKILL_ORDER = ['strength', 'agility', 'stamina', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking'];
+export const SKILL_ORDER = ['strength', 'agility', 'stamina', 'attack', 'defense', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking'];
 
 export const LEVEL_SKILLS = {
   strength: {
     id: 'strength',
     name: 'Strength',
     color: '#ff6a5a',
-    blurb: 'Trained by landing melee blows. Every level adds 1% to melee damage.',
+    blurb: 'Trained by attacking monsters while selected for training. Every level adds 1% to melee damage.',
     effect: (lvl) => `+${lvl - 1}% melee damage`,
     unlocks: [
       [1, 'Hunter strength'],
@@ -67,6 +68,34 @@ export const LEVEL_SKILLS = {
       [25, '+24 max stamina'],
       [50, '+49 max stamina'],
       [99, '+98 max stamina'],
+    ],
+  },
+  attack: {
+    id: 'attack',
+    name: 'Attack',
+    color: '#ff9f43',
+    blurb: 'Trained by attacking monsters while selected for training. Sets how often your weapon hits land: 78% at level 1, up to 97%. Monsters above your Attack level are harder to hit.',
+    effect: (lvl) => `${Math.round(hitChance(lvl, lvl) * 100)}% hit chance against a monster of your level`,
+    unlocks: [
+      [1, '78% hit chance'],
+      [10, '80% hit chance'],
+      [25, '83% hit chance'],
+      [50, '88% hit chance'],
+      [99, '97% hit chance'],
+    ],
+  },
+  defense: {
+    id: 'defense',
+    name: 'Defense',
+    color: '#6aa8ff',
+    blurb: 'Trained by attacking monsters while selected for training. Every level cuts the damage you take by 0.4%, up to 40%.',
+    effect: (lvl) => `${(defenseReduction(lvl) * 100).toFixed(1)}% less damage taken`,
+    unlocks: [
+      [1, 'Hunter hide'],
+      [10, '3.6% less damage taken'],
+      [25, '9.6% less damage taken'],
+      [50, '19.6% less damage taken'],
+      [99, '39.2% less damage taken'],
     ],
   },
   mining: {

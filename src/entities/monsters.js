@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { wormSand } from './sandwormAI.js';
 import { serverAnimState, hopsToAttack, hopHeight } from './serverAnim.js';
+import { armoredDamage, monsterArmor, monsterHp, monsterLevel } from '../data/combatStats.js';
 
 import { CROC_ZONE } from './oasiscrocAI.js';
 import { WOLF_SCALE, ALPHA_SCALE, WOLF_PACKS, WOLF_PACK_SIZE } from './wolfAI.js';
@@ -127,8 +128,11 @@ export class Monster {
     this.def = d;
     this.name = d.name;
     this.radius = d.radius;
-    this.maxHp = d.hp;
-    this.hp = d.hp;
+    // Every monster has a level (the catalog's); it sets its armor and how hard it is to hit.
+    this.level = monsterLevel(type);
+    this.armor = monsterArmor(this.level);
+    this.maxHp = monsterHp(d.hp);
+    this.hp = this.maxHp;
     this.x = x;
     this.z = z;
     this.home = { x, z };
@@ -306,6 +310,7 @@ export class Monster {
   takeHit(dmg, dx, dz, knock, crit = false) {
     if (this.dead) return;
     if (this.markT > 0) dmg = Math.max(1, Math.round(dmg * (1 + (this.markAmp || 0.4))));
+    dmg = armoredDamage(dmg, this.level);
     const g = this.game;
     this.hp -= dmg;
     this.flash = 0.18;
@@ -1822,7 +1827,7 @@ export class Monster {
     if ((this.debugTank && !this.dead) || (dist < 14 && this.hp < this.maxHp)) {
       const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'darksycledragon' || this.type === 'volcanum' ? 7.2 : this.type === 'orcscout' ? 2.55 : fam ? fam.FX[this.type].plateY : yeti ? 8.8 : knight ? 3.9 : 1.25), this.z, true);
       const hpNum = this.debugTank ? `<small>${debugTankHpLabel(this)}</small>` : '';
-      g.hud.plate(this.id, `${this.name}${hpNum}<span class="hpbar"><i style="width:${(this.hp / this.maxHp) * 100}%"></i></span>`, 'mon');
+      g.hud.plate(this.id, `${this.name} <small class="mon-lv">Lv ${this.level}</small>${hpNum}<span class="hpbar"><i style="width:${(this.hp / this.maxHp) * 100}%"></i></span>`, 'mon');
       g.hud.placePlate(this.id, sx2, sy2, vis, { dist });
     } else g.hud.removePlate(this.id);
   }

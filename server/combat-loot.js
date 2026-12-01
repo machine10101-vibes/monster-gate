@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { checkClientHit, BUDGET_WINDOW_MS } from './damageCheck.js';
+import { normalizeFocus, splitWhole } from '../src/data/combatStats.js';
 
 const MAX_DAMAGE = 250;
 const ATTACK_RANGE = 6;
@@ -125,10 +126,7 @@ export function createCombatLoot({
     const members = recipients(killer);
     for (const member of members) {
       if (!member.userId) continue;
-      const rewardId = `kill:${monster.id}:${monster.deathId}:xp:${member.userId}`;
-      const xpAmount = xpFor(monster);
-      const xpResult = await grant({ rewardId, kind: 'xp', id: 'strength', amount: xpAmount }, member.userId);
-      if (xpResult?.granted) broadcast({ type: 'reward_update', kind: 'xp', id: 'strength', amount: xpAmount }, [member]);
+      await grantKillXp(member, `kill:${monster.id}:${monster.deathId}:xp:${member.userId}`, xpFor(monster));
       const goldId = `kill:${monster.id}:${monster.deathId}:gold:${member.userId}`;
       const goldAmount = goldFor(monster);
       const goldResult = await grant({ rewardId: goldId, kind: 'gold', id: 'gold', amount: goldAmount }, member.userId);
@@ -149,6 +147,31 @@ export function createCombatLoot({
       } else await roundRobin(item, lootMembers, party?.id, rewardId);
     }
     broadcast({ type: 'monster_state', id: monster.id, hp: 0, alive: false, respawn_at: monster.respawnAt });
+  }
+
+  /**
+   * A kill's XP, split evenly between the stats the hunter chose to train (Strength, Attack,
+   * Defense; all three by default). A Strength-only hunter keeps the original reward id. A share
+   * the database cannot take yet (before the attack/defense migration) goes to Strength, so gold
+   * and drops always follow.
+   */
+  async function grantKillXp(member, baseId, total) {
+    const focus = normalizeFocus(member.trainFocus);
+    for (const [stat, amount] of splitWhole(total, focus)) {
+      if (amount < 1) continue;
+      const rewardId = focus.length === 1 && stat === 'strength' ? baseId : `${baseId}:${stat}`;
+      let id = stat;
+      let result;
+      try {
+        result = await grant({ rewardId, kind: 'xp', id: stat, amount }, member.userId);
+      } catch (err) {
+        if (stat === 'strength') throw err;
+        console.warn('kill xp fallback to strength', stat, err?.message || err);
+        id = 'strength';
+        result = await grant({ rewardId: `${rewardId}:strength`, kind: 'xp', id, amount }, member.userId);
+      }
+      if (result?.granted) broadcast({ type: 'reward_update', kind: 'xp', id, amount }, [member]);
+    }
   }
 
   /** A hit staggers a light monster out of its windup, as Monster.takeHit does in solo play. */

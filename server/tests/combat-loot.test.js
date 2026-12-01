@@ -60,9 +60,17 @@ test('server attack owns damage, kill, XP, gold, respawn and rejects forged rang
   assert.deepEqual(hit, { monster_id: 'm1', damage: 20, hp: 0, killed: true, hit_id: 1 });
   assert.ok(f.messages.some((m) => m.type === 'monster_state' && m.damage === 20 && m.hit_id === 1 && m.attacker_id === 'a'));
   assert.equal(f.monster.dead, true);
-  assert.equal(f.grants.filter((g) => g.kind === 'xp').length, 2);
+  // Each member's kill XP is split between Strength, Attack and Defense (all three by default)
+  // and still adds up to the monster's XP.
+  const xpGrants = f.grants.filter((g) => g.kind === 'xp');
+  assert.equal(xpGrants.length, 6);
+  for (const user of ['ua', 'ub']) {
+    const mine = xpGrants.filter((g) => g.userId === user);
+    assert.deepEqual(mine.map((g) => g.id).sort(), ['attack', 'defense', 'strength']);
+    assert.equal(mine.reduce((n, g) => n + g.amount, 0), Math.max(1, Math.round((f.monster.level || 1) * 12)));
+  }
   assert.equal(f.grants.filter((g) => g.kind === 'gold').length, 2);
-  assert.equal(f.messages.filter((m) => m.type === 'reward_update' && m.kind === 'xp').length, 2);
+  assert.equal(f.messages.filter((m) => m.type === 'reward_update' && m.kind === 'xp').length, 6);
   assert.equal(f.messages.filter((m) => m.type === 'reward_update' && m.kind === 'gold').length, 2);
   await assert.rejects(() => f.engine.attack(f.a, 'm1'), /not alive/);
   f.advance(10_001);

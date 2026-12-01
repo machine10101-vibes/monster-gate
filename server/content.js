@@ -9,6 +9,7 @@
 import { cleanZone, cleanLook } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
+import { monsterHp } from '../src/data/combatStats.js';
 
 export const TILE_SIZE = 144;
 export const STARTER_TX = 4;
@@ -168,8 +169,9 @@ function monster(id, type, x, z, y, zone, extras = {}) {
     y: y ?? 3.2,
     z,
     yaw: extras.yaw || 0,
-    hp: stats.hp,
-    maxHp: stats.hp,
+    // Monsters carry more health than their base stats (src/data/combatStats.js), as in solo play.
+    hp: monsterHp(stats.hp),
+    maxHp: monsterHp(stats.hp),
     level: stats.level,
     dmg: stats.dmg,
     speed: stats.speed || 2.8,
