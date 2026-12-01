@@ -146,7 +146,7 @@ test('World 1 and cloud saves keep the training selection', async () => {
 
 test('the World 1 database migration only adds Attack and Defense to the XP skills', () => {
   const before = src('../supabase/migrations/20261119005618_world_reward_claims.sql');
-  const after = src('../supabase/migrations/20261201120000_world_reward_attack_defense_xp.sql');
+  const after = src('../supabase/migrations/20261201025044_world_reward_attack_defense_xp.sql');
   const fn = (s) => s.slice(s.indexOf('create or replace function public.grant_world_reward('));
   const list = "'strength','agility','stamina','mining','smithing','fishing','cooking','woodcutting','firemaking'";
   const next = "'strength','agility','stamina','attack','defense','mining','smithing','fishing','cooking','woodcutting','firemaking'";

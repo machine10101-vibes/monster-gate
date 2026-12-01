@@ -317,7 +317,7 @@ test('?mockwallet is session-only and never a signup path', () => {
   assert.match(src('../src/wallet/link.js'), /pollKleverHandoff/);
   assert.match(main, /Sign-in complete — return to your original browser/);
   assert.match(src('../src/wallet/klever.js'), /pageUrl\(handoffId = ''\)/);
-  assert.match(src('../supabase/migrations/20261118000000_klever_cross_browser_handoffs.sql'), /klever_handoffs/);
+  assert.match(src('../supabase/migrations/20261118103536_klever_cross_browser_handoffs.sql'), /klever_handoffs/);
 
   assert.match(walletFn, /UNLINKED_MESSAGE/);
   assert.doesNotMatch(src('../src/wallet/link.js'), /createAccount/);

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const edge = readFileSync(new URL('../supabase/functions/membership/index.ts', import.meta.url), 'utf8');
-const migration = readFileSync(new URL('../supabase/migrations/20261125040000_gate_pass_subscription_tiers.sql', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../supabase/migrations/20261125112213_gate_pass_subscription_tiers.sql', import.meta.url), 'utf8');
 
 test('server only accepts the three published prepaid membership tiers', () => {
   assert.match(edge, /"monthly":\{days:30,usd:5\}/);

@@ -53,7 +53,7 @@ test('the guild master is sent to the ledger before a hunt can start', () => {
   assert.match(src('../vite.config.js'), /admin\.html/);
   const css = src('../src/admin/admin.css');
   const adminMain = src('../src/admin/main.js');
-  const migrationRole = src('../supabase/migrations/20261116010000_admin_moderator_role.sql');
+  const migrationRole = src('../supabase/migrations/20261116005017_admin_moderator_role.sql');
   assert.match(adminMain, /documentElement\.classList\.add\('ledger'\)/);
   assert.match(adminMain, /dataset.promote/);
   assert.match(adminMain, /changeStaff/);
