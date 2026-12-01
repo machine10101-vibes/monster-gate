@@ -458,3 +458,11 @@
 - Tests: `tests/combat-stats.test.js` now 12 (selection, split, save, menu).
 - Checks: build pass; npm test 669 pass / 0 fail; server tests 86 pass; persistence 41 pass; server smoke pass. Browser (solo): all three selected → 9 landed hits gave 18 XP to each; Attack + Defense → 0 Strength, 18 each; Defense only → 42 Defense; last stat stays on; taking a hit no longer trains Defense; menu shows badges and the toggle.
 - Release: committed on the working branch; not merged or published.
+
+### 2026-12-01 — World 1 kill XP follows the training selection (database migration approved)
+- Approval: the user approved the World 1 database migration ("You have my ok to migrate"), with no regressions to the recent World 1 fixes.
+- Migration: `supabase/migrations/20261201120000_world_reward_attack_defense_xp.sql` re-creates `grant_world_reward` identically except that the XP skill list adds 'attack' and 'defense' (a test pins that nothing else changes). Not applied by this session: it must be run against the production Supabase project.
+- Server: a kill's XP is split evenly (whole numbers, same total) between each hunter's selected stats, read from the saved roster (`session.trainFocus`, default all three). A Strength-only hunter keeps the original reward id. If the database rejects an Attack/Defense share (migration not yet applied), that share is granted to Strength so gold and drops still follow. Defense XP rewards update the server's Defense level.
+- Tests: `server/tests/combat-loot.test.js` kill test updated (3 XP grants per member, same total); 3 new kill-XP tests in `server/tests/client-hits.test.js`; migration pin in `tests/combat-stats.test.js`.
+- Checks: build pass; npm test 673 pass / 0 fail; persistence 41 pass; server smoke pass. World 1 regression (local server, signed-in dev account, browser): monsters attack with windup → attack → recover, 9 monster_hit (20 → 2 HP), no client control; hit parity melee 9 / bolt 11 / Fireball 8 / 12 damage-over-time ticks applied exactly as sent; stun reaches the server; 0 page errors.
+- Release: committed on the working branch; not merged or published; migration not applied.

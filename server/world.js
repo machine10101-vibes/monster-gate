@@ -21,7 +21,7 @@ import { DROPS, GEAR_DROPS, MATERIALS, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, ROCKS, TREES, levelForXp } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
-import { defendedDamage } from '../src/data/combatStats.js';
+import { defendedDamage, normalizeFocus } from '../src/data/combatStats.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
@@ -137,6 +137,9 @@ export class World {
           if (!player?.ws || player.gone) continue;
           if (frame.type === 'reward_update' && frame.kind === 'xp' && frame.id === 'strength') {
             player.strengthXp = (player.strengthXp || 0) + frame.amount;
+          }
+          if (frame.type === 'reward_update' && frame.kind === 'xp' && frame.id === 'defense') {
+            player.defenseXp = (player.defenseXp || 0) + frame.amount;
           }
           if (!Array.isArray(audience) && frame.id && frame.type === 'monster_state'
               && !inAoi(player, this.monsters.find((m) => m.id === frame.id), this.aoi)) continue;
@@ -477,6 +480,8 @@ export class World {
         const selected = roster?.chars?.find((char) => String(char.name).toLowerCase() === String(session.name).toLowerCase());
         if (gearById(selected?.hunt?.weapon)?.type === 'weapon') session.weapon = selected.hunt.weapon;
         session.skillsLearned = learnedSkills(selected?.hunt?.skills);
+        // Which of Strength, Attack and Defense the hunter's kills train (split evenly).
+        session.trainFocus = normalizeFocus(selected?.hunt?.trainFocus);
         // Defense is trained on the hunter's own client; the saved roster carries the latest level.
         const defenseXp = Number(selected?.hunt?.xp?.defense);
         if (Number.isFinite(defenseXp) && defenseXp > (session.defenseXp || 0)) session.defenseXp = defenseXp;

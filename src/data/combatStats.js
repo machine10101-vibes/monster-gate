@@ -83,3 +83,12 @@ export function splitTraining(xp, focus) {
   const ids = normalizeFocus(focus);
   return ids.map((id) => [id, amount / ids.length]);
 }
+
+/** A whole-number split of total XP between the selected stats, adding up to total exactly. */
+export function splitWhole(total, focus) {
+  const amount = Math.max(0, Math.floor(Number(total) || 0));
+  const ids = normalizeFocus(focus);
+  const base = Math.floor(amount / ids.length);
+  let rest = amount - base * ids.length;
+  return ids.map((id) => [id, base + (rest-- > 0 ? 1 : 0)]);
+}

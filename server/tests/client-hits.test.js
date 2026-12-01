@@ -121,3 +121,50 @@ test('World 1: a skill stun and slow reach the server monster, bounded', async (
   assert.notEqual(monster.state, 'windup');
   a.close(); await srv.close();
 });
+
+function killFixture({ focus, rejectStats = [] } = {}) {
+  const grants = [];
+  const messages = [];
+  const a = { id: 'a', userId: 'ua', zone: 'Oakhollow', x: 0, z: 0, trainFocus: focus };
+  const monster = { id: 'm1', type: 'slime', zone: 'Oakhollow', x: 2, z: 0, hp: 5, maxHp: 5, level: 3, respawn: 10, drops: [] };
+  const engine = createCombatLoot({
+    monsters: [monster], players: new Map([['a', a]]), parties: { partyOf: () => null }, now: () => 10_000,
+    hitProfile: () => ({ weaponDmg: 10, learned: null }),
+    xpFor: () => 37, goldFor: () => 9,
+    persist: { grantOnce: async (g) => {
+      if (g.kind === 'xp' && rejectStats.includes(g.id)) throw new Error('invalid_xp_skill');
+      grants.push(g);
+      return { granted: true };
+    } },
+    broadcast: (m) => messages.push(m),
+  });
+  return { engine, a, grants, messages };
+}
+
+test('kill XP: a Strength-only hunter gets exactly the original grant', async () => {
+  const f = killFixture({ focus: ['strength'] });
+  await f.engine.attack(f.a, 'm1', 0, null, { damage: 5, kind: 'melee' });
+  const xp = f.grants.filter((g) => g.kind === 'xp');
+  assert.equal(xp.length, 1);
+  assert.equal(xp[0].id, 'strength');
+  assert.equal(xp[0].amount, 37);
+  assert.equal(xp[0].rewardId.endsWith(':xp:ua'), true, 'same reward id as before the split');
+});
+
+test('kill XP: two selected stats split it evenly, adding up to the whole', async () => {
+  const f = killFixture({ focus: ['attack', 'defense'] });
+  await f.engine.attack(f.a, 'm1', 0, null, { damage: 5, kind: 'melee' });
+  const xp = f.grants.filter((g) => g.kind === 'xp');
+  assert.deepEqual(xp.map((g) => [g.id, g.amount]), [['attack', 19], ['defense', 18]]);
+  assert.equal(new Set(xp.map((g) => g.rewardId)).size, 2, 'each share is its own exactly-once grant');
+  assert.deepEqual(f.messages.filter((m) => m.type === 'reward_update' && m.kind === 'xp').map((m) => m.id), ['attack', 'defense']);
+});
+
+test('kill XP: if the database cannot take Attack/Defense yet, Strength gets it and gold still pays', async () => {
+  const f = killFixture({ focus: ['strength', 'attack', 'defense'], rejectStats: ['attack', 'defense'] });
+  await f.engine.attack(f.a, 'm1', 0, null, { damage: 5, kind: 'melee' });
+  const xp = f.grants.filter((g) => g.kind === 'xp');
+  assert.deepEqual(xp.map((g) => g.id), ['strength', 'strength', 'strength']);
+  assert.equal(xp.reduce((n, g) => n + g.amount, 0), 37);
+  assert.equal(f.grants.filter((g) => g.kind === 'gold').length, 1, 'gold is still paid');
+});
