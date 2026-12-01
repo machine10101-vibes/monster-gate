@@ -824,3 +824,23 @@ tr:hover { background:rgba(231,197,106,.055); }
 .klv-card b i { overflow: visible; }
 .klv-card .klv-logo.sm { width: 20px; height: 20px; margin-right: 6px; flex: none; }
 .sub-cards .card b { overflow-wrap: normal; word-break: keep-all; }
+
+/* Balance tab: editable monster, gear and drop numbers. */
+.balance-head { margin-bottom: 12px; }
+.bal-bar, .bal-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.bal-bar input[type=search] { flex: 1 1 220px; min-width: 160px; padding: 8px 10px; color: #e9eef6; background: #0e1522; border: 1px solid rgba(87,111,139,.5); border-radius: 8px; }
+.bal-check { color: #9aabc0; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+.bal-msg { color: #8fd6a4; font-size: 13px; }
+.bal-msg.bad { color: #ffb4b4; }
+.balance-table th[scope=row] { text-align: left; min-width: 180px; }
+.balance-table th[scope=row] small { display: block; color: var(--mg-muted); font-weight: normal; }
+.balance-table td { padding: 4px 6px; }
+.bal-in { width: 78px; padding: 6px 7px; color: #e9eef6; background: #0e1522; border: 1px solid rgba(87,111,139,.4); border-radius: 6px; font: inherit; }
+.bal-in::placeholder { color: #66778c; }
+.bal-in.changed { border-color: #f0d48a; background: rgba(240,212,138,.1); color: #fff2c4; }
+.bal-unit { color: #9aabc0; }
+.act.quiet { opacity: .8; }
+.act:disabled { opacity: .4; cursor: not-allowed; }
+.bal-actions .act, .balance-head .chip { width: auto; flex: none; padding-left: 14px; padding-right: 14px; }
+.balance-table .act { width: auto; white-space: nowrap; padding: 6px 10px; min-width: 0; }
+.balance-table th { white-space: nowrap; }

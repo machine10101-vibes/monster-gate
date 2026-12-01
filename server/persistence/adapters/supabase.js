@@ -48,6 +48,13 @@ export function createSupabaseAdapter({ url, serviceRoleKey, client } = {}) {
       return { granted: !!row?.granted, version: Number(row?.version) || undefined };
     },
 
+    /** The guild master's balance overrides ({ data, version }), or null when none were ever saved. */
+    async loadStatOverrides() {
+      const { data, error } = await db.from('stat_overrides').select('data, version').eq('id', 1).maybeSingle();
+      if (error) throw wrap(error);
+      return data ? { data: data.data || {}, version: Number(data.version) || 0 } : null;
+    },
+
     async loadRoster(userId) {
       const { data, error } = await db.from('hunter_accounts').select('progress').eq('user_id', requireUserId(userId)).maybeSingle();
       if (error) throw wrap(error);

@@ -193,6 +193,24 @@ function monster(id, type, x, z, y, zone, extras = {}) {
   };
 }
 
+/**
+ * Bring a live monster in line with the stats table after the guild master changed it (src/data/statOverrides.js).
+ * Its health keeps the same share it had; a monster already dead stays dead and comes back with the new stats.
+ */
+export function retuneMonster(entry) {
+  const stats = STATS[entry?.type];
+  if (!stats) return;
+  const maxHp = monsterHp(stats.hp);
+  if (entry.maxHp > 0 && entry.hp > 0) entry.hp = Math.max(1, Math.min(maxHp, Math.round(entry.hp * (maxHp / entry.maxHp))));
+  entry.maxHp = maxHp;
+  if (entry.hp > maxHp) entry.hp = maxHp;
+  entry.level = stats.level;
+  entry.dmg = stats.dmg;
+  entry.speed = stats.speed || 2.8;
+  entry.aggro = stats.aggro || 12;
+  entry.respawn = stats.respawn;
+}
+
 export function createRiftMonster(id, type, x, z, hpMultiplier = 1) {
   const entry = monster(id, type, x, z, 2, 'rift');
   entry.hp = Math.max(1, Math.round(entry.maxHp * hpMultiplier));

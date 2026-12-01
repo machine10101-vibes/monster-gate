@@ -56,6 +56,11 @@ export function createMemoryAdapter() {
   return {
     kind: 'memory',
     market,
+    /** Tests can set the balance overrides here: { data, version }. */
+    statOverrides: null,
+    async loadStatOverrides() {
+      return this.statOverrides;
+    },
     get writes() {
       return writes;
     },

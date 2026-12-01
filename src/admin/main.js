@@ -15,7 +15,7 @@ import { decorateAllFrames } from '../ui/theme.js';
 
 if (typeof document !== 'undefined') document.documentElement.classList.add('ledger');
 
-const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions'];
+const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance'];
 const WINDOWS = ['all', '1', '7', '30'];
 const state = {
   tab: 'ledger',
@@ -58,7 +58,10 @@ function paint() {
   const stage = $('stage');
   const drawer = $('drawer');
   const board = $('board');
-  if (stage) {
+  if (stage && state.tab === 'balance' && state.canPromote) {
+    // The balance sheet draws itself and is never redrawn here, so an edit in progress survives live refreshes.
+    if (!stage.querySelector('.balance-root')) import('./balance.js').then((m) => m.mountBalance(stage, session));
+  } else if (stage) {
     const top = stage.scrollTop;
     stage.innerHTML = view ? stageHtml(view, state) : '<p class="empty">Opening the guild record…</p>';
     stage.scrollTop = top;
@@ -71,7 +74,7 @@ function paint() {
   $('who').textContent = session?.email
     ? (state.role === 'moderator' ? `${session.email} · moderator` : session.email)
     : '';
-  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions' };
+  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance' };
   const pageTitle = $('page-title');
   if (pageTitle) pageTitle.textContent = pageTitles[state.tab] || 'Dashboard';
   document.querySelectorAll('#rail button').forEach((button) => {
@@ -294,7 +297,7 @@ function onKey(event) {
     $('q').focus();
     return;
   }
-  if (event.key >= '1' && event.key <= '8') {
+  if (event.key >= '1' && event.key <= '9') {
     state.tab = TABS[Number(event.key) - 1];
     paint();
     return;

@@ -1,0 +1,120 @@
+import { DROPS, GEAR, GEAR_DROPS, MONSTERS } from './catalog.js';
+import { refreshMonsterLevels } from './combatStats.js';
+import { sanitizeStatOverrides, countStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
+
+/**
+ * The guild master's balance overrides, applied over the built-in numbers. The game, the World 1 server and
+ * the ledger all call `applyStatOverrides` with the same document. Applying is repeatable: whatever an earlier
+ * document changed is put back first, so removing an override returns the built-in value.
+ *
+ *   applyStatOverrides(doc, { defs })   defs  = the client's monster table (src/entities/monsters.js DEFS)
+ *   applyStatOverrides(doc, { stats })  stats = the World 1 server's table (server/content.js STATS)
+ */
+const undo = [];
+let version = 0;
+let appliedCount = 0;
+
+function setProp(obj, key, value) {
+  if (!obj) return false;
+  const had = Object.prototype.hasOwnProperty.call(obj, key);
+  const prior = obj[key];
+  undo.push(() => {
+    if (had) obj[key] = prior;
+    else delete obj[key];
+  });
+  obj[key] = value;
+  return true;
+}
+
+function revertAll() {
+  while (undo.length) undo.pop()();
+}
+
+function syncGearStats(g) {
+  if (!Array.isArray(g.stats)) return;
+  const before = g.stats;
+  const next = g.stats.map((row) => row.slice());
+  const set = (label, value) => {
+    const row = next.find((r) => r[0] === label);
+    if (row) row[1] = value;
+    return !!row;
+  };
+  if (g.type === 'weapon' && g.item) {
+    set('Damage', g.item.dmg);
+    if (g.item.kind !== 'ranged') set('Reach', Number(g.item.reach).toFixed(1));
+  }
+  if (g.type === 'armor') set('Defense', g.def);
+  if (g.reqLevel > 0) {
+    if (!set('Requires', `Strength ${g.reqLevel}`)) next.push(['Requires', `Strength ${g.reqLevel}`]);
+  } else {
+    const i = next.findIndex((r) => r[0] === 'Requires');
+    if (i >= 0) next.splice(i, 1);
+  }
+  g.stats = next;
+  undo.push(() => {
+    g.stats = before;
+  });
+}
+
+/** Apply a document (sanitized again here, so a hand-edited row cannot break anything). Returns how many values changed. */
+export function applyStatOverrides(raw, { defs = null, stats = null, version: v = 0 } = {}) {
+  revertAll();
+  const doc = sanitizeStatOverrides(raw);
+  const monsterRows = new Map(MONSTERS.map((m) => [m.id, m]));
+  for (const [id, row] of Object.entries(doc.monsters)) {
+    for (const field of ['hp', 'dmg', 'speed', 'aggro']) {
+      if (row[field] == null) continue;
+      if (defs?.[id]) setProp(defs[id], field, row[field]);
+      if (stats?.[id]) setProp(stats[id], field, row[field]);
+    }
+    if (row.respawn != null && stats?.[id]) setProp(stats[id], 'respawn', row.respawn);
+    if (row.level != null) {
+      if (monsterRows.has(id)) setProp(monsterRows.get(id), 'level', row.level);
+      if (stats?.[id]) setProp(stats[id], 'level', row.level);
+    }
+    if ((row.goldMin != null || row.goldMax != null) && defs?.[id]) {
+      const [lo, hi] = defs[id].gold || [0, 0];
+      const min = row.goldMin ?? lo;
+      const max = Math.max(min, row.goldMax ?? hi);
+      setProp(defs[id], 'gold', [min, max]);
+    }
+  }
+  for (const [id, row] of Object.entries(doc.gear)) {
+    const g = GEAR.find((entry) => entry.id === id);
+    if (!g) continue;
+    for (const field of ['dmg', 'reach', 'arc', 'dur', 'hit', 'stam', 'knock']) {
+      if (row[field] != null && g.item && field in g.item) setProp(g.item, field, row[field]);
+    }
+    if (row.def != null && g.type === 'armor') setProp(g, 'def', row.def);
+    if (row.reqLevel != null) setProp(g, 'reqLevel', row.reqLevel);
+    if (g.item && row.reqLevel != null) setProp(g.item, 'reqLevel', row.reqLevel);
+    syncGearStats(g);
+  }
+  for (const [type, row] of Object.entries(doc.drops)) {
+    for (const [itemId, chance] of Object.entries(row)) {
+      const entry = (DROPS[type] || []).find((d) => d.id === itemId);
+      if (entry) setProp(entry, 'chance', chance);
+    }
+  }
+  for (const [type, row] of Object.entries(doc.gearDrops)) {
+    for (const [gearId, chance] of Object.entries(row)) {
+      const entry = (GEAR_DROPS[type] || []).find((d) => d.id === gearId);
+      if (entry) setProp(entry, 'chance', chance);
+    }
+  }
+  refreshMonsterLevels();
+  version = Number(v) || 0;
+  appliedCount = countStatOverrides(doc);
+  return appliedCount;
+}
+
+export const appliedStatVersion = () => version;
+export const appliedStatCount = () => appliedCount;
+
+/** Put every built-in number back. */
+export function clearStatOverrides() {
+  revertAll();
+  refreshMonsterLevels();
+  version = 0;
+  appliedCount = 0;
+}

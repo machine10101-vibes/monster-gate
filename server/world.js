@@ -2,7 +2,7 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { identify, originAllowed, parseOrigins } from './auth.js';
-import { rosterAppearance, appearanceFromState, createMonsters, createNodes, createRiftMonster, gatherYield, persistStateFromSession, spawnPoseFromRow, zoneAt } from './content.js';
+import { rosterAppearance, appearanceFromState, createMonsters, createNodes, createRiftMonster, gatherYield, persistStateFromSession, retuneMonster, spawnPoseFromRow, STATS, zoneAt } from './content.js';
 import { applyMove, createBucket, createLimiter } from './limits.js';
 import {
   AOI_FAR_HZ, AOI_NEAR, AOI_RADIUS, CLOSE_POLICY, CLOSE_TOO_LARGE,
@@ -22,10 +22,14 @@ import { FISH, GOODS, ROCKS, TREES, levelForXp } from '../src/data/gathering.js'
 import { ITEMS } from '../src/data/items.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { defendedDamage, normalizeFocus } from '../src/data/combatStats.js';
+import { applyStatOverrides } from '../src/data/statOverrides.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
 import { WorldMarket } from './market.js';
+
+/** How often the server looks for new balance overrides. */
+const STAT_SYNC_MS = 60_000;
 
 /** Longest stun and slow a hunter's skill may put on a shared monster (seconds). */
 export const MAX_STUN_S = 2.5;
@@ -163,9 +167,30 @@ export class World {
     await this.persist?.flushAll?.();
   }
 
+  /**
+   * Take the guild master's balance overrides from the database when they have changed (monster stats, gear
+   * stats, drop chances). Live monsters are retuned in place. Returns true when something new was applied.
+   */
+  async syncStatOverrides() {
+    const row = await this.persist?.loadStatOverrides?.();
+    if (!row) return false;
+    const version = Number(row.version) || 0;
+    if (version === this.statVersion) return false;
+    applyStatOverrides(row.data, { stats: STATS, version });
+    for (const monster of this.monsters) retuneMonster(monster);
+    this.statVersion = version;
+    return true;
+  }
+
   start() {
     if (this.timer) return;
     this.timer = setInterval(() => this.tick(), this.tickMs);
+    // The balance overrides: once now, then once a minute so a change in the ledger reaches this server on its own.
+    this.syncStatOverrides().catch((err) => console.warn('stat overrides', err?.message || err));
+    this.statTimer = setInterval(() => {
+      this.syncStatOverrides().catch((err) => console.warn('stat overrides', err?.message || err));
+    }, STAT_SYNC_MS);
+    if (this.statTimer.unref) this.statTimer.unref();
     if (this.timer.unref) this.timer.unref();
     this.saveTimer = setInterval(() => {
       void this.saveAll().catch((err) => console.warn('periodic save', err?.message || err));
@@ -176,6 +201,8 @@ export class World {
   stop() {
     if (this.timer) clearInterval(this.timer);
     if (this.saveTimer) clearInterval(this.saveTimer);
+    if (this.statTimer) clearInterval(this.statTimer);
+    this.statTimer = null;
     this.timer = null;
     this.saveTimer = null;
   }

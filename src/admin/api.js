@@ -138,3 +138,13 @@ export async function loadSubscriptions(session) {
   const result = await postAdminData(session, { op: 'subscriptions' });
   return result.subscriptions && typeof result.subscriptions === 'object' ? result.subscriptions : null;
 }
+
+/** The guild master's balance overrides: { overrides, version, updatedAt, updatedBy, log }. */
+export async function loadStats(session) {
+  return postAdminData(session, { op: 'stats_get' });
+}
+
+/** Save the whole document; `version` is the one the edit started from. */
+export async function saveStats(session, overrides, version) {
+  return postAdminData(session, { op: 'stats_save', overrides, version });
+}
