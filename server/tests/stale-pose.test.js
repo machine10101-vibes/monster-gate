@@ -16,5 +16,5 @@ test('a stale pose save does not overwrite a newer stored pose', () => {
 test('a far-future poseAt is clamped so it cannot freeze later poses', async () => {
   const { sanitizeState } = await import('../persistence/schema.js');
   const out = sanitizeState({ hunter: { x: 1, z: 1, poseAt: 9e15 } });
-  assert.ok(out.hunter.poseAt <= Date.now() + 60_000);
+  assert.ok(out.hunter.poseAt <= Date.now());
 });
