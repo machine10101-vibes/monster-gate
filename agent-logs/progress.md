@@ -522,3 +522,9 @@
 - Live: PR #377 squash-merged as 142ef5a. World 1 Render deploy dep-dc77veuq1p3s73e9rhsg live 08:05:59 UTC. gh-pages version.json build 142ef5a. Post-merge World 1 production verification passed.
 - User confirmation after release: mining works, chickens take damage, and the World 1 freeze from character select no longer occurs.
 - Freeze status: closed by user report. Root cause was not isolated in code; logged in failures.md. Local reproduction never reproduced it.
+
+## 2026-12-01 — Loot audit and the "Loot received" panel
+- Audit (no code change to drops): holy knights drop only gear, six pieces at 1–2% each (about 9.5% of kills drop one); no materials or goods table. The server rolls the same table as solo, grants gold per kill, and the database accepts every holy gear id, so the path works; it is just rare. Demon Knight (10.5%) and Keep Warden (12%) are the same. Budge and Darksycle dragons drop common materials on every kill.
+- Gaps found (need owner approval, economy/server changes): slime, voidslime, wraith and boar have no drop table at all, solo or online; client-only monsters on World 1 (chickens, tigers, raptors, wolves, scorpions, sandworm, crocodile, pirates, snow yeti, volcanum, trex) pay no gold or drops by design (their kills are not server-verified).
+- New: `src/ui/lootFeed.js` shows a card per received item (3D thumbnail from `renderThumbNow`, name, amount) in a stack on the left, directly above `#world-chat` (fallback above the bottom edge when there is no chat). Hooked into loot bag, stack and gear pickups and into server `reward_update`/`loot_awarded` for goods, materials and gear.
+- Verification: `npm test` 709/709; build ok; smoke ok. Browser: four cards render with 3D models (hammer, helm, arrow, scale); in a World 1 session the stack's bottom is 8 px above the chat's top and aligned to its left edge.

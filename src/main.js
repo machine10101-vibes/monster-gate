@@ -106,6 +106,7 @@ import { installMockWallet } from './wallet/mock.js';
 import { clearCloudToken, flushCloud, logoutCloudFinished, resetRefusedSave, SAVE_REFUSED_MSG, SAVE_REGRESSED_MSG, schedulePush, syncHunt } from './wallet/cloud.js';
 import { clamp, lerp } from './engine/voxel.js';
 import { monsterAudible, shakeFalloff } from './engine/shakeFalloff.js';
+import { noteLoot } from './ui/lootFeed.js';
 import { armoredDamage, hitChance } from './data/combatStats.js';
 import { exitGameFullscreen, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
@@ -3059,6 +3060,7 @@ class Game {
           const itemId = k.item || DEBUG_LOOT_ID;
           const added = this.progress?.addGood?.(itemId, 1, false) || 0;
           if (added > 0 && this.progress?.data) markDebugGranted(this.progress.data, { items: [itemId] });
+          if (added > 0) noteLoot('good', itemId, 1);
           this.audio.coin();
           const itemName = k.label || 'Loot bag';
           this.hud.toast(itemName, 2200);
@@ -3069,6 +3071,7 @@ class Game {
           let label = MATERIALS[k.id]?.name || GOODS[k.id]?.name || k.id;
           if (k.k === 'good') added = this.progress.addGood(k.id, k.n);
           else if (k.k === 'part') added = this.progress.addPart(k.id, k.n);
+          if (added > 0) noteLoot(k.k === 'part' ? 'material' : 'good', k.id, added);
           else if (k.k === 'held') {
             const it = this.baseItems.find((i) => i.id === k.id);
             if (!it || it.count == null) k.done = true;
@@ -3114,6 +3117,7 @@ class Game {
           } else {
             k.done = true;
             this.audio.quest();
+            noteLoot('gear', k.gearId, 1);
             this.hud.toast(`Found: ${gg.name}`, 2800);
             this.hud.floatText(...this.screenOf(P.x, P.y + 2, P.z), gg.name, 'gold');
             this.applyGear();
@@ -3435,6 +3439,7 @@ class Game {
       if (this.progress.grantFound(String(reward.id))) {
         this.applyGear();
         this.itemsChanged();
+        noteLoot('gear', String(reward.id), 1);
         this.hud.toast(`Found ${String(reward.id)}!`, 2200);
       } else if (!this.progress.crafted(String(reward.id))) this.hud.toast(INVENTORY_FULL, 1800);
       return;
@@ -3443,6 +3448,7 @@ class Game {
     if (reward.kind === 'good') added = this.progress.addGood(String(reward.id), amount);
     else if (reward.kind === 'material') added = this.progress.addPart(String(reward.id), amount);
     if (added > 0) this.itemsChanged();
+    if (added > 0) noteLoot(reward.kind === 'material' ? 'material' : 'good', String(reward.id), added);
     if (added < amount) this.hud.toast(INVENTORY_FULL, 1800);
   }
 

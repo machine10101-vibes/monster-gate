@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { lootSpec } from '../src/ui/lootFeed.js';
+
+const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+
+test('each received item maps to a 3D thumbnail spec', () => {
+  assert.deepEqual(lootSpec('good', 'iron_arrow'), { kind: 'good', id: 'iron_arrow' });
+  assert.deepEqual(lootSpec('material', 'budgescale'), { kind: 'material', id: 'budgescale' });
+  assert.equal(lootSpec('good', 'not_a_real_good'), null, 'unknown items show nothing rather than a blank card');
+  assert.equal(lootSpec('gear', 'not_a_real_gear'), null);
+  assert.equal(lootSpec('gear', 'holyhammer')?.kind, 'weapon', 'a weapon renders as a weapon');
+  assert.equal(lootSpec('gear', 'holyhelm')?.kind, 'armor', 'armour renders as armour');
+});
+
+test('the panel is wired to every item the hunter receives', () => {
+  const main = src('../src/main.js');
+  assert.match(main, /import \{ noteLoot \} from '\.\/ui\/lootFeed\.js';/);
+  assert.equal((main.match(/noteLoot\(/g) || []).length, 5, 'loot bag, stack, found gear, server gear and server goods/materials');
+  assert.match(main, /if \(added > 0\) noteLoot\(reward\.kind === 'material'/);
+});
+
+test('the panel sits above the chat window and has a stylesheet', () => {
+  const lf = src('../src/ui/lootFeed.js');
+  assert.match(lf, /document\.getElementById\('world-chat'\)/);
+  assert.match(lf, /el\.style\.bottom = `\$\{Math\.round\(window\.innerHeight - r\.top \+ 8\)\}px`/);
+  assert.match(src('../src/style.css'), /#loot-feed \{/);
+});
