@@ -975,6 +975,19 @@ ART.defense = draw((p, line) => {
   line(4, 6, 11, 6, 'h');
 });
 
+ART.spirit = draw((p, line) => {
+  // A spirit wisp: a teardrop flame with a bright core.
+  const widths = [1, 2, 3, 4, 5, 6, 6, 6, 5, 4, 3, 2];
+  widths.forEach((w, i) => {
+    const y = 2 + i;
+    const half = w / 2;
+    for (let x = Math.round(8 - half); x < Math.round(8 + half); x++) p(x, y, i < 3 ? 'i' : i > 9 ? 'C' : 'c');
+  });
+  line(7, 6, 7, 10, 'w');
+  line(8, 7, 8, 9, 'w');
+  p(7, 3, 'w');
+});
+
 ART.smithing = draw((p, line) => {
   for (let y = 10; y <= 14; y++) for (let x = 2; x <= 13; x++) p(x, y, y === 10 ? 's' : 'S');
   line(6, 4, 6, 10, 's');
@@ -1075,6 +1088,16 @@ ART.firemaking = draw((p, line) => {
   p(7, 6, 'Y');
   p(9, 7, 'O');
 });
+
+/** The larger health potions share the small bottle's shape in their own colours: orange, pink, then gold with a sparkle. */
+function tintRows(rows, map, sparks = []) {
+  const out = rows.map((row) => [...row].map((ch) => map[ch] || ch));
+  for (const [x, y, ch] of sparks) out[y][x] = ch;
+  return out.map((r) => r.join(''));
+}
+ART.potion_medium = tintRows(ART.potion, { r: 'o', R: 'O' });
+ART.potion_large = tintRows(ART.potion, { r: 'q', R: 'p' }, [[3, 6, 'w']]);
+ART.potion_great = tintRows(ART.potion, { r: 'y', R: 'Y', w: 'h' }, [[3, 5, 'w'], [12, 7, 'w'], [11, 4, 'h']]);
 
 export function iconCanvas(name) {
   if (!cache[name]) cache[name] = make(ART[name] || ART.empty);

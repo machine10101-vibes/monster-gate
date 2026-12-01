@@ -41,6 +41,10 @@ export { ITEMS };
 export const POTION_SHOP = {
   potion: { price: 6, max: 20 },
   manapotion: { price: 8, max: 20 },
+  // The larger health potions are bag goods rather than hotbar items; assign them to a slot from the bag.
+  potion_medium: { price: 18, max: 20, good: true },
+  potion_large: { price: 48, max: 15, good: true },
+  potion_great: { price: 120, max: 10, good: true },
 };
 
 const CITY_NAMES = new Set(['Oakhollow', 'Southford', 'Dawnspire', 'Hellspire', 'Gilantre']);
@@ -132,6 +136,12 @@ function landMapLabels(world) {
 }
 
 function caveMapLabels(cave) {
+  if (cave.kind === 'volcano') {
+    return [
+      { name: 'Volcanum', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'Volcano Den', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
   return [
     { name: "Dragon's Nest", x: cave.nest.x, z: cave.nest.z - 3 },
     { name: 'Darksycle Den', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.62, city: true },
@@ -604,7 +614,7 @@ export class HUD {
     const sc = cv.width / N;
     ctx.fillStyle = '#0d1116';
     ctx.fillRect(0, 0, cv.width, cv.height);
-    const cave = world.realm === 'cave' ? world.cave : world.realm === 'rift' ? world.rift : null;
+    const cave = world.realm === 'cave' ? world.den : world.realm === 'rift' ? world.rift : null;
     const origin = cave ? cave.origin : (world.minimapOrigin || { x: 0, z: 0 });
     const sx = Math.round(px - origin.x - N / 2);
     const sz = Math.round(pz - origin.z - N / 2);
@@ -740,18 +750,18 @@ export class HUD {
       const inCave = game.world.realm === 'cave';
       const inRift = game.world.realm === 'rift';
       const instanced = inCave || inRift;
-      title.textContent = inCave ? 'Darksycle Den' : inRift ? 'Waygate Rift' : 'Map';
+      title.textContent = inCave ? game.world.den.name : inRift ? 'Waygate Rift' : 'Map';
       const c = document.createElement('canvas');
       c.className = 'bigmap';
-      const src = inCave ? game.world.cave.minimap : inRift ? game.world.rift.minimap : game.world.minimapCanvas;
+      const src = inCave ? game.world.den.minimap : inRift ? game.world.rift.minimap : game.world.minimapCanvas;
       c.width = instanced ? 240 : src.width;
       c.height = instanced ? 192 : src.height;
       const ctx = c.getContext('2d');
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(src, 0, 0, c.width, c.height);
       const p = game.player;
-      const ox = inCave ? game.world.cave.origin.x : inRift ? game.world.rift.origin.x : (game.world.minimapOrigin?.x || 0);
-      const oz = inCave ? game.world.cave.origin.z : inRift ? game.world.rift.origin.z : (game.world.minimapOrigin?.z || 0);
+      const ox = inCave ? game.world.den.origin.x : inRift ? game.world.rift.origin.x : (game.world.minimapOrigin?.x || 0);
+      const oz = inCave ? game.world.den.origin.z : inRift ? game.world.rift.origin.z : (game.world.minimapOrigin?.z || 0);
       const mapScale = instanced ? 1 : (game.world.minimapScale || 1);
       const mx = (p.pos.x - ox) * mapScale * (c.width / src.width);
       const mz = (p.pos.z - oz) * mapScale * (c.height / src.height);
@@ -792,7 +802,7 @@ export class HUD {
         marker.style.top = (z / c.height * 100).toFixed(3) + '%';
         fit.appendChild(marker);
       }
-      const raw = inCave ? caveMapLabels(game.world.cave) : inRift ? [{ name: 'Tear', x: game.world.rift.arena.x, z: game.world.rift.arena.z }] : landMapLabels(game.world);
+      const raw = inCave ? caveMapLabels(game.world.den) : inRift ? [{ name: 'Tear', x: game.world.rift.arena.x, z: game.world.rift.arena.z }] : landMapLabels(game.world);
       const pins = raw.map((label) => ({
         ...label,
         nx: ((label.x - ox) * mapScale / src.width) * 100,
@@ -1094,7 +1104,14 @@ export class HUD {
         gold.className = 'alc-gold';
         gold.textContent = `Your gold: ${game.gold}`;
         body.appendChild(gold);
-        for (const it of game.items) {
+        // The hotbar potions first, then the larger health potions that live in the bag.
+        const hot = game.items.filter((it) => POTION_SHOP[it.id] && !POTION_SHOP[it.id].good);
+        const wares = [
+          ...hot.filter((it) => it.id === 'potion'),
+          ...Object.keys(POTION_SHOP).filter((id) => POTION_SHOP[id].good).map((id) => ({ id, icon: id, name: GOODS[id].name, desc: GOODS[id].desc, count: game.progress.good(id) })),
+          ...hot.filter((it) => it.id !== 'potion'),
+        ];
+        for (const it of wares) {
           const offer = POTION_SHOP[it.id];
           if (!offer) continue;
           const row = document.createElement('div');

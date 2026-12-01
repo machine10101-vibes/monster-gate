@@ -6,14 +6,14 @@
  * type's animation understands.
  */
 const KNIGHTS = new Set(['demonknight', 'holyknight', 'keepwarden']);
-const BITERS = new Set(['wraith', 'budgedragon', 'orcscout']);
+const BITERS = new Set(['wraith', 'budgedragon', 'lavabudgedragon', 'orcscout']);
 
 export function serverAnimState(type, state) {
   const s = String(state || 'idle');
   if (KNIGHTS.has(type)) return s === 'windup' ? 'wind' : s === 'attack' ? 'strike' : s;
   if (type === 'boar') return s === 'attack' ? 'charge' : s;
   if (BITERS.has(type)) return s === 'attack' ? 'bite' : s;
-  if (type === 'darksycledragon') return s === 'attack' ? 'windup' : s;
+  if (type === 'darksycledragon' || type === 'volcanum') return s === 'attack' ? 'windup' : s;
   // Slimes keep the server names; the hop itself is played by Monster.applyServerAnimState.
   return s;
 }

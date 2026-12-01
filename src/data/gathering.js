@@ -25,7 +25,7 @@ export function levelForXp(xp) {
   return lvl;
 }
 
-export const SKILL_ORDER = ['strength', 'agility', 'stamina', 'attack', 'defense', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking'];
+export const SKILL_ORDER = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking'];
 
 export const LEVEL_SKILLS = {
   strength: {
@@ -96,6 +96,20 @@ export const LEVEL_SKILLS = {
       [25, '9.6% less damage taken'],
       [50, '19.6% less damage taken'],
       [99, '39.2% less damage taken'],
+    ],
+  },
+  spirit: {
+    id: 'spirit',
+    name: 'Spirit',
+    color: '#6fd6ff',
+    blurb: 'Trained by burying bones from the monsters you slay. Every level adds 1 maximum spirit, the pool your spells and bolts draw on.',
+    effect: (lvl) => `+${lvl - 1} max spirit`,
+    unlocks: [
+      [1, 'A quiet mind'],
+      [10, '+9 max spirit'],
+      [25, '+24 max spirit'],
+      [50, '+49 max spirit'],
+      [99, '+98 max spirit'],
     ],
   },
   mining: {
@@ -385,6 +399,10 @@ export const GOODS = {
   cooked_tuna: { id: 'cooked_tuna', name: 'Cooked tuna', desc: 'Grilled over a campfire. Eat to restore 26 health.', price: 52, heal: 26, kind: 'fish' },
   cooked_stingray: { id: 'cooked_stingray', name: 'Cooked stingray', desc: 'Grilled over a campfire. Eat to restore 32 health.', price: 72, heal: 32, kind: 'fish' },
   cooked_tigershark: { id: 'cooked_tigershark', name: 'Cooked tiger shark', desc: 'Grilled over a campfire. Eat to restore 46 health.', price: 118, heal: 46, kind: 'fish' },
+  potion_medium: { id: 'potion_medium', name: 'Medium Health Potion', desc: 'A stronger draught. Drink to restore 16 health.', price: 9, heal: 16, kind: 'potion', drink: true },
+  potion_large: { id: 'potion_large', name: 'Large Health Potion', desc: 'A rich, potent brew. Drink to restore 28 health.', price: 24, heal: 28, kind: 'potion', drink: true },
+  potion_great: { id: 'potion_great', name: 'Great Health Potion', desc: 'The alchemist\'s finest. Drink to restore 40 health, a full heart bar.', price: 60, heal: 40, kind: 'potion', drink: true },
+  bones: { id: 'bones', name: 'Bones', desc: 'Bones from a slain monster. Bury them to gain Spirit experience.', price: 1, kind: 'bones', bury: 20 },
   burnt_fish: { id: 'burnt_fish', name: 'Burnt fish', desc: 'Left on the fire too long. It sells for a coin, and nobody will eat it.', price: 1, kind: 'fish' },
 };
 
@@ -430,7 +448,7 @@ export const GOODS_ORDER = [
   ...ORE_IDS, 'coal',
   ...BAR_IDS,
   'arrowhead', 'feather', 'birch_shaft', 'oak_shaft', 'maple_shaft', 'iron_arrow',
-  ...FISH_GOODS, 'burnt_fish', 'birch_logs', 'oak_logs', 'maple_logs',
+  ...FISH_GOODS, 'burnt_fish', 'bones', 'potion_medium', 'potion_large', 'potion_great', 'birch_logs', 'oak_logs', 'maple_logs',
 ];
 
 /** Named smithy recipes. `ins` is [good, count] pairs. `n` is bars produced. `level` is Smithing. */

@@ -20,7 +20,7 @@ const STATE = { idle: 0, attack: 1, roll: 2, dead: 3, stagger: 4, use: 5 };
 
 export function poseOf(player) {
   const realm = player.game?.world?.realm;
-  const parked = realm === 'cave' ? player.game.world.cave?.outside : realm === 'rift' ? player.game.world.rift?.outside : null;
+  const parked = realm === 'cave' ? player.game.world.den?.outside : realm === 'rift' ? player.game.world.rift?.outside : null;
   const x = parked ? parked.x : player.pos.x;
   const y = parked ? parked.y : player.pos.y;
   const z = parked ? parked.z : player.pos.z;

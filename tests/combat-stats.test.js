@@ -92,7 +92,8 @@ test('the game wires misses, armor, Defense and the level plate', () => {
   assert.equal((strike.match(/trainCombat/g) || []).length, 1, 'one training helper');
   assert.equal((strike.match(/trainLanded\(\);/g) || []).length, 3, 'trained only in the three landed paths');
   assert.match(strike, /m\.takeHit\(dmg, dx, dz, knock, crit\);\s*trainLanded\(\);\s*return true;\s*\}\s*$/, 'a monster the server does not run takes the hit on World 1');
-  assert.match(main, /const worldOne = this\.mmo\?\.ws\?\.readyState === 1 && this\.mmo\.you\?\.guest === false;\s*if \(!serverAuthoritative && !worldOne\) \{/, 'its World 1 kill pays no gold or drops');
+  assert.match(main, /onMonsterKilled\(m, \{ serverAuthoritative = false \} = \{\}\) \{[\s\S]{0,700}?if \(!serverAuthoritative\) \{/, 'a monster the server does not run pays the same loot online as in solo');
+  assert.doesNotMatch(main, /!serverAuthoritative && !worldOne/);
   const mon = src('../src/entities/monsters.js');
   assert.match(mon, /this\.level = monsterLevel\(type\);\s*this\.armor = monsterArmor\(this\.level\);\s*this\.maxHp = monsterHp\(d\.hp\);/);
   assert.match(mon, /dmg = armoredDamage\(dmg, this\.level\);/);
@@ -151,5 +152,7 @@ test('the World 1 database migration only adds Attack and Defense to the XP skil
   const next = "'strength','agility','stamina','attack','defense','mining','smithing','fishing','cooking','woodcutting','firemaking'";
   assert.ok(fn(before).includes(list));
   assert.equal(fn(after), fn(before).replace(list, next), 'nothing else in grant_world_reward changes');
-  for (const id of SKILL_ORDER) assert.ok(next.includes(`'${id}'`), `${id} can be granted`);
+  // Spirit is trained locally by burying bones; the server never grants it, so it is not in the list.
+  const LOCAL_ONLY = new Set(['spirit']);
+  for (const id of SKILL_ORDER) if (!LOCAL_ONLY.has(id)) assert.ok(next.includes(`'${id}'`), `${id} can be granted`);
 });

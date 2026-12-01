@@ -6203,3 +6203,51 @@ html:has(#panel:not(.hidden)) #debug-badge {
 .merchant-row input {width:4em!important;min-width:0;}
 .merchant-row button {padding:4px 7px;min-height:32px;font-size:12px;white-space:nowrap;}
 .merchant-spacer {flex:0 0 0;}
+
+/* Loot received: 3D pictures stacked above the chat window (src/ui/lootFeed.js). */
+#loot-feed {
+  position: fixed;
+  z-index: 19;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: min(220px, 60vw);
+  pointer-events: none;
+}
+.loot-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  transition: opacity 0.5s ease;
+}
+.loot-card.out { opacity: 0; }
+.loot-pic { width: 56px; height: 56px; flex: 0 0 auto; }
+.loot-canvas { width: 56px; height: 56px; display: block; }
+.loot-name { font-size: 12px; line-height: 1.2; color: #f5e7c2; text-shadow: 0 1px 2px #000; }
+
+/* Loot window for a slain monster's body (src/ui/lootWindow.js). */
+#loot-window {
+  position: fixed;
+  z-index: 21;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  width: min(320px, calc(100vw - 24px));
+  padding: 8px 10px 10px;
+  color: #f5e7c2;
+}
+.lw-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.lw-head b { font-size: 14px; text-shadow: 0 1px 2px #000; }
+.lw-close { background: none; border: 0; color: inherit; font-size: 20px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.lw-note { margin: 0 0 6px; font-size: 11px; opacity: 0.85; }
+.lw-list { display: flex; flex-direction: column; gap: 4px; max-height: 44vh; overflow-y: auto; }
+.lw-row { display: flex; align-items: center; gap: 8px; padding: 2px 4px; background: rgba(0, 0, 0, 0.28); }
+.lw-pic { width: 40px; height: 40px; flex: 0 0 auto; }
+.lw-canvas { width: 40px; height: 40px; display: block; }
+.lw-coin { border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff2a8, #f4c542 55%, #b88a1e); transform: scale(0.6); }
+.lw-name { flex: 1 1 auto; font-size: 13px; text-shadow: 0 1px 2px #000; }
+.lw-take, .lw-all { cursor: pointer; font: inherit; font-size: 12px; padding: 3px 10px; color: #1a1208; background: #e0b84c; border: 1px solid #7a5a1a; }
+.lw-take:disabled, .lw-all:disabled { opacity: 0.5; cursor: default; }
+.lw-foot { display: flex; justify-content: flex-end; margin-top: 8px; }

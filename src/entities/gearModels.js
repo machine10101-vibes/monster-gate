@@ -1,3 +1,4 @@
+import { KNIGHT_MATERIALS } from './materialsKnights.js';
 import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { meshFrom } from './humanoid.js';
@@ -317,6 +318,7 @@ const DUSK_HIDE = { scale: 0x3b3268, scaleLo: 0x251f48, scaleHi: 0x574c9c, horn:
 const BUDGE_MEMBRANE = { membrane: BUDGE.membrane, membraneHi: BUDGE.membraneHi, glow: BUDGE.vein, scaleHi: BUDGE.scaleHi };
 
 const BUILDERS = {
+  ...KNIGHT_MATERIALS,
   ...JUNGLE_MATERIALS,
   ...FIRE_SAND_MATERIALS,
   ...FOREST_MATERIALS,

@@ -22,29 +22,15 @@ function makeSpawner() {
   return { game, spawner };
 }
 
-test('lightweight startup spawns Volcanum on the first world update, even at his lair', () => {
+test('Volcanum no longer stands outside: he lives in the Volcano Den behind the gate', () => {
   const { game, spawner } = makeSpawner();
 
   spawner.populate(true);
-  assert.equal(game.monsters.some((m) => m.type === 'volcanum'), false);
-
   spawner.fillVolcanum();
-  const dragon = game.monsters.find((m) => m.type === 'volcanum');
-  assert.ok(dragon, 'Volcanum should not be omitted by the lightweight startup path');
-  assert.deepEqual(dragon.home, { x: 120, z: 88 });
-});
+  assert.equal(game.monsters.some((m) => m.type === 'volcanum'), false, 'nothing is spawned at the old lair');
 
-test('Volcanum keeps the delayed, safe respawn after he has first spawned', () => {
-  const { game, spawner } = makeSpawner();
-  spawner.volcanumSpawned = true;
-  const corpse = { type: 'volcanum', dead: true };
-  game.monsters.push(corpse);
-
-  for (let i = 0; i < 90; i++) spawner.fillVolcanum();
-  assert.equal(game.monsters.filter((m) => m.type === 'volcanum' && !m.dead).length, 0);
-
+  // Not on a later tick either, however long he has been missing, and wherever the hunter stands.
   game.player.pos.x = 160;
-  game.player.pos.z = 88;
-  spawner.fillVolcanum();
-  assert.equal(game.monsters.filter((m) => m.type === 'volcanum' && !m.dead).length, 1);
+  for (let i = 0; i < 200; i++) spawner.fillVolcanum();
+  assert.equal(game.monsters.some((m) => m.type === 'volcanum'), false);
 });

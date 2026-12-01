@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { VoxelModel, hash3, jitter, shade, mix, clamp, RNG } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
-import { BUDGE } from '../data/budge.js';
+import { BUDGE, LAVA_BUDGE } from '../data/budge.js';
 
 const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
 
@@ -178,9 +178,9 @@ export function buildWraith() {
 }
 
 /* -------------------------- budge dragon --------------------------- */
-export function buildBudgeDragon() {
+export function buildBudgeDragon(palette = BUDGE) {
   const S = 0.054;
-  const P = BUDGE;
+  const P = palette;
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
   const dark = shade(P.scaleLo, 0.7);
   const plate = (x, y, z, seed = 3) => {
@@ -398,6 +398,11 @@ export function buildBudgeDragon() {
 }
 
 /* ------------------------------ fowl ------------------------------ */
+/** The Lava Budge Dragon of the Volcano Den: the Budge Dragon's body in lava colours. */
+export function buildLavaBudgeDragon() {
+  return buildBudgeDragon(LAVA_BUDGE);
+}
+
 export function buildFowl() {
   const S = 0.07;
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });

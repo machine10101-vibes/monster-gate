@@ -6,10 +6,13 @@ const MAX_DAMAGE = 250;
 const ATTACK_RANGE = 6;
 const ATTACK_COOLDOWN_MS = 450;
 const ROLL_TTL_MS = 20_000;
+/** A body keeps its loot this long, and a hunter must be this close to take it. */
+export const CORPSE_TTL_MS = 300_000;
+export const CORPSE_LOOT_RANGE = 8;
 const LOOT_MODES = new Set(['round_robin', 'need_greed']);
 const ISOLATED_AREAS = new Set(['cave', 'rift', 'colosseum']);
 /** Monsters that keep their attack through a hit (solo: Monster.takeHit heavy types). */
-const HEAVY = new Set(['budgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
+const HEAVY = new Set(['budgedragon', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
 
 function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)); }
 function orderedMembers(party, players, zone) {
@@ -44,6 +47,7 @@ export function createCombatLoot({
   const rolls = new Map();
   const claimed = new Set();
   const cursors = new Map();
+  const corpses = new Map();
   async function grant(reward, userId) {
     if (typeof persist?.grantOnce !== 'function') {
       throw new Error('Transactional grantOnce persistence is required.');
@@ -102,8 +106,10 @@ export function createCombatLoot({
     roll.resolving = true;
     try {
       const entries = [...roll.choices.entries()];
+      // Need beats Greed; within the same choice the higher roll wins, then the earlier party member.
+      const rank = (c) => (c.choice === 'need' ? 1 : 0);
       const rollers = entries.filter(([, c]) => c.choice !== 'pass')
-        .sort((a, b) => b[1].value - a[1].value || a[1].order - b[1].order);
+        .sort((a, b) => rank(b[1]) - rank(a[1]) || b[1].value - a[1].value || a[1].order - b[1].order);
       const winnerId = (rollers[0] || entries[0])?.[0];
       let winner = players.get(winnerId);
       if (winner) await deliver(roll.item, winner, roll.rewardId);
@@ -114,6 +120,49 @@ export function createCombatLoot({
       roll.resolving = false;
       throw err;
     }
+  }
+
+  function corpseFrame(corpse) {
+    return {
+      type: 'corpse', corpse_id: corpse.id, monster_id: corpse.monsterId, kind: corpse.type, name: corpse.name,
+      x: corpse.x, y: corpse.y, z: corpse.z, party: !!corpse.partyId, expires_at: corpse.expiresAt,
+      items: corpse.items.map((it) => ({ i: it.i, kind: it.kind, id: it.id, amount: it.amount })),
+    };
+  }
+
+  function corpseAudience(corpse) {
+    return corpse.owners.map((id) => players.get(id)).filter((p) => p && !p.gone);
+  }
+
+  function openCorpse(monster, owners, party, items) {
+    const corpse = {
+      id: randomUUID(), monsterId: monster.id, type: monster.type, name: monster.name || monster.type,
+      zone: monster.zone, x: monster.x, y: monster.y, z: monster.z, partyId: party?.id || null,
+      owners: [...new Set(owners.map((o) => o.id))], items, expiresAt: now() + CORPSE_TTL_MS,
+    };
+    corpses.set(corpse.id, corpse);
+    broadcast(corpseFrame(corpse), corpseAudience(corpse));
+    return corpse;
+  }
+
+  function closeCorpse(corpse) {
+    corpses.delete(corpse.id);
+    broadcast({ type: 'corpse_gone', corpse_id: corpse.id }, corpseAudience(corpse));
+  }
+
+  /** Starts a party roll for one item, or returns false when the looter is the only one near. */
+  function startRoll(corpse, item, rewardId) {
+    const party = corpse.partyId ? parties?.get?.(corpse.partyId) : null;
+    if (!party) return false;
+    const members = orderedMembers(party, players, corpse.zone).filter((m) => distance(m, corpse) <= 40);
+    if (members.length < 2) return false;
+    const roll = {
+      id: randomUUID(), rewardId, item: { kind: item.kind, id: item.id, amount: item.amount }, partyId: party.id,
+      members, choices: new Map(), expiresAt: now() + ROLL_TTL_MS,
+    };
+    rolls.set(roll.id, roll);
+    broadcast({ type: 'loot_roll', roll_id: roll.id, reward_id: rewardId, item: roll.item, expires_at: roll.expiresAt, members: members.map((m) => m.id) }, members);
+    return true;
   }
 
   async function kill(monster, killer) {
@@ -133,19 +182,13 @@ export function createCombatLoot({
       if (goldResult?.granted) broadcast({ type: 'reward_update', kind: 'gold', id: 'gold', amount: goldAmount }, [member]);
     }
     const party = partyFor(killer);
-    // Outside a party, the highest contributor owns the drop. Party loot
-    // remains governed by its configured round-robin or need/greed rules.
-    const lootMembers = party ? members : [contributionWinner(monster, killer)];
-    const mode = LOOT_MODES.has(party?.loot) ? party.loot : 'round_robin';
-    for (const [i, raw] of dropsFor(monster).entries()) {
-      const item = { kind: raw.kind, id: raw.id, amount: Math.max(1, Math.min(99, Math.floor(raw.amount || 1))) };
-      const rewardId = `kill:${monster.id}:${monster.deathId}:drop:${i}`;
-      if (party && members.length > 1) {
-        const roll = { id: randomUUID(), rewardId, item, partyId: party.id, members, choices: new Map(), expiresAt: now() + ROLL_TTL_MS };
-        rolls.set(roll.id, roll);
-        broadcast({ type: 'loot_roll', roll_id: roll.id, reward_id: rewardId, item, expires_at: roll.expiresAt, members: members.map((m) => m.id) }, members);
-      } else await roundRobin(item, lootMembers, party?.id, rewardId);
-    }
+    // Outside a party, the highest contributor owns the body. In a party every member near the kill
+    // can open it, and what they take goes to a roll (see lootCorpse).
+    const owners = party ? members : [contributionWinner(monster, killer)];
+    const items = dropsFor(monster).map((raw, i) => ({
+      i, kind: raw.kind, id: raw.id, amount: Math.max(1, Math.min(99, Math.floor(raw.amount || 1))),
+    }));
+    if (items.length) openCorpse(monster, owners.filter((o) => o?.userId), party, items);
     broadcast({ type: 'monster_state', id: monster.id, hp: 0, alive: false, respawn_at: monster.respawnAt });
   }
 
@@ -285,7 +328,36 @@ export function createCombatLoot({
       return { ok: true };
     },
 
+    /**
+     * Takes one item (by index) or everything ('all') from a body. Alone, the item goes to the looter.
+     * In a party, every item taken goes to a need/greed/pass roll among the members near the body.
+     */
+    async lootCorpse(player, corpseId, which) {
+      const livePlayer = player?.id ? players.get(player.id) : null;
+      if (!livePlayer?.userId || livePlayer !== player) throw new Error('Authenticated hunter required.');
+      player = livePlayer;
+      const corpse = corpses.get(String(corpseId));
+      if (!corpse || now() >= corpse.expiresAt) throw new Error('That body has nothing left to loot.');
+      if (!corpse.owners.includes(player.id)) throw new Error('This loot is not yours.');
+      if (distance(player, corpse) > CORPSE_LOOT_RANGE) throw new Error('Move closer to loot the body.');
+      const wanted = which === 'all' ? corpse.items.map((it) => it.i) : [Math.floor(Number(which))];
+      const taken = corpse.items.filter((it) => wanted.includes(it.i));
+      if (!taken.length) throw new Error('That has already been looted.');
+      // Remove first so a second request cannot take the same item.
+      corpse.items = corpse.items.filter((it) => !taken.includes(it));
+      for (const item of taken) {
+        const rewardId = `corpse:${corpse.id}:${item.i}`;
+        if (!startRoll(corpse, item, rewardId)) await deliver(item, player, rewardId);
+      }
+      if (corpse.items.length) broadcast({ type: 'corpse_update', corpse_id: corpse.id, items: corpse.items.map((it) => ({ i: it.i, kind: it.kind, id: it.id, amount: it.amount })) }, corpseAudience(corpse));
+      else closeCorpse(corpse);
+      return { ok: true, taken: taken.length };
+    },
+
+    openCorpses: () => corpses.size,
+
     async tick() {
+      for (const corpse of [...corpses.values()]) if (now() >= corpse.expiresAt) closeCorpse(corpse);
       for (const roll of [...rolls.values()]) {
         if (now() >= roll.expiresAt) {
           for (const member of roll.members) if (!roll.choices.has(member.id)) roll.choices.set(member.id, { choice: 'pass', value: 0, order: roll.members.indexOf(member) });

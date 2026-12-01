@@ -450,7 +450,9 @@ test('debug tank dies in ~20s of low-level auto-attack, shows HP, and drops loot
   assert.match(main, /0xd4892a/);
   assert.match(main, /bag\.scale\.setScalar\(1\.45\)/);
   assert.match(main, /label \|\| 'Loot bag', 3600/);
-  assert.match(main, /if \(!m\.debugTank\) this\.hud\.toast\(line/);
+  // A debug tank hands out its debug loot directly and leaves no body for the loot window.
+  assert.match(main, /m\.loot = loot\.length && !m\.debugTank \? \{ items:/);
+  assert.match(main, /if \(m\.debugTank\) grantDebugTankLoot\(this, m\);/);
   const playerSrc = readFileSync(new URL('../src/entities/player.js', import.meta.url), 'utf8');
   assert.match(playerSrc, /auto \? 0 : knock/);
   assert.match(playerSrc, /if \(!auto && \(this\.state === 'attack'/);

@@ -1,4 +1,4 @@
-import { ARMOR_SLOTS, DEF_PER_POINT, DROPS, GEAR, MATERIALS, SETS, corePieces, gearById } from '../data/catalog.js';
+import { ARMOR_SLOTS, DEF_PER_POINT, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById } from '../data/catalog.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from '../data/skills.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { aliasGearId, aliasGoodId } from '../data/metals.js';
@@ -206,13 +206,31 @@ export class Progress {
     return this.data.materials[mat] || 0;
   }
 
+  /** Counts a kill and marks the monster seen in the catalog. */
+  recordKill(type) {
+    this.data.kills[type] = this.kills(type) + 1;
+    this.data.seen[type] = true;
+    this.save();
+  }
+
+  /** Rolls a monster's parts and bones into a list for its body: [{ kind: 'good'|'material', id, amount }]. */
+  rollDrops(type) {
+    const out = [];
+    for (const d of dropsOf(type)) {
+      if (Math.random() > d.chance) continue;
+      const n = d.qty[0] + Math.floor(Math.random() * (d.qty[1] - d.qty[0] + 1));
+      out.push({ kind: GOODS[d.id] ? 'good' : 'material', id: d.id, amount: n });
+    }
+    return out;
+  }
+
   /** Records a kill and rolls the monster's parts. Returns {got, leftover}. */
   harvest(type) {
     this.data.kills[type] = this.kills(type) + 1;
     this.data.seen[type] = true;
     const got = [];
     const leftover = [];
-    for (const d of DROPS[type] || []) {
+    for (const d of dropsOf(type)) {
       if (Math.random() > d.chance) continue;
       const n = d.qty[0] + Math.floor(Math.random() * (d.qty[1] - d.qty[0] + 1));
       const added = GOODS[d.id] ? this.addGood(d.id, n, false) : this.addPart(d.id, n, false);
@@ -401,8 +419,9 @@ export class Progress {
     return this.gearBonus.hp;
   }
 
+  /** Gear spirit plus one point for every Spirit level above 1. */
   get bonusMana() {
-    return this.gearBonus.mana;
+    return this.gearBonus.mana + (this.level('spirit') - 1);
   }
 
   get weaponItem() {

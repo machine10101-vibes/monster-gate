@@ -226,7 +226,8 @@ export class Input {
         this.attackHeld = true;
         this.press('attack');
       } else if (e.button === 2) {
-        this.press('evade');
+        // The game may claim a right-click (a slain monster's body opens its loot); otherwise it evades.
+        if (!this.onSecondary?.(e.clientX, e.clientY)) this.press('evade');
       } else if (e.button === 1) {
         this.drag = true;
         e.preventDefault();

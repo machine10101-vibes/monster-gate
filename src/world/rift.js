@@ -159,9 +159,9 @@ export function restoreOverworldRealms(game) {
   const w = game.world;
   w.realm = 'over';
   w.group.visible = true;
-  if (w.cave) {
-    w.cave.group.visible = false;
-    w.cave.cool = 1.6;
+  for (const den of w.dens) {
+    den.group.visible = false;
+    den.cool = 1.6;
   }
   hideRift(game);
   if (game.sky) game.sky.indoors = false;
@@ -176,8 +176,10 @@ export function enterRift(game, opts = {}) {
   const party = Math.max(1, Math.min(4, opts.party || 1));
   const scale = riftScale(party);
   if (w.realm === 'cave') {
-    w.cave.group.visible = false;
-    w.cave.cool = 1.6;
+    for (const den of w.dens) {
+      den.group.visible = false;
+      den.cool = 1.6;
+    }
   }
   w.returnPos = { x: game.player.pos.x, y: game.player.pos.y, z: game.player.pos.z };
   w.realm = 'rift';

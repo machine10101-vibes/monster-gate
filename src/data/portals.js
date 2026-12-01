@@ -1,3 +1,5 @@
+import { VOLCANO_DEN } from './volcanoDen.js';
+
 /** Destinations the Teleportation Tome can open. The town is always known. */
 
 export const TOWN_RETURN = {
@@ -81,8 +83,20 @@ export function arrivalOf(portal) {
   };
 }
 
-/** True when a pose is standing on a tome destination (town return or a portal arch). */
+/**
+ * Where a hunter lands when a monster gate takes them into a den, or out of it. Each is a fixed spot, so
+ * the server can accept the jump without trusting the client's position. `tests/dens.test.js` keeps these
+ * equal to the spots the world builds.
+ */
+export const DEN_LANDINGS = [
+  { id: 'darksycle-in', x: 820, z: 824 },
+  { id: 'darksycle-out', x: 96, z: 188 },
+  { id: 'volcano-in', x: VOLCANO_DEN.spawn.x, z: VOLCANO_DEN.spawn.z },
+  { id: 'volcano-out', x: VOLCANO_DEN.outer.landing.x, z: VOLCANO_DEN.outer.landing.z },
+];
+
+/** True when a pose is standing on a tome destination (town return or a portal arch) or at a den gate. */
 export function isPortalLanding(x, z, radius = 8) {
-  const spots = [TOWN_RETURN, ...PORTALS.flatMap((p) => [p, arrivalOf(p)])];
+  const spots = [TOWN_RETURN, ...PORTALS.flatMap((p) => [p, arrivalOf(p)]), ...DEN_LANDINGS];
   return spots.some((p) => Math.hypot(p.x - x, p.z - z) <= radius);
 }

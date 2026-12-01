@@ -35,6 +35,8 @@ export const MATERIALS = {
   raptorclaw: { name: 'Raptor Claw', desc: 'A curved sickle claw from a raptor\'s foot.' },
   scimitar: { name: 'Pirate Scimitar', desc: 'A curved cutlass blade with a brass guard. Salt-stained but sharp.' },
   pirategold: { name: 'Pirate Gold', desc: 'A fistful of doubloons and gold buttons. Spends the same on land.' },
+  holydust: { name: 'Holy Dust', desc: 'A pinch of pale gold dust that the Holy Knight sheds as it falls. It glows faintly in the dark.' },
+  demonash: { name: 'Demon Ash', desc: 'Black ash that still smoulders, shaken from a Demon Knight as it falls apart.' },
   piratebone: { name: 'Pirate Bones', desc: 'Yellowed bones from a pirate who never made port.' },
   sandspine: { name: 'Sand Spine', desc: 'A pale bone spike from a sand worm\'s ridge. It is still warm from the dune.' },
   wormplate: { name: 'Worm Plate', desc: 'A curved plate of sand-coloured hide, ridged like a dune.' },
@@ -77,6 +79,14 @@ export const DROPS = {
     { id: 'scythehorn', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
     { id: 'gloomcore', chance: 0.3, qty: [1, 1], rate: 'Rare' },
   ],
+  // The Lava Budge Dragons of the Volcano Den: lesser cousins of Volcanum's parts, at lower chances.
+  lavabudgedragon: [
+    { id: 'cinderscale', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'cinderhide', chance: 0.5, qty: [1, 2], rate: 'Common' },
+    { id: 'ashmembrane', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'obsidianclaw', chance: 0.25, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'spirehorn', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
   volcanum: [
     { id: 'cinderscale', chance: 1, qty: [4, 7], rate: 'Common' },
     { id: 'cinderhide', chance: 0.7, qty: [2, 4], rate: 'Common' },
@@ -93,6 +103,12 @@ export const DROPS = {
     { id: 'glacierclaw', chance: 0.55, qty: [1, 2], rate: 'Uncommon' },
     { id: 'yetifang', chance: 0.5, qty: [1, 2], rate: 'Uncommon' },
     { id: 'frostheart', chance: 0.25, qty: [1, 1], rate: 'Rare' },
+  ],
+  holyknight: [
+    { id: 'holydust', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
+  ],
+  demonknight: [
+    { id: 'demonash', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
   ],
   tiger: [
     { id: 'tigerskin', chance: 1, qty: [1, 3], rate: 'Common' },
@@ -138,6 +154,14 @@ export const DROPS = {
   ],
 };
 
+/** Every monster leaves bones, which the hunter can bury to train Spirit (see GOODS.bones). */
+export const BONE_DROP = { id: 'bones', chance: 1, qty: [1, 1], rate: 'Common' };
+
+/** A monster's full drop table: its parts and the bones every monster leaves. */
+export function dropsOf(type) {
+  return [...(DROPS[type] || []), BONE_DROP];
+}
+
 export const MONSTERS = [
   {
     id: 'chicken', name: 'Chicken', level: 1, temper: 'Skittish', style: 'Passive', habitat: 'Mara\'s Acre on Longacre, and the meadows around Oakhollow',
@@ -164,6 +188,10 @@ export const MONSTERS = [
     desc: 'A stocky, short-fused young dragon with more attitude than altitude. It snaps at anything that moves, spits embers when you back off, and flies into a rage when hurt.',
   },
   {
+    id: 'lavabudgedragon', name: 'Lava Budge Dragon', level: 150, temper: 'Furious', style: 'Brawler', habitat: 'The long cave of the Volcano Den, deep inside Cinderfall',
+    desc: 'A Budge Dragon that grew up in the lava: black-red scale, white-hot veins and a belly that smoulders. It bites hard, spits lines of fire when you back off, and flies into a rage when hurt. They crowd the pockets of the long cave that leads to Volcanum, and they do not leave it.',
+  },
+  {
     id: 'orcscout', name: 'Orc Scout', level: 4, temper: 'Mean', style: 'Melee', habitat: 'The spiked camp in northwest Brookside, west of Oakhollow',
     desc: 'A tusked scout in hide and fur. They keep to their camp and the ground around it, and they swing a notched blade.',
   },
@@ -172,7 +200,7 @@ export const MONSTERS = [
     desc: 'A graphite-scaled dragon with violet wings, a blue crystal crest and a glowing chest core. It hovers out of reach and hurls spinning crescents, then follows up with a homing gloom orb. Every so often it beats its wings and climbs high for about four seconds, raining crescents, gloom and crystal strikes from the air before diving at your position. Melee cannot reach it up there, so dodge the marked circles and use ranged attacks. Hit its wind-up hard to stagger it.',
   },
   {
-    id: 'volcanum', name: 'Volcanum', level: 300, temper: 'Sovereign', style: 'Ranged', habitat: 'The south shoulder of Cinderfall, world tile 13',
+    id: 'volcanum', name: 'Volcanum', level: 300, temper: 'Sovereign', style: 'Ranged', habitat: 'The Volcano Den, deep inside Cinderfall: take the rune gate on the south shoulder of the cone, world tile 13',
     desc: 'The dragon of the volcanic wasteland. Obsidian plate, lava down the chest and the wing bones, purple membranes and a mouth that pours liquid fire. Holy knights and demon knights alike keep their keeps and will not hunt the mountain while he is awake. He waits on the shoulder above the old climb, rakes with pale claws, sweeps his tail, and breathes a stream of lava you have to step out of. Below half health the mountain wakes: the breath runs longer and he climbs to rain fire before he dives. A heavy hit during a claw or tail wind-up can stagger him. The breath, once it starts, does not.',
   },
   {

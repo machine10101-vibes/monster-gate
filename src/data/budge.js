@@ -18,3 +18,24 @@ export const BUDGE = {
   vein: 0x8cff6a,
   ember: 0xff9a2a,
 };
+
+/** The Lava Budge Dragon: the same body in black-red scale with white-hot veins and a smouldering belly. */
+export const LAVA_BUDGE = {
+  scaleLo: 0x3a0e0a,
+  scale: 0x7a1f12,
+  scaleHi: 0xd8501c,
+  belly: 0xff9a2a,
+  bellyDark: 0xc4560e,
+  horn: 0x2a2428,
+  hornDark: 0x15110f,
+  claw: 0x3a3236,
+  eye: 0xfff2b0,
+  pupil: 0x2a0600,
+  mouth: 0xff5a12,
+  tongue: 0xffb236,
+  tooth: 0xffe9c4,
+  membrane: 0x8a2a14,
+  membraneHi: 0xe0501c,
+  vein: 0xffb236,
+  ember: 0xff5a12,
+};

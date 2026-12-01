@@ -85,6 +85,7 @@ import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { ZONE, GATE, GUILD, MINE } from './world/terrain.js';
 import { updateCaveTravel, tendCaveDragon, restoreOverworld, enterCave } from './world/cave.js';
+import { updateCeilingSpikes } from './world/volcanoSpikes.js';
 import { updateRift, enterRift, lootRiftChest, leaveRift, tryEnterRift, riftReady, syncRiftFollow } from './world/rift.js';
 import {
   accountAddress,
@@ -106,6 +107,8 @@ import { installMockWallet } from './wallet/mock.js';
 import { clearCloudToken, flushCloud, logoutCloudFinished, resetRefusedSave, SAVE_REFUSED_MSG, SAVE_REGRESSED_MSG, schedulePush, syncHunt } from './wallet/cloud.js';
 import { clamp, lerp } from './engine/voxel.js';
 import { monsterAudible, shakeFalloff } from './engine/shakeFalloff.js';
+import { noteLoot } from './ui/lootFeed.js';
+import { hideLootWindow, lootWindowTarget, refreshLootWindow, showLootWindow } from './ui/lootWindow.js';
 import { armoredDamage, hitChance } from './data/combatStats.js';
 import { exitGameFullscreen, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
@@ -116,6 +119,11 @@ import { ensureMembership } from './wallet/membership.js';
 const CLOUD_AUTOSAVE_MS = 30000;
 const CLOUD_PUSH_MIN_MS = 30000;
 const DEVICE_CHECK_MS = 4000;
+/** Bodies stay this long, up to this many at once, and can be looted from this close. */
+const BODY_TTL_MS = 300000;
+const MAX_BODIES = 20;
+const BODY_RANGE = 6;
+
 const sendingToLedger = typeof location !== 'undefined' && isAdminAccount(readAccount());
 if (sendingToLedger) location.replace(adminHref());
 let rotationReload = false;
@@ -221,6 +229,8 @@ class Game {
     this.audio = new Audio8();
     this.input = new Input(this.canvas);
     this.input.canTabCamera = () => this.started && !this.uiBlocking && !this.hud?.panelOpen;
+    // Right-click on a slain monster's body opens its loot; anywhere else it is still the evade.
+    this.input.onSecondary = (x, y) => this.started && !this.uiBlocking && this.rightClickBody(x, y);
     this.hud.layoutHud();
     const buildEl = document.getElementById('build-id');
     if (buildEl) buildEl.textContent = BUILD_ID;
@@ -232,6 +242,9 @@ class Game {
     this.slowK = 1;
     this.shakeAmt = 0;
     this.monsters = [];
+    // Bodies of slain monsters that still have loot on them, and World 1 bodies announced before the monster dies.
+    this.corpses = [];
+    this.serverCorpses = new Map();
     this.projectiles = [];
     this.pickups = [];
     this.gold = 0;
@@ -429,7 +442,7 @@ class Game {
     };
     this.scene?.traverse(visit);
     this.world?.group?.traverse(visit);
-    this.world?.cave?.group?.traverse(visit);
+    for (const den of this.world?.dens || []) den.group.traverse(visit);
     this.world?.rift?.group?.traverse(visit);
     this.world?.colosseum?.group?.traverse(visit);
     for (const row of this.world?.parked || []) row.obj?.traverse?.(visit);
@@ -471,7 +484,7 @@ class Game {
       shadows,
       singles: [
         hide(this.world.group),
-        hide(this.world.cave?.group),
+        ...(this.world.dens || []).map((den) => hide(den.group)),
         hide(this.player?.obj),
         hide(this.snowfall?.points),
         hide(this.ashfall?.points),
@@ -518,7 +531,7 @@ class Game {
     this.world = new World(this.quality);
     await this.world.build(progress);
     this.scene.add(this.world.group);
-    if (this.world.cave) this.scene.add(this.world.cave.group);
+    for (const den of this.world.dens) this.scene.add(den.group);
     if (this.world.rift) this.scene.add(this.world.rift.group);
     if (this.world.colosseum) this.scene.add(this.world.colosseum.group);
     this.sky = new Sky(this.scene, this.quality);
@@ -648,7 +661,7 @@ class Game {
     document.getElementById('title').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
     const returning = this.restoreHunter();
-    if (this.world.realm === 'cave') this.hud.banner('Dragon Cave', 'Darksycle Den', 3200);
+    if (this.world.realm === 'cave') this.hud.banner(this.world.den.banner[0], this.world.den.banner[1], 3200);
     else if (returning) this.hud.banner('Welcome back', this.character.name, 3200);
     else {
       this.hud.banner('Village', 'Oakhollow', 3600);
@@ -1837,7 +1850,7 @@ class Game {
     if (!h) return false;
     this.rank = h.rank;
     if (h.quest?.text) this.quest = { text: h.quest.text, n: h.quest.n, total: h.quest.total };
-    if (h.realm === 'cave' && this.world.cave) enterCave(this);
+    if (h.realm === 'cave' && this.world.cave) enterCave(this, this.world.denAt(h.x, h.z) || this.world.cave);
     else if (h.realm === 'rift' && this.world.waygate) {
       const o = this.world.rift?.outside || this.world.waygate;
       const y = this.world.heightAt(o.x, o.z);
@@ -2276,7 +2289,7 @@ class Game {
     if (it.bagRef) {
       const ref = it.bagRef;
       if (ref.k === 'gear') { if (!this.progress.worn(ref.id)) this.wearPiece(ref.id); }
-      else if (ref.k === 'good' && this.progress.good(ref.id)) this.eatGood(ref.id);
+      else if (ref.k === 'good' && this.progress.good(ref.id)) { if (ref.id === 'bones') this.buryBones(1); else this.eatGood(ref.id); }
       else this.hud.toast(it.name, 900);
       return;
     }
@@ -2788,45 +2801,32 @@ class Game {
     // A monster killed by the Tyrant Rex (or any other monster) gives the hunter nothing.
     if (m.slainBy) return;
     this.kills++;
-    // On World 1 gold, drops and parts come only from the server. A monster only this game spawned
-    // (a chicken, a local roamer) still counts for kills and quests but pays nothing here.
-    const worldOne = this.mmo?.ws?.readyState === 1 && this.mmo.you?.guest === false;
-    if (!serverAuthoritative && !worldOne) {
-    if (m.type === 'orcscout') {
-      if (Math.random() < 0.72) {
-        const n = m.def.gold[0] + Math.floor(Math.random() * (m.def.gold[1] - m.def.gold[0] + 1));
-        const coins = 1 + Math.floor(Math.random() * 3);
-        const each = Math.max(1, Math.ceil(n / coins));
-        for (let i = 0; i < coins; i++) this.dropCoin(m.x, m.y + 0.6, m.z, each);
+    // A monster the World 1 server runs pays its drops from the server (see onServerCorpse). Every other
+    // monster (a chicken, a local roamer, and all of solo play) rolls its loot here, with the same tables.
+    // Either way the loot waits on the body until the hunter takes it.
+    if (!serverAuthoritative) {
+      const loot = [];
+      if (m.type === 'orcscout') {
+        if (Math.random() < 0.72) loot.push({ kind: 'gold', id: 'gold', amount: Math.round(m.def.gold[0] + Math.random() * (m.def.gold[1] - m.def.gold[0])) });
+        if (Math.random() < 0.4 && !this.progress.crafted('orcblade')) loot.push({ kind: 'gear', id: 'orcblade', amount: 1 });
+      } else {
+        const [a, b] = m.def.gold;
+        loot.push({ kind: 'gold', id: 'gold', amount: Math.max(1, Math.round(a + Math.random() * (b - a))) });
       }
-      if (Math.random() < 0.4 && !this.progress.crafted('orcblade')) this.dropBlade(m.x, m.y + 0.8, m.z);
+      if (m.type !== 'chicken' && Math.random() < 0.18) this.dropCoin(m.x, m.y + 0.6, m.z, 0, 'heart');
+      for (const d of GEAR_DROPS[m.type] || []) if (Math.random() < d.chance) loot.push({ kind: 'gear', id: d.id, amount: 1 });
+      const hadPoints = this.progress.classId ? this.progress.skillPoints().earned : 0;
+      const fresh = !this.progress.seen(m.type);
+      this.progress.recordKill(m.type);
+      loot.push(...this.progress.rollDrops(m.type));
+      if (this.progress.classId && this.progress.skillPoints().earned > hadPoints) {
+        this.hud.toast('Skill point earned. Press K.', 2200);
+      }
+      if (fresh) this.hud.banner('Catalog updated', m.name, 3000);
+      m.loot = loot.length && !m.debugTank ? { items: loot.map((it, i) => ({ i, ...it })) } : null;
+      if (m.debugTank) grantDebugTankLoot(this, m);
     } else {
-      const [a, b] = m.def.gold;
-      const n = Math.round(a + Math.random() * (b - a));
-      const coins = Math.max(1, Math.min(4, Math.round(n / 2)));
-      const each = Math.ceil(n / coins);
-      for (let i = 0; i < coins; i++) this.dropCoin(m.x, m.y + 0.6, m.z, each);
-    }
-    if (m.type !== 'chicken' && Math.random() < 0.18) this.dropCoin(m.x, m.y + 0.6, m.z, 0, 'heart');
-    for (const d of GEAR_DROPS[m.type] || []) if (Math.random() < d.chance) this.dropGear(d.id, m.x, m.y + 0.9, m.z);
-    const hadPoints = this.progress.classId ? this.progress.skillPoints().earned : 0;
-    const fresh = !this.progress.seen(m.type);
-    const parts = this.progress.harvest(m.type);
-    if (this.progress.classId && this.progress.skillPoints().earned > hadPoints) {
-      this.hud.toast('Skill point earned. Press K.', 2200);
-    }
-    if (parts.got.length) {
-      const line = parts.got.map((d) => `+${d.n} ${MATERIALS[d.id]?.name || GOODS[d.id]?.name || d.id}`).join('   ');
-      if (!m.debugTank) this.hud.toast(line, 2600);
-      this.hud.floatText(...this.screenOf(m.x, m.y + 2.2, m.z), parts.got.map((d) => `+${d.n}`).join(' '), 'gold');
-      this.fx.burst(m.x, m.y + 1, m.z, [0x6fd45a, 0xf1e6c6, 0xffd23f], 12, 3.5, 0.1, 0.8);
-    }
-    if (parts.leftover.length) {
-      for (const d of parts.leftover) this.dropStack(d.k, d.id, d.n, m.x, m.y + 0.9, m.z);
-      this.hud.toast(INVENTORY_FULL, 1800);
-    }
-    if (fresh) this.hud.banner('Catalog updated', m.name, 3000);
-    if (m.debugTank) grantDebugTankLoot(this, m);
+      this.attachServerCorpse(m);
     }
     this.applyJournal(this.journal.onKill(m.type));
     if (this.bounties?.onKill(m.type) && this.hud.panelId === 'quest' && this.hud.journalRefresh) this.hud.journalRefresh();
@@ -2834,6 +2834,234 @@ class Game {
     this.quest.n++;
     if (this.quest.n >= this.quest.total) this.completeQuest();
     else this.syncTracker();
+  }
+
+  /* ------------------------------ bodies and loot ------------------------------ */
+
+  /** A slain monster with loot on it stays where it fell until it is looted (or 5 minutes pass). */
+  addCorpse(m) {
+    m.corpse = true;
+    m.corpseAt = Date.now();
+    this.corpses.push(m);
+    while (this.corpses.length > MAX_BODIES) this.removeCorpse(this.corpses[0], true);
+    if (!this.bodyHinted) {
+      this.bodyHinted = true;
+      this.hud.toast('Right-click a body to loot it.', 3200);
+    }
+  }
+
+  removeCorpse(c, quiet = false) {
+    const at = this.corpses.indexOf(c);
+    if (at >= 0) this.corpses.splice(at, 1);
+    if (lootWindowTarget() === c) hideLootWindow();
+    if (!quiet) this.fx.burst(c.x, c.y + 0.6, c.z, [0xffd23f, 0xffffff, 0xc9b27a], 12, 2.2, 0.08, 0.6);
+    c.dispose();
+  }
+
+  nearestBody(maxD) {
+    const P = this.player?.pos;
+    if (!P) return null;
+    const here = this.world?.realm || 'over';
+    let best = null;
+    let bd = maxD;
+    for (const c of this.corpses) {
+      if (!c.loot?.items?.length || (c.realm || 'over') !== here) continue;
+      const d = Math.hypot(P.x - c.x, P.z - c.z);
+      if (d < bd) {
+        bd = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  updateCorpses(dt) {
+    if (!this.corpses.length) {
+      if (this.bodyPlated) {
+        this.hud.removePlate('body');
+        this.bodyPlated = false;
+      }
+      return;
+    }
+    const P = this.player?.pos;
+    const now = Date.now();
+    const here = this.world?.realm || 'over';
+    for (const c of [...this.corpses]) {
+      if (!c.loot?.items?.length || now - c.corpseAt > BODY_TTL_MS) {
+        this.removeCorpse(c, true);
+        continue;
+      }
+      c.obj.visible = (c.realm || 'over') === here;
+      if (!c.obj.visible || !P) continue;
+      // A small gold glint marks a body that still has loot on it.
+      c.sparkT = (c.sparkT ?? 0) - dt;
+      if (c.sparkT <= 0 && Math.hypot(P.x - c.x, P.z - c.z) < 40) {
+        c.sparkT = 1.2 + Math.random();
+        this.fx.burst(c.x, c.y + 0.5, c.z, [0xffd23f, 0xfff2c0], 3, 0.9, 0.05, 0.6);
+      }
+    }
+    const open = lootWindowTarget();
+    if (open && (!P || !this.corpses.includes(open) || Math.hypot(P.x - open.x, P.z - open.z) > BODY_RANGE + 3)) hideLootWindow();
+    const near = this.started && !lootWindowTarget() && !this.uiBlocking ? this.nearestBody(BODY_RANGE - 1) : null;
+    if (near) {
+      const [sx, sy, vis] = this.screenOf(near.x, near.y + 1.4, near.z, true);
+      this.hud.plate('body', `Slain ${near.name}<small>right-click or F · loot</small>`);
+      this.hud.placePlate('body', sx, sy, vis, { dist: Math.hypot(P.x - near.x, P.z - near.z) });
+      this.bodyPlated = true;
+    } else if (this.bodyPlated) {
+      this.hud.removePlate('body');
+      this.bodyPlated = false;
+    }
+  }
+
+  /** The body under the cursor, by ray first and then by the ground near it (small bodies are hard to hit). */
+  pickBody(clientX, clientY) {
+    if (!this.corpses.length || !this.camera) return null;
+    const nx = (clientX / window.innerWidth) * 2 - 1;
+    const ny = -(clientY / window.innerHeight) * 2 + 1;
+    this.ray.setFromCamera({ x: nx, y: ny }, this.camera);
+    const o = this.ray.ray.origin;
+    const d = this.ray.ray.direction;
+    const here = this.world?.realm || 'over';
+    let best = null;
+    let bestScore = Infinity;
+    for (const c of this.corpses) {
+      if (!c.loot?.items?.length || (c.realm || 'over') !== here || !c.obj.visible) continue;
+      const hits = this.ray.intersectObject(c.obj, true);
+      if (hits.length) {
+        if (hits[0].distance < bestScore) {
+          bestScore = hits[0].distance;
+          best = c;
+        }
+        continue;
+      }
+      if (Math.abs(d.y) < 1e-4) continue;
+      const t = (c.y + 0.4 - o.y) / d.y;
+      if (!(t > 0)) continue;
+      const gap = Math.hypot(o.x + d.x * t - c.x, o.z + d.z * t - c.z);
+      if (gap < 1.6 && 1e6 + gap < bestScore) {
+        bestScore = 1e6 + gap;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  rightClickBody(x, y) {
+    const c = this.pickBody(x, y);
+    if (!c) return false;
+    this.openBody(c);
+    return true;
+  }
+
+  openBody(c) {
+    const P = this.player?.pos;
+    if (!c?.loot?.items?.length || !P) return;
+    if (Math.hypot(P.x - c.x, P.z - c.z) > BODY_RANGE) {
+      this.hud.toast('Move closer to loot the body.', 1600);
+      return;
+    }
+    showLootWindow(c, {
+      onTake: (index) => this.takeFromBody(c, index),
+      onTakeAll: () => this.takeFromBody(c, 'all'),
+      onClose: () => hideLootWindow(),
+    });
+    this.audio.select();
+  }
+
+  /** Takes one item (by its index on the body) or everything. On World 1 the server decides: a solo hunter gets it, a party rolls. */
+  takeFromBody(c, which) {
+    if (!c?.loot) return;
+    if (c.loot.server) {
+      this.mmo?.lootCorpse?.(c.loot.corpseId, which);
+      return;
+    }
+    const items = c.loot.items;
+    if (which === 'all') {
+      for (let k = 0; k < items.length;) {
+        if (this.claimBodyItem(items[k])) items.splice(k, 1);
+        else k++;
+      }
+    } else {
+      const k = items.findIndex((it) => it.i === which);
+      if (k >= 0 && this.claimBodyItem(items[k])) items.splice(k, 1);
+    }
+    this.itemsChanged();
+    if (!items.length) this.removeCorpse(c);
+    else refreshLootWindow(c);
+  }
+
+  /** Moves one body item into the bag. Returns true when it is gone from the body (taken or not needed). */
+  claimBodyItem(item) {
+    const pr = this.progress;
+    if (item.kind === 'gold') {
+      this.addGold(item.amount);
+      this.audio.coin();
+      return true;
+    }
+    if (item.kind === 'gear') {
+      const name = gearById(item.id)?.name || item.id;
+      if (pr.crafted(item.id)) {
+        this.hud.toast(`You already carry ${name}`, 2200);
+        return true;
+      }
+      if (!pr.grantFound(item.id)) {
+        this.hud.toast(INVENTORY_FULL, 1800);
+        return false;
+      }
+      this.applyGear();
+      noteLoot('gear', item.id, 1);
+      this.audio.quest();
+      return true;
+    }
+    const added = item.kind === 'good' ? pr.addGood(item.id, item.amount) : pr.addPart(item.id, item.amount);
+    if (added > 0) {
+      noteLoot(item.kind, item.id, added);
+      item.amount -= added;
+      this.audio.coin();
+    }
+    if (item.amount > 0) {
+      this.hud.toast(INVENTORY_FULL, 1800);
+      return false;
+    }
+    return true;
+  }
+
+  /** World 1: the server announced loot for a monster that has not died on this screen yet. */
+  onServerCorpse(f) {
+    if (!f?.corpse_id || !f.monster_id) return;
+    const loot = {
+      server: true, corpseId: f.corpse_id, party: !!f.party, expiresAt: Number(f.expires_at) || 0,
+      items: (f.items || []).map(({ i, kind, id, amount }) => ({ i, kind, id, amount })),
+    };
+    for (const [k, v] of this.serverCorpses) if (v.expiresAt && v.expiresAt < Date.now()) this.serverCorpses.delete(k);
+    const dying = this.monsters.find((m) => m.serverId === f.monster_id && m.dead);
+    if (dying) dying.loot = loot;
+    else this.serverCorpses.set(f.monster_id, loot);
+  }
+
+  attachServerCorpse(m) {
+    const loot = this.serverCorpses.get(m.serverId);
+    if (!loot) return;
+    this.serverCorpses.delete(m.serverId);
+    m.loot = loot.items.length ? loot : null;
+  }
+
+  onServerCorpseUpdate(f) {
+    const c = this.corpses.find((x) => x.loot?.corpseId === f.corpse_id);
+    const items = (f.items || []).map(({ i, kind, id, amount }) => ({ i, kind, id, amount }));
+    if (c) {
+      c.loot.items = items;
+      refreshLootWindow(c);
+    }
+    for (const v of this.serverCorpses.values()) if (v.corpseId === f.corpse_id) v.items = items;
+  }
+
+  onServerCorpseGone(corpseId) {
+    const c = this.corpses.find((x) => x.loot?.corpseId === corpseId);
+    if (c) this.removeCorpse(c);
+    for (const [k, v] of this.serverCorpses) if (v.corpseId === corpseId) this.serverCorpses.delete(k);
+    for (const m of this.monsters) if (m.loot?.corpseId === corpseId) m.loot = null;
   }
 
   completeQuest() {
@@ -3059,6 +3287,7 @@ class Game {
           const itemId = k.item || DEBUG_LOOT_ID;
           const added = this.progress?.addGood?.(itemId, 1, false) || 0;
           if (added > 0 && this.progress?.data) markDebugGranted(this.progress.data, { items: [itemId] });
+          if (added > 0) noteLoot('good', itemId, 1);
           this.audio.coin();
           const itemName = k.label || 'Loot bag';
           this.hud.toast(itemName, 2200);
@@ -3069,6 +3298,7 @@ class Game {
           let label = MATERIALS[k.id]?.name || GOODS[k.id]?.name || k.id;
           if (k.k === 'good') added = this.progress.addGood(k.id, k.n);
           else if (k.k === 'part') added = this.progress.addPart(k.id, k.n);
+          if (added > 0) noteLoot(k.k === 'part' ? 'material' : 'good', k.id, added);
           else if (k.k === 'held') {
             const it = this.baseItems.find((i) => i.id === k.id);
             if (!it || it.count == null) k.done = true;
@@ -3114,6 +3344,7 @@ class Game {
           } else {
             k.done = true;
             this.audio.quest();
+            noteLoot('gear', k.gearId, 1);
             this.hud.toast(`Found: ${gg.name}`, 2800);
             this.hud.floatText(...this.screenOf(P.x, P.y + 2, P.z), gg.name, 'gold');
             this.applyGear();
@@ -3333,7 +3564,7 @@ class Game {
   enterPvpArenaFromServer(info) {
     const w = this.world, arena = w?.colosseum, pose = info?.pose;
     if (!w || !arena || !pose || !this.player || w.realm === 'rift') return false;
-    if (w.cave) w.cave.group.visible = false;
+    w.hideDens();
     if (w.rift) w.rift.group.visible = false;
     w.group.visible = false;
     arena.group.visible = true;
@@ -3364,7 +3595,8 @@ class Game {
     const realm = zone === 'cave' ? 'cave' : zone === 'rift' ? 'rift' : 'over';
     w.realm = realm;
     w.group.visible = realm === 'over';
-    if (w.cave) w.cave.group.visible = realm === 'cave';
+    w.hideDens();
+    if (realm === 'cave') w.showDen(w.denAt(Number(pose?.x), Number(pose?.z)) || w.den);
     if (w.rift) w.rift.group.visible = realm === 'rift';
     if (pose) {
       this.player.pos.set(Number(pose.x) || 72, Number(pose.y) || 3, Number(pose.z) || 72.5);
@@ -3380,7 +3612,7 @@ class Game {
     this.sky.indoors = realm !== 'over';
     this.snapCamera();
     this.zone = zone;
-    this.hud.setArea(zone === 'cave' ? 'Darksycle Den' : zone === 'rift' ? 'Waygate Rift' : zone);
+    this.hud.setArea(zone === 'cave' ? w.den.name : zone === 'rift' ? 'Waygate Rift' : zone);
     this.refreshHud?.();
     return true;
   }
@@ -3435,6 +3667,7 @@ class Game {
       if (this.progress.grantFound(String(reward.id))) {
         this.applyGear();
         this.itemsChanged();
+        noteLoot('gear', String(reward.id), 1);
         this.hud.toast(`Found ${String(reward.id)}!`, 2200);
       } else if (!this.progress.crafted(String(reward.id))) this.hud.toast(INVENTORY_FULL, 1800);
       return;
@@ -3443,6 +3676,7 @@ class Game {
     if (reward.kind === 'good') added = this.progress.addGood(String(reward.id), amount);
     else if (reward.kind === 'material') added = this.progress.addPart(String(reward.id), amount);
     if (added > 0) this.itemsChanged();
+    if (added > 0) noteLoot(reward.kind === 'material' ? 'material' : 'good', String(reward.id), added);
     if (added < amount) this.hud.toast(INVENTORY_FULL, 1800);
   }
 
@@ -3690,6 +3924,13 @@ class Game {
       }
     }
     if (!this.talkNpc && this.gather.interact()) return;
+    if (!this.talkNpc && !npcNear) {
+      const body = this.nearestBody(BODY_RANGE);
+      if (body) {
+        this.openBody(body);
+        return;
+      }
+    }
     const crate = this.world.storage;
     const sd = crate ? Math.hypot(p.x - crate.x, p.z - crate.z) : 99;
     const closerThanShops = () => {
@@ -3858,6 +4099,7 @@ class Game {
 
   buyPotion(id) {
     const offer = POTION_SHOP[id];
+    if (offer?.good) return this.buyPotionGood(id, offer);
     const it = this.baseItems.find((i) => i.id === id);
     if (!offer || !it) return false;
     if (it.count >= offer.max) {
@@ -3970,6 +4212,46 @@ class Game {
 
   cookFish(id) {
     return this.gather.cook(id);
+  }
+
+  /** Buries bones from the bag. Each one trains Spirit (GOODS.bones.bury XP). Returns how many were buried. */
+  buryBones(count = 1) {
+    const bones = GOODS.bones;
+    const n = Math.min(Math.max(1, Math.floor(count)), this.progress?.good('bones') || 0);
+    if (!bones || n < 1 || !this.player || this.player.dead) return 0;
+    if (!this.progress.takeGood('bones', n)) return 0;
+    const P = this.player.pos;
+    this.fx.burst(P.x, P.y + 0.15, P.z, [0x7a5a3a, 0x9a7a4a, 0xeae0c8], 10, 1.6, 0.07, 0.5);
+    this.audio.pop?.();
+    this.gather.train('spirit', n * bones.bury, true);
+    this.itemsChanged();
+    this.hud.toast(n > 1 ? `You bury ${n} bones.` : 'You bury the bones.', 1400);
+    return n;
+  }
+
+  /** A larger health potion goes into the bag (assign it to a hotbar slot from there). */
+  buyPotionGood(id, offer) {
+    const g = GOODS[id];
+    if (!g) return false;
+    if (this.progress.good(id) >= offer.max) {
+      this.hud.toast('You carry as many of those as you can', 1400);
+      return false;
+    }
+    if (this.gold < offer.price) {
+      this.hud.toast('Not enough gold', 1400);
+      return false;
+    }
+    if (this.progress.addGood(id, 1) < 1) {
+      this.hud.toast(INVENTORY_FULL, 1800);
+      return false;
+    }
+    this.addGold(-offer.price);
+    this.itemsChanged();
+    this.audio.coin();
+    this.hud.toast(`Bought ${g.name}`, 1200);
+    const a = this.world.alchemy;
+    if (a) this.fx.burst(a.x, a.y + 0.7, a.z, [0xff6a8a, 0xffd27a, 0xffffff], 10, 2, 0.07, 0.6, -1, 1);
+    return true;
   }
 
   eatGood(id) {
@@ -4348,6 +4630,7 @@ class Game {
     }
     if (inp.take('escape')) {
       if (hud.panelOpen) hud.closePanel();
+      else if (lootWindowTarget()) hideLootWindow();
       else if (this.talkNpc) {
         hud.hideDialog();
         this.talkNpc = null;
@@ -4507,7 +4790,7 @@ class Game {
     if (this.world.realm === 'cave') {
       if (this.zone !== 'cave') {
         this.zone = 'cave';
-        this.hud.setArea('Darksycle Den');
+        this.hud.setArea(this.world.den.name);
       }
       this.forestAmt += (0 - this.forestAmt) * Math.min(1, dt * 1.5);
       this.chill += (0 - this.chill) * Math.min(1, dt * 2);
@@ -4670,6 +4953,8 @@ class Game {
     if (!this.campParked) this.player.update(dt);
     updateCaveTravel(this, dt);
     tendCaveDragon(this, dt);
+    if (this.world.realm === 'cave') this.world.den.update?.(dt);
+    updateCeilingSpikes(this, dt);
     updateRift(this, dt);
     if (this.player) updateSkillWorld(this, dt);
     this.net.update(dt);
@@ -4697,10 +4982,16 @@ class Game {
         }
       }
       if (this.monsters.some((m) => m.remove)) {
-        for (const m of this.monsters) if (m.remove) m.dispose();
+        for (const m of this.monsters) {
+          if (!m.remove) continue;
+          // A body with loot stays where it fell until it is looted; any other body is cleared.
+          if (m.leaveBody && m.loot?.items?.length) this.addCorpse(m);
+          else m.dispose();
+        }
         this.monsters = this.monsters.filter((m) => !m.remove);
       }
     }
+    this.updateCorpses(dt);
     if (this.started) {
       this.checkDiscoveries(dt);
       this.journalT -= dt;
@@ -4759,7 +5050,7 @@ class Game {
       this.ashfall.update(dt, t, this.camera.position, this.world.realm === 'cave' || this.world.realm === 'rift' ? 0 : this.ember);
     }
     const camp = this.charSelect?.active ? this.charSelect.stage : null;
-    const lights = camp ? camp.lightSpots : this.world.realm === 'cave' ? this.world.cave.lights : this.world.realm === 'rift' ? this.world.rift.lights : this.world.lightSpots;
+    const lights = camp ? camp.lightSpots : this.world.realm === 'cave' ? this.world.den.lights : this.world.realm === 'rift' ? this.world.rift.lights : this.world.lightSpots;
     if (camp) this.sky.assignTorchLights(lights, camp.origin.x, camp.origin.z);
     else this.sky.assignTorchLights(lights, P.pos.x, P.pos.z);
     const night = this.sky.night;
@@ -4801,7 +5092,7 @@ class Game {
     this.updatePortals();
     updateGatherSites(this.world, dt, t, this);
     this.gather.update(dt);
-    const near = this.ambient.npcs.some((n) => n.near) || this.waygateNear || this.portalNear || this.forgeNear || this.smithyNear || this.alchemyNear || this.marketNear || this.storageNear || this.colosseumNear || !!this.gather.near || this.gather.active;
+    const near = this.ambient.npcs.some((n) => n.near) || this.waygateNear || this.portalNear || this.forgeNear || this.smithyNear || this.alchemyNear || this.marketNear || this.storageNear || this.colosseumNear || !!this.gather.near || this.gather.active || !!this.nearestBody(BODY_RANGE);
     this.hud.setTalkVisible(near && this.input.touch);
     this.hud.layoutInteractPlates();
     this.hud.drawMinimap(this.world, P.pos.x, P.pos.z, P.yaw, this.monsters.filter((m) => !m.dead), this.ambient.npcs, t, this.remotes.values(), this.social);

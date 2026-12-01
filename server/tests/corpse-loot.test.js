@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { World } from '../world.js';
+
+function makeWorld() {
+  let now = 1_000_000;
+  const frames = [];
+  const grants = [];
+  const grantIds = new Set();
+  const ws = { readyState: 1, send: (raw) => frames.push(JSON.parse(raw)) };
+  const session = {
+    id: 'hunter-1', userId: 'user-1', name: 'Hunter', guest: false, limiter: { allowCombat: () => true, allowMove: () => true },
+    x: 60, y: 3, z: 40.5, yaw: 0, zone: 'Oakhollow', hp: 20, weapon: 'blade', riftClearAt: 0, ws, gone: false,
+  };
+  const social = { features: [], parties: { partyOf: () => null, parties: new Map() }, onZone() {}, onPose() {}, onLeave() {}, onHp() {} };
+  const world = new World({
+    env: {}, now: () => now, social,
+    persist: {
+      loadCharacter: async () => ({ state: { gold: 0, xp: {}, goods: {}, materials: {}, crafted: {}, riftClearAt: 0 } }),
+      grantOnce: async (reward) => {
+        if (grantIds.has(reward.rewardId)) return { granted: false };
+        grantIds.add(reward.rewardId);
+        grants.push(reward);
+        return { granted: true };
+      },
+    },
+  });
+  world.players.set(session.id, session);
+  return { world, session, frames, grants, advance(ms) { now += ms; } };
+}
+
+async function slaySlime(f) {
+  const slime = f.world.monsters.find((m) => m.id === 'field_slime_0');
+  slime.x = 60; slime.z = 40;
+  for (let i = 0; i < 60 && !slime.dead; i++) {
+    f.advance(1000);
+    await f.world.combatLoot.attack(f.session, slime.id, 0, i + 1).catch(() => {});
+  }
+  assert.ok(slime.dead, 'the slime died');
+  return slime;
+}
+
+test('a real server kill leaves a body with bones, and the loot_corpse handler pays them', async () => {
+  const f = makeWorld();
+  const slime = await slaySlime(f);
+  const body = f.frames.find((fr) => fr.type === 'corpse');
+  assert.ok(body, 'the hunter is told about the body');
+  assert.equal(body.monster_id, slime.id);
+  assert.ok(body.items.some((i) => i.id === 'bones' && i.kind === 'good'), 'every monster leaves bones');
+  assert.equal(f.grants.some((g) => g.id === 'bones'), false, 'nothing is paid until the body is looted');
+  await f.world.lootCorpse(f.session, { corpse_id: body.corpse_id, index: 'all', request_id: 'r1' });
+  assert.ok(f.grants.some((g) => g.kind === 'good' && g.id === 'bones' && g.userId === 'user-1'));
+  assert.ok(f.frames.some((fr) => fr.type === 'loot_corpse_result' && fr.ok === true && fr.request_id === 'r1'));
+  assert.ok(f.frames.some((fr) => fr.type === 'corpse_gone' && fr.corpse_id === body.corpse_id));
+});
+
+test('the loot_corpse handler refuses guests and malformed requests, and is routed', async () => {
+  const f = makeWorld();
+  await assert.rejects(() => f.world.lootCorpse({ ...f.session, guest: true }, { corpse_id: 'x', index: 0 }), /Sign in/);
+  await assert.rejects(() => f.world.lootCorpse(f.session, { corpse_id: 7, index: 0 }), /Invalid body/);
+  await assert.rejects(() => f.world.lootCorpse(f.session, { corpse_id: 'x', index: 'abc' }), /Invalid loot item/);
+  await assert.rejects(() => f.world.lootCorpse(f.session, { corpse_id: 'nope', index: 0 }), /nothing left/);
+  assert.match(readFileSync(new URL('../world.js', import.meta.url), 'utf8'), /msg\.type === 'loot_corpse'\) this\.lootCorpse\(session, msg\)/);
+});

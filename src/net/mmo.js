@@ -659,6 +659,19 @@ export class MmoClient {
       }
       return;
     }
+    if (msg.type === 'corpse') {
+      this.game?.onServerCorpse?.(msg);
+      return;
+    }
+    if (msg.type === 'corpse_update') {
+      this.game?.onServerCorpseUpdate?.(msg);
+      return;
+    }
+    if (msg.type === 'corpse_gone') {
+      this.game?.onServerCorpseGone?.(msg.corpse_id);
+      return;
+    }
+    if (msg.type === 'loot_corpse_result') return;
     if (msg.type === 'loot_roll') {
       this.showLootRoll(msg);
       return;
@@ -896,6 +909,8 @@ export class MmoClient {
         .sort((a, b) => a.distance - b.distance)[0]?.monster;
       if (!local || Math.hypot(entry.x - local.x, entry.z - local.z) > 18) {
         if (realm !== (this.game.world?.realm || 'over')) continue;
+        // Both dens are the 'cave' realm: only the one the hunter is in is on screen.
+        if (realm === 'cave' && !this.game.world?.den?.contains?.(entry.x, entry.z)) continue;
         local = this.game.spawner?.spawn?.(entry.type, entry.x, entry.z, false);
         if (!local) continue;
         local.realm = realm;
@@ -1045,6 +1060,13 @@ export class MmoClient {
   }
 
   sendCombatPose() { this.view?.emitMove?.(); }
+
+  /** Asks the server to give this hunter one item (by index) or everything from a slain monster's body. */
+  lootCorpse(corpseId, which) {
+    if (!this.ws || this.ws.readyState !== 1 || !corpseId) return false;
+    this.ws.send(encode('loot_corpse', { corpse_id: String(corpseId), index: which === 'all' ? 'all' : Number(which) }));
+    return true;
+  }
 
   chooseLoot(rollId, choice) {
     if (!this.ws || this.ws.readyState !== 1 || !rollId || !['need', 'greed', 'pass'].includes(choice)) return false;
