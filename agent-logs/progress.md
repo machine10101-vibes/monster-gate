@@ -489,3 +489,14 @@
 - Tests: new `tests/world1-mining.test.js` (3); 2 fail with the fix reverted.
 - Checks: build pass; npm test 701 pass / 0 fail; persistence 41 pass; server smoke pass. Browser (local World 1): mined copper at 24 s (ore 0 → 1, 17.5 Mining XP), rock stayed depleted with no flicker, server respawned it 11 s later and it grew back at 34 s. World 1 monster attacks unchanged (9 hits, windup/attack/recover).
 - Release: committed on the working branch; not merged or published.
+
+### 2026-12-01 — World 1: signed-in hunter sent to the sign-in window when hitting a monster
+- Report: signed in and in World 1; hitting a monster opened a window asking to sign in.
+- Findings:
+  - Any `auth` error frame makes the client hold the connection and show the sign-in window (`holdForAuth`), including an action refused mid-game.
+  - The World 1 socket never refreshed the Supabase access token (about one hour). Any reconnect (Render free plan sleeps/wakes the server: restarts at 05:03 and 05:44 UTC today, no `server_failed` events; or a network drop) sent the expired token, the server answered `auth`, and the hunter was asked to sign in.
+  - Render: the live World 1 server is still on 61908c3 (PR #374); the merge of PR #376 (14661ad) did not deploy automatically (no deploy or commit_ignored event for it).
+- Fix (client, `src/net/mmo.js`): the token is refreshed (when within a minute of expiry) before every connect and reconnect, and handed to the socket (`freshenToken`, `refreshAccountSession`); an `auth` refusal after joining reconnects quietly on a fresh socket; a refused sign-in is refreshed and retried once when a refresh is possible, and only then shows the sign-in window.
+- Tests: new `tests/world1-auth.test.js` (4).
+- Checks: build pass; npm test 705 pass / 0 fail; persistence 41 pass; server smoke pass. Local World 1 browser: signed-in join, monsters attack (9 hits), hit parity exact, stun reaches the server, mining depletes and respawns with the ore granted.
+- Release: committed on the working branch with the mining fix (3decf54); not merged or published.
