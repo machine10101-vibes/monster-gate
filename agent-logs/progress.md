@@ -510,3 +510,4 @@
 - Tests: `tests/combat-stats.test.js` pin updated (one training helper, called only in the landed paths; World 1 local kill pays nothing).
 - Checks: build pass; npm test 705 pass / 0 fail; persistence 41 pass; smoke pass. Local World 1 browser: a chicken took 12 → 0 and died; 12 landed strikes gave 2.7 XP each, the miss 0; gold +0. Regression: monsters attack (9 hits), hit parity exact (10/11/8 and every damage-over-time tick), stun reaches the server.
 - Release: committed on the working branch; not merged or published.
+- Mining regression on this build (local World 1 browser): rock full → depleted when mined (ore 0 → 1, 17.5 Mining XP) → server respawn 11 s later shows it full again; no flicker.
