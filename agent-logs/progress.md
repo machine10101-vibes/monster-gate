@@ -500,3 +500,4 @@
 - Tests: new `tests/world1-auth.test.js` (4).
 - Checks: build pass; npm test 705 pass / 0 fail; persistence 41 pass; server smoke pass. Local World 1 browser: signed-in join, monsters attack (9 hits), hit parity exact, stun reaches the server, mining depletes and respawns with the ore granted.
 - Release: committed on the working branch with the mining fix (3decf54); not merged or published.
+- Render: deploy of 14661ad (PR #376) triggered through the Render connector (the merge had not auto-deployed); deploy dep-dc768bh5efls73fda49g live at 2026-12-01T06:08:12Z; /healthz ok. The live World 1 server now matches the live client (gh-pages 14661ad).
