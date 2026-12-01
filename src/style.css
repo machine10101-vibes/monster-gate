@@ -957,6 +957,10 @@ body.touch #top-right {
 .dmg.heal {
   color: #7dff9a;
 }
+.dmg.miss {
+  color: #c8c8d2;
+  font-style: italic;
+}
 .dmg.mana {
   color: #7ee7ff;
 }

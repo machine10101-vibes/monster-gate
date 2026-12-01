@@ -36,7 +36,7 @@ export function mountStats(body, game, initial = null) {
 
     const top = document.createElement('div');
     top.className = 'st-top';
-    top.innerHTML = `<div><small>Total level</small><b>${pr.totalLevel}</b></div><div><small>Total XP</small><b>${fmt(pr.totalXp)}</b></div><div><small>Monsters slain</small><b>${game.kills}</b></div>`;
+    top.innerHTML = `<div><small>Hunter level</small><b>${pr.hunterLevel}</b></div><div><small>Total level</small><b>${pr.totalLevel}</b></div><div><small>Total XP</small><b>${fmt(pr.totalXp)}</b></div><div><small>Monsters slain</small><b>${game.kills}</b></div>`;
     main.appendChild(top);
 
     const grid = document.createElement('div');

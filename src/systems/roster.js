@@ -1,7 +1,6 @@
 import { Progress, saveKey } from './progress.js';
 import { CLASSES } from '../data/skills.js';
 import { CLASS_STARTER_ARMOR, CLASS_STARTER_WEAPON } from '../data/catalog.js';
-import { SKILL_ORDER } from '../data/gathering.js';
 import { dropKey, readJson as readStored, writeJson } from './saveio.js';
 
 export const MAX_CHARACTERS = 8;
@@ -119,7 +118,7 @@ export function summarize(hunt) {
   p.loadRaw(hunt);
   const classId = p.classId;
   const def = CLASSES[classId];
-  const level = Math.max(1, p.totalLevel - SKILL_ORDER.length + 1);
+  const level = p.hunterLevel;
   return {
     level,
     classId,

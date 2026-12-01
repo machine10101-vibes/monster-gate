@@ -438,3 +438,15 @@
 - Fix 2 (damage numbers): `body.selecting` (character camp) hides `#damage-layer` and `#nameplates`; only `charSelect.close()` removes it, and the title Start button path reaches `start()` without it. `start()` now clears `selecting` unless the camp is open. Test added. Build pass; client tests 571 pass / 0 fail.
 - Diagnosed without a code change (see failures.md): stale cached clients holding server monster control (server fix needs the server test suite), per-family animation fields (now isolated per monster), skills (covered by Fix 1), maps (covered by Fix 1).
 - Release: two local commits (b3f28c8, 383cea3) plus logs; not pushed, not merged, not published (goal forbids network calls).
+
+### 2026-12-01 — Hunter level, Attack and Defense stats; tougher monsters with levels
+- Request: overall hunter level +1 for every 10 levels of the main stats; new Attack (hit %) and Defense (damage taken) stats; monsters harder to kill (more health, armor), every monster with a level.
+- Change: shared `src/data/combatStats.js` (client and World 1 server):
+  - Hunter level = 1 + floor((sum of Strength, Agility, Stamina, Attack, Defense levels − 5) / 10); shown on the character list and the stats panel; banner when it rises.
+  - Attack: weapon (melee/ranged) hits roll 78% at level 1 → 97%, −0.2% per level a monster is above the hunter's Attack, never below 45%; a miss shows "Miss" and deals nothing (skills, spells and damage over time always land). Trained by landed weapon hits; a missed swing trains no Strength.
+  - Defense: −0.4% damage taken per level, at most 40%, never below 1; trained by hits taken (a little on blocks). Applied in Player.hurt and on the World 1 server (`monster_hit`), which reads Defense XP from the save and the roster.
+  - Monsters: level from the catalog on every monster and its name plate; health ×1.5; armor 3% + 0.4%/level (max 45%) on every hit but damage over time, in solo and on World 1 (the client applies it before sending); World 1 server monsters use the same health.
+  - Attack and Defense join the skill list (`SKILL_ORDER`), so they save locally and in World 1 saves; new icons.
+- Tests: new `tests/combat-stats.test.js` (8); World 1 hit pin updated for armor.
+- Checks: build pass; npm test 665 pass / 0 fail (client 579); server tests 86 pass; persistence 41 pass; server smoke pass. Browser (solo): slime level 1, 27 HP, 3.4% armor; 40 swings → 29 hits, 11 misses with "Miss"; spells always land; a 10-damage hit takes 10 at Defense 1 and 8 at Defense 48; Attack/Defense XP gained; stats panel shows Hunter level, Attack and Defense. Core loop (walk, attack, roll) passes at five spots; 0 page errors.
+- Release: committed on the working branch; not merged or published.

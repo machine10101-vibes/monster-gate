@@ -106,6 +106,7 @@ import { installMockWallet } from './wallet/mock.js';
 import { clearCloudToken, flushCloud, schedulePush, syncHunt } from './wallet/cloud.js';
 import { clamp, lerp } from './engine/voxel.js';
 import { shakeFalloff } from './engine/shakeFalloff.js';
+import { armoredDamage, hitChance } from './data/combatStats.js';
 import { exitGameFullscreen, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
 import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
@@ -3193,22 +3194,31 @@ class Game {
    * client worked out (exactly as in solo play) is sent to the server, which bounds and applies it.
    */
   strikeMonster(m, dmg, dx, dz, knock, crit = false, kind = 'melee') {
-    if (!m || m.dead) return;
+    if (!m || m.dead) return false;
+    // Attack decides whether a weapon hit lands; skills, spells and damage over time always land.
+    const weapon = kind === 'melee' || kind === 'ranged';
+    if (weapon && Math.random() >= hitChance(this.progress?.level?.('attack') || 1, m.level || 1)) {
+      this.hud.floatText(...this.screenOf(m.x, m.y + 1.4 + (m.hover || 0), m.z), 'Miss', 'miss');
+      return false;
+    }
+    if (weapon) this.gather?.train?.('attack', 2 + (Number(dmg) || 0) * 0.6);
     if (this.net?.role === 'guest') {
       this.net.relayHit(m, dmg, dx, dz, knock, crit);
-      return;
+      return true;
     }
     const serverCombat = this.mmo?.ws?.readyState === 1 && this.mmo.you?.guest === false;
     if (!serverCombat) {
       m.takeHit(dmg, dx, dz, knock, crit);
-      return;
+      return true;
     }
-    // A mark amplifies every hit but a damage-over-time tick, as Monster.takeHit does in solo.
+    // A mark amplifies every hit but a damage-over-time tick, and armor softens it, as
+    // Monster.takeHit does in solo play.
     const marked = kind !== 'dot' && m.markT > 0 ? 1 + (m.markAmp || 0.4) : 1;
-    const hit = { damage: Math.max(1, Math.round((Number(dmg) || 1) * marked)), kind, crit: !!crit };
+    const raw = Math.max(1, Math.round((Number(dmg) || 1) * marked));
+    const hit = { damage: kind === 'dot' ? raw : armoredDamage(raw, m.level || 1), kind, crit: !!crit };
     if (m.serverAuthoritative && m.serverId) {
       this.mmo.attackMonster(m.serverId, this.player?.combo || 0, hit);
-      return;
+      return true;
     }
     const serverMob = (this.mmo.entities?.monsters || [])
       .filter((candidate) => candidate.zone === (m.realm || 'over') && candidate.type === m.type && candidate.alive !== false && candidate.hp > 0)
@@ -3219,6 +3229,7 @@ class Game {
       m.serverAuthoritative = true;
       this.mmo.attackMonster(serverMob.candidate.id, this.player?.combo || 0, hit);
     }
+    return true;
   }
 
   enterPvpArenaFromServer(info) {

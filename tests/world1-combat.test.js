@@ -10,7 +10,8 @@ const playerSrc = readFileSync(new URL('../src/entities/player.js', import.meta.
 
 test('World 1 hits carry the damage the client worked out exactly as in solo', () => {
   assert.match(mainSrc, /strikeMonster\(m, dmg, dx, dz, knock, crit = false, kind = 'melee'\)/);
-  assert.match(mainSrc, /const hit = \{ damage: Math\.max\(1, Math\.round\(\(Number\(dmg\) \|\| 1\) \* marked\)\), kind, crit: !!crit \};/);
+  assert.match(mainSrc, /const raw = Math\.max\(1, Math\.round\(\(Number\(dmg\) \|\| 1\) \* marked\)\);/);
+  assert.match(mainSrc, /const hit = \{ damage: kind === 'dot' \? raw : armoredDamage\(raw, m\.level \|\| 1\), kind, crit: !!crit \};/, 'armor applies as in solo; damage-over-time ignores it as in solo');
   assert.match(mainSrc, /this\.mmo\.attackMonster\(m\.serverId, this\.player\?\.combo \|\| 0, hit\)/);
   assert.match(mmoSrc, /const extra = hit \? \{ damage: hit\.damage, kind: hit\.kind, crit: hit\.crit === true \} : \{\};/);
 });

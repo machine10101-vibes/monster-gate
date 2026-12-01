@@ -5,6 +5,7 @@ import { aliasGearId, aliasGoodId } from '../data/metals.js';
 import { PORTAL_IDS } from '../data/portals.js';
 import { readJson, savesFrozen } from './saveio.js';
 import { huntSavePayload, stripDebugGrantedInPlace } from '../debug/transient.js';
+import { hunterLevel } from '../data/combatStats.js';
 import {
   BAG_SLOTS,
   bagSlotsFrom,
@@ -541,6 +542,11 @@ export class Progress {
 
   get totalLevel() {
     return SKILL_ORDER.reduce((n, id) => n + this.level(id), 0);
+  }
+
+  /** Overall hunter level: one level for every ten levels across the combat stats. */
+  get hunterLevel() {
+    return hunterLevel((id) => this.level(id));
   }
 
   get totalXp() {

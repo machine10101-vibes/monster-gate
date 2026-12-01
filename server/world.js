@@ -21,6 +21,7 @@ import { DROPS, GEAR_DROPS, MATERIALS, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, ROCKS, TREES, levelForXp } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
+import { defendedDamage } from '../src/data/combatStats.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
@@ -388,6 +389,7 @@ export class World {
       held: gear.held || 'blade',
       weapon: gear.weapon ?? null,
       strengthXp: Number(row?.state?.xp?.strength) || 0,
+      defenseXp: Number(row?.state?.xp?.defense) || 0,
       sheath: pose.sheath ?? null,
       look: gear.look,
       armor: gear.armor || {},
@@ -475,6 +477,9 @@ export class World {
         const selected = roster?.chars?.find((char) => String(char.name).toLowerCase() === String(session.name).toLowerCase());
         if (gearById(selected?.hunt?.weapon)?.type === 'weapon') session.weapon = selected.hunt.weapon;
         session.skillsLearned = learnedSkills(selected?.hunt?.skills);
+        // Defense is trained on the hunter's own client; the saved roster carries the latest level.
+        const defenseXp = Number(selected?.hunt?.xp?.defense);
+        if (Number.isFinite(defenseXp) && defenseXp > (session.defenseXp || 0)) session.defenseXp = defenseXp;
       }
     } catch (err) {
       console.warn('roster appearance', err?.message || err);
@@ -995,7 +1000,8 @@ export class World {
         monster.recoverAt = t + 350;
         if (target && distance <= 3.2) {
           const oldHp = target.hp;
-          target.hp = Math.max(0, oldHp - Math.max(1, monster.dmg || 2));
+          // The hunter's Defense cuts the blow, as Player.hurt does in solo play.
+          target.hp = Math.max(0, oldHp - defendedDamage(Math.max(1, monster.dmg || 2), levelForXp(target.defenseXp || 0)));
           target.lastMonsterHitAt = t;
           this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: oldHp - target.hp, hp: target.hp });
           this.dirty.add(target.id);

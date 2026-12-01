@@ -52,11 +52,17 @@ export class Gathering {
   train(id, xp, now = false) {
     const game = this.game;
     if (!game.progress || !(xp > 0)) return;
+    const hunterBefore = game.progress.hunterLevel;
     const up = game.progress.addXp(id, xp);
+    const hunterAfter = game.progress.hunterLevel;
     const d = this.drops[id] || (this.drops[id] = { xp: 0, t: 0 });
     d.xp += xp;
     if (now) d.t = 9;
     if (up) this.levelUp(id, up);
+    if (hunterAfter > hunterBefore) {
+      game.hud.banner('Hunter level', `Level ${hunterAfter}`, 3000);
+      game.hud.toast(`Your hunter is now level ${hunterAfter}.`, 3200);
+    }
     if (game.hud.panelId === 'stats') game.onStatsChange?.();
   }
 

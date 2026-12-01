@@ -953,6 +953,28 @@ ART.stamina = draw((p, line) => {
   line(9, 1, 11, 1, 'h');
 });
 
+ART.attack = draw((p, line) => {
+  // A target: two rings and a bullseye.
+  for (let a = 0; a < 32; a++) {
+    const t = (a / 32) * Math.PI * 2;
+    p(Math.round(7.5 + Math.cos(t) * 6), Math.round(7.5 + Math.sin(t) * 6), 'r');
+    p(Math.round(7.5 + Math.cos(t) * 3.5), Math.round(7.5 + Math.sin(t) * 3.5), 'w');
+  }
+  for (let y = 6; y <= 9; y++) for (let x = 6; x <= 9; x++) p(x, y, 'R');
+  line(7, 0, 7, 3, 'h');
+  line(7, 12, 7, 15, 'h');
+});
+
+ART.defense = draw((p, line) => {
+  // A heater shield.
+  for (let y = 2; y <= 13; y++) {
+    const half = y < 9 ? 5 : 5 - (y - 8);
+    for (let x = 8 - half; x <= 7 + half; x++) p(x, y, x === 8 - half || x === 7 + half ? 'B' : y === 2 ? 'h' : 'e');
+  }
+  line(7, 3, 7, 11, 'h');
+  line(4, 6, 11, 6, 'h');
+});
+
 ART.smithing = draw((p, line) => {
   for (let y = 10; y <= 14; y++) for (let x = 2; x <= 13; x++) p(x, y, y === 10 ? 's' : 'S');
   line(6, 4, 6, 10, 's');
