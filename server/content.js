@@ -154,7 +154,7 @@ export function persistStateFromSession(session) {
       yaw: session.yaw,
       hp: session.hp,
       realm,
-      poseAt: Number(session.poseAt) || Date.now(),
+      poseAt: Number(session.poseAt) || 0, // unknown pose time: save as before, never look fresh
     },
   };
 }
