@@ -285,6 +285,24 @@ function oreChunk(kind) {
   return [M, 0.06, 8, 0, 8];
 }
 
+/** A glass bottle of brew; the colour and height tell the health potions apart. */
+function potionBottle(brew, rise) {
+  const M = new VoxelModel(12, 16, 12);
+  const body = 5 + rise;
+  for (let y = 0; y < body; y++) {
+    for (let z = 0; z < 12; z++) {
+      for (let x = 0; x < 12; x++) {
+        const d = Math.hypot(x + 0.5 - 6, z + 0.5 - 6);
+        if (d > 3.6 - (y === 0 || y === body - 1 ? 0.8 : 0)) continue;
+        M.set(x, y, z, y > body - 3 ? J(0xe8f2f8, x, y, z, 91, 0.03) : J(brew, x, y, z, 92, 0.06), y <= body - 3);
+      }
+    }
+  }
+  for (let y = body; y < body + 3; y++) for (let z = 5; z < 7; z++) for (let x = 5; x < 7; x++) M.set(x, y, z, 0xdde8f0);
+  for (let z = 5; z < 7; z++) for (let x = 5; x < 7; x++) M.set(x, body + 3, z, 0x8a5a30);
+  return [M, 0.07, 6, 0, 6];
+}
+
 /** Two crossed bones: what every monster leaves behind. */
 function bonesModel() {
   const M = new VoxelModel(20, 8, 16);
@@ -802,6 +820,9 @@ const GOODS_MODELS = {
   ...Object.fromEntries(METALS.filter((m) => m.ore).map((m) => [m.oreId, () => oreChunk(m.id)])),
   coal: () => oreChunk('coal'),
   bones: bonesModel,
+  potion_medium: () => potionBottle(0xff8a2a, 1),
+  potion_large: () => potionBottle(0xd45cff, 2),
+  potion_great: () => potionBottle(0xffd23f, 3),
   shrimp: shrimpModel,
   trout: troutModel,
   pikeminnow: pikeMinnowModel,

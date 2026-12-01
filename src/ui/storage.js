@@ -5,7 +5,7 @@ import { splitStacks, storageVisual } from '../systems/stacks.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 
 const POTIONS = [
-  { id: 'potion', name: 'Healing Potion', held: 'potion' },
+  { id: 'potion', name: 'Small Health Potion', held: 'potion' },
   { id: 'manapotion', name: 'Spirit Philter', held: 'manapotion' },
 ];
 

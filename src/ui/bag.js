@@ -522,8 +522,8 @@ function collect(game) {
         { label: 'Bury all', run: (paint) => { if (game.buryBones(total)) paint(); } },
       ];
     } else if (g.heal) {
-      sub = `Eat to restore ${g.heal} health. You have ${total}.`;
-      action = 'Eat';
+      sub = `${g.drink ? 'Drink' : 'Eat'} to restore ${g.heal} health. You have ${total}.`;
+      action = g.drink ? 'Drink' : 'Eat';
       run = (paint) => { if (game.eatGood(id)) paint(); };
     } else if (g.burnt) {
       sub = `${g.desc} You have ${total}.`;

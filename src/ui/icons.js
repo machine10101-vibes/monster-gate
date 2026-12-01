@@ -1089,6 +1089,16 @@ ART.firemaking = draw((p, line) => {
   p(9, 7, 'O');
 });
 
+/** The larger health potions share the small bottle's shape in their own colours: orange, pink, then gold with a sparkle. */
+function tintRows(rows, map, sparks = []) {
+  const out = rows.map((row) => [...row].map((ch) => map[ch] || ch));
+  for (const [x, y, ch] of sparks) out[y][x] = ch;
+  return out.map((r) => r.join(''));
+}
+ART.potion_medium = tintRows(ART.potion, { r: 'o', R: 'O' });
+ART.potion_large = tintRows(ART.potion, { r: 'q', R: 'p' }, [[3, 6, 'w']]);
+ART.potion_great = tintRows(ART.potion, { r: 'y', R: 'Y', w: 'h' }, [[3, 5, 'w'], [12, 7, 'w'], [11, 4, 'h']]);
+
 export function iconCanvas(name) {
   if (!cache[name]) cache[name] = make(ART[name] || ART.empty);
   return cache[name];

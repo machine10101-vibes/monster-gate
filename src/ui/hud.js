@@ -41,6 +41,10 @@ export { ITEMS };
 export const POTION_SHOP = {
   potion: { price: 6, max: 20 },
   manapotion: { price: 8, max: 20 },
+  // The larger health potions are bag goods rather than hotbar items; assign them to a slot from the bag.
+  potion_medium: { price: 18, max: 20, good: true },
+  potion_large: { price: 48, max: 15, good: true },
+  potion_great: { price: 120, max: 10, good: true },
 };
 
 const CITY_NAMES = new Set(['Oakhollow', 'Southford', 'Dawnspire', 'Hellspire', 'Gilantre']);
@@ -1094,7 +1098,14 @@ export class HUD {
         gold.className = 'alc-gold';
         gold.textContent = `Your gold: ${game.gold}`;
         body.appendChild(gold);
-        for (const it of game.items) {
+        // The hotbar potions first, then the larger health potions that live in the bag.
+        const hot = game.items.filter((it) => POTION_SHOP[it.id] && !POTION_SHOP[it.id].good);
+        const wares = [
+          ...hot.filter((it) => it.id === 'potion'),
+          ...Object.keys(POTION_SHOP).filter((id) => POTION_SHOP[id].good).map((id) => ({ id, icon: id, name: GOODS[id].name, desc: GOODS[id].desc, count: game.progress.good(id) })),
+          ...hot.filter((it) => it.id !== 'potion'),
+        ];
+        for (const it of wares) {
           const offer = POTION_SHOP[it.id];
           if (!offer) continue;
           const row = document.createElement('div');

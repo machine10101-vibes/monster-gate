@@ -4097,6 +4097,7 @@ class Game {
 
   buyPotion(id) {
     const offer = POTION_SHOP[id];
+    if (offer?.good) return this.buyPotionGood(id, offer);
     const it = this.baseItems.find((i) => i.id === id);
     if (!offer || !it) return false;
     if (it.count >= offer.max) {
@@ -4224,6 +4225,31 @@ class Game {
     this.itemsChanged();
     this.hud.toast(n > 1 ? `You bury ${n} bones.` : 'You bury the bones.', 1400);
     return n;
+  }
+
+  /** A larger health potion goes into the bag (assign it to a hotbar slot from there). */
+  buyPotionGood(id, offer) {
+    const g = GOODS[id];
+    if (!g) return false;
+    if (this.progress.good(id) >= offer.max) {
+      this.hud.toast('You carry as many of those as you can', 1400);
+      return false;
+    }
+    if (this.gold < offer.price) {
+      this.hud.toast('Not enough gold', 1400);
+      return false;
+    }
+    if (this.progress.addGood(id, 1) < 1) {
+      this.hud.toast(INVENTORY_FULL, 1800);
+      return false;
+    }
+    this.addGold(-offer.price);
+    this.itemsChanged();
+    this.audio.coin();
+    this.hud.toast(`Bought ${g.name}`, 1200);
+    const a = this.world.alchemy;
+    if (a) this.fx.burst(a.x, a.y + 0.7, a.z, [0xff6a8a, 0xffd27a, 0xffffff], 10, 2, 0.07, 0.6, -1, 1);
+    return true;
   }
 
   eatGood(id) {

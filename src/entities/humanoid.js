@@ -661,6 +661,10 @@ function cloneHeld(src) {
   return g;
 }
 
+/** Held bottle kinds: the hotbar potions and the larger health potions (named for their goods). */
+export const POTION_HELD = new Set(['potion', 'manapotion', 'potion_medium', 'potion_large', 'potion_great']);
+const POTION_BREW = { manapotion: 0x4ec8ff, potion: 0xff4a6a, potion_medium: 0xff8a2a, potion_large: 0xd45cff, potion_great: 0xffd23f };
+
 export function buildHeld(kind) {
   if (heldCache[kind]) return cloneHeld(heldCache[kind]);
   const mat = toonMaterial({ vertexColors: true });
@@ -681,8 +685,8 @@ export function buildHeld(kind) {
     for (let z = 22; z < 26; z++) for (let x = -2; x <= 1; x++) for (let y = -2; y <= 1; y++) set(x, y, z, 0x3e4046);
     for (let z = 26; z < 31; z++) for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, z, z < 29 ? 0xff7a1a : 0xffcf4a, true);
     set(0, 0, 31, 0xfff1b0, true);
-  } else if (kind === 'potion' || kind === 'manapotion') {
-    const brew = kind === 'manapotion' ? 0x4ec8ff : 0xff4a6a;
+  } else if (POTION_HELD.has(kind)) {
+    const brew = POTION_BREW[kind] || 0xff4a6a;
     for (let z = 4; z < 10; z++) for (let x = -3; x <= 2; x++) for (let y = -3; y <= 2; y++) set(x, y, z, (z >= 8) ? 0xffffff : brew, z < 8);
     for (let z = 10; z < 14; z++) for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, z, 0xdde8f0);
     for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, 14, 0x8a5a30);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildHumanoid, buildHeld, S } from './humanoid.js';
+import { buildHumanoid, buildHeld, POTION_HELD, S } from './humanoid.js';
 import { DUAL_KINDS, TALL_KINDS, HIP_WEAPONS, gripRoll, placeSheath, swingRoll, bendBowString } from './weaponModels.js';
 import { clamp, lerp } from '../engine/voxel.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
@@ -360,7 +360,7 @@ export class Player {
   beginSip(kind) {
     this.sipping = true;
     this.sipFrom = this.heldKind || null;
-    this.showHeld(kind === 'manapotion' ? 'manapotion' : 'potion');
+    this.showHeld(POTION_HELD.has(kind) ? kind : 'potion');
   }
 
   /** The gulp lands. Safe to call twice. */
@@ -392,7 +392,7 @@ export class Player {
     this.sipping = false;
     const back = this.sipFrom;
     this.sipFrom = null;
-    const bottle = this.heldKind === 'potion' || this.heldKind === 'manapotion';
+    const bottle = POTION_HELD.has(this.heldKind);
     if (bottle) {
       if (this.heldKind !== back) this.showHeld(back);
     } else this.syncSheath();
@@ -428,7 +428,11 @@ export class Player {
       return false;
     }
     if (this.state === 'gather') this.game.gather.cancel();
-    this.useFx = { heal: good.heal, mana: 0, eat: true };
+    if (good.drink) {
+      // A potion is drunk from a bottle held in the free hand, like the hotbar potions.
+      this.useFx = { heal: good.heal, mana: 0 };
+      this.beginSip(good.id);
+    } else this.useFx = { heal: good.heal, mana: 0, eat: true };
     this.setState('use', 0.6);
     return true;
   }
