@@ -33,7 +33,7 @@ test('hunter claim overwrites the seat; load/save/check refuse the other device'
   const admin = src('../supabase/functions/admin/index.ts');
   const adminApi = src('../src/admin/api.js');
   const adminMain = src('../src/admin/main.js');
-  const migration = src('../supabase/migrations/20261116053000_account_sessions.sql');
+  const migration = src('../supabase/migrations/20261116045622_account_sessions.sql');
   assert.match(hunter, /account-claim/);
   assert.match(hunter, /account-check/);
   assert.match(hunter, /seatAccount/);

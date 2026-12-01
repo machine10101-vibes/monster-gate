@@ -17,7 +17,7 @@ test('only the guild master can issue and list one-time 10-day pass codes', () =
 
 test('Gate Pass codes are redeemed by the signed-in account and add ten days atomically', () => {
   const membership = src('../supabase/functions/membership/index.ts');
-  const migration = src('../supabase/migrations/20261124133000_membership_free_pass_codes.sql');
+  const migration = src('../supabase/migrations/20261124121746_membership_free_pass_codes.sql');
   assert.match(membership, /async function redeemPassCode/);
   assert.match(membership, /op==="redeem"/);
   assert.match(membership, /redeem_membership_pass_code/);
@@ -57,8 +57,8 @@ test('admin account records include wallet, paid membership and trial pass facts
   const ledger = src('../supabase/functions/_shared/ledger.js');
   const adminView = src('../src/admin/view.js');
   const adminPage = src('../admin.html');
-  const migration = src('../supabase/migrations/20261124150000_admin_account_access_facts.sql');
-  const allAccounts = src('../supabase/migrations/20261124153000_admin_all_auth_accounts.sql');
+  const migration = src('../supabase/migrations/20261124122703_admin_account_access_facts.sql');
+  const allAccounts = src('../supabase/migrations/20261124123014_admin_all_auth_accounts.sql');
   assert.match(ledger, /walletAddress: kind === 'account'/);
   assert.match(ledger, /paidExpiresAt: kind === 'account'/);
   assert.match(ledger, /trialPassExpiresAt: kind === 'account'/);
