@@ -511,3 +511,9 @@
 - Checks: build pass; npm test 705 pass / 0 fail; persistence 41 pass; smoke pass. Local World 1 browser: a chicken took 12 → 0 and died; 12 landed strikes gave 2.7 XP each, the miss 0; gold +0. Regression: monsters attack (9 hits), hit parity exact (10/11/8 and every damage-over-time tick), stun reaches the server.
 - Release: committed on the working branch; not merged or published.
 - Mining regression on this build (local World 1 browser): rock full → depleted when mined (ore 0 → 1, 17.5 Mining XP) → server respawn 11 s later shows it full again; no flicker.
+
+## 2026-12-01 — No monster sounds behind the login screen or from far away
+- Cause: monsters keep simulating behind the title/character screens, and sandworms hunt scorpions/crocodiles by themselves; their roars and smashes went straight to the speakers with no range or hunt check.
+- Fix: `Audio8.quiet` (tone/noise return early) is set around each monster update from `monsterAudible(started, player, x, z)`: silent before the hunt starts and beyond 60 units (`SOUND_RANGE`, src/engine/shakeFalloff.js). Same pattern as the shake falloff. Hunter, UI and hit sounds are untouched.
+- Verification: title sim (30 s game time) 84 audible monster sounds → 0; `npm test` 706/706; `npm run build` ok; `node server/scripts/smoke.mjs` ok; solo core loop (move, attack, roll in 5 villages) 0 errors.
+- World 1 freeze from character select: not reproduced locally; diagnosis logged in failures.md. Not deployed: branch only, waiting on the user to publish.

@@ -15,3 +15,16 @@ export function shakeFalloff(dist) {
   if (dist >= SHAKE_NONE) return 0;
   return 1 - (dist - SHAKE_FULL) / (SHAKE_NONE - SHAKE_FULL);
 }
+
+/**
+ * Monster sounds carry no further than this from the hunter, and none play before the hunt starts.
+ * Sandworms hunt scorpions and crocodiles on their own; their roars and smashes used to play at full
+ * volume anywhere in the world, even behind the login and character screens.
+ */
+export const SOUND_RANGE = 60;
+
+/** True when a monster at (x, z) may be heard. */
+export function monsterAudible(started, hunter, x, z) {
+  if (!started || !hunter?.pos) return false;
+  return Math.hypot(x - hunter.pos.x, z - hunter.pos.z) <= SOUND_RANGE;
+}

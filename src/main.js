@@ -105,7 +105,7 @@ import { UNLINKED_CODE, UNLINKED_HINT } from '../supabase/functions/_shared/link
 import { installMockWallet } from './wallet/mock.js';
 import { clearCloudToken, flushCloud, logoutCloudFinished, resetRefusedSave, SAVE_REFUSED_MSG, SAVE_REGRESSED_MSG, schedulePush, syncHunt } from './wallet/cloud.js';
 import { clamp, lerp } from './engine/voxel.js';
-import { shakeFalloff } from './engine/shakeFalloff.js';
+import { monsterAudible, shakeFalloff } from './engine/shakeFalloff.js';
 import { armoredDamage, hitChance } from './data/combatStats.js';
 import { exitGameFullscreen, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
@@ -4685,6 +4685,7 @@ class Game {
     if (!this.campParked) {
       for (const m of this.monsters) {
         this.shakeFrom = m;
+        this.audio.quiet = !monsterAudible(this.started, this.player, m.x, m.z);
         try {
           m.update(dt);
           if (m.serverAuthoritative) this.mmo?.updateMonster?.(m);
@@ -4692,6 +4693,7 @@ class Game {
           this.reportFault(err);
         } finally {
           this.shakeFrom = null;
+          this.audio.quiet = false;
         }
       }
       if (this.monsters.some((m) => m.remove)) {

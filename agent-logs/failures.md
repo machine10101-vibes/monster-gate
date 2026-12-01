@@ -340,3 +340,10 @@
 - Root cause: float equality and a regex that stopped before the empty object.
 - Retry reason: loosen equality, fix regex.
 - Outcome: pass. No skill/rule change proposed (one-off float/regex, not a third similar failure).
+
+## 2026-12-01 — Sounds at the login screen / World 1 freeze from character select
+- Task: "when i log into world 1 from the character selection menu it freezes my browser. im also hearing game sounds before i even log in"
+- Iteration 1, approach: make monsters ignore the hunter until the hunt starts (`Monster.hunter()` stand-in). Result: title still played 84 monster sounds in 30 s of game time. Root cause of the miss: the sounds are not aimed at the hunter at all; sandworms hunt scorpions and crocodiles on their own (`sandwormAI.think` prey loop) and every roar/smash plays at full volume anywhere in the world. Reverted; retried with distance/hunt gating of monster audio (fixed, see progress.md).
+- Freeze, iterations 1–5 (not reproduced). Harness `w1enter.cjs` (signed-in dev account, membership stubbed, `enterWorldOneHunt` from character select against a local World 1 server): joined every time; no page errors, no faults; CPU profile of the entry and of the first 20 s in World 1 shows JS almost idle (time is in the software renderer); max main-thread stall 2.3 s, during shader compilation. Also tried: server asleep at entry and started 150 s later (client reconnected and joined); 60 s idling at the title on the live code first (hunter never hurt, join fine).
+- Live evidence: Render shows no errors, wakes at 06:53 and 07:13 UTC; the account kept saving about once a minute 07:13–07:27, so the tab was still running (the autosave runs on its own timer, so this does not prove frames were drawn). Saved characters look normal.
+- Root cause: unknown. Needed: the browser/device, whether the screen goes black or stays on the last frame, whether the page answers clicks, and any console error; or a reproduction on the live build.
