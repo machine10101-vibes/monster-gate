@@ -467,3 +467,9 @@
 - Checks: build pass; npm test 673 pass / 0 fail; persistence 41 pass; server smoke pass. World 1 regression (local server, signed-in dev account, browser): monsters attack with windup → attack → recover, 9 monster_hit (20 → 2 HP), no client control; hit parity melee 9 / bolt 11 / Fireball 8 / 12 damage-over-time ticks applied exactly as sent; stun reaches the server; 0 page errors.
 - Release: committed on the working branch; not merged or published; migration not applied.
 - Migration applied to production Supabase (project "Monster Gate", xkytkzspqyqjpjsuscbb) through the Supabase connector on 2026-12-01: recorded as 20261201025044 `world_reward_attack_defense_xp`. Before applying, the live `grant_world_reward` was read and matched the repo's original exactly. After: accepts 'attack' and 'defense' and every original skill; still SECURITY DEFINER; anon and authenticated cannot execute; service_role can.
+### 2026-11-30 — World 1 client combat pose, spawn grow-in, refused-save retry
+- Branch: `cursor/mmo-online-vis-49f0` off main `d92d317`.
+- Owner exception: `sendMove` in `src/net/mmo.js` only (combo, attack_u, untrusted `block`, 84 ms extra-move gate). Rest of mmo.js / server / PROTOCOL.md untouched.
+- Checks run: `npm test` 680/680; `npm run build` pass; `node server/scripts/smoke.mjs` pass (`two clients on :46819, move + chat in sync`). Two-client local test `tests/mmo-attack-pose.test.js` proves combo/attack_u reaches the other client. Burst test ≤12 moves/s.
+- Browser gameplay not run (no live app session here). Core loop covered by unit/integration tests only.
+- Release: PR vs main pending; not merged, not published.

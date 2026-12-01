@@ -103,7 +103,7 @@ import { clearSession, inKleverHandoff, isMobile, launchKleverApp, markPrompt, p
 import { completeKleverHandoff, loginWithKlever, pollKleverHandoff, startKleverHandoff } from './wallet/link.js';
 import { UNLINKED_CODE, UNLINKED_HINT } from '../supabase/functions/_shared/linkAuth.js';
 import { installMockWallet } from './wallet/mock.js';
-import { clearCloudToken, flushCloud, schedulePush, syncHunt } from './wallet/cloud.js';
+import { clearCloudToken, flushCloud, logoutCloudFinished, resetRefusedSave, SAVE_REFUSED_MSG, SAVE_REGRESSED_MSG, schedulePush, syncHunt } from './wallet/cloud.js';
 import { clamp, lerp } from './engine/voxel.js';
 import { shakeFalloff } from './engine/shakeFalloff.js';
 import { armoredDamage, hitChance } from './data/combatStats.js';
@@ -114,6 +114,7 @@ import { INVENTORY_FULL } from './systems/stacks.js';
 import { ensureMembership } from './wallet/membership.js';
 
 const CLOUD_AUTOSAVE_MS = 30000;
+const CLOUD_PUSH_MIN_MS = 30000;
 const DEVICE_CHECK_MS = 4000;
 const sendingToLedger = typeof location !== 'undefined' && isAdminAccount(readAccount());
 if (sendingToLedger) location.replace(adminHref());
@@ -284,6 +285,8 @@ class Game {
     this.autosaveTimer = 0;
     this.deviceTimer = 0;
     this.autosaveMs = CLOUD_AUTOSAVE_MS;
+    this.lastCloudPushAt = 0;
+    this.cloudPushTimer = 0;
     this.cloudFailAt = 0;
     this.cloudSavedAt = 0;
     this.cloudReachable = false;
@@ -675,6 +678,23 @@ class Game {
       this.dropTakenAccount(result.message);
       return;
     }
+    if (result.conflict) {
+      const regressed = result.protected || result.code === 'account_progress_regressed';
+      this.cloudReachable = !regressed;
+      if (regressed) {
+        // Keep sending later if XP/kills/rank actually change. Do not retry the same payload.
+        this.cloudConflict = false;
+        if (!result.refused && !this.saveRegressedTold) {
+          this.saveRegressedTold = true;
+          this.hud?.toast(SAVE_REGRESSED_MSG, 6200);
+        }
+      } else {
+        this.cloudConflict = true;
+        this.hud?.toast(SAVE_REFUSED_MSG, 5200);
+      }
+      this.paintCloudStatus();
+      return;
+    }
     if (result.error) {
       this.cloudReachable = false;
       this.noteCloudFailure();
@@ -746,11 +766,36 @@ class Game {
     }
     this.progress.onCloud = (data) => {
       if (!this.roster || !this.wallet) return;
-      const session = this.wallet;
       this.roster.touch(data.savedAt);
-      schedulePush(session, this.roster.data, (result) => this.onPushed(result, session));
+      this.roster.save();
+      this.scheduleAccountSave();
     };
     this.startAutosave();
+  }
+
+  /** Change-driven account saves, at most once per CLOUD_PUSH_MIN_MS. Logout / hide pass force. */
+  scheduleAccountSave({ force = false } = {}) {
+    if (!this.wallet || this.wallet.kind === 'guest' || !this.roster) return;
+    if (this.cloudSyncing || this.cloudConflict || this.cloudState !== 'on') return;
+    const session = this.wallet;
+    const now = Date.now();
+    const wait = force ? 0 : Math.max(0, CLOUD_PUSH_MIN_MS - (now - (this.lastCloudPushAt || 0)));
+    if (!force && wait > 0) {
+      if (!this.cloudPushTimer) {
+        this.cloudPushTimer = setTimeout(() => {
+          this.cloudPushTimer = 0;
+          this.scheduleAccountSave({ force: true });
+        }, wait);
+      }
+      return;
+    }
+    if (this.cloudPushTimer) {
+      clearTimeout(this.cloudPushTimer);
+      this.cloudPushTimer = 0;
+    }
+    this.lastCloudPushAt = now;
+    schedulePush(session, this.roster.data, (result) => this.onPushed(result, session));
+    flushCloud();
   }
 
   startAutosave() {
@@ -764,6 +809,8 @@ class Game {
   stopAutosave() {
     if (this.autosaveTimer) clearInterval(this.autosaveTimer);
     this.autosaveTimer = 0;
+    if (this.cloudPushTimer) clearTimeout(this.cloudPushTimer);
+    this.cloudPushTimer = 0;
     this.stopDeviceWatch();
   }
 
@@ -811,9 +858,7 @@ class Game {
       return;
     }
     if (this.cloudState !== 'on') return;
-    const session = this.wallet;
-    schedulePush(session, this.roster.data, (result) => this.onPushed(result, session));
-    flushCloud();
+    this.scheduleAccountSave({ force: true });
   }
 
   /** Send the character list to the guild record after it changes. */
@@ -822,7 +867,7 @@ class Game {
     this.roster.touch(Date.now());
     this.roster.save();
     if (this.wallet.kind === 'guest' || this.cloudState !== 'on' || this.cloudConflict) return;
-    schedulePush(this.wallet, this.roster.data, (result) => this.onPushed(result));
+    this.scheduleAccountSave({ force: true });
   }
 
   async applyWallet(session) {
@@ -836,6 +881,8 @@ class Game {
     this.cloudGate = gate;
     this.wallet = session;
     this.cloudConflict = false;
+    this.saveRegressedTold = false;
+    resetRefusedSave(session);
     this.stopAutosave();
     this.progress.onCloud = null;
     this.character = null;
@@ -1503,21 +1550,44 @@ class Game {
       let confirmed = false;
       let deadline;
       try {
+        // Drain any older in-flight autosave before capturing the final logout snapshot.
+        // Otherwise flushCloud() can return the older request while the logout
+        // callback waits for a newer queued save that has not started yet.
+        if (session.kind === 'email') {
+          const drained = await Promise.race([
+            Promise.resolve(flushCloud()).then(() => true, () => false),
+            new Promise(resolve => { deadline = setTimeout(() => resolve(false), 15000); }),
+          ]);
+          clearTimeout(deadline);
+          if (!drained) throw new Error('Previous cloud save did not finish');
+        }
         this.captureHunter();
         this.progress.save(false);
         this.roster.touch(Date.now());
         this.roster.save();
         if (session.kind === 'guest') confirmed = true;
+        else if (session.kind === 'email' && this.cloudConflict) {
+          this.hud?.toast(SAVE_REFUSED_MSG, 5200);
+          confirmed = true;
+        } else if (session.kind === 'email' && this.saveRegressedTold) {
+          this.hud?.toast(SAVE_REGRESSED_MSG, 5200);
+          confirmed = true;
+        }
         else if (session.kind === 'email' && !this.cloudConflict) {
-          confirmed = await Promise.race([
+          const outcome = await Promise.race([
             new Promise(resolve => {
               schedulePush(session, this.roster.data, result => {
-                resolve(!!result?.revision && !result.error && !result.conflict);
+                resolve(result || { error: true });
               });
               flushCloud();
             }),
-            new Promise(resolve => { deadline = setTimeout(() => resolve(false), 15000); }),
+            new Promise(resolve => { deadline = setTimeout(() => resolve({ timeout: true, error: true }), 15000); }),
           ]);
+          if (outcome?.conflict) {
+            this.cloudConflict = true;
+            this.hud?.toast(SAVE_REFUSED_MSG, 5200);
+          }
+          confirmed = logoutCloudFinished(outcome);
         }
       } catch { /* keep the account open for retry */ }
       finally { clearTimeout(deadline); this.logoutSaving = false; }
@@ -1526,7 +1596,12 @@ class Game {
           this.progress.onCloud = onCloud;
           if (session.kind !== 'guest') this.startAutosave();
           if (button) { button.disabled = false; button.textContent = 'Retry save & log out'; }
-          this.hud?.toast('Save not confirmed. Progress retained locally; retry logout.', 5000);
+          this.hud?.toast(
+            this.cloudConflict ? SAVE_REFUSED_MSG
+              : this.saveRegressedTold ? SAVE_REGRESSED_MSG
+              : 'Save not confirmed. Progress is still on this device.',
+            5000,
+          );
         }
         return;
       }
@@ -1535,6 +1610,7 @@ class Game {
     if (this.cloudGate) this.cloudGate.open = false;
     this.stopAutosave();
     this.stopDeviceWatch();
+    resetRefusedSave(session);
     clearSession();
     clearAccount();
     clearCloudToken();
@@ -1737,6 +1813,7 @@ class Game {
     };
   }
 
+  /** Local pose checkpoint only. echo=false so a 5s tick cannot resend a refused account save. */
   captureHunter() {
     if (!this.started || !this.wallet || !this.player) return;
     const p = this.player;
@@ -1752,7 +1829,7 @@ class Game {
       rank: this.rank,
       quest: this.quest,
       realm: rifted ? 'over' : this.world?.realm,
-    });
+    }, false);
   }
 
   restoreHunter() {
@@ -1848,7 +1925,8 @@ class Game {
       this.last = performance.now();
       if (document.hidden) {
         this.captureHunter();
-        flushCloud();
+        this.roster?.save();
+        this.scheduleAccountSave({ force: true });
       }
     });
     window.addEventListener('online', () => {
@@ -1863,7 +1941,8 @@ class Game {
     });
     window.addEventListener('pagehide', () => {
       this.captureHunter();
-      flushCloud();
+      this.roster?.save();
+      this.scheduleAccountSave({ force: true });
     });
     document.addEventListener('pointerdown', () => this.audio.unlock(), { once: true });
   }
@@ -2586,6 +2665,7 @@ class Game {
   }
 
   steerProjectile(p, dt) {
+    if (p.owner === 'remote' || p.cosmetic) return;
     const m = p.mesh;
     let tx;
     let ty;
@@ -2650,7 +2730,9 @@ class Game {
         this.killProjectile(p, true, true);
         continue;
       }
-      if (p.owner === 'player') {
+      if (p.owner === 'remote' || p.cosmetic) {
+        continue;
+      } else if (p.owner === 'player') {
         for (const mon of this.monsters) {
           if (mon.dead || p.hit.has(mon)) continue;
           const dx = mon.x - m.position.x;
@@ -3222,8 +3304,9 @@ class Game {
       this.mmo.attackMonster(m.serverId, this.player?.combo || 0, hit);
       return true;
     }
+    const realmOf = (zone) => (zone === 'rift' ? 'rift' : zone === 'cave' ? 'cave' : 'over');
     const serverMob = (this.mmo.entities?.monsters || [])
-      .filter((candidate) => candidate.zone === (m.realm || 'over') && candidate.type === m.type && candidate.alive !== false && candidate.hp > 0)
+      .filter((candidate) => realmOf(candidate.zone) === (m.realm || 'over') && candidate.type === m.type && candidate.alive !== false && candidate.hp > 0)
       .map((candidate) => ({ candidate, distance: Math.hypot(candidate.x - m.x, candidate.z - m.z) }))
       .sort((a, b) => a.distance - b.distance)[0];
     if (serverMob && serverMob.distance <= 18) {

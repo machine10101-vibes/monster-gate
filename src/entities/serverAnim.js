@@ -13,7 +13,7 @@ export function serverAnimState(type, state) {
   if (KNIGHTS.has(type)) return s === 'windup' ? 'wind' : s === 'attack' ? 'strike' : s;
   if (type === 'boar') return s === 'attack' ? 'charge' : s;
   if (BITERS.has(type)) return s === 'attack' ? 'bite' : s;
-  if (type === 'darksycledragon') return s === 'attack' ? 'recover' : s;
+  if (type === 'darksycledragon') return s === 'attack' ? 'windup' : s;
   // Slimes keep the server names; the hop itself is played by Monster.applyServerAnimState.
   return s;
 }

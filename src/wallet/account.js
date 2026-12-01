@@ -523,8 +523,13 @@ export async function pushEmailHunt(session, data, keepalive = false) {
   const res = await accountOp(session, { op: 'account-save', progress }, keepalive);
   if (res?.state === 'off') return { error: true };
   if (res?.status === 409) {
+    const protectedSave = res.json?.protected === true
+      || res.json?.code === 'account_progress_regressed'
+      || (Number(progress.savedAt) || 0) >= (Number(res.json?.savedAt) || 0);
     return {
       conflict: true,
+      protected: protectedSave,
+      code: protectedSave ? 'account_progress_regressed' : res.json?.code,
       progress: res.json.progress,
       revision: Number(res.json.revision) || 0,
       savedAt: Number(res.json.savedAt) || 0,

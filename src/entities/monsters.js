@@ -106,6 +106,20 @@ for (const [type, fx] of Object.entries(Object.fromEntries([...FAMILY_BY_TYPE].m
 export const MONSTER_BUILDERS = Object.fromEntries(Object.entries(DEFS).map(([k, v]) => [k, v.build]));
 export const MONSTER_STATS = Object.fromEntries(Object.entries(DEFS).map(([k, v]) => [k, { hp: v.hp, dmg: v.dmg, speed: v.speed }]));
 
+/** Region / biome packs the World 1 server does not own. Do not spawn these while mmo is live. */
+export const LOCAL_ONLY_ONLINE = new Set([
+  'tiger', 'raptor', 'cursedpirate', 'pirate', 'sandworm', 'scorpion',
+  'oasiscroc', 'timberwolf', 'trex', 'orcscout', 'snowyeti', 'volcanum',
+]);
+
+export function worldCombatLive(game) {
+  return game?.mmo?.ws?.readyState === 1 && game.mmo.you?.guest === false;
+}
+
+export function tickServerSpawn(spawnT, dt) {
+  return Math.max(0, (Number(spawnT) || 0) - Math.max(0, dt));
+}
+
 export class Monster {
   constructor(game, type, x, z) {
     this.game = game;
@@ -358,6 +372,32 @@ export class Monster {
   }
 
   /**
+   * One impact / spark / flinch per server hit_id, from whichever of
+   * monster_state or combat_result arrives first.
+   */
+  playServerHitFx() {
+    const id = this.lastServerHitId;
+    if (id != null && this.lastServerHitFx === id) return false;
+    if (id != null) this.lastServerHitFx = id;
+    const g = this.game;
+    this.flash = Math.max(this.flash || 0, 0.18);
+    this.hitT = 0.34;
+    this.kick = Math.max(this.kick || 0, 0.45);
+    const hx = this.x;
+    const hy = this.y + 0.7 + (this.hover || 0);
+    const hz = this.z;
+    const dx = this.flashDir?.x || 0;
+    const dz = this.flashDir?.z || 1;
+    try {
+      g.fx?.impact?.(hx - dx * this.radius * 0.6, hy + 0.2, hz - dz * this.radius * 0.6, dx, dz, [0xfff2c0, 0xffb347, 0xffffff], 0.55);
+      g.fx?.burst?.(hx, hy, hz, [0xfff2c0, 0xff5a46, 0xffffff], 4, 1.15, 0.05, 0.28);
+      g.vfx?.sparks?.(hx, hy + 0.5, hz, [0xffffff, 0xffd67a], 8, 2, 0.06, 0.3, 1);
+      g.audio?.hit?.();
+    } catch { /* node tests stub fx */ }
+    return true;
+  }
+
+  /**
    * Plays a server-driven attack lifecycle with this type's own animation states. The state
    * timer restarts on every change so a windup builds up instead of snapping to its end pose.
    */
@@ -422,15 +462,18 @@ export class Monster {
     if (freshHit) this.lastServerHitId = state.hit_id;
     if (freshHit || (state.hit_id == null && this.hp < previousHp && this.hp > 0)) {
       const dealt = freshHit ? Number(state.damage) || 0 : previousHp - this.hp;
-      this.flash = 0.14;
-      if (dealt > 0) this.game.hud.floatText(...this.game.screenOf(this.x, this.y + 1.6, this.z), String(dealt) + (state.crit ? '!' : ''), state.crit ? 'crit' : '');
-      this.game.audio.hit();
+      const hp0 = this.game.player?.pos;
+      if (dealt > 0 && (!hp0 || Math.hypot(this.x - hp0.x, this.z - hp0.z) <= DAMAGE_TEXT_RANGE)) {
+        this.game.hud.floatText(...this.game.screenOf(this.x, this.y + 1.6, this.z), String(dealt) + (state.crit ? '!' : ''), state.crit ? 'crit' : '');
+      }
+      this.playServerHitFx();
     }
     if (this.hp <= 0 && !this.dead) this.die();
     else if (this.hp > 0 && this.dead) {
       this.dead = false;
       this.deadT = 0;
       this.remove = false;
+      this.spawnT = 0;
       this.state = 'idle';
       this.vx = this.vz = this.vy = 0;
       this.obj.visible = true;
@@ -692,35 +735,40 @@ export class Monster {
       return;
     }
     if (this.serverAuthoritative) {
+      this.spawnT = Math.max(0, this.spawnT - dt);
       const state = g.mmo?.entities?.monsters?.find((entry) => entry.id === this.serverId);
-      if (state) {
-        if (this.serverTarget) {
-          const blend = 1 - Math.exp(-dt * 10);
-          this.x += (this.serverTarget.x - this.x) * blend;
-          this.z += (this.serverTarget.z - this.z) * blend;
-          // The server keeps one spawn height; stand on the ground the monster is actually over.
-          const ground = g.world?.heightAt?.(this.x, this.z);
-          this.y = Number.isFinite(ground) ? ground : this.y + (this.serverTarget.y - this.y) * blend;
-          this.yaw += Math.atan2(Math.sin(this.serverTarget.yaw - this.yaw), Math.cos(this.serverTarget.yaw - this.yaw)) * blend;
-        }
-        if (state.state) this.applyServerAnimState(state.state);
-        this.hp = state.hp;
-        this.obj.position.set(this.x, this.y, this.z);
-        this.obj.rotation.y = this.yaw;
-      }
-      {
+      if (!state) {
+        this.obj.visible = false;
         this.t += dt;
         this.flash = Math.max(0, this.flash - dt);
         this.hitT = Math.max(0, this.hitT - dt);
-        this.landT = Math.max(0, (this.landT || 0) - dt);
-        statusFx(g, this, dt);
-        this.tickServerStatus(dt);
-        this.tickServerHop(dt);
-        this.animate(dt, 99);
         return;
       }
+      if (this.serverTarget) {
+        const blend = 1 - Math.exp(-dt * 10);
+        this.x += (this.serverTarget.x - this.x) * blend;
+        this.z += (this.serverTarget.z - this.z) * blend;
+        // The server keeps one spawn height; stand on the ground the monster is actually over.
+        const ground = g.world?.heightAt?.(this.x, this.z);
+        this.y = Number.isFinite(ground) ? ground : this.y + (this.serverTarget.y - this.y) * blend;
+        this.yaw += Math.atan2(Math.sin(this.serverTarget.yaw - this.yaw), Math.cos(this.serverTarget.yaw - this.yaw)) * blend;
+      }
+      if (state.state) this.applyServerAnimState(state.state);
+      this.hp = state.hp;
+      this.obj.position.set(this.x, this.y, this.z);
+      this.obj.rotation.y = this.yaw;
+      this.t += dt;
+      this.flash = Math.max(0, this.flash - dt);
+      this.hitT = Math.max(0, this.hitT - dt);
+      this.landT = Math.max(0, (this.landT || 0) - dt);
+      statusFx(g, this, dt);
+      this.tickServerStatus(dt);
+      this.tickServerHop(dt);
+      this.animate(dt, 99);
+      return;
     }
     if (this.puppet) {
+      this.spawnT = Math.max(0, this.spawnT - dt);
       this.t += dt;
       this.flash = Math.max(0, this.flash - dt);
       this.hitT = Math.max(0, this.hitT - dt);
@@ -2117,6 +2165,15 @@ export class Spawner {
     }
   }
 
+  cullLocalOnlineMobs() {
+    if (this._culledWorld) return;
+    this._culledWorld = true;
+    for (const m of this.game.monsters) {
+      if (m.serverAuthoritative || m.remove) continue;
+      if (m.region || LOCAL_ONLY_ONLINE.has(m.type)) m.remove = true;
+    }
+  }
+
   spawn(type, x, z, fx = true) {
     const g = this.game;
     const m = new Monster(g, type, x, z);
@@ -2188,6 +2245,10 @@ export class Spawner {
   update(dt) {
     if (this.game.net?.role === 'guest') return;
     this.fillChickens(dt);
+    if (worldCombatLive(this.game)) {
+      this.cullLocalOnlineMobs();
+      return;
+    }
     this.fillKnights(dt);
     if (this.game.world?.realm === 'cave' || this.game.world?.realm === 'rift') return;
     const g = this.game;

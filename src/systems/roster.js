@@ -1,9 +1,32 @@
 import { Progress, saveKey } from './progress.js';
 import { CLASSES } from '../data/skills.js';
+import { SKILL_ORDER } from '../data/gathering.js';
 import { CLASS_STARTER_ARMOR, CLASS_STARTER_WEAPON } from '../data/catalog.js';
 import { dropKey, readJson as readStored, writeJson } from './saveio.js';
 
 export const MAX_CHARACTERS = 8;
+
+/**
+ * Skill XP only increases. A newer position/gear snapshot can lag behind an
+ * older XP snapshot, so never discard earned XP while resolving hunt timestamps.
+ * Keep all other fields from the preferred snapshot unchanged.
+ */
+export function retainEarnedXp(preferred, other) {
+  if (!preferred || typeof preferred !== 'object' || !other || typeof other !== 'object') {
+    return { hunt: preferred, changed: false };
+  }
+  const xp = { ...(preferred.xp && typeof preferred.xp === 'object' ? preferred.xp : {}) };
+  let changed = false;
+  for (const id of SKILL_ORDER) {
+    const earned = Number(other.xp?.[id]);
+    const current = Number(xp[id]);
+    if (Number.isFinite(earned) && earned > 0 && earned > (Number.isFinite(current) ? current : 0)) {
+      xp[id] = earned;
+      changed = true;
+    }
+  }
+  return changed ? { hunt: { ...preferred, xp }, changed } : { hunt: preferred, changed };
+}
 
 /** Email-account rosters are editable only after the authoritative cloud copy loads. */
 export function canEditRoster({ kind, cloudState } = {}) {
@@ -469,21 +492,41 @@ export class Roster {
         continue;
       }
 
-      const localAt = stamp(this.hunt(id));
+      const localHunt = this.hunt(id);
+      const localAt = stamp(localHunt);
       if (remote.hunt && remoteAt > localAt) {
-        writeJson(this.huntKey(id), remote.hunt);
+        const preserved = retainEarnedXp(remote.hunt, localHunt);
+        writeJson(this.huntKey(id), preserved.hunt);
+        if (preserved.changed) localAhead = true;
         local.name = remote.char.name;
         local.look = remote.char.look;
         local.fav = remote.char.fav;
         if (remote.char.playedAt > local.playedAt) local.playedAt = remote.char.playedAt;
         tookRemote = true;
         replacedIds.push(id);
-      } else if (localAt > remoteAt || (!remote.hunt && this.hunt(id))) {
+      } else if (localAt > remoteAt || (!remote.hunt && localHunt)) {
+        if (localHunt && remote.hunt) {
+          const preserved = retainEarnedXp(localHunt, remote.hunt);
+          if (preserved.changed) {
+            writeJson(this.huntKey(id), preserved.hunt);
+            tookRemote = true;
+            replacedIds.push(id);
+          }
+        }
         localAhead = true;
-      } else if (!this.hunt(id) && remote.hunt) {
+      } else if (!localHunt && remote.hunt) {
         writeJson(this.huntKey(id), remote.hunt);
         tookRemote = true;
         replacedIds.push(id);
+      } else if (localHunt && remote.hunt) {
+        // Equal timestamps are possible for closely spaced autosaves.
+        const preserved = retainEarnedXp(localHunt, remote.hunt);
+        if (preserved.changed) {
+          writeJson(this.huntKey(id), preserved.hunt);
+          tookRemote = true;
+          localAhead = true;
+          replacedIds.push(id);
+        }
       }
     }
 

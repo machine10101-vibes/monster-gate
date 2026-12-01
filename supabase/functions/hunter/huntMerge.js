@@ -8,6 +8,22 @@
 const MAX_CHARACTERS = 8;
 const KEEP_DELETED = 4;
 
+/** XP is monotonic; timestamp ordering still decides every other hunt field. */
+function retainEarnedXp(preferred, other) {
+  if (!preferred || typeof preferred !== "object" || !other || typeof other !== "object") return preferred;
+  const xp = { ...(preferred.xp && typeof preferred.xp === "object" ? preferred.xp : {}) };
+  let changed = false;
+  for (const [id, value] of Object.entries(other.xp && typeof other.xp === "object" ? other.xp : {})) {
+    const earned = Number(value);
+    const current = Number(xp[id]);
+    if (Number.isFinite(earned) && earned > 0 && earned > (Number.isFinite(current) ? current : 0)) {
+      xp[id] = earned;
+      changed = true;
+    }
+  }
+  return changed ? { ...preferred, xp } : preferred;
+}
+
 function stamp(value) {
   const n = Number(value?.savedAt);
   return Number.isFinite(n) ? n : 0;
@@ -62,7 +78,13 @@ function mergeRosters(current, incoming) {
     const gone = deleted.get(c.id);
     if (gone && gone.deletedAt > 0 && gone.deletedAt >= at) return;
     const prev = chars.get(c.id);
-    if (!prev || at >= prev.at) chars.set(c.id, { char: c, hunt, at });
+    if (!prev) {
+      chars.set(c.id, { char: c, hunt, at });
+    } else {
+      const winner = at >= prev.at ? { char: c, hunt, at } : prev;
+      const otherHunt = at >= prev.at ? prev.hunt : hunt;
+      chars.set(c.id, { ...winner, hunt: retainEarnedXp(winner.hunt, otherHunt) });
+    }
     if (gone && at > gone.deletedAt) deleted.delete(c.id);
   };
   for (const entry of current.roster.chars) consider(entry);

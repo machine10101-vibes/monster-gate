@@ -15,7 +15,7 @@ test('the server attack becomes each World 1 type\'s own attack animation', () =
     assert.equal(serverAnimState(k, 'attack'), 'strike');
     assert.equal(serverAnimState(k, 'recover'), 'recover');
   }
-  assert.equal(serverAnimState('darksycledragon', 'attack'), 'recover');
+  assert.equal(serverAnimState('darksycledragon', 'attack'), 'windup');
   assert.ok(hopsToAttack('slime') && hopsToAttack('voidslime') && !hopsToAttack('boar'));
 });
 
