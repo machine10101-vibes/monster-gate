@@ -1366,14 +1366,15 @@ export class WorldView {
     if (world) {
       world.realm = cave ? 'cave' : 'over';
       if (world.group) world.group.visible = !cave;
-      if (world.cave?.group) world.cave.group.visible = cave;
+      world.hideDens?.();
+      if (cave) world.showDen?.(world.denAt?.(x, z) || world.den);
       if (world.rift?.group) world.rift.group.visible = false;
     }
     if (g.sky) g.sky.indoors = cave;
     g.zone = zone;
     p.syncObj?.();
     g.cam && (g.cam.targetYaw = yaw);
-    g.hud?.setArea?.(cave ? 'Darksycle Den' : zone);
+    g.hud?.setArea?.(cave ? (world?.den?.name || 'Darksycle Den') : zone);
     g.snapCamera?.();
     g.captureHunter?.();
     this.spawnSnapped = true;

@@ -909,6 +909,8 @@ export class MmoClient {
         .sort((a, b) => a.distance - b.distance)[0]?.monster;
       if (!local || Math.hypot(entry.x - local.x, entry.z - local.z) > 18) {
         if (realm !== (this.game.world?.realm || 'over')) continue;
+        // Both dens are the 'cave' realm: only the one the hunter is in is on screen.
+        if (realm === 'cave' && !this.game.world?.den?.contains?.(entry.x, entry.z)) continue;
         local = this.game.spawner?.spawn?.(entry.type, entry.x, entry.z, false);
         if (!local) continue;
         local.realm = realm;

@@ -118,6 +118,10 @@ export function buildCave(world) {
   }
 
   return {
+    kind: 'darksycle',
+    name: 'Darksycle Den',
+    banner: ['Dragon Cave', 'Darksycle Den'],
+    enterNote: 'The Darksycle Dragon lairs here. Walk back out to leave.',
     group,
     origin: { x: OX, z: OZ },
     w: CW,
@@ -132,6 +136,7 @@ export function buildCave(world) {
     outside: { x: CAVE_OUTSIDE.x, y: 3, z: CAVE_OUTSIDE.z },
     cool: 0,
     respawn: 0,
+    state: [],
     hinted: false,
     heightAt: sample,
     contains(x, z) {
@@ -169,37 +174,63 @@ function paintCaveMap(H) {
   return c;
 }
 
-/** Walk into the Southford mouth, or back out of the den. */
+/** True when a hunter at P has just stepped through a rune gate: across its opening, just past its plane. */
+export function throughGate(gate, P) {
+  const fx = Math.sin(gate.yaw);
+  const fz = Math.cos(gate.yaw);
+  const dx = P.x - gate.x;
+  const dz = P.z - gate.z;
+  const along = dx * fx + dz * fz;
+  const across = dx * fz - dz * fx;
+  return Math.abs(across) < 2.3 && along > -2 && along < 0.6;
+}
+
+/** Walk into a monster gate (the Southford mouth, or the rune gate on Cinderfall), or back out of a den. */
 export function updateCaveTravel(game, dt) {
   const w = game.world;
   const c = w.cave;
   if (!c || !game.player) return;
-  c.cool = Math.max(0, c.cool - dt);
-  if (!game.started || c.cool > 0) return;
+  for (const den of w.dens) den.cool = Math.max(0, den.cool - dt);
+  if (!game.started) return;
   const P = game.player.pos;
   if (w.realm !== 'cave') {
-    const m = c.mouth;
-    // The gate faces west and its opening is about 4.8 wide. Walk into it to go in.
-    const dx = P.x - m.x;
-    const dz = P.z - m.z;
-    if (Math.abs(dz) < 2.3 && dx > -0.6 && dx < 2 && w.heightAt(P.x, P.z) < 6) enterCave(game);
-    else if (!c.hinted && Math.hypot(dx, dz) < 12 && w.heightAt(P.x, P.z) < 6) {
-      c.hinted = true;
-      game.hud.toast('Darksycle Cave — walk into the gate', 2800);
+    if (c.cool <= 0) {
+      const m = c.mouth;
+      // The gate faces west and its opening is about 4.8 wide. Walk into it to go in.
+      const dx = P.x - m.x;
+      const dz = P.z - m.z;
+      if (Math.abs(dz) < 2.3 && dx > -0.6 && dx < 2 && w.heightAt(P.x, P.z) < 6) {
+        enterCave(game, c);
+        return;
+      }
+      if (!c.hinted && Math.hypot(dx, dz) < 12 && w.heightAt(P.x, P.z) < 6) {
+        c.hinted = true;
+        game.hud.toast('Darksycle Cave — walk into the gate', 2800);
+      }
     }
-  } else if (P.z > c.exitZ && Math.abs(P.x - c.gateX) < 2.3) {
+    const v = w.volcano;
+    if (v && v.cool <= 0 && w.realm === 'over') {
+      if (throughGate(v.outerGate, P)) {
+        enterCave(game, v);
+        return;
+      }
+      if (!v.hinted && Math.hypot(P.x - v.outerGate.x, P.z - v.outerGate.z) < 12) {
+        v.hinted = true;
+        game.hud.toast('Volcano Den — walk into the gate', 2800);
+      }
+    }
+  } else if (w.den.cool <= 0 && P.z > w.den.exitZ && Math.abs(P.x - w.den.gateX) < 2.3) {
     leaveCave(game);
   }
 }
 
-export function enterCave(game) {
+export function enterCave(game, den = game.world.cave) {
   const w = game.world;
-  const c = w.cave;
   const P = game.player.pos;
   w.returnPos = { x: P.x, y: P.y, z: P.z };
   w.realm = 'cave';
   w.group.visible = false;
-  c.group.visible = true;
+  w.showDen(den);
   if (w.rift) {
     w.rift.group.visible = false;
     if (w.rift.chest) {
@@ -207,33 +238,30 @@ export function enterCave(game) {
       w.rift.chest = null;
     }
   }
-  if (game.spawner && !game.monsters.some((m) => m.type === 'darksycledragon' && m.realm === 'cave' && !m.remove)) {
-    const den = game.spawner.spawn('darksycledragon', c.nest.x, c.nest.z, false);
-    den.realm = 'cave';
-    c.respawn = 0;
-  }
-  const y = c.heightAt(c.spawn.x, c.spawn.z);
-  P.set(c.spawn.x, y, c.spawn.z);
+  stockDen(game, den);
+  const y = den.heightAt(den.spawn.x, den.spawn.z);
+  P.set(den.spawn.x, y, den.spawn.z);
   game.player.yaw = Math.PI;
-  game.cam.targetYaw = Math.PI;
-  c.cool = 1.4;
+  // The Volcano Den starts with the camera behind the hunter, north-up like the minimap, so the cave
+  // runs up the screen. (The Darksycle cave keeps its original view.)
+  game.cam.targetYaw = den.kind === 'volcano' ? 0 : Math.PI;
+  den.cool = 1.4;
   game.zone = 'cave';
   game.sky.indoors = true;
   game.snapCamera();
-  game.hud.setArea('Darksycle Den');
-  game.hud.banner('Dragon Cave', 'Darksycle Den', 2600);
-  game.hud.toast('The Darksycle Dragon lairs here. Walk back out to leave.', 3200);
+  game.hud.setArea(den.name);
+  game.hud.banner(den.banner[0], den.banner[1], 2600);
+  game.hud.toast(den.enterNote, 3200);
 }
 
 /** Put the overworld and the daylight sky back. Safe to call when already outside. */
 export function restoreOverworld(game) {
   const w = game.world;
-  const c = w.cave;
   w.realm = 'over';
   w.group.visible = true;
-  if (c) {
-    c.group.visible = false;
-    c.cool = 1.6;
+  for (const den of w.dens) {
+    den.group.visible = false;
+    den.cool = 1.6;
   }
   const r = w.rift;
   if (r) {
@@ -253,33 +281,78 @@ export function restoreOverworld(game) {
 
 export function leaveCave(game) {
   const w = game.world;
-  const c = w.cave;
+  const den = w.den;
   const P = game.player.pos;
   restoreOverworld(game);
-  const o = c.outside;
+  const o = den.outside;
   P.set(o.x, w.heightAt(o.x, o.z), o.z);
-  game.player.yaw = Math.PI / 2;
-  game.cam.targetYaw = Math.PI / 2;
-  c.cool = 1.6;
-  game.zone = 9;
+  const yaw = den.kind === 'volcano' ? den.outerGate.yaw : Math.PI / 2;
+  game.player.yaw = yaw;
+  game.cam.targetYaw = den.kind === 'volcano' ? yaw + Math.PI : yaw;
+  den.cool = 1.6;
+  game.zone = den.kind === 'volcano' ? w.zoneAt(o.x, o.z) : 9;
   game.sky.indoors = false;
   game.snapCamera();
-  game.hud.setArea('Southford');
-  game.hud.banner('River Vale', 'Southford', 2400);
+  if (den.kind === 'volcano') {
+    game.hud.setArea('Cinderfall');
+    game.hud.banner('The Smoking Mountain', 'Cinderfall', 2400);
+  } else {
+    game.hud.setArea('Southford');
+    game.hud.banner('River Vale', 'Southford', 2400);
+  }
 }
 
-/** The den keeps one Darksycle Dragon. A slain one returns after a short wait. */
+/** True when the World 1 server runs this hunter's monsters, so the den must not invent its own. */
+function serverRuns(game) {
+  return game.mmo?.ws?.readyState === 1 && game.mmo.you?.guest === false;
+}
+
+/** The monster posts of a den: what stands where. The Darksycle den has one; the Volcano Den many. */
+function denPosts(den) {
+  if (den.kind === 'volcano') return den.posts;
+  return [{ type: 'darksycledragon', x: den.nest.x, z: den.nest.z, delay: 40 }];
+}
+
+/**
+ * Put the den's monsters in place. A post that has never been filled is filled at once; a post whose monster
+ * is gone fills again after its respawn delay, counted from the moment the hunter is next here. On World 1 the
+ * server runs the Volcano Den's monsters, so the den does not invent its own.
+ */
+function stockDen(game, den) {
+  if (!game.spawner) return;
+  if (den.kind === 'volcano' && serverRuns(game)) return;
+  const now = Date.now();
+  denPosts(den).forEach((post, i) => {
+    const st = den.state[i] || (den.state[i] = {});
+    if (denMonster(game, den, i)) {
+      st.spawned = true;
+      st.freeAt = 0;
+      return;
+    }
+    if (st.spawned && !st.freeAt) st.freeAt = now + post.delay * 1000;
+    if (st.spawned && now < st.freeAt) return;
+    const m = game.spawner.spawn(post.type, post.x, post.z, false);
+    if (!m) return;
+    m.realm = 'cave';
+    m.denPost = `${den.kind}:${i}`;
+    st.spawned = true;
+    st.freeAt = 0;
+  });
+}
+
+function denMonster(game, den, i) {
+  const key = `${den.kind}:${i}`;
+  return game.monsters.find((m) => m.denPost === key && !m.remove && !m.dead)
+    || (den.kind === 'darksycle' && game.monsters.find((m) => m.type === 'darksycledragon' && m.realm === 'cave' && !m.remove && !m.dead));
+}
+
+/** The den keeps its monsters while the hunter is in it (twice a second is plenty). */
 export function tendCaveDragon(game, dt) {
-  const c = game.world?.cave;
-  if (!c || !game.spawner) return;
-  const home = game.monsters.some((m) => m.type === 'darksycledragon' && m.realm === 'cave' && !m.remove);
-  if (home) {
-    c.respawn = 0;
-    return;
-  }
-  c.respawn += dt;
-  if (c.respawn < 40) return;
-  const m = game.spawner.spawn('darksycledragon', c.nest.x, c.nest.z, false);
-  m.realm = 'cave';
-  c.respawn = 0;
+  const w = game.world;
+  const den = w?.den;
+  if (!den || w.realm !== 'cave') return;
+  den.tend = (den.tend || 0) - dt;
+  if (den.tend > 0) return;
+  den.tend = 0.5;
+  stockDen(game, den);
 }

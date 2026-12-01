@@ -10,6 +10,7 @@ import { cleanZone, cleanLook } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
 import { monsterHp } from '../src/data/combatStats.js';
+import { VOLCANO_DEN, inVolcanoDen } from '../src/data/volcanoDen.js';
 
 export const TILE_SIZE = 144;
 export const STARTER_TX = 4;
@@ -39,6 +40,9 @@ export const STATS = {
   demonknight: { name: 'Demon Knight', level: 11, hp: 320, dmg: 5, respawn: 30 },
   holyknight: { name: 'Holy Knight', level: 11, hp: 300, dmg: 5, respawn: 30 },
   keepwarden: { name: 'Keep Warden', level: 12, hp: 420, dmg: 7, respawn: 40 },
+  // The Volcano Den. Levels match the catalog.
+  lavabudgedragon: { name: 'Lava Budge Dragon', level: 150, hp: 520, dmg: 7, speed: 3.7, aggro: 16, respawn: 45 },
+  volcanum: { name: 'Volcanum', level: 300, hp: 2400, dmg: 12, speed: 3.15, aggro: 30, respawn: 120 },
 };
 
 export const NODE_RESPAWN = {
@@ -72,7 +76,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 
 export function zoneAt(x, z, realm) {
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832)) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z)) return 'cave';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
   const tz = STARTER_TZ + Math.floor(Number(z) / TILE_SIZE);
   return TILE_NAMES[tz]?.[tx] || 'Oakhollow';
@@ -215,6 +219,9 @@ export function createMonsters() {
   const war = tileOrigin(3, 2);
   list.push(monster('keepwarden_0', 'keepwarden', war.x + 72.5, war.z + 72.5, 3.6, 'The Endless Field'));
   list.push(monster('darksycle_0', 'darksycledragon', 820, 810, 3, 'cave'));
+  // Volcanum waits on the far shore of the lava lake; Lava Budge Dragons guard the long cave to him.
+  VOLCANO_DEN.dragons.forEach(([x, z], i) => list.push(monster(`lavabudge_${i}`, 'lavabudgedragon', x, z, VOLCANO_DEN.floor, 'cave')));
+  list.push(monster('volcanum_0', 'volcanum', VOLCANO_DEN.nest.x, VOLCANO_DEN.nest.z, VOLCANO_DEN.floor, 'cave'));
   return list;
 }
 

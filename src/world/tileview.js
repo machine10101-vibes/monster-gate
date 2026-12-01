@@ -54,10 +54,10 @@ export function captureTileView(game, tile, outCanvas) {
   if (tile.built) W?.updateDetail?.(cx, cz, TILE_SIZE * 0.75, true);
   const over = game.world?.group;
   const overVis = over?.visible;
-  const caveG = game.world?.cave?.group;
-  const caveVis = caveG?.visible;
+  const denGroups = (game.world?.dens || []).map((d) => d.group);
+  const denVis = denGroups.map((g) => g.visible);
   if (tile.built && over) over.visible = true;
-  if (caveG) caveG.visible = false;
+  for (const g of denGroups) g.visible = false;
   const cam = game.camera;
   const saved = {
     px: cam.position.x,
@@ -124,7 +124,7 @@ export function captureTileView(game, tile, outCanvas) {
     if (tile.built && W?.streamAround && P && streamR) W.streamAround(P.x, P.z, streamR, 100000);
     if (tile.built && P && detailAt) W.updateDetail(P.x, P.z, detailAt.r, true);
     if (over) over.visible = overVis;
-    if (caveG) caveG.visible = caveVis;
+    denGroups.forEach((g, i) => { g.visible = denVis[i]; });
     game.renderer.render(game.scene, cam);
   }
 }

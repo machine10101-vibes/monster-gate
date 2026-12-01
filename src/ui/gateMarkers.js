@@ -5,7 +5,7 @@
 export function visibleMonsterGates(world) {
   const realm = world?.realm || 'over';
   if (realm !== 'over' && realm !== 'cave') return [];
-  const parent = realm === 'cave' ? world?.cave?.group : world?.group;
+  const parent = realm === 'cave' ? world?.den?.group : world?.group;
   if (!parent) return [];
   return (world.runeGates || []).filter((gate) => {
     const mapParent = gate.mapParent || gate.group?.parent;

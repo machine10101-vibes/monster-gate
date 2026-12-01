@@ -8,7 +8,7 @@ import { WOLF_SCALE, ALPHA_SCALE, WOLF_PACKS, WOLF_PACK_SIZE } from './wolfAI.js
 import { NORTH_FOREST_KINDS } from '../world/northForest.js';
 import { REGIONS, landsNear, nextRegionType, inLands, REGION_MIN_FROM_PLAYER, REGION_NPC_CLEAR, REGION_CULL } from './regionMobs.js';
 import { OASIS } from '../world/desert.js';
-import { buildSlime, buildBoar, buildWraith, buildBudgeDragon, buildFowl } from './creatures.js';
+import { buildSlime, buildBoar, buildWraith, buildBudgeDragon, buildLavaBudgeDragon, buildFowl } from './creatures.js';
 import { buildDarksycleDragon } from './darksycle.js';
 import { buildVolcanumDragon } from './volcanum.js';
 import { volcanumThink, volcanumPose } from './volcanumAI.js';
@@ -26,6 +26,9 @@ import { ZONE, GATE, TOWN, WATER_Y, CENTER, MINE, LAKE } from '../world/terrain.
 
 /** Damage numbers further than this from the hunter are not shown. */
 export const DAMAGE_TEXT_RANGE = 45;
+
+/** The Budge Dragon and its lava cousin share one brain and one set of animations. */
+const isBudge = (type) => type === 'budgedragon' || type === 'lavabudgedragon';
 
 const TAU = Math.PI * 2;
 function angDiff(a, b) {
@@ -58,8 +61,8 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, darksycledragon: 2.1, volcanum: 2.6, orcscout: 1.25, snowyeti: 2.3, demonknight: 2.2, holyknight: 2.2, chicken: 0.65 };
-const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, orcscout: 0xc45a2a, snowyeti: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
+const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, darksycledragon: 2.1, volcanum: 2.6, orcscout: 1.25, snowyeti: 2.3, demonknight: 2.2, holyknight: 2.2, chicken: 0.65 };
+const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, orcscout: 0xc45a2a, snowyeti: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
 const DRAGON_AIR_H = 5.2;
@@ -88,6 +91,8 @@ const DEFS = {
   boar: { name: 'Thorn Boar', hp: 38, radius: 0.7, speed: 2.5, dmg: 3, gold: [5, 10], aggro: 10, build: buildBoar },
   wraith: { name: 'Gate Wraith', hp: 24, radius: 0.5, speed: 2.2, dmg: 2, gold: [6, 12], aggro: 13, build: buildWraith },
   budgedragon: { name: 'Green Budge Dragon', hp: 64, radius: 0.85, speed: 3.1, dmg: 4, gold: [12, 22], aggro: 12, build: buildBudgeDragon },
+  // The Volcano Den's guards: a Budge Dragon grown huge on lava. Level 150 (see the catalog).
+  lavabudgedragon: { name: 'Lava Budge Dragon', hp: 520, radius: 1.15, speed: 3.7, dmg: 7, gold: [140, 240], aggro: 16, build: buildLavaBudgeDragon },
   darksycledragon: { name: 'Darksycle Dragon', hp: 155, radius: 1.9, speed: 2.7, dmg: 5, gold: [30, 48], aggro: 17, build: buildDarksycleDragon },
   volcanum: { name: 'Volcanum', hp: 2400, radius: 2.55, speed: 3.15, dmg: 12, gold: [700, 1100], aggro: 30, build: buildVolcanumDragon },
   snowyeti: { name: 'Ravenous Snow Yeti', hp: 210, radius: 2.4, speed: 3.0, dmg: 5, gold: [55, 85], aggro: 18, build: buildSnowYeti },
@@ -177,7 +182,7 @@ export class Monster {
     this.obj.add(built.root);
     game.scene.add(this.obj);
     this.obj.position.set(x, this.y, z);
-    this.baseScale = type === 'voidslime' ? 1.15 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : 1;
+    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : 1;
     this.air = false;
     this.attacking = false;
     this.chargeDir = new THREE.Vector3();
@@ -314,7 +319,7 @@ export class Monster {
     const g = this.game;
     this.hp -= dmg;
     this.flash = 0.18;
-    const drake = this.type === 'budgedragon';
+    const drake = isBudge(this.type);
     const dusk = this.type === 'darksycledragon';
     const volc = this.type === 'volcanum';
     const dragon = dusk || volc;
@@ -511,7 +516,7 @@ export class Monster {
     this.dead = true;
     this.deadT = 0;
     g.onMonsterKilled(this, { serverAuthoritative: !!this.serverAuthoritative });
-    g.fx.burst(this.x, this.y + 0.7 + this.hover, this.z, familyFx(this.type) ? familyFx(this.type).death : this.type === 'boar' ? [0xc9967a, 0x8a5634, 0xffffff] : this.type === 'budgedragon' ? [0x6fd45a, 0xf1e6c6, 0xffffff] : this.type === 'volcanum' ? [0xff5a12, 0xffe08a, 0x1a1210] : this.type === 'darksycledragon' ? [0xb25cff, 0xd8d3ee, 0x2b2450] : this.type === 'snowyeti' ? [0xb4d0e6, 0xe6f9ff, 0x7fd0ff, 0xffffff] : this.type === 'demonknight' ? [0x3a3a42, 0xff3a1a, 0xff8a2a, 0xffffff] : this.type === 'holyknight' ? [0xdfe1e6, 0xffd27a, 0x6fb8ff, 0xffffff] : [0xc27bff, 0x57d46c, 0xffffff], 22, 4.5, 0.14, 0.8);
+    g.fx.burst(this.x, this.y + 0.7 + this.hover, this.z, familyFx(this.type) ? familyFx(this.type).death : this.type === 'boar' ? [0xc9967a, 0x8a5634, 0xffffff] : this.type === 'budgedragon' ? [0x6fd45a, 0xf1e6c6, 0xffffff] : this.type === 'lavabudgedragon' ? [0xff5a12, 0xffb236, 0x2a2428, 0xffffff] : this.type === 'volcanum' ? [0xff5a12, 0xffe08a, 0x1a1210] : this.type === 'darksycledragon' ? [0xb25cff, 0xd8d3ee, 0x2b2450] : this.type === 'snowyeti' ? [0xb4d0e6, 0xe6f9ff, 0x7fd0ff, 0xffffff] : this.type === 'demonknight' ? [0x3a3a42, 0xff3a1a, 0xff8a2a, 0xffffff] : this.type === 'holyknight' ? [0xdfe1e6, 0xffd27a, 0x6fb8ff, 0xffffff] : [0xc27bff, 0x57d46c, 0xffffff], 22, 4.5, 0.14, 0.8);
     g.audio.pop();
     g.hud.removePlate(this.id);
     this.clearWarn();
@@ -520,7 +525,7 @@ export class Monster {
     this.state = 'dead';
     this.vy = Math.max(this.vy, this.type === 'slime' || this.type === 'voidslime' ? 3.5 : 1.5);
     g.fx.impact(this.x, this.y + 0.9 + this.hover, this.z, this.flashDir.x, this.flashDir.z, [0xffffff, 0xfff2c0], 2.2);
-    if (this.type === 'budgedragon' || this.type === 'darksycledragon' || this.type === 'volcanum' || this.type === 'snowyeti' || KNIGHT_TYPES.has(this.type) || familyFx(this.type)?.slowmo) {
+    if (isBudge(this.type) || this.type === 'darksycledragon' || this.type === 'volcanum' || this.type === 'snowyeti' || KNIGHT_TYPES.has(this.type) || familyFx(this.type)?.slowmo) {
       g.slowmo(0.55, 0.3);
       g.shake(0.35);
       g.punch(0.5);
@@ -724,7 +729,9 @@ export class Monster {
     const g = this.game;
     const home = this.realm || 'over';
     const here = g.world?.realm || 'over';
-    if (home !== here) {
+    // Both dens are the 'cave' realm: a monster of the other den stays out of sight.
+    const otherDen = home === 'cave' && here === 'cave' && g.world?.den && !g.world.den.contains(this.x, this.z);
+    if (home !== here || otherDen) {
       this.obj.visible = false;
       if (this.dead) this.deadAnim(dt);
       return;
@@ -948,7 +955,8 @@ export class Monster {
           }
           break;
         }
-        case 'budgedragon': {
+        case 'budgedragon':
+        case 'lavabudgedragon': {
           const rage = this.enraged ? 1.3 : 1;
           if (this.state === 'idle' || this.state === 'wander') {
             if (sees) {
@@ -1317,7 +1325,7 @@ export class Monster {
       mvx *= slow;
       mvz *= slow;
     }
-    const accel = this.type === 'boar' ? (this.state === 'charge' ? 24 : 9) : this.type === 'budgedragon' ? 8 : this.type === 'darksycledragon' ? 5 : this.type === 'wraith' ? 4 : this.type === 'orcscout' ? 11 : this.type === 'snowyeti' ? 7 : KNIGHT_TYPES.has(this.type) ? (this.state === 'dash' ? 30 : 8) : familyFx(this.type) ? (familyFx(this.type).accelFn ? familyFx(this.type).accelFn(this) : familyFx(this.type).accel ?? 10) : 30;
+    const accel = this.type === 'boar' ? (this.state === 'charge' ? 24 : 9) : isBudge(this.type) ? 8 : this.type === 'darksycledragon' ? 5 : this.type === 'wraith' ? 4 : this.type === 'orcscout' ? 11 : this.type === 'snowyeti' ? 7 : KNIGHT_TYPES.has(this.type) ? (this.state === 'dash' ? 30 : 8) : familyFx(this.type) ? (familyFx(this.type).accelFn ? familyFx(this.type).accelFn(this) : familyFx(this.type).accel ?? 10) : 30;
     const ak = 1 - Math.exp(-accel * dt);
     this.smx = (this.smx || 0) + (mvx - (this.smx || 0)) * ak;
     this.smz = (this.smz || 0) + (mvz - (this.smz || 0)) * ak;
@@ -1417,7 +1425,7 @@ export class Monster {
     this.lookSm = (this.lookSm || 0) + (lookYaw - (this.lookSm || 0)) * Math.min(1, dt * 5);
     o.rotation.set(0, this.vyaw, this.type === 'slime' || this.type === 'voidslime' ? 0 : this.bank);
 
-    const heavy = this.type === 'budgedragon' || this.type === 'darksycledragon' || yeti || knight || !!fam?.FX[this.type].heavy;
+    const heavy = isBudge(this.type) || this.type === 'darksycledragon' || yeti || knight || !!fam?.FX[this.type].heavy;
     const hitPose = hk > 0 ? hitReactionPose(this.flashDir.x, this.flashDir.z, this.yaw, this.hitWeight || 1) : null;
     let rootX = -hk * (heavy ? 0.1 : 0.3) + (this.type === 'slime' || this.type === 'voidslime' ? 0 : clamp(-(this.accAlong || 0) * (heavy ? 0.004 : 0.007), -0.12, 0.12));
     if (hitPose) rootX += hitPose.pitch * hk;
@@ -1551,7 +1559,7 @@ export class Monster {
       p.cloth.rotation.x = Math.sin(c * 2) * 0.05 * gait + Math.sin(t * 2) * 0.02;
       rootY = Math.abs(Math.sin(c)) * 0.04 * gait;
       o.scale.setScalar(spawnS * this.baseScale);
-    } else if (this.type === 'budgedragon') {
+    } else if (isBudge(this.type)) {
       const p = m.parts;
       const walk = this.puppet ? 0.6 : Math.min(1, spd / 2.4);
       this.gaitC = (this.gaitC || 0) + dt * (3 + spd * 1.7);
@@ -1992,7 +2000,7 @@ export class Monster {
       p.head.rotation.x = 0.4 * k;
       const k2 = dissolve(0.7, 0.5, [0x6a9a48, 0x5a4030, 0xe6dcc4]);
       o.scale.setScalar(bs * (1 - k2 * k2));
-    } else if (this.type === 'budgedragon') {
+    } else if (isBudge(this.type)) {
       const p = m.parts;
       const kr = ease(clamp(u / 0.3, 0, 1));
       const kt = ease(clamp((u - 0.3) / 0.45, 0, 1));
@@ -2122,7 +2130,6 @@ export class Spawner {
     }
     this.fillChickens(99);
     // The iPad dies if the dragon, knights and jungle packs are built in the same breath as the first picture.
-    // Keep the heavy spawn deferred, but let fillVolcanum create the lair boss on its next update.
     if (nearOnly) {
       this.volcanumT = 0;
       return;
@@ -2167,12 +2174,6 @@ export class Spawner {
     if (w.cave) {
       const den = this.spawn('darksycledragon', w.cave.nest.x, w.cave.nest.z, false);
       den.realm = 'cave';
-    }
-    if (w.volcanumLair) {
-      const lair = this.spawn('volcanum', w.volcanumLair.x, w.volcanumLair.z, false);
-      lair.home = { x: w.volcanumLair.x, z: w.volcanumLair.z };
-      this.volcanumSpawned = true;
-      this.volcanumT = 0;
     }
   }
 
@@ -2371,34 +2372,12 @@ export class Spawner {
     }
   }
 
-  fillVolcanum() {
-    const g = this.game;
-    const lair = g.world?.volcanumLair;
-    if (!lair || g.world?.realm !== 'over') return;
-
-    // The light/safe boot skips heavy bosses during the loading screen. Spawn
-    // Volcanum on the first world update after entry instead of making hunters
-    // wait through the full respawn cooldown.
-    const alive = g.monsters.some((m) => !m.dead && m.type === 'volcanum');
-    if (alive) {
-      this.volcanumSpawned = true;
-      this.volcanumT = 0;
-      return;
-    }
-
-    const initialSpawn = !this.volcanumSpawned;
-    this.volcanumT = (this.volcanumT || 0) + 1;
-    if (this.volcanumT < (initialSpawn ? 1 : 90)) return;
-
-    // Keep the respawn from appearing directly on top of a hunter, but never
-    // block the first lair spawn just because the hunter has reached the nest.
-    if (!initialSpawn && Math.hypot(lair.x - g.player.pos.x, lair.z - g.player.pos.z) < 28) return;
-
-    this.volcanumT = 0;
-    this.volcanumSpawned = true;
-    const m = this.spawn('volcanum', lair.x, lair.z);
-    m.home = { x: lair.x, z: lair.z };
-  }
+  /**
+   * Volcanum no longer stands outside. He lives in the Volcano Den, behind the rune gate on Cinderfall's
+   * south shoulder; the den stocks him and the Lava Budge Dragons (src/world/cave.js), and on World 1 the
+   * server runs them. Nothing to tend on the overworld.
+   */
+  fillVolcanum() {}
 
   fillWarden() {
     const g = this.game;

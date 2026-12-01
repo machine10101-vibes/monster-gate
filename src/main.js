@@ -441,7 +441,7 @@ class Game {
     };
     this.scene?.traverse(visit);
     this.world?.group?.traverse(visit);
-    this.world?.cave?.group?.traverse(visit);
+    for (const den of this.world?.dens || []) den.group.traverse(visit);
     this.world?.rift?.group?.traverse(visit);
     this.world?.colosseum?.group?.traverse(visit);
     for (const row of this.world?.parked || []) row.obj?.traverse?.(visit);
@@ -483,7 +483,7 @@ class Game {
       shadows,
       singles: [
         hide(this.world.group),
-        hide(this.world.cave?.group),
+        ...(this.world.dens || []).map((den) => hide(den.group)),
         hide(this.player?.obj),
         hide(this.snowfall?.points),
         hide(this.ashfall?.points),
@@ -530,7 +530,7 @@ class Game {
     this.world = new World(this.quality);
     await this.world.build(progress);
     this.scene.add(this.world.group);
-    if (this.world.cave) this.scene.add(this.world.cave.group);
+    for (const den of this.world.dens) this.scene.add(den.group);
     if (this.world.rift) this.scene.add(this.world.rift.group);
     if (this.world.colosseum) this.scene.add(this.world.colosseum.group);
     this.sky = new Sky(this.scene, this.quality);
@@ -660,7 +660,7 @@ class Game {
     document.getElementById('title').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
     const returning = this.restoreHunter();
-    if (this.world.realm === 'cave') this.hud.banner('Dragon Cave', 'Darksycle Den', 3200);
+    if (this.world.realm === 'cave') this.hud.banner(this.world.den.banner[0], this.world.den.banner[1], 3200);
     else if (returning) this.hud.banner('Welcome back', this.character.name, 3200);
     else {
       this.hud.banner('Village', 'Oakhollow', 3600);
@@ -1849,7 +1849,7 @@ class Game {
     if (!h) return false;
     this.rank = h.rank;
     if (h.quest?.text) this.quest = { text: h.quest.text, n: h.quest.n, total: h.quest.total };
-    if (h.realm === 'cave' && this.world.cave) enterCave(this);
+    if (h.realm === 'cave' && this.world.cave) enterCave(this, this.world.denAt(h.x, h.z) || this.world.cave);
     else if (h.realm === 'rift' && this.world.waygate) {
       const o = this.world.rift?.outside || this.world.waygate;
       const y = this.world.heightAt(o.x, o.z);
@@ -3563,7 +3563,7 @@ class Game {
   enterPvpArenaFromServer(info) {
     const w = this.world, arena = w?.colosseum, pose = info?.pose;
     if (!w || !arena || !pose || !this.player || w.realm === 'rift') return false;
-    if (w.cave) w.cave.group.visible = false;
+    w.hideDens();
     if (w.rift) w.rift.group.visible = false;
     w.group.visible = false;
     arena.group.visible = true;
@@ -3594,7 +3594,8 @@ class Game {
     const realm = zone === 'cave' ? 'cave' : zone === 'rift' ? 'rift' : 'over';
     w.realm = realm;
     w.group.visible = realm === 'over';
-    if (w.cave) w.cave.group.visible = realm === 'cave';
+    w.hideDens();
+    if (realm === 'cave') w.showDen(w.denAt(Number(pose?.x), Number(pose?.z)) || w.den);
     if (w.rift) w.rift.group.visible = realm === 'rift';
     if (pose) {
       this.player.pos.set(Number(pose.x) || 72, Number(pose.y) || 3, Number(pose.z) || 72.5);
@@ -3610,7 +3611,7 @@ class Game {
     this.sky.indoors = realm !== 'over';
     this.snapCamera();
     this.zone = zone;
-    this.hud.setArea(zone === 'cave' ? 'Darksycle Den' : zone === 'rift' ? 'Waygate Rift' : zone);
+    this.hud.setArea(zone === 'cave' ? w.den.name : zone === 'rift' ? 'Waygate Rift' : zone);
     this.refreshHud?.();
     return true;
   }
@@ -4788,7 +4789,7 @@ class Game {
     if (this.world.realm === 'cave') {
       if (this.zone !== 'cave') {
         this.zone = 'cave';
-        this.hud.setArea('Darksycle Den');
+        this.hud.setArea(this.world.den.name);
       }
       this.forestAmt += (0 - this.forestAmt) * Math.min(1, dt * 1.5);
       this.chill += (0 - this.chill) * Math.min(1, dt * 2);
@@ -4951,6 +4952,7 @@ class Game {
     if (!this.campParked) this.player.update(dt);
     updateCaveTravel(this, dt);
     tendCaveDragon(this, dt);
+    if (this.world.realm === 'cave') this.world.den.update?.(dt);
     updateRift(this, dt);
     if (this.player) updateSkillWorld(this, dt);
     this.net.update(dt);
@@ -5046,7 +5048,7 @@ class Game {
       this.ashfall.update(dt, t, this.camera.position, this.world.realm === 'cave' || this.world.realm === 'rift' ? 0 : this.ember);
     }
     const camp = this.charSelect?.active ? this.charSelect.stage : null;
-    const lights = camp ? camp.lightSpots : this.world.realm === 'cave' ? this.world.cave.lights : this.world.realm === 'rift' ? this.world.rift.lights : this.world.lightSpots;
+    const lights = camp ? camp.lightSpots : this.world.realm === 'cave' ? this.world.den.lights : this.world.realm === 'rift' ? this.world.rift.lights : this.world.lightSpots;
     if (camp) this.sky.assignTorchLights(lights, camp.origin.x, camp.origin.z);
     else this.sky.assignTorchLights(lights, P.pos.x, P.pos.z);
     const night = this.sky.night;

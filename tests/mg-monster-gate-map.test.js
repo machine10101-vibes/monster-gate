@@ -8,7 +8,8 @@ test('Monster Gate map markers stay tied to their realm while streamed meshes de
   const cave = {};
   const outside = { x: 104, z: 220, mapParent: overworld, group: { parent: null } };
   const inside = { x: 820, z: 828.4, mapParent: cave, group: { parent: null } };
-  const world = { group: overworld, cave: { group: cave }, runeGates: [outside, inside], realm: 'over' };
+  // Both dens are the 'cave' realm; `den` is the one the hunter is in.
+  const world = { group: overworld, cave: { group: cave }, den: { group: cave }, runeGates: [outside, inside], realm: 'over' };
 
   assert.deepEqual(visibleMonsterGates(world), [outside]);
   world.realm = 'cave';
