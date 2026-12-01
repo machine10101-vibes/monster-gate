@@ -166,7 +166,7 @@ test('the King brings icicles down from the roof of the hall: telegraphed, on op
 
 test('the World 1 database migration only adds the Yeti King axe to the gear rewards', () => {
   const before = src('../supabase/migrations/20261201120000_world_reward_attack_defense_xp.sql');
-  const after = src('../supabase/migrations/20261201150000_world_reward_yeti_king_axe.sql');
+  const after = src('../supabase/migrations/20261201133921_world_reward_yeti_king_axe.sql');
   const fn = (s) => s.slice(s.indexOf('create or replace function public.grant_world_reward('));
   const list = "'holyhelm','holychest','holyarms','holylegs','holyboots','holyhammer','ashenbrand'\n";
   const next = "'holyhelm','holychest','holyarms','holylegs','holyboots','holyhammer','ashenbrand',\n      'yetikingaxe'\n";
