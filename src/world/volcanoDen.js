@@ -19,6 +19,21 @@ const noise = (x, z, s = 1) => {
   return v - Math.floor(v);
 };
 
+/** Smooth value noise (0..1) for floor patches and wall strata, so the ground reads in patches, not a checkerboard. */
+function vnoise(x, z, s = 1) {
+  const x0 = Math.floor(x);
+  const z0 = Math.floor(z);
+  const fx = x - x0;
+  const fz = z - z0;
+  const u = fx * fx * (3 - 2 * fx);
+  const v = fz * fz * (3 - 2 * fz);
+  const a = noise(x0, z0, s);
+  const b = noise(x0 + 1, z0, s);
+  const c = noise(x0, z0 + 1, s);
+  const d = noise(x0 + 1, z0 + 1, s);
+  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+}
+
 function segDist(px, pz, ax, az, bx, bz) {
   const dx = bx - ax;
   const dz = bz - az;
@@ -36,7 +51,7 @@ export function planVolcanoDen() {
   const lx0 = V.lake.x - OX;
   const lz0 = V.lake.z - OZ;
   // Small lava pools set into the pockets, off the walking line.
-  const pools = [[15.5, 99, 2.2], [47, 74, 2.4], [40.5, 49.5, 2.0], [22, 114, 1.6]];
+  const pools = [[15.5, 99, 2.2], [47, 74, 2.4], [40.5, 49.5, 2.0], [22, 114, 1.6], ...V.falls.map(([fx, fz]) => [fx, fz, 1.8])];
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
       const i = z * W + x;
@@ -81,36 +96,58 @@ export function buildVolcanoDen(world) {
   const slope = new Float32Array(W * D);
   const forest = new Float32Array(W * D);
   const wallCells = [];
+  // Distance to the nearest lava, for the heat glow on the ground around it.
+  const heat = new Float32Array(W * D).fill(99);
+  for (let i = 0; i < W * D; i++) if (lava[i]) heat[i] = 0;
+  for (let pass = 0; pass < 6; pass++) {
+    for (let z = 1; z < D - 1; z++) {
+      for (let x = 1; x < W - 1; x++) {
+        const i = z * W + x;
+        heat[i] = Math.min(heat[i], heat[i - 1] + 1, heat[i + 1] + 1, heat[i - W] + 1, heat[i + W] + 1);
+      }
+    }
+  }
+  const ccx = V.chamber.x - OX;
+  const ccz = V.chamber.z - OZ;
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
       const i = z * W + x;
       const n = noise(x, z, 5);
+      const patch = vnoise(x * 0.16, z * 0.16, 11) * 0.7 + vnoise(x * 0.45, z * 0.45, 12) * 0.3;
       let h = FLOOR + n * 0.08;
-      let tile = n > 0.55 ? TILE.CINDER : TILE.DARK_STONE;
-      let r = 0.8;
-      let g = 0.68;
-      let b = 0.62;
+      // Patches of pale ash, dark stone and ember-flecked cinder.
+      let tile = patch < 0.36 ? TILE.ASH : patch < 0.62 ? TILE.DARK_STONE : TILE.CINDER;
+      const warm = Math.max(0, 1 - heat[i] / 6);
+      let r = 0.78 + warm * 0.42 + n * 0.05;
+      let g = 0.66 + warm * 0.06;
+      let b = 0.6 - warm * 0.18;
       if (!open[i]) {
+        // The crater wall behind Volcanum climbs in terraces, so the chamber reads as the inside of a cone.
+        const cd = Math.hypot(x + 0.5 - ccx, z + 0.5 - ccz);
+        const beyond = cd - V.chamber.r;
+        const crater = z < ccz + 8 && beyond < 14;
         h = WALL + n * 0.9;
-        tile = n > 0.7 ? TILE.OBSIDIAN : TILE.BASALT;
-        r = 0.52;
-        g = 0.46;
-        b = 0.5;
+        if (crater) h = beyond < 2 ? 7.2 : beyond < 4.5 ? 10.2 : beyond < 7.5 ? 13.4 : 16.4;
+        h += vnoise(x * 0.3, z * 0.3, 13) * 0.8;
+        const strata = vnoise(x * 0.2, z * 0.6, 14);
+        tile = strata > 0.68 ? TILE.OBSIDIAN : strata < 0.3 ? TILE.ASH : TILE.BASALT;
+        r = 0.5 + strata * 0.12;
+        g = 0.44 + strata * 0.06;
+        b = 0.48;
         wallCells.push(i);
       } else if (lava[i]) {
         const fl = 0.92 + n * 0.3;
         h = LAVA_H;
         tile = TILE.LAVA;
-        // Deeper than the overworld's lava tint: in the dark of the den it must read as molten, not pale.
         r = 1.35 * fl;
         g = 0.62 * fl;
         b = 0.22;
       } else if (shore[i]) {
         h = FLOOR - 0.4;
         tile = TILE.OBSIDIAN;
-        r = 0.9;
-        g = 0.7;
-        b = 0.62;
+        r = 1.05;
+        g = 0.66;
+        b = 0.5;
       }
       H[i] = h;
       top[i] = tile;
@@ -205,25 +242,39 @@ export function buildVolcanoDen(world) {
   for (const lx of [-3.3, 3.3]) world.circle(gateX + lx, gateZ, 0.9);
 
   /* ---------------------------- lava particles ---------------------------- */
+  // One additive point cloud carries four kinds of fire: spouts from the lake, drips down the walls,
+  // splashes where the lavafalls land, and embers rising everywhere through the hot air.
   const SPOUTS = V.spouts;
+  const FALLS = V.falls.map(([fx, fz]) => ({ x: OX + fx, z: OZ + fz }));
   const PER_SPOUT = 96;
+  const PER_DRIP = 3;
+  const PER_FALL = 26;
+  const EMBERS = 170;
   const DRIPS = [];
-  // Lava drips down the wall of the chamber and the cave: one point for each of a ring of wall cells.
+  // Lava drips down the wall of the chamber: one point for each of a ring of wall cells beside open ground.
   const dripCells = wallCells.filter((i) => {
     const x = i % W;
     const z = Math.floor(i / W);
     const near = Math.hypot(x - (V.chamber.x - OX), z - (V.chamber.z - OZ)) < V.chamber.r + 3;
-    return near && noise(x, z, 21) > 0.82 && ((open[i - 1] && x > 0) || (open[i + 1]) || (open[i - W]) || (open[i + W]));
+    return near && noise(x, z, 21) > 0.8 && (open[i - 1] || open[i + 1] || open[i - W] || open[i + W]);
   });
-  for (const i of dripCells.slice(0, 26)) {
-    DRIPS.push({ x: OX + (i % W) + 0.5, z: OZ + Math.floor(i / W) + 0.5 });
+  for (const i of dripCells.slice(0, 30)) {
+    DRIPS.push({ x: OX + (i % W) + 0.5, z: OZ + Math.floor(i / W) + 0.5, y: H[i] + 0.2 });
   }
-  const N = SPOUTS.length * PER_SPOUT + DRIPS.length * 3;
+  const emberCells = [];
+  for (let i = 0; i < W * D; i++) if (open[i] && !lava[i] && noise(i % W, Math.floor(i / W), 31) > 0.45) emberCells.push(i);
+  const kinds = [
+    ...Array.from({ length: SPOUTS.length * PER_SPOUT }, (_, k) => ({ kind: 'spout', src: Math.floor(k / PER_SPOUT) })),
+    ...Array.from({ length: DRIPS.length * PER_DRIP }, (_, k) => ({ kind: 'drip', src: k % DRIPS.length })),
+    ...Array.from({ length: FALLS.length * PER_FALL }, (_, k) => ({ kind: 'splash', src: k % FALLS.length })),
+    ...Array.from({ length: emberCells.length ? EMBERS : 0 }, () => ({ kind: 'ember', src: 0 })),
+  ];
+  const N = kinds.length;
   const pos = new Float32Array(N * 3);
   const col = new Float32Array(N * 3);
   const size = new Float32Array(N);
   const life = new Float32Array(N);
-  const state = [];
+  const state = kinds;
   const palette = [[1.0, 0.42, 0.08], [1.0, 0.62, 0.16], [1.0, 0.82, 0.3], [0.9, 0.25, 0.05]];
   const respawn = (k, fresh) => {
     const s = state[k];
@@ -239,28 +290,45 @@ export function buildVolcanoDen(world) {
       s.vx = Math.cos(a) * sp;
       s.vz = Math.sin(a) * sp;
       s.max = (2 * s.vy) / 9 + 0.3;
-    } else {
+    } else if (s.kind === 'drip') {
       const d = DRIPS[s.src];
-      s.x = d.x;
-      s.z = d.z;
-      s.y = WALL + 0.2 - Math.random() * 0.4;
+      s.x = d.x + (Math.random() - 0.5) * 0.5;
+      s.z = d.z + (Math.random() - 0.5) * 0.5;
+      s.y = d.y - Math.random() * 0.4;
       s.vx = 0;
       s.vz = 0;
       s.vy = -0.4;
       s.max = 1.7 + Math.random() * 1.2;
+    } else if (s.kind === 'splash') {
+      const f = FALLS[s.src];
+      s.x = f.x + (Math.random() - 0.5) * 1.6;
+      s.z = f.z + (Math.random() - 0.5) * 0.8;
+      s.y = LAVA_H + 0.15;
+      const a = Math.random() * Math.PI * 2;
+      const sp = 0.6 + Math.random() * 1.6;
+      s.vx = Math.cos(a) * sp;
+      s.vz = Math.sin(a) * sp;
+      s.vy = 2.4 + Math.random() * 3.2;
+      s.max = 0.5 + Math.random() * 0.5;
+    } else {
+      const i = emberCells[Math.floor(Math.random() * emberCells.length)];
+      s.x = OX + (i % W) + Math.random();
+      s.z = OZ + Math.floor(i / W) + Math.random();
+      s.y = FLOOR + Math.random() * 1.5;
+      s.vx = (Math.random() - 0.5) * 0.5;
+      s.vz = (Math.random() - 0.5) * 0.5;
+      s.vy = 0.6 + Math.random() * 1.4;
+      s.max = 3 + Math.random() * 3.5;
     }
     s.age = fresh ? Math.random() * s.max : 0;
   };
+  const SIZE = { spout: [0.9, 0.9], drip: [0.5, 0.3], splash: [0.6, 0.5], ember: [0.22, 0.2] };
   for (let k = 0; k < N; k++) {
-    const isSpout = k < SPOUTS.length * PER_SPOUT;
-    state.push(isSpout
-      ? { kind: 'spout', src: Math.floor(k / PER_SPOUT) }
-      : { kind: 'drip', src: DRIPS.length ? (k - SPOUTS.length * PER_SPOUT) % DRIPS.length : 0 });
     const c = palette[k % palette.length];
-    col.set(c, k * 3);
-    size[k] = isSpout ? 0.9 + Math.random() * 0.9 : 0.5 + Math.random() * 0.3;
-    if (!isSpout && !DRIPS.length) state[k].kind = 'none';
-    if (state[k].kind !== 'none') respawn(k, true);
+    col.set(state[k].kind === 'ember' ? palette[2 - (k % 2)] : c, k * 3);
+    const [s0, s1] = SIZE[state[k].kind];
+    size[k] = s0 + Math.random() * s1;
+    respawn(k, true);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -353,6 +421,196 @@ export function buildVolcanoDen(world) {
   surface.frustumCulled = false;
   group.add(surface);
 
+  // One clock for every moving lava surface: the lake, the falls and the fissures.
+  const uTime = { value: 0 };
+  lavaMat.uniforms.uTime = uTime;
+
+  /* ------------------------------- lavafalls ------------------------------- */
+  // Lava pours down the terraced crater wall behind Volcanum into the pools at its foot.
+  const fallMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    uniforms: { uTime },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv; uniform float uTime;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+      void main(){
+        float flow = noise(vec2(vUv.x * 4.0, vUv.y * 7.0 + uTime * 2.2)) * 0.65 + noise(vec2(vUv.x * 9.0, vUv.y * 15.0 + uTime * 3.4)) * 0.35;
+        float edge = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
+        float body = edge * (0.55 + flow * 0.6);
+        if (body < 0.18) discard;
+        vec3 c = mix(vec3(0.5, 0.06, 0.02), vec3(1.0, 0.42, 0.05), smoothstep(0.3, 0.6, flow));
+        c = mix(c, vec3(1.0, 0.86, 0.4), smoothstep(0.68, 0.9, flow) * edge);
+        gl_FragColor = vec4(c, clamp(body * 1.4, 0.0, 1.0));
+      }`,
+  });
+  for (const f of FALLS) {
+    // A ribbon leaning back up the terraces: wide at the foot, from the pool to high on the crater wall.
+    const z0 = f.z - 1.2;
+    const geo = new THREE.BufferGeometry();
+    const top = 17.5;
+    const w0 = 1.1;
+    const w1 = 0.7;
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([
+      f.x - w0, LAVA_H, z0, f.x + w0, LAVA_H, z0, f.x + w1, top, z0 - 6.5, f.x - w1, top, z0 - 6.5,
+    ], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    const fall = new THREE.Mesh(geo, fallMat);
+    fall.renderOrder = 4;
+    fall.frustumCulled = false;
+    group.add(fall);
+    lights.push({ x: f.x, y: 3, z: f.z, color: 0xff5a12 });
+  }
+
+  /* ------------------------------ glowing fissures ------------------------------ */
+  // Thin cracks of lava in the floor of the chamber and the pockets. Decoration: they can be walked over.
+  const crackPos = [];
+  const crackIdx = [];
+  const crackSeeds = [
+    ...Array.from({ length: 9 }, (_, k) => {
+      const a = (k / 9) * Math.PI * 2 + 0.4;
+      const r = V.lake.r + 4 + (k % 3) * 2.2;
+      return [V.lake.x - OX + Math.cos(a) * r, V.lake.z - OZ + Math.sin(a) * r, a + Math.PI / 2];
+    }),
+    ...V.pockets.map(([px, pz], k) => [px + 2, pz - 1, k * 1.7]),
+  ];
+  crackSeeds.forEach(([cx, cz, heading], k) => {
+    let x = cx;
+    let z = cz;
+    let a = heading;
+    for (let step = 0; step < 9; step++) {
+      const nx = x + Math.cos(a) * 1.1;
+      const nz = z + Math.sin(a) * 1.1;
+      const i = Math.floor(nz) * W + Math.floor(nx);
+      if (nx < 1 || nz < 1 || nx >= W - 1 || nz >= D - 1 || !open[i] || lava[i] || shore[i]) break;
+      const y = H[i] + 0.035;
+      const wdt = 0.05 + noise(k, step, 41) * 0.05;
+      const px = -Math.sin(a) * wdt;
+      const pz = Math.cos(a) * wdt;
+      const b = crackPos.length / 3;
+      crackPos.push(OX + x + px, y, OZ + z + pz, OX + x - px, y, OZ + z - pz, OX + nx - px, y, OZ + nz - pz, OX + nx + px, y, OZ + nz + pz);
+      crackIdx.push(b, b + 2, b + 1, b, b + 3, b + 2);
+      x = nx;
+      z = nz;
+      a += (noise(k, step, 43) - 0.5) * 1.1;
+    }
+  });
+  const crackGeo = new THREE.BufferGeometry();
+  crackGeo.setAttribute('position', new THREE.Float32BufferAttribute(crackPos, 3));
+  crackGeo.setIndex(crackIdx);
+  const crackMat = new THREE.ShaderMaterial({
+    toneMapped: false,
+    uniforms: { uTime },
+    vertexShader: `varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec2 vP; uniform float uTime;
+      void main(){ float p = 0.5 + 0.5 * sin(uTime * 1.8 + vP.x * 0.9 + vP.y * 0.7);
+        gl_FragColor = vec4(mix(vec3(0.95, 0.24, 0.03), vec3(1.0, 0.72, 0.25), p), 1.0); }`,
+  });
+  const cracks = new THREE.Mesh(crackGeo, crackMat);
+  cracks.frustumCulled = false;
+  group.add(cracks);
+
+  /* ------------------------------ heat haze ------------------------------ */
+  // An orange haze over the lake that lights the shore and the smoke above it.
+  const hazeMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    uniforms: { uTime },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec2 vUv; uniform float uTime;
+      void main(){ float d = length(vUv - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 2.0) * (0.34 + 0.06 * sin(uTime * 1.3));
+        gl_FragColor = vec4(vec3(1.0, 0.42, 0.1) * a, a); }`,
+  });
+  const haze = new THREE.Mesh(new THREE.PlaneGeometry(V.lake.r * 3.4, V.lake.r * 3.4), hazeMat);
+  haze.rotation.x = -Math.PI / 2;
+  haze.position.set(V.lake.x, LAVA_H + 0.6, V.lake.z);
+  haze.renderOrder = 5;
+  group.add(haze);
+
+  /* -------------------------------- smoke -------------------------------- */
+  // Dark smoke rolls up off the lake, the lavafalls and the vents, and thins as it climbs.
+  const vents = [[10, 26], [54, 26], [18, 96], [44, 80], [33, 57]].filter(([vx, vz]) => open[vz * W + vx] && !lava[vz * W + vx]);
+  for (const [vx, vz] of vents) {
+    const x = OX + vx + 0.5;
+    const z = OZ + vz + 0.5;
+    add(volc.vents[(vx + vz) % 2], x, sample(x, z), z, vx, 1);
+    world.circle(x, z, 0.6);
+    lights.push({ x, y: sample(x, z) + 1.2, z, color: 0xff5a12 });
+  }
+  const smokeSrc = [
+    ...Array.from({ length: 6 }, () => ({ x: V.lake.x, z: V.lake.z, r: V.lake.r * 0.8, y: LAVA_H })),
+    ...FALLS.map((f) => ({ x: f.x, z: f.z, r: 1.2, y: LAVA_H })),
+    ...vents.map(([vx, vz]) => ({ x: OX + vx + 0.5, z: OZ + vz + 0.5, r: 0.3, y: sample(OX + vx, OZ + vz) + 1 })),
+  ];
+  const SMOKE = 70;
+  const sPos = new Float32Array(SMOKE * 3);
+  const sSize = new Float32Array(SMOKE);
+  const sLife = new Float32Array(SMOKE);
+  const sState = Array.from({ length: SMOKE }, (_, k) => ({ src: smokeSrc[k % smokeSrc.length] }));
+  const smokeRespawn = (k, fresh) => {
+    const s = sState[k];
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.random() * s.src.r;
+    s.x = s.src.x + Math.cos(a) * r;
+    s.z = s.src.z + Math.sin(a) * r;
+    s.y = s.src.y + 0.4;
+    s.vx = (Math.random() - 0.5) * 0.5;
+    s.vz = (Math.random() - 0.5) * 0.5 - 0.15;
+    s.vy = 1.1 + Math.random() * 1.2;
+    s.max = 6 + Math.random() * 5;
+    s.age = fresh ? Math.random() * s.max : 0;
+  };
+  for (let k = 0; k < SMOKE; k++) smokeRespawn(k, true);
+  const smokeGeo = new THREE.BufferGeometry();
+  smokeGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+  smokeGeo.setAttribute('aSize', new THREE.BufferAttribute(sSize, 1));
+  smokeGeo.setAttribute('aLife', new THREE.BufferAttribute(sLife, 1));
+  const smokeMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uScale: { value: 600 } },
+    vertexShader: `
+      attribute float aSize; attribute float aLife; uniform float uScale; varying float vA;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; vA = aLife; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `
+      varying float vA;
+      void main(){ vec2 c = gl_PointCoord - 0.5; float d = length(c) * 2.0; float a = pow(max(0.0, 1.0 - d), 1.8) * vA;
+        gl_FragColor = vec4(vec3(0.11, 0.08, 0.07), a); }`,
+  });
+  const smoke = new THREE.Points(smokeGeo, smokeMat);
+  smoke.frustumCulled = false;
+  smoke.renderOrder = 7;
+  group.add(smoke);
+
+  /* ------------------------------ Volcanum's nest ------------------------------ */
+  // A crown of obsidian spires on the crater wall behind him, bones of what came before, and two braziers.
+  for (let k = 0; k < 9; k++) {
+    const a = Math.PI + 0.25 + (k / 8) * (Math.PI - 0.5);
+    const x = V.nest.x + Math.cos(a) * 7.5;
+    const z = V.nest.z + Math.sin(a) * 6;
+    add(volc.obsidianSpires[k % 3], x, sample(x, z), z, a * 3, 1.1 + (k % 3) * 0.25);
+  }
+  for (const [dx, dz, kind] of [[-4.5, 2.5, 'ribs'], [5, 3, 'skulls'], [-2, 4.5, 'skulls'], [3.5, -1.5, 'ribs']]) {
+    const x = V.nest.x + dx;
+    const z = V.nest.z + dz;
+    add(volc[kind][0], x, sample(x, z), z, dx, 1);
+  }
+  for (const dx of [-6, 6]) {
+    const x = V.nest.x + dx;
+    const z = V.nest.z + 5;
+    add(volc.brazierDemon[0], x, sample(x, z), z, 0, 1.2);
+    world.circle(x, z, 0.55);
+    lights.push({ x, y: sample(x, z) + 2.4, z, color: 0xff7a24 });
+  }
+
   const walk = new Uint8Array(W * D);
   for (let i = 0; i < W * D; i++) walk[i] = open[i] && !lava[i] ? 1 : 0;
 
@@ -394,16 +652,19 @@ export function buildVolcanoDen(world) {
       if (lx < 0 || lz < 0 || lx >= W || lz >= D) return false;
       return walk[lz * W + lx] === 1;
     },
-    /** Moves the lava fountains and drips. Called every frame while the den is on screen. */
+    /** Moves the lava, the fire, the embers and the smoke. Called every frame while the den is on screen. */
     update(dt) {
       if (!group.visible) return;
-      lavaMat.uniforms.uTime.value += dt;
+      uTime.value += dt;
       for (let k = 0; k < N; k++) {
         const s = state[k];
-        if (s.kind === 'none') continue;
         s.age += dt;
         if (s.age >= s.max) respawn(k, false);
-        if (s.kind === 'spout') s.vy -= 9 * dt;
+        if (s.kind === 'spout' || s.kind === 'splash') s.vy -= 9 * dt;
+        else if (s.kind === 'ember') {
+          s.vx += (Math.random() - 0.5) * dt * 1.4;
+          s.vz += (Math.random() - 0.5) * dt * 1.4;
+        }
         s.x += s.vx * dt;
         s.y += s.vy * dt;
         s.z += s.vz * dt;
@@ -412,11 +673,31 @@ export function buildVolcanoDen(world) {
         pos[k * 3] = s.x;
         pos[k * 3 + 1] = s.y;
         pos[k * 3 + 2] = s.z;
-        const u = s.age / s.max;
-        life[k] = Math.max(0, s.kind === 'spout' ? (1 - u * u) * 0.9 : Math.sin(Math.min(1, u) * Math.PI) * 0.9);
+        const u = Math.min(1, s.age / s.max);
+        life[k] = s.kind === 'spout' ? (1 - u * u) * 0.9
+          : s.kind === 'splash' ? (1 - u) * 0.95
+            : s.kind === 'ember' ? Math.sin(u * Math.PI) * (0.55 + 0.35 * Math.sin(s.age * 9 + k))
+              : Math.sin(u * Math.PI) * 0.9;
       }
       geo.attributes.position.needsUpdate = true;
       geo.attributes.aLife.needsUpdate = true;
+      for (let k = 0; k < SMOKE; k++) {
+        const s = sState[k];
+        s.age += dt;
+        if (s.age >= s.max) smokeRespawn(k, false);
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.z += s.vz * dt;
+        const u = s.age / s.max;
+        sPos[k * 3] = s.x;
+        sPos[k * 3 + 1] = s.y;
+        sPos[k * 3 + 2] = s.z;
+        sSize[k] = 2.2 + u * 7;
+        sLife[k] = Math.sin(u * Math.PI) * 0.42;
+      }
+      smokeGeo.attributes.position.needsUpdate = true;
+      smokeGeo.attributes.aSize.needsUpdate = true;
+      smokeGeo.attributes.aLife.needsUpdate = true;
     },
   };
 }

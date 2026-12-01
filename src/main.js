@@ -85,6 +85,7 @@ import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { ZONE, GATE, GUILD, MINE } from './world/terrain.js';
 import { updateCaveTravel, tendCaveDragon, restoreOverworld, enterCave } from './world/cave.js';
+import { updateCeilingSpikes } from './world/volcanoSpikes.js';
 import { updateRift, enterRift, lootRiftChest, leaveRift, tryEnterRift, riftReady, syncRiftFollow } from './world/rift.js';
 import {
   accountAddress,
@@ -4953,6 +4954,7 @@ class Game {
     updateCaveTravel(this, dt);
     tendCaveDragon(this, dt);
     if (this.world.realm === 'cave') this.world.den.update?.(dt);
+    updateCeilingSpikes(this, dt);
     updateRift(this, dt);
     if (this.player) updateSkillWorld(this, dt);
     this.net.update(dt);

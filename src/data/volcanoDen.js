@@ -28,6 +28,8 @@ export const VOLCANO_DEN = {
   halfWidth: 4.2,
   /** Wide pockets along the way: [x, z, radius] in local cells. */
   pockets: [[19, 100, 8.5], [41, 76, 9], [36, 53, 7.5]],
+  /** Lavafalls that pour down the crater wall behind Volcanum into small pools: [x, z] of each pool in local cells. */
+  falls: [[19.5, 8.5], [32, 3.8], [44.5, 8.5]],
   /** Lava spouts that throw fire up toward the mouth of the volcano: [x, z] in local cells. */
   spouts: [[32, 25], [27, 22], [37, 28], [31, 19]],
   /** Where the Lava Budge Dragons stand guard, in world coordinates. */
