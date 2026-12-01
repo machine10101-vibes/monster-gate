@@ -351,6 +351,7 @@ function normalizeHunter(raw, pos) {
     rank: clampInt(src.rank, 0, 6, 0),
     quest: text ? { text, n: clampInt(quest.n, 0, 999, 0), total: clampInt(quest.total, 1, 99, 5) } : null,
     realm: pos.zone,
+    ...(Number(src.poseAt) > 0 ? { poseAt: Math.floor(Number(src.poseAt)) } : {}),
   };
 }
 

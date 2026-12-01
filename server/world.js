@@ -411,6 +411,7 @@ export class World {
       pvpLosses: Number(row?.state?.pvp?.losses) || 0,
       riftClearAt: Number(row?.state?.riftClearAt) || 0,
       movedAt: 0,
+      poseAt: Date.now(),
     });
     await this.refreshAppearance(session);
     if (session.gone || session.ws.readyState !== WebSocket.OPEN) return;
@@ -519,6 +520,7 @@ export class World {
     const prevHp = session.hp;
     const prevX = session.x, prevY = session.y, prevZ = session.z, prevYaw = session.yaw;
     Object.assign(session, result.pose);
+    session.poseAt = Date.now(); // wall clock, so a newer process's pose wins over a stale one
     if (!session.pvpMatchId && next.hp != null
       && !(this.now() - (session.lastMonsterHitAt || 0) < 1200 && next.hp > session.hp)) session.hp = next.hp;
     if (session.pvpMatchId) session.zone = prevZone;

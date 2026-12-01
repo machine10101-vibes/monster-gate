@@ -30,7 +30,7 @@ export function createPersistence(options = {}) {
     for (let attempt = 0; attempt < 4; attempt++) {
       const current = await adapter.load(id);
       if (!current) throw new PersistenceError('not_found', 'Character not found.');
-      const next = sanitizeState(applyStateIncrements(mergeState(current.state || {}, withSeen(patch)), deltas));
+      const next = sanitizeState(applyStateIncrements(mergeState(current.state || {}, withSeen(staleSafe(current.state, patch))), deltas));
       try {
         const saved = await adapter.save(id, next, { expectedVersion: current.version, importedAt });
         versions.set(id, Math.max(versions.get(id) || 0, saved.version));
@@ -216,6 +216,18 @@ async function resolveAdapter(options) {
     return createSupabaseAdapter({ url, serviceRoleKey: key });
   }
   return createMemoryAdapter();
+}
+
+/**
+ * A pose save carries hunter.poseAt (wall-clock ms of that pose). If the row already holds a
+ * newer pose, e.g. written by the next World 1 process during an overlapping deploy, keep it.
+ */
+export function staleSafe(currentState, patch) {
+  const incoming = Number(patch?.hunter?.poseAt);
+  const stored = Number(currentState?.hunter?.poseAt);
+  if (!(incoming > 0) || !(stored > incoming)) return patch;
+  const { hunter, ...rest } = patch;
+  return rest;
 }
 
 function withSeen(state) {
