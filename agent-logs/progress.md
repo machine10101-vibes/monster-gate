@@ -563,3 +563,8 @@
 - Ceiling spikes (src/world/volcanoSpikes.js): while Volcanum fights the hunter in his chamber (within 34), he roars and brings down 3-4 obsidian stalactites every 7-10 s (5-6 every 4.5-6.5 s below half health). Each gets a red circle for 1.4 s, falls in the last 0.45 s, shatters, and hurts a hunter still inside (9, knockback; rolling avoids it as with any hit). The first lands where the hunter is heading. Client-driven so it works the same alone and on World 1, where the server runs his other attacks.
 - Verification: `npm test` 741/741 (tests/volcano-spikes.test.js); build and smoke ok. Browser: a volley of 4 with circles and falling meshes, 9 damage to a hunter standing still, cooldown reset; screenshots of the chamber, the far shore (nest, lavafalls, embers) and spikes embedded in the floor.
 - Not verified: the spikes in a World 1 session with other hunters (each hunter sees and dodges their own volleys).
+
+## 2026-12-01 — Release: PR #378 (be405c3)
+- PR #378 "Health potion tiers, corpse loot, bones and Spirit, the Volcano Den": merged to main by squash at be405c3 after checks `verify`, `test-and-build`, `verify-xp-persistence` passed on the merge commit (f6a6a51).
+- Merge conflicts with main (the #377 squash) resolved by keeping the branch side: the old kill-economy block in onMonsterKilled and the matching pin in tests/combat-stats.test.js.
+- Render: manual deploy dep-dc7b4at9el5s73cvqvpg (autoDeploy did not fire, as before). Pages build on be405c3 and the post-merge World 1 check are running at the time of writing; their results are recorded below once confirmed.
