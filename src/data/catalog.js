@@ -104,6 +104,23 @@ export const DROPS = {
     { id: 'yetifang', chance: 0.5, qty: [1, 2], rate: 'Uncommon' },
     { id: 'frostheart', chance: 0.25, qty: [1, 1], rate: 'Rare' },
   ],
+  // The Frozen Throne: Giant Snow Wolves shed pelts and fangs like their forest cousins, and rime from the cave.
+  giantsnowwolf: [
+    { id: 'wolfpelt', chance: 1, qty: [2, 4], rate: 'Common' },
+    { id: 'wolffang', chance: 0.75, qty: [1, 3], rate: 'Common' },
+    { id: 'rimefur', chance: 0.5, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'frostshard', chance: 0.4, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'glacierclaw', chance: 0.15, qty: [1, 1], rate: 'Rare' },
+  ],
+  // The Yeti King carries the best of every yeti part. His axe is a separate 1% drop (GEAR_DROPS).
+  yetiking: [
+    { id: 'rimefur', chance: 1, qty: [5, 9], rate: 'Common' },
+    { id: 'yetihide', chance: 0.85, qty: [2, 4], rate: 'Common' },
+    { id: 'frostshard', chance: 0.85, qty: [3, 5], rate: 'Common' },
+    { id: 'glacierclaw', chance: 0.7, qty: [2, 3], rate: 'Uncommon' },
+    { id: 'yetifang', chance: 0.7, qty: [2, 3], rate: 'Uncommon' },
+    { id: 'frostheart', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+  ],
   holyknight: [
     { id: 'holydust', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
   ],
@@ -204,6 +221,14 @@ export const MONSTERS = [
     desc: 'The dragon of the volcanic wasteland. Obsidian plate, lava down the chest and the wing bones, purple membranes and a mouth that pours liquid fire. Holy knights and demon knights alike keep their keeps and will not hunt the mountain while he is awake. He waits on the shoulder above the old climb, rakes with pale claws, sweeps his tail, and breathes a stream of lava you have to step out of. Below half health the mountain wakes: the breath runs longer and he climbs to rain fire before he dives. A heavy hit during a claw or tail wind-up can stagger him. The breath, once it starts, does not.',
   },
   {
+    id: 'giantsnowwolf', name: 'Giant Snow Wolf', level: 150, temper: 'Savage', style: 'Pack Hunter', habitat: 'The long ice cave of the Frozen Throne: take the monster gate at the top of Rimefang Mesa',
+    desc: 'A wolf the size of a horse, white as the cave it guards, with slate-blue on its back and eyes that burn ice-blue. They den in packs in the hollows of the cave and the first to see you howls the rest in. They circle, bite and fall back, and flank anyone who turns to face one. They do not leave the cave.',
+  },
+  {
+    id: 'yetiking', name: 'Ravenous Snow Yeti King', level: 300, temper: 'Sovereign', style: 'Brawler', habitat: 'The Frozen Throne, a giant ice cave reached through the monster gate at the top of Rimefang Mesa',
+    desc: 'The largest of the Snow Yetis and the one they serve. He wears a crown of ice and swings a giant frozen axe. He rakes, breathes frost, leaps and slams the ground, and hurls ice; when he roars the roof of his cave shakes loose and icicles fall on everyone below. Below half health he is hungrier still. Very rarely, he drops his axe.',
+  },
+  {
     id: 'snowyeti', name: 'Ravenous Snow Yeti', level: 9, temper: 'Ravenous', style: 'Brawler', habitat: 'The flat-topped mountain of Rimecrown, high in the Arctic north',
     desc: 'A hulking beast of ice-crystal fur with glowing blue eyes and a mouth full of fangs. It rakes in a fast double swipe, exhales a cone of frost that slows you, leaps and slams the ground so ice spikes burst up around you, and hurls boulders of ice from range. Below half health it bellows and goes into a feeding frenzy, chaining attacks with barely a breath between them. Roll out of the marked ground and strike during its recovery.',
   },
@@ -264,9 +289,9 @@ export const MONSTERS = [
 export const CORE_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots'];
 export const ARMOR_SLOTS = [...CORE_SLOTS, 'shield', 'book', 'quiver'];
 export const SLOT_LABEL = { helm: 'Helm', chest: 'Chest', arms: 'Gloves', legs: 'Legs', boots: 'Boots', shield: 'Shield', book: 'Spell Book', quiver: 'Quiver', ammo: 'Arrows' };
-export const WEAPON_ORDER = ['onesword', 'twosword', 'dual', 'hammer', 'twohammer', 'spear', 'staff', 'wand', 'shortbow', 'longbow', 'crossbow', 'scythe'];
+export const WEAPON_ORDER = ['onesword', 'twosword', 'dual', 'hammer', 'twohammer', 'twoaxe', 'spear', 'staff', 'wand', 'shortbow', 'longbow', 'crossbow', 'scythe'];
 export const WEAPON_LABEL = {
-  onesword: 'One-Hand Sword', twosword: 'Two-Hand Sword', dual: 'Dual Swords', hammer: 'One-Handed Hammer', twohammer: 'Two-Handed Hammer', spear: 'Spear', staff: 'War Staff', wand: 'Wand',
+  onesword: 'One-Hand Sword', twosword: 'Two-Hand Sword', dual: 'Dual Swords', hammer: 'One-Handed Hammer', twohammer: 'Two-Handed Hammer', twoaxe: 'Two-Handed Axe', spear: 'Spear', staff: 'War Staff', wand: 'Wand',
   shortbow: 'Short Bow', longbow: 'Long Bow', crossbow: 'Crossbow', scythe: 'Scythe',
 };
 export const TIER_LABEL = { metal: 'Metal', leather: 'Leather', cloth: 'Cloth' };
@@ -689,6 +714,14 @@ GEAR.push(
     recipe: {},
     item: { id: 'ashenbrand', icon: 'ironsword', name: 'Ashen Brand', kind: 'melee', style: 'swordshield', dmg: 20, reach: 2.5, arc: 2.1, dur: 0.4, hit: 0.16, stam: 9, knock: 5, held: 'ironsword', desc: 'Sword and shield. Cinder-dark iron from the field between the keeps.' },
     stats: [['Damage', 20], ['Reach', '2.5'], ['Style', 'Sword & Shield'], ['Requires', 'Strength 12']],
+  },
+  {
+    // The Yeti King's own axe. It only comes from him, one kill in a hundred.
+    id: 'yetikingaxe', type: 'weapon', wtype: 'twoaxe', name: 'Frostking\'s Greataxe', monster: 'yetiking', held: 'yetikingaxe', found: true, reqLevel: 50,
+    desc: 'The Ravenous Snow Yeti King\'s axe: a double head of glacier ice, blue at the heart and white at the glowing edge, with icicle teeth, frost runes in the cheeks and a crown of ice spikes, on a long haft of black wood bound in ice.',
+    recipe: {},
+    item: { id: 'yetikingaxe', icon: 'yetikingaxe', name: 'Frostking\'s Greataxe', kind: 'melee', style: 'twohand', dmg: 88, reach: 3.2, arc: 2.6, dur: 0.66, hit: 0.3, stam: 15, knock: 12, held: 'yetikingaxe', desc: 'Two-handed. The Yeti King\'s own axe, cold enough to burn.' },
+    stats: [['Damage', 88], ['Reach', '3.2'], ['Style', 'Two-Handed'], ['Requires', 'Strength 50']],
   },
   { id: 'demonshield', type: 'armor', slot: 'shield', name: 'Hellforged Bulwark', monster: DEMON_K, set: 'demonset', def: 4, desc: 'A tall kite shield of black plate with a spiked rim and a glowing red demon face.', recipe: {}, found: true },
 );

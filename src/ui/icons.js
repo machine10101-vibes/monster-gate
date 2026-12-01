@@ -794,6 +794,25 @@ ART.yetiwand = recolor(ART.wand, { c: 'I', h: 'u', b: 'F', y: 'j' });
 ART.yetishortbow = shortbow('i', 'F', 'I', 'F', 'u');
 ART.yetilongbow = recolor(ART.bow, { b: 'F', t: 'u', h: 'I' });
 ART.yeticrossbow = recolor(ART.crossbow, { l: 'i', b: 'F', y: 'I' });
+// The Yeti King's greataxe: a double head of glacier ice on a long dark haft, the edges white.
+ART.yetikingaxe = [
+  '........uu......',
+  '...u...uIiu..u..',
+  '..uIi.uIjjIuuiu.',
+  '..uijIIjJJjIjiu.',
+  '..uIjjjJddJjjIu.',
+  '...uIijJddJjIu..',
+  '....uuIIddIIu...',
+  '.......dd.uu....',
+  '......dd........',
+  '.....dd.........',
+  '....dd..........',
+  '...ff...........',
+  '..ff............',
+  '.ff.............',
+  'uf..............',
+  '................',
+];
 ART.yetiscythe = recolor(ART.darkscythe, { l: 'u', g: 'i', G: 'I', V: 'j', n: 'J', m: 'I', v: 'F' });
 
 const arc = (p, x0, y0, cx, cy, x1, y1, fn, steps = 24) => {

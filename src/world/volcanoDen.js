@@ -14,13 +14,13 @@ const LAVA_H = 0.9;
 /** How far above the lake the fire climbs: well past the walls, toward the mouth of the volcano. */
 const SPOUT_APEX = 46;
 
-const noise = (x, z, s = 1) => {
+export const noise = (x, z, s = 1) => {
   const v = Math.sin(x * 12.9898 + z * 78.233 + s * 37.719) * 43758.5453;
   return v - Math.floor(v);
 };
 
 /** Smooth value noise (0..1) for floor patches and wall strata, so the ground reads in patches, not a checkerboard. */
-function vnoise(x, z, s = 1) {
+export function vnoise(x, z, s = 1) {
   const x0 = Math.floor(x);
   const z0 = Math.floor(z);
   const fx = x - x0;
@@ -34,7 +34,7 @@ function vnoise(x, z, s = 1) {
   return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
 }
 
-function segDist(px, pz, ax, az, bx, bz) {
+export function segDist(px, pz, ax, az, bx, bz) {
   const dx = bx - ax;
   const dz = bz - az;
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));

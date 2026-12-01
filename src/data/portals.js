@@ -1,4 +1,5 @@
 import { VOLCANO_DEN } from './volcanoDen.js';
+import { ICE_DEN } from './iceDen.js';
 
 /** Destinations the Teleportation Tome can open. The town is always known. */
 
@@ -93,6 +94,8 @@ export const DEN_LANDINGS = [
   { id: 'darksycle-out', x: 96, z: 188 },
   { id: 'volcano-in', x: VOLCANO_DEN.spawn.x, z: VOLCANO_DEN.spawn.z },
   { id: 'volcano-out', x: VOLCANO_DEN.outer.landing.x, z: VOLCANO_DEN.outer.landing.z },
+  { id: 'ice-in', x: ICE_DEN.spawn.x, z: ICE_DEN.spawn.z },
+  { id: 'ice-out', x: ICE_DEN.outer.landing.x, z: ICE_DEN.outer.landing.z },
 ];
 
 /** True when a pose is standing on a tome destination (town return or a portal arch) or at a den gate. */

@@ -134,7 +134,8 @@ export function think(m, dt, c) {
   const leashed = homeD > WOLF_LEASH;
   m.alert = Math.max(0, (m.alert || 0) - dt);
   if (m.ringR === undefined) {
-    m.ringR = 4.6 + Math.random() * 1.6;
+    // A giant wolf circles wider, so its bulk stays out of the hunter's face between bites.
+    m.ringR = 4.6 + Math.random() * 1.6 + Math.max(0, m.radius - 0.75) * 2;
     m.waitT = 0;
   }
   if (m.state === 'chase') {
@@ -255,7 +256,7 @@ export function think(m, dt, c) {
     const mayStrike = sees && m.cd <= 0 && striking < strikersAllowed(m.enraged) && inPlace;
     if (mayStrike) {
       m.waitT = 0;
-      if (dist < 2.6) begin(m, 'snap', dist);
+      if (dist < Math.max(2.6, m.radius + 1.9)) begin(m, 'snap', dist);
       else if (dist < 8 && dist > 3) begin(m, 'lunge', dist);
       else m.cd = 0.2;
     }

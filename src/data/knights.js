@@ -77,6 +77,10 @@ export const GEAR_DROPS = {
   keepwarden: [
     { id: 'ashenbrand', chance: 0.12 },
   ],
+  // The Ravenous Snow Yeti King drops his axe one kill in a hundred.
+  yetiking: [
+    { id: 'yetikingaxe', chance: 0.01 },
+  ],
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);
