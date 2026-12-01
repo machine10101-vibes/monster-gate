@@ -30,7 +30,7 @@ test('all visible World 1 mine seams have stable authoritative node IDs', () => 
   const mines = createNodes().filter((entry) => entry.kind === 'mine');
   const ids = new Set(mines.map((entry) => entry.id));
   for (const id of [
-    'ore_copper_0', 'ore_copper_1', 'ore_copper_2', 'ore_copper_3', 'ore_copper_4', 'ore_iron_5',
+    'ore_copper_0', 'ore_copper_1', 'ore_copper_2', 'ore_copper_3', 'ore_copper_4', 'ore_iron_5', 'ore_iron_6',
     'ore_iron_40', 'ore_iron_41', 'ore_coal_42', 'ore_coal_43', 'ore_mithril_44', 'ore_mithril_45',
     'ore_adamite_46', 'ore_adamite_47', 'ore_titanium_80', 'ore_titanium_81', 'ore_titanium_82',
     'ore_platinum_83', 'ore_platinum_84', 'ore_platinum_85',

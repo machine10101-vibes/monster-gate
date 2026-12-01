@@ -7,6 +7,7 @@ import {
   takenBody,
   writeAccountSession,
 } from "../_shared/accountSession.js";
+import { summarizeSubscriptions } from "../_shared/subscriptions.js";
 
 const MAX_BODY = 4096;
 const ADMIN_EMAIL = "monstergateonline@gmail.com";
@@ -108,6 +109,26 @@ async function issuePassCode(admin: Admin, issuerId: string): Promise<Response> 
   return json({ code, pass: data });
 }
 
+/** Every row of a table, a page at a time (the data API hands back at most 1000 rows per request). */
+async function allRows(admin: Admin, table: string, columns: string, orderBy: string): Promise<{ rows: Record<string, unknown>[]; failed: boolean }> {
+  const rows: Record<string, unknown>[] = [];
+  for (let from = 0; from < 200000; from += 1000) {
+    const { data, error } = await admin.from(table).select(columns).order(orderBy, { ascending: true }).range(from, from + 999);
+    if (error) return { rows, failed: true };
+    const page = Array.isArray(data) ? data : [];
+    rows.push(...page);
+    if (page.length < 1000) break;
+  }
+  return { rows, failed: false };
+}
+
+async function subscriptions(admin: Admin): Promise<Response> {
+  const memberships = await allRows(admin, "memberships", "user_id, expires_at", "user_id");
+  const payments = await allRows(admin, "membership_payments", "tx_hash, user_id, amount_atomic, created_at", "tx_hash");
+  if (memberships.failed || payments.failed) return json({ error: "The subscription record could not be loaded." }, 503);
+  return json({ subscriptions: summarizeSubscriptions({ memberships: memberships.rows, payments: payments.rows }) });
+}
+
 function hunterId(raw: unknown): string {
   const value = String(raw || "").trim();
   const id = value.startsWith("acct:") ? value.slice(5) : value;
@@ -187,6 +208,12 @@ export default {
       return body.op === "passcodes_list"
         ? passCodeList(admin)
         : issuePassCode(admin, user.id);
+    }
+    if (body.op === "subscriptions") {
+      const user = await seatStaff(admin, body);
+      if (user instanceof Response) return user;
+      if (user.role !== "master") return json({ error: "Only the guild master can see subscriptions." }, 403);
+      return subscriptions(admin);
     }
     if (body.op === "promote" || body.op === "demote") {
       const user = await seatStaff(admin, body);

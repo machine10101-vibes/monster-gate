@@ -4,6 +4,7 @@ import { toonMaterial } from '../engine/materials.js';
 import { meshFrom, splitLimb, relief } from './humanoid.js';
 import { YETI } from '../data/yeti.js';
 import { detailYetiTorso, detailYetiHead, detailYetiJaw, detailYetiArm, detailYetiLeg } from './yetiDetail.js';
+import { buildWeaponVoxels } from './weaponModels.js';
 
 /**
  * Ravenous Snow Yeti, built like the hero and the orc: a barrel torso, a head with a
@@ -594,4 +595,65 @@ export function buildSnowYeti() {
       kneeR: legR.knee,
     },
   };
+}
+
+/** The Yeti King's crown: a band of blue ice with jagged points of different heights, and a glowing frost gem at the front. */
+function paintCrown() {
+  const M = new VoxelModel(30, 22, 30);
+  const C = 15;
+  for (let y = 0; y < 22; y++) {
+    for (let z = 0; z < 30; z++) {
+      for (let x = 0; x < 30; x++) {
+        const dx = x + 0.5 - C;
+        const dz = z + 0.5 - C;
+        const d = Math.hypot(dx, dz);
+        const a = Math.atan2(dx, dz);
+        // The ring flares a little as it rises, so it sits on the head like a crown, not a hat.
+        const r = 10.4 + y * 0.12;
+        if (d < r - 2.2 || d > r) continue;
+        const points = 9;
+        const k = ((a / TAU) * points + points) % 1;
+        const tall = Math.floor(((a / TAU) * points + points)) % 2 === 0 ? 20 : 13;
+        const peak = 4 + (tall - 4) * Math.max(0, 1 - Math.abs(k - 0.5) * 2.4);
+        if (y > peak) continue;
+        const front = Math.abs(a) < 0.35;
+        if (y < 4) M.set(x, y, z, J(y === 0 || y === 3 ? YETI.iceHi : YETI.iceDeep, x, y, z, 3));
+        else if (y > peak - 2.5) M.set(x, y, z, 0xd8fbff, true);
+        else M.set(x, y, z, J(hash3(x, y >> 1, z, 4) > 0.5 ? YETI.ice : YETI.iceHi, x, y, z, 5));
+        if (front && y >= 5 && y <= 9 && d > r - 1.2) M.set(x, y, z, 0x7fe8ff, true);
+      }
+    }
+  }
+  return M;
+}
+const J = (c, x, y, z, s = 0) => jitter(c, 0.04, hash3(x, y, z, 900 + s));
+
+/**
+ * The Ravenous Snow Yeti King: the Snow Yeti grown to rule them, crowned in ice, carrying a giant frozen
+ * axe in his right fist. Everything else (rig, fur, parts) is the Snow Yeti's, so he moves and fights like one.
+ */
+export function buildYetiKing() {
+  const built = buildSnowYeti();
+  const { parts, mat } = built;
+  const crown = meshFrom(paintCrown(), 15, 0, 15, mat, S);
+  crown.position.set(0, 24 * S, 0.5 * S);
+  crown.rotation.x = -0.08;
+  parts.head.add(crown);
+  const axe = buildWeaponVoxels('yetikingaxe');
+  if (axe) {
+    // Held through the fist, the haft forward and tipped up; rolled a quarter turn so the bits stand in
+    // the swing (the model lies flat, like a sword). Drawn half as big again as a hunter's greataxe.
+    const AXE = 0.026;
+    const g = meshFrom(axe.M, axe.ox, axe.oy, axe.oz, mat, AXE);
+    const grip = new THREE.Group();
+    grip.position.set(0, -25 * S, 1.5 * S);
+    grip.rotation.x = -0.35;
+    g.rotation.z = Math.PI / 2;
+    g.position.z = -12 * AXE;
+    grip.add(g);
+    parts.elbowR.add(grip);
+    parts.axe = grip;
+  }
+  parts.crown = crown;
+  return built;
 }

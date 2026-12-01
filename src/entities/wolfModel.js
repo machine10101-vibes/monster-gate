@@ -236,8 +236,67 @@ export const WOLF_UNIT = C.S;
 let kind = null;
 export function buildTimberWolf() {
   if (!kind) kind = makeKind(sculpt(), SPEC, C.S);
+  return wolfFrom(kind);
+}
+
+let iceKind = null;
+/**
+ * Giant Snow Wolf: the same wolf, grown huge in the cold and coated in white. The timber wolf's coat is
+ * re-dyed by how light it is: the dark saddle becomes slate-blue, the grey flanks frost-white, the cream
+ * pure snow, with rime glinting blue through it; the amber eyes burn ice-blue.
+ */
+export function buildGiantSnowWolf() {
+  if (!iceKind) {
+    iceKind = makeKind(sculpt(), SPEC, C.S);
+    frostCoat(iceKind);
+  }
+  return wolfFrom(iceKind);
+}
+
+const FROST = {
+  dark: new THREE.Color(0x2c3a4c),
+  slate: new THREE.Color(0x7d93ab),
+  frost: new THREE.Color(0xd6e6f4),
+  snow: new THREE.Color(0xf8fbff),
+  rime: new THREE.Color(0x9fd8ff),
+  eye: new THREE.Color(0x7fe8ff),
+  eyeHi: new THREE.Color(0xe6fbff),
+};
+
+function frostCoat(k) {
+  const tmp = new THREE.Color();
+  for (const geo of Object.values(k.geos)) {
+    if (!geo) continue;
+    for (const kk of ['solid', 'glow']) {
+      const attr = geo[kk]?.getAttribute('color');
+      if (!attr) continue;
+      // The copy is this wolf's own, so the timber wolf keeps its coat.
+      geo[kk] = geo[kk].clone();
+      const col = geo[kk].getAttribute('color');
+      for (let v = 0; v < col.count; v++) {
+        const r = col.getX(v);
+        const g = col.getY(v);
+        const b = col.getZ(v);
+        const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        if (kk === 'glow') tmp.copy(l > 0.5 ? FROST.eyeHi : FROST.eye);
+        else if (l < 0.012) tmp.copy(FROST.dark);
+        else {
+          const t = Math.min(1, Math.max(0, (l - 0.02) / 0.5));
+          if (t < 0.35) tmp.copy(FROST.slate).lerp(FROST.frost, t / 0.35);
+          else tmp.copy(FROST.frost).lerp(FROST.snow, (t - 0.35) / 0.65);
+          // Rime in the fur: a blue cast on some of the coat, the same vertices every time.
+          if (((v * 2654435761) >>> 0) % 7 === 0) tmp.lerp(FROST.rime, 0.35);
+        }
+        col.setXYZ(v, tmp.r, tmp.g, tmp.b);
+      }
+      col.needsUpdate = true;
+    }
+  }
+}
+
+function wolfFrom(k) {
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const { root, groups } = instantiate(kind, mat);
+  const { root, groups } = instantiate(k, mat);
   const g = groups;
   const parts = {
     body: g.body,
@@ -255,5 +314,5 @@ export function buildTimberWolf() {
     ],
     tail: [g.tail1, g.tail2, g.tail3],
   };
-  return { root, mat, parts, tris: kind.tris };
+  return { root, mat, parts, tris: k.tris };
 }

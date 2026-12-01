@@ -2,6 +2,7 @@ import './membership.css';
 import { loadCloudConfig } from './cloud.js';
 import { refreshAccountSession, saveAccount } from './account.js';
 import { linkKleverWallet } from './link.js';
+import { klvLogoImg } from '../ui/klvLogo.js';
 
 async function post(session, body) {
   const cfg = await loadCloudConfig();
@@ -219,11 +220,13 @@ export async function ensureMembership(session, game) {
     const tokenLine = node('div', 'mg-gatepass-tokenline');
     const livePrice = node('strong', '', 'Fetching live KLV price…');
     const quoteExpiry = node('span', '', 'Swopus live pool · KLV/USDT');
-    tokenLine.append(livePrice, quoteExpiry);
+    const tokenHead = node('span', 'mg-gatepass-tokenhead');
+    tokenHead.append(klvLogoImg(22, 'mg-gatepass-klv'), livePrice);
+    tokenLine.append(tokenHead, quoteExpiry);
     const amountLabel = node('span', 'mg-gatepass-sectionlabel', 'Estimated KLV payment');
     const amountRow = node('div', 'mg-gatepass-amountrow');
     const amount = node('code', 'mg-gatepass-amount', '— KLV');
-    amountRow.append(amount);
+    amountRow.append(klvLogoImg(30, 'mg-gatepass-klv lg'), amount);
 
     const watch = node('div', 'mg-gatepass-watch');
     const watchIcon = node('span', 'mg-gatepass-watchicon');

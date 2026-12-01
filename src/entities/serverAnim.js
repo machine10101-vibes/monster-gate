@@ -14,6 +14,9 @@ export function serverAnimState(type, state) {
   if (type === 'boar') return s === 'attack' ? 'charge' : s;
   if (BITERS.has(type)) return s === 'attack' ? 'bite' : s;
   if (type === 'darksycledragon' || type === 'volcanum') return s === 'attack' ? 'windup' : s;
+  // The Frozen Throne: the wolves snap, and the Yeti King rakes with his axe hand.
+  if (type === 'giantsnowwolf') return s === 'windup' ? 'snapwind' : s === 'attack' ? 'snap' : s === 'chase' ? 'circle' : s;
+  if (type === 'yetiking') return s === 'windup' ? 'rakewind' : s === 'attack' ? 'rake1' : s;
   // Slimes keep the server names; the hop itself is played by Monster.applyServerAnimState.
   return s;
 }

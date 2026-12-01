@@ -8,14 +8,14 @@ import { adminHref, gameHref, isAdminAccount } from './gate.js';
 import { clearSession } from '../wallet/klever.js';
 import { clearCloudToken } from '../wallet/cloud.js';
 import { clearRotationRecovery } from '../engine/rotationRecovery.js';
-import { changeStaff, issuePassCode, loadLedger, loadPassCodes } from './api.js';
+import { changeStaff, issuePassCode, loadLedger, loadPassCodes, loadSubscriptions } from './api.js';
 import { present } from '../../supabase/functions/_shared/ledger.js';
 import { chipsHtml, drawerHtml, leadIndex, stageHtml, toolsNote, windowsHtml } from './view.js';
 import { decorateAllFrames } from '../ui/theme.js';
 
 if (typeof document !== 'undefined') document.documentElement.classList.add('ledger');
 
-const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts'];
+const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions'];
 const WINDOWS = ['all', '1', '7', '30'];
 const state = {
   tab: 'ledger',
@@ -36,6 +36,8 @@ const state = {
   role: '',
   canPromote: false,
   passCodes: [],
+  subscriptions: null,
+  subscriptionsError: '',
   newPassCode: '',
   passCodeBusy: false,
 };
@@ -69,7 +71,7 @@ function paint() {
   $('who').textContent = session?.email
     ? (state.role === 'moderator' ? `${session.email} · moderator` : session.email)
     : '';
-  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes' };
+  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions' };
   const pageTitle = $('page-title');
   if (pageTitle) pageTitle.textContent = pageTitles[state.tab] || 'Dashboard';
   document.querySelectorAll('#rail button').forEach((button) => {
@@ -107,7 +109,16 @@ async function refresh() {
     state.ledger = await loadLedger(session);
     state.role = state.ledger.role === 'moderator' ? 'moderator' : 'master';
     state.canPromote = state.role === 'master';
-    if (state.canPromote) state.passCodes = await loadPassCodes(session);
+    if (state.canPromote) {
+      state.passCodes = await loadPassCodes(session);
+      try {
+        state.subscriptions = await loadSubscriptions(session);
+        state.subscriptionsError = '';
+      } catch (err) {
+        // The tracker is extra: the rest of the ledger still opens without it.
+        state.subscriptionsError = err.message || 'The subscription record could not be loaded.';
+      }
+    }
     state.error = '';
     if (state.selected && !state.ledger.players.some((player) => player.id === state.selected)) {
       state.selected = '';
@@ -283,7 +294,7 @@ function onKey(event) {
     $('q').focus();
     return;
   }
-  if (event.key >= '1' && event.key <= '7') {
+  if (event.key >= '1' && event.key <= '8') {
     state.tab = TABS[Number(event.key) - 1];
     paint();
     return;
@@ -396,6 +407,7 @@ $('signout').addEventListener('click', () => {
   state.role = '';
   state.canPromote = false;
   state.passCodes = [];
+  state.subscriptions = null;
   $('app').classList.add('hidden');
   // Never reveal the legacy ledger login on explicit sign-out.
   const next = new URL(gameHref(), location.href);

@@ -14,6 +14,7 @@ import { frostWeapons } from './weaponsFrost.js';
 import { volcWeapons } from './weaponsVolc.js';
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
 import { rexWeapons } from './weaponsRex.js';
+import { kingAxeVoxels } from './weaponsKing.js';
 
 /** Weapons, shields and books are sculpted at half the character voxel size for finer detail. */
 export const WEAPON_SIZE = 0.015;
@@ -36,7 +37,7 @@ const EDGE_HOLD = new Set([
   'darksword', 'darkgreatsword', 'darkdual',
   'volcsword', 'volcgreatsword', 'volcdual',
   'orcblade',
-  'yetisword', 'yetigreatsword', 'yetidual',
+  'yetisword', 'yetigreatsword', 'yetidual', 'yetikingaxe',
   'demonsword',
   'rexblade', 'rexgreatsword',
   'ironsword', 'irongreatsword',
@@ -1197,6 +1198,9 @@ const BUILDERS = {
   ...frostWeapons(KIT),
   ...volcWeapons(KIT),
   ...rexWeapons(KIT),
+  // The Ravenous Snow Yeti King's greataxe: the same model he carries.
+  // A hunter's arms are shorter than his: the same axe, drawn smaller in the hand.
+  yetikingaxe: () => ({ ...kingAxeVoxels(KIT), size: WEAPON_SIZE * 0.72 }),
   ...monsterHandHammers(KIT),
   budgemaul_twohand: () => heavyMonsterHammer('budge'),
   darkhammer_twohand: () => heavyMonsterHammer('dusk'),

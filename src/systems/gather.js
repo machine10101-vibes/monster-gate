@@ -380,12 +380,23 @@ export class Gathering {
     if (!g.mmo.gatherNode(nodeId, (result) => {
       s.serverPending = false;
       if (result?.ok) this.cancel();
-      else {
+      else if (/^Requires .* \(your saved level is \d+\)/.test(result?.message || '') && this.localLevelMeets(n) && (s.syncTries = (s.syncTries || 0) + 1) <= 2) {
+        // The hunter's screen is ahead of the saved account: save now, then the next try is judged on the new level.
+        g.hud.toast('Saving your progress to World 1…', 1800);
+        g.scheduleAccountSave?.({ force: true });
+        s.serverRetryAt = Date.now() + 3500;
+      } else {
         g.hud.toast(result?.message || 'That resource is unavailable in World 1.', 1600);
         s.serverRetryAt = Date.now() + 1500;
         if (!n.ready) this.cancel();
       }
     }, catchId)) s.serverPending = false;
+  }
+
+  /** True when the hunter's own mining level is enough for this rock (the server may still be behind). */
+  localLevelMeets(n) {
+    const rock = ROCKS[n.type];
+    return !!rock && this.game.progress.level('mining') >= rock.level;
   }
 
   bagGood(id, n, x, y, z) {

@@ -185,7 +185,7 @@ export function throughGate(gate, P) {
   return Math.abs(across) < 2.3 && along > -2 && along < 0.6;
 }
 
-/** Walk into a monster gate (the Southford mouth, or the rune gate on Cinderfall), or back out of a den. */
+/** Walk into a monster gate (the Southford mouth, or a rune gate out in the world), or back out of a den. */
 export function updateCaveTravel(game, dt) {
   const w = game.world;
   const c = w.cave;
@@ -208,15 +208,16 @@ export function updateCaveTravel(game, dt) {
         game.hud.toast('Darksycle Cave — walk into the gate', 2800);
       }
     }
-    const v = w.volcano;
-    if (v && v.cool <= 0 && w.realm === 'over') {
+    // The monster gates out in the world: Cinderfall's into the Volcano Den, Rimefang Mesa's into the Frozen Throne.
+    for (const v of w.dens) {
+      if (!v.outerGate || v.cool > 0 || w.realm !== 'over') continue;
       if (throughGate(v.outerGate, P)) {
         enterCave(game, v);
         return;
       }
       if (!v.hinted && Math.hypot(P.x - v.outerGate.x, P.z - v.outerGate.z) < 12) {
         v.hinted = true;
-        game.hud.toast('Volcano Den — walk into the gate', 2800);
+        game.hud.toast(v.hint || `${v.name} — walk into the gate`, 2800);
       }
     }
   } else if (w.den.cool <= 0 && P.z > w.den.exitZ && Math.abs(P.x - w.den.gateX) < 2.3) {
@@ -242,9 +243,9 @@ export function enterCave(game, den = game.world.cave) {
   const y = den.heightAt(den.spawn.x, den.spawn.z);
   P.set(den.spawn.x, y, den.spawn.z);
   game.player.yaw = Math.PI;
-  // The Volcano Den starts with the camera behind the hunter, north-up like the minimap, so the cave
+  // The gate dens start with the camera behind the hunter, north-up like the minimap, so the cave
   // runs up the screen. (The Darksycle cave keeps its original view.)
-  game.cam.targetYaw = den.kind === 'volcano' ? 0 : Math.PI;
+  game.cam.targetYaw = den.outerGate ? 0 : Math.PI;
   den.cool = 1.4;
   game.zone = 'cave';
   game.sky.indoors = true;
@@ -286,16 +287,17 @@ export function leaveCave(game) {
   restoreOverworld(game);
   const o = den.outside;
   P.set(o.x, w.heightAt(o.x, o.z), o.z);
-  const yaw = den.kind === 'volcano' ? den.outerGate.yaw : Math.PI / 2;
+  const yaw = den.outerGate ? den.outerGate.yaw : Math.PI / 2;
   game.player.yaw = yaw;
-  game.cam.targetYaw = den.kind === 'volcano' ? yaw + Math.PI : yaw;
+  game.cam.targetYaw = den.outerGate ? yaw + Math.PI : yaw;
   den.cool = 1.6;
-  game.zone = den.kind === 'volcano' ? w.zoneAt(o.x, o.z) : 9;
+  game.zone = den.outerGate ? w.zoneAt(o.x, o.z) : 9;
   game.sky.indoors = false;
   game.snapCamera();
-  if (den.kind === 'volcano') {
-    game.hud.setArea('Cinderfall');
-    game.hud.banner('The Smoking Mountain', 'Cinderfall', 2400);
+  if (den.outerGate) {
+    game.hud.setArea(den.area || 'Cinderfall');
+    const [a, b] = den.areaBanner || ['The Smoking Mountain', 'Cinderfall'];
+    game.hud.banner(a, b, 2400);
   } else {
     game.hud.setArea('Southford');
     game.hud.banner('River Vale', 'Southford', 2400);
@@ -307,20 +309,20 @@ function serverRuns(game) {
   return game.mmo?.ws?.readyState === 1 && game.mmo.you?.guest === false;
 }
 
-/** The monster posts of a den: what stands where. The Darksycle den has one; the Volcano Den many. */
+/** The monster posts of a den: what stands where. The Darksycle den has one; the gate dens many. */
 function denPosts(den) {
-  if (den.kind === 'volcano') return den.posts;
+  if (den.posts) return den.posts;
   return [{ type: 'darksycledragon', x: den.nest.x, z: den.nest.z, delay: 40 }];
 }
 
 /**
  * Put the den's monsters in place. A post that has never been filled is filled at once; a post whose monster
  * is gone fills again after its respawn delay, counted from the moment the hunter is next here. On World 1 the
- * server runs the Volcano Den's monsters, so the den does not invent its own.
+ * server runs the gate dens' monsters, so the den does not invent its own.
  */
 function stockDen(game, den) {
   if (!game.spawner) return;
-  if (den.kind === 'volcano' && serverRuns(game)) return;
+  if (den.posts && serverRuns(game)) return;
   const now = Date.now();
   denPosts(den).forEach((post, i) => {
     const st = den.state[i] || (den.state[i] = {});

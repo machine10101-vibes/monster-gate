@@ -6251,3 +6251,31 @@ html:has(#panel:not(.hidden)) #debug-badge {
 .lw-take, .lw-all { cursor: pointer; font: inherit; font-size: 12px; padding: 3px 10px; color: #1a1208; background: #e0b84c; border: 1px solid #7a5a1a; }
 .lw-take:disabled, .lw-all:disabled { opacity: 0.5; cursor: default; }
 .lw-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+/* Browsers paint a saved (autofilled) email or password with their own pale background and DARK text, which
+   showed up black on the login screen. Keep the field dark and the text white, filled or not. */
+.account-input,
+#title .account-input {
+  color: #fff;
+  caret-color: #fff;
+  color-scheme: dark;
+}
+.account-input::placeholder {
+  color: #9aa3b8;
+  opacity: 1;
+}
+.account-input:-webkit-autofill,
+.account-input:-webkit-autofill:hover,
+.account-input:-webkit-autofill:focus,
+.account-input:-webkit-autofill:active,
+#title .account-input:-webkit-autofill {
+  -webkit-text-fill-color: #fff !important;
+  caret-color: #fff;
+  box-shadow: 0 0 0 1000px #0e1014 inset !important;
+  -webkit-box-shadow: 0 0 0 1000px #0e1014 inset !important;
+  transition: background-color 9999s ease-out 0s;
+}
+.account-input:autofill {
+  color: #fff !important;
+  box-shadow: 0 0 0 1000px #0e1014 inset !important;
+}

@@ -18,6 +18,7 @@ const WTYPE_TO_KIND = {
   dual: 'dual',
   hammer: 'hammer',
   twohammer: 'hammer',
+  twoaxe: 'hammer',
   spear: 'spear',
   staff: 'staff',
   wand: 'wand',

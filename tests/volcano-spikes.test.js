@@ -41,7 +41,7 @@ test('spikes are telegraphed, hurt only inside their circle, and come faster whe
   const s = src('../src/world/volcanoSpikes.js');
   assert.match(s, /Math\.hypot\(P\.pos\.x - sp\.x, P\.pos\.z - sp\.z\) < C\.radius && P\.pos\.y < sp\.ground \+ 2\.5\) \{\s*P\.hurt\(C\.dmg, sp\.x, sp\.z, C\.knock\);/);
   assert.match(s, /fx\?\.telegraph\?\.\(sp\.x, sp\.ground \+ 0\.05, sp\.z, 0, 'circle', C\.radius/);
-  assert.match(s, /const enraged = volcanum\.hp < volcanum\.maxHp \* 0\.5;/);
+  assert.match(s, /const enraged = boss\.hp < boss\.maxHp \* 0\.5;/);
   assert.match(src('../src/main.js'), /updateCeilingSpikes\(this, dt\);/);
 });
 

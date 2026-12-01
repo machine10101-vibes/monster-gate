@@ -807,3 +807,20 @@ tr:hover { background:rgba(231,197,106,.055); }
 .chart-line { fill:none; stroke:#e7c56a; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 2px 5px rgba(231,197,106,.2)); }
 .chart-point { fill:#f4dfaa; stroke:#243a54; stroke-width:2; }
 .chart-labels { display:flex; justify-content:space-between; gap:8px; color:var(--mg-muted); font-size:10px; }
+
+/* Subscription tracker and the KLV logo (the real token logo from KleverScan). */
+.klv-logo { display: inline-block; vertical-align: middle; object-fit: contain; }
+.klv-logo.sm { width: 24px; height: 24px; margin-right: 8px; }
+.klv-logo.xs { width: 16px; height: 16px; margin-right: 4px; }
+.klv-card b { display: flex; align-items: center; }
+.klv-card b i { font-style: normal; }
+.klv-card b em { margin-left: 6px; font: 9px var(--font-px); font-style: normal; color: #9aabc0; }
+.sub-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 12px; }
+@media (max-width: 900px) { .sub-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sub-sheet h3 { margin: 18px 0 8px; color: var(--mg-gold-title); font: 11px var(--font-px); }
+.sub-sheet .bar b { display: inline-flex; align-items: center; }
+.klv-logo { border-radius: 6px; background: #fff; }
+.klv-card b { flex-wrap: nowrap; white-space: nowrap; font-size: 12px; }
+.klv-card b i { overflow: visible; }
+.klv-card .klv-logo.sm { width: 20px; height: 20px; margin-right: 6px; flex: none; }
+.sub-cards .card b { overflow-wrap: normal; word-break: keep-all; }

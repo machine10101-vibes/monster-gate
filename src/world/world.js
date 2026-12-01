@@ -14,6 +14,7 @@ import { openRingPasses, openValeSides, generateRing, sampleLands, dressRing } f
 import { enrichWorld } from './enrich.js';
 import { buildCave } from './cave.js';
 import { buildVolcanoDen } from './volcanoDen.js';
+import { buildIceDen } from './iceDen.js';
 import { buildRift } from './rift.js';
 import { buildColosseum, buildColosseumSignUpBoard } from './colosseum.js';
 import * as M from './models.js';
@@ -103,6 +104,7 @@ export class World {
     if (this.rift?.contains(x, z)) return this.rift.heightAt(x, z);
     if (this.cave?.contains(x, z)) return this.cave.heightAt(x, z);
     if (this.volcano?.contains(x, z)) return this.volcano.heightAt(x, z);
+    if (this.iceDen?.contains(x, z)) return this.iceDen.heightAt(x, z);
     if (this.forestBridge?.contains(x, z)) return this.forestBridge.deckY;
     const d = this.dock;
     if (d && x > d.x0 && x < d.x1 && z > d.z - d.hw && z < d.z + d.hw) return d.y;
@@ -140,7 +142,7 @@ export class World {
     return this.heightAt(x, z) < WATER_Y;
   }
   zoneAt(x, z) {
-    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
+    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
     const land = this.landAt(x, z);
     if (!land) return ZONE.MOUNTAIN;
     const lx = Math.floor(x) - land.x0;
@@ -157,6 +159,7 @@ export class World {
     if (this.rift?.contains(x, z)) return this.rift.walkable(x, z);
     if (this.cave?.contains(x, z)) return this.cave.walkable(x, z);
     if (this.volcano?.contains(x, z)) return this.volcano.walkable(x, z);
+    if (this.iceDen?.contains(x, z)) return this.iceDen.walkable(x, z);
     if (this.forestBridge?.contains(x, z)) return true;
     const h = this.heightAt(x, z);
     if (Math.hypot(x - CENTER.x, z - CENTER.z) < PLAY_RADIUS) return true;
@@ -465,6 +468,7 @@ export class World {
     enrichWorld(this);
     this.cave = buildCave(this);
     this.volcano = buildVolcanoDen(this);
+    this.iceDen = buildIceDen(this);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
     this.den = this.cave;
     this.rift = buildRift(this);
@@ -1442,7 +1446,7 @@ export class World {
     this.streamRadius = radius;
     const pull = (obj) => {
       if (!obj) return;
-      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.rift?.group) {
+      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.rift?.group) {
         for (const child of [...obj.children]) pull(child);
         return;
       }
@@ -1752,9 +1756,9 @@ export class World {
     }
   }
 
-  /** The dens, each its own small map: the Darksycle cave and the Volcano Den. */
+  /** The dens, each its own small map: the Darksycle cave, the Volcano Den and the Frozen Throne. */
   get dens() {
-    return [this.cave, this.volcano].filter(Boolean);
+    return [this.cave, this.volcano, this.iceDen].filter(Boolean);
   }
 
   /** The den whose map holds this position, if any. */

@@ -11,6 +11,7 @@ import { gearById } from '../src/data/catalog.js';
 import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
 import { monsterHp } from '../src/data/combatStats.js';
 import { VOLCANO_DEN, inVolcanoDen } from '../src/data/volcanoDen.js';
+import { ICE_DEN, inIceDen } from '../src/data/iceDen.js';
 
 export const TILE_SIZE = 144;
 export const STARTER_TX = 4;
@@ -43,6 +44,9 @@ export const STATS = {
   // The Volcano Den. Levels match the catalog.
   lavabudgedragon: { name: 'Lava Budge Dragon', level: 150, hp: 520, dmg: 7, speed: 3.7, aggro: 16, respawn: 45 },
   volcanum: { name: 'Volcanum', level: 300, hp: 2400, dmg: 12, speed: 3.15, aggro: 30, respawn: 120 },
+  // The Frozen Throne, atop Rimefang Mesa.
+  giantsnowwolf: { name: 'Giant Snow Wolf', level: 150, hp: 480, dmg: 7, speed: 4.6, aggro: 16, respawn: 45 },
+  yetiking: { name: 'Ravenous Snow Yeti King', level: 300, hp: 2600, dmg: 12, speed: 3.0, aggro: 30, respawn: 120 },
 };
 
 export const NODE_RESPAWN = {
@@ -76,7 +80,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 
 export function zoneAt(x, z, realm) {
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z)) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z)) return 'cave';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
   const tz = STARTER_TZ + Math.floor(Number(z) / TILE_SIZE);
   return TILE_NAMES[tz]?.[tx] || 'Oakhollow';
@@ -222,6 +226,9 @@ export function createMonsters() {
   // Volcanum waits on the far shore of the lava lake; Lava Budge Dragons guard the long cave to him.
   VOLCANO_DEN.dragons.forEach(([x, z], i) => list.push(monster(`lavabudge_${i}`, 'lavabudgedragon', x, z, VOLCANO_DEN.floor, 'cave')));
   list.push(monster('volcanum_0', 'volcanum', VOLCANO_DEN.nest.x, VOLCANO_DEN.nest.z, VOLCANO_DEN.floor, 'cave'));
+  // The Yeti King sits before his frozen throne; Giant Snow Wolves guard the ice cave to him.
+  ICE_DEN.wolves.forEach(([x, z], i) => list.push(monster(`snowwolf_${i}`, 'giantsnowwolf', x, z, ICE_DEN.floor, 'cave')));
+  list.push(monster('yetiking_0', 'yetiking', ICE_DEN.nest.x, ICE_DEN.nest.z, ICE_DEN.floor, 'cave'));
   return list;
 }
 
@@ -238,6 +245,7 @@ function mineRocks() {
     { type: 'copper', dx: -4.4, dz: -2.6 }, { type: 'copper', dx: -2.2, dz: -3.5 },
     { type: 'copper', dx: -3.2, dz: -0.6 }, { type: 'copper', dx: 3.1, dz: -3.8 },
     { type: 'copper', dx: 4.5, dz: -1.7 }, { type: 'iron', dx: -0.8, dz: 4.4 },
+    { type: 'iron', dx: 2.5, dz: 4.1 },
   ];
   const main = spots.map((spot, i) => node(
     `ore_${spot.type}_${i}`, 'mine', spot.type, mine.x + spot.dx, mine.z + spot.dz,

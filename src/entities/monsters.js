@@ -13,7 +13,7 @@ import { buildDarksycleDragon } from './darksycle.js';
 import { buildVolcanumDragon } from './volcanum.js';
 import { volcanumThink, volcanumPose } from './volcanumAI.js';
 import { buildOrcScout } from './orc.js';
-import { buildSnowYeti } from './yeti.js';
+import { buildSnowYeti, buildYetiKing } from './yeti.js';
 import { buildHolyKnight, buildDemonKnight } from './knights.js';
 import { knightThink, animateKnight, knightHoldsWarn, KNIGHT_BUSY } from './knightAI.js';
 import { KNIGHT_TYPES } from '../data/knights.js';
@@ -29,6 +29,8 @@ export const DAMAGE_TEXT_RANGE = 45;
 
 /** The Budge Dragon and its lava cousin share one brain and one set of animations. */
 const isBudge = (type) => type === 'budgedragon' || type === 'lavabudgedragon';
+/** The Ravenous Snow Yeti King is a Snow Yeti grown huge: the same brain, body and death. */
+const isYeti = (type) => type === 'snowyeti' || type === 'yetiking';
 
 const TAU = Math.PI * 2;
 function angDiff(a, b) {
@@ -61,8 +63,8 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, darksycledragon: 2.1, volcanum: 2.6, orcscout: 1.25, snowyeti: 2.3, demonknight: 2.2, holyknight: 2.2, chicken: 0.65 };
-const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, orcscout: 0xc45a2a, snowyeti: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
+const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, darksycledragon: 2.1, volcanum: 2.6, orcscout: 1.25, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 0.65 };
+const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, orcscout: 0xc45a2a, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
 const DRAGON_AIR_H = 5.2;
@@ -96,6 +98,8 @@ const DEFS = {
   darksycledragon: { name: 'Darksycle Dragon', hp: 155, radius: 1.9, speed: 2.7, dmg: 5, gold: [30, 48], aggro: 17, build: buildDarksycleDragon },
   volcanum: { name: 'Volcanum', hp: 2400, radius: 2.55, speed: 3.15, dmg: 12, gold: [700, 1100], aggro: 30, build: buildVolcanumDragon },
   snowyeti: { name: 'Ravenous Snow Yeti', hp: 210, radius: 2.4, speed: 3.0, dmg: 5, gold: [55, 85], aggro: 18, build: buildSnowYeti },
+  // The Frozen Throne's lord: the largest of the yetis, crowned in ice, with a giant frozen axe. Level 300 (see the catalog).
+  yetiking: { name: 'Ravenous Snow Yeti King', hp: 2600, radius: 3.6, speed: 3.0, dmg: 12, gold: [800, 1200], aggro: 30, build: buildYetiKing },
   demonknight: { name: 'Demon Knight', hp: 320, radius: 1.05, speed: 3.1, dmg: 5, gold: [90, 140], aggro: 14, build: buildDemonKnight },
   holyknight: { name: 'Holy Knight', hp: 300, radius: 1.05, speed: 3.0, dmg: 5, gold: [90, 140], aggro: 14, build: buildHolyKnight },
   keepwarden: { name: 'Keep Warden', hp: 420, radius: 1.12, speed: 3.05, dmg: 7, gold: [110, 160], aggro: 16, build: buildDemonKnight },
@@ -182,7 +186,7 @@ export class Monster {
     this.obj.add(built.root);
     game.scene.add(this.obj);
     this.obj.position.set(x, this.y, z);
-    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : 1;
+    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'giantsnowwolf' ? WOLF_SCALE * 2.1 : type === 'yetiking' ? 3.2 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : 1;
     this.air = false;
     this.attacking = false;
     this.chargeDir = new THREE.Vector3();
@@ -323,7 +327,7 @@ export class Monster {
     const dusk = this.type === 'darksycledragon';
     const volc = this.type === 'volcanum';
     const dragon = dusk || volc;
-    const yeti = this.type === 'snowyeti';
+    const yeti = isYeti(this.type);
     const knight = KNIGHT_TYPES.has(this.type);
     const fam = FAMILY_BY_TYPE.get(this.type);
     const ffx = fam ? fam.FX[this.type] : null;
@@ -494,7 +498,7 @@ export class Monster {
     this.cd = Math.min(this.cd, 0.3);
     const dusk = this.type === 'darksycledragon';
     const volc = this.type === 'volcanum';
-    const yeti = this.type === 'snowyeti';
+    const yeti = isYeti(this.type);
     if (dusk || volc) this.skyCd = Math.min(this.skyCd, 1.5);
     if (yeti) {
       this.state = 'roar';
@@ -507,7 +511,7 @@ export class Monster {
     const ffx = familyFx(this.type);
     g.audio.tone(dusk ? 160 : volc ? 70 : 90, 0.55, 'sawtooth', 0.16, -30);
     g.fx.ring(this.x, this.y + 0.3 + this.hover, this.z, ffx ? ffx.tele : volc ? 0xff5a12 : dusk ? 0xb25cff : yeti ? 0x7fd0ff : this.type === 'holyknight' ? 0x6fb8ff : this.type === 'demonknight' ? 0xff3a1a : 0xff6a2a, 10, 2.6, 0.1, 0.5);
-    g.hud.floatText(...g.screenOf(this.x, this.y + this.hover + (ffx ? ffx.plateY : yeti ? 8.6 : knight ? 3.8 : volc ? 4.2 : 2.2), this.z), ffx?.rageText || (volc ? 'The mountain wakes!' : dusk ? 'Dusk Frenzy!' : yeti ? 'Ravenous Frenzy!' : knight ? 'The Eternal War!' : 'Enraged!'), 'crit');
+    g.hud.floatText(...g.screenOf(this.x, this.y + this.hover + (ffx ? ffx.plateY : yeti ? (this.type === 'yetiking' ? 13.5 : 8.6) : knight ? 3.8 : volc ? 4.2 : 2.2), this.z), ffx?.rageText || (volc ? 'The mountain wakes!' : dusk ? 'Dusk Frenzy!' : yeti ? (this.type === 'yetiking' ? 'The King\'s Hunger!' : 'Ravenous Frenzy!') : knight ? 'The Eternal War!' : 'Enraged!'), 'crit');
   }
 
   die() {
@@ -516,7 +520,7 @@ export class Monster {
     this.dead = true;
     this.deadT = 0;
     g.onMonsterKilled(this, { serverAuthoritative: !!this.serverAuthoritative });
-    g.fx.burst(this.x, this.y + 0.7 + this.hover, this.z, familyFx(this.type) ? familyFx(this.type).death : this.type === 'boar' ? [0xc9967a, 0x8a5634, 0xffffff] : this.type === 'budgedragon' ? [0x6fd45a, 0xf1e6c6, 0xffffff] : this.type === 'lavabudgedragon' ? [0xff5a12, 0xffb236, 0x2a2428, 0xffffff] : this.type === 'volcanum' ? [0xff5a12, 0xffe08a, 0x1a1210] : this.type === 'darksycledragon' ? [0xb25cff, 0xd8d3ee, 0x2b2450] : this.type === 'snowyeti' ? [0xb4d0e6, 0xe6f9ff, 0x7fd0ff, 0xffffff] : this.type === 'demonknight' ? [0x3a3a42, 0xff3a1a, 0xff8a2a, 0xffffff] : this.type === 'holyknight' ? [0xdfe1e6, 0xffd27a, 0x6fb8ff, 0xffffff] : [0xc27bff, 0x57d46c, 0xffffff], 22, 4.5, 0.14, 0.8);
+    g.fx.burst(this.x, this.y + 0.7 + this.hover, this.z, familyFx(this.type) ? familyFx(this.type).death : this.type === 'boar' ? [0xc9967a, 0x8a5634, 0xffffff] : this.type === 'budgedragon' ? [0x6fd45a, 0xf1e6c6, 0xffffff] : this.type === 'lavabudgedragon' ? [0xff5a12, 0xffb236, 0x2a2428, 0xffffff] : this.type === 'volcanum' ? [0xff5a12, 0xffe08a, 0x1a1210] : this.type === 'darksycledragon' ? [0xb25cff, 0xd8d3ee, 0x2b2450] : isYeti(this.type) ? [0xb4d0e6, 0xe6f9ff, 0x7fd0ff, 0xffffff] : this.type === 'demonknight' ? [0x3a3a42, 0xff3a1a, 0xff8a2a, 0xffffff] : this.type === 'holyknight' ? [0xdfe1e6, 0xffd27a, 0x6fb8ff, 0xffffff] : [0xc27bff, 0x57d46c, 0xffffff], 22, 4.5, 0.14, 0.8);
     g.audio.pop();
     g.hud.removePlate(this.id);
     this.clearWarn();
@@ -525,7 +529,7 @@ export class Monster {
     this.state = 'dead';
     this.vy = Math.max(this.vy, this.type === 'slime' || this.type === 'voidslime' ? 3.5 : 1.5);
     g.fx.impact(this.x, this.y + 0.9 + this.hover, this.z, this.flashDir.x, this.flashDir.z, [0xffffff, 0xfff2c0], 2.2);
-    if (isBudge(this.type) || this.type === 'darksycledragon' || this.type === 'volcanum' || this.type === 'snowyeti' || KNIGHT_TYPES.has(this.type) || familyFx(this.type)?.slowmo) {
+    if (isBudge(this.type) || this.type === 'darksycledragon' || this.type === 'volcanum' || isYeti(this.type) || KNIGHT_TYPES.has(this.type) || familyFx(this.type)?.slowmo) {
       g.slowmo(0.55, 0.3);
       g.shake(0.35);
       g.punch(0.5);
@@ -1182,7 +1186,8 @@ export class Monster {
           if (frenzy && Math.random() < dt * 5) g.fx.burst(this.x, this.y + this.hover + 0.9, this.z, [0xb25cff, 0x2b2450], 1, 0.8, 0.12, 0.7, -0.5, 0.5);
           break;
         }
-        case 'snowyeti': {
+        case 'snowyeti':
+        case 'yetiking': {
           [mvx, mvz] = yetiThink(this, dt, { g, P, dx, dz, dist, sees, toP });
           break;
         }
@@ -1325,7 +1330,7 @@ export class Monster {
       mvx *= slow;
       mvz *= slow;
     }
-    const accel = this.type === 'boar' ? (this.state === 'charge' ? 24 : 9) : isBudge(this.type) ? 8 : this.type === 'darksycledragon' ? 5 : this.type === 'wraith' ? 4 : this.type === 'orcscout' ? 11 : this.type === 'snowyeti' ? 7 : KNIGHT_TYPES.has(this.type) ? (this.state === 'dash' ? 30 : 8) : familyFx(this.type) ? (familyFx(this.type).accelFn ? familyFx(this.type).accelFn(this) : familyFx(this.type).accel ?? 10) : 30;
+    const accel = this.type === 'boar' ? (this.state === 'charge' ? 24 : 9) : isBudge(this.type) ? 8 : this.type === 'darksycledragon' ? 5 : this.type === 'wraith' ? 4 : this.type === 'orcscout' ? 11 : isYeti(this.type) ? 7 : KNIGHT_TYPES.has(this.type) ? (this.state === 'dash' ? 30 : 8) : familyFx(this.type) ? (familyFx(this.type).accelFn ? familyFx(this.type).accelFn(this) : familyFx(this.type).accel ?? 10) : 30;
     const ak = 1 - Math.exp(-accel * dt);
     this.smx = (this.smx || 0) + (mvx - (this.smx || 0)) * ak;
     this.smz = (this.smz || 0) + (mvz - (this.smz || 0)) * ak;
@@ -1344,7 +1349,7 @@ export class Monster {
       if (this.y <= floor) {
         if (this.air && this.vy < -1) {
           this.air = false;
-          const lc = this.type === 'slime' ? 0xa4f58f : this.type === 'snowyeti' ? 0xcdeeff : 0xc99aff;
+          const lc = this.type === 'slime' ? 0xa4f58f : isYeti(this.type) ? 0xcdeeff : 0xc99aff;
           g.fx.ring(this.x, this.y + 0.1, this.z, lc, 7, 1.6, 0.08, 0.4);
           g.fx.dust(this.x, this.y, this.z, 3, 1.1, lc);
           this.landT = 0.26;
@@ -1400,7 +1405,7 @@ export class Monster {
     const lat = this.avx * Math.cos(this.yaw) - this.avz * Math.sin(this.yaw);
     const spawnS = easeOutBack(1 - clamp(this.spawnT / 0.6, 0, 1));
     const hk = this.hitT > 0 ? this.hitT / 0.34 : 0;
-    const yeti = this.type === 'snowyeti';
+    const yeti = isYeti(this.type);
     const winding = this.state === 'windup' || (yeti && YETI_WIND.has(this.state));
     const knight = KNIGHT_TYPES.has(this.type);
     const fam = FAMILY_BY_TYPE.get(this.type);
@@ -1833,7 +1838,7 @@ export class Monster {
     else if (!(this.type !== 'slime' && this.type !== 'voidslime' && this.state === 'windup') && !(this.type === 'scorpion' && this.state === 'stingwind') && !(this.type === 'sandworm' && this.state.endsWith('wind')) && !(this.type === 'darksycledragon' && this.airCharge) && !(this.type === 'volcanum' && (this.state === 'breath' || this.state === 'air' || this.state === 'ascend')) && !(yeti && (this.state === 'hurlwind' || this.state === 'breathwind'))) this.model.mat.emissive.setRGB(0, 0, 0);
 
     if ((this.debugTank && !this.dead) || (dist < 14 && this.hp < this.maxHp)) {
-      const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'darksycledragon' || this.type === 'volcanum' ? 7.2 : this.type === 'orcscout' ? 2.55 : fam ? fam.FX[this.type].plateY : yeti ? 8.8 : knight ? 3.9 : 1.25), this.z, true);
+      const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'darksycledragon' || this.type === 'volcanum' ? 7.2 : this.type === 'orcscout' ? 2.55 : fam ? fam.FX[this.type].plateY : yeti ? (this.type === 'yetiking' ? 13.8 : 8.8) : knight ? 3.9 : 1.25), this.z, true);
       const hpNum = this.debugTank ? `<small>${debugTankHpLabel(this)}</small>` : '';
       g.hud.plate(this.id, `${this.name} <small class="mon-lv">Lv ${this.level}</small>${hpNum}<span class="hpbar"><i style="width:${(this.hp / this.maxHp) * 100}%"></i></span>`, 'mon');
       g.hud.placePlate(this.id, sx2, sy2, vis, { dist });
@@ -1922,7 +1927,7 @@ export class Monster {
       }
       const k2 = dissolve(0.85, 0.45, [0xc9967a, 0xffffff, 0x9bd06a]);
       o.scale.setScalar(bs * (1 - k2 * k2));
-    } else if (this.type === 'snowyeti') {
+    } else if (isYeti(this.type)) {
       const p = m.parts;
       const k = ease(clamp(u / 0.75, 0, 1));
       const bn = u > 0.75 ? Math.exp(-(u - 0.75) * 7) * Math.sin((u - 0.75) * 24) * 0.05 : 0;

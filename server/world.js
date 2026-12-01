@@ -907,7 +907,11 @@ export class World {
       const level = levelForXp(Number(saved?.state?.xp?.[reward.skill]) || 0);
       const requirement = node.kind === 'mine' ? ROCKS[node.type]?.level
         : node.kind === 'chop' ? TREES[node.type]?.level : FISH[reward.id]?.level;
-      if (level < (requirement || 1)) throw new ProtocolError('gather', `Requires ${reward.skill} level ${requirement}.`);
+      if (level < (requirement || 1)) {
+        // The level here is the one in the saved account. A hunter's own screen can be ahead of it until their
+        // next save reaches the server, so say which level was seen and let the client sync and try again.
+        throw new ProtocolError('gather', `Requires ${reward.skill} level ${requirement} (your saved level is ${level}).`);
+      }
       await this.persist.saveCharacter(session.userId, {
         goods: { [reward.id]: reward.amount },
         xp: { [reward.skill]: reward.xp },
