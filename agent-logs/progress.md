@@ -601,3 +601,8 @@
 - Limits: World 1 pays gold as level x 3, so the gold boxes affect solo/local monsters only. Dead server monsters return with the new numbers.
 - Verification: `npm test` 763/763; build ok. Browser: the tab with a mocked admin API (edit, search, save sends the right document and version); in the game an override changed a spawned slime's health/damage/level and clearing restored them.
 - Database (approved): migration `stat_overrides` applied to the Monster Gate project. NOT yet done: merge to main, Pages/Render deploy, and redeploying the `admin` edge function (it needs stats_get/stats_save) - waiting for the user to say publish.
+
+## 2026-12-01 — Migration files now match the database
+- PR #382 renamed the repo migrations to the versions the live database recorded (all 26 recorded versions plus `hunt_merge_and_signup` have a file; `grower_saves` restored verbatim from the database, `trigger_fns_search_path` from git). `Supabase Preview` passes on main.
+- Content check: each file and its database record were compared after removing comments, whitespace and semicolons (the CLI drops semicolons when it splits statements). 25 of 27 already matched. Two differed in SQL and were fixed to what the database ran: `memberships` (the repo had `if not exists` on four statements the database ran without) and `friendship_display_names_and_server_grants` (the repo file also repeated the friendships table definition; the database only ran the ALTER and grants, and the table comes from `20261115074240_friendships.sql`).
+- Remaining differences are comments only (the repo files keep their header comments; some database records do not). No database change was made.
