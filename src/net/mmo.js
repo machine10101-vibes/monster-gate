@@ -780,15 +780,14 @@ export class MmoClient {
         return;
       }
       if (msg.code === 'replaced') {
-        // The hunter logged in on another device or tab: that login wins and this one is signed out of World 1.
-        // It must not reconnect on its own, or it would kick the new login straight back out.
+        // The hunter logged in on another device or tab: that login wins and this one is logged out of World 1.
+        // It never reconnects on its own (that would kick the new login). Pressing Reconnect is a deliberate
+        // choice to play here again, which logs the other device out in turn.
         this.replacedHold = true;
-        this.fatal = true;
-        this.fatalReason = 'replaced';
         clearTimeout(this.timer);
-        const message = 'You were logged out because your hunter logged in on another device.';
+        const message = 'Logged out: your hunter logged in on another device. Press Reconnect to play here.';
         toast(this.game, message);
-        this.dispose('offline', message);
+        this.setStatus('offline', message);
         return;
       }
       if (msg.code === 'name_taken') {
@@ -1223,7 +1222,11 @@ export class MmoClient {
   }
 
   retry() {
-    this.replacedHold = false;
+    if (this.replacedHold) {
+      // A fresh login, not a resume: the server refuses a replaced device's old resume token.
+      this.replacedHold = false;
+      this.resumeToken = '';
+    }
     if (this.authHold) {
       if (this.pollToken()) return;
       return;
