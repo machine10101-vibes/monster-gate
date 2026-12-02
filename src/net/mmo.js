@@ -492,7 +492,7 @@ export class MmoClient {
       this.you = null;
       console.info('World socket closed', event?.code, event?.reason || '');
       this.ws = null;
-      if (!this.closed && !this.fatal && !this.authHold && !this.authRetrying) this.schedule();
+      if (!this.closed && !this.fatal && !this.authHold && !this.authRetrying && !this.replacedHold) this.schedule();
     };
     if (typeof ws.addEventListener === 'function') {
       ws.addEventListener('open', onOpen);
@@ -777,6 +777,16 @@ export class MmoClient {
         this.riftEnterPending = false;
         if (this.game?.riftRun) this.game.riftRun.serverOwned = false;
         toast(this.game, msg.message || 'The Rift could not be opened online.');
+        return;
+      }
+      if (msg.code === 'replaced') {
+        // Another tab or device signed this hunter in. Reconnecting on our own would kick that one, which would
+        // reconnect and kick us: wait until the hunter asks to play here.
+        this.replacedHold = true;
+        clearTimeout(this.timer);
+        const message = msg.message || 'Your hunter signed in from another tab or device.';
+        toast(this.game, `${message} Press Reconnect to play here.`);
+        this.setStatus('error', { code: 'replaced', message });
         return;
       }
       if (msg.code === 'name_taken') {
@@ -1211,6 +1221,7 @@ export class MmoClient {
   }
 
   retry() {
+    this.replacedHold = false;
     if (this.authHold) {
       if (this.pollToken()) return;
       return;

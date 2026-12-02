@@ -779,3 +779,9 @@
 - Render service monster-gate-world-1 (free plan): healthy now (/healthz 200 in 0.5s), memory ~78 MB of 512, CPU idle, no error/warn logs. Not a crash or code fault.
 - Cause: free instances sleep after ~15 min idle; the instance restarted at 15:40 UTC (cold start ~25-60s), and every merge to main redeploys the server (4 deploys between 11:41 and 12:27 UTC, each dropping connections ~25s). Both show up to players as failed/hanging connections.
 - Fix shipped: .github/workflows/keep-world-awake.yml pings /healthz every 10 min with retries. Real fix: a paid Render plan (no sleep). Not changed: render.yaml build filters (risky: the server shares src/data modules).
+
+## 2026-12-02 Disconnect/reconnect loop fix (branch only, NOT published)
+- Cause: when one account connected twice (two tabs or devices, or a stale page left open), server/world.js hello() silently closed the older socket; that client auto-reconnected and kicked the newer one, forever ("disconnected / reconnecting").
+- Fix: the server sends an error frame code 'replaced' to the older socket before closing it; src/net/mmo.js holds (no auto-reconnect) on 'replaced', shows a toast and the error status, and resumes only when the player presses Reconnect (retry()).
+- Verification: new server/tests/replaced.test.js (2 pass); npm test 840 pass; server tests 103 pass; smoke ok.
+- Also on branch: keep-world-awake workflow (free Render plan sleeps when idle).
