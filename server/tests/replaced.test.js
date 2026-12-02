@@ -22,10 +22,11 @@ test('a second login tells the first socket it was replaced, so it does not boun
   }
 });
 
-test('the client stops auto-reconnecting when its hunter was replaced, until the player retries', async () => {
+test('the old login is logged out and never reconnects on its own', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../../src/net/mmo.js', import.meta.url), 'utf8');
   assert.match(src, /msg\.code === 'replaced'/);
   assert.match(src, /!this\.replacedHold\) this\.schedule\(\)/);
-  assert.match(src, /retry\(\) \{\n\s+this\.replacedHold = false;/);
+  assert.match(src, /this\.fatalReason = 'replaced';/);
+  assert.match(src, /this\.dispose\('offline', message\)/);
 });

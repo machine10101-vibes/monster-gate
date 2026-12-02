@@ -780,13 +780,15 @@ export class MmoClient {
         return;
       }
       if (msg.code === 'replaced') {
-        // Another tab or device signed this hunter in. Reconnecting on our own would kick that one, which would
-        // reconnect and kick us: wait until the hunter asks to play here.
+        // The hunter logged in on another device or tab: that login wins and this one is signed out of World 1.
+        // It must not reconnect on its own, or it would kick the new login straight back out.
         this.replacedHold = true;
+        this.fatal = true;
+        this.fatalReason = 'replaced';
         clearTimeout(this.timer);
-        const message = msg.message || 'Your hunter signed in from another tab or device.';
-        toast(this.game, `${message} Press Reconnect to play here.`);
-        this.setStatus('error', { code: 'replaced', message });
+        const message = 'You were logged out because your hunter logged in on another device.';
+        toast(this.game, message);
+        this.dispose('offline', message);
         return;
       }
       if (msg.code === 'name_taken') {

@@ -782,6 +782,6 @@
 
 ## 2026-12-02 Disconnect/reconnect loop fix (branch only, NOT published)
 - Cause: when one account connected twice (two tabs or devices, or a stale page left open), server/world.js hello() silently closed the older socket; that client auto-reconnected and kicked the newer one, forever ("disconnected / reconnecting").
-- Fix: the server sends an error frame code 'replaced' to the older socket before closing it; src/net/mmo.js holds (no auto-reconnect) on 'replaced', shows a toast and the error status, and resumes only when the player presses Reconnect (retry()).
+- Fix: newest login wins. The server sends code "replaced" to the older socket and closes it; the old client is logged out of World 1 (dispose, fatal "replaced", toast "logged in on another device") and never reconnects on its own.
 - Verification: new server/tests/replaced.test.js (2 pass); npm test 840 pass; server tests 103 pass; smoke ok.
 - Also on branch: keep-world-awake workflow (free Render plan sleeps when idle).
