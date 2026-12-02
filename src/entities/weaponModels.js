@@ -33,7 +33,7 @@ export const TALL_KINDS = new Set(['rexbow', 'bow', 'budgebow', 'darkbow', 'budg
  * the edge faces a side swing instead of the flat slapping into it.
  */
 const EDGE_HOLD = new Set([
-  'blade', 'dual', 'axe',
+  'blade', 'dual',
   'budgeblade', 'budgegreatsword', 'budgedual',
   'darksword', 'darkgreatsword', 'darkdual',
   'volcsword', 'volcgreatsword', 'volcdual',

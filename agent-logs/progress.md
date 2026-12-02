@@ -727,3 +727,7 @@
 ## Remove on-screen control hints
 - Removed the Shift/Attack/Evade hint plaque from index.html and its entry in hudLayout.js. The unused CSS rules remain.
 - Verification: npm test 812/812; build ok; browser: #hints absent, hotbar and orbs render, no page errors.
+
+## Woodcutting axe chops with its edge
+- #388 added 'axe' to EDGE_HOLD, rolling the axe a quarter turn in the hand, which turns the bit away from the tree. Removed it from EDGE_HOLD; swords unchanged. Test added in tests/weapon-rig.test.js.
+- Verification: npm test 813/813; build ok. Not verified by eye: a clean in-game render of the blade was not obtained, so the user should confirm the chop in game.
