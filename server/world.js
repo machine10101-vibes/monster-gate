@@ -933,12 +933,17 @@ export class World {
     node.busy = true;
     try {
       const saved = await this.persist.loadCharacter(session.userId);
-      const level = levelForXp(Number(saved?.state?.xp?.[reward.skill]) || 0);
       const requirement = node.kind === 'mine' ? ROCKS[node.type]?.level
         : node.kind === 'chop' ? TREES[node.type]?.level : FISH[reward.id]?.level;
+      let level = levelForXp(Number(saved?.state?.xp?.[reward.skill]) || 0);
       if (level < (requirement || 1)) {
-        // The level here is the one in the saved account. A hunter's own screen can be ahead of it until their
-        // next save reaches the server, so say which level was seen and let the client sync and try again.
+        // The World 1 record only counts XP earned by gathering online. The hunter's real skill level lives in
+        // their account save (the roster), where solo play, combat and every client save put it: read that too.
+        level = Math.max(level, levelForXp(await this.rosterSkillXp(session, reward.skill)));
+      }
+      if (level < (requirement || 1)) {
+        // A hunter's own screen can be ahead of the account save until their next save reaches it, so say which
+        // level was seen and let the client save and try again.
         throw new ProtocolError('gather', `Requires ${reward.skill} level ${requirement} (your saved level is ${level}).`);
       }
       await this.persist.saveCharacter(session.userId, {
@@ -958,6 +963,22 @@ export class World {
       kind: 'xp', id: reward.skill, amount: reward.xp, source: 'gather', node_id: node.id,
     });
     send(session.ws, 'gather_result', { request_id: String(msg.request_id || ''), ok: true, node_id: node.id, reward_id: reward.id });
+  }
+
+  /** The selected character's XP in a skill, from the account save (the roster); 0 when it cannot be read. */
+  async rosterSkillXp(session, skill) {
+    const adapter = this.persist?.adapter;
+    if (!adapter?.loadRoster || !session.userId) return 0;
+    try {
+      const roster = await adapter.loadRoster(session.userId);
+      const name = String(session.name || '').toLowerCase();
+      const selected = roster?.chars?.find((char) => String(char?.name || '').toLowerCase() === name);
+      const xp = Number(selected?.hunt?.xp?.[skill]);
+      return Number.isFinite(xp) && xp > 0 ? xp : 0;
+    } catch (err) {
+      console.warn('roster skill xp', err?.message || err);
+      return 0;
+    }
   }
 
   persistPose(session, immediate = false) {

@@ -626,3 +626,12 @@
 - Not verified: the live World 1 server and the live site (not published), touch controls in the nest, a real two-player fight in two browsers (covered by the server simulation only).
 - Persistence: not affected (no save shape change); `npm run test:persistence` not run.
 - Commit: see git log (branch ccr-81a4e261-p4hmfr). Not published: waiting for the user to say publish.
+
+## 2026-12-02 — Mining level check on World 1 reads the account save
+- Bug: a hunter with Mining 15 was told they need Mining 15 to mine iron on World 1. The server checked only the World 1 character record (XP from ore mined online), not the account save where the hunter's real level is kept; the earlier "save and retry" wrote to the account save, which the check never read.
+- Fix: server/world.js `gather` uses the higher of the World 1 record and the selected character's XP in the account save (roster), for mining, woodcutting and fishing alike. Read-only: no save format, table or database change.
+- Also: rock labels now show "Needs Mining Lv N" when the hunter is below it (trees and fishing spots already did).
+- Audit of the rest: solo mining, the skills panel and the rock check all use the same level math (`progress.level` / `levelForXp`); XP from online ore is written to both records; the server's join snapshot only ever raises client levels (never lowers).
+- Found, not changed (needs your approval, it touches saves): the World 1 record is one per account, not per character, so XP mined online by one character is also counted for the account's other characters when they join World 1.
+- Verification: `npm test` 784/784 (new server test reproduces the bug: account save Mining 14 refused with "your saved level is 14", 15 mines iron; the same test fails on the old code), `npm run test:persistence` 41/41, build, smoke.
+- Not verified: the live World 1 server (not deployed yet).
