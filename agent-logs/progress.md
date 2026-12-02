@@ -655,3 +655,9 @@
 - Database (approved by you): migration `world_character_records` (recorded as 20261202043153) applied to the Monster Gate project. It only drops the four foreign keys to auth.users (`characters.user_id`, `world_reward_claims.user_id`, `market_listings.seller_id`, `market_listings.buyer_id`) so a character row can exist under a derived id. Checked live: 0 such constraints remain, the 3 existing character rows are untouched. grant_world_reward, inventory_spend and the Exchange functions are unchanged: they already work by the row's user_id.
 - Known limits: the first character on an account is whichever one the existing row is named after (the last one to save under the old shared row), and it keeps the mixed progress that row already holds; other characters start with an empty World 1 record (their real progress stays in their own saved hunt, nothing is lost). Rows of a second character are not deleted automatically if the whole account is deleted. Position, storage tabs and gear are not part of this split: those were already per character in the saved hunt.
 - Tests: server/tests/world.test.js (additive gather; two characters of one account have separate records and the second starts clean). `npm test` 786/786, `npm run test:persistence` 41/41, build, smoke.
+
+## 2026-12-02 — Release: PR #385 (4093095)
+- Contents: one World 1 record per character per account; gather adds to saved XP; migration `world_character_records` (applied to the live project first, with approval; recorded 20261202043153).
+- Before merge: `Verify pull requests` and `World 1 production verification` passed on the PR head. npm test 786/786, test:persistence 41/41, build, smoke.
+- After merge: GitHub Pages build succeeded (gh-pages version.json 4093095); Render manual deploy dep-dc7qjn6c6qcc73dbkp5g succeeded; `/healthz` ok.
+- Not verified live: two characters on one real signed-in account (covered by server tests with the in-memory store only).
