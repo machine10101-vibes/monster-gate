@@ -98,8 +98,8 @@ test('saves and the hunter function still store one total per item', () => {
   assert.doesNotMatch(hunter, /splitStacks/);
 });
 
-test('storage has three 40-slot pages and 99-item stacks, separate from the 20-item bag cap', () => {
-  assert.equal(STORAGE_SLOTS, 120);
+test('storage has up to ten 40-slot tabs and 99-item stacks, separate from the 20-item bag cap', () => {
+  assert.equal(STORAGE_SLOTS, 400);
   assert.equal(STORAGE_MAX_STACK, 99);
   assert.equal(storageStackMax('good'), 99);
   assert.equal(storageStackMax('part'), 99);
@@ -124,20 +124,22 @@ test('storage has three 40-slot pages and 99-item stacks, separate from the 20-i
   const legacy = hunt({
     storage: [{ k: 'good', id: 'copper_ore', n: 250 }, ...Array(29).fill(null)],
   });
-  assert.equal(legacy.data.storage.length, 120);
+  assert.equal(legacy.data.storage.length, 400);
   assert.deepEqual(legacy.data.storage.filter(Boolean).map((s) => s.n), [99, 99, 52]);
   assert.equal(legacy.storageUsed(), 3);
 
+  // A new hunter has one open tab of 40 slots; the box fills at the open tabs, not at ten.
   const full = hunt();
-  assert.equal(full.putStorage('good', 'copper_ore', 120 * 99), true);
-  assert.equal(full.storageUsed(), 120);
+  assert.equal(full.storageTabCount(), 1);
+  assert.equal(full.putStorage('good', 'copper_ore', 40 * 99), true);
+  assert.equal(full.storageUsed(), 40);
   assert.equal(full.canFitStorage('good', 'copper_ore', 1), false);
   assert.equal(full.canFitStorage('good', 'tin_ore', 1), false);
 });
 
 
 test('storing places items only on the selected storage page', () => {
-  const p = hunt();
+  const p = hunt({ storageTabs: [{}, {}, {}] });
   assert.equal(p.putStorage('good', 'copper_ore', 40, 1), true);
   assert.equal(p.data.storage[0], null);
   assert.equal(p.data.storage[40].n, 40);
@@ -152,7 +154,7 @@ test('storing places items only on the selected storage page', () => {
   assert.equal(p.data.storage[1], null);
   assert.equal(p.data.storage[0].id, 'tin_ore');
 
-  const fullPage = hunt();
+  const fullPage = hunt({ storageTabs: [{}, {}, {}] });
   for (let i = 0; i < 40; i++) {
     assert.equal(fullPage.putStorage('good', 'copper_ore', 99, 1), true);
   }

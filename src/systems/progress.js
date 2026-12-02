@@ -18,9 +18,13 @@ import {
 
 export const ANON_KEY = 'monster-gate-hunter-v1';
 
-export const STORAGE_SLOTS = 120;
+/** The storage box: up to ten tabs of 40 slots each. A tab is a page; the slot array runs tab after tab. */
+export const STORAGE_TABS = 10;
 export const STORAGE_PAGE_SLOTS = 40;
-export const STORAGE_TABS = 3;
+export const STORAGE_SLOTS = STORAGE_TABS * STORAGE_PAGE_SLOTS;
+export const STORAGE_TAB_NAME_MAX = 14;
+/** Older saves held three pages (120 slots) or, before that, 30. Their slots keep their places. */
+const LEGACY_STORAGE_LENGTHS = new Set([30, 120]);
 export { BAG_SLOTS, MAX_STACK } from './stacks.js';
 const POTION_IDS = new Set(['potion', 'manapotion']);
 
@@ -54,6 +58,7 @@ const blank = () => ({
   xp: {},
   goods: {},
   storage: emptyStorage(),
+  storageTabs: [{ name: '' }],
   portals: [],
   ammo: null,
   quiverLoad: { id: null, n: 0 },
@@ -113,6 +118,7 @@ export class Progress {
     this.data.crafted.knife = true;
     this.data.hunter = normalizeHunter(this.data.hunter);
     this.data.storage = normalizeStorage(this.data.storage);
+    this.data.storageTabs = normalizeStorageTabs(this.data.storageTabs, this.data.storage);
     this.data.portals = normalizePortals(this.data.portals);
     this.data.ammo = normalizeAmmo(this.data.ammo);
     this.data.quiverLoad = normalizeLoad(this.data.quiverLoad);
@@ -869,11 +875,69 @@ export class Progress {
     return this.data.storage.reduce((n, s) => n + storageStackSlots(s), 0);
   }
 
+  /** How many tabs the hunter has opened (1 to 10). */
+  storageTabCount() {
+    return Math.max(1, Math.min(STORAGE_TABS, (this.data.storageTabs || []).length));
+  }
+
+  /** The slots a transfer may use: one tab, or every open tab (page null). Returns [start, end). */
+  storageRange(page = null) {
+    const count = this.storageTabCount();
+    if (page == null) return [0, count * STORAGE_PAGE_SLOTS];
+    const tab = Math.max(0, Math.min(count - 1, page | 0));
+    return [tab * STORAGE_PAGE_SLOTS, (tab + 1) * STORAGE_PAGE_SLOTS];
+  }
+
+  storageTabName(i) {
+    const name = (this.data.storageTabs?.[i]?.name || '').trim();
+    return name || `Tab ${i + 1}`;
+  }
+
+  /** Open a new tab. Returns its index, or -1 at the limit of ten. */
+  addStorageTab(name = '') {
+    if (this.storageTabCount() >= STORAGE_TABS) return -1;
+    this.data.storageTabs.push({ name: cleanTabName(name) });
+    this.save();
+    return this.data.storageTabs.length - 1;
+  }
+
+  renameStorageTab(i, name) {
+    const tab = this.data.storageTabs?.[i];
+    if (!tab) return false;
+    tab.name = cleanTabName(name);
+    this.save();
+    return true;
+  }
+
+  /** True when no stack sits in tab `i`. */
+  storageTabEmpty(i) {
+    const [a, b] = this.storageRange(i);
+    return this.data.storage.slice(a, b).every((s) => !s);
+  }
+
+  /** Close an empty tab; later tabs slide down one place. The last tab cannot be closed. */
+  removeStorageTab(i) {
+    const count = this.storageTabCount();
+    if (count <= 1 || i < 0 || i >= count || !this.storageTabEmpty(i)) return false;
+    const P = STORAGE_PAGE_SLOTS;
+    this.data.storage.splice(i * P, P);
+    while (this.data.storage.length < STORAGE_SLOTS) this.data.storage.push(null);
+    this.data.storageTabs.splice(i, 1);
+    this.save();
+    return true;
+  }
+
+  /** The stack that shows as the tab's picture: its first one. */
+  storageTabFirst(i) {
+    const [a, b] = this.storageRange(i);
+    return this.data.storage.slice(a, b).find(Boolean) || null;
+  }
+
   canFitStorage(k, id, n = 1, page = null) {
     n = n | 0;
-    const start = page == null ? 0 : Math.max(0, Math.min(STORAGE_TABS - 1, page | 0)) * STORAGE_PAGE_SLOTS;
     if (n < 1) return false;
-    const slots = this.data.storage.slice(start, start + (page == null ? STORAGE_SLOTS : STORAGE_PAGE_SLOTS));
+    const [start, end] = this.storageRange(page);
+    const slots = this.data.storage.slice(start, end);
     if (k === 'gear') {
       if (this.storedGear(id)) return false;
       return slots.some((s) => !s);
@@ -888,12 +952,12 @@ export class Progress {
     return Math.ceil(remaining / storageStackMax(k)) <= empty;
   }
 
-  /** Merge within the selected page, or take its first empty slot. Gear always uses its own slot. */
+  /** Merge within the selected tab (or, with no tab, any open one), or take its first empty slot. Gear always uses its own slot. */
   putStorage(k, id, n, page = null) {
     n = n | 0;
-    const start = page == null ? 0 : Math.max(0, Math.min(STORAGE_TABS - 1, page | 0)) * STORAGE_PAGE_SLOTS;
     if (n < 1 || !this.canFitStorage(k, id, n, page)) return false;
-    const slots = this.data.storage.slice(start, start + (page == null ? STORAGE_SLOTS : STORAGE_PAGE_SLOTS));
+    const [start, end] = this.storageRange(page);
+    const slots = this.data.storage.slice(start, end);
     if (k === 'gear') {
       const at = slots.findIndex((s) => !s);
       this.data.storage[start + at] = { k, id, n: 1 };
@@ -916,6 +980,50 @@ export class Progress {
     }
     this.save();
     return true;
+  }
+
+  /** Drag a stack onto another slot of the open tabs: an empty slot takes it, the same item merges, anything else swaps. */
+  arrangeStorage(from, to) {
+    const [lo, hi] = this.storageRange(null);
+    from |= 0;
+    to |= 0;
+    if (from === to || from < lo || from >= hi || to < lo || to >= hi) return false;
+    const a = this.data.storage[from];
+    if (!a) return false;
+    const b = this.data.storage[to];
+    if (!b) {
+      this.data.storage[to] = a;
+      this.data.storage[from] = null;
+    } else if (a.k === b.k && a.id === b.id && a.k !== 'gear') {
+      const add = Math.min(a.n, storageStackMax(a.k) - b.n);
+      if (add < 1) return false;
+      b.n += add;
+      a.n -= add;
+      if (a.n <= 0) this.data.storage[from] = null;
+    } else {
+      this.data.storage[from] = b;
+      this.data.storage[to] = a;
+    }
+    this.save();
+    return true;
+  }
+
+  /** Move up to `n` of the stack at `index` into another tab (all of it when n is omitted). Returns the amount moved. */
+  moveStorage(index, toTab, n = null) {
+    const s = this.data.storage[index];
+    if (!s) return 0;
+    const from = Math.floor(index / STORAGE_PAGE_SLOTS);
+    if (from === (toTab | 0)) return 0;
+    const want = n == null ? s.n : Math.min(s.n, n | 0);
+    if (want < 1 || !this.canFitStorage(s.k, s.id, want, toTab)) return 0;
+    const taken = this.pullStorage(index, want);
+    if (!taken) return 0;
+    if (!this.putStorage(taken.k, taken.id, taken.n, toTab)) {
+      // Cannot happen after canFitStorage; put it back rather than lose it.
+      this.putStorage(taken.k, taken.id, taken.n, from);
+      return 0;
+    }
+    return taken.n;
   }
 
   pullStorage(index, n) {
@@ -1040,10 +1148,25 @@ function storageEntry(item) {
   return null;
 }
 
+function cleanTabName(name) {
+  return String(name ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, STORAGE_TAB_NAME_MAX);
+}
+
+/** Tab names and how many tabs are open: at least one, at most ten, and always enough to hold every stored stack. */
+function normalizeStorageTabs(raw, storage) {
+  const tabs = Array.isArray(raw) ? raw.slice(0, STORAGE_TABS).map((t) => ({ name: cleanTabName(t?.name) })) : [];
+  let used = 0;
+  storage.forEach((s, i) => {
+    if (s) used = Math.max(used, Math.floor(i / STORAGE_PAGE_SLOTS) + 1);
+  });
+  while (tabs.length < Math.max(1, used)) tabs.push({ name: '' });
+  return tabs;
+}
+
 function normalizeStorage(raw) {
   const slots = emptyStorage();
   if (!Array.isArray(raw)) return slots;
-  const positioned = raw.length === 30 || raw.length === STORAGE_SLOTS;
+  const positioned = LEGACY_STORAGE_LENGTHS.has(raw.length) || raw.length === STORAGE_SLOTS;
   for (let i = 0; i < raw.length; i++) {
     const entry = storageEntry(raw[i]);
     if (!entry) continue;

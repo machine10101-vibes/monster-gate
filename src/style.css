@@ -6279,3 +6279,126 @@ html:has(#panel:not(.hidden)) #debug-badge {
   color: #fff !important;
   box-shadow: 0 0 0 1000px #0e1014 inset !important;
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Storage box and bag: item renders float in invisible, evenly spaced cells. The cells still hold
+   every item in place, they just have no frame. Counts sit in the corner in gold.
+   --------------------------------------------------------------------------------------------- */
+.stash.fl .stash-cols { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); }
+.fl-panel { min-width: 0; padding: 8px; border-radius: 10px; transition: background 0.12s; }
+.fl-panel.drop-on { background: rgba(255, 210, 63, 0.07); outline: 2px dashed rgba(255, 210, 63, 0.7); outline-offset: -2px; }
+.fl-title { margin: 0 0 8px; color: #ffe7a0; font-family: var(--font-px); font-size: 9px; font-weight: normal; line-height: 1.5; }
+.fl-bar { display: flex; gap: 8px; margin: 0 0 10px; }
+.fl-bar input[type=search] {
+  flex: 1; min-width: 0; padding: 7px 9px; font: inherit; color: inherit;
+  background: #14171c; border: 1px solid #3b3f4a; border-radius: 6px;
+}
+.fl-types { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+.fl-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 4px; min-height: 26px;
+  font: inherit; font-size: 11px; color: #c9c3b4; background: transparent;
+  border: 1px solid #3b3f4a; border-radius: 999px;
+}
+.fl-chip:hover { border-color: #8a7a46; }
+.fl-chip.on { color: #1a1408; background: #ffd23f; border-color: #fff1b8; }
+.fl-chip-pic { width: 20px; height: 20px; flex: none; }
+.fl-chip-all { width: 20px; text-align: center; font-size: 15px; line-height: 20px; }
+.fl-chip:not(:has(.fl-chip-pic, .fl-chip-all)) { padding-left: 9px; }
+
+.fl-tabs {
+  display: flex; flex-wrap: wrap; gap: 3px; margin: 0 0 8px; padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 210, 63, 0.2);
+}
+.fl-tab {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; width: 56px; padding: 4px 2px 3px;
+  font: inherit; font-size: 9px; color: #b9b39f; background: transparent;
+  border: 1px solid transparent; border-radius: 8px; cursor: pointer;
+}
+.fl-tab:hover { background: rgba(255, 255, 255, 0.06); }
+.fl-tab.on { color: #ffe7a0; background: rgba(255, 210, 63, 0.12); border-color: #ffd23f; }
+.fl-tab.drop-on { background: rgba(255, 210, 63, 0.25); border-color: #ffd23f; }
+.fl-tab-pic { width: 34px; height: 34px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55)); }
+.fl-tab-all, .fl-tab-empty { display: block; width: 34px; height: 34px; font-size: 24px; line-height: 34px; text-align: center; color: #9aa08d; }
+.fl-tab-empty { opacity: 0.55; }
+.fl-tab-name { max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-tab-input {
+  width: 52px; padding: 2px 3px; font: inherit; font-size: 10px; color: #fff;
+  background: #0e1014; border: 1px solid #ffd23f; border-radius: 3px;
+}
+.fl-tab-add { opacity: 0.75; }
+
+.fl-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, 52px); gap: 4px;
+  justify-content: center; align-content: start; min-height: 120px;
+}
+.fl-grid.box { grid-template-columns: repeat(8, 52px); min-height: 276px; }
+.fl-grid .bag-empty { grid-column: 1 / -1; align-self: center; text-align: center; }
+.fl-cell {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  width: 52px; height: 52px; padding: 0; color: inherit; background: transparent;
+  border: 0; border-radius: 6px; cursor: pointer;
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation;
+}
+.fl-cell.empty { cursor: default; }
+.fl-cell canvas { width: 46px; height: 46px; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55)); }
+.fl-cell:not(.empty):hover { background: rgba(255, 255, 255, 0.08); }
+.fl-cell:focus-visible { outline: 2px solid #ffd23f; }
+.fl-cell.dragging { opacity: 0.35; }
+.fl-cell.drop-on { background: rgba(255, 210, 63, 0.2); outline: 1px dashed #ffd23f; }
+.fl-n, .fl-tag {
+  position: absolute; font-style: normal; font-family: var(--font-px); font-size: 9px; line-height: 1;
+  text-shadow: 1px 1px 0 #000, -1px 0 0 #000, 0 -1px 0 #000, 0 1px 0 #000; pointer-events: none;
+}
+.fl-n { left: 2px; top: 1px; color: #ffd23f; }
+.fl-tag { right: 2px; bottom: 1px; font-size: 7px; color: #9be7a0; }
+
+/* The "Choose Option" list, used for deposit, withdraw and tab actions. */
+.im-menu {
+  position: fixed; z-index: 95; min-width: 168px; max-width: 280px; padding: 0 0 2px;
+  font-size: 13px; color: #f1e9d2; background: #26221c; border: 1px solid #6a5a32;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+.im-head { padding: 3px 8px; font-family: var(--font-px); font-size: 8px; line-height: 1.6; color: #ffe7a0; background: #3d352a; border-bottom: 1px solid #6a5a32; }
+.im-row {
+  display: block; width: 100%; padding: 3px 8px; font: inherit; text-align: left; color: inherit;
+  background: transparent; border: 0; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.im-row:hover:not(:disabled), .im-row:focus-visible { background: rgba(255, 210, 63, 0.18); outline: 0; }
+.im-row.muted { color: #9d957f; }
+.im-row:disabled { cursor: default; opacity: 0.7; }
+.im-item { color: #ff9a3c; }
+.im-prompt { padding: 0 0 8px; }
+.im-prompt input {
+  display: block; width: calc(100% - 16px); margin: 8px 8px 6px; padding: 6px 7px; font: inherit; color: #fff;
+  background: #0e1014; border: 1px solid #6a5a32; border-radius: 3px;
+}
+.im-go { display: block; width: calc(100% - 16px); margin: 0 8px; padding: 5px; font: inherit; color: #1a1408; background: #ffd23f; border: 0; border-radius: 3px; cursor: pointer; }
+body.touch .im-row { padding: 9px 12px; font-size: 15px; }
+body.touch .fl-cell { width: 52px; height: 52px; }
+body.touch .fl-cell canvas { width: 44px; height: 44px; }
+body.touch .fl-grid { grid-template-columns: repeat(auto-fill, 52px); }
+body.touch .fl-grid.box { grid-template-columns: repeat(auto-fill, 52px); }
+body.touch .fl-tab { width: 60px; padding: 6px 2px 4px; }
+@media (max-width: 760px) {
+  .stash.fl .stash-cols { grid-template-columns: 1fr; }
+  .fl-grid.box { grid-template-columns: repeat(auto-fill, 52px); }
+}
+
+/* The hunter's bag uses the same look: no frames, renders in even invisible cells. */
+.bag-cell { background: transparent; border-color: transparent; }
+.bag-cell:not(.empty):hover { background: rgba(255, 255, 255, 0.07); }
+.bag-cell canvas { background: transparent; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55)); }
+.bag-cell.sel { background: rgba(255, 210, 63, 0.12); }
+.bag-cell.empty { background: transparent; border-color: transparent; }
+.bag-tab-pic { width: 18px; height: 18px; margin: -4px 4px -4px -2px; vertical-align: middle; }
+.bag-n { left: 6px; right: auto; top: 4px; padding: 0; color: #ffd23f; background: none; font-size: 9px; text-shadow: 1px 1px 0 #000, -1px 0 0 #000, 0 -1px 0 #000; }
+.bag-n.bag-worn, .bag-worn { left: auto; right: 6px; top: auto; bottom: 4px; color: #9be7a0; background: none; font-size: 7px; }
+.bag-ask-row { flex-wrap: wrap; }
+/* Bag grid: the same tight, even spacing as the storage box. */
+.bag-grid, .bag-grid.slots { grid-template-columns: repeat(auto-fill, 58px); gap: 4px; justify-content: start; }
+.bag-grid .bag-cell { width: 58px; min-height: 58px; padding: 2px; justify-content: center; }
+.bag-grid .bag-cell canvas, .bag-grid.slots .bag-cell canvas { width: 46px; height: 46px; }
+.bag-grid .bag-cell.empty { min-height: 58px; }
+body.touch .bag-grid, body.touch .bag-grid.slots { grid-template-columns: repeat(auto-fill, 56px); }
+body.touch .bag-grid .bag-cell, body.touch .bag-grid .bag-cell.empty { width: 56px; min-height: 56px; }
+body.touch .bag-grid .bag-cell canvas, body.touch .bag-grid.slots .bag-cell canvas { width: 44px; height: 44px; }

@@ -81,7 +81,7 @@ export function mountBag(body, game, options = {}) {
     root.appendChild(capacity);
     const hint = document.createElement('p');
     hint.className = 'bag-hint';
-    hint.textContent = assignSlot == null ? 'Hold an item to Use or Drop it.' : `Choose an item to place in hotbar slot ${assignSlot + 1}.`;
+    hint.textContent = assignSlot == null ? 'Hold an item to Use or Drop it. On desktop, right-click works too.' : `Choose an item to place in hotbar slot ${assignSlot + 1}.`;
     root.appendChild(hint);
 
     const tabs = document.createElement('div');
@@ -91,7 +91,14 @@ export function mountBag(body, game, options = {}) {
       b.type = 'button';
       b.className = 'bag-tab' + (id === tab ? ' on' : '');
       const n = id === 'bag' ? game.progress.bagSlotsUsed() : groups[id].filter(Boolean).length;
-      b.textContent = `${label} ${n}`;
+      // The tab shows a picture of the first item in it.
+      const first = (groups[id] || []).find(Boolean);
+      if (first?.canvas) {
+        const pic = first.canvas();
+        pic.className = 'bag-tab-pic';
+        b.appendChild(pic);
+      }
+      b.append(`${label} ${n}`);
       b.onclick = () => {
         tab = id;
         sel = (groups[id] || []).find((it) => it)?.key || null;
@@ -224,7 +231,7 @@ export function mountBag(body, game, options = {}) {
         note.textContent = current.setNote;
         detail.appendChild(note);
       }
-      if (onAssign && (current.item || current.drop || current.key)) {
+      if (onAssign && assignSlot != null && (current.item || current.drop || current.key)) {
         const assign = document.createElement('button');
         assign.type = 'button';
         assign.className = 'bag-act';
@@ -358,7 +365,22 @@ function openBagMenu(anchor, item, game, paint, immediate = false) {
     amount.step = '1';
     amount.value = String(max);
     amount.setAttribute('aria-label', 'Quantity to drop');
-    if (max > 1) row.appendChild(amount);
+    if (max > 1) {
+      row.appendChild(amount);
+      // The same quick amounts as the storage box: drop 10, 20, 30 or 50 at once.
+      for (const preset of [10, 20, 30, 50]) {
+        if (preset >= max) continue;
+        const p = document.createElement('button');
+        p.type = 'button';
+        p.className = 'bag-ask-drop bag-ask-preset';
+        p.textContent = `Drop ${preset}`;
+        p.onclick = () => {
+          closeBagAsk();
+          if (game.dropBagItem({ ...drop, n: preset })) paint();
+        };
+        row.appendChild(p);
+      }
+    }
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'bag-ask-drop';
