@@ -731,3 +731,10 @@
 ## Woodcutting axe chops with its edge
 - #388 added 'axe' to EDGE_HOLD, rolling the axe a quarter turn in the hand, which turns the bit away from the tree. Removed it from EDGE_HOLD; swords unchanged. Test added in tests/weapon-rig.test.js.
 - Verification: npm test 813/813; build ok. Not verified by eye: a clean in-game render of the blade was not obtained, so the user should confirm the chop in game.
+
+## World Creator: continents (Noreldin, Casindora)
+- The current 10x10 map is now the continent Noreldin (src/world/continents.js wraps TILES; tiles.js is unchanged apart from sharing BIOMES, a new desert biome and continent-aware blending via tile.at).
+- New continent Casindora: 20x10 = 200 tiles (twice Noreldin), surrounded by ocean, 98 land tiles in one connected landmass: volcanic NW, arctic NE cape, jungle W, central meadows/forest/river/lake, badlands and desert SE, marsh SW. Outline and biomes only; nothing built (all tiles painted, `built:false`).
+- World Creator (ui/worldmap.js) has continent tabs, per-continent grid, selection and thumbnails. The panel is titled "World Creator".
+- Interpretation: "2x the tile size" taken as twice the number of tiles (200). Grid size is a constant in CASINDORA_CODES.
+- Verification: npm test 819/819 (tests/continents.test.js: 6); build ok. Browser: tabs switch, 100/200 cells, per-continent detail pane, no page errors. Not published.

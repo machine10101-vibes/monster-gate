@@ -8,7 +8,8 @@ export const TILE_SIZE = 144;
 export const MAP_BORDER_PX = 24;
 export const MAP_WARP_PX = 16;
 
-const BIOMES = {
+/** Biome table shared by every continent. The code letter is what a continent's grid is written in. */
+export const BIOMES = {
   P: { id: 'peaks', name: 'Peaks', color: '#c5d4e2', blurb: 'High stone and snow.' },
   F: { id: 'forest', name: 'Forest', color: '#2f7a45', blurb: 'Old trees and thick shade.' },
   G: { id: 'gate', name: 'Gate wilds', color: '#6d4f86', blurb: 'The forest grows wrong this far north.' },
@@ -26,6 +27,7 @@ const BIOMES = {
   D: { id: 'ruins', name: 'Ruins', color: '#8d6e9c', blurb: 'Something old broke here.' },
   Q: { id: 'oasis', name: 'Desert oasis', color: '#e6c56a', blurb: 'Dry dunes around a living pool.' },
   J: { id: 'jungle', name: 'Northern Jungle', color: '#3f8f3c', blurb: 'Light jungle, open glades and tribe villages.' },
+  E: { id: 'desert', name: 'Desert', color: '#dcb866', blurb: 'Wind-carved dunes, salt flats and bleached stone.' },
 };
 
 // Every tile that is not built is open ocean.
@@ -313,6 +315,14 @@ export function sampleTile(tile, u, v) {
       b = ice ? 0.80 : 0.84;
       break;
     }
+    case 'desert': {
+      h = 1.2 + n * 1.6;
+      const ripple = Math.sin((wx * 9 + n * 5) * 3.1) * 0.5 + 0.5;
+      r = 0.84 + n2 * 0.06 - ripple * 0.05;
+      g = 0.70 + n * 0.06 - ripple * 0.05;
+      b = 0.40 + n2 * 0.04;
+      break;
+    }
     case 'oasis': {
       const bowl = Math.hypot((wx - 3.55) / 0.92, (wz - 7.48) / 0.78);
       h = bowl < 1 ? -0.15 : 1.1 + n * 0.55;
@@ -362,10 +372,12 @@ export function sampleBlended(tile, u, v) {
   let s = sampleTile(tile, u, v);
   const wu = u + warp;
   const wv = v + warp * 0.9;
-  const west = tileAt(tile.tx - 1, tile.tz);
-  const east = tileAt(tile.tx + 1, tile.tz);
-  const north = tileAt(tile.tx, tile.tz - 1);
-  const south = tileAt(tile.tx, tile.tz + 1);
+  // A tile of another continent finds its neighbours in its own grid (tile.at); Noreldin's use the default grid.
+  const look = tile.at || tileAt;
+  const west = look(tile.tx - 1, tile.tz);
+  const east = look(tile.tx + 1, tile.tz);
+  const north = look(tile.tx, tile.tz - 1);
+  const south = look(tile.tx, tile.tz + 1);
   if (west && wu < band) s = mixSample(s, sampleTile(west, u + 1, v), smoothstep(band, 0, wu));
   if (east && wu > 1 - band) s = mixSample(s, sampleTile(east, u - 1, v), smoothstep(band, 0, 1 - wu));
   if (north && wv < band) s = mixSample(s, sampleTile(north, u, v + 1), smoothstep(band, 0, wv));

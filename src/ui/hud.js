@@ -1078,7 +1078,7 @@ export class HUD {
       title.textContent = 'Skill & Spell Book';
       this.cleanup = mountSpellbook(body, game);
     } else if (name === 'world') {
-      title.textContent = 'World Map';
+      title.textContent = 'World Creator';
       this.cleanup = mountWorldMap(body, game);
     } else if (name === 'friends') {
       title.textContent = 'Friends';
@@ -1208,7 +1208,7 @@ export class HUD {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'set-jump';
-        b.innerHTML = '<b>World Creator</b><small>100-tile map</small>';
+        b.innerHTML = '<b>World Creator</b><small>Noreldin and Casindora</small>';
         b.onclick = () => this.openPanel('world', game);
         jumps.appendChild(b);
         body.appendChild(jumps);
