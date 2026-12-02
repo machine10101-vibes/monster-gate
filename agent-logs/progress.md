@@ -774,3 +774,8 @@
 ## 2026-12-02 Smelting menu matches the Forge (branch only, NOT published)
 - The Smithy now has a strip of metal icons (3D bars, with counts and locks) and a detail view: spinning 3D bar, level/XP pills, ore/coal chips with have/need, Smelt 1 / Smelt all with the progress bar. Verified in the browser: smelting a copper bar ran and toasted.
 - Production check: the earlier PR #399 build finished green (66521af). A player still seeing the old menu likely has a cached build; hard refresh.
+
+## 2026-12-02 Server connection issues: diagnosis
+- Render service monster-gate-world-1 (free plan): healthy now (/healthz 200 in 0.5s), memory ~78 MB of 512, CPU idle, no error/warn logs. Not a crash or code fault.
+- Cause: free instances sleep after ~15 min idle; the instance restarted at 15:40 UTC (cold start ~25-60s), and every merge to main redeploys the server (4 deploys between 11:41 and 12:27 UTC, each dropping connections ~25s). Both show up to players as failed/hanging connections.
+- Fix shipped: .github/workflows/keep-world-awake.yml pings /healthz every 10 min with retries. Real fix: a paid Render plan (no sleep). Not changed: render.yaml build filters (risky: the server shares src/data modules).
