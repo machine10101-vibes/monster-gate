@@ -4,6 +4,10 @@
  * the master types is saved as an override document (supabase/functions/_shared/statBounds.js) that the game
  * and World 1 apply over them. A blank box means "the built-in value".
  *
+ * Layout: a list of cards, each with the item's own 3D render (the game's catalog thumbnails), and an editor for
+ * the one that is selected. Wide screens show both side by side; phones show one at a time with a Back button.
+ * Drops are grouped under the monster that drops them. A save bar stays at the bottom.
+ *
  * This screen owns its own DOM (it is never redrawn behind the master's back), so an edit in progress survives
  * the ledger's live refresh.
  */
@@ -11,41 +15,64 @@ import { loadStats, saveStats } from './api.js';
 import { GEAR_FIELDS, MONSTER_FIELDS, describeStatChanges, sanitizeStatOverrides, countStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
 import { esc } from './view.js';
 
-const PAGE = 120;
+const PAGE = 60;
 const SECTIONS = [
   ['monsters', 'Monsters'],
   ['gear', 'Gear'],
   ['drops', 'Drops'],
 ];
+const NOUN = { monsters: 'monster', gear: 'gear', drops: 'monster' };
 
 let catalogPromise = null;
 function loadCatalog() {
   if (!catalogPromise) {
-    catalogPromise = Promise.all([import('../data/catalog.js'), import('../entities/monsters.js'), import('../../server/content.js')]).then(([cat, mon, srv]) => {
+    catalogPromise = Promise.all([
+      import('../data/catalog.js'),
+      import('../entities/monsters.js'),
+      import('../../server/content.js'),
+      // The game's own thumbnails. Without them the cards keep a letter, so the sheet still works.
+      import('../ui/catalog.js').catch((err) => {
+        console.warn('balance: 3D thumbnails unavailable', err);
+        return null;
+      }),
+    ]).then(([cat, mon, srv, thumbs]) => {
       const defs = mon.DEFS;
       const monsters = cat.MONSTERS.filter((m) => defs[m.id]).map((m) => {
         const d = defs[m.id];
         const server = srv.STATS[m.id];
         const base = { hp: d.hp, dmg: d.dmg, speed: d.speed, aggro: d.aggro, level: m.level, goldMin: d.gold?.[0], goldMax: d.gold?.[1] };
         if (server?.respawn != null) base.respawn = server.respawn;
-        return { id: m.id, name: m.name, sub: `Lv ${m.level}`, base };
+        return { id: m.id, name: m.name, sub: `Lv ${m.level}`, thumb: { kind: 'monster', id: m.id }, base };
       });
+      const thumbOfGear = (g) => ({ kind: g?.type === 'weapon' ? 'weapon' : 'armor', id: g?.id });
       const gear = cat.GEAR.map((g) => {
         const base = {};
         if (g.type === 'weapon' && g.item) for (const f of ['dmg', 'reach', 'arc', 'dur', 'hit', 'stam', 'knock']) if (typeof g.item[f] === 'number') base[f] = g.item[f];
         if (g.type === 'armor' && typeof g.def === 'number') base.def = g.def;
         base.reqLevel = g.reqLevel || 0;
-        return { id: g.id, name: g.name, sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, base };
+        return { id: g.id, name: g.name, type: g.type === 'weapon' ? 'weapon' : 'armor', sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base };
       });
       const names = new Map(cat.MONSTERS.map((m) => [m.id, m.name]));
-      const drops = [];
+      const monsterThumb = new Map(monsters.map((m) => [m.id, m.thumb]));
+      const groups = new Map();
+      const group = (type) => {
+        if (!groups.has(type)) groups.set(type, { id: type, name: names.get(type) || type, sub: '', thumb: monsterThumb.get(type) || { kind: 'monster', id: type }, rows: [] });
+        return groups.get(type);
+      };
       for (const [type, list] of Object.entries(cat.DROPS)) {
-        for (const d of list) drops.push({ section: 'drops', monster: type, item: d.id, id: `${type}:${d.id}`, name: `${names.get(type) || type} → ${cat.MATERIALS[d.id]?.name || d.id}`, base: d.chance });
+        for (const d of list) {
+          const known = cat.MATERIALS[d.id];
+          group(type).rows.push({ section: 'drops', item: d.id, name: known?.name || d.id, kind: 'Part', thumb: { kind: known ? 'material' : 'good', id: d.id }, base: d.chance });
+        }
       }
       for (const [type, list] of Object.entries(cat.GEAR_DROPS)) {
-        for (const d of list) drops.push({ section: 'gearDrops', monster: type, item: d.id, id: `${type}:${d.id}`, name: `${names.get(type) || type} → ${cat.gearById(d.id)?.name || d.id} (gear)`, base: d.chance });
+        for (const d of list) {
+          const g = cat.gearById(d.id);
+          group(type).rows.push({ section: 'gearDrops', item: d.id, name: g?.name || d.id, kind: 'Gear', thumb: thumbOfGear(g || { id: d.id }), base: d.chance });
+        }
       }
-      return { monsters, gear, drops };
+      const drops = [...groups.values()].map((g) => ({ ...g, sub: `${g.rows.length} drop${g.rows.length === 1 ? '' : 's'}` }));
+      return { monsters, gear, drops, thumbs };
     });
   }
   return catalogPromise;
@@ -53,6 +80,7 @@ function loadCatalog() {
 
 const clone = (doc) => JSON.parse(JSON.stringify(doc));
 const fmt = (n) => (n == null ? '' : String(Math.round(n * 10000) / 10000));
+const cssId = (id) => String(id).replace(/["\\]/g, '\\$&');
 
 export async function mountBalance(stage, session) {
   stage.innerHTML = '<div class="balance-root"><p class="empty">Opening the balance sheet…</p></div>';
@@ -65,7 +93,7 @@ export async function mountBalance(stage, session) {
     root.innerHTML = `<p class="empty">${esc(err.message || 'The balance could not be loaded.')}</p>`;
     return;
   }
-  const ui = { section: 'monsters', q: '', changedOnly: false, shown: PAGE, saving: false, message: '', error: '' };
+  const ui = { section: 'monsters', q: '', type: 'all', changedOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '' };
   let saved = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
   let log = server.log || [];
@@ -74,102 +102,203 @@ export async function mountBalance(stage, session) {
   const dirty = () => describeStatChanges(saved, sanitizeStatOverrides(draft)).length;
   const rowDraft = (sec, id) => draft[sec]?.[id] || {};
 
-  function cell(sec, id, f, spec, base) {
-    if (base == null) return '<td></td>';
-    const v = rowDraft(sec, id)[f];
-    const step = spec.step || 1;
-    const changed = v != null && v !== base ? ' changed' : '';
-    return `<td><input class="bal-in${changed}" type="number" inputmode="decimal" min="${spec.min}" max="${spec.max}" step="${step}" data-sec="${sec}" data-id="${esc(id)}" data-f="${f}" data-base="${base}" value="${v == null ? '' : esc(fmt(v))}" placeholder="${esc(fmt(base))}" aria-label="${esc(id)} ${esc(spec.label)}" /></td>`;
+  /** How many numbers of this card are edited right now. */
+  function editsOf(card) {
+    if (ui.section === 'drops') return Object.keys(draft.drops?.[card.id] || {}).length + Object.keys(draft.gearDrops?.[card.id] || {}).length;
+    return Object.keys(rowDraft(ui.section, card.id)).length;
   }
 
-  function match(row) {
+  function cards() {
     const q = ui.q.trim().toLowerCase();
-    if (q && !`${row.name} ${row.id} ${row.sub || ''}`.toLowerCase().includes(q)) return false;
-    if (ui.changedOnly) {
-      if (row.section) return draft[row.section]?.[row.monster]?.[row.item] != null;
-      return Object.keys(rowDraft(ui.section, row.id)).length > 0;
-    }
-    return true;
+    return cat[ui.section].filter((c) => {
+      if (ui.section === 'gear' && ui.type !== 'all' && c.type !== ui.type) return false;
+      if (q && !`${c.name} ${c.id} ${c.sub || ''}`.toLowerCase().includes(q)) return false;
+      if (ui.changedOnly && !editsOf(c)) return false;
+      return true;
+    });
   }
 
-  function tableHtml() {
-    const sec = ui.section;
-    if (sec === 'drops') {
-      const rows = cat.drops.filter(match);
-      const body = rows.slice(0, ui.shown).map((r) => {
-        const v = draft[r.section]?.[r.monster]?.[r.item];
-        const changed = v != null && v !== r.base ? ' changed' : '';
-        return `<tr><th scope="row"><b>${esc(r.name)}</b><small>${esc(r.monster)} · ${esc(r.item)}</small></th>
-          <td><input class="bal-in${changed}" type="number" inputmode="decimal" min="0" max="100" step="0.1" data-sec="${r.section}" data-id="${esc(r.monster)}" data-f="${esc(r.item)}" data-pct="1" data-base="${r.base}" value="${v == null ? '' : esc(fmt(v * 100))}" placeholder="${esc(fmt(r.base * 100))}" aria-label="${esc(r.name)} drop chance percent" /> <span class="bal-unit">%</span></td></tr>`;
-      }).join('');
-      return `<div class="table-wrap mg-frame"><table class="hunters balance-table"><thead><tr><th>Drop</th><th>Chance</th></tr></thead><tbody>${body}</tbody></table></div>${more(rows.length)}`;
+  /** Put each card's 3D render in its place. The thumbnails are cached, so redrawing a list is cheap. */
+  function hydrate(scope) {
+    const t = cat.thumbs;
+    for (const el of scope.querySelectorAll('.bal-thumb:not([data-done])')) {
+      el.dataset.done = '1';
+      if (!t?.renderThumb) continue;
+      try {
+        const canvas = t.renderThumb({ kind: el.dataset.k, id: el.dataset.i }, Number(el.dataset.px) || 96);
+        el.textContent = '';
+        el.appendChild(canvas);
+      } catch (err) {
+        console.warn('balance thumb', el.dataset.i, err);
+      }
     }
-    const fields = sec === 'monsters' ? MONSTER_FIELDS : GEAR_FIELDS;
-    const list = (sec === 'monsters' ? cat.monsters : cat.gear).filter(match);
-    const head = Object.values(fields).map((s) => `<th>${esc(s.label)}</th>`).join('');
-    const body = list.slice(0, ui.shown).map((r) => {
-      const cells = Object.entries(fields).map(([f, spec]) => cell(sec, r.id, f, spec, r.base[f])).join('');
-      return `<tr><th scope="row"><b>${esc(r.name)}</b><small>${esc(r.id)} · ${esc(r.sub)}</small></th>${cells}<td><button type="button" class="act quiet" data-bal="reset-row" data-sec="${sec}" data-id="${esc(r.id)}">Reset</button></td></tr>`;
+    try {
+      t?.flushThumbs?.(40);
+    } catch (err) {
+      console.warn('balance thumbs', err);
+    }
+  }
+
+  const thumbHtml = (thumb, name, px, big = false) => `<span class="bal-thumb${big ? ' big' : ''}" data-k="${esc(thumb.kind)}" data-i="${esc(thumb.id)}" data-px="${px}" aria-hidden="true">${esc(String(name || '?').charAt(0))}</span>`;
+
+  /* ---------------------------------- list ---------------------------------- */
+  function ensureSel(list) {
+    const cur = ui.sel[ui.section];
+    if (!list.length) return null;
+    return list.find((c) => c.id === cur) || list[0];
+  }
+
+  function listHtml() {
+    const list = cards();
+    const sel = ensureSel(list);
+    ui.sel[ui.section] = sel?.id;
+    if (!list.length) return `<p class="empty">${ui.changedOnly ? 'Nothing is changed here yet.' : 'Nothing matches.'}</p>`;
+    const body = list.slice(0, ui.shown).map((c) => {
+      const n = editsOf(c);
+      return `<button type="button" class="bal-card${c.id === sel.id ? ' on' : ''}" data-bal="pick" data-id="${esc(c.id)}">
+        ${thumbHtml(c.thumb, c.name, 96)}
+        <span class="bal-card-text"><b>${esc(c.name)}</b><small>${esc(c.sub || '')}</small></span>
+        <span class="bal-badge" ${n ? '' : 'hidden'}>${n ? `${n} edited` : ''}</span>
+      </button>`;
     }).join('');
-    return `<div class="table-wrap mg-frame"><table class="hunters balance-table"><thead><tr><th>${sec === 'monsters' ? 'Monster' : 'Gear'}</th>${head}<th></th></tr></thead><tbody>${body}</tbody></table></div>${more(list.length)}`;
+    const more = list.length > ui.shown ? `<button type="button" class="act bal-more-btn" data-bal="more">Show more (${list.length - ui.shown} left)</button>` : '';
+    return `${body}${more}<p class="bal-count">${Math.min(ui.shown, list.length)} of ${list.length}</p>`;
   }
 
-  const more = (total) => (total > ui.shown
-    ? `<p class="empty">Showing ${ui.shown} of ${total}. <button type="button" class="act" data-bal="more">Show more</button> or search above.</p>`
-    : `<p class="empty">${total} shown.</p>`);
+  /* --------------------------------- editor --------------------------------- */
+  function fieldHtml(sec, id, f, spec, base) {
+    if (base == null) return '';
+    const v = rowDraft(sec, id)[f];
+    const changed = v != null && v !== base;
+    return `<div class="bal-field${changed ? ' changed' : ''}">
+      <label for="bal-${esc(f)}">${esc(spec.label)}</label>
+      <div class="bal-field-row">
+        <input id="bal-${esc(f)}" class="bal-in${changed ? ' changed' : ''}" type="number" inputmode="decimal" min="${spec.min}" max="${spec.max}" step="${spec.step || 1}" data-sec="${sec}" data-id="${esc(id)}" data-f="${esc(f)}" data-base="${base}" value="${v == null ? '' : esc(fmt(v))}" placeholder="${esc(fmt(base))}" />
+        <button type="button" class="bal-undo" data-bal="reset-field" data-sec="${sec}" data-id="${esc(id)}" data-f="${esc(f)}" title="Back to the built-in value" aria-label="Reset ${esc(spec.label)}">↺</button>
+      </div>
+      <small class="bal-built">built-in ${esc(fmt(base))}</small>
+    </div>`;
+  }
+
+  function dropRowHtml(card, r) {
+    const v = draft[r.section]?.[card.id]?.[r.item];
+    const changed = v != null && v !== r.base;
+    return `<div class="bal-drop${changed ? ' changed' : ''}">
+      ${thumbHtml(r.thumb, r.name, 96)}
+      <span class="bal-drop-text"><b>${esc(r.name)}</b><small>${esc(r.kind)} · built-in ${esc(fmt(r.base * 100))}%</small></span>
+      <span class="bal-field-row">
+        <input class="bal-in${changed ? ' changed' : ''}" type="number" inputmode="decimal" min="0" max="100" step="0.1" data-sec="${r.section}" data-id="${esc(card.id)}" data-f="${esc(r.item)}" data-pct="1" data-base="${r.base}" value="${v == null ? '' : esc(fmt(v * 100))}" placeholder="${esc(fmt(r.base * 100))}" aria-label="${esc(r.name)} drop chance percent" />
+        <span class="bal-unit">%</span>
+        <button type="button" class="bal-undo" data-bal="reset-field" data-sec="${r.section}" data-id="${esc(card.id)}" data-f="${esc(r.item)}" title="Back to the built-in value" aria-label="Reset ${esc(r.name)}">↺</button>
+      </span>
+    </div>`;
+  }
+
+  function detailHtml() {
+    const card = cat[ui.section].find((c) => c.id === ui.sel[ui.section]);
+    if (!card) return '<p class="empty">Pick one from the list.</p>';
+    const n = editsOf(card);
+    const head = `<div class="bal-hero">
+        <button type="button" class="act quiet bal-back" data-bal="back">← Back</button>
+        ${thumbHtml(card.thumb, card.name, 192, true)}
+        <div class="bal-hero-text"><h3>${esc(card.name)}</h3><small>${esc(card.id)} · ${esc(card.sub || '')}</small>
+          <button type="button" class="act quiet" data-bal="reset-row" ${n ? '' : 'disabled'}>Reset ${NOUN[ui.section]} to built-in</button></div>
+      </div>`;
+    if (ui.section === 'drops') {
+      const parts = card.rows.filter((r) => r.section === 'drops');
+      const gearRows = card.rows.filter((r) => r.section === 'gearDrops');
+      const block = (title, rows) => (rows.length ? `<h4>${title}</h4><div class="bal-drops">${rows.map((r) => dropRowHtml(card, r)).join('')}</div>` : '');
+      return `${head}${block('Parts', parts)}${block('Gear', gearRows)}`;
+    }
+    const fields = ui.section === 'monsters' ? MONSTER_FIELDS : GEAR_FIELDS;
+    const inputs = Object.entries(fields).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
+    return `${head}<div class="bal-fields">${inputs}</div>`;
+  }
 
   function logHtml() {
     if (!log.length) return '<p class="empty">No balance changes yet.</p>';
     return log.slice(0, 12).map((e) => `<div class="recent pass-code-row"><b>v${esc(e.version)} · ${esc(e.by_email)}</b><span>${esc(new Date(e.at).toLocaleString())}</span><em>${esc((e.changes || []).slice(0, 3).join('; '))}${(e.changes || []).length > 3 ? ' …' : ''}</em></div>`).join('');
   }
 
-  function draw() {
+  /* ---------------------------------- shell --------------------------------- */
+  function saveBarHtml() {
     const n = dirty();
-    const tabs = SECTIONS.map(([id, label]) => `<button type="button" class="chip${ui.section === id ? ' on' : ''}" data-bal="section" data-v="${id}">${label}</button>`).join('');
-    root.innerHTML = `<section class="sheet mg-frame balance-head">
-        <header><span>Guild master tools</span><h2>Balance</h2></header>
-        <p class="empty">Change a number to override the built-in value; clear the box to go back to the built-in value. Saved changes reach World 1 within a minute and the game within ten. ${countStatOverrides(sanitizeStatOverrides(saved))} values are overridden right now (version ${version}).</p>
-        <div class="bal-bar">${tabs}
-          <input id="bal-q" type="search" placeholder="Search by name or id…" value="${esc(ui.q)}" autocomplete="off" spellcheck="false" />
-          <label class="bal-check"><input id="bal-changed" type="checkbox" ${ui.changedOnly ? 'checked' : ''} /> Changed only</label>
-        </div>
-        <div class="bal-actions">
-          <button type="button" class="act" data-bal="save" ${n && !ui.saving ? '' : 'disabled'}>${ui.saving ? 'Saving…' : `Save ${n || 'no'} change${n === 1 ? '' : 's'}`}</button>
-          <button type="button" class="act quiet" data-bal="discard" ${n ? '' : 'disabled'}>Discard edits</button>
-          <button type="button" class="act warn" data-bal="reset-all" ${countStatOverrides(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Reset everything to built-in</button>
-          <span class="bal-msg ${ui.error ? 'bad' : ''}" role="status">${esc(ui.error || ui.message)}</span>
-        </div>
-      </section>
-      <div id="bal-table">${tableHtml()}</div>
-      <section class="sheet mg-frame"><header><span>Audit</span><h2>Recent changes</h2></header><div class="recents">${logHtml()}</div></section>`;
+    return `<span class="bal-count-now">${n ? `${n} unsaved change${n === 1 ? '' : 's'}` : 'No unsaved changes'}</span>
+      <button type="button" class="act" data-bal="save" ${n && !ui.saving ? '' : 'disabled'}>${ui.saving ? 'Saving…' : 'Save'}</button>
+      <button type="button" class="act quiet" data-bal="discard" ${n ? '' : 'disabled'}>Discard</button>
+      <span class="bal-msg ${ui.error ? 'bad' : ''}" role="status">${esc(ui.error || ui.message)}</span>`;
   }
 
-  function redrawTable() {
-    root.querySelector('#bal-table').innerHTML = tableHtml();
+  function topHtml() {
+    const tabs = SECTIONS.map(([id, label]) => `<button type="button" class="chip${ui.section === id ? ' on' : ''}" data-bal="section" data-v="${id}">${label}</button>`).join('');
+    const type = ui.section === 'gear'
+      ? `<select id="bal-type" aria-label="Gear type"><option value="all"${ui.type === 'all' ? ' selected' : ''}>All gear</option><option value="weapon"${ui.type === 'weapon' ? ' selected' : ''}>Weapons</option><option value="armor"${ui.type === 'armor' ? ' selected' : ''}>Armor</option></select>`
+      : '';
+    return `<div class="bal-seg">${tabs}</div>
+      <input id="bal-q" type="search" placeholder="Search…" value="${esc(ui.q)}" autocomplete="off" spellcheck="false" aria-label="Search" />
+      ${type}
+      <label class="bal-check"><input id="bal-changed" type="checkbox" ${ui.changedOnly ? 'checked' : ''} /> Changed only</label>`;
   }
-  function refreshBar() {
-    const keep = root.querySelector('#bal-q');
-    const pos = keep?.selectionStart;
-    const hadFocus = document.activeElement === keep;
-    draw();
-    if (hadFocus) {
-      const q = root.querySelector('#bal-q');
-      q.focus();
-      if (pos != null) q.setSelectionRange(pos, pos);
+
+  function draw() {
+    root.className = `balance-root pane-${ui.pane}`;
+    root.innerHTML = `<div class="bal-top mg-frame">${topHtml()}</div>
+      <div class="bal-main">
+        <div class="bal-list-col"><div class="bal-list" id="bal-list">${listHtml()}</div></div>
+        <div class="bal-detail-col"><div class="bal-detail mg-frame" id="bal-detail">${detailHtml()}</div></div>
+      </div>
+      <div class="bal-save mg-frame" id="bal-save">${saveBarHtml()}</div>
+      <details class="bal-extra mg-frame"><summary>More: audit log and reset</summary>
+        <p class="empty">Change a number to override the built-in value; clear the box (or tap ↺) to go back to the built-in value. Saved changes reach World 1 within a minute and the game within ten. ${countStatOverrides(sanitizeStatOverrides(saved))} values are overridden right now (version ${version}).</p>
+        <button type="button" class="act warn" data-bal="reset-all" ${countStatOverrides(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Reset everything to built-in</button>
+        <div class="recents">${logHtml()}</div>
+      </details>`;
+    hydrate(root);
+  }
+
+  function drawList() {
+    const el = root.querySelector('#bal-list');
+    if (el) {
+      el.innerHTML = listHtml();
+      hydrate(el);
     }
   }
+  function drawDetail() {
+    const el = root.querySelector('#bal-detail');
+    if (el) {
+      el.innerHTML = detailHtml();
+      hydrate(el);
+    }
+  }
+  function drawSave() {
+    const el = root.querySelector('#bal-save');
+    if (el) el.innerHTML = saveBarHtml();
+  }
+  function drawSelection() {
+    drawList();
+    drawDetail();
+    root.className = `balance-root pane-${ui.pane}`;
+  }
 
+  /* --------------------------------- events --------------------------------- */
   root.addEventListener('input', (event) => {
     const el = event.target;
     if (el.id === 'bal-q') {
       ui.q = el.value;
       ui.shown = PAGE;
-      redrawTable();
+      drawSelection();
       return;
     }
     if (el.id === 'bal-changed') {
       ui.changedOnly = el.checked;
-      redrawTable();
+      ui.shown = PAGE;
+      drawSelection();
+      return;
+    }
+    if (el.id === 'bal-type') {
+      ui.type = el.value;
+      ui.shown = PAGE;
+      drawSelection();
       return;
     }
     if (!el.classList.contains('bal-in')) return;
@@ -183,17 +312,21 @@ export async function mountBalance(stage, session) {
     if (value == null || !Number.isFinite(value) || Math.abs(value - base) < 1e-9) delete row[f];
     else row[f] = value;
     if (!Object.keys(row).length) delete draft[sec][id];
-    el.classList.toggle('changed', value != null && Number.isFinite(value) && Math.abs(value - base) >= 1e-9);
+    const changed = value != null && Number.isFinite(value) && Math.abs(value - base) >= 1e-9;
+    el.classList.toggle('changed', changed);
+    el.closest('.bal-field, .bal-drop')?.classList.toggle('changed', changed);
     ui.message = '';
     ui.error = '';
-    // Only the buttons and the counter change, so typing is never interrupted.
-    const n = dirty();
-    const saveBtn = root.querySelector('[data-bal="save"]');
-    if (saveBtn) {
-      saveBtn.disabled = !n || ui.saving;
-      saveBtn.textContent = `Save ${n || 'no'} change${n === 1 ? '' : 's'}`;
+    // Only the counters change, so typing is never interrupted.
+    drawSave();
+    const card = cat[ui.section].find((c) => c.id === id);
+    const badge = root.querySelector(`.bal-card[data-id="${cssId(id)}"] .bal-badge`);
+    if (card && badge) {
+      const n = editsOf(card);
+      badge.hidden = !n;
+      badge.textContent = n ? `${n} edited` : '';
     }
-    root.querySelector('[data-bal="discard"]')?.toggleAttribute('disabled', !n);
+    root.querySelector('[data-bal="reset-row"]')?.toggleAttribute('disabled', !(card && editsOf(card)));
   });
 
   root.addEventListener('click', async (event) => {
@@ -204,21 +337,42 @@ export async function mountBalance(stage, session) {
     if (act === 'section') {
       ui.section = btn.dataset.v;
       ui.shown = PAGE;
-      refreshBar();
+      ui.pane = 'list';
+      draw();
+    } else if (act === 'pick') {
+      ui.sel[ui.section] = btn.dataset.id;
+      ui.pane = 'detail';
+      drawSelection();
+      root.querySelector('#bal-detail')?.scrollIntoView?.({ block: 'nearest' });
+    } else if (act === 'back') {
+      ui.pane = 'list';
+      root.className = `balance-root pane-${ui.pane}`;
     } else if (act === 'more') {
       ui.shown += PAGE;
-      redrawTable();
+      drawList();
+    } else if (act === 'reset-field') {
+      const { sec, id, f } = btn.dataset;
+      if (draft[sec]?.[id]) {
+        delete draft[sec][id][f];
+        if (!Object.keys(draft[sec][id]).length) delete draft[sec][id];
+      }
+      drawList();
+      drawDetail();
+      drawSave();
     } else if (act === 'reset-row') {
-      if (draft[btn.dataset.sec]) delete draft[btn.dataset.sec][btn.dataset.id];
-      refreshBar();
+      const id = ui.sel[ui.section];
+      for (const sec of ui.section === 'drops' ? ['drops', 'gearDrops'] : [ui.section]) if (draft[sec]) delete draft[sec][id];
+      drawList();
+      drawDetail();
+      drawSave();
     } else if (act === 'discard') {
       draft = clone(saved);
       ui.message = '';
-      refreshBar();
+      draw();
     } else if (act === 'reset-all') {
       if (!confirm('Put every monster, gear and drop number back to the built-in value? Save to make it live.')) return;
       draft = { monsters: {}, gear: {}, drops: {}, gearDrops: {} };
-      refreshBar();
+      draw();
     } else if (act === 'save') {
       const next = sanitizeStatOverrides(draft);
       const lines = describeStatChanges(saved, next);
@@ -226,7 +380,7 @@ export async function mountBalance(stage, session) {
       if (!confirm(`Save ${lines.length}${lines.length >= 40 ? '+' : ''} change(s) to the live game?\n\n${lines.slice(0, 8).join('\n')}${lines.length > 8 ? '\n…' : ''}`)) return;
       ui.saving = true;
       ui.error = '';
-      refreshBar();
+      drawSave();
       try {
         const result = await saveStats(session, next, version);
         saved = sanitizeStatOverrides(result.overrides);
