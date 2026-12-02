@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { buildHumanoid, buildHeld, S } from './humanoid.js';
-import { DUAL_KINDS, HIP_WEAPONS, gripRoll, placeSheath } from './weaponModels.js';
+import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, S } from './humanoid.js';
+import { DUAL_KINDS, gripRoll } from './weaponModels.js';
 import { lookOptions } from '../systems/roster.js';
 import { SKILL_POSES, samplePose } from './skillPoses.js';
 
@@ -136,10 +136,7 @@ export class RemoteHunter {
     if (off) {
       while (off.children.length) off.remove(off.children[0]);
       if (DUAL_KINDS.has(kind)) {
-        const twin = buildHeld(kind === 'dual' ? 'blade' : kind);
-        twin.scale.setScalar(kind === 'dual' ? 0.82 : 0.95);
-        twin.rotation.y = Math.PI;
-        off.add(twin);
+        off.add(buildOffhand(kind));
       }
     }
     this.syncSheath();
@@ -151,16 +148,7 @@ export class RemoteHunter {
   }
 
   syncSheath() {
-    for (const slot of [this.model.backSlot, this.model.hipSlot]) {
-      while (slot?.children.length) slot.remove(slot.children[0]);
-    }
-    const kind = this.sheathKind;
-    if (!kind || kind === this.heldKind) return;
-    const slot = HIP_WEAPONS.has(kind) ? this.model.hipSlot : this.model.backSlot;
-    const g = buildHeld(kind);
-    g.traverse((o) => (o.castShadow = true));
-    placeSheath(g, kind);
-    slot.add(g);
+    syncCarriedWeapon(this.model, this.sheathKind === this.heldKind ? null : this.sheathKind);
   }
 
   pushPose(data) {

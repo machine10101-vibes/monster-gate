@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { buildHumanoid, buildHeld, S } from '../entities/humanoid.js';
-import { DUAL_KINDS, gripRoll, placeSheath } from '../entities/weaponModels.js';
+import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, S } from '../entities/humanoid.js';
+import { DUAL_KINDS, gripRoll } from '../entities/weaponModels.js';
 import { buildTent } from './models.js';
 import { buildCampfire } from './gatherModels.js';
 import { toonMaterial } from '../engine/materials.js';
@@ -180,25 +180,16 @@ class CampFigure {
     if (!force && on === this.drawn) return;
     this.drawn = on;
     const m = this.model;
-    for (const slot of [m.heldSlot, m.backSlot, m.offhand]) {
-      if (!slot) continue;
-      while (slot.children.length) slot.remove(slot.children[0]);
-    }
-    const g = buildHeld(this.held);
-    g.traverse((o) => (o.castShadow = true));
-    if (on) {
-      m.heldSlot.rotation.z = gripRoll(this.held);
-      m.heldSlot.add(g);
-      if (m.offhand && DUAL_KINDS.has(this.held)) {
-        const twin = buildHeld(this.held === 'dual' ? 'blade' : this.held);
-        twin.scale.setScalar(this.held === 'dual' ? 0.82 : 0.95);
-        twin.rotation.y = Math.PI;
-        m.offhand.add(twin);
-      }
-    } else if (m.backSlot) {
-      placeSheath(g, this.held);
-      m.backSlot.add(g);
-    }
+    m.heldSlot.clear();
+    m.offhand.clear();
+    syncCarriedWeapon(m, on ? null : this.held);
+    if (!on) return;
+
+    const weapon = buildHeld(this.held);
+    weapon.traverse((object) => { object.castShadow = true; });
+    m.heldSlot.rotation.z = gripRoll(this.held);
+    m.heldSlot.add(weapon);
+    if (DUAL_KINDS.has(this.held)) m.offhand.add(buildOffhand(this.held));
   }
 
   update(dt, t, selected) {
