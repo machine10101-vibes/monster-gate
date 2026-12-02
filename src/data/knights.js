@@ -81,6 +81,11 @@ export const GEAR_DROPS = {
   yetiking: [
     { id: 'yetikingaxe', chance: 0.01 },
   ],
+  // Volcanum's two rare drops: his Wing (a greataxe) and his Heart (a necklace), one kill in a hundred each.
+  volcanum: [
+    { id: 'volcanumwing', chance: 0.01 },
+    { id: 'volcanumheart', chance: 0.01 },
+  ],
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);

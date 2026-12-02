@@ -813,6 +813,44 @@ ART.yetikingaxe = [
   'uf..............',
   '................',
 ];
+// Volcanum Wing: two dragon wings of purple membrane with molten edges, an obsidian haft, a gold-banded grip.
+ART.volcanumwing = [
+  '.....h..h.......',
+  '..h.oPHHPo.h....',
+  '.oUPmPHHPmPUo...',
+  'oUPmmPddPmmPUo..',
+  '.oPmmPddPmmPo...',
+  '..oUPmddmPUo....',
+  '....oUddUo......',
+  '.......dd.......',
+  '......dd........',
+  '.....Od.........',
+  '....dd..........',
+  '...NN...........',
+  '..dd............',
+  '.NN.............',
+  'oo..............',
+  '................',
+];
+// Heart of Volcanum: a molten heart in black talons on a gold-and-ember chain.
+ART.volcanumheart = [
+  '...N.o..o.N.....',
+  '..N..........N..',
+  '.N............N.',
+  '.o............o.',
+  '..N..........N..',
+  '...N..dPPd..N...',
+  '....NdHddHdN....',
+  '.....kddddk.....',
+  '....dUhHHhUd....',
+  '...dUhHwwHhUd...',
+  '...dUhHwwHhUd...',
+  '....dUhHHhUd....',
+  '.....dUhhUd.....',
+  '......dUUd......',
+  '.......dd.......',
+  '................',
+];
 ART.yetiscythe = recolor(ART.darkscythe, { l: 'u', g: 'i', G: 'I', V: 'j', n: 'J', m: 'I', v: 'F' });
 
 const arc = (p, x0, y0, cx, cy, x1, y1, fn, steps = 24) => {

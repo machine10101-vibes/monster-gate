@@ -4,7 +4,7 @@ import { toonMaterial } from '../engine/materials.js';
 import { BUDGE } from '../data/budge.js';
 import { painterFor, PAINTER_SETS } from './armorSets.js';
 import { DARK } from '../data/darksycle.js';
-import { buildWeaponVoxels, buildShieldModel, buildBookModel, DUAL_KINDS, addBowString } from './weaponModels.js';
+import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, DUAL_KINDS, addBowString } from './weaponModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
 
@@ -96,6 +96,8 @@ function splitLimb3(model, ox, oy, oz, mat, joint, end, hd, tipPost) {
 }
 
 export const ELBOW_Y = 12;
+/** Where a worn necklace sits on the upper body (in body voxels) and the size of its own voxels. */
+export const NECKLACE = { y: 12.6, z: 6.4, size: 0.0056 };
 export const KNEE_Y = 12;
 /** Wrist and ankle rows in the limb grids: the hand sits below the wrist, the foot below the ankle. */
 export const WRIST_Y = 7;
@@ -630,10 +632,19 @@ export function buildHumanoid(o = {}) {
     bookG.add(bg);
   }
 
+  // A necklace: the chain round the neck, the pendant hanging on the chest.
+  const neckG = new THREE.Group();
+  neckG.position.set(0, NECKLACE.y * S, NECKLACE.z * S);
+  upper.add(neckG);
+  if (c.armor?.neck) {
+    const nm = buildNecklaceModel(c.armor.neck, true);
+    if (nm) neckG.add(meshFrom(nm.M, nm.ox, nm.oy, nm.oz, mat, NECKLACE.size));
+  }
+
   root.traverse((o) => {
     if (o.isMesh) o.frustumCulled = true;
   });
-  return { root, torso, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, mat };
+  return { root, torso, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, mat };
 }
 
 function buildThemedShield(setId, mat) {

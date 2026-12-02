@@ -2,11 +2,14 @@
  * Balance overrides: what the guild master may change, and how far. Pure, shared by the admin function
  * (which validates a save), the game (which applies it) and the ledger screen (which draws the form).
  *
- * The document is { monsters, gear, drops, gearDrops }:
+ * The document is { monsters, gear, drops, gearDrops, defaults }:
  *   monsters   { <type>: { hp, dmg, speed, aggro, level, respawn, goldMin, goldMax } }
- *   gear       { <id>:   { dmg, reach, arc, dur, hit, stam, knock, def, reqLevel } }
+ *   gear       { <id>:   { dmg, reach, arc, dur, hit, stam, knock, def, reqAttack, reqLevel, reqDefense, reqAgility, reqSpirit } }
  *   drops      { <type>: { <material id>: chance 0..1 } }
  *   gearDrops  { <type>: { <gear id>: chance 0..1 } }
+ *   defaults   { monsters, gear, drops, gearDrops }: the guild master's own defaults, the same shape. A value
+ *              here replaces the built-in number as the default; an override above wins over both.
+ * reqLevel is the Strength requirement (its name predates the other four).
  * Only numbers inside these bounds are kept; anything else is dropped, so a bad save cannot break the game.
  */
 export const MONSTER_FIELDS = {
@@ -29,8 +32,15 @@ export const GEAR_FIELDS = {
   stam: { label: 'Stamina', min: 0, max: 500, int: true },
   knock: { label: 'Knockback', min: 0, max: 100, step: 0.5 },
   def: { label: 'Defense', min: 0, max: 1_000, int: true },
-  reqLevel: { label: 'Strength req.', min: 0, max: 999, int: true },
+  reqAttack: { label: 'Attack', min: 0, max: 999, int: true, req: 'attack' },
+  reqLevel: { label: 'Strength', min: 0, max: 999, int: true, req: 'strength' },
+  reqDefense: { label: 'Defense', min: 0, max: 999, int: true, req: 'defense' },
+  reqAgility: { label: 'Agility', min: 0, max: 999, int: true, req: 'agility' },
+  reqSpirit: { label: 'Spirit', min: 0, max: 999, int: true, req: 'spirit' },
 };
+
+/** The level requirements a piece of gear can carry, in the order they are shown. */
+export const GEAR_REQ_FIELDS = Object.entries(GEAR_FIELDS).filter(([, spec]) => spec.req).map(([field, spec]) => ({ field, stat: spec.req, label: spec.label }));
 
 export const ID_RE = /^[a-z0-9_]{1,48}$/;
 const MAX_ENTRIES = 6000;
@@ -77,37 +87,71 @@ function chances(raw) {
   return out;
 }
 
-/** The clean document for anything a client or the ledger sends; unknown shapes become an empty override. */
-export function sanitizeStatOverrides(raw) {
-  const doc = {
+const SECTIONS = ['monsters', 'gear', 'drops', 'gearDrops'];
+
+function layer(raw) {
+  return {
     monsters: table(raw?.monsters, MONSTER_FIELDS),
     gear: table(raw?.gear, GEAR_FIELDS),
     drops: chances(raw?.drops),
     gearDrops: chances(raw?.gearDrops),
   };
-  if (countStatOverrides(doc) > MAX_ENTRIES) return { monsters: {}, gear: {}, drops: {}, gearDrops: {} };
+}
+
+const emptyLayer = () => ({ monsters: {}, gear: {}, drops: {}, gearDrops: {} });
+
+/** The clean document for anything a client or the ledger sends; unknown shapes become an empty override. */
+export function sanitizeStatOverrides(raw) {
+  const doc = { ...layer(raw), defaults: layer(raw?.defaults) };
+  if (countStatOverrides(doc) + countLayer(doc.defaults) > MAX_ENTRIES) return { ...emptyLayer(), defaults: emptyLayer() };
   return doc;
 }
 
-export function countStatOverrides(doc) {
+function countLayer(doc) {
   let n = 0;
-  for (const key of ['monsters', 'gear', 'drops', 'gearDrops']) for (const row of Object.values(doc?.[key] || {})) n += Object.keys(row).length;
+  for (const key of SECTIONS) for (const row of Object.values(doc?.[key] || {})) n += Object.keys(row).length;
   return n;
+}
+
+/** How many values the overrides change (not counting the guild master's defaults). */
+export function countStatOverrides(doc) {
+  return countLayer(doc);
+}
+
+/** How many of the guild master's own defaults the document holds. */
+export function countStatDefaults(doc) {
+  return countLayer(doc?.defaults);
+}
+
+/** What the game uses: the guild master's defaults, then the overrides on top. */
+export function effectiveStatLayer(raw) {
+  const doc = sanitizeStatOverrides(raw);
+  const out = emptyLayer();
+  for (const key of SECTIONS) {
+    for (const src of [doc.defaults[key], doc[key]]) {
+      for (const [id, row] of Object.entries(src)) out[key][id] = { ...(out[key][id] || {}), ...row };
+    }
+  }
+  return out;
 }
 
 /** Short lines saying what changed between two documents, for the change log (at most 40). */
 export function describeStatChanges(before, after) {
   const lines = [];
-  for (const key of ['monsters', 'gear', 'drops', 'gearDrops']) {
-    const ids = new Set([...Object.keys(before?.[key] || {}), ...Object.keys(after?.[key] || {})]);
-    for (const id of ids) {
-      const a = before?.[key]?.[id] || {};
-      const b = after?.[key]?.[id] || {};
-      for (const field of new Set([...Object.keys(a), ...Object.keys(b)])) {
-        if (a[field] === b[field]) continue;
-        lines.push(`${key}.${id}.${field}: ${a[field] ?? 'default'} -> ${b[field] ?? 'default'}`);
+  const walk = (prefix, a0, b0) => {
+    for (const key of SECTIONS) {
+      const ids = new Set([...Object.keys(a0?.[key] || {}), ...Object.keys(b0?.[key] || {})]);
+      for (const id of ids) {
+        const a = a0?.[key]?.[id] || {};
+        const b = b0?.[key]?.[id] || {};
+        for (const field of new Set([...Object.keys(a), ...Object.keys(b)])) {
+          if (a[field] === b[field]) continue;
+          lines.push(`${prefix}${key}.${id}.${field}: ${a[field] ?? 'default'} -> ${b[field] ?? 'default'}`);
+        }
       }
     }
-  }
+  };
+  walk('', before, after);
+  walk('defaults.', before?.defaults, after?.defaults);
   return lines.slice(0, 40);
 }

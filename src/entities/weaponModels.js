@@ -15,6 +15,7 @@ import { volcWeapons } from './weaponsVolc.js';
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
 import { rexWeapons } from './weaponsRex.js';
 import { kingAxeVoxels } from './weaponsKing.js';
+import { volcanumWingVoxels, volcanumHeartVoxels } from './weaponsVolcanum.js';
 
 /** Weapons, shields and books are sculpted at half the character voxel size for finer detail. */
 export const WEAPON_SIZE = 0.015;
@@ -37,7 +38,7 @@ const EDGE_HOLD = new Set([
   'darksword', 'darkgreatsword', 'darkdual',
   'volcsword', 'volcgreatsword', 'volcdual',
   'orcblade',
-  'yetisword', 'yetigreatsword', 'yetidual', 'yetikingaxe',
+  'yetisword', 'yetigreatsword', 'yetidual', 'yetikingaxe', 'volcanumwing',
   'demonsword',
   'rexblade', 'rexgreatsword',
   'ironsword', 'irongreatsword',
@@ -1201,6 +1202,8 @@ const BUILDERS = {
   // The Ravenous Snow Yeti King's greataxe: the same model he carries.
   // A hunter's arms are shorter than his: the same axe, drawn smaller in the hand.
   yetikingaxe: () => ({ ...kingAxeVoxels(KIT), size: WEAPON_SIZE * 0.72 }),
+  // Volcanum's own rare drop: a greataxe whose two blades are dragon wings.
+  volcanumwing: () => ({ ...volcanumWingVoxels(KIT), size: WEAPON_SIZE * 0.66 }),
   ...monsterHandHammers(KIT),
   budgemaul_twohand: () => heavyMonsterHammer('budge'),
   darkhammer_twohand: () => heavyMonsterHammer('dusk'),
@@ -1284,6 +1287,12 @@ export function buildShieldModel(setId) {
 }
 
 /** Closed spell book lying flat; spine on -x, length along +z. */
+/** The Heart of Volcanum necklace (src/entities/weaponsVolcanum.js): flat for the catalog, or worn round the neck. */
+export function buildNecklaceModel(id, worn = false) {
+  if (id === 'volcanumheart') return volcanumHeartVoxels(KIT, { worn });
+  return null;
+}
+
 export function buildBookModel(setId) {
   if (JUNGLE_BOOK_SETS.has(setId)) return jungleBook(KIT, setId);
   const T = themeOf(setId);

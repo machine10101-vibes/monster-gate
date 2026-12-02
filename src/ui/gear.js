@@ -2,9 +2,10 @@ import { GEAR, SLOT_LABEL, TIER_LABEL, gearById, setById } from '../data/catalog
 import { STYLE_LABEL } from '../data/skills.js';
 import { ARROW_TYPES, GOODS, QUIVER_MAX } from '../data/gathering.js';
 import { flushThumbs, renderThumb } from './catalog.js';
+import { gearReqs, reqShort, reqText, unmetReqs } from '../data/gearReq.js';
 
 const RANKS = ['F', 'E', 'D', 'C', 'B', 'A', 'S'];
-const LEFT = ['helm', 'chest', 'arms'];
+const LEFT = ['helm', 'neck', 'chest', 'arms'];
 const RIGHT = ['legs', 'boots', 'quiver'];
 const BOTTOM = ['weapon', 'shield', 'book', 'ammo'];
 const TIER_COLOR = { metal: '#aab4c4', leather: '#c88a4a', cloth: '#b98aff' };
@@ -26,6 +27,7 @@ function colorOf(gear) {
   if (!gear) return '';
   if (gear.type === 'weapon') return '#ffd23f';
   if (gear.slot === 'book') return '#b98aff';
+  if (gear.slot === 'neck') return '#ff8a24';
   return TIER_COLOR[setById(gear.set)?.tier] || '#aab4c4';
 }
 
@@ -44,10 +46,11 @@ function bonusText(gear) {
 function statLine(gear) {
   if (gear.type === 'ammo') return gear.line;
   if (gear.type === 'weapon') {
-    const need = gear.reqLevel ? ` · Str ${gear.reqLevel}` : '';
+    const need = gearReqs(gear).length ? ` · ${reqShort(gearReqs(gear))}` : '';
     return `Damage ${gear.item.dmg} · ${STYLE_LABEL[gear.item.style] || 'Weapon'}${need}`;
   }
   if (gear.slot === 'book') return bonusText(gear) || 'Spell book';
+  if (gear.slot === 'neck') return [`Defense ${gear.def || 0}`, bonusText(gear)].filter(Boolean).join(' · ');
   const tier = TIER_LABEL[setById(gear.set)?.tier] || '';
   return `Defense ${gear.def}${tier ? ' · ' + tier : ''}`;
 }
@@ -267,11 +270,11 @@ export function mountGear(body, game) {
       const tag = document.createElement('u');
       tag.textContent = isWorn ? 'Unequip' : 'Equip';
       item.append(info, tag);
-      const locked = !isWorn && gear.reqLevel && !pr.meetsReq(gear);
-      if (locked) {
-        tag.textContent = `Str ${gear.reqLevel}`;
+      const missing = isWorn ? [] : unmetReqs(gear, (stat) => pr.level(stat));
+      if (missing.length) {
+        tag.textContent = reqShort(missing);
         item.disabled = true;
-        item.title = `Need Strength ${gear.reqLevel} to wield ${gear.name}`;
+        item.title = `Need ${reqText(gear, missing)} to ${gear.type === 'weapon' ? 'wield' : 'wear'} ${gear.name}`;
       }
       item.onclick = () => {
         game.wearPiece(gear.id);
