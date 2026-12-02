@@ -1,7 +1,7 @@
 import { GEAR, MATERIAL_ORDER, MATERIALS } from '../data/catalog.js';
 import { GOODS, GOODS_ORDER } from '../data/gathering.js';
 import { STORAGE_PAGE_SLOTS, STORAGE_TABS, STORAGE_TAB_NAME_MAX } from '../systems/progress.js';
-import { splitStacks } from '../systems/stacks.js';
+import { splitStacks, stackMaxOf } from '../systems/stacks.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { amountEntries, closeItemMenu, openItemMenu } from './itemMenu.js';
 
@@ -42,11 +42,11 @@ function labelOf(s) {
   return GEAR.find((g) => g.id === s.id)?.name || s.id;
 }
 
-/** What the hunter carries, one entry per visible stack (20 to a stack), with the item's whole count in `total`. */
+/** What the hunter carries, one entry per visible stack (20 to a stack, arrows 99), with the item's whole count in `total`. */
 function collect(game) {
   const pr = game.progress;
   const out = [];
-  const stacks = (k, id, total) => splitStacks(total).forEach((n) => out.push({ k, id, n, total, name: labelOf({ k, id }) }));
+  const stacks = (k, id, total) => splitStacks(total, k === 'good' ? stackMaxOf(id) : undefined).forEach((n) => out.push({ k, id, n, total, name: labelOf({ k, id }) }));
   for (const id of GOODS_ORDER) if (pr.good(id)) stacks('good', id, pr.good(id));
   for (const id of MATERIAL_ORDER) if (pr.count(id)) stacks('part', id, pr.count(id));
   for (const g of GEAR) {

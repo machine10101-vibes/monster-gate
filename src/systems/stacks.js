@@ -1,26 +1,35 @@
 /** View-layer bag stacks. Saves and the server still store one total per item. */
 
 import { gearById } from '../data/catalog.js';
+import { ARROW_IDS } from '../data/fletching.js';
 
 export const MAX_STACK = 20;
+/** Arrows pack tighter: 99 to a bag slot, the same as the quiver holds. */
+export const ARROW_STACK = 99;
+const ARROW_SET = new Set(ARROW_IDS);
+
+/** How many of an item share one bag slot. */
+export function stackMaxOf(id) {
+  return ARROW_SET.has(id) ? ARROW_STACK : MAX_STACK;
+}
 export const STORAGE_MAX_STACK = 99;
 export const BAG_SLOTS = 40;
 export const INVENTORY_FULL = 'Inventory full';
 
 /** How many inventory slots a total occupies. Gear is always one. */
-export function stackSlots(n) {
+export function stackSlots(n, max = MAX_STACK) {
   n = n | 0;
   if (n < 1) return 0;
-  return Math.ceil(n / MAX_STACK);
+  return Math.ceil(n / max);
 }
 
 /** Packed view of a total: 45 → [20, 20, 5]. There is no other split. */
-export function splitStacks(n) {
+export function splitStacks(n, max = MAX_STACK) {
   n = n | 0;
   if (n < 1) return [];
   const out = [];
   while (n > 0) {
-    const take = n > MAX_STACK ? MAX_STACK : n;
+    const take = n > max ? max : n;
     out.push(take);
     n -= take;
   }
@@ -28,17 +37,17 @@ export function splitStacks(n) {
 }
 
 /** How many more of an item fit given its current total and free bag slots. */
-export function roomForCount(current, freeSlots) {
+export function roomForCount(current, freeSlots, max = MAX_STACK) {
   current = Math.max(0, current | 0);
-  const partial = current % MAX_STACK === 0 ? 0 : MAX_STACK - (current % MAX_STACK);
+  const partial = current % max === 0 ? 0 : max - (current % max);
   const extra = Math.max(0, freeSlots | 0);
-  return partial + extra * MAX_STACK;
+  return partial + extra * max;
 }
 
 export function bagSlotsFrom({ goods = {}, materials = {}, crafted = {}, storedGear = [] } = {}) {
   const stored = new Set(storedGear);
   let n = 0;
-  for (const id of Object.keys(goods)) n += stackSlots(goods[id]);
+  for (const id of Object.keys(goods)) n += stackSlots(goods[id], stackMaxOf(id));
   for (const id of Object.keys(materials)) n += stackSlots(materials[id]);
   for (const id of Object.keys(crafted)) {
     if (!crafted[id] || stored.has(id) || !gearById(id)) continue;
