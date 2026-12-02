@@ -492,7 +492,7 @@ export class MmoClient {
       this.you = null;
       console.info('World socket closed', event?.code, event?.reason || '');
       this.ws = null;
-      if (!this.closed && !this.fatal && !this.authHold && !this.authRetrying) this.schedule();
+      if (!this.closed && !this.fatal && !this.authHold && !this.authRetrying && !this.replacedHold) this.schedule();
     };
     if (typeof ws.addEventListener === 'function') {
       ws.addEventListener('open', onOpen);
@@ -777,6 +777,18 @@ export class MmoClient {
         this.riftEnterPending = false;
         if (this.game?.riftRun) this.game.riftRun.serverOwned = false;
         toast(this.game, msg.message || 'The Rift could not be opened online.');
+        return;
+      }
+      if (msg.code === 'replaced') {
+        // The hunter logged in on another device or tab: that login wins and this one is signed out of World 1.
+        // It must not reconnect on its own, or it would kick the new login straight back out.
+        this.replacedHold = true;
+        this.fatal = true;
+        this.fatalReason = 'replaced';
+        clearTimeout(this.timer);
+        const message = 'You were logged out because your hunter logged in on another device.';
+        toast(this.game, message);
+        this.dispose('offline', message);
         return;
       }
       if (msg.code === 'name_taken') {
@@ -1211,6 +1223,7 @@ export class MmoClient {
   }
 
   retry() {
+    this.replacedHold = false;
     if (this.authHold) {
       if (this.pollToken()) return;
       return;

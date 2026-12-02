@@ -374,7 +374,12 @@ export class World {
     if (session.gone || session.ws.readyState !== WebSocket.OPEN) return;
 
     const existing = this.byUser.get(ident.userId);
-    if (existing && existing !== session) await this.drop(existing, true);
+    if (existing && existing !== session) {
+      // Tell the older socket why it is being closed, so it waits for the hunter instead of reconnecting and
+      // kicking this one in turn (two tabs or devices on one account used to bounce each other forever).
+      send(existing.ws, errorFrame('replaced', 'Your hunter signed in from another tab or device.'));
+      await this.drop(existing, true);
+    }
 
     const slot = this.takeResume(hello, ident);
 

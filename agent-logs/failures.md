@@ -390,3 +390,10 @@
 - Exact error: `TypeError: Cannot read properties of undefined (reading 'seed')` at dressLand (src/world/ring.js).
 - Root cause: dressLand assumes every ring land has a SPECS entry (Noreldin tiles only).
 - Retry reason / outcome: dressLand now returns early for kind 'falenstine' (dressed by dressFalenstine); boots clean.
+
+## 2026-12-02 Live disconnect/reconnect loop
+- Task: server connection issues. Iteration 2.
+- Attempted: iteration 1 blamed free-plan sleep and deploy restarts only (true but incomplete).
+- Exact symptom: player reports repeated "disconnected / reconnecting" cycles. Render logs clean; server healthy.
+- Root cause: duplicate-login replacement closed the older socket with no reason; the older client's auto-reconnect kicked the newer one, looping.
+- Retry reason / outcome: fixed with a 'replaced' error frame and a client-side hold; tests added.
