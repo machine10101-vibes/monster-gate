@@ -50,7 +50,7 @@ MG_WORLD_URL=wss://YOUR_HOST VITE_BUILD_ID=$MAIN_SHA npx vite build --base /
 | Attack | Click / J / Enter | Sword button |
 | Shield | Shift | Shield button |
 | Evade roll | Space / right-click | Dash button |
-| Skill slots | Z, X, V, or the 1 2 3 buttons beside the bar | Skill buttons 1, 2, and 3 |
+| Skill slots | Z, X, V, U, I, or the five skill bubbles beside the hotbar | Skill bubbles 1–5 |
 | Skill book | G | Menu → Skill & Spell Book, or the book button |
 | Skill tree | K | Menu → Skill Tree |
 | Hunter stats | H | Menu → Hunter Stats |

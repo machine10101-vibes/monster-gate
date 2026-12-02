@@ -1,3 +1,4 @@
+import { emptySkillSlots, SKILL_SLOTS } from '../../src/data/skillSlots.js';
 /**
  * Character state for the world server.
  *
@@ -73,7 +74,7 @@ export function blankState(name = 'Hunter', look = DEFAULT_LOOK) {
     weapon: null,
     ammo: null,
     quiverLoad: { id: null, n: 0 },
-    skills: { classId: null, learned: {}, equipped: [null, null, null], attrs: {}, weapons: {} },
+    skills: { classId: null, learned: {}, equipped: emptySkillSlots(), attrs: {}, weapons: {} },
     seen: {},
     kills: {},
     crafted: { knife: true },
@@ -408,10 +409,10 @@ function normalizeSkills(raw) {
       }
     }
   }
-  const equipped = [null, null, null];
+  const equipped = emptySkillSlots();
   const used = new Set();
   if (Array.isArray(src.equipped)) {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < SKILL_SLOTS.length; i++) {
       const id = src.equipped[i];
       const sk = SKILLS[id];
       if (!sk || !learned[id] || sk.kind === 'passive' || used.has(id)) continue;
@@ -469,9 +470,9 @@ function clampSkills(skills, kills, importMode) {
       spent += n;
     }
   }
-  const equipped = [null, null, null];
+  const equipped = emptySkillSlots();
   const used = new Set();
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < SKILL_SLOTS.length; i++) {
     const id = skills.equipped[i];
     const sk = SKILLS[id];
     if (!sk || !kept[id] || sk.kind === 'passive' || used.has(id)) continue;
@@ -479,7 +480,7 @@ function clampSkills(skills, kills, importMode) {
     equipped[i] = id;
   }
   if (importMode && spent > earned) {
-    return { classId: skills.classId, learned: {}, equipped: [null, null, null], attrs: {}, weapons: {} };
+    return { classId: skills.classId, learned: {}, equipped: emptySkillSlots(), attrs: {}, weapons: {} };
   }
   return { classId: skills.classId, learned: kept, equipped, attrs, weapons };
 }

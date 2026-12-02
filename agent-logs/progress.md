@@ -732,6 +732,13 @@
 - #388 added 'axe' to EDGE_HOLD, rolling the axe a quarter turn in the hand, which turns the bit away from the tree. Removed it from EDGE_HOLD; swords unchanged. Test added in tests/weapon-rig.test.js.
 - Verification: npm test 813/813; build ok. Not verified by eye: a clean in-game render of the blade was not obtained, so the user should confirm the chop in game.
 
+## 2026-12-02 � Budge Dragon traversal walls
+
+- Root cause: `World.canStep` applied the overworld height cap to the Budge Nest summit, whose authored path rises above height 9. The circular Oakhollow playable boundary also crossed the low field around the fixed Green Budge Dragon spawn at (120, 74).
+- Allowed the nest's own walkability grid to govern movement above the overworld cap, and opened only low field terrain east of Oakhollow around the dragon. The mountain and world edge remain closed.
+- Verified on current main `21850a55d66809af0dc319f4a4040d3c6516db05`: 13 focused tests, including simulated hunter movement to the Giant and across the field boundary; production build; two-client world smoke; 815/815 full tests. The existing Windows-only ledger URL path test received a temporary local `fileURLToPath` workaround for the full run and was restored afterward.
+- Reflection proposal: update the ledger test to use `fileURLToPath` on Windows, then run the full suite on both Windows and Linux before changing project rules. No rule change was made.
+- Commit and deployment status: PR pending.
 ## World Creator: continents (Noreldin, Casindora)
 - The current 10x10 map is now the continent Noreldin (src/world/continents.js wraps TILES; tiles.js is unchanged apart from sharing BIOMES, a new desert biome and continent-aware blending via tile.at).
 - New continent Casindora: 20x10 = 200 tiles (twice Noreldin), surrounded by ocean, 98 land tiles in one connected landmass: volcanic NW, arctic NE cape, jungle W, central meadows/forest/river/lake, badlands and desert SE, marsh SW. Outline and biomes only; nothing built (all tiles painted, `built:false`).

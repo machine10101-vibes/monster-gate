@@ -140,6 +140,11 @@ export function buildSubject(spec, silhouette) {
       pitch = 0.12;
       tilt.add(held);
     }
+  } else if (spec.kind === 'portrait') {
+    const h = buildHumanoid({ ...spec.look, armor: spec.armor, parts: ['head'], hd: true });
+    tilt.add(h.root);
+    yaw = -0.24;
+    pitch = 0.06;
   } else if (spec.kind === 'hunter') {
     const h = buildHumanoid({ armor: spec.armor || {} });
     if (spec.armor?.shield) {

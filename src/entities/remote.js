@@ -36,7 +36,7 @@ export function remoteAttackU(state, attackU, dt = 0, clock = 0) {
   return { u: next, clock: next * REMOTE_ATTACK_S };
 }
 
-function lookFrom(id, look) {
+export function lookFrom(id, look) {
   if (look?.resolved) {
     return {
       skin: look.skin,
@@ -110,6 +110,7 @@ export class RemoteHunter {
     if (lookKey !== this.appearKey) {
       this.appearKey = lookKey;
       this.look = nextLook;
+      this.portraitArmor = armor || {};
       const old = this.model;
       const next = buildHumanoid({ ...nextLook, armor: armor || {}, hd: false });
       next.root.position.copy(old.root.position);

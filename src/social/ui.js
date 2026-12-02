@@ -1,3 +1,5 @@
+import { lookFrom } from '../entities/remote.js';
+import { paintHunterPortrait } from '../ui/hunterPortrait.js';
 import { decorateFrame } from '../ui/theme.js';
 import { PRESENCE, errorMessage, cleanHunterName, socialOfflinePrompt } from './constants.js';
 
@@ -289,15 +291,14 @@ export function mountSocialHud(game) {
   if (typeof document === 'undefined') return () => {};
   const hud = document.getElementById('hud');
   if (!hud || document.getElementById('party-frame')) return () => {};
-  const host = document.getElementById('top-left') || hud;
+  const host = document.getElementById('party-dock') || hud;
 
   const frame = el('div', 'mg-frame pe');
   frame.id = 'party-frame';
   frame.hidden = true;
   frame.innerHTML = `
-    <div class="mg-party-h">Party</div>
-    <ul class="mg-party-list"></ul>
-    <div class="mg-party-actions"></div>`;
+    <ul class="mg-party-list" aria-label="Party members"></ul>
+    <details class="mg-party-controls"><summary>Party controls</summary><div class="mg-party-actions"></div></details>`;
   decorateFrame(frame);
   host.appendChild(frame);
 
@@ -338,16 +339,26 @@ export function mountSocialHud(game) {
     frame.hidden = false;
     const you = snap.self?.id;
     const leader = party.leader;
-    list.innerHTML = party.members.map((m) => {
+    list.innerHTML = party.members.filter((m) => m.id !== you).map((m) => {
       const hp = Math.max(0, Math.min(1, (m.hp ?? 20) / (m.max_hp || 20)));
+      const spirit = typeof m.spirit_ratio === 'number' && Number.isFinite(m.spirit_ratio)
+        ? Math.round(Math.max(0, Math.min(1, m.spirit_ratio)) * 100)
+        : null;
       const crown = m.id === leader ? '<i class="mg-crown" title="Leader"></i>' : '';
-      const youMark = m.id === you ? '<small>you</small>' : '';
       return `<li data-id="${escapeHtml(m.id)}" data-name="${escapeHtml(m.name)}">
-        <div class="mg-party-name">${crown}<b>${escapeHtml(m.name)}</b>${youMark}</div>
-        <div class="mg-hp"><i style="width:${(hp * 100).toFixed(0)}%"></i></div>
-        <small>${escapeHtml(m.zone || (m.online ? 'Online' : 'Offline'))}</small>
+        <div class="hunter-portrait party-portrait" aria-hidden="true"></div><div class="party-vitals"><div class="mg-party-name">${crown}<b>${escapeHtml(m.name)}</b></div>
+        <div class="mg-hp" role="meter" aria-label="Health" aria-valuenow="${Math.round(hp * 100)}"><i style="width:${(hp * 100).toFixed(0)}%"></i></div>
+        ${spirit === null ? '' : '<div class="mg-hp party-spirit" role="meter" aria-label="Spirit" aria-valuenow="' + spirit + '"><i style="width:' + spirit + '%"></i></div>'}
+        <small>${escapeHtml(m.zone || (m.online ? 'Online' : 'Offline'))}</small></div>
       </li>`;
     }).join('');
+    for (const row of list.children) {
+      const remote = game.remotes?.get(row.dataset.id)
+        || [...(game.remotes?.values() || [])].find(hunter => hunter.name === row.dataset.name);
+      const member = party.members.find(m => m.id === row.dataset.id);
+      const look = remote?.look || (member?.look ? lookFrom(member.id, member.look) : null);
+      paintHunterPortrait(row.querySelector('.party-portrait'), row.dataset.name, look, remote?.portraitArmor || member?.armor);
+    }
     actions.innerHTML = '';
     const leave = el('button', 'mg-btn quiet', 'Leave');
     leave.type = 'button';

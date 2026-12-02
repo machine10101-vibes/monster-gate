@@ -1,3 +1,5 @@
+import { SKILL_SLOTS } from '../data/skillSlots.js';
+const SKILL_ACTIONS = new Set(SKILL_SLOTS.map(({ action }) => action));
 /** 180° of yaw per full-width one-finger swipe on touch / coarse pointers. */
 export const LOOK_SWIPE_RAD = Math.PI;
 export const MOUSE_LOOK_GAIN = 0.006;
@@ -130,13 +132,11 @@ export class Input {
           this.press('talk');
           break;
         case 'KeyZ':
-          this.press('bolt');
-          break;
         case 'KeyX':
-          this.press('skill');
-          break;
         case 'KeyV':
-          this.press('fury');
+        case 'KeyU':
+        case 'KeyI':
+          this.press(SKILL_SLOTS.find(({ key }) => e.code === 'Key' + key).action);
           break;
         case 'KeyK':
           this.press('panel:skills');
@@ -260,7 +260,7 @@ export class Input {
       const t = e.target;
       // Native text focus and character preview gestures belong to the UI, not gameplay.
       if (t.closest?.('#charselect, input, textarea, select, [contenteditable]')) return;
-      if (t.closest && t.closest('.tbtn, .slot, .mbtn, .mini, #panel, #dialog, #title, #loading, #rotate-overlay, #party-frame, #social-invite, #social-menu, #world-chat, #clock, #quest, #menu-col, #minimap-wrap, #center-bottom, #hotbar, .skill-hotbar-picker')) return;
+      if (t.closest && t.closest('.tbtn, .slot, .mbtn, .mini, #panel, #dialog, #title, #loading, #rotate-overlay, #hunter-frame, #party-frame, #social-invite, #social-menu, #world-chat, #clock, #quest, #menu-col, #minimap-wrap, #center-bottom, #hotbar, .skill-hotbar-picker')) return;
       e.preventDefault();
       try { t.setPointerCapture?.(e.pointerId); } catch { /* capture is best-effort */ }
       const vp = { w: window.innerWidth, h: window.innerHeight };
@@ -337,7 +337,7 @@ export class Input {
         else if (act === 'attack') {
           this.attackHeld = true;
           this.press('attack');
-        } else if (!['bolt', 'skill', 'fury', 'talk'].includes(act)) this.press(act);
+        } else if (!SKILL_ACTIONS.has(act) && act !== 'talk') this.press(act);
       };
       const up = (e) => {
         b.classList.remove('active');
@@ -347,7 +347,7 @@ export class Input {
           e.preventDefault();
           e.stopPropagation();
           this.press('talk');
-        } else if (e.type === 'pointerup' && ['bolt', 'skill', 'fury'].includes(act) && b.dataset.skillPickerConsumed !== '1') this.press(act);
+        } else if (e.type === 'pointerup' && SKILL_ACTIONS.has(act) && b.dataset.skillPickerConsumed !== '1') this.press(act);
       };
       b.addEventListener('pointerdown', down);
       b.addEventListener('pointerup', up);

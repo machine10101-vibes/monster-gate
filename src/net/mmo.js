@@ -1183,6 +1183,7 @@ export class MmoClient {
       combo: pose.combo, attack_u: pose.attack_u, block: !!pose.block,
       held: pose.held, sheath: pose.sheath,
       look: pose.look, armor: pose.armor, hp: pose.hp, max_hp: pose.max_hp, zone: pose.zone,
+      spirit_ratio: pose.spirit_ratio,
     }));
     return true;
   }

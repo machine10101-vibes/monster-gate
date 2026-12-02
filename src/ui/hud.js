@@ -1,5 +1,7 @@
+import { SKILL_SLOTS } from '../data/skillSlots.js';
+import { paintHunterPortrait } from './hunterPortrait.js';
 import { MATERIALS } from '../data/catalog.js';
-import { iconCanvas, iconURL, uiIconURL, heartCanvas } from './icons.js';
+import { iconCanvas, iconURL, uiIconURL } from './icons.js';
 import { gearById, GEAR, gearSalePrice } from '../data/catalog.js';
 import { GOODS } from '../data/gathering.js';
 import { isUnsellableGood } from '../debug/transient.js';
@@ -201,8 +203,9 @@ export class HUD {
   constructor() {
     const $ = (id) => document.getElementById(id);
     this.el = {
-      hud: $('hud'), hearts: $('hearts'), stamina: $('stamina-fill'), hotbar: $('hotbar'),
-      orbL: $('orb-left'), orbR: $('orb-right'), clock: $('clock-text'), toast: $('toast'),
+      hud: $('hud'), stamina: $('stamina-fill'), hotbar: $('hotbar'),
+      hunterFrame: $('hunter-frame'), hunterName: $('hunter-name'), hunterPortrait: $('hunter-portrait'),
+      clock: $('clock-text'), toast: $('toast'),
       banner: $('banner'), bannerMain: $('banner-main'), bannerSub: $('banner-sub'),
       minimap: $('minimap'), nameplates: $('nameplates'), damage: $('damage-layer'),
       qText: $('q-text'), qCount: $('q-count'), qFill: $('q-fill'), gold: $('gold'), rank: $('rank'),
@@ -213,9 +216,6 @@ export class HUD {
     };
     this.mctx = this.el.minimap.getContext('2d');
     this.mctx.imageSmoothingEnabled = false;
-    this.heartKinds = { full: heartCanvas('full'), half: heartCanvas('half'), empty: heartCanvas('empty') };
-    this.hearts = [];
-    this.hp = -1;
     this.slots = [];
     this.toastT = 0;
     this.plates = new Map();
@@ -369,41 +369,36 @@ export class HUD {
     });
   }
 
-  setHP(hp, max) {
-    if (this.hearts.length !== max / 2) {
-      this.el.hearts.innerHTML = '';
-      this.hearts = [];
-      for (let i = 0; i < max / 2; i++) {
-        const c = document.createElement('canvas');
-        c.width = 13;
-        c.height = 10;
-        this.el.hearts.appendChild(c);
-        this.hearts.push({ c, state: '' });
-      }
+  updateHunter(player, name) {
+    const frame = this.el.hunterFrame;
+    if (this.hunterLook !== player.lookOpts || this.hunterArmor !== player.armorWorn || this.hunterName !== name) {
+      this.hunterLook = player.lookOpts;
+      this.hunterArmor = player.armorWorn;
+      this.hunterName = name;
+      this.el.hunterName.textContent = name;
+      paintHunterPortrait(this.el.hunterPortrait, name, player.lookOpts || {}, player.armorWorn);
     }
-    if (hp === this.hp) return;
-    this.hp = hp;
-    this.hearts.forEach((h, i) => {
-      const v = hp - i * 2;
-      const state = v >= 2 ? 'full' : v === 1 ? 'half' : 'empty';
-      if (h.state !== state) {
-        h.state = state;
-        const ctx = h.c.getContext('2d');
-        ctx.clearRect(0, 0, 13, 10);
-        ctx.drawImage(this.heartKinds[state], 0, 0);
-      }
-    });
+    for (const [kind, value, max] of [
+      ['health', player.hp, player.maxHp],
+      ['spirit', player.mana, player.maxMana],
+      ['fury', player.fury, 100],
+    ]) {
+      const meter = frame.querySelector('.' + kind);
+      const current = Math.max(0, Math.round(value));
+      const label = current + ' / ' + max;
+      if (meter.dataset.value === label) continue;
+      meter.dataset.value = label;
+      meter.style.setProperty('--meter-fill', clamp(value / (max || 1), 0, 1) * 100 + '%');
+      meter.querySelector('b').textContent = label;
+      meter.setAttribute('aria-valuenow', String(current));
+      meter.setAttribute('aria-valuemax', String(max));
+    }
   }
 
   setStamina(v, max) {
     this.el.stamina.style.width = (clamp(v / max, 0, 1) * 100).toFixed(1) + '%';
-  }
-
-  setOrb(which, v, max) {
-    const o = which === 'mana' ? this.el.orbL : this.el.orbR;
-    const pct = clamp(v / max, 0, 1) * 100;
-    o.style.setProperty('--fill', pct.toFixed(1) + '%');
-    o.querySelector('.num').textContent = Math.round(v);
+    this.el.stamina.parentElement.setAttribute('aria-valuenow', String(Math.round(v)));
+    this.el.stamina.parentElement.setAttribute('aria-valuemax', String(max));
   }
 
   setClock(hour) {
@@ -1267,7 +1262,7 @@ export class HUD {
         row.append(label, actions);
         body.appendChild(row);
       }
-      add('<p class="panel-help">WASD move · Click attack · Shift shield · Space or right-click evade · Round buttons 1 2 3 (Z X V). An empty 1 is Spirit Bolt and an empty 3 is Fury. Skills you place on 1, 2, or 3 show on those buttons. E character · B inventory · G skill book · K skill tree · H stats · P friends · T settings · 1-9 and 0 items · F talk, mine, fish, or chop · C catalog · [ ] or R rotate · wheel zoom.</p>');
+      add('<p class="panel-help">WASD move · Click attack · Shift shield · Space or right-click evade · Skill bubbles 1–5 (Z X V U I). An empty 1 is Spirit Bolt and an empty 3 is Fury. Hold a bubble to assign a learned skill. E character · B inventory · G skill book · K skill tree · H stats · P friends · T settings · 1-9 and 0 items · F talk, mine, fish, or chop · C catalog · [ ] or R rotate · wheel zoom.</p>');
       const statsBtn = document.getElementById('set-stats');
       if (statsBtn) statsBtn.onclick = () => this.openPanel('stats', game);
       const catBtn = document.getElementById('set-cat');
@@ -1457,9 +1452,9 @@ export class HUD {
     if (!game?.progress || !game.player) return;
     const eq = game.progress.equipped();
     const locked = this.hotbarLocked;
-    const keys = ['Z', 'X', 'V'];
-    const fallback = ['Spirit Bolt', 'Empty', 'Fury'];
-    const rightIds = ['tb-bolt', 'tb-skill', 'tb-fury'];
+    const keys = SKILL_SLOTS.map(({ key }) => key);
+    const fallback = SKILL_SLOTS.map(({ fallback }) => fallback);
+    const rightIds = SKILL_SLOTS.map(({ action }) => 'tb-' + action);
     const casts = [...document.querySelectorAll('#cast-buttons .cast')];
     // Keep handlers bound once, but refresh their references when the game/HUD is recreated.
     casts.forEach((el, i) => { el._skillPickerContext = { hud: this, game }; });
@@ -1566,7 +1561,7 @@ export class HUD {
         if (fb) ctx.drawImage(iconCanvas(fb), 0, 0);
       }
     };
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < SKILL_SLOTS.length; i++) {
       const skill = eq[i] && SKILLS[eq[i]];
       const cd = skill ? game.player.cds[skill.id] || 0 : 0;
       const max = skill?.cd || 1;
@@ -1599,6 +1594,7 @@ export class HUD {
         touch.style.setProperty('--cd', String(frac));
         touch.style.borderColor = skill ? skill.color : '';
         touch.title = title;
+        touch.setAttribute('aria-label', skill ? skill.name : 'Skill ' + (i + 1) + ': ' + fallback[i]);
       }
     }
   }

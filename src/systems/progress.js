@@ -1,3 +1,4 @@
+import { emptySkillSlots, SKILL_SLOTS } from '../data/skillSlots.js';
 import { ARMOR_SLOTS, DEF_PER_POINT, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById } from '../data/catalog.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from '../data/skills.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
@@ -511,12 +512,12 @@ export class Progress {
   }
 
   equipped() {
-    return (this.data.skills?.equipped || [null, null, null]).slice();
+    return (this.data.skills?.equipped || emptySkillSlots()).slice();
   }
 
   setClass(id) {
     if (!CLASSES[id] || this.classId === id) return false;
-    this.data.skills = { classId: id, learned: {}, equipped: [null, null, null], attrs: {}, weapons: {} };
+    this.data.skills = { classId: id, learned: {}, equipped: emptySkillSlots(), attrs: {}, weapons: {} };
     this.save();
     return true;
   }
@@ -533,7 +534,7 @@ export class Progress {
   }
 
   equip(slot, id) {
-    if (slot < 0 || slot > 2) return false;
+    if (!Number.isInteger(slot) || slot < 0 || slot >= SKILL_SLOTS.length) return false;
     const s = this.data.skills;
     if (id == null) {
       s.equipped[slot] = null;
@@ -542,7 +543,7 @@ export class Progress {
     }
     const sk = SKILLS[id];
     if (!sk || !s.learned[id] || sk.kind === 'passive') return false;
-    for (let i = 0; i < 3; i++) if (s.equipped[i] === id) s.equipped[i] = null;
+    for (let i = 0; i < SKILL_SLOTS.length; i++) if (s.equipped[i] === id) s.equipped[i] = null;
     s.equipped[slot] = id;
     this.save();
     return true;
@@ -778,10 +779,7 @@ export class Progress {
     return n * SHAFTS_PER_LOG;
   }
 
-  /**
-   * One arrowhead of a metal, one shaft of any wood and one feather become one arrow of that metal.
-   * Needs the metal's Fletching level. Each arrow adds Fletching experience. The quiver tops itself up.
-   */
+  /** One matching arrowhead, one shaft and one feather become one arrow. The quiver tops itself up. */
   fletchArrows(metalId, shaftId, all = false) {
     const metal = METALS.find((m) => m.id === metalId);
     if (!metal || !SHAFT_IDS.includes(shaftId) || this.level('fletching') < arrowLevel(metal)) return 0;
@@ -1055,7 +1053,7 @@ export class Progress {
   clearLearned() {
     if (!this.classId) return false;
     this.data.skills.learned = {};
-    this.data.skills.equipped = [null, null, null];
+    this.data.skills.equipped = emptySkillSlots();
     this.data.skills.attrs = {};
     this.data.skills.weapons = {};
     this.save();
@@ -1095,10 +1093,10 @@ function normalizeSkills(raw) {
       }
     }
   }
-  const equipped = [null, null, null];
+  const equipped = emptySkillSlots();
   const used = new Set();
   if (Array.isArray(src.equipped)) {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < SKILL_SLOTS.length; i++) {
       const id = src.equipped[i];
       const sk = SKILLS[id];
       if (!sk || !learned[id] || sk.kind === 'passive' || used.has(id)) continue;
