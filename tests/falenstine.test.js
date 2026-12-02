@@ -11,7 +11,7 @@ import { zoneAt } from '../server/content.js';
 
 const casindora = CONTINENTS.find((c) => c.id === 'casindora');
 
-test('Falenstine fills four Casindora tiles whose corners match the city origin', () => {
+test('Falenstine and its country fill sixteen Casindora tiles whose corners match the city origin', () => {
   const t = casindora.at(7, 7);
   assert.equal((t.gx - 4) * 144, V.ox);
   assert.equal((t.gz - 5) * 144, V.oz);

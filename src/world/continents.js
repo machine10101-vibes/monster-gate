@@ -1,4 +1,5 @@
 import { BIOMES, GRID, TILES } from './tiles.js';
+import { REGION, REGION_TILES } from '../data/falenstineCountry.js';
 
 /**
  * The world is a set of continents, each a grid of tiles in open ocean.
@@ -109,7 +110,7 @@ const casindora = buildContinent({
  */
 export const CASINDORA_TX0 = 12;
 
-/** Falenstine fills Casindora's tiles (7, 7) to (8, 8) on the south coast. They are built; the rest is outline. */
+/** Falenstine fills Casindora's tiles (7, 7) to (8, 8) on the south coast, with country on the tiles around it. */
 const FALENSTINE_TILES = [
   [7, 7, 'Castle Falenstine', 'The royal castle, its ward and the avenue to the market. Falenstine stands on Casindora\'s south coast, around a harbor inlet.'],
   [8, 7, 'Falenstine East', 'The barracks yard, the temple quarter and the guild hall, behind the city wall.'],
@@ -120,6 +121,23 @@ for (const [cx, cz, name, blurb] of FALENSTINE_TILES) {
   const t = casindora.at(cx, cz);
   Object.assign(t, { name, blurb, built: true, painted: false, kind: 'falenstine', biome: 'town', biomeName: 'Town', color: '#e6c36a' });
 }
+// The country around the city: the King's Road north to the downs, the farms, the woods and Saltwick on the west shore.
+REGION_TILES.forEach((names, row) => {
+  names.forEach((name, col) => {
+    const t = casindora.at(REGION.cx0 + col, REGION.cz0 + row);
+    if (t.kind === 'falenstine') return;
+    Object.assign(t, {
+      name,
+      blurb: `Country around Falenstine: roads, farms, woods and the sea. Part of the Falenstine Marches.`,
+      built: true,
+      painted: false,
+      kind: 'falenstine',
+      biome: 'meadow',
+      biomeName: 'Marches',
+      color: '#9fbf6a',
+    });
+  });
+});
 for (const t of casindora.tiles) {
   t.gx = CASINDORA_TX0 + t.tx;
   t.gz = t.tz;

@@ -52,7 +52,7 @@ test('Casindora has the basic environments; only Falenstine is built', () => {
   const biomes = new Set(landTiles(casindora).map((t) => t.biome));
   for (const b of ['peaks', 'arctic', 'volcanic', 'forest', 'jungle', 'meadow', 'desert', 'marsh', 'river', 'lake', 'coast']) assert.ok(biomes.has(b), `has ${b}`);
   assert.ok(casindora.tiles.every((t) => (t.kind === 'falenstine' ? t.built : !t.built && t.painted)));
-  assert.equal(casindora.tiles.filter((t) => t.built).length, 4, 'Falenstine fills four tiles');
+  assert.equal(casindora.tiles.filter((t) => t.built).length, 16, 'Falenstine and its country fill sixteen tiles');
   assert.ok(casindora.tiles.every((t) => t.continent === 'casindora'));
 });
 

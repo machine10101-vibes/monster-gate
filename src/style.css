@@ -6510,3 +6510,95 @@ body.touch .bag-grid .bag-cell canvas, body.touch .bag-grid.slots .bag-cell canv
 @keyframes voy-bob { 0%, 100% { transform: translateX(-50%) translateY(0) rotate(-1.2deg); } 50% { transform: translateX(-50%) translateY(10px) rotate(1.2deg); } }
 @keyframes voy-waves { from { transform: translateX(0); } to { transform: translateX(-56px); } }
 @keyframes voy-cloud { from { transform: translateX(0); } to { transform: translateX(130vw); } }
+
+/* ===== Crafting menus: Forge, Fletching, Smithy ===== */
+.cf { --cf-gold: var(--rs-gold, #edc874); --cf-bronze: var(--rs-bronze, #9a7232); --cf-bg0: var(--rs-stone-1, #15111a); --cf-bg1: var(--rs-stone-2, #1e1922); --cf-bg2: var(--rs-stone-3, #2a232d); --cf-ok: #7fe06a; --cf-bad: #ff7a6a; display: flex; flex-direction: column; gap: 12px; color: #efe6d4; }
+.cf-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 12px; border: 2px solid var(--cf-bronze); border-radius: 8px; background: linear-gradient(#2a2230, #1a151f); }
+.cf-head b { display: block; font-family: var(--font-px); font-size: 12px; color: var(--cf-gold); letter-spacing: 1px; margin-bottom: 4px; }
+.cf-head span { font-size: 13px; line-height: 1.25; color: #cfc6b4; }
+.cf-lvl { flex: 0 0 auto; min-width: 64px; text-align: center; padding: 6px 10px; border: 2px solid var(--cf-bronze); border-radius: 6px; background: #120e16; }
+.cf-lvl small { display: block; font-size: 10px; letter-spacing: 1px; color: #a99f8c; text-transform: uppercase; }
+.cf-lvl b { display: block; font-size: 20px; margin: 2px 0 0; color: var(--cf-gold); }
+.cf-tabs { display: flex; gap: 8px; padding-right: 34px; }
+.cf-tab { flex: 1; padding: 7px 8px; border: 2px solid #4a3d3a; border-radius: 8px; background: linear-gradient(#2a232d, #1b1620); color: #bdb3a2; cursor: pointer; transition: transform .12s, border-color .12s, background .12s; }
+.cf-tab b { display: block; font-family: var(--font-px); font-size: 12px; letter-spacing: 1px; }
+.cf-tab small { display: block; margin-top: 5px; font-size: 12px; color: #8f8576; }
+.cf-tab:hover { transform: translateY(-1px); border-color: var(--cf-bronze); }
+.cf-tab.on { border-color: var(--cf-gold); background: linear-gradient(#4a3a1c, #2c2312); color: #fff0c0; box-shadow: 0 0 12px rgba(237, 200, 116, .25); }
+.cf-types { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; }
+.cf-type { position: relative; flex: 0 0 auto; width: 88px; padding: 5px 5px 6px; border: 2px solid #3f3640; border-radius: 10px; background: linear-gradient(#2a232d, #18141c); color: #cfc6b4; cursor: pointer; text-align: center; transition: transform .14s, border-color .14s, box-shadow .14s; }
+.cf-type b { display: block; margin-top: 3px; font-size: 12px; line-height: 1.1; }
+.cf-type-img { aspect-ratio: 1; border-radius: 8px; background: radial-gradient(ellipse at 50% 80%, rgba(237, 200, 116, .22), rgba(0, 0, 0, 0) 65%), #100d13; overflow: hidden; }
+.cf-type-img canvas, .cf-card-img canvas, .cf-chip-img canvas, .cf-wood-img canvas { width: 100%; height: 100%; display: block; image-rendering: auto; }
+.cf-type:hover { transform: translateY(-2px); border-color: var(--cf-bronze); }
+.cf-type.on { border-color: var(--cf-gold); box-shadow: 0 0 14px rgba(237, 200, 116, .35); background: linear-gradient(#4a3a1c, #261d10); color: #fff0c0; }
+.cf-dot { position: absolute; top: 2px; right: 2px; min-width: 22px; padding: 2px 5px; border-radius: 11px; background: #2f8f3a; border: 2px solid #8ee07a; font-size: 12px; font-weight: 700; color: #fff; }
+.cf-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 12px; align-items: start; }
+.cf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.cf-shelf { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.cf-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 6px 8px; border: 2px solid #3f3640; border-radius: 10px; background: linear-gradient(#2a232d, #18141c); color: #efe6d4; cursor: pointer; text-align: center; transition: transform .12s, border-color .12s, box-shadow .12s; }
+.cf-card b { font-size: 14px; line-height: 1.15; }
+.cf-card small { font-size: 12px; color: #a99f8c; }
+.cf-card-img { width: 100%; aspect-ratio: 1; border-radius: 8px; background: radial-gradient(ellipse at 50% 80%, rgba(237, 200, 116, .18), rgba(0, 0, 0, 0) 65%), #100d13; overflow: hidden; }
+.cf-card:hover { transform: translateY(-2px); border-color: var(--cf-bronze); }
+.cf-card.sel { border-color: var(--cf-gold); box-shadow: 0 0 14px rgba(237, 200, 116, .4); }
+.cf-card.ready { border-color: #4fae48; }
+.cf-card.ready.sel { border-color: var(--cf-gold); }
+.cf-card.locked .cf-card-img canvas { filter: grayscale(.9) brightness(.55); }
+.cf-card.locked b { color: #7a7180; }
+.cf-card.worn { border-color: #6aa8ff; }
+.cf-state { margin-top: 3px; padding: 2px 6px; border-radius: 10px; background: #2a2230; font-size: 11px; color: #bdb3a2; letter-spacing: .3px; }
+.cf-card.ready .cf-state { background: #1f4a22; color: #b9f5a8; }
+.cf-card.done .cf-state { background: #3a3114; color: #ffe08a; }
+.cf-card.worn .cf-state { background: #1c3558; color: #a9d0ff; }
+.cf-card.locked .cf-state { background: #3a1c1c; color: #ff9a8a; }
+.cf-detail { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 2px solid var(--cf-bronze); border-radius: 10px; background: linear-gradient(#241d29, #17121b); }
+.cf-detail .cf-acts { position: sticky; bottom: 0; z-index: 2; margin: 10px -4px -4px; padding: 10px 4px 6px; background: linear-gradient(rgba(23, 18, 27, 0), #17121b 28%); }
+.cf-view { position: relative; aspect-ratio: 4 / 3; max-height: 27vh; width: 100%; border-radius: 8px; background: radial-gradient(ellipse at 50% 85%, rgba(237, 200, 116, .26), rgba(0, 0, 0, 0) 62%), #0e0b11; overflow: hidden; touch-action: none; cursor: grab; }
+.cf-view canvas { width: 100%; height: 100%; display: block; }
+.cf-hint { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: #8f8576; }
+.cf-info h3 { margin: 0 0 6px; font-family: var(--font-px); font-size: 13px; line-height: 1.35; color: var(--cf-gold); }
+.cf-info h4 { margin: 12px 0 6px; font-family: var(--font-px); font-size: 9px; letter-spacing: 1px; color: #bdb3a2; text-transform: uppercase; }
+.cf-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cf-pill { padding: 3px 9px; border-radius: 12px; border: 1px solid #4a4150; background: #231d28; font-size: 12px; color: #d6ccba; }
+.cf-pill.met { border-color: #3f8f3a; color: #b9f5a8; background: #16301a; }
+.cf-pill.unmet { border-color: #a04a3f; color: #ffb3a6; background: #3a1c18; }
+.cf-desc { margin: 0 0 8px; font-size: 14px; line-height: 1.35; color: #cfc6b4; }
+.cf-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+.cf-stats > div { padding: 6px 8px; border-radius: 6px; background: #120e16; border: 1px solid #3a3140; }
+.cf-stats small { display: block; font-size: 10px; letter-spacing: .5px; color: #a99f8c; text-transform: uppercase; }
+.cf-stats b { display: block; margin-top: 2px; font-size: 15px; color: #fff0c0; }
+.cf-recipe, .cf-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cf-chip { position: relative; display: flex; flex-direction: column; align-items: center; width: 82px; padding: 4px 4px 6px; border: 1px solid #3f3640; border-radius: 8px; background: #17121b; text-align: center; }
+.cf-chip-img { width: 100%; aspect-ratio: 1; border-radius: 6px; background: #0e0b11; overflow: hidden; }
+.cf-chip b { margin-top: 3px; font-size: 12px; line-height: 1.1; color: #e6dcc8; }
+.cf-chip em { margin-top: 2px; font-style: normal; font-size: 13px; font-weight: 700; color: #cfc6b4; }
+.cf-chip em.ok { color: var(--cf-ok); }
+.cf-chip em.short { color: var(--cf-bad); }
+.cf-plus, .cf-arrow { font-size: 22px; font-weight: 700; color: var(--cf-gold); }
+.cf-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cf-btn { flex: 1 1 140px; padding: 12px 14px; border: 2px solid #5b4f55; border-radius: 8px; background: #2a232d; font-family: var(--font-px); font-size: 11px; line-height: 1.3; color: #8f8576; cursor: pointer; transition: transform .12s, filter .12s; }
+.cf-btn.go { border-color: #8ee07a; background: linear-gradient(#37803f, #26602d); color: #fff; box-shadow: 0 0 10px rgba(127, 224, 106, .25); }
+.cf-btn.go:hover { transform: translateY(-1px); filter: brightness(1.1); }
+.cf-btn:disabled:not(.go) { opacity: .7; cursor: default; }
+.cf-acts .smith-progress { flex: 1 0 100%; }
+.cf-note { margin: 4px 0 0; font-size: 12px; color: #a99f8c; }
+.cf-stock { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.cf-stock .cf-chip { flex: 0 0 auto; width: 66px; }
+.cf-smelts { display: flex; flex-direction: column; gap: 10px; }
+.cf-smelt-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; border: 2px solid #3f3640; border-radius: 10px; background: linear-gradient(#241d29, #17121b); }
+.cf-smelt-row.ready { border-color: #4fae48; }
+.cf-smelt-row.locked .cf-chip-img canvas { filter: grayscale(.85) brightness(.6); }
+.cf-woods { display: flex; flex-wrap: wrap; gap: 8px; }
+.cf-wood { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border: 2px solid #3f3640; border-radius: 10px; background: #17121b; color: #d6ccba; cursor: pointer; transition: border-color .12s, transform .12s; }
+.cf-wood-img { width: 44px; height: 44px; border-radius: 6px; background: #0e0b11; overflow: hidden; }
+.cf-wood span { display: flex; flex-direction: column; text-align: left; font-size: 13px; line-height: 1.15; }
+.cf-wood small { font-size: 12px; color: #a99f8c; }
+.cf-wood:hover { transform: translateY(-1px); border-color: var(--cf-bronze); }
+.cf-wood.on { border-color: var(--cf-gold); background: #3a2f16; box-shadow: 0 0 10px rgba(237, 200, 116, .3); }
+.cf-fletch .cf-detail { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 14px; }
+@media (max-width: 760px) {
+  .cf-main, .cf-smelt-row, .cf-fletch .cf-detail { grid-template-columns: minmax(0, 1fr); }
+  .cf-type { width: 82px; }
+  .cf-view { max-height: 30vh; }
+}

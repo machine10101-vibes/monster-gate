@@ -332,6 +332,60 @@ class Stage {
 let stage = null;
 const getStage = () => stage || (stage = new Stage());
 
+
+/**
+ * A slowly turning 3D view of any item on a canvas, drag to rotate. Returns a stop function that frees it.
+ * Used by the Forge, Fletching and Smithy menus to show what a recipe makes.
+ */
+export function spinViewer(cv, spec, silhouette = false) {
+  const stg = getStage();
+  const subject = buildSubject(spec, silhouette);
+  const state = { yaw: subject.yaw, drag: false, lastX: 0, raf: 0, dead: false };
+  const ctx = cv.getContext('2d');
+  const down = (e) => {
+    state.drag = true;
+    state.lastX = e.clientX;
+    cv.setPointerCapture?.(e.pointerId);
+  };
+  const move = (e) => {
+    if (!state.drag) return;
+    state.yaw += (e.clientX - state.lastX) * 0.012;
+    state.lastX = e.clientX;
+  };
+  const end = () => (state.drag = false);
+  cv.addEventListener('pointerdown', down);
+  cv.addEventListener('pointermove', move);
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  let last = performance.now();
+  const tick = (now) => {
+    if (state.dead) return;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const r = cv.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(64, Math.round(r.width * dpr));
+    const h = Math.max(64, Math.round(r.height * dpr));
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = w;
+      cv.height = h;
+    }
+    if (!state.drag) state.yaw += dt * 0.7;
+    if (!stg.pending()) stg.draw(subject, state.yaw, ctx, w, h);
+    state.raf = requestAnimationFrame(tick);
+  };
+  state.raf = requestAnimationFrame(tick);
+  return () => {
+    state.dead = true;
+    cancelAnimationFrame(state.raf);
+    cv.removeEventListener('pointerdown', down);
+    cv.removeEventListener('pointermove', move);
+    cv.removeEventListener('pointerup', end);
+    cv.removeEventListener('pointercancel', end);
+    disposeSubject(subject);
+  };
+}
+
 /** Renders a gear or monster to a small canvas (used for the hotbar). */
 export function renderThumb(spec, px = 64) {
   return getStage().thumb(spec, false, px);

@@ -1,40 +1,137 @@
 import { TILE } from '../engine/materials.js';
 import { W as TW, ZONE } from './terrain.js';
 import { noise, vnoise } from './volcanoDen.js';
+import { fbm, smoothstep, clamp } from '../engine/voxel.js';
 import { CELL, FALENSTINE as V, planFalenstine } from '../data/falenstine.js';
+import { FIELDS, PONDS, REGION, REGION_TILES, ROADS, YARDS } from '../data/falenstineCountry.js';
 import { CONTINENTS } from './continents.js';
 
 /**
- * Falenstine's terrain, as ordinary overworld lands. The city is 288 by 288 cells: Casindora's tiles (7, 7),
- * (8, 7), (7, 8) and (8, 8). The plan (src/data/falenstine.js) decides what each cell is; this turns it into
- * height, texture and tint, then cuts it into four 144 by 144 lands for the world to mesh and stream.
+ * Falenstine's terrain as ordinary overworld lands: the walled city (its plan in src/data/falenstine.js) and the
+ * country around it, a 576 by 576 region cut into sixteen 144 by 144 lands. The city sits in the south-middle; the
+ * King's Road, the farm road, the east and west roads and the lanes run out of its three gates through downs,
+ * woods, fields and ponds to the sea on every side.
  */
 
-const SIZE = V.w;
+const R = REGION.size;
+const OFX = REGION.offX;
+const OFZ = REGION.offZ;
 
-/** The whole city's terrain arrays, 288 by 288. */
-export function falenstineTerrain() {
+let cache = null;
+
+/** Chaikin corner-cutting, so a road bends like a road. */
+function smooth(pts, rounds = 3) {
+  let p = pts;
+  for (let k = 0; k < rounds; k++) {
+    const q = [p[0]];
+    for (let i = 0; i < p.length - 1; i++) {
+      const [ax, az] = p[i];
+      const [bx, bz] = p[i + 1];
+      q.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25], [ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]);
+    }
+    q.push(p[p.length - 1]);
+    p = q;
+  }
+  return p;
+}
+
+/** The smoothed centreline of every road, in city-local coordinates. */
+export function roadLines() {
+  return ROADS.map((r) => ({ ...r, line: smooth(r.pts) }));
+}
+
+/** Distance to the nearest road, which road, and the distance travelled along it, for every region cell. */
+function roadRaster() {
+  const d = new Float32Array(R * R).fill(99);
+  const id = new Uint8Array(R * R);
+  const along = new Float32Array(R * R);
+  const REACH = 22;
+  roadLines().forEach((road, ri) => {
+    let s = 0;
+    for (let i = 0; i < road.line.length - 1; i++) {
+      const [ax, az] = road.line[i];
+      const [bx, bz] = road.line[i + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const n = Math.max(1, Math.ceil(len / 0.5));
+      for (let k = 0; k <= n; k++) {
+        const t = k / n;
+        const px = ax + (bx - ax) * t;
+        const pz = az + (bz - az) * t;
+        const cx = Math.round(px + OFX);
+        const cz = Math.round(pz + OFZ);
+        for (let z = cz - REACH; z <= cz + REACH; z++) {
+          if (z < 0 || z >= R) continue;
+          for (let x = cx - REACH; x <= cx + REACH; x++) {
+            if (x < 0 || x >= R) continue;
+            const dd = Math.hypot(x + 0.5 - OFX - px, z + 0.5 - OFZ - pz);
+            const j = z * R + x;
+            if (dd < d[j]) {
+              d[j] = dd;
+              id[j] = ri;
+              along[j] = s + len * t;
+            }
+          }
+        }
+      }
+      s += len;
+    }
+  });
+  return { d, id, along };
+}
+
+/** 0 to 1: how firmly a field, farmyard or building pad holds the ground level. */
+function flatRaster(PAD = 7) {
+  const f = new Float32Array(R * R);
+  for (const { rect } of [...FIELDS, ...YARDS]) {
+    const [x0, z0, x1, z1] = rect;
+    for (let z = Math.floor(z0 - PAD + OFZ); z <= Math.ceil(z1 + PAD + OFZ); z++) {
+      if (z < 0 || z >= R) continue;
+      for (let x = Math.floor(x0 - PAD + OFX); x <= Math.ceil(x1 + PAD + OFX); x++) {
+        if (x < 0 || x >= R) continue;
+        const lx = x - OFX;
+        const lz = z - OFZ;
+        const dd = Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(z0 - lz, 0, lz - z1));
+        const v = smoothstep(PAD, 0, dd);
+        if (v > f[z * R + x]) f[z * R + x] = v;
+      }
+    }
+  }
+  return f;
+}
+
+const inRect = (r, x, z) => x >= r[0] && x < r[2] && z >= r[1] && z < r[3];
+
+/** The whole region's terrain arrays (R by R), memoised: the lands, the minimap and the dressing share them. */
+export function regionTerrain() {
+  if (cache) return cache;
   const plan = planFalenstine();
-  const { cls } = plan;
-  const N = SIZE * SIZE;
+  const road = roadRaster();
+  const flat = flatRaster();
+  const clear = flatRaster(15);
+  const N = R * R;
   const H = new Float32Array(N);
   const zone = new Uint8Array(N);
   const top = new Uint8Array(N);
   const tint = new Float32Array(N * 3);
   const pathMask = new Float32Array(N);
+  const forest = new Float32Array(N);
   const C = V.city;
-  for (let z = 0; z < SIZE; z++) {
-    for (let x = 0; x < SIZE; x++) {
-      const i = z * SIZE + x;
-      const c = cls[i];
-      const n = noise(x, z, 6);
-      const p = vnoise(x * 0.2, z * 0.2, 31);
+  for (let rz = 0; rz < R; rz++) {
+    for (let rx = 0; rx < R; rx++) {
+      const i = rz * R + rx;
+      const lx = rx - OFX;
+      const lz = rz - OFZ;
+      const inPlan = lx >= 0 && lz >= 0 && lx < V.w && lz < V.d;
+      const c = inPlan ? plan.cls[lz * V.w + lx] : CELL.VOID;
+      const n = noise(lx, lz, 6);
+      const p = vnoise(lx * 0.2, lz * 0.2, 31);
       let h = V.ground + n * 0.04;
       let tile = TILE.GRASS;
       let r = 1;
       let g = 1;
       let b = 1;
       let zn = ZONE.TOWN;
+      let fo = 0;
       if (c === CELL.WATER) {
         h = -2.4 + n * 0.1;
         tile = TILE.SAND;
@@ -44,31 +141,102 @@ export function falenstineTerrain() {
         b = 0.9;
       } else if (c === CELL.VOID) {
         zn = ZONE.FIELD;
-        if (z >= C.z1 && z < V.seaZ) {
+        const rd = road.d[i];
+        const fl = flat[i];
+        const north = Math.max(0, -lz) / 260;
+        if (lz >= V.seaZ) {
+          h = -2.4 + n * 0.1;
+          tile = TILE.SAND;
+          zn = ZONE.WATER;
+        } else if (lz >= C.z1) {
           // The beach south of the wall slopes down into the sea.
-          const t = (z - C.z1) / (V.seaZ - C.z1);
+          const t = (lz - C.z1) / (V.seaZ - C.z1);
           h = V.ground - 0.2 - t * 2.6 + n * 0.1;
           tile = TILE.SAND;
         } else {
-          // Hills and shore outside the walls.
-          h = V.ground + 0.4 + p * 1.1 + Math.max(0, (C.z0 - z) * 0.05);
-          tile = p > 0.6 ? TILE.MOSS_STONE : TILE.GRASS;
-          g = 0.95 + p * 0.1;
+          // Rolling downs that grow into hills toward the north, flat along the roads and under the farms.
+          const big = fbm(lx * 0.011, lz * 0.011, 11, 4);
+          const hh = clamp((big - 0.34) / 0.46, 0, 1);
+          const near = smoothstep(3.5, 20, rd);
+          h = V.ground + north * 2.4 + hh * hh * (1 + north * 5) * near * (1 - fl) + n * 0.05;
+          const rough = vnoise(lx * 0.05, lz * 0.05, 8);
+          if (h > V.ground + 3.4 && rough > 0.55) tile = TILE.MOSS_STONE;
+          else if (p > 0.72) tile = TILE.FLOWER_GRASS;
+          g = 0.94 + p * 0.12;
+          r = 0.96 + rough * 0.06;
+          // Woods: dense in the north and in the west and east, thin by the roads, none on the farms or the beach.
+          let f = (fbm(lx * 0.02, lz * 0.02, 23, 3) - 0.4) * 2.4 + north * 0.6 + (lx < -20 || lx > 300 ? 0.25 : 0);
+          f *= smoothstep(6, 14, rd) * (1 - smoothstep(0, 0.2, clear[i]));
+          f *= 1 - smoothstep(196, 226, lz);
+          const dWall = Math.max(C.x0 - lx, lx - C.x1, C.z0 - lz, 0);
+          f *= smoothstep(8, 20, dWall);
+          fo = clamp(f, 0, 1);
+          g -= fo * 0.1;
+          r -= fo * 0.1;
         }
-        // The city is an island until Casindora's other tiles are built: its outer edge slopes into the sea.
-        const edge = Math.min(x, SIZE - 1 - x, z);
-        if (edge < 16) {
-          const t = 1 - edge / 16;
-          h -= t * t * 5.2;
-          if (h < 0.5) tile = TILE.SAND;
+        // Ponds.
+        for (const [px, pz, pr] of PONDS) {
+          const d = Math.hypot(lx - px, lz - pz);
+          if (d < pr + 5) {
+            const t = smoothstep(pr + 5, pr - 3, d);
+            h = h + (-0.9 - h) * t;
+            if (t > 0.5) {
+              tile = TILE.SAND;
+              fo = 0;
+            }
+          }
         }
+        // Fields and farmyards.
+        if (lz < C.z1 && h > 0.9) {
+          const field = FIELDS.find((f) => inRect(f.rect, lx, lz));
+          if (field) {
+            tile = TILE.FARMLAND;
+            const stripe = Math.floor((lx - field.rect[0]) / 3) % 2;
+            r = 0.9 - stripe * 0.1;
+            g = 0.92 - stripe * 0.12;
+            b = 0.9;
+            fo = 0;
+          } else if (p > 0.45 && YARDS.some((y) => inRect(y.rect, lx, lz) && !/^(shrine|gate|tower)/.test(y.id))) {
+            tile = TILE.PATH;
+            r = 0.96;
+            g = 0.94;
+            b = 0.9;
+            fo = 0;
+          }
+        }
+        // The roads.
+        const ro = ROADS[road.id[i]];
+        if (rd < ro.half && lz < C.z1 && h > 0.9) {
+          tile = road.along[i] < ro.cobble ? (((lx + lz) % 7 === 0) ? TILE.FLAGSTONE : TILE.COBBLE) : TILE.PATH;
+          pathMask[i] = 1;
+          r = 0.94 + n * 0.1;
+          g = 0.92 + n * 0.08;
+          b = 0.86 + n * 0.08;
+          fo = 0;
+        } else if (rd < ro.half + 1.2 && lz < C.z1 && tile === TILE.GRASS) {
+          tile = TILE.PATH;
+          r = 0.9;
+          g = 0.92;
+          b = 0.8;
+        }
+        // The country is an island: its outer edge slopes into the sea.
+        const edge = Math.min(rx, R - 1 - rx, rz);
+        if (edge < 18) {
+          const t = 1 - edge / 18;
+          h -= t * t * 6;
+          if (h < 0.7) {
+            tile = TILE.SAND;
+            fo = 0;
+          }
+        }
+        if (h < 0.9 && lz < C.z1 && tile !== TILE.SAND) tile = TILE.SAND;
       } else if (c === CELL.WALL || c === CELL.BUILDING) {
         tile = TILE.COBBLE;
         r = 0.9;
         g = 0.9;
         b = 0.92;
       } else if (c === CELL.ROAD || c === CELL.PROP) {
-        tile = (x + z) % 7 === 0 ? TILE.FLAGSTONE : TILE.COBBLE;
+        tile = (lx + lz) % 7 === 0 ? TILE.FLAGSTONE : TILE.COBBLE;
         r = 0.92 + n * 0.12;
         g = 0.9 + n * 0.1;
         b = 0.86 + n * 0.1;
@@ -94,67 +262,86 @@ export function falenstineTerrain() {
       H[i] = h;
       zone[i] = zn;
       top[i] = tile;
+      forest[i] = fo;
       tint[i * 3] = r;
       tint[i * 3 + 1] = g;
       tint[i * 3 + 2] = b;
     }
   }
-  return { H, zone, top, tint, pathMask, plan };
+  cache = { H, zone, top, tint, pathMask, forest, roadD: road.d, plan, size: R };
+  return cache;
 }
 
-/** The four lands, ready for the world's land list. */
+/** Height of the country at a city-local position (for tests and dressing before the world's own heightAt exists). */
+export const regionHeight = (lx, lz) => {
+  const t = regionTerrain();
+  const x = Math.floor(lx + OFX);
+  const z = Math.floor(lz + OFZ);
+  return x < 0 || z < 0 || x >= R || z >= R ? -3 : t.H[z * R + x];
+};
+
+/** The sixteen lands, ready for the world's land list. */
 export function generateFalenstineLands() {
-  const all = falenstineTerrain();
+  const all = regionTerrain();
   const casindora = CONTINENTS.find((c) => c.id === 'casindora');
   const lands = [];
-  for (const [cx, cz] of [[7, 7], [8, 7], [7, 8], [8, 8]]) {
-    const tile = casindora.at(cx, cz);
-    const bx = (cx - 7) * TW;
-    const bz = (cz - 7) * TW;
-    const n = TW * TW;
-    const data = {
-      H: new Float32Array(n),
-      zone: new Uint8Array(n),
-      top: new Uint8Array(n),
-      tint: new Float32Array(n * 3),
-      pathMask: new Float32Array(n),
-      slope: new Float32Array(n),
-      forest: new Float32Array(n),
-      rampFlag: new Uint8Array(n),
-      mineRel: new Uint8Array(n),
-    };
-    for (let z = 0; z < TW; z++) {
-      for (let x = 0; x < TW; x++) {
-        const s = (bz + z) * SIZE + bx + x;
-        const d = z * TW + x;
-        data.H[d] = all.H[s];
-        data.zone[d] = all.zone[s];
-        data.top[d] = all.top[s];
-        data.pathMask[d] = all.pathMask[s];
-        data.tint[d * 3] = all.tint[s * 3];
-        data.tint[d * 3 + 1] = all.tint[s * 3 + 1];
-        data.tint[d * 3 + 2] = all.tint[s * 3 + 2];
+  for (let row = 0; row < REGION.rows; row++) {
+    for (let col = 0; col < REGION.cols; col++) {
+      const cx = REGION.cx0 + col;
+      const cz = REGION.cz0 + row;
+      const tile = casindora.at(cx, cz);
+      const bx = col * TW;
+      const bz = row * TW;
+      const n = TW * TW;
+      const data = {
+        H: new Float32Array(n),
+        zone: new Uint8Array(n),
+        top: new Uint8Array(n),
+        tint: new Float32Array(n * 3),
+        pathMask: new Float32Array(n),
+        slope: new Float32Array(n),
+        forest: new Float32Array(n),
+        rampFlag: new Uint8Array(n),
+        mineRel: new Uint8Array(n),
+      };
+      for (let z = 0; z < TW; z++) {
+        for (let x = 0; x < TW; x++) {
+          const s = (bz + z) * R + bx + x;
+          const d = z * TW + x;
+          data.H[d] = all.H[s];
+          data.zone[d] = all.zone[s];
+          data.top[d] = all.top[s];
+          data.pathMask[d] = all.pathMask[s];
+          data.forest[d] = all.forest[s];
+          data.tint[d * 3] = all.tint[s * 3];
+          data.tint[d * 3 + 1] = all.tint[s * 3 + 1];
+          data.tint[d * 3 + 2] = all.tint[s * 3 + 2];
+        }
       }
+      const inCity = col >= 1 && col <= 2 && row >= 2;
+      lands.push({
+        role: 'ring',
+        kind: 'falenstine',
+        x0: (tile.gx - 4) * TW,
+        z0: (tile.gz - 5) * TW,
+        data,
+        tileId: tile.id,
+        banner: inCity ? V.banner : ['Falenstine Marches', REGION_TILES[row][col]],
+        shade: 0,
+        rim: {},
+        arctic: false,
+        volcanic: false,
+        jungle: false,
+        desert: false,
+        silverrun: false,
+        emberAt: () => 0,
+        chillAt: () => 0,
+        detailBiome: null,
+      });
     }
-    lands.push({
-      role: 'ring',
-      kind: 'falenstine',
-      x0: (tile.gx - 4) * TW,
-      z0: (tile.gz - 5) * TW,
-      data,
-      tileId: tile.id,
-      banner: ['The Royal City', 'Falenstine'],
-      shade: 0,
-      rim: {},
-      arctic: false,
-      volcanic: false,
-      jungle: false,
-      desert: false,
-      silverrun: false,
-      emberAt: () => 0,
-      chillAt: () => 0,
-      detailBiome: null,
-    });
   }
   return lands;
 }
+
+/** Kept for callers of the old name. */
+export const falenstineTerrain = regionTerrain;

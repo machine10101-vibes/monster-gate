@@ -23,6 +23,7 @@ import { mountSpellbook } from './spellbook.js';
 import { mountTeleport } from './teleport.js';
 import { mountCarve, mountSmithy } from './smithy.js';
 import { mountFletching } from './fletching.js';
+import { mountForge } from './forge.js';
 import { mountJournal } from './journal.js';
 import { shortAddress } from '../wallet/klever.js';
 import { mountWalletSettings } from '../wallet/settings.js';
@@ -32,6 +33,8 @@ import { applyWeaponCursor, setWeaponCursorEnabled, weaponCursorEnabled } from '
 import { mountFriends } from '../social/ui.js';
 import { mountExchange } from './exchange.js';
 import { BUILD_ID } from './buildId.js';
+import { FALENSTINE } from '../data/falenstine.js';
+import { FALENSTINE_MAP_MARKS } from '../data/falenstineCountry.js';
 import { applyHudLayout, layoutPlaymapLabels, measureHudSafeRects, measurePlateSize, nameplateHitsHud, nameplateOutsideViewport, nudgeAnchorOffRects, readQuestOpen, stackNameplates, writeQuestOpen } from './hudLayout.js';
 import { isWorldOnline, leaveOnlineWorld, onWorldPlayClick, paintWorldModePill, paintWorldPlayButton } from '../net/worldPlay.js';
 import { QUALITIES } from '../engine/quality.js';
@@ -78,7 +81,7 @@ function landMapLabels(world) {
   const labels = [];
   let gilantre = null;
   for (const land of world.lands || []) {
-    if (land.role === 'oak') continue;
+    if (land.role === 'oak' || land.kind === 'falenstine') continue;
     const tile = TILES.find((t) => t.id === land.tileId || t.kind === land.kind);
     const name = tile?.kind === 'pirateshore' || land.kind === 'pirateshore'
       ? 'Pirate Shore'
@@ -127,6 +130,11 @@ function landMapLabels(world) {
     labels.push({ ...mark, x: pin.x, z: pin.z, charted: chartedWeight(pin.x, pin.z) > 0.45 });
   }
   for (const mark of world.farmMarks || []) labels.push(mark);
+  if (world.falenstine) {
+    const V = FALENSTINE;
+    labels.push({ name: 'Falenstine', x: V.ox + 140, z: V.oz + 150, city: true, charted: true });
+    for (const [name, lx, lz] of FALENSTINE_MAP_MARKS) labels.push({ name, x: V.ox + lx, z: V.oz + lz, landmark: true, charted: true });
+  }
   const named = new Set(labels.map((l) => l.name));
   for (const tile of TILES) {
     if (tile.built || tile.biome === 'sea') continue;
@@ -1095,7 +1103,7 @@ export class HUD {
       this.cleanup = game.catalog.mount(body);
     } else if (name === 'forge') {
       title.textContent = 'The Forge';
-      this.cleanup = game.catalog.mount(body, { forge: true });
+      this.cleanup = mountForge(body, game);
     } else if (name === 'smithy') {
       title.textContent = 'The Smithy';
       this.cleanup = mountSmithy(body, game);

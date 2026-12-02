@@ -2,6 +2,7 @@ import { GOODS, SHAFT_FROM_LOG, SHAFT_IDS, SHAFT_LOGS, SHAFTS_PER_LOG, SMELTS } 
 import { METALS } from '../data/metals.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { smithingDurationMs, startSmithingQueue } from './smithingQueue.js';
+import { button, el, esc, goodChip, reqPill } from './craft.js';
 
 const STOCK = [...METALS.filter((m) => m.ore).map((m) => m.oreId), 'coal', ...METALS.map((m) => m.barId)];
 
@@ -33,53 +34,50 @@ export function mountSmithy(body, game) {
   const paint = () => {
     body.innerHTML = '';
     const pr = game.progress;
-    const intro = document.createElement('p');
-    intro.className = 'alc-intro';
-    intro.innerHTML = `<b>The Smithy</b>Copper, iron, mithril, adamite, titanium and platinum smelt into bars. Steel is iron ore plus coal. Smithing ${pr.level('smithing')} opens the next metal.`;
-    body.appendChild(intro);
-    const row = document.createElement('div');
-    row.className = 'smith-stock';
+    const lvl = pr.level('smithing');
+    const root = el('div', 'cf cf-smelt');
+    root.appendChild(el('div', 'cf-head', `<div><b>The Smithy</b><span>Ore and coal smelt into bars. Steel is iron ore plus coal. Each metal opens at its own Smithing level.</span></div><div class="cf-lvl"><small>Smithing</small><b>${lvl}</b></div>`));
+
+    const stock = el('div', 'cf-stock');
     for (const id of STOCK) {
-      const cell = document.createElement('div');
-      cell.appendChild(renderThumb({ kind: 'good', id }, 96));
-      const lab = document.createElement('span');
-      lab.textContent = `${GOODS[id].name}  ${pr.good(id)}`;
-      cell.appendChild(lab);
-      row.appendChild(cell);
+      const c = goodChip(id, { have: pr.good(id) });
+      stock.appendChild(c);
     }
-    body.appendChild(row);
+    root.appendChild(stock);
+
+    const list = el('div', 'cf-smelts');
     for (const rec of Object.values(SMELTS)) {
       const lock = pr.smeltLocked(rec.id);
       const can = pr.smeltCan(rec.id);
-      const acts = document.createElement('div');
-      acts.className = 'smith-acts';
-      const one = document.createElement('button');
-      one.type = 'button';
-      one.className = 'cat-btn' + (can >= 1 ? ' go' : '');
-      one.textContent = `Smelt 1 ${rec.name.toLowerCase()}`;
-      one.disabled = can < 1;
-      one.onclick = () => queueSmelt(rec, false, acts, [...body.querySelectorAll('.smith-acts button')]);
-      const all = document.createElement('button');
-      all.type = 'button';
-      all.className = 'cat-btn' + (can >= 1 ? ' go' : '');
-      all.textContent = can > 1 ? `Smelt all (${can})` : 'Smelt all';
-      all.disabled = can < 1;
-      all.onclick = () => queueSmelt(rec, true, acts, [...body.querySelectorAll('.smith-acts button')]);
+      const locked = lock === `smith:${rec.level}`;
+      const row = el('div', `cf-smelt-row${locked ? ' locked' : ''}${can ? ' ready' : ''}`);
+      const flow = el('div', 'cf-flow');
+      rec.ins.forEach(([id, need], i) => {
+        if (i) flow.appendChild(el('div', 'cf-plus', '+'));
+        flow.appendChild(goodChip(id, { need, have: pr.good(id) }));
+      });
+      flow.appendChild(el('div', 'cf-arrow', '&rarr;'));
+      flow.appendChild(goodChip(rec.out, { label: rec.name, have: pr.good(rec.out) }));
+      row.appendChild(flow);
+      const side = el('div', 'cf-side');
+      const tags = el('div', 'cf-tags');
+      tags.appendChild(reqPill(`Smithing ${rec.level}`, !locked));
+      tags.appendChild(el('span', 'cf-pill', `${rec.xp} XP`));
+      side.appendChild(tags);
+      const acts = el('div', 'cf-acts');
+      const one = button(locked ? `Need Smithing ${rec.level}` : 'Smelt 1', { go: can >= 1, disabled: can < 1 });
+      one.onclick = () => queueSmelt(rec, false, acts, [...body.querySelectorAll('.cf-acts button')]);
+      const all = button(can > 1 ? `Smelt all (${can})` : 'Smelt all', { go: can > 1, disabled: can < 2 });
+      all.onclick = () => queueSmelt(rec, true, acts, [...body.querySelectorAll('.cf-acts button')]);
       acts.append(one, all);
-      body.appendChild(acts);
-      if (lock === `smith:${rec.level}`) {
-        const note = document.createElement('p');
-        note.className = 'cat-muted';
-        note.textContent = `Need Smithing ${rec.level}. ${rec.hint}`;
-        body.appendChild(note);
-      } else if (!can) {
-        const note = document.createElement('p');
-        note.className = 'cat-muted';
-        note.textContent = rec.hint;
-        body.appendChild(note);
-      }
+      side.appendChild(acts);
+      if (!locked && !can) side.appendChild(el('p', 'cf-note', esc(rec.hint)));
+      row.appendChild(side);
+      list.appendChild(row);
     }
-    flushThumbs(200);
+    root.appendChild(list);
+    body.appendChild(root);
+    flushThumbs(240);
   };
   paint();
   return () => {
