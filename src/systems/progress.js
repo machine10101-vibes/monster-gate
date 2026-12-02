@@ -6,6 +6,7 @@ import { PORTAL_IDS } from '../data/portals.js';
 import { readJson, savesFrozen } from './saveio.js';
 import { huntSavePayload, stripDebugGrantedInPlace } from '../debug/transient.js';
 import { TRAINABLE, hunterLevel, normalizeFocus } from '../data/combatStats.js';
+import { unmetReqs } from '../data/gearReq.js';
 import {
   BAG_SLOTS,
   bagSlotsFrom,
@@ -334,10 +335,9 @@ export class Progress {
     return g.type === 'armor' ? this.data.armor[g.slot] === id : this.data.weapon === id;
   }
 
+  /** True when the hunter meets every level requirement on the gear (Attack, Strength, Defense, Agility, Spirit). */
   meetsReq(gear) {
-    const need = gear?.reqLevel | 0;
-    if (!need) return true;
-    return this.level('strength') >= need;
+    return unmetReqs(gear, (stat) => this.level(stat)).length === 0;
   }
 
   toggleWear(id) {
@@ -378,7 +378,8 @@ export class Progress {
     for (const s of ARMOR_SLOTS) {
       if (s === 'quiver') continue;
       const g = gearById(this.data.armor[s]);
-      if (g) look[s] = g.set;
+      // A necklace is its own piece, not part of a set: the look names the piece.
+      if (g) look[s] = s === 'neck' ? g.id : g.set;
     }
     return look;
   }

@@ -8,11 +8,15 @@
  * the one that is selected. Wide screens show both side by side; phones show one at a time with a Back button.
  * Drops are grouped under the monster that drops them. A save bar stays at the bottom.
  *
+ * Every piece of gear can ask for a level in Attack, Strength, Defense, Agility and Spirit. The guild master can
+ * also make the current numbers the new defaults: they are kept in the document's `defaults` layer, a reset goes
+ * back to them, and "Restore original" goes back to the built-in numbers.
+ *
  * This screen owns its own DOM (it is never redrawn behind the master's back), so an edit in progress survives
  * the ledger's live refresh.
  */
 import { loadStats, saveStats } from './api.js';
-import { GEAR_FIELDS, MONSTER_FIELDS, describeStatChanges, sanitizeStatOverrides, countStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
+import { GEAR_FIELDS, GEAR_REQ_FIELDS, MONSTER_FIELDS, describeStatChanges, sanitizeStatOverrides, countStatOverrides, countStatDefaults } from '../../supabase/functions/_shared/statBounds.js';
 import { esc } from './view.js';
 
 const PAGE = 60;
@@ -49,7 +53,7 @@ function loadCatalog() {
         const base = {};
         if (g.type === 'weapon' && g.item) for (const f of ['dmg', 'reach', 'arc', 'dur', 'hit', 'stam', 'knock']) if (typeof g.item[f] === 'number') base[f] = g.item[f];
         if (g.type === 'armor' && typeof g.def === 'number') base.def = g.def;
-        base.reqLevel = g.reqLevel || 0;
+        for (const { field } of GEAR_REQ_FIELDS) base[field] = Number(g[field]) || 0;
         return { id: g.id, name: g.name, type: g.type === 'weapon' ? 'weapon' : 'armor', sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base };
       });
       const names = new Map(cat.MONSTERS.map((m) => [m.id, m.name]));
@@ -101,6 +105,37 @@ export async function mountBalance(stage, session) {
 
   const dirty = () => describeStatChanges(saved, sanitizeStatOverrides(draft)).length;
   const rowDraft = (sec, id) => draft[sec]?.[id] || {};
+  const rowDefault = (sec, id) => draft.defaults?.[sec]?.[id] || {};
+  const sectionsOf = () => (ui.section === 'drops' ? ['drops', 'gearDrops'] : [ui.section]);
+  const defaultsOf = (card) => sectionsOf().reduce((n, sec) => n + Object.keys(rowDefault(sec, card.id)).length, 0);
+
+  /** The built-in number for one value of a card (drops: the drop chance). */
+  function builtIn(sec, card, f) {
+    if (sec === 'drops' || sec === 'gearDrops') return card.rows.find((r) => r.section === sec && r.item === f)?.base;
+    return card.base[f];
+  }
+
+  /** Make a card's current numbers its new defaults: the overrides move into the defaults layer. */
+  function makeDefault(card) {
+    draft.defaults = draft.defaults || {};
+    for (const sec of sectionsOf()) {
+      const over = draft[sec]?.[card.id];
+      if (!over) continue;
+      const layer = (draft.defaults[sec] = draft.defaults[sec] || {});
+      const next = { ...(layer[card.id] || {}), ...over };
+      // A default equal to the built-in number is no default at all.
+      for (const [f, v] of Object.entries(next)) if (v === builtIn(sec, card, f)) delete next[f];
+      if (Object.keys(next).length) layer[card.id] = next;
+      else delete layer[card.id];
+      delete draft[sec][card.id];
+    }
+  }
+  function restoreOriginal(card) {
+    for (const sec of sectionsOf()) {
+      if (draft.defaults?.[sec]) delete draft.defaults[sec][card.id];
+      if (draft[sec]) delete draft[sec][card.id];
+    }
+  }
 
   /** How many numbers of this card are edited right now. */
   function editsOf(card) {
@@ -113,7 +148,7 @@ export async function mountBalance(stage, session) {
     return cat[ui.section].filter((c) => {
       if (ui.section === 'gear' && ui.type !== 'all' && c.type !== ui.type) return false;
       if (q && !`${c.name} ${c.id} ${c.sub || ''}`.toLowerCase().includes(q)) return false;
-      if (ui.changedOnly && !editsOf(c)) return false;
+      if (ui.changedOnly && !editsOf(c) && !defaultsOf(c)) return false;
       return true;
     });
   }
@@ -159,6 +194,7 @@ export async function mountBalance(stage, session) {
         ${thumbHtml(c.thumb, c.name, 96)}
         <span class="bal-card-text"><b>${esc(c.name)}</b><small>${esc(c.sub || '')}</small></span>
         <span class="bal-badge" ${n ? '' : 'hidden'}>${n ? `${n} edited` : ''}</span>
+        ${defaultsOf(c) ? '<span class="bal-def" title="Has its own defaults">default set</span>' : ''}
       </button>`;
     }).join('');
     const more = list.length > ui.shown ? `<button type="button" class="act bal-more-btn" data-bal="more">Show more (${list.length - ui.shown} left)</button>` : '';
@@ -166,28 +202,38 @@ export async function mountBalance(stage, session) {
   }
 
   /* --------------------------------- editor --------------------------------- */
+  /** The default a value goes back to: the guild master's own default if there is one, else the built-in number. */
+  function defaultLine(def, base, unit = '') {
+    if (def != null && def !== base) return `default ${esc(fmt(def))}${unit} · original ${esc(fmt(base))}${unit}`;
+    return `default ${esc(fmt(base))}${unit}`;
+  }
+
   function fieldHtml(sec, id, f, spec, base) {
     if (base == null) return '';
     const v = rowDraft(sec, id)[f];
-    const changed = v != null && v !== base;
-    return `<div class="bal-field${changed ? ' changed' : ''}">
+    const def = rowDefault(sec, id)[f];
+    const dflt = def ?? base;
+    const changed = v != null && v !== dflt;
+    return `<div class="bal-field${changed ? ' changed' : ''}${def != null ? ' has-default' : ''}">
       <label for="bal-${esc(f)}">${esc(spec.label)}</label>
       <div class="bal-field-row">
-        <input id="bal-${esc(f)}" class="bal-in${changed ? ' changed' : ''}" type="number" inputmode="decimal" min="${spec.min}" max="${spec.max}" step="${spec.step || 1}" data-sec="${sec}" data-id="${esc(id)}" data-f="${esc(f)}" data-base="${base}" value="${v == null ? '' : esc(fmt(v))}" placeholder="${esc(fmt(base))}" />
-        <button type="button" class="bal-undo" data-bal="reset-field" data-sec="${sec}" data-id="${esc(id)}" data-f="${esc(f)}" title="Back to the built-in value" aria-label="Reset ${esc(spec.label)}">↺</button>
+        <input id="bal-${esc(f)}" class="bal-in${changed ? ' changed' : ''}" type="number" inputmode="decimal" min="${spec.min}" max="${spec.max}" step="${spec.step || 1}" data-sec="${sec}" data-id="${esc(id)}" data-f="${esc(f)}" data-base="${dflt}" value="${v == null ? '' : esc(fmt(v))}" placeholder="${esc(fmt(dflt))}" />
+        <button type="button" class="bal-undo" data-bal="reset-field" data-sec="${sec}" data-id="${esc(id)}" data-f="${esc(f)}" title="Back to the default" aria-label="Reset ${esc(spec.label)}">↺</button>
       </div>
-      <small class="bal-built">built-in ${esc(fmt(base))}</small>
+      <small class="bal-built">${defaultLine(def, base)}</small>
     </div>`;
   }
 
   function dropRowHtml(card, r) {
     const v = draft[r.section]?.[card.id]?.[r.item];
-    const changed = v != null && v !== r.base;
+    const def = rowDefault(r.section, card.id)[r.item];
+    const dflt = def ?? r.base;
+    const changed = v != null && v !== dflt;
     return `<div class="bal-drop${changed ? ' changed' : ''}">
       ${thumbHtml(r.thumb, r.name, 96)}
-      <span class="bal-drop-text"><b>${esc(r.name)}</b><small>${esc(r.kind)} · built-in ${esc(fmt(r.base * 100))}%</small></span>
+      <span class="bal-drop-text"><b>${esc(r.name)}</b><small>${esc(r.kind)} · ${defaultLine(def == null ? null : def * 100, r.base * 100, '%')}</small></span>
       <span class="bal-field-row">
-        <input class="bal-in${changed ? ' changed' : ''}" type="number" inputmode="decimal" min="0" max="100" step="0.1" data-sec="${r.section}" data-id="${esc(card.id)}" data-f="${esc(r.item)}" data-pct="1" data-base="${r.base}" value="${v == null ? '' : esc(fmt(v * 100))}" placeholder="${esc(fmt(r.base * 100))}" aria-label="${esc(r.name)} drop chance percent" />
+        <input class="bal-in${changed ? ' changed' : ''}" type="number" inputmode="decimal" min="0" max="100" step="0.1" data-sec="${r.section}" data-id="${esc(card.id)}" data-f="${esc(r.item)}" data-pct="1" data-base="${dflt}" value="${v == null ? '' : esc(fmt(v * 100))}" placeholder="${esc(fmt(dflt * 100))}" aria-label="${esc(r.name)} drop chance percent" />
         <span class="bal-unit">%</span>
         <button type="button" class="bal-undo" data-bal="reset-field" data-sec="${r.section}" data-id="${esc(card.id)}" data-f="${esc(r.item)}" title="Back to the built-in value" aria-label="Reset ${esc(r.name)}">↺</button>
       </span>
@@ -198,11 +244,16 @@ export async function mountBalance(stage, session) {
     const card = cat[ui.section].find((c) => c.id === ui.sel[ui.section]);
     if (!card) return '<p class="empty">Pick one from the list.</p>';
     const n = editsOf(card);
+    const d = defaultsOf(card);
     const head = `<div class="bal-hero">
         <button type="button" class="act quiet bal-back" data-bal="back">← Back</button>
         ${thumbHtml(card.thumb, card.name, 192, true)}
         <div class="bal-hero-text"><h3>${esc(card.name)}</h3><small>${esc(card.id)} · ${esc(card.sub || '')}</small>
-          <button type="button" class="act quiet" data-bal="reset-row" ${n ? '' : 'disabled'}>Reset ${NOUN[ui.section]} to built-in</button></div>
+          <div class="bal-hero-acts">
+            <button type="button" class="act" data-bal="make-default" ${n ? '' : 'disabled'} title="Keep these numbers as this ${NOUN[ui.section]}'s defaults">Make these the new default</button>
+            <button type="button" class="act quiet" data-bal="reset-row" ${n ? '' : 'disabled'}>Reset to default</button>
+            <button type="button" class="act quiet" data-bal="restore-row" ${d || n ? '' : 'disabled'}>Restore original</button>
+          </div></div>
       </div>`;
     if (ui.section === 'drops') {
       const parts = card.rows.filter((r) => r.section === 'drops');
@@ -211,8 +262,12 @@ export async function mountBalance(stage, session) {
       return `${head}${block('Parts', parts)}${block('Gear', gearRows)}`;
     }
     const fields = ui.section === 'monsters' ? MONSTER_FIELDS : GEAR_FIELDS;
-    const inputs = Object.entries(fields).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
-    return `${head}<div class="bal-fields">${inputs}</div>`;
+    const inputs = Object.entries(fields).filter(([, spec]) => !spec.req).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
+    if (ui.section !== 'gear') return `${head}<div class="bal-fields">${inputs}</div>`;
+    const reqs = Object.entries(fields).filter(([, spec]) => spec.req).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
+    return `${head}<div class="bal-fields">${inputs}</div>
+      <h4>Requirements <small>level needed in each stat to use it (0 = none)</small></h4>
+      <div class="bal-fields bal-reqs">${reqs}</div>`;
   }
 
   function logHtml() {
@@ -249,8 +304,12 @@ export async function mountBalance(stage, session) {
       </div>
       <div class="bal-save mg-frame" id="bal-save">${saveBarHtml()}</div>
       <details class="bal-extra mg-frame"><summary>More: audit log and reset</summary>
-        <p class="empty">Change a number to override the built-in value; clear the box (or tap ↺) to go back to the built-in value. Saved changes reach World 1 within a minute and the game within ten. ${countStatOverrides(sanitizeStatOverrides(saved))} values are overridden right now (version ${version}).</p>
-        <button type="button" class="act warn" data-bal="reset-all" ${countStatOverrides(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Reset everything to built-in</button>
+        <p class="empty">Change a number to override its default; clear the box (or tap ↺) to go back to the default. "Make these the new default" keeps the current numbers as the defaults, so a reset comes back to them; "Restore original" goes back to the game's built-in numbers. Saved changes reach World 1 within a minute and the game within ten. Right now: ${countStatOverrides(sanitizeStatOverrides(saved))} overrides and ${countStatDefaults(sanitizeStatOverrides(saved))} custom defaults (version ${version}).</p>
+        <div class="bal-extra-acts">
+          <button type="button" class="act" data-bal="make-default-all" ${countStatOverrides(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Make all current numbers the new defaults</button>
+          <button type="button" class="act quiet" data-bal="reset-all" ${countStatOverrides(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Reset every override to its default</button>
+          <button type="button" class="act warn" data-bal="restore-all" ${countStatOverrides(sanitizeStatOverrides(draft)) + countStatDefaults(sanitizeStatOverrides(draft)) ? '' : 'disabled'}>Restore every original built-in number</button>
+        </div>
         <div class="recents">${logHtml()}</div>
       </details>`;
     hydrate(root);
@@ -326,7 +385,8 @@ export async function mountBalance(stage, session) {
       badge.hidden = !n;
       badge.textContent = n ? `${n} edited` : '';
     }
-    root.querySelector('[data-bal="reset-row"]')?.toggleAttribute('disabled', !(card && editsOf(card)));
+    for (const key of ['reset-row', 'make-default']) root.querySelector(`[data-bal="${key}"]`)?.toggleAttribute('disabled', !(card && editsOf(card)));
+    root.querySelector('[data-bal="restore-row"]')?.toggleAttribute('disabled', !(card && (editsOf(card) || defaultsOf(card))));
   });
 
   root.addEventListener('click', async (event) => {
@@ -361,17 +421,40 @@ export async function mountBalance(stage, session) {
       drawSave();
     } else if (act === 'reset-row') {
       const id = ui.sel[ui.section];
-      for (const sec of ui.section === 'drops' ? ['drops', 'gearDrops'] : [ui.section]) if (draft[sec]) delete draft[sec][id];
+      for (const sec of sectionsOf()) if (draft[sec]) delete draft[sec][id];
       drawList();
       drawDetail();
       drawSave();
+    } else if (act === 'make-default' || act === 'restore-row') {
+      const card = cat[ui.section].find((c) => c.id === ui.sel[ui.section]);
+      if (!card) return;
+      if (act === 'make-default') makeDefault(card);
+      else restoreOriginal(card);
+      ui.message = act === 'make-default' ? 'Kept as the new default. Save to make it live.' : 'Back to the original numbers. Save to make it live.';
+      drawList();
+      drawDetail();
+      drawSave();
+    } else if (act === 'make-default-all') {
+      if (!confirm('Make every changed number the new default? A reset will then come back to these numbers. Save to make it live.')) return;
+      const keep = ui.section;
+      for (const sec of ['monsters', 'gear', 'drops']) {
+        ui.section = sec;
+        for (const card of cat[sec]) makeDefault(card);
+      }
+      ui.section = keep;
+      ui.message = 'All current numbers kept as the new defaults. Save to make it live.';
+      draw();
+    } else if (act === 'restore-all') {
+      if (!confirm('Put every monster, gear and drop number back to the game\'s original built-in value, and forget the custom defaults? Save to make it live.')) return;
+      draft = { monsters: {}, gear: {}, drops: {}, gearDrops: {}, defaults: { monsters: {}, gear: {}, drops: {}, gearDrops: {} } };
+      draw();
     } else if (act === 'discard') {
       draft = clone(saved);
       ui.message = '';
       draw();
     } else if (act === 'reset-all') {
-      if (!confirm('Put every monster, gear and drop number back to the built-in value? Save to make it live.')) return;
-      draft = { monsters: {}, gear: {}, drops: {}, gearDrops: {} };
+      if (!confirm('Clear every override, so each number goes back to its default? Save to make it live.')) return;
+      draft = { monsters: {}, gear: {}, drops: {}, gearDrops: {}, defaults: draft.defaults || {} };
       draw();
     } else if (act === 'save') {
       const next = sanitizeStatOverrides(draft);

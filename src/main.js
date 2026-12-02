@@ -85,6 +85,7 @@ import { GOODS } from './data/gathering.js';
 import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { BUDGE_NEST } from './data/budgeNest.js';
+import { reqText, unmetReqs } from './data/gearReq.js';
 import { ZONE, GATE, GUILD, MINE } from './world/terrain.js';
 import { updateCaveTravel, tendCaveDragon, restoreOverworld, enterCave } from './world/cave.js';
 import { updateCeilingSpikes } from './world/volcanoSpikes.js';
@@ -2514,7 +2515,8 @@ class Game {
       return false;
     }
     if (!this.progress.worn(id) && !this.progress.meetsReq(g)) {
-      this.hud.toast(`Need Strength ${g.reqLevel} to wield ${g.name}`, 2200);
+      const need = unmetReqs(g, (stat) => this.progress.level(stat));
+      this.hud.toast(`Need ${reqText(g, need)} to ${g.type === 'weapon' ? 'wield' : 'wear'} ${g.name}`, 2400);
       return false;
     }
     const was = this.progress.worn(id);

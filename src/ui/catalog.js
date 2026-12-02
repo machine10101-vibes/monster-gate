@@ -2,13 +2,21 @@ import * as THREE from 'three';
 import { GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { buildHeld, buildHumanoid, meshFrom } from '../entities/humanoid.js';
-import { TALL_KINDS, buildBookModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
+import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
 import { toonMaterial } from '../engine/materials.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
 import { goodsVoxels } from '../world/gatherModels.js';
 import { GOODS, HEADS_PER_BAR, SHAFT_IDS, isFishGood } from '../data/gathering.js';
 import { METALS, setBlurb } from '../data/metals.js';
 import { startSmithingQueue, smithingDurationMs } from './smithingQueue.js';
+import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
+
+/** Where a found (unforgeable) piece comes from, with the real drop chance. */
+function dropLine(g, m) {
+  const d = (GEAR_DROPS[g.monster] || []).find((x) => x.id === g.id);
+  const pct = d ? `${Math.round(d.chance * 1000) / 10}%` : 'rarely';
+  return `Only ${m.name} drops this, ${pct} of kills. It cannot be forged.`;
+}
 
 /* ------------------------------------------------------------------ */
 /* Offscreen 3D stage: renders the same in-game models to 2D canvases   */
@@ -20,7 +28,7 @@ function removePart(node) {
   node?.parent?.remove(node);
 }
 
-function buildSubject(spec, silhouette) {
+export function buildSubject(spec, silhouette) {
   const tilt = new THREE.Group();
   let yaw = 0.6;
   let pitch = 0.26;
@@ -63,6 +71,12 @@ function buildSubject(spec, silhouette) {
       pitch = 0.12;
     }
     if (g.wtype !== 'crossbow') tilt.add(held);
+  } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'neck') {
+    // A necklace laid out flat, the pendant facing the viewer.
+    const nm = buildNecklaceModel(spec.id, false);
+    if (nm) tilt.add(meshFrom(nm.M, nm.ox, nm.oy, nm.oz, toonMaterial({ vertexColors: true }), nm.size));
+    yaw = 0.28;
+    pitch = 0.08;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'quiver') {
     const [gm, size, ox, oy, oz] = goodsVoxels('quiver');
     tilt.add(meshFrom(gm, ox, oy, oz, toonMaterial({ vertexColors: true }), size));
@@ -805,14 +819,14 @@ export class Catalog {
         : `<div><small>Slot</small><b>${SLOT_LABEL[g.slot]}</b></div><div><small>Defense</small><b>+${g.def}</b></div>${g.bonus ? `<div><small>Bonus</small><b>${bonusText(g.bonus)}</b></div>` : ''}`;
     const kindTag = g.type === 'weapon' ? WEAPON_LABEL[g.wtype] : `${set ? TIER_LABEL[set.tier] + ' ' : ''}${SLOT_LABEL[g.slot]}`;
     const reqTag = [
-      g.reqLevel ? `<span>Strength ${g.reqLevel}</span>` : '',
+      ...gearReqs(g).map((r) => `<span>${r.label} ${r.level}</span>`),
       g.reqSmith ? `<span>Smithing ${g.reqSmith}</span>` : '',
     ].join('');
     info.innerHTML = `<h3>${esc(g.name)}</h3>
       <div class="cat-tags"><span>${kindTag}</span><span>From ${esc(m.name)}</span>${reqTag}</div>
       <p>${esc(g.desc)}</p>
       <div class="cat-stats">${stats}</div>`;
-    if (g.found) info.appendChild(el('p', 'cat-muted', g.starter ? 'Issued by the Hunter Guild to new hunters of this class. It is not forged at the smithy.' : g.monster === 'orcscout' ? 'Orc Scouts drop this. It is not forged at the smithy.' : `${m.name}s drop this whole, and only rarely (1 to 2%). It cannot be forged.`));
+    if (g.found) info.appendChild(el('p', 'cat-muted', g.starter ? 'Issued by the Hunter Guild to new hunters of this class. It is not forged at the smithy.' : g.monster === 'orcscout' ? 'Orc Scouts drop this. It is not forged at the smithy.' : `${dropLine(g, m)}`));
     else {
       info.appendChild(el('h4', null, 'Parts needed'));
       info.appendChild(this.recipeChips(g));
@@ -858,8 +872,9 @@ export class Catalog {
       if (!this.forge) actions.appendChild(el('p', 'cat-muted', 'Weapons and armor are forged at the forge beside Greyrock Pit, just outside Oakhollow.'));
     } else {
       const worn = pr.worn(g.id);
-      const locked = !worn && g.reqLevel && !pr.meetsReq(g);
-      const b = el('button', 'cat-btn go', worn ? 'Unequip' : locked ? `Need Strength ${g.reqLevel}` : g.type === 'weapon' ? 'Equip' : 'Wear');
+      const missing = worn ? [] : unmetReqs(g, (stat) => pr.level(stat));
+      const locked = missing.length > 0;
+      const b = el('button', 'cat-btn go', worn ? 'Unequip' : locked ? `Need ${reqText(g, missing)}` : g.type === 'weapon' ? 'Equip' : 'Wear');
       b.type = 'button';
       b.disabled = !!locked;
       b.onclick = () => {

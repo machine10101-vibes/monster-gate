@@ -111,9 +111,12 @@ export function rosterAppearance(roster, name) {
   const char = roster?.chars?.find(c => String(c.name).toLowerCase() === String(name).toLowerCase());
   if (!char?.hunt) return null;
   const armor = {};
-  for (const slot of ['helm','chest','arms','legs','boots','shield','book']) {
+  for (const slot of ['helm','chest','arms','legs','boots','shield','book','neck']) {
     const gear = gearById(char.hunt.armor?.[slot]);
-    if (gear?.type === 'armor' && gear.slot === slot && gear.set) armor[slot] = gear.set;
+    if (gear?.type !== 'armor' || gear.slot !== slot) continue;
+    // A necklace shows as itself; other pieces show their set's look.
+    if (slot === 'neck') armor[slot] = gear.id;
+    else if (gear.set) armor[slot] = gear.set;
   }
   const weapon = gearById(char.hunt.weapon);
   return { look: cleanLook(char.look), armor, held: weapon?.type === 'weapon' ? weapon.held : 'blade' };

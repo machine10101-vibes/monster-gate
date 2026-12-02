@@ -1,6 +1,7 @@
 import { DROPS, GEAR, GEAR_DROPS, MONSTERS } from './catalog.js';
 import { refreshMonsterLevels } from './combatStats.js';
-import { sanitizeStatOverrides, countStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
+import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, GEAR_REQ_FIELDS } from '../../supabase/functions/_shared/statBounds.js';
+import { reqText } from './gearReq.js';
 
 /**
  * The guild master's balance overrides, applied over the built-in numbers. The game, the World 1 server and
@@ -44,8 +45,9 @@ function syncGearStats(g) {
     if (g.item.kind !== 'ranged') set('Reach', Number(g.item.reach).toFixed(1));
   }
   if (g.type === 'armor') set('Defense', g.def);
-  if (g.reqLevel > 0) {
-    if (!set('Requires', `Strength ${g.reqLevel}`)) next.push(['Requires', `Strength ${g.reqLevel}`]);
+  const needs = reqText(g);
+  if (needs) {
+    if (!set('Requires', needs)) next.push(['Requires', needs]);
   } else {
     const i = next.findIndex((r) => r[0] === 'Requires');
     if (i >= 0) next.splice(i, 1);
@@ -59,7 +61,8 @@ function syncGearStats(g) {
 /** Apply a document (sanitized again here, so a hand-edited row cannot break anything). Returns how many values changed. */
 export function applyStatOverrides(raw, { defs = null, stats = null, version: v = 0 } = {}) {
   revertAll();
-  const doc = sanitizeStatOverrides(raw);
+  // The guild master's own defaults first, then the overrides on top of them.
+  const doc = effectiveStatLayer(raw);
   const monsterRows = new Map(MONSTERS.map((m) => [m.id, m]));
   for (const [id, row] of Object.entries(doc.monsters)) {
     for (const field of ['hp', 'dmg', 'speed', 'aggro']) {
@@ -86,8 +89,11 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
       if (row[field] != null && g.item && field in g.item) setProp(g.item, field, row[field]);
     }
     if (row.def != null && g.type === 'armor') setProp(g, 'def', row.def);
-    if (row.reqLevel != null) setProp(g, 'reqLevel', row.reqLevel);
-    if (g.item && row.reqLevel != null) setProp(g.item, 'reqLevel', row.reqLevel);
+    for (const { field } of GEAR_REQ_FIELDS) {
+      if (row[field] == null) continue;
+      setProp(g, field, row[field]);
+      if (g.item) setProp(g.item, field, row[field]);
+    }
     syncGearStats(g);
   }
   for (const [type, row] of Object.entries(doc.drops)) {
@@ -104,7 +110,7 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
   }
   refreshMonsterLevels();
   version = Number(v) || 0;
-  appliedCount = countStatOverrides(doc);
+  appliedCount = countStatOverrides(sanitizeStatOverrides(raw));
   return appliedCount;
 }
 

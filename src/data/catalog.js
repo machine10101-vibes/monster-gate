@@ -302,8 +302,8 @@ export const MONSTERS = [
 
 /** Core slots make up a set; shield and book are extras worn alongside any set. */
 export const CORE_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots'];
-export const ARMOR_SLOTS = [...CORE_SLOTS, 'shield', 'book', 'quiver'];
-export const SLOT_LABEL = { helm: 'Helm', chest: 'Chest', arms: 'Gloves', legs: 'Legs', boots: 'Boots', shield: 'Shield', book: 'Spell Book', quiver: 'Quiver', ammo: 'Arrows' };
+export const ARMOR_SLOTS = [...CORE_SLOTS, 'shield', 'book', 'quiver', 'neck'];
+export const SLOT_LABEL = { helm: 'Helm', chest: 'Chest', arms: 'Gloves', legs: 'Legs', boots: 'Boots', shield: 'Shield', book: 'Spell Book', quiver: 'Quiver', neck: 'Necklace', ammo: 'Arrows' };
 export const WEAPON_ORDER = ['onesword', 'twosword', 'dual', 'hammer', 'twohammer', 'twoaxe', 'spear', 'staff', 'wand', 'shortbow', 'longbow', 'crossbow', 'scythe'];
 export const WEAPON_LABEL = {
   onesword: 'One-Hand Sword', twosword: 'Two-Hand Sword', dual: 'Dual Swords', hammer: 'One-Handed Hammer', twohammer: 'Two-Handed Hammer', twoaxe: 'Two-Handed Axe', spear: 'Spear', staff: 'War Staff', wand: 'Wand',
@@ -738,8 +738,23 @@ GEAR.push(
     item: { id: 'yetikingaxe', icon: 'yetikingaxe', name: 'Frostking\'s Greataxe', kind: 'melee', style: 'twohand', dmg: 88, reach: 3.2, arc: 2.6, dur: 0.66, hit: 0.3, stam: 15, knock: 12, held: 'yetikingaxe', desc: 'Two-handed. The Yeti King\'s own axe, cold enough to burn.' },
     stats: [['Damage', 88], ['Reach', '3.2'], ['Style', 'Two-Handed'], ['Requires', 'Strength 50']],
   },
+  {
+    // Volcanum's rare drop. It cannot be forged; only he drops it.
+    id: 'volcanumwing', type: 'weapon', wtype: 'twoaxe', name: 'Volcanum Wing', monster: 'volcanum', held: 'volcanumwing', found: true, reqLevel: 55, reqAttack: 50,
+    desc: 'A greataxe whose two blades are Volcanum\'s own wings: obsidian bones with ember knuckles and white claws, purple membrane veined with lava that goes molten at the cutting edge. A dragon skull with burning eyes holds them to a haft split by a spiral of fire.',
+    recipe: {},
+    item: { id: 'volcanumwing', icon: 'volcanumwing', name: 'Volcanum Wing', kind: 'melee', style: 'twohand', dmg: 96, reach: 3.3, arc: 2.7, dur: 0.68, hit: 0.3, stam: 16, knock: 13, held: 'volcanumwing', desc: 'Two-handed. Both wings bite: the edges are still molten.' },
+    stats: [['Damage', 96], ['Reach', '3.3'], ['Style', 'Two-Handed'], ['Requires', 'Attack 50, Strength 55']],
+  },
   { id: 'demonshield', type: 'armor', slot: 'shield', name: 'Hellforged Bulwark', monster: DEMON_K, set: 'demonset', def: 4, desc: 'A tall kite shield of black plate with a spiked rim and a glowing red demon face.', recipe: {}, found: true },
 );
+GEAR.push({
+  // Volcanum's other rare drop, a necklace. It cannot be forged; only he drops it.
+  id: 'volcanumheart', type: 'armor', slot: 'neck', name: 'Heart of Volcanum', monster: 'volcanum', found: true, recipe: {},
+  def: 3, reqDefense: 45, reqSpirit: 30,
+  bonus: { hp: 6, mana: 40, spell: 0.1, crit: 0.05 },
+  desc: 'A heart of living fire inside a cracked obsidian shell, gripped by four talons beneath a horned skull and two small wings, on a chain of obsidian links and ember beads. It is still warm, and it beats.',
+});
 foundSet(DEMON_K, 'demonset', [
   ['helm', 'demonhelm', 'Hellforged Crown', 3, 'A black helm crowned with spikes. Two red eyes burn behind the visor.'],
   ['chest', 'demonchest', 'Hellforged Cuirass', 5, 'Layered shards of black plate, cracked and glowing red, with a row of spikes across the back.'],

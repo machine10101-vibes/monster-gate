@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { sanitizeStatOverrides, describeStatChanges, countStatOverrides, MONSTER_FIELDS, GEAR_FIELDS } from '../supabase/functions/_shared/statBounds.js';
+import { sanitizeStatOverrides, describeStatChanges, countStatOverrides, countStatDefaults, effectiveStatLayer, MONSTER_FIELDS, GEAR_FIELDS, GEAR_REQ_FIELDS } from '../supabase/functions/_shared/statBounds.js';
+import { gearReqs, reqText, unmetReqs } from '../src/data/gearReq.js';
+import { Progress } from '../src/systems/progress.js';
+import { xpForLevel } from '../src/data/gathering.js';
 import { applyStatOverrides, clearStatOverrides, appliedStatCount } from '../src/data/statOverrides.js';
 import { DROPS, GEAR, GEAR_DROPS, MONSTERS, gearById } from '../src/data/catalog.js';
 import { monsterLevel } from '../src/data/combatStats.js';
@@ -25,8 +28,9 @@ test('a save keeps only known fields, inside their limits, with sane ids', () =>
   assert.deepEqual(doc.drops.slime, { slimegel: 1, other: 0.1235 });
   assert.deepEqual(doc.gearDrops.demonknight, { demonsword: 0 });
   assert.equal(doc.extra, undefined);
-  assert.deepEqual(sanitizeStatOverrides(null), { monsters: {}, gear: {}, drops: {}, gearDrops: {} });
-  assert.deepEqual(sanitizeStatOverrides('junk'), { monsters: {}, gear: {}, drops: {}, gearDrops: {} });
+  const empty = { monsters: {}, gear: {}, drops: {}, gearDrops: {} };
+  assert.deepEqual(sanitizeStatOverrides(null), { ...empty, defaults: empty });
+  assert.deepEqual(sanitizeStatOverrides('junk'), { ...empty, defaults: empty });
   assert.equal(countStatOverrides(doc), 6 + 3 + 2 + 1);
 });
 
@@ -111,4 +115,56 @@ test('the game loads the balance in the browser and the ledger edits it', () => 
   assert.match(sql, /grant select on public\.stat_overrides to anon, authenticated;/);
   assert.doesNotMatch(sql, /grant (all|insert|update|delete)[^;]*stat_overrides to (anon|authenticated)/, 'players can read, never write');
   assert.match(sql, /revoke all on public\.stat_override_log from anon, authenticated;/);
+});
+
+test('every piece of gear can ask for Attack, Strength, Defense, Agility and Spirit, and equipping checks them all', () => {
+  assert.deepEqual(GEAR_REQ_FIELDS.map((r) => r.stat), ['attack', 'strength', 'defense', 'agility', 'spirit']);
+  for (const r of GEAR_REQ_FIELDS) assert.ok(GEAR_FIELDS[r.field], r.field);
+  const doc = sanitizeStatOverrides({ gear: { ironsword: { reqAttack: 20, reqLevel: 10, reqDefense: 5.4, reqAgility: -3, reqSpirit: 2000 } } });
+  assert.deepEqual(doc.gear.ironsword, { reqAttack: 20, reqLevel: 10, reqDefense: 5, reqAgility: 0, reqSpirit: 999 });
+  try {
+    applyStatOverrides({ gear: { ironsword: { reqAttack: 20, reqLevel: 10, reqSpirit: 5 } } });
+    const g = gearById('ironsword');
+    assert.deepEqual(gearReqs(g).map((r) => `${r.stat}:${r.level}`), ['attack:20', 'strength:10', 'spirit:5']);
+    assert.equal(reqText(g), 'Attack 20, Strength 10, Spirit 5');
+    assert.ok(g.stats.some(([k, v]) => k === 'Requires' && v === 'Attack 20, Strength 10, Spirit 5'), 'the catalog line shows them');
+    const p = new Progress();
+    p.loadRaw({ xp: { attack: xpForLevel(20), strength: xpForLevel(10), spirit: xpForLevel(4) } });
+    assert.deepEqual(unmetReqs(g, (s) => p.level(s)).map((r) => r.stat), ['spirit']);
+    assert.equal(p.meetsReq(g), false, 'one stat short is still locked');
+    p.loadRaw({ xp: { attack: xpForLevel(20), strength: xpForLevel(10), spirit: xpForLevel(5) } });
+    assert.equal(p.meetsReq(g), true);
+  } finally {
+    clearStatOverrides();
+  }
+  for (const [file, re] of [
+    ['../src/main.js', /unmetReqs\(g, \(stat\) => this\.progress\.level\(stat\)\)/],
+    ['../src/ui/gear.js', /unmetReqs\(gear, \(stat\) => pr\.level\(stat\)\)/],
+    ['../src/ui/catalog.js', /unmetReqs\(g, \(stat\) => pr\.level\(stat\)\)/],
+  ]) assert.match(src(file), re, file);
+});
+
+test('the guild master can make the current numbers the new defaults; overrides sit on top; originals come back', () => {
+  const doc = sanitizeStatOverrides({ defaults: { monsters: { slime: { hp: 50, dmg: 4 } }, gearDrops: { yetiking: { yetikingaxe: 0.02 } } }, monsters: { slime: { dmg: 9 } } });
+  assert.equal(countStatOverrides(doc), 1);
+  assert.equal(countStatDefaults(doc), 3);
+  assert.deepEqual(effectiveStatLayer(doc).monsters.slime, { hp: 50, dmg: 9 }, 'the override wins over the default');
+  assert.deepEqual(describeStatChanges(sanitizeStatOverrides({}), doc).sort(), [
+    'defaults.gearDrops.yetiking.yetikingaxe: default -> 0.02', 'defaults.monsters.slime.dmg: default -> 4', 'defaults.monsters.slime.hp: default -> 50', 'monsters.slime.dmg: default -> 9',
+  ]);
+  const defs = { slime: { hp: 18, dmg: 2, speed: 2.6, aggro: 9, gold: [1, 3] } };
+  try {
+    applyStatOverrides(doc, { defs });
+    assert.equal(defs.slime.hp, 50);
+    assert.equal(defs.slime.dmg, 9);
+    assert.equal(GEAR_DROPS.yetiking.find((d) => d.id === 'yetikingaxe').chance, 0.02);
+    // Clearing the override goes back to the new default, not the built-in number.
+    applyStatOverrides({ defaults: doc.defaults }, { defs });
+    assert.equal(defs.slime.dmg, 4);
+  } finally {
+    clearStatOverrides();
+  }
+  assert.equal(defs.slime.hp, 18, 'and restoring brings back the original');
+  const bal = src('../src/admin/balance.js');
+  for (const act of ['make-default', 'make-default-all', 'restore-row', 'restore-all', 'reset-row']) assert.ok(bal.includes(`data-bal="${act}"`), act);
 });
