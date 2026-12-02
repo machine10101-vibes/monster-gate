@@ -15,6 +15,7 @@ import { enrichWorld } from './enrich.js';
 import { buildCave } from './cave.js';
 import { buildVolcanoDen } from './volcanoDen.js';
 import { buildIceDen } from './iceDen.js';
+import { buildBudgeNest } from './budgeNest.js';
 import { buildRift } from './rift.js';
 import { buildColosseum, buildColosseumSignUpBoard } from './colosseum.js';
 import * as M from './models.js';
@@ -105,6 +106,7 @@ export class World {
     if (this.cave?.contains(x, z)) return this.cave.heightAt(x, z);
     if (this.volcano?.contains(x, z)) return this.volcano.heightAt(x, z);
     if (this.iceDen?.contains(x, z)) return this.iceDen.heightAt(x, z);
+    if (this.budgeNest?.contains(x, z)) return this.budgeNest.heightAt(x, z);
     if (this.forestBridge?.contains(x, z)) return this.forestBridge.deckY;
     const d = this.dock;
     if (d && x > d.x0 && x < d.x1 && z > d.z - d.hw && z < d.z + d.hw) return d.y;
@@ -142,7 +144,7 @@ export class World {
     return this.heightAt(x, z) < WATER_Y;
   }
   zoneAt(x, z) {
-    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
+    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
     const land = this.landAt(x, z);
     if (!land) return ZONE.MOUNTAIN;
     const lx = Math.floor(x) - land.x0;
@@ -160,6 +162,7 @@ export class World {
     if (this.cave?.contains(x, z)) return this.cave.walkable(x, z);
     if (this.volcano?.contains(x, z)) return this.volcano.walkable(x, z);
     if (this.iceDen?.contains(x, z)) return this.iceDen.walkable(x, z);
+    if (this.budgeNest?.contains(x, z)) return this.budgeNest.walkable(x, z);
     if (this.forestBridge?.contains(x, z)) return true;
     const h = this.heightAt(x, z);
     if (Math.hypot(x - CENTER.x, z - CENTER.z) < PLAY_RADIUS) return true;
@@ -469,6 +472,7 @@ export class World {
     this.cave = buildCave(this);
     this.volcano = buildVolcanoDen(this);
     this.iceDen = buildIceDen(this);
+    this.budgeNest = buildBudgeNest(this);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
     this.den = this.cave;
     this.rift = buildRift(this);
@@ -895,9 +899,9 @@ export class World {
       const [px, pz] = spath[i];
       this.torch(px + (i % 12 === 8 ? 2.1 : -2.1), pz, 0xffa040);
     }
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2 + 0.3;
-      this.torch(GATE.x + Math.cos(a) * 5.6, GATE.z + Math.sin(a) * 5.6 + 0.6, 0xc27bff, m.torchPurple);
+    // Purple torches flank the Monster Gate, clear of the way in (the opening faces the town, +z).
+    for (const [dx, dz] of [[-5.6, 2.4], [5.6, 2.4], [-5.2, -1.6], [5.2, -1.6], [-2.6, -4.6], [2.6, -4.6]]) {
+      this.torch(GATE.x + dx, GATE.z + dz, 0xc27bff, m.torchPurple);
     }
 
     this.putAt(m.barrel[0], 76.2, 70.2, 0.3, 1.25);
@@ -1022,61 +1026,21 @@ export class World {
     this.smithy = { x, y, z, group: g };
   }
 
+  /**
+   * Oakhollow's Monster Gate: a dark rune gate in the north wood, facing the town. Walk into it to climb to
+   * the Budge Nest (src/world/budgeNest.js), the first of the Monster Gates.
+   */
   buildGate() {
-    const parts = M.buildGate(3);
-    const y = this.heightAt(GATE.x, GATE.z);
-    this.place(parts, GATE.x, y, GATE.z, 0, 1);
-    this.box(GATE.x - 2.4, GATE.z, 0.95, 0.95);
-    this.box(GATE.x + 2.4, GATE.z, 0.95, 0.95);
-    this.box(GATE.x, GATE.z, 1.5, 0.3);
-    this.gateY = y;
+    this.gateY = this.heightAt(GATE.x, GATE.z);
+    this.gatePortal = placeRuneGate(this, { name: 'oakhollow-gate', x: GATE.x, z: GATE.z, yaw: 0 });
+    // Crystals growing out of the ground around it, behind and to the sides.
     for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + 0.4;
-      const cx = GATE.x + Math.cos(a) * 4.2;
-      const cz = GATE.z + Math.sin(a) * 3.4;
+      const a = -Math.PI / 2 + (i - 2) * 0.62;
+      const cx = GATE.x + Math.cos(a) * 6.4;
+      const cz = GATE.z + Math.sin(a) * 4.6;
       this.putAt(this.models.crystals[i % 3], cx, cz, a, 1.5);
       this.circle(cx, cz, 0.35);
     }
-
-    const shape = new THREE.Shape();
-    shape.moveTo(-1.5, 0.62);
-    shape.lineTo(1.5, 0.62);
-    shape.lineTo(1.5, 5.5);
-    shape.absarc(0, 5.5, 1.5, 0, Math.PI, false);
-    shape.lineTo(-1.5, 0.62);
-    const geo = new THREE.ShapeGeometry(shape, 16);
-    const mat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      uniforms: { uTime: { value: 0 } },
-      vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `
-        uniform float uTime; varying vec2 vP;
-        float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float vn(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.0-2.0*f);
-          return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
-        void main(){
-          vec2 c = vec2(vP.x, vP.y - 3.1);
-          float r = length(c);
-          float a = atan(c.y, c.x);
-          float sw = a + r * 2.2 - uTime * 0.9;
-          vec2 q = floor(vec2(cos(sw), sin(sw)) * r * 7.0) / 7.0;
-          float n = vn(q * 2.0 + uTime * 0.4) * 0.6 + vn(q * 5.0 - uTime * 0.7) * 0.4;
-          float edge = smoothstep(1.55, 0.7, r);
-          vec3 col = mix(vec3(0.25, 0.05, 0.55), vec3(0.85, 0.45, 1.0), n);
-          col += vec3(0.5, 0.9, 1.0) * step(0.82, n) * 0.6;
-          float core = smoothstep(0.6, 0.0, r) * 0.7;
-          gl_FragColor = vec4(col * (0.55 + n * 0.8) + core, 0.4 + edge * 0.5);
-        }`,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(GATE.x, y, GATE.z + 0.02);
-    mesh.renderOrder = 3;
-    this.gatePortal = mesh;
-    this.portalMat = mat;
-    this.group.add(mesh);
   }
 
   buildFarm() {
@@ -1446,7 +1410,7 @@ export class World {
     this.streamRadius = radius;
     const pull = (obj) => {
       if (!obj) return;
-      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.rift?.group) {
+      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.rift?.group) {
         for (const child of [...obj.children]) pull(child);
         return;
       }
@@ -1739,7 +1703,6 @@ export class World {
     this.waterMat.uniforms.uCloudAmt.value = cloudShadowUniforms.uCloudAmt.value;
     this.waterMat.uniforms.uCloudDark.value = cloudShadowUniforms.uCloudDark.value;
     this.waterMat.uniforms.uCloudForce.value = cloudShadowUniforms.uCloudForce.value;
-    this.portalMat.uniforms.uTime.value = t;
     this.haloMat.uniforms.uTime.value = t;
     if (this.lavaHaloMat) this.lavaHaloMat.uniforms.uTime.value = t;
     this.waygate?.tick(t);
@@ -1756,9 +1719,9 @@ export class World {
     }
   }
 
-  /** The dens, each its own small map: the Darksycle cave, the Volcano Den and the Frozen Throne. */
+  /** The dens, each its own small map: the Darksycle cave, the Volcano Den, the Frozen Throne and the Budge Nest. */
   get dens() {
-    return [this.cave, this.volcano, this.iceDen].filter(Boolean);
+    return [this.cave, this.volcano, this.iceDen, this.budgeNest].filter(Boolean);
   }
 
   /** The den whose map holds this position, if any. */

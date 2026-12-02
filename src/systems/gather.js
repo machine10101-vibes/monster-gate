@@ -156,7 +156,8 @@ export class Gathering {
     const pr = this.game.progress;
     if (t.kind === 'mine') {
       const r = ROCKS[t.node.type];
-      return `${r.name}<small>F · mine ${t.node.type}</small>`;
+      const ok = pr.level('mining') >= r.level;
+      return `${r.name}<small>${ok ? `F · mine ${t.node.type}` : `Needs Mining Lv ${r.level}`}</small>`;
     }
     if (t.kind === 'chop') {
       const tree = TREES[t.node.type];

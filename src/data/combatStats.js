@@ -3,7 +3,7 @@ import { MONSTERS } from './catalog.js';
 /**
  * Combat balance shared by the game and the World 1 server.
  *
- * The hunter's overall level comes from the five combat stats: one level for every ten stat levels
+ * The hunter's overall level comes from the five combat stats: one level for every five stat levels
  * gained across them. Attack sets how often weapon hits land; Defense cuts the damage taken.
  * Every monster has a level (the catalog's); it sets how hard it is to hit and how much armor it
  * wears, and monsters carry more health than their base stats.
@@ -13,10 +13,13 @@ export const COMBAT_STATS = ['strength', 'agility', 'stamina', 'attack', 'defens
 /** Monster health relative to the base stats in MONSTER_STATS / the server STATS. */
 export const MONSTER_HP_MULT = 1.5;
 
+/** Combat stat levels gained (across all of them) for each overall hunter level. */
+export const STAT_LEVELS_PER_HUNTER_LEVEL = 5;
+
 /** Overall hunter level from a function that gives each stat's level. */
 export function hunterLevel(levelOf) {
   const sum = COMBAT_STATS.reduce((n, id) => n + Math.max(1, Number(levelOf(id)) || 1), 0);
-  return 1 + Math.floor((sum - COMBAT_STATS.length) / 10);
+  return 1 + Math.floor((sum - COMBAT_STATS.length) / STAT_LEVELS_PER_HUNTER_LEVEL);
 }
 
 /** Chance a weapon hit lands: Attack against the monster's level. */

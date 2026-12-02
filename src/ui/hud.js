@@ -136,6 +136,12 @@ function landMapLabels(world) {
 }
 
 function caveMapLabels(cave) {
+  if (cave.kind === 'budge') {
+    return [
+      { name: 'Giant Budge Dragon', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Budge Nest', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
   if (cave.kind === 'ice') {
     return [
       { name: 'Yeti King', x: cave.nest.x, z: cave.nest.z - 3 },

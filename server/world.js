@@ -27,6 +27,8 @@ import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMa
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
 import { WorldMarket } from './market.js';
+import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE_STATES, giantSkillHits, pickGiantSkill } from '../src/data/giantBudge.js';
+import { BUDGE_NEST } from '../src/data/budgeNest.js';
 
 /** How often the server looks for new balance overrides. */
 const STAT_SYNC_MS = 60_000;
@@ -931,12 +933,17 @@ export class World {
     node.busy = true;
     try {
       const saved = await this.persist.loadCharacter(session.userId);
-      const level = levelForXp(Number(saved?.state?.xp?.[reward.skill]) || 0);
       const requirement = node.kind === 'mine' ? ROCKS[node.type]?.level
         : node.kind === 'chop' ? TREES[node.type]?.level : FISH[reward.id]?.level;
+      let level = levelForXp(Number(saved?.state?.xp?.[reward.skill]) || 0);
       if (level < (requirement || 1)) {
-        // The level here is the one in the saved account. A hunter's own screen can be ahead of it until their
-        // next save reaches the server, so say which level was seen and let the client sync and try again.
+        // The World 1 record only counts XP earned by gathering online. The hunter's real skill level lives in
+        // their account save (the roster), where solo play, combat and every client save put it: read that too.
+        level = Math.max(level, levelForXp(await this.rosterSkillXp(session, reward.skill)));
+      }
+      if (level < (requirement || 1)) {
+        // A hunter's own screen can be ahead of the account save until their next save reaches it, so say which
+        // level was seen and let the client save and try again.
         throw new ProtocolError('gather', `Requires ${reward.skill} level ${requirement} (your saved level is ${level}).`);
       }
       await this.persist.saveCharacter(session.userId, {
@@ -956,6 +963,22 @@ export class World {
       kind: 'xp', id: reward.skill, amount: reward.xp, source: 'gather', node_id: node.id,
     });
     send(session.ws, 'gather_result', { request_id: String(msg.request_id || ''), ok: true, node_id: node.id, reward_id: reward.id });
+  }
+
+  /** The selected character's XP in a skill, from the account save (the roster); 0 when it cannot be read. */
+  async rosterSkillXp(session, skill) {
+    const adapter = this.persist?.adapter;
+    if (!adapter?.loadRoster || !session.userId) return 0;
+    try {
+      const roster = await adapter.loadRoster(session.userId);
+      const name = String(session.name || '').toLowerCase();
+      const selected = roster?.chars?.find((char) => String(char?.name || '').toLowerCase() === name);
+      const xp = Number(selected?.hunt?.xp?.[skill]);
+      return Number.isFinite(xp) && xp > 0 ? xp : 0;
+    } catch (err) {
+      console.warn('roster skill xp', err?.message || err);
+      return 0;
+    }
   }
 
   persistPose(session, immediate = false) {
@@ -1061,9 +1084,14 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'giantbudgedragon') {
+        this.tickGiantBudge(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.state === 'windup' && t >= (monster.attackAt || 0)) {
@@ -1102,6 +1130,82 @@ export class World {
       if (target) monster.yaw = Math.atan2(dx, dz);
       if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
     }
+  }
+
+  /**
+   * The Giant Budge Dragon of the Budge Nest. It winds up one of its attacks (`sweepwind`, `gustwind`,
+   * `slamwind`), lands it (`sweep`, `gust`, `slam`) and hurts every hunter in the area, not just the one it
+   * faces. It keeps to its nest. Below half health it winds up faster and rests less between attacks.
+   */
+  tickGiantBudge(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    const state = monster.state || 'idle';
+    const winding = state.endsWith('wind') && GIANT_BUDGE_SKILLS[state.slice(0, -4)] ? state.slice(0, -4) : null;
+    if (winding) {
+      if (t < (monster.attackAt || 0)) return;
+      const skill = GIANT_BUDGE_SKILLS[winding];
+      monster.state = winding;
+      monster.recoverAt = t + skill.strike * 1000;
+      for (const p of this.players.values()) {
+        if (p.gone || p.hp <= 0) continue;
+        if (Math.abs((p.y ?? monster.y) - monster.y) > 4) continue;
+        if (!giantSkillHits(winding, monster.x, monster.z, monster.skillYaw ?? monster.yaw, p.x, p.z)) continue;
+        this.hurtByMonster(monster, p, skill.dmg, t);
+      }
+      return;
+    }
+    if (GIANT_BUDGE_SKILLS[state]) {
+      if (t < (monster.recoverAt || 0)) return;
+      const [a, b] = rage ? GIANT_BUDGE_COOLDOWN.enraged : GIANT_BUDGE_COOLDOWN.calm;
+      monster.state = 'recover';
+      monster.recoverAt = t + (a + Math.random() * (b - a)) * 1000;
+      return;
+    }
+    if (state === 'recover') {
+      if (t < (monster.recoverAt || 0)) return;
+      monster.state = target ? 'chase' : 'idle';
+      return;
+    }
+    const skill = target ? pickGiantSkill(distance, Math.random(), monster.lastSkill) : null;
+    if (skill) {
+      monster.state = `${skill}wind`;
+      monster.lastSkill = skill;
+      monster.skillYaw = Math.atan2(dx, dz);
+      monster.yaw = monster.skillYaw;
+      monster.attackAt = t + (GIANT_BUDGE_SKILLS[skill].wind / (rage ? GIANT_BUDGE_RAGE : 1)) * 1000;
+      return;
+    }
+    // It keeps to its nest: walks toward a hunter inside it, back to the middle otherwise.
+    const homeX = monster.homeX ?? monster.x;
+    const homeZ = monster.homeZ ?? monster.z;
+    const inNest = target && Math.hypot(target.x - BUDGE_NEST.ring.x, target.z - BUDGE_NEST.ring.z) < BUDGE_NEST.ring.r + 4;
+    const gx = inNest ? target.x : homeX;
+    const gz = inNest ? target.z : homeZ;
+    const gd = Math.hypot(gx - monster.x, gz - monster.z);
+    const stop = inNest ? 3 : 0.5;
+    if (gd > stop) {
+      monster.state = target ? 'chase' : 'idle';
+      const slowed = t < (monster.slowUntil || 0) ? (monster.slowMul || 1) : 1;
+      const step = Math.min((monster.speed || 2.8) * slowed * dt, gd - stop);
+      const x = monster.x + (gx - monster.x) / gd * step;
+      const z = monster.z + (gz - monster.z) / gd * step;
+      if (Math.hypot(x - homeX, z - homeZ) <= BUDGE_NEST.ring.r - 2) {
+        monster.x = x;
+        monster.z = z;
+      }
+    } else monster.state = target ? 'chase' : 'idle';
+    if (target) monster.yaw = Math.atan2(dx, dz);
+  }
+
+  /** A monster's blow lands on a hunter: their Defense cuts it, as Player.hurt does in solo play. */
+  hurtByMonster(monster, target, damage, t) {
+    const oldHp = target.hp;
+    target.hp = Math.max(0, oldHp - defendedDamage(Math.max(1, damage || 2), levelForXp(target.defenseXp || 0)));
+    target.lastMonsterHitAt = t;
+    this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: oldHp - target.hp, hp: target.hp });
+    this.dirty.add(target.id);
+    this.social.onHp(target, oldHp);
+    this.persistPose(target);
   }
 
   tick() {

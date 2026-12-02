@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { encode, PROTOCOL, TICK_HZ } from '../protocol.js';
 import { createNodes } from '../content.js';
+import { xpForLevel } from '../../src/data/gathering.js';
 import { ANN, BEA, collect, hello, once, open, startWorld, waitUntil } from './lib/helpers.js';
 
 test('healthz reports the world is up', async () => {
@@ -300,6 +301,39 @@ test('online gathering grants an authoritative item and skill XP before depletin
   ws.send(encode('gather', { id: node.id }));
   await waitUntil(() => msgs.some((m) => m.type === 'error' && m.code === 'gather'));
   assert.equal(row.state.goods.copper_ore, 1);
+  ws.close();
+  await srv.close();
+});
+
+test('the mining level check uses the hunter\'s account save, not only XP mined online', async () => {
+  // The reported bug: Mining 15 on the hunter's screen and in their account save, but the World 1 record
+  // (which only counts ore mined online) still said level 1, so iron was refused.
+  const iron = { id: 'ore_test_iron', kind: 'mine', type: 'iron', x: 72, z: 72, y: 1, zone: 'Oakhollow', ready: true, respawn: 30, respawnAt: 0 };
+  const srv = await startWorld({ nodes: [iron] });
+  let rosterXp = xpForLevel(14);
+  srv.persist.adapter.loadRoster = async () => ({ chars: [
+    { name: 'Someone Else', hunt: { xp: { mining: xpForLevel(99) } } },
+    { name: 'Ann', hunt: { xp: { mining: rosterXp } } },
+  ] });
+  const ws = await open(srv.url);
+  const msgs = [];
+  collect(ws, msgs);
+  await hello(ws, 'ann', { name: 'Ann' });
+
+  // Level 14 in the account save: still refused, and the message names the level the server saw.
+  ws.send(encode('gather', { node_id: iron.id, request_id: 'iron14' }));
+  await waitUntil(() => msgs.some((m) => m.type === 'error' && m.code === 'gather'));
+  assert.match(msgs.find((m) => m.type === 'error' && m.code === 'gather').message, /Requires mining level 15 \(your saved level is 14\)/);
+  assert.equal(srv.world.byNode.get(iron.id).ready, true, 'the rock is not used up by a refused try');
+
+  // The account save reaches 15 (the client's forced save): the next try mines the iron.
+  rosterXp = xpForLevel(15);
+  ws.send(encode('gather', { node_id: iron.id, request_id: 'iron15' }));
+  await waitUntil(() => msgs.some((m) => m.type === 'gather_result' && m.request_id === 'iron15' && m.ok));
+  assert.ok(msgs.some((m) => m.type === 'reward_update' && m.kind === 'good' && m.id === 'iron_ore'));
+  await srv.world.idle();
+  const row = await srv.persist.loadCharacter(ANN);
+  assert.equal(row.state.goods.iron_ore, 1);
   ws.close();
   await srv.close();
 });

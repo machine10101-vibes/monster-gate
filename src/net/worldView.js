@@ -1370,7 +1370,7 @@ export class WorldView {
       if (cave) world.showDen?.(world.denAt?.(x, z) || world.den);
       if (world.rift?.group) world.rift.group.visible = false;
     }
-    if (g.sky) g.sky.indoors = cave;
+    if (g.sky) g.sky.indoors = cave && !world?.den?.outdoor;
     g.zone = zone;
     p.syncObj?.();
     g.cam && (g.cam.targetYaw = yaw);

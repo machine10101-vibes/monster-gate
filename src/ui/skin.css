@@ -479,7 +479,6 @@
 /* item cells and the hotbar                                          */
 /* ------------------------------------------------------------------ */
 
-:root .bag-cell,
 :root .slot {
   background: none;
   border: 6px solid transparent;
@@ -487,7 +486,6 @@
   border-radius: 0;
   box-shadow: none;
 }
-:root .bag-cell.sel,
 :root .slot.sel {
   border-image-source: var(--rs-socket-on);
   box-shadow: none;
@@ -500,11 +498,26 @@
   outline-offset: -2px;
   filter: drop-shadow(0 0 4px rgba(237, 200, 116, 0.5));
 }
+/* Bag and storage items float: no socket frame, just the render in an even invisible cell. */
+:root .bag-cell {
+  background: none;
+  border: 2px solid transparent;
+  border-image: none;
+  border-radius: 8px;
+  box-shadow: none;
+}
+:root .bag-cell.sel {
+  background: rgba(255, 210, 63, 0.12);
+  border-color: rgba(255, 210, 63, 0.6);
+  filter: none;
+}
 :root .bag-cell:hover:not(.empty) {
-  filter: brightness(1.2);
+  background: rgba(255, 255, 255, 0.08);
+  filter: none;
 }
 :root .bag-cell.empty {
-  filter: brightness(0.85);
+  background: none;
+  filter: none;
 }
 :root .slot {
   width: 42px;

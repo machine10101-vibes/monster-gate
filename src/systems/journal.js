@@ -84,8 +84,15 @@ export class Journal {
     const st = this.row(id);
     if (st?.done) return 'done';
     if (st?.started) return 'active';
-    if (q.requires.every((r) => this.row(r)?.done)) return 'available';
+    if (q.requires.every((r) => this.row(r)?.done) && this.levelReady(q)) return 'available';
     return 'locked';
+  }
+
+  /** True when the hunter's overall level is high enough for the quest (most quests ask none). */
+  levelReady(q) {
+    if (!q?.minLevel) return true;
+    const level = Number(this.progress?.hunterLevel);
+    return !Number.isFinite(level) || level >= q.minLevel;
   }
 
   trackedQuest() {
@@ -140,7 +147,7 @@ export class Journal {
   start(id, announce = true) {
     const q = questById(id);
     if (!q || this.row(id)?.started) return null;
-    if (!q.requires.every((r) => this.row(r)?.done)) return null;
+    if (!q.requires.every((r) => this.row(r)?.done) || !this.levelReady(q)) return null;
     this.state.quests[id] = {
       ...blankQuest(),
       started: true,

@@ -47,7 +47,7 @@ export const QUESTS = [
         radius: 14,
         objective: 'Walk up to the Monster Gate',
         journal:
-          'The arch stands in a ring of purple fire, and the air in front of it is the wrong temperature. I could hear something moving on the far side, the way you hear a crowd through a shut door. The grass around the stones is beaten flat by things that do not leave bootprints.',
+          'The arch is black stone cut with runes that glow like coals, ringed by purple torches, and the fire in its opening turns the wrong way. The wind coming through it smells of pine and high cold places. I could hear something moving on the far side, and once, very far off, a sound like great wings. The grass around the stones is beaten flat by things that do not leave bootprints.',
       },
       {
         id: 'mira-back',
@@ -540,6 +540,76 @@ export const QUESTS = [
         ],
         journal:
           'Mira took the report and left me the brand. Hellspire and Dawnspire are still at war. The guild board has a name that has been to both courtyards.',
+      },
+    ],
+  },
+  {
+    id: 'budgenest',
+    name: 'The Nest Above Oakhollow',
+    series: 'Oakhollow',
+    kind: 'quest',
+    points: 3,
+    giver: 'Mira',
+    requires: ['keepassault'],
+    minLevel: 15,
+    reward: { gold: 90 },
+    blurb: 'The Monster Gate opens onto a mountain above the clouds, and something on its summit is the mother of every Budge Dragon in the fields.',
+    opening:
+      'Mira has stopped counting Budge Dragons on the board. She says they are not wandering through the gate any more. They are being sent.',
+    steps: [
+      {
+        id: 'nest-ask',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Speak with Mira about the Monster Gate',
+        lines: [
+          'The gate in the north wood has changed. The old arch is gone and there is black stone in its place, cut with runes. Walk through it and you come out on a mountain, above the clouds.',
+          'The Green Budge Dragons in our fields come from up there. Something on the summit has been laying them. The hunters who climbed back down call it the Giant.',
+          'It does not fight like its young. When it moves, it hits everyone around it at once. Do not stand together in front of it, and do not stand still.',
+          'Bring me back its horn if it drops one. Every Budge smith in Oakhollow is waiting on a Giant Budge Horn.',
+        ],
+        journal:
+          'Mira says the Monster Gate opens onto a mountain above the clouds, and that the Green Budge Dragons in the fields come from a nest on its summit. Something she calls the Giant Budge Dragon laid them. It hits everyone near it at once.',
+      },
+      {
+        id: 'nest-climb',
+        kind: 'visit',
+        spot: 'budgenest',
+        radius: 20,
+        objective: 'Walk through the Monster Gate and climb to the Budge Nest',
+        journal:
+          'The gate let me out on a ledge with nothing below it but cloud. A path wound up the mountain past ledges where the young dragons sleep. At the top there is a nest made of whole trees, and eggs as tall as I am.',
+      },
+      {
+        id: 'nest-guards',
+        kind: 'kill',
+        types: ['budgedragon'],
+        count: 3,
+        objective: 'Slay 3 Green Budge Dragons',
+        journal:
+          'The young ones guard the way up. They came at me in threes and fours along the path.',
+      },
+      {
+        id: 'nest-giant',
+        kind: 'kill',
+        types: ['giantbudgedragon'],
+        count: 1,
+        objective: 'Defeat the Giant Budge Dragon',
+        journal:
+          'The Giant swept its tail all the way round, beat a gale off its wings and slammed the summit hard enough to shake the eggs. It went down in the middle of its own nest.',
+      },
+      {
+        id: 'nest-back',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Return to Mira',
+        lines: [
+          'You went through the gate and came back. Most do not do both.',
+          'It will lay again, and it will be back on its nest. That is how Budge Dragons are. But the board knows a name that has stood on that summit.',
+          'If you have a Giant Budge Horn, take it to the forge. Every piece of Budge gear needs one.',
+        ],
+        journal:
+          'Mira put my name on the board under the gate. The Giant will be back on its nest soon enough. Every piece of Budge gear at the forge needs one of its horns.',
       },
     ],
   },

@@ -8,7 +8,9 @@ import { WOLF_SCALE, ALPHA_SCALE, WOLF_PACKS, WOLF_PACK_SIZE } from './wolfAI.js
 import { NORTH_FOREST_KINDS } from '../world/northForest.js';
 import { REGIONS, landsNear, nextRegionType, inLands, REGION_MIN_FROM_PLAYER, REGION_NPC_CLEAR, REGION_CULL } from './regionMobs.js';
 import { OASIS } from '../world/desert.js';
-import { buildSlime, buildBoar, buildWraith, buildBudgeDragon, buildLavaBudgeDragon, buildFowl } from './creatures.js';
+import { buildSlime, buildBoar, buildWraith, buildBudgeDragon, buildLavaBudgeDragon, buildGiantBudgeDragon, buildFowl } from './creatures.js';
+import { giantBudgeThink, giantBudgeState } from './giantBudgeAI.js';
+import { GIANT_BUDGE_STATES } from '../data/giantBudge.js';
 import { buildDarksycleDragon } from './darksycle.js';
 import { buildVolcanumDragon } from './volcanum.js';
 import { volcanumThink, volcanumPose } from './volcanumAI.js';
@@ -28,7 +30,7 @@ import { ZONE, GATE, TOWN, WATER_Y, CENTER, MINE, LAKE } from '../world/terrain.
 export const DAMAGE_TEXT_RANGE = 45;
 
 /** The Budge Dragon and its lava cousin share one brain and one set of animations. */
-const isBudge = (type) => type === 'budgedragon' || type === 'lavabudgedragon';
+const isBudge = (type) => type === 'budgedragon' || type === 'lavabudgedragon' || type === 'giantbudgedragon';
 /** The Ravenous Snow Yeti King is a Snow Yeti grown huge: the same brain, body and death. */
 const isYeti = (type) => type === 'snowyeti' || type === 'yetiking';
 
@@ -63,8 +65,8 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, darksycledragon: 2.1, volcanum: 2.6, orcscout: 1.25, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 0.65 };
-const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, orcscout: 0xc45a2a, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
+const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.1, volcanum: 2.6, orcscout: 1.25, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 0.65 };
+const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, orcscout: 0xc45a2a, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
 const DRAGON_AIR_H = 5.2;
@@ -95,6 +97,7 @@ export const DEFS = {
   budgedragon: { name: 'Green Budge Dragon', hp: 64, radius: 0.85, speed: 3.1, dmg: 4, gold: [12, 22], aggro: 12, build: buildBudgeDragon },
   // The Volcano Den's guards: a Budge Dragon grown huge on lava. Level 150 (see the catalog).
   lavabudgedragon: { name: 'Lava Budge Dragon', hp: 520, radius: 1.15, speed: 3.7, dmg: 7, gold: [140, 240], aggro: 16, build: buildLavaBudgeDragon },
+  giantbudgedragon: { name: 'Giant Budge Dragon', hp: 640, radius: 2.1, speed: 2.9, dmg: 6, gold: [260, 420], aggro: 20, build: buildGiantBudgeDragon },
   darksycledragon: { name: 'Darksycle Dragon', hp: 155, radius: 1.9, speed: 2.7, dmg: 5, gold: [30, 48], aggro: 17, build: buildDarksycleDragon },
   volcanum: { name: 'Volcanum', hp: 2400, radius: 2.55, speed: 3.15, dmg: 12, gold: [700, 1100], aggro: 30, build: buildVolcanumDragon },
   snowyeti: { name: 'Ravenous Snow Yeti', hp: 210, radius: 2.4, speed: 3.0, dmg: 5, gold: [55, 85], aggro: 18, build: buildSnowYeti },
@@ -186,7 +189,7 @@ export class Monster {
     this.obj.add(built.root);
     game.scene.add(this.obj);
     this.obj.position.set(x, this.y, z);
-    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'giantsnowwolf' ? WOLF_SCALE * 2.1 : type === 'yetiking' ? 3.2 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : 1;
+    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'giantbudgedragon' ? 2.7 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'giantsnowwolf' ? WOLF_SCALE * 2.1 : type === 'yetiking' ? 3.2 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : 1;
     this.air = false;
     this.attacking = false;
     this.chargeDir = new THREE.Vector3();
@@ -332,7 +335,7 @@ export class Monster {
     const fam = FAMILY_BY_TYPE.get(this.type);
     const ffx = fam ? fam.FX[this.type] : null;
     const heavy = drake || dragon || yeti || knight || !!ffx?.heavy;
-    this.stun = fam ? (fam.busy(this) ? 0 : ffx.stun ?? 0.2) : knight ? (KNIGHT_BUSY.has(this.state) ? 0 : 0.1) : yeti ? (YETI_BUSY.has(this.state) ? 0 : 0.1) : this.type === 'boar' && this.state === 'charge' ? 0.05 : heavy ? (this.state === 'windup' || this.state === 'breath' || this.state === 'bite' || AIR_STATES.has(this.state) ? 0 : 0.12) : 0.28;
+    this.stun = fam ? (fam.busy(this) ? 0 : ffx.stun ?? 0.2) : knight ? (KNIGHT_BUSY.has(this.state) ? 0 : 0.1) : yeti ? (YETI_BUSY.has(this.state) ? 0 : 0.1) : this.type === 'boar' && this.state === 'charge' ? 0.05 : heavy ? (this.state === 'windup' || this.state === 'breath' || this.state === 'bite' || AIR_STATES.has(this.state) || GIANT_BUDGE_STATES.has(this.state) ? 0 : 0.12) : 0.28;
     if (this.state === 'windup' && !heavy) {
       this.state = 'chase';
       this.clearWarn();
@@ -415,6 +418,7 @@ export class Monster {
     if (next === this.state) return;
     this.state = next;
     this.t = 0;
+    if (this.type === 'giantbudgedragon') giantBudgeState(this, next);
     if (next === 'wind' || next === 'strike' || this.type === 'darksycledragon') this.atk ||= 'slash';
     if (!hopsToAttack(this.type)) return;
     if (serverState === 'windup') {
@@ -1050,6 +1054,10 @@ export class Monster {
           [mvx, mvz] = volcanumThink(this, dt, { g, P, dx, dz, dist, sees, toP });
           break;
         }
+        case 'giantbudgedragon': {
+          [mvx, mvz] = giantBudgeThink(this, dt, { g, P, dx, dz, dist, sees, toP });
+          break;
+        }
         case 'darksycledragon': {
           const frenzy = !!this.enraged;
           const preferred = 8.5;
@@ -1406,7 +1414,8 @@ export class Monster {
     const spawnS = easeOutBack(1 - clamp(this.spawnT / 0.6, 0, 1));
     const hk = this.hitT > 0 ? this.hitT / 0.34 : 0;
     const yeti = isYeti(this.type);
-    const winding = this.state === 'windup' || (yeti && YETI_WIND.has(this.state));
+    const giantWind = this.type === 'giantbudgedragon' && GIANT_BUDGE_STATES.has(this.state) && this.state.endsWith('wind');
+    const winding = this.state === 'windup' || giantWind || (yeti && YETI_WIND.has(this.state));
     const knight = KNIGHT_TYPES.has(this.type);
     const fam = FAMILY_BY_TYPE.get(this.type);
     const keepWarn = (fam && fam.holdsWarn(this)) || (knight && knightHoldsWarn(this.state)) || winding || (this.type === 'darksycledragon' && this.state === 'descend') || (yeti && (yetiHoldsWarn(this.state) || this.state === 'rake3'));
@@ -1621,6 +1630,37 @@ export class Monster {
       } else if (this.state === 'recover') {
         headX = 0.12;
         jawX = 0.04;
+      }
+      if (this.type === 'giantbudgedragon') {
+        // The Giant's own attacks: it coils and spins its tail round (sweep), rears and beats its wings
+        // (gust), or rears up high and comes down on its forefeet (slam).
+        const sk = this.atk;
+        let spin = 0;
+        if (winding) {
+          const k = Math.min(1, this.t / 0.8);
+          if (sk === 'sweep') {
+            spin = -0.7 * k;
+            p.tail.forEach((sg) => (sg.rotation.y += (0.5 * k - sg.rotation.y) * 0.5));
+          } else {
+            lean = -(sk === 'slam' ? 0.55 : 0.35) * k;
+            headX = -0.5 * k;
+            jawX = 0.3 + 0.6 * k;
+            rootY += (sk === 'slam' ? 0.5 : 0.2) * k;
+          }
+        } else if (this.state === 'sweep') {
+          const k = Math.min(1, this.t / 0.3);
+          spin = -0.7 + k * (Math.PI * 2 + 0.7);
+          p.tail.forEach((sg, i) => (sg.rotation.y = -0.6 - i * 0.1));
+        } else if (this.state === 'gust') {
+          lean = -0.25;
+          p.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? -1 : 1) * (0.2 + Math.abs(Math.sin(this.t * 22)) * 1.1)));
+        } else if (this.state === 'slam') {
+          const k = Math.min(1, this.t / 0.12);
+          lean = 0.35 * k;
+          headX = 0.35 * k;
+          jawX = 0.9;
+        }
+        p.bodyG.rotation.y = spin % (Math.PI * 2);
       }
       headX += this.kick * 0.35;
       lean += this.kick * 0.2;
@@ -1838,7 +1878,7 @@ export class Monster {
     else if (!(this.type !== 'slime' && this.type !== 'voidslime' && this.state === 'windup') && !(this.type === 'scorpion' && this.state === 'stingwind') && !(this.type === 'sandworm' && this.state.endsWith('wind')) && !(this.type === 'darksycledragon' && this.airCharge) && !(this.type === 'volcanum' && (this.state === 'breath' || this.state === 'air' || this.state === 'ascend')) && !(yeti && (this.state === 'hurlwind' || this.state === 'breathwind'))) this.model.mat.emissive.setRGB(0, 0, 0);
 
     if ((this.debugTank && !this.dead) || (dist < 14 && this.hp < this.maxHp)) {
-      const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'darksycledragon' || this.type === 'volcanum' ? 7.2 : this.type === 'orcscout' ? 2.55 : fam ? fam.FX[this.type].plateY : yeti ? (this.type === 'yetiking' ? 13.8 : 8.8) : knight ? 3.9 : 1.25), this.z, true);
+      const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'giantbudgedragon' ? 6.2 : this.type === 'darksycledragon' || this.type === 'volcanum' ? 7.2 : this.type === 'orcscout' ? 2.55 : fam ? fam.FX[this.type].plateY : yeti ? (this.type === 'yetiking' ? 13.8 : 8.8) : knight ? 3.9 : 1.25), this.z, true);
       const hpNum = this.debugTank ? `<small>${debugTankHpLabel(this)}</small>` : '';
       g.hud.plate(this.id, `${this.name} <small class="mon-lv">Lv ${this.level}</small>${hpNum}<span class="hpbar"><i style="width:${(this.hp / this.maxHp) * 100}%"></i></span>`, 'mon');
       g.hud.placePlate(this.id, sx2, sy2, vis, { dist });

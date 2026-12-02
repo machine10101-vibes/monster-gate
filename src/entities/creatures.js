@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { VoxelModel, hash3, jitter, shade, mix, clamp, RNG } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
-import { BUDGE, LAVA_BUDGE } from '../data/budge.js';
+import { BUDGE, LAVA_BUDGE, GIANT_BUDGE } from '../data/budge.js';
 
 const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
 
@@ -398,6 +398,11 @@ export function buildBudgeDragon(palette = BUDGE) {
 }
 
 /* ------------------------------ fowl ------------------------------ */
+/** The Giant Budge Dragon of the Budge Nest: the Budge Dragon's body, old and mossed over. Drawn far bigger. */
+export function buildGiantBudgeDragon() {
+  return buildBudgeDragon(GIANT_BUDGE);
+}
+
 /** The Lava Budge Dragon of the Volcano Den: the Budge Dragon's body in lava colours. */
 export function buildLavaBudgeDragon() {
   return buildBudgeDragon(LAVA_BUDGE);

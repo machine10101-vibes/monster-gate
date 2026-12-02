@@ -10,6 +10,7 @@ export const MATERIALS = {
   budgehorn: { name: 'Budge Horn', desc: 'Ridged horn. Rings like a bell when struck.' },
   budgehide: { name: 'Budge Hide', desc: 'Thick scaled hide, supple enough to stitch.' },
   budgemembrane: { name: 'Budge Wing Membrane', desc: 'Warm green wing skin. Light as silk and nearly as soft.' },
+  giantbudgehorn: { name: 'Giant Budge Horn', desc: 'A great ridged horn, green at the root and mossed over, from the Giant Budge Dragon of the Budge Nest. Every piece of Budge gear needs one.' },
   duskscale: { name: 'Dusk Scale', desc: 'Indigo plate that drinks the light. Cold to the touch.' },
   duskclaw: { name: 'Dusk Talon', desc: 'A silver-tipped talon, curved like a new moon.' },
   scythehorn: { name: 'Scythe Horn', desc: 'A sickle-bladed horn. It is sharp enough to part a shadow.' },
@@ -56,7 +57,7 @@ export const MATERIALS = {
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -70,6 +71,16 @@ export const DROPS = {
     { id: 'budgefang', chance: 0.55, qty: [1, 1], rate: 'Uncommon' },
     { id: 'budgemembrane', chance: 0.6, qty: [1, 2], rate: 'Common' },
     { id: 'budgehorn', chance: 0.35, qty: [1, 1], rate: 'Rare' },
+  ],
+  // The Giant Budge Dragon of the Budge Nest. Only it drops the Giant Budge Horn that every piece of Budge gear needs.
+  giantbudgedragon: [
+    { id: 'budgescale', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'budgehide', chance: 0.8, qty: [1, 2], rate: 'Common' },
+    { id: 'budgemembrane', chance: 0.8, qty: [2, 3], rate: 'Common' },
+    { id: 'budgeclaw', chance: 0.6, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'budgefang', chance: 0.6, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'budgehorn', chance: 0.5, qty: [1, 1], rate: 'Uncommon' },
+    { id: 'giantbudgehorn', chance: 0.25, qty: [1, 1], rate: 'Rare' },
   ],
   darksycledragon: [
     { id: 'duskscale', chance: 1, qty: [3, 5], rate: 'Common' },
@@ -203,6 +214,10 @@ export const MONSTERS = [
   {
     id: 'budgedragon', name: 'Green Budge Dragon', level: 4, temper: 'Mean', style: 'Brawler', habitat: 'Open fields and forest edge',
     desc: 'A stocky, short-fused young dragon with more attitude than altitude. It snaps at anything that moves, spits embers when you back off, and flies into a rage when hurt.',
+  },
+  {
+    id: 'giantbudgedragon', name: 'Giant Budge Dragon', level: 15, temper: 'Territorial', style: 'Brawler', habitat: 'The Budge Nest, on a mountain summit above Oakhollow: take the Monster Gate in the north wood',
+    desc: 'The mother of the Green Budge Dragons, three times their size, mossed and scarred, with great ridged horns. It never leaves its nest of whole trees on the summit. It sweeps its tail all the way round, beats its wings to blast a line of wind that throws hunters back, and rears up to slam the ground so the whole nest shakes, and every one of those hits everyone in reach at once. Below half health it barely pauses between them. Only it drops the Giant Budge Horn, and every piece of Budge gear needs one.',
   },
   {
     id: 'lavabudgedragon', name: 'Lava Budge Dragon', level: 150, temper: 'Furious', style: 'Brawler', habitat: 'The long cave of the Volcano Den, deep inside Cinderfall',
@@ -757,6 +772,11 @@ for (const g of GEAR.filter(g => g.type === 'weapon' && g.wtype === 'hammer' && 
   GEAR.push(weapon(id, 'twohammer', `${g.name} (Two-Handed)`, g.monster, `Heavy two-handed variant of ${g.name}.`, recipe,
     M('twohand', Math.round(g.item.dmg * 1.3), 2.8, 2.4, 0.72, 0.34, 15, 9, 'Two-handed. Heavy crushing strikes.'),
     { reqLevel: g.reqLevel, reqSmith: g.reqSmith, forgeXp: g.forgeXp }));
+}
+// Every piece of Budge gear, weapon or armor, needs one Giant Budge Horn from the Giant Budge Dragon. The Green
+// Budge Dragons drop everything else. Added after the two-handed variants so each recipe needs exactly one.
+for (const g of GEAR) {
+  if (g.monster === 'budgedragon' && g.recipe && Object.keys(g.recipe).length) g.recipe.giantbudgehorn = 1;
 }
 for (const metal of METALS) {
   for (const w of metalWeapons(metal)) {

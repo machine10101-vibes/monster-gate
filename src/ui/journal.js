@@ -19,6 +19,7 @@ function el(tag, className, html) {
 
 function lockText(q, journal) {
   const missing = q.requires.filter((id) => !journal.row(id)?.done).map((id) => questById(id)?.name || id);
+  if (q.minLevel && !journal.levelReady?.(q)) missing.push(`hunter level ${q.minLevel}`);
   return missing.length ? `Requires ${missing.join(' and ')}.` : '';
 }
 

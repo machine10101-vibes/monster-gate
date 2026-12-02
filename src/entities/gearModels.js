@@ -95,6 +95,29 @@ function hornModel(mat) {
   return meshFrom(M, 11, 14, 7, mat, SZ);
 }
 
+/** The Giant Budge Horn: twice the length of a Budge Horn, thicker, ridged all the way, green at the root and mossed over, the tip glowing faintly green. */
+function giantHornModel(mat) {
+  const M = new VoxelModel(30, 40, 18);
+  for (let i = 0; i < 48; i++) {
+    const t = i / 47;
+    const a = t * 1.3;
+    const x = Math.round(6 + Math.sin(a) * 20);
+    const y = Math.round(3 + (1 - Math.cos(a * 1.05)) * 30);
+    const r = 5.6 * (1 - t) ** 0.85 + 0.7;
+    const ring = i % 4 === 0;
+    for (let dx = -7; dx <= 7; dx++)
+      for (let dy = -7; dy <= 7; dy++)
+        for (let dz = -7; dz <= 7; dz++) {
+          const d = Math.hypot(dx, dy * 0.8, dz);
+          if (d > r) continue;
+          const moss = t < 0.3 && dy > r * 0.3 && ((x + dx + dz) & 3) !== 0;
+          const col = t > 0.9 ? BUDGE.vein : moss ? BUDGE.scale : t < 0.12 ? BUDGE.scaleLo : ring ? BUDGE.hornDark : t > 0.75 ? BUDGE.tooth : BUDGE.horn;
+          M.set(x + dx, y + dy, 8 + dz, J(col, x + dx, y + dy, dz, 9, 0.035), t > 0.9);
+        }
+  }
+  return meshFrom(M, 14, 18, 9, mat, SZ);
+}
+
 function hideModel(mat, P = BUDGE) {
   const M = new VoxelModel(24, 22, 6);
   for (let y = 0; y < 18; y++)
@@ -325,7 +348,7 @@ const BUILDERS = {
   budgemembrane: (mat) => membraneModel(mat, BUDGE_MEMBRANE),
   yetihide: (mat) => hideModel(mat, YETI_HIDE),
   rimefur: furModel, glacierclaw: yetiClawModel, yetifang: yetiFangModel, frostshard: frostShardModel, frostheart: frostHeartModel,
-  duskhide: (mat) => hideModel(mat, DUSK_HIDE), budgescale: scaleModel, budgefang: fangModel, budgeclaw: clawModel, budgehorn: hornModel, budgehide: hideModel, duskscale: duskScaleModel, duskclaw: duskClawModel, scythehorn: scytheHornModel, gloommembrane: membraneModel, gloomcore: gloomCoreModel };
+  duskhide: (mat) => hideModel(mat, DUSK_HIDE), budgescale: scaleModel, budgefang: fangModel, budgeclaw: clawModel, budgehorn: hornModel, giantbudgehorn: giantHornModel, budgehide: hideModel, duskscale: duskScaleModel, duskclaw: duskClawModel, scythehorn: scytheHornModel, gloommembrane: membraneModel, gloomcore: gloomCoreModel };
 const cache = {};
 
 export function buildMaterialModel(id) {

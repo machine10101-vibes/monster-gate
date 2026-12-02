@@ -17,6 +17,8 @@ export function serverAnimState(type, state) {
   // The Frozen Throne: the wolves snap, and the Yeti King rakes with his axe hand.
   if (type === 'giantsnowwolf') return s === 'windup' ? 'snapwind' : s === 'attack' ? 'snap' : s === 'chase' ? 'circle' : s;
   if (type === 'yetiking') return s === 'windup' ? 'rakewind' : s === 'attack' ? 'rake1' : s;
+  // The Budge Nest: the server sends the Giant's own attack states; a plain windup/attack plays the slam.
+  if (type === 'giantbudgedragon') return s === 'windup' ? 'slamwind' : s === 'attack' ? 'slam' : s;
   // Slimes keep the server names; the hop itself is played by Monster.applyServerAnimState.
   return s;
 }
