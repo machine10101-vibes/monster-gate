@@ -719,3 +719,7 @@
 - Fletching is local-only (like Spirit): not in grant_world_reward; no DB migration.
 - Verification: npm test 809/809; persistence 41/41; build; smoke ok. Browser (solo): Fletching tile opens menu with 7 rows; Make all on copper made 4 arrows, used 4 heads, 4 feathers/shafts, +8 Fletching XP.
 - Not published.
+
+## Arrows stack to 99
+- Bag: arrows (all seven metals) stack 99 per slot via `stackMaxOf` in systems/stacks.js; other goods stay at 20. Quiver cap was already 99. Storage view uses the same size for carried goods.
+- Verification: npm test 812/812; persistence 41/41; build; smoke ok.

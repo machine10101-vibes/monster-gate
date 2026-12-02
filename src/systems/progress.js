@@ -13,6 +13,7 @@ import {
   bagSlotsFrom,
   roomForCount,
   stackSlots,
+  stackMaxOf,
   storageStackSlots,
   STORAGE_MAX_STACK,
   storageStackMax,
@@ -621,7 +622,7 @@ export class Progress {
     const current = kind === 'good' ? this.good(id) : this.count(id);
     const used = this.bagSlotsUsed();
     const remaining = Math.max(0, BAG_SLOTS - used);
-    return roomForCount(current, remaining);
+    return roomForCount(current, remaining, kind === 'good' ? stackMaxOf(id) : undefined);
   }
 
   wouldFit({ goods = {}, materials = {}, gear = 0 } = {}) {

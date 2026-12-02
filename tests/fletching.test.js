@@ -128,3 +128,31 @@ test('the World 1 server keeps fletching goods and Fletching XP on save (it stri
   assert.equal(out.xp.fletching, 123.5);
   assert.ok(out.xp.fletching > 0, 'fletching is a saved skill');
 });
+
+test('arrows stack to 99 in a bag slot and in the quiver; other goods still stack to 20', async () => {
+  const { ARROW_STACK, MAX_STACK, splitStacks, stackSlots, stackMaxOf, roomForCount, bagSlotsFrom } = await import('../src/systems/stacks.js');
+  const { QUIVER_MAX } = await import('../src/data/gathering.js');
+  assert.equal(ARROW_STACK, 99);
+  assert.equal(QUIVER_MAX, 99);
+  for (const id of ARROW_IDS) assert.equal(stackMaxOf(id), 99, `${id} stacks to 99`);
+  for (const id of ['feather', 'birch_shaft', 'copper_arrowhead', 'arrowhead', 'iron_bar', 'bones']) assert.equal(stackMaxOf(id), MAX_STACK, `${id} stays at 20`);
+  assert.deepEqual(splitStacks(250, 99), [99, 99, 52]);
+  assert.equal(stackSlots(99, 99), 1);
+  assert.equal(stackSlots(100, 99), 2);
+  assert.equal(roomForCount(50, 0, 99), 49, 'a part-filled arrow slot tops up to 99');
+  assert.equal(roomForCount(0, 2, 99), 198);
+  assert.equal(bagSlotsFrom({ goods: { steel_arrow: 198, feather: 21 } }), 2 + 2);
+});
+
+test('the bag fills arrows to 99 per slot and refuses past a full bag', () => {
+  const p = bag({ steel_arrow: 98 }, {});
+  assert.equal(p.bagSlotsUsed(), 1, '98 arrows are one slot');
+  assert.equal(p.addGood('steel_arrow', 1), 1);
+  assert.equal(p.bagSlotsUsed(), 1, '99 arrows are still one slot');
+  assert.equal(p.addGood('steel_arrow', 1), 1);
+  assert.equal(p.bagSlotsUsed(), 2, 'the 100th starts a second slot');
+  const full = bag({ steel_arrow: 99 }, {});
+  const used = full.bagSlotsUsed();
+  assert.equal(full.roomFor('good', 'steel_arrow'), (40 - used) * 99, 'room follows free slots at 99 each');
+  assert.equal(full.roomFor('good', 'feather'), (40 - used) * 20, 'feathers still use 20 a slot');
+});

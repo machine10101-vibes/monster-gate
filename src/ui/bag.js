@@ -4,7 +4,7 @@ import { iconCanvas } from './icons.js';
 import { FISH, GOODS, GOODS_ORDER, SHAFT_FROM_LOG, SHAFTS_PER_LOG, TOOLS, burnChance } from '../data/gathering.js';
 import { BAG_SLOTS } from '../systems/progress.js';
 import { BAG_HOLD_MS, bagHoldChoices } from '../systems/bagDrop.js';
-import { splitStacks } from '../systems/stacks.js';
+import { splitStacks, stackMaxOf } from '../systems/stacks.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 
 let askEl = null;
@@ -572,7 +572,7 @@ function collect(game) {
         });
       }
     } else sub = `Sells for ${g.price} gold each. You have ${total}.`;
-    splitStacks(total).forEach((n, i) => {
+    splitStacks(total, stackMaxOf(id)).forEach((n, i) => {
       goods.push({
         key: 'g' + id + ':' + i,
         name: g.name,
