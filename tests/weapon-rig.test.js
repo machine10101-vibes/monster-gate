@@ -112,3 +112,10 @@ test('remote hunter spear stays under the right arm in guard and through a thrus
     assertSpearClearsTorso(remote.model, `remote spear frame ${frame}`);
   }
 });
+
+test('the woodcutting axe is not edge-rolled in the hand, so its bit chops instead of the flat hitting the wood', async () => {
+  const { gripRoll, swingRoll } = await import('../src/entities/weaponModels.js');
+  assert.equal(gripRoll('axe'), 0);
+  assert.equal(swingRoll('axe'), false);
+  assert.equal(gripRoll('blade'), -Math.PI / 2, 'swords still stand on their edge');
+});
