@@ -1,6 +1,7 @@
 import { VoxelModel, hash3, jitter, mix, shade } from '../engine/voxel.js';
 import { bundle } from './models.js';
 import { METALS } from '../data/metals.js';
+import { arrowIdFor, headIdFor } from '../data/fletching.js';
 
 const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
 
@@ -855,13 +856,15 @@ const GOODS_MODELS = {
   oak_logs: () => logStack('oak'),
   maple_logs: () => logStack('maple'),
   ...Object.fromEntries(METALS.map((m) => [m.barId, () => tintBar(m.theme.plateHi, m.theme.plateLo)])),
-  arrowhead: arrowHead,
+  ...Object.fromEntries(METALS.flatMap((m) => [
+    [headIdFor(m.id), () => arrowHead(m.theme.plateHi)],
+    [arrowIdFor(m.id), () => ironArrow(m.theme.plateHi)],
+  ])),
   feather,
   birch_shaft: () => arrowShaft('birch'),
   oak_shaft: () => arrowShaft('oak'),
   maple_shaft: () => arrowShaft('maple'),
   arrow_shaft: () => arrowShaft('birch'),
-  iron_arrow: ironArrow,
   quiver: quiverModel,
   __debug_pouch: trophyPouch,
 };
@@ -881,11 +884,11 @@ function tintBar(hi, lo) {
   return [M, 0.05, 11, 0, 4];
 }
 
-function arrowHead() {
+function arrowHead(metal = 0xb7c0c8) {
   const M = new VoxelModel(14, 8, 8);
   for (let x = 2; x <= 11; x++) {
     const w = x < 8 ? 1 : Math.max(0, 11 - x);
-    for (let y = 3 - w; y <= 4 + w; y++) M.set(x, y, 4, J(0xb7c0c8, x, y, 4, 5, 0.04));
+    for (let y = 3 - w; y <= 4 + w; y++) M.set(x, y, 4, J(metal, x, y, 4, 5, 0.04));
   }
   M.box(1, 3, 3, 3, 5, 5, 0x6a4328);
   return [M, 0.06, 7, 0, 4];
@@ -910,12 +913,12 @@ function feather() {
   return [M, 0.055, 9, 0, 3];
 }
 
-function ironArrow() {
+function ironArrow(metal = 0xd7dee6) {
   const M = new VoxelModel(26, 8, 8);
   M.box(4, 3, 3, 20, 5, 5, (x, y, z) => J(0xc9a36a, x, y, z, 7, 0.04));
   for (let x = 18; x <= 24; x++) {
     const w = Math.max(0, 24 - x);
-    for (let y = 4 - w; y <= 4 + w; y++) M.set(x, y, 4, 0xd7dee6);
+    for (let y = 4 - w; y <= 4 + w; y++) M.set(x, y, 4, metal);
   }
   M.box(2, 2, 3, 5, 6, 5, 0xf4efe4);
   M.set(1, 4, 4, 0xe24a22);

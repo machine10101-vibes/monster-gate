@@ -109,7 +109,7 @@ export function mountCarve(body, game) {
     const pr = game.progress;
     const intro = document.createElement('p');
     intro.className = 'alc-intro';
-    intro.innerHTML = `<b>Carving knife</b>One log becomes ${SHAFTS_PER_LOG} shafts of that wood. Fletch them with a feather and an arrowhead at Bram's forge.`;
+    intro.innerHTML = `<b>Carving knife</b>One log becomes ${SHAFTS_PER_LOG} shafts of that wood. Fletch them with a feather and an arrowhead in the Fletching menu (Skill Tree).`;
     body.appendChild(intro);
     let any = false;
     for (const id of SHAFT_LOGS) {

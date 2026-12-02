@@ -6,7 +6,8 @@ import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildShieldModel, gripR
 import { toonMaterial } from '../engine/materials.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
 import { goodsVoxels } from '../world/gatherModels.js';
-import { GOODS, HEADS_PER_BAR, SHAFT_IDS, isFishGood } from '../data/gathering.js';
+import { GOODS, HEADS_PER_BAR, isFishGood } from '../data/gathering.js';
+import { headIdFor } from '../data/fletching.js';
 import { METALS, setBlurb } from '../data/metals.js';
 import { startSmithingQueue, smithingDurationMs } from './smithingQueue.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
@@ -488,7 +489,7 @@ export class Catalog {
     }
     root.appendChild(tabs);
     if (this.forge) {
-      root.appendChild(el('div', 'cat-forge', `<b>Bram the Blacksmith</b> Bars from the smithy become armor and weapons of that metal, plus iron arrowheads. Each piece wants a Smithing level. Fletch a shaft with a feather and an arrowhead here, then wear a quiver. The carving knife is already in your bag.`));
+      root.appendChild(el('div', 'cat-forge', `<b>Bram the Blacksmith</b> Bars from the smithy become armor and weapons of that metal, plus arrowheads of every metal. Each piece wants a Smithing level. Fletch the arrows at the Fletching menu, then wear a quiver. The carving knife is already in your bag.`));
       root.appendChild(this.forgeBench());
     }
 
@@ -747,52 +748,36 @@ export class Catalog {
       r.appendChild(acts);
       return r;
     };
-    const bars = pr.good('iron_bar');
-    const heads = pr.good('arrowhead');
-    const feathers = pr.good('feather');
-    box.appendChild(row(
-      'Arrowheads',
-      `1 iron bar makes ${HEADS_PER_BAR}. You have ${bars} ${bars === 1 ? 'bar' : 'bars'} and ${heads} heads.`,
-      [
-        { label: `Forge ${HEADS_PER_BAR}`, on: bars >= 1, run: (container, buttons) => this.madeHeads(false, container, buttons) },
-        { label: 'Forge all', on: bars >= 1, run: (container, buttons) => this.madeHeads(true, container, buttons) },
-      ],
-    ));
-    for (const shaftId of SHAFT_IDS) {
-      const shafts = pr.good(shaftId);
-      const pair = Math.min(heads, shafts, feathers);
-      const wood = GOODS[shaftId].name.toLowerCase();
+    for (const metal of METALS) {
+      const bars = pr.good(metal.barId);
+      const heads = pr.good(headIdFor(metal.id));
+      const locked = pr.level('smithing') < metal.smith;
       box.appendChild(row(
-        `Fletch ${wood}s`,
-        `1 arrowhead, 1 shaft and 1 feather. ${heads} heads, ${shafts} shafts, ${feathers} feathers.`,
+        `${metal.name} arrowheads`,
+        locked
+          ? `Need Smithing ${metal.smith}. Arrowheads come from ${metal.name.toLowerCase()} bars.`
+          : `1 ${metal.name.toLowerCase()} bar makes ${HEADS_PER_BAR}. You have ${bars} ${bars === 1 ? 'bar' : 'bars'} and ${heads} heads.`,
         [
-          { label: 'Make 1', on: pair >= 1, run: () => this.madeArrows(shaftId, false) },
-          { label: 'Make all', on: pair >= 1, run: () => this.madeArrows(shaftId, true) },
+          { label: `Forge ${HEADS_PER_BAR}`, on: !locked && bars >= 1, run: (container, buttons) => this.madeHeads(metal.id, false, container, buttons) },
+          { label: 'Forge all', on: !locked && bars >= 1, run: (container, buttons) => this.madeHeads(metal.id, true, container, buttons) },
         ],
       ));
     }
+    const note = el('p', 'cat-muted', 'Arrows are fletched at the Fletching menu: click Fletching in the Skill Tree.');
+    box.appendChild(note);
     return box;
   }
 
-  madeHeads(all, container, buttons) {
+  madeHeads(metalId, all, container, buttons) {
     const pr = this.progress;
-    const count = all ? pr.good('iron_bar') : Math.min(1, pr.good('iron_bar'));
-    this.queueSmithing(container, 'Forging arrowheads', count, 1, buttons, () => pr.forgeHeads(false), (done) => {
+    const metal = METALS.find((m) => m.id === metalId);
+    if (!metal) return;
+    const count = all ? pr.good(metal.barId) : Math.min(1, pr.good(metal.barId));
+    this.queueSmithing(container, `Forging ${metal.name.toLowerCase()} arrowheads`, count, 1, buttons, () => pr.forgeHeads(metalId, false), (done) => {
       this.game.audio.quest();
-      this.game.hud.toast(`Forged ${done * HEADS_PER_BAR} arrowheads`, 1600);
+      this.game.hud.toast(`Forged ${done} ${metal.name.toLowerCase()} arrowheads`, 1600);
       this.render();
     });
-  }
-
-  madeArrows(shaftId, all) {
-    const n = this.progress.fletchArrows(shaftId, all);
-    if (!n) return;
-    this.game.audio.quest();
-    const load = this.progress.data.quiverLoad;
-    const pocket = load?.id === 'iron_arrow' ? load.n : 0;
-    this.game.hud.toast(pocket ? `Made ${n} iron arrows · ${pocket} in the quiver` : `Made ${n} iron arrows`, 1800);
-    this.sparkForge();
-    this.render();
   }
 
   sparkForge() {

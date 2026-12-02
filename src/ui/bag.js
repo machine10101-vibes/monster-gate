@@ -500,7 +500,7 @@ function collect(game) {
   }].concat(game.progress.crafted('knife') ? [{
     key: 'tkife',
     name: 'Carving knife',
-    sub: 'Shaves a log into 15 shafts of that wood. A feather fletches each shaft at the forge.',
+    sub: 'Shaves a log into 15 shafts of that wood. A feather and an arrowhead fletch each shaft in the Fletching menu.',
     canvas: () => renderThumb({ kind: 'held', id: 'knife' }, 96),
     action: 'Carve',
     run: () => game.openCarve(),
