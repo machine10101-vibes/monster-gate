@@ -105,7 +105,7 @@ test('the Fletching menu opens from the Skill Tree tile and lists every arrow ty
   const hud = src('../src/ui/hud.js');
   assert.match(hud, /name === 'fletching'[\s\S]{0,200}mountFletching\(body, game\)/);
   const menu = src('../src/ui/fletching.js');
-  assert.match(menu, /METALS\.map|for \(const metal of METALS\)/);
+  assert.match(menu, /METALS\.map|for \(const \w+ of METALS\)/);
   assert.match(menu, /fletchArrows\(metal\.id, shaftId, all\)/);
   assert.match(menu, /Make 1/);
   assert.match(menu, /Make all/);

@@ -23,6 +23,7 @@ import { mountSpellbook } from './spellbook.js';
 import { mountTeleport } from './teleport.js';
 import { mountCarve, mountSmithy } from './smithy.js';
 import { mountFletching } from './fletching.js';
+import { mountForge } from './forge.js';
 import { mountJournal } from './journal.js';
 import { shortAddress } from '../wallet/klever.js';
 import { mountWalletSettings } from '../wallet/settings.js';
@@ -1102,7 +1103,7 @@ export class HUD {
       this.cleanup = game.catalog.mount(body);
     } else if (name === 'forge') {
       title.textContent = 'The Forge';
-      this.cleanup = game.catalog.mount(body, { forge: true });
+      this.cleanup = mountForge(body, game);
     } else if (name === 'smithy') {
       title.textContent = 'The Smithy';
       this.cleanup = mountSmithy(body, game);

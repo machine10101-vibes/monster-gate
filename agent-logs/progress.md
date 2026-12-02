@@ -762,3 +762,11 @@
 - Verification: npm test 835 pass / 0 fail (new tests/falenstine-country.test.js); npm run build ok; browser (vite :5199) boots with no page errors; walk sweep in the real world found 0 collisions on all roads and the west/east gate passages; world map shows Falenstine, farms, shrine and Saltwick.
 - Boot cost in the headless sandbox: ~104 s vs ~96 s before this change (swiftshader, dev server).
 - Not checked: north gate lane walk in the live world (plan BFS confirms it), mobile, any combat/quest regression by hand, server smoke (not re-run).
+
+## 2026-12-02 Crafting menus redesign: Forge, Fletching, Smithy (branch only, NOT published)
+- Forge (src/ui/forge.js): Armor / Weapons tabs; an icon strip of 3D-rendered kinds (Helms, Chest, Gloves, Legs, Boots, Shields; One/Two-Hand Swords, One/Two-Hand Hammers, Spears, Arrowheads); picking one lays out every metal's version as a 3D card with state (Ready to forge, Equipped, Forged, Smithing N); picking a card shows a drag-to-turn 3D viewer, requirements, stats, recipe chips (have/need) and a sticky Forge/Equip button using the existing smithing queue.
+- Fletching (src/ui/fletching.js): shelf of 3D arrows per metal, large spinning viewer, ingredient chips (head + shaft + feather) with 3D renders and have/need, wood picker with renders, Make 1 / Make all.
+- Smithy (src/ui/smithy.js): stock strip and a card per smelt: ore/coal chips -> bar chip (3D), level/XP pills, Smelt 1 / all with progress.
+- Shared helpers src/ui/craft.js, spinViewer export in src/ui/catalog.js, styles under "Crafting menus" in src/style.css, tests/crafting-menus.test.js.
+- Verification: npm test 838 pass / 0 fail; npm run build ok; browser (vite :5199): all three menus open without errors, arrowhead forging queue ran and toasted, smelt queue ran, mobile width 420 renders.
+- Not checked: forging an armor/weapon end to end (button and queue verified on arrowheads), tablet/touch, other panels still using the old Catalog forge mode (Catalog forge option is now unused).
