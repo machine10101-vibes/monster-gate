@@ -101,7 +101,8 @@ test('the game wires misses, armor, Defense and the level plate', () => {
   const mon = src('../src/entities/monsters.js');
   assert.match(mon, /this\.level = monsterLevel\(type\);\s*this\.armor = monsterArmor\(this\.level\);\s*this\.maxHp = monsterHp\(d\.hp\);/);
   assert.match(mon, /dmg = armoredDamage\(dmg, this\.level\);/);
-  assert.match(mon, /<small class="mon-lv">Lv \$\{this\.level\}<\/small>/);
+  assert.match(mon, /g\.hud\.monsterPlate\(this,/);
+  assert.match(src('../src/ui/hud.js'), /textContent = name \+ ' · Lv ' \+ level/);
   const player = src('../src/entities/player.js');
   assert.match(player, /dmg = defendedDamage\(dmg, g\.progress\?\.level\?\.\('defense'\) \|\| 1\);/);
   assert.doesNotMatch(player, /train\('strength'|train\?\.\('defense'/, 'Strength and Defense train only through the attack split');

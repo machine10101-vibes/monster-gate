@@ -397,3 +397,10 @@
 - Exact symptom: player reports repeated "disconnected / reconnecting" cycles. Render logs clean; server healthy.
 - Root cause: duplicate-login replacement closed the older socket with no reason; the older client's auto-reconnect kicked the newer one, looping.
 - Retry reason / outcome: fixed with a 'replaced' error frame and a client-side hold; tests added.
+
+## 2026-12-02 — Recover and verify bow and HUD update
+- Iteration 1, dependency install: npm returned `ENOENT ... mkdir '/home/agent/.npm'` in the sandbox. Cause: default cache was not writable. Retry: use a writable temporary cache. Outcome: installed client and persistence dependencies.
+- Iteration 1, test suite: three existing tests asserted the removed text status badge and monster nameplate markup. Cause: the new HUD intentionally replaced those DOM details. Retry: verify the same level and reconnect behavior through their new controls. Outcome: full suite passed.
+- Iteration 2, Chromium QA: the system Chromium path did not resolve, and the Playwright download returned HTTP 403. Retry: use a packaged headless Chromium from the available package registry and the temporary Vite server. Outcome: browser fixture ran.
+- Iteration 2, layout QA: open desktop chat put its button 212 px above the bottom; CSS still used a reversed flex column. Also found the monster portrait selector was scoped to the HUD rather than its sibling nameplate layer. Retry: align the chat button with the bottom edge and scope the portrait style to the nameplate layer. Outcome: desktop and both phone viewports passed.
+- Iteration 2, developer server: Vite with `--host` raised `uv_interface_addresses returned Unknown system error 1`. Cause: network interface discovery unavailable. Retry: bind specifically to `127.0.0.1`. Outcome: local Vite served the browser checks.

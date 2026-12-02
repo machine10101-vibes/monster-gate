@@ -633,7 +633,7 @@ test('auth reject latches Sign in panel and ignores later reconnecting (MG-MMO-3
   assert.equal(bare.errorCode(), 'auth');
 });
 
-test('paintHud hides the center Online chip once World 1 is live', () => {
+test('paintHud shows no text badge and preserves the reconnect control', () => {
   const view = new WorldView(stubGame(), { spawnRemote: stubRemote, search: '?mmo=1' });
   const status = {
     dataset: {},
@@ -652,9 +652,9 @@ test('paintHud hides the center Online chip once World 1 is live', () => {
   };
   view.status = STATUS.connecting;
   view.paintHud();
-  assert.equal(status.hidden, false);
+  assert.equal(status.hidden, true);
   assert.equal(status.dataset.state, STATUS.connecting);
-  assert.match(status.innerHTML, /Connecting/);
+  assert.equal(status.innerHTML, '');
 
   view.status = STATUS.online;
   view.online = 1;
@@ -664,8 +664,13 @@ test('paintHud hides the center Online chip once World 1 is live', () => {
 
   view.status = STATUS.error;
   view.paintHud();
+  assert.equal(status.hidden, true);
+  assert.equal(status.innerHTML, '');
+
+  view.status = STATUS.offline;
+  view.paintHud();
   assert.equal(status.hidden, false);
-  assert.match(status.innerHTML, /Error/);
+  assert.match(status.innerHTML, /aria-label="Reconnect to World 1"/);
 });
 
 test('world mode pill stays Online once the signed-in socket is live', () => {
@@ -691,24 +696,24 @@ test('world mode pill stays Online once the signed-in socket is live', () => {
     const view = new WorldView(stubGame(), { spawnRemote: stubRemote, search: '?mmo=1' });
     view.status = STATUS.connecting;
     view.paintHud();
-    assert.equal(pill.textContent, 'Connecting');
+    assert.equal(pill.textContent, '');
     assert.equal(pill.dataset.mode, 'connecting');
     assert.equal(pill.dataset.connectionState, STATUS.connecting);
 
     view.status = STATUS.online;
     view.paintHud();
-    assert.equal(pill.textContent, 'Online');
+    assert.equal(pill.textContent, '');
     assert.equal(pill.dataset.mode, 'online');
     assert.equal(pill['aria-label'], 'Connected to online play');
 
     view.status = STATUS.reconnecting;
     view.paintHud();
-    assert.equal(pill.textContent, 'Reconnecting');
-    assert.notEqual(pill.textContent, 'Offline');
+    assert.equal(pill.textContent, '');
+    assert.equal(pill['aria-label'], 'Connecting to online play');
 
     view.status = STATUS.offline;
     view.paintHud();
-    assert.equal(pill.textContent, 'Offline');
+    assert.equal(pill.textContent, '');
     assert.equal(pill.dataset.mode, 'offline');
   } finally {
     if (prev === undefined) delete globalThis.document;

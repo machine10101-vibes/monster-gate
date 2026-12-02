@@ -107,7 +107,8 @@ body.mmo-view #hud #top-left {
 
 #hud-corner-right #minimap-wrap {
   align-self: flex-end;
-  width: 142px;
+  width: 160px;
+  height: 160px;
 }
 #minimap-wrap #minimap { width: 100%; height: auto; aspect-ratio: 1; }
 #minimap-wrap #area-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -154,15 +155,63 @@ body.touch #center-bottom #cast-buttons { display: none; }
   #party-frame .mg-party-list { gap: 3px; max-height: 114px; }
   #party-frame .mg-party-list li { grid-template-columns: 28px minmax(0, 1fr); }
 }
-@media (max-width: 480px) {
-  body.touch #hud #hud-corner-right { right: calc(7px + var(--safe-r)); }
-  body.touch #hud #top-right .hud-status-row { width: min(154px, 41vw); }
-  body.touch #hud #world-chat { top: calc(244px + var(--safe-t)); }
-}
-@media (max-height: 500px) {
-  body.touch #hud #world-chat { left: calc(201px + var(--safe-l)); top: auto; }
-}
 body.photo-mode #hunter-frame, body.photo-mode #party-frame { display: none !important; }
 
 #party-frame .party-spirit { margin-top: 2px; height: 5px; }
 #party-frame .party-spirit i { background: linear-gradient(#509fc2, #2c6493); }
+
+/* Right edge with the device inset, without the old menu-column gutter. */
+body #hud #hud-corner-right,
+body.touch #hud #hud-corner-right {
+  right: calc(6px + var(--safe-r));
+  max-width: min(245px, calc(49vw - var(--safe-r)));
+}
+#hud #top-right .hud-status-row { width: auto; flex-wrap: nowrap; }
+
+/* Actual socket state, not whether the URL requested an online world. */
+:root #hud #world-mode-pill {
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  flex: 0 0 11px;
+  border: 0;
+  border-radius: 50%;
+  background: #eb464d;
+  box-shadow: none;
+}
+:root #hud #world-mode-pill[data-mode="online"] { background: #42dc6b; }
+:root #hud #world-status { padding: 0; border: 0; background: none; box-shadow: none; }
+#hud #world-status .wc-retry { min-width: 25px; min-height: 25px; font-size: 12px; }
+
+#hud #world-chat {
+  top: auto;
+  flex-direction: column;
+  left: calc(6px + var(--safe-l));
+  bottom: calc(6px + var(--safe-b));
+}
+#hud #world-chat .wc-toggle { order: 2; }
+body.touch #hud #world-chat { width: max-content; overflow: visible; }
+body.touch #hud #world-chat .wc-toggle { min-height: 36px; }
+body.touch #hud #world-chat .wc-body {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(360px, calc(100vw - 24px - var(--safe-l) - var(--safe-r)));
+  max-height: calc(100dvh - 48px - var(--safe-t) - var(--safe-b));
+}
+body.touch #hud #world-chat .wc-stack { min-height: 0; }
+
+#nameplates .nameplate.monster-frame {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px 3px 3px;
+}
+#nameplates .monster-portrait { width: 29px; flex: 0 0 29px; border-width: 2px; }
+#nameplates .monster-portrait[hidden], #nameplates .mon-details:empty { display: none; }
+
+/* Leave room for skill 5 next to the far-right map on short phones. */
+@media (max-height: 500px) {
+  body.touch #touch-btns #tb-skill5 { right: 44px; }
+}

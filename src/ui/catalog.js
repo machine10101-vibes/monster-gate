@@ -34,10 +34,15 @@ export function buildSubject(spec, silhouette) {
   let yaw = 0.6;
   let pitch = 0.26;
 
-  if (spec.kind === 'monster') {
+  let bustHead = null;
+  if (spec.kind === 'monster' || spec.kind === 'monsterPortrait') {
     const built = MONSTER_BUILDERS[spec.id]();
     tilt.add(built.root);
-    yaw = spec.id === 'wraith' ? 0.35 : 0.65;
+    if (spec.kind === 'monsterPortrait') {
+      bustHead = built.head || built.headG || built.parts?.head || null;
+      yaw = 0.15;
+      pitch = 0.06;
+    } else yaw = spec.id === 'wraith' ? 0.35 : 0.65;
   } else if (spec.kind === 'material') {
     const m = buildMaterialModel(spec.id);
     tilt.add(m);
@@ -141,8 +146,9 @@ export function buildSubject(spec, silhouette) {
       tilt.add(held);
     }
   } else if (spec.kind === 'portrait') {
-    const h = buildHumanoid({ ...spec.look, armor: spec.armor, parts: ['head'], hd: true });
+    const h = buildHumanoid({ ...spec.look, armor: spec.armor, parts: ['head', 'torso', 'armL', 'armR'], hd: true });
     tilt.add(h.root);
+    bustHead = h.head;
     yaw = -0.24;
     pitch = 0.06;
   } else if (spec.kind === 'hunter') {
@@ -180,10 +186,16 @@ export function buildSubject(spec, silhouette) {
   spin.add(tilt);
   spin.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(spin);
-  const c = box.getCenter(new THREE.Vector3());
+  const headBox = bustHead ? new THREE.Box3().setFromObject(bustHead, true) : null;
+  const bust = headBox && !headBox.isEmpty() ? headBox : box;
+  const c = bust.getCenter(new THREE.Vector3());
+  const size = bust.getSize(new THREE.Vector3());
+  const isPortrait = spec.kind === 'portrait' || spec.kind === 'monsterPortrait';
+  if (isPortrait && bust !== box) c.y -= size.y * 0.22;
   tilt.position.sub(c);
   spin.updateMatrixWorld(true);
   const sphere = new THREE.Box3().setFromObject(spin).getBoundingSphere(new THREE.Sphere());
+  if (isPortrait) sphere.radius = Math.max(size.x, size.y, size.z) * (bust === box ? 0.61 : 0.76);
 
   if (silhouette) {
     const mat = silhouetteMat();
