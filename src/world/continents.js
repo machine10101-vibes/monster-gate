@@ -17,8 +17,8 @@ const CASINDORA_CODES = [
   'SSJJJFFMMMRMMFFFMMCS',
   'SSJJFFMMMRMMMFWWWCSS',
   'SSSJFFMMHRHMWWEECSSS',
-  'SSSSHHHHHCSSEEEECSSS',
-  'SSSSSSHCCSSSSSECSSSS',
+  'SSSSHHHOOCSSEEEECSSS',
+  'SSSSSSHOOSSSSSECSSSS',
   'SSSSSSSSSSSSSSSSSSSS',
 ];
 
@@ -102,6 +102,28 @@ const casindora = buildContinent({
   tileId: (tx, tz) => `c${tx}-${tz}`,
   blurb: 'A second continent, twice the size of Noreldin. Volcanic highlands in the northwest, an arctic cape in the northeast, jungle in the west, central meadows and forest around a river and lake, badlands and desert in the southeast, and marsh in the southwest, all in open ocean.',
 });
+
+/**
+ * Casindora sits east of Noreldin in the one world: its tile (cx, cz) is world tile (CASINDORA_TX0 + cx, cz), so
+ * its tiles have their own corners in the open world (see falenstineLand.js).
+ */
+export const CASINDORA_TX0 = 12;
+
+/** Falenstine fills Casindora's tiles (7, 7) to (8, 8) on the south coast. They are built; the rest is outline. */
+const FALENSTINE_TILES = [
+  [7, 7, 'Castle Falenstine', 'The royal castle, its ward and the avenue to the market. Falenstine stands on Casindora\'s south coast, around a harbor inlet.'],
+  [8, 7, 'Falenstine East', 'The barracks yard, the temple quarter and the guild hall, behind the city wall.'],
+  [7, 8, 'Falenstine Harbor', 'The craft quarter and the west quay of the royal harbor, with the harbor fort across the channel.'],
+  [8, 8, 'Falenstine Docks', 'The east quay where the royal galleon moors, the customs house and the lighthouse on the east arm.'],
+];
+for (const [cx, cz, name, blurb] of FALENSTINE_TILES) {
+  const t = casindora.at(cx, cz);
+  Object.assign(t, { name, blurb, built: true, painted: false, kind: 'falenstine', biome: 'town', biomeName: 'Town', color: '#e6c36a' });
+}
+for (const t of casindora.tiles) {
+  t.gx = CASINDORA_TX0 + t.tx;
+  t.gz = t.tz;
+}
 
 export const CONTINENTS = [noreldin, casindora];
 export const DEFAULT_CONTINENT = noreldin.id;

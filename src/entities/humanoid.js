@@ -375,6 +375,20 @@ export function buildHumanoid(o = {}) {
         }
       for (let x = 5; x < 15; x++) for (let z = 15; z < 18; z++) H.set(x, rowY(11), z, J(shade(c.hatColor || 0x2f6f4f, 0.85), x, 11, z, seed, 0.05));
     }
+    if (c.hat === 'crown') {
+      // A circlet of gold with five points and a jewel at the front.
+      const gold = c.hatColor || 0xe6b73c;
+      for (let z = 3; z < 17; z++)
+        for (let x = 3; x < 17; x++) {
+          const d = Math.hypot(x + 0.5 - 10, z + 0.5 - 10);
+          if (d > 7.2 || d < 5.4) continue;
+          H.set(x, rowY(11), z, J(gold, x, 11, z, seed, 0.04));
+          const a = Math.atan2(z + 0.5 - 10, x + 0.5 - 10);
+          if (Math.sin(a * 5) > 0.55) for (let k = 1; k < 4; k++) H.set(x, rowY(11) + k, z, J(shade(gold, 1 + k * 0.04), x, 11 + k, z, seed, 0.03));
+        }
+      H.set(10, rowY(11), 17, 0xd02a3a);
+      H.set(10, rowY(11) + 1, 17, 0xd02a3a);
+    }
     if (c.hat === 'hood') {
       const col = c.hatColor || 0x3a2458;
       for (let z = 2; z < 18; z++)

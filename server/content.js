@@ -13,6 +13,7 @@ import { monsterHp } from '../src/data/combatStats.js';
 import { VOLCANO_DEN, inVolcanoDen } from '../src/data/volcanoDen.js';
 import { ICE_DEN, inIceDen } from '../src/data/iceDen.js';
 import { BUDGE_NEST, inBudgeNest, budgeNestFloor } from '../src/data/budgeNest.js';
+import { inFalenstine, inKeep } from '../src/data/falenstine.js';
 
 export const TILE_SIZE = 144;
 export const STARTER_TX = 4;
@@ -83,7 +84,9 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 
 export function zoneAt(x, z, realm) {
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z)) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inKeep(x, z)) return 'cave';
+  // Falenstine is open world: its streets are one zone, not a den.
+  if (inFalenstine(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
   const tz = STARTER_TZ + Math.floor(Number(z) / TILE_SIZE);
   return TILE_NAMES[tz]?.[tx] || 'Oakhollow';

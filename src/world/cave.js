@@ -291,12 +291,12 @@ export function leaveCave(game) {
   P.set(o.x, w.heightAt(o.x, o.z), o.z);
   const yaw = den.outerGate ? den.outerGate.yaw : Math.PI / 2;
   game.player.yaw = yaw;
-  game.cam.targetYaw = den.outerGate ? yaw + Math.PI : yaw;
+  game.cam.targetYaw = den.outerGate || den.interior ? yaw + Math.PI : yaw;
   den.cool = 1.6;
-  game.zone = den.outerGate ? w.zoneAt(o.x, o.z) : 9;
+  game.zone = den.outerGate || den.interior ? w.zoneAt(o.x, o.z) : 9;
   game.sky.indoors = false;
   game.snapCamera();
-  if (den.outerGate) {
+  if (den.outerGate || den.interior) {
     game.hud.setArea(den.area || 'Cinderfall');
     const [a, b] = den.areaBanner || ['The Smoking Mountain', 'Cinderfall'];
     game.hud.banner(a, b, 2400);

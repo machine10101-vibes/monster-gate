@@ -1526,6 +1526,7 @@ function dressSilverrun(world, land, spec) {
 
 function dressLand(world, land) {
   if (typeof land.kind === 'string' && land.kind.startsWith('gilantre')) return;
+  if (land.kind === 'falenstine') return; // dressed by dressFalenstine (src/world/falenstine.js)
   const m = world.models;
   const spec = SPECS[land.kind];
   const seed = spec.seed;

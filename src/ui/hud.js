@@ -139,6 +139,11 @@ function landMapLabels(world) {
 }
 
 function caveMapLabels(cave) {
+  if (cave.kind === 'falenstine') {
+    const o = cave.origin;
+    const at = (name, x, z) => ({ name, x: o.x + (x - 270), z: o.z + z, city: true });
+    return [at('Great Hall', 340, 60), at('Throne Room', 340, 150), at('Royal Gallery', 340, 240)];
+  }
   if (cave.kind === 'budge') {
     return [
       { name: 'Giant Budge Dragon', x: cave.nest.x, z: cave.nest.z - 3 },

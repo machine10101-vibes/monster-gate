@@ -1,4 +1,6 @@
 import { fbm, hash2, lerp, smoothstep } from '../engine/voxel.js';
+import { SHORE_DOCK } from '../data/falenstine.js';
+import { shoreCaptain } from '../data/falenstineFolk.js';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE, WATER_Y } from './terrain.js';
 
@@ -57,7 +59,7 @@ export const JUNGLE_SPECS = {
     rim: { e: true },
     knolls: [[28, 30, 8, 2.2], [112, 40, 8, 2.4], [60, 44, 6, 1.8]],
     roads: [[[72, 0], [70, 40], [72, 84], [72, 100]], [[0, 100], [30, 100], [60, 100], [104, 100], [130, 98]]],
-    piers: [{ x: 44, z0: 100, z1: 140, ship: 'brown', side: 1 }, { x: 104, z0: 100, z1: 141, fishing: true }],
+    piers: [{ x: 44, z0: 100, z1: 140, ship: 'brown', side: 1 }, { x: 104, z0: 100, z1: 141, fishing: true, ship: 'royal', side: 1 }],
     dress: { giants: 3, broadleaf: 14, palms: 12, bananas: 3, bamboo: 3, bigLeaves: 22, ferns: 20, heliconia: 6, orchids: 8, hibiscus: 8, bushes: 12, mangrove: 0, rocks: 8, boulders: 3, beachPalms: 20, driftwood: 10, shells: 40, starfish: 12, beachRocks: 12, crabs: 10 },
   },
   shellbeach: {
@@ -575,14 +577,23 @@ function buildPier(world, land, spec, J, p, place, jun) {
   jun.yards.push({ x: px, z: zs - 6, r: 12 });
 
   if (p.ship) {
-    const parts = pick(p.ship === 'black' ? J.shipBlack : J.shipBrown, 0);
+    const royal = p.ship === 'royal';
+    const parts = pick(royal ? J.shipRoyal : p.ship === 'black' ? J.shipBlack : J.shipBrown, 0);
     if (parts) {
-      const sx = px + p.side * 6.3;
-      const sz = zs + 25;
+      // The royal galleon is much bigger: it lies further out so its hull clears the fishing platform.
+      const sx = px + p.side * (royal ? SHORE_DOCK.shipDx : 6.3);
+      const sz = zs + (royal ? SHORE_DOCK.shipDz : 25);
       world.place(parts, sx, WATER_Y, sz, -Math.PI / 2, 1);
-      world.occupy(sx, sz, 10);
-      world.box(sx, sz, 4, 12);
+      world.occupy(sx, sz, royal ? 18 : 10);
+      world.box(sx, sz, royal ? 6.5 : 4, royal ? 21 : 12);
       world.lightSpots.push({ x: sx, y: WATER_Y + 5, z: sz - 8 * p.side, color: 0xffb347 });
+      if (royal) {
+        // Captain Merrow waits on the pier by the ship; the voyage to Falenstine starts with him.
+        (world.npcSpots ||= {})['merrow-shore'] = { x: px + SHORE_DOCK.captainDx, z: zs + SHORE_DOCK.captainDz };
+        (world.extraFolk ||= []).push(shoreCaptain('merrow-shore'));
+        world.royalShip = { x: sx, z: sz, pierX: px, pierZ: zs, landing: { x: px, z: zs + SHORE_DOCK.landingDz } };
+        for (const dz of [-14, -4, 6, 16]) world.lightSpots.push({ x: sx - 5, y: WATER_Y + 4, z: sz + dz, color: 0xffd9a0 });
+      }
     }
   }
   if (platform) {
