@@ -16,6 +16,8 @@ import { buildCave } from './cave.js';
 import { buildVolcanoDen } from './volcanoDen.js';
 import { buildIceDen } from './iceDen.js';
 import { buildBudgeNest } from './budgeNest.js';
+import { dressFalenstine, buildFalenstineKeep } from './falenstine.js';
+import { generateFalenstineLands } from './falenstineLand.js';
 import { buildRift } from './rift.js';
 import { buildColosseum, buildColosseumSignUpBoard } from './colosseum.js';
 import * as M from './models.js';
@@ -107,6 +109,7 @@ export class World {
     if (this.volcano?.contains(x, z)) return this.volcano.heightAt(x, z);
     if (this.iceDen?.contains(x, z)) return this.iceDen.heightAt(x, z);
     if (this.budgeNest?.contains(x, z)) return this.budgeNest.heightAt(x, z);
+    if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.heightAt(x, z);
     if (this.forestBridge?.contains(x, z)) return this.forestBridge.deckY;
     const d = this.dock;
     if (d && x > d.x0 && x < d.x1 && z > d.z - d.hw && z < d.z + d.hw) return d.y;
@@ -144,7 +147,7 @@ export class World {
     return this.heightAt(x, z) < WATER_Y;
   }
   zoneAt(x, z) {
-    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
+    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
     const land = this.landAt(x, z);
     if (!land) return ZONE.MOUNTAIN;
     const lx = Math.floor(x) - land.x0;
@@ -163,6 +166,7 @@ export class World {
     if (this.volcano?.contains(x, z)) return this.volcano.walkable(x, z);
     if (this.iceDen?.contains(x, z)) return this.iceDen.walkable(x, z);
     if (this.budgeNest?.contains(x, z)) return this.budgeNest.walkable(x, z);
+    if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.walkable(x, z);
     if (this.forestBridge?.contains(x, z)) return true;
     const h = this.heightAt(x, z);
     if (Math.hypot(x - CENTER.x, z - CENTER.z) < PLAY_RADIUS) return true;
@@ -422,6 +426,8 @@ export class World {
       { role: 'oak', x0: 0, z0: 0, data: this.data, tileId: STARTER.id, rim: {} },
       { role: 'south', x0: 0, z0: SOUTH_Z, data: this.south, tileId: southTile.id, banner: ['River Vale', 'Southford'], shade: 0, rim: { s: true } },
       ...generateRing(this.data, this.south),
+      // Falenstine, on Casindora's south coast: four more tiles in the open world.
+      ...generateFalenstineLands(),
     ];
     const atlas = buildAtlas();
     this.atlas = atlas;
@@ -479,6 +485,8 @@ export class World {
     this.volcano = buildVolcanoDen(this);
     this.iceDen = buildIceDen(this);
     this.budgeNest = buildBudgeNest(this);
+    this.falenstine = dressFalenstine(this);
+    this.falenstineKeep = buildFalenstineKeep(this);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
     this.den = this.cave;
     this.rift = buildRift(this);
@@ -1416,7 +1424,7 @@ export class World {
     this.streamRadius = radius;
     const pull = (obj) => {
       if (!obj) return;
-      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.rift?.group) {
+      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
         for (const child of [...obj.children]) pull(child);
         return;
       }
@@ -1691,6 +1699,16 @@ export class World {
     const img = mctx.createImageData(map.width, map.height);
     img.data.set(rgba);
     mctx.putImageData(img, 0, 0);
+    // Casindora's built tiles are not on Noreldin's grid, so the raster above leaves them blank: lay the sea and each
+    // painted land canvas straight onto the map at its own corner.
+    const casLands = this.lands.filter((l) => l.kind === 'falenstine');
+    if (casLands.length) {
+      const x0 = Math.min(...casLands.map((l) => l.x0));
+      const z0 = Math.min(...casLands.map((l) => l.z0));
+      mctx.fillStyle = 'rgb(21,69,112)';
+      mctx.fillRect((x0 - 16 - minX) * px, (z0 - 16 - minZ) * px, (W * 2 + 32) * px, (W * 2 + 32) * px);
+      for (const l of casLands) mctx.drawImage(this.tileCanvas[l.tileId], (l.x0 - minX) * px, (l.z0 - minZ) * px, W * px, W * px);
+    }
     this.minimapCanvas = map;
     this.minimapOrigin = { x: minX, z: minZ };
     this.minimapScale = px;
@@ -1725,9 +1743,9 @@ export class World {
     }
   }
 
-  /** The dens, each its own small map: the Darksycle cave, the Volcano Den, the Frozen Throne and the Budge Nest. */
+  /** The dens, each its own small map: the Darksycle cave, the Volcano Den, the Frozen Throne, the Budge Nest and the castle of Falenstine (the city itself is open world). */
   get dens() {
-    return [this.cave, this.volcano, this.iceDen, this.budgeNest].filter(Boolean);
+    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.falenstineKeep].filter(Boolean);
   }
 
   /** The den whose map holds this position, if any. */

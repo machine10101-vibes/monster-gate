@@ -1,4 +1,5 @@
-import { GRID, TILES, TILE_COUNT, paintTileMap } from '../world/tiles.js';
+import { paintTileMap } from '../world/tiles.js';
+import { CONTINENTS, DEFAULT_CONTINENT, continentById, landTiles } from '../world/continents.js';
 import { captureTileView } from '../world/tileview.js';
 
 const thumbs = new Map();
@@ -11,14 +12,14 @@ function thumb(tile, game) {
   c.width = CELL;
   c.height = CELL;
   const ctx = c.getContext('2d');
-  if (!tile.built) {
+  if (!tile.built && !tile.painted) {
     ctx.fillStyle = '#6d5a44';
     ctx.fillRect(0, 0, CELL, CELL);
     thumbs.set(tile.id, c);
     return c;
   }
   paintTileMap(c, tile);
-  const land = game.world.tileCanvas?.[tile.id];
+  const land = tile.built ? game.world.tileCanvas?.[tile.id] : null;
   if (land) {
     ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = 0.84;
@@ -30,22 +31,24 @@ function thumb(tile, game) {
 }
 
 /** Soften biome seams so the 10×10 map is not a grid of hard rectangles. */
-function blendThumbs() {
-  const w = GRID * CELL;
+function blendThumbs(cont) {
+  const { cols, rows, tiles } = cont;
+  const w = cols * CELL;
+  const h = rows * CELL;
   const atlas = document.createElement('canvas');
   atlas.width = w;
-  atlas.height = w;
+  atlas.height = h;
   const actx = atlas.getContext('2d');
-  for (const tile of TILES) {
+  for (const tile of tiles) {
     const c = thumbs.get(tile.id);
     if (c) actx.drawImage(c, tile.tx * CELL, tile.tz * CELL);
   }
-  const src = actx.getImageData(0, 0, w, w);
-  const out = actx.createImageData(w, w);
+  const src = actx.getImageData(0, 0, w, h);
+  const out = actx.createImageData(w, h);
   out.data.set(src.data);
   const band = 16;
   const mix = (x, y, nx, ny, t) => {
-    if (nx < 0 || ny < 0 || nx >= w || ny >= w || t <= 0) return;
+    if (nx < 0 || ny < 0 || nx >= w || ny >= h || t <= 0) return;
     const i = (y * w + x) * 4;
     const j = (ny * w + nx) * 4;
     const k = Math.max(0, Math.min(1, t));
@@ -53,8 +56,8 @@ function blendThumbs() {
     out.data[i + 1] += (src.data[j + 1] - out.data[i + 1]) * k;
     out.data[i + 2] += (src.data[j + 2] - out.data[i + 2]) * k;
   };
-  for (let tz = 0; tz < GRID; tz++) {
-    for (let tx = 0; tx < GRID; tx++) {
+  for (let tz = 0; tz < rows; tz++) {
+    for (let tx = 0; tx < cols; tx++) {
       for (let ly = 0; ly < CELL; ly++) {
         for (let lx = 0; lx < CELL; lx++) {
           const x = tx * CELL + lx;
@@ -66,34 +69,45 @@ function blendThumbs() {
             return t <= 0 ? 0 : t * t * (3 - 2 * t) * 0.62;
           };
           if (lx < band && tx > 0) mix(x, y, x - (band - lx), y, fall(lx));
-          if (lx >= CELL - band && tx < GRID - 1) mix(x, y, x + (lx - (CELL - band) + 1), y, fall(CELL - 1 - lx));
+          if (lx >= CELL - band && tx < cols - 1) mix(x, y, x + (lx - (CELL - band) + 1), y, fall(CELL - 1 - lx));
           if (ly < band && tz > 0) mix(x, y, x, y - (band - ly), fall(ly));
-          if (ly >= CELL - band && tz < GRID - 1) mix(x, y, x, y + (ly - (CELL - band) + 1), fall(CELL - 1 - ly));
+          if (ly >= CELL - band && tz < rows - 1) mix(x, y, x, y + (ly - (CELL - band) + 1), fall(CELL - 1 - ly));
         }
       }
     }
   }
   actx.putImageData(out, 0, 0);
-  for (const tile of TILES) {
+  for (const tile of tiles) {
     const c = thumbs.get(tile.id);
     if (!c) continue;
     c.getContext('2d').drawImage(atlas, tile.tx * CELL, tile.tz * CELL, CELL, CELL, 0, 0, CELL, CELL);
   }
 }
 
-function ensureThumbs(game) {
-  if (thumbs.size >= TILES.length) return;
-  for (const tile of TILES) thumb(tile, game);
-  blendThumbs();
+const blended = new Set();
+
+function ensureThumbs(game, cont) {
+  if (blended.has(cont.id)) return;
+  for (const tile of cont.tiles) thumb(tile, game);
+  blendThumbs(cont);
+  blended.add(cont.id);
 }
 
 export function resetWorldMapThumbs() {
   thumbs.clear();
+  blended.clear();
 }
 
-/** The 100-tile world map. Selecting a tile shows that plot from above. */
+/**
+ * The World Creator: every continent's tile map. The tabs switch between continents, and selecting a tile shows
+ * that plot from above. Noreldin is the built land; Casindora is an outline with its basic environments.
+ */
 export function mountWorldMap(body, game) {
-  let sel = game.world.activeTile || TILES.find((t) => t.built);
+  let cont = continentById(DEFAULT_CONTINENT);
+  const picked = {};
+  const firstOf = (c) => (c.id === DEFAULT_CONTINENT ? (game.world.activeTile || c.tiles.find((t) => t.built)) : landTiles(c)[0] || c.tiles[0]);
+  const selOf = () => picked[cont.id] || firstOf(cont);
+  let sel = selOf();
   let token = 0;
   let alive = true;
 
@@ -105,17 +119,40 @@ export function mountWorldMap(body, game) {
 
     const left = document.createElement('div');
     left.className = 'wm-left';
+    const tabs = document.createElement('div');
+    tabs.className = 'wm-tabs';
+    tabs.setAttribute('role', 'tablist');
+    for (const c of CONTINENTS) {
+      const t = document.createElement('button');
+      t.type = 'button';
+      t.className = 'wm-tab' + (c.id === cont.id ? ' on' : '');
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-selected', c.id === cont.id ? 'true' : 'false');
+      t.dataset.continent = c.id;
+      t.innerHTML = `<b>${c.name}</b><small>${c.tiles.length} tiles</small>`;
+      t.onclick = () => {
+        if (c.id === cont.id) return;
+        picked[cont.id] = sel;
+        cont = c;
+        sel = selOf();
+        game.audio.select();
+        paint();
+      };
+      tabs.appendChild(t);
+    }
+    left.appendChild(tabs);
     const note = document.createElement('p');
     note.className = 'wm-note';
-    note.textContent = `${TILE_COUNT} lands. North is up. Gold names are the areas and cities that are built.`;
+    note.textContent = `${cont.name}: ${cont.cols} by ${cont.rows}, ${cont.tiles.length} lands. North is up. ${cont.blurb}`;
     left.appendChild(note);
     const grid = document.createElement('div');
-    grid.className = 'wm-grid';
-    ensureThumbs(game);
-    for (const tile of TILES) {
+    grid.className = 'wm-grid' + (cont.cols > 12 ? ' dense' : '');
+    grid.style.gridTemplateColumns = `repeat(${cont.cols}, minmax(0, 1fr))`;
+    ensureThumbs(game, cont);
+    for (const tile of cont.tiles) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'wm-cell' + (tile.built ? ' built' : '') + (tile.id === sel.id ? ' sel' : '');
+      b.className = 'wm-cell' + (tile.built ? ' built' : '') + (tile.painted && tile.biome === 'sea' ? ' sea' : '') + (tile.id === sel.id ? ' sel' : '');
       b.title = `${tile.name} — ${tile.biomeName}. Tile ${tile.n}`;
       const cv = document.createElement('canvas');
       cv.width = CELL;
@@ -134,6 +171,7 @@ export function mountWorldMap(body, game) {
       b.appendChild(name);
       b.onclick = () => {
         sel = tile;
+        picked[cont.id] = tile;
         game.audio.select();
         paint();
       };
@@ -146,11 +184,11 @@ export function mountWorldMap(body, game) {
     right.className = 'wm-detail';
     const head = document.createElement('div');
     head.className = 'wm-head';
-    head.innerHTML = `<b>${sel.name}</b><span>Tile ${sel.n} of ${TILE_COUNT}</span>`;
+    head.innerHTML = `<b>${sel.name}</b><span>${cont.name} · tile ${sel.n} of ${cont.tiles.length}</span>`;
     right.appendChild(head);
     const meta = document.createElement('p');
     meta.className = 'wm-meta';
-    meta.textContent = `Column ${sel.tx + 1}, row ${sel.tz + 1} · ${sel.biomeName} · ${sel.built ? 'Built' : 'Planned'}`;
+    meta.textContent = `Column ${sel.tx + 1}, row ${sel.tz + 1} · ${sel.biomeName} · ${sel.built ? 'Built' : sel.painted ? 'Outline only' : 'Planned'}`;
     right.appendChild(meta);
     const blurb = document.createElement('p');
     blurb.className = 'wm-blurb';
@@ -166,7 +204,7 @@ export function mountWorldMap(body, game) {
       sctx.imageSmoothingEnabled = true;
       sctx.imageSmoothingQuality = 'high';
       sctx.drawImage(land, 0, 0, 384, 384);
-    } else if (sel.built) paintTileMap(shot, sel);
+    } else if (sel.built || sel.painted) paintTileMap(shot, sel);
     else {
       sctx.fillStyle = '#6d5a44';
       sctx.fillRect(0, 0, 384, 384);

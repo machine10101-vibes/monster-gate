@@ -739,3 +739,17 @@
 - Verified on current main `21850a55d66809af0dc319f4a4040d3c6516db05`: 13 focused tests, including simulated hunter movement to the Giant and across the field boundary; production build; two-client world smoke; 815/815 full tests. The existing Windows-only ledger URL path test received a temporary local `fileURLToPath` workaround for the full run and was restored afterward.
 - Reflection proposal: update the ledger test to use `fileURLToPath` on Windows, then run the full suite on both Windows and Linux before changing project rules. No rule change was made.
 - Commit and deployment status: PR pending.
+## World Creator: continents (Noreldin, Casindora)
+- The current 10x10 map is now the continent Noreldin (src/world/continents.js wraps TILES; tiles.js is unchanged apart from sharing BIOMES, a new desert biome and continent-aware blending via tile.at).
+- New continent Casindora: 20x10 = 200 tiles (twice Noreldin), surrounded by ocean, 98 land tiles in one connected landmass: volcanic NW, arctic NE cape, jungle W, central meadows/forest/river/lake, badlands and desert SE, marsh SW. Outline and biomes only; nothing built (all tiles painted, `built:false`).
+- World Creator (ui/worldmap.js) has continent tabs, per-continent grid, selection and thumbnails. The panel is titled "World Creator".
+- Interpretation: "2x the tile size" taken as twice the number of tiles (200). Grid size is a constant in CASINDORA_CODES.
+- Verification: npm test 819/819 (tests/continents.test.js: 6); build ok. Browser: tabs switch, 100/200 cells, per-continent detail pane, no page errors. Not published.
+
+## 2026-12-02 Falenstine, royal galleon and voyage (NOT published; awaiting "publish")
+- Open-world city on Casindora tiles (7,7)-(8,8) (world x2160.., z288..), harbor inlet with walls/towers/arms, ~30 buildings, market square, 52 city NPCs; castle is a den-style 3-floor interior (23 NPCs) entered by the castle door; stairs warp between floors.
+- Royal galleon + Captain Merrow at the Pirate Shore pier; free 10s voyage (skippable) both ways via game.travelTo.
+- Verification: npm test 827 pass / 0 fail (new tests/falenstine.test.js; updated budge-nest, dens, continents tests); npm run test:persistence 41 pass; npm run build ok; node server/scripts/smoke.mjs ok.
+- Browser (vite :5199, swiftshader): booted with no page errors; screenshots of pier+captain, quay, market square, castle door, great hall; castle door warp into den works; minimap shows Falenstine.
+- Not checked: voyage with real countdown, walking all floors/stairs, NPC dialogs for each service, other browsers/mobile, combat core loop regression by hand.
+- PERSISTENCE: server/persistence/schema.js WORLD_BOUNDS.maxX 1000 -> 4200 needs user approval before publish.

@@ -34,7 +34,8 @@ export const MAX_HP = 200;
 export const MAX_MANA = 400;
 export const MAX_STAMINA = 400;
 export const DEFAULT_POS = { zone: 'over', x: 72, y: 3, z: 72.5, yaw: 0 };
-export const WORLD_BOUNDS = { minX: -800, maxX: 1000, minY: -40, maxY: 120, minZ: -800, maxZ: 900 };
+// maxX reaches Casindora (Falenstine stands near x 2300).
+export const WORLD_BOUNDS = { minX: -800, maxX: 4200, minY: -40, maxY: 120, minZ: -800, maxZ: 900 };
 export const ZONES = new Set(['over', 'cave']);
 export const POTION_IDS = new Set(['potion', 'manapotion']);
 export const LOOK_LIMITS = { skin: 5, hair: 7, style: 4, tunic: 7 };

@@ -98,6 +98,41 @@ function cfgBrown() {
   };
 }
 
+/** The royal galleon Tidecaller: the Falenstine ferry. Longer and broader than the pirate ships, royal blue and gold under cream sails. */
+function cfgRoyal() {
+  const cream = [0xf4efe4, 0xece4d2, 0xfaf6ea];
+  return {
+    name: 'royal',
+    s: 0.16,
+    L: 40,
+    B: 12,
+    seed: 41,
+    hullBlack: [0x1f3a5f, 0x264670, 0x1b3252],
+    seam: 0x13233a,
+    strake: 0xd8c8a0,
+    keel: 0x2a1a10,
+    trim: 0xe6b73c,
+    stripe: 0xf4efe4,
+    deck: [0xc09a62, 0xb88f58, 0xcaa46c],
+    ports: true,
+    masts: [
+      { X: 11.0, top: 20.0, lower: 11.0, mid: 16.0, name: 'fore' },
+      { X: 1.2, top: 23.0, lower: 12.5, mid: 18.0, name: 'main' },
+      { X: -9.6, top: 18.0, lower: 9.5, mid: 14.0, name: 'miz' },
+    ],
+    sails: [
+      { m: 1, yard: 10.5, foot: 5.0, wTop: 6.2, wBot: 6.6, belly: 1.2, set: true, col: cream },
+      { m: 1, yard: 16.0, foot: 11.0, wTop: 4.4, wBot: 4.9, belly: 1.0, set: true, col: cream },
+      { m: 1, yard: 20.5, foot: 20.5, wTop: 3.1, furl: true, col: [0xece4d2] },
+      { m: 0, yard: 10.0, foot: 5.2, wTop: 5.2, wBot: 5.5, belly: 1.1, set: true, col: cream },
+      { m: 0, yard: 14.8, foot: 14.8, wTop: 4.0, furl: true, col: [0xece4d2] },
+      { m: 0, yard: 18.2, foot: 18.2, wTop: 2.7, furl: true, col: [0xece4d2] },
+      { m: 2, yard: 9.0, foot: 9.0, wTop: 4.3, furl: true, col: [0xece4d2] },
+      { m: 2, yard: 13.5, foot: 10.0, wTop: 3.1, wBot: 3.4, belly: 0.8, set: true, col: cream },
+    ],
+  };
+}
+
 function galleon(cfg) {
   const { s, L, B, seed } = cfg;
   const H = hullShape(L, B);
@@ -106,7 +141,7 @@ function galleon(cfg) {
   const oy = Math.round(2.6 / s);
   const sxN = Math.round((L + 1.2 + 6.2) / s);
   const syN = Math.round((cfg.masts[1].top + 3.0) / s);
-  const oz = Math.round(5.6 / s);
+  const oz = Math.round(Math.max(5.6, B / 2 + 1.4) / s);
   const szN = oz * 2;
   const M = new VoxelModel(sxN, syN, szN);
   const T = (X) => ox + X / s;
@@ -1171,6 +1206,7 @@ export function buildShips(kit) {
   return {
     shipBlack: L('shipBlack', () => galleon(cfgBlack())),
     shipBrown: L('shipBrown', () => galleon(cfgBrown())),
+    shipRoyal: L('shipRoyal', () => galleon(cfgRoyal())),
     shipWreck: L('shipWreck', wreck),
     pierSegment: L('pierSegment', buildPierSegment),
     pierEnd: L('pierEnd', buildPierEnd),

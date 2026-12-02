@@ -65,6 +65,7 @@ export const LODS = {
   shack: { k: 2, thr: 0.3 },
   shipBlack: { k: 2, thr: 0.25 },
   shipBrown: { k: 2, thr: 0.25 },
+  shipRoyal: { k: 2, thr: 0.25 },
   shipWreck: { k: 2, thr: 0.25 },
   pierSegment: { k: 3.2, thr: 0.12 },
   pierEnd: { k: 3.2, thr: 0.12 },

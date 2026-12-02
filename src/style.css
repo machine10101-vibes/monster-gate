@@ -3658,6 +3658,16 @@ body.touch .stash-slot.holding {
 .wm-left { min-width: 0; }
 .wm-grid { display: grid; gap: 0; grid-template-columns: repeat(10, minmax(0, 1fr)); }
 .wm-detail { min-width: 0; }
+.wm-tabs { display: flex; gap: 6px; margin: 0 0 8px; flex-wrap: wrap; }
+.wm-tab { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 12px; border: 1px solid #3a3f4a; border-radius: 6px; background: #151a21; color: #c5cedb; cursor: pointer; }
+.wm-tab b { font-family: var(--font-px); font-size: 11px; color: #e8eef7; }
+.wm-tab small { font-size: 11px; color: #8a94a6; }
+.wm-tab.on { border-color: #ffe27a; background: #232a33; }
+.wm-tab.on b { color: #ffe27a; }
+/* A wide continent shows tile numbers only; the name is in the tooltip and the detail pane. */
+.wm-grid.dense .wm-name { display: none; }
+.wm-grid.dense .wm-num { font-size: 7px; }
+.wm-grid.dense .wm-cell.sea .wm-num { display: none; }
 .wm-cell { position: relative; container-type: inline-size; padding: 0; border: 0; border-radius: 0; overflow: hidden; aspect-ratio: 1; touch-action: auto; background: #111; }
 .wm-cell canvas { width: 100%; height: 100%; display: block; image-rendering: auto; }
 .wm-num {
@@ -6463,3 +6473,40 @@ body.touch .fl-tab { width: 60px; padding: 6px 2px 4px; }
 body.touch .bag-grid, body.touch .bag-grid.slots { grid-template-columns: repeat(auto-fill, 56px); }
 body.touch .bag-grid .bag-cell, body.touch .bag-grid .bag-cell.empty { width: 56px; min-height: 56px; }
 body.touch .bag-grid .bag-cell canvas, body.touch .bag-grid.slots .bag-cell canvas { width: 44px; height: 44px; }
+
+/* The voyage: the royal galleon crossing the sea between the Pirate Shore and Falenstine. */
+#voyage {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(#f6d9a0 0%, #f2b27a 30%, #7fb8d8 52%, #2c78a8 53%, #123d68 100%);
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.7s ease;
+  animation: voy-in 0.6s ease-out both;
+}
+#voyage.hidden { display: none; }
+#voyage.fade-out { opacity: 0; pointer-events: none; }
+#voyage .voy-sea { position: absolute; inset: 0; }
+#voyage .voy-sun { position: absolute; left: 68%; top: 22%; width: 90px; height: 90px; border-radius: 50%; background: #fff3c0; box-shadow: 0 0 80px 30px rgba(255, 226, 150, 0.6); }
+#voyage .voy-cloud { position: absolute; height: 22px; border-radius: 22px; background: rgba(255, 255, 255, 0.7); animation: voy-cloud 60s linear infinite; }
+#voyage .voy-cloud.c1 { top: 14%; left: -10%; width: 180px; }
+#voyage .voy-cloud.c2 { top: 28%; left: -30%; width: 260px; animation-duration: 90s; opacity: 0.6; }
+#voyage .voy-ship { position: absolute; left: 50%; top: 31%; width: min(46vw, 360px); transform: translateX(-50%); animation: voy-bob 3.2s ease-in-out infinite; filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.35)); }
+#voyage .voy-waves { position: absolute; left: -10%; right: -10%; height: 30%; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.16) 0 14px, transparent 14px 56px); animation: voy-waves 4s linear infinite; }
+#voyage .voy-waves.w1 { top: 53%; }
+#voyage .voy-waves.w2 { top: 64%; opacity: 0.7; animation-duration: 6s; animation-direction: reverse; }
+#voyage .voy-card { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 34vh; padding: 16px 22px; max-width: min(92vw, 460px); text-align: center; background: rgba(8, 14, 24, 0.72); border: 2px solid #e6b73c; border-radius: 8px; color: #f4efe4; }
+#voyage .voy-title { font-family: var(--font-px); font-size: clamp(14px, 3.4vw, 22px); color: #ffe27a; }
+#voyage .voy-sub { font-size: 14px; line-height: 1.4; color: #dfe8f2; }
+#voyage .voy-bar { width: min(300px, 70vw); height: 8px; overflow: hidden; border: 1px solid #8a6a2a; border-radius: 99px; background: rgba(0, 0, 0, 0.5); }
+#voyage .voy-bar i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #2c78a8, #ffe27a); transition: width 0.1s linear; }
+#voyage .voy-count { font-size: 13px; letter-spacing: 0.06em; color: #c5d4e4; }
+#voyage .voy-skip { pointer-events: auto; min-width: 150px; }
+@keyframes voy-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes voy-bob { 0%, 100% { transform: translateX(-50%) translateY(0) rotate(-1.2deg); } 50% { transform: translateX(-50%) translateY(10px) rotate(1.2deg); } }
+@keyframes voy-waves { from { transform: translateX(0); } to { transform: translateX(-56px); } }
+@keyframes voy-cloud { from { transform: translateX(0); } to { transform: translateX(130vw); } }

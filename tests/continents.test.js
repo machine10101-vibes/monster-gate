@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { CONTINENTS, DEFAULT_CONTINENT, continentById, landTiles } from '../src/world/continents.js';
+import { GRID, TILES, TILE_COUNT, sampleBlended } from '../src/world/tiles.js';
+
+const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const casindora = continentById('casindora');
+const noreldin = continentById('noreldin');
+
+test('Noreldin is the current map, unchanged: 10 by 10 tiles', () => {
+  assert.equal(noreldin.name, 'Noreldin');
+  assert.equal(noreldin.tiles, TILES, 'the same tiles the game builds on');
+  assert.equal(noreldin.cols, GRID);
+  assert.equal(noreldin.rows, GRID);
+  assert.equal(noreldin.tiles.length, TILE_COUNT);
+  assert.equal(DEFAULT_CONTINENT, 'noreldin');
+  assert.deepEqual(CONTINENTS.map((c) => c.id), ['noreldin', 'casindora']);
+});
+
+test('Casindora has twice the tiles of Noreldin', () => {
+  assert.equal(casindora.name, 'Casindora');
+  assert.equal(casindora.tiles.length, noreldin.tiles.length * 2);
+  assert.equal(casindora.cols * casindora.rows, 200);
+  assert.equal(new Set(casindora.tiles.map((t) => t.id)).size, 200, 'tile ids are unique');
+  assert.equal(new Set(casindora.tiles.map((t) => t.name)).size, 200, 'tile names are unique');
+  for (const t of casindora.tiles) assert.ok(!noreldin.tiles.some((n) => n.id === t.id), 'ids never collide with Noreldin');
+});
+
+test('Casindora is one continent surrounded by ocean', () => {
+  const { cols, rows, tiles } = casindora;
+  const edge = tiles.filter((t) => t.tx === 0 || t.tz === 0 || t.tx === cols - 1 || t.tz === rows - 1);
+  assert.ok(edge.every((t) => t.biome === 'sea'), 'the whole outer ring is sea');
+  const land = landTiles(casindora);
+  assert.ok(land.length >= 60 && land.length <= 130, `a continent, not a speck (${land.length} land tiles)`);
+  const seen = new Set([land[0].id]);
+  const stack = [land[0]];
+  while (stack.length) {
+    const t = stack.pop();
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = casindora.at(t.tx + dx, t.tz + dz);
+      if (n && n.biome !== 'sea' && !seen.has(n.id)) {
+        seen.add(n.id);
+        stack.push(n);
+      }
+    }
+  }
+  assert.equal(seen.size, land.length, 'every land tile joins the one landmass');
+});
+
+test('Casindora has the basic environments; only Falenstine is built', () => {
+  const biomes = new Set(landTiles(casindora).map((t) => t.biome));
+  for (const b of ['peaks', 'arctic', 'volcanic', 'forest', 'jungle', 'meadow', 'desert', 'marsh', 'river', 'lake', 'coast']) assert.ok(biomes.has(b), `has ${b}`);
+  assert.ok(casindora.tiles.every((t) => (t.kind === 'falenstine' ? t.built : !t.built && t.painted)));
+  assert.equal(casindora.tiles.filter((t) => t.built).length, 4, 'Falenstine fills four tiles');
+  assert.ok(casindora.tiles.every((t) => t.continent === 'casindora'));
+});
+
+test('a Casindora tile blends with its own neighbours, not Noreldin\'s', () => {
+  const t = casindora.at(19, 5);
+  assert.equal(t.biome, 'sea');
+  const s = sampleBlended(t, 0.5, 0.5);
+  assert.ok(Number.isFinite(s.h) && Number.isFinite(s.r));
+  assert.equal(casindora.at(20, 0), null);
+  assert.equal(casindora.at(-1, 0), null);
+  assert.equal(casindora.at(19, 9).tx, 19);
+});
+
+test('the World Creator switches between continents', () => {
+  const map = src('../src/ui/worldmap.js');
+  assert.match(map, /for \(const c of CONTINENTS\)/);
+  assert.match(map, /className = 'wm-tab'/);
+  assert.match(map, /gridTemplateColumns = `repeat\(\$\{cont\.cols\}/);
+  assert.match(map, /cont = c;/);
+  assert.match(map, /ensureThumbs\(game, cont\)/);
+  assert.match(map, /paintTileMap\(c, tile\)/);
+  const hud = src('../src/ui/hud.js');
+  assert.match(hud, /title\.textContent = 'World Creator';/);
+  assert.match(hud, /Noreldin and Casindora/);
+});

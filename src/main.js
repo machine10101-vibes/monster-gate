@@ -91,6 +91,8 @@ import { BUDGE_NEST } from './data/budgeNest.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
 import { ZONE, GATE, GUILD, MINE } from './world/terrain.js';
 import { updateCaveTravel, tendCaveDragon, restoreOverworld, enterCave } from './world/cave.js';
+import { updateFalenstine } from './world/falenstineTravel.js';
+import { offerVoyage } from './ui/voyage.js';
 import { updateCeilingSpikes } from './world/volcanoSpikes.js';
 import { updateRift, enterRift, lootRiftChest, leaveRift, tryEnterRift, riftReady, syncRiftFollow } from './world/rift.js';
 import {
@@ -3990,7 +3992,7 @@ class Game {
         return;
       }
     }
-    const crate = this.world.storage;
+    const crate = this.activeCrate();
     const sd = crate ? Math.hypot(p.x - crate.x, p.z - crate.z) : 99;
     const closerThanShops = () => {
       const shop = (spot) => (spot ? Math.hypot(p.x - spot.x, p.z - spot.z) : 99);
@@ -4072,6 +4074,17 @@ class Game {
     }
     if (near.def.service === 'alchemy' && !script) {
       this.openAlchemy();
+      return;
+    }
+    if (near.def.service === 'storage' && !script) {
+      this.openStorage();
+      return;
+    }
+    if (near.def.service === 'voyage' && !script) {
+      this.talkNpc = near;
+      this.talkScript = null;
+      near.dialogLeft = 0;
+      offerVoyage(this, near);
       return;
     }
     this.talkNpc = near;
@@ -4201,7 +4214,7 @@ class Game {
   }
 
   updateAlchemy(dt) {
-    const { spot: a, d } = this.nearestSpot([this.world.alchemy, this.world.gilantreAlchemy]);
+    const { spot: a, d } = this.nearestSpot([this.world.alchemy, this.world.gilantreAlchemy, this.world.falenstine?.stations?.alchemy]);
     this._alchemySpot = a;
     if (!a) return;
     this.alchemyNear = d < 3.4 && this.started;
@@ -4487,11 +4500,16 @@ class Game {
     return true;
   }
 
+  /** The storage crate the hunter is nearest to: Oakhollow's, or the Vault's in Falenstine. */
+  activeCrate() {
+    return this.nearestSpot([this.world.storage, this.world.falenstine?.stations?.storage]).spot || this.world.storage;
+  }
+
   openStorage() {
     this.hud.openPanel('storage', this);
     this.hud.panelId = 'storage';
     this.audio.select();
-    const c = this.world.storage;
+    const c = this.activeCrate();
     if (c) {
       c.open = true;
       this.fx.burst(c.x, c.y + 1.2, c.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
@@ -4499,7 +4517,7 @@ class Game {
   }
 
   updateStorage() {
-    const c = this.world.storage;
+    const c = this.activeCrate();
     if (!c) return;
     const P = this.player.pos;
     const d = Math.hypot(P.x - c.x, P.z - c.z);
@@ -4519,7 +4537,7 @@ class Game {
   }
 
   clickStorage() {
-    const c = this.world.storage;
+    const c = this.activeCrate();
     const aim = this.input.aim;
     if (!c || !this.started || !aim.has || this.input.touch) return false;
     const P = this.player.pos;
@@ -4691,7 +4709,7 @@ class Game {
   }
 
   updateForge(dt) {
-    const { spot: f, d } = this.nearestSpot([this.world.forge, this.world.gilantreForge]);
+    const { spot: f, d } = this.nearestSpot([this.world.forge, this.world.gilantreForge, this.world.falenstine?.stations?.forge]);
     this._forgeSpot = f;
     if (!f) return;
     this.forgeNear = d < 3.6 && this.started;
@@ -4725,6 +4743,12 @@ class Game {
     const hud = this.hud;
     if (hud.skillPicker) {
       if (inp.take('escape')) hud.closeSkillPicker();
+      inp.releaseControls();
+      this.uiBlocking = true;
+      return;
+    }
+    // Under sail: the voyage card is up and the hunter cannot move.
+    if (this.voyage) {
       inp.releaseControls();
       this.uiBlocking = true;
       return;
@@ -5057,6 +5081,7 @@ class Game {
 
     if (!this.campParked) this.player.update(dt);
     updateCaveTravel(this, dt);
+    updateFalenstine(this, dt);
     tendCaveDragon(this, dt);
     if (this.world.realm === 'cave') this.world.den.update?.(dt);
     updateCeilingSpikes(this, dt);

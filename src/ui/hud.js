@@ -139,6 +139,11 @@ function landMapLabels(world) {
 }
 
 function caveMapLabels(cave) {
+  if (cave.kind === 'falenstine') {
+    const o = cave.origin;
+    const at = (name, x, z) => ({ name, x: o.x + (x - 270), z: o.z + z, city: true });
+    return [at('Great Hall', 340, 60), at('Throne Room', 340, 150), at('Royal Gallery', 340, 240)];
+  }
   if (cave.kind === 'budge') {
     return [
       { name: 'Giant Budge Dragon', x: cave.nest.x, z: cave.nest.z - 3 },
@@ -1073,7 +1078,7 @@ export class HUD {
       title.textContent = 'Skill & Spell Book';
       this.cleanup = mountSpellbook(body, game);
     } else if (name === 'world') {
-      title.textContent = 'World Map';
+      title.textContent = 'World Creator';
       this.cleanup = mountWorldMap(body, game);
     } else if (name === 'friends') {
       title.textContent = 'Friends';
@@ -1203,7 +1208,7 @@ export class HUD {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'set-jump';
-        b.innerHTML = '<b>World Creator</b><small>100-tile map</small>';
+        b.innerHTML = '<b>World Creator</b><small>Noreldin and Casindora</small>';
         b.onclick = () => this.openPanel('world', game);
         jumps.appendChild(b);
         body.appendChild(jumps);

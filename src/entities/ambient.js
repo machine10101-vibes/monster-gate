@@ -426,7 +426,17 @@ export function createAmbient(game) {
     const ex = game.world.exchange;
     for (let i = 0; i < 6; i++) butterflies.push(new Butterfly(game, ex.x + rng.range(-14, 14), ex.z + rng.range(-4, 16), colors[i % colors.length]));
   }
-  return { npcs: npcs.concat(farmers, townsfolk, tribeFolk, exchangeFolk), fowl, butterflies, cows };
+  // Folk other builders add to the overworld, such as Captain Merrow on the Pirate Shore pier.
+  const extraFolk = (game.world.extraFolk || []).map((p) => new NPC(game, p));
+  return { npcs: npcs.concat(farmers, townsfolk, tribeFolk, exchangeFolk, extraFolk), fowl, butterflies, cows };
+}
+
+/** Make the people of a realm the first time a hunter arrives (Falenstine's), and add them to the ambient crowd. */
+export function spawnRealmFolk(game, defs) {
+  if (!game.ambient) return [];
+  const made = defs.map((d) => new NPC(game, d));
+  game.ambient.npcs.push(...made);
+  return made;
 }
 
 export { ZONE, shade };

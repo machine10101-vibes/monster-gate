@@ -383,3 +383,10 @@
 ## 2026-12-02 — World 1 corpse loot
 
 - 08:16 UTC, setup, iteration 1. Supabase CLI v3 could not create `C:\Users\machi\.supabase` within the workspace sandbox (EPERM). Generated the migration with Supabase CLI v2.58.5 and used the live migration history timestamp for the repository filename. Applied via the connected Supabase project and verified the RPC with an isolated rolled-back fixture.
+
+## 2026-12-02 Falenstine boot crash
+- Task: Falenstine city + castle (open-world lands, den-style castle). Iteration: browser smoke.
+- Attempted: booted game after adding four `role:'ring'` lands with kind 'falenstine'.
+- Exact error: `TypeError: Cannot read properties of undefined (reading 'seed')` at dressLand (src/world/ring.js).
+- Root cause: dressLand assumes every ring land has a SPECS entry (Noreldin tiles only).
+- Retry reason / outcome: dressLand now returns early for kind 'falenstine' (dressed by dressFalenstine); boots clean.
