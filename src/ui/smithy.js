@@ -1,6 +1,6 @@
 import { GOODS, SHAFT_FROM_LOG, SHAFT_IDS, SHAFT_LOGS, SHAFTS_PER_LOG, SMELTS } from '../data/gathering.js';
 import { METALS } from '../data/metals.js';
-import { flushThumbs, renderThumb } from './catalog.js';
+import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
 import { smithingDurationMs, startSmithingQueue } from './smithingQueue.js';
 import { button, el, esc, goodChip, reqPill } from './craft.js';
 
@@ -31,51 +31,86 @@ export function mountSmithy(body, game) {
       },
     });
   };
+  let pick = null;
+  let stopView = null;
   const paint = () => {
+    stopView?.();
+    stopView = null;
     body.innerHTML = '';
     const pr = game.progress;
     const lvl = pr.level('smithing');
+    const recs = Object.values(SMELTS);
+    if (!pick || !SMELTS[pick]) pick = (recs.find((r) => pr.smeltCan(r.id) > 0) || recs.find((r) => pr.level('smithing') >= r.level) || recs[0]).id;
+    const rec = SMELTS[pick];
     const root = el('div', 'cf cf-smelt');
-    root.appendChild(el('div', 'cf-head', `<div><b>The Smithy</b><span>Ore and coal smelt into bars. Steel is iron ore plus coal. Each metal opens at its own Smithing level.</span></div><div class="cf-lvl"><small>Smithing</small><b>${lvl}</b></div>`));
+    root.appendChild(el('div', 'cf-head', `<div><b>The Smithy</b><span>Pick a metal to smelt its ore into bars. Steel is iron ore plus coal. Each metal opens at its own Smithing level.</span></div><div class="cf-lvl"><small>Smithing</small><b>${lvl}</b></div>`));
 
     const stock = el('div', 'cf-stock');
-    for (const id of STOCK) {
-      const c = goodChip(id, { have: pr.good(id) });
-      stock.appendChild(c);
-    }
+    for (const id of STOCK) stock.appendChild(goodChip(id, { have: pr.good(id) }));
     root.appendChild(stock);
 
-    const list = el('div', 'cf-smelts');
-    for (const rec of Object.values(SMELTS)) {
-      const lock = pr.smeltLocked(rec.id);
-      const can = pr.smeltCan(rec.id);
-      const locked = lock === `smith:${rec.level}`;
-      const row = el('div', `cf-smelt-row${locked ? ' locked' : ''}${can ? ' ready' : ''}`);
-      const flow = el('div', 'cf-flow');
-      rec.ins.forEach(([id, need], i) => {
-        if (i) flow.appendChild(el('div', 'cf-plus', '+'));
-        flow.appendChild(goodChip(id, { need, have: pr.good(id) }));
-      });
-      flow.appendChild(el('div', 'cf-arrow', '&rarr;'));
-      flow.appendChild(goodChip(rec.out, { label: rec.name, have: pr.good(rec.out) }));
-      row.appendChild(flow);
-      const side = el('div', 'cf-side');
-      const tags = el('div', 'cf-tags');
-      tags.appendChild(reqPill(`Smithing ${rec.level}`, !locked));
-      tags.appendChild(el('span', 'cf-pill', `${rec.xp} XP`));
-      side.appendChild(tags);
-      const acts = el('div', 'cf-acts');
-      const one = button(locked ? `Need Smithing ${rec.level}` : 'Smelt 1', { go: can >= 1, disabled: can < 1 });
-      one.onclick = () => queueSmelt(rec, false, acts, [...body.querySelectorAll('.cf-acts button')]);
-      const all = button(can > 1 ? `Smelt all (${can})` : 'Smelt all', { go: can > 1, disabled: can < 2 });
-      all.onclick = () => queueSmelt(rec, true, acts, [...body.querySelectorAll('.cf-acts button')]);
-      acts.append(one, all);
-      side.appendChild(acts);
-      if (!locked && !can) side.appendChild(el('p', 'cf-note', esc(rec.hint)));
-      row.appendChild(side);
-      list.appendChild(row);
+    const strip = el('div', 'cf-types');
+    for (const r of recs) {
+      const can = pr.smeltCan(r.id);
+      const locked = pr.smeltLocked(r.id) === `smith:${r.level}`;
+      const b = el('button', `cf-type${r.id === pick ? ' on' : ''}${can ? ' ready' : ''}${locked ? ' locked' : ''}`);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', r.id === pick ? 'true' : 'false');
+      const img = el('div', 'cf-type-img');
+      img.appendChild(renderThumb({ kind: 'good', id: r.out }, 96));
+      b.appendChild(img);
+      b.appendChild(el('b', null, esc(r.name.replace(/ bar$/i, ''))));
+      b.appendChild(el('small', 'cf-sub', locked ? `Smithing ${r.level}` : `${can} to smelt`));
+      if (can) b.appendChild(el('span', 'cf-dot', String(can)));
+      b.onclick = () => {
+        if (activeCancel) return;
+        pick = r.id;
+        game.audio?.select?.();
+        paint();
+      };
+      strip.appendChild(b);
     }
-    root.appendChild(list);
+    root.appendChild(strip);
+
+    const can = pr.smeltCan(rec.id);
+    const locked = pr.smeltLocked(rec.id) === `smith:${rec.level}`;
+    const d = el('div', 'cf-detail cf-smelt-detail');
+    const box = el('div', 'cf-view');
+    const cv = document.createElement('canvas');
+    box.appendChild(cv);
+    box.appendChild(el('span', 'cf-hint', 'Drag to turn'));
+    d.appendChild(box);
+    requestAnimationFrame(() => {
+      if (!box.isConnected) return;
+      stopView?.();
+      stopView = spinViewer(cv, { kind: 'good', id: rec.out }, false);
+    });
+    const info = el('div', 'cf-info');
+    info.appendChild(el('h3', null, esc(rec.name)));
+    const tags = el('div', 'cf-tags');
+    tags.appendChild(reqPill(`Smithing ${rec.level}`, !locked));
+    tags.appendChild(el('span', 'cf-pill', `${rec.xp} XP each`));
+    info.appendChild(tags);
+    info.appendChild(el('p', 'cf-desc', esc(rec.hint)));
+    info.appendChild(el('h4', null, 'Each bar uses'));
+    const flow = el('div', 'cf-flow');
+    rec.ins.forEach(([id, need], i) => {
+      if (i) flow.appendChild(el('div', 'cf-plus', '+'));
+      flow.appendChild(goodChip(id, { need, have: pr.good(id) }));
+    });
+    flow.appendChild(el('div', 'cf-arrow', '&rarr;'));
+    flow.appendChild(goodChip(rec.out, { label: rec.name, have: pr.good(rec.out) }));
+    info.appendChild(flow);
+    const acts = el('div', 'cf-acts');
+    const one = button(locked ? `Need Smithing ${rec.level}` : can < 1 ? 'Need ore' : 'Smelt 1', { go: can >= 1, disabled: can < 1 });
+    const all = button(can > 1 ? `Smelt all (${can})` : 'Smelt all', { go: can > 1, disabled: can < 2 });
+    const controls = () => [one, all];
+    one.onclick = () => queueSmelt(rec, false, acts, controls());
+    all.onclick = () => queueSmelt(rec, true, acts, controls());
+    acts.append(one, all);
+    info.appendChild(acts);
+    d.appendChild(info);
+    root.appendChild(d);
     body.appendChild(root);
     flushThumbs(240);
   };
@@ -83,6 +118,8 @@ export function mountSmithy(body, game) {
   return () => {
     activeCancel?.();
     activeCancel = null;
+    stopView?.();
+    stopView = null;
   };
 }
 
