@@ -62,7 +62,7 @@ test('strafe preference persists and movement/facing use independent references'
 
 test('teleport interaction waits for release and travels directly to a known destination once', () => {
   const input = src('src/engine/input.js');
-  assert.match(input, /!\['bolt', 'skill', 'fury', 'talk'\]\.includes\(act\)/);
+  assert.match(input, /!SKILL_ACTIONS\.has\(act\) && act !== 'talk'/);
   assert.match(input, /e\.type === 'pointerup' && act === 'talk'/);
   const element = (tag) => ({ tag, children: [], appendChild(c) { this.children.push(c); }, append(...c) { this.children.push(...c); } });
   const previous = globalThis.document;

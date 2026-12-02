@@ -4,6 +4,8 @@ import '@fontsource/pixelify-sans/600.css';
 import './style.css';
 import './ui/theme.css';
 import './ui/skin.css';
+import './ui/hunterHud.css';
+import { SKILL_SLOTS } from './data/skillSlots.js';
 import * as THREE from 'three';
 import { World, DETAIL_RADIUS } from './world/world.js';
 import { Sky } from './world/sky.js';
@@ -2586,10 +2588,8 @@ class Game {
 
   refreshHud(force = false) {
     const p = this.player;
-    this.hud.setHP(p.hp, p.maxHp);
+    this.hud.updateHunter(p, this.character?.name || 'Hunter');
     this.hud.setStamina(p.stamina, p.maxStamina);
-    this.hud.setOrb('mana', p.mana, p.maxMana);
-    this.hud.setOrb('fury', p.fury, 100);
     if (force) {
       this.syncTracker();
       this.hud.setGold(this.gold);
@@ -4790,9 +4790,9 @@ class Game {
     }
     if (!blocked) tickDebugAutoAttack(this, this.rawDt, typeof performance !== 'undefined' ? performance.now() : 0);
     if (inp.take('evade') && !blocked) this.doEvade();
-    if (inp.take('bolt') && !blocked) this.castSlot(0);
-    if (inp.take('skill') && !blocked) this.castSlot(1);
-    if (inp.take('fury') && !blocked) this.castSlot(2);
+    SKILL_SLOTS.forEach(({ action }, slot) => {
+      if (inp.take(action) && !blocked) this.castSlot(slot);
+    });
     inp.pressed.clear();
 
     if (this.talkNpc) {

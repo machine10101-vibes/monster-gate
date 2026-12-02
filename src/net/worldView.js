@@ -1423,6 +1423,7 @@ export class WorldView {
       armor: localArmor(this.game),
       hp: Number.isFinite(p.hp) ? p.hp : 20,
       max_hp: Number.isFinite(p.maxHp) ? p.maxHp : 20,
+      spirit_ratio: Number.isFinite(p.mana) && p.maxMana > 0 ? p.mana / p.maxMana : null,
       zone: zoneOf(this.game),
     };
     this._onLocalMove?.(pose);

@@ -1,3 +1,4 @@
+import { SKILL_SLOTS } from '../data/skillSlots.js';
 import { CLASS_LIST, CLASSES, RESOURCE_NAME, SKILLS } from '../data/skills.js';
 import { SKILL_POINT_PER_KILLS } from '../systems/progress.js';
 import { resourceCost } from '../systems/skillcast.js';
@@ -363,12 +364,13 @@ export function mountSkillTree(body, game) {
         meta.textContent = bits.join(' · ');
         text.textContent = s.desc;
         if (st === 'learned' && s.kind !== 'passive') {
-          ['1', '2', '3'].forEach((key, slot) => {
+          SKILL_SLOTS.forEach(({ key: shortcut }, slot) => {
+            const key = String(slot + 1);
             const b = document.createElement('button');
             b.type = 'button';
             b.className = 'sk-key' + (eq[slot] === s.id ? ' on' : '');
             b.textContent = key;
-            b.title = eq[slot] === s.id ? `Take off action button ${key}` : `Place on action button ${key} (${'ZXV'[slot]})`;
+            b.title = eq[slot] === s.id ? `Take off action button ${key}` : `Place on action button ${key} (${shortcut})`;
             b.onclick = () => {
               game.equipSkill(slot, eq[slot] === s.id ? null : s.id);
               paint();

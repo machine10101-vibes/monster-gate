@@ -581,6 +581,8 @@ export class World {
       for (const monster of this.monsters) if (monster.controllerId === session.id) monster.controllerId = null;
       this.sendSnapshot(session);
     }
+    // Display-only party telemetry, excluded from skill costs and persistence.
+    session.partySpiritRatio = next.spiritRatio;
     this.social.onZone(session, prevZone);
     this.social.onHp(session, prevHp);
     this.social.onPose?.(session);
