@@ -19,6 +19,22 @@ export const BUDGE = {
   ember: 0xff9a2a,
 };
 
+/** The Giant Budge Dragon of the Budge Nest: the same body, older and darker, mossed over, with pale old horn and a green glow in its veins. */
+export const GIANT_BUDGE = {
+  ...BUDGE,
+  scaleLo: 0x123f26,
+  scale: 0x1d6a3a,
+  scaleHi: 0x6fae4a,
+  belly: 0xd6c48a,
+  bellyDark: 0xa98f52,
+  horn: 0xe9dfc0,
+  hornDark: 0x9c8a62,
+  eye: 0xb6ff4a,
+  membrane: 0x2f7a44,
+  membraneHi: 0x6fbf6a,
+  vein: 0xb6ff6a,
+};
+
 /** The Lava Budge Dragon: the same body in black-red scale with white-hot veins and a smouldering belly. */
 export const LAVA_BUDGE = {
   scaleLo: 0x3a0e0a,

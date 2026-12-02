@@ -12,6 +12,7 @@ import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
 import { monsterHp } from '../src/data/combatStats.js';
 import { VOLCANO_DEN, inVolcanoDen } from '../src/data/volcanoDen.js';
 import { ICE_DEN, inIceDen } from '../src/data/iceDen.js';
+import { BUDGE_NEST, inBudgeNest, budgeNestFloor } from '../src/data/budgeNest.js';
 
 export const TILE_SIZE = 144;
 export const STARTER_TX = 4;
@@ -47,6 +48,8 @@ export const STATS = {
   // The Frozen Throne, atop Rimefang Mesa.
   giantsnowwolf: { name: 'Giant Snow Wolf', level: 150, hp: 480, dmg: 7, speed: 4.6, aggro: 16, respawn: 45 },
   yetiking: { name: 'Ravenous Snow Yeti King', level: 300, hp: 2600, dmg: 12, speed: 3.0, aggro: 30, respawn: 120 },
+  // The Budge Nest, through Oakhollow's Monster Gate.
+  giantbudgedragon: { name: 'Giant Budge Dragon', level: 15, hp: 640, dmg: 6, speed: 2.9, aggro: 20, respawn: 90 },
 };
 
 export const NODE_RESPAWN = {
@@ -80,7 +83,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 
 export function zoneAt(x, z, realm) {
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z)) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z)) return 'cave';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
   const tz = STARTER_TZ + Math.floor(Number(z) / TILE_SIZE);
   return TILE_NAMES[tz]?.[tx] || 'Oakhollow';
@@ -247,6 +250,9 @@ export function createMonsters() {
   // The Yeti King sits before his frozen throne; Giant Snow Wolves guard the ice cave to him.
   ICE_DEN.wolves.forEach(([x, z], i) => list.push(monster(`snowwolf_${i}`, 'giantsnowwolf', x, z, ICE_DEN.floor, 'cave')));
   list.push(monster('yetiking_0', 'yetiking', ICE_DEN.nest.x, ICE_DEN.nest.z, ICE_DEN.floor, 'cave'));
+  // The Giant Budge Dragon sits in its nest on the summit; Green Budge Dragons guard the mountain path up.
+  BUDGE_NEST.guards.forEach(([x, z], i) => list.push(monster(`nestbudge_${i}`, 'budgedragon', x, z, budgeNestFloor(x, z), 'cave')));
+  list.push(monster('giantbudge_0', 'giantbudgedragon', BUDGE_NEST.nest.x, BUDGE_NEST.nest.z, budgeNestFloor(BUDGE_NEST.nest.x, BUDGE_NEST.nest.z), 'cave'));
   return list;
 }
 

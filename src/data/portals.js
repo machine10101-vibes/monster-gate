@@ -1,5 +1,6 @@
 import { VOLCANO_DEN } from './volcanoDen.js';
 import { ICE_DEN } from './iceDen.js';
+import { BUDGE_NEST } from './budgeNest.js';
 
 /** Destinations the Teleportation Tome can open. The town is always known. */
 
@@ -96,6 +97,8 @@ export const DEN_LANDINGS = [
   { id: 'volcano-out', x: VOLCANO_DEN.outer.landing.x, z: VOLCANO_DEN.outer.landing.z },
   { id: 'ice-in', x: ICE_DEN.spawn.x, z: ICE_DEN.spawn.z },
   { id: 'ice-out', x: ICE_DEN.outer.landing.x, z: ICE_DEN.outer.landing.z },
+  { id: 'budge-in', x: BUDGE_NEST.spawn.x, z: BUDGE_NEST.spawn.z },
+  { id: 'budge-out', x: BUDGE_NEST.outer.landing.x, z: BUDGE_NEST.outer.landing.z },
 ];
 
 /** True when a pose is standing on a tome destination (town return or a portal arch) or at a den gate. */

@@ -208,7 +208,8 @@ export function updateCaveTravel(game, dt) {
         game.hud.toast('Darksycle Cave — walk into the gate', 2800);
       }
     }
-    // The monster gates out in the world: Cinderfall's into the Volcano Den, Rimefang Mesa's into the Frozen Throne.
+    // The monster gates out in the world: Cinderfall's into the Volcano Den, Rimefang Mesa's into the Frozen
+    // Throne, Oakhollow's into the Budge Nest.
     for (const v of w.dens) {
       if (!v.outerGate || v.cool > 0 || w.realm !== 'over') continue;
       if (throughGate(v.outerGate, P)) {
@@ -248,7 +249,8 @@ export function enterCave(game, den = game.world.cave) {
   game.cam.targetYaw = den.outerGate ? 0 : Math.PI;
   den.cool = 1.4;
   game.zone = 'cave';
-  game.sky.indoors = true;
+  // The Budge Nest is under the open sky; the caves are dark.
+  game.sky.indoors = !den.outdoor;
   game.snapCamera();
   game.hud.setArea(den.name);
   game.hud.banner(den.banner[0], den.banner[1], 2600);

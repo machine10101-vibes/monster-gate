@@ -84,6 +84,7 @@ import { Gathering } from './systems/gather.js';
 import { GOODS } from './data/gathering.js';
 import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
+import { BUDGE_NEST } from './data/budgeNest.js';
 import { ZONE, GATE, GUILD, MINE } from './world/terrain.js';
 import { updateCaveTravel, tendCaveDragon, restoreOverworld, enterCave } from './world/cave.js';
 import { updateCeilingSpikes } from './world/volcanoSpikes.js';
@@ -5003,6 +5004,7 @@ class Game {
         const gilan = this.world.gilantre;
         this.applyJournal(this.journal.pulse(this.player.pos, {
           gate: GATE,
+          budgenest: BUDGE_NEST.summit,
           pit: MINE,
           guild: GUILD,
           smithy: this.world.smithy,
