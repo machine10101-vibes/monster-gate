@@ -1598,24 +1598,85 @@ body.map-labels-off .playmap-hint {
   position: absolute;
   inset: 0;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.8);
   z-index: 15;
-  text-align: center;
   padding: 20px;
+  text-align: center;
+  /* The world stays visible behind the card, faded and drained of colour. */
+  background: radial-gradient(ellipse at center, rgba(20, 6, 8, 0.35), rgba(0, 0, 0, 0.62));
+  -webkit-backdrop-filter: grayscale(0.85) brightness(0.62) blur(1.5px);
+  backdrop-filter: grayscale(0.85) brightness(0.62) blur(1.5px);
+  animation: faint-in 0.7s ease-out both;
 }
+#faint.hidden { display: none; }
+#faint .faint-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 360px;
+}
+#faint .faint-skull {
+  width: clamp(96px, 22vmin, 150px);
+  height: auto;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 16px rgba(255, 90, 90, 0.25));
+  animation: faint-skull 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) both 0.1s;
+}
+#faint .faint-bones { fill: #d9d2bd; stroke: #2a2420; stroke-width: 1.4; }
+#faint .faint-head { fill: #efe8d4; stroke: #2a2420; stroke-width: 1.4; }
+#faint .faint-holes { fill: #1a1214; }
 #faint b {
   font-family: var(--font-px);
-  font-size: clamp(16px, 4vw, 30px);
+  font-size: clamp(18px, 4.4vw, 32px);
   color: #ff6a6a;
+  text-shadow: 0 2px 0 #3a0a0a, 0 0 14px rgba(255, 60, 60, 0.45);
 }
-#faint span {
+#faint .faint-msg {
   font-size: 15px;
-  color: #ccc;
+  line-height: 1.45;
+  color: #e6ded0;
+  text-shadow: 0 1px 2px #000;
 }
+#faint .faint-msg em { font-style: normal; color: #ffd36a; }
+#faint .faint-count {
+  display: inline-block;
+  min-width: 1.4em;
+  font-family: var(--font-px);
+  font-size: 1.25em;
+  color: #fff;
+}
+#faint .faint-bar {
+  width: min(240px, 70vw);
+  height: 6px;
+  overflow: hidden;
+  border: 1px solid #6a3030;
+  border-radius: 99px;
+  background: rgba(8, 6, 6, 0.8);
+}
+#faint .faint-bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #a83232, #ff7a6a);
+  transition: width 0.1s linear;
+}
+#faint .faint-skip { margin-top: 4px; min-width: 150px; pointer-events: auto; }
+@keyframes faint-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes faint-skull { from { opacity: 0; transform: scale(0.4) rotate(-12deg); } to { opacity: 1; transform: none; } }
+
+/* A timed action outside a menu (burying bones): the smithing bar, above the hotbar. */
+#action-progress {
+  position: absolute;
+  left: 50%;
+  bottom: 132px;
+  z-index: 64;
+  width: min(280px, 72vw);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+#action-progress:empty { display: none; }
+#action-progress .smith-progress { margin: 0; }
 
 /* loading + title ------------------------------------------------------ */
 #loading,
@@ -4581,8 +4642,8 @@ body.touch .stash-ask input { min-height: 40px; }
     padding: 8px 10px 8px;
   }
   body.touch #dialog p { font-size: 13px; line-height: 1.3; }
-  body.touch #faint b { font-size: 16px; }
-  body.touch #faint span { font-size: 13px; }
+  body.touch #faint b { font-size: 18px; }
+  body.touch #faint .faint-msg { font-size: 13px; }
   body.touch #title .title-inner { padding: 16px 16px 16px; }
   body.touch #title h1 { margin: 4px 0 8px; font-size: clamp(20px, 5vw, 32px); }
   body.touch .wallet-status { margin-bottom: 8px; font-size: 13px; }

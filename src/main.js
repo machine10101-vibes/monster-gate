@@ -59,6 +59,7 @@ import {
   worldWsUrl,
 } from './net/worldPlay.js';
 import { BUILD_ID } from './ui/buildId.js';
+import { smithingDurationMs, startSmithingQueue } from './ui/smithingQueue.js';
 import { mountLoading } from './ui/boot.js';
 import {
   armContextLost,
@@ -119,6 +120,12 @@ import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
 import { INVENTORY_FULL } from './systems/stacks.js';
 import { ensureMembership } from './wallet/membership.js';
 
+/** How long the hunter is seen falling before the faint card, and how long it counts down home. */
+const FAINT_FALL_MS = 1600;
+/** The fall animation lands at about 1.05s of game time (Player 'dead' pose); never wait past 4s for it. */
+const FAINT_FALL_GAME_S = 1.1;
+const FAINT_FALL_MAX_MS = 4000;
+const FAINT_COUNTDOWN_S = 10;
 const CLOUD_AUTOSAVE_MS = 30000;
 const CLOUD_PUSH_MIN_MS = 30000;
 const DEVICE_CHECK_MS = 4000;
@@ -3395,14 +3402,60 @@ class Game {
 
   onPlayerDeath() {
     this.hud.hurtFlash();
-    document.getElementById('faint').classList.remove('hidden');
     this.audio.hurt();
     this.hitstop(0.15);
-    setTimeout(() => this.respawnPlayer(), 2800);
+    this.cancelBury();
+    this.clearFaint();
+    // Let the hunter be seen falling first, then fade the world behind the faint card.
+    this.faintShowT = setTimeout(() => this.showFaint(), FAINT_FALL_MS);
+  }
+
+  /** The faint card: skull and crossbones over the faded world, a countdown home, and a way to skip it. */
+  showFaint(waited = FAINT_FALL_MS) {
+    this.faintShowT = 0;
+    const el = document.getElementById('faint');
+    if (!el || !this.player?.dead) return;
+    // On a slow device the fall plays slower than the clock: wait for the hunter to reach the ground.
+    if (this.player.state === 'dead' && this.player.stateT < FAINT_FALL_GAME_S && waited < FAINT_FALL_MAX_MS) {
+      this.faintShowT = setTimeout(() => this.showFaint(waited + 100), 100);
+      return;
+    }
+    const rift = this.world.realm === 'rift' && this.net?.role === 'guest';
+    const where = el.querySelector('.faint-where');
+    if (where) where.textContent = rift ? 'the rift camp' : 'Oakhollow';
+    const num = el.querySelector('.faint-count');
+    const fill = el.querySelector('.faint-bar i');
+    const skip = el.querySelector('.faint-skip');
+    el.classList.remove('hidden');
+    document.body.classList.add('fainted');
+    const end = Date.now() + FAINT_COUNTDOWN_S * 1000;
+    const tick = () => {
+      const left = Math.max(0, end - Date.now());
+      if (num) num.textContent = String(Math.ceil(left / 1000));
+      if (fill) fill.style.width = `${(left / (FAINT_COUNTDOWN_S * 1000)) * 100}%`;
+      if (left <= 0) this.respawnPlayer();
+    };
+    if (skip) {
+      skip.onclick = () => this.respawnPlayer();
+      try { skip.focus({ preventScroll: true }); } catch { /* old browsers */ }
+    }
+    tick();
+    this.faintTick = setInterval(tick, 100);
+  }
+
+  /** Takes the faint card and its timers down. */
+  clearFaint() {
+    if (this.faintShowT) clearTimeout(this.faintShowT);
+    if (this.faintTick) clearInterval(this.faintTick);
+    this.faintShowT = 0;
+    this.faintTick = 0;
+    document.getElementById('faint')?.classList.add('hidden');
+    document.body.classList.remove('fainted');
   }
 
   respawnPlayer() {
-    document.getElementById('faint').classList.add('hidden');
+    this.clearFaint();
+    if (!this.player?.dead) return;
     if (this.world.realm === 'rift' && this.net?.role === 'guest') {
       const r = this.world.rift;
       this.player.respawn(r.spawn.x, r.spawn.z);
@@ -3579,6 +3632,7 @@ class Game {
     this.player.knock?.set(0, 0, 0);
     this.player.syncObj?.();
     this.player.hp = Number(info.hp) || this.player.hp;
+    this.clearFaint();
     this.player.dead = false;
     this.player.setState?.('idle');
     this.cam.targetYaw = this.player.yaw;
@@ -3610,6 +3664,7 @@ class Game {
     this.player.knock?.set(0, 0, 0);
     this.player.syncObj?.();
     this.player.hp = Number(info.hp) || this.player.hp;
+    this.clearFaint();
     this.player.dead = false;
     this.player.setState?.('idle');
     this.cam.targetYaw = this.player.yaw;
@@ -4218,19 +4273,65 @@ class Game {
     return this.gather.cook(id);
   }
 
-  /** Buries bones from the bag. Each one trains Spirit (GOODS.bones.bury XP). Returns how many were buried. */
-  buryBones(count = 1) {
+  /**
+   * Buries bones from the bag, one at a time behind the same timed action bar smithing uses. Each one
+   * trains Spirit (GOODS.bones.bury XP) when its bar fills. Returns how many were queued.
+   */
+  buryBones(count = 1, onStep = null) {
     const bones = GOODS.bones;
     const n = Math.min(Math.max(1, Math.floor(count)), this.progress?.good('bones') || 0);
     if (!bones || n < 1 || !this.player || this.player.dead) return 0;
-    if (!this.progress.takeGood('bones', n)) return 0;
+    if (this.buryCancel) {
+      this.hud.toast('You are already burying bones.', 1200);
+      return 0;
+    }
+    let buried = 0;
+    this.buryCancel = startSmithingQueue({
+      container: this.actionHost(),
+      label: 'Burying bones',
+      count: n,
+      durationMs: smithingDurationMs(),
+      processOne: () => this.buryOneBone(),
+      onStep: (done) => {
+        buried = done;
+        try { onStep?.(done); } catch { /* the panel that asked may be gone */ }
+      },
+      onDone: () => {
+        this.buryCancel = null;
+        if (buried > 1) this.hud.toast(`You buried ${buried} bones.`, 1400);
+      },
+    });
+    return n;
+  }
+
+  /** One bone goes into the ground: dirt, a pop, Spirit experience. False when it cannot. */
+  buryOneBone() {
+    const bones = GOODS.bones;
+    if (!bones || !this.player || this.player.dead || !this.progress.takeGood('bones', 1)) return false;
     const P = this.player.pos;
     this.fx.burst(P.x, P.y + 0.15, P.z, [0x7a5a3a, 0x9a7a4a, 0xeae0c8], 10, 1.6, 0.07, 0.5);
     this.audio.pop?.();
-    this.gather.train('spirit', n * bones.bury, true);
+    this.gather.train('spirit', bones.bury, true);
     this.itemsChanged();
-    this.hud.toast(n > 1 ? `You bury ${n} bones.` : 'You bury the bones.', 1400);
-    return n;
+    this.hud.toast('You bury the bones.', 1000);
+    return true;
+  }
+
+  /** Stops a bone burial that is under way (the hunter fainted). */
+  cancelBury() {
+    this.buryCancel?.();
+    this.buryCancel = null;
+  }
+
+  /** The on-screen home of timed action bars that run outside a menu (burying bones). */
+  actionHost() {
+    let el = document.getElementById('action-progress');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'action-progress';
+      (document.getElementById('app') || document.body).appendChild(el);
+    }
+    return el;
   }
 
   /** A larger health potion goes into the bag (assign it to a hotbar slot from there). */

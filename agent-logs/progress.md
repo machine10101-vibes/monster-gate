@@ -681,3 +681,9 @@
 - Database (approved): migration `world_reward_volcanum_drops` (recorded 20261202063525) applied to the Monster Gate project. Only change: `volcanumwing` and `volcanumheart` join the gear list grant_world_reward accepts. Checked: the function is the previous one plus those two ids.
 - Edge function `admin` redeployed: version 9, verify_jwt off as before. Saves now keep the `defaults` layer and the five requirement fields. Live check: an unsigned request is refused (401), as expected.
 - Tests: `npm test` 792/792, persistence 41/41, build and smoke before the commit.
+
+## 2026-12-02 — Bone burying action bar + faint screen redesign
+- Bury: `buryBones` now runs through `startSmithingQueue` (same bar, same 1.8s per bone as smithing), one bone taken and trained per filled bar, one burial at a time, cancelled on faint. Bar lives in `#action-progress` above the hotbar so hotbar and bag both show it; the bag repaints after each bone.
+- Faint: the hunter's fall plays first (card waits for the 'dead' pose to land, max 4s), then a see-through full-screen fade (grayscale/dim backdrop) with an SVG skull and crossbones, "You fainted", a 10s countdown + bar to Oakhollow (rift camp for rift guests) and a "Return now" skip. Respawn guarded against double fire; colosseum revive clears the card. Removed #faint from the theme's framed-panel rules (they forced position:relative and an opaque stone fill).
+- Verification: npm test 794/794; npm run build ok; server smoke ok. Browser (Playwright, solo, 1200x760 and 390x780): 3 bones queued, second request refused, bar "Burying bones · 2/3", Spirit XP +60, bag "Bury all" shows bar and empties 2 bones; faint card shown after fall, counts 10→6 over ~3s, auto-returns to Oakhollow (72,73), skip returns at once, no double respawn; fallen pose pivot -1.53 rad. Persistence untouched (test:persistence not needed).
+- Not published (awaiting "publish").

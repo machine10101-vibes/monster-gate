@@ -540,8 +540,8 @@ function collect(game) {
     } else if (g.bury) {
       sub = `Bury bones to train Spirit: ${g.bury} experience each. You have ${total}.`;
       actions = [
-        { label: 'Bury', run: (paint) => { if (game.buryBones(1)) paint(); } },
-        { label: 'Bury all', run: (paint) => { if (game.buryBones(total)) paint(); } },
+        { label: 'Bury', run: (paint) => { game.buryBones(1, () => { if (game.hud.panelId === 'bag') paint(); }); } },
+        { label: 'Bury all', run: (paint) => { game.buryBones(total, () => { if (game.hud.panelId === 'bag') paint(); }); } },
       ];
     } else if (g.heal) {
       sub = `${g.drink ? 'Drink' : 'Eat'} to restore ${g.heal} health. You have ${total}.`;
