@@ -10,6 +10,8 @@ import {
   SHORE_LANDING, keepWorldOf, planFalenstine, planKeep, warpWorld,
 } from '../data/falenstine.js';
 import { falenstineFolk } from '../data/falenstineFolk.js';
+import { GATES } from '../data/falenstineCountry.js';
+import { dressCountry } from './falenstineCountry.js';
 
 const pick = (arr, n) => (arr && arr.length ? arr[n % arr.length] : null);
 const QUARTER = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
@@ -122,14 +124,18 @@ export function dressFalenstine(world) {
   const tower = (lx, lz, r = 3.8, h = 13, roof = 'blue') => put(M.tower(r, h, roof, true), lx, V.ground, lz);
   run(30, 31.5, V.northGate.x0, 31.5, 8);
   run(V.northGate.x1, 31.5, 250, 31.5, 8);
-  run(31.5, 30, 31.5, 232, 8);
-  run(248.5, 30, 248.5, 232, 8);
+  run(31.5, 30, 31.5, GATES.west.z - GATES.west.w / 2, 8);
+  run(31.5, GATES.west.z + GATES.west.w / 2, 31.5, 232, 8);
+  run(248.5, 30, 248.5, GATES.east.z - GATES.east.w / 2, 8);
+  run(248.5, GATES.east.z + GATES.east.w / 2, 248.5, 232, 8);
   run(30, 230.5, 92, 230.5, 8);
   run(168, 230.5, 250, 230.5, 8);
   put(M.gatehouse(), 130, V.ground, 31.5, 0);
+  put(M.gatehouse(), 31.5, V.ground, GATES.west.z, -Math.PI / 2);
+  put(M.gatehouse(), 248.5, V.ground, GATES.east.z, Math.PI / 2);
   for (const [lx, lz] of [[31.5, 31.5], [248.5, 31.5], [31.5, 230.5], [248.5, 230.5]]) tower(lx, lz, 4.2, 15);
   for (const lx of [72, 190]) tower(lx, 31.5, 3.4, 12);
-  for (const lz of [95, 160]) {
+  for (const lz of [70, 160]) {
     tower(31.5, lz, 3.4, 12);
     tower(248.5, lz, 3.4, 12);
   }
@@ -253,6 +259,8 @@ export function dressFalenstine(world) {
     if (y > 0.3) put(pick(m.rocks, i), lx, y, lz, i, 0.9);
   }
 
+  const country = dressCountry(world, { M, put, light, OX, OZ, plan });
+
   /* --------------------------------- blockers --------------------------------- */
   // Walls, buildings, stalls and the fountain stop movement. The harbor's water stops it by its depth.
   for (const [cx, cz, hw, hd] of blockerRects(cls, W, D)) world.box(OX + cx, OZ + cz, hw, hd);
@@ -280,6 +288,7 @@ export function dressFalenstine(world) {
   let shipT = 0;
   return {
     kind: 'falenstine-city',
+    country,
     name: V.name,
     spawn: { x: OX + V.spawn.x, z: OZ + V.spawn.z, yaw: V.spawn.yaw },
     folk,
@@ -293,6 +302,7 @@ export function dressFalenstine(world) {
       ship.position.y = WATER_Y + Math.sin(shipT * 0.9) * 0.05;
       ship.rotation.z = Math.sin(shipT * 0.7) * 0.012;
     },
+    /** The walled city and its harbor. */
     contains(x, z) {
       return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
     },

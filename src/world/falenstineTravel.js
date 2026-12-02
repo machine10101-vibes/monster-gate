@@ -1,4 +1,5 @@
 import { FALENSTINE as V, KEEP, falenstineArea } from '../data/falenstine.js';
+import { countryArea, inRegion } from '../data/falenstineCountry.js';
 import { enterCave, leaveCave } from './cave.js';
 import { spawnRealmFolk } from '../entities/ambient.js';
 
@@ -31,11 +32,18 @@ export function updateFalenstine(game, dt) {
   city.update?.(dt);
   const P = game.player.pos;
   if (w.realm === 'over') {
-    if (!city.contains(P.x, P.z)) {
+    if (!inRegion(P.x, P.z)) {
       city.lastArea = null;
       return;
     }
-    nameArea(game, city, P.x, P.z, P.x - V.ox, P.z - V.oz);
+    const lx = P.x - V.ox;
+    const lz = P.z - V.oz;
+    const area = city.contains(P.x, P.z) ? falenstineArea(lx, lz) : countryArea(lx, lz);
+    if (area !== city.lastArea) {
+      city.lastArea = area;
+      game.hud.setArea(area);
+    }
+    if (!city.contains(P.x, P.z)) return;
     city.warpCool = Math.max(0, (city.warpCool || 0) - dt);
     if (city.warpCool > 0) return;
     for (const wp of city.warps) {

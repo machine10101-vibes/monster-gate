@@ -49,8 +49,8 @@ export const FALENSTINE = {
   avenue: { x0: 122, x1: 138, z0: 104, z1: 176 },
   square: { x0: 84, x1: 176, z0: 126, z1: 176 },
   fountain: { x: 130, z: 142, r: 4 },
-  /** The north gate: closed, with the road to the Casindora wilds beyond it. */
-  northGate: { x0: 121, x1: 139, z: 30 },
+  /** The north gate: open, with the King's Road to the Casindora downs beyond it. */
+  northGate: { x0: 120, x1: 140, z: 30 },
   /** Where the royal galleon lies, along the east quay. */
   ship: { x: 160, z: 203, len: 44 },
   /** Where a hunter lands from the ship: on the east quay beside the gangway. */
@@ -343,6 +343,15 @@ export function planFalenstine() {
   fill(C.x1 - 3, C.z0, C.x1, C.z1, CELL.WALL);
   fill(C.x0, C.z1 - 3, V.arms[0].x0, C.z1, CELL.WALL);
   fill(V.arms[1].x1, C.z1 - 3, C.x1, C.z1, CELL.WALL);
+  // The three gates: the gatehouse passages through the curtain wall, and the lanes that join them to the inner roads.
+  fill(127, C.z0 - 1, 133, 37, CELL.ROAD);
+  fill(78, 33, 182, 37, CELL.ROAD);
+  fill(78, 37, 86, 104, CELL.ROAD);
+  fill(174, 37, 182, 104, CELL.ROAD);
+  fill(C.x0 - 1, 99, 86, 105, CELL.ROAD);
+  fill(174, 99, 183, 104, CELL.ROAD);
+  fill(183, 99, C.x1 + 1, 104, CELL.ROAD);
+  fill(C.x1 - 3, 99, C.x1 + 1, 105, CELL.ROAD);
   // The two harbor arms.
   for (const a of V.arms) fill(a.x0, a.z0, a.x1, a.z1, CELL.WALL);
   // The castle ward wall, with the gate gap on the south side.

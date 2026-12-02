@@ -753,3 +753,12 @@
 - Browser (vite :5199, swiftshader): booted with no page errors; screenshots of pier+captain, quay, market square, castle door, great hall; castle door warp into den works; minimap shows Falenstine.
 - Not checked: voyage with real countdown, walking all floors/stairs, NPC dialogs for each service, other browsers/mobile, combat core loop regression by hand.
 - PERSISTENCE: server/persistence/schema.js WORLD_BOUNDS.maxX 1000 -> 4200 needs user approval before publish.
+
+## 2026-12-02 Falenstine country, gates, roads and street detail (branch only, NOT published)
+- Falenstine now spans 16 Casindora tiles (6..9, 5..8): the walled city plus a 576x576 country region (src/data/falenstineCountry.js, src/world/falenstineLand.js, src/world/falenstineCountry.js).
+- Three open gates (north, west, east) with new open gatehouse models; King's Road (cobbled near the gate, then dirt) north to the downs, Farm Road, East Road, Coast Road to Saltwick, Inn Lane.
+- Country: ~5.5k trees (woods, pines in the north), orchards, 3 wheat/barley fields with fences, 2 farmsteads, The Weary Pilgrim inn + stable, 2 watchtowers, wayside shrine, peddler stall, fishing hamlet Saltwick with huts, well, rowboats; ponds; sea on every side.
+- City detail: street banners, benches round the fountain and on the quays, wells, planters, lamps along the gate lanes. 17 new country NPCs and 6 new gate guards.
+- Verification: npm test 835 pass / 0 fail (new tests/falenstine-country.test.js); npm run build ok; browser (vite :5199) boots with no page errors; walk sweep in the real world found 0 collisions on all roads and the west/east gate passages; world map shows Falenstine, farms, shrine and Saltwick.
+- Boot cost in the headless sandbox: ~104 s vs ~96 s before this change (swiftshader, dev server).
+- Not checked: north gate lane walk in the live world (plan BFS confirms it), mobile, any combat/quest regression by hand, server smoke (not re-run).

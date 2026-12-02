@@ -178,11 +178,23 @@ const CITY = [
     'Eight hundred men hold these walls and not one of them has had to draw a sword in anger since the pirate war.',
     'Report anything suspicious to me. The gulls count.',
   ], { metal: 0x8a8e94, beard: true }),
-  person('guard-n1', 'Gate Guard Hale', 'North Gate', [124, 34.5], 0x6a2a2a, 336, [
-    'The north gate is shut. The wilds beyond belong to the wolves until the road is ready.',
+  person('guard-n1', 'Gate Guard Hale', 'North Gate', [124.5, 35.4], 0x6a2a2a, 336, [
+    'The King\'s Road runs north through the downs to the high country. Keep to the cobbles and the wolves keep to the trees.',
   ], { metal: 0x8a8e94 }),
-  person('guard-n2', 'Gate Guard Rook', 'North Gate', [136, 34.5], 0x6a2a2a, 337, [
-    'Nobody comes in, nobody goes out. It is the easiest job in Falenstine.',
+  person('guard-n2', 'Gate Guard Rook', 'North Gate', [135.5, 35.4], 0x6a2a2a, 337, [
+    'The inn outside the gate has a fire all night. Walk out to it before dark, not after.',
+  ], { metal: 0x8a8e94 }),
+  person('guard-w1', 'Gate Guard Nell', 'West Gate', [38, 100.4], 0x6a2a2a, 380, [
+    'The Coast Road goes down to Saltwick. Good fish, bad weather, and the best storyteller on the shore.',
+  ], { metal: 0x8a8e94 }),
+  person('guard-w2', 'Gate Guard Tam', 'West Gate', [38, 103.8], 0x6a2a2a, 381, [
+    'We close the west gate at midnight. Mostly to keep the fishwives from trading before dawn.',
+  ], { metal: 0x8a8e94 }),
+  person('guard-e1', 'Gate Guard Brisk', 'East Gate', [243, 100.4], 0x6a2a2a, 382, [
+    'East Road leads to the farms and the downs beyond. Carts all day, wolves all night.',
+  ], { metal: 0x8a8e94 }),
+  person('guard-e2', 'Gate Guard Lorne', 'East Gate', [243, 103], 0x6a2a2a, 383, [
+    'If you want the grain merchants, go to the exchange. If you want the grain, go to the farms.',
   ], { metal: 0x8a8e94 }),
   person('guard-h1', 'Chain Warden Ossa', 'Harbor Fort', [88, 226], 0x2a4a7a, 338, [
     'We raise the chain at dusk. Anything that tries to ram it meets the arms.',
@@ -236,6 +248,72 @@ const CITY = [
 /* ---------------------------------- the castle ---------------------------------- */
 
 /** Positions on the floors (local cells). Floor z0 values: 20, 110, 200. */
+
+/* ---------------------------------- the country ---------------------------------- */
+
+const COUNTRY = [
+  person('hollin', 'Wat Hollin', 'Farmer', [196, -84], 0x7a4a2a, 390, [
+    'Wheat all the way to the wall. The city eats more bread than I can bake. Mind the rows, I just planted.',
+    'The scarecrow is not very good. The crows know it. I know it. He does not.',
+  ], { hat: 'straw', beard: true, roam: [[180, -85, 236, -73]] }),
+  person('hollin-hand', 'Merrin', 'Farmhand', [200, -40], 0x8a6a3a, 391, [
+    'Barley in the north field, wheat in the south. The wolves stay off the road when the sun is up.',
+  ], { hat: 'straw', roam: [[165, -55, 240, -16]] }),
+  person('marrow', 'Odo Marrow', 'Farmer', [306, -96], 0x5a7a3a, 392, [
+    'My grandfather cleared this ground with an axe. I plant it with a prayer and a good rake.',
+    'You want a safe road? Follow the cobbles toward Falenstine. You want a good hunt? Go north.',
+  ], { hat: 'straw', roam: [[290, -96, 342, -84]] }),
+  person('marrow-hand', 'Tilda', 'Farmhand', [300, -40], 0x9a5a4a, 393, [
+    'I carry the sacks to the East Road every dawn. The gate guards pretend not to hear the wheels.',
+  ], { hat: 'straw', roam: [[272, -58, 340, -20]] }),
+  person('innkeeper', 'Bessa Quill', 'Keeper of The Weary Pilgrim', [160.5, 4], 0x9a3a3a, 394, [
+    'Stew, bread and a bed that does not move. That is more than the sea ever gave you.',
+    'Half my guests come for the fire and the other half come for the gossip. The gossip is free.',
+  ], { apron: 0xeadfc6 }),
+  person('stabler', 'Garrick Voss', 'Stablemaster', [105.5, 4], 0x6a4a2a, 395, [
+    'Horses for the king, mules for the merchants, and a very bad-tempered goat for anyone who annoys me.',
+  ], { beard: true }),
+  person('peddler', 'Tamsin Reed', 'Roadside Peddler', [142, -38], 0x3f7a8a, 396, [
+    'Ribbons, whetstones, boiled sweets. Nothing a hunter needs, everything a hunter forgets.',
+    'The big market is inside the walls. I sell to the people who cannot be bothered to queue.',
+  ], { hat: 'cap', hatColor: 0x6a2a2a, roam: [[137, -44, 150, -32]] }),
+  person('pilgrim', 'Brother Aldous', 'Pilgrim', [126.5, -93], 0x6a5a4a, 397, [
+    'The shrine is older than the city. The first king rested here on his way south and left his sword on the stone.',
+    'They say the sword is in the castle now. They also say it is in the sea. People say all sorts.',
+  ], { hat: 'hood', beard: true }),
+  person('watch1', 'Watchman Ives', 'Tower Watch', [148, -47], 0x6a2a2a, 398, [
+    'I count what goes along the road. Sixteen wagons, two knights, a goat. The goat is the problem.',
+  ], { metal: 0x8a8e94 }),
+  person('watch2', 'Watchwoman Corra', 'Tower Watch', [78, -125], 0x6a2a2a, 399, [
+    'From the top I can see the smoke of the northern volcanoes on a clear day. They do not look friendly.',
+    'The King\'s Road ends past the downs. After that it is wolf country and I would not follow it unarmed.',
+  ], { metal: 0x8a8e94 }),
+  person('scout', 'Rhea Hartwood', 'Hunter Scout', [122, -132], 0x2f5a3a, 400, [
+    'I scout the downs for the guild. There are Casindora beasts out there that have never met a hunter. They will.',
+    'Bring your own arrows. The road is long and the fletchers are all in the city.',
+  ], { hat: 'hood' }),
+  person('carter', 'Dov Cartwright', 'Wagon Driver', [268, 103], 0x7a5a3a, 401, [
+    'East Road, then the farms, then back. Same wheel, same rut, thirty years.',
+  ], { beard: true, roam: [[256, 100, 278, 106]] }),
+  person('salt-corwin', 'Corwin Salt', 'Fisherman', [-78, 200], 0x365d75, 402, [
+    'Saltwick has fished this water since before there was a Falenstine. The harbor tax is new. The fish are not.',
+    'Tuna on the long line, stingray on the short. Cook them and they will keep a hunter on his feet.',
+  ], { hat: 'cap', hatColor: 0x2a3a4a, beard: true, roam: [[-90, 202, -72, 210]] }),
+  person('salt-marnie', 'Marnie Salt', 'Net Mender', [-58, 208], 0x8a4a6a, 403, [
+    'A net is a promise. I keep mine. Ask me how many holes it has and I will lie.',
+  ], { roam: [[-64, 204, -52, 212]] }),
+  person('salt-hobb', 'Old Hobb', 'Storyteller', [-72, 210], 0x6a5a4a, 404, [
+    'I was on the first ship across from Noreldin. The sea ate two of her masts and I ate the rest of the biscuit.',
+    'There is a place in the north where the ground breathes smoke. I have not been. I have only told it, which is nearly as brave.',
+  ], { beard: true }),
+  person('salt-pip', 'Pip', 'Net Boy', [-66, 226], 0x4a8a8a, 405, [
+    'The big boats come in with the tide. I get to count them. Nobody else counts them. It is my whole job.',
+  ], { roam: [[-76, 222, -56, 230]] }),
+  person('salt-wick', 'Granny Wick', 'Elder of Saltwick', [-90, 191], 0x7a4a7a, 406, [
+    'Four generations in that hut and the roof has leaked in every one. We have learned to love the sound.',
+  ], {}),
+];
+
 const CASTLE = [
   // The Great Hall (floor 1)
   person('halvard', 'Steward Halvard', 'Castle Steward', [340, 80], 0x1f2c40, 360, [
@@ -335,7 +413,7 @@ export function falenstineFolk() {
       yaw: Math.atan2(dir[0], dir[1]),
     };
   };
-  return [...CITY, ...CASTLE].map((p) => {
+  return [...CITY, ...COUNTRY, ...CASTLE].map((p) => {
     const r = resolve(p);
     const floor = CASTLE_FLOORS.find((f) => r.lx >= f.x0 && r.lx < f.x1 && r.lz >= f.z0 && r.lz < f.z1)?.level || 0;
     const w = floor ? keepWorldOf(r.lx, r.lz) : worldOf(r.lx, r.lz);

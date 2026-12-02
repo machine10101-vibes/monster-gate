@@ -355,7 +355,7 @@ export function buildTower(r = 3.2, h = 14, roof = 'blue', banner = true) {
 }
 
 /** The north gatehouse: two towers and a closed portcullis between them. 18 wide (x), door on +z. */
-export function buildGatehouse(width = 18, h = 12) {
+export function buildGatehouse(width = 20, h = 12) {
   const Wv = Math.round(width / S);
   const H = Math.round(h / S);
   const m = new VoxelModel(Wv + 8, H + 40, 40);
@@ -365,18 +365,12 @@ export function buildGatehouse(width = 18, h = 12) {
     crenels(m, tx, tx + tw, H + 8, 4, 4 + 32, 0xaea99c);
     cone(m, tx + tw / 2, 20, H + 10, 18, 11, 1, ROOFS.blue);
   }
-  m.box(4 + tw, 0, 10, Wv + 4 - tw, H + 8, 26, (x, y, z) => stoneAt(x, y, z));
-  // Arch and portcullis.
   const gx0 = 4 + tw;
   const gx1 = Wv + 4 - tw;
-  for (let y = 0; y < H - 2; y++) {
-    for (let x = gx0 + 3; x < gx1 - 3; x++) {
-      const bar = (x % 3 === 0) || (y % 6 === 0);
-      if (bar) m.set(x, y + 1, 26, 0x3a3a42);
-      else m.set(x, y + 1, 26, 0x0c0c10);
-    }
-  }
-  for (const gz of [26]) for (let x = gx0 + 3; x < gx1 - 3; x++) m.set(x, H - 1, gz, 0x3a3a42);
+  // The passage is open: a lintel with a raised portcullis above the road.
+  m.box(gx0, 36, 10, gx1, H + 8, 26, (x, y, z) => stoneAt(x, y, z));
+  for (let x = gx0 + 2; x < gx1 - 1; x += 3) m.box(x, 28, 24, x + 1, 36, 25, 0x3a3a42);
+  m.box(gx0, 36, 10, gx1, 37, 26, 0x6a665c);
   m.box(gx0, H + 8, 10, gx1, H + 11, 26, 0x8a857a);
   for (const bx of [gx0 + 4, gx1 - 9]) {
     m.box(bx, H - 6, 27, bx + 5, H + 6, 28, 0x1f3a5f);
@@ -579,6 +573,50 @@ export function buildGangway(len = 7) {
   return bundle([[m, 0.2, 0, 0, 6]]);
 }
 
+/** A street banner: a tall pole with a crossbar and a pennant, 7 units high. */
+export function buildBannerPole(color = 0x1f3a5f) {
+  const m = new VoxelModel(22, 40, 8);
+  m.box(10, 0, 3, 12, 3, 5, (x, y, z) => stoneAt(x, y, z));
+  m.box(10, 3, 3, 12, 38, 5, 0x4a3320);
+  m.box(11, 38, 3, 12, 40, 5, GOLD);
+  m.box(2, 30, 3, 20, 32, 5, 0x6a5a48);
+  m.box(3, 11, 4, 19, 30, 5, color);
+  for (let x = 3; x < 19; x++) m.box(x, 7 + (x % 3) * 2, 4, x + 1, 11, 5, color);
+  m.box(8, 16, 4, 14, 26, 5, GOLD);
+  m.box(10, 12, 4, 12, 16, 5, GOLD);
+  return bundle([[m, 0.2, 11, 0, 4]]);
+}
+
+/** A stone bench with a plank seat and back: 4 units long, along x. */
+export function buildBench() {
+  const m = new VoxelModel(26, 12, 10);
+  for (const x of [1, 22]) m.box(x, 0, 1, x + 3, 5, 8, (xx, y, z) => stoneAt(xx, y, z));
+  m.box(0, 5, 1, 26, 6, 8, (x, y, z) => J(0x8a6238, x, y, z, 71, 0.06));
+  m.box(1, 6, 1, 25, 10, 2, (x, y, z) => J(0x7a5230, x, y, z, 72, 0.06));
+  return bundle([[m, 0.2, 13, 0, 5]]);
+}
+
+/** A fishing rowboat hauled up on the beach: 8 units long, with thwarts and a pair of oars. */
+export function buildBoat() {
+  const m = new VoxelModel(48, 18, 22);
+  const plank = (x, y, z) => J(0x8a6238, x, y, z, 61, 0.07);
+  for (let x = 2; x < 46; x++) {
+    const t = (x - 24) / 22;
+    const half = Math.round(8 * Math.sqrt(Math.max(0, 1 - t * t * t * t)));
+    for (let z = 11 - half; z <= 11 + half; z++) {
+      m.set(x, 0, z, plank(x, 0, z));
+      const edge = Math.abs(z - 11) >= half - 1;
+      if (edge) for (let y = 1; y < 5 + Math.round(Math.abs(t) * 2); y++) m.set(x, y, z, plank(x, y, z));
+    }
+  }
+  for (const tx of [14, 24, 33]) m.box(tx, 2, 4, tx + 2, 3, 19, 0xa57a46);
+  m.box(4, 5, 10, 12, 6, 12, 0x5a3b22);
+  m.box(15, 3, 3, 16, 10, 4, 0x6a4a28);
+  m.box(15, 3, 19, 16, 10, 20, 0x6a4a28);
+  m.box(8, 1, 9, 14, 2, 13, 0xd8c890);
+  return bundle([[m, 0.2, 24, 0, 11]]);
+}
+
 /* ----------------------------------- castle interiors ----------------------------------- */
 
 /** One interior floor: stone floor, tall walls with a banner band, as one model. Cells come from the plan. */
@@ -764,6 +802,9 @@ export function buildFalenstineModels() {
     fountain: () => (kinds.fountain ||= buildFountain()),
     statue: () => (kinds.statue ||= buildStatue()),
     gangway: () => (kinds.gangway ||= buildGangway()),
+    boat: () => (kinds.boat ||= buildBoat()),
+    bannerPole: (c) => (kinds[`pole${c}`] ||= buildBannerPole(c)),
+    bench: () => (kinds.bench ||= buildBench()),
     table: (len, cloth) => (kinds[`table${len}${cloth}`] ||= buildTable(len, cloth)),
     throne: () => (kinds.throne ||= buildThrone()),
     shelf: () => (kinds.shelf ||= buildShelf()),
