@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { encode, PROTOCOL, TICK_HZ } from '../protocol.js';
 import { createNodes } from '../content.js';
 import { xpForLevel } from '../../src/data/gathering.js';
+import { characterRecordId } from '../persistence/ids.js';
 import { ANN, BEA, collect, hello, once, open, startWorld, waitUntil } from './lib/helpers.js';
 
 test('healthz reports the world is up', async () => {
@@ -335,6 +336,66 @@ test('the mining level check uses the hunter\'s account save, not only XP mined 
   const row = await srv.persist.loadCharacter(ANN);
   assert.equal(row.state.goods.iron_ore, 1);
   ws.close();
+  await srv.close();
+});
+
+test('gathering adds to what is saved: three ores are three ores and three times the XP', async () => {
+  const nodes = [0, 1, 2].map((i) => ({ id: `ore_add_${i}`, kind: 'mine', type: 'copper', x: 72, z: 72, y: 1, zone: 'Oakhollow', ready: true, respawn: 30, respawnAt: 0 }));
+  const srv = await startWorld({ nodes });
+  const ws = await open(srv.url);
+  const msgs = [];
+  collect(ws, msgs);
+  await hello(ws, 'ann', { name: 'Ann' });
+  for (const [i, node] of nodes.entries()) {
+    ws.send(encode('gather', { node_id: node.id, request_id: `add${i}` }));
+    await waitUntil(() => msgs.some((m) => m.type === 'gather_result' && m.request_id === `add${i}` && m.ok));
+  }
+  const row = await srv.persist.loadCharacter(ANN);
+  assert.equal(row.state.goods.copper_ore, 3);
+  assert.equal(row.state.xp.mining, 52.5);
+  ws.close();
+  await srv.close();
+});
+
+test('every character of an account has its own World 1 record', async () => {
+  const mk = (id) => ({ id, kind: 'mine', type: 'copper', x: 72, z: 72, y: 1, zone: 'Oakhollow', ready: true, respawn: 30, respawnAt: 0 });
+  const nodes = [mk('ore_char_a'), mk('ore_char_b'), mk('ore_char_c')];
+  const srv = await startWorld({ nodes });
+
+  // The account's first character plays and mines two ores.
+  let ws = await open(srv.url);
+  let msgs = [];
+  collect(ws, msgs);
+  await hello(ws, 'ann', { name: 'Ann' });
+  for (const id of ['ore_char_a', 'ore_char_b']) {
+    ws.send(encode('gather', { node_id: id, request_id: id }));
+    await waitUntil(() => msgs.some((m) => m.type === 'gather_result' && m.request_id === id && m.ok));
+  }
+  ws.close();
+  await waitUntil(() => !srv.world.byUser.has(ANN));
+
+  // A second character on the same account starts clean, not with the first character's ore and XP.
+  ws = await open(srv.url);
+  msgs = [];
+  collect(ws, msgs);
+  await hello(ws, 'ann', { name: 'Bea' });
+  await waitUntil(() => msgs.some((m) => m.type === 'reward_snapshot'));
+  const snap = msgs.find((m) => m.type === 'reward_snapshot');
+  assert.deepEqual(snap.xp || {}, {}, 'no mining XP carried over');
+  assert.deepEqual(snap.goods || {}, {}, 'no ore carried over');
+  ws.send(encode('gather', { node_id: 'ore_char_c', request_id: 'bea1' }));
+  await waitUntil(() => msgs.some((m) => m.type === 'gather_result' && m.request_id === 'bea1' && m.ok));
+  ws.close();
+  await srv.world.idle();
+
+  const first = await srv.persist.loadCharacter(ANN);
+  assert.equal(first.name, 'Ann');
+  assert.equal(first.state.goods.copper_ore, 2);
+  assert.equal(first.state.xp.mining, 35);
+  const second = await srv.persist.loadCharacter(characterRecordId(ANN, 'Bea', 'Ann'));
+  assert.equal(second.name, 'Bea');
+  assert.equal(second.state.goods.copper_ore, 1);
+  assert.equal(second.state.xp.mining, 17.5);
   await srv.close();
 });
 

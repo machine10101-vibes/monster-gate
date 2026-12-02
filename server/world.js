@@ -13,6 +13,7 @@ import {
   ProtocolError,
 } from './protocol.js';
 import { PersistErrorCodes } from './persistence/index.js';
+import { characterRecordId } from './persistence/ids.js';
 import { createSocialRuntime } from './social.js';
 import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
@@ -378,13 +379,23 @@ export class World {
     const slot = this.takeResume(hello, ident);
 
     let row = null;
+    let charId = ident.userId;
     if (this.persist) {
       try {
         // A replacement socket must observe the last accepted pose, even when
         // the previous socket's disconnect write was still in flight.
+        // One record per character per account: the account's first character keeps the account's own record, every
+        // other character of the account has a record of its own (see characterRecordId).
         await this.persist.flush?.(ident.userId);
-        row = await this.persist.loadCharacter(ident.userId);
-        if (!row) row = await this.persist.createCharacter(ident.userId, ident.name, { look: hello.look });
+        const account = await this.persist.loadCharacter(ident.userId);
+        charId = characterRecordId(ident.userId, ident.name, account?.name);
+        if (!account) row = await this.persist.createCharacter(ident.userId, ident.name, { look: hello.look });
+        else if (charId === ident.userId) row = account;
+        else {
+          await this.persist.flush?.(charId);
+          row = await this.persist.loadCharacter(charId);
+          if (!row) row = await this.persist.createCharacter(charId, ident.name, { look: hello.look });
+        }
       } catch (err) {
         if (!slot) {
           if (err?.code === PersistErrorCodes.NAME_TAKEN) {
@@ -403,6 +414,7 @@ export class World {
     const pose = slot?.pose || spawnPoseFromRow(row, hello);
     session.id = slot?.id || `u_${ident.userId}`;
     session.userId = ident.userId;
+    session.charId = charId;
     const spawnZone = pose.zone || zoneAt(pose.x, pose.z);
     if (!slot && this.zoneIsFull(spawnZone, session.id)) {
       this.rejectZoneFull(session, spawnZone);
@@ -807,11 +819,11 @@ export class World {
       ], members, run.partyId, `rift:${run.id}:chest`);
       for (const member of members) {
         await this.persist.grantOnce({
-          rewardId: `rift:${run.id}:clear:${member.userId}`,
-          userId: member.userId, kind: 'rift_clear', id: 'rift', amount: 1,
+          rewardId: `rift:${run.id}:clear:${member.charId || member.userId}`,
+          userId: member.charId || member.userId, kind: 'rift_clear', id: 'rift', amount: 1,
         });
         member.riftClearAt = this.now();
-        const saved = await this.persist.loadCharacter(member.userId);
+        const saved = await this.persist.loadCharacter(member.charId || member.userId);
         if (saved?.state) {
           this._send(member.ws, 'reward_snapshot', {
             gold: Number(saved.state.gold ?? saved.gold) || 0,
@@ -932,7 +944,7 @@ export class World {
     // Lock before the await: two same-frame requests must never double grant.
     node.busy = true;
     try {
-      const saved = await this.persist.loadCharacter(session.userId);
+      const saved = await this.persist.loadCharacter(session.charId || session.userId);
       const requirement = node.kind === 'mine' ? ROCKS[node.type]?.level
         : node.kind === 'chop' ? TREES[node.type]?.level : FISH[reward.id]?.level;
       let level = levelForXp(Number(saved?.state?.xp?.[reward.skill]) || 0);
@@ -946,10 +958,11 @@ export class World {
         // level was seen and let the client save and try again.
         throw new ProtocolError('gather', `Requires ${reward.skill} level ${requirement} (your saved level is ${level}).`);
       }
-      await this.persist.saveCharacter(session.userId, {
+      // Add to what the character has: gather saves used to write over it, so the saved XP never grew.
+      await this.persist.addProgress(session.charId || session.userId, {
         goods: { [reward.id]: reward.amount },
         xp: { [reward.skill]: reward.xp },
-      }, { immediate: true });
+      });
       node.ready = false;
       node.respawnAt = this.now() + (node.respawn || 12) * 1000;
       this.dirtyNodes.add(node.id);
@@ -985,7 +998,7 @@ export class World {
     if (!this.persist || !session.userId || session.riftRunId || session.pvpMatchId) return;
     const state = persistStateFromSession(session);
     const opts = immediate ? { immediate: true } : {};
-    const result = this.persist.saveCharacter(session.userId, state, opts);
+    const result = this.persist.saveCharacter(session.charId || session.userId, state, opts);
     if (result && typeof result.then === 'function') {
       const tracked = result.catch((err) => {
         console.warn('saveCharacter', session.userId, err?.message || err);

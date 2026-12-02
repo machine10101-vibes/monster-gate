@@ -48,6 +48,9 @@ export function createCombatLoot({
   const claimed = new Set();
   const cursors = new Map();
   const corpses = new Map();
+  /** The record a hunter's rewards are saved to: one per character (see characterRecordId). */
+  const recordOf = (player) => player.charId || player.userId;
+
   async function grant(reward, userId) {
     if (typeof persist?.grantOnce !== 'function') {
       throw new Error('Transactional grantOnce persistence is required.');
@@ -81,7 +84,7 @@ export function createCombatLoot({
 
   async function deliver(item, winner, rewardId) {
     if (claimed.has(rewardId)) return false;
-    const result = await grant({ rewardId, kind: item.kind, id: item.id, amount: item.amount }, winner.userId);
+    const result = await grant({ rewardId, kind: item.kind, id: item.id, amount: item.amount }, recordOf(winner));
     if (!result?.granted) { claimed.add(rewardId); return false; }
     claimed.add(rewardId);
     const frame = { type: 'loot_awarded', reward_id: rewardId, kind: item.kind, id: item.id, amount: item.amount, winner: winner.id };
@@ -175,10 +178,10 @@ export function createCombatLoot({
     const members = recipients(killer);
     for (const member of members) {
       if (!member.userId) continue;
-      await grantKillXp(member, `kill:${monster.id}:${monster.deathId}:xp:${member.userId}`, xpFor(monster));
-      const goldId = `kill:${monster.id}:${monster.deathId}:gold:${member.userId}`;
+      await grantKillXp(member, `kill:${monster.id}:${monster.deathId}:xp:${recordOf(member)}`, xpFor(monster));
+      const goldId = `kill:${monster.id}:${monster.deathId}:gold:${recordOf(member)}`;
       const goldAmount = goldFor(monster);
-      const goldResult = await grant({ rewardId: goldId, kind: 'gold', id: 'gold', amount: goldAmount }, member.userId);
+      const goldResult = await grant({ rewardId: goldId, kind: 'gold', id: 'gold', amount: goldAmount }, recordOf(member));
       if (goldResult?.granted) broadcast({ type: 'reward_update', kind: 'gold', id: 'gold', amount: goldAmount }, [member]);
     }
     const party = partyFor(killer);
@@ -206,12 +209,12 @@ export function createCombatLoot({
       let id = stat;
       let result;
       try {
-        result = await grant({ rewardId, kind: 'xp', id: stat, amount }, member.userId);
+        result = await grant({ rewardId, kind: 'xp', id: stat, amount }, recordOf(member));
       } catch (err) {
         if (stat === 'strength') throw err;
         console.warn('kill xp fallback to strength', stat, err?.message || err);
         id = 'strength';
-        result = await grant({ rewardId: `${rewardId}:strength`, kind: 'xp', id, amount }, member.userId);
+        result = await grant({ rewardId: `${rewardId}:strength`, kind: 'xp', id, amount }, recordOf(member));
       }
       if (result?.granted) broadcast({ type: 'reward_update', kind: 'xp', id, amount }, [member]);
     }
@@ -396,8 +399,8 @@ export function createCombatLoot({
         };
         if (item.kind === 'gold') {
           for (const member of eligible) {
-            const rewardId = `${rewardPrefix}:gold:${member.userId}`;
-            const result = await grant({ rewardId, kind: 'gold', id: 'gold', amount: item.amount }, member.userId);
+            const rewardId = `${rewardPrefix}:gold:${recordOf(member)}`;
+            const result = await grant({ rewardId, kind: 'gold', id: 'gold', amount: item.amount }, recordOf(member));
             if (result?.granted) broadcast({ type: 'reward_update', kind: 'gold', id: 'gold', amount: item.amount }, [member]);
           }
           continue;
