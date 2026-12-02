@@ -79,7 +79,7 @@ test('HUD rects do not collide at 844x390, 390x844, 1280x800, 1920x1080', () => 
     assert.deepEqual(hits, [], vp.name);
     assert.ok(rects.menu.x + rects.menu.w <= vp.w + 0.01, vp.name);
     assert.ok(rects.menu.y >= 0, vp.name);
-    assert.ok(rects.minimap.y <= 8, `${vp.name} minimap top`);
+    assert.ok(rects.minimap.y < 64 && rects.minimap.x > vp.w / 2, `${vp.name} minimap top`);
     if (vp.touch) {
       assert.ok(rects.bubbles, vp.name);
       const gap = rects.menu.x - (rects.bubbles.x + rects.bubbles.w);
@@ -190,19 +190,19 @@ test('MG-UI-16 expanded quest stays in frame at 844x390 and 1280x800', () => {
   assert.match(theme, /overflow-wrap:\s*anywhere/);
 });
 
-test('desktop minimap stays top-left and combat hints sit bottom-right between skills and menus', () => {
+test('desktop minimap sits top-right and combat hints sit bottom-right between skills and menus', () => {
   const style = src('../src/style.css');
   const theme = src('../src/ui/theme.css');
-  assert.match(style, /#bottom-left \{[\s\S]*top: calc\(8px \+ var\(--safe-t\)\)/);
+  assert.match(src('../index.html'), /id="hud-corner-right"[\s\S]*id="minimap-wrap"/);
   assert.match(style, /#hints \{[\s\S]*left: calc\(50% \+ 370px \* var\(--ui, 1\) \+ 14px\)/);
   assert.match(style, /#hints \{[\s\S]*right: calc\(var\(--menu-col-w, 44px\) \+ 20px \+ var\(--safe-r\)\)/);
   assert.match(style, /#hints \{[\s\S]*bottom: calc\(12px \+ var\(--safe-b\)\)/);
   assert.match(theme, /#hints \{[\s\S]*left: calc\(50% \+ 370px \* var\(--ui, 1\) \+ 14px\)/);
   assert.match(style, /body\.touch #hints,[\s\S]*display: none/);
   const desktop = hudRects({ name: 'desktop', w: 1920, h: 1080, touch: false });
-  assert.ok(desktop.minimap.y <= 8);
-  assert.ok(desktop.minimap.x <= 8);
-  assert.ok(desktop.quest.x >= desktop.minimap.x + desktop.minimap.w);
+  assert.ok(desktop.minimap.y < 64);
+  assert.ok(desktop.minimap.x > 1920 / 2);
+  assert.ok(desktop.quest.y > desktop.hunter.y);
 });
 
 test('MG-UI-50 map labels nudge apart instead of stacking on one pin', () => {

@@ -1,3 +1,5 @@
+import { Progress } from '../src/systems/progress.js';
+import { sanitizeState } from '../server/persistence/schema.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HOTBAR_HOLD_MS, availableHotbarSkills, readHotbarLocked, writeHotbarLocked } from '../src/ui/skillHotbar.js';
@@ -106,4 +108,19 @@ test('skill hold consumes its release and the next locked tap can still cast', (
   dispatch('click');
   assert.equal(open.mock.callCount(), 2);
   assert.equal(game.castSlot.mock.callCount(), 1);
+});
+
+test('new action bubbles keep equipped skills through local and World 1 load', () => {
+  const progress = new Progress();
+  const hunt = {
+    kills: { slime: 500 },
+    skills: { classId: 'warrior', learned: { fortify: true, shieldbash: true }, equipped: ['shieldbash', null, null] },
+  };
+  progress.loadRaw(hunt);
+  assert.deepEqual(progress.equipped(), ['shieldbash', null, null, null, null]);
+  assert.equal(progress.equip(3, 'shieldbash'), true);
+  assert.deepEqual(sanitizeState(progress.data).skills.equipped, [null, null, null, 'shieldbash', null]);
+  assert.equal(progress.equip(4, 'shieldbash'), true);
+  assert.deepEqual(sanitizeState(progress.data).skills.equipped, [null, null, null, null, 'shieldbash']);
+  assert.equal(progress.equip(5, 'shieldbash'), false);
 });

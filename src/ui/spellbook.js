@@ -2,11 +2,9 @@ import { RESOURCE_NAME, SKILLS } from '../data/skills.js';
 import { resourceCost } from '../systems/skillcast.js';
 import { paintSkillIcon } from './skilltree.js';
 
-const BARS = [
-  { n: '1', key: 'Z' },
-  { n: '2', key: 'X' },
-  { n: '3', key: 'V' },
-];
+import { SKILL_SLOTS } from '../data/skillSlots.js';
+
+const BARS = SKILL_SLOTS.map(({ key }, index) => ({ n: String(index + 1), key }));
 
 function icon(skill) {
   const cv = document.createElement('canvas');

@@ -95,7 +95,8 @@ export const HUD_SAFE_IDS = [
   'center-bottom',
   'bar-wrap',
   'hotbar',
-  'hearts-row',
+  'hunter-frame',
+  'party-frame',
   'quest',
   'menu-col',
   'touch-btns',
@@ -142,7 +143,7 @@ export function padHudSafeRects(rects, pad = HUD_SAFE_PAD) {
   const m = Number(pad);
   const margin = Number.isFinite(m) ? m : HUD_SAFE_PAD;
   return (rects || []).map((r) => {
-    const hotbar = r.id === 'center-bottom' || r.id === 'hotbar' || r.id === 'bar-wrap' || r.id === 'hearts-row';
+    const hotbar = r.id === 'center-bottom' || r.id === 'hotbar' || r.id === 'bar-wrap';
     return inflateRect(r, margin, hotbar ? { top: HUD_HOTBAR_FADE } : {});
   });
 }
@@ -308,24 +309,25 @@ export function hudRects(vp, { questOpen = false } = {}) {
 
   const mmScale = touch ? 0.78 : 1;
   const mm = 142 * mmScale;
-  const minimap = rect('minimap', 8, 6, mm, mm);
+  const minimap = rect('minimap', colX - mm - 8, 50, mm, mm);
 
   const questCap = Math.min(QUEST_MAX_W, Math.floor(w * 0.36), w - menu.colW - (mm + 28));
   const questMax = Math.max(72, questCap);
   const questW = questOpen ? questMax : 72;
   const questH = questOpen ? Math.min(120, Math.max(72, Math.floor(h * 0.26))) : 22;
-  const quest = rect('quest', 8 + mm + 8, 6, questW, questH);
+  const hunter = rect('hunter', 12, 10, touch ? 200 : 266, touch ? 72 : 94);
+  const quest = rect('quest', hunter.x, hunter.y + hunter.h + 8, questW, questH);
 
   const hotScale = touch ? (short ? 0.78 : 0.86) : 1;
   const clusterW = (short && touch ? 460 : 520) * hotScale;
   const clusterH = touch ? 86 * hotScale : 190;
   const hotShift = short && touch ? 36 : 0;
   const hotbar = rect('hotbar', w / 2 - clusterW / 2 - hotShift, h - 4 - clusterH, clusterW, clusterH);
-  const hearts = rect('hearts', w / 2 - 90 * hotScale, h - 4 - clusterH, 180 * hotScale, 22);
+  const stamina = rect('stamina', hotbar.x, hotbar.y, hotbar.w, 7);
 
   let menuY = h - 6 - menu.height;
   const menuCol = rect('menu', colX, menuY, menu.colW, menu.height);
-  if (overlap(menuCol, hotbar) || overlap(menuCol, hearts)) {
+  if (overlap(menuCol, hotbar) || overlap(menuCol, stamina)) {
     menuY = Math.max(4, hotbar.y - 4 - menu.height);
     menuCol.y = menuY;
   }
@@ -356,7 +358,7 @@ export function hudRects(vp, { questOpen = false } = {}) {
   const debugH = 28;
   const debug = rect('debug', w - clockRight - debugW, 8 + CLOCK_H + CLOCK_GAP, debugW, debugH);
 
-  const out = { menu: menuCol, minimap, quest, hotbar, hearts, chat, clock, debug };
+  const out = { menu: menuCol, minimap, quest, hunter, hotbar, stamina, chat, clock, debug };
   if (bubbles) out.bubbles = bubbles;
   out.menuFit = menu;
   return out;
@@ -364,7 +366,7 @@ export function hudRects(vp, { questOpen = false } = {}) {
 
 export const HUD_CLEAR_PAIRS = [
   ['menu', 'hotbar'],
-  ['menu', 'hearts'],
+  ['menu', 'stamina'],
   ['menu', 'minimap'],
   ['menu', 'quest'],
   ['menu', 'chat'],
