@@ -635,3 +635,8 @@
 - Found, not changed (needs your approval, it touches saves): the World 1 record is one per account, not per character, so XP mined online by one character is also counted for the account's other characters when they join World 1.
 - Verification: `npm test` 784/784 (new server test reproduces the bug: account save Mining 14 refused with "your saved level is 14", 15 mines iron; the same test fails on the old code), `npm run test:persistence` 41/41, build, smoke.
 - Not verified: the live World 1 server (not deployed yet).
+
+## 2026-12-02 — Hunter level: one level per five combat stat levels
+- src/data/combatStats.js: `STAT_LEVELS_PER_HUNTER_LEVEL = 5` (was 10). Hunter level = 1 + floor((sum of Strength, Agility, Stamina, Attack, Defense levels - 5) / 5). Shown in the stats panel and the character list; saved levels are unchanged (the value is derived from the stat levels, nothing stored).
+- Effect on quests: "The Nest Above Oakhollow" needs hunter level 15, which is now 70 stat levels gained (about level 15 in each of the five stats) instead of 140.
+- Tests: tests/combat-stats.test.js updated; `npm test` 784/784.

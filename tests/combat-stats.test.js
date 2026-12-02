@@ -14,21 +14,25 @@ import { createMonsters, STATS } from '../server/content.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('the hunter gains one level for every ten combat stat levels', () => {
+test('the hunter gains one level for every five combat stat levels', () => {
   assert.deepEqual(COMBAT_STATS, ['strength', 'agility', 'stamina', 'attack', 'defense']);
   assert.equal(hunterLevel(() => 1), 1);
-  const levels = { strength: 5, agility: 3, stamina: 2, attack: 2, defense: 2 };
-  assert.equal(hunterLevel((id) => levels[id]), 1, '+9 stat levels is still level 1');
-  levels.defense = 3;
-  assert.equal(hunterLevel((id) => levels[id]), 2, '+10 stat levels is level 2');
-  assert.equal(hunterLevel(() => 99), 1 + Math.floor((99 * 5 - 5) / 10));
+  const levels = { strength: 4, agility: 1, stamina: 1, attack: 1, defense: 1 };
+  assert.equal(hunterLevel((id) => levels[id]), 1, '+3 stat levels is still level 1');
+  levels.strength = 5;
+  assert.equal(hunterLevel((id) => levels[id]), 1, '+4 stat levels is still level 1');
+  levels.defense = 2;
+  assert.equal(hunterLevel((id) => levels[id]), 2, '+5 stat levels is level 2');
+  levels.attack = 7;
+  assert.equal(hunterLevel((id) => levels[id]), 3, '+10 stat levels is level 3');
+  assert.equal(hunterLevel(() => 99), 1 + Math.floor((99 * 5 - 5) / 5));
 });
 
 test('hunter level is saved progress: the character list and the stats panel show it', () => {
   const p = new Progress();
   p.loadRaw({ xp: { strength: xpForLevel(11), attack: xpForLevel(11) } });
-  assert.equal(p.hunterLevel, 3);
-  assert.equal(summarize({ xp: { strength: xpForLevel(11), attack: xpForLevel(11) } }).level, 3);
+  assert.equal(p.hunterLevel, 5);
+  assert.equal(summarize({ xp: { strength: xpForLevel(11), attack: xpForLevel(11) } }).level, 5);
   assert.equal(summarize({}).level, 1);
   assert.match(src('../src/ui/stats.js'), /Hunter level<\/small><b>\$\{pr\.hunterLevel\}/);
   assert.match(src('../src/systems/gather.js'), /if \(hunterAfter > hunterBefore\) \{\s*game\.hud\.banner\('Hunter level'/);

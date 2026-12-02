@@ -585,7 +585,7 @@ export class Progress {
     return true;
   }
 
-  /** Overall hunter level: one level for every ten levels across the combat stats. */
+  /** Overall hunter level: one level for every five levels across the combat stats. */
   get hunterLevel() {
     return hunterLevel((id) => this.level(id));
   }
