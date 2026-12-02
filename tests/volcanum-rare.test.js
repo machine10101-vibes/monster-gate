@@ -76,7 +76,7 @@ test('a Necklace slot: worn for its bonus and defense, shown on the hunter onlin
 
 test('the World 1 migration only adds the two drops to the gear rewards', () => {
   const before = src('../supabase/migrations/20261201133921_world_reward_yeti_king_axe.sql');
-  const after = src('../supabase/migrations/20261202120000_world_reward_volcanum_drops.sql');
+  const after = src('../supabase/migrations/20261202063525_world_reward_volcanum_drops.sql');
   const fn = (s) => s.slice(s.indexOf('create or replace function public.grant_world_reward('));
   assert.equal(fn(after), fn(before).replace("'yetikingaxe'\n", "'yetikingaxe','volcanumwing','volcanumheart'\n"));
   assert.ok(GEAR.filter((g) => g.monster === 'volcanum' && g.found).length === 2);

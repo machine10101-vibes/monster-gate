@@ -676,3 +676,8 @@
   - Heart of Volcanum: a necklace in a new Necklace slot (def 3, +6 health, +40 spirit, +10% spell damage, +5% crit; needs Defense 45 and Spirit 30). A molten heart in a cracked obsidian shell with glowing fissures, four talons, a horned skull bail, two dragon wings, and a gold-and-obsidian chain with ember beads. Worn on the hunter's chest (also shown to other World 1 hunters).
 - Verification: `npm test` 792/792 (tests/volcanum-rare.test.js, tests/stat-overrides.test.js), persistence 41/41, build, smoke. Browser: large renders of both pieces from several angles, the hunter wielding/wearing them, the in-game character screen (Necklace slot, bonuses), and the Balance tab (five requirements; make-default; save sends defaults and overrides).
 - Not live yet, needs approval/publish: (1) migration `world_reward_volcanum_drops` so World 1 can grant the two drops (until it is applied, World 1 refuses those two grants); (2) redeploying the `admin` edge function so a save keeps `defaults` and the new requirement fields; (3) merge and deploy.
+
+## 2026-12-02 — Release: Balance requirements and defaults; Volcanum's rare drops (PR #387)
+- Database (approved): migration `world_reward_volcanum_drops` (recorded 20261202063525) applied to the Monster Gate project. Only change: `volcanumwing` and `volcanumheart` join the gear list grant_world_reward accepts. Checked: the function is the previous one plus those two ids.
+- Edge function `admin` redeployed: version 9, verify_jwt off as before. Saves now keep the `defaults` layer and the five requirement fields. Live check: an unsigned request is refused (401), as expected.
+- Tests: `npm test` 792/792, persistence 41/41, build and smoke before the commit.
