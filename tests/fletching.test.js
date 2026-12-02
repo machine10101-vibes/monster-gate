@@ -117,3 +117,14 @@ test('the forge bench forges arrowheads of every metal and no longer fletches', 
   assert.doesNotMatch(catalog, /fletchArrows|madeArrows/);
   assert.match(catalog, /Arrows are fletched at the Fletching menu/);
 });
+
+test('the World 1 server keeps fletching goods and Fletching XP on save (it strips unknown ids)', async () => {
+  const { sanitizeState, blankState } = await import('../server/persistence/schema.js');
+  const s = blankState('Tester');
+  s.goods = { copper_arrow: 4, copper_arrowhead: 3, mithril_arrow: 1, iron_arrow: 2, arrowhead: 1, feather: 2, birch_shaft: 5 };
+  s.xp = { fletching: 123.5, smithing: 10 };
+  const out = sanitizeState(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(out.goods, s.goods);
+  assert.equal(out.xp.fletching, 123.5);
+  assert.ok(out.xp.fletching > 0, 'fletching is a saved skill');
+});
