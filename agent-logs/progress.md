@@ -681,3 +681,10 @@
 - Database (approved): migration `world_reward_volcanum_drops` (recorded 20261202063525) applied to the Monster Gate project. Only change: `volcanumwing` and `volcanumheart` join the gear list grant_world_reward accepts. Checked: the function is the previous one plus those two ids.
 - Edge function `admin` redeployed: version 9, verify_jwt off as before. Saves now keep the `defaults` layer and the five requirement fields. Live check: an unsigned request is refused (401), as expected.
 - Tests: `npm test` 792/792, persistence 41/41, build and smoke before the commit.
+
+## 2026-12-02 — Hunter back carry and weapon animation
+
+- Branch `fix/hunter-weapon-carry-and-animation`. The shield stowing change moved the weapon anchor 0.24 units sideways and 0.13 units farther behind the hunter. Fit each rotated weapon to the torso and armor's back plane, center its silhouette, keep the shield clear, and carry both pieces of a dual set. Long models scale down only while carried. Local, remote and camp displays use the same mount.
+- Weapons attach at the wrists. The two-handed arm solve accounts for the wrist and brings both fists to the grip. Keyed shoulder, elbow and weapon motion meets the hit or release frame. Greataxes use a distinct chop, one-handed hammers use the free arm for balance, and two-handed weapons keep their support hand in reach. This includes the Volcanum Wing that shipped during the work.
+- Verification: 793/793 tests on the latest source with a temporary Windows path conversion for the existing ledger test, 47 focused checks, production build, and server smoke. Catalog coverage exercised all three attack steps on 135 weapon models. Reviewed Chrome guard, carry and attack poses across 14 representative weapons. In a local Chrome guest hunt, verified movement, attack and evade. Live signed-in multiplayer and mobile play were outside the browser smoke check.
+- Review and deployment pending. The implementation is committed on the task branch. The production publish remains gated by PR review and merge.

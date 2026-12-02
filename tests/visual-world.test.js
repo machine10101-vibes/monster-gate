@@ -785,10 +785,10 @@ test('melee combos layer full-body follow-through over each weapon chain', () =>
 });
 
 
-test('melee attacks animate weapon lag, planted feet, offhand recoil and a pinned support hand', () => {
+test('melee attacks animate keyed weapon motion, planted feet, offhand recoil and a pinned support hand', () => {
   const player = src('src/entities/player.js');
-  assert.match(player, /sp\.step\('weaponPitch'/);
-  assert.match(player, /sp\.step\('weaponYaw'/);
+  assert.match(player, /jointPose\('weaponPitch'/);
+  assert.match(player, /jointPose\('weaponYaw'/);
   assert.match(player, /weaponRollLag/);
   assert.match(player, /offhandPitch/);
   assert.match(player, /family === 'crossbow' \? 0\.14/);
