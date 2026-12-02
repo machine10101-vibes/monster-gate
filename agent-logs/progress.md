@@ -688,3 +688,10 @@
 - Weapons attach at the wrists. The two-handed arm solve accounts for the wrist and brings both fists to the grip. Keyed shoulder, elbow and weapon motion meets the hit or release frame. Greataxes use a distinct chop, one-handed hammers use the free arm for balance, and two-handed weapons keep their support hand in reach. This includes the Volcanum Wing that shipped during the work.
 - Verification: 793/793 tests on the latest source with a temporary Windows path conversion for the existing ledger test, 47 focused checks, production build, and server smoke. Catalog coverage exercised all three attack steps on 135 weapon models. Reviewed Chrome guard, carry and attack poses across 14 representative weapons. In a local Chrome guest hunt, verified movement, attack and evade. Live signed-in multiplayer and mobile play were outside the browser smoke check.
 - Review and deployment pending. The implementation is committed on the task branch. The production publish remains gated by PR review and merge.
+
+## 2026-12-02 — Spear stance, forward weapon grips, and full-size stowage
+
+- Branch `fix/spear-stance-and-full-size-carry`. Place the spear outside the right ribs in a side-on stance, with the left hand on the forward grip and the shaft clear through all three attack steps. Remote hunters use the same spear rig.
+- Give two-handed weapons a resting guard ahead of the chest, bend the elbows outward, and correct grips that enter the chest during keyed attacks. Shoulder crossbows on the right with a supporting hand on the fore-end.
+- Remove stow-only scaling. Fit long weapons through their carry angle and use matching models in both hands and on the back for dual weapons.
+- Catalog and remote regression tests cover weapon scale, spear clearance, bent elbows, and the primary grip through attacks. Local browser smoke checked guest movement, attack and evade. Local build and server smoke passed. Production publication proceeds after the PR checks.

@@ -7,6 +7,7 @@ import { WeaponTrail } from '../engine/trail.js';
 import { SpringSet } from '../engine/motion.js';
 import { skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
+import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, solveArm, supportGripZ, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { weaponFamily, isTwoHandedFamily } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
@@ -201,7 +202,8 @@ export class Player {
       const g = buildHeld(kind);
       g.traverse((o) => (o.castShadow = true));
       // Measure in the model's own frame, before it joins the hand.
-      this.gripZ = supportGrip(kind, g);
+      gripBox.setFromObject(g);
+      this.gripZ = supportGripZ(weaponFamily({ kind: 'melee' }, kind), gripBox);
       this.heldTipZ = gripBox.max.z;
       slot.add(g);
     }
@@ -1033,10 +1035,25 @@ export class Player {
     const aimW = free && ranged ? clamp(k.aim || 0, 0, 1) : 0;
     const drawW = free && ranged ? clamp(k.dw || 0, 0, 1) : 0;
     this.pivot.updateMatrixWorld(true);
-    if (aimW > 0.01) this.aimArm(step, aimW);
-    this.levelWeapon();
-    if (this.ikW > 0.01) this.pullLeadArm();
-    if (this.ikW > 0.01) this.placeSupportHand(this.ikW);
+    if (aimW > 0.01 && fam !== 'crossbow') this.aimArm(step, aimW);
+    if (fam === 'spear' && free) {
+      const extension = k ? clamp((-k.aR - 0.65) / 0.93, 0, 1) : 0;
+      braceSpear(m, this.levelPitch + (k ? 0 : 0.27), extension, this.ikW);
+    } else {
+      if (free && this.state === 'idle' && SUPPORT_FAMILIES.has(fam)) {
+        const sway = Math.sin(this.cycle) * this.moveAmt * 0.018;
+        guardLongWeapon(m, fam, this.gripZ ?? -0.18, gripRoll(this.heldKind), sway);
+      } else {
+        if (free && ranged && fam === 'crossbow') {
+          braceCrossbow(m, this.levelPitch, aimW);
+        } else {
+          this.levelWeapon();
+          if (this.ikW > 0.01) this.pullLeadArm();
+          if (free && step) clearAttackGrip(m, this.gripZ ?? -0.18, this.ikW > 0.6);
+        }
+      }
+      if (this.ikW > 0.01) this.placeSupportHand(this.ikW);
+    }
     if (drawW > 0.01) this.placeDrawHand(k, step, drawW);
     this.updateBowRig(ranged ? k : null, step, drawW);
   }
@@ -1086,7 +1103,7 @@ export class Player {
       const correction = grip.multiplyScalar((reach - distance) / distance);
       const target = m.upper.worldToLocal(m.hand.getWorldPosition(RIG_V1))
         .sub(m.armR.position).addScaledVector(correction, this.ikW);
-      solveArm(m.armR, m.elbowR, m.hand, target, 1);
+      solveArm(m.armR, m.elbowR, m.hand, target, 1, 1);
       m.hand.getWorldQuaternion(WRIST_Q).invert();
       m.heldSlot.quaternion.copy(WRIST_Q.multiply(LEAD_WEAPON_ROT));
     }
@@ -1103,7 +1120,7 @@ export class Player {
     const m = this.model;
     m.hand.updateWorldMatrix(true, false);
     const parent = m.hand.getWorldQuaternion(LV_Q1).invert();
-    const want = this.pivot.getWorldQuaternion(LV_Q2).multiply(LV_Q3.setFromEuler(LV_E.set(this.levelPitch || 0, 0, gripRoll(this.heldKind) + (this.levelRoll || 0))));
+    const want = this.pivot.getWorldQuaternion(LV_Q2).multiply(LV_Q3.setFromEuler(LV_E.set(this.levelPitch || 0, 0, gripRoll(this.heldKind) + (this.levelRoll || 0), 'XYZ')));
     m.heldSlot.quaternion.slerp(parent.multiply(want), Math.min(1, w));
     m.heldSlot.updateMatrixWorld(true);
   }
@@ -1112,7 +1129,7 @@ export class Player {
   placeSupportHand(w) {
     const m = this.model;
     const t = this.gripFromLeftShoulder(RIG_V2, this.gripZ ?? -0.18);
-    solveArm(m.armL, m.elbowL, m.offhand, t, w);
+    solveArm(m.armL, m.elbowL, m.offhand, t, w, -1);
   }
 
   /** Pin the draw hand to the bowstring, drawn back `pull` of the bow's draw length. */
@@ -1191,7 +1208,7 @@ export class Player {
     const heldBlade = BLADES.has(this.heldKind);
     const heldFamily = weaponFamily({ kind: 'melee' }, this.heldKind);
     const twoHandHeld = isTwoHandedFamily(heldFamily);
-    let armR = heldBlade ? -0.85 : -0.25;
+    let armR = heldBlade ? -1.09 : -0.25;
     let armL = 0;
     let armRz = 0;
     let armLz = 0;
@@ -1214,29 +1231,31 @@ export class Player {
 
     const idle = 1 - Math.min(1, mv * 2);
     const supportHeld = SUPPORT_FAMILIES.has(heldFamily);
-    let idleElbowR = 0;
+    const guardingWeapon = this.heldKind && heldFamily !== 'tool' && heldFamily !== 'throw';
+    const idleElbowR = guardingWeapon ? 0.48 : 0;
+    const idleElbowL = twoHandHeld || heldFamily === 'dual' ? 0.43 : 0;
     if (supportHeld) {
       // Two-handed melee rests in a low middle guard; the support hand is pinned to the grip.
-      armR = heldFamily === 'spear' ? -0.75 : heldFamily === 'scythe' ? -0.66 : -0.58;
-      armL = -0.7;
-      armLz = -0.12;
-      if (heldFamily === 'spear') idleElbowR = 0.55;
+      armR = -0.99;
+      armL = -0.97;
+      armLz = -0.22;
     } else if (twoHandHeld) {
       // Keep both hands on long hafts, stocks and two-handed grips while moving.
       armR = -0.92;
       armL = heldFamily === 'bow' || heldFamily === 'crossbow' ? -0.38 : -0.78;
       armLz = -0.12;
     } else if (heldFamily === 'dual') {
-      armR = -0.72;
-      armL = -0.68;
+      armR = -0.99;
+      armL = -0.97;
     } else if (heldFamily === 'magic') {
-      armR = -0.62;
+      armR = -0.88;
       armL = -0.18;
     }
     armR += walk * 0.55 * mv * (heldBlade ? 0.4 : 1);
-    armL = twoHandHeld ? (supportHeld ? -0.7 : -0.78) + walk * 0.18 * mv : heldFamily === 'dual' ? -0.68 - walk * 0.28 * mv : -walk * 1.0 * mv;
-    armLz = twoHandHeld ? -0.12 + run * 0.025 : 0.05 + run * 0.1;
-    armRz = -0.05 - run * (twoHandHeld ? 0.025 : 0.08);
+    armL += twoHandHeld ? walk * 0.18 * mv : heldFamily === 'dual' ? -walk * 0.28 * mv : -walk * mv;
+    const bothArms = twoHandHeld || heldFamily === 'dual';
+    armLz = bothArms ? -0.23 - run * 0.025 : -0.05 + run * 0.06;
+    armRz = guardingWeapon ? 0.21 + run * 0.05 : 0.05;
     let legL = walk * 0.8 * mv;
     let legR = -walk * 0.8 * mv;
     liftL = Math.max(0, -cs) * 0.11 * run;
@@ -1690,7 +1709,7 @@ export class Player {
 
     const flexOf = (total) => 0.14 + clamp(-total - 0.5, 0, 2.6) * 0.3;
     let eR = flexOf(armR) + (this.state === 'attack' ? 0 : idleElbowR);
-    let eL = flexOf(armL);
+    let eL = flexOf(armL) + (this.state === 'attack' ? 0 : idleElbowL);
     const cp = this.castT > 0 && SKILL_POSES[this.castAnim] ? this.castPose : null;
     if (cp) {
       if (cp.eR !== undefined) eR = lerp(eR, cp.eR, cp.w);
@@ -1777,6 +1796,13 @@ export class Player {
       headPitch += clamp(((near.y + 1.1) - (this.pos.y + 1.6)) / Math.max(1.5, nd), -0.25, 0.25) * -0.6;
     }
 
+    if (heldFamily === 'spear' && (this.state === 'idle' || this.state === 'move' || this.state === 'attack') && !this.shielding) {
+      // Turn side-on so the shaft can point forward while passing outside the ribs.
+      torsoYaw = SPEAR_STANCE_YAW + torsoYaw * (this.attackStep?.fx?.thrust && this.state === 'attack' ? 0.2 : 0.55);
+    }
+    if (heldFamily === 'crossbow' && rangedAim && this.attackStep) {
+      torsoYaw = torsoYaw * 0.2 + CROSSBOW_STANCE_YAW * this.atkPose.aim;
+    }
     const pelvis = torsoYaw * 0.3 - walk * 0.1 * run * (locomoting ? 1 : 0);
     const shoulderTargetR = armR + eR;
     const shoulderTargetL = armL + eL;
@@ -1927,42 +1953,9 @@ const NOCK_RISE = 0.1;
 const MUZZLE = { x: 0, y: 0, z: 0, dx: 0, dz: 1 };
 const RIG_Q1 = new THREE.Quaternion();
 const RIG_Q2 = new THREE.Quaternion();
-const ARM_X = new THREE.Vector3(1, 0, 0);
-const ARM_GRIP = new THREE.Vector3();
-const ARM_TARGET = new THREE.Vector3();
-const ARM_DIRECTION = new THREE.Vector3();
-const ARM_ROT = new THREE.Quaternion();
 const WRIST_Q = new THREE.Quaternion();
 const LEAD_WEAPON_ROT = new THREE.Quaternion();
-
-/** Grip offset from the elbow, including any flex at the wrist. */
-function armGripOffset(socket) {
-  const wrist = socket.parent;
-  return ARM_GRIP.copy(socket.position).applyQuaternion(wrist.quaternion).add(wrist.position);
-}
-
-/** Bend the elbow to reach the target, then aim the shoulder along that reach. */
-function solveArm(arm, elbow, socket, target, weight) {
-  if (target.lengthSq() < 1e-8) return;
-  const upper = Math.abs(elbow.position.y);
-  const grip = armGripOffset(socket);
-  const reach = Math.hypot(grip.y, grip.z);
-  const lengthSq = grip.lengthSq();
-  const distance = target.length();
-  const cosBend = (distance * distance - upper * upper - lengthSq) / (2 * upper * reach);
-  const bend = clamp(Math.acos(clamp(cosBend, -1, 1)), 0.04, 2.5);
-  const wristAngle = Math.atan2(grip.z, -grip.y);
-  const elbowPitch = wristAngle - bend;
-  ARM_DIRECTION.copy(grip)
-    .applyAxisAngle(ARM_X, elbowPitch)
-    .add(elbow.position)
-    .applyQuaternion(arm.quaternion)
-    .normalize();
-  ARM_TARGET.copy(target).normalize();
-  ARM_ROT.setFromUnitVectors(ARM_DIRECTION, ARM_TARGET).multiply(arm.quaternion);
-  arm.quaternion.slerp(ARM_ROT, weight);
-  elbow.rotation.x = lerp(elbow.rotation.x, elbowPitch, weight);
-}
+const gripBox = new THREE.Box3();
 
 let arrowParts = null;
 /** A nocked arrow: tail at the origin, pointing along +z. */
@@ -1986,27 +1979,6 @@ const LV_Q1 = new THREE.Quaternion();
 const LV_Q2 = new THREE.Quaternion();
 const LV_Q3 = new THREE.Quaternion();
 const LV_E = new THREE.Euler();
-
-/** Melee families held with both hands on the haft. */
-const SUPPORT_FAMILIES = new Set(['heavy', 'spear', 'scythe', 'crossbow', 'staff']);
-const gripBox = new THREE.Box3();
-
-/**
- * Where the support hand sits along a two-handed weapon (heldSlot +z runs
- * toward the head). Swords and mauls take it below the lead hand on the
- * pommel; spears and scythes reach up the shaft; short hafts stack it above.
- */
-function supportGrip(kind, g) {
-  const fam = weaponFamily({ kind: 'melee' }, kind);
-  g.updateMatrixWorld(true);
-  gripBox.setFromObject(g);
-  if (fam === 'spear') return 0.5;
-  if (fam === 'scythe') return 0.42;
-  if (fam === 'crossbow') return 0.42;
-  if (fam === 'staff') return 0.36;
-  return gripBox.min.z < -0.15 ? Math.max(-0.2, gripBox.min.z + 0.09) : 0.19;
-}
-
 
 const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade']);
 

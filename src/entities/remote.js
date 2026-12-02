@@ -1,8 +1,15 @@
 import * as THREE from 'three';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, S } from './humanoid.js';
 import { DUAL_KINDS, gripRoll } from './weaponModels.js';
+import { braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, supportGripZ, supportWeapon, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
+import { weaponFamily } from './weaponCombat.js';
+import { comboStep, sampleStep } from './attackCombos.js';
 import { lookOptions } from '../systems/roster.js';
 import { SKILL_POSES, samplePose } from './skillPoses.js';
+
+const REMOTE_MELEE = { kind: 'melee' };
+const REMOTE_CROSSBOW = { kind: 'ranged', style: 'crossbow' };
+const HELD_BOUNDS = new THREE.Box3();
 
 const LOOKS = [
   { tunic: 0x2c3d4a, hair: 0x1c140e, hairStyle: 'messy' },
@@ -123,12 +130,14 @@ export class RemoteHunter {
       return;
     }
     this.heldKind = kind;
+    this.heldFamily = weaponFamily(REMOTE_MELEE, kind);
     const slot = this.model.heldSlot;
     while (slot.children.length) slot.remove(slot.children[0]);
     slot.rotation.z = 0;
     if (kind) {
       const g = buildHeld(kind);
       g.traverse((o) => (o.castShadow = true));
+      this.gripZ = supportGripZ(this.heldFamily, HELD_BOUNDS.setFromObject(g));
       slot.rotation.z = gripRoll(kind);
       slot.add(g);
     }
@@ -226,8 +235,13 @@ export class RemoteHunter {
     const m = this.model;
     const walk = Math.sin(this.cycle);
     const mv = this.state === 2 || this.state === 3 ? 0 : this.move;
-    let armR = -0.85 - walk * 0.25 * mv;
-    let armL = walk * 0.7 * mv;
+    const guarding = this.state === 0 && this.heldKind && !(this.castT > 0);
+    const spear = this.heldFamily === 'spear' && (guarding || this.state === 1) && !(this.castT > 0);
+    const dual = guarding && DUAL_KINDS.has(this.heldKind);
+    let spearPose = null;
+    let crossbowPose = null;
+    let armR = (guarding ? -1.08 : -0.85) - walk * 0.25 * mv;
+    let armL = (dual ? -0.97 : 0) + walk * 0.7 * mv;
     const leg = walk * 0.8 * mv;
     if (this.castT > 0) {
       this.castT = Math.max(0, this.castT - dt);
@@ -244,6 +258,8 @@ export class RemoteHunter {
       const swing = remoteAttackU(this.state, this.attackU, dt, this.attackClock || 0);
       this.attackClock = swing.clock;
       const u = Math.min(1, Math.max(0, swing.u));
+      if (spear) spearPose = sampleStep(comboStep(REMOTE_MELEE, this.heldKind, this.combo), u);
+      if (this.heldFamily === 'crossbow') crossbowPose = sampleStep(comboStep(REMOTE_CROSSBOW, this.heldKind, this.combo), u);
       const windup = Math.min(1, u / 0.36);
       const strike = Math.min(1, Math.max(0, (u - 0.36) / 0.26));
       const recover = Math.min(1, Math.max(0, (u - 0.62) / 0.38));
@@ -252,15 +268,19 @@ export class RemoteHunter {
       armR = ranged ? -1.35 - 0.35 * windup + 0.3 * recover
         : -0.85 - 1.6 * windup + 2.1 * strike - 0.5 * recover;
       armL = ranged ? -1.25 : -0.4 - 0.75 * windup + 0.6 * strike;
-      this.pivot.rotation.y += ((ranged ? 0 : side * (0.32 * windup - 0.65 * strike + 0.33 * recover))
+      this.pivot.rotation.y += ((ranged || spear ? 0 : side * (0.32 * windup - 0.65 * strike + 0.33 * recover))
         - this.pivot.rotation.y) * Math.min(1, dt * 16);
     } else this.pivot.rotation.y += (0 - this.pivot.rotation.y) * Math.min(1, dt * 12);
     if (this.state === 2) this.pivot.rotation.x += (Math.PI - this.pivot.rotation.x) * Math.min(1, dt * 8);
     else this.pivot.rotation.x += (0 - this.pivot.rotation.x) * Math.min(1, dt * 8);
     if (this.state === 3) this.pivot.rotation.x = -1.2;
     const s = Math.min(1, dt * 14);
-    m.armR.rotation.x += (armR - m.armR.rotation.x) * s;
-    m.armL.rotation.x += (armL - m.armL.rotation.x) * s;
+    const elbowR = guarding ? 0.72 : this.state === 1 ? 0.38 : 0.14;
+    const elbowL = dual ? 0.65 : 0.14 + Math.max(0, -walk) * 0.35 * mv;
+    m.armR.rotation.set(m.armR.rotation.x + (armR + elbowR - m.armR.rotation.x) * s, 0, guarding ? 0.21 : 0);
+    m.armL.rotation.set(m.armL.rotation.x + (armL + elbowL - m.armL.rotation.x) * s, 0, dual ? -0.22 : -0.04);
+    m.elbowR.rotation.x += (-elbowR - m.elbowR.rotation.x) * s;
+    m.elbowL.rotation.x += (-elbowL - m.elbowL.rotation.x) * s;
     m.legL.rotation.x += (leg - m.legL.rotation.x) * s;
     m.legR.rotation.x += (-leg - m.legR.rotation.x) * s;
     // Knees bend through the forward swing, feet stay flat, elbows and hands follow the arms.
@@ -274,9 +294,24 @@ export class RemoteHunter {
       m.ankleL.rotation.x = -(m.legL.rotation.x + m.kneeL.rotation.x) + m.kneeL.rotation.x * 0.45;
       m.ankleR.rotation.x = -(m.legR.rotation.x + m.kneeR.rotation.x) + m.kneeR.rotation.x * 0.45;
     }
-    if (m.elbowL) m.elbowL.rotation.x += (-(0.2 + Math.max(0, -walk) * 0.35) * mv - m.elbowL.rotation.x) * s;
     if (m.wristL) m.wristL.rotation.x += (-m.armL.rotation.x * 0.3 - m.wristL.rotation.x) * Math.min(1, dt * 8);
     m.hip.position.y = 24 * S + Math.abs(Math.sin(this.cycle)) * 0.03 * mv;
+    const guardYaw = spear ? SPEAR_STANCE_YAW + (spearPose?.ty || 0) * 0.28
+      : CROSSBOW_STANCE_YAW * (crossbowPose?.aim || 0);
+    m.upper.rotation.y += (guardYaw - m.upper.rotation.y) * s;
+    m.heldSlot.rotation.set(0, 0, gripRoll(this.heldKind));
+    if (spear) {
+      const extension = spearPose ? THREE.MathUtils.clamp((-spearPose.aR - 0.65) / 0.93, 0, 1) : 0;
+      braceSpear(m, spearPose?.wp ?? -0.13, extension, 1);
+    } else if (crossbowPose) {
+      braceCrossbow(m, crossbowPose.wp, crossbowPose.aim);
+      supportWeapon(m, this.gripZ, crossbowPose.two);
+    } else if (guarding && SUPPORT_FAMILIES.has(this.heldFamily)) {
+      guardLongWeapon(m, this.heldFamily, this.gripZ, gripRoll(this.heldKind), walk * mv * 0.018);
+      supportWeapon(m, this.gripZ, 1);
+    } else if (this.state === 1 && this.heldKind && !(this.castT > 0)) {
+      clearAttackGrip(m, this.gripZ, false);
+    }
     if (this.driven) return;
     const [sx, sy, vis] = this.game.screenOf(this.x, this.y + 2.15, this.z, true);
     const d = Math.hypot(this.x - this.game.player.pos.x, this.z - this.game.player.pos.z);
