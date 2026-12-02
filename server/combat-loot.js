@@ -168,7 +168,7 @@ export function createCombatLoot({
     return true;
   }
 
-  async function kill(monster, killer) {
+  function leaveCorpse(monster, killer) {
     monster.hp = 0;
     monster.dead = true;
     monster.controllerId = null;
@@ -176,14 +176,6 @@ export function createCombatLoot({
     monster.respawnAt = monster.rift ? 0 : now() + Math.max(5, monster.respawn || 30) * 1000;
     monster.deathId = randomUUID();
     const members = recipients(killer);
-    for (const member of members) {
-      if (!member.userId) continue;
-      await grantKillXp(member, `kill:${monster.id}:${monster.deathId}:xp:${recordOf(member)}`, xpFor(monster));
-      const goldId = `kill:${monster.id}:${monster.deathId}:gold:${recordOf(member)}`;
-      const goldAmount = goldFor(monster);
-      const goldResult = await grant({ rewardId: goldId, kind: 'gold', id: 'gold', amount: goldAmount }, recordOf(member));
-      if (goldResult?.granted) broadcast({ type: 'reward_update', kind: 'gold', id: 'gold', amount: goldAmount }, [member]);
-    }
     const party = partyFor(killer);
     // Outside a party, the highest contributor owns the body. In a party every member near the kill
     // can open it, and what they take goes to a roll (see lootCorpse).
@@ -192,7 +184,29 @@ export function createCombatLoot({
       i, kind: raw.kind, id: raw.id, amount: Math.max(1, Math.min(99, Math.floor(raw.amount || 1))),
     }));
     if (items.length) openCorpse(monster, owners.filter((o) => o?.userId), party, items);
-    broadcast({ type: 'monster_state', id: monster.id, hp: 0, alive: false, respawn_at: monster.respawnAt });
+    return members;
+  }
+
+  async function payKillRewards(monster, members) {
+    const deathId = monster.deathId;
+    const xp = xpFor(monster);
+    const gold = goldFor(monster);
+    for (const member of members) {
+      if (!member.userId) continue;
+      const prefix = 'kill:' + monster.id + ':' + deathId;
+      try {
+        await grantKillXp(member, prefix + ':xp:' + recordOf(member), xp);
+      } catch (err) {
+        console.warn('kill XP grant failed', monster.type, err?.message || err);
+      }
+      try {
+        const rewardId = prefix + ':gold:' + recordOf(member);
+        const result = await grant({ rewardId, kind: 'gold', id: 'gold', amount: gold }, recordOf(member));
+        if (result?.granted) broadcast({ type: 'reward_update', kind: 'gold', id: 'gold', amount: gold }, [member]);
+      } catch (err) {
+        console.warn('kill gold grant failed', monster.type, err?.message || err);
+      }
+    }
   }
 
   /**
@@ -211,7 +225,7 @@ export function createCombatLoot({
       try {
         result = await grant({ rewardId, kind: 'xp', id: stat, amount }, recordOf(member));
       } catch (err) {
-        if (stat === 'strength') throw err;
+        if (stat === 'strength' || !String(err?.message || '').includes('invalid_xp_skill')) throw err;
         console.warn('kill xp fallback to strength', stat, err?.message || err);
         id = 'strength';
         result = await grant({ rewardId: `${rewardId}:strength`, kind: 'xp', id, amount }, recordOf(member));
@@ -268,10 +282,16 @@ export function createCombatLoot({
     monster.hitSeq = (monster.hitSeq || 0) + 1;
     monster.lastAttacker = player.id;
     flinch(monster);
-    broadcast({ type: 'monster_state', id: monster.id, hp: monster.hp, alive: monster.hp > 0,
-      damage: dealt, crit, hit_id: monster.hitSeq, attacker_id: player.id });
-    if (monster.hp === 0) await kill(monster, player);
-    return { monster_id: monster.id, damage: dealt, hp: monster.hp, killed: monster.hp === 0, hit_id: monster.hitSeq, ...(critKnown ? { crit } : {}) };
+    const hp = monster.hp;
+    const hitId = monster.hitSeq;
+    const killed = hp === 0;
+    // Clients need the corpse before the lethal frame, even if reward writes are slow.
+    const members = killed ? leaveCorpse(monster, player) : [];
+    broadcast({ type: 'monster_state', id: monster.id, hp, alive: !killed,
+      ...(killed ? { respawn_at: monster.respawnAt } : {}),
+      damage: dealt, crit, hit_id: hitId, attacker_id: player.id });
+    if (killed) await payKillRewards(monster, members);
+    return { monster_id: monster.id, damage: dealt, hp, killed, hit_id: hitId, ...(critKnown ? { crit } : {}) };
   }
 
   return {
@@ -344,23 +364,30 @@ export function createCombatLoot({
       if (!corpse.owners.includes(player.id)) throw new Error('This loot is not yours.');
       if (distance(player, corpse) > CORPSE_LOOT_RANGE) throw new Error('Move closer to loot the body.');
       const wanted = which === 'all' ? corpse.items.map((it) => it.i) : [Math.floor(Number(which))];
-      const taken = corpse.items.filter((it) => wanted.includes(it.i));
+      const taken = corpse.items.filter((it) => wanted.includes(it.i) && !it.taking);
       if (!taken.length) throw new Error('That has already been looted.');
-      // Remove first so a second request cannot take the same item.
-      corpse.items = corpse.items.filter((it) => !taken.includes(it));
-      for (const item of taken) {
-        const rewardId = `corpse:${corpse.id}:${item.i}`;
-        if (!startRoll(corpse, item, rewardId)) await deliver(item, player, rewardId);
+      // Reserve now and remove only after a successful grant or party roll.
+      for (const item of taken) item.taking = true;
+      let completed = 0;
+      try {
+        for (const item of taken) {
+          const rewardId = 'corpse:' + corpse.id + ':' + item.i;
+          if (!startRoll(corpse, item, rewardId)) await deliver(item, player, rewardId);
+          corpse.items = corpse.items.filter((it) => it !== item);
+          completed++;
+        }
+      } finally {
+        for (const item of taken) item.taking = false;
+        if (!corpse.items.length) closeCorpse(corpse);
+        else if (completed) broadcast({ type: 'corpse_update', corpse_id: corpse.id, items: corpseFrame(corpse).items }, corpseAudience(corpse));
       }
-      if (corpse.items.length) broadcast({ type: 'corpse_update', corpse_id: corpse.id, items: corpse.items.map((it) => ({ i: it.i, kind: it.kind, id: it.id, amount: it.amount })) }, corpseAudience(corpse));
-      else closeCorpse(corpse);
-      return { ok: true, taken: taken.length };
+      return { ok: true, taken: completed };
     },
 
     openCorpses: () => corpses.size,
 
     async tick() {
-      for (const corpse of [...corpses.values()]) if (now() >= corpse.expiresAt) closeCorpse(corpse);
+      for (const corpse of [...corpses.values()]) if (now() >= corpse.expiresAt && !corpse.items.some((it) => it.taking)) closeCorpse(corpse);
       for (const roll of [...rolls.values()]) {
         if (now() >= roll.expiresAt) {
           for (const member of roll.members) if (!roll.choices.has(member.id)) roll.choices.set(member.id, { choice: 'pass', value: 0, order: roll.members.indexOf(member) });

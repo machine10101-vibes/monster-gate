@@ -379,3 +379,7 @@
 - 2026-12-02 07:40:36 UTC, iteration 1. The armor rig check reported spear shaft intersections in guard. The support-hand reach pulled the grip inward, and a nominal underarm placement still passed too close to the armor edge. Moved the anchor outside the torso and angled the shaft toward a forward support hand. Retest found no intersections.
 - 2026-12-02 07:40:36 UTC, iteration 2. `yetigreatsword: both elbows bend in guard` identified a nearly straight support arm on closely spaced grips. Brought short grips closer to the midline while retaining forward elbow clearance. Retest passed.
 - 2026-12-02 07:40:36 UTC, iteration 3. `budgecrossbow step 1 support gap 0.061` showed that the generalized chest correction could twist the stock away from the firing pose. Gave crossbows a dedicated shoulder brace and reran the catalog checks successfully.
+
+## 2026-12-02 — World 1 corpse loot
+
+- 08:16 UTC, setup, iteration 1. Supabase CLI v3 could not create `C:\Users\machi\.supabase` within the workspace sandbox (EPERM). Generated the migration with Supabase CLI v2.58.5 and used the live migration history timestamp for the repository filename. Applied via the connected Supabase project and verified the RPC with an isolated rolled-back fixture.

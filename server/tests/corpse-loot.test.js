@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { World } from '../world.js';
 
-function makeWorld() {
+function makeWorld({ beforeGrant = async () => {} } = {}) {
   let now = 1_000_000;
   const frames = [];
   const grants = [];
@@ -19,6 +19,7 @@ function makeWorld() {
     persist: {
       loadCharacter: async () => ({ state: { gold: 0, xp: {}, goods: {}, materials: {}, crafted: {}, riftClearAt: 0 } }),
       grantOnce: async (reward) => {
+        await beforeGrant(reward);
         if (grantIds.has(reward.rewardId)) return { granted: false };
         grantIds.add(reward.rewardId);
         grants.push(reward);
@@ -62,4 +63,36 @@ test('the loot_corpse handler refuses guests and malformed requests, and is rout
   await assert.rejects(() => f.world.lootCorpse(f.session, { corpse_id: 'x', index: 'abc' }), /Invalid loot item/);
   await assert.rejects(() => f.world.lootCorpse(f.session, { corpse_id: 'nope', index: 0 }), /nothing left/);
   assert.match(readFileSync(new URL('../world.js', import.meta.url), 'utf8'), /msg\.type === 'loot_corpse'\) this\.lootCorpse\(session, msg\)/);
+});
+
+test('a rejected kill XP grant cannot suppress a corpse or its loot', async () => {
+  const f = makeWorld({ beforeGrant: async (reward) => {
+    if (reward.kind === 'xp') throw new Error('invalid input syntax for type bigint');
+  } });
+  const slime = await slaySlime(f);
+  const body = f.frames.findIndex((fr) => fr.type === 'corpse' && fr.monster_id === slime.id);
+  const death = f.frames.findIndex((fr) => fr.type === 'monster_state' && fr.id === slime.id && fr.alive === false);
+  assert.ok(body >= 0 && body < death);
+  assert.ok(f.frames[death].respawn_at > 0);
+  assert.ok(f.grants.some((reward) => reward.kind === 'gold'));
+  await f.world.lootCorpse(f.session, { corpse_id: f.frames[body].corpse_id, index: 'all' });
+  assert.ok(f.grants.some((reward) => reward.id === 'bones'));
+});
+
+test('loot all preserves a failed item and retries it without duplicating paid loot', async () => {
+  let unavailable = true;
+  const f = makeWorld({ beforeGrant: async (reward) => {
+    if (unavailable && reward.id === 'bones') throw new Error('reward store unavailable');
+  } });
+  await slaySlime(f);
+  const body = f.frames.find((fr) => fr.type === 'corpse');
+  const request = { corpse_id: body.corpse_id, index: 'all' };
+  await assert.rejects(() => f.world.lootCorpse(f.session, request), /reward store unavailable/);
+  assert.equal(f.frames.some((fr) => fr.type === 'corpse_gone'), false);
+  unavailable = false;
+  await f.world.lootCorpse(f.session, request);
+  const items = f.grants.filter((g) => g.rewardId.startsWith('corpse:'));
+  assert.equal(items.length, body.items.length);
+  assert.equal(new Set(items.map((g) => g.rewardId)).size, body.items.length);
+  assert.ok(f.frames.some((fr) => fr.type === 'corpse_gone'));
 });
