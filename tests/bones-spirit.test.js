@@ -34,9 +34,36 @@ test('bones are a bag item that trains Spirit when buried', () => {
   assert.ok(SKILL_ORDER.includes('spirit'));
   assert.match(LEVEL_SKILLS.spirit.blurb, /bury|bones/i);
   const main = src('../src/main.js');
-  assert.match(main, /buryBones\(count = 1\) \{[\s\S]{0,700}this\.gather\.train\('spirit', n \* bones\.bury, true\);/);
-  assert.match(src('../src/ui/bag.js'), /label: 'Bury', run: \(paint\) => \{ if \(game\.buryBones\(1\)\) paint\(\); \}/);
-  assert.match(src('../src/ui/bag.js'), /label: 'Bury all'/);
+  assert.match(main, /buryOneBone\(\) \{[\s\S]{0,500}this\.gather\.train\('spirit', bones\.bury, true\);/);
+  assert.match(src('../src/ui/bag.js'), /label: 'Bury', run: \(paint\) => \{ game\.buryBones\(1, /);
+  assert.match(src('../src/ui/bag.js'), /label: 'Bury all', run: \(paint\) => \{ game\.buryBones\(total, /);
+});
+
+test('burying bones runs on the same timed action bar as smithing, one bone per bar', () => {
+  const main = src('../src/main.js');
+  assert.match(main, /import \{ smithingDurationMs, startSmithingQueue \} from '\.\/ui\/smithingQueue\.js';/);
+  const bury = main.slice(main.indexOf('  buryBones(count = 1'), main.indexOf('  /** Stops a bone burial'));
+  assert.match(bury, /startSmithingQueue\(\{[\s\S]*label: 'Burying bones'[\s\S]*durationMs: smithingDurationMs\(\)[\s\S]*processOne: \(\) => this\.buryOneBone\(\)/);
+  assert.match(bury, /takeGood\('bones', 1\)/, 'a bone leaves the bag only when its bar fills');
+  assert.doesNotMatch(bury.slice(0, bury.indexOf('buryOneBone() {')), /takeGood/, 'nothing is taken up front');
+  assert.match(bury, /if \(this\.buryCancel\)/, 'one burial at a time');
+  assert.match(main, /onPlayerDeath\(\) \{[\s\S]{0,300}this\.cancelBury\(\);/, 'fainting stops a burial');
+  assert.match(src('../src/style.css'), /#action-progress \{/);
+});
+
+test('fainting: the fall plays, then a faded skull-and-crossbones card counts 10 seconds home with a skip', () => {
+  const main = src('../src/main.js');
+  const html = src('../index.html');
+  const css = src('../src/style.css');
+  assert.match(main, /const FAINT_FALL_MS = \d+;/);
+  assert.match(main, /const FAINT_COUNTDOWN_S = 10;/);
+  assert.match(main, /onPlayerDeath\(\) \{[\s\S]{0,400}setTimeout\(\(\) => this\.showFaint\(\), FAINT_FALL_MS\)/, 'the card waits for the fall');
+  assert.match(main, /skip\.onclick = \(\) => this\.respawnPlayer\(\)/);
+  assert.match(main, /respawnPlayer\(\) \{\s*this\.clearFaint\(\);\s*if \(!this\.player\?\.dead\) return;/, 'the countdown and the skip cannot respawn twice');
+  assert.match(html, /<div id="faint"[\s\S]*class="faint-skull"[\s\S]*class="faint-bones"[\s\S]*class="faint-count">10<[\s\S]*class="faint-skip/);
+  const faint = css.slice(css.indexOf('#faint {'), css.indexOf('#faint.hidden'));
+  assert.match(faint, /backdrop-filter: grayscale/, 'the game shows through, faded');
+  assert.doesNotMatch(faint, /rgba\(0, 0, 0, 0\.8\)/, 'no longer a solid black-out');
 });
 
 test('every kill adds bones to the bag', () => {

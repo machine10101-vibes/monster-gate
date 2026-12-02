@@ -69,7 +69,6 @@
 .wallet-link-card,
 #dialog,
 #toast,
-#faint,
 .cs-panel,
 .cs-confirm-box,
 .cs-note,
@@ -1002,10 +1001,7 @@ body.photo-mode #panel.map-open {
   opacity: 1 !important;
   pointer-events: auto !important;
 }
-#faint {
-  background: rgba(7, 13, 22, 0.84);
-}
-#faint b { color: var(--mg-gold-title); }
+/* #faint is a see-through fade over the world (style.css), not a framed panel. */
 .dlg-choice {
   text-align: left;
   padding: 8px 10px;

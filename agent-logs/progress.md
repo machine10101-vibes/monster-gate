@@ -682,6 +682,15 @@
 - Edge function `admin` redeployed: version 9, verify_jwt off as before. Saves now keep the `defaults` layer and the five requirement fields. Live check: an unsigned request is refused (401), as expected.
 - Tests: `npm test` 792/792, persistence 41/41, build and smoke before the commit.
 
+## 2026-12-02 — Bone burying action bar + faint screen redesign
+- Bury: `buryBones` now runs through `startSmithingQueue` (same bar, same 1.8s per bone as smithing), one bone taken and trained per filled bar, one burial at a time, cancelled on faint. Bar lives in `#action-progress` above the hotbar so hotbar and bag both show it; the bag repaints after each bone.
+- Faint: the hunter's fall plays first (card waits for the 'dead' pose to land, max 4s), then a see-through full-screen fade (grayscale/dim backdrop) with an SVG skull and crossbones, "You fainted", a 10s countdown + bar to Oakhollow (rift camp for rift guests) and a "Return now" skip. Respawn guarded against double fire; colosseum revive clears the card. Removed #faint from the theme's framed-panel rules (they forced position:relative and an opaque stone fill).
+- Verification: npm test 794/794; npm run build ok; server smoke ok. Browser (Playwright, solo, 1200x760 and 390x780): 3 bones queued, second request refused, bar "Burying bones · 2/3", Spirit XP +60, bag "Bury all" shows bar and empties 2 bones; faint card shown after fall, counts 10→6 over ~3s, auto-returns to Oakhollow (72,73), skip returns at once, no double respawn; fallen pose pivot -1.53 rad. Persistence untouched (test:persistence not needed).
+- Not published (awaiting "publish").
+
+## 2026-12-02 — Balance tool: monsters show current level and sort by level
+- `src/admin/balance.js`: `levelOf` = edit ?? custom default ?? built-in; list card, detail header and search use it; monster list sorted lowest→highest level (ties by name); typing a level updates the card and header live.
+- Verification: npm test 795/795 (new test in stat-overrides.test.js); build ok. Browser (admin page, mocked edge fn with default darksycledragon level 120): list ordered Lv 1 → Lv 300, Darksycle Dragon shows "Lv 120" in list and header, typing 150 updates both live, no page errors. Not published.
 ## 2026-12-02 — Hunter back carry and weapon animation
 
 - Branch `fix/hunter-weapon-carry-and-animation`. The shield stowing change moved the weapon anchor 0.24 units sideways and 0.13 units farther behind the hunter. Fit each rotated weapon to the torso and armor's back plane, center its silhouette, keep the shield clear, and carry both pieces of a dual set. Long models scale down only while carried. Local, remote and camp displays use the same mount.
