@@ -695,3 +695,9 @@
 - Give two-handed weapons a resting guard ahead of the chest, bend the elbows outward, and correct grips that enter the chest during keyed attacks. Shoulder crossbows on the right with a supporting hand on the fore-end.
 - Remove stow-only scaling. Fit long weapons through their carry angle and use matching models in both hands and on the back for dual weapons.
 - Catalog and remote regression tests cover weapon scale, spear clearance, bent elbows, and the primary grip through attacks. Local browser smoke checked guest movement, attack and evade. Local build and server smoke passed. Production publication proceeds after the PR checks.
+
+## 2026-12-02 — World 1 corpse loot and fractional XP
+
+- Production Postgres rejected kill XP because the stored balance `529.2` was cast directly to bigint. The lethal frame was already sent and the rejected grant prevented corpse creation. Updated the reward RPC to add whole rewards to numeric XP balances while preserving fractions and the existing execute privileges. Applied as migration `20261202082257` and verified with a rolled-back fixture that 529.2 + 18 produces 547.2 and a repeated reward ID is refused.
+- World 1 announces corpses before the lethal frame, without waiting on XP or gold. Failed corpse item grants leave those items and their original reward IDs available for retry. Completed grants and party rolls remove only the corresponding items.
+- Local build, two-client server smoke and 36 focused reward/combat tests passed. Server and Pages deployment follow the PR checks. Balance configuration and existing character data were preserved.
