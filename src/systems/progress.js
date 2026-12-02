@@ -1,7 +1,8 @@
 import { ARMOR_SLOTS, DEF_PER_POINT, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById } from '../data/catalog.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from '../data/skills.js';
+import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
-import { aliasGearId, aliasGoodId } from '../data/metals.js';
+import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
 import { PORTAL_IDS } from '../data/portals.js';
 import { readJson, savesFrozen } from './saveio.js';
 import { huntSavePayload, stripDebugGrantedInPlace } from '../debug/transient.js';
@@ -732,17 +733,21 @@ export class Progress {
     return this.smelt('copper', all);
   }
 
-  /** One iron bar becomes fifteen arrowheads. */
-  forgeHeads(all = false) {
+  /** One bar of a metal becomes fifteen arrowheads of that metal. Needs that metal's Smithing level. */
+  forgeHeads(metalId = 'iron', all = false) {
+    const metal = METALS.find((m) => m.id === metalId);
+    if (!metal || this.level('smithing') < metal.smith) return 0;
+    const bar = metal.barId;
+    const head = headIdFor(metalId);
     let n = 0;
-    const cap = all ? this.good('iron_bar') : Math.min(1, this.good('iron_bar'));
+    const cap = all ? this.good(bar) : Math.min(1, this.good(bar));
     while (n < cap) {
-      if (!this.wouldFit({ goods: { iron_bar: -(n + 1), arrowhead: HEADS_PER_BAR * (n + 1) } })) break;
+      if (!this.wouldFit({ goods: { [bar]: -(n + 1), [head]: HEADS_PER_BAR * (n + 1) } })) break;
       n += 1;
     }
     if (n < 1) return 0;
-    this.takeGood('iron_bar', n);
-    this.addGood('arrowhead', n * HEADS_PER_BAR);
+    this.takeGood(bar, n);
+    this.addGood(head, n * HEADS_PER_BAR);
     return n * HEADS_PER_BAR;
   }
 
@@ -772,27 +777,34 @@ export class Progress {
     return n * SHAFTS_PER_LOG;
   }
 
-  /** One arrowhead, one shaft and one feather become one iron arrow, then the quiver tops itself up. */
-  fletchArrows(shaftId, all = false) {
-    if (!SHAFT_IDS.includes(shaftId)) return 0;
-    const cap = Math.min(this.good('arrowhead'), this.good(shaftId), this.good('feather'));
+  /**
+   * One arrowhead of a metal, one shaft of any wood and one feather become one arrow of that metal.
+   * Needs the metal's Fletching level. Each arrow adds Fletching experience. The quiver tops itself up.
+   */
+  fletchArrows(metalId, shaftId, all = false) {
+    const metal = METALS.find((m) => m.id === metalId);
+    if (!metal || !SHAFT_IDS.includes(shaftId) || this.level('fletching') < arrowLevel(metal)) return 0;
+    const head = headIdFor(metalId);
+    const arrow = arrowIdFor(metalId);
+    const cap = Math.min(this.good(head), this.good(shaftId), this.good('feather'));
     let n = 0;
     const want = all ? cap : Math.min(1, cap);
     while (n < want) {
       const goods = {
-        arrowhead: -(n + 1),
+        [head]: -(n + 1),
         [shaftId]: -(n + 1),
         feather: -(n + 1),
-        iron_arrow: n + 1,
+        [arrow]: n + 1,
       };
       if (!this.wouldFit({ goods })) break;
       n += 1;
     }
     if (n < 1) return 0;
-    this.takeGood('arrowhead', n);
+    this.takeGood(head, n);
     this.takeGood(shaftId, n);
     this.takeGood('feather', n);
-    this.addGood('iron_arrow', n);
+    this.addGood(arrow, n);
+    this.addXp('fletching', n * arrowXp(metal));
     return n;
   }
 

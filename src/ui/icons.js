@@ -1058,6 +1058,18 @@ ART.smithing = draw((p, line) => {
   p(7, 6, 'T');
 });
 
+ART.fletching = draw((p, line) => {
+  line(3, 13, 11, 5, 'B');
+  line(4, 12, 12, 4, 'b');
+  p(12, 3, 'l');
+  p(13, 2, 'l');
+  line(12, 3, 14, 6, 'g');
+  line(11, 4, 15, 4, 'y');
+  line(11, 3, 9, 6, 'r');
+  p(2, 13, 'w');
+  p(2, 14, 'l');
+});
+
 ART.mining = draw((p, line) => {
   line(3, 13, 11, 5, 'B');
   line(4, 13, 12, 5, 'b');

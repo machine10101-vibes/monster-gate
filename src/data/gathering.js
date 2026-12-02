@@ -1,6 +1,7 @@
 /** Skill levels, rocks, trees, fishing spots and the goods they yield. */
 import { COAL_ROCK, METALS, metalBarGood, metalOreGood, metalRock, metalSmelt, miningUnlocks, smithingUnlocks } from './metals.js';
 import { defenseReduction, hitChance } from './combatStats.js';
+import { ARROW_IDS, HEAD_IDS, fletchingGoods, topArrowMetal } from './fletching.js';
 
 export const MAX_LEVEL = 99;
 
@@ -25,7 +26,7 @@ export function levelForXp(xp) {
   return lvl;
 }
 
-export const SKILL_ORDER = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking'];
+export const SKILL_ORDER = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching'];
 
 export const LEVEL_SKILLS = {
   strength: {
@@ -127,6 +128,14 @@ export const LEVEL_SKILLS = {
     blurb: 'Smelt ore into bars at the smithy, then forge armor and weapons at Bram\'s forge. Steel is iron plus coal. Each metal wants a higher Smithing level and more bars.',
     effect: (lvl) => `Smelt and forge up to ${METALS.filter((m) => m.smith <= lvl).slice(-1)[0]?.name || 'Copper'}`,
     unlocks: smithingUnlocks(),
+  },
+  fletching: {
+    id: 'fletching',
+    name: 'Fletching',
+    color: '#e8d7a0',
+    blurb: 'Open the Fletching menu to make arrows. An arrowhead of any metal, a carved shaft and a feather make one arrow. Each metal needs its Smithing level here too, and every arrow adds experience.',
+    effect: (lvl) => `Arrows up to ${topArrowMetal(lvl).name}`,
+    unlocks: METALS.map((m) => [m.smith, `${m.name} arrows`]),
   },
   fishing: {
     id: 'fishing',
@@ -426,12 +435,11 @@ Object.assign(GOODS, {
   coal: { id: 'coal', name: 'Coal', desc: 'Black fuel from the Deepwell dig. The smithy burns it to make steel and every metal above iron.', price: 10, kind: 'ore' },
   ...Object.fromEntries(METALS.map(metalOreGood).filter(Boolean).map((g) => [g.id, g])),
   ...Object.fromEntries(METALS.map(metalBarGood).map((g) => [g.id, g])),
-  arrowhead: { id: 'arrowhead', name: 'Iron arrowhead', desc: 'Forged at the blacksmith. One bar makes fifteen. Fits any arrow shaft, then a feather finishes the arrow.', price: 2, kind: 'part' },
-  feather: { id: 'feather', name: 'Feather', desc: 'Plucked from a chicken. One feather fletches one arrow shaft.', price: 2, kind: 'part' },
-  birch_shaft: { id: 'birch_shaft', name: 'Birch arrow shaft', desc: 'Shaved from a birch log with the carving knife. One log makes fifteen. Fletch it with a feather at the forge.', price: 1, kind: 'part', wood: 'birch' },
-  oak_shaft: { id: 'oak_shaft', name: 'Oak arrow shaft', desc: 'Shaved from an oak log with the carving knife. One log makes fifteen. Fletch it with a feather at the forge.', price: 2, kind: 'part', wood: 'oak' },
-  maple_shaft: { id: 'maple_shaft', name: 'Maple arrow shaft', desc: 'Shaved from a maple log with the carving knife. One log makes fifteen. Fletch it with a feather at the forge.', price: 3, kind: 'part', wood: 'maple' },
-  iron_arrow: { id: 'iron_arrow', name: 'Iron arrow', desc: 'An iron head on a wooden shaft. A quiver holds 99.', price: 3, kind: 'arrow' },
+  ...fletchingGoods(),
+  feather: { id: 'feather', name: 'Feather', desc: 'Plucked from a chicken. One feather fletches one arrow.', price: 2, kind: 'part' },
+  birch_shaft: { id: 'birch_shaft', name: 'Birch arrow shaft', desc: 'Shaved from a birch log with the carving knife. One log makes fifteen. Fletch it with a feather and an arrowhead at the Fletching menu.', price: 1, kind: 'part', wood: 'birch' },
+  oak_shaft: { id: 'oak_shaft', name: 'Oak arrow shaft', desc: 'Shaved from an oak log with the carving knife. One log makes fifteen. Fletch it with a feather and an arrowhead at the Fletching menu.', price: 2, kind: 'part', wood: 'oak' },
+  maple_shaft: { id: 'maple_shaft', name: 'Maple arrow shaft', desc: 'Shaved from a maple log with the carving knife. One log makes fifteen. Fletch it with a feather and an arrowhead at the Fletching menu.', price: 3, kind: 'part', wood: 'maple' },
   __debug_pouch: {
     id: '__debug_pouch',
     name: 'Trophy Pouch',
@@ -447,7 +455,7 @@ const BAR_IDS = METALS.map((m) => m.barId);
 export const GOODS_ORDER = [
   ...ORE_IDS, 'coal',
   ...BAR_IDS,
-  'arrowhead', 'feather', 'birch_shaft', 'oak_shaft', 'maple_shaft', 'iron_arrow',
+  'feather', 'birch_shaft', 'oak_shaft', 'maple_shaft', ...HEAD_IDS, ...ARROW_IDS,
   ...FISH_GOODS, 'burnt_fish', 'bones', 'potion_medium', 'potion_large', 'potion_great', 'birch_logs', 'oak_logs', 'maple_logs',
 ];
 
@@ -469,7 +477,7 @@ export function burntGoodId(fishId) {
 }
 
 /** Arrow goods a quiver can be told to carry. */
-export const ARROW_TYPES = ['iron_arrow'];
+export const ARROW_TYPES = ARROW_IDS;
 export const QUIVER_MAX = 99;
 export const HEADS_PER_BAR = 15;
 export const SHAFTS_PER_LOG = 15;

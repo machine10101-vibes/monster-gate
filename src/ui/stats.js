@@ -74,6 +74,12 @@ export function mountStats(body, game, initial = null) {
         b.appendChild(t);
       }
       b.onclick = () => {
+        // Fletching is a craft: its tile opens the Fletching menu rather than only showing the skill.
+        if (id === 'fletching') {
+          game.audio.select();
+          game.hud.openPanel('fletching', game);
+          return;
+        }
         sel = id;
         game.audio.select();
         paint();

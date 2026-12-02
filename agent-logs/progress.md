@@ -710,3 +710,12 @@
 - Production Postgres rejected kill XP because the stored balance `529.2` was cast directly to bigint. The lethal frame was already sent and the rejected grant prevented corpse creation. Updated the reward RPC to add whole rewards to numeric XP balances while preserving fractions and the existing execute privileges. Applied as migration `20261202082257` and verified with a rolled-back fixture that 529.2 + 18 produces 547.2 and a repeated reward ID is refused.
 - World 1 announces corpses before the lethal frame, without waiting on XP or gold. Failed corpse item grants leave those items and their original reward IDs available for retry. Completed grants and party rolls remove only the corresponding items.
 - Local build, two-client server smoke and 36 focused reward/combat tests passed. Server and Pages deployment follow the PR checks. Balance configuration and existing character data were preserved.
+
+## Fletching skill, arrows of every metal, Fletching menu
+- Arrowheads and arrows for all seven metals (copper ... platinum). Iron keeps `arrowhead` and `iron_arrow`. Forged per metal from that metal's bar at its Smithing level.
+- New Fletching skill (13th). Clicking its tile in Hunter stats opens the Fletching menu: one row per arrow type, shaft wood picker, Make 1 / Make all. Arrow metal needs Fletching = the metal's smithing level. XP per arrow: 2 (copper) to 20 (platinum).
+- Arrows still have no combat difference (no damage change), only names and tiers.
+- Forge bench: arrowhead rows for every metal; fletch rows moved to the Fletching menu.
+- Fletching is local-only (like Spirit): not in grant_world_reward; no DB migration.
+- Verification: npm test 809/809; persistence 41/41; build; smoke ok. Browser (solo): Fletching tile opens menu with 7 rows; Make all on copper made 4 arrows, used 4 heads, 4 feathers/shafts, +8 Fletching XP.
+- Not published.
