@@ -564,7 +564,8 @@ export function buildHumanoid(o = {}) {
 
   const backSlot = new THREE.Group();
   // The torso and chest armor share this local frame with the carry slot.
-  const backZ = Math.min(-0.18, new THREE.Box3().setFromObject(torso).min.z);
+  const torsoBounds = new THREE.Box3().setFromObject(torso);
+  const backZ = Math.min(-0.18, torsoBounds.min.z);
   upper.add(torso);
   backSlot.position.set(0, 0.38, backZ - 0.018);
   upper.add(backSlot);
@@ -651,13 +652,12 @@ export function buildHumanoid(o = {}) {
   root.traverse((o) => {
     if (o.isMesh) o.frustumCulled = true;
   });
-  return { root, torso, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, mat };
+  return { root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, mat };
 }
 
 export function buildOffhand(kind) {
-  const twin = buildHeld(kind === 'dual' ? 'blade' : kind);
-  const scale = kind === 'dual' ? 0.82 : 0.95;
-  twin.scale.set(-scale, scale, scale);
+  const twin = buildHeld(kind);
+  twin.scale.x = -1;
   twin.traverse((object) => { object.castShadow = true; });
   return twin;
 }

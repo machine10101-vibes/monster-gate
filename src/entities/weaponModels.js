@@ -86,19 +86,20 @@ export function placeSheath(group, kind) {
   if (HIP_WEAPONS.has(kind)) {
     // Place the grip end at the hip, with the blade or hammer head below it.
     const bounds = new THREE.Box3().setFromObject(group);
-    const carryScale = Math.min(0.68, 0.66 / (bounds.max.z - bounds.min.z));
-    // Tilt the point 30 degrees behind the wearer while the grip stays at the hip.
-    group.quaternion.setFromUnitVectors(sheathZ, sheathTip.set(0, -Math.cos(Math.PI / 6), -Math.sin(Math.PI / 6)));
+    const length = bounds.max.z - bounds.min.z;
+    // Sweep longer blades farther behind the thigh to clear the ground at full size.
+    const drop = Math.min(Math.cos(Math.PI / 5), 0.53 / length);
+    group.quaternion.setFromUnitVectors(sheathZ, sheathTip.set(0, -drop, -Math.sqrt(1 - drop * drop)));
     // Turn the broad blade or hammer face outward, parallel to the thigh.
     group.quaternion.multiply(sheathRoll.setFromAxisAngle(sheathZ, Math.PI / 2));
-    group.scale.setScalar(carryScale);
-    group.position.set(0, 0, -bounds.min.z * carryScale).applyQuaternion(group.quaternion);
+    group.position.set(0, 0, -bounds.min.z).applyQuaternion(group.quaternion);
     return;
   }
   if (TALL_KINDS.has(kind)) {
     group.rotation.z = 0.48;
   } else {
-    const lean = 0.42;
+    const length = new THREE.Box3().setFromObject(group).getSize(sheathTip).z;
+    const lean = Math.acos(Math.min(Math.cos(0.42), 1.54 / length));
     sheathTip.set(Math.sin(lean), -Math.cos(lean), 0);
     sheathX.crossVectors(sheathBack, sheathTip).normalize();
     sheathY.crossVectors(sheathTip, sheathX).normalize();
@@ -113,10 +114,6 @@ export function placeSheath(group, kind) {
   // Fit the rotated model to the back plane using its mesh, since the
   // wielded origin is at the grip and varies in relation to the silhouette.
   const bounds = new THREE.Box3().setFromObject(group, true);
-  const carryScale = Math.min(1, 1.66 / (bounds.max.y - bounds.min.y));
-  group.scale.setScalar(carryScale);
-  bounds.min.multiplyScalar(carryScale);
-  bounds.max.multiplyScalar(carryScale);
   group.position.set(
     -(bounds.min.x + bounds.max.x) / 2,
     -(bounds.min.y + bounds.max.y) / 2,
