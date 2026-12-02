@@ -5,7 +5,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="mg-build" content="01b4e7e" />
+    <meta name="mg-build" content="ba2e672" />
     <style>html,body{background:#070308}</style>
     <script>
       (function () {
@@ -95,16 +95,16 @@
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <script type="module" crossorigin src="/assets/index-DfwPp4E1.js"></script>
+    <script type="module" crossorigin src="/assets/index-BesAfTet.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-4tVxZq34.js">
-    <link rel="modulepreload" crossorigin href="/assets/klvLogo-CosgkTh2.js">
+    <link rel="modulepreload" crossorigin href="/assets/klvLogo-B_s4fI1d.js">
     <link rel="modulepreload" crossorigin href="/assets/catalog-4mzWFNjf.js">
     <link rel="modulepreload" crossorigin href="/assets/budgeNest-CeThvcNV.js">
     <link rel="modulepreload" crossorigin href="/assets/monsters-Dh-sjEwq.js">
     <link rel="modulepreload" crossorigin href="/assets/statBounds-Dpu1LGcf.js">
     <link rel="modulepreload" crossorigin href="/assets/catalog-NQzev71l.js">
-    <link rel="stylesheet" crossorigin href="/assets/klvLogo-Crx3hQUu.css">
-    <link rel="stylesheet" crossorigin href="/assets/index-UHF74fpS.css">
+    <link rel="stylesheet" crossorigin href="/assets/klvLogo-CxjU_l3B.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-BvbbiIe2.css">
   </head>
   <body>
     <div id="app">
@@ -223,7 +223,30 @@
         </div>
       </div>
 
-      <div id="faint" class="hidden"><b>You fainted</b><span>The guild healers carried you back to town.</span></div>
+      <div id="faint" class="hidden" role="alertdialog" aria-live="assertive" aria-labelledby="faint-title">
+        <div class="faint-card">
+          <svg class="faint-skull" viewBox="0 0 64 64" aria-hidden="true">
+            <g class="faint-bones">
+              <g transform="rotate(40 32 44)"><rect x="6" y="41" width="52" height="6" rx="3"/><circle cx="7" cy="40" r="4.2"/><circle cx="7" cy="48" r="4.2"/><circle cx="57" cy="40" r="4.2"/><circle cx="57" cy="48" r="4.2"/></g>
+              <g transform="rotate(-40 32 44)"><rect x="6" y="41" width="52" height="6" rx="3"/><circle cx="7" cy="40" r="4.2"/><circle cx="7" cy="48" r="4.2"/><circle cx="57" cy="40" r="4.2"/><circle cx="57" cy="48" r="4.2"/></g>
+            </g>
+            <g class="faint-head">
+              <ellipse cx="32" cy="25" rx="17" ry="16"/>
+              <rect x="21" y="32" width="22" height="13" rx="4"/>
+            </g>
+            <g class="faint-holes">
+              <ellipse cx="25" cy="27" rx="4.6" ry="5.2"/>
+              <ellipse cx="39" cy="27" rx="4.6" ry="5.2"/>
+              <path d="M32 31l-3 6h6z"/>
+              <rect x="25" y="40" width="2" height="5"/><rect x="29" y="40" width="2" height="5"/><rect x="33" y="40" width="2" height="5"/><rect x="37" y="40" width="2" height="5"/>
+            </g>
+          </svg>
+          <b id="faint-title">You fainted</b>
+          <span class="faint-msg">The guild healers will carry you back to <em class="faint-where">Oakhollow</em> in <strong class="faint-count">10</strong></span>
+          <div class="faint-bar" aria-hidden="true"><i></i></div>
+          <button type="button" class="faint-skip cat-btn go">Return now</button>
+        </div>
+      </div>
 
       <div id="loading" role="status" aria-live="polite">
         <div class="load-runes" aria-hidden="true">
