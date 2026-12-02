@@ -723,3 +723,7 @@
 ## Arrows stack to 99
 - Bag: arrows (all seven metals) stack 99 per slot via `stackMaxOf` in systems/stacks.js; other goods stay at 20. Quiver cap was already 99. Storage view uses the same size for carried goods.
 - Verification: npm test 812/812; persistence 41/41; build; smoke ok.
+
+## Remove on-screen control hints
+- Removed the Shift/Attack/Evade hint plaque from index.html and its entry in hudLayout.js. The unused CSS rules remain.
+- Verification: npm test 812/812; build ok; browser: #hints absent, hotbar and orbs render, no page errors.

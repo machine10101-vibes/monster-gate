@@ -112,7 +112,6 @@ export const HUD_SAFE_IDS = [
   'world-mode-pill',
   'world-chat',
   'cast-buttons',
-  'hints',
 ];
 
 /** Keep labels out of the band just above the hearts / hotbar fade. */
