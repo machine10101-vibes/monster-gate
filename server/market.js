@@ -139,13 +139,13 @@ export class WorldMarket {
       offset: page * MARKET.pageSize,
       limit: MARKET.pageSize,
     });
-    return { total: res.total, page, pageSize: MARKET.pageSize, listings: res.rows.map((l) => publicListing(l, session.userId)) };
+    return { total: res.total, page, pageSize: MARKET.pageSize, listings: res.rows.map((l) => publicListing(l, session.charId || session.userId)) };
   }
 
   async op_mine(session) {
-    const [rows, row] = await Promise.all([this.store.mine({ sellerId: session.userId }), this.world.persist.loadCharacter(session.userId)]);
+    const [rows, row] = await Promise.all([this.store.mine({ sellerId: session.charId || session.userId }), this.world.persist.loadCharacter(session.charId || session.userId)]);
     const now = this.world.now();
-    const listings = rows.map((l) => publicListing(l, session.userId));
+    const listings = rows.map((l) => publicListing(l, session.charId || session.userId));
     const due = rows.reduce((a, l) => a + (l.status === 'sold' && !l.settled ? l.price - l.fee : 0), 0);
     const expired = rows.filter((l) => l.status === 'active' && l.expiresAt <= now).length;
     return { listings, due, expired, vault: vaultOf(row?.state), rules: { feeBp: MARKET.feeBp, maxActive: MARKET.maxActive, hours: MARKET.hours } };
@@ -159,7 +159,7 @@ export class WorldMarket {
     const problem = listingProblem({ kind, id: itemId, qty, price });
     if (problem) throw new MarketError(problem);
     const r = await this.serial(() => this.store.list({
-      sellerId: session.userId,
+      sellerId: session.charId || session.userId,
       sellerName: String(session.name || 'Hunter').slice(0, 24),
       kind,
       itemId,
@@ -169,14 +169,14 @@ export class WorldMarket {
       maxActive: MARKET.maxActive,
       feeBp: MARKET.feeBp,
     }));
-    if (r.listingId) this.sellers.set(r.listingId, session.userId);
+    if (r.listingId) this.sellers.set(r.listingId, session.charId || session.userId);
     return { listingId: r.listingId, kind, itemId, qty, price };
   }
 
   async op_buy(session, msg) {
     const id = String(msg.listingId || '');
     if (!UUID.test(id)) throw new MarketError('market_gone');
-    const r = await this.serial(() => this.store.buy({ listingId: id, buyerId: session.userId, buyerName: String(session.name || 'Hunter').slice(0, 24) }));
+    const r = await this.serial(() => this.store.buy({ listingId: id, buyerId: session.charId || session.userId, buyerName: String(session.name || 'Hunter').slice(0, 24) }));
     this.notifySeller(id, r);
     return { listingId: id, kind: r.kind, itemId: r.itemId, qty: r.qty, price: r.price };
   }
@@ -184,12 +184,12 @@ export class WorldMarket {
   async op_cancel(session, msg) {
     const id = String(msg.listingId || '');
     if (!UUID.test(id)) throw new MarketError('market_gone');
-    const r = await this.serial(() => this.store.cancel({ listingId: id, sellerId: session.userId }));
+    const r = await this.serial(() => this.store.cancel({ listingId: id, sellerId: session.charId || session.userId }));
     return { listingId: id, kind: r.kind, itemId: r.itemId, qty: r.qty };
   }
 
   async op_collect(session) {
-    const r = await this.serial(() => this.store.collect({ sellerId: session.userId }));
+    const r = await this.serial(() => this.store.collect({ sellerId: session.charId || session.userId }));
     return { gold: r.gold, items: r.items || [] };
   }
 
@@ -201,7 +201,7 @@ export class WorldMarket {
       return out;
     };
     const gear = (Array.isArray(msg.gear) ? msg.gear : []).filter((g) => ID_RE.test(String(g))).slice(0, 30);
-    const spend = { userId: session.userId, gold: int(msg.gold, 0, 1_000_000), goods: map(msg.goods), materials: map(msg.materials), gear };
+    const spend = { userId: session.charId || session.userId, gold: int(msg.gold, 0, 1_000_000), goods: map(msg.goods), materials: map(msg.materials), gear };
     if (!spend.gold && !Object.keys(spend.goods).length && !Object.keys(spend.materials).length && !gear.length) return null;
     await this.serial(() => this.store.spend(spend));
     return null;
@@ -212,7 +212,7 @@ export class WorldMarket {
     const sellerId = this.sellers.get(listingId);
     this.sellers.delete(listingId);
     if (!sellerId) return;
-    const s = this.world.byUser?.get(sellerId);
+    const s = [...(this.world.players?.values() || [])].find((p) => (p.charId || p.userId) === sellerId);
     if (!s) return;
     const t = tradeable(r.kind, r.itemId);
     this.world.sendTo(s, 'market_notice', { kind: 'sold', listingId, itemId: r.itemId, name: t?.name || r.itemId, qty: r.qty, price: r.price, payout: r.price - Math.floor((r.price * MARKET.feeBp) / 10000) });

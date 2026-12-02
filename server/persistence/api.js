@@ -75,6 +75,32 @@ export function createPersistence(options = {}) {
       return remember(await adapter.load(userId));
     },
 
+    /**
+     * Add to a character's goods and XP (each amount is added to what is saved, never written over it) and save
+     * at once. `delta` is { goods: { id: n }, xp: { skill: n } }.
+     */
+    async addProgress(userId, delta = {}) {
+      const id = requireUserId(userId);
+      let lastError;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const current = await adapter.load(id);
+        if (!current) throw new PersistenceError('not_found', 'Character not found.');
+        const patch = { goods: {}, xp: {} };
+        for (const [key, amount] of Object.entries(delta.goods || {})) patch.goods[key] = (Number(current.state?.goods?.[key]) || 0) + (Number(amount) || 0);
+        for (const [key, amount] of Object.entries(delta.xp || {})) patch.xp[key] = (Number(current.state?.xp?.[key]) || 0) + (Number(amount) || 0);
+        const next = sanitizeState(mergeState(current.state || {}, patch));
+        try {
+          const saved = await adapter.save(id, next, { expectedVersion: current.version });
+          versions.set(id, Math.max(versions.get(id) || 0, saved.version));
+          return saved;
+        } catch (err) {
+          lastError = err;
+          if (err?.code !== 'conflict' || attempt === 3) throw err;
+        }
+      }
+      throw lastError;
+    },
+
     async createCharacter(userId, name, extra = {}) {
       return remember(await adapter.create(userId, name, extra));
     },

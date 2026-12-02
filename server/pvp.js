@@ -69,7 +69,7 @@ export function createPvpRuntime(world, opts = {}) {
         // Save the result now, without ever writing the temporary arena pose.
         // The return transition subsequently commits the safe pose as well.
         if (world.persist && p.userId) {
-          void world.persist.saveCharacter(p.userId, {
+          void world.persist.saveCharacter(p.charId || p.userId, {
             pvp: { rating: p.pvpRating, wins: p.pvpWins, losses: p.pvpLosses },
           }, { immediate: true }).catch(err => console.warn('pvp rating save', err?.message || err));
         }
