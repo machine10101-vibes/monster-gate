@@ -1509,7 +1509,7 @@ export class WorldView {
       e.preventDefault();
       this.collapsed = !this.collapsed;
       this.paintHud();
-      if (!this.collapsed) this.ui.input?.focus();
+      if (!this.collapsed && !this.game?.input?.touch) this.ui.input?.focus();
     });
     chat.querySelectorAll('.wc-tabs button').forEach((b) => {
       b.addEventListener('click', () => {
@@ -1565,7 +1565,7 @@ export class WorldView {
       modePill.hidden = false;
       modePill.dataset.mode = connected ? 'online' : (pending ? st : 'offline');
       modePill.dataset.connectionState = st;
-      modePill.textContent = label;
+      modePill.textContent = '';
       modePill.setAttribute(
         'aria-label',
         connected ? 'Connected to online play' : pending ? 'Connecting to online play' : 'Not connected to online play',
@@ -1575,32 +1575,16 @@ export class WorldView {
         : pending
           ? 'Connecting to World 1 online play'
           : 'Not connected to World 1 online play';
+      modePill.title = label + ': ' + modePill.title;
     }
     if (!this.ui) return;
-    const count = Math.max(this.online, this.actors.size + (this.live ? 1 : 0));
-    const label = st === STATUS.online
-      ? `Online · ${count}`
-      : st === STATUS.connecting
-        ? 'Connecting…'
-        : st === STATUS.waking
-          ? 'Starting…'
-          : st === STATUS.reconnecting
-            ? 'Reconnecting…'
-            : st === STATUS.error && this.errorCode() === 'name_taken'
-              ? 'Name taken'
-              : st === STATUS.error && (this.authReject || this.errorCode() === 'auth')
-                ? 'Sign in'
-                : st === STATUS.error
-                  ? 'Error'
-                  : 'Offline';
     const canRetry = (st === STATUS.offline || st === STATUS.reconnecting)
       && this.errorCode() !== 'name_taken';
     this.ui.status.dataset.state = st;
-    this.ui.status.hidden = st === STATUS.online;
-    const note = typeof this.detail === 'string' ? this.detail : '';
-    this.ui.status.innerHTML = `<b>${label}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}${
-      canRetry ? '<button type="button" class="wc-retry">Reconnect</button>' : ''
-    }`;
+    this.ui.status.hidden = st === STATUS.online || !canRetry;
+    this.ui.status.innerHTML = canRetry
+      ? '<button type="button" class="wc-retry" aria-label="Reconnect to World 1" title="Reconnect to World 1">↻</button>'
+      : '';
     const retry = this.ui.status.querySelector('.wc-retry');
     if (retry) retry.onclick = () => this.requestReconnect();
     this.ui.chat.classList.toggle('collapsed', this.collapsed);

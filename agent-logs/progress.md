@@ -785,3 +785,11 @@
 - Fix: newest login wins. The server sends code "replaced" to the older socket and closes it; the old client is logged out of World 1 (dispose, fatal "replaced", toast "logged in on another device") and never reconnects on its own.
 - Verification: new server/tests/replaced.test.js (2 pass); npm test 840 pass; server tests 103 pass; smoke ok.
 - Also on branch: keep-world-awake workflow (free Render plan sleeps when idle).
+- Commit and deployment status: PR pending.
+
+## 2026-12-02 — Ranged aiming, portraits, minimap and chat
+- Rebuilt the interrupted patch against current main (`53d6b794`), with no save schema, auth or server-protocol changes. Bows use a forward-facing ready pose on both local and remote hunters and lie flat on the back. Bow, crossbow and staff equipped on desktop use a centered aiming cursor.
+- The HUD frames hunter and monster closeups; the desktop map is 160 px, right-aligned across layouts. Socket status is a two-color dot, with a separately accessible retry control. Chat opens centered on touch and keeps its button at the bottom-left.
+- Verification: production build passed; 843 game/server tests and 41 persistence tests passed; two-client local World 1 smoke passed. Local Chromium fixtures verified both portraits render, desktop cursor, actual colors, and map/chat alignment in desktop, phone landscape and phone portrait viewports.
+- Reflection: retain real bounding-box assertions for chat and the minimap on short screens; stylesheet text checks do not catch layout and cascade conflicts.
+- Release: review branch only. No production change made. Human gate applies to the exact tested commit.

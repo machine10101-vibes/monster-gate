@@ -68,6 +68,9 @@ function closeWith(ws, code, reason) {
   }
 }
 
+/** How long a replaced device's reconnects are refused. A deliberate new login (no resume token) always works. */
+const REPLACED_MS = 6 * 60 * 60 * 1000;
+
 function resumeToken() {
   return randomBytes(18).toString('base64url');
 }
@@ -89,6 +92,8 @@ export class World {
     this.players = new Map();
     this.byUser = new Map();
     this.resume = new Map();
+    /** Resume tokens of sessions a newer login replaced: their automatic reconnects must not kick the newer login. */
+    this.replaced = new Map();
     this.chatSeq = 0;
     this.timer = null;
     this.saveTimer = null;
@@ -374,7 +379,15 @@ export class World {
     if (session.gone || session.ws.readyState !== WebSocket.OPEN) return;
 
     const existing = this.byUser.get(ident.userId);
+    // A device that was logged out by a newer login reconnects on its own with its old resume token (older game
+    // builds always do). That must not kick the newer login: refuse it instead.
+    if (hello.resume && this.replaced.has(hello.resume) && existing && existing !== session) {
+      send(session.ws, errorFrame('replaced', 'Your hunter signed in from another tab or device.'));
+      closeWith(session.ws, CLOSE_POLICY, 'Replaced');
+      return;
+    }
     if (existing && existing !== session) {
+      if (existing.resume) this.replaced.set(existing.resume, this.now());
       // Tell the older socket why it is being closed, so it waits for the hunter instead of reconnecting and
       // kicking this one in turn (two tabs or devices on one account used to bounce each other forever).
       send(existing.ws, errorFrame('replaced', 'Your hunter signed in from another tab or device.'));
@@ -1243,6 +1256,7 @@ export class World {
     for (const expired of [...this.resume.values()]) {
       if (t - expired.at > RESUME_MS) this.resume.delete(expired.token);
     }
+    for (const [token, at] of this.replaced) if (t - at > REPLACED_MS) this.replaced.delete(token);
 
     this.social.parties.expire();
     this.combatLoot.tick().catch((err) => console.warn('combatLoot.tick', err?.message || err));

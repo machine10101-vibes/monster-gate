@@ -76,6 +76,11 @@ const sheathX = new THREE.Vector3();
 const sheathY = new THREE.Vector3();
 const sheathBasis = new THREE.Matrix4();
 const sheathRoll = new THREE.Quaternion();
+const sheathYaw = new THREE.Quaternion();
+const sheathUp = new THREE.Vector3(0, 1, 0);
+
+// Bow models use +Y for the upper limb and +Z from the string to the target.
+export const BOW_READY_PITCH = 0.12;
 
 /**
  * Hang a carried weapon on the back slot.
@@ -96,7 +101,10 @@ export function placeSheath(group, kind) {
     return;
   }
   if (TALL_KINDS.has(kind)) {
-    group.rotation.z = 0.48;
+    // Rotate the bow plane flat across the back, with the upper limb
+    // up and the string toward the center instead of projecting straight out.
+    group.quaternion.setFromAxisAngle(sheathZ, -0.48);
+    group.quaternion.multiply(sheathYaw.setFromAxisAngle(sheathUp, Math.PI / 2));
   } else {
     const length = new THREE.Box3().setFromObject(group).getSize(sheathTip).z;
     const lean = Math.acos(Math.min(Math.cos(0.42), 1.54 / length));

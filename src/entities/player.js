@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, POTION_HELD, S } from './humanoid.js';
-import { DUAL_KINDS, gripRoll, swingRoll, bendBowString } from './weaponModels.js';
+import { BOW_READY_PITCH, DUAL_KINDS, gripRoll, swingRoll, bendBowString } from './weaponModels.js';
 import { clamp, lerp } from '../engine/voxel.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
 import { WeaponTrail } from '../engine/trail.js';
@@ -1832,7 +1832,7 @@ export class Player {
     // A spear rests level along the forearm with its point slightly raised.
     // Bows and crossbows stay upright and level with the body the same way.
     let level = (heldFamily === 'spear' || aimed) && this.state !== 'roll' && this.state !== 'dead' && !this.sipping ? 1 : 0;
-    if (level) weaponPitch = -0.4;
+    if (level) weaponPitch = heldFamily === 'bow' ? BOW_READY_PITCH : -0.4;
     this.levelRoll = 0;
     if (this.state === 'attack' && this.attackItem?.kind === 'ranged' && this.attackStep) {
       // Shots and casts aim the weapon down the line of fire; a brief kick follows the release.

@@ -362,10 +362,10 @@ test('paintWorldPlayButton and the Online/Offline pill follow the same state', (
   paintWorldModePill(pill, { search: '' });
   assert.equal(pill.hidden, false);
   assert.equal(pill.dataset.mode, 'offline');
-  assert.equal(pill.textContent, 'Offline');
+  assert.equal(pill.textContent, '');
   paintWorldModePill(pill, { search: '?mmo=1' });
-  assert.equal(pill.dataset.mode, 'online');
-  assert.equal(pill.textContent, 'Online');
+  assert.equal(pill.dataset.mode, 'offline', 'an online URL is not a connected socket');
+  assert.equal(pill.textContent, '');
 
   const live = { hidden: false, dataset: { mode: 'online', connectionState: 'online' }, textContent: 'Online' };
   paintWorldModePill(live, { search: '' });
@@ -427,7 +427,7 @@ test('title, menu, HUD pill, Vite MG_WORLD_URL, picker, and Switch world stay wi
   assert.match(html, /id="world-auth"/);
   assert.match(html, /id="world-auth-signin"[^>]*>Sign in/);
   assert.match(html, /id="world-auth-solo"[^>]*>Play solo/);
-  assert.match(html, /id="world-mode-pill"[^>]*data-mode="offline"[^>]*>Offline/);
+  assert.match(html, /id="world-mode-pill"[^>]*data-mode="offline"[^>]*><\/div>/);
   assert.match(main, /shouldMountOnline/);
   assert.match(main, /shouldDropOnlineWithoutSession/);
   assert.match(main, /showWorldPicker/);
