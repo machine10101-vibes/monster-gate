@@ -33,7 +33,7 @@ export const TALL_KINDS = new Set(['rexbow', 'bow', 'budgebow', 'darkbow', 'budg
  * the edge faces a side swing instead of the flat slapping into it.
  */
 const EDGE_HOLD = new Set([
-  'blade', 'dual',
+  'blade', 'dual', 'axe',
   'budgeblade', 'budgegreatsword', 'budgedual',
   'darksword', 'darkgreatsword', 'darkdual',
   'volcsword', 'volcgreatsword', 'volcdual',
@@ -86,31 +86,41 @@ export function placeSheath(group, kind) {
   if (HIP_WEAPONS.has(kind)) {
     // Place the grip end at the hip, with the blade or hammer head below it.
     const bounds = new THREE.Box3().setFromObject(group);
-    const carryScale = Math.min(0.68, 0.66 / (bounds.max.z - bounds.min.z));
-    // Tilt the point 30 degrees behind the wearer while the grip stays at the hip.
-    group.quaternion.setFromUnitVectors(sheathZ, sheathTip.set(0, -Math.cos(Math.PI / 6), -Math.sin(Math.PI / 6)));
+    const length = bounds.max.z - bounds.min.z;
+    // Sweep longer blades farther behind the thigh to clear the ground at full size.
+    const drop = Math.min(Math.cos(Math.PI / 5), 0.53 / length);
+    group.quaternion.setFromUnitVectors(sheathZ, sheathTip.set(0, -drop, -Math.sqrt(1 - drop * drop)));
     // Turn the broad blade or hammer face outward, parallel to the thigh.
     group.quaternion.multiply(sheathRoll.setFromAxisAngle(sheathZ, Math.PI / 2));
-    group.scale.setScalar(carryScale);
-    group.position.set(0, 0, -bounds.min.z * carryScale).applyQuaternion(group.quaternion);
+    group.position.set(0, 0, -bounds.min.z).applyQuaternion(group.quaternion);
     return;
   }
   if (TALL_KINDS.has(kind)) {
-    group.position.set(-0.08, 0.56, -0.02);
-    group.rotation.set(0.08, -0.15, 0.48);
-    return;
+    group.rotation.z = 0.48;
+  } else {
+    const length = new THREE.Box3().setFromObject(group).getSize(sheathTip).z;
+    const lean = Math.acos(Math.min(Math.cos(0.42), 1.54 / length));
+    sheathTip.set(Math.sin(lean), -Math.cos(lean), 0);
+    sheathX.crossVectors(sheathBack, sheathTip).normalize();
+    sheathY.crossVectors(sheathTip, sheathX).normalize();
+    sheathBasis.makeBasis(sheathX, sheathY, sheathTip);
+    group.quaternion.setFromRotationMatrix(sheathBasis);
+    if (HAMMER_HOLD.has(kind)) {
+      sheathRoll.setFromAxisAngle(sheathZ, gripRoll(kind));
+      group.quaternion.multiply(sheathRoll);
+    }
   }
-  const lean = 0.42;
-  group.position.set(-0.08, 0.52, -0.05);
-  sheathTip.set(Math.sin(lean), -Math.cos(lean), -0.04).normalize();
-  sheathX.crossVectors(sheathBack, sheathTip).normalize();
-  sheathY.crossVectors(sheathTip, sheathX).normalize();
-  sheathBasis.makeBasis(sheathX, sheathY, sheathTip);
-  group.quaternion.setFromRotationMatrix(sheathBasis);
-  if (HAMMER_HOLD.has(kind)) {
-    sheathRoll.setFromAxisAngle(sheathZ, gripRoll(kind));
-    group.quaternion.multiply(sheathRoll);
-  }
+
+  // Fit the rotated model to the back plane using its mesh, since the
+  // wielded origin is at the grip and varies in relation to the silhouette.
+  const bounds = new THREE.Box3().setFromObject(group, true);
+  group.position.set(
+    -(bounds.min.x + bounds.max.x) / 2,
+    -(bounds.min.y + bounds.max.y) / 2,
+    -bounds.max.z,
+  );
+  bounds.translate(group.position);
+  return bounds;
 }
 
 const THEMES = {
@@ -1286,13 +1296,13 @@ export function buildShieldModel(setId) {
   return r;
 }
 
-/** Closed spell book lying flat; spine on -x, length along +z. */
 /** The Heart of Volcanum necklace (src/entities/weaponsVolcanum.js): flat for the catalog, or worn round the neck. */
 export function buildNecklaceModel(id, worn = false) {
   if (id === 'volcanumheart') return volcanumHeartVoxels(KIT, { worn });
   return null;
 }
 
+/** Closed spell book lying flat; spine on -x, length along +z. */
 export function buildBookModel(setId) {
   if (JUNGLE_BOOK_SETS.has(setId)) return jungleBook(KIT, setId);
   const T = themeOf(setId);

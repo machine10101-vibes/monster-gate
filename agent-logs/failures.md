@@ -367,3 +367,19 @@
 - Root cause: two save records; the gather level check read only the one that never receives solo/client XP.
 - Fix: server/world.js `gather` now also reads the selected character's XP from the account save (`rosterSkillXp`) when the World 1 record is below the requirement, and uses the higher. Regression test in server/tests/world.test.js (fails on the old code: iron never mined; passes now).
 - Outcome: pass.
+
+## 2026-12-02 — Hunter weapon storage and animation
+
+- 06:20 UTC, setup attempt. `git clone` returned “The term 'git' is not recognized” and the initial curl reported “Could not resolve host: api.github.com”. Root cause was missing local Git and restricted network access. Retried with the GitHub connector and a source archive plus standalone Node after network permission was granted. Local build and checks could run.
+- 06:30–06:36 UTC, rig checks. A back-center assertion for `budgebow` was evaluating rotated world-space bounds and a legacy `blade` case initially reused the previous item selection. Rechecked in the unrotated torso frame and used the normal selection order. The corrected checks exposed up to 0.31 model units of support-hand separation when the lead arm's correction could only roll the shoulder. Replaced that correction with a reach solve that preserves weapon direction. The catalog regression check passed.
+- 06:37–06:41 UTC, full suite. An unrelated ledger test failed with ENOENT because it passed a Windows file URL's `pathname` directly to `scandir` and produced a doubled drive letter. Retried with a temporary `fileURLToPath` conversion in the local archive. That run found a separate visual test still asserting calls to `sp.step('weaponPitch')` after the switch to contact-synchronized joint sampling. Updated that assertion and reran the focused and full checks. The Windows-only ledger workaround stays out of the branch.
+
+## 2026-12-02 — Spear stance and full-size carry
+
+- 2026-12-02 07:40:36 UTC, iteration 1. The armor rig check reported spear shaft intersections in guard. The support-hand reach pulled the grip inward, and a nominal underarm placement still passed too close to the armor edge. Moved the anchor outside the torso and angled the shaft toward a forward support hand. Retest found no intersections.
+- 2026-12-02 07:40:36 UTC, iteration 2. `yetigreatsword: both elbows bend in guard` identified a nearly straight support arm on closely spaced grips. Brought short grips closer to the midline while retaining forward elbow clearance. Retest passed.
+- 2026-12-02 07:40:36 UTC, iteration 3. `budgecrossbow step 1 support gap 0.061` showed that the generalized chest correction could twist the stock away from the firing pose. Gave crossbows a dedicated shoulder brace and reran the catalog checks successfully.
+
+## 2026-12-02 — World 1 corpse loot
+
+- 08:16 UTC, setup, iteration 1. Supabase CLI v3 could not create `C:\Users\machi\.supabase` within the workspace sandbox (EPERM). Generated the migration with Supabase CLI v2.58.5 and used the live migration history timestamp for the repository filename. Applied via the connected Supabase project and verified the RPC with an isolated rolled-back fixture.

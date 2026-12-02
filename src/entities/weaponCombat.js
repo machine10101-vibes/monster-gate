@@ -13,16 +13,16 @@ const ONE_HANDED_HAMMERS = new Set([
 export function weaponFamily(item = {}, heldKind = item.held || '') {
   const held = String(heldKind || item.held || item.id || '').toLowerCase();
   const style = String(item.style || '').toLowerCase();
-  if (has(held, /crossbow/) || style === 'crossbow') return 'crossbow';
+  if (has(held, /crossbow|gun/) || style === 'crossbow') return 'crossbow';
   if (has(held, /bow/) || style.includes('bow')) return 'bow';
   if (style === 'staff' || has(held, /staff/)) return 'staff';
   if (has(held, /wand|tome|book/)) return 'magic';
   if (has(held, /scythe/)) return 'scythe';
   if (has(held, /spear|pike|lance/)) return 'spear';
   if (/dual|claws/.test(held) || style === 'dual') return 'dual';
-  if (style === 'twohand') return 'heavy';
+  if (style === 'twohand' || held === 'volcanumwing') return 'heavy';
   if (has(held, /hammer|maul/) && (style === 'swordshield' || ONE_HANDED_HAMMERS.has(held))) return 'hammer';
-  if (has(held, /hammer|maul|greatsword|cleaver/) || style === 'twohand') return 'heavy';
+  if (has(held, /hammer|maul|greatsword|cleaver|axe/) || style === 'twohand') return 'heavy';
   if (style === 'swordshield' || has(held, /sword|blade|cutlass|saber/)) return 'sword';
   if (item.kind === 'ranged') return 'magic';
   return item.kind === 'throw' ? 'throw' : 'tool';

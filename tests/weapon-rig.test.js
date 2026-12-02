@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import { Player } from '../src/entities/player.js';
+import { RemoteHunter } from '../src/entities/remote.js';
+import { weaponFamily } from '../src/entities/weaponCombat.js';
+import { SUPPORT_FAMILIES } from '../src/entities/hunterArms.js';
+import { ITEMS } from '../src/data/items.js';
+import { GEAR } from '../src/data/catalog.js';
+import { comboStep } from '../src/entities/attackCombos.js';
+import { DUAL_KINDS, HIP_WEAPONS } from '../src/entities/weaponModels.js';
+test('back carry and wrist grips stay aligned across the weapon catalog', () => {
+  const player = new Player({ scene: new THREE.Scene(), monsters: [], time: 0 });
+  player.setArmor({ chest: 'iron', shield: 'iron' });
+  const m = player.model;
+  const carried = new Set();
+  const catalog = GEAR.filter(gear => gear.type === 'weapon' && gear.item);
+  const hotbar = ITEMS.filter(item => ['melee', 'ranged'].includes(item.kind))
+    .map(item => ({ held: item.held, item }));
+  for (const gear of [...catalog, ...hotbar]) {
+    const { held, item } = gear;
+    if (!held || carried.has(held)) continue;
+    carried.add(held);
+    player.setSheath(held);
+    player.setHeld(held);
+    player.showHeld(null);
+    for (const part of [player.pivot, m.hip, m.upper]) part.rotation.set(0,0,0);
+    m.hip.position.x = 0;
+    player.obj.updateMatrixWorld(true);
+    const slot = HIP_WEAPONS.has(held) ? m.hipSlot : m.backSlot;
+    assert.equal(slot.children.length, DUAL_KINDS.has(held) ? 2 : 1, held);
+    for (const stowed of slot.children) {
+      assert.deepEqual(stowed.getWorldScale(new THREE.Vector3()).toArray().map(scale => Math.round(scale * 1000)), [1000, 1000, 1000], held);
+    }
+    if (slot === m.backSlot) {
+      const bounds = new THREE.Box3().setFromObject(slot, true);
+      const center = bounds.getCenter(new THREE.Vector3());
+      assert.ok(Math.abs(center.x - player.obj.position.x) < 0.027, held);
+      const shield = new THREE.Box3().setFromObject(m.shieldBack, true);
+      assert.ok(!bounds.intersectsBox(shield), held);
+    }
+    player.drawWeapon();
+    player.state = 'idle';
+    const family = weaponFamily(item, held);
+    const spear = family === 'spear';
+    for (let f = 0; f < (SUPPORT_FAMILIES.has(family) ? 35 : 2); f++) player.pose(1 / 60);
+    if (spear) assertSpearClearsTorso(m, held);
+    if (SUPPORT_FAMILIES.has(family) && !spear) assertForwardGuard(m, held);
+    assert.equal(m.hand.parent, m.wristR);
+    assert.equal(m.offhand.parent, m.wristL);
+    assert.equal(m.heldSlot.children.length > 0, true, held);
+    assert.deepEqual(m.heldSlot.children[0].scale.toArray(), [1, 1, 1], held);
+    if (DUAL_KINDS.has(held)) assert.deepEqual(m.offhand.children[0].scale.toArray(), [-1, 1, 1], held);
+    for (let i = 0; i < 3; i++) {
+      const step = comboStep(item, held, i);
+      player.state = 'attack';
+      player.attackItem = item;
+      player.attackStep = step;
+      player.attackHitFrac = step.hit;
+      player.stateDur = item.dur * step.dur;
+      for (let f = 0; f <= 16; f++) {
+        player.stateT = f * player.stateDur / 16;
+        player.pose(1/60);
+        if (spear) assertSpearClearsTorso(m, held);
+        assert.ok(!m.torsoBounds.containsPoint(upperGrip(m, m.hand)), `${held} step ${i + 1} frame ${f}: primary grip enters chest`);
+        assert.ok(m.heldSlot.matrixWorld.elements.every(Number.isFinite), held);
+        for (const joint of [m.armR,m.armL,m.elbowR,m.elbowL,m.wristR,m.wristL]) {
+          assert.ok(joint.quaternion.toArray().every(Number.isFinite), held);
+        }
+        if (player.ikW > .98) {
+          const gap = m.heldSlot.localToWorld(new THREE.Vector3(0,0,player.gripZ)).distanceTo(m.offhand.getWorldPosition(new THREE.Vector3()));
+          assert.ok(gap < 0.06, `${held} step ${i + 1} support gap ${gap.toFixed(3)}`);
+        }
+      }
+    }
+  }
+  assert.ok(carried.size > 100);
+});
+
+const upperGrip = (model, hand) => model.upper.worldToLocal(hand.getWorldPosition(new THREE.Vector3()));
+
+function assertSpearClearsTorso(model, label) {
+  const { torsoBounds, heldSlot, upper, hand, elbowR } = model;
+  const leadGrip = upperGrip(model, hand);
+  const front = new THREE.Vector3(0, 0, 1);
+  const forward = upper.worldToLocal(heldSlot.localToWorld(front)).sub(leadGrip).normalize();
+  const tail = leadGrip.clone().addScaledVector(forward, -3);
+  const shaft = new THREE.Ray(tail, forward);
+  const hit = shaft.intersectBox(torsoBounds.clone().expandByScalar(0.03), new THREE.Vector3());
+  assert.ok(!hit || hit.distanceTo(tail) > 6, `${label}: spear passes through the torso`);
+  assert.ok(leadGrip.x > torsoBounds.max.x + 0.06, `${label}: right grip is under the arm`);
+  assert.ok(leadGrip.y < model.armR.position.y && elbowR.rotation.x < -0.3, label);
+}
+
+function assertForwardGuard(model, label) {
+  const { torsoBounds, hand, offhand, elbowR, elbowL } = model;
+  const right = upperGrip(model, hand);
+  const left = upperGrip(model, offhand);
+  assert.ok(right.z > torsoBounds.max.z + 0.045, `${label}: main grip is in front of the chest`);
+  assert.ok(left.z > torsoBounds.max.z + 0.045, `${label}: support grip is in front of the chest`);
+  assert.ok(elbowR.rotation.x < -0.26 && elbowL.rotation.x < -0.24, `${label}: both elbows bend in guard`);
+  assert.ok(upperGrip(model, elbowR).x > 0.14 && upperGrip(model, elbowL).x < -0.14, label);
+}
+
+test('remote hunter spear stays under the right arm in guard and through a thrust', () => {
+  const remote = new RemoteHunter({ scene: new THREE.Scene() }, 'rig-test', 'Scout');
+  remote.driven = true;
+  remote.setAppearance({ held: 'darkspear', armor: { chest: 'iron' } });
+  for (let frame = 0; frame <= 30; frame++) {
+    remote.present({ x: 4, y: 0, z: 4, yaw: Math.PI / 4, move: 0, state: frame === 0 ? 0 : 1, attack_u: frame / 30 });
+    remote.update(1 / 60);
+    assertSpearClearsTorso(remote.model, `remote spear frame ${frame}`);
+  }
+});

@@ -66,6 +66,7 @@ const ZERO = Object.fromEntries(CHANNELS.map((c) => [c, 0]));
 const GUARD = {
   sword: { aR: -0.85, aRz: -0.05, aL: -0.45, aLz: 0.08, lL: 0.18, lR: -0.16, ty: 0.06 },
   greatsword: { aR: -0.6, aRz: 0.05, aL: -0.7, aLz: -0.16, lL: 0.24, lR: -0.2, ty: 0.12, ln: 0.04 },
+  axe: { aR: -0.54, aRz: 0.08, aL: -0.7, aLz: -0.16, lL: 0.24, lR: -0.2, ty: 0.12, ln: 0.04 },
   hammer: { aR: -0.56, aRz: 0.04, aL: -0.66, aLz: -0.14, lL: 0.26, lR: -0.2, ty: 0.1, ln: 0.06, cr: 0.02 },
   spear: { aR: -0.75, aRz: -0.06, eR: 0.55, aL: -0.9, aLz: -0.14, lL: 0.32, lR: -0.26, ty: 0.3, ln: 0.04, lv: 1, wp: -0.4 },
   scythe: { aR: -0.66, aRz: 0.06, aL: -0.8, aLz: -0.16, lL: 0.24, lR: -0.2, ty: 0.1 },
@@ -494,6 +495,29 @@ const RANGED = {
   ],
 };
 
+/* Axe bites travel through narrower, steeper arcs than a greatsword sweep. */
+COMBOS.axe = [
+  [
+    { t: 0.29, e: 'out', aR: -2.25, aRz: 0.56, aL: -1.8, eR: 0.48, eL: 0.35, ty: 0.72, ln: -0.15, wp: -0.16, wy: 0.12, rl: 0.28 },
+    { t: 0.46, e: 'in', aR: -1.14, aRz: -0.15, aL: -1.32, eR: 0.06, eL: 0.1, ty: -0.42, ln: 0.23, wp: 0.14, wy: -0.12, lL: 0.54, lR: -0.5 },
+    { t: 0.62, e: 'out', aR: -0.65, aRz: -0.36, aL: -0.92, ty: -0.73, wp: 0.21 },
+  ],
+  [
+    { t: 0.25, e: 'out', aR: -1.22, aRz: -0.6, aL: -1.05, eR: 0.42, ty: -0.72, ln: -0.04, wp: -0.24, wy: -0.17, rl: 0.32 },
+    { t: 0.42, e: 'in', aR: -1.48, aRz: 0.24, aL: -1.28, eR: 0.03, ty: 0.45, ln: 0.16, wp: 0.13, wy: 0.17, lL: 0.5, lR: -0.48 },
+    { t: 0.62, e: 'out', aR: -1.02, aRz: 0.43, aL: -0.95, ty: 0.68, wp: 0.1 },
+  ],
+  [
+    { t: 0.34, e: 'out', aR: -3.02, aRz: 0.13, aL: -2.65, eR: 0.67, eL: 0.55, ty: 0.12, ln: -0.27, wp: -0.38 },
+    { t: 0.5, e: 'io', aR: -2.91, eR: 0.65, wp: -0.34 },
+    { t: COMBOS.greatsword[2].hit, e: 'in', aR: -0.95, aRz: 0.03, aL: -1.0, eR: 0.07, eL: 0.11, ty: -0.1, ln: 0.42, cr: 0.12, wp: 0.24, lL: 0.67, lR: -0.62 },
+    { t: 0.72, e: 'out', aR: -0.49, aL: -0.63, ln: 0.37, wp: 0.3 },
+  ],
+].map((keys, i) => ({
+  ...COMBOS.greatsword[i],
+  keys: [...keys, { t: 1, e: 'io', reset: true }],
+}));
+
 /* ------------------------------------------------------------------ */
 /* resolution                                                         */
 /* ------------------------------------------------------------------ */
@@ -535,7 +559,8 @@ export function comboStyle(item = {}, heldKind = item.held || '') {
   if (/claws/.test(held)) return 'claws';
   if (/dual/.test(held) || style === 'dual') return 'dual';
   if (/hammer|maul/.test(held)) return 'hammer';
-  if (/greatsword|cleaver|axe/.test(held) || style === 'twohand') return 'greatsword';
+  if (/axe/.test(held) || held === 'volcanumwing') return 'axe';
+  if (/greatsword|cleaver/.test(held) || style === 'twohand') return 'greatsword';
   return 'sword';
 }
 

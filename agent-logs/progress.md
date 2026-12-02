@@ -691,3 +691,22 @@
 ## 2026-12-02 — Balance tool: monsters show current level and sort by level
 - `src/admin/balance.js`: `levelOf` = edit ?? custom default ?? built-in; list card, detail header and search use it; monster list sorted lowest→highest level (ties by name); typing a level updates the card and header live.
 - Verification: npm test 795/795 (new test in stat-overrides.test.js); build ok. Browser (admin page, mocked edge fn with default darksycledragon level 120): list ordered Lv 1 → Lv 300, Darksycle Dragon shows "Lv 120" in list and header, typing 150 updates both live, no page errors. Not published.
+## 2026-12-02 — Hunter back carry and weapon animation
+
+- Branch `fix/hunter-weapon-carry-and-animation`. The shield stowing change moved the weapon anchor 0.24 units sideways and 0.13 units farther behind the hunter. Fit each rotated weapon to the torso and armor's back plane, center its silhouette, keep the shield clear, and carry both pieces of a dual set. Long models scale down only while carried. Local, remote and camp displays use the same mount.
+- Weapons attach at the wrists. The two-handed arm solve accounts for the wrist and brings both fists to the grip. Keyed shoulder, elbow and weapon motion meets the hit or release frame. Greataxes use a distinct chop, one-handed hammers use the free arm for balance, and two-handed weapons keep their support hand in reach. This includes the Volcanum Wing that shipped during the work.
+- Verification: 793/793 tests on the latest source with a temporary Windows path conversion for the existing ledger test, 47 focused checks, production build, and server smoke. Catalog coverage exercised all three attack steps on 135 weapon models. Reviewed Chrome guard, carry and attack poses across 14 representative weapons. In a local Chrome guest hunt, verified movement, attack and evade. Live signed-in multiplayer and mobile play were outside the browser smoke check.
+- Review and deployment pending. The implementation is committed on the task branch. The production publish remains gated by PR review and merge.
+
+## 2026-12-02 — Spear stance, forward weapon grips, and full-size stowage
+
+- Branch `fix/spear-stance-and-full-size-carry`. Place the spear outside the right ribs in a side-on stance, with the left hand on the forward grip and the shaft clear through all three attack steps. Remote hunters use the same spear rig.
+- Give two-handed weapons a resting guard ahead of the chest, bend the elbows outward, and correct grips that enter the chest during keyed attacks. Shoulder crossbows on the right with a supporting hand on the fore-end.
+- Remove stow-only scaling. Fit long weapons through their carry angle and use matching models in both hands and on the back for dual weapons.
+- Catalog and remote regression tests cover weapon scale, spear clearance, bent elbows, and the primary grip through attacks. Local browser smoke checked guest movement, attack and evade. Local build and server smoke passed. Production publication proceeds after the PR checks.
+
+## 2026-12-02 — World 1 corpse loot and fractional XP
+
+- Production Postgres rejected kill XP because the stored balance `529.2` was cast directly to bigint. The lethal frame was already sent and the rejected grant prevented corpse creation. Updated the reward RPC to add whole rewards to numeric XP balances while preserving fractions and the existing execute privileges. Applied as migration `20261202082257` and verified with a rolled-back fixture that 529.2 + 18 produces 547.2 and a repeated reward ID is refused.
+- World 1 announces corpses before the lethal frame, without waiting on XP or gold. Failed corpse item grants leave those items and their original reward IDs available for retry. Completed grants and party rolls remove only the corresponding items.
+- Local build, two-client server smoke and 36 focused reward/combat tests passed. Server and Pages deployment follow the PR checks. Balance configuration and existing character data were preserved.

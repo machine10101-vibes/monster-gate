@@ -4,7 +4,7 @@ import { toonMaterial } from '../engine/materials.js';
 import { BUDGE } from '../data/budge.js';
 import { painterFor, PAINTER_SETS } from './armorSets.js';
 import { DARK } from '../data/darksycle.js';
-import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, DUAL_KINDS, addBowString } from './weaponModels.js';
+import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
 
@@ -532,7 +532,6 @@ export function buildHumanoid(o = {}) {
   root.add(hip);
   const upper = new THREE.Group();
   hip.add(upper);
-  upper.add(torso);
   const headG = new THREE.Group();
   headG.position.y = 19 * S;
   headG.add(head);
@@ -552,7 +551,7 @@ export function buildHumanoid(o = {}) {
   armR.add(aR.upper, elbowR);
   elbowL.add(aL.lower);
   elbowR.add(aR.lower);
-  // Wrists carry only the hands, so the hand can flex on its own; the weapon grip stays on the forearm.
+  // Each wrist carries the fist and its equipment sockets.
   const wristL = new THREE.Group();
   const wristR = new THREE.Group();
   wristL.position.y = -(ELBOW_Y - WRIST_Y) * S;
@@ -563,18 +562,27 @@ export function buildHumanoid(o = {}) {
   elbowR.add(wristR);
   upper.add(armL, armR);
 
-  /* Sheathed weapon. The grip clears the right shoulder and the blade angles down the back. */
   const backSlot = new THREE.Group();
-  backSlot.position.set(c.armor?.shield ? 0.26 : 0.02, 0.5, c.armor?.shield ? -0.43 : -0.3);
+  // The torso and chest armor share this local frame with the carry slot.
+  const torsoBounds = new THREE.Box3().setFromObject(torso);
+  const backZ = Math.min(-0.18, torsoBounds.min.z);
+  upper.add(torso);
+  backSlot.position.set(0, 0.38, backZ - 0.018);
   upper.add(backSlot);
   const hipSlot = new THREE.Group();
   hipSlot.position.set(-0.34, -0.08, 0.04);
   hip.add(hipSlot);
   const shieldBack = new THREE.Group();
-  shieldBack.position.set(0, 0.32, -0.32);
+  shieldBack.position.y = 0.32;
   shieldBack.rotation.x = -Math.PI / 2;
+  if (c.armor?.shield) {
+    shieldBack.add(buildThemedShield(c.armor.shield, mat));
+    const bounds = new THREE.Box3().setFromObject(shieldBack);
+    shieldBack.position.z = backSlot.position.z - bounds.max.z;
+    shieldBack.userData.restZ = shieldBack.position.z;
+    shieldBack.userData.backBounds = bounds.translate(new THREE.Vector3(0, 0, shieldBack.position.z));
+  }
   upper.add(shieldBack);
-  if (c.armor?.shield) shieldBack.add(buildThemedShield(c.armor.shield, mat));
 
   const legL = new THREE.Group();
   const legR = new THREE.Group();
@@ -601,10 +609,10 @@ export function buildHumanoid(o = {}) {
   kneeR.add(ankleR);
   hip.add(legL, legR);
 
-  const handY = -(17.3 - (22 - ELBOW_Y)) * S;
+  const handY = -(17.3 - (22 - WRIST_Y)) * S;
   const hand = new THREE.Group();
   hand.position.set(0, handY, 0);
-  elbowR.add(hand);
+  wristR.add(hand);
   const heldSlot = new THREE.Group();
   hand.add(heldSlot);
 
@@ -616,14 +624,14 @@ export function buildHumanoid(o = {}) {
   wristL.add(shieldG);
   const offhand = new THREE.Group();
   offhand.position.set(0, handY, 0);
-  elbowL.add(offhand);
+  wristL.add(offhand);
   if (c.hero || c.armor?.shield) {
     shieldG.add(c.armor?.shield ? buildThemedShield(c.armor.shield, mat) : buildShield(mat));
     shieldG.visible = false;
   }
   const bookG = new THREE.Group();
   bookG.position.set(0, handY, 0);
-  elbowL.add(bookG);
+  wristL.add(bookG);
   if (c.armor?.book) {
     const bm = buildBookModel(c.armor.book);
     const bg = meshFrom(bm.M, bm.ox, bm.oy, bm.oz, mat, bm.size);
@@ -644,7 +652,42 @@ export function buildHumanoid(o = {}) {
   root.traverse((o) => {
     if (o.isMesh) o.frustumCulled = true;
   });
-  return { root, torso, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, mat };
+  return { root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, mat };
+}
+
+export function buildOffhand(kind) {
+  const twin = buildHeld(kind);
+  twin.scale.x = -1;
+  twin.traverse((object) => { object.castShadow = true; });
+  return twin;
+}
+
+export function syncCarriedWeapon(model, kind) {
+  const { backSlot, hipSlot, shieldBack } = model;
+  backSlot.clear();
+  hipSlot.clear();
+  const shieldBounds = shieldBack.userData.backBounds;
+  if (shieldBounds) shieldBack.position.z = shieldBack.userData.restZ;
+  if (!kind) return;
+
+  const weapon = buildHeld(kind);
+  weapon.traverse((object) => { object.castShadow = true; });
+  const bounds = placeSheath(weapon, kind);
+  (HIP_WEAPONS.has(kind) ? hipSlot : backSlot).add(weapon);
+  if (bounds && DUAL_KINDS.has(kind)) {
+    const twin = weapon.clone();
+    weapon.position.x -= 0.12;
+    twin.position.x += 0.12;
+    backSlot.add(twin);
+    bounds.min.x -= 0.12;
+    bounds.max.x += 0.12;
+  }
+  if (bounds && shieldBounds) {
+    bounds.translate(backSlot.position);
+    if (bounds.intersectsBox(shieldBounds)) {
+      shieldBack.position.z -= shieldBounds.max.z - bounds.min.z + 0.012;
+    }
+  }
 }
 
 function buildThemedShield(setId, mat) {
