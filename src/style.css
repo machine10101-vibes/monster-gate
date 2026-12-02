@@ -6584,7 +6584,8 @@ body.touch .bag-grid .bag-cell canvas, body.touch .bag-grid.slots .bag-cell canv
 .cf-acts .smith-progress { flex: 1 0 100%; }
 .cf-note { margin: 4px 0 0; font-size: 12px; color: #a99f8c; }
 .cf-stock { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
-.cf-stock .cf-chip { flex: 0 0 auto; width: 66px; }
+.cf-stock .cf-chip { flex: 0 0 auto; width: 58px; }
+.cf-stock .cf-chip b { font-size: 11px; }
 .cf-smelts { display: flex; flex-direction: column; gap: 10px; }
 .cf-smelt-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; border: 2px solid #3f3640; border-radius: 10px; background: linear-gradient(#241d29, #17121b); }
 .cf-smelt-row.ready { border-color: #4fae48; }
@@ -6602,3 +6603,7 @@ body.touch .bag-grid .bag-cell canvas, body.touch .bag-grid.slots .bag-cell canv
   .cf-type { width: 82px; }
   .cf-view { max-height: 30vh; }
 }
+.cf-type small.cf-sub { display: block; margin-top: 2px; font-size: 11px; color: #a99f8c; }
+.cf-type.locked .cf-type-img canvas { filter: grayscale(.9) brightness(.55); }
+.cf-smelt-detail { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 14px; }
+@media (max-width: 760px) { .cf-smelt-detail { grid-template-columns: minmax(0, 1fr); } }

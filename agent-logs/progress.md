@@ -770,3 +770,7 @@
 - Shared helpers src/ui/craft.js, spinViewer export in src/ui/catalog.js, styles under "Crafting menus" in src/style.css, tests/crafting-menus.test.js.
 - Verification: npm test 838 pass / 0 fail; npm run build ok; browser (vite :5199): all three menus open without errors, arrowhead forging queue ran and toasted, smelt queue ran, mobile width 420 renders.
 - Not checked: forging an armor/weapon end to end (button and queue verified on arrowheads), tablet/touch, other panels still using the old Catalog forge mode (Catalog forge option is now unused).
+
+## 2026-12-02 Smelting menu matches the Forge (branch only, NOT published)
+- The Smithy now has a strip of metal icons (3D bars, with counts and locks) and a detail view: spinning 3D bar, level/XP pills, ore/coal chips with have/need, Smelt 1 / Smelt all with the progress bar. Verified in the browser: smelting a copper bar ran and toasted.
+- Production check: the earlier PR #399 build finished green (66521af). A player still seeing the old menu likely has a cached build; hard refresh.
