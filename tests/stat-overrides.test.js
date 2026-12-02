@@ -168,3 +168,12 @@ test('the guild master can make the current numbers the new defaults; overrides 
   const bal = src('../src/admin/balance.js');
   for (const act of ['make-default', 'make-default-all', 'restore-row', 'restore-all', 'reset-row']) assert.ok(bal.includes(`data-bal="${act}"`), act);
 });
+
+test('the balance list shows each monster at its current level (edit, else default, else built-in) and runs lowest to highest', () => {
+  const bal = src('../src/admin/balance.js');
+  assert.match(bal, /const levelOf = \(c\) => Number\(rowDraft\('monsters', c\.id\)\.level \?\? rowDefault\('monsters', c\.id\)\.level \?\? c\.base\.level\)/);
+  assert.match(bal, /if \(ui\.section === 'monsters'\) list\.sort\(\(a, b\) => levelOf\(a\) - levelOf\(b\)/);
+  assert.match(bal, /<small>\$\{esc\(subOf\(c\)\)\}<\/small>/, 'the list card');
+  assert.match(bal, /\$\{esc\(card\.id\)\} · \$\{esc\(subOf\(card\)\)\}/, 'the detail header');
+  assert.doesNotMatch(bal, /esc\(c(ard)?\.sub \|\| ''\)/, 'nothing prints the built-in level any more');
+});

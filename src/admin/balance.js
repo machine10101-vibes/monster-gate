@@ -143,14 +143,22 @@ export async function mountBalance(stage, session) {
     return Object.keys(rowDraft(ui.section, card.id)).length;
   }
 
+  /** A monster's level as the game will use it: the edit, else its custom default, else the built-in level. */
+  const levelOf = (c) => Number(rowDraft('monsters', c.id).level ?? rowDefault('monsters', c.id).level ?? c.base.level) || 0;
+  /** The card's subtitle: monsters show their current level, not the built-in one. */
+  const subOf = (c) => (ui.section === 'monsters' ? `Lv ${levelOf(c)}` : c.sub || '');
+
   function cards() {
     const q = ui.q.trim().toLowerCase();
-    return cat[ui.section].filter((c) => {
+    const list = cat[ui.section].filter((c) => {
       if (ui.section === 'gear' && ui.type !== 'all' && c.type !== ui.type) return false;
-      if (q && !`${c.name} ${c.id} ${c.sub || ''}`.toLowerCase().includes(q)) return false;
+      if (q && !`${c.name} ${c.id} ${subOf(c)}`.toLowerCase().includes(q)) return false;
       if (ui.changedOnly && !editsOf(c) && !defaultsOf(c)) return false;
       return true;
     });
+    // Monsters run from the lowest level to the highest.
+    if (ui.section === 'monsters') list.sort((a, b) => levelOf(a) - levelOf(b) || a.name.localeCompare(b.name));
+    return list;
   }
 
   /** Put each card's 3D render in its place. The thumbnails are cached, so redrawing a list is cheap. */
@@ -192,7 +200,7 @@ export async function mountBalance(stage, session) {
       const n = editsOf(c);
       return `<button type="button" class="bal-card${c.id === sel.id ? ' on' : ''}" data-bal="pick" data-id="${esc(c.id)}">
         ${thumbHtml(c.thumb, c.name, 96)}
-        <span class="bal-card-text"><b>${esc(c.name)}</b><small>${esc(c.sub || '')}</small></span>
+        <span class="bal-card-text"><b>${esc(c.name)}</b><small>${esc(subOf(c))}</small></span>
         <span class="bal-badge" ${n ? '' : 'hidden'}>${n ? `${n} edited` : ''}</span>
         ${defaultsOf(c) ? '<span class="bal-def" title="Has its own defaults">default set</span>' : ''}
       </button>`;
@@ -248,7 +256,7 @@ export async function mountBalance(stage, session) {
     const head = `<div class="bal-hero">
         <button type="button" class="act quiet bal-back" data-bal="back">← Back</button>
         ${thumbHtml(card.thumb, card.name, 192, true)}
-        <div class="bal-hero-text"><h3>${esc(card.name)}</h3><small>${esc(card.id)} · ${esc(card.sub || '')}</small>
+        <div class="bal-hero-text"><h3>${esc(card.name)}</h3><small>${esc(card.id)} · ${esc(subOf(card))}</small>
           <div class="bal-hero-acts">
             <button type="button" class="act" data-bal="make-default" ${n ? '' : 'disabled'} title="Keep these numbers as this ${NOUN[ui.section]}'s defaults">Make these the new default</button>
             <button type="button" class="act quiet" data-bal="reset-row" ${n ? '' : 'disabled'}>Reset to default</button>
@@ -384,6 +392,13 @@ export async function mountBalance(stage, session) {
       const n = editsOf(card);
       badge.hidden = !n;
       badge.textContent = n ? `${n} edited` : '';
+    }
+    // The level in the card and the header follows the box; the list re-sorts on its next redraw.
+    if (card && ui.section === 'monsters') {
+      const sub = root.querySelector(`.bal-card[data-id="${cssId(id)}"] .bal-card-text small`);
+      if (sub) sub.textContent = subOf(card);
+      const head = root.querySelector('.bal-hero-text small');
+      if (head) head.textContent = `${card.id} · ${subOf(card)}`;
     }
     for (const key of ['reset-row', 'make-default']) root.querySelector(`[data-bal="${key}"]`)?.toggleAttribute('disabled', !(card && editsOf(card)));
     root.querySelector('[data-bal="restore-row"]')?.toggleAttribute('disabled', !(card && (editsOf(card) || defaultsOf(card))));

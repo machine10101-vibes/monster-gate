@@ -687,3 +687,7 @@
 - Faint: the hunter's fall plays first (card waits for the 'dead' pose to land, max 4s), then a see-through full-screen fade (grayscale/dim backdrop) with an SVG skull and crossbones, "You fainted", a 10s countdown + bar to Oakhollow (rift camp for rift guests) and a "Return now" skip. Respawn guarded against double fire; colosseum revive clears the card. Removed #faint from the theme's framed-panel rules (they forced position:relative and an opaque stone fill).
 - Verification: npm test 794/794; npm run build ok; server smoke ok. Browser (Playwright, solo, 1200x760 and 390x780): 3 bones queued, second request refused, bar "Burying bones · 2/3", Spirit XP +60, bag "Bury all" shows bar and empties 2 bones; faint card shown after fall, counts 10→6 over ~3s, auto-returns to Oakhollow (72,73), skip returns at once, no double respawn; fallen pose pivot -1.53 rad. Persistence untouched (test:persistence not needed).
 - Not published (awaiting "publish").
+
+## 2026-12-02 — Balance tool: monsters show current level and sort by level
+- `src/admin/balance.js`: `levelOf` = edit ?? custom default ?? built-in; list card, detail header and search use it; monster list sorted lowest→highest level (ties by name); typing a level updates the card and header live.
+- Verification: npm test 795/795 (new test in stat-overrides.test.js); build ok. Browser (admin page, mocked edge fn with default darksycledragon level 120): list ordered Lv 1 → Lv 300, Darksycle Dragon shows "Lv 120" in list and header, typing 150 updates both live, no page errors. Not published.
