@@ -104,7 +104,6 @@ export const HUD_SAFE_IDS = [
   'stick',
   'hud-corner-right',
   'top-right',
-  'clock',
   'btn-fs',
   'btn-snd',
   'debug-badge',

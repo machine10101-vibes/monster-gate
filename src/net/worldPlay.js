@@ -195,10 +195,13 @@ export function paintWorldModePill(el, { search, loc } = {}) {
   if (!el) return;
   // worldView.paintHud owns the pill after the socket reports a state.
   if (el.dataset?.connectionState) return;
-  const online = isWorldOnline(search ?? loc?.search ?? currentLoc().search);
+  const requested = isWorldOnline(search ?? loc?.search ?? currentLoc().search);
   el.hidden = false;
-  el.dataset.mode = online ? 'online' : 'offline';
-  el.textContent = online ? 'Online' : 'Offline';
+  el.dataset.mode = 'offline';
+  el.textContent = '';
+  const label = requested ? 'Connecting to online play' : 'Not connected to online play';
+  el.title = label;
+  el.setAttribute?.('aria-label', label);
 }
 
 export function lastWorldMode(storage) {

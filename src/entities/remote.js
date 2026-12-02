@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, S } from './humanoid.js';
-import { DUAL_KINDS, gripRoll } from './weaponModels.js';
+import { BOW_READY_PITCH, DUAL_KINDS, gripRoll } from './weaponModels.js';
 import { braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, supportGripZ, supportWeapon, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { weaponFamily } from './weaponCombat.js';
 import { comboStep, sampleStep } from './attackCombos.js';
@@ -8,6 +8,10 @@ import { lookOptions } from '../systems/roster.js';
 import { SKILL_POSES, samplePose } from './skillPoses.js';
 
 const REMOTE_MELEE = { kind: 'melee' };
+const REMOTE_BOW_PARENT = new THREE.Quaternion();
+const REMOTE_BOW_FACING = new THREE.Quaternion();
+const REMOTE_BOW_PITCH = new THREE.Quaternion();
+const REMOTE_BOW_X = new THREE.Vector3(1, 0, 0);
 const REMOTE_CROSSBOW = { kind: 'ranged', style: 'crossbow' };
 const HELD_BOUNDS = new THREE.Box3();
 
@@ -301,7 +305,14 @@ export class RemoteHunter {
       : CROSSBOW_STANCE_YAW * (crossbowPose?.aim || 0);
     m.upper.rotation.y += (guardYaw - m.upper.rotation.y) * s;
     m.heldSlot.rotation.set(0, 0, gripRoll(this.heldKind));
-    if (spear) {
+    if (this.heldFamily === 'bow') {
+      // Like the local bow, its string stays on the hunter side as arms bend.
+      m.hand.updateWorldMatrix(true, false);
+      const parent = m.hand.getWorldQuaternion(REMOTE_BOW_PARENT).invert();
+      const facing = this.pivot.getWorldQuaternion(REMOTE_BOW_FACING);
+      const pitch = this.state === 1 ? 0 : BOW_READY_PITCH;
+      m.heldSlot.quaternion.copy(parent.multiply(facing.multiply(REMOTE_BOW_PITCH.setFromAxisAngle(REMOTE_BOW_X, pitch))));
+    } else if (spear) {
       const extension = spearPose ? THREE.MathUtils.clamp((-spearPose.aR - 0.65) / 0.93, 0, 1) : 0;
       braceSpear(m, spearPose?.wp ?? -0.13, extension, 1);
     } else if (crossbowPose) {

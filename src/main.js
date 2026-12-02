@@ -5194,7 +5194,6 @@ class Game {
     if (this.world.lavaHaloMat) this.world.lavaHaloMat.uniforms.uScale.value = scale;
     if (!this.campParked) this.world.update(dt, t);
 
-    this.hud.setClock(this.sky.hour);
     this.refreshHud();
     const wgate = this.world.waygate;
     this.waygateNear = !!(wgate && Math.hypot(P.pos.x - wgate.x, P.pos.z - wgate.z) < 3.6);

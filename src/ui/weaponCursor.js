@@ -44,6 +44,16 @@ const HELD_TO_KIND = {
   spear: 'spear',
 };
 
+const AIM_KINDS = new Set(['bow', 'crossbow', 'staff']);
+
+export function aimCursorCss(kind, dpr = 1, base = document.baseURI) {
+  if (!AIM_KINDS.has(kind)) return null;
+  const size = dpr >= 1.5 ? 64 : 32;
+  const center = size / 2;
+  const url = new URL(`cursors/aim-crosshair-${size}.svg`, base);
+  return `url("${url}") ${center} ${center}, crosshair`;
+}
+
 const HOT = { x: 2, y: 2 };
 
 function gearForHeld(held) {
@@ -179,8 +189,13 @@ export function applyWeaponCursor(game) {
   }
   const held = equippedHeldKind(game);
   const kind = cursorKindForHeld(held);
-  const tier = cursorTierForHeld(held);
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  const aim = aimCursorCss(kind, dpr);
+  if (aim) {
+    canvas.style.cursor = aim;
+    return;
+  }
+  const tier = cursorTierForHeld(held);
   const image = cursorImageForHeld(held, 64);
   canvas.style.cursor = image
     ? 'url("' + image + '") 4 4, ' + cursorCss(kind, tier, dpr)

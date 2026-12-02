@@ -1,5 +1,5 @@
 import { SKILL_SLOTS } from '../data/skillSlots.js';
-import { paintHunterPortrait } from './hunterPortrait.js';
+import { paintHunterPortrait, paintMonsterPortrait } from './hunterPortrait.js';
 import { MATERIALS } from '../data/catalog.js';
 import { iconCanvas, iconURL, uiIconURL } from './icons.js';
 import { gearById, GEAR, gearSalePrice } from '../data/catalog.js';
@@ -218,14 +218,13 @@ export class HUD {
     this.el = {
       hud: $('hud'), stamina: $('stamina-fill'), hotbar: $('hotbar'),
       hunterFrame: $('hunter-frame'), hunterName: $('hunter-name'), hunterPortrait: $('hunter-portrait'),
-      clock: $('clock-text'), toast: $('toast'),
+      toast: $('toast'),
       banner: $('banner'), bannerMain: $('banner-main'), bannerSub: $('banner-sub'),
       minimap: $('minimap'), nameplates: $('nameplates'), damage: $('damage-layer'),
       qText: $('q-text'), qCount: $('q-count'), qFill: $('q-fill'), gold: $('gold'), rank: $('rank'),
       dialog: $('dialog'), dlgName: $('dlg-name'), dlgText: $('dlg-text'), dlgChoices: $('dlg-choices'),
       panel: $('panel'), panelTitle: $('panel-title'), panelBody: $('panel-body'),
       hurt: $('hurt-flash'), faint: $('faint'), area: $('area-label'), talk: $('tb-talk'),
-      sun: document.querySelector('#clock .sun'),
     };
     this.mctx = this.el.minimap.getContext('2d');
     this.mctx.imageSmoothingEnabled = false;
@@ -414,17 +413,6 @@ export class HUD {
     this.el.stamina.parentElement.setAttribute('aria-valuemax', String(max));
   }
 
-  setClock(hour) {
-    const h = Math.floor(hour);
-    const m = Math.floor((hour - h) * 60);
-    this.el.clock.textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    const kind = hour >= 6 && hour < 19 ? 'sun' : 'moon';
-    if (kind !== this.sunKind) {
-      this.sunKind = kind;
-      this.el.sun.style.backgroundImage = `url(${iconURL(kind)})`;
-    }
-  }
-
   setQuest(text, n, total) {
     this.el.qText.textContent = text;
     this.el.qCount.textContent = `${n}/${total}`;
@@ -535,6 +523,20 @@ export class HUD {
       const name = p.childNodes[0]?.textContent || '';
       if (name) p.dataset.pname = name.trim();
     }
+    return p;
+  }
+  monsterPlate(monster, hpDetails = '') {
+    const { id, name, type, level, hp, maxHp } = monster;
+    let p = this.plates.get(id);
+    if (!p?.classList.contains('monster-frame')) {
+      p = this.plate(id, '<div class="hunter-portrait monster-portrait" aria-hidden="true"></div>'
+        + '<div class="monster-vitals"><div class="mon-caption"></div><small class="mon-details"></small>'
+        + '<span class="hpbar"><i></i></span></div>', 'mon monster-frame');
+      p.querySelector('.mon-caption').textContent = name + ' · Lv ' + level;
+      paintMonsterPortrait(p.querySelector('.monster-portrait'), type);
+    }
+    p.querySelector('.mon-details').textContent = hpDetails;
+    p.querySelector('.hpbar i').style.width = clamp(hp / (maxHp || 1), 0, 1) * 100 + '%';
     return p;
   }
   removePlate(id) {

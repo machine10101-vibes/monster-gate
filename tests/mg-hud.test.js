@@ -168,7 +168,7 @@ test('MG-UI-MMO-4 online counter shares a row with fullscreen and sound', () => 
 test('MG-UI-MMO-5 live Online chip hides; the right-side mode pill stays', () => {
   const view = src('src/net/worldView.js');
   const theme = src('src/ui/theme.css');
-  assert.match(view, /this\.ui\.status\.hidden = st === STATUS\.online/);
+  assert.match(view, /this\.ui\.status\.hidden = st === STATUS\.online \|\| !canRetry/);
   assert.match(theme, /#world-status\[data-state="online"\]/);
   assert.match(theme, /#world-status-slot:has\(#world-status\[data-state="online"\]\)/);
   assert.match(src('index.html'), /id="world-mode-pill"/);
