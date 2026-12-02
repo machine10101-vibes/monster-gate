@@ -785,3 +785,4 @@
 - Fix: newest login wins. The server sends code "replaced" to the older socket and closes it; the old client is logged out of World 1 (dispose, fatal "replaced", toast "logged in on another device") and never reconnects on its own.
 - Verification: new server/tests/replaced.test.js (2 pass); npm test 840 pass; server tests 103 pass; smoke ok.
 - Also on branch: keep-world-awake workflow (free Render plan sleeps when idle).
+- Commit and deployment status: PR pending.
