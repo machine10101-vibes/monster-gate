@@ -640,3 +640,10 @@
 - src/data/combatStats.js: `STAT_LEVELS_PER_HUNTER_LEVEL = 5` (was 10). Hunter level = 1 + floor((sum of Strength, Agility, Stamina, Attack, Defense levels - 5) / 5). Shown in the stats panel and the character list; saved levels are unchanged (the value is derived from the stat levels, nothing stored).
 - Effect on quests: "The Nest Above Oakhollow" needs hunter level 15, which is now 70 stat levels gained (about level 15 in each of the five stats) instead of 140.
 - Tests: tests/combat-stats.test.js updated; `npm test` 784/784.
+
+## 2026-12-02 — Release: PR #384 (23674f2)
+- Contents: Budge Nest and Giant Budge Dragon, Giant Budge Horn recipes, nest quest, storage box tabs and bag restyle, World 1 mining level check reading the account save, hunter level one per five combat stat levels. No database or edge-function change.
+- Before merge: `Verify pull requests`, `World 1 production verification` and `Character XP save reliability` passed on the PR head (7e9f797). npm test 784/784, test:persistence 41/41, build, smoke.
+- After merge: GitHub Pages build succeeded (gh-pages version.json 23674f2); `World 1 production verification` on 23674f2 succeeded; Render manual deploy dep-dc7ot7vlk1mc73fl99a0 live at 23674f2 and `/healthz` ok.
+- Not verified live: the Giant fight and the mining fix with a real signed-in hunter on the live server.
+- Open (needs your approval): World 1 saves one record per account, not per character.
