@@ -166,6 +166,9 @@ export class World {
     if (this.forestBridge?.contains(x, z)) return true;
     const h = this.heightAt(x, z);
     if (Math.hypot(x - CENTER.x, z - CENTER.z) < PLAY_RADIUS) return true;
+    // The Green Budge Dragon roams the open field east of Oakhollow. The old
+    // circular boundary cut across that field even though the ground continues.
+    if (x >= 108 && x < W && z >= 58 && z <= 82 && h > 0.4 && h < 8.6) return true;
     if (z >= 108 && z < SOUTH_Z && x >= 50 && x <= 72) return true;
     if (z >= 0 && z <= 30 && x >= 58 && x <= 86 && h > 0.4 && h < 8.6) return true;
     if (x >= 0 && x <= 46 && z >= 48 && z <= 80 && h > 0.4 && h < 8.6) return true;
@@ -203,6 +206,9 @@ export class World {
     const h = this.heightAt(x, z);
     if (h - fromY > 1.01) return false;
     if (!this.playable(x, z)) return false;
+    // The Budge Nest climbs above the overworld height cap; its authored
+    // walkable cells already keep hunters on the path and out of the cloud sea.
+    if (this.budgeNest?.contains(x, z)) return true;
     if (h < 9) return true;
     return this.onMarkedClimb(this.landAt(x, z), x, z);
   }
