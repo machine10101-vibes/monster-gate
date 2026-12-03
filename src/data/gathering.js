@@ -200,25 +200,6 @@ export const LEVEL_SKILLS = {
 };
 
 export const MINING_SWING = 2.1;
-
-export const PICKAXES = {
-  pickaxe: { id: 'pickaxe', name: 'Iron Pickaxe', held: 'pick', swing: 2.1, speed: 1 },
-  steel_pickaxe: { id: 'steel_pickaxe', name: 'Steel Pickaxe', held: 'pick', swing: 1.9, speed: 1.11 },
-  mithril_pickaxe: { id: 'mithril_pickaxe', name: 'Mithril Pickaxe', held: 'pick', swing: 1.7, speed: 1.24 },
-  adamite_pickaxe: { id: 'adamite_pickaxe', name: 'Adamite Pickaxe', held: 'pick', swing: 1.52, speed: 1.38 },
-  titanium_pickaxe: { id: 'titanium_pickaxe', name: 'Titanium Pickaxe', held: 'pick', swing: 1.38, speed: 1.52 },
-  platinum_pickaxe: { id: 'platinum_pickaxe', name: 'Platinum Pickaxe', held: 'pick', swing: 1.25, speed: 1.68 },
-};
-
-export const PICKAXE_ORDER = Object.keys(PICKAXES);
-
-export function pickaxeFor(progress) {
-  for (let i = PICKAXE_ORDER.length - 1; i >= 1; i--) {
-    const id = PICKAXE_ORDER[i];
-    if ((progress?.good?.(id) || progress?.goods?.[id] || 0) > 0) return PICKAXES[id];
-  }
-  return PICKAXES.pickaxe;
-}
 export const FISHING_TICK = 2.6;
 export const CHOP_SWING = 2.15;
 export const LIGHT_TIME = 2.35;
@@ -411,10 +392,6 @@ export const TREES = {
 
 export const GOODS = {
   copper_ore: { id: 'copper_ore', name: 'Copper ore', desc: 'Orange-veined ore from the Greyrock Pit.', price: 4, kind: 'ore' },
-  ...Object.fromEntries(PICKAXE_ORDER.slice(1).map((id, i) => {
-    const pick = PICKAXES[id];
-    return [id, { id, name: pick.name, desc: `Mining tool: ${Math.round(pick.speed * 100)}% of iron-pickaxe swing speed.`, price: 120 + i * 180, kind: 'tool' }];
-  })),
   ...Object.fromEntries(SPECIAL_ORE_LIST.map(specialOreGood).map((g) => [g.id, g])),
   shrimp: { id: 'shrimp', name: 'Shrimp', desc: 'Netted in Mirrormere. Eat for 2 health, or cook it on a fire.', price: 3, heal: 2, kind: 'fish' },
   trout: { id: 'trout', name: 'Trout', desc: 'Pole-caught in Mirrormere. Eat for 6 health, or cook it on a fire.', price: 9, heal: 6, kind: 'fish' },
@@ -530,9 +507,13 @@ export function mineChance(base, level) {
   return Math.min(0.97, lerp(base, 0.95, Math.min(1, (level - 1) / 60)));
 }
 
-export function mineSwingTime(pickaxe = PICKAXES.pickaxe) {
-  const tool = typeof pickaxe === 'string' ? PICKAXES[pickaxe] : pickaxe;
-  return Math.max(0.8, Number(tool?.swing) || MINING_SWING);
+/** One completed pickaxe impact gets exactly one ore roll. */
+export function oreStrikeSucceeds(base, level, roll = Math.random()) {
+  return Number(roll) < mineChance(base, level);
+}
+
+export function mineSwingTime() {
+  return MINING_SWING;
 }
 
 /**

@@ -19,7 +19,7 @@ import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
 import { createPvpRuntime } from './pvp.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
-import { FISH, GOODS, ROCKS, TREES, levelForXp } from '../src/data/gathering.js';
+import { FISH, GOODS, ROCKS, TREES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { defendedDamage, normalizeFocus } from '../src/data/combatStats.js';
@@ -1048,6 +1048,12 @@ export class World {
         // A hunter's own screen can be ahead of the account save until their next save reaches it, so say which
         // level was seen and let the client save and try again.
         throw new ProtocolError('gather', `Requires ${reward.skill} level ${requirement} (your saved level is ${level}).`);
+      }
+      if (node.kind === 'mine' && !oreStrikeSucceeds(ROCKS[node.type]?.base || 0, level)) {
+        send(session.ws, 'gather_result', {
+          request_id: String(msg.request_id || ''), ok: false, miss: true, node_id: node.id,
+        });
+        return;
       }
       // Add to what the character has: gather saves used to write over it, so the saved XP never grew.
       await this.persist.addProgress(session.charId || session.userId, {

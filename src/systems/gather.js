@@ -1,6 +1,6 @@
 import { METALS, pickaxePower } from '../data/metals.js';
 import * as THREE from 'three';
-import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, burnChance, burnXp, burntGoodId, chopChance, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, pickaxeFor, MINING_SWING, pickFish, treeByLog } from '../data/gathering.js';
+import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, burnChance, burnXp, burntGoodId, chopChance, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, oreStrikeSucceeds, pickFish, treeByLog } from '../data/gathering.js';
 import { buildCampfire, goodsVoxels } from '../world/gatherModels.js';
 import { meshFrom } from '../entities/humanoid.js';
 import { toonMaterial } from '../engine/materials.js';
@@ -337,10 +337,7 @@ export class Gathering {
   runMine(s, dt, lvl) {
     const g = this.game;
     const p = g.player;
-    // The faster of a bought pickaxe (PICKAXES) and the best forged metal pickaxe sets the swing time.
-    const forged = bestPickaxe(g.progress);
-    const bought = mineSwingTime(pickaxeFor(g.progress));
-    const dur = Math.max(0.8, Math.min(bought, forged ? MINING_SWING / forged.power : bought));
+    const dur = mineSwingTime() / (bestPickaxe(g.progress)?.power || 1);
     s.prevU = s.u;
     s.u += dt / dur;
     if (s.prevU < STRIKE_AT && s.u >= STRIKE_AT) this.strike(s, lvl);
@@ -356,10 +353,6 @@ export class Gathering {
     const rock = ROCKS[s.node.type];
     const n = s.node;
     const online = g.mmo?.marketReady;
-    if (online) {
-      this.gatherOnline(s);
-      return;
-    }
     if (!n.ready) {
       this.cancel();
       return;
@@ -378,8 +371,12 @@ export class Gathering {
     g.audio.tone(210, 0.1, 'triangle', 0.14, -90, 0.015);
     n.root.scale.set(1.04, 0.95, 1.04);
     setTimeout(() => n.root.scale.set(1, 1, 1), 70);
-    const pick = bestPickaxe(g.progress);
-    if (Math.random() > Math.min(0.97, mineChance(rock.base, lvl) * (pick ? 1 + (pick.power - 1) * 0.5 : 1))) {
+    // Every visible impact is one ore roll. World 1 rolls on the server; solo rolls locally.
+    if (online) {
+      this.gatherOnline(s);
+      return;
+    }
+    if (!oreStrikeSucceeds(rock.base, lvl)) {
       if (Math.random() < 0.35) g.hud.toast('You swing your pick at the rock.', 700);
       return;
     }
@@ -396,7 +393,9 @@ export class Gathering {
     if (!g.mmo.gatherNode(nodeId, (result) => {
       s.serverPending = false;
       if (result?.ok) this.cancel();
-      else if (/^Requires .* \(your saved level is \d+\)/.test(result?.message || '') && this.localLevelMeets(n) && (s.syncTries = (s.syncTries || 0) + 1) <= 2) {
+      else if (result?.miss) {
+        if (Math.random() < 0.35) g.hud.toast('Your pickaxe did not uncover ore.', 700);
+      } else if (/^Requires .* \(your saved level is \d+\)/.test(result?.message || '') && this.localLevelMeets(n) && (s.syncTries = (s.syncTries || 0) + 1) <= 2) {
         // The hunter's screen is ahead of the saved account: save now, then the next try is judged on the new level.
         g.hud.toast('Saving your progress to World 1…', 1800);
         g.scheduleAccountSave?.({ force: true });
