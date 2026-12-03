@@ -1,3 +1,4 @@
+import { TIDE_DEN, inGrandiosePool } from '../data/tideDen.js';
 import * as THREE from 'three';
 import { wormSand } from './sandwormAI.js';
 import { serverAnimState, hopsToAttack, hopHeight } from './serverAnim.js';
@@ -189,7 +190,7 @@ export class Monster {
     this.obj.add(built.root);
     game.scene.add(this.obj);
     this.obj.position.set(x, this.y, z);
-    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'giantbudgedragon' ? 2.7 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'giantsnowwolf' ? WOLF_SCALE * 2.1 : type === 'yetiking' ? 3.2 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : 1;
+    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'giantbudgedragon' ? 2.7 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'giantsnowwolf' ? WOLF_SCALE * 2.1 : type === 'yetiking' ? 3.2 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : type === 'grandiose' ? TIDE_DEN.scale : 1;
     this.air = false;
     this.attacking = false;
     this.chargeDir = new THREE.Vector3();
@@ -659,6 +660,8 @@ export class Monster {
   groundOk(x, z) {
     const w = this.game.world;
     if (this.type === 'sandworm' && !wormSand(w,x,z)) return false;
+    // Grandiose swims: open water in his pool is his ground, and nothing else is.
+    if (this.type === 'grandiose') return inGrandiosePool(x, z);
     if (this.type === 'oasiscroc') {
       // Crocodiles keep to the Oasis: the shallows, the waterline and a short way up the bank.
       const d = Math.hypot(x - OASIS.x, z - OASIS.z);

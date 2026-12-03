@@ -1205,9 +1205,9 @@ export class World {
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
-      // Grandiose bites from the water: a longer reach, and he never leaves his pool.
+      // Grandiose bites from the water: his jaws reach far past his body's centre, and he never leaves his pool.
       const swimmer = monster.type === 'grandiose';
-      const reach = swimmer ? TIDE_DEN.biteReach : 2.5;
+      const reach = swimmer ? TIDE_DEN.biteReach + 2.6 * TIDE_DEN.scale : 2.5;
       if (monster.state === 'windup' && t >= (monster.attackAt || 0)) {
         monster.state = 'attack';
         monster.recoverAt = t + 350;

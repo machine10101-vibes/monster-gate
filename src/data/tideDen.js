@@ -33,8 +33,10 @@ export const TIDE_DEN = {
   pool: { x0: 1306, z0: 803, x1: 1374, z1: 852 },
   /** His post: in the middle of the pool, facing the platform. */
   lair: { x: 1340, z: 818 },
-  /** How close to the platform he comes to bite. */
+  /** How close to the platform he comes to bite (past his jaws' reach from his body). */
   biteReach: 4.2,
+  /** How much larger than his model Grandiose is drawn: some 26 cells nose to tail. */
+  scale: 2.4,
   /**
    * The rune gate on the Lagoon (world tile 53), on the south shore of the waterfall lake, facing the road. A
    * hunter lands in front of it when they leave the grotto.

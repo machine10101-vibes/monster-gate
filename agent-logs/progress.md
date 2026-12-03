@@ -838,3 +838,12 @@
 - Every metal now has a forgeable Pickaxe (wtype pickaxe, new Pickaxes tab in the forge, metalPick voxel model with tier detail). The best owned pickaxe is held when mining and speeds swings and strike chance (bestPickaxe in src/systems/gather.js).
 - Verification: npm test 879/879; build ok; browser: forge Pickaxes tab, Rune Pickaxe and Dragonite Platebody renders, no page errors. Not merged/published.
 - Published 2026-12-03: PR #409 merged. Two commits from another source landed on main right after (dc770d3a, cc5e8f2e: a bought-pickaxe system in gathering.js that changed mineSwingTime to take a pickaxe). Reconciled in gather.js: swing time is the faster of the bought pickaxe and the best forged metal pickaxe. Tests 879/879, build ok. Render server redeployed.
+
+## 2026-12-03 — Grandiose: much larger, new movement and attacks
+- Size: drawn at TIDE_DEN.scale = 2.4 (about 26 cells nose to tail); hit radius 5.4, nameplate raised, swims with his back and spines above the water.
+- Stats (client DEFS and server STATS match): hp 2800 > 4200, dmg 14 > 17, speed 4.2 > 5.6, aggro 34 > 40. World 1 fallback bite reach now counts his jaws (biteReach + 2.6 x scale).
+- Movement: heading-led swimming (wide arcs, body bends into turns, rolling undulation), surges round the platform at 2.3x speed with a foam wake, dives out of sight and swims under, keeps 3.5 cells off the platform rim.
+- Attacks: bite (double snap when enraged, short lunge), new body slam (telegraphed circle on the rim), new sweeping hydro beam, new dive ambush (erupts at the rim), bigger jet volleys (fan of three enraged), more and larger geysers (echo ring enraged), wider tidal wave (second angled wave enraged), up to two whirlpools. Enrage at 50%: roar ringing the platform with geysers, then passive maelstrom geysers; desperate below 25%: much shorter rests.
+- Pre-existing bug fixed: Monster.groundOk refused every water cell, so Grandiose never moved in the browser. He now treats his pool as ground.
+- Verification: npm test 886/886 (new tests/grandiose-ai.test.js: size/stat parity, ring points in pool, 120 s simulation uses every attack and stays in the water, enrage roar); npm run build ok; server smoke ok; browser (Playwright, solo, grotto): he swims, surges, dives, breaches, slams, beams and bites; no page errors.
+- Not merged or published.

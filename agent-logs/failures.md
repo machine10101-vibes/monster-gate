@@ -411,3 +411,9 @@
 - Exact error: tests wait for a `gather_result ok` after ONE gather message; the server now misses some strikes (`ok:false, miss:true`), so waitUntil times out and the open socket keeps node from exiting.
 - Root cause: tests assumed a guaranteed strike. Retry/iteration: 3 attempts (live ore test, online gathering test, then the rest).
 - Outcome: added mineUntilOre helper that swings until ore; world.test.js 33/33 across 5 runs; npm test 882/882.
+
+## 2026-12-03 — Grandiose rework: stuck on the platform rim / never moving
+- Task: make Grandiose larger with better movement and attacks. Iterations 1-3.
+- Iteration 1: simulation test failed `left the pool in recover at 1339.8,827.1`. Cause: bite lunge pushed him onto the rim. Retry: lunge only when the water ahead is in his pool. Outcome: fixed.
+- Iteration 2: `rarely steps out of the water (142)`. Cause: he swims along his heading, and the look-ahead checked the goal direction, so turning arcs ground along the rim. Retry: check the heading, fall back to the goal direction, then back off the rim; added a 3.5-cell rim clearance (swimOk). Outcome: min distance to the platform centre 11.8 (rim 9).
+- Iteration 3 (browser): he stayed at the lair in every state. Root cause: Monster.groundOk rejects cells below the water line, so every swim step was refused (pre-existing; he never moved before this change either). Retry: grandiose uses inGrandiosePool as ground. Outcome: moves in the browser.

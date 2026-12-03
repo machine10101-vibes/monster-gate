@@ -49,7 +49,7 @@ export const STATS = {
   // The Volcano Den. Levels match the catalog.
   lavabudgedragon: { name: 'Lava Budge Dragon', level: 150, hp: 520, dmg: 7, speed: 3.7, aggro: 16, respawn: 45 },
   volcanum: { name: 'Volcanum', level: 300, hp: 2400, dmg: 12, speed: 3.15, aggro: 30, respawn: 120 },
-  grandiose: { name: 'Grandiose', level: 320, hp: 2800, dmg: 14, speed: 4.2, aggro: 34, respawn: 120 },
+  grandiose: { name: 'Grandiose', level: 320, hp: 4200, dmg: 17, speed: 5.6, aggro: 40, respawn: 120 },
   // The Frozen Throne, atop Rimefang Mesa.
   giantsnowwolf: { name: 'Giant Snow Wolf', level: 150, hp: 480, dmg: 7, speed: 4.6, aggro: 16, respawn: 45 },
   yetiking: { name: 'Ravenous Snow Yeti King', level: 300, hp: 2600, dmg: 12, speed: 3.0, aggro: 30, respawn: 120 },
