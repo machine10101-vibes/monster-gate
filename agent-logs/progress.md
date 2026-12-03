@@ -948,3 +948,9 @@
 - Version both media URLs against the clip digest to prevent the previous video or poster from resurfacing on reload. No loading logic, authentication, World 1, or save changes.
 - Local production build and full game suite passed. Chromium startup markup checks at 412×915 and 1440×900 confirmed decoding, progress before video completion, the final decoded frame held, and dismissal when loading finishes. No physical-device test.
 - Deployment: pending the required exact-PR merge approval.
+
+## 2026-12-03 — Replace the login artwork
+- Use the supplied dragon and wordmark JPEG, unchanged, only on the title/login card. The existing loading clip and poster, social metadata, world flyover, and sign-in controls are unchanged.
+- Preserve the image's 3:2 aspect ratio, remove the old ellipse that dimmed the artwork's edges, and fit the title artwork to the available viewport height.
+- Verified: production build, 915 tests, and Chromium checks on the login markup at 1440×900, 390×844, and 844×390. The entire 1728×1152 image loaded and the email sign-in button fit in each viewport. No account login attempted.
+- Deployment: pending required exact-PR merge approval.
