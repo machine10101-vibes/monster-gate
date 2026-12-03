@@ -31,11 +31,11 @@ const WEAPON_KINDS = [
   { kind: 'spear', wtype: 'spear', noun: 'Spear', bars: 'spearBars', smithOff: 2, style: 'twohand', reach: 3.1, arc: 1.0, dur: 0.46, hit: 0.2, stam: 10, knock: 4 },
   { kind: 'hammer', wtype: 'twohammer', noun: 'Two-Handed Hammer', bars: 'hammerBars', smithOff: 5, style: 'twohand', reach: 2.7, arc: 2.3, dur: 0.7, hit: 0.34, stam: 15, knock: 8 },
   { kind: 'onehammer', wtype: 'hammer', noun: 'One-Handed Hammer', bars: 'swordBars', smithOff: 3, style: 'swordshield', reach: 2.4, arc: 2.0, dur: 0.5, hit: 0.22, stam: 10, knock: 6 },
-  // A pickaxe is a tool first: the best one a hunter owns mines faster and strikes ore more often. It also swings.
+  // A pickaxe is a tool first: the best one a hunter owns shortens the interval between strikes. It also swings.
   { kind: 'pickaxe', wtype: 'pickaxe', noun: 'Pickaxe', bars: 'pickBars', smithOff: 1, style: 'swordshield', reach: 2.4, arc: 1.6, dur: 0.48, hit: 0.2, stam: 9, knock: 5 },
 ];
 
-/** How much a pickaxe of this metal speeds mining: swing time is divided by it, and the strike chance is raised. */
+/** How much a pickaxe of this metal speeds mining; swing time is divided by this value. */
 export function pickaxePower(metal) {
   return 1 + metal.rank * 0.06;
 }
