@@ -578,6 +578,7 @@ export class MmoClient {
       this.pvpMode = null;
       this.pvpQueueMode = null;
       if (this.you) { this.you.pvp_rating = msg.rating ?? this.you.pvp_rating; this.you.pvp_wins = msg.wins ?? this.you.pvp_wins; this.you.pvp_losses = msg.losses ?? this.you.pvp_losses; }
+      this.game?.syncPvpRank?.();
       this.updatePvpBoard(msg.won?'Victory — returned to your previous location.':'Match complete — returned to your previous location.');
       return;
     }
@@ -747,6 +748,7 @@ export class MmoClient {
       this.attempt = 0;
       this.you = msg.you || null;
       this.updatePvpBoard();
+      this.game?.syncPvpRank?.();
       this.features = Array.isArray(msg.features) ? msg.features.slice() : [];
       this.startPing();
       if (this.game?.riftRun?.serverOwned && msg.pose?.zone !== 'rift') this.game.leaveRiftFromServer?.();

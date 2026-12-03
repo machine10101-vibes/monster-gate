@@ -312,6 +312,23 @@ const COUNTRY = [
   person('salt-wick', 'Granny Wick', 'Elder of Saltwick', [-90, 191], 0x7a4a7a, 406, [
     'Four generations in that hut and the roof has leaked in every one. We have learned to love the sound.',
   ], {}),
+  // Class trainers. Their ids are the plain ftr_* ids the class quests name.
+  person('ftr-warrior', 'Hagra Steelborn', 'Warrior Trainer', [206, 72], 0x7a2a2a, 410, [
+    'Steel first, pride after. I teach what the barracks forgot.',
+    'Gold and the scars to show for it. Those are my only prices.',
+  ], { npcId: 'ftr_warrior', service: 'trainer', trainerClass: 'warrior', metal: 0x8a8e94, bracer: true }),
+  person('ftr-ranger', 'Corin Ashfeather', 'Ranger Trainer', ['fletchery', 5, 1.6], 0x2f5a3a, 411, [
+    'The fletchers make arrows. I make the hands that loose them.',
+    'Your pet learns from you. Learn well and it will too.',
+  ], { npcId: 'ftr_ranger', service: 'trainer', trainerClass: 'ranger', hat: 'hood', hatColor: 0x2a4a2a }),
+  person('ftr-mage', 'Maelis Vey', 'Mage Trainer', ['magetower', -5, 1.6], 0x3a2a8a, 412, [
+    'The school teaches theory. I teach what happens when the theory catches fire.',
+    'Bring gold. Spellbooks are not free, and neither is my patience.',
+  ], { npcId: 'ftr_mage', service: 'trainer', trainerClass: 'mage', hat: 'hood', hatColor: 0x2a1a5a }),
+  person('ftr-paladin', 'Dame Oriel Sunward', 'Paladin Trainer', ['cathedral', -7, 1.6], 0xe8e0c8, 413, [
+    'The light asks for nothing. The training asks for a great deal.',
+    'Kneel if you like. Then stand up and lift the hammer.',
+  ], { npcId: 'ftr_paladin', service: 'trainer', trainerClass: 'paladin', metal: 0xd8c890 }),
 ];
 
 const CASTLE = [
@@ -419,7 +436,7 @@ export function falenstineFolk() {
     const w = floor ? keepWorldOf(r.lx, r.lz) : worldOf(r.lx, r.lz);
     const base = floor ? KEEP : FALENSTINE;
     return {
-      id: `falenstine_${p.id}`,
+      id: p.npcId || `falenstine_${p.id}`,
       key: p.id,
       name: p.name,
       title: p.title,
@@ -439,6 +456,7 @@ export function falenstineFolk() {
       }),
       lines: p.lines,
       service: p.service || null,
+      trainerClass: p.trainerClass || null,
       voyage: p.voyage || null,
       scale: p.scale || 0,
       roam: p.roam ? p.roam.map(([x0, z0, x1, z1]) => ({ x0: base.ox + x0, z0: base.oz + z0, x1: base.ox + x1, z1: base.oz + z1 })) : null,

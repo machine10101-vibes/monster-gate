@@ -1,3 +1,4 @@
+import { DEFAULT_PVP_RATING, rankIndex, rankLetter } from './data/pvpRank.js';
 import '@fontsource/press-start-2p/400.css';
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/600.css';
@@ -81,7 +82,8 @@ import { Roster, lookOptions } from './systems/roster.js';
 import { CharacterSelect } from './ui/charselect.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from './data/skills.js';
 import { buildProjectileMesh, endProjectile, initProjectile, tickProjectile } from './systems/skillfx.js';
-import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
+import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
+import { PETS } from './data/pets.js';
 import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
 import { GOODS } from './data/gathering.js';
@@ -202,7 +204,6 @@ const ZONE_NAMES = {
   [ZONE.SOUTH]: ['River Vale', 'Southford'],
 };
 
-const RANKS = ['F', 'E', 'D', 'C', 'B', 'A', 'S'];
 
 function isDesktopGraphics() {
   try {
@@ -326,7 +327,8 @@ class Game {
     this.pickups = [];
     this.gold = 0;
     this.kills = 0;
-    this.rank = 0;
+    // The Gate hunt ladder: how many hunts are done (0-6). It is not Hunter rank, which is PvP-only (pvpRank).
+    this.huntStep = 0;
     this.quest = { text: 'Slay 5 Gate monsters', n: 0, total: 5 };
     this.baseItems = ITEMS.map((i) => ({ ...i }));
     this.items = this.baseItems.slice();
@@ -1919,7 +1921,8 @@ class Game {
       hp: p.hp,
       mana: p.mana,
       stamina: p.stamina,
-      rank: this.rank,
+      // Saved in the old `rank` field so no save change is needed; it is the hunt ladder step.
+      rank: this.huntStep,
       quest: this.quest,
       realm: rifted ? 'over' : this.world?.realm,
     }, false);
@@ -1928,7 +1931,7 @@ class Game {
   restoreHunter() {
     const h = this.progress.data.hunter;
     if (!h) return false;
-    this.rank = h.rank;
+    this.huntStep = Math.max(0, Math.min(6, h.rank | 0));
     if (h.quest?.text) this.quest = { text: h.quest.text, n: h.quest.n, total: h.quest.total };
     if (h.realm === 'cave' && this.world.cave) enterCave(this, this.world.denAt(h.x, h.z) || this.world.cave);
     else if (h.realm === 'rift' && this.world.waygate) {
@@ -2770,13 +2773,13 @@ class Game {
     const p = this.player;
     if (!p) return;
     const mods = skillMods(this);
-    const max = Math.min(40, 20 + this.rank * 2) + this.progress.bonusHp + (mods.hp || 0);
+    const max = 20 + this.progress.bonusHp + (mods.hp || 0);
     if (p.maxHp !== max) {
       const gain = Math.max(0, max - p.maxHp);
       p.maxHp = max;
       p.hp = Math.min(max, p.hp + gain);
     }
-    const maxMana = 50 + this.rank * 5 + this.progress.bonusMana + (mods.mana || 0);
+    const maxMana = 50 + this.progress.bonusMana + (mods.mana || 0);
     if (p.maxMana !== maxMana) {
       const gain = Math.max(0, maxMana - p.maxMana);
       p.maxMana = maxMana;
@@ -2831,7 +2834,23 @@ class Game {
     if (!this.progress.learn(id)) return false;
     this.applyGear();
     const skill = SKILLS[id];
-    if (skill) this.hud.toast(skill.name + ' learned.', 1400);
+    if (skill) this.hud.toast(skill.name + (skill.max > 1 ? ` rank ${this.progress.talentRank(id)}.` : ' learned.'), 1400);
+    return true;
+  }
+
+  /** A class trainer teaches a skill for gold. */
+  trainSkill(id) {
+    const why = this.progress.trainBlock(id);
+    if (why) {
+      this.hud.toast(why, 1500);
+      return false;
+    }
+    this.progress.train(id);
+    this.syncGoldFromProgress();
+    this.applyGear();
+    this.hud.updateSkillbar?.(this);
+    this.audio.select?.();
+    this.hud.toast(SKILLS[id].name + ' learned.', 1500);
     return true;
   }
 
@@ -2929,7 +2948,7 @@ class Game {
     if (force) {
       this.syncTracker();
       this.hud.setGold(this.gold);
-      this.hud.setRank(RANKS[this.rank]);
+      this.hud.setRank(this.rankLetter);
     }
     this.hud.updateSkillbar(this);
     this.syncHotbarCounts();
@@ -3414,18 +3433,17 @@ class Game {
   }
 
   completeQuest() {
-    const reward = 20 + this.rank * 15;
+    const reward = 20 + this.huntStep * 15;
     this.addGold(reward);
-    this.rank = Math.min(RANKS.length - 1, this.rank + 1);
+    this.huntStep = Math.min(6, this.huntStep + 1);
     this.applyGear();
     const p = this.player;
     p.hp = p.maxHp;
     p.mana = p.maxMana;
-    this.quest = { text: `Slay ${5 + this.rank * 3} Gate monsters`, n: 0, total: 5 + this.rank * 3 };
-    this.journal.noteChallenge(RANKS[this.rank], this.quest.total);
+    this.quest = { text: `Slay ${5 + this.huntStep * 3} Gate monsters`, n: 0, total: 5 + this.huntStep * 3 };
+    this.journal.noteChallenge(`Hunt ${this.huntStep + 1}`, this.quest.total);
     this.syncTracker();
-    this.hud.setRank(RANKS[this.rank]);
-    this.hud.banner('Hunt complete', `Rank ${RANKS[this.rank]}  +${reward}g`, 3800);
+    this.hud.banner('Hunt complete', `+${reward}g`, 3800);
     this.audio.quest();
     this.captureHunter();
     this.fx.ring(p.pos.x, p.pos.y + 0.3, p.pos.z, 0xffd23f, 22, 5, 0.12, 0.7);
@@ -3966,6 +3984,8 @@ class Game {
       if (kind !== 'dot') this.gather?.trainCombat?.(2 + (Number(dmg) || 0) * 0.8);
       // Bloodthirst: a landed melee blow mends the hunter.
       if (kind === 'melee' && this.progress?.hasSkill?.('bloodthirst') && this.player && !this.player.dead) this.player.heal(this.player.fury > 50 ? 2 : 1);
+      // Avatar of Rage: every landed blow mends the hunter.
+      if (kind !== 'dot' && this.player?.avatarT > 0 && !this.player.dead) this.player.heal(Math.max(1, Math.round((Number(dmg) || 0) * 0.12)));
     };
     if (this.net?.role === 'guest') {
       this.net.relayHit(m, dmg, dx, dz, knock, crit);
@@ -4457,6 +4477,10 @@ class Game {
       this.openMarket(near.def.name);
       return;
     }
+    if (near.def.service === 'trainer' && !script) {
+      this.openTrainer(near);
+      return;
+    }
     if (near.def.service === 'exchange' && !script) {
       this.openExchange();
       return;
@@ -4550,6 +4574,66 @@ class Game {
     this.talkQuest = false;
     if (result.ok) this.applyJournal(result);
     this.audio.select();
+  }
+
+  /** A class trainer's panel. The Gilantre ranger trainer keeps the stable too. */
+  openTrainer(npc) {
+    const def = npc.def || {};
+    const trainer = { trainerClass: def.trainerClass, npcName: npc.name || def.name, stable: def.id === 'gtr_ranger', tab: 'skills' };
+    this.trainerOpen = trainer;
+    this.hud.openPanel('trainer', this, { trainer });
+    this.audio.select?.();
+  }
+
+  /** The hunter's PvP rating: live from World 1 when connected, else the last one saved. */
+  get pvpRating() {
+    return Number(this.mmo?.you?.pvp_rating ?? this.progress?.data?.pvp?.rating ?? DEFAULT_PVP_RATING) || DEFAULT_PVP_RATING;
+  }
+
+  /** Hunter rank: a letter from the PvP rating, and only that. */
+  get rank() {
+    return rankIndex(this.pvpRating);
+  }
+
+  get rankLetter() {
+    return rankLetter(this.pvpRating);
+  }
+
+  /** World 1 sent a PvP rating: keep it for offline display and refresh the rank pill. */
+  syncPvpRank() {
+    const you = this.mmo?.you;
+    if (you && you.pvp_rating != null && this.progress?.data) {
+      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0 };
+    }
+    this.hud?.setRank?.(this.rankLetter);
+  }
+
+  /** After progress spends gold itself (a trainer, the stable), show the new purse. */
+  syncGoldFromProgress() {
+    this.gold = this.progress.gold;
+    this.hud.setGold(this.gold);
+  }
+
+  /** The stable master tames a pet for gold. */
+  tamePet(id) {
+    const why = this.progress.tameBlock(id);
+    if (why) {
+      this.hud.toast(why, 1500);
+      return false;
+    }
+    this.progress.tamePet(id);
+    this.syncGoldFromProgress();
+    swapActivePet(this);
+    this.audio.select?.();
+    this.hud.toast(`${PETS[id].name} tamed. It answers Call Pet now.`, 1500);
+    return true;
+  }
+
+  setActivePet(id) {
+    if (!this.progress.setActivePet(id)) return false;
+    swapActivePet(this);
+    this.hud.toast(`${PETS[id].name} will answer Call Pet.`, 1400);
+    return true;
   }
 
   addGold(n) {

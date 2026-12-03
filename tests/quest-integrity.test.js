@@ -7,12 +7,20 @@ import { MONSTER_BUILDERS } from '../src/entities/monsters.js';
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-/** Every id a person in the world answers to: Oakhollow folk and Gilantre's people. */
+/** Every id a person in the world answers to, named the way each builder names its people. */
 function npcIds() {
   const ids = new Set();
-  for (const file of ['src/entities/ambient.js', 'src/world/gilantre.js', 'src/data/falenstineFolk.js']) {
-    for (const m of src(file).matchAll(/\bid: '([a-z_-]+)'/g)) ids.add(m[1]);
-  }
+  const grab = (text, re = /\bid: '([A-Za-z0-9_-]+)'/g, prefix = '') => { for (const m of text.matchAll(re)) ids.add(prefix + m[1]); };
+  for (const file of ['src/entities/ambient.js', 'src/world/gilantre.js', 'src/data/falenstineFolk.js', 'src/world/elven.js', 'src/world/northJungle.js', 'src/world/fishingVillage.js', 'src/world/fishingCharterDen.js', 'src/world/ring.js']) grab(src(file));
+  // Falenstine folk are person('<id>', ...) and spawn as falenstine_<id>.
+  grab(src('src/data/falenstineFolk.js'), /\bperson\('([a-z_-]+)'/g, 'falenstine_');
+  // Class trainers there keep a plain id of their own.
+  grab(src('src/data/falenstineFolk.js'), /\bnpcId: '([a-z_-]+)'/g);
+  // Exchange brokers, hawkers and shoppers spawn as exchange_<id>.
+  const ex = src('src/world/exchange.js');
+  const people = ex.slice(ex.indexOf('const BROKERS'), ex.indexOf('function placePeople'));
+  grab(people, /\bid: '([a-z_-]+)'/g, 'exchange_');
+  grab(people, /^\s*\['([a-z_-]+)',/gm, 'exchange_');
   return ids;
 }
 

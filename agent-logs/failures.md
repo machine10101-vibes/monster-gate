@@ -477,6 +477,28 @@
   - smoke ok
 - Reflection: the client stack report was the step that found the cause. Keep /client-error.
 
+## 2026-12-03 — Class trainers / talent trees (iteration 1)
+- Task: trainer skills + talent trees. Iteration 1.
+- Attempted approach: talent tiers open at 0/3/6/9/12 points spent in the path.
+- Exact error: new test "talent tiers open with points spent in the path" failed: "Spend 9 points in Tank to open this." Tiers 1–3 hold only 8 ranks, so tier 4 (and the capstone) could never open. All 12 paths were affected.
+- Root cause: TIER_POINTS was chosen without checking the ranks the tiers below actually hold.
+- Retry reason: data bug, cheap to fix.
+- Outcome: TIER_POINTS is now 0/3/5/7/12. The test now checks, for every path, that each tier can be reached from the ranks below it. Passing.
+
+## 2026-12-03 — Class trainers (iteration 2: stable placement)
+- Task: place the ranger stable in Gilantre. Iteration 2.
+- Attempted approach: scan the city for a 16×11 free rectangle away from the NPCs.
+- Exact error: the scan found no spot inside the walls. Outside the west gate, the moat reads as "free" to world.free.
+- Root cause: the town is dense with small props, and world.free ignores water.
+- Retry reason: try a smaller footprint (the stable's real 14×8), with a water/canStep check.
+- Outcome: placed at (426, 158.5) facing the plaza, between the forge hut and the smithy. It is built before the town's props, so they keep clear. Verified with top-down and front screenshots.
+
+## 2026-12-03 — Yeti King model rebuild: ice-den source-text test failed
+- Task: rebuild the Yeti King model to the reference image. Iteration: 1 (verification).
+- Attempted approach: moved the King's crown and axe code from `src/entities/yeti.js` into the new `src/entities/yetiKing.js`.
+- Exact error: `not ok 288 - the King wears a frozen crown and carries a giant frozen axe, and drops it one kill in a hundred` (test regex-matches `parts.head.add(crown)` etc. in yeti.js source).
+- Root cause: the test asserts on source text of a specific file rather than on the built model.
+- Retry reason / outcome: pointed the assertions at yetiKing.js and added a behavioural check (built model has crown, axe and every Snow Yeti part). Passes.
 ### 2026-12-03 13:24 UTC | Tide Ledger and Windward charter | iteration 1–3
 - Clean install initially failed with ENOENT opening the default npm cache under the read-only home. Retried with a writable temporary cache; installs succeeded.
 - Initial baseline had four regressions in tests covering charter catalog, quest marker, region naming and the den registry. Aligned the catalog and region name and updated the stale marker and den expectations to cover the new content. A missing module import in the first build and a stale mining-only sync helper assertion were corrected. The final build and 914-test suite pass.

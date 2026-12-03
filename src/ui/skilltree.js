@@ -1,5 +1,5 @@
 import { SKILL_SLOTS } from '../data/skillSlots.js';
-import { CLASS_LIST, CLASSES, RESOURCE_NAME, rivalOf, SKILLS } from '../data/skills.js';
+import { CLASS_LIST, CLASSES, RESOURCE_NAME, SKILLS, TIER_POINTS } from '../data/skills.js';
 import { SKILL_POINT_PER_KILLS } from '../systems/progress.js';
 import { resourceCost } from '../systems/skillcast.js';
 import { paintSkillArt } from './skillIcons.js';
@@ -101,8 +101,16 @@ function paintEmblem(canvas, shape, tint, choice) {
 const KIND_LABEL = { passive: 'Passive', active: 'Active', special: 'Special' };
 const BUBBLE_EMPTY = ['Spirit Bolt', 'Empty', 'Fury'];
 
-// Five core tiers, the tier-6 trunk, then the two rival capstones side by side (learn one of them).
-const TIER_POS = [[1, 0], [0, 1], [1, 2], [2, 3], [1, 4], [1, 5], [0, 6], [2, 6]];
+/** Node positions in a path: two talents per tier, side by side, and the capstone alone in the middle at the end. */
+function nodePos(path) {
+  const seen = {};
+  return path.skills.map((raw) => {
+    const t = raw.tier || 1;
+    const i = (seen[t] = (seen[t] || 0) + 1) - 1;
+    const row = path.skills.filter((r) => r.tier === t).length;
+    return [row === 1 ? 1 : i * 2, t - 1];
+  });
+}
 
 const ATTR_SHAPE = {
   vitality: 'heart', might: 'axe', guard: 'shield', wrath: 'drop',
@@ -117,9 +125,7 @@ const WEAPON_SHAPE = {
 };
 
 function spentIn(pr, path) {
-  let n = 0;
-  for (const s of path.skills) if (pr.hasSkill(s.id)) n += s.cost;
-  return n;
+  return pr.pathPoints(path.id);
 }
 
 function equippedBubbles(game) {
@@ -159,7 +165,7 @@ export function mountSkillTree(body, game) {
     intro.className = 'sk-intro';
     const slain = Math.max(0, game.progress.totalKills() - game.progress.kills('chicken'));
     const banked = Math.floor(slain / SKILL_POINT_PER_KILLS);
-    intro.textContent = `Choose a class. Warrior, Ranger, Mage, and Paladin are all here. You start with 2 points, plus 1 for every ${SKILL_POINT_PER_KILLS} monsters slain (${slain} slain, ${banked} banked). Passives turn on when learned. Actives and specials go on the round action buttons 1, 2, and 3 (keys Z, X, and V). Each path ends in two diamond-marked capstones: learning one locks the other until you reset.`;
+    intro.textContent = `Choose a class. Warrior, Ranger, Mage, and Paladin are all here. Class trainers in Gilantre and Falenstine teach your skills for gold. The Talent Tree takes talent points: 2 to start, plus 1 for every ${SKILL_POINT_PER_KILLS} monsters slain (${slain} slain, ${banked} banked). Each path has four tiers of talents and ends in one capstone skill, the best that path has.`;
     root.appendChild(intro);
     const row = document.createElement('div');
     row.className = 'sk-pick';
@@ -207,7 +213,7 @@ export function mountSkillTree(body, game) {
 
     const head = document.createElement('div');
     head.className = 'sk-head';
-    const learned = Object.keys(pr.data.skills.learned).length;
+    const learned = Object.values(pr.data.skills.learned).some((n) => n > 0);
     const attrRanks = pr.data.skills.attrs || {};
     const weaponRanks = pr.data.skills.weapons || {};
     const invested = learned || Object.values(attrRanks).some((n) => n > 0) || Object.values(weaponRanks).some((n) => n > 0);
@@ -236,15 +242,16 @@ export function mountSkillTree(body, game) {
     root.appendChild(equippedBubbles(game));
 
     const state = (s) => {
-      const on = pr.hasSkill(s.id);
-      const reqOk = !s.req || pr.hasSkill(s.req);
-      const rival = rivalOf(s.id);
-      if (!on && rival && pr.hasSkill(rival)) return 'barred';
-      return on ? 'learned' : reqOk && pts.left >= s.cost ? 'ready' : reqOk ? 'afford' : 'locked';
+      const rank = pr.talentRank(s.id);
+      if (rank >= (s.max || 1)) return 'learned';
+      const why = pr.talentBlock(s.id);
+      if (!why) return rank > 0 ? 'partial ready' : 'ready';
+      if (/points left/.test(why)) return rank > 0 ? 'partial afford' : 'afford';
+      return 'locked';
     };
 
     if (!sel) {
-      const first = cls.paths.flatMap((p) => p.skills.map((raw) => SKILLS[raw.id])).find((s) => state(s) === 'ready');
+      const first = cls.paths.flatMap((p) => p.skills.map((raw) => SKILLS[raw.id])).find((s) => /ready/.test(state(s)));
       sel = { type: 'skill', id: (first || SKILLS[cls.paths[0].skills[0].id]).id };
     }
 
@@ -273,43 +280,42 @@ export function mountSkillTree(body, game) {
       grid.className = 'tt-grid';
       const NODE = 52;
       const PX = 76;
-      const PY = 56;
+      const PY = 62;
+      const pos = nodePos(path);
+      const rows = Math.max(...pos.map((p) => p[1])) + 1;
       grid.style.width = PX * 2 + NODE + 'px';
-      grid.style.height = PY * (TIER_POS.length - 1) + NODE + 'px';
+      grid.style.height = PY * (rows - 1) + NODE + 'px';
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 'tt-lines');
       svg.setAttribute('width', String(PX * 2 + NODE));
-      svg.setAttribute('height', String(PY * (TIER_POS.length - 1) + NODE));
+      svg.setAttribute('height', String(PY * (rows - 1) + NODE));
       grid.appendChild(svg);
+      // A spine down the middle: each segment lights once the tier below it opens.
+      for (let r = 1; r < rows; r++) {
+        const need = TIER_POINTS[r + 1] ?? 99;
+        const link = spent >= need ? 'on' : 'off';
+        const x = PX + NODE / 2;
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        line.setAttribute('d', `M${x} ${(r - 1) * PY + NODE / 2} V${r * PY + (r === rows - 1 ? -6 : NODE / 2)}`);
+        line.setAttribute('class', 'tt-line ' + link);
+        svg.appendChild(line);
+        const gate = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        gate.setAttribute('x', String(x + 6));
+        gate.setAttribute('y', String(r * PY - 8));
+        gate.setAttribute('class', 'tt-gate ' + link);
+        gate.textContent = `${Math.min(spent, need)}/${need}`;
+        svg.appendChild(gate);
+      }
 
       path.skills.forEach((raw, i) => {
         const s = SKILLS[raw.id];
-        const [cx, cy] = TIER_POS[i];
+        const [cx, cy] = pos[i];
         const x = cx * PX;
         const y = cy * PY;
-        if (i > 0) {
-          // Connect to the node this skill requires, so both capstones branch from the tier-6 trunk.
-          const from = Math.max(0, path.skills.findIndex((r) => r.id === s.req));
-          const [px, py] = TIER_POS[s.req ? from : i - 1];
-          const x1 = px * PX + NODE / 2;
-          const y1 = py * PY + NODE;
-          const x2 = x + NODE / 2;
-          const y2 = y;
-          const mid = (y1 + y2) / 2;
-          const link = pr.hasSkill(s.id) ? 'on' : pr.hasSkill(s.req || path.skills[i - 1].id) && state(s) !== 'barred' ? 'ready' : 'off';
-          const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-          line.setAttribute('d', `M${x1} ${y1} V${mid} H${x2} V${y2 - 7}`);
-          line.setAttribute('class', 'tt-line ' + link);
-          svg.appendChild(line);
-          const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-          arrow.setAttribute('points', `${x2 - 6},${y2 - 8} ${x2 + 6},${y2 - 8} ${x2},${y2}`);
-          arrow.setAttribute('class', 'tt-arrow ' + link);
-          svg.appendChild(arrow);
-        }
         const st = state(s);
         const node = document.createElement('button');
         node.type = 'button';
-        node.className = `tt-node ${st}${sel.type === 'skill' && sel.id === s.id ? ' sel' : ''}${s.kind === 'special' ? ' special' : ''}${s.kind === 'passive' ? ' passive' : ''}`;
+        node.className = `tt-node ${st}${sel.type === 'skill' && sel.id === s.id ? ' sel' : ''}${s.capstone ? ' special capstone' : ' passive'}`;
         node.style.left = x + 'px';
         node.style.top = y + 'px';
         node.title = s.name;
@@ -317,7 +323,7 @@ export function mountSkillTree(body, game) {
         paintSkillIcon(cv, s.shape, path.color, SKILLS[s.id]);
         node.appendChild(cv);
         const rank = document.createElement('em');
-        rank.textContent = pr.hasSkill(s.id) ? '1' : '0';
+        rank.textContent = `${pr.talentRank(s.id)}/${s.max || 1}`;
         node.appendChild(rank);
         const slot = eq.indexOf(s.id);
         if (slot >= 0) {
@@ -396,11 +402,12 @@ export function mountSkillTree(body, game) {
         box.style.setProperty('--pc', s.color);
         paintSkillIcon(cv, s.shape, s.color, SKILLS[s.id] || s);
         title.textContent = s.name;
-        const bits = [KIND_LABEL[s.kind], `${s.cost} point${s.cost > 1 ? 's' : ''}`];
+        const rank = pr.talentRank(s.id);
+        const bits = [s.capstone ? 'Capstone skill' : 'Talent', `Tier ${s.tier}`, `Rank ${rank}/${s.max || 1}`];
         if (s.resource) bits.push(`${resourceCost(game, s)} ${RESOURCE_NAME[s.res]}`, `${s.cd}s cooldown`);
         meta.textContent = bits.join(' · ');
-        text.textContent = s.desc + (rivalOf(s.id) && st !== 'barred' ? ` Choose one: learning this locks ${SKILLS[rivalOf(s.id)].name}.` : '');
-        if (st === 'learned' && s.kind !== 'passive') {
+        text.textContent = s.desc;
+        if (rank > 0 && s.kind !== 'passive') {
           SKILL_SLOTS.forEach(({ key: shortcut }, slot) => {
             const key = String(slot + 1);
             const b = document.createElement('button');
@@ -420,24 +427,20 @@ export function mountSkillTree(body, game) {
         } else if (st === 'learned') {
           const on = document.createElement('span');
           on.className = 'tt-ok';
-          on.textContent = 'Learned. Always on.';
+          on.textContent = s.max > 1 ? 'Every rank learned. Always on.' : 'Learned. Always on.';
           acts.appendChild(on);
-        } else if (st === 'barred') {
-          const lock = document.createElement('span');
-          lock.className = 'tt-lock';
-          lock.textContent = `You chose ${SKILLS[rivalOf(s.id)].name}. Reset skills to pick this instead.`;
-          acts.appendChild(lock);
         } else if (st === 'locked') {
           const lock = document.createElement('span');
           lock.className = 'tt-lock';
-          lock.textContent = `Learn ${SKILLS[s.req].name} first.`;
+          lock.textContent = pr.talentBlock(s.id) || 'Locked.';
           acts.appendChild(lock);
         } else {
+          const ready = /ready/.test(st);
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'sk-btn sk-learn';
-          b.textContent = st === 'ready' ? `Learn · ${s.cost}` : 'Need points';
-          b.disabled = st !== 'ready';
+          b.textContent = ready ? (rank > 0 ? `Rank ${rank + 1} · ${s.cost}` : `Learn · ${s.cost}`) : 'Need points';
+          b.disabled = !ready;
           b.onclick = () => {
             if (game.learnSkill(s.id)) paint();
           };

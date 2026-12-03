@@ -244,7 +244,7 @@ export class Rig {
   }
 
   /** Cuts one part out of the master grid, plus a one voxel collar of its neighbours so joints overlap. */
-  extract(id, pivot, size, margin = 1) {
+  extract(id, pivot, size, margin = 1, opts = undefined) {
     const oi = this.ids.indexOf(id);
     if (oi < 0) return null;
     let x0 = 1e9;
@@ -294,7 +294,7 @@ export class Rig {
       }
     }
     const k = this.k;
-    const geo = M.build(size / k, pivot[0] * k - x0, pivot[1] * k - y0, pivot[2] * k - z0);
+    const geo = M.build(size / k, pivot[0] * k - x0, pivot[1] * k - y0, pivot[2] * k - z0, 1, opts);
     return { geo, voxels: mine.length / 3 };
   }
 }
@@ -303,11 +303,11 @@ export class Rig {
  * Turns a rig into reusable geometry. spec: [{ id, parent, pivot:[x,y,z] }] listed parent first.
  * Geometry is built once per creature kind and shared by every spawn.
  */
-export function makeKind(rig, spec, size) {
+export function makeKind(rig, spec, size, opts = undefined) {
   const geos = {};
   let tris = 0;
   for (const p of spec) {
-    const e = rig.extract(p.id, p.pivot, size);
+    const e = rig.extract(p.id, p.pivot, size, 1, opts);
     geos[p.id] = e ? e.geo : null;
     if (e) for (const kk of ['solid', 'glow']) if (e.geo[kk]) tris += e.geo[kk].index.count / 3;
   }

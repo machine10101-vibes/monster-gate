@@ -1,6 +1,8 @@
 import { emptySkillSlots, SKILL_SLOTS } from '../data/skillSlots.js';
 import { ARMOR_SLOTS, DEF_PER_POINT, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById } from '../data/catalog.js';
-import { CLASSES, SKILLS, attrDef, weaponDef, rivalOf } from '../data/skills.js';
+import { CLASSES, SKILLS, TIER_POINTS, attrDef, weaponDef } from '../data/skills.js';
+import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, talentSpent, tierOpen } from '../data/talents.js';
+import { PETS, normalizePets } from '../data/pets.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
@@ -113,7 +115,8 @@ export class Progress {
 
   loadRaw(raw) {
     this.data = { ...blank(), ...(raw || {}) };
-    this.data.skills = normalizeSkills(this.data.skills);
+    this.data.skills = normalizeSkillState(this.data.skills);
+    this.data.pets = normalizePets(this.data.pets);
     this.data.xp = normalizeXp(this.data.xp);
     this.data.goods = normalizeGoods(this.data.goods);
     this.data.materials = normalizeMaterials(this.data.materials);
@@ -459,20 +462,13 @@ export class Progress {
 
   skillPoints() {
     const earned = skillPointsEarned(this.classId, this.totalKills(), this.kills('chicken'));
-    let spent = 0;
-    const learned = this.data.skills?.learned || {};
-    for (const id of Object.keys(learned)) {
-      if (learned[id] && SKILLS[id]) spent += SKILLS[id].cost;
-    }
-    const attrs = this.data.skills?.attrs || {};
-    for (const id of Object.keys(attrs)) {
-      if (attrDef(this.classId, id)) spent += attrs[id] | 0;
-    }
-    const weapons = this.data.skills?.weapons || {};
-    for (const id of Object.keys(weapons)) {
-      if (weaponDef(this.classId, id)) spent += weapons[id] | 0;
-    }
+    const spent = talentSpent(this.data.skills, this.classId);
     return { earned, spent, left: Math.max(0, earned - spent) };
+  }
+
+  /** Points spent in one talent path. */
+  pathPoints(pathId) {
+    return pathPoints(this.data.skills, pathId);
   }
 
   attrRank(id) {
@@ -508,7 +504,17 @@ export class Progress {
   }
 
   hasSkill(id) {
-    return !!(this.data.skills?.learned && this.data.skills.learned[id]);
+    return holdsSkill(this.data.skills, id);
+  }
+
+  /** Ranks taken in a talent (0 when none). */
+  talentRank(id) {
+    return this.data.skills?.learned?.[id] | 0;
+  }
+
+  /** Taught by a class trainer. */
+  isTrained(id) {
+    return !!this.data.skills?.trained?.[id];
   }
 
   equipped() {
@@ -517,21 +523,48 @@ export class Progress {
 
   setClass(id) {
     if (!CLASSES[id] || this.classId === id) return false;
-    this.data.skills = { classId: id, learned: {}, equipped: emptySkillSlots(), attrs: {}, weapons: {} };
+    this.data.skills = blankSkills(id);
     this.save();
     return true;
   }
 
-  learn(id) {
+  /** Why a talent cannot take another rank right now, or null when it can. */
+  talentBlock(id) {
     const sk = SKILLS[id];
     const s = this.data.skills;
-    if (!sk || sk.classId !== s.classId || s.learned[id]) return false;
-    if (sk.req && !s.learned[sk.req]) return false;
-    // A capstone is a choice: learning one locks its rival until a respec.
-    const rival = rivalOf(id);
-    if (rival && s.learned[rival]) return false;
-    if (this.skillPoints().left < sk.cost) return false;
-    s.learned[id] = true;
+    if (!sk || sk.source === 'trainer' || sk.classId !== s.classId) return 'Not a talent of your class.';
+    if (this.talentRank(id) >= (sk.max || 1)) return 'Fully learned.';
+    if (!tierOpen(s, id)) return `Spend ${TIER_POINTS[sk.tier]} points in ${sk.pathName} to open this.`;
+    if (this.skillPoints().left < (sk.cost || 1)) return 'No talent points left.';
+    return null;
+  }
+
+  /** Spend a talent point on a talent or capstone. */
+  learn(id) {
+    if (this.talentBlock(id)) return false;
+    const s = this.data.skills;
+    s.learned[id] = this.talentRank(id) + 1;
+    this.save();
+    return true;
+  }
+
+  /** Why a class trainer cannot teach this skill yet, or null when they can. */
+  trainBlock(id) {
+    const sk = SKILLS[id];
+    if (!sk || sk.source !== 'trainer') return 'Not a trainer skill.';
+    if (sk.classId !== this.classId) return `Only a ${CLASSES[sk.classId]?.name || 'class'} can learn this.`;
+    if (this.isTrained(id)) return 'Already learned.';
+    if ((this.hunterLevel || 1) < sk.level) return `Requires level ${sk.level}.`;
+    if ((this.data.gold | 0) < sk.gold) return `Costs ${sk.gold} gold.`;
+    return null;
+  }
+
+  /** A class trainer teaches a skill: costs gold. Returns true when learned. */
+  train(id) {
+    if (this.trainBlock(id)) return false;
+    const sk = SKILLS[id];
+    this.data.gold = (this.data.gold | 0) - sk.gold;
+    this.data.skills.trained[id] = true;
     this.save();
     return true;
   }
@@ -545,11 +578,50 @@ export class Progress {
       return true;
     }
     const sk = SKILLS[id];
-    if (!sk || !s.learned[id] || sk.kind === 'passive') return false;
+    if (!sk || !this.hasSkill(id) || sk.kind === 'passive') return false;
     for (let i = 0; i < SKILL_SLOTS.length; i++) if (s.equipped[i] === id) s.equipped[i] = null;
     s.equipped[slot] = id;
     this.save();
     return true;
+  }
+
+  /* -------------------------------- pets -------------------------------- */
+  get pets() {
+    return this.data.pets || normalizePets(null);
+  }
+
+  ownsPet(id) {
+    return this.classId === 'ranger' && this.pets.owned.includes(id);
+  }
+
+  /** Why the stable master cannot tame this pet yet, or null when they can. */
+  tameBlock(id) {
+    const pet = PETS[id];
+    if (!pet) return 'No such pet.';
+    if (this.classId !== 'ranger') return 'Only Rangers keep pets.';
+    if (this.ownsPet(id)) return 'Already yours.';
+    if ((this.hunterLevel || 1) < pet.level) return `Requires level ${pet.level}.`;
+    if ((this.data.gold | 0) < pet.gold) return `Costs ${pet.gold} gold.`;
+    return null;
+  }
+
+  tamePet(id) {
+    if (this.tameBlock(id)) return false;
+    this.data.gold = (this.data.gold | 0) - PETS[id].gold;
+    this.data.pets = normalizePets({ owned: [...this.pets.owned, id], active: id });
+    this.save();
+    return true;
+  }
+
+  setActivePet(id) {
+    if (!this.ownsPet(id)) return false;
+    this.data.pets = normalizePets({ ...this.pets, active: id });
+    this.save();
+    return true;
+  }
+
+  get activePet() {
+    return this.classId === 'ranger' ? this.pets.active : null;
   }
 
   /* ----------------------------- skill levels ----------------------------- */
@@ -1053,12 +1125,14 @@ export class Progress {
     return out;
   }
 
+  /** Take back every talent point (talents, attributes, weapon masteries). Trainer skills stay learned. */
   clearLearned() {
     if (!this.classId) return false;
-    this.data.skills.learned = {};
-    this.data.skills.equipped = emptySkillSlots();
-    this.data.skills.attrs = {};
-    this.data.skills.weapons = {};
+    const s = this.data.skills;
+    s.learned = {};
+    s.attrs = {};
+    s.weapons = {};
+    s.equipped = s.equipped.map((id) => (id && s.trained[id] ? id : null));
     this.save();
     return true;
   }
@@ -1082,46 +1156,6 @@ function normalizeHunter(raw) {
     quest: text ? { text, n: Math.max(0, quest.n | 0), total: Math.max(1, quest.total | 0 || 5) } : null,
     realm: raw.realm === 'cave' ? 'cave' : 'over',
   };
-}
-
-function normalizeSkills(raw) {
-  const src = raw && typeof raw === 'object' ? raw : {};
-  const classId = CLASSES[src.classId] ? src.classId : null;
-  const learned = {};
-  if (classId && src.learned && typeof src.learned === 'object') {
-    for (const path of CLASSES[classId].paths) {
-      for (const skill of path.skills) {
-        if (!src.learned[skill.id]) break;
-        learned[skill.id] = true;
-      }
-    }
-  }
-  const equipped = emptySkillSlots();
-  const used = new Set();
-  if (Array.isArray(src.equipped)) {
-    for (let i = 0; i < SKILL_SLOTS.length; i++) {
-      const id = src.equipped[i];
-      const sk = SKILLS[id];
-      if (!sk || !learned[id] || sk.kind === 'passive' || used.has(id)) continue;
-      used.add(id);
-      equipped[i] = id;
-    }
-  }
-  const attrs = {};
-  if (classId && src.attrs && typeof src.attrs === 'object') {
-    for (const def of CLASSES[classId].attributes || []) {
-      const n = src.attrs[def.id] | 0;
-      if (n > 0) attrs[def.id] = Math.min(def.max, n);
-    }
-  }
-  const weapons = {};
-  if (classId && src.weapons && typeof src.weapons === 'object') {
-    for (const def of CLASSES[classId].weapons || []) {
-      const n = src.weapons[def.id] | 0;
-      if (n > 0) weapons[def.id] = Math.min(def.max, n);
-    }
-  }
-  return { classId, learned, equipped, attrs, weapons };
 }
 
 function normalizeXp(raw) {

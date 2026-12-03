@@ -6762,3 +6762,44 @@ body.ios select {
 #voyage[data-dest="fishing_return"] .voy-ship {
   animation-direction: reverse;
 }
+
+/* Class trainers and the Gilantre stable */
+.trn-intro{margin:0 0 10px;padding:10px 12px;border:2px solid var(--mg-gold);border-radius:6px;background:linear-gradient(90deg,rgba(231,197,106,.14),rgba(11,21,36,.5));color:#f4ead2;font-size:13px;line-height:1.4}
+.trn-intro b{display:block;color:var(--mg-gold-title);font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.trn-gold{color:#ffe27a}
+.trn-tabs{display:flex;gap:8px;margin:0 0 10px}
+.trn-tab.on{outline:2px solid var(--mg-gold-hi)}
+.trn-note{margin:0 0 10px;color:#b9c4d4;font-size:13px;line-height:1.4}
+.trn-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.trn-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:2px solid #2a3a52;border-radius:6px;background:var(--mg-navy-3);min-width:0}
+.trn-row.ready{border-color:var(--mg-gold)}
+.trn-row.done{opacity:.7}
+.trn-row.locked .trn-icon{filter:grayscale(.8) brightness(.7)}
+.trn-icon{width:44px;height:44px;image-rendering:pixelated;flex:none;border-radius:4px;background:var(--mg-ink)}
+.trn-text,.trn-pet-text{flex:1;min-width:0}
+.trn-text b,.trn-pet-text b{display:block;font-size:14px;color:#f4ead2}
+.trn-meta{display:block;color:var(--mg-gold-hi);font-size:11px;margin:1px 0}
+.trn-desc{display:block;color:#a9b4c4;font-size:12px;line-height:1.35}
+.trn-learn{flex:none;white-space:nowrap}
+.trn-learn:disabled{opacity:.55}
+.trn-pets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.trn-pet{display:flex;flex-direction:column;gap:6px;padding:10px;border:2px solid #2a3a52;border-radius:8px;background:radial-gradient(ellipse at 50% 30%,#2a3a28 0,#141c14 70%);min-width:0}
+.trn-pet.owned{border-color:#4a7a4a}
+.trn-pet.active{border-color:var(--mg-gold-hi);box-shadow:0 0 0 1px var(--mg-gold) inset}
+.trn-pet-img{width:100%;aspect-ratio:1;object-fit:contain;image-rendering:auto}
+.trn-stat{display:flex;align-items:center;gap:6px;font-style:normal;font-size:11px;color:#b9c4d4;margin-top:3px}
+.trn-stat span{width:62px;flex:none}
+.trn-stat em{display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,#3ecf6a,#e7c56a)}
+@media (max-width: 720px) {
+  .trn-list{grid-template-columns:1fr}
+  .trn-pets{grid-template-columns:1fr}
+  .trn-pet{flex-direction:row;flex-wrap:wrap;align-items:center}
+  .trn-pet-img{width:96px}
+}
+
+/* Talent Tree: partial ranks, the tier gates and the capstone */
+.tt-node.partial { border-color: var(--pc, #e7c56a); box-shadow: 0 0 0 2px rgba(231, 197, 106, 0.35) inset; }
+.tt-node.capstone { width: 56px; height: 56px; margin: -2px; border-width: 3px; box-shadow: 0 0 12px var(--pc, #e7c56a); }
+.tt-node.capstone.locked { box-shadow: none; }
+.tt-gate { font: 9px var(--font-px, monospace); fill: #8a94a6; }
+.tt-gate.on { fill: #e7c56a; }

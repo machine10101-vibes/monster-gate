@@ -1,3 +1,4 @@
+import { RANK_LETTERS, rankIndex } from '../data/pvpRank.js';
 import { Progress, saveKey } from './progress.js';
 import { CLASSES } from '../data/skills.js';
 import { SKILL_ORDER } from '../data/gathering.js';
@@ -147,7 +148,7 @@ export function summarize(hunt) {
     classId,
     className: def?.name || 'Unsworn',
     color: def?.color || '#aeb6c8',
-    rank: Math.max(0, Math.min(6, Number(p.data.hunter?.rank) || 0)),
+    rank: rankIndex(p.data.pvp?.rating),
     realm: p.data.hunter?.realm || 'over',
     armor: p.armorLook(),
     held: p.weaponItem?.held || 'blade',
@@ -156,7 +157,7 @@ export function summarize(hunt) {
   };
 }
 
-export const RANK_LETTERS = ['F', 'E', 'D', 'C', 'B', 'A', 'S'];
+export { RANK_LETTERS };
 
 /**
  * Every hunter that belongs to one account. Each keeps its own hunt in the browser,

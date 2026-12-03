@@ -12,6 +12,7 @@ import { monsterLevel, monsterHp } from '../src/data/combatStats.js';
 import { MONSTER_STATS } from '../src/entities/monsters.js';
 import { serverAnimState } from '../src/entities/serverAnim.js';
 import { buildWeaponVoxels } from '../src/entities/weaponModels.js';
+import { buildYetiKing } from '../src/entities/yeti.js';
 import { STATS, STARTER_TX, STARTER_TZ, TILE_SIZE, createMonsters, zoneAt } from '../server/content.js';
 import { applyMove } from '../server/limits.js';
 
@@ -127,9 +128,14 @@ test('levels: the wolves are 150, the King is 300 and the largest of the yetis',
 test('the King wears a frozen crown and carries a giant frozen axe, and drops it one kill in a hundred', () => {
   const yeti = src('../src/entities/yeti.js');
   assert.match(yeti, /export function buildYetiKing\(\)/);
-  assert.match(yeti, /parts\.head\.add\(crown\)/);
-  assert.match(yeti, /buildWeaponVoxels\('yetikingaxe'\)/);
-  assert.match(yeti, /parts\.elbowR\.add\(grip\)/);
+  // The King has his own sculpt on the Snow Yeti's skeleton: the crown and the axe are built there.
+  const king = src('../src/entities/yetiKing.js');
+  assert.match(king, /headG\.add\(crown\)/);
+  assert.match(king, /buildWeaponVoxels\('yetikingaxe'\)/);
+  assert.match(king, /parts\.elbowR\.add\(grip\)/);
+  const built = buildYetiKing();
+  assert.ok(built.parts.crown && built.parts.axe, 'crown on his head and axe in his fist');
+  for (const k of ['body', 'head', 'jaw', 'cloth', 'armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR']) assert.ok(built.parts[k], `Snow Yeti part ${k}`);
   const axe = buildWeaponVoxels('yetikingaxe');
   assert.ok(axe && axe.M.sz > 150, 'a long haft');
   const gear = gearById('yetikingaxe');

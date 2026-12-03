@@ -8,7 +8,8 @@ import { HUD } from '../src/ui/hud.js';
 
 test('skill hotbar picker requires a three-second hold and offers learned active skills only', () => {
   assert.equal(HOTBAR_HOLD_MS, 3000);
-  const progress = { data: { skills: { learned: { shieldbash: true, fortify: true, whirlwind: false } } } };
+  const held = { shieldbash: true, fortify: true, whirlwind: false };
+  const progress = { hasSkill: (id) => !!held[id] };
   assert.deepEqual(availableHotbarSkills(progress).map((skill) => skill.id), ['shieldbash']);
 });
 
@@ -114,7 +115,7 @@ test('new action bubbles keep equipped skills through local and World 1 load', (
   const progress = new Progress();
   const hunt = {
     kills: { slime: 500 },
-    skills: { classId: 'warrior', learned: { fortify: true, shieldbash: true }, equipped: ['shieldbash', null, null] },
+    skills: { v: 2, classId: 'warrior', learned: { fortify: 1 }, trained: { shieldbash: true }, equipped: ['shieldbash', null, null] },
   };
   progress.loadRaw(hunt);
   assert.deepEqual(progress.equipped(), ['shieldbash', null, null, null, null]);
