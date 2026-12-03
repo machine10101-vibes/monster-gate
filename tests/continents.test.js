@@ -100,3 +100,25 @@ test('Norledin roads seal every shared tile mouth', () => {
   assert.match(ring, /sealRoadBorders\(H, kind, mask, edges\);/);
   assert.match(ring, /shared edge/);
 });
+
+test('Noreldin watercourses join bodies instead of stopping in dry terrain', () => {
+  const ring = src('../src/world/ring.js');
+  const north = src('../src/world/northForest.js');
+  assert.match(ring, /\[30, 66\].*\[112, 104\]/s, 'Harefield brook joins both ponds');
+  assert.match(ring, /ponds: \[\[112, 78, 9, 7\]\]/, 'Brookside brook ends in a second pond');
+  assert.match(north, /\[32, 108\].*\[40, 38\].*\[110, 42\]/s, 'Darkbough ponds share one watershed');
+  assert.match(north, /\[62, 112\].*\[34, 36\]/s, 'Mossmere south pond drains to the meres');
+  assert.match(north, /\[32, 38\].*\[143, 58\]/s, 'Rimewood brook reaches the eastern sea');
+  assert.match(north, /seaBrooks: true/, 'coastal brooks are extended through dunes to the sea');
+});
+
+test('Noreldin major rivers retain body-to-body termini', () => {
+  const terrain = src('../src/world/terrain.js');
+  const ring = src('../src/world/ring.js');
+  const southford = src('../src/world/southford.js');
+  assert.match(terrain, /export const POND/);
+  assert.match(terrain, /export const RIVER/);
+  assert.match(ring, /silverrunOceanEdge\(\)/);
+  assert.match(ring, /silverrunRiverCenterX/);
+  assert.match(southford, /riverHeight/);
+});
