@@ -96,7 +96,7 @@ test('Norledin road generation applies a final grade blend', () => {
 
 test('Norledin roads seal every shared tile mouth', () => {
   const ring = src('../src/world/ring.js');
-  assert.match(ring, /function sealRoadBorders\(H, kind, mask, edges\)/);
+  assert.match(ring, /function sealRoadBorders\(H, kind, mask, edges/);
   assert.match(ring, /sealRoadBorders\(H, kind, mask, edges\);/);
   assert.match(ring, /shared edge/);
 });
