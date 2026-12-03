@@ -200,6 +200,25 @@ export const LEVEL_SKILLS = {
 };
 
 export const MINING_SWING = 2.1;
+
+export const PICKAXES = {
+  pickaxe: { id: 'pickaxe', name: 'Iron Pickaxe', held: 'pick', swing: 2.1, speed: 1 },
+  steel_pickaxe: { id: 'steel_pickaxe', name: 'Steel Pickaxe', held: 'pick', swing: 1.9, speed: 1.11 },
+  mithril_pickaxe: { id: 'mithril_pickaxe', name: 'Mithril Pickaxe', held: 'pick', swing: 1.7, speed: 1.24 },
+  adamite_pickaxe: { id: 'adamite_pickaxe', name: 'Adamite Pickaxe', held: 'pick', swing: 1.52, speed: 1.38 },
+  titanium_pickaxe: { id: 'titanium_pickaxe', name: 'Titanium Pickaxe', held: 'pick', swing: 1.38, speed: 1.52 },
+  platinum_pickaxe: { id: 'platinum_pickaxe', name: 'Platinum Pickaxe', held: 'pick', swing: 1.25, speed: 1.68 },
+};
+
+export const PICKAXE_ORDER = Object.keys(PICKAXES);
+
+export function pickaxeFor(progress) {
+  for (let i = PICKAXE_ORDER.length - 1; i >= 1; i--) {
+    const id = PICKAXE_ORDER[i];
+    if ((progress?.good?.(id) || progress?.goods?.[id] || 0) > 0) return PICKAXES[id];
+  }
+  return PICKAXES.pickaxe;
+}
 export const FISHING_TICK = 2.6;
 export const CHOP_SWING = 2.15;
 export const LIGHT_TIME = 2.35;
@@ -494,7 +513,7 @@ export const SHAFT_LOGS = Object.keys(SHAFT_FROM_LOG);
 export const SHAFT_IDS = Object.values(SHAFT_FROM_LOG);
 
 export const TOOLS = [
-  { id: 'pickaxe', held: 'pick', name: 'Iron Pickaxe', desc: 'Used on rocks in the Greyrock Pit, the Deepwell dig, Cinderfall and Glimmerfrost.' },
+  { id: 'pickaxe', held: 'pick', name: 'Iron Pickaxe', desc: 'Mining starter tool. Better pickaxes shorten the time between ore-chance strikes.' },
   { id: 'fishrod', held: 'fishrod', name: 'Fishing Pole', desc: 'Used at pole spots and ice fishing holes to land trout, salmon, pike, sturgeon, tuna, stingray and tiger shark.' },
   { id: 'fishnet', held: 'fishnet', name: 'Small Net', desc: 'Used at net spots on the dock and the river to scoop shrimp and pike minnow.' },
   { id: 'tinderbox', held: 'tinder', name: 'Tinderbox', desc: 'Lights a campfire from logs in the bag.' },
@@ -507,8 +526,9 @@ export function mineChance(base, level) {
   return Math.min(0.97, lerp(base, 0.95, Math.min(1, (level - 1) / 60)));
 }
 
-export function mineSwingTime(level) {
-  return Math.max(1.3, MINING_SWING - (level - 1) * 0.012);
+export function mineSwingTime(pickaxe = PICKAXES.pickaxe) {
+  const tool = typeof pickaxe === 'string' ? PICKAXES[pickaxe] : pickaxe;
+  return Math.max(0.8, Number(tool?.swing) || MINING_SWING);
 }
 
 /**
