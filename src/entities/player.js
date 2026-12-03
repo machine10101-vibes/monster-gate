@@ -130,12 +130,14 @@ export class Player {
   }
 
   setArmor(look) {
-    const key = JSON.stringify(look || {});
+    // Warriors wear the realistic body (hunterReal.js); the other classes keep the block figure for now.
+    const style = this.game.progress?.classId === 'warrior' ? 'real' : undefined;
+    const key = JSON.stringify(look || {}) + (style || '');
     this.armorWorn = look || {};
     if (this.armorKey === key) return;
     this.armorKey = key;
     const old = this.model;
-    const next = buildHumanoid({ ...(this.lookOpts || {}), armor: look || {}, hd: true });
+    const next = buildHumanoid({ ...(this.lookOpts || {}), armor: look || {}, hd: true, style });
     next.root.position.copy(old.root.position);
     this.pivot.remove(old.root);
     old.root.traverse((o) => {
@@ -1950,10 +1952,9 @@ export class Player {
     m.head.rotation.y = sp.step('headY', -torsoWorld * 0.55 + headYaw - m.hip.rotation.y * 0, dt, 12, 0.75);
     m.upper.position.y = Math.sin(t * 1.9) * 0.006 * idle;
 
-    const T = 12 * S;
-    const depth = (th, k) => T * Math.cos(th) + T * Math.cos(th + k);
+    const depth = (th, k) => m.thigh * Math.cos(th) + m.shin * Math.cos(th + k);
     if (this.state === 'roll' || this.state === 'dead') {
-      m.hip.position.y = 24 * S - crouch + bobExtra;
+      m.hip.position.y = m.hipY - crouch + bobExtra;
     } else {
       const d = Math.max(depth(m.legL.rotation.x, m.kneeL.rotation.x), depth(m.legR.rotation.x, m.kneeR.rotation.x));
       m.hip.position.y = d + bobExtra;

@@ -1010,3 +1010,11 @@
 - Version both media URLs against the clip digest to prevent the previous video or poster from resurfacing on reload. No loading logic, authentication, World 1, or save changes.
 - Local production build and full game suite passed. Chromium startup markup checks at 412×915 and 1440×900 confirmed decoding, progress before video completion, the final decoded frame held, and dismissal when loading finishes. No physical-device test.
 - Deployment: pending the required exact-PR merge approval.
+
+## 2026-12-03 — Realistic Hunter body, trial on the warrior
+- Task: new Hunter visual style from the user's reference (human proportions, layered leather), tried on the warrior class first.
+- Change: `src/entities/hunterReal.js` (new) sculpts the torso, arms and legs with longer limbs, a narrower tapered torso and a smaller head; `buildHumanoid({ style: 'real' })` uses it on the same joints and sockets and returns `hipY`, `thigh`, `shin`. Existing armour is painted on the old layout and carried onto the new body (stretched along limbs, squeezed on the chest) as a stopgap. `Player.setArmor` picks the style when the class is warrior; leg depth and hip height in `player.js` now read from the model.
+- Also fixed: `Spring.step` (src/engine/motion.js) used steps long enough to diverge on slow frames (knee angle ran to -6e11 at ~5 fps in the headless check, with the old body too); steps are now 4x shorter.
+- Verification: `npx vite build` ok; `npm test` 937 pass / 0 fail; standalone renders (front, back, pose, with recruit and Volcanum armour); in-game as a warrior: idle, run, attack, no page errors, ankle 0.12 above ground as designed.
+- Not done / known gaps: other players, the HUD portrait, camp line-up and character select still draw the block figure; armour and weapons are not redesigned for the new body; two-handed grips and skill poses not reviewed one by one. Persistence and server smoke not run (untouched).
+- Commit: see git log. Deployment: not published.
