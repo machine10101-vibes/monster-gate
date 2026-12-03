@@ -1,3 +1,5 @@
+import { STABLE, buildStable, placePetsInStable } from './stable.js';
+import { animatePet } from './petModels.js';
 import * as THREE from 'three';
 import { VoxelModel, hash2, lerp, clamp } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
@@ -1359,6 +1361,11 @@ const PEOPLE = [
     look: { skin: 0xc8a080, hair: 0x241c16, hairStyle: 'short', beard: true, tunic: 0x8a9098, sleeve: 0x5a4634, pants: 0x2e2a26, boots: 0x1c1612, hat: 'cap', hatColor: 0x3e3a36, seed: 66 },
     lines: ['East bridge. Prairie that way, forest if you keep north of the road.', 'The arena is inside, on the north side of the well. Marcellus is loud enough to follow.'],
   },
+  // Class trainers: they teach a class its skills for gold once the hunter is level enough.
+  { id: 'gtr_warrior', name: 'Brannoc Ironvow', title: 'Warrior Trainer', spot: 'gtr_warrior', service: 'trainer', trainerClass: 'warrior', x: 444, z: 136.5, yaw: -2.2, look: { skin: 0xc58a5e, hair: 0x2a1a14, hairStyle: 'short', beard: true, tunic: 0x7a2a2a, sleeve: 0x4a4038, pants: 0x3a2a20, boots: 0x2a1e16, bracer: true, metal: 0x9a9ea4, belt: true, seed: 420 }, lines: ['Shield up, chin down. I teach warriors what the arena does not have time to.', 'Every lesson costs gold. The first bruise is free.'] },
+  { id: 'gtr_ranger', name: 'Sela Thornwick', title: 'Ranger Trainer & Stable Master', spot: 'gtr_ranger', service: 'trainer', trainerClass: 'ranger', x: 434.6, z: 156, yaw: -2.4, look: { skin: 0xe0b890, hair: 0x8a4a2a, hairStyle: 'long', tunic: 0x3f6a38, sleeve: 0x6a5438, pants: 0x4a3a2c, boots: 0x3a2a1c, hat: 'hood', hatColor: 0x2f4a2a, belt: true, seed: 421, eye: 0x3a6a40 }, lines: ['The stable behind me holds a wolf, a boar and a cheetah. Each one wants a different kind of hunter.', 'A bow keeps the danger far. A good pet keeps it busy.'] },
+  { id: 'gtr_mage', name: 'Ilvaine Corso', title: 'Mage Trainer', spot: 'gtr_mage', service: 'trainer', trainerClass: 'mage', x: 444, z: 155.5, yaw: -0.9, look: { skin: 0xf0c8a4, hair: 0xe8d8b0, hairStyle: 'long', tunic: 0x2a3a8a, sleeve: 0x3a4a9a, pants: 0x241c30, boots: 0x1a141c, hat: 'hood', hatColor: 0x1f2a6a, belt: true, seed: 422, eye: 0x6a8aff }, lines: ['Fire, frost, lightning. Pick one to love and two to respect.', 'Spells are bought with gold and paid for with focus.'] },
+  { id: 'gtr_paladin', name: 'Ser Aldous Brightmere', title: 'Paladin Trainer', spot: 'gtr_paladin', service: 'trainer', trainerClass: 'paladin', x: 416, z: 148.5, yaw: 1.6, look: { skin: 0xd8a882, hair: 0xd8a040, hairStyle: 'short', beard: true, tunic: 0xe8e0c8, sleeve: 0xc8b88a, pants: 0x4a4030, boots: 0x3a2e20, metal: 0xd8c890, belt: true, seed: 423 }, lines: ['The light is patient. I am less so. Ready to learn?', 'A hammer for the wicked, a hand for the hurt. Both are taught here.'] },
 ];
 
 function placePeople(world) {
@@ -1373,6 +1380,7 @@ function placePeople(world) {
       spot: p.spot,
       yaw: p.yaw,
       service: p.service,
+      trainerClass: p.trainerClass,
       roam: p.roam,
       look: p.look,
       lines: p.lines,
@@ -1380,9 +1388,45 @@ function placePeople(world) {
   }
 }
 
+/** Where the ranger trainer's stable stands: south of the plaza, its open front facing the well. */
+export const STABLE_SPOT = { x: 426, z: 158.5, yaw: Math.PI };
+
+/** Sela Thornwick's stable, with the wolf, boar and cheetah in their stalls. Placed first so the town's props keep clear. */
+function dressStable(world) {
+  const { x, z, yaw } = STABLE_SPOT;
+  let stable;
+  let pets;
+  try {
+    stable = buildStable({ seed: 11, mats: world.mats });
+    pets = placePetsInStable(stable);
+  } catch (err) {
+    console.warn('[gilantre] stable skipped', err);
+    return;
+  }
+  stable.group.position.set(x, world.heightAt(x, z), z);
+  stable.group.rotation.y = yaw;
+  world.group.add(stable.group);
+  // The back and side walls block; the open front stays walkable up to the stall gates.
+  const back = z + STABLE.depth * Math.cos(yaw) * -1;
+  world.box(x, (z + back) / 2, STABLE.width / 2 + 0.4, STABLE.depth / 2 + 0.3);
+  world.box(x - 7.6, z - 0.6, 1, 1.2);
+  world.circle(x + 7.2, z - 0.6, 0.6);
+  for (let ix = x - 7; ix <= x + 9; ix += 2) for (let iz = z - 1.5; iz <= back + 1; iz += 2) world.occupy(ix, iz, 1.4);
+  world.lightSpots?.push({ x, y: world.heightAt(x, z) + 2.6, z: z + 0.4, color: 0xffb347 });
+  world.rangerStable = {
+    x,
+    z,
+    pets,
+    tick(t) {
+      for (let i = 0; i < pets.length; i++) animatePet(pets[i].model, t + i * 1.7, { speed: 0 });
+    },
+  };
+}
+
 /** Buildings, the wall, the arena, and the prairie and forest outside it. */
 export function dressGilantre(world) {
   if (!world.lands?.some((l) => l.kind === 'gilantreNw')) return;
+  dressStable(world);
   const parts = cityModels();
   dressWall(world, parts);
   dressArena(world, parts);

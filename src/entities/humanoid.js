@@ -4,6 +4,7 @@ import { toonMaterial } from '../engine/materials.js';
 import { BUDGE } from '../data/budge.js';
 import { painterFor, PAINTER_SETS } from './armorSets.js';
 import { DARK } from '../data/darksycle.js';
+import { REAL, carryArmor, carryChest, realArm, realLeg, realTorso } from './hunterReal.js';
 import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
@@ -155,6 +156,12 @@ export function buildHumanoid(o = {}) {
   const mat = toonMaterial({ vertexColors: true });
   const skinShade = shade(c.skin, 0.84);
   const need = (part) => !c.parts || c.parts.includes(part);
+  // The realistic body (hunterReal.js): same joints and sockets, human proportions.
+  const real = c.style === 'real';
+  const armTop = real ? REAL.arm.top : 22;
+  const elbowY = real ? REAL.arm.elbow : ELBOW_Y;
+  const legTop = real ? REAL.leg.top : 24;
+  const kneeY = real ? REAL.leg.knee : KNEE_Y;
   let torso = new THREE.Group();
   let head = new THREE.Group();
   let makeArm = () => ({ upper: new THREE.Group(), lower: new THREE.Group(), tip: new THREE.Group() });
@@ -226,7 +233,12 @@ export function buildHumanoid(o = {}) {
     const tSnap = T.data.slice();
     painterFor(c.armor?.chest)?.paintChest(T, ty);
     relief(T, tSnap);
-    torso = meshPart(T, 13, OY, 9, mat, hd);
+    if (real) {
+      const N = new VoxelModel(26, 56, 18);
+      realTorso(N, ty, c, seed, !!c.armor?.chest);
+      if (c.armor?.chest) carryChest(T, tSnap, N);
+      torso = meshPart(N, 13, OY, 9, mat, hd);
+    } else torso = meshPart(T, 13, OY, 9, mat, hd);
   }
 
   /* ---------------------------- head --------------------------- */
@@ -430,6 +442,7 @@ export function buildHumanoid(o = {}) {
       for (const cc of [2, 3, 8, 9]) for (let k = 0; k < 2; k++) put(col(cc) * 2 + k, rowY(3) * 2 + 1, F, mix(c.skin, 0xd05a4a, 0.14));
     };
     head = meshPart(H, HC, rowY(0), HC, mat, hd, c.armor?.helm ? null : face);
+    if (real) head.scale.setScalar(REAL.headScale);
   }
 
   /* ---------------------------- arms --------------------------- */
@@ -491,6 +504,11 @@ export function buildHumanoid(o = {}) {
               if (front) R.set(x, y, z, shade(c.skin, y < 8 ? 0.8 : 0.86));
             }
       };
+      if (real) {
+        const N = realArm(side, c, seed, !!c.armor?.arms);
+        if (c.armor?.arms) carryArmor(A, aSnap, N, 'arm');
+        return splitLimb3(N, 6.5, armTop, 7, mat, elbowY, WRIST_Y, hd, c.armor?.arms ? null : knuckles);
+      }
       return splitLimb3(A, 6.5, 22, 7, mat, ELBOW_Y, WRIST_Y, hd, c.armor?.arms ? null : knuckles);
     };
   }
@@ -530,10 +548,15 @@ export function buildHumanoid(o = {}) {
         set(6, 20, 11, c.metal);
         for (let y = 18; y < 23; y++) for (let z = 3; z < 10; z++) if (z % 2 === 0 && y % 2 === 0) set(10, y, z, J(c.metal, y, z, 5, seed, 0.06));
       }
+      const lSnap = L.data.slice();
       if (c.armor?.legs || c.armor?.boots) {
-        const lSnap = L.data.slice();
         for (const id of PAINTER_SETS) painterFor(id).paintLeg(set, legFlags(c.armor, id));
         relief(L, lSnap);
+      }
+      if (real) {
+        const N = realLeg(side, c, seed, { legs: !!c.armor?.legs, boots: !!c.armor?.boots });
+        if (c.armor?.legs || c.armor?.boots) carryArmor(L, lSnap, N, 'leg');
+        return splitLimb3(N, 6.5, legTop, 6.5, mat, kneeY, ANKLE_Y, hd);
       }
       return splitLimb3(L, 6.5, 24, 6.5, mat, KNEE_Y, ANKLE_Y, hd);
     };
@@ -542,23 +565,24 @@ export function buildHumanoid(o = {}) {
   /* ---------------------------- rig ---------------------------- */
   const root = new THREE.Group();
   const hip = new THREE.Group();
-  hip.position.y = 24 * S;
+  hip.position.y = legTop * S;
   root.add(hip);
   const upper = new THREE.Group();
   hip.add(upper);
   const headG = new THREE.Group();
-  headG.position.y = 19 * S;
+  headG.position.y = (real ? REAL.headY : 19) * S;
   headG.add(head);
   upper.add(headG);
 
   const armL = new THREE.Group();
   const armR = new THREE.Group();
-  armL.position.set(-10.7 * S, 17 * S, 0);
-  armR.position.set(10.7 * S, 17 * S, 0);
+  const armX = real ? REAL.armX : 10.7;
+  armL.position.set(-armX * S, 17 * S, 0);
+  armR.position.set(armX * S, 17 * S, 0);
   const elbowL = new THREE.Group();
   const elbowR = new THREE.Group();
-  elbowL.position.y = -(22 - ELBOW_Y) * S;
-  elbowR.position.y = -(22 - ELBOW_Y) * S;
+  elbowL.position.y = -(armTop - elbowY) * S;
+  elbowR.position.y = -(armTop - elbowY) * S;
   const aL = makeArm(-1);
   const aR = makeArm(1);
   armL.add(aL.upper, elbowL);
@@ -568,8 +592,8 @@ export function buildHumanoid(o = {}) {
   // Each wrist carries the fist and its equipment sockets.
   const wristL = new THREE.Group();
   const wristR = new THREE.Group();
-  wristL.position.y = -(ELBOW_Y - WRIST_Y) * S;
-  wristR.position.y = -(ELBOW_Y - WRIST_Y) * S;
+  wristL.position.y = -(elbowY - WRIST_Y) * S;
+  wristR.position.y = -(elbowY - WRIST_Y) * S;
   wristL.add(aL.tip);
   wristR.add(aR.tip);
   elbowL.add(wristL);
@@ -600,12 +624,13 @@ export function buildHumanoid(o = {}) {
 
   const legL = new THREE.Group();
   const legR = new THREE.Group();
-  legL.position.set(-4.1 * S, 0, 0);
-  legR.position.set(4.1 * S, 0, 0);
+  const legX = real ? REAL.legX : 4.1;
+  legL.position.set(-legX * S, 0, 0);
+  legR.position.set(legX * S, 0, 0);
   const kneeL = new THREE.Group();
   const kneeR = new THREE.Group();
-  kneeL.position.y = -(24 - KNEE_Y) * S;
-  kneeR.position.y = -(24 - KNEE_Y) * S;
+  kneeL.position.y = -(legTop - kneeY) * S;
+  kneeR.position.y = -(legTop - kneeY) * S;
   const lL = makeLeg(-1);
   const lR = makeLeg(1);
   legL.add(lL.upper, kneeL);
@@ -615,15 +640,15 @@ export function buildHumanoid(o = {}) {
   // Ankles carry the feet, so a foot can roll from heel to toe.
   const ankleL = new THREE.Group();
   const ankleR = new THREE.Group();
-  ankleL.position.y = -(KNEE_Y - ANKLE_Y) * S;
-  ankleR.position.y = -(KNEE_Y - ANKLE_Y) * S;
+  ankleL.position.y = -(kneeY - ANKLE_Y) * S;
+  ankleR.position.y = -(kneeY - ANKLE_Y) * S;
   ankleL.add(lL.tip);
   ankleR.add(lR.tip);
   kneeL.add(ankleL);
   kneeR.add(ankleR);
   hip.add(legL, legR);
 
-  const handY = -(17.3 - (22 - WRIST_Y)) * S;
+  const handY = -(17.3 - (22 - WRIST_Y)) * S; // the fist is the same in both bodies
   const hand = new THREE.Group();
   hand.position.set(0, handY, 0);
   wristR.add(hand);
@@ -666,7 +691,7 @@ export function buildHumanoid(o = {}) {
   root.traverse((o) => {
     if (o.isMesh) o.frustumCulled = true;
   });
-  return { root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, mat };
+  return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, mat };
 }
 
 export function buildOffhand(kind) {

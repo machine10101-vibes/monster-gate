@@ -113,16 +113,12 @@ test('import clamps inflated xp, gold, stacks, kills, skills and position', asyn
     xp: { strength: 1e15, mining: -40, fakeSkill: 99 },
     goods: { copper_ore: 1e12, not_an_item: 8 },
     materials: { budgescale: 1e9, nope: 3 },
-    kills: { chicken: 1e9, slime: 2 },
+    kills: { chicken: 1e9, slime: 40 },
     skills: {
+      v: 2,
       classId: 'warrior',
-      learned: {
-        fortify: true,
-        shieldbash: true,
-        bulwark: true,
-        brace: true,
-        ironcitadel: true,
-      },
+      learned: { fortify: 1, ironskin: 9, brace: 1, titansguard: 1, fireball: 1 },
+      trained: { shieldbash: true, whirlwind: true, frostbolt: true },
       attrs: { vitality: 3 },
     },
     hunter: { x: 1e9, z: -1e9, realm: 'void', hp: 9999 },
@@ -137,10 +133,13 @@ test('import clamps inflated xp, gold, stacks, kills, skills and position', asyn
   assert.equal(row.state.goods.not_an_item, undefined);
   assert.equal(row.state.materials.nope, undefined);
   assert.equal(row.state.kills.chicken, MAX_KILLS);
-  assert.equal(row.state.skills.learned.fortify, true);
-  assert.equal(row.state.skills.learned.shieldbash, true);
-  assert.equal(row.state.skills.learned.ironcitadel, undefined);
-  assert.equal(row.state.skills.attrs.vitality, undefined);
+  assert.equal(row.state.skills.learned.fortify, 1);
+  assert.equal(row.state.skills.learned.ironskin, 2, 'ranks clamp to the talent maximum');
+  assert.equal(row.state.skills.learned.brace, 1);
+  assert.equal(row.state.skills.learned.titansguard, undefined, 'capstone needs twelve points in its path');
+  assert.equal(row.state.skills.learned.fireball, undefined, 'another class');
+  assert.deepEqual(row.state.skills.trained, { shieldbash: true, whirlwind: true });
+  assert.equal(row.state.skills.attrs.vitality, 3, 'seven points earned: four in talents, three in Vitality');
   assert.equal(row.state.hunter.x, WORLD_BOUNDS.maxX);
   assert.equal(row.state.hunter.z, WORLD_BOUNDS.minZ);
   assert.equal(row.state.hunter.realm, 'over');

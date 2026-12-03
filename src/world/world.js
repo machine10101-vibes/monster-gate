@@ -1791,6 +1791,7 @@ export class World {
     this.haloMat.uniforms.uTime.value = t;
     if (this.lavaHaloMat) this.lavaHaloMat.uniforms.uTime.value = t;
     this.waygate?.tick(t);
+    this.rangerStable?.tick(t);
     for (const g of this.runeGates || []) g.tick(t);
     const gate = this.teleportFx;
     if (gate) {

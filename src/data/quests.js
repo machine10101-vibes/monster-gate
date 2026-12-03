@@ -1,4 +1,5 @@
 /** Starter story for Oakhollow. Steps run in order. The journal keeps the pages. */
+import { CLASS_QUESTS } from './classQuests.js';
 
 export const QUESTS = [
   {
@@ -1067,6 +1068,9 @@ QUESTS.push(
     ],
   },
 );
+
+/** Class quest lines (one chain per class, tagged with `classId`). */
+QUESTS.push(...CLASS_QUESTS);
 
 export const QUEST_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 

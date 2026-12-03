@@ -130,12 +130,15 @@ export class Player {
   }
 
   setArmor(look) {
-    const key = JSON.stringify(look || {});
+    // Hunters wear the realistic body (hunterReal.js), dressed for their class.
+    const style = 'real';
+    const kit = this.game.progress?.classId || 'warrior';
+    const key = JSON.stringify(look || {}) + kit;
     this.armorWorn = look || {};
     if (this.armorKey === key) return;
     this.armorKey = key;
     const old = this.model;
-    const next = buildHumanoid({ ...(this.lookOpts || {}), armor: look || {}, hd: true });
+    const next = buildHumanoid({ ...(this.lookOpts || {}), armor: look || {}, hd: true, style, kit });
     next.root.position.copy(old.root.position);
     this.pivot.remove(old.root);
     old.root.traverse((o) => {
@@ -264,6 +267,12 @@ export class Player {
       g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 1.9, this.pos.z), 'Blocked', 'gold');
       this.noteAttacker(fromX, fromZ);
       if (g.progress.hasSkill('retaliation')) g.retaliate?.(fromX, fromZ, 6, 'melee');
+      if (this.titanT > 0) {
+        const before = this.hp;
+        this.heal(Math.max(2, Math.round(this.maxHp * 0.04)));
+        const got = Math.round(this.hp - before);
+        if (got > 0) g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 2.3, this.pos.z), '+' + got, 'gold');
+      }
       if (g.progress.hasSkill('sanctuary')) {
         const before = this.hp;
         this.heal(Math.max(1, Math.round(3 * (skillMods(g).spell || 1))));
@@ -284,7 +293,9 @@ export class Player {
       dmg = 1;
     } else {
       const faith = this.faithT > 0 ? this.faithDr || 0 : 0;
-      const dr = Math.min(0.72, this.reduction + (mods.dr || 0) + (this.shielding ? mods.blockDr || 0 : 0) + (this.bulwarkT > 0 ? 0.45 : 0) + faith);
+      // Titan's Guard and Guardian of Light lift the usual ceiling on damage reduction.
+      const cap = this.titanT > 0 || this.guardianT > 0 ? 0.82 : 0.72;
+      const dr = Math.min(cap, this.reduction + (mods.dr || 0) + (this.shielding ? mods.blockDr || 0 : 0) + (this.bulwarkT > 0 ? 0.45 : 0) + faith);
       dmg = Math.max(1, Math.round(dmg * (1 - dr)));
       // Defense cuts what is left, and every hit taken trains it.
       dmg = defendedDamage(dmg, g.progress?.level?.('defense') || 1);
@@ -294,6 +305,7 @@ export class Player {
     this.noteAttacker(fromX, fromZ);
     // Capstones and auras that answer a blow.
     if (this.retribT > 0) g.retaliate?.(fromX, fromZ, this.retribPower || 8, 'spell');
+    if (this.guardianT > 0 && !(this.retribT > 0)) g.retaliate?.(fromX, fromZ, this.guardianPower || 10, 'spell');
     if (g.progress?.hasSkill?.('icebarrier')) g.retaliate?.(fromX, fromZ, 0, 'chill');
     this.hurtT = 0.4;
     const auto = !!g.debug?.autoAttack;
@@ -1941,10 +1953,9 @@ export class Player {
     m.head.rotation.y = sp.step('headY', -torsoWorld * 0.55 + headYaw - m.hip.rotation.y * 0, dt, 12, 0.75);
     m.upper.position.y = Math.sin(t * 1.9) * 0.006 * idle;
 
-    const T = 12 * S;
-    const depth = (th, k) => T * Math.cos(th) + T * Math.cos(th + k);
+    const depth = (th, k) => m.thigh * Math.cos(th) + m.shin * Math.cos(th + k);
     if (this.state === 'roll' || this.state === 'dead') {
-      m.hip.position.y = 24 * S - crouch + bobExtra;
+      m.hip.position.y = m.hipY - crouch + bobExtra;
     } else {
       const d = Math.max(depth(m.legL.rotation.x, m.kneeL.rotation.x), depth(m.legR.rotation.x, m.kneeR.rotation.x));
       m.hip.position.y = d + bobExtra;

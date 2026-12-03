@@ -9,7 +9,8 @@ export class Spring {
   }
 
   step(target, dt, omega = 22, zeta = 0.8) {
-    const n = Math.max(1, Math.ceil(dt * omega * 0.5));
+    // Steps short enough to stay stable on a slow frame: a long step makes the spring run away.
+    const n = Math.max(1, Math.ceil(dt * omega * 2));
     const h = dt / n;
     for (let i = 0; i < n; i++) {
       const a = omega * omega * (target - this.x) - 2 * zeta * omega * this.v;

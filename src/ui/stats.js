@@ -175,7 +175,7 @@ export function mountStats(body, game, initial = null) {
     const cls = pr.classId ? CLASSES[pr.classId].name : 'Unsworn';
     const items = [
       ['Class', cls],
-      ['Hunter rank', ['F', 'E', 'D', 'C', 'B', 'A', 'S'][game.rank] || 'F'],
+      ['Hunter rank (PvP)', `${game.rankLetter || 'F'} · ${game.pvpRating ?? 1000}`],
       ['Health', `${Math.ceil(p.hp)} / ${p.maxHp}`],
       ['Spirit', `${Math.floor(p.mana)} / ${p.maxMana}`],
       ['Stamina', `${Math.floor(p.stamina)} / ${p.maxStamina}`],
@@ -203,7 +203,7 @@ export function mountStats(body, game, initial = null) {
     sec.className = 'st-talents';
     sec.innerHTML = '<h3>Talents</h3>';
     if (!lines.length) {
-      sec.innerHTML += '<p class="st-none">Spend skill points in the Skill Tree (K) to raise attributes and weapon mastery.</p>';
+      sec.innerHTML += '<p class="st-none">Spend talent points in the Talent Tree (K) to raise attributes and weapon mastery.</p>';
     } else {
       const ul = document.createElement('ul');
       for (const [n, rank, text] of lines) {

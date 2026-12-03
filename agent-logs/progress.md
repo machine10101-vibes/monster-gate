@@ -935,6 +935,68 @@
   - Emulated iPad with Brave UA, where fullscreen is refused: the help toast shows.
 - The cause is not yet confirmed on the real device.
 
+## 2026-12-03 — Class trainers, Talent Tree, ranger pets, class quest lines
+- Skills:
+  - Each class has 14 trainer skills, taught for gold with a level gate. New ones: Charge, Rallying Cry, Multi-Shot, Disengage, Blink, Arcane Missiles, Hammer of Justice, Blessing of Might.
+  - The skill tree is now the Talent Tree: 3 paths × 4 tiers of ranked passive talents. Tiers open at 0/3/5/7 points spent in the path.
+  - Each path ends in one capstone skill at 12 points: 12 new capstones with cast effects.
+- Saving (user-approved):
+  - skills v2 adds `trained` and ranked `learned`. Top-level `pets` holds the owned pets and the active one.
+  - Old saves reset their skills and keep their class.
+  - The server clamps talents by tier and points, and trainer skills by class.
+- Trainers:
+  - Gilantre: Brannoc (warrior), Sela (ranger + stable), Ilvaine (mage), Ser Aldous (paladin).
+  - Falenstine: Hagra, Corin, Maelis Vey, Dame Oriel (plain ftr_* ids).
+  - New trainer panel. Sela's has a Stable tab with 3D pet portraits.
+- Pets:
+  - Wolf, boar and cheetah, with detailed voxel models and a stable south of the Gilantre plaza where the pets idle in their stalls.
+  - Call Pet summons the active pet using its model and stats.
+- Quests: 4 class quest lines (7 quests each) across the map. They are gated to the hunter's own class.
+- Verified:
+  - build ok
+  - npm test: 928 pass, 4 fail (the same 4 also fail on main)
+  - test:persistence: 41/41
+  - smoke ok
+  - Playwright, Gilantre:
+    - Trainer panel lists 14 skills; Learn spends gold.
+    - Taming the boar works.
+    - Talent Tree renders.
+    - All 20 new skills cast with no page errors (Tempest correctly refuses with no target).
+    - Stable placement checked in screenshots.
+- Not verified: real gameplay feel and balance of the new skills; World 1 multiplayer with the new skills; mobile layout of the trainer panel (CSS has a 720px breakpoint).
+- Performance note: the stable is about 164k triangles (it is placed in the city).
+- Commit and deploy: committed on ccr-81a4e261-p4hmfr. Not published (waiting for the user).
+
+## 2026-12-03 — Hunter rank is PvP rating only
+- Task: "The only thing Hunter rank should be involved with is a player's PVP rating".
+- Change: new `src/data/pvpRank.js` (letters F–S from Elo floors 0/1100/1200/1300/1450/1600/1800). `game.rank`/`rankLetter` now derive from the PvP rating (live from World 1, else cached `progress.data.pvp`). Rank no longer adds max HP, max Spirit, skill damage (`abilityMul`), bounty tier or Gate hunt rewards; the Gate hunt ladder uses its own `huntStep` (saved in the old `hunter.rank` field, so no save-format change). Bounty board tier now follows hunter level. HUD pill refreshes on welcome and on PvP match end. Stats/gear panels label it as PvP rank.
+- Server check: rating is server-owned (`characters.state.pvp`, written by pvp.js on match end; import resets it to 1000). No server change.
+- Verification: `npx vite build` ok; `npm test` 930 pass / 4 fail (same 4 pre-existing main failures: 141, 254, 497, 680); new `tests/pvp-rank.test.js` 2/2; `npm run test:persistence` 41/41; `node server/scripts/smoke.mjs` ok; Playwright: pill F→B at rating 1460, cached rating kept offline, maxHp 20, no page errors.
+- Not published (awaiting "publish").
+
+## 2026-12-03 — Volcanum model rebuilt to the new reference image
+- Task: "Using this image I want you to improve on volcanums 3d render" (reference: black lava-veined dragon, purple wings, tan horns, spiked mace tail).
+- Change: `src/entities/volcanum.js` rewritten on the same rig (same joints, `parts` contract, 5 tail segments) at 2x voxel density. Raised scale plates with a recessed lava-crack network, molten banded chest/belly/throat, tan swept horn crown, ember-tipped rock spines (purple crystals removed), hooked brown claws, lava-seamed wing bones over mottled violet sails, tail ends in a spiked mace (was a crystal fan). `VoxelModel.build` gained an opt-in `cullGlow` flag (default off, other models unchanged) so solid faces hidden behind opaque glow voxels are not meshed.
+- Iterations: (1) lava cracks covered most of the hide -> larger scales, thinner cracks, heat-gated glow; (2) curved horns/claws did not taper: `tube()` never advanced its length accumulator across segments -> fixed; (3) spine tips broke into loose voxels -> minimum tube radius raised; tail joints stepped -> each segment now tapers to the next.
+- Cost: 59k -> 194k triangles; first spawn builds in ~0.5 s (headless software GL). One instance in the world.
+- Verification: `npx vite build` ok; `npm test` 930 pass / 4 fail (same 4 pre-existing main failures: 141, 254, 497, 680), incl. mg-volcanum-rig and mg-volcanum; standalone renders from 5 angles compared with the reference; in-game spawn: idle -> chase, no page errors. Persistence and server untouched, so those suites were not re-run for this change.
+- Not published (awaiting "publish").
+
+## 2026-12-03 — Yeti King model rebuilt to the frost-giant reference
+- Task: "do the same thing for the king snow yeti. Add an ice crown and you should have his battle axe".
+- Change: new `src/entities/yetiKing.js` (own sculpt on the Snow Yeti skeleton and `parts`, 1.35 voxels per rig unit) and `src/entities/sculptKit.js` (blob/tube/curve/spike/splitLimb helpers at K voxels per unit). Layered fur tufts with icicle tips, readable face (brow, burning eyes, flat nose, tusks, hinged jaw with beard), crossed studded straps with a frost buckle, fur belt and chevron-stitched hide loincloth, ice claws, shoulder/spine/elbow shards, new nine-shard ice crown with gems, and the existing `yetikingaxe` model in his right fist. `buildYetiKing()` in yeti.js now returns it; the plain Snow Yeti is unchanged. Limbs are now meshed at the body's scale (the old King's forearms/shins were meshed at 0.03 against a 0.04 rig).
+- Cost: 213k -> 231k triangles; first spawn ~0.35 s (headless software GL).
+- Verification: `npx vite build` ok; `npm test` 930 pass / 4 fail (same 4 pre-existing main failures: 141, 254, 497, 680); ice-den test updated (see failures.md); standalone renders from 5 angles compared with the reference; in-game spawn: idle -> roar, no page errors. Persistence and server untouched, so those suites were not re-run.
+- Not done: Volcanum still carries its own copy of the sculpt helpers (not yet moved onto sculptKit.js).
+- Not published (awaiting "publish").
+
+## 2026-12-03 — Grandiose model rebuilt from reference art
+- Task: re-sculpt Grandiose to match the user's reference (midnight-blue sea serpent, glowing lightning veins, swept spine frills, glowing eye and teeth).
+- Change: `src/entities/grandioseModel.js` re-sculpted at 2 voxels per design unit on the same rig, part ids and pivots (neck, head, jaw, s0–s9, w1–w4 L/R, fluke, four flippers), so `grandioseAI.js` is untouched. New model-only palette (shared `GRAND` palette for gear/attacks unchanged). `beastKit.js` `extract`/`makeKind` accept optional build opts (used for `cullGlow`).
+- Triangles 32k → 140k; first-spawn build about 0.5 s.
+- Verification: `npx vite build` ok; `npm test` 930 pass / 4 fail (the 4 known failures 141, 254, 497, 680 that also fail on main); standalone renders from 5 angles compared with the reference; in-game spawn of `grandiose` with no page errors, state idle → swim.
+- Not run: `test:persistence` and server smoke (no persistence/server code touched). Attack animations not watched frame by frame in game.
+- Commit: see git log. Deployment: not published (awaiting "publish").
 ## 2026-12-03 — Resume the Tide Ledger and Windward fishing charter
 - Resume base: 5b57205 (the interrupted branch's fishing scaffolding was already on main).
 - Finish the eleven-chapter quest integration, first net and advanced tool entitlements, fresh catch progress, catch animations, and matching fishing stations. Bait fish are reachable in the lower Silverrun; sturgeon remain at the Glimmerfrost ice holes.
@@ -948,6 +1010,30 @@
 - Version both media URLs against the clip digest to prevent the previous video or poster from resurfacing on reload. No loading logic, authentication, World 1, or save changes.
 - Local production build and full game suite passed. Chromium startup markup checks at 412×915 and 1440×900 confirmed decoding, progress before video completion, the final decoded frame held, and dismissal when loading finishes. No physical-device test.
 - Deployment: pending the required exact-PR merge approval.
+
+## 2026-12-03 — Realistic Hunter body, trial on the warrior
+- Task: new Hunter visual style from the user's reference (human proportions, layered leather), tried on the warrior class first.
+- Change: `src/entities/hunterReal.js` (new) sculpts the torso, arms and legs with longer limbs, a narrower tapered torso and a smaller head; `buildHumanoid({ style: 'real' })` uses it on the same joints and sockets and returns `hipY`, `thigh`, `shin`. Existing armour is painted on the old layout and carried onto the new body (stretched along limbs, squeezed on the chest) as a stopgap. `Player.setArmor` picks the style when the class is warrior; leg depth and hip height in `player.js` now read from the model.
+- Also fixed: `Spring.step` (src/engine/motion.js) used steps long enough to diverge on slow frames (knee angle ran to -6e11 at ~5 fps in the headless check, with the old body too); steps are now 4x shorter.
+- Verification: `npx vite build` ok; `npm test` 937 pass / 0 fail; standalone renders (front, back, pose, with recruit and Volcanum armour); in-game as a warrior: idle, run, attack, no page errors, ankle 0.12 above ground as designed.
+- Not done / known gaps: other players, the HUD portrait, camp line-up and character select still draw the block figure; armour and weapons are not redesigned for the new body; two-handed grips and skill poses not reviewed one by one. Persistence and server smoke not run (untouched).
+- Commit: see git log. Deployment: not published.
+
+## 2026-12-03 — Realistic Hunter body for all four classes
+- Task: extend the realistic body from the warrior to the paladin, ranger and mage.
+- Change: `hunterReal.js` takes a `kit` (class id) and dresses the shared body per class: paladin (tabard with gold cross, mail collar and sleeves, steel pauldrons, vambraces, greaves and knee cops), ranger (green cowl, single quiver strap, laced bracers, one shoulder pad, thigh knife), mage (longer split robe with gold trim, sash, glowing pendant, bell sleeves, cloth mantle, soft boots). `Player.setArmor` now always uses the realistic body with the class kit (no class: warrior kit).
+- Verification: `npx vite build` ok; `npm test` 937 pass / 0 fail; standalone front/back renders of each kit; in-game as a mage: stands at the designed hip height, no page errors.
+- Not done: other players, HUD portrait, camp line-up and character select still use the block figure; armour and weapons not redesigned; paladin/ranger not walked in-game individually (same code path).
+- Commit: see git log. Deployment: not published.
+
+## 2026-12-03 — Character select / creation screen overhaul
+- Task: big improvement to the character select and creation screen (environment detail, attractive UI).
+- Environment (`src/world/camp.js`): camp now at dusk (hour 19.55, stars); lineup and creation preview use the realistic hunter body with each class kit; new `buildScenery`: flagstone fire ring and paved way widening to a court at the gate, four animated braziers (lights), four war banners that sway, six glowing rune stones, camp gear (anvil, chest, cauldron, hay, well, rack, scarecrow, fence, sign), glowing mushrooms and crystals, giant trees, ground mist and rising embers, key/rim lights. Phone counts reduced.
+- UI (`src/ui/charselect.css`, new, loaded after skin.css; `index.html` adds `#cs-sub`; `charselect.js` sets row class colour and the level/class/rank line): glass panels with gold corner accents, class-coloured roster cards with selected glow, round emblems, gold Create button, glowing red "Choose world" call to action, larger title with ornament, selected-hunter banner, pill chips, round swatches, restyled creation panes for wide and phone layouts.
+- Test updated: `tests/visual-world.test.js` camp hour assertion 16.7 -> 19.55 (intentional design change).
+- Verification: `npx vite build` ok; `npm test` 937 pass / 0 fail; `node server/scripts/smoke.mjs` ok; browser screenshots at 1366x768 and 844x390 of select, create (class) and look tabs reviewed. Persistence not affected, not run.
+- Not checked: world-picker and delete-confirm dialogs were restyled by the shared rules but not screenshotted; portrait phone layout not screenshotted.
+- Commit: see git log. Deployment: not published (awaiting "publish").
 
 ## 2026-12-03 — Replace the login artwork
 - Use the supplied dragon and wordmark JPEG, unchanged, only on the title/login card. The existing loading clip and poster, social metadata, world flyover, and sign-in controls are unchanged.

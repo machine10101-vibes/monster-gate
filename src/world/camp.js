@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, S } from '../entities/humanoid.js';
+import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon } from '../entities/humanoid.js';
 import { DUAL_KINDS, gripRoll } from '../entities/weaponModels.js';
 import { buildTent } from './models.js';
 import { buildCampfire } from './gatherModels.js';
@@ -97,6 +97,49 @@ void main(){
   gl_FragColor = vec4(vCol, vA);
 }`;
 
+const mistVert = `
+attribute float phase;
+uniform float uTime;
+uniform float uScale;
+varying float vA;
+void main(){
+  vec3 p = position;
+  p.x += sin(uTime * 0.07 + phase * 20.0) * 2.4;
+  p.z += cos(uTime * 0.05 + phase * 14.0) * 1.6;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vA = 0.05 + 0.04 * sin(uTime * 0.3 + phase * 9.0);
+  gl_PointSize = (5.0 + phase * 4.0) * uScale / -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+const mistFrag = `
+varying float vA;
+void main(){
+  float d = length(gl_PointCoord - 0.5) * 2.0;
+  float a = smoothstep(1.0, 0.0, d) * vA;
+  gl_FragColor = vec4(0.62, 0.7, 0.9, a);
+}`;
+const emberVert = `
+attribute float phase;
+uniform float uTime;
+uniform float uScale;
+varying float vA;
+void main(){
+  float life = fract(uTime * (0.16 + phase * 0.12) + phase * 7.0);
+  vec3 p = position;
+  p.y += life * (3.0 + phase * 3.5);
+  p.x += sin(uTime * 1.3 + phase * 30.0) * 0.5 * life + life * 0.8;
+  p.z += cos(uTime * 1.1 + phase * 22.0) * 0.5 * life;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vA = (1.0 - life) * smoothstep(0.0, 0.08, life);
+  gl_PointSize = 0.09 * uScale / -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+const emberFrag = `
+varying float vA;
+void main(){
+  gl_FragColor = vec4(vec3(1.0, 0.62, 0.2) * vA, vA);
+}`;
+
 function points(count, fill, vert, frag, opts = {}) {
   const pos = new Float32Array(count * 3);
   const phase = new Float32Array(count);
@@ -132,7 +175,7 @@ function turn(from, to) {
 
 /** One hunter standing in the camp. Holds the model, the weapon on the back or in hand, and an idle pose. */
 class CampFigure {
-  constructor(id, look, armor, held, hd = true) {
+  constructor(id, look, armor, held, hd = true, kit = null) {
     this.id = id;
     this.hd = hd;
     this.obj = new THREE.Group();
@@ -153,10 +196,10 @@ class CampFigure {
     this.scale = 1;
     this.tscale = 1;
     this.held = held;
-    this.rebuild(look, armor, held);
+    this.rebuild(look, armor, held, kit);
   }
 
-  rebuild(look, armor, held) {
+  rebuild(look, armor, held, kit = null) {
     if (this.model) {
       this.pivot.remove(this.model.root);
       this.model.root.traverse((o) => {
@@ -164,7 +207,7 @@ class CampFigure {
       });
     }
     this.held = held || 'blade';
-    this.model = buildHumanoid({ ...lookOptions(look), armor: armor || {}, hd: this.hd });
+    this.model = buildHumanoid({ ...lookOptions(look), armor: armor || {}, hd: this.hd, style: 'real', kit: kit || 'warrior' });
     this.model.root.position.y = -0.55;
     this.model.root.traverse((o) => {
       if (o.isMesh) {
@@ -204,7 +247,7 @@ class CampFigure {
     this.obj.scale.setScalar(this.scale);
     const m = this.model;
     const s = Math.sin(t * 1.7 + this.phase);
-    m.hip.position.y = 24 * S + s * 0.012;
+    m.hip.position.y = m.hipY + s * 0.012;
     const armR = this.drawn ? -0.85 + s * 0.04 : s * 0.05;
     const armL = this.drawn ? 0.18 + s * 0.04 : -s * 0.05;
     m.armR.rotation.x += (armR - m.armR.rotation.x) * ease(10, dt);
@@ -356,14 +399,14 @@ export class CampStage {
     this.keyLight = new THREE.PointLight(0xfff0dc, 2.2, 26, 1.2);
     this.keyLight.position.set(2.5, 4.2, 10.5);
     this.group.add(this.keyLight);
-    this.fireLight = new THREE.PointLight(0xff8a30, 5.5, 20, 1.5);
+    this.fireLight = new THREE.PointLight(0xff8a30, 5.5, 26, 1.3);
     this.fireLight.position.set(0, 1.3, 0);
     this.group.add(this.fireLight);
 
     this.mesh(buildTent(3, 0x2f9a8e), -13.5, -8.5, 0.5, 1.2);
     this.mesh(buildTent(4, 0x3c6fb5), 14.5, -10, -0.55, 1.2);
 
-    const torches = [[-6.8, 4.2], [6.8, 4.2]];
+    const torches = [[-9.6, -2.6], [9.6, -2.6]];
     for (const [x, z] of torches) {
       this.mesh(M.torch, x, z, 0, 1.2);
       this.lightSpots.push({ x: this.origin.x + x, y: 1.9, z: this.origin.z + z, color: 0xffa040 });
@@ -411,6 +454,7 @@ export class CampStage {
     this.group.add(ring);
 
     this.buildBackdrop(rand, phone);
+    this.buildScenery(rand, phone);
   }
 
   /** The gate, distant peaks, lanterns, and the drifting life around the fire. */
@@ -502,6 +546,176 @@ export class CampStage {
     this.group.add(this.petals);
   }
 
+  /**
+   * The dressing that makes the clearing a place: a paved way to the gate between braziers and
+   * banners, rune stones glowing at the tree line, the camp's gear, and mist and embers in the air.
+   */
+  buildScenery(rand, phone) {
+    const M = this.game.world.models;
+    const g = this.group;
+    const add = (geo, mat, x, y, z, ry = 0, parent = g) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.rotation.y = ry;
+      m.castShadow = this.shadows;
+      m.receiveShadow = this.shadows;
+      parent.add(m);
+      return m;
+    };
+    const unit = new THREE.BoxGeometry(1, 1, 1);
+    const mtx = new THREE.Matrix4();
+    const quat = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const col = new THREE.Color();
+
+    // Light for faces: a warm key from the fire side and a cool rim from the moon behind.
+    const key = new THREE.PointLight(0xffd2a0, 3.4, 30, 1.1);
+    key.position.set(0.5, 3.4, 4.5);
+    g.add(key);
+    const rim = new THREE.PointLight(0x7fa8ff, 2.6, 60, 0.9);
+    rim.position.set(-12, 11, -17);
+    g.add(rim);
+
+    // Flagstones: a ring round the fire and a way that widens to a court before the gate.
+    const stones = [];
+    for (let i = 0; i < 30; i++) {
+      const a = (i / 30) * Math.PI * 2 + rand() * 0.1;
+      const r = 2.7 + rand() * 1.5;
+      stones.push([Math.cos(a) * r, Math.sin(a) * r, 0.4 + rand() * 0.35, 0.36 + rand() * 0.3, a]);
+    }
+    const pave = phone ? 60 : 130;
+    for (let i = 0; i < pave; i++) {
+      const z = -7.5 - rand() * 14;
+      const k = Math.max(0, (-z - 14) / 7.5);
+      const half = 1.9 + k * k * 5.5;
+      stones.push([(rand() * 2 - 1) * half, z, 0.7 + rand() * 0.9, 0.6 + rand() * 0.7, rand() * 0.5 - 0.25]);
+    }
+    const flag = new THREE.InstancedMesh(unit, toonMaterial({}), stones.length);
+    stones.forEach(([x, z, w, d, r], i) => {
+      mtx.compose(new THREE.Vector3(x, 0.03 + rand() * 0.02, z), quat.setFromAxisAngle(up, r), new THREE.Vector3(w, 0.06, d));
+      flag.setMatrixAt(i, mtx);
+      flag.setColorAt(i, col.setHex([0x6f6a66, 0x5c5a5e, 0x7a736a, 0x4f4d52][Math.floor(rand() * 4)]));
+    });
+    flag.receiveShadow = this.shadows;
+    g.add(flag);
+
+    // Braziers along the way.
+    const stone = toonMaterial({ color: 0x5b5c64 });
+    const stoneDk = toonMaterial({ color: 0x3f4048 });
+    const iron = toonMaterial({ color: 0x25242a });
+    const flameMats = [new THREE.MeshBasicMaterial({ color: 0xff7a1c }), new THREE.MeshBasicMaterial({ color: 0xffc23a }), new THREE.MeshBasicMaterial({ color: 0xfff2b0 })];
+    this.braziers = [];
+    for (const [x, z] of [[-3.3, -10], [3.3, -10], [-5.4, -16.5], [5.4, -16.5]]) {
+      const b = new THREE.Group();
+      b.position.set(x, 0, z);
+      g.add(b);
+      add(new THREE.BoxGeometry(0.9, 0.25, 0.9), stoneDk, 0, 0.125, 0, 0, b);
+      add(new THREE.BoxGeometry(0.6, 1.0, 0.6), stone, 0, 0.75, 0, 0, b);
+      add(new THREE.BoxGeometry(0.8, 0.14, 0.8), stoneDk, 0, 1.3, 0, 0, b);
+      add(new THREE.BoxGeometry(1.1, 0.26, 1.1), iron, 0, 1.5, 0, 0, b);
+      const flame = new THREE.Group();
+      flame.position.y = 1.63;
+      for (const [w, h, y, mi] of [[0.72, 0.36, 0.18, 0], [0.48, 0.42, 0.5, 1], [0.24, 0.34, 0.84, 2]]) {
+        const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), flameMats[mi]);
+        f.position.y = y;
+        f.rotation.y = rand() * 1.5;
+        flame.add(f);
+      }
+      b.add(flame);
+      this.braziers.push({ flame, phase: rand() * 6 });
+      this.lightSpots.push({ x: this.origin.x + x, y: 2.3, z: this.origin.z + z, color: 0xff9440 });
+    }
+
+    // War banners on tall poles, stirring in the wind.
+    const wood = toonMaterial({ color: 0x3e2b1e });
+    const gold = toonMaterial({ color: 0xd6a83a });
+    this.banners = [];
+    for (const [x, z, hue] of [[-7.6, -13.5, 0x8e1f2a], [7.6, -13.5, 0x8e1f2a], [-10.5, -20, 0x1f3f8e], [10.5, -20, 0x1f3f8e]]) {
+      add(new THREE.BoxGeometry(0.2, 7, 0.2), wood, x, 3.5, z);
+      add(new THREE.BoxGeometry(1.7, 0.16, 0.16), wood, x, 6.6, z + 0.1);
+      add(new THREE.BoxGeometry(0.32, 0.32, 0.32), gold, x, 7.1, z);
+      const cloth = new THREE.Group();
+      cloth.position.set(x, 6.5, z + 0.2);
+      const mat = toonMaterial({ color: hue });
+      add(new THREE.BoxGeometry(1.4, 3.2, 0.06), mat, 0, -1.6, 0, 0, cloth);
+      add(new THREE.BoxGeometry(1.4, 0.16, 0.08), gold, 0, -0.3, 0, 0, cloth);
+      add(new THREE.BoxGeometry(1.4, 0.16, 0.08), gold, 0, -2.9, 0, 0, cloth);
+      const mark = add(new THREE.BoxGeometry(0.62, 0.62, 0.08), gold, 0, -1.55, 0.01, 0, cloth);
+      mark.rotation.z = Math.PI / 4;
+      add(new THREE.BoxGeometry(0.3, 0.3, 0.1), mat, 0, -1.55, 0.02, 0, cloth).rotation.z = Math.PI / 4;
+      for (const dx of [-0.47, 0, 0.47]) add(new THREE.BoxGeometry(0.46, 0.5, 0.06), mat, dx, -3.4 - Math.abs(dx) * 0.4, 0, 0, cloth);
+      g.add(cloth);
+      this.banners.push({ cloth, phase: rand() * 6 });
+    }
+
+    // Rune stones at the tree line, their carvings alight.
+    this.runeMat = new THREE.MeshBasicMaterial({ color: 0x6fe8ff });
+    const menhir = toonMaterial({ color: 0x4a4d58 });
+    for (const [x, z, h, lean] of [[-14.5, -5, 4.2, 0.08], [-12.5, -13.5, 5.2, -0.06], [12.8, -14, 4.8, 0.07], [15, -4.5, 3.8, -0.09], [-19, -17, 6, 0.04], [19, -18, 5.6, -0.05]]) {
+      const s = new THREE.Group();
+      s.position.set(x, 0, z);
+      s.rotation.set(lean * 0.6, Math.atan2(-x, 4 - z), lean);
+      g.add(s);
+      add(new THREE.BoxGeometry(1.5, h * 0.55, 1.0), menhir, 0, h * 0.275, 0, 0, s);
+      add(new THREE.BoxGeometry(1.2, h * 0.35, 0.86), menhir, 0.04, h * 0.72, 0, 0, s);
+      add(new THREE.BoxGeometry(0.8, h * 0.14, 0.7), menhir, -0.05, h * 0.95, 0, 0, s);
+      for (let k = 0; k < 4; k++) {
+        const y = h * (0.22 + k * 0.17);
+        const w = 0.2 + rand() * 0.5;
+        const r = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, 0.04), this.runeMat);
+        r.position.set((rand() - 0.5) * 0.4, y, k < 2 ? 0.51 : 0.44);
+        s.add(r);
+        const v = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.04), this.runeMat);
+        v.position.set(r.position.x + (rand() < 0.5 ? -1 : 1) * w * 0.4, y + 0.14, r.position.z);
+        s.add(v);
+      }
+    }
+
+    // The camp's gear, and the wood's own lights: glowing caps and crystal.
+    const place = (m, x, z, r = 0, sc = 1.2) => m && this.mesh(m, x, z, r, sc);
+    place(M.anvil, -8.4, -0.8, 0.6);
+    place(M.chest, 8.5, -0.2, -0.7);
+    place(M.cauldron, -5.4, 1.6, 0.3, 1.1);
+    place(M.hay, -12.2, 1.2, 0.4);
+    place(M.hay, -13.3, 2.3, 1.3, 1);
+    place(M.well, 15.2, 2.2, 0.4);
+    place(M.orcRack, 10.2, -5.2, -0.5, 1.1);
+    place(M.scarecrow, -10.8, -5.2, 0.5);
+    place(M.stumps?.[0], -2.9, 3.6, 0.4);
+    place(M.stumps?.[1], 3.2, 3.9, 1.2);
+    place(M.sign, 6.4, -7.6, -0.3);
+    for (let i = 0; i < 7; i++) place(M.fence?.[i % 3], -16.5 + i * 0.1, 4 + i * 1.9, Math.PI / 2 + 0.05, 1.15);
+    for (let i = 0; i < (phone ? 2 : 4); i++) place(M.boulders?.[i % 2], (i % 2 ? 1 : -1) * (17 + rand() * 5), -8 - rand() * 12, rand() * 6, 1.2 + rand() * 0.8);
+    const glowCount = phone ? 8 : 22;
+    for (let i = 0; i < glowCount; i++) {
+      const a = Math.PI * (1.05 + rand() * 0.9);
+      const r = 9.5 + rand() * 11;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      if (Math.abs(x) < 6 && z < -7) continue;
+      const crystal = rand() < 0.25;
+      place(crystal ? M.crystals?.[Math.floor(rand() * 3)] : M.mushGlow?.[Math.floor(rand() * 2)], x, z, rand() * 6, crystal ? 0.9 + rand() * 0.6 : 1.3 + rand() * 0.9);
+    }
+    for (let i = 0; i < (phone ? 2 : 6); i++) {
+      const a = Math.PI * (1.12 + (i / 5) * 0.76);
+      place(M.giants?.[i % 2], Math.cos(a) * (33 + rand() * 4), Math.sin(a) * (30 + rand() * 4) - 3, rand() * 6, 1.1 + rand() * 0.4);
+    }
+
+    // Mist lying in the trees, and embers climbing from the fire.
+    this.mist = points(phone ? 24 : 60, (i, pos, phase) => {
+      const a = Math.PI * (0.95 + rand() * 1.1);
+      const r = 11 + rand() * 16;
+      pos.set([Math.cos(a) * r, 0.5 + rand() * 1.4, Math.sin(a) * r], i * 3);
+      phase[i] = rand();
+    }, mistVert, mistFrag);
+    g.add(this.mist);
+    this.embers = points(phone ? 20 : 48, (i, pos, phase) => {
+      pos.set([(rand() - 0.5) * 0.7, 1.0, (rand() - 0.5) * 0.7], i * 3);
+      phase[i] = rand();
+    }, emberVert, emberFrag, { additive: true });
+    g.add(this.embers);
+  }
+
   show() {
     this.build();
     this.group.visible = true;
@@ -543,12 +757,12 @@ export class CampStage {
       let f = this.figures.get(e.char.id);
       if (!f) {
         // Phones keep the lineup light; the hunter being made is always shown in full detail.
-        f = new CampFigure(e.char.id, e.char.look, e.info.armor, e.info.held, !this.phone);
+        f = new CampFigure(e.char.id, e.char.look, e.info.armor, e.info.held, !this.phone, e.info.classId);
         this.group.add(f.obj);
         this.figures.set(e.char.id, f);
         fresh.push(f);
       } else {
-        f.rebuild(e.char.look, e.info.armor, e.info.held);
+        f.rebuild(e.char.look, e.info.armor, e.info.held, e.info.classId);
       }
       f.obj.visible = true;
     }
@@ -602,12 +816,12 @@ export class CampStage {
   }
 
   /** Show one hunter large, for the creation screen. */
-  setPreview(look, armor, held) {
+  setPreview(look, armor, held, kit = null) {
     for (const f of this.figures.values()) f.obj.visible = false;
     this.mode = 'create';
     this.createZoom = 1;
     if (!this.preview) {
-      this.preview = new CampFigure('preview', look, armor, held);
+      this.preview = new CampFigure('preview', look, armor, held, true, kit);
       this.group.add(this.preview.obj);
       this.preview.x = this.preview.tx = 0;
       this.preview.z = this.preview.tz = PREVIEW_Z;
@@ -616,7 +830,7 @@ export class CampStage {
       this.preview.scale = 1.28;
       this.preview.setDrawn(true);
     } else {
-      this.preview.rebuild(look, armor, held);
+      this.preview.rebuild(look, armor, held, kit);
     }
   }
 
@@ -743,8 +957,18 @@ export class CampStage {
       const o = this.origin;
       this.game.fx.burst(o.x + (Math.random() - 0.5) * 0.5, 1.1, o.z + (Math.random() - 0.5) * 0.5, FIRE_COLORS, 1, 0.8, 0.05, 1.1, -1.4, 1.4);
     }
-    for (const pts of [this.fireflies, this.smoke, this.petals]) if (pts) pts.material.uniforms.uTime.value = t;
+    for (const pts of [this.fireflies, this.smoke, this.petals, this.mist, this.embers]) if (pts) pts.material.uniforms.uTime.value = t;
     this.gate?.tick(t);
+    for (const b of this.braziers || []) {
+      const f = 0.9 + Math.sin(t * 15 + b.phase) * 0.1 + Math.sin(t * 8.3 + b.phase * 2) * 0.08;
+      b.flame.scale.set(1, f, 1);
+      b.flame.rotation.y = t * 0.6 + b.phase;
+    }
+    for (const b of this.banners || []) {
+      b.cloth.rotation.x = Math.sin(t * 1.2 + b.phase) * 0.1 + 0.05;
+      b.cloth.rotation.z = Math.sin(t * 0.9 + b.phase * 1.7) * 0.04;
+    }
+    if (this.runeMat) this.runeMat.color.setHex(0x6fe8ff).multiplyScalar(0.7 + Math.sin(t * 1.4) * 0.3);
     if (this.lanterns) {
       for (const l of this.lanterns) {
         l.pivot.rotation.z = Math.sin(t * 1.1 + l.phase) * 0.12;

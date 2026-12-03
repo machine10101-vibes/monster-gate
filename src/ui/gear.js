@@ -4,7 +4,6 @@ import { ARROW_TYPES, GOODS, QUIVER_MAX } from '../data/gathering.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { gearReqs, reqShort, reqText, unmetReqs } from '../data/gearReq.js';
 
-const RANKS = ['F', 'E', 'D', 'C', 'B', 'A', 'S'];
 const LEFT = ['helm', 'neck', 'chest', 'arms'];
 const RIGHT = ['legs', 'boots', 'ring', 'quiver'];
 const BOTTOM = ['weapon', 'shield', 'book', 'ammo'];
@@ -13,7 +12,7 @@ const TABS = [
   ['gear', 'Character'],
   ['bag', 'Inventory'],
   ['stats', 'Stats'],
-  ['skills', 'Skill Tree'],
+  ['skills', 'Talent Tree'],
 ];
 
 const slotLabel = (slot) => (slot === 'weapon' ? 'Weapon' : SLOT_LABEL[slot]);
@@ -96,7 +95,7 @@ export function mountGear(body, game) {
     const bar = document.createElement('div');
     bar.className = 'cg-title';
     const who = document.createElement('b');
-    who.textContent = `${pr.className || 'Hunter'} · Rank ${RANKS[game.rank] || 'F'}`;
+    who.textContent = `${pr.className || 'Hunter'} · PvP Rank ${game.rankLetter || 'F'}`;
     const hand = document.createElement('span');
     hand.textContent = `${wornWeapon ? 'Equipped' : 'In hand'}: ${(wornWeapon || held)?.name || 'Nothing'}`;
     bar.append(who, hand);

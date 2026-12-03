@@ -1,3 +1,4 @@
+import { mountTrainer } from './trainer.js';
 import { SKILL_SLOTS } from '../data/skillSlots.js';
 import { paintHunterPortrait, paintMonsterPortrait } from './hunterPortrait.js';
 import { MATERIALS } from '../data/catalog.js';
@@ -844,7 +845,7 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
     card?.querySelectorAll(':scope > .mg-corner').forEach((n) => n.remove());
@@ -1210,8 +1211,12 @@ export class HUD {
     } else if (name === 'fletching') {
       title.textContent = 'Fletching';
       this.cleanup = mountFletching(body, game);
+    } else if (name === 'trainer') {
+      const t = options.trainer || game.trainerOpen || {};
+      title.textContent = t.stable ? 'Trainer & Stable' : 'Class Trainer';
+      this.cleanup = mountTrainer(body, game, t);
     } else if (name === 'skills') {
-      title.textContent = 'Skill Tree';
+      title.textContent = 'Talent Tree';
       this.cleanup = mountSkillTree(body, game);
     } else if (name === 'alchemy') {
       title.textContent = "Lira's Alchemy";
@@ -1372,7 +1377,7 @@ export class HUD {
         row.append(label, actions);
         body.appendChild(row);
       }
-      add('<p class="panel-help">WASD move · Click attack · Shift shield · Space or right-click evade · Skill bubbles 1–5 (Z X V U I). An empty 1 is Spirit Bolt and an empty 3 is Fury. Hold a bubble to assign a learned skill. E character · B inventory · G skill book · K skill tree · H stats · P friends · T settings · 1-9 and 0 items · F talk, mine, fish, or chop · C catalog · [ ] or R rotate · wheel zoom.</p>');
+      add('<p class="panel-help">WASD move · Click attack · Shift shield · Space or right-click evade · Skill bubbles 1–5 (Z X V U I). An empty 1 is Spirit Bolt and an empty 3 is Fury. Hold a bubble to assign a learned skill. E character · B inventory · G skill book · K talent tree · H stats · P friends · T settings · 1-9 and 0 items · F talk, mine, fish, or chop · C catalog · [ ] or R rotate · wheel zoom.</p>');
       const statsBtn = document.getElementById('set-stats');
       if (statsBtn) statsBtn.onclick = () => this.openPanel('stats', game);
       const catBtn = document.getElementById('set-cat');
@@ -1505,7 +1510,7 @@ export class HUD {
     close.addEventListener('click', () => this.closeSkillPicker());
     heading.append(title, close);
     const hint = document.createElement('p');
-    hint.textContent = skills.length ? 'Choose an unlocked active or special skill.' : 'Learn an active or special skill in the Skill Tree first.';
+    hint.textContent = skills.length ? 'Choose an unlocked active or special skill.' : 'Learn a skill from your class trainer in Gilantre or Falenstine first.';
     const list = document.createElement('div');
     list.className = 'skill-hotbar-picker-list';
     const addChoice = (skill) => {

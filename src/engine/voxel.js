@@ -221,7 +221,8 @@ export class VoxelModel {
    * Build geometry. origin (ox,oy,oz) is in voxel units and becomes (0,0,0).
    * Returns { solid, glow } BufferGeometry (either may be null).
    */
-  build(size = 1, ox = 0, oy = 0, oz = 0, aoStrength = 1) {
+  /** `cullGlow`: opaque glow voxels (not windows) hide the solid faces behind them, for models dense with glowing cracks. */
+  build(size = 1, ox = 0, oy = 0, oz = 0, aoStrength = 1, { cullGlow = false } = {}) {
     const out = {
       solid: { p: [], n: [], c: [], i: [] },
       glow: { p: [], n: [], c: [], i: [] },
@@ -251,7 +252,7 @@ export class VoxelModel {
             const nz = z + fd.n[2];
             if (nx >= 0 && ny >= 0 && nz >= 0 && nx < sx && ny < sy && nz < sz) {
               const nv = data[nx + sx * (ny + sy * nz)];
-              if (nv && (isGlow || !(nv & GLOW))) continue;
+              if (nv && (isGlow || !(nv & GLOW) || (cullGlow && !(nv & WIN)))) continue;
             }
             const base = target.p.length / 3;
             const cx = x + 0.5 + fd.n[0] * 0.5;
