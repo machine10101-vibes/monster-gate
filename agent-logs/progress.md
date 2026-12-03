@@ -814,3 +814,8 @@
 - Client applies the result like the Exchange (marketTake / marketGive / marketGold).
 - Tests: server/tests/trade.test.js (5), tests/trade.test.js (3). Browser: window rendered with simulated frames; trade_done moved copper 30>18, iron 12>16, gold +8160, window closed.
 - Not exercised: two live browsers trading end to end over the real socket.
+
+## 2026-12-03 Target frame overlapped the hunter frame
+- Cause: the target frame's left offset assumed the hunter frame was 270px wide, but breakpoints change its width (a tablet's was 389px).
+- Fix: the frame now anchors to the measured hunter frame (right edge + 8px, same top and portrait size), stops short of the minimap and top-right controls, and on a narrow phone (under 150px of room) stacks directly under the hunter frame.
+- Measured in the browser: desktop 1200, tablet 820, phone landscape 844, 390 and 360 portrait: no overlap with the hunter frame, minimap or top-right controls. Portrait phones show the rotate prompt in this build, so the portrait check was by measurement.
