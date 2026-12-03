@@ -317,6 +317,16 @@ export class HUD {
           // A lost secondary WebGL context must not leave the whole hotbar blank.
         }
       }
+      // A pinned stack of goods or parts (cooked shrimp, ore, a monster part) draws its own 3D render.
+      const ref = it.bagRef;
+      if (!renderedGear && (ref?.k === 'good' || ref?.k === 'part')) {
+        try {
+          b.appendChild(renderThumbNow({ kind: ref.k === 'good' ? 'good' : 'material', id: ref.id }, 64));
+          renderedGear = true;
+        } catch {
+          // Fall back to the plain icon below.
+        }
+      }
       if (!renderedGear) {
         cv.getContext('2d').drawImage(iconCanvas(gear ? (gear.type === 'weapon' ? 'blade' : 'shield') : it.icon), 0, 0);
         b.appendChild(cv);
