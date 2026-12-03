@@ -34,7 +34,7 @@ import { buildKeepModels } from './keeps.js';
 import { placeWaygate as buildWaygateSite } from './waygate.js';
 import { placeTeleportPortals } from './teleport.js';
 import { placeRuneGate } from './runeGate.js';
-import { FISH_SPOTS, WOOD_GROVES, buildGatherSites } from './gatherSite.js';
+import { FISH_SPOTS, WOOD_GROVES, buildGatherSites, registerCharterSpots } from './gatherSite.js';
 
 /** Landscape detail chunk size, and how far from the hunter it draws per graphics quality. */
 export const DETAIL_CHUNK = 48;
@@ -502,6 +502,7 @@ export class World {
     this.budgeNest = buildBudgeNest(this);
     this.tideDen = buildTideDen(this);
     this.fishingCharter = buildFishingCharterDen(this);
+    registerCharterSpots(this);
     this.placeGrottoGate();
     this.falenstine = dressFalenstine(this);
     this.falenstineKeep = buildFalenstineKeep(this);
