@@ -108,7 +108,7 @@ test('Noreldin watercourses join bodies instead of stopping in dry terrain', () 
   assert.match(ring, /ponds: \[\[112, 78, 9, 7\]\]/, 'Brookside brook ends in a second pond');
   assert.match(north, /\[32, 108\].*\[40, 38\].*\[110, 42\]/s, 'Darkbough ponds share one watershed');
   assert.match(north, /\[62, 112\].*\[34, 36\]/s, 'Mossmere south pond drains to the meres');
-  assert.match(north, /\[32, 38\].*\[143, 58\]/s, 'Rimewood brook reaches the eastern sea');
+  assert.match(north, /\[32, 38\].*\[34, 112\]/s, 'Rimewood brook joins its pond and frozen lake');
   assert.match(north, /seaBrooks: true/, 'coastal brooks are extended through dunes to the sea');
 });
 
