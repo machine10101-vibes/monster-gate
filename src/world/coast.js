@@ -22,19 +22,23 @@ import { OCEAN_FLOOR } from './eastCoast.js';
 /** Ocean grid cells within this many tiles of a land are considered. */
 const NEAR = 1;
 /** Corner rounding of the soft minimum (world cells). */
-const ROUND = 18;
+const ROUND = 22;
 /** Coastline offset limits (cells from the ocean tile edge). */
-export const COAST_MIN = 3;
-export const COAST_MAX = 52;
+export const COAST_MIN = 4;
+export const COAST_MAX = 60;
 
 const SEA_BED = [0.3, 0.46, 0.62];
 
 /** How far the shoreline sits inland from the ocean tiles at world (gx, gz). */
 export function coastOffset(gx, gz) {
-  const big = (fbm(gx * 0.0062 + 11, gz * 0.0062 - 7, 501, 3) - 0.5) * 70;
-  const mid = (fbm(gx * 0.024, gz * 0.024, 502, 2) - 0.5) * 13;
-  const fine = Math.sin(gx * 0.11 + gz * 0.07) * 1.2 + Math.sin(gz * 0.13 - gx * 0.05) * 1.1;
-  return clamp(19 + big + mid + fine, COAST_MIN, COAST_MAX);
+  // Long sweeps of bay and headland, coves on top of them, and a ragged edge, so no stretch of shore runs straight.
+  const big = (fbm(gx * 0.0048 + 11, gz * 0.0048 - 7, 501, 3) - 0.5) * 110;
+  const mid = (fbm(gx * 0.019, gz * 0.019, 502, 2) - 0.5) * 62;
+  const fine = (fbm(gx * 0.07, gz * 0.07, 505, 2) - 0.5) * 7 + Math.sin(gx * 0.11 + gz * 0.07) * 1.2;
+  // The long sweep is squashed softly (not clamped) and the coves ride on top of it, so even a stretch where the
+  // sweep sits at its shallowest still wanders instead of running along the tile edge in a straight line.
+  const sweep = 9 + 40 / (1 + Math.exp(-big / 16));
+  return clamp(sweep + 7 + mid + fine, COAST_MIN, COAST_MAX);
 }
 
 /** Distance from a world point to an axis-aligned ocean tile square. */
@@ -175,11 +179,17 @@ function paintCliff(data, i, style) {
 const KEEP_FADE = 12;
 const KEEP_TOPS = new Set([TILE.COBBLE, TILE.BRICK, TILE.FLAGSTONE]);
 
-function keepDistance(data) {
+/** Roads hold a wider shoulder of ground, so a road that meets the shore ends on a headland, not a causeway. */
+const ROAD_FADE = 26;
+
+function keepDistance(data, roads = false) {
   const out = new Float32Array(W * W).fill(99);
   const q = [];
+  const fade = roads ? ROAD_FADE : KEEP_FADE;
   for (let i = 0; i < W * W; i++) {
-    const keepIt = (data.climb && data.climb[i]) || data.zone[i] === ZONE.TOWN || data.zone[i] === ZONE.MINE || KEEP_TOPS.has(data.top[i]);
+    const keepIt = roads
+      ? data.pathMask && data.pathMask[i] > 0
+      : (data.climb && data.climb[i]) || data.zone[i] === ZONE.TOWN || data.zone[i] === ZONE.MINE || KEEP_TOPS.has(data.top[i]);
     if (!keepIt) continue;
     out[i] = 0;
     q.push(i);
@@ -187,7 +197,7 @@ function keepDistance(data) {
   for (let h = 0; h < q.length; h++) {
     const i = q[h];
     const d = out[i] + 1;
-    if (d > KEEP_FADE) continue;
+    if (d > fade) continue;
     const x = i % W;
     const z = (i / W) | 0;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -212,9 +222,12 @@ export function shapeCoast(land, rects, style = 'temperate', reslope = null) {
   const data = land.data;
   const H = data.H;
   const keep = keepDistance(data);
+  const roadKeep = keepDistance(data, true);
   const smooth = !!data.smooth;
   // Which cells are this coast's beach, for the detail pass (driftwood, shells, beach rocks).
   data.coastBeach ||= new Uint8Array(W * W);
+  // Which cells the coast reshaped (sea, beach or the blend behind it), so seam checks can tell coast from ecotone.
+  data.coastMask ||= new Uint8Array(W * W);
   let changed = 0;
   for (let z = 0; z < W; z++) {
     const gz = seamCoord(land.z0, z);
@@ -229,10 +242,13 @@ export function shapeCoast(land, rects, style = 'temperate', reslope = null) {
       // Roads that run out to the sea end at the beach; the walk audit in the tests keeps every needed road whole.
       // Landmarks the coast must not touch (climbs, plazas, town paving) hold the ground, fading out over a few cells.
       if (keep[i] < KEEP_FADE) nh = Math.max(nh, lerp(before, nh, keep[i] / KEEP_FADE));
+      // Roads keep their ground and a shoulder either side that eases back into the coast.
+      if (roadKeep[i] < ROAD_FADE) nh = Math.max(nh, lerp(before, nh, smoothstep(6, ROAD_FADE, roadKeep[i])));
       if (!smooth) nh = Math.round(nh * 2) / 2;
       nh = Math.max(nh, OCEAN_FLOOR);
       if (nh >= before - 0.01 && part === 'blend') continue;
       H[i] = Math.min(before, nh);
+      if (H[i] < before - 0.01) data.coastMask[i] = 1;
       if (H[i] < before - 0.01 || part === 'beach' || part === 'cliff') changed++;
       if (H[i] < WATER_Y) {
         paintSea(data, i, H[i]);

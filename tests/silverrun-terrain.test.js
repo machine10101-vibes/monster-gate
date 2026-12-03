@@ -57,6 +57,9 @@ test('Silverrun ecotones blend terrain gradients, ground tint and forest density
       const innerA = orientation === 'ew' ? along * W + W - 2 : (W - 2) * W + along;
       const innerB = orientation === 'ew' ? along * W + 1 : W + along;
       assert.ok(Math.abs(a.data.H[edgeA] - b.data.H[edgeB]) < 1e-5, `${a.kind}/${b.kind} height seam`);
+      // Where the shared coast reshaped the ground the seam is shore, not an ecotone.
+      const coast = (l, i) => !!(l.data.coastMask && l.data.coastMask[i]);
+      if (coast(a, edgeA) || coast(a, innerA) || coast(b, edgeB) || coast(b, innerB)) continue;
       assert.ok(Math.abs((a.data.H[edgeA] - a.data.H[innerA]) - (b.data.H[innerB] - b.data.H[edgeB])) < 1e-5,
         `${a.kind}/${b.kind} first terrain gradients match`);
       assert.ok(Math.abs(a.data.forest[edgeA] - b.data.forest[edgeB]) < 1e-5,

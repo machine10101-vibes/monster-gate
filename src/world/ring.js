@@ -1282,8 +1282,13 @@ export function generateRing(oak, south) {
   return lands;
 }
 
+const WAVY_ALL_SHORES = true;
+
 /** Sides of a land whose coast was designed by its own biome; the shared coast leaves them alone. */
 function designedSides(kind, spec) {
+  // The shared coast now runs along every ocean side, designed shores included: it only ever lowers the land, so a
+  // designed shore keeps its own beach where it sits deeper and gains bays and coves where the shared line bites in.
+  if (WAVY_ALL_SHORES) return [];
   const out = [];
   if (spec.eastCoast || spec.eastShore) out.push('e');
   if (spec.northShore) out.push('n');
@@ -1299,12 +1304,34 @@ function shapeCoasts(lands) {
   const built = new Set(TILES.filter((t) => t.built).map((t) => `${t.tx},${t.tz}`));
   const isOcean = (x, z) => !built.has(`${x},${z}`);
   const byTile = new Map();
+  // Every land measures its shore from the same ocean squares (each ocean tile that touches the built world), so the
+  // coastline is one continuous line across seams instead of each tile guessing from its own neighbours.
+  const shared = [];
+  if (WAVY_ALL_SHORES) {
+    const seen = new Set();
+    for (const t of TILES) {
+      if (!t.built) continue;
+      for (const r of oceanRectsFor(t.tx, t.tz, isOcean, [])) {
+        const k = `${r.ox},${r.oz}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        shared.push(r);
+      }
+    }
+  }
+  const nearLand = (land, r) => {
+    const dx = Math.max(r.x0 - (land.x0 + W), land.x0 - r.x1, 0);
+    const dz = Math.max(r.z0 - (land.z0 + W), land.z0 - r.z1, 0);
+    return Math.hypot(dx, dz) < 420;
+  };
   for (const land of lands) {
     const tile = TILES.find((t) => t.kind === land.kind);
     if (!tile) continue;
     byTile.set(`${tile.tx},${tile.tz}`, land);
     const spec = SPECS[land.kind] || GILANTRE_SPECS[land.kind] || {};
-    const rects = oceanRectsFor(tile.tx, tile.tz, isOcean, designedSides(land.kind, spec));
+    const own = oceanRectsFor(tile.tx, tile.tz, isOcean, designedSides(land.kind, spec));
+    // Every land near the sea takes the shared set, inland neighbours included, so a bay that reaches a seam is cut on both sides.
+    const rects = WAVY_ALL_SHORES ? shared.filter((r) => nearLand(land, r)) : own;
     if (!rects.length) continue;
     const style = spec.arctic ? 'arctic' : spec.volcanic ? 'volcanic' : spec.desert ? 'desert' : 'temperate';
     land.coastCells = shapeCoast(land, rects, style);
