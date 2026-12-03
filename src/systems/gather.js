@@ -1,6 +1,6 @@
 import { METALS, pickaxePower } from '../data/metals.js';
 import * as THREE from 'three';
-import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, burnChance, burnXp, burntGoodId, chopChance, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, pickFish, treeByLog } from '../data/gathering.js';
+import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, burnChance, burnXp, burntGoodId, chopChance, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, pickaxeFor, MINING_SWING, pickFish, treeByLog } from '../data/gathering.js';
 import { buildCampfire, goodsVoxels } from '../world/gatherModels.js';
 import { meshFrom } from '../entities/humanoid.js';
 import { toonMaterial } from '../engine/materials.js';
@@ -337,7 +337,10 @@ export class Gathering {
   runMine(s, dt, lvl) {
     const g = this.game;
     const p = g.player;
-    const dur = mineSwingTime(lvl) / (bestPickaxe(g.progress)?.power || 1);
+    // The faster of a bought pickaxe (PICKAXES) and the best forged metal pickaxe sets the swing time.
+    const forged = bestPickaxe(g.progress);
+    const bought = mineSwingTime(pickaxeFor(g.progress));
+    const dur = Math.max(0.8, Math.min(bought, forged ? MINING_SWING / forged.power : bought));
     s.prevU = s.u;
     s.u += dt / dur;
     if (s.prevU < STRIKE_AT && s.u >= STRIKE_AT) this.strike(s, lvl);
