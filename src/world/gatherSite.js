@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DOCK, LAKE, MINE, TOWN, WATER_Y, ZONE } from './terrain.js';
 import { FISH } from '../data/gathering.js';
+import { CHARTER_FISH_SPOTS, FISHING_CHARTER } from '../data/fishingCharter.js';
 import { SPECIAL_ORE_SITES } from '../data/specialOres.js';
 import { SAND_MINE } from './desert.js';
 import { originOf, TILES } from './tiles.js';
@@ -269,12 +270,18 @@ function addFishSpot(world, def, y) {
   mesh.position.set(def.x, y + 0.05, def.z);
   if (def.site === 'ice') mesh.scale.setScalar(0.78);
   mesh.renderOrder = 3;
-  world.group.add(mesh);
+  (def.site === 'charter' ? world.fishingCharter.group : world.group).add(mesh);
   const n = world.fishSpots.length;
   const offset = def.site === 'river' ? FISH_SPOTS.length : def.site === 'ice' ? FISH_SPOTS.length + RIVER_SPOTS.length : FISH_SPOTS.length + RIVER_SPOTS.length + ICE_HOLES.length;
-  const spot = { ...def, id: `${def.site}${n}`, serverId: `fish_${def.site}_${n - offset}`, y, standY: world.heightAt(def.standX, def.standZ), mesh, jump: null, nextJump: 2 + (n % 5) * 1.3 };
+  const spot = { ...def, id: `${def.site}${n}`, serverId: def.serverId || `fish_${def.site}_${n - offset}`, y, standY: world.heightAt(def.standX, def.standZ), mesh, jump: null, nextJump: 2 + (n % 5) * 1.3 };
   world.fishSpots.push(spot);
   return spot;
+}
+
+/** Register the shared charter spots after its isolated den has been constructed. */
+export function registerCharterSpots(world) {
+  if (!world.fishingCharter || !world.fishSpots) return;
+  for (const def of CHARTER_FISH_SPOTS) addFishSpot(world, { ...def, look: def.kind, run: 1.2, from: 0.8 }, FISHING_CHARTER.waterY);
 }
 
 function buildRiver(world) {
@@ -493,6 +500,9 @@ export function updateGatherSites(world, dt, t, game) {
         s.nextJump = 4 + Math.random() * 6;
         const id = s.catches[Math.floor(Math.random() * s.catches.length)];
         const model = world.jumpers[id];
+        if (!model) continue;
+        const parent = s.site === 'charter' ? world.fishingCharter.group : world.group;
+        if (model.parent !== parent) parent.add(model);
         if (model.visible) {
           s.nextJump = 0.6;
           continue;
