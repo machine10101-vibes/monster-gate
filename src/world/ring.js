@@ -337,6 +337,35 @@ function pullEdge(h, edgeH, dist) {
   return lerp(h, edgeH, w);
 }
 
+/** Remove single-cell road lips after terrain features, yards, and coast prep have run. */
+function gradeRoads(H, kind, mask, edges) {
+  const road = (x, z) => {
+    if (x < 0 || z < 0 || x >= W || z >= W) return false;
+    return mask[z * W + x] > 0 || kind[z * W + x] === PATH;
+  };
+  for (let pass = 0; pass < 3; pass++) {
+    const next = Float32Array.from(H);
+    for (let z = 1; z < W - 1; z++) {
+      for (let x = 1; x < W - 1; x++) {
+        if (onBorder(x, z, edges) || !road(x, z)) continue;
+        const values = [];
+        for (let dz = -1; dz <= 1; dz++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if ((dx || dz) && road(x + dx, z + dz)) values.push(H[(z + dz) * W + x + dx]);
+          }
+        }
+        if (!values.length) continue;
+        values.sort((a, b) => a - b);
+        const target = values[(values.length / 2) | 0];
+        const i = z * W + x;
+        next[i] = Math.round(lerp(H[i], target, 0.65) * 2) / 2;
+      }
+    }
+    H.set(next);
+  }
+}
+
+/** Stamp a continuous, terrain-following road through a tile. */
 function stampRoad(H, kind, mask, pts, edges, climb = null) {
   const samples = [];
   for (let i = 0; i < pts.length - 1; i++) {
@@ -809,6 +838,10 @@ function makeTile(spec, edges) {
       stampLane(H, kind, mask, farm.lane);
     }
   }
+
+  // Final road-grade pass runs after features and farm lanes so no later stamp
+  // leaves an abrupt raised lip or a one-cell drop in the visible road.
+  gradeRoads(H, kind, mask, edges);
 
   const zone = new Uint8Array(W * W);
   const top = new Uint8Array(W * W);
