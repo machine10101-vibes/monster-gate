@@ -1,9 +1,10 @@
 import { SHORE_LANDING } from '../data/falenstine.js';
 import { FISHING_CHARTER } from '../data/fishingCharter.js';
+import { isWorldOnline } from '../net/worldPlay.js';
 import { enterCave, leaveCave } from '../world/cave.js';
 
 /** How long the crossing takes, in seconds. The hunter can skip it. */
-export const VOYAGE_SECONDS = 10;
+export const VOYAGE_SECONDS = FISHING_CHARTER.crossingSeconds;
 
 const ROUTES = {
   falenstine: {
@@ -99,7 +100,11 @@ export async function startVoyage(game, dest) {
     try {
       // World 1 must approve and charge the booking before realm or position changes.
       // A stale/disconnected online session never falls through to a local payment.
-      if (game.mmo?.you?.guest === false) {
+      if (isWorldOnline(globalThis.location?.search || '')) {
+        if (!game.mmo?.marketReady) {
+          game.hud.toast('Reconnect to World 1 before booking a charter.', 2400);
+          return false;
+        }
         const result = await game.mmo.send(dest === 'fishing_charter' ? 'charter_book' : 'charter_return', { route: 'windward' });
         if (!result.ok) {
           game.hud.toast(result.message || 'The captain cannot confirm the crossing yet.', 3000);
@@ -169,6 +174,7 @@ function arrive(game, dest) {
     game.player.vel?.set(0, 0, 0);
     game.player.knock?.set(0, 0, 0);
     game.player.syncObj();
+    game.hud.setArea(FISHING_CHARTER.village);
     game.hud.toast('Welcome back to Windward Haven.', 2500);
   } else if (dest === 'falenstine') {
     const city = w.falenstine;

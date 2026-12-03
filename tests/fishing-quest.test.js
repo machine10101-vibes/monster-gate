@@ -58,3 +58,27 @@ test('the tide ledger has a complete eleven-chapter route through existing NPCs 
   assert.deepEqual([...new Set(chapters.flatMap((q) => q.steps.filter((s) => s.kind === 'gather').map((s) => s.fish)))].sort(),
     ['baitfish', 'giant_eel', 'giant_squid', 'grouper', 'jellyfish', 'king_crab', 'lobster', 'pike', 'pikeminnow', 'salmon', 'sea_turtle', 'shrimp', 'stingray', 'sturgeon', 'tigershark', 'trout', 'tuna']);
 });
+
+test('each advanced fishing tool belongs to a reachable reward step and is restored on reload', () => {
+  const progress = hunter();
+  const j = new Journal(progress);
+  const tools = {
+    'fish-pirate-shore': 'ocean_reel',
+    'fish-frozen-water': 'large_reel',
+    'fish-reef': 'lobster_pot',
+    'fish-cold-depths': 'crab_pot',
+    'fish-offshore': 'large_net',
+  };
+  for (const [id, tool] of Object.entries(tools)) {
+    assert.equal(j.hasTool(tool), false);
+    for (const prerequisite of QUESTS.find((q) => q.id === id).requires) {
+      const q = QUESTS.find((q) => q.id === prerequisite);
+      j.state.quests[prerequisite] = { started: true, done: true, step: q.steps.length, pages: [] };
+    }
+    assert.ok(j.start(id));
+    assert.equal(j.finishTalk(id).tool, tool);
+    assert.equal(j.hasTool(tool), true);
+  }
+  const reloaded = new Journal(progress);
+  for (const tool of Object.values(tools)) assert.equal(reloaded.hasTool(tool), true);
+});

@@ -24,13 +24,15 @@ export function createPersistence(options = {}) {
 
   const signals = [];
 
-  async function write(userId, patch, { importedAt } = {}) {
+  async function write(userId, patch, { importedAt, debitGold = 0 } = {}) {
     const id = requireUserId(userId);
     let lastError;
     for (let attempt = 0; attempt < 4; attempt++) {
       const current = await adapter.load(id);
       if (!current) throw new PersistenceError('not_found', 'Character not found.');
-      const next = sanitizeState(mergeState(current.state || {}, withSeen(patch)));
+      const gold = Number(current.state?.gold) || 0;
+      if (gold < debitGold) throw new PersistenceError('insufficient_gold', 'You need more World 1 gold for the charter.');
+      const next = sanitizeState(mergeState(current.state || {}, withSeen(debitGold ? { ...patch, gold: gold - debitGold } : patch)));
       try {
         const saved = await adapter.save(id, next, { expectedVersion: current.version, importedAt });
         versions.set(id, Math.max(versions.get(id) || 0, saved.version));
@@ -103,6 +105,13 @@ export function createPersistence(options = {}) {
 
     async createCharacter(userId, name, extra = {}) {
       return remember(await adapter.create(userId, name, extra));
+    },
+
+    // Check balance and save the paid destination in one versioned character write.
+    async charterTravel(userId, hunter, fare) {
+      const id = requireUserId(userId);
+      await queue.flush(id);
+      return write(id, { hunter }, { debitGold: fare });
     },
 
     /**

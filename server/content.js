@@ -26,7 +26,7 @@ export const STARTER_TZ = 5;
 /** Copied from src/world/tiles.js NAMES so zone strings match the map. */
 export const TILE_NAMES = [
   ['Frostwall', 'High Ice', 'Snowgate', 'White Pass', 'North Peak', 'Stormhorn', 'Gull Deep', 'Grey Narrows', 'Boreal Sea', 'Far North'],
-  ['Greymarch', 'Pinehollow', 'Cinderfall', 'Hellspire', 'Northwood', 'Hartwood', 'Pinestrand', 'Elmshade', 'Coldridge', 'Windward Sea'],
+  ['Greymarch', 'Pinehollow', 'Cinderfall', 'Hellspire', 'Northwood', 'Hartwood', 'Pinestrand', 'Elmshade', 'Windward Haven', 'Windward Sea'],
   ['Fellwatch', 'Bramblewood', 'Dawnspire', 'The Endless Field', 'Vinecrest', 'Sunfeather', 'Darkbough', 'Mossmere', 'Rimewood', 'Floe Water'],
   ['Riverwatch', 'Silverleaf', 'Fernwood', 'Ashen Road', 'Fernreach', 'Mistvale', 'Rimefang Mesa', 'Glimmerfrost', 'Glacier Bay', 'Northern Sea'],
   ['Westwater', 'Mistwood Neck', 'Buttermead', 'Harefield', 'Northleas', 'Goldmead', 'Snowfall', 'Icewind Reach', 'Frostshore', 'Grey Swell'],
@@ -89,7 +89,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 }
 
 export function zoneAt(x, z, realm) {
-  if (inFishingCharter(x, z)) return FISHING_CHARTER.zone;
+  if (inFishingCharter(x, z)) return 'cave';
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
   if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inTideDen(x, z) || inKeep(x, z)) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
@@ -179,6 +179,7 @@ export function persistStateFromSession(session) {
       yaw: session.yaw,
       hp: session.hp,
       realm,
+      charter: session.charterActive === true,
     },
   };
 }
@@ -359,7 +360,7 @@ function fishSpots() {
     { kind: 'rod', type: 'salmon', z: 207.5, x: 41.2 },
     { kind: 'net', type: 'pikeminnow', z: 224.5, x: 42.9 },
     { kind: 'rod', type: 'salmon', z: 241.5, x: 41.2 },
-    { kind: 'net', type: 'pikeminnow', z: 258.5, x: 42.9 },
+    { kind: 'net', type: 'baitfish', z: 258.5, x: 42.9 },
     { kind: 'rod', type: 'salmon', z: 272.5, x: 41.2 },
   ].map((s, i) => node(`fish_river_${i}`, s.kind, s.type, s.x, s.z, 0.35, 'Southford', NODE_RESPAWN[s.type]));
   const ice = [[87.5, 55.5], [97.5, 57.5]].map(([lx, lz], i) => {
@@ -381,9 +382,10 @@ function fishSpots() {
     return spot;
   });
   const charter = CHARTER_FISH_SPOTS.map((s) => {
-    const spot = node(s.serverId, s.kind, s.catches[0], s.x, s.z, FISHING_CHARTER.waterY, s.zone, 18);
+    const spot = node(s.serverId, s.kind, s.catches[0], s.x, s.z, FISHING_CHARTER.waterY, 'cave', 18);
     spot.catches = [...s.catches];
     spot.tool = s.tool;
+    spot.charter = true;
     return spot;
   });
   return [...lake, ...river, ...ice, ...sea, ...charter];

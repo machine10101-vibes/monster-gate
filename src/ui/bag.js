@@ -1,7 +1,7 @@
 import { GEAR, MATERIAL_ORDER, MATERIALS, SLOT_LABEL, setById } from '../data/catalog.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { iconCanvas } from './icons.js';
-import { FISH, GOODS, GOODS_ORDER, SHAFT_FROM_LOG, SHAFTS_PER_LOG, TOOLS, burnChance } from '../data/gathering.js';
+import { FISH, FISHING_QUEST_TOOLS, GOODS, GOODS_ORDER, SHAFT_FROM_LOG, SHAFTS_PER_LOG, TOOLS, burnChance } from '../data/gathering.js';
 import { BAG_SLOTS } from '../systems/progress.js';
 import { BAG_HOLD_MS, bagHoldChoices } from '../systems/bagDrop.js';
 import { splitStacks, stackMaxOf } from '../systems/stacks.js';
@@ -504,7 +504,7 @@ function collect(game) {
     canvas: () => renderThumb({ kind: 'held', id: 'knife' }, 96),
     action: 'Carve',
     run: () => game.openCarve(),
-  }] : []).concat(TOOLS.filter((x) => x.id !== 'pickaxe').map((t) => ({
+  }] : []).concat(TOOLS.filter(({ id }) => id !== 'pickaxe' && (!FISHING_QUEST_TOOLS.includes(id) || game.journal?.hasTool(id))).map((t) => ({
     key: 't' + t.id,
     name: t.name,
     sub: t.id === 'tinderbox' ? 'Light a log from Gathered.' : t.desc,

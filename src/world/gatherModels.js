@@ -1083,6 +1083,11 @@ export function poseFishingCatch(mesh, fishId, u, time = 0) {
       mesh.rotation.z = Math.sin(phase * 2) * 0.42 * a;
       mesh.rotation.y += Math.sin(phase) * 0.25 * a;
       break;
+    case 'sturgeon':
+      mesh.rotation.x = Math.sin(phase * 0.7) * 0.3 * a;
+      mesh.rotation.z = Math.sin(phase * 1.4) * 0.36 * a;
+      mesh.position.y += 0.22 * Math.sin(phase * 0.6) * a;
+      break;
     case 'grouper':
       mesh.rotation.z = Math.sin(phase * 0.7) * 0.25 * a;
       mesh.position.y += Math.sin(phase) * 0.12 * a;

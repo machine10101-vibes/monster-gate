@@ -31,6 +31,7 @@ import { WorldTrade } from './trade.js';
 import { WorldMarket } from './market.js';
 import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE_STATES, giantSkillHits, pickGiantSkill } from '../src/data/giantBudge.js';
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
+import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
 
 /** World trees: `wt:<type>:<x>:<z>` (positions on the half unit), as src/world/woodland.js names them. */
@@ -325,6 +326,14 @@ export class World {
       else if (msg.type === TYPES.chat) this.chat(session, msg);
       else if (msg.type === TYPES.whisper) await this.social.handle(session,{...msg,type:'whisper'});
       else if (this.social.isSocialType(msg.type)) await this.social.handle(session, msg);
+      else if (msg.type === 'charter_book' || msg.type === 'charter_return') {
+        try {
+          await this.charterTravel(session, msg.type === 'charter_return');
+          send(session.ws, 'social_result', { request_id: String(msg.request_id || ''), ok: true });
+        } catch (err) {
+          send(session.ws, 'social_result', { request_id: String(msg.request_id || ''), ok: false, message: err.message });
+        }
+      }
       else if (msg.type === TYPES.gather) {
         try { await this.gather(session, msg); }
         catch (err) {
@@ -463,7 +472,15 @@ export class World {
     session.id = slot?.id || `u_${ident.userId}`;
     session.userId = ident.userId;
     session.charId = charId;
-    const spawnZone = pose.zone || zoneAt(pose.x, pose.z);
+    const savedOffshore = inFishingCharter(row?.state?.hunter?.x, row?.state?.hunter?.z);
+    session.charterActive = savedOffshore && row?.state?.hunter?.charter === true;
+    if (session.charterActive && !inFishingCharter(pose.x, pose.z)) {
+      const { x, y, z, yaw } = row.state.hunter;
+      Object.assign(pose, { x, y, z, yaw, zone: 'cave' });
+    } else if (!session.charterActive && inFishingCharter(pose.x, pose.z)) {
+      Object.assign(pose, CHARTER.return, { y: CHARTER.shoreY, zone: CHARTER.village });
+    }
+    const spawnZone = session.charterActive ? 'cave' : pose.zone || zoneAt(pose.x, pose.z);
     if (!slot && this.zoneIsFull(spawnZone, session.id)) {
       this.rejectZoneFull(session, spawnZone);
       session.ws.close();
@@ -629,13 +646,43 @@ export class World {
     send(target.ws, 'healed', { from_id: session.id, from_name: session.name, amount });
   }
 
+  async charterTravel(session, returning) {
+    if (session.guest || !session.userId || !this.persist) throw new ProtocolError('auth', 'Sign in to book a World 1 charter.');
+    if (session.charterBusy || session.riftRunId || session.pvpMatchId || session.hp <= 0) throw new ProtocolError('charter', 'You cannot sail right now.');
+    const dock = returning ? CHARTER.returnCaptain : CHARTER.captain;
+    if (Boolean(session.charterActive) !== returning || Math.hypot(session.x - dock.x, session.z - dock.z) > 6) {
+      throw new ProtocolError('charter', 'Talk to Captain Mera to board the charter.');
+    }
+    const destination = returning ? CHARTER.return : CHARTER.spawn;
+    const zone = returning ? CHARTER.village : 'cave';
+    if (this.zoneIsFull(zone, session.id)) throw new ProtocolError('charter', 'The destination is full. Try again shortly.');
+    const pose = { ...destination, y: returning ? CHARTER.shoreY : CHARTER.deckY,
+      yaw: session.yaw, hp: session.hp, realm: returning ? 'over' : 'cave', charter: !returning };
+    session.charterBusy = true;
+    try {
+      await this.persist.charterTravel(session.charId || session.userId, pose, returning ? 0 : CHARTER.fare);
+      Object.assign(session, pose, { zone, charterActive: !returning, move: 0, anim: 0,
+        charterArriveAt: this.now() + CHARTER.crossingSeconds * 1000 });
+      this.dirty.add(session.id);
+      this.sendSnapshot(session);
+    } finally {
+      session.charterBusy = false;
+    }
+  }
+
   move(session, msg) {
+    if (session.charterBusy || this.now() < (session.charterArriveAt || 0)) return;
     if (session.pvpMatchId && session.pvpDead) { session.move = 0; return; }
     if (!session.limiter.allowMove()) {
       send(session.ws, errorFrame('rate', 'Slow down.'));
       return;
     }
     const next = readMove(msg);
+    if (inFishingCharter(next.x, next.z) !== Boolean(session.charterActive)) {
+      send(session.ws, errorFrame('charter', 'Use Captain Mera to travel between the harbor and the fishing grounds.'));
+      return;
+    }
+    if (session.charterActive) next.zone = 'cave';
     const result = applyMove(session, next, this.now());
     if (result.teleport) {
       send(session.ws, errorFrame('teleport', 'That move was too far.'));
@@ -1028,6 +1075,9 @@ export class World {
     const { id } = readGather(msg);
     const node = this.byNode.get(id) || this.worldTreeNode(session, id);
     if (!node) throw new ProtocolError('gather', 'No such node.');
+    if (node.charter && (!session.charterActive || this.now() < (session.charterArriveAt || 0))) {
+      throw new ProtocolError('charter', 'Book a charter and wait until you arrive to fish here.');
+    }
     if (!node.ready || node.busy) throw new ProtocolError('gather', 'That node is not ready.');
     // Grove trees are placed after terrain and path rejection on the client;
     // the server's fixed grove anchors can differ by several metres.
@@ -1141,7 +1191,7 @@ export class World {
   }
 
   persistPose(session, immediate = false) {
-    if (!this.persist || !session.userId || session.riftRunId || session.pvpMatchId) return;
+    if (!this.persist || !session.userId || session.charterBusy || session.riftRunId || session.pvpMatchId) return;
     const state = persistStateFromSession(session);
     const opts = immediate ? { immediate: true } : {};
     const result = this.persist.saveCharacter(session.charId || session.userId, state, opts);
