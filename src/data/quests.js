@@ -978,6 +978,96 @@ QUESTS.push(
   },
 );
 
+
+QUESTS.push(
+  {
+    id: 'fish-estuary', name: 'The Shoal at the Mouth', series: 'The Tide Ledger', kind: 'quest',
+    points: 2, giver: 'Lyra Swiftfoot', giverNpc: 'lyra', requires: ['fish-shark'], reward: { gold: 65 },
+    blurb: 'Find the bait fish where fresh water first tastes the sea.',
+    opening: 'Lyra says every great hunter of the water must first learn what the larger fish are chasing.',
+    steps: [
+      { id: 'shoal-ask', kind: 'talk', npc: 'lyra', objective: 'Ask Lyra about the river mouth',
+        lines: ['Where Silverrun meets the salt, bait fish gather in a shoal. A small net and Fishing 5 will do.', 'Catch three yourself. Watch which direction the shoal breaks; the bigger fish will follow it.'],
+        journal: 'Lyra marked an estuary on her map. Bait fish gather there at Fishing 5, and the small net can take them.' },
+      { id: 'shoal-catch', kind: 'gather', fish: 'baitfish', count: 3, objective: 'Net 3 bait fish at an estuary (Fishing 5)',
+        journal: 'The shoal scattered at the river mouth. I learned to set the net where the fresh current folds beneath the tide.' },
+      { id: 'shoal-back', kind: 'talk', npc: 'lyra', objective: 'Tell Lyra how the shoal moved',
+        lines: ['They broke toward the reef? Then the grouper will be there.', 'Ask Merrow about heavy reels and the rocky bottom; a net alone will not handle what lives there.'],
+        journal: 'The shoal broke toward the coast. Lyra sent me back to Merrow to learn the reef.' },
+    ],
+  },
+  {
+    id: 'fish-reef', name: 'Ropes Over the Reef', series: 'The Tide Ledger', kind: 'quest',
+    points: 3, giver: 'Captain Merrow', giverNpc: 'merrow-shore', requires: ['fish-estuary'], reward: { gold: 140 },
+    blurb: 'A grouper pulls hard above the reef; a lobster waits in a pot below.',
+    opening: 'Merrow lays out two pieces of gear: a heavy reel for the reef edge and a lobster pot for the stone below.',
+    steps: [
+      { id: 'reef-ask', kind: 'talk', npc: 'merrow-shore', objective: 'Ask Merrow about reef gear',
+        lines: ['A grouper is a stubborn stone that swims. Use a large fishing reel at Fishing 24.', 'Set a lobster pot near the reef seabed at Fishing 32. Keep your fingers clear of the claws when you bring it in.'],
+        journal: 'Merrow taught me the reef routes. Grouper need a large reel at Fishing 24; lobster need a lobster pot at 32.' },
+      { id: 'grouper-catch', kind: 'gather', fish: 'grouper', count: 1, objective: 'Reel in a grouper at the reef (Fishing 24, large reel)',
+        journal: 'The grouper bolted for a rock shelf. The heavier reel kept the line from parting.' },
+      { id: 'lobster-catch', kind: 'gather', fish: 'lobster', count: 1, objective: 'Lift a lobster pot from the reef seabed (Fishing 32)',
+        journal: 'The pot scraped over stone. A lobster snapped at its bars all the way to the surface.' },
+      { id: 'reef-back', kind: 'talk', npc: 'merrow-shore', objective: 'Report the reef catches to Merrow',
+        lines: ['The reef gives up its secrets slowly.', 'The colder seabed farther north shelters king crabs. Bring a crab pot, and ask Lyra which current reaches them.'],
+        journal: 'Merrow signed the reef page and pointed north to the colder seabed.' },
+    ],
+  },
+  {
+    id: 'fish-cold-depths', name: 'Claws in Cold Water', series: 'The Tide Ledger', kind: 'quest',
+    points: 4, giver: 'Lyra Swiftfoot', giverNpc: 'lyra', requires: ['fish-reef'], reward: { gold: 210 },
+    blurb: 'Follow the cold current to king crab, then return to the reef for a giant eel.',
+    opening: 'Lyra places two stones on her map: one where the cold seabed begins, the other where the reef drops into darkness.',
+    steps: [
+      { id: 'cold-ask', kind: 'talk', npc: 'lyra', objective: 'Ask Lyra about the deep current',
+        lines: ['King crabs sit on the cold seabed. A crab pot and Fishing 40 will bring one up.', 'The giant eel is a different danger: it winds through the deep reef. Bring a large reel when you reach Fishing 45.'],
+        journal: 'Lyra marked the cold seabed for a crab pot at Fishing 40 and a deep reef for a giant eel on the large reel at 45.' },
+      { id: 'crab-catch', kind: 'gather', fish: 'king_crab', count: 1, objective: 'Catch a king crab on the cold seabed (Fishing 40, crab pot)',
+        journal: 'The crab pot rose heavy in the cold current. The king crab filled it from corner to corner.' },
+      { id: 'eel-catch', kind: 'gather', fish: 'giant_eel', count: 1, objective: 'Land a giant eel at the deep reef (Fishing 45, large reel)',
+        journal: 'The eel coiled around the line and fought in circles. I waited for it to tire before I turned the reel.' },
+      { id: 'cold-back', kind: 'talk', npc: 'lyra', objective: 'Report the deep current to Lyra',
+        lines: ['The sea has taught you the weight below the waves.', 'Merrow knows a boat that can cross beyond the break. Take a large net for drifting jellyfish and ask him about the passage.'],
+        journal: 'Lyra sent me toward the offshore current and Merrow once more.' },
+    ],
+  },
+  {
+    id: 'fish-offshore', name: 'The Charter Beyond the Break', series: 'The Tide Ledger', kind: 'quest',
+    points: 5, giver: 'Captain Merrow', giverNpc: 'merrow-shore', requires: ['fish-cold-depths'], reward: { gold: 350 },
+    blurb: 'On a paid ocean charter, work the drifting water before the deep begins.',
+    opening: 'The coast falls behind the rail. Merrow says the open water charges passage and gives no promises.',
+    steps: [
+      { id: 'offshore-ask', kind: 'talk', npc: 'merrow-shore', objective: 'Ask Merrow about an ocean fishing charter',
+        lines: ['Book passage on an ocean fishing charter when a vessel is ready. Bring your own large net; the fare buys a berth, not a catch.', 'At Fishing 48 the jellyfish drift beyond the break. At Fishing 55, a sea turtle crosses the warmer offshore current. Handle it carefully.'],
+        journal: 'Merrow says the charter charges a fare. A large net will take jellyfish at Fishing 48 and sea turtles in warm offshore water at 55.' },
+      { id: 'jelly-catch', kind: 'gather', fish: 'jellyfish', count: 1, objective: 'Net a jellyfish offshore (Fishing 48, large net)',
+        journal: 'The jellyfish pulsed below the moving hull. I raised the net slowly so its bell would not tear.' },
+      { id: 'turtle-catch', kind: 'gather', fish: 'sea_turtle', count: 1, objective: 'Carefully net a sea turtle on the warm charter route (Fishing 55, large net)',
+        journal: 'The turtle moved with the swell. For a moment its shell was another island in the blue water.' },
+      { id: 'offshore-back', kind: 'talk', npc: 'merrow-shore', objective: 'Tell Merrow what followed the boat',
+        lines: ['You have seen what the sunlit sea gives.', 'For a giant squid you need the ocean reel, Fishing 72 and a charter over the deepest water. Do not take a small boat alone.'],
+        journal: 'Merrow marked the offshore page. The last page lies beyond the shallows, over water deep enough for a giant squid.' },
+    ],
+  },
+  {
+    id: 'fish-abyss', name: 'The Last Line', series: 'The Tide Ledger', kind: 'quest',
+    points: 6, giver: 'Captain Merrow', giverNpc: 'merrow-shore', requires: ['fish-offshore'], reward: { gold: 600 },
+    blurb: 'Take an ocean reel on a charter into the deep and bring back the tale of a giant squid.',
+    opening: 'Merrow has kept the final page blank. He says the water beyond the shelf should write it.',
+    steps: [
+      { id: 'abyss-ask', kind: 'talk', npc: 'merrow-shore', objective: 'Ask Merrow about the deep-ocean run',
+        lines: ['The giant squid lives beyond the shelf. Your ocean fishing reel must hold against its arms.', 'At Fishing 72, take a paid charter to deep offshore water. Watch the line, and ask the crew to bring you home when the work is done.'],
+        journal: 'The final hunt calls for Fishing 72, an ocean reel and a charter to the deep offshore ground.' },
+      { id: 'squid-catch', kind: 'gather', fish: 'giant_squid', count: 1, objective: 'Catch a giant squid on the deep-ocean charter (Fishing 72, ocean reel)',
+        journal: 'The line went straight down, then rose alive with arms. The giant squid pulled against every turn of the reel until the crew shouted and the sea let go.' },
+      { id: 'abyss-back', kind: 'talk', npc: 'merrow-shore', objective: 'Return to Merrow with the giant squid account',
+        lines: ['I have sailed all my life and never seen one close enough to count its arms.', 'The ledger began with Mira and a net. It ends with a captain writing your name beside the deepest water on the chart. Keep fishing. The sea has more pages.'],
+        journal: 'Merrow signed the last page. The first shrimp from Mirrormere and the giant squid from the deep ocean now belong to the same story.' },
+    ],
+  },
+);
+
 export const QUEST_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 
 export const QUEST_POINTS_TOTAL = QUESTS.reduce((n, q) => n + q.points, 0);
