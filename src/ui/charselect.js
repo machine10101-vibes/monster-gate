@@ -81,7 +81,7 @@ export class CharacterSelect {
     this.draft = null;
     g.hud?.clearPlates?.();
     if (this.hourWas == null) this.hourWas = g.sky.hour;
-    g.sky.setHour(16.7);
+    g.sky.setHour(19.55);
     g.sky.camp = true;
     try {
       this.stage.show();
@@ -230,6 +230,15 @@ export class CharacterSelect {
     const c = this.roster.get(this.selectedId);
     const listMode = this.mode === 'list';
     $('cs-name').textContent = c?.name || '';
+    const sub = $('cs-sub');
+    if (sub) {
+      const i = c && listMode ? this.info.get(c.id) : null;
+      sub.replaceChildren();
+      if (i) {
+        sub.style.setProperty('--c', i.color);
+        sub.append(el('span', null, `Level ${i.level}`), el('i'), el('b', null, i.className), el('i'), el('span', null, `Rank ${RANK_LETTERS[i.rank]}`));
+      }
+    }
     const canEnter = !!c && listMode;
     const choose = $('cs-choose-world');
     const solo = $('cs-play-solo');
@@ -286,6 +295,7 @@ export class CharacterSelect {
     row.setAttribute('aria-selected', String(c.id === this.selectedId));
     row.tabIndex = 0;
     row.dataset.id = c.id;
+    row.style.setProperty('--c', i.color);
     const emblem = el('span', 'cs-emblem', (i.className || '?').charAt(0));
     emblem.style.setProperty('--c', i.color);
     const text = el('span', 'cs-info');
@@ -724,7 +734,7 @@ export class CharacterSelect {
 
   redraw() {
     // The preview wears the outfit the chosen class starts in.
-    this.stage.setPreview(this.draft.look, starterLook(this.draft.classId), starterHeld(this.draft.classId));
+    this.stage.setPreview(this.draft.look, starterLook(this.draft.classId), starterHeld(this.draft.classId), this.draft.classId);
   }
 
   onName() {

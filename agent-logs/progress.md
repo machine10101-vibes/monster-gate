@@ -1025,3 +1025,12 @@
 - Verification: `npx vite build` ok; `npm test` 937 pass / 0 fail; standalone front/back renders of each kit; in-game as a mage: stands at the designed hip height, no page errors.
 - Not done: other players, HUD portrait, camp line-up and character select still use the block figure; armour and weapons not redesigned; paladin/ranger not walked in-game individually (same code path).
 - Commit: see git log. Deployment: not published.
+
+## 2026-12-03 — Character select / creation screen overhaul
+- Task: big improvement to the character select and creation screen (environment detail, attractive UI).
+- Environment (`src/world/camp.js`): camp now at dusk (hour 19.55, stars); lineup and creation preview use the realistic hunter body with each class kit; new `buildScenery`: flagstone fire ring and paved way widening to a court at the gate, four animated braziers (lights), four war banners that sway, six glowing rune stones, camp gear (anvil, chest, cauldron, hay, well, rack, scarecrow, fence, sign), glowing mushrooms and crystals, giant trees, ground mist and rising embers, key/rim lights. Phone counts reduced.
+- UI (`src/ui/charselect.css`, new, loaded after skin.css; `index.html` adds `#cs-sub`; `charselect.js` sets row class colour and the level/class/rank line): glass panels with gold corner accents, class-coloured roster cards with selected glow, round emblems, gold Create button, glowing red "Choose world" call to action, larger title with ornament, selected-hunter banner, pill chips, round swatches, restyled creation panes for wide and phone layouts.
+- Test updated: `tests/visual-world.test.js` camp hour assertion 16.7 -> 19.55 (intentional design change).
+- Verification: `npx vite build` ok; `npm test` 937 pass / 0 fail; `node server/scripts/smoke.mjs` ok; browser screenshots at 1366x768 and 844x390 of select, create (class) and look tabs reviewed. Persistence not affected, not run.
+- Not checked: world-picker and delete-confirm dialogs were restyled by the shared rules but not screenshotted; portrait phone layout not screenshotted.
+- Commit: see git log. Deployment: not published (awaiting "publish").
