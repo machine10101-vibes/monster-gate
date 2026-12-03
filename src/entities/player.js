@@ -1243,6 +1243,7 @@ export class Player {
     let crouch = 0;
     let pivotX = 0;
     let pivotY = 0.55;
+    let atkHop = 0;
     let headPitch = 0;
     let headYaw = 0;
     let tilt = 0;
@@ -1320,6 +1321,7 @@ export class Player {
         if (step) {
           // Each weapon class plays its own keyed three-step chain (attackCombos.js).
           const k = sampleStep(step, tt, this.atkPose);
+          atkHop = k.hop || 0;
           rate = it.kind === 'melee' ? 44 : 34;
           armR = k.aR;
           armRz = k.aRz;
@@ -1965,7 +1967,7 @@ export class Player {
     // Spinning steps turn the whole body; the turn ends on a full circle so it hands back cleanly.
     this.pivot.rotation.y = this.state === 'attack' && this.attackStep ? this.atkPose.spin || 0 : cp?.spin || 0;
     this.pivot.rotation.z += (tilt * 0.4 - this.pivot.rotation.z) * Math.min(1, dt * 10);
-    this.pivot.position.y = pivotY;
+    this.pivot.position.y = pivotY + atkHop;
     this.armRig(dt);
   }
 }
