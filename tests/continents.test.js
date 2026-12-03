@@ -78,3 +78,11 @@ test('the World Creator switches between continents', () => {
   assert.match(hud, /title\.textContent = 'World Creator';/);
   assert.match(hud, /Noreldin and Casindora/);
 });
+
+test('Noreldin keeps every unbuilt tile as open ocean', () => {
+  const unbuilt = noreldin.tiles.filter((t) => !t.built);
+  assert.ok(unbuilt.length > 0, 'there are perimeter ocean tiles');
+  assert.ok(unbuilt.every((t) => t.biome === 'sea'), 'no phantom planned biome surrounds Noreldin');
+  assert.ok(unbuilt.every((t) => t.code === 'S'), 'ocean tiles use the sea code');
+  assert.ok(unbuilt.every((t) => t.blurb.includes('Open ocean')), 'ocean tiles are labeled clearly');
+});
