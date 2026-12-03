@@ -973,3 +973,11 @@
 - Server check: rating is server-owned (`characters.state.pvp`, written by pvp.js on match end; import resets it to 1000). No server change.
 - Verification: `npx vite build` ok; `npm test` 930 pass / 4 fail (same 4 pre-existing main failures: 141, 254, 497, 680); new `tests/pvp-rank.test.js` 2/2; `npm run test:persistence` 41/41; `node server/scripts/smoke.mjs` ok; Playwright: pill F→B at rating 1460, cached rating kept offline, maxHp 20, no page errors.
 - Not published (awaiting "publish").
+
+## 2026-12-03 — Volcanum model rebuilt to the new reference image
+- Task: "Using this image I want you to improve on volcanums 3d render" (reference: black lava-veined dragon, purple wings, tan horns, spiked mace tail).
+- Change: `src/entities/volcanum.js` rewritten on the same rig (same joints, `parts` contract, 5 tail segments) at 2x voxel density. Raised scale plates with a recessed lava-crack network, molten banded chest/belly/throat, tan swept horn crown, ember-tipped rock spines (purple crystals removed), hooked brown claws, lava-seamed wing bones over mottled violet sails, tail ends in a spiked mace (was a crystal fan). `VoxelModel.build` gained an opt-in `cullGlow` flag (default off, other models unchanged) so solid faces hidden behind opaque glow voxels are not meshed.
+- Iterations: (1) lava cracks covered most of the hide -> larger scales, thinner cracks, heat-gated glow; (2) curved horns/claws did not taper: `tube()` never advanced its length accumulator across segments -> fixed; (3) spine tips broke into loose voxels -> minimum tube radius raised; tail joints stepped -> each segment now tapers to the next.
+- Cost: 59k -> 194k triangles; first spawn builds in ~0.5 s (headless software GL). One instance in the world.
+- Verification: `npx vite build` ok; `npm test` 930 pass / 4 fail (same 4 pre-existing main failures: 141, 254, 497, 680), incl. mg-volcanum-rig and mg-volcanum; standalone renders from 5 angles compared with the reference; in-game spawn: idle -> chase, no page errors. Persistence and server untouched, so those suites were not re-run for this change.
+- Not published (awaiting "publish").
