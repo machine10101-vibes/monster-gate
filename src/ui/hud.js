@@ -24,6 +24,7 @@ import { mountTeleport } from './teleport.js';
 import { mountCarve, mountSmithy } from './smithy.js';
 import { mountFletching } from './fletching.js';
 import { mountForge } from './forge.js';
+import { mountInspect } from './inspect.js';
 import { mountJournal } from './journal.js';
 import { shortAddress } from '../wallet/klever.js';
 import { mountWalletSettings } from '../wallet/settings.js';
@@ -765,7 +766,7 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
     card?.querySelectorAll(':scope > .mg-corner').forEach((n) => n.remove());
@@ -1088,6 +1089,9 @@ export class HUD {
     } else if (name === 'storage') {
       title.textContent = 'Storage Crate';
       this.cleanup = mountStorage(body, game);
+    } else if (name === 'inspect') {
+      title.textContent = options.inspect?.name ? `${options.inspect.name}` : 'Inspect';
+      this.cleanup = mountInspect(body, game, options.inspect);
     } else if (name === 'gear') {
       title.textContent = 'Character';
       this.cleanup = mountGear(body, game);

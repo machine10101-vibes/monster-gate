@@ -430,3 +430,10 @@ Storage: `supabase/migrations/20261127180000_gilantre_exchange.sql` (table `mark
 ## Health
 
 `GET /healthz` (also `/health` and `/`) returns `{ ok, protocol, players, tickHz, aoi, aoiNear, farHz, zoneCap }`.
+
+## Hunter targeting, inspect and healing (client to server, then server to client)
+
+- `gear_report` `{ weapon, armor: { helm, chest, arms, legs, boots, shield, neck, book, quiver } }`: what the hunter wears. Ids are checked against the catalog; rate limited to one per 400 ms.
+- `inspect` `{ target_id }` returns `inspect_result` `{ ok, id, name, look, gear }` (equipment only, never stats); one per 700 ms.
+- `heal_target` `{ target_id, amount }`: a heal on another hunter. The server checks they are online, not the caster, within 26 units, not more than one per 600 ms, and (in the Colosseum) on the same team; the amount is capped at 60. The target receives `healed` `{ from_id, from_name, amount }` and applies it to their own health.
+- `move` carries `max_hp`; player views carry `max_hp` so the target frame can show a hunter's health bar.

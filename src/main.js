@@ -117,6 +117,8 @@ import { clamp, lerp } from './engine/voxel.js';
 import { monsterAudible, shakeFalloff } from './engine/shakeFalloff.js';
 import { noteLoot } from './ui/lootFeed.js';
 import { hideLootWindow, lootWindowTarget, refreshLootWindow, showLootWindow } from './ui/lootWindow.js';
+import { Targeting } from './systems/targeting.js';
+import { mountTargetFrame } from './ui/targetFrame.js';
 import { armoredDamage, hitChance } from './data/combatStats.js';
 import { exitGameFullscreen, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
@@ -244,7 +246,11 @@ class Game {
     this.input = new Input(this.canvas);
     this.input.canTabCamera = () => this.started && !this.uiBlocking && !this.hud?.panelOpen;
     // Right-click on a slain monster's body opens its loot; anywhere else it is still the evade.
-    this.input.onSecondary = (x, y) => this.started && !this.uiBlocking && this.rightClickBody(x, y);
+    this.input.onSecondary = (x, y) => this.started && !this.uiBlocking && (this.rightClickBody(x, y) || this.targeting.rightClick(x, y));
+    // Clicking a monster, a townsperson or a hunter targets it (portrait and health bar beside the hunter's own).
+    this.targeting = new Targeting(this);
+    this.targetFrame = mountTargetFrame(this);
+    this.input.onPrimary = (x, y) => { if (this.started && !this.uiBlocking) this.targeting.clickSelect(x, y); };
     this.hud.layoutHud();
     const buildEl = document.getElementById('build-id');
     if (buildEl) buildEl.textContent = BUILD_ID;
@@ -2308,6 +2314,61 @@ class Game {
     }
   }
 
+  /** Asks the world for another hunter's equipment; the answer opens their inspect window. */
+  inspectHunter(player) {
+    if (!player?.id) return false;
+    if (!this.mmo?.requestInspect?.(player.id)) {
+      this.hud.toast('Inspecting needs the online world.', 1600);
+      return false;
+    }
+    return true;
+  }
+
+  onInspectResult(msg) {
+    if (!msg?.ok) {
+      this.hud.toast(msg?.message || 'Could not inspect that hunter.', 1800);
+      return;
+    }
+    this.hud.openPanel('inspect', this, { inspect: msg });
+    this.hud.panelId = 'inspect';
+    this.audio.select();
+  }
+
+  /** Another hunter healed this one: the mending is applied to this hunter's own health. */
+  onHealed(msg) {
+    const p = this.player;
+    if (!p || p.dead) return;
+    const n = Math.max(0, Math.min(60, Math.round(Number(msg?.amount) || 0)));
+    if (!n) return;
+    const before = p.hp;
+    p.heal(n);
+    const got = Math.max(0, Math.round(p.hp - before));
+    if (got > 0) this.hud.floatText(...this.screenOf(p.pos.x, p.pos.y + 2.2, p.pos.z), '+' + got, 'gold');
+    this.hud.toast(`${String(msg.from_name || 'A hunter').slice(0, 24)} healed you`, 1400);
+    this.audio.select();
+  }
+
+  /** What this hunter wears, as ids. Sent to the world whenever it changes so others can inspect it. */
+  gearReport() {
+    const d = this.progress.data;
+    const armor = {};
+    for (const [slot, id] of Object.entries(d.armor || {})) if (id) armor[slot] = id;
+    return { weapon: d.weapon || null, armor };
+  }
+
+  syncGearReport(dt) {
+    this.gearReportT = (this.gearReportT || 0) - dt;
+    if (this.gearReportT > 0 || !this.mmo) return;
+    this.gearReportT = 1.5;
+    const report = this.gearReport();
+    const key = JSON.stringify(report);
+    if (key === this.gearReportKey && this.gearReportConn === this.mmo.ws) return;
+    if (this.mmo.sendGearReport?.(report)) {
+      this.gearReportKey = key;
+      this.gearReportConn = this.mmo.ws;
+    }
+  }
+
   /** Hotbar taps select gear. Potions and philters are drunk on the tap. */
   onHotbar(i) {
     const it = this.items[i];
@@ -3538,6 +3599,13 @@ class Game {
   faceForAction() {
     const P = this.player;
     if (this.debug?.facingLock || (this.debug?.autoAttack && this.debug.autoLock && !this.debug.autoLock.dead)) return;
+    // A hostile target is the auto target: attacks and skills turn to it instead of the mouse.
+    const locked = this.targeting?.attackTarget();
+    if (locked) {
+      const d = Math.hypot(locked.x - P.pos.x, locked.z - P.pos.z) || 1;
+      P.yaw = Math.atan2((locked.x - P.pos.x) / d, (locked.z - P.pos.z) / d);
+      return;
+    }
     const f = P.facing;
     if (this.input.touch) {
       const m = this.nearestMonster(5.5, P.pos, f);
@@ -3592,6 +3660,7 @@ class Game {
    */
   strikeMonster(m, dmg, dx, dz, knock, crit = false, kind = 'melee') {
     if (!m || m.dead) return false;
+    this.targeting?.autoAcquire(m);
     // Attack decides whether a weapon hit lands; skills, spells and damage over time always land.
     const weapon = kind === 'melee' || kind === 'ranged';
     if (weapon && Math.random() >= hitChance(this.progress?.level?.('attack') || 1, m.level || 1)) {
@@ -4782,6 +4851,7 @@ class Game {
     if (inp.take('escape')) {
       if (hud.panelOpen) hud.closePanel();
       else if (lootWindowTarget()) hideLootWindow();
+      else if (this.targeting?.current) { this.targeting.stopFollow(true); this.targeting.clear(); }
       else if (this.talkNpc) {
         hud.hideDialog();
         this.talkNpc = null;
@@ -5096,7 +5166,11 @@ class Game {
     this.rawDt = rawDt;
     const t = this.time;
     this.input.update();
+    this.targeting?.steer(this.input);
     this.handleInput();
+    this.targeting?.update();
+    this.targetFrame?.paint?.();
+    this.syncGearReport(dt);
 
     // Debug cloudshadow=strong only: freeze lighting for screenshots. Never saved.
     if (this.started && !(this.debug && this.sky?.cloudShadowStrong)) this.sky.setHour(this.sky.hour + rawDt / 50);

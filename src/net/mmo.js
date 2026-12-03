@@ -721,6 +721,14 @@ export class MmoClient {
       this.view?.playRemoteSkill?.(msg);
       return;
     }
+    if (msg.type === 'inspect_result') {
+      this.game?.onInspectResult?.(msg);
+      return;
+    }
+    if (msg.type === 'healed') {
+      this.game?.onHealed?.(msg);
+      return;
+    }
     if (msg.type === 'combat_result') {
       this.view?.applyCombatResult?.(msg);
       return;
@@ -1034,6 +1042,27 @@ export class MmoClient {
   claimRiftChest() {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false) return false;
     this.ws.send(encode('rift_chest_claim'));
+    return true;
+  }
+
+  /** What this hunter wears, so other hunters can inspect it. */
+  sendGearReport(gear) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false || !gear) return false;
+    this.ws.send(encode('gear_report', { weapon: gear.weapon, armor: gear.armor }));
+    return true;
+  }
+
+  /** Ask the world for another hunter's equipment. The answer arrives as inspect_result. */
+  requestInspect(targetId) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false || !targetId) return false;
+    this.ws.send(encode('inspect', { target_id: String(targetId) }));
+    return true;
+  }
+
+  /** Cast a heal on another hunter: the world checks range and rate and tells them. */
+  healHunter(targetId, amount) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false || !targetId) return false;
+    this.ws.send(encode('heal_target', { target_id: String(targetId), amount: Math.round(amount) }));
     return true;
   }
 

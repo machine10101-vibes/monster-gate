@@ -188,7 +188,7 @@ const paladin = {
       color: '#ffe08a',
       skills: [
         { id: 'devotion', name: 'Devotion', kind: 'passive', cost: 1, shape: 'cross', desc: 'Smite and holy healing are 12% stronger. +8 spirit and +4 health.' },
-        { id: 'layhands', name: 'Lay on Hands', kind: 'active', cost: 1, shape: 'heart', resource: 16, cd: 8, power: 22, desc: 'A burst of light mends you where you stand.' },
+        { id: 'layhands', name: 'Lay on Hands', kind: 'active', cost: 1, shape: 'heart', resource: 16, cd: 8, power: 22, desc: 'A burst of light mends you where you stand, or the hunter you have targeted.' },
         { id: 'smite', name: 'Smite', kind: 'special', cost: 2, shape: 'spark', resource: 14, cd: 5, power: 16, desc: 'A bolt of holy light. It strikes one foe and mends you for part of the blow.' },
         { id: 'beacon', name: 'Beacon', kind: 'passive', cost: 1, shape: 'nova', desc: 'Lay on Hands mends more. Smite returns more of the life it spends. Holy spells hit a little harder.' },
         { id: 'consecration', name: 'Consecration', kind: 'special', cost: 2, shape: 'ring', resource: 24, cd: 14, radius: 3.4, dur: 6, dps: 6, heal: 4, desc: 'Holy ground under your feet. It burns foes and mends you while you stand in it.' },
