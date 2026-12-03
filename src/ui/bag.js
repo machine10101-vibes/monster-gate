@@ -131,10 +131,12 @@ export function mountBag(body, game, options = {}) {
     order.onchange = () => { sort = order.value; paint(); };
     const find = document.createElement('button');
     find.type = 'button';
+    find.className = 'btn';
     find.textContent = 'Find';
     find.onclick = () => { query = search.value; paint(); };
     const reset = document.createElement('button');
     reset.type = 'button';
+    reset.className = 'btn';
     reset.textContent = 'Clear';
     reset.onclick = () => { query = ''; sort = 'default'; paint(); };
     controls.append(search, find, reset, order);

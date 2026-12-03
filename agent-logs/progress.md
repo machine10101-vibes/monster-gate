@@ -1038,3 +1038,11 @@
 ## 2026-12-03 — Published realistic hunter bodies + character screen
 - PR #420 merged to main (merge commit bbc57e0b). Render deploy dep-dc8p4529lscs738u0n90 triggered for the merge commit.
 - Pre-merge verification on the same head: vite build ok, npm test 937/0, smoke ok.
+
+## 2026-12-03 — Intro video start, game-wide glass UI, legendary attacks and casts
+- Intro video: the world build held the main thread, so the clip sat on its poster. `mountLoading` now exposes `waitForStart()` (resolves on `playing`/first `timeupdate`, error, reduced motion, or a 2.5 s cap) and `startGame` awaits it before `new Game()`.
+- UI: new `src/ui/glass.css` (after skin.css) swaps the skin's 9-slice images and panel fill for dark glass, thin gold lines and gold corner accents, so every menu, button, tab, slot and HUD plaque matches the character screen with border widths and breakpoints untouched. Bag Find/Clear buttons given the `btn` class.
+- Combat: `attackCombos.js` gains `hop` channel plus per-style FLAIR (leaping finishers for sword, greatsword, hammer, axe, spear, scythe, dual, claws, staff, wand; full-turn whirls for greatsword opener, spear sweep, dual and wand finishers); `player.js` lifts the body by the hop. `skillfx.js`: `legendSwing` (class-coloured afterimage crescents, edge sparks, finisher force wave, light pillar, leap landing shock + shake) on every melee swing and `legendCast` (class-coloured power circle, rune pillars, rising motes, extra pillar + shake for long-cooldown skills) under every skill.
+- Verification: `npx vite build` ok; `npm test` 937/0; `node server/scripts/smoke.mjs` ok; `tests/mg-boot.test.js` 15/0. Browser: in-game HUD + bag, gear, stats, spellbook, catalog, quest, settings, friends at 1366x768; HUD, bag, gear, stats, quest, settings at 1024x768 and 844x390; character select/create at 1024x768 and 844x390; no page errors. Every skill cast once per class with no exceptions; sword finisher leap confirmed (hop peak 0.5) and posed frames reviewed.
+- Not checked: portrait phone (capture did not complete); intro-video timing on a real device/network; leaps/whirls only viewed for the sword, other weapons verified by data/tests only; other players (remote.js) do not show the hop; smooth-motion look of effects (headless renderer too slow to judge).
+- Commit: see git log. Deployment: not published.

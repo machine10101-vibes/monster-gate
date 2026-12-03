@@ -160,6 +160,7 @@ export function mountLoading(root = globalThis.document, opts = {}) {
     return {
       el, startedAt,
       setProgress(p, t) { return setLoadProgress(fill, text, p, t); },
+      async waitForStart() { return true; },
       async waitForVideo() { return true; },
       async dismiss() { return true; },
     };
@@ -198,6 +199,11 @@ export function mountLoading(root = globalThis.document, opts = {}) {
     resolveVideoDone();
     return true;
   };
+  // Resolves once the intro is actually on screen and moving (or never will be), so the heavy,
+  // main-thread world build can hold off until then instead of stalling the clip's first frames.
+  let resolveVideoStarted = () => {};
+  const videoStarted = new Promise((resolve) => { resolveVideoStarted = resolve; });
+  const isMoving = () => !!video && !video.paused && Number(video.currentTime) > 0 && Number(video.readyState) >= 2;
   if (reduced) {
     try { video?.pause?.(); } catch { /* ignore */ }
     resolveVideoDone();
@@ -205,13 +211,24 @@ export function mountLoading(root = globalThis.document, opts = {}) {
     video.loop = false;
     video.muted = true;
     video.playsInline = true;
+    const started = () => {
+      el.classList.add('video-playing');
+      resolveVideoStarted();
+    };
     video.addEventListener('play', () => el.classList.add('video-playing'));
-    video.addEventListener('ended', finish);
-    video.addEventListener('error', failVideo);
-    video.addEventListener('abort', failVideo);
+    video.addEventListener('playing', started);
+    video.addEventListener('timeupdate', () => { if (isMoving()) started(); });
+    video.addEventListener('ended', () => { resolveVideoStarted(); finish(); });
+    video.addEventListener('error', () => { resolveVideoStarted(); failVideo(); });
+    video.addEventListener('abort', () => { resolveVideoStarted(); failVideo(); });
+    // The markup autoplays the clip before this bundle runs, so it may already be going
+    // (or already over) by the time these listeners attach.
+    if (isMoving()) started();
+    if (video.ended) { resolveVideoStarted(); finish(); }
     const play = video.play?.();
-    if (play && typeof play.catch === 'function') play.catch(failVideo);
+    if (play && typeof play.catch === 'function') play.catch(() => { resolveVideoStarted(); failVideo(); });
   } else resolveVideoDone();
+  if (reduced || !video) resolveVideoStarted();
 
   if (tipEl) {
     tipEl.textContent = nextTip(0);
@@ -227,6 +244,14 @@ export function mountLoading(root = globalThis.document, opts = {}) {
     el,
     startedAt,
     setProgress(p, t) { return setLoadProgress(fill, text, p, t); },
+    /** Wait (briefly) for the intro to be visibly playing before starting main-thread-heavy work. */
+    async waitForStart({ timeoutMs = 2500 } = {}) {
+      if (reduced || held || !video) return true;
+      let timer = 0;
+      await Promise.race([videoStarted, new Promise((resolve) => { timer = setTimeout(resolve, Math.max(0, timeoutMs)); })]);
+      if (timer) clearTimeout(timer);
+      return true;
+    },
     async waitForVideo({ timeoutMs } = {}) {
       if (reduced || held || !video) return true;
       const duration = Number(video.duration);

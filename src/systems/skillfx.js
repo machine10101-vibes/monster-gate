@@ -436,6 +436,78 @@ export function meleeSwing(game, p, it, combo, reach, shape = null) {
   }
   const h = handPos(p);
   v.glow(h.x + f.x * 0.55, h.y, h.z + f.z * 0.55, spec.c, 0.42, 0.1, { grow: 0.15, gain: 0.55 });
+  legendSwing(game, p, { spec, heavy, shape, radius, thick, reach, yaw, combo });
+}
+
+/** Each class's own energy: it echoes every swing and lights every cast circle. */
+const CLASS_AURA = {
+  warrior: { c: 0xff7a2a, hot: 0xffd27a, dust: 0x4a2e1c },
+  paladin: { c: 0xffe08a, hot: 0xfffef0, dust: 0x5a4a2a },
+  ranger: { c: 0x8fe35a, hot: 0xeaffc0, dust: 0x2e3a1e },
+  mage: { c: 0x8f9cff, hot: 0xe6eaff, dust: 0x2a2a4a },
+};
+function classAura(game) {
+  return CLASS_AURA[game.progress?.classId] || CLASS_AURA.warrior;
+}
+
+/**
+ * The heroic layer on top of every melee swing: an afterimage crescent in the class's energy,
+ * sparks thrown off the edge, and for finishers a wave that tears forward, a pillar of light at
+ * the point of impact and, when the hunter came down out of a leap, a ground-shaking landing.
+ */
+function legendSwing(game, p, o) {
+  const v = game.vfx;
+  const f = p.facing;
+  const au = classAura(game);
+  const { spec, heavy, shape, radius, thick, reach, yaw, combo } = o;
+  const x = p.pos.x;
+  const z = p.pos.z;
+  const y = p.pos.y + 1.0;
+  const step = p.attackStep;
+  if (!shape?.thrust) {
+    const dir = shape?.flip ?? (combo === 1 ? -1 : 1);
+    const tilt = shape?.spin ? 0 : shape?.tilt ?? dir * 0.38;
+    const sweep = shape?.spin ? Math.PI * 2 - 0.2 : heavy ? 2.6 : (shape?.sweep ?? 2.3);
+    // Afterimage: a wider, softer crescent a beat behind the blade.
+    v.slashArc(x, y + 0.05, z, yaw, { radius: radius * 1.22, thick: thick * 0.55, sweep, color: au.c, hot: au.hot, tilt, flip: dir, life: heavy ? 0.36 : 0.24, sweepT: heavy ? 0.2 : 0.13, delay: 0.035, gain: heavy ? 0.85 : 0.55, tail: 0.9 });
+    if (heavy) v.slashArc(x, y + 0.1, z, yaw, { radius: radius * 1.42, thick: thick * 0.32, sweep, color: au.hot, hot: 0xffffff, tilt, flip: dir, life: 0.4, sweepT: 0.22, delay: 0.07, gain: 0.5, tail: 0.95 });
+  }
+  // Sparks flung off the cutting edge, fanned across the arc.
+  const n = v.n(heavy ? 14 : 6);
+  for (let i = 0; i < n; i++) {
+    const a = yaw + R(-1, 1) * (shape?.spin ? Math.PI : shape?.thrust ? 0.15 : 0.9);
+    const dx = Math.sin(a);
+    const dz = Math.cos(a);
+    const sp = R(4, heavy ? 11 : 7);
+    v.spark(x + dx * radius * 0.9, y + R(-0.3, 0.4), z + dz * radius * 0.9, dx * sp, R(0.5, 3), dz * sp, i % 3 ? au.c : au.hot, R(0.04, 0.07), R(0.25, 0.5), 5, 1.2);
+  }
+  if (!heavy) return;
+  const gx = x + f.x * reach * 0.85;
+  const gz = z + f.z * reach * 0.85;
+  const gy = game.world.heightAt(gx, gz);
+  // A wave of force tears on past the blade.
+  for (let i = 1; i <= 3; i++) {
+    const d = reach * (0.55 + i * 0.5);
+    v.slashArc(x + f.x * d, y, z + f.z * d, yaw, { radius: radius * (0.7 - i * 0.08), thick: thick * (0.9 - i * 0.18), sweep: 1.7 - i * 0.2, color: au.c, hot: au.hot, tilt: shape?.tilt ?? 1.2, life: 0.22, sweepT: 0.08, delay: 0.05 + i * 0.045, gain: 0.8 - i * 0.15, tail: 0.9 });
+  }
+  v.prism(gx, gy, gz, { w: 0.5, h: 3.4, segs: 5, color: au.c, core: au.hot, rise: 0.05, hold: 0.07, fall: 0.3, taper: 0.25, alpha: 0.6 });
+  v.ring(gx, gy + 0.12, gz, { color: au.hot, r0: 0.3, r1: 2.6, life: 0.42, thick: 0.1, delay: 0.06 });
+  v.flash(gx, gy + 1, gz, au.c, 3.2, 0.2);
+  if (step?.leap) {
+    // Landing out of a leap: the ground answers.
+    const big = Math.min(1.6, 0.8 + step.leap[0]);
+    v.ring(x, p.pos.y + 0.1, z, { color: au.c, r0: 0.4, r1: 3.2 * big, life: 0.5, thick: 0.2, fill: 0.12 });
+    v.ring(x, p.pos.y + 0.14, z, { color: 0xffffff, r0: 0.2, r1: 2.0 * big, life: 0.3, thick: 0.12 });
+    v.scorch(gx, gz, 0.75 * big, au.dust, 0.3, 3);
+    const k = v.n(16);
+    for (let i = 0; i < k; i++) {
+      const a = (i / k) * TAU + R(0, 0.3);
+      const sp = R(3, 6.5) * big;
+      game.fx?.emit?.(x + Math.cos(a) * 0.5, p.pos.y + 0.15, z + Math.sin(a) * 0.5, Math.cos(a) * sp, R(1.2, 3.2), Math.sin(a) * sp, i % 2 ? 0x8a7a66 : au.dust, R(0.12, 0.24), R(0.4, 0.8), 7);
+      v.spark(x + Math.cos(a) * 0.6, p.pos.y + 0.2, z + Math.sin(a) * 0.6, Math.cos(a) * sp * 1.4, R(2.5, 6), Math.sin(a) * sp * 1.4, i % 3 ? au.c : au.hot, 0.06, R(0.35, 0.6), 9, 0.6);
+    }
+    game.shake?.(0.32 * big);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -518,6 +590,58 @@ function launch(game, p, color, kind) {
   }
 }
 
+/**
+ * The heroic layer under every skill: a circle of power drawn at the caster's feet in the class's
+ * energy, power gathering in to the body, motes rising through the cast and a burst as it goes off.
+ * The great skills (long cooldowns) also raise a ring of light pillars and shake the ground.
+ */
+function legendCast(game, p, id, color, dur) {
+  const v = game.vfx;
+  const au = classAura(game);
+  const sk = SKILLS[id] || {};
+  const great = (sk.cd || sk.cooldown || 0) >= 20 || !!sk.ult;
+  const x = p.pos.x;
+  const z = p.pos.z;
+  const gy = p.pos.y + 0.07;
+  const R0 = great ? 2.3 : 1.55;
+  const hold = Math.max(0.42, dur + 0.15);
+  const at = (dy) => () => ({ x: p.pos.x, y: p.pos.y + 0.07 + dy, z: p.pos.z });
+  // The circle: a held outer line, a counter-turning inner line, and power drawn in to the body.
+  v.ring(x, gy, z, { color: au.c, r0: R0 * 0.96, r1: R0, life: hold, thick: 0.05, fill: 0.1, follow: at(0), spin: 1.4, fadePow: 2.2 });
+  v.ring(x, gy + 0.01, z, { color, r0: R0 * 0.7, r1: R0 * 0.74, life: hold, thick: 0.07, follow: at(0.01), spin: -2.2, fadePow: 2.2 });
+  v.ring(x, gy + 0.02, z, { color: au.hot, r0: R0 * 1.25, r1: 0.25, life: Math.min(0.34, hold * 0.7), thick: 0.12, ease: 'in', follow: at(0.02) });
+  v.ring(x, gy + 0.03, z, { color: 0xffffff, r0: 0.25, r1: R0 * 1.5, life: 0.34, thick: 0.1, delay: Math.min(0.3, hold * 0.6) });
+  v.flash(x, p.pos.y + 1.1, z, color, great ? 4 : 2.4, 0.22);
+  // Rune marks standing on the circle.
+  const marks = v.n(great ? 8 : 5);
+  const a0 = R(0, TAU);
+  for (let i = 0; i < marks; i++) {
+    const a = a0 + (i / marks) * TAU;
+    const mx = x + Math.cos(a) * R0;
+    const mz = z + Math.sin(a) * R0;
+    v.prism(mx, gy, mz, { w: great ? 0.2 : 0.13, h: great ? 2.6 : 0.9, segs: great ? 5 : 3, color: i % 2 ? color : au.c, core: au.hot, rise: 0.08 + i * 0.012, hold: hold * 0.55, fall: 0.28, taper: 0.2, alpha: great ? 0.55 : 0.5 });
+  }
+  if (great) {
+    v.prism(x, gy, z, { w: 1.1, h: 5.5, segs: 6, color: au.c, core: 0xffffff, rise: 0.1, hold: 0.12, fall: 0.4, taper: 0.15, alpha: 0.32 });
+    game.shake?.(0.22);
+  }
+  // Motes climb off the circle for as long as the cast lasts.
+  v.add({
+    update: (dt, self) => {
+      if (self.t > hold || p.dead) return false;
+      const n = dt * (great ? 70 : 40) * v.density;
+      for (let i = 0; i < n || Math.random() < n - Math.floor(n); i++) {
+        if (i >= 6) break;
+        const a = R(0, TAU);
+        const r = R0 * R(0.55, 1);
+        v.spark(p.pos.x + Math.cos(a) * r, p.pos.y + 0.1, p.pos.z + Math.sin(a) * r, -Math.cos(a) * 0.6, R(1.6, 3.8), -Math.sin(a) * 0.6, Math.random() < 0.3 ? au.hot : Math.random() < 0.5 ? color : au.c, R(0.04, 0.08), R(0.45, 0.85), -1.2, 0.3);
+        if (i >= n - 1) break;
+      }
+      return true;
+    },
+  });
+}
+
 export const SKILLFX = {
   /** Charge burst at the casting hand, then a trail that follows the hand through the skill's body animation. */
   castFlourish(game, p, id) {
@@ -527,6 +651,7 @@ export const SKILLFX = {
     const v = game.vfx;
     const dur = Math.max(0.3, (p.castDur || 0.5) * 0.8);
     p.obj?.updateMatrixWorld(true);
+    legendCast(game, p, id, color, dur);
     const sides = hands === 'B' ? ['R', 'L'] : [hands];
     const trails = sides.map((side) => {
       const h = handWorld(p, side);

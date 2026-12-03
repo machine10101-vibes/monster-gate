@@ -41,6 +41,10 @@
  *   dmg/reach/knock  multipliers for this step (finishers hit harder)
  *   arc     'full' hits all around (spins); otherwise the item's arc
  *   fx      slash VFX shape: { tilt, flip, sweep, thrust, spin, heavy }
+ *   leap    [height, from, to] the hunter leaves the ground between `from` and `to` (normally the
+ *           hit frame): coil, spring, tuck the legs, and land with the blow
+ *   whirl   [from, to, dir] one full body turn (dir * 360 degrees) wound up over that span, so the
+ *           weapon comes round into the target as the turn completes
  */
 
 const TAU = Math.PI * 2;
@@ -55,7 +59,7 @@ const EASE = {
   hold: () => 0,
 };
 
-const CHANNELS = ['aR', 'aRz', 'aL', 'aLz', 'eR', 'eL', 'ty', 'ln', 'cr', 'tl', 'lL', 'lR', 'hp', 'rl', 'wp', 'wy', 'wr', 'lv', 'spin', 'aim', 'two', 'dw', 'pull', 'arw'];
+const CHANNELS = ['aR', 'aRz', 'aL', 'aLz', 'eR', 'eL', 'ty', 'ln', 'cr', 'tl', 'lL', 'lR', 'hp', 'rl', 'wp', 'wy', 'wr', 'lv', 'spin', 'aim', 'two', 'dw', 'pull', 'arw', 'hop'];
 
 const ZERO = Object.fromEntries(CHANNELS.map((c) => [c, 0]));
 
@@ -522,6 +526,23 @@ COMBOS.axe = [
 /* resolution                                                         */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Heroic flair per style and step: which blows leave the ground and which come out of a full turn.
+ * Kept apart from the key tables so the hand-posed arms and torso stay as authored.
+ */
+const FLAIR = {
+  sword: [null, null, { leap: 0.6 }],
+  greatsword: [{ whirl: -1 }, null, { leap: 0.8, air: 0.32 }],
+  hammer: [null, null, { leap: 1.0, air: 0.34 }],
+  spear: [null, { whirl: -1, turn: 0.3 }, { leap: 0.32, air: 0.24 }],
+  scythe: [null, null, { leap: 0.4, air: 0.3 }],
+  dual: [null, null, { leap: 0.65, whirl: -1, turn: 0.36 }],
+  claws: [null, null, { leap: 0.7, air: 0.3 }],
+  axe: [null, null, { leap: 0.75, air: 0.32 }],
+  staff: [null, null, { leap: 0.42, air: 0.36 }],
+  wand: [null, null, { leap: 0.28, whirl: 1, turn: 0.4 }],
+};
+
 function resolve(style, steps) {
   const guard = { ...ZERO, ...GUARD[style] };
   return steps.map((step) => {
@@ -533,7 +554,12 @@ function resolve(style, steps) {
       keys.push({ t, e: e || 'io', p });
       prev = p;
     }
-    return { ...step, style, guard, keys };
+    const i = steps.indexOf(step);
+    const flair = FLAIR[style]?.[i] || {};
+    const out = { ...step, style, guard, keys };
+    if (flair.leap) out.leap = [flair.leap, Math.max(0.04, step.hit - (flair.air || 0.3)), step.hit];
+    if (flair.whirl) out.whirl = [Math.max(0.02, step.hit - (flair.turn || 0.34)), step.hit, flair.whirl];
+    return out;
   });
 }
 
@@ -588,7 +614,34 @@ export function sampleStep(step, tt, out = {}) {
   const u = Math.min(1, Math.max(0, (t - a.t) / span));
   const k = (EASE[b.e] || EASE.io)(u);
   for (const c of CHANNELS) out[c] = a.p[c] + (b.p[c] - a.p[c]) * k;
+  if (step.leap) {
+    const [h, t0, t1] = step.leap;
+    const air = stepAir(step, t);
+    out.hop += h * air;
+    // Legs split and tuck in the air; the knees coil before take-off and soak the landing.
+    out.lL += 0.55 * air;
+    out.lR -= 0.7 * air;
+    out.ln -= 0.1 * air;
+    if (t < t0) out.cr += 0.13 * Math.max(0, 1 - (t0 - t) / 0.14);
+    else if (t > t1) out.cr += 0.09 * Math.max(0, 1 - (t - t1) / 0.2);
+  }
+  if (step.whirl) {
+    const [t0, t1, dir] = step.whirl;
+    const w = Math.min(1, Math.max(0, (t - t0) / Math.max(1e-4, t1 - t0)));
+    // Slow to start, fastest as the weapon arrives.
+    out.spin += dir * TAU * (w * w * (1.6 - 0.6 * w));
+  }
   return out;
+}
+
+/** 0..1 height of a leaping step at normalised time tt (0 on the ground). */
+export function stepAir(step, tt) {
+  const l = step.leap;
+  if (!l) return 0;
+  const u = (tt - l[1]) / Math.max(1e-4, l[2] - l[1]);
+  if (u <= 0 || u >= 1) return 0;
+  // Rises quickly, hangs, then drops hard into the hit.
+  return Math.pow(Math.sin(Math.PI * Math.pow(u, 0.8)), 0.85);
 }
 
 /** Forward drive of a step at normalised time tt (world units per second). */

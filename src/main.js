@@ -5,6 +5,7 @@ import '@fontsource/pixelify-sans/600.css';
 import './style.css';
 import './ui/theme.css';
 import './ui/skin.css';
+import './ui/glass.css';
 import './ui/charselect.css';
 import './ui/hunterHud.css';
 import { SKILL_SLOTS } from './data/skillSlots.js';
@@ -5808,7 +5809,7 @@ async function startGame() {
     location.replace(adminHref());
     return;
   }
-  // Start WebGL and world generation immediately alongside the branded intro.
+  // Start WebGL and world generation alongside the branded intro, as soon as the clip is moving.
   // The intro is only awaited when the game is ready to dismiss the loading UI.
   const bootSearch = typeof location !== 'undefined' ? location.search : '';
   if (shouldDropOnlineWithoutSession({ search: bootSearch })) {
@@ -5818,6 +5819,9 @@ async function startGame() {
     showBootGlFail();
     return;
   }
+  // Building the renderer and the world holds the main thread for seconds at a time. Let the
+  // intro clip get its first frames on screen first, or it sits on its poster until that work yields.
+  if (loadingScreen?.waitForStart) await loadingScreen.waitForStart();
   let game;
   try {
     game = new Game();
