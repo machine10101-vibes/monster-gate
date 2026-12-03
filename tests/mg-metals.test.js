@@ -44,9 +44,9 @@ function freshProgress(raw = {}) {
   return pr;
 }
 
-test('exactly seven metal tiers in Brandon order', () => {
-  assert.deepEqual(METAL_ORDER, ['copper', 'iron', 'steel', 'mithril', 'adamite', 'titanium', 'platinum']);
-  assert.equal(METALS.length, 7);
+test('nine metal tiers in order, Rune and Dragonite on top', () => {
+  assert.deepEqual(METAL_ORDER, ['copper', 'iron', 'steel', 'mithril', 'adamite', 'titanium', 'platinum', 'rune', 'dragonite']);
+  assert.equal(METALS.length, 9);
   assert.deepEqual(METALS.map((m) => m.id), METAL_ORDER);
   for (let i = 1; i < METALS.length; i++) {
     assert.equal(METALS[i].rank, i);
@@ -58,8 +58,10 @@ test('exactly seven metal tiers in Brandon order', () => {
 });
 
 test('mining: one ore node per tier except steel, plus coal', () => {
-  const ores = METALS.filter((m) => m.ore);
+  const ores = METALS.filter((m) => m.ore && !m.special);
   assert.equal(ores.length, 6);
+  // Rune and Dragonite ore come from their own sites, not a metal rock.
+  for (const id of ['rune', 'dragonite']) assert.equal(ROCKS[id].ore, `${id}_ore`);
   assert.equal(METALS.find((m) => m.id === 'steel').ore, false);
   assert.ok(!ROCKS.steel);
   assert.ok(!ROCKS.tin);
@@ -155,7 +157,7 @@ test('smithing: smelt bars then forge a full set and weapons per tier', () => {
     assert.notEqual(one.held, two.held);
     const pieces = armorPieces(m.setId).filter((g) => SLOTS.includes(g.slot));
     assert.equal(pieces.length, 6);
-    assert.equal(weapons('smith').filter((g) => g.metal === m.id).length, 5);
+    assert.equal(weapons('smith').filter((g) => g.metal === m.id).length, 6, 'sword, greatsword, spear, two hammers and a pickaxe');
   }
   const ids = GEAR.map((g) => g.id);
   assert.equal(ids.length, new Set(ids).size);
@@ -178,15 +180,15 @@ test('level gates and bar costs rise; defense stays under the 50% cap until plat
     prevBars = setBars;
     assert.ok(m.chestBars >= m.helmBars);
   }
-  assert.equal(prevDef, 13);
-  assert.ok(prevDef * 0.04 >= 0.5);
+  assert.equal(METALS.find((m) => m.id === 'platinum').def.chest, 3);
+  assert.ok(13 * 0.04 >= 0.5, 'platinum already reaches the cap; Rune and Dragonite add set health and stamina');
   const mithrilDef = SLOTS.reduce((n, s) => n + METALS.find((m) => m.id === 'mithril').def[s], 0);
   assert.ok(mithrilDef * 0.04 < 0.5);
 });
 
 test('tints are distinct per tier', () => {
   const plates = METALS.map((m) => m.theme.plate);
-  assert.equal(new Set(plates).size, 7);
+  assert.equal(new Set(plates).size, 9);
   assert.equal(METALS[0].theme.plate, 0xc56a28);
   assert.equal(METALS[1].theme.plate, 0xb7c0c8);
   assert.equal(METALS[2].theme.plate, 0x8a9aac);

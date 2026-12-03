@@ -1,3 +1,4 @@
+import { METALS, pickaxePower } from '../data/metals.js';
 import * as THREE from 'three';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, burnChance, burnXp, burntGoodId, chopChance, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, pickFish, treeByLog } from '../data/gathering.js';
 import { buildCampfire, goodsVoxels } from '../world/gatherModels.js';
@@ -6,6 +7,16 @@ import { toonMaterial } from '../engine/materials.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
 import { INVENTORY_FULL } from './stacks.js';
 import { splitTraining } from '../data/combatStats.js';
+
+/** The best smithed pickaxe the hunter owns, or null for the plain pick everyone starts with. */
+export function bestPickaxe(pr) {
+  if (!pr?.crafted) return null;
+  for (let i = METALS.length - 1; i >= 0; i--) {
+    const m = METALS[i];
+    if (pr.crafted(`${m.id}pickaxe`)) return { metal: m, held: `${m.id}pickaxe`, power: pickaxePower(m) };
+  }
+  return null;
+}
 
 const TOOL_HELD = { mine: 'pick', net: 'fishnet', rod: 'fishrod', chop: 'axe', light: 'tinder' };
 const STRIKE_AT = 0.56;
@@ -210,7 +221,7 @@ export class Gathering {
       const s = t.node;
       spec = { kind: t.kind, node: s, fish: pickFish(s.catches, pr.level('fishing')), go: { x: s.standX, z: s.standZ }, face: Math.atan2(s.x - s.standX, s.z - s.standZ) };
     }
-    spec.tool = TOOL_HELD[spec.kind];
+    spec.tool = spec.kind === 'mine' ? (bestPickaxe(pr)?.held || TOOL_HELD.mine) : TOOL_HELD[spec.kind];
     spec.ready = false;
     spec.u = 0;
     spec.prevU = 0;
@@ -326,7 +337,7 @@ export class Gathering {
   runMine(s, dt, lvl) {
     const g = this.game;
     const p = g.player;
-    const dur = mineSwingTime(lvl);
+    const dur = mineSwingTime(lvl) / (bestPickaxe(g.progress)?.power || 1);
     s.prevU = s.u;
     s.u += dt / dur;
     if (s.prevU < STRIKE_AT && s.u >= STRIKE_AT) this.strike(s, lvl);
@@ -364,7 +375,8 @@ export class Gathering {
     g.audio.tone(210, 0.1, 'triangle', 0.14, -90, 0.015);
     n.root.scale.set(1.04, 0.95, 1.04);
     setTimeout(() => n.root.scale.set(1, 1, 1), 70);
-    if (Math.random() > mineChance(rock.base, lvl)) {
+    const pick = bestPickaxe(g.progress);
+    if (Math.random() > Math.min(0.97, mineChance(rock.base, lvl) * (pick ? 1 + (pick.power - 1) * 0.5 : 1))) {
       if (Math.random() < 0.35) g.hud.toast('You swing your pick at the rock.', 700);
       return;
     }

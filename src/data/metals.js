@@ -1,11 +1,11 @@
 /**
- * Seven smithable metal tiers, in rank order.
+ * Nine smithable metal tiers, in rank order (Rune and Dragonite ores are mined from the special ore sites).
  * Mining, smithing, armor, weapons, tints and save aliases all read from here.
  */
 
 import { SPECIAL_ORE_LIST } from './specialOres.js';
 
-export const METAL_ORDER = ['copper', 'iron', 'steel', 'mithril', 'adamite', 'titanium', 'platinum'];
+export const METAL_ORDER = ['copper', 'iron', 'steel', 'mithril', 'adamite', 'titanium', 'platinum', 'rune', 'dragonite'];
 
 /** Old gathered-good ids fold into the closest living good on load. */
 export const GOOD_ALIASES = {
@@ -31,7 +31,14 @@ const WEAPON_KINDS = [
   { kind: 'spear', wtype: 'spear', noun: 'Spear', bars: 'spearBars', smithOff: 2, style: 'twohand', reach: 3.1, arc: 1.0, dur: 0.46, hit: 0.2, stam: 10, knock: 4 },
   { kind: 'hammer', wtype: 'twohammer', noun: 'Two-Handed Hammer', bars: 'hammerBars', smithOff: 5, style: 'twohand', reach: 2.7, arc: 2.3, dur: 0.7, hit: 0.34, stam: 15, knock: 8 },
   { kind: 'onehammer', wtype: 'hammer', noun: 'One-Handed Hammer', bars: 'swordBars', smithOff: 3, style: 'swordshield', reach: 2.4, arc: 2.0, dur: 0.5, hit: 0.22, stam: 10, knock: 6 },
+  // A pickaxe is a tool first: the best one a hunter owns mines faster and strikes ore more often. It also swings.
+  { kind: 'pickaxe', wtype: 'pickaxe', noun: 'Pickaxe', bars: 'pickBars', smithOff: 1, style: 'swordshield', reach: 2.4, arc: 1.6, dur: 0.48, hit: 0.2, stam: 9, knock: 5 },
 ];
+
+/** How much a pickaxe of this metal speeds mining: swing time is divided by it, and the strike chance is raised. */
+export function pickaxePower(metal) {
+  return 1 + metal.rank * 0.06;
+}
 
 function cap99(n) {
   return Math.max(1, Math.min(99, n | 0));
@@ -234,6 +241,42 @@ export const METALS = [
       accent: 0xffe9a0, vein: 0xe8d080, spark: [0xfff6d8, 0xffe9a0, 0xffffff], rock: 0xe8d080,
     },
   }),
+  metal({
+    id: 'rune', name: 'Rune', rank: 7,
+    // Rune ore comes from the Silverleaf Rune Pit (specialOres.js), which owns the rock, the ore good and mining.
+    mine: 70, smith: 92, equip: 28,
+    ore: true, special: true, coal: 6,
+    mineXp: 135, mineBase: 0.28, respawn: 50, barXp: 190, barPrice: 520, orePrice: 76,
+    swordDmg: 44, greatDmg: 51, spearDmg: 40, hammerDmg: 55,
+    def: { helm: 3, chest: 4, arms: 2, legs: 3, boots: 2, shield: 3 },
+    helmBars: 5, chestBars: 10, armsBars: 4, legsBars: 6, bootsBars: 4, shieldBars: 6,
+    swordBars: 5, greatBars: 8, spearBars: 6, hammerBars: 8,
+    setHp: 10, setStam: 14,
+    zone: 'The Silverleaf Rune Pit',
+    desc: 'Violet rune metal threaded with cool blue light. The runes in it never quite go dark.',
+    theme: {
+      plate: 0x7652d6, plateLo: 0x35225f, plateHi: 0xc7b8ff, trim: 0x2a1a4c, trimDk: 0x160c2a,
+      accent: 0x64e8ff, vein: 0x7652d6, spark: [0xc7b8ff, 0x7652d6, 0x64e8ff], rock: 0x7652d6,
+    },
+  }),
+  metal({
+    id: 'dragonite', name: 'Dragonite', rank: 8,
+    // Dragonite ore comes from the Cinderfall seams (specialOres.js).
+    mine: 95, smith: 97, equip: 32,
+    ore: true, special: true, coal: 8,
+    mineXp: 280, mineBase: 0.18, respawn: 90, barXp: 260, barPrice: 900, orePrice: 210,
+    swordDmg: 52, greatDmg: 60, spearDmg: 47, hammerDmg: 64,
+    def: { helm: 3, chest: 5, arms: 3, legs: 3, boots: 2, shield: 3 },
+    helmBars: 6, chestBars: 12, armsBars: 5, legsBars: 7, bootsBars: 5, shieldBars: 7,
+    swordBars: 6, greatBars: 9, spearBars: 7, hammerBars: 9,
+    setHp: 12, setStam: 16,
+    zone: 'The Cinderfall Dragonite seams',
+    desc: 'Dragonite: red-gold metal forged in dragon heat. It is warm to the touch and glows along every edge.',
+    theme: {
+      plate: 0xc83b28, plateLo: 0x54140f, plateHi: 0xffd166, trim: 0x3a0c08, trimDk: 0x1e0604,
+      accent: 0xff6a2a, vein: 0xc83b28, spark: [0xffd166, 0xff6a2a, 0xfff0b0], rock: 0xc83b28,
+    },
+  }),
 ];
 
 export const METAL_BY_ID = Object.fromEntries(METALS.map((m) => [m.id, m]));
@@ -304,13 +347,14 @@ export function metalArmorPieces(metal) {
 export function metalWeapons(metal) {
   const Name = metal.name;
   const bar = metal.barId;
-  const dmgOf = { sword: metal.swordDmg, greatsword: metal.greatDmg, spear: metal.spearDmg, hammer: metal.hammerDmg, onehammer: Math.round(metal.hammerDmg * 0.8) };
+  const dmgOf = { pickaxe: Math.round(metal.swordDmg * 0.7), sword: metal.swordDmg, greatsword: metal.greatDmg, spear: metal.spearDmg, hammer: metal.hammerDmg, onehammer: Math.round(metal.hammerDmg * 0.8) };
   const blurbOf = {
     sword: `Sword and shield. Forged ${metal.id}.`,
     greatsword: `Two-handed. Heavy ${metal.id}.`,
     spear: `Two-handed. A long ${metal.id} thrust.`,
     hammer: `Two-handed. Heavy striking hammer.`,
     onehammer: `One-handed. A compact hammer balanced for shield combat.`,
+    pickaxe: `A mining pick. Mines ${Math.round((pickaxePower(metal) - 1) * 100)}% faster than a plain pick, and swings in a pinch.`,
   };
   const lookOf = {
     sword: `A plain ${metal.id} blade with a straight crossguard.`,
@@ -318,9 +362,10 @@ export function metalWeapons(metal) {
     spear: `A leaf-shaped ${metal.id} head on an ash shaft. It reaches past a sword.`,
     hammer: `A heavy block of ${metal.id} on a long haft.`,
     onehammer: `A compact ${metal.id} hammer for use with a shield.`,
+    pickaxe: `A ${metal.id} pick head on an ash haft: a spike to bite the rock and a chisel to split it.`,
   };
   return WEAPON_KINDS.map((w) => {
-    const bars = metal[w.bars];
+    const bars = metal[w.bars] ?? Math.max(1, Math.round(metal.swordBars * 0.8));
     const dmg = dmgOf[w.kind];
     const id = `${metal.id}${w.kind}`;
     return {
@@ -369,7 +414,7 @@ export function metalSetDef(metal) {
 }
 
 export function metalRock(metal) {
-  if (!metal.ore) return null;
+  if (!metal.ore || metal.special) return null;
   return {
     id: metal.id,
     name: `${metal.name} rock`,
@@ -402,7 +447,7 @@ export function metalSmelt(metal) {
 }
 
 export function metalOreGood(metal) {
-  if (!metal.ore) return null;
+  if (!metal.ore || metal.special) return null;
   return {
     id: metal.oreId,
     name: `${metal.name} ore`,
@@ -432,7 +477,7 @@ export function setBlurb(metal) {
 export function miningUnlocks() {
   const rows = [[1, 'Copper ore']];
   for (const m of METALS) {
-    if (m.ore && m.mine > 1) rows.push([m.mine, `${m.name} ore`]);
+    if (m.ore && !m.special && m.mine > 1) rows.push([m.mine, `${m.name} ore`]);
   }
   rows.push([COAL_ROCK.level, 'Coal']);
   for (const ore of SPECIAL_ORE_LIST) rows.push([ore.level, `${ore.name} ore`]);

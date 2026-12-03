@@ -831,3 +831,9 @@
 ## 2026-12-03 — Login screen world flyover
 - Login background is now a non-stop overhead camera touring Oakhollow, the Monster Gate, the Exchange, Mirrormere Falls, the Oasis, Cinderfall, Rimefang Mesa and Falenstine (Game.titleFlyover in src/main.js; world streams around the camera focus). Opaque brick/gradient backdrops removed (skin.css, theme.css, style.css) leaving an edge vignette.
 - Verification: npm run build ok; npm test 875/875; browser (Playwright) screenshot shows the world behind the login panel, no page errors. Not merged or published.
+- Published 2026-12-03: PR #408 merged (28d724fb); GitHub Pages build success; migration world_reward_grandiose_drops applied to Supabase; Render deploy dep-dc8f5lmi0phs73cg25qg live.
+
+## 2026-12-03 — Rune and Dragonite smithing tiers, metal pickaxes
+- Rune (smith 92, equip 28) and Dragonite (smith 97, equip 32) are metal tiers 8 and 9 (src/data/metals.js): bars smelt from rune_ore/dragonite_ore + coal; full plate set (6 pieces), sword, greatsword, spear, two hammers, arrowheads/arrows, set bonus. Ores and rocks still come from specialOres.js.
+- Every metal now has a forgeable Pickaxe (wtype pickaxe, new Pickaxes tab in the forge, metalPick voxel model with tier detail). The best owned pickaxe is held when mining and speeds swings and strike chance (bestPickaxe in src/systems/gather.js).
+- Verification: npm test 879/879; build ok; browser: forge Pickaxes tab, Rune Pickaxe and Dragonite Platebody renders, no page errors. Not merged/published.
