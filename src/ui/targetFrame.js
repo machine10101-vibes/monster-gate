@@ -25,6 +25,52 @@ export function mountTargetFrame(game) {
   const meterText = meter.querySelector('b');
   const meterLabel = meter.querySelector('span');
   let shown = null;
+  let layoutAt = 0;
+
+  /** Sits right beside the hunter's own frame, whatever size the screen made it: same top, same portrait size. */
+  const layout = (force = false) => {
+    const now = performance.now();
+    if (!force && now - layoutAt < 250) return;
+    layoutAt = now;
+    const hf = document.getElementById('hunter-frame');
+    if (!hf) return;
+    const r = hf.getBoundingClientRect();
+    if (!r.width) return;
+    const portraitSize = document.getElementById('hunter-portrait')?.getBoundingClientRect().width || 78;
+    const left = Math.round(r.right + 8);
+    // Stop short of anything on the right in the same band (the minimap, the clock and buttons).
+    let edge = window.innerWidth;
+    const band = [r.top, r.top + Math.max(r.height, 56)];
+    for (const node of document.querySelectorAll('#hud-corner-right, #top-right, #minimap-wrap')) {
+      const q = node.getBoundingClientRect();
+      if (!q.width || q.left <= left || q.bottom <= band[0] || q.top >= band[1]) continue;
+      edge = Math.min(edge, q.left);
+    }
+    const room = edge - left - 8;
+    const hud = document.getElementById('hud');
+    if (room < 150) {
+      // A narrow phone has no room beside the hunter frame: sit directly under it, in the same stack.
+      if (!frame.classList.contains('below')) {
+        frame.classList.add('below');
+        frame.removeAttribute('style');
+        hf.after(frame);
+      }
+      frame.style.setProperty('--portrait-size', `${Math.round(Math.min(portraitSize, 56))}px`);
+      return;
+    }
+    if (frame.classList.contains('below')) {
+      frame.classList.remove('below');
+      hud?.appendChild(frame);
+    }
+    frame.style.setProperty('--portrait-size', `${Math.round(portraitSize)}px`);
+    frame.style.left = `${left}px`;
+    frame.style.top = `${Math.round(r.top)}px`;
+    frame.style.width = `${Math.max(150, Math.min(Math.round(r.width * 0.92), room))}px`;
+    frame.style.minWidth = '0';
+  };
+  const onResize = () => layout(true);
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', onResize);
 
   const paintIdentity = (t) => {
     shown = t;
@@ -73,11 +119,21 @@ export function mountTargetFrame(game) {
       shown = null;
       return;
     }
-    if (frame.hidden) frame.hidden = false;
+    if (frame.hidden) {
+      frame.hidden = false;
+      layout(true);
+    } else layout();
     if (!shown || shown.ref !== t.ref) paintIdentity(t);
     paintMeter(t);
   };
 
   frame.addEventListener('pointerdown', (e) => e.stopPropagation());
-  return { paint, dispose: () => frame.remove() };
+  return {
+    paint,
+    dispose: () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      frame.remove();
+    },
+  };
 }

@@ -241,3 +241,13 @@ body.touch #hud #world-chat .wc-stack { min-height: 0; }
 @media (max-width: 640px) {
   #target-frame { --portrait-size: 56px; min-width: 150px; }
 }
+
+/* On a narrow phone the target frame sits under the hunter frame instead of beside it. */
+#target-frame.below {
+  position: relative;
+  left: auto;
+  top: auto;
+  width: min(270px, calc(60vw - 24px));
+  min-width: 0;
+  z-index: auto;
+}

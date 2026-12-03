@@ -88,6 +88,11 @@ test('clicking targets, the frame sits beside the hunter frame, and the menu off
   assert.match(main, /this\.input\.onPrimary = /);
   assert.match(main, /faceForAction\(\) \{[\s\S]*attackTarget\(\)/);
   assert.match(src('../src/ui/hunterHud.css'), /#target-frame \{[\s\S]*left: calc\(12px \+ var\(--safe-l\) \+ min\(270px/);
+  const frame = src('../src/ui/targetFrame.js');
+  assert.match(frame, /getElementById\('hunter-frame'\)/, 'anchored to the hunter frame, not a guessed width');
+  assert.match(frame, /r\.right \+ 8/);
+  assert.match(frame, /classList\.add\('below'\)/, 'narrow phones stack it under the hunter frame');
+  assert.match(src('../src/ui/hunterHud.css'), /#target-frame\.below/);
   assert.match(src('../src/systems/skillcast.js'), /function healTargeted/);
   assert.match(src('../server/world.js'), /msg\.type === 'heal_target'/);
 });
