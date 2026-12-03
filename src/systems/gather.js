@@ -1,6 +1,6 @@
 import { METALS, pickaxePower } from '../data/metals.js';
 import * as THREE from 'three';
-import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, burnChance, burnXp, burntGoodId, chopChance, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, pickFish, treeByLog } from '../data/gathering.js';
+import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, burnChance, burnXp, burntGoodId, chopChance, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, oreStrikeSucceeds, pickFish, treeByLog } from '../data/gathering.js';
 import { buildCampfire, goodsVoxels } from '../world/gatherModels.js';
 import { meshFrom } from '../entities/humanoid.js';
 import { toonMaterial } from '../engine/materials.js';
@@ -376,7 +376,7 @@ export class Gathering {
       this.gatherOnline(s);
       return;
     }
-    if (Math.random() > mineChance(rock.base, lvl)) {
+    if (!oreStrikeSucceeds(rock.base, lvl)) {
       if (Math.random() < 0.35) g.hud.toast('You swing your pick at the rock.', 700);
       return;
     }
