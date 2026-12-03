@@ -6,6 +6,18 @@ import { xpForLevel } from '../../src/data/gathering.js';
 import { characterRecordId } from '../persistence/ids.js';
 import { ANN, BEA, collect, hello, once, open, startWorld, waitUntil } from './lib/helpers.js';
 
+/** Mining now misses some strikes, as it does in solo play: swing again until the ore comes. */
+async function mineUntilOre(ws, msgs, nodeId, requestId) {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const rid = `${requestId}#${attempt}`;
+    ws.send(encode('gather', { node_id: nodeId, request_id: rid }));
+    await waitUntil(() => msgs.some((m) => m.type === 'gather_result' && m.request_id === rid));
+    const res = msgs.find((m) => m.type === 'gather_result' && m.request_id === rid);
+    if (res.ok) return rid;
+  }
+  throw new Error(`no ore from ${nodeId} after 60 swings`);
+}
+
 test('healthz reports the world is up', async () => {
   const srv = await startWorld();
   const res = await fetch(`http://127.0.0.1:${srv.port}/healthz`);
@@ -288,7 +300,8 @@ test('online gathering grants an authoritative item and skill XP before depletin
   await hello(ws, 'ann', { name: 'Ann' });
 
   // Same-frame duplicate requests are serialized by the server-owned node lock.
-  ws.send(encode('gather', { id: node.id }));
+  // A strike can miss now: swing until the ore comes. A second swing at the depleted rock must not give more.
+  await mineUntilOre(ws, msgs, node.id, 'online_ore');
   ws.send(encode('gather', { id: node.id }));
   await waitUntil(() => msgs.some((m) => m.type === 'reward_update' && m.kind === 'good' && m.id === 'copper_ore'));
   await waitUntil(() => msgs.some((m) => m.type === 'reward_update' && m.kind === 'xp' && m.id === 'mining'));
@@ -329,8 +342,7 @@ test('the mining level check uses the hunter\'s account save, not only XP mined 
 
   // The account save reaches 15 (the client's forced save): the next try mines the iron.
   rosterXp = xpForLevel(15);
-  ws.send(encode('gather', { node_id: iron.id, request_id: 'iron15' }));
-  await waitUntil(() => msgs.some((m) => m.type === 'gather_result' && m.request_id === 'iron15' && m.ok));
+  await mineUntilOre(ws, msgs, iron.id, 'iron15');
   assert.ok(msgs.some((m) => m.type === 'reward_update' && m.kind === 'good' && m.id === 'iron_ore'));
   await srv.world.idle();
   const row = await srv.persist.loadCharacter(ANN);
@@ -347,8 +359,7 @@ test('gathering adds to what is saved: three ores are three ores and three times
   collect(ws, msgs);
   await hello(ws, 'ann', { name: 'Ann' });
   for (const [i, node] of nodes.entries()) {
-    ws.send(encode('gather', { node_id: node.id, request_id: `add${i}` }));
-    await waitUntil(() => msgs.some((m) => m.type === 'gather_result' && m.request_id === `add${i}` && m.ok));
+    await mineUntilOre(ws, msgs, node.id, `add${i}`);
   }
   const row = await srv.persist.loadCharacter(ANN);
   assert.equal(row.state.goods.copper_ore, 3);
@@ -368,8 +379,7 @@ test('every character of an account has its own World 1 record', async () => {
   collect(ws, msgs);
   await hello(ws, 'ann', { name: 'Ann' });
   for (const id of ['ore_char_a', 'ore_char_b']) {
-    ws.send(encode('gather', { node_id: id, request_id: id }));
-    await waitUntil(() => msgs.some((m) => m.type === 'gather_result' && m.request_id === id && m.ok));
+    await mineUntilOre(ws, msgs, id, id);
   }
   ws.close();
   await waitUntil(() => !srv.world.byUser.has(ANN));
@@ -383,8 +393,7 @@ test('every character of an account has its own World 1 record', async () => {
   const snap = msgs.find((m) => m.type === 'reward_snapshot');
   assert.deepEqual(snap.xp || {}, {}, 'no mining XP carried over');
   assert.deepEqual(snap.goods || {}, {}, 'no ore carried over');
-  ws.send(encode('gather', { node_id: 'ore_char_c', request_id: 'bea1' }));
-  await waitUntil(() => msgs.some((m) => m.type === 'gather_result' && m.request_id === 'bea1' && m.ok));
+  await mineUntilOre(ws, msgs, 'ore_char_c', 'bea1');
   ws.close();
   await srv.world.idle();
 
@@ -409,8 +418,7 @@ test('World 1 accepts client node_id for the live Greyrock ore IDs', async () =>
   const node = srv.world.byNode.get('ore_copper_0');
   assert.ok(node, 'the client-visible copper node is registered');
   Object.assign(hunter, { x: node.x, z: node.z, zone: node.zone });
-  ws.send(encode('gather', { node_id: node.id, request_id: 'live_ore_test' }));
-  await waitUntil(() => msgs.some((m) => m.type === 'gather_result' && m.request_id === 'live_ore_test' && m.ok));
+  await mineUntilOre(ws, msgs, node.id, 'live_ore_test');
   assert.ok(msgs.some((m) => m.type === 'reward_update' && m.kind === 'good' && m.id === 'copper_ore'));
   ws.close();
   await srv.close();
