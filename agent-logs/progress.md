@@ -827,3 +827,7 @@
 - Migration 20261203120000_world_reward_grandiose_drops.sql written, NOT applied (apply at publish).
 - Verification: npm test 875/875 pass; npm run build ok; server smoke ok; browser (Playwright, solo): waterfall/river/gorge lake render, gate enters the grotto, Grandiose spawns at lair and damages the hunter, no page errors. Not checked: visual close-up of Grandiose and gear thumbnails.
 - Not merged or published.
+
+## 2026-12-03 — Login screen world flyover
+- Login background is now a non-stop overhead camera touring Oakhollow, the Monster Gate, the Exchange, Mirrormere Falls, the Oasis, Cinderfall, Rimefang Mesa and Falenstine (Game.titleFlyover in src/main.js; world streams around the camera focus). Opaque brick/gradient backdrops removed (skin.css, theme.css, style.css) leaving an edge vignette.
+- Verification: npm run build ok; npm test 875/875; browser (Playwright) screenshot shows the world behind the login panel, no page errors. Not merged or published.

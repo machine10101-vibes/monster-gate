@@ -692,11 +692,8 @@
 /* ------------------------------------------------------------------ */
 
 :root #title {
-  background:
-    radial-gradient(60% 55% at 50% 38%, rgba(160, 14, 26, 0.35), transparent 70%),
-    radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, 0.85)),
-    var(--rs-stone-tex) 0 0 / 64px 32px,
-    #0b090c;
+  /* The world flies by behind the login panel (Game.titleFlyover): only a vignette at the edges. */
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.55));
 }
 :root #title .title-inner {
   background:
