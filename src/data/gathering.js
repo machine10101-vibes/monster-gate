@@ -144,7 +144,7 @@ export const LEVEL_SKILLS = {
     color: '#4ec8ff',
     blurb: 'Fish Mirrormere from the dock and work the Silverrun river with a net or pole. Ice holes on the Glimmerfrost lake give up pike and sturgeon, and the long pirate dock on the jungle coast gives up tuna, stingray and tiger shark. Cook a catch on a campfire for Cooking experience and a stronger meal.',
     effect: (lvl) => `${Math.round(fishChance(FISH.shrimp, lvl) * 100)}% shrimp catch chance`,
-    unlocks: Object.values(FISH).map((fish) => [fish.level, `${fish.name} (${fish.toolName})`]).sort((a, b) => a[0] - b[0]),
+    get unlocks() { return Object.values(FISH).map((fish) => [fish.level, `${fish.name} (${fish.toolName})`]).sort((a, b) => a[0] - b[0]); },
   },
   cooking: {
     id: 'cooking',
