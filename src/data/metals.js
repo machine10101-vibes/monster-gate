@@ -3,6 +3,8 @@
  * Mining, smithing, armor, weapons, tints and save aliases all read from here.
  */
 
+import { SPECIAL_ORE_LIST } from './specialOres.js';
+
 export const METAL_ORDER = ['copper', 'iron', 'steel', 'mithril', 'adamite', 'titanium', 'platinum'];
 
 /** Old gathered-good ids fold into the closest living good on load. */
@@ -433,6 +435,7 @@ export function miningUnlocks() {
     if (m.ore && m.mine > 1) rows.push([m.mine, `${m.name} ore`]);
   }
   rows.push([COAL_ROCK.level, 'Coal']);
+  for (const ore of SPECIAL_ORE_LIST) rows.push([ore.level, `${ore.name} ore`]);
   rows.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
   return rows;
 }

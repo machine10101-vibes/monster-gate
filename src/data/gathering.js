@@ -1,5 +1,6 @@
 /** Skill levels, rocks, trees, fishing spots and the goods they yield. */
 import { COAL_ROCK, METALS, metalBarGood, metalOreGood, metalRock, metalSmelt, miningUnlocks, smithingUnlocks } from './metals.js';
+import { SPECIAL_ORE_LIST, specialOreGood, specialRock } from './specialOres.js';
 import { defenseReduction, hitChance } from './combatStats.js';
 import { ARROW_IDS, HEAD_IDS, fletchingGoods, topArrowMetal } from './fletching.js';
 
@@ -117,7 +118,7 @@ export const LEVEL_SKILLS = {
     id: 'mining',
     name: 'Mining',
     color: '#d98a3d',
-    blurb: 'Swing a pickaxe in the Greyrock Pit, then Deepwell, Cinderfall and Glimmerfrost. Higher levels open iron, coal, mithril, adamite, titanium and platinum, and find ore faster.',
+    blurb: 'Swing a pickaxe in Greyrock, Deepwell, the Silverleaf Rune Pit, Cinderfall and Glimmerfrost. Higher levels open iron, coal, mithril, adamite, rune, titanium, platinum and Dragonite, and find ore faster.',
     effect: (lvl) => `${Math.round(mineChance(ROCKS.copper.base, lvl) * 100)}% ore strike chance`,
     unlocks: miningUnlocks(),
   },
@@ -206,6 +207,7 @@ export const LIGHT_TIME = 2.35;
 export const ROCKS = {
   ...Object.fromEntries(METALS.map(metalRock).filter(Boolean).map((r) => [r.id, r])),
   coal: COAL_ROCK,
+  ...Object.fromEntries(SPECIAL_ORE_LIST.map(specialRock).map((r) => [r.id, r])),
 };
 
 export const FISH = {
@@ -390,6 +392,7 @@ export const TREES = {
 
 export const GOODS = {
   copper_ore: { id: 'copper_ore', name: 'Copper ore', desc: 'Orange-veined ore from the Greyrock Pit.', price: 4, kind: 'ore' },
+  ...Object.fromEntries(SPECIAL_ORE_LIST.map(specialOreGood).map((g) => [g.id, g])),
   shrimp: { id: 'shrimp', name: 'Shrimp', desc: 'Netted in Mirrormere. Eat for 2 health, or cook it on a fire.', price: 3, heal: 2, kind: 'fish' },
   trout: { id: 'trout', name: 'Trout', desc: 'Pole-caught in Mirrormere. Eat for 6 health, or cook it on a fire.', price: 9, heal: 6, kind: 'fish' },
   pikeminnow: { id: 'pikeminnow', name: 'Pike minnow', desc: 'Netted in the Silverrun river. Eat for 4 health, or cook it on a fire.', price: 7, heal: 4, kind: 'fish' },

@@ -9,6 +9,7 @@
 import { cleanZone, cleanLook } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
+import { SPECIAL_ORE_SITES } from '../src/data/specialOres.js';
 import { monsterHp } from '../src/data/combatStats.js';
 import { VOLCANO_DEN, inVolcanoDen } from '../src/data/volcanoDen.js';
 import { ICE_DEN, inIceDen } from '../src/data/iceDen.js';
@@ -58,7 +59,7 @@ export const STATS = {
 
 export const NODE_RESPAWN = {
   copper: 11, tin: 11, iron: 16, coal: 22, mithril: 36, adamite: 48,
-  titanium: 60, platinum: 70,
+  titanium: 60, platinum: 70, rune: 50, dragonite: 90,
   birch: 9, oak: 15, maple: 24,
   shrimp: 8, trout: 8, pikeminnow: 10, salmon: 10, pike: 12, tuna: 15,
 };
@@ -297,9 +298,19 @@ function mineRocks() {
     `ore_${spot.type}_${40 + i}`, 'mine', spot.type, -74 + spot.dx, 514 + spot.dz,
     1.2, 'Deepwell', NODE_RESPAWN[spot.type],
   ));
+  const specialOrigins = {
+    silverleaf: { x: -432, z: -288, zone: 'Silverleaf' },
+    cinderfall: { x: -288, z: -576, zone: 'Cinderfall' },
+  };
+  const special = SPECIAL_ORE_SITES.flatMap((site) => {
+    const o = specialOrigins[site.kind];
+    if (!o) return [];
+    return site.spots.map(([lx, lz]) => ({ type: site.type, x: o.x + lx, z: o.z + lz, zone: o.zone }));
+  });
   const zoned = [
     ...[[106, 96], [109, 99], [112, 95]].map(([dx, dz]) => ({ type: 'titanium', x: -288 + dx, z: -576 + dz, zone: 'Cinderfall' })),
     ...[[112, 36], [115, 39], [110, 41]].map(([dx, dz]) => ({ type: 'platinum', x: 432 + dx, z: -288 + dz, zone: 'Glimmerfrost' })),
+    ...special,
   ].map((spot, i) => node(
     `ore_${spot.type}_${80 + i}`, 'mine', spot.type, spot.x, spot.z,
     1, spot.zone, NODE_RESPAWN[spot.type],

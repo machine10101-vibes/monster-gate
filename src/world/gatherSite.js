@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DOCK, LAKE, MINE, TOWN, WATER_Y, ZONE } from './terrain.js';
 import { FISH } from '../data/gathering.js';
+import { SPECIAL_ORE_SITES } from '../data/specialOres.js';
 import { SAND_MINE } from './desert.js';
 import { originOf, TILES } from './tiles.js';
 import { buildDock, buildMineCart, buildMineFrame, buildOrePile, buildOreRock, buildWoodStump } from './gatherModels.js';
@@ -36,6 +37,7 @@ export const DEEPWELL_SPOTS = [
 export const ZONE_MINES = [
   { kind: 'cinderfall', type: 'titanium', spots: [[106, 96], [109, 99], [112, 95]] },
   { kind: 'glimmerfrost', type: 'platinum', spots: [[112, 36], [115, 39], [110, 41]] },
+  ...SPECIAL_ORE_SITES,
 ];
 
 export const FISH_SPOTS = [
@@ -419,6 +421,29 @@ function buildDeepwellMine(world) {
   world.rockNodes = nodes;
 }
 
+function dressRunePit(world, o, site) {
+  if (!site.pit || !site.center) return;
+  const cx = o.x + site.center[0];
+  const cz = o.z + site.center[1];
+  const entranceX = cx - 10;
+  const entranceZ = cz;
+  world.place(buildMineFrame(), entranceX, ground(world, entranceX, entranceZ), entranceZ, Math.PI / 2, 1.05);
+  world.place(buildMineCart(), cx + 5.5, ground(world, cx + 5.5, cz + 5.5), cz + 5.5, -0.45, 0.9);
+  world.place(buildOrePile(), cx - 4.8, ground(world, cx - 4.8, cz + 5.8), cz + 5.8, 0.25, 0.95);
+  for (const [dx, dz] of [[-8, -6], [-8, 6], [7, -7], [8, 7]]) {
+    world.torch(cx + dx, cz + dz, 0x9f7cff);
+  }
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2 + 0.2;
+    const r = 9 + (k % 3) * 0.55;
+    const x = cx + Math.cos(a) * r;
+    const z = cz + Math.sin(a) * r;
+    world.rock(x, z, world.rng, true);
+  }
+  world.occupy(cx, cz, 11);
+  world.lightSpots.push({ x: cx, y: ground(world, cx, cz) + 2.2, z: cz, color: 0x7652d6 });
+}
+
 function buildZoneMines(world) {
   const nodes = world.rockNodes || [];
   let i = 80;
@@ -426,8 +451,9 @@ function buildZoneMines(world) {
     const tile = TILES.find((t) => t.kind === site.kind);
     if (!tile) continue;
     const o = originOf(tile);
-    const cx = o.x + 72;
-    const cz = o.z + 72;
+    const cx = site.center ? o.x + site.center[0] : o.x + 72;
+    const cz = site.center ? o.z + site.center[1] : o.z + 72;
+    dressRunePit(world, o, site);
     for (const [lx, lz] of site.spots) {
       nodes.push(addRock(world, site.type, o.x + lx, o.z + lz, i, cx, cz));
       i += 1;

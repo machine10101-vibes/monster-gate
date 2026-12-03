@@ -1,6 +1,7 @@
 import { VoxelModel, hash3, jitter, mix, shade } from '../engine/voxel.js';
 import { bundle } from './models.js';
 import { METALS } from '../data/metals.js';
+import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
 import { arrowIdFor, headIdFor } from '../data/fletching.js';
 
 const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
@@ -22,6 +23,7 @@ function blob(m, cx, cy, cz, rx, ry, rz, color, seed, noise = 0.3) {
 
 const ORES = {
   coal: { vein: 0x2a2a32, hi: 0x5a5a66, lo: 0x141418, patina: 0x3a3a44, spark: 0x9a9aaa },
+  ...Object.fromEntries(SPECIAL_ORE_LIST.map((ore) => [ore.id, ore.look])),
   ...Object.fromEntries(METALS.filter((m) => m.oreLook).map((m) => [m.id, m.oreLook])),
 };
 
@@ -819,6 +821,7 @@ function tintFish(id, mode) {
 
 const GOODS_MODELS = {
   ...Object.fromEntries(METALS.filter((m) => m.ore).map((m) => [m.oreId, () => oreChunk(m.id)])),
+  ...Object.fromEntries(SPECIAL_ORE_LIST.map((ore) => [ore.ore, () => oreChunk(ore.id)])),
   coal: () => oreChunk('coal'),
   bones: bonesModel,
   potion_medium: () => potionBottle(0xff8a2a, 1),
