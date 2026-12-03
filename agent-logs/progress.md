@@ -831,3 +831,4 @@
 ## 2026-12-03 — Login screen world flyover
 - Login background is now a non-stop overhead camera touring Oakhollow, the Monster Gate, the Exchange, Mirrormere Falls, the Oasis, Cinderfall, Rimefang Mesa and Falenstine (Game.titleFlyover in src/main.js; world streams around the camera focus). Opaque brick/gradient backdrops removed (skin.css, theme.css, style.css) leaving an edge vignette.
 - Verification: npm run build ok; npm test 875/875; browser (Playwright) screenshot shows the world behind the login panel, no page errors. Not merged or published.
+- Published 2026-12-03: PR #408 merged (28d724fb); GitHub Pages build success; migration world_reward_grandiose_drops applied to Supabase; Render deploy dep-dc8f5lmi0phs73cg25qg live.
