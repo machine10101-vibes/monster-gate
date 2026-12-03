@@ -404,3 +404,10 @@
 - Iteration 2, Chromium QA: the system Chromium path did not resolve, and the Playwright download returned HTTP 403. Retry: use a packaged headless Chromium from the available package registry and the temporary Vite server. Outcome: browser fixture ran.
 - Iteration 2, layout QA: open desktop chat put its button 212 px above the bottom; CSS still used a reversed flex column. Also found the monster portrait selector was scoped to the HUD rather than its sibling nameplate layer. Retry: align the chat button with the bottom edge and scope the portrait style to the nameplate layer. Outcome: desktop and both phone viewports passed.
 - Iteration 2, developer server: Vite with `--host` raised `uv_interface_addresses returned Unknown system error 1`. Cause: network interface discovery unavailable. Retry: bind specifically to `127.0.0.1`. Outcome: local Vite served the browser checks.
+
+## 2026-12-03 — World 1 server tests hung after "Make World 1 roll mining chance per strike" (c4ef152f)
+- Task: publish Rune/Dragonite + pickaxes; npm test never finished.
+- Attempted: run server/tests/world.test.js; bisected commits 480c8c2f ok .. c4ef152f hangs.
+- Exact error: tests wait for a `gather_result ok` after ONE gather message; the server now misses some strikes (`ok:false, miss:true`), so waitUntil times out and the open socket keeps node from exiting.
+- Root cause: tests assumed a guaranteed strike. Retry/iteration: 3 attempts (live ore test, online gathering test, then the rest).
+- Outcome: added mineUntilOre helper that swings until ore; world.test.js 33/33 across 5 runs; npm test 882/882.
