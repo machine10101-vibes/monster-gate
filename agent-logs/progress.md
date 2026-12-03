@@ -1046,3 +1046,7 @@
 - Verification: `npx vite build` ok; `npm test` 937/0; `node server/scripts/smoke.mjs` ok; `tests/mg-boot.test.js` 15/0. Browser: in-game HUD + bag, gear, stats, spellbook, catalog, quest, settings, friends at 1366x768; HUD, bag, gear, stats, quest, settings at 1024x768 and 844x390; character select/create at 1024x768 and 844x390; no page errors. Every skill cast once per class with no exceptions; sword finisher leap confirmed (hop peak 0.5) and posed frames reviewed.
 - Not checked: portrait phone (capture did not complete); intro-video timing on a real device/network; leaps/whirls only viewed for the sword, other weapons verified by data/tests only; other players (remote.js) do not show the hop; smooth-motion look of effects (headless renderer too slow to judge).
 - Commit: see git log. Deployment: not published.
+
+## 2026-12-03 — Published intro video fix, glass UI, legendary combat
+- PR #421 merged to main (merge commit 7021f057). Render deploy dep-dc8vfcd9el5s739dm470 triggered; completion not checked.
+- Pre-merge verification on the same head: vite build ok, npm test 937/0, smoke ok.
