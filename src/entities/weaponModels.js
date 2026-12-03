@@ -1209,6 +1209,52 @@ function tinderbox() {
   return c.done();
 }
 
+
+function largeFishingNet() {
+  const c = ctx();
+  haft(c, THEMES.iron, -12, 76, 2.7, 0x765036, 0);
+  const cz = 95, R = 24;
+  for (let a = 0; a < 180; a++) {
+    const ang = a * Math.PI * 2 / 180;
+    c.set(Math.round(Math.cos(ang) * R), 0, cz + Math.round(Math.sin(ang) * R), 0xaab7b5);
+  }
+  for (let y = -1; y >= -24; y--) {
+    const r = Math.round(R * Math.sqrt(Math.max(0, 1 - (y / 25) ** 2)));
+    for (let x = -r; x <= r; x += 4) for (let z = -r; z <= r; z += 4)
+      if (x * x + z * z <= r * r) c.set(x, y, cz + z, 0x9ec5be);
+  }
+  return c.done();
+}
+
+function fishingPot(crab = false) {
+  const c = ctx();
+  const width = crab ? 19 : 15, height = crab ? 20 : 17;
+  for (let z = -width; z <= width; z += 2) for (let x = -width; x <= width; x += 2) {
+    const edge = Math.abs(x) === width || Math.abs(z) === width;
+    if (edge) for (let y = 0; y <= height; y += 2) c.set(x, y, z, y % 6 ? 0x78543b : 0x9a7450);
+    if (Math.abs(x) <= width - 5 && Math.abs(z) <= width - 5) c.set(x, 0, z, 0x6c5038);
+    if (edge) c.set(x, height, z, 0x9a7450);
+  }
+  for (let y = height; y <= height + 6; y++) for (const x of [-3, 3]) c.set(x, y, 0, 0x697984);
+  return c.done();
+}
+
+function heavyFishingReel(ocean = false) {
+  const c = ctx(), length = ocean ? 130 : 112;
+  rod(c, -16, length, ocean ? 3.8 : 3.1, (x, y, z) => J(
+    z < 24 ? 0x67462d : ocean ? 0x587d8a : 0x9c854e, x, y, z, 170, 0.04));
+  wrapRod(c, THEMES.iron, -10, 20, 3.5, 0x303a46, 0x5e636c);
+  for (let a = 0; a < 48; a++) {
+    const angle = a * Math.PI / 24;
+    for (const x of [3, 8]) c.set(x, Math.round(Math.sin(angle) * 7),
+      18 + Math.round(Math.cos(angle) * 7), ocean ? 0xc8d4dc : 0xc5a677);
+  }
+  for (let z = 19; z < 55; z += 8) ringAt(c, z, 3.5, 0xc8d4dc, 1);
+  for (let z = 55; z < length; z += 13) c.set(0, 4, z, 0xd6dde2);
+  c.set(0, 3, length + 1, 0xe8eff2);
+  return c.done();
+}
+
 /* ------------------------------ registry ---------------------------- */
 
 const KIT = { ctx, rod, ball, orb, ringAt, wrapRod, haft, pathRod, spike, blade, leaf, crossguard, pommelAt, sword, scythe, bow, crossbow, spearShaft: spear, WEAPON_SIZE, THEMES };
@@ -1237,6 +1283,11 @@ const BUILDERS = {
   pick: ironPick,
   fishrod: fishingPole,
   fishnet: fishingNet,
+  large_net: largeFishingNet,
+  lobster_pot: () => fishingPot(false),
+  crab_pot: () => fishingPot(true),
+  large_reel: () => heavyFishingReel(false),
+  ocean_reel: () => heavyFishingReel(true),
   tinder: tinderbox,
   hammer: ironHammer,
   wand: ashWand,

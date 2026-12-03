@@ -792,6 +792,110 @@ function logStack(kind) {
   return [M, 0.045, 12, 0, 8];
 }
 
+
+/** New coastal and charter catches: each silhouette reads distinctly in the bag and catch view. */
+function coastalFishModel(kind) {
+  const styles = {
+    baitfish: [22, 3, 0.5, 0x669aa3, 0xcddde0, 0x3f7581, 111],
+    grouper: [34, 8, 0.82, 0x836a53, 0xc9ad84, 0x5d4938, 112],
+    giant_eel: [56, 3, 0.48, 0x344b47, 0xb5b29a, 0x263b35, 113],
+  };
+  const [L, rh, wide, back, belly, fin, seed] = styles[kind];
+  const { M, x0, cy, cz } = fishBody({
+    L, rh, wide, sz: kind === 'grouper' ? 16 : 10, seed, tailLen: 10,
+    prof: (t) => (rh - 0.6) * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), kind === 'giant_eel' ? 0.25 : 0.65) + 0.6,
+    paint: (u, t, x, y, z) => u > 0.15
+      ? kind === 'grouper' && hash3(x, y, z, seed) > 0.83 ? shade(back, 0.65) : back
+      : u > -0.4 ? shade(back, 1.18) : belly,
+  });
+  const mid = Math.round(cz);
+  for (let k = 0; k < (kind === 'giant_eel' ? 37 : 10); k++) {
+    const x = x0 + 8 + k;
+    const height = kind === 'giant_eel' ? 3 : Math.round(4 * Math.sin(Math.PI * k / 10));
+    for (let d = 0; d < height; d++) M.set(x, cy + rh - 1 + d, mid, fin);
+  }
+  fishTail(M, x0 + L, cy, [mid - 1, mid], 7, kind === 'giant_eel' ? 3 : 7, kind === 'giant_eel' ? 3 : 7, fin, seed + 1);
+  fishEyes(M, x0 + 3, cy + 1);
+  return [M, kind === 'baitfish' ? 0.08 : 0.05, Math.floor((x0 + L) / 2), cy, cz];
+}
+
+function crustaceanModel(crab = false) {
+  const M = new VoxelModel(42, 18, 38);
+  const shell = crab ? 0xc85a39 : 0x9e533b;
+  blob(M, 21, 9, 19, crab ? 9 : 6, 5, crab ? 9 : 11,
+    (x, y, z) => J(y > 9 ? shell : shade(shell, 0.7), x, y, z, 121, 0.07), 121, 0.18);
+  if (!crab) {
+    for (let k = 0; k < 5; k++) blob(M, 21, 7, 27 + k * 2, 4 - k * 0.35, 2, 2, shade(shell, 0.9 - k * 0.08), 122 + k);
+  }
+  for (const side of [-1, 1]) {
+    const sx = 21 + side * 7;
+    for (let leg = 0; leg < 4; leg++) {
+      const z = 10 + leg * 5;
+      for (let d = 0; d < 10; d++) M.set(sx + side * d, 8 - Math.floor(d * 0.5), z + (d > 5 ? 1 : 0), shell);
+    }
+    for (let d = 0; d < 11; d++) M.set(21 + side * d, 10, 8 - Math.floor(d * 0.4), shell);
+    blob(M, 21 + side * 13, 8, 5, crab ? 5 : 4, 3, 4, shell, 133 + side);
+    M.set(17 + side * 3, 13, 8, 0x101f25);
+  }
+  return [M, 0.045, 21, 8, 19];
+}
+
+function jellyfishModel() {
+  const M = new VoxelModel(34, 36, 34);
+  const cx = 17, cz = 17;
+  for (let y = 18; y <= 28; y++) {
+    const r = 12 * Math.sqrt(Math.max(0, 1 - ((y - 19) / 12) ** 2));
+    for (let z = 4; z < 30; z++) for (let x = 4; x < 30; x++) {
+      const d = Math.hypot(x - cx, z - cz);
+      if (d <= r && (y === 18 || d > r - 2 || hash3(x, y, z, 141) > 0.5))
+        M.set(x, y, z, d > r - 2 ? 0xd6a6d9 : 0xa9d1df);
+    }
+  }
+  for (let a = 0; a < 12; a++) {
+    const angle = a * Math.PI / 6;
+    const x = cx + Math.round(Math.cos(angle) * 9);
+    const z = cz + Math.round(Math.sin(angle) * 9);
+    for (let y = 2 + (a % 4) * 2; y < 19; y++) M.set(x + Math.round(Math.sin(y * 0.5 + a)), y, z, a % 2 ? 0xd4a3d5 : 0x8dcbd9);
+  }
+  return [M, 0.055, cx, 15, cz];
+}
+
+function seaTurtleModel() {
+  const M = new VoxelModel(40, 18, 38);
+  blob(M, 20, 10, 19, 12, 6, 10, (x, y, z) => {
+    const plate = (Math.floor(x / 5) + Math.floor(z / 5)) & 1;
+    return y > 10 ? (plate ? 0x617a4d : 0x8a9d5e) : 0xd0bd83;
+  }, 151, 0.12);
+  blob(M, 6, 8, 19, 5, 4, 4, 0x92a36e, 152);
+  for (const side of [-1, 1]) {
+    M.set(4, 10, 19 + side * 3, 0x171b14);
+    for (const x of [12, 28]) for (let d = 0; d < 9; d++)
+      M.set(x + (x > 20 ? d : -d), 7 - Math.floor(d * 0.3), 19 + side * (9 + d), 0x819661);
+  }
+  return [M, 0.052, 20, 8, 19];
+}
+
+function giantSquidModel() {
+  const M = new VoxelModel(70, 25, 34);
+  blob(M, 22, 12, 17, 17, 8, 9, (x, y, z) =>
+    x > 20 && x % 6 === 0 ? 0xb55368 : 0x8d3857, 161, 0.15);
+  blob(M, 42, 11, 17, 6, 6, 6, 0xb76578, 162);
+  for (const side of [-1, 1]) {
+    M.set(40, 14, 17 + side * 5, 0xf1d98c);
+    M.set(41, 14, 17 + side * 5, 0x181b21);
+  }
+  for (let a = 0; a < 9; a++) {
+    const z0 = 7 + a * 2;
+    for (let x = 45; x < 69; x++) {
+      const z = z0 + Math.round(Math.sin((x - 45) * 0.24 + a) * 2);
+      const y = 9 + Math.round(Math.sin((x - 45) * 0.17 + a) * 3);
+      M.set(x, y, z, a % 2 ? 0xb76578 : 0x8d3857);
+      if (x % 5 === 0) M.set(x, y - 1, z, 0xe4b4a5);
+    }
+  }
+  return [M, 0.045, 34, 10, 17];
+}
+
 /** Recolour a fresh fish model: gold-brown for the grill, charcoal when it burns. */
 function tintFish(id, mode) {
   const [M, size, ox, oy, oz] = GOODS_MODELS[id]();
@@ -853,6 +957,14 @@ const GOODS_MODELS = {
   tuna: tunaModel,
   stingray: stingrayModel,
   tigershark: tigerSharkModel,
+  baitfish: () => coastalFishModel('baitfish'),
+  grouper: () => coastalFishModel('grouper'),
+  giant_eel: () => coastalFishModel('giant_eel'),
+  lobster: () => crustaceanModel(false),
+  king_crab: () => crustaceanModel(true),
+  jellyfish: jellyfishModel,
+  sea_turtle: seaTurtleModel,
+  giant_squid: giantSquidModel,
   cooked_shrimp: () => tintFish('shrimp', 'cooked'),
   cooked_trout: () => tintFish('trout', 'cooked'),
   cooked_pikeminnow: () => tintFish('pikeminnow', 'cooked'),
@@ -871,6 +983,10 @@ const GOODS_MODELS = {
   burnt_tuna: () => tintFish('tuna', 'burnt'),
   burnt_stingray: () => tintFish('stingray', 'burnt'),
   burnt_tigershark: () => tintFish('tigershark', 'burnt'),
+  ...Object.fromEntries(['baitfish','grouper','giant_eel','lobster','king_crab','jellyfish','sea_turtle','giant_squid'].flatMap((id) => [
+    [`cooked_${id}`, () => tintFish(id, 'cooked')],
+    [`burnt_${id}`, () => tintFish(id, 'burnt')],
+  ])),
   burnt_fish: () => tintFish('trout', 'burnt'),
   birch_logs: () => logStack('birch'),
   oak_logs: () => logStack('oak'),
@@ -955,6 +1071,50 @@ function quiverModel() {
   M.box(3, 8, 4, 4, 12, 8, 0x9aa3ab);
   M.box(12, 8, 4, 13, 12, 8, 0x9aa3ab);
   return [M, 0.045, 8, 0, 6];
+}
+
+
+/** Animate a catch mesh during its flight from water to hunter; u runs from 0 to 1. */
+export function poseFishingCatch(mesh, fishId, u, time = 0) {
+  if (!mesh) return;
+  const a = Math.sin(u * Math.PI), phase = time * 12;
+  switch (fishId) {
+    case 'baitfish':
+      mesh.rotation.z = Math.sin(phase * 2) * 0.42 * a;
+      mesh.rotation.y += Math.sin(phase) * 0.25 * a;
+      break;
+    case 'grouper':
+      mesh.rotation.z = Math.sin(phase * 0.7) * 0.25 * a;
+      mesh.position.y += Math.sin(phase) * 0.12 * a;
+      break;
+    case 'lobster':
+      mesh.rotation.x = Math.sin(phase * 1.4) * 0.2 * a;
+      mesh.rotation.z = Math.sin(phase) * 0.3 * a;
+      break;
+    case 'king_crab':
+      mesh.rotation.y += Math.sin(phase * 0.9) * 0.32 * a;
+      mesh.rotation.z = Math.sin(phase * 1.5) * 0.18 * a;
+      break;
+    case 'giant_eel':
+      mesh.rotation.z = Math.sin(phase * 1.1) * 0.55 * a;
+      mesh.rotation.x = Math.sin(phase * 0.6) * 0.25 * a;
+      break;
+    case 'jellyfish':
+      mesh.userData.catchBaseScale ??= mesh.scale.x;
+      mesh.scale.setScalar(mesh.userData.catchBaseScale * (1 + Math.sin(phase) * 0.13 * a));
+      mesh.position.y += Math.sin(phase * 0.5) * 0.16 * a;
+      break;
+    case 'sea_turtle':
+      mesh.rotation.z = Math.sin(phase * 0.45) * 0.2 * a;
+      mesh.rotation.x = Math.sin(phase * 0.9) * 0.15 * a;
+      break;
+    case 'giant_squid':
+      mesh.rotation.z = Math.sin(phase * 0.8) * 0.4 * a;
+      mesh.rotation.x = Math.sin(phase * 1.3) * 0.24 * a;
+      break;
+    default:
+      break;
+  }
 }
 
 export function hasGoodsModel(id) {

@@ -37,6 +37,7 @@ function normalize(raw) {
     challengeNew: Math.max(0, src.challengeNew | 0),
     tracked: typeof src.tracked === 'string' ? src.tracked : null,
     // Gear a finished quest promised that has not reached the bag yet (for example, a full bag).
+    ownedTools: src.ownedTools && typeof src.ownedTools === 'object' ? { fishnet: !!src.ownedTools.fishnet } : {},
     owedGear: Array.isArray(src.owedGear) ? [...new Set(src.owedGear.filter((id) => typeof id === 'string'))].slice(0, 8) : [],
   };
 }
@@ -59,6 +60,13 @@ export class Journal {
     this.state = normalize(had);
     this.progress.data.journal = this.state;
     let dirty = false;
+    // Existing saves used the net without an entitlement. Preserve their access once.
+    const legacyProgress = had && typeof had === 'object'
+      && Object.values(had.quests || {}).some((row) => row?.started || row?.done);
+    if (!this.state.ownedTools.fishnet && (legacyProgress || Number(this.progress.data.xp?.fishing) > 0)) {
+      this.state.ownedTools.fishnet = true;
+      dirty = true;
+    }
     if (!this.state.quests.restless?.started) {
       this.start('restless', false);
       dirty = true;
@@ -105,6 +113,18 @@ export class Journal {
     if (this.status(id) !== 'active') return false;
     this.state.tracked = id;
     this.persist();
+    return true;
+  }
+
+  /** Persistent fishing-tool entitlement. Older hunters are migrated in rebind(). */
+  hasTool(id) {
+    return id === 'fishnet' ? !!this.state.ownedTools.fishnet : false;
+  }
+
+  grantTool(id) {
+    if (id !== 'fishnet' || this.hasTool(id)) return false;
+    this.state.ownedTools.fishnet = true;
+    this.persist(false);
     return true;
   }
 
@@ -181,8 +201,8 @@ export class Journal {
     if (!q || !st?.started || st.done) return null;
     const step = q.steps[st.step];
     if (!step) return null;
-    const total = step.kind === 'kill' ? step.count : step.kind === 'hold' ? 1 : 1;
-    const n = step.kind === 'kill' ? Math.min(step.count, st.n || 0) : 0;
+    const total = step.kind === 'kill' || step.kind === 'gather' ? step.count : 1;
+    const n = step.kind === 'kill' || step.kind === 'gather' ? Math.min(step.count, st.n || 0) : 0;
     return { text: step.objective, n, total, quest: q.name };
   }
 
@@ -286,6 +306,26 @@ export class Journal {
     return events;
   }
 
+  /** Only call after a successful catch has been credited. Purchases and old bag stock do not count. */
+  onGather(fishId, amount = 1) {
+    const events = [];
+    const count = Math.max(0, Math.min(99, Math.trunc(Number(amount) || 0)));
+    if (!count) return events;
+    for (const q of QUESTS) {
+      if (this.status(q.id) !== 'active') continue;
+      const st = this.row(q.id);
+      const step = q.steps[st.step];
+      if (step?.kind !== 'gather' || step.fish !== fishId) continue;
+      st.n = Math.min(step.count, (st.n || 0) + count);
+      if (st.n >= step.count) events.push(this.completeStep(q.id, step.journal));
+      else {
+        this.persist();
+        events.push({ hud: true, questId: q.id });
+      }
+    }
+    return events;
+  }
+
   /** Visits and items already in the bag. Safe to call every few seconds. */
   pulse(pos, spots) {
     const events = [];
@@ -322,6 +362,8 @@ export class Journal {
     const q = questById(id);
     const st = this.row(id);
     if (page) this.addPage(id, page);
+    const tool = q.steps[st.step]?.toolReward;
+    if (tool) this.grantTool(tool);
     st.step += 1;
     st.n = 0;
     st.unseen = true;
@@ -360,7 +402,7 @@ export class Journal {
     const obj = this.objective(id);
     this.log(q.name, obj?.text || 'The work continues.');
     this.persist();
-    return { advance: true, questId: id, quest: q.name, toast: obj?.text || q.name, hud: true };
+    return { advance: true, questId: id, quest: q.name, tool: tool || null, toast: tool ? 'Small Net received — ' + (obj?.text || q.name) : obj?.text || q.name, hud: true };
   }
 
   noteChallenge(rankName, count) {

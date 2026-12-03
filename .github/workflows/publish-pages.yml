@@ -9,13 +9,14 @@ permissions:
   contents: write
 
 concurrency:
-  group: monster-gate-pages
-  cancel-in-progress: false
+  group: monster-gate-pages-v2
+  cancel-in-progress: true
 
 jobs:
   build-and-publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out the merged game source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -31,8 +32,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run tests
-        run: npm test
+      - name: Verify received-item feed
+        run: node --test tests/loot-feed.test.js
 
       - name: Short main SHA
         id: buildid

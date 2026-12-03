@@ -520,6 +520,7 @@ function normalizeJournal(raw, importMode = false) {
     quests,
     activity,
     challengeNew: clampInt(src.challengeNew, 0, 99, 0),
+    ownedTools: { fishnet: !!src.ownedTools?.fishnet },
   };
 }
 
