@@ -12,7 +12,7 @@ export function bundle(entries) {
   return parts;
 }
 
-function cyl(m, cx, cz, y0, y1, r, color, glow = false) {
+export function cyl(m, cx, cz, y0, y1, r, color, glow = false) {
   const R = Math.ceil(r) + 1;
   for (let y = y0; y < y1; y++)
     for (let z = Math.floor(cz - R); z <= Math.ceil(cz + R); z++)
@@ -30,7 +30,7 @@ function lathe(m, cx, cz, y0, radii, color, glow = false) {
   radii.forEach((r, i) => cyl(m, cx, cz, y0 + i, y0 + i + 1, r, color, glow));
 }
 
-function blob(m, cx, cy, cz, rx, ry, rz, color, seed, noise = 0.35, glow = false) {
+export function blob(m, cx, cy, cz, rx, ry, rz, color, seed, noise = 0.35, glow = false) {
   for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z++)
     for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++)
       for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) {
@@ -153,7 +153,7 @@ export function buildGiant(seed) {
   const bark = (x, y, z) => {
     const ang = Math.atan2(z + 0.5 - c, x + 0.5 - c);
     const streak = Math.sin(ang * 9 + hash3(x >> 1, 0, z >> 1, seed) * 3) > 0.35 ? 0.78 : 1;
-    let col = shade(J(0x56402c, x, y, z, seed, 0.1), streak);
+    let col = shade(J(0x7a3e28, x, y, z, seed, 0.1), streak);
     const side = Math.cos(ang - 0.6);
     if (hash3(x, y >> 1, z, seed + 4) * 0.7 + side * 0.3 + (y < 6 ? 0.1 : 0) > 0.74) col = J(mix(0x3d8a3c, 0x59a04a, hash3(x, y, z, 1)), x, y, z, seed, 0.1);
     return col;

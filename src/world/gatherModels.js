@@ -690,6 +690,23 @@ const WOOD = {
   birch: { bark: 0xf3eee4, barkHi: 0xfffaf0, cut: 0xf6e7c0, heart: 0xe7c98a, ring: 0x2a2622 },
   oak: { bark: 0x6a4529, barkHi: 0x8a5a34, cut: 0xd9b27a, heart: 0xc49555, ring: 0x8a5a30 },
   maple: { bark: 0x6e3824, barkHi: 0x8a4630, cut: 0xe2b070, heart: 0xc48448, ring: 0x5a2818 },
+  pine: { bark: 0x5a3a24, barkHi: 0x74502e, cut: 0xe6c890, heart: 0xc89a58, ring: 0x6a4424 },
+  willow: { bark: 0x5e5a3a, barkHi: 0x7a7450, cut: 0xe8d8a8, heart: 0xcab47a, ring: 0x6a6040 },
+  palm: { bark: 0x8a6a44, barkHi: 0xa8865a, cut: 0xe9d3a0, heart: 0xc8a870, ring: 0x7a5a38 },
+  acacia: { bark: 0x7a5232, barkHi: 0x946644, cut: 0xd8a868, heart: 0xb87a40, ring: 0x6a4024 },
+  mangrove: { bark: 0x5a4030, barkHi: 0x705240, cut: 0xc89868, heart: 0xa8703e, ring: 0x4a3020 },
+  baobab: { bark: 0x9a8068, barkHi: 0xb49a80, cut: 0xe8d0a8, heart: 0xd0b07a, ring: 0x8a6a4a },
+  redwood: { bark: 0x8a3a24, barkHi: 0xa44a2e, cut: 0xd88a58, heart: 0xb05a34, ring: 0x6a2414 },
+  frostwillow: { bark: 0xc8d8e8, barkHi: 0xeef6ff, cut: 0xeef6ff, heart: 0xa8d0f0, ring: 0x7aa0c8 },
+  emberwood: { bark: 0x3a1a12, barkHi: 0x5a2416, cut: 0xff8a3a, heart: 0xffd24a, ring: 0xb83a14 },
+  ironbark: { bark: 0x5a6068, barkHi: 0x7a828c, cut: 0xb8a888, heart: 0x8a8070, ring: 0x4a4e54 },
+  sporecap: { bark: 0x6a5a7a, barkHi: 0x8a7a9a, cut: 0xd8c8a8, heart: 0xb85aa8, ring: 0x5a4a68 },
+  bloodthorn: { bark: 0x6a1418, barkHi: 0x8a2024, cut: 0xc84a4a, heart: 0x8a1018, ring: 0x4a0a0e },
+  soulroot: { bark: 0x3a3448, barkHi: 0x524a64, cut: 0xa8c8d8, heart: 0x7ae0d0, ring: 0x2a2438 },
+  stormcrown: { bark: 0x4a5468, barkHi: 0x66728a, cut: 0xd8e0f0, heart: 0x8ac8ff, ring: 0x3a4458 },
+  crystalheart: { bark: 0x8aa8c8, barkHi: 0xb8d0e8, cut: 0xe8f4ff, heart: 0x9ae8ff, ring: 0x6a88a8 },
+  voidshade: { bark: 0x1a1424, barkHi: 0x2a2238, cut: 0x5a4a7a, heart: 0x8a5aff, ring: 0x120e1a },
+  worldheart: { bark: 0x7a5a34, barkHi: 0x96723e, cut: 0xf0d890, heart: 0x8ae07a, ring: 0x5a4024 },
 };
 
 /** Fresh-cut stump left when a tree is felled. */
@@ -753,7 +770,7 @@ export function buildCampfire(kind = 'birch') {
 
 function logStack(kind) {
   const w = WOOD[kind];
-  const seed = kind === 'birch' ? 11 : kind === 'maple' ? 13 : 12;
+  const seed = kind === 'birch' ? 11 : kind === 'maple' ? 13 : kind === 'oak' ? 12 : 14 + Object.keys(WOOD).indexOf(kind);
   const M = new VoxelModel(24, 16, 16);
   const one = (y0, z0) => {
     for (let x = 2; x < 22; x++)
@@ -858,6 +875,8 @@ const GOODS_MODELS = {
   birch_logs: () => logStack('birch'),
   oak_logs: () => logStack('oak'),
   maple_logs: () => logStack('maple'),
+  ...Object.fromEntries(Object.keys(WOOD).filter((k) => !['birch', 'oak', 'maple'].includes(k)).map((k) => [`${k}_logs`, () => logStack(k)])),
+  bloodthorn_sap: () => potionBottle(0x9a1020, 1),
   ...Object.fromEntries(METALS.map((m) => [m.barId, () => tintBar(m.theme.plateHi, m.theme.plateLo)])),
   ...Object.fromEntries(METALS.flatMap((m) => [
     [headIdFor(m.id), () => arrowHead(m.theme.plateHi)],

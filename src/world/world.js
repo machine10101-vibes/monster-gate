@@ -24,6 +24,9 @@ import { generateFalenstineLands } from './falenstineLand.js';
 import { buildRift } from './rift.js';
 import { buildColosseum, buildColosseumSignUpBoard } from './colosseum.js';
 import * as M from './models.js';
+import { buildTree, buildWorldheart, tagTrees, NEW_TREE_TYPES } from './treeModels.js';
+import { WorldTrees } from './woodland.js';
+import { plantWoodlands } from './woodlandPlant.js';
 import { buildArcticModels } from './arcticModels.js';
 import { buildVolcanicModels } from './volcanicModels.js';
 import { buildJungleModels } from './jungleModels.js';
@@ -311,7 +314,9 @@ export class World {
       new THREE.Vector3(scale, opts.scaleY ?? scale, scale)
     );
     if (this.instanceProps && !opts.tint) {
-      this.instancePlace(parts, m, x, z, opts);
+      const refs = this.instancePlace(parts, m, x, z, opts);
+      // A tree of a woodcutting type: remember its instances so it can be felled.
+      if (parts.treeType && refs.length && !opts.noChop) (this.worldTrees ||= new WorldTrees(this)).add(parts.treeType, x, y, z, rotY, scale, refs);
       return;
     }
     const b = this.batchFor(x, z);
@@ -327,6 +332,7 @@ export class World {
     const cx = Math.floor(x / DETAIL_CHUNK);
     const cz = Math.floor(z / DETAIL_CHUNK);
     const tile = opts.detail ? 'd' + cx + ',' + cz : Math.floor(x / 144) + ',' + Math.floor(z / 144);
+    const refs = [];
     for (const p of parts) {
       if (!p?.geo) continue;
       const kind = p.kind === 'solid' && opts.cover ? 'cover' : p.kind;
@@ -336,8 +342,10 @@ export class World {
         bucket = { geo: p.geo, kind, matrices: [], detail: opts.detail ? { x: (cx + 0.5) * DETAIL_CHUNK, z: (cz + 0.5) * DETAIL_CHUNK } : null };
         this.instances.set(key, bucket);
       }
+      refs.push({ bucket, index: bucket.matrices.length });
       bucket.matrices.push(matrix.clone());
     }
+    return refs;
   }
 
   free(x, z, r) {
@@ -492,6 +500,8 @@ export class World {
     this.placeRuneGates();
     // Every tile to Oakhollow's fullness, each in its own biome. Runs last so it only fills free ground.
     enrichWorld(this);
+    // Willows by the water, acacias on the dry plains, frostwillows in the wastes, emberwood by the lava...
+    plantWoodlands(this);
     this.cave = buildCave(this);
     this.volcano = buildVolcanoDen(this);
     this.iceDen = buildIceDen(this);
@@ -517,13 +527,16 @@ export class World {
     const q = this.quality;
     const seeds = [1, 2, 3, 4];
     this.models = {
-      pines: seeds.map((s) => M.buildPine(s)),
-      snowPines: [1, 2].map((s) => M.buildPine(s + 10, true)),
-      oaks: [1, 2, 3].map((s) => M.buildOak(s, 'green')),
-      blossoms: [4, 5].map((s) => M.buildOak(s, 'blossom')),
-      autumn: [6].map((s) => M.buildOak(s, 'autumn')),
-      teal: [7, 8].map((s) => M.buildOak(s, 'teal')),
-      giants: [1, 2].map((s) => M.buildGiant(s)),
+      // Every tree carries its woodcutting type, so each one placed in the world can be chopped.
+      pines: tagTrees(seeds.map((s) => M.buildPine(s)), 'pine'),
+      snowPines: tagTrees([1, 2].map((s) => M.buildPine(s + 10, true)), 'pine'),
+      oaks: tagTrees([1, 2, 3].map((s) => M.buildOak(s, 'green')), 'oak'),
+      blossoms: tagTrees([4, 5].map((s) => M.buildOak(s, 'birch')), 'birch'),
+      autumn: tagTrees([6].map((s) => M.buildOak(s, 'maple')), 'maple'),
+      teal: [7, 8].map((s) => buildTree('willow', s)),
+      giants: tagTrees([1, 2].map((s) => M.buildGiant(s)), 'redwood'),
+      woodland: Object.fromEntries(NEW_TREE_TYPES.map((t) => [t, [1, 2, 3].map((s) => buildTree(t, s))])),
+      worldheart: buildWorldheart(1),
       tufts: [1, 2, 3, 4, 5].map((s) => M.buildGrassTuft(s, 'green')),
       tuftsForest: [1, 2, 3].map((s) => M.buildGrassTuft(s + 20, 'forest')),
       tuftsGold: [1, 2].map((s) => M.buildGrassTuft(s + 40, 'gold')),
@@ -573,9 +586,9 @@ export class World {
       orcHide: M.buildOrcHideFrame(1),
       orcBones: [1, 2].map((s) => M.buildOrcBones(s)),
       tentFrost: M.buildTent(9, 0x9ec3e6, 0xf2ead3),
-      arctic: buildArcticModels(),
-      volcanic: buildVolcanicModels(),
-      jungle: buildJungleModels(),
+      arctic: tagArctic(buildArcticModels()),
+      volcanic: tagVolcanic(buildVolcanicModels()),
+      jungle: tagJungle(buildJungleModels()),
       desert: buildDesertModels(),
       keeps: buildKeepModels(),
       forestBridge: M.buildForestBridge(87),
@@ -1395,6 +1408,7 @@ export class World {
       mesh.receiveShadow = b.kind === 'solid' || b.kind === 'cover';
       mesh.matrixAutoUpdate = false;
       mesh.computeBoundingSphere();
+      b.mesh = mesh;
       this.group.add(mesh);
       this.chunkMeshes.push(mesh);
       if (b.detail) {
@@ -1897,4 +1911,21 @@ export function paintContinentOutline(ctx, cont, { x0, z0, seaX0, minX, minZ, ma
     }
   }
   ctx.putImageData(img, sx0, 0);
+}
+
+function tagArctic(m) {
+  tagTrees(m.frostPines, 'pine');
+  tagTrees(m.deadTrees, 'frostwillow');
+  return m;
+}
+function tagVolcanic(m) {
+  tagTrees(m.ashTrees, 'emberwood');
+  return m;
+}
+function tagJungle(m) {
+  for (const k of ['palms', 'palmsLean', 'palmsShort', 'bananas']) tagTrees(m[k], 'palm');
+  tagTrees(m.broadleaf, 'oak');
+  tagTrees(m.jungleGiants, 'redwood');
+  tagTrees(m.mangrove, 'mangrove');
+  return m;
 }

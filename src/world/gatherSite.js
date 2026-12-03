@@ -398,6 +398,7 @@ function buildWoods(world) {
           root,
           full,
           dead: stump,
+          baseScale: 0.68,
           ready: true,
           respawnT: 0,
           pop: 0,
@@ -537,6 +538,7 @@ export function updateGatherSites(world, dt, t, game) {
       }
     }
   }
+  world.worldTrees?.tick(dt, game);
   for (const list of [world.rockNodes, world.treeNodes]) {
     if (!list) continue;
     for (const n of list) {
@@ -553,11 +555,12 @@ export function updateGatherSites(world, dt, t, game) {
       if (n.pop > 0) {
         n.pop = Math.min(1, n.pop + dt * 3.2);
         const k = 1 - Math.pow(1 - n.pop, 3);
+        const base = n.baseScale || 1;
         const s = 0.55 + 0.45 * k + Math.sin(n.pop * Math.PI) * 0.12;
-        n.root.scale.setScalar(s);
+        n.root.scale.setScalar(s * base);
         if (n.pop >= 1) {
           n.pop = 0;
-          n.root.scale.setScalar(1);
+          n.root.scale.setScalar(base);
         }
       }
     }

@@ -175,14 +175,12 @@ export const LEVEL_SKILLS = {
     id: 'woodcutting',
     name: 'Woodcutting',
     color: '#7dcc4a',
-    blurb: 'Chop the groves west of Oakhollow with the woodcutter axe. Birch and oak from the start, maple once you are practised.',
+    blurb: 'Every tree in the world can be felled with the woodcutter axe. Birch and oak from the start; pine, willow, palm and the rarer woods of far-off lands as you grow practised.',
     effect: (lvl) => `${Math.round(chopChance(TREES.birch, lvl) * 100)}% birch chop chance`,
-    unlocks: [
-      [1, 'Birch logs'],
-      [1, 'Oak logs'],
-      [10, 'Maple logs'],
-      [25, 'Quicker chops'],
-    ],
+    // A getter: the tree table is defined further down this file.
+    get unlocks() {
+      return [...TREE_LIST.map((t) => [t.level, `${t.name} logs`]), [25, 'Quicker chops']].sort((a, b) => a[0] - b[0]);
+    },
   },
   firemaking: {
     id: 'firemaking',
@@ -388,7 +386,38 @@ export const TREES = {
     burn: 80,
     chip: [0x7a4030, 0xe0b070, 0xe24a22],
   },
+  ...Object.fromEntries(
+    [
+      // id, name, level, xp, base chop chance, respawn s, fire xp, burn s, chips [bark, cut, leaf], log price, where it grows
+      ['pine', 'Pine', 5, 55, 0.42, 14, 80, 66, [0x5a3a24, 0xe6c890, 0x2f6a3a], 10, 'Resinous evergreen from the northern mountains and the taiga.'],
+      ['willow', 'Willow', 15, 140, 0.36, 18, 160, 84, [0x5e5a3a, 0xe8d8a8, 0x8fbf4a], 22, 'Supple wood from the drooping willows that lean over rivers and marsh.'],
+      ['palm', 'Palm', 20, 175, 0.34, 20, 190, 76, [0x8a6a44, 0xe9d3a0, 0x4fa83a], 28, 'Fibrous palm trunk from the beaches and the jungle.'],
+      ['acacia', 'Acacia', 25, 210, 0.32, 22, 225, 92, [0x7a5232, 0xd8a868, 0x8aa83a], 34, 'Thorny, flat-topped savanna hardwood.'],
+      ['mangrove', 'Mangrove', 30, 250, 0.3, 24, 260, 96, [0x5a4030, 0xc89868, 0x3f7a3a], 42, 'Salt-hardened wood cut from a mangrove above its prop roots.'],
+      ['baobab', 'Baobab', 35, 290, 0.28, 28, 300, 104, [0x9a8068, 0xe8d0a8, 0x7a9a3a], 50, 'Spongy pale wood from a bottle-trunked baobab at the desert edge.'],
+      ['redwood', 'Redwood', 45, 380, 0.24, 34, 390, 128, [0x8a3a24, 0xd88a58, 0x2f5a32], 68, 'Ancient red timber from one of the giant forest landmarks.'],
+      ['frostwillow', 'Frostwillow', 50, 430, 0.22, 36, 440, 120, [0xc8d8e8, 0xeef6ff, 0x9ad0f0], 80, 'Ice-rimed willow wood from the frozen wastes. It hisses as it burns.'],
+      ['emberwood', 'Emberwood', 55, 480, 0.21, 38, 500, 150, [0x3a1a12, 0xff8a3a, 0xff5a1a], 92, 'Smouldering wood from the volcanic slopes, still warm to the touch.'],
+      ['ironbark', 'Ironbark', 60, 540, 0.15, 42, 540, 170, [0x5a6068, 0xb8a888, 0x56704a], 110, 'Metal-hard bark from mineral-rich ground. Slow going even for a master.'],
+      ['sporecap', 'Sporecap', 62, 560, 0.2, 40, 560, 110, [0x6a5a7a, 0xd8c8a8, 0xb85aa8], 116, 'Fungal timber from the corrupted jungle. Mind the spores.'],
+      ['bloodthorn', 'Bloodthorn', 65, 600, 0.19, 44, 600, 140, [0x6a1418, 0xc84a4a, 0x8a1a2a], 128, 'Dark red wood that seems to bleed where the axe bites.'],
+      ['soulroot', 'Soulroot', 70, 660, 0.18, 46, 660, 150, [0x3a3448, 0xa8c8d8, 0x7ae0d0], 145, 'Twisted pale wood from the cursed woods, faintly glowing.'],
+      ['stormcrown', 'Stormcrown', 75, 730, 0.17, 50, 730, 160, [0x4a5468, 0xd8e0f0, 0x8ac8ff], 165, 'Charged wood from the high peaks. It crackles in the hand.'],
+      ['crystalheart', 'Crystalheart', 80, 810, 0.16, 54, 810, 170, [0x8aa8c8, 0xe8f4ff, 0x9ae8ff], 190, 'Wood laced with glowing crystal veins, cut where magic runs high.'],
+      ['voidshade', 'Voidshade', 85, 900, 0.15, 58, 900, 180, [0x1a1424, 0x5a4a7a, 0x3a2a5a], 220, 'Light-drinking black wood from the corrupted zones.'],
+      ['worldheart', 'Worldheart', 90, 1100, 0.12, 90, 1100, 240, [0x7a5a34, 0xf0d890, 0x5ad06a], 300, 'Living wood from the Worldheart itself. Only a little can be taken at a time.'],
+    ].map(([id, name, level, xp, base, respawn, fireXp, burn, chip, price, about]) => [
+      id,
+      { id, name, log: `${id}_logs`, level, xp, base, respawn, fireLevel: level, fireXp, burn, chip, price, about },
+    ])
+  ),
 };
+
+/** A rare extra some trees give when felled: Bloodthorn bleeds a sap worth keeping. */
+export const TREE_RARES = { bloodthorn: { id: 'bloodthorn_sap', chance: 0.08 } };
+
+/** Every tree type in level order (the woodcutting ladder). */
+export const TREE_LIST = Object.values(TREES).sort((a, b) => a.level - b.level || a.xp - b.xp);
 
 export const GOODS = {
   copper_ore: { id: 'copper_ore', name: 'Copper ore', desc: 'Orange-veined ore from the Greyrock Pit.', price: 4, kind: 'ore' },
@@ -435,6 +464,12 @@ Object.assign(GOODS, {
   birch_logs: { id: 'birch_logs', name: 'Birch logs', desc: 'Pale wood from the meadow west of Oakhollow. Light it with a tinderbox, or shave it into birch arrow shafts.', price: 4, kind: 'log', tree: 'birch' },
   oak_logs: { id: 'oak_logs', name: 'Oak logs', desc: 'Heavy timber from the oak grove. Light it with a tinderbox, or shave it into oak arrow shafts.', price: 8, kind: 'log', tree: 'oak' },
   maple_logs: { id: 'maple_logs', name: 'Maple logs', desc: 'Red maple wood. Light it with a tinderbox once Firemaking is 10, or shave it into maple arrow shafts.', price: 16, kind: 'log', tree: 'maple' },
+  ...Object.fromEntries(
+    Object.values(TREES)
+      .filter((t) => t.about)
+      .map((t) => [t.log, { id: t.log, name: `${t.name} logs`, desc: `${t.about} Light it with a tinderbox once Firemaking is ${t.fireLevel}.`, price: t.price, kind: 'log', tree: t.id }])
+  ),
+  bloodthorn_sap: { id: 'bloodthorn_sap', name: 'Bloodthorn sap', desc: 'Rare red sap that wells from a felled bloodthorn. Prized by alchemists and collectors.', price: 240, kind: 'part' },
   coal: { id: 'coal', name: 'Coal', desc: 'Black fuel from the Deepwell dig. The smithy burns it to make steel and every metal above iron.', price: 10, kind: 'ore' },
   ...Object.fromEntries(METALS.map(metalOreGood).filter(Boolean).map((g) => [g.id, g])),
   ...Object.fromEntries(METALS.map(metalBarGood).map((g) => [g.id, g])),
@@ -459,7 +494,7 @@ export const GOODS_ORDER = [
   ...ORE_IDS, 'coal',
   ...BAR_IDS,
   'feather', 'birch_shaft', 'oak_shaft', 'maple_shaft', ...HEAD_IDS, ...ARROW_IDS,
-  ...FISH_GOODS, 'burnt_fish', 'bones', 'potion_medium', 'potion_large', 'potion_great', 'birch_logs', 'oak_logs', 'maple_logs',
+  ...FISH_GOODS, 'burnt_fish', 'bones', 'potion_medium', 'potion_large', 'potion_great', ...TREE_LIST.map((t) => t.log), 'bloodthorn_sap',
 ];
 
 /** Named smithy recipes. `ins` is [good, count] pairs. `n` is bars produced. `level` is Smithing. */

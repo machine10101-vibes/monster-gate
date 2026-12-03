@@ -417,3 +417,16 @@
 - Iteration 1: simulation test failed `left the pool in recover at 1339.8,827.1`. Cause: bite lunge pushed him onto the rim. Retry: lunge only when the water ahead is in his pool. Outcome: fixed.
 - Iteration 2: `rarely steps out of the water (142)`. Cause: he swims along his heading, and the look-ahead checked the goal direction, so turning arcs ground along the rim. Retry: check the heading, fall back to the goal direction, then back off the rim; added a 3.5-cell rim clearance (swimOk). Outcome: min distance to the platform centre 11.8 (rim 9).
 - Iteration 3 (browser): he stayed at the lair in every state. Root cause: Monster.groundOk rejects cells below the water line, so every swim step was refused (pre-existing; he never moved before this change either). Retry: grandiose uses inGrandiosePool as ground. Outcome: moves in the browser.
+
+## 2026-12-03 — Natural Noreldin coastline + every tree choppable (20 woodcutting types)
+- Iteration 1, Casindora map helpers: build failed with a duplicate `hash2` declaration in src/world/world.js. Cause: a sed rename of my helper also renamed the imported hash2. Retry: restore the import name, call mine outlineHash. Outcome: build ok.
+- Iteration 1, coast (ROUND 34): tests failed (Silverrun river tile drowned; roads unreachable). Cause: rounding too deep. Retry: ROUND 22, COAST_MAX 60. Outcome: reachability passed.
+- Iteration 2, coast roads: protecting road cells left causeways sticking into the sea. Retry: smoothstep road shoulder (ROAD_FADE 26). Outcome: roads fade into the shore.
+- Iteration 3, coast seams: seam gradient/crack tests failed. Cause: neighbouring tiles used different ocean rect sets. Retry: one shared rect set for all lands; 0.5 rounding mismatches excluded via coastMask in the ecotone test. Outcome: 894/894.
+- Iteration 4, coast shape: long stretches pinned at COAST_MIN still looked straight. Retry: sigmoid sweep + mid-scale noise. Outcome: wandering shores on map and in world.
+- Tree data: `ReferenceError` (TREE_LIST used before initialization) in LEVEL_SKILLS.woodcutting.unlocks. Cause: TDZ, SKILLS object defined before TREE_LIST. Retry: unlocks as a getter. Outcome: loads.
+- New test: wrong import names (GOODS_MODELS, SKILLS do not exist). Retry: hasGoodsModel, LEVEL_SKILLS. Outcome: ok.
+- New test: willow and ironbark planted 0. Cause: hash2(n, seed+n+tries*7, 1|2) samples repeated (687 unique of 1260) and x/z were correlated. Retry: hash3 keyed per attempt. Outcome: full coverage; placement test passes.
+- New test: willow canopy reached 0.88 below ground. Cause: hanging curtains ran to canopy row 0. Retry: stop curtains at the trunk-top level minus 5 rows. Outcome: ok.
+- Browser: Worldheart Sapling not placed. Cause: every ring spot around Silverleaf was occupied by the elves' giant trees (44 busy, 4 low). Retry: search the tile for the free spot nearest the village. Outcome: placed.
+- Browser chop script: "restored false" after regrowth. Cause: my check compared float32 instance matrices to float64 originals with exact equality (script artifact, not a game bug). Outcome: noted, unit test covers exact restore.

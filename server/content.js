@@ -61,6 +61,7 @@ export const NODE_RESPAWN = {
   copper: 11, tin: 11, iron: 16, coal: 22, mithril: 36, adamite: 48,
   titanium: 60, platinum: 70, rune: 50, dragonite: 90,
   birch: 9, oak: 15, maple: 24,
+  // Every other tree type respawns on its own timer (TREES[type].respawn); see treeRespawn below.
   shrimp: 8, trout: 8, pikeminnow: 10, salmon: 10, pike: 12, tuna: 15,
 };
 

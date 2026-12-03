@@ -867,3 +867,18 @@
 - Fix (src/world/world.js buildMinimap + paintContinentOutline): map extent covers all of Casindora's 20x10 grid; everything east of Noreldin is open sea; Casindora's land tiles are painted in their biome colours with a smoothed, noise-roughened coastline and wandering biome borders; built Falenstine tiles are laid over it from real terrain.
 - Verification: npm test 894/894; npm run build ok; smoke ok; headless browser screenshot of the Map panel shows both continents with ocean between, no page errors.
 - Status: committed and pushed to ccr-81a4e261-p4hmfr; not published.
+
+## 2026-12-03 — Natural Noreldin coastline
+- src/world/coast.js + ring.js shapeCoasts: every shore of Noreldin (designed shores too) is reshaped with a wandering, noise-driven offset from the ocean tiles; terrain is only lowered; roads fade into the shore; neighbouring tiles share one ocean rect set so seams match.
+- Tests updated for the new shoreline (peninsula, east coast, north forest, Silverrun ecotone).
+- Verification: npm test pass; build ok; map render and in-world shore screenshots checked.
+
+## 2026-12-03 — Every tree choppable; 20 woodcutting tree types placed by biome
+- Data (src/data/gathering.js): 20 types (oak, pine, maple, birch, willow, palm, redwood, baobab, acacia, mangrove, bloodthorn, crystalheart, emberwood, frostwillow, soulroot, ironbark, sporecap, stormcrown, voidshade, worldheart) with logs, levels 1-90, XP, respawn, firemaking; ironbark is hard to harvest; bloodthorn has an 8% rare sap.
+- Models (src/world/treeModels.js): 12 new voxel trees + the colossal Worldheart. Existing models tagged with their type (pines, oaks, birch, maple, willow, redwood giants, frost pines, frostwillow dead trees, emberwood ash trees, palms/bananas, jungle broadleaf, jungle giants, mangroves).
+- Placement (src/world/woodlandPlant.js): willows by temperate water, mangroves at tropical shores, acacia/baobab/palms in the desert, frostwillow in the wastes, crystalheart in Glimmerfrost/Icewind, stormcrown on high peaks, emberwood/voidshade in the volcanic lands, soulroot in Darkbough, bloodthorn in Fernreach/Vinecrest, sporecap in Mistvale/Sunfeather, ironbark beside mines, one Worldheart near Silverleaf.
+- Chopping (src/world/woodland.js + world.js place/instancePlace/flushInstances): each instanced tree registers as a node (id wt:type:x:z); felling hides its instances, shows a stump, regrows with a pop. gather.js targets world trees; mmo.js syncs wt: nodes. Server (server/world.js): wt: nodes created on first chop near the hunter, rate limited (1.2 s), capped at 3000, pruned once regrown; rare sap granted server-side.
+- Fixed in passing: grove trees grew to full scale (from 0.68) after respawning.
+- Verification: npm run build ok; npm test 900/900 (new tests/woodcutting-trees.test.js, server/tests/world-trees.test.js); node server/scripts/smoke.mjs ok; browser (headless, solo): 23,574 choppable trees, all 20 types present in their biomes, model gallery screenshot, emberwood felled (log added, stump shown, regrow timer), Worldheart placed, no page errors.
+- Not covered: hands-on online (World 1) chop against the live server; tested with the local server test only.
+- Status: committed and pushed to ccr-81a4e261-p4hmfr; not published.
