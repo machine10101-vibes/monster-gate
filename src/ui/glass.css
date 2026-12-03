@@ -1,0 +1,220 @@
+/*
+ * Glass and gold: the game-wide dress, matching the character select screen.
+ *
+ * The runestone skin (skin.css) paints every frame, button, tab, slot and plaque from a handful
+ * of 9-slice images held in custom properties. This sheet swaps those images for smooth dark
+ * glass, thin gold lines and gold corner accents, so every menu changes material while every
+ * border width, padding and breakpoint stays exactly as it was. Loaded after skin.css.
+ */
+:root {
+  --rs-stone-tex: linear-gradient(transparent, transparent);
+  --rs-panel-bg:
+    radial-gradient(120% 55% at 50% 0%, rgba(237, 200, 116, 0.07), transparent 62%),
+    linear-gradient(180deg, rgba(22, 19, 33, 0.93), rgba(8, 7, 14, 0.96));
+  --rs-frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect x='4.6' y='4.6' width='38.8' height='38.8' rx='10' fill='none' stroke='%23000' stroke-opacity='.55' stroke-width='3.2'/%3E%3Crect x='4.6' y='4.6' width='38.8' height='38.8' rx='10' fill='none' stroke='%23edc874' stroke-opacity='.5' stroke-width='1.3'/%3E%3Cpath d='M9.5 16V12.5a3 3 0 0 1 3-3H16' fill='none' stroke='%23edc874' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M38.5 16V12.5a3 3 0 0 0-3-3H32' fill='none' stroke='%23edc874' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M9.5 32v3.5a3 3 0 0 0 3 3H16' fill='none' stroke='%23edc874' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M38.5 32v3.5a3 3 0 0 1-3 3H32' fill='none' stroke='%23edc874' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --rs-rim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Crect x='.5' y='.5' width='11' height='11' rx='3.5' fill='none' stroke='%23000' stroke-opacity='.6'/%3E%3Crect x='1.5' y='1.5' width='9' height='9' rx='2.6' fill='none' stroke='%23edc874' stroke-opacity='.55'/%3E%3C/svg%3E");
+  --rs-plate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%233a3149' stop-opacity='0.96'/%3E%3Cstop offset='1' stop-color='%2316131e' stop-opacity='0.97'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='.5' y='.5' width='23' height='23' rx='5.5' fill='%23000' fill-opacity='.5'/%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='4.6' fill='url(%23g)' stroke='%23edc874' stroke-opacity='0.5'/%3E%3Cpath d='M5 2.8h14' stroke='%23fff' stroke-opacity='0.14' stroke-linecap='round'/%3E%3C/svg%3E");
+  --rs-plate-rune: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ff7a3d' stop-opacity='1'/%3E%3Cstop offset='0.52' stop-color='%23d4301f' stop-opacity='1'/%3E%3Cstop offset='1' stop-color='%238c1218' stop-opacity='1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='.5' y='.5' width='23' height='23' rx='5.5' fill='%23000' fill-opacity='.5'/%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='4.6' fill='url(%23g)' stroke='%23ffd9a0' stroke-opacity='0.95'/%3E%3Cpath d='M5 2.8h14' stroke='%23fff' stroke-opacity='0.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --rs-plate-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffe9a6' stop-opacity='1'/%3E%3Cstop offset='0.55' stop-color='%23e2b24a' stop-opacity='1'/%3E%3Cstop offset='1' stop-color='%23b9832a' stop-opacity='1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='.5' y='.5' width='23' height='23' rx='5.5' fill='%23000' fill-opacity='.5'/%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='4.6' fill='url(%23g)' stroke='%23fff1c4' stroke-opacity='1'/%3E%3Cpath d='M5 2.8h14' stroke='%23fff' stroke-opacity='0.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  --rs-socket: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='4.6' fill='%2306050a' fill-opacity='.72' stroke='%23edc874' stroke-opacity='.3'/%3E%3Cpath d='M4 3.2h16' stroke='%23000' stroke-opacity='.6' stroke-linecap='round' stroke-width='1.4'/%3E%3C/svg%3E");
+  --rs-socket-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='4.6' fill='%231c1408' fill-opacity='.85' stroke='%23fff1c4'/%3E%3Crect x='2.6' y='2.6' width='18.8' height='18.8' rx='3.6' fill='none' stroke='%23edc874' stroke-opacity='.45'/%3E%3C/svg%3E");
+  --rs-ruby: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11'%3E%3Cpath d='M5.5 .7 10.3 5.5 5.5 10.3 .7 5.5z' fill='%23edc874' stroke='%23000' stroke-opacity='.6' stroke-width='.6'/%3E%3Cpath d='M5.5 2.6 8.4 5.5 5.5 8.4 2.6 5.5z' fill='%23fff1c4'/%3E%3C/svg%3E");
+  --gl-line: rgba(237, 200, 116, 0.34);
+  --gl-gold: #edc874;
+  --gl-gold-hi: #fff1c4;
+}
+
+/* ---------- frames: the fill has to round with the new corners ---------- */
+:root .mg-frame,
+:root .panel-card,
+:root .account-panel,
+:root .wallet-unlinked,
+:root .wallet-link-card,
+:root #dialog,
+:root #world-wake .ww-card,
+:root #gl-fail .gl-fail-card,
+:root #world-name .wn-card,
+:root #mg-import .mg-import-card,
+:root #social-invite {
+  border-radius: 10px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.7), 0 0 34px rgba(255, 120, 50, 0.06);
+}
+:root .wallet-help,
+:root #toast,
+:root .cs-note,
+:root #world-status,
+:root #world-mode-pill,
+:root #party-frame,
+:root #social-menu,
+:root #world-chat .wc-body,
+:root #quest,
+:root #clock,
+:root .mini,
+:root #hud .mini {
+  border-radius: 6px;
+}
+:root #quest,
+:root #clock,
+:root .mini,
+:root #hud .mini { background-color: rgba(12, 10, 18, 0.82); }
+:root #minimap-wrap { border-radius: 8px; background: rgba(8, 7, 14, 0.9); }
+:root #minimap { border-radius: 4px; }
+:root #hotbar { border-radius: 8px; }
+@media (min-width: 900px) and (min-height: 560px) {
+  :root .panel-card,
+  :root #dialog {
+    -webkit-backdrop-filter: blur(9px) saturate(1.15);
+    backdrop-filter: blur(9px) saturate(1.15);
+  }
+}
+
+/* ---------- headers: a gold wash and a hairline, a gold diamond for the stud ---------- */
+:root .panel-card h2 {
+  letter-spacing: 2px;
+  color: var(--gl-gold-hi);
+  text-shadow: 0 2px 0 #000, 0 0 14px rgba(237, 200, 116, 0.45);
+  background: linear-gradient(90deg, rgba(237, 200, 116, 0.17), rgba(237, 200, 116, 0) 72%);
+  border-bottom: 1px solid var(--gl-line);
+  box-shadow: none;
+  border-radius: 6px 6px 0 0;
+}
+:root .panel-card h2::before {
+  image-rendering: auto;
+  filter: drop-shadow(0 0 5px rgba(237, 200, 116, 0.8));
+}
+:root .set-jump b::before { image-rendering: auto; }
+:root .mg-title,
+:root .qj-title {
+  color: var(--gl-gold-hi);
+  text-shadow: 0 2px 0 #000, 0 0 14px rgba(237, 200, 116, 0.4);
+}
+
+/* ---------- buttons ---------- */
+:root .mg-close,
+:root #panel-close,
+:root .qj-info {
+  color: var(--gl-gold);
+  text-shadow: 0 1px 0 #000;
+}
+:root .mg-close:hover,
+:root #panel-close:hover,
+:root .qj-info:hover { color: #fff; }
+
+/* Hover lifts in gold light instead of red. */
+:root .mg-btn:hover:not(:disabled),
+:root .qj-action:hover,
+:root .wg-btn:hover,
+:root .sk-btn:hover:not(:disabled),
+:root .start:hover,
+:root .cs-btn:hover:not(:disabled),
+:root .panel-row button:hover:not(:disabled),
+:root .btn:hover,
+:root .set-jump:hover,
+:root .cat-btn:hover,
+:root .tome-go:hover,
+:root .wn-go:hover,
+:root .qj-bounty-go:hover,
+:root .dlg-choice:hover,
+:root .dlg-choice:focus-visible,
+:root .gfx-opt:hover,
+:root .world-switch button:hover,
+:root .qj-arrow:hover,
+:root .qj-back:hover,
+:root #world-chat .wc-send:hover,
+:root #world-chat .wc-toggle:hover,
+:root .mbtn:hover,
+:root .mini:hover {
+  filter: brightness(1.18) drop-shadow(0 0 7px rgba(237, 200, 116, 0.45));
+}
+
+/* Anything "on" sits on a gold plate now, so its lettering goes dark. */
+:root .gfx-opt.on,
+:root .world-switch button.on,
+:root .world-switch button[aria-pressed='true'],
+:root .world-pick[aria-pressed='true'],
+:root .mg-tab.on,
+:root .qj-tab.on,
+:root .cat-tab.on,
+:root .bag-tab.on,
+:root .cg-tab.on,
+:root .char-tab.on,
+:root #world-chat .wc-tabs button.on {
+  color: #1c1204;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* ---------- inputs ---------- */
+:root .mg-input:focus,
+:root .account-input:focus,
+:root .cs-input:focus,
+:root .cs-search input:focus,
+:root .wg-input:focus,
+:root .qj-sort select:focus,
+:root #world-chat .wc-in:focus,
+:root #world-name .wn-in:focus {
+  filter: drop-shadow(0 0 6px rgba(237, 200, 116, 0.55));
+}
+
+/* ---------- rows and cards ---------- */
+:root .panel-row,
+:root .quest-card {
+  background: linear-gradient(90deg, rgba(237, 200, 116, 0.09), rgba(14, 12, 20, 0.55) 62%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  box-shadow: inset 3px 0 0 rgba(237, 200, 116, 0.55);
+}
+:root .mg-list::-webkit-scrollbar-thumb,
+:root .qj-list::-webkit-scrollbar-thumb,
+:root .qj-log::-webkit-scrollbar-thumb,
+:root .cs-list::-webkit-scrollbar-thumb,
+:root #world-chat .wc-log::-webkit-scrollbar-thumb,
+:root .panel-card::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #ffe9a6, #b9832a);
+  border: 2px solid #07060b;
+  border-radius: 999px;
+}
+:root kbd {
+  background: linear-gradient(#2c2638, #15121c);
+  border: 1px solid rgba(237, 200, 116, 0.5);
+  border-radius: 4px;
+}
+
+/* ---------- slots ---------- */
+:root .slot.sel {
+  outline: 2px solid var(--gl-gold-hi);
+  outline-offset: -2px;
+  border-radius: 6px;
+  filter: drop-shadow(0 0 6px rgba(237, 200, 116, 0.6));
+}
+
+/* ---------- HUD ---------- */
+:root .mbtn.on,
+:root .mbtn[aria-pressed='true'],
+:root .mbtn.active { border-image-source: var(--rs-plate-on); }
+:root #area-label {
+  background: rgba(8, 7, 14, 0.88);
+  border: 1px solid rgba(237, 200, 116, 0.5);
+  border-radius: 999px;
+  padding: 3px 10px 2px;
+}
+:root #quest .q-bar { border-radius: 999px; overflow: hidden; }
+:root #quest .q-bar i {
+  background: linear-gradient(#fff1c4, #edc874 45%, #b9832a);
+  box-shadow: 0 0 8px rgba(237, 200, 116, 0.6);
+}
+:root #stamina { border-radius: 999px; border-color: rgba(237, 200, 116, 0.5); overflow: hidden; }
+:root .cast {
+  background: radial-gradient(circle at 50% 35%, #2c2638, #0c0a12 72%);
+  border: 2px solid var(--gl-gold);
+  box-shadow: 0 0 0 2px rgba(7, 6, 11, 0.85), inset 0 0 0 1px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+:root .cast.on {
+  border-color: var(--gl-gold-hi);
+  box-shadow: 0 0 0 2px rgba(7, 6, 11, 0.85), 0 0 16px rgba(237, 200, 116, 0.7), inset 0 0 10px rgba(237, 200, 116, 0.3);
+}
+:root .hint { border-radius: 6px; }
+:root #banner b { text-shadow: 0 3px 0 #000, 0 0 20px rgba(237, 200, 116, 0.6); }
+:root #title .title-inner.mg-frame { border-radius: 10px; }
+:root .orb .ring {
+  background: conic-gradient(from 20deg, #7a5a22, #fff1c4, #b9832a, #edc874, #6a4c1c, #fff1c4, #7a5a22);
+}
