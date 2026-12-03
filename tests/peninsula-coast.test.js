@@ -48,7 +48,8 @@ test('tiles 42 and 32 are the built peninsula north of Silverrun Canopy, and eve
   assert.equal(t32.name, 'Silverleaf');
   for (const t of TILES) if (!t.built) assert.equal(t.biome, 'sea', `tile ${t.n} is ocean`);
   // The server's zone names match the client's map names.
-  for (const t of TILES) assert.equal(TILE_NAMES[t.tz][t.tx], t.name, `name of ${t.n}`);
+  // (Unbuilt tiles are open ocean now and carry generated 'Open Water N' names on the client.)
+  for (const t of TILES) if (t.built) assert.equal(TILE_NAMES[t.tz][t.tx], t.name, `name of ${t.n}`);
   // Ocean on both sides of the neck and round the tip.
   assert.ok(!tileAt(0, 4).built && !tileAt(2, 4).built && !tileAt(0, 3).built && !tileAt(2, 3).built && !tileAt(1, 2).built);
 });
