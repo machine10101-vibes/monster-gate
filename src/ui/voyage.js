@@ -1,4 +1,6 @@
 import { SHORE_LANDING } from '../data/falenstine.js';
+import { FISHING_CHARTER } from '../data/fishingCharter.js';
+import { enterCave, leaveCave } from '../world/cave.js';
 
 /** How long the crossing takes, in seconds. The hunter can skip it. */
 export const VOYAGE_SECONDS = 10;
@@ -9,6 +11,18 @@ const ROUTES = {
     place: 'Falenstine',
     sub: 'The royal galleon Tidecaller leaves the Pirate Shore and crosses the sea to Casindora.',
     ask: 'Ready to sail for Falenstine, hunter? The crossing is short and the king pays your passage.',
+  },
+  fishing_charter: {
+    title: 'Windward Fishing Charter',
+    place: FISHING_CHARTER.name,
+    sub: 'Watch the cutter leave Windward Haven, pass the headland, and sail into the open ocean.',
+    ask: `Captain Mera can take you to the Windward fishing grounds for ${FISHING_CHARTER.fare} gold. The return trip is free. Book a place?`,
+  },
+  fishing_return: {
+    title: 'Returning to Windward Haven',
+    place: FISHING_CHARTER.village,
+    sub: 'The cutter heads home past Coldridge, back to the Windward Haven docks.',
+    ask: 'Ready to sail back to Windward Haven? The return crossing is free.',
   },
   noreldin: {
     title: 'Sailing to the Pirate Shore',
@@ -33,12 +47,12 @@ export function offerVoyage(game, npc) {
   if (!route) return;
   game.hud.showDialog(npc.name, route.ask);
   game.hud.showChoices([
-    { id: 'sail', label: `Sail to ${route.place}` },
+    { id: 'sail', label: npc.def.voyage === 'fishing_charter' ? `Book charter · ${FISHING_CHARTER.fare} gold` : `Sail to ${route.place}` },
     { id: 'stay', label: 'Not yet' },
   ], (id) => {
     game.hud.hideDialog();
     game.talkNpc = null;
-    if (id === 'sail') startVoyage(game, npc.def.voyage);
+    if (id === 'sail') void startVoyage(game, npc.def.voyage);
   });
 }
 
@@ -69,9 +83,36 @@ function overlay() {
 }
 
 /** Set sail: the card comes up, the hunter cannot move, and at the end they step ashore. */
-export function startVoyage(game, dest) {
+export async function startVoyage(game, dest) {
   const route = routeOf(dest);
-  if (!route || game.voyage || !game.player || game.player.dead) return false;
+  if (!route || game.voyage || game.charterBooking || !game.player || game.player.dead) return false;
+  if (dest === 'fishing_return' && (game.world.realm !== 'cave' || game.world.den !== game.world.fishingCharter)) return false;
+  if (dest === 'fishing_charter') {
+    if (game.world.realm !== 'over' || !game.world.fishingCharter) return false;
+    if (game.gold < FISHING_CHARTER.fare) {
+      game.hud.toast(`The charter costs ${FISHING_CHARTER.fare} gold.`, 2400);
+      return false;
+    }
+  }
+  if (dest.startsWith('fishing_')) {
+    game.charterBooking = true;
+    try {
+      // World 1 must approve and charge the booking before realm or position changes.
+      // A stale/disconnected online session never falls through to a local payment.
+      if (game.mmo?.you?.guest === false) {
+        const result = await game.mmo.send(dest === 'fishing_charter' ? 'charter_book' : 'charter_return', { route: 'windward' });
+        if (!result.ok) {
+          game.hud.toast(result.message || 'The captain cannot confirm the crossing yet.', 3000);
+          return false;
+        }
+        if (dest === 'fishing_charter') game.addGold(-FISHING_CHARTER.fare);
+      } else if (dest === 'fishing_charter') {
+        game.addGold(-FISHING_CHARTER.fare);
+      }
+    } finally {
+      game.charterBooking = false;
+    }
+  }
   const el = overlay();
   el.querySelector('.voy-title').textContent = route.title;
   el.querySelector('.voy-sub').textContent = route.sub;
@@ -104,6 +145,7 @@ export function startVoyage(game, dest) {
     count.textContent = left > 0 ? `Arriving in ${Math.ceil(left / 1000)}` : 'Landfall';
     if (left <= 0) finish();
   };
+  skip.hidden = dest.startsWith('fishing_');
   skip.onclick = finish;
   tick();
   voyage.timer = setInterval(tick, 100);
@@ -113,7 +155,22 @@ export function startVoyage(game, dest) {
 /** Step ashore: onto Falenstine's east quay, or back onto the Pirate Shore pier. Both are in the open world. */
 function arrive(game, dest) {
   const w = game.world;
-  if (dest === 'falenstine') {
+  if (dest === 'fishing_charter') {
+    if (!w.fishingCharter) return;
+    game.gather?.cancel?.();
+    enterCave(game, w.fishingCharter);
+    game.player.vel?.set(0, 0, 0);
+    game.player.knock?.set(0, 0, 0);
+    game.player.syncObj();
+    game.hud.toast('The cutter is at the fishing grounds. Ask Captain Mera when you want to return.', 3200);
+  } else if (dest === 'fishing_return') {
+    game.gather?.cancel?.();
+    leaveCave(game);
+    game.player.vel?.set(0, 0, 0);
+    game.player.knock?.set(0, 0, 0);
+    game.player.syncObj();
+    game.hud.toast('Welcome back to Windward Haven.', 2500);
+  } else if (dest === 'falenstine') {
     const city = w.falenstine;
     if (!city) return;
     game.travelTo({ x: city.spawn.x, z: city.spawn.z, banner: ['The Royal City', 'Falenstine'] });
