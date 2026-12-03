@@ -226,6 +226,33 @@ function graphicsSize() {
   }
 }
 
+/** Running from the home screen, where the browser bar is already gone. */
+function isStandalone() {
+  return !!(window.matchMedia?.('(display-mode: standalone)').matches || window.matchMedia?.('(display-mode: fullscreen)').matches || navigator.standalone);
+}
+
+/** What to do when this browser cannot go fullscreen (Brave and most iPad browsers other than Safari). */
+function fullscreenHelp() {
+  if (isIOS() || isTablet())
+    return /CriOS|FxiOS|EdgiOS|Brave/i.test(navigator.userAgent) || !/Safari/i.test(navigator.userAgent)
+      ? 'This browser cannot go fullscreen on iPad. Open monstergate.online in Safari, tap Share, then Add to Home Screen to play fullscreen.'
+      : 'For true fullscreen on iPad: tap Share, then Add to Home Screen, and open Monster Gate from there.';
+  return 'This browser would not go fullscreen. Try your browser menu, or press F11.';
+}
+
+/** A one-off note about this device to the World 1 log (what fullscreen did, for example). */
+function sendClientNote(kind, data) {
+  try {
+    const url = healthzUrl(worldWsUrl(location.search));
+    if (!url || sendClientNote[kind]) return;
+    sendClientNote[kind] = true;
+    const body = JSON.stringify({ note: kind, ...data, ua: navigator.userAgent });
+    fetch(url.replace(/\/healthz$/, '/client-error'), { method: 'POST', body, mode: 'cors', keepalive: true }).catch(() => {});
+  } catch {
+    /* notes must never break the page */
+  }
+}
+
 /** Send a load failure's stack to the World 1 server log, once, so a device we cannot test on can be traced. */
 function sendLoadFault(err) {
   try {
@@ -2014,8 +2041,24 @@ class Game {
   }
 
   toggleFullscreen() {
-    if (isFullscreen()) exitGameFullscreen();
-    else this.enterImmersive({ gesture: true, lock: false, explicit: true });
+    if (isFullscreen()) {
+      exitGameFullscreen();
+      return;
+    }
+    const supported = fullscreenSupported();
+    this.enterImmersive({ gesture: true, lock: false, explicit: true });
+    const started = performance.now();
+    const check = () => {
+      if (isFullscreen()) return;
+      if (this.fsPending && performance.now() - started < 1500) {
+        setTimeout(check, 150);
+        return;
+      }
+      // The browser would not go fullscreen. Say how to get there instead of doing nothing.
+      this.hud?.notice?.(fullscreenHelp(), 9000);
+      sendClientNote('fullscreen', { supported, standalone: isStandalone(), fsEnabled: document.fullscreenEnabled, webkitEnabled: document.webkitFullscreenEnabled, hasReq: !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) });
+    };
+    setTimeout(check, supported ? 300 : 0);
   }
 
   /* ------------------------- landscape fullscreen ------------------------- */

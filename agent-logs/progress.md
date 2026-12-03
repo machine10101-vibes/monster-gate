@@ -922,3 +922,15 @@
   - npm test: 908 pass, 4 fail (the same 4 also fail on main)
   - smoke ok
 - Not yet verified on the device: it needs a publish and a reload on the iPad.
+
+## 2026-12-03 — iPad fullscreen button
+- The iPad load fix (PR #414) is confirmed by the user: the game loads on iPad.
+- Fullscreen: the likely cause is that Brave on iPad (WKWebView) does not allow element fullscreen, so the button silently did nothing.
+- Change:
+  - When fullscreen does not start, the game shows a readable 9-second message (new hud.notice, since toasts stay capped at 1.5 s) with the workaround.
+  - It also sends one note to /client-error with the browser's fullscreen flags, so the cause can be confirmed from the Render logs.
+- Verified:
+  - build ok
+  - npm test: 908 pass, 4 fail (the same 4 also fail on main)
+  - Emulated iPad with Brave UA, where fullscreen is refused: the help toast shows.
+- The cause is not yet confirmed on the real device.

@@ -506,6 +506,14 @@ export class HUD {
     this.el.rank.textContent = r;
   }
 
+  /** Help text that must be read (how to go fullscreen): the toast line, held long enough to read. */
+  notice(msg, ms = 9000) {
+    this.el.toast.textContent = msg;
+    this.el.toast.classList.add('show');
+    clearTimeout(this.toastT);
+    this.toastT = setTimeout(() => this.el.toast.classList.remove('show'), Math.min(12000, Math.max(1500, Number(ms) || 9000)));
+  }
+
   toast(msg, ms = 1500) {
     this.el.toast.textContent = msg;
     this.el.toast.classList.add('show');
