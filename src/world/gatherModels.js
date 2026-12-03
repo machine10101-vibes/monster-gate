@@ -1081,7 +1081,8 @@ export function poseFishingCatch(mesh, fishId, u, time = 0) {
       mesh.rotation.x = Math.sin(phase * 0.6) * 0.25 * a;
       break;
     case 'jellyfish':
-      mesh.scale.multiplyScalar(1 + Math.sin(phase) * 0.13 * a);
+      mesh.userData.catchBaseScale ??= mesh.scale.x;
+      mesh.scale.setScalar(mesh.userData.catchBaseScale * (1 + Math.sin(phase) * 0.13 * a));
       mesh.position.y += Math.sin(phase * 0.5) * 0.16 * a;
       break;
     case 'sea_turtle':
