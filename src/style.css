@@ -6661,3 +6661,17 @@ body.touch .bag-grid .bag-cell canvas, body.touch .bag-grid.slots .bag-cell canv
 .tw-foot { margin: 0; color: #8f8576; font-size: 12px; text-align: center; }
 #trade-invite { position: fixed; z-index: 60; left: 50%; top: 18%; transform: translateX(-50%); min-width: 240px; padding: 12px 16px; text-align: center; }
 @media (max-width: 640px) { .tw-stage { grid-template-columns: 1fr; } .tw-mid { padding-top: 0; } }
+
+/* The fishing cutter visibly crosses the water during the paid charter and return. */
+#voyage[data-dest^="fishing_"] .voy-ship {
+  animation: voy-charter-sail 10s ease-in-out forwards;
+}
+@keyframes voy-charter-sail {
+  0%   { left: 28%; top: 36%; transform: translateX(-50%) scale(0.78) rotate(-2deg); }
+  30%  { left: 44%; top: 31%; transform: translateX(-50%) scale(0.9) rotate(1deg); }
+  65%  { left: 61%; top: 32%; transform: translateX(-50%) scale(1.06) rotate(-1deg); }
+  100% { left: 78%; top: 35%; transform: translateX(-50%) scale(0.85) rotate(1deg); }
+}
+#voyage[data-dest="fishing_return"] .voy-ship {
+  animation-direction: reverse;
+}
