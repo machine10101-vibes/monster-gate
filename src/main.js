@@ -2055,7 +2055,7 @@ class Game {
         return;
       }
       // The browser would not go fullscreen. Say how to get there instead of doing nothing.
-      this.hud?.toast?.(fullscreenHelp(), 9000, { long: true });
+      this.hud?.notice?.(fullscreenHelp(), 9000);
       sendClientNote('fullscreen', { supported, standalone: isStandalone(), fsEnabled: document.fullscreenEnabled, webkitEnabled: document.webkitFullscreenEnabled, hasReq: !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) });
     };
     setTimeout(check, supported ? 300 : 0);

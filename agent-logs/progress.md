@@ -927,7 +927,7 @@
 - The iPad load fix (PR #414) is confirmed by the user: the game loads on iPad.
 - Fullscreen: the likely cause is that Brave on iPad (WKWebView) does not allow element fullscreen, so the button silently did nothing.
 - Change:
-  - When fullscreen does not start, the game shows a readable 9-second message (toast `long` option) with the workaround.
+  - When fullscreen does not start, the game shows a readable 9-second message (new hud.notice, since toasts stay capped at 1.5 s) with the workaround.
   - It also sends one note to /client-error with the browser's fullscreen flags, so the cause can be confirmed from the Render logs.
 - Verified:
   - build ok
