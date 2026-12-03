@@ -406,8 +406,8 @@ export function spinViewer(cv, spec, silhouette = false) {
 }
 
 /** Renders a gear or monster to a small canvas (used for the hotbar). */
-export function renderThumb(spec, px = 64) {
-  return getStage().thumb(spec, false, px);
+export function renderThumb(spec, px = 64, hidden = false) {
+  return getStage().thumb(spec, hidden, px);
 }
 
 /** Synchronous single-item render for UI elements that need the image immediately. */

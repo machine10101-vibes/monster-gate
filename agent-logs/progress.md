@@ -847,3 +847,9 @@
 - Pre-existing bug fixed: Monster.groundOk refused every water cell, so Grandiose never moved in the browser. He now treats his pool as ground.
 - Verification: npm test 886/886 (new tests/grandiose-ai.test.js: size/stat parity, ring points in pool, 120 s simulation uses every attack and stays in the water, enrage roar); npm run build ok; server smoke ok; browser (Playwright, solo, grotto): he swims, surges, dives, breaches, slams, beams and bites; no page errors.
 - Not merged or published.
+
+## 2026-12-03 — Forge: monster-part weapons and armor were missing
+- Cause: the Forge redesign (412de622) replaced the catalog-based forge with Armor/Weapons tabs built only from METALS and weapons('smith'), so the 234 monster-part pieces had no place to be forged.
+- Fix: a third tab, Monster Gear (src/ui/forge.js), one icon per monster (silhouette and ??? until discovered), cards for that monster's weapons then armor, same 3D viewer, recipe chips and forge queue. Undiscovered pieces show only their kind. Status reads "Need parts" for monster gear. Data helper monsterForgeGroups() in src/data/catalog.js excludes rare drops, starter kit and recipe-less pieces.
+- Verification: npm test 887/887 (new test: every forgeable monster piece is listed; Budge Dragon, Volcanum and Grandiose have weapons and armor; no drops listed); build ok; smoke ok; browser: Monster Gear tab with 16 monsters, undiscovered silhouettes, Grandiose's 29 pieces after discovery, no page errors.
+- Not merged or published.
