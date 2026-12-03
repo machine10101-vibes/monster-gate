@@ -12,7 +12,7 @@ function thumb(tile, game) {
   c.width = CELL;
   c.height = CELL;
   const ctx = c.getContext('2d');
-  if (!tile.built && !tile.painted) {
+  if (!tile.built) {
     ctx.fillStyle = '#6d5a44';
     ctx.fillRect(0, 0, CELL, CELL);
     thumbs.set(tile.id, c);
@@ -204,7 +204,7 @@ export function mountWorldMap(body, game) {
       sctx.imageSmoothingEnabled = true;
       sctx.imageSmoothingQuality = 'high';
       sctx.drawImage(land, 0, 0, 384, 384);
-    } else if (sel.built || sel.painted) paintTileMap(shot, sel);
+    } else if (sel.built || sel.painted || sel.biome === 'sea') paintTileMap(shot, sel);
     else {
       sctx.fillStyle = '#6d5a44';
       sctx.fillRect(0, 0, 384, 384);
