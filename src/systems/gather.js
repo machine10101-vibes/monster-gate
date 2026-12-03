@@ -1,11 +1,12 @@
 import { METALS, pickaxePower } from '../data/metals.js';
 import * as THREE from 'three';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, burnChance, burnXp, burntGoodId, chopChance, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, oreStrikeSucceeds, pickFish, treeByLog } from '../data/gathering.js';
-import { buildCampfire, goodsVoxels } from '../world/gatherModels.js';
+import { buildCampfire, goodsVoxels, poseFishingCatch } from '../world/gatherModels.js';
 import { meshFrom } from '../entities/humanoid.js';
 import { toonMaterial } from '../engine/materials.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
 import { INVENTORY_FULL } from './stacks.js';
+import { isWorldOnline } from '../net/worldPlay.js';
 import { splitTraining } from '../data/combatStats.js';
 
 /** The best smithed pickaxe the hunter owns, or null for the plain pick everyone starts with. */
@@ -157,6 +158,7 @@ export class Gathering {
     }
     const onDock = w.onDock(P.x, P.z, 0.5);
     for (const s of w.fishSpots || []) {
+      if (s.ready === false || (s.site === 'charter' && w.den !== w.fishingCharter)) continue;
       let d;
       if (s.site === 'lake') {
         if (!onDock) continue;
@@ -200,6 +202,19 @@ export class Gathering {
     return names.length === 1 ? `catch ${names[0]}` : `fish for ${names.join(' or ')}`;
   }
 
+  fishingTool(fish) {
+    return fish.requiredTool || TOOL_HELD[fish.tool];
+  }
+
+  canUseFishingTool(fish) {
+    const tool = this.fishingTool(fish);
+    return tool === 'fishrod' || this.game.journal?.hasTool(tool) === true;
+  }
+
+  usableFish(node, level) {
+    return node.catches.filter((id) => FISH[id]?.level <= level && this.canUseFishingTool(FISH[id]));
+  }
+
   /* -------------------------------- sessions -------------------------------- */
   begin(t) {
     const g = this.game;
@@ -230,9 +245,17 @@ export class Gathering {
         return false;
       }
       const s = t.node;
-      spec = { kind: t.kind, node: s, fish: pickFish(s.catches, pr.level('fishing')), go: { x: s.standX, z: s.standZ }, face: Math.atan2(s.x - s.standX, s.z - s.standZ) };
+      const fish = pickFish(this.usableFish(s, pr.level('fishing')), pr.level('fishing'));
+      if (!fish) {
+        const available = s.catches.map((id) => FISH[id]).find((entry) => entry.level <= pr.level('fishing'));
+        g.hud.toast(available && this.fishingTool(available) === 'fishnet'
+          ? 'Ask Mira in Oak Hallow for your first small net.'
+          : `You need a ${available?.toolName || 'fishing tool'}. Follow the Tide Ledger to unlock it.`, 2500);
+        return false;
+      }
+      spec = { kind: t.kind, node: s, fish, go: { x: s.standX, z: s.standZ }, face: Math.atan2(s.x - s.standX, s.z - s.standZ) };
     }
-    spec.tool = spec.kind === 'mine' ? (bestPickaxe(pr)?.held || TOOL_HELD.mine) : TOOL_HELD[spec.kind];
+    spec.tool = spec.kind === 'mine' ? (bestPickaxe(pr)?.held || TOOL_HELD.mine) : spec.fish ? this.fishingTool(spec.fish) : TOOL_HELD[spec.kind];
     spec.ready = false;
     spec.u = 0;
     spec.prevU = 0;
@@ -305,7 +328,7 @@ export class Gathering {
         what = `Cooking ${s.fish.name.toLowerCase()}`;
         if (s.ready) note = `${Math.round(burnChance(s.fish, g.progress.level('cooking')) * 100)}% chance to burn · move to stop`;
         else note = 'Walking to the fire…';
-      } else what = s.node.catches.length > 1 ? 'Ice fishing' : s.kind === 'net' ? `Netting ${s.fish.name.toLowerCase()}` : `Fishing for ${s.fish.name.toLowerCase()}`;
+      } else what = s.node.site === 'ice' ? 'Ice fishing' : s.kind === 'net' ? `Netting ${s.fish.name.toLowerCase()}` : `Fishing for ${s.fish.name.toLowerCase()}`;
       g.hud.plate('gather', `${what}<small>${note}</small>`);
       g.hud.placePlate('gather', sx, sy, vis, { dist: Math.hypot(g.player.pos.x - s.node.x, g.player.pos.z - s.node.z) });
     } else g.hud.removePlate('gather');
@@ -403,10 +426,17 @@ export class Gathering {
     s.serverPending = true;
     if (!g.mmo.gatherNode(nodeId, (result) => {
       s.serverPending = false;
-      if (result?.ok) this.cancel();
+      if (result?.ok) {
+        if (FISH[result.reward_id]) {
+          const fish = FISH[result.reward_id];
+          const P = g.player.pos;
+          this.flyGood(fish.id, n.x, n.y + 0.3, n.z, P.x, P.y + 1.4, P.z, 0.8);
+        }
+        if (this.session === s) this.cancel();
+      }
       else if (result?.miss) {
         if (Math.random() < 0.35) g.hud.toast('Your pickaxe did not uncover ore.', 700);
-      } else if (/^Requires .* \(your saved level is \d+\)/.test(result?.message || '') && this.localLevelMeets(n) && (s.syncTries = (s.syncTries || 0) + 1) <= 2) {
+      } else if (/^Requires .* \(your saved level is \d+\)/.test(result?.message || '') && this.localLevelMeets(n, catchId) && (s.syncTries = (s.syncTries || 0) + 1) <= 2) {
         // The hunter's screen is ahead of the saved account: save now, then the next try is judged on the new level.
         g.hud.toast('Saving your progress to World 1…', 1800);
         g.scheduleAccountSave?.({ force: true });
@@ -419,8 +449,10 @@ export class Gathering {
     }, catchId)) s.serverPending = false;
   }
 
-  /** True when the hunter's own mining level is enough for this rock (the server may still be behind). */
-  localLevelMeets(n) {
+  /** The server account save may be a little behind the local skill level. */
+  localLevelMeets(n, catchId) {
+    const fish = FISH[catchId];
+    if (fish) return this.game.progress.level('fishing') >= fish.level;
     const rock = ROCKS[n.type];
     return !!rock && this.game.progress.level('mining') >= rock.level;
   }
@@ -870,7 +902,9 @@ export class Gathering {
     }
     if (s.prevU < 0.72 && s.u >= 0.72) {
       g.fx.burst(tx, wy + 0.2, tz, [0xbfeaff, 0xffffff], 6, 2.4, 0.05, 0.5, 8, 2);
-      s.fish = pickFish(sp.catches, lvl) || s.fish;
+      s.fish = pickFish(this.usableFish(sp, lvl), lvl) || s.fish;
+      const tool = this.fishingTool(s.fish);
+      if (s.tool !== tool) { s.tool = tool; p.setHeld(tool); }
       if (Math.random() <= fishChance(s.fish, lvl)) this.caught(s, sp, tx, tz);
       else if (Math.random() < 0.5) g.hud.toast('The net comes up empty.', 700);
     }
@@ -919,7 +953,9 @@ export class Gathering {
       p.gAnim = { name: 'wait', u: q, dip };
       this.drawLine(s, bx, bz, 1, dip * 0.12);
       if (s.t >= s.wait) {
-        s.fish = pickFish(sp.catches, lvl) || s.fish;
+        s.fish = pickFish(this.usableFish(sp, lvl), lvl) || s.fish;
+        const tool = this.fishingTool(s.fish);
+        if (s.tool !== tool) { s.tool = tool; p.setHeld(tool); }
         if (Math.random() <= fishChance(s.fish, lvl)) {
           s.phase = 'bite';
           s.t = 0;
@@ -992,11 +1028,13 @@ export class Gathering {
       this.gatherOnline(s, s.fish?.id);
       return;
     }
+    if (isWorldOnline(globalThis.location?.search || '')) return;
     const P = g.player.pos;
     const fish = s.fish;
     const added = this.bagGood(fish.id, 1, tx, sp.y + 0.3, tz);
     if (added) {
-      if (g.bounties?.onGather(fish.id, 1) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
+      g.applyJournal?.(g.journal?.onGather(fish.id, added));
+      if (g.bounties?.onGather(fish.id, added) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
       g.hud.toast(fish.catchText, 1800);
       g.hud.floatText(...g.screenOf(P.x, P.y + 3.7, P.z), `+1 ${GOODS[fish.id].name}`, 'gold');
       this.flyGood(fish.id, tx, sp.y + 0.3, tz, P.x, P.y + 1.4, P.z, 0.8);
@@ -1036,6 +1074,7 @@ export class Gathering {
       f.mesh.position.set(f.x0 + (ex - f.x0) * e, f.y0 + (ey - f.y0) * e + Math.sin(u * Math.PI) * 1.5, f.z0 + (ez - f.z0) * e);
       const fishish = isFishGood(f.id);
       f.mesh.rotation.set(u * f.spin * 0.5, u * f.spin, fishish ? Math.sin(u * 14) * 0.6 : 0);
+      if (fishish) poseFishingCatch(f.mesh, f.id, u, f.t);
       if (u >= 1) {
         g.fx.burst(ex, ey, ez, f.id.endsWith('ore') ? [0xffd9a0, 0xffffff] : [0xbfeaff, 0xffffff], 7, 2, 0.06, 0.5, -1, 0.8);
         g.scene.remove(f.mesh);

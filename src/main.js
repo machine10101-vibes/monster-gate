@@ -4142,7 +4142,10 @@ class Game {
     let added = 0;
     if (reward.kind === 'good') added = this.progress.addGood(String(reward.id), amount);
     else if (reward.kind === 'material') added = this.progress.addPart(String(reward.id), amount);
-    if (added > 0) this.itemsChanged();
+    if (added > 0) {
+      this.itemsChanged();
+      if (reward.kind === 'good' && reward.source === 'gather') this.applyJournal(this.journal?.onGather(String(reward.id), added));
+    }
     if (added > 0) noteLoot(reward.kind === 'material' ? 'material' : 'good', String(reward.id), added);
     if (added < amount) this.hud.toast(INVENTORY_FULL, 1800);
   }

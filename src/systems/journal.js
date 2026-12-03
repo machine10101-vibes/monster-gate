@@ -1,5 +1,7 @@
 import { QUESTS, QUEST_MARK_OFFER, QUEST_MARK_STEP, questById, questGiverNpc } from '../data/quests.js';
 
+import { FISHING_QUEST_TOOLS } from '../data/gathering.js';
+
 const ACTIVITY_CAP = 32;
 
 function blankQuest() {
@@ -37,7 +39,7 @@ function normalize(raw) {
     challengeNew: Math.max(0, src.challengeNew | 0),
     tracked: typeof src.tracked === 'string' ? src.tracked : null,
     // Gear a finished quest promised that has not reached the bag yet (for example, a full bag).
-    ownedTools: src.ownedTools && typeof src.ownedTools === 'object' ? { fishnet: !!src.ownedTools.fishnet } : {},
+    ownedTools: src.ownedTools && typeof src.ownedTools === 'object' ? Object.fromEntries(FISHING_QUEST_TOOLS.filter((id) => src.ownedTools[id] === true).map((id) => [id, true])) : {},
     owedGear: Array.isArray(src.owedGear) ? [...new Set(src.owedGear.filter((id) => typeof id === 'string'))].slice(0, 8) : [],
   };
 }
@@ -61,7 +63,7 @@ export class Journal {
     this.progress.data.journal = this.state;
     let dirty = false;
     // Existing saves used the net without an entitlement. Preserve their access once.
-    const legacyProgress = had && typeof had === 'object'
+    const legacyProgress = had && typeof had === 'object' && !had.ownedTools
       && Object.values(had.quests || {}).some((row) => row?.started || row?.done);
     if (!this.state.ownedTools.fishnet && (legacyProgress || Number(this.progress.data.xp?.fishing) > 0)) {
       this.state.ownedTools.fishnet = true;
@@ -72,6 +74,10 @@ export class Journal {
       dirty = true;
     }
     for (const q of QUESTS) {
+      const row = this.state.quests[q.id];
+      for (const step of q.steps?.slice(0, row?.step || 0) || []) {
+        if (FISHING_QUEST_TOOLS.includes(step.toolReward)) this.state.ownedTools[step.toolReward] = true;
+      }
       if (this.status(q.id) === 'available' && this.start(q.id, false)) dirty = true;
     }
     if (dirty) this.persist(false);
@@ -130,12 +136,12 @@ export class Journal {
 
   /** Persistent fishing-tool entitlement. Older hunters are migrated in rebind(). */
   hasTool(id) {
-    return id === 'fishnet' ? !!this.state.ownedTools.fishnet : false;
+    return FISHING_QUEST_TOOLS.includes(id) && this.state.ownedTools[id] === true;
   }
 
   grantTool(id) {
-    if (id !== 'fishnet' || this.hasTool(id)) return false;
-    this.state.ownedTools.fishnet = true;
+    if (!FISHING_QUEST_TOOLS.includes(id) || this.hasTool(id)) return false;
+    this.state.ownedTools[id] = true;
     this.persist(false);
     return true;
   }

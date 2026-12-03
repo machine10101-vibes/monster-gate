@@ -997,3 +997,16 @@
 - Verification: `npx vite build` ok; `npm test` 930 pass / 4 fail (the 4 known failures 141, 254, 497, 680 that also fail on main); standalone renders from 5 angles compared with the reference; in-game spawn of `grandiose` with no page errors, state idle → swim.
 - Not run: `test:persistence` and server smoke (no persistence/server code touched). Attack animations not watched frame by frame in game.
 - Commit: see git log. Deployment: not published (awaiting "publish").
+## 2026-12-03 — Resume the Tide Ledger and Windward fishing charter
+- Resume base: 5b57205 (the interrupted branch's fishing scaffolding was already on main).
+- Finish the eleven-chapter quest integration, first net and advanced tool entitlements, fresh catch progress, catch animations, and matching fishing stations. Bait fish are reachable in the lower Silverrun; sturgeon remain at the Glimmerfrost ice holes.
+- Wire the existing Windward village and animated crossing to World 1. One confirmed booking debits 75 gold and persists the offshore landing in the same versioned write. Return costs nothing. No new table, migration, or dependencies.
+- Verification: production build, 914 game/server tests, 41 persistence tests, local two-client smoke. The charter socket integration test checks denial away from the dock and without funds, one charge, reconnect offshore, squid award, and free return. The Chromium module harness checks visual motion and crossing/return plus charter map origin. Full signed-in browser play is unverified.
+- Review improvement: keep a cross-layer acceptance test for any new voyage that checks map origin, movement bounds, saved position and fare together.
+- Deployment: not deployed. Awaiting review on the task branch.
+
+## 2026-12-03 — Replace the Monster Gate loading clip
+- Replace the clip and fallback poster with the supplied n9ed9.mp4 and its first frame. Keep the full 11.04-second sequence and original framing. Encode the existing muted presentation as video-only fast-start H.264, 1.84 MB versus the 4.05 MB source; decoded frame comparison SSIM 0.987.
+- Version both media URLs against the clip digest to prevent the previous video or poster from resurfacing on reload. No loading logic, authentication, World 1, or save changes.
+- Local production build and full game suite passed. Chromium startup markup checks at 412×915 and 1440×900 confirmed decoding, progress before video completion, the final decoded frame held, and dismissal when loading finishes. No physical-device test.
+- Deployment: pending the required exact-PR merge approval.

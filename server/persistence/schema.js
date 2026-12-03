@@ -1,3 +1,4 @@
+import { inFishingCharter } from '../../src/data/fishingCharter.js';
 /**
  * Character state for the world server.
  *
@@ -10,6 +11,7 @@
 import { ARMOR_SLOTS, GEAR, MATERIALS, MONSTERS, gearById } from '../../src/data/catalog.js';
 import {
   ARROW_TYPES,
+  FISHING_QUEST_TOOLS,
   GOODS,
   MAX_LEVEL,
   QUIVER_MAX,
@@ -148,6 +150,7 @@ export function sanitizeState(raw, { importMode = false } = {}) {
   const equipment = readEquipment(hunt, crafted);
   const journal = normalizeJournal(hunt.journal || hunt, importMode);
   const hunter = normalizeHunter(hunt.hunter, pos);
+  if (!importMode && hunt.hunter?.charter === true && inFishingCharter(hunter.x, hunter.z)) hunter.charter = true;
   const state = {
     name,
     look: cleanLook(hunt.look),
@@ -443,7 +446,8 @@ function normalizeJournal(raw, importMode = false) {
     quests,
     activity,
     challengeNew: clampInt(src.challengeNew, 0, 99, 0),
-    ownedTools: { fishnet: !!src.ownedTools?.fishnet },
+    ownedTools: Object.fromEntries(FISHING_QUEST_TOOLS
+      .filter((id) => src.ownedTools?.[id] === true).map((id) => [id, true])),
   };
 }
 

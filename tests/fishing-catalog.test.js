@@ -6,13 +6,14 @@ import { CHARTER_FISH_SPOTS } from '../src/data/fishingCharter.js';
 import { buildWeaponVoxels } from '../src/entities/weaponModels.js';
 
 const catches = {
-  baitfish: ['net', 'large_net', 'estuary'],
+  sturgeon: ['rod', 'large_reel', 'ice_lake'],
+  baitfish: ['net', 'fishnet', 'estuary'],
   grouper: ['rod', 'large_reel', 'reef'],
   lobster: ['net', 'lobster_pot', 'reef_seabed'],
   king_crab: ['net', 'crab_pot', 'cold_seabed'],
   giant_eel: ['rod', 'large_reel', 'deep_reef'],
   jellyfish: ['net', 'large_net', 'offshore'],
-  sea_turtle: ['rod', 'ocean_reel', 'warm_offshore'],
+  sea_turtle: ['net', 'large_net', 'warm_offshore'],
   giant_squid: ['rod', 'ocean_reel', 'deep_offshore'],
 };
 
@@ -49,7 +50,8 @@ test('five advanced gear models and catch motions are registered', () => {
       userData: {},
     };
     poseFishingCatch(mesh, id, 0.5, 0.25);
-    assert.ok(Number.isFinite(mesh.rotation.z), id);
+    assert.ok([mesh.rotation.x, mesh.rotation.y, mesh.rotation.z, mesh.position.y, mesh.scale.x - 1]
+      .some((amount) => Number.isFinite(amount) && Math.abs(amount) > 1e-5), id);
   }
 });
 
