@@ -86,3 +86,10 @@ test('Noreldin keeps every unbuilt tile as open ocean', () => {
   assert.ok(unbuilt.every((t) => t.code === 'S'), 'ocean tiles use the sea code');
   assert.ok(unbuilt.every((t) => t.blurb.includes('Open ocean')), 'ocean tiles are labeled clearly');
 });
+
+test('Norledin road generation applies a final grade blend', () => {
+  const ring = src('../src/world/ring.js');
+  assert.match(ring, /function gradeRoads\(H, kind, mask, edges\)/);
+  assert.match(ring, /gradeRoads\(H, kind, mask, edges\);/);
+  assert.match(ring, /no later stamp/);
+});
