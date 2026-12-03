@@ -81,7 +81,7 @@ import { Roster, lookOptions } from './systems/roster.js';
 import { CharacterSelect } from './ui/charselect.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from './data/skills.js';
 import { buildProjectileMesh, endProjectile, initProjectile, tickProjectile } from './systems/skillfx.js';
-import { castSkill, clearSkillWorld, noteProjectileEnd, scaleDmg, skillMods, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
+import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
 import { GOODS } from './data/gathering.js';
@@ -2811,6 +2811,7 @@ class Game {
     const p = this.player;
     this.hud.updateHunter(p, this.character?.name || 'Hunter');
     this.hud.setStamina(p.stamina, p.maxStamina);
+    this.hud.updatePet(petStatus(this), this);
     if (force) {
       this.syncTracker();
       this.hud.setGold(this.gold);
@@ -3796,6 +3797,44 @@ class Game {
    * Every hit on a monster. kind is 'melee', 'ranged', 'spell' or 'dot'. On World 1 the damage the
    * client worked out (exactly as in solo play) is sent to the server, which bounds and applies it.
    */
+  /** A companion order from the pet bar: 'aggressive', 'defensive' or 'skill' (the pet's own attack). */
+  petCommand(what) {
+    if (what === 'skill') return petSkill(this);
+    if (!setPetMode(this, what)) return false;
+    this.hud.toast(what === 'aggressive' ? 'Wolf: Aggressive. It attacks hostile monsters near you.' : 'Wolf: Defensive. It attacks only what strikes you.', 1600);
+    return true;
+  }
+
+  /**
+   * A blow that answers one: the monster nearest to where an attack came from (within 4 cells) takes `dmg`, or with
+   * kind 'chill' is slowed instead. Used by Retaliation, Retribution Aura and Ice Barrier.
+   */
+  retaliate(fromX, fromZ, dmg, kind = 'melee') {
+    let best = null;
+    let bd = 4;
+    for (const m of this.monsters) {
+      if (!m || m.dead) continue;
+      const d = Math.hypot(m.x - fromX, m.z - fromZ);
+      if (d < bd) {
+        bd = d;
+        best = m;
+      }
+    }
+    if (!best) return false;
+    if (kind === 'chill') {
+      best.afflict('slow', 2.5, 0.55);
+      this.fx.burst(best.x, best.y + 1, best.z, [0xdff6ff, 0x8fd4ff], 6, 2, 0.06, 0.3);
+      return true;
+    }
+    const p = this.player;
+    const dx = best.x - p.pos.x;
+    const dz = best.z - p.pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    this.strikeMonster(best, Math.max(1, Math.round(scaleDmg(this, dmg, kind === 'spell' ? 'spell' : 'melee'))), dx / d, dz / d, 3, false, kind);
+    this.fx.burst(best.x, best.y + 1, best.z, kind === 'spell' ? [0xfff2c0, 0xffe08a] : [0xffffff, 0x9fd8ff], 8, 2.5, 0.07, 0.3);
+    return true;
+  }
+
   strikeMonster(m, dmg, dx, dz, knock, crit = false, kind = 'melee') {
     if (!m || m.dead) return false;
     this.targeting?.autoAcquire(m);
@@ -3807,8 +3846,12 @@ class Game {
     }
     // Strength/Attack/Defense XP only for a strike that actually lands its damage, split between the
     // selected stats. On World 1 a server monster's kill pays its XP instead.
+    // Shatter: spells strike chilled and frozen foes harder.
+    if (kind === 'spell' && (m.slowT > 0 || m.stun > 0) && this.progress?.hasSkill?.('shatter')) dmg = Math.round((Number(dmg) || 1) * 1.25);
     const trainLanded = () => {
       if (kind !== 'dot') this.gather?.trainCombat?.(2 + (Number(dmg) || 0) * 0.8);
+      // Bloodthirst: a landed melee blow mends the hunter.
+      if (kind === 'melee' && this.progress?.hasSkill?.('bloodthirst') && this.player && !this.player.dead) this.player.heal(this.player.fury > 50 ? 2 : 1);
     };
     if (this.net?.role === 'guest') {
       this.net.relayHit(m, dmg, dx, dz, knock, crit);

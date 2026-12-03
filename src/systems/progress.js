@@ -1,6 +1,6 @@
 import { emptySkillSlots, SKILL_SLOTS } from '../data/skillSlots.js';
 import { ARMOR_SLOTS, DEF_PER_POINT, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById } from '../data/catalog.js';
-import { CLASSES, SKILLS, attrDef, weaponDef } from '../data/skills.js';
+import { CLASSES, SKILLS, attrDef, weaponDef, rivalOf } from '../data/skills.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
@@ -527,6 +527,9 @@ export class Progress {
     const s = this.data.skills;
     if (!sk || sk.classId !== s.classId || s.learned[id]) return false;
     if (sk.req && !s.learned[sk.req]) return false;
+    // A capstone is a choice: learning one locks its rival until a respec.
+    const rival = rivalOf(id);
+    if (rival && s.learned[rival]) return false;
     if (this.skillPoints().left < sk.cost) return false;
     s.learned[id] = true;
     this.save();

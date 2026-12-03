@@ -853,3 +853,11 @@
 - Fix: a third tab, Monster Gear (src/ui/forge.js), one icon per monster (silhouette and ??? until discovered), cards for that monster's weapons then armor, same 3D viewer, recipe chips and forge queue. Undiscovered pieces show only their kind. Status reads "Need parts" for monster gear. Data helper monsterForgeGroups() in src/data/catalog.js excludes rare drops, starter kit and recipe-less pieces.
 - Verification: npm test 887/887 (new test: every forgeable monster piece is listed; Budge Dragon, Volcanum and Grandiose have weapons and armor; no drops listed); build ok; smoke ok; browser: Monster Gear tab with 16 monsters, undiscovered silhouettes, Grandiose's 29 pieces after discovery, no page errors.
 - Not merged or published.
+
+## 2026-12-03 — Skill tree expansion + pet command bar
+- Skill trees: 36 new skills (each of the 12 paths now has 8): a tier-6 skill per path plus two rival capstones (learn one; the other locks until respec). Effects, passives, cooldown cuts, icons (borrowed art + emblem badge), poses and cast flourishes wired.
+- Pet command bar pops up just above the stamina line while the wolf is out: Aggressive (attacks hostile monsters within 9 of the hunter), Defensive (attacks only what struck the hunter), Pounce (leap + stun, 12s cooldown; Pack Leader shortens it). Mode kept in localStorage (no persistence/DB change).
+- Skill tree UI: 8-node layout, connectors drawn from each skill's requirement, barred state and "Choose one" text.
+- Verification: npm test 894/894 pass (new tests/skill-trees-pet.test.js; paladin test updated for 8 skills per path); npm run build ok; node server/scripts/smoke.mjs ok; browser check (headless Chromium): pet bar shown above stamina, Defensive toggles, rival capstone refused and shown locked, no page errors.
+- Not covered: manual hands-on play of every new skill in combat; MMO server does not enforce the capstone choice (client-side rule only).
+- Status: committed and pushed to ccr-81a4e261-p4hmfr; not published.

@@ -3,8 +3,113 @@ import { SKILLS } from '../data/skills.js';
 import { SKILLFX, fireExplosion, lightningArc, summonMeteor } from './skillfx.js';
 
 function world(game) {
-  if (!game.skillState) game.skillState = { wolf: null, clouds: [], arcs: [] };
+  if (!game.skillState) game.skillState = { wolf: null, clouds: [], arcs: [], petMode: loadPetMode(), petCd: 0 };
   return game.skillState;
+}
+
+/* ------------------------------ pet commands ------------------------------ */
+
+/** How far from the hunter an aggressive companion goes looking for a fight. */
+export const PET_REACH = 9;
+export const PET_MODES = ['aggressive', 'defensive'];
+const PET_MODE_KEY = 'mg-pet-mode';
+/** The wolf's own skill: a leaping, stunning Pounce. */
+export const POUNCE = { name: 'Pounce', cd: 12, power: 12, stun: 0.9, range: 11 };
+
+function loadPetMode() {
+  try {
+    const m = globalThis.localStorage?.getItem(PET_MODE_KEY);
+    return PET_MODES.includes(m) ? m : 'aggressive';
+  } catch {
+    return 'aggressive';
+  }
+}
+
+/** The summoned companion's state for the HUD: null when none is out. */
+export function petStatus(game) {
+  const st = world(game);
+  if (!st.wolf) return null;
+  const cd = pounceCd(game);
+  return { mode: st.petMode, life: st.wolf.life, skillCd: Math.max(0, st.petCd), skillMax: cd, skillName: POUNCE.name };
+}
+
+export function setPetMode(game, mode) {
+  if (!PET_MODES.includes(mode)) return false;
+  const st = world(game);
+  st.petMode = mode;
+  if (st.wolf) st.wolf.guard = null;
+  try {
+    globalThis.localStorage?.setItem(PET_MODE_KEY, mode);
+  } catch {
+    /* a private window keeps the mode for this session only */
+  }
+  return true;
+}
+
+function pounceCd(game) {
+  return POUNCE.cd * (game.progress?.hasSkill?.('packleader') ? 0.6 : 1);
+}
+
+/** Orders the wolf to Pounce: it leaps on the foe it is fighting, or the one nearest the hunter. */
+export function petSkill(game) {
+  const st = world(game);
+  const w = st.wolf;
+  if (!w) {
+    game.hud?.toast?.('No companion is out.');
+    return false;
+  }
+  if (st.petCd > 0) {
+    game.hud?.toast?.('Pounce is not ready.');
+    return false;
+  }
+  const p = game.player;
+  let prey = w.prey && !w.prey.dead && Math.hypot(w.prey.x - p.pos.x, w.prey.z - p.pos.z) <= POUNCE.range ? w.prey : null;
+  if (!prey) prey = nearest(game, p.pos.x, p.pos.z, POUNCE.range);
+  if (!prey) {
+    game.hud?.toast?.('Nothing for the wolf to pounce on.');
+    return false;
+  }
+  w.pounce = { prey, t: 0, x0: w.x, z0: w.z };
+  w.prey = prey;
+  st.petCd = pounceCd(game);
+  game.vfx?.ring?.(w.x, w.y + 0.1, w.z, { color: 0xffd27a, r0: 0.2, r1: 1.4, life: 0.35, thick: 0.12 });
+  game.audio?.tone?.(380, 0.14, 'sawtooth', 0.08, 120);
+  return true;
+}
+
+/** Is this monster one that fights hunters? Chickens and other harmless critters are left alone. */
+const hostile = (m) => m && !m.dead && (m.def?.aggro || 0) > 0 && (m.def?.dmg || 0) > 0;
+
+/**
+ * Who the wolf should be biting. Aggressive: the hostile monster nearest the hunter within PET_REACH (it keeps a
+ * foe it is already fighting while that one stays in reach). Defensive: only a monster that has struck the hunter
+ * (the one nearest where the blow came from); it keeps after it until it falls or the hunter leaves it behind.
+ */
+export function petTarget(game, w) {
+  const p = game.player;
+  const st = world(game);
+  const near = (m, r) => m && !m.dead && Math.hypot(m.x - p.pos.x, m.z - p.pos.z) <= r;
+  if (st.petMode === 'defensive') {
+    const hit = p.attackedBy;
+    if (hit) {
+      const by = nearest(game, hit.x, hit.z, 4);
+      if (by && near(by, PET_REACH + 4)) w.guard = by;
+    }
+    if (!near(w.guard, PET_REACH + 4)) w.guard = null;
+    return w.guard;
+  }
+  if (hostile(w.prey) && near(w.prey, PET_REACH + 2)) return w.prey;
+  let best = null;
+  let bd = PET_REACH;
+  for (const m of game.monsters) {
+    if (!hostile(m)) continue;
+    const d = Math.hypot(m.x - p.pos.x, m.z - p.pos.z);
+    if (d <= bd) {
+      bd = d;
+      best = m;
+    }
+  }
+  return best;
 }
 
 export function skillMods(game) {
@@ -40,7 +145,13 @@ export function skillMods(game) {
     blockDr: 0,
     flatRanged: 0,
     pierce: false,
+    allPierce: false,
     haste: 0,
+    deadeyeTime: 0.7,
+    manaRegen: 1,
+    healMul: 1,
+    volley: 3,
+    splashBonus: 0,
   };
   if (!p || !pr) return mods;
   mods.melee *= 1 + (pr.level('strength') - 1) * 0.01;
@@ -78,6 +189,7 @@ export function skillMods(game) {
     mods.wolf = 1.8;
     mods.wolfHeal = 2;
   }
+  if (has('loyalcompanion')) mods.wolfHeal += 2;
   if (has('concentrated')) {
     mods.poisonBonus += 3;
     mods.poisonTime += 2;
@@ -109,6 +221,53 @@ export function skillMods(game) {
     mods.blockDr += 0.05;
   }
   if (has('sanctuary')) mods.hp += 6;
+  // Tier-six capstones (one of each pair).
+  const low = p.maxHp > 0 ? p.hp / p.maxHp : 1;
+  if (has('unbreakable')) {
+    mods.hp += 15;
+    if (low < 0.35) mods.dr += 0.25;
+  }
+  if (has('berserker') && low < 0.5) {
+    mods.melee *= 1.2;
+    mods.furyRegen += 4;
+  }
+  if (has('colossus')) {
+    mods.hp += 22;
+    mods.dr += 0.06;
+  }
+  if (has('virulence')) {
+    mods.poisonBonus += 2;
+    mods.volley = 5;
+  }
+  if (has('eagleeye')) mods.deadeyeTime = 0.35;
+  if (has('piercingshots')) {
+    mods.ranged *= 1.12;
+    mods.allPierce = true;
+  }
+  if (has('combustion')) {
+    mods.burnDps += 3;
+    mods.splashBonus = 1;
+  }
+  if (has('phoenixheart')) {
+    mods.mana += 20;
+    mods.spell *= 1.08;
+    mods.manaRegen = 1.6;
+  }
+  if (has('icebarrier')) {
+    mods.hp += 12;
+    mods.dr += 0.1;
+  }
+  if (has('conductor')) mods.chain = Math.max(mods.chain, 0.5);
+  if (has('radiance')) mods.healMul = 1.2;
+  if (has('wrathoflight')) mods.spell *= 1.12;
+  if (has('righteousfury')) {
+    mods.melee *= 1.12;
+    mods.hp += 10;
+  }
+  if (has('bastion')) {
+    mods.hp += 12;
+    mods.dr += 0.05;
+  }
   const rank = (id) => pr.attrRank(id);
   mods.hp += rank('vitality') * 4;
   mods.melee *= 1 + rank('might') * 0.06;
@@ -161,7 +320,27 @@ export function skillMods(game) {
   mods.speed *= Math.max(0.7, 1 - dual * 0.07) * Math.max(0.7, 1 - shortbow * 0.07) * Math.max(0.75, 1 - wand * 0.06);
   mods.haste = wand * 0.05;
   if (wand) mods.manaCost *= Math.max(0.75, 1 - wand * 0.05);
+  if (has('eagleeye') && (style === 'shortbow' || style === 'longbow' || style === 'crossbow')) mods.crit += 0.1;
+  if (has('surge')) {
+    mods.manaCost *= 0.85;
+    mods.haste += 0.12;
+  }
+  if (has('colossus')) mods.knock *= 1.25;
   return mods;
+}
+
+/** Capstones that make particular skills recover faster: a multiplier on that skill's cooldown. */
+const CD_CUTS = {
+  retaliation: [['shieldbash', 'shieldslam'], 0.7],
+  warlord: [['leap', 'earthquake'], 0.75],
+  templar: [['crusader', 'divinestorm'], 0.75],
+  radiance: [['layhands'], 0.75],
+};
+
+export function cooldownMul(game, id) {
+  let mul = 1;
+  for (const [cap, [ids, m]] of Object.entries(CD_CUTS)) if (ids.includes(id) && game.progress?.hasSkill?.(cap)) mul *= m;
+  return mul;
 }
 
 function heldItem(game) {
@@ -182,6 +361,8 @@ export function resourceCost(game, skill) {
   if (skill.res === 'mana') cost = Math.max(1, Math.round(cost * (mods.manaCost ?? 1)));
   if (skill.res === 'fury' && game.progress.hasSkill('brace') && skill.id === 'shieldbash') cost = Math.max(8, cost - 6);
   if (skill.res === 'fury' && game.progress.hasSkill('rampage') && (skill.id === 'whirlwind' || skill.id === 'execute')) cost = Math.max(10, cost - 6);
+  if (game.progress.hasSkill('retaliation') && (skill.id === 'shieldbash' || skill.id === 'shieldslam')) cost = Math.max(8, cost - 6);
+  if (game.progress.hasSkill('templar') && (skill.id === 'crusader' || skill.id === 'divinestorm')) cost = Math.max(6, Math.round(cost * 0.75));
   return cost;
 }
 
@@ -242,7 +423,7 @@ export function castSkill(game, id) {
   SKILLFX.castFlourish?.(game, p, id);
   pay(game, skill);
   const haste = skillMods(game).haste || 0;
-  p.cds[id] = (skill.cd || 1) * Math.max(0.7, 1 - haste);
+  p.cds[id] = (skill.cd || 1) * Math.max(0.6, 1 - haste) * cooldownMul(game, id);
   game.hud.floatText(...game.screenOf(p.pos.x, p.pos.y + 2.15, p.pos.z), skill.name, 'gold');
   return true;
 }
@@ -335,6 +516,30 @@ function effect(game, s) {
       return avengerShield(game, s);
     case 'divineprotection':
       return divineProtection(game, s);
+    case 'shieldslam':
+      return shieldSlam(game, s);
+    case 'cleave':
+      return cleave(game, s);
+    case 'hurlaxe':
+      return hurlAxe(game, s);
+    case 'callofthewild':
+      return callOfTheWild(game, s);
+    case 'venomburst':
+      return venomBurst(game, s);
+    case 'rainofarrows':
+      return rainOfArrows(game, s);
+    case 'inferno':
+      return inferno(game, s);
+    case 'blizzard':
+      return blizzard(game, s);
+    case 'stormcall':
+      return stormCall(game, s);
+    case 'holynova':
+      return holyNova(game, s);
+    case 'hammerofwrath':
+      return hammerOfWrath(game, s);
+    case 'retribution':
+      return retribution(game, s);
     default:
       return false;
   }
@@ -483,6 +688,7 @@ export function leapImpact(game) {
 
 function warCry(game, s) {
   const p = game.player;
+  if (game.progress.hasSkill('warlord')) s = { ...s, dur: s.dur + 3, radius: s.radius + 2 };
   p.warcryT = s.dur;
   p.playCast('cast', 0.36);
   radiusHit(game, p.pos.x, p.pos.z, s.radius, 0, 0, (mon) => {
@@ -498,7 +704,7 @@ function callWolf(game, s) {
   const p = game.player;
   p.playCast('cast', 0.3);
   const had = !!world(game).wolf;
-  summonWolf(game, (s.dur || 30) + (game.progress.hasSkill('alpha') ? 12 : 0));
+  summonWolf(game, game.progress.hasSkill('loyalcompanion') ? 90 : (s.dur || 30) + (game.progress.hasSkill('alpha') ? 12 : 0));
   const w = world(game).wolf;
   if (w && !had) SKILLFX.callwolf(game, w.x, w.y, w.z);
   else if (w) SKILLFX.callwolf(game, w.x, w.y, w.z);
@@ -523,7 +729,8 @@ function poisonVolley(game, s) {
   p.playCast('cast', 0.28);
   const f = p.facing;
   const base = Math.atan2(f.x, f.z);
-  for (let i = -1; i <= 1; i++) {
+  const half = (skillMods(game).volley - 1) / 2;
+  for (let i = -half; i <= half; i++) {
     const yaw = base + i * 0.14;
     const dx = Math.sin(yaw);
     const dz = Math.cos(yaw);
@@ -632,7 +839,7 @@ function fireball(game, s) {
     skill: 'fireball',
     spell: true,
     splash: s.splash + (game.progress.hasSkill('immolate') ? 6 : 0),
-    radius: s.radius,
+    radius: s.radius + (game.progress.hasSkill('combustion') ? 0.8 : 0),
     x: p.pos.x + f.x * 0.6,
     y: p.pos.y + 1.2,
     z: p.pos.z + f.z * 0.6,
@@ -719,7 +926,7 @@ function spark(game, s) {
 
 function chainLightning(game) {
   const p = game.player;
-  const powers = [11, 8, 6, 5];
+  const powers = game.progress.hasSkill('conductor') ? [11, 9, 7, 6, 5, 5] : [11, 8, 6, 5];
   let cur = nearest(game, p.pos.x, p.pos.z, 12);
   if (!cur) {
     game.hud.toast('No target for the storm.');
@@ -853,7 +1060,7 @@ function meteor(game) {
   game.vfx.glow(h.x, h.y + 2.2, h.z, 0xff7a1a, 3, 0.4, { grow: 0.6 });
   game.vfx.ring(h.x, h.y + 0.1, h.z, { color: 0xff7a1a, r0: 0.3, r1: 1.8, life: 0.4, thick: 0.12 });
   summonMeteor(game, tx, tz, () => {
-    radiusHit(game, tx, tz, 3.1, 24 + extra, 7, (mon) => applyBurn(game, mon, 4), 'spell');
+    radiusHit(game, tx, tz, 3.1 + (game.progress.hasSkill('combustion') ? 0.9 : 0), 24 + extra, 7, (mon) => applyBurn(game, mon, 4), 'spell');
     game.shake(0.5);
     game.hitstop(0.06);
     game.audio.tone(60, 0.3, 'sawtooth', 0.14, -20);
@@ -887,7 +1094,7 @@ function thunderclap(game) {
 
 function holyHeal(game, amount) {
   const p = game.player;
-  const n = scaleDmg(game, amount, 'spell');
+  const n = Math.round(scaleDmg(game, amount, 'spell') * (skillMods(game).healMul || 1));
   const before = p.hp;
   p.heal(n);
   const got = Math.max(0, Math.round(p.hp - before));
@@ -933,7 +1140,7 @@ function smite(game, s) {
     z: p.pos.z + f.z * 0.6,
     vx: f.x * 18,
     vz: f.z * 18,
-    dmg: s.power,
+    dmg: s.power + (game.progress.hasSkill('wrathoflight') ? 6 : 0),
     life: 1.15,
     r: 0.42,
   });
@@ -1018,10 +1225,11 @@ function divineStorm(game, s) {
 function faithShield(game, s) {
   const p = game.player;
   p.playCast('guard', 0.36);
-  const dur = s.dur + (game.progress.hasSkill('sanctuary') ? 1 : 0);
+  const ward = game.progress.hasSkill('lightsward');
+  const dur = s.dur + (game.progress.hasSkill('sanctuary') ? 1 : 0) + (ward ? 2 : 0);
   p.faithT = Math.max(p.faithT || 0, dur);
   p.faithDr = Math.max(p.faithDr || 0, 0.28);
-  holyHeal(game, s.power);
+  holyHeal(game, s.power + (ward ? 6 : 0));
   SKILLFX.faithshield(game, p, dur);
   game.audio.tone(360, 0.16, 'sine', 0.09, 30);
   return true;
@@ -1053,12 +1261,199 @@ function avengerShield(game, s) {
 function divineProtection(game, s) {
   const p = game.player;
   p.playCast('guard', 0.4);
-  const dur = s.dur;
+  const ward = game.progress.hasSkill('lightsward');
+  const dur = s.dur + (ward ? 2 : 0);
   p.faithT = Math.max(p.faithT || 0, dur);
   p.faithDr = Math.max(p.faithDr || 0, 0.4);
-  p.faithHeal = Math.max(p.faithHeal || 0, s.power + (game.progress.hasSkill('sanctuary') ? 2 : 0));
+  p.faithHeal = Math.max(p.faithHeal || 0, s.power + (game.progress.hasSkill('sanctuary') ? 2 : 0) + (ward ? 2 : 0));
   SKILLFX.divineprotection(game, p, dur);
   game.audio.tone(280, 0.22, 'sine', 0.1, 10);
+  return true;
+}
+
+/* ----------------------------- tier-six skills ----------------------------- */
+
+function shieldSlam(game, s) {
+  const p = game.player;
+  p.playCast('slam', 0.36);
+  const n = radiusHit(game, p.pos.x, p.pos.z, s.radius, s.power, 7, (mon) => {
+    if (!mon.dead) mon.afflict('stun', s.stun);
+  });
+  p.faithT = Math.max(p.faithT || 0, s.dur);
+  p.faithDr = Math.max(p.faithDr || 0, 0.33);
+  SKILLFX.earthquake(game, p, s.radius);
+  SKILLFX.bulwark(game, p, s.dur);
+  game.audio.tone(100, 0.2, 'square', 0.12, -30);
+  if (n) game.shake(0.26);
+  return true;
+}
+
+function cleave(game, s) {
+  const p = game.player;
+  p.playCast('spin', 0.36);
+  const n = coneHit(game, s.reach, s.dot, s.power, 5);
+  // Each foe it cuts gives back Fury.
+  p.fury = Math.min(100, p.fury + Math.min(20, n * 5));
+  SKILLFX.whirlwind(game, p, s.reach, 0xff5a3a, 0xffd0a0);
+  game.audio.tone(200, 0.16, 'sawtooth', 0.1, -90);
+  if (n) game.shake(0.2);
+  return true;
+}
+
+function hurlAxe(game, s) {
+  const p = game.player;
+  p.playCast('cast', 0.3);
+  const f = p.facing;
+  game.spawnProjectile({
+    owner: 'player', kind: 'crescent', skill: 'hurlaxe',
+    x: p.pos.x + f.x * 0.6, y: p.pos.y + 1.2, z: p.pos.z + f.z * 0.6,
+    vx: f.x * 19, vz: f.z * 19, dmg: s.power, life: 1.1, r: 0.55, pierce: true,
+  });
+  game.audio.tone(260, 0.12, 'sawtooth', 0.09, -120);
+  return true;
+}
+
+function callOfTheWild(game, s) {
+  const p = game.player;
+  p.playCast('cast', 0.3);
+  const st = world(game);
+  const full = game.progress.hasSkill('loyalcompanion') ? 90 : 30 + (game.progress.hasSkill('alpha') ? 12 : 0);
+  if (!st.wolf) summonWolf(game, full);
+  else st.wolf.life = Math.max(st.wolf.life, full);
+  st.wolf.frenzyT = s.dur;
+  st.wolf.bite = 0;
+  radiusHit(game, p.pos.x, p.pos.z, s.radius, 0, 0, (mon) => applySlow(game, mon, 3, 0.5));
+  SKILLFX.callwolf(game, st.wolf.x, st.wolf.y, st.wolf.z);
+  SKILLFX.howl(game, p, st.wolf, s.radius);
+  game.audio.tone(300, 0.22, 'sawtooth', 0.1, -40);
+  return true;
+}
+
+function venomBurst(game, s) {
+  const p = game.player;
+  const hit = [];
+  eachMonster(game, (mon) => {
+    if (mon.poisonT > 0 && Math.hypot(mon.x - p.pos.x, mon.z - p.pos.z) <= s.range) hit.push(mon);
+  });
+  if (!hit.length) {
+    game.hud.toast('No poisoned foe nearby.');
+    return false;
+  }
+  p.playCast('cast', 0.28);
+  for (const mon of hit) {
+    // The poison still in it adds to the blow, up to double the base.
+    const extra = Math.min(s.power, Math.round((mon.poisonDps || 0) * (mon.poisonT || 0) * 0.5));
+    const dx = mon.x - p.pos.x;
+    const dz = mon.z - p.pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    game.strikeMonster(mon, scaleDmg(game, s.power + extra, 'ranged'), dx / d, dz / d, 3, extra > s.power * 0.6, 'spell');
+    mon.poisonT = 0;
+    game.vfx.ring(mon.x, mon.y + 0.2, mon.z, { color: 0x8fe35a, r0: 0.2, r1: 1.8, life: 0.4, thick: 0.12, fill: 0.2 });
+    game.vfx.sparks(mon.x, mon.y + 1, mon.z, [0xd7ffb0, 0x8fe35a, 0x9a5ae0], 14, 4, 0.08, 0.6, 4, 1);
+  }
+  game.audio.tone(320, 0.16, 'sine', 0.1, -120);
+  game.shake(0.14);
+  return true;
+}
+
+/** A timed area on the ground (rain, blizzard): kept with the clouds, ticking in updateSkillWorld. */
+function zoneAt(game, s, extra) {
+  const p = game.player;
+  const f = p.facing;
+  const prey = nearest(game, p.pos.x + f.x * 4, p.pos.z + f.z * 4, s.range || 12);
+  const x = prey ? prey.x : p.pos.x + f.x * 6;
+  const z = prey ? prey.z : p.pos.z + f.z * 6;
+  const y = game.world.heightAt(x, z);
+  const st = world(game);
+  st.clouds.push({ x, z, y, r: s.radius, t: s.dur, acc: 0.3, ...extra });
+  if (st.clouds.length > 4) dropCloud(game, st.clouds.shift());
+  return { x, y, z };
+}
+
+function rainOfArrows(game, s) {
+  const p = game.player;
+  p.playCast('cast', 0.3);
+  const at = zoneAt(game, s, { rain: true, dps: s.power });
+  game.vfx.ring(at.x, at.y + 0.1, at.z, { color: 0xfff2c0, r0: 0.3, r1: s.radius, life: 0.5, thick: 0.1, fill: 0.15 });
+  SKILLFX.poisonvolley(game, p);
+  game.audio.tone(820, 0.12, 'triangle', 0.08, -300);
+  return true;
+}
+
+function inferno(game, s) {
+  const p = game.player;
+  p.playCast('cast', 0.36);
+  const n = radiusHit(game, p.pos.x, p.pos.z, s.radius, s.power, 6, (mon) => applyBurn(game, mon, 5), 'spell');
+  fireExplosion(game, p.pos.x, p.pos.y, p.pos.z, s.radius);
+  game.audio.tone(90, 0.28, 'sawtooth', 0.12, -30);
+  if (n) game.shake(0.3);
+  return true;
+}
+
+function blizzard(game, s) {
+  const p = game.player;
+  p.playCast('cast', 0.34);
+  const at = zoneAt(game, s, { frost: true, dps: s.dps });
+  game.vfx.ring(at.x, at.y + 0.1, at.z, { color: 0xbfeaff, r0: 0.3, r1: s.radius, life: 0.6, thick: 0.12, fill: 0.2 });
+  game.audio.tone(600, 0.2, 'triangle', 0.08, -150);
+  return true;
+}
+
+function stormCall(game, s) {
+  const p = game.player;
+  const foes = [];
+  eachMonster(game, (mon) => {
+    const d = Math.hypot(mon.x - p.pos.x, mon.z - p.pos.z);
+    if (d <= s.range) foes.push([d, mon]);
+  });
+  if (!foes.length) {
+    game.hud.toast('No target for the storm.');
+    return false;
+  }
+  p.playCast('cast', 0.3);
+  foes.sort((a, b) => a[0] - b[0]);
+  for (const [, mon] of foes.slice(0, 5)) {
+    lightningArc(game, { x: mon.x + 0.6, y: mon.y + 10, z: mon.z - 0.4 }, { x: mon.x, y: mon.y + 0.8 + (mon.hover || 0), z: mon.z }, { width: 0.26 });
+    game.strikeMonster(mon, scaleDmg(game, s.power, 'spell'), 0, 0, 2, false, 'spell');
+    if (!mon.dead) mon.afflict('stun', 0.35);
+  }
+  game.audio.tone(700, 0.2, 'sawtooth', 0.11, 220);
+  game.shake(0.22);
+  return true;
+}
+
+function holyNova(game, s) {
+  const p = game.player;
+  p.playCast('heal', 0.38);
+  radiusHit(game, p.pos.x, p.pos.z, s.radius, s.power, 4, null, 'spell');
+  holyHeal(game, s.heal);
+  SKILLFX.consecration(game, p, s.radius);
+  game.vfx.ring(p.pos.x, p.pos.y + 1, p.pos.z, { color: 0xfff2c0, r0: 0.3, r1: s.radius * 1.2, life: 0.4, thick: 0.16 });
+  game.audio.tone(560, 0.2, 'sine', 0.1, 60);
+  return true;
+}
+
+function hammerOfWrath(game, s) {
+  const p = game.player;
+  p.playCast('smite', 0.36);
+  const f = p.facing;
+  game.spawnProjectile({
+    owner: 'player', kind: 'holybolt', skill: 'hammerofwrath', spell: true,
+    x: p.pos.x + f.x * 0.6, y: p.pos.y + 1.3, z: p.pos.z + f.z * 0.6,
+    vx: f.x * 20, vz: f.z * 20, dmg: s.power, life: 1.1, r: 0.5,
+  });
+  SKILLFX.smite(game, p);
+  game.audio.tone(200, 0.16, 'square', 0.1, -40);
+  return true;
+}
+
+function retribution(game, s) {
+  const p = game.player;
+  p.playCast('guard', 0.36);
+  p.retribT = s.dur;
+  p.retribPower = s.power;
+  SKILLFX.divineprotection(game, p, s.dur);
+  game.audio.tone(330, 0.2, 'sine', 0.09, 20);
   return true;
 }
 
@@ -1066,6 +1461,7 @@ function applyPoison(game, mon, time, dps) {
   if (!mon || mon.dead) return;
   const mods = skillMods(game);
   mon.afflict('poison', time + (mods.poisonTime || 0), dps + (mods.poisonBonus || 0));
+  if (game.progress.hasSkill('paralytic')) mon.afflict('slow', time, 0.5);
 }
 
 function applyBurn(game, mon, time) {
@@ -1081,7 +1477,8 @@ function applySlow(game, mon, time, mul) {
 
 function consumeAim(game, base) {
   const p = game.player;
-  if (skillMods(game).deadeye && p.stillT > 0.7) {
+  const mods = skillMods(game);
+  if (mods.deadeye && p.stillT > mods.deadeyeTime) {
     p.stillT = 0;
     game.hud.floatText(...game.screenOf(p.pos.x, p.pos.y + 2.3, p.pos.z), 'Aimed', 'crit');
     return { dmg: Math.round(base * 1.8), crit: true };
@@ -1100,6 +1497,10 @@ export function skillOnHit(game, proj, mon) {
   if (id === 'smite') {
     const share = game.progress.hasSkill('beacon') ? 0.45 : 0.22;
     holyHeal(game, Math.max(2, Math.round((proj.dmg || 8) * share)));
+  }
+  if (id === 'hammerofwrath' && !mon.dead && mon.hp < mon.maxHp * 0.35) {
+    game.strikeMonster(mon, scaleDmg(game, Math.round((proj.dmg || 18) * 1.2), 'spell'), 0, 0, 4, true, 'spell');
+    game.hud.floatText(...game.screenOf(mon.x, mon.y + 2, mon.z), 'Wrath!', 'crit');
   }
   if (id === 'avengershield' && !mon.dead) mon.afflict('stun', game.progress.hasSkill('sanctuary') ? 1.7 : 1.15);
   const mods = skillMods(game);
@@ -1314,15 +1715,21 @@ export function updateSkillWorld(game, dt) {
     leapImpact(game);
   }
   const st = world(game);
+  st.petCd = Math.max(0, (st.petCd || 0) - dt);
   if (st.wolf) tickWolf(game, st.wolf, dt);
   for (let i = st.clouds.length - 1; i >= 0; i--) {
     const c = st.clouds[i];
     c.t -= dt;
     c.acc += dt;
     if (c.mesh) cloudFx(game, c, dt);
+    else if (c.rain || c.frost) zoneFx(game, c, dt);
     if (c.acc >= 0.45) {
       c.acc = 0;
-      if (c.holy) {
+      if (c.rain) {
+        radiusHit(game, c.x, c.z, c.r, c.dps, 1, null, 'ranged');
+      } else if (c.frost) {
+        radiusHit(game, c.x, c.z, c.r, c.dps, 1, (mon) => applySlow(game, mon, 1.5, 0.45), 'spell');
+      } else if (c.holy) {
         radiusHit(game, c.x, c.z, c.r, c.dps, 2, null, 'spell');
         const hunter = game.player;
         if (hunter && !hunter.dead && Math.hypot(hunter.pos.x - c.x, hunter.pos.z - c.z) <= c.r + 0.35) holyHeal(game, c.heal || 0);
@@ -1357,11 +1764,14 @@ function tickWolf(game, w, dt) {
   const p = game.player;
   w.life -= dt;
   w.lunge = Math.max(0, w.lunge - dt);
+  w.frenzyT = Math.max(0, (w.frenzyT || 0) - dt);
   if (w.life <= 0 || p.dead) {
     dropWolf(game);
     return;
   }
-  const prey = nearest(game, w.x, w.z, 7.5);
+  if (w.pounce && tickPounce(game, w, dt)) return;
+  const prey = petTarget(game, w);
+  w.prey = prey;
   const yaw = p.yaw;
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
@@ -1416,10 +1826,64 @@ function tickWolf(game, w, dt) {
     if (mods.wolfHeal > 0 && !p.dead) {
       const before = p.hp;
       p.heal(mods.wolfHeal);
-      if (p.hp > before) game.hud.floatText(...game.screenOf(p.pos.x, p.pos.y + 1.8, p.pos.z), '+1', 'heal');
+      if (p.hp > before) game.hud.floatText(...game.screenOf(p.pos.x, p.pos.y + 1.8, p.pos.z), '+' + Math.round(p.hp - before), 'heal');
     }
-    w.bite = p.packT > 0 ? 0.35 : 0.7;
+    w.bite = (p.packT > 0 ? 0.35 : 0.7) * (w.frenzyT > 0 ? 0.5 : 1);
   }
+}
+
+/** The Pounce leap: an arc onto the prey, then a heavy stunning bite. Returns true while it is still in the air. */
+function tickPounce(game, w, dt) {
+  const po = w.pounce;
+  const prey = po.prey;
+  if (!prey || prey.dead) {
+    w.pounce = null;
+    return false;
+  }
+  po.t += dt;
+  const dur = 0.42;
+  const u = Math.min(1, po.t / dur);
+  const tx = prey.x - Math.sin(Math.atan2(prey.x - po.x0, prey.z - po.z0)) * (0.9 + (prey.radius || 0.4));
+  const tz = prey.z - Math.cos(Math.atan2(prey.x - po.x0, prey.z - po.z0)) * (0.9 + (prey.radius || 0.4));
+  w.x = po.x0 + (tx - po.x0) * u;
+  w.z = po.z0 + (tz - po.z0) * u;
+  const gy = game.world.heightAt(w.x, w.z);
+  w.y = gy + Math.sin(u * Math.PI) * 1.6;
+  w.yaw = Math.atan2(prey.x - w.x, prey.z - w.z);
+  w.vx = 0;
+  w.vz = 0;
+  animateWolf(game, w, 9, dt);
+  if (Math.random() < dt * 30) game.fx.burst(w.x, w.y + 0.5, w.z, [0xffd27a, 0xfff2c0], 1, 1.5, 0.05, 0.25);
+  if (u < 1) return true;
+  const mods = skillMods(game);
+  const lead = game.progress?.hasSkill?.('packleader') ? 1.6 : 1;
+  const dmg = Math.max(1, Math.round(POUNCE.power * abilityMul(game) * mods.wolf * lead));
+  const dx = prey.x - w.x;
+  const dz = prey.z - w.z;
+  const d = Math.hypot(dx, dz) || 1;
+  game.strikeMonster(prey, dmg, dx / d, dz / d, 5, true, 'spell');
+  if (!prey.dead) prey.afflict('stun', POUNCE.stun);
+  game.vfx.ring(prey.x, prey.y + 0.1, prey.z, { color: 0xffd27a, r0: 0.3, r1: 1.8, life: 0.35, thick: 0.14 });
+  game.fx.burst(prey.x, prey.y + 0.8, prey.z, [0xfff2c0, 0xc9967a, 0xffffff], 12, 3.5, 0.08, 0.4);
+  game.shake(0.12);
+  w.pounce = null;
+  w.bite = 0.5;
+  return false;
+}
+
+/** Falling arrows or snow over a zone. */
+function zoneFx(game, c, dt) {
+  const v = game.vfx;
+  const n = Math.random() < dt * (c.rain ? 30 : 40) * v.density ? 1 : 0;
+  for (let i = 0; i < n + (Math.random() < 0.5 ? 1 : 0); i++) {
+    const a = Math.random() * Math.PI * 2;
+    const d = Math.sqrt(Math.random()) * c.r;
+    const x = c.x + Math.cos(a) * d;
+    const z = c.z + Math.sin(a) * d;
+    if (c.rain) v.streak({ x: x + 0.4, y: c.y + 6, z }, { x, y: c.y + 0.2, z }, { color: 0xfff2c0, width: 0.05, life: 0.16 });
+    else v.spark(x, c.y + 4 + Math.random() * 2, z, 0.6, -3, 0.2, Math.random() < 0.5 ? 0xffffff : 0xbfeaff, 0.08, 1.4, 0, 0.2);
+  }
+  if (Math.random() < dt * 3) v.ring(c.x, c.y + 0.08, c.z, { color: c.rain ? 0xfff2c0 : 0xbfeaff, r0: c.r * 0.9, r1: c.r, life: 0.4, thick: 0.08 });
 }
 
 function cloudFx(game, c, dt) {

@@ -419,6 +419,43 @@ export class HUD {
     }
   }
 
+  /**
+   * The companion command bar above the stamina line: shown while a pet is out. `pet` is petStatus() (null hides
+   * the bar); `game` wires the buttons once.
+   */
+  updatePet(pet, game) {
+    let bar = this.petBar;
+    if (!bar) {
+      bar = this.petBar = document.getElementById('pet-bar');
+      if (!bar) return;
+      bar.addEventListener('pointerdown', (e) => e.stopPropagation());
+      bar.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const btn = e.target.closest('[data-pet]');
+        if (!btn) return;
+        const what = btn.dataset.pet;
+        if (what === 'skill') game.petCommand?.('skill');
+        else game.petCommand?.(what);
+        game.audio?.select?.();
+      });
+      this.petBtns = [...bar.querySelectorAll('[data-pet]')];
+    }
+    const show = !!pet;
+    if (bar.hidden === show) bar.hidden = !show;
+    if (!show) return;
+    for (const b of this.petBtns) {
+      const what = b.dataset.pet;
+      if (what === 'skill') {
+        const cd = pet.skillCd;
+        b.classList.toggle('cooling', cd > 0);
+        const label = cd > 0 ? String(Math.ceil(cd)) : '';
+        const em = b.querySelector('em');
+        if (em.textContent !== label) em.textContent = label;
+      } else b.classList.toggle('on', pet.mode === what);
+      b.setAttribute('aria-pressed', what !== 'skill' && pet.mode === what ? 'true' : 'false');
+    }
+  }
+
   setStamina(v, max) {
     this.el.stamina.style.width = (clamp(v / max, 0, 1) * 100).toFixed(1) + '%';
     this.el.stamina.parentElement.setAttribute('aria-valuenow', String(Math.round(v)));

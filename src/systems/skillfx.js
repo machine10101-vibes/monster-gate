@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SKILLS } from '../data/skills.js';
 
 const TAU = Math.PI * 2;
 const R = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -520,7 +521,7 @@ function launch(game, p, color, kind) {
 export const SKILLFX = {
   /** Charge burst at the casting hand, then a trail that follows the hand through the skill's body animation. */
   castFlourish(game, p, id) {
-    const spec = FLOURISH[id];
+    const spec = FLOURISH[id] || FLOURISH[SKILLS[id]?.look?.[0]];
     if (!spec || !p?.model) return;
     const [color, hands] = spec;
     const v = game.vfx;
