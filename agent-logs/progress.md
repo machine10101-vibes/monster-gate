@@ -819,3 +819,11 @@
 - Cause: the target frame's left offset assumed the hunter frame was 270px wide, but breakpoints change its width (a tablet's was 389px).
 - Fix: the frame now anchors to the measured hunter frame (right edge + 8px, same top and portrait size), stops short of the minimap and top-right controls, and on a narrow phone (under 150px of room) stacks directly under the hunter frame.
 - Measured in the browser: desktop 1200, tablet 820, phone landscape 844, 390 and 360 portrait: no overlap with the hunter frame, minimap or top-right controls. Portrait phones show the rotate prompt in this build, so the portrait check was by measurement.
+
+## 2026-12-03 — Grandiose, Mirrormere Falls and the Drowned Grotto (branch ccr-81a4e261-p4hmfr)
+- Tile 53 (Lagoon): river from the ocean to the small lake, lake sunk in a gorge with its own water surface, animated waterfall with foam and mist (src/world/tideFalls.js). Rune gate south of the lake.
+- Drowned Grotto den (src/data/tideDen.js, src/world/tideDen.js): trail over water on all sides, landings, platform, Grandiose's pool; portals tide-in/out; World 1 zone, spawn, pool leash and longer bite reach.
+- Grandiose model + water AI (bite, brine jet, geysers, tidal wave, whirlpool, enrage), materials, 11 weapons + two-hand hammer, plate/leather/cloth sets, shield, grimoire, ring slot, rare drops Maelstrom of Grandiose (staff) and Grandiose ring at 1% each, waterbolt projectile.
+- Migration 20261203120000_world_reward_grandiose_drops.sql written, NOT applied (apply at publish).
+- Verification: npm test 875/875 pass; npm run build ok; server smoke ok; browser (Playwright, solo): waterfall/river/gorge lake render, gate enters the grotto, Grandiose spawns at lair and damages the hunter, no page errors. Not checked: visual close-up of Grandiose and gear thumbnails.
+- Not merged or published.
