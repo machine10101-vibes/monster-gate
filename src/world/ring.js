@@ -876,8 +876,12 @@ function makeTile(spec, edges) {
 
   // Final road-grade pass runs after features and farm lanes so no later stamp
   // leaves an abrupt raised lip or a one-cell drop in the visible road.
-  gradeRoads(H, kind, mask, edges);
-  sealRoadBorders(H, kind, mask, edges, spec.silverrunMountain ? climb : null);
+  // Greystone's authored climb route is already height-controlled cell by cell;
+  // preserve that special route unchanged while sealing ordinary road mouths.
+  if (!spec.silverrunMountain) {
+    gradeRoads(H, kind, mask, edges);
+    sealRoadBorders(H, kind, mask, edges);
+  }
 
   const zone = new Uint8Array(W * W);
   const top = new Uint8Array(W * W);
