@@ -9,6 +9,7 @@
 import { cleanZone, cleanLook } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
+import { FISHING_CHARTER, CHARTER_FISH_SPOTS, inFishingCharter } from '../src/data/fishingCharter.js';
 import { SPECIAL_ORE_SITES } from '../src/data/specialOres.js';
 import { monsterHp } from '../src/data/combatStats.js';
 import { VOLCANO_DEN, inVolcanoDen } from '../src/data/volcanoDen.js';
@@ -87,6 +88,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 }
 
 export function zoneAt(x, z, realm) {
+  if (inFishingCharter(x, z)) return FISHING_CHARTER.zone;
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
   if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inTideDen(x, z) || inKeep(x, z)) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
@@ -377,7 +379,13 @@ function fishSpots() {
     spot.catches = ['tuna', 'stingray', 'tigershark'];
     return spot;
   });
-  return [...lake, ...river, ...ice, ...sea];
+  const charter = CHARTER_FISH_SPOTS.map((s) => {
+    const spot = node(s.serverId, s.kind, s.catches[0], s.x, s.z, FISHING_CHARTER.waterY, s.zone, 18);
+    spot.catches = [...s.catches];
+    spot.tool = s.tool;
+    return spot;
+  });
+  return [...lake, ...river, ...ice, ...sea, ...charter];
 }
 
 export function createNodes() {
