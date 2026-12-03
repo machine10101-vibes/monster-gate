@@ -35,8 +35,9 @@ export const CHARTER_FISH_SPOTS = [
   { kind: 'net', tool: 'lobster_pot', catches: ['lobster'], x: 2218, z: -1565, standX: 2223, standZ: -1565 },
   { kind: 'net', tool: 'crab_pot', catches: ['king_crab'], x: 2218, z: -1557, standX: 2223, standZ: -1557 },
   { kind: 'rod', tool: 'large_reel', catches: ['grouper', 'sturgeon', 'giant_eel'], x: 2236, z: -1577, standX: 2231, standZ: -1577 },
-  { kind: 'rod', tool: 'ocean_reel', catches: ['sea_turtle', 'giant_squid'], x: 2236, z: -1568, standX: 2231, standZ: -1568 },
-  { kind: 'rod', tool: 'ocean_reel', catches: ['tuna', 'tigershark', 'giant_squid'], x: 2236, z: -1558, standX: 2231, standZ: -1558 },
+  { kind: 'net', tool: 'large_net', catches: ['sea_turtle'], x: 2218, z: -1560, standX: 2223, standZ: -1560 },
+  { kind: 'rod', tool: 'ocean_reel', catches: ['giant_squid'], x: 2236, z: -1568, standX: 2231, standZ: -1568 },
+  { kind: 'rod', tool: 'ocean_reel', catches: ['tuna', 'tigershark'], x: 2236, z: -1558, standX: 2231, standZ: -1558 },
 ].map((spot, i) => ({
   ...spot, site: 'charter', zone: FISHING_CHARTER.zone,
   id: `fish_charter_${i}`, serverId: `fish_charter_${i}`,
