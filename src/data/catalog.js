@@ -513,7 +513,7 @@ GEAR.push(
   weapon('grandwand', 'wand', 'Brine Wand', GRAND, 'A slender coral wand tipped with a droplet of the deep sea that never falls.', { coralclaw: 1, finmembrane: 1, tidescale: 1 }, R('wand', 28, 0.32, 4, 'A wand. Rapid water bolts.', { spell: true, proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 42 }),
   weapon('grandshortbow', 'shortbow', 'Squall Shortbow', GRAND, 'A compact bow of crown spike strung with wet sinew. It throws small darts of water.', { finmembrane: 2, coralclaw: 1, tidescale: 1 }, R('shortbow', 37, 0.36, 5, 'A short bow. Quick water darts.', { proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 42 }),
   weapon('grandbow', 'longbow', 'Finwing Longbow', GRAND, 'A long bow whose limbs are two of Grandiose\'s wing fins over nacre spines. The shot hisses like surf.', { crownspike: 2, finmembrane: 2, abyssalhide: 1, tidescale: 2 }, R('longbow', 50, 0.5, 8, 'A longbow. Heavy water bolts.', { proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 46 }),
-  weapon('grandcrossbow', 'crossbow', 'Tidelock Crossbow', GRAND, 'A tide-scale stock with coral prods. Each bolt is a spear of water that bursts on impact.', { crownspike: 1, tidescale: 4, finmembrane: 2, coralclaw: 1 }, R('crossbow', 58, 0.64, 8, 'A crossbow. Slow, heavy water.'), { reqLevel: 46 }),
+  weapon('grandcrossbow', 'crossbow', 'Tidelock Crossbow', GRAND, 'A tide-scale stock with coral prods. Each bolt is a spear of water that bursts on impact.', { crownspike: 1, tidescale: 4, finmembrane: 2, coralclaw: 1 }, R('crossbow', 58, 0.64, 8, 'A crossbow. Slow, heavy water.', { proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 46 }),
 );
 
 const BUDGE_ARMOR = 'budgedragon';
