@@ -506,11 +506,12 @@ export class HUD {
     this.el.rank.textContent = r;
   }
 
-  toast(msg, ms = 1500) {
+  toast(msg, ms = 1500, { long = false } = {}) {
     this.el.toast.textContent = msg;
     this.el.toast.classList.add('show');
     clearTimeout(this.toastT);
-    const duration = Math.min(1500, Math.max(0, Number(ms) || 1500));
+    // Toasts stay short so they never cover play; help text that must be read can ask to stay longer.
+    const duration = Math.min(long ? 12000 : 1500, Math.max(0, Number(ms) || 1500));
     this.toastT = setTimeout(() => this.el.toast.classList.remove('show'), Math.max(0, duration - 150));
   }
 
