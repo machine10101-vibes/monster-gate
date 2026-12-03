@@ -365,6 +365,40 @@ function gradeRoads(H, kind, mask, edges) {
   }
 }
 
+/** 
+ * Seal road mouths at shared tile borders. The neighboring tile owns the same
+ * border heights, so extending the path inward from that shared edge prevents
+ * visible gaps, lips, and narrow one-cell entrances during travel.
+ */
+function sealRoadBorders(H, kind, mask, edges) {
+  const mouths = [];
+  const add = (x, z, dx, dz) => {
+    const i = z * W + x;
+    if (!(mask[i] > 0 || kind[i] === PATH)) return;
+    mouths.push([x, z, dx, dz]);
+  };
+  for (let x = 0; x < W; x++) {
+    add(x, 0, 0, 1);
+    add(x, W - 1, 0, -1);
+  }
+  for (let z = 0; z < W; z++) {
+    add(0, z, 1, 0);
+    add(W - 1, z, -1, 0);
+  }
+  for (const [x, z, dx, dz] of mouths) {
+    const edgeH = H[z * W + x];
+    for (let depth = 1; depth <= 4; depth++) {
+      const xx = x + dx * depth;
+      const zz = z + dz * depth;
+      if (xx <= 0 || zz <= 0 || xx >= W - 1 || zz >= W - 1) continue;
+      const i = zz * W + xx;
+      H[i] = Math.round(lerp(H[i], edgeH, 0.78) * 2) / 2;
+      kind[i] = PATH;
+      mask[i] = 1;
+    }
+  }
+}
+
 /** Stamp a continuous, terrain-following road through a tile. */
 function stampRoad(H, kind, mask, pts, edges, climb = null) {
   const samples = [];
@@ -842,6 +876,7 @@ function makeTile(spec, edges) {
   // Final road-grade pass runs after features and farm lanes so no later stamp
   // leaves an abrupt raised lip or a one-cell drop in the visible road.
   gradeRoads(H, kind, mask, edges);
+  sealRoadBorders(H, kind, mask, edges);
 
   const zone = new Uint8Array(W * W);
   const top = new Uint8Array(W * W);
