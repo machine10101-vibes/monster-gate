@@ -793,3 +793,8 @@
 - Verification: production build passed; 843 game/server tests and 41 persistence tests passed; two-client local World 1 smoke passed. Local Chromium fixtures verified both portraits render, desktop cursor, actual colors, and map/chat alignment in desktop, phone landscape and phone portrait viewports.
 - Reflection: retain real bounding-box assertions for chat and the minimap on short screens; stylesheet text checks do not catch layout and cascade conflicts.
 - Release: review branch only. No production change made. Human gate applies to the exact tested commit.
+
+## 2026-12-03 Hotbar: pinned goods were blank
+- Cause: hud.buildHotbar drew iconCanvas(it.icon) for pinned goods; there is no pixel icon for goods (cooked_shrimp, ore, bars...) so the slot was the empty icon. Pinned stacks also showed no count, and restoreItemHotbar dropped the pin when the stack was empty or a part.
+- Fix: pinned goods/parts draw their 3D render (renderThumbNow); the slot shows the live count (syncHotbarCounts in itemsChanged and refreshHud); pins persist at zero and parts restore; empty stacks toast "No ... left".
+- Verification: browser - pinned 7 cooked shrimp to slot 4: render and count 7 shown, key 4 ate one (hp 8 to 13, count 6), pin restored after reload; npm test 846 pass; build ok.

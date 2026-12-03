@@ -2293,7 +2293,19 @@ class Game {
   }
 
   itemsChanged() {
+    this.syncHotbarCounts();
     this.hud.updateSlots(this.items, this.sel);
+  }
+
+  /** A hotbar slot pinned to a stack of goods or parts shows how many the bag holds. */
+  syncHotbarCounts() {
+    const pr = this.progress;
+    for (const it of this.items) {
+      const ref = it?.bagRef;
+      if (!ref) continue;
+      if (ref.k === 'good') it.count = pr.good(ref.id);
+      else if (ref.k === 'part') it.count = pr.count(ref.id);
+    }
   }
 
   /** Hotbar taps select gear. Potions and philters are drunk on the tap. */
@@ -2303,8 +2315,13 @@ class Game {
     if (it.bagRef) {
       const ref = it.bagRef;
       if (ref.k === 'gear') { if (!this.progress.worn(ref.id)) this.wearPiece(ref.id); }
-      else if (ref.k === 'good' && this.progress.good(ref.id)) { if (ref.id === 'bones') this.buryBones(1); else this.eatGood(ref.id); }
-      else this.hud.toast(it.name, 900);
+      else if (ref.k === 'good') {
+        if (!this.progress.good(ref.id)) this.hud.toast(`No ${it.name.toLowerCase()} left`, 1200);
+        else if (ref.id === 'bones') this.buryBones(1);
+        else if (!GOODS[ref.id]?.heal) this.hud.toast(it.name, 900);
+        else this.eatGood(ref.id);
+        this.itemsChanged();
+      } else this.hud.toast(it.name, 900);
       return;
     }
     if (it.kind === 'use') {
@@ -2328,8 +2345,11 @@ class Game {
       if (ref.bagRef === 'gear' && gear && this.progress.crafted(ref.id) && !this.progress.storedGear(ref.id)) {
         return { id: ref.id, name: gear.name, icon: ref.id, kind: 'none', bagRef: { k: 'gear', id: ref.id } };
       }
-      if (ref.bagRef === 'good' && this.progress.good(ref.id)) {
-        return { id: ref.id, name: GOODS[ref.id]?.name || ref.id, icon: ref.id, kind: 'none', bagRef: { k: 'good', id: ref.id } };
+      if (ref.bagRef === 'good' && GOODS[ref.id]) {
+        return { id: ref.id, name: GOODS[ref.id].name, icon: ref.id, kind: 'none', bagRef: { k: 'good', id: ref.id } };
+      }
+      if (ref.bagRef === 'part' && MATERIALS[ref.id]) {
+        return { id: ref.id, name: MATERIALS[ref.id].name, icon: ref.id, kind: 'none', bagRef: { k: 'part', id: ref.id } };
       }
       return defaults[i];
     });
@@ -2598,6 +2618,8 @@ class Game {
       this.hud.setRank(RANKS[this.rank]);
     }
     this.hud.updateSkillbar(this);
+    this.syncHotbarCounts();
+    this.hud.updateSlots(this.items, this.sel);
   }
 
   syncTracker() {
