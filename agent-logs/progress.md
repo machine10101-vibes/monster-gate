@@ -882,3 +882,13 @@
 - Verification: npm run build ok; npm test 900/900 (new tests/woodcutting-trees.test.js, server/tests/world-trees.test.js); node server/scripts/smoke.mjs ok; browser (headless, solo): 23,574 choppable trees, all 20 types present in their biomes, model gallery screenshot, emberwood felled (log added, stump shown, regrow timer), Worldheart placed, no page errors.
 - Not covered: hands-on online (World 1) chop against the live server; tested with the local server test only.
 - Status: committed and pushed to ccr-81a4e261-p4hmfr; not published.
+
+## 2026-12-03 — iPad browser (Brave) fixes
+- Brave on iPad (desktop-site Mac UA, Shields hiding touch points) is now detected as a tablet: no portrait "rotate" overlay; large portrait touch screens never get it.
+- Fullscreen is asked for once from a tap; if it fails or the player leaves fullscreen it is not asked again (the fullscreen button still works).
+- Tablets size the game to the layout viewport, so the on-screen keyboard or a zoom no longer squashes it; unchanged sizes skip the canvas reallocation; viewport bursts get a settle pass.
+- Pinch, double-tap and ctrl-wheel zoom blocked (gesture events, touch-action pan-x pan-y instead of auto); iOS text fields at 16px so focusing chat or login does not zoom the page.
+- Menu column measured against the real hotbar and lifted clear of it in portrait.
+- Verification: npm run build ok; npm test 905/905 (new tests/ipad-browser.test.js); smoke ok; Chromium emulation of Brave iPad 820x1180 portrait and 1180x820 landscape: tablet detected, no overlay, canvas fills screen, one fullscreen attempt across 12 taps, menu clear of hotbar, no page errors.
+- Not covered: a real iPad with Brave (not available in this environment).
+- Status: committed and pushed to ccr-81a4e261-p4hmfr; not published.

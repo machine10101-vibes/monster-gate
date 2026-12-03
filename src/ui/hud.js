@@ -267,6 +267,31 @@ export class HUD {
       h: window.innerHeight || 800,
       touch,
     });
+    // The layout model sizes the hotbar at --ui 1; on a tall portrait iPad it is scaled up and runs
+    // under the menu column. Measure the real boxes and lift the column clear of the hotbar.
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this.clearMenuOfHotbar());
+    // The hotbar grows when its slots fill in after the hunt starts: check again whenever it changes size.
+    const bar = typeof document !== 'undefined' && document.getElementById('center-bottom');
+    if (bar && !this.hotbarWatch && typeof ResizeObserver === 'function') {
+      this.hotbarWatch = new ResizeObserver(() => this.layoutHud());
+      this.hotbarWatch.observe(bar);
+    }
+  }
+
+  clearMenuOfHotbar() {
+    const menu = document.getElementById('menu-col');
+    const bar = document.getElementById('center-bottom');
+    if (!menu || !bar || menu.offsetParent === null || bar.offsetParent === null) return;
+    const m = menu.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    if (!m.height || !b.height) return;
+    const sideBySide = m.left >= b.right - 1 || m.right <= b.left + 1;
+    if (sideBySide || m.bottom <= b.top + 1) return;
+    const root = document.documentElement;
+    const now = parseFloat(getComputedStyle(root).getPropertyValue('--hud-menu-bottom')) || 6;
+    const lift = Math.ceil(m.bottom - b.top + 6);
+    if (m.top - lift < 4) return; // no room above: leave the column where it is
+    root.style.setProperty('--hud-menu-bottom', `${now + lift}px`);
   }
 
   bindQuestToggle() {
