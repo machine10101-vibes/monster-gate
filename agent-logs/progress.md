@@ -981,3 +981,11 @@
 - Cost: 59k -> 194k triangles; first spawn builds in ~0.5 s (headless software GL). One instance in the world.
 - Verification: `npx vite build` ok; `npm test` 930 pass / 4 fail (same 4 pre-existing main failures: 141, 254, 497, 680), incl. mg-volcanum-rig and mg-volcanum; standalone renders from 5 angles compared with the reference; in-game spawn: idle -> chase, no page errors. Persistence and server untouched, so those suites were not re-run for this change.
 - Not published (awaiting "publish").
+
+## 2026-12-03 — Yeti King model rebuilt to the frost-giant reference
+- Task: "do the same thing for the king snow yeti. Add an ice crown and you should have his battle axe".
+- Change: new `src/entities/yetiKing.js` (own sculpt on the Snow Yeti skeleton and `parts`, 1.35 voxels per rig unit) and `src/entities/sculptKit.js` (blob/tube/curve/spike/splitLimb helpers at K voxels per unit). Layered fur tufts with icicle tips, readable face (brow, burning eyes, flat nose, tusks, hinged jaw with beard), crossed studded straps with a frost buckle, fur belt and chevron-stitched hide loincloth, ice claws, shoulder/spine/elbow shards, new nine-shard ice crown with gems, and the existing `yetikingaxe` model in his right fist. `buildYetiKing()` in yeti.js now returns it; the plain Snow Yeti is unchanged. Limbs are now meshed at the body's scale (the old King's forearms/shins were meshed at 0.03 against a 0.04 rig).
+- Cost: 213k -> 231k triangles; first spawn ~0.35 s (headless software GL).
+- Verification: `npx vite build` ok; `npm test` 930 pass / 4 fail (same 4 pre-existing main failures: 141, 254, 497, 680); ice-den test updated (see failures.md); standalone renders from 5 angles compared with the reference; in-game spawn: idle -> roar, no page errors. Persistence and server untouched, so those suites were not re-run.
+- Not done: Volcanum still carries its own copy of the sculpt helpers (not yet moved onto sculptKit.js).
+- Not published (awaiting "publish").

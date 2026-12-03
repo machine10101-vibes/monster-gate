@@ -492,3 +492,10 @@
 - Root cause: the town is dense with small props, and world.free ignores water.
 - Retry reason: try a smaller footprint (the stable's real 14×8), with a water/canStep check.
 - Outcome: placed at (426, 158.5) facing the plaza, between the forge hut and the smithy. It is built before the town's props, so they keep clear. Verified with top-down and front screenshots.
+
+## 2026-12-03 — Yeti King model rebuild: ice-den source-text test failed
+- Task: rebuild the Yeti King model to the reference image. Iteration: 1 (verification).
+- Attempted approach: moved the King's crown and axe code from `src/entities/yeti.js` into the new `src/entities/yetiKing.js`.
+- Exact error: `not ok 288 - the King wears a frozen crown and carries a giant frozen axe, and drops it one kill in a hundred` (test regex-matches `parts.head.add(crown)` etc. in yeti.js source).
+- Root cause: the test asserts on source text of a specific file rather than on the built model.
+- Retry reason / outcome: pointed the assertions at yetiKing.js and added a behavioural check (built model has crown, axe and every Snow Yeti part). Passes.
