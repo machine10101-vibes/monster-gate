@@ -863,6 +863,121 @@ export const QUESTS = [
   },
 ];
 
+
+/** The tide ledger is a separate progression from the guild's combat board. */
+QUESTS.push(
+  {
+    id: 'fish-first-net', name: 'A Net from Oak Hallow', series: 'The Tide Ledger', kind: 'quest',
+    points: 2, giver: 'Mira', requires: [], reward: { gold: 15 },
+    blurb: 'Mira lends a first net and asks for a real catch from Mirrormere.',
+    opening: 'Mira has a salt-stiff net folded under the guild board. It belonged to a hunter who learned the lake before the road.',
+    steps: [
+      { id: 'net-gift', kind: 'talk', npc: 'guild', objective: 'Ask Mira for your first small net',
+        toolReward: 'fishnet', lines: [
+          'The hunter who left this net knew every inlet of Mirrormere. I promised it would find another pair of hands.',
+          'Take it. Set the mesh in the shallows by the dock, wait for the water to pull, and bring me two shrimp. They must be your own catches.',
+        ], journal: 'Mira put the small net in my hands. Its knots still smell of lake reeds. She wants two shrimp caught at Mirrormere, not bought at a stall.' },
+      { id: 'first-shrimp', kind: 'gather', fish: 'shrimp', count: 2, objective: 'Catch 2 shrimp with the small net at Mirrormere',
+        journal: 'Two shrimp from the water, each one caught with the net Mira entrusted to me. I know now why a patient fisher watches the current.' },
+      { id: 'net-report', kind: 'talk', npc: 'guild', objective: 'Tell Mira about the shrimp',
+        lines: ['Keep the net. It is yours now.', 'Lira wants to show you why a catch matters after it leaves the water. Speak to her before you follow the river.'],
+        journal: 'Mira signed my name in the tide ledger. The net is mine to keep. She pointed me toward Lira and the fires beside Oak Hallow.' },
+    ],
+  },
+  {
+    id: 'fish-fire', name: 'The Fire and the Lake', series: 'The Tide Ledger', kind: 'quest',
+    points: 2, giver: 'Lira', requires: ['fish-first-net'], reward: { gold: 30 },
+    blurb: 'Learn the pole and the campfire before following the current downstream.',
+    opening: 'Lira has a pan blackened by many expeditions and a reason to care about what the lake feeds.',
+    steps: [
+      { id: 'lira-pole', kind: 'talk', npc: 'alchemist', objective: 'Ask Lira about Mirrormere trout',
+        lines: ['The net taught you what lives close to shore. A trout waits farther out. Take a fishing pole to the lake dock when your Fishing reaches level 3.',
+          'Bring me one you catch yourself. Then cook it over a campfire; even a burnt attempt teaches you where the heat goes.'],
+        journal: 'Lira says trout keep clear of the net. I need Fishing level 3 and a pole at Mirrormere. She wants to hear of a catch, then see it cooked.' },
+      { id: 'lake-trout', kind: 'gather', fish: 'trout', count: 1, objective: 'Catch a trout at Mirrormere (Fishing 3)',
+        journal: 'The line bent and the trout broke the lake surface. It was alive in my hands for a moment before I stowed it.' },
+      { id: 'trout-fire', kind: 'hold', goods: [{ id: 'cooked_trout', n: 1 }], also: [{ id: 'burnt_trout', n: 1 }],
+        objective: 'Cook or attempt to cook a trout over a campfire',
+        journal: 'The pan hissed when the trout touched it. A meal or a mistake, the fire taught me something useful.' },
+      { id: 'lira-report', kind: 'talk', npc: 'alchemist', objective: 'Report the trout and the fire to Lira',
+        lines: ['A fisher brings home more than a tale if they know the fire.', 'Follow the Silverrun. Lyra in Gilantre knows where the current turns from minnows to salmon.'],
+        journal: 'Lira sent me east toward Gilantre and the Silverrun. The river holds fish the lake cannot keep.' },
+    ],
+  },
+  {
+    id: 'fish-silverrun', name: 'The River Remembers', series: 'The Tide Ledger', kind: 'quest',
+    points: 3, giver: 'Lyra Swiftfoot', giverNpc: 'lyra', requires: ['fish-fire'], reward: { gold: 55 },
+    blurb: 'Lyra reads the Silverrun in two directions: small fish in the reeds, salmon against the current.',
+    opening: 'At her Gilantre stall, Lyra keeps a map of the Silverrun scratched on a strip of dried reed.',
+    steps: [
+      { id: 'lyra-current', kind: 'talk', npc: 'lyra', objective: 'Ask Lyra where the Silverrun feeds',
+        lines: ['Pike minnows hide in the reeds. Use the small net once your Fishing reaches level 8.',
+          'Salmon push against the current. At level 12, take your pole to a riverbank. Catch both yourself, then come back with the story of which fought harder.'],
+        journal: 'Lyra marked two river reaches: net the pike minnow at Fishing 8, then pole a salmon at Fishing 12.' },
+      { id: 'river-minnow', kind: 'gather', fish: 'pikeminnow', count: 2, objective: 'Net 2 pike minnows in the Silverrun (Fishing 8)',
+        journal: 'The small fish flashed silver between the reeds. Twice I drew the net without tearing the bank.' },
+      { id: 'river-salmon', kind: 'gather', fish: 'salmon', count: 1, objective: 'Catch a salmon in the Silverrun (Fishing 12)',
+        journal: 'The salmon ran upstream while the line pulled downstream. The river decided which of us would tire first.' },
+      { id: 'lyra-report', kind: 'talk', npc: 'lyra', objective: 'Return to Lyra with the river report',
+        lines: ['The minnow knows the bank; the salmon knows the whole river.', 'For sea fish find Captain Merrow on the Pirate Shore pier. His ship watches the jungle coast.'],
+        journal: 'Lyra sent me to Captain Merrow where the jungle meets the sea. The next water has tides instead of banks.' },
+    ],
+  },
+  {
+    id: 'fish-pirate-shore', name: 'Salt on the Line', series: 'The Tide Ledger', kind: 'quest',
+    points: 3, giver: 'Captain Merrow', giverNpc: 'merrow-shore', requires: ['fish-silverrun'], reward: { gold: 85 },
+    blurb: 'Captain Merrow watches the jungle coast, where tuna and stingrays follow the tide.',
+    opening: 'The Pirate Shore has a long dock, a deep channel and a captain who measures the weather by the gulls.',
+    steps: [
+      { id: 'merrow-tide', kind: 'talk', npc: 'merrow-shore', objective: 'Ask Captain Merrow about coastal fishing',
+        lines: ['The tide draws tuna past the pier at Fishing 18. They fight in a straight line until the last pull.',
+          'Stingrays lie flat beneath the chop at Fishing 26. Bring a steady pole and keep clear of the barb. Catch one of each.'],
+        journal: 'Merrow warned me where the tide runs beside the Pirate Shore dock. Tuna at Fishing 18, stingrays at 26, both by pole.' },
+      { id: 'shore-tuna', kind: 'gather', fish: 'tuna', count: 1, objective: 'Catch a tuna from the Pirate Shore dock (Fishing 18)',
+        journal: 'The tuna pulled like a rope tied to a running horse. The pier shook when it landed.' },
+      { id: 'shore-ray', kind: 'gather', fish: 'stingray', count: 1, objective: 'Catch a stingray from the Pirate Shore dock (Fishing 26)',
+        journal: 'The ray rose from the sand like a shadow. I kept my hands clear of its tail.' },
+      { id: 'merrow-report', kind: 'talk', npc: 'merrow-shore', objective: 'Report the coastal catches to Merrow',
+        lines: ['Good. You now know the difference between strength and a hidden barb.', 'A tiger shark may take that same line at Fishing 34. North on Glimmerfrost, a different kind of giant waits beneath the ice.'],
+        journal: 'Merrow marked my coastal catches. He warned me of tiger sharks and the ice water on Glimmerfrost.' },
+    ],
+  },
+  {
+    id: 'fish-frozen-water', name: 'Beneath the Ice', series: 'The Tide Ledger', kind: 'quest',
+    points: 4, giver: 'Lyra Swiftfoot', giverNpc: 'lyra', requires: ['fish-pirate-shore'], reward: { gold: 110 },
+    blurb: 'The Glimmerfrost holes hide pike and ancient sturgeon beneath a roof of ice.',
+    opening: 'Lyra heard of a lake on Glimmerfrost where the surface does not move, but the water beneath it never rests.',
+    steps: [
+      { id: 'lyra-ice', kind: 'talk', npc: 'lyra', objective: 'Ask Lyra about the Glimmerfrost lake',
+        lines: ['Pike strike below the ice holes at Fishing 20. Sturgeon wait deeper at Fishing 30.', 'Take a pole, watch the edge of the ice, and bring me word of both. A falling hunter catches nothing.'],
+        journal: 'Lyra sent me to the Glimmerfrost ice holes. Pike need Fishing 20; the great sturgeon waits until Fishing 30.' },
+      { id: 'ice-pike', kind: 'gather', fish: 'pike', count: 1, objective: 'Catch a pike through Glimmerfrost ice (Fishing 20)',
+        journal: 'The pike broke the dark circle in the ice and threw water across the snow.' },
+      { id: 'ice-sturgeon', kind: 'gather', fish: 'sturgeon', count: 1, objective: 'Catch a sturgeon through Glimmerfrost ice (Fishing 30)',
+        journal: 'The old sturgeon took all the line before it rose. Its plated back held the pale light from under the ice.' },
+      { id: 'lyra-ice-back', kind: 'talk', npc: 'lyra', objective: 'Tell Lyra what waits beneath the ice',
+        lines: ['The river and the sea taught you to pull. The ice taught you to wait.', 'Take that patience back to Merrow. The shark on his coast has not learned it.'],
+        journal: 'Lyra closed the ice page in the ledger. Merrow still has one dangerous mark waiting on the coast.' },
+    ],
+  },
+  {
+    id: 'fish-shark', name: 'The Striped Tide', series: 'The Tide Ledger', kind: 'quest',
+    points: 4, giver: 'Captain Merrow', giverNpc: 'merrow-shore', requires: ['fish-frozen-water'], reward: { gold: 160 },
+    blurb: 'The captain asks for a true tiger shark catch from the Pirate Shore.',
+    opening: 'Merrow ties a second line to the dock cleat. This one is for what hunts beyond the tuna.',
+    steps: [
+      { id: 'merrow-shark', kind: 'talk', npc: 'merrow-shore', objective: 'Ask Merrow about the striped tide',
+        lines: ['At Fishing 34 a tiger shark may take the line from this dock. Keep the pole low and the crew back.', 'I want the report from the hunter who hooked it, not a trophy bought in Gilantre.'],
+        journal: 'Merrow challenged me to catch a tiger shark myself at Fishing 34 on the Pirate Shore.' },
+      { id: 'shark-catch', kind: 'gather', fish: 'tigershark', count: 1, objective: 'Catch a tiger shark from the Pirate Shore dock (Fishing 34)',
+        journal: 'The striped shark struck hard enough to bow the pole. When it came alongside, the whole pier went silent.' },
+      { id: 'merrow-shark-back', kind: 'talk', npc: 'merrow-shore', objective: 'Tell Merrow about the tiger shark',
+        lines: ['That was no market tale. Your hands still shake.', 'There are bigger waters past this shore. Keep the ledger. Someday a charter captain may ask for it.'],
+        journal: 'Merrow signed the salt-stained page. The tide ledger now carries a shark, but leaves room for the open ocean.' },
+    ],
+  },
+);
+
 export const QUEST_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 
 export const QUEST_POINTS_TOTAL = QUESTS.reduce((n, q) => n + q.points, 0);
