@@ -986,6 +986,21 @@ export const corePieces = (setId) => armorPieces(setId).filter((g) => CORE_SLOTS
 export const weapons = (monster) =>
   GEAR.filter((g) => g.type === 'weapon' && (!monster || g.monster === monster)).sort((a, b) => WEAPON_ORDER.indexOf(a.wtype) - WEAPON_ORDER.indexOf(b.wtype));
 
+/**
+ * Gear forged from monster parts, grouped by monster in catalog order: weapons first (by kind), then armor (by
+ * slot). Rare drops, starter kit and anything without a recipe are left out; they are not forged.
+ */
+export function monsterForgeGroups() {
+  const forgeable = (g) => g.monster !== 'smith' && !g.found && !g.starter && Object.keys(g.recipe || {}).length > 0;
+  const out = [];
+  for (const m of MONSTERS) {
+    const ws = weapons(m.id).filter(forgeable);
+    const as = armorPieces().filter((g) => g.monster === m.id && forgeable(g)).sort((a, b) => ARMOR_SLOTS.indexOf(a.slot) - ARMOR_SLOTS.indexOf(b.slot));
+    if (ws.length + as.length) out.push({ monster: m, pieces: [...ws, ...as] });
+  }
+  return out;
+}
+
 /** Provisional resale value, scaled by recipe size and strength requirement. */
 export function gearSalePrice(g) {
   return Math.max(10, 10 + 3 * Object.values(g.recipe || {}).reduce((a,n)=>a+(Number(n)||0),0) + 2 * (g.reqLevel || 0));

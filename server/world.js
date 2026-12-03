@@ -19,7 +19,7 @@ import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
 import { createPvpRuntime } from './pvp.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
-import { FISH, GOODS, ROCKS, TREES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
+import { FISH, GOODS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { defendedDamage, normalizeFocus } from '../src/data/combatStats.js';
@@ -32,6 +32,11 @@ import { WorldMarket } from './market.js';
 import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE_STATES, giantSkillHits, pickGiantSkill } from '../src/data/giantBudge.js';
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
 import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
+
+/** World trees: `wt:<type>:<x>:<z>` (positions on the half unit), as src/world/woodland.js names them. */
+const WORLD_TREE_ID = /^wt:([a-z]+):(-?\d+(?:\.5)?):(-?\d+(?:\.5)?)$/;
+const WORLD_CHOP_GAP_MS = 1200;
+const MAX_WORLD_TREE_NODES = 3000;
 
 /** How often the server looks for new balance overrides. */
 const STAT_SYNC_MS = 60_000;
@@ -1021,7 +1026,7 @@ export class World {
    */
   async gather(session, msg) {
     const { id } = readGather(msg);
-    const node = this.byNode.get(id);
+    const node = this.byNode.get(id) || this.worldTreeNode(session, id);
     if (!node) throw new ProtocolError('gather', 'No such node.');
     if (!node.ready || node.busy) throw new ProtocolError('gather', 'That node is not ready.');
     // Grove trees are placed after terrain and path rejection on the client;
@@ -1055,11 +1060,20 @@ export class World {
         });
         return;
       }
+      if (node.dynamic) {
+        // World trees are named by the client, so one hunter may fell one every so often, no faster.
+        const now = this.now();
+        if (now - (session.lastWorldChop || 0) < WORLD_CHOP_GAP_MS) throw new ProtocolError('gather', 'You are still catching your breath.');
+        session.lastWorldChop = now;
+      }
+      const rare = node.kind === 'chop' ? TREE_RARES[node.type] : null;
+      const bonus = rare && Math.random() < rare.chance ? rare.id : null;
       // Add to what the character has: gather saves used to write over it, so the saved XP never grew.
       await this.persist.addProgress(session.charId || session.userId, {
-        goods: { [reward.id]: reward.amount },
+        goods: bonus ? { [reward.id]: reward.amount, [bonus]: 1 } : { [reward.id]: reward.amount },
         xp: { [reward.skill]: reward.xp },
       });
+      if (bonus) send(session.ws, 'reward_update', { kind: 'good', id: bonus, amount: 1, source: 'gather', node_id: node.id });
       node.ready = false;
       node.respawnAt = this.now() + (node.respawn || 12) * 1000;
       this.dirtyNodes.add(node.id);
@@ -1073,6 +1087,41 @@ export class World {
       kind: 'xp', id: reward.skill, amount: reward.xp, source: 'gather', node_id: node.id,
     });
     send(session.ws, 'gather_result', { request_id: String(msg.request_id || ''), ok: true, node_id: node.id, reward_id: reward.id });
+  }
+
+  /**
+   * A tree of the client's world (every tree can be chopped). The server does not build the
+   * landscape, so the node is made on first use from its id (type and position) and must be near
+   * the hunter. It lives only while felled, so the node list stays small.
+   */
+  worldTreeNode(session, id) {
+    const m = WORLD_TREE_ID.exec(id);
+    if (!m || !TREES[m[1]]) return null;
+    if (this.dynamicNodes >= MAX_WORLD_TREE_NODES) throw new ProtocolError('gather', 'The woods are busy. Try again shortly.');
+    const n = {
+      id, kind: 'chop', type: m[1], x: Number(m[2]), z: Number(m[3]), y: 2, zone: session.zone,
+      ready: true, respawn: TREES[m[1]].respawn || 30, respawnAt: 0, dynamic: true,
+    };
+    if (!inAoi(session, n, 15)) throw new ProtocolError('gather', 'Too far from that node.');
+    this.nodes.push(n);
+    this.byNode.set(id, n);
+    this.dynamicNodes = (this.dynamicNodes || 0) + 1;
+    return n;
+  }
+
+  /** Drop world-tree nodes that have regrown (and were sent as ready), or were never felled. */
+  pruneWorldTrees(t) {
+    if (!this.dynamicNodes) return;
+    const keep = [];
+    for (const n of this.nodes) {
+      if (n.dynamic && n.ready && !n.busy && !this.dirtyNodes.has(n.id) && t - (n.readyAt || 0) > 4000) {
+        this.byNode.delete(n.id);
+        this.dynamicNodes--;
+        continue;
+      }
+      keep.push(n);
+    }
+    if (keep.length !== this.nodes.length) this.nodes = keep;
   }
 
   /** The selected character's XP in a skill, from the account save (the roster); 0 when it cannot be read. */
@@ -1205,9 +1254,9 @@ export class World {
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
-      // Grandiose bites from the water: a longer reach, and he never leaves his pool.
+      // Grandiose bites from the water: his jaws reach far past his body's centre, and he never leaves his pool.
       const swimmer = monster.type === 'grandiose';
-      const reach = swimmer ? TIDE_DEN.biteReach : 2.5;
+      const reach = swimmer ? TIDE_DEN.biteReach + 2.6 * TIDE_DEN.scale : 2.5;
       if (monster.state === 'windup' && t >= (monster.attackAt || 0)) {
         monster.state = 'attack';
         monster.recoverAt = t + 350;
@@ -1332,9 +1381,11 @@ export class World {
       if (!n.ready && n.respawnAt && t >= n.respawnAt) {
         n.ready = true;
         n.respawnAt = 0;
+        n.readyAt = t;
         this.dirtyNodes.add(n.id);
       }
     }
+    this.pruneWorldTrees(t);
     for (const expired of [...this.resume.values()]) {
       if (t - expired.at > RESUME_MS) this.resume.delete(expired.token);
     }

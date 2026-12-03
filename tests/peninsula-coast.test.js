@@ -5,7 +5,7 @@ import { TILE } from '../src/engine/materials.js';
 import { W, ZONE, WATER_Y, generateTile } from '../src/world/terrain.js';
 import { generateSouthford, openSouthPass } from '../src/world/southford.js';
 import { openSouthfordDesert } from '../src/world/desert.js';
-import { generateRing, openRingPasses, openValeSides } from '../src/world/ring.js';
+import { generateRing, openRingPasses, openValeSides, silverrunRiverCenterX } from '../src/world/ring.js';
 import { TILES, tileAt } from '../src/world/tiles.js';
 import { TILE_NAMES } from '../server/content.js';
 import { coastOffset, oceanDistance, oceanRectsFor, coastProfile, COAST_MIN, COAST_MAX } from '../src/world/coast.js';
@@ -138,13 +138,8 @@ test('every road a hunter needs is still reachable on foot from Oakhollow', () =
   const by = new Map(all.map((l) => [`${Math.floor(l.x0 / W)},${Math.floor(l.z0 / W)}`, l]));
   // The timber bridge over the Silverrun is walkable deck at height 2.5 (ring.js dressSilverrun), not terrain.
   const river = all.find((l) => l.kind === 'silverrunRiver');
-  let rx = 0;
-  let rn = 0;
-  for (let x = 0; x < W; x++) if (river.data.H[72 * W + x] < 0 && x > 20 && x < 80) {
-    rx += x;
-    rn++;
-  }
-  const bridge = { x: river.x0 + rx / rn + 0.5, z: river.z0 + 72.5 };
+  // Where the game puts the bridge (the river's own centre line; the shore may add sea cells to that row).
+  const bridge = { x: silverrunRiverCenterX(river.z0 + 72) + 0.5, z: river.z0 + 72.5 };
   const cell = (gx, gz) => {
     const l = by.get(`${Math.floor(gx / W)},${Math.floor(gz / W)}`);
     if (!l) return null;

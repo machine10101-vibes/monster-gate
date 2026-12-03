@@ -267,6 +267,31 @@ export class HUD {
       h: window.innerHeight || 800,
       touch,
     });
+    // The layout model sizes the hotbar at --ui 1; on a tall portrait iPad it is scaled up and runs
+    // under the menu column. Measure the real boxes and lift the column clear of the hotbar.
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this.clearMenuOfHotbar());
+    // The hotbar grows when its slots fill in after the hunt starts: check again whenever it changes size.
+    const bar = typeof document !== 'undefined' && document.getElementById('center-bottom');
+    if (bar && !this.hotbarWatch && typeof ResizeObserver === 'function') {
+      this.hotbarWatch = new ResizeObserver(() => this.layoutHud());
+      this.hotbarWatch.observe(bar);
+    }
+  }
+
+  clearMenuOfHotbar() {
+    const menu = document.getElementById('menu-col');
+    const bar = document.getElementById('center-bottom');
+    if (!menu || !bar || menu.offsetParent === null || bar.offsetParent === null) return;
+    const m = menu.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    if (!m.height || !b.height) return;
+    const sideBySide = m.left >= b.right - 1 || m.right <= b.left + 1;
+    if (sideBySide || m.bottom <= b.top + 1) return;
+    const root = document.documentElement;
+    const now = parseFloat(getComputedStyle(root).getPropertyValue('--hud-menu-bottom')) || 6;
+    const lift = Math.ceil(m.bottom - b.top + 6);
+    if (m.top - lift < 4) return; // no room above: leave the column where it is
+    root.style.setProperty('--hud-menu-bottom', `${now + lift}px`);
   }
 
   bindQuestToggle() {
@@ -416,6 +441,43 @@ export class HUD {
       meter.querySelector('b').textContent = label;
       meter.setAttribute('aria-valuenow', String(current));
       meter.setAttribute('aria-valuemax', String(max));
+    }
+  }
+
+  /**
+   * The companion command bar above the stamina line: shown while a pet is out. `pet` is petStatus() (null hides
+   * the bar); `game` wires the buttons once.
+   */
+  updatePet(pet, game) {
+    let bar = this.petBar;
+    if (!bar) {
+      bar = this.petBar = document.getElementById('pet-bar');
+      if (!bar) return;
+      bar.addEventListener('pointerdown', (e) => e.stopPropagation());
+      bar.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const btn = e.target.closest('[data-pet]');
+        if (!btn) return;
+        const what = btn.dataset.pet;
+        if (what === 'skill') game.petCommand?.('skill');
+        else game.petCommand?.(what);
+        game.audio?.select?.();
+      });
+      this.petBtns = [...bar.querySelectorAll('[data-pet]')];
+    }
+    const show = !!pet;
+    if (bar.hidden === show) bar.hidden = !show;
+    if (!show) return;
+    for (const b of this.petBtns) {
+      const what = b.dataset.pet;
+      if (what === 'skill') {
+        const cd = pet.skillCd;
+        b.classList.toggle('cooling', cd > 0);
+        const label = cd > 0 ? String(Math.ceil(cd)) : '';
+        const em = b.querySelector('em');
+        if (em.textContent !== label) em.textContent = label;
+      } else b.classList.toggle('on', pet.mode === what);
+      b.setAttribute('aria-pressed', what !== 'skill' && pet.mode === what ? 'true' : 'false');
     }
   }
 

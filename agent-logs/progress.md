@@ -838,3 +838,57 @@
 - Every metal now has a forgeable Pickaxe (wtype pickaxe, new Pickaxes tab in the forge, metalPick voxel model with tier detail). The best owned pickaxe is held when mining and speeds swings and strike chance (bestPickaxe in src/systems/gather.js).
 - Verification: npm test 879/879; build ok; browser: forge Pickaxes tab, Rune Pickaxe and Dragonite Platebody renders, no page errors. Not merged/published.
 - Published 2026-12-03: PR #409 merged. Two commits from another source landed on main right after (dc770d3a, cc5e8f2e: a bought-pickaxe system in gathering.js that changed mineSwingTime to take a pickaxe). Reconciled in gather.js: swing time is the faster of the bought pickaxe and the best forged metal pickaxe. Tests 879/879, build ok. Render server redeployed.
+
+## 2026-12-03 — Grandiose: much larger, new movement and attacks
+- Size: drawn at TIDE_DEN.scale = 2.4 (about 26 cells nose to tail); hit radius 5.4, nameplate raised, swims with his back and spines above the water.
+- Stats (client DEFS and server STATS match): hp 2800 > 4200, dmg 14 > 17, speed 4.2 > 5.6, aggro 34 > 40. World 1 fallback bite reach now counts his jaws (biteReach + 2.6 x scale).
+- Movement: heading-led swimming (wide arcs, body bends into turns, rolling undulation), surges round the platform at 2.3x speed with a foam wake, dives out of sight and swims under, keeps 3.5 cells off the platform rim.
+- Attacks: bite (double snap when enraged, short lunge), new body slam (telegraphed circle on the rim), new sweeping hydro beam, new dive ambush (erupts at the rim), bigger jet volleys (fan of three enraged), more and larger geysers (echo ring enraged), wider tidal wave (second angled wave enraged), up to two whirlpools. Enrage at 50%: roar ringing the platform with geysers, then passive maelstrom geysers; desperate below 25%: much shorter rests.
+- Pre-existing bug fixed: Monster.groundOk refused every water cell, so Grandiose never moved in the browser. He now treats his pool as ground.
+- Verification: npm test 886/886 (new tests/grandiose-ai.test.js: size/stat parity, ring points in pool, 120 s simulation uses every attack and stays in the water, enrage roar); npm run build ok; server smoke ok; browser (Playwright, solo, grotto): he swims, surges, dives, breaches, slams, beams and bites; no page errors.
+- Not merged or published.
+
+## 2026-12-03 — Forge: monster-part weapons and armor were missing
+- Cause: the Forge redesign (412de622) replaced the catalog-based forge with Armor/Weapons tabs built only from METALS and weapons('smith'), so the 234 monster-part pieces had no place to be forged.
+- Fix: a third tab, Monster Gear (src/ui/forge.js), one icon per monster (silhouette and ??? until discovered), cards for that monster's weapons then armor, same 3D viewer, recipe chips and forge queue. Undiscovered pieces show only their kind. Status reads "Need parts" for monster gear. Data helper monsterForgeGroups() in src/data/catalog.js excludes rare drops, starter kit and recipe-less pieces.
+- Verification: npm test 887/887 (new test: every forgeable monster piece is listed; Budge Dragon, Volcanum and Grandiose have weapons and armor; no drops listed); build ok; smoke ok; browser: Monster Gear tab with 16 monsters, undiscovered silhouettes, Grandiose's 29 pieces after discovery, no page errors.
+- Not merged or published.
+
+## 2026-12-03 — Skill tree expansion + pet command bar
+- Skill trees: 36 new skills (each of the 12 paths now has 8): a tier-6 skill per path plus two rival capstones (learn one; the other locks until respec). Effects, passives, cooldown cuts, icons (borrowed art + emblem badge), poses and cast flourishes wired.
+- Pet command bar pops up just above the stamina line while the wolf is out: Aggressive (attacks hostile monsters within 9 of the hunter), Defensive (attacks only what struck the hunter), Pounce (leap + stun, 12s cooldown; Pack Leader shortens it). Mode kept in localStorage (no persistence/DB change).
+- Skill tree UI: 8-node layout, connectors drawn from each skill's requirement, barred state and "Choose one" text.
+- Verification: npm test 894/894 pass (new tests/skill-trees-pet.test.js; paladin test updated for 8 skills per path); npm run build ok; node server/scripts/smoke.mjs ok; browser check (headless Chromium): pet bar shown above stamina, Defensive toggles, rival capstone refused and shown locked, no page errors.
+- Not covered: manual hands-on play of every new skill in combat; MMO server does not enforce the capstone choice (client-side rule only).
+- Status: committed and pushed to ccr-81a4e261-p4hmfr; not published.
+
+## 2026-12-03 — World map shows Casindora's outline
+- Cause: the player map only spanned Noreldin's tile grid plus the four built Falenstine tiles (with a square sea patch around them), so the rest of Casindora and the sea between were never drawn.
+- Fix (src/world/world.js buildMinimap + paintContinentOutline): map extent covers all of Casindora's 20x10 grid; everything east of Noreldin is open sea; Casindora's land tiles are painted in their biome colours with a smoothed, noise-roughened coastline and wandering biome borders; built Falenstine tiles are laid over it from real terrain.
+- Verification: npm test 894/894; npm run build ok; smoke ok; headless browser screenshot of the Map panel shows both continents with ocean between, no page errors.
+- Status: committed and pushed to ccr-81a4e261-p4hmfr; not published.
+
+## 2026-12-03 — Natural Noreldin coastline
+- src/world/coast.js + ring.js shapeCoasts: every shore of Noreldin (designed shores too) is reshaped with a wandering, noise-driven offset from the ocean tiles; terrain is only lowered; roads fade into the shore; neighbouring tiles share one ocean rect set so seams match.
+- Tests updated for the new shoreline (peninsula, east coast, north forest, Silverrun ecotone).
+- Verification: npm test pass; build ok; map render and in-world shore screenshots checked.
+
+## 2026-12-03 — Every tree choppable; 20 woodcutting tree types placed by biome
+- Data (src/data/gathering.js): 20 types (oak, pine, maple, birch, willow, palm, redwood, baobab, acacia, mangrove, bloodthorn, crystalheart, emberwood, frostwillow, soulroot, ironbark, sporecap, stormcrown, voidshade, worldheart) with logs, levels 1-90, XP, respawn, firemaking; ironbark is hard to harvest; bloodthorn has an 8% rare sap.
+- Models (src/world/treeModels.js): 12 new voxel trees + the colossal Worldheart. Existing models tagged with their type (pines, oaks, birch, maple, willow, redwood giants, frost pines, frostwillow dead trees, emberwood ash trees, palms/bananas, jungle broadleaf, jungle giants, mangroves).
+- Placement (src/world/woodlandPlant.js): willows by temperate water, mangroves at tropical shores, acacia/baobab/palms in the desert, frostwillow in the wastes, crystalheart in Glimmerfrost/Icewind, stormcrown on high peaks, emberwood/voidshade in the volcanic lands, soulroot in Darkbough, bloodthorn in Fernreach/Vinecrest, sporecap in Mistvale/Sunfeather, ironbark beside mines, one Worldheart near Silverleaf.
+- Chopping (src/world/woodland.js + world.js place/instancePlace/flushInstances): each instanced tree registers as a node (id wt:type:x:z); felling hides its instances, shows a stump, regrows with a pop. gather.js targets world trees; mmo.js syncs wt: nodes. Server (server/world.js): wt: nodes created on first chop near the hunter, rate limited (1.2 s), capped at 3000, pruned once regrown; rare sap granted server-side.
+- Fixed in passing: grove trees grew to full scale (from 0.68) after respawning.
+- Verification: npm run build ok; npm test 900/900 (new tests/woodcutting-trees.test.js, server/tests/world-trees.test.js); node server/scripts/smoke.mjs ok; browser (headless, solo): 23,574 choppable trees, all 20 types present in their biomes, model gallery screenshot, emberwood felled (log added, stump shown, regrow timer), Worldheart placed, no page errors.
+- Not covered: hands-on online (World 1) chop against the live server; tested with the local server test only.
+- Status: committed and pushed to ccr-81a4e261-p4hmfr; not published.
+
+## 2026-12-03 — iPad browser (Brave) fixes
+- Brave on iPad (desktop-site Mac UA, Shields hiding touch points) is now detected as a tablet: no portrait "rotate" overlay; large portrait touch screens never get it.
+- Fullscreen is asked for once from a tap; if it fails or the player leaves fullscreen it is not asked again (the fullscreen button still works).
+- Tablets size the game to the layout viewport, so the on-screen keyboard or a zoom no longer squashes it; unchanged sizes skip the canvas reallocation; viewport bursts get a settle pass.
+- Pinch, double-tap and ctrl-wheel zoom blocked (gesture events, touch-action pan-x pan-y instead of auto); iOS text fields at 16px so focusing chat or login does not zoom the page.
+- Menu column measured against the real hotbar and lifted clear of it in portrait.
+- Verification: npm run build ok; npm test 905/905 (new tests/ipad-browser.test.js); smoke ok; Chromium emulation of Brave iPad 820x1180 portrait and 1180x820 landscape: tablet detected, no overlay, canvas fills screen, one fullscreen attempt across 12 taps, menu clear of hotbar, no page errors.
+- Not covered: a real iPad with Brave (not available in this environment).
+- Status: committed and pushed to ccr-81a4e261-p4hmfr; not published.

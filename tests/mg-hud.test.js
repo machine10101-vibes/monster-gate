@@ -264,7 +264,7 @@ test('build id is shown in Settings', () => {
 
 test('fullscreen is requested only from a user tap', () => {
   const main = src('src/main.js');
-  assert.match(main, /if \(!isFullscreen\(\) && !this\.fsPending && gesture\)/);
+  assert.match(main, /if \(!isFullscreen\(\) && !this\.fsPending && gesture && \(explicit \|\| !this\.fsDeclined\)/);
   assert.doesNotMatch(main, /gesture \|\| \(!tablet && cooled\)/);
 });
 

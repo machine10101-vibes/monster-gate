@@ -81,7 +81,7 @@ import { Roster, lookOptions } from './systems/roster.js';
 import { CharacterSelect } from './ui/charselect.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from './data/skills.js';
 import { buildProjectileMesh, endProjectile, initProjectile, tickProjectile } from './systems/skillfx.js';
-import { castSkill, clearSkillWorld, noteProjectileEnd, scaleDmg, skillMods, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
+import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
 import { GOODS } from './data/gathering.js';
@@ -124,7 +124,7 @@ import { Targeting } from './systems/targeting.js';
 import { tradeMessage } from './data/trade.js';
 import { mountTargetFrame } from './ui/targetFrame.js';
 import { armoredDamage, hitChance } from './data/combatStats.js';
-import { exitGameFullscreen, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
+import { exitGameFullscreen, fullscreenSupported, guardTouchZoom, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
 import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
 import { INVENTORY_FULL } from './systems/stacks.js';
@@ -1986,12 +1986,25 @@ class Game {
 
   toggleFullscreen() {
     if (isFullscreen()) exitGameFullscreen();
-    else this.enterImmersive({ gesture: true, lock: false });
+    else this.enterImmersive({ gesture: true, lock: false, explicit: true });
   }
 
   /* ------------------------- landscape fullscreen ------------------------- */
   bindImmersive() {
     if (isTablet()) document.body.classList.add('tablet');
+    if (isIOS()) document.body.classList.add('ios');
+    // iOS ignores user-scalable=no: block pinch and double-tap zoom, and undo any zoom that slips through.
+    guardTouchZoom(document, () => this.scheduleResize());
+    const onFullscreen = () => {
+      if (isFullscreen()) this.wasFullscreen = true;
+      else if (this.wasFullscreen) {
+        // The player closed fullscreen: respect it until they press the fullscreen button.
+        this.wasFullscreen = false;
+        this.fsDeclined = true;
+      }
+    };
+    document.addEventListener('fullscreenchange', onFullscreen);
+    document.addEventListener('webkitfullscreenchange', onFullscreen);
     // Keep the login and account forms sized to the actually visible phone
     // viewport, including rotations and the on-screen keyboard, before a hunt
     // has started (syncImmersive intentionally only manages active gameplay).
@@ -2067,16 +2080,19 @@ class Game {
    * Landscape phones: adapt the game viewport without forcing page scroll or toolbar hacks.
    * `gesture` is set when this runs inside a tap, which is when browsers allow fullscreen.
    */
-  enterImmersive({ gesture = false, lock = false } = {}) {
+  enterImmersive({ gesture = false, lock = false, explicit = false } = {}) {
     document.documentElement.classList.add('landscape-full');
     const now = performance.now();
     const tablet = isTablet();
     // Fullscreen only from a real tap. Orientation change must not prompt on its own.
-    if (!isFullscreen() && !this.fsPending && gesture) {
+    // Ask from a tap, and only until it fails or the player leaves fullscreen. Asking on every tap made
+    // iPad Brave jump between sizes each time the hunter touched the screen.
+    if (!isFullscreen() && !this.fsPending && gesture && (explicit || !this.fsDeclined) && fullscreenSupported()) {
       this.fsTriedAt = now;
       this.fsPending = true;
       requestGameFullscreen(lock && gesture).then((ok) => {
         this.fsPending = false;
+        if (!ok) this.fsDeclined = true;
         if (ok) this.clearTuck();
         // If fullscreen is unavailable, keep the browser chrome as-is. Scrolling
         // the Klever WebView during rotation can trigger another renderer reset.
@@ -2211,6 +2227,9 @@ class Game {
       this.resizeFrame = 0;
       this.resize();
     });
+    // One more pass once a burst of viewport events (rotation, toolbar, keyboard) has settled.
+    clearTimeout(this.resizeSettle);
+    this.resizeSettle = setTimeout(() => this.resize(), 350);
   }
 
   resize() {
@@ -2218,17 +2237,27 @@ class Game {
     const vv = window.visualViewport;
     let w = window.innerWidth;
     let h = window.innerHeight;
-    if (this.input?.touch && (this.isLandscape?.() || isTablet())) {
+    const tablet = isTablet();
+    // A pinch or an input zoom leaves the visual viewport smaller than the page: never size the game to it.
+    const zoomed = !!vv && Math.abs((vv.scale || 1) - 1) > 0.01;
+    if (this.input?.touch && (this.isLandscape?.() || tablet)) {
+      let top = 0;
       if (isFullscreen()) {
         w = window.innerWidth;
         h = window.innerHeight;
+      } else if (tablet || zoomed) {
+        // iPad: the toolbar does not slide away, so the layout viewport is the screen. The visual viewport
+        // also shrinks for the on-screen keyboard and for zoom, which squashed the whole game on iPad Brave.
+        w = document.documentElement.clientWidth || window.innerWidth;
+        h = document.documentElement.clientHeight || window.innerHeight;
       } else if (vv) {
         w = vv.width;
         h = vv.height;
+        top = Math.round(vv.offsetTop || 0);
       }
       if (app) {
         app.style.left = '0px';
-        app.style.top = (isFullscreen() ? 0 : Math.round(vv?.offsetTop || 0)) + 'px';
+        app.style.top = top + 'px';
         app.style.width = Math.round(w) + 'px';
         app.style.height = Math.round(h) + 'px';
       }
@@ -2242,6 +2271,14 @@ class Game {
     h = Math.round(h);
     if (w < 2 || h < 2) return;
     const dpr = Math.min(window.devicePixelRatio || 1, this.quality.dpr) * this.resScale;
+    const key = w + 'x' + h + '@' + dpr + ':' + this.camera.fov;
+    // Viewport events arrive in bursts (rotation, toolbar, keyboard). Reallocating the canvas for an
+    // unchanged size flickers and, on iPad, can cost the tab its GPU memory.
+    if (key === this.sizeKey && this.renderer.domElement.width > 1) {
+      this.hud?.layoutHud?.();
+      return;
+    }
+    this.sizeKey = key;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -2811,6 +2848,7 @@ class Game {
     const p = this.player;
     this.hud.updateHunter(p, this.character?.name || 'Hunter');
     this.hud.setStamina(p.stamina, p.maxStamina);
+    this.hud.updatePet(petStatus(this), this);
     if (force) {
       this.syncTracker();
       this.hud.setGold(this.gold);
@@ -3796,6 +3834,44 @@ class Game {
    * Every hit on a monster. kind is 'melee', 'ranged', 'spell' or 'dot'. On World 1 the damage the
    * client worked out (exactly as in solo play) is sent to the server, which bounds and applies it.
    */
+  /** A companion order from the pet bar: 'aggressive', 'defensive' or 'skill' (the pet's own attack). */
+  petCommand(what) {
+    if (what === 'skill') return petSkill(this);
+    if (!setPetMode(this, what)) return false;
+    this.hud.toast(what === 'aggressive' ? 'Wolf: Aggressive. It attacks hostile monsters near you.' : 'Wolf: Defensive. It attacks only what strikes you.', 1600);
+    return true;
+  }
+
+  /**
+   * A blow that answers one: the monster nearest to where an attack came from (within 4 cells) takes `dmg`, or with
+   * kind 'chill' is slowed instead. Used by Retaliation, Retribution Aura and Ice Barrier.
+   */
+  retaliate(fromX, fromZ, dmg, kind = 'melee') {
+    let best = null;
+    let bd = 4;
+    for (const m of this.monsters) {
+      if (!m || m.dead) continue;
+      const d = Math.hypot(m.x - fromX, m.z - fromZ);
+      if (d < bd) {
+        bd = d;
+        best = m;
+      }
+    }
+    if (!best) return false;
+    if (kind === 'chill') {
+      best.afflict('slow', 2.5, 0.55);
+      this.fx.burst(best.x, best.y + 1, best.z, [0xdff6ff, 0x8fd4ff], 6, 2, 0.06, 0.3);
+      return true;
+    }
+    const p = this.player;
+    const dx = best.x - p.pos.x;
+    const dz = best.z - p.pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    this.strikeMonster(best, Math.max(1, Math.round(scaleDmg(this, dmg, kind === 'spell' ? 'spell' : 'melee'))), dx / d, dz / d, 3, false, kind);
+    this.fx.burst(best.x, best.y + 1, best.z, kind === 'spell' ? [0xfff2c0, 0xffe08a] : [0xffffff, 0x9fd8ff], 8, 2.5, 0.07, 0.3);
+    return true;
+  }
+
   strikeMonster(m, dmg, dx, dz, knock, crit = false, kind = 'melee') {
     if (!m || m.dead) return false;
     this.targeting?.autoAcquire(m);
@@ -3807,8 +3883,12 @@ class Game {
     }
     // Strength/Attack/Defense XP only for a strike that actually lands its damage, split between the
     // selected stats. On World 1 a server monster's kill pays its XP instead.
+    // Shatter: spells strike chilled and frozen foes harder.
+    if (kind === 'spell' && (m.slowT > 0 || m.stun > 0) && this.progress?.hasSkill?.('shatter')) dmg = Math.round((Number(dmg) || 1) * 1.25);
     const trainLanded = () => {
       if (kind !== 'dot') this.gather?.trainCombat?.(2 + (Number(dmg) || 0) * 0.8);
+      // Bloodthirst: a landed melee blow mends the hunter.
+      if (kind === 'melee' && this.progress?.hasSkill?.('bloodthirst') && this.player && !this.player.dead) this.player.heal(this.player.fury > 50 ? 2 : 1);
     };
     if (this.net?.role === 'guest') {
       this.net.relayHit(m, dmg, dx, dz, knock, crit);

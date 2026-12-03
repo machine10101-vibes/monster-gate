@@ -1410,7 +1410,7 @@ body.mmo-view #top-left {
   padding: 10px 12px;
   font-size: 16px;
   text-align: center;
-  touch-action: auto;
+  touch-action: pan-x pan-y;
   user-select: text;
   -webkit-user-select: text;
 }

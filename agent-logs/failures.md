@@ -411,3 +411,34 @@
 - Exact error: tests wait for a `gather_result ok` after ONE gather message; the server now misses some strikes (`ok:false, miss:true`), so waitUntil times out and the open socket keeps node from exiting.
 - Root cause: tests assumed a guaranteed strike. Retry/iteration: 3 attempts (live ore test, online gathering test, then the rest).
 - Outcome: added mineUntilOre helper that swings until ore; world.test.js 33/33 across 5 runs; npm test 882/882.
+
+## 2026-12-03 — Grandiose rework: stuck on the platform rim / never moving
+- Task: make Grandiose larger with better movement and attacks. Iterations 1-3.
+- Iteration 1: simulation test failed `left the pool in recover at 1339.8,827.1`. Cause: bite lunge pushed him onto the rim. Retry: lunge only when the water ahead is in his pool. Outcome: fixed.
+- Iteration 2: `rarely steps out of the water (142)`. Cause: he swims along his heading, and the look-ahead checked the goal direction, so turning arcs ground along the rim. Retry: check the heading, fall back to the goal direction, then back off the rim; added a 3.5-cell rim clearance (swimOk). Outcome: min distance to the platform centre 11.8 (rim 9).
+- Iteration 3 (browser): he stayed at the lair in every state. Root cause: Monster.groundOk rejects cells below the water line, so every swim step was refused (pre-existing; he never moved before this change either). Retry: grandiose uses inGrandiosePool as ground. Outcome: moves in the browser.
+
+## 2026-12-03 — Natural Noreldin coastline + every tree choppable (20 woodcutting types)
+- Iteration 1, Casindora map helpers: build failed with a duplicate `hash2` declaration in src/world/world.js. Cause: a sed rename of my helper also renamed the imported hash2. Retry: restore the import name, call mine outlineHash. Outcome: build ok.
+- Iteration 1, coast (ROUND 34): tests failed (Silverrun river tile drowned; roads unreachable). Cause: rounding too deep. Retry: ROUND 22, COAST_MAX 60. Outcome: reachability passed.
+- Iteration 2, coast roads: protecting road cells left causeways sticking into the sea. Retry: smoothstep road shoulder (ROAD_FADE 26). Outcome: roads fade into the shore.
+- Iteration 3, coast seams: seam gradient/crack tests failed. Cause: neighbouring tiles used different ocean rect sets. Retry: one shared rect set for all lands; 0.5 rounding mismatches excluded via coastMask in the ecotone test. Outcome: 894/894.
+- Iteration 4, coast shape: long stretches pinned at COAST_MIN still looked straight. Retry: sigmoid sweep + mid-scale noise. Outcome: wandering shores on map and in world.
+- Tree data: `ReferenceError` (TREE_LIST used before initialization) in LEVEL_SKILLS.woodcutting.unlocks. Cause: TDZ, SKILLS object defined before TREE_LIST. Retry: unlocks as a getter. Outcome: loads.
+- New test: wrong import names (GOODS_MODELS, SKILLS do not exist). Retry: hasGoodsModel, LEVEL_SKILLS. Outcome: ok.
+- New test: willow and ironbark planted 0. Cause: hash2(n, seed+n+tries*7, 1|2) samples repeated (687 unique of 1260) and x/z were correlated. Retry: hash3 keyed per attempt. Outcome: full coverage; placement test passes.
+- New test: willow canopy reached 0.88 below ground. Cause: hanging curtains ran to canopy row 0. Retry: stop curtains at the trunk-top level minus 5 rows. Outcome: ok.
+- Browser: Worldheart Sapling not placed. Cause: every ring spot around Silverleaf was occupied by the elves' giant trees (44 busy, 4 low). Retry: search the tile for the free spot nearest the village. Outcome: placed.
+- Browser chop script: "restored false" after regrowth. Cause: my check compared float32 instance matrices to float64 originals with exact equality (script artifact, not a game bug). Outcome: noted, unit test covers exact restore.
+
+## 2026-12-03 — iPad Brave: screen size changing, game not usable
+- Task: make the game work in an iPad browser (Brave). Iterations 1-3.
+- Root causes found (code review + Chromium emulation of Brave iPad: Mac UA, touch, maxTouchPoints 0):
+  1. isTablet() missed Brave's desktop-mode iPad, so portrait play showed the phone "rotate your device" overlay and the phone viewport logic ran.
+  2. Every tap requested fullscreen again on tablets; in a browser that refuses or drops fullscreen the page jumped sizes on each touch.
+  3. The tablet path sized the game to the visual viewport, which shrinks for the on-screen keyboard and for pinch/input zoom (iOS ignores user-scalable=no).
+  4. Canvas reallocated on every viewport event even when the size had not changed.
+- Iteration 2 (browser): menu column overlapped the hotbar in portrait iPad. Cause: hudRects models the hotbar at --ui 1 (447 px) but it renders 771 px at --ui 1.44. Retry: measure real boxes and lift the column. Outcome: lifted, but the first screenshot still overlapped because the hotbar grew after layout.
+- Iteration 3: ResizeObserver on the hotbar re-runs the layout. Outcome: clear in portrait and landscape.
+- Test: tests/mg-hud.test.js pinned the old fullscreen condition text; updated to the new rule (still tap-only).
+- Limitation: no real iPad/Brave available here; verified with Chromium emulation only.

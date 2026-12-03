@@ -1,6 +1,6 @@
 import { METALS, pickaxePower } from '../data/metals.js';
 import * as THREE from 'three';
-import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, burnChance, burnXp, burntGoodId, chopChance, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, oreStrikeSucceeds, pickFish, treeByLog } from '../data/gathering.js';
+import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, burnChance, burnXp, burntGoodId, chopChance, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, oreStrikeSucceeds, pickFish, treeByLog } from '../data/gathering.js';
 import { buildCampfire, goodsVoxels } from '../world/gatherModels.js';
 import { meshFrom } from '../entities/humanoid.js';
 import { toonMaterial } from '../engine/materials.js';
@@ -142,6 +142,17 @@ export class Gathering {
       if (d < 3.3 && d < bd) {
         bd = d;
         best = { kind: 'chop', node: n, x: n.x, y: n.y + 2.4, z: n.z };
+      }
+    }
+    // Every other tree in the world: the hunter chops it from whichever side they walked up on.
+    if (w.worldTrees) {
+      for (const n of w.worldTrees.near(P.x, P.z, 5.5)) {
+        if (!n.ready || !TREES[n.type]) continue;
+        const d = Math.hypot(n.x - P.x, n.z - P.z) - n.reach + 1.4;
+        if (d < 3.3 && d < bd) {
+          bd = d;
+          best = { kind: 'chop', node: w.worldTrees.aim(n, P.x, P.z), x: n.x, y: n.y + 2.4, z: n.z };
+        }
       }
     }
     const onDock = w.onDock(P.x, P.z, 0.5);
@@ -505,6 +516,11 @@ export class Gathering {
       this.flyGood(tree.log, n.x, n.y + 1.2, n.z, P.x, P.y + 1.3, P.z, 0.75);
     }
     this.train('woodcutting', tree.xp, true);
+    const rare = TREE_RARES[n.type];
+    if (rare && Math.random() < rare.chance && this.bagGood(rare.id, 1, n.x, n.y + 1.2, n.z)) {
+      g.hud.toast(`Rare! The ${tree.name.toLowerCase()} weeps ${GOODS[rare.id].name.toLowerCase()}.`, 2400);
+      this.flyGood(rare.id, n.x, n.y + 1.2, n.z, P.x, P.y + 1.3, P.z, 0.9);
+    }
     g.audio.tone(140, 0.14, 'triangle', 0.18, -40);
     g.audio.coin();
     g.fx.burst(n.x, n.y + 1.6, n.z, tree.chip, 18, 3.8, 0.12, 0.9, 6, 2.2);
@@ -534,7 +550,7 @@ export class Gathering {
       tree = owned[0] || null;
       if (!tree) {
         const any = Object.values(TREES).some((t) => g.progress.good(t.log) > 0);
-        g.hud.toast(any ? 'Those logs need a higher Firemaking level.' : 'You need logs. Chop birch, oak or maple west of town.', 2400);
+        g.hud.toast(any ? 'Those logs need a higher Firemaking level.' : 'You need logs. Every tree in the world can be chopped with an axe.', 2400);
         return false;
       }
     }

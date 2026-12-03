@@ -38,9 +38,21 @@ export function isIOS() {
 
 /** iPad, including iPadOS Safari which presents itself as a desktop Mac. */
 export function isTablet() {
-  const ua = navigator.userAgent || '';
+  return detectTablet(navigator, window);
+}
+
+/**
+ * iPad (or Android tablet) from a navigator. Brave on iPad shows a Mac user-agent and Shields hides
+ * the touch-point count, so it is recognised the way detectIOS recognises it: an iOS device that is
+ * not an iPhone is an iPad.
+ */
+export function detectTablet(nav, win = {}) {
+  const ua = nav?.userAgent || '';
   if (/iPhone|iPod/i.test(ua) && !/iPad/i.test(ua)) return false;
   if (/iPad/i.test(ua)) return true;
+  if (detectIOS(nav, win)) return true;
+  const navigator = nav || {};
+  const window = win || {};
   const points = navigator.maxTouchPoints || 0;
   if (points > 1 && (navigator.platform === 'MacIntel' || /Macintosh/i.test(ua))) return true;
   const touch = points > 1 || 'ontouchstart' in window;
@@ -100,5 +112,42 @@ export function exitGameFullscreen() {
     screen.orientation?.unlock?.();
   } catch {
     /* unlock throws when nothing is locked */
+  }
+}
+
+/** True when this browser can put the page in fullscreen at all (many iPad browsers cannot). */
+export function fullscreenSupported(doc = document) {
+  if (doc.fullscreenEnabled === false && doc.webkitFullscreenEnabled !== true) return false;
+  const el = doc.documentElement;
+  return !!(el?.requestFullscreen || el?.webkitRequestFullscreen || el?.webkitRequestFullScreen);
+}
+
+/**
+ * iOS and iPadOS ignore `user-scalable=no`, so a pinch (or a double tap) zooms the page and the game
+ * is drawn into a corner of a magnified screen. Block WebKit's pinch gestures and ctrl-wheel zoom;
+ * text fields keep working. onZoom runs when the visual viewport's scale changes anyway.
+ */
+export function guardTouchZoom(doc = document, onZoom = () => {}) {
+  const stop = (e) => {
+    if (e.cancelable) e.preventDefault();
+  };
+  // Safari's proprietary pinch events: cancelling the start stops the zoom.
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) doc.addEventListener(type, stop, { passive: false });
+  // Two-finger touch moves are pinches unless a scrolling list is under the fingers.
+  doc.addEventListener('touchmove', (e) => {
+    if (e.touches?.length > 1 && e.cancelable && !e.target?.closest?.('input, textarea')) e.preventDefault();
+  }, { passive: false });
+  doc.addEventListener('wheel', (e) => {
+    if (e.ctrlKey && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  const vv = doc.defaultView?.visualViewport;
+  if (vv) {
+    let scale = vv.scale || 1;
+    vv.addEventListener('resize', () => {
+      if (Math.abs((vv.scale || 1) - scale) > 0.001) {
+        scale = vv.scale || 1;
+        onZoom(scale);
+      }
+    });
   }
 }

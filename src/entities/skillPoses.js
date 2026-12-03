@@ -1,3 +1,4 @@
+import { SKILLS } from '../data/skills.js';
 /**
  * Keyed body animations for class skills.
  *
@@ -363,6 +364,9 @@ const smooth = (t) => t * t * (3 - 2 * t);
  * stays at 1 through the action and eases to 0 over the last quarter, so the
  * hunter flows back into whatever they were doing.
  */
+// Skills that borrow another skill's look (see src/data/skills.js) borrow its body animation too.
+for (const sk of Object.values(SKILLS)) if (sk.look && !SKILL_POSES[sk.id] && SKILL_POSES[sk.look[0]]) SKILL_POSES[sk.id] = SKILL_POSES[sk.look[0]];
+
 export function samplePose(pose, u) {
   const keys = pose.keys;
   const out = {};

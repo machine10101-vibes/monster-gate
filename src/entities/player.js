@@ -262,6 +262,8 @@ export class Player {
       g.punch(0.12);
       g.audio.block();
       g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 1.9, this.pos.z), 'Blocked', 'gold');
+      this.noteAttacker(fromX, fromZ);
+      if (g.progress.hasSkill('retaliation')) g.retaliate?.(fromX, fromZ, 6, 'melee');
       if (g.progress.hasSkill('sanctuary')) {
         const before = this.hp;
         this.heal(Math.max(1, Math.round(3 * (skillMods(g).spell || 1))));
@@ -289,6 +291,10 @@ export class Player {
     }
     this.hp = Math.max(0, this.hp - dmg);
     this.invuln = 0.9;
+    this.noteAttacker(fromX, fromZ);
+    // Capstones and auras that answer a blow.
+    if (this.retribT > 0) g.retaliate?.(fromX, fromZ, this.retribPower || 8, 'spell');
+    if (g.progress?.hasSkill?.('icebarrier')) g.retaliate?.(fromX, fromZ, 0, 'chill');
     this.hurtT = 0.4;
     const auto = !!g.debug?.autoAttack;
     this.knock.set((dx / d) * (auto ? 0 : knock), 0, (dz / d) * (auto ? 0 : knock));
@@ -310,6 +316,12 @@ export class Player {
     if (!auto && (this.state === 'attack' || this.state === 'use')) this.setState('idle');
     if (this.hp <= 0) this.die();
     return true;
+  }
+
+  /** Remembers where the last blow came from, for a companion on guard (it answers whoever hit you). */
+  noteAttacker(x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    this.attackedBy = { x, z, t: 6 };
   }
 
   stagger(t) {
@@ -555,6 +567,8 @@ export class Player {
     }
     this.warcryT = Math.max(0, this.warcryT - dt);
     this.packT = Math.max(0, this.packT - dt);
+    this.retribT = Math.max(0, (this.retribT || 0) - dt);
+    if (this.attackedBy && (this.attackedBy.t -= dt) <= 0) this.attackedBy = null;
     for (const k of Object.keys(this.cds)) {
       this.cds[k] -= dt;
       if (this.cds[k] <= 0) delete this.cds[k];
@@ -562,7 +576,7 @@ export class Player {
 
     if (!this.dead) {
       if (this.stamDelay <= 0 && !(this.shielding && this.state === 'idle')) this.stamina = Math.min(this.maxStamina, this.stamina + 34 * dt);
-      this.mana = Math.min(this.maxMana, this.mana + 1.6 * dt);
+      this.mana = Math.min(this.maxMana, this.mana + 1.6 * (skillMods(g).manaRegen || 1) * dt);
       this.fury = Math.min(100, this.fury + (1.2 + (skillMods(g).furyRegen || 0)) * dt);
     }
 
@@ -852,13 +866,13 @@ export class Player {
       const focus = it.style === 'staff' || it.style === 'wand' || it.style === 'tome';
       let dmg = it.dmg + (it.style === 'crossbow' ? mods.flatRanged || 0 : 0);
       let aimed = false;
-      if (mods.deadeye && this.stillT > 0.7 && !focus) {
+      if (mods.deadeye && this.stillT > (mods.deadeyeTime || 0.7) && !focus) {
         dmg = Math.round(dmg * 1.8);
         aimed = true;
         this.stillT = 0;
         g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 2.2, this.pos.z), 'Aimed', 'crit');
       }
-      const pierce = (it.style === 'crossbow' && mods.pierce) || it.proj === 'crescent';
+      const pierce = (it.style === 'crossbow' && mods.pierce) || it.proj === 'crescent' || (mods.allPierce && !focus);
       if (it.proj) {
         const sp = it.proj === 'gloom' ? 12 : it.proj === 'bolt' ? 16 : 18;
         const lava = it.proj === 'lavabolt' || it.proj === 'waterbolt';

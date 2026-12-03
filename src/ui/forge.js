@@ -1,4 +1,4 @@
-import { SETS, SLOT_LABEL, WEAPON_LABEL, armorPieces, weapons } from '../data/catalog.js';
+import { SETS, SLOT_LABEL, WEAPON_LABEL, armorPieces, monsterForgeGroups, weapons } from '../data/catalog.js';
 import { METALS } from '../data/metals.js';
 import { GOODS, HEADS_PER_BAR } from '../data/gathering.js';
 import { headIdFor } from '../data/fletching.js';
@@ -10,15 +10,19 @@ import { button, el, esc, goodChip, reqPill, tabRow } from './craft.js';
 /**
  * The blacksmith's forge. Two tabs, Armor and Weapons. Each shows an icon for every kind of piece; pick one and
  * every metal's version is laid out as a 3D-rendered card. Pick a card to turn it in the viewer, read what it
- * needs and forge it. Arrowheads sit under Weapons.
+ * needs and forge it. Arrowheads sit under Weapons. A third tab, Monster Gear, lists the weapons and armor forged
+ * from monster parts, one icon per monster; a monster's gear stays hidden until the hunter has met it.
  */
 
 const ARMOR_TYPES = [['helm', 'Helms'], ['chest', 'Chest'], ['arms', 'Gloves'], ['legs', 'Legs'], ['boots', 'Boots'], ['shield', 'Shields']];
 const WEAPON_TYPES = [['onesword', 'One-Hand Swords'], ['twosword', 'Two-Hand Swords'], ['hammer', 'One-Hand Hammers'], ['twohammer', 'Two-Hand Hammers'], ['spear', 'Spears'], ['pickaxe', 'Pickaxes'], ['heads', 'Arrowheads']];
 const metalIndex = (id) => METALS.findIndex((m) => m.id === id);
 
-/** Every smithable piece of one kind, one per metal, weakest metal first. */
+const MONSTER_GROUPS = monsterForgeGroups();
+
+/** Every smithable piece of one kind, one per metal, weakest metal first (or one monster's gear). */
 function piecesOf(tab, type) {
+  if (tab === 'monster') return MONSTER_GROUPS.find((x) => x.monster.id === type)?.pieces || [];
   if (type === 'heads') return METALS.map((m) => ({ id: `head:${m.id}`, head: true, metal: m, name: `${m.name} arrowheads` }));
   if (tab === 'armor') return METALS.map((m) => armorPieces(m.setId).find((g) => g.slot === type)).filter(Boolean);
   return weapons('smith').filter((g) => g.wtype === type).sort((a, b) => metalIndex(a.metal) - metalIndex(b.metal));
@@ -26,7 +30,7 @@ function piecesOf(tab, type) {
 
 export function mountForge(body, game) {
   const pr = game.progress;
-  const st = { tab: 'armor', type: { armor: 'helm', weapons: 'onesword' }, pick: {} };
+  const st = { tab: 'armor', type: { armor: 'helm', weapons: 'onesword', monster: MONSTER_GROUPS[0]?.monster.id }, pick: {} };
   let stopView = null;
   let cancelQueue = null;
 
@@ -45,10 +49,11 @@ export function mountForge(body, game) {
     }
     if (pr.worn(g.id)) return { cls: 'worn', label: 'Equipped' };
     if (pr.crafted(g.id)) return { cls: 'done', label: 'Forged' };
+    if (!pr.gearSeen(g)) return { cls: 'locked', label: 'Undiscovered' };
     const lock = pr.craftLock(g);
     if (!lock) return { cls: 'ready', label: 'Ready to forge' };
     if (lock.startsWith('smith:')) return { cls: 'locked', label: `Smithing ${lock.slice(6)}` };
-    return { cls: '', label: lock === 'full' ? 'Bag full' : 'Need bars' };
+    return { cls: '', label: lock === 'full' ? 'Bag full' : g.monster === 'smith' ? 'Need bars' : 'Need parts' };
   };
 
   const specOf = (g) => (g.head ? { kind: 'good', id: headIdFor(g.metal.id) } : { kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id });
@@ -68,12 +73,14 @@ export function mountForge(body, game) {
     body.innerHTML = '';
     const root = el('div', 'cf cf-forge');
     const lvl = pr.level('smithing');
-    root.appendChild(el('div', 'cf-head', `<div><b>Bram the Blacksmith</b><span>Bars from the Smithy become armor, weapons and arrowheads. Pick a kind of piece, then a metal.</span></div><div class="cf-lvl"><small>Smithing</small><b>${lvl}</b></div>`));
+    root.appendChild(el('div', 'cf-head', `<div><b>Bram the Blacksmith</b><span>${st.tab === 'monster' ? 'Monster parts become weapons and armor. Pick a monster, then a piece. Hunt a monster to learn its recipes.' : 'Bars from the Smithy become armor, weapons and arrowheads. Pick a kind of piece, then a metal.'}</span></div><div class="cf-lvl"><small>Smithing</small><b>${lvl}</b></div>`));
 
     const armorDone = METALS.reduce((n, m) => n + armorPieces(m.setId).filter((g) => pr.crafted(g.id)).length, 0);
     const weaponDone = weapons('smith').filter((g) => pr.crafted(g.id)).length;
+    const monsterAll = MONSTER_GROUPS.flatMap((x) => x.pieces);
+    const monsterDone = monsterAll.filter((g) => pr.crafted(g.id)).length;
     root.appendChild(tabRow(
-      [['armor', 'Armor', `${armorDone}/${METALS.length * ARMOR_TYPES.length} forged`], ['weapons', 'Weapons', `${weaponDone}/${weapons('smith').length} forged`]],
+      [['armor', 'Armor', `${armorDone}/${METALS.length * ARMOR_TYPES.length} forged`], ['weapons', 'Weapons', `${weaponDone}/${weapons('smith').length} forged`], ['monster', 'Monster Gear', `${monsterDone}/${monsterAll.length} forged`]],
       st.tab,
       (id) => {
         st.tab = id;
@@ -82,7 +89,7 @@ export function mountForge(body, game) {
       },
     ));
 
-    const types = st.tab === 'armor' ? ARMOR_TYPES : WEAPON_TYPES;
+    const types = st.tab === 'armor' ? ARMOR_TYPES : st.tab === 'weapons' ? WEAPON_TYPES : MONSTER_GROUPS.map((x) => [x.monster.id, pr.seen(x.monster.id) ? x.monster.name : '???']);
     const strip = el('div', 'cf-types');
     for (const [id, label] of types) {
       const on = st.type[st.tab] === id;
@@ -91,7 +98,7 @@ export function mountForge(body, game) {
       b.type = 'button';
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       const img = el('div', 'cf-type-img');
-      img.appendChild(renderThumb(specOf(iconFor(st.tab, id)), 96));
+      img.appendChild(st.tab === 'monster' ? renderThumb({ kind: 'monster', id }, 96, !pr.seen(id)) : renderThumb(specOf(iconFor(st.tab, id)), 96));
       b.appendChild(img);
       b.appendChild(el('b', null, esc(label)));
       if (ready) b.appendChild(el('span', 'cf-dot', String(ready)));
@@ -114,11 +121,24 @@ export function mountForge(body, game) {
     const grid = el('div', 'cf-grid');
     for (const g of list) {
       const s = status(g);
-      const card = el('button', `cf-card ${s.cls}${g.id === pick.id ? ' sel' : ''}`);
+      const card = el('button', `cf-card ${s.cls}${g.id === pick?.id ? ' sel' : ''}`);
       card.type = 'button';
       const img = el('div', 'cf-card-img');
-      img.appendChild(renderThumb(specOf(g), 96));
+      const hidden = !g.head && !pr.gearSeen(g);
+      img.appendChild(renderThumb(specOf(g), 96, hidden));
       card.appendChild(img);
+      if (hidden) {
+        card.appendChild(el('b', null, '???'));
+        card.appendChild(el('small', null, esc(g.type === 'weapon' ? WEAPON_LABEL[g.wtype] : SLOT_LABEL[g.slot])));
+        card.appendChild(el('span', 'cf-state', esc(s.label)));
+        card.onclick = () => {
+          st.pick[key] = g.id;
+          game.audio?.select?.();
+          paint();
+        };
+        grid.appendChild(card);
+        continue;
+      }
       card.appendChild(el('b', null, esc(g.head ? g.metal.name : g.name.replace(/ (Sword|Hammer|Spear|Helm|Platebody|Gauntlets|Platelegs|Boots|Shield|Greatsword|Warhammer|Maul)$/i, (m) => ` ${m.trim()}`))));
       card.appendChild(el('small', null, g.head ? `${HEADS_PER_BAR} per bar` : g.type === 'weapon' ? `Damage ${g.item.dmg}` : `Defense +${g.def}`));
       card.appendChild(el('span', 'cf-state', esc(s.label)));
@@ -130,7 +150,7 @@ export function mountForge(body, game) {
       grid.appendChild(card);
     }
     main.appendChild(grid);
-    main.appendChild(pick.head ? headDetail(pick) : gearDetail(pick));
+    if (pick) main.appendChild(pick.head ? headDetail(pick) : !pr.gearSeen(pick) ? unknownDetail(pick) : gearDetail(pick));
     root.appendChild(main);
     body.appendChild(root);
     flushThumbs(240);
@@ -234,6 +254,16 @@ export function mountForge(body, game) {
       acts.appendChild(b);
     }
     info.appendChild(acts);
+    d.appendChild(info);
+    return d;
+  }
+
+  /** A piece from a monster the hunter has not met: only its kind shows until then. */
+  function unknownDetail(g) {
+    const d = el('div', 'cf-detail');
+    const info = el('div', 'cf-info');
+    info.appendChild(el('h3', null, '???'));
+    info.appendChild(el('p', 'cf-desc', `A ${esc((g.type === 'weapon' ? WEAPON_LABEL[g.wtype] : SLOT_LABEL[g.slot]).toLowerCase())} forged from the parts of a monster you have not discovered yet. Hunt it to learn the recipe.`));
     d.appendChild(info);
     return d;
   }

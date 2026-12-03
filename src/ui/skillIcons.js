@@ -886,7 +886,7 @@ function ctx2(ctx, fn) {
 
 /** Paint a skill's icon. Returns false when the skill has no painted art. */
 export function paintSkillArt(canvas, skill) {
-  const draw = skill && ICONS[skill.id];
+  const draw = skill && (ICONS[skill.id] || (skill.look && ICONS[skill.look[0]]));
   if (!draw) return false;
   canvas.width = ICON_SIZE;
   canvas.height = ICON_SIZE;

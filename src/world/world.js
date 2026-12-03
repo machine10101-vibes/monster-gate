@@ -6,6 +6,7 @@ import {
   generateTile, buildTerrainMeshes,
 } from './terrain.js';
 import { STARTER, TILES, originOf, tileAt } from './tiles.js';
+import { CASINDORA_TX0, continentById } from './continents.js';
 import { paintMapDecks, rasterPlaymap } from './playmap.js';
 import { openSouthPass, generateSouthford, dressSouthford, SOUTH_Z, CAVE_MOUTH } from './southford.js';
 import { openSouthfordDesert } from './desert.js';
@@ -25,6 +26,9 @@ import { generateFalenstineLands } from './falenstineLand.js';
 import { buildRift } from './rift.js';
 import { buildColosseum, buildColosseumSignUpBoard } from './colosseum.js';
 import * as M from './models.js';
+import { buildTree, buildWorldheart, tagTrees, NEW_TREE_TYPES } from './treeModels.js';
+import { WorldTrees } from './woodland.js';
+import { plantWoodlands } from './woodlandPlant.js';
 import { buildArcticModels } from './arcticModels.js';
 import { buildVolcanicModels } from './volcanicModels.js';
 import { buildJungleModels } from './jungleModels.js';
@@ -314,7 +318,9 @@ export class World {
       new THREE.Vector3(scale, opts.scaleY ?? scale, scale)
     );
     if (this.instanceProps && !opts.tint) {
-      this.instancePlace(parts, m, x, z, opts);
+      const refs = this.instancePlace(parts, m, x, z, opts);
+      // A tree of a woodcutting type: remember its instances so it can be felled.
+      if (parts.treeType && refs.length && !opts.noChop) (this.worldTrees ||= new WorldTrees(this)).add(parts.treeType, x, y, z, rotY, scale, refs);
       return;
     }
     const b = this.batchFor(x, z);
@@ -330,6 +336,7 @@ export class World {
     const cx = Math.floor(x / DETAIL_CHUNK);
     const cz = Math.floor(z / DETAIL_CHUNK);
     const tile = opts.detail ? 'd' + cx + ',' + cz : Math.floor(x / 144) + ',' + Math.floor(z / 144);
+    const refs = [];
     for (const p of parts) {
       if (!p?.geo) continue;
       const kind = p.kind === 'solid' && opts.cover ? 'cover' : p.kind;
@@ -339,8 +346,10 @@ export class World {
         bucket = { geo: p.geo, kind, matrices: [], detail: opts.detail ? { x: (cx + 0.5) * DETAIL_CHUNK, z: (cz + 0.5) * DETAIL_CHUNK } : null };
         this.instances.set(key, bucket);
       }
+      refs.push({ bucket, index: bucket.matrices.length });
       bucket.matrices.push(matrix.clone());
     }
+    return refs;
   }
 
   free(x, z, r) {
@@ -495,6 +504,8 @@ export class World {
     this.placeRuneGates();
     // Every tile to Oakhollow's fullness, each in its own biome. Runs last so it only fills free ground.
     enrichWorld(this);
+    // Willows by the water, acacias on the dry plains, frostwillows in the wastes, emberwood by the lava...
+    plantWoodlands(this);
     buildFishingVillage(this);
     this.cave = buildCave(this);
     this.volcano = buildVolcanoDen(this);
@@ -523,13 +534,16 @@ export class World {
     const q = this.quality;
     const seeds = [1, 2, 3, 4];
     this.models = {
-      pines: seeds.map((s) => M.buildPine(s)),
-      snowPines: [1, 2].map((s) => M.buildPine(s + 10, true)),
-      oaks: [1, 2, 3].map((s) => M.buildOak(s, 'green')),
-      blossoms: [4, 5].map((s) => M.buildOak(s, 'blossom')),
-      autumn: [6].map((s) => M.buildOak(s, 'autumn')),
-      teal: [7, 8].map((s) => M.buildOak(s, 'teal')),
-      giants: [1, 2].map((s) => M.buildGiant(s)),
+      // Every tree carries its woodcutting type, so each one placed in the world can be chopped.
+      pines: tagTrees(seeds.map((s) => M.buildPine(s)), 'pine'),
+      snowPines: tagTrees([1, 2].map((s) => M.buildPine(s + 10, true)), 'pine'),
+      oaks: tagTrees([1, 2, 3].map((s) => M.buildOak(s, 'green')), 'oak'),
+      blossoms: tagTrees([4, 5].map((s) => M.buildOak(s, 'birch')), 'birch'),
+      autumn: tagTrees([6].map((s) => M.buildOak(s, 'maple')), 'maple'),
+      teal: [7, 8].map((s) => buildTree('willow', s)),
+      giants: tagTrees([1, 2].map((s) => M.buildGiant(s)), 'redwood'),
+      woodland: Object.fromEntries(NEW_TREE_TYPES.map((t) => [t, [1, 2, 3].map((s) => buildTree(t, s))])),
+      worldheart: buildWorldheart(1),
       tufts: [1, 2, 3, 4, 5].map((s) => M.buildGrassTuft(s, 'green')),
       tuftsForest: [1, 2, 3].map((s) => M.buildGrassTuft(s + 20, 'forest')),
       tuftsGold: [1, 2].map((s) => M.buildGrassTuft(s + 40, 'gold')),
@@ -579,9 +593,9 @@ export class World {
       orcHide: M.buildOrcHideFrame(1),
       orcBones: [1, 2].map((s) => M.buildOrcBones(s)),
       tentFrost: M.buildTent(9, 0x9ec3e6, 0xf2ead3),
-      arctic: buildArcticModels(),
-      volcanic: buildVolcanicModels(),
-      jungle: buildJungleModels(),
+      arctic: tagArctic(buildArcticModels()),
+      volcanic: tagVolcanic(buildVolcanicModels()),
+      jungle: tagJungle(buildJungleModels()),
       desert: buildDesertModels(),
       keeps: buildKeepModels(),
       forestBridge: M.buildForestBridge(87),
@@ -1401,6 +1415,7 @@ export class World {
       mesh.receiveShadow = b.kind === 'solid' || b.kind === 'cover';
       mesh.matrixAutoUpdate = false;
       mesh.computeBoundingSphere();
+      b.mesh = mesh;
       this.group.add(mesh);
       this.chunkMeshes.push(mesh);
       if (b.detail) {
@@ -1703,6 +1718,17 @@ export class World {
       maxX = Math.max(maxX, o.x + W);
       maxZ = Math.max(maxZ, o.z + W);
     }
+    // Casindora, east across the sea: the whole continent's tile grid is on the map, so its outline shows even where
+    // nothing is built yet.
+    const norMaxX = Math.max(...TILES.map((t) => originOf(t).x + W));
+    const cas = continentById('casindora');
+    const casX0 = (CASINDORA_TX0 - STARTER.tx) * W;
+    const casZ0 = -STARTER.tz * W;
+    if (cas) {
+      minZ = Math.min(minZ, casZ0);
+      maxX = Math.max(maxX, casX0 + cas.cols * W);
+      maxZ = Math.max(maxZ, casZ0 + cas.rows * W);
+    }
     const map = document.createElement('canvas');
     const px = MAP_PX;
     map.width = (maxX - minX) * px;
@@ -1720,14 +1746,11 @@ export class World {
     const img = mctx.createImageData(map.width, map.height);
     img.data.set(rgba);
     mctx.putImageData(img, 0, 0);
+    if (cas) paintContinentOutline(mctx, cas, { x0: casX0, z0: casZ0, seaX0: norMaxX - 14, minX, minZ, maxZ, px, tile: W });
     // Casindora's built tiles are not on Noreldin's grid, so the raster above leaves them blank: lay the sea and each
     // painted land canvas straight onto the map at its own corner.
     const casLands = this.lands.filter((l) => l.kind === 'falenstine');
     if (casLands.length) {
-      const x0 = Math.min(...casLands.map((l) => l.x0));
-      const z0 = Math.min(...casLands.map((l) => l.z0));
-      mctx.fillStyle = 'rgb(21,69,112)';
-      mctx.fillRect((x0 - 16 - minX) * px, (z0 - 16 - minZ) * px, (W * 2 + 32) * px, (W * 2 + 32) * px);
       for (const l of casLands) mctx.drawImage(this.tileCanvas[l.tileId], (l.x0 - minX) * px, (l.z0 - minZ) * px, W * px, W * px);
     }
     this.minimapCanvas = map;
@@ -1815,3 +1838,101 @@ export class World {
 }
 
 export { smoothstep };
+
+const mapHexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const outlineHash = (x, z) => {
+  const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+};
+function mapNoise(x, z) {
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fz = z - iz;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sz = fz * fz * (3 - 2 * fz);
+  const a = outlineHash(ix, iz) + (outlineHash(ix + 1, iz) - outlineHash(ix, iz)) * sx;
+  const b = outlineHash(ix, iz + 1) + (outlineHash(ix + 1, iz + 1) - outlineHash(ix, iz + 1)) * sx;
+  return a + (b - a) * sz;
+}
+
+/**
+ * Paints a continent's base outline on the world map: open sea from Noreldin's east edge across to it, then each
+ * land tile in its biome colour, with a coastline smoothed between tiles and roughened by noise so it reads as land,
+ * not a grid of squares. Built tiles are drawn over this afterwards from their real terrain.
+ */
+export function paintContinentOutline(ctx, cont, { x0, z0, seaX0, minX, minZ, maxZ, px, tile }) {
+  const sea = [21, 69, 112];
+  const deep = [16, 54, 92];
+  const sx0 = Math.max(0, Math.round((seaX0 - minX) * px));
+  const w = ctx.canvas.width - sx0;
+  const h = Math.round((maxZ - minZ) * px);
+  if (w <= 0 || h <= 0) return;
+  const img = ctx.getImageData(sx0, 0, w, h);
+  const d = img.data;
+  const land = (tx, tz) => {
+    if (tx < 0 || tz < 0 || tx >= cont.cols || tz >= cont.rows) return 0;
+    return cont.at(tx, tz).biome === 'sea' ? 0 : 1;
+  };
+  const colors = new Map();
+  const colorOf = (t) => {
+    if (!colors.has(t.color)) colors.set(t.color, mapHexRgb(t.color || '#9fbf6a'));
+    return colors.get(t.color);
+  };
+  for (let y = 0; y < h; y++) {
+    const wz = minZ + y / px;
+    for (let x = 0; x < w; x++) {
+      const wx = seaX0 + x / px;
+      // Tile-space position (centre of tile = integer + 0.5).
+      const u = (wx - x0) / tile;
+      const v = (wz - z0) / tile;
+      const fu = u - 0.5;
+      const fv = v - 0.5;
+      const iu = Math.floor(fu);
+      const iv = Math.floor(fv);
+      const tu = fu - iu;
+      const tv = fv - iv;
+      const l0 = land(iu, iv) + (land(iu + 1, iv) - land(iu, iv)) * tu;
+      const l1 = land(iu, iv + 1) + (land(iu + 1, iv + 1) - land(iu, iv + 1)) * tu;
+      const lw = l0 + (l1 - l0) * tv + (mapNoise(wx / 40, wz / 40) - 0.5) * 0.38 + (mapNoise(wx / 11, wz / 11) - 0.5) * 0.12;
+      const i = (y * w + x) * 4;
+      let rgb;
+      if (lw > 0.5) {
+        // Wobble the lookup so biome borders wander instead of following the tile grid.
+        const ju = u + (mapNoise(wx / 30 + 7, wz / 30) - 0.5) * 0.7;
+        const jv = v + (mapNoise(wx / 30, wz / 30 + 13) - 0.5) * 0.7;
+        const t = cont.at(Math.min(cont.cols - 1, Math.max(0, Math.floor(ju))), Math.min(cont.rows - 1, Math.max(0, Math.floor(jv))));
+        const c = t.biome === 'sea' ? mapHexRgb('#e4d2a0') : colorOf(t);
+        const shade = 0.9 + mapNoise(wx / 9, wz / 9) * 0.16;
+        const beach = lw < 0.56 ? 1 : 0;
+        rgb = beach ? [228, 210, 160] : [c[0] * shade, c[1] * shade, c[2] * shade];
+      } else {
+        const k = Math.min(1, Math.max(0, (0.5 - lw) / 0.5));
+        rgb = [sea[0] + (deep[0] - sea[0]) * k, sea[1] + (deep[1] - sea[1]) * k, sea[2] + (deep[2] - sea[2]) * k];
+        if (lw > 0.44) rgb = [rgb[0] * 0.75 + 70 * 0.25, rgb[1] * 0.75 + 140 * 0.25, rgb[2] * 0.75 + 170 * 0.25];
+      }
+      d[i] = rgb[0];
+      d[i + 1] = rgb[1];
+      d[i + 2] = rgb[2];
+      d[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, sx0, 0);
+}
+
+function tagArctic(m) {
+  tagTrees(m.frostPines, 'pine');
+  tagTrees(m.deadTrees, 'frostwillow');
+  return m;
+}
+function tagVolcanic(m) {
+  tagTrees(m.ashTrees, 'emberwood');
+  return m;
+}
+function tagJungle(m) {
+  for (const k of ['palms', 'palmsLean', 'palmsShort', 'bananas']) tagTrees(m[k], 'palm');
+  tagTrees(m.broadleaf, 'oak');
+  tagTrees(m.jungleGiants, 'redwood');
+  tagTrees(m.mangrove, 'mangrove');
+  return m;
+}

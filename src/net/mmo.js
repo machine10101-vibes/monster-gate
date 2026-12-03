@@ -884,7 +884,7 @@ export class MmoClient {
     if (!nodes.length || !world) return;
     for (const local of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || [])]) {
       const remote = nodes.find((entry) => entry.id === local.serverId)
-        || nodes.find((entry) => entry.type === local.type && Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
+        || nodes.find((entry) => entry.type === local.type && !String(entry.id).startsWith('wt:') && Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
       if (!remote) continue;
       local.serverId = remote.id;
       const ready = remote.ready !== false;
@@ -902,6 +902,24 @@ export class MmoClient {
       local.ready = ready;
       if (local.full) local.full.visible = local.ready;
       if (local.dead) local.dead.visible = !local.ready;
+    }
+    // World trees: World 1 only knows the ones someone has chopped, by their position id.
+    const trees = world.worldTrees;
+    if (!trees) return;
+    for (const remote of nodes) {
+      if (!String(remote.id).startsWith('wt:')) continue;
+      const local = trees.byId.get(remote.id);
+      if (!local) continue;
+      const ready = remote.ready !== false;
+      if (ready === local.ready) continue;
+      if (!ready) local.respawnT = Infinity;
+      else {
+        local.respawnT = 0;
+        local.pop = 0.0001;
+      }
+      local.ready = ready;
+      local.full.visible = ready;
+      local.dead.visible = !ready;
     }
   }
 
