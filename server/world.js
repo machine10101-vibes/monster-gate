@@ -1539,6 +1539,26 @@ export async function createWorldServer(options = {}) {
       res.end();
       return;
     }
+    if (path === '/client-error' && req.method === 'POST') {
+      // A player's browser failed to load: log its message and stack so it can be traced. Small and rate-limited.
+      const now = Date.now();
+      if (now - (world.lastClientError || 0) < 2000) {
+        res.writeHead(429, headers);
+        res.end();
+        return;
+      }
+      world.lastClientError = now;
+      let body = '';
+      req.on('data', (c) => {
+        if (body.length < 4096) body += c;
+      });
+      req.on('end', () => {
+        console.error('[client-error]', body.slice(0, 4096).replace(/[\r\n]+/g, ' | '));
+        res.writeHead(204, headers);
+        res.end();
+      });
+      return;
+    }
     if (path === '/healthz' || path === '/health' || path === '/') {
       headers['content-type'] = 'application/json';
       res.writeHead(200, headers);

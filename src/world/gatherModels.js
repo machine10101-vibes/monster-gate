@@ -1124,5 +1124,6 @@ export function hasGoodsModel(id) {
 /** [model, size, ox, oy, oz] for a carried good, so callers pick the mesh builder. */
 export function goodsVoxels(id) {
   const fn = GOODS_MODELS[id] || GOODS_MODELS.__debug_pouch;
-  return fn();
+  const out = fn();
+  return Array.isArray(out) ? out : GOODS_MODELS.__debug_pouch();
 }
