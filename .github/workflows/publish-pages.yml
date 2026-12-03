@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: monster-gate-pages
+  group: monster-gate-pages-v2
   cancel-in-progress: true
 
 jobs:
