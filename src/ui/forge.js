@@ -14,7 +14,7 @@ import { button, el, esc, goodChip, reqPill, tabRow } from './craft.js';
  */
 
 const ARMOR_TYPES = [['helm', 'Helms'], ['chest', 'Chest'], ['arms', 'Gloves'], ['legs', 'Legs'], ['boots', 'Boots'], ['shield', 'Shields']];
-const WEAPON_TYPES = [['onesword', 'One-Hand Swords'], ['twosword', 'Two-Hand Swords'], ['hammer', 'One-Hand Hammers'], ['twohammer', 'Two-Hand Hammers'], ['spear', 'Spears'], ['heads', 'Arrowheads']];
+const WEAPON_TYPES = [['onesword', 'One-Hand Swords'], ['twosword', 'Two-Hand Swords'], ['hammer', 'One-Hand Hammers'], ['twohammer', 'Two-Hand Hammers'], ['spear', 'Spears'], ['pickaxe', 'Pickaxes'], ['heads', 'Arrowheads']];
 const metalIndex = (id) => METALS.findIndex((m) => m.id === id);
 
 /** Every smithable piece of one kind, one per metal, weakest metal first. */

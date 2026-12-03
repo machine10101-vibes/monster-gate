@@ -26,6 +26,7 @@ const WTYPE_TO_KIND = {
   longbow: 'bow',
   crossbow: 'crossbow',
   scythe: 'scythe',
+  pickaxe: 'hammer',
 };
 
 const HELD_TO_KIND = {

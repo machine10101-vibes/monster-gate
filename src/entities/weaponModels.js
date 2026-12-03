@@ -635,6 +635,48 @@ function ironPick() {
   return c.done();
 }
 
+/**
+ * A smithed pickaxe in a metal's colours: an ash haft with a leather grip and metal bands, a socketed collar, and a
+ * curved head with a long spike on one side and a flat chisel on the other. The higher metals grow more: Mithril up
+ * gets a riveted cheek plate, Titanium up an edge inlay, and Rune and Dragonite a glowing seam down the head.
+ */
+function metalPick(T, rank = 0) {
+  const c = ctx();
+  haft(c, T, -8, 66, 2, T.wood, 0);
+  wrapRod(c, T, -8, 18, 2.2);
+  ringAt(c, 18, 2.3, T.guard, 1);
+  ringAt(c, -8, 2.4, T.guard, 1);
+  if (rank >= 2) ringAt(c, 40, 2.2, T.guard, 1);
+  // The collar the head sits in.
+  rod(c, 56, 68, 3.4, (x, y, z) => (z === 56 || z === 67 ? J(T.guard, x, y, z, 44, 0.04) : J(T.dark, x, y, z, 41, 0.05)));
+  const glow = rank >= 7;
+  for (let y = -22; y < 22; y++) {
+    const spike = y >= 0;
+    const a = Math.abs(y + 0.5) / 22;
+    const zc = 62 - Math.round(a * a * (spike ? 11 : 6));
+    // Spike side tapers to a point; chisel side stays broad and ends flat.
+    const th = spike ? Math.max(1, Math.round(4.2 * (1 - a * 0.9))) : Math.max(2, Math.round(4.2 * (1 - a * 0.35)));
+    const wide = spike ? (a > 0.6 ? 0 : 1) : 1;
+    for (let q = 0; q < th; q++) {
+      for (let x = -1 - wide; x <= wide; x++) {
+        const tip = a > 0.86;
+        let col = tip ? J(T.edge, y, q, x, 42, 0.02) : J(shade(T.blade, x < 0 ? 0.9 : 1.06), x, y, q, 43, 0.04);
+        if (rank >= 5 && q === 0 && !tip) col = J(T.edge, x, y, q, 45, 0.03);
+        if (glow && x === 0 && q === Math.floor(th / 2) && a < 0.8) col = T.glow;
+        c.set(x, y, zc + q - Math.floor(th / 2), col, glow && x === 0 && q === Math.floor(th / 2) && a < 0.8);
+      }
+    }
+  }
+  if (rank >= 3) {
+    // Riveted cheek plates either side of the collar.
+    for (const side of [-3, 2]) for (let y = -4; y <= 4; y++) for (let z = 58; z <= 66; z++) {
+      const rivet = (y === -3 || y === 3) && (z === 59 || z === 65);
+      c.set(side, y, z, rivet ? J(T.guardHi, side, y, z, 46, 0.03) : J(T.guard, side, y, z, 47, 0.05));
+    }
+  }
+  return c.done();
+}
+
 function fishingPole() {
   const T = THEMES.iron;
   const c = ctx();
@@ -1185,6 +1227,7 @@ const BUILDERS = {
       [`${m.id}spear`, () => spear(T, false)],
       [`${m.id}hammer`, () => metalHammer(T)],
       [`${m.id}onehammer`, () => metalHandHammer(KIT, T)],
+      [`${m.id}pickaxe`, () => metalPick(T, m.rank)],
     ];
   })),
   ironsword: () => sword(THEMES.iron, { guardHalf: 8, b: { z1: 86, w0: 9, tip: 0.82 } }),

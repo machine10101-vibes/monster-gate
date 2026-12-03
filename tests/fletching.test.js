@@ -16,11 +16,11 @@ function bag(goods = {}, xp = {}) {
 }
 
 test('every metal has its own arrowhead and arrow, with iron keeping the original ids', () => {
-  assert.equal(METALS.length, 7);
+  assert.equal(METALS.length, 9);
   assert.equal(headIdFor('iron'), 'arrowhead');
   assert.equal(arrowIdFor('iron'), 'iron_arrow');
   assert.deepEqual(ARROW_TYPES, ARROW_IDS);
-  assert.equal(ARROW_IDS.length, 7);
+  assert.equal(ARROW_IDS.length, 9);
   for (const m of METALS) {
     assert.ok(GOODS[headIdFor(m.id)], `${m.id} arrowhead is a good`);
     assert.ok(GOODS[arrowIdFor(m.id)], `${m.id} arrow is a good`);
@@ -29,14 +29,14 @@ test('every metal has its own arrowhead and arrow, with iron keeping the origina
     assert.ok(hasGoodsModel(headIdFor(m.id)), `${m.id} arrowhead has a 3D model`);
     assert.ok(hasGoodsModel(arrowIdFor(m.id)), `${m.id} arrow has a 3D model`);
   }
-  assert.equal(new Set(HEAD_IDS).size, 7);
+  assert.equal(new Set(HEAD_IDS).size, 9);
 });
 
 test('arrow metals unlock with their smithing level, and the top metal follows Fletching', () => {
   for (const m of METALS) assert.equal(arrowLevel(m), m.smith);
   assert.equal(topArrowMetal(1).id, 'copper');
   assert.equal(topArrowMetal(15).id, 'iron');
-  assert.equal(topArrowMetal(999).id, 'platinum');
+  assert.equal(topArrowMetal(999).id, 'dragonite');
   assert.ok(SKILL_ORDER.includes('fletching'));
   assert.equal(LEVEL_SKILLS.fletching.name, 'Fletching');
   assert.deepEqual(LEVEL_SKILLS.fletching.unlocks[0], [1, 'Copper arrows']);
