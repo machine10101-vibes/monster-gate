@@ -966,3 +966,10 @@
 - Not verified: real gameplay feel and balance of the new skills; World 1 multiplayer with the new skills; mobile layout of the trainer panel (CSS has a 720px breakpoint).
 - Performance note: the stable is about 164k triangles (it is placed in the city).
 - Commit and deploy: committed on ccr-81a4e261-p4hmfr. Not published (waiting for the user).
+
+## 2026-12-03 — Hunter rank is PvP rating only
+- Task: "The only thing Hunter rank should be involved with is a player's PVP rating".
+- Change: new `src/data/pvpRank.js` (letters F–S from Elo floors 0/1100/1200/1300/1450/1600/1800). `game.rank`/`rankLetter` now derive from the PvP rating (live from World 1, else cached `progress.data.pvp`). Rank no longer adds max HP, max Spirit, skill damage (`abilityMul`), bounty tier or Gate hunt rewards; the Gate hunt ladder uses its own `huntStep` (saved in the old `hunter.rank` field, so no save-format change). Bounty board tier now follows hunter level. HUD pill refreshes on welcome and on PvP match end. Stats/gear panels label it as PvP rank.
+- Server check: rating is server-owned (`characters.state.pvp`, written by pvp.js on match end; import resets it to 1000). No server change.
+- Verification: `npx vite build` ok; `npm test` 930 pass / 4 fail (same 4 pre-existing main failures: 141, 254, 497, 680); new `tests/pvp-rank.test.js` 2/2; `npm run test:persistence` 41/41; `node server/scripts/smoke.mjs` ok; Playwright: pill F→B at rating 1460, cached rating kept offline, maxHp 20, no page errors.
+- Not published (awaiting "publish").

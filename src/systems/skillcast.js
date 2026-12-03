@@ -483,11 +483,10 @@ export function castSkill(game, id) {
   return true;
 }
 
-/** Active skill damage grows with spent tree points and hunt rank. */
+/** Active skill damage grows with spent talent points. (Hunter rank is PvP standing only and adds nothing.) */
 export function abilityMul(game) {
   const spent = game.progress?.skillPoints?.().spent || 0;
-  const rank = game.rank || 0;
-  return 1 + spent * 0.05 + rank * 0.06;
+  return 1 + spent * 0.05;
 }
 
 function scaledSkill(game, s) {

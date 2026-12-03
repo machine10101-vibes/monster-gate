@@ -65,8 +65,9 @@ export class Bounties {
     return quiet ? null : { toast: 'The guild board posted new bounties.', hud: true };
   }
 
+  /** The board's tier (0-6): grows with the hunter's level. It is not Hunter rank, which is PvP-only. */
   rank() {
-    return this.progress.data.hunter?.rank | 0;
+    return Math.max(0, Math.min(6, Math.floor(((this.progress.hunterLevel || 1) - 1) / 4)));
   }
 
   slots() {

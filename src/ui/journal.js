@@ -1,7 +1,6 @@
 import { MONSTERS } from '../data/catalog.js';
 import { QUESTS, questById } from '../data/quests.js';
 
-const RANKS = ['F', 'E', 'D', 'C', 'B', 'A', 'S'];
 
 const TABS = [
   { id: 'quests', label: 'Quests' },
@@ -214,7 +213,7 @@ export function mountJournal(body, game) {
       box.appendChild(el('div', 'qj-points', `Beasts met: ${known} / ${MONSTERS.length}`));
     } else if (state.tab === 'challenges') {
       const left = game.bounties?.remainingClaims?.() ?? 6;
-      box.appendChild(el('div', 'qj-points', `Rank ${RANKS[game.rank] || 'F'} · ${left} claims left this hour`));
+      box.appendChild(el('div', 'qj-points', `${left} claims left this hour`));
     } else {
       box.appendChild(el('div', 'qj-points', `${game.journal.state.activity.length} entries`));
     }
@@ -497,7 +496,7 @@ export function mountJournal(body, game) {
     const wait = game.bounties?.msUntilRotate?.() || 0;
     const left = game.bounties?.remainingClaims?.() ?? 6;
     log.appendChild(el('p', '', 'The board in the guild hall does not close. Mira pins three bounties that rotate, plus the old rank hunt. Chickens are still not on it.'));
-    log.appendChild(el('p', '', `<b>Rank.</b> ${RANKS[game.rank] || 'F'}. <b>Claims left this hour.</b> ${left}. <b>New postings in</b> ${fmtWait(wait)}.`));
+    log.appendChild(el('p', '', `<b>Claims left this hour.</b> ${left}. <b>New postings in</b> ${fmtWait(wait)}.`));
     log.appendChild(el('p', 'qj-now', `${q.text} (${q.n}/${q.total})`));
     log.appendChild(el('p', '', 'Gold waits at the end of the rank count. Bounties pay coins and skill XP. Story quests in the other tab are separate.'));
     pane.appendChild(log);
