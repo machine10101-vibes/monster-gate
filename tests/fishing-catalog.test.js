@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FISH, GOODS, LEVEL_SKILLS, TOOLS, pickFish } from '../src/data/gathering.js';
 import { goodsVoxels, hasGoodsModel, poseFishingCatch } from '../src/world/gatherModels.js';
+import { CHARTER_FISH_SPOTS } from '../src/data/fishingCharter.js';
 import { buildWeaponVoxels } from '../src/entities/weaponModels.js';
 
 const catches = {
-  baitfish: ['net', 'fishnet', 'estuary'],
+  baitfish: ['net', 'large_net', 'estuary'],
   grouper: ['rod', 'large_reel', 'reef'],
   lobster: ['net', 'lobster_pot', 'reef_seabed'],
   king_crab: ['net', 'crab_pot', 'cold_seabed'],
@@ -49,5 +50,15 @@ test('five advanced gear models and catch motions are registered', () => {
     };
     poseFishingCatch(mesh, id, 0.5, 0.25);
     assert.ok(Number.isFinite(mesh.rotation.z), id);
+  }
+});
+
+test('charter spot families and required gear agree with every catch', () => {
+  for (const spot of CHARTER_FISH_SPOTS) {
+    assert.ok(TOOLS.some((tool) => tool.id === spot.tool));
+    for (const id of spot.catches) {
+      assert.equal(FISH[id]?.tool, spot.kind, id);
+      assert.equal(FISH[id]?.requiredTool, spot.tool, id);
+    }
   }
 });
