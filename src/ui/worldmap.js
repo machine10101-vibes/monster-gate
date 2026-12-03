@@ -13,8 +13,8 @@ function thumb(tile, game) {
   c.height = CELL;
   const ctx = c.getContext('2d');
   if (!tile.built) {
-    ctx.fillStyle = '#6d5a44';
-    ctx.fillRect(0, 0, CELL, CELL);
+    // Unbuilt Noreldin tiles resolve to sea in tiles.js, so keep the creator map continuous.
+    paintTileMap(c, tile);
     thumbs.set(tile.id, c);
     return c;
   }
