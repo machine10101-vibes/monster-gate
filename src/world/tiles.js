@@ -117,14 +117,17 @@ function buildTiles() {
   for (let tz = 0; tz < GRID; tz++) {
     if (CODES[tz].length !== GRID || NAMES[tz].length !== GRID) throw new Error('World map row ' + tz + ' is not 10 tiles');
     for (let tx = 0; tx < GRID; tx++) {
-      const code = CODES[tz][tx];
-      const biome = BIOMES[code];
-      if (!biome) throw new Error('Unknown biome ' + code);
+      const authoredCode = CODES[tz][tx];
       const southford = tz === 6 && tx === 4;
       const ring = RING[tx + ',' + tz];
       const gilantre = ring && String(ring[0]).startsWith('gilantre');
       const silverrunWest = ring && ring[0] === 'silverrunWest';
-      const built = code === 'O' || southford || !!ring;
+      const built = authoredCode === 'O' || southford || !!ring;
+      // Unbuilt Noreldin plots are open ocean until they are authored as land.
+      // This prevents phantom planned biomes surrounding the playable continent.
+      const code = built ? authoredCode : 'S';
+      const biome = BIOMES[code];
+      if (!biome) throw new Error('Unknown biome ' + code);
       tiles.push({
         id: `t${tx}-${tz}`,
         tx,
@@ -134,14 +137,14 @@ function buildTiles() {
         biome: gilantre ? 'town' : silverrunWest ? 'forest' : biome.id,
         biomeName: gilantre ? 'Town' : silverrunWest ? 'Forest' : biome.name,
         color: gilantre ? '#e6c36a' : silverrunWest ? BIOMES.F.color : biome.color,
-        name: NAMES[tz][tx],
+        name: built ? NAMES[tz][tx] : 'Open Water ' + (tz * GRID + tx + 1),
         blurb: code === 'O'
           ? 'The starter tile. Oakhollow, the fairy forest, Greyrock Pit, Mirrormere and the farm all sit on this one tile. Passes leave north, west, east and south into the neighboring tiles.'
           : southford
             ? 'South of Oakhollow. The south road drops through a pass beside the river and opens into Southford. A cave in the eastern bluff is the Darksycle Dragon\'s den. Lanes leave west into Longacre and east into Hayfield.'
             : ring
               ? ring[1]
-              : `${biome.blurb} Mapped, not built yet.`,
+              : 'Open ocean surrounding the authored land of Noreldin.',
         built,
         kind: code === 'O' ? 'oakhollow' : southford ? 'southford' : ring ? ring[0] : 'planned',
         seed: 400 + tz * 17 + tx * 13,
