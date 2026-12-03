@@ -320,7 +320,13 @@ export class World {
     if (this.instanceProps && !opts.tint) {
       const refs = this.instancePlace(parts, m, x, z, opts);
       // A tree of a woodcutting type: remember its instances so it can be felled.
-      if (parts.treeType && refs.length && !opts.noChop) (this.worldTrees ||= new WorldTrees(this)).add(parts.treeType, x, y, z, rotY, scale, refs);
+      if (parts.treeType && Array.isArray(refs) && refs.length && !opts.noChop) {
+        try {
+          (this.worldTrees ||= new WorldTrees(this)).add(parts.treeType, x, y, z, rotY, scale, refs);
+        } catch (e) {
+          console.warn('MG world tree skipped', e);
+        }
+      }
       return;
     }
     const b = this.batchFor(x, z);
@@ -505,7 +511,11 @@ export class World {
     // Every tile to Oakhollow's fullness, each in its own biome. Runs last so it only fills free ground.
     enrichWorld(this);
     // Willows by the water, acacias on the dry plains, frostwillows in the wastes, emberwood by the lava...
-    plantWoodlands(this);
+    try {
+      plantWoodlands(this);
+    } catch (e) {
+      console.warn('MG woodland planting skipped', e);
+    }
     buildFishingVillage(this);
     this.cave = buildCave(this);
     this.volcano = buildVolcanoDen(this);

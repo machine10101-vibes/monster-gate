@@ -442,3 +442,10 @@
 - Iteration 3: ResizeObserver on the hotbar re-runs the layout. Outcome: clear in portrait and landscape.
 - Test: tests/mg-hud.test.js pinned the old fullscreen condition text; updated to the new rule (still tap-only).
 - Limitation: no real iPad/Brave available here; verified with Chromium emulation only.
+
+## 2026-12-03 — iPad "is not iterable" on load
+- Task: iPad Brave fixes follow-up. Iteration 1.
+- Approach: reproduce with an emulated iPad (fresh guest) and search the Render logs. Exact error: "Failed to load: … is not iterable", reported by the user, not reproduced.
+- Root cause: unknown. It may depend on the device's saved data or be specific to WebKit.
+- Retry: hardened the code paths and added the file and line to the error text so the next report pinpoints it.
+- Outcome: pending a test on the user's device.

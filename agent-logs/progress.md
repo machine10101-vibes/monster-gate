@@ -892,3 +892,16 @@
 - Verification: npm run build ok; npm test 905/905 (new tests/ipad-browser.test.js); smoke ok; Chromium emulation of Brave iPad 820x1180 portrait and 1180x820 landscape: tablet detected, no overlay, canvas fills screen, one fullscreen attempt across 12 taps, menu clear of hotbar, no page errors.
 - Not covered: a real iPad with Brave (not available in this environment).
 - Status: committed and pushed to ccr-81a4e261-p4hmfr; not published.
+
+## 2026-12-03 — iPad: "Failed to load: … is not iterable" + landscape sizing
+- Could not reproduce the error: emulated iPad loads cleanly, and the Render logs have no "iterable" errors. Hardened instead:
+  - World-tree registration and woodland planting are guarded, so they cannot stop the load.
+  - The refs spread is replaced with a loop.
+  - Load errors now show the file and line, e.g. "(main.js:123)".
+- Landscape: on tablets the size is now the smaller of clientHeight and innerHeight, with settle passes at 350, 800 and 1500 ms after a rotation. The HUD is laid out against the pinned #app size.
+- Verified:
+  - build ok
+  - npm test: 907 pass, 4 fail (the same 4 also fail on main)
+  - smoke ok
+  - emulated iPad Pro 11 landscape: Ready, #app 1194×834 = window, no page errors
+- Not verified on a real iPad.

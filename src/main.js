@@ -226,6 +226,13 @@ function graphicsSize() {
   }
 }
 
+/** Where an error came from (first stack frame's file and line), so a player's report pinpoints it. */
+function faultWhere(err) {
+  const line = String(err?.stack || '').split('\n').find((l) => /\.js:\d+/.test(l));
+  const m = line && /([\w.-]+\.js):(\d+)/.exec(line);
+  return m ? ` (${m[1]}:${m[2]})` : '';
+}
+
 class Game {
   constructor() {
     this.canvas = document.getElementById('game');
@@ -482,7 +489,7 @@ class Game {
     console.error(err);
     const loading = document.getElementById('loading');
     const text = document.getElementById('load-text');
-    if (loading && text && !loading.classList.contains('hidden')) text.textContent = 'Failed to load: ' + message;
+    if (loading && text && !loading.classList.contains('hidden')) text.textContent = 'Failed to load: ' + message + faultWhere(err);
     if (this.charSelect?.active) this.charSelect.note(message, true, true);
     else this.hud?.toast?.(message, 6000);
   }
@@ -2228,8 +2235,9 @@ class Game {
       this.resize();
     });
     // One more pass once a burst of viewport events (rotation, toolbar, keyboard) has settled.
-    clearTimeout(this.resizeSettle);
-    this.resizeSettle = setTimeout(() => this.resize(), 350);
+    // iPad browsers finish a rotation late, so look again a little later too.
+    for (const t of this.resizeSettle || []) clearTimeout(t);
+    this.resizeSettle = [350, 800, 1500].map((ms) => setTimeout(() => this.resize(), ms));
   }
 
   resize() {
@@ -2248,8 +2256,12 @@ class Game {
       } else if (tablet || zoomed) {
         // iPad: the toolbar does not slide away, so the layout viewport is the screen. The visual viewport
         // also shrinks for the on-screen keyboard and for zoom, which squashed the whole game on iPad Brave.
-        w = document.documentElement.clientWidth || window.innerWidth;
-        h = document.documentElement.clientHeight || window.innerHeight;
+        // After a rotation iOS can report one of the two stale for a while: take the smaller, so nothing
+        // hangs below the toolbar, and the settle passes pick up the final size.
+        const cw = document.documentElement.clientWidth || window.innerWidth;
+        const ch = document.documentElement.clientHeight || window.innerHeight;
+        w = Math.min(cw, window.innerWidth || cw);
+        h = Math.min(ch, window.innerHeight || ch);
       } else if (vv) {
         w = vv.width;
         h = vv.height;
@@ -5711,7 +5723,7 @@ async function startGame() {
       showBootGlFail();
       return;
     }
-    document.getElementById('load-text').textContent = 'Failed to load: ' + e.message;
+    document.getElementById('load-text').textContent = 'Failed to load: ' + e.message + faultWhere(e);
   });
 }
 

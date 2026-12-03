@@ -43,7 +43,7 @@ export class WorldTrees {
     const id = worldTreeId(type, x, z);
     if (this.byId.has(id)) {
       // Two props stamped on the same half-unit (a canopy and its trunk set): one node draws both.
-      this.byId.get(id).refs.push(...refs);
+      for (const r of refs || []) this.byId.get(id).refs.push(r);
       return this.byId.get(id);
     }
     const self = this;

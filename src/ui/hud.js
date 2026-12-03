@@ -214,6 +214,13 @@ function paintMinimapArrow(ctx, x, y, yaw, { fill = '#e9fff1', stroke = '#000', 
   ctx.restore();
 }
 
+/** The game frame's size when it is pinned (iPad, phone landscape), so the HUD fits what is drawn. */
+function appSize() {
+  const app = typeof document !== 'undefined' && document.getElementById?.('app');
+  if (!app?.style?.width) return { w: 0, h: 0 };
+  return { w: app.clientWidth || 0, h: app.clientHeight || 0 };
+}
+
 export class HUD {
   constructor() {
     const $ = (id) => document.getElementById(id);
@@ -263,8 +270,8 @@ export class HUD {
   layoutHud() {
     const touch = document.body.classList.contains('touch');
     applyHudLayout(document.documentElement, {
-      w: window.innerWidth || 1280,
-      h: window.innerHeight || 800,
+      w: appSize().w || window.innerWidth || 1280,
+      h: appSize().h || window.innerHeight || 800,
       touch,
     });
     // The layout model sizes the hotbar at --ui 1; on a tall portrait iPad it is scaled up and runs
@@ -674,8 +681,8 @@ export class HUD {
   cullPlatesOverHud() {
     const safe = measureHudSafeRects();
     const vp = {
-      w: window.innerWidth || document.documentElement?.clientWidth || 0,
-      h: window.innerHeight || document.documentElement?.clientHeight || 0,
+      w: appSize().w || window.innerWidth || document.documentElement?.clientWidth || 0,
+      h: appSize().h || window.innerHeight || document.documentElement?.clientHeight || 0,
     };
     for (const el of this.plates.values()) {
       if (el.style.display === 'none') {
