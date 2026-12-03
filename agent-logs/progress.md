@@ -861,3 +861,9 @@
 - Verification: npm test 894/894 pass (new tests/skill-trees-pet.test.js; paladin test updated for 8 skills per path); npm run build ok; node server/scripts/smoke.mjs ok; browser check (headless Chromium): pet bar shown above stamina, Defensive toggles, rival capstone refused and shown locked, no page errors.
 - Not covered: manual hands-on play of every new skill in combat; MMO server does not enforce the capstone choice (client-side rule only).
 - Status: committed and pushed to ccr-81a4e261-p4hmfr; not published.
+
+## 2026-12-03 — World map shows Casindora's outline
+- Cause: the player map only spanned Noreldin's tile grid plus the four built Falenstine tiles (with a square sea patch around them), so the rest of Casindora and the sea between were never drawn.
+- Fix (src/world/world.js buildMinimap + paintContinentOutline): map extent covers all of Casindora's 20x10 grid; everything east of Noreldin is open sea; Casindora's land tiles are painted in their biome colours with a smoothed, noise-roughened coastline and wandering biome borders; built Falenstine tiles are laid over it from real terrain.
+- Verification: npm test 894/894; npm run build ok; smoke ok; headless browser screenshot of the Map panel shows both continents with ocean between, no page errors.
+- Status: committed and pushed to ccr-81a4e261-p4hmfr; not published.
