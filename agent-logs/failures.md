@@ -476,3 +476,8 @@
   - npm test: 908 pass, 4 fail (the same 4 also fail on main)
   - smoke ok
 - Reflection: the client stack report was the step that found the cause. Keep /client-error.
+
+### 2026-12-03 13:24 UTC | Tide Ledger and Windward charter | iteration 1–3
+- Clean install initially failed with ENOENT opening the default npm cache under the read-only home. Retried with a writable temporary cache; installs succeeded.
+- Initial baseline had four regressions in tests covering charter catalog, quest marker, region naming and the den registry. Aligned the catalog and region name and updated the stale marker and den expectations to cover the new content. A missing module import in the first build and a stale mining-only sync helper assertion were corrected. The final build and 914-test suite pass.
+- Desktop Chromium full-game instrumentation timed out waiting on its DevTools response. A smaller Chromium harness using the actual voyage UI, CSS, and charter map/boat modules passed the crossing and return checks. World 1 booking, reconnect, catch, and return also passed over local WebSockets. Full signed-in gameplay was not verified.

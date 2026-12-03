@@ -101,5 +101,5 @@ test('a hunter whose screen is ahead of the saved account gets a sync and a retr
   const g = src('../src/systems/gather.js');
   assert.match(g, /\^Requires \.\* \\\(your saved level is \\d\+\\\)/);
   assert.match(g, /g\.scheduleAccountSave\?\.\(\{ force: true \}\)/);
-  assert.match(g, /localLevelMeets\(n\)/);
+  assert.match(g, /localLevelMeets\(n, catchId\)/);
 });

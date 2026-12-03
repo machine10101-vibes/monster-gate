@@ -142,7 +142,7 @@ export const LEVEL_SKILLS = {
     id: 'fishing',
     name: 'Fishing',
     color: '#4ec8ff',
-    blurb: 'Fish Mirrormere from the dock and work the Silverrun river with a net or pole. Ice holes on the Glimmerfrost lake give up pike and sturgeon, and the long pirate dock on the jungle coast gives up tuna, stingray and tiger shark. Cook a catch on a campfire for Cooking experience and a stronger meal.',
+    blurb: 'Fish Mirrormere from the dock and work the Silverrun river with a net or pole. Ice holes on the Glimmerfrost lake give up pike and sturgeon, and the long pirate dock on the jungle coast gives up tuna, stingray and tiger shark. Follow the Tide Ledger from Mira in Oak Hallow to unlock advanced gear. Book a charter at Windward Haven to fish the reef, cold seabed, warm current, and deep sea. Cook your catches for Cooking experience.',
     effect: (lvl) => `${Math.round(fishChance(FISH.shrimp, lvl) * 100)}% shrimp catch chance`,
     get unlocks() { return Object.values(FISH).map((fish) => [fish.level, `${fish.name} (${fish.toolName})`]).sort((a, b) => a[0] - b[0]); },
   },
@@ -345,7 +345,7 @@ export const FISH = {
     cookXp: 115,
   },
   baitfish: {
-    id: 'baitfish', name: 'Bait fish', tool: 'net', requiredTool: 'large_net', toolName: 'large net',
+    id: 'baitfish', name: 'Bait fish', tool: 'net', toolName: 'small net',
     level: 5, xp: 22, base: 0.42, odds: 1, habitat: 'estuary',
     catchText: 'You scoop up a shoal of bait fish.', cooked: 'cooked_baitfish',
     cookHeal: 5, cookPrice: 12, cookXp: 10,
@@ -599,6 +599,8 @@ export const SHAFT_FROM_LOG = {
 };
 export const SHAFT_LOGS = Object.keys(SHAFT_FROM_LOG);
 export const SHAFT_IDS = Object.values(SHAFT_FROM_LOG);
+
+export const FISHING_QUEST_TOOLS = ['fishnet', 'large_net', 'lobster_pot', 'crab_pot', 'large_reel', 'ocean_reel'];
 
 export const TOOLS = [
   { id: 'pickaxe', held: 'pick', name: 'Iron Pickaxe', desc: 'Mining starter tool. Better pickaxes shorten the time between ore-chance strikes.' },

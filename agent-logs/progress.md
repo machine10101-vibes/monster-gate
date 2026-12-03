@@ -934,3 +934,11 @@
   - npm test: 908 pass, 4 fail (the same 4 also fail on main)
   - Emulated iPad with Brave UA, where fullscreen is refused: the help toast shows.
 - The cause is not yet confirmed on the real device.
+
+## 2026-12-03 — Resume the Tide Ledger and Windward fishing charter
+- Resume base: 5b57205 (the interrupted branch's fishing scaffolding was already on main).
+- Finish the eleven-chapter quest integration, first net and advanced tool entitlements, fresh catch progress, catch animations, and matching fishing stations. Bait fish are reachable in the lower Silverrun; sturgeon remain at the Glimmerfrost ice holes.
+- Wire the existing Windward village and animated crossing to World 1. One confirmed booking debits 75 gold and persists the offshore landing in the same versioned write. Return costs nothing. No new table, migration, or dependencies.
+- Verification: production build, 914 game/server tests, 41 persistence tests, local two-client smoke. The charter socket integration test checks denial away from the dock and without funds, one charge, reconnect offshore, squid award, and free return. The Chromium module harness checks visual motion and crossing/return plus charter map origin. Full signed-in browser play is unverified.
+- Review improvement: keep a cross-layer acceptance test for any new voyage that checks map origin, movement bounds, saved position and fare together.
+- Deployment: not deployed. Awaiting review on the task branch.

@@ -33,7 +33,7 @@ test('Mira shows a gold ! for the offering talk, then a green ! to continue', ()
 
   const first = j.finishTalk('restless', 'lore');
   assert.equal(first.ok, true);
-  assert.equal(j.markFor('guild'), '', 'visit the gate — no bang on Mira');
+  assert.equal(j.markFor('guild'), QUEST_MARK_OFFER, 'Mira can offer fishing while the main quest asks you to visit the gate');
 
   const visit = j.pulse({ x: 0, z: 0 }, { gate: { x: 0, z: 0 } });
   assert.ok(visit.some((e) => e.advance || e.complete));

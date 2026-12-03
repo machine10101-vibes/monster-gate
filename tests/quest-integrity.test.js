@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { QUESTS, questById } from '../src/data/quests.js';
-import { GOODS } from '../src/data/gathering.js';
+import { GOODS, TOOLS } from '../src/data/gathering.js';
 import { MONSTER_BUILDERS } from '../src/entities/monsters.js';
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -40,7 +40,7 @@ test('every quest step points at something that exists in the world', () => {
         if (!(s.count > 0)) problems.push(`${where}: gather count`);
         if (!GOODS[s.fish]) problems.push(`${where}: no catch ${s.fish}`);
       }
-      if (s.toolReward && s.toolReward !== 'fishnet') problems.push(`${where}: unknown tool reward ${s.toolReward}`);
+      if (s.toolReward && !TOOLS.some((tool) => tool.id === s.toolReward)) problems.push(`${where}: unknown tool reward ${s.toolReward}`);
       if (s.kind === 'kill') {
         if (!(s.count > 0)) problems.push(`${where}: kill count`);
         for (const t of s.types || []) if (!MONSTER_BUILDERS[t]) problems.push(`${where}: no monster ${t}`);

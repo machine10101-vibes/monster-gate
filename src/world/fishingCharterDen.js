@@ -68,7 +68,7 @@ export function buildFishingCharterDen(world) {
 
   let elapsed = 0;
   return {
-    name: C.name, banner: ['Windward Sea', C.name], area: C.zone,
+    name: C.name, origin: { x: C.ox, z: C.oz }, w: C.w, d: C.d, interior: true, banner: ['Windward Sea', C.name], area: C.village,
     areaBanner: ['Windward Haven', C.village], enterNote: 'Cast from the charter vessel. Ask Captain Mera to return to Windward Haven.',
     outdoor: true, group, minimap: mapCanvas(), lights: [],
     spawn: C.spawn, outside: C.return, posts: [], state: [], cool: 0,
