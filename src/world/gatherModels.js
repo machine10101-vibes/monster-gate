@@ -781,23 +781,23 @@ function coastalFishModel(kind) {
   const styles = {
     baitfish: [22, 3, 0.5, 0x669aa3, 0xcddde0, 0x3f7581, 111],
     grouper: [34, 8, 0.82, 0x836a53, 0xc9ad84, 0x5d4938, 112],
-    gianteel: [56, 3, 0.48, 0x344b47, 0xb5b29a, 0x263b35, 113],
+    giant_eel: [56, 3, 0.48, 0x344b47, 0xb5b29a, 0x263b35, 113],
   };
   const [L, rh, wide, back, belly, fin, seed] = styles[kind];
   const { M, x0, cy, cz } = fishBody({
     L, rh, wide, sz: kind === 'grouper' ? 16 : 10, seed, tailLen: 10,
-    prof: (t) => (rh - 0.6) * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), kind === 'gianteel' ? 0.25 : 0.65) + 0.6,
+    prof: (t) => (rh - 0.6) * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), kind === 'giant_eel' ? 0.25 : 0.65) + 0.6,
     paint: (u, t, x, y, z) => u > 0.15
       ? kind === 'grouper' && hash3(x, y, z, seed) > 0.83 ? shade(back, 0.65) : back
       : u > -0.4 ? shade(back, 1.18) : belly,
   });
   const mid = Math.round(cz);
-  for (let k = 0; k < (kind === 'gianteel' ? 37 : 10); k++) {
+  for (let k = 0; k < (kind === 'giant_eel' ? 37 : 10); k++) {
     const x = x0 + 8 + k;
-    const height = kind === 'gianteel' ? 3 : Math.round(4 * Math.sin(Math.PI * k / 10));
+    const height = kind === 'giant_eel' ? 3 : Math.round(4 * Math.sin(Math.PI * k / 10));
     for (let d = 0; d < height; d++) M.set(x, cy + rh - 1 + d, mid, fin);
   }
-  fishTail(M, x0 + L, cy, [mid - 1, mid], 7, kind === 'gianteel' ? 3 : 7, kind === 'gianteel' ? 3 : 7, fin, seed + 1);
+  fishTail(M, x0 + L, cy, [mid - 1, mid], 7, kind === 'giant_eel' ? 3 : 7, kind === 'giant_eel' ? 3 : 7, fin, seed + 1);
   fishEyes(M, x0 + 3, cy + 1);
   return [M, kind === 'baitfish' ? 0.08 : 0.05, Math.floor((x0 + L) / 2), cy, cz];
 }
@@ -942,12 +942,12 @@ const GOODS_MODELS = {
   tigershark: tigerSharkModel,
   baitfish: () => coastalFishModel('baitfish'),
   grouper: () => coastalFishModel('grouper'),
-  gianteel: () => coastalFishModel('gianteel'),
+  giant_eel: () => coastalFishModel('giant_eel'),
   lobster: () => crustaceanModel(false),
-  kingcrab: () => crustaceanModel(true),
+  king_crab: () => crustaceanModel(true),
   jellyfish: jellyfishModel,
-  seaturtle: seaTurtleModel,
-  giantsquid: giantSquidModel,
+  sea_turtle: seaTurtleModel,
+  giant_squid: giantSquidModel,
   cooked_shrimp: () => tintFish('shrimp', 'cooked'),
   cooked_trout: () => tintFish('trout', 'cooked'),
   cooked_pikeminnow: () => tintFish('pikeminnow', 'cooked'),
@@ -966,7 +966,7 @@ const GOODS_MODELS = {
   burnt_tuna: () => tintFish('tuna', 'burnt'),
   burnt_stingray: () => tintFish('stingray', 'burnt'),
   burnt_tigershark: () => tintFish('tigershark', 'burnt'),
-  ...Object.fromEntries(['baitfish','grouper','gianteel','lobster','kingcrab','jellyfish','seaturtle','giantsquid'].flatMap((id) => [
+  ...Object.fromEntries(['baitfish','grouper','giant_eel','lobster','king_crab','jellyfish','sea_turtle','giant_squid'].flatMap((id) => [
     [`cooked_${id}`, () => tintFish(id, 'cooked')],
     [`burnt_${id}`, () => tintFish(id, 'burnt')],
   ])),
