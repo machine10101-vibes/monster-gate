@@ -51,7 +51,7 @@ function publicListing(l, userId) {
 }
 
 /** Counts a hunter holds on World 1 that the Exchange can draw on. */
-function vaultOf(state = {}) {
+export function vaultOf(state = {}) {
   const pick = (m) => Object.fromEntries(Object.entries(m || {}).filter(([, n]) => Number(n) > 0).map(([k, n]) => [k, Number(n)]));
   return {
     gold: Number(state.gold) || 0,

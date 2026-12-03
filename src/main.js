@@ -73,7 +73,7 @@ import {
   showGlFailPanel,
 } from './ui/glFail.js';
 import { applyWeaponCursor } from './ui/weaponCursor.js';
-import { Progress } from './systems/progress.js';
+import { BAG_SLOTS, Progress } from './systems/progress.js';
 import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
 import { Journal } from './systems/journal.js';
 import { Bounties } from './systems/bounties.js';
@@ -118,6 +118,7 @@ import { monsterAudible, shakeFalloff } from './engine/shakeFalloff.js';
 import { noteLoot } from './ui/lootFeed.js';
 import { hideLootWindow, lootWindowTarget, refreshLootWindow, showLootWindow } from './ui/lootWindow.js';
 import { Targeting } from './systems/targeting.js';
+import { tradeMessage } from './data/trade.js';
 import { mountTargetFrame } from './ui/targetFrame.js';
 import { armoredDamage, hitChance } from './data/combatStats.js';
 import { exitGameFullscreen, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
@@ -2312,6 +2313,140 @@ class Game {
       if (ref.k === 'good') it.count = pr.good(ref.id);
       else if (ref.k === 'part') it.count = pr.count(ref.id);
     }
+  }
+
+  /* ------------------------------ trading ------------------------------ */
+
+  tradeRequest(player) {
+    if (!player?.id) return false;
+    if (this.tradeState) {
+      this.hud.toast('You are already trading.', 1400);
+      return false;
+    }
+    if (!this.mmo?.requestTrade?.(player.id)) {
+      this.hud.toast(tradeMessage('trade_offline'), 1800);
+      return false;
+    }
+    return true;
+  }
+
+  /** How many bag slots are free, told to the trading partner. */
+  freeSlots() {
+    try {
+      return Math.max(0, BAG_SLOTS - this.progress.bagSlotsUsed());
+    } catch {
+      return 28;
+    }
+  }
+
+  repaintTrade() {
+    this.tradeView?.();
+  }
+
+  hideTradeInvite() {
+    document.getElementById('trade-invite')?.remove();
+    clearInterval(this.tradeInviteTimer);
+  }
+
+  showTradeInvite(msg) {
+    this.hideTradeInvite();
+    const hud = document.getElementById('hud');
+    if (!hud) return;
+    const box = document.createElement('div');
+    box.id = 'trade-invite';
+    box.className = 'mg-frame pe';
+    box.setAttribute('role', 'dialog');
+    const name = String(msg.from_name || 'A hunter').slice(0, 24);
+    box.innerHTML = `<small>Trade request</small><p><b></b> wants to trade with you.</p><p class="mg-social-count"></p>
+      <div class="mg-social-btns"><button type="button" class="mg-btn" data-act="yes">Accept</button><button type="button" class="mg-btn quiet" data-act="no">Decline</button></div>`;
+    box.querySelector('b').textContent = name;
+    hud.appendChild(box);
+    const count = box.querySelector('.mg-social-count');
+    const tick = () => {
+      const left = Math.max(0, Math.ceil(((msg.expires_at || 0) - Date.now()) / 1000));
+      count.textContent = left ? `Expires in ${left}s` : '';
+      if (!left && (msg.expires_at || 0) < Date.now() - 2000) this.hideTradeInvite();
+    };
+    tick();
+    this.tradeInviteTimer = setInterval(tick, 500);
+    box.querySelector('[data-act="yes"]').onclick = () => { this.mmo?.respondTrade(msg.from_id, true); this.hideTradeInvite(); };
+    box.querySelector('[data-act="no"]').onclick = () => { this.mmo?.respondTrade(msg.from_id, false); this.hideTradeInvite(); };
+    this.audio.select?.();
+  }
+
+  /** Every trade_* frame from the world. */
+  onTradeFrame(msg) {
+    const t = msg.type;
+    if (t === 'trade_request') return this.showTradeInvite(msg);
+    if (t === 'trade_pending') {
+      this.hud.toast(`Trade request sent to ${msg.to_name || 'that hunter'}.`, 1800);
+      return;
+    }
+    if (t === 'trade_open') {
+      this.hideTradeInvite();
+      this.tradeState = {
+        id: msg.trade_id,
+        partner: msg.partner,
+        stage: 1,
+        mine: { gold: 0, items: [], accepted: false },
+        theirs: { gold: 0, items: [], accepted: false, free: 28 },
+        vault: null,
+        note: '',
+      };
+      this.hud.openPanel('trade', this);
+      this.hud.panelId = 'trade';
+      this.audio.select();
+      this.mmo?.marketRequest?.('market_mine').then((r) => {
+        if (this.tradeState && r?.ok) {
+          this.tradeState.vault = r.vault || null;
+          this.repaintTrade();
+        }
+      });
+      return;
+    }
+    const st = this.tradeState;
+    if (t === 'trade_state') {
+      if (!st || st.id !== msg.trade_id) return;
+      st.stage = msg.stage;
+      st.mine = msg.mine;
+      st.theirs = msg.theirs;
+      st.partner = msg.partner || st.partner;
+      this.repaintTrade();
+      return;
+    }
+    if (t === 'trade_error') {
+      this.hud.toast(tradeMessage(msg.code), 2200);
+      if (st) { st.note = tradeMessage(msg.code); this.repaintTrade(); }
+      return;
+    }
+    if (t === 'trade_cancel') {
+      this.hideTradeInvite();
+      this.hud.toast(tradeMessage(msg.reason), 2400);
+      this.endTrade();
+      return;
+    }
+    if (t === 'trade_done') {
+      if (!st) return;
+      // What left this hunter's bag, then what arrived. The server already moved it in its own record.
+      for (const it of msg.gave?.items || []) this.marketTake(it.kind, it.id, it.qty);
+      if (msg.gave?.gold) this.marketGold(-msg.gave.gold);
+      for (const it of msg.got?.items || []) this.marketGive(it.kind, it.id, it.qty);
+      if (msg.got?.gold) this.marketGold(msg.got.gold);
+      this.hud.toast('Trade complete.', 2200);
+      this.audio.quest?.();
+      st.finished = true;
+      this.endTrade();
+    }
+  }
+
+  /** Closes the trade window and forgets the trade. */
+  endTrade() {
+    const st = this.tradeState;
+    if (!st) return;
+    st.finished = true;
+    this.tradeState = null;
+    this.tradeView = null;
+    if (this.hud.panelOpen && this.hud.panelId === 'trade') this.hud.closePanel();
   }
 
   /** Asks the world for another hunter's equipment; the answer opens their inspect window. */

@@ -321,11 +321,11 @@ test('social error codes map to friendly friends/party copy', () => {
 
 test('nameplate menu lists whisper and block only when welcome.features includes them', () => {
   const none = hunterMenuItems({ friends: true, party: true, whisper: false, block: false });
-  assert.deepEqual(none.map((i) => i.act), ['inspect', 'follow', 'friend', 'party', 'mute']);
+  assert.deepEqual(none.map((i) => i.act), ['trade', 'inspect', 'follow', 'friend', 'party', 'mute']);
   const all = hunterMenuItems({ friends: true, party: true, whisper: true, block: true });
-  assert.deepEqual(all.map((i) => i.act), ['inspect', 'follow', 'friend', 'party', 'mute', 'whisper', 'block', 'ignore']);
+  assert.deepEqual(all.map((i) => i.act), ['trade', 'inspect', 'follow', 'friend', 'party', 'mute', 'whisper', 'block', 'ignore']);
   const self = hunterMenuItems({ whisper: true }, { isSelf: true });
-  assert.ok(!self.some((i) => i.act === 'inspect' || i.act === 'follow'), 'no inspecting or following yourself');
+  assert.ok(!self.some((i) => i.act === 'inspect' || i.act === 'follow' || i.act === 'trade'), 'no inspecting or following yourself');
   const offline = hunterMenuItems({ whisper: true, block: true }, { offline: true });
   assert.deepEqual(offline.map((i) => i.act), ['friend', 'party']);
 });

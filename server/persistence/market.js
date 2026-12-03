@@ -8,7 +8,7 @@ import { requireUserId } from './ids.js';
  * them step for step so the World 1 server and its tests behave the same without a database.
  */
 
-export const MARKET_CODES = ['market_invalid', 'market_limit', 'market_not_owned', 'market_gone', 'market_own', 'market_gold', 'market_have_gear', 'market_full', 'character_not_found', 'spend_invalid'];
+export const MARKET_CODES = ['market_invalid', 'market_limit', 'market_not_owned', 'market_gone', 'market_own', 'market_gold', 'market_have_gear', 'market_full', 'character_not_found', 'spend_invalid', 'trade_invalid'];
 
 export const marketError = (code) => new PersistenceError(code, code);
 
@@ -168,6 +168,62 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
       return { version: writeState(userId, state) };
     },
 
+
+    /**
+     * Swaps two hunters' offers in one step: each side gives its offer and receives the other's. Either everything
+     * moves or nothing does.
+     */
+    async trade({ aId, bId, aOffer, bOffer }) {
+      if (!aId || !bId || aId === bId) throw marketError('trade_invalid');
+      const check = (o) => {
+        if (!o || !(o.gold >= 0 && o.gold <= 1_000_000)) throw marketError('trade_invalid');
+        for (const [bag, map] of [['goods', o.goods], ['materials', o.materials]]) {
+          for (const [k, v] of Object.entries(map || {})) if (!ID_RE.test(k) || !(Number(v) >= 1 && Number(v) <= 99999)) throw marketError('trade_invalid');
+          void bag;
+        }
+        for (const g of o.gear || []) if (!ID_RE.test(g)) throw marketError('trade_invalid');
+      };
+      check(aOffer);
+      check(bOffer);
+      const sa = stateOf(aId);
+      const sb = stateOf(bId);
+      const apply = (state, out, inn) => {
+        const gold = Number(state.gold) || 0;
+        if (gold < out.gold) throw marketError('market_gold');
+        const next = gold - out.gold + inn.gold;
+        if (next > 1_000_000) throw marketError('market_full');
+        state.gold = next;
+        for (const [kind, bag] of [['goods', 'goods'], ['materials', 'materials']]) {
+          for (const [k, v] of Object.entries(out[kind] || {})) {
+            const have = Number(state[bag]?.[k]) || 0;
+            if (have < v) throw marketError('market_not_owned');
+            state[bag] = { ...state[bag], [k]: have - v };
+          }
+        }
+        for (const g of out.gear || []) {
+          if (state.crafted?.[g] !== true) throw marketError('market_not_owned');
+          state.crafted = { ...state.crafted };
+          delete state.crafted[g];
+        }
+        for (const [kind, bag] of [['goods', 'goods'], ['materials', 'materials']]) {
+          for (const [k, v] of Object.entries(inn[kind] || {})) {
+            const have = Number(state[bag]?.[k]) || 0;
+            if (have + v > 99999) throw marketError('market_full');
+            state[bag] = { ...(state[bag] || {}), [k]: have + v };
+          }
+        }
+        for (const g of inn.gear || []) {
+          if (state.crafted?.[g] === true) throw marketError('market_have_gear');
+          state.crafted = { ...(state.crafted || {}), [g]: true };
+        }
+      };
+      apply(sa, aOffer, bOffer);
+      apply(sb, bOffer, aOffer);
+      const aVersion = writeState(aId, sa);
+      const bVersion = writeState(bId, sb);
+      return { aVersion, bVersion };
+    },
+
     async search({ items = null, minPrice = 0, maxPrice = 0, sort = 'price', offset = 0, limit = 24, excludeSeller = null }) {
       const allow = items ? new Set(items.map((t) => t.kind + ':' + t.id)) : null;
       let rows = [...listings.values()].filter((l) => open(l)
@@ -223,6 +279,10 @@ export function createSupabaseMarket(db) {
     async spend({ userId, gold = 0, goods = {}, materials = {}, gear = [] }) {
       const r = await call('inventory_spend', { p_user: userId, p_gold: gold, p_goods: goods, p_materials: materials, p_gear: gear });
       return { version: Number(r?.version) || undefined };
+    },
+    async trade({ aId, bId, aOffer, bOffer }) {
+      const r = await call('market_trade', { p_a: aId, p_b: bId, p_a_offer: aOffer, p_b_offer: bOffer });
+      return { aVersion: Number(r?.a_version) || undefined, bVersion: Number(r?.b_version) || undefined };
     },
     async search({ items = null, minPrice = 0, maxPrice = 0, sort = 'price', offset = 0, limit = 24, excludeSeller = null }) {
       let q = db.from('market_listings').select('*', { count: 'exact' }).eq('status', 'active').gt('expires_at', new Date().toISOString());

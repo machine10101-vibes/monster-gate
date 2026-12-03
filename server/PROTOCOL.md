@@ -437,3 +437,9 @@ Storage: `supabase/migrations/20261127180000_gilantre_exchange.sql` (table `mark
 - `inspect` `{ target_id }` returns `inspect_result` `{ ok, id, name, look, gear }` (equipment only, never stats); one per 700 ms.
 - `heal_target` `{ target_id, amount }`: a heal on another hunter. The server checks they are online, not the caster, within 26 units, not more than one per 600 ms, and (in the Colosseum) on the same team; the amount is capped at 60. The target receives `healed` `{ from_id, from_name, amount }` and applies it to their own health.
 - `move` carries `max_hp`; player views carry `max_hp` so the target frame can show a hunter's health bar.
+
+## Trading (hunter to hunter)
+
+Client to server: `trade_request {target_id}`, `trade_respond {from_id, accept}`, `trade_offer {trade_id, offer:{gold, items:[{kind,id,qty}]}, free}`, `trade_accept {trade_id, stage}`, `trade_cancel {trade_id}`.
+Server to client: `trade_request`, `trade_pending`, `trade_open`, `trade_state {stage, mine, theirs}`, `trade_done {gave, got}`, `trade_cancel {reason}`, `trade_error {code}`.
+Rules: within 14 units (cancelled beyond 24), neither hunter busy or in a Colosseum match, offers checked against World 1's record of what each holds, any offer change clears both accepts, two accepts (offer screen then confirm screen), then `persist.market.trade` swaps both offers in one transaction (SQL: `market_trade`, migration 20261203090000_player_trade.sql). All or nothing.

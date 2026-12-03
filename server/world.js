@@ -27,6 +27,7 @@ import { applyStatOverrides } from '../src/data/statOverrides.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
+import { WorldTrade } from './trade.js';
 import { WorldMarket } from './market.js';
 import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE_STATES, giantSkillHits, pickGiantSkill } from '../src/data/giantBudge.js';
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
@@ -185,6 +186,7 @@ export class World {
     });
     this.pvp = opts.pvp || createPvpRuntime(this);
     this.market = new WorldMarket(this);
+    this.trade = new WorldTrade(this);
   }
 
   async idle() {
@@ -325,6 +327,7 @@ export class World {
         }
       }
       else if (this.market.isMarketType(msg.type)) void this.market.handle(session, msg);
+      else if (this.trade.isTradeType(msg.type)) void this.trade.handle(session, msg);
       else if (msg.type === 'gear_report') this.gearReport(session, msg);
       else if (msg.type === 'inspect') this.inspect(session, msg);
       else if (msg.type === 'heal_target') this.healTarget(session, msg);
@@ -1109,6 +1112,7 @@ export class World {
   drop(session, closeSocket = false) {
     if (session.gone) return;
     this.pvp.disconnect(session);
+    this.trade.leave(session);
     session.gone = true;
     if (session.helloTimer) clearTimeout(session.helloTimer);
     if (session.authed && session.id) {
@@ -1310,6 +1314,7 @@ export class World {
 
   tick() {
     const t = this.now();
+    this.trade.tick();
     for (const p of [...this.players.values()]) {
       if (t - p.last > IDLE_MS) this.drop(p, true);
     }

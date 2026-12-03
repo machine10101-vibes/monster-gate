@@ -725,6 +725,10 @@ export class MmoClient {
       this.game?.onInspectResult?.(msg);
       return;
     }
+    if (typeof msg.type === 'string' && msg.type.startsWith('trade_')) {
+      this.game?.onTradeFrame?.(msg);
+      return;
+    }
     if (msg.type === 'healed') {
       this.game?.onHealed?.(msg);
       return;
@@ -1044,6 +1048,19 @@ export class MmoClient {
     this.ws.send(encode('rift_chest_claim'));
     return true;
   }
+
+  /** Hunter-to-hunter trading. The world checks distance, holdings and who is busy, and swaps both offers in one step. */
+  tradeSend(type, body = {}) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false) return false;
+    this.ws.send(encode(type, body));
+    return true;
+  }
+
+  requestTrade(targetId) { return this.tradeSend('trade_request', { target_id: String(targetId) }); }
+  respondTrade(fromId, accept) { return this.tradeSend('trade_respond', { from_id: String(fromId), accept: !!accept }); }
+  tradeOffer(id, offer, free) { return this.tradeSend('trade_offer', { trade_id: id, offer, free }); }
+  tradeAccept(id, stage) { return this.tradeSend('trade_accept', { trade_id: id, stage }); }
+  cancelTrade(id) { return this.tradeSend('trade_cancel', { trade_id: id }); }
 
   /** What this hunter wears, so other hunters can inspect it. */
   sendGearReport(gear) {
