@@ -42,7 +42,28 @@ export const TILE_DETAIL = {
 };
 
 /** Which models each biome draws from. Missing kits fall back to the temperate set. */
-function kitFor(biome, m) {
+/** A kit list holds whole models (each an array of parts). A single model given in its place is wrapped, so a
+ * pick never hands one loose part to placement (the oasis camp tent did, and crashed the load on iPad). */
+function asModelList(v) {
+  if (!Array.isArray(v) || !v.length) return v;
+  if (!Array.isArray(v[0])) return v[0] && v[0].geo ? [v] : v.filter(Array.isArray);
+  return v.filter(Array.isArray);
+}
+
+function tidyKit(kit) {
+  for (const k of Object.keys(kit)) {
+    if (k === 'camp') {
+      if (kit.camp) kit.camp = { tent: asModelList(kit.camp.tent), crates: asModelList(kit.camp.crates) };
+    } else kit[k] = asModelList(kit[k]);
+  }
+  return kit;
+}
+
+export function kitFor(biome, m) {
+  return tidyKit(rawKitFor(biome, m));
+}
+
+function rawKitFor(biome, m) {
   const A = m.arctic || {};
   const V = m.volcanic || {};
   const D = m.desert || {};
