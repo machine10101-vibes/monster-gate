@@ -1,0 +1,531 @@
+/*
+ * Hunter select and creation: the "moonlit camp" dress. Visual only — positions and sizes stay
+ * with style.css so every breakpoint keeps its layout. Loaded after skin.css; the `:root #charselect`
+ * prefix outranks both the base rules and the runestone skin.
+ */
+:root #charselect {
+  --cs-glass: linear-gradient(180deg, rgba(20, 17, 30, 0.82), rgba(8, 7, 14, 0.9));
+  --cs-line: rgba(237, 200, 116, 0.34);
+  --cs-line-hi: rgba(247, 227, 176, 0.85);
+  --cs-gold: #edc874;
+  --cs-gold-hi: #fff1c4;
+  --cs-ink: #07060b;
+}
+
+/* ---------- the picture frame: cinematic falloff so the stage reads as a painting ---------- */
+:root #charselect .cs-vignette {
+  background:
+    radial-gradient(ellipse 60% 70% at 46% 46%, transparent 55%, rgba(3, 3, 9, 0.6) 100%),
+    linear-gradient(to bottom, rgba(3, 3, 9, 0.78), rgba(3, 3, 9, 0.18) 13%, transparent 24%, transparent 62%, rgba(3, 3, 9, 0.5) 82%, rgba(3, 3, 9, 0.92));
+}
+
+/* ---------- title ---------- */
+:root #charselect .cs-top { gap: 8px; top: 14px; }
+:root #charselect .cs-brand {
+  position: relative;
+  padding: 0 0 12px;
+  font-size: 22px;
+  letter-spacing: 9px;
+  text-indent: 9px;
+  color: var(--cs-gold-hi);
+  background: none;
+  border: 0;
+  text-shadow: 0 2px 0 #000, 0 0 18px rgba(255, 150, 60, 0.55), 0 0 44px rgba(255, 70, 40, 0.4);
+}
+:root #charselect .cs-brand em { font-style: normal; color: #ff6a4a; text-shadow: 0 2px 0 #000, 0 0 16px rgba(255, 70, 40, 0.9); }
+:root #charselect .cs-brand::after {
+  content: '';
+  position: absolute;
+  left: -40px; right: -40px; bottom: 4px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cs-line-hi) 30%, var(--cs-line-hi) 70%, transparent);
+}
+:root #charselect .cs-brand::before {
+  content: '';
+  position: absolute;
+  left: 50%; bottom: 0;
+  width: 8px; height: 8px;
+  margin-left: -4px;
+  background: var(--cs-gold);
+  box-shadow: 0 0 8px rgba(237, 200, 116, 0.9);
+  transform: rotate(45deg);
+  z-index: 1;
+}
+:root #charselect .cs-account {
+  padding: 3px 14px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #cdbf9d;
+  background: rgba(6, 5, 10, 0.55);
+  border: 1px solid rgba(237, 200, 116, 0.22);
+  border-radius: 999px;
+}
+:root #charselect .cs-account:empty { display: none; }
+
+/* ---------- glass panels ---------- */
+:root #charselect .cs-panel,
+:root #charselect form.cs-form,
+:root #charselect .cs-worlds-box,
+:root #charselect .cs-confirm-box {
+  background: var(--cs-glass);
+  border: 1px solid var(--cs-line);
+  border-image: none;
+  border-radius: 10px;
+  outline: 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 241, 196, 0.12),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 18px 46px rgba(0, 0, 0, 0.62),
+    0 0 34px rgba(255, 120, 50, 0.07);
+  -webkit-backdrop-filter: blur(9px) saturate(1.15);
+  backdrop-filter: blur(9px) saturate(1.15);
+}
+:root #charselect .cs-panel::before,
+:root #charselect form.cs-form::before,
+:root #charselect .cs-worlds-box::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  border-radius: 6px;
+  background:
+    linear-gradient(var(--cs-gold), var(--cs-gold)) top left / 16px 2px no-repeat,
+    linear-gradient(var(--cs-gold), var(--cs-gold)) top left / 2px 16px no-repeat,
+    linear-gradient(var(--cs-gold), var(--cs-gold)) top right / 16px 2px no-repeat,
+    linear-gradient(var(--cs-gold), var(--cs-gold)) top right / 2px 16px no-repeat,
+    linear-gradient(var(--cs-gold), var(--cs-gold)) bottom left / 16px 2px no-repeat,
+    linear-gradient(var(--cs-gold), var(--cs-gold)) bottom left / 2px 16px no-repeat,
+    linear-gradient(var(--cs-gold), var(--cs-gold)) bottom right / 16px 2px no-repeat,
+    linear-gradient(var(--cs-gold), var(--cs-gold)) bottom right / 2px 16px no-repeat;
+  opacity: 0.8;
+  border: 0;
+  box-shadow: none;
+}
+:root #charselect .cs-panel::after { content: none; }
+:root #charselect form.cs-form { padding: 12px 12px 4px; }
+
+/* Wide screens: creation splits into separate panes, so each pane is the glass and the form is bare. */
+@media (min-width: 900px) and (min-height: 560px) and (min-aspect-ratio: 21/20) {
+  :root #charselect form.cs-form {
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :root #charselect form.cs-form::before { content: none; }
+  :root #charselect form.cs-form .cs-sec,
+  :root #charselect form.cs-form .cs-name-block {
+    position: relative;
+    padding: 18px 18px 16px;
+    background: var(--cs-glass);
+    border: 1px solid var(--cs-line);
+    border-image: none;
+    border-radius: 10px;
+    box-shadow: inset 0 1px 0 rgba(255, 241, 196, 0.12), inset 0 0 0 1px rgba(0, 0, 0, 0.55), 0 18px 46px rgba(0, 0, 0, 0.62);
+    -webkit-backdrop-filter: blur(9px) saturate(1.15);
+    backdrop-filter: blur(9px) saturate(1.15);
+  }
+  :root #charselect form.cs-form .cs-sec::before,
+  :root #charselect form.cs-form .cs-name-block::before {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    pointer-events: none;
+    border-radius: 6px;
+    opacity: 0.8;
+    background:
+      linear-gradient(var(--cs-gold), var(--cs-gold)) top left / 16px 2px no-repeat,
+      linear-gradient(var(--cs-gold), var(--cs-gold)) top left / 2px 16px no-repeat,
+      linear-gradient(var(--cs-gold), var(--cs-gold)) top right / 16px 2px no-repeat,
+      linear-gradient(var(--cs-gold), var(--cs-gold)) top right / 2px 16px no-repeat,
+      linear-gradient(var(--cs-gold), var(--cs-gold)) bottom left / 16px 2px no-repeat,
+      linear-gradient(var(--cs-gold), var(--cs-gold)) bottom left / 2px 16px no-repeat,
+      linear-gradient(var(--cs-gold), var(--cs-gold)) bottom right / 16px 2px no-repeat,
+      linear-gradient(var(--cs-gold), var(--cs-gold)) bottom right / 2px 16px no-repeat;
+  }
+}
+:root #charselect.creating .cs-account { display: none; }
+:root #charselect .cs-panel { overflow: hidden; }
+
+:root #charselect .cs-panel-head {
+  min-height: 44px;
+  padding: 6px 12px 6px 18px;
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: var(--cs-gold-hi);
+  background: linear-gradient(90deg, rgba(237, 200, 116, 0.16), rgba(237, 200, 116, 0) 75%);
+  border: 0;
+  border-bottom: 1px solid var(--cs-line);
+  border-image: none;
+  text-shadow: 0 0 12px rgba(237, 200, 116, 0.45);
+}
+:root #charselect .cs-panel-head button,
+:root #charselect .cs-form-minimize {
+  width: 28px; height: 28px; min-width: 0; min-height: 0; padding: 0;
+  color: var(--cs-gold);
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--cs-line);
+  border-image: none;
+  border-radius: 6px;
+  box-shadow: none;
+}
+:root #charselect .cs-panel-head button:hover { color: var(--cs-gold-hi); border-color: var(--cs-line-hi); }
+
+:root #charselect .cs-search { padding: 12px 12px 4px; }
+:root #charselect .cs-search input,
+:root #charselect .cs-input {
+  color: #f3ead8;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(237, 200, 116, 0.28);
+  border-image: none;
+  border-radius: 8px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+:root #charselect .cs-search input:focus,
+:root #charselect .cs-input:focus {
+  outline: 0;
+  border-color: var(--cs-gold);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6), 0 0 0 3px rgba(237, 200, 116, 0.18), 0 0 18px rgba(237, 200, 116, 0.25);
+}
+
+/* ---------- roster ---------- */
+:root #charselect .cs-list { padding: 4px 12px 8px; background: none; border: 0; }
+:root #charselect .cs-group {
+  margin: 10px 0 6px;
+  padding: 4px 2px 6px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: #cdb87e;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgba(237, 200, 116, 0.2);
+  border-image: none;
+  box-shadow: none;
+}
+:root #charselect .cs-row {
+  position: relative;
+  margin: 6px 0;
+  padding: 9px 10px 9px 14px;
+  overflow: hidden;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c, #8a8fa3) 16%, rgba(14, 12, 20, 0.86)), rgba(14, 12, 20, 0.72) 62%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-image: none;
+  border-radius: 8px;
+  box-shadow: none;
+  transition: transform 0.14s ease, border-color 0.14s, box-shadow 0.18s, background 0.18s;
+}
+:root #charselect .cs-row::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 4px;
+  background: var(--c, #8a8fa3);
+  box-shadow: 0 0 12px var(--c, transparent);
+  opacity: 0.75;
+}
+:root #charselect .cs-row:hover { transform: translateX(-3px); border-color: color-mix(in srgb, var(--c, #8a8fa3) 55%, transparent); }
+:root #charselect .cs-row.selected {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c, #edc874) 34%, rgba(16, 13, 22, 0.9)), rgba(24, 19, 30, 0.86) 70%);
+  border-color: var(--cs-gold);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 18px color-mix(in srgb, var(--c, #edc874) 45%, transparent), inset 0 1px 0 rgba(255, 241, 196, 0.2);
+}
+:root #charselect .cs-row.selected::before { width: 5px; opacity: 1; }
+:root #charselect .cs-row.selected::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 241, 196, 0.12) 50%, transparent 60%);
+  background-size: 250% 100%;
+  animation: cs-sheen 3.6s ease-in-out infinite;
+}
+@keyframes cs-sheen { 0%, 55% { background-position: 120% 0; } 100% { background-position: -60% 0; } }
+
+:root #charselect .cs-emblem {
+  border-radius: 50%;
+  border: 2px solid var(--c, #aeb6c8);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c, #aeb6c8) 55%, #15121c), #0c0a12 78%);
+  color: #fff;
+  text-shadow: 0 1px 0 #000, 0 0 8px var(--c, #aeb6c8);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), 0 0 12px color-mix(in srgb, var(--c, #aeb6c8) 45%, transparent);
+}
+:root #charselect .cs-info b { color: #fbf3df; letter-spacing: 0.5px; }
+:root #charselect .cs-row.selected .cs-info b { color: var(--cs-gold-hi); text-shadow: 0 0 10px rgba(237, 200, 116, 0.5); }
+:root #charselect .cs-info small { color: #9d93a8; }
+:root #charselect .cs-star { color: #5a5468; transition: color 0.12s, transform 0.12s; }
+:root #charselect .cs-star:hover { transform: scale(1.2); color: #cdb87e; }
+:root #charselect .cs-star.on { color: #ffd65a; text-shadow: 0 0 10px rgba(255, 214, 90, 0.8); }
+:root #charselect .cs-rank {
+  border-radius: 6px;
+  color: var(--cs-gold-hi);
+  background: linear-gradient(180deg, #3a2b10, #17110a);
+  border: 1px solid var(--cs-gold);
+  box-shadow: inset 0 1px 0 rgba(255, 241, 196, 0.3);
+}
+:root #charselect .cs-foot { padding: 12px; border-top: 1px solid var(--cs-line); background: rgba(0, 0, 0, 0.28); }
+
+/* ---------- buttons ---------- */
+:root #charselect .cs-icon { background-color: rgba(30, 26, 40, 0.92); }
+:root #charselect .cs-btn { background: linear-gradient(180deg, rgba(52, 44, 66, 0.92), rgba(20, 17, 28, 0.94)); }
+:root #charselect .cs-btn,
+:root #charselect .cs-icon {
+  color: #f3e6c4;
+  border: 1px solid rgba(237, 200, 116, 0.42);
+  border-image: none;
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 241, 196, 0.16), 0 6px 16px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 0 #000;
+  transition: transform 0.12s ease, box-shadow 0.16s, border-color 0.16s, filter 0.16s;
+}
+:root #charselect .cs-btn:hover:not(:disabled),
+:root #charselect .cs-icon:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--cs-gold-hi);
+  filter: brightness(1.15);
+  box-shadow: inset 0 1px 0 rgba(255, 241, 196, 0.26), 0 10px 22px rgba(0, 0, 0, 0.55), 0 0 18px rgba(237, 200, 116, 0.28);
+}
+:root #charselect .cs-btn:active:not(:disabled),
+:root #charselect .cs-icon:active:not(:disabled) { transform: translateY(1px); filter: brightness(0.95); }
+:root #charselect .cs-btn:disabled,
+:root #charselect .cs-icon:disabled { opacity: 0.42; filter: grayscale(0.6); box-shadow: none; }
+:root #charselect .cs-btn.quiet { background: linear-gradient(180deg, rgba(30, 26, 40, 0.88), rgba(12, 10, 18, 0.9)); border-color: rgba(237, 200, 116, 0.25); color: #cfc3a8; }
+:root #charselect #cs-create {
+  color: #1c1204;
+  background: linear-gradient(180deg, #ffe9a6, #e2b24a 55%, #b9832a);
+  border-color: #fff1c4;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -3px 0 rgba(90, 50, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+:root #charselect #cs-create:disabled { color: #6c6455; background: linear-gradient(180deg, #3a3542, #1c1924); border-color: rgba(237, 200, 116, 0.2); text-shadow: none; }
+
+/* The way in: the one button the eye should land on. */
+:root #charselect .cs-btn.big,
+:root #charselect .cs-btn.primary {
+  position: relative;
+  color: #fff6dc;
+  letter-spacing: 2px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg, #ff7a3d, #d4301f 52%, #8c1218);
+  border: 1px solid #ffd9a0;
+  border-radius: 10px;
+  text-shadow: 0 2px 0 rgba(70, 0, 0, 0.7), 0 0 14px rgba(255, 220, 150, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -4px 0 rgba(60, 0, 6, 0.45),
+    0 0 0 3px rgba(8, 5, 8, 0.75),
+    0 0 0 4px rgba(237, 200, 116, 0.55),
+    0 10px 26px rgba(0, 0, 0, 0.6),
+    0 0 34px rgba(255, 90, 40, 0.5);
+}
+:root #charselect #cs-choose-world:not(:disabled) { animation: cs-beckon 2.6s ease-in-out infinite; }
+@keyframes cs-beckon {
+  0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -4px 0 rgba(60, 0, 6, 0.45), 0 0 0 3px rgba(8, 5, 8, 0.75), 0 0 0 4px rgba(237, 200, 116, 0.55), 0 10px 26px rgba(0, 0, 0, 0.6), 0 0 26px rgba(255, 90, 40, 0.4); }
+  50% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -4px 0 rgba(60, 0, 6, 0.45), 0 0 0 3px rgba(8, 5, 8, 0.75), 0 0 0 4px rgba(255, 241, 196, 0.9), 0 10px 26px rgba(0, 0, 0, 0.6), 0 0 54px rgba(255, 110, 50, 0.85); }
+}
+:root #charselect .cs-btn.big.quiet {
+  color: #e6dcc4;
+  background: linear-gradient(180deg, rgba(52, 44, 66, 0.92), rgba(20, 17, 28, 0.94));
+  border-color: rgba(237, 200, 116, 0.42);
+  text-shadow: 0 1px 0 #000;
+  box-shadow: inset 0 1px 0 rgba(255, 241, 196, 0.16), 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+:root #charselect .cs-btn.big:disabled,
+:root #charselect .cs-btn.primary:disabled { animation: none; box-shadow: 0 0 0 3px rgba(8, 5, 8, 0.75); }
+
+/* ---------- the chosen hunter's banner ---------- */
+:root #charselect .cs-enter { gap: 6px; }
+:root #charselect .cs-name {
+  position: relative;
+  padding: 0 34px;
+  font-size: 26px;
+  letter-spacing: 3px;
+  color: var(--cs-gold-hi);
+  text-shadow: 0 3px 0 #000, 0 0 20px rgba(237, 200, 116, 0.65), 0 0 46px rgba(255, 120, 50, 0.45);
+  overflow: visible;
+}
+:root #charselect .cs-name:empty { display: none; }
+:root #charselect .cs-name::before,
+:root #charselect .cs-name::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 26px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cs-gold));
+  box-shadow: 0 0 6px rgba(237, 200, 116, 0.6);
+}
+:root #charselect .cs-name::before { left: 0; }
+:root #charselect .cs-name::after { right: 0; transform: scaleX(-1); }
+:root #charselect .cs-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #e9dfc8;
+  background: rgba(6, 5, 10, 0.6);
+  border: 1px solid color-mix(in srgb, var(--c, #edc874) 60%, transparent);
+  border-radius: 999px;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--c, #edc874) 28%, transparent);
+  text-shadow: 0 1px 0 #000;
+}
+:root #charselect .cs-sub:empty { display: none; }
+:root #charselect .cs-sub b { color: var(--c, #edc874); font-weight: 700; }
+:root #charselect .cs-sub i { width: 4px; height: 4px; border-radius: 50%; background: var(--cs-gold); opacity: 0.7; }
+:root #charselect .cs-save { margin: 0 0 6px; font-size: 12px; color: #b9ad94; }
+
+/* ---------- name plates over the hunters ---------- */
+:root #charselect .cs-plate { gap: 3px; opacity: 0.78; transition: opacity 0.2s, transform 0.2s; }
+:root #charselect .cs-plate b { font-weight: normal; color: #f1e8d8; letter-spacing: 1px; }
+:root #charselect .cs-plate span { padding: 2px 8px; font-size: 8px; color: #d9cfbb; background: rgba(6, 5, 10, 0.6); border-radius: 999px; }
+:root #charselect .cs-plate.selected b { color: var(--cs-gold-hi); text-shadow: 0 2px 0 #000, 0 0 12px rgba(237, 200, 116, 0.9); }
+:root #charselect .cs-plate.selected span { color: #1c1204; background: linear-gradient(180deg, #ffe9a6, #d9a53c); text-shadow: none; }
+
+/* ---------- creation ---------- */
+:root #charselect .cs-form-title {
+  background: none;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  font-size: 22px;
+  letter-spacing: 5px;
+  color: var(--cs-gold-hi);
+  text-shadow: 0 2px 0 #000, 0 0 18px rgba(237, 200, 116, 0.6), 0 0 44px rgba(255, 90, 40, 0.45);
+}
+:root #charselect .cs-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 8px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--cs-gold);
+}
+:root #charselect .cs-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--cs-line), transparent); }
+:root #charselect .cs-sec > .cs-label:first-child,
+:root #charselect .cs-name-block > .cs-label:first-child { margin-top: 2px; }
+
+:root #charselect .cs-class {
+  position: relative;
+  overflow: hidden;
+  color: #e9e1d2;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 14%, rgba(14, 12, 20, 0.9)), rgba(14, 12, 20, 0.7));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-image: none;
+  border-radius: 9px;
+  box-shadow: none;
+  transition: transform 0.14s ease, border-color 0.14s, box-shadow 0.18s;
+}
+:root #charselect .cs-class::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 4px;
+  background: var(--c);
+  opacity: 0.7;
+}
+:root #charselect .cs-class:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 60%, transparent); }
+:root #charselect .cs-class.on {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 38%, rgba(16, 13, 22, 0.92)), color-mix(in srgb, var(--c) 8%, rgba(20, 16, 26, 0.88)));
+  border-color: var(--c);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 22px color-mix(in srgb, var(--c) 50%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+:root #charselect .cs-class.on::before { width: 5px; opacity: 1; box-shadow: 0 0 14px var(--c); }
+:root #charselect .cs-class b { letter-spacing: 1px; }
+:root #charselect .cs-class.on b { color: #fff; text-shadow: 0 0 10px var(--c); }
+:root #charselect .cs-class-paths i {
+  padding: 3px 7px;
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--c) 45%, #f1e8d8);
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+}
+:root #charselect .cs-blurb {
+  padding: 10px 12px;
+  color: #e6dece;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c, #edc874) 12%, rgba(0, 0, 0, 0.4)), rgba(0, 0, 0, 0.25));
+  border: 0;
+  border-left: 3px solid var(--c, var(--cs-gold));
+  border-radius: 0 8px 8px 0;
+}
+
+:root #charselect .cs-sw {
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.75);
+  outline: 2px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 3px 5px rgba(255, 255, 255, 0.25), inset 0 -4px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s ease, outline-color 0.12s, box-shadow 0.12s;
+}
+:root #charselect .cs-sw:hover { transform: scale(1.12); outline-color: rgba(255, 241, 196, 0.6); }
+:root #charselect .cs-sw.on {
+  transform: scale(1.14);
+  outline: 2px solid var(--cs-gold-hi);
+  box-shadow: inset 0 3px 5px rgba(255, 255, 255, 0.25), inset 0 -4px 6px rgba(0, 0, 0, 0.35), 0 0 14px rgba(237, 200, 116, 0.75);
+}
+:root #charselect .cs-chip,
+:root #charselect .cs-random {
+  color: #ded4c0;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(237, 200, 116, 0.26);
+  border-image: none;
+  border-radius: 999px;
+  box-shadow: none;
+  transition: transform 0.12s ease, border-color 0.12s, background 0.12s;
+}
+:root #charselect .cs-chip { padding: 6px 14px; }
+:root #charselect .cs-chip:hover,
+:root #charselect .cs-random:hover { transform: translateY(-1px); border-color: var(--cs-line-hi); }
+:root #charselect .cs-chip.on {
+  color: #1c1204;
+  background: linear-gradient(180deg, #ffe9a6, #d9a53c);
+  border-color: #fff1c4;
+  box-shadow: 0 0 14px rgba(237, 200, 116, 0.5);
+  text-shadow: none;
+}
+:root #charselect .cs-random { padding: 8px 16px; color: var(--cs-gold); }
+:root #charselect .cs-roll { border: 1px solid rgba(237, 200, 116, 0.42); border-image: none; border-radius: 8px; background-color: rgba(30, 26, 40, 0.9); }
+:root #charselect .cs-tab { border: 1px solid rgba(237, 200, 116, 0.26); border-image: none; border-radius: 8px; background: rgba(8, 7, 14, 0.78); color: #b9ad94; }
+:root #charselect .cs-tab.on { color: #1c1204; background: linear-gradient(180deg, #ffe9a6, #d9a53c); border-color: #fff1c4; }
+
+/* ---------- small chrome ---------- */
+:root #charselect .cs-toggle { color: #cdbf9d; letter-spacing: 2px; }
+:root #charselect .cs-toggle button { border: 1px solid var(--cs-line-hi); border-image: none; border-radius: 6px; }
+:root #charselect .cs-rotate button { border-radius: 50%; border: 1px solid rgba(237, 200, 116, 0.5); border-image: none; background-color: rgba(8, 7, 14, 0.7); }
+:root #charselect .cs-worlds-box,
+:root #charselect .cs-confirm-box { position: relative; padding: 22px; }
+:root #charselect .cs-worlds-title { color: var(--cs-gold-hi); letter-spacing: 3px; text-shadow: 0 0 14px rgba(237, 200, 116, 0.5); }
+
+@media (max-width: 900px), (max-height: 520px) {
+  :root #charselect .cs-brand { font-size: 13px; letter-spacing: 5px; padding-bottom: 8px; }
+  :root #charselect .cs-name { font-size: 15px; letter-spacing: 2px; padding: 0 26px; }
+  :root #charselect .cs-sub { font-size: 10px; padding: 2px 10px; }
+  :root #charselect .cs-save { margin: 0; font-size: 10px; }
+  :root #charselect .cs-form-title { font-size: 13px; letter-spacing: 3px; }
+  :root #charselect .cs-panel-head { min-height: 32px; font-size: 9px; letter-spacing: 2px; padding: 3px 8px 3px 12px; }
+  :root #charselect .cs-search { padding: 6px 8px 2px; }
+  :root #charselect .cs-list { padding: 2px 8px 6px; }
+  :root #charselect .cs-row { margin: 4px 0; padding: 5px 6px 5px 11px; }
+  :root #charselect .cs-foot { padding: 6px 8px; }
+  :root #charselect .cs-panel::before,
+  :root #charselect form.cs-form::before { inset: 3px; }
+  :root #charselect .cs-label { margin: 6px 0 5px; }
+  :root #charselect .cs-panel,
+  :root #charselect form.cs-form { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(180deg, rgba(20, 17, 30, 0.93), rgba(8, 7, 14, 0.95)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root #charselect .cs-row.selected::after,
+  :root #charselect #cs-choose-world { animation: none; }
+}
+
+/* Short screens pin the creation title while the sheet scrolls under it: it needs a solid back. */
+@media (max-height: 520px) {
+  :root #charselect form.cs-form .cs-form-title { background: #14111d; }
+  :root #charselect form.cs-form .cs-form-foot { background: #0b0a11; }
+}

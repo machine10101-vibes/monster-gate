@@ -1010,3 +1010,27 @@
 - Version both media URLs against the clip digest to prevent the previous video or poster from resurfacing on reload. No loading logic, authentication, World 1, or save changes.
 - Local production build and full game suite passed. Chromium startup markup checks at 412×915 and 1440×900 confirmed decoding, progress before video completion, the final decoded frame held, and dismissal when loading finishes. No physical-device test.
 - Deployment: pending the required exact-PR merge approval.
+
+## 2026-12-03 — Realistic Hunter body, trial on the warrior
+- Task: new Hunter visual style from the user's reference (human proportions, layered leather), tried on the warrior class first.
+- Change: `src/entities/hunterReal.js` (new) sculpts the torso, arms and legs with longer limbs, a narrower tapered torso and a smaller head; `buildHumanoid({ style: 'real' })` uses it on the same joints and sockets and returns `hipY`, `thigh`, `shin`. Existing armour is painted on the old layout and carried onto the new body (stretched along limbs, squeezed on the chest) as a stopgap. `Player.setArmor` picks the style when the class is warrior; leg depth and hip height in `player.js` now read from the model.
+- Also fixed: `Spring.step` (src/engine/motion.js) used steps long enough to diverge on slow frames (knee angle ran to -6e11 at ~5 fps in the headless check, with the old body too); steps are now 4x shorter.
+- Verification: `npx vite build` ok; `npm test` 937 pass / 0 fail; standalone renders (front, back, pose, with recruit and Volcanum armour); in-game as a warrior: idle, run, attack, no page errors, ankle 0.12 above ground as designed.
+- Not done / known gaps: other players, the HUD portrait, camp line-up and character select still draw the block figure; armour and weapons are not redesigned for the new body; two-handed grips and skill poses not reviewed one by one. Persistence and server smoke not run (untouched).
+- Commit: see git log. Deployment: not published.
+
+## 2026-12-03 — Realistic Hunter body for all four classes
+- Task: extend the realistic body from the warrior to the paladin, ranger and mage.
+- Change: `hunterReal.js` takes a `kit` (class id) and dresses the shared body per class: paladin (tabard with gold cross, mail collar and sleeves, steel pauldrons, vambraces, greaves and knee cops), ranger (green cowl, single quiver strap, laced bracers, one shoulder pad, thigh knife), mage (longer split robe with gold trim, sash, glowing pendant, bell sleeves, cloth mantle, soft boots). `Player.setArmor` now always uses the realistic body with the class kit (no class: warrior kit).
+- Verification: `npx vite build` ok; `npm test` 937 pass / 0 fail; standalone front/back renders of each kit; in-game as a mage: stands at the designed hip height, no page errors.
+- Not done: other players, HUD portrait, camp line-up and character select still use the block figure; armour and weapons not redesigned; paladin/ranger not walked in-game individually (same code path).
+- Commit: see git log. Deployment: not published.
+
+## 2026-12-03 — Character select / creation screen overhaul
+- Task: big improvement to the character select and creation screen (environment detail, attractive UI).
+- Environment (`src/world/camp.js`): camp now at dusk (hour 19.55, stars); lineup and creation preview use the realistic hunter body with each class kit; new `buildScenery`: flagstone fire ring and paved way widening to a court at the gate, four animated braziers (lights), four war banners that sway, six glowing rune stones, camp gear (anvil, chest, cauldron, hay, well, rack, scarecrow, fence, sign), glowing mushrooms and crystals, giant trees, ground mist and rising embers, key/rim lights. Phone counts reduced.
+- UI (`src/ui/charselect.css`, new, loaded after skin.css; `index.html` adds `#cs-sub`; `charselect.js` sets row class colour and the level/class/rank line): glass panels with gold corner accents, class-coloured roster cards with selected glow, round emblems, gold Create button, glowing red "Choose world" call to action, larger title with ornament, selected-hunter banner, pill chips, round swatches, restyled creation panes for wide and phone layouts.
+- Test updated: `tests/visual-world.test.js` camp hour assertion 16.7 -> 19.55 (intentional design change).
+- Verification: `npx vite build` ok; `npm test` 937 pass / 0 fail; `node server/scripts/smoke.mjs` ok; browser screenshots at 1366x768 and 844x390 of select, create (class) and look tabs reviewed. Persistence not affected, not run.
+- Not checked: world-picker and delete-confirm dialogs were restyled by the shared rules but not screenshotted; portrait phone layout not screenshotted.
+- Commit: see git log. Deployment: not published (awaiting "publish").

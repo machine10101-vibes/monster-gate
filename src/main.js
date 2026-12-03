@@ -5,6 +5,7 @@ import '@fontsource/pixelify-sans/600.css';
 import './style.css';
 import './ui/theme.css';
 import './ui/skin.css';
+import './ui/charselect.css';
 import './ui/hunterHud.css';
 import { SKILL_SLOTS } from './data/skillSlots.js';
 import * as THREE from 'three';
