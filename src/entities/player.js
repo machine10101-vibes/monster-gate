@@ -130,14 +130,15 @@ export class Player {
   }
 
   setArmor(look) {
-    // Warriors wear the realistic body (hunterReal.js); the other classes keep the block figure for now.
-    const style = this.game.progress?.classId === 'warrior' ? 'real' : undefined;
-    const key = JSON.stringify(look || {}) + (style || '');
+    // Hunters wear the realistic body (hunterReal.js), dressed for their class.
+    const style = 'real';
+    const kit = this.game.progress?.classId || 'warrior';
+    const key = JSON.stringify(look || {}) + kit;
     this.armorWorn = look || {};
     if (this.armorKey === key) return;
     this.armorKey = key;
     const old = this.model;
-    const next = buildHumanoid({ ...(this.lookOpts || {}), armor: look || {}, hd: true, style });
+    const next = buildHumanoid({ ...(this.lookOpts || {}), armor: look || {}, hd: true, style, kit });
     next.root.position.copy(old.root.position);
     this.pivot.remove(old.root);
     old.root.traverse((o) => {

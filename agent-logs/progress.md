@@ -1018,3 +1018,10 @@
 - Verification: `npx vite build` ok; `npm test` 937 pass / 0 fail; standalone renders (front, back, pose, with recruit and Volcanum armour); in-game as a warrior: idle, run, attack, no page errors, ankle 0.12 above ground as designed.
 - Not done / known gaps: other players, the HUD portrait, camp line-up and character select still draw the block figure; armour and weapons are not redesigned for the new body; two-handed grips and skill poses not reviewed one by one. Persistence and server smoke not run (untouched).
 - Commit: see git log. Deployment: not published.
+
+## 2026-12-03 — Realistic Hunter body for all four classes
+- Task: extend the realistic body from the warrior to the paladin, ranger and mage.
+- Change: `hunterReal.js` takes a `kit` (class id) and dresses the shared body per class: paladin (tabard with gold cross, mail collar and sleeves, steel pauldrons, vambraces, greaves and knee cops), ranger (green cowl, single quiver strap, laced bracers, one shoulder pad, thigh knife), mage (longer split robe with gold trim, sash, glowing pendant, bell sleeves, cloth mantle, soft boots). `Player.setArmor` now always uses the realistic body with the class kit (no class: warrior kit).
+- Verification: `npx vite build` ok; `npm test` 937 pass / 0 fail; standalone front/back renders of each kit; in-game as a mage: stands at the designed hip height, no page errors.
+- Not done: other players, HUD portrait, camp line-up and character select still use the block figure; armour and weapons not redesigned; paladin/ranger not walked in-game individually (same code path).
+- Commit: see git log. Deployment: not published.
