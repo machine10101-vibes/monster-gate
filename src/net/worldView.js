@@ -258,6 +258,7 @@ export function normalizePlayer(raw, fallbackY = 3) {
     armor: cleanArmor(raw.armor),
     zone: raw.zone != null ? String(raw.zone).slice(0, 32) : '',
     hp: clampNum(raw.hp, 0, 999, 20),
+    maxHp: clampNum(raw.max_hp ?? raw.maxHp, 1, 999, 20),
   };
 }
 
@@ -734,6 +735,8 @@ export class WorldView {
       held: p.held,
       sheath: p.sheath,
     });
+    row.remote.hp = p.hp;
+    row.remote.maxHp = Math.max(p.maxHp || 20, p.hp || 0);
     const t = this.game?.time ?? 0;
     row.buffer.push(t, {
       x: p.x,

@@ -212,6 +212,7 @@ export function readMove(msg) {
     armor: cleanArmor(msg.armor),
     zone: cleanZone(msg.zone),
     hp: Number.isFinite(Number(msg.hp)) ? clampNum(msg.hp, 0, 200, 20) : undefined,
+    maxHp: Number.isFinite(Number(msg.max_hp)) ? clampNum(msg.max_hp, 1, 200, 20) : undefined,
     spiritRatio: typeof msg.spirit_ratio === 'number' && Number.isFinite(msg.spirit_ratio)
       ? clampNum(msg.spirit_ratio, 0, 1, 0) : null,
     resume: msg.resume === true,
@@ -253,6 +254,7 @@ export function playerView(p, extra = {}) {
     armor: p.rosterVisual?.armor ?? p.armor,
     zone: p.zone,
     hp: p.hp,
+    max_hp: p.maxHp,
     pvp_team: p.pvpTeam ?? null,
     pvp_dead: !!p.pvpDead,
     ...extra,

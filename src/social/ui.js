@@ -464,6 +464,27 @@ export function mountSocialHud(game) {
       menu.appendChild(i);
     }
     placeMenu(menu, ev);
+    const tradeBtn = menu.querySelector('[data-act="trade"]');
+    if (tradeBtn) {
+      tradeBtn.onclick = () => {
+        hideMenu();
+        game.tradeRequest?.(player);
+      };
+    }
+    const inspectBtn = menu.querySelector('[data-act="inspect"]');
+    if (inspectBtn) {
+      inspectBtn.onclick = () => {
+        hideMenu();
+        game.inspectHunter?.(player);
+      };
+    }
+    const followBtn = menu.querySelector('[data-act="follow"]');
+    if (followBtn) {
+      followBtn.onclick = () => {
+        hideMenu();
+        game.targeting?.follow(player.id);
+      };
+    }
     menu.querySelector('[data-act="friend"]').onclick = async () => {
       hideMenu();
       const res = await report(game, await social.requestFriend(player.name));
@@ -615,6 +636,7 @@ export function hunterMenuItems(caps = {}, { offline = false, isSelf = false, is
     { act: 'friend', label: isFriend ? 'Friends' : 'Add friend', disabled: !!(offline || isSelf || isFriend) },
     { act: 'party', label: inParty ? 'In party' : 'Invite to party', disabled: !!(offline || isSelf || inParty) },
   ];
+  if (!offline && !isSelf) items.unshift({ act: 'trade', label: 'Trade', disabled: !!isGuest }, { act: 'inspect', label: 'Inspect' }, { act: 'follow', label: 'Follow' });
   if (!offline) items.push({ act: 'mute', label: isMuted ? 'Unmute chat' : 'Mute chat', disabled: !!isSelf });
   if (!offline && caps.whisper) items.push({ act: 'whisper', label: 'Whisper', disabled: !!isSelf });
   if (!offline && caps.block && !isGuest) {

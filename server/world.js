@@ -27,6 +27,7 @@ import { applyStatOverrides } from '../src/data/statOverrides.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
+import { WorldTrade } from './trade.js';
 import { WorldMarket } from './market.js';
 import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE_STATES, giantSkillHits, pickGiantSkill } from '../src/data/giantBudge.js';
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
@@ -66,6 +67,24 @@ function closeWith(ws, code, reason) {
   if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CLOSING) {
     try { ws.close(code, reason); } catch { /* already closing */ }
   }
+}
+
+/** Healing another hunter: how far, how often and how much one cast may mend. */
+const HEAL_RANGE = 26;
+const HEAL_GAP_MS = 600;
+const HEAL_MAX = 60;
+const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'book', 'quiver'];
+
+/** A gear report cut down to catalog ids that fit their slots. */
+export function cleanGear(msg) {
+  const weapon = typeof msg?.weapon === 'string' && gearById(msg.weapon)?.type === 'weapon' ? msg.weapon : null;
+  const armor = {};
+  for (const slot of GEAR_SLOTS) {
+    const id = msg?.armor?.[slot];
+    const g = typeof id === 'string' ? gearById(id) : null;
+    if (g && g.type === 'armor' && g.slot === slot) armor[slot] = id;
+  }
+  return { weapon, armor };
 }
 
 /** How long a replaced device's reconnects are refused. A deliberate new login (no resume token) always works. */
@@ -167,6 +186,7 @@ export class World {
     });
     this.pvp = opts.pvp || createPvpRuntime(this);
     this.market = new WorldMarket(this);
+    this.trade = new WorldTrade(this);
   }
 
   async idle() {
@@ -307,6 +327,10 @@ export class World {
         }
       }
       else if (this.market.isMarketType(msg.type)) void this.market.handle(session, msg);
+      else if (this.trade.isTradeType(msg.type)) void this.trade.handle(session, msg);
+      else if (msg.type === 'gear_report') this.gearReport(session, msg);
+      else if (msg.type === 'inspect') this.inspect(session, msg);
+      else if (msg.type === 'heal_target') this.healTarget(session, msg);
       else if (msg.type === 'attack') this.combatAction(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'monster_move') this.moveMonster(session, msg);
       else if (msg.type === 'monster_status') this.monsterStatus(session, msg);
@@ -554,6 +578,51 @@ export class World {
     }
   }
 
+
+  /** The hunter's own report of what they wear, kept so another hunter can inspect it. Ids are checked against the catalog. */
+  gearReport(session, msg) {
+    if (!session.authed || session.gone) return;
+    if (this.now() - (session.gearAt || 0) < 400) return;
+    session.gearAt = this.now();
+    session.gear = cleanGear(msg);
+  }
+
+  /** Another hunter's equipment (never their stats), for the inspect window. */
+  inspect(session, msg) {
+    if (!session.authed || session.gone) return;
+    if (this.now() - (session.inspectAt || 0) < 700) return;
+    session.inspectAt = this.now();
+    const target = this.players.get(String(msg.target_id || ''));
+    if (!target || target.gone || target.guest) {
+      send(session.ws, 'inspect_result', { ok: false, message: 'That hunter is not around.' });
+      return;
+    }
+    const gear = target.gear || { weapon: gearById(target.weapon)?.type === 'weapon' ? target.weapon : null, armor: {} };
+    send(session.ws, 'inspect_result', {
+      ok: true,
+      id: target.id,
+      name: target.name,
+      look: target.rosterVisual?.look ?? target.look ?? null,
+      gear,
+    });
+  }
+
+  /** A heal cast on another hunter. The hunter being healed applies it to their own health; the server checks who, how far and how often. */
+  healTarget(session, msg) {
+    if (!session.authed || session.gone) return;
+    const target = this.players.get(String(msg.target_id || ''));
+    if (!target || target.gone || target.id === session.id || target.guest) return;
+    const now = this.now();
+    if (now - (session.healAt || 0) < HEAL_GAP_MS) return;
+    if (Math.hypot((target.x || 0) - (session.x || 0), (target.z || 0) - (session.z || 0)) > HEAL_RANGE) return;
+    if (session.pvpMatchId || target.pvpMatchId) {
+      if (session.pvpMatchId !== target.pvpMatchId || session.pvpTeam !== target.pvpTeam) return;
+    }
+    const amount = Math.max(1, Math.min(HEAL_MAX, Math.round(Number(msg.amount) || 0)));
+    session.healAt = now;
+    send(target.ws, 'healed', { from_id: session.id, from_name: session.name, amount });
+  }
+
   move(session, msg) {
     if (session.pvpMatchId && session.pvpDead) { session.move = 0; return; }
     if (!session.limiter.allowMove()) {
@@ -579,6 +648,7 @@ export class World {
     Object.assign(session, result.pose);
     if (!session.pvpMatchId && next.hp != null
       && !(this.now() - (session.lastMonsterHitAt || 0) < 1200 && next.hp > session.hp)) session.hp = next.hp;
+    if (next.maxHp != null) session.maxHp = next.maxHp;
     if (session.pvpMatchId) session.zone = prevZone;
     else if (!next.zone || next.zone === 'Oakhollow' || next.zone === prevZone) {
       session.zone = zoneAt(session.x, session.z, session.zone === 'cave' ? 'cave' : 'over');
@@ -1042,6 +1112,7 @@ export class World {
   drop(session, closeSocket = false) {
     if (session.gone) return;
     this.pvp.disconnect(session);
+    this.trade.leave(session);
     session.gone = true;
     if (session.helloTimer) clearTimeout(session.helloTimer);
     if (session.authed && session.id) {
@@ -1243,6 +1314,7 @@ export class World {
 
   tick() {
     const t = this.now();
+    this.trade.tick();
     for (const p of [...this.players.values()]) {
       if (t - p.last > IDLE_MS) this.drop(p, true);
     }

@@ -73,7 +73,7 @@ import {
   showGlFailPanel,
 } from './ui/glFail.js';
 import { applyWeaponCursor } from './ui/weaponCursor.js';
-import { Progress } from './systems/progress.js';
+import { BAG_SLOTS, Progress } from './systems/progress.js';
 import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
 import { Journal } from './systems/journal.js';
 import { Bounties } from './systems/bounties.js';
@@ -117,6 +117,9 @@ import { clamp, lerp } from './engine/voxel.js';
 import { monsterAudible, shakeFalloff } from './engine/shakeFalloff.js';
 import { noteLoot } from './ui/lootFeed.js';
 import { hideLootWindow, lootWindowTarget, refreshLootWindow, showLootWindow } from './ui/lootWindow.js';
+import { Targeting } from './systems/targeting.js';
+import { tradeMessage } from './data/trade.js';
+import { mountTargetFrame } from './ui/targetFrame.js';
 import { armoredDamage, hitChance } from './data/combatStats.js';
 import { exitGameFullscreen, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
@@ -244,7 +247,11 @@ class Game {
     this.input = new Input(this.canvas);
     this.input.canTabCamera = () => this.started && !this.uiBlocking && !this.hud?.panelOpen;
     // Right-click on a slain monster's body opens its loot; anywhere else it is still the evade.
-    this.input.onSecondary = (x, y) => this.started && !this.uiBlocking && this.rightClickBody(x, y);
+    this.input.onSecondary = (x, y) => this.started && !this.uiBlocking && (this.rightClickBody(x, y) || this.targeting.rightClick(x, y));
+    // Clicking a monster, a townsperson or a hunter targets it (portrait and health bar beside the hunter's own).
+    this.targeting = new Targeting(this);
+    this.targetFrame = mountTargetFrame(this);
+    this.input.onPrimary = (x, y) => { if (this.started && !this.uiBlocking) this.targeting.clickSelect(x, y); };
     this.hud.layoutHud();
     const buildEl = document.getElementById('build-id');
     if (buildEl) buildEl.textContent = BUILD_ID;
@@ -2308,6 +2315,195 @@ class Game {
     }
   }
 
+  /* ------------------------------ trading ------------------------------ */
+
+  tradeRequest(player) {
+    if (!player?.id) return false;
+    if (this.tradeState) {
+      this.hud.toast('You are already trading.', 1400);
+      return false;
+    }
+    if (!this.mmo?.requestTrade?.(player.id)) {
+      this.hud.toast(tradeMessage('trade_offline'), 1800);
+      return false;
+    }
+    return true;
+  }
+
+  /** How many bag slots are free, told to the trading partner. */
+  freeSlots() {
+    try {
+      return Math.max(0, BAG_SLOTS - this.progress.bagSlotsUsed());
+    } catch {
+      return 28;
+    }
+  }
+
+  repaintTrade() {
+    this.tradeView?.();
+  }
+
+  hideTradeInvite() {
+    document.getElementById('trade-invite')?.remove();
+    clearInterval(this.tradeInviteTimer);
+  }
+
+  showTradeInvite(msg) {
+    this.hideTradeInvite();
+    const hud = document.getElementById('hud');
+    if (!hud) return;
+    const box = document.createElement('div');
+    box.id = 'trade-invite';
+    box.className = 'mg-frame pe';
+    box.setAttribute('role', 'dialog');
+    const name = String(msg.from_name || 'A hunter').slice(0, 24);
+    box.innerHTML = `<small>Trade request</small><p><b></b> wants to trade with you.</p><p class="mg-social-count"></p>
+      <div class="mg-social-btns"><button type="button" class="mg-btn" data-act="yes">Accept</button><button type="button" class="mg-btn quiet" data-act="no">Decline</button></div>`;
+    box.querySelector('b').textContent = name;
+    hud.appendChild(box);
+    const count = box.querySelector('.mg-social-count');
+    const tick = () => {
+      const left = Math.max(0, Math.ceil(((msg.expires_at || 0) - Date.now()) / 1000));
+      count.textContent = left ? `Expires in ${left}s` : '';
+      if (!left && (msg.expires_at || 0) < Date.now() - 2000) this.hideTradeInvite();
+    };
+    tick();
+    this.tradeInviteTimer = setInterval(tick, 500);
+    box.querySelector('[data-act="yes"]').onclick = () => { this.mmo?.respondTrade(msg.from_id, true); this.hideTradeInvite(); };
+    box.querySelector('[data-act="no"]').onclick = () => { this.mmo?.respondTrade(msg.from_id, false); this.hideTradeInvite(); };
+    this.audio.select?.();
+  }
+
+  /** Every trade_* frame from the world. */
+  onTradeFrame(msg) {
+    const t = msg.type;
+    if (t === 'trade_request') return this.showTradeInvite(msg);
+    if (t === 'trade_pending') {
+      this.hud.toast(`Trade request sent to ${msg.to_name || 'that hunter'}.`, 1800);
+      return;
+    }
+    if (t === 'trade_open') {
+      this.hideTradeInvite();
+      this.tradeState = {
+        id: msg.trade_id,
+        partner: msg.partner,
+        stage: 1,
+        mine: { gold: 0, items: [], accepted: false },
+        theirs: { gold: 0, items: [], accepted: false, free: 28 },
+        vault: null,
+        note: '',
+      };
+      this.hud.openPanel('trade', this);
+      this.hud.panelId = 'trade';
+      this.audio.select();
+      this.mmo?.marketRequest?.('market_mine').then((r) => {
+        if (this.tradeState && r?.ok) {
+          this.tradeState.vault = r.vault || null;
+          this.repaintTrade();
+        }
+      });
+      return;
+    }
+    const st = this.tradeState;
+    if (t === 'trade_state') {
+      if (!st || st.id !== msg.trade_id) return;
+      st.stage = msg.stage;
+      st.mine = msg.mine;
+      st.theirs = msg.theirs;
+      st.partner = msg.partner || st.partner;
+      this.repaintTrade();
+      return;
+    }
+    if (t === 'trade_error') {
+      this.hud.toast(tradeMessage(msg.code), 2200);
+      if (st) { st.note = tradeMessage(msg.code); this.repaintTrade(); }
+      return;
+    }
+    if (t === 'trade_cancel') {
+      this.hideTradeInvite();
+      this.hud.toast(tradeMessage(msg.reason), 2400);
+      this.endTrade();
+      return;
+    }
+    if (t === 'trade_done') {
+      if (!st) return;
+      // What left this hunter's bag, then what arrived. The server already moved it in its own record.
+      for (const it of msg.gave?.items || []) this.marketTake(it.kind, it.id, it.qty);
+      if (msg.gave?.gold) this.marketGold(-msg.gave.gold);
+      for (const it of msg.got?.items || []) this.marketGive(it.kind, it.id, it.qty);
+      if (msg.got?.gold) this.marketGold(msg.got.gold);
+      this.hud.toast('Trade complete.', 2200);
+      this.audio.quest?.();
+      st.finished = true;
+      this.endTrade();
+    }
+  }
+
+  /** Closes the trade window and forgets the trade. */
+  endTrade() {
+    const st = this.tradeState;
+    if (!st) return;
+    st.finished = true;
+    this.tradeState = null;
+    this.tradeView = null;
+    if (this.hud.panelOpen && this.hud.panelId === 'trade') this.hud.closePanel();
+  }
+
+  /** Asks the world for another hunter's equipment; the answer opens their inspect window. */
+  inspectHunter(player) {
+    if (!player?.id) return false;
+    if (!this.mmo?.requestInspect?.(player.id)) {
+      this.hud.toast('Inspecting needs the online world.', 1600);
+      return false;
+    }
+    return true;
+  }
+
+  onInspectResult(msg) {
+    if (!msg?.ok) {
+      this.hud.toast(msg?.message || 'Could not inspect that hunter.', 1800);
+      return;
+    }
+    this.hud.openPanel('inspect', this, { inspect: msg });
+    this.hud.panelId = 'inspect';
+    this.audio.select();
+  }
+
+  /** Another hunter healed this one: the mending is applied to this hunter's own health. */
+  onHealed(msg) {
+    const p = this.player;
+    if (!p || p.dead) return;
+    const n = Math.max(0, Math.min(60, Math.round(Number(msg?.amount) || 0)));
+    if (!n) return;
+    const before = p.hp;
+    p.heal(n);
+    const got = Math.max(0, Math.round(p.hp - before));
+    if (got > 0) this.hud.floatText(...this.screenOf(p.pos.x, p.pos.y + 2.2, p.pos.z), '+' + got, 'gold');
+    this.hud.toast(`${String(msg.from_name || 'A hunter').slice(0, 24)} healed you`, 1400);
+    this.audio.select();
+  }
+
+  /** What this hunter wears, as ids. Sent to the world whenever it changes so others can inspect it. */
+  gearReport() {
+    const d = this.progress.data;
+    const armor = {};
+    for (const [slot, id] of Object.entries(d.armor || {})) if (id) armor[slot] = id;
+    return { weapon: d.weapon || null, armor };
+  }
+
+  syncGearReport(dt) {
+    this.gearReportT = (this.gearReportT || 0) - dt;
+    if (this.gearReportT > 0 || !this.mmo) return;
+    this.gearReportT = 1.5;
+    const report = this.gearReport();
+    const key = JSON.stringify(report);
+    if (key === this.gearReportKey && this.gearReportConn === this.mmo.ws) return;
+    if (this.mmo.sendGearReport?.(report)) {
+      this.gearReportKey = key;
+      this.gearReportConn = this.mmo.ws;
+    }
+  }
+
   /** Hotbar taps select gear. Potions and philters are drunk on the tap. */
   onHotbar(i) {
     const it = this.items[i];
@@ -3538,6 +3734,13 @@ class Game {
   faceForAction() {
     const P = this.player;
     if (this.debug?.facingLock || (this.debug?.autoAttack && this.debug.autoLock && !this.debug.autoLock.dead)) return;
+    // A hostile target is the auto target: attacks and skills turn to it instead of the mouse.
+    const locked = this.targeting?.attackTarget();
+    if (locked) {
+      const d = Math.hypot(locked.x - P.pos.x, locked.z - P.pos.z) || 1;
+      P.yaw = Math.atan2((locked.x - P.pos.x) / d, (locked.z - P.pos.z) / d);
+      return;
+    }
     const f = P.facing;
     if (this.input.touch) {
       const m = this.nearestMonster(5.5, P.pos, f);
@@ -3592,6 +3795,7 @@ class Game {
    */
   strikeMonster(m, dmg, dx, dz, knock, crit = false, kind = 'melee') {
     if (!m || m.dead) return false;
+    this.targeting?.autoAcquire(m);
     // Attack decides whether a weapon hit lands; skills, spells and damage over time always land.
     const weapon = kind === 'melee' || kind === 'ranged';
     if (weapon && Math.random() >= hitChance(this.progress?.level?.('attack') || 1, m.level || 1)) {
@@ -4782,6 +4986,7 @@ class Game {
     if (inp.take('escape')) {
       if (hud.panelOpen) hud.closePanel();
       else if (lootWindowTarget()) hideLootWindow();
+      else if (this.targeting?.current) { this.targeting.stopFollow(true); this.targeting.clear(); }
       else if (this.talkNpc) {
         hud.hideDialog();
         this.talkNpc = null;
@@ -5096,7 +5301,11 @@ class Game {
     this.rawDt = rawDt;
     const t = this.time;
     this.input.update();
+    this.targeting?.steer(this.input);
     this.handleInput();
+    this.targeting?.update();
+    this.targetFrame?.paint?.();
+    this.syncGearReport(dt);
 
     // Debug cloudshadow=strong only: freeze lighting for screenshots. Never saved.
     if (this.started && !(this.debug && this.sky?.cloudShadowStrong)) this.sky.setHour(this.sky.hour + rawDt / 50);

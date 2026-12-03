@@ -223,6 +223,7 @@ export class Input {
       this.aim.y = e.clientY;
       this.aim.has = true;
       if (e.button === 0) {
+        this.onPrimary?.(e.clientX, e.clientY);
         this.attackHeld = true;
         this.press('attack');
       } else if (e.button === 2) {
@@ -307,6 +308,8 @@ export class Input {
         this.resetStick();
       }
       if (e.pointerId === this.look.id) {
+        // A short tap that barely moved targets what is under the finger.
+        if (this.look.moved < 10 && performance.now() - this.look.startT < 350) this.onPrimary?.(e.clientX, e.clientY);
         this.look.id = null;
       }
     };

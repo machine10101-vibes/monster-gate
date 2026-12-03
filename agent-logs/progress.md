@@ -798,3 +798,19 @@
 - Cause: hud.buildHotbar drew iconCanvas(it.icon) for pinned goods; there is no pixel icon for goods (cooked_shrimp, ore, bars...) so the slot was the empty icon. Pinned stacks also showed no count, and restoreItemHotbar dropped the pin when the stack was empty or a part.
 - Fix: pinned goods/parts draw their 3D render (renderThumbNow); the slot shows the live count (syncHotbarCounts in itemsChanged and refreshHud); pins persist at zero and parts restore; empty stacks toast "No ... left".
 - Verification: browser - pinned 7 cooked shrimp to slot 4: render and count 7 shown, key 4 ate one (hp 8 to 13, count 6), pin restored after reload; npm test 846 pass; build ok.
+
+## 2026-12-03 Targeting, target frame, hunter heals, inspect, follow
+- Click a monster, townsperson or hunter: it becomes the target (src/systems/targeting.js) with a portrait and health frame just right of the hunter frame (src/ui/targetFrame.js). Escape clears; death, leaving or >70 units clears.
+- Attacks and skills face a hostile target within 22 units (faceForAction); fighting with no target picks the monster up. Touch: a short tap targets.
+- Lay on Hands heals the targeted hunter in reach (26 units) through the world server (heal_target / healed); otherwise the caster.
+- Right-click a hunter: menu with Inspect, Follow, party, friend, whisper, mute, block. Follow steers the player until a key or attack. Inspect opens that hunter's character window, equipment only, hover tooltips and click for stats (src/ui/inspect.js); the equipment comes from gear_report.
+- Server: gear_report, inspect, heal_target, max_hp (server/world.js, protocol.js, PROTOCOL.md). Server tests server/tests/hunter-actions.test.js; client tests tests/targeting.test.js.
+- Verification: npm test 852 pass; server tests pass; smoke ok; persistence ok; build ok; browser: clicked a Thorn Boar and an NPC (frame shows portrait, name, level/title, health), Escape cleared, inspect window rendered with 3D model, slots and stat card.
+- NOT done: Trade. It needs a server-side escrow (an atomic two-sided item swap in persistence, a DB migration), so it is left for approval rather than built on client trust. Two-player flows (remote right-click, heal across clients, inspect over the wire) are covered by server tests but were not exercised with two live browsers.
+
+## 2026-12-03 Hunter trading (published with targeting/inspect/follow)
+- Right-click a hunter > Trade. Request (30 s) > accept > trade window laid out like the reference: Your Offer / Their Offer grids, partner free-slot notice, Accept and Decline, gold under each side, item picker with 1/5/10/All. Offer change clears accepts; two accepts (offer + confirm screen); closing or walking apart cancels.
+- Server: server/trade.js (WorldTrade) validates holdings against World 1's record (same vault as the Exchange), then persist.market.trade swaps both offers atomically. Memory adapter + Supabase RPC market_trade / trade_apply (migration 20261203090000_player_trade.sql, APPLIED to project xkytkzspqyqjpjsuscbb; pure swap function checked with sample data, gold guard raises market_gold).
+- Client applies the result like the Exchange (marketTake / marketGive / marketGold).
+- Tests: server/tests/trade.test.js (5), tests/trade.test.js (3). Browser: window rendered with simulated frames; trade_done moved copper 30>18, iron 12>16, gold +8160, window closed.
+- Not exercised: two live browsers trading end to end over the real socket.

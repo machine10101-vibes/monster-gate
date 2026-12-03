@@ -899,11 +899,21 @@ function twoHanding(game) {
   return heldItem(game)?.style === 'twohand';
 }
 
+/** A heal on the targeted hunter (when one is in reach), otherwise on the caster. Returns true when it went to the hunter. */
+function healTargeted(game, amount) {
+  const who = game.targeting?.healTarget();
+  if (!who || !game.mmo?.healHunter) return false;
+  const n = scaleDmg(game, amount, 'spell');
+  if (!game.mmo.healHunter(who.id, n)) return false;
+  game.hud.floatText(...game.screenOf(who.x, (who.y || 0) + 2.2, who.z), '+' + Math.round(n), 'gold');
+  return true;
+}
+
 function layHands(game, s) {
   const p = game.player;
   p.playCast('heal', 0.42);
   const bonus = game.progress.hasSkill('beacon') ? 10 : 0;
-  holyHeal(game, s.power + bonus);
+  if (!healTargeted(game, s.power + bonus)) holyHeal(game, s.power + bonus);
   SKILLFX.layhands(game, p);
   game.audio.tone(520, 0.18, 'sine', 0.1, 40);
   return true;
