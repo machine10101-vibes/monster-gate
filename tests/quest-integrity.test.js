@@ -10,8 +10,8 @@ const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 /** Every id a person in the world answers to: Oakhollow folk and Gilantre's people. */
 function npcIds() {
   const ids = new Set();
-  for (const file of ['src/entities/ambient.js', 'src/world/gilantre.js']) {
-    for (const m of src(file).matchAll(/\bid: '([a-z_]+)'/g)) ids.add(m[1]);
+  for (const file of ['src/entities/ambient.js', 'src/world/gilantre.js', 'src/data/falenstineFolk.js']) {
+    for (const m of src(file).matchAll(/\bid: '([a-z_-]+)'/g)) ids.add(m[1]);
   }
   return ids;
 }
@@ -36,6 +36,11 @@ test('every quest step points at something that exists in the world', () => {
       if (!s.objective) problems.push(`${where}: no objective text`);
       if (s.kind === 'talk' && !npcs.has(s.npc)) problems.push(`${where}: nobody called ${s.npc}`);
       if (s.kind === 'visit' && !spots.has(s.spot)) problems.push(`${where}: no place called ${s.spot}`);
+      if (s.kind === 'gather') {
+        if (!(s.count > 0)) problems.push(`${where}: gather count`);
+        if (!GOODS[s.fish]) problems.push(`${where}: no catch ${s.fish}`);
+      }
+      if (s.toolReward && s.toolReward !== 'fishnet') problems.push(`${where}: unknown tool reward ${s.toolReward}`);
       if (s.kind === 'kill') {
         if (!(s.count > 0)) problems.push(`${where}: kill count`);
         for (const t of s.types || []) if (!MONSTER_BUILDERS[t]) problems.push(`${where}: no monster ${t}`);
