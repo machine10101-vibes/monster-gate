@@ -312,6 +312,12 @@ export class World {
   }
 
   place(parts, x, y, z, rotY = 0, scale = 1, opts = {}) {
+    // A model is a list of parts; anything else (a loose part, a missing model) is skipped, never a crashed load.
+    if (!Array.isArray(parts)) {
+      if (!this.badPlaceWarned) console.warn('MG skipped a prop that is not a model', parts);
+      this.badPlaceWarned = true;
+      return;
+    }
     const m = new THREE.Matrix4().compose(
       new THREE.Vector3(x, y, z),
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY),

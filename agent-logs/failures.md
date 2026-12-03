@@ -461,3 +461,18 @@
 - Root cause: unknown. It appears specific to WebKit, which this container cannot run.
 - Retry: the client now POSTs the full stack to /client-error on World 1 (rate-limited, appears in the Render logs). The error text includes the column. goodsVoxels falls back if a model is not an array.
 - Outcome: waiting on one more load attempt on the iPad.
+
+## 2026-12-03 — iPad "{} is not iterable" (iteration 3: root cause found)
+- Task: iPad load error. Iteration 3.
+- Evidence: the /client-error trace in the Render log showed instancePlace ← place ← putAt ← enrich placement (lh/uh in enrich.js) ← World.build. UA: iPad, iOS 18.7, Brave.
+- Root cause: kitFor('oasis') used models.desert.tent, a single model (one part), as a list of models. The camp roll picked the loose part {geo, kind} and placed it as a model. WebKit's hash/noise math reaches that rare roll; Chromium's never does, which is why emulation could not reproduce it.
+- Fix:
+  - kitFor normalises every list: a single model is wrapped, and non-models are dropped.
+  - World.place skips anything that is not a model.
+  - New regression test: tests/enrich-kits.test.js.
+- Outcome:
+  - The test fails before the fix and passes after it.
+  - build ok
+  - npm test: 908 pass, 4 fail (the same 4 also fail on main)
+  - smoke ok
+- Reflection: the client stack report was the step that found the cause. Keep /client-error.

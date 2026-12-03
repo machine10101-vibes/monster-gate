@@ -914,3 +914,11 @@
   - npm test: 907 pass, 4 fail (the same 4 also fail on main)
   - smoke ok
   - local POST /client-error returns 204 and the message appears in the server log
+
+## 2026-12-03 — iPad load fixed (oasis camp tent)
+- Root cause and fix are in failures.md (iteration 3).
+- Verified:
+  - build ok
+  - npm test: 908 pass, 4 fail (the same 4 also fail on main)
+  - smoke ok
+- Not yet verified on the device: it needs a publish and a reload on the iPad.
