@@ -411,6 +411,10 @@ export const TREES = {
 
 export const GOODS = {
   copper_ore: { id: 'copper_ore', name: 'Copper ore', desc: 'Orange-veined ore from the Greyrock Pit.', price: 4, kind: 'ore' },
+  ...Object.fromEntries(PICKAXE_ORDER.slice(1).map((id, i) => {
+    const pick = PICKAXES[id];
+    return [id, { id, name: pick.name, desc: `Mining tool: ${Math.round(pick.speed * 100)}% of iron-pickaxe swing speed.`, price: 120 + i * 180, kind: 'tool' }];
+  })),
   ...Object.fromEntries(SPECIAL_ORE_LIST.map(specialOreGood).map((g) => [g.id, g])),
   shrimp: { id: 'shrimp', name: 'Shrimp', desc: 'Netted in Mirrormere. Eat for 2 health, or cook it on a fire.', price: 3, heal: 2, kind: 'fish' },
   trout: { id: 'trout', name: 'Trout', desc: 'Pole-caught in Mirrormere. Eat for 6 health, or cook it on a fire.', price: 9, heal: 6, kind: 'fish' },
