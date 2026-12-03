@@ -6,7 +6,7 @@ import { gearReqs, reqShort, reqText, unmetReqs } from '../data/gearReq.js';
 
 const RANKS = ['F', 'E', 'D', 'C', 'B', 'A', 'S'];
 const LEFT = ['helm', 'neck', 'chest', 'arms'];
-const RIGHT = ['legs', 'boots', 'quiver'];
+const RIGHT = ['legs', 'boots', 'ring', 'quiver'];
 const BOTTOM = ['weapon', 'shield', 'book', 'ammo'];
 const TIER_COLOR = { metal: '#aab4c4', leather: '#c88a4a', cloth: '#b98aff' };
 const TABS = [
@@ -28,6 +28,7 @@ function colorOf(gear) {
   if (gear.type === 'weapon') return '#ffd23f';
   if (gear.slot === 'book') return '#b98aff';
   if (gear.slot === 'neck') return '#ff8a24';
+  if (gear.slot === 'ring') return '#5ad8e6';
   return TIER_COLOR[setById(gear.set)?.tier] || '#aab4c4';
 }
 
@@ -50,7 +51,7 @@ function statLine(gear) {
     return `Damage ${gear.item.dmg} · ${STYLE_LABEL[gear.item.style] || 'Weapon'}${need}`;
   }
   if (gear.slot === 'book') return bonusText(gear) || 'Spell book';
-  if (gear.slot === 'neck') return [`Defense ${gear.def || 0}`, bonusText(gear)].filter(Boolean).join(' · ');
+  if (gear.slot === 'neck' || gear.slot === 'ring') return [`Defense ${gear.def || 0}`, bonusText(gear)].filter(Boolean).join(' · ');
   const tier = TIER_LABEL[setById(gear.set)?.tier] || '';
   return `Defense ${gear.def}${tier ? ' · ' + tier : ''}`;
 }

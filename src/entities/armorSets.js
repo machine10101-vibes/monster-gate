@@ -2,6 +2,7 @@ import * as budgeMetal from './armor.js';
 import { makeMetalArmor } from './armorIron.js';
 import * as darkMetal from './armorDark.js';
 import * as volcanumMetal from './armorVolcanum.js';
+import * as grandioseMetal from './armorGrandiose.js';
 import * as frostMetal from './armorFrost.js';
 import { makeSoftArmor } from './armorSoft.js';
 import { withDetail } from './armorDetail.js';
@@ -17,6 +18,7 @@ const BUILD = {
   budgeset: () => budgeMetal,
   darksyceset: () => darkMetal,
   volcanumset: () => volcanumMetal,
+  grandioseset: () => grandioseMetal,
   yetiset: () => frostMetal,
   // Tyrant Rex plate: olive-green scale, fang-cream trim, red stripe shadow, amber studs.
   rexset: () => makeMetalArmor({ plate: 0x56702e, plateLo: 0x3d5222, plateHi: 0x6f8a3a, trim: 0xe8dcbc, trimDk: 0x8a2a24, accent: 0xffa818 }),
@@ -28,6 +30,8 @@ const BUILD = {
   darkcloth: () => makeSoftArmor('darkcloth'),
   volcanumleather: () => makeSoftArmor('volcanumleather'),
   volcanumcloth: () => makeSoftArmor('volcanumcloth'),
+  grandioseleather: () => makeSoftArmor('grandioseleather'),
+  grandiosecloth: () => makeSoftArmor('grandiosecloth'),
   yetileather: () => makeSoftArmor('yetileather'),
   yeticloth: () => makeSoftArmor('yeticloth'),
   ...Object.fromEntries(JUNGLE_SETS.map((id) => [id, () => makeJungleArmor(id)])),

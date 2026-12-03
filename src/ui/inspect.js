@@ -9,7 +9,7 @@ import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
  */
 
 const LEFT = ['helm', 'neck', 'chest', 'arms'];
-const RIGHT = ['legs', 'boots', 'quiver'];
+const RIGHT = ['legs', 'boots', 'ring', 'quiver'];
 const BOTTOM = ['weapon', 'shield', 'book'];
 const TIER_COLOR = { metal: '#aab4c4', leather: '#c88a4a', cloth: '#b98aff' };
 const slotLabel = (slot) => (slot === 'weapon' ? 'Weapon' : SLOT_LABEL[slot]);
@@ -19,6 +19,7 @@ function colorOf(gear) {
   if (gear.type === 'weapon') return '#ffd23f';
   if (gear.slot === 'book') return '#b98aff';
   if (gear.slot === 'neck') return '#ff8a24';
+  if (gear.slot === 'ring') return '#5ad8e6';
   return TIER_COLOR[setById(gear.set)?.tier] || '#aab4c4';
 }
 
@@ -110,7 +111,7 @@ export function mountInspect(body, game, data) {
     const look = {};
     for (const [slot, id] of Object.entries(gear.armor || {})) {
       const g = gearById(id);
-      if (!g || slot === 'quiver') continue;
+      if (!g || slot === 'quiver' || slot === 'ring') continue;
       look[slot] = slot === 'neck' ? g.id : g.set;
     }
     requestAnimationFrame(() => {

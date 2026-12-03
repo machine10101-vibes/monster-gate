@@ -173,6 +173,7 @@ test('the World 1 database migration only adds the Yeti King axe to the gear rew
   assert.ok(fn(before).includes(list));
   assert.equal(fn(after), fn(before).replace(list, next), 'nothing else in grant_world_reward changes');
   // Every gear drop World 1 can roll is on the newest list (later migrations only ever add to it).
-  const newest = src('../supabase/migrations/20261202063525_world_reward_volcanum_drops.sql');
-  for (const drops of Object.values(GEAR_DROPS)) for (const d of drops) assert.ok(fn(newest).includes(`'${d.id}'`), `${d.id} can be granted`);
+  const newest = src('../supabase/migrations/20261203120000_world_reward_grandiose_drops.sql');
+  const fnAny = (s) => s.slice(s.search(/create or replace function public\.grant_world_reward\(/i));
+  for (const drops of Object.values(GEAR_DROPS)) for (const d of drops) assert.ok(fnAny(newest).includes(`'${d.id}'`), `${d.id} can be granted`);
 });

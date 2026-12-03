@@ -14,7 +14,7 @@ const SAND = { tan: 0xd9b98a, tanHi: 0xe6c67c, tanLo: 0xb8915f, brown: 0x746042,
 const SCORP = { shell: 0xc4a15a, shellHi: 0xe0c078, shellLo: 0x8d6a38, sting: 0xe8d080, dark: 0x4a3424 };
 
 /** A kite-shaped plate with a raised keel: scales and chitin. */
-function plate(mat, P, keel, glow, seed) {
+export function plate(mat, P, keel, glow, seed) {
   const M = new VoxelModel(18, 20, 6);
   for (let y = 0; y < 18; y++) {
     const t = y / 17;
@@ -65,7 +65,7 @@ function hearthCore(mat) {
 }
 
 /** A straight horn rising to a point: spire horns and sand spines. */
-function spike(mat, P, len, seed, glow) {
+export function spike(mat, P, len, seed, glow) {
   const M = new VoxelModel(12, len + 4, 12);
   for (let y = 0; y < len; y++) {
     const r = 4.2 * (1 - y / len) + 0.6;

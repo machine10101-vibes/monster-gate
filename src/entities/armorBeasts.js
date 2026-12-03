@@ -2,6 +2,7 @@ import { hash3, jitter, shade, mix } from '../engine/voxel.js';
 import { BUDGE } from '../data/budge.js';
 import { DARK } from '../data/darksycle.js';
 import { VOLC } from '../data/volcanum.js';
+import { GRAND } from './armorGrandiose.js';
 import { YETI } from '../data/yeti.js';
 
 /**
@@ -1086,6 +1087,112 @@ export function withSignature(setId, mod) {
   };
 }
 
+/* ============================== Grandiose ============================== */
+
+const GR_FIN = (k) => (k % 3 === 0 ? GRAND.bladeDark : k % 2 ? GRAND.finHi : GRAND.fin);
+/** A sea-green fin fan with silver spines, sweeping back along -z. */
+function grandFin(set, x0, y0, z0, dir, len, hgt) {
+  for (let k = 0; k <= len; k++) {
+    const h = Math.round(hgt * (1 - k / (len + 1)));
+    for (let j = 0; j <= h; j++) set(x0 + dir * (j >> 1), y0 + j, z0 - k, j === h ? GRAND.edge : GR_FIN(k));
+  }
+}
+
+/** Abyssal Leathers: slick blue-black hide with a wet sheen, teal scale panels and pearl studs. */
+function grandLeather() {
+  const slick = (x, y, z) => J(((x * 5 + y * 3 + z) % 11) === 0 ? 0x3a5a7a : ((x + y) & 3) === 0 ? 0x0a0e18 : 0x141c2a, x, y, z, 1201, 0.04);
+  const panel = (x, y, z) => J(((x + (y >> 1)) & 3) === 0 ? GRAND.scaleLo : GRAND.scale, x, y, z, 1202, 0.04);
+  return {
+    paintHelm(H, rowY) {
+      const set = (x, y, z, c, g) => H.set(x, y, z, c, g);
+      capShell(set, rowY, slick, { crown: 2.6 });
+      // A teal scale brow band with a pearl at its centre.
+      for (let x = 3; x <= 16; x++) set(x, rowY(10), 16, panel(x, 10, 16));
+      set(9, rowY(10), 17, GRAND.pearl, true);
+      set(10, rowY(10), 17, GRAND.pearl, true);
+      // Fins at both temples and a low dorsal fin over the crown.
+      grandFin(set, 2, rowY(8), 12, -1, 6, 4);
+      grandFin(set, 17, rowY(8), 12, 1, 6, 4);
+      for (let z = 4; z <= 15; z++) {
+        const h = 1 + Math.round(2 * Math.sin(((z - 4) / 11) * Math.PI));
+        for (let k = 0; k < h; k++) set(9, rowY(14) + 1 + k, z, k === h - 1 ? GRAND.edge : GR_FIN(z));
+      }
+    },
+    paintChest(T, ty) {
+      const set = (x, y, z, c, g) => T.set(x, ty(y), z, c, g);
+      bodyShell(set, 5, 18, slick);
+      // A scale breastplate panel, laced with silver, pearl studs down the middle.
+      for (let y = 7; y <= 17; y++) for (let x = 8; x <= 17; x++) set(x, y, 15, x === 8 || x === 17 ? J(GRAND.trim, x, y, 15, 1203) : panel(x, y, 15));
+      for (let y = 8; y <= 16; y += 3) set(12, y, 16, GRAND.pearl, true), set(13, y, 16, GRAND.pearl, true);
+      // Coral claws hooked over the collar.
+      for (const x of [9, 16]) for (let k = 0; k < 3; k++) set(x, 18 + k, 15 - k, J(GRAND.claw, x, k, 0, 1204));
+      shoulderTop(set, 19, slick);
+    },
+    paintArm(A, set) {
+      box(set, 1, 1, 1, 12, 13, 12, (x, y, z) => (y === 12 ? J(GRAND.trim, x, y, z, 1205) : slick(x, y, z)));
+      for (const x of [3, 6, 9]) set(x, 1, 12, J(GRAND.claw, x, 1, 12, 1206));
+      grandFin(set, 12, 4, 10, 1, 6, 4);
+      box(set, 2, 21, 2, 11, 24, 12, (x, y, z) => (y === 21 ? J(GRAND.trim, x, y, z, 1207) : panel(x, y, z)));
+      set(6, 24, 7, GRAND.pearl, true);
+    },
+    paintLeg(set, flags) {
+      if (flags.legs) {
+        limb(set, 12, 24, slick);
+        for (let y = 13; y < 24; y += 3) for (let x = 3; x <= 9; x++) set(x, y, 11, panel(x, y, 11));
+      }
+      if (flags.boots) {
+        limb(set, 2, 11, (x, y, z) => (y === 10 ? J(GRAND.trim, x, y, z, 1208) : slick(x, y, z)));
+        box(set, 2, 0, 2, 11, 3, 14, (x, y, z) => (z > 11 ? panel(x, y, z) : slick(x, y, z)));
+        grandFin(set, 11, 3, 9, 1, 5, 3);
+      }
+    },
+  };
+}
+
+/** Deepweave Robes: shimmering sea-green fin silk, darkening to abyssal blue at the hem, strung with pearls. */
+function grandCloth() {
+  const silk = (x, y, z) => {
+    const t = Math.max(0, Math.min(1, (y + 10) / 28));
+    const shimmer = Math.sin(x * 0.9 + y * 0.6 + z * 0.4) > 0.75;
+    return J(mix(0x0a2a4a, shimmer ? 0x9af0d0 : ((x + y) & 3) === 0 ? 0x1e8a78 : 0x3ec8a0, t), x, y, z, 1251, 0.04);
+  };
+  return {
+    paintHelm(H, rowY) {
+      const set = (x, y, z, c, g) => H.set(x, y, z, c, g);
+      hoodShell(set, rowY, (x, y, z) => silk(x, y + 10, z));
+      // A silver circlet with a hanging pearl, and fin-silk wings at the sides.
+      for (let x = 4; x <= 15; x++) set(x, rowY(11), 17, J(GRAND.trim, x, 11, 17, 1252));
+      set(9, rowY(10), 18, GRAND.pearl, true);
+      set(10, rowY(10), 18, GRAND.pearl, true);
+      grandFin(set, 2, rowY(9), 13, -1, 7, 5);
+      grandFin(set, 17, rowY(9), 13, 1, 7, 5);
+    },
+    paintChest(T, ty) {
+      const set = (x, y, z, c, g) => T.set(x, ty(y), z, c, g);
+      bodyShell(set, 5, 18, silk);
+      // The hem ripples like a tail fin, its edge glowing faintly.
+      skirt(set, 4, -10, (x, y, z) => (y <= -9 ? (hash3(x, y, z, 1253) > 0.5 ? GRAND.glow : GRAND.finHi) : silk(x, y, z)), 0.22);
+      shoulderTop(set, 19, silk);
+      // A strand of abyssal pearls down the front, and a coral clasp at the throat.
+      for (let y = -6; y <= 16; y += 2) set(12, y, 15, GRAND.pearl, true), set(13, y + 1, 15, GRAND.glow, true);
+      box(set, 11, 16, 15, 15, 18, 16, J(GRAND.claw, 0, 0, 0, 1254));
+    },
+    paintArm(A, set) {
+      limb(set, 10, 21, silk, 3, 10, 3, 10);
+      box(set, 1, 5, 1, 12, 10, 12, (x, y, z) => (y === 5 ? GRAND.trim : silk(x, y + 2, z)));
+      grandFin(set, 12, 6, 10, 1, 6, 4);
+      box(set, 2, 21, 2, 11, 24, 12, silk);
+    },
+    paintLeg(set, flags) {
+      if (flags.legs) limb(set, 12, 23, (x, y, z) => silk(x, y - 6, z));
+      if (flags.boots) {
+        box(set, 2, 0, 3, 11, 5, 13, (x, y, z) => (y === 0 ? GRAND.trim : silk(x, y - 12, z)));
+        grandFin(set, 11, 2, 9, 1, 5, 3);
+      }
+    },
+  };
+}
+
 /* ============================== registry ============================== */
 
 const BEAST_BUILD = {
@@ -1095,6 +1202,8 @@ const BEAST_BUILD = {
   darkcloth: darkCloth,
   volcanumleather: volcLeather,
   volcanumcloth: volcCloth,
+  grandioseleather: grandLeather,
+  grandiosecloth: grandCloth,
   yetileather: yetiLeather,
   yeticloth: yetiCloth,
   raptorleather: raptorLeather,
@@ -1123,6 +1232,8 @@ const COVER = {
   darkcloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x33296a : 0x4a3a9c, x, y, z, 98), belt: (x, y, z, b) => (b ? J(DARK.blade, x, y, z, 99) : J(0x1a1430, x, y, z, 100)) },
   volcanumleather: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x161214 : 0x2a2428, x, y, z, 101), belt: (x, y, z, b) => (b ? VOLC.glow || 0xff6a12 : J(0x3a2014, x, y, z, 102)) },
   volcanumcloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x241448 : 0x3a2068, x, y, z, 103), belt: (x, y, z, b) => (b ? VOLC.glowHi || 0xffe08a : J(0x6a3820, x, y, z, 104)) },
+  grandioseleather: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x0a0e18 : 0x141c2a, x, y, z, 1260), belt: (x, y, z, b) => (b ? GRAND.pearl : J(0x0c3a4a, x, y, z, 1261)) },
+  grandiosecloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x1e8a78 : 0x3ec8a0, x, y, z, 1262), belt: (x, y, z, b) => (b ? GRAND.pearl : J(GRAND.trim, x, y, z, 1263)) },
   yetileather: { skin: (x, y, z) => yetiFur(x, y, z, 105), belt: (x, y, z, b) => (b ? J(YETI.ice, x, y, z, 106) : J(YETI.leatherLo, x, y, z, 107)) },
   yeticloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x9dbfdc : 0xcfe2f1, x, y, z, 108), belt: (x, y, z, b) => (b ? YETI.glow || 0x7fd0ff : yetiFur(x, y, z, 109)) },
   raptorleather: { skin: (x, y, z) => raptorScale(x, y, z, 110), belt: (x, y, z, b) => (b ? J(RAP.claw, x, y, z, 111) : J(RAP.strap, x, y, z, 112)) },

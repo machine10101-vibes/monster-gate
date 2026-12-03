@@ -31,6 +31,7 @@ import { WorldTrade } from './trade.js';
 import { WorldMarket } from './market.js';
 import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE_STATES, giantSkillHits, pickGiantSkill } from '../src/data/giantBudge.js';
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
+import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
 
 /** How often the server looks for new balance overrides. */
 const STAT_SYNC_MS = 60_000;
@@ -73,7 +74,7 @@ function closeWith(ws, code, reason) {
 const HEAL_RANGE = 26;
 const HEAL_GAP_MS = 600;
 const HEAL_MAX = 60;
-const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'book', 'quiver'];
+const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'ring', 'book', 'quiver'];
 
 /** A gear report cut down to catalog ids that fit their slots. */
 export function cleanGear(msg) {
@@ -1198,10 +1199,13 @@ export class World {
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
+      // Grandiose bites from the water: a longer reach, and he never leaves his pool.
+      const swimmer = monster.type === 'grandiose';
+      const reach = swimmer ? TIDE_DEN.biteReach : 2.5;
       if (monster.state === 'windup' && t >= (monster.attackAt || 0)) {
         monster.state = 'attack';
         monster.recoverAt = t + 350;
-        if (target && distance <= 3.2) {
+        if (target && distance <= reach + 0.7) {
           const oldHp = target.hp;
           // The hunter's Defense cuts the blow, as Player.hurt does in solo play.
           target.hp = Math.max(0, oldHp - defendedDamage(Math.max(1, monster.dmg || 2), levelForXp(target.defenseXp || 0)));
@@ -1217,16 +1221,16 @@ export class World {
       } else if (monster.state === 'recover' && t >= (monster.recoverAt || 0)) {
         monster.state = target ? 'chase' : 'idle';
       } else if (!['windup', 'attack', 'recover'].includes(monster.state)) {
-        if (target && distance <= 2.5) {
+        if (target && distance <= reach) {
           monster.state = 'windup';
           monster.attackAt = t + 550;
-        } else if (distance > (target ? 2.5 : 0.5)) {
+        } else if (distance > (target ? reach : 0.5)) {
           monster.state = target ? 'chase' : 'idle';
           const slowed = t < (monster.slowUntil || 0) ? (monster.slowMul || 1) : 1;
-          const step = Math.min((monster.speed || 2.8) * slowed * dt, distance - (target ? 2.3 : 0));
+          const step = Math.min((monster.speed || 2.8) * slowed * dt, distance - (target ? reach - 0.2 : 0));
           const x = monster.x + dx / distance * step;
           const z = monster.z + dz / distance * step;
-          if (Math.hypot(x - (monster.homeX ?? x), z - (monster.homeZ ?? z)) <= 36) {
+          if (swimmer ? inGrandiosePool(x, z) : Math.hypot(x - (monster.homeX ?? x), z - (monster.homeZ ?? z)) <= 36) {
             monster.x = x; monster.z = z;
           }
         } else monster.state = 'idle';

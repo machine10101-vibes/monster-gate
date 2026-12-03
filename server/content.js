@@ -13,6 +13,7 @@ import { monsterHp } from '../src/data/combatStats.js';
 import { VOLCANO_DEN, inVolcanoDen } from '../src/data/volcanoDen.js';
 import { ICE_DEN, inIceDen } from '../src/data/iceDen.js';
 import { BUDGE_NEST, inBudgeNest, budgeNestFloor } from '../src/data/budgeNest.js';
+import { TIDE_DEN, inTideDen } from '../src/data/tideDen.js';
 import { inKeep } from '../src/data/falenstine.js';
 import { inRegion } from '../src/data/falenstineCountry.js';
 
@@ -47,6 +48,7 @@ export const STATS = {
   // The Volcano Den. Levels match the catalog.
   lavabudgedragon: { name: 'Lava Budge Dragon', level: 150, hp: 520, dmg: 7, speed: 3.7, aggro: 16, respawn: 45 },
   volcanum: { name: 'Volcanum', level: 300, hp: 2400, dmg: 12, speed: 3.15, aggro: 30, respawn: 120 },
+  grandiose: { name: 'Grandiose', level: 320, hp: 2800, dmg: 14, speed: 4.2, aggro: 34, respawn: 120 },
   // The Frozen Throne, atop Rimefang Mesa.
   giantsnowwolf: { name: 'Giant Snow Wolf', level: 150, hp: 480, dmg: 7, speed: 4.6, aggro: 16, respawn: 45 },
   yetiking: { name: 'Ravenous Snow Yeti King', level: 300, hp: 2600, dmg: 12, speed: 3.0, aggro: 30, respawn: 120 },
@@ -85,7 +87,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 
 export function zoneAt(x, z, realm) {
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inKeep(x, z)) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inTideDen(x, z) || inKeep(x, z)) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
   if (inRegion(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
@@ -260,6 +262,8 @@ export function createMonsters() {
   // The Giant Budge Dragon sits in its nest on the summit; Green Budge Dragons guard the mountain path up.
   BUDGE_NEST.guards.forEach(([x, z], i) => list.push(monster(`nestbudge_${i}`, 'budgedragon', x, z, budgeNestFloor(x, z), 'cave')));
   list.push(monster('giantbudge_0', 'giantbudgedragon', BUDGE_NEST.nest.x, BUDGE_NEST.nest.z, budgeNestFloor(BUDGE_NEST.nest.x, BUDGE_NEST.nest.z), 'cave'));
+  // Grandiose swims the pool at the end of the Drowned Grotto.
+  list.push(monster('grandiose_0', 'grandiose', TIDE_DEN.lair.x, TIDE_DEN.lair.z, TIDE_DEN.water, 'cave'));
   return list;
 }
 

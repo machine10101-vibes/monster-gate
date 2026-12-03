@@ -16,6 +16,8 @@ import { buildCave } from './cave.js';
 import { buildVolcanoDen } from './volcanoDen.js';
 import { buildIceDen } from './iceDen.js';
 import { buildBudgeNest } from './budgeNest.js';
+import { buildTideDen } from './tideDen.js';
+import { inFallsLake, buildFallsLake, buildFalls } from './tideFalls.js';
 import { dressFalenstine, buildFalenstineKeep } from './falenstine.js';
 import { generateFalenstineLands } from './falenstineLand.js';
 import { buildRift } from './rift.js';
@@ -109,6 +111,7 @@ export class World {
     if (this.volcano?.contains(x, z)) return this.volcano.heightAt(x, z);
     if (this.iceDen?.contains(x, z)) return this.iceDen.heightAt(x, z);
     if (this.budgeNest?.contains(x, z)) return this.budgeNest.heightAt(x, z);
+    if (this.tideDen?.contains(x, z)) return this.tideDen.heightAt(x, z);
     if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.heightAt(x, z);
     if (this.forestBridge?.contains(x, z)) return this.forestBridge.deckY;
     const d = this.dock;
@@ -147,7 +150,7 @@ export class World {
     return this.heightAt(x, z) < WATER_Y;
   }
   zoneAt(x, z) {
-    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
+    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.tideDen?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
     const land = this.landAt(x, z);
     if (!land) return ZONE.MOUNTAIN;
     const lx = Math.floor(x) - land.x0;
@@ -166,6 +169,7 @@ export class World {
     if (this.volcano?.contains(x, z)) return this.volcano.walkable(x, z);
     if (this.iceDen?.contains(x, z)) return this.iceDen.walkable(x, z);
     if (this.budgeNest?.contains(x, z)) return this.budgeNest.walkable(x, z);
+    if (this.tideDen?.contains(x, z)) return this.tideDen.walkable(x, z);
     if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.walkable(x, z);
     if (this.forestBridge?.contains(x, z)) return true;
     const h = this.heightAt(x, z);
@@ -454,6 +458,12 @@ export class World {
       if (land.role === 'south') this.southTerrain = mesh;
     }
     this.buildWater();
+    if (this.lands?.some((l) => l.kind === 'lagoon')) {
+      // Mirrormere Falls: the gorge lake's own water and the waterfall pouring into it.
+      this.group.add(buildFallsLake(this));
+      this.falls = buildFalls();
+      this.group.add(this.falls.group);
+    }
     this.buildLavaGlow();
 
     progress(0.3, 'Growing the fairy forest');
@@ -485,6 +495,8 @@ export class World {
     this.volcano = buildVolcanoDen(this);
     this.iceDen = buildIceDen(this);
     this.budgeNest = buildBudgeNest(this);
+    this.tideDen = buildTideDen(this);
+    this.placeGrottoGate();
     this.falenstine = dressFalenstine(this);
     this.falenstineKeep = buildFalenstineKeep(this);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
@@ -706,6 +718,8 @@ export class World {
           if (h >= WATER_SURFACE - 0.02) continue;
           const x0 = land.x0 + x;
           const z0 = land.z0 + z;
+          // Mirrormere's lake lies in a gorge under sea level and draws its own surface.
+          if (inFallsLake(x0 + step / 2, z0 + step / 2)) continue;
           const x1 = x0 + step;
           const z1 = z0 + step;
           const base = pos.length / 3;
@@ -1424,11 +1438,11 @@ export class World {
     this.streamRadius = radius;
     const pull = (obj) => {
       if (!obj) return;
-      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
+      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.tideDen?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
         for (const child of [...obj.children]) pull(child);
         return;
       }
-      if (obj.name === 'gilantre-colosseum-signup-board' || obj.name === 'mg-water') return;
+      if (obj.name === 'gilantre-colosseum-signup-board' || obj.name === 'mg-water' || obj.name === 'mirrormere-falls') return;
       const sphere = meshSphere(obj);
       if (!sphere) {
         if (obj.children?.length) for (const child of [...obj.children]) pull(child);
@@ -1723,6 +1737,7 @@ export class World {
       crate.flag.rotation.y = Math.PI / 2 + Math.sin(t * 1.7) * 0.45;
     }
     this.waterMat.uniforms.uTime.value = t;
+    this.falls?.update(t);
     this.waterMat.uniforms.uCloudTime.value = cloudShadowUniforms.uCloudTime.value;
     this.waterMat.uniforms.uCloudAmt.value = cloudShadowUniforms.uCloudAmt.value;
     this.waterMat.uniforms.uCloudDark.value = cloudShadowUniforms.uCloudDark.value;
@@ -1745,7 +1760,7 @@ export class World {
 
   /** The dens, each its own small map: the Darksycle cave, the Volcano Den, the Frozen Throne, the Budge Nest and the castle of Falenstine (the city itself is open world). */
   get dens() {
-    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.falenstineKeep].filter(Boolean);
+    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.falenstineKeep].filter(Boolean);
   }
 
   /** The den whose map holds this position, if any. */
@@ -1778,6 +1793,13 @@ export class World {
       const a = P.ramp ?? 0;
       placeRuneGate(this, { name: 'yeti-gate', x: P.x + Math.cos(a) * 10.5, z: P.z + Math.sin(a) * 10.5, yaw: Math.atan2(Math.cos(a), Math.sin(a)) });
     }
+  }
+
+  /** Mirrormere's rune gate on the Lagoon, south of the waterfall lake: the way into the Drowned Grotto. */
+  placeGrottoGate() {
+    if (!this.tideDen || !this.lands?.some((l) => l.kind === 'lagoon')) return;
+    const g = this.tideDen.outerGate;
+    placeRuneGate(this, { name: 'grotto-gate', x: g.x, z: g.z, yaw: g.yaw });
   }
 
   placeWaygate() {

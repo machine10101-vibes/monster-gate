@@ -5,6 +5,7 @@ import { buildHeld, buildHumanoid, meshFrom } from '../entities/humanoid.js';
 import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
 import { toonMaterial } from '../engine/materials.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
+import { buildRingModel } from '../entities/ringModels.js';
 import { goodsVoxels } from '../world/gatherModels.js';
 import { GOODS, HEADS_PER_BAR, isFishGood } from '../data/gathering.js';
 import { headIdFor } from '../data/fletching.js';
@@ -83,6 +84,12 @@ export function buildSubject(spec, silhouette) {
     if (nm) tilt.add(meshFrom(nm.M, nm.ox, nm.oy, nm.oz, toonMaterial({ vertexColors: true }), nm.size));
     yaw = 0.28;
     pitch = 0.08;
+  } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'ring') {
+    // A ring stood upright, turned so the pearl and the dragon's head face the viewer.
+    const rm = buildRingModel(spec.id);
+    if (rm) tilt.add(meshFrom(rm.M, rm.ox, rm.oy, rm.oz, toonMaterial({ vertexColors: true }), rm.size));
+    yaw = 0.45;
+    pitch = 0.15;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'quiver') {
     const [gm, size, ox, oy, oz] = goodsVoxels('quiver');
     tilt.add(meshFrom(gm, ox, oy, oz, toonMaterial({ vertexColors: true }), size));
@@ -206,7 +213,7 @@ export function buildSubject(spec, silhouette) {
       }
     });
   }
-  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.52 : spec.id === 'darksycledragon' ? 0.78 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.6 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.62 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : 1;
+  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.52 : spec.id === 'grandiose' ? 0.5 : spec.id === 'darksycledragon' ? 0.78 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.6 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.62 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : 1;
   return { spin, radius: Math.max(0.1, sphere.radius * fit), yaw, pitch };
 }
 
