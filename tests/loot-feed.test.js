@@ -21,9 +21,12 @@ test('the panel is wired to every item the hunter receives', () => {
   assert.match(main, /if \(added > 0\) noteLoot\(reward\.kind === 'material'/);
 });
 
-test('the panel sits above the chat window and has a stylesheet', () => {
+test('the unboxed feed sits above the chat window, always shows x quantity, and has a stylesheet', () => {
   const lf = src('../src/ui/lootFeed.js');
   assert.match(lf, /document\.getElementById\('world-chat'\)/);
+  assert.match(lf, /card\.className = 'loot-card';/);
+  assert.doesNotMatch(lf, /loot-card mg-frame/);
+  assert.match(lf, /label\.textContent = \`\$\{nameOf\(kind, id\)\} x \$\{n\}\`/);
   assert.match(lf, /el\.style\.bottom = `\$\{Math\.round\(window\.innerHeight - r\.top \+ 8\)\}px`/);
   assert.match(src('../src/style.css'), /#loot-feed \{/);
 });
