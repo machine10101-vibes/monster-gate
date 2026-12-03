@@ -989,3 +989,11 @@
 - Verification: `npx vite build` ok; `npm test` 930 pass / 4 fail (same 4 pre-existing main failures: 141, 254, 497, 680); ice-den test updated (see failures.md); standalone renders from 5 angles compared with the reference; in-game spawn: idle -> roar, no page errors. Persistence and server untouched, so those suites were not re-run.
 - Not done: Volcanum still carries its own copy of the sculpt helpers (not yet moved onto sculptKit.js).
 - Not published (awaiting "publish").
+
+## 2026-12-03 — Grandiose model rebuilt from reference art
+- Task: re-sculpt Grandiose to match the user's reference (midnight-blue sea serpent, glowing lightning veins, swept spine frills, glowing eye and teeth).
+- Change: `src/entities/grandioseModel.js` re-sculpted at 2 voxels per design unit on the same rig, part ids and pivots (neck, head, jaw, s0–s9, w1–w4 L/R, fluke, four flippers), so `grandioseAI.js` is untouched. New model-only palette (shared `GRAND` palette for gear/attacks unchanged). `beastKit.js` `extract`/`makeKind` accept optional build opts (used for `cullGlow`).
+- Triangles 32k → 140k; first-spawn build about 0.5 s.
+- Verification: `npx vite build` ok; `npm test` 930 pass / 4 fail (the 4 known failures 141, 254, 497, 680 that also fail on main); standalone renders from 5 angles compared with the reference; in-game spawn of `grandiose` with no page errors, state idle → swim.
+- Not run: `test:persistence` and server smoke (no persistence/server code touched). Attack animations not watched frame by frame in game.
+- Commit: see git log. Deployment: not published (awaiting "publish").
