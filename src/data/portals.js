@@ -1,6 +1,7 @@
 import { VOLCANO_DEN } from './volcanoDen.js';
 import { ICE_DEN } from './iceDen.js';
 import { BUDGE_NEST } from './budgeNest.js';
+import { TIDE_DEN } from './tideDen.js';
 import { FALENSTINE_LANDINGS, SHORE_LANDING } from './falenstine.js';
 
 /** Destinations the Teleportation Tome can open. The town is always known. */
@@ -100,6 +101,8 @@ export const DEN_LANDINGS = [
   { id: 'ice-out', x: ICE_DEN.outer.landing.x, z: ICE_DEN.outer.landing.z },
   { id: 'budge-in', x: BUDGE_NEST.spawn.x, z: BUDGE_NEST.spawn.z },
   { id: 'budge-out', x: BUDGE_NEST.outer.landing.x, z: BUDGE_NEST.outer.landing.z },
+  { id: 'tide-in', x: TIDE_DEN.spawn.x, z: TIDE_DEN.spawn.z },
+  { id: 'tide-out', x: TIDE_DEN.outer.landing.x, z: TIDE_DEN.outer.landing.z },
   // The royal galleon: the Pirate Shore pier, Falenstine's quay, and the castle doors and stairs.
   { id: 'ship-out', x: SHORE_LANDING.x, z: SHORE_LANDING.z },
   ...FALENSTINE_LANDINGS,

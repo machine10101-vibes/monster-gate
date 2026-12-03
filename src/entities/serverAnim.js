@@ -19,6 +19,8 @@ export function serverAnimState(type, state) {
   if (type === 'yetiking') return s === 'windup' ? 'rakewind' : s === 'attack' ? 'rake1' : s;
   // The Budge Nest: the server sends the Giant's own attack states; a plain windup/attack plays the slam.
   if (type === 'giantbudgedragon') return s === 'windup' ? 'slamwind' : s === 'attack' ? 'slam' : s;
+  // The Drowned Grotto: Grandiose rears and bites from the water.
+  if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // Slimes keep the server names; the hop itself is played by Monster.applyServerAnimState.
   return s;
 }

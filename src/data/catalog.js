@@ -24,6 +24,12 @@ export const MATERIALS = {
   spirehorn: { name: 'Spire Horn', desc: 'A horn like an obsidian spire, purple at the base and knife-sharp at the tip.' },
   hearthcore: { name: 'Hearth Core', desc: 'The heart of the mountain, still beating. It throws heat you can see.' },
   cinderhide: { name: 'Cinder Hide', desc: 'Black scaled hide, supple once the ash is beaten out of it.' },
+  tidescale: { name: 'Tide Scale', desc: 'A deep-sea scale, teal at the heart and silver at the edge. It is always wet.' },
+  abyssalhide: { name: 'Abyssal Hide', desc: 'Slick blue-black hide from the deep. It sheds water like oil.' },
+  finmembrane: { name: 'Fin Membrane', desc: 'Translucent sea-green fin, ribbed with fine bone. It ripples when held.' },
+  coralclaw: { name: 'Coral Claw', desc: 'A hooked claw grown over with living coral, pink at the tip.' },
+  crownspike: { name: 'Crown Spike', desc: 'One of the great spikes from Grandiose\'s back: a ridged blade of nacre, sharp as glass.' },
+  abyssalpearl: { name: 'Abyssal Pearl', desc: 'A pearl the size of a fist with a slow tide moving inside it. It hums like the sea in a shell.' },
   rimefur: { name: 'Rime Fur', desc: 'Shaggy blue-white fur stiff with frost. It crackles when you bend it.' },
   yetihide: { name: 'Yeti Hide', desc: 'Thick hide matted with ice. Warm on the inside, tough as a drum on the outside.' },
   glacierclaw: { name: 'Glacier Claw', desc: 'A curved claw the length of a forearm, cold enough to numb the hand that holds it.' },
@@ -57,7 +63,7 @@ export const MATERIALS = {
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -106,6 +112,14 @@ export const DROPS = {
     { id: 'spirehorn', chance: 0.5, qty: [1, 2], rate: 'Rare' },
     { id: 'lavavein', chance: 0.45, qty: [1, 2], rate: 'Rare' },
     { id: 'hearthcore', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  grandiose: [
+    { id: 'tidescale', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'abyssalhide', chance: 0.75, qty: [2, 4], rate: 'Common' },
+    { id: 'finmembrane', chance: 0.7, qty: [2, 4], rate: 'Uncommon' },
+    { id: 'coralclaw', chance: 0.65, qty: [1, 3], rate: 'Uncommon' },
+    { id: 'crownspike', chance: 0.5, qty: [1, 2], rate: 'Rare' },
+    { id: 'abyssalpearl', chance: 0.18, qty: [1, 1], rate: 'Very rare' },
   ],
   snowyeti: [
     { id: 'rimefur', chance: 1, qty: [3, 5], rate: 'Common' },
@@ -232,6 +246,10 @@ export const MONSTERS = [
     desc: 'A graphite-scaled dragon with violet wings, a blue crystal crest and a glowing chest core. It hovers out of reach and hurls spinning crescents, then follows up with a homing gloom orb. Every so often it beats its wings and climbs high for about four seconds, raining crescents, gloom and crystal strikes from the air before diving at your position. Melee cannot reach it up there, so dodge the marked circles and use ranged attacks. Hit its wind-up hard to stagger it.',
   },
   {
+    id: 'grandiose', name: 'Grandiose', level: 320, temper: 'Imperious', style: 'Ranged', habitat: 'The Drowned Grotto, under Mirrormere: take the rune gate by the waterfall lake on world tile 53',
+    desc: 'The water dragon of the deep. A long teal body plated in tide scale, small wing fins rippling down both flanks and a crown of great nacre spikes along his back. He never leaves the water: he rises out of the pool at the end of the grotto, spits jets of brine, calls geysers up under your feet and sends a wall of water down the trail. Below half health the whole grotto floods with his anger and the waves come twice as fast. Melee only reaches him when he surfaces to bite, so bring a bow or a staff, and keep to the middle of the trail.',
+  },
+  {
     id: 'volcanum', name: 'Volcanum', level: 300, temper: 'Sovereign', style: 'Ranged', habitat: 'The Volcano Den, deep inside Cinderfall: take the rune gate on the south shoulder of the cone, world tile 13',
     desc: 'The dragon of the volcanic wasteland. Obsidian plate, lava down the chest and the wing bones, purple membranes and a mouth that pours liquid fire. Holy knights and demon knights alike keep their keeps and will not hunt the mountain while he is awake. He waits on the shoulder above the old climb, rakes with pale claws, sweeps his tail, and breathes a stream of lava you have to step out of. Below half health the mountain wakes: the breath runs longer and he climbs to rain fire before he dives. A heavy hit during a claw or tail wind-up can stagger him. The breath, once it starts, does not.',
   },
@@ -302,8 +320,8 @@ export const MONSTERS = [
 
 /** Core slots make up a set; shield and book are extras worn alongside any set. */
 export const CORE_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots'];
-export const ARMOR_SLOTS = [...CORE_SLOTS, 'shield', 'book', 'quiver', 'neck'];
-export const SLOT_LABEL = { helm: 'Helm', chest: 'Chest', arms: 'Gloves', legs: 'Legs', boots: 'Boots', shield: 'Shield', book: 'Spell Book', quiver: 'Quiver', neck: 'Necklace', ammo: 'Arrows' };
+export const ARMOR_SLOTS = [...CORE_SLOTS, 'shield', 'book', 'quiver', 'neck', 'ring'];
+export const SLOT_LABEL = { helm: 'Helm', chest: 'Chest', arms: 'Gloves', legs: 'Legs', boots: 'Boots', shield: 'Shield', book: 'Spell Book', quiver: 'Quiver', neck: 'Necklace', ring: 'Ring', ammo: 'Arrows' };
 export const WEAPON_ORDER = ['onesword', 'twosword', 'dual', 'hammer', 'twohammer', 'twoaxe', 'spear', 'staff', 'wand', 'shortbow', 'longbow', 'crossbow', 'scythe'];
 export const WEAPON_LABEL = {
   onesword: 'One-Hand Sword', twosword: 'Two-Hand Sword', dual: 'Dual Swords', hammer: 'One-Handed Hammer', twohammer: 'Two-Handed Hammer', twoaxe: 'Two-Handed Axe', spear: 'Spear', staff: 'War Staff', wand: 'Wand',
@@ -483,6 +501,21 @@ GEAR.push(
   weapon('volccrossbow', 'crossbow', 'Magmalock Crossbow', VOLC, 'A cinder-scale stock and horn prods. Each bolt is a lump of lava.', { spirehorn: 1, cinderscale: 4, ashmembrane: 2, lavavein: 1 }, R('crossbow', 54, 0.64, 8, 'A crossbow. Slow, heavy lava.'), { reqLevel: 44 }),
 );
 
+const GRAND = 'grandiose';
+GEAR.push(
+  weapon('grandsword', 'onesword', 'Tidecutter', GRAND, 'A curved nacre saber with a tide-scale grip and a fuller that ripples like running water.', { crownspike: 2, tidescale: 2, coralclaw: 1 }, M('swordshield', 56, 2.6, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A blade that runs like water.'), { reqLevel: 44 }),
+  weapon('grandgreatsword', 'twosword', 'Leviathan Greatsword', GRAND, 'A broad blade of crown spike edged in nacre, with a pearl set in the cross-guard and a channel of living water down the fuller.', { crownspike: 4, tidescale: 4, finmembrane: 1, abyssalpearl: 1 }, M('twohand', 84, 3.0, 2.6, 0.6, 0.27, 14, 10, 'Two-handed. The weight of the deep in one swing.'), { reqLevel: 50 }),
+  weapon('granddual', 'dual', 'Twin Riptides', GRAND, 'Two hooked coral-claw blades with fin guards. They pull at the air like an undertow.', { coralclaw: 3, tidescale: 2, crownspike: 1 }, M('dual', 39, 2.3, 1.9, 0.27, 0.11, 6, 4, 'Dual swords. Hooked coral blades.'), { reqLevel: 44 }),
+  weapon('grandhammer', 'hammer', 'Breakwater Hammer', GRAND, 'A tide-scale head bound in coral, with an abyssal pearl sunk in each face. It lands like a wave on rock.', { tidescale: 6, coralclaw: 2, abyssalpearl: 1 }, M('swordshield', 74, 2.5, 2.0, 0.54, 0.24, 12, 9, 'One-handed. A breaking wave in a hammer.'), { reqLevel: 50 }),
+  weapon('grandspear', 'spear', 'Trident of the Deep', GRAND, 'Three nacre prongs on a long coral-wrapped haft, with fin membrane streaming below the head.', { crownspike: 3, tidescale: 2, finmembrane: 1, coralclaw: 1 }, M('twohand', 62, 3.5, 1.0, 0.44, 0.19, 10, 5, 'Two-handed. A true trident, with a long reach.'), { reqLevel: 44 }),
+  weapon('grandscythe', 'scythe', 'Undertow Scythe', GRAND, 'A sweeping blade of crown spike on a pale coral haft, with a fin membrane flag below the blade.', { crownspike: 3, coralclaw: 2, finmembrane: 1, tidescale: 1 }, M('twohand', 60, 2.9, 2.7, 0.56, 0.24, 12, 8, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 46 }),
+  weapon('grandstaff', 'staff', 'Riptide Staff', GRAND, 'A coral staff crowned with a cage of nacre spikes around a swirl of water. It throws spheres of brine.', { abyssalpearl: 1, crownspike: 2, coralclaw: 2, finmembrane: 1 }, R('staff', 41, 0.62, 6, 'A war staff. Spheres of brine.', { spell: true, proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 44 }),
+  weapon('grandwand', 'wand', 'Brine Wand', GRAND, 'A slender coral wand tipped with a droplet of the deep sea that never falls.', { coralclaw: 1, finmembrane: 1, tidescale: 1 }, R('wand', 28, 0.32, 4, 'A wand. Rapid water bolts.', { spell: true, proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 42 }),
+  weapon('grandshortbow', 'shortbow', 'Squall Shortbow', GRAND, 'A compact bow of crown spike strung with wet sinew. It throws small darts of water.', { finmembrane: 2, coralclaw: 1, tidescale: 1 }, R('shortbow', 37, 0.36, 5, 'A short bow. Quick water darts.', { proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 42 }),
+  weapon('grandbow', 'longbow', 'Finwing Longbow', GRAND, 'A long bow whose limbs are two of Grandiose\'s wing fins over nacre spines. The shot hisses like surf.', { crownspike: 2, finmembrane: 2, abyssalhide: 1, tidescale: 2 }, R('longbow', 50, 0.5, 8, 'A longbow. Heavy water bolts.', { proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 46 }),
+  weapon('grandcrossbow', 'crossbow', 'Tidelock Crossbow', GRAND, 'A tide-scale stock with coral prods. Each bolt is a spear of water that bursts on impact.', { crownspike: 1, tidescale: 4, finmembrane: 2, coralclaw: 1 }, R('crossbow', 58, 0.64, 8, 'A crossbow. Slow, heavy water.', { proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 46 }),
+);
+
 const BUDGE_ARMOR = 'budgedragon';
 const DARK_ARMOR = 'darksycledragon';
 const YETI_ARMOR = 'snowyeti';
@@ -496,6 +529,7 @@ GEAR.push(
   { id: 'budgeshield', type: 'armor', slot: 'shield', name: 'Budgescale Shield', monster: BUDGE_ARMOR, set: 'budgeset', def: 2, desc: 'A scale-faced kite shield with a horn boss and a gold-banded rim.', recipe: { budgescale: 5, budgehorn: 1, budgehide: 1 } },
   { id: 'darkshield', type: 'armor', slot: 'shield', name: 'Duskscale Shield', monster: DARK_ARMOR, set: 'darksyceset', def: 4, desc: 'An indigo scale shield with a gloom gem and a silver blade fin on each side.', recipe: { duskscale: 5, scythehorn: 1, gloommembrane: 1 } },
   { id: 'volcshield', type: 'armor', slot: 'shield', name: 'Cinderscale Shield', monster: VOLC, set: 'volcanumset', def: 6, reqLevel: 40, desc: 'An obsidian kite shield with a hearth-core boss and a lava rim.', recipe: { cinderscale: 6, spirehorn: 1, lavavein: 1 } },
+  { id: 'grandshield', type: 'armor', slot: 'shield', name: 'Tidescale Shield', monster: 'grandiose', set: 'grandioseset', def: 7, reqLevel: 42, desc: 'A round shield of overlapping tide scale with a crown-spike rim and an abyssal pearl boss that holds a turning tide.', recipe: { tidescale: 6, crownspike: 1, abyssalpearl: 1 } },
   { id: 'yetishield', type: 'armor', slot: 'shield', name: 'Glacierplate Shield', monster: YETI_ARMOR, set: 'yetiset', def: 3, desc: 'A slab of frost-shard plate in a rime-fur rim, with a frostheart blue boss and a claw fin on each side.', recipe: { frostshard: 4, rimefur: 3, frostheart: 1 } },
 );
 
@@ -535,6 +569,28 @@ function armorSetReq(monster, set, req, defs) {
     GEAR.push({ id, type: 'armor', slot, name, monster, set, def, desc, recipe, reqLevel: req, ...(bonus ? { bonus } : {}) });
   }
 }
+armorSetReq('grandiose', 'grandioseset', 42, [
+  ['helm', 'grandhelm', 'Tidescale Helm', 5, 'A teal scale helm crowned with a ridge of nacre spikes and fin crests over the ears.', { tidescale: 4, crownspike: 1, abyssalhide: 1 }],
+  ['chest', 'grandchest', 'Tidescale Cuirass', 11, 'Overlapping tide-scale plate with an abyssal pearl at the sternum and a spined collar.', { tidescale: 8, crownspike: 2, abyssalpearl: 1, finmembrane: 1 }],
+  ['arms', 'grandarms', 'Tidescale Gauntlets', 5, 'Scale gauntlets with coral-claw knuckles and fin flares at the wrist.', { tidescale: 4, coralclaw: 2, finmembrane: 1 }],
+  ['legs', 'grandlegs', 'Tidescale Greaves', 8, 'Heavy scale greaves with nacre knee plates and a silver edge to every scale.', { tidescale: 6, abyssalhide: 2, crownspike: 1 }],
+  ['boots', 'grandboots', 'Tidescale Sabatons', 5, 'Broad scale boots with coral-claw toes and fin spurs at the heel.', { tidescale: 3, coralclaw: 2, abyssalhide: 1 }],
+]);
+armorSetReq('grandiose', 'grandioseleather', 38, [
+  ['helm', 'grandleatherhelm', 'Abyssal Cowl', 3, 'Blue-black hide with a fin crest and a brow of teal scale.', { abyssalhide: 4, coralclaw: 1 }],
+  ['chest', 'grandleatherchest', 'Abyssal Jerkin', 7, 'Slick abyssal hide laced with fin cord, with scale pauldrons.', { abyssalhide: 7, tidescale: 3, finmembrane: 1 }],
+  ['arms', 'grandleathergloves', 'Abyssal Gloves', 3, 'Dark hide gloves with coral-claw bracers.', { abyssalhide: 3, coralclaw: 1 }],
+  ['legs', 'grandleatherlegs', 'Abyssal Leggings', 5, 'Fitted hide leggings with scale knee guards and silver stitching.', { abyssalhide: 5, tidescale: 2 }],
+  ['boots', 'grandleatherboots', 'Abyssal Boots', 3, 'Soft hide boots with fin flaps at the ankle.', { abyssalhide: 3, finmembrane: 1 }],
+]);
+armorSetReq('grandiose', 'grandiosecloth', 38, [
+  ['helm', 'grandclothhood', 'Deepweave Hood', 2, 'A sea-green hood of fin silk with a pearl at the brow and a trailing fin point.', { finmembrane: 3, abyssalhide: 1 }],
+  ['chest', 'grandclothrobe', 'Deepweave Robe', 6, 'Flowing fin-silk robes that shimmer like water, clasped with an abyssal pearl.', { finmembrane: 6, abyssalhide: 2, abyssalpearl: 1 }],
+  ['arms', 'grandclothgloves', 'Deepweave Gloves', 1, 'Silk gloves under wide cuffs edged with tiny scales.', { finmembrane: 2, coralclaw: 1 }],
+  ['legs', 'grandclothlegs', 'Deepweave Trousers', 3, 'Light fin-silk trousers tied with coral beads.', { finmembrane: 4, abyssalhide: 1 }],
+  ['boots', 'grandclothboots', 'Deepweave Slippers', 1, 'Silent slippers with a ripple of light at the heel.', { finmembrane: 2, abyssalhide: 1 }],
+  ['book', 'grandbook', 'Tidebound Grimoire', 0, 'A scale-bound tome with a pearl clasp. Its pages are always damp and smell of the sea.', { abyssalpearl: 1, finmembrane: 3, crownspike: 1, abyssalhide: 1 }, { mana: 76, spell: 0.2 }],
+]);
 armorSetReq(VOLC, 'volcanumset', 40, [
   ['helm', 'volchelm', 'Cinderscale Helm', 4, 'An obsidian helm with purple spines and eyes that glow like vents.', { cinderscale: 4, spirehorn: 1, lavavein: 1 }],
   ['chest', 'volcchest', 'Cinderscale Cuirass', 10, 'Black plate with a hearth core at the sternum and lava running the seams.', { cinderscale: 8, lavavein: 2, hearthcore: 1, ashmembrane: 1 }],
@@ -748,6 +804,23 @@ GEAR.push(
   },
   { id: 'demonshield', type: 'armor', slot: 'shield', name: 'Hellforged Bulwark', monster: DEMON_K, set: 'demonset', def: 4, desc: 'A tall kite shield of black plate with a spiked rim and a glowing red demon face.', recipe: {}, found: true },
 );
+GEAR.push(
+  {
+    // Grandiose's rare drop. It cannot be forged; only he drops it.
+    id: 'grandiosestaff', type: 'weapon', wtype: 'staff', name: 'Maelstrom of Grandiose', monster: 'grandiose', held: 'grandiosestaff', found: true, reqLevel: 45, reqSpirit: 55,
+    desc: 'Grandiose\'s own spine, from the crown of nacre spikes down to the tip of the tail, bound in silver and coral. At its head two wing fins cup a living whirlpool around an abyssal pearl, and the water never stops turning.',
+    recipe: {},
+    item: { id: 'grandiosestaff', icon: 'grandiosestaff', name: 'Maelstrom of Grandiose', kind: 'ranged', style: 'staff', dmg: 66, dur: 0.6, stam: 6, spell: true, proj: 'waterbolt', shotLabel: 'Maelstrom', held: 'grandiosestaff', desc: 'A war staff. The deep sea, in a sphere.' },
+    stats: [['Damage', 66], ['Style', 'War Staff'], ['Shot', 'Maelstrom'], ['Requires', 'Spirit 55, Strength 45']],
+  },
+  {
+    // Grandiose's other rare drop, a ring. It cannot be forged; only he drops it.
+    id: 'grandiosering', type: 'armor', slot: 'ring', name: 'Ring of Grandiose', monster: 'grandiose', found: true, recipe: {},
+    def: 2, reqDefense: 40, reqSpirit: 40,
+    bonus: { hp: 4, mana: 50, spell: 0.12, crit: 0.04 },
+    desc: 'A band of silver scale worked like waves, gripped by the claws of a tiny water dragon whose fins wrap the finger. Set in its jaws is an abyssal pearl with a storm turning inside it.',
+  },
+);
 GEAR.push({
   // Volcanum's other rare drop, a necklace. It cannot be forged; only he drops it.
   id: 'volcanumheart', type: 'armor', slot: 'neck', name: 'Heart of Volcanum', monster: 'volcanum', found: true, recipe: {},
@@ -884,6 +957,9 @@ export const SETS = [
   set('darksyceset', 'Duskscale Plate', DARK_ARMOR, 'metal', 'Warrior', { hp: 4, mana: 40 }, 'Full set: +4 max health (2 hearts) and +40 max mana.'),
   set('darkleather', 'Duskhide Leathers', DARK_ARMOR, 'leather', 'Ranger', { stamina: 40, crit: 0.08 }, 'Full set: +40 max stamina and +8% critical chance.'),
   set('darkcloth', 'Gloomweave Robes', DARK_ARMOR, 'cloth', 'Mage', { mana: 60, spell: 0.16 }, 'Full set: +60 max mana and +16% spell damage.'),
+  set('grandioseset', 'Tidescale Plate', 'grandiose', 'metal', 'Warrior', { hp: 10, stamina: 18 }, 'Full set: +10 max health (5 hearts) and +18 max stamina.'),
+  set('grandioseleather', 'Abyssal Leathers', 'grandiose', 'leather', 'Ranger', { stamina: 64, crit: 0.13 }, 'Full set: +64 max stamina and +13% critical chance.'),
+  set('grandiosecloth', 'Deepweave Robes', 'grandiose', 'cloth', 'Mage', { mana: 96, spell: 0.24 }, 'Full set: +96 max mana and +24% spell damage.'),
   set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 8, stamina: 16 }, 'Full set: +8 max health (4 hearts) and +16 max stamina.'),
   set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),

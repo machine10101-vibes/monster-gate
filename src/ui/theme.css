@@ -340,9 +340,7 @@ html, body {
   overflow: hidden;
 }
 #title {
-  background:
-    var(--mg-tex),
-    radial-gradient(ellipse at 50% 40%, #15263c, #070d16 72%);
+  background: transparent;
 }
 h1 {
   color: var(--mg-gold-bright);

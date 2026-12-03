@@ -7,6 +7,7 @@ import { DARK } from '../data/darksycle.js';
 import { YETI } from '../data/yeti.js';
 import { JUNGLE_MATERIALS } from './materialsJungle.js';
 import { FIRE_SAND_MATERIALS } from './materialsFireSand.js';
+import { TIDE_MATERIALS } from './materialsTide.js';
 import { FOREST_MATERIALS } from './materialsForest.js';
 
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
@@ -344,6 +345,7 @@ const BUILDERS = {
   ...KNIGHT_MATERIALS,
   ...JUNGLE_MATERIALS,
   ...FIRE_SAND_MATERIALS,
+  ...TIDE_MATERIALS,
   ...FOREST_MATERIALS,
   budgemembrane: (mat) => membraneModel(mat, BUDGE_MEMBRANE),
   yetihide: (mat) => hideModel(mat, YETI_HIDE),

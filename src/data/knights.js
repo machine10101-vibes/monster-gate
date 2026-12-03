@@ -86,6 +86,11 @@ export const GEAR_DROPS = {
     { id: 'volcanumwing', chance: 0.01 },
     { id: 'volcanumheart', chance: 0.01 },
   ],
+  // Grandiose's two rare drops: his Maelstrom (a staff) and his Ring, one kill in a hundred each.
+  grandiose: [
+    { id: 'grandiosestaff', chance: 0.01 },
+    { id: 'grandiosering', chance: 0.01 },
+  ],
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);

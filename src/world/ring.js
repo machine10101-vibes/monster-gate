@@ -1,3 +1,4 @@
+import { carveTideFalls } from './tideFalls.js';
 import { fbm, hash2, lerp, clamp, smoothstep } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE } from './terrain.js';
@@ -1277,6 +1278,7 @@ export function generateRing(oak, south) {
   stitchSilverrunRiver(lands);
   blendSilverrunEcotones(lands);
   shapeCoasts(lands);
+  carveTideFalls(lands, reslope);
   return lands;
 }
 

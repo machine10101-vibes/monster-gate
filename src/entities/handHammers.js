@@ -85,6 +85,13 @@ const heads = {
     oval(-2, 5, 6, 7, 5, t.glow, true);
     form([[-15,-3],[-11,-5],[-4,-3],[0,-6],[7,-3],[4,-7],[-1,-9],[-6,-6]], 8, t.glow, t.glow2, true);
   },
+  // Grandiose: a breaking wave curling over a tide-scale anvil, a pearl in the trough.
+  grandhammer(form, oval, t) {
+    form([[-18,-6],[-19,4],[-15,11],[-8,15],[0,17],[8,14],[14,8],[16,0],[12,3],[8,7],[2,8],[-3,5],[-6,-1],[-4,-7],[4,-8],[12,-6],[17,-8],[12,-11],[-10,-11]], 6, t.wrap, t.edge);
+    form([[-15,9],[-8,14],[0,16],[7,13],[13,7],[9,9],[3,11],[-3,10],[-9,8]], 7, t.claw, t.edge);
+    oval(4, 2, 3.4, 3.4, 6, t.glow2, true);
+    form([[-16,-6],[-12,-9],[-6,-7],[-10,-4]], 7, t.guardHi, t.claw);
+  },
   // Rex: deep snout, separated upper and lower jaws, and ivory teeth.
   rexhammer(form, oval) {
     form([[-22,0],[-21,7],[-15,10],[-6,11],[0,15],[8,12],[11,6],[7,-3],[1,-5],[-1,-2],[-7,1],[-10,-4],[-12,1],[-16,1],[-18,-4],[-19,0]], 6, 0xc4a67b, 0xf2d8a8);
@@ -164,9 +171,9 @@ const heads = {
 };
 
 export function monsterHandHammers(kit) {
-  const { budge, dark, frost, volcanum, iron, orc } = kit.THEMES;
+  const { budge, dark, frost, volcanum, iron, orc, tide } = kit.THEMES;
   const grips = {
-    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum,
+    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide,
     rexhammer: orc, holyhammer: iron, tigerhammer: budge, raptorhammer: orc,
     piratehammer: iron, cursedhammer: orc, sandwormhammer: orc,
     scorpionhammer: orc, orcwarhammer: orc, demonhammer: volcanum, wardenhammer: iron,

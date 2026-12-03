@@ -2,6 +2,7 @@ import { hash3, jitter } from '../engine/voxel.js';
 import { BUDGE } from '../data/budge.js';
 import { DARK } from '../data/darksycle.js';
 import { VOLC } from '../data/volcanum.js';
+import { GRAND } from './armorGrandiose.js';
 import { YETI } from '../data/yeti.js';
 
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
@@ -39,6 +40,14 @@ export const SOFT_PALETTES = {
   volcanumcloth: {
     main: 0x3a2068, lo: 0x241448, hi: 0x7a4cb0, strap: 0xff6a12, strapHi: 0xffe08a, trim: VOLC.trim, trimLo: VOLC.bellyDark,
     bone: VOLC.claw, boneLo: VOLC.scale, scale: VOLC.scaleHi, scaleLo: VOLC.scale, glow: VOLC.glow, accent: VOLC.glowHi,
+  },
+  grandioseleather: {
+    main: 0x141c2a, lo: 0x0a0e18, hi: 0x2a3a52, strap: 0x0c3a4a, strapHi: 0x14607a, trim: GRAND.trim, trimLo: GRAND.bellyDark,
+    bone: GRAND.claw, boneLo: GRAND.scale, scale: GRAND.scaleHi, scaleLo: GRAND.scale, glow: GRAND.glow, accent: GRAND.pearl,
+  },
+  grandiosecloth: {
+    main: 0x3ec8a0, lo: 0x1e8a78, hi: 0x9af0d0, strap: GRAND.trim, strapHi: GRAND.edge, trim: GRAND.trim, trimLo: GRAND.bellyDark,
+    bone: GRAND.claw, boneLo: GRAND.scale, scale: GRAND.scaleHi, scaleLo: GRAND.scale, glow: GRAND.glow, accent: GRAND.pearl,
   },
 };
 

@@ -89,7 +89,10 @@ import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { BUDGE_NEST } from './data/budgeNest.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
-import { ZONE, GATE, GUILD, MINE } from './world/terrain.js';
+import { ZONE, GATE, GUILD, MINE, TOWN } from './world/terrain.js';
+import { OASIS } from './world/desert.js';
+import { FALENSTINE } from './data/falenstine.js';
+import { MARKET } from './data/market.js';
 import { updateCaveTravel, tendCaveDragon, restoreOverworld, enterCave } from './world/cave.js';
 import { updateFalenstine } from './world/falenstineTravel.js';
 import { offerVoyage } from './ui/voyage.js';
@@ -2962,7 +2965,7 @@ class Game {
       if (p.kind === 'holybolt') m.rotation.y += dt * 9;
       if (p.kind === 'holyshield') m.rotation.z += dt * 11;
       if (p.kind === 'gloom') m.rotation.y += dt * 5;
-      if (p.kind === 'lavabolt') m.rotation.x += dt * 6;
+      if (p.kind === 'lavabolt' || p.kind === 'waterbolt') m.rotation.x += dt * 6;
       if (p.homing && p.age > 0.25) this.steerProjectile(p, dt);
       tickProjectile(this, p, dt);
       if (p.age > p.life) {
@@ -5069,6 +5072,10 @@ class Game {
       this.charSelect.update(dt, this.time);
       return;
     }
+    if (!this.started && this.world && this.world.realm === 'over') {
+      this.titleFlyover(dt);
+      return;
+    }
     const c = this.cam;
     const P = this.player.pos;
     const k = dt === 0 ? 1 : Math.min(1, dt * 7);
@@ -5239,6 +5246,73 @@ class Game {
   }
 
   /* ------------------------------ loop ------------------------------ */
+  /** Major places the login screen's overhead camera tours, in order. */
+  flyoverStops() {
+    if (this._flyStops) return this._flyStops;
+    const w = this.world;
+    const stops = [
+      { x: TOWN.x, z: TOWN.z, name: 'Oakhollow' },
+      { x: GATE.x, z: GATE.z + 4, name: 'The Monster Gate' },
+      { x: MARKET.plaza.x, z: MARKET.plaza.z, name: 'The Exchange' },
+      { x: -170, z: 34, name: 'Mirrormere Falls' },
+      { x: OASIS.x, z: OASIS.z, name: 'The Oasis' },
+    ];
+    if (w.volcanumLair) stops.push({ x: w.volcanumLair.x, z: w.volcanumLair.z, name: 'Cinderfall' });
+    if (w.yetiPeak) stops.push({ x: w.yetiPeak.x, z: w.yetiPeak.z, name: 'Rimefang Mesa' });
+    stops.push({ x: FALENSTINE.ox + 130, z: FALENSTINE.oz + 120, name: 'Falenstine' });
+    this._flyStops = stops.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.z));
+    return this._flyStops;
+  }
+
+  /**
+   * The login screen's background: a slow, never-ending overhead flight over the world. The camera glides in a
+   * wide arc over each major area for a while, then rises and drifts on to the next.
+   */
+  titleFlyover(dt) {
+    const stops = this.flyoverStops();
+    if (!stops.length) return;
+    const HOLD = 14;
+    const MOVE = 6;
+    const f = (this._fly ||= { t: 0, i: 0 });
+    f.t += Math.min(dt, 0.1);
+    if (f.t >= HOLD + MOVE) {
+      f.t -= HOLD + MOVE;
+      f.i = (f.i + 1) % stops.length;
+    }
+    const a = stops[f.i];
+    const b = stops[(f.i + 1) % stops.length];
+    const far = Math.hypot(b.x - a.x, b.z - a.z) > 900;
+    let fx = a.x;
+    let fz = a.z;
+    let lift = 0;
+    if (f.t > HOLD) {
+      const u = (f.t - HOLD) / MOVE;
+      const e = u * u * (3 - 2 * u);
+      if (far) {
+        // Too far to glide: cut over at the midpoint, high up, so streaming never shows bare ground.
+        if (e > 0.5) {
+          fx = b.x;
+          fz = b.z;
+        }
+        lift = Math.sin(u * Math.PI) * 40;
+      } else {
+        fx = a.x + (b.x - a.x) * e;
+        fz = a.z + (b.z - a.z) * e;
+        lift = Math.sin(u * Math.PI) * 25;
+      }
+    }
+    this.flyFocus = { x: fx, z: fz };
+    const yaw = this.time * 0.045 + f.i * 1.3;
+    const ground = Math.max(0.5, this.world.heightAt(fx, fz) || 0);
+    const radius = 34;
+    const height = 46 + lift;
+    const cx = fx + Math.sin(yaw) * radius;
+    const cz = fz + Math.cos(yaw) * radius;
+    this.camera.position.set(cx, ground + height, cz);
+    this.cam.look.set(fx, ground, fz);
+    this.camera.lookAt(fx, ground, fz);
+  }
+
   loop(now) {
     requestAnimationFrame(this.loop);
     if (this.walletBusy || this.renderer?.getContext()?.isContextLost?.()) {
@@ -5279,6 +5353,15 @@ class Game {
           this.world.revealAround(px, pz, budget);
         }
         this.world.updateDetail?.(px, pz, DETAIL_RADIUS[this.quality?.id] || DETAIL_RADIUS.high);
+      } else if (this.world && !this.started && this.flyFocus) {
+        // The login flyover streams the world in around wherever the camera is looking.
+        const { x, z } = this.flyFocus;
+        if (this._streamX == null || (x - this._streamX) ** 2 + (z - this._streamZ) ** 2 > 20 * 20) {
+          this.world.parkBeyond(x, z, this.viewDistance());
+          this._streamX = x;
+          this._streamZ = z;
+        }
+        if (this.world.parked?.length) this.world.revealAround(x, z, this.quality?.id === 'low' ? 10 : 18);
       }
       this.renderer.render(this.scene, this.camera);
       // A successfully rendered title or character screen proves the boot worked.

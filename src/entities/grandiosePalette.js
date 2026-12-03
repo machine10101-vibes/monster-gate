@@ -1,0 +1,23 @@
+/** Grandiose's colours, shared by his model, his parts and his attacks. */
+export const GRAND = {
+  scale: 0x1f7f8a,
+  scaleHi: 0x3fb3b4,
+  scaleLo: 0x13506a,
+  deep: 0x0c2f52,
+  silver: 0xd6e6ee,
+  belly: 0xd9e8de,
+  bellyLo: 0xb4cdc6,
+  fin: 0x6fd8c0,
+  finHi: 0xb4f2e2,
+  finLo: 0x3a9e98,
+  nacre: 0xf2ece6,
+  nacreHi: 0xffffff,
+  nacreLo: 0xc6c4d8,
+  nacrePink: 0xf0d6e2,
+  eye: 0x7ffcff,
+  mouth: 0x5a2238,
+  tooth: 0xf4f0e2,
+  claw: 0xe4e0d2,
+  water: 0x3fb8e0,
+  foam: 0xe8fbff,
+};

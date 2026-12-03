@@ -861,7 +861,7 @@ export class Player {
       const pierce = (it.style === 'crossbow' && mods.pierce) || it.proj === 'crescent';
       if (it.proj) {
         const sp = it.proj === 'gloom' ? 12 : it.proj === 'bolt' ? 16 : 18;
-        const lava = it.proj === 'lavabolt';
+        const lava = it.proj === 'lavabolt' || it.proj === 'waterbolt';
         const mz = this.muzzle(f, 0.6, 1.2);
         g.spawnProjectile({ owner: 'player', kind: it.proj, spell: focus, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * (lava ? sp * 0.72 : sp), vz: mz.dz * (lava ? sp * 0.72 : sp), vy: lava ? 4.2 : 0, gravity: lava ? 14 : 0, dmg, life: it.proj === 'gloom' ? 2.6 : lava ? 1.8 : 1.5, r: lava ? 0.58 : 0.5, pierce, homing: it.proj === 'gloom' ? 3.2 : 0, crit: aimed });
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
@@ -1980,7 +1980,7 @@ const LV_Q2 = new THREE.Quaternion();
 const LV_Q3 = new THREE.Quaternion();
 const LV_E = new THREE.Euler();
 
-const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade']);
+const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade']);
 
 const TRAIL_SPEC = {
   blade: { b: [0, 0, 0.35], t: [0, 0, 1.25], col: 0xfff2c0, hot: 0xffd27a },
@@ -2012,6 +2012,12 @@ const TRAIL_SPEC = {
   yetiscythe: { b: [-0.1, 0, 1.4], t: [-0.72, 0, 1.05], col: 0x9fdcff, hot: 0xf2fbff },
   yetikingaxe: { b: [0, 0, 1.15], t: [0, 0.4, 1.6], col: 0x9fdcff, hot: 0xf2fbff },
   volcanumwing: { b: [0, 0, 1.1], t: [0, 0.45, 1.62], col: 0xff5a12, hot: 0xffe08a },
+  grandsword: { b: [0.02, 0, 0.41], t: [0.14, 0, 1.46], col: 0x28e0ff, hot: 0xd8fdff },
+  grandgreatsword: { b: [0, 0, 0.53], t: [0, 0, 1.9], col: 0x28e0ff, hot: 0xd8fdff },
+  granddual: { b: [0.08, 0, 0.25], t: [0.52, 0, 0.78], col: 0x28e0ff, hot: 0xd8fdff },
+  grandhammer: { b: [0, 0, 0.85], t: [0.05, 0, 1.54], col: 0x28e0ff, hot: 0xd8fdff },
+  grandspear: { b: [0, 0, 1.6], t: [0, 0, 2.3], col: 0x28e0ff, hot: 0xd8fdff },
+  grandscythe: { b: [-0.1, 0, 1.4], t: [-0.69, 0, 1.05], col: 0x28e0ff, hot: 0xd8fdff },
   tigerclaws: { b: [0, 0, 0.25], t: [-0.3, 0, 1.05], col: 0xff9a3a, hot: 0xfff0c0 },
   tigerspear: { b: [0, 0, 1.6], t: [-0.1, 0, 2.35], col: 0xff9a3a, hot: 0xfff0c0 },
   raptorsaber: { b: [0, 0, 0.35], t: [-0.33, 0, 1.42], col: 0xd2da72, hot: 0xfff6d0 },
