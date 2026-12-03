@@ -1054,6 +1054,49 @@ function quiverModel() {
   return [M, 0.045, 8, 0, 6];
 }
 
+
+/** Animate a catch mesh during its flight from water to hunter; u runs from 0 to 1. */
+export function poseFishingCatch(mesh, fishId, u, time = 0) {
+  if (!mesh) return;
+  const a = Math.sin(u * Math.PI), phase = time * 12;
+  switch (fishId) {
+    case 'baitfish':
+      mesh.rotation.z = Math.sin(phase * 2) * 0.42 * a;
+      mesh.rotation.y += Math.sin(phase) * 0.25 * a;
+      break;
+    case 'grouper':
+      mesh.rotation.z = Math.sin(phase * 0.7) * 0.25 * a;
+      mesh.position.y += Math.sin(phase) * 0.12 * a;
+      break;
+    case 'lobster':
+      mesh.rotation.x = Math.sin(phase * 1.4) * 0.2 * a;
+      mesh.rotation.z = Math.sin(phase) * 0.3 * a;
+      break;
+    case 'king_crab':
+      mesh.rotation.y += Math.sin(phase * 0.9) * 0.32 * a;
+      mesh.rotation.z = Math.sin(phase * 1.5) * 0.18 * a;
+      break;
+    case 'giant_eel':
+      mesh.rotation.z = Math.sin(phase * 1.1) * 0.55 * a;
+      mesh.rotation.x = Math.sin(phase * 0.6) * 0.25 * a;
+      break;
+    case 'jellyfish':
+      mesh.scale.multiplyScalar(1 + Math.sin(phase) * 0.13 * a);
+      mesh.position.y += Math.sin(phase * 0.5) * 0.16 * a;
+      break;
+    case 'sea_turtle':
+      mesh.rotation.z = Math.sin(phase * 0.45) * 0.2 * a;
+      mesh.rotation.x = Math.sin(phase * 0.9) * 0.15 * a;
+      break;
+    case 'giant_squid':
+      mesh.rotation.z = Math.sin(phase * 0.8) * 0.4 * a;
+      mesh.rotation.x = Math.sin(phase * 1.3) * 0.24 * a;
+      break;
+    default:
+      break;
+  }
+}
+
 export function hasGoodsModel(id) {
   return !!GOODS_MODELS[id];
 }
