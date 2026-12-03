@@ -370,7 +370,7 @@ function gradeRoads(H, kind, mask, edges) {
  * border heights, so extending the path inward from that shared edge prevents
  * visible gaps, lips, and narrow one-cell entrances during travel.
  */
-function sealRoadBorders(H, kind, mask, edges) {
+function sealRoadBorders(H, kind, mask, edges, climb = null) {
   const mouths = [];
   const add = (x, z, dx, dz) => {
     const i = z * W + x;
@@ -395,6 +395,7 @@ function sealRoadBorders(H, kind, mask, edges) {
       H[i] = Math.round(lerp(H[i], edgeH, 0.78) * 2) / 2;
       kind[i] = PATH;
       mask[i] = 1;
+      if (climb) climb[i] = 1;
     }
   }
 }
@@ -876,7 +877,7 @@ function makeTile(spec, edges) {
   // Final road-grade pass runs after features and farm lanes so no later stamp
   // leaves an abrupt raised lip or a one-cell drop in the visible road.
   gradeRoads(H, kind, mask, edges);
-  sealRoadBorders(H, kind, mask, edges);
+  sealRoadBorders(H, kind, mask, edges, spec.silverrunMountain ? climb : null);
 
   const zone = new Uint8Array(W * W);
   const top = new Uint8Array(W * W);
