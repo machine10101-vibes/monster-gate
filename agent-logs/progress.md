@@ -1034,3 +1034,7 @@
 - Verification: `npx vite build` ok; `npm test` 937 pass / 0 fail; `node server/scripts/smoke.mjs` ok; browser screenshots at 1366x768 and 844x390 of select, create (class) and look tabs reviewed. Persistence not affected, not run.
 - Not checked: world-picker and delete-confirm dialogs were restyled by the shared rules but not screenshotted; portrait phone layout not screenshotted.
 - Commit: see git log. Deployment: not published (awaiting "publish").
+
+## 2026-12-03 — Published realistic hunter bodies + character screen
+- PR #420 merged to main (merge commit bbc57e0b). Render deploy dep-dc8p4529lscs738u0n90 triggered for the merge commit.
+- Pre-merge verification on the same head: vite build ok, npm test 937/0, smoke ok.
