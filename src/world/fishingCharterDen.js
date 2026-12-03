@@ -55,6 +55,17 @@ export function buildFishingCharterDen(world) {
     }
   }
 
+  world.npcSpots = world.npcSpots || {};
+  world.npcSpots.windwardReturn = { ...C.returnCaptain };
+  world.extraFolk = world.extraFolk || [];
+  world.extraFolk.push({
+    id: 'windwardReturn', spot: 'windwardReturn', name: 'Captain Mera',
+    title: 'Charter Skipper', service: 'voyage', voyage: 'fishing_return',
+    yaw: Math.PI,
+    look: { skin: 0xc68a66, hair: 0x363437, tunic: 0x315e73, sleeve: 0x5a808b, pants: 0x273d42, boots: 0x252d31, belt: true, seed: 89 },
+    lines: ['Ready for the return crossing? There is no charge to sail home.'],
+  });
+
   let elapsed = 0;
   return {
     name: C.name, banner: ['Windward Sea', C.name], area: C.zone,
