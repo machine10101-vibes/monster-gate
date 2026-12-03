@@ -226,11 +226,30 @@ function graphicsSize() {
   }
 }
 
+/** Send a load failure's stack to the World 1 server log, once, so a device we cannot test on can be traced. */
+function sendLoadFault(err) {
+  try {
+    if (sendLoadFault.sent) return;
+    sendLoadFault.sent = true;
+    const url = healthzUrl(worldWsUrl(location.search));
+    if (!url) return;
+    const body = JSON.stringify({
+      message: String(err?.message || err).slice(0, 300),
+      stack: String(err?.stack || '').slice(0, 2500),
+      ua: navigator.userAgent,
+      build: document.querySelector('script[type=module][src*="assets/index-"]')?.getAttribute('src') || '',
+    });
+    fetch(url.replace(/\/healthz$/, '/client-error'), { method: 'POST', body, mode: 'cors', keepalive: true }).catch(() => {});
+  } catch {
+    /* reporting must never break the page */
+  }
+}
+
 /** Where an error came from (first stack frame's file and line), so a player's report pinpoints it. */
 function faultWhere(err) {
   const line = String(err?.stack || '').split('\n').find((l) => /\.js:\d+/.test(l));
-  const m = line && /([\w.-]+\.js):(\d+)/.exec(line);
-  return m ? ` (${m[1]}:${m[2]})` : '';
+  const m = line && /([\w.-]+\.js):(\d+)(?::(\d+))?/.exec(line);
+  return m ? ` (${m[1]}:${m[2]}${m[3] ? ':' + m[3] : ''})` : '';
 }
 
 class Game {
@@ -489,7 +508,10 @@ class Game {
     console.error(err);
     const loading = document.getElementById('loading');
     const text = document.getElementById('load-text');
-    if (loading && text && !loading.classList.contains('hidden')) text.textContent = 'Failed to load: ' + message + faultWhere(err);
+    if (loading && text && !loading.classList.contains('hidden')) {
+      text.textContent = 'Failed to load: ' + message + faultWhere(err);
+      sendLoadFault(err);
+    }
     if (this.charSelect?.active) this.charSelect.note(message, true, true);
     else this.hud?.toast?.(message, 6000);
   }
@@ -5724,6 +5746,7 @@ async function startGame() {
       return;
     }
     document.getElementById('load-text').textContent = 'Failed to load: ' + e.message + faultWhere(e);
+    sendLoadFault(e);
   });
 }
 

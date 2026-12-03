@@ -449,3 +449,15 @@
 - Root cause: unknown. It may depend on the device's saved data or be specific to WebKit.
 - Retry: hardened the code paths and added the file and line to the error text so the next report pinpoints it.
 - Outcome: pending a test on the user's device.
+
+## 2026-12-03 — iPad "{} is not iterable" (iteration 2)
+- Task: iPad load error follow-up. Iteration 2.
+- Exact error: "Failed to load: {} is not iterable (index-B4lC_wzl.js:305)", from a photo of the screen sent by the user.
+- Approaches tried:
+  - Mapped line 305 of a local build: it bundles the world, gathering and fishing modules.
+  - Checked the account saves and stat_overrides in Supabase: no bad shapes found.
+  - Emulated iPad in Chromium with every quality setting: all load.
+  - Tried installing WebKit for Playwright: the download is blocked by the proxy.
+- Root cause: unknown. It appears specific to WebKit, which this container cannot run.
+- Retry: the client now POSTs the full stack to /client-error on World 1 (rate-limited, appears in the Render logs). The error text includes the column. goodsVoxels falls back if a model is not an array.
+- Outcome: waiting on one more load attempt on the iPad.

@@ -905,3 +905,12 @@
   - smoke ok
   - emulated iPad Pro 11 landscape: Ready, #app 1194×834 = window, no page errors
 - Not verified on a real iPad.
+
+## 2026-12-03 — iPad load error tracing
+- Added POST /client-error, which logs to Render; the client sends the message, stack, user agent and bundle name once per load failure. The error text now includes the column.
+- Added a fallback in goodsVoxels.
+- Verified:
+  - build ok
+  - npm test: 907 pass, 4 fail (the same 4 also fail on main)
+  - smoke ok
+  - local POST /client-error returns 204 and the message appears in the server log
