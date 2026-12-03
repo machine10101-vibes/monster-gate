@@ -69,7 +69,7 @@ const RING = {
   '8,5': ['seawind', 'East of Gilantre. Seawind Leas is open grass and groves of oak and blossom running down to a long sand beach on the eastern sea.'],
   '6,1': ['pinestrand', 'North of Darkbough. Pinestrand is pine and oak forest running down through the dunes to a long sand beach on the northern sea, where a brook comes out over the sand.'],
   '7,1': ['elmshade', 'North of Mossmere. Elmshade is deep shaded woodland with ponds and a dune lagoon behind the beach, and sea stacks standing off the shore.'],
-  '8,1': ['coldridge', 'North of Rimewood. Coldridge is the forested headland where the northern beach turns south down the east coast, with grey crags above the sea.'],
+  '8,1': ['coldridge', 'North of Rimewood. Coldridge rises to Windward Haven, a fishing village where the headland road meets three docks and charter vessels sail for the open sea.'],
   '6,2': ['darkbough', 'North of Rimefang Mesa, east of Sunfeather. Darkbough is old dark forest of pine and oak; the jungle comes through from the west and snow creeps up from the south.'],
   '7,2': ['mossmere', 'North of Glimmerfrost. Mossmere is forest round two still meres and mossy crags; a pass climbs south into the glacier, and the meres freeze over toward the snow.'],
   '8,2': ['rimewood', 'North of Glacier Bay. Rimewood is snowy pine forest thawing to green, running east to the beach where floes drift up from the bay.'],
@@ -100,7 +100,7 @@ const RING = {
 
 const NAMES = [
   ['Frostwall', 'High Ice', 'Snowgate', 'White Pass', 'North Peak', 'Stormhorn', 'Gull Deep', 'Grey Narrows', 'Boreal Sea', 'Far North'],
-  ['Greymarch', 'Pinehollow', 'Cinderfall', 'Hellspire', 'Northwood', 'Hartwood', 'Pinestrand', 'Elmshade', 'Coldridge', 'Windward Sea'],
+  ['Greymarch', 'Pinehollow', 'Cinderfall', 'Hellspire', 'Northwood', 'Hartwood', 'Pinestrand', 'Elmshade', 'Windward Haven', 'Windward Sea'],
   ['Fellwatch', 'Bramblewood', 'Dawnspire', 'The Endless Field', 'Vinecrest', 'Sunfeather', 'Darkbough', 'Mossmere', 'Rimewood', 'Floe Water'],
   ['Riverwatch', 'Silverleaf', 'Fernwood', 'Ashen Road', 'Fernreach', 'Mistvale', 'Rimefang Mesa', 'Glimmerfrost', 'Glacier Bay', 'Northern Sea'],
   ['Westwater', 'Mistwood Neck', 'Buttermead', 'Harefield', 'Northleas', 'Goldmead', 'Snowfall', 'Icewind Reach', 'Frostshore', 'Grey Swell'],
