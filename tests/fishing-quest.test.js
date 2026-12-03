@@ -44,16 +44,17 @@ test('legacy fishing XP or earlier quest progress keeps net access; a brand-new 
   assert.equal(new Journal(hunter(legacy)).hasTool('fishnet'), true);
 });
 
-test('the tide ledger has a complete six-chapter route through existing NPCs and fish', () => {
+test('the tide ledger has a complete eleven-chapter route through existing NPCs and fish', () => {
   const chapters = QUESTS.filter((q) => q.series === 'The Tide Ledger');
   assert.deepEqual(chapters.map((q) => q.id), [
     'fish-first-net', 'fish-fire', 'fish-silverrun',
     'fish-pirate-shore', 'fish-frozen-water', 'fish-shark',
+    'fish-estuary', 'fish-reef', 'fish-cold-depths', 'fish-offshore', 'fish-abyss',
   ]);
   for (let i = 1; i < chapters.length; i++) {
     assert.deepEqual(chapters[i].requires, [chapters[i - 1].id]);
     assert.ok(chapters[i].steps.some((step) => step.kind === 'gather'));
   }
   assert.deepEqual([...new Set(chapters.flatMap((q) => q.steps.filter((s) => s.kind === 'gather').map((s) => s.fish)))].sort(),
-    ['pike', 'pikeminnow', 'salmon', 'shrimp', 'stingray', 'sturgeon', 'tigershark', 'trout', 'tuna']);
+    ['baitfish', 'giant_eel', 'giant_squid', 'grouper', 'jellyfish', 'king_crab', 'lobster', 'pike', 'pikeminnow', 'salmon', 'sea_turtle', 'shrimp', 'stingray', 'sturgeon', 'tigershark', 'trout', 'tuna']);
 });
