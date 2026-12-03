@@ -507,6 +507,11 @@ export function mineChance(base, level) {
   return Math.min(0.97, lerp(base, 0.95, Math.min(1, (level - 1) / 60)));
 }
 
+/** One completed pickaxe impact gets exactly one ore roll. */
+export function oreStrikeSucceeds(base, level, roll = Math.random()) {
+  return Number(roll) < mineChance(base, level);
+}
+
 export function mineSwingTime() {
   return MINING_SWING;
 }
