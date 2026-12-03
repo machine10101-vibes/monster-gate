@@ -1,6 +1,6 @@
 /**
- * "Loot received" cards: a 3D picture of each item the hunter just got, stacked on the left just
- * above the chat window. Each card fades after a few seconds; the newest sits nearest the chat.
+ * "Loot received" entries: a 3D picture, item name and explicit quantity, stacked on the left
+ * above the chat window. Entries have no panel, box or background and fade after a few seconds.
  */
 import { renderThumbNow } from './catalog.js';
 import { MATERIALS, gearById } from '../data/catalog.js';
@@ -57,14 +57,14 @@ function placeAboveChat() {
 }
 
 /**
- * Shows a card for an item just received. `amount` is shown when it is more than one.
+ * Shows an unboxed entry for an item just received. The amount is always shown as `x N`.
  * Never throws: a failed render still shows the name.
  */
 export function noteLoot(kind, id, amount = 1) {
   if (typeof document === 'undefined') return;
   const el = ensureHost();
   const card = document.createElement('div');
-  card.className = 'loot-card mg-frame';
+  card.className = 'loot-card';
   const pic = document.createElement('div');
   pic.className = 'loot-pic';
   try {
@@ -80,7 +80,7 @@ export function noteLoot(kind, id, amount = 1) {
   const label = document.createElement('div');
   label.className = 'loot-name';
   const n = Math.max(1, Math.floor(Number(amount) || 1));
-  label.textContent = `${nameOf(kind, id)}${n > 1 ? ` ×${n}` : ''}`;
+  label.textContent = `${nameOf(kind, id)} x ${n}`;
   card.append(pic, label);
   el.appendChild(card);
   while (el.children.length > MAX_CARDS) el.firstChild.remove();
