@@ -203,7 +203,7 @@ export function mountStats(body, game, initial = null) {
     sec.className = 'st-talents';
     sec.innerHTML = '<h3>Talents</h3>';
     if (!lines.length) {
-      sec.innerHTML += '<p class="st-none">Spend skill points in the Skill Tree (K) to raise attributes and weapon mastery.</p>';
+      sec.innerHTML += '<p class="st-none">Spend talent points in the Talent Tree (K) to raise attributes and weapon mastery.</p>';
     } else {
       const ul = document.createElement('ul');
       for (const [n, rank, text] of lines) {

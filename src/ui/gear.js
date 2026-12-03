@@ -13,7 +13,7 @@ const TABS = [
   ['gear', 'Character'],
   ['bag', 'Inventory'],
   ['stats', 'Stats'],
-  ['skills', 'Skill Tree'],
+  ['skills', 'Talent Tree'],
 ];
 
 const slotLabel = (slot) => (slot === 'weapon' ? 'Weapon' : SLOT_LABEL[slot]);

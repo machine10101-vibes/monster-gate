@@ -1,40 +1,40 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { CLASS_LIST, SKILLS, rivalOf } from '../src/data/skills.js';
+import { CLASS_LIST, SKILLS, TIER_POINTS, rivalOf } from '../src/data/skills.js';
 import { PET_REACH, petSkill, petStatus, petTarget, setPetMode } from '../src/systems/skillcast.js';
 
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
-test('every path has five core skills, a tier-6 trunk and two rival capstones', () => {
+test('every path is a talent tree: four tiers of passives and one capstone skill at the end', () => {
   for (const cls of CLASS_LIST) {
+    assert.ok(cls.trainer.length >= 12, `${cls.id} trainer`);
     for (const path of cls.paths) {
-      const ids = path.skills.map((s) => s.id);
-      assert.equal(ids.length, 8, `${cls.id}/${path.id}`);
-      const [trunk, a, b] = ids.slice(5);
-      assert.equal(SKILLS[trunk].req, ids[4]);
-      assert.equal(SKILLS[a].req, trunk);
-      assert.equal(SKILLS[b].req, trunk);
-      assert.equal(rivalOf(a), b);
-      assert.equal(rivalOf(b), a);
-      assert.equal(rivalOf(trunk), null);
-      for (const id of ids.slice(5)) {
-        const s = SKILLS[id];
-        assert.ok(s.look && SKILLS[s.look[0]], `${id} borrows art from a real skill`);
-        if (s.power) assert.ok(s.power <= 18, `${id} power stays under the server hit cap`);
+      const tiers = path.skills.map((s) => s.tier);
+      assert.deepEqual([...tiers].sort(), tiers, `${cls.id}/${path.id} tiers in order`);
+      const cap = path.skills.at(-1);
+      assert.equal(cap.tier, 5);
+      assert.equal(SKILLS[cap.id].source, 'capstone');
+      assert.notEqual(SKILLS[cap.id].kind, 'passive');
+      assert.ok(SKILLS[cap.id].look && SKILLS[SKILLS[cap.id].look[0]], `${cap.id} borrows art from a real skill`);
+      for (const t of path.skills.slice(0, -1)) assert.equal(SKILLS[t.id].kind, 'passive', t.id);
+      // Every tier can be opened with ranks from the tiers below it.
+      for (const t of [2, 3, 4, 5]) {
+        const below = path.skills.filter((s) => s.tier < t && s.tier < 5).reduce((n, s) => n + s.max, 0);
+        assert.ok(below >= TIER_POINTS[t], `${cls.id}/${path.id} tier ${t}: ${below} ranks below, needs ${TIER_POINTS[t]}`);
       }
+      assert.equal(rivalOf(cap.id), null);
     }
   }
 });
 
-test('every new active or special skill has a cast effect', () => {
+test('every trainer skill and capstone has a cast effect', () => {
   const cast = src('../src/systems/skillcast.js');
   for (const cls of CLASS_LIST) {
-    for (const path of cls.paths) {
-      for (const raw of path.skills.slice(5)) {
-        if (SKILLS[raw.id].kind === 'passive') continue;
-        assert.match(cast, new RegExp(`case '${raw.id}':`), raw.id);
-      }
+    const casts = [...cls.trainer, ...cls.paths.map((p) => p.skills.at(-1))];
+    for (const raw of casts) {
+      if (SKILLS[raw.id].kind === 'passive') continue;
+      assert.match(cast, new RegExp(`case '${raw.id}':`), raw.id);
     }
   }
 });
@@ -43,17 +43,39 @@ function fakeProgress(classId, learned = {}) {
   return { classId, learned, hasSkill: (id) => !!learned[id] };
 }
 
-test('learning a capstone locks its rival', async () => {
+test('talent tiers open with points spent in the path, and the capstone needs twelve', async () => {
   const store = new Map();
   globalThis.localStorage ??= { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
   const { Progress } = await import('../src/systems/progress.js');
   const pr = new Progress();
   pr.setClass('warrior');
   pr.skillPoints = () => ({ left: 99 });
-  for (const s of CLASS_LIST.find((c) => c.id === 'warrior').paths[0].skills.slice(0, 6)) assert.ok(pr.learn(s.id), s.id);
-  assert.ok(pr.learn('unbreakable'));
-  assert.equal(pr.learn('retaliation'), false, 'rival capstone stays locked');
-  assert.equal(pr.hasSkill('retaliation'), false);
+  const tank = CLASS_LIST.find((c) => c.id === 'warrior').paths[0];
+  assert.equal(pr.learn('brace'), false, 'tier 2 waits for three points in the path');
+  assert.equal(pr.learn('titansguard'), false, 'capstone waits for twelve');
+  for (const t of tank.skills.slice(0, -1)) for (let r = 0; r < t.max; r++) pr.learn(t.id);
+  assert.ok(pr.pathPoints('tank') >= 12);
+  assert.ok(pr.learn('titansguard'));
+  assert.ok(pr.hasSkill('titansguard'));
+  assert.equal(pr.learn('ironskin'), false, 'a full rank cannot be bought again');
+});
+
+test('trainer skills cost gold and need the hunter level', async () => {
+  const { Progress } = await import('../src/systems/progress.js');
+  const pr = new Progress();
+  pr.setClass('warrior');
+  assert.equal(pr.hasSkill('whirlwind'), false);
+  pr.data.gold = 0;
+  assert.ok(pr.trainBlock('whirlwind'), 'no gold, no lesson');
+  pr.data.gold = 10000;
+  Object.defineProperty(pr, 'hunterLevel', { value: 1, configurable: true });
+  assert.ok(pr.trainBlock('rallyingcry'), 'level gate');
+  Object.defineProperty(pr, 'hunterLevel', { value: 99, configurable: true });
+  assert.equal(pr.trainBlock('whirlwind'), null);
+  assert.ok(pr.train('whirlwind'));
+  assert.ok(pr.hasSkill('whirlwind'));
+  assert.equal(pr.data.gold, 10000 - SKILLS.whirlwind.gold);
+  assert.ok(pr.trainBlock('fireball'), 'another class cannot learn it');
 });
 
 function petGame(mode) {

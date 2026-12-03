@@ -476,3 +476,19 @@
   - npm test: 908 pass, 4 fail (the same 4 also fail on main)
   - smoke ok
 - Reflection: the client stack report was the step that found the cause. Keep /client-error.
+
+## 2026-12-03 — Class trainers / talent trees (iteration 1)
+- Task: trainer skills + talent trees. Iteration 1.
+- Attempted approach: talent tiers open at 0/3/6/9/12 points spent in the path.
+- Exact error: new test "talent tiers open with points spent in the path" failed: "Spend 9 points in Tank to open this." Tiers 1–3 hold only 8 ranks, so tier 4 (and the capstone) could never open. All 12 paths were affected.
+- Root cause: TIER_POINTS was chosen without checking the ranks the tiers below actually hold.
+- Retry reason: data bug, cheap to fix.
+- Outcome: TIER_POINTS is now 0/3/5/7/12. The test now checks, for every path, that each tier can be reached from the ranks below it. Passing.
+
+## 2026-12-03 — Class trainers (iteration 2: stable placement)
+- Task: place the ranger stable in Gilantre. Iteration 2.
+- Attempted approach: scan the city for a 16×11 free rectangle away from the NPCs.
+- Exact error: the scan found no spot inside the walls. Outside the west gate, the moat reads as "free" to world.free.
+- Root cause: the town is dense with small props, and world.free ignores water.
+- Retry reason: try a smaller footprint (the stable's real 14×8), with a water/canStep check.
+- Outcome: placed at (426, 158.5) facing the plaza, between the forge hut and the smithy. It is built before the town's props, so they keep clear. Verified with top-down and front screenshots.

@@ -1,4 +1,3 @@
-import { emptySkillSlots, SKILL_SLOTS } from '../../src/data/skillSlots.js';
 /**
  * Character state for the world server.
  *
@@ -19,7 +18,8 @@ import {
 } from '../../src/data/gathering.js';
 import { PORTAL_IDS } from '../../src/data/portals.js';
 import { QUESTS } from '../../src/data/quests.js';
-import { CLASSES, SKILLS } from '../../src/data/skills.js';
+import { blankSkills, clampTalents, normalizeSkillState } from '../../src/data/talents.js';
+import { normalizePets } from '../../src/data/pets.js';
 import { normalizeFocus } from '../../src/data/combatStats.js';
 import { invalid } from './errors.js';
 import { cleanName, nameProblem, requireName } from './names.js';
@@ -75,7 +75,8 @@ export function blankState(name = 'Hunter', look = DEFAULT_LOOK) {
     weapon: null,
     ammo: null,
     quiverLoad: { id: null, n: 0 },
-    skills: { classId: null, learned: {}, equipped: emptySkillSlots(), attrs: {}, weapons: {} },
+    skills: blankSkills(null),
+    pets: normalizePets(null),
     seen: {},
     kills: {},
     crafted: { knife: true },
@@ -113,6 +114,7 @@ export function mergeState(base, patch) {
       ...src.skills,
       ...patch.skills,
       learned: { ...(src.skills.learned || {}), ...(patch.skills.learned || {}) },
+      trained: { ...(src.skills.trained || {}), ...(patch.skills.trained || {}) },
       attrs: { ...(src.skills.attrs || {}), ...(patch.skills.attrs || {}) },
       weapons: { ...(src.skills.weapons || {}), ...(patch.skills.weapons || {}) },
     };
@@ -141,7 +143,7 @@ export function sanitizeState(raw, { importMode = false } = {}) {
   const inv = readInventory(hunt);
   const name = readName(hunt.name, importMode);
   const kills = normalizeKills(hunt.kills);
-  const skills = clampSkills(normalizeSkills(hunt.skills), kills, importMode);
+  const skills = clampSkills(hunt.skills, kills);
   const crafted = normalizeCrafted(hunt.crafted);
   const equipment = readEquipment(hunt, crafted);
   const journal = normalizeJournal(hunt.journal || hunt, importMode);
@@ -160,6 +162,7 @@ export function sanitizeState(raw, { importMode = false } = {}) {
     ammo: equipment.ammo,
     quiverLoad: equipment.quiverLoad,
     skills,
+    pets: normalizePets(hunt.pets),
     // Which of Strength, Attack and Defense attacking monsters trains (src/data/combatStats.js).
     trainFocus: normalizeFocus(hunt.trainFocus),
     seen: normalizeSeen(hunt.seen, kills),
@@ -398,92 +401,12 @@ function normalizeCrafted(raw) {
   return out;
 }
 
-function normalizeSkills(raw) {
-  const src = raw && typeof raw === 'object' ? raw : {};
-  const classId = CLASSES[src.classId] ? src.classId : null;
-  const learned = {};
-  if (classId && src.learned && typeof src.learned === 'object') {
-    for (const path of CLASSES[classId].paths) {
-      for (const skill of path.skills) {
-        if (!src.learned[skill.id]) break;
-        learned[skill.id] = true;
-      }
-    }
-  }
-  const equipped = emptySkillSlots();
-  const used = new Set();
-  if (Array.isArray(src.equipped)) {
-    for (let i = 0; i < SKILL_SLOTS.length; i++) {
-      const id = src.equipped[i];
-      const sk = SKILLS[id];
-      if (!sk || !learned[id] || sk.kind === 'passive' || used.has(id)) continue;
-      used.add(id);
-      equipped[i] = id;
-    }
-  }
-  const attrs = {};
-  if (classId && src.attrs && typeof src.attrs === 'object') {
-    for (const def of CLASSES[classId].attributes || []) {
-      const n = src.attrs[def.id] | 0;
-      if (n > 0) attrs[def.id] = Math.min(def.max, n);
-    }
-  }
-  const weapons = {};
-  if (classId && src.weapons && typeof src.weapons === 'object') {
-    for (const def of CLASSES[classId].weapons || []) {
-      const n = src.weapons[def.id] | 0;
-      if (n > 0) weapons[def.id] = Math.min(def.max, n);
-    }
-  }
-  return { classId, learned, equipped, attrs, weapons };
-}
-
-function clampSkills(skills, kills, importMode) {
+/** Talent points are earned by kills: talents beyond what the kills pay for are dropped (src/data/talents.js). */
+function clampSkills(raw, kills) {
+  const skills = normalizeSkillState(raw);
   if (!skills.classId) return skills;
   const total = Object.values(kills).reduce((n, v) => n + (v | 0), 0);
-  const chicken = kills.chicken | 0;
-  const earned = skillPointsEarned(skills.classId, total, chicken);
-  let spent = 0;
-  const kept = {};
-  for (const path of CLASSES[skills.classId].paths) {
-    for (const skill of path.skills) {
-      if (!skills.learned[skill.id]) break;
-      if (spent + skill.cost > earned) break;
-      kept[skill.id] = true;
-      spent += skill.cost;
-    }
-  }
-  const attrs = {};
-  for (const def of CLASSES[skills.classId].attributes || []) {
-    let n = skills.attrs[def.id] | 0;
-    while (n > 0 && spent + 1 > earned) n -= 1;
-    if (n > 0) {
-      attrs[def.id] = n;
-      spent += n;
-    }
-  }
-  const weapons = {};
-  for (const def of CLASSES[skills.classId].weapons || []) {
-    let n = skills.weapons[def.id] | 0;
-    while (n > 0 && spent + 1 > earned) n -= 1;
-    if (n > 0) {
-      weapons[def.id] = n;
-      spent += n;
-    }
-  }
-  const equipped = emptySkillSlots();
-  const used = new Set();
-  for (let i = 0; i < SKILL_SLOTS.length; i++) {
-    const id = skills.equipped[i];
-    const sk = SKILLS[id];
-    if (!sk || !kept[id] || sk.kind === 'passive' || used.has(id)) continue;
-    used.add(id);
-    equipped[i] = id;
-  }
-  if (importMode && spent > earned) {
-    return { classId: skills.classId, learned: {}, equipped: emptySkillSlots(), attrs: {}, weapons: {} };
-  }
-  return { classId: skills.classId, learned: kept, equipped, attrs, weapons };
+  return clampTalents(skills, skillPointsEarned(skills.classId, total, kills.chicken | 0));
 }
 
 function normalizeJournal(raw, importMode = false) {

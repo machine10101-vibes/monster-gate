@@ -81,7 +81,8 @@ import { Roster, lookOptions } from './systems/roster.js';
 import { CharacterSelect } from './ui/charselect.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from './data/skills.js';
 import { buildProjectileMesh, endProjectile, initProjectile, tickProjectile } from './systems/skillfx.js';
-import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
+import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
+import { PETS } from './data/pets.js';
 import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
 import { GOODS } from './data/gathering.js';
@@ -2831,7 +2832,23 @@ class Game {
     if (!this.progress.learn(id)) return false;
     this.applyGear();
     const skill = SKILLS[id];
-    if (skill) this.hud.toast(skill.name + ' learned.', 1400);
+    if (skill) this.hud.toast(skill.name + (skill.max > 1 ? ` rank ${this.progress.talentRank(id)}.` : ' learned.'), 1400);
+    return true;
+  }
+
+  /** A class trainer teaches a skill for gold. */
+  trainSkill(id) {
+    const why = this.progress.trainBlock(id);
+    if (why) {
+      this.hud.toast(why, 1500);
+      return false;
+    }
+    this.progress.train(id);
+    this.syncGoldFromProgress();
+    this.applyGear();
+    this.hud.updateSkillbar?.(this);
+    this.audio.select?.();
+    this.hud.toast(SKILLS[id].name + ' learned.', 1500);
     return true;
   }
 
@@ -3966,6 +3983,8 @@ class Game {
       if (kind !== 'dot') this.gather?.trainCombat?.(2 + (Number(dmg) || 0) * 0.8);
       // Bloodthirst: a landed melee blow mends the hunter.
       if (kind === 'melee' && this.progress?.hasSkill?.('bloodthirst') && this.player && !this.player.dead) this.player.heal(this.player.fury > 50 ? 2 : 1);
+      // Avatar of Rage: every landed blow mends the hunter.
+      if (kind !== 'dot' && this.player?.avatarT > 0 && !this.player.dead) this.player.heal(Math.max(1, Math.round((Number(dmg) || 0) * 0.12)));
     };
     if (this.net?.role === 'guest') {
       this.net.relayHit(m, dmg, dx, dz, knock, crit);
@@ -4454,6 +4473,10 @@ class Game {
       this.openMarket(near.def.name);
       return;
     }
+    if (near.def.service === 'trainer' && !script) {
+      this.openTrainer(near);
+      return;
+    }
     if (near.def.service === 'exchange' && !script) {
       this.openExchange();
       return;
@@ -4547,6 +4570,43 @@ class Game {
     this.talkQuest = false;
     if (result.ok) this.applyJournal(result);
     this.audio.select();
+  }
+
+  /** A class trainer's panel. The Gilantre ranger trainer keeps the stable too. */
+  openTrainer(npc) {
+    const def = npc.def || {};
+    const trainer = { trainerClass: def.trainerClass, npcName: npc.name || def.name, stable: def.id === 'gtr_ranger', tab: 'skills' };
+    this.trainerOpen = trainer;
+    this.hud.openPanel('trainer', this, { trainer });
+    this.audio.select?.();
+  }
+
+  /** After progress spends gold itself (a trainer, the stable), show the new purse. */
+  syncGoldFromProgress() {
+    this.gold = this.progress.gold;
+    this.hud.setGold(this.gold);
+  }
+
+  /** The stable master tames a pet for gold. */
+  tamePet(id) {
+    const why = this.progress.tameBlock(id);
+    if (why) {
+      this.hud.toast(why, 1500);
+      return false;
+    }
+    this.progress.tamePet(id);
+    this.syncGoldFromProgress();
+    swapActivePet(this);
+    this.audio.select?.();
+    this.hud.toast(`${PETS[id].name} tamed. It answers Call Pet now.`, 1500);
+    return true;
+  }
+
+  setActivePet(id) {
+    if (!this.progress.setActivePet(id)) return false;
+    swapActivePet(this);
+    this.hud.toast(`${PETS[id].name} will answer Call Pet.`, 1400);
+    return true;
   }
 
   addGold(n) {

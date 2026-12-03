@@ -86,6 +86,7 @@ export function mountJournal(body, game) {
 
   const visibleQuests = () => {
     let rows = QUESTS.filter((q) => {
+      if (!journal.classReady?.(q)) return false;
       const st = journal.status(q.id);
       if (st === 'locked' && !state.locked) return false;
       if (st === 'done' && !state.done) return false;

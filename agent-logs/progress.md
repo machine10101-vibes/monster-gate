@@ -934,3 +934,35 @@
   - npm test: 908 pass, 4 fail (the same 4 also fail on main)
   - Emulated iPad with Brave UA, where fullscreen is refused: the help toast shows.
 - The cause is not yet confirmed on the real device.
+
+## 2026-12-03 — Class trainers, Talent Tree, ranger pets, class quest lines
+- Skills:
+  - Each class has 14 trainer skills, taught for gold with a level gate. New ones: Charge, Rallying Cry, Multi-Shot, Disengage, Blink, Arcane Missiles, Hammer of Justice, Blessing of Might.
+  - The skill tree is now the Talent Tree: 3 paths × 4 tiers of ranked passive talents. Tiers open at 0/3/5/7 points spent in the path.
+  - Each path ends in one capstone skill at 12 points: 12 new capstones with cast effects.
+- Saving (user-approved):
+  - skills v2 adds `trained` and ranked `learned`. Top-level `pets` holds the owned pets and the active one.
+  - Old saves reset their skills and keep their class.
+  - The server clamps talents by tier and points, and trainer skills by class.
+- Trainers:
+  - Gilantre: Brannoc (warrior), Sela (ranger + stable), Ilvaine (mage), Ser Aldous (paladin).
+  - Falenstine: Hagra, Corin, Maelis Vey, Dame Oriel (plain ftr_* ids).
+  - New trainer panel. Sela's has a Stable tab with 3D pet portraits.
+- Pets:
+  - Wolf, boar and cheetah, with detailed voxel models and a stable south of the Gilantre plaza where the pets idle in their stalls.
+  - Call Pet summons the active pet using its model and stats.
+- Quests: 4 class quest lines (7 quests each) across the map. They are gated to the hunter's own class.
+- Verified:
+  - build ok
+  - npm test: 928 pass, 4 fail (the same 4 also fail on main)
+  - test:persistence: 41/41
+  - smoke ok
+  - Playwright, Gilantre:
+    - Trainer panel lists 14 skills; Learn spends gold.
+    - Taming the boar works.
+    - Talent Tree renders.
+    - All 20 new skills cast with no page errors (Tempest correctly refuses with no target).
+    - Stable placement checked in screenshots.
+- Not verified: real gameplay feel and balance of the new skills; World 1 multiplayer with the new skills; mobile layout of the trainer panel (CSS has a 720px breakpoint).
+- Performance note: the stable is about 164k triangles (it is placed in the city).
+- Commit and deploy: committed on ccr-81a4e261-p4hmfr. Not published (waiting for the user).

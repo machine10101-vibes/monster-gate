@@ -1,4 +1,4 @@
-import { QUESTS, QUEST_MARK_OFFER, QUEST_MARK_STEP, QUEST_POINTS_TOTAL, questById, questGiverNpc } from '../data/quests.js';
+import { QUESTS, QUEST_MARK_OFFER, QUEST_MARK_STEP, questById, questGiverNpc } from '../data/quests.js';
 
 const ACTIVITY_CAP = 32;
 
@@ -90,10 +90,22 @@ export class Journal {
     const q = questById(id);
     if (!q) return 'locked';
     const st = this.row(id);
+    if (!this.classReady(q)) return 'locked';
     if (st?.done) return 'done';
     if (st?.started) return 'active';
     if (q.requires.every((r) => this.row(r)?.done) && this.levelReady(q)) return 'available';
     return 'locked';
+  }
+
+  /** Class quest lines belong to one class: other hunters never see or start them. */
+  classReady(q) {
+    if (!q?.classId) return true;
+    return (this.progress?.classId ?? this.progress?.data?.skills?.classId) === q.classId;
+  }
+
+  /** The quests this hunter could ever take: every shared quest and their own class line. */
+  ownQuests() {
+    return QUESTS.filter((q) => this.classReady(q));
   }
 
   /** True when the hunter's overall level is high enough for the quest (most quests ask none). */
@@ -156,8 +168,12 @@ export class Journal {
 
   points() {
     let n = 0;
-    for (const q of QUESTS) if (this.row(q.id)?.done) n += q.points;
-    return { n, total: QUEST_POINTS_TOTAL };
+    let total = 0;
+    for (const q of this.ownQuests()) {
+      total += q.points;
+      if (this.row(q.id)?.done) n += q.points;
+    }
+    return { n, total };
   }
 
   unseenQuests() {
@@ -167,7 +183,7 @@ export class Journal {
   start(id, announce = true) {
     const q = questById(id);
     if (!q || this.row(id)?.started) return null;
-    if (!q.requires.every((r) => this.row(r)?.done) || !this.levelReady(q)) return null;
+    if (!this.classReady(q) || !q.requires.every((r) => this.row(r)?.done) || !this.levelReady(q)) return null;
     this.state.quests[id] = {
       ...blankQuest(),
       started: true,

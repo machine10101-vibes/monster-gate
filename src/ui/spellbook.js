@@ -24,11 +24,11 @@ export function mountSpellbook(body, game) {
     const pr = game.progress;
     if (!pr.classId) {
       const p = document.createElement('p');
-      p.textContent = 'Choose a path in the skill tree first. Skills and spells you learn can be placed on the numbered bar.';
+      p.textContent = 'Choose a class in the Talent Tree first. Class trainers in Gilantre and Falenstine teach your skills; place them on the numbered bar.';
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'book-open';
-      b.textContent = 'Open skill tree';
+      b.textContent = 'Open talent tree';
       b.onclick = () => game.hud.openPanel('skills', game);
       root.append(p, b);
       body.appendChild(root);
@@ -90,8 +90,8 @@ export function mountSpellbook(body, game) {
 
     const actives = Object.values(SKILLS).filter((s) => pr.hasSkill(s.id) && s.kind !== 'passive');
     const passives = Object.values(SKILLS).filter((s) => pr.hasSkill(s.id) && s.kind === 'passive');
-    root.appendChild(section(game, 'Spells', actives.filter((s) => s.classId === 'mage'), eq, paint, 'Spells are learned on the Mage path.', (id) => (dragId = id)));
-    root.appendChild(section(game, 'Skills', actives.filter((s) => s.classId !== 'mage'), eq, paint, 'Warrior and Ranger arts show up here once you learn them.', (id) => (dragId = id)));
+    root.appendChild(section(game, 'Spells', actives.filter((s) => s.classId === 'mage'), eq, paint, 'Mages learn spells from the Mage trainers in Gilantre and Falenstine.', (id) => (dragId = id)));
+    root.appendChild(section(game, 'Skills', actives.filter((s) => s.classId !== 'mage'), eq, paint, 'Skills your class trainer teaches show up here.', (id) => (dragId = id)));
 
     const always = document.createElement('section');
     const h = document.createElement('h3');
@@ -100,7 +100,7 @@ export function mountSpellbook(body, game) {
     if (!passives.length) {
       const p = document.createElement('p');
       p.className = 'book-empty';
-      p.textContent = 'Passives turn on when you learn them. They do not take a slot.';
+      p.textContent = 'Talents from the Talent Tree turn on when you learn them. They do not take a slot.';
       always.appendChild(p);
     }
     const row = document.createElement('div');

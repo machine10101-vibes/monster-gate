@@ -49,8 +49,11 @@ export const MAX_SLOW_S = 6;
 function learnedSkills(skills) {
   if (!skills || typeof skills !== 'object' || !CLASSES[skills.classId]) return {};
   const out = {};
-  for (const [id, on] of Object.entries(skills.learned || {})) {
-    if (on && SKILLS[id] && SKILLS[id].classId === skills.classId) out[id] = true;
+  // Talents and capstones the hunter took, and the skills a class trainer taught them.
+  for (const src of [skills.learned, skills.trained]) {
+    for (const [id, on] of Object.entries(src || {})) {
+      if (on && SKILLS[id] && SKILLS[id].classId === skills.classId) out[id] = true;
+    }
   }
   return out;
 }

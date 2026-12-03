@@ -4,10 +4,7 @@ export const HOTBAR_HOLD_MS = 3000;
 
 /** Only skills the character has learned and can actively equip. */
 export function availableHotbarSkills(progress) {
-  const learned = progress?.data?.skills?.learned || {};
-  return Object.values(SKILLS).filter((skill) =>
-    learned[skill.id] && skill.kind !== 'passive'
-  );
+  return Object.values(SKILLS).filter((skill) => skill.kind !== 'passive' && progress?.hasSkill?.(skill.id));
 }
 
 export function readHotbarLocked(storage) {
