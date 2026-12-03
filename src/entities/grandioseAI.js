@@ -91,7 +91,7 @@ function brineBolt(m, g, P, spread) {
   const a = Math.atan2(tx, tz) + spread;
   const T = d / sp;
   g.spawnProjectile({
-    owner: 'enemy', kind: 'frost', x: o.x, y: o.y, z: o.z,
+    owner: 'enemy', kind: 'waterbolt', x: o.x, y: o.y, z: o.z,
     vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, vy: (P.pos.y + 0.8 - o.y) / T,
     gravity: 0, dmg: Math.max(8, m.def.dmg - 3), life: T + 0.5, r: 0.6,
   });
