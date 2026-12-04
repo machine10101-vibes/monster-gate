@@ -14,6 +14,7 @@ export const RARE_PROCS = {
   yetiking: { name: 'Avalanche', bonus: 0.6, text: 'ice crashes down: bonus damage and a deep chill on everything close' },
   volcanum: { name: 'Eruption', bonus: 0.7, text: 'the ground erupts: bonus damage and a burn on everything close' },
   grandiose: { name: 'Maelstrom', bonus: 0.6, text: 'a whirlpool opens under the foe: bonus damage, a slow, and lightning leaps to another' },
+  bellwarden: { name: 'Tidetoll', bonus: 0.6, text: 'the drowned bell tolls: bonus damage, a ring of sound that stuns the foe and throws back everything close' },
 };
 
 /** Rare-drop item id -> the monster that drops it. */

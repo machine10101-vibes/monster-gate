@@ -158,6 +158,12 @@ function caveMapLabels(cave) {
     const at = (name, x, z) => ({ name, x: o.x + (x - 270), z: o.z + z, city: true });
     return [at('Great Hall', 340, 60), at('Throne Room', 340, 150), at('Royal Gallery', 340, 240)];
   }
+  if (cave.kind === 'bellwarden') {
+    return [
+      { name: 'Bellwarden, the Drowned Belfry', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Sunken Belfry', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
   if (cave.kind === 'varkarn') {
     return [
       { name: 'Varkarn the Unbreakable', x: cave.nest.x, z: cave.nest.z - 3 },

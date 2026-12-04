@@ -113,6 +113,23 @@ const heads = {
     oval(-10, 8, 1.4, 1.4, 9.9, 0xff3048, true);
     oval(-6, -5, 1.8, 1.8, 8.6, t.glow, true);
   },
+  // Bellwarden: the crusher claw's knuckle clenched round a bell of verdigris bronze, light in its mouth.
+  bellhammer(form, oval, t) {
+    // The claw: a swollen coral palm closing over the bell, bone knobs along its crown.
+    form([[-16,-6],[-19,2],[-17,10],[-11,15],[-3,17],[6,15],[12,10],[14,3],[11,-4],[4,-9],[-8,-10]], 7, t.wrap, t.wrapHi);
+    form([[-12,12],[-9,19],[-6,13]], 4, t.horn, t.claw);
+    form([[-2,15],[1,21],[3,15]], 4, t.horn, t.claw);
+    form([[6,13],[9,18],[10,11]], 4, t.horn, t.claw);
+    // The fingers wrapping the striking face, bone-white at the tips.
+    form([[-17,-4],[-23,-2],[-27,4],[-26,11],[-22,15],[-22,8],[-19,3],[-15,1]], 5, t.wrapLo, t.horn);
+    form([[-27,6],[-25,13],[-22,15],[-23,10]], 6, t.claw, t.horn);
+    // The bell in its grip, mouth outward, sea-green light inside.
+    form([[2,-2],[8,-4],[15,-3],[19,1],[20,7],[18,11],[13,12],[8,10],[3,6]], 8, t.guard, t.guardHi);
+    form([[15,-1],[19,2],[20,6],[19,10],[16,9],[16,3]], 9, t.guardHi, t.guard);
+    oval(12, 4, 3, 3, 9.4, t.glow, true);
+    oval(13, 4, 1.4, 1.4, 9.9, t.glow2, true);
+    oval(-7, 5, 2.4, 2.4, 7.6, t.glow, true);
+  },
   // Rex: deep snout, separated upper and lower jaws, and ivory teeth.
   rexhammer(form, oval) {
     form([[-22,0],[-21,7],[-15,10],[-6,11],[0,15],[8,12],[11,6],[7,-3],[1,-5],[-1,-2],[-7,1],[-10,-4],[-12,1],[-16,1],[-18,-4],[-19,0]], 6, 0xc4a67b, 0xf2d8a8);
@@ -192,9 +209,9 @@ const heads = {
 };
 
 export function monsterHandHammers(kit) {
-  const { budge, dark, frost, volcanum, iron, orc, tide, vark } = kit.THEMES;
+  const { budge, dark, frost, volcanum, iron, orc, tide, vark, bell } = kit.THEMES;
   const grips = {
-    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark,
+    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, bellhammer: bell,
     rexhammer: orc, holyhammer: iron, tigerhammer: budge, raptorhammer: orc,
     piratehammer: iron, cursedhammer: orc, sandwormhammer: orc,
     scorpionhammer: orc, orcwarhammer: orc, demonhammer: volcanum, wardenhammer: iron,
