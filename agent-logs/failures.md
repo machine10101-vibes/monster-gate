@@ -557,3 +557,35 @@
 - **Root cause:** not confirmed; my guess is the window closes when the hunter is not beside a storage box.
 - **Retry reason:** second attempt used the game's own open call; same result.
 - **Outcome:** unresolved; storage card reported as unverified in the browser.
+
+## 2026-12-04 ~14:55–15:30 UTC — Two-handed sword resculpt, first-pass renders (iterations 1–2)
+- **Task:** improve the visuals of all 17 two-handed swords.
+- **Attempted approach:** sculpted each sword on the shared kit with colours taken straight from the monster and metal themes, then reviewed contact sheets and in-hand shots.
+- **Exact error:** none thrown. The renders showed: Gloomreaver's scale back too stripy, its runes unreadable and the pommel crystal floating; Glacierfall too noisy and its crack reading as a dark chain; Volcanum's lava reading as cream paste; Varkarn's ivory swamping the chitin; Leviathan's nacre washed out and its scales bricky; Tyrant's Jaw teeth too thin with oversized gums; the Captain's steel too pale with a broken blued spine and gold line.
+- **Root cause:** colours were chosen by their painted value, not by how they render: under the catalog and game lights with AgX, mid tones come out about 1.4x brighter and highlights flatten near 200, so pale theme colours wash out and unlit glow voxels go white. Several details were also finer or higher in contrast than the sword's size on screen can carry.
+- **Retry reason:** the renders did not meet "should look amazing"; each fix was a local repaint or reshape.
+- **Outcome:** resolved in two passes (blade flats painted at luminance 80–130, deeper saturated glow colours, calmer larger patterns, fatter teeth and so on) and re-rendered. Next time measure a painted swatch under the real lights before sculpting.
+
+## 2026-12-04 ~15:35 UTC — Swing-trail capture missed the trail (iteration 1)
+- **Task:** show the swing trails spanning the new blades in the running game.
+- **Attempted approach:** started an attack from the harness and took screenshots on a fixed timer.
+- **Exact error:** none thrown; every frame was captured at swing time t <= 0.33, before the hit at t = 0.46, so no trail was on screen.
+- **Root cause:** under software rendering a frame takes about half a second, so wall-clock timers do not line up with the game's swing clock.
+- **Retry reason:** the capture proved nothing about the trails.
+- **Outcome:** rewrote the capture to sample on the swing's own clock (t = 0.3, 0.42, 0.5, 0.58, 0.68, checked every animation frame). Trails drawn tip to guard on the six swords sampled. Resolved.
+
+## 2026-12-04 15:44 UTC — New greatsword test: hilt-thickness assertion (verification iteration 1)
+- **Task:** tests for the resculpted two-handed swords (`tests/greatswords.test.js`).
+- **Attempted approach:** besides the fist-zone check, asserted that every voxel between the pommel and two voxels under the guard lies within radius 3.4 of the grip or within |y| <= 2.
+- **Exact error:** `# pass 4 # fail 1` — `AssertionError: 'yetigreatsword hilt is too thick at z 5'` at `tests/greatswords.test.js:78`.
+- **Root cause:** the assertion was stricter than the requirement. Glacierfall's fur ruff hangs from the guard down to z 5, one voxel above the right fist (z -4..4); nothing is wrong with the model. The real requirement, that nothing but the grip passes through either fist, is the first assertion, and it passed for all 17.
+- **Retry reason:** remove the invented constraint, keep the one that encodes the requirement.
+- **Outcome:** extra loop deleted; file passes 5/5 and the full suite 981/981. Resolved.
+
+## 2026-12-04 15:50–15:55 UTC — Gameplay browser smoke: faint and respawn step timed out (verification iterations 2–3)
+- **Task:** headless play-through with a two-handed sword equipped (equip, move, evade, attack, faint and respawn, village quest talk).
+- **Attempted approach:** Playwright port of `tools/combat-browser-smoke.mjs` against the dev server; after the fatal hit, waited 15 s for `player.dead` to clear (iteration 2), then 15 s for the faint card to show (iteration 3).
+- **Exact error:** `page.waitForFunction: Timeout 15000ms exceeded.` at the faint step, both times. Equip, movement, evade and the attack had already passed.
+- **Root cause:** harness assumption, not the game. Fainting is no longer a flat 2.8 s timer: the hunter falls (the card waits for 1.1 s of game time, in 100 ms timer steps counted up to a nominal 4 s), then the card counts 10 s down. Headless software rendering ran at 493 ms per frame, so the card appeared after 17.1 s and the respawn came at 27.3 s. `tools/combat-browser-smoke.mjs` still waits 10 s and its comment still names the 2800 ms timer; by reading the code (not run: it needs a puppeteer install) it cannot pass that step, since the fall plus countdown is at least 11.6 s.
+- **Retry reason:** the check itself was sound, only the wait was wrong; measured the frame time and waited on the card, then on the respawn, with longer limits.
+- **Outcome:** iteration 4 passed end to end (see the progress log). Side observation, not changed: the "4 s at most" fall wait in `showFaint` counts timer ticks, so at about 2 fps it lasted 17 s.

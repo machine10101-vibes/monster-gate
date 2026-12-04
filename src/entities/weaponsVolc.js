@@ -5,6 +5,7 @@
  */
 import { VOLC as P } from '../data/volcanum.js';
 import { J, lerp, shade, mix, hash3, sweep, curve, tube, horn, scaleCol, membrane, bowShape, crossbowShape, pathBlade, veins } from './monsterKit.js';
+import { HILT, prof, outline, emboss, inlay } from './greatswordKit.js';
 
 const SPIRE = { root: P.membrane, body: P.scale, tip: P.edge };
 
@@ -78,28 +79,85 @@ function volcSword(K) {
   return c.done();
 }
 
+/**
+ * Volcanum's greatsword: a slab of black glass with the mountain's blood still running in it. Lava fills the
+ * fuller and splits the stone around it, the edge heats from dull red at the guard to white at the point, and
+ * a ridge of spire horns stands off the cinder-scaled back.
+ */
 function volcGreatsword(K) {
   const c = K.ctx();
-  cinderGrip(K, c, -10, 28, 2.4);
-  spirePommel(c, -11, 10);
-  K.rod(c, 28, 33, 3.8, (x, y, z) => J(z === 30 ? P.trim : P.scale, x, y, z, 608, 0.04));
-  magmaHorns(c, 30, 14, 10, 3.2);
-  hearth(c, [0, 0, 31], 3.4);
-  sweep(c, {
-    z0: 34, z1: 126,
-    right: (t) => (t < 0.8 ? 8.5 : 8.5 * (1 - ((t - 0.8) / 0.2) ** 1.2)) + 0.3,
-    left: (t) => (t < 0.76 ? 7 : 7 * (1 - ((t - 0.76) / 0.24))) + 0.3,
-    thick: (t) => Math.round(lerp(8, 3, t)),
-    paint: (p) => (p.side < 0 && p.u > 0.55 && p.ed > 1 ? scaleCol(P.scaleLo, P.scale, P.scaleHi, p.x, p.y, p.z, 3, 609) : obsidian(p, { fuller: 0.18 })),
+  const G = HILT.guard + 2;
+  cinderGrip(K, c, HILT.grip0, HILT.grip1, 2.3);
+  K.rod(c, HILT.riser, HILT.riser + 1, 2.75, (x, y, z) => J(z === HILT.riser ? shade(P.trim, 0.66) : P.trim, x, y, z, 620, 0.04));
+  spirePommel(c, HILT.pommel, 10);
+  K.rod(c, HILT.guard, HILT.blade - 1, 3.3, (x, y, z) => J(z === HILT.guard || z === HILT.blade - 1 ? P.trim : P.scale, x, y, z, 608, 0.04));
+  magmaHorns(c, G, 13, 9, 3);
+  hearth(c, [0, 0, G], 3.9);
+
+  const z0 = HILT.blade + 1;
+  const z1 = 126;
+  const right = prof([0, 3.4], [0.05, 7.8], [0.55, 8.4], [0.8, 9.2], [0.91, 6.2], [1, 0.5]);
+  const left = prof([0, 3.4], [0.05, 6.4], [0.7, 6.8], [0.87, 4.6], [1, 0.2]);
+  const bend = (t) => 1.8 * t ** 2;
+  // The lava channel: full width out of the guard, closing to a crack that runs on toward the point.
+  const fw = prof([0.06, 0], [0.13, 2.4], [0.5, 2.4], [0.72, 0.9], [0.9, 0.9], [0.905, 0]);
+  const lava = (p) => {
+    const w = fw(p.t);
+    if (w <= 0) return 0;
+    const a = Math.abs(p.off + 0.6);
+    return a < w ? 1 : a < w + 1.1 ? 2 : 0;
+  };
+  emboss(c, outline({ z0, z1, right, left, bend }), {
+    layers: (p) => (lava(p) === 1 ? 4 : p.d < 1.1 ? 2 : p.d < 2.6 ? 4 : p.d < 4.2 ? 6 : 8),
+    paint: (p) => {
+      const { x, y, z, d, side, t } = p;
+      const L = lava(p);
+      if (L === 1) {
+        if (!(p.top || p.bot)) return P.bellyDark;
+        const a = Math.abs(p.off + 0.6) / fw(t);
+        // Plates of crust ride the flow; between them it runs yellow at the heart and orange at the banks.
+        if (a > 0.22 && hash3(x >> 1, 0, (z + (x >> 1)) >> 1, 630) < 0.27) return J(P.belly, x, y, z, 631, 0.05);
+        return { c: a < 0.3 ? (hash3(x, 0, z, 632) < 0.45 ? P.glowHi : 0xffc24a) : a < 0.7 ? P.trim : P.glow, g: true };
+      }
+      if (L === 2) return J(0x5a1e0a, x, y, z, 633, 0.05);
+      if (side > 0 && d < 1.1) {
+        if (t > 0.72) return { c: t > 0.9 ? 0xfff2c0 : P.glowHi, g: true };
+        if (t > 0.34) return { c: mix(0xa82a08, P.trim, (t - 0.34) / 0.38), g: true };
+        return J(mix(0x6c6c7c, 0x7a2a12, Math.max(0, (t - 0.2) / 0.14)), x, y, z, 634, 0.03);
+      }
+      if (side > 0 && d < 2.4) {
+        if (t > 0.82) return { c: P.glow, g: true };
+        return J(t > 0.42 ? mix(0x4a1808, 0x7a240a, (t - 0.42) / 0.4) : 0x3c3c48, x, y, z, 635, 0.04);
+      }
+      if (side < 0 && d < 1.1) return J(P.scaleHi, x, y, z, 636, 0.04);
+      if (side < 0 && p.off < -4.4) return scaleCol(P.scaleLo, P.scale, mix(P.scale, P.scaleHi, 0.7), x + 30, y, z, 3, 609);
+      // Black glass, broken in broad planes, with the odd glint where two of them meet.
+      const fa = (z + x * 1.4 + 400) / 16;
+      const h = hash3(Math.floor(fa), Math.floor((z - x * 1.7 + 400) / 12), 0, 637);
+      if (h > 0.55 && fa - Math.floor(fa) < 0.07) return J(0x5c5c6e, x, y, z, 638, 0.03);
+      return J(h < 0.3 ? 0x16161b : h < 0.75 ? P.blade : 0x3c3c48, x, y, z, 639, 0.03);
+    },
   });
-  // Spires jutting from the back edge like a ridge of volcanic peaks.
-  for (let z = 44; z <= 104; z += 10) {
-    const t = (z - 34) / 92;
-    const left = (t < 0.76 ? 7 : 7 * (1 - (t - 0.76) / 0.24)) + 0.3;
-    const len = 7 + Math.round(hash3(z, 1, 2, 610) * 5);
-    horn(c, curve((s) => [-left - s * len, 0, z + s * len * 0.6], len), 2.4, 0.5, SPIRE, { ridges: 3 });
+  // Cracks split away from the channel toward the edge and the back.
+  const fissure = (x, z, dx, n, seed) => {
+    for (let k = 0; k < n; k++) {
+      inlay(c, Math.round(x), z, { c: k < n * 0.4 ? P.glowHi : P.glow, g: true });
+      x += dx * (hash3(k, seed, 0, 640) < 0.7 ? 1 : 0);
+      if (hash3(k, seed, 1, 641) < 0.62) z += 1;
+      else inlay(c, Math.round(x), z, { c: P.glow, g: true });
+    }
+  };
+  for (const [f, dx, n] of [[0.2, 1, 8], [0.3, -1, 5], [0.42, 1, 9], [0.55, -1, 6], [0.66, 1, 9], [0.78, -1, 5]]) {
+    const z = Math.round(z0 + f * (z1 - z0));
+    fissure(bend(f) - 0.6 + dx * (fw(f) + 1.2), z, dx, n, z);
   }
-  crack(c, (x, y, z) => z > 36);
+  // Spire horns stand off the back like a ridge of peaks.
+  [7, 9.5, 12, 9.5, 7].forEach((len, i) => {
+    const z = z0 + 17 + i * 16;
+    const t = (z - z0) / (z1 - z0);
+    const bx = bend(t) - left(t) + 1.2;
+    horn(c, curve((s) => [bx - s * len * 0.84, 0, z + s * len * 0.62 + s * s * 2], len + 2), 2.4, 0.5, SPIRE, { ridges: 3 });
+  });
   return c.done();
 }
 

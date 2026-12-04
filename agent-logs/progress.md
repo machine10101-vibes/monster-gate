@@ -1239,3 +1239,37 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Not verified:** two real browsers side by side on World 1 (the user's actual symptom, including basic attack swings); the fix needs the Render server deploy to take effect. The stale account save itself is not fixed.
 
 **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — All 17 two-handed swords resculpted
+
+**Task:** "improve on all of the two-handed sword visuals details they should look amazing" — every catalog weapon of type `twosword`: the nine smithed greatswords (copper to dragonite) and the eight monster blades (Fangreaver, Gloomreaver, Glacierfall, Volcanum's, Leviathan, Unbreakable, Tyrant's Jaw, Captain's Greatcutlass).
+
+**Change:** models and their swing visuals only. No stats, ids, recipes, drops, server or database change.
+- New `src/entities/greatswordKit.js`: shared sculpting kit. One hilt layout so both fists close on the grip of every sword; outlines as cell maps; blade thickness and paint driven by distance to the edge; turned pommels, grip wraps, inlays, gems, forged-steel paint.
+- New `src/entities/greatswordsMetal.js`: one sculpt per metal tier, each with its own outline and furniture. Before, all nine were the same 3,410-voxel model recoloured.
+- The eight monster blades rebuilt in their set files (`weaponsBudge.js`, `weaponsDusk.js`, `weaponsFrost.js`, `weaponsVolc.js`, `weaponsGrand.js`, `weaponsVark.js`, `weaponsRex.js`, `weaponsJungle.js`), each from its monster's own features.
+- `weaponModels.js`: the registry uses the new metal builder; the iron override and four generic greatsword entries that the set files already overrode are removed.
+- `player.js` `TRAIL_SPEC`: trail ends moved to the new guards and points; the nine smithed greatswords get their own trail (they used the short default blade trail). `skillfx.js` `SWING`: slash colours for the 14 greatswords that fell back to the default pale gold.
+- New `tests/greatswords.test.js` (5 tests): catalog coverage, weapon scale and 17 distinct silhouettes, length / pommel depth / detailed-mesh voxel limit, nothing but the grip inside either fist, and for each sword a trail that ends at the blade's point plus a slash colour.
+- Hotbar, gear panel and catalog pictures are 3D thumbnails of the model, so they follow. The 16x16 pixel icons in `src/ui/icons.js` are not drawn for weapons and were left alone.
+
+**Model cost (measured on the final tree):** 38,400–75,650 triangles each, average 53k (before: 31,692–77,902, average 44k); 4.7k–11.4k voxels against the 20k detailed-mesh limit; one-off sculpt time 6–38 ms per sword, cached per kind.
+
+**Verification:**
+- `npm run build`: passed (exit 0).
+- `npm test`: 981/981 (976 before, 5 new).
+- `node server/scripts/smoke.mjs`: "smoke ok: two clients on :32781, move + chat in sync, /healthz ok".
+- `npm run test:persistence`: not run, persistence is not touched.
+- Browser play-through (headless Chromium with software rendering against the dev server on the working tree, guest warrior), run three times with the Copper Greatsword, Glacierfall and the Captain's Greatcutlass: sword granted with `grantFound` and equipped with `wearPiece` (in hand and on the back); W moved the hunter; the roll started; `doAttack` gave a two-handed swing with the trail drawn that damaged a Gate Slime (27 -> 15 hp, killed outright, 27 -> 4 hp); a fatal hit brought up the faint card (count 10, "Oakhollow") and then the respawn at (72, 73) at full health with the sword still in hand; Mira's dialogue advanced the first quest to step 1 with 2 journal pages. No page errors, no console errors.
+- Renders: all 17 on before/after contact sheets (broadside and three-quarter); all 17 in the hunter's hands (front and side) and sheathed on the back in the running game; hotbar, gear and catalog thumbnails at 64 / 96 / 192 px; swing frames with the trail for six (Gloomreaver, iron, Volcanum's, Greatcutlass, Glacierfall, dragonite). The final tree re-rendered pixel-identical to the sheets those checks were made against.
+
+**Not verified:** frame rate on a real GPU or a phone with the heavier models; a World 1 session and the swords on other players' bodies (same model builder, not looked at); swing frames for the other eleven; the other fourteen swords in the play-through (thirteen need Strength a level-1 guest does not have, Fangreaver was simply not run; all fourteen were posed in hand by setting the held model directly).
+
+**Failures:** four entries added to `failures.md` (first-pass renders reworked, a mistimed swing capture, one over-strict new test assertion, the faint wait in the play-through harness). All resolved.
+
+**Reflection (latest 15 failure entries reviewed):** five of them are one-off browser harnesses failing on their own assumptions, not on the game (Tide Ledger DevTools timeout, Varkarn den page reload, storage right-click window, and this task's swing capture and faint wait). The repository's own gameplay smoke, `tools/combat-browser-smoke.mjs`, cannot be used as it stands: it needs a puppeteer install the container does not have, and it waits 10 s for a respawn that now takes at least 11.6 s (1.6 s fall + 10 s countdown; 27 s at the 2 fps of software rendering). Reading only; the tool was not run.
+- **Proposal (needs human approval; nothing applied):** make that tool the maintained browser smoke. (1) Use the pre-installed Playwright when `PUPPETEER_MODULE` is unset. (2) Wait for the faint card, then for the respawn, with limits scaled to a measured frame time. (3) Add `npm run test:browser` and list it under AGENTS.md "Verification commands" as the check for movement, attack, evade, quest progress and village.
+- **Evidence:** this session's Playwright port of it passed three times in about two minutes each once the faint wait was corrected.
+- **Verification plan:** run the updated tool in this container (headless, software rendering) and on a developer machine; require "BROWSER SMOKE PASS" on an unchanged tree before relying on it.
+
+**Commit / deploy:** committed and pushed on `ccr-80cef709-3xdis5`; no pull request, not merged, not deployed.
