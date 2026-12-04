@@ -930,6 +930,12 @@ for (const g of GEAR.filter(g => g.type === 'weapon' && g.wtype === 'hammer' && 
     M('twohand', Math.round(g.item.dmg * 1.3), 2.8, 2.4, 0.72, 0.34, 15, 9, 'Two-handed. Heavy crushing strikes.'),
     { reqLevel: g.reqLevel, reqSmith: g.reqSmith, forgeXp: g.forgeXp }));
 }
+// The Holy Knight's two-handed hammer is the very one it swings, and it can drop whole (GEAR_DROPS).
+{
+  const g = GEAR.find((x) => x.id === 'holyhammer_twohand');
+  g.name = g.item.name = 'Dawnspire Judgment';
+  g.desc = 'The Holy Knight\'s own great hammer: a block of rune-cut stone in a gold frame on a banded bronze haft, every rune lit blue. The knight drops it one kill in two hundred, or a smith can copy it.';
+}
 // Every piece of Budge gear, weapon or armor, needs one Giant Budge Horn from the Giant Budge Dragon. The Green
 // Budge Dragons drop everything else. Added after the two-handed variants so each recipe needs exactly one.
 for (const g of GEAR) {

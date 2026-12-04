@@ -73,6 +73,8 @@ export const GEAR_DROPS = {
     { id: 'holylegs', chance: 0.015 },
     { id: 'holyboots', chance: 0.02 },
     { id: 'holyhammer', chance: 0.01 },
+    // The two-handed rune hammer the knight itself swings: one kill in two hundred.
+    { id: 'holyhammer_twohand', chance: 0.005 },
   ],
   keepwarden: [
     { id: 'ashenbrand', chance: 0.12 },
