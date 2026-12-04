@@ -99,6 +99,6 @@ test('arrow shafts carve one log at a time with visible timed progress', () => {
   assert.match(smithy, /durationMs: CARVING_DURATION_MS/);
   assert.match(smithy, /processOne: \(\) => game\.progress\.carveShafts\(id, false\)/);
   assert.doesNotMatch(smithy, /carveShafts\(id, true\)/);
-  assert.match(smithy, /smith-progress/);
+  assert.match(smithy, /startSmithingQueue/);
   assert.match(bag, /game\.openCarve\(\)/);
 });
