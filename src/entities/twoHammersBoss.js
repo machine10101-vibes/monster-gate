@@ -8,6 +8,7 @@
  *  volchammer_twohand   Volcanum: a bundle of basalt columns round a molten core, back spires above, lava dripping below.
  *  grandhammer_twohand  Grandiose: a tide-scale drum with an abyssal pearl in each face under a spined sail fin.
  *  varkhammer_twohand   Varkarn: the Colossus's domed carapace, gold banded, with both tusks curving out and up.
+ *  morrowhammer_twohand Morrowgaunt: the Barrow Stag's skull, bronze banded, with its crown of antlers and a lantern.
  *
  * Conventions match the other held weapons: grip at the origin, haft along +z, the head's profile drawn in the
  * x-z plane (striking faces toward +x / -x). They are sculpted at a finer voxel than the old template (SCALE) and
@@ -20,6 +21,8 @@ import { VOLC } from '../data/volcanum.js';
 import { VARK } from '../data/varkarn.js';
 import { TIDE } from './weaponsGrand.js';
 import { chitin, rubyEye, V_TUSK, V_CRYSTAL, V_FUR } from './weaponsVark.js';
+import { MORROW } from '../data/morrowgaunt.js';
+import { antler, bronze, lantern, M_FIRE } from './weaponsMorrow.js';
 import { J, lerp, shade, mix, hash3, sweep, curve, tube, horn, crystal, furRing, eyeGem, scaleCol, scaleGrip, spiralGrip, pathBlade, batWing, rune, veins, rime, ridge } from './monsterKit.js';
 
 /** Voxel size relative to WEAPON_SIZE: finer than the old 1.25 template, same length in the hand. */
@@ -611,6 +614,76 @@ function varkHammer(K) {
   return finish(K, c);
 }
 
+/* ------------------------------------------------------------------ */
+/* Morrowgaunt, the Barrow Stag                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Barrow Stag Maul: Morrowgaunt's skull for a head. A long face of old bone, bronze banded across the brow, the
+ * muzzle for one striking face and the bronze-capped back of the skull for the other; green fire burning in the
+ * sockets; a crown of antler tines branching up off it, a grave lantern swinging from one; burial chain round
+ * the socket.
+ */
+function morrowHammer(K) {
+  const Q = MORROW;
+  const c = K.ctx();
+  const h = lift(c, DROP);
+  K.rod(c, -10, 80, 2.3, (x, y, z) => ((z + 10) % 9 === 0 ? J(Q.ironHi, x, y, z, 1100, 0.04) : J(hash3(x, y, z >> 2, 1101) > 0.7 ? Q.hideHi : Q.hideMid, x, y, z, 1102, 0.05)));
+  K.rod(c, -8, GRIP_TOP, 2.8, (x, y, z) => {
+    const ang = Math.atan2(y + 0.5, x + 0.5);
+    return J(Math.floor(z * 0.55 + ang * 1.2) & 1 ? Q.hideLo : Q.hide, x, y, z, 1103, 0.05);
+  });
+  for (const z of [-8, GRIP_TOP, 46, 47]) K.ringAt(c, z, 2.9, z === 47 ? Q.bronzeHi : Q.bronze, z);
+  for (const z of [84, 85, 91]) K.ringAt(h, z, 3.6, z === 85 ? Q.bronzeHi : Q.bronze, z);
+  K.rod(h, 86, 90, 3.9, (x, y, z) => bronze(x, y, z, 1104));
+  K.ball(c, 0, 0, -11, 3.8, (x, y, z) => J(z < -13 ? Q.boneLo : Q.bone, x, y, z, 1105, 0.04));
+  for (const s of [-1, 1]) c.set(s > 0 ? 1 : -2, 3, -12, Q.fire, true);
+
+  const Z0 = 97;
+  // The skull: a long box of bone, wide across the crown and tapering to the muzzle on -x.
+  solid(h, [-26, 18, -9, 8, Z0 - 6, Z0 + 12], (px, py, pz, x, y, z) => {
+    const t = (px + 26) / 44;
+    const half = lerp(4.5, 8.5, Math.min(1, t * 1.6));
+    const hz = lerp(5, 9, Math.min(1, t * 1.4));
+    const dy = Math.abs(py) / half;
+    const dz = Math.abs(pz - Z0 - 3) / hz;
+    if (dy * dy + dz * dz > 1) return null;
+    // Bronze bands across the brow and round the back of the skull.
+    if (Math.abs(px - 4) < 1.6 || px > 15.4) return bronze(x, y, z, 1106);
+    if (px < -24.4) return J(Q.bronzeHi, x, y, z, 1107, 0.04);
+    const peat = hash3(x >> 1, y, z >> 1, 1108) > 0.85;
+    return J(peat ? Q.boneLo : pz > Z0 + 8 ? Q.boneHi : Q.bone, x, y, z, 1109, 0.04);
+  });
+  // Eye sockets of green fire on both flats, and a nasal cavity down the muzzle.
+  for (const s of [-1, 1]) {
+    for (let x = -4; x <= 0; x++) for (let z = Z0 + 3; z <= Z0 + 7; z++) {
+      const d = Math.hypot(x + 2, z - Z0 - 5);
+      if (d > 2.6) continue;
+      const y = s > 0 ? 8 : -9;
+      h.set(x, y, z, d < 1.2 ? Q.fireHi : Q.fire, true);
+      h.set(x, y - s, z, Q.fireLo, true);
+    }
+    for (let x = -22; x <= -15; x++) h.set(x, s > 0 ? 4 : -5, Z0 + 5 + Math.round((x + 22) * 0.3), Q.hideLo);
+  }
+  // The crown of antlers off the top of the skull: a beam each side with tines, swept back and up.
+  for (const s of [-1, 1]) {
+    const beam = curve((t) => [6 - t * 10 + Math.sin(t * 2) * 4, s * (5 + t * 12), Z0 + 11 + t * 30], 34);
+    antler(h, beam, 3.4, 0.7, 1110 + s, 8);
+    for (const [k, l, ang] of [[0.3, 10, 0.9], [0.55, 9, 0.4], [0.8, 7, 1.2]]) {
+      const [bx, by, bz] = beam[Math.round(k * (beam.length - 1))];
+      antler(h, curve((t) => [bx + Math.cos(ang) * t * l * 0.6, by + s * Math.sin(ang) * t * l * 0.4, bz + t * l * 0.8], l), 1.8, 0.45, 1112 + s + k * 10);
+    }
+  }
+  lantern(h, -6, 12, Z0 + 26, 1.4, 6, 1120);
+  // Burial chain round the socket.
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2;
+    h.set(Math.round(Math.cos(a) * 4.6), Math.round(Math.sin(a) * 4.6), 82 + (i % 2), i % 2 ? Q.iron : Q.ironHi);
+  }
+  crystal(h, [-27, 0, Z0 + 3], [-1, 0, 0], 4, 2, M_FIRE, { sides: 4, skinGlow: true, seed: 1121 });
+  return finish(K, c);
+}
+
 export function bossTwoHammers(K) {
   return {
     budgemaul_twohand: () => budgeHammer(K),
@@ -619,6 +692,7 @@ export function bossTwoHammers(K) {
     volchammer_twohand: () => volcHammer(K),
     grandhammer_twohand: () => grandHammer(K),
     varkhammer_twohand: () => varkHammer(K),
+    morrowhammer_twohand: () => morrowHammer(K),
   };
 }
 

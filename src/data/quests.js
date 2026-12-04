@@ -685,6 +685,76 @@ export const QUESTS = [
     ],
   },
   {
+    id: 'barrow',
+    name: 'The Barrow Stag',
+    series: 'Falenstine',
+    kind: 'quest',
+    points: 6,
+    giver: 'Mira',
+    requires: ['ironhide'],
+    minLevel: 75,
+    reward: { gold: 1400 },
+    blurb: 'Green lights burn on Wyndmere Moor at night, and the farmers of the Marches hear a stag belling under the ground.',
+    opening:
+      'The shepherds of the Falenstine Marches have stopped taking their flocks onto Wyndmere Moor. They say a black gate stands among the old grave mounds now, and that hounds made of smoke run the heather after dark.',
+    steps: [
+      {
+        id: 'barrow-ask',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Speak with Mira about the gate on Wyndmere Moor',
+        lines: [
+          'A Monster Gate has risen on Wyndmere Moor, north-east of Falenstine, at the end of the old track past Marrow Farm. It stands in front of a barrow that was old before the city had walls.',
+          'The Marches tell of a stag that was buried with a king, antlers and all, so it could carry him into the dark. The king rotted. The stag did not. They call it Morrowgaunt, the Barrow Stag.',
+          'It is bigger than a house, with green fire in its ribs and grave lanterns hanging from its antlers. It rakes with those antlers, rears and stamps fire through the floor, charges the length of its tomb, rings its lanterns to pull hands up out of the earth, and bellows hard enough to throw a hunter off their feet.',
+          'Its hounds run the passage in packs. When one howls, they all come. Bring back its antler and its bones. The forge will want them.',
+        ],
+        journal:
+          'Mira says a Monster Gate has risen on Wyndmere Moor in the Falenstine Marches, in front of an ancient barrow. Under it waits Morrowgaunt, the Barrow Stag, a colossal undead stag with grave-fire in its ribs. Its Gloamhounds run the passage in packs.',
+      },
+      {
+        id: 'barrow-descend',
+        kind: 'visit',
+        spot: 'antleredbarrow',
+        radius: 32,
+        objective: 'Walk through the gate on Wyndmere Moor and reach the burial chamber of the Antlered Barrow',
+        journal:
+          'The gate let me down into a passage grave under the moor: standing stones, lintels split by roots, bones stacked in niches, and green corpse-lights drifting in the fog. It opened into a round chamber with a broken ring of stones and a throne heaped with antlers.',
+      },
+      {
+        id: 'barrow-hounds',
+        kind: 'kill',
+        types: ['gloamhound'],
+        count: 5,
+        objective: 'Slay 5 Gloamhounds',
+        journal:
+          'The Gloamhounds lie up in the wide hollows of the passage. The first one to see you howls, and the whole pack comes at once.',
+      },
+      {
+        id: 'barrow-morrowgaunt',
+        kind: 'kill',
+        types: ['morrowgaunt'],
+        count: 1,
+        objective: 'Defeat Morrowgaunt, the Barrow Stag',
+        journal:
+          'It stood up from the cairn of antlers and the lanterns in its crown all swung toward me. When it was hurt its antlers caught fire. It went down on its knees in the middle of the stone ring, and the green fire went out of it.',
+      },
+      {
+        id: 'barrow-back',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Return to Mira',
+        lines: [
+          'The shepherds say the lights on Wyndmere have gone out. You laid the Barrow Stag down.',
+          'It will rise again. Whatever keeps it walking is older than the barrow. But the Marches can sleep for a while.',
+          'Take its antler, its bones and the grave-fire to the forge. Barrowhorn gear will be the strangest thing the smiths have ever worked.',
+        ],
+        journal:
+          'Mira put my name on the board beside the Wyndmere gate. Morrowgaunt will rise again under the moor. The forge can work its antler, bones and grave-fire into Barrowhorn weapons and armour.',
+      },
+    ],
+  },
+  {
     id: 'gilan-pick',
     name: 'The Missing Pick',
     series: 'Gilantre',

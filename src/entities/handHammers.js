@@ -113,6 +113,26 @@ const heads = {
     oval(-10, 8, 1.4, 1.4, 9.9, 0xff3048, true);
     oval(-6, -5, 1.8, 1.8, 8.6, t.glow, true);
   },
+  // Morrowgaunt: a stag's skull of old bone banded in bronze, antler tines branching off the crown, green fire
+  // burning in the eye socket.
+  morrowhammer(form, oval, t) {
+    form([[-16,-6],[-18,2],[-15,9],[-8,13],[2,14],[10,11],[15,4],[14,-4],[8,-9],[-6,-10]], 7, t.horn, t.hornDark);
+    // The long face runs off one side to a blunt muzzle: the striking face.
+    form([[-15,-4],[-24,-3],[-30,1],[-30,7],[-24,9],[-16,6]], 6, t.horn, t.hornDark);
+    form([[-31,0],[-33,3],[-31,8],[-28,8],[-28,1]], 7, t.guard, t.guardHi);
+    form([[-17,-6],[-9,-10],[6,-10],[13,-6],[12,-4],[6,-8],[-9,-8],[-16,-4]], 8, t.guard, t.guardHi);
+    form([[-19,-1],[-17,2],[14,2],[16,-1]], 8, t.guard, t.guardHi);
+    // Antler tines off the crown, one forked.
+    form([[-9,12],[-14,20],[-19,25],[-16,26],[-11,21],[-6,13]], 3, t.horn, t.claw);
+    form([[-13,18],[-10,25],[-8,25],[-10,18]], 3, t.horn, t.claw);
+    form([[1,13],[2,23],[5,30],[7,29],[5,22],[4,13]], 3, t.horn, t.claw);
+    form([[9,10],[15,16],[20,18],[19,15],[13,9]], 3, t.horn, t.claw);
+    form([[12,-3],[20,-5],[24,-1],[20,0],[13,1]], 3, t.horn, t.claw);
+    oval(-8, 4, 4.4, 4, 8.6, t.wrapLo);
+    oval(-8, 4, 2.6, 2.4, 9.4, t.glow, true);
+    oval(-8, 4, 1.2, 1.2, 9.9, t.glow2, true);
+    oval(5, 4, 1.8, 1.8, 8.6, t.glow, true);
+  },
   // Rex: deep snout, separated upper and lower jaws, and ivory teeth.
   rexhammer(form, oval) {
     form([[-22,0],[-21,7],[-15,10],[-6,11],[0,15],[8,12],[11,6],[7,-3],[1,-5],[-1,-2],[-7,1],[-10,-4],[-12,1],[-16,1],[-18,-4],[-19,0]], 6, 0xc4a67b, 0xf2d8a8);
@@ -192,9 +212,9 @@ const heads = {
 };
 
 export function monsterHandHammers(kit) {
-  const { budge, dark, frost, volcanum, iron, orc, tide, vark } = kit.THEMES;
+  const { budge, dark, frost, volcanum, iron, orc, tide, vark, morrow } = kit.THEMES;
   const grips = {
-    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark,
+    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, morrowhammer: morrow,
     rexhammer: orc, holyhammer: iron, tigerhammer: budge, raptorhammer: orc,
     piratehammer: iron, cursedhammer: orc, sandwormhammer: orc,
     scorpionhammer: orc, orcwarhammer: orc, demonhammer: volcanum, wardenhammer: iron,

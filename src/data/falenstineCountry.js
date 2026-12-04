@@ -45,6 +45,8 @@ export const ROADS = [
   { id: 'east', name: 'East Road', half: 2.8, cobble: 60, pts: [[252, 102], [300, 104], [340, 92], [376, 84], [404, 62]] },
   { id: 'west', name: 'Coast Road', half: 2.8, cobble: 60, pts: [[28, 102], [-10, 112], [-44, 144], [-62, 172], [-76, 194]] },
   { id: 'inn', name: 'Inn Lane', half: 1.8, cobble: 0, pts: [[130, -6], [146, -8], [156, 0]] },
+  // Up from the end of the Farm Road, round Marrow Farm and its pond, to the barrow on Wyndmere Moor.
+  { id: 'barrow', name: 'Barrow Track', half: 1.8, cobble: 0, pts: [[304, -86], [350, -84], [370, -110], [372, -150], [362, -200]] },
 ];
 
 /** Ponds: [x, z, radius]. */
@@ -75,6 +77,8 @@ export const YARDS = [
   { id: 'gate-n', rect: [112, -10, 148, 30] },
   { id: 'gate-w', rect: [-30, 88, 32, 116] },
   { id: 'gate-e', rect: [248, 88, 310, 116] },
+  // The clearing on Wyndmere Moor round the Monster Gate to the Antlered Barrow.
+  { id: 'barrow', rect: [338, -232, 382, -196] },
 ];
 
 /** Orchards: oak rows, [x0, z0, x1, z1], spacing in units. */

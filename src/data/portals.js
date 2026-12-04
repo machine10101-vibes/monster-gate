@@ -2,6 +2,7 @@ import { VOLCANO_DEN } from './volcanoDen.js';
 import { ICE_DEN } from './iceDen.js';
 import { BUDGE_NEST } from './budgeNest.js';
 import { VARKARN_DEN } from './varkarnDen.js';
+import { MORROW_DEN } from './morrowgauntDen.js';
 import { TIDE_DEN } from './tideDen.js';
 import { FALENSTINE_LANDINGS, SHORE_LANDING } from './falenstine.js';
 
@@ -104,6 +105,8 @@ export const DEN_LANDINGS = [
   { id: 'budge-out', x: BUDGE_NEST.outer.landing.x, z: BUDGE_NEST.outer.landing.z },
   { id: 'varkarn-in', x: VARKARN_DEN.spawn.x, z: VARKARN_DEN.spawn.z },
   { id: 'varkarn-out', x: VARKARN_DEN.outer.landing.x, z: VARKARN_DEN.outer.landing.z },
+  { id: 'morrowgaunt-in', x: MORROW_DEN.spawn.x, z: MORROW_DEN.spawn.z },
+  { id: 'morrowgaunt-out', x: MORROW_DEN.outer.landing.x, z: MORROW_DEN.outer.landing.z },
   { id: 'tide-in', x: TIDE_DEN.spawn.x, z: TIDE_DEN.spawn.z },
   { id: 'tide-out', x: TIDE_DEN.outer.landing.x, z: TIDE_DEN.outer.landing.z },
   // The royal galleon: the Pirate Shore pier, Falenstine's quay, and the castle doors and stairs.

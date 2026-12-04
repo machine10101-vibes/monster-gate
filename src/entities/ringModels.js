@@ -272,7 +272,61 @@ export function grandioseRingVoxels() {
   return c.done(RING_SIZE);
 }
 
-const RINGS = { grandiosering: grandioseRingVoxels };
+/**
+ * The Barrowlight Ring (morrowgauntring): a band of cracked barrow bronze worked as two antler beams that rise over
+ * the top of the finger, branch, and cradle a tiny grave lantern with a coal of green spirit fire in it.
+ */
+const BARROW = {
+  bronze: 0x8c6230, bronzeHi: 0xc08a48, bronzeLo: 0x5a3e1e, verdigris: 0x4e8a72,
+  bone: 0xbcb294, boneHi: 0xe0d8bc, boneLo: 0x8a8068, iron: 0x3a3c40,
+  fire: 0x3cff8a, fireHi: 0xc8ffd8, fireLo: 0x14a85a,
+};
+
+export function morrowgauntRingVoxels() {
+  const c = canvas();
+  const B = BARROW;
+  // The band: bronze, green with verdigris in the cracks, a groove of grave-fire round the outside.
+  for (let z = -4; z <= 4; z++)
+    for (let y = -17; y <= 17; y++)
+      for (let x = -17; x <= 17; x++) {
+        const r = Math.hypot(x, y);
+        if (r < 12.5 || r > 16) continue;
+        const outer = r > 14.9;
+        const crack = hash3(x >> 1, y >> 1, z, 701) > 0.86;
+        const col = outer && z === 0 ? B.fire : crack ? B.verdigris : Math.abs(z) === 4 ? B.bronzeHi : J(outer ? B.bronze : B.bronzeLo, x, y, z, 702);
+        c.set(x, y, z, col, outer && z === 0);
+      }
+  // Two antler beams rise from the sides of the band and arch over the top, a tine branching off each.
+  for (const s of [-1, 1]) {
+    const a = [s * 14, 6, 0];
+    const m = [s * 12, 20, 0];
+    const b = [s * 5, 25, 0];
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      const p = [0, 1, 2].map((k) => (1 - t) * (1 - t) * a[k] + 2 * (1 - t) * t * m[k] + t * t * b[k]);
+      const q = [0, 1, 2].map((k) => (1 - (t + 0.05)) * (1 - (t + 0.05)) * a[k] + 2 * (1 - (t + 0.05)) * (t + 0.05) * m[k] + (t + 0.05) ** 2 * b[k]);
+      tube(c, p, q, 2.4 - t * 1.2, 2.3 - t * 1.2, (tt, d, x, y, z) => (t > 0.85 ? B.boneHi : Math.floor(t * 12) % 3 === 0 ? B.boneLo : J(B.bone, x, y, z, 703)));
+    }
+    tube(c, [s * 12.5, 16, 0], [s * 18, 23, s * 2], 1.4, 0.6, (t) => (t > 0.7 ? B.boneHi : B.bone));
+  }
+  // The lantern hangs between the beams: a bronze cage on a short chain, a coal of grave-fire inside.
+  for (let y = 25; y <= 27; y++) c.set(0, y, 0, B.iron);
+  for (let y = 15; y <= 24; y++)
+    for (let z = -3; z <= 3; z++)
+      for (let x = -3; x <= 3; x++) {
+        const rim = y === 15 || y === 24;
+        const bar = Math.abs(x) === 3 && Math.abs(z) === 3;
+        if (rim && Math.abs(x) <= 3 && Math.abs(z) <= 3) c.set(x, y, z, J(y === 24 ? B.verdigris : B.bronzeHi, x, y, z, 704));
+        else if (bar) c.set(x, y, z, B.bronze);
+        else if (Math.abs(x) < 3 && Math.abs(z) < 3) {
+          const d = Math.hypot(x, (y - 19) * 0.7, z);
+          if (d < 2.6) c.set(x, y, z, d < 1.3 ? B.fireHi : d < 2 ? B.fire : B.fireLo, true);
+        }
+      }
+  return c.done(RING_SIZE);
+}
+
+const RINGS = { grandiosering: grandioseRingVoxels, morrowgauntring: morrowgauntRingVoxels };
 
 /** A ring model for the catalog and bag, or null for an id with no model. */
 export function buildRingModel(id) {

@@ -10,6 +10,7 @@ import { FIRE_SAND_MATERIALS } from './materialsFireSand.js';
 import { TIDE_MATERIALS } from './materialsTide.js';
 import { FOREST_MATERIALS } from './materialsForest.js';
 import { VARK_MATERIALS } from './materialsVarkarn.js';
+import { MORROW_MATERIALS } from './materialsMorrowgaunt.js';
 
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
 const SZ = 0.06;
@@ -349,6 +350,7 @@ const BUILDERS = {
   ...TIDE_MATERIALS,
   ...FOREST_MATERIALS,
   ...VARK_MATERIALS,
+  ...MORROW_MATERIALS,
   budgemembrane: (mat) => membraneModel(mat, BUDGE_MEMBRANE),
   yetihide: (mat) => hideModel(mat, YETI_HIDE),
   rimefur: furModel, glacierclaw: yetiClawModel, yetifang: yetiFangModel, frostshard: frostShardModel, frostheart: frostHeartModel,

@@ -4,6 +4,7 @@ import * as desert from './desertAI.js';
 import * as forest from './forestAI.js';
 import * as grandiose from './grandioseAI.js';
 import * as hollow from './hollowAI.js';
+import * as barrow from './barrowAI.js';
 
 /**
  * Jungle and shipyard monsters live in their own modules. Each family exports:
@@ -16,7 +17,7 @@ import * as hollow from './hollowAI.js';
  *   animate(m, dt, ctx) -> { rootY, rootX }
  *   dead(m, dt, ctx)
  */
-export const FAMILIES = [beasts, pirates, desert, forest, grandiose, hollow];
+export const FAMILIES = [beasts, pirates, desert, forest, grandiose, hollow, barrow];
 
 export const FAMILY_BY_TYPE = new Map();
 export const FAMILY_DEFS = {};

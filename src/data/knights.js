@@ -93,6 +93,11 @@ export const GEAR_DROPS = {
     { id: 'grandiosestaff', chance: 0.01 },
     { id: 'grandiosering', chance: 0.01 },
   ],
+  // Morrowgaunt's two rare drops: Gravelight (a great scythe of its antler) and its Barrowlight Ring, one kill in a hundred each.
+  morrowgaunt: [
+    { id: 'morrowgauntscythe', chance: 0.01 },
+    { id: 'morrowgauntring', chance: 0.01 },
+  ],
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);
