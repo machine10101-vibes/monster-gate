@@ -1,7 +1,7 @@
 /**
  * Classes. Each class has three talent paths and a trainer.
  *
- * Trainer skills are a class's actual abilities: the class trainers in Gilantre and Falenstine teach them for gold
+ * Trainer skills are a class's actual abilities: the class trainers in Oakhollow, Gilantre and Falenstine teach them for gold
  * once the hunter's overall level reaches the skill's level. The talent tree (paths) is passive: four tiers of
  * talents (some take several ranks) and, at the end, one capstone skill, the best a path has. A tier opens once
  * enough points are spent in that path. Attributes and weapon masteries spend the same talent points.
@@ -24,7 +24,7 @@ const warrior = {
   blurb: 'Steel, fury, and the willingness to be hit first.',
   resource: 'fury',
   color: '#e23b3b',
-  /** Taught by the class trainers in Gilantre and Falenstine, for gold, once the hunter is level enough. */
+  /** Taught by the class trainers in Oakhollow, Gilantre and Falenstine, for gold, once the hunter is level enough. */
   trainer: [
     { id: 'shieldbash', name: 'Shield Bash', level: 1, gold: 13, kind: 'active', shape: 'bash', resource: 18, cd: 5, power: 9, reach: 2.3, dot: 0.35, knock: 8, stun: 0.9, desc: 'Slam the shield in a cone. Stuns and knocks foes back.' },
     { id: 'whirlwind', name: 'Whirlwind', level: 2, gold: 22, kind: 'active', shape: 'whirl', resource: 28, cd: 7, power: 11, radius: 2.6, desc: 'Spin and cut everything around you.' },
@@ -99,7 +99,7 @@ const ranger = {
   blurb: 'A pet at your side, a poisoned edge, or one careful shot.',
   resource: 'stamina',
   color: '#7dce4a',
-  /** Taught by the class trainers in Gilantre and Falenstine, for gold, once the hunter is level enough. */
+  /** Taught by the class trainers in Oakhollow, Gilantre and Falenstine, for gold, once the hunter is level enough. */
   trainer: [
     { id: 'callwolf', name: 'Call Pet', level: 1, gold: 13, kind: 'active', shape: 'wolf', resource: 18, cd: 16, dur: 30, desc: 'Call your active pet for 30 seconds. It attacks whatever you are fighting. Choose your pet at the stable in Gilantre.' },
     { id: 'poisonvolley', name: 'Poison Volley', level: 2, gold: 22, kind: 'active', shape: 'arrow', resource: 14, cd: 6, power: 6, desc: 'Loose three poisoned arrows.' },
@@ -174,7 +174,7 @@ const mage = {
   blurb: 'Fire, ice, or the crack of a storm.',
   resource: 'mana',
   color: '#4ec8ff',
-  /** Taught by the class trainers in Gilantre and Falenstine, for gold, once the hunter is level enough. */
+  /** Taught by the class trainers in Oakhollow, Gilantre and Falenstine, for gold, once the hunter is level enough. */
   trainer: [
     { id: 'fireball', name: 'Fireball', level: 1, gold: 13, kind: 'active', shape: 'fire', resource: 12, cd: 4, power: 8, splash: 10, radius: 2.2, desc: 'A bolt that bursts on impact and burns nearby foes.' },
     { id: 'frostbolt', name: 'Frost Bolt', level: 2, gold: 22, kind: 'active', shape: 'ice', resource: 10, cd: 3, power: 9, desc: 'An ice bolt that chills hard.' },
@@ -249,7 +249,7 @@ const paladin = {
   blurb: 'An oath of light. Heal the wounded, smite the wicked, and hold the line.',
   resource: 'mana',
   color: '#f0d48a',
-  /** Taught by the class trainers in Gilantre and Falenstine, for gold, once the hunter is level enough. */
+  /** Taught by the class trainers in Oakhollow, Gilantre and Falenstine, for gold, once the hunter is level enough. */
   trainer: [
     { id: 'layhands', name: 'Lay on Hands', level: 1, gold: 13, kind: 'active', shape: 'heart', resource: 16, cd: 8, power: 22, desc: 'A burst of light mends you where you stand, or the hunter you have targeted.' },
     { id: 'crusader', name: 'Crusader Strike', level: 2, gold: 22, kind: 'active', shape: 'hammer', resource: 16, cd: 6, power: 14, reach: 2.7, dot: 0.15, knock: 6, desc: 'A wide holy cleave. A two-hander makes the arc hit harder.' },

@@ -10,8 +10,8 @@ import { falenstineFolk, shoreCaptain } from '../src/data/falenstineFolk.js';
 import { Journal } from '../src/systems/journal.js';
 
 const CLASS_IDS = ['warrior', 'ranger', 'mage', 'paladin'];
-/** Class trainers placed by the trainer feature: Gilantre (gtr_) and Falenstine (ftr_). */
-const TRAINERS = CLASS_IDS.flatMap((c) => [`gtr_${c}`, `ftr_${c}`]);
+/** Class trainers: Oakhollow (otr_), Gilantre (gtr_) and Falenstine (ftr_). */
+const TRAINERS = CLASS_IDS.flatMap((c) => [`otr_${c}`, `gtr_${c}`, `ftr_${c}`]);
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const between = (text, from, to) => {
@@ -74,20 +74,24 @@ test('class quests are in the journal list with unique ids and a known class', (
   assert.equal(new Set(QUESTS.map((q) => q.id)).size, QUESTS.length, 'no class quest id clashes with a story quest');
 });
 
-test('each class has one linked chain of 6 to 8 quests that rises in level', () => {
+test('each class has one linked chain that starts in Oakhollow and rises in level', () => {
   for (const cls of CLASS_IDS) {
     const qs = chain(cls);
-    assert.ok(qs.length >= 6 && qs.length <= 8, `${cls} has ${qs.length} quests`);
+    assert.ok(qs.length >= 9 && qs.length <= 11, `${cls} has ${qs.length} quests`);
     assert.equal(new Set(qs.map((q) => q.series)).size, 1, `${cls} uses one series`);
     assert.deepEqual(qs[0].requires, [], `${cls} opens without requirements`);
     assert.ok(!qs[0].minLevel, `${cls} opens at any level`);
-    assert.equal(questGiverNpc(qs[0]), `gtr_${cls}`, `${cls} opens with the Gilantre trainer`);
+    assert.equal(questGiverNpc(qs[0]), `otr_${cls}`, `${cls} opens with the Oakhollow trainer`);
+    assert.equal(qs[0].steps[0].npc, `otr_${cls}`, `${cls}'s starter quest leads straight to the Oakhollow trainer`);
     let level = 0;
     for (let i = 1; i < qs.length; i++) {
       assert.deepEqual(qs[i].requires, [qs[i - 1].id], `${qs[i].id} follows ${qs[i - 1].id}`);
       assert.ok(qs[i].minLevel >= level, `${qs[i].id} level does not drop`);
       level = qs[i].minLevel;
     }
+    // The trainers hand the hunter on in order: Oakhollow, then Gilantre, then Falenstine.
+    const firstTalk = (prefix) => qs.findIndex((q) => q.steps.some((s) => s.kind === 'talk' && s.npc === `${prefix}_${cls}`));
+    assert.ok(firstTalk('otr') < firstTalk('gtr') && firstTalk('gtr') < firstTalk('ftr'), `${cls} goes Oakhollow, Gilantre, Falenstine`);
     const last = qs[qs.length - 1];
     assert.ok(last.reward.gold >= Math.max(...qs.slice(0, -1).map((q) => q.reward.gold)), `${cls} ends on the biggest purse`);
     const talks = new Set(qs.flatMap((q) => q.steps.filter((s) => s.kind === 'talk').map((s) => s.npc)));
@@ -244,7 +248,8 @@ test('later class quests wait for the hunter level', () => {
 test('a class line is only for its own class', () => {
   const p = hunter(99, 'warrior');
   const j = new Journal(p);
-  assert.ok(['available', 'active'].includes(j.status('warrior-oath')));
+  assert.ok(['available', 'active'].includes(j.status('warrior-oak-yard')));
+  assert.equal(j.status('warrior-oath'), 'locked', 'Gilantre waits for the Oakhollow letter');
   for (const cls of ['ranger', 'mage', 'paladin']) {
     const first = chain(cls)[0];
     assert.equal(j.status(first.id), 'locked', `${first.id} stays hidden from a warrior`);
@@ -254,5 +259,5 @@ test('a class line is only for its own class', () => {
   const own = QUESTS.filter((q) => !q.classId || q.classId === 'warrior').reduce((n, q) => n + q.points, 0);
   assert.equal(j.points().total, own, 'points count only the hunter\'s own line');
   p.classId = null;
-  assert.equal(j.status('warrior-oath'), 'locked', 'no class, no class quests');
+  assert.equal(j.status('warrior-oak-yard'), 'locked', 'no class, no class quests');
 });

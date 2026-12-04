@@ -165,7 +165,7 @@ export function mountSkillTree(body, game) {
     intro.className = 'sk-intro';
     const slain = Math.max(0, game.progress.totalKills() - game.progress.kills('chicken'));
     const banked = Math.floor(slain / SKILL_POINT_PER_KILLS);
-    intro.textContent = `Choose a class. Warrior, Ranger, Mage, and Paladin are all here. Class trainers in Gilantre and Falenstine teach your skills for gold. The Talent Tree takes talent points: 2 to start, plus 1 for every ${SKILL_POINT_PER_KILLS} monsters slain (${slain} slain, ${banked} banked). Each path has four tiers of talents and ends in one capstone skill, the best that path has.`;
+    intro.textContent = `Choose a class. Warrior, Ranger, Mage, and Paladin are all here. Class trainers in Oakhollow, Gilantre and Falenstine teach your skills for gold. The Talent Tree takes talent points: 2 to start, plus 1 for every ${SKILL_POINT_PER_KILLS} monsters slain (${slain} slain, ${banked} banked). Each path has four tiers of talents and ends in one capstone skill, the best that path has.`;
     root.appendChild(intro);
     const row = document.createElement('div');
     row.className = 'sk-pick';

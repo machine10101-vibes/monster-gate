@@ -24,7 +24,7 @@ export function mountSpellbook(body, game) {
     const pr = game.progress;
     if (!pr.classId) {
       const p = document.createElement('p');
-      p.textContent = 'Choose a class in the Talent Tree first. Class trainers in Gilantre and Falenstine teach your skills; place them on the numbered bar.';
+      p.textContent = 'Choose a class in the Talent Tree first. Class trainers in Oakhollow, Gilantre and Falenstine teach your skills; place them on the numbered bar.';
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'book-open';
@@ -90,7 +90,7 @@ export function mountSpellbook(body, game) {
 
     const actives = Object.values(SKILLS).filter((s) => pr.hasSkill(s.id) && s.kind !== 'passive');
     const passives = Object.values(SKILLS).filter((s) => pr.hasSkill(s.id) && s.kind === 'passive');
-    root.appendChild(section(game, 'Spells', actives.filter((s) => s.classId === 'mage'), eq, paint, 'Mages learn spells from the Mage trainers in Gilantre and Falenstine.', (id) => (dragId = id)));
+    root.appendChild(section(game, 'Spells', actives.filter((s) => s.classId === 'mage'), eq, paint, 'Mages learn spells from the Mage trainers in Oakhollow, Gilantre and Falenstine.', (id) => (dragId = id)));
     root.appendChild(section(game, 'Skills', actives.filter((s) => s.classId !== 'mage'), eq, paint, 'Skills your class trainer teaches show up here.', (id) => (dragId = id)));
 
     const always = document.createElement('section');

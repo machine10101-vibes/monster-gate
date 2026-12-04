@@ -96,7 +96,7 @@ export function mountTrainer(body, game, opts = {}) {
     if (!cls) return;
     if (pr.classId !== cls.id) {
       const who = CLASSES[pr.classId]?.name;
-      wrap.appendChild(el('p', 'trn-note', `I only train ${cls.name}s. ${who ? `Find the ${who} trainer: one waits in Gilantre and one in Falenstine.` : 'Choose a class first.'}`));
+      wrap.appendChild(el('p', 'trn-note', `I only train ${cls.name}s. ${who ? `Find the ${who} trainer: there is one in Oakhollow, one in Gilantre and one in Falenstine.` : 'Choose a class first.'}`));
       return;
     }
     wrap.appendChild(el('p', 'trn-note', 'Learned skills go in your Spellbook. Drag them to an action bubble. Talents and capstones come from the Talent Tree.'));

@@ -1,5 +1,8 @@
+import { OAK_MAGE, OAK_PALADIN, OAK_RANGER, OAK_WARRIOR } from './oakTrainerQuests.js';
+
 /**
- * Class quest lines: one chain per class, from the Gilantre trainer to a climactic hunt.
+ * Class quest lines: one chain per class, from the Oakhollow trainer (oakTrainerQuests.js)
+ * to the Gilantre trainer, the Falenstine trainer and a climactic hunt.
  * Each quest carries `classId`, so the journal can show a class's chain only to that class.
  * Steps use the same kinds as the story quests (talk, visit, kill, hold), and the same fields.
  */
@@ -9,7 +12,7 @@
 const WARRIOR = [
   {
     id: 'warrior-oath', name: 'The Ironvow', series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
-    points: 2, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: [], reward: { gold: 40 },
+    points: 2, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-oak-letter'], minLevel: 3, reward: { gold: 40 },
     blurb: 'Brannoc Ironvow trains Gilantre\'s warriors. He wants to see you stand still before he sees you swing.',
     opening: 'The warrior trainer in Gilantre has a shield on his back with more dents than paint. He said a warrior is the one who stays when the others step back, and that he would teach me how, for gold, one lesson at a time.',
     steps: [
@@ -290,7 +293,7 @@ const WARRIOR = [
 const RANGER = [
   {
     id: 'ranger-path', name: 'A Wolf at Heel', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 2, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: [], reward: { gold: 40 },
+    points: 2, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-oak-letter'], minLevel: 3, reward: { gold: 40 },
     blurb: 'Sela Thornwick trains Gilantre\'s rangers and keeps a stable with a wolf, a boar and a cheetah.',
     opening: 'The ranger trainer in Gilantre smells like hay and bowstring wax. Behind her, in the stable, a boar snorted at me and something spotted watched from the dark stall.',
     steps: [
@@ -572,7 +575,7 @@ const RANGER = [
 const MAGE = [
   {
     id: 'mage-spark', name: 'The First Spark', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
-    points: 2, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: [], reward: { gold: 40 },
+    points: 2, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-oak-letter'], minLevel: 3, reward: { gold: 40 },
     blurb: 'Ilvaine Corso trains Gilantre\'s mages. She wants to know where your mana goes before she teaches you to spend it.',
     opening: 'The mage trainer in Gilantre keeps a candle lit on her table in broad daylight. She says it is so she can tell when a student is lying, because the flame leans.',
     steps: [
@@ -841,7 +844,7 @@ const MAGE = [
 const PALADIN = [
   {
     id: 'paladin-vow', name: 'The First Vow', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 2, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: [], reward: { gold: 40 },
+    points: 2, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-oak-letter'], minLevel: 3, reward: { gold: 40 },
     blurb: 'Ser Aldous Brightmere trains Gilantre\'s paladins. He begins with the people you are meant to protect.',
     opening: 'The paladin trainer in Gilantre wears his armor polished and his boots muddy. He said the armor is for the monsters and the boots are for the people, and the boots matter more.',
     steps: [
@@ -1123,4 +1126,9 @@ export const CLASS_QUEST_SERIES = {
   paladin: "The Paladin's Vow",
 };
 
-export const CLASS_QUESTS = [...WARRIOR, ...RANGER, ...MAGE, ...PALADIN];
+export const CLASS_QUESTS = [
+  ...OAK_WARRIOR, ...WARRIOR,
+  ...OAK_RANGER, ...RANGER,
+  ...OAK_MAGE, ...MAGE,
+  ...OAK_PALADIN, ...PALADIN,
+];

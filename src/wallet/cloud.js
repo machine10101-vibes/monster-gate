@@ -393,9 +393,12 @@ export function flushCloud() {
       job.onDone?.(result);
     }
   }).catch(err => {
+    const expired = !!err?.expired;
     failStreak += 1;
-    if (err?.code !== 'taken' && !pending) pending = job;
-    job.onDone?.({ error: true, taken: err?.code === 'taken', message: err?.message });
+    // An expired sign-in stays in the durable outbox and is sent after the next sign-in.
+    if (expired) failStreak = 0;
+    else if (err?.code !== 'taken' && !pending) pending = job;
+    job.onDone?.({ error: true, taken: err?.code === 'taken', expired, message: err?.message });
   }).finally(() => {
     inFlight = null;
     if (pending) {
