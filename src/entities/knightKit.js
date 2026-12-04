@@ -176,3 +176,242 @@ export function inlay(M, cx, cy, hw, hh, o) {
 }
 
 export { shade, mix, clamp };
+
+/* ------------------------------------------------------------------ */
+/* Atlas mesher for the high-detail knights                            */
+/* ------------------------------------------------------------------ */
+const A_GLOW = 1 << 25;
+const A_WIN = 1 << 26;
+const A_AO = [0.5, 0.68, 0.84, 1];
+const A_LIN = new Float32Array(256);
+for (let i = 0; i < 256; i++) {
+  const c = i / 255;
+  A_LIN[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+const A_ENC = new Uint8Array(4097);
+for (let i = 0; i <= 4096; i++) {
+  const l = i / 4096;
+  A_ENC[i] = Math.round((l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055) * 255);
+}
+const aLit = (c, m) => (A_ENC[(A_LIN[(c >> 16) & 255] * m * 4096 + 0.5) | 0] << 16) | (A_ENC[(A_LIN[(c >> 8) & 255] * m * 4096 + 0.5) | 0] << 8) | A_ENC[(A_LIN[c & 255] * m * 4096 + 0.5) | 0];
+
+/**
+ * Meshes voxel models into few triangles: coplanar faces merge into large quads
+ * whatever their colours, and every voxel face keeps its own colour (with its
+ * ambient occlusion baked in) as one texel of a shared atlas texture. Glowing
+ * voxels stay vertex-coloured so their material can pulse.
+ *
+ *   const baker = new AtlasBaker();
+ *   const part = baker.add(model, size, ox, oy, oz);   // optional rows y0 <= y < y1
+ *   const texture = baker.bake(THREE);                 // fills part.solid / part.glow
+ */
+export class AtlasBaker {
+  constructor(width = 1024) {
+    this.W = width;
+    this.px = [];
+    this.rects = [];
+    this.parts = [];
+  }
+
+  add(M, size, ox, oy, oz, y0 = 0, y1 = M.sy) {
+    const { sx, sy, sz, data } = M;
+    y0 = Math.max(0, y0);
+    y1 = Math.min(sy, y1);
+    const at = (x, y, z) => (x < 0 || z < 0 || x >= sx || z >= sz || y < y0 || y >= y1 ? 0 : data[x + sx * (y + sy * z)]);
+    const sol = (x, y, z) => {
+      const v = at(x, y, z);
+      return v && !(v & A_GLOW) ? 1 : 0;
+    };
+    const lo = [sx, sy, sz];
+    const hi = [-1, -1, -1];
+    for (let z = 0; z < sz; z++)
+      for (let y = y0; y < y1; y++)
+        for (let x = 0; x < sx; x++) {
+          if (!data[x + sx * (y + sy * z)]) continue;
+          if (x < lo[0]) lo[0] = x;
+          if (x > hi[0]) hi[0] = x;
+          if (y < lo[1]) lo[1] = y;
+          if (y > hi[1]) hi[1] = y;
+          if (z < lo[2]) lo[2] = z;
+          if (z > hi[2]) hi[2] = z;
+        }
+    const part = { p: [], n: [], i: [], r: [], gp: [], gn: [], gc: [], gi: [], solid: null, glow: null };
+    this.parts.push(part);
+    if (hi[0] < 0) return part;
+    const org = [ox, oy, oz];
+    const pos = [0, 0, 0];
+    const col = { r: 0, g: 0, b: 0 };
+    for (let d = 0; d < 3; d++) {
+      const ua = (d + 1) % 3;
+      const va = (d + 2) % 3;
+      const nu = hi[ua] - lo[ua] + 1;
+      const nv = hi[va] - lo[va] + 1;
+      const mask = new Int32Array(nu * nv);
+      const U = [0, 0, 0];
+      const Vv = [0, 0, 0];
+      const D = [0, 0, 0];
+      U[ua] = 1;
+      Vv[va] = 1;
+      const stride = [1, sx, sx * sy];
+      const dimD = d === 1 ? y1 : d === 0 ? sx : sz;
+      const minD = d === 1 ? y0 : 0;
+      for (let sign = 1; sign >= -1; sign -= 2) {
+        D[d] = sign;
+        for (let s = lo[d]; s <= hi[d]; s++) {
+          let any = false;
+          pos[d] = s;
+          const edge = s + sign < minD || s + sign >= dimD;
+          const rowBase = s * stride[d] + lo[ua] * stride[ua] + lo[va] * stride[va];
+          for (let j = 0; j < nv; j++) {
+            pos[va] = lo[va] + j;
+            let idx = rowBase + j * stride[va];
+            for (let i = 0; i < nu; i++, idx += stride[ua]) {
+              const cell = i + nu * j;
+              const v = data[idx];
+              if (!v) {
+                mask[cell] = 0;
+                continue;
+              }
+              const nb = edge ? 0 : data[idx + sign * stride[d]];
+              const isGlow = (v & A_GLOW) !== 0;
+              if (nb && (isGlow || !(nb & A_GLOW) || !(nb & A_WIN))) {
+                mask[cell] = 0;
+                continue;
+              }
+              pos[ua] = lo[ua] + i;
+              const bx = pos[0] + D[0];
+              const by = pos[1] + D[1];
+              const bz = pos[2] + D[2];
+              any = true;
+              if (isGlow) {
+                mask[cell] = (v & 0xffffff) | A_GLOW | (1 << 24);
+                continue;
+              }
+              const u0 = sol(bx - U[0], by - U[1], bz - U[2]);
+              const u1 = sol(bx + U[0], by + U[1], bz + U[2]);
+              const v0 = sol(bx - Vv[0], by - Vv[1], bz - Vv[2]);
+              const v1 = sol(bx + Vv[0], by + Vv[1], bz + Vv[2]);
+              const c00 = sol(bx - U[0] - Vv[0], by - U[1] - Vv[1], bz - U[2] - Vv[2]);
+              const c10 = sol(bx + U[0] - Vv[0], by + U[1] - Vv[1], bz + U[2] - Vv[2]);
+              const c11 = sol(bx + U[0] + Vv[0], by + U[1] + Vv[1], bz + U[2] + Vv[2]);
+              const c01 = sol(bx - U[0] + Vv[0], by - U[1] + Vv[1], bz - U[2] + Vv[2]);
+              const m =
+                (A_AO[u0 && v0 ? 0 : 3 - (u0 + v0 + c00)] + A_AO[u1 && v0 ? 0 : 3 - (u1 + v0 + c10)] + A_AO[u1 && v1 ? 0 : 3 - (u1 + v1 + c11)] + A_AO[u0 && v1 ? 0 : 3 - (u0 + v1 + c01)]) / 4;
+              mask[cell] = aLit(v & 0xffffff, m) | (1 << 24);
+            }
+          }
+          if (!any) continue;
+          const plane = s + (sign > 0 ? 1 : 0);
+          for (let j = 0; j < nv; j++)
+            for (let i = 0; i < nu; i++) {
+              const c = mask[i + nu * j];
+              if (!c) continue;
+              const glow = (c & A_GLOW) !== 0;
+              const ok = (m) => (glow ? m === c : m !== 0 && !(m & A_GLOW));
+              let w = 1;
+              while (i + w < nu && w < this.W && ok(mask[i + w + nu * j])) w++;
+              let h = 1;
+              grow: while (j + h < nv && h < this.W) {
+                for (let k = 0; k < w; k++) if (!ok(mask[i + k + nu * (j + h)])) break grow;
+                h++;
+              }
+              const P = glow ? part.gp : part.p;
+              const Nn = glow ? part.gn : part.n;
+              const I = glow ? part.gi : part.i;
+              const base = P.length / 3;
+              for (const [du, dv] of [[0, 0], [w, 0], [w, h], [0, h]]) {
+                pos[d] = plane;
+                pos[ua] = lo[ua] + i + du;
+                pos[va] = lo[va] + j + dv;
+                P.push((pos[0] - org[0]) * size, (pos[1] - org[1]) * size, (pos[2] - org[2]) * size);
+                Nn.push(D[0], D[1], D[2]);
+              }
+              pos[d] = s;
+              if (sign > 0) I.push(base, base + 1, base + 2, base, base + 2, base + 3);
+              else I.push(base, base + 2, base + 1, base, base + 3, base + 2);
+              if (glow) {
+                col.r = A_LIN[(c >> 16) & 255];
+                col.g = A_LIN[(c >> 8) & 255];
+                col.b = A_LIN[c & 255];
+                for (let k = 0; k < 4; k++) part.gc.push(col.r, col.g, col.b);
+              } else {
+                part.r.push(this.rects.length);
+                this.rects.push({ w, h, off: this.px.length, x: 0, y: 0 });
+                for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) this.px.push(mask[i + a + nu * (j + b)] & 0xffffff);
+              }
+              for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) mask[i + a + nu * (j + b)] = 0;
+            }
+        }
+      }
+    }
+    return part;
+  }
+
+  /** Packs every face into one texture and finishes the geometries. Pass the THREE namespace. */
+  bake(THREE) {
+    const W = this.W;
+    const order = this.rects.map((_, k) => k).sort((a, b) => this.rects[b].h - this.rects[a].h || a - b);
+    let x = 0;
+    let y = 0;
+    let shelf = 0;
+    for (const k of order) {
+      const r = this.rects[k];
+      if (x + r.w > W) {
+        x = 0;
+        y += shelf;
+        shelf = 0;
+      }
+      r.x = x;
+      r.y = y;
+      x += r.w;
+      if (r.h > shelf) shelf = r.h;
+    }
+    let H = 64;
+    while (H < y + shelf) H *= 2;
+    const img = new Uint8Array(W * H * 4);
+    for (const r of this.rects)
+      for (let b = 0; b < r.h; b++)
+        for (let a = 0; a < r.w; a++) {
+          const c = this.px[r.off + a + r.w * b];
+          const o = (r.x + a + W * (r.y + b)) * 4;
+          img[o] = (c >> 16) & 255;
+          img[o + 1] = (c >> 8) & 255;
+          img[o + 2] = c & 255;
+          img[o + 3] = 255;
+        }
+    const tex = new THREE.DataTexture(img, W, H, THREE.RGBAFormat);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+    const e = 0.02;
+    const geo = (p, n, i, extra, name) => {
+      if (!p.length) return null;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+      g.setAttribute(name, new THREE.Float32BufferAttribute(extra, name === 'uv' ? 2 : 3));
+      g.setIndex(i);
+      g.computeBoundingSphere();
+      g.computeBoundingBox();
+      return g;
+    };
+    for (const part of this.parts) {
+      const uv = [];
+      for (const k of part.r) {
+        const r = this.rects[k];
+        const u0 = (r.x + e) / W;
+        const u1 = (r.x + r.w - e) / W;
+        const v0 = (r.y + e) / H;
+        const v1 = (r.y + r.h - e) / H;
+        uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
+      }
+      part.solid = geo(part.p, part.n, part.i, uv, 'uv');
+      part.glow = geo(part.gp, part.gn, part.gi, part.gc, 'color');
+      part.p = part.n = part.i = part.r = part.gp = part.gn = part.gc = part.gi = null;
+    }
+    this.px = null;
+    return tex;
+  }
+}
