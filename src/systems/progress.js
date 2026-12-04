@@ -29,11 +29,14 @@ export const CARVING_XP_PER_SKILL = SHAFTS_PER_LOG;
 
 /** The storage box: up to ten tabs of 40 slots each. A tab is a page; the slot array runs tab after tab. */
 export const STORAGE_TABS = 10;
-export const STORAGE_PAGE_SLOTS = 40;
+export const STORAGE_PAGE_SLOTS = 100;
+/** Max health each Stamina level adds. */
+export const STAMINA_HP_PER_LEVEL = 10;
 export const STORAGE_SLOTS = STORAGE_TABS * STORAGE_PAGE_SLOTS;
 export const STORAGE_TAB_NAME_MAX = 14;
 /** Older saves held three pages (120 slots) or, before that, 30. Their slots keep their places. */
 const LEGACY_STORAGE_LENGTHS = new Set([30, 120]);
+const FORTY_SLOT_TABS = 10;
 export { BAG_SLOTS, MAX_STACK } from './stacks.js';
 const POTION_IDS = new Set(['potion', 'manapotion']);
 
@@ -445,8 +448,9 @@ export class Progress {
     return b;
   }
 
+  /** Health from gear, plus 10 for every Stamina level above 1. */
   get bonusHp() {
-    return this.gearBonus.hp;
+    return this.gearBonus.hp + (this.level('stamina') - 1) * STAMINA_HP_PER_LEVEL;
   }
 
   /** Gear spirit plus one point for every Spirit level above 1. */
@@ -658,6 +662,8 @@ export class Progress {
     this.data.xp[id] = Math.round(total * 10) / 10;
     this.save();
     const after = this.level(id);
+    // Stamina raises max health, so the hunter's vitals follow its level at once.
+    if (after > before) this.onLevel?.(id, after);
     return after > before ? after : 0;
   }
 
@@ -1236,9 +1242,12 @@ function normalizeStorageTabs(raw, storage) {
 function normalizeStorage(raw) {
   const slots = emptyStorage();
   if (!Array.isArray(raw)) return slots;
-  const positioned = LEGACY_STORAGE_LENGTHS.has(raw.length) || raw.length === STORAGE_SLOTS;
-  for (let i = 0; i < raw.length; i++) {
-    const entry = storageEntry(raw[i]);
+  // Saves from when a tab held 40 slots (400 in all) keep each item on its own tab, at the same place in it.
+  const forty = raw.length === FORTY_SLOT_TABS * 40;
+  const positioned = forty || LEGACY_STORAGE_LENGTHS.has(raw.length) || raw.length === STORAGE_SLOTS;
+  for (let j = 0; j < raw.length; j++) {
+    const i = forty ? Math.floor(j / 40) * STORAGE_PAGE_SLOTS + (j % 40) : j;
+    const entry = storageEntry(raw[j]);
     if (!entry) continue;
     if (entry.k === 'gear') {
       if (slots.some((s) => s && s.k === 'gear' && s.id === entry.id)) continue;

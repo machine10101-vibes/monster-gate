@@ -62,8 +62,8 @@ export const LEVEL_SKILLS = {
     id: 'stamina',
     name: 'Stamina',
     color: '#f2c542',
-    blurb: 'Trained by spending stamina in fights. Every level adds 1 maximum stamina.',
-    effect: (lvl) => `+${lvl - 1} max stamina`,
+    blurb: 'Trained by spending stamina in fights. Every level adds 10 maximum health.',
+    effect: (lvl) => `+${(lvl - 1) * 10} max health`,
     unlocks: [
       [1, 'Steady lungs'],
       [10, '+9 max stamina'],

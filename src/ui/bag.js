@@ -11,6 +11,12 @@ import { bindItemTip, gearTip, hideItemTip, plainTip, tipCard } from './itemTip.
 const tipOf = (it, game) => (it.gear ? gearTip(it.gear, game.progress) : plainTip(it));
 
 let askEl = null;
+/** Whether a pointer is held down right now (the press that may have opened a menu). */
+let pressDown = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', () => { pressDown = true; }, true);
+  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, () => { pressDown = false; }, true);
+}
 const pending = [];
 
 function clearPending() {
@@ -337,14 +343,18 @@ function openBagMenu(anchor, item, game, paint, immediate = false) {
   back.appendChild(card);
   document.body.appendChild(back);
   askEl = back;
-  card.style.pointerEvents = immediate ? '' : 'none';
+  // A press-and-hold opens the menu while the finger is still down; its buttons wait for that release so the same
+  // touch cannot pick one. A right-click (or a tap) opens it with no button held, so it is live at once: on Windows
+  // the context menu comes after the mouse is released, and a menu waiting for a release swallowed the first click.
+  const held = !immediate && pressDown;
+  card.style.pointerEvents = held ? 'none' : '';
   const arm = () => {
     if (askEl !== back) return;
     card.style.pointerEvents = '';
     window.removeEventListener('pointerup', arm, true);
     window.removeEventListener('pointercancel', arm, true);
   };
-  if (!immediate) {
+  if (held) {
     window.addEventListener('pointerup', arm, true);
     window.addEventListener('pointercancel', arm, true);
   }

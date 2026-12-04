@@ -340,6 +340,7 @@ class Game {
     this.items = this.baseItems.slice();
     this.progress = new Progress();
     // Mirror what this hunter uses, sells or drops onto World 1, so the Exchange never sells what is gone.
+    this.progress.onLevel = () => this.syncVitals();
     this.progress.onSpend = (kind, id, n) => {
       if (!this.marketApplying) this.mmo?.reportSpend?.(kind, id, n);
     };
