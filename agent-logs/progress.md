@@ -1160,3 +1160,15 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Follow-up:** three similar greedy meshers now exist (`leanKit.js`, `greedyMesh.js`, `beastKit.js` greedy option, plus the knights' AtlasBaker); worth consolidating.
 
 **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — Two-handed monster hammers resculpted; Holy Knight drops its hammer
+
+**Task:** replace every monster two-handed hammer design with one built from its own monster; Holy Knight drops its two-handed hammer at 0.5%.
+
+**Change:** the shared block-head template (`heavyMonsterHammer`) is removed. 16 bespoke models in `src/entities/twoHammersBoss.js` (Budge, Darksycle, Yeti, Volcanum, Grandiose, Varkarn), `twoHammersBeast.js` (Rex, Tiger, Raptor, Sandworm, Scorpion) and `twoHammersFoe.js` (Pirate, Cursed Pirate, Orc, Demon Knight, Keep Warden); `holyhammer_twohand` now uses the Holy Knight's own hammer model and is renamed "Dawnspire Judgment". `GEAR_DROPS.holyknight` gains `{ holyhammer_twohand, 0.005 }`. New migration file `20261204120000_world_reward_holy_twohand_hammer.sql` adds the id to the World 1 gear allowlist — NOT applied; needs user approval.
+
+**Verification:** `npx vite build` passed; `npm test` 959/959; `node server/scripts/smoke.mjs` "smoke ok". All 17 rendered on contact sheets; six (rex, tiger, scorpion, holy, budge, cursed) rendered held by the hunter in idle pose.
+
+**Not verified:** swing animations and back-sheath placement; the other eleven in hand; the drop rolled live; World 1 grant (migration unapplied). Boss and foe builders were cut off by a usage limit before reporting, so their triangle counts were not measured (beast set: 49k-76k each). Metal (smithed) two-handed hammers were left as they are.
+
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.

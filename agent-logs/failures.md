@@ -534,3 +534,11 @@
 - **Root cause:** budgets were guessed, not measured.
 - **Retry reason:** not retried; accepted partial doubling (1.35x-1.5x) on tiger, raptor, orc and pirates and reported it to the user.
 - **Outcome:** resolved by decision; measure before setting budgets next time.
+
+## 2026-12-04 — Two-handed hammer builders cut off, iteration 1
+- **Task:** bespoke two-handed hammers (boss and foe sets).
+- **Attempted approach:** three parallel builder agents.
+- **Exact error:** "Agent terminated early due to an API error: You've hit your 5-hour limit" (HTTP 429) on two of three.
+- **Root cause:** account usage limit reached mid-task.
+- **Retry reason:** not retried; both files were already complete (all builders exported), so they were wired in and checked directly.
+- **Outcome:** resolved; their final self-review and triangle measurements are missing.
