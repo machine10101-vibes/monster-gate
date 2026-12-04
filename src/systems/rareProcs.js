@@ -87,8 +87,9 @@ export function fireRareProc(game, monster, m, dmg) {
   const x = m.x, y = m.y + 1 + (m.hover || 0), z = m.z;
   game._rareProc = true;
   try {
-    FIRE[monster](game, m, dmg, x, y, z);
+    // The bonus hit lands first: its flinch would otherwise overwrite the proc's stun.
     bonusHit(game, m, dmg * def.bonus);
+    if (!m.dead) FIRE[monster](game, m, dmg, x, y, z);
   } finally { game._rareProc = false; }
   game.hud?.floatText?.(...game.screenOf(x, y + 0.9, z), def.name, 'crit');
   return true;

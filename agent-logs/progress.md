@@ -1185,3 +1185,15 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Re-verified after merging main: vite build ok, npm test 972/0, smoke ok.
 - Migration 20261204120000_world_reward_holy_twohand_hammer.sql is in the repo but NOT applied to Supabase (awaiting user approval); until then the Holy Knight hammer drop cannot be granted in World 1.
 - Migration world_reward_holy_twohand_hammer applied to Supabase project Monster Gate on user approval; apply_migration returned success. Not re-queried afterwards.
+
+## 2026-12-04 — Rare drops proc on hit, themed to their monster
+
+**Task:** rare drop items get a chance-on-hit proc with a visual tied to the monster that dropped them.
+
+**Change:** `src/data/rareProcs.js` (procs per monster, chances: 12% for the weapon in hand, 3% per worn piece, capped 30% per monster), `src/systems/rareProcs.js` (effects and visuals), one hook in `strikeMonster` in `src/main.js`, proc line appended to each rare drop's catalog description, `tests/rare-procs.test.js`. Procs: Demon Knight Hellfire, Holy Knight Judgment, Keep Warden Ashen Balance, Yeti King Avalanche, Volcanum Eruption, Grandiose Maelstrom. Client-side only; the bonus hit goes to World 1 as an ordinary spell hit inside the existing damage bounds. No server or DB change.
+
+**Verification:** `npx vite build` passed; `npm test` 975/975; smoke ok. Browser (solo): each of the six procs fired on a boar — bonus damage landed (48-67 on a 100 hit), burn/slow applied as designed, Avalanche/Eruption/Maelstrom damaged a second boar nearby, no page errors; with the Frostking's Greataxe equipped a forced roll fired Avalanche and a failed roll fired nothing. Found and fixed: the bonus hit's flinch overwrote Judgment's stun (order swapped; not re-run in the browser after the fix, tests and build re-run).
+
+**Not verified:** procs in a World 1 session, the look of each effect at normal camera framing (screenshots caught them at the screen edge), balance of the chances.
+
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
