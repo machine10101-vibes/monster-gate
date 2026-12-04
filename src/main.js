@@ -3176,6 +3176,16 @@ class Game {
         continue;
       }
       if (p.owner === 'remote' || p.cosmetic) {
+        // Another hunter's shot stops on the first monster it meets, as theirs did. Looks only.
+        if (!p.pierce) {
+          for (const mon of this.monsters) {
+            if (mon.dead) continue;
+            if (Math.hypot(mon.x - m.position.x, mon.z - m.position.z) < mon.radius + p.r && Math.abs(m.position.y - (mon.y + (mon.hover || 0) + 0.8)) < 1.6) {
+              this.killProjectile(p, true);
+              break;
+            }
+          }
+        }
         continue;
       } else if (p.owner === 'player') {
         for (const mon of this.monsters) {

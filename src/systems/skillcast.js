@@ -484,6 +484,25 @@ export function castSkill(game, id) {
   return true;
 }
 
+/**
+ * Play a skill's effects for another hunter. `game` is a looks-only stand-in (net/remoteFx.js): nothing it does
+ * can hurt, heal or cost, so no readiness, cost or cooldown applies here.
+ */
+export function castSkillVisual(game, id) {
+  const skill = SKILLS[id];
+  const p = game?.player;
+  if (!skill || skill.kind === 'passive' || !p) return false;
+  p.castSkillId = id;
+  let ok = false;
+  try {
+    ok = effect(game, skill);
+  } finally {
+    p.castSkillId = null;
+  }
+  if (ok) SKILLFX.castFlourish?.(game, p, id);
+  return !!ok;
+}
+
 /** Active skill damage grows with spent talent points. (Hunter rank is PvP standing only and adds nothing.) */
 export function abilityMul(game) {
   const spent = game.progress?.skillPoints?.().spent || 0;
@@ -1990,6 +2009,15 @@ export function skillOnHit(game, proj, mon) {
 }
 
 export function noteProjectileEnd(game, proj) {
+  if (proj.cosmetic || proj.owner === 'remote') {
+    // Another hunter's shot: show the blast, hurt nothing.
+    if (proj.splash && !proj.splashed) {
+      proj.splashed = true;
+      const m = proj.mesh.position;
+      fireExplosion(game, m.x, m.y, m.z, proj.radius || 2.2);
+    }
+    return;
+  }
   if (proj.splash && !proj.splashed) {
     proj.splashed = true;
     explode(game, proj);
