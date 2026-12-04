@@ -1221,3 +1221,21 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Not verified:** the storage box hover and right-click menu in the browser — the harness could not keep the storage window open away from a storage box (two attempts; cell not clickable, window closed). Inspect hover screenshot not reviewed, only the clicked state.
 
 **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — Published rare-drop procs and item hover cards
+- PR #430 merged to main (merge commit bdbee7b7). Render deploy dep-dc99le8jo6nc73buu980 triggered; status build_in_progress when logged, completion not checked.
+- Re-verified after merging main: vite build ok, npm test 975/0, smoke ok. No migration in this publish.
+
+## 2026-12-04 — Other players shown in stale gear, skill casts not shown
+
+**Task:** user does not see the other player's actual gear, attacks or skill animations in World 1.
+
+**Finding:** the World 1 server took every hunter's look (armor, held weapon, class) and their learned-skill list only from the saved account roster (`hunter_accounts.progress.roster`), re-read every 5 s. In the live database one account's roster was last saved at 05:50 UTC while its character row was being written at 11:02 UTC, so the server was showing gear and skills over five hours old. A held weapon that is stale also gives the wrong attack style on the remote body, and `relaySkillCast` dropped any skill missing from the stale list. Why that account's roster save stopped was not investigated (account-save code; persistence).
+
+**Change:** the hunter's live `gear_report` (already sent on every change and checked against the catalog) now dresses them for everyone at once: `visualOf` in `server/protocol.js` prefers `liveVisual` over the roster; `gearAppearance` in `server/content.js`; `gearReport` in `server/world.js` stores it and marks the hunter dirty. The report now carries the class id. The cosmetic skill relay shows any skill of the hunter's own class even when the roster's skill list is behind. New test in `server/tests/hunter-actions.test.js`.
+
+**Verification:** `npx vite build` passed; `npm test` 976/976; smoke ok. The new server test connects two clients: a gear report changes the held weapon, armor look and class in the other client's delta, and a class skill cast is relayed while another class's is not.
+
+**Not verified:** two real browsers side by side on World 1 (the user's actual symptom, including basic attack swings); the fix needs the Render server deploy to take effect. The stale account save itself is not fixed.
+
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.

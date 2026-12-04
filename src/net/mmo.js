@@ -1093,7 +1093,7 @@ export class MmoClient {
   /** What this hunter wears, so other hunters can inspect it. */
   sendGearReport(gear) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || !gear) return false;
-    this.ws.send(encode('gear_report', { weapon: gear.weapon, armor: gear.armor }));
+    this.ws.send(encode('gear_report', { weapon: gear.weapon, armor: gear.armor, cls: gear.cls || null }));
     return true;
   }
 

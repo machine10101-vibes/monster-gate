@@ -121,21 +121,27 @@ export function appearanceFromState(state = {}) {
 }
 
 // The account roster is the source of truth for the selected hunter's visuals.
-export function rosterAppearance(roster, name) {
-  const char = roster?.chars?.find(c => String(c.name).toLowerCase() === String(name).toLowerCase());
-  if (!char?.hunt) return null;
+/** How a set of worn gear ids ({ weapon, armor }) looks to other hunters: set looks per slot and the held model. */
+export function gearAppearance(gearIds) {
   const armor = {};
   for (const slot of ['helm','chest','arms','legs','boots','shield','book','neck']) {
-    const gear = gearById(char.hunt.armor?.[slot]);
+    const gear = gearById(gearIds?.armor?.[slot]);
     if (gear?.type !== 'armor' || gear.slot !== slot) continue;
     // A necklace shows as itself; other pieces show their set's look.
     if (slot === 'neck') armor[slot] = gear.id;
     else if (gear.set) armor[slot] = gear.set;
   }
-  const weapon = gearById(char.hunt.weapon);
+  const weapon = gearById(gearIds?.weapon);
+  return { armor, held: weapon?.type === 'weapon' ? weapon.held : 'blade' };
+}
+
+export function rosterAppearance(roster, name) {
+  const char = roster?.chars?.find(c => String(c.name).toLowerCase() === String(name).toLowerCase());
+  if (!char?.hunt) return null;
+  const { armor, held } = gearAppearance(char.hunt);
   // The class rides along with the look so other players draw the right class kit.
   const look = cleanLook({ ...(char.look || {}), cls: char.hunt.skills?.classId });
-  return { look, armor, held: weapon?.type === 'weapon' ? weapon.held : 'blade' };
+  return { look, armor, held };
 }
 
 export function spawnPoseFromRow(row, hello = {}) {

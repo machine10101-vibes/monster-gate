@@ -2,7 +2,7 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { identify, originAllowed, parseOrigins } from './auth.js';
-import { rosterAppearance, appearanceFromState, createMonsters, createNodes, createRiftMonster, gatherYield, persistStateFromSession, retuneMonster, spawnPoseFromRow, STATS, zoneAt } from './content.js';
+import { rosterAppearance, gearAppearance, appearanceFromState, createMonsters, createNodes, createRiftMonster, gatherYield, persistStateFromSession, retuneMonster, spawnPoseFromRow, STATS, zoneAt } from './content.js';
 import { applyMove, createBucket, createLimiter } from './limits.js';
 import {
   AOI_FAR_HZ, AOI_NEAR, AOI_RADIUS, CLOSE_POLICY, CLOSE_TOO_LARGE,
@@ -631,6 +631,14 @@ export class World {
     if (this.now() - (session.gearAt || 0) < 400) return;
     session.gearAt = this.now();
     session.gear = cleanGear(msg);
+    // The same report dresses the hunter on everyone else's screen at once. The saved roster the server
+    // otherwise reads can be far behind (the account save is slow, and stops entirely on a save conflict).
+    const cls = typeof msg.cls === 'string' && CLASSES[msg.cls] ? msg.cls : null;
+    const next = { ...gearAppearance(session.gear), cls };
+    if (JSON.stringify(next) !== JSON.stringify(session.liveVisual || null)) {
+      session.liveVisual = next;
+      this.dirty.add(session.id);
+    }
   }
 
   /** Another hunter's equipment (never their stats), for the inspect window. */
@@ -800,7 +808,11 @@ export class World {
   relaySkillCast(session, msg) {
     const id = typeof msg.skill === 'string' ? msg.skill : '';
     const skill = SKILLS[id];
-    if (!skill || skill.kind === 'passive' || !session.skillsLearned?.[id]) return;
+    // Looks only: the cast is shown to others, never applied. The saved roster's skill list can be stale, so a
+    // skill of the hunter's own class is shown even when the roster has not caught up with a trainer visit.
+    const cls = session.liveVisual?.cls || session.rosterVisual?.look?.cls || null;
+    const known = session.skillsLearned?.[id] || (cls && skill?.classId === cls);
+    if (!skill || skill.kind === 'passive' || !known) return;
     const now = this.now();
     if (!session.skillFxAt) session.skillFxAt = new Map();
     if (now - (session.skillFxAt.get(id) || 0) < Math.max(300, (Number(skill.cd) || 1) * 600)) return;
