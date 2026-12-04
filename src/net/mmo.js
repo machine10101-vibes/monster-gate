@@ -757,6 +757,7 @@ export class MmoClient {
       this.game?.syncPvpRank?.();
       this.features = Array.isArray(msg.features) ? msg.features.slice() : [];
       this.canSaveLogoutPosition = msg.logout_position === true;
+      this.canSplitMarket = msg.market_dual_prices === true;
       this.startPing();
       if (this.game?.riftRun?.serverOwned && msg.pose?.zone !== 'rift') this.game.leaveRiftFromServer?.();
       this.syncAuthoritativeMonsters();

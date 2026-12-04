@@ -539,6 +539,7 @@ export class World {
       pose: { x: session.x, y: session.y, z: session.z, yaw: session.yaw, zone: session.zone },
       features: ident.guest ? ['party'] : this.social.features,
       logout_position: true,
+      market_dual_prices: true,
     });
     this.sendSnapshot(session);
     if (row?.state) {

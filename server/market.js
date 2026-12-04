@@ -39,6 +39,8 @@ function publicListing(l, userId) {
     name: t?.name || l.itemId,
     qty: l.qty,
     price: l.price,
+    unitPrice: l.unitPrice,
+    pendingPayout: l.sellerId === userId ? l.pendingPayout : undefined,
     fee: l.fee,
     seller: l.sellerName,
     status: l.status,
@@ -143,11 +145,11 @@ export class WorldMarket {
   }
 
   async op_mine(session) {
-    const [rows, row] = await Promise.all([this.store.mine({ sellerId: session.charId || session.userId }), this.world.persist.loadCharacter(session.charId || session.userId)]);
-    const now = this.world.now();
-    const listings = rows.map((l) => publicListing(l, session.charId || session.userId));
-    const due = rows.reduce((a, l) => a + (l.status === 'sold' && !l.settled ? l.price - l.fee : 0), 0);
-    const expired = rows.filter((l) => l.status === 'active' && l.expiresAt <= now).length;
+    const sellerId = session.charId || session.userId;
+    const [rows, row, { due, expired }] = await Promise.all([
+      this.store.mine({ sellerId }), this.world.persist.loadCharacter(sellerId), this.store.summary({ sellerId }),
+    ]);
+    const listings = rows.map((l) => publicListing(l, sellerId));
     return { listings, due, expired, vault: vaultOf(row?.state), rules: { feeBp: MARKET.feeBp, maxActive: MARKET.maxActive, hours: MARKET.hours } };
   }
 
@@ -156,7 +158,8 @@ export class WorldMarket {
     const itemId = String(msg.itemId || '');
     const qty = Number(msg.qty);
     const price = Number(msg.price);
-    const problem = listingProblem({ kind, id: itemId, qty, price });
+    const unitPrice = msg.unitPrice == null ? null : Number(msg.unitPrice);
+    const problem = listingProblem({ kind, id: itemId, qty, price, unitPrice });
     if (problem) throw new MarketError(problem);
     const r = await this.serial(() => this.store.list({
       sellerId: session.charId || session.userId,
@@ -165,6 +168,7 @@ export class WorldMarket {
       itemId,
       qty,
       price,
+      unitPrice,
       hours: MARKET.hours,
       maxActive: MARKET.maxActive,
       feeBp: MARKET.feeBp,
@@ -176,9 +180,16 @@ export class WorldMarket {
   async op_buy(session, msg) {
     const id = String(msg.listingId || '');
     if (!UUID.test(id)) throw new MarketError('market_gone');
-    const r = await this.serial(() => this.store.buy({ listingId: id, buyerId: session.charId || session.userId, buyerName: String(session.name || 'Hunter').slice(0, 24) }));
+    const purchase = msg.purchase ?? null;
+    const expectedQty = Number(msg.expectedQty);
+    const expectedPrice = Number(msg.expectedPrice);
+    if (purchase != null && (!['one', 'lot'].includes(purchase)
+      || !Number.isInteger(expectedQty) || expectedQty < 1 || expectedQty > MARKET.maxQty
+      || !Number.isInteger(expectedPrice) || expectedPrice < 1 || expectedPrice > MARKET.maxPrice)) throw new MarketError('market_quote');
+    const r = await this.serial(() => this.store.buy({ listingId: id, buyerId: session.charId || session.userId,
+      buyerName: String(session.name || 'Hunter').slice(0, 24), purchase, expectedQty, expectedPrice }));
     this.notifySeller(id, r);
-    return { listingId: id, kind: r.kind, itemId: r.itemId, qty: r.qty, price: r.price };
+    return { listingId: id, kind: r.kind, itemId: r.itemId, qty: r.qty, price: r.price, remaining: r.remaining };
   }
 
   async op_cancel(session, msg) {
@@ -210,12 +221,12 @@ export class WorldMarket {
   /** Tells an online seller their listing sold. They collect the gold at the Exchange. */
   notifySeller(listingId, r) {
     const sellerId = this.sellers.get(listingId);
-    this.sellers.delete(listingId);
+    if (!r.remaining) this.sellers.delete(listingId);
     if (!sellerId) return;
     const s = [...(this.world.players?.values() || [])].find((p) => (p.charId || p.userId) === sellerId);
     if (!s) return;
     const t = tradeable(r.kind, r.itemId);
-    this.world.sendTo(s, 'market_notice', { kind: 'sold', listingId, itemId: r.itemId, name: t?.name || r.itemId, qty: r.qty, price: r.price, payout: r.price - Math.floor((r.price * MARKET.feeBp) / 10000) });
+    this.world.sendTo(s, 'market_notice', { kind: 'sold', listingId, itemId: r.itemId, name: t?.name || r.itemId, qty: r.qty, price: r.price, payout: r.payout ?? r.price - Math.floor((r.price * MARKET.feeBp) / 10000) });
   }
 }
 
