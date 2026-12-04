@@ -33,10 +33,23 @@ import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
 import { VARKARN_COOLDOWN, VARKARN_RAGE, VARKARN_REGROW, VARKARN_SKILLS, VARKARN_STATES, varkarnSkillHits, pickVarkarnSkill } from '../src/data/varkarn.js';
 import { VARKARN_DEN } from '../src/data/varkarnDen.js';
+import { VELTHRA_COOLDOWN, VELTHRA_LUNGE, VELTHRA_RAGE, VELTHRA_SKILLS, VELTHRA_STATES, velthraSkillHits, pickVelthraSkill } from '../src/data/velthra.js';
+import { VELTHRA_DEN } from '../src/data/velthraDen.js';
 
 /** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
 const GIANT_BUDGE_KIT = { skills: GIANT_BUDGE_SKILLS, cooldown: GIANT_BUDGE_COOLDOWN, rage: GIANT_BUDGE_RAGE, hits: giantSkillHits, pick: pickGiantSkill, ring: BUDGE_NEST.ring, speed: 2.8 };
 const VARKARN_KIT = { skills: VARKARN_SKILLS, cooldown: VARKARN_COOLDOWN, rage: VARKARN_RAGE, hits: varkarnSkillHits, pick: pickVarkarnSkill, ring: VARKARN_DEN.ring, speed: 2.6, lunge: { charge: 12, gore: 1.6 } };
+/** Velthra's leap is judged where she lands, inside her ring; `bloom` is hers only once she is enraged. */
+const VELTHRA_KIT = {
+  skills: VELTHRA_SKILLS,
+  cooldown: VELTHRA_COOLDOWN,
+  rage: VELTHRA_RAGE,
+  hits: (skill, x, z, yaw, px, pz) => velthraSkillHits(skill, x, z, yaw, px, pz, 0.4, VELTHRA_DEN.ring),
+  pick: pickVelthraSkill,
+  ring: VELTHRA_DEN.ring,
+  speed: 2.8,
+  lunge: VELTHRA_LUNGE,
+};
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
 
@@ -1361,7 +1374,7 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || VARKARN_STATES.has(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || VARKARN_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
         continue;
@@ -1374,6 +1387,11 @@ export class World {
       if (monster.type === 'varkarn') {
         this.tickVarkarn(monster, target, distance, dx, dz, dt, t);
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'velthra') {
+        this.tickVelthra(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       // Grandiose bites from the water: his jaws reach far past his body's centre, and he never leaves his pool.
@@ -1434,6 +1452,15 @@ export class World {
       }
     }
     this.tickAreaBoss(monster, VARKARN_KIT, target, distance, dx, dz, dt, t);
+  }
+
+  /**
+   * Velthra, the Briar Queen of the Briarheart Hollow: the shared brain with her own attacks (`flurry`, `impale`,
+   * `thorns`, `pollen`, `leap`, and `bloom` once she is enraged). The impale and the leap carry her forward.
+   */
+  tickVelthra(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    this.tickAreaBoss(monster, { ...VELTHRA_KIT, pick: (d, roll, last) => pickVelthraSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
   }
 
   /** The brain the area-attack bosses share: wind up, strike everyone in the area, rest, keep to the ring. */

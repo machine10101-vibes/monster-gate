@@ -61,6 +61,23 @@ const FIRE = {
     m.afflict('burn', 5, Math.max(1, dmg * 0.18));
     for (const o of near(game, m, 3.6)) { o.afflict('burn', 4, Math.max(1, dmg * 0.12)); bonusHit(game, o, dmg * 0.35); }
   },
+  velthra(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // A ring of blackthorns bursts up round the foe, as in the Briar Queen's bloom, and petals scatter.
+    for (let i = 0; i < v.n(8); i++) {
+      const a = (i / 8) * TAU + 0.2, r = 0.9 + (i % 2) * 0.5;
+      v.prism(x + Math.cos(a) * r, gy, z + Math.sin(a) * r, { w: 0.16, h: 1.6 + (i % 3) * 0.45, segs: 3, color: 0x3a1c14, core: 0xc81e3a, solid: true, rise: 0.06 + i * 0.012, hold: 0.16, fall: 0.35, taper: 0.3, tilt: 0.25 });
+    }
+    v.ring(x, gy + 0.12, z, { color: 0xc81e3a, r0: 0.3, r1: 3, life: 0.45, thick: 0.16, fill: 0.12 });
+    v.glow(x, y, z, 0xffc23a, 1.8, 0.3, { grow: 0.6 });
+    for (let i = 0; i < v.n(10); i++) {
+      const a = (i / 10) * TAU;
+      v.spark(x, y + 0.2, z, Math.cos(a) * 3, 3 + (i % 3), Math.sin(a) * 3, i % 3 ? 0xd8203a : 0xffd25a, 0.16, 0.9, 4, 0.9);
+    }
+    m.afflict('poison', 4, Math.max(1, dmg * 0.12));
+    m.afflict('slow', 2.5, 0.55);
+    for (const o of near(game, m, 3)) { o.afflict('poison', 3, Math.max(1, dmg * 0.08)); o.afflict('slow', 2, 0.6); bonusHit(game, o, dmg * 0.3); }
+  },
   grandiose(game, m, dmg, x, y, z) {
     const v = game.vfx, gy = game.world.heightAt(x, z);
     // A whirlpool closes on the foe, then the storm answers.

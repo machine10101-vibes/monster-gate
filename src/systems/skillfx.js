@@ -11,6 +11,7 @@ const WATER = [0xeafcff, 0x9fe8ff, 0x28c8ff, 0x1478b4];
 const ZAP = [0xffffff, 0xd9ffff, 0x4ad0ff];
 const VOID = [0xf0c8ff, 0xb25cff, 0x6a2cc8];
 const TOXIN = [0xd7ffb0, 0x8fe35a, 0x4aa83a];
+const SAP = [0xfff6c8, 0xffc23a, 0xe0782a, 0x8fe35a];
 const HOLY = [0xfffef6, 0xfff6c4, 0xffe08a, 0xfff2d0];
 
 /* ------------------------------------------------------------------ */
@@ -29,6 +30,8 @@ const STYLES = {
   icebreath: { core: 0xffffff, c1: 0xaee4ff, size: 2.6, trail: [0xcdeeff, 0.5, 0.26], sparks: ICE, rate: 60, coreSize: 0.34 },
   lavabolt: { core: 0xfff0c0, c1: 0xff5a12, size: 2.8, trail: [0xff6a1a, 0.7, 0.32], sparks: FIRE, rate: 70, smoke: true, smokeCol: 0x3a2418, light: 0xff6a12, coreSize: 0.42 },
   waterbolt: { core: 0xeafcff, c1: 0x18b4e8, size: 2.6, trail: [0x5fd8f0, 0.6, 0.34], sparks: WATER, rate: 70, light: 0x28c8ff, coreSize: 0.4 },
+  // Velthra's staff and wand: a lobbed bead of glowing amber sap trailing pollen.
+  sapbolt: { core: 0xfff6c8, c1: 0xffa21e, size: 2.5, trail: [0xffc23a, 0.6, 0.32], sparks: SAP, rate: 64, light: 0xffb02a, coreSize: 0.38 },
   orb: { core: 0xf3d6ff, c1: 0xb04dff, size: 2.1, trail: [0xb04dff, 0.36, 0.3], sparks: VOID, rate: 45, coreSize: 0.28 },
   gloom: { core: 0xf0c8ff, c1: 0x7a34e0, size: 2.7, trail: [0x6a2cc8, 0.5, 0.45], sparks: VOID, rate: 55, smoke: true, smokeCol: 0x2a1c44, coreSize: 0.32, homing: true },
   crescent: { core: 0xe9e4ff, c1: 0xb25cff, size: 2.2, trail: [0xb25cff, 0.6, 0.3], sparks: VOID, rate: 50, coreSize: 0 },
@@ -216,6 +219,12 @@ export function endProjectile(game, p, ground) {
       vfx.glow(x, y, z, 0x18b4e8, 2, 0.28, { grow: 0.45, gain: 0.6 });
       vfx.sparks(x, y, z, WATER, 12, 5, 0.08, 0.45, 9);
       vfx.ring(x, y, z, { axis: 'cam', color: 0x5fd8f0, r0: 0.1, r1: 1, life: 0.24, thick: 0.12 });
+      break;
+    case 'sapbolt':
+      vfx.glow(x, y, z, 0xfff6c8, 1.2, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, 0xffa21e, 2, 0.28, { grow: 0.45, gain: 0.6 });
+      vfx.sparks(x, y, z, SAP, 12, 5, 0.08, 0.45, 6);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0x8fe35a, r0: 0.1, r1: 0.9, life: 0.24, thick: 0.12 });
       break;
     case 'lavabolt':
       vfx.glow(x, y, z, 0xffe08a, 1.3, 0.14, { grow: 0.5 });

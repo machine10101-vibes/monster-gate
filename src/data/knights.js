@@ -93,6 +93,11 @@ export const GEAR_DROPS = {
     { id: 'grandiosestaff', chance: 0.01 },
     { id: 'grandiosering', chance: 0.01 },
   ],
+  // Velthra's two rare drops: her Scythe and the Bloom from her crown, one kill in a hundred each.
+  velthra: [
+    { id: 'velthrascythe', chance: 0.01 },
+    { id: 'velthrabloom', chance: 0.01 },
+  ],
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);

@@ -18,6 +18,7 @@ import { buildVolcanoDen } from './volcanoDen.js';
 import { buildIceDen } from './iceDen.js';
 import { buildBudgeNest } from './budgeNest.js';
 import { buildVarkarnDen } from './varkarnDen.js';
+import { buildVelthraDen } from './velthraDen.js';
 import { buildTideDen } from './tideDen.js';
 import { buildFishingVillage } from './fishingVillage.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
@@ -119,6 +120,7 @@ export class World {
     if (this.iceDen?.contains(x, z)) return this.iceDen.heightAt(x, z);
     if (this.budgeNest?.contains(x, z)) return this.budgeNest.heightAt(x, z);
     if (this.varkarnDen?.contains(x, z)) return this.varkarnDen.heightAt(x, z);
+    if (this.velthraDen?.contains(x, z)) return this.velthraDen.heightAt(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.heightAt(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.heightAt(x, z);
     if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.heightAt(x, z);
@@ -159,7 +161,7 @@ export class World {
     return this.heightAt(x, z) < WATER_Y;
   }
   zoneAt(x, z) {
-    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
+    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.velthraDen?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
     const land = this.landAt(x, z);
     if (!land) return ZONE.MOUNTAIN;
     const lx = Math.floor(x) - land.x0;
@@ -179,6 +181,7 @@ export class World {
     if (this.iceDen?.contains(x, z)) return this.iceDen.walkable(x, z);
     if (this.budgeNest?.contains(x, z)) return this.budgeNest.walkable(x, z);
     if (this.varkarnDen?.contains(x, z)) return this.varkarnDen.walkable(x, z);
+    if (this.velthraDen?.contains(x, z)) return this.velthraDen.walkable(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.walkable(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.walkable(x, z);
     if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.walkable(x, z);
@@ -531,12 +534,14 @@ export class World {
     this.iceDen = buildIceDen(this);
     this.budgeNest = buildBudgeNest(this);
     this.varkarnDen = buildVarkarnDen(this);
+    this.velthraDen = buildVelthraDen(this);
     this.tideDen = buildTideDen(this);
     this.fishingCharter = buildFishingCharterDen(this);
     registerCharterSpots(this);
     this.placeGrottoGate();
     this.placeIronhideGate();
     this.falenstine = dressFalenstine(this);
+    this.placeBriarheartGate();
     this.falenstineKeep = buildFalenstineKeep(this);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
     this.den = this.cave;
@@ -1486,7 +1491,7 @@ export class World {
     this.streamRadius = radius;
     const pull = (obj) => {
       if (!obj) return;
-      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.tideDen?.group || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
+      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.velthraDen?.group || obj === this.tideDen?.group || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
         for (const child of [...obj.children]) pull(child);
         return;
       }
@@ -1817,7 +1822,7 @@ export class World {
 
   /** The dens, each its own small map: the Darksycle cave, the Volcano Den, the Frozen Throne, the Budge Nest and the castle of Falenstine (the city itself is open world). */
   get dens() {
-    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen].filter(Boolean);
+    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen, this.velthraDen].filter(Boolean);
   }
 
   /** The den whose map holds this position, if any. */
@@ -1875,6 +1880,32 @@ export class World {
       this.circle(cx, cz, 0.45);
     }
     this.lightSpots.push({ x: g.x + Math.sin(g.yaw) * 2, y: this.heightAt(g.x, g.z) + 2.4, z: g.z + Math.cos(g.yaw) * 2, color: 0xffb040 });
+  }
+
+  /**
+   * The rune gate in a clearing of Elmstead Wood, the north tile of the Falenstine Marches: the way into the
+   * Briarheart Hollow, Velthra's lair under the ancient elm that stands behind it. Briars ring the clearing.
+   */
+  placeBriarheartGate() {
+    if (!this.velthraDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    const g = this.velthraDen.outerGate;
+    placeRuneGate(this, { name: 'briarheart-gate', x: g.x, z: g.z, yaw: g.yaw });
+    // The ancient elm the hollow lies under, just behind the gate.
+    const bx = g.x - Math.sin(g.yaw) * 9;
+    const bz = g.z - Math.cos(g.yaw) * 9;
+    this.putAt(this.models.oaks[2], bx, bz, 0.7, 2.6);
+    this.circle(bx, bz, 1.6);
+    // Thorny brambles and crimson flowers in an arc round the back of the clearing.
+    const m = this.models;
+    for (let i = 0; i < 9; i++) {
+      const a = g.yaw + Math.PI + (i - 4) * 0.36;
+      const reach = 5.6 + (i % 3) * 0.9;
+      const cx = g.x + Math.sin(a) * reach;
+      const cz = g.z + Math.cos(a) * reach;
+      const list = i % 3 === 1 ? m.flowers : m.ferns;
+      if (list?.length) this.putAt(list[i % list.length], cx, cz, a, 1.3 + (i % 2) * 0.3);
+    }
+    this.lightSpots.push({ x: g.x + Math.sin(g.yaw) * 2, y: this.heightAt(g.x, g.z) + 2.4, z: g.z + Math.cos(g.yaw) * 2, color: 0xff6a7a });
   }
 
   placeWaygate() {

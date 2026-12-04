@@ -685,6 +685,76 @@ export const QUESTS = [
     ],
   },
   {
+    id: 'briarheart',
+    name: 'The Briar Queen',
+    series: 'Noreldin',
+    kind: 'quest',
+    points: 6,
+    giver: 'Mira',
+    requires: ['ironhide'],
+    minLevel: 80,
+    reward: { gold: 1500 },
+    blurb: 'Woodcutters in Elmstead Wood have stopped coming home, and a black gate stands under the oldest elm in the Marches.',
+    opening:
+      'The charcoal burners of Elmstead Wood have abandoned their camps. The last of them came into Falenstine with thorns in his boots and pollen in his hair, saying the wood had started to hunt.',
+    steps: [
+      {
+        id: 'briarheart-ask',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Speak with Mira about the gate in Elmstead Wood',
+        lines: [
+          'A Monster Gate has opened in a clearing of Elmstead Wood, north of Falenstine, right under the great elm the foresters never dared to fell. Brambles have grown round it overnight, thick as a man\'s arm.',
+          'The foresters have a story about that elm. A queen of the mantis kind went to ground among its roots when the world was young, and the tree grew through her. Bark for armour, briars for sinew, flowers for a crown. Velthra, they call her. The Briar Queen.',
+          'She is quick for her size. She cuts with both scythes faster than you can count, drives one through you from a distance you will not believe, brings thorns up out of the ground and breathes pollen that leaves you choking and slow. When her wings open, she is about to leap.',
+          'Wound her and her flowers turn the colour of blood. Then she does not stop. Bring back her scythes and her blooms. The forge has never worked living wood like hers.',
+        ],
+        journal:
+          'Mira says a Monster Gate has opened under the ancient elm in Elmstead Wood, the north of the Falenstine Marches. Beneath it lies Velthra, the Briar Queen, a mantis queen grown through by the elm and its brambles.',
+      },
+      {
+        id: 'briarheart-descend',
+        kind: 'visit',
+        spot: 'briarhearthollow',
+        radius: 32,
+        objective: 'Walk through the gate in Elmstead Wood and reach the great hollow under the elm',
+        journal:
+          'The gate let me out in a tunnel of roots under briar arches, lit by pools of glowing sap and giant fungi, with fireflies everywhere. It opened into a hollow inside the elm\'s root bowl, tall as a cathedral, with a shaft of green-gold light falling through the trunk onto a throne of thorns.',
+      },
+      {
+        id: 'briarheart-thornlings',
+        kind: 'kill',
+        types: ['thornling'],
+        count: 5,
+        objective: 'Slay 5 Thornlings',
+        journal:
+          'The Thornlings nest in packs in the root chambers. Wake one and the whole pack comes, snapping close in and spitting thorns from further off.',
+      },
+      {
+        id: 'briarheart-velthra',
+        kind: 'kill',
+        types: ['velthra'],
+        count: 1,
+        objective: 'Defeat Velthra, the Briar Queen',
+        journal:
+          'She swayed in the light before her throne like a mantis watching a fly. When her flowers turned red she came faster than anything I have fought. I watched the ground and her wings, and in the end she folded up among her roots.',
+      },
+      {
+        id: 'briarheart-back',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Return to Mira',
+        lines: [
+          'The charcoal burners are going back into Elmstead Wood. They say the brambles round the gate have dropped their flowers.',
+          'The elm will grow her back. That is what it does. But the wood is quiet again, and now we know she can be cut down.',
+          'Take her scythes, bark and blooms to the forge. Briarqueen gear is living wood, and it will want to keep growing.',
+        ],
+        journal:
+          'Mira wrote my name on the board beside the Elmstead gate. Velthra will grow back under the elm. The forge can work her scythes, bark and blooms into Briarqueen weapons and armour.',
+      },
+    ],
+  },
+  {
     id: 'gilan-pick',
     name: 'The Missing Pick',
     series: 'Gilantre',

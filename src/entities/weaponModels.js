@@ -23,6 +23,7 @@ import { metalHandHammer, monsterHandHammers } from './handHammers.js';
 import { rexWeapons } from './weaponsRex.js';
 import { kingAxeVoxels } from './weaponsKing.js';
 import { volcanumWingVoxels, volcanumHeartVoxels } from './weaponsVolcanum.js';
+import { velthWeapons, velthraBloomVoxels, VELTH_THEME } from './weaponsVelthra.js';
 
 /** Weapons, shields and books are sculpted at half the character voxel size for finer detail. */
 export const WEAPON_SIZE = 0.015;
@@ -31,9 +32,9 @@ const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /** Held kinds that wield a matching blade in each hand. */
-export const DUAL_KINDS = new Set(['dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', ...JUNGLE_DUAL]);
+export const DUAL_KINDS = new Set(['dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', 'velthdual', ...JUNGLE_DUAL]);
 /** Held kinds whose model is taller than wide (bows). */
-export const TALL_KINDS = new Set(['rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', ...JUNGLE_TALL]);
+export const TALL_KINDS = new Set(['rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'velthbow', 'velthshortbow', ...JUNGLE_TALL]);
 
 /**
  * Swords are sculpted flat in the horizontal plane. Rolled a quarter turn,
@@ -46,6 +47,7 @@ const EDGE_HOLD = new Set([
   'volcsword', 'volcgreatsword', 'volcdual',
   'grandsword', 'grandgreatsword', 'granddual',
   'varksword', 'varkgreatsword', 'varkdual',
+  'velthsword', 'velthgreatsword', 'velthdual',
   'orcblade',
   'yetisword', 'yetigreatsword', 'yetidual', 'yetikingaxe', 'volcanumwing',
   'demonsword',
@@ -63,7 +65,7 @@ export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => g.wty
  * The same quarter roll that stands a sword on its edge stands that bar
  * up and down. The iron mallet's face is already taller than it is wide.
  */
-const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
+const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'velthhammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
 
 /**
  * Resting roll of a weapon in the hand, around the grip.
@@ -165,6 +167,8 @@ const THEMES = {
   tide: TIDE_THEME,
   // Varkarn: maroon chitin plate, old-gold banding, ivory tusk, tan fur and amber vein crystal.
   vark: VARK_THEME,
+  // Velthra: elm bark, polished blackthorn serrated in rose red, crimson petals and glowing amber sap.
+  velth: VELTH_THEME,
   frost: {
     wrap: 0x8fb0cf, wrapLo: 0x5d84ac, wrapHi: 0xcfe6f6, blade: 0xa9dcff, edge: 0xf2fbff, dark: 0x5d84ac,
     guard: YETI.skin, guardHi: YETI.claw, glow: YETI.glow, glow2: YETI.glowHi, wood: YETI.leather, string: 0xdfeaf4,
@@ -1272,6 +1276,8 @@ const BUILDERS = {
   ...volcWeapons(KIT),
   ...grandWeapons(KIT),
   ...varkWeapons(KIT),
+  // Velthra's set, her two-handed maul and her own scythe-limb (a rare drop).
+  ...velthWeapons(KIT),
   ...rexWeapons(KIT),
   // The Ravenous Snow Yeti King's greataxe: the same model he carries.
   // A hunter's arms are shorter than his: the same axe, drawn smaller in the hand.
@@ -1302,6 +1308,7 @@ const themeOf = (setId) => {
   if (setId.startsWith('volc')) return THEMES.volcanum;
   if (setId.startsWith('grand')) return THEMES.tide;
   if (setId.startsWith('vark')) return THEMES.vark;
+  if (setId.startsWith('velth')) return THEMES.velth;
   if (setId.startsWith('grand')) return THEMES.grandiose;
   if (setId.startsWith('yeti')) return THEMES.frost;
   return THEMES.budge;
@@ -1361,6 +1368,7 @@ export function buildShieldModel(setId) {
 /** The Heart of Volcanum necklace (src/entities/weaponsVolcanum.js): flat for the catalog, or worn round the neck. */
 export function buildNecklaceModel(id, worn = false) {
   if (id === 'volcanumheart') return volcanumHeartVoxels(KIT, { worn });
+  if (id === 'velthrabloom') return velthraBloomVoxels(KIT, { worn });
   return null;
 }
 

@@ -69,10 +69,18 @@ export const MATERIALS = {
   veincrystal: { name: 'Vein Crystal', desc: 'An amber shard of the living crystal vein Varkarn was born in. It glows from inside and hums against chitin.' },
   beetleshell: { name: 'Beetle Shell', desc: 'A curved wing case of maroon chitin with a thin gold rim. Light, stiff and hard to crack.' },
   beetletusk: { name: 'Beetle Tusk', desc: 'A short ivory tusk from a Tusk Beetle\'s jaw, hooked at the tip.' },
+  // Velthra, the Briar Queen (level 380) and the Thornlings that nest along her root tunnel (level 180).
+  briarbark: { name: 'Briarheart Bark', desc: 'A slab of Velthra\'s armoured bark, dark elm grown in lapped plates with a skin of moss in the seams. It bends like green wood and turns a blade like oak.' },
+  blackthorn: { name: 'Blackthorn Scythe', desc: 'A long hooked blade of black thorn from one of Velthra\'s forearms, red at the root and keen as glass along the inner curve.' },
+  queenwing: { name: 'Queenwing Leaf', desc: 'A wing-leaf from the Briar Queen\'s back, thin as paper and veined with gold sap. It hums when the wind takes it.' },
+  crimsonbloom: { name: 'Crimson Bloom', desc: 'A rose the size of a fist from Velthra\'s crown. Its petals are blood-red and never wilt; it smells of iron and honey.' },
+  heartsap: { name: 'Heartsap Amber', desc: 'A bead of the glowing amber sap that runs in Velthra\'s veins, warm in the hand and bright enough to read by.' },
+  thornlingcane: { name: 'Thornling Cane', desc: 'A twisted cane of living briar from a Thornling\'s body, studded with red thorns.' },
+  thornlingseed: { name: 'Thornling Seed', desc: 'The glowing seed at a Thornling\'s heart. It still pulses faintly, as if it would sprout given half a chance.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -167,6 +175,19 @@ export const DROPS = {
     { id: 'beetleshell', chance: 0.85, qty: [1, 3], rate: 'Common' },
     { id: 'beetletusk', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
     { id: 'ironhideplate', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
+  // The Briar Queen sheds bark, thorn, wing and bloom; her gear is grown and forged from them.
+  velthra: [
+    { id: 'briarbark', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'queenwing', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'blackthorn', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'crimsonbloom', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'heartsap', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  thornling: [
+    { id: 'thornlingcane', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'thornlingseed', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'briarbark', chance: 0.1, qty: [1, 1], rate: 'Rare' },
   ],
   holyknight: [
     { id: 'holydust', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
@@ -290,6 +311,14 @@ export const MONSTERS = [
   {
     id: 'varkarn', name: 'Varkarn the Unbreakable', level: 340, temper: 'Immovable', style: 'Juggernaut', habitat: 'The Ironhide Hollow, a fallen vault under the dunes south of the Oasis, reached through the monster gate on the sand there',
     desc: 'The Living Fortress, the Chitin Colossus: a Primordial, part mammoth and part beetle-lord, fused in a living crystal vein. Maroon chitin plates edged in old gold, a dome of horn spikes down its back, ivory tusks, ruby compound eyes and shaggy fur under the armour. It gores with its tusks, whips its armoured trunk all the way round, lowers its head and charges the length of the vault, and rears up to bring the whole hollow down in a quake. Leave it alone for a few breaths and its plates regrow. Below half health it is enraged and barely pauses between attacks. It drops no whole gear, only the parts its gear is forged from.',
+  },
+  {
+    id: 'thornling', name: 'Thornling', level: 180, temper: 'Swarming', style: 'Skirmisher', habitat: 'The root tunnel of the Briarheart Hollow, under Elmstead Wood in the Falenstine Marches: take the monster gate at the foot of the great elm there',
+    desc: 'A knee-high crawler of living bramble: a tangle of red-thorned briar canes on six twig legs round a glowing seed. They nest in packs along the root tunnel down to the Briar Queen, and when one sees a hunter the whole pack wakes. Up close they snap with their thorn mandibles; a few lengths off they rear and spit a fan of thorns. They do not leave the hollow.',
+  },
+  {
+    id: 'velthra', name: 'Velthra, the Briar Queen', level: 380, temper: 'Imperious', style: 'Duelist', habitat: 'The Briarheart Hollow, a vault of living roots under Elmstead Wood in the Falenstine Marches, reached through the monster gate at the foot of the great elm',
+    desc: 'The Queen of the Old Wood: a towering mantis grown from elm and bramble, her body lapped in dark bark and moss, her forearms two great scythes of blackthorn, her back hung with veined wing-leaves and her head crowned in blood-red roses. Amber sap glows in her joints. She slashes in a flurry, lunges to impale, drives a line of thorns up through the ground, breathes a cloud of choking pollen that slows you, and leaps across her throne room to crash down where you stand. Below half health she blooms in fury: her crown burns red, thorns burst from the ground all around her and she barely pauses between attacks. Very rarely she drops her scythe, or the bloom from her crown.',
   },
   {
     id: 'snowyeti', name: 'Ravenous Snow Yeti', level: 9, temper: 'Ravenous', style: 'Brawler', habitat: 'The flat-topped mountain of Rimecrown, high in the Arctic north',
@@ -548,6 +577,23 @@ GEAR.push(
   weapon('varkcrossbow', 'crossbow', 'Carapace Arbalest', VARK, 'A stock plated in gold-banded chitin, tusk prods, a fur cheek pad and a ruby eye over the trigger. It lands a bolt like a tusk.', { varkarntusk: 1, ironhideplate: 4, beetleshell: 2, colossusfur: 1 }, R('crossbow', 62, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 48 }),
 );
 
+// Velthra, the Briar Queen: dark elm bark lapped like plate, blackthorn scythe blades red at the root, blood-red
+// roses, wing-leaves veined in gold and glowing amber sap. Grown from her parts; none of it drops whole.
+const VELTH = 'velthra';
+GEAR.push(
+  weapon('velthsword', 'onesword', 'Briarfang Saber', VELTH, 'A single hooked blade of blackthorn, red at the root, set in a guard of curled briar with a crimson bloom at the cross and moss bound round the grip.', { blackthorn: 2, briarbark: 2, thornlingcane: 1 }, M('swordshield', 64, 2.6, 2.1, 0.36, 0.15, 9, 7, 'Sword and shield. A thorn with an edge.'), { reqLevel: 48 }),
+  weapon('velthgreatsword', 'twosword', 'Queen\'s Thornblade', VELTH, 'A long curved blade of blackthorn on a spine of lapped elm bark, thorns down its back, a vein of amber sap glowing in the fuller and a rose blooming at the guard.', { blackthorn: 4, briarbark: 4, queenwing: 1, heartsap: 1 }, M('twohand', 96, 3.0, 2.6, 0.6, 0.27, 14, 11, 'Two-handed. The Queen\'s own scythe, made straight.'), { reqLevel: 54 }),
+  weapon('velthdual', 'dual', 'Mantis Hooks', VELTH, 'A matched pair of hooked blackthorn blades in briar hilts. She cuts with two; so do you.', { blackthorn: 2, thornlingcane: 3, briarbark: 1 }, M('dual', 45, 2.3, 1.9, 0.27, 0.11, 6, 5, 'Dual swords. A mantis\'s pair of hooks.'), { reqLevel: 48 }),
+  weapon('velthhammer', 'hammer', 'Rootheart Maul', VELTH, 'A knot of elm root grown hard as iron round a bead of glowing sap, studded with thorns, with a crimson bloom at the socket.', { briarbark: 6, blackthorn: 1, heartsap: 1 }, M('swordshield', 86, 2.5, 2.0, 0.54, 0.24, 12, 10, 'One-handed. Lands like a falling elm.'), { reqLevel: 54 }),
+  weapon('velthspear', 'spear', 'Impaler\'s Thorn', VELTH, 'One long straight thorn for a point, two hooked ones curling back beside it, on a haft of twisted briar ringed in bark with a wing-leaf streaming below the head.', { blackthorn: 3, briarbark: 2, queenwing: 1, thornlingcane: 1 }, M('twohand', 72, 3.5, 1.0, 0.44, 0.19, 10, 6, 'Two-handed. The impaling lunge, on a pole.'), { reqLevel: 48 }),
+  weapon('velthscythe', 'scythe', 'Briarreaper Scythe', VELTH, 'A great hooked blade of blackthorn, red at the root, sweeping out from a bark socket wound in briar, with roses blooming along the haft.', { blackthorn: 3, briarbark: 2, queenwing: 1, crimsonbloom: 1 }, M('twohand', 70, 2.9, 2.7, 0.56, 0.24, 12, 9, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 50 }),
+  weapon('velthstaff', 'staff', 'Heartwood Staff', VELTH, 'A staff of living elm whose crown splits into four briar canes caging a bead of glowing amber sap, roses blooming between them. It lobs bolts of burning sap.', { heartsap: 1, briarbark: 2, blackthorn: 1, queenwing: 2 }, R('staff', 48, 0.62, 6, 'A war staff. Bolts of glowing sap.', { spell: true, proj: 'sapbolt', shotLabel: 'Sap' }), { reqLevel: 48 }),
+  weapon('velthwand', 'wand', 'Thornling Wand', VELTH, 'A twisted briar cane with a thornling seed glowing at the tip and a rosebud for a pommel.', { thornlingcane: 1, thornlingseed: 1, crimsonbloom: 1 }, R('wand', 33, 0.32, 4, 'A wand. Rapid sap bolts.', { spell: true, proj: 'sapbolt', shotLabel: 'Sap' }), { reqLevel: 46 }),
+  weapon('velthshortbow', 'shortbow', 'Bramble Shortbow', VELTH, 'Two curled briar canes bound to a bark grip, thorns along their backs and a wing-leaf at each nock.', { thornlingcane: 2, queenwing: 1, briarbark: 1 }, R('shortbow', 43, 0.36, 5, 'A short bow. Quick, thorny shafts.'), { reqLevel: 46 }),
+  weapon('velthbow', 'longbow', 'Queenwing Longbow', VELTH, 'A longbow whose limbs are two of Velthra\'s wing-leaves over spines of blackthorn, sprung from an elm-bark riser with a rose at the grip.', { blackthorn: 2, queenwing: 2, briarbark: 1, crimsonbloom: 1 }, R('longbow', 58, 0.5, 8, 'A longbow. Shafts that strike like a lunge.'), { reqLevel: 50 }),
+  weapon('velthcrossbow', 'crossbow', 'Briarlock Arbalest', VELTH, 'A stock of lapped elm bark wound in briar, blackthorn prods and a crimson bloom over the trigger. Each bolt lands like a thorn through the ground.', { blackthorn: 1, briarbark: 4, thornlingcane: 2, queenwing: 1 }, R('crossbow', 66, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 50 }),
+);
+
 const GRAND = 'grandiose';
 GEAR.push(
   weapon('grandsword', 'onesword', 'Tidecutter', GRAND, 'A curved nacre saber with a tide-scale grip and a fuller that ripples like running water.', { crownspike: 2, tidescale: 2, coralclaw: 1 }, M('swordshield', 56, 2.6, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A blade that runs like water.'), { reqLevel: 44 }),
@@ -578,6 +624,7 @@ GEAR.push(
   { id: 'volcshield', type: 'armor', slot: 'shield', name: 'Cinderscale Shield', monster: VOLC, set: 'volcanumset', def: 6, reqLevel: 40, desc: 'An obsidian kite shield with a hearth-core boss and a lava rim.', recipe: { cinderscale: 6, spirehorn: 1, lavavein: 1 } },
   { id: 'grandshield', type: 'armor', slot: 'shield', name: 'Tidescale Shield', monster: 'grandiose', set: 'grandioseset', def: 7, reqLevel: 42, desc: 'A round shield of overlapping tide scale with a crown-spike rim and an abyssal pearl boss that holds a turning tide.', recipe: { tidescale: 6, crownspike: 1, abyssalpearl: 1 } },
   { id: 'varkshield', type: 'armor', slot: 'shield', name: 'Ironhide Bulwark', monster: 'varkarn', set: 'varkarnset', def: 8, reqLevel: 44, desc: 'A wing case of maroon chitin plates, each edged in gold, with a ruby compound eye for a boss and a pair of tusks curving across the foot.', recipe: { ironhideplate: 6, varkarntusk: 1, rubyfacet: 1 } },
+  { id: 'velthshield', type: 'armor', slot: 'shield', name: 'Briarheart Aegis', monster: 'velthra', set: 'velthraset', def: 9, reqLevel: 46, desc: 'A kite of lapped elm-bark plates bound in briar and edged with thorns, with a crimson bloom over a bead of glowing sap for a boss.', recipe: { briarbark: 6, blackthorn: 1, crimsonbloom: 1 } },
   { id: 'yetishield', type: 'armor', slot: 'shield', name: 'Glacierplate Shield', monster: YETI_ARMOR, set: 'yetiset', def: 3, desc: 'A slab of frost-shard plate in a rime-fur rim, with a frostheart blue boss and a claw fin on each side.', recipe: { frostshard: 4, rimefur: 3, frostheart: 1 } },
 );
 
@@ -660,6 +707,28 @@ armorSetReq('varkarn', 'varkarncloth', 40, [
   ['legs', 'varkclothlegs', 'Veinweave Trousers', 4, 'Soft maroon trousers bound at the knee with gold cord.', { colossusfur: 4, beetleshell: 1 }],
   ['boots', 'varkclothboots', 'Veinweave Slippers', 2, 'Fur slippers with a gold band and an amber glint at the heel.', { colossusfur: 2, beetleshell: 1 }],
   ['book', 'varkbook', 'Primordial Grimoire', 0, 'A tome bound in chitin plate with gold corners, clasped by two small tusks. A ruby compound eye stares from the cover, ringed in vein crystal.', { veincrystal: 1, rubyfacet: 1, ironhideplate: 2, colossusfur: 1 }, { mana: 84, spell: 0.22 }],
+]);
+armorSetReq('velthra', 'velthraset', 46, [
+  ['helm', 'velthhelm', 'Briarheart Crown', 7, 'A mantis-headed helm of lapped elm bark, with two great amber eyes, moss in the seams and a crown of blood-red roses and thorns.', { briarbark: 4, crimsonbloom: 1, blackthorn: 1 }],
+  ['chest', 'velthchest', 'Briarheart Cuirass', 13, 'Plates of dark elm bark lapped like a mantis\'s thorax and edged in thorn, with a bead of heartsap glowing at the sternum, a collar of wing-leaves and a ridge of thorns down the back.', { briarbark: 8, queenwing: 2, heartsap: 1, blackthorn: 1 }],
+  ['arms', 'veltharms', 'Briarheart Gauntlets', 7, 'Bark vambraces wound in briar under thorned pauldrons, each with a blackthorn scythe-spur folded along the forearm.', { briarbark: 4, blackthorn: 1, thornlingcane: 1 }],
+  ['legs', 'velthlegs', 'Briarheart Greaves', 10, 'Lapped bark thigh plates with a rose at each knee and briar binding behind.', { briarbark: 6, queenwing: 1, thornlingcane: 2 }],
+  ['boots', 'velthboots', 'Briarheart Sabatons', 7, 'Root-gripped sabatons of ringed bark with three hooked thorns at the toe.', { briarbark: 3, thornlingcane: 2, blackthorn: 1 }],
+]);
+armorSetReq('velthra', 'velthraleather', 42, [
+  ['helm', 'velthleatherhelm', 'Thornling Hood', 5, 'A moss-green leather hood with a briar band round the brow, a thornling seed glowing at its centre and two leaf antennae.', { queenwing: 2, thornlingcane: 2, thornlingseed: 1 }],
+  ['chest', 'velthleatherchest', 'Thornling Jerkin', 9, 'Moss-dyed leather under a pair of folded wing-leaves veined in gold, strapped with briar and set with a rose at the throat.', { queenwing: 4, thornlingcane: 4, briarbark: 2, crimsonbloom: 1 }],
+  ['arms', 'velthleathergloves', 'Thornling Gloves', 5, 'Leather gloves with a bark bracer and a thorn spur at the elbow.', { thornlingcane: 2, queenwing: 1, blackthorn: 1 }],
+  ['legs', 'velthleatherlegs', 'Thornling Leggings', 7, 'Moss-green leggings with bark knee plates and briar wound round the calves.', { queenwing: 3, thornlingcane: 3 }],
+  ['boots', 'velthleatherboots', 'Thornling Boots', 5, 'Soft leather boots capped in bark, with a leaf at each heel.', { queenwing: 2, thornlingcane: 2 }],
+]);
+armorSetReq('velthra', 'velthracloth', 42, [
+  ['helm', 'velthclothhood', 'Bloomweave Hood', 4, 'A deep green hood edged with petals, a wreath of small roses round the brow and a bead of sap at its point.', { queenwing: 3, crimsonbloom: 1 }],
+  ['chest', 'velthclothrobe', 'Bloomweave Robe', 8, 'Robes of woven wing-leaf in moss and rose, veined in gold sap that glows down to a hem of petals, with a mantle of leaves and a bloom at the clasp.', { queenwing: 6, thornlingseed: 2, heartsap: 1 }],
+  ['arms', 'velthclothgloves', 'Bloomweave Gloves', 3, 'Leaf-cuffed gloves under wide petal sleeves, with a rosebud floating over each shoulder.', { queenwing: 2, crimsonbloom: 1 }],
+  ['legs', 'velthclothlegs', 'Bloomweave Trousers', 5, 'Soft moss-green trousers tied at the knee with briar cord.', { queenwing: 4, thornlingcane: 1 }],
+  ['boots', 'velthclothboots', 'Bloomweave Slippers', 3, 'Leaf slippers with a petal at the toe and a glint of sap at the heel.', { queenwing: 2, thornlingseed: 1 }],
+  ['book', 'velthbook', 'Grimoire of the Old Wood', 0, 'A tome bound in lapped elm bark, wound shut with a briar clasp. A crimson bloom grows from its cover around an amber eye of sap.', { heartsap: 1, crimsonbloom: 1, briarbark: 2, queenwing: 1 }, { mana: 92, spell: 0.24 }],
 ]);
 armorSetReq(VOLC, 'volcanumset', 40, [
   ['helm', 'volchelm', 'Cinderscale Helm', 4, 'An obsidian helm with purple spines and eyes that glow like vents.', { cinderscale: 4, spirehorn: 1, lavavein: 1 }],
@@ -891,6 +960,23 @@ GEAR.push(
     desc: 'A band of silver scale worked like waves, gripped by the claws of a tiny water dragon whose fins wrap the finger. Set in its jaws is an abyssal pearl with a storm turning inside it.',
   },
 );
+GEAR.push(
+  {
+    // Velthra's rare drop, one of her own forearm scythes. It cannot be forged; only she drops it.
+    id: 'velthrascythe', type: 'weapon', wtype: 'scythe', name: 'Scythe of the Briar Queen', monster: 'velthra', held: 'velthrascythe', found: true, reqLevel: 56, reqAttack: 52,
+    desc: 'One of Velthra\'s own forearms: a great hooked blade of blackthorn, red at the root and glass-keen along the inner curve, still jointed to a bark haft wound in living briar. Roses bloom along it and amber sap glows in the joint.',
+    recipe: {},
+    item: { id: 'velthrascythe', icon: 'velthrascythe', name: 'Scythe of the Briar Queen', kind: 'melee', style: 'twohand', dmg: 100, reach: 3.3, arc: 2.8, dur: 0.6, hit: 0.26, stam: 14, knock: 11, held: 'velthrascythe', desc: 'Two-handed. Her own scythe; thorns follow the cut.' },
+    stats: [['Damage', 100], ['Reach', '3.3'], ['Style', 'Two-Handed'], ['Requires', 'Attack 52, Strength 56']],
+  },
+  {
+    // Velthra's other rare drop, the bloom from her crown on a briar chain. Only she drops it.
+    id: 'velthrabloom', type: 'armor', slot: 'neck', name: 'Bloom of the Briar Queen', monster: 'velthra', found: true, recipe: {},
+    def: 3, reqDefense: 46, reqSpirit: 34,
+    bonus: { hp: 7, mana: 44, spell: 0.1, crit: 0.06 },
+    desc: 'A blood-red rose from Velthra\'s crown that will not wilt, its heart a bead of glowing amber sap, cupped in hooked blackthorns on a chain of twisted briar. It smells of iron and honey.',
+  },
+);
 GEAR.push({
   // Volcanum's other rare drop, a necklace. It cannot be forged; only he drops it.
   id: 'volcanumheart', type: 'armor', slot: 'neck', name: 'Heart of Volcanum', monster: 'volcanum', found: true, recipe: {},
@@ -1039,6 +1125,9 @@ export const SETS = [
   set('varkarnset', 'Ironhide Plate', 'varkarn', 'metal', 'Warrior', { hp: 12, stamina: 20 }, 'Full set: +12 max health (6 hearts) and +20 max stamina.'),
   set('varkarnleather', 'Tuskhide Leathers', 'varkarn', 'leather', 'Ranger', { stamina: 70, crit: 0.14 }, 'Full set: +70 max stamina and +14% critical chance.'),
   set('varkarncloth', 'Veinweave Robes', 'varkarn', 'cloth', 'Mage', { mana: 104, spell: 0.26 }, 'Full set: +104 max mana and +26% spell damage.'),
+  set('velthraset', 'Briarheart Plate', 'velthra', 'metal', 'Warrior', { hp: 14, stamina: 24 }, 'Full set: +14 max health (7 hearts) and +24 max stamina.'),
+  set('velthraleather', 'Thornling Leathers', 'velthra', 'leather', 'Ranger', { stamina: 80, crit: 0.15 }, 'Full set: +80 max stamina and +15% critical chance.'),
+  set('velthracloth', 'Bloomweave Robes', 'velthra', 'cloth', 'Mage', { mana: 116, spell: 0.28 }, 'Full set: +116 max mana and +28% spell damage.'),
   set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 8, stamina: 16 }, 'Full set: +8 max health (4 hearts) and +16 max stamina.'),
   set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),

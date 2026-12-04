@@ -811,6 +811,57 @@ ART.varkwand = recolor(ART.darkwand, VARK_ICON);
 ART.varkshortbow = recolor(ART.darkshortbow, VARK_ICON);
 ART.varkbow = recolor(ART.darkbow, VARK_ICON);
 ART.varkcrossbow = recolor(ART.darkcrossbow, VARK_ICON);
+// Velthra: blackthorn edged in rose red, elm bark, moss and glowing amber sap.
+const VELTH_ICON = { q: 'h', l: 'r', g: 'd', G: 'k', v: 'Q', V: 'W', m: 'U', n: 'W', y: 'R', b: 'Q', e: 'e', E: 'E', t: 'e', h: 'h', o: 'r', O: 'R' };
+ART.velthsword = recolor(ART.darksword, VELTH_ICON);
+ART.velthgreatsword = recolor(ART.darkgreatsword, VELTH_ICON);
+ART.velthdual = recolor(ART.darkdual, VELTH_ICON);
+ART.velthhammer = recolor(ART.darkhammer, VELTH_ICON);
+ART.velthspear = recolor(ART.darkspear, VELTH_ICON);
+ART.velthscythe = recolor(ART.darkscythe, VELTH_ICON);
+ART.velthstaff = recolor(ART.darkstaff, VELTH_ICON);
+ART.velthwand = recolor(ART.darkwand, VELTH_ICON);
+ART.velthshortbow = recolor(ART.darkshortbow, VELTH_ICON);
+ART.velthbow = recolor(ART.darkbow, VELTH_ICON);
+ART.velthcrossbow = recolor(ART.darkcrossbow, VELTH_ICON);
+// The Briar Queen's own scythe: a great hooked blackthorn blade, red along the edge, on a briar haft with a rose.
+ART.velthrascythe = [
+  '................',
+  '...rrrrr........',
+  '.rRkkkkkRr......',
+  'rRkd....kkRr....',
+  'rk.......dkr....',
+  'r.........Qrr...',
+  '.........RQW....',
+  '........QW......',
+  '.......QW.......',
+  '......QWe.......',
+  '.....QW.........',
+  '....QWE.........',
+  '...QW...........',
+  '..QW............',
+  '.WW.............',
+  '................',
+];
+// Bloom of the Briar Queen: a crimson rose round a bead of sap, cupped in thorns on a briar chain.
+ART.velthrabloom = [
+  '...W.d..d.W.....',
+  '..W..........W..',
+  '.W............W.',
+  '.d............d.',
+  '..W..........W..',
+  '...W..eEEe..W...',
+  '....WkeEEekW....',
+  '....kRrrrrRk....',
+  '...RrRUhhURrR...',
+  '..rRrUhwwhUrRr..',
+  '..rRrUhwwhUrRr..',
+  '...RrRUhhURrR...',
+  '....kRrrrrRk....',
+  '.....kdRRdk.....',
+  '.......kk.......',
+  '................',
+];
 ART.yetisword = recolor(ART.blade, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });
 ART.yetigreatsword = greatsword('i', 'u', 'j', 'F');
 ART.yetidual = recolor(ART.dual, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });

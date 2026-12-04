@@ -164,6 +164,12 @@ function caveMapLabels(cave) {
       { name: 'The Ironhide Hollow', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
     ];
   }
+  if (cave.kind === 'velthra') {
+    return [
+      { name: 'Velthra, the Briar Queen', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Briarheart Hollow', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
   if (cave.kind === 'budge') {
     return [
       { name: 'Giant Budge Dragon', x: cave.nest.x, z: cave.nest.z - 3 },
