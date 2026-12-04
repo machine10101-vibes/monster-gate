@@ -102,7 +102,8 @@ export class NPC {
     this.x = spot.x;
     this.z = spot.z;
     this.y = game.world.heightAt(this.x, this.z);
-    this.model = buildHumanoid({ ...def.look, hero: false });
+    // Everyone wears the realistic body. Class trainers dress as their class; the rest in plain clothes.
+    this.model = buildHumanoid({ ...def.look, hero: false, style: 'real', kit: def.trainerClass || 'folk' });
     this.obj = new THREE.Group();
     this.obj.add(this.model.root);
     if (def.scale) this.obj.scale.setScalar(def.scale);

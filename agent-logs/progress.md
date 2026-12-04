@@ -1078,3 +1078,10 @@
 ## 2026-12-04 — Published save session expiry, Oakhollow trainers, login logo
 - PR #423 merged to main (merge commit 41e4c40a). Render deploy dep-dc915km7bikc73a43ltg triggered (build in progress when logged; completion not checked).
 - Re-verified after merging main: vite build ok, npm test 943/0, test:persistence 41/41, smoke ok.
+
+## 2026-12-04 — All NPCs on the realistic body
+- Finding: only hunters (player, camp lineup) used the realistic body (`style: 'real'`); every NPC still built the old block figure. All NPCs are built in one place (`NPC` in `ambient.js`: Oakhollow, Gilantre, Falenstine, Exchange, elves, tribes, farms, captains; 135 in the overworld).
+- Change: `NPC` now builds with `style: 'real'`; class trainers wear their class kit (`kit: def.trainerClass`), everyone else a new plain-clothes `folk` kit in `hunterReal.js` (plain tunic, cloth cord or belt per look, optional vest and apron, full sleeve with cuff or leather bracer, plain boots, low collar, no pauldrons or straps). Hats, hoods, hair and faces are unchanged (shared head).
+- Verification: `npx vite build` ok; `npm test` 943/0; `node server/scripts/smoke.mjs` ok. Browser: 12 NPCs rendered close up (Mira, Bram, Lira, Old Tobin, the child, Dalla, the four Oakhollow trainers, a Gilantre guard, Sela), no page errors.
+- Not checked: every one of the 135 NPCs individually; Falenstine, Exchange, elf and tribe folk viewed (same builder); NPC walk animation in motion; frame rate in crowded Falenstine. Other players in World 1 (`remote.js`) still use the old body: not an NPC, left for a separate change.
+- Deployment: not published.

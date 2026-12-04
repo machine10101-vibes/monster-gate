@@ -70,6 +70,8 @@ export function carryChest(old, before, next) {
 export function realTorso(T, ty, c, seed, armored) {
   const kit = c.kit || 'warrior';
   const mage = kit === 'mage';
+  // Townsfolk: the same body in plain clothes, with whatever their look names (apron, vest, belt).
+  const folk = kit === 'folk';
   const hem = mage ? -8 : -3;
   const cloth = (x, y, z) => shade(J(c.tunic, x, y, z, seed, 0.07), (y + (x >> 1)) % 3 === 0 ? 0.91 : 1);
   const prof = (y) => {
@@ -101,13 +103,17 @@ export function realTorso(T, ty, c, seed, armored) {
         } else T.set(x, ty(y), z, cloth(x, y, z));
       }
   }
-  // Belt with a square buckle.
-  for (let y = 1; y < 4; y++) {
+  // Belt with a square buckle. Folk without a belt tie a cloth cord instead.
+  const cord = folk && !c.belt;
+  for (let y = cord ? 2 : 1; y < (cord ? 3 : 4); y++) {
     const p = prof(y);
+    const band = cord ? shade(c.tunic, 0.62) : mage ? KIT.mage.sash : 0x241a14;
     for (let z = 2; z < 16; z++)
-      for (let x = 3; x < 23; x++) if (inside(x, z, p[0] + 0.8, p[1] + 1)) T.set(x, ty(y), z, shade(J(mage ? KIT.mage.sash : 0x241a14, x, y, z, seed, 0.08), y === 3 ? 1.25 : (x + z) % 4 === 0 ? 1.15 : 1));
+      for (let x = 3; x < 23; x++) if (inside(x, z, p[0] + (cord ? 0.3 : 0.8), p[1] + (cord ? 0.4 : 1))) T.set(x, ty(y), z, shade(J(band, x, y, z, seed, 0.08), y === 3 ? 1.25 : (x + z) % 4 === 0 ? 1.15 : 1));
   }
-  if (mage) {
+  if (cord) {
+    // nothing hangs from a cord
+  } else if (mage) {
     // A sash knotted at the hip, its ends hanging, and a gold clasp.
     for (let y = -4; y < 1; y++) for (let x = 15; x < 17; x++) T.set(x, ty(y), 14, J(shade(KIT.mage.sash, y < -2 ? 0.85 : 1.1), x, y, 3, seed, 0.06));
     for (let y = 1; y < 4; y++) for (let x = 12; x < 14; x++) T.set(x, ty(y), 14, J(KIT.gold, x, y, 3, seed, 0.05));
@@ -121,6 +127,30 @@ export function realTorso(T, ty, c, seed, armored) {
     for (const x of [8, 17]) T.set(x, ty(2), 13, J(c.metalDark, x, 2, 1, seed, 0.05));
   }
 
+  if (!armored && folk) {
+    if (c.vest) {
+      // An open vest: darker cloth over the shoulders and sides, the shirt showing down the middle.
+      const vest = c.strap ?? shade(c.tunic, 0.6);
+      for (let y = 4; y < 17; y++) {
+        const p = prof(y);
+        for (let z = 2; z < 16; z++)
+          for (let x = 3; x < 23; x++) {
+            if (!inside(x, z, p[0] + 0.6, p[1] + 0.6) || T.has(x, ty(y), z)) continue;
+            if (z > 9 && Math.abs(x + 0.5 - 13) < 2 + (y - 4) * 0.12) continue;
+            T.set(x, ty(y), z, shade(J(vest, x, y, z, seed, 0.08), (y + x) % 4 === 0 ? 0.9 : 1));
+          }
+      }
+    }
+    if (c.apron) {
+      // A bibbed apron tied at the waist, hanging past the hem.
+      for (let y = -6; y <= 14; y++) {
+        const half = y > 9 ? 3 : 5;
+        for (let x = 13 - half; x < 13 + half; x++) T.set(x, ty(y), y < 0 ? 13 : 14, shade(J(c.apron, x, y, 3, seed, 0.06), (x + y) % 5 === 0 ? 0.93 : 1));
+      }
+      for (let y = 15; y <= 17; y++) for (const x of [10, 15]) T.set(x, ty(y), 13, J(shade(c.apron, 0.85), x, y, 3, seed, 0.05));
+      for (let x = 7; x < 19; x++) T.set(x, ty(2), 14, J(shade(c.apron, 0.8), x, 2, 3, seed, 0.05));
+    }
+  }
   if (!armored && kit === 'paladin') {
     // A pale tabard front and back, a gold cross on the chest, over a mail collar.
     for (const z of [13, 4])
@@ -179,9 +209,9 @@ export function realTorso(T, ty, c, seed, armored) {
   }
 
   // Cowl round the neck, and the neck itself.
-  const cowl = kit === 'ranger' ? KIT.ranger.cowl : kit === 'paladin' ? KIT.paladin.mail : mage ? shade(c.tunic, 0.62) : 0x2a211b;
-  const wide = kit === 'ranger' || mage ? 0.8 : 0;
-  for (let y = 15; y < 21; y++) {
+  const cowl = folk ? shade(c.tunic, 0.78) : kit === 'ranger' ? KIT.ranger.cowl : kit === 'paladin' ? KIT.paladin.mail : mage ? shade(c.tunic, 0.62) : 0x2a211b;
+  const wide = folk ? -0.9 : kit === 'ranger' || mage ? 0.8 : 0;
+  for (let y = folk ? 16 : 15; y < (folk ? 19 : 21); y++) {
     const k = (y - 15) / 5;
     const hw = 5.6 + wide - k * 1.4;
     const hd = 4.8 + wide * 0.4 - k * 1.2;
@@ -193,7 +223,7 @@ export function realTorso(T, ty, c, seed, armored) {
       }
   }
   // The cowl's front drape.
-  for (let y = 13; y < 16; y++) for (let x = 13 - (y - 12); x < 13 + (y - 12); x++) T.set(x, ty(y), 13, shade(J(cowl, x, y, 13, seed, 0.08), y === 13 ? 0.85 : 1));
+  if (!folk) for (let y = 13; y < 16; y++) for (let x = 13 - (y - 12); x < 13 + (y - 12); x++) T.set(x, ty(y), 13, shade(J(cowl, x, y, 13, seed, 0.08), y === 13 ? 0.85 : 1));
   for (let y = 19; y < 23; y++)
     for (let z = 6; z < 12; z++) for (let x = 10; x < 16; x++) if (inside(x, z, 2.6, 2.6)) T.set(x, ty(y), z, shade(J(c.skin, x, y, z, seed + 1, 0.05), 0.88));
 }
@@ -214,7 +244,20 @@ export function realArm(side, c, seed, armored) {
   box(4, 17, 4, 10, 26, 10, cloth);
   box(4, 16, 4, 10, 17, 10, (x, y, z) => J(shade(sleeve, 0.72), x, y, z, seed, 0.06));
   const kit = c.kit || 'warrior';
-  if (!armored && kit === 'mage') {
+  if (!armored && kit === 'folk') {
+    // A plain sleeve to the wrist with a turned cuff, or rolled above a leather bracer.
+    if (c.bracer) {
+      box(4, 13, 4, 10, 17, 10, cloth);
+      box(3, 7, 4, 10, 13, 10, (x, y, z) => J(LEATHER, x, y, z, seed, 0.09));
+      box(3, 12, 4, 10, 13, 10, (x, y, z) => J(LEATHER_DK, x, y, z, seed, 0.07));
+      for (let z = 4; z < 10; z += 2) set(3, 9, z, J(c.metal, z, 9, 1, seed, 0.05));
+    } else {
+      box(4, 8, 4, 10, 17, 10, cloth);
+      box(3, 8, 3, 10, 10, 11, (x, y, z) => J(shade(sleeve, 0.8), x, y, z, seed, 0.07));
+    }
+    // A soft shoulder seam instead of a pauldron.
+    box(3, 23, 3, 10, 26, 11, (x, y, z) => J(shade(sleeve, 1.06), x, y, z, seed, 0.07));
+  } else if (!armored && kit === 'mage') {
     // A full sleeve that bells out to a gold-edged cuff.
     box(4, 9, 4, 10, 17, 10, cloth);
     box(3, 8, 3, 10, 13, 11, cloth);
@@ -290,7 +333,7 @@ export function realLeg(side, c, seed, armor) {
     box(2, 4, 2, 11, 12, 11, (x, y, z) => J(y % 4 === 0 ? KIT.paladin.steelDk : KIT.paladin.steel, x, y, z, seed, 0.05));
     box(2, 12, 2, 11, 13, 11, (x, y, z) => J(KIT.gold, x, y, z, seed, 0.05));
     box(3, 1, 11, 10, 3, 13, (x, y, z) => J(KIT.paladin.steel, x, y, z, seed, 0.05));
-  } else if (!armor.boots && kit === 'mage') {
+  } else if (!armor.boots && (kit === 'mage' || kit === 'folk')) {
     box(2, 10, 2, 11, 12, 11, (x, y, z) => shade(boot(x, y, z), y === 11 ? 1.2 : 0.85));
   } else if (!armor.boots) {
     for (const y of [5, 8]) {
@@ -307,7 +350,7 @@ export function realLeg(side, c, seed, armor) {
     box(4, 14, 10, 9, 18, 11, (x, y, z) => J(LEATHER, x, y, z, seed, 0.08));
     box(2, 23, 2, 11, 25, 11, wrap);
     if (side > 0) box(10, 19, 5, 11, 26, 8, (x, y, z) => J(y > 23 ? 0x6a4a2c : LEATHER_DK, x, y, z, seed, 0.08)); // a knife on the thigh
-  } else if (!armor.legs && kit !== 'mage') {
+  } else if (!armor.legs && kit !== 'mage' && kit !== 'folk') {
     // Knee patch, thigh strap and, on one side, a studded strap hanging from the belt.
     box(4, 14, 10, 9, 18, 11, (x, y, z) => J(LEATHER, x, y, z, seed, 0.08));
     set(6, 16, 11, c.metal);
