@@ -1,4 +1,4 @@
-import { MARKET, CATEGORIES, FAMILIES, SORTS, feeFor, payoutFor, subsFor, tradeable, marketMessage, TRADEABLE } from '../data/market.js';
+import { MARKET, CATEGORIES, FAMILIES, SORTS, feeFor, payoutFor, subsFor, tradeable, marketMessage, listingProblem, TRADEABLE } from '../data/market.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { isWorldOnline } from '../net/worldPlay.js';
 
@@ -100,6 +100,7 @@ export function mountExchange(body, game) {
     sellPick: null,
     sellQty: 1,
     sellPrice: 0,
+    sellUnitPrice: 0,
     going: null,
     busy: false,
     note: '',
@@ -112,6 +113,7 @@ export function mountExchange(body, game) {
   body.appendChild(root);
 
   const online = () => !!game.mmo?.marketReady;
+  const splitPricing = () => game.mmo?.canSplitMarket === true;
   const request = (type, body) => game.mmo?.marketRequest?.(type, body)
     ?? Promise.resolve({ ok: false, code: 'market_offline' });
   const mode = () => exchangeStatus(game.mmo, globalThis.location?.search);
@@ -375,11 +377,20 @@ export function mountExchange(body, game) {
       meta.append(el('span', 'ex-seller', l.mine ? 'Your listing' : l.seller), el('span', null, timeLeft(l.expiresAt - now)));
       info.appendChild(meta);
       const buy = el('div', 'ex-buy');
-      buy.append(el('span', 'ex-price', fmt(l.price)), el('small', null, l.qty > 1 ? `${fmt(Math.ceil(l.price / l.qty))} each` : 'gold'));
-      const b = button(l.mine ? 'Yours' : 'Buy', '', () => confirmBuy(l, t));
-      b.disabled = l.mine || state.busy || l.price > gold;
-      if (!l.mine && l.price > gold) b.title = 'Not enough World 1 gold';
-      buy.appendChild(b);
+      const partial = splitPricing() && l.unitPrice != null && l.qty > 1;
+      const buyButton = (label, purchase, price) => {
+        const b = button(label, purchase === 'one' ? 'quiet' : '', () => confirmBuy(l, t, purchase));
+        b.disabled = l.mine || state.busy || price > gold;
+        if (!l.mine && price > gold) b.title = 'Not enough World 1 gold';
+        return b;
+      };
+      if (partial && !l.mine) {
+        buy.append(buyButton(`Buy 1 · ${fmt(l.unitPrice)}g`, 'one', l.unitPrice),
+          buyButton(`Buy all ${fmt(l.qty)} · ${fmt(l.price)}g`, 'lot', l.price));
+      } else {
+        buy.append(el('span', 'ex-price', fmt(l.price)), el('small', null, l.qty > 1 ? 'gold for the lot' : 'gold'),
+          buyButton(l.mine ? 'Yours' : l.qty > 1 ? 'Buy lot' : 'Buy', 'lot', l.price));
+      }
       card.append(pic, info, buy);
       grid.appendChild(card);
     }
@@ -387,15 +398,19 @@ export function mountExchange(body, game) {
     flushThumbs(60);
   }
 
-  function confirmBuy(l, t) {
+  function confirmBuy(l, t, purchase) {
     if (!at()) {
       say(marketMessage('market_far'), true);
       return;
     }
     const gold = state.mine?.vault?.gold ?? 0;
-    ask(`Buy ${l.name}${l.qty > 1 ? ' x' + l.qty : ''}?`, `${fmt(l.price)} gold from ${l.seller}. You will have ${fmt(gold - l.price)} World 1 gold left.`, 'Buy', async () => {
+    const qty = purchase === 'one' ? 1 : l.qty;
+    const price = purchase === 'one' ? l.unitPrice : l.price;
+    ask(`Buy ${fmt(qty)} × ${l.name}?`, `${fmt(price)} gold from ${l.seller}. You will have ${fmt(gold - price)} World 1 gold left.`, 'Buy', async () => {
+      if (state.busy) return;
       state.busy = true;
-      const r = await request('market_buy', { listingId: l.id });
+      const quote = splitPricing() ? { purchase, expectedQty: qty, expectedPrice: price } : {};
+      const r = await request('market_buy', { listingId: l.id, ...quote });
       state.busy = false;
       if (!alive) return;
       if (!r.ok) {
@@ -434,9 +449,10 @@ export function mountExchange(body, game) {
       row.append(pic, txt);
       row.onclick = () => {
         state.sellPick = it.t.kind + ':' + it.t.id;
-        state.sellQty = Math.max(1, Math.min(it.max || 1, it.t.stack ? it.max : 1));
+        state.sellQty = it.t.stack ? Math.max(1, Math.min(MARKET.maxQty, it.max)) : 1;
         state.going = null;
-        state.sellPrice = Math.max(1, it.t.value * state.sellQty);
+        state.sellUnitPrice = Math.max(1, Math.min(MARKET.maxPrice, it.t.value));
+        state.sellPrice = Math.min(MARKET.maxPrice, state.sellUnitPrice * state.sellQty);
         paint();
         goingRate(it.t);
       };
@@ -463,20 +479,34 @@ export function mountExchange(body, game) {
           const qn = el('input', 'mg-input ex-num');
           qn.type = 'number';
           qn.min = '1';
-          qn.max = String(it.max);
+          const maxQty = Math.min(MARKET.maxQty, it.max);
+          qn.max = String(maxQty);
           qn.value = String(state.sellQty);
           qn.onkeydown = (e) => e.stopPropagation();
           const setQ = (v) => {
             const old = state.sellQty;
-            state.sellQty = Math.max(1, Math.min(it.max, Math.floor(Number(v) || 1)));
-            if (old > 0) state.sellPrice = Math.max(1, Math.round((state.sellPrice / old) * state.sellQty));
+            state.sellQty = Math.max(1, Math.min(maxQty, Math.floor(Number(v) || 1)));
+            if (old > 0) state.sellPrice = Math.min(MARKET.maxPrice, Math.max(1, Math.round((state.sellPrice / old) * state.sellQty)));
             paint();
           };
           qn.onchange = () => setQ(qn.value);
-          qrow.append(el('span', null, 'Quantity'), button('-', 'quiet', () => setQ(state.sellQty - 1)), qn, button('+', 'quiet', () => setQ(state.sellQty + 1)), button('All', 'quiet', () => setQ(it.max)));
+          qrow.append(el('span', null, 'Quantity'), button('-', 'quiet', () => setQ(state.sellQty - 1)), qn, button('+', 'quiet', () => setQ(state.sellQty + 1)), button('All', 'quiet', () => setQ(maxQty)));
           form.appendChild(qrow);
         }
-        const prow = el('div', 'ex-qtyrow');
+        const dual = splitPricing() && t.stack && state.sellQty > 1;
+        if (dual) {
+          const unit = el('input', 'mg-input ex-num ex-price-in');
+          unit.type = 'number';
+          unit.min = '1';
+          unit.max = String(MARKET.maxPrice);
+          unit.value = String(state.sellUnitPrice);
+          unit.onkeydown = e => e.stopPropagation();
+          unit.oninput = () => { state.sellUnitPrice = Number(unit.value); paintFee(); };
+          const unitRow = el('label', 'ex-qtyrow');
+          unitRow.append(el('span', null, 'Per item'), unit, el('span', 'ex-coin-s', 'gold'));
+          form.append(unitRow);
+        }
+        const prow = el('label', 'ex-qtyrow');
         const pn = el('input', 'mg-input ex-num ex-price-in');
         pn.type = 'number';
         pn.min = '1';
@@ -487,8 +517,9 @@ export function mountExchange(body, game) {
           state.sellPrice = Math.max(1, Math.min(MARKET.maxPrice, Math.floor(Number(pn.value) || 1)));
           paintFee();
         };
-        prow.append(el('span', null, t.stack && state.sellQty > 1 ? 'Price for all' : 'Price'), pn, el('span', 'ex-coin-s', 'gold'));
+        prow.append(el('span', null, t.stack && state.sellQty > 1 ? 'Bulk total' : 'Price'), pn, el('span', 'ex-coin-s', 'gold'));
         form.appendChild(prow);
+        if (dual) form.append(el('p', 'ex-help', 'Buyers can take one item or buy the remaining lot. The bulk total drops as items sell.'));
         const going = el('div', 'ex-going');
         going.dataset.role = 'going';
         form.appendChild(going);
@@ -511,8 +542,15 @@ export function mountExchange(body, game) {
     const f = root.querySelector('[data-role="fee"]');
     if (!f) return;
     f.innerHTML = '';
-    const each = state.sellQty > 1 ? ` (${fmt(Math.ceil(state.sellPrice / state.sellQty))} each)` : '';
-    f.append(el('span', null, `Price ${fmt(state.sellPrice)}${each}`), el('span', null, `Exchange fee ${MARKET.feeBp / 100}%: ${fmt(feeFor(state.sellPrice))}`), el('b', null, `You receive ${fmt(payoutFor(state.sellPrice))} gold`));
+    if (splitPricing() && state.sellQty > 1) {
+      f.append(el('span', null, `You receive ${fmt(payoutFor(state.sellUnitPrice))}g per single sale`),
+        el('b', null, `or ${fmt(payoutFor(state.sellPrice))}g if the full lot sells together`));
+      if (!Number.isInteger(state.sellUnitPrice) || state.sellUnitPrice < 1 || state.sellUnitPrice > MARKET.maxPrice
+        || state.sellPrice > state.sellUnitPrice * state.sellQty) f.append(el('span', 'bad', marketMessage('market_unit_price')));
+    } else {
+      f.append(el('span', null, `Exchange fee ${MARKET.feeBp / 100}%: ${fmt(feeFor(state.sellPrice))}`),
+        el('b', null, `You receive ${fmt(payoutFor(state.sellPrice))} gold`));
+    }
   }
 
   function paintGoing() {
@@ -529,9 +567,11 @@ export function mountExchange(body, game) {
     }
     const low = r.listings[0];
     g.innerHTML = '';
-    g.append(el('span', null, `${fmt(r.total)} on sale. Lowest ${fmt(Math.ceil(low.price / low.qty))} each.`));
-    const match = button('Match lowest', 'quiet', () => {
-      state.sellPrice = Math.max(1, Math.ceil((low.price / low.qty) * state.sellQty));
+    const each = low.qty > 1 ? (low.unitPrice ?? Math.ceil(low.price / low.qty)) : low.price;
+    g.append(el('span', null, `${fmt(r.total)} on sale. Lowest listed rate: ${fmt(each)}g each${low.unitPrice == null && low.qty > 1 ? ' in a lot' : ''}.`));
+    const match = button('Match rate', 'quiet', () => {
+      state.sellUnitPrice = each;
+      state.sellPrice = Math.max(1, Math.min(MARKET.maxPrice, each * state.sellQty));
       paint();
     });
     g.appendChild(match);
@@ -547,8 +587,12 @@ export function mountExchange(body, game) {
 
   async function listIt(t) {
     if (state.busy) return;
+    const qty = t.stack ? state.sellQty : 1;
+    const unitPrice = splitPricing() && qty > 1 ? state.sellUnitPrice : null;
+    const problem = listingProblem({ kind: t.kind, id: t.id, qty, price: state.sellPrice, unitPrice });
+    if (problem) { fail({ code: problem }); return; }
     state.busy = true;
-    const r = await request('market_list', { kind: t.kind, itemId: t.id, qty: t.stack ? state.sellQty : 1, price: state.sellPrice });
+    const r = await request('market_list', { kind: t.kind, itemId: t.id, qty, price: state.sellPrice, unitPrice });
     state.busy = false;
     if (!alive) return;
     if (!r.ok) {
@@ -581,7 +625,11 @@ export function mountExchange(body, game) {
       if (t) pic.appendChild(renderThumb(thumbSpec(t), 48));
       const info = el('div', 'ex-info');
       const status = l.status === 'sold' ? `Sold to ${l.buyer || 'a hunter'}. Collect ${fmt(l.price - l.fee)} gold.` : l.expiresAt <= now ? 'Expired. Collect to get it back.' : timeLeft(l.expiresAt - now);
-      info.append(el('b', null, `${l.name}${l.qty > 1 ? ' x' + l.qty : ''}`), el('small', null, `${fmt(l.price)} gold · ${status}`));
+      const pricing = l.unitPrice != null && l.status === 'active' && l.qty > 1
+        ? `${fmt(l.unitPrice)}g each · ${fmt(l.price)}g for the rest`
+        : `${fmt(l.price)} gold`;
+      info.append(el('b', null, `${l.name}${l.qty > 1 ? ' x' + l.qty : ''}`), el('small', null, `${pricing} · ${status}`));
+      if (l.pendingPayout > 0) info.append(el('small', null, `${fmt(l.pendingPayout)}g from sales ready to collect`));
       row.append(pic, info);
       if (l.status === 'active' && l.expiresAt > now) {
         const c = button('Cancel', 'quiet', async () => {
@@ -634,7 +682,8 @@ export function mountExchange(body, game) {
       }
       if (r.gold) game.marketGold(r.gold);
       for (const it of r.items || []) game.marketGive(it.kind, it.id, it.qty);
-      say(r.gold || r.items?.length ? `Collected ${fmt(r.gold)} gold${r.items?.length ? ` and ${r.items.length} returned listing${r.items.length > 1 ? 's' : ''}` : ''}.` : 'Nothing to collect.');
+      if (!r.gold && !r.items?.length && (due || expired)) fail({ code: 'market_collect_full' });
+      else say(r.gold || r.items?.length ? `Collected ${fmt(r.gold)} gold${r.items?.length ? ` and ${r.items.length} returned listing${r.items.length > 1 ? 's' : ''}` : ''}.` : 'Nothing to collect.');
       game.audio?.coin?.();
       await loadMine();
     });

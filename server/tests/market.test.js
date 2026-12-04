@@ -130,3 +130,45 @@ test('two buyers racing for one listing: exactly one wins', async () => {
   c.close();
   await m.close();
 });
+
+test('dual-priced lots sell one item without closing, reject stale bulk quotes, and pay each sale once', async t => {
+  const m = await market();
+  t.after(() => m.close());
+  m.place(ANN, AT);
+  m.place(BEA, AT);
+  const listing = await m.ask(m.a, m.am, 'market_list', { kind: 'good', itemId: 'copper_ore', qty: 8, price: 80, unitPrice: 15 });
+  assert.equal(listing.ok, true, listing.code);
+  const id = listing.listingId;
+  const q = (purchase, expectedQty, expectedPrice) => m.ask(m.b, m.bm, 'market_buy', { listingId: id, purchase, expectedQty, expectedPrice });
+  const one = await q('one', 1, 15);
+  assert.deepEqual([one.qty, one.price, one.remaining], [1, 15, 7]);
+  assert.equal((await q('lot', 8, 80)).code, 'market_quote');
+  const found = await m.ask(m.b, m.bm, 'market_search', { q: 'copper', sort: 'unit' });
+  const l = found.listings[0];
+  assert.deepEqual([l.qty, l.price, l.unitPrice, l.pendingPayout], [7, 70, 15, undefined]);
+  const listingAfterOne = await m.ask(m.a, m.am, 'market_mine');
+  assert.equal(listingAfterOne.due, 15);
+  assert.equal((await m.ask(m.a, m.am, 'market_collect')).gold, 15);
+  const lot = await q('lot', 7, 70);
+  assert.deepEqual([lot.qty, lot.price, lot.remaining], [7, 70, 0]);
+  assert.equal((await m.ask(m.a, m.am, 'market_collect')).gold, 67);
+  assert.equal((await m.ask(m.a, m.am, 'market_collect')).gold, 0);
+  const buyer = (await m.srv.persist.loadCharacter(BEA)).state;
+  assert.deepEqual([buyer.gold, buyer.goods.copper_ore], [415, 8]);
+});
+
+test('concurrent single purchases never oversell a dual-priced lot', async t => {
+  const m = await market();
+  t.after(() => m.close());
+  m.place(ANN, AT);
+  m.place(BEA, AT);
+  const l = await m.ask(m.a, m.am, 'market_list', { kind: 'good', itemId: 'copper_ore', qty: 3, price: 20, unitPrice: 9 });
+  const buys = await Promise.all(Array.from({ length: 4 }, () => m.ask(m.b, m.bm, 'market_buy', {
+    listingId: l.listingId, purchase: 'one', expectedQty: 1, expectedPrice: 9,
+  })));
+  assert.equal(buys.filter(r => r.ok).length, 3);
+  assert.equal(buys.find(r => !r.ok).code, 'market_gone');
+  const buyer = (await m.srv.persist.loadCharacter(BEA)).state;
+  assert.deepEqual([buyer.gold, buyer.goods.copper_ore], [473, 3]);
+  assert.equal((await m.ask(m.a, m.am, 'market_collect')).gold, 27);
+});

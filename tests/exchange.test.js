@@ -154,3 +154,12 @@ test('the Exchange distinguishes solo from a selected World 1 waiting on welcome
   assert.equal(exchangeStatus({ replacedHold: true }, '?mmo=1'), 'replaced');
   assert.equal(exchangeStatus({ fatal: true }, '?mmo=1'), 'unavailable');
 });
+
+test('dual pricing accepts a bulk discount but not a bulk surcharge or single-gear lot', () => {
+  const offer = { kind: 'good', id: 'copper_ore', qty: 8, price: 80, unitPrice: 15 };
+  assert.equal(listingProblem(offer), null);
+  assert.equal(listingProblem({ ...offer, unitPrice: 0 }), 'market_unit_price');
+  assert.equal(listingProblem({ ...offer, price: 121 }), 'market_unit_price');
+  assert.equal(listingProblem({ kind: 'gear', id: 'budgehelm', qty: 1, price: 20, unitPrice: 22 }), 'market_unit_price');
+  assert.equal(listingProblem({ ...offer, unitPrice: null }), null, 'legacy lot stays valid');
+});

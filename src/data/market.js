@@ -121,12 +121,19 @@ export const SORTS = [
 ];
 
 /** Checks a listing request against the rules. Returns an error code or null. */
-export function listingProblem({ kind, id, qty, price } = {}) {
+export function listingProblem({ kind, id, qty, price, unitPrice = null } = {}) {
   const t = tradeable(kind, id);
   if (!t) return 'market_item';
   if (!Number.isInteger(qty) || qty < 1 || qty > MARKET.maxQty || (!t.stack && qty !== 1)) return 'market_qty';
   if (!Number.isInteger(price) || price < 1 || price > MARKET.maxPrice) return 'market_price';
+  if (unitPrice != null && (qty < 2 || !Number.isInteger(unitPrice) || unitPrice < 1
+    || unitPrice > MARKET.maxPrice || price > unitPrice * qty)) return 'market_unit_price';
   return null;
+}
+
+/** Prorated remaining bulk price, rounded up from the original quote. */
+export function remainingLotPrice(originalPrice, originalQty, remaining) {
+  return Math.ceil(originalPrice * remaining / originalQty);
 }
 
 export const MARKET_ERRORS = {
@@ -137,6 +144,9 @@ export const MARKET_ERRORS = {
   market_limit: `You already have ${MARKET.maxActive} listings open. Collect or cancel one first.`,
   market_gone: 'That listing has already sold or expired.',
   market_own: 'That is your own listing.',
+  market_unit_price: 'Set a valid price per item. The bulk total cannot be higher than buying each item separately.',
+  market_quote: 'The listing changed. Review the new quantity and price before buying.',
+  market_collect_full: 'Make room in your gold pouch or bag, then collect the rest.',
   market_gold: 'Not enough World 1 gold for that.',
   market_have_gear: 'You already own that piece.',
   market_full: 'You cannot carry any more of that item.',
