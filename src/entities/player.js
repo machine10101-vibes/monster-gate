@@ -2007,7 +2007,7 @@ const LV_Q2 = new THREE.Quaternion();
 const LV_Q3 = new THREE.Quaternion();
 const LV_E = new THREE.Euler();
 
-const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade']);
+const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkspear', 'varkscythe', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade']);
 
 const TRAIL_SPEC = {
   blade: { b: [0, 0, 0.35], t: [0, 0, 1.25], col: 0xfff2c0, hot: 0xffd27a },
@@ -2045,6 +2045,12 @@ const TRAIL_SPEC = {
   grandhammer: { b: [0, 0, 0.85], t: [0.05, 0, 1.54], col: 0x28e0ff, hot: 0xd8fdff },
   grandspear: { b: [0, 0, 1.6], t: [0, 0, 2.3], col: 0x28e0ff, hot: 0xd8fdff },
   grandscythe: { b: [-0.1, 0, 1.4], t: [-0.69, 0, 1.05], col: 0x28e0ff, hot: 0xd8fdff },
+  varksword: { b: [0.02, 0, 0.41], t: [0.15, 0, 1.47], col: 0xffb040, hot: 0xffe6a0 },
+  varkgreatsword: { b: [0, 0, 0.53], t: [0, 0, 1.9], col: 0xffb040, hot: 0xffe6a0 },
+  varkdual: { b: [0.08, 0, 0.25], t: [0.5, 0, 0.8], col: 0xffb040, hot: 0xffe6a0 },
+  varkhammer: { b: [0, 0, 0.85], t: [0.05, 0, 1.54], col: 0xffb040, hot: 0xffe6a0 },
+  varkspear: { b: [0, 0, 1.6], t: [0, 0, 2.36], col: 0xffb040, hot: 0xffe6a0 },
+  varkscythe: { b: [-0.1, 0, 1.4], t: [-0.69, 0, 1.05], col: 0xffb040, hot: 0xffe6a0 },
   tigerclaws: { b: [0, 0, 0.25], t: [-0.3, 0, 1.05], col: 0xff9a3a, hot: 0xfff0c0 },
   tigerspear: { b: [0, 0, 1.6], t: [-0.1, 0, 2.35], col: 0xff9a3a, hot: 0xfff0c0 },
   raptorsaber: { b: [0, 0, 0.35], t: [-0.33, 0, 1.42], col: 0xd2da72, hot: 0xfff6d0 },

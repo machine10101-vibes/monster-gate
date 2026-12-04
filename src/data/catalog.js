@@ -60,10 +60,18 @@ export const MATERIALS = {
   crocamber: { name: 'Amber Croc Eye', desc: 'A crocodile\'s eye gone hard and clear as amber. It still seems to follow you.' },
   // Timberfang Wolf parts (level 8).
   wolfpelt: { name: 'Timberfang Pelt', desc: 'A grey wolf pelt with a charcoal saddle and a cream belly. Thick enough to sleep on snow.' },
+  // Varkarn the Unbreakable (level 340) and the Tusk Beetles that guard its burrow (level 160).
+  ironhideplate: { name: 'Ironhide Plate', desc: 'A slab of deep maroon chitin as thick as a shield, edged all round in a band of old gold. Blades skate off it.' },
+  colossusfur: { name: 'Colossus Fur', desc: 'Shaggy tan mammoth fur from under Varkarn\'s plates, coarse as rope and warm as a hearth.' },
+  varkarntusk: { name: 'Varkarn Tusk', desc: 'A length of ringed ivory tusk, heavy as a log and worn smooth at the point.' },
+  rubyfacet: { name: 'Ruby Eye Facet', desc: 'One facet of a compound eye: a dark ruby lens in a rim of gold, with a hot glint that follows the light.' },
+  veincrystal: { name: 'Vein Crystal', desc: 'An amber shard of the living crystal vein Varkarn was born in. It glows from inside and hums against chitin.' },
+  beetleshell: { name: 'Beetle Shell', desc: 'A curved wing case of maroon chitin with a thin gold rim. Light, stiff and hard to crack.' },
+  beetletusk: { name: 'Beetle Tusk', desc: 'A short ivory tusk from a Tusk Beetle\'s jaw, hooked at the tip.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -145,6 +153,19 @@ export const DROPS = {
     { id: 'glacierclaw', chance: 0.7, qty: [2, 3], rate: 'Uncommon' },
     { id: 'yetifang', chance: 0.7, qty: [2, 3], rate: 'Uncommon' },
     { id: 'frostheart', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+  ],
+  // Varkarn gives every part of itself; its gear is forged from them. It drops no whole gear.
+  varkarn: [
+    { id: 'ironhideplate', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'colossusfur', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'varkarntusk', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'rubyfacet', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'veincrystal', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  tuskbeetle: [
+    { id: 'beetleshell', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'beetletusk', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'ironhideplate', chance: 0.1, qty: [1, 1], rate: 'Rare' },
   ],
   holyknight: [
     { id: 'holydust', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
@@ -260,6 +281,14 @@ export const MONSTERS = [
   {
     id: 'yetiking', name: 'Ravenous Snow Yeti King', level: 300, temper: 'Sovereign', style: 'Brawler', habitat: 'The Frozen Throne, a giant ice cave reached through the monster gate at the top of Rimefang Mesa',
     desc: 'The largest of the Snow Yetis and the one they serve. He wears a crown of ice and swings a giant frozen axe. He rakes, breathes frost, leaps and slams the ground, and hurls ice; when he roars the roof of his cave shakes loose and icicles fall on everyone below. Below half health he is hungrier still. Very rarely, he drops his axe.',
+  },
+  {
+    id: 'tuskbeetle', name: 'Tusk Beetle', level: 160, temper: 'Stubborn', style: 'Charger', habitat: 'The burrow of the Ironhide Hollow, under the dunes south of the Oasis: take the monster gate on the sand there',
+    desc: 'A beetle the size of an ox in maroon chitin rimmed with gold, with two ivory tusks under its jaw and ruby compound eyes. They nest in the wide hollows of the burrow that leads to Varkarn. They lower their heads and charge, gore with the tusks up close, and turn their shells to a blow. They do not leave the burrow.',
+  },
+  {
+    id: 'varkarn', name: 'Varkarn the Unbreakable', level: 340, temper: 'Immovable', style: 'Juggernaut', habitat: 'The Ironhide Hollow, a fallen vault under the dunes south of the Oasis, reached through the monster gate on the sand there',
+    desc: 'The Living Fortress, the Chitin Colossus: a Primordial, part mammoth and part beetle-lord, fused in a living crystal vein. Maroon chitin plates edged in old gold, a dome of horn spikes down its back, ivory tusks, ruby compound eyes and shaggy fur under the armour. It gores with its tusks, whips its armoured trunk all the way round, lowers its head and charges the length of the vault, and rears up to bring the whole hollow down in a quake. Leave it alone for a few breaths and its plates regrow. Below half health it is enraged and barely pauses between attacks. It drops no whole gear, only the parts its gear is forged from.',
   },
   {
     id: 'snowyeti', name: 'Ravenous Snow Yeti', level: 9, temper: 'Ravenous', style: 'Brawler', habitat: 'The flat-topped mountain of Rimecrown, high in the Arctic north',
@@ -501,6 +530,23 @@ GEAR.push(
   weapon('volccrossbow', 'crossbow', 'Magmalock Crossbow', VOLC, 'A cinder-scale stock and horn prods. Each bolt is a lump of lava.', { spirehorn: 1, cinderscale: 4, ashmembrane: 2, lavavein: 1 }, R('crossbow', 54, 0.64, 8, 'A crossbow. Slow, heavy lava.'), { reqLevel: 44 }),
 );
 
+// Varkarn the Unbreakable: maroon chitin plate banded in old gold, ivory tusk blades, tan fur, amber vein crystal
+// and ruby eye gems. The heaviest forged set; all of it comes from parts, none of it drops whole.
+const VARK = 'varkarn';
+GEAR.push(
+  weapon('varksword', 'onesword', 'Ironhide Tuskblade', VARK, 'A single curved tusk ground to an edge, set in a guard of gold-banded chitin with a ruby eye at the cross and fur bound round the grip.', { varkarntusk: 2, ironhideplate: 2, beetletusk: 1 }, M('swordshield', 60, 2.6, 2.1, 0.36, 0.15, 9, 7, 'Sword and shield. A tusk with an edge.'), { reqLevel: 46 }),
+  weapon('varkgreatsword', 'twosword', 'Unbreakable Greatsword', VARK, 'A slab of chitin plates lapped like Varkarn\'s flank, every plate edged in gold, with an ivory tusk for a cutting edge, horn spikes down the back and a vein of amber crystal burning in the fuller.', { varkarntusk: 4, ironhideplate: 4, colossusfur: 1, veincrystal: 1 }, M('twohand', 90, 3.0, 2.6, 0.6, 0.27, 14, 11, 'Two-handed. A fortress wall with an edge.'), { reqLevel: 52 }),
+  weapon('varkdual', 'dual', 'Twin Gorers', VARK, 'A matched pair of short hooked tusks in gold-banded chitin hilts. Varkarn gores with two; so do you.', { beetletusk: 3, ironhideplate: 2, varkarntusk: 1 }, M('dual', 42, 2.3, 1.9, 0.27, 0.11, 6, 5, 'Dual swords. A pair of goring tusks.'), { reqLevel: 46 }),
+  weapon('varkhammer', 'hammer', 'Colossus Footfall', VARK, 'A mammoth-beetle skull in miniature: a domed chitin head banded in gold, two tusks curving off the striking face, a ruby eye either side and a ruff of fur at the socket.', { ironhideplate: 6, varkarntusk: 2, veincrystal: 1 }, M('swordshield', 80, 2.5, 2.0, 0.54, 0.24, 12, 10, 'One-handed. Lands like Varkarn\'s forefoot.'), { reqLevel: 52 }),
+  weapon('varkspear', 'spear', 'Goring Pike', VARK, 'A long straight tusk for a point, two shorter tusks curving forward beside it like a charging head, on a haft plated in chitin with gold rings and a fur collar.', { varkarntusk: 3, ironhideplate: 2, colossusfur: 1, beetletusk: 1 }, M('twohand', 67, 3.5, 1.0, 0.44, 0.19, 10, 6, 'Two-handed. The charge, on a pole.'), { reqLevel: 46 }),
+  weapon('varkscythe', 'scythe', 'Trunkreaper Scythe', VARK, 'One great tusk sweeps out from a chitin socket ringed in gold, with a row of horn spikes along its back and fur hanging at the collar.', { varkarntusk: 3, ironhideplate: 2, colossusfur: 1, rubyfacet: 1 }, M('twohand', 65, 2.9, 2.7, 0.56, 0.24, 12, 9, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 48 }),
+  weapon('varkstaff', 'staff', 'Veinheart Staff', VARK, 'Four tusks curl up from a gold-banded chitin collar to cage a shard of the living vein. It throws bolts of amber crystal.', { veincrystal: 1, varkarntusk: 2, ironhideplate: 2, colossusfur: 1 }, R('staff', 44, 0.62, 6, 'A war staff. Bolts of living crystal.', { spell: true, proj: 'lavabolt', shotLabel: 'Crystal' }), { reqLevel: 46 }),
+  weapon('varkwand', 'wand', 'Tuskpoint Wand', VARK, 'A beetle tusk on a fur-wrapped grip, capped in gold, with a splinter of vein crystal glowing at the tip and a ruby facet in the pommel.', { beetletusk: 1, rubyfacet: 1, colossusfur: 1 }, R('wand', 30, 0.32, 4, 'A wand. Rapid crystal bolts.', { spell: true, proj: 'lavabolt', shotLabel: 'Crystal' }), { reqLevel: 44 }),
+  weapon('varkshortbow', 'shortbow', 'Beetlewing Shortbow', VARK, 'Two beetle tusks lashed to a chitin grip with a gold band at each joint and fur at the nocks.', { beetletusk: 2, beetleshell: 2, colossusfur: 1 }, R('shortbow', 40, 0.36, 5, 'A short bow. Quick, heavy shafts.'), { reqLevel: 44 }),
+  weapon('varkbow', 'longbow', 'Mammoth Tuskbow', VARK, 'A longbow whose limbs are a pair of Varkarn\'s tusks, sprung from a gold-banded chitin riser with a ruby eye set either side of the grip.', { varkarntusk: 2, ironhideplate: 2, colossusfur: 1, rubyfacet: 1 }, R('longbow', 54, 0.5, 8, 'A longbow. Shafts that hit like a charge.'), { reqLevel: 48 }),
+  weapon('varkcrossbow', 'crossbow', 'Carapace Arbalest', VARK, 'A stock plated in gold-banded chitin, tusk prods, a fur cheek pad and a ruby eye over the trigger. It lands a bolt like a tusk.', { varkarntusk: 1, ironhideplate: 4, beetleshell: 2, colossusfur: 1 }, R('crossbow', 62, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 48 }),
+);
+
 const GRAND = 'grandiose';
 GEAR.push(
   weapon('grandsword', 'onesword', 'Tidecutter', GRAND, 'A curved nacre saber with a tide-scale grip and a fuller that ripples like running water.', { crownspike: 2, tidescale: 2, coralclaw: 1 }, M('swordshield', 56, 2.6, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A blade that runs like water.'), { reqLevel: 44 }),
@@ -530,6 +576,7 @@ GEAR.push(
   { id: 'darkshield', type: 'armor', slot: 'shield', name: 'Duskscale Shield', monster: DARK_ARMOR, set: 'darksyceset', def: 4, desc: 'An indigo scale shield with a gloom gem and a silver blade fin on each side.', recipe: { duskscale: 5, scythehorn: 1, gloommembrane: 1 } },
   { id: 'volcshield', type: 'armor', slot: 'shield', name: 'Cinderscale Shield', monster: VOLC, set: 'volcanumset', def: 6, reqLevel: 40, desc: 'An obsidian kite shield with a hearth-core boss and a lava rim.', recipe: { cinderscale: 6, spirehorn: 1, lavavein: 1 } },
   { id: 'grandshield', type: 'armor', slot: 'shield', name: 'Tidescale Shield', monster: 'grandiose', set: 'grandioseset', def: 7, reqLevel: 42, desc: 'A round shield of overlapping tide scale with a crown-spike rim and an abyssal pearl boss that holds a turning tide.', recipe: { tidescale: 6, crownspike: 1, abyssalpearl: 1 } },
+  { id: 'varkshield', type: 'armor', slot: 'shield', name: 'Ironhide Bulwark', monster: 'varkarn', set: 'varkarnset', def: 8, reqLevel: 44, desc: 'A wing case of maroon chitin plates, each edged in gold, with a ruby compound eye for a boss and a pair of tusks curving across the foot.', recipe: { ironhideplate: 6, varkarntusk: 1, rubyfacet: 1 } },
   { id: 'yetishield', type: 'armor', slot: 'shield', name: 'Glacierplate Shield', monster: YETI_ARMOR, set: 'yetiset', def: 3, desc: 'A slab of frost-shard plate in a rime-fur rim, with a frostheart blue boss and a claw fin on each side.', recipe: { frostshard: 4, rimefur: 3, frostheart: 1 } },
 );
 
@@ -590,6 +637,28 @@ armorSetReq('grandiose', 'grandiosecloth', 38, [
   ['legs', 'grandclothlegs', 'Deepweave Trousers', 3, 'Light fin-silk trousers tied with coral beads.', { finmembrane: 4, abyssalhide: 1 }],
   ['boots', 'grandclothboots', 'Deepweave Slippers', 1, 'Silent slippers with a ripple of light at the heel.', { finmembrane: 2, abyssalhide: 1 }],
   ['book', 'grandbook', 'Tidebound Grimoire', 0, 'A scale-bound tome with a pearl clasp. Its pages are always damp and smell of the sea.', { abyssalpearl: 1, finmembrane: 3, crownspike: 1, abyssalhide: 1 }, { mana: 76, spell: 0.2 }],
+]);
+armorSetReq('varkarn', 'varkarnset', 44, [
+  ['helm', 'varkhelm', 'Ironhide Helm', 6, 'A domed chitin helm banded in gold, with a ruby compound eye on each temple, a segmented trunk guard down the nose and a pair of tusks sweeping forward from the jaw.', { ironhideplate: 4, varkarntusk: 1, rubyfacet: 1 }],
+  ['chest', 'varkchest', 'Ironhide Cuirass', 12, 'Lapped maroon plates, every one edged in old gold, over a ruff of tan fur, with a vein crystal burning at the sternum and a spiked carapace dome across the back.', { ironhideplate: 8, colossusfur: 2, veincrystal: 1, varkarntusk: 1 }],
+  ['arms', 'varkarms', 'Ironhide Gauntlets', 6, 'Gold-banded chitin vambraces under domed pauldrons crowned with horn spikes, fur at the cuff.', { ironhideplate: 4, varkarntusk: 1, colossusfur: 1 }],
+  ['legs', 'varklegs', 'Ironhide Greaves', 9, 'Heavy banded thigh plates like Varkarn\'s own legs, with a tusk-tip knee guard and fur behind the knee.', { ironhideplate: 6, colossusfur: 2, beetleshell: 1 }],
+  ['boots', 'varkboots', 'Ironhide Stompers', 6, 'Broad mammoth-foot sabatons in ringed chitin and gold, with three blunt ivory toenails.', { ironhideplate: 3, beetletusk: 2, colossusfur: 1 }],
+]);
+armorSetReq('varkarn', 'varkarnleather', 40, [
+  ['helm', 'varkleatherhelm', 'Tuskhide Cap', 4, 'A hide cap under a brow plate of beetle shell rimmed in gold, with a small tusk at each cheek and a fur nape.', { colossusfur: 2, beetleshell: 2, beetletusk: 1 }],
+  ['chest', 'varkleatherchest', 'Tuskhide Jerkin', 8, 'Dark hide strapped under beetle-shell plates edged in gold, with a deep fur collar and a ruby facet at the throat.', { beetleshell: 5, colossusfur: 4, ironhideplate: 2, rubyfacet: 1 }],
+  ['arms', 'varkleathergloves', 'Tuskhide Gloves', 4, 'Hide gloves with a gold-rimmed shell bracer and a single tusk spur at the elbow.', { beetleshell: 2, colossusfur: 1, beetletusk: 1 }],
+  ['legs', 'varkleatherlegs', 'Tuskhide Leggings', 6, 'Fur-lined hide leggings with banded shell knee plates.', { colossusfur: 3, beetleshell: 3 }],
+  ['boots', 'varkleatherboots', 'Tuskhide Boots', 4, 'Shaggy fur boots capped in beetle shell with a gold toe band.', { colossusfur: 2, beetleshell: 2 }],
+]);
+armorSetReq('varkarn', 'varkarncloth', 40, [
+  ['helm', 'varkclothhood', 'Veinweave Hood', 3, 'A maroon hood edged in gold thread, a shard of vein crystal at the brow and a fur lining that frames the face.', { colossusfur: 3, beetleshell: 1 }],
+  ['chest', 'varkclothrobe', 'Veinweave Robe', 7, 'Maroon robes woven from colossus fur and banded in gold, with a fur mantle, amber crystal veins running down to the hem and a ruby clasp.', { colossusfur: 6, beetleshell: 2, veincrystal: 1 }],
+  ['arms', 'varkclothgloves', 'Veinweave Gloves', 2, 'Fur-cuffed gloves under wide sleeves banded in gold, an amber shard floating over each shoulder.', { colossusfur: 2, beetletusk: 1 }],
+  ['legs', 'varkclothlegs', 'Veinweave Trousers', 4, 'Soft maroon trousers bound at the knee with gold cord.', { colossusfur: 4, beetleshell: 1 }],
+  ['boots', 'varkclothboots', 'Veinweave Slippers', 2, 'Fur slippers with a gold band and an amber glint at the heel.', { colossusfur: 2, beetleshell: 1 }],
+  ['book', 'varkbook', 'Primordial Grimoire', 0, 'A tome bound in chitin plate with gold corners, clasped by two small tusks. A ruby compound eye stares from the cover, ringed in vein crystal.', { veincrystal: 1, rubyfacet: 1, ironhideplate: 2, colossusfur: 1 }, { mana: 84, spell: 0.22 }],
 ]);
 armorSetReq(VOLC, 'volcanumset', 40, [
   ['helm', 'volchelm', 'Cinderscale Helm', 4, 'An obsidian helm with purple spines and eyes that glow like vents.', { cinderscale: 4, spirehorn: 1, lavavein: 1 }],
@@ -960,6 +1029,9 @@ export const SETS = [
   set('grandioseset', 'Tidescale Plate', 'grandiose', 'metal', 'Warrior', { hp: 10, stamina: 18 }, 'Full set: +10 max health (5 hearts) and +18 max stamina.'),
   set('grandioseleather', 'Abyssal Leathers', 'grandiose', 'leather', 'Ranger', { stamina: 64, crit: 0.13 }, 'Full set: +64 max stamina and +13% critical chance.'),
   set('grandiosecloth', 'Deepweave Robes', 'grandiose', 'cloth', 'Mage', { mana: 96, spell: 0.24 }, 'Full set: +96 max mana and +24% spell damage.'),
+  set('varkarnset', 'Ironhide Plate', 'varkarn', 'metal', 'Warrior', { hp: 12, stamina: 20 }, 'Full set: +12 max health (6 hearts) and +20 max stamina.'),
+  set('varkarnleather', 'Tuskhide Leathers', 'varkarn', 'leather', 'Ranger', { stamina: 70, crit: 0.14 }, 'Full set: +70 max stamina and +14% critical chance.'),
+  set('varkarncloth', 'Veinweave Robes', 'varkarn', 'cloth', 'Mage', { mana: 104, spell: 0.26 }, 'Full set: +104 max mana and +26% spell damage.'),
   set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 8, stamina: 16 }, 'Full set: +8 max health (4 hearts) and +16 max stamina.'),
   set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),

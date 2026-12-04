@@ -88,7 +88,7 @@ test('Oakhollow\'s Monster Gate is now a rune gate facing the town, and it leads
   assert.match(w, /placeRuneGate\(this, \{ name: 'oakhollow-gate', x: GATE\.x, z: GATE\.z, yaw: 0 \}\)/);
   assert.doesNotMatch(w, /M\.buildGate\(/, 'the old arch is gone');
   assert.doesNotMatch(w, /portalMat/);
-  assert.match(w, /return \[this\.cave, this\.volcano, this\.iceDen, this\.budgeNest, this\.tideDen, this\.fishingCharter, this\.falenstineKeep\]\.filter\(Boolean\);/);
+  assert.match(w, /return \[this\.cave, this\.volcano, this\.iceDen, this\.budgeNest, this\.tideDen, this\.fishingCharter, this\.falenstineKeep, this\.varkarnDen\]\.filter\(Boolean\);/);
   assert.match(src('../src/world/cave.js'), /game\.sky\.indoors = !den\.outdoor;/, 'daylight stays on under the open sky');
 });
 
@@ -159,7 +159,7 @@ test('its three attacks hit everyone in their area at once, on the server and in
   for (const s of GIANT_BUDGE_STATES) assert.match(s, /^[a-z][a-z0-9_]{0,23}$/, 'a state the World 1 protocol carries');
   const server = src('../server/world.js');
   assert.match(server, /if \(monster\.type === 'giantbudgedragon'\) \{\s*this\.tickGiantBudge\(/);
-  assert.match(server, /for \(const p of this\.players\.values\(\)\) \{[\s\S]{0,200}giantSkillHits\(winding,[\s\S]{0,120}this\.hurtByMonster\(monster, p, skill\.dmg, t\);/, 'every hunter in the area is hurt');
+  assert.match(server, /for \(const p of this\.players\.values\(\)\) \{[\s\S]{0,200}kit\.hits\(winding,[\s\S]{0,120}this\.hurtByMonster\(monster, p, skill\.dmg, t\);/, 'every hunter in the area is hurt');
   assert.equal(serverAnimState('giantbudgedragon', 'sweepwind'), 'sweepwind');
   assert.equal(serverAnimState('giantbudgedragon', 'attack'), 'slam');
 });

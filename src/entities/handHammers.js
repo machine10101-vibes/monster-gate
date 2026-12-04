@@ -92,6 +92,27 @@ const heads = {
     oval(4, 2, 3.4, 3.4, 6, t.glow2, true);
     form([[-16,-6],[-12,-9],[-6,-7],[-10,-4]], 7, t.guardHi, t.claw);
   },
+  // Varkarn: a domed chitin skull banded in gold, a tusk curving down off the face, horn spikes on the crown.
+  varkhammer(form, oval, t) {
+    form([[-15,-6],[-18,1],[-16,9],[-10,14],[-2,16],[7,14],[13,8],[15,0],[12,-7],[4,-10],[-8,-10]], 7, t.wrap, t.guard);
+    // The armoured trunk hangs off the face, ringed in gold.
+    form([[-16,-3],[-21,-7],[-23,-14],[-21,-21],[-17,-23],[-18,-17],[-17,-10],[-12,-7]], 5, t.wrapHi, t.guard);
+    form([[-22,-9],[-17,-11],[-17,-9],[-22,-7]], 6, t.guard, t.guardHi);
+    form([[-23,-16],[-18,-17],[-18,-15],[-23,-14]], 6, t.guard, t.guardHi);
+    form([[-12,13],[-10,21],[-7,14]], 3, t.horn, t.claw);
+    form([[-3,15],[0,24],[3,15]], 3, t.horn, t.claw);
+    form([[6,13],[9,20],[11,10]], 3, t.horn, t.claw);
+    form([[-19,-2],[-17,2],[13,2],[15,-2]], 8, t.guard, t.guardHi);
+    form([[0,2],[1,16],[3,16],[3,2]], 8, t.guard, t.guardHi);
+    form([[9,2],[10,11],[12,9],[12,2]], 8, t.guard, t.guardHi);
+    form([[-17,-6],[-9,-10],[4,-10],[12,-7],[11,-5],[4,-8],[-9,-8],[-16,-4]], 8, t.guard, t.guardHi);
+    form([[-14,-4],[-22,-4],[-28,0],[-31,7],[-30,15],[-27,20],[-27,12],[-25,6],[-21,2],[-14,2]], 3, t.horn, t.claw);
+    form([[12,-5],[19,-3],[23,3],[19,1],[12,2]], 3, t.horn, t.claw);
+    oval(-9, 7, 5, 5, 8.6, t.guardHi);
+    oval(-9, 7, 3.6, 3.6, 9.4, 0x8a1020, true);
+    oval(-10, 8, 1.4, 1.4, 9.9, 0xff3048, true);
+    oval(-6, -5, 1.8, 1.8, 8.6, t.glow, true);
+  },
   // Rex: deep snout, separated upper and lower jaws, and ivory teeth.
   rexhammer(form, oval) {
     form([[-22,0],[-21,7],[-15,10],[-6,11],[0,15],[8,12],[11,6],[7,-3],[1,-5],[-1,-2],[-7,1],[-10,-4],[-12,1],[-16,1],[-18,-4],[-19,0]], 6, 0xc4a67b, 0xf2d8a8);
@@ -171,9 +192,9 @@ const heads = {
 };
 
 export function monsterHandHammers(kit) {
-  const { budge, dark, frost, volcanum, iron, orc, tide } = kit.THEMES;
+  const { budge, dark, frost, volcanum, iron, orc, tide, vark } = kit.THEMES;
   const grips = {
-    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide,
+    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark,
     rexhammer: orc, holyhammer: iron, tigerhammer: budge, raptorhammer: orc,
     piratehammer: iron, cursedhammer: orc, sandwormhammer: orc,
     scorpionhammer: orc, orcwarhammer: orc, demonhammer: volcanum, wardenhammer: iron,

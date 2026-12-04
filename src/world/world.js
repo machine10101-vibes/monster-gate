@@ -17,6 +17,7 @@ import { buildCave } from './cave.js';
 import { buildVolcanoDen } from './volcanoDen.js';
 import { buildIceDen } from './iceDen.js';
 import { buildBudgeNest } from './budgeNest.js';
+import { buildVarkarnDen } from './varkarnDen.js';
 import { buildTideDen } from './tideDen.js';
 import { buildFishingVillage } from './fishingVillage.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
@@ -117,6 +118,7 @@ export class World {
     if (this.volcano?.contains(x, z)) return this.volcano.heightAt(x, z);
     if (this.iceDen?.contains(x, z)) return this.iceDen.heightAt(x, z);
     if (this.budgeNest?.contains(x, z)) return this.budgeNest.heightAt(x, z);
+    if (this.varkarnDen?.contains(x, z)) return this.varkarnDen.heightAt(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.heightAt(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.heightAt(x, z);
     if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.heightAt(x, z);
@@ -157,7 +159,7 @@ export class World {
     return this.heightAt(x, z) < WATER_Y;
   }
   zoneAt(x, z) {
-    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
+    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
     const land = this.landAt(x, z);
     if (!land) return ZONE.MOUNTAIN;
     const lx = Math.floor(x) - land.x0;
@@ -176,6 +178,7 @@ export class World {
     if (this.volcano?.contains(x, z)) return this.volcano.walkable(x, z);
     if (this.iceDen?.contains(x, z)) return this.iceDen.walkable(x, z);
     if (this.budgeNest?.contains(x, z)) return this.budgeNest.walkable(x, z);
+    if (this.varkarnDen?.contains(x, z)) return this.varkarnDen.walkable(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.walkable(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.walkable(x, z);
     if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.walkable(x, z);
@@ -527,10 +530,12 @@ export class World {
     this.volcano = buildVolcanoDen(this);
     this.iceDen = buildIceDen(this);
     this.budgeNest = buildBudgeNest(this);
+    this.varkarnDen = buildVarkarnDen(this);
     this.tideDen = buildTideDen(this);
     this.fishingCharter = buildFishingCharterDen(this);
     registerCharterSpots(this);
     this.placeGrottoGate();
+    this.placeIronhideGate();
     this.falenstine = dressFalenstine(this);
     this.falenstineKeep = buildFalenstineKeep(this);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
@@ -1481,7 +1486,7 @@ export class World {
     this.streamRadius = radius;
     const pull = (obj) => {
       if (!obj) return;
-      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.tideDen?.group || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
+      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.tideDen?.group || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
         for (const child of [...obj.children]) pull(child);
         return;
       }
@@ -1812,7 +1817,7 @@ export class World {
 
   /** The dens, each its own small map: the Darksycle cave, the Volcano Den, the Frozen Throne, the Budge Nest and the castle of Falenstine (the city itself is open world). */
   get dens() {
-    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep].filter(Boolean);
+    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen].filter(Boolean);
   }
 
   /** The den whose map holds this position, if any. */
@@ -1852,6 +1857,24 @@ export class World {
     if (!this.tideDen || !this.lands?.some((l) => l.kind === 'lagoon')) return;
     const g = this.tideDen.outerGate;
     placeRuneGate(this, { name: 'grotto-gate', x: g.x, z: g.z, yaw: g.yaw });
+  }
+
+  /** The rune gate on the open sand west of the Oasis: the way into the Ironhide Hollow, Varkarn's lair. */
+  placeIronhideGate() {
+    if (!this.varkarnDen || !this.lands?.some((l) => l.desert)) return;
+    const g = this.varkarnDen.outerGate;
+    placeRuneGate(this, { name: 'ironhide-gate', x: g.x, z: g.z, yaw: g.yaw });
+    // Amber crystals of the living vein break the sand in an arc behind it.
+    const amber = [1, 2, 3].map((k) => M.buildCrystal(k + 40, 0xffb040));
+    for (let i = 0; i < 7; i++) {
+      const a = g.yaw + Math.PI + (i - 3) * 0.5;
+      const reach = 6.2 + (i % 2) * 1.4;
+      const cx = g.x + Math.sin(a) * reach;
+      const cz = g.z + Math.cos(a) * reach;
+      this.putAt(amber[i % 3], cx, cz, a, 2.2 + (i % 3) * 0.7);
+      this.circle(cx, cz, 0.45);
+    }
+    this.lightSpots.push({ x: g.x + Math.sin(g.yaw) * 2, y: this.heightAt(g.x, g.z) + 2.4, z: g.z + Math.cos(g.yaw) * 2, color: 0xffb040 });
   }
 
   placeWaygate() {
