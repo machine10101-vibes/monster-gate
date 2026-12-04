@@ -1209,3 +1209,15 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Not verified:** the gear panel's hover card, touch layout on a phone, hotbar-assign click, multi-action items (fish Eat/Cook, bones, logs) through the new menu.
 
 **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — Item cards on inspect, storage and right-click menus
+
+**Task:** use the item-card style when inspecting another hunter and when right-clicking an item.
+
+**Change:** `src/ui/inspect.js` (slots hover the card; a clicked slot shows the same card in the side column), `src/ui/itemMenu.js` (`openItemMenu` takes an optional card that heads the menu), `src/ui/storage.js` (cells hover the card; the right-click menu is headed by it), `specTip` in `src/ui/itemTip.js` for parts and goods.
+
+**Verification:** `npx vite build` passed; `npm test` 975/975. Browser: inspect window opened with sample gear, clicked slot showed the card (name, slot, defense, chance on hit, set, lore, drop chance); no page errors.
+
+**Not verified:** the storage box hover and right-click menu in the browser — the harness could not keep the storage window open away from a storage box (two attempts; cell not clickable, window closed). Inspect hover screenshot not reviewed, only the clicked state.
+
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
