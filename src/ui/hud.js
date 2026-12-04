@@ -120,6 +120,9 @@ function landMapLabels(world) {
     const pin = chartedAnchor(gilantre.x / gilantre.n, gilantre.z / gilantre.n);
     if (pin) labels.push({ name: 'Gilantre', x: pin.x, z: pin.z, city: true, charted: true });
   }
+  // Continent identity sits in the western sea beside Noreldin so it remains
+  // readable without covering city and region names.
+  labels.push({ name: 'Noreldin', x: -500, z: 40, continent: true, charted: true });
   const marks = [
     { name: 'Monster Gate', x: GATE.x, z: GATE.z - 14, landmark: true },
     { name: 'Greyrock Pit', x: MINE.x + 4, z: MINE.z - 14, landmark: true },
@@ -941,7 +944,7 @@ export class HUD {
       for (const label of placed) {
         if (!label.visible) continue;
         const b = document.createElement('b');
-        b.className = 'playmap-label' + (label.city ? ' city' : label.kind === 'uncharted' ? ' uncharted' : label.kind === 'minor' ? ' minor' : ' landmark') + (label.side ? ' side-' + label.side : '');
+        b.className = 'playmap-label' + (label.kind === 'continent' ? ' continent' : label.city ? ' city' : label.kind === 'uncharted' ? ' uncharted' : label.kind === 'minor' ? ' minor' : ' landmark') + (label.side ? ' side-' + label.side : '');
         b.textContent = label.name;
         const atPin = !!label.side;
         b.style.left = (atPin ? label.ax : label.x).toFixed(2) + '%';
