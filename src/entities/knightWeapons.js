@@ -383,6 +383,22 @@ export function demonShieldVoxels() {
 /* and the voxel is half the size, so they sit in the hand unchanged. */
 /* ================================================================ */
 
+/** A crystal spike of a few shrinking blocks (voxel coordinates). fn(x, y, z, t). */
+function blockSpike(c, x, y, z, dx, dy, dz, len, r0, fn, r1 = 0.6) {
+  const l = Math.hypot(dx, dy, dz) || 1;
+  const d = [dx / l, dy / l, dz / l];
+  const n = Math.max(3, Math.min(6, Math.round(len / 4)));
+  for (let k = 0; k < n; k++) {
+    const t = (k + 0.5) / n;
+    const r = Math.max(0.5, Math.round((r0 + (r1 - r0) * (k / (n - 1))) * 2) / 2);
+    const o = [x + d[0] * len * t, y + d[1] * len * t, z + d[2] * len * t];
+    const h = d.map((v) => r + (Math.abs(v) * len) / (2 * n));
+    for (let iz = Math.round(o[2] - h[2]); iz < Math.round(o[2] + h[2]); iz++)
+      for (let iy = Math.round(o[1] - h[1]); iy < Math.round(o[1] + h[1]); iy++)
+        for (let ix = Math.round(o[0] - h[0]); ix < Math.round(o[0] + h[0]); ix++) c.set(ix, iy, iz, fn(ix, iy, iz, t));
+  }
+}
+
 /** A dense painter over a fixed box of voxel coordinates, for models too big for the sparse one. */
 function dense(x0, x1, y0, y1, z0, z1) {
   const M = new VoxelModel(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1);
@@ -418,7 +434,7 @@ export function holyKnightHammerVoxels() {
   const gold = (x, y, z, s = 0) => (((x + y + z) & 3) === 0 ? J(H.goldHi, x, y, z, 60 + s, 0.03) : J(H.gold, x, y, z, 61 + s, 0.04));
   const goldLo = (x, y, z, s = 0) => J(H.goldLo, x, y, z, 62 + s, 0.05);
   const stone = (x, y, z, tone = 1) => shade(J(pick(H.stone, x >> 2, y >> 2, z >> 2, 41), x, y, z, 42, 0.07), tone);
-  const deep = (x, y, z) => J(hash3(x >> 1, y >> 1, z >> 1, 43) < 0.3 ? H.stoneLo : H.stoneDeep, x, y, z, 44, 0.08);
+  const deep = (x, y, z) => J(hash3(x >> 1, y >> 1, z >> 1, 43) < 0.35 ? H.stone[3] : H.stoneLo, x, y, z, 44, 0.08);
 
   // Haft: banded bronze, ringed like stacked discs.
   for (let z = -36; z <= 132; z++)
@@ -515,13 +531,14 @@ export function demonKnightSwordVoxels() {
     return J(ph ? D.leatherLo : (z & 3) === 0 ? D.leatherHi : D.leather, x, y, z, 75, 0.07);
   });
   for (const z of [-8, 8, 24]) rod(c, z, z + 1, 5.8, (x, y, zz) => J(D.crack, x, y, zz, 76, 0.1));
-  ball(c, 0, 0, -28, 7.6, (x, y, z, d) => (d > 0.8 ? dark(x, y, z) : steel(x, y, z)));
-  for (const [dx, dy, dz] of [[0, 0, -1], [1, 0, -0.4], [-1, 0, -0.4], [0, 1, -0.4], [0, -1, -0.4]]) spike(c, dx * 6, dy * 6, -28 + dz * 6, dx, dy, dz, 11, 3.2, tip(0), 0.7);
+  rod(c, -35, -22, 6.8, (x, y, z) => (z === -35 || z === -22 ? J(D.edge, x, y, z, 76, 0.1) : steel(x, y, z)));
+  blockSpike(c, 0, 0, -35, 0, 0, -1, 14, 3.4, tip(0));
+  for (const s of [-1, 1]) blockSpike(c, s * 6, 0, -29, s, 0, -0.5, 9, 2.4, tip(0));
 
   // Crossguard: a heavy bar that droops at the ends into hooked spikes.
   for (let x = -32; x < 32; x++) {
     const u = Math.abs(x + 0.5) / 32;
-    const drop = Math.round(u * u * 8);
+    const drop = Math.round(u * u * 4) * 2;
     for (let y = -6; y < 6; y++)
       for (let z = 34; z < 44; z++) {
         if (u > 0.55 && (y < -4 || y > 3)) continue;
@@ -530,11 +547,11 @@ export function demonKnightSwordVoxels() {
       }
   }
   for (const s of [-1, 1]) {
-    spike(c, s * 31, -0.5, 36, s * 0.8, 0, -1, 22, 4.6, tip(2), 0.7);
-    spike(c, s * 28, 0, 42, s * 0.5, 0, 1, 15, 3.8, tip(3), 0.7);
-    spike(c, s * 14, 0, 43, s * 0.2, 0, 1, 9, 2.6, tip(4), 0.7);
+    blockSpike(c, s * 31, 0, 34, s * 0.8, 0, -1, 22, 3.6, tip(2));
+    blockSpike(c, s * 28, 0, 42, s * 0.5, 0, 1, 15, 3, tip(3));
+    blockSpike(c, s * 14, 0, 43, s * 0.2, 0, 1, 9, 2.2, tip(4));
   }
-  ball(c, 0, 0, 39, 7, (x, y, z, d) => (d < 0.55 ? D.glow : dark(x, y, z)));
+  for (let z = 32; z < 46; z++) for (let x = -7; x < 7; x++) if (Math.abs(x + 0.5) + Math.abs(z + 0.5 - 39) < 7.5) for (let y = -7; y < 7; y++) c.set(x, y, z, Math.abs(x + 0.5) + Math.abs(z + 0.5 - 39) > 5.4 ? J(D.edge, x, y, z, 77, 0.1) : dark(x, y, z));
   for (const y of [6, -7]) for (let z = 36; z <= 41; z++) for (let x = -3; x <= 2; x++) if (Math.abs(x + 0.5) + Math.abs(z - 38.5) < 3.4) c.set(x, y, z, Math.abs(x + 0.5) + Math.abs(z - 38.5) < 1.6 ? D.glowCore : D.glowMid, true);
 
   // Blade: a broad black slab, saw-toothed down both edges, thinning from spine to edge.
@@ -550,7 +567,7 @@ export function demonKnightSwordVoxels() {
     if (t < 0.05 || t > 0.92) return 0;
     const k = (z + phase) % 18;
     const depth = 6 + Math.floor(hash3(Math.floor((z + phase) / 18), phase, 0, 77) * 3) * 2.5;
-    return Math.max(0, depth - k * 0.8);
+    return Math.max(0, depth - Math.floor(k / 4) * 3.2);
   };
   for (let z = Z0; z <= Z1; z++) {
     const hw = hwAt(z);
@@ -663,7 +680,7 @@ export function demonKnightShieldVoxels() {
       const rim = ed <= 4;
       const rim2 = ed <= 8 && !rim;
       const top = rim ? 8 : rim2 ? 6 : 4;
-      for (let y = 0; y < top; y++) c.set(x, y, z, y >= top - 2 ? (rim ? J(ed <= 2 ? D.spikeTip : D.edge, x, y, z, 93, 0.1) : dark(x, y, z, 1)) : shade(dark(x, y, z, 2), 0.7));
+      for (let y = 0; y < top; y++) c.set(x, y, z, y >= top - 2 ? (rim ? J(ed <= 1 ? D.spikeTip : ed <= 2 ? D.edge : D.plateHi, x, y, z, 93, 0.1) : dark(x, y, z, 1)) : shade(dark(x, y, z, 2), 0.7));
       if (rim || rim2) continue;
       const row = Math.floor((z + 80) / 8);
       const off = (row & 1) * 6;
@@ -677,9 +694,9 @@ export function demonKnightShieldVoxels() {
     const n = Math.ceil(len * 1.6);
     for (let i = 0; i <= n; i++) {
       const t = i / n;
-      const half = Math.max(0.6, hw * (1 - t));
+      const half = Math.max(0.6, hw * (1 - Math.floor(t * 4) / 4));
       for (let u = -half; u <= half; u += 0.5)
-        for (let y = 1; y < (t < 0.5 ? 6 : 4); y++) {
+        for (let y = 1; y < 5; y++) {
           const vx = Math.floor(x + nx * len * t - nz * u);
           const vz = Math.floor(z + nz * len * t + nx * u);
           c.set(vx, y, vz, t > 0.7 || Math.abs(u) > half - 1 ? J(t > 0.7 ? D.spikeTip : D.edge, vx, y, vz, 98, 0.1) : dark(vx, y, vz, 4 + k));
@@ -692,7 +709,7 @@ export function demonKnightShieldVoxels() {
       const hw = hwAt(z);
       if (hw < 4) continue;
       const topness = Math.max(0, 1 - (z - ZT) / 52);
-      if (rng.next() > 0.2 + topness * 0.2) continue;
+      if (rng.next() > 0.15 + topness * 0.2) continue;
       const nx = s * hw;
       const nz = (z - ZC) * 0.6;
       const nl = Math.hypot(nx, nz) || 1;

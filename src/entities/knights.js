@@ -167,20 +167,19 @@ const band = (M, y0, y1, fn, pred = null) => skin(M, N(y0), N(y1) - 1, fn, pred 
 const spk = (M, x, y, z, dx, dy, dz, len, r0, fn, r1 = 0.3) => spike(M, x * K, y * K, z * K, dx, dy, dz, len * K, r0 * K, fn, r1 * K);
 const tub = (M, pts, r0, r1, fn) => tube(M, pts.map((p) => [p[0] * K, p[1] * K, p[2] * K]), r0 * K, r1 * K, fn);
 
-/** A square-sectioned crystal spike in units: reads as a shard and meshes into few faces. */
+/** A crystal spike in units, built of a few shrinking blocks: reads as a splintered shard and meshes into few faces. */
 function qspike(M, x, y, z, dx, dy, dz, len, r0, fn, r1 = 0.25) {
   const l = Math.hypot(dx, dy, dz) || 1;
-  const n = Math.ceil(len * K * 1.5);
-  for (let k = 0; k <= n; k++) {
-    const t = k / n;
-    const r = (r0 + (r1 - r0) * t) * K;
-    const px = (x + (dx / l) * len * t) * K;
-    const py = (y + (dy / l) * len * t) * K;
-    const pz = (z + (dz / l) * len * t) * K;
-    for (let iz = Math.round(pz - r); iz < Math.round(pz + r); iz++)
-      for (let iy = Math.round(py - r); iy < Math.round(py + r); iy++)
-        for (let ix = Math.round(px - r); ix < Math.round(px + r); ix++) M.set(ix, iy, iz, fn(ix, iy, iz, t));
-    if (r < 0.5) M.set(Math.floor(px), Math.floor(py), Math.floor(pz), fn(Math.floor(px), Math.floor(py), Math.floor(pz), t));
+  const d = [dx / l, dy / l, dz / l];
+  const n = Math.max(3, Math.min(7, Math.round((len * K) / 4)));
+  for (let k = 0; k < n; k++) {
+    const t = (k + 0.5) / n;
+    const r = Math.max(0.5, Math.round((r0 + (r1 - r0) * (k / (n - 1))) * K * 2) / 2);
+    const c = [(x + d[0] * len * t) * K, (y + d[1] * len * t) * K, (z + d[2] * len * t) * K];
+    const h = d.map((v) => r + (Math.abs(v) * len * K) / (2 * n));
+    for (let iz = Math.round(c[2] - h[2]); iz < Math.round(c[2] + h[2]); iz++)
+      for (let iy = Math.round(c[1] - h[1]); iy < Math.round(c[1] + h[1]); iy++)
+        for (let ix = Math.round(c[0] - h[0]); ix < Math.round(c[0] + h[0]); ix++) M.set(ix, iy, iz, fn(ix, iy, iz, ((ix / K - x) * d[0] + (iy / K - y) * d[1] + (iz / K - z) * d[2]) / len));
   }
 }
 
@@ -246,7 +245,7 @@ function flatHorn(M, pts, z, th, r0, r1, fn) {
  * in saw teeth. lenFn(k) gives tooth k its length in units; teeth are w units wide along the rim.
  */
 function fringe(M, cx, cz, yTop, rx, rz, w, lenFn, fn, o = {}) {
-  const { th = 2, p = 2.4, base = 0.6, keep = null } = o;
+  const { th = 2, p = 2.4, base = 0.6, keep = null, seed = 0 } = o;
   const X = cx * K;
   const Z = cz * K;
   const RX = rx * K;
@@ -261,10 +260,13 @@ function fringe(M, cx, cz, yTop, rx, rz, w, lenFn, fn, o = {}) {
       if ((Math.abs(dx) / RX) ** p + (Math.abs(dz) / RZ) ** p > 1) continue;
       if ((Math.abs(dx) / (RX - th)) ** p + (Math.abs(dz) / (RZ - th)) ** p <= 1) continue;
       if (keep && !keep(dx / K, dz / K)) continue;
-      const a = (Math.atan2(dx / RX, dz / RZ) / (Math.PI * 2) + 1) % 1;
+      // Teeth of uneven width, each cut in three blunt steps.
+      const a0 = (Math.atan2(dx / RX, dz / RZ) / (Math.PI * 2) + 1) % 1;
+      const a = (a0 + (Math.sin(a0 * 61.3 + seed) * 0.32) / teeth + 1) % 1;
       const k = Math.floor(a * teeth);
       const f = a * teeth - k;
-      const len = Math.round((base + lenFn(k) * (1 - Math.abs(2 * f - 1))) * K / 2) * 2;
+      const full = lenFn(k) * K;
+      const len = Math.round(base * K + (Math.ceil((1 - Math.abs(2 * f - 1)) * 3) / 3) * full);
       for (let q = 0; q < len; q++) M.set(x, Y1 - 1 - q, z, fn(x, Y1 - 1 - q, z, (q + 0.5) / len, f));
     }
 }
@@ -400,29 +402,25 @@ function holyHead() {
   H.as(4);
   tiers(H, CX, CZ + 3.2, [[6.6, 22, 7.5, 7.5]], wh(1.08), 3.4);
   tiers(H, CX, CZ + 9.8, [[6.6, 21, 1.5, 2.2]], wh(1.12), 2);
-  H.as(5); tiers(H, CX, CZ - 0.5, [[22, 24.4, 9.6, 10.3], [24.4, 26.6, 8.5, 9.2], [26.6, 28, 6.6, 7.4], [28, 29, 4, 4.8]], wh(1.07));
+  H.as(5); tiers(H, CX, CZ - 0.5, [[22, 24.4, 9.7, 10.4], [24.4, 26, 9, 9.7], [26, 27.4, 8, 8.7], [27.4, 28.6, 6.6, 7.3], [28.6, 29.6, 4.8, 5.4], [29.6, 30.2, 2.8, 3.2]], wh(1.07));
   trim(H, goldTrim, 2);
   H.as(DECO);
 
-  // Eye slit: a dark band, a nose bar left standing, two burning white eyes.
-  for (let y = N(16.2); y < N(19.8); y++)
-    for (let x = N(CX - 6.2); x < N(CX + 6.2); x++) {
-      const dx = Math.abs(x + 0.5 - CX * K) / K;
-      if (dx < 1.5) continue;
-      const lift = dx > 3.6 ? 0.6 : 0;
-      if (y < N(16.2 + lift) || y >= N(18.8 + lift)) continue;
+  // Eye slit: a dark band either side of the keel, and in it two burning white eyes.
+  for (let y = N(16.4); y < N(19.6); y++)
+    for (let x = N(CX - 6.4); x < N(CX + 6.4); x++) {
       const z = frontZ(H, x, y);
-      if (z < 0) continue;
+      if (z < 0 || z > N(CZ + 10.8)) continue;
       for (let k = 0; k < 3; k++) H.clear(x, y, z - k);
-      H.set(x, y, z - 3, J(0x0b0c10, x, y, z, 31, 0.2));
+      H.set(x, y, z - 3, J(0x08090c, x, y, z, 31, 0.2));
     }
   for (const s of [-1, 1])
-    for (let k = 0; k < 7; k++) {
-      const x = s > 0 ? N(CX + 2) + k : N(CX - 2) - 1 - k;
-      const y0 = N(17) + (k > 3 ? 1 : 0) + (k > 5 ? 1 : 0);
-      for (let dy = 0; dy < (k < 6 ? 2 : 1); dy++) {
+    for (let k = 0; k < 6; k++) {
+      const x = s > 0 ? N(CX + 2.2) + k : N(CX - 2.2) - 1 - k;
+      const y0 = N(17.4) + (k > 2 ? 1 : 0) + (k > 4 ? 1 : 0);
+      for (let dy = 0; dy < (k === 0 || k === 5 ? 1 : 2); dy++) {
         const z = frontZ(H, x, y0 + dy);
-        if (z >= 0) H.set(x, y0 + dy, z, k > 0 && k < 5 ? 0xffffff : HOLY.glowCore, true);
+        if (z >= 0) H.set(x, y0 + dy, z, k > 0 && k < 5 ? 0xffffff : HOLY.glowHi, true);
       }
     }
   // Gold: brow band, the frame of the slit, the keel and the hem.
@@ -442,7 +440,7 @@ function holyHead() {
       }
   }
   band(H, 6.6, 21, (x, y, z) => ((y >> 1) % 4 === 0 ? goldLo(x, y, z, 22) : gold(x, y, z, 23)), (x, y, z) => z > CZ + 9.4 && Math.abs(x - CX) < 1.6 && (y < 15.6 || y > 16.4));
-  emblem(H, 2, 1, CX, 25.4, 3.2, 3.2, { seed: 4 });
+  emblem(H, 2, 1, CX, 24.8, 3, 3.4, { seed: 4 });
 
   // Crown: a comb along the skull, a tall prong over the brow and swept wings at the temples.
   for (let z = N(CZ - 9.5); z <= N(CZ + 7); z++) {
@@ -451,7 +449,7 @@ function holyHead() {
     const h = Math.max(2, Math.round(((4.2 - Math.abs(z / K - (CZ - 1)) * 0.22) * K) / 2) * 2);
     for (let k = 1; k <= h; k++) for (const x of [CX * K - 1, CX * K]) H.set(x, y0 + k, z, k >= h - 1 ? HOLY.goldHi : gold(x, y0 + k, z, 24));
   }
-  qspike(H, CX, 22, CZ + 9.4, 0, 1, 0.12, 14, 1.3, goldTip(25));
+  qspike(H, CX, 27, CZ + 5.6, 0, 1, 0.1, 10, 1.3, goldTip(25));
   for (const s of [-1, 1]) {
     const xs = (v) => CX + s * v;
     const wing = (x, y, z, t) => (t > 0.8 ? HOLY.goldHi : (t * 9) % 1 < 0.2 ? goldLo(x, y, z, 26) : gold(x, y, z, 27));
@@ -465,8 +463,6 @@ function holyHead() {
 }
 
 const CAPE_H = 64;
-/** The cape hangs a little open at the hem; the lean is in the mesh, not the voxels. */
-const CAPE_LEAN = Math.atan2(4, CAPE_H);
 function holyCape() {
   const C = new Sculpt(92, CAPE_H + 8, 30);
   const CXu = 46;
@@ -492,7 +488,7 @@ function holyCape() {
       if (tear && (x + 200) % 6 >= 2 && (x + 200) % 6 <= 3) continue;
       // Fluted like hanging cloth: the fold depends on where across the cape, never on the height.
       const w0 = dx / 46;
-      const z = Math.round((12 + w0 * w0 * 9 + Math.round(Math.sin(dx * 0.42) * 1.2) * 0.5) * K);
+      const z = Math.round((8.5 + w0 * w0 * 9 + Math.round(Math.sin(dx * 0.42) * 1.2) * 0.5) * K);
       const fold = 0.93 + 0.07 * Math.sin(dx * 0.42 + 0.6);
       const side = (1 - au) * half;
       const edge = side < 1.5 || yu < hem + 1.5 || yu > topU - 1.2;
@@ -575,7 +571,7 @@ function holyArm(s) {
   // Pauldron: tiers stepping up to a dome, a fin and gold prongs toward the neck.
   A.as(3); tiers(A, PX, CZ, [[38.6, 41.6, 11.2, 10.8]], wh(0.97));
   A.as(4); tiers(A, PX, CZ, [[41.6, 45, 12.6, 12]], wh(1.02));
-  A.as(5); tiers(A, PX - s * 0.3, CZ, [[45, 48.6, 12.4, 12], [48.6, 51.6, 11.3, 11], [51.6, 53.8, 9.4, 9.2], [53.8, 55.4, 6.6, 6.6]], wh(1.08));
+  A.as(5); tiers(A, PX - s * 0.3, CZ, [[45, 47.6, 12.4, 12], [47.6, 50, 11.8, 11.4], [50, 52, 10.6, 10.4], [52, 53.6, 8.8, 8.6], [53.6, 54.8, 6.4, 6.4], [54.8, 55.6, 3.6, 3.6]], wh(1.08));
   A.as(6); tiers(A, CX + s * 6.6, CZ - 1, [[52, 58.4, 1.5, 7], [58.4, 61.4, 1.5, 4.4]], wh(1.05), 4);
   trim(A, goldTrim, 2);
   A.as(DECO);
@@ -587,8 +583,8 @@ function holyArm(s) {
   qspike(A, CX + s * 2.6, 53.8, CZ + 3.6, -s * 0.12, 1, 0.2, 8, 1.1, goldTip(57));
   qspike(A, CX + s * 2.2, 53.8, CZ - 4.8, -s * 0.12, 1, -0.25, 6.5, 1, goldTip(58));
   // Crosses: the pauldron's face and flank, the vambrace's face and flank.
-  emblem(A, 2, 1, PX, 48.4, 5, 5, { seed: 1 });
-  emblem(A, 0, s, CZ, 48.2, 5, 5, { seed: 5 });
+  emblem(A, 2, 1, PX, 48, 5, 5, { seed: 1, raise: 1 });
+  emblem(A, 0, s, CZ, 48, 5, 5, { seed: 5, raise: 1 });
   emblem(A, 2, 1, CX, 15.4, 4.2, 4.4, { seed: 2 });
   emblem(A, 0, s, CZ, 15.4, 4.2, 4.4, { seed: 6 });
   shadeAll(A);
@@ -619,8 +615,8 @@ function holyLeg() {
   band(L, 8.6, 9.8, (x, y, z) => gold(x, y, z, 64));
   band(L, 39.4, 40.6, (x, y, z) => gold(x, y, z, 70));
   band(L, 8.6, 18, (x, y, z) => ((y >> 1) % 3 === 0 ? goldLo(x, y, z, 66) : gold(x, y, z, 67)), (x, y, z) => z > CZ + 7.6);
-  emblem(L, 2, 1, CX, 20.8, 4.4, 3.4, { seed: 8 });
-  emblem(L, 2, 1, CX, 31.6, 5.2, 7.4, { big: true, seed: 3 });
+  emblem(L, 2, 1, CX, 20.8, 4.4, 3.4, { seed: 8, raise: 1 });
+  emblem(L, 2, 1, CX, 31.6, 5.2, 7.4, { big: true, seed: 3, raise: 1 });
   for (const sd of [-1, 1]) emblem(L, 0, sd, CZ + 0.3, 31.6, 4.4, 4.6, { seed: 12 });
   shadeAll(L);
   return L;
@@ -630,32 +626,28 @@ function holyLeg() {
 /* DEMON KNIGHT                                                        */
 /* ================================================================== */
 
-/** Black plate painted as splintered obsidian: a field of hanging shards, ashen along their edges. */
+/** Black plate painted as splintered obsidian: uneven hanging shards in several charcoals, ashen along one edge. */
 const dk = (tone = 1, s = 5) => (x, y, z) => {
   const a = x + z;
-  const row = Math.floor(y / 10);
-  const off = (row & 1) * 4 + Math.floor(hash3(row, 0, 0, s) * 6);
-  const col = Math.floor((a + off) / 8);
-  const fx = (((a + off) % 8) + 8) % 8 - 3.5;
-  const fy = ((y % 10) + 10) % 10;
+  const row = Math.floor((y + Math.floor(hash3(a >> 3, 0, 0, s + 3) * 6)) / 11);
+  const off = Math.floor(hash3(row, 1, 0, s) * 9);
+  const col = Math.floor((a + off) / 7);
+  const fx = (((a + off) % 7) + 7) % 7;
   const h = hash3(col, row, 0, s + 1);
-  const tipY = Math.floor(h * 4);
-  const half = (fy - tipY) * 0.5 + 0.5;
-  let c;
-  if (fy < tipY || Math.abs(fx) > half) c = DEMON.deep;
-  else if (Math.abs(fx) > half - 1 || fy === tipY) c = h > 0.55 ? DEMON.edge : DEMON.plateHi;
-  else c = DEMON.plate[Math.floor(h * 4.99)];
-  return shade(c, tone * (0.86 + hash3(x, y, z, 77) * 0.28));
+  const h2 = hash3(col, row, 1, s + 2);
+  let c = DEMON.plate[Math.floor(h * 4.99)];
+  if (fx === 0) c = DEMON.deep;
+  else if (fx === 1 && h2 > 0.45) c = h2 > 0.8 ? DEMON.edge : DEMON.plateHi;
+  return shade(c, tone * (0.9 + hash3(x, y, z, 77) * 0.2));
 };
-const dEdge = (x, y, z) => J(hash3(x, y, z, 78) < 0.35 ? DEMON.plateHi : DEMON.edge, x, y, z, 81, 0.1);
-/** Spikes: black at the root, ashen along the upper half, pale at the very tip. */
-const spikeC = (s = 0) => (x, y, z, t) => (t > 0.84 ? DEMON.spikeTip : t > 0.5 && hash3(x, y, z, 70 + s) < (t - 0.5) * 1.6 ? DEMON.edge : J(pick(DEMON.spike, x >> 1, y >> 1, z >> 1, 70 + s), x, y, z, 71 + s, 0.14));
-/** Hanging shards: dark plate, a pale line down each flank, a pale point. */
+const dEdge = (x, y, z) => J(hash3(x, y, z, 78) < 0.5 ? DEMON.plateHi : DEMON.edge, x, y, z, 81, 0.08);
+/** Spikes: black at the root, lightening to ash, pale at the very tip. */
+const spikeC = (s = 0) => (x, y, z, t) => J(t > 0.86 ? DEMON.spikeTip : t > 0.66 ? DEMON.edge : t > 0.42 ? DEMON.plateHi : pick(DEMON.spike, x >> 1, y >> 1, z >> 1, 70 + s), x, y, z, 71 + s, 0.1);
+/** Hanging shards: dark plate, an ashen line down one flank, a pale point. */
 const hangC = (s = 0) => (x, y, z, t, f) => {
-  const flank = Math.abs(2 * f - 1);
-  if (t > 0.86) return DEMON.spikeTip;
-  if (flank > 1 - 0.26 - t * 0.3 && flank < 1 - t * 0.5) return J(DEMON.edge, x, y, z, 72 + s, 0.12);
-  return J(pick(DEMON.plate, x >> 2, y >> 2, z >> 2, 73 + s), x, y, z, 74 + s, 0.16);
+  if (t > 0.8) return J(DEMON.edge, x, y, z, 72 + s, 0.1);
+  if (f > 0.74 && f < 0.9) return J(DEMON.plateHi, x, y, z, 72 + s, 0.12);
+  return J(pick(DEMON.plate, x >> 2, y >> 2, z >> 2, 73 + s), x, y, z, 74 + s, 0.14);
 };
 const steelC = (i) => (x, y, z) => J(DEMON.steel[i], x, y, z, 80 + i, 0.1);
 const D_OY = 10;
@@ -680,7 +672,7 @@ function demonTorso() {
   trim(T, dEdge);
   T.as(DECO);
   // Splintered plate: every tier sheds a ragged hem of shards over the one below.
-  fringe(T, CX, CZ, ty(27), 19.6, 13.4, 3.4, lens(4.5, 9.5), hangC(0), { dz: 0 });
+  fringe(T, CX, CZ, ty(27), 19.6, 13.4, 3.4, lens(4.5, 9.5), hangC(0), { seed: 1 });
   fringe(T, CX, CZ + 1, ty(22.4), 17.8, 12.6, 3, lens(3, 6.5), hangC(1));
   fringe(T, CX, CZ, ty(15), 15.4, 11, 3, lens(4, 8), hangC(2));
   fringe(T, CX, CZ, ty(8), 13.2, 10, 2.8, lens(3, 6), hangC(3));
@@ -1115,7 +1107,6 @@ export function buildHolyKnight() {
     leg: { pivot: HL_PIVOT, knee: HL_KNEE, sx: 8, sy: 1.22 },
     clothPos: [0, 3, 10.5],
     capePos: [0, 29, -11],
-    capeLean: -CAPE_LEAN,
   }, holyKit);
   rig.dims = { upperArm: 18 * S, foreArm: 20 * S };
   const hammer = piece(holyKit.hammer, rig.gearMat, rig.glowMat);

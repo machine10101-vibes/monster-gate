@@ -11,17 +11,21 @@ import { greedyMesh } from './greedyMesh.js';
  * leather bracers, a hide loincloth under a fur belt, wrapped fur boots with
  * bare toes, and a crude jagged blade in the right fist.
  *
- * Painted in the old rig's units (0.032) at two voxels per unit, on the same
- * skeleton: a torso, a head, and arms and legs that split at the elbow and
- * knee. Colours are flat tones in small patches so the greedy mesher can fold
- * the doubled detail back into the old triangle budget.
+ * Painted in the old rig's units (0.032) on the same skeleton: a torso, a
+ * head, and arms and legs that split at the elbow and knee. DETAIL is how many
+ * voxels are carved per unit; every measurement below is in units, so the rig
+ * and the creature's size do not move with it. Colours are flat tones in small
+ * patches so the greedy mesher can fold the extra detail into few triangles.
  */
 const U = 0.032;
-const kit = sculptKit(2, U);
+const DETAIL = globalThis.__orcK || 1.5;
+const kit = sculptKit(DETAIL, U);
 const { K, put, newModel, blob, tube, curve } = kit;
 const VS = U / K;
+/** A length in units as a whole number of voxels, never less than `min`. */
+const vx = (u, min = 1) => Math.max(min, Math.round(u * K));
 
-const SKIN = [0x2f3819, 0x3d4821, 0x4c5829, 0x5c6931, 0x6d7a3b, 0x7f8c47];
+const SKIN = [0x2b3019, 0x383e20, 0x464d28, 0x565d30, 0x676f3a, 0x798246];
 const FUR = [0x2b2622, 0x3d3530, 0x51463f, 0x675b52, 0x7f7268, 0x978a7e];
 const LEATHER = [0x24160f, 0x342117, 0x452d1f, 0x573a28];
 const HIDE = [0x3e2a1c, 0x4c3524, 0x5b402c];
@@ -31,12 +35,18 @@ const MOUTH = 0x1a0c09;
 
 const clampi = (v, a, b) => (v < a ? a : v > b ? b : v);
 /** One flat tone out of a ramp: `lvl` picks it, patches `cs` voxels wide nudge it up or down. */
-const tone = (pal, lvl, x, y, z, seed, spread = 1.5, cs = 3) => globalThis.__flat ? pal[2] : pal[clampi(Math.round(lvl + (hash3(Math.floor(x / cs), Math.floor(y / cs), Math.floor(z / cs), seed) - 0.5) * spread), 0, pal.length - 1)];
-const skinC = (x, y, z, lvl = 2.6) => tone(SKIN, lvl, x, y, z, 11, 1.5);
-const furC = (x, y, z, lvl = 2) => tone(FUR, lvl, x, y, z, 21, 1.6);
-const leatherC = (x, y, z, lvl = 1.6) => tone(LEATHER, lvl, x, y, z, 31, 1.3, 2);
+const tone = (pal, lvl, x, y, z, seed, spread = 1.5, cs = 2) => pal[clampi(Math.round(lvl + (hash3(Math.floor(x / cs), Math.floor(y / cs), Math.floor(z / cs), seed) - 0.5) * spread), 0, pal.length - 1)];
+const skinC = (x, y, z, lvl = 2.6) => tone(SKIN, lvl, x, y, z, 11, 1.3, 3);
+/** Fur is drawn, not modelled: streaks of light and dark that run with the hang of the pelt. */
+const furC = (x, y, z, lvl = 2) => {
+  const cx = Math.floor(x / 3);
+  const cz = Math.floor(z / 3);
+  const run = Math.floor((y + hash3(cx, 0, cz, 22) * 9) / 9);
+  return FUR[clampi(Math.round(lvl + (hash3(cx, run, cz, 21) - 0.5) * 2.4), 0, 4)];
+};
+const leatherC = (x, y, z, lvl = 1.6) => tone(LEATHER, lvl, x, y, z, 31, 1.3);
 const hideC = (x, y, z, lvl = 1) => tone(HIDE, lvl, x, y, z, 33, 1.6);
-const ironC = (x, y, z, lvl = 1.6) => tone(IRON, lvl, x, y, z, 41, 1.5, 2);
+const ironC = (x, y, z, lvl = 1.6) => tone(IRON, lvl, x, y, z, 41, 1.5);
 
 /**
  * A rounded block (a superellipsoid) in units. The reference is built from
@@ -51,13 +61,15 @@ function slab(M, cx, cy, cz, rx, ry, rz, color, p = 3) {
         const dx = (x + 0.5 - cx) / rx;
         const dy = (y + 0.5 - cy) / ry;
         const dz = (z + 0.5 - cz) / rz;
-        if (Math.abs(dx) ** p + Math.abs(dy) ** p + Math.abs(dz) ** p <= 1) M.set(x, y, z, color(x, y, z, dx, dy, dz));
+        if (Math.abs(dx) ** p + Math.abs(dy) ** p + Math.abs(dz) ** p > 1) continue;
+        const c = color(x, y, z, dx, dy, dz);
+        if (c != null) M.set(x, y, z, c);
       }
 }
 
 /** A slab of muscle: lit from above and in front, shadowed underneath. */
-const muscle = (M, cx, cy, cz, rx, ry, rz, lvl = 2.6, p = 4) => slab(M, cx, cy, cz, rx, ry, rz, (x, y, z, dx, dy, dz) => skinC(x, y, z, lvl + dy * 0.9 + dz * 0.4), p);
-const furBlob = (M, cx, cy, cz, rx, ry, rz, lvl = 1.8) => slab(M, cx, cy, cz, rx, ry, rz, (x, y, z, dx, dy) => furC(x, y, z, lvl + dy * 0.8), 4);
+const muscle = (M, cx, cy, cz, rx, ry, rz, lvl = 2.6, p = 3.8) => slab(M, cx, cy, cz, rx, ry, rz, (x, y, z, dx, dy, dz) => skinC(x, y, z, lvl + dy * 0.9 + dz * 0.4), p);
+const furBlob = (M, cx, cy, cz, rx, ry, rz, lvl = 1.8, p = 2.8) => slab(M, cx, cy, cz, rx, ry, rz, (x, y, z, dx, dy) => furC(x, y, z, lvl + dy * 0.8), p);
 
 function frontZ(M, x, y) {
   for (let z = M.sz - 1; z >= 0; z--) if (M.has(x, y, z)) return z;
@@ -80,7 +92,6 @@ function segDist(x, y, a, b) {
  * tip. `p` and `len` are in units, `w` is the stick's width in voxels.
  */
 function tuft(M, p, d, len, w = 2, v = 0.5, pal = FUR) {
-  if (globalThis.__nofur) return;
   const l = Math.hypot(d[0], d[1], d[2]) || 1;
   const dir = [d[0] / l, d[1] / l, d[2] / l];
   const a = [Math.abs(dir[0]), Math.abs(dir[1]), Math.abs(dir[2])];
@@ -90,34 +101,78 @@ function tuft(M, p, d, len, w = 2, v = 0.5, pal = FUR) {
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1);
     const s = i / a[ax];
-    const ww = t > 0.62 ? Math.max(1, w - 1) : w;
+    const ww = Math.max(1, t > 0.85 ? w - 2 : t > 0.5 ? w - 1 : w);
     const k = t + (v - 0.5) * 0.45;
-    const c = pal[k < 0.28 ? 1 : k < 0.62 ? 3 : v > 0.72 ? 5 : 4];
+    const c = pal[k < 0.45 ? (v > 0.5 ? 2 : 1) : k < 0.86 ? 3 : 4];
     for (let j = 0; j < 3; j++) q[j] = Math.round(p[j] * K + dir[j] * s) - (j === ax ? 0 : ww >> 1);
     const e = [ax === 0 ? 1 : ww, ax === 1 ? 1 : ww, ax === 2 ? 1 : ww];
     for (let z = 0; z < e[2]; z++) for (let y = 0; y < e[1]; y++) for (let x = 0; x < e[0]; x++) M.set(q[0] + x, q[1] + y, q[2] + z, c);
   }
 }
+const WIDE = vx(1.5, 2);
+const THIN = vx(1, 1);
 
-/** Tufts spread evenly over an ellipsoid, each growing along `dir(normal, point)`. */
-function coat(M, c, r, seed, o) {
-  const { n = 40, len = [2.5, 5], dir, keep = null, w = 2 } = o;
+/**
+ * A ragged fringe round an ellipse in the xz plane: `n` spikes, each growing along dir(cos, sin).
+ * `keep(cos, sin)` drops the ones that would grow into the body.
+ */
+function fringe(M, c, rx, rz, n, len, seed, dir, keep = null, w = WIDE) {
   for (let i = 0; i < n; i++) {
-    const dy = 1 - (2 * (i + 0.5)) / n;
-    const rr = Math.sqrt(1 - dy * dy);
-    const a = i * 2.39996 + seed;
-    const d = [Math.cos(a) * rr, dy, Math.sin(a) * rr];
-    const p = [c[0] + d[0] * r[0] * 0.9, c[1] + d[1] * r[1] * 0.9, c[2] + d[2] * r[2] * 0.9];
-    if (keep && !keep(d, p)) continue;
-    const h1 = hash3(i, seed, 1, 700);
-    const h2 = hash3(i, seed, 2, 701);
-    tuft(M, p, dir(d, p), len[0] + (len[1] - len[0]) * h1, w, h2);
+    const a = ((i + hash3(i, seed, 3, 703) * 0.5) / n) * Math.PI * 2;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    if (keep && !keep(ca, sa)) continue;
+    const h = hash3(i, seed, 1, 700);
+    tuft(M, [c[0] + ca * rx, c[1], c[2] + sa * rz], dir(ca, sa), len[0] + (len[1] - len[0]) * h, Math.max(1, w - (h < 0.3 ? 1 : 0)), hash3(i, seed, 2, 701));
   }
 }
 
-/** Wraps a band `thick` voxels proud of whatever is already in the rows y0 <= y < y1 (units). */
+/**
+ * Hangs a ragged hem under everything in `F` and lays `F` into `M`: the rim of the pelt drops in
+ * square locks of uneven length, each ending in a point, the way the reference draws fur edges.
+ * Only empty space is filled, so the hem falls round the body rather than through it.
+ */
+function drape(M, F, len, seed, lvl = 2) {
+  const W = vx(2, 3);
+  const ring = vx(1.6, 2);
+  const low = new Int16Array(F.sx * F.sz).fill(-1);
+  for (let z = 0; z < F.sz; z++)
+    for (let x = 0; x < F.sx; x++)
+      for (let y = 0; y < F.sy; y++)
+        if (F.has(x, y, z)) {
+          low[x + F.sx * z] = y;
+          break;
+        }
+  const at = (x, z) => (x < 0 || z < 0 || x >= F.sx || z >= F.sz ? -1 : low[x + F.sx * z]);
+  for (let z = 0; z < F.sz; z++)
+    for (let x = 0; x < F.sx; x++) {
+      const y0 = at(x, z);
+      if (y0 < 0) continue;
+      let rim = false;
+      for (let dz = -ring; dz <= ring && !rim; dz += ring) for (let dx = -ring; dx <= ring; dx += ring) if (at(x + dx, z + dz) < 0) rim = true;
+      const cx = Math.floor(x / W);
+      const cz = Math.floor(z / W);
+      const h = hash3(cx, seed, cz, 710);
+      // Under the pelt the hem is one flat floor; only the rim hangs in locks.
+      const d = Math.round((rim ? len[0] + (len[1] - len[0]) * h : len[0]) * K);
+      const mid = x % W >= 1 && x % W < W - 1 && z % W >= 1 && z % W < W - 1;
+      const tip = vx(1);
+      for (let k = 1; k <= d; k++) {
+        if (rim && k > d - tip && !mid && W > 2) continue;
+        const y = y0 - k;
+        if (y < 0 || M.has(x, y, z)) continue;
+        const t = k / d;
+        M.set(x, y, z, FUR[clampi(Math.round(lvl - 0.6 + t * 2.2 + (h - 0.5) * 1.2), 0, 5)]);
+      }
+    }
+  for (let i = 0; i < F.data.length; i++) if (F.data[i]) M.data[i] = F.data[i];
+}
+const like = (M) => new VoxelModel(M.sx, M.sy, M.sz);
+
+/** Wraps a band `thick` units proud of whatever is already in the rows y0 <= y < y1 (units). color(x, y, z, pass) may return null. */
 function wrap(M, y0, y1, thick, color) {
-  for (let pass = 0; pass < thick; pass++) {
+  const passes = vx(thick);
+  for (let pass = 0; pass < passes; pass++) {
     const add = [];
     for (let y = Math.round(y0 * K); y < Math.round(y1 * K); y++) {
       for (let z = 0; z < M.sz; z++) {
@@ -167,40 +222,42 @@ function splitLimb(M, ox, oy, oz, mat, joint) {
 }
 
 /* ------------------------------- torso ------------------------------- */
-const TX = 30;
+const TX = 32;
 const TY = 8;
 const TZ = 20;
 
 function paintTorso() {
-  const T = newModel(60, 48, 40);
+  const T = newModel(64, 48, 40);
   const ty = (y) => y + TY;
+  const cxv = Math.round(TX * K);
   muscle(T, TX, ty(2.5), TZ, 9.6, 5.2, 6, 2.1);
   muscle(T, TX, ty(8.5), TZ + 0.4, 10.2, 6.6, 6.4, 2.4);
   muscle(T, TX, ty(15.5), TZ + 0.6, 11.2, 7.6, 7.4, 2.6);
   for (const s of [-1, 1]) muscle(T, TX + s * 8.4, ty(13.4), TZ - 1.6, 4.6, 6.8, 5.6, 2.4);
   for (const s of [-1, 1]) muscle(T, TX + s * 5.5, ty(13.2), TZ - 4.6, 4.8, 5.6, 3.2, 2.5);
-  for (const s of [-1, 1]) muscle(T, TX + s * 5.5, ty(16.8), TZ + 3.6, 5.7, 4.5, 4.3, 3);
+  for (const s of [-1, 1]) muscle(T, TX + s * 5.6, ty(17), TZ + 3.8, 5.8, 4.5, 4.4, 3.1);
   muscle(T, TX, ty(21), TZ - 0.6, 12.4, 3.9, 6.6, 2.6);
   for (const s of [-1, 1]) muscle(T, TX + s * 5.6, ty(22.8), TZ - 1.6, 5.4, 3, 4.6, 2.7);
   muscle(T, TX, ty(24), TZ, 3.7, 3.2, 3.7, 2.2);
 
   // Muscle blocking on the front: raised abdominal slabs, then the grooves between them and under the pecs.
+  const groove = 0.75 / K + 0.12;
   for (let y = Math.floor(ty(6) * K); y < ty(21) * K; y++)
     for (let x = 0; x < T.sx; x++) {
       const fz = frontZ(T, x, y);
       if (fz < 0) continue;
       const ux = Math.abs((x + 0.5) / K - TX);
       const uy = (y + 0.5) / K - TY;
-      const underPec = Math.abs(uy - (13.3 + 0.035 * (ux - 5) ** 2)) < 0.5 && ux < 10.4;
-      const mid = ux < 0.5 && uy < 19;
-      const row = Math.abs(uy - 9.7) < 0.5 && ux < 6.4;
-      const flank = Math.abs(ux - 6.5) < 0.5 && uy < 12.8;
+      const underPec = Math.abs(uy - (13.1 + 0.03 * (ux - 5) ** 2)) < groove && ux < 10.6;
+      const mid = ux < groove && uy < 19.5;
+      const row = Math.abs(uy - 9.9) < groove && ux < 6.4;
+      const flank = Math.abs(ux - 6.6) < groove && uy < 12.6;
       if (underPec || mid || row || flank) T.set(x, y, fz, SKIN[hash3(x >> 1, y >> 1, 0, 12) < 0.5 ? 0 : 1]);
-      else if (ux < 6 && uy < 12.8) put(T, x, y, fz + 1, skinC(x, y, fz + 1, 3.2));
+      else if (ux < 6 && uy < 12.6) put(T, x, y, fz + 1, skinC(x, y, fz + 1, 3.3));
     }
   // The spine, a groove down the back.
   for (let y = Math.floor(ty(6) * K); y < ty(21) * K; y++)
-    for (let x = TX * K - 1; x <= TX * K; x++) {
+    for (let x = cxv - 1; x <= cxv; x++) {
       const bz = backZ(T, x, y);
       if (bz >= 0) T.set(x, y, bz, SKIN[0]);
     }
@@ -213,51 +270,44 @@ function paintTorso() {
       const px = (x + 0.5) / K;
       const py = (y + 0.5) / K;
       const d = Math.min(segDist(px, py, A[0], A[1]), segDist(px, py, B[0], B[1]));
-      if (d > 1.55) continue;
-      const edge = d > 1.05;
+      if (d > 1.6) continue;
+      const edge = d > 1.6 - 0.9 / K;
       const fz = frontZ(T, x, y);
-      if (fz >= 0) {
-        put(T, x, y, fz + 1, leatherC(x, y, fz + 1, edge ? 0.3 : 1.6));
-        if (!edge) put(T, x, y, fz + 2, leatherC(x, y, fz + 2, 2.1));
-      }
       const bz = backZ(T, x, y);
-      if (bz >= 0) {
-        put(T, x, y, bz - 1, leatherC(x, y, bz - 1, edge ? 0.3 : 1.6));
-        if (!edge) put(T, x, y, bz - 2, leatherC(x, y, bz - 2, 2.1));
+      for (let k = 1; k <= vx(0.9); k++) {
+        if (fz >= 0) put(T, x, y, fz + k, leatherC(x, y, fz + k, edge ? 0.2 : 2));
+        if (bz >= 0) put(T, x, y, bz - k, leatherC(x, y, bz - k, edge ? 0.2 : 2));
       }
     }
   // The belt the straps run down to.
-  wrap(T, ty(5.2), ty(7), 2, (x, y, z, pass) => {
+  wrap(T, ty(5.2), ty(7.2), 0.9, (x, y, z) => {
     const uy = (y + 0.5) / K - TY;
-    return leatherC(x, y, z, uy < 5.6 || uy > 6.6 ? 0.4 : pass ? 2.2 : 1.4);
+    return leatherC(x, y, z, uy < 5.2 + 0.8 / K || uy > 7.2 - 0.8 / K ? 0.3 : 2);
   });
   // An iron buckle where they cross: a square ring with a stud.
-  const bx = TX * K;
+  const hv = vx(2.5);
   const by = Math.round(ty(14.2) * K);
-  const bz = frontZ(T, bx, by);
-  for (let dy = -5; dy <= 4; dy++)
-    for (let dx = -5; dx <= 4; dx++) {
+  const bz = frontZ(T, cxv, by);
+  for (let dy = -hv; dy < hv; dy++)
+    for (let dx = -hv; dx < hv; dx++) {
       const m = Math.max(Math.abs(dx + 0.5), Math.abs(dy + 0.5));
-      const rim = m > 3;
-      const stud = m < 1.2;
-      for (let k = 0; k <= (rim ? 2 : stud ? 2 : 1); k++) put(T, bx + dx, by + dy, bz + k, rim ? ironC(dx, dy, k, dy > 2 ? 2.6 : dy < -3 ? 1 : 1.9) : stud ? IRON[3] : IRON[0]);
+      const rim = m > hv - vx(0.9);
+      const stud = m < vx(0.7);
+      const c = rim ? IRON[dy >= hv - vx(0.9) ? 3 : dy < -hv + vx(0.9) ? 1 : 2] : stud ? IRON[3] : IRON[0];
+      for (let k = 0; k <= (rim || stud ? vx(1.4) : vx(0.7)); k++) put(T, cxv + dx, by + dy, bz + k, c);
     }
 
-  // The mantle: a pelt heaped on both shoulders and across the back of the neck.
+  // The mantle: a pelt heaped on both shoulders and across the back of the neck, ragged all round its edge.
+  const F = like(T);
   for (const s of [-1, 1]) {
-    furBlob(T, TX + s * 12.4, ty(22.8), TZ - 0.4, 6.4, 3.6, 7.2);
-    furBlob(T, TX + s * 8, ty(24), TZ - 1.4, 4.6, 2.4, 5.4);
-    coat(T, [TX + s * 12.4, ty(22.8), TZ - 0.4], [6.4, 3.6, 7.2], 211 + s, {
-      n: 54, len: [2.6, 5.2],
-      keep: (d) => d[0] * s > -0.55,
-      dir: (d) => [d[0] + s * 0.35, d[1] > 0.15 ? 0.7 : -0.8, d[2] * 0.9],
-    });
-    coat(T, [TX + s * 8, ty(24), TZ - 1.4], [4.6, 2.4, 5.4], 221 + s, { n: 16, len: [2, 3.6], keep: (d) => d[1] > 0, dir: (d) => [d[0] * 0.7 + s * 0.3, 0.9, d[2] * 0.7] });
-    // Long points hang down the chest and the shoulder blade.
-    for (const [ox, oz, len] of [[7.2, 6, 5], [9.6, 6.6, 6.4], [12, 6.2, 4.6], [8.4, -7, 5.6], [11.4, -7.2, 4.4]]) tuft(T, [TX + s * ox, ty(21.6), TZ + oz], [s * 0.12, -1, oz > 0 ? 0.1 : -0.1], len, 2, hash3(ox * 10, s, 1, 702));
+    const c = [TX + s * 12.6, ty(22.8), TZ - 0.4];
+    furBlob(F, c[0], c[1], c[2], 7, 3.9, 7.8);
+    furBlob(F, TX + s * 8, ty(24.4), TZ - 1.4, 5, 2.6, 5.8, 2.4);
+    fringe(F, [c[0], c[1] + 0.4, c[2]], 7.2, 8, 10, [1.4, 3], 213 + s, (ca, sa) => [ca, 0.22, sa], (ca) => ca * s > -0.3, THIN);
+    fringe(F, [c[0] - s * 1.5, c[1] + 3.2, c[2]], 4.8, 5.6, 8, [1.4, 3], 215 + s, (ca, sa) => [ca * 0.5 + s * 0.3, 1, sa * 0.5], null, THIN);
   }
-  furBlob(T, TX, ty(23.6), TZ - 4.8, 8.2, 2.6, 3.4);
-  coat(T, [TX, ty(23.6), TZ - 4.8], [8.2, 2.6, 3.4], 231, { n: 26, len: [2.2, 4.4], keep: (d) => d[2] < 0.3, dir: (d) => [d[0] * 0.6, d[1] > 0 ? 0.6 : -0.9, -0.5] });
+  furBlob(F, TX, ty(23.6), TZ - 4.8, 8.2, 2.7, 3.5);
+  drape(T, F, [1.6, 5.2], 211);
   return T;
 }
 
@@ -270,25 +320,28 @@ function paintSkirt() {
   const M = newModel(48, 23, 40);
   const RX = 11.3;
   const RZ = 7.9;
-  // The pelt: solid over the hips, then a ragged hem of fur hanging in uneven points, a strip to each sector.
-  const SECT = 30;
-  const hemOf = (i) => 7 + hash3(i, 3, 0, 7) * 6 + (i % 4 === 0 ? 2 : 0);
+  // The pelt: solid over the hips, then a ragged hem of fur strips, each hanging to its own point.
+  const W = vx(2, 3);
   for (let z = 0; z < M.sz; z++)
     for (let x = 0; x < M.sx; x++) {
       const ox = (x + 0.5) / K - KX;
       const oz = (z + 0.5) / K - KZ;
-      const sec = Math.floor(((Math.atan2(oz, ox) / (Math.PI * 2) + 1) % 1) * SECT);
-      const hem = hemOf(sec);
-      const v = hash3(sec, 5, 0, 9);
+      const face = Math.abs(oz / RZ) >= Math.abs(ox / RX);
+      const along = face ? x : z;
+      const strip = Math.floor(along / W) * 4 + (face ? (oz > 0 ? 0 : 1) : ox > 0 ? 2 : 3);
+      const inner = Math.abs(ox / (RX - 2.2)) ** 4 + Math.abs(oz / (RZ - 2.2)) ** 4 < 1;
+      const hem = inner ? 6 : 7 + hash3(strip, 3, 0, 7) * 6.5;
+      const mid = along % W >= 1 && along % W < W - 1;
+      const v = hash3(strip, 5, 0, 9);
       for (let y = 0; y <= KY * K; y++) {
         const hang = KY - (y + 0.5) / K;
-        if (hang > hem) continue;
-        const rx = RX + hang * 0.16;
-        const rz = RZ + hang * 0.12;
-        const q = Math.abs(ox / rx) ** 3 + Math.abs(oz / rz) ** 3;
-        if (q > 1 || (hang > 5 && Math.abs(ox / (rx - 2)) ** 3 + Math.abs(oz / (rz - 2)) ** 3 < 1)) continue;
+        if (hang > hem || (!inner && hang > hem - 1.2 && !mid)) continue;
+        const rx = RX + Math.floor(hang / 3) * 0.5;
+        const rz = RZ + Math.floor(hang / 3) * 0.36;
+        const q = Math.abs(ox / rx) ** 4 + Math.abs(oz / rz) ** 4;
+        if (q > 1) continue;
         const k = hang / hem;
-        M.set(x, y, z, FUR[k > 0.82 ? (v > 0.5 ? 5 : 4) : k > 0.5 ? 3 : v > 0.6 ? 2 : 1]);
+        M.set(x, y, z, FUR[k > 0.8 ? (v > 0.5 ? 5 : 4) : k > 0.5 ? 3 : k > 0.25 ? (v > 0.6 ? 2 : 1) : v > 0.3 ? 2 : 3]);
       }
     }
   // A hide apron in front, stitched round its edge and torn to a point.
@@ -300,7 +353,7 @@ function paintSkirt() {
       const dx = Math.abs((x + 0.5) / K - KX);
       if (dx > half) continue;
       const edge = dx > half - 1;
-      const stitch = Math.abs(dx - (half - 2.25)) < 0.3 && half > 3.2;
+      const stitch = Math.abs(dx - (half - 2.2)) < 0.5 / K + 0.05 && half > 3.2;
       const zv = Math.round((KZ + RZ + 1.4 + -uy * 0.12) * K);
       const c = edge ? LEATHER[0] : stitch ? HIDE[2] : hideC(x, y, zv, uy > -3 ? 0.4 : 1);
       M.set(x, y, zv, c);
@@ -308,6 +361,7 @@ function paintSkirt() {
     }
   }
   // The fur belt rolled round the hips over it all.
+  const F = like(M);
   for (let z = 0; z < M.sz; z++)
     for (let y = Math.round((KY - 3) * K); y < (KY + 2.4) * K; y++)
       for (let x = 0; x < M.sx; x++) {
@@ -315,150 +369,145 @@ function paintSkirt() {
         const oz = (z + 0.5) / K - KZ;
         const q = (Math.abs(ox / (RX + 0.6)) ** 3 + Math.abs(oz / (RZ + 0.6)) ** 3) ** (1 / 3);
         const dy = ((y + 0.5) / K - KY) / 2.3;
-        if (Math.abs(((q - 1) * 8.5) / 2.5) ** 3 + Math.abs(dy) ** 3 <= 1) M.set(x, y, z, furC(x, y, z, 2 + dy * 1.2));
+        if (Math.abs(((q - 1) * 8.5) / 2.5) ** 3 + Math.abs(dy) ** 3 <= 1) F.set(x, y, z, furC(x, y, z, 2 + dy * 1.2));
       }
-  const n = 22;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + 0.09;
-    const p = [KX + Math.cos(a) * (RX + 2.2), KY - 0.4, KZ + Math.sin(a) * (RZ + 2.2)];
-    const h = hash3(i, 1, 1, 251);
-    tuft(M, p, [0, -1, 0], 2.6 + h * 3.2, 2 + (i % 3 === 0 ? 1 : 0), hash3(i, 2, 1, 252));
-    if (i % 3 === 1) tuft(M, [p[0], KY + 1.4, p[2]], [Math.cos(a), 0.2, Math.sin(a)], 1.4 + h, 2, 0.8);
-  }
+  fringe(F, [KX, KY + 0.8, KZ], RX + 2.6, RZ + 2.6, 9, [1.2, 2.2], 253, (ca, sa) => [ca, 0.25, sa], null, THIN);
+  drape(M, F, [0.8, 3.6], 251);
   return M;
 }
 
 /* -------------------------------- head -------------------------------- */
-const HX = 17;
+const HX = 18;
 const HY = 1;
-const HZ = 15;
+const HZ = 16;
 
 function paintHead() {
-  const H = newModel(34, 30, 34);
+  const H = newModel(36, 30, 34);
   const hy = (y) => y + HY;
-  muscle(H, HX, hy(11.4), HZ - 1.2, 7, 6.2, 7, 2.8);
-  muscle(H, HX, hy(7.6), HZ + 0.8, 6.7, 4.6, 5.4, 2.5);
+  const cxv = Math.round(HX * K);
+  /** Mirrored voxel columns `i` steps out from the centre line: [left, right]. */
+  const sym = (i) => [cxv - 1 - i, cxv + i];
+  muscle(H, HX, hy(11.4), HZ - 1.2, 7, 6.2, 7, 2.8, 2.7);
+  muscle(H, HX, hy(7.6), HZ + 0.8, 6.7, 4.6, 5.4, 2.5, 3);
   // The underbite: a slab of jaw pushed out past the upper lip.
-  muscle(H, HX, hy(3.5), HZ + 2.4, 6.6, 3.3, 5.5, 2.9);
-  for (const s of [-1, 1]) muscle(H, HX + s * 5, hy(7.6), HZ + 3.2, 2.4, 2.1, 2.3, 3.1);
-  muscle(H, HX, hy(8.3), HZ + 6, 2.2, 2.5, 2, 3);
+  muscle(H, HX, hy(3.5), HZ + 2.4, 6.7, 3.3, 5.6, 2.9, 3.6);
+  for (const s of [-1, 1]) muscle(H, HX + s * 5, hy(7.6), HZ + 3.2, 2.4, 2.1, 2.3, 3.1, 2.6);
+  muscle(H, HX, hy(8.4), HZ + 6, 2.2, 2.4, 2, 3.2, 2.6);
 
   // Mouth: a dark gash between the lip and the jaw, upper teeth hanging into it.
-  for (let y = Math.round(hy(5.2) * K); y < hy(6.9) * K; y++)
-    for (let x = Math.round((HX - 5) * K); x < (HX + 5) * K; x++) {
-      const fz = frontZ(H, x, y);
+  const m0 = Math.round(hy(5) * K);
+  const m1 = m0 + vx(1.9, 3);
+  const mw = vx(5);
+  for (let y = m0; y < m1; y++)
+    for (let i = 0; i < mw; i++)
+      for (const x of sym(i)) {
+        const fz = frontZ(H, x, y);
+        if (fz < 0) continue;
+        H.clear(x, y, fz);
+        H.set(x, y, H.has(x, y, fz - 1) ? fz - 1 : fz, MOUTH);
+      }
+  const pitch = vx(1.3, 2);
+  for (let i = 0; i < mw - 1; i++) {
+    if (i % pitch === pitch - 1) continue;
+    for (const x of sym(i)) {
+      const fz = frontZ(H, x, m1);
       if (fz < 0) continue;
-      H.clear(x, y, fz);
-      if (H.has(x, y, fz - 1)) H.set(x, y, fz - 1, MOUTH);
-      else H.set(x, y, fz, MOUTH);
+      for (let dy = 1; dy <= vx(0.9); dy++) H.set(x, m1 - dy, fz, IVORY[dy === 1 ? 2 : 3]);
+      // Lower teeth, shorter, between the tusks.
+      if (i < mw - pitch - 1 && (i + 1) % pitch !== pitch - 1) H.set(x, m0, frontZ(H, x, m0 - 1) - 1, IVORY[1]);
     }
-  for (let i = -3; i <= 3; i++) {
-    const x0 = Math.round((HX + i * 1.3) * K) - 1;
-    const y0 = Math.round(hy(6) * K);
-    const fz = frontZ(H, x0, y0 + 3);
-    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) H.set(x0 + dx, y0 + dy, fz, IVORY[dy ? 2 : 3]);
   }
-  // Lower teeth, and two great tusks rising from the jaw outside the lip.
-  for (const i of [-2, -1, 0, 1, 2]) {
-    const x0 = Math.round((HX + i * 1.5) * K) - 1;
-    const y0 = Math.round(hy(5.2) * K);
-    const fz = frontZ(H, x0, y0 - 2);
-    for (let dx = 0; dx < 2; dx++) H.set(x0 + dx, y0, fz - 1, IVORY[2]);
-  }
+  // Two great tusks rise from the jaw outside the lip.
   for (const s of [-1, 1])
-    tube(H, curve([HX + s * 4.4, hy(4), HZ + 6.6], [HX + s * 5.7, hy(6.2), HZ + 8.6], [HX + s * 5.3, hy(9.8), HZ + 8], 7), 1.2, 0.4, (t) => IVORY[t < 0.22 ? 0 : t < 0.5 ? 1 : t < 0.8 ? 2 : 3], 0.9);
+    tube(H, curve([HX + s * 4.5, hy(4), HZ + 6.8], [HX + s * 6, hy(5.8), HZ + 8.8], [HX + s * 5.5, hy(9), HZ + 8.4], 7), 1.45, 0.6, (t) => IVORY[t < 0.22 ? 0 : t < 0.5 ? 1 : t < 0.8 ? 2 : 3], 0.9);
 
   // The brow: one heavy ridge dipping to a scowl, with small pale eyes in its shadow.
-  tube(H, [[HX - 6.5, hy(12.7), HZ + 3.2], [HX - 3.2, hy(12), HZ + 5.2], [HX, hy(11.1), HZ + 5.8], [HX + 3.2, hy(12), HZ + 5.2], [HX + 6.5, hy(12.7), HZ + 3.2]], 1.45, 1.45, (t, x, y, z) => skinC(x, y, z, 1.5));
-  for (const s of [-1, 1])
-    for (let i = 0; i < 6; i++) {
-      const x = Math.round((HX + s * (1.7 + i * 0.5)) * K) - (s < 0 ? 1 : 0);
-      const y = Math.round(hy(9.9) * K) + (i > 3 ? 1 : 0);
+  tube(H, [[HX - 6.5, hy(12.9), HZ + 3.2], [HX - 3.2, hy(12.1), HZ + 5.2], [HX, hy(11.2), HZ + 5.8], [HX + 3.2, hy(12.1), HZ + 5.2], [HX + 6.5, hy(12.9), HZ + 3.2]], 1.5, 1.5, (t, x, y, z) => skinC(x, y, z, 1.4));
+  const e0 = vx(1.5);
+  const ew = vx(2.6, 3);
+  const ey = Math.round(hy(9.7) * K);
+  for (let i = 0; i < ew; i++)
+    for (const x of sym(e0 + i)) {
+      const y = ey + (i >= ew - 1 ? 1 : 0);
       const fz = frontZ(H, x, y);
       if (fz < 0) continue;
-      for (let dy = 0; dy < 2; dy++) H.set(x, y + dy, fz, i < 2 ? 0x15100a : i === 5 ? 0xb8ae8e : 0xe9e2c6);
+      for (let dy = 0; dy < vx(1, 1); dy++) H.set(x, y + dy, fz, i === 1 ? 0x15100a : 0xe9e2c6);
       H.set(x, y - 1, fz, SKIN[0]);
+      H.set(x, y + vx(1, 1), fz, SKIN[0]);
     }
   // Nostrils.
-  for (const s of [-1, 1]) {
-    const x = Math.round((HX + s * 1.1) * K) - (s < 0 ? 1 : 0);
+  for (const x of sym(vx(0.7) - 1)) {
     const y = Math.round(hy(6.9) * K);
     const fz = frontZ(H, x, y);
-    if (fz >= 0) for (let dx = 0; dx < 2; dx++) H.set(x + (s < 0 ? -dx : dx) * 0 + dx * 0, y, fz, 0x1c2610);
+    if (fz >= 0) H.set(x, y, fz, 0x1c2610);
   }
   // Pointed ears, swept up and out, raw inside.
-  for (const s of [-1, 1])
-    for (let i = 0; i <= 15; i++) {
-      const t = i / 15;
-      const x = Math.round((HX + s * (6.2 + t * 7.4)) * K) - (s < 0 ? 1 : 0);
-      const base = hy(8.8 + t * 6.6);
-      const h = 4.4 * (1 - t) ** 0.8 + 0.7;
-      for (let y = Math.round(base * K); y < (base + h) * K; y++) {
-        const rim = y < Math.round(base * K) + 2 || y >= (base + h) * K - 2 || t < 0.12 || t > 0.72;
-        for (let z = Math.round((HZ - 2) * K); z < (HZ - 0.5) * K; z++) H.set(x, y, z, skinC(x, y, z, 2.4 + t));
-        H.set(x, y, Math.round((HZ - 0.5) * K), rim ? skinC(x, y, 0, 3.2) : t < 0.4 ? 0x7c5140 : 0x95654f);
+  const ez0 = Math.round((HZ - 2) * K);
+  const ez1 = ez0 + vx(1.4, 2);
+  const span = vx(7.6);
+  for (let i = 0; i < span; i++) {
+    const t = i / (span - 1);
+    const base = Math.round(hy(8.8 + t * 6.6) * K);
+    const top = base + vx(4.4 * (1 - t) ** 0.8 + 0.7);
+    for (const x of sym(vx(6.2) + i))
+      for (let y = base; y < top; y++) {
+        const rim = y === base || y >= top - 1 || t < 0.14 || t > 0.7;
+        for (let z = ez0; z < ez1; z++) H.set(x, y, z, skinC(x, y, z, 2.4 + t));
+        H.set(x, y, ez1, rim ? skinC(x, y, 0, 3.4) : t < 0.4 ? 0x7c5140 : 0x95654f);
       }
-    }
+  }
   return H;
 }
 
 /* -------------------------------- arms -------------------------------- */
-const ARM = { x: 15, y: 29, z: 15, elbow: 16 };
+const ARM = { x: 16, y: 29, z: 16, elbow: 16 };
 
 function paintArm(side, seed) {
-  const A = newModel(30, 41, 30);
+  const A = newModel(32, 41, 32);
   const { x: CX, z: CZ } = ARM;
   muscle(A, CX, 26.5, CZ, 6.2, 4.7, 5.8, 3);
   muscle(A, CX, 21, CZ, 5.3, 6, 5.1, 2.6);
   muscle(A, CX, 21.8, CZ + 2.1, 3.9, 3.7, 2.7, 3.1);
   muscle(A, CX, 20.6, CZ - 2.4, 3.6, 4.4, 2.6, 2.6);
   muscle(A, CX, 16.2, CZ, 4.6, 2.8, 4.4, 2.3);
-  muscle(A, CX, 10.8, CZ, 5.3, 6.4, 5.1, 2.7);
+  muscle(A, CX, 10.8, CZ, 5.4, 6.4, 5.2, 2.7);
   muscle(A, CX + side * 1.4, 12, CZ + 1.4, 3.6, 4.2, 3.2, 3.1);
   muscle(A, CX, 5.6, CZ, 4, 2.4, 3.9, 2.4);
   // The fist: a block of knuckles with the thumb folded across the front.
-  muscle(A, CX, 2.9, CZ + 0.6, 5, 3.4, 4.8, 2.9);
+  muscle(A, CX, 2.9, CZ + 0.6, 5.1, 3.4, 4.9, 2.9, 4);
   for (const ox of [-2.5, 0, 2.5])
     for (let y = 1; y < 3.6 * K; y++) {
       const x = Math.round((CX + ox) * K);
       const fz = frontZ(A, x, y);
       if (fz >= 0) A.set(x, y, fz, SKIN[0]);
     }
-  muscle(A, CX - side * 1.2, 4.6, CZ + 4.6, 3.3, 1.5, 1.7, 3.3);
+  muscle(A, CX - side * 1.2, 4.7, CZ + 4.7, 3.3, 1.5, 1.7, 3.4, 3);
 
   // Bracer: leather bound round the forearm, a fur cuff above it and a fringe at the wrist.
-  wrap(A, 6.4, 11.2, 2, (x, y, z, pass) => {
+  wrap(A, 6.4, 11.2, 0.9, (x, y, z, pass) => {
     const uy = (y + 0.5) / K;
-    const strap = Math.abs(uy - 7.6) < 0.5 || Math.abs(uy - 10) < 0.5;
+    const strap = Math.abs(uy - 7.6) < 0.55 || Math.abs(uy - 10) < 0.55;
     if (pass && !strap) return null;
-    return leatherC(x, y, z, strap ? 2.6 : 1);
+    return leatherC(x, y, z, strap ? 2.7 : 0.8);
   });
-  wrap(A, 11.2, 13.6, 2, (x, y, z) => furC(x, y, z, 2));
-  const ring = (y, n, len, up, sd) => {
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + sd;
-      const h = hash3(i, sd * 10, 1, seed);
-      tuft(A, [CX + Math.cos(a) * 5.6, y, CZ + Math.sin(a) * 5.4], [Math.cos(a) * 0.55, up, Math.sin(a) * 0.55], len[0] + (len[1] - len[0]) * h, 2, hash3(i, sd * 10, 2, seed));
-    }
-  };
-  ring(12.8, 13, [1.8, 3.4], 0.8, 0.2);
-  ring(11.8, 11, [1.6, 3], -0.9, 0.5);
-  ring(6.6, 9, [1.2, 2.2], -1, 0.9);
+  const F = like(A);
+  slab(F, CX, 12.6, CZ, 6.5, 1.5, 6.3, (x, y, z) => (A.has(x, y, z) ? null : furC(x, y, z, 2)), 3);
+  fringe(F, [CX, 13.4, CZ], 5.9, 5.7, 8, [1.2, 2.4], seed, (ca, sa) => [ca * 0.5, 1, sa * 0.5], null, THIN);
+  drape(A, F, [1, 3], seed + 1);
+  fringe(A, [CX, 6.4, CZ], 4.7, 4.6, 6, [1.2, 2], seed + 2, (ca, sa) => [ca * 0.2, -1, sa * 0.2], null, THIN);
   // The mantle spills over the shoulder and down the upper arm.
-  furBlob(A, CX + side * 0.6, 27.8, CZ, 6.4, 2.7, 6.2);
-  coat(A, [CX + side * 0.6, 27.8, CZ], [6.4, 2.7, 6.2], seed + 9, {
-    n: 46, len: [2.8, 6],
-    keep: (d) => d[0] * side > -0.35,
-    dir: (d) => [d[0] * 0.75 + side * 0.25, d[1] > 0.3 ? 0.6 : -1, d[2] * 0.75],
-  });
+  const G = like(A);
+  furBlob(G, CX + side * 0.6, 27.8, CZ, 6.6, 2.9, 6.4);
+  fringe(G, [CX + side * 0.6, 28.4, CZ], 6.7, 6.5, 7, [1.4, 2.8], seed + 10, (ca, sa) => [ca, 0.2, sa], (ca) => ca * side > -0.2, THIN);
+  drape(A, G, [2.4, 6.2], seed + 9);
   return A;
 }
 
 /* -------------------------------- legs -------------------------------- */
-const LEG = { x: 15, y: 28, z: 14, knee: 14 };
+const LEG = { x: 16, y: 28, z: 14, knee: 14 };
 
 function paintLeg(side, seed) {
-  const L = newModel(30, 36, 42);
+  const L = newModel(32, 36, 42);
   const { x: CX, z: CZ } = LEG;
   muscle(L, CX, 22, CZ, 6.6, 7.4, 6.3, 2.6);
   muscle(L, CX, 21, CZ + 2.6, 4.6, 5.6, 4, 3);
@@ -470,80 +519,72 @@ function paintLeg(side, seed) {
   // Four bare toes, horn-nailed.
   for (let i = 0; i < 4; i++) {
     const tx = CX - 3.6 + i * 2.4;
-    muscle(L, tx, 1.5, CZ + 9.6, 1.25, 1.5, 2.4, 3.1);
-    for (let dx = -1; dx <= 0; dx++) {
-      const x = Math.round(tx * K) + dx;
-      const fz = frontZ(L, x, 3);
-      if (fz >= 0) for (let y = 2; y <= 4; y++) if (L.has(x, y, fz)) L.set(x, y, fz, y === 4 ? 0x9a8e74 : 0x6e644e);
+    muscle(L, tx, 1.5, CZ + 9.6, 1.2, 1.5, 2.4, 3.2, 3);
+    const x0 = Math.round(tx * K) - vx(0.5);
+    const yn = vx(1.6);
+    for (let x = x0; x < x0 + vx(1, 1); x++) {
+      const fz = frontZ(L, x, yn);
+      if (fz >= 0) for (let y = yn - 1; y <= yn + 1; y++) if (L.has(x, y, fz)) L.set(x, y, fz, y > yn ? 0x9a8e74 : 0x6e644e);
     }
   }
   // Boot: hide bound with crossed thongs up the shin, a fur top under the knee and fur over the instep.
-  wrap(L, 2.8, 8.6, 2, (x, y, z, pass) => {
+  wrap(L, 2.8, 8.6, 0.9, (x, y, z, pass) => {
     if (z > (CZ + 6.4) * K) return null;
     const uy = (y + 0.5) / K;
     const ux = (x + 0.5) / K - CX;
-    const strap = Math.abs(uy - 4) < 0.5 || Math.abs(uy - 7.4) < 0.5 || (z > CZ * K && Math.abs(Math.abs(ux) * 0.9 - Math.abs(uy - 5.7)) < 0.45);
+    const strap = Math.abs(uy - 4) < 0.55 || Math.abs(uy - 7.4) < 0.55 || (z > CZ * K && Math.abs(Math.abs(ux) * 0.9 - Math.abs(uy - 5.7)) < 0.5);
     if (pass && !strap) return null;
-    return strap ? leatherC(x, y, z, 2.5) : hideC(x, y, z, 0.6);
+    return strap ? leatherC(x, y, z, 2.6) : hideC(x, y, z, 0.6);
   });
-  wrap(L, 8.6, 11.8, 3, (x, y, z) => furC(x, y, z, 2));
-  for (let i = 0; i < 15; i++) {
-    const a = (i / 15) * Math.PI * 2 + 0.2;
-    const h = hash3(i, 3, side, seed);
-    const p = [CX + Math.cos(a) * 6.1, 10, CZ + Math.sin(a) * 5.9];
-    tuft(L, p, [Math.cos(a) * 0.5, -1, Math.sin(a) * 0.5], 2.4 + h * 3, 2, hash3(i, 4, side, seed));
-    if (i % 2) tuft(L, [p[0], 11.2, p[2]], [Math.cos(a) * 0.7, 0.8, Math.sin(a) * 0.7], 1.6 + h * 1.6, 2, 0.8);
-  }
-  furBlob(L, CX, 3.9, CZ + 3.4, 5.2, 1.5, 4.6);
-  for (let i = 0; i < 9; i++) {
-    const a = -0.5 + (i / 8) * (Math.PI + 1);
-    const h = hash3(i, 5, side, seed);
-    tuft(L, [CX + Math.cos(a) * 5, 3.6, CZ + 3.4 + Math.sin(a) * 4.4], [Math.cos(a) * 0.9, -0.55, Math.sin(a) * 0.9 + 0.2], 1.6 + h * 1.6, 2, hash3(i, 6, side, seed));
-  }
+  const F = like(L);
+  slab(F, CX, 10.4, CZ - 0.2, 6.6, 1.7, 6.5, (x, y, z) => (L.has(x, y, z) ? null : furC(x, y, z, 2)), 3);
+  fringe(F, [CX, 11.4, CZ], 6.5, 6.3, 7, [1.2, 2.4], seed + 1, (ca, sa) => [ca * 0.6, 1, sa * 0.6], null, THIN);
+  drape(L, F, [1.6, 4.4], seed);
+  const G = like(L);
+  slab(G, CX, 4.2, CZ + 3.2, 5.5, 1.3, 4.9, (x, y, z) => (L.has(x, y, z) ? null : furC(x, y, z, 2)), 3);
+  drape(L, G, [0.8, 2.2], seed + 2);
   return L;
 }
 
 /* -------------------------------- blade ------------------------------- */
+const BLADE = { x: 8, y: 29, z: 3 };
+
 /** A crude cleaver of chipped grey iron, point down: a stone pommel, a leather-bound grip and thongs lashed round the forte. */
 function paintBlade() {
   const M = newModel(16, 36, 6);
-  const CX = 8;
-  const OY = 29;
-  const CZ = 3;
-  const z0 = Math.round(CZ * K) - 1;
+  const { x: CX, y: OY, z: CZ } = BLADE;
+  const th = vx(1, 2);
+  const z0 = Math.round(CZ * K) - (th >> 1);
   for (let y = 0; y < (OY - 3.6) * K; y++) {
     const uy = (y + 0.5) / K;
     const u = (OY - 3.6 - uy) / 25;
     if (u > 1) continue;
-    const notch = (hash3(Math.floor(uy * 1.1), 1, 0, 61) - 0.5) * 1.3;
-    const notch2 = (hash3(Math.floor(uy * 1.1), 2, 0, 62) - 0.5) * 1.3;
-    const w = (2.4 + 1.1 * Math.sin(Math.min(1, u * 2.2) * Math.PI * 0.5)) * (u > 0.62 ? 1 - ((u - 0.62) / 0.38) ** 1.3 : 1);
+    const bite = Math.floor(uy * 0.9);
+    const n1 = hash3(bite, 1, 0, 61) < 0.3 ? 0.8 : 0;
+    const n2 = hash3(bite, 2, 0, 62) < 0.3 ? 0.8 : 0;
+    const w = (2.8 + 1 * Math.sin(Math.min(1, u * 2.2) * Math.PI * 0.5)) * (u > 0.62 ? 1 - ((u - 0.62) / 0.38) ** 1.3 : 1);
     const off = u > 0.62 ? ((u - 0.62) / 0.38) * 1.2 : 0;
-    const lo = CX + off - w - (u < 0.9 ? Math.round(notch * K) / K * 0.6 : 0);
-    const hi = CX + off + w + (u < 0.9 ? Math.round(notch2 * K) / K * 0.6 : 0);
-    for (let x = Math.round(lo * K); x < Math.max(Math.round(lo * K) + 1, Math.round(hi * K)); x++) {
-      const e = Math.min(x - Math.round(lo * K), Math.round(hi * K) - 1 - x);
-      const lash = u < 0.4 && Math.abs(((uy * 1.3 + (x / K) * 0.9) % 3.2) - 1.6) < 0.42;
-      const c = e < 2 ? IRON[3 - (hash3(x, y >> 1, 0, 63) < 0.35 ? 1 : 0)] : tone(IRON, Math.abs(x / K - CX - off) < 0.6 ? 0.6 : 1.5, x, y, 0, 64, 1.4, 4);
-      for (let k = 0; k < 2; k++) M.set(x, y, z0 + k, c);
+    const lo = Math.round((CX + off - w + (u < 0.9 ? n1 : 0)) * K);
+    const hi = Math.max(lo + 1, Math.round((CX + off + w - (u < 0.9 ? n2 : 0)) * K));
+    for (let x = lo; x < hi; x++) {
+      const e = Math.min(x - lo, hi - 1 - x);
+      const lash = u < 0.42 && Math.abs(((uy * 1.1 + (x / K) * 0.8) % 3.6) - 1.8) < 0.6;
+      const c = e < vx(0.8) ? IRON[3 - (hash3(x >> 1, y >> 2, 0, 63) < 0.35 ? 1 : 0)] : tone(IRON, Math.abs(x / K - CX - off) < 0.6 ? 0.5 : 1.5, x, y, 0, 64, 1.4, 3);
+      for (let k = 0; k < th; k++) M.set(x, y, z0 + k, c);
       if (lash && e >= 1) {
         M.set(x, y, z0 - 1, leatherC(x, y, 0, 1.8));
-        M.set(x, y, z0 + 2, leatherC(x, y, 1, 1.8));
+        M.set(x, y, z0 + th, leatherC(x, y, 1, 1.8));
       }
     }
   }
   // Guard, grip and pommel.
-  blob(M, CX, OY - 3, CZ, 3.4, 1, 1.4, (x, y, z) => ironC(x, y, z, 0.9), 3, 0);
+  slab(M, CX, OY - 3, CZ, 3.6, 1, 1.4, (x, y, z) => ironC(x, y, z, 0.9), 4);
+  const g = vx(0.9);
   for (let y = Math.round((OY - 2.2) * K); y < (OY + 3.8) * K; y++)
-    for (let z = z0 - 1; z <= z0 + 2; z++)
-      for (let x = CX * K - 2; x < CX * K + 2; x++) {
-        if ((x === CX * K - 2 || x === CX * K + 1) && (z === z0 - 1 || z === z0 + 2)) continue;
-        M.set(x, y, z, LEATHER[(y + (x >> 1)) % 3 === 0 ? 3 : 1]);
-      }
+    for (let z = z0 - 1; z <= z0 + th; z++) for (let x = Math.round(CX * K) - g; x < Math.round(CX * K) + g; x++) M.set(x, y, z, LEATHER[Math.floor((y + (x >> 1)) / vx(0.6)) % 3 === 0 ? 3 : 1]);
   blob(M, CX, OY + 4.9, CZ, 1.9, 1.6, 1.4, (x, y, z) => ironC(x, y, z, 1.4), 4, 0.5);
   return M;
 }
-const BLADE = { x: 8, y: 29, z: 3 };
 
 /* --------------------------------- rig -------------------------------- */
 let TEMPLATE = null;
@@ -555,7 +596,6 @@ function template() {
   const root = new THREE.Group();
 
   const hip = new THREE.Group();
-  hip.name = 'hip';
   hip.position.y = 28 * U;
   root.add(hip);
   const upper = new THREE.Group();
@@ -587,7 +627,7 @@ function template() {
     shoulder.add(pieces.upper, elbow);
     upper.add(shoulder);
     if (side > 0) {
-      // The blade hangs point down from the right fist, where the hunter's dropped copy is gripped.
+      // The blade hangs point down from the right fist.
       const hand = new THREE.Group();
       hand.position.set(0, -(ARM.elbow - 3) * U, 0.3 * U);
       hand.add(mesh(paintBlade(), BLADE.x, BLADE.y, BLADE.z, mat));
