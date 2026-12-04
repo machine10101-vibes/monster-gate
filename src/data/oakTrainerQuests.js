@@ -14,9 +14,9 @@ export const OAK_WARRIOR = [
     id: 'warrior-oak-yard', name: "Garrick's Yard", series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
     points: 1, giver: 'Mira', giverNpc: 'otr_warrior', requires: [], reward: { gold: 25 },
     blurb: 'Mira says every warrior in the valley learned to stand from Garrick Stonebrow, the Warrior Trainer in Oakhollow.',
-    opening: 'Mira looked at the way I carry my blade and pointed across the square. "Garrick Stonebrow. Warrior Trainer. Between the two west houses. Go and let him shout at you. Everyone does."',
+    opening: 'Mira looked at the way I carry my blade and pointed north-east. "Garrick Stonebrow. Warrior Trainer. He keeps a camp up the gate road, where the shouting bothers nobody. Go and let him shout at you. Everyone does."',
     steps: [
-      { id: 'garrick-first', kind: 'talk', npc: 'otr_warrior', objective: 'Find Garrick Stonebrow, the Warrior Trainer in Oakhollow (west side of the square)',
+      { id: 'garrick-first', kind: 'talk', npc: 'otr_warrior', objective: 'Find Garrick Stonebrow, the Warrior Trainer at his camp north-east of Oakhollow, beside the gate road',
         lines: [
           'Another one with a sword and no idea which end does the work. Good. That is how they all arrive.',
           'I teach skills for gold, once you have the level to hold them. Talk to me any time to see what I can teach you.',
@@ -103,9 +103,9 @@ export const OAK_RANGER = [
     id: 'ranger-oak-wind', name: 'Wind in the Meadow', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
     points: 1, giver: 'Mira', giverNpc: 'otr_ranger', requires: [], reward: { gold: 25 },
     blurb: 'Mira sends every new ranger to Wren Halloway, the Ranger Trainer in Oakhollow.',
-    opening: 'Mira saw the bow on my back and the wolf at my heel. "Wren Halloway. Ranger Trainer. West road, past the houses. She will tell you your wolf is smarter than you. She is usually right."',
+    opening: 'Mira saw the bow on my back and the wolf at my heel. "Wren Halloway. Ranger Trainer. Her camp is west of town, between the two forest roads. She will tell you your wolf is smarter than you. She is usually right."',
     steps: [
-      { id: 'wren-first', kind: 'talk', npc: 'otr_ranger', objective: 'Find Wren Halloway, the Ranger Trainer in Oakhollow (west road)',
+      { id: 'wren-first', kind: 'talk', npc: 'otr_ranger', objective: 'Find Wren Halloway, the Ranger Trainer at her camp west of Oakhollow, between the two forest roads',
         lines: [
           'A wolf pup and a bow. Every ranger in this valley started with exactly that.',
           'I teach skills for gold, when your level can carry them. Talk to me any time to see what I have.',
@@ -192,9 +192,9 @@ export const OAK_MAGE = [
     id: 'mage-oak-sleeve', name: 'A Singed Sleeve', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
     points: 1, giver: 'Mira', giverNpc: 'otr_mage', requires: [], reward: { gold: 25 },
     blurb: 'Mira sends every new mage to Edda Quillsworth, the Mage Trainer in Oakhollow.',
-    opening: 'Mira noticed the scorch on my cuff and smiled. "Edda Quillsworth. Mage Trainer. East side of the square, between the houses. She has burned more sleeves than you have."',
+    opening: 'Mira noticed the scorch on my cuff and smiled. "Edda Quillsworth. Mage Trainer. Her camp is north-west of town, off the forest road. She has burned more sleeves than you have."',
     steps: [
-      { id: 'edda-first', kind: 'talk', npc: 'otr_mage', objective: 'Find Edda Quillsworth, the Mage Trainer in Oakhollow (east side of the square)',
+      { id: 'edda-first', kind: 'talk', npc: 'otr_mage', objective: 'Find Edda Quillsworth, the Mage Trainer at her camp north-west of Oakhollow, off the forest road',
         lines: [
           'A singed sleeve. Every great mage started with a village teacher and a singed sleeve.',
           'I teach spells for gold, once your level can hold them. Talk to me any time to see what I have.',
@@ -281,9 +281,9 @@ export const OAK_PALADIN = [
     id: 'paladin-oak-prayer', name: 'The First Prayer', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
     points: 1, giver: 'Mira', giverNpc: 'otr_paladin', requires: [], reward: { gold: 25 },
     blurb: 'Mira sends every new paladin to Sister Maren Dawnhollow, the Paladin Trainer in Oakhollow.',
-    opening: 'Mira glanced at the hammer on my belt. "Sister Maren Dawnhollow. Paladin Trainer. East road, past the green-roofed house. She will ask you a question. Answer honestly, she can tell."',
+    opening: 'Mira glanced at the hammer on my belt. "Sister Maren Dawnhollow. Paladin Trainer. Her camp is south-east of town, off the south road. She will ask you a question. Answer honestly, she can tell."',
     steps: [
-      { id: 'maren-first', kind: 'talk', npc: 'otr_paladin', objective: 'Find Sister Maren Dawnhollow, the Paladin Trainer in Oakhollow (east road)',
+      { id: 'maren-first', kind: 'talk', npc: 'otr_paladin', objective: 'Find Sister Maren Dawnhollow, the Paladin Trainer at her camp south-east of Oakhollow, off the south road',
         lines: [
           'The light found this valley long before the gate did. It found you too, or you would not be standing here.',
           'I teach skills for gold, when your level can carry them. Talk to me any time to see what I have.',

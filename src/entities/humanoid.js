@@ -6,7 +6,7 @@ import { painterFor, PAINTER_SETS } from './armorSets.js';
 import { DARK } from '../data/darksycle.js';
 import { REAL, carryArmor, carryChest, realArm, realLeg, realTorso } from './hunterReal.js';
 import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
-import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
+import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
 
@@ -646,6 +646,20 @@ export function buildHumanoid(o = {}) {
   upper.add(torso);
   backSlot.position.set(0, 0.38, backZ - 0.018);
   upper.add(backSlot);
+  // A cape hangs from the shoulders down the back. It pivots at the collar so it can flare when running,
+  // and anything carried on the back (a sheathed weapon, the shield) moves out to sit over it.
+  const capeG = new THREE.Group();
+  capeG.position.set(0, (real ? 17.4 : 17) * S, backZ + 0.035);
+  upper.add(capeG);
+  if (c.armor?.cape) {
+    const cm = buildCapeModel(c.armor.cape);
+    if (cm) {
+      const mesh = meshGear(cm, mat);
+      mesh.traverse((o) => (o.castShadow = true));
+      capeG.add(mesh);
+      backSlot.position.z -= 0.07;
+    }
+  }
   const hipSlot = new THREE.Group();
   hipSlot.position.set(-0.34, -0.08, 0.04);
   hip.add(hipSlot);
@@ -729,7 +743,7 @@ export function buildHumanoid(o = {}) {
 
   // Monster trophies: the horns, fins, crystals, fur and claws of the monster each worn piece was made from.
   const backTrophy = new THREE.Group();
-  backTrophy.visible = !c.armor?.shield;
+  backTrophy.visible = !c.armor?.shield && !c.armor?.cape;
   upper.add(backTrophy);
   const trophyJoints = {
     head: [[headG, 'head']],
@@ -758,7 +772,7 @@ export function buildHumanoid(o = {}) {
   root.traverse((o) => {
     if (o.isMesh) o.frustumCulled = true;
   });
-  return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, mat };
+  return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, capeG, mat };
 }
 
 export function buildOffhand(kind) {

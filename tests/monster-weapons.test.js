@@ -69,14 +69,15 @@ test('all single-handed hammer catalog entries build valid voxel models', async 
     assert.ok(v?.M?.data?.some(Boolean), g.id);
     assert.ok(v.size > 0, g.id);
     assert.equal(g.item.style, 'swordshield', g.id);
-    if (!g.starter) assert.ok(Object.keys(g.recipe).length > 0 && !g.found, g.id);
+    // Varkarn's Fortressbreaker is a rare drop: it is never forged and has no two-handed copy.
+    if (!g.starter && g.id !== 'varkarnhammer') assert.ok(Object.keys(g.recipe).length > 0 && !g.found, g.id);
   }
 });
 
 
 test('monster hammer families coexist with separate recipes and models', async () => {
   const { GEAR } = await import('../src/data/catalog.js');
-  for (const g of GEAR.filter(g => g.wtype === 'hammer' && !g.starter && g.monster !== 'smith')) {
+  for (const g of GEAR.filter(g => g.wtype === 'hammer' && !g.starter && !g.found && g.monster !== 'smith')) {
     const heavy = GEAR.find(x => x.id === `${g.id}_twohand`);
     assert.ok(heavy, g.id);
     assert.equal(heavy.item.style, 'twohand');
@@ -93,7 +94,7 @@ test('forge groups hammer variants with their source monster rather than weapon 
   const ui = readFileSync(new URL('../src/ui/catalog.js', import.meta.url), 'utf8');
   assert.doesNotMatch(ui, /Monster (single|two)-handed hammers/);
   assert.match(ui, /const list = weapons\(m\.id\);/);
-  for (const g of GEAR.filter(g => g.wtype === 'hammer' && !g.starter && g.monster !== 'smith')) {
+  for (const g of GEAR.filter(g => g.wtype === 'hammer' && !g.starter && !g.found && g.monster !== 'smith')) {
     const group = weapons(g.monster);
     assert.ok(group.some(x => x.id === g.id), g.id);
     assert.ok(group.some(x => x.id === `${g.id}_twohand`), g.id);

@@ -1,0 +1,1112 @@
+import { TILE } from '../engine/materials.js';
+import { fbm, hash2, smoothstep, clamp, lerp } from '../engine/voxel.js';
+import { ZONE } from './terrain.js';
+import { CONTINENTS } from './continents.js';
+import { regionHeight } from './falenstineLand.js';
+import { CANYONS, CAS_COLS, CAS_REGION, CAS_ROWS, CAS_TILE, LAKES, LAVA_FLOWS, PADS, RIVERS, ROADS, SEA_LEVEL } from '../data/casindora.js';
+
+/**
+ * Casindora's ground, as a pure function of position. Every cell's height and surface come from the same inputs
+ * (the biome grid, the noise fields and the lines and pads in src/data/casindora.js), so a tile built now matches
+ * the tile beside it built later, cell for cell, and the streamer can make and drop tiles as the hunter moves.
+ *
+ * Coordinates here are continent-local cells: X runs east from Casindora's west edge, Z south from its north edge.
+ * One tile is 144 cells. World x = X + CAS_ORIGIN.x, world z = Z + CAS_ORIGIN.z.
+ *
+ * The ground is made in layers:
+ *  1. Biomes: each tile's biome blended into its neighbours along warped borders, each with its own relief, cut into
+ *     terraces (flat levels with risers between: gentle where the land is gentle, sheer where it is steep).
+ *  2. The coast: beaches, and sea cliffs on rocky shores, falling to the sea floor.
+ *  3. Lakes, mining canyons (benched walls down to a working floor, ramps at the ends) and level pads (the dwarf
+ *     hold's terraces, camps and landmarks).
+ *  4. Roads, graded to a walkable profile that climbs between the levels, cutting and filling as they go.
+ *  5. Rivers, from source to sea with a water level that only ever falls: rapids where the ground slopes, waterfalls
+ *     where it drops off a terrace or a cliff, and bridges where the roads cross.
+ */
+
+const T = CAS_TILE;
+const W_TOTAL = CAS_COLS * T;
+const H_TOTAL = CAS_ROWS * T;
+/** Region rectangle in cells. */
+const RX0 = CAS_REGION[0] * T;
+const RZ0 = CAS_REGION[1] * T;
+const RX1 = CAS_REGION[2] * T;
+const RZ1 = CAS_REGION[3] * T;
+/** Region local (city) coordinates are continent cells minus this. */
+const CITY_DX = RX0 + 144;
+const CITY_DZ = RZ0 + 288;
+const REGION_BLEND = 40;
+
+export const SEA_FLOOR = -2.6;
+const WATER_SURFACE = 0.28;
+
+/* ------------------------------------------------------------------ biome grid ------------------------------------------------------------------ */
+
+let codeGrid = null;
+function codes() {
+  if (codeGrid) return codeGrid;
+  const cas = CONTINENTS.find((c) => c.id === 'casindora');
+  codeGrid = [];
+  for (let z = 0; z < CAS_ROWS; z++) {
+    const row = [];
+    for (let x = 0; x < CAS_COLS; x++) {
+      const t = cas.at(x, z);
+      // The Falenstine country blends as meadow; its own ground takes over near its edge.
+      row.push(t.kind === 'falenstine' ? 'M' : t.code);
+    }
+    codeGrid.push(row);
+  }
+  return codeGrid;
+}
+export const codeAt = (tx, tz) => (tx < 0 || tz < 0 || tx >= CAS_COLS || tz >= CAS_ROWS ? 'S' : codes()[tz][tx]);
+
+/** The biome a whole tile is (its own code). */
+export const tileCode = (cx, cz) => codeAt(cx, cz);
+
+/* ------------------------------------------------------------------ lines ------------------------------------------------------------------ */
+
+function chaikin(pts, rounds = 3) {
+  let p = pts;
+  for (let k = 0; k < rounds; k++) {
+    const q = [p[0]];
+    for (let i = 0; i < p.length - 1; i++) {
+      const [ax, az] = p[i];
+      const [bx, bz] = p[i + 1];
+      q.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25], [ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]);
+    }
+    q.push(p[p.length - 1]);
+    p = q;
+  }
+  return p;
+}
+
+/** A polyline in cells, resampled every `step` cells, with its length along and a bounding box. */
+function makeLine(src, rounds = 3, step = 1) {
+  const sm = chaikin(src.map(([u, v]) => [u * T, v * T]), rounds);
+  const pts = [sm[0]];
+  for (let i = 1; i < sm.length; i++) {
+    const [ax, az] = pts[pts.length - 1];
+    const [bx, bz] = sm[i];
+    const len = Math.hypot(bx - ax, bz - az);
+    const n = Math.floor(len / step);
+    for (let k = 1; k <= n; k++) pts.push([ax + ((bx - ax) * k * step) / len, az + ((bz - az) * k * step) / len]);
+    if (len - n * step > 0.05 || i === sm.length - 1) pts.push([bx, bz]);
+  }
+  const s = new Float32Array(pts.length);
+  for (let i = 1; i < pts.length; i++) s[i] = s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  let x0 = Infinity;
+  let z0 = Infinity;
+  let x1 = -Infinity;
+  let z1 = -Infinity;
+  for (const [x, z] of pts) {
+    x0 = Math.min(x0, x);
+    z0 = Math.min(z0, z);
+    x1 = Math.max(x1, x);
+    z1 = Math.max(z1, z);
+  }
+  return { pts, s, len: s[s.length - 1], box: [x0, z0, x1, z1] };
+}
+
+/** Nearest point on a line to (x, z): distance, distance along, and the segment index. */
+function nearestOn(line, x, z, reach) {
+  const [bx0, bz0, bx1, bz1] = line.box;
+  if (x < bx0 - reach || x > bx1 + reach || z < bz0 - reach || z > bz1 + reach) return null;
+  let best = reach;
+  let bs = 0;
+  let bi = -1;
+  const p = line.pts;
+  for (let i = 0; i < p.length - 1; i++) {
+    const ax = p[i][0];
+    const az = p[i][1];
+    const dx = p[i + 1][0] - ax;
+    const dz = p[i + 1][1] - az;
+    // A cheap reject: segments are about a cell long.
+    if (Math.abs(x - ax) > best + 2 || Math.abs(z - az) > best + 2) continue;
+    const l2 = dx * dx + dz * dz || 1e-6;
+    const t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1);
+    const d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+    if (d < best) {
+      best = d;
+      bs = line.s[i] + (line.s[i + 1] - line.s[i]) * t;
+      bi = i;
+    }
+  }
+  return bi < 0 ? null : { d: best, s: bs, i: bi };
+}
+
+/** Value of a profile (one entry per resampled point) at distance `s` along its line. */
+function profileAt(line, prof, s) {
+  const st = line.s;
+  let lo = 0;
+  let hi = st.length - 1;
+  if (s <= 0) return prof[0];
+  if (s >= st[hi]) return prof[hi];
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (st[m] <= s) lo = m;
+    else hi = m;
+  }
+  const t = (s - st[lo]) / (st[hi] - st[lo] || 1);
+  return prof[lo] + (prof[hi] - prof[lo]) * t;
+}
+
+/* ------------------------------------------------------------------ the plan in cells ------------------------------------------------------------------ */
+
+let plan = null;
+
+function lakeById(id) {
+  return plan.lakes.find((l) => l.id === id);
+}
+
+/** Lines, pads and lakes in cells, and the road and river profiles, made once. */
+export function casPlan() {
+  if (plan) return plan;
+  plan = {
+    lakes: LAKES.map((l) => ({ ...l, x: l.u * T, z: l.v * T, rx: l.ru * T, rz: l.rv * T })),
+    pads: PADS.map((p) => ({ ...p, x0: (p.u - p.hu) * T, z0: (p.v - p.hv) * T, x1: (p.u + p.hu) * T, z1: (p.v + p.hv) * T })),
+    canyons: CANYONS.map((c) => ({ ...c, line: makeLine(c.pts, 3, 1) })),
+    rivers: [],
+    lava: [],
+    roads: [],
+    bridges: [],
+    falls: [],
+  };
+  // Rivers: the level follows the ground down, never rising, from the source to the sea.
+  for (const r of RIVERS) {
+    const line = makeLine(r.pts, 3, 1);
+    const n = line.pts.length;
+    const raw = new Float32Array(n);
+    for (let i = 0; i < n; i++) raw[i] = groundAt(line.pts[i][0], line.pts[i][1]).h;
+    const from = r.from ? lakeById(r.from) : null;
+    const to = r.to ? lakeById(r.to) : null;
+    const inLake = (l, x, z) => l && Math.hypot((x - l.x) / l.rx, (z - l.z) / l.rz) < 1.12;
+    const level = new Float32Array(n);
+    let cur = from ? from.level : r.source ?? raw[0] - 0.6;
+    for (let i = 0; i < n; i++) {
+      const [x, z] = line.pts[i];
+      // In the lake it leaves, the river is the lake; in the lake it fills, it is that lake.
+      if (inLake(from, x, z)) cur = from.level;
+      else cur = Math.min(cur, raw[i] - 0.55);
+      if (to) cur = Math.max(cur, to.level);
+      cur = Math.max(cur, SEA_LEVEL);
+      level[i] = cur;
+    }
+    // A run of steep steps that falls far is a waterfall: hold the top to the lip and drop sheer. Anything less is
+    // rapids, eased along the bed.
+    const falls = [];
+    for (let i = 1; i < n; ) {
+      if (level[i - 1] - level[i] < 0.2) {
+        i++;
+        continue;
+      }
+      let j = i;
+      while (j + 1 < n && level[j] - level[j + 1] >= 0.2) j++;
+      const top = level[i - 1];
+      const bottom = level[j];
+      if (top - bottom >= 1.4) {
+        const lip = Math.min(j, i + Math.floor((j - i) / 2));
+        for (let k = i; k < lip; k++) level[k] = top;
+        for (let k = lip; k <= j; k++) level[k] = bottom;
+        falls.push({ i0: lip - 1, i1: lip, top, bottom });
+      }
+      i = j + 1;
+    }
+    const isFall = new Uint8Array(n);
+    for (const f of falls) for (let k = Math.max(0, f.i0 - 2); k <= Math.min(n - 1, f.i1 + 2); k++) isFall[k] = 1;
+    const smooth = new Float32Array(level);
+    for (let pass = 0; pass < 6; pass++) {
+      for (let i = 1; i < n - 1; i++) {
+        if (isFall[i]) continue;
+        smooth[i] = Math.min(smooth[i - 1], (smooth[i - 1] + smooth[i] * 2 + smooth[i + 1]) / 4);
+      }
+    }
+    for (let i = 1; i < n; i++) smooth[i] = Math.min(smooth[i], smooth[i - 1]);
+    const width = new Float32Array(n);
+    for (let i = 0; i < n; i++) width[i] = lerp(r.w[0], r.w[1], Math.sqrt(line.s[i] / line.len)) * (0.9 + 0.2 * fbm(line.pts[i][0] * 0.03, line.pts[i][1] * 0.03, 51, 2));
+    const river = { ...r, line, level: smooth, width, falls: [] };
+    for (const f of falls) {
+      const [ax, az] = line.pts[f.i0];
+      const [bx, bz] = line.pts[f.i1];
+      const fall = { river: r.id, name: r.name, x: (ax + bx) / 2, z: (az + bz) / 2, top: f.top, bottom: f.bottom, dx: bx - ax, dz: bz - az, half: width[f.i1], s: line.s[f.i1] };
+      const l = Math.hypot(fall.dx, fall.dz) || 1;
+      fall.dx /= l;
+      fall.dz /= l;
+      river.falls.push(fall);
+      plan.falls.push(fall);
+    }
+    plan.rivers.push(river);
+  }
+  for (const r of LAVA_FLOWS) {
+    const line = makeLine(r.pts, 3, 1);
+    const width = new Float32Array(line.pts.length);
+    for (let i = 0; i < width.length; i++) width[i] = lerp(r.w[0], r.w[1], line.s[i] / line.len);
+    plan.lava.push({ ...r, line, width });
+  }
+  // Roads: a profile from the ground under them, held at the pads, eased to a walkable grade.
+  for (const r of ROADS) {
+    const line = makeLine(r.pts, 3, 1);
+    plan.roads.push({ ...r, line });
+  }
+  findBridges();
+  for (const road of plan.roads) road.prof = roadProfile(road);
+  return plan;
+}
+
+/** Where a road crosses a river: a bridge, its deck above the water. */
+function findBridges() {
+  for (const road of plan.roads) {
+    const rp = road.line.pts;
+    for (const river of plan.rivers) {
+      const vp = river.line.pts;
+      // River segments by 8-cell bucket, so each road segment only tests the few beside it.
+      const grid = new Map();
+      for (let j = 0; j < vp.length - 1; j++) {
+        const k = Math.floor(vp[j][0] / 8) + ',' + Math.floor(vp[j][1] / 8);
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(j);
+      }
+      for (let i = 0; i < rp.length - 1; i++) {
+        const [ax, az] = rp[i];
+        const [bx, bz] = rp[i + 1];
+        const cand = [];
+        const gx = Math.floor(ax / 8);
+        const gz = Math.floor(az / 8);
+        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const j of grid.get(gx + dx + ',' + (gz + dz)) || []) cand.push(j);
+        for (const j of cand) {
+          const [cx, cz] = vp[j];
+          const [dx, dz] = vp[j + 1];
+          if (Math.max(cx, dx) < Math.min(ax, bx) - 1 || Math.min(cx, dx) > Math.max(ax, bx) + 1) continue;
+          if (Math.max(cz, dz) < Math.min(az, bz) - 1 || Math.min(cz, dz) > Math.max(az, bz) + 1) continue;
+          const den = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx);
+          if (Math.abs(den) < 1e-9) continue;
+          const t = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / den;
+          const u = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / den;
+          if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+          const x = ax + (bx - ax) * t;
+          const z = az + (bz - az) * t;
+          if (plan.bridges.some((b) => Math.hypot(b.x - x, b.z - z) < 20)) continue;
+          const half = river.width[j] + 3.5;
+          const level = river.level[j];
+          const dirL = Math.hypot(bx - ax, bz - az) || 1;
+          plan.bridges.push({
+            road: road.id,
+            river: river.id,
+            name: `${river.name} Bridge`,
+            x,
+            z,
+            dx: (bx - ax) / dirL,
+            dz: (bz - az) / dirL,
+            s: road.line.s[i] + dirL * t,
+            span: half * 2 + 4,
+            width: road.half + 0.6,
+            water: level,
+            deck: 0,
+          });
+        }
+      }
+    }
+  }
+}
+
+function roadProfile(road) {
+  const { line } = road;
+  const n = line.pts.length;
+  const raw = new Float32Array(n);
+  const fixed = new Int8Array(n);
+  for (let i = 0; i < n; i++) {
+    const [x, z] = line.pts[i];
+    const g = groundAt(x, z, { noPads: true });
+    raw[i] = g.h;
+    for (const p of plan.pads) {
+      if (x >= p.x0 && x < p.x1 && z >= p.z0 && z < p.z1) {
+        raw[i] = p.level;
+        fixed[i] = 1;
+      }
+    }
+  }
+  // The ends that leave Falenstine's country start at its road's own height.
+  const [sx, sz] = line.pts[0];
+  if (sx >= RX0 - 1 && sx <= RX1 + 1 && sz >= RZ0 - 1 && sz <= RZ1 + 1) {
+    raw[0] = regionHeight(clamp(sx, RX0, RX1 - 1) - CITY_DX, clamp(sz, RZ0, RZ1 - 1) - CITY_DZ);
+    fixed[0] = 1;
+  }
+  // A junction starts at the height the other road has there.
+  for (const other of plan.roads) {
+    if (other === road || !other.prof) continue;
+    const near = nearestOn(other.line, sx, sz, 3);
+    if (near) {
+      raw[0] = profileAt(other.line, other.prof, near.s);
+      fixed[0] = 1;
+    }
+  }
+  // Over a ridge the road cuts through rather than climbing it: no higher than an easy grade from its fixed points.
+  const GRADE = 0.08;
+  const anchors = [];
+  for (let i = 0; i < n; i++) if (fixed[i]) anchors.push(i);
+  if (anchors.length) {
+    for (let i = 0; i < n; i++) {
+      if (fixed[i]) continue;
+      let cap = Infinity;
+      for (const a of anchors) cap = Math.min(cap, raw[a] + GRADE * Math.abs(line.s[i] - line.s[a]));
+      raw[i] = Math.min(raw[i], Math.max(cap, 2.2));
+    }
+  }
+  // Roads keep out of the water: never below the bank.
+  for (let i = 0; i < n; i++) if (!fixed[i]) raw[i] = Math.max(raw[i], 1.1);
+  // Smooth (a long window, so the road rolls rather than following every bump), then keep the fixed points.
+  const sm = new Float32Array(n);
+  const R = 14;
+  for (let i = 0; i < n; i++) {
+    if (fixed[i]) {
+      sm[i] = raw[i];
+      continue;
+    }
+    let s = 0;
+    let c = 0;
+    for (let k = Math.max(0, i - R); k <= Math.min(n - 1, i + R); k++) {
+      s += raw[k];
+      c++;
+    }
+    sm[i] = s / c;
+  }
+  // Bridges lift the deck above the water and the road climbs to it.
+  for (const b of plan.bridges) {
+    if (b.road !== road.id) continue;
+    const i = Math.round(b.s);
+    const deck = Math.max(b.water + 2.2, sm[clamp(i, 0, n - 1)]);
+    b.deck = deck;
+    const halfSpan = b.span / 2;
+    for (let k = 0; k < n; k++) {
+      const d = Math.abs(line.s[k] - b.s);
+      if (d <= halfSpan) {
+        sm[k] = deck;
+        fixed[k] = 1;
+      }
+    }
+  }
+  // No step steeper than a hunter can walk: ease out from the fixed points both ways.
+  const MAX = 0.32;
+  for (let pass = 0; pass < 4; pass++) {
+    for (let i = 1; i < n; i++) if (!fixed[i]) sm[i] = clamp(sm[i], sm[i - 1] - MAX, sm[i - 1] + MAX);
+    for (let i = n - 2; i >= 0; i--) if (!fixed[i]) sm[i] = clamp(sm[i], sm[i + 1] - MAX, sm[i + 1] + MAX);
+  }
+  return sm;
+}
+
+/* ------------------------------------------------------------------ biome relief ------------------------------------------------------------------ */
+
+/** Flat levels `step` apart with a riser taking the last `sharp` of each; `sharp` near 0 makes cliffs. */
+function terrace(h, step, sharp) {
+  const k = h / step;
+  const i = Math.floor(k);
+  const f = k - i;
+  return (i + smoothstep(1 - sharp, 1, f)) * step;
+}
+
+const DURNHAL = { x: 8.55 * T, z: 2.25 * T, r: 1.05 * T, h: 46 };
+const CALDERA = { x: 6.55 * T, z: 1.6 * T, r: 0.42 * T, rim: 13, floor: 6.5 };
+
+/**
+ * Height of one biome at (X, Z), given shared noise. Returns [height, rockiness 0..1].
+ * n1: broad relief, n2: hills, n3: fine, rg: ridged.
+ */
+function biomeHeight(code, X, Z, n1, n2, n3, rg) {
+  switch (code) {
+    case 'M': {
+      const h = 2.0 + n1 * 2.4 + n2 * 1.6 + n3 * 0.3;
+      return terrace(h, 1.6, 0.55);
+    }
+    case 'F': {
+      const h = 2.2 + Math.pow(n1, 1.2) * 6.5 + n2 * 2.4 + n3 * 0.4;
+      return terrace(h, 2.0, 0.3 + n3 * 0.3);
+    }
+    case 'J': {
+      const h = 1.8 + n1 * 4.5 + n2 * 3.0 + n3 * 0.4;
+      return terrace(h, 1.8, 0.25 + n3 * 0.35);
+    }
+    case 'H': {
+      return 0.95 + n2 * 0.7 + n3 * 0.25;
+    }
+    case 'P': {
+      const d = Math.hypot(X - DURNHAL.x, Z - DURNHAL.z) / DURNHAL.r;
+      const cone = Math.max(0, 1 - d) ** 1.4 * DURNHAL.h;
+      const h = 9 + rg * 26 + n2 * 6 + cone;
+      return terrace(h, 3.0, 0.12 + n3 * 0.2);
+    }
+    case 'I': {
+      const h = 2.8 + n1 * 3.6 + n2 * 2.2 + n3 * 0.3;
+      return terrace(h, 2.2, 0.18 + n3 * 0.3);
+    }
+    case 'V': {
+      const d = Math.hypot(X - CALDERA.x, Z - CALDERA.z) / CALDERA.r;
+      const rim = d < 1 ? lerp(CALDERA.floor, CALDERA.rim, smoothstep(0.55, 0.95, d)) : CALDERA.rim * Math.max(0, 1 - (d - 1) * 0.9);
+      const h = Math.max(3.4 + n1 * 5.5 + n2 * 2.5, rim + n3 * 0.6);
+      return terrace(h, 2.5, 0.15 + n3 * 0.2);
+    }
+    case 'W': {
+      // Mesas: flat-topped red rock standing out of the scrub, in two or three tiers.
+      const m = smoothstep(0.5, 0.62, n2 * 0.7 + n1 * 0.5);
+      const h = 2.8 + n1 * 2.0 + m * (5 + n1 * 5);
+      return terrace(h, 2.6, 0.08 + n3 * 0.1);
+    }
+    case 'E': {
+      // Dunes: long ridges across the wind, broken by the noise.
+      const a = X * 0.62 + Z * 0.78;
+      const dune = Math.abs(Math.sin(a * 0.055 + n2 * 4)) ** 1.6;
+      return 1.5 + dune * (1.2 + n1 * 1.8) + n3 * 0.2;
+    }
+    case 'C':
+      return 1.5 + n1 * 1.6 + n3 * 0.2;
+    case 'L':
+      return 2.6 + n1 * 1.6 + n2 * 1.0;
+    case 'R':
+      return terrace(2.0 + n1 * 2.4 + n2 * 1.2, 1.6, 0.5);
+    default:
+      return SEA_FLOOR;
+  }
+}
+
+/** How rocky the coast of a biome is: sea cliffs instead of a beach. */
+const CLIFFY = { P: 1, W: 0.85, V: 0.9, I: 0.6, F: 0.25, J: 0.15, C: 0.1, M: 0.1, R: 0, L: 0.2, H: 0, E: 0 };
+
+/**
+ * The biomes at (X, Z) with their weights, over warped borders: [[code, weight], ...], strongest first, and the
+ * share that is land.
+ */
+function biomeMix(X, Z) {
+  const u = X / T;
+  const v = Z / T;
+  // Two scales of warp: broad bays and headlands, and the ragged edge on them.
+  const wu = u + (fbm(u * 0.7, v * 0.7, 73, 3) - 0.5) * 1.1 + (fbm(u * 2.6, v * 2.6, 71, 3) - 0.5) * 0.42;
+  const wv = v + (fbm(u * 0.7, v * 0.7, 74, 3) - 0.5) * 1.1 + (fbm(u * 2.6, v * 2.6, 72, 3) - 0.5) * 0.42;
+  const fu = wu - 0.5;
+  const fv = wv - 0.5;
+  const iu = Math.floor(fu);
+  const iv = Math.floor(fv);
+  const su = smoothstep(0.22, 0.78, fu - iu);
+  const sv = smoothstep(0.22, 0.78, fv - iv);
+  const mix = new Map();
+  const add = (code, w) => {
+    if (w > 0.0001) mix.set(code, (mix.get(code) || 0) + w);
+  };
+  add(codeAt(iu, iv), (1 - su) * (1 - sv));
+  add(codeAt(iu + 1, iv), su * (1 - sv));
+  add(codeAt(iu, iv + 1), (1 - su) * sv);
+  add(codeAt(iu + 1, iv + 1), su * sv);
+  const list = [...mix.entries()].sort((a, b) => b[1] - a[1]);
+  const land = 1 - (mix.get('S') || 0);
+  return { list, land };
+}
+
+/** Distance (cells) from (X, Z) to the Falenstine country's rectangle; 0 inside. */
+const regionDist = (X, Z) => Math.hypot(Math.max(RX0 - X, 0, X - (RX1 - 1)), Math.max(RZ0 - Z, 0, Z - (RZ1 - 1)));
+const regionH = (X, Z) => regionHeight(clamp(Math.floor(X), RX0, RX1 - 1) - CITY_DX, clamp(Math.floor(Z), RZ0, RZ1 - 1) - CITY_DZ);
+
+/**
+ * The ground at (X, Z) before roads and rivers: biomes, coast, lakes, canyons and pads. Returns
+ * { h, code, land, cliff, lake, frozen, canyon, pad, coast }.
+ */
+export function groundAt(X, Z, opt = {}) {
+  if (!plan && !opt.raw) casPlanLite();
+  const { list, land } = biomeMix(X, Z);
+  const code = list[0][0] === 'S' && list.length > 1 && land > 0.5 ? list[1][0] : list[0][0];
+  const n1 = fbm(X * 0.0055, Z * 0.0055, 11, 4);
+  const n2 = fbm(X * 0.016, Z * 0.016, 23, 3);
+  const n3 = fbm(X * 0.06, Z * 0.06, 31, 2);
+  const rg = 1 - Math.abs(fbm(X * 0.0085, Z * 0.0085, 41, 4) * 2 - 1);
+  let h = 0;
+  let wsum = 0;
+  let cliffy = 0;
+  for (const [c, w] of list) {
+    if (c === 'S') continue;
+    h += biomeHeight(c, X, Z, n1, n2, n3, rg) * w;
+    cliffy += (CLIFFY[c] ?? 0) * w;
+    wsum += w;
+  }
+  h = wsum > 0 ? h / wsum : SEA_FLOOR;
+  cliffy = wsum > 0 ? cliffy / wsum : 0;
+  // The coast: land share 0.5 is the shoreline; about 72 cells from all-sea to all-land.
+  const coast = (land - 0.5) * 72 + (fbm(X * 0.011, Z * 0.011, 77, 4) - 0.5) * 64 + (n3 - 0.5) * 6;
+  let beach = false;
+  if (coast < 0) {
+    h = lerp(0.1, SEA_FLOOR, smoothstep(0, 12, -coast));
+  } else {
+    const rocky = cliffy > 0.45 && n2 > 0.42;
+    if (rocky) {
+      // A sea cliff: the land holds its height almost to the water.
+      h = lerp(-0.6, h, smoothstep(0.5, 3.5, coast));
+    } else {
+      const reach = 14 + n2 * 14;
+      h = lerp(0.5, h, smoothstep(2, reach, coast));
+      beach = coast < reach * 0.55;
+    }
+  }
+  // Outside the map: sea.
+  if (X < 0 || Z < 0 || X >= W_TOTAL || Z >= H_TOTAL) h = SEA_FLOOR;
+  // Into Falenstine's country: meet its ground exactly at the border.
+  const rd = regionDist(X, Z);
+  if (rd < REGION_BLEND) h = lerp(h, regionH(X, Z), smoothstep(REGION_BLEND, 0, rd));
+
+  const out = { h, code, land, coast, beach, cliffy, lake: null, frozen: false, canyon: null, pad: null, n1, n2, n3 };
+  if (!plan) return out;
+
+  // Lakes: a basin under the level with a ragged shore.
+  for (const l of plan.lakes) {
+    const ex = (X - l.x) / l.rx;
+    const ez = (Z - l.z) / l.rz;
+    if (Math.abs(ex) > 1.6 || Math.abs(ez) > 1.6) continue;
+    const e = Math.hypot(ex, ez) + (fbm(X * 0.04, Z * 0.04, 61, 2) - 0.5) * 0.28;
+    if (e < 1) {
+      out.h = l.frozen ? l.level : l.level - 0.35 - l.depth * smoothstep(1, 0.35, e);
+      out.lake = l;
+      out.frozen = !!l.frozen;
+    } else if (e < 1.45) {
+      const t = smoothstep(1, 1.45, e);
+      const shore = l.level + 0.32;
+      out.h = lerp(shore, out.h, t);
+      out.shore = l;
+    }
+  }
+  // Canyons: benched walls down to a floor; the ends ramp back up to the rim.
+  for (const c of plan.canyons) {
+    const near = nearestOn(c.line, X, Z, c.half * 1.25);
+    if (!near) continue;
+    const wob = (fbm(X * 0.05, Z * 0.05, 67, 2) - 0.5) * 6;
+    const k = (near.d + wob) / c.half;
+    if (k >= 1) continue;
+    const rim = out.h;
+    const endRamp = Math.min(near.s, c.line.len - near.s);
+    // A short cut (a pit) ramps over a share of its length, so it still reaches its floor.
+    const floor = lerp(rim, typeof c.floor === 'number' ? c.floor : c.floor[0], smoothstep(0, Math.min(46, c.line.len * 0.4), endRamp));
+    if (floor >= rim - 0.5) continue;
+    let target;
+    if (k < 0.38) target = floor;
+    else {
+      const f = (k - 0.38) / 0.62;
+      const n = c.benches;
+      const j = Math.floor(f * n);
+      const within = f * n - j;
+      // Each bench is a flat ledge with a sheer riser to the next.
+      const ledge = floor + ((rim - floor) * (j + smoothstep(0.72, 0.92, within))) / n;
+      target = ledge;
+    }
+    if (target < out.h) {
+      out.h = target;
+      out.canyon = c;
+      out.canyonK = k;
+    }
+  }
+  // Pads: held level, eased back into the land (or cut sheer, for the hold's terraces).
+  if (!opt.noPads) {
+    for (const p of plan.pads) {
+      const dx = Math.max(p.x0 - X, 0, X - p.x1);
+      const dz = Math.max(p.z0 - Z, 0, Z - p.z1);
+      const d = Math.hypot(dx, dz);
+      if (d > p.edge + 1) continue;
+      const t = d === 0 ? 1 : smoothstep(p.edge + 1, 0.5, d);
+      if (p.cliff) {
+        // Cut into the mountain: lower anything above the terrace, and build up anything below it inside.
+        if (d === 0) out.h = p.level;
+        else if (out.h > p.level) out.h = lerp(out.h, p.level, t);
+      } else out.h = lerp(out.h, p.level, t);
+      if (d === 0) out.pad = p;
+    }
+  }
+  return out;
+}
+
+/** Before the plan exists (while it is being made), groundAt reads the lakes, canyons and pads straight from data. */
+function casPlanLite() {
+  // casPlan() calls groundAt while building, after `plan` is assigned, so this only runs for direct callers.
+  casPlan();
+}
+
+/* ------------------------------------------------------------------ the full cell ------------------------------------------------------------------ */
+
+const STONE_TINT = {
+  granite: [0.92, 0.92, 0.96],
+  basalt: [0.62, 0.6, 0.64],
+  red: [1.18, 0.78, 0.6],
+  ice: [0.86, 1.0, 1.12],
+};
+
+/**
+ * Everything about one cell: height, surface, tint, zone, forest, flags. `fx` carries the road, river and lava
+ * fields at this cell (from `featuresAt` or a tile's rasters).
+ */
+function composeCell(X, Z, g, fx, out) {
+  let h = g.h;
+  let wet = 0;
+  let road = 0;
+  let bridge = false;
+  let riverWater = null;
+  let lava = false;
+  // Roads.
+  if (fx.road) {
+    const { r, d, s } = fx.road;
+    const p = profileAt(r.line, r.prof, s);
+    const half = r.half;
+    if (d < half) {
+      h = p;
+      road = 1;
+    } else if (d < half + 9) {
+      const t = smoothstep(half, half + 9, d);
+      h = lerp(p, h, t);
+      road = d < half + 1.2 ? 0.5 : 0;
+    }
+    if (d < half + 1) for (const b of plan.bridges) if (b.road === r.id && Math.abs(s - b.s) < b.span / 2 + 0.5) bridge = b;
+  }
+  // Rivers carve through everything but a bridge deck (the deck is drawn and walked separately).
+  if (fx.river) {
+    const { r, d, s } = fx.river;
+    const L = profileAt(r.line, r.level, s);
+    const w = profileAt(r.line, r.width, s);
+    const bank = 5 + w * 1.4;
+    if (d < w) {
+      const depth = 0.7 + Math.min(1.6, w * 0.28);
+      // Out at the mouth the river is the sea: only ever deepen the bed there.
+      h = Math.min(L - 0.2 - depth * (1 - (d / w) ** 2), g.coast < 2 ? h : Infinity);
+      riverWater = L;
+      if (d < w * 0.8) wet = 1;
+    } else if (d < w + bank) {
+      const t = smoothstep(w, w + bank, d);
+      const edge = L + 0.3;
+      // Lower high banks toward the water; raise a low bank into a levee so the water never spills.
+      if (bridge) {
+        // The road keeps its height up to the bridge's abutments.
+      } else if (h > edge) h = lerp(edge, h, t);
+      else if (d < w + 2.5 && g.coast > 6 && L > SEA_LEVEL + 0.05) h = edge;
+    }
+  }
+  if (fx.lava) {
+    const { r, d } = fx.lava;
+    const w = profileAt(r.line, r.width, fx.lava.s);
+    if (d < w) {
+      h = Math.min(h, g.h) - 0.5;
+      lava = true;
+      wet = 1;
+    } else if (d < w + 4) h = Math.min(h, g.h - 0.5 * (1 - (d - w) / 4));
+  }
+  if (g.lake && !g.frozen) wet = g.h < g.lake.level - 0.45 ? 1 : 0;
+  out.h = h;
+  out.wet = wet;
+  out.road = road;
+  out.bridge = bridge;
+  out.riverWater = riverWater;
+  out.lava = lava;
+  out.lake = g.lake && !g.frozen ? g.lake : null;
+  return out;
+}
+
+/** Road, river and lava fields at one point (the slow way, for single samples). */
+function featuresAt(X, Z) {
+  const fx = { road: null, river: null, lava: null };
+  for (const r of plan.roads) {
+    const n = nearestOn(r.line, X, Z, r.half + 10);
+    if (n && (!fx.road || n.d < fx.road.d)) fx.road = { r, d: n.d, s: n.s };
+  }
+  for (const r of plan.rivers) {
+    const n = nearestOn(r.line, X, Z, 40);
+    if (n && (!fx.river || n.d < fx.river.d)) fx.river = { r, d: n.d, s: n.s };
+  }
+  for (const r of plan.lava) {
+    const n = nearestOn(r.line, X, Z, 10);
+    if (n && (!fx.lava || n.d < fx.lava.d)) fx.lava = { r, d: n.d, s: n.s };
+  }
+  return fx;
+}
+
+/** Final height at one point, roads and rivers included (for the far terrain, tests and dressing checks). */
+export function casHeightAt(X, Z) {
+  casPlan();
+  const g = groundAt(X, Z);
+  return composeCell(X, Z, g, featuresAt(X, Z), {}).h;
+}
+
+/** Fill the road, river and lava fields for a rectangle of cells at once. */
+function rasterFeatures(X0, Z0, w, h) {
+  const n = w * h;
+  const mk = () => ({ d: new Float32Array(n).fill(1e9), s: new Float32Array(n), k: new Int16Array(n).fill(-1) });
+  const out = { road: mk(), river: mk(), lava: mk() };
+  const stamp = (field, lines, reachOf) => {
+    lines.forEach((ln, li) => {
+      const L = ln.line;
+      const reach = reachOf(ln);
+      const [bx0, bz0, bx1, bz1] = L.box;
+      if (bx1 + reach < X0 || bx0 - reach > X0 + w || bz1 + reach < Z0 || bz0 - reach > Z0 + h) return;
+      const p = L.pts;
+      for (let i = 0; i < p.length - 1; i++) {
+        const ax = p[i][0];
+        const az = p[i][1];
+        const ex = p[i + 1][0];
+        const ez = p[i + 1][1];
+        const xa = Math.max(X0, Math.floor(Math.min(ax, ex) - reach));
+        const xb = Math.min(X0 + w - 1, Math.ceil(Math.max(ax, ex) + reach));
+        const za = Math.max(Z0, Math.floor(Math.min(az, ez) - reach));
+        const zb = Math.min(Z0 + h - 1, Math.ceil(Math.max(az, ez) + reach));
+        if (xa > xb || za > zb) continue;
+        const dx = ex - ax;
+        const dz = ez - az;
+        const l2 = dx * dx + dz * dz || 1e-6;
+        const sl = L.s[i + 1] - L.s[i];
+        for (let z = za; z <= zb; z++) {
+          const pz = z + 0.5;
+          for (let x = xa; x <= xb; x++) {
+            const px = x + 0.5;
+            const t = clamp(((px - ax) * dx + (pz - az) * dz) / l2, 0, 1);
+            const d = Math.hypot(px - ax - dx * t, pz - az - dz * t);
+            const j = (z - Z0) * w + (x - X0);
+            if (d < field.d[j] && d < reach) {
+              field.d[j] = d;
+              field.s[j] = L.s[i] + sl * t;
+              field.k[j] = li;
+            }
+          }
+        }
+      }
+    });
+  };
+  stamp(out.road, plan.roads, (r) => r.half + 10);
+  stamp(out.river, plan.rivers, (r) => Math.max(r.width[0], r.width[r.width.length - 1]) * 2.4 + 8);
+  stamp(out.lava, plan.lava, () => 10);
+  return out;
+}
+
+/* ------------------------------------------------------------------ surfaces ------------------------------------------------------------------ */
+
+function surface(code, g, c, slope, X, Z) {
+  const n3 = g.n3;
+  const p = hash2(X, Z, 7);
+  const fine = fbm(X * 0.11, Z * 0.11, 83, 2);
+  let tile = TILE.GRASS;
+  let r = 1;
+  let gr = 1;
+  let b = 1;
+  let forest = 0;
+  let zone = ZONE.FIELD;
+  const h = c.h;
+  const steep = slope > 1.15;
+  const wood = fbm(X * 0.018, Z * 0.018, 91, 3);
+  switch (code) {
+    case 'M':
+      tile = fine > 0.62 ? TILE.FLOWER_GRASS : TILE.GRASS;
+      r = 0.98 + n3 * 0.08;
+      gr = 1.0 + fine * 0.08;
+      b = 0.9;
+      forest = smoothstep(0.6, 0.78, wood) * 0.7;
+      if (steep) tile = TILE.MOSS_STONE;
+      break;
+    case 'F':
+      tile = fine > 0.7 ? TILE.MOSS_STONE : TILE.GRASS;
+      r = 0.84 + n3 * 0.08;
+      gr = 0.92 + fine * 0.06;
+      b = 0.82;
+      forest = clamp(smoothstep(0.32, 0.55, wood) * 0.95 + 0.1, 0, 1);
+      zone = forest > 0.55 ? ZONE.FOREST : ZONE.FIELD;
+      if (forest > 0.75 && fine < 0.3) tile = TILE.DIRT;
+      if (steep) tile = fine > 0.5 ? TILE.MOSS_STONE : TILE.STONE;
+      break;
+    case 'J':
+      tile = fine > 0.75 ? TILE.MOSS_STONE : TILE.GRASS;
+      r = 0.78;
+      gr = 1.08 + fine * 0.06;
+      b = 0.72;
+      forest = clamp(smoothstep(0.25, 0.5, wood) + 0.15, 0, 1);
+      zone = ZONE.FOREST;
+      if (steep) tile = TILE.MOSS_STONE;
+      break;
+    case 'H':
+      tile = fine > 0.55 ? TILE.DIRT : TILE.GRASS;
+      r = 0.86;
+      gr = 0.9;
+      b = 0.66;
+      forest = smoothstep(0.62, 0.8, wood) * 0.5;
+      break;
+    case 'P': {
+      const snowLine = 27 + n3 * 8;
+      tile = h > snowLine ? TILE.SNOW : steep ? (fine > 0.5 ? TILE.STONE : TILE.DARK_STONE) : fine > 0.55 ? TILE.GRAVEL : TILE.STONE;
+      if (h < 11 && !steep) tile = fine > 0.4 ? TILE.GRASS : TILE.MOSS_STONE;
+      r = 0.96;
+      gr = 0.96;
+      b = 1.0;
+      forest = h < 16 ? smoothstep(0.55, 0.75, wood) * 0.6 : 0;
+      zone = h > 9 ? ZONE.MOUNTAIN : ZONE.FIELD;
+      break;
+    }
+    case 'I':
+      tile = steep ? TILE.ICE : fine > 0.78 ? TILE.FROST_GRASS : TILE.SNOW;
+      r = 0.97;
+      gr = 0.99;
+      b = 1.04;
+      forest = smoothstep(0.6, 0.78, wood) * 0.5;
+      break;
+    case 'V':
+      tile = steep ? TILE.BASALT : fine > 0.66 ? TILE.CINDER : fine > 0.38 ? TILE.ASH : TILE.BASALT;
+      if (fine > 0.86) tile = TILE.OBSIDIAN;
+      forest = smoothstep(0.66, 0.82, wood) * 0.4;
+      break;
+    case 'W':
+      tile = steep ? TILE.STONE : fine > 0.6 ? TILE.GRAVEL : TILE.DIRT;
+      r = 1.2 + n3 * 0.1;
+      gr = 0.82;
+      b = 0.62;
+      if (steep) {
+        // Banded red rock.
+        const band = Math.floor(h * 1.3) % 3;
+        r = [1.22, 1.12, 1.3][band];
+        gr = [0.8, 0.72, 0.86][band];
+        b = [0.6, 0.55, 0.66][band];
+      }
+      forest = smoothstep(0.7, 0.85, wood) * 0.25;
+      break;
+    case 'E':
+      tile = fine > 0.82 ? TILE.GRAVEL : TILE.SAND;
+      r = 1.06;
+      gr = 0.98;
+      b = 0.82;
+      if (g.n1 < 0.3 && h < 2.2) {
+        // Salt flats.
+        r = 1.12;
+        gr = 1.12;
+        b = 1.08;
+      }
+      break;
+    case 'C':
+      tile = fine > 0.7 ? TILE.FLOWER_GRASS : TILE.GRASS;
+      r = 0.98;
+      gr = 1.0;
+      b = 0.88;
+      forest = smoothstep(0.62, 0.8, wood) * 0.5;
+      break;
+    case 'L':
+    case 'R':
+      tile = TILE.GRASS;
+      r = 0.9;
+      gr = 1.02;
+      b = 0.86;
+      forest = smoothstep(0.55, 0.75, wood) * 0.6;
+      break;
+    default:
+      tile = TILE.SAND;
+  }
+  // Shared rules over the biome's own.
+  if (g.beach || (g.coast >= 0 && h < 1.0)) {
+    tile = code === 'I' ? TILE.SNOW : code === 'V' ? TILE.CINDER : TILE.SAND;
+    forest = 0;
+  }
+  if (g.coast < 0 || h < WATER_SURFACE) {
+    tile = code === 'V' ? TILE.BASALT : TILE.SAND;
+    zone = ZONE.WATER;
+    forest = 0;
+  }
+  if (g.canyon) {
+    const tint = STONE_TINT[g.canyon.rock] || STONE_TINT.granite;
+    const floor = g.canyonK < 0.42;
+    tile = g.canyon.rock === 'ice' ? (floor ? TILE.SNOW : TILE.ICE) : g.canyon.rock === 'basalt' ? (floor ? TILE.CINDER : TILE.BASALT) : floor ? TILE.GRAVEL : TILE.STONE;
+    if (!floor && g.canyon.rock === 'red') {
+      const band = Math.floor(h * 1.4) % 3;
+      r = tint[0] * [1, 0.92, 1.08][band];
+      gr = tint[1] * [1, 0.92, 1.06][band];
+      b = tint[2] * [1, 0.9, 1.05][band];
+    } else {
+      r = tint[0];
+      gr = tint[1];
+      b = tint[2];
+    }
+    // Ore glints in the walls of the working canyons.
+    if (!floor && p > 0.985) {
+      r *= 1.3;
+      gr *= 1.2;
+      b *= 0.7;
+    }
+    zone = ZONE.MINE;
+    forest = 0;
+  }
+  if (g.lake) {
+    if (g.frozen) {
+      tile = TILE.ICE;
+      r = 0.96;
+      gr = 1.02;
+      b = 1.1;
+    } else {
+      tile = TILE.SAND;
+      zone = ZONE.LAKE;
+    }
+    forest = 0;
+  } else if (g.shore) {
+    tile = g.shore.frozen ? TILE.SNOW : fine > 0.5 ? TILE.SAND : TILE.GRAVEL;
+    forest = 0;
+  }
+  if (g.pad) {
+    const k = g.pad.kind;
+    tile = k === 'stone' ? (((X + Z) % 9 === 0) ? TILE.FLAGSTONE : TILE.COBBLE) : k === 'gravel' ? TILE.GRAVEL : k === 'dirt' ? TILE.DIRT : k === 'ash' ? TILE.ASH : k === 'snow' ? TILE.SNOW : k === 'sand' ? TILE.SAND : k === 'ruin' ? (fine > 0.5 ? TILE.MOSS_STONE : TILE.GRASS) : tile;
+    if (k === 'stone') {
+      r = 0.94;
+      gr = 0.92;
+      b = 0.9;
+    }
+    forest = 0;
+    zone = ZONE.TOWN;
+  }
+  if (c.riverWater !== null) {
+    tile = fine > 0.55 ? TILE.GRAVEL : TILE.SAND;
+    zone = ZONE.LAKE;
+    forest = 0;
+  }
+  if (c.lava) {
+    tile = TILE.LAVA;
+    zone = ZONE.WATER;
+    forest = 0;
+  }
+  if (c.road === 1) {
+    const stone = c.roadStone;
+    tile = stone ? ((X * 7 + Z * 3) % 11 === 0 ? TILE.FLAGSTONE : TILE.COBBLE) : code === 'I' ? TILE.GRAVEL : code === 'E' ? TILE.PATH : TILE.PATH;
+    r = 0.94 + n3 * 0.1;
+    gr = 0.92 + n3 * 0.08;
+    b = 0.86 + n3 * 0.08;
+    forest = 0;
+  } else if (c.road === 0.5 && (tile === TILE.GRASS || tile === TILE.FLOWER_GRASS || tile === TILE.SNOW)) {
+    tile = TILE.PATH;
+    forest = 0;
+  }
+  if (c.nearRoad < 7) forest *= smoothstep(3, 7, c.nearRoad);
+  return { tile, r, g: gr, b, forest, zone };
+}
+
+/* ------------------------------------------------------------------ tiles ------------------------------------------------------------------ */
+
+/**
+ * One Casindora tile's land data, in the shape the world's other lands use, plus the water it holds and its
+ * outline for the neighbour sampler. Pure: the same tile always comes out the same.
+ */
+export function generateCasTile(cx, cz) {
+  const it = genCasTile(cx, cz);
+  let r = it.next();
+  while (!r.done) r = it.next();
+  return r.value;
+}
+
+/** The same, a few rows at a time: yields between slices so the streamer can spread a tile over frames. */
+export function* genCasTile(cx, cz, rowsPerSlice = 24) {
+  casPlan();
+  const X0 = cx * T;
+  const Z0 = cz * T;
+  // One cell of margin all round, so slopes and the mesh's edge skirts see the neighbours' ground.
+  const M = 1;
+  const w = T + M * 2;
+  const n = w * w;
+  const fx = rasterFeatures(X0 - M, Z0 - M, w, w);
+  const Hm = new Float32Array(n);
+  const cells = new Array(n);
+  const cell = {};
+  for (let z = 0; z < w; z++) {
+    for (let x = 0; x < w; x++) {
+      const j = z * w + x;
+      const X = X0 - M + x + 0.5;
+      const Z = Z0 - M + z + 0.5;
+      const g = groundAt(X, Z);
+      const f = {
+        road: fx.road.k[j] >= 0 ? { r: plan.roads[fx.road.k[j]], d: fx.road.d[j], s: fx.road.s[j] } : null,
+        river: fx.river.k[j] >= 0 ? { r: plan.rivers[fx.river.k[j]], d: fx.river.d[j], s: fx.river.s[j] } : null,
+        lava: fx.lava.k[j] >= 0 ? { r: plan.lava[fx.lava.k[j]], d: fx.lava.d[j], s: fx.lava.s[j] } : null,
+      };
+      const c = composeCell(X, Z, g, f, {});
+      c.roadStone = f.road?.r.stone;
+      c.nearRoad = f.road ? f.road.d - f.road.r.half : 99;
+      c.nearRiver = f.river ? f.river.d - profileAt(f.river.r.line, f.river.r.width, f.river.s) : 99;
+      Hm[j] = c.h;
+      cells[j] = { g, c };
+    }
+    if (z % rowsPerSlice === rowsPerSlice - 1) yield z;
+  }
+  void cell;
+  const N = T * T;
+  const data = {
+    H: new Float32Array(N),
+    zone: new Uint8Array(N),
+    top: new Uint8Array(N),
+    tint: new Float32Array(N * 3),
+    pathMask: new Float32Array(N),
+    slope: new Float32Array(N),
+    forest: new Float32Array(N),
+    rampFlag: new Uint8Array(N),
+    mineRel: new Uint8Array(N),
+    climb: new Uint8Array(N),
+    wet: new Uint8Array(N),
+    biome: new Uint8Array(N),
+    nearRiver: new Float32Array(N),
+    nearRoad: new Float32Array(N),
+    water: new Float32Array(N).fill(-99),
+    /** What the water in a cell is: 0 none, 1 sea, 2 lake, 3 river. */
+    kind: new Uint8Array(N),
+  };
+  const BIO = 'SMFJHPIVWECLR';
+  for (let z = 0; z < T; z++) {
+    for (let x = 0; x < T; x++) {
+      const j = (z + M) * w + (x + M);
+      const i = z * T + x;
+      const h = Hm[j];
+      const slope = Math.max(Math.abs(h - Hm[j - 1]), Math.abs(h - Hm[j + 1]), Math.abs(h - Hm[j - w]), Math.abs(h - Hm[j + w]));
+      const { g, c } = cells[j];
+      const s = surface(g.code, g, c, slope, X0 + x, Z0 + z);
+      data.H[i] = h;
+      data.slope[i] = slope;
+      data.zone[i] = s.zone;
+      data.top[i] = s.tile;
+      data.tint[i * 3] = s.r;
+      data.tint[i * 3 + 1] = s.g;
+      data.tint[i * 3 + 2] = s.b;
+      data.forest[i] = s.forest * (slope > 1.2 ? 0 : 1);
+      data.pathMask[i] = c.road === 1 ? 1 : 0;
+      data.wet[i] = c.wet;
+      data.biome[i] = Math.max(0, BIO.indexOf(g.code));
+      data.nearRiver[i] = c.nearRiver;
+      data.nearRoad[i] = c.nearRoad;
+      // Walkable high ground: anything a hunter can step onto, however high. Cliffs stop them by their height.
+      data.climb[i] = slope <= 1.0 && !c.wet ? 1 : 0;
+      if (c.riverWater !== null && c.riverWater > SEA_LEVEL + 0.02) {
+        data.water[i] = c.riverWater;
+        data.kind[i] = 3;
+      } else if (c.lake && h < c.lake.level) {
+        data.water[i] = c.lake.level;
+        data.kind[i] = 2;
+      } else if (h < WATER_SURFACE) {
+        data.water[i] = WATER_SURFACE;
+        data.kind[i] = 1;
+      }
+    }
+  }
+  // The ring of cells just outside, for the mesh's edge skirts while a neighbour tile is not built.
+  const ring = new Map();
+  for (let z = 0; z < w; z++) {
+    for (let x = 0; x < w; x++) {
+      if (x > 0 && z > 0 && x < w - 1 && z < w - 1) continue;
+      ring.set((x - M) + ',' + (z - M), Hm[z * w + x]);
+    }
+  }
+  data.ring = ring;
+  data.smooth = true;
+  return data;
+}
+
+/** A coarse height grid for the far view of a tile: (T / step + 1) squared samples, roads and rivers left out. */
+export function farGrid(cx, cz, step = 8) {
+  casPlan();
+  const n = T / step + 1;
+  const H = new Float32Array(n * n);
+  const code = [];
+  for (let z = 0; z < n; z++) {
+    for (let x = 0; x < n; x++) {
+      const X = cx * T + x * step;
+      const Z = cz * T + z * step;
+      const g = groundAt(X, Z);
+      H[z * n + x] = g.lake && !g.frozen ? g.lake.level : g.h;
+      code.push(g.lake ? (g.frozen ? 'i' : 'w') : g.canyon ? 'k' : g.coast < 0 ? 'S' : g.code);
+    }
+  }
+  return { n, step, H, code };
+}
+
+/** Rivers, falls, bridges and lakes, for the water builder and the dressing. */
+export const casFeatures = () => casPlan();
+export { nearestOn, profileAt };

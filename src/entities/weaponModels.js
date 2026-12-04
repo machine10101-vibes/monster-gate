@@ -18,6 +18,7 @@ import { frostWeapons } from './weaponsFrost.js';
 import { volcWeapons } from './weaponsVolc.js';
 import { grandWeapons, TIDE_THEME } from './weaponsGrand.js';
 import { grandioseStaffVoxels } from './weaponsGrandiose.js';
+import { capeVoxels } from './capes.js';
 import { varkWeapons, VARK_THEME } from './weaponsVark.js';
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
 import { metalGreatsword } from './greatswordsMetal.js';
@@ -64,7 +65,7 @@ export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => g.wty
  * The same quarter roll that stands a sword on its edge stands that bar
  * up and down. The iron mallet's face is already taller than it is wide.
  */
-const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
+const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'varkarnhammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
 
 /**
  * Resting roll of a weapon in the hand, around the grip.
@@ -1354,6 +1355,11 @@ export function buildShieldModel(setId) {
 export function buildNecklaceModel(id, worn = false) {
   if (id === 'volcanumheart') return volcanumHeartVoxels(KIT, { worn });
   return null;
+}
+
+/** A worn cape (see capes.js); null for an unknown id. */
+export function buildCapeModel(id) {
+  return capeVoxels(ctx, id);
 }
 
 /** Monster trophies worn on one armour slot of a set (see monsterTrophies.js). */

@@ -1,3 +1,4 @@
+import { markGateDressing } from './gateClearing.js';
 import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
 import { buildWaygate } from './models.js';
@@ -126,6 +127,8 @@ export function placeWaygate(world) {
   world.circle(x, z + 1.15, 0.55);
   world.torch(x - 3.1, z - 1.8, 0xffc070);
   world.torch(x - 3.1, z + 1.8, 0xffc070);
+  markGateDressing(world, x - 3.1, z - 1.8);
+  markGateDressing(world, x - 3.1, z + 1.8);
 
   world.waygate = {
     x,

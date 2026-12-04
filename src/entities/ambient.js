@@ -17,10 +17,10 @@ function angDiff(a, b) {
 
 const NPC_DEFS = [
   // Oakhollow's class trainers. Their ids are the plain otr_* ids the class quests name.
-  { id: 'otr_warrior', name: 'Garrick Stonebrow', title: 'Warrior Trainer', spot: 'otr_warrior', service: 'trainer', trainerClass: 'warrior', yaw: Math.PI / 2, look: { skin: 0xd09a70, hair: 0x5a3a22, hairStyle: 'short', beard: true, tunic: 0x8a3428, sleeve: 0x5a4a3a, pants: 0x3a2e24, boots: 0x2a2018, bracer: true, metal: 0x8e9298, belt: true, seed: 430 }, lines: ['Every warrior in this valley learned to stand from me first. Brannoc in Gilantre teaches the rest.', 'Skills cost gold and a level to hold them. Bruises are free.'] },
-  { id: 'otr_ranger', name: 'Wren Halloway', title: 'Ranger Trainer', spot: 'otr_ranger', service: 'trainer', trainerClass: 'ranger', yaw: Math.PI / 2, look: { skin: 0xe8c09a, hair: 0x3a2a1a, hairStyle: 'long', tunic: 0x4a6a34, sleeve: 0x6a5438, pants: 0x4a3a2c, boots: 0x3a2a1c, hat: 'hood', hatColor: 0x3a5a2a, belt: true, seed: 431, eye: 0x4a7a3a }, lines: ['The meadow is the best teacher a bow ever had. I am the second best.', 'Learn the wind here. Sela in Gilantre will teach you the beasts.'] },
-  { id: 'otr_mage', name: 'Edda Quillsworth', title: 'Mage Trainer', spot: 'otr_mage', service: 'trainer', trainerClass: 'mage', yaw: -Math.PI / 2, look: { skin: 0xf0d0b0, hair: 0xb8b0c8, hairStyle: 'long', tunic: 0x34408a, sleeve: 0x4a56a0, pants: 0x262038, boots: 0x1c1620, hat: 'hood', hatColor: 0x28306a, belt: true, seed: 432, eye: 0x7a9aff }, lines: ['A village teacher, yes. Every great mage started with a village teacher and a singed sleeve.', 'Spells are bought with gold and paid for with focus. Bring both.'] },
-  { id: 'otr_paladin', name: 'Sister Maren Dawnhollow', title: 'Paladin Trainer', spot: 'otr_paladin', service: 'trainer', trainerClass: 'paladin', yaw: -Math.PI / 2, look: { skin: 0xdcae88, hair: 0xc89a4a, hairStyle: 'short', tunic: 0xece4cc, sleeve: 0xcabb8c, pants: 0x4a4030, boots: 0x3a2e20, metal: 0xd8c890, belt: true, seed: 433 }, lines: ['The light found this valley long before the gate did. It will be here after.', 'I teach the first prayers and the first swings. Ser Aldous in Gilantre teaches what comes after.'] },
+  { id: 'otr_warrior', name: 'Garrick Stonebrow', title: 'Warrior Trainer', spot: 'otr_warrior', service: 'trainer', trainerClass: 'warrior', yaw: -0.74, look: { skin: 0xd09a70, hair: 0x5a3a22, hairStyle: 'short', beard: true, tunic: 0x8a3428, sleeve: 0x5a4a3a, pants: 0x3a2e24, boots: 0x2a2018, bracer: true, metal: 0x8e9298, belt: true, seed: 430 }, lines: ['Every warrior in this valley learned to stand from me first. Brannoc in Gilantre teaches the rest.', 'Skills cost gold and a level to hold them. Bruises are free.'] },
+  { id: 'otr_ranger', name: 'Wren Halloway', title: 'Ranger Trainer', spot: 'otr_ranger', service: 'trainer', trainerClass: 'ranger', yaw: 1.53, look: { skin: 0xe8c09a, hair: 0x3a2a1a, hairStyle: 'long', tunic: 0x4a6a34, sleeve: 0x6a5438, pants: 0x4a3a2c, boots: 0x3a2a1c, hat: 'hood', hatColor: 0x3a5a2a, belt: true, seed: 431, eye: 0x4a7a3a }, lines: ['The meadow is the best teacher a bow ever had. I am the second best.', 'Learn the wind here. Sela in Gilantre will teach you the beasts.'] },
+  { id: 'otr_mage', name: 'Edda Quillsworth', title: 'Mage Trainer', spot: 'otr_mage', service: 'trainer', trainerClass: 'mage', yaw: 0.66, look: { skin: 0xf0d0b0, hair: 0xb8b0c8, hairStyle: 'long', tunic: 0x34408a, sleeve: 0x4a56a0, pants: 0x262038, boots: 0x1c1620, hat: 'hood', hatColor: 0x28306a, belt: true, seed: 432, eye: 0x7a9aff }, lines: ['A village teacher, yes. Every great mage started with a village teacher and a singed sleeve.', 'Spells are bought with gold and paid for with focus. Bring both.'] },
+  { id: 'otr_paladin', name: 'Sister Maren Dawnhollow', title: 'Paladin Trainer', spot: 'otr_paladin', service: 'trainer', trainerClass: 'paladin', yaw: -2.59, look: { skin: 0xdcae88, hair: 0xc89a4a, hairStyle: 'short', tunic: 0xece4cc, sleeve: 0xcabb8c, pants: 0x4a4030, boots: 0x3a2e20, metal: 0xd8c890, belt: true, seed: 433 }, lines: ['The light found this valley long before the gate did. It will be here after.', 'I teach the first prayers and the first swings. Ser Aldous in Gilantre teaches what comes after.'] },
   { id: 'dalla', name: 'Dalla', title: 'Item Merchant', spot: 'dalla', service: 'market', yaw: Math.PI, look: { skin: 0xe8b892, hair: 0x6a4428, tunic: 0x89652e, sleeve: 0xe9dfc8, pants: 0x40352c, boots: 0x30251b, belt: true, seed: 71 }, lines: ['Bring your gathered goods and monster parts for gold.'] },
   {
     id: 'guild',
@@ -34,7 +34,7 @@ const NPC_DEFS = [
       'Every class has a trainer here in Oakhollow: Garrick and Wren on the west side of the square, Edda and Sister Maren on the east. Your journal says which one is yours.',
       'Slay five creatures and the guild board will pay you in gold. Use Space to roll away from danger.',
       'Hold Shift to raise your shield. Blocking a charging boar is very satisfying.',
-      'Monster parts can be forged into gear. Bram the blacksmith keeps the forge by Greyrock Pit, just outside town.',
+      'Monster parts can be smithed into gear. Bram the blacksmith keeps the smithy by Greyrock Pit, just outside town. The forge and the anvils are inside.',
       'Lira the alchemist sells healing draughts and spirit philters from her stall on the south road.',
       'When the hunt starts to stick, press K. Warrior, Ranger, Mage, and Paladin each keep three paths, and the same points raise your attributes.',
       'The board in the hall pins three bounties that pay gold and training. They rotate. Do not try to turn the same stack in twice.',
@@ -46,13 +46,12 @@ const NPC_DEFS = [
     name: 'Bram',
     title: 'Blacksmith',
     spot: 'smith',
-    service: 'forge',
-    yaw: -0.85,
+    yaw: 0.6,
     look: { skin: 0xc58a5e, hair: 0x1c1410, hairStyle: 'short', beard: true, tunic: 0x6a4a32, sleeve: 0x6a4a32, apron: 0x3e3a38, pants: 0x2a2220, boots: 0x1f1814, bracer: true, seed: 5, metal: 0x777a80 },
     lines: [
       'Steel and leather, friend. That greatsword on your back has seen better days.',
       'Wraiths cannot take a hit from the hammer. Heavy swings, heavy knockback.',
-      'Smelt the pit ore in the smithy beside us, then bring me the bars. Copper first, then iron, then steel from iron and coal. Monster parts work too. The forge turns them into weapons and armor.',
+      'Smelt the pit ore at my forge, then take the bars to an anvil and make the piece yourself. Copper first, then iron, then steel from iron and coal. Monster parts work too.',
     ],
   },
   {

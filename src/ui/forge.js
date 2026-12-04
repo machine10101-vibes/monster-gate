@@ -157,7 +157,7 @@ export function mountForge(body, game) {
   };
 
   const spark = () => {
-    const f = game.world.forge;
+    const f = game._forgeSpot || game.world.forge;
     if (f) game.fx.burst(f.x + 0.4, f.y + 1.1, f.z, [0xff8a1e, 0xffd27a, 0xffffff], 16, 3.5, 0.09, 0.8, 6, 2);
   };
 
@@ -237,7 +237,7 @@ export function mountForge(body, game) {
           game.audio.quest();
           game.hud.toast(`Forged ${g.name}`, 1800);
           if (pr.level('smithing') > before) game.gather?.levelUp('smithing', pr.level('smithing'));
-          const f = game.world.forge;
+          const f = game._forgeSpot || game.world.forge;
           if (f) game.fx.ring(f.x + 0.6, f.y + 0.6, f.z, 0xffb347, 14, 2.5, 0.09, 0.5);
           paint();
         });

@@ -602,11 +602,15 @@ export class Player {
     const wantShield = inp.shieldHeld && !this.dead && (this.state === 'idle' || this.state === 'shield') && this.stamina > 4 && !g.uiBlocking;
     this.shielding = wantShield;
     if (wantShield && this.state === 'idle') this.state = 'idle';
-    if (this.model.shieldG) this.model.shieldG.visible = this.shielding;
-    if (this.model.shieldBack) this.model.shieldBack.visible = !this.shielding;
     const dualHeld = DUAL_KINDS.has(this.heldKind);
     const heldFamily = weaponFamily({ kind: 'melee' }, this.heldKind);
     const twoHandHeld = isTwoHandedFamily(heldFamily);
+    // The shield goes on the arm with the weapon: while blocking, and whenever a one-handed weapon is drawn
+    // (attacking or walking with it out). When the weapon goes back on the back, so does the shield.
+    const weaponOut = !!this.heldKind && this.heldKind === this.sheathKind;
+    const shieldOnArm = this.shielding || (!!this.armorWorn?.shield && weaponOut && !dualHeld && !twoHandHeld);
+    if (this.model.shieldG) this.model.shieldG.visible = shieldOnArm;
+    if (this.model.shieldBack) this.model.shieldBack.visible = !shieldOnArm;
     if (this.model.offhand) this.model.offhand.visible = dualHeld && !this.shielding;
     if (this.model.bookG) this.model.bookG.visible = !dualHeld && !twoHandHeld && !this.shielding;
 
@@ -1966,6 +1970,11 @@ export class Player {
     this.pivot.rotation.y = this.state === 'attack' && this.attackStep ? this.atkPose.spin || 0 : cp?.spin || 0;
     this.pivot.rotation.z += (tilt * 0.4 - this.pivot.rotation.z) * Math.min(1, dt * 10);
     this.pivot.position.y = pivotY + atkHop;
+    if (m.capeG) {
+      // The cape flares out behind a running hunter and settles when they stop.
+      const flare = Math.min(0.55, Math.max(0, (this.speed || 0) * 0.07)) + (this.state === 'roll' ? 0.3 : 0) + (this.vy > 1 ? 0.2 : 0);
+      m.capeG.rotation.x += (flare + Math.sin(t * 2.3) * 0.015 - m.capeG.rotation.x) * Math.min(1, dt * 6);
+    }
     this.armRig(dt);
   }
 }
@@ -2005,7 +2014,7 @@ const LV_Q2 = new THREE.Quaternion();
 const LV_Q3 = new THREE.Quaternion();
 const LV_E = new THREE.Euler();
 
-const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkspear', 'varkscythe', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade']);
+const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade']);
 
 const TRAIL_SPEC = {
   blade: { b: [0, 0, 0.35], t: [0, 0, 1.25], col: 0xfff2c0, hot: 0xffd27a },
@@ -2047,6 +2056,7 @@ const TRAIL_SPEC = {
   varkgreatsword: { b: [0, 0, 0.24], t: [0.03, 0, 1.92], col: 0xffb040, hot: 0xffe6a0 },
   varkdual: { b: [0.08, 0, 0.25], t: [0.5, 0, 0.8], col: 0xffb040, hot: 0xffe6a0 },
   varkhammer: { b: [0, 0, 0.85], t: [0.05, 0, 1.54], col: 0xffb040, hot: 0xffe6a0 },
+  varkarnhammer: { b: [0, 0, 0.85], t: [0.05, 0, 1.6], col: 0xffb040, hot: 0xfff6d8 },
   varkspear: { b: [0, 0, 1.6], t: [0, 0, 2.36], col: 0xffb040, hot: 0xffe6a0 },
   varkscythe: { b: [-0.1, 0, 1.4], t: [-0.69, 0, 1.05], col: 0xffb040, hot: 0xffe6a0 },
   tigerclaws: { b: [0, 0, 0.25], t: [-0.3, 0, 1.05], col: 0xff9a3a, hot: 0xfff0c0 },

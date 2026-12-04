@@ -132,7 +132,7 @@ function pingSmith(game, rec, n, before) {
 }
 
 function spark(game) {
-  const s = game.world.smithy;
+  const s = game._smithySpot || game.world.smithy?.forge;
   if (!s) return;
   game.fx.burst(s.x, s.y + 1.3, s.z, [0xff8a1e, 0xffd27a, 0xffffff], 18, 3.2, 0.08, 0.8, 5, 2);
 }

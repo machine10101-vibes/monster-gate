@@ -37,6 +37,12 @@ export function gearTipLines(g, progress = null) {
     out.push(line(SLOT_LABEL[g.slot] || g.slot || 'Armor', '', g.set ? setById(g.set)?.name || null : null));
     if (g.def) out.push(line(`${g.def} Defense`));
   }
+  // Stat bonuses, in green like a WoW card: flat ones as numbers, the rest as percentages.
+  const b = g.bonus || {};
+  const pct = (v) => `${Math.round(v * 1000) / 10}%`;
+  for (const [k, label, asPct] of [['hp', 'Health', false], ['mana', 'Spirit', false], ['stamina', 'Stamina', false], ['melee', 'Melee Power', true], ['ranged', 'Ranged Power', true], ['spell', 'Spell Power', true], ['crit', 'Critical Chance', true]]) {
+    if (Number(b[k]) > 0) out.push(line(`+${asPct ? pct(b[k]) : b[k]} ${label}`, 'good'));
+  }
   const proc = procLine(g.id, g.type === 'weapon').trim();
   if (proc) out.push(line(`Chance on hit: ${proc.replace(/^On hit, /, '')}`, 'good'));
   const set = g.type !== 'weapon' && g.set ? setById(g.set) : null;

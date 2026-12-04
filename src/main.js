@@ -310,7 +310,7 @@ class Game {
     this.input = new Input(this.canvas);
     this.input.canTabCamera = () => this.started && !this.uiBlocking && !this.hud?.panelOpen;
     // Right-click on a slain monster's body opens its loot; anywhere else it is still the evade.
-    this.input.onSecondary = (x, y) => this.started && !this.uiBlocking && (this.rightClickBody(x, y) || this.targeting.rightClick(x, y));
+    this.input.onSecondary = (x, y) => this.started && !this.uiBlocking && (this.rightClickBody(x, y) || this.rightClickStation(x, y) || this.targeting.rightClick(x, y));
     // Clicking a monster, a townsperson or a hunter targets it (portrait and health bar beside the hunter's own).
     this.targeting = new Targeting(this);
     this.targetFrame = mountTargetFrame(this);
@@ -340,6 +340,7 @@ class Game {
     this.items = this.baseItems.slice();
     this.progress = new Progress();
     // Mirror what this hunter uses, sells or drops onto World 1, so the Exchange never sells what is gone.
+    this.progress.onLevel = () => this.syncVitals();
     this.progress.onSpend = (kind, id, n) => {
       if (!this.marketApplying) this.mmo?.reportSpend?.(kind, id, n);
     };
@@ -3176,6 +3177,16 @@ class Game {
         continue;
       }
       if (p.owner === 'remote' || p.cosmetic) {
+        // Another hunter's shot stops on the first monster it meets, as theirs did. Looks only.
+        if (!p.pierce) {
+          for (const mon of this.monsters) {
+            if (mon.dead) continue;
+            if (Math.hypot(mon.x - m.position.x, mon.z - m.position.z) < mon.radius + p.r && Math.abs(m.position.y - (mon.y + (mon.hover || 0) + 0.8)) < 1.6) {
+              this.killProjectile(p, true);
+              break;
+            }
+          }
+        }
         continue;
       } else if (p.owner === 'player') {
         for (const mon of this.monsters) {
@@ -4471,7 +4482,7 @@ class Game {
     const sd = crate ? Math.hypot(p.x - crate.x, p.z - crate.z) : 99;
     const closerThanShops = () => {
       const shop = (spot) => (spot ? Math.hypot(p.x - spot.x, p.z - spot.z) : 99);
-      return sd <= shop(this.world.market) && sd <= shop(this.world.alchemy) && sd <= shop(this.world.forge) && sd <= shop(this.world.smithy) && sd <= wd;
+      return sd <= shop(this.world.market) && sd <= shop(this.world.alchemy) && sd <= shop(this._forgeSpot) && sd <= shop(this._smithySpot) && sd <= wd;
     };
     if (!this.talkNpc && this.storageNear && !npcNear && closerThanShops()) {
       this.openStorage();
@@ -4480,7 +4491,7 @@ class Game {
     const portal = this.nearestPortal();
     const pd = portal ? Math.hypot(p.x - portal.x, p.z - portal.z) : 99;
     const shop = (spot) => (spot ? Math.hypot(p.x - spot.x, p.z - spot.z) : 99);
-    if (!this.talkNpc && portal && pd < 3.6 && !npcNear && pd <= sd && pd <= wd && pd <= shop(this.world.market) && pd <= shop(this.world.alchemy) && pd <= shop(this.world.forge) && pd <= shop(this.world.smithy)) {
+    if (!this.talkNpc && portal && pd < 3.6 && !npcNear && pd <= sd && pd <= wd && pd <= shop(this.world.market) && pd <= shop(this.world.alchemy) && pd <= shop(this._forgeSpot) && pd <= shop(this._smithySpot)) {
       this.attunePortal(portal);
       return;
     }
@@ -4496,11 +4507,13 @@ class Game {
       this.openAlchemy();
       return;
     }
-    if (!this.talkNpc && this.smithyNear && !npcNear) {
+    // A smith stands in his smithy: the forge or anvil answers F when it is the nearer of the two.
+    const stationD = (spot) => (spot ? Math.hypot(p.x - spot.x, p.z - spot.z) : 99);
+    if (!this.talkNpc && this.smithyNear && (!npcNear || stationD(this._smithySpot) < nd)) {
       this.openSmithy();
       return;
     }
-    if (!this.talkNpc && this.forgeNear && !npcNear) {
+    if (!this.talkNpc && this.forgeNear && (!npcNear || stationD(this._forgeSpot) < nd)) {
       this.openForge();
       return;
     }
@@ -5185,52 +5198,93 @@ class Game {
     return true;
   }
 
+  /** The forge: ore into bars. */
   openSmithy() {
     this.hud.openPanel('smithy', this);
     this.hud.panelId = 'smithy';
     this.audio.select();
-    const s = this._smithySpot || this.world.smithy;
+    const s = this._smithySpot;
     if (s) this.fx.burst(s.x, s.y + 1.2, s.z, [0xff8a1e, 0xffd27a, 0xffffff], 10, 2.2, 0.08, 0.7, -1, 1.2);
   }
 
+  /** A walk-in hall's roof lifts off while the hunter is inside it. */
+  updateWalkIns() {
+    const P = this.player?.pos;
+    for (const hall of this.world.walkIns || []) {
+      if (!hall.roof) continue;
+      const show = !(P && this.started && Math.abs(P.x - hall.x) < 24 && Math.abs(P.z - hall.z) < 24 && hall.inside(P.x, P.z));
+      if (hall.roof.visible !== show) hall.roof.visible = show;
+    }
+  }
+
   updateSmithy(dt) {
-    const { spot: s, d } = this.nearestSpot([this.world.smithy, this.world.gilantreSmithy]);
+    this.updateWalkIns();
+    const { spot: s, d } = this.nearestSpot(this.world.smelters || []);
     this._smithySpot = s;
     if (!s) return;
-    this.smithyNear = d < 4.2 && this.started;
+    // The anvils stand a few steps from the forge: whichever is nearer answers F.
+    this.smithyNear = d < 2.7 && this.started && d <= this.nearestSpot(this.world.anvils || []).d;
     if (d < 22 && Math.random() < dt * 8) {
-      this.fx.burst(s.x + 0.4, s.y + 1.1, s.z, [0xff8a1e, 0xffd27a, 0xff5a1a], 1, 0.6, 0.06, 1.1, -1.4, 1.6);
+      this.fx.burst(s.x, s.y + 0.8, s.z + 0.3, [0xff8a1e, 0xffd27a, 0xff5a1a], 1, 0.6, 0.06, 1.1, -1.4, 1.6);
     }
-    if (d < 22 && Math.random() < dt * 2) {
-      this.fx.burst(s.x - 0.6, s.y + 3.2, s.z, [0x6a6a70, 0x8a8a90], 1, 0.35, 0.16, 1.6, -0.4, 0.7);
+    if (d < 30 && Math.random() < dt * 2) {
+      const top = s.y + 5.6 * (s.group?.scale.x || 1) / 1.2;
+      this.fx.burst(s.x, top, s.z, [0x6a6a70, 0x8a8a90], 1, 0.35, 0.16, 1.6, -0.4, 0.7);
     }
-    const label = s.name || 'The Smithy';
+    const label = s.name || 'The Forge';
     if (this.smithyNear && !this.smithyHinted) {
       this.smithyHinted = true;
       this.hud.toast(`${label} - press F to smelt ore into bars`, 2800);
     }
     if (this.smithyNear) {
-      const [sx, sy, vis] = this.screenOf(s.x, s.y + 3.2, s.z, true);
+      const [sx, sy, vis] = this.screenOf(s.x, s.y + 2.4, s.z, true);
       this.hud.plate('smithy', `${label}<small>F · smelt bars</small>`);
       this.hud.placePlate('smithy', sx, sy, vis, { dist: d });
     } else this.hud.removePlate('smithy');
     if (this.hud.panelId === 'smithy' && d > 5.2) this.hud.closePanel();
   }
 
+  /** The forge or anvil under the pointer, when the hunter is close enough to use it. */
+  pickStation() {
+    const P = this.player.pos;
+    let best = null;
+    for (const [list, kind] of [[this.world.smelters, 'smelt'], [this.world.anvils, 'anvil']]) {
+      for (const s of list || []) {
+        if (!s?.group || Math.hypot(P.x - s.x, P.z - s.z) > 4.2) continue;
+        const hit = this.ray.intersectObject(s.group, true)[0];
+        if (hit && (!best || hit.distance < best.distance)) best = { spot: s, kind, distance: hit.distance };
+      }
+    }
+    return best;
+  }
+
+  useStation(pick) {
+    if (!pick) return false;
+    if (pick.kind === 'smelt') {
+      this._smithySpot = pick.spot;
+      this.openSmithy();
+    } else {
+      this._forgeSpot = pick.spot;
+      this.openForge();
+    }
+    return true;
+  }
+
+  /** Left click on a forge or an anvil. */
   clickSmithy() {
     const aim = this.input.aim;
     if (!this.started || !aim.has || this.input.touch) return false;
-    const P = this.player.pos;
-    for (const s of [this.world.smithy, this.world.gilantreSmithy]) {
-      if (!s?.group) continue;
-      if (Math.hypot(P.x - s.x, P.z - s.z) > 4.8) continue;
-      const hits = this.ray.intersectObject(s.group, true);
-      if (!hits.length) continue;
-      this._smithySpot = s;
-      this.openSmithy();
-      return true;
-    }
-    return false;
+    return this.useStation(this.pickStation());
+  }
+
+  /** Right click on a forge or an anvil. */
+  rightClickStation(x, y) {
+    if (!this.started || !this.player || !this.camera) return false;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this._stationNdc ||= new THREE.Vector2();
+    this._stationNdc.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
+    this.ray.setFromCamera(this._stationNdc, this.camera);
+    return this.useStation(this.pickStation());
   }
 
   openCarve() {
@@ -5239,35 +5293,31 @@ class Game {
     this.audio.select();
   }
 
+  /** An anvil: bars and monster parts into weapons and armor. */
   openForge() {
     this.hud.openPanel('forge', this);
     this.hud.panelId = 'forge';
     this.audio.select();
-    const f = this._forgeSpot || this.world.forge;
-    if (f) this.fx.burst(f.x + 0.4, f.y + 1.3, f.z, [0xff8a1e, 0xffd27a, 0xffffff], 10, 2.2, 0.08, 0.7, -1, 1.2);
+    const f = this._forgeSpot;
+    if (f) this.fx.burst(f.x, f.y + 0.9, f.z, [0xff8a1e, 0xffd27a, 0xffffff], 10, 2.2, 0.08, 0.7, -1, 1.2);
   }
 
   updateForge(dt) {
-    const { spot: f, d } = this.nearestSpot([this.world.forge, this.world.gilantreForge, this.world.falenstine?.stations?.forge]);
+    const { spot: f, d } = this.nearestSpot(this.world.anvils || []);
     this._forgeSpot = f;
     if (!f) return;
-    this.forgeNear = d < 3.6 && this.started;
-    if (d < 22 && Math.random() < dt * 9) {
-      this.fx.burst(f.x + 0.5, f.y + 0.7, f.z + (Math.random() - 0.5) * 0.4, [0xff8a1e, 0xffd27a, 0xff5a1a], 1, 0.6, 0.06, 1.1, -1.4, 1.6);
-    }
-    if (d < 22 && Math.random() < dt * 3) {
-      this.fx.burst(f.x, f.y + 2.5, f.z, [0x6a6a70, 0x8a8a90], 1, 0.35, 0.16, 1.6, -0.5, 0.8);
-    }
-    const label = f.name || 'The Forge';
+    this.forgeNear = d < 2.4 && this.started && d < this.nearestSpot(this.world.smelters || []).d;
+    const label = f.name || 'Anvil';
     if (this.forgeNear && !this.forgeHinted) {
       this.forgeHinted = true;
-      this.hud.toast(`${label} - press F to forge weapons and armor`, 2600);
+      this.hud.toast(`${label} - press F to smith weapons and armor`, 2600);
     }
     if (this.forgeNear) {
-      const [sx, sy, vis] = this.screenOf(f.x, f.y + 2.9, f.z, true);
-      this.hud.plate('forge', `${label}<small>F · forge gear</small>`);
+      const [sx, sy, vis] = this.screenOf(f.x, f.y + 1.7, f.z, true);
+      this.hud.plate('forge', `${label}<small>F · smith gear</small>`);
       this.hud.placePlate('forge', sx, sy, vis, { dist: d });
     } else this.hud.removePlate('forge');
+    if (this.hud.panelId === 'forge' && d > 5.2) this.hud.closePanel();
   }
 
   setPhotoMode(on) {
@@ -5706,6 +5756,7 @@ class Game {
     if (!this.campParked) this.player.update(dt);
     updateCaveTravel(this, dt);
     updateFalenstine(this, dt);
+    this.world.casindora?.update(this, dt, this.time);
     tendCaveDragon(this, dt);
     if (this.world.realm === 'cave') this.world.den.update?.(dt);
     updateCeilingSpikes(this, dt);
@@ -5761,7 +5812,7 @@ class Game {
           pit: MINE,
           guild: GUILD,
           smithy: this.world.smithy,
-          forge: this.world.forge,
+          forge: this.world.smithy?.forge,
           hellspire: this.world.demonKeep,
           dawnspire: this.world.holyKeep,
           warfield: this.world.warfield,

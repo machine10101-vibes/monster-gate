@@ -29,11 +29,14 @@ export const CARVING_XP_PER_SKILL = SHAFTS_PER_LOG;
 
 /** The storage box: up to ten tabs of 40 slots each. A tab is a page; the slot array runs tab after tab. */
 export const STORAGE_TABS = 10;
-export const STORAGE_PAGE_SLOTS = 40;
+export const STORAGE_PAGE_SLOTS = 100;
+/** Max health each Stamina level adds. */
+export const STAMINA_HP_PER_LEVEL = 10;
 export const STORAGE_SLOTS = STORAGE_TABS * STORAGE_PAGE_SLOTS;
 export const STORAGE_TAB_NAME_MAX = 14;
 /** Older saves held three pages (120 slots) or, before that, 30. Their slots keep their places. */
 const LEGACY_STORAGE_LENGTHS = new Set([30, 120]);
+const FORTY_SLOT_TABS = 10;
 export { BAG_SLOTS, MAX_STACK } from './stacks.js';
 const POTION_IDS = new Set(['potion', 'manapotion']);
 
@@ -406,8 +409,8 @@ export class Progress {
     for (const s of ARMOR_SLOTS) {
       if (s === 'quiver' || s === 'ring') continue;
       const g = gearById(this.data.armor[s]);
-      // A necklace is its own piece, not part of a set: the look names the piece.
-      if (g) look[s] = s === 'neck' ? g.id : g.set;
+      // A necklace or a cape is its own piece, not part of a set: the look names the piece.
+      if (g) look[s] = s === 'neck' || s === 'cape' ? g.id : g.set;
     }
     return look;
   }
@@ -439,14 +442,17 @@ export class Progress {
 
   /** Summed stat bonuses from complete sets and from individual worn pieces. */
   get gearBonus() {
-    const b = { hp: 0, mana: 0, stamina: 0, spell: 0, ranged: 0, crit: 0 };
+    const b = { hp: 0, mana: 0, stamina: 0, melee: 0, spell: 0, ranged: 0, crit: 0 };
     for (const s of this.activeSets) for (const k of Object.keys(b)) b[k] += s[k] || 0;
-    for (const g of this.wornPieces) if (g.bonus) for (const k of Object.keys(g.bonus)) b[k] = (b[k] || 0) + g.bonus[k];
+    // Worn pieces and the weapon in hand both count, so a bonus set on a weapon in the balance tool applies.
+    const pieces = [...this.wornPieces, gearById(this.data.weapon)].filter(Boolean);
+    for (const g of pieces) if (g.bonus) for (const k of Object.keys(g.bonus)) b[k] = (b[k] || 0) + (Number(g.bonus[k]) || 0);
     return b;
   }
 
+  /** Health from gear, plus 10 for every Stamina level above 1. */
   get bonusHp() {
-    return this.gearBonus.hp;
+    return this.gearBonus.hp + (this.level('stamina') - 1) * STAMINA_HP_PER_LEVEL;
   }
 
   /** Gear spirit plus one point for every Spirit level above 1. */
@@ -658,6 +664,8 @@ export class Progress {
     this.data.xp[id] = Math.round(total * 10) / 10;
     this.save();
     const after = this.level(id);
+    // Stamina raises max health, so the hunter's vitals follow its level at once.
+    if (after > before) this.onLevel?.(id, after);
     return after > before ? after : 0;
   }
 
@@ -1236,9 +1244,12 @@ function normalizeStorageTabs(raw, storage) {
 function normalizeStorage(raw) {
   const slots = emptyStorage();
   if (!Array.isArray(raw)) return slots;
-  const positioned = LEGACY_STORAGE_LENGTHS.has(raw.length) || raw.length === STORAGE_SLOTS;
-  for (let i = 0; i < raw.length; i++) {
-    const entry = storageEntry(raw[i]);
+  // Saves from when a tab held 40 slots (400 in all) keep each item on its own tab, at the same place in it.
+  const forty = raw.length === FORTY_SLOT_TABS * 40;
+  const positioned = forty || LEGACY_STORAGE_LENGTHS.has(raw.length) || raw.length === STORAGE_SLOTS;
+  for (let j = 0; j < raw.length; j++) {
+    const i = forty ? Math.floor(j / 40) * STORAGE_PAGE_SLOTS + (j % 40) : j;
+    const entry = storageEntry(raw[j]);
     if (!entry) continue;
     if (entry.k === 'gear') {
       if (slots.some((s) => s && s.k === 'gear' && s.id === entry.id)) continue;

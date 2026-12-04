@@ -40,10 +40,12 @@ export const GATES = {
 
 /** Roads: polylines (smoothed when stamped), half width, and whether the first stretch is cobbled. */
 export const ROADS = [
-  { id: 'kings', name: "The King's Road", half: 3.2, cobble: 90, pts: [[130, 28], [130, -12], [126, -50], [112, -92], [106, -132], [120, -172], [140, -214]] },
+  { id: 'kings', name: "The King's Road", half: 3.2, cobble: 90, pts: [[130, 28], [130, -12], [126, -50], [112, -92], [106, -132], [120, -172], [140, -214], [152, -252], [160, -286]] },
   { id: 'farm', name: 'Farm Road', half: 2.4, cobble: 0, pts: [[126, -50], [168, -66], [214, -74], [262, -70], [304, -86]] },
-  { id: 'east', name: 'East Road', half: 2.8, cobble: 60, pts: [[252, 102], [300, 104], [340, 92], [376, 84], [404, 62]] },
+  { id: 'east', name: 'East Road', half: 2.8, cobble: 60, pts: [[252, 102], [300, 104], [340, 92], [376, 84], [404, 62], [412, 22], [418, -8], [430, -30]] },
   { id: 'west', name: 'Coast Road', half: 2.8, cobble: 60, pts: [[28, 102], [-10, 112], [-44, 144], [-62, 172], [-76, 194]] },
+  // Out of the west edge of the country, into the marsh and on to the jungle (see src/data/casindora.js).
+  { id: 'westway', name: 'The Westway', half: 2.6, cobble: 0, pts: [[-44, 144], [-80, 126], [-112, 108], [-142, 96]] },
   { id: 'inn', name: 'Inn Lane', half: 1.8, cobble: 0, pts: [[130, -6], [146, -8], [156, 0]] },
 ];
 

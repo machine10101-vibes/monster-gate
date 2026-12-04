@@ -1,6 +1,6 @@
 import { DROPS, GEAR, GEAR_DROPS, MONSTERS } from './catalog.js';
 import { refreshMonsterLevels } from './combatStats.js';
-import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, GEAR_REQ_FIELDS } from '../../supabase/functions/_shared/statBounds.js';
+import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, GEAR_BONUS_FIELDS, GEAR_REQ_FIELDS } from '../../supabase/functions/_shared/statBounds.js';
 import { reqText } from './gearReq.js';
 
 /**
@@ -89,6 +89,14 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
       if (row[field] != null && g.item && field in g.item) setProp(g.item, field, row[field]);
     }
     if (row.def != null && g.type === 'armor') setProp(g, 'def', row.def);
+    const bonus = { ...(g.bonus || {}) };
+    let bonusSet = false;
+    for (const { field, key } of GEAR_BONUS_FIELDS) {
+      if (row[field] == null) continue;
+      bonus[key] = row[field];
+      bonusSet = true;
+    }
+    if (bonusSet) setProp(g, 'bonus', bonus);
     for (const { field } of GEAR_REQ_FIELDS) {
       if (row[field] == null) continue;
       setProp(g, field, row[field]);

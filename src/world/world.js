@@ -30,11 +30,14 @@ import * as M from './models.js';
 import { buildTree, buildWorldheart, tagTrees, NEW_TREE_TYPES } from './treeModels.js';
 import { WorldTrees } from './woodland.js';
 import { plantWoodlands } from './woodlandPlant.js';
+import { CasindoraStream } from './casindoraStream.js';
 import { buildArcticModels } from './arcticModels.js';
 import { buildVolcanicModels } from './volcanicModels.js';
 import { buildJungleModels } from './jungleModels.js';
 import { buildStorageCrate as makeStorageCrate } from './storageCrate.js';
-import { buildSmithy as makeSmithy } from './smithy.js';
+import { placeSmithy } from './smithy.js';
+import { buildTrainerCamps } from './trainerCamps.js';
+import { clearGateGrounds, markGateDressing } from './gateClearing.js';
 import { buildKeepModels } from './keeps.js';
 import { placeWaygate as buildWaygateSite } from './waygate.js';
 import { placeTeleportPortals } from './teleport.js';
@@ -112,6 +115,12 @@ export class World {
     return null;
   }
   heightAt(x, z) {
+    const deck = this.casindora?.floorAt(x, z);
+    if (deck != null) return deck;
+    if (this.walkIns) for (const hall of this.walkIns) {
+      const f = hall.floorAt(x, z);
+      if (f !== null) return f;
+    }
     if (this.colosseum?.contains(x, z)) return this.colosseum.heightAt(x, z);
     if (this.rift?.contains(x, z)) return this.rift.heightAt(x, z);
     if (this.cave?.contains(x, z)) return this.cave.heightAt(x, z);
@@ -183,6 +192,7 @@ export class World {
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.walkable(x, z);
     if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.walkable(x, z);
     if (this.forestBridge?.contains(x, z)) return true;
+    if (this.casindora?.floorAt(x, z) != null) return true;
     const h = this.heightAt(x, z);
     if (Math.hypot(x - CENTER.x, z - CENTER.z) < PLAY_RADIUS) return true;
     // The Green Budge Dragon roams the open field east of Oakhollow. The old
@@ -199,6 +209,8 @@ export class World {
     const land = this.landAt(x, z);
     if (!land || land.role !== 'ring') return false;
     if (h <= 0.45) return false;
+    // Casindora's rivers and lakes are deeper than wading.
+    if (land.data.wet && land.data.wet[(Math.floor(z) - land.z0) * W + (Math.floor(x) - land.x0)]) return false;
     // Cinderfall's cone keeps climbing past the rim cap. The cap is what sealed
     // the hillside at height 9. Lava in the crater stays closed, and so do the
     // north and west rims, which are not part of the cone.
@@ -368,6 +380,8 @@ export class World {
   }
 
   free(x, z, r) {
+    // Docks and piers are walkways: nothing stands on them or hangs over their edges.
+    if (this.docks) for (const d of this.docks) if (x > d.x0 - r - 0.6 && x < d.x1 + r + 0.6 && z > d.z0 - r - 0.6 && z < d.z1 + r + 0.6) return false;
     const c = 2;
     const reach = Math.ceil((r + 3) / c);
     for (let dz = -reach; dz <= reach; dz++)
@@ -548,6 +562,8 @@ export class World {
     await nextFrame();
     this.finalize();
     this.buildMinimap();
+    // The rest of Casindora: built around the hunter once they travel there (see casindoraStream.js).
+    this.casindora = new CasindoraStream(this);
     progress(1, 'Ready');
   }
 
@@ -972,6 +988,7 @@ export class World {
     // Purple torches flank the Monster Gate, clear of the way in (the opening faces the town, +z).
     for (const [dx, dz] of [[-5.6, 2.4], [5.6, 2.4], [-5.2, -1.6], [5.2, -1.6], [-2.6, -4.6], [2.6, -4.6]]) {
       this.torch(GATE.x + dx, GATE.z + dz, 0xc27bff, m.torchPurple);
+      markGateDressing(this, GATE.x + dx, GATE.z + dz);
     }
 
     this.putAt(m.barrel[0], 76.2, 70.2, 0.3, 1.25);
@@ -996,7 +1013,6 @@ export class World {
 
     this.fenceLine(58.8, 75.5, 58.8, 79);
     this.fenceLine(58.8, 83.5, 58.8, 88);
-    this.fenceLine(86.8, 69, 86.8, 72);
     this.fenceLine(64.0, 83.2, 66.6, 83.2);
 
     this.putAt(M.buildWagon(2), 63.8, 84.5, Math.PI * 0.08, 1.15);
@@ -1017,30 +1033,18 @@ export class World {
     this.putAt(m.crate[1], 78.4, 87.3, 0.25, 1.1);
     this.circle(78.4, 87.3, 0.35);
 
-    const FX = 86.3;
-    const FZ = 72.8;
-    const fy = this.heightAt(FX, FZ);
-    this.putAt(m.forge, FX, FZ, 0.6, 1.2);
-    this.box(FX, FZ, 0.85, 1.25);
-    this.putAt(m.anvil, 86.6, 74.7, 0.4, 1);
-    this.circle(86.6, 74.7, 0.42);
-    this.lightSpots.push({ x: FX + 0.4, y: fy + 0.9, z: FZ + 0.3, color: 0xff7a22 });
-    this.forge = { x: FX, y: fy, z: FZ, anvil: { x: 86.6, z: 74.7 } };
     this.buildStorageCrate();
     this.buildSmithy();
 
     this.npcSpots = {
       guild: { x: GUILD.x - 1.4, z: GUILD.z + 3.5 },
-      smith: { x: 87.5, z: 73.9 },
+      smith: { x: this.smithy.smith.x, z: this.smithy.smith.z },
       alchemist: { x: 73.4, z: 83.6 },
       farmer: { x: 90, z: 82 },
       child: { x: 72, z: 80.5 },
       dalla: { x: 77, z: 83.8 },
-      // Oakhollow's class trainers: the first teachers a new hunter meets.
-      otr_warrior: { x: 66.0, z: 77.0 },
-      otr_ranger: { x: 58.0, z: 77.4 },
-      otr_mage: { x: 78.2, z: 77.4 },
-      otr_paladin: { x: 86.2, z: 78.2 },
+      // Oakhollow's class trainers each keep a camp on the outskirts (src/world/trainerCamps.js).
+      ...buildTrainerCamps(this),
     };
   }
 
@@ -1078,27 +1082,17 @@ export class World {
     this.storage = { x, y, z, group: g, lid, flag, open: false };
   }
 
-  /** On the south rim of Greyrock Pit, just outside Oakhollow. The door faces south, and Bram works the forge on the town side. */
+  /**
+   * Bram's smithy on the south rim of Greyrock Pit, just outside Oakhollow. A hunter walks in through the south
+   * door: ore goes into bars at the forge, and bars become gear on the two anvils.
+   */
   buildSmithy() {
-    const x = 92;
-    const z = 73.4;
-    const y = this.heightAt(x, z);
-    const g = new THREE.Group();
-    g.name = 'smithy';
-    g.position.set(x, y, z);
-    g.rotation.y = 0;
-    for (const p of makeSmithy(11)) {
-      const mat = p.kind === 'solid' ? this.mats.solid : p.kind === 'glow' ? this.mats.glow : this.mats.window;
-      const mesh = new THREE.Mesh(p.geo, mat);
-      mesh.castShadow = p.kind === 'solid';
-      mesh.receiveShadow = p.kind === 'solid';
-      g.add(mesh);
-    }
-    this.group.add(g);
-    this.box(x, z, 2.6, 1.8);
-    this.occupy(x, z, 3.4);
-    this.lightSpots.push({ x, y: y + 1.6, z: z + 2.2, color: 0xff9a3a });
-    this.smithy = { x, y, z, group: g };
+    const hall = placeSmithy(this, { x: 89.6, z: 72.4, rot: 0, seed: 11, roof: 'teal', name: "Bram's" });
+    hall.forge.name = "Bram's Forge";
+    this.mapRoofs.push({ x0: hall.x - 4.2, x1: hall.x + 4.2, z0: hall.z - 3.2, z1: hall.z + 3.2, color: '#1f6f66' });
+    this.smithy = hall;
+    // Kept under the old names for the journal, the map and the forging sparks.
+    this.forge = hall.anvils[0];
   }
 
   /**
@@ -1115,6 +1109,7 @@ export class World {
       const cz = GATE.z + Math.sin(a) * 4.6;
       this.putAt(this.models.crystals[i % 3], cx, cz, a, 1.5);
       this.circle(cx, cz, 0.35);
+      markGateDressing(this, cx, cz);
     }
   }
 
@@ -1491,6 +1486,8 @@ export class World {
         return;
       }
       if (obj.name === 'gilantre-colosseum-signup-board' || obj.name === 'mg-water' || obj.name === 'mirrormere-falls') return;
+      // Casindora streams its own tiles in and out.
+      if (obj === this.casindora?.group) return;
       const sphere = meshSphere(obj);
       if (!sphere) {
         if (obj.children?.length) for (const child of [...obj.children]) pull(child);
@@ -1550,6 +1547,8 @@ export class World {
 
   /* -------------------------------- finalize ------------------------------- */
   finalize() {
+    // Nothing stands in a gate's arch or its way in: trees, rocks or a stray camp from an earlier pass.
+    this.gateCleared = clearGateGrounds(this);
     this.chunkMeshes = [];
     for (const [, b] of this.batches) {
       for (const kind of ['solid', 'cover', 'glow', 'window']) {
@@ -1873,6 +1872,7 @@ export class World {
       const cz = g.z + Math.cos(a) * reach;
       this.putAt(amber[i % 3], cx, cz, a, 2.2 + (i % 3) * 0.7);
       this.circle(cx, cz, 0.45);
+      markGateDressing(this, cx, cz);
     }
     this.lightSpots.push({ x: g.x + Math.sin(g.yaw) * 2, y: this.heightAt(g.x, g.z) + 2.4, z: g.z + Math.cos(g.yaw) * 2, color: 0xffb040 });
   }

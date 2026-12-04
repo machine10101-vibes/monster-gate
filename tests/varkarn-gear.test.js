@@ -19,7 +19,19 @@ test('Varkarn and the Tusk Beetles drop parts with models, and no finished gear'
   assert.deepEqual(DROPS.tuskbeetle.map((d) => d.id), ['beetleshell', 'beetletusk', 'ironhideplate']);
   for (const type of ['varkarn', 'tuskbeetle']) {
     for (const d of dropsOf(type)) assert.ok(d.chance > 0 && d.chance <= 1 && d.qty[0] <= d.qty[1], `${type} ${d.id}`);
-    assert.equal(GEAR_DROPS[type], undefined, `${type} drops no finished gear`);
+  }
+  assert.equal(GEAR_DROPS.tuskbeetle, undefined, 'the beetles drop no finished gear');
+  // Varkarn's two rare drops: a one-handed hammer and a cape, one kill in a hundred each, never forged.
+  assert.deepEqual(GEAR_DROPS.varkarn, [{ id: 'varkarnhammer', chance: 0.01 }, { id: 'varkarncape', chance: 0.01 }]);
+  const hammer = gearById('varkarnhammer'), cape = gearById('varkarncape');
+  assert.equal(hammer.wtype, 'hammer');
+  assert.equal(hammer.item.style, 'swordshield', 'one-handed: it takes a shield');
+  assert.ok(hammer.item.dmg > gearById('varkhammer').item.dmg);
+  assert.equal(cape.slot, 'cape');
+  for (const g of [hammer, cape]) {
+    assert.equal(g.found, true);
+    assert.deepEqual(g.recipe, {});
+    assert.match(g.desc, /chance of Quake/);
   }
   assert.equal(MONSTERS.find((m) => m.id === 'varkarn').level, 340);
   assert.equal(MONSTERS.find((m) => m.id === 'tuskbeetle').level, 160);
@@ -29,8 +41,10 @@ test('a full weapon rack and three armour sets are forged from those parts alone
   const types = new Set(weapons('varkarn').map((g) => g.wtype));
   for (const t of WEAPON_ORDER.filter((w) => w !== 'twoaxe')) assert.ok(types.has(t), `a Varkarn ${t}`);
   assert.ok(vark.length >= 11 + 1 + 16 + 1);
+  const rare = new Set(GEAR_DROPS.varkarn.map((d) => d.id));
   for (const g of vark) {
     assert.ok(g.id.startsWith('vark'), g.id);
+    if (rare.has(g.id)) continue;
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);
     for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat), `${g.id} needs ${mat}`);
   }

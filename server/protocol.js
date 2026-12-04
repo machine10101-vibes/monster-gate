@@ -1,5 +1,8 @@
 /** Protocol v1 helpers. See server/PROTOCOL.md. */
 
+/** Highest health a hunter can have: 20 base, 10 per Stamina level to 99, gear and talents on top. */
+export const MAX_HUNTER_HP = 5000;
+
 export const PROTOCOL = 1;
 export const TICK_HZ = 15;
 export const CHAT_MAX = 120;
@@ -143,7 +146,7 @@ export function cleanLook(raw) {
 export function cleanArmor(raw) {
   if (!raw || typeof raw !== 'object') return {};
   const out = {};
-  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'neck']) {
+  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'neck', 'cape']) {
     if (typeof raw[slot] === 'string' && raw[slot]) out[slot] = String(raw[slot]).slice(0, 24);
   }
   return out;
@@ -219,8 +222,8 @@ export function readMove(msg) {
     look: cleanLook(msg.look),
     armor: cleanArmor(msg.armor),
     zone: cleanZone(msg.zone),
-    hp: Number.isFinite(Number(msg.hp)) ? clampNum(msg.hp, 0, 200, 20) : undefined,
-    maxHp: Number.isFinite(Number(msg.max_hp)) ? clampNum(msg.max_hp, 1, 200, 20) : undefined,
+    hp: Number.isFinite(Number(msg.hp)) ? clampNum(msg.hp, 0, MAX_HUNTER_HP, 20) : undefined,
+    maxHp: Number.isFinite(Number(msg.max_hp)) ? clampNum(msg.max_hp, 1, MAX_HUNTER_HP, 20) : undefined,
     spiritRatio: typeof msg.spirit_ratio === 'number' && Number.isFinite(msg.spirit_ratio)
       ? clampNum(msg.spirit_ratio, 0, 1, 0) : null,
     resume: msg.resume === true,

@@ -4,7 +4,8 @@
  *
  * The document is { monsters, gear, drops, gearDrops, defaults }:
  *   monsters   { <type>: { hp, dmg, speed, aggro, level, respawn, goldMin, goldMax } }
- *   gear       { <id>:   { dmg, reach, arc, dur, hit, stam, knock, def, reqAttack, reqLevel, reqDefense, reqAgility, reqSpirit } }
+ *   gear       { <id>:   { dmg, reach, arc, dur, hit, stam, knock, def, bonusHp, bonusMana, bonusStamina, bonusMelee,
+ *                          bonusRanged, bonusSpell, bonusCrit, reqAttack, reqLevel, reqDefense, reqAgility, reqSpirit } }
  *   drops      { <type>: { <material id>: chance 0..1 } }
  *   gearDrops  { <type>: { <gear id>: chance 0..1 } }
  *   defaults   { monsters, gear, drops, gearDrops }: the guild master's own defaults, the same shape. A value
@@ -32,12 +33,22 @@ export const GEAR_FIELDS = {
   stam: { label: 'Stamina', min: 0, max: 500, int: true },
   knock: { label: 'Knockback', min: 0, max: 100, step: 0.5 },
   def: { label: 'Defense', min: 0, max: 1_000, int: true },
+  bonusHp: { label: 'Bonus health', min: 0, max: 10_000, int: true, bonus: 'hp' },
+  bonusMana: { label: 'Bonus spirit', min: 0, max: 10_000, int: true, bonus: 'mana' },
+  bonusStamina: { label: 'Bonus stamina', min: 0, max: 10_000, int: true, bonus: 'stamina' },
+  bonusMelee: { label: 'Melee power (0.1 = +10%)', min: 0, max: 5, step: 0.01, bonus: 'melee' },
+  bonusRanged: { label: 'Ranged power (0.1 = +10%)', min: 0, max: 5, step: 0.01, bonus: 'ranged' },
+  bonusSpell: { label: 'Spell power (0.1 = +10%)', min: 0, max: 5, step: 0.01, bonus: 'spell' },
+  bonusCrit: { label: 'Critical chance (0.05 = 5%)', min: 0, max: 1, step: 0.01, bonus: 'crit' },
   reqAttack: { label: 'Attack', min: 0, max: 999, int: true, req: 'attack' },
   reqLevel: { label: 'Strength', min: 0, max: 999, int: true, req: 'strength' },
   reqDefense: { label: 'Defense', min: 0, max: 999, int: true, req: 'defense' },
   reqAgility: { label: 'Agility', min: 0, max: 999, int: true, req: 'agility' },
   reqSpirit: { label: 'Spirit', min: 0, max: 999, int: true, req: 'spirit' },
 };
+
+/** The stat bonuses any piece of gear (armor, weapon, necklace, ring, cape...) can carry: field -> key in gear.bonus. */
+export const GEAR_BONUS_FIELDS = Object.entries(GEAR_FIELDS).filter(([, spec]) => spec.bonus).map(([field, spec]) => ({ field, key: spec.bonus, label: spec.label }));
 
 /** The level requirements a piece of gear can carry, in the order they are shown. */
 export const GEAR_REQ_FIELDS = Object.entries(GEAR_FIELDS).filter(([, spec]) => spec.req).map(([field, spec]) => ({ field, stat: spec.req, label: spec.label }));

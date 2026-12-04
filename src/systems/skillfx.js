@@ -400,6 +400,7 @@ const SWING = {
   cursedblade: { c: 0x5cff9a, h: 0xe0ffe8 },
   demonsword: { c: 0xff3a1a, h: 0xffd0a0 },
   holyhammer: { c: 0x9fd0ff, h: 0xffffff },
+  varkarnhammer: { c: 0xffb040, h: 0xfff6d8 },
 };
 
 export function meleeSwing(game, p, it, combo, reach, shape = null) {

@@ -13,6 +13,7 @@ export const RARE_PROCS = {
   keepwarden: { name: 'Ashen Balance', bonus: 0.5, text: 'ember and light strike together: bonus damage, a burn, and it mends you' },
   yetiking: { name: 'Avalanche', bonus: 0.6, text: 'ice crashes down: bonus damage and a deep chill on everything close' },
   volcanum: { name: 'Eruption', bonus: 0.7, text: 'the ground erupts: bonus damage and a burn on everything close' },
+  varkarn: { name: 'Quake', bonus: 0.7, text: 'the ground heaves like Varkarn landing: bonus damage and a stun on everything close' },
   grandiose: { name: 'Maelstrom', bonus: 0.6, text: 'a whirlpool opens under the foe: bonus damage, a slow, and lightning leaps to another' },
 };
 

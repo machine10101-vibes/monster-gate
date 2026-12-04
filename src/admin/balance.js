@@ -16,7 +16,7 @@
  * the ledger's live refresh.
  */
 import { loadStats, saveStats } from './api.js';
-import { GEAR_FIELDS, GEAR_REQ_FIELDS, MONSTER_FIELDS, describeStatChanges, sanitizeStatOverrides, countStatOverrides, countStatDefaults } from '../../supabase/functions/_shared/statBounds.js';
+import { GEAR_BONUS_FIELDS, GEAR_FIELDS, GEAR_REQ_FIELDS, MONSTER_FIELDS, describeStatChanges, sanitizeStatOverrides, countStatOverrides, countStatDefaults } from '../../supabase/functions/_shared/statBounds.js';
 import { esc } from './view.js';
 
 const PAGE = 60;
@@ -53,6 +53,8 @@ function loadCatalog() {
         const base = {};
         if (g.type === 'weapon' && g.item) for (const f of ['dmg', 'reach', 'arc', 'dur', 'hit', 'stam', 'knock']) if (typeof g.item[f] === 'number') base[f] = g.item[f];
         if (g.type === 'armor' && typeof g.def === 'number') base.def = g.def;
+        // Every piece can carry stat bonuses: armor, weapons, necklaces, rings and capes alike.
+        for (const { field, key } of GEAR_BONUS_FIELDS) base[field] = Number(g.bonus?.[key]) || 0;
         for (const { field } of GEAR_REQ_FIELDS) base[field] = Number(g[field]) || 0;
         return { id: g.id, name: g.name, type: g.type === 'weapon' ? 'weapon' : 'armor', sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base };
       });
@@ -270,10 +272,13 @@ export async function mountBalance(stage, session) {
       return `${head}${block('Parts', parts)}${block('Gear', gearRows)}`;
     }
     const fields = ui.section === 'monsters' ? MONSTER_FIELDS : GEAR_FIELDS;
-    const inputs = Object.entries(fields).filter(([, spec]) => !spec.req).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
+    const inputs = Object.entries(fields).filter(([, spec]) => !spec.req && !spec.bonus).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
     if (ui.section !== 'gear') return `${head}<div class="bal-fields">${inputs}</div>`;
     const reqs = Object.entries(fields).filter(([, spec]) => spec.req).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
+    const bonuses = Object.entries(fields).filter(([, spec]) => spec.bonus).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
     return `${head}<div class="bal-fields">${inputs}</div>
+      <h4>Bonuses <small>added to the wearer's stats while it is worn (0 = none)</small></h4>
+      <div class="bal-fields bal-bonus">${bonuses}</div>
       <h4>Requirements <small>level needed in each stat to use it (0 = none)</small></h4>
       <div class="bal-fields bal-reqs">${reqs}</div>`;
   }

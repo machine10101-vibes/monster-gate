@@ -589,3 +589,58 @@
 - **Root cause:** harness assumption, not the game. Fainting is no longer a flat 2.8 s timer: the hunter falls (the card waits for 1.1 s of game time, in 100 ms timer steps counted up to a nominal 4 s), then the card counts 10 s down. Headless software rendering ran at 493 ms per frame, so the card appeared after 17.1 s and the respawn came at 27.3 s. `tools/combat-browser-smoke.mjs` still waits 10 s and its comment still names the 2800 ms timer; by reading the code (not run: it needs a puppeteer install) it cannot pass that step, since the fall plus countdown is at least 11.6 s.
 - **Retry reason:** the check itself was sound, only the wait was wrong; measured the frame time and waited on the card, then on the respawn, with longer limits.
 - **Outcome:** iteration 4 passed end to end (see the progress log). Side observation, not changed: the "4 s at most" fall wait in `showFaint` counts timer ticks, so at about 2 fps it lasted 17 s.
+
+## 2026-12-04 — Task J: one test failed once in the full suite
+- **Task:** verify the admin restyle and hunter editor.
+- **Iteration:** 1.
+- **Attempted approach:** `npm test` straight after `npx vite build`.
+- **Exact error:** `# pass 988 # fail 1`; the failing test's name was not captured (output was filtered to the totals).
+- **Root cause:** unknown. Five later full runs passed 989/989 with no code change in between, so it is a test that fails now and then, not one this change broke for certain.
+- **Retry reason:** rerun with the output saved to find the failing test.
+- **Outcome:** not reproduced; unresolved. Next time, save full output on the first run.
+
+## 2026-12-04 — Task M: Casindora tiles did not appear in the game
+- **Task:** build out the Casindora continent around Falenstine (terrain, water, roads, dwarf hold, mines).
+- **Iteration:** 1.
+- **Attempted approach:** first browser screenshot at Durnhal after streaming was wired into the frame loop.
+- **Exact error:** screenshot showed only sea; probe reported `tiles: 0, far: 0`; calling `update()` by hand threw `TypeError: Cannot read properties of undefined (reading 'next')` at casindoraStream.js:141.
+- **Root cause:** `this.job` was set to the bare generator from `startJob`, but `update()` read `this.job.it.next()`. The throw happened every frame, so no tile or far mesh was ever built.
+- **Retry reason:** the fix was clear from the stack trace.
+- **Outcome:** fixed. The job is now `{ info, it }`. A tile that throws while building is logged, skipped and never retried in a loop.
+
+## 2026-12-04 — Task M: see-through slivers on steep mountain faces
+- **Task:** as above. **Iteration:** 2.
+- **Attempted approach:** stepped (non-smooth) terrain meshes for every non-meadow tile.
+- **Exact error:** none thrown; screenshot `c-durnhal.png` showed a checker of sky-blue triangles across the mountain faces.
+- **Root cause:** Casindora heights are continuous floats with about 1 unit of rise per cell on slopes. The stepped mesher welds corners across drops of 1 or less and leaves those ramps without skirts, so steep faces came out as non-planar quads with gaps.
+- **Retry reason:** the generator's ground is smooth by design, so smooth meshing fits it.
+- **Outcome:** fixed. Every Casindora tile now meshes smooth (`data.smooth = true`); the screenshot was clean afterwards.
+
+## 2026-12-04 — Task M: plan errors caught by the new tests
+- **Task:** as above. **Iteration:** 3.
+- **Attempted approach:** `node --test tests/casindora.test.js`.
+- **Exact errors:**
+  - `saltwash reaches the sea` and then `saltwash mouth opens on the sea`;
+  - `durnhal-stair starts nowhere`;
+  - `copperbluff floor 9.8`.
+- **Root causes:**
+  - Saltwash: raising the Redgorge floor to 1.8 held the river above sea level, and its last point was about 36 cells inland of the warped coast.
+  - Kingstair: it starts on the hold-town pad, which the test did not count as a junction (a test gap, not a world bug).
+  - Copperbluff: the 2-point pit was shorter than its 46-cell end ramps, so it never reached its floor.
+- **Retry reason:** each cause was clear from the numbers.
+- **Outcome:** fixed.
+  - Redgorge floor set to 0.8 (dry, above sea level 0.28) and Saltwash extended to the coast.
+  - Pads now count as road junctions in the test.
+  - End ramps are capped at 40% of a canyon's length, and Copperbluff is now 3 points long.
+  - 10/10 pass.
+
+## 2026-12-04 — Task N: flaky Grandiose AI test (pre-existing, not caused by this change)
+- **Task:** Pirate Shore docks and ships. **Iteration:** 1.
+- **Attempted approach:** full `npm test` after the berth and pier changes.
+- **Exact error:** `not ok 312 - he uses his whole arsenal, stays in the water and hurts the hunter` (tests/grandiose-ai.test.js:60), `error: 'used dive'`.
+- **Root cause:** the test draws on chance. It checks that a random fight used every skill, and one run never rolled `dive`. It shares no code with jungle.js or world.free. This is probably also the unnamed single failure logged for Task J.
+- **Retry reason:** to confirm it was chance, not this change.
+- **Outcome:**
+  - The file alone passed 3 of 3 runs.
+  - The full suite then passed 1010/1010.
+  - Not fixed here; the test should be seeded so it cannot fail by chance (proposed, needs approval).
