@@ -6833,3 +6833,6 @@ body.ios select {
 .item-tip-line.src + .item-tip-line:not(.src) { color: #fff; }
 .item-tip-right { flex: none; text-align: right; }
 .stash-ask .item-tip { border: 0; padding: 0 18px 6px 0; background: none; max-width: 300px; }
+
+.im-menu > .item-tip { border: 0; border-bottom: 1px solid #5a6170; border-radius: 0; background: rgba(8, 10, 22, 0.96); max-width: 300px; }
+.ins-info > .item-tip { max-width: none; width: 100%; box-sizing: border-box; }

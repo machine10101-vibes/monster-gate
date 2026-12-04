@@ -1,4 +1,5 @@
-import { GEAR_DROPS, MONSTERS, SLOT_LABEL, WEAPON_LABEL, gearSalePrice, setById } from '../data/catalog.js';
+import { GEAR_DROPS, MATERIALS, MONSTERS, SLOT_LABEL, WEAPON_LABEL, gearById, gearSalePrice, setById } from '../data/catalog.js';
+import { GOODS } from '../data/gathering.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { gearReqs } from '../data/gearReq.js';
 import { PROC_MONSTER, procLine } from '../data/rareProcs.js';
@@ -92,6 +93,20 @@ export function plainTip({ name, sub, stats, setNote }) {
   if (sub) lines.push(line(sub, 'dim'));
   if (setNote) lines.push(line(setNote, 'good'));
   return { name, quality: 'plain', lines };
+}
+
+/** The card for a thumbnail spec ({ kind, id }) as the storage box and menus know items. */
+export function specTip(spec, name, n = 1, progress = null) {
+  const g = spec && (spec.kind === 'weapon' || spec.kind === 'armor') ? gearById(spec.id) : null;
+  if (g) return gearTip(g, progress);
+  const info = spec?.kind === 'material' ? MATERIALS[spec.id] : spec?.kind === 'good' ? GOODS[spec.id] : null;
+  const lines = [];
+  if (spec?.kind === 'material') lines.push(line('Monster part'));
+  if (info?.heal) lines.push(line(`Restores ${info.heal} health`, 'good'));
+  if (info?.desc) lines.push(line(`"${info.desc}"`, 'lore'));
+  if (n > 1) lines.push(line(`You have ${n}`, 'dim'));
+  if (info?.price) lines.push(line(`Sell Price: ${info.price} gold`));
+  return { name: name || info?.name || 'Item', quality: 'plain', lines };
 }
 
 export function hideItemTip() {
