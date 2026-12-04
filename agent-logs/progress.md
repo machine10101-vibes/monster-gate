@@ -1179,3 +1179,8 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Fixed Arctic dressing to use both coordinates for snow coverage and kept trees, boulders and ice structures two cells clear of roads.
 - Verification: npm ci; 35/35 focused terrain tests passed; npm run build passed.
 - Publishing: GitHub Pages run 811 completed successfully for commit 697d6604bb618b69c369fb0155599c1b2fbe1352.
+
+## 2026-12-04 — Published Varkarn, eight monster rebuilds, two-handed hammers
+- PR #429 merged to main (merge commit 88471cff). Render deploy dep-dc98sprm8hqs738l9t20 triggered; status build_in_progress when logged, completion not checked.
+- Re-verified after merging main: vite build ok, npm test 972/0, smoke ok.
+- Migration 20261204120000_world_reward_holy_twohand_hammer.sql is in the repo but NOT applied to Supabase (awaiting user approval); until then the Holy Knight hammer drop cannot be granted in World 1.
