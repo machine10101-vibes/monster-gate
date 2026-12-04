@@ -1134,3 +1134,29 @@
 **Not verified:** walking through the outer gate by hand, the full quest played start to finish, crafting/equipping in the UI, a World 1 two-client fight, gore and trunk attacks seen live (covered by tests and a node sim only).
 
 **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed (awaiting "publish").
+
+## 2026-12-04 — Eight monster models rebuilt from reference art
+
+**Task:** visual upgrade of Tyrant Rex, Bengal Tiger, Battle Raptor, Orc Scout, Cursed (skeleton) Pirate, Pirate, Holy Knight, Demon Knight (and the Keep Warden, which shares the Demon Knight model) to the user's reference pictures, on the existing rigs.
+
+**Change:** `trexModel.js`, `raptorModel.js` (+ `leanKit.js`), `tigerModel.js` (+ additive greedy option in `beastKit.js`), `orc.js`, `pirates.js`, `piratePaint.js` (+ `greedyMesh.js`), `knights.js`, `knightKit.js` (AtlasBaker), `knightWeapons.js`. AI files untouched; part ids, pivots and exports kept.
+
+**Resolution and triangles per instance (before -> after):**
+- Tyrant Rex 2x: 56,568 -> 158,074
+- Battle Raptor 1.5x: 61,356 -> 108,856
+- Bengal Tiger head 2x, body 1.5x: 63,496 -> about 78k (measured 77.9k by the builder at this setting)
+- Orc Scout 1.35x: 67,384 -> 38,956
+- Pirate 1.4-1.8x: 25,824 -> 37,248; Cursed Pirate: 25,876 -> 45,836
+- Holy Knight 2x: 119,788 -> 34,328; Demon Knight / Keep Warden 2x: 274,972 -> 59,948
+Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pirates was held back for triangle cost.
+
+**Verification (run this session after all four builds landed):**
+- `npx vite build`: passed. `npm test`: 959/959. `node server/scripts/smoke.mjs`: "smoke ok".
+- Browser (solo): all eight spawned beside the hunter; states seen — trex roar/chase/bitewind, tiger stalk/windup/leap, pirate windL/dash/recover, holyknight wind/strike, demonknight wind/dash/recover; raptor, orcscout and cursedpirate only reached chase in this run. No page errors.
+- `npm run test:persistence`: not run (no persistence change).
+
+**Not verified:** death animations, raptor/orc/skeleton-pirate attacks in the combined run (builders report windups in their own runs), frame rate on real or mobile hardware, the tiger re-rendered at its final 1.5x body setting.
+
+**Follow-up:** three similar greedy meshers now exist (`leanKit.js`, `greedyMesh.js`, `beastKit.js` greedy option, plus the knights' AtlasBaker); worth consolidating.
+
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.

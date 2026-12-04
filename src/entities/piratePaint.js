@@ -10,7 +10,7 @@ import { PAL as PAL_L, PAL_U } from '../data/pirates.js';
  * carved at DETAIL voxels per unit, so the level of detail can change without moving a joint. Colours
  * are flat palette tones in small patches: the greedy mesher folds flat tones into few triangles.
  */
-export const DETAIL = 1.5;
+export const DETAIL = 1.4;
 const K = DETAIL;
 /** One voxel, in units. */
 const G = 1 / K;
@@ -23,23 +23,23 @@ export function usePal(undead) {
 
 const GLOW = 0x2000000;
 /** A flat tone from a ramp, in patches two voxels wide and `run` voxels tall. */
-const tn = (arr, x, y, z, s, run = 2) => arr[Math.min(arr.length - 1, Math.floor(hash3(x >> 1, Math.floor(y / run), z >> 1, s) * arr.length))];
+const tn = (arr, x, y, z, s, run = 3) => arr[Math.min(arr.length - 1, Math.floor(hash3(Math.floor(x / 3), Math.floor(y / run), Math.floor(z / 3), s) * arr.length))];
 
 export const C = {
-  navy: (x, y, z) => tn(PAL.navy, x, y, z, 11, 4),
-  navyDark: (x, y, z) => tn(PAL.navyDark, x, y, z, 13, 4),
+  navy: (x, y, z) => tn(PAL.navy, x, y, z, 11, 6),
+  navyDark: (x, y, z) => tn(PAL.navyDark, x, y, z, 13, 6),
   gold: (x, y, z) => tn(PAL.gold, x, y, z, 17),
   goldDark: (x, y, z) => tn(PAL.goldDark, x, y, z, 18),
   leather: (x, y, z) => tn(PAL.leather, x, y, z, 19),
   leatherDark: (x, y, z) => tn(PAL.leatherDark, x, y, z, 20),
-  pants: (x, y, z) => tn(PAL.pants, x, y, z, 23, 4),
+  pants: (x, y, z) => tn(PAL.pants, x, y, z, 23, 6),
   boot: (x, y, z) => tn(PAL.boot, x, y, z, 29),
-  skin: (x, y, z) => tn(PAL.skin, x, y, z, 31, 3),
-  hair: (x, y, z) => tn(PAL.hair, x, y, z, 37, 4),
-  shirt: (x, y, z) => tn(PAL.shirt, x, y, z, 41, 4),
+  skin: (x, y, z) => tn(PAL.skin, x, y, z, 31, 4),
+  hair: (x, y, z) => tn(PAL.hair, x, y, z, 37, 6),
+  shirt: (x, y, z) => tn(PAL.shirt, x, y, z, 41, 6),
   red: (x, y, z) => tn(PAL.red, x, y, z, 43),
   hat: (x, y, z) => tn(PAL.hat, x, y, z, 47),
-  steel: (x, y, z) => tn(PAL.steel, x, y, z, 53, 4),
+  steel: (x, y, z) => tn(PAL.steel, x, y, z, 53, 6),
   bone: (x, y, z) => tn(PAL.bone, x, y, z, 59),
   boneDark: (x, y, z) => tn(PAL.boneDark, x, y, z, 61),
   blood: (x, y, z) => tn(PAL.blood, x, y, z, 67),
@@ -80,7 +80,7 @@ export function paintTorso(undead) {
   const body = (dx, yo, dz, g = 0) => yo >= 0 && yo < 28 && yo < 27 - Math.max(0, Math.abs(dx) - 6.5) * 0.45 && se(dx, dz, hw(yo) + g, hd(yo) + g, 3.2);
   const yc = (dx) => 17.5 - (dx + 2.5) * 0.95;
   const wr = (yo) => 5.5 + 1.6 * Math.sin(smoothstep(6, 17, yo) * Math.PI * 0.5) - 0.5 * smoothstep(19, 26, yo);
-  const coil = { x: 8.4, y: -1.6, z: 5.2, R: 3.3, r: 0.9 };
+  const coil = { x: 7.4, y: -2.2, z: 9.9, R: 3.3, r: 0.95 };
 
   return carve([-16, 16, -10, 32, -10, 12], (dx, uy, dz, x, y, z) => {
     const yo = uy + 2;
@@ -115,7 +115,7 @@ export function paintTorso(undead) {
       // Belt.
       if (yo >= 2 && yo < 7) {
         if (yo < 2.7 || yo >= 6.3) return C.leatherDark(x, y, z);
-        return Math.abs(yo - 4.5) < 0.4 && cell(dx, 0, dz, 1.4, 81) < 0.35 ? shade(C.leatherDark(x, y, z), 0.8) : C.leather(x, y, z);
+        return Math.abs(yo - 4.5) < 0.4 && cell(dx, 0, dz, G * 2, 81) < 0.35 ? shade(C.leatherDark(x, y, z), 0.8) : C.leather(x, y, z);
       }
       // Baldric: over the right shoulder, down to the left hip.
       const e = Math.abs(yo - yc(dx));
@@ -129,12 +129,12 @@ export function paintTorso(undead) {
         return shade(C.navy(x, y, z), 1.12);
       }
     }
-    const inOpen = yo >= 7 && yo <= 26.5 && dz > hd(yo) - 3.4 && ax < op(yo) + (undead ? (cell(dx, yo, 0, 1.4, 3) - 0.5) * 1.6 : 0);
+    const inOpen = yo >= 7 && yo <= 26.5 && dz > hd(yo) - 3.4 && ax < op(yo) + (undead ? (cell(dx, yo, 0, G * 3, 3) - 0.5) * 1.6 : 0);
     // Lapels, braid and buttons, a voxel proud of the coat.
     if (dz > 1 && yo >= 7 && yo <= 26.5 && !body(dx, yo, dz, 0) && body(dx, yo, dz, G)) {
       const dxa = ax - op(yo);
       if (dxa >= 0 && dxa < 1.2) {
-        if (undead) return cell(dx, yo, 0, 1.4, 74) < 0.35 ? C.goldDark(x, y, z) : shade(C.navyDark(x, y, z), 1.25);
+        if (undead) return cell(dx, yo, 0, G * 2, 74) < 0.35 ? C.goldDark(x, y, z) : shade(C.navyDark(x, y, z), 1.25);
         return C.gold(x, y, z);
       }
       if (!undead) {
@@ -145,7 +145,7 @@ export function paintTorso(undead) {
         if (yo < 22 && dxa >= 3.2 && dxa < 4.6 && k >= 0 && k < 0.7 && dx > 0) return C.goldDark(x, y, z);
       } else {
         const k = (yo - 8.6) % 3.4;
-        if (dxa >= 1.2 && dxa < 2.9 && k >= 0 && k < 1.5 && cell(dx, yo, 0, 3.4, 75) > 0.3) return k < 0.75 === dxa < 2 ? C.gold(x, y, z) : C.goldDark(x, y, z);
+        if (dxa >= 1.2 && dxa < 2.9 && k >= 0 && k < 1.5 && cell(dx, yo, 0, G * 5, 75) > 0.3) return k < 0.75 === dxa < 2 ? C.gold(x, y, z) : C.goldDark(x, y, z);
       }
     }
 
@@ -164,8 +164,8 @@ export function paintTorso(undead) {
       if (ax < 0.5 && yo > 9 && yo < 19 && Math.floor(yo / 1.4) % 2 === 0) return 0x8a7656;
       return shade(C.shirt(x, y, z), Math.floor((dx + 20) * 0.75) % 2 ? 0.9 : 1);
     }
-    if (inOpen && undead) {
-      if (dz <= -3.2) return dz > -4.4 ? DARK : C.navy(x, y, z);
+    if (undead && yo >= 7 && yo <= 26.5 && ax < op(yo) + (cell(dx, yo, 0, G * 3, 3) - 0.5) * 1.6 && dz > -4.4) {
+      if (dz <= -3.2) return DARK;
       // Ribcage: a spine at the back, ribs hooping round to a breastbone, collarbones over the top.
       const q = Math.hypot(dx / wr(yo), (dz - 0.3) / 4.3);
       if (ax < 1 && dz < -1.7) return yo % 2.6 < 0.7 ? DARK : C.boneDark(x, y, z);
@@ -175,7 +175,7 @@ export function paintTorso(undead) {
         if (ax < 1.2 && yo >= 12 && yo < 22.6 && dz > 2 && q > 0.6) return C.bone(x, y, z);
         if (yo >= 22.8 && yo < 24.4 && q > 0.66 && dz > 0) return C.bone(x, y, z);
         // What is left of the shirt hangs in strips from the shoulders.
-        if (q > 0.8 && dz > 0 && ax > 2.6 && yo > 13 + cell(dx, 0, 0, 1.4, 76) * 9) return yo % 2.6 > 1.4 ? shade(C.shirt(x, y, z), 1.25) : shade(C.shirt(x, y, z), 1.05);
+        if (q > 0.8 && dz > 0 && ax > 2.6 && yo > 13 + cell(dx, 0, 0, G * 2, 76) * 9) return yo % 2.6 > 1.4 ? shade(C.shirt(x, y, z), 1.25) : shade(C.shirt(x, y, z), 1.05);
       }
       return 0;
     }
@@ -185,13 +185,13 @@ export function paintTorso(undead) {
     else if (yo < 2 || (yo >= 7 && yo < 7.8)) c = shade(c, 0.8);
     if (undead) {
       // Rot: ragged holes eaten through to the dark, and brown patches where the dye has gone.
-      const h = cell(dx + 40, yo, dz + 40, 3.2, 301) * 0.65 + cell(dx + 40, yo, dz + 40, 1.4, 302) * 0.35;
+      const h = cell(dx + 40, yo, dz + 40, G * 6, 301) * 0.6 + cell(dx + 40, yo, dz + 40, G * 3, 302) * 0.4;
       const shell = !body(dx, yo, dz, -G);
       if (h < 0.3 && yo > 7.5 && yo < 26) {
         if (shell) return 0;
         if (!body(dx, yo, dz, -2 * G)) return h < 0.2 ? DARK : mix(C.leatherDark(x, y, z), DARK, 0.3);
       } else if (h < 0.4 && shell) return mix(C.leather(x, y, z), C.navyDark(x, y, z), 0.35);
-      if (yo < 2.4 && shell && cell(dx, 9, dz, 1.4, 303) < 0.4) return 0;
+      if (yo < 2.4 && shell && cell(dx, 9, dz, G * 3, 303) < 0.4) return 0;
     }
     return c;
   });
@@ -223,9 +223,9 @@ export function paintHead(undead) {
     if (yr >= BY && yr < BY + 3.7) {
       if (knot(dx, yr, dz)) return ell(dx - 5.4, yr - BY - 1.6, dz + 6, 1.6, 1.5, 1.5) ? C.red(x, y, z) : shade(C.red(x, y, z), 0.8);
       if (shape(dx, yr, dz, G)) {
-        if (undead && cell(dx, yr, dz, 1.4, 5) < 0.1 && !inside) return 0;
+        if (undead && cell(dx, yr, dz, G * 2, 5) < 0.1 && !inside) return 0;
         if (yr < BY + 0.7 || yr >= BY + 3) return shade(C.red(x, y, z), 0.74);
-        return cell(dx + dz, yr, 0, 1.4, 6) < 0.25 ? shade(C.red(x, y, z), 0.86) : C.red(x, y, z);
+        return cell(dx + dz, yr, 0, G * 2, 6) < 0.25 ? shade(C.red(x, y, z), 0.86) : C.red(x, y, z);
       }
     }
     const ahead = !inside && shape(dx, yr, dz - G);
@@ -241,9 +241,10 @@ export function paintHead(undead) {
       if (!inside && shape(dx, yr, dz - 2 * G) && ax < 0.7 && yr >= 3.6 && yr < 5) return shade(PAL.skin[3], 1.08);
       // Hair: over the ears and down the back of the neck in ragged locks.
       if (!inside) {
-        const lock = cell(dx, 0, dz, 1.4, 91);
-        if (dz < -1 && shape(dx, Math.min(yr, 8), dz, 1.3) && yr < 9 && yr > -3.4 + lock * 3.6) return C.hair(x, y, z);
-        if (ax > 5.4 && dz < 3.6 - lock && shape(dx, yr, dz, 1.3) && yr < 9 && yr > 2.2 + lock * 2.4) return C.hair(x, y, z);
+        const lock = cell(dx, 0, dz, G * 2, 91);
+        const shell = shape(dx, clamp(yr, 2.5, 8), dz, 1.2);
+        if (dz < -1 && shell && yr < 9 && yr > -3.4 + lock * 3.6) return C.hair(x, y, z);
+        if (ax > 5.4 && dz < 3.6 - lock && shell && yr < 9 && yr > 2.2 + lock * 2.4) return C.hair(x, y, z);
         if (ax >= 6 && ax < 7 && Math.abs(dz - 0.6) < 1.3 && yr >= 4 && yr < 7) return shade(C.skin(x, y, z), 0.88);
         return 0;
       }
@@ -258,7 +259,7 @@ export function paintHead(undead) {
         if (yr >= 2.6 && yr < 4.6 && ax >= 4.2) return shade(C.skin(x, y, z), 0.84);
       }
       // A shadow of stubble along the jaw.
-      if (yr < 2.4 && !shape(dx, yr, dz, -G) && cell(dx, yr, dz, 0.7, 92) < 0.5) return shade(PAL.skin[0], 0.8);
+      if (yr < 2.4 && !shape(dx, yr, dz, -G) && cell(dx, yr, dz, G, 92) < 0.5) return shade(PAL.skin[0], 0.8);
       return shade(C.skin(x, y, z), yr < 1 ? 0.82 : yr < 2 ? 0.92 : 1);
     }
 
@@ -287,7 +288,7 @@ export function paintHead(undead) {
       if (yr < 3.3 && ax < 5.3) return Math.floor((dx + 20) * K) % 2 ? (yr < 2.7 ? PAL.bone[3] : PAL.bone[2]) : 0x30261a;
       if (sock <= 1.5 && sock > 1) return C.boneDark(x, y, z);
     }
-    const stain = cell(dx + 20, yr, dz + 20, 1.4, 97);
+    const stain = cell(dx + 20, yr, dz + 20, G * 2, 97);
     if (stain < 0.14) return mix(PAL.bone[1], 0x4e4030, 0.42);
     // A crack over the brow.
     if (dz > 2 && yr > 8.6 && Math.abs(dx - 2.2 - (yr - 8.6) * 0.45) < 0.36 && !shape(dx, yr, dz, -G)) return 0x3a3022;
@@ -308,7 +309,7 @@ export function paintJaw() {
     }
     // Lower teeth, and the hinges that rise to the skull.
     if (uy >= 0.8 && uy < 1.6 && outer && !se(dx, dz, 3.7, 4.8, 3) && dz > 0.5 && Math.floor((dx + dz + 20) * K) % 2 === 0) return PAL.bone[3];
-    if (ax >= 3.5 && ax < 4.7 && uy >= 0.8 && uy < 2.8 && uz >= -0.8 && uz < 1.2) return uz < 0.2 ? C.bone(x, y, z) : C.boneDark(x, y, z);
+    if (ax >= 2.3 && ax < 3.5 && uy >= 0.8 && uy < 2.8 && uz >= -0.8 && uz < 1.2) return uz < 0.2 ? C.bone(x, y, z) : C.boneDark(x, y, z);
     return 0;
   });
 }
@@ -325,11 +326,12 @@ export function paintHat(undead) {
       const [x1, z1] = V[(i + 1) % 3];
       const ex = x1 - x0;
       const ez = z1 - z0;
-      d = Math.min(d, ((px - x0) * ez - (pz - z0) * ex) / Math.hypot(ex, ez));
+      d = Math.min(d, ((pz - z0) * ex - (px - x0) * ez) / Math.hypot(ex, ez));
     }
     let dv = 1e9;
     for (const [vx, vz] of V) dv = Math.min(dv, Math.hypot(px - vx, pz - vz));
-    return [d, 7 * smoothstep(1.5, 9, dv) * clamp(1 - d / 4.8, 0, 1) ** 1.7];
+    // The lift is terraced two voxels at a time, which keeps the brim crisp and cheap to mesh.
+    return [d, Math.round((7 * smoothstep(1.5, 9, dv) * clamp(1 - d / 4.8, 0, 1) ** 1.7) / (2 * G)) * 2 * G];
   };
   const trim = (x, y, z) => (undead ? C.hatTrim(x, y, z) : (x + z) % 5 === 0 ? C.goldDark(x, y, z) : C.gold(x, y, z));
   return carve([-20, 20, -2, 10, -12, 20], (dx, uy, dz, x, y, z) => {
@@ -337,7 +339,7 @@ export function paintHat(undead) {
     if (d > 0.15) {
       const [, hin] = lift(dx * 0.93, (dz + 0.5) * 0.93 - 0.5);
       if (uy <= h && uy > Math.min(h, hin) - 1.5) {
-        if (undead && d < 2.6 && cell(dx, uy, dz, 1.4, 7) < 0.12) return 0;
+        if (undead && d < 2.6 && cell(dx, 0, dz, G * 3, 7) < 0.14) return 0;
         if (d < 1.25 && uy > h - 1.4) return trim(x, y, z);
         const c = C.hat(x, y, z);
         return uy > h - 0.75 ? (h > 1.6 ? shade(c, 1.12) : c) : shade(c, 0.82);
@@ -368,7 +370,7 @@ export function paintKnot(undead) {
     for (const t of tails) {
       if (k < 0 || k > t.len) continue;
       const cx = t.x0 + k * t.tilt + t.w / 2;
-      const fray = k > t.len - 4 ? cell(ux, t.seed, 0, 0.7, 5) * 1.4 + (k - t.len + 4) * 0.22 : 0;
+      const fray = k > t.len - 4 ? cell(ux, t.seed, 0, G, 5) * 1.4 + (k - t.len + 4) * 0.22 : 0;
       if (Math.abs(ux - cx) < t.w / 2 - fray) return shade(C.red(x, y, z), uz > 0 ? (k > 8 ? 0.84 : 1) : 0.8);
     }
     return 0;
@@ -398,12 +400,12 @@ export function paintArm(undead, side, grip) {
       if (yy >= 15.4 && yy < 34 && se(dx, dz, 4.05, 4.05, 3.4) && !cut(dx, yy, dz, 32.4)) {
         let f = 1;
         if (yy >= 16 && yy < 19.4) f = yy >= 17 && yy < 18 ? 0.78 : 0.9;
-        else if (cell(0, yy, dx + dz, 1.4, 22) < 0.12) f = 0.88;
+        else if (cell(0, yy, dx + dz, G * 2, 22) < 0.12) f = 0.88;
         return f === 1 ? C.navy(x, y, z) : shade(C.navy(x, y, z), f);
       }
       // A frill of shirt at the wrist, then the fist.
       if (yy >= 6.8 && yy < 9.6 && se(dx, dz, 4.3, 4.3, 3)) {
-        if (yy < 7.9 && cell(dx, 0, dz, 0.7, 23) < 0.45) return 0;
+        if (yy < 7.9 && cell(dx, 0, dz, G, 23) < 0.45) return 0;
         return shade(C.shirt(x, y, z), yy < 7.9 ? 0.84 : 1);
       }
       if (yy >= 5.6 && yy < 7.6 && se(dx, dz, 3.1, 3.1, 3)) return shade(C.skin(x, y, z), 0.9);
@@ -421,7 +423,7 @@ export function paintArm(undead, side, grip) {
     const yy = uy + 30;
     const out = dx * side;
     const r = Math.hypot(dx, dz);
-    const col = cell(dx + 9, 0, dz + 9, 1.4, 21);
+    const col = cell(dx + 9, 0, dz + 9, G * 3, 21);
     // What is left of the coat: a shoulder cap in tatters, a cuff still braided at the wrist.
     if (yy >= 18 && yy < 34 && se(dx, dz, 3.6, 3.6, 3.2) && !cut(dx, yy, dz, 32.6)) {
       const hang = out > -0.6 ? 20.5 + col * 7.5 : 27.5 + col * 3.5;
@@ -429,13 +431,13 @@ export function paintArm(undead, side, grip) {
     }
     if (yy >= 8 && yy < 15.4 && se(dx, dz, 4.3, 4.3, 3) && !(se(dx, dz, 2.9, 2.9, 3) && yy < 14.4)) {
       if (yy >= 8 + col * 3) {
-        if (yy >= 14.4) return cell(dx, 3, dz, 0.7, 27) < 0.7 ? C.gold(x, y, z) : C.leather(x, y, z);
-        if (yy < 9.6 + col * 3) return cell(dx, 4, dz, 0.7, 28) < 0.5 ? C.goldDark(x, y, z) : C.navyDark(x, y, z);
-        return cell(dx + 9, yy, dz + 9, 2.1, 29) < 0.22 ? mix(C.leather(x, y, z), C.navyDark(x, y, z), 0.4) : C.navy(x, y, z);
+        if (yy >= 14.4) return cell(dx, 3, dz, G, 27) < 0.7 ? C.gold(x, y, z) : C.leather(x, y, z);
+        if (yy < 9.6 + col * 3) return cell(dx, 4, dz, G, 28) < 0.5 ? C.goldDark(x, y, z) : C.navyDark(x, y, z);
+        return cell(dx + 9, yy, dz + 9, G * 3, 29) < 0.22 ? mix(C.leather(x, y, z), C.navyDark(x, y, z), 0.4) : C.navy(x, y, z);
       }
     }
     // A rag of shirt sleeve still clings to the upper arm.
-    if (yy >= 19.5 + col * 6 && yy < 29 && r < 3 && r >= 1.75 && cell(dx + 9, yy, dz + 9, 1.4, 30) < 0.72) return shade(C.shirt(x, y, z), yy % 2.8 < 1.4 ? 1.2 : 1);
+    if (yy >= 19.5 + col * 6 && yy < 29 && r < 3 && r >= 1.75 && cell(dx + 9, yy, dz + 9, G * 2, 30) < 0.72) return shade(C.shirt(x, y, z), yy % 2.8 < 1.4 ? 1.2 : 1);
     // Bone: the ball of the shoulder, the humerus, the knob of the elbow, radius and ulna, the wrist.
     if (ell(dx, yy - 28.5, dz, 2.8, 2.6, 2.6)) return C.bone(x, y, z);
     if (ell(dx, yy - 17.5, dz, 2.7, 2.4, 2.5)) return PAL.bone[3];
@@ -504,7 +506,7 @@ export function paintLeg(undead, seed) {
       if (cuff) return yy < 12.3 ? shade(c, 0.62) : yy >= 16.6 ? shade(c, 1.3) : shade(c, 1.14);
       if (foot && !shaft) return zf > 13 && yy >= 2.4 && ax < 3.6 ? shade(c, 1.14) : Math.abs(zf - 12.6) < 0.4 ? shade(c, 0.7) : c;
       // Wrinkles where the leather sags at the ankle.
-      return (Math.abs(yy - 7.4) < 0.4 || Math.abs(yy - 9.6) < 0.4) && cell(dx + 9, yy, dz + 9, 1.4, 31) < 0.7 ? shade(c, 0.72) : c;
+      return (Math.abs(yy - 7.4) < 0.4 || Math.abs(yy - 9.6) < 0.4) && cell(dx + 9, yy, dz + 9, G * 2, 31) < 0.7 ? shade(c, 0.72) : c;
     }
     const r = Math.hypot(dx, dz);
     if (undead) {
@@ -517,7 +519,7 @@ export function paintLeg(undead, seed) {
         return 0;
       };
       const rr = 4.5 + (yy < 24.4 ? 0.25 : 0);
-      const hem = 26 + cell(dx + 9, 0, dz + 9, 1.4, 33) * 6 - (cell(dx + 9, 1, dz + 9, 2.8, 35) < 0.25 ? 6.5 : 0);
+      const hem = 26 + cell(dx + 9, 0, dz + 9, G * 3, 33) * 6 - (cell(dx + 9, 1, dz + 9, G * 4, 35) < 0.25 ? 6.5 : 0);
       if (!se(dx, dz, rr, rr, 3) || yy < hem) return bone();
       if (holes.some(([hx, hy, hz]) => Math.hypot(dx - hx, yy - hy, dz - hz) < 2.9)) return r < 2.2 ? bone() || DARK : 0;
       if (se(dx, dz, 2.6, 2.6, 2.4)) return bone() || DARK;
@@ -531,7 +533,7 @@ export function paintLeg(undead, seed) {
     if (yy < 18.2) f = 0.74;
     else if (yy < 20) f = 0.9;
     else if (dz > 0 && yy >= 21.4 && yy < 22.6) f = 0.82;
-    else if (cell(0, yy, dx + dz, 1.4, 34) < 0.1) f = 0.86;
+    else if (cell(0, yy, dx + dz, G * 2, 34) < 0.1) f = 0.86;
     return f === 1 ? C.pants(x, y, z) : shade(C.pants(x, y, z), f);
   });
 }
@@ -541,17 +543,17 @@ export function paintLeg(undead, seed) {
 export function paintCloth(undead, side) {
   usePal(undead);
   return carve(side < 0 ? [-18, 0, -22, 0, -12, 13] : [0, 18, -22, 0, -12, 13], (dx, uy, uz, x, y, z) => {
-    const hang = -1 - uy;
-    if (hang < 0 || hang > 20) return 0;
+    const hang = -uy;
+    if (hang > 21) return 0;
     const ax = Math.abs(dx);
     const dz = uz - 1;
     const front = dz > 0;
     // The loose end of the sash, hanging under the belt in front of the left skirt.
     const sashLen = undead ? 8 : 12;
-    if (dx >= 2.4 && dx < 6.2 && uz >= 5.2 && uz < 6.9 && hang < sashLen - cell(dx, 0, 0, 0.7, 5) * 2.4) {
-      if (!(undead && cell(dx, hang, 0, 1.4, 6) < 0.18)) {
+    if (dx >= 2.4 && dx < 6.2 && uz >= 5.7 && uz < 7.4 && hang < sashLen - cell(dx, 0, 0, G, 5) * 2.4) {
+      if (!(undead && cell(dx, hang, 0, G * 2, 6) < 0.18)) {
         const c = undead ? mix(C.red(x, y, z), 0x2a0a0c, 0.35) : C.red(x, y, z);
-        return hang > sashLen - 4 ? shade(c, 0.8) : uz < 6 ? shade(c, 0.86) : c;
+        return hang > sashLen - 4 ? shade(c, 0.8) : uz < 6.4 ? shade(c, 0.86) : c;
       }
     }
     const rx = 11.9 + hang * 0.17;
@@ -560,25 +562,26 @@ export function paintCloth(undead, side) {
     const open = 3.4 + hang * 0.4;
     if (front && ax < open) return 0;
     if (!front && ax < 0.9 && hang > 4) return 0;
-    const lock = cell(dx + 20, 0, dz + 20, 1.4, 41);
-    const hem = 20 - (undead ? lock * 5.5 + (cell(dx + 20, 1, dz + 20, 2.8, 42) < 0.3 ? 2.5 : 0) : lock < 0.25 ? 0.7 : 0);
+    const lock = cell(dx + 20, 0, dz + 20, G * 3, 41);
+    const hem = 21 - (undead ? lock * 5.5 + (cell(dx + 20, 1, dz + 20, G * 4, 42) < 0.3 ? 2.5 : 0) : lock < 0.25 ? 0.7 : 0);
     if (hang > hem) return 0;
     const inner = se(dx, dz, rx - 0.9, rz - 0.9, 3.4);
     const nearOpen = front && ax - open < 1.3;
     const nearVent = !front && ax < 2.2 && hang > 4;
+    const LINING = shade(PAL.navyDark[0], 0.9);
     if (undead) {
       // Holes rotted clean through, brown-edged, and a hem in ribbons.
-      const h = cell(dx + 40, hang, dz + 40, 3.2, 311) * 0.65 + cell(dx + 40, hang, dz + 40, 1.4, 312) * 0.35;
+      const h = cell(dx + 40, hang, dz + 40, G * 6, 311) * 0.6 + cell(dx + 40, hang, dz + 40, G * 3, 312) * 0.4;
       if (h < 0.27 && hang > 2.5 && !nearOpen) return 0;
-      if (inner) return C.navyDark(x, y, z);
+      if (inner) return LINING;
       if (h < 0.37) return mix(C.leather(x, y, z), C.navyDark(x, y, z), 0.35);
-      if (hang > hem - 1.4 || nearOpen) return cell(dx, hang, dz, 0.7, 44) < 0.4 ? C.goldDark(x, y, z) : shade(C.navyDark(x, y, z), 1.2);
+      if (hang > hem - 1.4 || nearOpen) return cell(dx, hang, dz, G, 44) < 0.4 ? C.goldDark(x, y, z) : shade(C.navyDark(x, y, z), 1.2);
       return hang < 1.4 ? shade(C.navy(x, y, z), 0.7) : C.navy(x, y, z);
     }
-    if (inner) return C.navyDark(x, y, z);
+    if (inner) return LINING;
     if (hang > hem - 1.3 || nearOpen || nearVent) return (x + y + z) % 7 === 0 ? C.goldDark(x, y, z) : C.gold(x, y, z);
     if (hang < 1.4) return shade(C.navy(x, y, z), 0.7);
-    return cell(dx + 20, 0, dz + 20, 1.4, 45) < 0.12 ? shade(C.navy(x, y, z), 0.88) : C.navy(x, y, z);
+    return cell(dx + 20, 0, dz + 20, G * 2, 45) < 0.12 ? shade(C.navy(x, y, z), 0.88) : C.navy(x, y, z);
   });
 }
 
@@ -602,9 +605,9 @@ export function paintSword(bloody) {
         let f = u < 0.2 ? 0.8 : u > 0.82 ? 1.22 : Math.abs(u - 0.45) < 0.09 ? 0.84 : 1;
         if (j < 1.6) f *= 0.82;
         if (bloody) {
-          const spot = cell(uy, uz + 30, 0, 3.4, 78) * 0.6 + cell(uy, uz + 30, 0, 1.4, 79) * 0.4;
+          const spot = cell(uy, uz + 30, 0, G * 5, 78) * 0.6 + cell(uy, uz + 30, 0, G * 2, 79) * 0.4;
           if (spot < 0.24) return shade(spot < 0.13 ? C.blood(x, y, z) : C.rust(x, y, z), f > 1 ? 1 : f);
-          if (u > 0.86 && cell(uy, 0, 0, 1.4, 80) < 0.3) return C.rust(x, y, z);
+          if (u > 0.86 && cell(uy, 0, 0, G * 2, 80) < 0.3) return C.rust(x, y, z);
         }
         return shade(C.steel(x, y, z), f);
       }
@@ -616,6 +619,7 @@ export function paintSword(bloody) {
     if (uy >= 5.5 && uy < 7.5 && ax < 2 && uz >= -5.5 && uz < 5.5) return ax > 1.2 || uy > 6.8 ? shade(C.gold(x, y, z), 1.08) : C.gold(x, y, z);
     if (uy >= 6.5 && uy < 9.5 && ax < 2 && uz >= -6.5 && uz < -5.5) return C.gold(x, y, z);
     if (uy >= 7.5 && uy < 8.5 && ax < 1 && uz >= -2.5 && uz < 3.5) return C.goldDark(x, y, z);
+    if (uy >= 4.5 && uy < 6.5 && ax < 2 && uz >= 4.5 && uz < 7.5) return C.gold(x, y, z);
     if (ax < 1) {
       const s = (4.5 - uy) / 12;
       if (s >= 0 && s <= 1 && Math.abs(uz - (5.9 + 2.5 * Math.sin(Math.PI * s))) < 0.8) return Math.floor(s * 9) % 2 ? C.goldDark(x, y, z) : C.gold(x, y, z);

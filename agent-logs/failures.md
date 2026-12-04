@@ -526,3 +526,11 @@
 - **Root cause:** the probe checked flatness but not vegetation or the coast (sea begins near z 520).
 - **Retry reason:** site looked wrong.
 - **Outcome:** moved to open sand west of the Oasis at (-76, 432) after a top-down screenshot. Resolved.
+
+## 2026-12-04 — Monster rebuild triangle budgets, iteration 1
+- **Task:** rebuild eight monster models at double voxel resolution.
+- **Attempted approach:** gave the builders per-monster triangle budgets (tiger and raptor 45k, orc 35k) without measuring the current models first.
+- **Exact error:** none thrown; builders reported the budgets were below the existing models (tiger 63k, raptor 61k, orc 67k) and incompatible with 2x resolution.
+- **Root cause:** budgets were guessed, not measured.
+- **Retry reason:** not retried; accepted partial doubling (1.35x-1.5x) on tiger, raptor, orc and pirates and reported it to the user.
+- **Outcome:** resolved by decision; measure before setting budgets next time.
