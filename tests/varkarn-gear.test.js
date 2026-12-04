@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, corePieces, dropsOf, gearById, setById, weapons } from '../src/data/catalog.js';
+import { buildMaterialModel } from '../src/entities/gearModels.js';
+
+/** Gear cut from Varkarn the Unbreakable and its Tusk Beetle guards: forged from their parts, never dropped whole. */
+
+const PARTS = ['ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk'];
+const SETS = ['varkarnset', 'varkarnleather', 'varkarncloth'];
+const vark = GEAR.filter((g) => g.monster === 'varkarn');
+
+test('Varkarn and the Tusk Beetles drop parts with models, and no finished gear', () => {
+  for (const id of PARTS) {
+    assert.ok(MATERIALS[id], id);
+    assert.ok(MATERIAL_ORDER.includes(id), `${id} is ordered`);
+    assert.ok(buildMaterialModel(id), `${id} has a model`);
+  }
+  assert.deepEqual(DROPS.varkarn.map((d) => d.id), ['ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal']);
+  assert.deepEqual(DROPS.tuskbeetle.map((d) => d.id), ['beetleshell', 'beetletusk', 'ironhideplate']);
+  for (const type of ['varkarn', 'tuskbeetle']) {
+    for (const d of dropsOf(type)) assert.ok(d.chance > 0 && d.chance <= 1 && d.qty[0] <= d.qty[1], `${type} ${d.id}`);
+    assert.equal(GEAR_DROPS[type], undefined, `${type} drops no finished gear`);
+  }
+  assert.equal(MONSTERS.find((m) => m.id === 'varkarn').level, 340);
+  assert.equal(MONSTERS.find((m) => m.id === 'tuskbeetle').level, 160);
+});
+
+test('a full weapon rack and three armour sets are forged from those parts alone', () => {
+  const types = new Set(weapons('varkarn').map((g) => g.wtype));
+  for (const t of WEAPON_ORDER.filter((w) => w !== 'twoaxe')) assert.ok(types.has(t), `a Varkarn ${t}`);
+  assert.ok(vark.length >= 11 + 1 + 16 + 1);
+  for (const g of vark) {
+    assert.ok(g.id.startsWith('vark'), g.id);
+    assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);
+    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat), `${g.id} needs ${mat}`);
+  }
+  for (const id of SETS) {
+    assert.ok(setById(id), id);
+    assert.equal(corePieces(id).length, 5, `${id} has five pieces`);
+  }
+  assert.equal(gearById('varkshield').set, 'varkarnset');
+  assert.equal(gearById('varkbook').set, 'varkarncloth');
+});
+
+test('Varkarn gear outranks the gear of every other den boss', () => {
+  for (const g of vark.filter((x) => x.type === 'weapon')) {
+    const rivals = GEAR.filter((x) => x.type === 'weapon' && x.wtype === g.wtype && x.monster !== 'varkarn' && !x.found && Object.keys(x.recipe || {}).length);
+    for (const r of rivals) assert.ok(g.item.dmg >= r.item.dmg, `${g.id} (${g.item.dmg}) against ${r.id} (${r.item.dmg})`);
+  }
+});
