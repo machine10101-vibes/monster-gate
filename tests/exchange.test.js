@@ -7,7 +7,7 @@ import { openSouthfordDesert } from '../src/world/desert.js';
 import { generateRing, openRingPasses, openValeSides } from '../src/world/ring.js';
 import { EXCHANGE, exchangeEdge, exchangeShape, exchangeAreaName } from '../src/world/exchange.js';
 import { MARKET, TRADEABLE, tradeable, matchItems, listingProblem, feeFor, payoutFor } from '../src/data/market.js';
-import { atExchange, sellable } from '../src/ui/exchange.js';
+import { atExchange, exchangeStatus, sellable } from '../src/ui/exchange.js';
 import { Progress } from '../src/systems/progress.js';
 import { DEBUG_SPOTS } from '../src/debug/flags.js';
 
@@ -143,4 +143,14 @@ test('the Exchange names itself in the HUD and marks the minimap', () => {
   assert.match(main, /exName \? 'Market Square' : 'The Living Water'/);
   const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
   assert.match(hud, /if \(world\.exchange && inView\(world\.exchange\.x, world\.exchange\.z\)\)/);
+});
+
+test('the Exchange distinguishes solo from a selected World 1 waiting on welcome', () => {
+  assert.equal(exchangeStatus(null, ''), 'solo');
+  assert.equal(exchangeStatus(null, '?mmo=1'), 'connecting');
+  assert.equal(exchangeStatus({ closed: false, ws: { readyState: 1 }, you: null }, '?mmo=1'), 'connecting');
+  assert.equal(exchangeStatus({ marketReady: true }, '?mmo=1'), 'ready');
+  assert.equal(exchangeStatus({ authHold: true }, '?mmo=1'), 'signin');
+  assert.equal(exchangeStatus({ replacedHold: true }, '?mmo=1'), 'replaced');
+  assert.equal(exchangeStatus({ fatal: true }, '?mmo=1'), 'unavailable');
 });

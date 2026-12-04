@@ -611,3 +611,28 @@ test('authoritative lethal hit calls the real death lifecycle exactly once; nonl
   assert.equal(slowmos, 1);
   client.dispose();
 });
+
+test('the open Exchange observes World 1 auth, disconnection and reconnect on the active client', async (t) => {
+  const changes = [];
+  const game = { exchangeConnectionChanged() { changes.push(this.mmo.marketReady); } };
+  const old = new MmoClient(game, null, { WebSocket: FakeSocket, url: 'ws://local', token: 'test' });
+  const client = new MmoClient(game, null, { WebSocket: FakeSocket, url: 'ws://local', token: 'test' });
+  game.mmo = client;
+  t.after(() => { client.dispose(); old.dispose(); });
+  client.openSocket();
+  await Promise.resolve();
+  assert.deepEqual(changes, [false], 'the socket opening is not world sign-in');
+  old.setStatus('online');
+  assert.deepEqual(changes, [false], 'a retired client does not repaint the panel');
+  client.ws.push({ v: PROTOCOL, type: 'welcome', you: { id: 'a', guest: false } });
+  assert.equal(changes.at(-1), true);
+  client.ws.close();
+  assert.equal(changes.at(-1), false);
+  clearTimeout(client.timer);
+  client.openSocket();
+  await Promise.resolve();
+  client.ws.push({ v: PROTOCOL, type: 'welcome', you: { id: 'a', guest: false } });
+  assert.equal(changes.at(-1), true);
+  client.ws.push({ v: PROTOCOL, type: 'error', code: 'replaced' });
+  assert.equal(changes.at(-1), false, 'a retired session was not mistaken for an authenticated one');
+});
