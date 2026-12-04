@@ -1,4 +1,5 @@
-import { MONSTERS } from './catalog.js';
+import { ARMOR_SLOTS, DEF_PER_POINT, MONSTERS, gearById } from './catalog.js';
+import { blocksShield } from '../entities/weaponCombat.js';
 
 /**
  * Combat balance shared by the game and the World 1 server.
@@ -42,6 +43,31 @@ export function defendedDamage(damage, defenseLevel) {
   const raw = Number(damage) || 0;
   if (raw <= 0) return 0;
   return Math.max(1, Math.round(raw * (1 - defenseReduction(defenseLevel))));
+}
+
+/** Strength adds one percent per level to melee damage, not to every weapon. */
+export function strengthMultiplier(level) {
+  return 1 + (Math.max(1, Number(level) || 1) - 1) * 0.01;
+}
+
+/** Sum actual catalog defense, not cosmetic set IDs or the number of pieces. */
+export function armorDefense(armor, weapon) {
+  return ARMOR_SLOTS.reduce((total, slot) => {
+    if (slot === 'shield' && blocksShield(weapon)) return total;
+    const piece = gearById(armor?.[slot]);
+    return piece?.type === 'armor' && piece.slot === slot ? total + (Number(piece.def) || 0) : total;
+  }, 0);
+}
+
+export function armorReduction(armor, weapon) {
+  return Math.min(0.5, armorDefense(armor, weapon) * DEF_PER_POINT);
+}
+
+/** Apply equipment and any mode-specific buffs first, then the Defense level. */
+export function mitigatedDamage(damage, defenseLevel, reduction = 0) {
+  const raw = Number(damage) || 0;
+  if (raw <= 0) return 0;
+  return defendedDamage(Math.max(1, Math.round(raw * (1 - reduction))), defenseLevel);
 }
 
 let LEVELS = null;

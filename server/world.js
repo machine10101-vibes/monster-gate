@@ -22,7 +22,7 @@ import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js
 import { FISH, GOODS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
-import { defendedDamage, normalizeFocus } from '../src/data/combatStats.js';
+import { COMBAT_STATS, armorReduction, mitigatedDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides } from '../src/data/statOverrides.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
@@ -100,6 +100,11 @@ export function cleanGear(msg) {
 /** How long a replaced device's reconnects are refused. A deliberate new login (no resume token) always works. */
 const REPLACED_MS = 6 * 60 * 60 * 1000;
 
+function worldCombatItem(player) {
+  if (Object.hasOwn(player, 'combatWeapon')) return gearById(player.combatWeapon)?.item || ITEMS[0];
+  return gearById(player.weapon)?.item || ITEMS.find(item => item.held === player.held) || ITEMS[0];
+}
+
 function resumeToken() {
   return randomBytes(18).toString('base64url');
 }
@@ -142,24 +147,24 @@ export class World {
       persist: this.persist,
       now: this.now,
       damageFor: (player, combo) => {
-        const item = (gearById(player.weapon)?.item || ITEMS.find((item) => item.held === player.held) || ITEMS[0]);
+        const item = worldCombatItem(player);
         const base = Number(item?.dmg) || 8;
-        const strength = 1 + (levelForXp(player.strengthXp || 0) - 1) * 0.01;
+        const strength = strengthMultiplier(levelForXp(player.strengthXp || 0));
         if (item?.kind === 'melee') return rollMeleeDamage(item, combo, { melee: strength }, opts.combatRandom || Math.random);
         return { damage: Math.round(base * (0.9 + (opts.combatRandom || Math.random)() * 0.25)), crit: false };
       },
       cooldownFor: (player, previousCombo, combo) => {
-        const item = (gearById(player.weapon)?.item || ITEMS.find((item) => item.held === player.held) || ITEMS[0]);
+        const item = worldCombatItem(player);
         // Allow the fastest supported passive weapon speed without trusting client timing.
         const speed = ['dual', 'shortbow'].includes(item?.style) ? 0.79 : item?.style === 'wand' ? 0.82 : 1;
         return item ? attackContactInterval(item, previousCombo, combo, speed) : 450;
       },
       hitProfile: (player) => {
-        const item = (gearById(player.weapon)?.item || ITEMS.find((item) => item.held === player.held) || ITEMS[0]);
+        const item = worldCombatItem(player);
         return { weaponDmg: Number(item?.dmg) || 8, learned: player.skillsLearned || null };
       },
       rangeFor: (player) => {
-        const item = (gearById(player.weapon)?.item || ITEMS.find((item) => item.held === player.held) || ITEMS[0]);
+        const item = worldCombatItem(player);
         return item?.kind === 'ranged' ? 24 : Math.max(6, Number(item?.reach) || 2.8);
       },
       xpFor: (monster) => Math.max(5, monster.level * 18),
@@ -176,11 +181,9 @@ export class World {
         const targets = Array.isArray(audience) ? audience : [...this.players.values()];
         for (const player of targets) {
           if (!player?.ws || player.gone) continue;
-          if (frame.type === 'reward_update' && frame.kind === 'xp' && frame.id === 'strength') {
-            player.strengthXp = (player.strengthXp || 0) + frame.amount;
-          }
-          if (frame.type === 'reward_update' && frame.kind === 'xp' && frame.id === 'defense') {
-            player.defenseXp = (player.defenseXp || 0) + frame.amount;
+          if (frame.type === 'reward_update' && frame.kind === 'xp' && COMBAT_STATS.includes(frame.id)) {
+            const key = frame.id + 'Xp';
+            player[key] = (player[key] || 0) + frame.amount;
           }
           if (!Array.isArray(audience) && frame.id && frame.type === 'monster_state'
               && !inAoi(player, this.monsters.find((m) => m.id === frame.id), this.aoi)) continue;
@@ -194,7 +197,7 @@ export class World {
       partyMax: opts.partyMax,
       inviteTtl: opts.inviteTtl,
     });
-    this.pvp = opts.pvp || createPvpRuntime(this);
+    this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom });
     this.market = new WorldMarket(this);
     this.trade = new WorldTrade(this);
   }
@@ -502,8 +505,7 @@ export class World {
       move: pose.move ?? 0, anim: pose.anim ?? 0,
       held: gear.held || 'blade',
       weapon: gear.weapon ?? null,
-      strengthXp: Number(row?.state?.xp?.strength) || 0,
-      defenseXp: Number(row?.state?.xp?.defense) || 0,
+      ...Object.fromEntries(COMBAT_STATS.map(stat => [stat + 'Xp', Number(row?.state?.xp?.[stat]) || 0])),
       sheath: pose.sheath ?? null,
       look: gear.look,
       armor: gear.armor || {},
@@ -589,13 +591,22 @@ export class World {
       if (visual && !session.gone) {
         session.rosterVisual = visual;
         const selected = roster?.chars?.find((char) => String(char.name).toLowerCase() === String(session.name).toLowerCase());
-        if (gearById(selected?.hunt?.weapon)?.type === 'weapon') session.weapon = selected.hunt.weapon;
+        const hunt = selected.hunt;
+        const item = gearById(hunt.weapon);
+        if (item?.type === 'weapon') session.weapon = item.id;
+        // Keep combat loadout separate from the character-row pose that is saved.
+        const loadout = cleanGear(hunt);
+        session.combatWeapon = loadout.weapon;
+        session.combatArmor = loadout.armor;
         session.skillsLearned = learnedSkills(selected?.hunt?.skills);
         // Which of Strength, Attack and Defense the hunter's kills train (split evenly).
         session.trainFocus = normalizeFocus(selected?.hunt?.trainFocus);
-        // Defense is trained on the hunter's own client; the saved roster carries the latest level.
-        const defenseXp = Number(selected?.hunt?.xp?.defense);
-        if (Number.isFinite(defenseXp) && defenseXp > (session.defenseXp || 0)) session.defenseXp = defenseXp;
+        // The roster includes locally trained XP. Do not roll back XP already awarded by World 1.
+        for (const stat of COMBAT_STATS) {
+          const xp = Number(hunt.xp?.[stat]);
+          const key = stat + 'Xp';
+          if (Number.isFinite(xp) && xp > (session[key] || 0)) session[key] = xp;
+        }
       }
     } catch (err) {
       console.warn('roster appearance', err?.message || err);
@@ -1314,14 +1325,7 @@ export class World {
         monster.state = 'attack';
         monster.recoverAt = t + 350;
         if (target && distance <= reach + 0.7) {
-          const oldHp = target.hp;
-          // The hunter's Defense cuts the blow, as Player.hurt does in solo play.
-          target.hp = Math.max(0, oldHp - defendedDamage(Math.max(1, monster.dmg || 2), levelForXp(target.defenseXp || 0)));
-          target.lastMonsterHitAt = t;
-          this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: oldHp - target.hp, hp: target.hp });
-          this.dirty.add(target.id);
-          this.social.onHp(target, oldHp);
-          this.persistPose(target);
+          this.hurtByMonster(monster, target, monster.dmg, t);
         }
       } else if (monster.state === 'attack' && t >= (monster.recoverAt || 0)) {
         monster.state = 'recover';
@@ -1413,10 +1417,12 @@ export class World {
     if (target) monster.yaw = Math.atan2(dx, dz);
   }
 
-  /** A monster's blow lands on a hunter: their Defense cuts it, as Player.hurt does in solo play. */
+  /** Ordinary and special monster strikes share the solo armor and Defense calculation. */
   hurtByMonster(monster, target, damage, t) {
     const oldHp = target.hp;
-    target.hp = Math.max(0, oldHp - defendedDamage(Math.max(1, damage || 2), levelForXp(target.defenseXp || 0)));
+    const weapon = worldCombatItem(target);
+    const reduction = armorReduction(target.combatArmor ?? target.armor, weapon);
+    target.hp = Math.max(0, oldHp - mitigatedDamage(Math.max(1, damage || 2), levelForXp(target.defenseXp || 0), reduction));
     target.lastMonsterHitAt = t;
     this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: oldHp - target.hp, hp: target.hp });
     this.dirty.add(target.id);
