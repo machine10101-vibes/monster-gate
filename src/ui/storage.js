@@ -4,6 +4,7 @@ import { STORAGE_PAGE_SLOTS, STORAGE_TABS, STORAGE_TAB_NAME_MAX } from '../syste
 import { splitStacks, stackMaxOf } from '../systems/stacks.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { amountEntries, closeItemMenu, openItemMenu } from './itemMenu.js';
+import { bindItemTip, hideItemTip, specTip } from './itemTip.js';
 
 const POTIONS = [
   { id: 'potion', name: 'Small Health Potion', held: 'potion' },
@@ -129,7 +130,8 @@ export function mountStorage(body, game) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'fl-cell';
-    b.title = n > 1 ? `${name} ×${n}` : name;
+    const tip = () => specTip(spec, name, n, pr);
+    bindItemTip(b, tip);
     b.setAttribute('aria-label', n > 1 ? `${name}, ${n}` : name);
     const canvas = renderThumb(spec, THUMB);
     b.appendChild(canvas);
@@ -145,7 +147,7 @@ export function mountStorage(body, game) {
       e.textContent = extra;
       b.appendChild(e);
     }
-    const menu = (x, y) => openItemMenu(x, y, entries());
+    const menu = (x, y) => { hideItemTip(); openItemMenu(x, y, entries(), 'Choose Option', tip()); };
     b.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       menu(e.clientX, e.clientY);

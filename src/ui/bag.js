@@ -6,6 +6,9 @@ import { BAG_SLOTS } from '../systems/progress.js';
 import { BAG_HOLD_MS, bagHoldChoices } from '../systems/bagDrop.js';
 import { splitStacks, stackMaxOf } from '../systems/stacks.js';
 import { flushThumbs, renderThumb } from './catalog.js';
+import { bindItemTip, gearTip, hideItemTip, plainTip, tipCard } from './itemTip.js';
+
+const tipOf = (it, game) => (it.gear ? gearTip(it.gear, game.progress) : plainTip(it));
 
 let askEl = null;
 const pending = [];
@@ -16,6 +19,7 @@ function clearPending() {
 }
 
 function closeBagAsk() {
+  hideItemTip();
   askEl?.remove();
   askEl = null;
   clearPending();
@@ -46,7 +50,7 @@ export function filterBagItems(list, query = '', sort = 'default') {
   return items;
 }
 
-/** The hunter's bag. The Bag tab is 40 slots, with a detail card for the selection. */
+/** The hunter's bag. The Bag tab is 40 slots; hovering an item shows its card, clicking it opens its actions. */
 export function mountBag(body, game, options = {}) {
   const { assignSlot, onAssign } = options;
   let tab = 'bag';
@@ -81,7 +85,7 @@ export function mountBag(body, game, options = {}) {
     root.appendChild(capacity);
     const hint = document.createElement('p');
     hint.className = 'bag-hint';
-    hint.textContent = assignSlot == null ? 'Hold an item to Use or Drop it. On desktop, right-click works too.' : `Choose an item to place in hotbar slot ${assignSlot + 1}.`;
+    hint.textContent = assignSlot == null ? 'Click an item to use, equip or drop it. Hover over it to read its details.' : `Choose an item to place in hotbar slot ${assignSlot + 1}.`;
     root.appendChild(hint);
 
     const tabs = document.createElement('div');
@@ -143,7 +147,7 @@ export function mountBag(body, game, options = {}) {
     root.appendChild(controls);
 
     const stage = document.createElement('div');
-    stage.className = 'bag-stage';
+    stage.className = 'bag-stage solo';
     const grid = document.createElement('div');
     grid.className = 'bag-grid' + (tab === 'bag' ? ' slots' : '');
     if (!filled.length && (tab !== 'bag' || query.trim())) {
@@ -167,7 +171,7 @@ export function mountBag(body, game, options = {}) {
       b.type = 'button';
       b.className = 'bag-cell' + (it.key === sel ? ' sel' : '') + (it.worn ? ' worn' : '');
       b.appendChild(it.canvas());
-      b.title = it.name;
+      bindItemTip(b, () => tipOf(it, game));
       b.dataset.itemKey = it.key;
       b.setAttribute('aria-label', it.name + (it.badge ? `, ${it.badge}` : ''));
       b.setAttribute('aria-pressed', String(it.key === sel));
@@ -177,16 +181,19 @@ export function mountBag(body, game, options = {}) {
         i.textContent = it.badge;
         b.appendChild(i);
       }
+      const assignable = onAssign && assignSlot != null && (it.item || it.drop || it.key);
+      const menu = () => {
+        sel = it.key;
+        for (const cell of grid.querySelectorAll('[data-item-key]')) cell.classList.toggle('sel', cell.dataset.itemKey === sel);
+        openBagMenu(b, it, game, paint);
+      };
       bindBagHold(b, {
+        // A click places the item when a hotbar slot is waiting for one; otherwise it opens the item's actions.
         onSelect: () => {
-          sel = it.key;
-          detailOnly = true;
-          paint();
+          if (assignable) onAssign(it.item || { id: it.drop?.id || it.key, name: it.name, icon: it.drop?.id || 'tome', kind: 'none', bagRef: it.drop || { k: 'tool', id: it.key } }, it.slotIndex);
+          else menu();
         },
-        onMenu: () => {
-          sel = it.key;
-          openBagMenu(b, it, game, paint);
-        },
+        onMenu: menu,
       });
       grid.appendChild(b);
     }
@@ -199,75 +206,6 @@ export function mountBag(body, game, options = {}) {
     }
     stage.appendChild(previousGrid || grid);
 
-    const detail = document.createElement('aside');
-    detail.className = 'bag-detail';
-    const current = filled.find((it) => it.key === sel);
-    if (!current) {
-      const p = document.createElement('span');
-      p.textContent = emptyText(tab);
-      detail.appendChild(p);
-    } else {
-      detail.appendChild(current.canvas());
-      const name = document.createElement('b');
-      name.textContent = current.name;
-      const sub = document.createElement('span');
-      sub.textContent = current.sub;
-      detail.append(name, sub);
-      if (current.stats?.length) {
-        const box = document.createElement('div');
-        box.className = 'bag-stats';
-        for (const [label, value] of current.stats) {
-          const row = document.createElement('div');
-          const k = document.createElement('small');
-          k.textContent = label;
-          const v = document.createElement('b');
-          v.textContent = String(value);
-          row.append(k, v);
-          box.appendChild(row);
-        }
-        detail.appendChild(box);
-      }
-      if (current.setNote) {
-        const note = document.createElement('p');
-        note.className = 'bag-set';
-        note.textContent = current.setNote;
-        detail.appendChild(note);
-      }
-      if (onAssign && assignSlot != null && (current.item || current.drop || current.key)) {
-        const assign = document.createElement('button');
-        assign.type = 'button';
-        assign.className = 'bag-act';
-        assign.textContent = `Assign to hotbar slot ${assignSlot + 1}`;
-        assign.onclick = () => onAssign(current.item || { id: current.drop?.id || current.key, name: current.name, icon: current.drop?.id || 'tome', kind: 'none', bagRef: current.drop || { k: 'tool', id: current.key } }, current.slotIndex);
-        detail.appendChild(assign);
-      }
-      const held = bagHoldChoices(current);
-      const actions = current.actions
-        ? current.actions.slice()
-        : (held.use ? [held.use] : []);
-      if (held.drop) {
-        actions.push({
-          label: 'Drop',
-          run: (done) => {
-            openBagMenu(detail, current, game, done, true);
-          },
-        });
-      }
-      if (actions.length) {
-        const row = document.createElement('div');
-        row.className = 'bag-acts';
-        for (const act of actions) {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'bag-act';
-          b.textContent = act.label;
-          b.onclick = () => act.run(paint);
-          row.appendChild(b);
-        }
-        detail.appendChild(row);
-      }
-    }
-    stage.appendChild(detail);
     root.appendChild(stage);
     body.appendChild(root);
     body.scrollTop = previousScroll;
@@ -327,8 +265,9 @@ function bindBagHold(button, { onSelect, onMenu }) {
 }
 
 function openBagMenu(anchor, item, game, paint, immediate = false) {
-  const { use, drop } = bagHoldChoices(item);
-  if (!use && !drop) return;
+  const { drop } = bagHoldChoices(item);
+  const uses = (item.actions || (item.action ? [{ label: item.action, run: item.run }] : [])).filter((a) => a && a.label && a.run);
+  const use = uses[0] || null;
   closeBagAsk();
   const back = document.createElement('div');
   back.className = 'stash-ask-back bag-ask-back';
@@ -341,20 +280,20 @@ function openBagMenu(anchor, item, game, paint, immediate = false) {
   x.textContent = '×';
   x.onclick = () => closeBagAsk();
 
-  const title = document.createElement('b');
-  title.textContent = item.name;
+  // The item's card heads the menu, so touch players read the same thing a mouse hover shows.
+  const title = tipCard(tipOf(item, game));
   const hint = document.createElement('p');
-  hint.textContent = drop && use ? 'Use it, or drop it on the ground.' : drop ? 'Drop it on the ground?' : `${use.label} this?`;
+  hint.textContent = drop && use ? 'Use it, or drop it on the ground.' : drop ? 'Drop it on the ground?' : use ? `${use.label} this?` : '';
 
   const row = document.createElement('div');
   row.className = 'stash-ask-row bag-ask-row';
-  if (use) {
+  for (const act of uses) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = use.label;
+    b.textContent = act.label;
     b.onclick = () => {
       closeBagAsk();
-      use.run(paint);
+      act.run(paint);
     };
     row.appendChild(b);
   }
@@ -592,6 +531,7 @@ function collect(game) {
     const sheet = pieceStats(g, game.progress);
     return {
       key: 'w' + g.id,
+      gear: g,
       item: g.type === 'weapon' ? { ...g.item } : null,
       name: g.name,
       sub: worn ? 'Equipped.' : 'In the bag.',

@@ -549,3 +549,11 @@
 - Root cause: dependencies were not installed in the isolated checkout.
 - Retry: installed lockfile dependencies with npm ci and reran the focused suite.
 - Outcome: retry passed all 35 focused terrain checks and the production build.
+
+## 2026-12-04 — Storage right-click browser check, iterations 1-2
+- **Task:** verify the item card on the storage right-click menu.
+- **Attempted approach:** opened the storage panel from a script (`hud.openPanel('storage')`, then `game.openStorage()`) in Gilantre and right-clicked a cell.
+- **Exact error:** `locator.click: Timeout 5000ms exceeded`; screenshot showed no storage window.
+- **Root cause:** not confirmed; my guess is the window closes when the hunter is not beside a storage box.
+- **Retry reason:** second attempt used the game's own open call; same result.
+- **Outcome:** unresolved; storage card reported as unverified in the browser.

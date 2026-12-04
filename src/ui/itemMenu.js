@@ -1,3 +1,5 @@
+import { tipCard } from './itemTip.js';
+
 /**
  * The small "Choose Option" list used for item and tab actions (right-click on desktop, tap on touch), and the
  * "how many?" box. Deposit and withdraw build the same list, so they always look alike.
@@ -52,8 +54,9 @@ function armClose(el) {
 /**
  * Open the list at the pointer. `entries`: [{ verb, item?, run, muted? }]. A "Cancel" line is always last.
  * `verb` is the action text ("Deposit 10"); `item` is the item name, drawn in the item colour.
+ * `tip` ({ name, quality, lines } from itemTip.js) replaces the title with the item's card.
  */
-export function openItemMenu(x, y, entries, title = 'Choose Option') {
+export function openItemMenu(x, y, entries, title = 'Choose Option', tip = null) {
   closeItemMenu();
   const menu = document.createElement('div');
   menu.className = 'im-menu';
@@ -61,7 +64,9 @@ export function openItemMenu(x, y, entries, title = 'Choose Option') {
   const head = document.createElement('div');
   head.className = 'im-head';
   head.textContent = title;
-  menu.appendChild(head);
+  // An item's menu is headed by the item's own card, the same one a hover shows.
+  if (tip) menu.appendChild(tipCard(tip));
+  else menu.appendChild(head);
   const add = (e) => {
     const b = document.createElement('button');
     b.type = 'button';

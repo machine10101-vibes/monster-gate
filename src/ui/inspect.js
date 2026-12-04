@@ -2,10 +2,11 @@ import { SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, gearById, setById } from '../data
 import { gearReqs } from '../data/gearReq.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
+import { bindItemTip, gearTip, tipCard } from './itemTip.js';
 
 /**
- * Inspecting another hunter: their character window with equipment only, no stats. Every slot can be hovered for a
- * tooltip or clicked to read the piece's stats. The equipment comes from the world server (gear_report).
+ * Inspecting another hunter: their character window with equipment only, no stats. Every slot can be hovered or
+ * clicked for the piece's item card (itemTip.js). The equipment comes from the world server (gear_report).
  */
 
 const LEFT = ['helm', 'neck', 'chest', 'arms'];
@@ -125,7 +126,7 @@ export function mountInspect(body, game, data) {
       b.type = 'button';
       b.dataset.slot = slot;
       b.className = `cg-slot${g ? ' filled' : ''}${picked === slot ? ' open' : ''}`;
-      b.title = g ? `${g.name}\n${tooltipLine(g)}` : `${slotLabel(slot)}: empty`;
+      if (g) bindItemTip(b, () => gearTip(g)); else b.title = `${slotLabel(slot)}: empty`;
       b.setAttribute('aria-label', g ? `${slotLabel(slot)}: ${g.name}` : `${slotLabel(slot)}: empty`);
       if (g) {
         b.style.setProperty('--rc', colorOf(g));
@@ -154,24 +155,8 @@ export function mountInspect(body, game, data) {
       info.appendChild(p);
       return;
     }
-    const h = document.createElement('h3');
-    h.textContent = g.name;
-    h.style.color = colorOf(g);
-    info.appendChild(h);
-    const desc = document.createElement('p');
-    desc.className = 'ins-desc';
-    desc.textContent = g.desc || '';
-    info.appendChild(desc);
-    for (const [k, v] of statRows(g)) {
-      const r = document.createElement('div');
-      r.className = 'cg-row';
-      const l = document.createElement('span');
-      l.textContent = k;
-      const val = document.createElement('b');
-      val.textContent = String(v);
-      r.append(l, val);
-      info.appendChild(r);
-    }
+    // The clicked piece's card, the same one a hover shows (touch players have no hover).
+    info.appendChild(tipCard(gearTip(g)));
   }
 
   paint();

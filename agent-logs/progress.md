@@ -1179,3 +1179,45 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Fixed Arctic dressing to use both coordinates for snow coverage and kept trees, boulders and ice structures two cells clear of roads.
 - Verification: npm ci; 35/35 focused terrain tests passed; npm run build passed.
 - Publishing: GitHub Pages run 811 completed successfully for commit 697d6604bb618b69c369fb0155599c1b2fbe1352.
+
+## 2026-12-04 — Published Varkarn, eight monster rebuilds, two-handed hammers
+- PR #429 merged to main (merge commit 88471cff). Render deploy dep-dc98sprm8hqs738l9t20 triggered; status build_in_progress when logged, completion not checked.
+- Re-verified after merging main: vite build ok, npm test 972/0, smoke ok.
+- Migration 20261204120000_world_reward_holy_twohand_hammer.sql is in the repo but NOT applied to Supabase (awaiting user approval); until then the Holy Knight hammer drop cannot be granted in World 1.
+- Migration world_reward_holy_twohand_hammer applied to Supabase project Monster Gate on user approval; apply_migration returned success. Not re-queried afterwards.
+
+## 2026-12-04 — Rare drops proc on hit, themed to their monster
+
+**Task:** rare drop items get a chance-on-hit proc with a visual tied to the monster that dropped them.
+
+**Change:** `src/data/rareProcs.js` (procs per monster, chances: 12% for the weapon in hand, 3% per worn piece, capped 30% per monster), `src/systems/rareProcs.js` (effects and visuals), one hook in `strikeMonster` in `src/main.js`, proc line appended to each rare drop's catalog description, `tests/rare-procs.test.js`. Procs: Demon Knight Hellfire, Holy Knight Judgment, Keep Warden Ashen Balance, Yeti King Avalanche, Volcanum Eruption, Grandiose Maelstrom. Client-side only; the bonus hit goes to World 1 as an ordinary spell hit inside the existing damage bounds. No server or DB change.
+
+**Verification:** `npx vite build` passed; `npm test` 975/975; smoke ok. Browser (solo): each of the six procs fired on a boar — bonus damage landed (48-67 on a 100 hit), burn/slow applied as designed, Avalanche/Eruption/Maelstrom damaged a second boar nearby, no page errors; with the Frostking's Greataxe equipped a forced roll fired Avalanche and a failed roll fired nothing. Found and fixed: the bonus hit's flinch overwrote Judgment's stun (order swapped; not re-run in the browser after the fix, tests and build re-run).
+
+**Not verified:** procs in a World 1 session, the look of each effect at normal camera framing (screenshots caught them at the screen edge), balance of the chances.
+
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — Item hover cards; bag detail card removed
+
+**Task:** weapon and gear descriptions shown as a hover card in the style of the user's reference; remove the side description card from the inventory.
+
+**Change:** new `src/ui/itemTip.js` (name in quality colour, type/hands, damage, speed, DPS, reach, defense, green "Chance on hit", set bonus, requirements in red when unmet, yellow lore, drop source and chance, sell price). `src/ui/bag.js`: side detail card removed, grid takes the full width, hover shows the card, click opens the item's actions (all of them, headed by the same card for touch), click assigns directly when a hotbar slot is waiting. `src/ui/gear.js`: equipped slots and gear list use the same card. `tests/mg-item-hotbar.test.js` updated for the removed card.
+
+**Verification:** `npx vite build` passed; `npm test` 975/975; smoke ok. Browser: hovered three gear pieces in the bag (card rendered, rare name in orange, proc line green, drop chance shown); clicked one (menu showed card with Equip and Drop); no detail card in the DOM; no page errors.
+
+**Not verified:** the gear panel's hover card, touch layout on a phone, hotbar-assign click, multi-action items (fish Eat/Cook, bones, logs) through the new menu.
+
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — Item cards on inspect, storage and right-click menus
+
+**Task:** use the item-card style when inspecting another hunter and when right-clicking an item.
+
+**Change:** `src/ui/inspect.js` (slots hover the card; a clicked slot shows the same card in the side column), `src/ui/itemMenu.js` (`openItemMenu` takes an optional card that heads the menu), `src/ui/storage.js` (cells hover the card; the right-click menu is headed by it), `specTip` in `src/ui/itemTip.js` for parts and goods.
+
+**Verification:** `npx vite build` passed; `npm test` 975/975. Browser: inspect window opened with sample gear, clicked slot showed the card (name, slot, defense, chance on hit, set, lore, drop chance); no page errors.
+
+**Not verified:** the storage box hover and right-click menu in the browser — the harness could not keep the storage window open away from a storage box (two attempts; cell not clickable, window closed). Inspect hover screenshot not reviewed, only the clicked state.
+
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.

@@ -4,6 +4,7 @@ import { STYLE_LABEL } from '../data/skills.js';
 import { ARROW_TYPES, GOODS, QUIVER_MAX } from '../data/gathering.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { gearReqs, reqShort, reqText, unmetReqs } from '../data/gearReq.js';
+import { bindItemTip, gearTip } from './itemTip.js';
 
 const LEFT = ['helm', 'neck', 'chest', 'arms'];
 const RIGHT = ['legs', 'boots', 'ring', 'quiver'];
@@ -151,7 +152,7 @@ export function mountGear(body, game) {
       btn.type = 'button';
       btn.dataset.slot = slot;
       btn.className = 'cg-slot' + (gear ? ' filled' : '') + (openSlot === slot ? ' open' : '');
-      btn.title = gear ? `${slotLabel(slot)}: ${gear.name}` : `${slotLabel(slot)}: empty`;
+      if (gear) bindItemTip(btn, () => gearTip(gear, game.progress)); else btn.title = `${slotLabel(slot)}: empty`;
       if (gear) {
         btn.style.setProperty('--rc', colorOf(gear));
         btn.appendChild(thumbFor(gear));
@@ -253,7 +254,7 @@ export function mountGear(body, game) {
       item.type = 'button';
       item.className = 'cg-item' + (isWorn ? ' worn' : '');
       item.style.setProperty('--rc', colorOf(gear));
-      item.title = isWorn ? `Unequip ${gear.name}` : `Equip ${gear.name}`;
+      bindItemTip(item, () => gearTip(gear, game.progress));
       item.appendChild(thumbFor(gear));
       const info = document.createElement('div');
       const name = document.createElement('b');
