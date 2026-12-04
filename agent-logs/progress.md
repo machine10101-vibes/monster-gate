@@ -1239,3 +1239,7 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Not verified:** two real browsers side by side on World 1 (the user's actual symptom, including basic attack swings); the fix needs the Render server deploy to take effect. The stale account save itself is not fixed.
 
 **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — Published live gear and class skill relay
+- PR #431 merged to main (merge commit 31b84aed). Render deploy dep-dc99tkmq1p3s73cvavbg triggered; status build_in_progress when logged.
+- Re-verified after merging main: vite build ok, npm test 976/0, smoke ok.
