@@ -2,6 +2,8 @@ import '@fontsource/press-start-2p/400.css';
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/600.css';
 import '../ui/theme.css';
+import '../ui/skin.css';
+import '../ui/glass.css';
 import './admin.css';
 import { checkDevice, clearAccount, readAccount, signInAccount } from '../wallet/account.js';
 import { adminHref, gameHref, isAdminAccount } from './gate.js';
@@ -219,6 +221,13 @@ function onClick(event) {
   if (button.dataset.char != null) state.char = Number(button.dataset.char) || 0;
   if (button.dataset.clear) clearFilter(button.dataset.clear);
   if (button.dataset.copy) navigator.clipboard?.writeText(button.dataset.copy).catch(() => {});
+  if (button.dataset.inspect) {
+    if (session && state.canPromote) {
+      const id = button.dataset.inspect;
+      import('./editor.js').then((m) => m.openHunterEditor(session, id, { onSaved: () => refresh() }));
+    }
+    return;
+  }
   if (button.dataset.promote) {
     setStaff('promote', button.dataset.promote);
     return;

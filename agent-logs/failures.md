@@ -557,3 +557,12 @@
 - **Root cause:** not confirmed; my guess is the window closes when the hunter is not beside a storage box.
 - **Retry reason:** second attempt used the game's own open call; same result.
 - **Outcome:** unresolved; storage card reported as unverified in the browser.
+
+## 2026-12-04 — Task J: one test failed once in the full suite
+- **Task:** verify the admin restyle and hunter editor.
+- **Iteration:** 1.
+- **Attempted approach:** `npm test` straight after `npx vite build`.
+- **Exact error:** `# pass 988 # fail 1`; the failing test's name was not captured (output was filtered to the totals).
+- **Root cause:** unknown. Five later full runs passed 989/989 with no code change in between, so it is a test that fails now and then, not one this change broke for certain.
+- **Retry reason:** rerun with the output saved to find the failing test.
+- **Outcome:** not reproduced; unresolved. Next time, save full output on the first run.

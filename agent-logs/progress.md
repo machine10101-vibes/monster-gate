@@ -1279,3 +1279,11 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Fixed pre-existing bug: metal ore glints were set from a colour list and rendered black.
 - Verification: `npx vite build` ok; `npm test` 983/983; server tests 120/120; smoke ok. Browser: cape, hammer and copper/iron rock renders checked, no page errors. Persistence tests not rerun (no persistence code changed; migration only widens an allowlist).
 - Deployment: not published.
+
+## 2026-12-04 — Task J: admin pages in the game's look, hunter save editor
+- Admin pages (`admin.html`) now load the game's runestone and glass-and-gold skin; admin.css recoloured from navy/blue to the game's purple-black glass, gold frames, gold active tabs and plate buttons.
+- New hunter editor (src/admin/editor.js), opened from a hunter's drawer by the guild master: per character it shows gold, worn gear, levels, owned gear, goods, monster parts, storage box and the World 1 record; gold, levels, gear owned, worn gear, goods and parts can be changed and saved.
+- New edge ops `hunter_get` / `hunter_edit` (master only) in supabase/functions/admin/index.ts with shared rules in _shared/adminEdit.js: edit is bounded and cleaned, the player's seat is given up first, the account save is written with a fresh stamp and a revision check, and the World 1 record is capped so it cannot hand old numbers or taken gear back. No schema change.
+- Limits: a lowered level comes back from the player's device (XP merges as the higher value); characters cannot be renamed; storage box is read only; moderators cannot open saves.
+- Verification: `npx vite build` ok; `npm test` 989/989 (one unexplained single failure on the first run, see failures.md; five later runs clean); server tests 120/120; smoke ok; `npm run test:persistence` 41/41. Browser with a mocked admin function: ledger, hunters, balance tabs and the editor on desktop and phone width, edits produced the expected `hunter_edit` request, no page errors. The edge function itself was not run against the live project.
+- Deployment: not published. On publish the `admin` edge function must be redeployed (now also needs `_shared/adminEdit.js`).

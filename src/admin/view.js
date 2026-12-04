@@ -461,6 +461,7 @@ export function drawerHtml(model, ui) {
       <button type="button" class="icon" data-clear="player" aria-label="Close">×</button>
     </header>
     ${player.email ? `<button type="button" class="copy" data-copy="${esc(player.email)}">Copy email</button>` : ''}
+    ${ui.canPromote && player.kind === 'account' ? `<button type="button" class="act primary" data-inspect="${esc(player.id)}">Open save: view and edit</button>` : ''}
     ${staffAction}
     ${accessFacts(player, model.now)}
     ${tabs ? `<div class="char-tabs">${tabs}</div>` : ''}
