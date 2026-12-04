@@ -1,0 +1,106 @@
+import { RARE_PROCS, procChances } from '../data/rareProcs.js';
+import { fireExplosion, holyBurst, iceBurst, lightningArc, voidBurst, zapBurst } from './skillfx.js';
+
+const TAU = Math.PI * 2;
+const near = (game, m, r) => (game.monsters || []).filter((o) => o !== m && !o.dead && Math.hypot(o.x - m.x, o.z - m.z) <= r);
+const bonusHit = (game, m, dmg) => {
+  const p = game.player;
+  const dx = m.x - p.pos.x, dz = m.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
+  game.strikeMonster(m, Math.max(1, Math.round(dmg)), dx / d, dz / d, 1, false, 'spell');
+};
+const mend = (game, frac) => { const p = game.player; if (p && !p.dead) p.heal(Math.max(1, Math.round(p.maxHp * frac))); };
+
+/** What each monster's proc looks like and does. (x, y, z) is the struck monster's chest. */
+const FIRE = {
+  demonknight(game, m, dmg, x, y, z) {
+    const v = game.vfx;
+    fireExplosion(game, x, y, z, 1.1);
+    voidBurst(game, x, y, z, 1.1, 0xc81e1e);
+    // Black-red blades of flame rake upward, as from the Demon Knight's cracked sword.
+    for (let i = 0; i < v.n(6); i++) v.prism(x + Math.cos(i * 1.05) * 0.6, y - 0.9, z + Math.sin(i * 1.05) * 0.6, { w: 0.14, h: 1.6 + (i % 3) * 0.4, segs: 3, color: 0xff3a1a, core: 0x2a0508, rise: 0.06, hold: 0.1, fall: 0.3, taper: 0.9, alpha: 0.7 });
+    m.afflict('burn', 4, Math.max(1, dmg * 0.15));
+  },
+  holyknight(game, m, dmg, x, y, z) {
+    const v = game.vfx;
+    holyBurst(game, x, y, z, 1.6);
+    // The knight's pillar of light, called down on the foe.
+    v.prism(x, y - 1, z, { w: 0.7, h: 7, segs: 6, color: 0x9fd0ff, core: 0xffffff, rise: 0.05, hold: 0.18, fall: 0.4, taper: 0.15, alpha: 0.55 });
+    v.ring(x, game.world.heightAt(x, z) + 0.12, z, { color: 0xbfe0ff, r0: 0.2, r1: 2.2, life: 0.4, thick: 0.14 });
+    m.afflict('stun', 0.6, 0);
+    mend(game, 0.04);
+  },
+  keepwarden(game, m, dmg, x, y, z) {
+    // Both keep armies at once: ember on one side, light on the other.
+    fireExplosion(game, x - 0.4, y, z, 0.8);
+    holyBurst(game, x + 0.4, y, z, 1.1);
+    game.vfx.ring(x, y, z, { axis: 'cam', color: 0xffffff, r0: 0.1, r1: 1.6, life: 0.3, thick: 0.1 });
+    m.afflict('burn', 3, Math.max(1, dmg * 0.12));
+    mend(game, 0.03);
+  },
+  yetiking(game, m, dmg, x, y, z) {
+    const v = game.vfx;
+    iceBurst(game, x, y, z, 1.7);
+    // Icicles drop from above, as in the King's den.
+    for (let i = 0; i < v.n(7); i++) {
+      const a = (i / 7) * TAU, r = 0.5 + (i % 3) * 0.5;
+      v.spark(x + Math.cos(a) * r, y + 4 + (i % 2), z + Math.sin(a) * r, 0, -14, 0, 0xd8f4ff, 0.2, 0.45, 20, 0.9);
+    }
+    v.ring(x, game.world.heightAt(x, z) + 0.12, z, { color: 0xbfeaff, r0: 0.3, r1: 3.4, life: 0.45, thick: 0.16, fill: 0.15 });
+    m.afflict('slow', 3.5, 0.5);
+    for (const o of near(game, m, 3.4)) { o.afflict('slow', 2.5, 0.6); bonusHit(game, o, dmg * 0.3); }
+  },
+  volcanum(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    fireExplosion(game, x, gy + 0.4, z, 2.2);
+    // A vent opens under the foe and throws lava bombs.
+    v.prism(x, gy, z, { w: 0.55, h: 3.6, segs: 5, color: 0xff6a1a, core: 0xfff0a0, rise: 0.08, hold: 0.14, fall: 0.4, taper: 0.6, alpha: 0.7 });
+    for (let i = 0; i < v.n(9); i++) {
+      const a = (i / 9) * TAU;
+      v.spark(x, gy + 0.3, z, Math.cos(a) * 3, 6 + (i % 3) * 2, Math.sin(a) * 3, i % 2 ? 0xffb030 : 0xff4a12, 0.18, 0.8, 14, 0.9);
+    }
+    m.afflict('burn', 5, Math.max(1, dmg * 0.18));
+    for (const o of near(game, m, 3.6)) { o.afflict('burn', 4, Math.max(1, dmg * 0.12)); bonusHit(game, o, dmg * 0.35); }
+  },
+  grandiose(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // A whirlpool closes on the foe, then the storm answers.
+    for (let i = 0; i < 4; i++) v.ring(x, gy + 0.12 + i * 0.02, z, { color: i % 2 ? 0x2ad0e8 : 0x1a78c8, r0: 3 - i * 0.5, r1: 0.2, life: 0.5, thick: 0.2, delay: i * 0.07, ease: 'lin' });
+    voidBurst(game, x, y, z, 1.2, 0x2aa8ff);
+    zapBurst(game, x, y + 0.4, z, 1.3);
+    for (let i = 0; i < v.n(8); i++) {
+      const a = (i / 8) * TAU;
+      v.spark(x + Math.cos(a) * 2.2, gy + 0.3, z + Math.sin(a) * 2.2, -Math.cos(a) * 4 - Math.sin(a) * 3, 3, -Math.sin(a) * 4 + Math.cos(a) * 3, 0x9fe8ff, 0.14, 0.5, 6, 0.9);
+    }
+    m.afflict('slow', 3, 0.55);
+    const o = near(game, m, 8).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0];
+    if (o) {
+      lightningArc(game, { x, y, z }, { x: o.x, y: o.y + 1 + (o.hover || 0), z: o.z });
+      bonusHit(game, o, dmg * 0.5);
+    }
+  },
+};
+
+/** Fires one monster's proc on m. Returns false if there is no such proc. */
+export function fireRareProc(game, monster, m, dmg) {
+  const def = RARE_PROCS[monster];
+  if (!def || !FIRE[monster] || !m || m.dead) return false;
+  const x = m.x, y = m.y + 1 + (m.hover || 0), z = m.z;
+  game._rareProc = true;
+  try {
+    FIRE[monster](game, m, dmg, x, y, z);
+    bonusHit(game, m, dmg * def.bonus);
+  } finally { game._rareProc = false; }
+  game.hud?.floatText?.(...game.screenOf(x, y + 0.9, z), def.name, 'crit');
+  return true;
+}
+
+/** Called for every landed weapon or spell hit: rolls each rare-drop item the hunter carries. */
+export function rollRareProcs(game, m, dmg, rand = Math.random) {
+  if (game._rareProc) return null;
+  const weapon = (game.items || []).find((it) => it && it._equippedWeapon)?.id;
+  const worn = Object.values(game.progress?.data?.armor || {}).filter(Boolean);
+  for (const [monster, chance] of Object.entries(procChances(weapon, worn))) {
+    if (rand() < chance && fireRareProc(game, monster, m, dmg)) return monster;
+  }
+  return null;
+}

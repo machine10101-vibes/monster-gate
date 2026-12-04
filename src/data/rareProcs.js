@@ -1,0 +1,42 @@
+import { GEAR_DROPS } from './knights.js';
+
+/**
+ * Rare drops strike back with the monster they fell from. Every rare-drop item a hunter has in
+ * hand or on (GEAR_DROPS) adds to the chance that a landed hit calls its monster's proc: a burst of
+ * bonus damage, a lingering effect and a visual of its own (src/systems/rareProcs.js).
+ */
+export const PROC_CHANCE = { weapon: 0.12, piece: 0.03, cap: 0.3 };
+
+export const RARE_PROCS = {
+  demonknight: { name: 'Hellfire', bonus: 0.6, text: 'hellfire erupts from the wound: bonus damage and a burn' },
+  holyknight: { name: 'Judgment', bonus: 0.6, text: 'a pillar of holy light falls: bonus damage, a brief stun, and it mends you' },
+  keepwarden: { name: 'Ashen Balance', bonus: 0.5, text: 'ember and light strike together: bonus damage, a burn, and it mends you' },
+  yetiking: { name: 'Avalanche', bonus: 0.6, text: 'ice crashes down: bonus damage and a deep chill on everything close' },
+  volcanum: { name: 'Eruption', bonus: 0.7, text: 'the ground erupts: bonus damage and a burn on everything close' },
+  grandiose: { name: 'Maelstrom', bonus: 0.6, text: 'a whirlpool opens under the foe: bonus damage, a slow, and lightning leaps to another' },
+};
+
+/** Rare-drop item id -> the monster that drops it. */
+export const PROC_MONSTER = Object.fromEntries(
+  Object.entries(GEAR_DROPS).flatMap(([monster, drops]) => (RARE_PROCS[monster] ? drops.map((d) => [d.id, monster]) : [])),
+);
+
+/** Chance per monster for a weapon id in hand and the armor/accessory ids worn. */
+export function procChances(weaponId, wornIds = []) {
+  const out = {};
+  const add = (id, n) => {
+    const mon = PROC_MONSTER[id];
+    if (mon) out[mon] = Math.min(PROC_CHANCE.cap, (out[mon] || 0) + n);
+  };
+  add(weaponId, PROC_CHANCE.weapon);
+  for (const id of wornIds) add(id, PROC_CHANCE.piece);
+  return out;
+}
+
+/** The line shown on a rare drop's catalog entry. */
+export function procLine(id, isWeapon) {
+  const p = RARE_PROCS[PROC_MONSTER[id]];
+  if (!p) return '';
+  const pct = Math.round((isWeapon ? PROC_CHANCE.weapon : PROC_CHANCE.piece) * 100);
+  return ` On hit, ${pct}% chance of ${p.name}: ${p.text}.`;
+}

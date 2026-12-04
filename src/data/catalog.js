@@ -1,5 +1,6 @@
 /** Everything the Hunter Catalog knows about: monsters, their parts, and what the parts make. */
 import { KNIGHT_LORE, GEAR_DROPS } from './knights.js';
+import { procLine } from './rareProcs.js';
 import { METALS, metalArmorPieces, metalSetDef, metalWeapons } from './metals.js';
 export { GEAR_DROPS };
 
@@ -1082,4 +1083,10 @@ export function monsterForgeGroups() {
 /** Provisional resale value, scaled by recipe size and strength requirement. */
 export function gearSalePrice(g) {
   return Math.max(10, 10 + 3 * Object.values(g.recipe || {}).reduce((a,n)=>a+(Number(n)||0),0) + 2 * (g.reqLevel || 0));
+}
+
+// Every rare drop says what it can call down on a hit (src/data/rareProcs.js).
+for (const drops of Object.values(GEAR_DROPS)) for (const d of drops) {
+  const g = GEAR.find((x) => x.id === d.id);
+  if (g) g.desc = `${g.desc}${procLine(g.id, g.type === 'weapon')}`;
 }

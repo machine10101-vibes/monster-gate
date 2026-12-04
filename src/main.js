@@ -85,6 +85,7 @@ import { blocksShield } from './entities/weaponCombat.js';
 import { CharacterSelect } from './ui/charselect.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from './data/skills.js';
 import { buildProjectileMesh, endProjectile, initProjectile, tickProjectile } from './systems/skillfx.js';
+import { rollRareProcs } from './systems/rareProcs.js';
 import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
 import { Catalog } from './ui/catalog.js';
@@ -4043,6 +4044,8 @@ class Game {
     // selected stats. On World 1 a server monster's kill pays its XP instead.
     // Shatter: spells strike chilled and frozen foes harder.
     if (kind === 'spell' && (m.slowT > 0 || m.stun > 0) && this.progress?.hasSkill?.('shatter')) dmg = Math.round((Number(dmg) || 1) * 1.25);
+    // Rare drops: a landed hit may call the proc of the monster the gear fell from.
+    if (kind !== 'dot') rollRareProcs(this, m, Number(dmg) || 1);
     const trainLanded = () => {
       if (kind !== 'dot') this.gather?.trainCombat?.(2 + (Number(dmg) || 0) * 0.8);
       // Bloodthirst: a landed melee blow mends the hunter.
