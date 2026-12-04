@@ -1251,3 +1251,19 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Not verified / limits:** at the game's top-down zoom the in-world blood drops are small (clearly visible in the window preview); other players do not see enchant visuals (not sent over the network); enchantments live in the hunt save (account roster), not the World 1 server character schema; touch layout not checked; balance numbers are first-pass.
 
 **Commit / deploy:** committed and pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged, not deployed.
+
+## 2026-12-04 — Three new Casindora monsters: Morrowgaunt, Velthra, Bellwarden
+
+**Task:** three new monsters for Casindora, each with an instance (minions leading to the boss), a monster gate in a fitting part of the Falenstine Marches, armour and weapons, two rare drops, lore, and screenshots.
+
+**Change:** built in parallel by three builder agents (logs: `agent-logs/morrowgaunt-build.md`, `velthra-build.md`, `bellwarden-build.md`), then merged here.
+- Morrowgaunt, the Barrow Stag — den "The Antlered Barrow" (level 75), Gloamhound minions, gate on Wyndmere Moor (2520, 84); rare drops `morrowgauntscythe`, `morrowgauntring`.
+- Velthra, the Briar Queen — den "The Briarheart Hollow" (level 80), Thornling minions, gate under the ancient elm in Elmstead Wood (2372, 86); rare drops `velthrascythe`, `velthrabloom`.
+- Bellwarden, the Drowned Belfry — den "The Sunken Belfry" (level 85), Shellscuttler minions, gate on Greywatch Strand (2564, 330); rare drops `bellwardenclaw`, `bellwardenknell`.
+- Merge fixes: reward migrations chained Velthra (130000) -> Bellwarden (133000) -> Morrowgaunt (150000) so the newest whitelist has all six drops; trophy family count 9; Thornling Leathers sleeve got a briar vine so it no longer matches the Bellwarden leather sleeve.
+
+**Verification (merged branch):** `npx vite build` ok; `npm test` 1024/1024; `node server/scripts/smoke.mjs` ok. Browser (guest, ?debug=1, Playwright + swiftshader, deviceScaleFactor 2), each monster: stood at its gate, walked through it into the den (16-17 den monsters each), minions woke and attacked, boss used attacks (Morrowgaunt charge/sweep/bellow, Velthra thorns/pollen, Bellwarden spray/lunge); 0 page errors. Screenshots in `agent-logs/new-monsters-shots/`. Move, evade and attack were exercised by the builders' runs; village and quest progress covered by tests only.
+
+**Not verified:** World 1 multiplayer fights for the three bosses (server kits only run the main skills: Bellwarden geysers and Thornling spit are solo-only, Velthra pollen slow not applied on the server); the three Supabase migrations are not applied (need human approval); the three quests (`barrow`, `briarheart`, `belfry`) not played start to finish in the browser.
+
+**Commit / deploy:** merged and pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged to main, not deployed.
