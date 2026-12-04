@@ -112,6 +112,7 @@ import {
   legacyUserId,
   markTakenNotice,
   readAccount,
+  SESSION_EXPIRED,
   SESSION_TAKEN,
   signInAccount,
 } from './wallet/account.js';
@@ -776,6 +777,10 @@ class Game {
       this.dropTakenAccount(result.message);
       return;
     }
+    if (result.expired) {
+      this.dropExpiredAccount();
+      return;
+    }
     if (result.conflict) {
       const regressed = result.protected || result.code === 'account_progress_regressed';
       this.cloudReachable = !regressed;
@@ -931,7 +936,25 @@ class Game {
       await checkDevice(this.wallet);
     } catch (err) {
       if (err?.code === 'taken') this.dropTakenAccount(err.message);
+      else if (err?.expired) this.dropExpiredAccount();
     }
+  }
+
+  /**
+   * The auth server revoked or expired this browser's sign-in (usually a sign-in on
+   * another device). Keep the hunt on this device and send the hunter back to sign in,
+   * instead of retrying a dead token forever behind "awaiting database sync".
+   */
+  dropExpiredAccount() {
+    if (this.sessionEnding) return;
+    this.sessionEnding = true;
+    try {
+      if (this.started) this.captureHunter();
+      this.roster?.save();
+    } catch {
+      /* the last autosave checkpoint stands */
+    }
+    this.dropTakenAccount(SESSION_EXPIRED);
   }
 
   dropTakenAccount(message) {
@@ -1004,6 +1027,10 @@ class Game {
         } catch (err) {
           if (err?.code === 'taken') {
             this.dropTakenAccount(err.message);
+            return;
+          }
+          if (err?.expired) {
+            this.dropExpiredAccount();
             return;
           }
           result = { state: 'error', replaced: false };

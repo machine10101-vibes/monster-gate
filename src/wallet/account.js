@@ -22,6 +22,7 @@ const MAX_ITERS = 600_000;
 export const CLOUD_UNAVAILABLE = "Couldn't reach the account service. Check your connection and try again.";
 export const CLOUD_UNAVAILABLE_RETRY = 'Retry';
 export const SESSION_TAKEN = ACCOUNT_SESSION_TAKEN;
+export const SESSION_EXPIRED = 'Your sign-in ended (perhaps you signed in on another device). Sign in again to keep saving to your account. Your hunt is safe on this device.';
 const TAKEN_KEY = 'monster-gate-taken-notice';
 
 function fail(code, message) {
@@ -344,14 +345,24 @@ export async function signInAccount(email, password) {
 }
 
 async function refreshSession(session, cfg) {
-  if (!session.refreshToken) throw fail('rejected', 'Sign in again.');
+  if (!session.refreshToken) {
+    const err = fail('rejected', 'Sign in again.');
+    err.expired = true;
+    throw err;
+  }
   const res = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, {
     method: 'POST',
     headers: authHeaders(cfg),
     body: JSON.stringify({ refresh_token: session.refreshToken }),
   });
   const parsed = await authError(res);
-  if (!res.ok) throw fail('rejected', 'Sign in again.');
+  if (!res.ok) {
+    const err = fail('rejected', 'Sign in again.');
+    // 400/401/403 is the auth server's final word: this refresh token was revoked
+    // (another device signed in) or expired. Retrying cannot recover it.
+    if (res.status === 400 || res.status === 401 || res.status === 403) err.expired = true;
+    throw err;
+  }
   const next = sessionFromAuth(parsed.json, session.email);
   if (!next) throw fail('rejected', 'Sign in again.');
   return next;

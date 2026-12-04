@@ -1031,6 +1031,11 @@ export class World {
       farmer: { x: 90, z: 82 },
       child: { x: 72, z: 80.5 },
       dalla: { x: 77, z: 83.8 },
+      // Oakhollow's class trainers: the first teachers a new hunter meets.
+      otr_warrior: { x: 66.0, z: 77.0 },
+      otr_ranger: { x: 58.0, z: 77.4 },
+      otr_mage: { x: 78.2, z: 77.4 },
+      otr_paladin: { x: 86.2, z: 78.2 },
     };
   }
 
