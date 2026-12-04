@@ -1295,3 +1295,12 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Oakhollow trainers each have a camp outside town (src/world/trainerCamps.js): warrior NE by the gate road, mage NW off the forest road, ranger SW toward the lake, paladin SE off the south road. Quest directions updated.
 - Verification (run): vite build ok; npm test 995/995 (6 new in tests/smithy-hall.test.js); server tests 120/120; smoke ok. Browser: walked into Bram's smithy (roof hides, returns outside), F and right click open smelting at the forge and smithing at the anvils, walls block and door passes; Gilantre and Falenstine halls and all four camps viewed; no page errors. Persistence tests not rerun (nothing saved changed). Touch controls and World 1 not checked in a browser.
 - Deployment: not published.
+
+## 2026-12-04 — Task L: clear ground at every gate
+**Request:** "Make sure there are not trees or other terrain or building overlapping or too close to our teleport Gates or monster gates".
+- Audit (browser, every overworld gate): trees, palms, tusks, ferns, logs, crates and the new ranger camp stood in or beside 9 of 13 gates (worst: ranger camp torch and barrel 1 unit from the Oakhollow portal; arctic tusks through the yeti gate; palms and big leaves in the grotto gate; a willow in the Oakhollow portal; dead trees at the Ironhide gate).
+- New final pass `clearGateGrounds` (src/world/gateClearing.js), run in `finalize()` after every placement pass: each gate keeps a clear disc plus a lane through its opening; any prop reaching in is removed with its collider and woodcutting node. Gate dressing (torches, framing crystals, pier walkways) is registered with `markGateDressing` and kept; props high on a cliff above a cave-mouth gate are kept.
+- Ranger trainer camp moved to (44.5, 75), west of town between the forest roads; quest text updated.
+- Terrain: no gate has ground rising into it (max +1 at the Volcanum gate's rim; the Darksycle gate is a cave mouth in a cliff by design).
+- Verification (run): vite build ok; npm test 1000/1000 (5 new in tests/gate-clearing.test.js); server 120/120; smoke ok; screenshots of all 13 gates after the pass, no page errors.
+- Deployment: not published.

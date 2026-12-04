@@ -103,9 +103,9 @@ export const OAK_RANGER = [
     id: 'ranger-oak-wind', name: 'Wind in the Meadow', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
     points: 1, giver: 'Mira', giverNpc: 'otr_ranger', requires: [], reward: { gold: 25 },
     blurb: 'Mira sends every new ranger to Wren Halloway, the Ranger Trainer in Oakhollow.',
-    opening: 'Mira saw the bow on my back and the wolf at my heel. "Wren Halloway. Ranger Trainer. Her camp is south-west of town, toward the lake. She will tell you your wolf is smarter than you. She is usually right."',
+    opening: 'Mira saw the bow on my back and the wolf at my heel. "Wren Halloway. Ranger Trainer. Her camp is west of town, between the two forest roads. She will tell you your wolf is smarter than you. She is usually right."',
     steps: [
-      { id: 'wren-first', kind: 'talk', npc: 'otr_ranger', objective: 'Find Wren Halloway, the Ranger Trainer at her camp south-west of Oakhollow, toward the lake',
+      { id: 'wren-first', kind: 'talk', npc: 'otr_ranger', objective: 'Find Wren Halloway, the Ranger Trainer at her camp west of Oakhollow, between the two forest roads',
         lines: [
           'A wolf pup and a bow. Every ranger in this valley started with exactly that.',
           'I teach skills for gold, when your level can carry them. Talk to me any time to see what I have.',

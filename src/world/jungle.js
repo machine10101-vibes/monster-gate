@@ -3,6 +3,7 @@ import { SHORE_DOCK } from '../data/falenstine.js';
 import { shoreCaptain } from '../data/falenstineFolk.js';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE, WATER_Y } from './terrain.js';
+import { markGateDressing } from './gateClearing.js';
 
 /**
  * The jungle block west of Brookside and Longacre: Mirrormere Oasis (53), Silverrun Canopy (52),
@@ -562,6 +563,8 @@ function buildPier(world, land, spec, J, p, place, jun) {
   for (let k = 0; k < run; k++) {
     const parts = k === run - 1 && !platform ? end || seg : seg;
     world.place(parts, px, PIER_Y, zs + 4 + k * 8, -Math.PI / 2, 1);
+    // A pier is a walkway, not clutter: the gate clearing keeps it.
+    markGateDressing(world, px, zs + 4 + k * 8);
   }
   const zEnd = zs + run * 8;
   (world.docks ||= []).push({ x0: px - 1.7, x1: px + 1.7, z0: zs, z1: zEnd, y: PIER_Y });

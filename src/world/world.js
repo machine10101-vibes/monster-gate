@@ -36,6 +36,7 @@ import { buildJungleModels } from './jungleModels.js';
 import { buildStorageCrate as makeStorageCrate } from './storageCrate.js';
 import { placeSmithy } from './smithy.js';
 import { buildTrainerCamps } from './trainerCamps.js';
+import { clearGateGrounds, markGateDressing } from './gateClearing.js';
 import { buildKeepModels } from './keeps.js';
 import { placeWaygate as buildWaygateSite } from './waygate.js';
 import { placeTeleportPortals } from './teleport.js';
@@ -977,6 +978,7 @@ export class World {
     // Purple torches flank the Monster Gate, clear of the way in (the opening faces the town, +z).
     for (const [dx, dz] of [[-5.6, 2.4], [5.6, 2.4], [-5.2, -1.6], [5.2, -1.6], [-2.6, -4.6], [2.6, -4.6]]) {
       this.torch(GATE.x + dx, GATE.z + dz, 0xc27bff, m.torchPurple);
+      markGateDressing(this, GATE.x + dx, GATE.z + dz);
     }
 
     this.putAt(m.barrel[0], 76.2, 70.2, 0.3, 1.25);
@@ -1097,6 +1099,7 @@ export class World {
       const cz = GATE.z + Math.sin(a) * 4.6;
       this.putAt(this.models.crystals[i % 3], cx, cz, a, 1.5);
       this.circle(cx, cz, 0.35);
+      markGateDressing(this, cx, cz);
     }
   }
 
@@ -1532,6 +1535,8 @@ export class World {
 
   /* -------------------------------- finalize ------------------------------- */
   finalize() {
+    // Nothing stands in a gate's arch or its way in: trees, rocks or a stray camp from an earlier pass.
+    this.gateCleared = clearGateGrounds(this);
     this.chunkMeshes = [];
     for (const [, b] of this.batches) {
       for (const kind of ['solid', 'cover', 'glow', 'window']) {
@@ -1855,6 +1860,7 @@ export class World {
       const cz = g.z + Math.cos(a) * reach;
       this.putAt(amber[i % 3], cx, cz, a, 2.2 + (i % 3) * 0.7);
       this.circle(cx, cz, 0.45);
+      markGateDressing(this, cx, cz);
     }
     this.lightSpots.push({ x: g.x + Math.sin(g.yaw) * 2, y: this.heightAt(g.x, g.z) + 2.4, z: g.z + Math.cos(g.yaw) * 2, color: 0xffb040 });
   }

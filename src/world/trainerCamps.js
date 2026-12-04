@@ -13,7 +13,7 @@ const wood = (s) => (x, y, z) => J(0x6b4325, x, y, z, s, 0.07);
 export const OAK_TRAINER_CAMPS = [
   { id: 'otr_warrior', cls: 'warrior', x: 91.5, z: 54.5, main: 0x8a3428, accent: 0xd9c7a4, where: 'north-east of Oakhollow, beside the gate road' },
   { id: 'otr_mage', cls: 'mage', x: 61.5, z: 62.5, main: 0x34408a, accent: 0xc8b8f0, where: 'north-west of Oakhollow, off the forest road' },
-  { id: 'otr_ranger', cls: 'ranger', x: 51, z: 88, main: 0x4a6a34, accent: 0xd8c89a, where: 'south-west of Oakhollow, toward the lake' },
+  { id: 'otr_ranger', cls: 'ranger', x: 44.5, z: 75, main: 0x4a6a34, accent: 0xd8c89a, where: 'west of Oakhollow, between the two forest roads' },
   { id: 'otr_paladin', cls: 'paladin', x: 83, z: 94, main: 0xe8e2d0, accent: 0xd9b45a, where: 'south-east of Oakhollow, off the south road' },
 ];
 
