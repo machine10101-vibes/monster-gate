@@ -409,8 +409,8 @@ export class Progress {
     for (const s of ARMOR_SLOTS) {
       if (s === 'quiver' || s === 'ring') continue;
       const g = gearById(this.data.armor[s]);
-      // A necklace is its own piece, not part of a set: the look names the piece.
-      if (g) look[s] = s === 'neck' ? g.id : g.set;
+      // A necklace or a cape is its own piece, not part of a set: the look names the piece.
+      if (g) look[s] = s === 'neck' || s === 'cape' ? g.id : g.set;
     }
     return look;
   }

@@ -1970,6 +1970,11 @@ export class Player {
     this.pivot.rotation.y = this.state === 'attack' && this.attackStep ? this.atkPose.spin || 0 : cp?.spin || 0;
     this.pivot.rotation.z += (tilt * 0.4 - this.pivot.rotation.z) * Math.min(1, dt * 10);
     this.pivot.position.y = pivotY + atkHop;
+    if (m.capeG) {
+      // The cape flares out behind a running hunter and settles when they stop.
+      const flare = Math.min(0.55, Math.max(0, (this.speed || 0) * 0.07)) + (this.state === 'roll' ? 0.3 : 0) + (this.vy > 1 ? 0.2 : 0);
+      m.capeG.rotation.x += (flare + Math.sin(t * 2.3) * 0.015 - m.capeG.rotation.x) * Math.min(1, dt * 6);
+    }
     this.armRig(dt);
   }
 }

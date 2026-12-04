@@ -1263,3 +1263,11 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Stamina:** +10 max health per Stamina level above 1 (level 99 = +980); health updates the moment Stamina levels; the Stamina skill text says so. Server hunter health caps raised from 200 to 5000 (protocol hp/max_hp clamp, persistence schema MAX_HP) so high-Stamina hunters are not clipped online.
 **Verification (run):** vite build ok; npm test 981/0 (new tests: old 400-slot save remap, Stamina health and level hook); server tests 120/0; persistence tests pass; smoke ok. Browser: Windows-order right-click (button down+up, then contextmenu) on a gear item → Equip equipped it; on 30 copper → Drop 10 left 20; Stamina 1→99 raised max health 20→1000; no page errors. A re-run of the menu check without the fix produced no result lines, so the failure was not reproduced in the harness.
 **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — Task H: balance bonuses, capes, bag search removal, shield placement
+- Balance tool: every armor/weapon/trinket now has editable bonus fields (health, spirit, stamina, melee/ranged/spell power, crit) via GEAR_FIELDS `bonus` specs; overrides rebuild `g.bonus`. Melee power bonus now applied in skillcast; weapon bonuses counted in gearBonus.
+- New cape slot: 6 forgeable capes (src/data/capes.js) with voxel models (src/entities/capes.js), worn on the back (humanoid capeG), slot in character menu between Necklace and Chest, synced to World 1 (cleanArmor/gearAppearance/GEAR_SLOTS).
+- Bag: removed search box, Find and Clear buttons.
+- Shield: on the off arm while a one-handed weapon is drawn, on the back when sheathed or with a two-handed/dual weapon (player + remote). Character/catalog previews show one shield only.
+- Verification: `npx vite build` ok; `npm test` 983/983; server tests 120/120; smoke ok; `npm run test:persistence` 41/41; browser checks (shield arm/back states, cape renders, char menu cape slot, bag search count 0, no page errors).
+- Deployment: not published. On publish, redeploy the Supabase `admin` edge function (uses _shared/statBounds.js) so new bonus fields survive saves.

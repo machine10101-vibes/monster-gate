@@ -71,7 +71,7 @@ test('a Necklace slot: worn for its bonus and defense, shown on the hunter onlin
   assert.deepEqual(cleanArmor({ neck: 'volcanumheart' }), { neck: 'volcanumheart' });
   const look = rosterAppearance({ chars: [{ name: 'Ann', hunt: { armor: { neck: 'volcanumheart' } } }] }, 'Ann');
   assert.equal(look.armor.neck, 'volcanumheart');
-  assert.match(src('../src/ui/gear.js'), /const LEFT = \['helm', 'neck', 'chest', 'arms'\];/);
+  assert.match(src('../src/ui/gear.js'), /const LEFT = \['helm', 'neck', 'cape', 'chest', 'arms'\];/);
 });
 
 test('the World 1 migration only adds the two drops to the gear rewards', () => {

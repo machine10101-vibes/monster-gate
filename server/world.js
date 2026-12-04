@@ -89,7 +89,7 @@ function closeWith(ws, code, reason) {
 const HEAL_RANGE = 26;
 const HEAL_GAP_MS = 600;
 const HEAL_MAX = 60;
-const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'ring', 'book', 'quiver'];
+const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'ring', 'book', 'quiver', 'cape'];
 
 /** A gear report cut down to catalog ids that fit their slots. */
 export function cleanGear(msg) {

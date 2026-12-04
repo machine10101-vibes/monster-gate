@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { buildHeld, buildHumanoid, meshFrom, meshGear } from '../entities/humanoid.js';
-import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
+import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildCapeModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
 import { toonMaterial } from '../engine/materials.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
 import { buildRingModel } from '../entities/ringModels.js';
@@ -84,6 +84,17 @@ export function buildSubject(spec, silhouette) {
     if (nm) tilt.add(meshGear(nm, toonMaterial({ vertexColors: true })));
     yaw = 0.28;
     pitch = 0.08;
+  } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'cape') {
+    // A cape seen from behind, hanging as it does when worn.
+    const cm = buildCapeModel(spec.id);
+    if (cm) {
+      const mesh = meshGear(cm, toonMaterial({ vertexColors: true }));
+      mesh.rotation.y = Math.PI;
+      mesh.position.y = 0.42;
+      tilt.add(mesh);
+    }
+    yaw = 0.3;
+    pitch = 0.06;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'ring') {
     // A ring stood upright, turned so the pearl and the dragon's head face the viewer.
     const rm = buildRingModel(spec.id);

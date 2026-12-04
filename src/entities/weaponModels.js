@@ -18,6 +18,7 @@ import { frostWeapons } from './weaponsFrost.js';
 import { volcWeapons } from './weaponsVolc.js';
 import { grandWeapons, TIDE_THEME } from './weaponsGrand.js';
 import { grandioseStaffVoxels } from './weaponsGrandiose.js';
+import { capeVoxels } from './capes.js';
 import { varkWeapons, VARK_THEME } from './weaponsVark.js';
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
 import { rexWeapons } from './weaponsRex.js';
@@ -1362,6 +1363,11 @@ export function buildShieldModel(setId) {
 export function buildNecklaceModel(id, worn = false) {
   if (id === 'volcanumheart') return volcanumHeartVoxels(KIT, { worn });
   return null;
+}
+
+/** A worn cape (see capes.js); null for an unknown id. */
+export function buildCapeModel(id) {
+  return capeVoxels(ctx, id);
 }
 
 /** Monster trophies worn on one armour slot of a set (see monsterTrophies.js). */

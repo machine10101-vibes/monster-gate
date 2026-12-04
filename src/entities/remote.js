@@ -425,6 +425,7 @@ export class RemoteHunter {
         m.shieldG.rotation.z = -m.armL.rotation.z - m.elbowL.rotation.z - m.wristL.rotation.z;
       }
     }
+    if (m.capeG) m.capeG.rotation.x += (Math.min(0.5, (this.move || 0) * 0.5) - m.capeG.rotation.x) * Math.min(1, dt * 6);
     tickRemoteFx(this, dt);
     if (this.driven) return;
     const [sx, sy, vis] = this.game.screenOf(this.x, this.y + 2.15, this.z, true);

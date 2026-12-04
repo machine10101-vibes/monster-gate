@@ -1,6 +1,7 @@
 /** Everything the Hunter Catalog knows about: monsters, their parts, and what the parts make. */
 import { KNIGHT_LORE, GEAR_DROPS } from './knights.js';
 import { procLine } from './rareProcs.js';
+import { CAPE_GEAR } from './capes.js';
 import { METALS, metalArmorPieces, metalSetDef, metalWeapons } from './metals.js';
 export { GEAR_DROPS };
 
@@ -350,8 +351,8 @@ export const MONSTERS = [
 
 /** Core slots make up a set; shield and book are extras worn alongside any set. */
 export const CORE_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots'];
-export const ARMOR_SLOTS = [...CORE_SLOTS, 'shield', 'book', 'quiver', 'neck', 'ring'];
-export const SLOT_LABEL = { helm: 'Helm', chest: 'Chest', arms: 'Gloves', legs: 'Legs', boots: 'Boots', shield: 'Shield', book: 'Spell Book', quiver: 'Quiver', neck: 'Necklace', ring: 'Ring', ammo: 'Arrows' };
+export const ARMOR_SLOTS = [...CORE_SLOTS, 'shield', 'book', 'quiver', 'neck', 'ring', 'cape'];
+export const SLOT_LABEL = { helm: 'Helm', chest: 'Chest', arms: 'Gloves', legs: 'Legs', boots: 'Boots', shield: 'Shield', book: 'Spell Book', quiver: 'Quiver', neck: 'Necklace', ring: 'Ring', cape: 'Cape', ammo: 'Arrows' };
 export const WEAPON_ORDER = ['onesword', 'twosword', 'dual', 'hammer', 'twohammer', 'twoaxe', 'spear', 'staff', 'wand', 'shortbow', 'longbow', 'crossbow', 'scythe'];
 export const WEAPON_LABEL = {
   onesword: 'One-Hand Sword', twosword: 'Two-Hand Sword', dual: 'Dual Swords', hammer: 'One-Handed Hammer', twohammer: 'Two-Handed Hammer', twoaxe: 'Two-Handed Axe', spear: 'Spear', staff: 'War Staff', wand: 'Wand',
@@ -898,6 +899,8 @@ GEAR.push({
   bonus: { hp: 6, mana: 40, spell: 0.1, crit: 0.05 },
   desc: 'A heart of living fire inside a cracked obsidian shell, gripped by four talons beneath a horned skull and two small wings, on a chain of obsidian links and ember beads. It is still warm, and it beats.',
 });
+// Capes, forged from monster hides (data/capes.js).
+GEAR.push(...CAPE_GEAR.map((g) => ({ ...g })));
 foundSet(DEMON_K, 'demonset', [
   ['helm', 'demonhelm', 'Hellforged Crown', 3, 'A black helm crowned with spikes. Two red eyes burn behind the visor.'],
   ['chest', 'demonchest', 'Hellforged Cuirass', 5, 'Layered shards of black plate, cracked and glowing red, with a row of spikes across the back.'],
