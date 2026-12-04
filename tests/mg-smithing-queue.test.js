@@ -90,3 +90,15 @@ test('smithing progress bar is compact and visible', () => {
   assert.match(css, /\.smith-progress-track\{height:6px/);
   assert.match(css, /linear-gradient\(90deg,#d87928,#ffd36a\)/);
 });
+
+
+test('arrow shafts carve one log at a time with visible timed progress', () => {
+  const smithy = readFileSync(new URL('../src/ui/smithy.js', import.meta.url), 'utf8');
+  const bag = readFileSync(new URL('../src/ui/bag.js', import.meta.url), 'utf8');
+  assert.match(smithy, /export const CARVING_DURATION_MS = 1800/);
+  assert.match(smithy, /durationMs: CARVING_DURATION_MS/);
+  assert.match(smithy, /processOne: \(\) => game\.progress\.carveShafts\(id, false\)/);
+  assert.doesNotMatch(smithy, /carveShafts\(id, true\)/);
+  assert.match(smithy, /smith-progress/);
+  assert.match(bag, /game\.openCarve\(\)/);
+});
