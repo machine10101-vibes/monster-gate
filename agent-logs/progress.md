@@ -1221,3 +1221,7 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Not verified:** the storage box hover and right-click menu in the browser — the harness could not keep the storage window open away from a storage box (two attempts; cell not clickable, window closed). Inspect hover screenshot not reviewed, only the clicked state.
 
 **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — Published rare-drop procs and item hover cards
+- PR #430 merged to main (merge commit bdbee7b7). Render deploy dep-dc99le8jo6nc73buu980 triggered; status build_in_progress when logged, completion not checked.
+- Re-verified after merging main: vite build ok, npm test 975/0, smoke ok. No migration in this publish.
