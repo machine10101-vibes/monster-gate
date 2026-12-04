@@ -1,11 +1,19 @@
-import { VoxelModel, hash3, jitter, shade, mix, clamp, smoothstep } from '../engine/voxel.js';
-import { relief } from './humanoid.js';
+import { VoxelModel, hash3, shade, mix, clamp, smoothstep } from '../engine/voxel.js';
 import { PAL as PAL_L, PAL_U } from '../data/pirates.js';
 
 /**
- * Voxel painters for the Pirate and the Cursed Pirate. Every part is its own grid so the rig can
- * pivot it; `undead` swaps cloth, skin and flesh for rags and bone while keeping the same silhouette.
+ * Voxel painters for the Pirate and the Cursed Pirate, sculpted to the reference art. Every part is
+ * its own grid so the rig can pivot it; `undead` swaps cloth, skin and flesh for rags and bone while
+ * keeping the same silhouette.
+ *
+ * Painters are written in rig units (data/pirates.js `S`) measured from the part's own pivot, and
+ * carved at DETAIL voxels per unit, so the level of detail can change without moving a joint. Colours
+ * are flat palette tones in small patches: the greedy mesher folds flat tones into few triangles.
  */
+export const DETAIL = 1.5;
+const K = DETAIL;
+/** One voxel, in units. */
+const G = 1 / K;
 
 const PAL_UNDEAD = { ...PAL_L, ...PAL_U };
 let PAL = PAL_L;
@@ -13,949 +21,605 @@ export function usePal(undead) {
   PAL = undead ? PAL_UNDEAD : PAL_L;
 }
 
-const N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-
-const patchy = (arr, x, y, z, s, amt = 0.05) => {
-  const k = hash3(x >> 1, y >> 1, z >> 1, s) * 0.6 + hash3(x, y, z, s + 1) * 0.4;
-  return jitter(arr[Math.min(arr.length - 1, Math.floor(k * arr.length))], amt, hash3(x, y, z, s + 2));
-};
-const streak = (x, z, s) => 1 + (hash3(x, 0, z >> 1, s) - 0.5) * 0.2;
+const GLOW = 0x2000000;
+/** A flat tone from a ramp, in patches two voxels wide and `run` voxels tall. */
+const tn = (arr, x, y, z, s, run = 2) => arr[Math.min(arr.length - 1, Math.floor(hash3(x >> 1, Math.floor(y / run), z >> 1, s) * arr.length))];
 
 export const C = {
-  navy: (x, y, z) => shade(patchy(PAL.navy, x, y, z, 11, 0.07), streak(x, z, 5)),
-  navyDark: (x, y, z) => patchy(PAL.navyDark, x, y, z, 13, 0.05),
-  gold: (x, y, z) => patchy(PAL.gold, x, y, z, 17, 0.05),
-  goldDark: (x, y, z) => patchy(PAL.goldDark, x, y, z, 18, 0.05),
-  leather: (x, y, z) => patchy(PAL.leather, x, y, z, 19, 0.06),
-  leatherDark: (x, y, z) => patchy(PAL.leatherDark, x, y, z, 20, 0.05),
-  pants: (x, y, z) => shade(patchy(PAL.pants, x, y, z, 23, 0.06), streak(x, z, 9)),
-  boot: (x, y, z) => patchy(PAL.boot, x, y, z, 29, 0.07),
-  skin: (x, y, z) => patchy(PAL.skin, x, y, z, 31, 0.035),
-  hair: (x, y, z) => patchy(PAL.hair, x, y, z, 37, 0.1),
-  shirt: (x, y, z) => patchy(PAL.shirt, x, y, z, 41, 0.04),
-  red: (x, y, z) => patchy(PAL.red, x, y, z, 43, 0.06),
-  hat: (x, y, z) => patchy(PAL.hat, x, y, z, 47, 0.07),
-  steel: (x, y, z) => patchy(PAL.steel, x, y, z, 53, 0.05),
-  bone: (x, y, z) => patchy(PAL.bone, x, y, z, 59, 0.035),
-  boneDark: (x, y, z) => patchy(PAL.boneDark, x, y, z, 61, 0.05),
-  blood: (x, y, z) => patchy(PAL.blood, x, y, z, 67, 0.08),
-  hatTrim: (x, y, z) => patchy(PAL.hatTrim, x, y, z, 71, 0.05),
-  rust: (x, y, z) => patchy(PAL.rust, x, y, z, 73, 0.08),
+  navy: (x, y, z) => tn(PAL.navy, x, y, z, 11, 4),
+  navyDark: (x, y, z) => tn(PAL.navyDark, x, y, z, 13, 4),
+  gold: (x, y, z) => tn(PAL.gold, x, y, z, 17),
+  goldDark: (x, y, z) => tn(PAL.goldDark, x, y, z, 18),
+  leather: (x, y, z) => tn(PAL.leather, x, y, z, 19),
+  leatherDark: (x, y, z) => tn(PAL.leatherDark, x, y, z, 20),
+  pants: (x, y, z) => tn(PAL.pants, x, y, z, 23, 4),
+  boot: (x, y, z) => tn(PAL.boot, x, y, z, 29),
+  skin: (x, y, z) => tn(PAL.skin, x, y, z, 31, 3),
+  hair: (x, y, z) => tn(PAL.hair, x, y, z, 37, 4),
+  shirt: (x, y, z) => tn(PAL.shirt, x, y, z, 41, 4),
+  red: (x, y, z) => tn(PAL.red, x, y, z, 43),
+  hat: (x, y, z) => tn(PAL.hat, x, y, z, 47),
+  steel: (x, y, z) => tn(PAL.steel, x, y, z, 53, 4),
+  bone: (x, y, z) => tn(PAL.bone, x, y, z, 59),
+  boneDark: (x, y, z) => tn(PAL.boneDark, x, y, z, 61),
+  blood: (x, y, z) => tn(PAL.blood, x, y, z, 67),
+  hatTrim: (x, y, z) => tn(PAL.hatTrim, x, y, z, 71),
+  rust: (x, y, z) => tn(PAL.rust, x, y, z, 73),
 };
 export const DARK = 0x120d0a;
+const ROPE = [0x7a6130, 0x9a7c3e, 0xb5964f];
 
-const se = (dx, dz, rx, rz, p = 3.4) => Math.abs(dx / rx) ** p + Math.abs(dz / rz) ** p <= 1;
+const se = (dx, dz, rx, rz, p = 3.4) => rx > 0 && rz > 0 && Math.abs(dx / rx) ** p + Math.abs(dz / rz) ** p <= 1;
+const ell = (dx, dy, dz, rx, ry, rz) => (dx / rx) ** 2 + (dy / ry) ** 2 + (dz / rz) ** 2 <= 1;
+/** A coarse cell hash in units: one value per `size`-unit block, for rags, holes and hems. */
+const cell = (a, b, c, size, s) => hash3(Math.floor(a / size), Math.floor(b / size), Math.floor(c / size), s);
 
-function proud(M, pred, color) {
-  const add = [];
+/**
+ * Carves a part. `box` is its extent in units round the pivot; fn(ux, uy, uz, x, y, z) is asked at
+ * every voxel centre and returns a colour (optionally with GLOW), or a falsy value for empty space.
+ * Returns the grid and the pivot in voxels.
+ */
+function carve([x0, x1, y0, y1, z0, z1], fn) {
+  const M = new VoxelModel(Math.ceil((x1 - x0) * K), Math.ceil((y1 - y0) * K), Math.ceil((z1 - z0) * K));
   for (let z = 0; z < M.sz; z++)
     for (let y = 0; y < M.sy; y++)
       for (let x = 0; x < M.sx; x++) {
-        if (M.has(x, y, z) || !pred(x, y, z)) continue;
-        if (N6.some(([a, b, c]) => M.has(x + a, y + b, z + c))) add.push([x, y, z]);
+        const c = fn(x0 + (x + 0.5) / K, y0 + (y + 0.5) / K, z0 + (z + 0.5) / K, x, y, z);
+        if (c) M.set(x, y, z, c & 0xffffff, (c & GLOW) !== 0);
       }
-  for (const [x, y, z] of add) {
-    const c = typeof color === 'function' ? color(x, y, z) : color;
-    if (c !== null && c !== undefined) M.set(x, y, z, c);
-  }
-}
-
-function recolor(M, pred, color) {
-  for (let z = 0; z < M.sz; z++)
-    for (let y = 0; y < M.sy; y++)
-      for (let x = 0; x < M.sx; x++) {
-        if (!M.has(x, y, z) || !pred(x, y, z)) continue;
-        const c = typeof color === 'function' ? color(x, y, z) : color;
-        if (c !== null && c !== undefined) M.set(x, y, z, c);
-      }
-}
-
-const isBlue = (v) => (v & 255) - ((v >> 16) & 255) > 12 && !(v >> 24);
-
-/** Rags: blue cloth patches go brown or show bone, and exposed cloth edges get nibbled away. */
-function tatter(M, { patch = 0.16, bone = 0.05, nibble = 0.1, seed = 0, keep = null } = {}) {
-  const drop = [];
-  for (let z = 0; z < M.sz; z++)
-    for (let y = 0; y < M.sy; y++)
-      for (let x = 0; x < M.sx; x++) {
-        const v = M.get(x, y, z);
-        if (!v || !isBlue(v & 0xffffff) || (keep && keep(x, y, z))) continue;
-        const k = hash3((x + seed) >> 1, y >> 1, (z + seed) >> 1, 301);
-        if (k < bone) M.set(x, y, z, shade(C.boneDark(x, y, z), 0.9));
-        else if (k < patch) M.set(x, y, z, mix(C.leatherDark(x, y, z), C.navyDark(x, y, z), 0.3 + hash3(x, y, z, 302) * 0.3));
-        const edge = N6.some(([a, b, c]) => (a || c) && !M.has(x + a, y + b, z + c));
-        if (edge && hash3(x + seed, y, z, 303) < nibble) drop.push([x, y, z]);
-      }
-  for (const [x, y, z] of drop) M.clear(x, y, z);
-}
-
-function frontZ(M, x, y) {
-  for (let z = M.sz - 1; z >= 0; z--) if (M.has(x, y, z)) return z;
-  return -1;
-}
-
-function splitHalf(M, cx, side) {
-  const out = new VoxelModel(M.sx, M.sy, M.sz);
-  for (let z = 0; z < M.sz; z++)
-    for (let y = 0; y < M.sy; y++)
-      for (let x = 0; x < M.sx; x++) if ((side > 0 ? x >= cx : x < cx) && M.has(x, y, z)) out.data[out.idx(x, y, z)] = M.data[M.idx(x, y, z)];
-  return out;
+  return { M, ox: -x0 * K, oy: -y0 * K, oz: -z0 * K };
 }
 
 /* -------------------------------------------------------------- torso */
-export const TORSO = { ox: 15, oy: 2, oz: 9 };
-
 export function paintTorso(undead) {
   usePal(undead);
-  const M = new VoxelModel(30, 34, 18);
-  const CX = 15;
-  const CZ = 9;
-  const hw = (y) => (undead ? 8.7 + 1.1 * smoothstep(4, 18, y) : 9.7 + 1.4 * smoothstep(4, 18, y));
-  const hd = (y) => (undead ? 5.1 + 0.7 * smoothstep(4, 16, y) : 5.4 + 0.8 * smoothstep(4, 16, y));
-  const op = (y) => (undead ? 6.2 : 3.2 + 1.4 * smoothstep(7, 24, y));
-  const dxOf = (x) => x + 0.5 - CX;
-  const dzOf = (z) => z + 0.5 - CZ;
+  // `yo` is height above the bottom of the coat body, two units under the hip pivot.
+  const hw = (yo) => (undead ? 8.7 + 1.1 * smoothstep(4, 18, yo) : 9.7 + 1.4 * smoothstep(4, 18, yo));
+  const hd = (yo) => (undead ? 5.1 + 0.7 * smoothstep(4, 16, yo) : 5.4 + 0.8 * smoothstep(4, 16, yo));
+  const op = (yo) => (undead ? 6.2 : 3.2 + 1.4 * smoothstep(7, 24, yo));
+  const body = (dx, yo, dz, g = 0) => yo >= 0 && yo < 28 && yo < 27 - Math.max(0, Math.abs(dx) - 6.5) * 0.45 && se(dx, dz, hw(yo) + g, hd(yo) + g, 3.2);
+  const yc = (dx) => 17.5 - (dx + 2.5) * 0.95;
+  const wr = (yo) => 5.5 + 1.6 * Math.sin(smoothstep(6, 17, yo) * Math.PI * 0.5) - 0.5 * smoothstep(19, 26, yo);
+  const coil = { x: 8.4, y: -1.6, z: 5.2, R: 3.3, r: 0.9 };
 
-  M.box(0, 0, 0, M.sx, 28, M.sz, (x, y, z) => {
-    const dx = dxOf(x);
-    if (y + 0.5 > 27 - Math.max(0, Math.abs(dx) - 6.5) * 0.45) return null;
-    return se(dx, dzOf(z), hw(y), hd(y), 3.2) ? C.navy(x, y, z) : null;
+  return carve([-16, 16, -10, 32, -10, 12], (dx, uy, dz, x, y, z) => {
+    const yo = uy + 2;
+    const ax = Math.abs(dx);
+    // The coil of rope hung from the belt at the left hip.
+    const cr = Math.hypot(dx - coil.x, yo - coil.y);
+    if (Math.hypot(cr - coil.R, dz - coil.z) < coil.r) return ROPE[Math.floor(((Math.atan2(yo - coil.y, dx - coil.x) + Math.PI) / (Math.PI * 2)) * 16) % 2 ? 0 : cr > coil.R ? 2 : 1];
+    if (Math.hypot(cr - coil.R + 1.5, dz - coil.z + 0.9) < 0.75 && yo < coil.y + 1) return ROPE[cr > coil.R - 1.5 ? 1 : 0];
+    if (Math.abs(dx - coil.x) < 0.8 && yo > coil.y + coil.R - 0.8 && yo < 3 && dz > coil.z - 1.6 && dz < coil.z + 0.9) return C.leatherDark(x, y, z);
+
+    const front = dz > 0;
+    if (front && body(dx, yo, dz, 2 * G)) {
+      // Square gold buckles: the big one on the belt, and one on the baldric across the chest.
+      if (ax < 4 && yo >= 1 && yo < 8) {
+        const hole = ax < 2 && yo >= 3 && yo < 6;
+        if (!hole) return ax > 3.3 || yo < 1.7 || yo >= 7.3 ? shade(C.gold(x, y, z), 1.08) : C.gold(x, y, z);
+        if (Math.abs(yo - 4.5) < 0.45 && body(dx, yo, dz, G)) return C.goldDark(x, y, z);
+      }
+      const bx = Math.abs(dx + 2.6);
+      const by = Math.abs(yo - 17.6);
+      if (bx < 3.5 && by < 3.5) {
+        if (bx > 1.7 || by > 1.7) return bx > 2.8 || by > 2.8 ? shade(C.gold(x, y, z), 1.08) : C.gold(x, y, z);
+        if (by < 0.45) return C.goldDark(x, y, z);
+      }
+      // A belt pouch on the right hip.
+      if (dx >= 5 && dx < 10 && yo >= 0.8 && yo < 7.6 && !body(dx, yo, dz, 0)) {
+        if (Math.abs(dx - 7.5) < 0.6 && Math.abs(yo - 4.6) < 0.6) return C.gold(x, y, z);
+        return yo > 5.2 || dx < 5.7 ? C.leatherDark(x, y, z) : C.leather(x, y, z);
+      }
+    }
+    if (body(dx, yo, dz, G)) {
+      // Belt.
+      if (yo >= 2 && yo < 7) {
+        if (yo < 2.7 || yo >= 6.3) return C.leatherDark(x, y, z);
+        return Math.abs(yo - 4.5) < 0.4 && cell(dx, 0, dz, 1.4, 81) < 0.35 ? shade(C.leatherDark(x, y, z), 0.8) : C.leather(x, y, z);
+      }
+      // Baldric: over the right shoulder, down to the left hip.
+      const e = Math.abs(yo - yc(dx));
+      if (e < 1.9 && yo >= 7 && yo < 28) return e > 1.3 ? C.leatherDark(x, y, z) : C.leather(x, y, z);
+    }
+    // The stand collar.
+    if (yo >= 24 && yo < 30 && se(dx, dz, 6.3, 5, 3) && !se(dx, dz, 4.6, 3.4, 3)) {
+      const top = (front ? 27.6 : 29.6) - (undead ? 2 : 0);
+      if (!(front && ax < 2.6) && yo < top) {
+        if (yo > top - 0.9 || (!undead && front && ax < 3.6)) return undead ? C.goldDark(x, y, z) : C.gold(x, y, z);
+        return shade(C.navy(x, y, z), 1.12);
+      }
+    }
+    const inOpen = yo >= 7 && yo <= 26.5 && dz > hd(yo) - 3.4 && ax < op(yo) + (undead ? (cell(dx, yo, 0, 1.4, 3) - 0.5) * 1.6 : 0);
+    // Lapels, braid and buttons, a voxel proud of the coat.
+    if (dz > 1 && yo >= 7 && yo <= 26.5 && !body(dx, yo, dz, 0) && body(dx, yo, dz, G)) {
+      const dxa = ax - op(yo);
+      if (dxa >= 0 && dxa < 1.2) {
+        if (undead) return cell(dx, yo, 0, 1.4, 74) < 0.35 ? C.goldDark(x, y, z) : shade(C.navyDark(x, y, z), 1.25);
+        return C.gold(x, y, z);
+      }
+      if (!undead) {
+        if (dxa >= 1.2 && dxa < 3.8 && yo >= 12.5 + dxa * 1.6) return dxa > 3 ? C.goldDark(x, y, z) : shade(C.navy(x, y, z), 1.16);
+        // Buttons, and the looped braid that frames each one.
+        const k = (yo - 8.2) % 3.6;
+        if (yo < 22 && dxa >= 2 && dxa < 3.2 && k >= 0 && k < 1.2) return C.gold(x, y, z);
+        if (yo < 22 && dxa >= 3.2 && dxa < 4.6 && k >= 0 && k < 0.7 && dx > 0) return C.goldDark(x, y, z);
+      } else {
+        const k = (yo - 8.6) % 3.4;
+        if (dxa >= 1.2 && dxa < 2.9 && k >= 0 && k < 1.5 && cell(dx, yo, 0, 3.4, 75) > 0.3) return k < 0.75 === dxa < 2 ? C.gold(x, y, z) : C.goldDark(x, y, z);
+      }
+    }
+
+    if (!body(dx, yo, dz, 0)) {
+      // Neck.
+      if (yo >= 24 && yo < 32 && se(dx, dz, 3.4, 3.1, 3)) return undead ? ((y & 3) === 0 ? DARK : C.boneDark(x, y, z)) : shade(C.skin(x, y, z), 0.82);
+      return 0;
+    }
+    if (inOpen && !undead) {
+      const depth = hd(yo) - dz;
+      if (depth < 1.3) return 0;
+      const v = (yo - 19.4) * 0.62;
+      if (yo >= 20.6 && ax < v && depth < 2.7) return shade(C.skin(x, y, z), 0.9);
+      // The open collar of the shirt, then pleats down the front.
+      if (yo >= 19.6 && ax < v + 1.3) return PAL.shirt[2];
+      if (ax < 0.5 && yo > 9 && yo < 19 && Math.floor(yo / 1.4) % 2 === 0) return 0x8a7656;
+      return shade(C.shirt(x, y, z), Math.floor((dx + 20) * 0.75) % 2 ? 0.9 : 1);
+    }
+    if (inOpen && undead) {
+      if (dz <= -3.2) return dz > -4.4 ? DARK : C.navy(x, y, z);
+      // Ribcage: a spine at the back, ribs hooping round to a breastbone, collarbones over the top.
+      const q = Math.hypot(dx / wr(yo), (dz - 0.3) / 4.3);
+      if (ax < 1 && dz < -1.7) return yo % 2.6 < 0.7 ? DARK : C.boneDark(x, y, z);
+      if (q <= 1) {
+        const rib = yo >= 8 && yo < 22.4 && (yo - 8) % 2.6 < 1.35;
+        if (q > 0.72 && rib) return dz > 1 ? C.bone(x, y, z) : C.boneDark(x, y, z);
+        if (ax < 1.2 && yo >= 12 && yo < 22.6 && dz > 2 && q > 0.6) return C.bone(x, y, z);
+        if (yo >= 22.8 && yo < 24.4 && q > 0.66 && dz > 0) return C.bone(x, y, z);
+        // What is left of the shirt hangs in strips from the shoulders.
+        if (q > 0.8 && dz > 0 && ax > 2.6 && yo > 13 + cell(dx, 0, 0, 1.4, 76) * 9) return yo % 2.6 > 1.4 ? shade(C.shirt(x, y, z), 1.25) : shade(C.shirt(x, y, z), 1.05);
+      }
+      return 0;
+    }
+    // The coat itself.
+    let c = C.navy(x, y, z);
+    if (ax < 0.7 && dz < 0 && yo >= 8 && yo < 26) c = shade(c, 0.78);
+    else if (yo < 2 || (yo >= 7 && yo < 7.8)) c = shade(c, 0.8);
+    if (undead) {
+      // Rot: ragged holes eaten through to the dark, and brown patches where the dye has gone.
+      const h = cell(dx + 40, yo, dz + 40, 3.2, 301) * 0.65 + cell(dx + 40, yo, dz + 40, 1.4, 302) * 0.35;
+      const shell = !body(dx, yo, dz, -G);
+      if (h < 0.3 && yo > 7.5 && yo < 26) {
+        if (shell) return 0;
+        if (!body(dx, yo, dz, -2 * G)) return h < 0.2 ? DARK : mix(C.leatherDark(x, y, z), DARK, 0.3);
+      } else if (h < 0.4 && shell) return mix(C.leather(x, y, z), C.navyDark(x, y, z), 0.35);
+      if (yo < 2.4 && shell && cell(dx, 9, dz, 1.4, 303) < 0.4) return 0;
+    }
+    return c;
   });
-  M.box(0, 24, 0, M.sx, 32, M.sz, (x, y, z) => (se(dxOf(x), dzOf(z), 3.4, 3.1, 3) ? (undead ? C.boneDark(x, y, z) : shade(C.skin(x, y, z), 0.82)) : null));
-
-  const inOpening = (x, y, z) => y >= 7 && y <= 26 && dzOf(z) > hd(y) - 3.4 && Math.abs(dxOf(x)) < op(y) + (undead ? (hash3(x, y, 0, 3) - 0.5) * 1.4 : 0);
-  if (!undead) {
-    for (let z = 0; z < M.sz; z++)
-      for (let y = 7; y <= 26; y++)
-        for (let x = 0; x < M.sx; x++) {
-          if (!M.has(x, y, z) || !inOpening(x, y, z)) continue;
-          const dz = dzOf(z);
-          if (dz > hd(y) - 1.3) {
-            M.clear(x, y, z);
-            continue;
-          }
-          const dx = dxOf(x);
-          const skinV = y >= 21 && Math.abs(dx) < (y - 19.2) * 0.62 && dz > hd(y) - 2.6;
-          if (skinV) M.set(x, y, z, shade(C.skin(x, y, z), 0.9));
-          else {
-            const pleat = (Math.floor(dx * 0.9) + (y >> 2)) & 1 ? 0.9 : 1;
-            M.set(x, y, z, shade(C.shirt(x, y, z), pleat * (dz > hd(y) - 2 ? 1 : 0.85)));
-          }
-        }
-    for (let y = 11; y <= 21; y += 2) {
-      const z = frontZ(M, 14, y);
-      if (z < 0) continue;
-      M.set(14, y, z, 0x8a7656);
-      M.set(15, y, z, 0x8a7656);
-      M.set(13 + ((y >> 1) & 1) * 3, y + 1, z, 0x9a8666);
-    }
-    for (const sx of [14, 15]) for (let y = 9; y < 12; y++) M.set(sx, y, frontZ(M, sx, y), 0x8a7656);
-  } else {
-    for (let z = 0; z < M.sz; z++)
-      for (let y = 7; y <= 26; y++)
-        for (let x = 0; x < M.sx; x++) if (M.has(x, y, z) && inOpening(x, y, z) && dzOf(z) > -3.2) M.clear(x, y, z);
-    for (let y = 8; y <= 26; y++) {
-      const wr = 5.5 + 1.6 * Math.sin(smoothstep(6, 17, y) * Math.PI * 0.5) - 0.5 * smoothstep(19, 26, y);
-      for (let z = 0; z < M.sz; z++)
-        for (let x = 0; x < M.sx; x++) {
-          const dx = dxOf(x);
-          const dz = dzOf(z) - 0.3;
-          if (dz > -3.3 && (dx / wr) ** 2 + (dz / 4.3) ** 2 <= 1) M.set(x, y, z, shade(C.shirt(x, y, z), 0.7 + (x & 1) * 0.22 + (y % 3 === 2 ? -0.12 : 0)));
-        }
-    }
-    for (const yr of [8, 10, 12, 14, 16, 18, 20]) {
-      const wr = 5.5 + 1.6 * Math.sin(smoothstep(6, 17, yr) * Math.PI * 0.5) - 0.5 * smoothstep(19, 26, yr);
-      for (let t = 0; t < Math.PI * 2; t += 0.04) {
-        const x = Math.floor(CX + wr * Math.sin(t));
-        const z = Math.floor(CZ + 0.3 + 4.3 * Math.cos(t));
-        if (z < CZ - 3) continue;
-        M.set(x, yr, z, C.bone(x, yr, z));
-        M.set(x, yr + 1, z, C.bone(x, yr + 1, z));
-        if (Math.cos(t) > 0.3) M.set(x, yr, z + 1, shade(C.bone(x, yr, z), 1.05));
-      }
-    }
-    for (let y = 8; y <= 22; y++) {
-      const z = frontZ(M, 14, y) + 1;
-      const w = y < 12 ? 1 : 2;
-      for (let x = 15 - w; x < 15 + w; x++) M.set(x, y, z, C.bone(x, y, z));
-    }
-    for (const s of [-1, 1])
-      for (let k = 0; k < 8; k++) {
-        const x = Math.floor(CX + s * (1 + k) - (s < 0 ? 0 : 0));
-        const y = 24 - (k >> 2);
-        const z = frontZ(M, x, y) + 1;
-        M.set(x, y, z, C.bone(x, y, z));
-        M.set(x, y + 1, z, shade(C.bone(x, y, z), 0.9));
-      }
-    for (let y = 8; y <= 25; y++) {
-      const z = CZ - 3;
-      const gap = (y & 3) === 0;
-      for (let x = 14; x <= 15; x++) M.set(x, y, z, gap ? DARK : C.boneDark(x, y, z));
-    }
-  }
-
-  const frontEdge = (x, y, z) => dzOf(z) > 1 && y >= 7 && y <= 26;
-  const lapelAt = (x, y, z) => {
-    if (!frontEdge(x, y, z)) return null;
-    const dxa = Math.abs(dxOf(x)) - op(y);
-    if (dxa < 0) return null;
-    if (dxa < 1.1) {
-      if (undead) return hash3(x, y >> 1, 0, 74) < 0.3 ? C.goldDark(x, y, z) : shade(C.navyDark(x, y, z), 1.25);
-      return dxOf(x) > 0 ? C.gold(x, y, z) : C.goldDark(x, y, z);
-    }
-    if (undead) return null;
-    if (y < 13 + dxa * 1.6 || dxa > 3.6) return null;
-    if (dxa > 2.7 && dxOf(x) > 0 && hash3(x, y, 0, 72) < 0.7) return C.goldDark(x, y, z);
-    return shade(C.navy(x, y, z), 1.14);
-  };
-
-  const before = M.data.slice();
-  proud(M, (x, y, z) => lapelAt(x, y, z) !== null, (x, y, z) => lapelAt(x, y, z));
-  for (const by of undead ? [] : [8, 11, 14, 17, 20, 23]) {
-    const x = Math.floor(CX - op(by) - 2.5);
-    const z = frontZ(M, x, by) + 1;
-    M.set(x, by, z, C.gold(x, by, z));
-    M.set(x, by + 1, z, shade(C.gold(x, by, z), 1.12));
-  }
-  if (undead)
-    for (const sd of [-1, 1])
-      for (const by of [9, 12, 15, 18, 21]) {
-        if (hash3(sd, by, 0, 75) < 0.25) continue;
-        const x = Math.floor(CX + sd * (op(by) + 1.2) - (sd < 0 ? 1 : 0));
-        const z = frontZ(M, x, by);
-        if (z < 0) continue;
-        for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) M.set(x + k, by + j, z + 1, k + j === 1 ? C.goldDark(x, by, z) : C.gold(x, by, z));
-      }
-
-  const colTop = (x, y, z) => {
-    const dx = dxOf(x);
-    const dz = dzOf(z);
-    if (y < 24 || y > 29) return null;
-    if (!se(dx, dz, 6.3, 5.0, 3) || se(dx, dz, 4.6, 3.4, 3)) return null;
-    if (dz > 0 && Math.abs(dx) < 2.6) return null;
-    if (y > (dz > 0 ? 27 : 29) - (undead ? 2 : 0)) return null;
-    return y === (dz > 0 ? 27 : 29) - (undead ? 2 : 0) ? (undead ? C.goldDark(x, y, z) : C.gold(x, y, z)) : y > 25 ? shade(C.navy(x, y, z), 1.12) : C.navy(x, y, z);
-  };
-  M.box(0, 24, 0, M.sx, 30, M.sz, colTop);
-  M.box(0, 24, 0, M.sx, 30, M.sz, (x, y, z) => {
-    const dx = dxOf(x);
-    const dz = dzOf(z);
-    if (!undead && dz > 0 && Math.abs(dx) >= 2.6 && Math.abs(dx) < 3.8 && y >= 24 && y <= 27 && se(dx, dz, 6.3, 5, 3)) return C.gold(x, y, z);
-    return null;
-  });
-
-  const yc = (x) => 17.5 - (x + 0.5 - 12.5) * 0.95;
-  const baldric = (x, y, z) => y >= 7 && y < 28 && Math.abs(y + 0.5 - yc(x)) < 1.9;
-  const bColor = (x, y, z) => {
-    const e = Math.abs(y + 0.5 - yc(x));
-    if (e > 1.45) return C.leatherDark(x, y, z);
-    return hash3(x, y, z, 81) < 0.07 ? shade(C.leather(x, y, z), 1.25) : C.leather(x, y, z);
-  };
-  proud(M, (x, y, z) => baldric(x, y, z) && inOpening(x, y, z), bColor);
-  proud(M, baldric, bColor);
-
-  const belt = (x, y, z) => y >= 2 && y < 7;
-  proud(M, belt, (x, y, z) => {
-    if (y === 2 || y === 6) return C.leatherDark(x, y, z);
-    if (y === 4 && (x + z) % 3 === 0) return shade(C.leatherDark(x, y, z), 0.8);
-    return C.leather(x, y, z);
-  });
-  proud(M, (x, y, z) => y >= 2 && y < 7 && (x + z) % 5 === 0 && y === 3, (x, y, z) => shade(C.leather(x, y, z), 1.2));
-
-  const frame = (x0, y0, w, h, hx, hy, hw2, hh) => (x, y, z) => {
-    if (dzOf(z) < 0) return null;
-    if (x < x0 || x >= x0 + w || y < y0 || y >= y0 + h) return null;
-    if (x >= hx && x < hx + hw2 && y >= hy && y < hy + hh) return null;
-    const edge = x === x0 || x === x0 + w - 1 || y === y0 || y === y0 + h - 1;
-    return edge ? shade(C.gold(x, y, z), 1.05) : C.gold(x, y, z);
-  };
-  const buckleW = frame(11, 1, 8, 7, 13, 3, 4, 3);
-  proud(M, (x, y, z) => buckleW(x, y, z) !== null, buckleW);
-  for (let x = 13; x < 16; x++) {
-    const z = frontZ(M, x, 4) + 0;
-    if (z >= 0 && M.get(x, 4, z) && ((M.get(x, 4, z) & 0xffffff) !== 0)) M.set(x, 4, z, C.goldDark(x, 4, z));
-  }
-  const chestB = frame(9, 14, 7, 7, 11, 16, 3, 3);
-  proud(M, (x, y, z) => chestB(x, y, z) !== null, chestB);
-  for (let x = 11; x < 14; x++) {
-    const z = frontZ(M, x, 17);
-    if (z >= 0) M.set(x, 17, z, C.leatherDark(x, 17, z));
-  }
-
-  proud(M, (x, y, z) => dzOf(z) > 0 && x >= 20 && x < 25 && y >= 0 && y < 8 && y > 1 + (x - 20) * 0.1, (x, y, z) => (y === 7 || x === 20 ? C.leatherDark(x, y, z) : C.leather(x, y, z)));
-  proud(M, (x, y, z) => dzOf(z) > 0 && x >= 20 && x < 25 && y >= 1 && y < 8, (x, y, z) => (y >= 6 ? shade(C.leather(x, y, z), 0.8) : C.leather(x, y, z)));
-
-  for (let y = 8; y < 26; y++) {
-    for (let z2 = 0; z2 < M.sz; z2++) {
-      if (!M.has(14, y, z2)) continue;
-      if (dzOf(z2) < 0 && !baldric(14, y, z2)) {
-        M.set(14, y, z2, shade(M.get(14, y, z2) & 0xffffff, 0.78));
-        M.set(15, y, z2, shade(M.get(15, y, z2) & 0xffffff, 0.78));
-      }
-      break;
-    }
-  }
-
-  relief(M, before);
-  if (undead) tatter(M, { patch: 0.36, bone: 0.08, nibble: 0.15, seed: 1 });
-  return M;
 }
 
 /* --------------------------------------------------------------- head */
-export const HEAD = { ox: 11, oy: 4, oz: 11 };
-
 export function paintHead(undead) {
   usePal(undead);
-  const M = new VoxelModel(22, 26, 22);
-  const CX = 11;
-  const CZ = 11;
-  const HY = 4;
-  const dxOf = (x) => x + 0.5 - CX;
-  const dzOf = (z) => z + 0.5 - CZ;
-  const yrOf = (y) => y - HY;
-
-  if (!undead) {
-    M.box(0, HY, 0, M.sx, HY + 12, M.sz, (x, y, z) => {
-      const yr = yrOf(y);
-      const hwv = (yr < 1 ? 4.7 : yr < 2 ? 5.2 : 6) - Math.max(0, yr - 9.5) * 0.7;
-      const hdv = 6 - Math.max(0, yr - 9.5) * 0.7;
-      if (!se(dxOf(x), dzOf(z), hwv, hdv, 4)) return null;
-      const dx = Math.abs(dxOf(x));
-      let f = yr < 1 ? 0.8 : yr < 2 ? 0.9 : yr < 4 && dx > 3 ? 1.05 : 1;
-      if (yr >= 3 && yr <= 4 && dx > 3.5 && dx < 5.5 && dzOf(z) > 2) f *= 1.06;
-      return shade(C.skin(x, y, z), f);
-    });
-    const hairMask = (x, y, z) => {
-      const yr = yrOf(y);
-      const dz = dzOf(z);
-      const dx = Math.abs(dxOf(x));
-      return yr >= 2 && yr <= 11 && (dz < -2.3 || (dx > 4.9 && dz < 3.2) || yr >= 10);
-    };
-    recolor(M, hairMask, (x, y, z) => C.hair(x, y, z));
-    for (let x = 5; x < 17; x++) {
-      const low = -3 + Math.floor(hash3(x, 0, 0, 91) * 3.5);
-      for (let yr = low; yr < 9; yr++) {
-        const z = CZ - 7 + (hash3(x, yr, 0, 92) < 0.25 ? 1 : 0);
-        for (let k = 0; k < 2; k++) M.set(x, HY + yr, z + k, C.hair(x, HY + yr, z + k));
-      }
-    }
-    for (const s of [-1, 1])
-      for (let yr = 1; yr < 9; yr++) {
-        const lo = 1 + Math.floor(hash3(s, yr, 0, 93) * 2);
-        if (yr < lo) continue;
-        const x = s < 0 ? CX - 7 : CX + 6;
-        for (let z = CZ - 5; z <= CZ + (yr > 5 ? 1 : 0); z++) {
-          if ((z + yr) % 5 === 0) continue;
-          M.set(x, HY + yr, z, C.hair(x, HY + yr, z));
-        }
-      }
-    for (const s of [-1, 1]) {
-      const x = s < 0 ? CX - 6 : CX + 5;
-      for (const yr of [4, 5, 6]) {
-        M.set(x + (s < 0 ? -1 : 1), HY + yr, CZ, shade(C.skin(x, yr, 0), 0.88));
-      }
-    }
-    const fz = (x, yr) => frontZ(M, x, HY + yr);
-    const put = (x, yr, c, dz = 0) => {
-      const z = fz(x, yr);
-      if (z >= 0) M.set(x, HY + yr, z + dz, c);
-    };
-    for (const xs of [[7, 8, 9], [14, 13, 12]]) {
-      put(xs[0], 6, 0xe9e2d2);
-      put(xs[1], 6, 0x1c120c);
-      put(xs[2], 6, 0xd6cfbf);
-      put(xs[0], 5, shade(C.skin(xs[0], 5, 0), 0.8));
-      put(xs[1], 5, shade(C.skin(xs[1], 5, 0), 0.84));
-      put(xs[2], 5, shade(C.skin(xs[2], 5, 0), 0.86));
-    }
-    for (const [x, d] of [[6, 0], [7, 0], [8, -0], [9, 0], [12, 0], [13, 0], [14, 0], [15, 0]]) {
-      const inner = x === 9 || x === 12;
-      put(x, 7, C.hair(x, 7, 0), 0);
-      put(x, 7, shade(0x1a1210, 1 + d), 1);
-      if (inner) put(x, 6, shade(C.skin(x, 6, 0), 0.6), 0);
-    }
-    for (const x of [10, 11]) {
-      for (const yr of [4, 5, 6]) put(x, yr, shade(C.skin(x, yr, 0), 1.06), 1);
-      put(x, 4, shade(C.skin(x, 4, 0), 1.1), 2);
-      put(x, 3, shade(C.skin(x, 3, 0), 0.72), 1);
-    }
-    put(9, 4, shade(C.skin(9, 4, 0), 0.82), 0);
-    put(12, 4, shade(C.skin(12, 4, 0), 0.82), 0);
-    for (let x = 8; x <= 13; x++) put(x, 2, 0x6a3226, 0);
-    put(13, 3, 0x7a4234, 0);
-    put(8, 1, shade(C.skin(8, 1, 0), 0.9), 0);
-    for (let x = 9; x <= 12; x++) put(x, 1, shade(C.skin(x, 1, 0), 0.9), 0);
-    for (const x of [6, 7, 15, 16]) put(x, 3, shade(C.skin(x, 3, 0), 0.8), 0);
-    for (const x of [9, 10, 11, 12]) put(x, 0, shade(C.skin(x, 0, 0), 0.75), 0);
-  } else {
-    M.box(0, HY + 2, 0, M.sx, HY + 14, M.sz, (x, y, z) => {
-      const yr = yrOf(y);
-      const dx = dxOf(x);
-      const dz = dzOf(z);
-      let ok;
-      if (yr >= 5) ok = se(dx, dz, 6.4, 6.3, 2.7 + Math.max(0, yr - 11) * 0.35);
-      else if (yr >= 3) ok = se(dx, dz, 5.9, 5.6, 3.4);
-      else ok = se(dx, dz, 4.7, 5.1, 3.4);
-      if (!ok) return null;
-      const base = C.bone(x, y, z);
-      const stain = hash3(x >> 1, y >> 1, z >> 1, 97);
-      if (stain < 0.16) return mix(base, 0x4e4030, 0.42);
-      if (stain > 0.93) return shade(base, 0.8);
-      return yr < 3 ? shade(base, 0.9) : yr >= 9 ? shade(base, 0.85) : base;
-    });
-    const fz = (x, yr) => frontZ(M, x, HY + yr);
-    const sockets = [[5, 9], [13, 17]];
-    for (const [x0, x1] of sockets) {
-      for (let yr = 4; yr <= 7; yr++)
-        for (let x = x0; x < x1; x++) {
-          const outer = x === (x0 === 5 ? x0 : x1 - 1);
-          const corner = (x === x0 || x === x1 - 1) && (yr === 4 || yr === 7);
-          if (corner || (yr === 4 && outer)) continue;
-          const z = fz(x, yr);
-          if (z < 0) continue;
-          for (let k = 0; k < 3; k++) M.clear(x, HY + yr, z - k);
-          for (let k = 3; k < 5; k++) M.set(x, HY + yr, z - k, 0x0b0705);
-        }
-      const gx = x0 === 5 ? 7 : 14;
-      const gz = fz(gx, 5);
-      M.set(gx, HY + 5, gz - 3, 0x2fbf6a, true);
-      M.set(gx, HY + 5, gz - 2, 0x8cffb4, true);
-    }
-    for (const [x, yr] of [[10, 3], [11, 3], [10, 2], [11, 2], [9, 2], [12, 2]]) {
-      const z = fz(x, yr);
-      if (z < 0) continue;
-      for (let k = 0; k < 3; k++) M.clear(x, HY + yr, z - k);
-      for (let k = 3; k < 5; k++) M.set(x, HY + yr, z - k, 0x0b0705);
-    }
-    for (const x of [10, 11]) {
-      const z = fz(x, 4);
-      if (z >= 0) M.set(x, HY + 4, z, shade(C.bone(x, 4, z), 1.12));
-    }
-    for (let x = 5; x <= 16; x++) {
-      const z = fz(x, 8);
-      if (z >= 0 && !(x === 10 || x === 11)) M.set(x, HY + 8, z + 1, shade(C.bone(x, 8, z), 0.92));
-    }
-    for (const x of [4, 5, 16, 17]) {
-      for (const yr of [3, 4]) {
-        const z = fz(x, yr);
-        if (z >= 0) M.set(x, HY + yr, z + 1, shade(C.bone(x, yr, z), 1.1));
-      }
-    }
-    for (let x = 6; x <= 15; x++) {
-      const z = fz(x, 2);
-      if (z < 0) continue;
-      M.set(x, HY + 2, z, x % 2 === 0 ? shade(C.bone(x, 2, z), 1.12) : 0x30261a);
-      M.set(x, HY + 2, z + 1, x % 2 === 0 ? shade(C.bone(x, 2, z), 1.2) : 0x30261a);
-      if (x > 6 && x < 15 && fz(x, 7) >= 0) M.set(x, HY + 7, fz(x, 7) + 1, shade(C.bone(x, 7, 0), 1.08));
-    }
-    for (let k = 0; k < 8; k++) {
-      const x = 12 + (k >> 1);
-      const yr = 13 - k;
-      const z = fz(x, yr);
-      if (yr >= 9 && z >= 0) M.set(x, HY + yr, z, 0x3a3022);
-    }
-    M.box(10, HY - 4, CZ - 4, 12, HY - 1, CZ - 2, (x, y, z) => ((y & 1) === 0 ? C.bone(x, y, z) : C.boneDark(x, y, z)));
-  }
-
   const BY = undead ? 10 : 8;
-  const bandana = (x, y, z) => {
-    const yr = yrOf(y);
-    return yr >= BY && yr <= BY + 3;
-  };
-  const before = M.data.slice();
-  const band = (x, y, z) => {
-    const yr = yrOf(y);
-    if (undead && hash3(x, y, z, 5) < 0.08) return null;
-    if (yr === BY || yr === BY + 3) return shade(C.red(x, y, z), 0.78);
-    return C.red(x, y, z);
-  };
-  recolor(M, bandana, band);
-  proud(M, bandana, band);
-  proud(M, (x, y, z) => yrOf(y) === BY || yrOf(y) === BY + 3, (x, y, z) => shade(C.red(x, y, z), 0.7));
-  for (let x = CX + 4; x <= CX + 7; x++)
-    for (let y = HY + BY - 1; y <= HY + BY + 3; y++)
-      for (let z = CZ - 8; z <= CZ - 4; z++) {
-        const d = Math.hypot(x - (CX + 5.5), y - (HY + BY + 1), z - (CZ - 6));
-        if (d < 2.6 && !M.has(x, y, z)) M.set(x, y, z, shade(C.red(x, y, z), d > 1.6 ? 0.82 : 1));
+  let shape;
+  if (!undead) {
+    const hwv = (yr) => (yr < 1 ? 4.7 : yr < 2 ? 5.2 : 6) - Math.max(0, yr - 9.5) * 0.7;
+    const hdv = (yr) => 6 - Math.max(0, yr - 9.5) * 0.7;
+    shape = (dx, yr, dz, g = 0) => yr >= 0 && yr < 12 && se(dx, dz, hwv(yr) + g, hdv(yr) + g, 4);
+  } else {
+    shape = (dx, yr, dz, g = 0) => {
+      if (yr < 2 || yr >= 14) return false;
+      if (yr >= 5) return se(dx, dz, 6.4 + g, 6.3 + g, 2.7 + Math.max(0, yr - 11) * 0.35);
+      if (yr >= 3) return se(dx, dz, 5.9 + g, 5.6 + g, 3.4);
+      return se(dx, dz, 4.7 + g, 5.1 + g, 3.4);
+    };
+  }
+  const knot = (dx, yr, dz) => ell(dx - 5.4, yr - BY - 1.6, dz + 6, 2.5, 2.3, 2.3);
+
+  return carve([-10, 10, -6, 16, -10, 10], (dx, yr, dz, x, y, z) => {
+    const ax = Math.abs(dx);
+    const inside = shape(dx, yr, dz);
+    // The bandana, bound round the brow and knotted behind the left ear.
+    if (yr >= BY && yr < BY + 3.7) {
+      if (knot(dx, yr, dz)) return ell(dx - 5.4, yr - BY - 1.6, dz + 6, 1.6, 1.5, 1.5) ? C.red(x, y, z) : shade(C.red(x, y, z), 0.8);
+      if (shape(dx, yr, dz, G)) {
+        if (undead && cell(dx, yr, dz, 1.4, 5) < 0.1 && !inside) return 0;
+        if (yr < BY + 0.7 || yr >= BY + 3) return shade(C.red(x, y, z), 0.74);
+        return cell(dx + dz, yr, 0, 1.4, 6) < 0.25 ? shade(C.red(x, y, z), 0.86) : C.red(x, y, z);
       }
-  relief(M, before);
-  return M;
+    }
+    const ahead = !inside && shape(dx, yr, dz - G);
+    const face = inside && !shape(dx, yr, dz + G) && dz > 0;
+
+    if (!undead) {
+      if (ahead) {
+        // Stern brows and a blunt nose stand proud of the face.
+        const brow = 7.1 + ax * 0.2;
+        if (ax >= 0.9 && ax < 4.9 && yr >= brow && yr < brow + 1) return PAL.hair[1];
+        if (ax < 1.05 && yr >= 3.5 && yr < 6.2) return shade(C.skin(x, y, z), 1.06);
+      }
+      if (!inside && shape(dx, yr, dz - 2 * G) && ax < 0.7 && yr >= 3.6 && yr < 5) return shade(PAL.skin[3], 1.08);
+      // Hair: over the ears and down the back of the neck in ragged locks.
+      if (!inside) {
+        const lock = cell(dx, 0, dz, 1.4, 91);
+        if (dz < -1 && shape(dx, Math.min(yr, 8), dz, 1.3) && yr < 9 && yr > -3.4 + lock * 3.6) return C.hair(x, y, z);
+        if (ax > 5.4 && dz < 3.6 - lock && shape(dx, yr, dz, 1.3) && yr < 9 && yr > 2.2 + lock * 2.4) return C.hair(x, y, z);
+        if (ax >= 6 && ax < 7 && Math.abs(dz - 0.6) < 1.3 && yr >= 4 && yr < 7) return shade(C.skin(x, y, z), 0.88);
+        return 0;
+      }
+      if (yr >= 2 && (dz < -2.3 || (ax > 4.9 && dz < 3.2) || yr >= 10)) return C.hair(x, y, z);
+      if (face) {
+        if (yr >= 5.8 && yr < 7.1 && ax >= 1.5 && ax < 4.3) return ax >= 2.2 && ax < 3.5 ? 0x1c120c : 0xe9e2d2;
+        if (yr >= 7.1 && yr < 7.7 && ax >= 1.3 && ax < 4.5) return shade(PAL.skin[0], 0.72);
+        if (yr >= 5.1 && yr < 5.8 && ax >= 1.5 && ax < 4.3) return shade(C.skin(x, y, z), 0.86);
+        if (yr >= 2.9 && yr < 3.5 && ax < 1.4) return shade(PAL.skin[0], 0.72);
+        if (yr >= 1.9 && yr < 2.6 && ax < 2.3) return 0x6a3226;
+        if (yr >= 1.2 && yr < 1.9 && ax < 1.6) return shade(C.skin(x, y, z), 0.9);
+        if (yr >= 2.6 && yr < 4.6 && ax >= 4.2) return shade(C.skin(x, y, z), 0.84);
+      }
+      // A shadow of stubble along the jaw.
+      if (yr < 2.4 && !shape(dx, yr, dz, -G) && cell(dx, yr, dz, 0.7, 92) < 0.5) return shade(PAL.skin[0], 0.8);
+      return shade(C.skin(x, y, z), yr < 1 ? 0.82 : yr < 2 ? 0.92 : 1);
+    }
+
+    // The skull.
+    if (ax < 1 && yr >= -4 && yr < 2.4 && dz >= -4 && dz < -2) return Math.floor((yr + 4) * 0.8) % 2 ? C.bone(x, y, z) : C.boneDark(x, y, z);
+    if (ahead) {
+      if (yr >= 7.9 && yr < 8.9 && ax >= 1 && ax < 5.7) return shade(C.bone(x, y, z), 0.9);
+      if (yr >= 3 && yr < 4.4 && ax >= 3.8 && ax < 5.8) return shade(PAL.bone[3], 1.06);
+    }
+    if (!inside) return 0;
+    let fz = dz;
+    while (shape(dx, yr, fz + G)) fz += G;
+    const depth = fz - dz;
+    // Eye sockets, each with a mote of cursed light far inside, and the hole of the nose.
+    const sock = ((ax - 3.7) / 2.2) ** 2 + ((yr - 6) / 1.95) ** 2;
+    if (dz > 0 && sock <= 1) {
+      if (depth < 3) return 0;
+      if (depth < 4.3) return sock < 0.12 ? (depth < 3.6 ? 0x8cffb4 : 0x2fbf6a) | GLOW : 0x0b0705;
+    }
+    if (dz > 0 && yr >= 2 && yr < 4.4 && ax < (4.4 - yr) * 0.5 + 0.35) {
+      if (depth < 2.6) return 0;
+      if (depth < 3.8) return 0x0b0705;
+    }
+    if (face) {
+      // Upper teeth.
+      if (yr < 3.3 && ax < 5.3) return Math.floor((dx + 20) * K) % 2 ? (yr < 2.7 ? PAL.bone[3] : PAL.bone[2]) : 0x30261a;
+      if (sock <= 1.5 && sock > 1) return C.boneDark(x, y, z);
+    }
+    const stain = cell(dx + 20, yr, dz + 20, 1.4, 97);
+    if (stain < 0.14) return mix(PAL.bone[1], 0x4e4030, 0.42);
+    // A crack over the brow.
+    if (dz > 2 && yr > 8.6 && Math.abs(dx - 2.2 - (yr - 8.6) * 0.45) < 0.36 && !shape(dx, yr, dz, -G)) return 0x3a3022;
+    return shade(C.bone(x, y, z), yr < 3 ? 0.9 : yr >= 11 ? 0.88 : 1);
+  });
 }
 
 export function paintJaw() {
   usePal(true);
-  const M = new VoxelModel(14, 6, 14);
-  const CX = 7;
-  const CZ = 7;
-  M.box(0, 0, 0, 14, 4, 14, (x, y, z) => {
-    const dx = x + 0.5 - CX;
-    const dz = z + 0.5 - CZ - 1.4;
-    if (!se(dx, dz, 4.5, 5.6, 3)) return null;
-    if (y >= 2 && se(dx, dz, 3.1, 4.3, 3)) return null;
-    if (y === 3) return dz > -1 && ((x + z) & 1) === 0 ? 0x2a2218 : shade(C.bone(x, y, z), 1.08);
-    return y === 0 ? shade(C.bone(x, y, z), 0.85) : C.bone(x, y, z);
-  });
-  for (let x = 4; x < 10; x += 2) {
-    let zf = -1;
-    for (let z = M.sz - 1; z >= 0 && zf < 0; z--) if (M.has(x, 3, z)) zf = z;
-    if (zf >= 0) M.set(x, 4, zf, shade(C.bone(x, 4, zf), 1.2));
-  }
-  for (const s of [-1, 1])
-    for (let y = 3; y < 6; y++) {
-      const x = s < 0 ? 2 : 11;
-      M.set(x, y, 3, C.bone(x, y, 3));
-      M.set(x, y, 4, C.boneDark(x, y, 4));
+  return carve([-6, 6, -4, 4, -2, 11], (dx, uy, uz, x, y, z) => {
+    const ax = Math.abs(dx);
+    const dz = uz - 4.8;
+    const outer = se(dx, dz, 4.5, 5.6, 3);
+    const inner = se(dx, dz, 3.1, 4.3, 3);
+    if (uy >= -3.2 && uy < 0.8 && outer && !(uy >= -1.2 && inner)) {
+      if (uy >= -0.1) return dz > -1 && Math.floor((dx + dz + 20) * K) % 2 ? 0x2a2218 : PAL.bone[2];
+      return shade(C.bone(x, y, z), uy < -2.4 ? 0.85 : 1);
     }
-  return M;
+    // Lower teeth, and the hinges that rise to the skull.
+    if (uy >= 0.8 && uy < 1.6 && outer && !se(dx, dz, 3.7, 4.8, 3) && dz > 0.5 && Math.floor((dx + dz + 20) * K) % 2 === 0) return PAL.bone[3];
+    if (ax >= 3.5 && ax < 4.7 && uy >= 0.8 && uy < 2.8 && uz >= -0.8 && uz < 1.2) return uz < 0.2 ? C.bone(x, y, z) : C.boneDark(x, y, z);
+    return 0;
+  });
 }
 
 /* ---------------------------------------------------------------- hat */
-export const HAT = { ox: 20, oy: 2, oz: 21 };
-
+/** A tricorn: point to the front, the three brims turned up between the corners and edged in braid. */
 export function paintHat(undead) {
   usePal(undead);
-  const M = new VoxelModel(40, 26, 42);
-  const CX = 20;
-  const CZ = 21;
-  const V = [[-18.4, 9.2], [18.4, 9.2], [0, -16.8]];
-  const edges = [[0, 1], [1, 2], [2, 0]];
-  const orient = (() => {
-    const [x0, z0] = V[0];
-    const [x1, z1] = V[1];
-    const [x2, z2] = V[2];
-    return (x1 - x0) * (z2 - z0) - (z1 - z0) * (x2 - x0) > 0 ? 1 : -1;
-  })();
-  const info = (px, pz) => {
-    let dmin = 1e9;
-    for (const [a, b] of edges) {
-      const [x0, z0] = V[a];
-      const [x1, z1] = V[b];
+  const V = [[0, 18.4], [-18.6, -10], [18.6, -10]];
+  const lift = (px, pz) => {
+    let d = 1e9;
+    for (let i = 0; i < 3; i++) {
+      const [x0, z0] = V[i];
+      const [x1, z1] = V[(i + 1) % 3];
       const ex = x1 - x0;
       const ez = z1 - z0;
-      const len = Math.hypot(ex, ez);
-      dmin = Math.min(dmin, (((px - x0) * -ez + (pz - z0) * ex) / len) * orient);
+      d = Math.min(d, ((px - x0) * ez - (pz - z0) * ex) / Math.hypot(ex, ez));
     }
     let dv = 1e9;
     for (const [vx, vz] of V) dv = Math.min(dv, Math.hypot(px - vx, pz - vz));
-    return { d: dmin, dv };
+    return [d, 7 * smoothstep(1.5, 9, dv) * clamp(1 - d / 4.8, 0, 1) ** 1.7];
   };
-
-  const H = [];
-  for (let z = 0; z < M.sz; z++) {
-    H[z] = [];
-    for (let x = 0; x < M.sx; x++) {
-      const px = x + 0.5 - CX;
-      const pz = z + 0.5 - CZ;
-      const { d, dv } = info(px, pz);
-      const dd = d;
-      if (dd < 0.2) {
-        H[z][x] = null;
-        continue;
-      }
-      const W = 4.6;
-      const edge = clamp(1 - dd / W, 0, 1);
-      const cf = smoothstep(1.5, 9, dv);
-      const lift = 6.6 * cf * edge ** 1.7;
-      H[z][x] = { h: 2 + lift, dd, dv, lift };
-    }
-  }
-  const base = (x, z) => (H[z]?.[x] ? H[z][x].h : -1);
-  for (let z = 0; z < M.sz; z++)
-    for (let x = 0; x < M.sx; x++) {
-      const c = H[z][x];
-      if (!c) continue;
-      const h = Math.floor(c.h);
-      const nb = Math.min(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => (base(x + a, z + b) < 0 ? h : Math.floor(base(x + a, z + b)))));
-      const lo = Math.max(0, Math.min(h - 2, nb));
-      for (let y = lo; y <= h; y++) {
-        const top = y === h;
-        const trim = c.dd < 1.2 && top;
-        const rim = c.dd < 1.6;
-        const trimC = (xx, yy, zz) => (undead ? C.hatTrim(xx, yy, zz) : (xx + zz) % 4 === 0 ? C.goldDark(xx, yy, zz) : C.gold(xx, yy, zz));
-        let col;
-        if (trim && hash3(x, y, z, 5) < 0.95) col = trimC(x, y, z);
-        else if (rim && y >= h - 1 && c.lift > 0.4 && hash3(x, y, z, 6) < 0.12) col = trimC(x, y, z);
-        else {
-          col = C.hat(x, y, z);
-          if (c.lift > 1.5 && c.dd > 1.7) col = shade(col, 1 + (c.lift / 6.6) * 0.14);
-          if (!top) col = shade(col, 0.82);
-        }
-        if (undead && hash3(x, y, z, 7) < 0.05 && c.dd < 2.5) continue;
-        M.set(x, y, z, col);
+  const trim = (x, y, z) => (undead ? C.hatTrim(x, y, z) : (x + z) % 5 === 0 ? C.goldDark(x, y, z) : C.gold(x, y, z));
+  return carve([-20, 20, -2, 10, -12, 20], (dx, uy, dz, x, y, z) => {
+    const [d, h] = lift(dx, dz);
+    if (d > 0.15) {
+      const [, hin] = lift(dx * 0.93, (dz + 0.5) * 0.93 - 0.5);
+      if (uy <= h && uy > Math.min(h, hin) - 1.5) {
+        if (undead && d < 2.6 && cell(dx, uy, dz, 1.4, 7) < 0.12) return 0;
+        if (d < 1.25 && uy > h - 1.4) return trim(x, y, z);
+        const c = C.hat(x, y, z);
+        return uy > h - 0.75 ? (h > 1.6 ? shade(c, 1.12) : c) : shade(c, 0.82);
       }
     }
-  for (let z = 0; z < M.sz; z++)
-    for (let x = 0; x < M.sx; x++) {
-      const dx = x + 0.5 - CX;
-      const dz = z + 0.5 - CZ - 0.6;
-      const r = Math.hypot(dx / 8.4, dz / 8.4);
-      if (r > 1) continue;
-      const top = 2 + 6.6 - r ** 3.2 * 2.2;
-      for (let y = 2; y < top; y++) {
-        const band = y === 4 || y === 5;
-        let col = C.hat(x, y, z);
-        if (band) col = shade(col, 0.78);
-        else if (y > 6) col = shade(col, 1 + (y - 6) * 0.025);
-        if (y > top - 1.4 && hash3(x, y, z, 9) < 0.3) col = shade(col, 1.15);
-        M.set(x, y, z, col);
-      }
+    // The crown.
+    const r = Math.hypot(dx, dz + 0.4) / 8.4;
+    if (r <= 1 && uy >= -1 && uy < 6.8 - r ** 3.2 * 2.3) {
+      const c = C.hat(x, y, z);
+      return uy >= 1.8 && uy < 3.6 ? shade(c, 0.74) : uy > 5.6 ? shade(c, 1.12) : c;
     }
-  return M;
+    return 0;
+  });
 }
 
+/** The loose tails of the bandana. */
 export function paintKnot(undead) {
   usePal(undead);
-  const M = new VoxelModel(16, 24, 6);
   const tails = [
-    { x0: 3, len: 15, tilt: 0.3, w: 3, seed: 1 },
-    { x0: 6, len: 12, tilt: 0.05, w: 3, seed: 2 },
-    { x0: 8, len: 9, tilt: -0.28, w: 2, seed: 3 },
+    { x0: -1.6, len: 15, tilt: 0.3, w: 3, seed: 1 },
+    { x0: 1.4, len: 12, tilt: 0.05, w: 2.8, seed: 2 },
+    { x0: 3.6, len: 9, tilt: -0.28, w: 2, seed: 3 },
   ];
-  for (const { x0, len, tilt, w, seed } of tails)
-    for (let k = 0; k < len; k++) {
-      const x = Math.round(x0 + k * tilt);
-      const fray = k > len - 5 && hash3(k, seed, 0, 5) < 0.4 ? 1 : 0;
-      const ww = Math.max(1, w - (k > len - 4 ? 1 : 0) - fray);
-      for (let i = 0; i < ww; i++) {
-        const xx = x + i;
-        const y = 23 - k;
-        const c = shade(C.red(xx, y, 2), k > 2 ? 1 : 0.8);
-        M.set(xx, y, 2, c);
-        M.set(xx, y, 3, shade(c, 0.9));
-      }
+  return carve([-6, 10, -24, 2, -2, 2], (ux, uy, uz, x, y, z) => {
+    if (Math.abs(uz) > 0.7) return 0;
+    const k = -uy;
+    if (k < 2.6 && ux > -3.6 && ux < 4.4 && k > -1) return uz > 0 ? shade(C.red(x, y, z), 1.08) : C.red(x, y, z);
+    for (const t of tails) {
+      if (k < 0 || k > t.len) continue;
+      const cx = t.x0 + k * t.tilt + t.w / 2;
+      const fray = k > t.len - 4 ? cell(ux, t.seed, 0, 0.7, 5) * 1.4 + (k - t.len + 4) * 0.22 : 0;
+      if (Math.abs(ux - cx) < t.w / 2 - fray) return shade(C.red(x, y, z), uz > 0 ? (k > 8 ? 0.84 : 1) : 0.8);
     }
-  for (let x = 2; x < 10; x++) for (let y = 21; y < 24; y++) if (hash3(x, y, 0, 8) < 0.8) M.set(x, y, 2, shade(C.red(x, y, 2), 1.08)), M.set(x, y, 3, C.red(x, y, 3));
-  return M;
+    return 0;
+  });
 }
 
 /* ---------------------------------------------------------------- arm */
-export const ARM = { ox: 6, pivot: 30, oz: 6, elbow: 17, hand: 3.5 };
+/** Units below the shoulder pivot of the elbow and the grip of the hand. */
+export const ARM = { elbow: 13, hand: 26.5 };
 
 export function paintArm(undead, side, grip) {
   usePal(undead);
-  const M = new VoxelModel(12, 36, 12);
-  const CX = 6;
-  const CZ = 6;
-  const dxOf = (x) => x + 0.5 - CX;
-  const dzOf = (z) => z + 0.5 - CZ;
-  const sleeveR = (y) => {
-    if (y >= 18) return 4.05;
-    if (y >= 12) return 3.7 + 0.35 * smoothstep(12, 10, y) + (y < 14 ? 0.4 : 0);
-    return 3.7;
-  };
-  const sleeveBottom = 10;
-  if (!undead) M.box(0, sleeveBottom, 0, M.sx, 34, M.sz, (x, y, z) => {
-    if (!se(dxOf(x), dzOf(z), sleeveR(y), sleeveR(y), 3.4)) return null;
-    const out = side * dxOf(x) + 4;
-    if (y + 0.5 > 32.4 - out * 0.38 - (Math.abs(dzOf(z)) > 3 ? 0.8 : 0)) return null;
-    if (undead && y < 17 + 3 && hash3(x, y, z, 21) < (20 - y) * 0.14 - 0.1 + (y <= sleeveBottom ? 0.4 : 0)) return null;
-    let f = 1;
-    if (y >= 16 && y <= 19) f = 0.88 + (y === 17 ? -0.1 : 0);
-    if (!undead && y <= 14 && y >= 10) f *= 0.96;
-    if (hash3(0, y, (x + z) >> 1, 22) < 0.1) f *= 0.88;
-    return shade(C.navy(x, y, z), f);
-  });
-
-  if (!undead) {
-    M.box(0, 7, 0, M.sx, 10, M.sz, (x, y, z) => {
-      if (!se(dxOf(x), dzOf(z), 4.3, 4.3, 3)) return null;
-      if (y === 7 && hash3(x, y, z, 23) < 0.45) return null;
-      return shade(C.shirt(x, y, z), y === 7 ? 0.82 : 1);
+  // `y` runs up the arm from the fingertips (0) to the shoulder pivot (30), as the rig was first drawn.
+  const cut = (dx, y, dz, top) => y + 0.5 > top - (side * dx + 4) * 0.39 - (Math.abs(dz) > 3 ? 0.8 : 0);
+  if (!undead)
+    return carve([-6, 6, -30, 6, -6, 6], (dx, uy, dz, x, y, z) => {
+      const yy = uy + 30;
+      const out = dx * side;
+      // The wide turned-back cuff, braided top and bottom and set with buttons.
+      if (yy >= 9.6 && yy < 15.4 && se(dx, dz, 5.1, 5.1, 3.4)) {
+        if (!se(dx, dz, 5.1 - G, 5.1 - G, 3.4)) {
+          if (yy >= 14.4 || yy < 10.5) return (x + z) % 4 === 0 ? C.goldDark(x, y, z) : C.gold(x, y, z);
+          if (out > 2 && Math.abs(dz) < 3.6 && Math.abs((Math.abs(dz) % 2.4) - 1.2) < 0.45 && yy >= 11.6 && yy < 13.2) return C.gold(x, y, z);
+        }
+        return yy < 10.5 ? C.navyDark(x, y, z) : shade(C.navy(x, y, z), 1.1);
+      }
+      if (yy >= 15.4 && yy < 34 && se(dx, dz, 4.05, 4.05, 3.4) && !cut(dx, yy, dz, 32.4)) {
+        let f = 1;
+        if (yy >= 16 && yy < 19.4) f = yy >= 17 && yy < 18 ? 0.78 : 0.9;
+        else if (cell(0, yy, dx + dz, 1.4, 22) < 0.12) f = 0.88;
+        return f === 1 ? C.navy(x, y, z) : shade(C.navy(x, y, z), f);
+      }
+      // A frill of shirt at the wrist, then the fist.
+      if (yy >= 6.8 && yy < 9.6 && se(dx, dz, 4.3, 4.3, 3)) {
+        if (yy < 7.9 && cell(dx, 0, dz, 0.7, 23) < 0.45) return 0;
+        return shade(C.shirt(x, y, z), yy < 7.9 ? 0.84 : 1);
+      }
+      if (yy >= 5.6 && yy < 7.6 && se(dx, dz, 3.1, 3.1, 3)) return shade(C.skin(x, y, z), 0.9);
+      if (yy >= 0 && yy < 6.4 && Math.abs(dx) < 2.7 && Math.abs(dz) < 3.3 && !(Math.abs(dx) > 2 && Math.abs(dz) > 2.6)) {
+        if (yy < 0.7) return shade(C.skin(x, y, z), 0.82);
+        // Knuckles down the outside of the fist, the thumb folded over the front.
+        if (out < -2 && yy < 5 && Math.abs((Math.abs(dz + 0.2) % 1.7) - 0.85) < 0.3) return shade(PAL.skin[0], 0.7);
+        if (dz > 2.4 && yy >= 3 && yy < 5 && Math.abs(dx) < 2) return shade(PAL.skin[3], 1.05);
+        return C.skin(x, y, z);
+      }
+      return 0;
     });
-    M.box(0, 6, 0, M.sx, 8, M.sz, (x, y, z) => (se(dxOf(x), dzOf(z), 3.2, 3.2, 3) ? shade(C.skin(x, y, z), 0.9) : null));
-    M.box(0, 0, 0, M.sx, 7, M.sz, (x, y, z) => {
-      const dx = dxOf(x);
-      const dz = dzOf(z);
-      if (!(Math.abs(dx) < 2.6 && Math.abs(dz) < 3.2 && !(y >= 5 && Math.abs(dx) > 2.2 && Math.abs(dz) > 2.6))) return null;
-      let f = y < 1 ? 0.84 : 1;
-      if ((y === 3 || y === 5) && dz > 0) f *= 0.8;
-      if (dx * side > 1.6) f *= 0.9;
-      return shade(C.skin(x, y, z), f);
-    });
-    M.box(4, 2, 2, 8, 6, 3, (x, y, z) => shade(C.skin(x, y, z), y === 4 ? 0.75 : 0.92));
-    for (const z of [4, 6, 8]) for (const x of [side > 0 ? 3 : 8]) for (let y = 1; y < 6; y++) if (M.has(x, y, z)) M.set(x, y, z, shade(C.skin(x, y, z), z === 6 ? 0.72 : 0.8));
-    M.box(5, 5, 6, 7, 7, 9, (x, y, z) => shade(C.skin(x, y, z), 1.06));
-  } else {
-    const boneAt = (x, y, z) => C.bone(x, y, z);
-    const cyl = (cx, cz, r, y0, y1, color) => {
-      for (let y = y0; y < y1; y++)
-        for (let z = 0; z < M.sz; z++)
-          for (let x = 0; x < M.sx; x++) if (Math.hypot(x + 0.5 - cx, z + 0.5 - cz) < r) M.set(x, y, z, color(x, y, z));
-    };
-    const joint = (y) => (y % 5 === 0 ? 0.82 : 1);
-    cyl(CX, CZ, 1.75, 18, 28, (x, y, z) => shade(boneAt(x, y, z), joint(y)));
-    M.ellipsoid(CX, 28.5, CZ, 2.8, 2.6, 2.6, boneAt);
-    M.ellipsoid(CX, 17.5, CZ, 2.7, 2.4, 2.5, (x, y, z) => shade(boneAt(x, y, z), 1.06));
-    for (const [cx, cz] of [[CX - 1.2, CZ - 0.5], [CX + 1.2, CZ + 0.5]]) cyl(cx, cz, 1.05, 6, 16, (x, y, z) => (y === 11 ? C.boneDark(x, y, z) : boneAt(x, y, z)));
-    cyl(CX, CZ, 1.7, 14, 17, (x, y, z) => shade(boneAt(x, y, z), 0.9));
 
-    const shoulder = (x, y, z) => {
-      if (!se(dxOf(x), dzOf(z), 3.5, 3.5, 3.2)) return null;
-      const out = side * dxOf(x) + 4;
-      if (y + 0.5 > 32.6 - out * 0.4 - (Math.abs(dzOf(z)) > 3 ? 0.8 : 0)) return null;
-      const outer = side * dxOf(x) > -0.6;
-      const hang = outer ? 21 + Math.floor(hash3(x, 0, z, 21) * 7) : 28 + Math.floor(hash3(x, 1, z, 21) * 3);
-      if (y < hang) return null;
-      return shade(C.navy(x, y, z), y >= 30 ? 1.08 : 0.94);
-    };
-    M.box(0, 18, 0, M.sx, 34, M.sz, shoulder);
-
-    const cuffTop = 14;
-    const cuffBot = 8;
-    M.box(0, cuffBot, 0, M.sx, cuffTop + 1, M.sz, (x, y, z) => {
-      const rr = 3.9 + (y < 11 ? 0.2 : 0);
-      if (!se(dxOf(x), dzOf(z), rr, rr, 3)) return null;
-      if (se(dxOf(x), dzOf(z), rr - 1.4, rr - 1.4, 3) && y < cuffTop) return null;
-      if (y < cuffBot + Math.floor(hash3(x, 0, z, 26) * 3)) return null;
-      if (y === cuffTop) return hash3(x, y, z, 27) < 0.65 ? C.gold(x, y, z) : C.leather(x, y, z);
-      if (y === cuffTop - 1) return hash3(x, y, z, 28) < 0.5 ? shade(C.goldDark(x, y, z), 1.05) : C.leatherDark(x, y, z);
-      if (y <= cuffBot + 1) return shade(C.leather(x, y, z), 0.9);
-      return shade(C.navy(x, y, z), y < 11 ? 0.85 : 1);
-    });
-    M.box(0, 8, 0, M.sx, 9, M.sz, (x, y, z) => (se(dxOf(x), dzOf(z), 2.6, 2.6, 3) ? shade(C.boneDark(x, y, z), 1.1) : null));
-    M.box(3, 5, 3, 9, 8, 9, (x, y, z) => (se(dxOf(x), dzOf(z), 2.7, 2.5, 2.4) ? ((x + z + y) & 1 ? C.bone(x, y, z) : C.boneDark(x, y, z)) : null));
-    if (grip) {
-      M.box(3, 0, 3, 9, 6, 9, (x, y, z) => {
-        const dx = dxOf(x);
-        const dz = dzOf(z);
-        if (!(Math.abs(dx) < 2.7 && Math.abs(dz) < 3.4)) return null;
-        if ((z & 1) === 1 && dx * side < 0.2 && y < 5) return 0x1c140e;
-        return y < 1 ? shade(C.bone(x, y, z), 0.8) : (y + z) % 3 === 0 ? C.boneDark(x, y, z) : C.bone(x, y, z);
-      });
-      M.box(4, 5, 5, 8, 7, 9, (x, y, z) => shade(C.bone(x, y, z), 1.06));
-    } else {
-      M.box(3, 3, 3, 9, 6, 9, (x, y, z) => ((x + z + y) & 1 ? C.bone(x, y, z) : C.boneDark(x, y, z)));
+  return carve([-6, 6, -30, 6, -6, 6], (dx, uy, dz, x, y, z) => {
+    const yy = uy + 30;
+    const out = dx * side;
+    const r = Math.hypot(dx, dz);
+    const col = cell(dx + 9, 0, dz + 9, 1.4, 21);
+    // What is left of the coat: a shoulder cap in tatters, a cuff still braided at the wrist.
+    if (yy >= 18 && yy < 34 && se(dx, dz, 3.6, 3.6, 3.2) && !cut(dx, yy, dz, 32.6)) {
+      const hang = out > -0.6 ? 20.5 + col * 7.5 : 27.5 + col * 3.5;
+      if (yy >= hang && !(se(dx, dz, 2.2, 2.2, 3) && yy < 27)) return yy < hang + 0.9 ? C.navyDark(x, y, z) : yy >= 30 ? shade(C.navy(x, y, z), 1.1) : C.navy(x, y, z);
     }
-  }
-  const before = M.data.slice();
-  if (!undead) {
-    const trim = (x, y, z) => y >= 11 && y <= 13 && Math.hypot(dxOf(x), dzOf(z)) < 5.4;
-    proud(M, trim, (x, y, z) => {
-      const a = Math.atan2(dzOf(z), dxOf(x));
-      const seg = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 9);
-      if (y === 12 && seg % 3 === 1) return C.leatherDark(x, y, z);
-      return seg % 3 === 1 ? C.goldDark(x, y, z) : C.gold(x, y, z);
-    });
-  }
-  if (!undead) {
-    proud(M, (x, y, z) => y >= 24 && y <= 25 && Math.hypot(dxOf(x), dzOf(z)) < 4.6, (x, y, z) => (y === 24 ? shade(C.navy(x, y, z), 0.75) : null));
-  }
-  relief(M, before);
-  return M;
+    if (yy >= 8 && yy < 15.4 && se(dx, dz, 4.3, 4.3, 3) && !(se(dx, dz, 2.9, 2.9, 3) && yy < 14.4)) {
+      if (yy >= 8 + col * 3) {
+        if (yy >= 14.4) return cell(dx, 3, dz, 0.7, 27) < 0.7 ? C.gold(x, y, z) : C.leather(x, y, z);
+        if (yy < 9.6 + col * 3) return cell(dx, 4, dz, 0.7, 28) < 0.5 ? C.goldDark(x, y, z) : C.navyDark(x, y, z);
+        return cell(dx + 9, yy, dz + 9, 2.1, 29) < 0.22 ? mix(C.leather(x, y, z), C.navyDark(x, y, z), 0.4) : C.navy(x, y, z);
+      }
+    }
+    // A rag of shirt sleeve still clings to the upper arm.
+    if (yy >= 19.5 + col * 6 && yy < 29 && r < 3 && r >= 1.75 && cell(dx + 9, yy, dz + 9, 1.4, 30) < 0.72) return shade(C.shirt(x, y, z), yy % 2.8 < 1.4 ? 1.2 : 1);
+    // Bone: the ball of the shoulder, the humerus, the knob of the elbow, radius and ulna, the wrist.
+    if (ell(dx, yy - 28.5, dz, 2.8, 2.6, 2.6)) return C.bone(x, y, z);
+    if (ell(dx, yy - 17.5, dz, 2.7, 2.4, 2.5)) return PAL.bone[3];
+    if (yy >= 18 && yy < 28 && r < 1.75) return yy % 5 < 0.8 ? C.boneDark(x, y, z) : C.bone(x, y, z);
+    if (yy >= 13.6 && yy < 17 && r < 1.75) return C.boneDark(x, y, z);
+    if (yy >= 6 && yy < 16 && (Math.hypot(dx + 1.25, dz + 0.5) < 1.1 || Math.hypot(dx - 1.25, dz - 0.5) < 1.1)) return Math.abs(yy - 11) < 0.5 ? C.boneDark(x, y, z) : C.bone(x, y, z);
+    if (yy >= 4.8 && yy < 7.8 && se(dx, dz, 2.7, 2.5, 2.4)) return Math.floor((dx + 9) * K) % 2 === Math.floor(yy * K) % 2 ? PAL.bone[2] : C.boneDark(x, y, z);
+    if (grip) {
+      // Finger bones locked round the hilt.
+      if (yy >= 0 && yy < 5.6 && Math.abs(dx) < 2.7 && Math.abs(dz) < 3.4) {
+        if (yy < 0.7) return C.boneDark(x, y, z);
+        if (Math.abs((Math.abs(dz + 0.2) % 1.7) - 0.85) < 0.3 && out < 0.2 && yy < 4.8) return 0x1c140e;
+        return Math.abs(yy - 2.6) < 0.4 ? C.boneDark(x, y, z) : C.bone(x, y, z);
+      }
+      if (yy >= 4.6 && yy < 6.6 && Math.abs(dx) < 1.9 && dz > 0.6 && dz < 3.4) return PAL.bone[3];
+    } else if (yy >= 3 && yy < 5.6 && Math.abs(dx) < 2.8 && Math.abs(dz) < 2.9) return Math.floor((dx + 9) * K) % 2 === Math.floor((dz + 9) * K) % 2 ? PAL.bone[2] : C.boneDark(x, y, z);
+    return 0;
+  });
 }
 
+/** The loose finger bones of the skeleton's empty hand. */
 export function paintFingers(side) {
   usePal(true);
-  const M = new VoxelModel(12, 8, 12);
-  for (const z of [2, 4, 6, 8]) {
-    const len = z === 2 || z === 8 ? 4 : 5;
-    for (let k = 0; k < len; k++) {
-      const x = 5 + (side > 0 ? 0 : 0) + (k > 2 ? (side > 0 ? 1 : -1) * 0 : 0) + (k > 3 ? 0 : 0);
-      for (const dx of [0, 1]) M.set(x + dx - (z === 2 || z === 8 ? 0 : 0), 7 - k, z, k === 2 || k === 4 ? C.boneDark(x, k, z) : C.bone(x + dx, 7 - k, z));
+  return carve([-3, 3, -5, 4, -5, 5], (ux, uy, uz, x, y, z) => {
+    if (uy >= 2 && uy < 4 && Math.abs(ux) < 2 && uz > -2.6 && uz < 2.6) return Math.floor((ux + 9) * K) % 2 === Math.floor((uz + 9) * K) % 2 ? PAL.bone[2] : C.boneDark(x, y, z);
+    if (Math.abs(ux) > 0.75) return 0;
+    for (let i = 0; i < 4; i++) {
+      const fz = -2.9 + i * 1.95;
+      const len = i === 0 || i === 3 ? 4 : 5;
+      if (Math.abs(uz - fz) < 0.5 && uy < 3 && uy >= 3 - len) return Math.abs(((3 - uy) % 1.8) - 1.5) < 0.35 ? C.boneDark(x, y, z) : C.bone(x, y, z);
     }
-  }
-  M.box(4, 6, 3, 8, 8, 8, (x, y, z) => ((x + y + z) & 1 ? C.bone(x, y, z) : C.boneDark(x, y, z)));
-  return M;
+    return 0;
+  });
 }
 
 /* ---------------------------------------------------------------- leg */
-export const LEG = { ox: 7.5, pivot: 43, oz: 8, knee: 22 };
+/** Units below the hip pivot of the knee. */
+export const LEG = { knee: 21 };
 
 export function paintLeg(undead, seed) {
   usePal(undead);
-  const M = new VoxelModel(15, 48, 22);
-  const CX = 7.5;
-  const CZ = 8;
-  const dxOf = (x) => x + 0.5 - CX;
-  const dzOf = (z) => z + 0.5 - CZ;
-  const FOOT_FRONT = 17;
-
-  M.box(0, 0, 0, M.sx, 48, M.sz, (x, y, z) => {
-    const dx = dxOf(x);
-    const dz = dzOf(z);
-    if (y < 17) {
-      const inCuff = y >= 12;
-      const rr = undead ? (inCuff ? 5.1 : y >= 6 ? 4.45 : 5.0) : inCuff ? 5.35 : y >= 6 ? 4.95 : 5.0;
-      const shaft = y >= 6 && se(dx, dz, rr, rr, 3.2);
-      let foot = false;
-      if (y < 6) {
-        const zf = z + 0.5;
-        const top = 5.6 - Math.max(0, zf - 12) * 0.6;
-        const wid = 5.1 - Math.max(0, zf - 14) * 0.5;
-        foot = y + 0.5 < top && zf > 2.5 && zf < FOOT_FRONT - (y < 1 ? 0 : 0.6 * (y < 2 ? 1 : 0)) && Math.abs(dx) < wid && (zf < 3.6 ? Math.abs(dx) < 4.4 : true);
-      }
-      if (!shaft && !foot) return null;
-      let c = C.boot(x, y, z);
-      if (y === 0) c = shade(C.leatherDark(x, y, z), 0.8);
-      else if (y === 1) c = shade(C.leatherDark(x, y, z), 1.1);
-      else if (inCuff) {
-        c = shade(C.boot(x, y, z), 1.12);
-        if (y === 12) c = shade(c, 0.6);
-        if (y === 16) c = shade(c, 1.2);
-        if (y === 13 && (x + z) % 4 === 0) c = shade(c, 0.78);
-      } else if (y >= 6 && (y === 8 || y === 10) && hash3(x, y, z, 31) < 0.7) c = shade(c, 0.74);
-      if (foot && z > 12 && y >= 2 && y < 5 && Math.abs(dx) < 3.4) c = shade(c, 1.12);
-      if (foot && z === 13 && y >= 2) c = shade(c, 0.7);
-      return c;
-    }
-    const knee = y >= 19 && y <= 24;
-    const rr = y < 20 ? 5.3 : 4.5 + (knee ? 0.25 : 0);
-    if (!se(dx, dz, rr, rr, 3)) return null;
-    if (undead) {
-      if (y < 27 + Math.floor(hash3(x, 0, z, 33) * 5) - (hash3(x, 1, z >> 1, 35) < 0.2 ? 6 : 0)) return null;
-      const inner = se(dx, dz, 2.5, 2.5, 2.4);
-      if (inner) return DARK;
-    }
-    let f = 1;
-    if (knee && dz > 0) f *= y === 22 || y === 21 ? 0.82 : 1;
-    if (y >= 17 && y <= 20) f *= y === 17 ? 0.75 : 0.92;
-    if (hash3(0, y, (x + z) >> 1, 34) < 0.09) f *= 0.85;
-    let c = shade(C.pants(x, y, z), f);
-    if (seed === 1 && y >= 21 && y <= 25 && dz > 1 && dx < 0 && dx > -3.6) c = shade(PAL.pants[3], 1.25 + hash3(x, y, z, 5) * 0.1);
-    return c;
+  const holes = [0, 1, 2].map((b) => {
+    const a = hash3(b, seed, 1, 9) * Math.PI * 2;
+    return [Math.cos(a) * 4.5, 28 + b * 5 + hash3(b, seed, 0, 9) * 2, Math.sin(a) * 4.5];
   });
-
-  if (undead) {
-    const bone = (x, y, z) => C.bone(x, y, z);
-    for (let y = 17; y < 46; y++) {
-      const r = y > 40 ? 2.1 : y > 23 && y < 33 ? 1.55 : y > 23 ? 1.7 : 1.5;
-      for (let z = 0; z < M.sz; z++)
-        for (let x = 0; x < M.sx; x++) if (Math.hypot(dxOf(x), dzOf(z)) < r && y > 24) M.set(x, y, z, bone(x, y, z));
+  // `yy` runs up the leg from the sole (0) to the hip pivot (43); `zf` forward from the heel.
+  return carve([-8, 8, -43, 5, -8, 10], (dx, uy, dz, x, y, z) => {
+    const yy = uy + 43;
+    const ax = Math.abs(dx);
+    const zf = dz + 8;
+    if (yy < 17.4) {
+      // Tall boots: a slouched shaft under a wide turned-down cuff, a blunt toe and a heavy sole.
+      const cuff = yy >= 11.6;
+      const rr = cuff ? (undead ? 5.4 : 5.7) : undead ? 4.5 : 4.9;
+      const shaft = yy >= 5.4 && se(dx, dz, rr, rr, 3.2);
+      let foot = false;
+      if (yy < 6) {
+        const top = 5.8 - Math.max(0, zf - 11.5) * 0.55;
+        const wid = 5.1 - Math.max(0, zf - 14) * 0.5;
+        foot = yy < top && zf > 2.4 && zf < 17.2 - (yy > 3.4 ? 0.8 : 0) && ax < wid && (zf > 3.4 || ax < 4.3);
+      }
+      if (!shaft && !foot) return 0;
+      if (yy < 1.1) return shade(C.leatherDark(x, y, z), 0.8);
+      if (yy < 1.8) return shade(C.leatherDark(x, y, z), 1.15);
+      const c = C.boot(x, y, z);
+      if (cuff) return yy < 12.3 ? shade(c, 0.62) : yy >= 16.6 ? shade(c, 1.3) : shade(c, 1.14);
+      if (foot && !shaft) return zf > 13 && yy >= 2.4 && ax < 3.6 ? shade(c, 1.14) : Math.abs(zf - 12.6) < 0.4 ? shade(c, 0.7) : c;
+      // Wrinkles where the leather sags at the ankle.
+      return (Math.abs(yy - 7.4) < 0.4 || Math.abs(yy - 9.6) < 0.4) && cell(dx + 9, yy, dz + 9, 1.4, 31) < 0.7 ? shade(c, 0.72) : c;
     }
-    for (let y = 17; y <= 27; y++) {
-      const r = y >= 22 ? 2.4 : 2.1;
-      for (let z = 0; z < M.sz; z++)
-        for (let x = 0; x < M.sx; x++) {
-          const d = Math.hypot(dxOf(x), dzOf(z));
-          if (d < r) M.set(x, y, z, y === 22 || y === 19 ? C.boneDark(x, y, z) : bone(x, y, z));
-        }
+    const r = Math.hypot(dx, dz);
+    if (undead) {
+      // Thigh bone, knee and shin show wherever the trousers have rotted away.
+      const bone = () => {
+        if (ell(dx, yy - 22.5, dz - 2.2, 1.7, 1.7, 1)) return PAL.bone[3];
+        if (ell(dx - 2.5, yy - 19, dz + 0.4, 0.8, 3, 0.8)) return C.bone(x, y, z);
+        if (yy <= 27.4 && r < (yy >= 22 ? 2.4 : 2.1)) return Math.abs(yy - 22.4) < 0.4 || Math.abs(yy - 19.4) < 0.4 ? C.boneDark(x, y, z) : C.bone(x, y, z);
+        if (yy > 24 && yy < 46 && r < (yy > 40 ? 2.1 : 1.65)) return C.bone(x, y, z);
+        return 0;
+      };
+      const rr = 4.5 + (yy < 24.4 ? 0.25 : 0);
+      const hem = 26 + cell(dx + 9, 0, dz + 9, 1.4, 33) * 6 - (cell(dx + 9, 1, dz + 9, 2.8, 35) < 0.25 ? 6.5 : 0);
+      if (!se(dx, dz, rr, rr, 3) || yy < hem) return bone();
+      if (holes.some(([hx, hy, hz]) => Math.hypot(dx - hx, yy - hy, dz - hz) < 2.9)) return r < 2.2 ? bone() || DARK : 0;
+      if (se(dx, dz, 2.6, 2.6, 2.4)) return bone() || DARK;
+      return yy < hem + 0.9 ? shade(C.pants(x, y, z), 0.8) : C.pants(x, y, z);
     }
-    M.ellipsoid(CX, 22.5, CZ + 2.2, 1.7, 1.7, 1.0, (x, y, z) => shade(bone(x, y, z), 1.08));
-    M.ellipsoid(CX + 2.5, 19, CZ - 0.4, 0.8, 3, 0.8, bone);
-    for (let b = 0; b < 3; b++) {
-      const cy = 28 + b * 5 + hash3(b, seed, 0, 9) * 2;
-      const ang = hash3(b, seed, 1, 9) * Math.PI * 2;
-      const cx = CX + Math.cos(ang) * 4.5;
-      const cz = CZ + Math.sin(ang) * 4.5;
-      for (let z = 0; z < M.sz; z++)
-        for (let y = 24; y < 46; y++)
-          for (let x = 0; x < M.sx; x++) {
-            if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy, z + 0.5 - cz) < 2.7 && Math.hypot(dxOf(x), dzOf(z)) > 1.9) M.clear(x, y, z);
-          }
-    }
-  }
-  return M;
+    const rr = yy < 20 ? 5.3 : 4.5 + (yy < 24.4 ? 0.25 : 0);
+    if (!se(dx, dz, rr, rr, 3)) return 0;
+    // A canvas patch sewn over one knee.
+    if (seed === 1 && yy >= 21 && yy < 25.6 && dz > 1 && dx < 0 && dx > -3.6 && !se(dx, dz, rr - G, rr - G, 3)) return shade(PAL.pants[3], Math.abs(yy - 23.3) > 1.7 || dx > -0.7 || dx < -2.9 ? 0.95 : 1.28);
+    let f = 1;
+    if (yy < 18.2) f = 0.74;
+    else if (yy < 20) f = 0.9;
+    else if (dz > 0 && yy >= 21.4 && yy < 22.6) f = 0.82;
+    else if (cell(0, yy, dx + dz, 1.4, 34) < 0.1) f = 0.86;
+    return f === 1 ? C.pants(x, y, z) : shade(C.pants(x, y, z), f);
+  });
 }
 
 /* -------------------------------------------------------------- cloth */
-export const CLOTH = { ox: 15, oy: 24, oz: 11 };
-
-export function paintCloth(undead) {
+/** The skirts of the coat, one half at a time so each can swing with its leg. `side` is -1 or 1. */
+export function paintCloth(undead, side) {
   usePal(undead);
-  const K = new VoxelModel(30, 25, 24);
-  const CX = 15;
-  const CZ = 12;
-  const top = 23;
-  for (let y = top; y >= 3; y--) {
-    const hang = top - y;
+  return carve(side < 0 ? [-18, 0, -22, 0, -12, 13] : [0, 18, -22, 0, -12, 13], (dx, uy, uz, x, y, z) => {
+    const hang = -1 - uy;
+    if (hang < 0 || hang > 20) return 0;
+    const ax = Math.abs(dx);
+    const dz = uz - 1;
+    const front = dz > 0;
+    // The loose end of the sash, hanging under the belt in front of the left skirt.
+    const sashLen = undead ? 8 : 12;
+    if (dx >= 2.4 && dx < 6.2 && uz >= 5.2 && uz < 6.9 && hang < sashLen - cell(dx, 0, 0, 0.7, 5) * 2.4) {
+      if (!(undead && cell(dx, hang, 0, 1.4, 6) < 0.18)) {
+        const c = undead ? mix(C.red(x, y, z), 0x2a0a0c, 0.35) : C.red(x, y, z);
+        return hang > sashLen - 4 ? shade(c, 0.8) : uz < 6 ? shade(c, 0.86) : c;
+      }
+    }
     const rx = 11.9 + hang * 0.17;
     const rz = 7.2 + hang * 0.15;
-    for (let z = 0; z < K.sz; z++)
-      for (let x = 0; x < K.sx; x++) {
-        const dx = x + 0.5 - CX;
-        const dz = z + 0.5 - CZ;
-        if (!se(dx, dz, rx, rz, 3.4) || se(dx, dz, rx - 1.7, rz - 1.7, 3.4)) continue;
-        const opening = 3.4 + hang * 0.4;
-        if (dz > 0 && Math.abs(dx) < opening) continue;
-        if (dz < 0 && Math.abs(dx) < 0.9 && hang > 4) continue;
-        const hem = 4 + Math.floor(hash3(x, 0, z, 41) * (undead ? 5 : 2)) + (undead && hash3(x, 1, z, 42) < 0.3 ? 2 : 0);
-        if (y < hem) continue;
-        if (undead && hash3(x, y, z, 43) < 0.06) continue;
-        const inner = se(dx, dz, rx - 2.4, rz - 2.4, 3.4) && hang > 1;
-        let c = inner ? C.navyDark(x, y, z) : C.navy(x, y, z);
-        const nearOpen = dz > 0 && Math.abs(dx) - opening < 1.4;
-        const nearVent = dz < 0 && Math.abs(dx) < 2.1 && hang > 4;
-        if (undead && y < hem + 2 && !nearOpen) c = hash3(x, y, z, 44) < 0.4 ? C.goldDark(x, y, z) : shade(C.navyDark(x, y, z), 1.2);
-        else if (y < hem + 2 || nearOpen || nearVent) c = hash3(x, y, z, 44) < 0.88 ? C.gold(x, y, z) : C.goldDark(x, y, z);
-        else if (hang === 0 || hang === 1) c = shade(C.navy(x, y, z), 0.7);
-        if (!inner && hang > 2 && hash3(x >> 1, 0, z >> 1, 45) < 0.12) c = shade(c, 0.88);
-        K.set(x, y, z, c);
-      }
-  }
-  const sash = (x, y, z) => {
-    const dx = x + 0.5 - CX;
-    const len = undead ? 8 : 12;
-    if (y > top || y < top - len + Math.floor(hash3(x, 0, 0, 5) * 3)) return null;
-    if (dx < 2.6 || dx > 6.1 || z < CZ + 4 || z > CZ + 6) return null;
-    if (undead && hash3(x, y, z, 6) < 0.18) return null;
-    const f = y < top - 7 ? 0.82 : 1;
-    return shade(undead ? mix(C.red(x, y, z), 0x2a0a0c, 0.35) : C.red(x, y, z), f * (z === CZ + 6 ? 1 : 0.88));
-  };
-  K.box(0, 0, 0, K.sx, K.sy, K.sz, sash);
-  if (undead) tatter(K, { patch: 0.36, bone: 0.0, nibble: 0.16, seed: 3 });
-  return K;
-}
-
-export function halfCloth(K, side) {
-  return splitHalf(K, 15, side);
+    if (!se(dx, dz, rx, rz, 3.4) || se(dx, dz, rx - 1.7, rz - 1.7, 3.4)) return 0;
+    const open = 3.4 + hang * 0.4;
+    if (front && ax < open) return 0;
+    if (!front && ax < 0.9 && hang > 4) return 0;
+    const lock = cell(dx + 20, 0, dz + 20, 1.4, 41);
+    const hem = 20 - (undead ? lock * 5.5 + (cell(dx + 20, 1, dz + 20, 2.8, 42) < 0.3 ? 2.5 : 0) : lock < 0.25 ? 0.7 : 0);
+    if (hang > hem) return 0;
+    const inner = se(dx, dz, rx - 0.9, rz - 0.9, 3.4);
+    const nearOpen = front && ax - open < 1.3;
+    const nearVent = !front && ax < 2.2 && hang > 4;
+    if (undead) {
+      // Holes rotted clean through, brown-edged, and a hem in ribbons.
+      const h = cell(dx + 40, hang, dz + 40, 3.2, 311) * 0.65 + cell(dx + 40, hang, dz + 40, 1.4, 312) * 0.35;
+      if (h < 0.27 && hang > 2.5 && !nearOpen) return 0;
+      if (inner) return C.navyDark(x, y, z);
+      if (h < 0.37) return mix(C.leather(x, y, z), C.navyDark(x, y, z), 0.35);
+      if (hang > hem - 1.4 || nearOpen) return cell(dx, hang, dz, 0.7, 44) < 0.4 ? C.goldDark(x, y, z) : shade(C.navyDark(x, y, z), 1.2);
+      return hang < 1.4 ? shade(C.navy(x, y, z), 0.7) : C.navy(x, y, z);
+    }
+    if (inner) return C.navyDark(x, y, z);
+    if (hang > hem - 1.3 || nearOpen || nearVent) return (x + y + z) % 7 === 0 ? C.goldDark(x, y, z) : C.gold(x, y, z);
+    if (hang < 1.4) return shade(C.navy(x, y, z), 0.7);
+    return cell(dx + 20, 0, dz + 20, 1.4, 45) < 0.12 ? shade(C.navy(x, y, z), 0.88) : C.navy(x, y, z);
+  });
 }
 
 /* -------------------------------------------------------------- sword */
-export const SWORD = { ox: 8, oy: 14.5, oz: 10.5 };
-
+/** A broad cutlass: clipped point, a fuller down the flat, a gilt guard and knuckle bow. `bloody` rusts and stains it. */
 export function paintSword(bloody) {
   usePal(bloody);
-  const M = new VoxelModel(16, 72, 26);
-  const L = 44;
-  const y0 = 22;
-  const zc = (t) => 10.5 - 9.5 * t ** 1.7;
-  for (let j = 0; j < L; j++) {
-    const t = j / (L - 1);
-    const y = y0 + j;
-    const W = (4 + 2.8 * smoothstep(0.1, 0.72, t)) * (t > 0.88 ? 1 - ((t - 0.88) / 0.12) * 0.85 : 1);
-    const spine = zc(t) - W * 0.45;
-    const edge = zc(t) + W * 0.55;
-    for (let z = Math.floor(spine); z <= Math.ceil(edge); z++) {
-      const u = (z + 0.5 - spine) / Math.max(0.01, edge - spine);
-      if (u < -0.05 || u > 1.05) continue;
-      const thick = u > 0.78 ? 1 : 2;
-      for (let k = 0; k < thick; k++) {
-        const x = 7 + k;
-        let c = C.steel(x, y, z);
-        let f = 1;
-        if (u < 0.22) f = 0.8;
-        else if (u > 0.8) f = 1.2;
-        else if (Math.abs(u - 0.45) < 0.1) f = 0.88;
-        if (k === 1) f *= 0.86;
-        if (j < 3) f *= 0.82;
-        c = shade(c, f);
+  const L = 43;
+  return carve([-3, 3, -11, 53, -18, 9], (ux, uy, uz, x, y, z) => {
+    const ax = Math.abs(ux);
+    const j = uy - 7.5;
+    if (j >= 0 && j <= L) {
+      const t = j / L;
+      const zc = -9.5 * t ** 1.7;
+      let W = 4 + 2.8 * smoothstep(0.1, 0.72, t);
+      if (t > 0.88) W *= 1 - ((t - 0.88) / 0.12) * 0.85;
+      const spine = zc - W * 0.45 + (t > 0.8 && t < 0.88 ? 1.3 : 0);
+      const edge = zc + W * 0.55;
+      const u = (uz - spine) / Math.max(0.01, edge - spine);
+      if (u >= 0 && u <= 1 && ax < (u > 0.8 ? 0.5 : 1)) {
+        let f = u < 0.2 ? 0.8 : u > 0.82 ? 1.22 : Math.abs(u - 0.45) < 0.09 ? 0.84 : 1;
+        if (j < 1.6) f *= 0.82;
         if (bloody) {
-          const cluster = hash3(x >> 2, y >> 2, z >> 1, 78);
-          if (cluster < 0.2 && hash3(x, y, z, 77) < 0.55) c = shade(cluster < 0.07 ? C.blood(x, y, z) : C.rust(x, y, z), f);
-          else if (u > 0.85 && hash3(x, y, z, 80) < 0.18) c = shade(C.rust(x, y, z), f);
+          const spot = cell(uy, uz + 30, 0, 3.4, 78) * 0.6 + cell(uy, uz + 30, 0, 1.4, 79) * 0.4;
+          if (spot < 0.24) return shade(spot < 0.13 ? C.blood(x, y, z) : C.rust(x, y, z), f > 1 ? 1 : f);
+          if (u > 0.86 && cell(uy, 0, 0, 1.4, 80) < 0.3) return C.rust(x, y, z);
         }
-        M.set(x, y, z, c);
+        return shade(C.steel(x, y, z), f);
       }
     }
-  }
-  M.box(7, 10, 9, 9, 22, 12, (x, y, z) => {
-    if (y % 3 === 0) return shade(C.leather(x, y, z), 1.25);
-    return C.leatherDark(x, y, z);
-  });
-  M.box(6, 7, 9, 10, 10, 13, (x, y, z) => (y === 7 && (x === 6 || x === 9) ? null : C.gold(x, y, z)));
-  M.box(7, 5, 10, 9, 7, 12, C.goldDark);
-  M.box(6, 20, 5, 10, 22, 16, (x, y, z) => (z < 6 && y === 20 ? null : C.gold(x, y, z)));
-  M.box(7, 22, 8, 9, 23, 14, C.goldDark);
-  M.box(6, 21, 4, 10, 24, 5, C.gold);
-  M.box(6, 19, 15, 10, 21, 18, C.gold);
-  for (let s = 0; s <= 1.001; s += 0.04) {
-    const y = 19 - 12 * s;
-    const z = 16 + 2.4 * Math.sin(Math.PI * s);
-    for (let x = 7; x < 9; x++) {
-      const ring = Math.round(s * 14) % 2 === 0;
-      M.set(x, Math.round(y), Math.round(z), ring ? C.gold(x, y, z) : C.goldDark(x, y, z));
-      M.set(x, Math.round(y), Math.round(z) + 1, ring ? C.goldDark(x, y, z) : C.gold(x, y, z));
+    // Grip bound in leather, a gilt pommel, the cross-guard and the knuckle bow.
+    if (uy >= -4.5 && uy < 7.5 && ax < 1 && Math.abs(uz) < 1.5) return Math.floor((uy + 5) / 1.5) % 2 ? shade(C.leather(x, y, z), 1.25) : C.leatherDark(x, y, z);
+    if (uy >= -7.5 && uy < -4.5 && ax < 2 && uz >= -1.5 && uz < 2.5 && !(uy < -6.6 && ax > 1)) return C.gold(x, y, z);
+    if (uy >= -9.5 && uy < -7.5 && ax < 1 && Math.abs(uz) < 1.2) return C.goldDark(x, y, z);
+    if (uy >= 5.5 && uy < 7.5 && ax < 2 && uz >= -5.5 && uz < 5.5) return ax > 1.2 || uy > 6.8 ? shade(C.gold(x, y, z), 1.08) : C.gold(x, y, z);
+    if (uy >= 6.5 && uy < 9.5 && ax < 2 && uz >= -6.5 && uz < -5.5) return C.gold(x, y, z);
+    if (uy >= 7.5 && uy < 8.5 && ax < 1 && uz >= -2.5 && uz < 3.5) return C.goldDark(x, y, z);
+    if (ax < 1) {
+      const s = (4.5 - uy) / 12;
+      if (s >= 0 && s <= 1 && Math.abs(uz - (5.9 + 2.5 * Math.sin(Math.PI * s))) < 0.8) return Math.floor(s * 9) % 2 ? C.goldDark(x, y, z) : C.gold(x, y, z);
     }
-  }
-  return M;
+    return 0;
+  });
 }

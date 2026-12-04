@@ -54,7 +54,7 @@ function toGeometry(d) {
   return g;
 }
 
-function extractLean(rig, id, pivot, size, deep, core, inner, keep, softAO, bare) {
+function extractLean(rig, id, pivot, size, deep, core, inner, keep, softAO, bare, keepOwner) {
   const oi = rig.ids.indexOf(id);
   if (oi < 0) return null;
   const { sx, sy, sz, data, owner, k } = rig;
@@ -133,7 +133,9 @@ function extractLean(rig, id, pivot, size, deep, core, inner, keep, softAO, bare
           if (nvx && (isGlow || !(nvx & GLOW))) continue;
           const m = i + nu * j;
           any = true;
-          const here = keep || isGlow || nvx || !body[L(bx, by, bz)] ? 0 : body[L(x, y, z)];
+          let here = keep || isGlow || nvx || !body[L(bx, by, bz)] ? 0 : body[L(x, y, z)];
+          // a face against a part that swings clear (the socket a jaw leaves in the neck) can come into view
+          if (here && keepOwner[owner[bx + x0 + sx * (by + y0 + sy * (bz + z0))]]) here = 0;
           if (here === 3) continue;
           if (here === 2) {
             keyC[m] = inner | (1 << 24) | FLAT;
@@ -214,10 +216,11 @@ function extractLean(rig, id, pivot, size, deep, core, inner, keep, softAO, bare
 export function makeLeanKind(rig, spec, size, { innerDepth = 3, cullDepth = 0, inner = 0x241410, keep = [], bare = [], softAO = false } = {}) {
   const deep = deepCells(rig, innerDepth);
   const core = cullDepth > 0 ? deepCells(rig, cullDepth) : null;
+  const keepOwner = rig.ids.map((id) => keep.includes(id));
   const geos = {};
   let tris = 0;
   for (const p of spec) {
-    const geo = extractLean(rig, p.id, p.pivot, size, deep, core, inner & 0xffffff, keep.includes(p.id), softAO, bare.includes(p.id));
+    const geo = extractLean(rig, p.id, p.pivot, size, deep, core, inner & 0xffffff, keep.includes(p.id), softAO, bare.includes(p.id), keepOwner);
     geos[p.id] = geo;
     if (geo) for (const kk of ['solid', 'glow']) if (geo[kk]) tris += geo[kk].index.count / 3;
   }

@@ -16,6 +16,11 @@ import { LeanRig, makeLeanKind } from './leanKit.js';
  * Design unit = RAPTOR_UNIT world units; the rig, its pivots and RAPTOR_LEG are written in
  * design units and have not moved. The body is carved at K voxels per unit and its hide is
  * laid in tiles TILE voxels wide. +z forward, +y up, x > 0 is the raptor's left.
+ *
+ * K: the first model was carved at 0.75. A pack of seven is alive at once and a raptor is
+ * drawn at its design size, so it is carved at 1.125 (half as fine again, about 109k triangles
+ * each) rather than doubled: K = 1.5 with TILE = 2 doubles it for about 158k each, K = 1 costs
+ * about 89k. Nothing else needs to change with K.
  */
 const K = 1.125;
 const TILE = 1;
@@ -110,8 +115,8 @@ function headCoat(x, y, z) {
   if (Y < 52 && Z > 44) return tile(X, Y, Z, BELLIES, 0.08, 7);
   if (Y < 51.5) return h(X, Y, Z, 19) < 0.7 ? tile(X, Y, Z, TANS, 0.1, 8) : hide(x, y, z, 0.6);
   if (Y > 63.2 && Z < 57 && ax < 5.4) return plate(X, Y, Z, Z, ax + 1.3, 3.6, 2.7);
-  if (Z > 60 && Y < 55) return hide(x, y, z, 0.6);
-  return hide(x, y, z, 0.78);
+  if (Z > 60 && Y < 55) return hide(x, y, z, 0.72);
+  return hide(x, y, z, 0.86);
 }
 
 function tailCoat(x, y, z, cy, r, fade = 0) {
@@ -448,7 +453,7 @@ let kind = null;
 export function buildBattleRaptor() {
   if (!kind) {
     const { R, spikes } = sculpt();
-    kind = makeLeanKind(R, [...BASE, ...LIMBS, ...spikes], C.S, { keep: ['head', 'jaw'], bare: ['head', 'jaw'], cullDepth: 8 });
+    kind = makeLeanKind(R, [...BASE, ...LIMBS, ...spikes], C.S, { keep: ['head', 'jaw'], bare: ['head', 'jaw'], innerDepth: 4, cullDepth: 8, inner: 0x2c3420 });
     kind.spikeIds = spikes.map((s) => s.id);
   }
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });

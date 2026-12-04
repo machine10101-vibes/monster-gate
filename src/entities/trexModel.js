@@ -420,7 +420,7 @@ export const TREX_UNIT = C.S;
 
 let kind = null;
 export function buildTyrantRex() {
-  if (!kind) kind = makeLeanKind(sculpt(), [...BASE, ...LIMBS], C.S, { keep: ['head', 'jaw'], bare: ['head', 'jaw'], cullDepth: 8 });
+  if (!kind) kind = makeLeanKind(sculpt(), [...BASE, ...LIMBS], C.S, { keep: ['head', 'jaw'], bare: ['head', 'jaw'], innerDepth: 4, cullDepth: 8, inner: C.greenDeep });
   const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
   const { root, groups } = instantiate(kind, mat);
   const g = groups;
