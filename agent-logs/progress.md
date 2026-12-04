@@ -1422,3 +1422,15 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Server tests 120/120. Smoke ok.
 
 **Deployment:** not published.
+
+## 2026-12-04 — Hunter Enchanting skill, window, trainer and gear visuals
+
+**Task:** new Enchanting stat (1-99); enchantments from level 1 to 99 with buffs, abilities and procs; an Enchanting window opened from the Enchanting tile on the Stats page to enchant gear from the bag; an Enchanting Trainer who teaches enchantments for gold as Enchanting rises; a visual animation per enchantment on the gear (Vampiric = blood dripping from the weapon).
+
+**Change:** `src/data/enchanting.js` (43 enchantments: 22 weapon, 21 armor, levels 1-99; stat buffs, lifesteal, on-hit procs, when-struck guards, regeneration, Phoenix cheat-death; learn/bind gold, XP, caps). `src/data/gathering.js` (Enchanting skill), `src/ui/icons.js` (icon), `src/systems/progress.js` (`enchantsKnown`, `enchants` gear->enchant, learn/bind/normalize; tossing a piece drops its enchant), `src/systems/skillcast.js` (stat mods), `src/systems/enchanting.js` (procs, guards, regen, Phoenix, state), `src/systems/enchantFx.js` (particle styles on the blade / around the body), `src/ui/enchanting.js` (window with animated 2D preview, trainer panel), `src/ui/stats.js`, `src/ui/hud.js`, `src/ui/itemTip.js` (enchant line on item cards), `src/main.js` (hit hook, tick, trainer service), `src/entities/player.js` (guards, barrier, Phoenix, move speed), `src/entities/ambient.js` + `src/world/world.js` (Ysolde Runewright at 68.0, 81.6, Oakhollow), `src/style.css`. Tests: new `tests/enchanting.test.js` (11); `tests/combat-stats.test.js` lists Enchanting as local-only XP like Spirit and Fletching.
+
+**Verification:** `npx vite build` passed; `npm test` 987/987; smoke ok. Browser (guest, ?debug=1, Playwright + swiftshader): move/evade/attack ok; talked to the trainer (panel opened), learned three enchantments through the buttons, a level-99 one refused ("Needs Enchanting 99."); Stats tile opened the Enchanting window; Vampiric bound to the worn blade through the UI (gold and XP changed, state live); 30 hits on a monster landed procs and lifesteal healed; Godslayer + Phoenix bound; a 999 blow at 1 hp left the hunter alive at 8 hp; 0 page errors. Screenshots in `agent-logs/enchanting-verification/`.
+
+**Not verified / limits:** at the game's top-down zoom the in-world blood drops are small (clearly visible in the window preview); other players do not see enchant visuals (not sent over the network); enchantments live in the hunt save (account roster), not the World 1 server character schema; touch layout not checked; balance numbers are first-pass.
+
+**Commit / deploy:** committed and pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged, not deployed.

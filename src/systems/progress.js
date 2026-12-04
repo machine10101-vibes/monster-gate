@@ -7,6 +7,7 @@ import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
 import { PORTAL_IDS } from '../data/portals.js';
+import { ENCHANT_BY_ID, applyGold, applyXp, enchantById, fitsGear, learnGold } from '../data/enchanting.js';
 import { readJson, savesFrozen } from './saveio.js';
 import { huntSavePayload, stripDebugGrantedInPlace } from '../debug/transient.js';
 import { TRAINABLE, armorDefense, armorReduction, hunterLevel, normalizeFocus } from '../data/combatStats.js';
@@ -74,6 +75,8 @@ const blank = () => ({
   portals: [],
   ammo: null,
   quiverLoad: { id: null, n: 0 },
+  enchants: {},
+  enchantsKnown: {},
 });
 
 /** Discoveries, harvested parts, crafted gear and what is worn. Persisted for one Klever address. */
@@ -135,6 +138,8 @@ export class Progress {
     this.data.portals = normalizePortals(this.data.portals);
     this.data.ammo = normalizeAmmo(this.data.ammo);
     this.data.quiverLoad = normalizeLoad(this.data.quiverLoad);
+    this.data.enchantsKnown = normalizeEnchantsKnown(this.data.enchantsKnown);
+    this.data.enchants = normalizeEnchants(this.data.enchants);
     releaseStoredGear(this.data);
     stripDebugGrantedInPlace(this.data);
   }
@@ -399,6 +404,8 @@ export class Progress {
     if (this.worn(id)) this.toggleWear(id);
     this.onSpend?.('gear', id, 1);
     delete this.data.crafted[id];
+    // The enchantment was bound to that piece and leaves with it.
+    if (this.data.enchants) delete this.data.enchants[id];
     this.save();
     return true;
   }
@@ -645,6 +652,73 @@ export class Progress {
 
   get activePet() {
     return this.classId === 'ranger' ? this.pets.active : null;
+  }
+
+  /* ------------------------------- enchanting ------------------------------- */
+  knowsEnchant(id) {
+    return !!this.data.enchantsKnown?.[id];
+  }
+
+  /** Why the Enchanting Trainer will not teach an enchantment yet, or '' when it can. */
+  learnEnchantBlock(id) {
+    const e = enchantById(id);
+    if (!e) return 'No such enchantment.';
+    if (this.knowsEnchant(id)) return 'Already learned.';
+    if (this.level('enchanting') < e.level) return `Needs Enchanting ${e.level}.`;
+    if (this.gold < learnGold(e)) return `Needs ${learnGold(e)} gold.`;
+    return '';
+  }
+
+  learnEnchant(id) {
+    if (this.learnEnchantBlock(id)) return false;
+    const e = enchantById(id);
+    this.data.gold = this.gold - learnGold(e);
+    this.onSpend?.('gold', 'gold', learnGold(e));
+    this.data.enchantsKnown = { ...this.data.enchantsKnown, [id]: true };
+    this.save();
+    return true;
+  }
+
+  /** The enchantment bound to a gear piece, or null. */
+  enchantOf(gearId) {
+    return enchantById(this.data.enchants?.[gearId]);
+  }
+
+  /** Gear the hunter can enchant: everything owned and not in the storage box. */
+  enchantableGear() {
+    return GEAR.filter((g) => this.crafted(g.id) && !this.storedGear(g.id));
+  }
+
+  /** Why an enchantment cannot be bound to a piece, or '' when it can. */
+  enchantBlock(gearId, id) {
+    const g = gearById(gearId);
+    const e = enchantById(id);
+    if (!g || !this.crafted(gearId) || this.storedGear(gearId)) return 'Choose gear from your bag.';
+    if (!e) return 'Choose an enchantment.';
+    if (!this.knowsEnchant(id)) return 'Learn it from the Enchanting Trainer first.';
+    if (!fitsGear(e, g)) return e.target === 'weapon' ? 'That enchantment is for weapons.' : 'That enchantment is for armor.';
+    if (this.level('enchanting') < e.level) return `Needs Enchanting ${e.level}.`;
+    if (this.gold < applyGold(e)) return `Needs ${applyGold(e)} gold for reagents.`;
+    return '';
+  }
+
+  /** Bind an enchantment to a piece. Returns { level } (the new Enchanting level on a level up, else 0) or null. */
+  enchantGear(gearId, id) {
+    if (this.enchantBlock(gearId, id)) return null;
+    const e = enchantById(id);
+    this.data.gold = this.gold - applyGold(e);
+    this.onSpend?.('gold', 'gold', applyGold(e));
+    this.data.enchants = { ...this.data.enchants, [gearId]: id };
+    const level = this.addXp('enchanting', applyXp(e));
+    this.save();
+    return { level };
+  }
+
+  /** Enchantments on the weapon in hand and on the armor worn. */
+  get wornEnchants() {
+    const weapon = this.enchantOf(this.data.weapon);
+    const armor = ARMOR_SLOTS.map((s) => this.enchantOf(this.data.armor?.[s])).filter(Boolean);
+    return { weapon, armor, all: weapon ? [weapon, ...armor] : armor };
   }
 
   /* ----------------------------- skill levels ----------------------------- */
@@ -1193,6 +1267,24 @@ function normalizeXp(raw) {
     for (const id of SKILL_ORDER) {
       const n = Number(raw[id]);
       if (n > 0 && isFinite(n)) out[id] = Math.min(xpForLevel(MAX_LEVEL), n);
+    }
+  }
+  return out;
+}
+
+function normalizeEnchantsKnown(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') for (const id of Object.keys(raw)) if (raw[id] && ENCHANT_BY_ID[id]) out[id] = true;
+  return out;
+}
+
+/** gear id -> enchantment id, kept only for real gear and a fitting enchantment. */
+function normalizeEnchants(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') {
+    for (const [gid, eid] of Object.entries(raw)) {
+      const g = gearById(aliasGearId(gid));
+      if (g && fitsGear(ENCHANT_BY_ID[eid], g)) out[g.id] = eid;
     }
   }
   return out;

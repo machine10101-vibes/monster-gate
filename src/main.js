@@ -86,6 +86,7 @@ import { CharacterSelect } from './ui/charselect.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from './data/skills.js';
 import { buildProjectileMesh, endProjectile, initProjectile, tickProjectile } from './systems/skillfx.js';
 import { rollRareProcs } from './systems/rareProcs.js';
+import { onEnchantHit, refreshEnchants, tickEnchants } from './systems/enchanting.js';
 import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
 import { Catalog } from './ui/catalog.js';
@@ -2808,6 +2809,7 @@ class Game {
     const p = this.player;
     // Older saves may carry a shield with a two-handed weapon.
     pr.enforceShieldRule();
+    refreshEnchants(this);
     p.setArmor(pr.armorLook());
     p.reduction = pr.reduction;
     this.syncVitals();
@@ -4057,6 +4059,8 @@ class Game {
     if (kind === 'spell' && (m.slowT > 0 || m.stun > 0) && this.progress?.hasSkill?.('shatter')) dmg = Math.round((Number(dmg) || 1) * 1.25);
     // Rare drops: a landed hit may call the proc of the monster the gear fell from.
     if (kind !== 'dot') rollRareProcs(this, m, Number(dmg) || 1);
+    // Enchantments: lifesteal and the weapon enchantment's proc.
+    if (kind !== 'dot') onEnchantHit(this, m, Number(dmg) || 1, kind);
     const trainLanded = () => {
       if (kind !== 'dot') this.gather?.trainCombat?.(2 + (Number(dmg) || 0) * 0.8);
       // Bloodthirst: a landed melee blow mends the hunter.
@@ -4560,6 +4564,10 @@ class Game {
       this.openTrainer(near);
       return;
     }
+    if (near.def.service === 'enchanter' && !script) {
+      this.openEnchantTrainer(near);
+      return;
+    }
     if (near.def.service === 'exchange' && !script) {
       this.openExchange();
       return;
@@ -4653,6 +4661,15 @@ class Game {
     this.talkQuest = false;
     if (result.ok) this.applyJournal(result);
     this.audio.select();
+  }
+
+  /** The Enchanting Trainer's panel: enchantments taught for gold. */
+  openEnchantTrainer(npc) {
+    const def = npc.def || {};
+    const trainer = { npcName: npc.name || def.name };
+    this.trainerOpen = trainer;
+    this.hud.openPanel('enchantTrainer', this, { trainer });
+    this.audio.select?.();
   }
 
   /** A class trainer's panel. The Gilantre ranger trainer keeps the stable too. */
@@ -5754,6 +5771,7 @@ class Game {
     if (this.started && !(this.debug && this.sky?.cloudShadowStrong)) this.sky.setHour(this.sky.hour + rawDt / 50);
 
     if (!this.campParked) this.player.update(dt);
+    if (!this.campParked) tickEnchants(this, dt);
     updateCaveTravel(this, dt);
     updateFalenstine(this, dt);
     this.world.casindora?.update(this, dt, this.time);

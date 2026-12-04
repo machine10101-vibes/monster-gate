@@ -644,3 +644,11 @@
   - The file alone passed 3 of 3 runs.
   - The full suite then passed 1010/1010.
   - Not fixed here; the test should be seeded so it cannot fail by chance (proposed, needs approval).
+
+## 2026-12-04 — Hunter Enchanting skill, iteration 1
+- **Task:** add the Enchanting skill (levels 1-99), enchantment window, Enchanting Trainer and gear visuals.
+- **Attempted approach:** added `enchanting` to `SKILL_ORDER` and ran `npm test`.
+- **Exact error:** `not ok 179 - the World 1 database migration only adds Attack and Defense to the XP skills` (`enchanting can be granted`).
+- **Root cause:** the test requires every skill in `SKILL_ORDER` to be grantable by the World 1 reward function unless listed as local-only; Enchanting is trained only on the client, like Spirit and Fletching.
+- **Retry reason:** added `enchanting` to the test's `LOCAL_ONLY` set (no database change; the server never grants Enchanting XP).
+- **Outcome:** resolved on the next run.
