@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { xpForLevel } from '../../src/data/gathering.js';
 import { hello, open, startWorld, waitUntil } from './lib/helpers.js';
 
-async function withWorld(run) {
-  const srv = await startWorld();
+async function withWorld(run, opts = { combatRandom: () => 0 }) {
+  const srv = await startWorld(opts);
   const sockets = [];
   const connect = async () => {
     const ws = await open(srv.url);
@@ -27,6 +28,7 @@ function collect(ws) {
 }
 
 test('Colosseum pairs solo hunters, applies server damage, and restores their return poses', async () => {
+  let roll = 0;
   await withWorld(async (srv, connect) => {
     const a = await connect(), b = await connect();
     const aFrames = collect(a), bFrames = collect(b);
@@ -73,6 +75,33 @@ test('Colosseum pairs solo hunters, applies server damage, and restores their re
     const rangedHit = srv.world.pvp.attack(pa, pb.id);
     assert.ok(rangedHit.damage > 0);
     assert.equal(pb.hp, rangedBefore - rangedHit.damage);
+    // Compare otherwise identical server-resolved hits without risking a knockout.
+    const strike = () => {
+      pb.hp = 100;
+      srv.world.pvp.matches.get(pa.pvpMatchId).lastHit.delete(pa.id);
+      return srv.world.pvp.attack(pa, pb.id).damage;
+    };
+    const weakBow = strike();
+    pa.weapon = 'darkbow';
+    assert.ok(strike() > weakBow, 'higher weapon damage matters within the same weapon style');
+    pa.x = pb.x - 2;
+    pa.weapon = 'demonsword';
+    const lowStrength = strike();
+    pa.strengthXp = xpForLevel(50);
+    const unarmored = strike();
+    assert.ok(unarmored > lowStrength);
+    pb.combatArmor = { chest: 'budgechest' };
+    const light = strike();
+    pb.combatArmor = { chest: 'darkchest' };
+    const heavy = strike();
+    assert.ok(unarmored > light && light > heavy, 'one stronger piece protects more');
+    pb.defenseXp = xpForLevel(50);
+    assert.ok(strike() < heavy);
+    roll = 0.85;
+    assert.equal(strike(), 0, 'a low Attack hunter misses the same roll');
+    assert.equal(pb.hp, 100);
+    pa.attackXp = xpForLevel(90);
+    assert.ok(strike() > 0, 'Attack changes whether the swing lands');
     const returnPose = { ...pa.pvpReturnPose };
     srv.world.pvp.leave(pa);
     assert.ok(pb.pvpRating > 1000);
@@ -90,7 +119,7 @@ test('Colosseum pairs solo hunters, applies server damage, and restores their re
     const saved = await srv.world.persist.loadCharacter(pb.userId);
     assert.equal(saved.state.pvp.wins, 1);
     assert.equal(saved.state.pvp.rating, pb.pvpRating);
-  });
+  }, { combatRandom: () => roll });
 });
 
 test('Colosseum rejects unsupported queue modes', async () => {

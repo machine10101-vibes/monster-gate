@@ -1,5 +1,5 @@
 import { emptySkillSlots, SKILL_SLOTS } from '../data/skillSlots.js';
-import { ARMOR_SLOTS, DEF_PER_POINT, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById } from '../data/catalog.js';
+import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById } from '../data/catalog.js';
 import { CLASSES, SKILLS, TIER_POINTS, attrDef, weaponDef } from '../data/skills.js';
 import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, talentSpent, tierOpen } from '../data/talents.js';
 import { PETS, normalizePets } from '../data/pets.js';
@@ -9,7 +9,7 @@ import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
 import { PORTAL_IDS } from '../data/portals.js';
 import { readJson, savesFrozen } from './saveio.js';
 import { huntSavePayload, stripDebugGrantedInPlace } from '../debug/transient.js';
-import { TRAINABLE, hunterLevel, normalizeFocus } from '../data/combatStats.js';
+import { TRAINABLE, armorDefense, armorReduction, hunterLevel, normalizeFocus } from '../data/combatStats.js';
 import { unmetReqs } from '../data/gearReq.js';
 import { blocksShield } from '../entities/weaponCombat.js';
 import {
@@ -413,16 +413,11 @@ export class Progress {
   }
 
   get defense() {
-    let d = 0;
-    for (const s of ARMOR_SLOTS) {
-      const g = gearById(this.data.armor[s]);
-      if (g) d += g.def;
-    }
-    return d;
+    return armorDefense(this.data.armor, this.weaponItem);
   }
 
   get reduction() {
-    return Math.min(0.5, this.defense * DEF_PER_POINT);
+    return armorReduction(this.data.armor, this.weaponItem);
   }
 
   setComplete(setId) {

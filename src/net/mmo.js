@@ -558,7 +558,9 @@ export class MmoClient {
     if (msg.type === 'pvp_hit') {
       if (msg.target === this.you?.id) {
         if (this.game?.player) { this.game.player.hp = msg.hp; if (msg.defeated) { this.game.player.dead = true; this.game.player.setState?.('dead', 1); } this.game.refreshHud?.(); }
-        this.updatePvpBoard(`You took ${msg.damage} damage. ${msg.hp} HP remaining.`);
+        this.updatePvpBoard(msg.damage ? `You took ${msg.damage} damage. ${msg.hp} HP remaining.` : 'Your opponent missed.');
+      } else if (msg.attacker === this.you?.id && !msg.damage) {
+        this.updatePvpBoard('Your attack missed.');
       }
       const row=this.nearby.get(msg.target);
       if(row){row.hp=msg.hp;row.pvp_dead=!!msg.defeated;}

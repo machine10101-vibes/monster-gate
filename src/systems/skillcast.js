@@ -1,3 +1,4 @@
+import { strengthMultiplier } from '../data/combatStats.js';
 import { animatePet, buildPetModel } from '../world/petModels.js';
 import * as THREE from 'three';
 import { SKILLS } from '../data/skills.js';
@@ -172,7 +173,7 @@ export function skillMods(game) {
     splashBonus: 0,
   };
   if (!p || !pr) return mods;
-  mods.melee *= 1 + (pr.level('strength') - 1) * 0.01;
+  mods.melee *= strengthMultiplier(pr.level('strength'));
   mods.stamina += pr.level('stamina') - 1;
   if (has('fortify')) {
     mods.dr += p.shielding ? 0.22 : 0.1;
