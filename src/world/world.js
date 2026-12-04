@@ -1941,6 +1941,7 @@ export function paintContinentOutline(ctx, cont, { x0, z0, seaX0, minX, minZ, ma
       const l1 = land(iu, iv + 1) + (land(iu + 1, iv + 1) - land(iu, iv + 1)) * tu;
       const lw = l0 + (l1 - l0) * tv + (mapNoise(wx / 40, wz / 40) - 0.5) * 0.38 + (mapNoise(wx / 11, wz / 11) - 0.5) * 0.12;
       const i = (y * w + x) * 4;
+      const under = [d[i], d[i + 1], d[i + 2]];
       let rgb;
       if (lw > 0.5) {
         // Wobble the lookup so biome borders wander instead of following the tile grid.
@@ -1955,6 +1956,15 @@ export function paintContinentOutline(ctx, cont, { x0, z0, seaX0, minX, minZ, ma
         const k = Math.min(1, Math.max(0, (0.5 - lw) / 0.5));
         rgb = [sea[0] + (deep[0] - sea[0]) * k, sea[1] + (deep[1] - sea[1]) * k, sea[2] + (deep[2] - sea[2]) * k];
         if (lw > 0.44) rgb = [rgb[0] * 0.75 + 70 * 0.25, rgb[1] * 0.75 + 140 * 0.25, rgb[2] * 0.75 + 170 * 0.25];
+        // Preserve the existing world ocean at the handoff and feather into
+        // Casindora's water. This removes the fixed vertical panel seam.
+        const featherNoise = (mapNoise(wx / 37 + 5, wz / 41 + 9) - 0.5) * tile * 0.45;
+        const blend = smoothstep(0, tile * 1.15, wx - seaX0 + featherNoise);
+        rgb = [
+          under[0] + (rgb[0] - under[0]) * blend,
+          under[1] + (rgb[1] - under[1]) * blend,
+          under[2] + (rgb[2] - under[2]) * blend,
+        ];
       }
       d[i] = rgb[0];
       d[i + 1] = rgb[1];

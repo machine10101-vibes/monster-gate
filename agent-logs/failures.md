@@ -542,3 +542,10 @@
 - **Root cause:** account usage limit reached mid-task.
 - **Retry reason:** not retried; both files were already complete (all builders exported), so they were wired in and checked directly.
 - **Outcome:** resolved; their final self-review and triangle measurements are missing.
+
+### 2026-12-04 — Noreldin land-tile environment audit, iteration 1
+- Attempt: ran the focused terrain suite in an isolated clean checkout.
+- Error: ERR_MODULE_NOT_FOUND for the three package.
+- Root cause: dependencies were not installed in the isolated checkout.
+- Retry: installed lockfile dependencies with npm ci and reran the focused suite.
+- Outcome: retry passed all 35 focused terrain checks and the production build.

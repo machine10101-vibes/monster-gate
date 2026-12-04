@@ -396,8 +396,8 @@ Every request carries a `request_id`; the reply is one `market_result` with the 
 | --- | --- | --- |
 | `market_search` | `q`, `category` (`all`/`weapon`/`armor`/`material`/`good`), `sub`, `family`, `minLevel`, `maxLevel`, `minPrice`, `maxPrice`, `sort` (`price`/`price_desc`/`unit`/`new`), `page` | `total`, `page`, `pageSize`, `listings[]` (`id`, `kind`, `itemId`, `name`, `qty`, `price`, `fee`, `seller` name, `createdAt`, `expiresAt`, `mine`) |
 | `market_mine` | none | `listings[]` (open and not yet collected), `due` gold, `expired` count, `vault` (`gold`, `goods`, `materials`, `gear[]` World 1 holds), `rules` |
-| `market_list` | `kind` (`good`/`material`/`gear`), `itemId`, `qty`, `price` | `listingId`, echo. The items leave the World 1 inventory now. |
-| `market_buy` | `listingId` | `kind`, `itemId`, `qty`, `price`. Gold leaves and items arrive on World 1. |
+| `market_list` | `kind` (`good`/`material`/`gear`), `itemId`, `qty`, `price` (bulk total), optional `unitPrice` for lots | `listingId`, echo. The items leave the World 1 inventory now. |
+| `market_buy` | `listingId`, optional quoted `purchase` (`one` or `lot`) with `expectedQty` and `expectedPrice` | `kind`, `itemId`, `qty`, `price`, `remaining`. Gold leaves and items arrive on World 1. |
 | `market_cancel` | `listingId` (own, still open) | `kind`, `itemId`, `qty` returned |
 | `market_collect` | none | `gold` (sales less fee) and `items[]` (expired lots returned) |
 | `inv_spend` | `gold`, `goods{}`, `materials{}`, `gear[]` | none. Mirrors what the hunter used or sold in their own game; only ever lowers World 1 counts. |
@@ -406,7 +406,9 @@ Server → client `market_notice` `{ kind: 'sold', listingId, itemId, name, qty,
 
 Codes: `market_item`, `market_qty`, `market_price`, `market_not_owned`, `market_limit`, `market_gone`, `market_own`, `market_gold`, `market_have_gear`, `market_full`, `market_far`, `market_offline`, `market_busy`, `market_unavailable`.
 
-Storage: `supabase/migrations/20261127180000_gilantre_exchange.sql` (table `market_listings` and the transactional functions `market_list`, `market_buy`, `market_cancel`, `market_collect`, `inventory_spend`). Apply it before deploying the World 1 server; without it every trade answers `market_unavailable`.
+A `welcome` with `market_dual_prices: true` advertises support for these quotes. Existing listings and older clients use the full-lot path. A quoted purchase fails with `market_quote` if the current quantity or price differs from the buyer's confirmation. Partial purchases leave the rest listed and prorate its bulk price from the original lot. Sellers can collect net partial-sale proceeds while the lot is still open.
+
+Storage: apply `supabase/migrations/20261127124717_gilantre_exchange.sql` then `supabase/migrations/20261204083000_market_dual_prices.sql` before deploying this World 1 build. The new RPCs use the same authenticated server-held escrow and the existing RPCs stay available for rollback.
 
 ## Limits
 
@@ -443,3 +445,13 @@ Storage: `supabase/migrations/20261127180000_gilantre_exchange.sql` (table `mark
 Client to server: `trade_request {target_id}`, `trade_respond {from_id, accept}`, `trade_offer {trade_id, offer:{gold, items:[{kind,id,qty}]}, free}`, `trade_accept {trade_id, stage}`, `trade_cancel {trade_id}`.
 Server to client: `trade_request`, `trade_pending`, `trade_open`, `trade_state {stage, mine, theirs}`, `trade_done {gave, got}`, `trade_cancel {reason}`, `trade_error {code}`.
 Rules: within 14 units (cancelled beyond 24), neither hunter busy or in a Colosseum match, offers checked against World 1's record of what each holds, any offer change clears both accepts, two accepts (offer screen then confirm screen), then `persist.market.trade` swaps both offers in one transaction (SQL: `market_trade`, migration 20261203090000_player_trade.sql). All or nothing.
+
+### logout_position
+
+An authenticated client's final normal movement frame may be followed by
+`logout_position` with `request_id`, `x`, and `z`. World 1 replies with
+`social_result` for the same request ID only after its position save finishes
+or fails. The coordinates only check whether the client and server agree;
+World 1 saves its own accepted pose. A temporary Rift or arena uses its
+server-owned return location. A failed or stale checkpoint leaves the client
+signed in so it can retry without losing the local save.

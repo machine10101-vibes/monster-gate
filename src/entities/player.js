@@ -12,7 +12,7 @@ import { weaponFamily, isTwoHandedFamily } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
 import { SKILL_POSES, samplePose } from './skillPoses.js';
-import { defendedDamage } from '../data/combatStats.js';
+import { mitigatedDamage } from '../data/combatStats.js';
 
 const R = 0.32;
 const TAU = Math.PI * 2;
@@ -296,9 +296,7 @@ export class Player {
       // Titan's Guard and Guardian of Light lift the usual ceiling on damage reduction.
       const cap = this.titanT > 0 || this.guardianT > 0 ? 0.82 : 0.72;
       const dr = Math.min(cap, this.reduction + (mods.dr || 0) + (this.shielding ? mods.blockDr || 0 : 0) + (this.bulwarkT > 0 ? 0.45 : 0) + faith);
-      dmg = Math.max(1, Math.round(dmg * (1 - dr)));
-      // Defense cuts what is left, and every hit taken trains it.
-      dmg = defendedDamage(dmg, g.progress?.level?.('defense') || 1);
+      dmg = mitigatedDamage(dmg, g.progress?.level?.('defense') || 1, dr);
     }
     this.hp = Math.max(0, this.hp - dmg);
     this.invuln = 0.9;

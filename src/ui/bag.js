@@ -564,12 +564,9 @@ function collect(game) {
       if (shaft) {
         actions.push({
           label: 'Carve',
-          run: (paint) => {
-            const made = game.progress.carveShafts(id, false);
-            if (!made) return;
-            game.audio.quest();
-            game.hud.toast(`Carved ${made} ${shaft.name.toLowerCase()}s`, 1600);
-            paint();
+          run: () => {
+            // All shaft carving uses the timed Carving Knife queue.
+            game.openCarve();
           },
         });
       }

@@ -1172,3 +1172,10 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Not verified:** swing animations and back-sheath placement; the other eleven in hand; the drop rolled live; World 1 grant (migration unapplied). Boss and foe builders were cut off by a usage limit before reporting, so their triangle counts were not measured (beast set: 49k-76k each). Metal (smithed) two-handed hammers were left as they are.
 
 **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+### 2026-12-04 — Noreldin land-tile environment audit
+- Audited land seams, road and river continuity, collision-sensitive prop placement, and frozen biome transitions.
+- Changed Arctic and Frostshore snow masks to continuous noise-warped coverage so thaw lines wander naturally instead of following square tile boundaries.
+- Fixed Arctic dressing to use both coordinates for snow coverage and kept trees, boulders and ice structures two cells clear of roads.
+- Verification: npm ci; 35/35 focused terrain tests passed; npm run build passed.
+- Publishing: GitHub Pages run 811 completed successfully for commit 697d6604bb618b69c369fb0155599c1b2fbe1352.

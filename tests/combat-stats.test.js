@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import {
-  COMBAT_STATS, MONSTER_HP_MULT, TRAINABLE, normalizeFocus, splitTraining, armoredDamage, defendedDamage, defenseReduction, hitChance,
+  COMBAT_STATS, MONSTER_HP_MULT, TRAINABLE, armorDefense, armorReduction, mitigatedDamage, strengthMultiplier, normalizeFocus, splitTraining, armoredDamage, defendedDamage, defenseReduction, hitChance,
   hunterLevel, monsterArmor, monsterHp, monsterLevel,
 } from '../src/data/combatStats.js';
 import { LEVEL_SKILLS, SKILL_ORDER, xpForLevel } from '../src/data/gathering.js';
 import { MONSTER_STATS } from '../src/entities/monsters.js';
-import { MONSTERS } from '../src/data/catalog.js';
+import { gearById, MONSTERS } from '../src/data/catalog.js';
 import { Progress } from '../src/systems/progress.js';
 import { summarize } from '../src/systems/roster.js';
 import { createMonsters, STATS } from '../server/content.js';
@@ -104,10 +104,10 @@ test('the game wires misses, armor, Defense and the level plate', () => {
   assert.match(mon, /g\.hud\.monsterPlate\(this,/);
   assert.match(src('../src/ui/hud.js'), /textContent = name \+ ' · Lv ' \+ level/);
   const player = src('../src/entities/player.js');
-  assert.match(player, /dmg = defendedDamage\(dmg, g\.progress\?\.level\?\.\('defense'\) \|\| 1\);/);
+  assert.match(player, /dmg = mitigatedDamage\(dmg, g\.progress\?\.level\?\.\('defense'\) \|\| 1, dr\);/);
   assert.doesNotMatch(player, /train\('strength'|train\?\.\('defense'/, 'Strength and Defense train only through the attack split');
   const world = src('../server/world.js');
-  assert.match(world, /defendedDamage\(Math\.max\(1, monster\.dmg \|\| 2\), levelForXp\(target\.defenseXp \|\| 0\)\)/);
+  assert.match(world, /this\.hurtByMonster\(monster, target, monster\.dmg, t\);/);
 });
 
 test('attack XP goes to the selected stats, split evenly', () => {
@@ -160,4 +160,21 @@ test('the World 1 database migration only adds Attack and Defense to the XP skil
   // Spirit is trained locally by burying bones, and Fletching by making arrows at the Fletching menu; the server never grants either, so neither is in the list.
   const LOCAL_ONLY = new Set(['spirit', 'fletching']);
   for (const id of SKILL_ORDER) if (!LOCAL_ONLY.has(id)) assert.ok(next.includes(`'${id}'`), `${id} can be granted`);
+});
+
+
+test('equipped pieces use catalog defense and combine with Defense level in solo and online', () => {
+  const weak = { chest: 'budgechest' }, strong = { chest: 'darkchest' };
+  const progress = new Progress();
+  progress.loadRaw({ armor: strong, xp: { defense: xpForLevel(50) } });
+  assert.equal(armorDefense(weak), 3);
+  assert.equal(armorDefense(strong), 6);
+  assert.equal(progress.reduction, armorReduction(strong));
+  assert.equal(mitigatedDamage(100, progress.level('defense'), progress.reduction), 61);
+  assert.equal(armorDefense({ helm: 'darkchest', chest: 'darksyceset' }), 0);
+  assert.equal(armorDefense({ shield: 'darkshield' }, gearById('darkbow').item), 0);
+  assert.equal(armorDefense({ shield: 'darkshield' }, gearById('demonsword').item), 4);
+  assert.equal(mitigatedDamage(1, 99, 0.5), 1);
+  assert.equal(mitigatedDamage(0, 99, 0.5), 0);
+  assert.equal(strengthMultiplier(50), 1.49);
 });

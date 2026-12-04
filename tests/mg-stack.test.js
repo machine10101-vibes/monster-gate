@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { GOODS_ORDER } from '../src/data/gathering.js';
-import { Progress, BAG_SLOTS, STORAGE_SLOTS } from '../src/systems/progress.js';
+import { Progress, BAG_SLOTS, CARVING_XP_PER_SKILL, STORAGE_SLOTS } from '../src/systems/progress.js';
 import {
   MAX_STACK,
   bagSlotsFrom,
@@ -161,4 +161,18 @@ test('storing places items only on the selected storage page', () => {
   assert.equal(fullPage.canFitStorage('good', 'copper_ore', 1, 1), false);
   assert.equal(fullPage.canFitStorage('good', 'tin_ore', 1, 1), false);
   assert.equal(fullPage.canFitStorage('good', 'tin_ore', 1, 2), true);
+});
+
+
+test('carving a log splits XP evenly between Woodcutting and Fletching', () => {
+  const p = hunt({
+    goods: { birch_logs: 2 },
+    crafted: { knife: true },
+    xp: { woodcutting: 0, fletching: 0 },
+  });
+  assert.equal(p.carveShafts('birch_logs', false), 15);
+  assert.equal(p.good('birch_logs'), 1);
+  assert.equal(p.good('birch_shaft'), 15);
+  assert.equal(p.data.xp.woodcutting, CARVING_XP_PER_SKILL);
+  assert.equal(p.data.xp.fletching, CARVING_XP_PER_SKILL);
 });

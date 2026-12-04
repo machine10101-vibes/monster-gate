@@ -257,12 +257,16 @@ export class MmoClient {
   }
 
   setStatus(state, info) {
-    if (!this.view?.setStatus) return;
     try {
-      if (typeof state === 'string') this.view.setStatus(state, info);
-      else this.view.setStatus(state.status, state);
+      if (typeof state === 'string') this.view?.setStatus?.(state, info);
+      else this.view?.setStatus?.(state.status, state);
     } catch {
       /* view may not handle this status (e.g. waking) yet */
+    }
+    try {
+      if (this.game?.mmo === this) this.game.exchangeConnectionChanged?.();
+    } catch (err) {
+      this.game?.reportFault?.(err);
     }
   }
 
@@ -463,6 +467,7 @@ export class MmoClient {
       this.ws = null;
       try { prev.close(); } catch { /* already closing */ }
     }
+    this.you = null;
     this.setStatus(this.attempt ? 'reconnecting' : 'connecting');
     let ws;
     try {
@@ -472,7 +477,6 @@ export class MmoClient {
       return;
     }
     this.ws = ws;
-    this.you = null;
     const onOpen = () => {
       if (this.ws !== ws) return;
       const token = this.currentToken();
@@ -558,7 +562,9 @@ export class MmoClient {
     if (msg.type === 'pvp_hit') {
       if (msg.target === this.you?.id) {
         if (this.game?.player) { this.game.player.hp = msg.hp; if (msg.defeated) { this.game.player.dead = true; this.game.player.setState?.('dead', 1); } this.game.refreshHud?.(); }
-        this.updatePvpBoard(`You took ${msg.damage} damage. ${msg.hp} HP remaining.`);
+        this.updatePvpBoard(msg.damage ? `You took ${msg.damage} damage. ${msg.hp} HP remaining.` : 'Your opponent missed.');
+      } else if (msg.attacker === this.you?.id && !msg.damage) {
+        this.updatePvpBoard('Your attack missed.');
       }
       const row=this.nearby.get(msg.target);
       if(row){row.hp=msg.hp;row.pvp_dead=!!msg.defeated;}
@@ -750,6 +756,8 @@ export class MmoClient {
       this.updatePvpBoard();
       this.game?.syncPvpRank?.();
       this.features = Array.isArray(msg.features) ? msg.features.slice() : [];
+      this.canSaveLogoutPosition = msg.logout_position === true;
+      this.canSplitMarket = msg.market_dual_prices === true;
       this.startPing();
       if (this.game?.riftRun?.serverOwned && msg.pose?.zone !== 'rift') this.game.leaveRiftFromServer?.();
       this.syncAuthoritativeMonsters();
@@ -1138,6 +1146,14 @@ export class MmoClient {
 
   sendCombatPose() { this.view?.emitMove?.(); }
 
+  async saveLogoutPosition() {
+    if (!this.marketReady || !this.canSaveLogoutPosition) return { ok: false, code: 'offline' };
+    const p = this.game?.player?.pos;
+    if (!Number.isFinite(p?.x) || !Number.isFinite(p?.z)) return { ok: false, code: 'logout_position_stale' };
+    this.view?.emitMove?.({ forLogout: true });
+    return this.send('logout_position', { x: p.x, z: p.z });
+  }
+
   /** Asks the server to give this hunter one item (by index) or everything from a slain monster's body. */
   lootCorpse(corpseId, which) {
     if (!this.ws || this.ws.readyState !== 1 || !corpseId) return false;
@@ -1164,7 +1180,8 @@ export class MmoClient {
 
   /** True while this hunter is signed in on World 1 and can use the Exchange. */
   get marketReady() {
-    return !!this.ws && this.ws.readyState === 1 && this.you?.guest === false;
+    return !this.closed && !this.replacedHold && !this.authHold
+      && this.ws?.readyState === 1 && this.you?.guest === false;
   }
 
   /** One Exchange request; resolves with the server's market_result (ok, code and data). */
@@ -1350,8 +1367,8 @@ export function attachMmo(game, view, opts = {}) {
     return null;
   }
   const client = new MmoClient(game, target, { ...opts, url });
-  client.connect();
   if (game) game.mmo = client;
+  client.connect();
   if (typeof window !== 'undefined') window.__mmo = client;
   return client;
 }

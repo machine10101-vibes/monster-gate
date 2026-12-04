@@ -751,3 +751,33 @@ test('World 1 starter buffered swings and cleaves use server rolls, broadcast cr
   ws.send(encode('move', { x: 72, y: 2, z: 73, hp: 20, anim: 0, zone: 'Oakhollow' }));
   await waitUntil(() => hunter.x === 72 && hunter.z === 73 && hunter.hp === 20);
 });
+
+test('World 1 normal and boss strikes use the exact armor from the selected hunter', async (t) => {
+  const monster = { id: 'armor_test', type: 'boar', x: 72, y: 3.2, z: 72,
+    homeX: 72, homeZ: 72, zone: 'Oakhollow', hp: 300, maxHp: 300, level: 2,
+    dmg: 100, speed: 3, aggro: 12, respawn: 30, state: 'idle' };
+  const srv = await startWorld({ monsters: [monster], tickMs: 60_000 });
+  const a = await open(srv.url);
+  t.after(async () => { a.terminate(); await srv.close(); });
+  let armor = { chest: 'darkchest' };
+  srv.persist.adapter.loadRoster = async () => ({ chars: [
+    { name: 'Ann', hunt: { weapon: 'demonsword', armor, xp: { defense: xpForLevel(50) } } },
+    { name: 'Alt', hunt: { armor: { chest: 'budgechest' } } },
+  ] });
+  const welcome = await hello(a, 'ann', { name: 'Ann' });
+  const p = srv.world.players.get(welcome.you.id);
+  Object.assign(p, { hp: 200, x: 73, z: 72, zone: 'Oakhollow' });
+  let hit = once(a, 'monster_hit');
+  Object.assign(monster, { state: 'windup', attackAt: 1, controllerId: null });
+  srv.world.tickUncontrolledMonsters(Date.now());
+  assert.equal((await hit).damage, 61, 'ordinary server strike matches the solo calculation');
+  assert.equal(p.hp, 139);
+  hit = once(a, 'monster_hit');
+  srv.world.hurtByMonster(monster, p, 100, Date.now());
+  assert.equal((await hit).damage, 61, 'special attacks use the same mitigation');
+  armor = {};
+  await srv.world.refreshAppearance(p);
+  hit = once(a, 'monster_hit');
+  srv.world.hurtByMonster(monster, p, 100, Date.now());
+  assert.equal((await hit).damage, 78, 'unequipped armor no longer protects');
+});

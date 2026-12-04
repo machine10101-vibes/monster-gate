@@ -138,13 +138,16 @@ function spark(game) {
 }
 
 /** The carving knife shaves any log into arrow shafts. */
+export const CARVING_DURATION_MS = 1800;
+
 export function mountCarve(body, game) {
+  let activeCancel = null;
   const paint = () => {
     body.innerHTML = '';
     const pr = game.progress;
     const intro = document.createElement('p');
     intro.className = 'alc-intro';
-    intro.innerHTML = `<b>Carving knife</b>One log becomes ${SHAFTS_PER_LOG} shafts of that wood. Fletch them with a feather and an arrowhead in the Fletching menu (Skill Tree).`;
+    intro.innerHTML = `<b>Carving knife</b>One log becomes ${SHAFTS_PER_LOG} shafts of that wood. Each log takes ${(CARVING_DURATION_MS / 1000).toFixed(1)} seconds to carve. Fletch the shafts with a feather and an arrowhead in the Fletching menu (Skill Tree).`;
     body.appendChild(intro);
     let any = false;
     for (const id of SHAFT_LOGS) {
@@ -168,12 +171,40 @@ export function mountCarve(body, game) {
       one.type = 'button';
       one.className = 'cat-btn go';
       one.textContent = `Carve ${SHAFTS_PER_LOG}`;
-      one.onclick = () => carve(id, false);
       const all = document.createElement('button');
       all.type = 'button';
       all.className = 'cat-btn go';
-      all.textContent = 'Carve all';
-      all.onclick = () => carve(id, true);
+      all.textContent = n > 1 ? `Carve all (${n})` : 'Carve all';
+      const queue = (count) => {
+        if (activeCancel || count < 1) return;
+        activeCancel = startSmithingQueue({
+          container: col,
+          label: `Carving ${GOODS[id].name.toLowerCase()} · ${(CARVING_DURATION_MS / 1000).toFixed(1)}s each`,
+          count,
+          durationMs: CARVING_DURATION_MS,
+          buttons: [one, all],
+          processOne: () => {
+            const beforeWood = game.progress.level('woodcutting');
+            const beforeFletch = game.progress.level('fletching');
+            const made = game.progress.carveShafts(id, false);
+            return made ? { made, beforeWood, beforeFletch } : false;
+          },
+          onStep: (_done, _total, result) => {
+            game.audio.quest();
+            game.hud.toast(`Carved ${result.made} ${shaft.name.toLowerCase()}s · XP split between Woodcutting and Fletching`, 1600);
+            const wood = game.progress.level('woodcutting');
+            const fletch = game.progress.level('fletching');
+            if (wood > result.beforeWood) game.gather?.levelUp?.('woodcutting', wood);
+            if (fletch > result.beforeFletch) game.gather?.levelUp?.('fletching', fletch);
+          },
+          onDone: (done) => {
+            activeCancel = null;
+            if (done) paint();
+          },
+        });
+      };
+      one.onclick = () => queue(1);
+      all.onclick = () => queue(n);
       col.append(one, all);
       row.appendChild(col);
       body.appendChild(row);
@@ -190,13 +221,9 @@ export function mountCarve(body, game) {
     body.appendChild(have);
     flushThumbs(200);
   };
-  const carve = (id, all) => {
-    const n = game.progress.carveShafts(id, all);
-    if (!n) return;
-    game.audio.quest();
-    game.hud.toast(`Carved ${n} ${GOODS[SHAFT_FROM_LOG[id]].name.toLowerCase()}s`, 1600);
-    paint();
-  };
   paint();
-  return () => {};
+  return () => {
+    activeCancel?.();
+    activeCancel = null;
+  };
 }

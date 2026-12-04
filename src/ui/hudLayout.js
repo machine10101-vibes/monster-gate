@@ -468,6 +468,7 @@ export const PLAYMAP_LANDMARKS = new Set([
 const CLUSTER = new Set(['Oakhollow', 'Southmead', 'Southford', 'Broadshire', 'Brookside']);
 
 export function playmapLabelKind(label) {
+  if (label?.continent) return 'continent';
   if (label?.city) return 'city';
   if (label?.landmark || PLAYMAP_LANDMARKS.has(label?.name)) return 'landmark';
   if (label?.uncharted) return 'uncharted';
@@ -530,7 +531,7 @@ export function layoutPlaymapLabels(labels, opts = {}) {
   const padY = (Math.min(PLAYMAP_FRAME_PAD_PX, mapH * 0.055) / mapH) * 100;
   const list = (labels || []).map((label, i) => {
     const kind = playmapLabelKind(label);
-    const font = kind === 'city' ? 11 : kind === 'landmark' ? 10 : kind === 'uncharted' ? 8 : 9;
+    const font = kind === 'continent' ? 16 : kind === 'city' ? 11 : kind === 'landmark' ? 10 : kind === 'uncharted' ? 8 : 9;
     const name = String(label.name || '');
     const twoLine = /\s/.test(name) || name.length > 10;
     const bw = Math.min(mapW * 0.12, Math.max(24, name.length * font * (twoLine ? 0.52 : 0.62) + 8));
@@ -548,7 +549,7 @@ export function layoutPlaymapLabels(labels, opts = {}) {
       y: Number(label.ny),
       visible: true,
       lead: false,
-      rank: kind === 'city' ? 0 : kind === 'landmark' ? 1 : kind === 'uncharted' ? 3 : 2,
+      rank: kind === 'continent' ? -1 : kind === 'city' ? 0 : kind === 'landmark' ? 1 : kind === 'uncharted' ? 3 : 2,
     };
   });
   list.sort((a, b) => a.rank - b.rank || a.i - b.i);
@@ -580,6 +581,14 @@ export function layoutPlaymapLabels(labels, opts = {}) {
       it.lead = false;
       it.x = it.ax;
       it.y = it.ay;
+      continue;
+    }
+    if (it.kind === 'continent') {
+      const at = clampBox(it, it.ax, it.ay);
+      it.x = at.x;
+      it.y = at.y;
+      it.side = '';
+      it.visible = true;
       continue;
     }
     const pin = PLAYMAP_PIN_NUDGES[it.name];

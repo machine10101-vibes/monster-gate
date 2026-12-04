@@ -1,16 +1,29 @@
 import { randomBytes } from 'node:crypto';
 import { ProtocolError } from './protocol.js';
-import { GEAR } from '../src/data/catalog.js';
+import { gearById } from '../src/data/catalog.js';
+import { ITEMS } from '../src/data/items.js';
+import { levelForXp } from '../src/data/gathering.js';
+import { armorReduction, hitChance, hunterLevel, mitigatedDamage, strengthMultiplier } from '../src/data/combatStats.js';
 
 const MODES = new Set(['1v1', '2v2', '3v3']);
-const GEAR_BY_ID = new Map(GEAR.map((entry) => [entry.id, entry]));
 const DEFAULT_RATING = 1000;
 const RATING_K = 32;
 const PROPOSAL_MS = 20_000;
 const RESULT_EXIT_MS = 30_000;
 
-function isRangedWeapon(id) {
-  return GEAR_BY_ID.get(id)?.item?.kind === 'ranged';
+function arenaWeapon(player) {
+  const id = Object.hasOwn(player, 'combatWeapon') ? player.combatWeapon : player.weapon;
+  return gearById(id)?.item || ITEMS[0];
+}
+
+const statLevel = (player, id) => levelForXp(player[id + 'Xp'] || 0);
+
+function arenaStrike(item, attacker, target) {
+  // Compress PvE weapon power for the smaller arena health pool without flattening gear tiers.
+  const ranged = item.kind === 'ranged';
+  const base = (ranged ? 4 : 5) * Math.sqrt((item.dmg || 9) / (ranged ? 7 : 9));
+  const raw = Math.min(18, base * (ranged ? 1 : strengthMultiplier(statLevel(attacker, 'strength'))));
+  return mitigatedDamage(raw, statLevel(target, 'defense'), armorReduction(target.combatArmor ?? target.armor, arenaWeapon(target)));
 }
 const ARENA = { x: 1719.5, y: 2.2, z: 819.5 };
 
@@ -24,6 +37,7 @@ export function createPvpRuntime(world, opts = {}) {
   const matches = new Map();
   const proposals = new Map();
   const now = opts.now || world.now;
+  const random = opts.random || Math.random;
   const send = (player, type, data = {}) => world._send(player.ws, type, data);
   const teamFor = (mode, leader) => {
     if (mode === '1v1') return [leader];
@@ -280,7 +294,8 @@ export function createPvpRuntime(world, opts = {}) {
       throw new ProtocolError('pvp_target', 'That opponent is not in your match.');
     }
     if (session.pvpDead || target.pvpDead) throw new ProtocolError('pvp_dead', 'You cannot attack while defeated.');
-    const ranged = isRangedWeapon(session.weapon);
+    const item = arenaWeapon(session);
+    const ranged = item.kind === 'ranged';
     const range = ranged ? 13 : 4.5;
     if (target.pvpInvulnUntil > now()) throw new ProtocolError('pvp_evade', 'Your opponent evaded the strike.');
     if (session.zone !== target.zone || Math.hypot(session.x - target.x, session.z - target.z) > range || Math.abs(session.y - target.y) > 3) {
@@ -292,12 +307,10 @@ export function createPvpRuntime(world, opts = {}) {
     session.anim = 1;
     session.move = 0;
     world.dirty.add(session.id);
-    const base = ranged ? 4 : 5;
-    const armor = Object.values(target.armor || {}).filter(Boolean).length;
-    const reduction = Math.min(0.3, armor * 0.04);
-    const damage = Math.max(2, Math.min(12, Math.round((base + (session.weapon ? 2 : 0) + Math.floor((session.level || 1) / 10)) * (1 - reduction))));
+    const chance = hitChance(statLevel(session, 'attack'), hunterLevel(id => statLevel(target, id)));
+    const damage = random() < chance ? Math.min(target.hp, arenaStrike(item, session, target)) : 0;
     target.hp = Math.max(0, target.hp - damage);
-    target.anim = target.hp ? 4 : 3;
+    if (damage) target.anim = target.hp ? 4 : 3;
     if (!target.hp) target.pvpDead = true;
     world.dirty.add(target.id);
     const frame = { match_id: match.id, attacker: session.id, target: target.id, damage, hp: target.hp, max_hp: target.maxHp || 20, defeated: target.pvpDead };

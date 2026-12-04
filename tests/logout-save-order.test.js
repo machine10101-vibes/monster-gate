@@ -28,3 +28,10 @@ test('logout finishes when the guild already refused the save (409), keeping the
   assert.match(signOut, /session\.kind === 'email' && this\.saveRegressedTold/);
   assert.match(signOut, /confirmed = true;/);
 });
+
+test('World 1 logout requires a server location acknowledgement before clearing the session', () => {
+  const checkpoint = signOut.indexOf('await this.mmo?.saveLogoutPosition?.()');
+  assert.ok(checkpoint > signOut.indexOf('this.roster.save();'));
+  assert.ok(checkpoint < signOut.indexOf('schedulePush(session, this.roster.data'));
+  assert.match(signOut, /if \(!result\?\.ok\) \{[\s\S]*?throw new Error\('World 1 location save not confirmed'\)/);
+});
