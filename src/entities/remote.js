@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, S } from './humanoid.js';
 import { BOW_READY_PITCH, DUAL_KINDS, gripRoll, swingRoll } from './weaponModels.js';
 import { braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, supportGripZ, supportWeapon, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
-import { weaponFamily } from './weaponCombat.js';
+import { isTwoHandedFamily, weaponFamily } from './weaponCombat.js';
 import { comboStep, sampleStep } from './attackCombos.js';
 import { lookOptions } from '../systems/roster.js';
 import { SKILL_POSES, samplePose } from './skillPoses.js';
@@ -413,6 +413,17 @@ export class RemoteHunter {
       clearAttackGrip(m, this.gripZ, twoHanded);
     } else if (this.state === 1 && this.heldKind && !(this.castT > 0)) {
       clearAttackGrip(m, this.gripZ, false);
+    }
+    // As on the local hunter: a shield rides on the arm while a one-handed weapon is drawn, else on the back.
+    const shieldOnArm = !!this.portraitArmor?.shield && !!this.heldKind && this.sheathKind === this.heldKind && !DUAL_KINDS.has(this.heldKind)
+      && !isTwoHandedFamily(this.heldFamily);
+    if (m.shieldG && m.shieldG.children.length) {
+      m.shieldG.visible = shieldOnArm;
+      if (m.shieldBack) m.shieldBack.visible = !shieldOnArm;
+      if (shieldOnArm && m.wristL) {
+        m.shieldG.rotation.x = Math.PI / 2 - m.armL.rotation.x - m.elbowL.rotation.x - m.wristL.rotation.x;
+        m.shieldG.rotation.z = -m.armL.rotation.z - m.elbowL.rotation.z - m.wristL.rotation.z;
+      }
     }
     tickRemoteFx(this, dt);
     if (this.driven) return;

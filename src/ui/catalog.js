@@ -161,7 +161,9 @@ export function buildSubject(spec, silhouette) {
   } else if (spec.kind === 'hunter') {
     const h = buildHumanoid({ armor: spec.armor || {} });
     if (spec.armor?.shield) {
+      // Shown on the arm, so not on the back as well.
       h.shieldG.visible = true;
+      if (h.shieldBack) h.shieldBack.visible = false;
       h.armL.rotation.set(-0.75, 0, 0.35);
     } else if (spec.armor?.book) {
       h.armL.rotation.set(-0.55, 0.15, 0.2);
@@ -181,6 +183,7 @@ export function buildSubject(spec, silhouette) {
     h.heldSlot.rotation.z = gripRoll(SET_HELD[spec.id]);
     if (extra === 'shield') {
       h.shieldG.visible = true;
+      if (h.shieldBack) h.shieldBack.visible = false;
       h.armL.rotation.set(-0.75, 0, 0.35);
     } else h.shieldG?.parent?.remove(h.shieldG);
     h.heldSlot.add(buildHeld(SET_HELD[spec.id]));

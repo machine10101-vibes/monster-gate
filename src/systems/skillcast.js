@@ -312,6 +312,7 @@ export function skillMods(game) {
   const gear = pr.gearBonus;
   mods.stamina += gear.stamina;
   mods.spell *= 1 + gear.spell;
+  mods.melee *= 1 + (gear.melee || 0);
   mods.ranged *= 1 + gear.ranged;
   mods.crit += gear.crit;
   const style = heldItem(game)?.style;

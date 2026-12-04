@@ -40,6 +40,7 @@ function bonusText(gear) {
   if (b.spell) bits.push(`+${Math.round(b.spell * 100)}% spells`);
   if (b.hp) bits.push(`+${b.hp} health`);
   if (b.stamina) bits.push(`+${b.stamina} stamina`);
+  if (b.melee) bits.push(`+${Math.round(b.melee * 100)}% melee`);
   if (b.ranged) bits.push(`+${Math.round(b.ranged * 100)}% ranged`);
   if (b.crit) bits.push(`+${Math.round(b.crit * 100)}% crit`);
   return bits.join(', ');

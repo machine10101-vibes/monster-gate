@@ -602,11 +602,15 @@ export class Player {
     const wantShield = inp.shieldHeld && !this.dead && (this.state === 'idle' || this.state === 'shield') && this.stamina > 4 && !g.uiBlocking;
     this.shielding = wantShield;
     if (wantShield && this.state === 'idle') this.state = 'idle';
-    if (this.model.shieldG) this.model.shieldG.visible = this.shielding;
-    if (this.model.shieldBack) this.model.shieldBack.visible = !this.shielding;
     const dualHeld = DUAL_KINDS.has(this.heldKind);
     const heldFamily = weaponFamily({ kind: 'melee' }, this.heldKind);
     const twoHandHeld = isTwoHandedFamily(heldFamily);
+    // The shield goes on the arm with the weapon: while blocking, and whenever a one-handed weapon is drawn
+    // (attacking or walking with it out). When the weapon goes back on the back, so does the shield.
+    const weaponOut = !!this.heldKind && this.heldKind === this.sheathKind;
+    const shieldOnArm = this.shielding || (!!this.armorWorn?.shield && weaponOut && !dualHeld && !twoHandHeld);
+    if (this.model.shieldG) this.model.shieldG.visible = shieldOnArm;
+    if (this.model.shieldBack) this.model.shieldBack.visible = !shieldOnArm;
     if (this.model.offhand) this.model.offhand.visible = dualHeld && !this.shielding;
     if (this.model.bookG) this.model.bookG.visible = !dualHeld && !twoHandHeld && !this.shielding;
 

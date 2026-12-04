@@ -442,9 +442,11 @@ export class Progress {
 
   /** Summed stat bonuses from complete sets and from individual worn pieces. */
   get gearBonus() {
-    const b = { hp: 0, mana: 0, stamina: 0, spell: 0, ranged: 0, crit: 0 };
+    const b = { hp: 0, mana: 0, stamina: 0, melee: 0, spell: 0, ranged: 0, crit: 0 };
     for (const s of this.activeSets) for (const k of Object.keys(b)) b[k] += s[k] || 0;
-    for (const g of this.wornPieces) if (g.bonus) for (const k of Object.keys(g.bonus)) b[k] = (b[k] || 0) + g.bonus[k];
+    // Worn pieces and the weapon in hand both count, so a bonus set on a weapon in the balance tool applies.
+    const pieces = [...this.wornPieces, gearById(this.data.weapon)].filter(Boolean);
+    for (const g of pieces) if (g.bonus) for (const k of Object.keys(g.bonus)) b[k] = (b[k] || 0) + (Number(g.bonus[k]) || 0);
     return b;
   }
 
