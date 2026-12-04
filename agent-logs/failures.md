@@ -565,3 +565,22 @@
 - **Root cause:** the test requires every skill in `SKILL_ORDER` to be grantable by the World 1 reward function unless listed as local-only; Enchanting is trained only on the client, like Spirit and Fletching.
 - **Retry reason:** added `enchanting` to the test's `LOCAL_ONLY` set (no database change; the server never grants Enchanting XP).
 - **Outcome:** resolved on the next run.
+
+## 2026-12-04 — Three Casindora monsters, merge of Velthra, iteration 1
+- **Task:** merge the Velthra, Bellwarden and Morrowgaunt builds into `claude/hunter-enchantment-system-dmd2ji`.
+- **Attempted approach:** token-level three-way merge of the shared-list conflicts, then `npm test`.
+- **Exact error:** `not ok 686 - no two monster sets share a silhouette` (`bellwardenleather and velthraleather arm differ by 13 voxels`, minimum 40).
+- **Root cause:** the two builders worked in parallel and never saw each other's sets; both leather sleeves came out as a plain hide box with a bracer and a shoulder cap.
+- **Retry reason:** gave the Thornling Leathers sleeve a winding briar vine with rose-tipped thorns (`src/entities/armorVelthra.js`). A first try passed the shape check but painted pure black, because I used `thornCol` (a function) as a colour; switched to `VEL.rose`.
+- **Outcome:** resolved; 1024/1024.
+
+## 2026-12-04 — Three Casindora monsters, final screenshots, iteration 1
+- **Task:** screenshots of each new monster, its gate location and its instance on the merged build.
+- **Attempted approach:** the normal follow camera, placed near the minion pack, the arena and the boss.
+- **Exact error:** no error; the in-den shots were unusable: the camera sat behind cave walls or was pushed into the floor.
+- **Root cause:** the follow camera collides with den walls, so at long distances it is pulled in tight against the rock.
+- **Retry reason:** overrode `positionCamera` in the shot script with a fixed "film" camera (no collision), as the Morrowgaunt builder had done.
+- **Outcome:** resolved.
+
+### Reflection (latest failures)
+Three of the recent failures are the same kind: parallel content builds that each edit shared lists and counts (dens getter, migration "newest" path, trophy counts, distinct-silhouette checks). Proposed improvement, needs human approval before it goes into `team-workflow.md`: when monsters are built in parallel, give each builder a reserved migration timestamp and a "merge last" note listing the shared counts it touches, and run the silhouette test across all new sets before merging.
