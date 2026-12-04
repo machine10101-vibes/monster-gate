@@ -97,8 +97,8 @@ test('arrow shafts carve one log at a time with visible timed progress', () => {
   const bag = readFileSync(new URL('../src/ui/bag.js', import.meta.url), 'utf8');
   assert.match(smithy, /export const CARVING_DURATION_MS = 1800/);
   assert.match(smithy, /durationMs: CARVING_DURATION_MS/);
-  assert.match(smithy, /processOne: \(\) => game\.progress\.carveShafts\(id, false\)/);
+  assert.match(smithy, /const made = game\.progress\.carveShafts\(id, false\)/);
   assert.doesNotMatch(smithy, /carveShafts\(id, true\)/);
-  assert.match(smithy, /startSmithingQueue/);
+  assert.match(smithy, /XP split between Woodcutting and Fletching/);
   assert.match(bag, /game\.openCarve\(\)/);
 });
