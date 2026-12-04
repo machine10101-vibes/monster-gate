@@ -150,6 +150,23 @@ const heads = {
     oval(13, 4, 1.4, 1.4, 9.9, t.glow2, true);
     oval(-7, 5, 2.4, 2.4, 7.6, t.glow, true);
   },
+  // Velthra: a gnarled burl of elm bark, a crimson bloom on each striking face, blackthorn thorns off the crown and spur.
+  velthhammer(form, oval, t) {
+    form([[-16,-4],[-18,3],[-15,10],[-8,14],[0,13],[8,15],[14,10],[17,2],[15,-5],[8,-9],[-2,-8],[-10,-9]], 7, t.wrap, t.wrapLo);
+    form([[-12,12],[-14,21],[-9,14]], 3, t.horn, t.claw);
+    form([[-2,13],[0,24],[3,13]], 3, t.horn, t.claw);
+    form([[7,14],[11,22],[12,12]], 3, t.horn, t.claw);
+    form([[15,-3],[23,-6],[27,-1],[22,-2],[16,3]], 3, t.horn, t.claw);
+    form([[-16,0],[-24,-2],[-29,3],[-24,2],[-17,5]], 3, t.horn, t.claw);
+    form([[-17,-3],[-9,-7],[4,-7],[14,-4],[13,-2],[4,-5],[-9,-5],[-16,-1]], 8, t.hornDark, t.horn);
+    oval(-11, 4, 5, 5, 8.4, t.guard);
+    oval(-11, 4, 3.4, 3.4, 9.2, t.guardHi);
+    oval(-11, 4, 1.6, 1.6, 9.8, t.glow2, true);
+    oval(10, 5, 5, 5, 8.4, t.guard);
+    oval(10, 5, 3.4, 3.4, 9.2, t.guardHi);
+    oval(10, 5, 1.6, 1.6, 9.8, t.glow2, true);
+    oval(0, -2, 1.8, 1.8, 8.6, t.glow, true);
+  },
   // Rex: deep snout, separated upper and lower jaws, and ivory teeth.
   rexhammer(form, oval) {
     form([[-22,0],[-21,7],[-15,10],[-6,11],[0,15],[8,12],[11,6],[7,-3],[1,-5],[-1,-2],[-7,1],[-10,-4],[-12,1],[-16,1],[-18,-4],[-19,0]], 6, 0xc4a67b, 0xf2d8a8);
@@ -229,9 +246,9 @@ const heads = {
 };
 
 export function monsterHandHammers(kit) {
-  const { budge, dark, frost, volcanum, iron, orc, tide, vark, morrow, bell } = kit.THEMES;
+  const { budge, dark, frost, volcanum, iron, orc, tide, vark, morrow, bell, velth } = kit.THEMES;
   const grips = {
-    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, morrowhammer: morrow, bellhammer: bell,
+    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, morrowhammer: morrow, bellhammer: bell, velthhammer: velth,
     rexhammer: orc, holyhammer: iron, tigerhammer: budge, raptorhammer: orc,
     piratehammer: iron, cursedhammer: orc, sandwormhammer: orc,
     scorpionhammer: orc, orcwarhammer: orc, demonhammer: volcanum, wardenhammer: iron,

@@ -62,6 +62,7 @@ begin
       'holyhelm','holychest','holyarms','holylegs','holyboots','holyhammer','ashenbrand',
       'yetikingaxe','volcanumwing','volcanumheart','grandiosestaff','grandiosering',
       'holyhammer_twohand',
+      'velthrascythe','velthrabloom',
       'bellwardenclaw','bellwardenknell',
       'morrowgauntscythe','morrowgauntring'
     ) then

@@ -31,6 +31,10 @@ export function serverAnimState(type, state) {
   // The Shellscuttlers rear and pinch.
   if (type === 'bellwarden') return s === 'windup' ? 'crushwind' : s === 'attack' ? 'crush' : s;
   if (type === 'shellscuttler') return s === 'windup' ? 'pinchwind' : s === 'attack' ? 'pinch' : s;
+  // The Briarheart Hollow: the server sends Velthra's own attack states; a plain windup/attack plays the flurry.
+  // The Thornlings snap.
+  if (type === 'velthra') return s === 'windup' ? 'flurrywind' : s === 'attack' ? 'flurry' : s;
+  if (type === 'thornling') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // Slimes keep the server names; the hop itself is played by Monster.applyServerAnimState.

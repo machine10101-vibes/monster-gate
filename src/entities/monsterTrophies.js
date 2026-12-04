@@ -29,6 +29,8 @@ import { chitin, rubyEye, V_TUSK, V_CRYSTAL, V_FUR } from './weaponsVark.js';
 import { MORROW } from '../data/morrowgaunt.js';
 import { M_ANTLER, M_FIRE } from './weaponsMorrow.js';
 import { BELL } from '../data/bellwarden.js';
+import { VEL } from '../data/velthra.js';
+import { bark as velBark, bloom, V_THORN } from './weaponsVelthra.js';
 import { J, shade, mix, hash3, curve, tube, horn, crystal, eyeGem, scaleCol, vnoise } from './monsterKit.js';
 
 export const TROPHY_SIZE = 0.01;
@@ -44,6 +46,7 @@ export function trophyFamily(setId) {
   if (id.startsWith('vark')) return 'vark';
   if (id.startsWith('morrow')) return 'morrow';
   if (id.startsWith('bellwarden')) return 'bell';
+  if (id.startsWith('velth')) return 'velth';
   return null;
 }
 
@@ -632,6 +635,86 @@ FAMILY.bell = {
   },
 };
 
+/* ------------------------------ Velthra ------------------------------ */
+
+const L_WING = { ray: VEL.vein, body: VEL.wing, hi: VEL.wingHi, edge: VEL.wingLo, vein: VEL.veinHi };
+const L_LEAF = { ray: VEL.leafLo, body: VEL.leaf, hi: VEL.leafHi, edge: VEL.mossHi, vein: null };
+
+/** A short twist of briar from a through m to b, with red thorns standing off it. */
+function briar(c, a, m, b, r = 1.2, seed = 600) {
+  const pts = bez(a, m, b);
+  tube(c, pts, r, (t, d, x, y, z) => J(d > 0.6 ? VEL.thornHi : VEL.thorn, x, y, z, seed, 0.04));
+  for (let i = 2; i < pts.length - 1; i += 3) {
+    const [x, y, z] = pts[i];
+    const k = hash3(i, seed, 0, 601) * Math.PI * 2;
+    c.set(x + Math.cos(k) * (r + 1), y + 0.6, z + Math.sin(k) * (r + 1), VEL.rose);
+  }
+}
+
+FAMILY.velth = {
+  head(c) {
+    // A crown of blackthorn rising round the brow with crimson blooms between the points.
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + 0.17;
+      const x = Math.cos(a) * 15, z = Math.sin(a) * 13 + 2;
+      const l = i % 2 ? 9 : 13;
+      spike(c, [x, 31, z], [x * 1.08, 31 + l * 0.6, z * 1.08], [x * 1.25, 31 + l, z * 1.2 - 2], 2.4, V_THORN, { ridges: 3, seed: 602 + i });
+      if (i % 2) bloom(c, [Math.cos(a + 0.35) * 14, 33, Math.sin(a + 0.35) * 12 + 2], 4.2, 1, 1, 603 + i);
+    }
+    // Two long mantis antennae sweeping back off the brow, and a mandible hooking in at each cheek.
+    for (const s of [-1, 1]) {
+      spike(c, [s * 6, 30, 12], [s * 12, 44, 6], [s * 20, 50, -10], 1.4, { root: VEL.barkMid, body: VEL.bark, tip: VEL.sapHi }, { ridges: 6, r1: 0.6, seed: 612 });
+      spike(c, [s * 16, 8, 11], [s * 19, 2, 20], [s * 8, 3, 26], 2.4, V_THORN, { ridges: 3, seed: 613 });
+    }
+  },
+  back(c) {
+    // A pair of folded wing-leaves veined in gold, a ridge of thorns down the spine between them.
+    for (const s of [-1, 1]) {
+      fan(c, [s * 3, 58, -14], [[s * 10, 64, -22], [s * 20, 50, -22], [s * 22, 30, -20], [s * 16, 10, -18], [s * 7, 0, -16]], L_WING, { r: 1.1 });
+      fan(c, [s * 4, 52, -16], [[s * 14, 44, -24], [s * 15, 24, -23], [s * 9, 12, -21]], L_LEAF, { r: 0.9 });
+    }
+    for (const [y, l] of [[60, 9], [50, 11], [40, 11], [30, 10], [20, 8]]) spike(c, [0, y, -19], [0, y + l * 0.4, -19 - l * 0.6], [0, y + l * 0.9, -19 - l * 0.8], 2.2, V_THORN, { ridges: 2, seed: 620 + y });
+    bloom(c, [0, 45, -22], 5, 2, -1, 625);
+  },
+  shoulder(c) {
+    // A knot of bark and briar on the pauldron, a rose blooming from it and two hooked thorns sweeping out.
+    K_ball(c, [8, 12, 0], 8);
+    bloom(c, [9, 21, 1], 6, 1, 1, 630);
+    spike(c, [12, 18, 2], [22, 24, 2], [26, 34, -3], 2.7, V_THORN, { ridges: 4, seed: 631 });
+    spike(c, [7, 18, -7], [12, 24, -12], [13, 31, -16], 1.9, V_THORN, { ridges: 3, seed: 632 });
+    fan(c, [8, 12, 6], [[18, 10, 14], [22, 6, 8], [20, 2, 0]], L_LEAF, { r: 0.8 });
+  },
+  forearm(c) {
+    // Her folded scythe, worn along the outside of the forearm: a hooked blackthorn blade, red along the edge.
+    flatBlade(c, [10, 4, 0], [16, -6, -1], [11, -24, 3], 4.2, { root: VEL.thorn, body: VEL.thornHi, tip: VEL.roseHi }, 640);
+    for (let y = -18; y <= 2; y += 5) c.set(12, y, -3, VEL.rose);
+    briar(c, [9, 3, -6], [12, -8, 7], [9, -18, -6], 1, 641);
+  },
+  knee(c) {
+    bloom(c, [0, 0, 12], 5.2, 2, 1, 650);
+    spike(c, [0, 4, 11], [0, 8, 16], [0, 13, 15], 2.2, V_THORN, { ridges: 2, seed: 651 });
+  },
+  foot(c) {
+    // Roots gripping round the boot, a leaf at the heel.
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      briar(c, [Math.cos(a) * 11, 6, Math.sin(a) * 11], [Math.cos(a) * 15, 2, Math.sin(a) * 15], [Math.cos(a) * 17, -1, Math.sin(a) * 17], 1.3, 660 + i);
+    }
+    fan(c, [0, 8, -12], [[-6, 14, -20], [0, 16, -22], [6, 14, -20]], L_LEAF, { r: 0.8 });
+  },
+};
+
+/** A lumpy knot of elm bark centred on p. */
+function K_ball(c, p, r) {
+  for (let z = -r; z <= r; z++)
+    for (let y = -r; y <= r; y++)
+      for (let x = -r; x <= r; x++) {
+        const d = Math.hypot(x, y * 1.2, z) / r;
+        if (d > 1 - hash3(x >> 1, y >> 1, z >> 1, 670) * 0.18 || y < -r * 0.4) continue;
+        c.set(p[0] + x, p[1] + y, p[2] + z, velBark(x, y, z, 671));
+      }
+}
+
 /** Which trophies each worn slot carries: [sculpt, joint, mirrored]. */
 const SLOT_TROPHIES = {
   helm: [['head', 'head', false]],
@@ -843,6 +926,24 @@ SHIELD.bell = (K, c) => {
   starfish(c, [-6, 6, 17], 1, 4, 540);
 };
 
+// A kite of lapped elm bark bound in briar, thorns round the rim, a crimson bloom over a bead of sap for a boss and a
+// blackthorn scythe curving down each flank.
+SHIELD.velth = (K, c) => {
+  slab(c, 26, (x, z) => Math.max(Math.abs(x) / (20 * (z > 0 ? 1 - (z / 27) ** 1.6 * 0.85 : 1)), z < 0 ? -z / 21 : z / 26), (x, z, m) => {
+    if (m > 0.88) return J((x * 3 + z) % 7 === 0 ? VEL.rose : VEL.thorn, x, 4, z, 680, 0.04);
+    if (Math.abs(vnoise(x * 0.25, 4, z * 0.25, 681) - 0.5) < 0.03 && m < 0.75) return J(VEL.moss, x, 3, z, 682, 0.05);
+    return velBark(x, 3, z, 683);
+  }, VEL.barkLo);
+  K.ball(c, 0, 4, -3, 7.5, (x, y, z) => velBark(x, y, z, 684), false, 1, 0.45);
+  bloom(c, [0, 8, -3], 7.5, 1, 1, 685, true);
+  for (const s of [-1, 1]) {
+    flatBlade(c, [s * 13, 5, -16], [s * 25, 6, 0], [s * 10, 6, 24], 3, { root: VEL.thorn, body: VEL.thornHi, tip: VEL.roseHi }, 686);
+    briar(c, [s * 6, 5, 6], [s * 10, 6, 14], [s * 4, 5, 20], 1, 687);
+    bloom(c, [s * 8, 6, 12], 3, 1, 1, 688);
+  }
+  for (const x of [-10, 0, 10]) spike(c, [x, 4, -19 + Math.abs(x) * 0.2], [x * 1.1, 7, -24], [x * 1.25, 6, -30], 2.2, V_THORN, { ridges: 2, seed: 689 + x });
+};
+
 /** A family's own shield, or null to use the shared round shield. */
 export function trophyShield(K, setId) {
   const fam = trophyFamily(setId);
@@ -926,6 +1027,13 @@ export function trophyBookCover(K, c, setId) {
     for (const [x, z] of [[-8, 3], [8, 3], [-8, 28], [8, 28]]) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) c.set(x + dx, 7, z + dz, J(BELL.bronzeHi, x, 7, z, 543, 0.04));
     barnacles(c, [-5, 7, 6], 5, 3, 544);
     for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, B_CLAW, { ridges: 3, seed: 545 });
+  } else if (fam === 'velth') {
+    face((x, z) => (Math.abs(vnoise(x * 0.3, 5, z * 0.3, 690) - 0.5) < 0.03 ? { c: VEL.sap } : velBark(x, 6, z, 691)));
+    briar(c, [-9, 7, 4], [0, 8, 16], [-9, 7, 28], 1, 692);
+    briar(c, [9, 7, 4], [0, 8, 16], [9, 7, 28], 1, 693);
+    bloom(c, [1, 8, 16], 6.5, 1, 1, 694);
+    for (const [x, z] of [[-8, 3], [8, 3], [-8, 28], [8, 28]]) spike(c, [x, 6, z], [x, 9, z], [x * 0.7, 10, z + (z < 16 ? 3 : -3)], 1.4, V_THORN, { ridges: 0 });
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, V_THORN, { ridges: 3, seed: 695 });
   } else {
     face((x, z) => (Math.abs(vnoise(x * 0.3, 3, z * 0.3, 438) - 0.5) < 0.03 ? { c: YETI.glow } : J(hash3((x + z) >> 2, (z - x) >> 2, 0, 439) < 0.5 ? YETI.leather : YETI.hide, x, 6, z, 440, 0.05)));
     crystal(c, [1, 9, 16], [0, 1, 0], 6, 4, Y_ICE, { sides: 6 });

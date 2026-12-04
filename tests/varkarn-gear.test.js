@@ -42,11 +42,12 @@ test('a full weapon rack and three armour sets are forged from those parts alone
   assert.equal(gearById('varkbook').set, 'varkarncloth');
 });
 
+// Velthra (level 380) is the one den boss above Varkarn; velthra-gear.test.js ranks her gear over this.
 test('Varkarn gear outranks the gear of every other den boss', () => {
   // Bosses that come after Varkarn (a higher monster level) are meant to outrank it in turn.
   const later = new Set(MONSTERS.filter((m) => m.level > 340).map((m) => m.id));
   for (const g of vark.filter((x) => x.type === 'weapon')) {
-    const rivals = GEAR.filter((x) => x.type === 'weapon' && x.wtype === g.wtype && x.monster !== 'varkarn' && !later.has(x.monster) && !x.found && Object.keys(x.recipe || {}).length);
+    const rivals = GEAR.filter((x) => x.type === 'weapon' && x.wtype === g.wtype && x.monster !== 'varkarn' && x.monster !== 'velthra' && !later.has(x.monster) && !x.found && Object.keys(x.recipe || {}).length);
     for (const r of rivals) assert.ok(g.item.dmg >= r.item.dmg, `${g.id} (${g.item.dmg}) against ${r.id} (${r.item.dmg})`);
   }
 });

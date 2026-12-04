@@ -18,6 +18,7 @@ import { BUDGE_NEST, inBudgeNest, budgeNestFloor } from '../src/data/budgeNest.j
 import { VARKARN_DEN, inVarkarnDen } from '../src/data/varkarnDen.js';
 import { MORROW_DEN, inMorrowDen } from '../src/data/morrowgauntDen.js';
 import { BELLWARDEN_DEN, inBellwardenDen } from '../src/data/bellwardenDen.js';
+import { VELTHRA_DEN, inVelthraDen } from '../src/data/velthraDen.js';
 import { TIDE_DEN, inTideDen } from '../src/data/tideDen.js';
 import { inKeep } from '../src/data/falenstine.js';
 import { inRegion } from '../src/data/falenstineCountry.js';
@@ -68,6 +69,9 @@ export const STATS = {
   // The Sunken Belfry, through the Monster Gate on Greywatch Strand.
   shellscuttler: { name: 'Shellscuttler', level: 180, hp: 600, dmg: 9, speed: 4.2, aggro: 15, respawn: 45 },
   bellwarden: { name: 'Bellwarden, the Drowned Belfry', level: 380, hp: 5400, dmg: 17, speed: 2.4, aggro: 32, respawn: 120 },
+  // The Briarheart Hollow, through the Monster Gate in Elmstead Wood.
+  thornling: { name: 'Thornling', level: 180, hp: 600, dmg: 8, speed: 4.2, aggro: 16, respawn: 45 },
+  velthra: { name: 'Velthra, the Briar Queen', level: 380, hp: 5400, dmg: 17, speed: 2.8, aggro: 32, respawn: 120 },
 };
 
 export const NODE_RESPAWN = {
@@ -103,7 +107,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 export function zoneAt(x, z, realm) {
   if (inFishingCharter(x, z)) return 'cave';
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inTideDen(x, z) || inKeep(x, z)) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inTideDen(x, z) || inKeep(x, z)) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
   if (inRegion(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
@@ -304,6 +308,9 @@ export function createMonsters() {
   // Bellwarden waits in the nave of the Sunken Belfry; packs of Shellscuttlers line the tide tunnel to it.
   BELLWARDEN_DEN.guards.forEach(([x, z], i) => list.push(monster(`shellscuttler_${i}`, 'shellscuttler', x, z, BELLWARDEN_DEN.floor, 'cave')));
   list.push(monster('bellwarden_0', 'bellwarden', BELLWARDEN_DEN.nest.x, BELLWARDEN_DEN.nest.z, BELLWARDEN_DEN.floor, 'cave'));
+  // Velthra, the Briar Queen, waits in the Briarheart Hollow; Thornlings nest along the root tunnel to her.
+  VELTHRA_DEN.guards.forEach(([x, z], i) => list.push(monster(`thornling_${i}`, 'thornling', x, z, VELTHRA_DEN.floor, 'cave')));
+  list.push(monster('velthra_0', 'velthra', VELTHRA_DEN.nest.x, VELTHRA_DEN.nest.z, VELTHRA_DEN.floor, 'cave'));
   // Grandiose swims the pool at the end of the Drowned Grotto.
   list.push(monster('grandiose_0', 'grandiose', TIDE_DEN.lair.x, TIDE_DEN.lair.z, TIDE_DEN.water, 'cave'));
   return list;

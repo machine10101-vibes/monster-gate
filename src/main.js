@@ -98,6 +98,7 @@ import { BUDGE_NEST } from './data/budgeNest.js';
 import { VARKARN_DEN } from './data/varkarnDen.js';
 import { MORROW_DEN } from './data/morrowgauntDen.js';
 import { BELLWARDEN_DEN } from './data/bellwardenDen.js';
+import { VELTHRA_DEN } from './data/velthraDen.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
 import { ZONE, GATE, GUILD, MINE, TOWN } from './world/terrain.js';
 import { OASIS } from './world/desert.js';
@@ -3167,7 +3168,7 @@ class Game {
       if (p.kind === 'holybolt') m.rotation.y += dt * 9;
       if (p.kind === 'holyshield') m.rotation.z += dt * 11;
       if (p.kind === 'gloom') m.rotation.y += dt * 5;
-      if (p.kind === 'lavabolt' || p.kind === 'waterbolt') m.rotation.x += dt * 6;
+      if (p.kind === 'lavabolt' || p.kind === 'waterbolt' || p.kind === 'sapbolt') m.rotation.x += dt * 6;
       if (p.homing && p.age > 0.25) this.steerProjectile(p, dt);
       tickProjectile(this, p, dt);
       if (p.age > p.life) {
@@ -5727,7 +5728,7 @@ class Game {
     updateCaveTravel(this, dt);
     updateFalenstine(this, dt);
     tendCaveDragon(this, dt);
-    if (this.world.realm === 'cave') this.world.den.update?.(dt);
+    if (this.world.realm === 'cave') this.world.den.update?.(dt, this.player?.pos);
     updateCeilingSpikes(this, dt);
     updateRift(this, dt);
     if (this.player) updateSkillWorld(this, dt);
@@ -5780,6 +5781,7 @@ class Game {
           ironhidehollow: VARKARN_DEN.hall,
           antleredbarrow: MORROW_DEN.hall,
           sunkenbelfry: BELLWARDEN_DEN.hall,
+          briarhearthollow: VELTHRA_DEN.hall,
           pit: MINE,
           guild: GUILD,
           smithy: this.world.smithy,

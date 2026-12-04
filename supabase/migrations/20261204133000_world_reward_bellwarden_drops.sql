@@ -1,6 +1,6 @@
 -- Bellwarden's two rare drops (bellwardenclaw, a greatsword, and bellwardenknell, a necklace; 1% each) join the
 -- gear World 1 may grant. Nothing else in grant_world_reward changes (built on
--- 20261204120000_world_reward_holy_twohand_hammer.sql).
+-- 20261204130000_world_reward_velthra_drops.sql).
 CREATE OR REPLACE FUNCTION public.grant_world_reward(p_reward_id text, p_user_id uuid, p_kind text, p_item_id text, p_amount integer)
  RETURNS TABLE(granted boolean, version bigint)
  LANGUAGE plpgsql
@@ -63,6 +63,7 @@ begin
       'holyhelm','holychest','holyarms','holylegs','holyboots','holyhammer','ashenbrand',
       'yetikingaxe','volcanumwing','volcanumheart','grandiosestaff','grandiosering',
       'holyhammer_twohand',
+      'velthrascythe','velthrabloom',
       'bellwardenclaw','bellwardenknell'
     ) then
       raise exception 'invalid_gear';

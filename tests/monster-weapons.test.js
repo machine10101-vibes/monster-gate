@@ -9,6 +9,7 @@ const MONSTERS = {
   bell: { onesword: 'bellsword', twosword: 'bellgreatsword', dual: 'belldual', hammer: 'bellhammer', spear: 'bellspear', staff: 'bellstaff', wand: 'bellwand', shortbow: 'bellshortbow', longbow: 'bellbow', crossbow: 'bellcrossbow', scythe: 'bellscythe' },
   vark: { onesword: 'varksword', twosword: 'varkgreatsword', dual: 'varkdual', hammer: 'varkhammer', spear: 'varkspear', staff: 'varkstaff', wand: 'varkwand', shortbow: 'varkshortbow', longbow: 'varkbow', crossbow: 'varkcrossbow', scythe: 'varkscythe' },
   morrow: { onesword: 'morrowsword', twosword: 'morrowgreatsword', dual: 'morrowdual', hammer: 'morrowhammer', spear: 'morrowspear', staff: 'morrowstaff', wand: 'morrowwand', shortbow: 'morrowshortbow', longbow: 'morrowbow', crossbow: 'morrowcrossbow', scythe: 'morrowscythe' },
+  velth: { onesword: 'velthsword', twosword: 'velthgreatsword', dual: 'velthdual', hammer: 'velthhammer', spear: 'velthspear', staff: 'velthstaff', wand: 'velthwand', shortbow: 'velthshortbow', longbow: 'velthbow', crossbow: 'velthcrossbow', scythe: 'velthscythe' },
   volc: { onesword: 'volcsword', twosword: 'volcgreatsword', dual: 'volcdual', hammer: 'volchammer', spear: 'volcspear', staff: 'volcstaff', wand: 'volcwand', shortbow: 'volcshortbow', longbow: 'volcbow', crossbow: 'volccrossbow', scythe: 'volcscythe' },
 };
 
