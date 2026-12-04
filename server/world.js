@@ -349,6 +349,7 @@ export class World {
       }
       else if (this.market.isMarketType(msg.type)) void this.market.handle(session, msg);
       else if (this.trade.isTradeType(msg.type)) void this.trade.handle(session, msg);
+      else if (msg.type === 'logout_position') await this.confirmLogoutPosition(session, msg);
       else if (msg.type === 'gear_report') this.gearReport(session, msg);
       else if (msg.type === 'inspect') this.inspect(session, msg);
       else if (msg.type === 'heal_target') this.healTarget(session, msg);
@@ -537,6 +538,7 @@ export class World {
         pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses },
       pose: { x: session.x, y: session.y, z: session.z, yaw: session.yaw, zone: session.zone },
       features: ident.guest ? ['party'] : this.social.features,
+      logout_position: true,
     });
     this.sendSnapshot(session);
     if (row?.state) {
@@ -1201,6 +1203,38 @@ export class World {
     } catch (err) {
       console.warn('roster skill xp', err?.message || err);
       return 0;
+    }
+  }
+
+  async confirmLogoutPosition(session, msg) {
+    const request_id = String(msg.request_id || '').slice(0, 64);
+    const reply = (ok, code = '') => send(session.ws, 'social_result', { request_id, ok, code });
+    if (!session.userId || session.guest || session.gone || this.players.get(session.id) !== session || !this.persist) {
+      return reply(false, 'logout_position_failed');
+    }
+    const now = this.now();
+    if (session.logoutPositionPending || (session.logoutPositionAt != null && now - session.logoutPositionAt < 1000)) {
+      return reply(false, 'logout_position_busy');
+    }
+    session.logoutPositionAt = now;
+    const returnPose = (session.pvpMatchId && session.pvpReturnPose)
+      || (session.riftRunId && session.riftReturnPose) || null;
+    // Request coordinates only detect a stale socket; never use them as saved coordinates.
+    if (session.charterBusy || (!returnPose && (
+      !Number.isFinite(msg.x) || !Number.isFinite(msg.z)
+      || Math.hypot(session.x - msg.x, session.z - msg.z) > 4
+    ))) return reply(false, 'logout_position_stale');
+    session.logoutPositionPending = true;
+    try {
+      const parked = returnPose ? { ...session, ...returnPose, hp: session.pvpReturnHp ?? session.hp } : session;
+      const { hunter } = persistStateFromSession(parked);
+      const saved = await this.persist.saveCharacter(session.charId || session.userId, { hunter }, { immediate: true });
+      reply(!!saved, saved ? '' : 'logout_position_failed');
+    } catch (err) {
+      console.warn('logout position save failed', err?.code || err?.message || 'unknown error');
+      reply(false, 'logout_position_failed');
+    } finally {
+      session.logoutPositionPending = false;
     }
   }
 

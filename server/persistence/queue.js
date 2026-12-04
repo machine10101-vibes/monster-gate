@@ -33,12 +33,15 @@ export function createSaveQueue({
   }
 
   async function flushOne(userId) {
+    const active = inflight.get(userId);
+    if (active) {
+      // A reconnect must not read the old row just because the pending slot was
+      // moved into an in-flight write. Await it even when nothing else is queued.
+      const saved = await active;
+      return pending.has(userId) ? flushOne(userId) : saved;
+    }
     const job = pending.get(userId);
     if (!job) return null;
-    if (inflight.has(userId)) {
-      try { await inflight.get(userId); } catch { /* retry the newest queued state */ }
-      if (pending.get(userId) !== job) return flushOne(userId);
-    }
     pending.delete(userId);
     const run = writeWithRetry(userId, job);
     inflight.set(userId, run);

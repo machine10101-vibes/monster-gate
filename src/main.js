@@ -1673,6 +1673,7 @@ class Game {
       this.stopAutosave();
       this.progress.onCloud = null;
       let confirmed = false;
+      let positionIssue = '';
       let deadline;
       try {
         // Drain any older in-flight autosave before capturing the final logout snapshot.
@@ -1690,6 +1691,19 @@ class Game {
         this.progress.save(false);
         this.roster.touch(Date.now());
         this.roster.save();
+        const online = session.kind !== 'guest' && (
+          this.mmo?.marketReady || isWorldOnline(typeof location !== 'undefined' ? location.search : '')
+        );
+        if (online) {
+          this.logoutPosePending = true;
+          const result = await this.mmo?.saveLogoutPosition?.();
+          if (!result?.ok) {
+            positionIssue = result?.code === 'logout_position_failed'
+              ? 'World 1 could not save your location. Your progress is still on this device. Retry Save & Log Out.'
+              : 'World 1 could not confirm your location. Wait for it to reconnect, then retry logout.';
+            throw new Error('World 1 location save not confirmed');
+          }
+        }
         if (session.kind === 'guest') confirmed = true;
         else if (session.kind === 'email' && this.cloudConflict) {
           this.hud?.toast(SAVE_REFUSED_MSG, 5200);
@@ -1715,16 +1729,16 @@ class Game {
           confirmed = logoutCloudFinished(outcome);
         }
       } catch { /* keep the account open for retry */ }
-      finally { clearTimeout(deadline); this.logoutSaving = false; }
+      finally { clearTimeout(deadline); this.logoutPosePending = false; this.logoutSaving = false; }
       if (!confirmed || this.wallet !== session) {
         if (this.wallet === session) {
           this.progress.onCloud = onCloud;
           if (session.kind !== 'guest') this.startAutosave();
           if (button) { button.disabled = false; button.textContent = 'Retry save & log out'; }
           this.hud?.toast(
-            this.cloudConflict ? SAVE_REFUSED_MSG
+            positionIssue || (this.cloudConflict ? SAVE_REFUSED_MSG
               : this.saveRegressedTold ? SAVE_REGRESSED_MSG
-              : 'Save not confirmed. Progress is still on this device.',
+              : 'Save not confirmed. Progress is still on this device.'),
             5000,
           );
         }
