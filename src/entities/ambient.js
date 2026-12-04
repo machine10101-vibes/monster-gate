@@ -102,7 +102,8 @@ export class NPC {
     this.x = spot.x;
     this.z = spot.z;
     this.y = game.world.heightAt(this.x, this.z);
-    this.model = buildHumanoid({ ...def.look, hero: false });
+    // Everyone wears the realistic body. Class trainers dress as their class; the rest in plain clothes.
+    this.model = buildHumanoid({ ...def.look, hero: false, style: 'real', kit: def.trainerClass || 'folk' });
     this.obj = new THREE.Group();
     this.obj.add(this.model.root);
     if (def.scale) this.obj.scale.setScalar(def.scale);
@@ -130,7 +131,7 @@ export class NPC {
     this.obj.rotation.y = this.yaw;
     const m = this.model;
     const b = Math.sin(t * 2 + this.phase);
-    m.hip.position.y = 24 * S + b * 0.01;
+    m.hip.position.y = m.hipY + b * 0.01;
     const swing = this.speed > 0.2 ? Math.sin(t * 8 + this.phase) * 0.55 : 0;
     if (this.def.roam && this.speed > 0.2) {
       m.legL.rotation.x = swing;

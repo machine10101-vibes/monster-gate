@@ -5,7 +5,8 @@ import { BUDGE } from '../data/budge.js';
 import { painterFor, PAINTER_SETS } from './armorSets.js';
 import { DARK } from '../data/darksycle.js';
 import { REAL, carryArmor, carryChest, realArm, realLeg, realTorso } from './hunterReal.js';
-import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
+import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
+import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
 
@@ -76,8 +77,14 @@ export function refine(M) {
 
 /** Mesh a voxel model, at double resolution with rounded edges when `hd` is set. */
 function meshPart(model, ox, oy, oz, mat, hd, post) {
-  if (!hd) return meshFrom(model, ox, oy, oz, mat);
+  if (!hd) {
+    // GEAR_BIT only matters to the fine pass.
+    for (let i = 0; i < model.data.length; i++) model.data[i] &= ~GEAR_BIT;
+    return meshFrom(model, ox, oy, oz, mat);
+  }
   const R = refine(model);
+  // Worn armour (voxels flagged by markGear) gets the fine detail pass.
+  gearDetail(R, { masked: true });
   post?.(R);
   return meshFrom(R, ox * 2, oy * 2, oz * 2, mat, S / 2);
 }
@@ -103,6 +110,26 @@ export const KNEE_Y = 12;
 /** Wrist and ankle rows in the limb grids: the hand sits below the wrist, the foot below the ankle. */
 export const WRIST_Y = 7;
 export const ANKLE_Y = 4;
+
+const GEAR_HD_LIMIT = 20000;
+
+/**
+ * Mesh a weapon, shield, book or necklace sculpt ({ M, ox, oy, oz, size }) at
+ * double its sculpted resolution, with rounded edges and the fine detail pass.
+ */
+export function meshGear(r, mat, size = r.size) {
+  let seed = 0;
+  let solid = 0;
+  for (let i = 0; i < r.M.data.length; i++) {
+    if (!r.M.data[i]) continue;
+    solid++;
+    if (i % 97 === 0) seed = (seed * 31 + (r.M.data[i] & 0xffff)) | 0;
+  }
+  // The very largest sculpts are already dense with fine parts; doubling them costs more than it shows.
+  if (solid > GEAR_HD_LIMIT) return meshFrom(r.M, r.ox, r.oy, r.oz, mat, size);
+  const R = gearDetail(refine(r.M), { seed: seed & 1023 });
+  return meshFrom(R, r.ox * 2, r.oy * 2, r.oz * 2, mat, size / 2);
+}
 
 export function meshFrom(model, ox, oy, oz, mat, size = S) {
   const g = model.build(size, ox, oy, oz);
@@ -236,9 +263,14 @@ export function buildHumanoid(o = {}) {
     if (real) {
       const N = new VoxelModel(26, 56, 18);
       realTorso(N, ty, c, seed, !!c.armor?.chest);
+      const nSnap = N.data.slice();
       if (c.armor?.chest) carryChest(T, tSnap, N);
+      markGear(N, nSnap);
       torso = meshPart(N, 13, OY, 9, mat, hd);
-    } else torso = meshPart(T, 13, OY, 9, mat, hd);
+    } else {
+      markGear(T, tSnap);
+      torso = meshPart(T, 13, OY, 9, mat, hd);
+    }
   }
 
   /* ---------------------------- head --------------------------- */
@@ -419,6 +451,7 @@ export function buildHumanoid(o = {}) {
     const hSnap = H.data.slice();
     painterFor(c.armor?.helm)?.paintHelm(H, rowY);
     relief(H, hSnap);
+    markGear(H, hSnap);
     const face = (R) => {
       const F = fz * 2 + 1;
       const put = (x, y, z, col) => {
@@ -506,9 +539,12 @@ export function buildHumanoid(o = {}) {
       };
       if (real) {
         const N = realArm(side, c, seed, !!c.armor?.arms);
+        const nSnap = N.data.slice();
         if (c.armor?.arms) carryArmor(A, aSnap, N, 'arm');
+        markGear(N, nSnap);
         return splitLimb3(N, 6.5, armTop, 7, mat, elbowY, WRIST_Y, hd, c.armor?.arms ? null : knuckles);
       }
+      markGear(A, aSnap);
       return splitLimb3(A, 6.5, 22, 7, mat, ELBOW_Y, WRIST_Y, hd, c.armor?.arms ? null : knuckles);
     };
   }
@@ -555,9 +591,12 @@ export function buildHumanoid(o = {}) {
       }
       if (real) {
         const N = realLeg(side, c, seed, { legs: !!c.armor?.legs, boots: !!c.armor?.boots });
+        const nSnap = N.data.slice();
         if (c.armor?.legs || c.armor?.boots) carryArmor(L, lSnap, N, 'leg');
+        markGear(N, nSnap);
         return splitLimb3(N, 6.5, legTop, 6.5, mat, kneeY, ANKLE_Y, hd);
       }
+      markGear(L, lSnap);
       return splitLimb3(L, 6.5, 24, 6.5, mat, KNEE_Y, ANKLE_Y, hd);
     };
   }
@@ -673,7 +712,7 @@ export function buildHumanoid(o = {}) {
   wristL.add(bookG);
   if (c.armor?.book) {
     const bm = buildBookModel(c.armor.book);
-    const bg = meshFrom(bm.M, bm.ox, bm.oy, bm.oz, mat, bm.size);
+    const bg = meshGear(bm, mat);
     bg.rotation.set(-0.55, 0, 0);
     bg.position.set(0.01, -0.03, 0.12);
     bookG.add(bg);
@@ -685,13 +724,41 @@ export function buildHumanoid(o = {}) {
   upper.add(neckG);
   if (c.armor?.neck) {
     const nm = buildNecklaceModel(c.armor.neck, true);
-    if (nm) neckG.add(meshFrom(nm.M, nm.ox, nm.oy, nm.oz, mat, NECKLACE.size));
+    if (nm) neckG.add(meshGear(nm, mat, NECKLACE.size));
+  }
+
+  // Monster trophies: the horns, fins, crystals, fur and claws of the monster each worn piece was made from.
+  const backTrophy = new THREE.Group();
+  backTrophy.visible = !c.armor?.shield;
+  upper.add(backTrophy);
+  const trophyJoints = {
+    head: [[headG, 'head']],
+    back: [[backTrophy, 'torso']],
+    shoulder: [[armR, 'armR'], [armL, 'armL']],
+    forearm: [[elbowR, 'armR'], [elbowL, 'armL']],
+    knee: [[kneeR, 'legR'], [kneeL, 'legL']],
+    foot: [[ankleR, 'legR'], [ankleL, 'legL']],
+  };
+  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots']) {
+    if (!c.armor?.[slot]) continue;
+    for (const t of buildTrophies(c.armor[slot], slot)) {
+      trophyJoints[t.at].forEach(([joint, part], i) => {
+        if (!need(part)) return;
+        // Already sculpted three times finer than the body, so they are meshed as they are.
+        const g = meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
+        g.traverse((o) => (o.castShadow = true));
+        // Sculpted for the realistic body; the older, larger head needs them a size up.
+        if (t.at === 'head' && !real) g.scale.setScalar(1 / REAL.headScale);
+        if (i === 1) g.scale.x *= -1;
+        joint.add(g);
+      });
+    }
   }
 
   root.traverse((o) => {
     if (o.isMesh) o.frustumCulled = true;
   });
-  return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, mat };
+  return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, mat };
 }
 
 export function buildOffhand(kind) {
@@ -707,6 +774,8 @@ export function syncCarriedWeapon(model, kind) {
   hipSlot.clear();
   const shieldBounds = shieldBack.userData.backBounds;
   if (shieldBounds) shieldBack.position.z = shieldBack.userData.restZ;
+  // Back spines and fins make way for anything carried on the back.
+  if (model.backTrophy) model.backTrophy.visible = !shieldBounds && (!kind || HIP_WEAPONS.has(kind));
   if (!kind) return;
 
   const weapon = buildHeld(kind);
@@ -731,7 +800,7 @@ export function syncCarriedWeapon(model, kind) {
 
 function buildThemedShield(setId, mat) {
   const sm = buildShieldModel(setId);
-  const g = meshFrom(sm.M, sm.ox, sm.oy, sm.oz, mat, sm.size);
+  const g = meshGear(sm, mat);
   g.traverse((o) => (o.castShadow = true));
   return g;
 }
@@ -763,7 +832,7 @@ export function buildHeld(kind) {
   const mat = toonMaterial({ vertexColors: true });
   const themed = buildWeaponVoxels(kind);
   if (themed) {
-    const g = meshFrom(themed.M, themed.ox, themed.oy, themed.oz, mat, themed.size);
+    const g = meshGear(themed, mat);
     if (themed.bowString) addBowString(g, themed.bowString);
     heldCache[kind] = g;
     return cloneHeld(g);

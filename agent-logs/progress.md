@@ -1074,3 +1074,37 @@
 - Fix: new `src/ui/title-logo.webp` (1200x800, real alpha) cut from the JPG by `tools/cut-title-logo.py`: bright parts grown, enclosed holes filled and shrunk back, so the gate interior and plaque stay solid and only the outside goes transparent; edge pixels un-premultiplied from black to avoid a dark fringe. `skin.css`: logo uses the WebP with no blend mode, a three-layer red drop-shadow glow that follows its outline with a slow 4.2 s pulse (off under reduced motion), and the black patch behind it replaced by a faint ember radial. The JPG stays as the source.
 - Verification: `npx vite build` ok (webp 171 kB); `npm test` 943/0; browser screenshots of the login screen at 1366x768 and 390x844: no box, glow visible. Smoke not run (CSS/asset only).
 - Deployment: not published.
+
+## 2026-12-04 — Published save session expiry, Oakhollow trainers, login logo
+- PR #423 merged to main (merge commit 41e4c40a). Render deploy dep-dc915km7bikc73a43ltg triggered (build in progress when logged; completion not checked).
+- Re-verified after merging main: vite build ok, npm test 943/0, test:persistence 41/41, smoke ok.
+
+## 2026-12-04 — All NPCs on the realistic body
+- Finding: only hunters (player, camp lineup) used the realistic body (`style: 'real'`); every NPC still built the old block figure. All NPCs are built in one place (`NPC` in `ambient.js`: Oakhollow, Gilantre, Falenstine, Exchange, elves, tribes, farms, captains; 135 in the overworld).
+- Change: `NPC` now builds with `style: 'real'`; class trainers wear their class kit (`kit: def.trainerClass`), everyone else a new plain-clothes `folk` kit in `hunterReal.js` (plain tunic, cloth cord or belt per look, optional vest and apron, full sleeve with cuff or leather bracer, plain boots, low collar, no pauldrons or straps). Hats, hoods, hair and faces are unchanged (shared head).
+- Verification: `npx vite build` ok; `npm test` 943/0; `node server/scripts/smoke.mjs` ok. Browser: 12 NPCs rendered close up (Mira, Bram, Lira, Old Tobin, the child, Dalla, the four Oakhollow trainers, a Gilantre guard, Sela), no page errors.
+- Not checked: every one of the 135 NPCs individually; Falenstine, Exchange, elf and tribe folk viewed (same builder); NPC walk animation in motion; frame rate in crowded Falenstine. Other players in World 1 (`remote.js`) still use the old body: not an NPC, left for a separate change.
+- Deployment: not published.
+
+## 2026-12-04 — Weapons and armour at double voxel resolution with a detail pass
+- Change: new `src/entities/gearDetail.js`. Weapons, shields, spell books, necklaces, rings (`meshGear` in `humanoid.js`) and worn armour (`meshPart` when hd) are now refined to double resolution with rounded outer edges, then get a detail pass: edge highlights, darkened creases, panel-line seams between different materials, brushed streaks, sheen and nicks on metal, grain on wood and leather. Glowing voxels are left alone. On the body the pass touches only voxels the armour painted (new `GEAR_BIT` flag, cleared before meshing), so skin and hair are unchanged.
+- Covered: every themed held weapon, themed shields, books, necklaces, catalog previews (weapon, shield, book, necklace, ring, armour piece), the demon knight shield and the Yeti King axe.
+- Limit: models over 20,000 solid voxels stay at base resolution (`GEAR_HD_LIMIT`); only the Volcanum Wing (26,430) exceeds it, it would be about 273k triangles doubled.
+- Cost measured in a browser: about 50 ms per weapon build, 148–236 ms to rebuild a full armour set (iron, Darksycle, Volcanum); weapon triangle count about 4x.
+- Verification: `npx vite build` ok; `npm test` 943/0 on four runs, 942/1 on the first (see failures.md, not reproduced); `node server/scripts/smoke.mjs` ok. Browser: before/after sheets of weapons, shields and books, and the hunter wearing three armour sets, no page errors.
+- Not checked: every weapon and armour set individually; frame rate with many armoured players on screen; low-end phones; attack animations with the new meshes in motion. `npm run test:persistence` not run (no save data touched).
+- Not done: "more customization" (needs a decision from the user; dye colours would add a saved field).
+- Deployment: not published.
+
+## 2026-12-04 — Gear wears its monster; other players and NPC footing
+- Request (user): each weapon and armour piece should reflect the monster it was made from (not player-picked options); upgrade other World 1 players to the new body.
+- Audit: rendered all 26 monster armour sets and about 95 monster weapons. Weapons were already sculpted per monster. Gaps: the five big monster families (Budgefang, Darksycle, Volcanum, Grandiose, Snow Yeti) shared one round shield and one book in five colours, and their armour differed mostly by colour and pattern, not silhouette.
+- Change: new `src/entities/monsterTrophies.js`. Every armour piece of those families (plate, leather and cloth) now carries sculpted parts of its monster, attached to the joint it sits on: Budgefang swept horns, ear frills, dorsal spines, folded wings, knee claws; Darksycle blade horns, blue crystal back fins, scythe blades on shoulders and forearms; Volcanum ember-cored obsidian horns, back spikes with a magma core, glowing shard pauldrons; Grandiose sail fins on helm, back, arms, calves and heels with nacre spines; Yeti tusks, ice crown, fur mantle and cuffs, icicles, ice claws. Each family also has its own shield (dragonhide heater with an eye boss, scythe crescent, jagged lava-cracked obsidian, ribbed tide shell with a fin sail, fur-topped ice slab with crossed tusks) and its own book cover.
+- Back trophies hide while a shield or a back-sheathed weapon is carried, so nothing pokes through.
+- Other players (`remote.js`) now use the realistic body in their class kit, at the lighter resolution. The class comes from the server's roster (`rosterAppearance`) as `look.cls`; it is display only and stripped before the session state is saved (`savedLook`), so no saved data changes.
+- Bug fixed (mine, from the NPC upgrade): NPCs and remote players set hip height for the old body (`24 * S`); now `m.hipY`. Measured after the fix: NPC, remote and player feet all within 1 cm of the ground.
+- Cost (hd hunter, full set): iron 131k triangles; monster sets with trophies 157k–208k (Yeti highest, fur). Trophies are meshed without the 2x refine to hold this down. Build time per full set 140–350 ms.
+- Verification: `npx vite build` ok; `npm test` 948/0 (5 new in `tests/monster-trophies.test.js`); `node server/scripts/smoke.mjs` ok; `npm run test:persistence` result on the line below. Browser: front/back sheets of all 15 family sets, shields held and on the back, flat shields and books, five test remote players in Oakhollow (one per class kit plus a plain one), no page errors.
+- Not checked: trophies during attack, roll and block animations (clipping in motion); the catalog's single-piece previews on the old body; frame rate with many trophy-wearing players on screen or on phones; a real two-client World 1 session showing the class kit arriving from the server; tiger, raptor, rex, pirate and knight gear got no new ornaments (already bespoke).
+- Deployment: not published. Needs the Render server deploy as well as the client when published (server sends the class).
+- test:persistence: # pass 41 # fail 0 

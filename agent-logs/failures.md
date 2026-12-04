@@ -503,3 +503,10 @@
 - Clean install initially failed with ENOENT opening the default npm cache under the read-only home. Retried with a writable temporary cache; installs succeeded.
 - Initial baseline had four regressions in tests covering charter catalog, quest marker, region naming and the den registry. Aligned the catalog and region name and updated the stale marker and den expectations to cover the new content. A missing module import in the first build and a stale mining-only sync helper assertion were corrected. The final build and 914-test suite pass.
 - Desktop Chromium full-game instrumentation timed out waiting on its DevTools response. A smaller Chromium harness using the actual voyage UI, CSS, and charter map/boat modules passed the crossing and return checks. World 1 booking, reconnect, catch, and return also passed over local WebSockets. Full signed-in gameplay was not verified.
+
+## 2026-12-04 — Gear double resolution: one unidentified test failure in a single run
+- Task: weapons and armour at double voxel resolution with a detail pass. Iteration: 1 (verification).
+- Attempted approach: ran `npx vite build`, `npm test`, `node server/scripts/smoke.mjs` in one chained command.
+- Exact error: `# tests 943 / # pass 942 / # fail 1`. The failing test name was not captured (output was filtered to the summary lines).
+- Root cause: unknown. The build ran in the same chain just before; a timing-sensitive test is the likely cause (my guess, not confirmed).
+- Retry reason / outcome: reran the full suite four more times with output saved: 943/0 each time. Could not reproduce. Next time save full test output on the first run so a one-off failure can be named.

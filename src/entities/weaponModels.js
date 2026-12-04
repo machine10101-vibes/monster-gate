@@ -5,6 +5,7 @@ import { DARK } from '../data/darksycle.js';
 import { VOLC } from '../data/volcanum.js';
 import { YETI } from '../data/yeti.js';
 import { holyHammerVoxels, demonSwordVoxels, demonShieldVoxels } from './knightWeapons.js';
+import { trophiesFor, trophyShield, trophyBookCover } from './monsterTrophies.js';
 import { jungleWeapons, jungleShield, jungleBook, JUNGLE_DUAL, JUNGLE_TALL, JUNGLE_EDGE, JUNGLE_SHIELD_SETS, JUNGLE_BOOK_SETS } from './weaponsJungle.js';
 import { METALS, METAL_SET_IDS } from '../data/metals.js';
 import { GEAR } from '../data/catalog.js';
@@ -1372,6 +1373,8 @@ const themeOf = (setId) => {
 export function buildShieldModel(setId) {
   if (setId === 'demonset') return demonShieldVoxels();
   if (JUNGLE_SHIELD_SETS.has(setId)) return jungleShield(KIT, setId);
+  const own = trophyShield(KIT, setId);
+  if (own) return own;
   const T = themeOf(setId);
   const dark = T === THEMES.dark || T === THEMES.frost || T === THEMES.volcanum;
   const c = ctx();
@@ -1423,6 +1426,11 @@ export function buildNecklaceModel(id, worn = false) {
   return null;
 }
 
+/** Monster trophies worn on one armour slot of a set (see monsterTrophies.js). */
+export function buildTrophies(setId, slot) {
+  return trophiesFor(KIT, setId, slot);
+}
+
 /** Closed spell book lying flat; spine on -x, length along +z. */
 export function buildBookModel(setId) {
   if (JUNGLE_BOOK_SETS.has(setId)) return jungleBook(KIT, setId);
@@ -1456,8 +1464,11 @@ export function buildBookModel(setId) {
       c.set(x - Math.sign(x) * a * 0 - (x > 0 ? a : -a * 0), y, z + (z === 0 ? a : -a), J(T.guardHi, x, y, z, 129, 0.04));
     }
   }
-  ball(c, 2, 6, 16, 5, (x, y, z, d) => (d < 0.4 ? (dark ? T.glow2 : 0xfff2a0) : dark ? T.glow : T.glow2), true, 0.9, 0.55);
-  for (let a = 0; a < 8; a++) ball(c, 2 + Math.cos(a * 0.785) * 8.4, 7, 16 + Math.sin(a * 0.785) * 8.4, 1.1, J(T.guardHi, a, 0, 0, 130, 0.03));
+  // Monster books wear the monster on the cover; the rest keep the plain boss and studs.
+  if (!trophyBookCover(KIT, c, setId)) {
+    ball(c, 2, 6, 16, 5, (x, y, z, d) => (d < 0.4 ? (dark ? T.glow2 : 0xfff2a0) : dark ? T.glow : T.glow2), true, 0.9, 0.55);
+    for (let a = 0; a < 8; a++) ball(c, 2 + Math.cos(a * 0.785) * 8.4, 7, 16 + Math.sin(a * 0.785) * 8.4, 1.1, J(T.guardHi, a, 0, 0, 130, 0.03));
+  }
   for (let x = W - 4; x <= W + 1; x++) for (let y = 0; y <= 3; y++) c.set(x, y, 16, J(T.guardHi, x, y, 16, 131, 0.04));
   for (let y = -2; y <= 5; y++) c.set(W + 1, y, 15, J(T.guard, y, 0, 0, 132, 0.04));
   for (let z = Ln; z < Ln + 5; z++) c.set(-W + 6, 0, z, J(dark ? T.glow : T.glow2, z, 0, 0, 133, 0.03), true);

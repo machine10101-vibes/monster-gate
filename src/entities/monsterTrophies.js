@@ -1,0 +1,459 @@
+/**
+ * Monster trophies: the parts of the monster a piece of gear was made from, worn on the
+ * gear itself. Every armour piece of a monster family carries that monster's own
+ * silhouette (horns, fins, crystals, spikes, fur and claws), and each family has its own
+ * shield and spell-book cover instead of one shared template in five colours.
+ *
+ *   Budgefang   swept cream horns, ear frills, dorsal spines, folded wings, knee claws
+ *   Darksycle   pale blade horns, blue crystal back fins, scythe blades on the arms
+ *   Volcanum    obsidian horns with ember cores, magma spikes, glowing shard pauldrons
+ *   Grandiose   sea-green sail fins on helm, back, arms and calves, nacre spines, pearls
+ *   Snow Yeti   tusks, an ice crown, shaggy fur mantle and cuffs, icicles and ice claws
+ *
+ * Trophies are sculpted in the frame of the joint they hang from, in voxels of
+ * TROPHY_SIZE (three to a body voxel): x to the hunter's right, y up, z forward.
+ * Limb trophies are drawn for the right side and mirrored for the left.
+ */
+import { BUDGE } from '../data/budge.js';
+import { DARK } from '../data/darksycle.js';
+import { VOLC } from '../data/volcanum.js';
+import { YETI } from '../data/yeti.js';
+import { J, shade, mix, hash3, curve, tube, horn, crystal, eyeGem, scaleCol, vnoise } from './monsterKit.js';
+
+export const TROPHY_SIZE = 0.01;
+
+/** Monster family of an armour, shield or book set id, or null for smithed and other gear. */
+export function trophyFamily(setId) {
+  const id = String(setId || '');
+  if (id.startsWith('budge')) return 'budge';
+  if (id.startsWith('dark')) return 'dark';
+  if (id.startsWith('volc')) return 'volc';
+  if (id.startsWith('grandiose')) return 'grand';
+  if (id.startsWith('yeti')) return 'yeti';
+  return null;
+}
+
+/* ------------------------------ palettes ------------------------------ */
+
+const SEA = { scaleLo: 0x0c3a4a, scale: 0x14607a, scaleHi: 0x2a92a8, silver: 0xc8d4e0, edge: 0xf4f8ff, glow: 0x6ae8ff, pearl: 0xdff4ff, fin: 0x3ec8a0, finHi: 0x9af0d0, coral: 0xff8aa8 };
+const B_HORN = { root: BUDGE.hornDark, body: BUDGE.horn, tip: BUDGE.claw };
+const B_FIN = { ray: BUDGE.scaleLo, body: BUDGE.membrane, hi: BUDGE.membraneHi, edge: BUDGE.scaleHi };
+const D_BLADE = { root: DARK.bladeDark, body: DARK.blade, tip: DARK.edge };
+const D_BLUE = { core: 0xe6f4ff, mid: 0x6ab8ff, skin: 0x3a78d8 };
+const D_VIOLET = { core: DARK.glowHi, mid: DARK.glow, skin: 0x7a4cc8 };
+const V_OBS = { root: VOLC.scale, body: 0x4a4650, tip: VOLC.trim };
+const V_SHARD = { core: VOLC.glowHi, mid: VOLC.glow, skin: VOLC.scale };
+const G_NACRE = { root: 0xb0b8cc, body: 0xe8e2f0, tip: SEA.edge };
+const G_FIN = { ray: SEA.silver, body: SEA.fin, hi: SEA.finHi, edge: SEA.edge, vein: SEA.glow };
+const Y_FANG = { root: YETI.fangLo, body: YETI.fang, tip: 0xffffff };
+const Y_ICE = { core: YETI.glowHi, mid: YETI.glow, skin: YETI.ice };
+const Y_CLAW = { root: YETI.clawDark, body: YETI.claw, tip: YETI.clawTip };
+const Y_FUR = [YETI.furLo, YETI.fur, YETI.furHi, YETI.furWhite];
+
+/* ------------------------------ shapes ------------------------------ */
+
+const bez = (a, m, b) => curve((t) => [0, 1, 2].map((i) => (1 - t) * (1 - t) * a[i] + 2 * (1 - t) * t * m[i] + t * t * b[i]), Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 1.2);
+
+/** A curved horn, claw or spike from a through m to b. */
+function spike(c, a, m, b, r0, cols, o = {}) {
+  horn(c, bez(a, m, b), r0, o.r1 ?? 0.55, cols, { ridges: o.ridges ?? 4, glow: o.glow || null, seed: o.seed ?? 150, tipFrom: o.tipFrom ?? 0.8 });
+}
+
+/** A flat blade (scythe edge) from a through m to b: wide in the plane, thin across it. */
+function flatBlade(c, a, m, b, w, cols, seed = 310) {
+  tube(c, bez(a, m, b), (t) => Math.max(0.7, w * (1 - t ** 1.6)), (t, d, x, y, z) => J(d > 0.72 ? cols.tip : t < 0.2 ? cols.root : cols.body, x, y, z, seed, 0.03), false, 0.42);
+}
+
+/** Two-voxel-thick membrane filling the triangle o, a, b. */
+function web(c, o, a, b, cols, seed = 320) {
+  const n = Math.ceil(Math.max(Math.hypot(a[0] - o[0], a[1] - o[1], a[2] - o[2]), Math.hypot(b[0] - o[0], b[1] - o[1], b[2] - o[2])) * 1.7);
+  // Thicken across the axis the web is thinnest in.
+  const nx = Math.abs((a[1] - o[1]) * (b[2] - o[2]) - (a[2] - o[2]) * (b[1] - o[1]));
+  const ny = Math.abs((a[2] - o[2]) * (b[0] - o[0]) - (a[0] - o[0]) * (b[2] - o[2]));
+  const nz = Math.abs((a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]));
+  const ax = nx >= ny && nx >= nz ? 0 : ny >= nz ? 1 : 2;
+  for (let i = 0; i <= n; i++)
+    for (let j = 0; j <= n - i; j++) {
+      const u = i / n;
+      const v = j / n;
+      // A scalloped trailing edge, like a real fin between its rays.
+      if (u + v > 0.97 - 0.1 * Math.sin((u / Math.max(0.001, u + v)) * Math.PI)) continue;
+      const p = [0, 1, 2].map((k) => o[k] + (a[k] - o[k]) * u + (b[k] - o[k]) * v);
+      const band = Math.floor((u + v) * 5);
+      const vein = cols.vein && Math.abs(u - v) < 0.035 && u + v > 0.2;
+      const col = vein ? cols.vein : u + v > 0.84 ? cols.edge : J(band % 2 ? cols.hi : cols.body, Math.round(p[0]), Math.round(p[1]), Math.round(p[2]), seed, 0.05);
+      c.set(p[0], p[1], p[2], col, !!vein);
+      p[ax] += 1;
+      c.set(p[0], p[1], p[2], vein ? cols.vein : shade(col, 0.9), !!vein);
+    }
+}
+
+/** A fin: rays from o to each tip with membrane between neighbours. */
+function fan(c, o, tips, cols, o2 = {}) {
+  for (let i = 0; i < tips.length - 1; i++) web(c, o, tips[i], tips[i + 1], cols, 320 + i);
+  for (const tip of tips) tube(c, bez(o, [(o[0] + tip[0]) / 2, (o[1] + tip[1]) / 2 + (o2.arch || 0), (o[2] + tip[2]) / 2], tip), (t) => (o2.r ?? 1.5) * (1 - t * 0.6), (t, d, x, y, z) => J(t > 0.85 ? cols.edge : cols.ray, x, y, z, 331, 0.04));
+}
+
+/** Shaggy fur hanging off an arc around the y axis (angles from +x toward +z). */
+function furBand(c, cy, rx, rz, len, a0, a1, seed = 340, out = 0.55) {
+  const n = Math.max(5, Math.round(((rx + rz) / 2) * Math.abs(a1 - a0) * 0.62));
+  for (let s = 0; s <= n; s++) {
+    const a = a0 + ((a1 - a0) * s) / n + (hash3(s, 1, 0, seed) - 0.5) * 0.08;
+    const l = len * (0.55 + hash3(s, 2, 0, seed) * 0.75);
+    let x = Math.cos(a) * rx;
+    let z = Math.sin(a) * rz;
+    let y = cy + (hash3(s, 3, 0, seed) - 0.5) * 2.5;
+    for (let k = 0; k < l; k++) {
+      const f = k / l;
+      const col = Y_FUR[f > 0.8 ? 3 : f > 0.5 ? 2 : f > 0.2 ? 1 : 0];
+      c.set(x, y, z, J(col, s, k, 0, seed + 1, 0.04));
+      if (k < l * 0.75) c.set(x + Math.sin(a), y, z - Math.cos(a), J(col, s, k, 1, seed + 2, 0.04));
+      x += Math.cos(a) * out * (1 - f * 0.6);
+      z += Math.sin(a) * out * (1 - f * 0.6);
+      y -= 0.45 + f * 0.9;
+    }
+  }
+}
+
+/* ------------------------------ families ------------------------------ */
+
+const FAMILY = {
+  budge: {
+    head(c) {
+      for (const s of [-1, 1]) {
+        spike(c, [s * 14, 33, -2], [s * 22, 46, -6], [s * 23, 58, -20], 3.4, B_HORN, { ridges: 6 });
+        spike(c, [s * 8, 37, -6], [s * 10, 45, -12], [s * 9, 49, -20], 2.1, B_HORN, { ridges: 3 });
+        // Ear frill: three rays and their webbing behind each cheek.
+        fan(c, [s * 20, 22, -4], [[s * 29, 34, -12], [s * 33, 24, -15], [s * 30, 13, -13]], B_FIN, { r: 1.2 });
+      }
+      spike(c, [0, 34, 16], [0, 40, 21], [0, 46, 20], 2.2, B_HORN, { ridges: 2 });
+    },
+    back(c) {
+      for (const [y, l] of [[60, 9], [48, 11], [36, 10], [24, 8], [12, 6]]) spike(c, [0, y, -17], [0, y + l * 0.3, -20 - l * 0.7], [0, y + l * 0.9, -21 - l], 2.6, B_HORN, { ridges: 2, seed: 151 + y });
+      for (const s of [-1, 1]) fan(c, [s * 9, 52, -19], [[s * 15, 70, -30], [s * 25, 62, -33], [s * 27, 48, -32], [s * 20, 36, -28]], B_FIN, { r: 1.4, arch: 2 });
+    },
+    shoulder(c) {
+      spike(c, [6, 10, 2], [16, 18, 2], [24, 30, 0], 3, B_HORN, { ridges: 4 });
+      spike(c, [5, 10, -6], [12, 16, -11], [17, 25, -16], 2.2, B_HORN, { ridges: 3 });
+    },
+    forearm(c) {
+      fan(c, [10, -5, -6], [[18, 4, -15], [21, -8, -16], [17, -18, -12]], B_FIN, { r: 1.2 });
+    },
+    knee(c) {
+      spike(c, [0, -2, 10], [0, 3, 19], [0, 12, 21], 2.8, B_HORN, { ridges: 2 });
+    },
+  },
+
+  dark: {
+    head(c) {
+      for (const s of [-1, 1]) {
+        flatBlade(c, [s * 15, 31, 2], [s * 23, 47, -8], [s * 19, 52, -36], 4.6, D_BLADE);
+        flatBlade(c, [s * 17, 20, -4], [s * 25, 24, -14], [s * 22, 30, -30], 3, D_BLADE, 311);
+      }
+      for (const [z, l] of [[6, 5], [-2, 8], [-11, 11]]) crystal(c, [0, 40 + l * 0.5, z], [0, 1, -0.45], l, 2.4, D_BLUE);
+    },
+    back(c) {
+      for (const [y, l, r] of [[62, 15, 3.6], [49, 19, 4.2], [35, 15, 3.6], [22, 10, 2.8]]) crystal(c, [0, y + l * 0.35, -22 - l * 0.55], [0, 0.55, -1], l, r, D_BLUE, { seed: 181 + y });
+      for (const s of [-1, 1]) crystal(c, [s * 10, 56, -24], [s * 0.5, 0.6, -1], 9, 2.4, D_VIOLET);
+    },
+    shoulder(c) {
+      flatBlade(c, [5, 10, 0], [26, 20, -2], [20, 42, -12], 5, D_BLADE, 312);
+      crystal(c, [9, 20, 6], [0.4, 1, 0.2], 6, 2.2, D_VIOLET);
+    },
+    forearm(c) {
+      // The Darksycle's arm scythe: a blade lying along the forearm that hooks back past the elbow.
+      flatBlade(c, [12, -19, 0], [21, -6, -3], [14, 14, -18], 4.6, D_BLADE, 313);
+    },
+    knee(c) {
+      flatBlade(c, [0, -6, 10], [0, 4, 22], [0, 16, 16], 3.4, D_BLADE, 314);
+    },
+  },
+
+  volc: {
+    head(c) {
+      for (const s of [-1, 1]) {
+        spike(c, [s * 15, 32, -3], [s * 31, 38, -8], [s * 27, 58, 6], 5, V_OBS, { ridges: 7, glow: VOLC.glow, r1: 1.2, tipFrom: 0.86 });
+        spike(c, [s * 12, 36, -12], [s * 19, 46, -20], [s * 15, 55, -28], 3, V_OBS, { ridges: 3, glow: VOLC.glow, r1: 1 });
+      }
+      for (let i = 0; i < 5; i++) crystal(c, [(i - 2) * 6, 41 + (i % 2) * 2, -12 + Math.abs(i - 2) * 3], [(i - 2) * 0.15, 1, -0.3], 5 + (i % 2) * 2, 1.8, V_SHARD, { seed: 182 + i });
+    },
+    back(c) {
+      for (const [x, y, l] of [[0, 60, 14], [-9, 52, 11], [9, 52, 11], [0, 44, 12], [-7, 34, 9], [7, 34, 9], [0, 24, 8]]) spike(c, [x, y, -17], [x * 1.2, y + l * 0.35, -20 - l * 0.6], [x * 1.5, y + l, -21 - l * 0.9], 3.3, V_OBS, { ridges: 3, glow: VOLC.glow, r1: 1, seed: 152 + y + x });
+      // The furnace in its back: a magma core between the shoulder blades.
+      for (let y = 40; y <= 50; y++) for (let x = -3; x <= 3; x++) if (Math.abs(x) + Math.abs(y - 45) * 0.6 < 4) c.set(x, y, -22, Math.abs(x) < 2 ? VOLC.glowHi : VOLC.glow, true);
+    },
+    shoulder(c) {
+      crystal(c, [12, 20, 0], [0.55, 1, 0], 14, 4.2, V_SHARD);
+      crystal(c, [8, 16, -8], [0.3, 1, -0.6], 10, 3.2, V_SHARD, { seed: 183 });
+      crystal(c, [9, 15, 8], [0.4, 1, 0.5], 8, 2.8, V_SHARD, { seed: 184 });
+    },
+    forearm(c) {
+      for (const [y, l] of [[-4, 9], [-11, 7], [-17, 5]]) spike(c, [9, y, -3], [16, y + 1, -5], [14 + l, y + l * 0.6, -8], 2.6, V_OBS, { ridges: 2, glow: VOLC.glow, r1: 1, seed: 153 + y });
+    },
+    knee(c) {
+      crystal(c, [0, 3, 17], [0, 0.8, 1], 9, 3.2, V_SHARD, { seed: 185 });
+    },
+  },
+
+  grand: {
+    head(c) {
+      // Dorsal sail running over the crown, and a fin behind each ear.
+      fan(c, [0, 34, -2], [[0, 50, 12], [0, 58, 0], [0, 57, -14], [0, 48, -26], [0, 36, -30]], G_FIN, { r: 1.4 });
+      for (const s of [-1, 1]) {
+        fan(c, [s * 19, 24, -3], [[s * 30, 38, -10], [s * 35, 27, -15], [s * 32, 15, -14]], G_FIN, { r: 1.2 });
+        spike(c, [s * 10, 36, 8], [s * 13, 43, 6], [s * 14, 49, -2], 1.8, G_NACRE, { ridges: 2 });
+      }
+    },
+    back(c) {
+      fan(c, [0, 38, -18], [[0, 72, -26], [0, 66, -38], [0, 52, -44], [0, 36, -42], [0, 20, -34], [0, 8, -24]], G_FIN, { r: 1.6 });
+      for (const y of [58, 44, 30]) for (const s of [-1, 1]) spike(c, [s * 7, y, -18], [s * 11, y + 3, -24], [s * 13, y + 8, -27], 1.9, G_NACRE, { ridges: 2, seed: 154 + y });
+    },
+    shoulder(c) {
+      fan(c, [7, 12, 0], [[16, 30, 8], [25, 30, 0], [28, 20, -9], [22, 9, -14]], G_FIN, { r: 1.4 });
+      for (const z of [-5, 5]) c.set(8, 20, z, SEA.pearl, true);
+    },
+    forearm(c) {
+      fan(c, [10, -6, -4], [[20, 6, -12], [24, -6, -15], [21, -17, -12], [14, -22, -7]], G_FIN, { r: 1.3 });
+    },
+    knee(c) {
+      fan(c, [0, -8, -10], [[0, 2, -22], [0, -9, -26], [0, -20, -20]], G_FIN, { r: 1.2 });
+      spike(c, [0, -2, 10], [0, 3, 18], [0, 10, 19], 2.2, G_NACRE, { ridges: 2 });
+    },
+    foot(c) {
+      fan(c, [0, -4, -8], [[0, 4, -17], [0, -5, -20], [0, -11, -15]], G_FIN, { r: 1.1 });
+    },
+  },
+
+  yeti: {
+    head(c) {
+      for (const s of [-1, 1]) spike(c, [s * 16, 7, 10], [s * 23, 6, 26], [s * 19, 24, 27], 3, Y_FANG, { ridges: 3 });
+      for (let i = 0; i < 5; i++) {
+        const a = -0.9 + i * 0.45;
+        crystal(c, [Math.sin(a) * 15, 43 + (i === 2 ? 5 : i % 2 ? 2 : 0), -2 - Math.cos(a) * 3], [Math.sin(a) * 0.5, 1, -0.15], i === 2 ? 11 : 8, 2.6, Y_ICE, { seed: 186 + i });
+      }
+      furBand(c, 6, 21, 20, 13, -0.2, Math.PI + 0.2 - Math.PI * 2, 341, 0.7);
+    },
+    back(c) {
+      furBand(c, 64, 25, 22, 22, Math.PI * 1.02, Math.PI * 1.98, 342, 0.5);
+      for (const [x, y, l] of [[0, 62, 13], [-10, 56, 10], [10, 56, 10]]) crystal(c, [x, y + l * 0.4, -22 - l * 0.5], [x * 0.04, 0.6, -1], l, 3, Y_ICE, { seed: 187 + x });
+    },
+    shoulder(c) {
+      furBand(c, 16, 20, 16, 15, -1.5, 1.5, 344, 0.6);
+      crystal(c, [10, 22, 0], [0.5, 1, 0], 12, 3.4, Y_ICE, { seed: 188 });
+      crystal(c, [7, 20, -7], [0.2, 1, -0.6], 8, 2.6, Y_ICE, { seed: 189 });
+    },
+    forearm(c) {
+      furBand(c, -2, 14, 14, 11, 0, Math.PI * 2, 345, 0.45);
+      for (const z of [-5, 0, 5]) spike(c, [9, -17, z], [15, -20, z], [17, -27, z * 1.2], 1.7, Y_CLAW, { ridges: 0, tipFrom: 0.5 });
+    },
+    knee(c) {
+      crystal(c, [0, 3, 16], [0, 0.8, 1], 8, 2.8, Y_ICE, { seed: 190 });
+    },
+    foot(c) {
+      furBand(c, 2, 14, 14, 8, 0, Math.PI * 2, 347, 0.4);
+    },
+  },
+};
+
+/** Which trophies each worn slot carries: [sculpt, joint, mirrored]. */
+const SLOT_TROPHIES = {
+  helm: [['head', 'head', false]],
+  chest: [['back', 'back', false]],
+  arms: [['shoulder', 'shoulder', true], ['forearm', 'forearm', true]],
+  legs: [['knee', 'knee', true]],
+  boots: [['foot', 'foot', true]],
+};
+
+const cache = {};
+
+/**
+ * Trophies for one worn slot of a set: a list of { at, mirror, r } where r is a sculpt
+ * ({ M, ox, oy, oz, size }) for the joint `at` (head, back, shoulder, forearm, knee, foot).
+ */
+export function trophiesFor(K, setId, slot) {
+  const fam = trophyFamily(setId);
+  const list = fam && SLOT_TROPHIES[slot];
+  if (!list) return [];
+  return list.filter(([name]) => FAMILY[fam][name]).map(([name, at, mirror]) => {
+    const key = fam + name;
+    if (!cache[key]) {
+      const c = K.ctx();
+      FAMILY[fam][name](c);
+      cache[key] = { ...c.done(), size: TROPHY_SIZE };
+    }
+    return { at, mirror, r: cache[key] };
+  });
+}
+
+/* ------------------------------ shields ------------------------------ */
+
+/** Flat shield slab: shape(x, z) is 0 at the centre and 1 at the rim; top(x, z, m) paints the face. */
+function slab(c, R, shape, top, back) {
+  for (let z = -R; z <= R; z++)
+    for (let x = -R; x <= R; x++) {
+      const m = shape(x + 0.5, z + 0.5);
+      if (m > 1) continue;
+      const h = m > 0.86 ? 4 : m > 0.76 ? 3 : 2 + (m < 0.5 ? 1 : 0);
+      for (let y = 0; y < h; y++) c.set(x, y, z, shade(J(back, x, y, z, 401, 0.05), 0.72));
+      const v = top(x, z, m);
+      if (v && typeof v === 'object') c.set(x, h, z, v.c, true);
+      else c.set(x, h, z, v);
+    }
+}
+
+const SHIELD = {
+  // Dragonhide heater: overlapping scales, a belly-scute spine, a living eye for a boss, horns at the brow.
+  budge(K, c) {
+    slab(c, 26, (x, z) => Math.max(Math.abs(x) / (21 * (z > 0 ? 1 - (z / 27) ** 1.7 * 0.8 : 1)), z < 0 ? -z / 20 : z / 26), (x, z, m) => {
+      if (m > 0.86) return J((x + z) % 4 === 0 ? BUDGE.belly : BUDGE.bellyDark, x, 4, z, 402, 0.04);
+      if (Math.abs(x) < 3 && z > 6) return J(z % 4 === 0 ? BUDGE.bellyDark : BUDGE.belly, x, 3, z, 403, 0.04);
+      return scaleCol(BUDGE.scaleLo, BUDGE.scale, BUDGE.scaleHi, x, 0, z, 4, 404);
+    }, BUDGE.scaleLo);
+    K.ball(c, 0, 4, -3, 7.6, (x, y, z) => J(BUDGE.bellyDark, x, y, z, 405, 0.04), false, 1, 0.5);
+    eyeGem(c, [0, 6, -3], 5.6, BUDGE.eye, BUDGE.pupil, BUDGE.hornDark);
+    for (const s of [-1, 1]) {
+      spike(c, [s * 12, 4, -16], [s * 22, 6, -22], [s * 24, 7, -33], 3.2, B_HORN, { ridges: 5 });
+      spike(c, [s * 20, 4, 4], [s * 15, 8, 6], [s * 10, 6, 9], 2.2, B_HORN, { ridges: 2 });
+      spike(c, [s * 14, 4, 16], [s * 10, 8, 16], [s * 6, 6, 18], 2, B_HORN, { ridges: 2 });
+    }
+    spike(c, [0, 4, -18], [0, 8, -24], [0, 7, -31], 2.4, B_HORN, { ridges: 3 });
+  },
+  // A crescent of dark scale between two scythe blades, with the dragon's blue back crystals.
+  dark(K, c) {
+    slab(c, 24, (x, z) => (Math.abs(x) / 19) ** 2.2 + (Math.abs(z) / (z > 0 ? 23 : 20)) ** 1.8, (x, z, m) => {
+      if (m > 0.86) return J((x + z) % 5 === 0 ? DARK.edge : DARK.trim, x, 4, z, 406, 0.04);
+      if (vnoise(x * 0.33, 1, z * 0.33, 407) > 0.72 && m < 0.7) return { c: DARK.glow };
+      return scaleCol(DARK.scaleLo, DARK.scale, DARK.scaleHi, x, 0, z, 4, 408);
+    }, DARK.scaleLo);
+    for (const s of [-1, 1]) {
+      flatBlade(c, [s * 14, 4, -4], [s * 30, 5, -16], [s * 9, 5, -34], 5, D_BLADE, 315);
+      flatBlade(c, [s * 15, 4, 8], [s * 27, 5, 18], [s * 6, 5, 30], 3.6, D_BLADE, 316);
+    }
+    crystal(c, [0, 6, 0], [0, 1, 0], 6, 6, D_VIOLET, { sides: 6 });
+    for (const [x, l] of [[0, 10], [-6, 7], [6, 7]]) crystal(c, [x, 5, -17 - l * 0.4], [x * 0.05, 0.25, -1], l, 2.6, D_BLUE, { seed: 191 + x });
+  },
+  // A jagged slab of obsidian split by lava, a magma core in the middle and spikes round the rim.
+  volc(K, c) {
+    const jag = (x, z) => {
+      const a = (Math.atan2(z, x) / (Math.PI * 2) + 1) * 9;
+      const f = a - Math.floor(a);
+      return 0.8 + 0.2 * (1 - Math.abs(f - 0.5) * 2) * (0.6 + 0.4 * hash3(Math.floor(a) % 9, 2, 3, 409));
+    };
+    slab(c, 26, (x, z) => Math.hypot(x / 22, z / 24) / jag(x, z), (x, z, m) => {
+      const crack = Math.abs(vnoise(x * 0.2, 2, z * 0.2, 410) - 0.5) < 0.035 || Math.abs(vnoise(x * 0.42, 5, z * 0.42, 411) - 0.5) < 0.02;
+      if (crack && m < 0.9) return { c: m < 0.45 ? VOLC.glowHi : VOLC.glow };
+      if (m > 0.86) return J(VOLC.scaleHi, x, 4, z, 412, 0.05);
+      const facet = hash3(Math.floor((x + z * 0.4 + 60) / 5), Math.floor((z - x * 0.4 + 60) / 6), 1, 413);
+      return J(facet < 0.3 ? VOLC.scaleLo : facet < 0.8 ? VOLC.scale : VOLC.scaleHi, x, 3, z, 414, 0.04);
+    }, VOLC.scaleLo);
+    K.orb(c, 0, 5, 0, 6.2, VOLC.glowHi, VOLC.glow, VOLC.trim);
+    for (let i = 0; i < 9; i++) {
+      const a = ((i + 0.5) / 9) * Math.PI * 2;
+      const r = 0.6 + 0.4 * hash3(i, 2, 3, 409);
+      const dx = Math.cos(a);
+      const dz = Math.sin(a);
+      spike(c, [dx * 15, 3, dz * 17], [dx * 21, 6, dz * 23], [dx * (25 + r * 6), 4, dz * (27 + r * 6)], 3, V_OBS, { ridges: 2, glow: VOLC.glow, seed: 155 + i });
+      K.ball(c, dx * 12, 5, dz * 13, 1.3, VOLC.glowHi, true);
+    }
+  },
+  // A tide-scale shell: ribs fanning up from the hinge, a pearl boss, a fin sail over the top.
+  grand(K, c) {
+    const ribs = (x, z) => Math.cos(Math.atan2(x, 30 - z) * 15);
+    slab(c, 25, (x, z) => ((Math.abs(x) / 21) ** 2 + (Math.abs(z) / 23) ** 2) / (0.93 + 0.07 * ribs(x, z)) ** 2, (x, z, m) => {
+      const r = ribs(x, z);
+      if (m > 0.87) return J(SEA.silver, x, 4, z, 415, 0.03);
+      if (r < -0.82 && m > 0.25) return { c: SEA.glow };
+      return J(r > 0.45 ? SEA.scaleHi : r > -0.2 ? SEA.scale : SEA.scaleLo, x, 3, z, 416, 0.04);
+    }, SEA.scaleLo);
+    for (let i = -3; i <= 3; i++) {
+      const a = i * 0.33;
+      tube(c, bez([Math.sin(a) * 5, 4, 20 - Math.cos(a) * 5], [Math.sin(a) * 14, 6, 20 - Math.cos(a) * 20], [Math.sin(a * 1.08) * 21, 4, 20 - Math.cos(a) * 41]), 1.2, (t, d, x, y, z) => J(SEA.silver, x, y, z, 417, 0.03));
+    }
+    K.ball(c, 0, 5, 2, 5.6, (x, y, z, d) => (d < 0.55 ? SEA.edge : SEA.pearl), true, 1, 0.7);
+    for (let a = 0; a < 7; a++) K.ball(c, Math.cos(a * 0.9 + 0.3) * 9.5, 5, 2 + Math.sin(a * 0.9 + 0.3) * 9.5, 1.3, a % 2 ? SEA.coral : SEA.pearl, a % 2 === 0);
+    fan(c, [0, 4, -12], [[-20, 4, -22], [-13, 4, -31], [0, 4, -35], [13, 4, -31], [20, 4, -22]], G_FIN, { r: 1.5 });
+  },
+  // A slab of glacier ice lashed in hide, shaggy with fur along the top, a pair of tusks crossed below.
+  yeti(K, c) {
+    slab(c, 24, (x, z) => Math.max(Math.abs(x) / 20, (Math.abs(x) * 0.5 + Math.abs(z) * 0.866) / 21), (x, z, m) => {
+      if (m > 0.86) return J(YETI.iceHi, x, 4, z, 418, 0.02);
+      if (Math.abs(vnoise(x * 0.24, 3, z * 0.24, 419) - 0.5) < 0.028 && m < 0.82) return { c: YETI.glow };
+      if (Math.abs(z - 9) < 1.4 || Math.abs(z + 9) < 1.4) return J(Math.abs(x) % 6 < 1 ? YETI.leatherHi : YETI.leather, x, 3, z, 420, 0.05);
+      const facet = hash3(Math.floor((x + z * 0.35 + 60) / 6), Math.floor((z - x * 0.4 + 60) / 8), 1, 421);
+      return J(facet < 0.2 ? mix(YETI.iceDeep, YETI.ice, 0.4) : facet < 0.8 ? YETI.ice : mix(YETI.ice, YETI.iceHi, 0.6), x, 3, z, 422, 0.03);
+    }, YETI.iceDeep);
+    crystal(c, [0, 6, 0], [0, 1, 0], 6, 6, Y_ICE, { sides: 6 });
+    for (let s = 0; s < 46; s++) {
+      const x = -21 + s * 0.93;
+      const z0 = -(21 - Math.abs(x) * 0.5) / 0.866;
+      const l = 5 + hash3(s, 4, 0, 423) * 6;
+      for (let k = 0; k < l; k++) c.set(x + (hash3(s, 5, 0, 424) - 0.5) * k * 0.3, 3 + (k < 3 ? 1 : 0), z0 + 3 - k, J(Y_FUR[Math.min(3, Math.floor((k / l) * 4))], s, k, 0, 425, 0.04));
+    }
+    for (const s of [-1, 1]) spike(c, [s * 15, 4, 8], [s * 8, 8, 20], [s * -6, 5, 29], 3, Y_FANG, { ridges: 4, seed: 156 });
+  },
+};
+
+/** A family's own shield, or null to use the shared round shield. */
+export function trophyShield(K, setId) {
+  const fam = trophyFamily(setId);
+  if (!fam || !SHIELD[fam]) return null;
+  const c = K.ctx();
+  SHIELD[fam](K, c);
+  const r = c.done();
+  r.oy += 2;
+  return r;
+}
+
+/* ------------------------------- books ------------------------------- */
+
+/** Cover dressing for a family's spell book (cover top at y = 6, x -11..11, z 0..32). Returns false for the plain boss. */
+export function trophyBookCover(K, c, setId) {
+  const fam = trophyFamily(setId);
+  if (!fam) return false;
+  const face = (fn) => {
+    for (let z = 2; z <= 29; z++) for (let x = -9; x <= 9; x++) {
+      const v = fn(x, z);
+      if (v && typeof v === 'object') c.set(x, 6, z, v.c, true);
+      else if (v != null) c.set(x, 6, z, v);
+    }
+  };
+  if (fam === 'budge') {
+    face((x, z) => scaleCol(BUDGE.scaleLo, BUDGE.scale, BUDGE.scaleHi, x, 0, z, 3, 430));
+    K.ball(c, 1, 6, 16, 6, (x, y, z) => J(BUDGE.bellyDark, x, y, z, 431, 0.04), false, 1, 0.5);
+    eyeGem(c, [1, 8, 16], 4.4, BUDGE.eye, BUDGE.pupil, BUDGE.hornDark);
+    for (const z of [8, 24]) spike(c, [12, 3, z], [11, 9, z], [3, 8, z + (z < 16 ? 2 : -2)], 1.8, B_HORN, { ridges: 2 });
+    for (const [x, z] of [[-8, 3], [8, 3], [-8, 28], [8, 28]]) spike(c, [x, 6, z], [x, 9, z], [x * 0.7, 10, z + (z < 16 ? 3 : -3)], 1.5, B_HORN, { ridges: 0 });
+  } else if (fam === 'dark') {
+    face((x, z) => (vnoise(x * 0.4, 1, z * 0.4, 432) > 0.74 ? { c: DARK.glow } : scaleCol(DARK.scaleLo, DARK.scale, DARK.scaleHi, x, 0, z, 3, 433)));
+    crystal(c, [1, 9, 16], [0, 1, 0], 6, 4, D_VIOLET, { sides: 6 });
+    for (const [x, z, l] of [[-4, 12, 5], [6, 20, 5], [5, 11, 4], [-3, 21, 4]]) crystal(c, [x, 8, z], [x * 0.1, 1, (z - 16) * 0.1], l, 1.8, D_BLUE, { seed: 192 + x });
+    for (const z of [7, 25]) flatBlade(c, [12, 2, z], [13, 9, z], [3, 8, z], 2.4, D_BLADE, 317);
+  } else if (fam === 'volc') {
+    face((x, z) => (Math.abs(vnoise(x * 0.3, 2, z * 0.3, 434) - 0.5) < 0.04 ? { c: VOLC.glow } : J(hash3(x >> 1, z >> 1, 0, 435) < 0.3 ? VOLC.scaleHi : VOLC.scale, x, 6, z, 436, 0.04)));
+    K.orb(c, 1, 8, 16, 4.6, VOLC.glowHi, VOLC.glow, VOLC.trim);
+    for (const [x, z] of [[-8, 3], [8, 3], [-8, 28], [8, 28], [1, 5], [1, 27]]) crystal(c, [x, 8, z], [x * 0.03, 1, (z - 16) * 0.02], 5, 1.9, V_SHARD, { seed: 193 + x + z });
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z], 1.8, V_OBS, { ridges: 2, glow: VOLC.glow });
+  } else if (fam === 'grand') {
+    face((x, z) => {
+      const r = Math.cos(Math.atan2(z - 16, x + 12) * 11);
+      return r < -0.8 ? { c: SEA.glow } : J(r > 0.4 ? SEA.scaleHi : SEA.scale, x, 6, z, 437, 0.04);
+    });
+    K.ball(c, 1, 8, 16, 4.2, (x, y, z, d) => (d < 0.55 ? SEA.edge : SEA.pearl), true, 1, 0.8);
+    fan(c, [-8, 7, 16], [[6, 7, 3], [9, 7, 9], [10, 7, 16], [9, 7, 23], [6, 7, 29]], { ...G_FIN, vein: null }, { r: 1 });
+    K.ball(c, 1, 9, 16, 3.4, (x, y, z, d) => (d < 0.55 ? SEA.edge : SEA.pearl), true, 1, 0.8);
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [5, 8, z], 1.6, { root: 0xd86a88, body: SEA.coral, tip: 0xffd0dc }, { ridges: 0 });
+  } else {
+    face((x, z) => (Math.abs(vnoise(x * 0.3, 3, z * 0.3, 438) - 0.5) < 0.03 ? { c: YETI.glow } : J(hash3((x + z) >> 2, (z - x) >> 2, 0, 439) < 0.5 ? YETI.leather : YETI.hide, x, 6, z, 440, 0.05)));
+    crystal(c, [1, 9, 16], [0, 1, 0], 6, 4, Y_ICE, { sides: 6 });
+    for (let s = 0; s < 60; s++) {
+      const along = hash3(s, 1, 0, 441);
+      const side = s % 3;
+      const x = side === 0 ? -9 + along * 19 : side === 1 ? -9 + along * 19 : 10;
+      const z = side === 0 ? 1 : side === 1 ? 30 : 2 + along * 28;
+      const l = 2 + hash3(s, 2, 0, 442) * 3;
+      for (let k = 0; k < l; k++) c.set(x + (side === 2 ? k * 0.5 : 0), 7 + (k < 2 ? 1 : 0), z + (side === 0 ? -k * 0.6 : side === 1 ? k * 0.6 : 0), J(Y_FUR[Math.min(3, k)], s, k, 0, 443, 0.04));
+    }
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z], 1.9, Y_FANG, { ridges: 2 });
+  }
+  return true;
+}

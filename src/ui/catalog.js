@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
-import { buildHeld, buildHumanoid, meshFrom } from '../entities/humanoid.js';
+import { buildHeld, buildHumanoid, meshFrom, meshGear } from '../entities/humanoid.js';
 import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
 import { toonMaterial } from '../engine/materials.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
@@ -81,13 +81,13 @@ export function buildSubject(spec, silhouette) {
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'neck') {
     // A necklace laid out flat, the pendant facing the viewer.
     const nm = buildNecklaceModel(spec.id, false);
-    if (nm) tilt.add(meshFrom(nm.M, nm.ox, nm.oy, nm.oz, toonMaterial({ vertexColors: true }), nm.size));
+    if (nm) tilt.add(meshGear(nm, toonMaterial({ vertexColors: true })));
     yaw = 0.28;
     pitch = 0.08;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'ring') {
     // A ring stood upright, turned so the pearl and the dragon's head face the viewer.
     const rm = buildRingModel(spec.id);
-    if (rm) tilt.add(meshFrom(rm.M, rm.ox, rm.oy, rm.oz, toonMaterial({ vertexColors: true }), rm.size));
+    if (rm) tilt.add(meshGear(rm, toonMaterial({ vertexColors: true })));
     yaw = 0.45;
     pitch = 0.15;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'quiver') {
@@ -100,14 +100,14 @@ export function buildSubject(spec, silhouette) {
     const mat = toonMaterial({ vertexColors: true });
     if (g.slot === 'shield') {
       const sm = buildShieldModel(g.set);
-      const mesh = meshFrom(sm.M, sm.ox, sm.oy, sm.oz, mat, sm.size);
+      const mesh = meshGear(sm, mat);
       mesh.rotation.x = Math.PI / 2;
       tilt.add(mesh);
       yaw = 0.5;
       pitch = 0.12;
     } else {
       const bm = buildBookModel(g.set);
-      const mesh = meshFrom(bm.M, bm.ox, bm.oy, bm.oz, mat, bm.size);
+      const mesh = meshGear(bm, mat);
       mesh.rotation.x = Math.PI / 2;
       mesh.rotation.z = -0.3;
       tilt.add(mesh);
@@ -123,7 +123,7 @@ export function buildSubject(spec, silhouette) {
       legs: ['legL', 'legR'],
       boots: ['legL', 'legR'],
     }[g.slot];
-    const h = buildHumanoid({ armor: { [g.slot]: g.set }, parts: keep, ...(g.slot === 'helm' ? {} : { hero: false }) });
+    const h = buildHumanoid({ armor: { [g.slot]: g.set }, parts: keep, ...(g.slot === 'helm' ? {} : { hero: false }), hd: true });
     for (const part of ['head', 'torso', 'armL', 'armR', 'legL', 'legR']) if (!keep.includes(part)) removePart(h[part]);
     h.shieldG?.parent?.remove(h.shieldG);
     tilt.add(h.root);
