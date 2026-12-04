@@ -31,6 +31,12 @@ import { WorldTrade } from './trade.js';
 import { WorldMarket } from './market.js';
 import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE_STATES, giantSkillHits, pickGiantSkill } from '../src/data/giantBudge.js';
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
+import { VARKARN_COOLDOWN, VARKARN_RAGE, VARKARN_REGROW, VARKARN_SKILLS, VARKARN_STATES, varkarnSkillHits, pickVarkarnSkill } from '../src/data/varkarn.js';
+import { VARKARN_DEN } from '../src/data/varkarnDen.js';
+
+/** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
+const GIANT_BUDGE_KIT = { skills: GIANT_BUDGE_SKILLS, cooldown: GIANT_BUDGE_COOLDOWN, rage: GIANT_BUDGE_RAGE, hits: giantSkillHits, pick: pickGiantSkill, ring: BUDGE_NEST.ring, speed: 2.8 };
+const VARKARN_KIT = { skills: VARKARN_SKILLS, cooldown: VARKARN_COOLDOWN, rage: VARKARN_RAGE, hits: varkarnSkillHits, pick: pickVarkarnSkill, ring: VARKARN_DEN.ring, speed: 2.6, lunge: { charge: 12, gore: 1.6 } };
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
 
@@ -1337,13 +1343,13 @@ export class World {
       const target = [...this.players.values()]
         .filter((player) => !player.gone && player.hp > 0 && inAoi(player, monster, monster.aggro || 12))
         .sort((a, b) => Math.hypot(a.x - monster.x, a.z - monster.z) - Math.hypot(b.x - monster.x, b.z - monster.z))[0];
-      const previous = { x: monster.x, z: monster.z, state: monster.state };
+      const previous = { x: monster.x, z: monster.z, state: monster.state, hp: monster.hp };
       const dx = target ? target.x - monster.x : (monster.homeX ?? monster.x) - monster.x;
       const dz = target ? target.z - monster.z : (monster.homeZ ?? monster.z) - monster.z;
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || VARKARN_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
         continue;
@@ -1351,6 +1357,11 @@ export class World {
       if (monster.type === 'giantbudgedragon') {
         this.tickGiantBudge(monster, target, distance, dx, dz, dt, t);
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'varkarn') {
+        this.tickVarkarn(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       // Grandiose bites from the water: his jaws reach far past his body's centre, and he never leaves his pool.
@@ -1393,25 +1404,62 @@ export class World {
    * faces. It keeps to its nest. Below half health it winds up faster and rests less between attacks.
    */
   tickGiantBudge(monster, target, distance, dx, dz, dt, t) {
+    this.tickAreaBoss(monster, GIANT_BUDGE_KIT, target, distance, dx, dz, dt, t);
+  }
+
+  /**
+   * Varkarn the Unbreakable of the Ironhide Hollow: the same brain with its own attacks (`gore`, `trunk`,
+   * `charge`, `quake`). Its plates regrow: left unhurt for a while, it mends steadily.
+   */
+  tickVarkarn(monster, target, distance, dx, dz, dt, t) {
+    const rested = t - (monster.lastHurtAt || 0) > VARKARN_REGROW.after * 1000;
+    if (rested && monster.hp > 0 && monster.hp < monster.maxHp) {
+      monster.regrow = (monster.regrow || 0) + monster.maxHp * VARKARN_REGROW.perSecond * dt;
+      const whole = Math.floor(monster.regrow);
+      if (whole >= 1) {
+        monster.regrow -= whole;
+        monster.hp = Math.min(monster.maxHp, monster.hp + whole);
+      }
+    }
+    this.tickAreaBoss(monster, VARKARN_KIT, target, distance, dx, dz, dt, t);
+  }
+
+  /** The brain the area-attack bosses share: wind up, strike everyone in the area, rest, keep to the ring. */
+  tickAreaBoss(monster, kit, target, distance, dx, dz, dt, t) {
     const rage = monster.hp < monster.maxHp / 2;
     const state = monster.state || 'idle';
-    const winding = state.endsWith('wind') && GIANT_BUDGE_SKILLS[state.slice(0, -4)] ? state.slice(0, -4) : null;
+    const winding = state.endsWith('wind') && kit.skills[state.slice(0, -4)] ? state.slice(0, -4) : null;
     if (winding) {
       if (t < (monster.attackAt || 0)) return;
-      const skill = GIANT_BUDGE_SKILLS[winding];
+      const skill = kit.skills[winding];
       monster.state = winding;
       monster.recoverAt = t + skill.strike * 1000;
       for (const p of this.players.values()) {
         if (p.gone || p.hp <= 0) continue;
         if (Math.abs((p.y ?? monster.y) - monster.y) > 4) continue;
-        if (!giantSkillHits(winding, monster.x, monster.z, monster.skillYaw ?? monster.yaw, p.x, p.z)) continue;
+        if (!kit.hits(winding, monster.x, monster.z, monster.skillYaw ?? monster.yaw, p.x, p.z)) continue;
         this.hurtByMonster(monster, p, skill.dmg, t);
+      }
+      // Some strikes carry it forward (Varkarn's charge and gore), as in solo play: never out of its ring.
+      const reach = kit.lunge?.[winding] || 0;
+      if (reach) {
+        const yaw = monster.skillYaw ?? monster.yaw ?? 0;
+        const hx = monster.homeX ?? monster.x;
+        const hz = monster.homeZ ?? monster.z;
+        for (let d = reach; d > 0; d -= 0.5) {
+          const x = monster.x + Math.sin(yaw) * d;
+          const z = monster.z + Math.cos(yaw) * d;
+          if (Math.hypot(x - hx, z - hz) > kit.ring.r - 2) continue;
+          monster.x = x;
+          monster.z = z;
+          break;
+        }
       }
       return;
     }
-    if (GIANT_BUDGE_SKILLS[state]) {
+    if (kit.skills[state]) {
       if (t < (monster.recoverAt || 0)) return;
-      const [a, b] = rage ? GIANT_BUDGE_COOLDOWN.enraged : GIANT_BUDGE_COOLDOWN.calm;
+      const [a, b] = rage ? kit.cooldown.enraged : kit.cooldown.calm;
       monster.state = 'recover';
       monster.recoverAt = t + (a + Math.random() * (b - a)) * 1000;
       return;
@@ -1421,19 +1469,19 @@ export class World {
       monster.state = target ? 'chase' : 'idle';
       return;
     }
-    const skill = target ? pickGiantSkill(distance, Math.random(), monster.lastSkill) : null;
+    const skill = target ? kit.pick(distance, Math.random(), monster.lastSkill) : null;
     if (skill) {
       monster.state = `${skill}wind`;
       monster.lastSkill = skill;
       monster.skillYaw = Math.atan2(dx, dz);
       monster.yaw = monster.skillYaw;
-      monster.attackAt = t + (GIANT_BUDGE_SKILLS[skill].wind / (rage ? GIANT_BUDGE_RAGE : 1)) * 1000;
+      monster.attackAt = t + (kit.skills[skill].wind / (rage ? kit.rage : 1)) * 1000;
       return;
     }
     // It keeps to its nest: walks toward a hunter inside it, back to the middle otherwise.
     const homeX = monster.homeX ?? monster.x;
     const homeZ = monster.homeZ ?? monster.z;
-    const inNest = target && Math.hypot(target.x - BUDGE_NEST.ring.x, target.z - BUDGE_NEST.ring.z) < BUDGE_NEST.ring.r + 4;
+    const inNest = target && Math.hypot(target.x - kit.ring.x, target.z - kit.ring.z) < kit.ring.r + 4;
     const gx = inNest ? target.x : homeX;
     const gz = inNest ? target.z : homeZ;
     const gd = Math.hypot(gx - monster.x, gz - monster.z);
@@ -1441,10 +1489,10 @@ export class World {
     if (gd > stop) {
       monster.state = target ? 'chase' : 'idle';
       const slowed = t < (monster.slowUntil || 0) ? (monster.slowMul || 1) : 1;
-      const step = Math.min((monster.speed || 2.8) * slowed * dt, gd - stop);
+      const step = Math.min((monster.speed || kit.speed) * slowed * dt, gd - stop);
       const x = monster.x + (gx - monster.x) / gd * step;
       const z = monster.z + (gz - monster.z) / gd * step;
-      if (Math.hypot(x - homeX, z - homeZ) <= BUDGE_NEST.ring.r - 2) {
+      if (Math.hypot(x - homeX, z - homeZ) <= kit.ring.r - 2) {
         monster.x = x;
         monster.z = z;
       }

@@ -4,7 +4,10 @@ import { BUDGE } from '../data/budge.js';
 import { DARK } from '../data/darksycle.js';
 import { VOLC } from '../data/volcanum.js';
 import { YETI } from '../data/yeti.js';
-import { holyHammerVoxels, demonSwordVoxels, demonShieldVoxels } from './knightWeapons.js';
+import { holyHammerVoxels, demonSwordVoxels, demonShieldVoxels, holyKnightHammerVoxels } from './knightWeapons.js';
+import { bossTwoHammers } from './twoHammersBoss.js';
+import { beastTwoHammers } from './twoHammersBeast.js';
+import { foeTwoHammers } from './twoHammersFoe.js';
 import { trophiesFor, trophyShield, trophyBookCover } from './monsterTrophies.js';
 import { jungleWeapons, jungleShield, jungleBook, JUNGLE_DUAL, JUNGLE_TALL, JUNGLE_EDGE, JUNGLE_SHIELD_SETS, JUNGLE_BOOK_SETS } from './weaponsJungle.js';
 import { METALS, METAL_SET_IDS } from '../data/metals.js';
@@ -15,6 +18,7 @@ import { frostWeapons } from './weaponsFrost.js';
 import { volcWeapons } from './weaponsVolc.js';
 import { grandWeapons, TIDE_THEME } from './weaponsGrand.js';
 import { grandioseStaffVoxels } from './weaponsGrandiose.js';
+import { varkWeapons, VARK_THEME } from './weaponsVark.js';
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
 import { rexWeapons } from './weaponsRex.js';
 import { kingAxeVoxels } from './weaponsKing.js';
@@ -27,9 +31,9 @@ const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /** Held kinds that wield a matching blade in each hand. */
-export const DUAL_KINDS = new Set(['dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', ...JUNGLE_DUAL]);
+export const DUAL_KINDS = new Set(['dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', ...JUNGLE_DUAL]);
 /** Held kinds whose model is taller than wide (bows). */
-export const TALL_KINDS = new Set(['rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', ...JUNGLE_TALL]);
+export const TALL_KINDS = new Set(['rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', ...JUNGLE_TALL]);
 
 /**
  * Swords are sculpted flat in the horizontal plane. Rolled a quarter turn,
@@ -41,6 +45,7 @@ const EDGE_HOLD = new Set([
   'darksword', 'darkgreatsword', 'darkdual',
   'volcsword', 'volcgreatsword', 'volcdual',
   'grandsword', 'grandgreatsword', 'granddual',
+  'varksword', 'varkgreatsword', 'varkdual',
   'orcblade',
   'yetisword', 'yetigreatsword', 'yetidual', 'yetikingaxe', 'volcanumwing',
   'demonsword',
@@ -58,7 +63,7 @@ export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => g.wty
  * The same quarter roll that stands a sword on its edge stands that bar
  * up and down. The iron mallet's face is already taller than it is wide.
  */
-const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
+const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
 
 /**
  * Resting roll of a weapon in the hand, around the grip.
@@ -158,6 +163,8 @@ const THEMES = {
     membrane: 0x3ec8a0, membraneHi: 0x9af0d0, claw: 0xff8aa8, horn: 0xe8e2f0, hornDark: 0xb0b8cc,
   },
   tide: TIDE_THEME,
+  // Varkarn: maroon chitin plate, old-gold banding, ivory tusk, tan fur and amber vein crystal.
+  vark: VARK_THEME,
   frost: {
     wrap: 0x8fb0cf, wrapLo: 0x5d84ac, wrapHi: 0xcfe6f6, blade: 0xa9dcff, edge: 0xf2fbff, dark: 0x5d84ac,
     guard: YETI.skin, guardHi: YETI.claw, glow: YETI.glow, glow2: YETI.glowHi, wood: YETI.leather, string: 0xdfeaf4,
@@ -531,67 +538,6 @@ function metalHammer(T = THEMES.iron) {
   return c.done();
 }
 
-/** Original heavy monster hammer meshes, retained for existing two-handed items. */
-function heavyMonsterHammer(kind) {
-  const base={budge:THEMES.budge,dusk:THEMES.dark,yeti:THEMES.frost,volc:THEMES.volcanum,grand:THEMES.tide,rex:THEMES.iron,holy:THEMES.iron,tiger:THEMES.budge,raptor:THEMES.frost,pirate:THEMES.iron,cursed:THEMES.dark,sandworm:THEMES.iron,scorpion:THEMES.volcanum,orc:THEMES.iron,demon:THEMES.dark,warden:THEMES.dark};
-  const T={...base[kind]},c=ctx();
-  const accents={tiger:[0xc75a20,0xf4d7a2,0x241b17,0xe7a54a,0xe8d3ad],raptor:[0x777447,0xd1c89b,0x4d5135,0xb6a45d,0xe1d1a1],pirate:[0x777979,0xd6d0ba,0x41454a,0xe5bc59,0xd1bd96],cursed:[0x686052,0xc8b99c,0x373331,0xb5964c,0xd7c49c],sandworm:[0xb7985f,0xe3d1a0,0x746042,0xd1ae68,0xd8c28f],scorpion:[0xa77932,0xe4c56d,0x51412c,0xe0b949,0xd3ad55],orc:[0x62666a,0xb6b7ad,0x35383c,0x92805e,0xc7b58c],demon:[0x29272d,0x8c4541,0x17171d,0xa33c32,0x7f302b],warden:[0xa6a9ad,0xe5e2d7,0x25272e,0xd2b66b,0xe1d8c1]};
-  if(accents[kind]) [T.blade,T.edge,T.dark,T.guardHi,T.horn]=accents[kind];
-  if(kind==='holy'){T.glow=0x52bcff;T.glow2=0xc9efff;}
-  if(kind==='rex'){T.glow=0xffa51f;T.glow2=0xffd15a;}
-  haft(c,T,-6,62,2.3,T.wood,0); wrapRod(c,T,-5,25,2.5);
-  for(const z of [7,20,27,42,54,61])ringAt(c,z,z>42?3:2.6,T.guard,1);
-  pommelAt(c,T,-6,kind==='pirate'||kind==='cursed'?'ball':'horn',T.glow);
-  const head=(z0,z1,hx,hy,color=T.blade)=>blockHead(c,T,{z0,z1,hx,hy,bands:[[z0,z0+2],[z1-2,z1]],scale:false,fill:color});
-  if(kind==='budge'){
-    head(46,70,10,9,T.wrap); for(const d of [-1,1])spike(c,'x',d,d<0?-10:9,14,59,4,.4,d*5,k=>k>10?T.claw:T.horn);
-    for(let z=51;z<67;z+=5)for(const x of [-10,9])c.set(x,0,z,z%2?T.dark:T.glow,z%2===0); ball(c,0,8,58,3,T.glow,true);
-  } else if(kind==='dusk'){
-    head(46,69,8,10,T.dark); for(const d of [-1,1])spike(c,'x',d,d<0?-8:7,19,d<0?52:64,4,.3,d*8,k=>k>14?T.edge:T.glow); ball(c,0,0,57,5,T.glow,true);
-  } else if(kind==='yeti'){
-    head(47,68,9,10,T.blade); for(const d of [-1,1])spike(c,'x',d,d<0?-9:8,13,59,4.5,.4,d*2,k=>k>10?T.edge:T.claw);
-    for(const x of [-7,-3,2,6])spike(c,'z',1,68,x,0,2.7,.2,0,k=>k>8?T.edge:T.glow); ball(c,0,0,57,4,T.glow,true);
-  } else if(kind==='volc'){
-    head(45,70,10,9,T.dark); for(const d of [-1,1]){spike(c,'x',d,d<0?-10:9,15,d<0?55:63,4,.3,d*6,k=>k>11?T.edge:T.hornDark);spike(c,'z',d,d<0?45:70,11,0,3,.2,0,k=>k>8?T.edge:T.horn);}
-    for(let z=50;z<67;z+=4)for(const y of [-8,7])c.set(0,y,z,T.glow,true);
-  } else if(kind==='grand'){
-    head(45,70,10,9,T.wrap); for(const d of [-1,1]){spike(c,'x',d,d<0?-10:9,12,d<0?52:64,3.6,.3,d*4,k=>k>9?T.edge:T.claw);spike(c,'z',1,70,d*5,0,2.6,.2,d*3,k=>k>8?T.edge:T.horn);}
-    for(let z=49;z<68;z+=3)for(const x of [-10,9])c.set(x,0,z,z%2?T.guardHi:T.glow,z%2===0); ball(c,0,9,57,3.4,T.glow2,true); ball(c,0,-10,57,3.4,T.glow2,true);
-  } else if(kind==='rex'){
-    head(45,70,10,8,T.horn); for(const x of [-7,-3,2,6])spike(c,'z',1,70,x,0,2.7,.2,0,k=>k>8?T.edge:T.hornDark);
-    for(const d of [-1,1])spike(c,'x',d,d<0?-10:9,10,57,3.4,.3,d*2,k=>k>8?T.claw:T.dark);
-  } else if(kind==='holy'){
-    head(47,69,9,10,T.blade); for(const z of [49,67])ringAt(c,z,10.5,T.guardHi,2);
-    for(let z=52;z<=64;z+=2)c.set(0,10,z,T.glow,true); for(let y=-5;y<=5;y+=2)c.set(0,y,58,T.glow,true);
-  } else if(kind==='tiger'){
-    head(47,68,9,9,T.blade); for(const x of [-9,8])for(let z=51;z<65;z+=4)c.set(x,0,z,T.dark);
-    for(const d of [-1,1])spike(c,'x',d,d<0?-9:8,16,56,3.5,.25,d*4,k=>k>12?T.claw:T.hornDark);
-  } else if(kind==='raptor'){
-    head(47,68,8,10,T.blade); for(let z=51;z<65;z+=3)for(const x of [-8,7])for(const y of [-8,7])c.set(x,y,z,z%2?T.wrap:T.wrapHi);
-    for(const d of [-1,1])spike(c,'x',d,d<0?-8:7,14,d<0?52:62,3.8,.3,d*7,k=>k>10?T.claw:T.hornDark);
-  } else if(kind==='pirate'){
-    head(48,67,9,9,T.dark); ball(c,0,0,57,6,T.guardHi,false,.85,.85); ball(c,0,0,58,2.6,T.glow2,true); for(const z of [50,65])ringAt(c,z,9.5,T.guardHi,1);
-  } else if(kind==='cursed'){
-    head(48,67,9,9,T.dark); ball(c,0,0,57,6,T.horn,false,1,.9); ball(c,0,1,58,2.5,T.glow,true);
-    for(const d of [-1,1])spike(c,'x',d,d<0?-9:8,11,57,2.2,.2,d*2,k=>k>8?T.horn:T.hornDark);
-  } else if(kind==='sandworm'){
-    head(45,70,10,8,T.wrap); for(let z=49;z<=66;z+=3)for(let x=-8;x<8;x++)for(const y of [-8,7])c.set(x,y,z,z%2?T.guard:T.edge);
-    spike(c,'z',1,70,14,0,3,.2,0,k=>k>10?T.edge:T.horn);
-  } else if(kind==='scorpion'){
-    head(47,69,10,8,T.blade); for(const d of [-1,1])spike(c,'x',d,d<0?-10:9,12,55,4,.6,d*3,k=>k>9?T.claw:T.guardHi);
-    spike(c,'z',1,69,16,0,3.8,.2,0,k=>k>12?T.claw:T.horn);
-  } else if(kind==='orc'){
-    head(45,70,10,8,T.dark); for(const d of [-1,1])spike(c,'x',d,d<0?-10:9,9,d<0?50:64,4,.3,d*2,k=>k>7?T.edge:T.hornDark);
-    for(let z=49;z<67;z+=6)ringAt(c,z,10.5,T.guardHi,1);
-  } else if(kind==='demon'){
-    head(45,70,10,9,T.dark); for(const d of [-1,1]){spike(c,'x',d,d<0?-10:9,15,58,4.2,.3,d*5,k=>k>11?T.horn:T.dark);spike(c,'z',d,d<0?45:70,11,0,3,.2,0,k=>k>8?T.edge:T.hornDark);}
-    for(let z=50;z<67;z+=4)c.set(0,0,z,T.glow,true);
-  } else if(kind==='warden'){
-    head(47,69,10,10,T.blade); for(let z=51;z<66;z++)for(let y=-8;y<8;y++)c.set(0,y,z,z%2?T.dark:T.guardHi);
-    ball(c,0,0,57,4,T.glow,true); ball(c,0,0,63,3,T.glow2,true);
-  }
-  return { ...c.done(), size: WEAPON_SIZE * 1.25 };
-}
 function ironHammer() {
   return metalHammer(THEMES.iron);
 }
@@ -1325,6 +1271,7 @@ const BUILDERS = {
   ...frostWeapons(KIT),
   ...volcWeapons(KIT),
   ...grandWeapons(KIT),
+  ...varkWeapons(KIT),
   ...rexWeapons(KIT),
   // The Ravenous Snow Yeti King's greataxe: the same model he carries.
   // A hunter's arms are shorter than his: the same axe, drawn smaller in the hand.
@@ -1334,22 +1281,12 @@ const BUILDERS = {
   // Grandiose's rare drop: a staff of his spine, fins cupping a whirlpool round an abyssal pearl.
   grandiosestaff: () => ({ ...grandioseStaffVoxels(KIT), size: WEAPON_SIZE * 0.66 }),
   ...monsterHandHammers(KIT),
-  budgemaul_twohand: () => heavyMonsterHammer('budge'),
-  darkhammer_twohand: () => heavyMonsterHammer('dusk'),
-  yetihammer_twohand: () => heavyMonsterHammer('yeti'),
-  volchammer_twohand: () => heavyMonsterHammer('volc'),
-  grandhammer_twohand: () => heavyMonsterHammer('grand'),
-  rexhammer_twohand: () => heavyMonsterHammer('rex'),
-  holyhammer_twohand: () => heavyMonsterHammer('holy'),
-  tigerhammer_twohand: () => heavyMonsterHammer('tiger'),
-  raptorhammer_twohand: () => heavyMonsterHammer('raptor'),
-  piratehammer_twohand: () => heavyMonsterHammer('pirate'),
-  cursedhammer_twohand: () => heavyMonsterHammer('cursed'),
-  sandwormhammer_twohand: () => heavyMonsterHammer('sandworm'),
-  scorpionhammer_twohand: () => heavyMonsterHammer('scorpion'),
-  orcwarhammer_twohand: () => heavyMonsterHammer('orc'),
-  demonhammer_twohand: () => heavyMonsterHammer('demon'),
-  wardenhammer_twohand: () => heavyMonsterHammer('warden'),
+  // Two-handed monster hammers: each one sculpted from its own monster.
+  ...bossTwoHammers(KIT),
+  ...beastTwoHammers(KIT),
+  ...foeTwoHammers(KIT),
+  // The Holy Knight's own great hammer, drawn at half its voxel size with the grip a hand above the pommel.
+  holyhammer_twohand: () => { const r = holyKnightHammerVoxels(); return { ...r, oz: r.oz - 24, size: WEAPON_SIZE * 0.5 }; },
 };
 
 /** Voxel model for the held weapons; null for kinds built elsewhere. */
@@ -1364,6 +1301,7 @@ const themeOf = (setId) => {
   if (setId.startsWith('dark')) return THEMES.dark;
   if (setId.startsWith('volc')) return THEMES.volcanum;
   if (setId.startsWith('grand')) return THEMES.tide;
+  if (setId.startsWith('vark')) return THEMES.vark;
   if (setId.startsWith('grand')) return THEMES.grandiose;
   if (setId.startsWith('yeti')) return THEMES.frost;
   return THEMES.budge;

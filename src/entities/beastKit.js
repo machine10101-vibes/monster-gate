@@ -243,6 +243,28 @@ export class Rig {
     for (let n = 0; n < edits.length; n += 4) this.tintG(edits[n], edits[n + 1], edits[n + 2], edits[n + 3]);
   }
 
+  /** Marks the cells at least `depth` voxels (6-connected) inside the body; cached per depth. */
+  deepCells(depth) {
+    this._deep = this._deep || {};
+    if (this._deep[depth]) return this._deep[depth];
+    const { sx, sy, sz, data } = this;
+    const layer = sx * sy;
+    let cur = new Uint8Array(data.length);
+    for (let i = 0; i < data.length; i++) cur[i] = data[i] ? 1 : 0;
+    for (let n = 1; n < depth; n++) {
+      const nxt = new Uint8Array(data.length);
+      for (let z = 1; z < sz - 1; z++)
+        for (let y = 1; y < sy - 1; y++)
+          for (let x = 1; x < sx - 1; x++) {
+            const i = x + sx * (y + sy * z);
+            if (cur[i] && cur[i - 1] && cur[i + 1] && cur[i - sx] && cur[i + sx] && cur[i - layer] && cur[i + layer]) nxt[i] = 1;
+          }
+      cur = nxt;
+    }
+    this._deep[depth] = cur;
+    return cur;
+  }
+
   /** Cuts one part out of the master grid, plus a one voxel collar of its neighbours so joints overlap. */
   extract(id, pivot, size, margin = 1, opts = undefined) {
     const oi = this.ids.indexOf(id);
@@ -294,6 +316,24 @@ export class Rig {
       }
     }
     const k = this.k;
+    if (opts && opts.greedy) {
+      // Faces sawn through the body: 0 = an ordinary face, 1 = paint it the flat inner shadow, 2 = leave it out.
+      const deep = opts.innerDepth ? this.deepCells(opts.innerDepth) : null;
+      const cull = (opts.innerCull && opts.innerCull[id]) || [];
+      const faceMode = deep
+        ? (x, y, z, n) => {
+            const gx = x + x0;
+            const gy = y + y0;
+            const gz = z + z0;
+            if (!this.inside(gx + n[0], gy + n[1], gz + n[2]) || !deep[this.idx(gx, gy, gz)]) return 0;
+            const j = this.idx(gx + n[0], gy + n[1], gz + n[2]);
+            if (!this.data[j]) return 0;
+            return cull.includes(this.ids[this.owner[j]]) ? 2 : 1;
+          }
+        : null;
+      const geo = greedyGeometry(M, size / k, pivot[0] * k - x0, pivot[1] * k - y0, pivot[2] * k - z0, opts.ao === undefined ? 1 : opts.ao, { faceMode, inner: opts.inner });
+      return { geo, voxels: mine.length / 3 };
+    }
     const geo = M.build(size / k, pivot[0] * k - x0, pivot[1] * k - y0, pivot[2] * k - z0, 1, opts);
     return { geo, voxels: mine.length / 3 };
   }
@@ -346,3 +386,137 @@ export const angDiff = (a, b) => {
   if (d < -Math.PI) d += Math.PI * 2;
   return d;
 };
+
+const G_FACES = [
+  { n: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
+  { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] },
+  { n: [0, 1, 0], u: [0, 0, 1], v: [1, 0, 0] },
+  { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
+  { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
+  { n: [0, 0, -1], u: [0, 1, 0], v: [1, 0, 0] },
+];
+const G_CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+const G_AO = [0.5, 0.68, 0.84, 1.0];
+
+/**
+ * A greedy mesher for high-resolution rigs; opt in with makeKind's `{ greedy: true }`. It draws the faces, colours
+ * and ambient occlusion VoxelModel.build draws, but joins neighbouring faces into one quad wherever they share a
+ * colour and their occlusion does not change along the join, so flat single-colour areas cost two triangles.
+ * Further options, all passed through makeKind:
+ *   ao          occlusion strength, 0 to 1 (default 1). At 0 faces are joined on colour alone.
+ *   innerDepth  faces sawn through the body at least this many voxels below the skin are painted the flat `inner`
+ *               colour, so each cut joins into a few quads. They only ever show as the dark inside of a joint.
+ *   innerCull   { part: [neighbours] }: such deep faces of `part` are left out altogether where they face one of
+ *               the listed neighbours (a socket that the limb turning in it always fills).
+ */
+export function greedyGeometry(model, size = 1, ox = 0, oy = 0, oz = 0, aoStrength = 1, { faceMode = null, inner = 0x241410 } = {}) {
+  const { sx, sy, sz, data } = model;
+  const dim = [sx, sy, sz];
+  const stride = [1, sx, sx * sy];
+  const N = sx * sy * sz;
+  const out = { solid: { p: [], n: [], c: [], i: [] }, glow: { p: [], n: [], c: [], i: [] } };
+  const solidAt = (x, y, z) => {
+    if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return 0;
+    const v = data[x + sx * (y + sy * z)];
+    return v && !(v & GLOW) ? 1 : 0;
+  };
+  const key = new Float64Array(N);
+  const col = new THREE.Color();
+  const pos = [0, 0, 0];
+  const flat = ((inner & 0xffffff) | SOLID) * 256 + 255;
+  for (let f = 0; f < 6; f++) {
+    const fd = G_FACES[f];
+    key.fill(0);
+    for (let z = 0; z < sz; z++)
+      for (let y = 0; y < sy; y++)
+        for (let x = 0; x < sx; x++) {
+          const i = x + sx * (y + sy * z);
+          const v = data[i];
+          if (!v) continue;
+          const isGlow = (v & GLOW) !== 0;
+          const bx = x + fd.n[0];
+          const by = y + fd.n[1];
+          const bz = z + fd.n[2];
+          if (bx >= 0 && by >= 0 && bz >= 0 && bx < sx && by < sy && bz < sz) {
+            const nv = data[bx + sx * (by + sy * bz)];
+            if (nv && (isGlow || !(nv & GLOW))) continue;
+          }
+          const mode = faceMode && !isGlow ? faceMode(x, y, z, fd.n) : 0;
+          if (mode === 2) continue;
+          if (mode === 1) {
+            key[i] = flat;
+            continue;
+          }
+          let bits = 255;
+          if (!isGlow && aoStrength > 0) {
+            bits = 0;
+            for (let k = 0; k < 4; k++) {
+              const su = G_CORNERS[k][0];
+              const sv = G_CORNERS[k][1];
+              const s1 = solidAt(bx + su * fd.u[0], by + su * fd.u[1], bz + su * fd.u[2]);
+              const s2 = solidAt(bx + sv * fd.v[0], by + sv * fd.v[1], bz + sv * fd.v[2]);
+              const cc = solidAt(bx + su * fd.u[0] + sv * fd.v[0], by + su * fd.u[1] + sv * fd.v[1], bz + su * fd.u[2] + sv * fd.v[2]);
+              bits |= (s1 && s2 ? 0 : 3 - (s1 + s2 + cc)) << (k * 2);
+            }
+          }
+          key[i] = (v & 0x3ffffff) * 256 + bits;
+        }
+    const ua = fd.u.indexOf(1);
+    const va = fd.v.indexOf(1);
+    const du = stride[ua];
+    const dv = stride[va];
+    for (let z = 0; z < sz; z++)
+      for (let y = 0; y < sy; y++)
+        for (let x = 0; x < sx; x++) {
+          const i = x + sx * (y + sy * z);
+          const kk = key[i];
+          if (!kk) continue;
+          const bits = kk % 256;
+          const v = (kk - bits) / 256;
+          const ao = [bits & 3, (bits >> 2) & 3, (bits >> 4) & 3, (bits >> 6) & 3];
+          pos[0] = x;
+          pos[1] = y;
+          pos[2] = z;
+          let w = 1;
+          let hgt = 1;
+          // A run may only grow along a direction in which its shading does not change.
+          if (ao[0] === ao[1] && ao[3] === ao[2]) while (pos[ua] + w < dim[ua] && key[i + w * du] === kk) w++;
+          if (ao[0] === ao[3] && ao[1] === ao[2]) {
+            grow: while (pos[va] + hgt < dim[va]) {
+              for (let q = 0; q < w; q++) if (key[i + hgt * dv + q * du] !== kk) break grow;
+              hgt++;
+            }
+          }
+          for (let b = 0; b < hgt; b++) for (let q = 0; q < w; q++) key[i + b * dv + q * du] = 0;
+          const isGlow = (v & GLOW) !== 0;
+          const target = isGlow ? out.glow : out.solid;
+          col.setRGB(((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255, THREE.SRGBColorSpace);
+          const base = target.p.length / 3;
+          const cx = x + 0.5 + fd.n[0] * 0.5;
+          const cy = y + 0.5 + fd.n[1] * 0.5;
+          const cz = z + 0.5 + fd.n[2] * 0.5;
+          for (let k = 0; k < 4; k++) {
+            const eu = G_CORNERS[k][0] < 0 ? -0.5 : w - 0.5;
+            const ev = G_CORNERS[k][1] < 0 ? -0.5 : hgt - 0.5;
+            target.p.push((cx + eu * fd.u[0] + ev * fd.v[0] - ox) * size, (cy + eu * fd.u[1] + ev * fd.v[1] - oy) * size, (cz + eu * fd.u[2] + ev * fd.v[2] - oz) * size);
+            target.n.push(fd.n[0], fd.n[1], fd.n[2]);
+            const m = isGlow ? 1 : 1 - (1 - G_AO[ao[k]]) * aoStrength;
+            target.c.push(col.r * m, col.g * m, col.b * m);
+          }
+          if (ao[0] + ao[2] > ao[1] + ao[3]) target.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          else target.i.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
+        }
+  }
+  const geo = (d) => {
+    if (!d.p.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(d.n, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(d.c, 3));
+    g.setIndex(d.i);
+    g.computeBoundingSphere();
+    g.computeBoundingBox();
+    return g;
+  };
+  return { solid: geo(out.solid), glow: geo(out.glow), window: null };
+}

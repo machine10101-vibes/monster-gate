@@ -9,6 +9,8 @@
  *   Volcanum    obsidian horns with ember cores, magma spikes, glowing shard pauldrons
  *   Grandiose   sea-green sail fins on helm, back, arms and calves, nacre spines, pearls
  *   Snow Yeti   tusks, an ice crown, shaggy fur mantle and cuffs, icicles and ice claws
+ *   Varkarn     mammoth tusks and ruby eyes on the helm, a spiked gold-banded carapace dome on the back,
+ *               domed chitin pauldrons, lapped bracers, tusk knee guards and fur at every edge
  *
  * Trophies are sculpted in the frame of the joint they hang from, in voxels of
  * TROPHY_SIZE (three to a body voxel): x to the hunter's right, y up, z forward.
@@ -18,6 +20,8 @@ import { BUDGE } from '../data/budge.js';
 import { DARK } from '../data/darksycle.js';
 import { VOLC } from '../data/volcanum.js';
 import { YETI } from '../data/yeti.js';
+import { VARK } from '../data/varkarn.js';
+import { chitin, rubyEye, V_TUSK, V_CRYSTAL, V_FUR } from './weaponsVark.js';
 import { J, shade, mix, hash3, curve, tube, horn, crystal, eyeGem, scaleCol, vnoise } from './monsterKit.js';
 
 export const TROPHY_SIZE = 0.01;
@@ -30,6 +34,7 @@ export function trophyFamily(setId) {
   if (id.startsWith('volc')) return 'volc';
   if (id.startsWith('grandiose')) return 'grand';
   if (id.startsWith('yeti')) return 'yeti';
+  if (id.startsWith('vark')) return 'vark';
   return null;
 }
 
@@ -95,7 +100,7 @@ function fan(c, o, tips, cols, o2 = {}) {
 }
 
 /** Shaggy fur hanging off an arc around the y axis (angles from +x toward +z). */
-function furBand(c, cy, rx, rz, len, a0, a1, seed = 340, out = 0.55) {
+function furBand(c, cy, rx, rz, len, a0, a1, seed = 340, out = 0.55, cols = Y_FUR) {
   const n = Math.max(5, Math.round(((rx + rz) / 2) * Math.abs(a1 - a0) * 0.62));
   for (let s = 0; s <= n; s++) {
     const a = a0 + ((a1 - a0) * s) / n + (hash3(s, 1, 0, seed) - 0.5) * 0.08;
@@ -105,7 +110,7 @@ function furBand(c, cy, rx, rz, len, a0, a1, seed = 340, out = 0.55) {
     let y = cy + (hash3(s, 3, 0, seed) - 0.5) * 2.5;
     for (let k = 0; k < l; k++) {
       const f = k / l;
-      const col = Y_FUR[f > 0.8 ? 3 : f > 0.5 ? 2 : f > 0.2 ? 1 : 0];
+      const col = cols[f > 0.8 ? 3 : f > 0.5 ? 2 : f > 0.2 ? 1 : 0];
       c.set(x, y, z, J(col, s, k, 0, seed + 1, 0.04));
       if (k < l * 0.75) c.set(x + Math.sin(a), y, z - Math.cos(a), J(col, s, k, 1, seed + 2, 0.04));
       x += Math.cos(a) * out * (1 - f * 0.6);
@@ -255,6 +260,94 @@ const FAMILY = {
   },
 };
 
+/* ------------------------------ Varkarn ------------------------------ */
+
+/** A gold band round the root of a tusk or spike. */
+function goldCuff(c, p, r) {
+  tube(c, [p], r, (t, d, x, y, z) => (d > 0.45 ? J(d > 0.8 ? VARK.goldHi : VARK.gold, x, y, z, 460, 0.04) : null));
+}
+
+/**
+ * Half an ellipsoid of lapped chitin plate, gold at the rim and at every plate edge. `at` is its centre, `rad` its
+ * radii, `inside(dx, dy, dz)` is how far a voxel is inside the cut that leaves the half (the rim is gold), and
+ * `along` picks the axis the plates lap down (1 y, 2 z).
+ */
+function carapace(c, at, rad, inside, along = 1, size = 9, seed = 461) {
+  const [rx, ry, rz] = rad;
+  for (let z = Math.floor(at[2] - rz); z <= at[2] + rz; z++)
+    for (let y = Math.floor(at[1] - ry); y <= at[1] + ry; y++)
+      for (let x = Math.floor(at[0] - rx); x <= at[0] + rx; x++) {
+        const d = [x + 0.5 - at[0], y + 0.5 - at[1], z + 0.5 - at[2]];
+        const cut = inside(d[0], d[1], d[2]);
+        if (cut <= 0) continue;
+        const m = Math.hypot(d[0] / rx, d[1] / ry, d[2] / rz);
+        if (m > 1) continue;
+        const rim = cut < 2.2;
+        const lap = along === 1 ? y : z;
+        const across = along === 1 ? x - at[0] : x - at[0];
+        const seam = Math.abs(d[0]) < 1 && along === 1;
+        c.set(x, y, z, rim ? J(VARK.gold, x, y, z, seed, 0.04) : seam ? J(VARK.goldLo, x, y, z, seed + 1, 0.04) : chitin(x, z, -lap, size, across, seed + 2));
+      }
+}
+
+FAMILY.vark = {
+  head(c) {
+    for (const s of [-1, 1]) {
+      // Mammoth tusks: out of the jaw, down and forward, then curling up.
+      spike(c, [s * 17, 7, 9], [s * 30, -5, 22], [s * 23, 14, 35], 3.3, V_TUSK, { ridges: 7, seed: 462 });
+      goldCuff(c, [s * 18, 6, 10], 4);
+      // Horn spikes sweeping back off the brow, and a ruby compound eye in gold on each temple.
+      spike(c, [s * 14, 33, 2], [s * 24, 41, -4], [s * 22, 53, -12], 2.8, V_TUSK, { ridges: 4, seed: 463 });
+      goldCuff(c, [s * 15, 34, 1], 3.4);
+      rubyEye(c, [s * 19.5, 24, 6], 4.4, 0, s, 464);
+    }
+    // The ridge of its carapace over the crown.
+    for (const [z, l] of [[10, 7], [1, 10], [-9, 8]]) spike(c, [0, 39, z], [0, 40 + l * 0.6, z - 1], [0, 40 + l, z - 4], 2.4, V_TUSK, { ridges: 2, seed: 465 + z });
+  },
+  back(c) {
+    // A spiked carapace dome: lapped plates edged in gold, a ridge of horn spikes down the middle and a row either side.
+    carapace(c, [0, 41, -16], [18, 28, 12], (dx, dy, dz) => -dz, 1, 10, 467);
+    for (const [x, y, l] of [[0, 62, 12], [0, 50, 14], [0, 38, 13], [0, 26, 10], [-10, 55, 9], [10, 55, 9], [-11, 42, 10], [11, 42, 10], [-9, 29, 8], [9, 29, 8]]) {
+      const z0 = -16 - 12 * Math.sqrt(Math.max(0.05, 1 - (x / 18) ** 2 - ((y - 41) / 28) ** 2)) + 1.5;
+      spike(c, [x, y, z0], [x * 1.15, y + l * 0.35, z0 - l * 0.6], [x * 1.3, y + l * 0.95, z0 - l * 0.8], 2.7, V_TUSK, { ridges: 3, seed: 468 + y + x });
+      goldCuff(c, [x, y, z0], 3.3);
+    }
+    // The vein shows through between the plates.
+    for (const y of [56, 44, 32]) for (const s of [-1, 1]) c.set(s * 5, y, -27, VARK.crystal, true);
+  },
+  shoulder(c) {
+    carapace(c, [7, 9, 0], [15, 13, 13], (dx, dy) => Math.min(dy, dx + 9), 2, 7, 470);
+    spike(c, [10, 19, 1], [20, 25, 1], [25, 37, -2], 2.9, V_TUSK, { ridges: 5, seed: 471 });
+    goldCuff(c, [11, 20, 1], 3.6);
+    spike(c, [7, 19, -8], [12, 25, -13], [14, 32, -17], 2, V_TUSK, { ridges: 3, seed: 472 });
+    furBand(c, 10, 17, 13, 8, -1.35, 1.35, 473, 0.5, V_FUR);
+  },
+  forearm(c) {
+    // Three lapped bracer plates down the outside of the arm, and a tusk spur hooking back past the elbow.
+    for (let y = -19; y <= 3; y++)
+      for (let z = -7; z <= 7; z++) {
+        const bulge = Math.sqrt(Math.max(0, 1 - (z / 8.5) ** 2));
+        if (bulge < 0.3) continue;
+        const v = ((y + 19) % 8);
+        const x = 8 + bulge * 3.4 + (v > 5 ? 0.8 : 0);
+        const edge = Math.abs(z) >= 6;
+        const col = v === 7 || edge ? J(VARK.gold, 0, y, z, 474, 0.04) : v === 6 ? J(VARK.plateHi, 0, y, z, 475, 0.04) : v === 0 ? J(VARK.plateLo, 0, y, z, 476, 0.04) : J(VARK.plate, 0, y, z, 477, 0.04);
+        c.set(x, y, z, col);
+        c.set(x - 1, y, z, shade(col, 0.85));
+      }
+    spike(c, [10, 1, -4], [17, 7, -10], [13, 17, -17], 2.3, V_TUSK, { ridges: 4, seed: 478 });
+  },
+  knee(c) {
+    // A gold-rimmed knee boss with a ruby eye, under a short tusk.
+    rubyEye(c, [0, -2, 11.5], 5.4, 2, 1, 480);
+    spike(c, [0, 2, 11], [0, 5, 18], [0, 11, 18], 2.5, V_TUSK, { ridges: 2, seed: 481 });
+    goldCuff(c, [0, 3, 12], 3.3);
+  },
+  foot(c) {
+    furBand(c, 3, 14, 14, 7, 0, Math.PI * 2, 482, 0.4, V_FUR);
+  },
+};
+
 /** Which trophies each worn slot carries: [sculpt, joint, mirrored]. */
 const SLOT_TROPHIES = {
   helm: [['head', 'head', false]],
@@ -393,6 +486,26 @@ const SHIELD = {
   },
 };
 
+// A beetle's wing case: two leaves of lapped chitin edged in gold, a ruby compound eye for a boss, a tusk down each
+// flank and the horn ridge across the top.
+SHIELD.vark = (K, c) => {
+  slab(c, 26, (x, z) => (Math.abs(x) / 20) ** 2.3 + (Math.abs(z) / (z > 0 ? 26 : 21)) ** (z > 0 ? 1.7 : 2.2), (x, z, m) => {
+    if (m > 0.86) return J((x + z) % 5 === 0 ? VARK.goldHi : VARK.gold, x, 4, z, 483, 0.04);
+    if (Math.abs(x + 0.5) < 1.2) return J(VARK.goldLo, x, 3, z, 484, 0.04);
+    if (Math.abs(vnoise(x * 0.21, 3, z * 0.21, 485) - 0.5) < 0.016 && m < 0.7) return { c: VARK.crystal };
+    return chitin(x, 3, z, 9, x, 486);
+  }, VARK.plateLo);
+  K.ball(c, 0, 4, -3, 8.2, (x, y, z) => J(VARK.plateLo, x, y, z, 487, 0.04), false, 1, 0.45);
+  rubyEye(c, [0, 6, -3], 7, 1, 1, 488);
+  for (const s of [-1, 1]) {
+    spike(c, [s * 15, 4, -13], [s * 30, 7, 3], [s * 13, 6, 25], 3.2, V_TUSK, { ridges: 8, seed: 489 });
+    goldCuff(c, [s * 15.5, 4.5, -12], 4);
+    for (const [x, l] of [[5, 7], [12, 5]]) spike(c, [s * x, 4, -19 + x * 0.25], [s * x * 1.1, 7, -23 + x * 0.3], [s * x * 1.25, 6, -22 - l + x * 0.3], 2.2, V_TUSK, { ridges: 2, seed: 490 + x });
+    for (const z of [8, 16]) K.ball(c, s * (9 - z * 0.25), 5, z, 1.3, VARK.crystalHi, true);
+  }
+  spike(c, [0, 4, -19], [0, 8, -25], [0, 7, -32], 2.6, V_TUSK, { ridges: 3, seed: 491 });
+};
+
 /** A family's own shield, or null to use the shared round shield. */
 export function trophyShield(K, setId) {
   const fam = trophyFamily(setId);
@@ -442,6 +555,18 @@ export function trophyBookCover(K, c, setId) {
     fan(c, [-8, 7, 16], [[6, 7, 3], [9, 7, 9], [10, 7, 16], [9, 7, 23], [6, 7, 29]], { ...G_FIN, vein: null }, { r: 1 });
     K.ball(c, 1, 9, 16, 3.4, (x, y, z, d) => (d < 0.55 ? SEA.edge : SEA.pearl), true, 1, 0.8);
     for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [5, 8, z], 1.6, { root: 0xd86a88, body: SEA.coral, tip: 0xffd0dc }, { ridges: 0 });
+  } else if (fam === 'vark') {
+    face((x, z) => chitin(x, 6, z, 7, x - 1, 492));
+    K.ball(c, 1, 6, 16, 6.2, (x, y, z) => J(VARK.plateLo, x, y, z, 493, 0.04), false, 1, 0.4);
+    rubyEye(c, [1, 7, 16], 5.2, 1, 1, 494);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.52;
+      crystal(c, [1 + Math.cos(a) * 7.6, 8, 16 + Math.sin(a) * 9.4], [Math.cos(a) * 0.45, 1, Math.sin(a) * 0.45], 4, 1.6, V_CRYSTAL, { seed: 495 + i, skinGlow: true });
+    }
+    for (const z of [8, 24]) {
+      spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, V_TUSK, { ridges: 3, seed: 496 });
+      goldCuff(c, [12, 5, z], 2.4);
+    }
   } else {
     face((x, z) => (Math.abs(vnoise(x * 0.3, 3, z * 0.3, 438) - 0.5) < 0.03 ? { c: YETI.glow } : J(hash3((x + z) >> 2, (z - x) >> 2, 0, 439) < 0.5 ? YETI.leather : YETI.hide, x, 6, z, 440, 0.05)));
     crystal(c, [1, 9, 16], [0, 1, 0], 6, 4, Y_ICE, { sides: 6 });

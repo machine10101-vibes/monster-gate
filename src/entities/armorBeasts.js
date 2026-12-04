@@ -4,6 +4,7 @@ import { DARK } from '../data/darksycle.js';
 import { VOLC } from '../data/volcanum.js';
 import { GRAND } from './armorGrandiose.js';
 import { YETI } from '../data/yeti.js';
+import { varkArmor, VARK_COVER } from './armorVarkarn.js';
 
 /**
  * Bespoke monster-part armor. Every set here has its own silhouette, built from the
@@ -19,6 +20,8 @@ import { YETI } from '../data/yeti.js';
  *               parka ring, ice circlet and an icicle hem
  *   Raptor      pack hunter with a feather crest and sickle-claw boots; storm caller in
  *               a layered feather cloak
+ *   Varkarn     gold-banded chitin plate with a trunk guard and dome pauldrons; a ranger under beetle wing
+ *               cases and a deep fur collar; a mage in maroon robes veined with amber (armorVarkarn.js)
  *   Rex         hunter wearing the upper jaw as a cap with a tooth necklace and claw
  *               pauldrons; shaman under a full skull headdress; and Rex plate, an
  *               armored rex head helm with scute shoulders and three-toed sabatons
@@ -1211,6 +1214,7 @@ const BEAST_BUILD = {
   rexleather: rexLeather,
   rexcloth: rexCloth,
   rexset: rexPlate,
+  ...varkArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
 };
 
 /** Painters may return null for "no voxel here"; never let that reach a model as black. */
@@ -1241,6 +1245,7 @@ const COVER = {
   rexleather: { skin: (x, y, z) => rexHide(x, y, z, 116), belt: (x, y, z, b) => (b ? J(REX.fang, x, y, z, 117) : J(REX.strap, x, y, z, 118)) },
   rexcloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x2a3a18 : 0x3d5222, x, y, z, 119), belt: (x, y, z, b) => (b ? J(REX.fang, x, y, z, 120) : J(REX.red, x, y, z, 121)) },
   rexset: { skin: (x, y, z) => rexHide(x, y, z, 122), belt: (x, y, z, b) => (b ? J(REX.bone, x, y, z, 123) : J(REX.strap, x, y, z, 124)) },
+  ...VARK_COVER,
 };
 
 function coverArm(set, cover) {

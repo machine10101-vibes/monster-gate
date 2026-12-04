@@ -1109,6 +1109,70 @@
 - Deployment: not published. Needs the Render server deploy as well as the client when published (server sends the class).
 - test:persistence: # pass 41 # fail 0 
 
+## 2026-12-04 — Published monster gear, gear detail, remote players
+- PR #424 merged to main (merge commit 4f3aa445). Render deploy dep-dc9283uc6qcc73atqneg triggered; status build_in_progress when logged, completion not checked.
+- Re-verified after merging main: vite build ok, npm test 948/0, smoke ok (persistence 41/41 earlier, no persistence files changed since).
+
+## 2026-12-04 — Varkarn the Unbreakable: Ironhide Hollow den, Tusk Beetles, Ironhide gear, quest
+
+**Task:** new boss "Varkarn the Unbreakable" with its monster gate near the Oasis, an instance den guarded by Tusk Beetles, a weapon set and armour set, and a quest.
+
+**Change:**
+- Den "The Ironhide Hollow" (`src/data/varkarnDen.js`, `src/world/varkarnDen.js`): sandstone burrow, three egg hollows, 14 Tusk Beetle posts, roofless vault with shed plates and the vein heart. Rune gate on open sand west of the Oasis (-76, 432). Registered in world, portals (`varkarn-in/out`), HUD map labels, journal spot `ironhidehollow`.
+- Monsters (`varkarnModel.js`, `varkarnAI.js`, `tuskbeetleAI.js`, `hollowAI.js`): Varkarn (level 340, hp 4800; gore, trunk, charge, quake; enrages below half; plates regrow after 8 s unhurt) and Tusk Beetle (level 160, hp 560).
+- World 1 server: stats, spawns, `tickVarkarn` on a shared `tickAreaBoss` (Giant Budge now uses the same brain), regrowth, forward lunge on charge/gore, HEAVY set.
+- Gear: 11 Ironhide weapons, plate/leather/cloth sets, shield, grimoire, trophies, 7 materials and drops. Crafted only, no DB migration.
+- Quest `ironhide` "The Unbreakable" (Mira, after `budgenest`, hunter level 70).
+
+**Verification (run this session):**
+- `npx vite build`: passed.
+- `npm test`: 959/959 passed.
+- `node server/scripts/smoke.mjs`: "smoke ok".
+- Browser (solo, software renderer): entered the den through `enterCave`; 14 Tusk Beetles and Varkarn spawned; beetle tusk telegraph seen; Varkarn states chase, chargewind, charge, recover, quakewind, quake observed; no page errors. Outer gate, den, armour sets and weapons checked in screenshots.
+- `npm run test:persistence`: not run (no persistence or schema change).
+
+**Not verified:** walking through the outer gate by hand, the full quest played start to finish, crafting/equipping in the UI, a World 1 two-client fight, gore and trunk attacks seen live (covered by tests and a node sim only).
+
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed (awaiting "publish").
+
+## 2026-12-04 — Eight monster models rebuilt from reference art
+
+**Task:** visual upgrade of Tyrant Rex, Bengal Tiger, Battle Raptor, Orc Scout, Cursed (skeleton) Pirate, Pirate, Holy Knight, Demon Knight (and the Keep Warden, which shares the Demon Knight model) to the user's reference pictures, on the existing rigs.
+
+**Change:** `trexModel.js`, `raptorModel.js` (+ `leanKit.js`), `tigerModel.js` (+ additive greedy option in `beastKit.js`), `orc.js`, `pirates.js`, `piratePaint.js` (+ `greedyMesh.js`), `knights.js`, `knightKit.js` (AtlasBaker), `knightWeapons.js`. AI files untouched; part ids, pivots and exports kept.
+
+**Resolution and triangles per instance (before -> after):**
+- Tyrant Rex 2x: 56,568 -> 158,074
+- Battle Raptor 1.5x: 61,356 -> 108,856
+- Bengal Tiger head 2x, body 1.5x: 63,496 -> about 78k (measured 77.9k by the builder at this setting)
+- Orc Scout 1.35x: 67,384 -> 38,956
+- Pirate 1.4-1.8x: 25,824 -> 37,248; Cursed Pirate: 25,876 -> 45,836
+- Holy Knight 2x: 119,788 -> 34,328; Demon Knight / Keep Warden 2x: 274,972 -> 59,948
+Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pirates was held back for triangle cost.
+
+**Verification (run this session after all four builds landed):**
+- `npx vite build`: passed. `npm test`: 959/959. `node server/scripts/smoke.mjs`: "smoke ok".
+- Browser (solo): all eight spawned beside the hunter; states seen — trex roar/chase/bitewind, tiger stalk/windup/leap, pirate windL/dash/recover, holyknight wind/strike, demonknight wind/dash/recover; raptor, orcscout and cursedpirate only reached chase in this run. No page errors.
+- `npm run test:persistence`: not run (no persistence change).
+
+**Not verified:** death animations, raptor/orc/skeleton-pirate attacks in the combined run (builders report windups in their own runs), frame rate on real or mobile hardware, the tiger re-rendered at its final 1.5x body setting.
+
+**Follow-up:** three similar greedy meshers now exist (`leanKit.js`, `greedyMesh.js`, `beastKit.js` greedy option, plus the knights' AtlasBaker); worth consolidating.
+
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — Two-handed monster hammers resculpted; Holy Knight drops its hammer
+
+**Task:** replace every monster two-handed hammer design with one built from its own monster; Holy Knight drops its two-handed hammer at 0.5%.
+
+**Change:** the shared block-head template (`heavyMonsterHammer`) is removed. 16 bespoke models in `src/entities/twoHammersBoss.js` (Budge, Darksycle, Yeti, Volcanum, Grandiose, Varkarn), `twoHammersBeast.js` (Rex, Tiger, Raptor, Sandworm, Scorpion) and `twoHammersFoe.js` (Pirate, Cursed Pirate, Orc, Demon Knight, Keep Warden); `holyhammer_twohand` now uses the Holy Knight's own hammer model and is renamed "Dawnspire Judgment". `GEAR_DROPS.holyknight` gains `{ holyhammer_twohand, 0.005 }`. New migration file `20261204120000_world_reward_holy_twohand_hammer.sql` adds the id to the World 1 gear allowlist — NOT applied; needs user approval.
+
+**Verification:** `npx vite build` passed; `npm test` 959/959; `node server/scripts/smoke.mjs` "smoke ok". All 17 rendered on contact sheets; six (rex, tiger, scorpion, holy, budge, cursed) rendered held by the hunter in idle pose.
+
+**Not verified:** swing animations and back-sheath placement; the other eleven in hand; the drop rolled live; World 1 grant (migration unapplied). Boss and foe builders were cut off by a usage limit before reporting, so their triangle counts were not measured (beast set: 49k-76k each). Metal (smithed) two-handed hammers were left as they are.
+
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
 ### 2026-12-04 — Noreldin land-tile environment audit
 - Audited land seams, road and river continuity, collision-sensitive prop placement, and frozen biome transitions.
 - Changed Arctic and Frostshore snow masks to continuous noise-warped coverage so thaw lines wander naturally instead of following square tile boundaries.

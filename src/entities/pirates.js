@@ -2,11 +2,8 @@ import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
 import { S } from '../data/pirates.js';
 import { VoxelModel } from '../engine/voxel.js';
-import { meshFrom } from './humanoid.js';
-import {
-  TORSO, HEAD, HAT, ARM, LEG, CLOTH, SWORD,
-  paintTorso, paintHead, paintJaw, paintHat, paintKnot, paintArm, paintFingers, paintLeg, paintCloth, halfCloth, paintSword,
-} from './piratePaint.js';
+import { greedyMesh } from './greedyMesh.js';
+import { DETAIL, ARM, LEG, paintTorso, paintHead, paintJaw, paintHat, paintKnot, paintArm, paintFingers, paintLeg, paintCloth, paintSword } from './piratePaint.js';
 
 /**
  * Pirate rig. Painted grids are meshed once per variant and cloned for every spawn, so a crowd of
@@ -15,77 +12,26 @@ import {
 const templ = toonMaterial({ vertexColors: true });
 
 /**
- * Painted grids are authored at S/RES fine resolution and re-sampled down to a coarser grid before
- * meshing: seven pirates plus six cursed pirates can share a screen on a tablet, so each creature
- * stays near 50k vertices. Heads keep full resolution so faces stay readable.
+ * Voxels per rig unit: every part is carved at S / RES. Seven pirates plus six cursed pirates can
+ * share a screen on a tablet, so the parts are meshed greedily (flat tones fold into single quads)
+ * to keep each creature inside its triangle budget at this resolution.
  */
-export const RES = 0.78;
+export const RES = DETAIL;
 
-function coarsen(M, f) {
-  const sx = Math.max(1, Math.ceil(M.sx * f));
-  const sy = Math.max(1, Math.ceil(M.sy * f));
-  const sz = Math.max(1, Math.ceil(M.sz * f));
-  const out = new VoxelModel(sx, sy, sz);
-  const inv = 1 / f;
-  const cellVol = inv * inv * inv;
-  const span = (n) => {
-    const a = n * inv;
-    const b = (n + 1) * inv;
-    const i0 = Math.floor(a);
-    const i1 = Math.min(Math.ceil(b), 1e9);
-    const parts = [];
-    for (let i = i0; i < i1; i++) parts.push([i, Math.max(0, Math.min(b, i + 1) - Math.max(a, i))]);
-    return parts;
-  };
-  const GLOW = 1 << 25;
-  for (let nz = 0; nz < sz; nz++) {
-    const zs = span(nz);
-    for (let ny = 0; ny < sy; ny++) {
-      const ys = span(ny);
-      for (let nx = 0; nx < sx; nx++) {
-        const xs = span(nx);
-        let filled = 0;
-        let best = 0;
-        let bestW = 0;
-        let glow = 0;
-        let glowW = 0;
-        for (const [z, wz] of zs) {
-          if (z >= M.sz) continue;
-          for (const [y, wy] of ys) {
-            if (y >= M.sy) continue;
-            for (const [x, wx] of xs) {
-              if (x >= M.sx) continue;
-              const v = M.data[x + M.sx * (y + M.sy * z)];
-              if (!v) continue;
-              const w = wx * wy * wz;
-              filled += w;
-              if (v & GLOW) {
-                if (w > glowW) {
-                  glowW = w;
-                  glow = v;
-                }
-              } else if (w > bestW) {
-                bestW = w;
-                best = v;
-              }
-            }
-          }
-        }
-        if (glow && glowW > cellVol * 0.2) out.data[nx + sx * (ny + sy * nz)] = glow;
-        else if (best && filled > cellVol * 0.45) out.data[nx + sx * (ny + sy * nz)] = best;
-      }
-    }
-  }
-  return out;
+/** Meshes a painted part with its pivot at the origin. Geometry is shared by every clone. */
+function meshOf(part) {
+  const g = greedyMesh(part.M, part.ox, part.oy, part.oz, templ, S / RES);
+  g.traverse((o) => {
+    if (o.isMesh) o.userData.sharedGeo = true;
+  });
+  return g;
 }
-
-const meshQ = (M, ox, oy, oz, mat, f = RES) => (f === 1 ? meshFrom(M, ox, oy, oz, mat, S) : meshFrom(coarsen(M, f), ox * f, oy * f, oz * f, mat, S / f));
 const CACHE = new Map();
 
 function piece(key, make) {
   let g = CACHE.get(key);
   if (!g) {
-    g = make(templ);
+    g = meshOf(make());
     CACHE.set(key, g);
   }
   return g.clone(true);
@@ -105,15 +51,18 @@ function rows(M, y0, y1) {
   return out;
 }
 
-function splitLimb(M, ox, oy, oz, mat, joint) {
-  const upper = meshQ(rows(M, joint, M.sy), ox, oy, oz, mat);
-  const lower = meshQ(rows(M, 0, joint + 1), ox, joint, oz, mat);
+/** Splits a limb `joint` units below its pivot: the upper piece hangs from the pivot, the lower from the joint. */
+function splitLimb(part, joint) {
+  const jy = part.oy - joint * RES;
+  const j = Math.round(jy);
+  const upper = meshOf({ ...part, M: rows(part.M, j, part.M.sy) });
+  const lower = meshOf({ ...part, M: rows(part.M, 0, j + 1), oy: jy });
   lower.scale.set(0.975, 1, 0.975);
   return { upper, lower };
 }
 
-function limbPieces(key, make, ox, oy, oz, joint) {
-  if (!LIMBS.has(key)) LIMBS.set(key, splitLimb(make(), ox, oy, oz, templ, joint));
+function limbPieces(key, make, joint) {
+  if (!LIMBS.has(key)) LIMBS.set(key, splitLimb(make(), joint));
   const p = LIMBS.get(key);
   return { upper: p.upper.clone(true), lower: p.lower.clone(true) };
 }
@@ -128,51 +77,51 @@ export function buildPirateRig(undead) {
 
   const upper = new THREE.Group();
   hip.add(upper);
-  upper.add(piece('torso' + tag, () => meshQ(paintTorso(undead), TORSO.ox, TORSO.oy, TORSO.oz, templ)));
+  upper.add(piece('torso' + tag, () => paintTorso(undead)));
 
   const head = new THREE.Group();
   head.position.set(0, 26.6 * S, 0.2 * S);
-  head.add(piece('head' + tag, () => meshQ(paintHead(undead), HEAD.ox, HEAD.oy, HEAD.oz, templ, 1)));
+  head.add(piece('head' + tag, () => paintHead(undead)));
   upper.add(head);
 
   let jaw = null;
   if (undead) {
     jaw = new THREE.Group();
     jaw.position.set(0, 1.5 * S, -3.4 * S);
-    jaw.add(piece('jaw', () => meshQ(paintJaw(), 7, 3.2, 3.6, templ, 1)));
+    jaw.add(piece('jaw', () => paintJaw()));
     head.add(jaw);
   }
 
   const hat = new THREE.Group();
   hat.position.set(0, (undead ? 14.5 : 12.5) * S, 0.2 * S);
-  hat.add(piece('hat' + tag, () => meshQ(paintHat(undead), HAT.ox, HAT.oy, HAT.oz, templ, 1)));
+  hat.add(piece('hat' + tag, () => paintHat(undead)));
   head.add(hat);
 
   const knot = new THREE.Group();
   knot.position.set(5.9 * S, (undead ? 14.6 : 12.6) * S, -6.4 * S);
   knot.rotation.set(0.1, 0.5, -0.12);
-  knot.add(piece('knot' + tag, () => meshQ(paintKnot(undead), 6, 23, 2.5, templ)));
+  knot.add(piece('knot' + tag, () => paintKnot(undead)));
   head.add(knot);
 
   const arms = [];
   const swordArm = 1;
   for (const side of [-1, 1]) {
     const grip = side === swordArm;
-    const { upper: au, lower: al } = limbPieces(`arm${tag}${side}${grip ? 'g' : ''}`, () => paintArm(undead, side, grip), ARM.ox, ARM.pivot, ARM.oz, ARM.elbow);
+    const { upper: au, lower: al } = limbPieces(`arm${tag}${side}${grip ? 'g' : ''}`, () => paintArm(undead, side, grip), ARM.elbow);
     const shoulder = new THREE.Group();
     shoulder.position.set(side * ARM_X * S, 22 * S, 0);
     const elbow = new THREE.Group();
-    elbow.position.y = -(ARM.pivot - ARM.elbow) * S;
+    elbow.position.y = -ARM.elbow * S;
     elbow.add(al);
     shoulder.add(au, elbow);
     const hand = new THREE.Group();
-    hand.position.set(0, -(ARM.elbow - ARM.hand) * S, 0);
+    hand.position.set(0, -(ARM.hand - ARM.elbow) * S, 0);
     elbow.add(hand);
     let fingers = null;
     if (undead && !grip) {
       fingers = new THREE.Group();
-      fingers.position.set(0, -(ARM.elbow - 3.4) * S, 0);
-      fingers.add(piece('fingers' + side, () => meshQ(paintFingers(side), 6, 4, 5.5, templ)));
+      fingers.position.set(0, -(ARM.hand + 0.1 - ARM.elbow) * S, 0);
+      fingers.add(piece('fingers' + side, () => paintFingers(side)));
       elbow.add(fingers);
     }
     upper.add(shoulder);
@@ -181,17 +130,17 @@ export function buildPirateRig(undead) {
   const [armL, armR] = arms;
 
   const sword = new THREE.Group();
-  sword.add(piece('sword' + tag, () => meshQ(paintSword(undead), SWORD.ox, SWORD.oy, SWORD.oz, templ)));
+  sword.add(piece('sword' + tag, () => paintSword(undead)));
   sword.rotation.x = Math.PI / 2;
   armR.hand.add(sword);
 
   const legs = [];
   for (const side of [-1, 1]) {
-    const { upper: lu, lower: ll } = limbPieces(`leg${tag}${side}`, () => paintLeg(undead, side > 0 ? 1 : 0), LEG.ox, LEG.pivot, LEG.oz, LEG.knee);
+    const { upper: lu, lower: ll } = limbPieces(`leg${tag}${side}`, () => paintLeg(undead, side > 0 ? 1 : 0), LEG.knee);
     const thigh = new THREE.Group();
     thigh.position.set(side * LEG_X * S, 0, 0);
     const knee = new THREE.Group();
-    knee.position.y = -(LEG.pivot - LEG.knee) * S;
+    knee.position.y = -LEG.knee * S;
     knee.add(ll);
     thigh.add(lu, knee);
     hip.add(thigh);
@@ -203,7 +152,7 @@ export function buildPirateRig(undead) {
   for (const side of [-1, 1]) {
     const g = new THREE.Group();
     g.position.set(0, 1 * S, 0);
-    g.add(piece(`cloth${tag}${side}`, () => meshQ(halfCloth(paintCloth(undead), side), CLOTH.ox, CLOTH.oy, CLOTH.oz, templ)));
+    g.add(piece(`cloth${tag}${side}`, () => paintCloth(undead, side)));
     hip.add(g);
     cloths.push(g);
   }

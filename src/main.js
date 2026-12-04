@@ -93,6 +93,7 @@ import { GOODS } from './data/gathering.js';
 import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { BUDGE_NEST } from './data/budgeNest.js';
+import { VARKARN_DEN } from './data/varkarnDen.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
 import { ZONE, GATE, GUILD, MINE, TOWN } from './world/terrain.js';
 import { OASIS } from './world/desert.js';
@@ -5753,6 +5754,7 @@ class Game {
         this.applyJournal(this.journal.pulse(this.player.pos, {
           gate: GATE,
           budgenest: BUDGE_NEST.summit,
+          ironhidehollow: VARKARN_DEN.hall,
           pit: MINE,
           guild: GUILD,
           smithy: this.world.smithy,

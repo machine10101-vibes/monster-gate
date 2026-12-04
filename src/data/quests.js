@@ -615,6 +615,76 @@ export const QUESTS = [
     ],
   },
   {
+    id: 'ironhide',
+    name: 'The Unbreakable',
+    series: 'Noreldin',
+    kind: 'quest',
+    points: 6,
+    giver: 'Mira',
+    requires: ['budgenest'],
+    minLevel: 70,
+    reward: { gold: 1200 },
+    blurb: 'A black gate has risen out of the sand west of the Oasis, and the ground under the dunes has started to shake.',
+    opening:
+      'Caravans from the Oasis have stopped coming in. The drivers who did arrive say the dunes move at night, and that the water in the Oasis rings like a struck bowl.',
+    steps: [
+      {
+        id: 'ironhide-ask',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Speak with Mira about the gate at the Oasis',
+        lines: [
+          'A Monster Gate has come up through the sand west of the Oasis. Amber crystal is growing round it, and beetles the size of ponies have been seen dragging shed armour plates down into the ground.',
+          'The old stories have a name for what sleeps under there. Varkarn. Two of the Primordials fell into a living crystal vein, the great mammoth and the beetle lord, and the vein made one beast of them. Tusks and a trunk, chitin plates, and eyes like a hive.',
+          'They call it the Unbreakable because its plates grow back. Hunters who have hurt it and stepped away to rest came back to find it whole. If you start that fight, do not let it rest.',
+          'It gores in a line, sweeps its trunk in a ring, charges the length of its vault and brings the roof down when it rears. Read the ground and move. Bring back what plates and tusk it leaves. The forge has never had anything like them.',
+        ],
+        journal:
+          'Mira says a Monster Gate has risen west of the Oasis, in the desert of Noreldin. Under it sleeps Varkarn the Unbreakable, a Primordial beast made of the mammoth Mammothar and the beetle lord Xylith. Its plates regrow if it is left alone.',
+      },
+      {
+        id: 'ironhide-descend',
+        kind: 'visit',
+        spot: 'ironhidehollow',
+        radius: 32,
+        objective: 'Walk through the gate west of the Oasis and reach the vault of the Ironhide Hollow',
+        journal:
+          'The gate let me out in a burrow of sandstone lit by amber crystal growing from the walls. It wound down past hollows full of eggs to a vault with no roof, where sand falls through a shaft of daylight onto plates of shed armour as big as houses.',
+      },
+      {
+        id: 'ironhide-beetles',
+        kind: 'kill',
+        types: ['tuskbeetle'],
+        count: 5,
+        objective: 'Slay 5 Tusk Beetles',
+        journal:
+          'The Tusk Beetles nest in the hollows along the burrow. They lower their tusks and run at whatever comes down the passage.',
+      },
+      {
+        id: 'ironhide-varkarn',
+        kind: 'kill',
+        types: ['varkarn'],
+        count: 1,
+        objective: 'Defeat Varkarn the Unbreakable',
+        journal:
+          'It stood in front of the heart of the crystal vein like a walking fortress. Every time I backed away its plates began to knit. I stayed on it until it knelt, and the vault went quiet.',
+      },
+      {
+        id: 'ironhide-back',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Return to Mira',
+        lines: [
+          'The caravans say the Oasis has stopped ringing. So it is true. You broke the Unbreakable.',
+          'It will not stay broken. The vein will knit it back together under the sand, as it always has. But now we know it can be brought to its knees.',
+          'Take its plates, tusks and the vein crystal to the forge. Ironhide gear is the heaviest work a smith in Noreldin has ever been asked for.',
+        ],
+        journal:
+          'Mira wrote my name on the board beside the Oasis gate. Varkarn will grow whole again under the dunes. The forge can work its plates, tusks and vein crystal into Ironhide weapons and armour.',
+      },
+    ],
+  },
+  {
     id: 'gilan-pick',
     name: 'The Missing Pick',
     series: 'Gilantre',

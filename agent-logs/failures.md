@@ -511,6 +511,38 @@
 - Root cause: unknown. The build ran in the same chain just before; a timing-sensitive test is the likely cause (my guess, not confirmed).
 - Retry reason / outcome: reran the full suite four more times with output saved: 943/0 each time. Could not reproduce. Next time save full test output on the first run so a one-off failure can be named.
 
+## 2026-12-04 — Varkarn den browser check, iteration 1
+- **Task:** screenshot the new den while two background agents were still editing the repo.
+- **Attempted approach:** shared harness against the dev server on port 5199.
+- **Exact error:** `page.evaluate: Execution context was destroyed, most likely because of a navigation`; earlier `TypeError: Cannot read properties of null (reading 'create')`.
+- **Root cause:** the other agents' file edits made vite reload the page mid-run; entering the den also threw until the monster types were registered.
+- **Retry reason:** needed den visuals before the agents finished.
+- **Outcome:** served a frozen copy of the tree on port 5198 and screenshotted there; reran on 5199 after the agents finished. Resolved.
+
+## 2026-12-04 — Varkarn outer gate site, iteration 1
+- **Task:** place the monster gate near the Oasis.
+- **Attempted approach:** gate at (0, 496) south of the Oasis, chosen from a height probe only.
+- **Exact error:** none thrown; screenshot showed trees clipping the gate and the sea a few metres behind it.
+- **Root cause:** the probe checked flatness but not vegetation or the coast (sea begins near z 520).
+- **Retry reason:** site looked wrong.
+- **Outcome:** moved to open sand west of the Oasis at (-76, 432) after a top-down screenshot. Resolved.
+
+## 2026-12-04 — Monster rebuild triangle budgets, iteration 1
+- **Task:** rebuild eight monster models at double voxel resolution.
+- **Attempted approach:** gave the builders per-monster triangle budgets (tiger and raptor 45k, orc 35k) without measuring the current models first.
+- **Exact error:** none thrown; builders reported the budgets were below the existing models (tiger 63k, raptor 61k, orc 67k) and incompatible with 2x resolution.
+- **Root cause:** budgets were guessed, not measured.
+- **Retry reason:** not retried; accepted partial doubling (1.35x-1.5x) on tiger, raptor, orc and pirates and reported it to the user.
+- **Outcome:** resolved by decision; measure before setting budgets next time.
+
+## 2026-12-04 — Two-handed hammer builders cut off, iteration 1
+- **Task:** bespoke two-handed hammers (boss and foe sets).
+- **Attempted approach:** three parallel builder agents.
+- **Exact error:** "Agent terminated early due to an API error: You've hit your 5-hour limit" (HTTP 429) on two of three.
+- **Root cause:** account usage limit reached mid-task.
+- **Retry reason:** not retried; both files were already complete (all builders exported), so they were wired in and checked directly.
+- **Outcome:** resolved; their final self-review and triangle measurements are missing.
+
 ### 2026-12-04 — Noreldin land-tile environment audit, iteration 1
 - Attempt: ran the focused terrain suite in an isolated clean checkout.
 - Error: ERR_MODULE_NOT_FOUND for the three package.
