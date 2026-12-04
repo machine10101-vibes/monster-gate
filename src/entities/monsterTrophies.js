@@ -11,6 +11,8 @@
  *   Snow Yeti   tusks, an ice crown, shaggy fur mantle and cuffs, icicles and ice claws
  *   Varkarn     mammoth tusks and ruby eyes on the helm, a spiked gold-banded carapace dome on the back,
  *               domed chitin pauldrons, lapped bracers, tusk knee guards and fur at every edge
+ *   Morrowgaunt a crown of antlers hung with a grave lantern on the helm, a ribcage of bone over green fire on the
+ *               back, antler-tined pauldrons with shroud, bone bracers, bronze knee bosses and bronze hooves
  *
  * Trophies are sculpted in the frame of the joint they hang from, in voxels of
  * TROPHY_SIZE (three to a body voxel): x to the hunter's right, y up, z forward.
@@ -22,6 +24,8 @@ import { VOLC } from '../data/volcanum.js';
 import { YETI } from '../data/yeti.js';
 import { VARK } from '../data/varkarn.js';
 import { chitin, rubyEye, V_TUSK, V_CRYSTAL, V_FUR } from './weaponsVark.js';
+import { MORROW } from '../data/morrowgaunt.js';
+import { M_ANTLER, M_FIRE } from './weaponsMorrow.js';
 import { J, shade, mix, hash3, curve, tube, horn, crystal, eyeGem, scaleCol, vnoise } from './monsterKit.js';
 
 export const TROPHY_SIZE = 0.01;
@@ -35,6 +39,7 @@ export function trophyFamily(setId) {
   if (id.startsWith('grandiose')) return 'grand';
   if (id.startsWith('yeti')) return 'yeti';
   if (id.startsWith('vark')) return 'vark';
+  if (id.startsWith('morrow')) return 'morrow';
   return null;
 }
 
@@ -348,6 +353,125 @@ FAMILY.vark = {
   },
 };
 
+/* ---------------------------- Morrowgaunt ---------------------------- */
+
+const MW = MORROW;
+/** Barrow bronze, green with verdigris in patches. */
+const mBronze = (x, y, z, seed = 520) => J(hash3(x >> 1, y >> 1, z >> 1, seed) > 0.78 ? MW.verdigris : (x + y + z) % 5 === 0 ? MW.bronzeHi : MW.bronze, x, y, z, seed + 1, 0.04);
+
+/** A small grave lantern hanging down (-y) from p: a chain, a bronze cage and a green flame. */
+function graveLantern(c, p, s = 1, chain = 4, seed = 521) {
+  const [x, y, z] = p;
+  for (let k = 0; k < chain; k++) c.set(x, y - k, z, k % 2 ? MW.iron : MW.ironHi);
+  const top = y - chain;
+  const h = Math.round(7 * s);
+  const w = Math.max(2, Math.round(2.4 * s));
+  for (let yy = top - h; yy <= top; yy++)
+    for (let zz = z - w; zz <= z + w; zz++)
+      for (let xx = x - w; xx <= x + w; xx++) {
+        const rim = yy === top || yy === top - h;
+        const bar = (xx === x - w || xx === x + w) && (zz === z - w || zz === z + w);
+        if (rim || bar) c.set(xx, yy, zz, mBronze(xx, yy, zz, seed));
+        else if (Math.abs(xx - x) < w - 0.5 && Math.abs(zz - z) < w - 0.5) c.set(xx, yy, zz, yy > top - h * 0.45 ? MW.fire : MW.fireHi, true);
+      }
+}
+
+/** Strips of grey shroud hanging down (-y) along x from x0 to x1 at depth z. */
+function shroudStrips(c, x0, x1, y, z, len, seed = 522) {
+  for (let x = x0; x <= x1; x++) {
+    const l = len - Math.round(hash3(x, seed, 0, 523) * len * 0.45);
+    for (let k = 0; k < l; k++) c.set(x, y - k, z + Math.round(Math.sin(k * 0.3 + x) * 0.6), J(k > l - 3 ? MW.shroudLo : (x + k) % 5 === 0 ? MW.shroudHi : MW.shroud, x, k, z, seed + 1, 0.05));
+  }
+}
+
+FAMILY.morrow = {
+  head(c) {
+    for (const s of [-1, 1]) {
+      // An antler beam each side, branching up and back off the brow, tines along it.
+      const beam = bez([s * 12, 34, 4], [s * 26, 48, 0], [s * 30, 66, -10]);
+      horn(c, beam, 3.4, 0.8, M_ANTLER, { ridges: 7, seed: 524, tipFrom: 0.88 });
+      for (const [k, dx, dy, dz] of [[0.3, 4, 10, 6], [0.55, -2, 12, 2], [0.8, 6, 8, -6]]) {
+        const [bx, by, bz] = beam[Math.round(k * (beam.length - 1))];
+        spike(c, [bx, by, bz], [bx + s * dx * 0.5, by + dy * 0.6, bz + dz * 0.5], [bx + s * dx, by + dy, bz + dz], 1.9, M_ANTLER, { ridges: 2, seed: 525 + k * 10 });
+      }
+      // Moss at the root, and a bronze burr.
+      tube(c, [[s * 12, 34, 4]], 4.2, (t, d, x, y, z) => (d > 0.5 ? mBronze(x, y, z, 526) : null));
+      for (let k = 0; k < 8; k++) c.set(s * (13 + (k % 3)), 37 + (k >> 2), 2 + (k % 4), hash3(k, s, 1, 527) > 0.5 ? MW.moss : MW.mossHi);
+    }
+    // A grave lantern swings from the right beam; green fire burns behind the visor.
+    graveLantern(c, [24, 54, -2], 0.9, 5, 528);
+    for (const s of [-1, 1]) for (let x = 4; x <= 7; x++) for (let y = 24; y <= 26; y++) c.set(s * x - (s < 0 ? 1 : 0), y, 15, y === 25 ? MW.fireHi : MW.fire, true);
+  },
+  back(c) {
+    // A ribcage of old bone over the shoulders, green fire burning between the ribs, a shroud hung from it.
+    for (let y = 18; y <= 58; y++)
+      for (let x = -14; x <= 14; x++) {
+        const z0 = -15 - 6 * Math.sqrt(Math.max(0, 1 - (x / 15) ** 2));
+        const rib = (y - 18) % 7 < 3;
+        const spine = Math.abs(x + 0.5) < 2;
+        if (spine || rib) {
+          c.set(x, y, z0, J(spine ? MW.boneLo : (y - 18) % 7 === 1 ? MW.boneHi : MW.bone, x, y, 0, 529, 0.04));
+          c.set(x, y, z0 + 1, J(MW.boneLo, x, y, 1, 530, 0.04));
+        } else if (Math.abs(x) < 12) c.set(x, y, z0 + 1.5, (x + y) % 4 === 0 ? MW.fireHi : MW.fire, true);
+      }
+    for (const s of [-1, 1]) spike(c, [s * 10, 58, -18], [s * 16, 66, -22], [s * 14, 76, -28], 2.6, M_ANTLER, { ridges: 3, seed: 531 });
+    shroudStrips(c, -12, 12, 20, -21, 16, 532);
+  },
+  shoulder(c) {
+    // A bronze pauldron, cracked and green at the edges, with a tine of antler rising off it and shroud below.
+    for (let z = -11; z <= 11; z++)
+      for (let x = -2; x <= 16; x++)
+        for (let y = 4; y <= 20; y++) {
+          const m = Math.hypot((x - 7) / 13, (y - 9) / 11, z / 12);
+          if (m > 1 || y < 9 + Math.abs(z) * 0.1 - (x > 12 ? 4 : 0) || m < 0.82) continue;
+          c.set(x, y, z, Math.abs(z) > 9.5 ? MW.bronzeHi : mBronze(x, y, z, 533));
+        }
+    spike(c, [10, 19, 1], [17, 27, 0], [20, 39, -4], 2.6, M_ANTLER, { ridges: 5, seed: 534 });
+    spike(c, [15, 28, 0], [19, 30, 4], [23, 33, 7], 1.5, M_ANTLER, { ridges: 1, seed: 535 });
+    for (let k = 0; k < 4; k++) c.set(16 + (k % 2), 12 - k, 5, MW.fire, true);
+    for (let z = -9; z <= 9; z++) {
+      const l = 6 + Math.round(hash3(z, 1, 0, 536) * 5);
+      for (let k = 0; k < l; k++) c.set(15 + Math.round(k * 0.1), 7 - k, z, J(k > l - 2 ? MW.shroudLo : MW.shroud, z, k, 0, 537, 0.05));
+    }
+  },
+  forearm(c) {
+    // Bone splints bound with chain down the outside of the arm, a dew-claw of antler at the elbow.
+    for (let y = -19; y <= 3; y++)
+      for (let z = -6; z <= 6; z++) {
+        const bulge = Math.sqrt(Math.max(0, 1 - (z / 7.5) ** 2));
+        if (bulge < 0.3) continue;
+        const x = 8 + bulge * 3;
+        const band = (y + 19) % 8 === 0;
+        const col = band ? J(MW.iron, 0, y, z, 538, 0.04) : Math.abs(z) % 3 === 0 ? J(MW.boneLo, 0, y, z, 539, 0.04) : J(MW.bone, 0, y, z, 540, 0.04);
+        c.set(x, y, z, col);
+        c.set(x - 1, y, z, shade(col, 0.85));
+      }
+    spike(c, [10, 1, -4], [16, 7, -10], [13, 16, -16], 2.1, M_ANTLER, { ridges: 3, seed: 541 });
+  },
+  knee(c) {
+    // A bronze knee boss with an eye of grave-fire, a short tine above it.
+    for (let z = 8; z <= 13; z++) for (let y = -8; y <= 4; y++) for (let x = -6; x <= 6; x++) {
+      const m = Math.hypot(x / 6, (y + 2) / 6, (z - 10) / 3.5);
+      if (m > 1) continue;
+      c.set(x, y, z, m < 0.4 && z > 11 ? MW.fire : mBronze(x, y, z, 542), m < 0.4 && z > 11);
+    }
+    spike(c, [0, 3, 11], [0, 6, 16], [0, 12, 16], 2.2, M_ANTLER, { ridges: 2, seed: 543 });
+  },
+  foot(c) {
+    // Cloven bronze hooves over the toes, cracked with grave-fire.
+    for (const s of [-1, 1])
+      for (let z = 2; z <= 16; z++)
+        for (let x = 0; x <= 7; x++)
+          for (let y = -1; y <= 5; y++) {
+            const m = Math.hypot((x - 3.5) / 4.2, (y - 1.5) / 4, (z - 8) / 8.5);
+            if (m > 1 || y > 5 - (z > 12 ? (z - 12) : 0)) continue;
+            const xx = s > 0 ? x + 1 : -x - 2;
+            const crack = z === 9 && y > 2;
+            c.set(xx, y, z, crack ? MW.fire : mBronze(xx, y, z, 544), crack);
+          }
+  },
+};
+
 /** Which trophies each worn slot carries: [sculpt, joint, mirrored]. */
 const SLOT_TROPHIES = {
   helm: [['head', 'head', false]],
@@ -506,6 +630,28 @@ SHIELD.vark = (K, c) => {
   spike(c, [0, 4, -19], [0, 8, -25], [0, 7, -32], 2.6, V_TUSK, { ridges: 3, seed: 491 });
 };
 
+// A slab of barrow bronze with a stag's skull for a boss: antlers sweeping out across the face, green fire in the
+// sockets, a grave lantern hung from the antler tip, and burial chain round the rim.
+SHIELD.morrow = (K, c) => {
+  slab(c, 26, (x, z) => (Math.abs(x) / 21) ** 2 + (Math.abs(z) / (z > 0 ? 25 : 22)) ** 2, (x, z, m) => {
+    if (m > 0.88) return J(((x + z) & 3) === 0 ? MW.ironHi : MW.iron, x, 4, z, 545, 0.04);
+    if (Math.abs(vnoise(x * 0.2, 3, z * 0.2, 546) - 0.5) < 0.018 && m < 0.75) return { c: MW.fire };
+    return mBronze(x, 3, z, 547);
+  }, MW.bronzeLo);
+  // The skull: a long face of bone down the middle, sockets burning.
+  K.ball(c, 0, 5, -2, 6, (x, y, z) => J(z < -6 ? MW.boneLo : MW.bone, x, y, z, 548, 0.04), false, 1.7, 0.55);
+  for (const s of [-1, 1]) {
+    K.ball(c, s * 3, 8, 2, 1.8, MW.fire, true);
+    const beam = bez([s * 5, 6, 6], [s * 18, 8, 12], [s * 19, 7, 26]);
+    horn(c, beam, 2.6, 0.6, M_ANTLER, { ridges: 5, seed: 549, tipFrom: 0.88 });
+    for (const k of [0.35, 0.7]) {
+      const [bx, by, bz] = beam[Math.round(k * (beam.length - 1))];
+      spike(c, [bx, by, bz], [bx + s * 3, by + 1, bz + 4], [bx + s * 6, by, bz + 6], 1.4, M_ANTLER, { ridges: 1, seed: 550 });
+    }
+  }
+  for (const [x, z] of [[-10, -12], [10, -12], [0, -16]]) K.ball(c, x, 5, z, 1.2, MW.fireHi, true);
+};
+
 /** A family's own shield, or null to use the shared round shield. */
 export function trophyShield(K, setId) {
   const fam = trophyFamily(setId);
@@ -566,6 +712,18 @@ export function trophyBookCover(K, c, setId) {
     for (const z of [8, 24]) {
       spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, V_TUSK, { ridges: 3, seed: 496 });
       goldCuff(c, [12, 5, z], 2.4);
+    }
+  } else if (fam === 'morrow') {
+    face((x, z) => (Math.abs(vnoise(x * 0.3, 2, z * 0.3, 551) - 0.5) < 0.03 ? { c: MW.fire } : J(hash3(x >> 1, z >> 1, 0, 552) < 0.3 ? MW.hideMid : MW.hide, x, 6, z, 553, 0.05)));
+    K.ball(c, 1, 7, 15, 5, (x, y, z) => J(MW.bone, x, y, z, 554, 0.04), false, 1.4, 0.5);
+    for (const s of [-1, 1]) {
+      K.ball(c, 1 + s * 2, 9, 17, 1.3, MW.fire, true);
+      spike(c, [1 + s * 3, 8, 21], [1 + s * 8, 9, 25], [1 + s * 8, 8, 30], 1.5, M_ANTLER, { ridges: 2, seed: 555 });
+    }
+    crystal(c, [1, 9, 9], [0, 1, 0], 3, 1.6, M_FIRE, { seed: 556, skinGlow: true });
+    for (const z of [8, 24]) {
+      for (let y = 2; y <= 8; y++) c.set(12, y, z, y % 2 ? MW.iron : MW.ironHi);
+      K.ball(c, 12, 5, z, 1.4, (x, y, zz) => mBronze(x, y, zz, 557));
     }
   } else {
     face((x, z) => (Math.abs(vnoise(x * 0.3, 3, z * 0.3, 438) - 0.5) < 0.03 ? { c: YETI.glow } : J(hash3((x + z) >> 2, (z - x) >> 2, 0, 439) < 0.5 ? YETI.leather : YETI.hide, x, 6, z, 440, 0.05)));

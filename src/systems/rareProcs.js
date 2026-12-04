@@ -78,6 +78,29 @@ const FIRE = {
       bonusHit(game, o, dmg * 0.5);
     }
   },
+  morrowgaunt(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // A lantern tolls: grasping hands of green grave-fire tear up out of the ground round the foe.
+    v.ring(x, gy + 0.12, z, { color: 0x3cff8a, r0: 2.6, r1: 0.3, life: 0.5, thick: 0.18, ease: 'lin' });
+    v.ring(x, gy + 0.14, z, { color: 0xc8ffd8, r0: 0.3, r1: 2.4, life: 0.45, thick: 0.12, delay: 0.2 });
+    for (let i = 0; i < v.n(6); i++) {
+      const a = (i / 6) * TAU, r = 0.9 + (i % 2) * 0.5;
+      v.prism(x + Math.cos(a) * r, gy - 0.2, z + Math.sin(a) * r, { w: 0.28, h: 1.8 + (i % 3) * 0.3, segs: 4, color: 0x14a85a, core: 0xc8ffd8, rise: 0.08, hold: 0.16, fall: 0.3, taper: 0.7, alpha: 0.8 });
+      for (let f = 0; f < 3; f++) v.spark(x + Math.cos(a) * r, gy + 1.8, z + Math.sin(a) * r, Math.cos(a + (f - 1) * 0.5) * 1.6, 3, Math.sin(a + (f - 1) * 0.5) * 1.6, f % 2 ? 0x3cff8a : 0xc8ffd8, 0.1, 0.4, 8, 0.6);
+    }
+    voidBurst(game, x, y, z, 1, 0x3cff8a);
+    m.afflict('slow', 3, 0.55);
+    m.afflict('burn', 4, Math.max(1, dmg * 0.12));
+    // A ghost stag bounds on to the nearest other foe and tramples it.
+    const o = near(game, m, 7).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0];
+    if (o) {
+      for (let k = 0; k <= 6; k++) {
+        const t = k / 6;
+        v.glow(x + (o.x - x) * t, gy + 1 + Math.sin(t * Math.PI) * 1.2, z + (o.z - z) * t, 0x9affc8, 0.9, 0.5, { delay: k * 0.04 });
+      }
+      bonusHit(game, o, dmg * 0.45);
+    }
+  },
 };
 
 /** Fires one monster's proc on m. Returns false if there is no such proc. */

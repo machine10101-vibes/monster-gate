@@ -91,7 +91,7 @@ test('walking through a gate opening enters; the sides, the front and far behind
 });
 
 test('World 1 accepts the jump through a den gate, in and out, and nothing else far away', () => {
-  assert.deepEqual(DEN_LANDINGS.map((d) => d.id), ['darksycle-in', 'darksycle-out', 'volcano-in', 'volcano-out', 'ice-in', 'ice-out', 'budge-in', 'budge-out', 'varkarn-in', 'varkarn-out', 'tide-in', 'tide-out', 'ship-out', ...FALENSTINE_LANDINGS.map((d) => d.id)]);
+  assert.deepEqual(DEN_LANDINGS.map((d) => d.id), ['darksycle-in', 'darksycle-out', 'volcano-in', 'volcano-out', 'ice-in', 'ice-out', 'budge-in', 'budge-out', 'varkarn-in', 'varkarn-out', 'morrowgaunt-in', 'morrowgaunt-out', 'tide-in', 'tide-out', 'ship-out', ...FALENSTINE_LANDINGS.map((d) => d.id)]);
   assert.deepEqual(DEN_LANDINGS[1], { id: 'darksycle-out', x: CAVE_OUTSIDE.x, z: CAVE_OUTSIDE.z }, 'matches Southford');
   assert.match(src('../src/world/cave.js'), /const OX = 800;\s*const OZ = 800;/);
   assert.match(src('../src/world/cave.js'), /spawn: \{ x: OX \+ 20, z: OZ \+ 24 \}/);

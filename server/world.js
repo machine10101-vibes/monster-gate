@@ -33,10 +33,13 @@ import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
 import { VARKARN_COOLDOWN, VARKARN_RAGE, VARKARN_REGROW, VARKARN_SKILLS, VARKARN_STATES, varkarnSkillHits, pickVarkarnSkill } from '../src/data/varkarn.js';
 import { VARKARN_DEN } from '../src/data/varkarnDen.js';
+import { MORROW_COOLDOWN, MORROW_LUNGE, MORROW_RAGE, MORROW_SKILLS, MORROW_STATES, morrowSkillHits, pickMorrowSkill } from '../src/data/morrowgaunt.js';
+import { MORROW_DEN } from '../src/data/morrowgauntDen.js';
 
 /** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
 const GIANT_BUDGE_KIT = { skills: GIANT_BUDGE_SKILLS, cooldown: GIANT_BUDGE_COOLDOWN, rage: GIANT_BUDGE_RAGE, hits: giantSkillHits, pick: pickGiantSkill, ring: BUDGE_NEST.ring, speed: 2.8 };
 const VARKARN_KIT = { skills: VARKARN_SKILLS, cooldown: VARKARN_COOLDOWN, rage: VARKARN_RAGE, hits: varkarnSkillHits, pick: pickVarkarnSkill, ring: VARKARN_DEN.ring, speed: 2.6, lunge: { charge: 12, gore: 1.6 } };
+const MORROW_KIT = { skills: MORROW_SKILLS, cooldown: MORROW_COOLDOWN, rage: MORROW_RAGE, hits: morrowSkillHits, pick: pickMorrowSkill, ring: MORROW_DEN.ring, speed: 2.8, lunge: MORROW_LUNGE };
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
 
@@ -1361,7 +1364,7 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || VARKARN_STATES.has(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || VARKARN_STATES.has(monster.state) || MORROW_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
         continue;
@@ -1374,6 +1377,11 @@ export class World {
       if (monster.type === 'varkarn') {
         this.tickVarkarn(monster, target, distance, dx, dz, dt, t);
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'morrowgaunt') {
+        this.tickMorrowgaunt(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       // Grandiose bites from the water: his jaws reach far past his body's centre, and he never leaves his pool.
@@ -1434,6 +1442,11 @@ export class World {
       }
     }
     this.tickAreaBoss(monster, VARKARN_KIT, target, distance, dx, dz, dt, t);
+  }
+
+  /** Morrowgaunt of the Antlered Barrow: the same brain with its own attacks (`sweep`, `stamp`, `charge`, `toll`, `bellow`). */
+  tickMorrowgaunt(monster, target, distance, dx, dz, dt, t) {
+    this.tickAreaBoss(monster, MORROW_KIT, target, distance, dx, dz, dt, t);
   }
 
   /** The brain the area-attack bosses share: wind up, strike everyone in the area, rest, keep to the ring. */

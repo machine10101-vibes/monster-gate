@@ -23,6 +23,10 @@ export function serverAnimState(type, state) {
   // The Tusk Beetles brace and rush.
   if (type === 'varkarn') return s === 'windup' ? 'gorewind' : s === 'attack' ? 'gore' : s;
   if (type === 'tuskbeetle') return s === 'windup' ? 'tuskwind' : s === 'attack' ? 'tusk' : s;
+  // The Antlered Barrow: Morrowgaunt's own attack states come from the server; a plain windup/attack plays the
+  // antler sweep. The Gloamhounds crouch and pounce.
+  if (type === 'morrowgaunt') return s === 'windup' ? 'sweepwind' : s === 'attack' ? 'sweep' : s;
+  if (type === 'gloamhound') return s === 'windup' ? 'pouncewind' : s === 'attack' ? 'pounce' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // Slimes keep the server names; the hop itself is played by Monster.applyServerAnimState.

@@ -69,10 +69,19 @@ export const MATERIALS = {
   veincrystal: { name: 'Vein Crystal', desc: 'An amber shard of the living crystal vein Varkarn was born in. It glows from inside and hums against chitin.' },
   beetleshell: { name: 'Beetle Shell', desc: 'A curved wing case of maroon chitin with a thin gold rim. Light, stiff and hard to crack.' },
   beetletusk: { name: 'Beetle Tusk', desc: 'A short ivory tusk from a Tusk Beetle\'s jaw, hooked at the tip.' },
+  // Morrowgaunt, the Barrow Stag (level 360) and the Gloamhounds that run the passage grave to it (level 170).
+  morrowantler: { name: 'Barrow Antler', desc: 'A forked tine of Morrowgaunt\'s crown: old bone ringed with growth lines, with moss in the crotch. It is cold to hold, and it never warms.' },
+  gravebone: { name: 'Grave Bone', desc: 'A long bone from the Barrow Stag\'s frame, stained with peat and harder than iron.' },
+  peathide: { name: 'Peat-Black Hide', desc: 'Hide stretched thin over Morrowgaunt\'s ribs, black as the bog it was buried in and greying where it has worn.' },
+  barrowbronze: { name: 'Barrow Bronze', desc: 'A cracked plate of bronze from a burial hoof, green with verdigris. Grave-fire glows faintly in the cracks.' },
+  shroudcloth: { name: 'Funeral Shroud', desc: 'A length of grey grave linen from the shrouds hung on its antlers, rotting at the hem, a green thread of corpse-light still in the weave.' },
+  gravelight: { name: 'Gravelight Ember', desc: 'A coal of the grave-green spirit fire that burns in Morrowgaunt\'s ribs, caught in a cage of rib bone. It gives light and no heat.' },
+  houndfang: { name: 'Gloamhound Fang', desc: 'A long curved fang from a Gloamhound\'s jaw, yellowed bone darkening to black at the root.' },
+  gloamchain: { name: 'Gloam Chain', desc: 'A few links of the burial chain the Gloamhounds wear for collars, with a little bronze lantern bell that still burns green.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -167,6 +176,21 @@ export const DROPS = {
     { id: 'beetleshell', chance: 0.85, qty: [1, 3], rate: 'Common' },
     { id: 'beetletusk', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
     { id: 'ironhideplate', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
+  // Morrowgaunt gives up its bones, antler, hide and fire; its gear is forged from them. Its Gravelight scythe and
+  // Barrowlight Ring drop whole, one kill in a hundred each (GEAR_DROPS).
+  morrowgaunt: [
+    { id: 'gravebone', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'peathide', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'morrowantler', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'shroudcloth', chance: 0.55, qty: [1, 3], rate: 'Uncommon' },
+    { id: 'barrowbronze', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'gravelight', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  gloamhound: [
+    { id: 'houndfang', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'gloamchain', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'gravebone', chance: 0.1, qty: [1, 1], rate: 'Rare' },
   ],
   holyknight: [
     { id: 'holydust', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
@@ -290,6 +314,15 @@ export const MONSTERS = [
   {
     id: 'varkarn', name: 'Varkarn the Unbreakable', level: 340, temper: 'Immovable', style: 'Juggernaut', habitat: 'The Ironhide Hollow, a fallen vault under the dunes south of the Oasis, reached through the monster gate on the sand there',
     desc: 'The Living Fortress, the Chitin Colossus: a Primordial, part mammoth and part beetle-lord, fused in a living crystal vein. Maroon chitin plates edged in old gold, a dome of horn spikes down its back, ivory tusks, ruby compound eyes and shaggy fur under the armour. It gores with its tusks, whips its armoured trunk all the way round, lowers its head and charges the length of the vault, and rears up to bring the whole hollow down in a quake. Leave it alone for a few breaths and its plates regrow. Below half health it is enraged and barely pauses between attacks. It drops no whole gear, only the parts its gear is forged from.',
+  },
+  {
+    id: 'gloamhound', name: 'Gloamhound', level: 170, temper: 'Ravenous', style: 'Pack Hunter', habitat: 'The passage grave of the Antlered Barrow, under Wyndmere Moor in the north-east of the Falenstine Marches: take the monster gate on the moor there',
+    desc: 'A gaunt hound of smoke and bone with a ribcage full of green fire, little lanterns for eyes and the broken chain of a burial collar dragging from its neck. They lie up in packs in the wide hollows of the barrow. The first to see a hunter throws its head back and howls, and the whole pack comes. They snap up close and crouch and pounce from a few lengths off. They do not leave the barrow.',
+  },
+  {
+    id: 'morrowgaunt', name: 'Morrowgaunt, the Barrow Stag', level: 360, temper: 'Mournful', style: 'Juggernaut', habitat: 'The Antlered Barrow, a burial chamber under Wyndmere Moor in the north-east of the Falenstine Marches, reached through the monster gate on the moor',
+    desc: 'A colossal undead stag, peat-black hide stretched over a ribcage that burns with grave-green spirit fire, its hollow eye sockets lit the same green. Its crown of antlers is hung with grave lanterns, burial chains, funeral shrouds and moss, its hooves are cracked bronze, and mist pours off it as it walks. It sweeps its antlers across the ground, rears and stamps a ring of grave-fire out across the floor, charges the length of its chamber leaving ghost stags in its wake, tolls its lanterns to pull grasping hands of fire up out of the earth ahead of it, and bellows hard enough to throw a hunter off their feet. Below half health the fire in its ribs flares and its antlers catch light. It gives up its bones, antler, hide and fire; very rarely its Gravelight scythe or its Barrowlight Ring.',
+    lore: 'When the first kings of the Marches were laid under Wyndmere Moor, one was buried with the white stag he had hunted all his life, so that it could carry him on into the dark. The stag was walled in alive at his feet. The king went to dust; the stag did not. Something in the moor kept it, and over the centuries the barrow-folk hung their dead\'s lanterns and shrouds on its antlers to light the way down, until its crown was a cemetery of its own. The shepherds of the Marches call it Morrowgaunt, because it walks on the morrow of every burial, and leave the moor to it after dark. Its hounds are the dogs that were buried with the barrow\'s other dead, and they still come when it bells.',
   },
   {
     id: 'snowyeti', name: 'Ravenous Snow Yeti', level: 9, temper: 'Ravenous', style: 'Brawler', habitat: 'The flat-topped mountain of Rimecrown, high in the Arctic north',
@@ -548,6 +581,24 @@ GEAR.push(
   weapon('varkcrossbow', 'crossbow', 'Carapace Arbalest', VARK, 'A stock plated in gold-banded chitin, tusk prods, a fur cheek pad and a ruby eye over the trigger. It lands a bolt like a tusk.', { varkarntusk: 1, ironhideplate: 4, beetleshell: 2, colossusfur: 1 }, R('crossbow', 62, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 48 }),
 );
 
+// Morrowgaunt, the Barrow Stag: old bone and antler blades, peat-black hide grips, cracked barrow bronze, burial
+// chain, grey shroud and grave-green fire caught in bronze lanterns. Forged from its parts; only its Gravelight
+// scythe and Barrowlight Ring drop whole.
+const MORROW = 'morrowgaunt';
+GEAR.push(
+  weapon('morrowsword', 'onesword', 'Barrowhorn Blade', MORROW, 'A long tine of antler ground to an edge, a channel of grave-fire burning down the flat, in a bronze guard of two short tines with a grave lantern hung from one.', { morrowantler: 2, gravebone: 2, houndfang: 1 }, M('swordshield', 64, 2.6, 2.1, 0.36, 0.15, 9, 7, 'Sword and shield. Antler with an edge.'), { reqLevel: 48 }),
+  weapon('morrowgreatsword', 'twosword', 'Gravecrown Greatsword', MORROW, 'A slab of grave bone ribbed like the stag\'s own chest, grave-fire burning between the ribs, tines of antler raking down its back and a shroud hanging from the cross.', { morrowantler: 3, gravebone: 4, peathide: 1, gravelight: 1 }, M('twohand', 95, 3.0, 2.6, 0.6, 0.27, 14, 11, 'Two-handed. A barrow\'s weight in one swing.'), { reqLevel: 54 }),
+  weapon('morrowdual', 'dual', 'Twin Gravefangs', MORROW, 'A matched pair of hooked Gloamhound fangs in bronze-ringed hilts, a twist of burial chain round each pommel.', { houndfang: 3, gravebone: 2, gloamchain: 1 }, M('dual', 45, 2.3, 1.9, 0.27, 0.11, 6, 5, 'Dual swords. Snap like the pack.'), { reqLevel: 48 }),
+  weapon('morrowhammer', 'hammer', 'Barrow Stag Skull', MORROW, 'A stag\'s skull of old bone banded in bronze for a head, antler tines branching off the crown and green fire burning in the socket.', { gravebone: 6, morrowantler: 2, gravelight: 1 }, M('swordshield', 85, 2.5, 2.0, 0.54, 0.24, 12, 10, 'One-handed. Lands like a falling hoof.'), { reqLevel: 54 }),
+  weapon('morrowspear', 'spear', 'Antlered Pike', MORROW, 'A straight tine of antler for a point between two that branch forward like a lowered crown, on a haft bound in burial chain with a grave lantern swinging below the head.', { morrowantler: 3, gravebone: 2, peathide: 1, gloamchain: 1 }, M('twohand', 71, 3.5, 1.0, 0.44, 0.19, 10, 6, 'Two-handed. The charge, on a pole.'), { reqLevel: 48 }),
+  weapon('morrowscythe', 'scythe', 'Morrowreaper Scythe', MORROW, 'A great curved beam of antler for a blade, its tines raking back along it, on a chain-bound haft with a lantern at the socket.', { morrowantler: 3, gravebone: 2, shroudcloth: 1, barrowbronze: 1 }, M('twohand', 69, 2.9, 2.7, 0.56, 0.24, 12, 9, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 50 }),
+  weapon('morrowstaff', 'staff', 'Gravelight Staff', MORROW, 'A crown of antler round a great grave lantern, shrouds hanging from the bronze collar. It throws bolts of grave-fire.', { gravelight: 1, morrowantler: 2, gravebone: 2, shroudcloth: 1 }, R('staff', 47, 0.62, 6, 'A war staff. Bolts of grave-fire.', { spell: true, proj: 'gravefire', shotLabel: 'Gravefire' }), { reqLevel: 48 }),
+  weapon('morrowwand', 'wand', 'Corpse-candle Wand', MORROW, 'A long finger bone capped in bronze, a flame of grave-fire burning at its tip like a candle on a coffin.', { gravebone: 1, barrowbronze: 1, shroudcloth: 1 }, R('wand', 32, 0.32, 4, 'A wand. Rapid grave-fire bolts.', { spell: true, proj: 'gravefire', shotLabel: 'Gravefire' }), { reqLevel: 46 }),
+  weapon('morrowshortbow', 'shortbow', 'Gloamhound Shortbow', MORROW, 'Two short tines of antler on a bronze riser, strung with grave linen, a little lantern bell hung from the grip.', { houndfang: 2, morrowantler: 1, gloamchain: 1, shroudcloth: 1 }, R('shortbow', 42, 0.36, 5, 'A short bow. Quick, cold shafts.'), { reqLevel: 46 }),
+  weapon('morrowbow', 'longbow', 'Barrow Stag Longbow', MORROW, 'A longbow whose limbs are a pair of Morrowgaunt\'s antler beams, a tine branching off each, sprung from a riser of cracked bronze with grave-fire where antler meets metal.', { morrowantler: 2, barrowbronze: 2, shroudcloth: 1, gravebone: 1 }, R('longbow', 57, 0.5, 8, 'A longbow. Shafts that fly like a charge.'), { reqLevel: 50 }),
+  weapon('morrowcrossbow', 'crossbow', 'Cairnlock Crossbow', MORROW, 'A stock of bog-black wood bound in burial chain, antler prods, a stag\'s skull with burning sockets on the prod block and a lantern over the rail.', { morrowantler: 1, gravebone: 3, gloamchain: 2, barrowbronze: 1 }, R('crossbow', 66, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 50 }),
+);
+
 const GRAND = 'grandiose';
 GEAR.push(
   weapon('grandsword', 'onesword', 'Tidecutter', GRAND, 'A curved nacre saber with a tide-scale grip and a fuller that ripples like running water.', { crownspike: 2, tidescale: 2, coralclaw: 1 }, M('swordshield', 56, 2.6, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A blade that runs like water.'), { reqLevel: 44 }),
@@ -578,6 +629,7 @@ GEAR.push(
   { id: 'volcshield', type: 'armor', slot: 'shield', name: 'Cinderscale Shield', monster: VOLC, set: 'volcanumset', def: 6, reqLevel: 40, desc: 'An obsidian kite shield with a hearth-core boss and a lava rim.', recipe: { cinderscale: 6, spirehorn: 1, lavavein: 1 } },
   { id: 'grandshield', type: 'armor', slot: 'shield', name: 'Tidescale Shield', monster: 'grandiose', set: 'grandioseset', def: 7, reqLevel: 42, desc: 'A round shield of overlapping tide scale with a crown-spike rim and an abyssal pearl boss that holds a turning tide.', recipe: { tidescale: 6, crownspike: 1, abyssalpearl: 1 } },
   { id: 'varkshield', type: 'armor', slot: 'shield', name: 'Ironhide Bulwark', monster: 'varkarn', set: 'varkarnset', def: 8, reqLevel: 44, desc: 'A wing case of maroon chitin plates, each edged in gold, with a ruby compound eye for a boss and a pair of tusks curving across the foot.', recipe: { ironhideplate: 6, varkarntusk: 1, rubyfacet: 1 } },
+  { id: 'morrowshield', type: 'armor', slot: 'shield', name: 'Barrowhorn Bulwark', monster: 'morrowgaunt', set: 'morrowgauntset', def: 9, reqLevel: 46, desc: 'A slab of cracked barrow bronze bound in burial chain, with a stag\'s skull for a boss: antlers sweep out across the face and grave-fire burns in the sockets.', recipe: { barrowbronze: 4, gravebone: 2, morrowantler: 1, gravelight: 1 } },
   { id: 'yetishield', type: 'armor', slot: 'shield', name: 'Glacierplate Shield', monster: YETI_ARMOR, set: 'yetiset', def: 3, desc: 'A slab of frost-shard plate in a rime-fur rim, with a frostheart blue boss and a claw fin on each side.', recipe: { frostshard: 4, rimefur: 3, frostheart: 1 } },
 );
 
@@ -660,6 +712,28 @@ armorSetReq('varkarn', 'varkarncloth', 40, [
   ['legs', 'varkclothlegs', 'Veinweave Trousers', 4, 'Soft maroon trousers bound at the knee with gold cord.', { colossusfur: 4, beetleshell: 1 }],
   ['boots', 'varkclothboots', 'Veinweave Slippers', 2, 'Fur slippers with a gold band and an amber glint at the heel.', { colossusfur: 2, beetleshell: 1 }],
   ['book', 'varkbook', 'Primordial Grimoire', 0, 'A tome bound in chitin plate with gold corners, clasped by two small tusks. A ruby compound eye stares from the cover, ringed in vein crystal.', { veincrystal: 1, rubyfacet: 1, ironhideplate: 2, colossusfur: 1 }, { mana: 84, spell: 0.22 }],
+]);
+armorSetReq('morrowgaunt', 'morrowgauntset', 46, [
+  ['helm', 'morrowhelm', 'Barrowhorn Helm', 6, 'A stag\'s skull worn as a helm, banded across the brow in cracked bronze, green fire burning in the sockets and a crown of antler branching off the crown.', { gravebone: 3, morrowantler: 1, barrowbronze: 1, gravelight: 1 }],
+  ['chest', 'morrowchest', 'Barrowhorn Cuirass', 13, 'Cracked barrow bronze with a ribcage of old bone across the front and grave-fire burning between the ribs, a gorget of burial chain and a spine of vertebrae down the back.', { barrowbronze: 3, gravebone: 5, peathide: 2, gravelight: 1 }],
+  ['arms', 'morrowarms', 'Barrowhorn Gauntlets', 6, 'Bronze vambraces banded in chain under domed pauldrons, each crowned with a tine of antler.', { barrowbronze: 2, gravebone: 2, morrowantler: 1 }],
+  ['legs', 'morrowlegs', 'Barrowhorn Greaves', 10, 'Bronze thigh plates banded in burial chain, with a knee boss holding an eye of grave-fire.', { barrowbronze: 2, gravebone: 3, peathide: 2 }],
+  ['boots', 'morrowboots', 'Barrowhorn Hooves', 6, 'Cloven sabatons of cracked bronze over peat-black hide, grave-fire glowing in the split.', { barrowbronze: 2, peathide: 1, houndfang: 1 }],
+]);
+armorSetReq('morrowgaunt', 'morrowgauntleather', 42, [
+  ['helm', 'morrowleatherhelm', 'Gloamhide Cap', 4, 'A peat-black hide cap under a Gloamhound\'s skull with lantern eyes, a chain across the jaw and a fang at each cheek.', { peathide: 2, houndfang: 1, gloamchain: 1 }],
+  ['chest', 'morrowleatherchest', 'Gloamhide Jerkin', 9, 'Peat-black hide under a harness of rib bone strapped with burial chain, fire glowing between the ribs, a ragged collar of shroud.', { peathide: 5, gravebone: 2, gloamchain: 2, shroudcloth: 1 }],
+  ['arms', 'morrowleathergloves', 'Gloamhide Gloves', 4, 'Hide gloves with a bone splint down the forearm and a fang spur at the elbow.', { peathide: 2, houndfang: 1, gravebone: 1 }],
+  ['legs', 'morrowleatherlegs', 'Gloamhide Leggings', 7, 'Hide leggings with bone knee plates bound in chain.', { peathide: 3, gravebone: 1, gloamchain: 1 }],
+  ['boots', 'morrowleatherboots', 'Gloamhide Boots', 4, 'Chain-wrapped hide boots with toes capped in bone.', { peathide: 2, houndfang: 1 }],
+]);
+armorSetReq('morrowgaunt', 'morrowgauntcloth', 42, [
+  ['helm', 'morrowclothhood', 'Shroudweave Hood', 3, 'A deep hood of funeral shroud, rimmed in bone, dark inside, with a bronze circlet holding a flame of grave-fire at the brow.', { shroudcloth: 3, gravebone: 1 }],
+  ['chest', 'morrowclothrobe', 'Shroudweave Robe', 8, 'Grey funeral shrouds rotting to a ragged hem, green corpse-light wandering in the weave, a mantle of bone and a grave lantern burning at the breast.', { shroudcloth: 6, gravebone: 2, gravelight: 1 }],
+  ['arms', 'morrowclothgloves', 'Shroudweave Gloves', 3, 'Gloves under wide shroud sleeves banded in bronze, a wisp of corpse-light floating over each shoulder.', { shroudcloth: 2, houndfang: 1 }],
+  ['legs', 'morrowclothlegs', 'Shroudweave Trousers', 4, 'Grey grave-linen trousers bound at the knee with burial chain.', { shroudcloth: 4, gloamchain: 1 }],
+  ['boots', 'morrowclothboots', 'Shroudweave Slippers', 3, 'Peat-black slippers banded in bronze, a green glint at the heel.', { shroudcloth: 2, peathide: 1 }],
+  ['book', 'morrowbook', 'Barrow Grimoire', 0, 'A tome bound in peat-black hide with a stag\'s skull on the cover, green fire in its sockets, and two small tines of antler for a clasp. Its pages are grave linen.', { gravelight: 1, morrowantler: 1, peathide: 2, shroudcloth: 1 }, { mana: 92, spell: 0.24 }],
 ]);
 armorSetReq(VOLC, 'volcanumset', 40, [
   ['helm', 'volchelm', 'Cinderscale Helm', 4, 'An obsidian helm with purple spines and eyes that glow like vents.', { cinderscale: 4, spirehorn: 1, lavavein: 1 }],
@@ -891,6 +965,23 @@ GEAR.push(
     desc: 'A band of silver scale worked like waves, gripped by the claws of a tiny water dragon whose fins wrap the finger. Set in its jaws is an abyssal pearl with a storm turning inside it.',
   },
 );
+GEAR.push(
+  {
+    // Morrowgaunt's rare drop. It cannot be forged; only the Barrow Stag drops it.
+    id: 'morrowgauntscythe', type: 'weapon', wtype: 'scythe', name: 'Gravelight, Crown of the Barrow Stag', monster: 'morrowgaunt', held: 'morrowgauntscythe', found: true, reqLevel: 56, reqAttack: 52,
+    desc: 'Morrowgaunt\'s own antler beam, torn from its skull, for a great scythe. The crown of tines rakes back along the blade, three of its grave lanterns still hang from them and still burn, the stag\'s skull blazes at the socket and a funeral shroud streams from the collar. The edge burns green.',
+    recipe: {},
+    item: { id: 'morrowgauntscythe', icon: 'morrowgauntscythe', name: 'Gravelight, Crown of the Barrow Stag', kind: 'melee', style: 'twohand', dmg: 94, reach: 3.2, arc: 2.8, dur: 0.62, hit: 0.28, stam: 14, knock: 11, held: 'morrowgauntscythe', desc: 'Two-handed. The Barrow Stag\'s own crown, still burning.' },
+    stats: [['Damage', 94], ['Reach', '3.2'], ['Style', 'Two-Handed'], ['Requires', 'Attack 52, Strength 56']],
+  },
+  {
+    // Morrowgaunt's other rare drop, a ring. It cannot be forged; only the Barrow Stag drops it.
+    id: 'morrowgauntring', type: 'armor', slot: 'ring', name: 'Barrowlight Ring', monster: 'morrowgaunt', found: true, recipe: {},
+    def: 2, reqDefense: 45, reqSpirit: 40,
+    bonus: { hp: 6, mana: 40, spell: 0.1, crit: 0.06 },
+    desc: 'A band of cracked barrow bronze worked as two antler beams that meet over the finger, cradling a tiny grave lantern in which a coal of green spirit fire burns. It is always cold.',
+  },
+);
 GEAR.push({
   // Volcanum's other rare drop, a necklace. It cannot be forged; only he drops it.
   id: 'volcanumheart', type: 'armor', slot: 'neck', name: 'Heart of Volcanum', monster: 'volcanum', found: true, recipe: {},
@@ -1039,6 +1130,9 @@ export const SETS = [
   set('varkarnset', 'Ironhide Plate', 'varkarn', 'metal', 'Warrior', { hp: 12, stamina: 20 }, 'Full set: +12 max health (6 hearts) and +20 max stamina.'),
   set('varkarnleather', 'Tuskhide Leathers', 'varkarn', 'leather', 'Ranger', { stamina: 70, crit: 0.14 }, 'Full set: +70 max stamina and +14% critical chance.'),
   set('varkarncloth', 'Veinweave Robes', 'varkarn', 'cloth', 'Mage', { mana: 104, spell: 0.26 }, 'Full set: +104 max mana and +26% spell damage.'),
+  set('morrowgauntset', 'Barrowhorn Plate', 'morrowgaunt', 'metal', 'Warrior', { hp: 14, stamina: 22 }, 'Full set: +14 max health (7 hearts) and +22 max stamina.'),
+  set('morrowgauntleather', 'Gloamhide Leathers', 'morrowgaunt', 'leather', 'Ranger', { stamina: 76, crit: 0.15 }, 'Full set: +76 max stamina and +15% critical chance.'),
+  set('morrowgauntcloth', 'Shroudweave Robes', 'morrowgaunt', 'cloth', 'Mage', { mana: 112, spell: 0.28 }, 'Full set: +112 max mana and +28% spell damage.'),
   set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 8, stamina: 16 }, 'Full set: +8 max health (4 hearts) and +16 max stamina.'),
   set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),
