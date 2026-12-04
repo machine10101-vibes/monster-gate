@@ -1243,3 +1243,15 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 ## 2026-12-04 — Published live gear and class skill relay
 - PR #431 merged to main (merge commit 31b84aed). Render deploy dep-dc99tkmq1p3s73cvavbg triggered; status build_in_progress when logged.
 - Re-verified after merging main: vite build ok, npm test 976/0, smoke ok.
+
+## 2026-12-04 — Other hunters' whole attack and skill animations
+**Task:** "I'm seeing attack swings now and movement but still not the whole skill animation or attack animation."
+**Root cause:** a remote hunter only played a plain arm swing (spear and crossbow excepted) with no weapon effects, and a skill cast drew one generic flare plus a plain projectile for six hard-coded skills. The real per-skill effects and the weapon combo keys were only ever run for the local hunter. The server also dropped a cast relayed sooner than 60% of the listed cooldown, which haste and talents can beat.
+**Change:**
+- `src/net/remoteFx.js` (new): a looks-only stand-in game per remote hunter. The real skill code (`castSkillVisual` in skillcast.js) and `meleeSwing` run against it; its strikes, afflictions, heals, costs, camera shake, sound and server calls do nothing, monsters are read-only copies, projectiles are forced cosmetic with 0 damage, and pets/clouds live in its own state, ticked and cleared with the hunter.
+- `src/entities/remote.js`: melee attacks follow the weapon's own three-step combo keys (arms, elbows, torso, legs, crouch, spin, hop, weapon wrist), fire the slash/shot on the contact frame, and skill casts use every channel of the skill pose.
+- `src/main.js` / `skillcast.js`: a remote shot stops on the first monster it meets and shows its blast without reaching `explode()`.
+- `server/world.js`: cast relay limit relaxed from max(300ms, 60% of cooldown) to max(250ms, 30%).
+**Verification (run):** vite build ok; npm test 979 pass / 0 fail; server tests 120/0; `node server/scripts/smoke.mjs` ok. Browser (dev build, a RemoteHunter driven beside the guest): combos for greatsword, sword, one-hand hammer, bow and two-hand hammer drew slash arcs with no errors; all 68 active skills replayed beside a monster — 67 showed their own effects, `venomburst` fell back to the flare (it needs a poisoned monster); monster HP/statuses, total monster HP and the local hunter's HP and position were identical before and after; no page errors or effect warnings.
+**Not verified:** two real clients on the live World 1 server; how each of the keyed combos looks up close on another hunter (checked from the game camera at a distance only).
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
