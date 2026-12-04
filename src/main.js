@@ -2654,7 +2654,7 @@ class Game {
     const d = this.progress.data;
     const armor = {};
     for (const [slot, id] of Object.entries(d.armor || {})) if (id) armor[slot] = id;
-    return { weapon: d.weapon || null, armor };
+    return { weapon: d.weapon || null, armor, cls: d.skills?.classId || null };
   }
 
   syncGearReport(dt) {

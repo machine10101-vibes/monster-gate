@@ -59,3 +59,27 @@ test('a heal on a nearby hunter reaches them, capped and rate limited, and never
     await srv.close();
   }
 });
+
+test('a gear report dresses the hunter for everyone at once, and a class skill cast is shown', async () => {
+  const { srv, a, b, aMsgs, idB } = await two();
+  try {
+    b.send(encode('gear_report', { weapon: 'yetikingaxe', armor: { helm: 'copperhelm', chest: 'copperchest' }, cls: 'warrior' }));
+    const seen = () => aMsgs.flatMap((m) => (m.type === 'delta' ? m.upsert || [] : [])).filter((p) => p.id === idB);
+    await waitUntil(() => seen().some((p) => p.held === 'yetikingaxe'));
+    const row = seen().reverse().find((p) => p.held === 'yetikingaxe');
+    assert.deepEqual(row.armor, { helm: 'copper', chest: 'copper' }, 'worn pieces show as their set look');
+    assert.equal(seen().reverse().find((p) => p.look)?.look?.cls, 'warrior', 'the class rides on the look');
+    // No saved roster knows this hunter's skills, yet a skill of their class is still shown to others.
+    const { SKILLS } = await import('../../src/data/skills.js');
+    const skill = Object.values(SKILLS).find((s) => s.classId === 'warrior' && s.kind !== 'passive').id;
+    const other = Object.values(SKILLS).find((s) => s.classId === 'mage' && s.kind !== 'passive').id;
+    b.send(encode('skill_cast', { skill: other }));
+    b.send(encode('skill_cast', { skill }));
+    await waitUntil(() => aMsgs.some((m) => m.type === 'skill_cast'));
+    assert.deepEqual(aMsgs.filter((m) => m.type === 'skill_cast').map((m) => m.skill), [skill], 'only the hunter\'s own class');
+    a.close();
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});

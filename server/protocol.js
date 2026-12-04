@@ -244,6 +244,21 @@ export function readGather(msg) {
   return { id };
 }
 
+/**
+ * What other hunters see a hunter wearing. The hunter's own live gear report (liveVisual, checked against
+ * the catalog) comes first: the saved account roster (rosterVisual) can be minutes or hours behind, and a
+ * hunter who changes gear must change on everyone's screen at once. The roster and the saved row follow.
+ */
+export function visualOf(p) {
+  const look = p.rosterVisual?.look ?? p.look ?? null;
+  const cls = p.liveVisual?.cls;
+  return {
+    held: p.liveVisual?.held ?? p.rosterVisual?.held ?? p.held,
+    look: cls && look?.cls !== cls ? { ...(look || {}), cls } : look,
+    armor: p.liveVisual?.armor ?? p.rosterVisual?.armor ?? p.armor ?? {},
+  };
+}
+
 export function playerView(p, extra = {}) {
   return {
     id: p.id,
@@ -256,10 +271,8 @@ export function playerView(p, extra = {}) {
     anim: p.anim,
     combo: p.combo ?? 0,
     attack_u: p.attack_u ?? 0,
-    held: p.rosterVisual?.held ?? p.held,
+    ...visualOf(p),
     sheath: p.sheath,
-    look: p.rosterVisual?.look ?? p.look,
-    armor: p.rosterVisual?.armor ?? p.armor,
     zone: p.zone,
     hp: p.hp,
     max_hp: p.maxHp,
@@ -326,10 +339,8 @@ export function quantizedPlayer(p) {
     anim: p.anim,
     combo: p.combo ?? 0,
     attack_u: quant(p.attack_u ?? 0, 0.05),
-    held: p.rosterVisual?.held ?? p.held,
+    ...visualOf(p),
     sheath: p.sheath,
-    look: p.rosterVisual?.look ?? p.look ?? null,
-    armor: p.rosterVisual?.armor ?? p.armor ?? {},
     zone: p.zone,
     hp: p.hp,
     pvp_team: p.pvpTeam ?? null,
