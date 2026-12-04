@@ -1108,3 +1108,7 @@
 - Not checked: trophies during attack, roll and block animations (clipping in motion); the catalog's single-piece previews on the old body; frame rate with many trophy-wearing players on screen or on phones; a real two-client World 1 session showing the class kit arriving from the server; tiger, raptor, rex, pirate and knight gear got no new ornaments (already bespoke).
 - Deployment: not published. Needs the Render server deploy as well as the client when published (server sends the class).
 - test:persistence: # pass 41 # fail 0 
+
+## 2026-12-04 — Published monster gear, gear detail, remote players
+- PR #424 merged to main (merge commit 4f3aa445). Render deploy dep-dc9283uc6qcc73atqneg triggered; status build_in_progress when logged, completion not checked.
+- Re-verified after merging main: vite build ok, npm test 948/0, smoke ok (persistence 41/41 earlier, no persistence files changed since).
