@@ -871,6 +871,10 @@ export class Progress {
     if (n < 1) return 0;
     this.takeGood(logId, n);
     this.addGood(shaftId, n * SHAFTS_PER_LOG);
+    // Carving trains both parts of the work evenly: preparing timber and
+    // shaping ammunition. Each log awards half to each skill.
+    this.addXp('woodcutting', n * CARVING_XP_PER_SKILL);
+    this.addXp('fletching', n * CARVING_XP_PER_SKILL);
     return n * SHAFTS_PER_LOG;
   }
 
