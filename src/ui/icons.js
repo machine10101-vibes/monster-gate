@@ -1085,6 +1085,23 @@ ART.smithing = draw((p, line) => {
   p(7, 6, 'T');
 });
 
+ART.enchanting = draw((p, line) => {
+  // A rune-etched blade with a violet spark.
+  line(3, 13, 11, 5, 'l');
+  line(4, 13, 12, 5, 'g');
+  line(2, 11, 6, 15, 'Y');
+  p(2, 14, 'B');
+  p(1, 15, 'B');
+  p(7, 10, 'm');
+  p(9, 8, 'm');
+  p(12, 2, 'q');
+  line(11, 2, 13, 2, 'm');
+  line(12, 1, 12, 3, 'm');
+  p(14, 6, 'p');
+  p(5, 4, 'p');
+  p(13, 9, 'q');
+});
+
 ART.fletching = draw((p, line) => {
   line(3, 13, 11, 5, 'B');
   line(4, 12, 12, 4, 'b');

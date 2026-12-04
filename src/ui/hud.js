@@ -24,6 +24,7 @@ import { mountSpellbook } from './spellbook.js';
 import { mountTeleport } from './teleport.js';
 import { mountCarve, mountSmithy } from './smithy.js';
 import { mountFletching } from './fletching.js';
+import { mountEnchanting, mountEnchantTrainer } from './enchanting.js';
 import { mountForge } from './forge.js';
 import { mountInspect } from './inspect.js';
 import { mountTrade } from './trade.js';
@@ -854,7 +855,7 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'enchanting' || name === 'enchantTrainer';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
     card?.querySelectorAll(':scope > .mg-corner').forEach((n) => n.remove());
@@ -1220,6 +1221,12 @@ export class HUD {
     } else if (name === 'fletching') {
       title.textContent = 'Fletching';
       this.cleanup = mountFletching(body, game);
+    } else if (name === 'enchanting') {
+      title.textContent = 'Enchanting';
+      this.cleanup = mountEnchanting(body, game);
+    } else if (name === 'enchantTrainer') {
+      title.textContent = 'Enchanting Trainer';
+      this.cleanup = mountEnchantTrainer(body, game, options.trainer || game.trainerOpen || {});
     } else if (name === 'trainer') {
       const t = options.trainer || game.trainerOpen || {};
       title.textContent = t.stable ? 'Trainer & Stable' : 'Class Trainer';

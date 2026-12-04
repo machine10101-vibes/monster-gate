@@ -3,6 +3,7 @@ import { GOODS } from '../data/gathering.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { gearReqs } from '../data/gearReq.js';
 import { PROC_MONSTER, procLine } from '../data/rareProcs.js';
+import { enchantLine } from '../data/enchanting.js';
 
 /**
  * The hover card for an item: name in its quality colour, then one fact per line, the way a
@@ -39,6 +40,8 @@ export function gearTipLines(g, progress = null) {
   }
   const proc = procLine(g.id, g.type === 'weapon').trim();
   if (proc) out.push(line(`Chance on hit: ${proc.replace(/^On hit, /, '')}`, 'good'));
+  const ench = progress?.enchantOf?.(g.id);
+  if (ench) out.push(line(enchantLine(ench), 'good'));
   const set = g.type !== 'weapon' && g.set ? setById(g.set) : null;
   if (set?.bonus) out.push(line(`Set: ${set.bonus}${progress?.setComplete?.(set.id) ? ' (active)' : ''}`, progress?.setComplete?.(set.id) ? 'good' : 'dim'));
   for (const r of gearReqs(g)) {

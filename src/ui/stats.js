@@ -80,6 +80,12 @@ export function mountStats(body, game, initial = null) {
           game.hud.openPanel('fletching', game);
           return;
         }
+        // Enchanting too: its tile opens the Enchanting window, where gear from the bag is enchanted.
+        if (id === 'enchanting') {
+          game.audio.select();
+          game.hud.openPanel('enchanting', game);
+          return;
+        }
         sel = id;
         game.audio.select();
         paint();

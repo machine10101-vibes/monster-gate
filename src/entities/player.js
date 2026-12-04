@@ -1,3 +1,4 @@
+import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import * as THREE from 'three';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, POTION_HELD, S } from './humanoid.js';
 import { BOW_READY_PITCH, DUAL_KINDS, gripRoll, swingRoll, bendBowString } from './weaponModels.js';
@@ -295,7 +296,7 @@ export class Player {
       const faith = this.faithT > 0 ? this.faithDr || 0 : 0;
       // Titan's Guard and Guardian of Light lift the usual ceiling on damage reduction.
       const cap = this.titanT > 0 || this.guardianT > 0 ? 0.82 : 0.72;
-      const dr = Math.min(cap, this.reduction + (mods.dr || 0) + (this.shielding ? mods.blockDr || 0 : 0) + (this.bulwarkT > 0 ? 0.45 : 0) + faith);
+      const dr = Math.min(cap, this.reduction + (mods.dr || 0) + (this.shielding ? mods.blockDr || 0 : 0) + (this.bulwarkT > 0 ? 0.45 : 0) + (this.enchBarrierT > 0 ? 0.3 : 0) + faith);
       dmg = mitigatedDamage(dmg, g.progress?.level?.('defense') || 1, dr);
     }
     this.hp = Math.max(0, this.hp - dmg);
@@ -305,6 +306,8 @@ export class Player {
     if (this.retribT > 0) g.retaliate?.(fromX, fromZ, this.retribPower || 8, 'spell');
     if (this.guardianT > 0 && !(this.retribT > 0)) g.retaliate?.(fromX, fromZ, this.guardianPower || 10, 'spell');
     if (g.progress?.hasSkill?.('icebarrier')) g.retaliate?.(fromX, fromZ, 0, 'chill');
+    // Armor enchantments that answer a blow (thorns, wards, barriers).
+    if (this.hp > 0) onEnchantHurt(g, fromX, fromZ);
     this.hurtT = 0.4;
     const auto = !!g.debug?.autoAttack;
     this.knock.set((dx / d) * (auto ? 0 : knock), 0, (dz / d) * (auto ? 0 : knock));
@@ -324,6 +327,8 @@ export class Player {
     g.hitstop(0.07);
     if (this.state === 'gather') g.gather.cancel();
     if (!auto && (this.state === 'attack' || this.state === 'use')) this.setState('idle');
+    // Phoenix: a killing blow leaves the hunter standing, once in a while.
+    if (this.hp <= 0 && phoenixRebirth(g)) return true;
     if (this.hp <= 0) this.die();
     return true;
   }
@@ -612,7 +617,8 @@ export class Player {
 
     let speed = 0;
     const moveDir = new THREE.Vector3();
-    const agi = 1 + (g.progress.level('agility') - 1) * 0.003;
+    // Agility, and enchantments of swiftness (src/systems/enchanting.js keeps g.enchantState fresh).
+    const agi = (1 + (g.progress.level('agility') - 1) * 0.003) * (1 + (g.enchantState?.mods?.speed || 0));
     switch (this.state) {
       case 'roll': {
         const t = this.stateT / this.stateDur;

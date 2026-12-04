@@ -1041,6 +1041,8 @@ export class World {
       otr_ranger: { x: 58.0, z: 77.4 },
       otr_mage: { x: 78.2, z: 77.4 },
       otr_paladin: { x: 86.2, z: 78.2 },
+      // The Enchanting Trainer, on the cobbles south-west of the well.
+      otr_enchanter: { x: 68.0, z: 81.6 },
     };
   }
 
