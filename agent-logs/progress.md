@@ -1108,3 +1108,10 @@
 - Not checked: trophies during attack, roll and block animations (clipping in motion); the catalog's single-piece previews on the old body; frame rate with many trophy-wearing players on screen or on phones; a real two-client World 1 session showing the class kit arriving from the server; tiger, raptor, rex, pirate and knight gear got no new ornaments (already bespoke).
 - Deployment: not published. Needs the Render server deploy as well as the client when published (server sends the class).
 - test:persistence: # pass 41 # fail 0 
+
+### 2026-12-04 — Noreldin land-tile environment audit
+- Audited land seams, road and river continuity, collision-sensitive prop placement, and frozen biome transitions.
+- Changed Arctic and Frostshore snow masks to continuous noise-warped coverage so thaw lines wander naturally instead of following square tile boundaries.
+- Fixed Arctic dressing to use both coordinates for snow coverage and kept trees, boulders and ice structures two cells clear of roads.
+- Verification: npm ci; 35/35 focused terrain tests passed; npm run build passed.
+- Publishing: GitHub Pages run 811 completed successfully for commit 697d6604bb618b69c369fb0155599c1b2fbe1352.
