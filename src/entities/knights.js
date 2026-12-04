@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { VoxelModel, RNG, hash3, shade, mix } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
-import { meshFrom, splitLimb, relief, buildHeld } from './humanoid.js';
+import { meshFrom, meshGear, splitLimb, relief, buildHeld } from './humanoid.js';
 import { buildShieldModel, gripRoll } from './weaponModels.js';
 import { HOLY, DEMON } from '../data/knights.js';
 import { J, pick, frontZ, backZ, topY, ell, spike, tube, skin, edgeOf, inlay, crossAt } from './knightKit.js';
@@ -579,7 +579,7 @@ export function buildDemonKnight() {
   rig.parts.weapon = sw;
 
   const sm = buildShieldModel('demonset');
-  const shieldMesh = meshFrom(sm.M, sm.ox, sm.oy, sm.oz, toonMaterial({ vertexColors: true }), sm.size);
+  const shieldMesh = meshGear(sm, toonMaterial({ vertexColors: true }));
   shieldMesh.rotation.x = Math.PI / 2;
   shieldMesh.scale.setScalar(2.05);
   const sh = new THREE.Group();

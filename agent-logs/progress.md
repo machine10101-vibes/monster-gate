@@ -1085,3 +1085,13 @@
 - Verification: `npx vite build` ok; `npm test` 943/0; `node server/scripts/smoke.mjs` ok. Browser: 12 NPCs rendered close up (Mira, Bram, Lira, Old Tobin, the child, Dalla, the four Oakhollow trainers, a Gilantre guard, Sela), no page errors.
 - Not checked: every one of the 135 NPCs individually; Falenstine, Exchange, elf and tribe folk viewed (same builder); NPC walk animation in motion; frame rate in crowded Falenstine. Other players in World 1 (`remote.js`) still use the old body: not an NPC, left for a separate change.
 - Deployment: not published.
+
+## 2026-12-04 — Weapons and armour at double voxel resolution with a detail pass
+- Change: new `src/entities/gearDetail.js`. Weapons, shields, spell books, necklaces, rings (`meshGear` in `humanoid.js`) and worn armour (`meshPart` when hd) are now refined to double resolution with rounded outer edges, then get a detail pass: edge highlights, darkened creases, panel-line seams between different materials, brushed streaks, sheen and nicks on metal, grain on wood and leather. Glowing voxels are left alone. On the body the pass touches only voxels the armour painted (new `GEAR_BIT` flag, cleared before meshing), so skin and hair are unchanged.
+- Covered: every themed held weapon, themed shields, books, necklaces, catalog previews (weapon, shield, book, necklace, ring, armour piece), the demon knight shield and the Yeti King axe.
+- Limit: models over 20,000 solid voxels stay at base resolution (`GEAR_HD_LIMIT`); only the Volcanum Wing (26,430) exceeds it, it would be about 273k triangles doubled.
+- Cost measured in a browser: about 50 ms per weapon build, 148–236 ms to rebuild a full armour set (iron, Darksycle, Volcanum); weapon triangle count about 4x.
+- Verification: `npx vite build` ok; `npm test` 943/0 on four runs, 942/1 on the first (see failures.md, not reproduced); `node server/scripts/smoke.mjs` ok. Browser: before/after sheets of weapons, shields and books, and the hunter wearing three armour sets, no page errors.
+- Not checked: every weapon and armour set individually; frame rate with many armoured players on screen; low-end phones; attack animations with the new meshes in motion. `npm run test:persistence` not run (no save data touched).
+- Not done: "more customization" (needs a decision from the user; dye colours would add a saved field).
+- Deployment: not published.

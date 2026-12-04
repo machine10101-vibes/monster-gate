@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { hash3, jitter, shade } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { sculptKit, lit } from './sculptKit.js';
-import { meshFrom as plainMesh } from './humanoid.js';
+import { meshGear } from './humanoid.js';
 import { buildWeaponVoxels } from './weaponModels.js';
 
 /**
@@ -517,7 +517,7 @@ export function buildYetiKingModel() {
   const axe = buildWeaponVoxels('yetikingaxe');
   if (axe) {
     const AXE = 0.026;
-    const g = plainMesh(axe.M, axe.ox, axe.oy, axe.oz, mat, AXE);
+    const g = meshGear(axe, mat, AXE);
     const grip = new THREE.Group();
     grip.position.set(0, -24.5 * U, 2.4 * U);
     grip.rotation.x = -0.35;
