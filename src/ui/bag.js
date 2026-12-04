@@ -85,7 +85,7 @@ export function mountBag(body, game, options = {}) {
     root.appendChild(capacity);
     const hint = document.createElement('p');
     hint.className = 'bag-hint';
-    hint.textContent = assignSlot == null ? 'Hold an item to Use or Drop it. On desktop, right-click works too.' : `Choose an item to place in hotbar slot ${assignSlot + 1}.`;
+    hint.textContent = assignSlot == null ? 'Click an item to use, equip or drop it. Hover over it to read its details.' : `Choose an item to place in hotbar slot ${assignSlot + 1}.`;
     root.appendChild(hint);
 
     const tabs = document.createElement('div');

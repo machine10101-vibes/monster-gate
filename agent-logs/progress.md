@@ -1197,3 +1197,15 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Not verified:** procs in a World 1 session, the look of each effect at normal camera framing (screenshots caught them at the screen edge), balance of the chances.
 
 **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — Item hover cards; bag detail card removed
+
+**Task:** weapon and gear descriptions shown as a hover card in the style of the user's reference; remove the side description card from the inventory.
+
+**Change:** new `src/ui/itemTip.js` (name in quality colour, type/hands, damage, speed, DPS, reach, defense, green "Chance on hit", set bonus, requirements in red when unmet, yellow lore, drop source and chance, sell price). `src/ui/bag.js`: side detail card removed, grid takes the full width, hover shows the card, click opens the item's actions (all of them, headed by the same card for touch), click assigns directly when a hotbar slot is waiting. `src/ui/gear.js`: equipped slots and gear list use the same card. `tests/mg-item-hotbar.test.js` updated for the removed card.
+
+**Verification:** `npx vite build` passed; `npm test` 975/975; smoke ok. Browser: hovered three gear pieces in the bag (card rendered, rare name in orange, proc line green, drop chance shown); clicked one (menu showed card with Equip and Drop); no detail card in the DOM; no page errors.
+
+**Not verified:** the gear panel's hover card, touch layout on a phone, hotbar-assign click, multi-action items (fish Eat/Cook, bones, logs) through the new menu.
+
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
