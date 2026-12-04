@@ -17,7 +17,9 @@ test('item hotbar hold opens inventory assignment and lock is persisted in setti
 test('inventory exposes carried items as hotbar assignment choices', () => {
   assert.match(bag, /let tab = 'bag'/);
   assert.doesNotMatch(bag, /\['carried', 'Hotbar'\]/);
-  assert.match(bag, /Assign to hotbar slot/);
+  // A click on an item places it in the waiting hotbar slot (the side detail card and its button are gone).
+  assert.match(bag, /if \(assignable\) onAssign\(/);
+  assert.doesNotMatch(bag, /bag-detail/);
   assert.match(bag, /slotIndex: i/);
   assert.match(main, /assignHotbarItem\(slot, item, sourceSlot\)/);
 });
