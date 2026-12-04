@@ -11,6 +11,20 @@ import { W, ZONE } from './terrain.js';
 export const K_ICE = 7;
 const TAU = Math.PI * 2;
 
+/**
+ * Continuous, noise-warped snow coverage. The same mask paints terrain and
+ * chooses props so a biome edge cannot become a straight tile-wide stripe.
+ */
+export function snowCoverAt(spec, x, z) {
+  if (!spec.blend) return 1;
+  const gx = (spec.ox || 0) + x;
+  const gz = (spec.oz || 0) + z;
+  const broad = (fbm(gx * 0.035, gz * 0.035, spec.seed + 71, 3) - 0.5) * 18;
+  const fine = (fbm(gx * 0.11, gz * 0.11, spec.seed + 89, 2) - 0.5) * 7;
+  if (spec.blend.s) return smoothstep(2, spec.blend.s, W - 1 - z + broad + fine);
+  return smoothstep(2, spec.blend.w, x + broad + fine);
+}
+
 const angDiff = (a, b) => {
   let d = (b - a) % TAU;
   if (d > Math.PI) d -= TAU;
@@ -115,8 +129,8 @@ export function paintArcticCell(out, H, x, z, kind, isPath, n, spec) {
   const slope = localSlope(H, x, z);
   const n2 = fbm(x * 0.09 + 3, z * 0.09, spec.seed + 6, 2);
   // Snow cover rises away from a greener neighbour: from the west edge (Snowfall) or the south edge (Frostshore).
-  const sa0 = spec.blend ? (spec.blend.s ? smoothstep(1, spec.blend.s, W - 1 - z) : smoothstep(1, spec.blend.w, x)) : 1;
-  const sa = spec.blend ? clamp(sa0 + (n - 0.5) * 0.75, 0, 1) : 1;
+  const sa0 = snowCoverAt(spec, x, z);
+  const sa = spec.blend ? clamp(sa0 + (n - 0.5) * 0.42, 0, 1) : 1;
   out.forest[i] = 0;
   const set = (zone, top, r, g, b) => {
     out.zone[i] = zone;
@@ -201,7 +215,15 @@ export function dressArctic(world, land, spec) {
   const cellOk = (lx, lz, lo, hi) => {
     const i = lz * W + lx;
     const h = data.H[i];
-    return !data.pathMask[i] && h >= lo && h <= hi && data.top[i] !== TILE.ICE;
+    if (data.pathMask[i] || h < lo || h > hi || data.top[i] === TILE.ICE || data.zone[i] === ZONE.WATER) return false;
+    // Leave a usable verge around every road. Large trees, ice spires and
+    // boulders may visually clear one road cell while their collision does not.
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+      const x = lx + dx;
+      const z = lz + dz;
+      if (x >= 0 && z >= 0 && x < W && z < W && data.pathMask[z * W + x]) return false;
+    }
+    return true;
   };
   const mesa = spec.mesa;
   const onMesaTop = (lx, lz) => {
@@ -217,7 +239,7 @@ export function dressArctic(world, land, spec) {
     }
     return placed;
   };
-  const snowAmt = (lx, lz) => (spec.blend ? (spec.blend.s ? smoothstep(4, spec.blend.s, W - 1 - lz) : smoothstep(4, spec.blend.w, lx)) : 1);
+  const snowAmt = (lx, lz) => snowCoverAt(spec, lx, lz);
   const pad = (lx, lz) => (spec.pads || []).some(([cx, cz, r]) => Math.hypot(lx - cx, lz - cz) < r * 1.2);
 
   scatter(D.pines, 1, D.pines * 14, (lx, lz, n) => {
@@ -243,28 +265,28 @@ export function dressArctic(world, land, spec) {
   });
 
   scatter(D.dead, 2, D.dead * 20, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.4, 7) || onMesaTop(lx, lz) || pad(lx, lz) || snowAmt(lx) < 0.6) return false;
+    if (!cellOk(lx, lz, 1.4, 7) || onMesaTop(lx, lz) || pad(lx, lz) || snowAmt(lx, lz) < 0.6) return false;
     return place(A.deadTrees[n % A.deadTrees.length], lx, lz, n * 1.7, 0.85 + hash2(n, 3, seed) * 0.5, { r: 1.2, collide: 0.3, occ: 1.1 });
   });
 
   scatter(D.bushes, 3, D.bushes * 12, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.4, 7) || pad(lx, lz) || snowAmt(lx) < 0.5) return false;
+    if (!cellOk(lx, lz, 1.4, 7) || pad(lx, lz) || snowAmt(lx, lz) < 0.5) return false;
     return place(A.frostBushes[n % A.frostBushes.length], lx, lz, n, 0.8 + hash2(n, 5, seed) * 0.5, { r: 0.8, collide: 0.35, occ: 0.7 });
   });
 
   scatter(D.flowers, 4, D.flowers * 12, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.4, 6.5) || snowAmt(lx) < 0.6) return false;
+    if (!cellOk(lx, lz, 1.4, 6.5) || snowAmt(lx, lz) < 0.6) return false;
     return place(A.frostFlowers[n % A.frostFlowers.length], lx, lz, n, 1, { r: 0.5, opts: { cover: true }, light: n % 5 === 0 ? [0x7fd0ff, 0.35] : null });
   });
 
   scatter(D.clusters, 5, D.clusters * 14, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.2, 7.6) || onMesaTop(lx, lz) || pad(lx, lz) || snowAmt(lx) < 0.7) return false;
+    if (!cellOk(lx, lz, 1.2, 7.6) || onMesaTop(lx, lz) || pad(lx, lz) || snowAmt(lx, lz) < 0.7) return false;
     const s = 0.8 + hash2(n, 3, seed) * 0.8;
     return place(A.iceClusters[n % A.iceClusters.length], lx, lz, n * 2.1, s, { r: 1.4 * s, collide: 0.7 * s, occ: 1.5 * s, light: n % 3 === 0 ? [0x7fd0ff, 0.9 * s] : null });
   });
 
   scatter(D.spires, 6, D.spires * 16, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.2, 7.6) || onMesaTop(lx, lz) || pad(lx, lz) || snowAmt(lx) < 0.8) return false;
+    if (!cellOk(lx, lz, 1.2, 7.6) || onMesaTop(lx, lz) || pad(lx, lz) || snowAmt(lx, lz) < 0.8) return false;
     const s = 0.9 + hash2(n, 3, seed) * 0.8;
     return place(A.iceSpires[n % A.iceSpires.length], lx, lz, n * 1.3, s, { r: 2.6 * s, collide: 1.0 * s, occ: 2.2 * s });
   });
@@ -280,22 +302,22 @@ export function dressArctic(world, land, spec) {
   });
 
   scatter(D.mounds, 9, D.mounds * 8, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.2, 8) || snowAmt(lx) < 0.7) return false;
+    if (!cellOk(lx, lz, 1.2, 8) || snowAmt(lx, lz) < 0.7) return false;
     return place(A.snowMounds[n % A.snowMounds.length], lx, lz, n * 0.9, 0.7 + hash2(n, 3, seed) * 0.7, { r: 0.7, opts: { cover: true } });
   });
 
   scatter(D.snowmen, 10, 200, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 2, 5.5) || snowAmt(lx) < 0.9) return false;
+    if (!cellOk(lx, lz, 2, 5.5) || snowAmt(lx, lz) < 0.9) return false;
     return place(A.snowman[n % A.snowman.length], lx, lz, hash2(n, 2, seed) * 6.28, 1.15, { r: 1.2, collide: 0.5, occ: 1 });
   });
 
   scatter(5, 11, 120, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.6, 6) || pad(lx, lz) || snowAmt(lx) < 0.7) return false;
+    if (!cellOk(lx, lz, 1.6, 6) || pad(lx, lz) || snowAmt(lx, lz) < 0.7) return false;
     return place(A.frozenLogs[n % A.frozenLogs.length], lx, lz, n * 1.1, 0.9, { r: 1.6, collide: 0.8, occ: 1.4 });
   });
 
   scatter(3, 12, 100, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 1.6, 7) || pad(lx, lz) || snowAmt(lx) < 0.7) return false;
+    if (!cellOk(lx, lz, 1.6, 7) || pad(lx, lz) || snowAmt(lx, lz) < 0.7) return false;
     return place(A.cairn[n % A.cairn.length], lx, lz, n, 0.95 + hash2(n, 3, seed) * 0.3, { r: 1, collide: 0.5, occ: 0.9 });
   });
 
