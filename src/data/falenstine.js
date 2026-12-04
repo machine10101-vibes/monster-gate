@@ -65,7 +65,8 @@ export const FALENSTINE = {
  * east of the pier and `shipDz` down it, Captain Merrow stands on the pier, and a hunter returning from
  * Falenstine lands on the pier `landingDz` down it. The pier stands at x -183.5, z 388 on the overworld.
  */
-export const SHORE_DOCK = { shipDx: 11, shipDz: 24, captainDx: 1.2, captainDz: 21, landingDz: 12 };
+// The royal galleon lies clear of the beach and of the fishing platform's casting spots, its stern past the surf.
+export const SHORE_DOCK = { shipDx: 16.5, shipDz: 42, captainDx: 1.2, captainDz: 21, landingDz: 12 };
 export const SHORE_PIER = { x: SHORE_PIER_X, z: SHORE_PIER_Z };
 
 /** World position a hunter lands on at the Pirate Shore pier. */

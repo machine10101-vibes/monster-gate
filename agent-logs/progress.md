@@ -1359,3 +1359,32 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Persistence not touched; `npm run test:persistence` not run.
 
 **Deployment:** not published.
+
+## 2026-12-04 — Task N: Pirate Shore docks, roads and ships
+**Request:** "Go over the pirate shore in noreldin and make sure there are no trees on the docks or roads and that the ships are all the way in the water".
+
+**Audit (browser, Pirate Shore and Shellbeach next to it):**
+- One palm stood on the long fishing pier.
+- The royal galleon's stern lay about 12 units up the beach.
+- The brown and black pirate ships' sterns sat in the surf. Their hulls overlapped their piers by about 0.5 units, and the galleon covered the fishing platform's east casting spots.
+- No trees stood on any road.
+
+**Fixes:**
+- `world.free` now refuses any spot on or overhanging a dock, so later passes (enrich) cannot plant on piers.
+- Piers and ship berths are claimed before the beach is planted, and the whole pier length is claimed (before, only a disc at its middle).
+- Ships moor at named berths (`SHIP_BERTH`, `berthRect` in src/world/jungle.js):
+  - pirate ships 7.2 off their pier, 32 out from its root;
+  - the galleon 16.5 off and 42 out (`SHORE_DOCK`).
+- The sea bed under each berth is dredged to -2.6, and only where it was already sea. Ship colliders now cover the whole hull.
+- Captain Merrow's spot and the voyage landing are unchanged.
+
+**Verification (run):**
+- Browser audit after the fix:
+  - Trees on docks or roads: 0 on both tiles.
+  - Under all three hulls the ground is at most -2.5 against a keel at -1.89, so no cell is above the keel.
+  - Screenshots of all three ships. No page errors.
+- `npx vite build`: ok.
+- `npm test`: 1010/1010 on the second run. The first run had one chance failure in the Grandiose AI test (see failures.md).
+- Server tests 120/120. Smoke ok.
+
+**Deployment:** not published.

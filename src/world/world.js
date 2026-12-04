@@ -380,6 +380,8 @@ export class World {
   }
 
   free(x, z, r) {
+    // Docks and piers are walkways: nothing stands on them or hangs over their edges.
+    if (this.docks) for (const d of this.docks) if (x > d.x0 - r - 0.6 && x < d.x1 + r + 0.6 && z > d.z0 - r - 0.6 && z < d.z1 + r + 0.6) return false;
     const c = 2;
     const reach = Math.ceil((r + 3) / c);
     for (let dz = -reach; dz <= reach; dz++)

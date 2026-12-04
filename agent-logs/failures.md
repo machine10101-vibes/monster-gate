@@ -601,3 +601,14 @@
   - Pads now count as road junctions in the test.
   - End ramps are capped at 40% of a canyon's length, and Copperbluff is now 3 points long.
   - 10/10 pass.
+
+## 2026-12-04 — Task N: flaky Grandiose AI test (pre-existing, not caused by this change)
+- **Task:** Pirate Shore docks and ships. **Iteration:** 1.
+- **Attempted approach:** full `npm test` after the berth and pier changes.
+- **Exact error:** `not ok 312 - he uses his whole arsenal, stays in the water and hurts the hunter` (tests/grandiose-ai.test.js:60), `error: 'used dive'`.
+- **Root cause:** the test draws on chance. It checks that a random fight used every skill, and one run never rolled `dive`. It shares no code with jungle.js or world.free. This is probably also the unnamed single failure logged for Task J.
+- **Retry reason:** to confirm it was chance, not this change.
+- **Outcome:**
+  - The file alone passed 3 of 3 runs.
+  - The full suite then passed 1010/1010.
+  - Not fixed here; the test should be seeded so it cannot fail by chance (proposed, needs approval).
