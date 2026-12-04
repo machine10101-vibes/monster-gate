@@ -18,7 +18,7 @@ import { greedyMesh } from './greedyMesh.js';
  * patches so the greedy mesher can fold the extra detail into few triangles.
  */
 const U = 0.032;
-const DETAIL = globalThis.__orcK || 1.5;
+const DETAIL = globalThis.__orcK || 1.35;
 const kit = sculptKit(DETAIL, U);
 const { K, put, newModel, blob, tube, curve } = kit;
 const VS = U / K;
