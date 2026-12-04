@@ -1,5 +1,6 @@
 import { MARKET, CATEGORIES, FAMILIES, SORTS, feeFor, payoutFor, subsFor, tradeable, marketMessage, TRADEABLE } from '../data/market.js';
 import { flushThumbs, renderThumb } from './catalog.js';
+import { isWorldOnline } from '../net/worldPlay.js';
 
 /**
  * The Gilantre Exchange panel. Four tabs:
@@ -72,8 +73,23 @@ export function sellable(game, vault) {
   return out.sort((a, b) => b.max - a.max || a.t.name.localeCompare(b.t.name));
 }
 
+export function exchangeStatus(mmo, search = '') {
+  if (mmo?.marketReady) return 'ready';
+  if (mmo?.replacedHold) return 'replaced';
+  if (mmo?.authHold || mmo?.you?.guest === true) return 'signin';
+  if (isWorldOnline(search) || (mmo && !mmo.closed)) return mmo?.fatal ? 'unavailable' : 'connecting';
+  return 'solo';
+}
+
+const OFFLINE_COPY = {
+  solo: ['The Exchange trades on World 1', 'Sign in and choose World 1 to browse, buy and sell with other hunters.'],
+  connecting: ['Connecting to World 1', 'The Exchange will open automatically when your World 1 connection is ready.'],
+  signin: ['World 1 sign-in required', 'Sign in again to use your World 1 gold and listings.'],
+  replaced: ['World 1 is open on another device', 'Use the World 1 reconnect control if you want to play here instead.'],
+  unavailable: ['World 1 is unavailable', 'Reconnect to World 1 when it is available to use the Exchange.'],
+};
+
 export function mountExchange(body, game) {
-  const mmo = game.mmo;
   const state = {
     tab: 'browse',
     filters: { q: '', category: 'all', sub: '', family: '', minLevel: 0, maxLevel: 0, minPrice: 0, maxPrice: 0, sort: 'price' },
@@ -95,7 +111,15 @@ export function mountExchange(body, game) {
   const root = el('div', 'ex');
   body.appendChild(root);
 
-  const online = () => !!mmo?.marketReady;
+  const online = () => !!game.mmo?.marketReady;
+  const request = (type, body) => game.mmo?.marketRequest?.(type, body)
+    ?? Promise.resolve({ ok: false, code: 'market_offline' });
+  const mode = () => exchangeStatus(game.mmo, globalThis.location?.search);
+  let connectionEpoch = 0;
+  let lastMode;
+  let lastClient;
+  let lastSocket;
+  let lastIdentity;
   const say = (text, bad = false) => {
     state.note = text;
     state.noteBad = bad;
@@ -105,8 +129,9 @@ export function mountExchange(body, game) {
 
   async function loadMine() {
     if (!online()) return;
-    const r = await mmo.marketRequest('market_mine');
-    if (!alive) return;
+    const epoch = connectionEpoch;
+    const r = await request('market_mine');
+    if (!alive || epoch !== connectionEpoch) return;
     if (r.ok) state.mine = r;
     else fail(r);
     paint();
@@ -118,7 +143,7 @@ export function mountExchange(body, game) {
     const mySeq = ++seq;
     state.loading = true;
     paintResults();
-    const r = await mmo.marketRequest('market_search', { ...state.filters, page: state.page });
+    const r = await request('market_search', { ...state.filters, page: state.page });
     if (!alive || mySeq !== seq) return;
     state.loading = false;
     if (r.ok) state.results = r;
@@ -141,13 +166,16 @@ export function mountExchange(body, game) {
     crest.append(el('b', null, 'Trade with every hunter on World 1'), el('small', null, at() ? 'You are at the Exchange.' : 'Browse anywhere. Trade at the Exchange, outside Gilantre\'s east gate.'));
     const purse = el('div', 'ex-purse');
     const vault = state.mine?.vault;
-    purse.append(el('span', 'ex-coin', `${fmt(vault ? vault.gold : 0)}`), el('small', null, 'World 1 gold'));
+    purse.append(el('span', 'ex-coin', vault ? fmt(vault.gold) : '—'), el('small', null, 'World 1 gold'));
     head.append(crest, purse);
     root.appendChild(head);
 
-    if (!online()) {
+    const availability = mode();
+    if (availability !== 'ready') {
       const off = el('div', 'ex-offline');
-      off.append(el('b', null, 'The Exchange trades on World 1'), el('p', null, 'Sign in and choose World 1 to browse, buy and sell with other hunters. Items and gold you trade are held on the World 1 server.'));
+      off.setAttribute('role', 'status');
+      const [title, description] = OFFLINE_COPY[availability];
+      off.append(el('b', null, title), el('p', null, description));
       root.appendChild(off);
       return;
     }
@@ -334,7 +362,7 @@ export function mountExchange(body, game) {
     }
     const grid = el('div', 'ex-grid');
     const now = Date.now();
-    const gold = state.mine?.vault?.gold ?? Infinity;
+    const gold = state.mine?.vault?.gold ?? 0;
     for (const l of r.listings) {
       const t = tradeable(l.kind, l.itemId);
       const card = el('div', 'ex-card' + (l.mine ? ' mine' : ''));
@@ -367,7 +395,7 @@ export function mountExchange(body, game) {
     const gold = state.mine?.vault?.gold ?? 0;
     ask(`Buy ${l.name}${l.qty > 1 ? ' x' + l.qty : ''}?`, `${fmt(l.price)} gold from ${l.seller}. You will have ${fmt(gold - l.price)} World 1 gold left.`, 'Buy', async () => {
       state.busy = true;
-      const r = await mmo.marketRequest('market_buy', { listingId: l.id });
+      const r = await request('market_buy', { listingId: l.id });
       state.busy = false;
       if (!alive) return;
       if (!r.ok) {
@@ -510,8 +538,9 @@ export function mountExchange(body, game) {
   }
 
   async function goingRate(t) {
-    const r = await mmo.marketRequest('market_search', { q: t.name, category: t.category, sort: 'unit', page: 0 });
-    if (!alive || state.sellPick !== t.kind + ':' + t.id) return;
+    const epoch = connectionEpoch;
+    const r = await request('market_search', { q: t.name, category: t.category, sort: 'unit', page: 0 });
+    if (!alive || epoch !== connectionEpoch || state.sellPick !== t.kind + ':' + t.id) return;
     state.going = r.ok ? { total: r.listings.filter((l) => l.itemId === t.id).length, listings: r.listings.filter((l) => l.itemId === t.id) } : { total: 0, listings: [] };
     paintGoing();
   }
@@ -519,7 +548,7 @@ export function mountExchange(body, game) {
   async function listIt(t) {
     if (state.busy) return;
     state.busy = true;
-    const r = await mmo.marketRequest('market_list', { kind: t.kind, itemId: t.id, qty: t.stack ? state.sellQty : 1, price: state.sellPrice });
+    const r = await request('market_list', { kind: t.kind, itemId: t.id, qty: t.stack ? state.sellQty : 1, price: state.sellPrice });
     state.busy = false;
     if (!alive) return;
     if (!r.ok) {
@@ -561,7 +590,7 @@ export function mountExchange(body, game) {
             return;
           }
           state.busy = true;
-          const r = await mmo.marketRequest('market_cancel', { listingId: l.id });
+          const r = await request('market_cancel', { listingId: l.id });
           state.busy = false;
           if (!alive) return;
           if (!r.ok) {
@@ -596,7 +625,7 @@ export function mountExchange(body, game) {
         return;
       }
       state.busy = true;
-      const r = await mmo.marketRequest('market_collect');
+      const r = await request('market_collect');
       state.busy = false;
       if (!alive) return;
       if (!r.ok) {
@@ -635,20 +664,43 @@ export function mountExchange(body, game) {
     root.appendChild(back);
   }
 
-  game.exchangeRefresh = () => {
-    if (!alive) return;
-    loadMine();
-    if (state.tab === 'browse') search();
-  };
-
-  paint();
-  if (online()) {
-    loadMine();
-    search(true);
+  // A socket being open is not enough: wait for the authenticated welcome.
+  // On reconnect, only re-read the vault and listings. Never replay a trade.
+  function syncConnection() {
+    if (!alive) return false;
+    const client = game.mmo;
+    const now = mode();
+    const socket = now === 'ready' ? client.ws : null;
+    const identity = now === 'ready' ? client.you?.id : null;
+    if (now === lastMode && client === lastClient && socket === lastSocket && identity === lastIdentity) return false;
+    [lastMode, lastClient, lastSocket, lastIdentity] = [now, client, socket, identity];
+    connectionEpoch++;
+    seq++;
+    clearTimeout(searchTimer);
+    state.mine = state.results = state.going = null;
+    state.loading = false;
+    state.note = '';
+    state.sellPick = null;
+    paint();
+    if (now === 'ready') {
+      void loadMine();
+      if (state.tab === 'browse') void search();
+    }
+    return true;
   }
+
+  const refresh = () => {
+    if (!alive || syncConnection()) return;
+    void loadMine();
+    if (state.tab === 'browse') void search();
+  };
+  game.exchangeConnectionChanged = syncConnection;
+  game.exchangeRefresh = refresh;
+  syncConnection();
   return () => {
     alive = false;
     clearTimeout(searchTimer);
-    if (game.exchangeRefresh) game.exchangeRefresh = null;
+    if (game.exchangeConnectionChanged === syncConnection) game.exchangeConnectionChanged = null;
+    if (game.exchangeRefresh === refresh) game.exchangeRefresh = null;
   };
 }

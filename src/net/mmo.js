@@ -257,12 +257,16 @@ export class MmoClient {
   }
 
   setStatus(state, info) {
-    if (!this.view?.setStatus) return;
     try {
-      if (typeof state === 'string') this.view.setStatus(state, info);
-      else this.view.setStatus(state.status, state);
+      if (typeof state === 'string') this.view?.setStatus?.(state, info);
+      else this.view?.setStatus?.(state.status, state);
     } catch {
       /* view may not handle this status (e.g. waking) yet */
+    }
+    try {
+      if (this.game?.mmo === this) this.game.exchangeConnectionChanged?.();
+    } catch (err) {
+      this.game?.reportFault?.(err);
     }
   }
 
@@ -463,6 +467,7 @@ export class MmoClient {
       this.ws = null;
       try { prev.close(); } catch { /* already closing */ }
     }
+    this.you = null;
     this.setStatus(this.attempt ? 'reconnecting' : 'connecting');
     let ws;
     try {
@@ -472,7 +477,6 @@ export class MmoClient {
       return;
     }
     this.ws = ws;
-    this.you = null;
     const onOpen = () => {
       if (this.ws !== ws) return;
       const token = this.currentToken();
@@ -1166,7 +1170,8 @@ export class MmoClient {
 
   /** True while this hunter is signed in on World 1 and can use the Exchange. */
   get marketReady() {
-    return !!this.ws && this.ws.readyState === 1 && this.you?.guest === false;
+    return !this.closed && !this.replacedHold && !this.authHold
+      && this.ws?.readyState === 1 && this.you?.guest === false;
   }
 
   /** One Exchange request; resolves with the server's market_result (ok, code and data). */
@@ -1352,8 +1357,8 @@ export function attachMmo(game, view, opts = {}) {
     return null;
   }
   const client = new MmoClient(game, target, { ...opts, url });
-  client.connect();
   if (game) game.mmo = client;
+  client.connect();
   if (typeof window !== 'undefined') window.__mmo = client;
   return client;
 }
