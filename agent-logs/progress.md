@@ -1056,3 +1056,7 @@
 - Enforcement: `Progress.toggleWear` refuses a shield while a two-hander is worn and puts the shield away when one is equipped; `grantFound`/`craft` do not auto-equip against the rule; `enforceShieldRule()` normalises old saves in `applyGear`. `Game.selectSlot` stows the shield when any two-handed item is taken in hand (starter axe, hammer, bow included); `Game.wearPiece` refuses a shield with a toast; the Character screen marks shields "Needs free hand". No schema change.
 - Tests: new `tests/shield-two-hand.test.js` (4). Verification: `npx vite build` ok; `npm test` 941/0; `node server/scripts/smoke.mjs` ok; browser: shield on with blade, stowed on taking the axe, refused with the axe, back on with the blade, no page errors.
 - Not checked: remote players, other-hand art for wands/tomes with shield, persistence suite (no persistence change). Deployment: not published.
+
+## 2026-12-04 — Published shield rule
+- PR #422 merged to main (merge commit 21f733e6; main's title-logo/skin.css changes were merged in first). Render deploy dep-dc90jb40916s738ls3bg triggered; completion not checked.
+- Re-verified after the main merge: vite build ok, npm test 941/0. Smoke not re-run after the merge.
