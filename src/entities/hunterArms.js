@@ -225,3 +225,62 @@ export function clearAttackGrip(model, gripZ, twoHanded) {
   solveArm(armR, elbowR, hand, GRIP_TARGET, 1, 1);
   heldSlot.quaternion.copy(hand.getWorldQuaternion(HAND_ROT).invert().multiply(SHAFT_ROT));
 }
+
+const CARRY_TARGET = new THREE.Vector3();
+const CARRY_ROT = new THREE.Quaternion();
+const CARRY_HAND = new THREE.Quaternion();
+
+/**
+ * Take the weapon hand to the scabbard or the back carry, turning the weapon
+ * to lie as it does when stowed. A twin blade takes the other hand with it.
+ * A stowed hip weapon rides forward with the hand and slides home as it lets go.
+ */
+export function reachCarried(model, grip, weight) {
+  if (!grip) return;
+  const { armR, elbowR, hand, armL, elbowL, offhand, upper, heldSlot } = model;
+  const w = Math.max(0, Math.min(1, weight));
+  const [stowed, twin] = grip.slot.children;
+  if (stowed && grip.meet) stowed.position.copy(grip.pos).addScaledVector(grip.meet, w * w);
+  if (twin && grip.twinMeet) twin.position.copy(grip.twin).addScaledVector(grip.twinMeet, w * w);
+  if (w < 0.005) return;
+  grip.slot.updateWorldMatrix(true, false);
+  upper.updateWorldMatrix(true, false);
+  CARRY_TARGET.copy(grip.pos);
+  if (grip.meet) CARRY_TARGET.add(grip.meet);
+  grip.slot.localToWorld(CARRY_TARGET);
+  upper.worldToLocal(CARRY_TARGET).sub(armR.position);
+  solveArm(armR, elbowR, hand, CARRY_TARGET, w, 1);
+  armR.updateMatrixWorld(true);
+  grip.slot.getWorldQuaternion(CARRY_ROT).multiply(grip.quat);
+  heldSlot.quaternion.slerp(hand.getWorldQuaternion(CARRY_HAND).invert().multiply(CARRY_ROT), w);
+  if (grip.twin) {
+    CARRY_TARGET.copy(grip.twin);
+    if (grip.twinMeet) CARRY_TARGET.add(grip.twinMeet);
+    grip.slot.localToWorld(CARRY_TARGET);
+    upper.worldToLocal(CARRY_TARGET).sub(armL.position);
+    solveArm(armL, elbowL, offhand, CARRY_TARGET, w, -1);
+  }
+}
+
+/** Leave a stowed weapon exactly at rest once the hand is away. */
+export function settleCarried(grip) {
+  if (!grip) return;
+  const [stowed, twin] = grip.slot.children;
+  if (stowed) stowed.position.copy(grip.pos);
+  if (twin && grip.twin) twin.position.copy(grip.twin);
+}
+
+/**
+ * The moment of letting go: the weapon is seated where the hands actually
+ * hold it, however far the reach got, and slides home from there.
+ */
+export function seatCarried(model, grip) {
+  const { heldSlot, offhand } = model;
+  grip.slot.updateWorldMatrix(true, false);
+  heldSlot.updateWorldMatrix(true, false);
+  grip.meet = grip.slot.worldToLocal(heldSlot.getWorldPosition(new THREE.Vector3())).sub(grip.pos);
+  if (grip.twin) {
+    offhand.updateWorldMatrix(true, false);
+    grip.twinMeet = grip.slot.worldToLocal(offhand.getWorldPosition(new THREE.Vector3())).sub(grip.twin);
+  }
+}

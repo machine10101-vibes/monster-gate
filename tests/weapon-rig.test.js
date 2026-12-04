@@ -43,7 +43,10 @@ test('back carry and wrist grips stay aligned across the weapon catalog', () => 
     player.state = 'idle';
     const family = weaponFamily(item, held);
     const spear = family === 'spear';
-    for (let f = 0; f < (SUPPORT_FAMILIES.has(family) ? 35 : 2); f++) player.pose(1 / 60);
+    for (let f = 0; f < (SUPPORT_FAMILIES.has(family) ? 35 : 2); f++) {
+      player.tickStow(1 / 60);
+      player.pose(1 / 60);
+    }
     if (spear) assertSpearClearsTorso(m, held);
     if (SUPPORT_FAMILIES.has(family) && !spear) assertForwardGuard(m, held);
     assert.equal(m.hand.parent, m.wristR);
@@ -60,6 +63,8 @@ test('back carry and wrist grips stay aligned across the weapon catalog', () => 
       player.stateDur = item.dur * step.dur;
       for (let f = 0; f <= 16; f++) {
         player.stateT = f * player.stateDur / 16;
+        // The game loop runs the draw alongside the swing, so the first step starts from the scabbard.
+        player.tickStow(1/60);
         player.pose(1/60);
         if (spear) assertSpearClearsTorso(m, held);
         assert.ok(!m.torsoBounds.containsPoint(upperGrip(m, m.hand)), `${held} step ${i + 1} frame ${f}: primary grip enters chest`);

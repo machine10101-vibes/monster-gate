@@ -593,6 +593,8 @@ export function buildHumanoid(o = {}) {
         const N = realLeg(side, c, seed, { legs: !!c.armor?.legs, boots: !!c.armor?.boots });
         const nSnap = N.data.slice();
         if (c.armor?.legs || c.armor?.boots) carryArmor(L, lSnap, N, 'leg');
+        // Wraps, straps and plates stop short of the inner thigh, so the legs stand apart.
+        for (let z = 0; z < N.sz; z++) for (let y = 0; y < N.sy; y++) for (let x = 0; x < REAL.legInner; x++) N.clear(mx(x), y, z);
         markGear(N, nSnap);
         return splitLimb3(N, 6.5, legTop, 6.5, mat, kneeY, ANKLE_Y, hd);
       }
@@ -810,6 +812,23 @@ export function syncCarriedWeapon(model, kind) {
       shieldBack.position.z -= shieldBounds.max.z - bounds.min.z + 0.012;
     }
   }
+}
+
+/**
+ * Where a carried weapon rests: its slot, and the grip's place and turn within
+ * it. Stows the weapon to measure it; the caller syncs the carry slots after.
+ */
+export function carriedGrip(model, kind) {
+  if (!kind) return null;
+  syncCarriedWeapon(model, kind);
+  const slot = HIP_WEAPONS.has(kind) ? model.hipSlot : model.backSlot;
+  const [weapon, twin] = slot.children;
+  if (!weapon) return null;
+  const grip = { slot, pos: weapon.position.clone(), quat: weapon.quaternion.clone(), twin: twin ? twin.position.clone() : null, meet: null };
+  // A hip scabbard is brought forward to meet the hand, then settles back behind the thigh.
+  // The hand and the hilt meet in front of the left hip, clear of whatever is worn on the chest.
+  if (slot === model.hipSlot) grip.meet = new THREE.Vector3(-0.1, 0.08, model.torsoBounds.max.z + 0.11).sub(slot.position).sub(grip.pos);
+  return grip;
 }
 
 function buildThemedShield(setId, mat) {

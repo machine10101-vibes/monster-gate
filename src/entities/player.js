@@ -1,18 +1,19 @@
 import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import * as THREE from 'three';
-import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, POTION_HELD, S } from './humanoid.js';
+import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, carriedGrip, POTION_HELD, S } from './humanoid.js';
 import { BOW_READY_PITCH, DUAL_KINDS, gripRoll, swingRoll, bendBowString } from './weaponModels.js';
 import { clamp, lerp } from '../engine/voxel.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
 import { WeaponTrail } from '../engine/trail.js';
-import { SpringSet } from '../engine/motion.js';
+import { SpringSet, smooth01 } from '../engine/motion.js';
 import { skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
-import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, solveArm, supportGripZ, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
+import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { weaponFamily, isTwoHandedFamily } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
 import { SKILL_POSES, samplePose } from './skillPoses.js';
+import { gait, gaitRate } from './hunterGait.js';
 import { mitigatedDamage } from '../data/combatStats.js';
 
 const R = 0.32;
@@ -88,6 +89,7 @@ export class Player {
     this.sipping = false;
     this.sipFrom = null;
     this.idleArm = 0;
+    this.stow = null;
     this.torchLight = new THREE.PointLight(0xffa850, 0, 10, 1.6);
     this.torchLight.position.set(0, 1.6, 0.4);
     this.obj.add(this.torchLight);
@@ -148,6 +150,7 @@ export class Player {
     this.model = next;
     this.pivot.add(next.root);
     this.heldKind = null;
+    this.stow = null;
     const kind = this.wantHeld;
     this.setHeld(kind);
     this.syncSheath();
@@ -155,6 +158,7 @@ export class Player {
 
   /** Equipped weapon to carry when it is not in the hand. */
   setSheath(kind) {
+    if (this.stow && this.stow.kind !== (kind || null)) this.endStow();
     this.sheathKind = kind || null;
     this.syncSheath();
   }
@@ -167,7 +171,76 @@ export class Player {
   drawWeapon() {
     if (!this.wantHeld || !this.sheathKind || this.wantHeld !== this.sheathKind) return;
     this.idleArm = 0;
-    if (this.heldKind !== this.wantHeld) this.showHeld(this.wantHeld);
+    const st = this.stow;
+    if (this.heldKind !== this.wantHeld) {
+      // The hand starts at the scabbard and comes away with the weapon.
+      const resume = st && st.kind === this.wantHeld ? st : null;
+      const grip = resume?.grip || carriedGrip(this.model, this.wantHeld);
+      const from = resume ? resume.w : 1;
+      this.showHeld(this.wantHeld);
+      this.syncSheath();
+      this.stow = grip ? { phase: 'out', t: 0, dur: DRAW_TIME, from, w: from, kind: this.wantHeld, grip } : null;
+    } else if (st && st.phase === 'in') {
+      this.cancelStow();
+    }
+  }
+
+  /** Let go of the scabbard: the hand eases back from wherever the reach had got to. */
+  cancelStow() {
+    const st = this.stow;
+    if (!st || st.phase === 'out') return;
+    st.phase = 'out';
+    st.t = 0;
+    st.dur = DRAW_TIME * 0.7;
+    st.from = st.w;
+  }
+
+  /**
+   * Sheathing and drawing. Putting a weapon away, the hand carries it to the
+   * hip or over the shoulder, leaves it there and comes back empty; a draw
+   * runs the other way. `stow.w` is how far the hand has gone to the carry.
+   */
+  tickStow(dt) {
+    const st = this.stow;
+    if (!st) return;
+    if (this.dead || this.state === 'roll') {
+      // No time for ceremony: finish the swap at once.
+      if (st.phase === 'in' && !st.done && this.heldKind === st.kind) this.showHeld(null);
+      this.endStow();
+      return;
+    }
+    if (st.phase === 'in') {
+      const interrupted = !st.done && (this.idleArm < 5 || this.shielding || this.sipping || this.heldKind !== st.kind);
+      if (interrupted) {
+        this.cancelStow();
+      } else {
+        st.t += dt;
+        const u = st.t / st.dur;
+        if (!st.done && u >= STOW_SEAT) {
+          st.done = true;
+          seatCarried(this.model, st.grip);
+          this.showHeld(null);
+        }
+        st.w = u < STOW_SEAT ? smooth01(u / (STOW_SEAT - 0.06)) : 1 - smooth01((u - STOW_SEAT - 0.06) / (1 - STOW_SEAT - 0.06));
+        if (u >= 1) this.endStow();
+        return;
+      }
+    }
+    // An attack does not wait for the draw. From the hip the hand whips out of the
+    // scabbard into the swing; from the back the wind-up itself is the draw, since
+    // easing a hand from behind the shoulder mid-swing would pass through the body.
+    if (this.state === 'attack' && st.grip.slot === this.model.backSlot) {
+      this.endStow();
+      return;
+    }
+    st.t += dt * (this.state === 'attack' ? 2.2 : 1);
+    st.w = st.from * (1 - smooth01(st.t / st.dur));
+    if (st.t >= st.dur) this.endStow();
+  }
+
+  endStow() {
+    settleCarried(this.stow?.grip);
+    this.stow = null;
   }
 
   /** After five quiet seconds the equipped weapon returns to the back. */
@@ -184,7 +257,12 @@ export class Player {
     }
     if (this.shielding) return;
     this.idleArm += dt;
-    if (this.idleArm >= 5 && this.heldKind) this.showHeld(null);
+    if (this.idleArm >= 5 && this.heldKind && !this.stow) {
+      const grip = carriedGrip(this.model, weapon);
+      this.syncSheath();
+      if (grip) this.stow = { phase: 'in', t: 0, dur: STOW_TIME, w: 0, kind: weapon, grip };
+      else this.showHeld(null);
+    }
   }
 
   setHeld(kind) {
@@ -751,7 +829,7 @@ export class Player {
     }
     const moving = this.speed > 0.4 && this.state !== 'dead';
     this.moveAmt = lerp(this.moveAmt, moving ? clamp(this.speed / 4.7, 0.3, 1.4) : 0, Math.min(1, dt * 12));
-    this.cycle += dt * (this.speed * 2.2 + 0.01);
+    this.cycle += dt * (this.speed * gaitRate(this.moveAmt) + 0.01);
     const foot = Math.floor(this.cycle / Math.PI);
     if (foot !== this.footIdx) {
       this.footIdx = foot;
@@ -772,6 +850,7 @@ export class Player {
     }
 
     this.tickSheath(dt);
+    this.tickStow(dt);
     this.pose(dt);
     if (this.game.started) this._modelReady = true;
     this.syncObj();
@@ -1059,7 +1138,7 @@ export class Player {
     const ranged = !!step && this.attackItem?.kind === 'ranged';
     const k = step ? this.atkPose : null;
     const busy = this.state === 'roll' || this.state === 'dead' || this.state === 'stagger' || this.state === 'use' || this.state === 'gather';
-    const free = !busy && !this.shielding && !this.sipping && !(this.castT > 0) && !this.leapArm && !(this.leapT > 0) && !(this.hurtT > 0.15);
+    const free = !busy && !this.shielding && !this.sipping && !(this.stow?.w > 0.05) && !(this.castT > 0) && !this.leapArm && !(this.leapT > 0) && !(this.hurtT > 0.15);
     let want = 0;
     if (free) {
       if (ranged) want = clamp(k.two || 0, 0, 1);
@@ -1090,6 +1169,7 @@ export class Player {
     }
     if (drawW > 0.01) this.placeDrawHand(k, step, drawW);
     this.updateBowRig(ranged ? k : null, step, drawW);
+    if (this.stow) reachCarried(m, this.stow.grip, this.stow.w);
   }
 
   /** Bring the weapon arm onto the line of fire (straight arm), or the grip to a point by the shoulder. */
@@ -1235,10 +1315,10 @@ export class Player {
   pose(dt) {
     const m = this.model;
     const t = this.game.time;
-    const walk = Math.sin(this.cycle);
-    const cs = Math.cos(this.cycle);
     const mv = this.moveAmt;
     const run = Math.min(1.1, mv);
+    const step = gait(this.cycle, mv);
+    const armSwing = step.arm * (0.38 + 0.24 * step.run);
     const heldBlade = BLADES.has(this.heldKind);
     const heldFamily = weaponFamily({ kind: 'melee' }, this.heldKind);
     const twoHandHeld = isTwoHandedFamily(heldFamily);
@@ -1256,12 +1336,8 @@ export class Player {
     let headYaw = 0;
     let tilt = 0;
     let hipX = 0;
-    let legExtraL = 0;
-    let legExtraR = 0;
     let legLz = 0;
     let legRz = 0;
-    let liftL = 0;
-    let liftR = 0;
     let rate = 22;
 
     const idle = 1 - Math.min(1, mv * 2);
@@ -1286,21 +1362,18 @@ export class Player {
       armR = -0.88;
       armL = -0.18;
     }
-    armR += walk * 0.55 * mv * (heldBlade ? 0.4 : 1);
-    armL += twoHandHeld ? walk * 0.18 * mv : heldFamily === 'dual' ? -walk * 0.28 * mv : -walk * mv;
+    armR += armSwing * (heldBlade ? 0.45 : 1);
+    armL += twoHandHeld ? armSwing * 0.3 : heldFamily === 'dual' ? -armSwing * 0.5 : -armSwing * 1.25;
     const bothArms = twoHandHeld || heldFamily === 'dual';
     armLz = bothArms ? -0.23 - run * 0.025 : -0.05 + run * 0.06;
     armRz = guardingWeapon ? 0.21 + run * 0.05 : 0.05;
-    let legL = walk * 0.8 * mv;
-    let legR = -walk * 0.8 * mv;
-    liftL = Math.max(0, -cs) * 0.11 * run;
-    liftR = Math.max(0, cs) * 0.11 * run;
-    legExtraL = -Math.max(0, -cs) * 0.3 * run;
-    legExtraR = -Math.max(0, cs) * 0.3 * run;
-    torsoYaw = walk * 0.2 * run;
+    let legL = step.legL;
+    let legR = step.legR;
+    // Shoulders turn against the hips, in time with the arms.
+    torsoYaw = step.arm * (0.1 + 0.1 * step.run);
     lean = run * 0.1 + clamp(this.accSm * 0.0055, -0.14, 0.2);
     tilt = clamp(-this.yawRate * 0.012, -0.16, 0.16) * Math.min(1, run + 0.2);
-    hipX = -walk * 0.02 * run + Math.sin(t * 0.8) * 0.012 * idle;
+    hipX = step.sway + Math.sin(t * 0.8) * 0.012 * idle;
     tilt += hipX * -1.5;
     armR += Math.sin(t * 2.2) * 0.03 * idle;
     armL += Math.sin(t * 2.2 + 1) * 0.04 * idle;
@@ -1310,6 +1383,9 @@ export class Player {
     let bobExtra = Math.sin(t * 2.2) * 0.012 * idle;
 
     const flinch = this.hurtT > 0 ? Math.min(1, this.hurtT / 0.4) : 0;
+    // Reaching for the carry: the shoulder follows the hand and the eyes drop to a hip scabbard.
+    const stowW = this.stow?.w || 0;
+    const stowHip = stowW > 0 && !!this.stow.grip.meet;
     if (this.shielding && this.state !== 'attack') {
       armL = -1.15;
       armLz = 0.34;
@@ -1347,10 +1423,6 @@ export class Player {
           legL = k.lL;
           legR = k.lR;
           headPitch = k.hp;
-          legExtraL = 0;
-          legExtraR = 0;
-          liftL = 0;
-          liftR = 0;
           if (it.kind === 'ranged') {
             // Shooters keep their eyes on the line of fire while the torso turns side-on,
             // and the shot gives a small kick back through the shoulders.
@@ -1451,10 +1523,6 @@ export class Player {
         armRz = -0.3;
         legL = 1.35;
         legR = 1.35;
-        legExtraL = 0;
-        legExtraR = 0;
-        liftL = 0;
-        liftR = 0;
         crouch = 0.24 * Math.sin(tt * Math.PI);
         lean = 0;
         tilt = 0;
@@ -1485,10 +1553,6 @@ export class Player {
         crouch = 0.16 * kneel;
         legL = 0.9 * kneel;
         legR = -0.5 * kneel;
-        legExtraL = 0;
-        legExtraR = 0;
-        liftL = 0;
-        liftR = 0;
         lean = -0.2 * kneel;
         pivotX = -bounce * 1.52;
         pivotY = 0.55 - 0.27 * ease(fall);
@@ -1512,10 +1576,6 @@ export class Player {
         if (!a || !this.gatherReady) break;
         const u = a.u;
         rate = 28;
-        legExtraL = 0;
-        legExtraR = 0;
-        liftL = 0;
-        liftR = 0;
         if (a.name === 'mine' || a.name === 'chop') {
           if (u < 0.5) {
             const p = ease(u / 0.5);
@@ -1722,6 +1782,13 @@ export class Player {
       }
     }
 
+    if (stowW > 0 && this.state !== 'attack') {
+      torsoYaw += stowHip ? -0.42 * stowW : 0.22 * stowW;
+      lean += stowHip ? 0.1 * stowW : -0.05 * stowW;
+      headPitch += stowHip ? 0.22 * stowW : 0;
+      headYaw += stowHip ? 0.25 * stowW : -0.2 * stowW;
+    }
+
     if (flinch > 0 && this.state !== 'dead' && this.state !== 'roll') {
       const f2 = flinch * flinch;
       lean = lerp(lean, -0.42, f2);
@@ -1751,11 +1818,13 @@ export class Player {
       if (cp.eR !== undefined) eR = lerp(eR, cp.eR, cp.w);
       if (cp.eL !== undefined) eL = lerp(eL, cp.eL, cp.w);
     }
-    const swingR = Math.max(0, -walk);
-    const swingL = Math.max(0, walk);
+    // Elbows fold as an arm swings forward and open as it trails; a run carries them bent.
+    const swingR = Math.max(0, -step.arm);
+    const swingL = Math.max(0, step.arm);
     if (locomoting) {
-      eR += run * (0.3 + 0.55 * swingR) * (heldBlade ? 0.65 : 1);
-      eL += run * (0.3 + 0.55 * swingL);
+      const carry = step.amount * (0.12 + 0.5 * step.run);
+      eR += (carry + step.amount * 0.5 * swingR) * (heldBlade ? 0.65 : 1);
+      eL += carry + step.amount * 0.5 * swingL;
     }
     if (this.state === 'attack' && this.attackStep) {
       // Elbows come from the step's keys: loaded on the wind-up, snapping
@@ -1786,12 +1855,8 @@ export class Player {
     }
     if (this.shielding && this.state !== 'attack') eL = 0.72;
 
-    const swL = Math.pow(Math.max(0, -cs), 0.85);
-    const swR = Math.pow(Math.max(0, cs), 0.85);
-    let kL = 0.06 + run * (0.12 + swL * 1.05);
-    let kR = 0.06 + run * (0.12 + swR * 1.05);
-    legL += legExtraL * 0.5;
-    legR += legExtraR * 0.5;
+    let kL = step.kneeL;
+    let kR = step.kneeR;
     if (this.state === 'attack') {
       kL = 0.1 + Math.abs(legL) * 0.45;
       kR = 0.1 + Math.abs(legR) * 0.45;
@@ -1839,7 +1904,8 @@ export class Player {
     if (heldFamily === 'crossbow' && rangedAim && this.attackStep) {
       torsoYaw = torsoYaw * 0.2 + CROSSBOW_STANCE_YAW * this.atkPose.aim;
     }
-    const pelvis = torsoYaw * 0.3 - walk * 0.1 * run * (locomoting ? 1 : 0);
+    const pelvis = torsoYaw * 0.3 + (locomoting ? step.pelvisYaw : 0);
+    const list = locomoting ? step.pelvisList : 0;
     const shoulderTargetR = armR + eR;
     const shoulderTargetL = armL + eL;
     const wA = rate;
@@ -1931,11 +1997,14 @@ export class Player {
       m.offhand.rotation.z = (dual ? roll : 0) + sp.step('offhandRoll', offRoll, dt, rate * 0.65, 0.8);
     }
 
-    const legW = this.state === 'attack' ? 30 : 26;
-    m.legL.rotation.x = sp.step('legL', legL, dt, legW, 0.85);
-    m.legR.rotation.x = sp.step('legR', legR, dt, legW, 0.85);
-    m.kneeL.rotation.x = sp.step('kL', kL, dt, 30, 0.8);
-    m.kneeR.rotation.x = sp.step('kR', kR, dt, 30, 0.8);
+    // The stride is already a smooth curve; a stiff spring keeps the planted foot under the ground speed.
+    const striding = locomoting && mv > 0.2;
+    const legW = striding ? 70 : this.state === 'attack' ? 30 : 26;
+    const kneeW = striding ? 70 : 30;
+    m.legL.rotation.x = sp.step('legL', legL, dt, legW, striding ? 1 : 0.85);
+    m.legR.rotation.x = sp.step('legR', legR, dt, legW, striding ? 1 : 0.85);
+    m.kneeL.rotation.x = sp.step('kL', kL, dt, kneeW, striding ? 1 : 0.8);
+    m.kneeR.rotation.x = sp.step('kR', kR, dt, kneeW, striding ? 1 : 0.8);
     m.legL.rotation.z = sp.step('legLz', legLz, dt, legW * 0.7, 0.8);
     m.legR.rotation.z = sp.step('legRz', legRz, dt, legW * 0.7, 0.8);
     m.legL.position.y = 0;
@@ -1957,7 +2026,9 @@ export class Player {
     m.upper.rotation.y = jointPose('torsoY', torsoYaw - pelvis, rate * 0.75, 0.7);
     const meleeSwingOn = this.state === 'attack' && this.attackItem?.kind === 'melee';
     m.upper.rotation.x = jointPose('lean', lean, meleeSwingOn ? 24 : 16, 0.7);
-    m.upper.rotation.z = jointPose('tiltZ', tilt * 0.6, meleeSwingOn ? 18 : 12, 0.9);
+    // The pelvis dips toward the swinging leg; the shoulders stay level over it.
+    m.hip.rotation.z = sp.step('pelvisList', list, dt, 20, 0.8);
+    m.upper.rotation.z = jointPose('tiltZ', tilt * 0.6, meleeSwingOn ? 18 : 12, 0.9) - m.hip.rotation.z * 1.3;
     m.head.rotation.x = sp.step('headX', headPitch, dt, 14, 0.65);
     const torsoWorld = m.hip.rotation.y + m.upper.rotation.y;
     m.head.rotation.y = sp.step('headY', -torsoWorld * 0.55 + headYaw - m.hip.rotation.y * 0, dt, 12, 0.75);
@@ -1968,7 +2039,7 @@ export class Player {
       m.hip.position.y = m.hipY - crouch + bobExtra;
     } else {
       const d = Math.max(depth(m.legL.rotation.x, m.kneeL.rotation.x), depth(m.legR.rotation.x, m.kneeR.rotation.x));
-      m.hip.position.y = d + bobExtra;
+      m.hip.position.y = d + bobExtra + (locomoting ? step.flight : 0);
     }
     m.hip.position.x += (hipX - m.hip.position.x) * Math.min(1, dt * 14);
     this.pivot.rotation.x = pivotX;
@@ -1984,6 +2055,11 @@ export class Player {
     this.armRig(dt);
   }
 }
+
+/** Seconds to put a weapon away, the point in that at which it seats, and seconds to draw. */
+const STOW_TIME = 0.85;
+const STOW_SEAT = 0.5;
+const DRAW_TIME = 0.32;
 
 const RIG_V1 = new THREE.Vector3();
 const RIG_V2 = new THREE.Vector3();
