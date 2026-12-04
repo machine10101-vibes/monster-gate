@@ -218,3 +218,4 @@
 :root .orb .ring {
   background: conic-gradient(from 20deg, #7a5a22, #fff1c4, #b9832a, #edc874, #6a4c1c, #fff1c4, #7a5a22);
 }
+:root .cg-item.blocked { opacity: 0.55; }

@@ -1046,3 +1046,13 @@
 - Verification: `npx vite build` ok; `npm test` 937/0; `node server/scripts/smoke.mjs` ok; `tests/mg-boot.test.js` 15/0. Browser: in-game HUD + bag, gear, stats, spellbook, catalog, quest, settings, friends at 1366x768; HUD, bag, gear, stats, quest, settings at 1024x768 and 844x390; character select/create at 1024x768 and 844x390; no page errors. Every skill cast once per class with no exceptions; sword finisher leap confirmed (hop peak 0.5) and posed frames reviewed.
 - Not checked: portrait phone (capture did not complete); intro-video timing on a real device/network; leaps/whirls only viewed for the sword, other weapons verified by data/tests only; other players (remote.js) do not show the hop; smooth-motion look of effects (headless renderer too slow to judge).
 - Commit: see git log. Deployment: not published.
+
+## 2026-12-03 — Published intro video fix, glass UI, legendary combat
+- PR #421 merged to main (merge commit 7021f057). Render deploy dep-dc8vfcd9el5s739dm470 triggered; completion not checked.
+- Pre-merge verification on the same head: vite build ok, npm test 937/0, smoke ok.
+
+## 2026-12-04 — Shields only with one-handed weapons or an empty hand
+- Rule (`blocksShield` in `weaponCombat.js`): two-handed families (heavy, spear, scythe, bow, crossbow, staff) and dual wield rule out a shield; items declared `swordshield` are one-handed whatever their name (some pickaxes are).
+- Enforcement: `Progress.toggleWear` refuses a shield while a two-hander is worn and puts the shield away when one is equipped; `grantFound`/`craft` do not auto-equip against the rule; `enforceShieldRule()` normalises old saves in `applyGear`. `Game.selectSlot` stows the shield when any two-handed item is taken in hand (starter axe, hammer, bow included); `Game.wearPiece` refuses a shield with a toast; the Character screen marks shields "Needs free hand". No schema change.
+- Tests: new `tests/shield-two-hand.test.js` (4). Verification: `npx vite build` ok; `npm test` 941/0; `node server/scripts/smoke.mjs` ok; browser: shield on with blade, stowed on taking the axe, refused with the axe, back on with the blade, no page errors.
+- Not checked: remote players, other-hand art for wands/tomes with shield, persistence suite (no persistence change). Deployment: not published.

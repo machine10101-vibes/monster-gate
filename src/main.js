@@ -81,6 +81,7 @@ import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
 import { Journal } from './systems/journal.js';
 import { Bounties } from './systems/bounties.js';
 import { Roster, lookOptions } from './systems/roster.js';
+import { blocksShield } from './entities/weaponCombat.js';
 import { CharacterSelect } from './ui/charselect.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from './data/skills.js';
 import { buildProjectileMesh, endProjectile, initProjectile, tickProjectile } from './systems/skillfx.js';
@@ -2738,6 +2739,15 @@ class Game {
     } else if (it.kind === 'melee' || it.kind === 'ranged') {
       this.player.setSheath(it.held || null);
     }
+    // Taking a two-handed weapon (including the starter axe, hammer and bow) in hand stows the shield.
+    if (blocksShield(it) && this.progress.data.armor.shield) {
+      this.progress.data.armor.shield = null;
+      this.progress.save();
+      this.player.setArmor(this.progress.armorLook());
+      this.player.reduction = this.progress.reduction;
+      this.syncVitals();
+      this.hud.toast('Shield put away: two-handed weapons need both hands.', 2600);
+    }
     this.sel = i;
     this.player.setHeld(it.held || null);
     this.syncVitals();
@@ -2752,6 +2762,8 @@ class Game {
   applyGear(initial = false) {
     const pr = this.progress;
     const p = this.player;
+    // Older saves may carry a shield with a two-handed weapon.
+    pr.enforceShieldRule();
     p.setArmor(pr.armorLook());
     p.reduction = pr.reduction;
     this.syncVitals();
@@ -2885,8 +2897,15 @@ class Game {
       return false;
     }
     const was = this.progress.worn(id);
+    // A shield needs a free hand: refuse it while a two-handed weapon is worn or in hand.
+    if (!was && g.type === 'armor' && g.slot === 'shield' && (this.progress.weaponBlocksShield() || blocksShield(this.items[this.sel]))) {
+      this.hud.toast('A shield needs a one-handed weapon or an empty hand.', 2600);
+      return false;
+    }
+    const shielded = !!this.progress.data.armor.shield;
     this.progress.toggleWear(id);
     this.applyGear();
+    if (shielded && g.type === 'weapon' && !this.progress.data.armor.shield) this.hud.toast('Shield put away: two-handed weapons need both hands.', 2600);
     if (g.type === 'weapon') this.selectSlot(this.sel, true);
     this.audio.select();
     this.hud.toast(was ? `${g.name} unequipped` : `${g.name} equipped`, 1200);
