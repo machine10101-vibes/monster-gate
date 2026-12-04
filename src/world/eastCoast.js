@@ -184,9 +184,15 @@ function paintMeadowCell(out, H, x, z, kind, isPath, n, spec, dd) {
 
 /** Snow thinning to grass across the south band of Frostshore (and the matching atmosphere). */
 export function coastChill(spec) {
-  if (spec.blend?.s) return (lx, lz) => smoothstep(0, spec.blend.s, W - 1 - lz);
-  if (spec.frostNorth) return (lx, lz) => 0.4 * (1 - smoothstep(0, spec.frostNorth, lz));
-  return () => 1;
+  return (lx, lz) => {
+    const gx = (spec.ox || 0) + lx;
+    const gz = (spec.oz || 0) + lz;
+    const wander = (fbm(gx * 0.04, gz * 0.04, spec.seed + 71, 3) - 0.5) * 17
+      + (fbm(gx * 0.12, gz * 0.12, spec.seed + 89, 2) - 0.5) * 6;
+    if (spec.blend?.s) return smoothstep(2, spec.blend.s, W - 1 - lz + wander);
+    if (spec.frostNorth) return 0.4 * (1 - smoothstep(1, spec.frostNorth, lz + wander));
+    return 1;
+  };
 }
 
 /* ------------------------------ dressing ------------------------------ */
@@ -254,6 +260,11 @@ export function dressSeawind(world, land, spec) {
     const i = lz * W + lx;
     const h = data.H[i];
     if (data.pathMask[i] || h < lo || h > hi || data.zone[i] === ZONE.WATER) return false;
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+      const x = lx + dx;
+      const z = lz + dz;
+      if (x >= 0 && z >= 0 && x < W && z < W && data.pathMask[z * W + x]) return false;
+    }
     const isSand = data.top[i] === TILE.SAND;
     return sand ? isSand : !isSand;
   };
