@@ -510,3 +510,10 @@
 - Exact error: `# tests 943 / # pass 942 / # fail 1`. The failing test name was not captured (output was filtered to the summary lines).
 - Root cause: unknown. The build ran in the same chain just before; a timing-sensitive test is the likely cause (my guess, not confirmed).
 - Retry reason / outcome: reran the full suite four more times with output saved: 943/0 each time. Could not reproduce. Next time save full test output on the first run so a one-off failure can be named.
+
+### 2026-12-04 — Noreldin land-tile environment audit, iteration 1
+- Attempt: ran the focused terrain suite in an isolated clean checkout.
+- Error: ERR_MODULE_NOT_FOUND for the three package.
+- Root cause: dependencies were not installed in the isolated checkout.
+- Retry: installed lockfile dependencies with npm ci and reran the focused suite.
+- Outcome: retry passed all 35 focused terrain checks and the production build.
