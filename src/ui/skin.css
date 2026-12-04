@@ -702,15 +702,16 @@
 }
 /* The brand logo replaces the text title (the text stays for screen readers). */
 :root #title h1 {
-  width: min(460px, 78vw);
-  aspect-ratio: 672 / 448;
+  width: min(460px, 100%, 54dvh);
+  aspect-ratio: 3 / 2;
+  flex: none;
   margin: 0 auto 4px;
   color: transparent;
   text-shadow: none;
   font-size: 0;
   background: url('./title-logo.jpg') center / contain no-repeat;
-  -webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent 100%);
-  mask-image: radial-gradient(closest-side, #000 82%, transparent 100%);
+  /* Fade the black background into the panel without masking the arch or wordmark. */
+  mix-blend-mode: screen;
   filter: drop-shadow(0 0 18px rgba(255, 40, 40, 0.25));
 }
 :root #title h1 em {
