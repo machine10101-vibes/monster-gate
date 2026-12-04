@@ -183,10 +183,19 @@ export function mountCarve(body, game) {
           count,
           durationMs: CARVING_DURATION_MS,
           buttons: [one, all],
-          processOne: () => game.progress.carveShafts(id, false),
-          onStep: (_done, _total, made) => {
+          processOne: () => {
+            const beforeWood = game.progress.level('woodcutting');
+            const beforeFletch = game.progress.level('fletching');
+            const made = game.progress.carveShafts(id, false);
+            return made ? { made, beforeWood, beforeFletch } : false;
+          },
+          onStep: (_done, _total, result) => {
             game.audio.quest();
-            game.hud.toast(`Carved ${made} ${shaft.name.toLowerCase()}s`, 1200);
+            game.hud.toast(`Carved ${result.made} ${shaft.name.toLowerCase()}s · XP split between Woodcutting and Fletching`, 1600);
+            const wood = game.progress.level('woodcutting');
+            const fletch = game.progress.level('fletching');
+            if (wood > result.beforeWood) game.gather?.levelUp?.('woodcutting', wood);
+            if (fletch > result.beforeFletch) game.gather?.levelUp?.('fletching', fletch);
           },
           onDone: (done) => {
             activeCancel = null;
