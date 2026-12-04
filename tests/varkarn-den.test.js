@@ -67,7 +67,8 @@ test('Tusk Beetles guard the burrow and Varkarn stands in the vault, in solo pla
   assert.match(den, /V\.guards\.map\(\(\[x, z\]\) => \(\{ type: 'tuskbeetle', x, z, delay: 30 \}\)\)/);
   assert.match(den, /\{ type: 'varkarn', x: V\.nest\.x, z: V\.nest\.z, delay: 120 \}/);
   const list = createMonsters();
-  const beetles = list.filter((m) => m.type === 'tuskbeetle');
+  // The Durnhal Deeps (Casindora) keep Tusk Beetles of their own; count the hollow's.
+  const beetles = list.filter((m) => m.type === 'tuskbeetle' && inVarkarnDen(m.x, m.z));
   const boss = list.filter((m) => m.type === 'varkarn');
   assert.equal(beetles.length, V.guards.length);
   assert.equal(boss.length, 1);

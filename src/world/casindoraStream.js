@@ -111,6 +111,16 @@ export class CasindoraStream {
     if (!P) return;
     this.game = game;
     tickCasindoraWater(t, game.world.waterMat?.uniforms?.uLight?.value ?? 1);
+    // Folk waiting to be made (see casindoraDress.js): one a frame, so a town full of people does not hitch.
+    const folk = game.world.casFolkQueue;
+    if (folk?.length) {
+      const job = folk.shift();
+      try {
+        job(game);
+      } catch (e) {
+        console.error('casindora folk', e);
+      }
+    }
     for (const tile of this.tiles.values()) tile.falls?.userData.tick?.(t);
     if (this.world.realm !== 'over') return;
     if (!this.near(P.x, P.z, WAKE_R)) {

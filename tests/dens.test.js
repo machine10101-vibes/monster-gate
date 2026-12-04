@@ -110,7 +110,8 @@ test('the server runs the den: zone, Volcanum and fifteen Lava Budge Dragons', (
   assert.equal(zoneAt(V.spawn.x, V.spawn.z, 'over'), 'cave');
   assert.equal(zoneAt(V.nest.x, V.nest.z, 'over'), 'cave');
   const list = createMonsters();
-  const lava = list.filter((m) => m.type === 'lavabudgedragon');
+  // The Durnhal Deeps (Casindora) keep Lava Budge Dragons of their own; count the Volcano Den's.
+  const lava = list.filter((m) => m.type === 'lavabudgedragon' && /^lavabudge_\d+$/.test(m.id));
   assert.equal(lava.length, 15);
   const volcanum = list.filter((m) => m.type === 'volcanum');
   assert.equal(volcanum.length, 1);

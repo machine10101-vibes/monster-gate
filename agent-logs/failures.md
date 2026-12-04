@@ -612,3 +612,43 @@
   - The file alone passed 3 of 3 runs.
   - The full suite then passed 1010/1010.
   - Not fixed here; the test should be seeded so it cannot fail by chance (proposed, needs approval).
+
+## 2026-12-04 — Task O: existing tests counted den monsters and ores world-wide
+- **Task:** Casindora settlements and the three underground instances. **Iteration:** 1.
+- **Attempted approach:** full `npm test` after adding the dens' server monsters and the Deep Mine's ore nodes.
+- **Exact errors:**
+  - `dens.test.js:114` 18 !== 15 (lavabudgedragon);
+  - `varkarn-den.test.js:72` 32 !== 14 (tuskbeetle);
+  - `special-ores.test.js:37` 9 !== 5 (dragonite deposits);
+  - `budge-nest.test.js:79` den list regex no longer matched.
+- **Root cause:** the Durnhal Deeps and Deep Mine reuse those monster and ore types, and the tests counted every one in the world rather than their own den's. The regex pinned the exact `get dens()` line.
+- **Retry reason:** intended new content, not a regression.
+- **Outcome:** each count is now scoped to its own den (id prefix, `inVarkarnDen`, or outside the Deep Mine), and the regex includes the new dens. 31/31 pass in those files.
+
+## 2026-12-04 — Task O: settlements straddling tile edges
+- **Task:** as above. **Iteration:** 2.
+- **Attempted approach:** browser screenshots of the six settlements.
+- **Exact error:** none thrown. Saltmere was covered in palms with one hut. Sylvaranth had no wall on its north side. Frostgaze was crowded.
+- **Root cause:** a pad is dressed only by the tile that holds its middle, and only that tile cleared trees. Six new pads crossed a tile edge (found with a script), so the far part got trees and no buildings. Frostgaze's pad (11.5 cells) was too small for two giant huts.
+- **Retry reason:** cause confirmed by script and screenshots.
+- **Outcome:** fixed.
+  - Every tile now clears trees from any pad that reaches into it, which also helps the older pads.
+  - The six new pads were nudged inside one tile. Saltmere moved east onto its coast (the sea is all in tile 17).
+  - Cyclops pads were enlarged and their layout spread out.
+  - A new test checks that no settlement straddles a tile edge.
+
+## 2026-12-04 — Task O: browser harness could not start a game
+- **Task:** as above. **Iteration:** 3.
+- **Attempted approach:** the scratchpad screenshot harness `mg.cjs`.
+- **Exact error:** `page.evaluate: TypeError: Cannot read properties of null (reading 'create')`.
+- **Root cause:** character creation now requires a class pick ("Choose a class before creating your character."), and the harness never picked one. Harness only, not a game bug.
+- **Retry reason:** the cause was clear from a screenshot.
+- **Outcome:** the harness clicks the first class before Create Hunter.
+
+## 2026-12-04 — Task O: could not walk into the sewers
+- **Task:** as above. **Iteration:** 4.
+- **Attempted approach:** walking from the sewer landing to its door in the browser.
+- **Exact error:** `falenstineSewers {"entered":false,"steps":200 ...}`, with the hunter held at z 460.7.
+- **Root cause:** the Falenstine sailor NPC Jessa Wren stands at local (100, 172), exactly on the stair's landing, and her collider blocked the straight walk.
+- **Retry reason:** found by listing colliders and NPCs at the landing.
+- **Outcome:** fixed. The stair moved along the quay to local (110, 168). Entering and leaving were then verified in the browser.

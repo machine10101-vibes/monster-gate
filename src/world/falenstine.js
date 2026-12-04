@@ -13,6 +13,8 @@ import {
 import { falenstineFolk } from '../data/falenstineFolk.js';
 import { GATES } from '../data/falenstineCountry.js';
 import { dressCountry } from './falenstineCountry.js';
+import { casindoraTownModels } from './casindoraTownModels.js';
+import { SEWER_STAIR } from '../data/casindoraDens.js';
 
 const pick = (arr, n) => (arr && arr.length ? arr[n % arr.length] : null);
 const QUARTER = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
@@ -161,6 +163,16 @@ export function dressFalenstine(world) {
   }
   light(158, 17, 258, 0xfff0b0);
   light(102, 16, 258, 0xffd9a0);
+  // The sewer stair on the quay: the way down into the Falenstine Sewers (src/data/casindoraDens.js).
+  {
+    const { lx, lz } = SEWER_STAIR;
+    const y = gy(lx, lz);
+    put(casindoraTownModels().sewerEntrance, lx, y, lz, 0);
+    world.box(OX + lx, OZ + lz - 2.5, 3, 0.5);
+    world.box(OX + lx - 2.5, OZ + lz, 0.5, 3);
+    world.box(OX + lx + 2.5, OZ + lz, 0.5, 3);
+    light(lx + 2.5, y + 6, lz + 2.5, 0xffd070);
+  }
 
   /* ---------------------------------- the castle ---------------------------------- */
   const keepCx = (V.keep.x0 + V.keep.x1) / 2;

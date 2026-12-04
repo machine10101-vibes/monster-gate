@@ -4,6 +4,8 @@ import { CAS_ORIGIN, CAS_TILE } from '../data/casindora.js';
 import { kitFor, BIOME_DETAIL } from './enrich.js';
 import { casindoraModels, buildStoneBridge } from './casindoraModels.js';
 import { spawnRealmFolk } from '../entities/ambient.js';
+import { dressTown } from './casindoraTowns.js';
+import { casindoraTownModels } from './casindoraTownModels.js';
 
 /**
  * Dressing for one streamed Casindora tile: the plants and rocks of its biomes, then whatever of the plan stands on
@@ -102,11 +104,12 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
   for (const p of plan.pads) {
     const cx = (p.x0 + p.x1) / 2;
     const cz = (p.z0 + p.z1) / 2;
-    if (!within(cx, cz, box)) continue;
-    // The whole pad and a margin stay clear of trees.
+    // The whole pad and a margin stay clear of trees, in every tile it reaches into (a pad can straddle a tile edge).
+    if (p.x1 + 4 < box[0] || p.x0 - 4 >= box[2] || p.z1 + 4 < box[1] || p.z0 - 4 >= box[3]) continue;
     const [a0, b0] = L(p.x0, p.z0);
     const [a1, b1] = L(p.x1, p.z1);
     for (let z = b0 - 4; z <= b1 + 4; z += 2) for (let x = a0 - 4; x <= a1 + 4; x += 2) claim(x, z, 0.5);
+    if (!within(cx, cz, box)) continue;
     const [lx, lz] = L(cx, cz);
     const hw = (p.x1 - p.x0) / 2;
     const hd = (p.z1 - p.z0) / 2;
@@ -289,7 +292,8 @@ const DWARVES = [
     'Each king-stone guarding the Gate bears the name of a king who died defending it.',
   ]],
   ['brokk', 'Brokk Ironfist', 'Gate Warden', -4, -12, 0x4a4c52, { bracer: true }, [
-    'None pass the Gate of Durnhal without the king\'s word. You may look, though. Everyone looks.',
+    'The King has given his word: hunters may take the Deep Road. Walk up to the Gate and it will open for you.',
+    'Below the Gate lie the Durnhal Deeps, caverns older than the Hold. Tusk beetles nest there, and worse things in the magma rift.',
     'The stair up to the Gate is two hundred steps. Dwarves count them. Everyone else complains.',
   ]],
   ['sigrun', 'Sigrun Alesworth', 'Brewmistress', 14, 10, 0x7a4a2a, { apron: 0xd8c8b0 }, [
@@ -331,6 +335,8 @@ function dressPad(p, o) {
       const back = lz - hd + 1;
       solid(C.holdGate, lx, back, 0, 1, 0);
       o.ctx.box(o.WX + lx, o.WZ + back - 3, 15, 3.5);
+      // The King has opened the Deep Road to hunters: a dark stair before the doors, runes burning along it.
+      put(casindoraTownModels().deepStair, lx, back + 2.6, 0, 1, { y: p.level + 0.01 });
       for (const s of [-1, 1]) {
         solid(C.dwarfKing, lx + s * 15.5, back + 3, 0, 1, 2.2);
         for (const k of [0, 1, 2]) {
@@ -467,6 +473,7 @@ function dressPad(p, o) {
       if (spotFree(lx - 4, lz + 2, 0.5)) solid(C.cairns[0], lx - 4, lz + 2, 0, 1, 0.6);
       break;
     default:
+      if (p.town) dressTown(p, o);
       break;
   }
 }

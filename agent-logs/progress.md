@@ -1388,3 +1388,29 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Server tests 120/120. Smoke ok.
 
 **Deployment:** not published.
+
+## 2026-12-04 — Task O: Casindora settlements, NPCs and three underground instances
+**Checklist (all done):**
+- Cyclops encampments: Frostgaze, Cindereye, Oneye Mesa. Giant one-eyed folk, hide huts, eye totem, spit, bone arch.
+- Dwarven outskirt cities: Kragmor, Grimhollow, Ironhearth.
+- Elven city Sylvaranth (hall, towers, moonwell, wall), and the elven towns Elandor and Thalindel.
+- Orc war camps: Ashfang, Emberjaw, Sandtusk, with orc scouts in solo play. One friendly orc village: Gor'Thrak.
+- Fishing village Saltmere (docks, boats, racks) and mining town Copperhold (adit, headframe, rails).
+- About 46 named NPCs with lines, spawned one per frame.
+- The Durnhal Deeps: a giant cave system entered at the Gate of Durnhal. 10 caverns, an underlake and a magma rift; Tusk Beetles and Lava Budge Dragons.
+- The Falenstine Sewers: a drain network entered by a stair on the harbour quay. 10 rooms, a cistern and a sludge channel; slimes and wraiths.
+- The Copperhold Deep Mine: 10 galleries with 4 of every ore (36 rocks). They are server nodes with the same ids on World 1.
+- All three dens are built lazily on first entry. The server runs their monsters.
+
+**Verification (run):**
+- `npx vite build`: ok.
+- `npm test`: 1020/1020, including the new `tests/casindora-settlements.test.js` with 10 tests.
+- Server tests 120/120. `node server/scripts/smoke.mjs`: ok.
+- Browser checks:
+  - Screenshots of all six reworked settlements plus Kragmor; NPC scale and positions probed.
+  - Walked into and out of all three dens through their outer doors. Correct monsters were stocked and the minimap and lights were present.
+  - In the Deep Mine, copper, rune and dragonite rocks were targeted from their standing spots and a copper strike started.
+  - No page errors.
+- Not run: `npm run test:persistence` (persistence untouched). Online World 1 play in a browser was not run; server-side monsters and nodes are covered by tests.
+
+**Commit:** see git log on `ccr-81a4e261-p4hmfr`. **Deployment:** not published.

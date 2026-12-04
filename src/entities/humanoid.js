@@ -290,12 +290,22 @@ export function buildHumanoid(o = {}) {
     const eyeWhite = 0xf0ecdf;
     const eyeIris = c.eye ?? 0x2a1c12;
     const lash = shade(c.hair, 0.55);
-    for (const x0 of [2, 7]) {
+    // A cyclops has one great eye in the middle of the brow; everyone else has two.
+    const EYES = c.eyes === 'one' ? [] : [2, 7];
+    for (const x0 of EYES) {
       H.set(col(x0), rowY(5), fz, eyeWhite);
       H.set(col(x0 + 1), rowY(5), fz, eyeWhite);
       H.set(col(x0 + 2), rowY(5), fz, eyeIris);
       for (let k = 0; k < 3; k++) H.set(col(x0 + k), rowY(6), fz, lash);
       H.set(col(x0 + 1), rowY(5), fz, eyeWhite);
+    }
+    if (c.eyes === 'one') {
+      for (let cc = 3; cc <= 8; cc++) for (let r = 4; r <= 6; r++) {
+        const edge = (cc === 3 || cc === 8) && r !== 5;
+        if (edge) continue;
+        H.set(col(cc), rowY(r), fz, cc >= 5 && cc <= 6 && r >= 4 && r <= 6 ? (r === 5 ? 0x140c08 : eyeIris) : eyeWhite);
+      }
+      for (let cc = 3; cc <= 8; cc++) H.set(col(cc), rowY(7), fz, lash);
     }
     const browCol = shade(c.hair, 0.7);
     if (c.hero) {
@@ -305,6 +315,8 @@ export function buildHumanoid(o = {}) {
       }
       H.set(col(3), rowY(8), fz, browCol);
       H.set(col(8), rowY(8), fz, browCol);
+    } else if (c.eyes === 'one') {
+      for (const cc of [2, 3, 4, 5, 6, 7, 8, 9]) H.set(col(cc), rowY(8), fz, browCol);
     } else {
       for (const cc of [2, 3, 4, 7, 8, 9]) H.set(col(cc), rowY(7), fz, browCol);
     }
@@ -317,6 +329,14 @@ export function buildHumanoid(o = {}) {
     if (!c.hero) {
       H.set(col(3), rowY(2), fz, mouth);
       H.set(col(8), rowY(2), fz, mouth);
+    }
+    // Tusks: two ivory points up from the lower jaw, past the lip (orcs).
+    if (c.tusks) {
+      for (const cc of [3, 8]) {
+        H.set(col(cc), rowY(1), fz + 1, 0xeee4c8);
+        H.set(col(cc), rowY(2), fz + 1, 0xeee4c8);
+        H.set(col(cc), rowY(3), fz + 1, 0xfaf2dc);
+      }
     }
     if (c.beard) {
       for (let r = 0; r <= 3; r++) for (let cc = 2; cc <= 9; cc++) if (!(r === 1 && cc >= 4 && cc <= 7)) H.set(col(cc), rowY(r), fz + (r === 0 ? 0 : 0), J(c.hair, cc, r, 1, seed, 0.1));
@@ -458,7 +478,7 @@ export function buildHumanoid(o = {}) {
         if (R.has(x, y, z)) R.set(x, y, z, col);
       };
       // A catch-light in each eye, and the lower lid a shade darker.
-      for (const x0 of [2, 7]) {
+      for (const x0 of EYES) {
         const ix = col(x0 + 2) * 2;
         const iy = rowY(5) * 2;
         put(ix, iy + 1, F, 0xfff8ea);

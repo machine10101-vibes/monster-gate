@@ -115,6 +115,28 @@ export const PADS = [
   { id: 'highmead', name: 'Highmead Crossing', u: 9.2, v: 4.44, hu: 0.08, hv: 0.06, level: 3.0, edge: 10, kind: 'grass' },
   { id: 'rimewatch', name: 'Rimewatch Tower', u: 14.72, v: 3.36, hu: 0.05, hv: 0.05, level: 5.0, edge: 8, kind: 'snow' },
   { id: 'ember-watch', name: 'Ashen Lookout', u: 6.3, v: 3.3, hu: 0.05, hv: 0.05, level: 5.6, edge: 8, kind: 'ash' },
+
+  // The settlements of Casindora (see SETTLEMENTS below for who lives in each). `town` names how a pad is dressed.
+  // Dwarven outskirt towns round the foot of Mount Durnhal.
+  { id: 'kragmor', name: 'Kragmor', town: 'dwarf', u: 8.7, v: 4.3, hu: 0.11, hv: 0.09, level: 4.8, edge: 10, kind: 'stone' },
+  { id: 'grimhollow', name: 'Grimhollow', town: 'dwarf', u: 7.45, v: 4.6, hu: 0.1, hv: 0.09, level: 3.7, edge: 10, kind: 'stone' },
+  { id: 'ironhearth', name: 'Ironhearth', town: 'dwarf', u: 9.85, v: 3.8, hu: 0.1, hv: 0.09, level: 4.9, edge: 10, kind: 'stone' },
+  // The elves: a city in the eastern woods and two towns in the western forest.
+  { id: 'sylvaranth', name: 'Sylvaranth', town: 'elf-city', u: 15.25, v: 3.14, hu: 0.15, hv: 0.11, level: 6.0, edge: 12, kind: 'grass' },
+  { id: 'elandor', name: 'Elandor', town: 'elf', u: 5.2, v: 4.7, hu: 0.09, hv: 0.09, level: 5.9, edge: 10, kind: 'grass' },
+  { id: 'thalindel', name: 'Thalindel', town: 'elf', u: 4.5, v: 6.35, hu: 0.09, hv: 0.09, level: 4.5, edge: 10, kind: 'grass' },
+  // The orcs: the village of Gor'Thrak on the badlands, and three war camps.
+  { id: 'gorthrak', name: "Gor'Thrak", town: 'orc-village', u: 13.155, v: 6.135, hu: 0.12, hv: 0.1, level: 9.1, edge: 12, kind: 'dirt' },
+  { id: 'ashfang', name: 'Ashfang Camp', town: 'orc-camp', u: 5.6, v: 2.15, hu: 0.07, hv: 0.06, level: 5.0, edge: 8, kind: 'ash' },
+  { id: 'emberjaw', name: 'Emberjaw Camp', town: 'orc-camp', u: 7.1, v: 2.45, hu: 0.07, hv: 0.06, level: 6.2, edge: 8, kind: 'ash' },
+  { id: 'sandtusk', name: 'Sandtusk Camp', town: 'orc-camp', u: 15.4, v: 6.85, hu: 0.07, hv: 0.06, level: 2.0, edge: 8, kind: 'sand' },
+  // The cyclopes: three camps of one-eyed giants, in the ice, on the caldera rim and on the dunes.
+  { id: 'frostgaze', name: 'Frostgaze Camp', town: 'cyclops', u: 15.13, v: 2.35, hu: 0.1, hv: 0.1, level: 4.4, edge: 8, kind: 'snow' },
+  { id: 'cindereye', name: 'Cindereye Camp', town: 'cyclops', u: 7.3, v: 1.87, hu: 0.1, hv: 0.1, level: 7.5, edge: 8, kind: 'ash' },
+  { id: 'oneye', name: 'Oneye Mesa', town: 'cyclops', u: 15.8, v: 6.15, hu: 0.1, hv: 0.1, level: 9.1, edge: 10, kind: 'sand' },
+  // Saltmere, the fishing village on the south-east shore, and Copperhold, the mining town on the East Way.
+  { id: 'saltmere', name: 'Saltmere', town: 'fishing', u: 17.1, v: 6.7, hu: 0.07, hv: 0.12, level: 2.5, edge: 10, kind: 'grass' },
+  { id: 'copperhold', name: 'Copperhold', town: 'mining', u: 11.55, v: 5.865, hu: 0.12, hv: 0.1, level: 3.4, edge: 10, kind: 'dirt' },
 ];
 
 /**
@@ -179,6 +201,16 @@ export const ROADS = [
     half: 2.0,
     pts: [[11.0, 4.55], [11.02, 4.3], [10.98, 4.06], [10.95, 3.9]],
   },
+  // Spurs from the roads to the settlements beside them.
+  { id: 'kragmor-lane', name: 'Kragmor Lane', half: 2.2, stone: true, pts: [[8.706, 4.452], [8.7, 4.4]] },
+  { id: 'grimhollow-lane', name: 'Grimhollow Lane', half: 2.2, stone: true, pts: [[7.476, 4.439], [7.46, 4.52]] },
+  { id: 'ironhearth-road', name: 'The Ironhearth Road', half: 2.2, stone: true, pts: [[9.823, 4.473], [9.84, 4.3], [9.86, 4.1], [9.85, 3.9]] },
+  { id: 'sylvaranth-way', name: 'The Sylvan Way', half: 2.2, pts: [[15.298, 3.275], [15.27, 3.2]] },
+  { id: 'elandor-path', name: 'Elandor Path', half: 2.0, pts: [[5.266, 4.828], [5.22, 4.77]] },
+  { id: 'thalindel-path', name: 'Thalindel Path', half: 2.0, pts: [[4.64, 6.324], [4.57, 6.34]] },
+  { id: 'gorthrak-trail', name: "Gor'Thrak Trail", half: 2.2, pts: [[13.022, 6.272], [13.08, 6.2]] },
+  { id: 'saltmere-road', name: 'The Saltmere Road', half: 2.2, pts: [[16.3, 6.3], [16.5, 6.42], [16.72, 6.56], [16.9, 6.66], [17.06, 6.69]] },
+  { id: 'copperhold-street', name: 'Copperhold Street', half: 2.4, pts: [[11.557, 6.074], [11.555, 5.94]] },
   {
     id: 'coast-east',
     name: 'The Gull Road',
@@ -214,6 +246,21 @@ export const PLACES = [
   ['Redgorge Canyon', 15.2, 5.48, 0.9],
   ['Copperbluff Pit', 12.6, 6.53, 0.25],
   ['Sunwell Oasis', 14.2, 7.1, 0.3],
+  ['Kragmor', 8.7, 4.3, 0.2],
+  ['Grimhollow', 7.45, 4.6, 0.2],
+  ['Ironhearth', 9.85, 3.8, 0.2],
+  ['Sylvaranth', 15.25, 3.14, 0.26],
+  ['Elandor', 5.2, 4.7, 0.18],
+  ['Thalindel', 4.5, 6.35, 0.18],
+  ["Gor'Thrak", 13.155, 6.135, 0.22],
+  ['Ashfang Camp', 5.6, 2.15, 0.15],
+  ['Emberjaw Camp', 7.1, 2.45, 0.15],
+  ['Sandtusk Camp', 15.4, 6.85, 0.15],
+  ['Frostgaze Camp', 15.13, 2.35, 0.16],
+  ['Cindereye Camp', 7.3, 1.87, 0.16],
+  ['Oneye Mesa', 15.8, 6.15, 0.16],
+  ['Saltmere', 17.1, 6.7, 0.2],
+  ['Copperhold', 11.55, 5.865, 0.22],
 ];
 
 /** Landmarks to letter on the world map: [name, u, v]. */
@@ -229,6 +276,16 @@ export const CAS_MAP_MARKS = [
   ['Gullhaven', 17.8, 3.86],
   ['Temple of the Vine', 3.55, 3.62],
   ['Mirewatch', 4.92, 7.22],
+  ['Kragmor', 8.7, 4.3],
+  ['Grimhollow', 7.45, 4.6],
+  ['Ironhearth', 9.85, 3.8],
+  ['Sylvaranth', 15.25, 3.14],
+  ['Elandor', 5.2, 4.7],
+  ['Thalindel', 4.5, 6.35],
+  ["Gor'Thrak", 13.155, 6.135],
+  ['Saltmere', 17.1, 6.7],
+  ['Copperhold', 11.55, 5.865],
+  ['Frostgaze', 15.13, 2.35],
 ];
 
 /** Continent tile units to world coordinates and back. */
