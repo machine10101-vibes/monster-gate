@@ -443,3 +443,13 @@ Storage: `supabase/migrations/20261127180000_gilantre_exchange.sql` (table `mark
 Client to server: `trade_request {target_id}`, `trade_respond {from_id, accept}`, `trade_offer {trade_id, offer:{gold, items:[{kind,id,qty}]}, free}`, `trade_accept {trade_id, stage}`, `trade_cancel {trade_id}`.
 Server to client: `trade_request`, `trade_pending`, `trade_open`, `trade_state {stage, mine, theirs}`, `trade_done {gave, got}`, `trade_cancel {reason}`, `trade_error {code}`.
 Rules: within 14 units (cancelled beyond 24), neither hunter busy or in a Colosseum match, offers checked against World 1's record of what each holds, any offer change clears both accepts, two accepts (offer screen then confirm screen), then `persist.market.trade` swaps both offers in one transaction (SQL: `market_trade`, migration 20261203090000_player_trade.sql). All or nothing.
+
+### logout_position
+
+An authenticated client's final normal movement frame may be followed by
+`logout_position` with `request_id`, `x`, and `z`. World 1 replies with
+`social_result` for the same request ID only after its position save finishes
+or fails. The coordinates only check whether the client and server agree;
+World 1 saves its own accepted pose. A temporary Rift or arena uses its
+server-owned return location. A failed or stale checkpoint leaves the client
+signed in so it can retry without losing the local save.

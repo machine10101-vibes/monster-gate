@@ -1413,8 +1413,8 @@ export class WorldView {
     this.game?.snapCamera?.();
   }
 
-  emitMove() {
-    if (this.status !== STATUS.online) return;
+  emitMove({ forLogout = false } = {}) {
+    if (this.status !== STATUS.online || (this.game?.logoutPosePending && !forLogout)) return;
     const p = this.game?.player;
     if (!p?.pos) return;
     const pose = {

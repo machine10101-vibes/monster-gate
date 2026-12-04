@@ -756,6 +756,7 @@ export class MmoClient {
       this.updatePvpBoard();
       this.game?.syncPvpRank?.();
       this.features = Array.isArray(msg.features) ? msg.features.slice() : [];
+      this.canSaveLogoutPosition = msg.logout_position === true;
       this.startPing();
       if (this.game?.riftRun?.serverOwned && msg.pose?.zone !== 'rift') this.game.leaveRiftFromServer?.();
       this.syncAuthoritativeMonsters();
@@ -1143,6 +1144,14 @@ export class MmoClient {
   }
 
   sendCombatPose() { this.view?.emitMove?.(); }
+
+  async saveLogoutPosition() {
+    if (!this.marketReady || !this.canSaveLogoutPosition) return { ok: false, code: 'offline' };
+    const p = this.game?.player?.pos;
+    if (!Number.isFinite(p?.x) || !Number.isFinite(p?.z)) return { ok: false, code: 'logout_position_stale' };
+    this.view?.emitMove?.({ forLogout: true });
+    return this.send('logout_position', { x: p.x, z: p.z });
+  }
 
   /** Asks the server to give this hunter one item (by index) or everything from a slain monster's body. */
   lootCorpse(corpseId, which) {

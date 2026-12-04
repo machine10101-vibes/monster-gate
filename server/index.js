@@ -3,8 +3,9 @@ import { createWorldServer } from './world.js';
 
 const PORT = Number(process.env.PORT || 8080);
 
+// World shutdown drains the connected hunters' final saves before closing
+// persistence. A separate signal listener would close the queue too early.
 const persist = await openPersistence();
-persist.installShutdownHandlers?.();
 
 const { close, server, world } = await createWorldServer({ port: PORT, persist });
 const addr = server.address();
