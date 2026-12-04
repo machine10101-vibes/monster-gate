@@ -114,8 +114,8 @@ const CITY = [
   // The craft quarter
   person('hadrik', 'Hadrik Ironvale', 'Master Smith', ['smithy', 0, 1.5], 0x6a4a32, 318, [
     'Bars and hammers, that is all a smith needs. The forge here is the same as Bram\'s in Oakhollow, only hotter.',
-    'Bring me bars and monster parts and I will make you something worth carrying.',
-  ], { service: 'forge', beard: true, apron: 0x3e3a38, bracer: true }),
+    'Smelt your ore at the forge and work the bars on an anvil. Both are free to any hunter who minds the sparks.',
+  ], { beard: true, apron: 0x3e3a38, bracer: true }),
   person('selka', 'Selka', 'Armorer', ['smithy', 4, 1.8], 0x5a5e66, 319, [
     'A good helm saves more lives than a good sword.',
   ], { apron: 0x3e3a38 }),

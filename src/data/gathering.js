@@ -126,7 +126,7 @@ export const LEVEL_SKILLS = {
     id: 'smithing',
     name: 'Smithing',
     color: '#c8b070',
-    blurb: 'Smelt ore into bars at the smithy, then forge armor and weapons at Bram\'s forge. Steel is iron plus coal. Each metal wants a higher Smithing level and more bars.',
+    blurb: 'Smelt ore into bars at a smithy\'s forge, then smith armor and weapons on its anvils. Steel is iron plus coal. Each metal wants a higher Smithing level and more bars.',
     effect: (lvl) => `Smelt and forge up to ${METALS.filter((m) => m.smith <= lvl).slice(-1)[0]?.name || 'Copper'}`,
     unlocks: smithingUnlocks(),
   },

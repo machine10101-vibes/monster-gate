@@ -34,7 +34,8 @@ import { buildArcticModels } from './arcticModels.js';
 import { buildVolcanicModels } from './volcanicModels.js';
 import { buildJungleModels } from './jungleModels.js';
 import { buildStorageCrate as makeStorageCrate } from './storageCrate.js';
-import { buildSmithy as makeSmithy } from './smithy.js';
+import { placeSmithy } from './smithy.js';
+import { buildTrainerCamps } from './trainerCamps.js';
 import { buildKeepModels } from './keeps.js';
 import { placeWaygate as buildWaygateSite } from './waygate.js';
 import { placeTeleportPortals } from './teleport.js';
@@ -112,6 +113,10 @@ export class World {
     return null;
   }
   heightAt(x, z) {
+    if (this.walkIns) for (const hall of this.walkIns) {
+      const f = hall.floorAt(x, z);
+      if (f !== null) return f;
+    }
     if (this.colosseum?.contains(x, z)) return this.colosseum.heightAt(x, z);
     if (this.rift?.contains(x, z)) return this.rift.heightAt(x, z);
     if (this.cave?.contains(x, z)) return this.cave.heightAt(x, z);
@@ -996,7 +1001,6 @@ export class World {
 
     this.fenceLine(58.8, 75.5, 58.8, 79);
     this.fenceLine(58.8, 83.5, 58.8, 88);
-    this.fenceLine(86.8, 69, 86.8, 72);
     this.fenceLine(64.0, 83.2, 66.6, 83.2);
 
     this.putAt(M.buildWagon(2), 63.8, 84.5, Math.PI * 0.08, 1.15);
@@ -1017,30 +1021,18 @@ export class World {
     this.putAt(m.crate[1], 78.4, 87.3, 0.25, 1.1);
     this.circle(78.4, 87.3, 0.35);
 
-    const FX = 86.3;
-    const FZ = 72.8;
-    const fy = this.heightAt(FX, FZ);
-    this.putAt(m.forge, FX, FZ, 0.6, 1.2);
-    this.box(FX, FZ, 0.85, 1.25);
-    this.putAt(m.anvil, 86.6, 74.7, 0.4, 1);
-    this.circle(86.6, 74.7, 0.42);
-    this.lightSpots.push({ x: FX + 0.4, y: fy + 0.9, z: FZ + 0.3, color: 0xff7a22 });
-    this.forge = { x: FX, y: fy, z: FZ, anvil: { x: 86.6, z: 74.7 } };
     this.buildStorageCrate();
     this.buildSmithy();
 
     this.npcSpots = {
       guild: { x: GUILD.x - 1.4, z: GUILD.z + 3.5 },
-      smith: { x: 87.5, z: 73.9 },
+      smith: { x: this.smithy.smith.x, z: this.smithy.smith.z },
       alchemist: { x: 73.4, z: 83.6 },
       farmer: { x: 90, z: 82 },
       child: { x: 72, z: 80.5 },
       dalla: { x: 77, z: 83.8 },
-      // Oakhollow's class trainers: the first teachers a new hunter meets.
-      otr_warrior: { x: 66.0, z: 77.0 },
-      otr_ranger: { x: 58.0, z: 77.4 },
-      otr_mage: { x: 78.2, z: 77.4 },
-      otr_paladin: { x: 86.2, z: 78.2 },
+      // Oakhollow's class trainers each keep a camp on the outskirts (src/world/trainerCamps.js).
+      ...buildTrainerCamps(this),
     };
   }
 
@@ -1078,27 +1070,17 @@ export class World {
     this.storage = { x, y, z, group: g, lid, flag, open: false };
   }
 
-  /** On the south rim of Greyrock Pit, just outside Oakhollow. The door faces south, and Bram works the forge on the town side. */
+  /**
+   * Bram's smithy on the south rim of Greyrock Pit, just outside Oakhollow. A hunter walks in through the south
+   * door: ore goes into bars at the forge, and bars become gear on the two anvils.
+   */
   buildSmithy() {
-    const x = 92;
-    const z = 73.4;
-    const y = this.heightAt(x, z);
-    const g = new THREE.Group();
-    g.name = 'smithy';
-    g.position.set(x, y, z);
-    g.rotation.y = 0;
-    for (const p of makeSmithy(11)) {
-      const mat = p.kind === 'solid' ? this.mats.solid : p.kind === 'glow' ? this.mats.glow : this.mats.window;
-      const mesh = new THREE.Mesh(p.geo, mat);
-      mesh.castShadow = p.kind === 'solid';
-      mesh.receiveShadow = p.kind === 'solid';
-      g.add(mesh);
-    }
-    this.group.add(g);
-    this.box(x, z, 2.6, 1.8);
-    this.occupy(x, z, 3.4);
-    this.lightSpots.push({ x, y: y + 1.6, z: z + 2.2, color: 0xff9a3a });
-    this.smithy = { x, y, z, group: g };
+    const hall = placeSmithy(this, { x: 89.6, z: 72.4, rot: 0, seed: 11, roof: 'teal', name: "Bram's" });
+    hall.forge.name = "Bram's Forge";
+    this.mapRoofs.push({ x0: hall.x - 4.2, x1: hall.x + 4.2, z0: hall.z - 3.2, z1: hall.z + 3.2, color: '#1f6f66' });
+    this.smithy = hall;
+    // Kept under the old names for the journal, the map and the forging sparks.
+    this.forge = hall.anvils[0];
   }
 
   /**

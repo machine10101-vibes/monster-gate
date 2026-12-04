@@ -167,7 +167,7 @@ function clearings(world) {
   add(world.sandMine, (world.sandMine?.r || 20) + 8);
   add(world.waygate, 9);
   add(world.smithy, 10);
-  add(world.forge, 10);
+  for (const c of world.trainerCamps || []) add(c, c.r + 2);
   add({ x: OASIS.x, z: OASIS.z }, OASIS.r + OASIS.shore + 4);
   add({ x: EXCHANGE.x, z: EXCHANGE.z }, EXCHANGE.flat + EXCHANGE.blend + 4);
   if (world.gilantre) add({ x: 432, z: 144 }, 50);

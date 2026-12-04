@@ -364,7 +364,8 @@ export function planFalenstine() {
   // The keep (its door steps stay open).
   const K = V.keep;
   fill(K.x0, K.z0, K.x1, K.z1, CELL.BUILDING);
-  for (const bd of FALENSTINE_BUILDINGS) fill(bd.x - bd.w / 2, bd.z - bd.d / 2, bd.x + bd.w / 2, bd.z + bd.d / 2, CELL.BUILDING);
+  // The smithy is a hall a hunter walks into: its lot is paved, and its own walls stop movement (src/world/smithy.js).
+  for (const bd of FALENSTINE_BUILDINGS) fill(bd.x - bd.w / 2, bd.z - bd.d / 2, bd.x + bd.w / 2, bd.z + bd.d / 2, bd.kind === 'smithy' ? CELL.ROAD : CELL.BUILDING);
   // The fountain, the stalls and the statues.
   const F = V.fountain;
   for (let z = Math.floor(F.z - F.r); z <= Math.ceil(F.z + F.r); z++)

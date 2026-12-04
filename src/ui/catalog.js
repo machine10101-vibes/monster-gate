@@ -873,7 +873,7 @@ export class Catalog {
   }
 
   sparkForge() {
-    const f = this.game.world.forge;
+    const f = this.game._forgeSpot || this.game.world.forge;
     if (!f) return;
     this.game.fx.burst(f.x + 0.4, f.y + 1.1, f.z, [0xff8a1e, 0xffd27a, 0xffffff], 16, 3.5, 0.09, 0.8, 6, 2);
   }
@@ -940,13 +940,13 @@ export class Catalog {
           this.game.hud.toast(`Forged ${g.name}`, 1800);
           const after = pr.level('smithing');
           if (after > before) this.game.gather?.levelUp('smithing', after);
-          const f = this.game.world.forge;
+          const f = this.game._forgeSpot || this.game.world.forge;
           if (f) this.game.fx.ring(f.x + 0.6, f.y + 0.6, f.z, 0xffb347, 14, 2.5, 0.09, 0.5);
           this.render();
         });
       };
       actions.appendChild(b);
-      if (!this.forge) actions.appendChild(el('p', 'cat-muted', 'Weapons and armor are forged at the forge beside Greyrock Pit, just outside Oakhollow.'));
+      if (!this.forge) actions.appendChild(el('p', 'cat-muted', 'Weapons and armor are smithed on an anvil, in the smithy beside Greyrock Pit just outside Oakhollow or in any city smithy.'));
     } else {
       const worn = pr.worn(g.id);
       const missing = worn ? [] : unmetReqs(g, (stat) => pr.level(stat));
