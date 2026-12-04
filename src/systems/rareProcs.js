@@ -101,6 +101,21 @@ const FIRE = {
       bonusHit(game, o, dmg * 0.45);
     }
   },
+  bellwarden(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // The drowned bell tolls over the foe: a ghost of verdigris bronze, then rings of sound racing out.
+    v.prism(x, y + 1.6, z, { w: 0.9, h: 1.3, segs: 4, color: 0x3fa58c, core: 0xc8fff0, rise: 0.05, hold: 0.16, fall: 0.3, taper: 1.6, alpha: 0.6 });
+    for (let i = 0; i < 4; i++) v.ring(x, gy + 0.14 + i * 0.03, z, { color: i % 2 ? 0x86d8bc : 0x46f0c0, r0: 0.3, r1: 3.6 + i * 0.5, life: 0.5 + i * 0.08, thick: 0.18 - i * 0.03, delay: i * 0.1 });
+    for (let i = 0; i < 2; i++) v.ring(x, y + 0.6, z, { axis: 'cam', color: 0xc8fff0, r0: 0.2, r1: 2 + i, life: 0.35, thick: 0.1, delay: i * 0.12 });
+    holyBurst(game, x, y, z, 0.9);
+    for (let i = 0; i < v.n(8); i++) {
+      const a = (i / 8) * TAU;
+      v.spark(x, gy + 0.4, z, Math.cos(a) * 5, 2.5, Math.sin(a) * 5, i % 2 ? 0x9fe8ff : 0xe8fbff, 0.14, 0.5, 8, 0.8);
+    }
+    game.audio?.tone?.(156, 0.9, 'triangle', 0.08, -4);
+    m.afflict('stun', 0.5, 0);
+    for (const o of near(game, m, 3.6)) { o.afflict('slow', 2, 0.6); bonusHit(game, o, dmg * 0.3); }
+  },
 };
 
 /** Fires one monster's proc on m. Returns false if there is no such proc. */

@@ -98,6 +98,11 @@ export const GEAR_DROPS = {
     { id: 'morrowgauntscythe', chance: 0.01 },
     { id: 'morrowgauntring', chance: 0.01 },
   ],
+  // Bellwarden's two rare drops: its Cutting Claw (a greatsword) and its Knell (a necklace), one kill in a hundred each.
+  bellwarden: [
+    { id: 'bellwardenclaw', chance: 0.01 },
+    { id: 'bellwardenknell', chance: 0.01 },
+  ],
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);

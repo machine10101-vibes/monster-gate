@@ -27,6 +27,10 @@ export function serverAnimState(type, state) {
   // antler sweep. The Gloamhounds crouch and pounce.
   if (type === 'morrowgaunt') return s === 'windup' ? 'sweepwind' : s === 'attack' ? 'sweep' : s;
   if (type === 'gloamhound') return s === 'windup' ? 'pouncewind' : s === 'attack' ? 'pounce' : s;
+  // The Sunken Belfry: the server sends Bellwarden's own attack states; a plain windup/attack plays the crush.
+  // The Shellscuttlers rear and pinch.
+  if (type === 'bellwarden') return s === 'windup' ? 'crushwind' : s === 'attack' ? 'crush' : s;
+  if (type === 'shellscuttler') return s === 'windup' ? 'pinchwind' : s === 'attack' ? 'pinch' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // Slimes keep the server names; the hop itself is played by Monster.applyServerAnimState.

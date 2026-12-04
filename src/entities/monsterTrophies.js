@@ -13,6 +13,8 @@
  *               domed chitin pauldrons, lapped bracers, tusk knee guards and fur at every edge
  *   Morrowgaunt a crown of antlers hung with a grave lantern on the helm, a ribcage of bone over green fire on the
  *               back, antler-tined pauldrons with shroud, bone bracers, bronze knee bosses and bronze hooves
+ *   Bellwarden  crab eye stalks and a verdigris bell spire on the helm, a little drowned belfry on the back,
+ *               crab-claw pauldrons, a cutting-claw spur on the arm, barnacles, starfish and kelp
  *
  * Trophies are sculpted in the frame of the joint they hang from, in voxels of
  * TROPHY_SIZE (three to a body voxel): x to the hunter's right, y up, z forward.
@@ -26,6 +28,7 @@ import { VARK } from '../data/varkarn.js';
 import { chitin, rubyEye, V_TUSK, V_CRYSTAL, V_FUR } from './weaponsVark.js';
 import { MORROW } from '../data/morrowgaunt.js';
 import { M_ANTLER, M_FIRE } from './weaponsMorrow.js';
+import { BELL } from '../data/bellwarden.js';
 import { J, shade, mix, hash3, curve, tube, horn, crystal, eyeGem, scaleCol, vnoise } from './monsterKit.js';
 
 export const TROPHY_SIZE = 0.01;
@@ -40,6 +43,7 @@ export function trophyFamily(setId) {
   if (id.startsWith('yeti')) return 'yeti';
   if (id.startsWith('vark')) return 'vark';
   if (id.startsWith('morrow')) return 'morrow';
+  if (id.startsWith('bellwarden')) return 'bell';
   return null;
 }
 
@@ -472,6 +476,162 @@ FAMILY.morrow = {
   },
 };
 
+/* ----------------------------- Bellwarden ----------------------------- */
+
+const B_CLAW = { root: BELL.coralLo, body: BELL.coral, tip: BELL.boneHi };
+const B_STALK = { root: BELL.coralLo, body: BELL.coralMid, tip: BELL.eye };
+const B_KELP = [BELL.kelpLo, BELL.kelp, BELL.kelpHi, BELL.moss];
+
+/** Sea-worn ashlar for a voxel: grey-green blocks, dark joints. */
+function bellStone(x, y, z, seed = 500) {
+  const row = Math.floor(y / 3);
+  if (((y % 3) + 3) % 3 === 0 || (((x + z + (row & 1) * 3) % 6) + 6) % 6 === 0) return J(BELL.mortar, x, y, z, seed, 0.04);
+  const h = hash3(x >> 1, row, z >> 1, seed + 1);
+  return J(h < 0.3 ? BELL.stoneMid : h > 0.85 ? BELL.stoneHi : BELL.stone, x, y, z, seed + 2, 0.05);
+}
+
+/**
+ * A bronze bell gone green, its crown at `p` and its mouth `h` voxels along `dir` (a unit axis), `r` wide at the
+ * lip, lit sea-green inside. `toW(a, u, v)` maps (along, across, across) to the sculpt frame.
+ */
+function drownedBell(c, p, r, h, dir = [0, -1, 0]) {
+  const ax = dir.findIndex((v) => v !== 0);
+  const sgn = dir[ax];
+  const [ua, va] = [0, 1, 2].filter((i) => i !== ax);
+  for (let a = 0; a <= h; a++) {
+    const t = a / h;
+    const rr = r * (0.42 + 0.38 * t ** 1.4 + (t > 0.85 ? (t - 0.85) * 1.6 : 0));
+    const R = Math.ceil(rr) + 1;
+    for (let u = -R; u <= R; u++)
+      for (let v = -R; v <= R; v++) {
+        const d = Math.hypot(u, v);
+        if (d > rr) continue;
+        const shell = d > rr - 1.6 || a === 0;
+        const q = [0, 0, 0];
+        q[ax] = p[ax] + sgn * a;
+        q[ua] = p[ua] + u;
+        q[va] = p[va] + v;
+        if (!shell) { if (a > h - 2) c.set(q[0], q[1], q[2], BELL.glow, true); continue; }
+        const lip = t > 0.86;
+        const band = a === Math.round(h * 0.55);
+        c.set(q[0], q[1], q[2], lip || band ? J(BELL.bronzeHi, q[0], q[1], q[2], 501, 0.04) : J(hash3(q[0], q[1], q[2], 502) > 0.75 ? BELL.verdiHi : BELL.verdi, q[0], q[1], q[2], 503, 0.04));
+      }
+  }
+}
+
+/** A five-armed orange starfish lying on the plane normal to axis `n` (0 x, 1 y, 2 z) at `p`. */
+function starfish(c, p, n, r = 5, seed = 504) {
+  const [ua, va] = [0, 1, 2].filter((i) => i !== n);
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 + hash3(k, 0, 0, seed) * 0.3;
+    for (let s = 0; s <= r * 2; s++) {
+      const f = s / (r * 2);
+      const w = (1 - f) * 1.2;
+      for (let o = -1; o <= 1; o++) {
+        if (Math.abs(o) > w + 0.3) continue;
+        const q = [...p];
+        q[ua] = p[ua] + Math.cos(a) * f * r - Math.sin(a) * o * 0.6;
+        q[va] = p[va] + Math.sin(a) * f * r + Math.cos(a) * o * 0.6;
+        c.set(q[0], q[1], q[2], J(f < 0.2 ? 0xf4a060 : (s + o) % 3 === 0 ? 0xffc08a : BELL.starfish, k, s, o, seed + 1, 0.04));
+      }
+    }
+  }
+}
+
+/** A cluster of barnacles round `p`: little white cones with dark mouths. */
+function barnacles(c, p, spread, count, seed = 506) {
+  for (let i = 0; i < count; i++) {
+    const x = p[0] + (hash3(i, 1, 0, seed) - 0.5) * spread;
+    const y = p[1] + (hash3(i, 2, 0, seed) - 0.5) * spread;
+    const z = p[2] + (hash3(i, 3, 0, seed) - 0.5) * spread;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) c.set(x + dx, y, z + dz, J(BELL.barnacle, x + dx, y, z + dz, seed + 1, 0.05));
+    c.set(x, y + 1, z, BELL.barnacleLo);
+  }
+}
+
+FAMILY.bell = {
+  head(c) {
+    for (const s of [-1, 1]) {
+      // The crab's eyes on long coral stalks, black with a lantern-yellow glint.
+      spike(c, [s * 9, 34, 10], [s * 12, 44, 14], [s * 15, 52, 12], 2.3, B_STALK, { ridges: 5, seed: 507, r1: 1.2 });
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++)
+        if (Math.hypot(dx, dy, dz) <= 2.4) c.set(s * 15 + dx, 53 + dy, 12 + dz, dx * s > 0 && dz > 0 && dy > 0 ? BELL.eyeHi : BELL.eye, dx * s > 0 && dz > 0 && dy > 0);
+      // A cutting-claw cheek spur sweeping down past the jaw.
+      spike(c, [s * 17, 14, 6], [s * 25, 6, 12], [s * 21, -4, 20], 2.6, B_CLAW, { ridges: 4, seed: 508 });
+    }
+    // A miniature belfry on the crown: stone posts round an open arch, a bell in it and a verdigris spire.
+    for (let y = 38; y <= 47; y++) for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) {
+      const post = Math.abs(x) >= 4 && Math.abs(z) >= 4;
+      if (y <= 39 || y >= 46 || post) c.set(x, y, z, bellStone(x, y, z, 509));
+    }
+    drownedBell(c, [0, 45, 0], 3.4, 5);
+    for (let k = 0; k < 10; k++) {
+      const r = 5.6 - k * 0.55;
+      for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) if (Math.abs(x) + Math.abs(z) * 0.4 <= r && Math.abs(z) + Math.abs(x) * 0.4 <= r) c.set(x, 48 + k, z, J(k % 3 === 2 ? BELL.verdiLo : BELL.verdi, x, k, z, 510, 0.04));
+    }
+    starfish(c, [18, 26, 0], 0, 4.5, 511);
+  },
+  back(c) {
+    // The drowned belfry: a tower of ashlar with lit lancet windows, an open bell chamber and a green spire.
+    for (let y = 8; y <= 54; y++) for (let x = -11; x <= 11; x++) for (let z = -31; z <= -17; z++) {
+      const edge = Math.abs(x) >= 10 || z <= -30 || z >= -18;
+      if (!edge) continue;
+      const lx = ((x + 11) % 7) - 3;
+      const window = z <= -30 && y >= 18 && y <= 34 && Math.abs(lx) <= 1 && !(y >= 33 && Math.abs(lx) === 1);
+      const chamber = y >= 40 && y <= 50 && Math.abs(x) <= 6 && (z <= -30);
+      const sideChamber = y >= 40 && y <= 50 && Math.abs(x) >= 10 && z >= -28 && z <= -20;
+      if (chamber || sideChamber) continue;
+      if (window) c.set(x, y, z, (y + x) % 4 === 0 ? BELL.glowHi : BELL.glow, true);
+      else c.set(x, y, z, bellStone(x, y, z, 512));
+    }
+    drownedBell(c, [0, 50, -24], 5, 9);
+    for (let k = 0; k < 16; k++) {
+      const r = 12 - k * 0.75;
+      for (let x = -12; x <= 12; x++) for (let z = -36; z <= -12; z++) if (Math.max(Math.abs(x), Math.abs(z + 24)) <= r) {
+        const inner = Math.max(Math.abs(x), Math.abs(z + 24)) <= r - 1.5;
+        if (inner && k < 15) continue;
+        c.set(x, 55 + k, z, J(k % 4 === 3 ? BELL.verdiLo : hash3(x, k, z, 513) > 0.8 ? BELL.verdiHi : BELL.verdi, x, k, z, 514, 0.04));
+      }
+    }
+    barnacles(c, [-6, 12, -31], 10, 7, 515);
+    barnacles(c, [7, 46, -31], 6, 3, 516);
+    starfish(c, [6, 26, -32], 2, 4, 517);
+    // Kelp hanging off the eaves.
+    for (const x of [-10, -3, 5, 10]) for (let k = 0; k < 18; k++) c.set(x + Math.round(Math.sin(k * 0.5 + x) * 1.2), 54 - k, -32, J(B_KELP[k % 4 === 3 ? 2 : k > 12 ? 0 : 1], x, k, 0, 518, 0.05));
+  },
+  shoulder(c) {
+    // The crusher claw for a pauldron: a dome of coral plate with bone-white knobs and two blunt bone fingers.
+    for (let y = 0; y <= 20; y++) for (let x = -6; x <= 20; x++) for (let z = -13; z <= 13; z++) {
+      const d = Math.hypot((x - 7) / 14, (y - 6) / 13, z / 13);
+      if (d > 1 || d < 0.8 || y < 2) continue;
+      const knob = hash3(x >> 1, y >> 1, z >> 1, 519) > 0.9;
+      c.set(x, y, z, y <= 3 ? J(BELL.bone, x, y, z, 520, 0.04) : knob ? BELL.boneHi : J(((x + z) & 3) === 0 ? BELL.coralHi : BELL.coral, x, y, z, 521, 0.04));
+    }
+    spike(c, [16, 14, 4], [26, 22, 8], [26, 32, 4], 3.6, B_CLAW, { ridges: 3, seed: 522 });
+    spike(c, [15, 14, -4], [23, 18, -9], [27, 24, -6], 3, B_CLAW, { ridges: 3, seed: 523 });
+    barnacles(c, [5, 18, 0], 9, 5, 524);
+  },
+  forearm(c) {
+    // The cutting claw: a long bone-edged blade riding the outside of the arm.
+    spike(c, [9, -18, 0], [18, -4, 2], [14, 14, 0], 3, B_CLAW, { ridges: 6, seed: 525, r1: 0.5 });
+    for (let y = -16; y <= 2; y += 4) for (const z of [-3, 3]) c.set(10, y, z, J(BELL.bone, 0, y, z, 526, 0.04));
+  },
+  knee(c) {
+    // A boss of barnacled coral with a starfish clinging to it.
+    for (let y = -6; y <= 4; y++) for (let x = -6; x <= 6; x++) {
+      const d = Math.hypot(x / 6, (y + 1) / 5.5);
+      if (d > 1) continue;
+      for (let z = 10; z <= 10 + Math.round((1 - d) * 3); z++) c.set(x, y, z, d > 0.82 ? J(BELL.bone, x, y, z, 527, 0.04) : J(BELL.coral, x, y, z, 528, 0.04));
+    }
+    starfish(c, [0, -1, 14], 2, 4, 529);
+    spike(c, [0, 3, 11], [0, 7, 16], [0, 12, 16], 2.2, B_CLAW, { ridges: 2, seed: 530 });
+  },
+  foot(c) {
+    furBand(c, 3, 14, 14, 7, 0, Math.PI * 2, 531, 0.35, B_KELP);
+    barnacles(c, [0, 2, 13], 8, 3, 532);
+  },
+};
+
 /** Which trophies each worn slot carries: [sculpt, joint, mirrored]. */
 const SLOT_TROPHIES = {
   helm: [['head', 'head', false]],
@@ -652,6 +812,37 @@ SHIELD.morrow = (K, c) => {
   for (const [x, z] of [[-10, -12], [10, -12], [0, -16]]) K.ball(c, x, 5, z, 1.2, MW.fireHi, true);
 };
 
+// A slab of the drowned tower's wall under a lancet arch: three windows lit sea-green, the stone barnacled and
+// rimmed in coral plate, a bell hung under the point of the arch and a crab claw crossing either flank.
+SHIELD.bell = (K, c) => {
+  const shape = (x, z) => {
+    const ax = Math.abs(x);
+    if (z > -6) return Math.max(ax / 20, z / 26);
+    const k = (-z - 6) / 24;
+    return Math.max(ax / (20 * Math.max(0.05, 1 - k ** 1.6)), -z / 30);
+  };
+  slab(c, 30, shape, (x, z, m) => {
+    if (m > 0.86) return J(m > 0.95 ? BELL.boneHi : (x + z) % 4 === 0 ? BELL.coralHi : BELL.coral, x, 4, z, 533, 0.04);
+    for (const wx of [-10, 0, 10]) {
+      const dx = Math.abs(x + 0.5 - wx);
+      const top = -6 - (wx === 0 ? 6 : 0);
+      const inArch = z >= top ? dx <= 2.6 : Math.hypot(dx + 2, z - top) <= 4.6 && dx <= 2.6;
+      if (inArch && z <= 12) {
+        const rim = dx > 1.6 || z >= 11 || (z < top && Math.hypot(dx + 2, z - top) > 3.6);
+        return rim ? J(BELL.bone, x, 4, z, 534, 0.04) : { c: (x + z) % 5 === 0 ? BELL.glowHi : BELL.glow };
+      }
+    }
+    if (hash3(x >> 1, 0, z >> 1, 535) > 0.93) return J(BELL.barnacle, x, 4, z, 536, 0.04);
+    return bellStone(x, 4, z, 537);
+  }, BELL.stoneLo);
+  drownedBell(c, [0, 6, -24], 4, 7, [0, 0, 1]);
+  for (const s of [-1, 1]) {
+    spike(c, [s * 17, 5, 18], [s * 27, 8, 4], [s * 18, 7, -14], 3, B_CLAW, { ridges: 6, seed: 538 });
+    barnacles(c, [s * 12, 5, 18], 6, 3, 539);
+  }
+  starfish(c, [-6, 6, 17], 1, 4, 540);
+};
+
 /** A family's own shield, or null to use the shared round shield. */
 export function trophyShield(K, setId) {
   const fam = trophyFamily(setId);
@@ -725,6 +916,16 @@ export function trophyBookCover(K, c, setId) {
       for (let y = 2; y <= 8; y++) c.set(12, y, z, y % 2 ? MW.iron : MW.ironHi);
       K.ball(c, 12, 5, z, 1.4, (x, y, zz) => mBronze(x, y, zz, 557));
     }
+  } else if (fam === 'bell') {
+    face((x, z) => {
+      const dx = Math.abs(x + 0.5 - 1);
+      if (z >= 9 && z <= 24 && dx <= 3.5 && (z >= 13 || Math.hypot(dx + 2, z - 13) <= 5.5)) return dx > 2.5 || z === 24 ? J(BELL.bone, x, 6, z, 541, 0.04) : { c: (x + z) % 4 === 0 ? BELL.glowHi : BELL.glow };
+      return J(((x + z) & 3) === 0 ? BELL.coralHi : BELL.coral, x, 6, z, 542, 0.04);
+    });
+    drownedBell(c, [1, 7, 26], 3, 5, [0, 0, 1]);
+    for (const [x, z] of [[-8, 3], [8, 3], [-8, 28], [8, 28]]) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) c.set(x + dx, 7, z + dz, J(BELL.bronzeHi, x, 7, z, 543, 0.04));
+    barnacles(c, [-5, 7, 6], 5, 3, 544);
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, B_CLAW, { ridges: 3, seed: 545 });
   } else {
     face((x, z) => (Math.abs(vnoise(x * 0.3, 3, z * 0.3, 438) - 0.5) < 0.03 ? { c: YETI.glow } : J(hash3((x + z) >> 2, (z - x) >> 2, 0, 439) < 0.5 ? YETI.leather : YETI.hide, x, 6, z, 440, 0.05)));
     crystal(c, [1, 9, 16], [0, 1, 0], 6, 4, Y_ICE, { sides: 6 });

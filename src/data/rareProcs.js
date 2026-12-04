@@ -15,6 +15,7 @@ export const RARE_PROCS = {
   volcanum: { name: 'Eruption', bonus: 0.7, text: 'the ground erupts: bonus damage and a burn on everything close' },
   grandiose: { name: 'Maelstrom', bonus: 0.6, text: 'a whirlpool opens under the foe: bonus damage, a slow, and lightning leaps to another' },
   morrowgaunt: { name: 'Grave Toll', bonus: 0.65, text: 'grasping hands of grave-fire tear up round the foe: bonus damage, a slow and a burn, and a ghost stag tramples the next foe' },
+  bellwarden: { name: 'Tidetoll', bonus: 0.6, text: 'the drowned bell tolls: bonus damage, a ring of sound that stuns the foe and throws back everything close' },
 };
 
 /** Rare-drop item id -> the monster that drops it. */

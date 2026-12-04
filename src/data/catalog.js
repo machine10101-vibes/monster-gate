@@ -78,10 +78,18 @@ export const MATERIALS = {
   gravelight: { name: 'Gravelight Ember', desc: 'A coal of the grave-green spirit fire that burns in Morrowgaunt\'s ribs, caught in a cage of rib bone. It gives light and no heat.' },
   houndfang: { name: 'Gloamhound Fang', desc: 'A long curved fang from a Gloamhound\'s jaw, yellowed bone darkening to black at the root.' },
   gloamchain: { name: 'Gloam Chain', desc: 'A few links of the burial chain the Gloamhounds wear for collars, with a little bronze lantern bell that still burns green.' },
+  // Bellwarden, the Drowned Belfry (level 380), and the Shellscuttlers of its sea cave (level 180).
+  coralplate: { name: 'Coral Plate', desc: 'A plate of crab armour off one of Bellwarden\'s legs, coral red with a bone-white rim. It still smells of the tide.' },
+  belfrystone: { name: 'Belfry Stone', desc: 'A block of the drowned tower\'s ashlar, sea-worn smooth, crusted with barnacles on top and green with weed at the foot.' },
+  bellclaw: { name: 'Bellwarden Claw', desc: 'A finger of its great claws: coral red at the root, bone white and sharp as a saw at the tip.' },
+  bellbronze: { name: 'Bell Bronze', desc: 'A curved shard of the great bell, green with verdigris, bright old bronze at the broken edge. Tap it and it rings for a long time.' },
+  tidelight: { name: 'Tidelight Glass', desc: 'A lancet pane of the belfry\'s windows in its lead frame. It glows sea-green on its own, even in the dark.' },
+  scuttlershell: { name: 'Scuttler Shell', desc: 'A ship\'s lantern, a helmet or a jar a Shellscuttler lived in. The glass in this one is still lit.' },
+  brinegland: { name: 'Brine Gland', desc: 'The sac a Shellscuttler spits from: pale, cold and full of glowing brine.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -191,6 +199,20 @@ export const DROPS = {
     { id: 'houndfang', chance: 0.85, qty: [1, 3], rate: 'Common' },
     { id: 'gloamchain', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
     { id: 'gravebone', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
+  // Bellwarden gives up its plate, stone, claws, bell and glass; its gear is forged from them. Its two rare
+  // drops (GEAR_DROPS) come whole.
+  bellwarden: [
+    { id: 'coralplate', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'belfrystone', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'bellclaw', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'bellbronze', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'tidelight', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  shellscuttler: [
+    { id: 'scuttlershell', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'brinegland', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'coralplate', chance: 0.1, qty: [1, 1], rate: 'Rare' },
   ],
   holyknight: [
     { id: 'holydust', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
@@ -323,6 +345,14 @@ export const MONSTERS = [
     id: 'morrowgaunt', name: 'Morrowgaunt, the Barrow Stag', level: 360, temper: 'Mournful', style: 'Juggernaut', habitat: 'The Antlered Barrow, a burial chamber under Wyndmere Moor in the north-east of the Falenstine Marches, reached through the monster gate on the moor',
     desc: 'A colossal undead stag, peat-black hide stretched over a ribcage that burns with grave-green spirit fire, its hollow eye sockets lit the same green. Its crown of antlers is hung with grave lanterns, burial chains, funeral shrouds and moss, its hooves are cracked bronze, and mist pours off it as it walks. It sweeps its antlers across the ground, rears and stamps a ring of grave-fire out across the floor, charges the length of its chamber leaving ghost stags in its wake, tolls its lanterns to pull grasping hands of fire up out of the earth ahead of it, and bellows hard enough to throw a hunter off their feet. Below half health the fire in its ribs flares and its antlers catch light. It gives up its bones, antler, hide and fire; very rarely its Gravelight scythe or its Barrowlight Ring.',
     lore: 'When the first kings of the Marches were laid under Wyndmere Moor, one was buried with the white stag he had hunted all his life, so that it could carry him on into the dark. The stag was walled in alive at his feet. The king went to dust; the stag did not. Something in the moor kept it, and over the centuries the barrow-folk hung their dead\'s lanterns and shrouds on its antlers to light the way down, until its crown was a cemetery of its own. The shepherds of the Marches call it Morrowgaunt, because it walks on the morrow of every burial, and leave the moor to it after dark. Its hounds are the dogs that were buried with the barrow\'s other dead, and they still come when it bells.',
+  },
+  {
+    id: 'shellscuttler', name: 'Shellscuttler', level: 180, temper: 'Skittish', style: 'Skirmisher', habitat: 'The tide tunnel of the Sunken Belfry, in a sea cave under Greywatch Strand on the east coast of the Falenstine Marches: take the monster gate at the end of the East Road',
+    desc: 'A dog-sized hermit crab in coral red and bone white that lives in whatever the sea brought down: a ship\'s lantern still burning, an old diving helmet, a clay jar. They stand in packs in the grottos along the tunnel to the drowned church and come at a hunter sideways. Close in they rear and pinch with both claws; further off they spit a gob of glowing brine down a line. They do not leave the cave.',
+  },
+  {
+    id: 'bellwarden', name: 'Bellwarden, the Drowned Belfry', level: 380, temper: 'Brooding', style: 'Juggernaut', habitat: 'The Sunken Belfry, a drowned church in a sea cave under Greywatch Strand, reached through the monster gate where the East Road ends above the shore',
+    desc: 'A hermit crab the size of a chapel that has taken a sunken stone bell tower for its shell: barnacle-crusted masonry, arched windows glowing sea-green, a verdigris bronze bell swinging in its open belfry, kelp and fishing nets hanging off it and anchors and chains tangled about it. Coral-red and bone-white armoured legs, one huge crusher claw and one long cutting claw, stalked eyes, starfish and gull feathers stuck on. It scuttles sideways and lunges without warning. It slams down the crusher, sweeps the cutter all the way round, tolls the bell so rings of sound race across the floor and throw everyone back, rides a tidal surge the length of the nave and spits brine and barnacles down a wide band. Below half health its windows blaze, the bell tolls between its attacks and geysers burst from the flooded floor. It gives up the parts its gear is forged from, and very rarely its own cutting claw or the little bell it wears.',
   },
   {
     id: 'snowyeti', name: 'Ravenous Snow Yeti', level: 9, temper: 'Ravenous', style: 'Brawler', habitat: 'The flat-topped mountain of Rimecrown, high in the Arctic north',
@@ -599,6 +629,23 @@ GEAR.push(
   weapon('morrowcrossbow', 'crossbow', 'Cairnlock Crossbow', MORROW, 'A stock of bog-black wood bound in burial chain, antler prods, a stag\'s skull with burning sockets on the prod block and a lantern over the rail.', { morrowantler: 1, gravebone: 3, gloamchain: 2, barrowbronze: 1 }, R('crossbow', 66, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 50 }),
 );
 
+// Bellwarden, the Drowned Belfry: coral-red claw armour with bone-white edges, verdigris bell bronze, sea-green
+// window light and tarred rope. As heavy as Varkarn's forged set, no heavier; all of it comes from parts.
+const BELLW = 'bellwarden';
+GEAR.push(
+  weapon('bellsword', 'onesword', 'Bellwarden Cutter', BELLW, 'One finger of the cutting claw, curved and sawn along its inner edge with white teeth, over a guard of bell bronze, with a little verdigris bell for a pommel.', { bellclaw: 2, coralplate: 2, brinegland: 1 }, M('swordshield', 60, 2.6, 2.1, 0.36, 0.15, 9, 7, 'Sword and shield. A claw with a saw for an edge.'), { reqLevel: 48 }),
+  weapon('bellgreatsword', 'twosword', 'Tidetoll Greatblade', BELLW, 'The long cutting claw as a greatsword: coral plate down the spine, a saw of bone teeth on the edge and a row of lancet windows glowing sea-green down the fuller, set in a collar of belfry stone.', { bellclaw: 4, coralplate: 4, belfrystone: 1, tidelight: 1 }, M('twohand', 90, 3.0, 2.6, 0.6, 0.27, 14, 11, 'Two-handed. It tolls when it lands.'), { reqLevel: 54 }),
+  weapon('belldual', 'dual', 'Pincer Pair', BELLW, 'A matched pair of short hooked claw fingers in bronze-ringed rope grips, each with a little bell at the pommel.', { scuttlershell: 3, coralplate: 2, bellclaw: 1 }, M('dual', 42, 2.3, 1.9, 0.27, 0.11, 6, 5, 'Dual swords. Snap, snap.'), { reqLevel: 48 }),
+  weapon('bellhammer', 'hammer', 'Crusher Knell', BELLW, 'The crusher claw clenched round a bell of verdigris bronze, sea-green light in the bell\'s mouth and bone knobs along the knuckle.', { coralplate: 6, bellclaw: 2, bellbronze: 1 }, M('swordshield', 80, 2.5, 2.0, 0.54, 0.24, 12, 10, 'One-handed. A blow you hear twice.'), { reqLevel: 54 }),
+  weapon('bellspear', 'spear', 'Drownbell Pike', BELLW, 'A long bone claw tip over a belfry collar with glowing window slots, a small bell slung under it, on a shaft banded in coral plate.', { bellclaw: 3, coralplate: 2, belfrystone: 1, brinegland: 1 }, M('twohand', 67, 3.5, 1.0, 0.44, 0.19, 10, 6, 'Two-handed. The surge, on a pole.'), { reqLevel: 48 }),
+  weapon('bellscythe', 'scythe', 'Undertow Scythe', BELLW, 'The cutting claw swung out from a belfry socket, bone teeth along its edge and kelp streaming from the collar.', { bellclaw: 3, coralplate: 2, belfrystone: 1, bellbronze: 1 }, M('twohand', 65, 2.9, 2.7, 0.56, 0.24, 12, 9, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 50 }),
+  weapon('bellstaff', 'staff', 'Belfry Staff', BELLW, 'A little open belfry of sea-worn stone on a coral-plated shaft, a glowing bell swinging inside it and kelp hanging off the eaves. It throws bolts of brine.', { tidelight: 1, bellbronze: 1, belfrystone: 2, coralplate: 1 }, R('staff', 44, 0.62, 6, 'A war staff. Bolts of glowing brine.', { spell: true, proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 48 }),
+  weapon('bellwand', 'wand', 'Knell Wand', BELLW, 'A coral claw finger capped in bronze, a bead of glowing sea glass at the tip and a bell at the pommel.', { brinegland: 1, bellbronze: 1, scuttlershell: 1 }, R('wand', 30, 0.32, 4, 'A wand. Rapid brine bolts.', { spell: true, proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 46 }),
+  weapon('bellshortbow', 'shortbow', 'Scuttlebow', BELLW, 'Two Shellscuttler legs for limbs, banded coral and bone, on a riser of bell bronze with a bead of sea glass at the rest.', { scuttlershell: 2, brinegland: 2, coralplate: 1 }, R('shortbow', 40, 0.36, 5, 'A short bow. Quick, sideways shots.'), { reqLevel: 46 }),
+  weapon('bellbow', 'longbow', 'Tidetoll Longbow', BELLW, 'A longbow whose limbs are two of Bellwarden\'s legs, sprung from a verdigris riser, with bone spurs along them and a little bell hung under the grip.', { bellclaw: 2, coralplate: 2, bellbronze: 1, belfrystone: 1 }, R('longbow', 54, 0.5, 8, 'A longbow. Shafts that ring.'), { reqLevel: 50 }),
+  weapon('bellcrossbow', 'crossbow', 'Barnacle Arbalest', BELLW, 'A stock of coral plate crusted with barnacles, claw prods, a sea-glass sight and a bell for a butt cap.', { bellclaw: 1, coralplate: 4, scuttlershell: 2, belfrystone: 1 }, R('crossbow', 62, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 50 }),
+);
+
 const GRAND = 'grandiose';
 GEAR.push(
   weapon('grandsword', 'onesword', 'Tidecutter', GRAND, 'A curved nacre saber with a tide-scale grip and a fuller that ripples like running water.', { crownspike: 2, tidescale: 2, coralclaw: 1 }, M('swordshield', 56, 2.6, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A blade that runs like water.'), { reqLevel: 44 }),
@@ -630,6 +677,7 @@ GEAR.push(
   { id: 'grandshield', type: 'armor', slot: 'shield', name: 'Tidescale Shield', monster: 'grandiose', set: 'grandioseset', def: 7, reqLevel: 42, desc: 'A round shield of overlapping tide scale with a crown-spike rim and an abyssal pearl boss that holds a turning tide.', recipe: { tidescale: 6, crownspike: 1, abyssalpearl: 1 } },
   { id: 'varkshield', type: 'armor', slot: 'shield', name: 'Ironhide Bulwark', monster: 'varkarn', set: 'varkarnset', def: 8, reqLevel: 44, desc: 'A wing case of maroon chitin plates, each edged in gold, with a ruby compound eye for a boss and a pair of tusks curving across the foot.', recipe: { ironhideplate: 6, varkarntusk: 1, rubyfacet: 1 } },
   { id: 'morrowshield', type: 'armor', slot: 'shield', name: 'Barrowhorn Bulwark', monster: 'morrowgaunt', set: 'morrowgauntset', def: 9, reqLevel: 46, desc: 'A slab of cracked barrow bronze bound in burial chain, with a stag\'s skull for a boss: antlers sweep out across the face and grave-fire burns in the sockets.', recipe: { barrowbronze: 4, gravebone: 2, morrowantler: 1, gravelight: 1 } },
+  { id: 'bellshield', type: 'armor', slot: 'shield', name: 'Belfry Bulwark', monster: 'bellwarden', set: 'bellwardenset', def: 8, reqLevel: 46, desc: 'A slab of the drowned tower\'s wall in a rim of coral plate: three lancet windows glowing sea-green, barnacles on the stone and a small bronze bell hung at the top.', recipe: { belfrystone: 5, coralplate: 2, tidelight: 1 } },
   { id: 'yetishield', type: 'armor', slot: 'shield', name: 'Glacierplate Shield', monster: YETI_ARMOR, set: 'yetiset', def: 3, desc: 'A slab of frost-shard plate in a rime-fur rim, with a frostheart blue boss and a claw fin on each side.', recipe: { frostshard: 4, rimefur: 3, frostheart: 1 } },
 );
 
@@ -734,6 +782,28 @@ armorSetReq('morrowgaunt', 'morrowgauntcloth', 42, [
   ['legs', 'morrowclothlegs', 'Shroudweave Trousers', 4, 'Grey grave-linen trousers bound at the knee with burial chain.', { shroudcloth: 4, gloamchain: 1 }],
   ['boots', 'morrowclothboots', 'Shroudweave Slippers', 3, 'Peat-black slippers banded in bronze, a green glint at the heel.', { shroudcloth: 2, peathide: 1 }],
   ['book', 'morrowbook', 'Barrow Grimoire', 0, 'A tome bound in peat-black hide with a stag\'s skull on the cover, green fire in its sockets, and two small tines of antler for a clasp. Its pages are grave linen.', { gravelight: 1, morrowantler: 1, peathide: 2, shroudcloth: 1 }, { mana: 92, spell: 0.24 }],
+]);
+armorSetReq('bellwarden', 'bellwardenset', 46, [
+  ['helm', 'bellhelm', 'Tidetoll Helm', 6, 'A helm shaped like a little belfry: coral plate, a ring of glowing arched windows round the crown, a bronze bell for a crest and two stalked eyes on the brow.', { coralplate: 4, bellbronze: 1, tidelight: 1 }],
+  ['chest', 'bellchest', 'Tidetoll Cuirass', 12, 'Lapped coral-red plate rimmed in bone, barnacles on the shoulders, a lancet window glowing at the sternum and a stone belfry on the back with a bell in it.', { coralplate: 8, belfrystone: 2, tidelight: 1, bellclaw: 1 }],
+  ['arms', 'bellarms', 'Tidetoll Gauntlets', 6, 'Banded coral vambraces under pauldrons of belfry stone, each with a crusher-claw knuckle and a twist of kelp.', { coralplate: 4, bellclaw: 1, belfrystone: 1 }],
+  ['legs', 'belllegs', 'Tidetoll Greaves', 9, 'Coral-red leg plate banded in bone white like Bellwarden\'s own legs, with a knob of barnacles at each knee.', { coralplate: 6, belfrystone: 1, scuttlershell: 1 }],
+  ['boots', 'bellboots', 'Tidetoll Sabatons', 6, 'Pointed crab-foot sabatons in coral and bone, bronze at the ankle.', { coralplate: 3, bellclaw: 1, bellbronze: 1 }],
+]);
+armorSetReq('bellwarden', 'bellwardenleather', 42, [
+  ['helm', 'bellleatherhelm', 'Scuttlehide Cap', 4, 'A tarred-rope cap under a scuttler\'s lantern-brass brow, two little eye stalks over the forehead.', { scuttlershell: 2, brinegland: 1, coralplate: 1 }],
+  ['chest', 'bellleatherchest', 'Scuttlehide Jerkin', 8, 'Sea-dark leather under a fishing net, cork floats along the shoulders and coral plates over the ribs.', { scuttlershell: 4, coralplate: 3, brinegland: 2, bellbronze: 1 }],
+  ['arms', 'bellleathergloves', 'Scuttlehide Gloves', 4, 'Rope-wrapped gloves with a pincer of coral plate over the back of each hand.', { scuttlershell: 2, bellclaw: 1 }],
+  ['legs', 'bellleatherlegs', 'Scuttlehide Leggings', 6, 'Tarred leggings with coral knee plates and a net bound round the shin.', { scuttlershell: 3, coralplate: 2 }],
+  ['boots', 'bellleatherboots', 'Scuttlehide Boots', 4, 'Sea boots capped in coral plate, crusted with barnacles at the toe.', { scuttlershell: 2, coralplate: 1 }],
+]);
+armorSetReq('bellwarden', 'bellwardencloth', 42, [
+  ['helm', 'bellclothhood', 'Brinebell Hood', 3, 'A sea-green hood hemmed in kelp, a small bronze bell at the brow that glows from inside.', { brinegland: 2, scuttlershell: 1 }],
+  ['chest', 'bellclothrobe', 'Brinebell Robe', 7, 'Deep sea-green robes, kelp-hemmed, with a row of glowing lancet windows embroidered down the front and a mantle of net.', { brinegland: 5, scuttlershell: 2, tidelight: 1 }],
+  ['arms', 'bellclothgloves', 'Brinebell Gloves', 2, 'Gloves under wide sleeves hemmed in kelp, a sea-glass bead glowing at each wrist.', { brinegland: 2, bellclaw: 1 }],
+  ['legs', 'bellclothlegs', 'Brinebell Trousers', 4, 'Soft sea-green trousers bound at the knee with tarred rope.', { brinegland: 3, scuttlershell: 1 }],
+  ['boots', 'bellclothboots', 'Brinebell Slippers', 2, 'Kelp-woven slippers with a bead of sea glass at the heel.', { brinegland: 2, scuttlershell: 1 }],
+  ['book', 'bellbook', 'Belfry Hymnal', 0, 'A drowned hymnal bound in coral plate with bronze corners, a little bell hanging from its clasp and its pages glowing sea-green where the water got in.', { tidelight: 1, bellbronze: 1, coralplate: 2, brinegland: 1 }, { mana: 84, spell: 0.22 }],
 ]);
 armorSetReq(VOLC, 'volcanumset', 40, [
   ['helm', 'volchelm', 'Cinderscale Helm', 4, 'An obsidian helm with purple spines and eyes that glow like vents.', { cinderscale: 4, spirehorn: 1, lavavein: 1 }],
@@ -989,6 +1059,23 @@ GEAR.push({
   bonus: { hp: 6, mana: 40, spell: 0.1, crit: 0.05 },
   desc: 'A heart of living fire inside a cracked obsidian shell, gripped by four talons beneath a horned skull and two small wings, on a chain of obsidian links and ember beads. It is still warm, and it beats.',
 });
+GEAR.push(
+  {
+    // Bellwarden's rare drop: its own cutting claw. It cannot be forged; only Bellwarden drops it.
+    id: 'bellwardenclaw', type: 'weapon', wtype: 'twosword', name: 'Bellwarden\'s Cutting Claw', monster: 'bellwarden', held: 'bellwardenclaw', found: true, reqLevel: 56, reqAttack: 52,
+    desc: 'Bellwarden\'s own long cutting claw, taken off at the wrist: a coral-red palm knobbed with bone, the long fixed finger for a blade with a saw of white teeth down its edge, the hinged finger standing open above it, and the wrist set in a collar of belfry stone whose windows still glow. A little bell hangs at the pommel.',
+    recipe: {},
+    item: { id: 'bellwardenclaw', icon: 'bellwardenclaw', name: 'Bellwarden\'s Cutting Claw', kind: 'melee', style: 'twohand', dmg: 98, reach: 3.4, arc: 2.6, dur: 0.66, hit: 0.3, stam: 16, knock: 14, held: 'bellwardenclaw', desc: 'Two-handed. The bell rings on every cut.' },
+    stats: [['Damage', 98], ['Reach', '3.4'], ['Style', 'Two-Handed'], ['Requires', 'Attack 52, Strength 56']],
+  },
+  {
+    // Bellwarden's other rare drop, a necklace. It cannot be forged; only Bellwarden drops it.
+    id: 'bellwardenknell', type: 'armor', slot: 'neck', name: 'Knell of Bellwarden', monster: 'bellwarden', found: true, recipe: {},
+    def: 3, reqDefense: 46, reqSpirit: 32,
+    bonus: { hp: 6, mana: 44, spell: 0.1, crit: 0.05 },
+    desc: 'A small bell of verdigris bronze with sea-green light burning inside it, hung from a barnacled ring with a starfish and a gull feather caught in it, on a chain of bronze links, tarred rope and beads of sea glass. It rings on its own when the tide turns.',
+  },
+);
 foundSet(DEMON_K, 'demonset', [
   ['helm', 'demonhelm', 'Hellforged Crown', 3, 'A black helm crowned with spikes. Two red eyes burn behind the visor.'],
   ['chest', 'demonchest', 'Hellforged Cuirass', 5, 'Layered shards of black plate, cracked and glowing red, with a row of spikes across the back.'],
@@ -1133,6 +1220,9 @@ export const SETS = [
   set('morrowgauntset', 'Barrowhorn Plate', 'morrowgaunt', 'metal', 'Warrior', { hp: 14, stamina: 22 }, 'Full set: +14 max health (7 hearts) and +22 max stamina.'),
   set('morrowgauntleather', 'Gloamhide Leathers', 'morrowgaunt', 'leather', 'Ranger', { stamina: 76, crit: 0.15 }, 'Full set: +76 max stamina and +15% critical chance.'),
   set('morrowgauntcloth', 'Shroudweave Robes', 'morrowgaunt', 'cloth', 'Mage', { mana: 112, spell: 0.28 }, 'Full set: +112 max mana and +28% spell damage.'),
+  set('bellwardenset', 'Tidetoll Plate', 'bellwarden', 'metal', 'Warrior', { hp: 12, stamina: 20 }, 'Full set: +12 max health (6 hearts) and +20 max stamina.'),
+  set('bellwardenleather', 'Scuttlehide Leathers', 'bellwarden', 'leather', 'Ranger', { stamina: 70, crit: 0.14 }, 'Full set: +70 max stamina and +14% critical chance.'),
+  set('bellwardencloth', 'Brinebell Robes', 'bellwarden', 'cloth', 'Mage', { mana: 104, spell: 0.26 }, 'Full set: +104 max mana and +26% spell damage.'),
   set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 8, stamina: 16 }, 'Full set: +8 max health (4 hearts) and +16 max stamina.'),
   set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),

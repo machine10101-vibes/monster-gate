@@ -755,6 +755,76 @@ export const QUESTS = [
     ],
   },
   {
+    id: 'belfry',
+    name: 'The Drowned Belfry',
+    series: 'Falenstine',
+    kind: 'quest',
+    points: 6,
+    giver: 'Mira',
+    requires: ['ironhide'],
+    minLevel: 85,
+    reward: { gold: 1400 },
+    blurb: 'A black gate has risen on Greywatch Strand, where the East Road ends above the sea, and a bell rings under the shore at low tide.',
+    opening:
+      'Fishermen of the Falenstine coast will not put out from Greywatch Strand. At every low tide a bell tolls under their feet, and their lanterns, helmets and jars walk off down the beach on crab legs.',
+    steps: [
+      {
+        id: 'belfry-ask',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Speak with Mira about the gate on Greywatch Strand',
+        lines: [
+          'A Monster Gate has come up on Greywatch Strand, at the end of the East Road past Falenstine. Under the shore there is a sea cave, and in it a church the sea took three hundred years ago, bell tower and all.',
+          'The tower did not stay put. Something crawled into it. A hermit crab the size of a chapel, wearing the belfry for a shell. The coast people call it the Bellwarden.',
+          'Its bell still rings. When it tolls, the sound comes off it in rings you can see, and they throw a grown hunter off their feet. It slams with one great claw, cuts with the other, rides the tide at you and spits brine and barnacles. Hurt it badly and the windows light up and the floor starts to blow.',
+          'The little ones, the Shellscuttlers, live in whatever the sea brings down: lanterns, old diving helmets, jars. They pinch and they spit. Mind the line on the ground.',
+        ],
+        journal:
+          'Mira says a Monster Gate has risen on Greywatch Strand, the east coast of the Falenstine Marches. Under it is a sea cave with a drowned church, and in the church Bellwarden, a giant hermit crab that has taken the church\'s bell tower for its shell.',
+      },
+      {
+        id: 'belfry-descend',
+        kind: 'visit',
+        spot: 'sunkenbelfry',
+        radius: 32,
+        objective: 'Walk through the gate on Greywatch Strand and reach the drowned church of the Sunken Belfry',
+        journal:
+          'The gate let me down into a tunnel of wet black rock that the tide still washes. Kelp, tide pools, the ribs of wrecked boats. It opened into a flooded church: pews half under the water, broken arches, and light coming in through an arch in the sea wall.',
+      },
+      {
+        id: 'belfry-scuttlers',
+        kind: 'kill',
+        types: ['shellscuttler'],
+        count: 6,
+        objective: 'Slay 6 Shellscuttlers',
+        journal:
+          'The Shellscuttlers stand in packs along the tunnel, each in its lantern or helmet or jar. They come at you sideways.',
+      },
+      {
+        id: 'belfry-bellwarden',
+        kind: 'kill',
+        types: ['bellwarden'],
+        count: 1,
+        objective: 'Defeat Bellwarden, the Drowned Belfry',
+        journal:
+          'It sat where the church\'s own tower should have been. Every toll of its bell came off it in green rings. When I had it half beaten its windows blazed and the floor burst in geysers, but I kept out of the rings and brought the tower down.',
+      },
+      {
+        id: 'belfry-back',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Return to Mira',
+        lines: [
+          'The fishermen say the bell has stopped. They put out from the Strand this morning for the first time in a month.',
+          'Another crab will find that tower one day. The sea does not waste a good shell. But the coast will have its quiet for a while.',
+          'Take its plate, its claws and the bell bronze to the forge. Tidetoll gear rings when it strikes. You will hear it.',
+        ],
+        journal:
+          'Mira wrote my name on the board beside the Greywatch gate. The forge can work Bellwarden\'s plate, claws and bell bronze into Bellwarden weapons and armour.',
+      },
+    ],
+  },
+  {
     id: 'gilan-pick',
     name: 'The Missing Pick',
     series: 'Gilantre',

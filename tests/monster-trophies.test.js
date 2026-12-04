@@ -8,7 +8,7 @@ import { cleanLook } from '../server/protocol.js';
 
 /** Gear made from a monster wears that monster's parts; smithed gear stays plain. */
 
-const FAMILIES = { budge: 'budgeset', dark: 'darksyceset', volc: 'volcanumset', grand: 'grandioseset', yeti: 'yetiset', vark: 'varkarnset', morrow: 'morrowgauntset' };
+const FAMILIES = { budge: 'budgeset', dark: 'darksyceset', volc: 'volcanumset', grand: 'grandioseset', yeti: 'yetiset', vark: 'varkarnset', morrow: 'morrowgauntset', bell: 'bellwardenset' };
 const solids = (r) => r.M.data.reduce((n, v) => n + (v ? 1 : 0), 0);
 
 test('every monster family maps its plate, leather and cloth sets to the same trophies', () => {
@@ -19,6 +19,7 @@ test('every monster family maps its plate, leather and cloth sets to the same tr
   assert.equal(trophyFamily('yetileather'), 'yeti');
   for (const set of ['varkarnset', 'varkarnleather', 'varkarncloth']) assert.equal(trophyFamily(set), 'vark');
   for (const set of ['morrowgauntset', 'morrowgauntleather', 'morrowgauntcloth']) assert.equal(trophyFamily(set), 'morrow');
+  for (const set of ['bellwardenset', 'bellwardenleather', 'bellwardencloth']) assert.equal(trophyFamily(set), 'bell');
   for (const plain of ['iron', 'steel', 'dragonite', 'recruitplate', 'rexset', 'pirateset', '', undefined]) assert.equal(trophyFamily(plain), null, String(plain));
 });
 
@@ -40,9 +41,9 @@ test('each monster family has its own shield and book, not one shared shape', ()
     const r = buildShieldModel(set);
     shapes.add(`${r.M.sx}x${r.M.sy}x${r.M.sz}:${solids(r)}`);
   }
-  assert.equal(shapes.size, 7);
-  const books = new Set(['budgecloth', 'darkcloth', 'volcanumcloth', 'grandiosecloth', 'yeticloth', 'varkarncloth', 'morrowgauntcloth'].map((s) => solids(buildBookModel(s))));
-  assert.equal(books.size, 7);
+  assert.equal(shapes.size, 8);
+  const books = new Set(['budgecloth', 'darkcloth', 'volcanumcloth', 'grandiosecloth', 'yeticloth', 'varkarncloth', 'morrowgauntcloth', 'bellwardencloth'].map((s) => solids(buildBookModel(s))));
+  assert.equal(books.size, 8);
 });
 
 test('a hunter in monster armour gains trophy meshes; back trophies give way to a shield', () => {

@@ -12,7 +12,7 @@ export const CORPSE_LOOT_RANGE = 8;
 const LOOT_MODES = new Set(['round_robin', 'need_greed']);
 const ISOLATED_AREAS = new Set(['cave', 'rift', 'colosseum']);
 /** Monsters that keep their attack through a hit (solo: Monster.takeHit heavy types). */
-const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
+const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
 
 function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)); }
 function orderedMembers(party, players, zone) {

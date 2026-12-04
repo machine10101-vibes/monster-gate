@@ -825,6 +825,39 @@ ART.morrowshortbow = recolor(ART.darkshortbow, MORROW_ICON);
 ART.morrowbow = recolor(ART.darkbow, MORROW_ICON);
 ART.morrowcrossbow = recolor(ART.darkcrossbow, MORROW_ICON);
 ART.morrowgauntscythe = recolor(ART.darkscythe, { ...MORROW_ICON, l: 'D', q: 'w', m: 'w' });
+// Bellwarden: coral-red claw, bone-white edges, verdigris bronze and sea-green window light.
+const BELL_ICON = { q: 'X', v: 'K', V: 'M', m: 'c', n: 'M', l: 'X', g: 'E', G: 'E', y: 'e', b: 'A', e: 'c', E: 'C', t: 'X', h: 'X', o: 'c', O: 'C' };
+ART.bellsword = recolor(ART.darksword, BELL_ICON);
+ART.bellgreatsword = recolor(ART.darkgreatsword, BELL_ICON);
+ART.belldual = recolor(ART.darkdual, BELL_ICON);
+ART.bellhammer = recolor(ART.darkhammer, BELL_ICON);
+ART.bellspear = recolor(ART.darkspear, BELL_ICON);
+ART.bellscythe = recolor(ART.darkscythe, BELL_ICON);
+ART.bellstaff = recolor(ART.darkstaff, BELL_ICON);
+ART.bellwand = recolor(ART.darkwand, BELL_ICON);
+ART.bellshortbow = recolor(ART.darkshortbow, BELL_ICON);
+ART.bellbow = recolor(ART.darkbow, BELL_ICON);
+ART.bellcrossbow = recolor(ART.darkcrossbow, BELL_ICON);
+ART.bellwardenclaw = recolor(ART.darkgreatsword, { ...BELL_ICON, l: 'X', g: 'K', G: 'M' });
+// Knell of Bellwarden: a verdigris bell with sea-green light in its mouth, on a chain of bronze and sea glass.
+ART.bellwardenknell = [
+  '...N.c..c.N.....',
+  '..N..........N..',
+  '.c............c.',
+  '.N............N.',
+  '..N....NN....N..',
+  '...N..N..N..N...',
+  '......EeeE......',
+  '.....EeeeeE.....',
+  '.....EeXeeE.....',
+  '....EeeeeeeE....',
+  '....EeeeeeXE....',
+  '...EEeeeeeeEE...',
+  '...NNNNNNNNNN...',
+  '.....cCwwCc.....',
+  '.......cc.......',
+  '................',
+];
 ART.yetisword = recolor(ART.blade, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });
 ART.yetigreatsword = greatsword('i', 'u', 'j', 'F');
 ART.yetidual = recolor(ART.dual, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });

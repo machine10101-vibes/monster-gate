@@ -88,7 +88,7 @@ test('Oakhollow\'s Monster Gate is now a rune gate facing the town, and it leads
   assert.match(w, /placeRuneGate\(this, \{ name: 'oakhollow-gate', x: GATE\.x, z: GATE\.z, yaw: 0 \}\)/);
   assert.doesNotMatch(w, /M\.buildGate\(/, 'the old arch is gone');
   assert.doesNotMatch(w, /portalMat/);
-  assert.match(w, /return \[this\.cave, this\.volcano, this\.iceDen, this\.budgeNest, this\.tideDen, this\.fishingCharter, this\.falenstineKeep, this\.varkarnDen, this\.morrowDen\]\.filter\(Boolean\);/);
+  assert.match(w, /return \[this\.cave, this\.volcano, this\.iceDen, this\.budgeNest, this\.tideDen, this\.fishingCharter, this\.falenstineKeep, this\.varkarnDen, this\.morrowDen, this\.bellwardenDen\]\.filter\(Boolean\);/);
   assert.match(src('../src/world/cave.js'), /game\.sky\.indoors = !den\.outdoor;/, 'daylight stays on under the open sky');
 });
 
