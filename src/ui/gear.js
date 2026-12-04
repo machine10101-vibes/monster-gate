@@ -1,3 +1,4 @@
+import { blocksShield } from '../entities/weaponCombat.js';
 import { GEAR, SLOT_LABEL, TIER_LABEL, gearById, setById } from '../data/catalog.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { ARROW_TYPES, GOODS, QUIVER_MAX } from '../data/gathering.js';
@@ -275,6 +276,11 @@ export function mountGear(body, game) {
         tag.textContent = reqShort(missing);
         item.disabled = true;
         item.title = `Need ${reqText(gear, missing)} to ${gear.type === 'weapon' ? 'wield' : 'wear'} ${gear.name}`;
+      }
+      if (!isWorn && gear.type === 'armor' && gear.slot === 'shield' && (pr.weaponBlocksShield() || blocksShield(game.items?.[game.sel]))) {
+        tag.textContent = 'Needs free hand';
+        item.title = 'A shield needs a one-handed weapon or an empty hand.';
+        item.classList.add('blocked');
       }
       item.onclick = () => {
         game.wearPiece(gear.id);

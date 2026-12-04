@@ -11,6 +11,7 @@ import { readJson, savesFrozen } from './saveio.js';
 import { huntSavePayload, stripDebugGrantedInPlace } from '../debug/transient.js';
 import { TRAINABLE, hunterLevel, normalizeFocus } from '../data/combatStats.js';
 import { unmetReqs } from '../data/gearReq.js';
+import { blocksShield } from '../entities/weaponCombat.js';
 import {
   BAG_SLOTS,
   bagSlotsFrom,
@@ -306,7 +307,8 @@ export class Progress {
     this.data.crafted[id] = true;
     if (this.meetsReq(g)) {
       if (g.type === 'weapon' && !this.data.weapon) this.data.weapon = id;
-      if (g.type === 'armor' && !this.data.armor[g.slot]) this.data.armor[g.slot] = id;
+      if (g.type === 'armor' && !this.data.armor[g.slot] && !(g.slot === 'shield' && this.weaponBlocksShield())) this.data.armor[g.slot] = id;
+      this.enforceShieldRule();
     }
     this.save();
     return true;
@@ -323,8 +325,10 @@ export class Progress {
     this._filling = false;
     this.data.crafted[id] = true;
     if (this.meetsReq(g)) {
-      if (g.type === 'armor') this.data.armor[g.slot] = id;
-      else if (g.type === 'weapon') this.data.weapon = id;
+      if (g.type === 'armor') {
+        if (!(g.slot === 'shield' && this.weaponBlocksShield())) this.data.armor[g.slot] = id;
+      } else if (g.type === 'weapon') this.data.weapon = id;
+      this.enforceShieldRule();
     }
     if (g.forgeXp > 0) this.addXp('smithing', g.forgeXp);
     this.save();
@@ -346,13 +350,29 @@ export class Progress {
     return unmetReqs(gear, (stat) => this.level(stat)).length === 0;
   }
 
+  /** True when the weapon in hand (or any weapon item) takes both hands, so no shield can be carried. */
+  weaponBlocksShield(item = this.weaponItem) {
+    return blocksShield(item);
+  }
+
+  /** Drop the shield if a two-handed weapon is worn. Returns true when one was put away. */
+  enforceShieldRule() {
+    if (!this.data.armor?.shield || !this.weaponBlocksShield()) return false;
+    this.data.armor.shield = null;
+    this.save();
+    return true;
+  }
+
   toggleWear(id) {
     const g = gearById(id);
     if (!g || !this.crafted(id)) return;
     const off = this.worn(id);
     if (!off && !this.meetsReq(g)) return;
+    // A shield cannot be worn with a two-handed weapon; a two-handed weapon puts the shield away.
+    if (!off && g.type === 'armor' && g.slot === 'shield' && this.weaponBlocksShield()) return;
     if (g.type === 'armor') this.data.armor[g.slot] = off ? null : id;
     else this.data.weapon = off ? null : id;
+    if (!off && g.type === 'weapon') this.enforceShieldRule();
     this.save();
     if (g.slot === 'quiver') {
       if (off) this.dumpQuiver();

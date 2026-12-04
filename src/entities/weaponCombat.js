@@ -28,6 +28,19 @@ export function weaponFamily(item = {}, heldKind = item.held || '') {
   return item.kind === 'throw' ? 'throw' : 'tool';
 }
 
+/**
+ * A shield needs a free off hand. Anything held in two hands (greatswords, axes, hammers, spears,
+ * scythes, staves, bows, crossbows) or in both (dual blades, claws) rules one out; a one-handed
+ * weapon, a wand, a tool or an empty hand leaves it free.
+ */
+export function blocksShield(item) {
+  if (!item || item.kind === 'none') return false;
+  // The item's declared style is authoritative: sword-and-shield gear is one-handed whatever its name.
+  if (item.style === 'swordshield') return false;
+  const family = weaponFamily(item, item.held || item.id || '');
+  return family === 'dual' || isTwoHandedFamily(family);
+}
+
 export function isTwoHandedFamily(family) {
   return ['heavy', 'spear', 'scythe', 'bow', 'crossbow', 'staff'].includes(family);
 }
