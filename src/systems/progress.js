@@ -24,6 +24,8 @@ import {
 } from './stacks.js';
 
 export const ANON_KEY = 'monster-gate-hunter-v1';
+/** Each carved log awards this much XP to both Woodcutting and Fletching. */
+export const CARVING_XP_PER_SKILL = SHAFTS_PER_LOG;
 
 /** The storage box: up to ten tabs of 40 slots each. A tab is a page; the slot array runs tab after tab. */
 export const STORAGE_TABS = 10;
