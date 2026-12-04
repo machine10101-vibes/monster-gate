@@ -36,7 +36,7 @@ import { VARKARN_DEN } from '../src/data/varkarnDen.js';
 
 /** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
 const GIANT_BUDGE_KIT = { skills: GIANT_BUDGE_SKILLS, cooldown: GIANT_BUDGE_COOLDOWN, rage: GIANT_BUDGE_RAGE, hits: giantSkillHits, pick: pickGiantSkill, ring: BUDGE_NEST.ring, speed: 2.8 };
-const VARKARN_KIT = { skills: VARKARN_SKILLS, cooldown: VARKARN_COOLDOWN, rage: VARKARN_RAGE, hits: varkarnSkillHits, pick: pickVarkarnSkill, ring: VARKARN_DEN.ring, speed: 2.6 };
+const VARKARN_KIT = { skills: VARKARN_SKILLS, cooldown: VARKARN_COOLDOWN, rage: VARKARN_RAGE, hits: varkarnSkillHits, pick: pickVarkarnSkill, ring: VARKARN_DEN.ring, speed: 2.6, lunge: { charge: 12, gore: 1.6 } };
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
 
@@ -1400,6 +1400,21 @@ export class World {
         if (Math.abs((p.y ?? monster.y) - monster.y) > 4) continue;
         if (!kit.hits(winding, monster.x, monster.z, monster.skillYaw ?? monster.yaw, p.x, p.z)) continue;
         this.hurtByMonster(monster, p, skill.dmg, t);
+      }
+      // Some strikes carry it forward (Varkarn's charge and gore), as in solo play: never out of its ring.
+      const reach = kit.lunge?.[winding] || 0;
+      if (reach) {
+        const yaw = monster.skillYaw ?? monster.yaw ?? 0;
+        const hx = monster.homeX ?? monster.x;
+        const hz = monster.homeZ ?? monster.z;
+        for (let d = reach; d > 0; d -= 0.5) {
+          const x = monster.x + Math.sin(yaw) * d;
+          const z = monster.z + Math.cos(yaw) * d;
+          if (Math.hypot(x - hx, z - hz) > kit.ring.r - 2) continue;
+          monster.x = x;
+          monster.z = z;
+          break;
+        }
       }
       return;
     }

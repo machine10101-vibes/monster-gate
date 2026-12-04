@@ -1112,3 +1112,25 @@
 ## 2026-12-04 — Published monster gear, gear detail, remote players
 - PR #424 merged to main (merge commit 4f3aa445). Render deploy dep-dc9283uc6qcc73atqneg triggered; status build_in_progress when logged, completion not checked.
 - Re-verified after merging main: vite build ok, npm test 948/0, smoke ok (persistence 41/41 earlier, no persistence files changed since).
+
+## 2026-12-04 — Varkarn the Unbreakable: Ironhide Hollow den, Tusk Beetles, Ironhide gear, quest
+
+**Task:** new boss "Varkarn the Unbreakable" with its monster gate near the Oasis, an instance den guarded by Tusk Beetles, a weapon set and armour set, and a quest.
+
+**Change:**
+- Den "The Ironhide Hollow" (`src/data/varkarnDen.js`, `src/world/varkarnDen.js`): sandstone burrow, three egg hollows, 14 Tusk Beetle posts, roofless vault with shed plates and the vein heart. Rune gate on open sand west of the Oasis (-76, 432). Registered in world, portals (`varkarn-in/out`), HUD map labels, journal spot `ironhidehollow`.
+- Monsters (`varkarnModel.js`, `varkarnAI.js`, `tuskbeetleAI.js`, `hollowAI.js`): Varkarn (level 340, hp 4800; gore, trunk, charge, quake; enrages below half; plates regrow after 8 s unhurt) and Tusk Beetle (level 160, hp 560).
+- World 1 server: stats, spawns, `tickVarkarn` on a shared `tickAreaBoss` (Giant Budge now uses the same brain), regrowth, forward lunge on charge/gore, HEAVY set.
+- Gear: 11 Ironhide weapons, plate/leather/cloth sets, shield, grimoire, trophies, 7 materials and drops. Crafted only, no DB migration.
+- Quest `ironhide` "The Unbreakable" (Mira, after `budgenest`, hunter level 70).
+
+**Verification (run this session):**
+- `npx vite build`: passed.
+- `npm test`: 959/959 passed.
+- `node server/scripts/smoke.mjs`: "smoke ok".
+- Browser (solo, software renderer): entered the den through `enterCave`; 14 Tusk Beetles and Varkarn spawned; beetle tusk telegraph seen; Varkarn states chase, chargewind, charge, recover, quakewind, quake observed; no page errors. Outer gate, den, armour sets and weapons checked in screenshots.
+- `npm run test:persistence`: not run (no persistence or schema change).
+
+**Not verified:** walking through the outer gate by hand, the full quest played start to finish, crafting/equipping in the UI, a World 1 two-client fight, gore and trunk attacks seen live (covered by tests and a node sim only).
+
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed (awaiting "publish").

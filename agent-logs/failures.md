@@ -510,3 +510,19 @@
 - Exact error: `# tests 943 / # pass 942 / # fail 1`. The failing test name was not captured (output was filtered to the summary lines).
 - Root cause: unknown. The build ran in the same chain just before; a timing-sensitive test is the likely cause (my guess, not confirmed).
 - Retry reason / outcome: reran the full suite four more times with output saved: 943/0 each time. Could not reproduce. Next time save full test output on the first run so a one-off failure can be named.
+
+## 2026-12-04 — Varkarn den browser check, iteration 1
+- **Task:** screenshot the new den while two background agents were still editing the repo.
+- **Attempted approach:** shared harness against the dev server on port 5199.
+- **Exact error:** `page.evaluate: Execution context was destroyed, most likely because of a navigation`; earlier `TypeError: Cannot read properties of null (reading 'create')`.
+- **Root cause:** the other agents' file edits made vite reload the page mid-run; entering the den also threw until the monster types were registered.
+- **Retry reason:** needed den visuals before the agents finished.
+- **Outcome:** served a frozen copy of the tree on port 5198 and screenshotted there; reran on 5199 after the agents finished. Resolved.
+
+## 2026-12-04 — Varkarn outer gate site, iteration 1
+- **Task:** place the monster gate near the Oasis.
+- **Attempted approach:** gate at (0, 496) south of the Oasis, chosen from a height probe only.
+- **Exact error:** none thrown; screenshot showed trees clipping the gate and the sea a few metres behind it.
+- **Root cause:** the probe checked flatness but not vegetation or the coast (sea begins near z 520).
+- **Retry reason:** site looked wrong.
+- **Outcome:** moved to open sand west of the Oasis at (-76, 432) after a top-down screenshot. Resolved.

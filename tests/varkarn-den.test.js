@@ -128,6 +128,16 @@ test('World 1: Varkarn winds up, strikes every hunter in the area, and its plate
   assert.deepEqual(hurt.map((h) => h[0]).sort(), ['a', 'b'], 'both hunters in the line, not the one across the vault');
   assert.equal(hurt[0][1], VARKARN_SKILLS.gore.dmg);
   assert.equal(m.hp, 4000, 'no regrowth while it is being hurt');
+  assert.ok(Math.abs(m.z - (V.nest.z + 1.6)) < 0.01 && m.x === V.nest.x, 'the gore carries it forward');
+  m.state = 'chargewind';
+  m.attackAt = 900;
+  m.skillYaw = 0;
+  world.tickVarkarn(m, target, 5, 0, 5, 0.1, 1000);
+  assert.equal(m.state, 'charge');
+  assert.ok(m.z > V.nest.z + 10, 'the charge carries it across the vault');
+  assert.ok(Math.hypot(m.x - V.nest.x, m.z - V.nest.z) <= V.ring.r - 2 + 0.01, 'but never out of its ring');
+  m.x = V.nest.x;
+  m.z = V.nest.z;
   // Left alone past the rest time, it mends.
   const later = 1000 + VARKARN_REGROW.after * 1000 + 1000;
   m.state = 'recover';
