@@ -1434,3 +1434,9 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Not verified / limits:** at the game's top-down zoom the in-world blood drops are small (clearly visible in the window preview); other players do not see enchant visuals (not sent over the network); enchantments live in the hunt save (account roster), not the World 1 server character schema; touch layout not checked; balance numbers are first-pass.
 
 **Commit / deploy:** committed and pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged, not deployed.
+
+## 2026-12-04 — Published: swords, Casindora, smithies, admin pages, Enchanting
+- PR #432 merged to main (merge commit d51d5aa8) at the user's request ("grab all of the updates, merge and publish"). Merged: `ccr-80cef709-3xdis5` (17 swords), `ccr-81a4e261-p4hmfr` (Casindora, smithies, trainer camps, admin pages, Varkarn drops), `claude/hunter-enchantment-system-dmd2ji` (Enchanting). Conflicts in logs, `ambient.js` and `world.js` resolved by keeping both sides (trainer camps plus the Enchanting Trainer).
+- NOT merged: `ccr-d039e19a-ie5asf` (hunter walk/run, sheathing) conflicts with the keyed remote-hunter animation in `src/entities/remote.js` (4 hunks); needs a design decision. Older November branches and open PRs left alone.
+- Verified on the merged tree: build ok, npm test 1026/1026, persistence 41/41, server smoke ok. Browser play-through not re-run on the merge.
+- NOT applied: migration `20261204180000_world_reward_varkarn_drops.sql` (Varkarn drops not grantable in World 1 until applied); admin edge function not redeployed. Both need approval.
