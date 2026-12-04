@@ -1,0 +1,254 @@
+/**
+ * Casindora, the continent Falenstine stands on: its rivers, lakes, roads, canyons, the dwarf hold of Durnhal and
+ * the camps and landmarks between them. Everything here is in continent tile units: (u, v) is tile column u and row
+ * v of Casindora's 20 by 10 grid (see src/world/continents.js), so (7.5, 3.5) is the middle of tile (7, 3). One tile
+ * is 144 cells. The terrain generator (src/world/casindoraTerrain.js) turns these lines and pads into ground.
+ *
+ * The country around Falenstine (tiles 6..9, 5..8) is built by src/world/falenstineLand.js; three of its roads run
+ * to the edge of that country and the roads here carry on from exactly those points.
+ */
+
+export const CAS_TILE = 144;
+/** World position of Casindora's north-west corner (tile 0, 0): tile (cx, cz) is world tile (12 + cx - 4, cz - 5). */
+export const CAS_ORIGIN = { x: 8 * CAS_TILE, z: -5 * CAS_TILE };
+export const CAS_COLS = 20;
+export const CAS_ROWS = 10;
+/** The Falenstine country, in tile units: [u0, v0, u1, v1]. */
+export const CAS_REGION = [6, 5, 10, 9];
+
+export const SEA_LEVEL = 0.28;
+
+/**
+ * Rivers, each from its source to the sea (or into a lake, and out of it again). `w` is the channel's half width at
+ * the source and at the mouth, in cells. `from` is the lake a river leaves, `to` the lake it fills.
+ */
+export const RIVERS = [
+  {
+    id: 'aldwater-high',
+    name: 'Aldwater Falls',
+    w: [1.4, 2.6],
+    source: 17.2,
+    to: 'glasmere',
+    pts: [[9.22, 2.2], [9.36, 2.4], [9.52, 2.62], [9.7, 2.8], [9.88, 2.98], [10.1, 3.18]],
+  },
+  {
+    id: 'aldwater',
+    name: 'The Aldwater',
+    w: [3.2, 5.6],
+    from: 'glasmere',
+    pts: [[10.6, 3.62], [10.52, 3.95], [10.42, 4.3], [10.32, 4.7], [10.36, 5.15], [10.5, 5.6], [10.44, 6.05], [10.56, 6.5], [10.66, 6.85], [10.72, 7.25]],
+  },
+  {
+    id: 'vinewater',
+    name: 'The Vinewater',
+    w: [1.6, 4.6],
+    source: 7.6,
+    pts: [[5.4, 3.2], [5.12, 3.42], [4.78, 3.66], [4.42, 3.86], [4.05, 4.1], [3.7, 4.36], [3.34, 4.62], [2.98, 4.88], [2.6, 5.12], [2.22, 5.36], [1.78, 5.56], [1.35, 5.7]],
+  },
+  {
+    id: 'coldbrook',
+    name: 'The Coldbrook',
+    w: [2.2, 4.4],
+    from: 'frostmere',
+    pts: [[15.28, 2.2], [15.38, 2.6], [15.5, 3.0], [15.62, 3.38], [15.88, 3.74], [16.22, 4.02], [16.66, 4.22], [17.18, 4.38], [17.7, 4.48], [18.2, 4.55], [18.7, 4.6], [19.2, 4.62]],
+  },
+  {
+    id: 'saltwash',
+    name: 'The Saltwash',
+    w: [1.4, 4.2],
+    source: 12.4,
+    pts: [[12.62, 3.42], [12.5, 3.82], [12.36, 4.22], [12.3, 4.62], [12.42, 5.0], [12.74, 5.28], [13.2, 5.38], [13.7, 5.36], [14.2, 5.42], [14.75, 5.46], [15.3, 5.42], [15.85, 5.5], [16.4, 5.56], [16.92, 5.62], [17.4, 5.66], [17.85, 5.7], [18.06, 5.72], [18.22, 5.74]],
+  },
+  {
+    id: 'mirewater',
+    name: 'The Mirewater',
+    w: [1.2, 3.4],
+    source: 4.2,
+    pts: [[5.62, 5.28], [5.58, 5.7], [5.5, 6.12], [5.42, 6.52], [5.34, 6.9], [5.26, 7.3], [5.2, 7.7], [5.15, 8.1]],
+  },
+];
+
+/** Lava runs like a river: out of the caldera and over the north cliffs into the sea. */
+export const LAVA_FLOWS = [
+  { id: 'emberflow', name: 'The Emberflow', w: [1.4, 2.4], pts: [[6.55, 1.62], [6.66, 1.42], [6.78, 1.24], [6.86, 1.06], [6.9, 0.82]] },
+];
+
+/** Lakes: an ellipse (tile units) with a ragged shore, and the water level. A frozen lake is ice you can walk. */
+export const LAKES = [
+  { id: 'glasmere', name: 'Glasmere', u: 10.6, v: 3.36, ru: 0.62, rv: 0.34, level: 3.0, depth: 3.2 },
+  { id: 'skymere', name: 'Skymere Tarn', u: 9.16, v: 2.12, ru: 0.13, rv: 0.1, level: 17.2, depth: 2.2 },
+  { id: 'frostmere', name: 'Frostmere', u: 15.12, v: 1.94, ru: 0.34, rv: 0.22, level: 3.4, depth: 2.4, frozen: true },
+  { id: 'emerald', name: 'The Emerald Pool', u: 3.32, v: 5.32, ru: 0.13, rv: 0.11, level: 1.9, depth: 2.0 },
+  { id: 'sunwell', name: 'Sunwell Oasis', u: 14.34, v: 7.16, ru: 0.13, rv: 0.1, level: 1.35, depth: 1.8 },
+  { id: 'hollowmere', name: 'Hollowmere', u: 13.42, v: 3.46, ru: 0.16, rv: 0.12, level: 4.2, depth: 2.0 },
+];
+
+/**
+ * Mining canyons: a centreline, a half width in cells, the floor level and the benches cut into the walls on the
+ * way down. `rock` names the stone the walls are cut in.
+ */
+export const CANYONS = [
+  { id: 'deepdelve', name: 'The Deepdelve', rock: 'granite', half: 20, floor: 2.0, benches: 3, pts: [[8.92, 3.02], [9.12, 3.3], [9.32, 3.58], [9.5, 3.86]] },
+  { id: 'cinderdeep', name: 'Cinderdeep', rock: 'basalt', half: 18, floor: 2.2, benches: 2, pts: [[5.55, 2.62], [5.82, 2.38], [6.1, 2.2], [6.4, 2.08]] },
+  { id: 'redgorge', name: 'Redgorge Canyon', rock: 'red', half: 30, floor: 0.8, benches: 3, river: 'saltwash', pts: [[13.62, 5.37], [14.2, 5.42], [14.75, 5.46], [15.3, 5.42], [15.85, 5.5], [16.4, 5.56], [16.9, 5.62]] },
+  { id: 'frostvein', name: 'Frostvein Gorge', rock: 'ice', half: 17, floor: 2.6, benches: 2, pts: [[15.92, 1.36], [16.2, 1.64], [16.5, 1.92], [16.84, 2.18], [17.16, 2.42]] },
+  { id: 'copperbluff', name: 'Copperbluff Pit', rock: 'red', half: 22, floor: 1.6, benches: 3, pts: [[12.46, 6.45], [12.6, 6.53], [12.74, 6.6]] },
+];
+
+/**
+ * Level ground: the dwarf hold's terraces, camps, villages and landmarks. A pad is a rectangle (tile units, centre
+ * and half sizes) held at `level`; `edge` is how far the ground eases back to the land around it, in cells.
+ */
+export const PADS = [
+  // Durnhal Hold: the great gate terrace cut into the mountain, and the hold town on the terrace below it.
+  { id: 'durnhal-gate', name: 'Durnhal Gate', u: 8.2, v: 3.31, hu: 0.15, hv: 0.055, level: 26, edge: 2, kind: 'stone', cliff: true },
+  { id: 'durnhal-town', name: 'Durnhal Hold', u: 8.2, v: 3.53, hu: 0.24, hv: 0.105, level: 18, edge: 2, kind: 'stone', cliff: true },
+  { id: 'durnhal-quarry', name: 'Durnhal Quarry Yard', u: 8.84, v: 3.72, hu: 0.06, hv: 0.05, level: 9, edge: 4, kind: 'gravel' },
+  { id: 'redgorge-camp', name: 'Redgorge Mining Camp', u: 14.48, v: 5.86, hu: 0.1, hv: 0.07, level: 9.5, edge: 8, kind: 'dirt' },
+  { id: 'cinder-works', name: 'Cinderdeep Obsidian Works', u: 5.98, v: 2.68, hu: 0.08, hv: 0.06, level: 4.4, edge: 8, kind: 'ash' },
+  { id: 'frostvein-camp', name: 'Frostvein Camp', u: 16.1, v: 2.42, hu: 0.08, hv: 0.06, level: 4.2, edge: 8, kind: 'snow' },
+  { id: 'glasmere-landing', name: 'Glasmere Landing', u: 10.95, v: 3.86, hu: 0.11, hv: 0.06, level: 3.6, edge: 10, kind: 'grass' },
+  { id: 'vine-ruins', name: 'Temple of the Vine', u: 3.55, v: 3.62, hu: 0.09, hv: 0.08, level: 5, edge: 10, kind: 'ruin' },
+  { id: 'sunwell', name: 'Sunwell Oasis', u: 14.12, v: 7.08, hu: 0.08, hv: 0.06, level: 1.6, edge: 10, kind: 'sand' },
+  { id: 'gullhaven', name: 'Gullhaven', u: 17.8, v: 3.86, hu: 0.1, hv: 0.08, level: 3.6, edge: 10, kind: 'grass' },
+  { id: 'mirewatch', name: 'Mirewatch', u: 4.92, v: 7.22, hu: 0.07, hv: 0.06, level: 1.6, edge: 8, kind: 'grass' },
+  { id: 'highmead', name: 'Highmead Crossing', u: 9.2, v: 4.44, hu: 0.08, hv: 0.06, level: 3.0, edge: 10, kind: 'grass' },
+  { id: 'rimewatch', name: 'Rimewatch Tower', u: 14.72, v: 3.36, hu: 0.05, hv: 0.05, level: 5.0, edge: 8, kind: 'snow' },
+  { id: 'ember-watch', name: 'Ashen Lookout', u: 6.3, v: 3.3, hu: 0.05, hv: 0.05, level: 5.6, edge: 8, kind: 'ash' },
+];
+
+/**
+ * Roads. Each starts where a Falenstine road leaves its country, or at a junction on another road, and runs to
+ * the hold, the camps, the lakes and the coasts. Bridges are put wherever a road crosses a river.
+ */
+export const ROADS = [
+  {
+    id: 'kings-north',
+    name: "The King's Road",
+    half: 3.0,
+    stone: true,
+    pts: [[8.111, 5.0], [8.1, 4.78], [8.05, 4.5], [8.1, 4.22], [8.16, 3.96], [8.14, 3.78], [8.1, 3.6]],
+  },
+  {
+    // From the hold town up the switchback stair to the gate terrace.
+    id: 'durnhal-stair',
+    name: 'The Kingstair',
+    half: 2.4,
+    stone: true,
+    pts: [[8.4, 3.47], [8.49, 3.47], [8.56, 3.43], [8.56, 3.36], [8.46, 3.31], [8.32, 3.31]],
+  },
+  {
+    id: 'highland',
+    name: 'The Highland Road',
+    half: 2.6,
+    pts: [[8.05, 4.5], [8.5, 4.46], [9.0, 4.44], [9.5, 4.46], [10.0, 4.48], [10.6, 4.52], [11.2, 4.56], [11.8, 4.52], [12.4, 4.48], [13.0, 4.36], [13.6, 4.12], [14.1, 3.84], [14.55, 3.56], [15.0, 3.36], [15.56, 3.2], [16.0, 2.86], [16.1, 2.56]],
+  },
+  {
+    id: 'east-way',
+    name: 'The East Way',
+    half: 2.6,
+    pts: [[9.986, 6.79], [10.2, 6.6], [10.5, 6.38], [10.8, 6.2], [11.2, 6.1], [11.7, 6.06], [12.2, 6.12], [12.7, 6.22], [13.2, 6.3], [13.7, 6.42], [14.1, 6.6], [14.18, 6.9], [14.4, 6.98], [14.9, 6.86], [15.4, 6.66], [15.9, 6.46], [16.3, 6.3]],
+  },
+  {
+    id: 'redgorge-trail',
+    name: 'The Redgorge Trail',
+    half: 2.0,
+    pts: [[13.7, 6.42], [13.95, 6.2], [14.2, 6.02], [14.46, 5.9]],
+  },
+  {
+    id: 'westway',
+    name: 'The Westway',
+    half: 2.6,
+    pts: [[6.014, 7.667], [5.7, 7.6], [5.36, 7.44], [5.04, 7.24], [4.84, 6.96], [4.7, 6.62], [4.62, 6.24], [4.6, 5.84], [4.5, 5.44], [4.3, 5.06], [4.04, 4.72], [3.82, 4.38], [3.64, 4.02], [3.56, 3.72]],
+  },
+  {
+    id: 'ashroad',
+    name: 'The Ash Road',
+    half: 2.4,
+    pts: [[8.05, 4.5], [7.6, 4.46], [7.1, 4.38], [6.7, 4.24], [6.4, 3.96], [6.28, 3.6], [6.24, 3.3], [6.1, 3.0], [5.98, 2.74]],
+  },
+  {
+    id: 'greenway',
+    name: 'The Greenway',
+    half: 2.2,
+    pts: [[6.7, 4.24], [6.2, 4.4], [5.7, 4.6], [5.2, 4.86], [4.75, 5.12], [4.5, 5.44]],
+  },
+  {
+    id: 'glasmere-lane',
+    name: 'Glasmere Lane',
+    half: 2.0,
+    pts: [[11.0, 4.55], [11.02, 4.3], [10.98, 4.06], [10.95, 3.9]],
+  },
+  {
+    id: 'coast-east',
+    name: 'The Gull Road',
+    half: 2.4,
+    pts: [[14.55, 3.56], [15.1, 3.62], [15.7, 3.56], [16.2, 3.6], [16.7, 3.7], [17.2, 3.78], [17.6, 3.86]],
+  },
+];
+
+/** Names for every part of the continent the HUD can show, nearest first. [name, u, v, radius in tiles]. */
+export const PLACES = [
+  ['Durnhal Gate', 8.2, 3.3, 0.18],
+  ['Durnhal Hold', 8.2, 3.53, 0.3],
+  ['Mount Durnhal', 8.6, 2.2, 0.9],
+  ['Skymere Tarn', 9.16, 2.12, 0.2],
+  ['Aldwater Falls', 9.6, 2.7, 0.28],
+  ['The Deepdelve', 9.2, 3.45, 0.32],
+  ['Glasmere', 10.6, 3.36, 0.7],
+  ['Glasmere Landing', 10.95, 3.86, 0.18],
+  ['Highmead Crossing', 9.2, 4.44, 0.25],
+  ['Cinderdeep', 6.0, 2.4, 0.4],
+  ['Ashen Caldera', 6.55, 1.6, 0.3],
+  ['Ashen Lookout', 6.3, 3.3, 0.2],
+  ['Temple of the Vine', 3.55, 3.62, 0.22],
+  ['The Emerald Pool', 3.32, 5.32, 0.22],
+  ['Mirewatch', 4.92, 7.22, 0.22],
+  ['Frostmere', 15.12, 1.94, 0.45],
+  ['Frostvein Gorge', 16.5, 1.9, 0.45],
+  ['Frostvein Camp', 16.1, 2.42, 0.18],
+  ['Rimewatch Tower', 14.72, 3.36, 0.18],
+  ['Hollowmere', 13.42, 3.46, 0.25],
+  ['Gullhaven', 17.8, 3.86, 0.25],
+  ['Redgorge Mining Camp', 14.48, 5.86, 0.2],
+  ['Redgorge Canyon', 15.2, 5.48, 0.9],
+  ['Copperbluff Pit', 12.6, 6.53, 0.25],
+  ['Sunwell Oasis', 14.2, 7.1, 0.3],
+];
+
+/** Landmarks to letter on the world map: [name, u, v]. */
+export const CAS_MAP_MARKS = [
+  ['Durnhal Hold', 8.2, 3.45],
+  ['Glasmere', 10.6, 3.36],
+  ['Deepdelve', 9.25, 3.5],
+  ['Cinderdeep', 6.0, 2.4],
+  ['Redgorge', 15.0, 5.45],
+  ['Frostvein', 16.5, 1.9],
+  ['Copperbluff', 12.6, 6.53],
+  ['Sunwell', 14.3, 7.12],
+  ['Gullhaven', 17.8, 3.86],
+  ['Temple of the Vine', 3.55, 3.62],
+  ['Mirewatch', 4.92, 7.22],
+];
+
+/** Continent tile units to world coordinates and back. */
+export const casToWorld = (u, v) => ({ x: CAS_ORIGIN.x + u * CAS_TILE, z: CAS_ORIGIN.z + v * CAS_TILE });
+export const worldToCas = (x, z) => ({ u: (x - CAS_ORIGIN.x) / CAS_TILE, v: (z - CAS_ORIGIN.z) / CAS_TILE });
+
+export const inCasRegion = (u, v) => u >= CAS_REGION[0] && v >= CAS_REGION[1] && u < CAS_REGION[2] && v < CAS_REGION[3];
+
+/** The place name to show for a world position on Casindora (outside Falenstine's country), or null. */
+export function casindoraPlace(x, z, tileName = null) {
+  const { u, v } = worldToCas(x, z);
+  if (u < 0 || v < 0 || u >= CAS_COLS || v >= CAS_ROWS || inCasRegion(u, v)) return null;
+  let best = null;
+  let bestD = Infinity;
+  for (const [name, pu, pv, r] of PLACES) {
+    const d = Math.hypot(u - pu, v - pv) / r;
+    if (d < 1 && d < bestD) {
+      bestD = d;
+      best = name;
+    }
+  }
+  return best || tileName;
+}

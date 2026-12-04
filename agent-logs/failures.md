@@ -566,3 +566,38 @@
 - **Root cause:** unknown. Five later full runs passed 989/989 with no code change in between, so it is a test that fails now and then, not one this change broke for certain.
 - **Retry reason:** rerun with the output saved to find the failing test.
 - **Outcome:** not reproduced; unresolved. Next time, save full output on the first run.
+
+## 2026-12-04 — Task M: Casindora tiles did not appear in the game
+- **Task:** build out the Casindora continent around Falenstine (terrain, water, roads, dwarf hold, mines).
+- **Iteration:** 1.
+- **Attempted approach:** first browser screenshot at Durnhal after streaming was wired into the frame loop.
+- **Exact error:** screenshot showed only sea; probe reported `tiles: 0, far: 0`; calling `update()` by hand threw `TypeError: Cannot read properties of undefined (reading 'next')` at casindoraStream.js:141.
+- **Root cause:** `this.job` was set to the bare generator from `startJob`, but `update()` read `this.job.it.next()`. The throw happened every frame, so no tile or far mesh was ever built.
+- **Retry reason:** the fix was clear from the stack trace.
+- **Outcome:** fixed. The job is now `{ info, it }`. A tile that throws while building is logged, skipped and never retried in a loop.
+
+## 2026-12-04 — Task M: see-through slivers on steep mountain faces
+- **Task:** as above. **Iteration:** 2.
+- **Attempted approach:** stepped (non-smooth) terrain meshes for every non-meadow tile.
+- **Exact error:** none thrown; screenshot `c-durnhal.png` showed a checker of sky-blue triangles across the mountain faces.
+- **Root cause:** Casindora heights are continuous floats with about 1 unit of rise per cell on slopes. The stepped mesher welds corners across drops of 1 or less and leaves those ramps without skirts, so steep faces came out as non-planar quads with gaps.
+- **Retry reason:** the generator's ground is smooth by design, so smooth meshing fits it.
+- **Outcome:** fixed. Every Casindora tile now meshes smooth (`data.smooth = true`); the screenshot was clean afterwards.
+
+## 2026-12-04 — Task M: plan errors caught by the new tests
+- **Task:** as above. **Iteration:** 3.
+- **Attempted approach:** `node --test tests/casindora.test.js`.
+- **Exact errors:**
+  - `saltwash reaches the sea` and then `saltwash mouth opens on the sea`;
+  - `durnhal-stair starts nowhere`;
+  - `copperbluff floor 9.8`.
+- **Root causes:**
+  - Saltwash: raising the Redgorge floor to 1.8 held the river above sea level, and its last point was about 36 cells inland of the warped coast.
+  - Kingstair: it starts on the hold-town pad, which the test did not count as a junction (a test gap, not a world bug).
+  - Copperbluff: the 2-point pit was shorter than its 46-cell end ramps, so it never reached its floor.
+- **Retry reason:** each cause was clear from the numbers.
+- **Outcome:** fixed.
+  - Redgorge floor set to 0.8 (dry, above sea level 0.28) and Saltwash extended to the coast.
+  - Pads now count as road junctions in the test.
+  - End ramps are capped at 40% of a canyon's length, and Copperbluff is now 3 points long.
+  - 10/10 pass.

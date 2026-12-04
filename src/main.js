@@ -5756,6 +5756,7 @@ class Game {
     if (!this.campParked) this.player.update(dt);
     updateCaveTravel(this, dt);
     updateFalenstine(this, dt);
+    this.world.casindora?.update(this, dt, this.time);
     tendCaveDragon(this, dt);
     if (this.world.realm === 'cave') this.world.den.update?.(dt);
     updateCeilingSpikes(this, dt);

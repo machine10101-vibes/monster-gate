@@ -30,6 +30,7 @@ import * as M from './models.js';
 import { buildTree, buildWorldheart, tagTrees, NEW_TREE_TYPES } from './treeModels.js';
 import { WorldTrees } from './woodland.js';
 import { plantWoodlands } from './woodlandPlant.js';
+import { CasindoraStream } from './casindoraStream.js';
 import { buildArcticModels } from './arcticModels.js';
 import { buildVolcanicModels } from './volcanicModels.js';
 import { buildJungleModels } from './jungleModels.js';
@@ -114,6 +115,8 @@ export class World {
     return null;
   }
   heightAt(x, z) {
+    const deck = this.casindora?.floorAt(x, z);
+    if (deck != null) return deck;
     if (this.walkIns) for (const hall of this.walkIns) {
       const f = hall.floorAt(x, z);
       if (f !== null) return f;
@@ -189,6 +192,7 @@ export class World {
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.walkable(x, z);
     if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.walkable(x, z);
     if (this.forestBridge?.contains(x, z)) return true;
+    if (this.casindora?.floorAt(x, z) != null) return true;
     const h = this.heightAt(x, z);
     if (Math.hypot(x - CENTER.x, z - CENTER.z) < PLAY_RADIUS) return true;
     // The Green Budge Dragon roams the open field east of Oakhollow. The old
@@ -205,6 +209,8 @@ export class World {
     const land = this.landAt(x, z);
     if (!land || land.role !== 'ring') return false;
     if (h <= 0.45) return false;
+    // Casindora's rivers and lakes are deeper than wading.
+    if (land.data.wet && land.data.wet[(Math.floor(z) - land.z0) * W + (Math.floor(x) - land.x0)]) return false;
     // Cinderfall's cone keeps climbing past the rim cap. The cap is what sealed
     // the hillside at height 9. Lava in the crater stays closed, and so do the
     // north and west rims, which are not part of the cone.
@@ -554,6 +560,8 @@ export class World {
     await nextFrame();
     this.finalize();
     this.buildMinimap();
+    // The rest of Casindora: built around the hunter once they travel there (see casindoraStream.js).
+    this.casindora = new CasindoraStream(this);
     progress(1, 'Ready');
   }
 
@@ -1476,6 +1484,8 @@ export class World {
         return;
       }
       if (obj.name === 'gilantre-colosseum-signup-board' || obj.name === 'mg-water' || obj.name === 'mirrormere-falls') return;
+      // Casindora streams its own tiles in and out.
+      if (obj === this.casindora?.group) return;
       const sphere = meshSphere(obj);
       if (!sphere) {
         if (obj.children?.length) for (const child of [...obj.children]) pull(child);
