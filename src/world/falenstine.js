@@ -5,6 +5,7 @@ import { buildTerrainMeshes, ZONE, WATER_Y } from './terrain.js';
 import { noise } from './volcanoDen.js';
 import { buildStorageCrate as makeStorageCrate } from './storageCrate.js';
 import { buildFalenstineModels, buildFloorShell } from './falenstineModels.js';
+import { SMITHY_SIZE, placeSmithy } from './smithy.js';
 import {
   CASTLE_FLOORS, CELL, FALENSTINE as V, FALENSTINE_BUILDINGS, FALENSTINE_FURNITURE, FALENSTINE_STALLS, FALENSTINE_WARPS, KEEP,
   SHORE_LANDING, keepWorldOf, planFalenstine, planKeep, warpWorld,
@@ -191,8 +192,13 @@ export function dressFalenstine(world) {
   for (const bd of FALENSTINE_BUILDINGS) {
     const horiz = bd.face === 'E' || bd.face === 'W';
     const spec = { kind: bd.kind, w: horiz ? bd.d : bd.w, d: horiz ? bd.w : bd.d, h: bd.h, v: bd.v, sign: bd.sign };
-    put(M.hall(spec), bd.x, V.ground, bd.z, FACE_ROT[bd.face]);
     const dir = { E: [1, 0], W: [-1, 0], S: [0, 1], N: [0, -1] }[bd.face];
+    if (bd.kind === 'smithy') {
+      // The walk-in smithy, its door flush with the street front of the lot.
+      const scale = 1.6;
+      const back = (horiz ? bd.w : bd.d) / 2 - (SMITHY_SIZE.d / 2) * scale - 0.3;
+      placeSmithy(world, { x: OX + bd.x + dir[0] * back, z: OZ + bd.z + dir[1] * back, y: V.ground, rot: FACE_ROT[bd.face], scale, seed: 318, roof: 'slate', name: 'Ironvale' });
+    } else put(M.hall(spec), bd.x, V.ground, bd.z, FACE_ROT[bd.face]);
     const reach = (horiz ? bd.w : bd.d) / 2 + 1.2;
     light(bd.x + dir[0] * reach + dir[1] * 2.5, 4, bd.z + dir[1] * reach + dir[0] * 2.5);
   }
@@ -278,7 +284,7 @@ export function dressFalenstine(world) {
     const p = at(key);
     return { x: p.x, y: V.ground, z: p.z, name };
   };
-  const stations = { forge: stationOf('hadrik', 'Ironvale Forge'), alchemy: stationOf('zerith', "Zerith's Apothecary") };
+  const stations = { alchemy: stationOf('zerith', "Zerith's Apothecary") };
   const bank = FALENSTINE_BUILDINGS.find((b) => b.id === 'bank');
   const crateX = bank.x - bank.w / 2 - 2.6;
   const crateZ = bank.z + 6;

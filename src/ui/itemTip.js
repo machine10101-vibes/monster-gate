@@ -3,6 +3,7 @@ import { GOODS } from '../data/gathering.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { gearReqs } from '../data/gearReq.js';
 import { PROC_MONSTER, procLine } from '../data/rareProcs.js';
+import { enchantLine } from '../data/enchanting.js';
 
 /**
  * The hover card for an item: name in its quality colour, then one fact per line, the way a
@@ -37,8 +38,16 @@ export function gearTipLines(g, progress = null) {
     out.push(line(SLOT_LABEL[g.slot] || g.slot || 'Armor', '', g.set ? setById(g.set)?.name || null : null));
     if (g.def) out.push(line(`${g.def} Defense`));
   }
+  // Stat bonuses, in green like a WoW card: flat ones as numbers, the rest as percentages.
+  const b = g.bonus || {};
+  const pct = (v) => `${Math.round(v * 1000) / 10}%`;
+  for (const [k, label, asPct] of [['hp', 'Health', false], ['mana', 'Spirit', false], ['stamina', 'Stamina', false], ['melee', 'Melee Power', true], ['ranged', 'Ranged Power', true], ['spell', 'Spell Power', true], ['crit', 'Critical Chance', true]]) {
+    if (Number(b[k]) > 0) out.push(line(`+${asPct ? pct(b[k]) : b[k]} ${label}`, 'good'));
+  }
   const proc = procLine(g.id, g.type === 'weapon').trim();
   if (proc) out.push(line(`Chance on hit: ${proc.replace(/^On hit, /, '')}`, 'good'));
+  const ench = progress?.enchantOf?.(g.id);
+  if (ench) out.push(line(enchantLine(ench), 'good'));
   const set = g.type !== 'weapon' && g.set ? setById(g.set) : null;
   if (set?.bonus) out.push(line(`Set: ${set.bonus}${progress?.setComplete?.(set.id) ? ' (active)' : ''}`, progress?.setComplete?.(set.id) ? 'good' : 'dim'));
   for (const r of gearReqs(g)) {

@@ -11,6 +11,12 @@ import { bindItemTip, gearTip, hideItemTip, plainTip, tipCard } from './itemTip.
 const tipOf = (it, game) => (it.gear ? gearTip(it.gear, game.progress) : plainTip(it));
 
 let askEl = null;
+/** Whether a pointer is held down right now (the press that may have opened a menu). */
+let pressDown = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', () => { pressDown = true; }, true);
+  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, () => { pressDown = false; }, true);
+}
 const pending = [];
 
 function clearPending() {
@@ -55,7 +61,7 @@ export function mountBag(body, game, options = {}) {
   const { assignSlot, onAssign } = options;
   let tab = 'bag';
   let sel = null;
-  let query = '';
+  const query = '';
   let sort = 'default';
   let detailOnly = false;
 
@@ -113,15 +119,6 @@ export function mountBag(body, game, options = {}) {
     root.appendChild(tabs);
     const controls = document.createElement('div');
     controls.className = 'bag-controls';
-    const search = document.createElement('input');
-    search.type = 'search';
-    search.placeholder = 'Find an item…';
-    search.setAttribute('aria-label', 'Search inventory');
-    search.value = query;
-    search.style.cssText = 'flex:1;min-width:100px;max-width:100%;font:inherit;padding:6px;color:inherit;background:#17202b;border:1px solid #657080;border-radius:5px';
-    search.oninput = () => { query = search.value; };
-    search.onchange = () => { query = search.value; paint(); };
-    search.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); query = search.value; paint(); } };
     const order = document.createElement('select');
     order.setAttribute('aria-label', 'Sort inventory');
     order.style.cssText = 'font:inherit;padding:6px;color:inherit;background:#17202b;border:1px solid #657080;border-radius:5px';
@@ -133,17 +130,7 @@ export function mountBag(body, game, options = {}) {
     }
     order.value = sort;
     order.onchange = () => { sort = order.value; paint(); };
-    const find = document.createElement('button');
-    find.type = 'button';
-    find.className = 'btn';
-    find.textContent = 'Find';
-    find.onclick = () => { query = search.value; paint(); };
-    const reset = document.createElement('button');
-    reset.type = 'button';
-    reset.className = 'btn';
-    reset.textContent = 'Clear';
-    reset.onclick = () => { query = ''; sort = 'default'; paint(); };
-    controls.append(search, find, reset, order);
+    controls.append(order);
     root.appendChild(controls);
 
     const stage = document.createElement('div');
@@ -337,14 +324,18 @@ function openBagMenu(anchor, item, game, paint, immediate = false) {
   back.appendChild(card);
   document.body.appendChild(back);
   askEl = back;
-  card.style.pointerEvents = immediate ? '' : 'none';
+  // A press-and-hold opens the menu while the finger is still down; its buttons wait for that release so the same
+  // touch cannot pick one. A right-click (or a tap) opens it with no button held, so it is live at once: on Windows
+  // the context menu comes after the mouse is released, and a menu waiting for a release swallowed the first click.
+  const held = !immediate && pressDown;
+  card.style.pointerEvents = held ? 'none' : '';
   const arm = () => {
     if (askEl !== back) return;
     card.style.pointerEvents = '';
     window.removeEventListener('pointerup', arm, true);
     window.removeEventListener('pointercancel', arm, true);
   };
-  if (!immediate) {
+  if (held) {
     window.addEventListener('pointerup', arm, true);
     window.addEventListener('pointercancel', arm, true);
   }

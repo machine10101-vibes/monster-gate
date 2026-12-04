@@ -557,3 +557,98 @@
 - **Root cause:** not confirmed; my guess is the window closes when the hunter is not beside a storage box.
 - **Retry reason:** second attempt used the game's own open call; same result.
 - **Outcome:** unresolved; storage card reported as unverified in the browser.
+
+## 2026-12-04 ~14:55–15:30 UTC — Two-handed sword resculpt, first-pass renders (iterations 1–2)
+- **Task:** improve the visuals of all 17 two-handed swords.
+- **Attempted approach:** sculpted each sword on the shared kit with colours taken straight from the monster and metal themes, then reviewed contact sheets and in-hand shots.
+- **Exact error:** none thrown. The renders showed: Gloomreaver's scale back too stripy, its runes unreadable and the pommel crystal floating; Glacierfall too noisy and its crack reading as a dark chain; Volcanum's lava reading as cream paste; Varkarn's ivory swamping the chitin; Leviathan's nacre washed out and its scales bricky; Tyrant's Jaw teeth too thin with oversized gums; the Captain's steel too pale with a broken blued spine and gold line.
+- **Root cause:** colours were chosen by their painted value, not by how they render: under the catalog and game lights with AgX, mid tones come out about 1.4x brighter and highlights flatten near 200, so pale theme colours wash out and unlit glow voxels go white. Several details were also finer or higher in contrast than the sword's size on screen can carry.
+- **Retry reason:** the renders did not meet "should look amazing"; each fix was a local repaint or reshape.
+- **Outcome:** resolved in two passes (blade flats painted at luminance 80–130, deeper saturated glow colours, calmer larger patterns, fatter teeth and so on) and re-rendered. Next time measure a painted swatch under the real lights before sculpting.
+
+## 2026-12-04 ~15:35 UTC — Swing-trail capture missed the trail (iteration 1)
+- **Task:** show the swing trails spanning the new blades in the running game.
+- **Attempted approach:** started an attack from the harness and took screenshots on a fixed timer.
+- **Exact error:** none thrown; every frame was captured at swing time t <= 0.33, before the hit at t = 0.46, so no trail was on screen.
+- **Root cause:** under software rendering a frame takes about half a second, so wall-clock timers do not line up with the game's swing clock.
+- **Retry reason:** the capture proved nothing about the trails.
+- **Outcome:** rewrote the capture to sample on the swing's own clock (t = 0.3, 0.42, 0.5, 0.58, 0.68, checked every animation frame). Trails drawn tip to guard on the six swords sampled. Resolved.
+
+## 2026-12-04 15:44 UTC — New greatsword test: hilt-thickness assertion (verification iteration 1)
+- **Task:** tests for the resculpted two-handed swords (`tests/greatswords.test.js`).
+- **Attempted approach:** besides the fist-zone check, asserted that every voxel between the pommel and two voxels under the guard lies within radius 3.4 of the grip or within |y| <= 2.
+- **Exact error:** `# pass 4 # fail 1` — `AssertionError: 'yetigreatsword hilt is too thick at z 5'` at `tests/greatswords.test.js:78`.
+- **Root cause:** the assertion was stricter than the requirement. Glacierfall's fur ruff hangs from the guard down to z 5, one voxel above the right fist (z -4..4); nothing is wrong with the model. The real requirement, that nothing but the grip passes through either fist, is the first assertion, and it passed for all 17.
+- **Retry reason:** remove the invented constraint, keep the one that encodes the requirement.
+- **Outcome:** extra loop deleted; file passes 5/5 and the full suite 981/981. Resolved.
+
+## 2026-12-04 15:50–15:55 UTC — Gameplay browser smoke: faint and respawn step timed out (verification iterations 2–3)
+- **Task:** headless play-through with a two-handed sword equipped (equip, move, evade, attack, faint and respawn, village quest talk).
+- **Attempted approach:** Playwright port of `tools/combat-browser-smoke.mjs` against the dev server; after the fatal hit, waited 15 s for `player.dead` to clear (iteration 2), then 15 s for the faint card to show (iteration 3).
+- **Exact error:** `page.waitForFunction: Timeout 15000ms exceeded.` at the faint step, both times. Equip, movement, evade and the attack had already passed.
+- **Root cause:** harness assumption, not the game. Fainting is no longer a flat 2.8 s timer: the hunter falls (the card waits for 1.1 s of game time, in 100 ms timer steps counted up to a nominal 4 s), then the card counts 10 s down. Headless software rendering ran at 493 ms per frame, so the card appeared after 17.1 s and the respawn came at 27.3 s. `tools/combat-browser-smoke.mjs` still waits 10 s and its comment still names the 2800 ms timer; by reading the code (not run: it needs a puppeteer install) it cannot pass that step, since the fall plus countdown is at least 11.6 s.
+- **Retry reason:** the check itself was sound, only the wait was wrong; measured the frame time and waited on the card, then on the respawn, with longer limits.
+- **Outcome:** iteration 4 passed end to end (see the progress log). Side observation, not changed: the "4 s at most" fall wait in `showFaint` counts timer ticks, so at about 2 fps it lasted 17 s.
+
+## 2026-12-04 — Task J: one test failed once in the full suite
+- **Task:** verify the admin restyle and hunter editor.
+- **Iteration:** 1.
+- **Attempted approach:** `npm test` straight after `npx vite build`.
+- **Exact error:** `# pass 988 # fail 1`; the failing test's name was not captured (output was filtered to the totals).
+- **Root cause:** unknown. Five later full runs passed 989/989 with no code change in between, so it is a test that fails now and then, not one this change broke for certain.
+- **Retry reason:** rerun with the output saved to find the failing test.
+- **Outcome:** not reproduced; unresolved. Next time, save full output on the first run.
+
+## 2026-12-04 — Task M: Casindora tiles did not appear in the game
+- **Task:** build out the Casindora continent around Falenstine (terrain, water, roads, dwarf hold, mines).
+- **Iteration:** 1.
+- **Attempted approach:** first browser screenshot at Durnhal after streaming was wired into the frame loop.
+- **Exact error:** screenshot showed only sea; probe reported `tiles: 0, far: 0`; calling `update()` by hand threw `TypeError: Cannot read properties of undefined (reading 'next')` at casindoraStream.js:141.
+- **Root cause:** `this.job` was set to the bare generator from `startJob`, but `update()` read `this.job.it.next()`. The throw happened every frame, so no tile or far mesh was ever built.
+- **Retry reason:** the fix was clear from the stack trace.
+- **Outcome:** fixed. The job is now `{ info, it }`. A tile that throws while building is logged, skipped and never retried in a loop.
+
+## 2026-12-04 — Task M: see-through slivers on steep mountain faces
+- **Task:** as above. **Iteration:** 2.
+- **Attempted approach:** stepped (non-smooth) terrain meshes for every non-meadow tile.
+- **Exact error:** none thrown; screenshot `c-durnhal.png` showed a checker of sky-blue triangles across the mountain faces.
+- **Root cause:** Casindora heights are continuous floats with about 1 unit of rise per cell on slopes. The stepped mesher welds corners across drops of 1 or less and leaves those ramps without skirts, so steep faces came out as non-planar quads with gaps.
+- **Retry reason:** the generator's ground is smooth by design, so smooth meshing fits it.
+- **Outcome:** fixed. Every Casindora tile now meshes smooth (`data.smooth = true`); the screenshot was clean afterwards.
+
+## 2026-12-04 — Task M: plan errors caught by the new tests
+- **Task:** as above. **Iteration:** 3.
+- **Attempted approach:** `node --test tests/casindora.test.js`.
+- **Exact errors:**
+  - `saltwash reaches the sea` and then `saltwash mouth opens on the sea`;
+  - `durnhal-stair starts nowhere`;
+  - `copperbluff floor 9.8`.
+- **Root causes:**
+  - Saltwash: raising the Redgorge floor to 1.8 held the river above sea level, and its last point was about 36 cells inland of the warped coast.
+  - Kingstair: it starts on the hold-town pad, which the test did not count as a junction (a test gap, not a world bug).
+  - Copperbluff: the 2-point pit was shorter than its 46-cell end ramps, so it never reached its floor.
+- **Retry reason:** each cause was clear from the numbers.
+- **Outcome:** fixed.
+  - Redgorge floor set to 0.8 (dry, above sea level 0.28) and Saltwash extended to the coast.
+  - Pads now count as road junctions in the test.
+  - End ramps are capped at 40% of a canyon's length, and Copperbluff is now 3 points long.
+  - 10/10 pass.
+
+## 2026-12-04 — Task N: flaky Grandiose AI test (pre-existing, not caused by this change)
+- **Task:** Pirate Shore docks and ships. **Iteration:** 1.
+- **Attempted approach:** full `npm test` after the berth and pier changes.
+- **Exact error:** `not ok 312 - he uses his whole arsenal, stays in the water and hurts the hunter` (tests/grandiose-ai.test.js:60), `error: 'used dive'`.
+- **Root cause:** the test draws on chance. It checks that a random fight used every skill, and one run never rolled `dive`. It shares no code with jungle.js or world.free. This is probably also the unnamed single failure logged for Task J.
+- **Retry reason:** to confirm it was chance, not this change.
+- **Outcome:**
+  - The file alone passed 3 of 3 runs.
+  - The full suite then passed 1010/1010.
+  - Not fixed here; the test should be seeded so it cannot fail by chance (proposed, needs approval).
+
+## 2026-12-04 — Hunter Enchanting skill, iteration 1
+- **Task:** add the Enchanting skill (levels 1-99), enchantment window, Enchanting Trainer and gear visuals.
+- **Attempted approach:** added `enchanting` to `SKILL_ORDER` and ran `npm test`.
+- **Exact error:** `not ok 179 - the World 1 database migration only adds Attack and Defense to the XP skills` (`enchanting can be granted`).
+- **Root cause:** the test requires every skill in `SKILL_ORDER` to be grantable by the World 1 reward function unless listed as local-only; Enchanting is trained only on the client, like Spirit and Fletching.
+- **Retry reason:** added `enchanting` to the test's `LOCAL_ONLY` set (no database change; the server never grants Enchanting XP).
+- **Outcome:** resolved on the next run.

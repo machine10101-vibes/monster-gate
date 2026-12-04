@@ -1,4 +1,6 @@
 import { hash3, jitter, shade, mix } from '../engine/voxel.js';
+import { curve, tube } from './monsterKit.js';
+import { HILT, prof, outline, emboss, grip, wraps, stamp, forged } from './greatswordKit.js';
 
 const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -75,6 +77,65 @@ function knuckleBow(c, T, zGuard, zPommel, out, r = 0.95) {
       c.set(Math.round(x + Math.cos(ang) * r * 0.6), Math.round(Math.sin(ang) * r * 0.7), Math.round(z), J(i % 5 === 0 ? T.guardHi : T.guard, i, a, 0, 141, 0.04));
     }
   }
+}
+
+/** A skull over crossed bones, for the captain's mark. */
+const JOLLY = [' ### ', '#####', '# # #', '#####', ' # # ', '     ', '#   #', ' # # ', '  #  ', ' # # ', '#   #'];
+
+/**
+ * Captain's Greatcutlass: a great curved blade, bright along the edge and blued down the back, with a line of
+ * gold let in between and the captain's mark under the guard. A ribbed gold shell covers the hand, a bow
+ * runs from it to the pommel, and a red tassel hangs off the end.
+ */
+function captainCutlass(K) {
+  const T = PIRATE_RED;
+  const c = K.ctx();
+  const G = HILT.guard + 2;
+  const gold = (x, y, z, seed = 160) => J(T.guard, x, y, z, seed, 0.04);
+  grip(K, c, { wrap: wraps.cross(T.guard, T.wrap, 6, 161), ferrule: T.guardHi, riser: T.guard });
+  // Pommel: a gold ball capped with a red stone, and a tassel on a gold knot.
+  K.ball(c, 0, 0, HILT.pommel - 2.4, 3.3, (x, y, z) => J(z > HILT.pommel - 2 ? T.guardHi : T.guard, x, y, z, 162, 0.04));
+  K.ball(c, 0, 0, HILT.pommel - 5.6, 1.5, () => T.membraneHi);
+  tube(c, curve((t) => [-0.8 * t - 2.2 * t * t, 0, HILT.pommel - 6.4 - t * 9], 10), (t) => (t < 0.28 ? 0.8 : t < 0.42 ? 1.45 : 1.1 + (t - 0.42) * 1.5), (t, d, x, y, z) =>
+    J(t < 0.28 ? T.wrapLo : t < 0.42 ? T.guardHi : (x + y) & 1 ? T.wrap : T.wrapLo, x, y, z, 163, 0.05));
+  // The shell: a scalloped oval cup, domed toward the blade, every rib standing proud.
+  const RX = 8.4;
+  const RY = 6.2;
+  for (let y = -Math.ceil(RY); y < Math.ceil(RY); y++)
+    for (let x = -Math.ceil(RX); x < Math.ceil(RX); x++) {
+      const q = Math.hypot((x + 0.5) / RX, (y + 0.5) / RY);
+      const rib = Math.cos(Math.atan2((y + 0.5) / RY, (x + 0.5) / RX) * 9) > 0;
+      if (q > (rib ? 1 : 0.9)) continue;
+      const dz = Math.round(3 * (1 - q * q));
+      for (let k = 0; k < (rib ? 3 : 2); k++) c.set(x, y, HILT.guard + dz + k, J(q > 0.84 ? T.guardHi : rib ? T.guard : shade(T.guard, 0.7), x, y, HILT.guard + k, 164, 0.04));
+    }
+  // A bow from the rim of the shell down to the pommel, and a curled quillon at the back.
+  tube(c, curve((t) => [3.2 + 5.8 * Math.sin(Math.PI * t) ** 0.7, 0, lerp(G - 1, HILT.pommel - 1.5, t)], 44), 1.05, (t, d, x, y, z) => J(((z % 6) + 6) % 6 === 0 ? T.guardHi : T.guard, x, y, z, 165, 0.04), false, 1.5);
+  tube(c, curve((t) => [-7 - 3.4 * Math.sin(t * 2.2), 0, G + t * 6], 8), (t) => lerp(1.3, 0.9, t), (t, d, x, y, z) => gold(x, y, z, 166));
+  K.ball(c, -9.6, 0, G + 6.4, 1.7, (x, y, z) => J(T.guardHi, x, y, z, 167, 0.04));
+
+  const z0 = HILT.blade + 1;
+  const z1 = 123;
+  const right = prof([0, 3.2], [0.05, 6.2], [0.5, 7], [0.78, 8.6], [0.9, 7], [1, 0.4]);
+  const left = prof([0, 3.2], [0.05, 5], [0.76, 5.6], [0.85, 2.4], [1, -0.4]);
+  const bend = (t) => -12 * t ** 2.1;
+  const STEEL = { edge: T.edge, lit: 0x8e99a9, flat: 0x5c6675, shadow: 0x3c4450, fuller: 0x141a26 };
+  const BLUED = [0x34446a, 0x1c2740];
+  const steel = forged(STEEL, { streaks: [70, 78], seed: 168, grain: 0.035 });
+  emboss(c, outline({ z0, z1, right, left, bend }), {
+    layers: (p) => (p.d < 1.1 ? 2 : p.d < 2.6 ? 4 : 6),
+    paint: (p) => {
+      const { x, y, z, d, t, off } = p;
+      if (t < 0.13 || t > 0.8 || off >= -0.8) return steel(p);
+      // The gold line, then the blued back with a groove run down it.
+      if (off >= -1.8) return J((z & 7) === 0 ? T.guardHi : T.guard, x, y, z, 169, 0.03);
+      if (d < 1.1) return J(0x5a6c94, x, y, z, 172, 0.03);
+      if (t > 0.17 && t < 0.76 && off < -2.8 && off >= -3.8) return J(STEEL.fuller, x, y, z, 170, 0.03);
+      return J(mix(BLUED[0], BLUED[1], Math.min(1, (-off - 1.8) / 3.6)), x, y, z, 171, 0.035);
+    },
+  });
+  stamp(c, JOLLY, -3, z0 + 2, { '#': T.guardHi });
+  return c.done();
 }
 
 function tigerBands(c, z0, period, duty, T = TIGER) {
@@ -392,17 +453,7 @@ export function jungleWeapons(K) {
         after: (c) => shellGuard(c, T, 9, 4, { dome: 2, ribs: 0.5 }),
       });
     },
-    piratecleaver: () => {
-      const T = PIRATE_RED;
-      return K.sword(T, {
-        g0: -10, g1: 26, gr: 2.4, guardHalf: 6, cap: 'ball', pommel: 'ball', pgem: T.glow,
-        b: { z1: 122, w0: 15, curve: 14, exp: 2.1, tip: 0.8, fuller: 'groove' },
-        after: (c) => {
-          shellGuard(c, T, 28, 10, { dome: 4, ribs: 0.36 });
-          knuckleBow(c, T, 28, -10, 5, 1.1);
-        },
-      });
-    },
+    piratecleaver: () => captainCutlass(K),
     buccaneergun: () => {
       const T = PIRATE;
       return K.crossbow(T, 'iron', (c) => {

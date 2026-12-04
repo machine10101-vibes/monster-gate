@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { buildHeld, buildHumanoid, meshFrom, meshGear } from '../entities/humanoid.js';
-import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
+import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildCapeModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
 import { toonMaterial } from '../engine/materials.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
 import { buildRingModel } from '../entities/ringModels.js';
@@ -84,6 +84,17 @@ export function buildSubject(spec, silhouette) {
     if (nm) tilt.add(meshGear(nm, toonMaterial({ vertexColors: true })));
     yaw = 0.28;
     pitch = 0.08;
+  } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'cape') {
+    // A cape seen from behind, hanging as it does when worn.
+    const cm = buildCapeModel(spec.id);
+    if (cm) {
+      const mesh = meshGear(cm, toonMaterial({ vertexColors: true }));
+      mesh.rotation.y = Math.PI;
+      mesh.position.y = 0.42;
+      tilt.add(mesh);
+    }
+    yaw = 0.3;
+    pitch = 0.06;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'ring') {
     // A ring stood upright, turned so the pearl and the dragon's head face the viewer.
     const rm = buildRingModel(spec.id);
@@ -161,7 +172,9 @@ export function buildSubject(spec, silhouette) {
   } else if (spec.kind === 'hunter') {
     const h = buildHumanoid({ armor: spec.armor || {} });
     if (spec.armor?.shield) {
+      // Shown on the arm, so not on the back as well.
       h.shieldG.visible = true;
+      if (h.shieldBack) h.shieldBack.visible = false;
       h.armL.rotation.set(-0.75, 0, 0.35);
     } else if (spec.armor?.book) {
       h.armL.rotation.set(-0.55, 0.15, 0.2);
@@ -181,6 +194,7 @@ export function buildSubject(spec, silhouette) {
     h.heldSlot.rotation.z = gripRoll(SET_HELD[spec.id]);
     if (extra === 'shield') {
       h.shieldG.visible = true;
+      if (h.shieldBack) h.shieldBack.visible = false;
       h.armL.rotation.set(-0.75, 0, 0.35);
     } else h.shieldG?.parent?.remove(h.shieldG);
     h.heldSlot.add(buildHeld(SET_HELD[spec.id]));
@@ -859,7 +873,7 @@ export class Catalog {
   }
 
   sparkForge() {
-    const f = this.game.world.forge;
+    const f = this.game._forgeSpot || this.game.world.forge;
     if (!f) return;
     this.game.fx.burst(f.x + 0.4, f.y + 1.1, f.z, [0xff8a1e, 0xffd27a, 0xffffff], 16, 3.5, 0.09, 0.8, 6, 2);
   }
@@ -926,13 +940,13 @@ export class Catalog {
           this.game.hud.toast(`Forged ${g.name}`, 1800);
           const after = pr.level('smithing');
           if (after > before) this.game.gather?.levelUp('smithing', after);
-          const f = this.game.world.forge;
+          const f = this.game._forgeSpot || this.game.world.forge;
           if (f) this.game.fx.ring(f.x + 0.6, f.y + 0.6, f.z, 0xffb347, 14, 2.5, 0.09, 0.5);
           this.render();
         });
       };
       actions.appendChild(b);
-      if (!this.forge) actions.appendChild(el('p', 'cat-muted', 'Weapons and armor are forged at the forge beside Greyrock Pit, just outside Oakhollow.'));
+      if (!this.forge) actions.appendChild(el('p', 'cat-muted', 'Weapons and armor are smithed on an anvil, in the smithy beside Greyrock Pit just outside Oakhollow or in any city smithy.'));
     } else {
       const worn = pr.worn(g.id);
       const missing = worn ? [] : unmetReqs(g, (stat) => pr.level(stat));

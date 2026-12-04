@@ -1,3 +1,4 @@
+import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import * as THREE from 'three';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, POTION_HELD, S } from './humanoid.js';
 import { BOW_READY_PITCH, DUAL_KINDS, gripRoll, swingRoll, bendBowString } from './weaponModels.js';
@@ -295,7 +296,7 @@ export class Player {
       const faith = this.faithT > 0 ? this.faithDr || 0 : 0;
       // Titan's Guard and Guardian of Light lift the usual ceiling on damage reduction.
       const cap = this.titanT > 0 || this.guardianT > 0 ? 0.82 : 0.72;
-      const dr = Math.min(cap, this.reduction + (mods.dr || 0) + (this.shielding ? mods.blockDr || 0 : 0) + (this.bulwarkT > 0 ? 0.45 : 0) + faith);
+      const dr = Math.min(cap, this.reduction + (mods.dr || 0) + (this.shielding ? mods.blockDr || 0 : 0) + (this.bulwarkT > 0 ? 0.45 : 0) + (this.enchBarrierT > 0 ? 0.3 : 0) + faith);
       dmg = mitigatedDamage(dmg, g.progress?.level?.('defense') || 1, dr);
     }
     this.hp = Math.max(0, this.hp - dmg);
@@ -305,6 +306,8 @@ export class Player {
     if (this.retribT > 0) g.retaliate?.(fromX, fromZ, this.retribPower || 8, 'spell');
     if (this.guardianT > 0 && !(this.retribT > 0)) g.retaliate?.(fromX, fromZ, this.guardianPower || 10, 'spell');
     if (g.progress?.hasSkill?.('icebarrier')) g.retaliate?.(fromX, fromZ, 0, 'chill');
+    // Armor enchantments that answer a blow (thorns, wards, barriers).
+    if (this.hp > 0) onEnchantHurt(g, fromX, fromZ);
     this.hurtT = 0.4;
     const auto = !!g.debug?.autoAttack;
     this.knock.set((dx / d) * (auto ? 0 : knock), 0, (dz / d) * (auto ? 0 : knock));
@@ -324,6 +327,8 @@ export class Player {
     g.hitstop(0.07);
     if (this.state === 'gather') g.gather.cancel();
     if (!auto && (this.state === 'attack' || this.state === 'use')) this.setState('idle');
+    // Phoenix: a killing blow leaves the hunter standing, once in a while.
+    if (this.hp <= 0 && phoenixRebirth(g)) return true;
     if (this.hp <= 0) this.die();
     return true;
   }
@@ -602,17 +607,22 @@ export class Player {
     const wantShield = inp.shieldHeld && !this.dead && (this.state === 'idle' || this.state === 'shield') && this.stamina > 4 && !g.uiBlocking;
     this.shielding = wantShield;
     if (wantShield && this.state === 'idle') this.state = 'idle';
-    if (this.model.shieldG) this.model.shieldG.visible = this.shielding;
-    if (this.model.shieldBack) this.model.shieldBack.visible = !this.shielding;
     const dualHeld = DUAL_KINDS.has(this.heldKind);
     const heldFamily = weaponFamily({ kind: 'melee' }, this.heldKind);
     const twoHandHeld = isTwoHandedFamily(heldFamily);
+    // The shield goes on the arm with the weapon: while blocking, and whenever a one-handed weapon is drawn
+    // (attacking or walking with it out). When the weapon goes back on the back, so does the shield.
+    const weaponOut = !!this.heldKind && this.heldKind === this.sheathKind;
+    const shieldOnArm = this.shielding || (!!this.armorWorn?.shield && weaponOut && !dualHeld && !twoHandHeld);
+    if (this.model.shieldG) this.model.shieldG.visible = shieldOnArm;
+    if (this.model.shieldBack) this.model.shieldBack.visible = !shieldOnArm;
     if (this.model.offhand) this.model.offhand.visible = dualHeld && !this.shielding;
     if (this.model.bookG) this.model.bookG.visible = !dualHeld && !twoHandHeld && !this.shielding;
 
     let speed = 0;
     const moveDir = new THREE.Vector3();
-    const agi = 1 + (g.progress.level('agility') - 1) * 0.003;
+    // Agility, and enchantments of swiftness (src/systems/enchanting.js keeps g.enchantState fresh).
+    const agi = (1 + (g.progress.level('agility') - 1) * 0.003) * (1 + (g.enchantState?.mods?.speed || 0));
     switch (this.state) {
       case 'roll': {
         const t = this.stateT / this.stateDur;
@@ -1966,6 +1976,11 @@ export class Player {
     this.pivot.rotation.y = this.state === 'attack' && this.attackStep ? this.atkPose.spin || 0 : cp?.spin || 0;
     this.pivot.rotation.z += (tilt * 0.4 - this.pivot.rotation.z) * Math.min(1, dt * 10);
     this.pivot.position.y = pivotY + atkHop;
+    if (m.capeG) {
+      // The cape flares out behind a running hunter and settles when they stop.
+      const flare = Math.min(0.55, Math.max(0, (this.speed || 0) * 0.07)) + (this.state === 'roll' ? 0.3 : 0) + (this.vy > 1 ? 0.2 : 0);
+      m.capeG.rotation.x += (flare + Math.sin(t * 2.3) * 0.015 - m.capeG.rotation.x) * Math.min(1, dt * 6);
+    }
     this.armRig(dt);
   }
 }
@@ -2005,7 +2020,7 @@ const LV_Q2 = new THREE.Quaternion();
 const LV_Q3 = new THREE.Quaternion();
 const LV_E = new THREE.Euler();
 
-const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkspear', 'varkscythe', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade']);
+const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade']);
 
 const TRAIL_SPEC = {
   blade: { b: [0, 0, 0.35], t: [0, 0, 1.25], col: 0xfff2c0, hot: 0xffd27a },
@@ -2016,21 +2031,21 @@ const TRAIL_SPEC = {
   budgemaul: { b: [0, 0, 0.85], t: [0, 0, 1.54], col: 0xb8ff8a, hot: 0xfff09a },
   darkscythe: { b: [-0.1, 0, 1.4], t: [-0.8, 0, 1.07], col: 0xc78bff, hot: 0xe6c8ff },
   darksword: { b: [0.03, 0, 0.41], t: [0.19, 0, 1.46], col: 0xc78bff, hot: 0xe6c8ff },
-  budgegreatsword: { b: [0, 0, 0.52], t: [0, 0, 1.85], col: 0xb8ff8a, hot: 0xfff09a },
-  darkgreatsword: { b: [0.07, 0, 0.53], t: [0.5, 0, 1.9], col: 0xc78bff, hot: 0xe6c8ff },
+  budgegreatsword: { b: [0, 0, 0.36], t: [0.04, 0, 1.84], col: 0xb8ff8a, hot: 0xfff09a },
+  darkgreatsword: { b: [0, 0, 0.24], t: [0.38, 0, 1.84], col: 0xc78bff, hot: 0xe6c8ff },
   budgedual: { b: [0.03, 0, 0.27], t: [0.21, 0, 0.98], col: 0xb8ff8a, hot: 0xfff09a },
   darkdual: { b: [0.09, 0, 0.25], t: [0.62, 0, 0.57], col: 0xc78bff, hot: 0xe6c8ff },
   darkhammer: { b: [0, 0, 0.83], t: [0.03, 0, 1.5], col: 0xc78bff, hot: 0xe6c8ff },
   budgespear: { b: [0, 0, 1.6], t: [-0.06, 0, 2.3], col: 0xb8ff8a, hot: 0xfff09a },
   darkspear: { b: [0, 0, 1.6], t: [0, 0, 2.3], col: 0xc78bff, hot: 0xe6c8ff },
   volcsword: { b: [0.02, 0, 0.41], t: [0.14, 0, 1.46], col: 0xff6a12, hot: 0xffe08a },
-  volcgreatsword: { b: [0, 0, 0.53], t: [0, 0, 1.9], col: 0xff6a12, hot: 0xffe08a },
+  volcgreatsword: { b: [0, 0, 0.24], t: [0.03, 0, 1.89], col: 0xff6a12, hot: 0xffe08a },
   volcdual: { b: [0.08, 0, 0.25], t: [0.52, 0, 0.78], col: 0xff6a12, hot: 0xffe08a },
   volchammer: { b: [0, 0, 0.85], t: [0.05, 0, 1.54], col: 0xff6a12, hot: 0xffe08a },
   volcspear: { b: [0, 0, 1.6], t: [0.01, 0, 2.28], col: 0xff6a12, hot: 0xffe08a },
   volcscythe: { b: [-0.1, 0, 1.4], t: [-0.69, 0, 1.05], col: 0xff6a12, hot: 0xffe08a },
   yetisword: { b: [0.02, 0, 0.4], t: [0.15, 0, 1.44], col: 0x9fdcff, hot: 0xf2fbff },
-  yetigreatsword: { b: [0, 0, 0.53], t: [-0.05, 0, 1.88], col: 0x9fdcff, hot: 0xf2fbff },
+  yetigreatsword: { b: [0, 0, 0.27], t: [-0.03, 0, 1.86], col: 0x9fdcff, hot: 0xf2fbff },
   yetidual: { b: [0.07, 0, 0.25], t: [0.47, 0, 0.8], col: 0x9fdcff, hot: 0xf2fbff },
   yetihammer: { b: [0, 0, 0.81], t: [0, 0, 1.47], col: 0x9fdcff, hot: 0xf2fbff },
   yetispear: { b: [0, 0, 1.6], t: [0, 0, 2.23], col: 0x9fdcff, hot: 0xf2fbff },
@@ -2038,15 +2053,16 @@ const TRAIL_SPEC = {
   yetikingaxe: { b: [0, 0, 1.15], t: [0, 0.4, 1.6], col: 0x9fdcff, hot: 0xf2fbff },
   volcanumwing: { b: [0, 0, 1.1], t: [0, 0.45, 1.62], col: 0xff5a12, hot: 0xffe08a },
   grandsword: { b: [0.02, 0, 0.41], t: [0.14, 0, 1.46], col: 0x28e0ff, hot: 0xd8fdff },
-  grandgreatsword: { b: [0, 0, 0.53], t: [0, 0, 1.9], col: 0x28e0ff, hot: 0xd8fdff },
+  grandgreatsword: { b: [0, 0, 0.24], t: [0.07, 0, 1.89], col: 0x28e0ff, hot: 0xd8fdff },
   granddual: { b: [0.08, 0, 0.25], t: [0.52, 0, 0.78], col: 0x28e0ff, hot: 0xd8fdff },
   grandhammer: { b: [0, 0, 0.85], t: [0.05, 0, 1.54], col: 0x28e0ff, hot: 0xd8fdff },
   grandspear: { b: [0, 0, 1.6], t: [0, 0, 2.3], col: 0x28e0ff, hot: 0xd8fdff },
   grandscythe: { b: [-0.1, 0, 1.4], t: [-0.69, 0, 1.05], col: 0x28e0ff, hot: 0xd8fdff },
   varksword: { b: [0.02, 0, 0.41], t: [0.15, 0, 1.47], col: 0xffb040, hot: 0xffe6a0 },
-  varkgreatsword: { b: [0, 0, 0.53], t: [0, 0, 1.9], col: 0xffb040, hot: 0xffe6a0 },
+  varkgreatsword: { b: [0, 0, 0.24], t: [0.03, 0, 1.92], col: 0xffb040, hot: 0xffe6a0 },
   varkdual: { b: [0.08, 0, 0.25], t: [0.5, 0, 0.8], col: 0xffb040, hot: 0xffe6a0 },
   varkhammer: { b: [0, 0, 0.85], t: [0.05, 0, 1.54], col: 0xffb040, hot: 0xffe6a0 },
+  varkarnhammer: { b: [0, 0, 0.85], t: [0.05, 0, 1.6], col: 0xffb040, hot: 0xfff6d8 },
   varkspear: { b: [0, 0, 1.6], t: [0, 0, 2.36], col: 0xffb040, hot: 0xffe6a0 },
   varkscythe: { b: [-0.1, 0, 1.4], t: [-0.69, 0, 1.05], col: 0xffb040, hot: 0xffe6a0 },
   tigerclaws: { b: [0, 0, 0.25], t: [-0.3, 0, 1.05], col: 0xff9a3a, hot: 0xfff0c0 },
@@ -2054,13 +2070,23 @@ const TRAIL_SPEC = {
   raptorsaber: { b: [0, 0, 0.35], t: [-0.33, 0, 1.42], col: 0xd2da72, hot: 0xfff6d0 },
   raptorscythe: { b: [-0.1, 0, 1.35], t: [-0.6, 0, 1.15], col: 0xd2da72, hot: 0xfff6d0 },
   rexblade: { b: [0, 0, 0.4], t: [-0.09, 0, 1.44], col: 0xf0e6cc, hot: 0xffa818 },
-  rexgreatsword: { b: [0, 0, 0.55], t: [0.1, 0, 1.86], col: 0xf0e6cc, hot: 0xffa818 },
+  rexgreatsword: { b: [0, 0, 0.24], t: [0.04, 0, 1.89], col: 0xf0e6cc, hot: 0xffa818 },
   rexhammer: { b: [0, 0, 0.85], t: [0, 0, 1.25], col: 0xdccfac, hot: 0xffa818 },
   rexspear: { b: [0, 0, 1.6], t: [0, 0, 2.25], col: 0xf0e6cc, hot: 0xffa818 },
   piratecutlass: { b: [0, 0, 0.3], t: [-0.18, 0, 1.3], col: 0xdfe8f5, hot: 0xffd95a },
   piratedual: { b: [0, 0, 0.2], t: [-0.24, 0, 1.05], col: 0xdfe8f5, hot: 0xffd95a },
-  piratecleaver: { b: [0, 0, 0.5], t: [-0.21, 0, 1.86], col: 0xdfe8f5, hot: 0xffd95a },
+  piratecleaver: { b: [0, 0, 0.24], t: [-0.16, 0, 1.84], col: 0xdfe8f5, hot: 0xffd95a },
   cursedblade: { b: [0, 0, 0.3], t: [-0.15, 0, 1.38], col: 0x5cff9a, hot: 0xd8ffe4 },
   demonsword: { b: [0, 0, 0.55], t: [0, 0, 2.2], col: 0xff3a1a, hot: 0xffb070 },
   holyhammer: { b: [0, 0, 1.0], t: [0, 0, 1.7], col: 0x9fd0ff, hot: 0xffffff },
+  // The smithed greatswords: each trail runs the length of its own blade, in the colour of its metal.
+  coppergreatsword: { b: [0, 0, 0.22], t: [0, 0, 1.67], col: 0xffc890, hot: 0xffe8c8 },
+  irongreatsword: { b: [0, 0, 0.22], t: [0, 0, 1.72], col: 0xe6edf5, hot: 0xffd27a },
+  steelgreatsword: { b: [0, 0, 0.22], t: [0, 0, 1.78], col: 0xdde8f5, hot: 0xffffff },
+  mithrilgreatsword: { b: [0, 0, 0.22], t: [0, 0, 1.81], col: 0xa8d8ff, hot: 0xf0faff },
+  adamitegreatsword: { b: [0, 0, 0.22], t: [0.07, 0, 1.78], col: 0x9ae6a8, hot: 0xe6ffe8 },
+  titaniumgreatsword: { b: [0, 0, 0.22], t: [0.09, 0, 1.81], col: 0xf2f6fb, hot: 0x9fc4ff },
+  platinumgreatsword: { b: [0, 0, 0.22], t: [0, 0, 1.84], col: 0xfff0c0, hot: 0xffd95a },
+  runegreatsword: { b: [0, 0, 0.22], t: [0, 0, 1.88], col: 0x8fd8ff, hot: 0xd8c8ff },
+  dragonitegreatsword: { b: [0, 0, 0.22], t: [0, 0, 1.91], col: 0xff7a30, hot: 0xffd166 },
 };

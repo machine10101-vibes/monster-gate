@@ -5,6 +5,7 @@
  */
 import { DARK as P } from '../data/darksycle.js';
 import { J, lerp, shade, mix, sweep, curve, horn, crystal, eyeGem, scaleCol, scaleGrip, bowShape, crossbowShape, pathBlade, batWing, rune } from './monsterKit.js';
+import { HILT, prof, ribbon, walk, shape, tooth, carve, emboss, disc, less, inlay, gem } from './greatswordKit.js';
 
 const GRIP = [P.scaleLo, P.scale, P.scaleHi];
 const TRIM = P.trim;
@@ -56,36 +57,96 @@ function duskSword(K) {
   return c.done();
 }
 
+/**
+ * Gloomreaver: a blade that runs straight from the hand and then hooks over like a sickle. Its back is dusk
+ * scale, its cutting edge pale bone with a line of gloom light just inside it, and where the bend begins a
+ * notch in the back holds a shard of the gloom core.
+ */
 function duskGreatsword(K) {
   const c = K.ctx();
-  scaleGrip(K, c, -10, 28, 2.4, GRIP, TRIM);
-  K.ringAt(c, 9, 2.4, P.belly, 5);
-  crescentPommel(K, c, -12);
-  // Crescent-moon guard: two horn blades curving up toward the blade.
-  K.rod(c, 28, 33, 3.6, (x, y, z) => J(z === 30 ? P.belly : TRIM, x, y, z, 405, 0.04));
-  for (const dir of [-1, 1]) pathBlade(c, { x0: dir * 3, z0: 31, a0: dir * 1.6, len: 20, turn: -dir * 1.7, side: -dir, thick: 3, width: (f) => 3.6 * Math.sin(Math.PI * f) ** 0.8 + 0.4, paint: (p) => duskBone(p) });
-  crystal(c, [0, 0, 31], [0, 0, 1], 4.5, 2.6, GEM);
-  const notchT = 0.58;
-  const z0 = 35;
-  const z1 = 126;
-  const bend = (t) => 2 * t + (t > notchT ? 30 * ((t - notchT) / (1 - notchT)) ** 2.1 : 0);
-  const left = (t) => (t < 0.86 ? 6.2 : 6.2 * (1 - ((t - 0.86) / 0.14) ** 1.1)) + 0.3;
-  const nz = z0 + notchT * (z1 - z0);
-  const nx = bend(notchT) - left(notchT);
-  sweep(c, {
-    z0, z1,
-    right: (t) => (t < 0.8 ? 8 : 8 * (1 - ((t - 0.8) / 0.2) ** 1.3)) + 0.3,
-    left,
-    bend,
-    thick: (t) => Math.round(lerp(7, 3, t)),
-    paint: (p) => {
-      const d = Math.hypot(p.x + 0.5 - nx, p.z + 0.5 - nz);
-      if (d < 3.8) return null;
-      if (d < 5) return { c: d < 4.4 ? P.glowHi : P.glow, g: true };
-      return duskBone(p, { spineW: 0.32, runeEvery: 7 });
-    },
-    teeth: [{ side: -1, from: 0.08, to: 0.5, every: 9, len: 5, base: 4, col: P.scaleHi, tip: P.edge, rake: 1 }],
+  const G = HILT.guard + 2;
+  scaleGrip(K, c, HILT.grip0, HILT.grip1, 2.3, GRIP, TRIM);
+  K.rod(c, HILT.riser, HILT.riser + 1, 2.75, (x, y, z) => J(z === HILT.riser ? P.bellyDark : P.belly, x, y, z, 405, 0.04));
+  // Pommel: a small crescent, horns down, with a shard hung between them.
+  emboss(c, shape([-6, 5, -27, -18], less(disc(0, -23, 5), disc(0, -26.5, 4.6))), {
+    layers: (p) => (p.d < 0.9 ? 2 : 4),
+    paint: (p) => J(p.d < 0.9 ? P.edge : p.pz > -20.6 ? TRIM : BONE, p.x, p.y, p.z, 408, 0.03),
   });
+  crystal(c, [0, 0, -23.4], [0, 0, 1], 4.6, 1.7, GEM);
+  // Guard: a crescent moon cupping the root of the blade, horns of bone, and the dragon's eye set in it.
+  const moon = (px) => G + 11 - Math.sqrt(Math.max(0, 225 - px * px));
+  emboss(c, shape([-16, 15, 5, 22], less(disc(0, G + 11, 15), disc(0, G + 17.5, 16.5))), {
+    layers: (p) => (Math.abs(p.px) < 3.6 ? 8 : p.d < 0.9 ? 2 : Math.abs(p.px) > 11 ? 2 : Math.abs(p.px) > 6.5 ? 4 : 6),
+    paint: (p) => {
+      const { x, y, z, px, pz, d } = p;
+      const ax = Math.abs(px);
+      if (ax > 10.5) return J(mix(BONE, P.edge, Math.min(1, (ax - 10.5) / 4)), x, y, z, 409, 0.03);
+      if (d < 0.9) return J(pz - moon(px) > 1.5 ? P.belly : TRIM, x, y, z, 410, 0.03);
+      if (ax > 9) return J(TRIM, x, y, z, 411, 0.03);
+      return scaleCol(mix(P.scaleLo, P.scale, 0.5), P.scale, mix(P.scale, P.scaleHi, 0.5), x + 14, y + 6, z, 3, 415);
+    },
+  });
+  gem(c, 0, G - 1, 2.4, { core: 0xffd6ee, mid: P.eye, rim: 0x7a1050, glint: 0xffffff }, { pupil: P.pupil, bezel: TRIM });
+
+  const len = 124;
+  const at = walk({ x0: 0, z0: 12, len, turn: (f) => (f < 0.45 ? -0.22 : 2.3) });
+  const right = prof([0, 3.2], [0.07, 3.2], [0.12, 5.4], [0.45, 5.8], [0.7, 7.4], [0.9, 4.6], [1, 0.3]);
+  const left = prof([0, 3.2], [0.07, 3.2], [0.12, 5], [0.5, 5.4], [0.75, 5], [0.92, 2.8], [1, 0.3]);
+  const cells = ribbon({ at, right, left, len });
+  /** A point on the blade: s along the spine, q across it (-1 on the back -> 1 on the edge), and the heading. */
+  const frame = (s) => {
+    const [px, pz] = at(s);
+    const [qx, qz] = at(Math.min(1, s + 0.004));
+    const hl = Math.hypot(qx - px, qz - pz) || 1;
+    return { px, pz, tx: (qx - px) / hl, tz: (qz - pz) / hl };
+  };
+  // Hooked spurs off the back of the straight run, like the claws of a wing.
+  for (const s of [0.15, 0.25, 0.35]) {
+    const f = frame(s);
+    tooth(cells, f.px - f.tz * (left(s) - 0.6), f.pz + f.tx * (left(s) - 0.6), [-1, 0.9], 7, 5, 'spur');
+  }
+  // The notch, bitten out of the back where the blade begins to turn.
+  const ns = 0.47;
+  const nf = frame(ns);
+  const nc = [nf.px - nf.tz * (left(ns) + 0.6), nf.pz + nf.tx * (left(ns) + 0.6)];
+  const near = (p) => Math.hypot(p.x + 0.5 - nc[0], p.z + 0.5 - nc[1]);
+  carve(cells, (p) => near(p) < 4.6);
+  emboss(c, cells, {
+    layers: (p) => (p.tag ? (p.d < 0.9 ? 2 : 4) : p.side > 0 ? (p.d < 2.1 ? 2 : p.d < 4.1 ? 4 : 6) : p.d < 1.1 ? 4 : 6),
+    paint: (p) => {
+      const { x, y, z, d, side } = p;
+      if (p.tag) return J(mix(P.scaleHi, P.edge, p.k ** 1.5), x, y, z, 412, 0.03);
+      if (near(p) < 5.9) return { c: near(p) < 5.2 ? P.glowHi : P.glow, g: true };
+      if (side > 0 && d < 1.1) return J(P.edge, x, y, z, 400, 0.02);
+      if (side > 0 && d < 2.1 && p.t > 0.1) return { c: P.glow, g: true };
+      // From the back to the edge: dusk scale, a trim line, violet bone paling toward the edge.
+      const f = (p.off + p.wl) / (p.wl + p.wr);
+      if (side < 0 && d < 1.1) return J(mix(P.scale, P.scaleHi, 0.6), x, y, z, 413, 0.04);
+      if (f < 0.42) return scaleCol(mix(P.scaleLo, P.scale, 0.45), P.scale, mix(P.scale, P.scaleHi, 0.4), x + 20, y, z, 4, 401);
+      if (f < 0.49) return J(TRIM, x, y, z, 414, 0.03);
+      return J(mix(P.bellyDark, P.bladeDark, Math.min(1, (f - 0.49) / 0.38)), x, y, z, 402, 0.03);
+    },
+  });
+  crystal(c, [nc[0] + 0.6, 0, nc[1] - 0.5], [0.3, 0, 1], 4.8, 2.3, GEM);
+  // Runes burn along the scaled back, each a different sign.
+  const SIGNS = [
+    [[-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [0, -1], [0, 1]],
+    [[-2, 0], [-1, 0], [0, 0], [1, -1], [1, 1], [2, -1], [2, 1]],
+    [[-2, -1], [-1, -1], [0, 0], [1, 1], [2, 1], [0, -1]],
+    [[-2, 0], [-1, -1], [-1, 1], [0, 0], [1, 0], [2, 0]],
+    [[-2, 1], [-1, 0], [0, -1], [1, 0], [2, 1], [0, 1]],
+  ];
+  let sign = 0;
+  for (let s = 0.14; s < 0.9; s += 0.076) {
+    if (Math.abs(s - ns) < 0.07) continue;
+    const f = frame(s);
+    const q = left(s) * 0.56;
+    const ox = f.px - f.tz * q;
+    const oz = f.pz + f.tx * q;
+    for (const [a, b] of SIGNS[sign++ % SIGNS.length]) {
+      inlay(c, Math.floor(ox + f.tx * a * 1.05 + f.tz * b), Math.floor(oz + f.tz * a * 1.05 - f.tx * b), { c: a === 0 && b === 0 ? P.glowHi : P.glow, g: true });
+    }
+  }
   return c.done();
 }
 

@@ -1239,3 +1239,198 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Not verified:** two real browsers side by side on World 1 (the user's actual symptom, including basic attack swings); the fix needs the Render server deploy to take effect. The stale account save itself is not fixed.
 
 **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — All 17 two-handed swords resculpted
+
+**Task:** "improve on all of the two-handed sword visuals details they should look amazing" — every catalog weapon of type `twosword`: the nine smithed greatswords (copper to dragonite) and the eight monster blades (Fangreaver, Gloomreaver, Glacierfall, Volcanum's, Leviathan, Unbreakable, Tyrant's Jaw, Captain's Greatcutlass).
+
+**Change:** models and their swing visuals only. No stats, ids, recipes, drops, server or database change.
+- New `src/entities/greatswordKit.js`: shared sculpting kit. One hilt layout so both fists close on the grip of every sword; outlines as cell maps; blade thickness and paint driven by distance to the edge; turned pommels, grip wraps, inlays, gems, forged-steel paint.
+- New `src/entities/greatswordsMetal.js`: one sculpt per metal tier, each with its own outline and furniture. Before, all nine were the same 3,410-voxel model recoloured.
+- The eight monster blades rebuilt in their set files (`weaponsBudge.js`, `weaponsDusk.js`, `weaponsFrost.js`, `weaponsVolc.js`, `weaponsGrand.js`, `weaponsVark.js`, `weaponsRex.js`, `weaponsJungle.js`), each from its monster's own features.
+- `weaponModels.js`: the registry uses the new metal builder; the iron override and four generic greatsword entries that the set files already overrode are removed.
+- `player.js` `TRAIL_SPEC`: trail ends moved to the new guards and points; the nine smithed greatswords get their own trail (they used the short default blade trail). `skillfx.js` `SWING`: slash colours for the 14 greatswords that fell back to the default pale gold.
+- New `tests/greatswords.test.js` (5 tests): catalog coverage, weapon scale and 17 distinct silhouettes, length / pommel depth / detailed-mesh voxel limit, nothing but the grip inside either fist, and for each sword a trail that ends at the blade's point plus a slash colour.
+- Hotbar, gear panel and catalog pictures are 3D thumbnails of the model, so they follow. The 16x16 pixel icons in `src/ui/icons.js` are not drawn for weapons and were left alone.
+
+**Model cost (measured on the final tree):** 38,400–75,650 triangles each, average 53k (before: 31,692–77,902, average 44k); 4.7k–11.4k voxels against the 20k detailed-mesh limit; one-off sculpt time 6–38 ms per sword, cached per kind.
+
+**Verification:**
+- `npm run build`: passed (exit 0).
+- `npm test`: 981/981 (976 before, 5 new).
+- `node server/scripts/smoke.mjs`: "smoke ok: two clients on :32781, move + chat in sync, /healthz ok".
+- `npm run test:persistence`: not run, persistence is not touched.
+- Browser play-through (headless Chromium with software rendering against the dev server on the working tree, guest warrior), run three times with the Copper Greatsword, Glacierfall and the Captain's Greatcutlass: sword granted with `grantFound` and equipped with `wearPiece` (in hand and on the back); W moved the hunter; the roll started; `doAttack` gave a two-handed swing with the trail drawn that damaged a Gate Slime (27 -> 15 hp, killed outright, 27 -> 4 hp); a fatal hit brought up the faint card (count 10, "Oakhollow") and then the respawn at (72, 73) at full health with the sword still in hand; Mira's dialogue advanced the first quest to step 1 with 2 journal pages. No page errors, no console errors.
+- Renders: all 17 on before/after contact sheets (broadside and three-quarter); all 17 in the hunter's hands (front and side) and sheathed on the back in the running game; hotbar, gear and catalog thumbnails at 64 / 96 / 192 px; swing frames with the trail for six (Gloomreaver, iron, Volcanum's, Greatcutlass, Glacierfall, dragonite). The final tree re-rendered pixel-identical to the sheets those checks were made against.
+
+**Not verified:** frame rate on a real GPU or a phone with the heavier models; a World 1 session and the swords on other players' bodies (same model builder, not looked at); swing frames for the other eleven; the other fourteen swords in the play-through (thirteen need Strength a level-1 guest does not have, Fangreaver was simply not run; all fourteen were posed in hand by setting the held model directly).
+
+**Failures:** four entries added to `failures.md` (first-pass renders reworked, a mistimed swing capture, one over-strict new test assertion, the faint wait in the play-through harness). All resolved.
+
+**Reflection (latest 15 failure entries reviewed):** five of them are one-off browser harnesses failing on their own assumptions, not on the game (Tide Ledger DevTools timeout, Varkarn den page reload, storage right-click window, and this task's swing capture and faint wait). The repository's own gameplay smoke, `tools/combat-browser-smoke.mjs`, cannot be used as it stands: it needs a puppeteer install the container does not have, and it waits 10 s for a respawn that now takes at least 11.6 s (1.6 s fall + 10 s countdown; 27 s at the 2 fps of software rendering). Reading only; the tool was not run.
+- **Proposal (needs human approval; nothing applied):** make that tool the maintained browser smoke. (1) Use the pre-installed Playwright when `PUPPETEER_MODULE` is unset. (2) Wait for the faint card, then for the respawn, with limits scaled to a measured frame time. (3) Add `npm run test:browser` and list it under AGENTS.md "Verification commands" as the check for movement, attack, evade, quest progress and village.
+- **Evidence:** this session's Playwright port of it passed three times in about two minutes each once the faint wait was corrected.
+- **Verification plan:** run the updated tool in this container (headless, software rendering) and on a developer machine; require "BROWSER SMOKE PASS" on an unchanged tree before relying on it.
+
+**Commit / deploy:** committed and pushed on `ccr-80cef709-3xdis5`; no pull request, not merged, not deployed.
+
+## 2026-12-04 — Published live gear and class skill relay
+- PR #431 merged to main (merge commit 31b84aed). Render deploy dep-dc99tkmq1p3s73cvavbg triggered; status build_in_progress when logged.
+- Re-verified after merging main: vite build ok, npm test 976/0, smoke ok.
+
+## 2026-12-04 — Other hunters' whole attack and skill animations
+**Task:** "I'm seeing attack swings now and movement but still not the whole skill animation or attack animation."
+**Root cause:** a remote hunter only played a plain arm swing (spear and crossbow excepted) with no weapon effects, and a skill cast drew one generic flare plus a plain projectile for six hard-coded skills. The real per-skill effects and the weapon combo keys were only ever run for the local hunter. The server also dropped a cast relayed sooner than 60% of the listed cooldown, which haste and talents can beat.
+**Change:**
+- `src/net/remoteFx.js` (new): a looks-only stand-in game per remote hunter. The real skill code (`castSkillVisual` in skillcast.js) and `meleeSwing` run against it; its strikes, afflictions, heals, costs, camera shake, sound and server calls do nothing, monsters are read-only copies, projectiles are forced cosmetic with 0 damage, and pets/clouds live in its own state, ticked and cleared with the hunter.
+- `src/entities/remote.js`: melee attacks follow the weapon's own three-step combo keys (arms, elbows, torso, legs, crouch, spin, hop, weapon wrist), fire the slash/shot on the contact frame, and skill casts use every channel of the skill pose.
+- `src/main.js` / `skillcast.js`: a remote shot stops on the first monster it meets and shows its blast without reaching `explode()`.
+- `server/world.js`: cast relay limit relaxed from max(300ms, 60% of cooldown) to max(250ms, 30%).
+**Verification (run):** vite build ok; npm test 979 pass / 0 fail; server tests 120/0; `node server/scripts/smoke.mjs` ok. Browser (dev build, a RemoteHunter driven beside the guest): combos for greatsword, sword, one-hand hammer, bow and two-hand hammer drew slash arcs with no errors; all 68 active skills replayed beside a monster — 67 showed their own effects, `venomburst` fell back to the flare (it needs a poisoned monster); monster HP/statuses, total monster HP and the local hunter's HP and position were identical before and after; no page errors or effect warnings.
+**Not verified:** two real clients on the live World 1 server; how each of the keyed combos looks up close on another hunter (checked from the game camera at a distance only).
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — 100-slot storage tabs, working right-click menus, health from Stamina
+**Requests:** "make it so players get 100 slots in their storage box"; "when I right click an item and click equip it does nothing ... or drop"; "players gain 10 health for every one level of stamina stat".
+**Right-click menu root cause:** the bag menu ignored clicks until the press that opened it was released (so a touch-and-hold could not pick a button). On Windows the context menu event comes after the mouse button is already up, so no release ever came: the first click fell through to the backdrop, which closed the menu. It now waits only when a pointer is actually held down.
+**Storage:** each tab now holds 100 slots (10 tabs, 1000 in all, was 40/400). Saves in the old 400-slot layout are remapped so every item stays on its own tab at the same place; 30/120 legacy layouts are kept as before.
+**Stamina:** +10 max health per Stamina level above 1 (level 99 = +980); health updates the moment Stamina levels; the Stamina skill text says so. Server hunter health caps raised from 200 to 5000 (protocol hp/max_hp clamp, persistence schema MAX_HP) so high-Stamina hunters are not clipped online.
+**Verification (run):** vite build ok; npm test 981/0 (new tests: old 400-slot save remap, Stamina health and level hook); server tests 120/0; persistence tests pass; smoke ok. Browser: Windows-order right-click (button down+up, then contextmenu) on a gear item → Equip equipped it; on 30 copper → Drop 10 left 20; Stamina 1→99 raised max health 20→1000; no page errors. A re-run of the menu check without the fix produced no result lines, so the failure was not reproduced in the harness.
+**Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
+
+## 2026-12-04 — Task H: balance bonuses, capes, bag search removal, shield placement
+- Balance tool: every armor/weapon/trinket now has editable bonus fields (health, spirit, stamina, melee/ranged/spell power, crit) via GEAR_FIELDS `bonus` specs; overrides rebuild `g.bonus`. Melee power bonus now applied in skillcast; weapon bonuses counted in gearBonus.
+- New cape slot: 6 forgeable capes (src/data/capes.js) with voxel models (src/entities/capes.js), worn on the back (humanoid capeG), slot in character menu between Necklace and Chest, synced to World 1 (cleanArmor/gearAppearance/GEAR_SLOTS).
+- Bag: removed search box, Find and Clear buttons.
+- Shield: on the off arm while a one-handed weapon is drawn, on the back when sheathed or with a two-handed/dual weapon (player + remote). Character/catalog previews show one shield only.
+- Verification: `npx vite build` ok; `npm test` 983/983; server tests 120/120; smoke ok; `npm run test:persistence` 41/41; browser checks (shield arm/back states, cape renders, char menu cape slot, bag search count 0, no page errors).
+- Deployment: not published. On publish, redeploy the Supabase `admin` edge function (uses _shared/statBounds.js) so new bonus fields survive saves.
+
+## 2026-12-04 — Task I: Varkarn rare drops, realistic ore rocks
+- Varkarn the Unbreakable now has two 1% rare drops: `varkarnhammer` (Fortressbreaker of Varkarn, one-handed hammer, dmg 94) and `varkarncape` (Mantle of the Unbreakable, cape, def 5, +16 hp, +20 stamina, +8% melee). Both carry a new "Quake" on-hit proc (stun + area damage). New hammer sculpt (handHammers.js) and a 'chitin' cape style (capes.js).
+- Migration `20261204180000_world_reward_varkarn_drops.sql` adds both ids to the World 1 gear allowlist. NOT applied: needs user approval. Until then World 1 cannot grant them (solo can).
+- Ore rocks resculpted (gatherModels.js): faceted broken stone, bedded lumps of metal, seams, shards driven out of the top, chips at the foot; depleted stump shows empty sockets and rubble. Five shapes per ore, cached. Ore chunk item model matches.
+- Fixed pre-existing bug: metal ore glints were set from a colour list and rendered black.
+- Verification: `npx vite build` ok; `npm test` 983/983; server tests 120/120; smoke ok. Browser: cape, hammer and copper/iron rock renders checked, no page errors. Persistence tests not rerun (no persistence code changed; migration only widens an allowlist).
+- Deployment: not published.
+
+## 2026-12-04 — Task J: admin pages in the game's look, hunter save editor
+- Admin pages (`admin.html`) now load the game's runestone and glass-and-gold skin; admin.css recoloured from navy/blue to the game's purple-black glass, gold frames, gold active tabs and plate buttons.
+- New hunter editor (src/admin/editor.js), opened from a hunter's drawer by the guild master: per character it shows gold, worn gear, levels, owned gear, goods, monster parts, storage box and the World 1 record; gold, levels, gear owned, worn gear, goods and parts can be changed and saved.
+- New edge ops `hunter_get` / `hunter_edit` (master only) in supabase/functions/admin/index.ts with shared rules in _shared/adminEdit.js: edit is bounded and cleaned, the player's seat is given up first, the account save is written with a fresh stamp and a revision check, and the World 1 record is capped so it cannot hand old numbers or taken gear back. No schema change.
+- Limits: a lowered level comes back from the player's device (XP merges as the higher value); characters cannot be renamed; storage box is read only; moderators cannot open saves.
+- Verification: `npx vite build` ok; `npm test` 989/989 (one unexplained single failure on the first run, see failures.md; five later runs clean); server tests 120/120; smoke ok; `npm run test:persistence` 41/41. Browser with a mocked admin function: ledger, hunters, balance tabs and the editor on desktop and phone width, edits produced the expected `hunter_edit` request, no page errors. The edge function itself was not run against the live project.
+- Deployment: not published. On publish the `admin` edge function must be redeployed (now also needs `_shared/adminEdit.js`).
+
+## 2026-12-04 — Task K: walk-in smithies, forge/anvil split, Oakhollow trainer camps
+**Requests:** move Oakhollow's class trainers to their own camps on the outskirts; a bigger smithy a hunter can walk into, roof lifting off inside, with the forge and two anvils in it; forge smelts ore into bars, anvils (click or right click) smith gear, no blacksmith talk needed; same in the other two cities; keep the blacksmith NPCs for quests and talk; wooden smithy floors.
+- New walk-in smithy (src/world/smithy.js `placeSmithy`): 8.4 x 6.4 hall, plank floor, open doorway, wall colliders, separate roof that hides while the hunter is inside, one forge and two anvils. Placed in Oakhollow (89.6, 72.4), Gilantre (moved inside the round wall to 444.4, 155.2) and Falenstine (smithy lot, scale 1.6). Old outdoor forges and anvils removed.
+- Forge = smelt bars, anvil = smith gear. F at whichever is nearer, left click or right click on the model. Smiths (Bram, Grimbold, Hadrik) stay for quests and talk; only their "open the forge" action is gone. Gilantre's mage trainer moved out of the new hall's footprint.
+- Oakhollow trainers each have a camp outside town (src/world/trainerCamps.js): warrior NE by the gate road, mage NW off the forest road, ranger SW toward the lake, paladin SE off the south road. Quest directions updated.
+- Verification (run): vite build ok; npm test 995/995 (6 new in tests/smithy-hall.test.js); server tests 120/120; smoke ok. Browser: walked into Bram's smithy (roof hides, returns outside), F and right click open smelting at the forge and smithing at the anvils, walls block and door passes; Gilantre and Falenstine halls and all four camps viewed; no page errors. Persistence tests not rerun (nothing saved changed). Touch controls and World 1 not checked in a browser.
+- Deployment: not published.
+
+## 2026-12-04 — Task L: clear ground at every gate
+**Request:** "Make sure there are not trees or other terrain or building overlapping or too close to our teleport Gates or monster gates".
+- Audit (browser, every overworld gate): trees, palms, tusks, ferns, logs, crates and the new ranger camp stood in or beside 9 of 13 gates (worst: ranger camp torch and barrel 1 unit from the Oakhollow portal; arctic tusks through the yeti gate; palms and big leaves in the grotto gate; a willow in the Oakhollow portal; dead trees at the Ironhide gate).
+- New final pass `clearGateGrounds` (src/world/gateClearing.js), run in `finalize()` after every placement pass: each gate keeps a clear disc plus a lane through its opening; any prop reaching in is removed with its collider and woodcutting node. Gate dressing (torches, framing crystals, pier walkways) is registered with `markGateDressing` and kept; props high on a cliff above a cave-mouth gate are kept.
+- Ranger trainer camp moved to (44.5, 75), west of town between the forest roads; quest text updated.
+- Terrain: no gate has ground rising into it (max +1 at the Volcanum gate's rim; the Darksycle gate is a cave mouth in a cliff by design).
+- Verification (run): vite build ok; npm test 1000/1000 (5 new in tests/gate-clearing.test.js); server 120/120; smoke ok; screenshots of all 13 gates after the pass, no page errors.
+- Deployment: not published.
+
+## 2026-12-04 — Task M: the continent of Casindora around Falenstine
+**Request:** build out all of Casindora's tiles: every terrain type, a mountain with dwarves, high-quality realistic terrain and detail, full connected roads, complete rivers, lakes and ponds, terrain at different levels that can be walked, waterfalls, several mining canyons, lots of room for gameplay. Mid-task: keep the existing major city, improve it and blend it into the new land.
+
+**Data:** `src/data/casindora.js`
+- 6 rivers, lava flows, 6 lakes, 5 mining canyons, 14 pads (level ground), 11 roads, place names and map marks.
+
+**Generator:** `src/world/casindoraTerrain.js`
+- Each biome has its own relief (dunes, mesas, terraced hills, the Durnhal peak, the Ashen caldera) on a warped coast.
+- Lakes, benched canyons with ramps, and pads (cliff-cut for the hold).
+- Graded roads (max 0.32 per cell), with bridges wherever they cross a river.
+- Rivers run downhill from source to lake or sea, with waterfalls where a run drops far.
+- Blends into Falenstine's region within 40 cells.
+
+**Streaming:** `src/world/casindoraStream.js`
+- Tiles are built a few rows per frame within 190 units of the hunter, kept to 320 units, then released with their colliders and trees.
+- Low-detail far meshes cover the whole continent.
+- The HUD shows place names.
+
+**Water:** `src/world/casindoraWater.js` — lakes, sea, flowing river ribbons, waterfalls with foam and mist.
+
+**Dressing:** `src/world/casindoraDress.js` and `casindoraModels.js`
+- Biome planting from the shared kits. Trees can be felled.
+- Durnhal Hold:
+  - Gate terrace at 26: carved gate, two stone kings, pillars, braziers, rune stones.
+  - Town at 18: stone houses, the Great Forge, braziers, rune stones.
+  - Eight dwarf NPCs with lines, scale 0.74, bearded.
+  - The Kingstair switchback joins town and gate.
+- Canyons: rails, carts, adits, scaffolds, ore piles and ore veins (gold now and then).
+- Bridges, quarry, mining camps, lake and sea landings with docks, Temple of the Vine ruins, Sunwell Oasis, watchtowers with beacons, waymarks and cairns along the roads, reeds and lilies.
+
+**Falenstine:**
+- The region stays as it was.
+- Its outer edge only drops to the sea where the neighbouring land is sea.
+- King's Road and the east road are extended; a new Westway is added; Casindora's roads continue from all of them.
+
+**Verification (run):**
+- `npx vite build`: ok.
+- `npm test`: 1010/1010 (10 new in tests/casindora.test.js).
+- Server tests: 120/120. Smoke: ok.
+- Browser screenshots: Durnhal town and gate, Deepdelve mine, forest, jungle, Redgorge, Aldwater gorge, Glasmere Landing, Frostvein camp, Sunwell, and the Falenstine road blend. No page errors.
+
+**Performance (headless software GL, relative):**
+- Triangles: Casindora areas 1.0–3.1 M against 4.2 M at the start point.
+- Stream update: median 0.1 ms, p95 11.9 ms, one spike of 97 ms while a tile finished building.
+- Not measured on a real GPU, phone or tablet.
+
+**Not done / limits:**
+- No monsters placed on the new continent yet.
+- Dwarves have talk lines only (no quests or shops).
+- Felled trees on streamed tiles grow back when the tile reloads.
+- The seam where the old Falenstine region meets the streamed land shows as a straight line in tree cover.
+- Persistence not touched; `npm run test:persistence` not run.
+
+**Deployment:** not published.
+
+## 2026-12-04 — Task N: Pirate Shore docks, roads and ships
+**Request:** "Go over the pirate shore in noreldin and make sure there are no trees on the docks or roads and that the ships are all the way in the water".
+
+**Audit (browser, Pirate Shore and Shellbeach next to it):**
+- One palm stood on the long fishing pier.
+- The royal galleon's stern lay about 12 units up the beach.
+- The brown and black pirate ships' sterns sat in the surf. Their hulls overlapped their piers by about 0.5 units, and the galleon covered the fishing platform's east casting spots.
+- No trees stood on any road.
+
+**Fixes:**
+- `world.free` now refuses any spot on or overhanging a dock, so later passes (enrich) cannot plant on piers.
+- Piers and ship berths are claimed before the beach is planted, and the whole pier length is claimed (before, only a disc at its middle).
+- Ships moor at named berths (`SHIP_BERTH`, `berthRect` in src/world/jungle.js):
+  - pirate ships 7.2 off their pier, 32 out from its root;
+  - the galleon 16.5 off and 42 out (`SHORE_DOCK`).
+- The sea bed under each berth is dredged to -2.6, and only where it was already sea. Ship colliders now cover the whole hull.
+- Captain Merrow's spot and the voyage landing are unchanged.
+
+**Verification (run):**
+- Browser audit after the fix:
+  - Trees on docks or roads: 0 on both tiles.
+  - Under all three hulls the ground is at most -2.5 against a keel at -1.89, so no cell is above the keel.
+  - Screenshots of all three ships. No page errors.
+- `npx vite build`: ok.
+- `npm test`: 1010/1010 on the second run. The first run had one chance failure in the Grandiose AI test (see failures.md).
+- Server tests 120/120. Smoke ok.
+
+**Deployment:** not published.
+
+## 2026-12-04 — Hunter Enchanting skill, window, trainer and gear visuals
+
+**Task:** new Enchanting stat (1-99); enchantments from level 1 to 99 with buffs, abilities and procs; an Enchanting window opened from the Enchanting tile on the Stats page to enchant gear from the bag; an Enchanting Trainer who teaches enchantments for gold as Enchanting rises; a visual animation per enchantment on the gear (Vampiric = blood dripping from the weapon).
+
+**Change:** `src/data/enchanting.js` (43 enchantments: 22 weapon, 21 armor, levels 1-99; stat buffs, lifesteal, on-hit procs, when-struck guards, regeneration, Phoenix cheat-death; learn/bind gold, XP, caps). `src/data/gathering.js` (Enchanting skill), `src/ui/icons.js` (icon), `src/systems/progress.js` (`enchantsKnown`, `enchants` gear->enchant, learn/bind/normalize; tossing a piece drops its enchant), `src/systems/skillcast.js` (stat mods), `src/systems/enchanting.js` (procs, guards, regen, Phoenix, state), `src/systems/enchantFx.js` (particle styles on the blade / around the body), `src/ui/enchanting.js` (window with animated 2D preview, trainer panel), `src/ui/stats.js`, `src/ui/hud.js`, `src/ui/itemTip.js` (enchant line on item cards), `src/main.js` (hit hook, tick, trainer service), `src/entities/player.js` (guards, barrier, Phoenix, move speed), `src/entities/ambient.js` + `src/world/world.js` (Ysolde Runewright at 68.0, 81.6, Oakhollow), `src/style.css`. Tests: new `tests/enchanting.test.js` (11); `tests/combat-stats.test.js` lists Enchanting as local-only XP like Spirit and Fletching.
+
+**Verification:** `npx vite build` passed; `npm test` 987/987; smoke ok. Browser (guest, ?debug=1, Playwright + swiftshader): move/evade/attack ok; talked to the trainer (panel opened), learned three enchantments through the buttons, a level-99 one refused ("Needs Enchanting 99."); Stats tile opened the Enchanting window; Vampiric bound to the worn blade through the UI (gold and XP changed, state live); 30 hits on a monster landed procs and lifesteal healed; Godslayer + Phoenix bound; a 999 blow at 1 hp left the hunter alive at 8 hp; 0 page errors. Screenshots in `agent-logs/enchanting-verification/`.
+
+**Not verified / limits:** at the game's top-down zoom the in-world blood drops are small (clearly visible in the window preview); other players do not see enchant visuals (not sent over the network); enchantments live in the hunt save (account roster), not the World 1 server character schema; touch layout not checked; balance numbers are first-pass.
+
+**Commit / deploy:** committed and pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged, not deployed.

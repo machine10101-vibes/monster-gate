@@ -157,8 +157,9 @@ test('the World 1 database migration only adds Attack and Defense to the XP skil
   const next = "'strength','agility','stamina','attack','defense','mining','smithing','fishing','cooking','woodcutting','firemaking'";
   assert.ok(fn(before).includes(list));
   assert.equal(fn(after), fn(before).replace(list, next), 'nothing else in grant_world_reward changes');
-  // Spirit is trained locally by burying bones, and Fletching by making arrows at the Fletching menu; the server never grants either, so neither is in the list.
-  const LOCAL_ONLY = new Set(['spirit', 'fletching']);
+  // Spirit is trained locally by burying bones, Fletching by making arrows at the Fletching menu, and Enchanting by
+  // binding enchantments at the Enchanting window; the server never grants any of them, so none is in the list.
+  const LOCAL_ONLY = new Set(['spirit', 'fletching', 'enchanting']);
   for (const id of SKILL_ORDER) if (!LOCAL_ONLY.has(id)) assert.ok(next.includes(`'${id}'`), `${id} can be granted`);
 });
 

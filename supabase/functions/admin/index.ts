@@ -9,6 +9,7 @@ import {
 } from "../_shared/accountSession.js";
 import { summarizeSubscriptions } from "../_shared/subscriptions.js";
 import { countStatOverrides, describeStatChanges, sanitizeStatOverrides } from "../_shared/statBounds.js";
+import { applyAccountEdit, capWorldState, describeHuntEdit, sanitizeHuntEdit, worldRecordId } from "../_shared/adminEdit.js";
 
 const MAX_BODY = 262144;
 const ADMIN_EMAIL = "monstergateonline@gmail.com";
@@ -171,6 +172,117 @@ function hunterId(raw: unknown): string {
   return UUID_RE.test(id) ? id : "";
 }
 
+async function sha1(text: string): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text)));
+}
+
+type Char = { id?: string; name?: string };
+function rosterChars(progress: unknown): Char[] {
+  const chars = (progress as { roster?: { chars?: unknown } } | null)?.roster?.chars;
+  return Array.isArray(chars) ? chars.filter((c) => c && typeof c === "object") as Char[] : [];
+}
+
+/** The id of each roster character's World 1 record, keyed by the character's roster id. */
+async function worldRecordIds(admin: Admin, userId: string, chars: Char[]): Promise<Record<string, string> | null> {
+  const { data, error } = await admin.from("characters").select("name").eq("user_id", userId).maybeSingle();
+  if (error) return null;
+  const primary = String(data?.name || "");
+  const ids: Record<string, string> = {};
+  // With no record yet, the first character to enter World 1 will take the account's own id: nothing to look up.
+  if (!primary) return ids;
+  for (const c of chars) {
+    if (typeof c.id === "string" && typeof c.name === "string") ids[c.id] = await worldRecordId(userId, c.name, primary, sha1);
+  }
+  return ids;
+}
+
+/** One hunter's whole account save and each character's World 1 record: what the editor shows. */
+async function hunterGet(admin: Admin, userId: string, extra: Record<string, unknown> = {}): Promise<Response> {
+  const { data: hunt, error } = await admin.from("hunter_accounts")
+    .select("user_id, email, progress, revision, updated_at").eq("user_id", userId).maybeSingle();
+  if (error) return json({ error: "The ledger could not be opened." }, 503);
+  if (!hunt) return json({ error: "That hunter is not on the record." }, 404);
+  const chars = rosterChars(hunt.progress);
+  const ids = await worldRecordIds(admin, userId, chars);
+  const world: Record<string, unknown> = {};
+  if (ids && Object.keys(ids).length) {
+    const { data: rows, error: rowsError } = await admin.from("characters")
+      .select("user_id, name, zone, gold, last_seen, version, state").in("user_id", [...new Set(Object.values(ids))]);
+    if (!rowsError && Array.isArray(rows)) {
+      for (const [charId, recordId] of Object.entries(ids)) {
+        const row = rows.find((r: Record<string, unknown>) => r.user_id === recordId);
+        if (!row) continue;
+        const state = (row.state && typeof row.state === "object" ? row.state : {}) as Record<string, unknown>;
+        world[charId] = {
+          name: row.name, zone: row.zone, gold: Number(state.gold ?? row.gold) || 0, lastSeen: row.last_seen,
+          xp: state.xp || {}, goods: state.goods || {}, materials: state.materials || {}, crafted: state.crafted || {},
+        };
+      }
+    }
+  }
+  return json({
+    hunter: { userId, email: hunt.email, revision: Number(hunt.revision) || 0, updatedAt: hunt.updated_at, progress: hunt.progress },
+    world,
+    worldUnread: !ids,
+    ...extra,
+  });
+}
+
+/**
+ * Change one character (see _shared/adminEdit.js for why each step is there). The caller names the revision it
+ * was looking at; a save that has moved on since is refused, so an edit never lands on numbers the master did not see.
+ */
+async function hunterEdit(admin: Admin, userId: string, body: Record<string, unknown>): Promise<Response> {
+  const edit = sanitizeHuntEdit(body.edit);
+  if (!edit) return json({ error: "There is nothing to change." }, 400);
+  const { data: hunt, error } = await admin.from("hunter_accounts")
+    .select("email, progress, revision").eq("user_id", userId).maybeSingle();
+  if (error) return json({ error: "The ledger could not be opened." }, 503);
+  if (!hunt) return json({ error: "That hunter is not on the record." }, 404);
+  if (String(hunt.email || "").trim().toLowerCase() === ADMIN_EMAIL) return json({ error: "The guild master keeps no hunter." }, 400);
+  const revision = Number(hunt.revision) || 0;
+  if (Number(body.revision) !== revision) {
+    return json({ error: "This hunter has saved since you opened them. Reload, then make the change again.", stale: true }, 409);
+  }
+  const done = applyAccountEdit(hunt.progress, String(body.charId || ""), edit, Date.now());
+  if (!done) return json({ error: "That character is not on this account." }, 404);
+  const changes = describeHuntEdit(done.before, done.after);
+  if (!changes.length) return hunterGet(admin, userId, { changes, unchanged: true });
+  // The player's seat is given up first: a device still in the hunt is turned away on its next save instead of
+  // writing its own copy over the edit.
+  const seatError = await writeAccountSession(admin, userId, crypto.randomUUID());
+  if (seatError) return json({ error: "The hunter's seat could not be cleared. Nothing was changed." }, 503);
+  const { data: saved, error: writeError } = await admin
+    .from("hunter_accounts")
+    .update({ progress: done.progress, revision: revision + 1, updated_at: new Date().toISOString() })
+    .eq("user_id", userId).eq("revision", revision).select("revision").maybeSingle();
+  if (writeError) return json({ error: "The change could not be saved." }, 503);
+  if (!saved) return json({ error: "This hunter saved at the same moment. Reload, then make the change again.", stale: true }, 409);
+
+  // Cap the World 1 record so it cannot raise the numbers back or return gear that was taken.
+  let worldCapped = true;
+  const ids = await worldRecordIds(admin, userId, rosterChars(done.progress));
+  const recordId = ids?.[String(body.charId)];
+  if (!ids) worldCapped = false;
+  else if (recordId) {
+    worldCapped = false;
+    for (let attempt = 0; attempt < 3 && !worldCapped; attempt++) {
+      const { data: row, error: rowError } = await admin.from("characters").select("state, version").eq("user_id", recordId).maybeSingle();
+      if (rowError) break;
+      if (!row) { worldCapped = true; break; }
+      const capped = capWorldState(row.state, edit);
+      if (!capped.changed) { worldCapped = true; break; }
+      const version = Number(row.version) || 0;
+      const { data: wrote, error: capError } = await admin.from("characters")
+        .update({ state: capped.state, gold: Number((capped.state as Record<string, unknown>).gold) || 0, version: version + 1 })
+        .eq("user_id", recordId).eq("version", version).select("version").maybeSingle();
+      if (capError) break;
+      if (wrote) worldCapped = true;
+    }
+  }
+  return hunterGet(admin, userId, { changes, worldCapped });
+}
+
 async function overview(admin: Admin, role: "master" | "moderator", sessionId = ""): Promise<Response> {
   const accounts = await admin.rpc("admin_account_facts");
   const wallets = await admin.rpc("admin_wallet_facts");
@@ -256,6 +368,14 @@ export default {
       if (user instanceof Response) return user;
       if (user.role !== "master") return json({ error: "Only the guild master can change the balance." }, 403);
       return body.op === "stats_get" ? statsGet(admin) : statsSave(admin, user.email, body);
+    }
+    if (body.op === "hunter_get" || body.op === "hunter_edit") {
+      const user = await seatStaff(admin, body);
+      if (user instanceof Response) return user;
+      if (user.role !== "master") return json({ error: "Only the guild master can open a hunter's save." }, 403);
+      const userId = hunterId(body.userId);
+      if (!userId) return json({ error: "That hunter is not on the record." }, 400);
+      return body.op === "hunter_get" ? hunterGet(admin, userId) : hunterEdit(admin, userId, body);
     }
     if (body.op === "promote" || body.op === "demote") {
       const user = await seatStaff(admin, body);

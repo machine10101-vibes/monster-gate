@@ -6,6 +6,7 @@
  */
 import { BUDGE as P } from '../data/budge.js';
 import { J, lerp, shade, mix, hash3, sweep, curve, tube, horn, teethRow, eyeGem, membrane, scaleCol, scaleGrip, spiralGrip, bowShape, crossbowShape } from './monsterKit.js';
+import { HILT, prof, outline, shape, tooth, emboss, poly, inlay, gem } from './greatswordKit.js';
 
 const GRIP = [P.scaleLo, P.scale, P.scaleHi];
 const GOLD = P.bellyDark;
@@ -81,20 +82,73 @@ function budgeBlade(K) {
   return c.done();
 }
 
+/**
+ * Fangreaver: the dragon's own skull for a guard, jaws clenched on the root of a great fang. The fang's back
+ * edge is sawn into teeth, the ember vein runs up its fuller, and two tusks sweep out from the jaw.
+ */
 function budgeGreatsword(K) {
   const c = K.ctx();
-  scaleGrip(K, c, -10, 28, 2.4, GRIP, GOLD);
-  K.ringAt(c, 9, 2.4, GOLD_HI, 5);
-  K.ball(c, 0, 0, -13, 3.4, (x, y, z) => J(GOLD, x, y, z, 305, 0.04));
-  for (const dir of [-1, 1]) horn(c, curve((t) => [dir * (2 + t * 4), 0, -13 - t * 6], 7), 1.8, 0.6, HORN);
-  jawGuard(K, c, 29, 13, { teeth: 9, tusk: 16 });
-  sweep(c, {
-    z0: 34, z1: 122,
-    right: (t) => (t < 0.8 ? 8.5 : 8.5 * (1 - ((t - 0.8) / 0.2) ** 1.2)) + 0.3,
-    left: (t) => (t < 0.74 ? 7.5 : 7.5 * (1 - ((t - 0.74) / 0.26) ** 0.9)) + 0.3,
-    thick: (t) => Math.round(lerp(7, 3, t)),
-    paint: (p) => fang(p, { veinW: 0.14, gum: 0.06, emberEvery: 6 }),
-    teeth: [{ side: -1, from: 0.1, to: 0.72, every: 6, len: 5, base: 4, col: P.horn, tip: P.tooth, rake: 0.9 }],
+  const IV = { lit: 0xe2d7b0, flat: 0xc6b78c, shadow: 0x9c885c };
+  scaleGrip(K, c, HILT.grip0, HILT.grip1, 2.3, GRIP, GOLD);
+  K.rod(c, HILT.riser, HILT.riser + 1, 2.75, (x, y, z) => J(z === HILT.riser ? GOLD : GOLD_HI, x, y, z, 305, 0.04));
+  hornPommel(c, HILT.pommel, 10);
+  // The skull, seen from above on either flat: snout up the blade, gold brows over burning eyes.
+  const skull = poly([[-5.2, 7.5], [5.2, 7.5], [7.2, 10.5], [6.2, 14.5], [3.6, 20], [2.8, 24.4], [-2.8, 24.4], [-3.6, 20], [-6.2, 14.5], [-7.2, 10.5]]);
+  emboss(c, shape([-9, 8, 6, 26], skull), {
+    layers: (p) => Math.min(p.pz < 15 ? 10 : p.pz < 19.5 ? 8 : 6, 2 * Math.ceil((p.d + 0.5) * 1.3)),
+    paint: (p) => {
+      const { x, y, z, px, pz } = p;
+      const ax = Math.abs(px);
+      const face = p.top || p.bot;
+      // Brows slant down toward the snout, the way a dragon scowls.
+      if (face && Math.abs(pz - (16.2 - 0.42 * ax)) < 1 && ax > 1.2 && ax < 6.2) return J(GOLD_HI, x, y, z, 320, 0.03);
+      if (face && pz > 23) return (x & 1) ? P.tooth : J(GUM, x, y, z, 321, 0.04);
+      if (face && pz > 21 && pz < 22 && ax > 0.9 && ax < 2.1) return P.pupil;
+      if (ax < 1 && pz > 15.6) return J(P.scaleHi, x, y, z, 322, 0.04);
+      if (p.d < 0.9 && pz < 11) return J(GOLD, x, y, z, 323, 0.04);
+      return scaleCol(P.scaleLo, P.scale, mix(P.scale, P.scaleHi, 0.5), x + 12, y + 8, z, 3, 324);
+    },
+  });
+  for (const s of [-1, 1]) gem(c, s * 3.5, 11.8, 1.5, { core: 0xfff3a8, mid: P.eye, rim: 0xb07a10, glint: 0xffffff }, { pupil: P.pupil, h: 1 });
+  // Fangs standing out of the lip, biting the blade.
+  for (const x of [-3, 2]) inlay(c, x, 24, P.tooth, { rise: 1 });
+  // Tusks from the hinge of the jaw, out and up.
+  for (const d of [-1, 1]) horn(c, curve((t) => [d * (6.4 + 9.6 * Math.sin(t * 1.45)), 0, 10.4 + 14 * t ** 1.6], 20), 2.3, 0.55, HORN, { ridges: 5 });
+
+  // The fang: enamel on the cutting edge, old ivory behind it, a saw of teeth down the back.
+  const z0 = 22;
+  const z1 = 122;
+  const right = prof([0, 3.4], [0.06, 6.4], [0.2, 8.6], [0.62, 9], [0.82, 7], [1, 0.5]);
+  const left = prof([0, 3.4], [0.06, 5.4], [0.15, 6.8], [0.75, 6.6], [0.9, 4], [1, 0.3]);
+  const bend = (t) => 2.4 * t ** 2.2;
+  const cells = outline({ z0, z1, right, left, bend });
+  for (let z = z0 + 16; z <= z0 + 76; z += 7) {
+    const t = (z - z0) / (z1 - z0);
+    tooth(cells, bend(t) - left(t) + 0.6, z, [-1, 0.95], 5.2, 4.4, 'saw');
+  }
+  const vein = (p) => {
+    if (p.tag || p.t < 0.07 || p.t > 0.8) return 0;
+    const q = p.x + 1;
+    const w = Math.min(1, (0.8 - p.t) * 40);
+    return Math.abs(q) < w ? 1 : Math.abs(q) < w + 1 ? 2 : 0;
+  };
+  emboss(c, cells, {
+    layers: (p) => (p.tag ? (p.d < 0.9 ? 2 : 4) : vein(p) === 1 ? 2 : p.side > 0 ? (p.d < 1.1 ? 2 : p.d < 3.1 ? 4 : 6) : p.d < 1.1 ? 4 : 6),
+    paint: (p) => {
+      const { x, y, z, d, t, side } = p;
+      if (p.tag) return J(p.k > 0.62 ? P.tooth : p.d < 0.9 ? IV.lit : IV.flat, x, y, z, 325, 0.03);
+      if (t < 0.035) return J(((x + z) & 1) ? GUM : shade(GUM, 0.76), x, y, z, 326, 0.05);
+      const v = vein(p);
+      if (v === 1) return { c: z % 6 === 0 ? EMBER : hash3(x, y, z, 327) < 0.3 ? 0xc8ff9a : VEIN, g: true };
+      if (v === 2) return J(P.scaleLo, x, y, z, 328, 0.04);
+      if (d < 1.1) return J(side > 0 ? P.tooth : IV.lit, x, y, z, 329, 0.02);
+      if (side > 0 && d < 3.1) return J(mix(IV.lit, P.tooth, d < 2.1 ? 0.55 : 0.15), x, y, z, 330, 0.02);
+      // Growth rings bow across the fang, and it darkens toward the gum.
+      const ring = (z + Math.round(Math.abs(p.off) * 0.7)) % 12 === 0;
+      const streak = hash3(Math.round(x * 0.6), 0, Math.floor(z / 7), 331) < 0.3 ? 0.9 : 1;
+      const tone = t < 0.16 ? mix(IV.shadow, IV.flat, t / 0.16) : t > 0.74 ? mix(IV.flat, P.tooth, (t - 0.74) / 0.3) : side < 0 ? mix(IV.flat, IV.shadow, 0.35) : IV.flat;
+      return J(shade(ring ? mix(tone, IV.shadow, 0.6) : tone, streak), x, y, z, 332, 0.035);
+    },
   });
   return c.done();
 }

@@ -148,3 +148,13 @@ export async function loadStats(session) {
 export async function saveStats(session, overrides, version) {
   return postAdminData(session, { op: 'stats_save', overrides, version });
 }
+
+/** One hunter's whole save and World 1 records: { hunter: { userId, email, revision, progress }, world }. */
+export async function loadHunter(session, userId) {
+  return postAdminData(session, { op: 'hunter_get', userId });
+}
+
+/** Change one character. `revision` is the one the editor loaded; the player is signed out by the edit. */
+export async function editHunter(session, userId, charId, edit, revision) {
+  return postAdminData(session, { op: 'hunter_edit', userId, charId, edit, revision });
+}

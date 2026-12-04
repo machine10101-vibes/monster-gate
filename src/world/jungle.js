@@ -3,6 +3,7 @@ import { SHORE_DOCK } from '../data/falenstine.js';
 import { shoreCaptain } from '../data/falenstineFolk.js';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE, WATER_Y } from './terrain.js';
+import { markGateDressing } from './gateClearing.js';
 
 /**
  * The jungle block west of Brookside and Longacre: Mirrormere Oasis (53), Silverrun Canopy (52),
@@ -72,6 +73,27 @@ export const JUNGLE_SPECS = {
   },
 };
 
+/**
+ * Where each moored ship lies, from its pier: across (dx, signed by the pier's side) and out from the pier's root (dz),
+ * with the hull's half beam and its stern/bow reach along the pier (from the ship models' bounds). Every ship lies in
+ * open water from stern to bow, its keel clear of the bed.
+ */
+export const SHIP_BERTH = {
+  brown: { dx: 7.2, dz: 32, beam: 5.2, stern: -12.2, bow: 17.6 },
+  black: { dx: 7.2, dz: 32, beam: 5.2, stern: -12.2, bow: 17.6 },
+  royal: { dx: SHORE_DOCK.shipDx, dz: SHORE_DOCK.shipDz, beam: 7.1, stern: -20.2, bow: 25.6 },
+};
+/** A berth's water rectangle in tile cells: [x0, z0, x1, z1]. */
+export function berthRect(p) {
+  const b = SHIP_BERTH[p.ship];
+  if (!b) return null;
+  const cx = p.x + p.side * b.dx;
+  const cz = p.z0 + b.dz;
+  return [cx - b.beam, cz + b.stern, cx + b.beam, cz + b.bow];
+}
+/** The bed under a moored ship is dredged this deep (the keel sits at about -1.9). */
+const BERTH_BED = -2.6;
+
 const PROFILE = [[74, 3.3], [90, 2.0], [98, 1.2], [106, 0.9], [110, 0.5], [113, 0], [122, -0.9], [143, -2.2]];
 
 function profile(zz) {
@@ -106,6 +128,22 @@ export function jungleFeature(h, x, z, spec) {
       const dune = zz < 108 ? (fbm((spec.ox + x) * 0.09, (spec.oz + z) * 0.09, spec.seed + 4, 2) - 0.5) * 0.9 : 0;
       out = { h: lerp(h, profile(zz) + dune, smoothstep(72, 92, zz)), kind: 0 };
       h = out.h;
+    }
+  }
+  // Berths: the sea bed under each moored ship is dredged so the whole hull floats, but only where it is already sea.
+  if (spec.piers) {
+    for (const p of spec.piers) {
+      const r = p.ship && berthRect(p);
+      if (!r) continue;
+      const dx = Math.max(r[0] - x, 0, x - r[2]);
+      const dz = Math.max(r[1] - z, 0, z - r[3]);
+      const d = Math.hypot(dx, dz);
+      if (d > 4 || h > WATER_Y - 0.05) continue;
+      const bed = lerp(BERTH_BED, h, smoothstep(0, 4, d));
+      if (bed < h) {
+        out = { h: bed, kind: out?.kind ?? 0 };
+        h = bed;
+      }
     }
   }
   if (spec.ruin) {
@@ -285,6 +323,13 @@ export function dressJungle(world, land, spec) {
   else if (spec.north) (jun.north ||= []).push(land);
   else jun.lands.push(land);
 
+  // Piers and berths are claimed before anything is planted, so no palm or prop lands on a walkway or a hull.
+  for (const p of spec.piers || []) {
+    const px = land.x0 + p.x + 0.5;
+    for (let lz = p.z0 - 1; lz <= p.z1 + 10; lz += 2) world.occupy(px, land.z0 + lz, p.fishing && lz > p.z1 - 10 ? 5 : 2);
+    const r = p.ship && berthRect(p);
+    if (r) for (let lz = r[1]; lz <= r[3]; lz += 4) world.occupy(land.x0 + (r[0] + r[2]) / 2 + 0.5, land.z0 + lz, (r[2] - r[0]) / 2 + 2);
+  }
   const place = (parts, lx, lz, rot, scale, o = {}) => {
     if (!parts) return false;
     const x = land.x0 + lx + 0.5;
@@ -562,13 +607,16 @@ function buildPier(world, land, spec, J, p, place, jun) {
   for (let k = 0; k < run; k++) {
     const parts = k === run - 1 && !platform ? end || seg : seg;
     world.place(parts, px, PIER_Y, zs + 4 + k * 8, -Math.PI / 2, 1);
+    // A pier is a walkway, not clutter: the gate clearing keeps it.
+    markGateDressing(world, px, zs + 4 + k * 8);
   }
   const zEnd = zs + run * 8;
   (world.docks ||= []).push({ x0: px - 1.7, x1: px + 1.7, z0: zs, z1: zEnd, y: PIER_Y });
   world.box(px - 1.72, (zs + zEnd) / 2 + 0.8, 0.12, (zEnd - zs) / 2 - 0.8);
   world.box(px + 1.72, (zs + zEnd) / 2 + 0.8, 0.12, (zEnd - zs) / 2 - 0.8);
   if (!platform) world.box(px, zEnd + 0.1, 1.8, 0.12);
-  world.occupy(px, (zs + zEnd) / 2, 6);
+  // The whole walkway is claimed, root to end, so no palm or prop grows through the planks.
+  for (let z = zs - 2; z <= zEnd + (platform ? 10 : 0); z += 3) world.occupy(px, z, platform && z > zEnd ? 6 : 2);
   for (const dz of [2.2, 14]) {
     if (zs + dz < zEnd - 2) world.lightSpots.push({ x: px + 1.6, y: PIER_Y + 2.6, z: zs + dz, color: 0xffc766 });
   }
@@ -581,11 +629,13 @@ function buildPier(world, land, spec, J, p, place, jun) {
     const parts = pick(royal ? J.shipRoyal : p.ship === 'black' ? J.shipBlack : J.shipBrown, 0);
     if (parts) {
       // The royal galleon is much bigger: it lies further out so its hull clears the fishing platform.
-      const sx = px + p.side * (royal ? SHORE_DOCK.shipDx : 6.3);
-      const sz = zs + (royal ? SHORE_DOCK.shipDz : 25);
+      const berth = SHIP_BERTH[p.ship];
+      const sx = px + p.side * berth.dx;
+      const sz = zs + berth.dz;
       world.place(parts, sx, WATER_Y, sz, -Math.PI / 2, 1);
-      world.occupy(sx, sz, royal ? 18 : 10);
-      world.box(sx, sz, royal ? 6.5 : 4, royal ? 21 : 12);
+      // Claim the whole hull, stern to bow, so nothing is planted on or beside it.
+      for (let z = sz + berth.stern; z <= sz + berth.bow; z += 4) world.occupy(sx, z, berth.beam + 2);
+      world.box(sx, sz + (berth.stern + berth.bow) / 2, berth.beam - 0.6, (berth.bow - berth.stern) / 2 - 1);
       world.lightSpots.push({ x: sx, y: WATER_Y + 5, z: sz - 8 * p.side, color: 0xffb347 });
       if (royal) {
         // Captain Merrow waits on the pier by the ship; the voyage to Falenstine starts with him.

@@ -3,6 +3,7 @@ import { COAL_ROCK, METALS, metalBarGood, metalOreGood, metalRock, metalSmelt, m
 import { SPECIAL_ORE_LIST, specialOreGood, specialRock } from './specialOres.js';
 import { defenseReduction, hitChance } from './combatStats.js';
 import { ARROW_IDS, HEAD_IDS, fletchingGoods, topArrowMetal } from './fletching.js';
+import { ENCHANTS, enchantUnlocks, topEnchant } from './enchanting.js';
 
 export const MAX_LEVEL = 99;
 
@@ -27,7 +28,7 @@ export function levelForXp(xp) {
   return lvl;
 }
 
-export const SKILL_ORDER = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching'];
+export const SKILL_ORDER = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'enchanting'];
 
 export const LEVEL_SKILLS = {
   strength: {
@@ -62,8 +63,8 @@ export const LEVEL_SKILLS = {
     id: 'stamina',
     name: 'Stamina',
     color: '#f2c542',
-    blurb: 'Trained by spending stamina in fights. Every level adds 1 maximum stamina.',
-    effect: (lvl) => `+${lvl - 1} max stamina`,
+    blurb: 'Trained by spending stamina in fights. Every level adds 10 maximum health.',
+    effect: (lvl) => `+${(lvl - 1) * 10} max health`,
     unlocks: [
       [1, 'Steady lungs'],
       [10, '+9 max stamina'],
@@ -126,7 +127,7 @@ export const LEVEL_SKILLS = {
     id: 'smithing',
     name: 'Smithing',
     color: '#c8b070',
-    blurb: 'Smelt ore into bars at the smithy, then forge armor and weapons at Bram\'s forge. Steel is iron plus coal. Each metal wants a higher Smithing level and more bars.',
+    blurb: 'Smelt ore into bars at a smithy\'s forge, then smith armor and weapons on its anvils. Steel is iron plus coal. Each metal wants a higher Smithing level and more bars.',
     effect: (lvl) => `Smelt and forge up to ${METALS.filter((m) => m.smith <= lvl).slice(-1)[0]?.name || 'Copper'}`,
     unlocks: smithingUnlocks(),
   },
@@ -137,6 +138,14 @@ export const LEVEL_SKILLS = {
     blurb: 'Open the Fletching menu to make arrows. An arrowhead of any metal, a carved shaft and a feather make one arrow. Each metal needs its Smithing level here too, and every arrow adds experience.',
     effect: (lvl) => `Arrows up to ${topArrowMetal(lvl).name}`,
     unlocks: METALS.map((m) => [m.smith, `${m.name} arrows`]),
+  },
+  enchanting: {
+    id: 'enchanting',
+    name: 'Enchanting',
+    color: '#c27bff',
+    blurb: 'Open the Enchanting window to bind enchantments to your weapons and armor. The Enchanting Trainer in Oakhollow teaches a new enchantment every few levels, for gold. Every enchantment you bind adds experience.',
+    effect: (lvl) => `${ENCHANTS.filter((e) => e.level <= lvl).length} of ${ENCHANTS.length} enchantments open · best: ${topEnchant(lvl).name}`,
+    unlocks: enchantUnlocks(),
   },
   fishing: {
     id: 'fishing',

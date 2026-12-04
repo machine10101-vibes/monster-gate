@@ -24,6 +24,7 @@ import { lookOptions, cleanName as rosterCleanName, nameProblem } from '../syste
 import { leaveOnlineWorld } from './worldPlay.js';
 import { decorateFrame } from '../ui/theme.js';
 import { applyWeaponCursor } from '../ui/weaponCursor.js';
+import { playRemoteSkillFx } from './remoteFx.js';
 
 export const AUTH_SIGNIN_TITLE = 'Sign in to hunt online';
 export const AUTH_SIGNIN_MSG = 'Guests stay solo.';
@@ -237,7 +238,7 @@ function cleanLook(raw) {
 function cleanArmor(raw) {
   if (!raw || typeof raw !== 'object') return {};
   const out = {};
-  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'neck']) {
+  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'neck', 'cape']) {
     if (typeof raw[slot] === 'string' && raw[slot]) out[slot] = raw[slot];
   }
   return out;
@@ -674,47 +675,14 @@ export class WorldView {
     if (![x, y, z].every(Number.isFinite)) return;
     const yaw = Number.isFinite(Number(msg.yaw)) ? Number(msg.yaw) : (Number.isFinite(p?.yaw) ? p.yaw : 0);
     p.playSkill?.(msg.skill, yaw);
+    // The skill's own effects, played for looks only; a plain flare covers anything that has none to show.
+    if (playRemoteSkillFx(this.game, p, msg.skill)) return;
     const color = msg.skill === 'fireball' || msg.skill === 'meteor' || msg.skill === 'flamewave' ? 0xff8a1e
       : msg.skill.includes('frost') || msg.skill.includes('ice') ? 0x65cfff
       : msg.skill.includes('lightning') || msg.skill === 'spark' ? 0xb4aaff : 0xffd67a;
     v?.glow?.(x, y + 1.3, z, color, 2.3, 0.4, { grow: 0.6 });
     v?.ring?.(x, y + 1.3, z, { axis: 'cam', color, r0: 0.15, r1: 1.0, life: 0.35, thick: 0.15 });
     v?.sparks?.(x, y + 1.3, z, [0xffffff, color], 12, 3, 0.07, 0.45, 2);
-    const projectileSkills = new Set(['fireball', 'frostbolt', 'spark', 'aimedshot', 'poisonvolley', 'plaguearrow']);
-    if (!projectileSkills.has(msg.skill)) return;
-    const dx = Math.sin(yaw), dz = Math.cos(yaw);
-    const speed = msg.skill === 'fireball' ? 14 : 18;
-    const kind = msg.skill === 'fireball' ? 'orb' : msg.skill.includes('frost') || msg.skill.includes('ice') ? 'frost' : msg.skill === 'spark' ? 'bolt' : 'arrow';
-    if (typeof this.game?.spawnProjectile === 'function') {
-      this.game.spawnProjectile({
-        owner: 'remote', cosmetic: true, kind, skill: msg.skill,
-        x: x + dx * 0.6, y: y + 1.3, z: z + dz * 0.6,
-        vx: dx * speed, vz: dz * speed, dmg: 0, life: 0.7, r: 0.4,
-      });
-      return;
-    }
-    if (!v?.add) return;
-    const origin = { x, y: y + 1.3, z };
-    const duration = 0.7;
-    v.add({
-      update(dt, self) {
-        const t = Math.min(duration, self.t);
-        const px = origin.x + dx * speed * t;
-        const pz = origin.z + dz * speed * t;
-        const prev = Math.max(0, t - Math.max(0.025, dt));
-        v.streak(
-          { x: origin.x + dx * speed * prev, y: origin.y, z: origin.z + dz * speed * prev },
-          { x: px, y: origin.y, z: pz },
-          { color, width: msg.skill === 'fireball' ? 0.3 : 0.13, life: 0.14 }
-        );
-        v.glow(px, origin.y, pz, color, msg.skill === 'fireball' ? 1.5 : 0.8, 0.12);
-        if (self.t >= duration) {
-          v.sparks(px, origin.y, pz, [color], 7, 1.6, 0.05, 0.22, 1);
-          return false;
-        }
-        return true;
-      },
-    });
   }
 
   removePlayer(id) {

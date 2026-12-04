@@ -89,7 +89,7 @@ function closeWith(ws, code, reason) {
 const HEAL_RANGE = 26;
 const HEAL_GAP_MS = 600;
 const HEAL_MAX = 60;
-const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'ring', 'book', 'quiver'];
+const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'ring', 'book', 'quiver', 'cape'];
 
 /** A gear report cut down to catalog ids that fit their slots. */
 export function cleanGear(msg) {
@@ -813,9 +813,10 @@ export class World {
     const cls = session.liveVisual?.cls || session.rosterVisual?.look?.cls || null;
     const known = session.skillsLearned?.[id] || (cls && skill?.classId === cls);
     if (!skill || skill.kind === 'passive' || !known) return;
+    // Haste and talents shorten a cooldown well below its listed length, so only clear spam is dropped.
     const now = this.now();
     if (!session.skillFxAt) session.skillFxAt = new Map();
-    if (now - (session.skillFxAt.get(id) || 0) < Math.max(300, (Number(skill.cd) || 1) * 600)) return;
+    if (now - (session.skillFxAt.get(id) || 0) < Math.max(250, (Number(skill.cd) || 1) * 300)) return;
     session.skillFxAt.set(id, now);
     for (const observer of this.players.values()) {
       if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;

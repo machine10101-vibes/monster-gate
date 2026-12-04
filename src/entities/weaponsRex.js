@@ -3,6 +3,7 @@
  * olive hide raked with dark red stripes. The amber eye burns in the staff.
  */
 import { J, lerp, shade, mix, hash3, sweep, curve, tube, horn, teethRow, eyeGem, bowShape, crossbowShape } from './monsterKit.js';
+import { HILT, prof, outline, emboss, inlay } from './greatswordKit.js';
 
 const P = {
   grn: 0x56702e, grnLo: 0x3d5222, grnHi: 0x6f8a3a, tan: 0xb39a68,
@@ -35,13 +36,6 @@ function fangPaint(p) {
   return J(shade(tone, (z % 8 === 0 ? 0.9 : 1) * (top ? 1.04 : 0.9)), x, y, z, 705, 0.03);
 }
 
-/** Bone: dense, pale, with darker pitted knots. */
-function bonePaint(p) {
-  const { ed, x, y, z, top } = p;
-  if (ed < 1.1) return J(P.fang, x, y, z, 706, 0.03);
-  return J(shade(hash3(x >> 1, y, z >> 2, 707) < 0.15 ? P.boneLo : P.bone, top ? 1.04 : 0.88), x, y, z, 708, 0.04);
-}
-
 function clawGuard(K, c, z, half) {
   K.rod(c, z, z + 3, 3.2, (x, y, zz) => J(P.bone, x, y, zz, 709, 0.04));
   for (const dir of [-1, 1]) horn(c, curve((t) => [dir * (2 + t * half), 0, z + 2 + t * 5 + t * t * 4], half + 4), 2.3, 0.6, CLAW, { ridges: 3 });
@@ -67,25 +61,79 @@ function rexBlade(K) {
   return c.done();
 }
 
+/**
+ * Tyrant's Jaw: a whole lower jawbone, lashed to a hilt and ground into a cleaver. The angle of the jaw
+ * flares behind the guard, the teeth still stand in their sockets all along the edge, and the chin has been
+ * ground down to a point.
+ */
 function rexGreatsword(K) {
   const c = K.ctx();
-  hideGrip(K, c, -10, 28, 2.4);
-  K.ball(c, 0, 0, -12, 3.4, (x, y, z) => J(P.boneLo, x, y, z, 711, 0.04));
-  clawGuard(K, c, 28, 12);
-  // A lower jawbone: broad bone blade, the curved angle of the jaw at the hilt.
-  sweep(c, {
-    z0: 33, z1: 124,
-    right: (t) => (t < 0.82 ? 9 - t * 2 : (9 - 0.82 * 2) * (1 - ((t - 0.82) / 0.18) ** 1.1)) + 0.3,
-    left: (t) => (t < 0.12 ? 5 + t * 20 : 7.4 * (1 - t ** 3)) + 0.3,
-    thick: (t) => Math.round(lerp(8, 3, t)),
-    paint: bonePaint,
+  const G = HILT.guard + 2;
+  const JAW = { lit: 0xd6c8a0, flat: 0xb8a67a, shadow: 0x8c7a52, pit: 0x5e5038 };
+  const knob = (x, z, r, seed) => K.ball(c, x, 0, z, r, (xx, yy, zz) => J(hash3(xx >> 1, yy >> 1, zz >> 1, seed) < 0.1 ? JAW.shadow : JAW.flat, xx, yy, zz, seed + 1, 0.04));
+  hideGrip(K, c, HILT.grip0, HILT.grip1, 2.3);
+  K.rod(c, HILT.riser, HILT.riser + 1, 2.75, (x, y, z) => J(z === HILT.riser ? JAW.shadow : JAW.flat, x, y, z, 730, 0.04));
+  // Pommel: the two knobs of a joint.
+  for (const d of [-1, 1]) knob(d * 2.2, HILT.pommel - 2.4, 3, 731);
+  // Guard: a knuckle of bone with a toe claw hooking out of either end.
+  K.rod(c, HILT.guard, HILT.blade - 1, 3, (x, y, z) => J(z === G ? JAW.lit : JAW.flat, x, y, z, 733, 0.04));
+  for (const d of [-1, 1]) {
+    knob(d * 3, G, 3.2, 734);
+    horn(c, curve((t) => [d * (4 + t * 10.5), 0, G + t * 4 + t * t * 6.5], 16), 2.5, 0.6, CLAW, { ridges: 3 });
+  }
+
+  const z0 = HILT.blade + 1;
+  const z1 = 125;
+  const right = prof([0, 3.4], [0.05, 6.4], [0.16, 7], [0.8, 5.8], [0.92, 4], [1, 0.6]);
+  const left = prof([0, 3.6], [0.035, 7.6], [0.09, 11], [0.17, 10.2], [0.27, 7.2], [0.34, 6.4], [0.55, 7], [0.78, 6], [0.9, 4.2], [1, 0.3]);
+  const bend = (t) => 2.6 * t ** 2;
+  // The teeth: great ones and lesser ones by turns, each in its own socket.
+  const teeth = [];
+  for (let z = z0 + 10, i = 0; z <= z0 + 90; i++) {
+    const size = [1, 0.56, 0.78, 0.5, 0.9, 0.6][i % 6];
+    const t = (z - z0) / (z1 - z0);
+    teeth.push({ x: bend(t) + right(t), z, len: 4 + size * 5.6, r: 1.5 + size * 1.3 });
+    z += 5.4 + size * 3;
+  }
+  /** The lashings that hold the jaw to the hilt. */
+  const bound = (z) => (z - z0 >= 2 && z - z0 <= 4) || (z - z0 >= 7 && z - z0 <= 9);
+  emboss(c, outline({ z0, z1, right, left, bend }), {
+    layers: (p) => {
+      if (p.t > 0.84) return p.d < 1.1 ? 2 : 4;
+      const n = p.d < 1 ? 4 : p.d < 2.3 ? 6 : 8;
+      return bound(p.z) ? n + 2 : n;
+    },
+    paint: (p) => {
+      const { x, y, z, d, side, t, off } = p;
+      if (bound(z)) return J((z - z0) % 5 === 3 ? 0x6a4a2c : ((x + z) & 3) === 0 ? 0x2c1c12 : 0x4a3220, x, y, z, 735, 0.05);
+      // The chin, ground bright and thin.
+      if (t > 0.84) return J(d < 1.1 ? 0xffffff : side > 0 ? JAW.lit : mix(JAW.lit, JAW.flat, 0.6), x, y, z, 736, 0.03);
+      if (side > 0) {
+        for (const k of teeth) {
+          const q = Math.hypot(x + 0.5 - k.x, z + 0.5 - k.z);
+          if (q < k.r + 1.1) return J(q < k.r + 0.3 ? shade(P.gum, 0.66) : P.gum, x, y, z, 737, 0.05);
+        }
+        if (d < 1.1) return J(JAW.lit, x, y, z, 738, 0.03);
+      }
+      // A groove follows the lower border of the jaw.
+      if (side < 0 && t > 0.2 && t < 0.8 && Math.abs(-off - p.wl * 0.55) < 0.6) return J(JAW.shadow, x, y, z, 739, 0.03);
+      const h = hash3(x, 0, z, 740);
+      if (h < 0.028) return JAW.pit;
+      const blotch = hash3(x >> 2, 0, z >> 3, 741);
+      return J(blotch < 0.28 ? shade(JAW.flat, 0.92) : blotch > 0.8 ? mix(JAW.flat, JAW.lit, 0.5) : JAW.flat, x, y, z, 742, 0.035);
+    },
   });
-  // The teeth are still in it, a row of them standing along the cutting edge.
-  for (let z = 38; z <= 112; z += 4) {
-    const t = (z - 33) / 91;
-    const edge = (t < 0.82 ? 9 - t * 2 : (9 - 0.82 * 2) * (1 - ((t - 0.82) / 0.18) ** 1.1)) + 0.3;
-    const big = z % 16 === 6;
-    tube(c, curve((s) => [edge + s * (big ? 7 : 4.6), 0, z + s * 2], big ? 7 : 5), (s) => lerp(big ? 1.9 : 1.4, 0.45, s), (s, d, x, y, zz) => J(s > 0.7 ? 0xffffff : s < 0.12 ? P.gum : P.fang, x, y, zz, 712, 0.03));
+  // The hinge of the jaw, and the holes the nerves ran through.
+  const heel = bend(0.1) - left(0.1) + 3;
+  knob(heel, z0 + 0.1 * (z1 - z0), 3.6, 743);
+  for (const [f, o] of [[0.3, 0.5], [0.47, 1], [0.63, 0.5]]) {
+    const z = Math.round(z0 + f * (z1 - z0));
+    const x = Math.round(bend(f) + o - 2);
+    for (const [dx, dz] of [[0, 0], [0, 1], [1, 0]]) inlay(c, x + dx, z + dz, JAW.pit, { sink: 1 });
+  }
+  for (const k of teeth) {
+    tube(c, curve((s) => [k.x - 1 + s * k.len, 0, k.z + s * k.len * 0.3 + s * s * 1.2], k.len + 2), (s) => lerp(k.r, 0.5, s ** 1.5), (s, d, x, y, z) =>
+      J(s > 0.7 ? 0xffffff : s < 0.1 ? P.gum : mix(0xbfae82, 0xeee2c4, s / 0.7), x, y, z, 712, 0.03));
   }
   return c.done();
 }

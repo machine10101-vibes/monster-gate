@@ -7,6 +7,7 @@ import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
 import { PORTAL_IDS } from '../data/portals.js';
+import { ENCHANT_BY_ID, applyGold, applyXp, enchantById, fitsGear, learnGold } from '../data/enchanting.js';
 import { readJson, savesFrozen } from './saveio.js';
 import { huntSavePayload, stripDebugGrantedInPlace } from '../debug/transient.js';
 import { TRAINABLE, armorDefense, armorReduction, hunterLevel, normalizeFocus } from '../data/combatStats.js';
@@ -29,11 +30,14 @@ export const CARVING_XP_PER_SKILL = SHAFTS_PER_LOG;
 
 /** The storage box: up to ten tabs of 40 slots each. A tab is a page; the slot array runs tab after tab. */
 export const STORAGE_TABS = 10;
-export const STORAGE_PAGE_SLOTS = 40;
+export const STORAGE_PAGE_SLOTS = 100;
+/** Max health each Stamina level adds. */
+export const STAMINA_HP_PER_LEVEL = 10;
 export const STORAGE_SLOTS = STORAGE_TABS * STORAGE_PAGE_SLOTS;
 export const STORAGE_TAB_NAME_MAX = 14;
 /** Older saves held three pages (120 slots) or, before that, 30. Their slots keep their places. */
 const LEGACY_STORAGE_LENGTHS = new Set([30, 120]);
+const FORTY_SLOT_TABS = 10;
 export { BAG_SLOTS, MAX_STACK } from './stacks.js';
 const POTION_IDS = new Set(['potion', 'manapotion']);
 
@@ -71,6 +75,8 @@ const blank = () => ({
   portals: [],
   ammo: null,
   quiverLoad: { id: null, n: 0 },
+  enchants: {},
+  enchantsKnown: {},
 });
 
 /** Discoveries, harvested parts, crafted gear and what is worn. Persisted for one Klever address. */
@@ -132,6 +138,8 @@ export class Progress {
     this.data.portals = normalizePortals(this.data.portals);
     this.data.ammo = normalizeAmmo(this.data.ammo);
     this.data.quiverLoad = normalizeLoad(this.data.quiverLoad);
+    this.data.enchantsKnown = normalizeEnchantsKnown(this.data.enchantsKnown);
+    this.data.enchants = normalizeEnchants(this.data.enchants);
     releaseStoredGear(this.data);
     stripDebugGrantedInPlace(this.data);
   }
@@ -396,6 +404,8 @@ export class Progress {
     if (this.worn(id)) this.toggleWear(id);
     this.onSpend?.('gear', id, 1);
     delete this.data.crafted[id];
+    // The enchantment was bound to that piece and leaves with it.
+    if (this.data.enchants) delete this.data.enchants[id];
     this.save();
     return true;
   }
@@ -406,8 +416,8 @@ export class Progress {
     for (const s of ARMOR_SLOTS) {
       if (s === 'quiver' || s === 'ring') continue;
       const g = gearById(this.data.armor[s]);
-      // A necklace is its own piece, not part of a set: the look names the piece.
-      if (g) look[s] = s === 'neck' ? g.id : g.set;
+      // A necklace or a cape is its own piece, not part of a set: the look names the piece.
+      if (g) look[s] = s === 'neck' || s === 'cape' ? g.id : g.set;
     }
     return look;
   }
@@ -439,14 +449,17 @@ export class Progress {
 
   /** Summed stat bonuses from complete sets and from individual worn pieces. */
   get gearBonus() {
-    const b = { hp: 0, mana: 0, stamina: 0, spell: 0, ranged: 0, crit: 0 };
+    const b = { hp: 0, mana: 0, stamina: 0, melee: 0, spell: 0, ranged: 0, crit: 0 };
     for (const s of this.activeSets) for (const k of Object.keys(b)) b[k] += s[k] || 0;
-    for (const g of this.wornPieces) if (g.bonus) for (const k of Object.keys(g.bonus)) b[k] = (b[k] || 0) + g.bonus[k];
+    // Worn pieces and the weapon in hand both count, so a bonus set on a weapon in the balance tool applies.
+    const pieces = [...this.wornPieces, gearById(this.data.weapon)].filter(Boolean);
+    for (const g of pieces) if (g.bonus) for (const k of Object.keys(g.bonus)) b[k] = (b[k] || 0) + (Number(g.bonus[k]) || 0);
     return b;
   }
 
+  /** Health from gear, plus 10 for every Stamina level above 1. */
   get bonusHp() {
-    return this.gearBonus.hp;
+    return this.gearBonus.hp + (this.level('stamina') - 1) * STAMINA_HP_PER_LEVEL;
   }
 
   /** Gear spirit plus one point for every Spirit level above 1. */
@@ -641,6 +654,73 @@ export class Progress {
     return this.classId === 'ranger' ? this.pets.active : null;
   }
 
+  /* ------------------------------- enchanting ------------------------------- */
+  knowsEnchant(id) {
+    return !!this.data.enchantsKnown?.[id];
+  }
+
+  /** Why the Enchanting Trainer will not teach an enchantment yet, or '' when it can. */
+  learnEnchantBlock(id) {
+    const e = enchantById(id);
+    if (!e) return 'No such enchantment.';
+    if (this.knowsEnchant(id)) return 'Already learned.';
+    if (this.level('enchanting') < e.level) return `Needs Enchanting ${e.level}.`;
+    if (this.gold < learnGold(e)) return `Needs ${learnGold(e)} gold.`;
+    return '';
+  }
+
+  learnEnchant(id) {
+    if (this.learnEnchantBlock(id)) return false;
+    const e = enchantById(id);
+    this.data.gold = this.gold - learnGold(e);
+    this.onSpend?.('gold', 'gold', learnGold(e));
+    this.data.enchantsKnown = { ...this.data.enchantsKnown, [id]: true };
+    this.save();
+    return true;
+  }
+
+  /** The enchantment bound to a gear piece, or null. */
+  enchantOf(gearId) {
+    return enchantById(this.data.enchants?.[gearId]);
+  }
+
+  /** Gear the hunter can enchant: everything owned and not in the storage box. */
+  enchantableGear() {
+    return GEAR.filter((g) => this.crafted(g.id) && !this.storedGear(g.id));
+  }
+
+  /** Why an enchantment cannot be bound to a piece, or '' when it can. */
+  enchantBlock(gearId, id) {
+    const g = gearById(gearId);
+    const e = enchantById(id);
+    if (!g || !this.crafted(gearId) || this.storedGear(gearId)) return 'Choose gear from your bag.';
+    if (!e) return 'Choose an enchantment.';
+    if (!this.knowsEnchant(id)) return 'Learn it from the Enchanting Trainer first.';
+    if (!fitsGear(e, g)) return e.target === 'weapon' ? 'That enchantment is for weapons.' : 'That enchantment is for armor.';
+    if (this.level('enchanting') < e.level) return `Needs Enchanting ${e.level}.`;
+    if (this.gold < applyGold(e)) return `Needs ${applyGold(e)} gold for reagents.`;
+    return '';
+  }
+
+  /** Bind an enchantment to a piece. Returns { level } (the new Enchanting level on a level up, else 0) or null. */
+  enchantGear(gearId, id) {
+    if (this.enchantBlock(gearId, id)) return null;
+    const e = enchantById(id);
+    this.data.gold = this.gold - applyGold(e);
+    this.onSpend?.('gold', 'gold', applyGold(e));
+    this.data.enchants = { ...this.data.enchants, [gearId]: id };
+    const level = this.addXp('enchanting', applyXp(e));
+    this.save();
+    return { level };
+  }
+
+  /** Enchantments on the weapon in hand and on the armor worn. */
+  get wornEnchants() {
+    const weapon = this.enchantOf(this.data.weapon);
+    const armor = ARMOR_SLOTS.map((s) => this.enchantOf(this.data.armor?.[s])).filter(Boolean);
+    return { weapon, armor, all: weapon ? [weapon, ...armor] : armor };
+  }
+
   /* ----------------------------- skill levels ----------------------------- */
   xp(id) {
     return this.data.xp[id] || 0;
@@ -658,6 +738,8 @@ export class Progress {
     this.data.xp[id] = Math.round(total * 10) / 10;
     this.save();
     const after = this.level(id);
+    // Stamina raises max health, so the hunter's vitals follow its level at once.
+    if (after > before) this.onLevel?.(id, after);
     return after > before ? after : 0;
   }
 
@@ -1190,6 +1272,24 @@ function normalizeXp(raw) {
   return out;
 }
 
+function normalizeEnchantsKnown(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') for (const id of Object.keys(raw)) if (raw[id] && ENCHANT_BY_ID[id]) out[id] = true;
+  return out;
+}
+
+/** gear id -> enchantment id, kept only for real gear and a fitting enchantment. */
+function normalizeEnchants(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') {
+    for (const [gid, eid] of Object.entries(raw)) {
+      const g = gearById(aliasGearId(gid));
+      if (g && fitsGear(ENCHANT_BY_ID[eid], g)) out[g.id] = eid;
+    }
+  }
+  return out;
+}
+
 function normalizePortals(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
@@ -1236,9 +1336,12 @@ function normalizeStorageTabs(raw, storage) {
 function normalizeStorage(raw) {
   const slots = emptyStorage();
   if (!Array.isArray(raw)) return slots;
-  const positioned = LEGACY_STORAGE_LENGTHS.has(raw.length) || raw.length === STORAGE_SLOTS;
-  for (let i = 0; i < raw.length; i++) {
-    const entry = storageEntry(raw[i]);
+  // Saves from when a tab held 40 slots (400 in all) keep each item on its own tab, at the same place in it.
+  const forty = raw.length === FORTY_SLOT_TABS * 40;
+  const positioned = forty || LEGACY_STORAGE_LENGTHS.has(raw.length) || raw.length === STORAGE_SLOTS;
+  for (let j = 0; j < raw.length; j++) {
+    const i = forty ? Math.floor(j / 40) * STORAGE_PAGE_SLOTS + (j % 40) : j;
+    const entry = storageEntry(raw[j]);
     if (!entry) continue;
     if (entry.k === 'gear') {
       if (slots.some((s) => s && s.k === 'gear' && s.id === entry.id)) continue;
