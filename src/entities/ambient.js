@@ -131,7 +131,7 @@ export class NPC {
     this.obj.rotation.y = this.yaw;
     const m = this.model;
     const b = Math.sin(t * 2 + this.phase);
-    m.hip.position.y = 24 * S + b * 0.01;
+    m.hip.position.y = m.hipY + b * 0.01;
     const swing = this.speed > 0.2 ? Math.sin(t * 8 + this.phase) * 0.55 : 0;
     if (this.def.roam && this.speed > 0.2) {
       m.legL.rotation.x = swing;

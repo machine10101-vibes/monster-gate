@@ -129,7 +129,9 @@ export function rosterAppearance(roster, name) {
     else if (gear.set) armor[slot] = gear.set;
   }
   const weapon = gearById(char.hunt.weapon);
-  return { look: cleanLook(char.look), armor, held: weapon?.type === 'weapon' ? weapon.held : 'blade' };
+  // The class rides along with the look so other players draw the right class kit.
+  const look = cleanLook({ ...(char.look || {}), cls: char.hunt.skills?.classId });
+  return { look, armor, held: weapon?.type === 'weapon' ? weapon.held : 'blade' };
 }
 
 export function spawnPoseFromRow(row, hello = {}) {
@@ -160,11 +162,19 @@ export function spawnPoseFromRow(row, hello = {}) {
   };
 }
 
+function savedLook(look) {
+  if (!look || typeof look !== 'object') return look;
+  const { cls, ...rest } = look;
+  void cls;
+  return rest;
+}
+
 export function persistStateFromSession(session) {
   const realm = realmOf(session.zone);
   return {
     name: session.name,
-    look: session.look,
+    // The class kit is display only and comes from the roster: it is never written into the saved look.
+    look: savedLook(session.look),
     armor: session.armor && typeof session.armor === 'object' ? session.armor : {},
     weapon: session.weapon ?? null,
     pvp: {

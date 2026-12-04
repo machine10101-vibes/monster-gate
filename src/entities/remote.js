@@ -40,6 +40,12 @@ export function remoteAttackU(state, attackU, dt = 0, clock = 0) {
   return { u: next, clock: next * REMOTE_ATTACK_S };
 }
 
+const KITS = new Set(['warrior', 'ranger', 'mage', 'paladin']);
+/** The class kit another hunter wears over the realistic body (older clients send none). */
+const kitOf = (look) => (KITS.has(look?.cls) ? look.cls : 'warrior');
+/** Other hunters share the player's realistic body, at the lighter voxel resolution. */
+const bodyOf = (look) => ({ ...look, hero: true, hd: false, style: 'real', kit: look.cls || 'warrior' });
+
 export function lookFrom(id, look) {
   if (look?.resolved) {
     return {
@@ -51,9 +57,10 @@ export function lookFrom(id, look) {
       beard: !!look.beard,
       hero: true,
       seed: look.seed ?? 4,
+      cls: kitOf(look),
     };
   }
-  if (look && look.skin != null) return lookOptions(look);
+  if (look && look.skin != null) return { ...lookOptions(look), cls: kitOf(look) };
   let n = 0;
   const key = String(id || '');
   for (let i = 0; i < key.length; i++) n = (n + key.charCodeAt(i) * (i + 3)) % LOOKS.length;
@@ -91,7 +98,7 @@ export class RemoteHunter {
     this.heldKind = null;
     this.sheathKind = null;
     this.look = lookFrom(id, null);
-    this.model = buildHumanoid({ ...this.look, hero: true, hd: false });
+    this.model = buildHumanoid(bodyOf(this.look));
     this.obj = new THREE.Group();
     this.pivot = new THREE.Group();
     this.pivot.position.y = 0.55;
@@ -109,14 +116,14 @@ export class RemoteHunter {
     const armorKey = JSON.stringify(armor || {});
     const lookKey = JSON.stringify({
       skin: nextLook.skin, hair: nextLook.hair, hairStyle: nextLook.hairStyle,
-      tunic: nextLook.tunic, beard: !!nextLook.beard, armor: armorKey,
+      tunic: nextLook.tunic, beard: !!nextLook.beard, cls: nextLook.cls, armor: armorKey,
     });
     if (lookKey !== this.appearKey) {
       this.appearKey = lookKey;
       this.look = nextLook;
       this.portraitArmor = armor || {};
       const old = this.model;
-      const next = buildHumanoid({ ...nextLook, armor: armor || {}, hd: false });
+      const next = buildHumanoid({ ...bodyOf(nextLook), armor: armor || {} });
       next.root.position.copy(old.root.position);
       this.pivot.remove(old.root);
       disposeModel(old);
@@ -300,7 +307,7 @@ export class RemoteHunter {
       m.ankleR.rotation.x = -(m.legR.rotation.x + m.kneeR.rotation.x) + m.kneeR.rotation.x * 0.45;
     }
     if (m.wristL) m.wristL.rotation.x += (-m.armL.rotation.x * 0.3 - m.wristL.rotation.x) * Math.min(1, dt * 8);
-    m.hip.position.y = 24 * S + Math.abs(Math.sin(this.cycle)) * 0.03 * mv;
+    m.hip.position.y = m.hipY + Math.abs(Math.sin(this.cycle)) * 0.03 * mv;
     const guardYaw = spear ? SPEAR_STANCE_YAW + (spearPose?.ty || 0) * 0.28
       : CROSSBOW_STANCE_YAW * (crossbowPose?.aim || 0);
     m.upper.rotation.y += (guardYaw - m.upper.rotation.y) * s;

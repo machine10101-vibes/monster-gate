@@ -6,7 +6,7 @@ import { painterFor, PAINTER_SETS } from './armorSets.js';
 import { DARK } from '../data/darksycle.js';
 import { REAL, carryArmor, carryChest, realArm, realLeg, realTorso } from './hunterReal.js';
 import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
-import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
+import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
 
@@ -727,10 +727,38 @@ export function buildHumanoid(o = {}) {
     if (nm) neckG.add(meshGear(nm, mat, NECKLACE.size));
   }
 
+  // Monster trophies: the horns, fins, crystals, fur and claws of the monster each worn piece was made from.
+  const backTrophy = new THREE.Group();
+  backTrophy.visible = !c.armor?.shield;
+  upper.add(backTrophy);
+  const trophyJoints = {
+    head: [[headG, 'head']],
+    back: [[backTrophy, 'torso']],
+    shoulder: [[armR, 'armR'], [armL, 'armL']],
+    forearm: [[elbowR, 'armR'], [elbowL, 'armL']],
+    knee: [[kneeR, 'legR'], [kneeL, 'legL']],
+    foot: [[ankleR, 'legR'], [ankleL, 'legL']],
+  };
+  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots']) {
+    if (!c.armor?.[slot]) continue;
+    for (const t of buildTrophies(c.armor[slot], slot)) {
+      trophyJoints[t.at].forEach(([joint, part], i) => {
+        if (!need(part)) return;
+        // Already sculpted three times finer than the body, so they are meshed as they are.
+        const g = meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
+        g.traverse((o) => (o.castShadow = true));
+        // Sculpted for the realistic body; the older, larger head needs them a size up.
+        if (t.at === 'head' && !real) g.scale.setScalar(1 / REAL.headScale);
+        if (i === 1) g.scale.x *= -1;
+        joint.add(g);
+      });
+    }
+  }
+
   root.traverse((o) => {
     if (o.isMesh) o.frustumCulled = true;
   });
-  return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, mat };
+  return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, mat };
 }
 
 export function buildOffhand(kind) {
@@ -746,6 +774,8 @@ export function syncCarriedWeapon(model, kind) {
   hipSlot.clear();
   const shieldBounds = shieldBack.userData.backBounds;
   if (shieldBounds) shieldBack.position.z = shieldBack.userData.restZ;
+  // Back spines and fins make way for anything carried on the back.
+  if (model.backTrophy) model.backTrophy.visible = !shieldBounds && (!kind || HIP_WEAPONS.has(kind));
   if (!kind) return;
 
   const weapon = buildHeld(kind);

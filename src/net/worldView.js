@@ -202,6 +202,12 @@ export function animName(value) {
   return ANIM_NAME[animOf(value)] || 'idle';
 }
 
+const LOOK_CLASSES = new Set(['warrior', 'ranger', 'mage', 'paladin']);
+/** The hunter's class, so others draw the right class kit; dropped when unknown. */
+function cleanClass(raw) {
+  return LOOK_CLASSES.has(raw.cls) ? { cls: raw.cls } : {};
+}
+
 function cleanLook(raw) {
   if (!raw || typeof raw !== 'object') return null;
   if (raw.skin == null && raw.hair == null && raw.tunic == null && raw.style == null) return null;
@@ -215,6 +221,7 @@ function cleanLook(raw) {
       beard: !!raw.beard,
       seed: raw.seed,
       resolved: true,
+      ...cleanClass(raw),
     };
   }
   return {
@@ -223,6 +230,7 @@ function cleanLook(raw) {
     style: clampNum(raw.style, 0, 8, 0),
     tunic: clampNum(raw.tunic, 0, 8, 0),
     beard: !!raw.beard,
+    ...cleanClass(raw),
   };
 }
 
