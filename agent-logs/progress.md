@@ -1068,3 +1068,9 @@
 - Verification: `npx vite build` ok; `npm test` 943/0; `npm run test:persistence` 41/41; `node server/scripts/smoke.mjs` ok. Browser: the four trainers stand in Oakhollow, Garrick's trainer panel opens, a warrior gets "Garrick's Yard" active with Garrick marked and scripted, `warrior-oath` locked until the letter, mage line hidden; no page errors.
 - Not checked: the revoked-session flow against live Supabase in a real browser (simulated in tests only); playing the new quests through by hand in the browser (walked end to end by the journal test); World 1 multiplayer view of the new NPCs. Existing hunters will also see the new Oakhollow quests in their journal alongside any Gilantre quest already started.
 - Deployment: not published.
+
+## 2026-12-04 — Login logo: transparent cutout and glow
+- Problem: the login logo (`title-logo.jpg`, art on solid black) showed as a hard black box on the panel; the `screen` blend also washed out its dark stone.
+- Fix: new `src/ui/title-logo.webp` (1200x800, real alpha) cut from the JPG by `tools/cut-title-logo.py`: bright parts grown, enclosed holes filled and shrunk back, so the gate interior and plaque stay solid and only the outside goes transparent; edge pixels un-premultiplied from black to avoid a dark fringe. `skin.css`: logo uses the WebP with no blend mode, a three-layer red drop-shadow glow that follows its outline with a slow 4.2 s pulse (off under reduced motion), and the black patch behind it replaced by a faint ember radial. The JPG stays as the source.
+- Verification: `npx vite build` ok (webp 171 kB); `npm test` 943/0; browser screenshots of the login screen at 1366x768 and 390x844: no box, glow visible. Smoke not run (CSS/asset only).
+- Deployment: not published.
