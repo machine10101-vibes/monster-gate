@@ -1271,3 +1271,11 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Shield: on the off arm while a one-handed weapon is drawn, on the back when sheathed or with a two-handed/dual weapon (player + remote). Character/catalog previews show one shield only.
 - Verification: `npx vite build` ok; `npm test` 983/983; server tests 120/120; smoke ok; `npm run test:persistence` 41/41; browser checks (shield arm/back states, cape renders, char menu cape slot, bag search count 0, no page errors).
 - Deployment: not published. On publish, redeploy the Supabase `admin` edge function (uses _shared/statBounds.js) so new bonus fields survive saves.
+
+## 2026-12-04 — Task I: Varkarn rare drops, realistic ore rocks
+- Varkarn the Unbreakable now has two 1% rare drops: `varkarnhammer` (Fortressbreaker of Varkarn, one-handed hammer, dmg 94) and `varkarncape` (Mantle of the Unbreakable, cape, def 5, +16 hp, +20 stamina, +8% melee). Both carry a new "Quake" on-hit proc (stun + area damage). New hammer sculpt (handHammers.js) and a 'chitin' cape style (capes.js).
+- Migration `20261204180000_world_reward_varkarn_drops.sql` adds both ids to the World 1 gear allowlist. NOT applied: needs user approval. Until then World 1 cannot grant them (solo can).
+- Ore rocks resculpted (gatherModels.js): faceted broken stone, bedded lumps of metal, seams, shards driven out of the top, chips at the foot; depleted stump shows empty sockets and rubble. Five shapes per ore, cached. Ore chunk item model matches.
+- Fixed pre-existing bug: metal ore glints were set from a colour list and rendered black.
+- Verification: `npx vite build` ok; `npm test` 983/983; server tests 120/120; smoke ok. Browser: cape, hammer and copper/iron rock renders checked, no page errors. Persistence tests not rerun (no persistence code changed; migration only widens an allowlist).
+- Deployment: not published.

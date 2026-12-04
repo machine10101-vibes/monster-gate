@@ -27,6 +27,8 @@ export function capeVoxels(ctx, id) {
       else if (style === 'fur') hem = LEN - (hash3(x, 0, 0, 3) % 4);
       else if (style === 'wave') hem = LEN - Math.round(2 + 2 * Math.sin(x * 0.55));
       else if (style === 'ember') hem = LEN - (Math.abs(x) % 5 === 0 ? 3 : 0);
+      // Chitin: the last row of plates ends in five rounded tips.
+      else if (style === 'chitin') hem = LEN - Math.round(5 * Math.abs(Math.sin((x / (BOT + 1)) * Math.PI * 2.5)));
       if (d > hem) continue;
       // Wraps round the back: the edges come forward, the middle sits furthest back.
       const curve = Math.round((1 - u * u) * 3);
@@ -36,6 +38,18 @@ export function capeVoxels(ctx, id) {
       let col = J(shade(main, 0.9 + 0.12 * Math.sin(x * 0.7) + 0.05 * (1 - t)), x, y, 0, 11);
       const edge = Math.abs(x) >= half - 1 || d >= hem - 1;
       if (edge) col = J(trim, x, y, 0, 12, 0.04);
+      if (style === 'chitin' && !edge) {
+        // Lapped plates in chevron rows: gold on each leading edge, a red sheen below it, a dark seam under the lip.
+        const v = (((d + Math.round(Math.abs(x) * 0.55)) % 9) + 9) % 9;
+        if (v === 0) col = J(trim, x, y, 0, 22, 0.04);
+        else if (v === 1) col = J(shade(trim, 0.7), x, y, 0, 23, 0.04);
+        else if (v === 8) col = J(shade(main, 0.5), x, y, 0, 24, 0.04);
+        else col = J(shade(main, v === 2 ? 1.6 : hash3(x >> 1, Math.floor(d / 9), 0, 25) < 0.35 ? 1.3 : 1), x, y, 0, 26, 0.04);
+        // A seam of the living vein burns down the spine.
+        if (Math.abs(x) <= 1 && d > 24 && d < hem - 3) {
+          c.set(x, y, z0 - 1, J(x === 0 ? 0xffe6a0 : accent, x, y, 1, 27, 0.04), true);
+        }
+      }
       if (style === 'scale' && !edge && ((d + (Math.floor(x / 3) & 1) * 2) % 4 === 0)) col = J(shade(main, 0.72), x, y, 0, 13);
       if (style === 'ember' && !edge && Math.abs(Math.sin(x * 0.45 + d * 0.21) + Math.sin(d * 0.13 - x * 0.2)) < 0.08) {
         c.set(x, y, z0 - 1, J(trim, x, y, 1, 14, 0.04), true);
@@ -56,7 +70,7 @@ export function capeVoxels(ctx, id) {
     }
   }
   // The collar across the shoulders: a fur ruff or a stiff band.
-  const fur = style === 'fur';
+  const fur = style === 'fur' || style === 'chitin';
   for (let x = -TOP - 2; x <= TOP + 2; x++) {
     const u = x / (TOP + 2);
     const curve = Math.round((1 - u * u) * 3);
@@ -65,6 +79,29 @@ export function capeVoxels(ctx, id) {
         const z = -curve - k + 1;
         const col = fur ? J(shade(trim, 0.85 + (hash3(x, y, k, 19) % 20) / 100), x, y, k, 20, 0.08) : J(shade(trim, 0.9), x, y, k, 21, 0.04);
         c.set(x, y, z, col);
+      }
+    }
+  }
+  if (style === 'chitin') {
+    // A deep ruff of tan mammoth fur over the collar, and horn spikes standing along the shoulders.
+    for (let x = -TOP - 3; x <= TOP + 3; x++) {
+      const u = x / (TOP + 3), curve = Math.round((1 - u * u) * 3);
+      for (let y = -8; y <= 2; y++) {
+        const drop = Math.floor(hash3(x, 0, 0, 31) * 3);
+        if (y < -6 + drop - 2) continue;
+        for (let k = 0; k < 5; k++) {
+          const tone = [0x7a6842, 0xb09a6a, 0xd0bc8a][(hash3(x, y, k, 32) * 3) | 0] ?? 0xb09a6a;
+          c.set(x, y, -curve - k + 1, J(tone, x, y, k, 33, 0.07));
+        }
+      }
+    }
+    for (const sx of [-11, -6, 6, 11]) {
+      const u = sx / (TOP + 3), curve = Math.round((1 - u * u) * 3), h = Math.abs(sx) > 8 ? 6 : 8;
+      for (let i = 0; i < h; i++) {
+        const r = i < h * 0.4 ? 1 : 0;
+        for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+          c.set(sx + dx, 3 + i, -curve - 2 + dz - Math.round(i * 0.35), J(i > h - 3 ? 0xf0e0b0 : i < 2 ? 0xb89a5e : 0xd8c08a, sx + dx, i, dz, 34, 0.04));
+        }
       }
     }
   }

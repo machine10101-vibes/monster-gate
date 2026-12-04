@@ -12,6 +12,8 @@ export const CAPE_LOOK = {
   duskcape: { main: 0x2a2340, trim: 0x6a4aa8, accent: 0xb48cff, style: 'tatter', glow: true },
   yeticape: { main: 0xdfe9f2, trim: 0x9ec8ff, accent: 0x6ab0ff, style: 'fur' },
   volcanumcape: { main: 0x2b1a16, trim: 0xff6a1a, accent: 0xffc24a, style: 'ember', glow: true },
+  // Varkarn's rare drop (data/catalog.js): lapped chitin plates banded in gold, a mammoth-fur ruff, a vein of crystal.
+  varkarncape: { main: 0x5a1f22, trim: 0xb8923a, accent: 0xffb040, style: 'chitin', glow: true },
   tidecape: { main: 0x123a5a, trim: 0x4ad8e6, accent: 0xbff6ff, style: 'wave', glow: true },
 };
 

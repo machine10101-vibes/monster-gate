@@ -899,6 +899,23 @@ GEAR.push({
   bonus: { hp: 6, mana: 40, spell: 0.1, crit: 0.05 },
   desc: 'A heart of living fire inside a cracked obsidian shell, gripped by four talons beneath a horned skull and two small wings, on a chain of obsidian links and ember beads. It is still warm, and it beats.',
 });
+GEAR.push(
+  {
+    // Varkarn's rare drop. It cannot be forged; only he drops it.
+    id: 'varkarnhammer', type: 'weapon', wtype: 'hammer', name: 'Fortressbreaker of Varkarn', monster: 'varkarn', held: 'varkarnhammer', found: true, reqLevel: 55, reqAttack: 50,
+    desc: 'A shard of the living vein, still burning amber, clamped between two lapped chitin plates banded in old gold. Varkarn\'s own tusks sweep off both faces, a crown of horn spikes stands over the crystal and a ruby eye watches from either cheek, on a haft bound in mammoth fur.',
+    recipe: {},
+    item: { id: 'varkarnhammer', icon: 'varkarnhammer', name: 'Fortressbreaker of Varkarn', kind: 'melee', style: 'swordshield', dmg: 94, reach: 2.6, arc: 2.1, dur: 0.54, hit: 0.24, stam: 13, knock: 12, held: 'varkarnhammer', desc: 'One-handed. The Colossus\'s footfall, in one hand.' },
+    stats: [['Damage', 94], ['Reach', '2.6'], ['Style', 'Sword & Shield'], ['Requires', 'Attack 50, Strength 55']],
+  },
+  {
+    // Varkarn's other rare drop, a cape. It cannot be forged; only he drops it.
+    id: 'varkarncape', type: 'armor', slot: 'cape', name: 'Mantle of the Unbreakable', monster: 'varkarn', found: true, recipe: {},
+    def: 5, reqDefense: 45,
+    bonus: { hp: 16, stamina: 20, melee: 0.08 },
+    desc: 'Varkarn\'s back, worn on yours: rows of maroon chitin plate lapped down the spine, every one edged in old gold, under a deep ruff of mammoth fur. A seam of the living vein burns down the middle and horn spikes stand along the shoulders.',
+  },
+);
 // Capes, forged from monster hides (data/capes.js).
 GEAR.push(...CAPE_GEAR.map((g) => ({ ...g })));
 foundSet(DEMON_K, 'demonset', [
