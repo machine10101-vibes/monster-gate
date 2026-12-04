@@ -1304,3 +1304,58 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Terrain: no gate has ground rising into it (max +1 at the Volcanum gate's rim; the Darksycle gate is a cave mouth in a cliff by design).
 - Verification (run): vite build ok; npm test 1000/1000 (5 new in tests/gate-clearing.test.js); server 120/120; smoke ok; screenshots of all 13 gates after the pass, no page errors.
 - Deployment: not published.
+
+## 2026-12-04 — Task M: the continent of Casindora around Falenstine
+**Request:** build out all of Casindora's tiles: every terrain type, a mountain with dwarves, high-quality realistic terrain and detail, full connected roads, complete rivers, lakes and ponds, terrain at different levels that can be walked, waterfalls, several mining canyons, lots of room for gameplay. Mid-task: keep the existing major city, improve it and blend it into the new land.
+
+**Data:** `src/data/casindora.js`
+- 6 rivers, lava flows, 6 lakes, 5 mining canyons, 14 pads (level ground), 11 roads, place names and map marks.
+
+**Generator:** `src/world/casindoraTerrain.js`
+- Each biome has its own relief (dunes, mesas, terraced hills, the Durnhal peak, the Ashen caldera) on a warped coast.
+- Lakes, benched canyons with ramps, and pads (cliff-cut for the hold).
+- Graded roads (max 0.32 per cell), with bridges wherever they cross a river.
+- Rivers run downhill from source to lake or sea, with waterfalls where a run drops far.
+- Blends into Falenstine's region within 40 cells.
+
+**Streaming:** `src/world/casindoraStream.js`
+- Tiles are built a few rows per frame within 190 units of the hunter, kept to 320 units, then released with their colliders and trees.
+- Low-detail far meshes cover the whole continent.
+- The HUD shows place names.
+
+**Water:** `src/world/casindoraWater.js` — lakes, sea, flowing river ribbons, waterfalls with foam and mist.
+
+**Dressing:** `src/world/casindoraDress.js` and `casindoraModels.js`
+- Biome planting from the shared kits. Trees can be felled.
+- Durnhal Hold:
+  - Gate terrace at 26: carved gate, two stone kings, pillars, braziers, rune stones.
+  - Town at 18: stone houses, the Great Forge, braziers, rune stones.
+  - Eight dwarf NPCs with lines, scale 0.74, bearded.
+  - The Kingstair switchback joins town and gate.
+- Canyons: rails, carts, adits, scaffolds, ore piles and ore veins (gold now and then).
+- Bridges, quarry, mining camps, lake and sea landings with docks, Temple of the Vine ruins, Sunwell Oasis, watchtowers with beacons, waymarks and cairns along the roads, reeds and lilies.
+
+**Falenstine:**
+- The region stays as it was.
+- Its outer edge only drops to the sea where the neighbouring land is sea.
+- King's Road and the east road are extended; a new Westway is added; Casindora's roads continue from all of them.
+
+**Verification (run):**
+- `npx vite build`: ok.
+- `npm test`: 1010/1010 (10 new in tests/casindora.test.js).
+- Server tests: 120/120. Smoke: ok.
+- Browser screenshots: Durnhal town and gate, Deepdelve mine, forest, jungle, Redgorge, Aldwater gorge, Glasmere Landing, Frostvein camp, Sunwell, and the Falenstine road blend. No page errors.
+
+**Performance (headless software GL, relative):**
+- Triangles: Casindora areas 1.0–3.1 M against 4.2 M at the start point.
+- Stream update: median 0.1 ms, p95 11.9 ms, one spike of 97 ms while a tile finished building.
+- Not measured on a real GPU, phone or tablet.
+
+**Not done / limits:**
+- No monsters placed on the new continent yet.
+- Dwarves have talk lines only (no quests or shops).
+- Felled trees on streamed tiles grow back when the tile reloads.
+- The seam where the old Falenstine region meets the streamed land shows as a straight line in tree cover.
+- Persistence not touched; `npm run test:persistence` not run.
+
+**Deployment:** not published.
