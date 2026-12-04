@@ -1,0 +1,162 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import { Player } from '../src/entities/player.js';
+import { RemoteHunter } from '../src/entities/remote.js';
+import { gait, gaitRate } from '../src/entities/hunterGait.js';
+
+const DT = 1 / 60;
+const newPlayer = () => new Player({ scene: new THREE.Scene(), monsters: [], time: 0 });
+
+/** Advance the hunter the way the game loop does, without input or terrain. */
+function run(player, seconds, speed = 0) {
+  const move = speed > 0.4 ? Math.min(1.4, Math.max(0.3, speed / 4.7)) : 0;
+  for (let t = 0; t < seconds; t += DT) {
+    player.game.time += DT;
+    player.speed = speed;
+    player.moveAmt = move;
+    player.cycle += DT * (speed * gaitRate(move) + 0.01);
+    player.pos.z += speed * DT;
+    player.stateT += DT;
+    player.tickSheath(DT);
+    player.tickStow(DT);
+    player.pose(DT);
+    player.syncObj();
+  }
+}
+
+test('the stride mirrors left to right and rests when the hunter stands', () => {
+  for (const move of [0.3, 0.5, 1]) {
+    for (let cycle = 0; cycle < 6.2; cycle += 0.37) {
+      const a = { ...gait(cycle, move) };
+      const b = { ...gait(cycle + Math.PI, move) };
+      assert.ok(Math.abs(a.legL - b.legR) < 1e-9 && Math.abs(a.kneeL - b.kneeR) < 1e-9, `mirror at ${cycle}`);
+      assert.ok(a.kneeL >= 0 && a.kneeR >= 0, 'knees never bend backward');
+      assert.ok(Math.abs(a.arm + b.arm) < 1e-9, 'arms alternate');
+    }
+  }
+  const still = gait(1.3, 0);
+  assert.equal(still.legL, 0);
+  assert.equal(still.legR, 0);
+  assert.equal(still.arm, 0);
+  assert.ok(gaitRate(0.3) > gaitRate(1), 'a walk takes more steps over the same ground than a run');
+});
+
+test('a planted foot keeps pace with the ground at a walk and at a run', () => {
+  for (const speed of [1.41, 2.35, 4.7]) {
+    const player = newPlayer();
+    player.yaw = 0;
+    const move = Math.min(1.4, Math.max(0.3, speed / 4.7));
+    const stance = 0.6 + (0.36 - 0.6) * gait(0, move).run;
+    run(player, 1, speed);
+    const ankle = new THREE.Vector3();
+    let last = null;
+    let drift = 0;
+    let frames = 0;
+    for (let i = 0; i < 180; i++) {
+      run(player, DT, speed);
+      player.obj.updateMatrixWorld(true);
+      player.model.ankleL.getWorldPosition(ankle);
+      const phase = (((player.cycle / (Math.PI * 2) - 0.75) % 1) + 1) % 1 / stance;
+      const planted = phase > 0.2 && phase < 0.8;
+      if (planted && last !== null) {
+        drift += (ankle.z - last) / DT;
+        frames++;
+      }
+      last = planted ? ankle.z : null;
+    }
+    assert.ok(frames > 20, `stance sampled at speed ${speed}`);
+    const slide = Math.abs(drift / frames) / speed;
+    assert.ok(slide < 0.3, `planted foot slides ${slide.toFixed(2)} of ground speed at ${speed}`);
+  }
+});
+
+test('the hunter stands with a narrow gap between the legs, armoured or not', () => {
+  for (const armor of [{}, { legs: 'iron', boots: 'iron' }]) {
+    const player = newPlayer();
+    player.setLook({});
+    player.setArmor(armor);
+    const m = player.model;
+    for (const part of [m.legL, m.legR, m.kneeL, m.kneeR, m.ankleL, m.ankleR, m.hip]) part.rotation.set(0, 0, 0);
+    player.obj.updateMatrixWorld(true);
+    const left = new THREE.Box3().setFromObject(m.legL, true);
+    const right = new THREE.Box3().setFromObject(m.legR, true);
+    const gap = right.min.x - left.max.x;
+    assert.ok(gap > 0.04 && gap < 0.12, `gap ${gap.toFixed(3)} with ${JSON.stringify(armor)}`);
+  }
+});
+
+test('sheathing carries the weapon to its place before letting go', () => {
+  for (const kind of ['blade', 'budgegreatsword', 'budgedual', 'bow']) {
+    const player = newPlayer();
+    player.setLook({});
+    player.setSheath(kind);
+    player.setHeld(kind);
+    const m = player.model;
+    run(player, 4.9);
+    assert.equal(player.heldKind, kind, `${kind} in hand before the idle time is up`);
+    assert.equal(player.stow, null);
+    run(player, 0.3);
+    assert.equal(player.heldKind, kind, `${kind} still in hand while the arm reaches`);
+    assert.ok(player.stow?.w > 0.3, `${kind} reach under way`);
+    const slot = player.stow.grip.slot;
+    assert.equal(slot.children.length, 0, `${kind} not yet on the carry`);
+    run(player, 0.22);
+    assert.equal(player.heldKind, null, `${kind} seated`);
+    assert.ok(slot.children.length >= 1, `${kind} on the carry`);
+    // The seat is seamless: the stowed weapon sits where the hand holds its grip.
+    player.obj.updateMatrixWorld(true);
+    const hand = m.heldSlot.getWorldPosition(new THREE.Vector3());
+    const seated = slot.children[0].getWorldPosition(new THREE.Vector3());
+    assert.ok(hand.distanceTo(seated) < 0.12, `${kind} hand ${hand.distanceTo(seated).toFixed(3)} from the stowed grip`);
+    const rest = player.stow.grip.pos.clone();
+    run(player, 1);
+    assert.equal(player.stow, null, `${kind} sheathing finished`);
+    assert.ok(slot.children[0].position.distanceTo(rest) < 1e-6, `${kind} settled at rest`);
+  }
+});
+
+test('a draw puts the weapon in the hand at once and an attack interrupts sheathing', () => {
+  const player = newPlayer();
+  player.setLook({});
+  player.setSheath('blade');
+  player.setHeld('blade');
+  run(player, 6.5);
+  assert.equal(player.heldKind, null);
+  player.drawWeapon();
+  assert.equal(player.heldKind, 'blade');
+  assert.equal(player.stow?.phase, 'out');
+  assert.equal(player.model.hipSlot.children.length, 0);
+  run(player, 0.5);
+  assert.equal(player.stow, null);
+
+  run(player, 4.8);
+  assert.equal(player.stow?.phase, 'in');
+  player.drawWeapon();
+  assert.equal(player.stow?.phase, 'out');
+  run(player, 0.4);
+  assert.equal(player.heldKind, 'blade', 'weapon never left the hand');
+  assert.equal(player.stow, null);
+});
+
+test('other hunters stride with opposite arm and leg and stay on the ground', () => {
+  const remote = new RemoteHunter({ scene: new THREE.Scene() }, 'gait-test', 'Scout');
+  remote.driven = true;
+  remote.present({ x: 0, y: 0, z: 0, yaw: 0, move: 1, anim: 0, hp: 20 });
+  const m = remote.model;
+  let opposed = 0;
+  let frames = 0;
+  for (let i = 0; i < 240; i++) {
+    remote.update(DT);
+    if (i < 60) continue;
+    const depth = (leg, knee) => m.thigh * Math.cos(leg.rotation.x) + m.shin * Math.cos(leg.rotation.x + knee.rotation.x);
+    const reach = Math.max(depth(m.legL, m.kneeL), depth(m.legR, m.kneeR));
+    assert.ok(m.hip.position.y - reach > -1e-6 && m.hip.position.y - reach < 0.05, 'hips ride on the planted leg');
+    // Left leg forward (negative) goes with the left arm back (more positive than its rest).
+    if (Math.abs(m.legL.rotation.x) > 0.25) {
+      frames++;
+      if (Math.sign(m.legL.rotation.x) === Math.sign(m.legR.rotation.x - m.legL.rotation.x) * -1) opposed++;
+    }
+  }
+  assert.ok(frames > 40 && opposed === frames, 'legs alternate');
+});
