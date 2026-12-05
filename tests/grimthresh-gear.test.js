@@ -65,13 +65,20 @@ test('a full weapon rack and three armour sets are forged from those parts alone
   assert.match(src('../src/systems/skillfx.js'), /case 'wickerbolt':/, 'and an impact');
 });
 
-test("Grimthresh gear is Velthra's times 1.12, rounded up: strictly stronger, and asks a little more", () => {
+/**
+ * Weapons hit for Velthra's damage times 1.12, rounded up. Armour values are small, so 1.04 and 1.08 round to the same
+ * numbers: Skyrend's armour is Velthra's + 1, Quagmaw's + 2, and Grimthresh's the larger of x1.12 rounded up and + 3.
+ * Books carry no defence.
+ */
+const armourDef = (hers) => (hers > 0 ? Math.max(Math.ceil(hers * FACTOR), hers + 3) : 0);
+test("Grimthresh weapons are Velthra's times 1.12 rounded up, his armour at least Velthra's + 3, and all ask a little more", () => {
   for (const g of forged.filter((x) => x.wtype !== 'twohammer')) {
     const v = velthOf(g);
     assert.ok(v, `${g.id} has a Velthra counterpart`);
     const mine = g.type === 'weapon' ? g.item.dmg : g.def;
     const hers = g.type === 'weapon' ? v.item.dmg : v.def;
-    assert.equal(mine, Math.ceil(hers * FACTOR), `${g.id} (${mine}) from ${v.id} (${hers})`);
+    const want = g.type === 'weapon' ? Math.ceil(hers * FACTOR) : armourDef(hers);
+    assert.equal(mine, want, `${g.id} (${mine}) from ${v.id} (${hers})`);
     if (hers > 0) assert.ok(mine > hers, `${g.id} outranks ${v.id}`);
     assert.ok((g.reqLevel || 0) > (v.reqLevel || 0), `${g.id} asks more than ${v.id}`);
   }
@@ -83,16 +90,20 @@ test("Grimthresh gear is Velthra's times 1.12, rounded up: strictly stronger, an
   }
 });
 
-test('Grimthresh weapons outrank the forged gear of every other monster', () => {
+test('Grimthresh weapons and armour outrank the forged gear of every other monster', () => {
   for (const g of forged.filter((x) => x.type === 'weapon')) {
     const rivals = GEAR.filter((x) => x.type === 'weapon' && x.wtype === g.wtype && x.monster !== 'grimthresh' && !x.found && Object.keys(x.recipe || {}).length);
     for (const r of rivals) assert.ok(g.item.dmg > r.item.dmg, `${g.id} (${g.item.dmg}) against ${r.id} (${r.item.dmg})`);
   }
-  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield']) {
-    const mine = forged.find((g) => g.set === 'grimthreshset' && g.slot === slot);
-    for (const r of GEAR.filter((x) => x.type === 'armor' && x.slot === slot && x.monster !== 'grimthresh' && !x.found && Object.keys(x.recipe || {}).length)) {
-      assert.ok(mine.def >= r.def, `${mine.id} (${mine.def}) against ${r.id} (${r.def})`);
-    }
+  // Every armour piece outranks the forged piece in the same slot of the same kind (plate, leather or cloth) from any
+  // other monster, Skyrend's (Velthra + 1) and Quagmaw's (Velthra + 2) included once they are merged in.
+  const tierOf = (g) => ALL_SETS.find((s) => s.id === g.set)?.tier;
+  for (const mine of forged.filter((g) => g.type === 'armor' && g.def > 0)) {
+    const rivals = GEAR.filter((x) => x.type === 'armor' && x.slot === mine.slot && tierOf(x) === tierOf(mine) && x.monster !== 'grimthresh' && !x.found && Object.keys(x.recipe || {}).length);
+    assert.ok(rivals.length > 0, `${mine.id} has rivals`);
+    for (const r of rivals) assert.ok(mine.def > r.def, `${mine.id} (${mine.def}) against ${r.id} (${r.def})`);
+    // Skyrend's piece is Velthra's + 1 and Quagmaw's + 2: at + 3 or more this one is above both.
+    assert.ok(mine.def >= velthOf(mine).def + 3, `${mine.id} is at least Velthra + 3`);
   }
 });
 

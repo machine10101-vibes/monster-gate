@@ -42,6 +42,44 @@ Branch: `worktree-agent-a0369ba9c2e1dd5eb`.
   - `npx vite build` exited 0.
   - `npm test` passed 1084 of 1084.
   - `node server/scripts/smoke.mjs` printed "smoke ok: two clients ..., move + chat in sync, /healthz ok".
+- 2026-12-05: Coordinator rule change: armour def is now max(ceil(Velthra x 1.12), Velthra + 3). Weapon dmg is
+  still ceil(Velthra x 1.12).
+  - Wickerheart Plate: helm/arms/boots 10, chest 16, legs 13, Pavise 12.
+  - Crowkeeper Leathers: 8/12/8/10/8.
+  - Harvestfire Robes: 7/11/6/8/6. The book stays at def 0, as every book does.
+  - `grimthresh-gear.test.js` asserts the rule. It also asserts that every armour piece is above the forged piece in
+    the same slot and tier of every other monster, and at least Velthra + 3, so above Skyrend (+1) and Quagmaw (+2).
+  - The migration and the shared count tests are untouched, as the coordinator asked.
+- 2026-12-05: Strawling windup glow made lower and redder; at the old strength pale straw washed out near white.
+- 2026-12-05: Browser check (Playwright, Chromium with SwiftShader, `?debug=1`, playAsGuest, roster.create,
+  enterWorld, DSF 2). Script: `/tmp/claude-0/s/183195263864/scratchpad/grim/browser.mjs`; last run:
+  `browser6.log`. The run printed "GRIMTHRESH BROWSER PASS" with 0 page errors.
+  - Core: move (0.72 m), evade true, attack true.
+  - Combat skills raised to level 70. Wearing the Wickerheart Plate, the Lantern and Grimthresh's Scythe.
+  - Outer gate at world (2418, 198), yaw 0, in Hollin Fields (the minimap label reads Hollin Fields). Walking into it
+    entered the den (`den.kind` grimthresh, 15 strawlings and 1 boss).
+  - The first pack woke and attacked: states chase, slashwind, slash (and throwwind/throw in earlier runs).
+  - Boss attacks seen: crows, sheaves and reap (bale and slam in earlier runs). After he dropped below half health
+    (via `takeHit`), `enraged` was true and he cast pyre.
+  - Screenshots in `agent-logs/grimthresh-shots/`, all looked at:
+    - a1/a2: the gate.
+    - b1/b2: the approach and a strawling attack.
+    - c: the arena.
+    - d/d2: boss close-ups.
+    - e1-e3: attacks; e-boss-enraged-pyre.
+    - f1-f3: armour with the rare scythe.
+  - Fixes from looking at the shots:
+    - Film-camera framing: kept inside the hall, clear of the posts.
+    - Strawling windup glow.
+    - The armour shot had the hunter blinking from respawn invulnerability; the shot script now clears it.
+  - Seen but not changed:
+    - The two-handed grip draws the hunter's fists as plain dark-brown blocks. Velthra's shots show the same, so it
+      comes from the shared hunter hand model, not from this gear.
+    - The worn Lantern sits behind the hands in the front shot.
+- 2026-12-05: Final verification after all changes:
+  - `npx vite build` exited 0.
+  - `npm test` passed 1084 of 1084.
+  - `node server/scripts/smoke.mjs`: smoke ok.
 
 ## Failures and retries
 
@@ -64,3 +102,18 @@ Branch: `worktree-agent-a0369ba9c2e1dd5eb`.
   those helpers pass the value straight to `set` as a colour, so `object & 0xffffff` came out as 0. Retry reason: a
   real paint bug, which would have shown black hems in game. Added a `lit(set)` wrapper that unpacks `{ c, g }` so
   the hem glows. Outcome: 1084 of 1084 passed.
+- 2026-12-05T02:05Z | task: browser check | iteration 3 | approach: first full Playwright run | exact error:
+  "AssertionError: three different boss attacks" (ATTACKS crows,sheaves; ENRAGED false). Root causes:
+  - The 60 ms poll missed short strikes; the page-side state log shows flail landed too.
+  - Setting `hp` directly does not enrage: `enrage()` runs from `takeHit`.
+
+  Retry reason: these were harness problems, not game bugs. The harness now counts attacks from the page-side state
+  log and enrages by `takeHit`. Outcome: the next run saw 4 attacks and enraged true, but no pyre in 60 s.
+- 2026-12-05T02:15Z | task: browser check | iteration 4 | approach: as above | exact error:
+  "AssertionError: the enraged pyre". Root cause: pyre has a range of 9, and the harness kept the hunter up to 11 m
+  away. At SwiftShader frame rates, game time also runs slowly. Retry reason: harness. The hunter is now held within
+  7 m and the loop waits up to 150 s. Outcome: pyre was cast.
+- 2026-12-05T02:40Z | task: browser check | iteration 5 | approach: rerun with the new film framing | exact error:
+  "page.evaluate: Execution context was destroyed, most likely because of a navigation". Root cause: I edited
+  `src/data/catalog.js` (the armour rule change) while the run was going, and Vite's HMR reloaded the page. Retry
+  reason: self-inflicted. Reran with no source edits during the run. Outcome: GRIMTHRESH BROWSER PASS.

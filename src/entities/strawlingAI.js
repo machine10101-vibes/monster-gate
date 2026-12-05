@@ -221,8 +221,9 @@ export function animate(m, dt, ctx) {
   ap(p.body.rotation, 'y', tw * 0.5 - th * 0.6);
   // The ember behind its button eyes flares as it winds up; the wad in its sickle catches.
   if (sw || tw) {
-    const pulse = 0.07 + Math.sin(bt * 28) * 0.03 + (sw + tw) * 0.05;
-    m.model.mat.emissive.setRGB(pulse, pulse * 0.45, pulse * 0.1);
+    // Kept low and red: pale straw washes out to a ghostly white under a stronger, whiter glow.
+    const pulse = 0.05 + Math.sin(bt * 28) * 0.02 + (sw + tw) * 0.04;
+    m.model.mat.emissive.setRGB(pulse, pulse * 0.3, pulse * 0.05);
   }
   if (g && tw > 0.3 && Math.random() < dt * 30) {
     try {

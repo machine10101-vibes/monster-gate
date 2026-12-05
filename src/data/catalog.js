@@ -774,7 +774,7 @@ GEAR.push(
   { id: 'morrowshield', type: 'armor', slot: 'shield', name: 'Barrowhorn Bulwark', monster: 'morrowgaunt', set: 'morrowgauntset', def: 9, reqLevel: 46, desc: 'A slab of cracked barrow bronze bound in burial chain, with a stag\'s skull for a boss: antlers sweep out across the face and grave-fire burns in the sockets.', recipe: { barrowbronze: 4, gravebone: 2, morrowantler: 1, gravelight: 1 } },
   { id: 'bellshield', type: 'armor', slot: 'shield', name: 'Belfry Bulwark', monster: 'bellwarden', set: 'bellwardenset', def: 8, reqLevel: 46, desc: 'A slab of the drowned tower\'s wall in a rim of coral plate: three lancet windows glowing sea-green, barnacles on the stone and a small bronze bell hung at the top.', recipe: { belfrystone: 5, coralplate: 2, tidelight: 1 } },
   { id: 'velthshield', type: 'armor', slot: 'shield', name: 'Briarheart Aegis', monster: 'velthra', set: 'velthraset', def: 9, reqLevel: 46, desc: 'A kite of lapped elm-bark plates bound in briar and edged with thorns, with a crimson bloom over a bead of glowing sap for a boss.', recipe: { briarbark: 6, blackthorn: 1, crimsonbloom: 1 } },
-  { id: 'grimshield', type: 'armor', slot: 'shield', name: 'Wickerheart Pavise', monster: 'grimthresh', set: 'grimthreshset', def: 11, reqLevel: 48, desc: 'A tall pavise of woven wicker bound in hoops of rusted iron, a carved gourd for a boss with flame in its eyes and grin, and a sickle hooked down each flank.', recipe: { grimwicker: 6, grimiron: 1, grimplume: 1 } },
+  { id: 'grimshield', type: 'armor', slot: 'shield', name: 'Wickerheart Pavise', monster: 'grimthresh', set: 'grimthreshset', def: 12, reqLevel: 48, desc: 'A tall pavise of woven wicker bound in hoops of rusted iron, a carved gourd for a boss with flame in its eyes and grin, and a sickle hooked down each flank.', recipe: { grimwicker: 6, grimiron: 1, grimplume: 1 } },
   { id: 'yetishield', type: 'armor', slot: 'shield', name: 'Glacierplate Shield', monster: YETI_ARMOR, set: 'yetiset', def: 3, desc: 'A slab of frost-shard plate in a rime-fur rim, with a frostheart blue boss and a claw fin on each side.', recipe: { frostshard: 4, rimefur: 3, frostheart: 1 } },
 );
 
@@ -925,25 +925,25 @@ armorSetReq('velthra', 'velthracloth', 42, [
   ['book', 'velthbook', 'Grimoire of the Old Wood', 0, 'A tome bound in lapped elm bark, wound shut with a briar clasp. A crimson bloom grows from its cover around an amber eye of sap.', { heartsap: 1, crimsonbloom: 1, briarbark: 2, queenwing: 1 }, { mana: 92, spell: 0.24 }],
 ]);
 armorSetReq('grimthresh', 'grimthreshset', 48, [
-  ['helm', 'grimhelm', 'Wickerheart Gourd', 8, 'A great helm carved from a gourd the size of a cauldron, flame flickering in its eyes and grin, under a crown of rusted iron set with three pitchfork tines.', { grimwicker: 4, grimplume: 1, grimiron: 1 }],
-  ['chest', 'grimchest', 'Wickerheart Cuirass', 15, 'Woven wicker banded in rusted iron, its ribs arching over a coal that burns at the breastbone, a skirt of straw at the belt and a bound sheaf with a sickle through it on the back.', { grimwicker: 8, grimrag: 2, grimember: 1, grimiron: 1 }],
-  ['arms', 'grimarms', 'Wickerheart Gauntlets', 8, 'Wicker vambraces hooped in iron with a sickle bound along each forearm, under pauldrons of bound straw capped in iron.', { grimwicker: 4, grimiron: 1, grimsheaf: 1 }],
-  ['legs', 'grimlegs', 'Wickerheart Greaves', 12, 'Woven wicker greaves in iron hoops, with a coal set in each knee cop.', { grimwicker: 6, grimrag: 1, grimsheaf: 2 }],
-  ['boots', 'grimboots', 'Wickerheart Sabatons', 8, 'Iron-shod wicker boots with straw poking out over the tops.', { grimwicker: 3, grimsheaf: 2, grimiron: 1 }],
+  ['helm', 'grimhelm', 'Wickerheart Gourd', 10, 'A great helm carved from a gourd the size of a cauldron, flame flickering in its eyes and grin, under a crown of rusted iron set with three pitchfork tines.', { grimwicker: 4, grimplume: 1, grimiron: 1 }],
+  ['chest', 'grimchest', 'Wickerheart Cuirass', 16, 'Woven wicker banded in rusted iron, its ribs arching over a coal that burns at the breastbone, a skirt of straw at the belt and a bound sheaf with a sickle through it on the back.', { grimwicker: 8, grimrag: 2, grimember: 1, grimiron: 1 }],
+  ['arms', 'grimarms', 'Wickerheart Gauntlets', 10, 'Wicker vambraces hooped in iron with a sickle bound along each forearm, under pauldrons of bound straw capped in iron.', { grimwicker: 4, grimiron: 1, grimsheaf: 1 }],
+  ['legs', 'grimlegs', 'Wickerheart Greaves', 13, 'Woven wicker greaves in iron hoops, with a coal set in each knee cop.', { grimwicker: 6, grimrag: 1, grimsheaf: 2 }],
+  ['boots', 'grimboots', 'Wickerheart Sabatons', 10, 'Iron-shod wicker boots with straw poking out over the tops.', { grimwicker: 3, grimsheaf: 2, grimiron: 1 }],
 ]);
 armorSetReq('grimthresh', 'grimthreshleather', 44, [
-  ['helm', 'grimleatherhelm', 'Crowkeeper Hood', 6, 'A stitched sackcloth hood with two bone buttons for eyes and a sewn grin, gathered with twine at the neck, and a crow perched on the crown.', { grimrag: 2, grimsheaf: 2, grimsack: 1 }],
-  ['chest', 'grimleatherchest', 'Crowkeeper Coat', 11, 'The farmer\'s long coat, patched in rust and faded green, buttoned in bone and belted with twine, under a mantle of crow feathers.', { grimrag: 4, grimsheaf: 4, grimwicker: 2, grimplume: 1 }],
-  ['arms', 'grimleathergloves', 'Crowkeeper Gloves', 6, 'Sackcloth gloves under patched coat sleeves, straw sticking out at the cuffs and crow feathers at the shoulder.', { grimsheaf: 2, grimrag: 1, grimiron: 1 }],
-  ['legs', 'grimleatherlegs', 'Crowkeeper Breeches', 8, 'Patched canvas breeches tied with twine at the knee.', { grimrag: 3, grimsheaf: 3 }],
-  ['boots', 'grimleatherboots', 'Crowkeeper Boots', 6, 'Boots of sacking bound with twine on wooden soles, straw stuffed in at the tops.', { grimrag: 2, grimsheaf: 2 }],
+  ['helm', 'grimleatherhelm', 'Crowkeeper Hood', 8, 'A stitched sackcloth hood with two bone buttons for eyes and a sewn grin, gathered with twine at the neck, and a crow perched on the crown.', { grimrag: 2, grimsheaf: 2, grimsack: 1 }],
+  ['chest', 'grimleatherchest', 'Crowkeeper Coat', 12, 'The farmer\'s long coat, patched in rust and faded green, buttoned in bone and belted with twine, under a mantle of crow feathers.', { grimrag: 4, grimsheaf: 4, grimwicker: 2, grimplume: 1 }],
+  ['arms', 'grimleathergloves', 'Crowkeeper Gloves', 8, 'Sackcloth gloves under patched coat sleeves, straw sticking out at the cuffs and crow feathers at the shoulder.', { grimsheaf: 2, grimrag: 1, grimiron: 1 }],
+  ['legs', 'grimleatherlegs', 'Crowkeeper Breeches', 10, 'Patched canvas breeches tied with twine at the knee.', { grimrag: 3, grimsheaf: 3 }],
+  ['boots', 'grimleatherboots', 'Crowkeeper Boots', 8, 'Boots of sacking bound with twine on wooden soles, straw stuffed in at the tops.', { grimrag: 2, grimsheaf: 2 }],
 ]);
 armorSetReq('grimthresh', 'grimthreshcloth', 44, [
-  ['helm', 'grimclothhood', 'Harvestfire Hat', 5, 'A broad straw hat over a hood of coat-cloth, harvest candles burning in its twine band and embers glowing along the hem.', { grimrag: 3, grimplume: 1 }],
-  ['chest', 'grimclothrobe', 'Harvestfire Robe', 9, 'Robes of oiled coat-cloth that smoulder from rust brown to living embers at the hem, under a ragged thatch of straw, with a corn dolly tied at the breast.', { grimrag: 6, grimsack: 2, grimember: 1 }],
-  ['arms', 'grimclothgloves', 'Harvestfire Gloves', 4, 'Wide sleeves smouldering at the cuff, under a shoulder of thatch.', { grimrag: 2, grimplume: 1 }],
-  ['legs', 'grimclothlegs', 'Harvestfire Trousers', 6, 'Soft coat-cloth trousers tied at the knee with twine.', { grimrag: 4, grimsheaf: 1 }],
-  ['boots', 'grimclothboots', 'Harvestfire Slippers', 4, 'Slippers of plaited straw with an ember glowing at the heel.', { grimrag: 2, grimsack: 1 }],
+  ['helm', 'grimclothhood', 'Harvestfire Hat', 7, 'A broad straw hat over a hood of coat-cloth, harvest candles burning in its twine band and embers glowing along the hem.', { grimrag: 3, grimplume: 1 }],
+  ['chest', 'grimclothrobe', 'Harvestfire Robe', 11, 'Robes of oiled coat-cloth that smoulder from rust brown to living embers at the hem, under a ragged thatch of straw, with a corn dolly tied at the breast.', { grimrag: 6, grimsack: 2, grimember: 1 }],
+  ['arms', 'grimclothgloves', 'Harvestfire Gloves', 6, 'Wide sleeves smouldering at the cuff, under a shoulder of thatch.', { grimrag: 2, grimplume: 1 }],
+  ['legs', 'grimclothlegs', 'Harvestfire Trousers', 8, 'Soft coat-cloth trousers tied at the knee with twine.', { grimrag: 4, grimsheaf: 1 }],
+  ['boots', 'grimclothboots', 'Harvestfire Slippers', 6, 'Slippers of plaited straw with an ember glowing at the heel.', { grimrag: 2, grimsack: 1 }],
   ['book', 'grimbook', 'Almanac of the Last Sheaf', 0, 'A farmer\'s almanac bound in wicker and coat-cloth, its pages stained with smoke. A carved gourd burns on its cover between two crow feathers, and the last page is a calendar that ends at harvest.', { grimember: 1, grimplume: 1, grimwicker: 2, grimrag: 1 }, { mana: 104, spell: 0.27 }],
 ]);
 armorSetReq(VOLC, 'volcanumset', 40, [
