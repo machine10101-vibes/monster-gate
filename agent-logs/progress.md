@@ -1662,3 +1662,8 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Fix: migrate() only adopts a pre-roster hunt saved under the account's own key; the signed-out save is never consumed.
 - Verified: tests/roster-new-account.test.js fails on the old code and passes now (2/2); mg-character-sync-guard and mg-save-bridge pass. starter-armor and `npm run build` cannot run here (three/vite missing, npm registry blocked) — same as before this change; CI on the PR will run them.
 - Gate Pass UI: PR #436 is not merged; GitHub Pages publishes from main, so the live site still has the old Gate Pass.
+
+## 2026-12-05 live rollout complete
+- PR #436 merged to main (d1901a1); "Build and publish GitHub Pages" succeeded on d1901a1 — new Gate Pass (KLV/CRO/SOL), referral page, logos and the no-auto-hunter fix are live.
+- Edge functions: membership v16 (serving 200s, boots cleanly), admin v13 (all seven files; index.ts verified identical to repo after deploy).
+- Still to do by the owner: one small real CRO and one small real SOL payment to confirm end to end.
