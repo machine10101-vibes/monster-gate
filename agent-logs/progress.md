@@ -1810,3 +1810,10 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Onchain button did nothing on a real phone: cryptowallet:// is outdated. Switched to the WalletConnect directory links (https://wallet.crypto.com/deeplink/wc?uri=..., dfw://) and MetaMask universal link.
 
 **Deploy (2026-12-05):** PR #444 merged to main (9601737); migration `world_reward_ground_items` applied to Supabase (ground ids may pay any gear; execute: service_role only, checked); Render `monster-gate-world-1` env `GROUND_GEAR_GRANTS=1` set and redeployed (dep-dca08ilg1s2s73a5amdg), `/healthz` build `9601737556a6`; GitHub Pages publish and World 1 production verification workflows succeeded on 9601737.
+
+## 2026-12-05 dodge roll launch, take 2 (user: "they don't cast their arms in front of them to launch")
+- Cause: the take-1 reach lasted about 0.05 s at real speed, with the hands at head height; it was verified only with held poses.
+- Change (`src/entities/player.js`): in `rollPose` the arms are thrown straight out in front for u 0–0.36 (about 0.15 s), the forward turn happens after the launch, and the arms are pulled down and wrapped in for the tumble from u≈0.4. The roll joint rate is 64 and the head spring is 40 while rolling, so the chin tucks with the turn. Gameplay timing is unchanged (0.42 s, 0.38 s invulnerable).
+- Test (`tests/hunter-motion.test.js`): at real 60 fps steps the arms must be held straight out for at least 0.1 s before the tumble, with little turn during the launch.
+- Verification: `npm test` 1273/1273; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Real-time browser frames (60 fps from a standing start, no held poses) in `agent-logs/same-view-shots/dodge-roll-realtime.png`.
+- The pose code draws other hunters too (RemoteHunter.body is a Player), so every screen sees the same roll.

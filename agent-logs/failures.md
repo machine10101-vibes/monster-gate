@@ -1040,3 +1040,12 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Root cause: PR #435's talent rework (skills v: 2) intentionally clears pre-rework `skills.learned`; the DB guard account_progress_regressed treats any learned skill turning false as regression, so every save from an upgraded device is refused.
 - Fix: migration 20261205240000_save_guard_talent_rework.sql — learned-skills check only applies when both saves use the same skills format. Verified 6 cases on local Postgres 16.
 - Improvement: a save-format change in the client must ship with a matching guard update (add to the PR checklist).
+
+## 2026-12-05 — Dodge roll launch not visible (user report), iteration 2
+- **Task:** dodge roll should throw the arms out in front to launch, then tuck them down to roll.
+- **Attempted approach (iteration 1, merged in #444):** `rollPose` with a reach beat at u 0.08–0.2, checked only with poses held still in a browser.
+- **Exact error:** user: "The Dodge roll still looks the same they don't cost their arms in front of them to launch". A real-time step at 60 fps showed full reach for about 0.05 s only (arm -2.09 at u 0.16, the tuck already started by u 0.24), and the hands were up at head level.
+- **Root cause:** the reach window was too short for a 0.42 s roll, and verification froze poses and let springs settle, which hid the lag. The chin's spring (14 Hz) also lagged the tuck.
+- **Retry reason:** the launch is now held at u 0–0.36 with straight arms in front of the chest, the turn happens after it, the roll joint rate is 64 and the head spring is 40 while rolling. The test and screenshots now step at real 60 fps.
+- **Outcome:** arms straight out in front for about 0.13 s at 60 and 30 fps; 1273/1273 tests pass.
+- **Improvement:** check animation timing at real frame steps, never with held or settled poses. (Proposal: add to team-workflow.md visual-check notes; needs approval.)

@@ -42,26 +42,29 @@ const mix3 = (wr, wt, wo, r, t, o) => r * wr + t * wt + o * wo;
  */
 export function rollPose(u) {
   const t = clamp(u, 0, 1);
-  const reach = 1 - ease(clamp((t - 0.14) / 0.14, 0, 1));
-  const tuckIn = ease(clamp((t - 0.12) / 0.16, 0, 1));
-  const tuckOut = ease(clamp((t - 0.7) / 0.22, 0, 1));
-  const wr = reach * (1 - tuckIn * 0.5);
+  // Launch (first third): both arms thrown straight out in front of the chest as the hunter dives forward. They
+  // hold there long enough to be seen at game speed (about 0.14 s of a 0.42 s roll), then are pulled down and in.
+  const reach = 1 - ease(clamp((t - 0.34) / 0.14, 0, 1));
+  const tuckIn = ease(clamp((t - 0.32) / 0.14, 0, 1));
+  const tuckOut = ease(clamp((t - 0.74) / 0.2, 0, 1));
+  const wr = reach;
   const wt = Math.max(0, tuckIn * (1 - tuckOut) * (1 - wr));
   const wo = Math.max(0, 1 - wr - wt);
   const tuck = wt;
   return {
     reach: wr,
     tuck,
-    spin: ease(clamp((t - 0.1) / 0.8, 0, 1)),
-    shoulder: mix3(wr, wt, wo, -2.3, -1.25, -0.55),
-    elbow: mix3(wr, wt, wo, 0.12, 1.95, 0.55),
-    spread: mix3(wr, wt, wo, 0.08, 0.32, 0.22),
-    legL: mix3(wr, wt, wo, -0.7, -1.75, -0.45),
-    legR: mix3(wr, wt, wo, 0.55, -1.6, -0.2),
-    kneeL: mix3(wr, wt, wo, 0.5, 2.3, 0.95),
-    kneeR: mix3(wr, wt, wo, 0.25, 2.2, 0.7),
-    lean: mix3(wr, wt, wo, 0.6, 0.65, 0.15),
-    head: mix3(wr, wt, wo, 0.1, 0.65, 0.05),
+    // A slight forward pitch with the dive, then the whole turn while tucked.
+    spin: 0.04 * ease(clamp(t / 0.32, 0, 1)) + 0.96 * ease(clamp((t - 0.32) / 0.56, 0, 1)),
+    shoulder: mix3(wr, wt, wo, -1.95, -0.85, -0.55),
+    elbow: mix3(wr, wt, wo, 0, 2.05, 0.55),
+    spread: mix3(wr, wt, wo, 0.04, 0.3, 0.22),
+    legL: mix3(wr, wt, wo, -0.75, -1.75, -0.45),
+    legR: mix3(wr, wt, wo, 0.6, -1.6, -0.2),
+    kneeL: mix3(wr, wt, wo, 0.55, 2.3, 0.95),
+    kneeR: mix3(wr, wt, wo, 0.2, 2.2, 0.7),
+    lean: mix3(wr, wt, wo, 0.5, 0.65, 0.15),
+    head: mix3(wr, wt, wo, -0.05, 0.65, 0.05),
     crouch: mix3(wr, wt, wo, 0.06, 0.3, 0.16),
   };
 }
@@ -1666,7 +1669,7 @@ export class Player {
         tilt = 0;
         torsoYaw = 0;
         pivotY = 0.55 - 0.16 * r.tuck;
-        rate = 46;
+        rate = 64;
         break;
       }
       case 'stagger': {
@@ -2168,7 +2171,7 @@ export class Player {
     // The pelvis dips toward the swinging leg; the shoulders stay level over it.
     m.hip.rotation.z = sp.step('pelvisList', list, dt, 20, 0.8);
     m.upper.rotation.z = jointPose('tiltZ', tilt * 0.6, meleeSwingOn ? 18 : 12, 0.9) - m.hip.rotation.z * 1.3;
-    m.head.rotation.x = sp.step('headX', headPitch, dt, 14, 0.65);
+    m.head.rotation.x = sp.step('headX', headPitch, dt, rolling ? 40 : 14, rolling ? 0.85 : 0.65);
     const torsoWorld = m.hip.rotation.y + m.upper.rotation.y;
     m.head.rotation.y = sp.step('headY', -torsoWorld * 0.55 + headYaw - m.hip.rotation.y * 0, dt, 12, 0.75);
     m.upper.position.y = Math.sin(t * 1.9) * 0.006 * idle;
