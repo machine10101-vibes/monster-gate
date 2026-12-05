@@ -1672,3 +1672,10 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Pay with section rebuilt as plain block layout (label, then a wrapping row of fixed-size logo buttons); hover lift off on touch screens. Could not reproduce the overlap in Chromium with the published CSS (likely mobile Safari); verified layout at 390x780, 360x600, 844x390.
 - Free pass code is now a collapsed drop-down row; opening it reveals the code field and focuses it. Verified open/close and aria-expanded in headless Chrome.
 - Tests: gatepass-multichain, membership-pass-codes, klever-payment-loader, mg-theme pass; subscriptions.test.js cannot load here (three missing) — same as before.
+
+## 2026-12-05 character slots: 1 free, 4 more at $3 (KLV/CRO/SOL)
+- Migration 20261205230000_character_slots.sql: product on quotes/payments, $3 slot price check, character_slots (base/purchased), character_slots_for(), activate_membership_payment handles slots + 5% referral. Existing rosters grandfathered (base = roster size).
+- Verified on local Postgres 16: grandfathering (3-char account -> limit 3), slot quote price check, SOL slot activation (+1 slot, payment product=slot, 5% referral pending, no membership row), Gate Pass activation unchanged, limit math.
+- membership function: product on quotes (KLV/CRO/SOL), slots op, KLV matching restricted to same product. admin/subscriptions: slot sales counted apart from paid members.
+- Client: buyCharacterSlot() reuses the pay window (title, one $3 plan, Buy Slot, no free-code box); character select shows "n / limit character slots" and "Unlock Slot · $3" when full.
+- Tests: character-slots (6), roster-new-account, gatepass-multichain, membership-pass-codes, klever-payment-loader, mg-theme, mg-character-sync-guard — 34/34 pass. Headless Chrome: slot window CRO flow end to end with mocked server; Gate Pass window unchanged.

@@ -403,7 +403,8 @@ export function subscriptionsHtml(ui) {
 function tokenTotalsHtml(sub) {
   if (!sub.chains) return '';
   const rows = Object.values(sub.chains).map((c) => `<div><dt>${esc(c.symbol)}</dt><dd>${esc(c.total)} ${esc(c.symbol)} total · ${esc(c.month)} this month · ${esc(formatCount(c.payments))} payments</dd></div>`).join('');
-  return `<h3>Paid by token</h3><dl class="facts">${rows}</dl>`;
+  const slots = sub.slots ? `<div><dt>Character slots</dt><dd>${esc(formatCount(sub.slots.sales))} sold ($3 each) · ${esc(formatCount(sub.slots.month))} this month · ${esc(formatCount(sub.slots.accounts))} accounts</dd></div>` : '';
+  return `<h3>Paid by token</h3><dl class="facts">${rows}${slots}</dl>`;
 }
 
 /** 5% referral rewards owed, one line per referrer and token, with a field for the payout transaction id. */

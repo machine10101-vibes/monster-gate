@@ -3,7 +3,8 @@ import {
   DEFAULT_LOOK,
   HAIR_COLORS,
   HAIR_STYLES,
-  MAX_CHARACTERS,
+  FREE_SLOTS,
+  MAX_SLOTS,
   RANK_LETTERS,
   SKINS,
   TUNICS,
@@ -16,6 +17,7 @@ import { starterLook, starterHeld } from '../data/catalog.js';
 import { shortAddress } from '../wallet/klever.js';
 import { readAccount } from '../wallet/account.js';
 import { linkKleverWallet, linkedWalletStatus } from '../wallet/link.js';
+import { buyCharacterSlot, characterSlots } from '../wallet/membership.js';
 
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const $ = (id) => document.getElementById(id);
@@ -89,6 +91,7 @@ export class CharacterSelect {
         ? 'Developer local hunt'
         : (g.wallet?.email || shortAddress(g.wallet?.address || ''));
       this.paintWalletLink();
+      this.loadSlots();
       g.paintCloudStatus?.();
       this.filter = '';
       this.root.classList.remove('list-off');
@@ -100,6 +103,43 @@ export class CharacterSelect {
       throw err;
     } finally {
       if (this.active) g.parkWorld?.();
+    }
+  }
+
+  /** Email accounts: how many character slots they hold, from the server. Until it answers, no new slot. */
+  loadSlots() {
+    const session = readAccount();
+    if (!(session?.kind === 'email' && session.userId) || this.game.wallet?.kind === 'guest') {
+      this.slots = null;
+      this.roster.slotLimit = null;
+      return;
+    }
+    if (!this.slots) this.roster.slotLimit = Math.max(FREE_SLOTS, this.roster.chars.length);
+    characterSlots(session).then((slots) => {
+      if (!slots || !this.roster) return;
+      this.slots = slots;
+      this.roster.slotLimit = Number(slots.limit) || FREE_SLOTS;
+      if (this.active) this.syncChrome();
+    }).catch(() => {});
+  }
+
+  /** Create Character, or (when every slot is in use) buy one more slot. */
+  async createOrBuy() {
+    if (!this.roster.full) return this.showForm();
+    if (!this.slots?.canBuy || this.buyingSlot) return;
+    this.buyingSlot = true;
+    try {
+      const slots = await buyCharacterSlot(readAccount(), this.game);
+      if (slots && typeof slots === 'object') {
+        this.slots = slots;
+        this.roster.slotLimit = Number(slots.limit) || this.roster.slotLimit;
+        this.note(`Character slot unlocked. You can now hold ${this.roster.limit} characters.`);
+      } else if (slots === true) {
+        this.loadSlots();
+      }
+    } finally {
+      this.buyingSlot = false;
+      if (this.active) this.syncChrome();
     }
   }
 
@@ -245,12 +285,24 @@ export class CharacterSelect {
     $('cs-delete').disabled = !c;
     $('cs-restore').disabled = !this.roster.canRestore();
     const canEdit = canEditRoster({ kind: this.game.wallet?.kind, cloudState: this.game.cloudState });
-    $('cs-create').disabled = this.roster.full || !canEdit;
+    const full = this.roster.full;
+    const canBuy = full && !!this.slots?.canBuy;
+    const create = $('cs-create');
+    create.disabled = (full && !canBuy) || !canEdit || !!this.buyingSlot;
+    create.textContent = canBuy ? 'Unlock Slot · $3' : (full && this.slots ? 'All Slots Used' : 'Create Character');
+    create.classList.toggle('buy-slot', canBuy);
     $('cs-delete').disabled = !c || !canEdit;
     $('cs-restore').disabled = !this.roster.canRestore() || !canEdit;
-    $('cs-create').title = !canEdit
+    create.title = !canEdit
       ? 'Account sync is unavailable. Retry account sync before changing characters.'
-      : (this.roster.full ? `This account holds ${MAX_CHARACTERS} characters.` : '');
+      : canBuy
+        ? `Every slot is in use. Buy one more character slot for $3 (KLV, CRO or SOL), up to ${MAX_SLOTS}.`
+        : (full ? `This account holds ${this.roster.limit} characters.` : '');
+    const count = $('cs-slots');
+    if (count) {
+      count.classList.toggle('hidden', !this.slots);
+      if (this.slots) count.textContent = `${this.roster.chars.length} / ${this.roster.limit} character slots${this.slots.canBuy ? ` · more for $3, up to ${MAX_SLOTS}` : ''}`;
+    }
     $('cs-rotate').classList.toggle('hidden', !c && listMode);
     for (const [id, p] of this.plates) p.classList.toggle('selected', id === this.selectedId || id === 'preview');
   }
@@ -483,7 +535,7 @@ export class CharacterSelect {
     if (!canEditRoster({ kind: this.game.wallet?.kind, cloudState: this.game.cloudState })) return;
     const c = this.roster.restore();
     if (!c) {
-      this.note(this.roster.full ? `This account holds ${MAX_CHARACTERS} characters.` : 'Nothing to restore.', true);
+      this.note(this.roster.full ? `Every character slot is in use (${this.roster.limit}). Free one or unlock another slot to restore.` : 'Nothing to restore.', true);
       return;
     }
     this.game.pushRoster();
@@ -779,7 +831,7 @@ export class CharacterSelect {
     });
     $('cs-wallet-connect').addEventListener('click', () => this.connectKlever());
     $('cs-back').addEventListener('click', () => this.back());
-    $('cs-create').addEventListener('click', () => this.showForm());
+    $('cs-create').addEventListener('click', () => this.createOrBuy());
     $('cs-sync-retry')?.addEventListener('click', () => this.retryAccountSync());
     $('cs-delete').addEventListener('click', () => this.askDelete());
     $('cs-restore').addEventListener('click', () => this.doRestore());

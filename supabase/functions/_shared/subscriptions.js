@@ -8,6 +8,8 @@
  * - KLV amounts are stored in atomic units (1 KLV = 1,000,000), summed as BigInt so a large total stays exact.
  * - Payments can also be in CRO (18 decimals) or SOL (9 decimals). The KLV fields count KLV only; `chains`
  *   carries the total and this-month figure for every token.
+ * - A payment's `product` is 'gatepass' or 'slot' (a $3 character slot). Token totals count both; only Gate
+ *   Pass payments make an account a paid member. `slots` counts character slot sales.
  */
 import { PAY_CHAINS, formatUnits } from './payChains.js';
 
@@ -50,12 +52,19 @@ export function summarizeSubscriptions({ memberships = [], payments = [], now = 
     series.set(monthKey(d.getTime()), 0n);
   }
   const paidCounts = new Map();
+  const slots = { sales: 0, month: 0, accounts: new Set() };
   const chainSums = {};
   for (const id of Object.keys(PAY_CHAINS)) chainSums[id] = { total: 0n, month: 0n, payments: 0 };
   for (const row of payments) {
     const amount = toAtomic(row.amount_atomic);
     if (amount <= 0n) continue;
-    if (row.user_id) paidBy.add(String(row.user_id));
+    const isSlot = row.product === 'slot';
+    if (isSlot) {
+      slots.sales += 1;
+      if (row.user_id) slots.accounts.add(String(row.user_id));
+      const soldAt = Date.parse(row.created_at || '');
+      if (Number.isFinite(soldAt) && monthKey(soldAt) === nowMonth) slots.month += 1;
+    } else if (row.user_id) paidBy.add(String(row.user_id));
     const chain = PAY_CHAINS[row.chain] ? row.chain : 'klv';
     const sums = chainSums[chain];
     sums.total += amount;
@@ -97,6 +106,7 @@ export function summarizeSubscriptions({ memberships = [], payments = [], now = 
     expiring7d,
     total: active + inactive,
     payments: payments.length,
+    slots: { sales: slots.sales, month: slots.month, accounts: slots.accounts.size },
     payingAccounts: paidBy.size,
     totalKlvAtomic: total.toString(),
     monthKlvAtomic: month.toString(),

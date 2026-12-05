@@ -39,7 +39,8 @@ test('the Gate Pass window accepts free codes even without a connected Klever wa
   assert.match(client, /MG-XXXX-XXXX-XXXX-XXXX/);
   assert.match(client, /post\(currentSession, \{ op: 'redeem', code \}\)/);
   assert.match(client, /paymentPanel\.hidden = false/);
-  assert.match(client, /node\('button', 'mg-gatepass-pay', 'Buy Membership'\)/);
+  assert.match(client, /const BUY = isSlot \? 'Buy Slot' : 'Buy Membership';/);
+  assert.match(client, /node\('button', 'mg-gatepass-pay', BUY\)/);
   assert.match(client, /estimatedKlvAmount = \(atomic \/ 1_000_000\)\.toFixed\(6\)/);
   assert.match(client, /post\(currentSession, \{ op: 'rate' \}\)/);
   assert.match(client, /if \(!status\.walletAddress\)/);
@@ -80,7 +81,7 @@ test('the live KLV estimate is displayed before wallet linking and Buy Membershi
   assert.match(client, /op: 'rate'/);
   assert.match(client, /Math\.ceil\(\(selectedPlan\(\)\.total \/ price\) \* 1_000_000\)/);
   assert.match(client, /amount\.textContent = `\$\{estimatedKlvAmount\} KLV`/);
-  assert.match(client, /payNow\.textContent = 'Buy Membership'/);
+  assert.match(client, /payNow\.textContent = BUY;/);
   assert.match(client, /if \(!status\.walletAddress\)[\s\S]*?linkKleverWallet\(currentSession\)/);
   assert.match(membership, /if\(b\.op==="rate"\)/);
   assert.match(membership, /if\(b\.op==="quote"\)\{const a=await walletFor\(db,id\)/);

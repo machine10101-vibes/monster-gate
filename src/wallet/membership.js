@@ -28,18 +28,19 @@ function storePayChain(chain) {
   try { localStorage.setItem(PAY_CHAIN_KEY, chain); } catch { /* private mode */ }
 }
 /** A CRO/SOL payment sent but not yet confirmed, so reopening the Gate Pass picks the check back up. */
-function readPending(session) {
+function readPending(session, product = 'gatepass') {
   try {
     const value = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
     if (!value || value.account !== (session?.userId || '') || !['cro', 'sol'].includes(value.chain)) return null;
+    if ((value.product || 'gatepass') !== product) return null;
     if (!(Date.now() - Number(value.at) < 7 * 86_400_000)) return null;
     return typeof value.txHash === 'string' && value.txHash ? value : null;
   } catch {
     return null;
   }
 }
-function rememberPending(session, chain, txHash) {
-  try { localStorage.setItem(PENDING_KEY, JSON.stringify({ account: session?.userId || '', chain, txHash, at: Date.now() })); } catch { /* ignore */ }
+function rememberPending(session, chain, txHash, product = 'gatepass') {
+  try { localStorage.setItem(PENDING_KEY, JSON.stringify({ account: session?.userId || '', chain, txHash, product, at: Date.now() })); } catch { /* ignore */ }
 }
 function forgetPending() {
   try { localStorage.removeItem(PENDING_KEY); } catch { /* ignore */ }
@@ -191,12 +192,51 @@ export async function ensureMembership(session, game) {
     return false;
   }
   if (status.active) return true;
+  return openPayWindow(currentSession, game, status, 'gatepass');
+}
+
+/**
+ * Buy one extra character slot ($3) with KLV, CRO or SOL in the same pay window as the Gate Pass.
+ * Resolves to the account's new slot record ({ limit, purchased, canBuy, ... }) or false if closed.
+ */
+export async function buyCharacterSlot(session, game) {
+  let currentSession = session;
+  let status;
+  try {
+    const checked = await post(currentSession, { op: 'status' });
+    currentSession = checked.session;
+    status = checked.data;
+  } catch (error) {
+    game?.charSelect?.note?.(error.message || 'Could not open the slot purchase.', true, true);
+    return false;
+  }
+  return openPayWindow(currentSession, game, status, 'slot');
+}
+
+/** The account's character slots: { limit, base, purchased, max, canBuy }. */
+export async function characterSlots(session) {
+  const result = await post(session, { op: 'slots' });
+  return result.data?.slots || null;
+}
+
+function openPayWindow(session, game, status, product) {
+  let currentSession = session;
+  const isSlot = product === 'slot';
+  const BUY = isSlot ? 'Buy Slot' : 'Buy Membership';
+  /** Did this server answer settle the purchase? Returns the line to show, or ''. */
+  const activatedText = (data) => {
+    if (!data?.ok) return '';
+    if (isSlot) return data.product === 'slot' ? `You now have ${data.slots?.limit || 'one more'} character slots.` : '';
+    return data.expiresAt ? `Your membership is active until ${dateLabel(data.expiresAt)}.` : '';
+  };
+  const ACTIVATED = isSlot ? 'Character slot unlocked!' : 'Gate Pass activated!';
+  const settledValue = (data) => (isSlot ? (data?.slots || true) : true);
   return new Promise((resolve) => {
     let settled = false;
     let quote = null;
     let estimatedKlvAmount = '';
     let liveKlvUsdPrice = 0;
-    let selectedPlanId = 'monthly';
+    let selectedPlanId = isSlot ? 'slot' : 'monthly';
     let pollTimer = null;
     let pollInFlight = false;
     let quoteLoading = false;
@@ -208,12 +248,14 @@ export async function ensureMembership(session, game) {
     const chainRates = {};
     const chainWallets = { cro: '', sol: '' };
     let chainQuoteLoading = false;
-    const pendingPayment = readPending(currentSession);
+    const pendingPayment = readPending(currentSession, product);
     if (pendingPayment) {
       payChain = pendingPayment.chain;
       paymentHash = pendingPayment.txHash;
     }
-    const plans = [
+    const plans = isSlot ? [
+      { id: 'slot', days: 0, total: 3, title: '1 character slot', rate: '$3.00' },
+    ] : [
       { id: 'monthly', days: 30, total: 5, title: '30 days', rate: '$5.00 / month' },
       { id: 'six-month', days: 180, total: 27, title: '6 months', rate: '$4.50 / month' },
       { id: 'annual', days: 365, total: 48, title: '12 months', rate: '$4.00 / month' },
@@ -227,19 +269,21 @@ export async function ensureMembership(session, game) {
     const card = node('section', 'mg-gatepass-card');
     const close = node('button', 'mg-gatepass-close', '×');
     close.type = 'button';
-    close.setAttribute('aria-label', 'Close Gate Pass');
+    close.setAttribute('aria-label', isSlot ? 'Close character slot purchase' : 'Close Gate Pass');
     const head = node('div', 'mg-gatepass-head');
     const mark = node('div', 'mg-gatepass-mark', 'MG');
     mark.setAttribute('aria-hidden', 'true');
     const brandcopy = node('div');
     brandcopy.append(
-      node('p', 'mg-gatepass-kicker', 'MONSTER GATE MEMBERSHIP'),
-      node('p', 'mg-gatepass-brand', 'OFFICIAL WORLD ACCESS'),
+      node('p', 'mg-gatepass-kicker', isSlot ? 'MONSTER GATE' : 'MONSTER GATE MEMBERSHIP'),
+      node('p', 'mg-gatepass-brand', isSlot ? 'EXTRA CHARACTER SLOT' : 'OFFICIAL WORLD ACCESS'),
     );
     head.append(mark, brandcopy);
-    const title = node('h2', 'mg-gatepass-title', 'The Gate Pass');
+    const title = node('h2', 'mg-gatepass-title', isSlot ? 'Character Slot' : 'The Gate Pass');
     title.id = 'mg-gatepass-title';
-    const intro = node('p', 'mg-gatepass-lede', 'Your key to the world beyond the Gate. Choose your access term or redeem a free 10-day pass code.');
+    const intro = node('p', 'mg-gatepass-lede', isSlot
+      ? 'Unlock room for one more hunter on this account. $3 per slot, up to 5 characters.'
+      : 'Your key to the world beyond the Gate. Choose your access term or redeem a free 10-day pass code.');
     // The free pass code box stays folded away until a player opens it.
     const codePanel = node('section', 'mg-gatepass-code-panel');
     const codeHeading = node('button', 'mg-gatepass-sectionlabel mg-gatepass-code-toggle', 'Have a 10-day free pass code?');
@@ -336,7 +380,7 @@ export async function ensureMembership(session, game) {
     watch.append(watchIcon, watchCopy);
 
     const actions = node('div', 'mg-gatepass-actions');
-    const payNow = node('button', 'mg-gatepass-pay', 'Buy Membership');
+    const payNow = node('button', 'mg-gatepass-pay', BUY);
     payNow.type = 'button';
     const checkNow = node('button', 'mg-gatepass-check', 'Check for payment now');
     checkNow.type = 'button';
@@ -344,7 +388,7 @@ export async function ensureMembership(session, game) {
     refresh.type = 'button';
     actions.append(payNow, checkNow, refresh);
 
-    const footnote = node('p', 'mg-gatepass-footnote', 'Manual renewal · No recurring wallet charge · Network fees are paid separately.');
+    const footnote = node('p', 'mg-gatepass-footnote', isSlot ? 'One-time purchase · The slot is yours to keep · Network fees are paid separately.' : 'Manual renewal · No recurring wallet charge · Network fees are paid separately.');
 
     // CRO / SOL: check a transaction by id. Its on-chain memo names the quote, so the id alone is enough.
     const txRow = node('div', 'mg-gatepass-code-row mg-gatepass-txrow');
@@ -444,10 +488,10 @@ export async function ensureMembership(session, game) {
         const result = await post(currentSession, { op: 'watch', quoteId: quote.quoteId, txHash: paymentHash || undefined });
         currentSession = result.session;
         if (payChain !== 'klv') return;
-        if (result.data?.ok && result.data.expiresAt) {
-          setWatch('Gate Pass activated!', `Your membership is active until ${dateLabel(result.data.expiresAt)}.`);
+        if (activatedText(result.data)) {
+          setWatch(ACTIVATED, activatedText(result.data));
           checkNow.textContent = 'Payment confirmed';
-          setTimeout(() => finish(true), 900);
+          setTimeout(() => finish(settledValue(result.data)), 900);
           return;
         }
         setWatch(
@@ -520,10 +564,10 @@ export async function ensureMembership(session, game) {
       livePrice.textContent = 'Fetching live KLV price…';
       quoteExpiry.textContent = 'Swopus live pool · KLV/USDT';
       if (!estimatedKlvAmount) amount.textContent = 'Calculating…';
-      setWatch('Preparing your Gate Pass', 'Getting a fresh KLV/USDT quote before you send anything.');
+      setWatch((isSlot ? 'Preparing your character slot' : 'Preparing your Gate Pass'), 'Getting a fresh KLV/USDT quote before you send anything.');
       const requestedPlanId = selectedPlanId;
       try {
-        const result = await post(currentSession, { op: 'quote', plan: requestedPlanId });
+        const result = await post(currentSession, { op: 'quote', product, plan: requestedPlanId });
         currentSession = result.session;
         if (payChain !== 'klv') return;
         if (requestedPlanId !== selectedPlanId) {
@@ -536,7 +580,7 @@ export async function ensureMembership(session, game) {
         amount.textContent = `${quote.klvAmount} KLV`;
         amountLabel.textContent = `Exact KLV amount · ${Number(quote.usdAmount).toFixed(2)} total`;
         payNow.disabled = false;
-        payNow.textContent = 'Buy Membership';
+        payNow.textContent = BUY;
         payNow.title = 'Approve the exact quoted KLV amount in Klever Wallet.';
         setWatch('Waiting for your KLV transfer', 'Once you send the exact amount from your linked wallet, we’ll detect it and activate your pass automatically.');
         checkNow.disabled = false;
@@ -547,9 +591,9 @@ export async function ensureMembership(session, game) {
         livePrice.textContent = 'Live KLV price unavailable';
         quoteExpiry.textContent = 'Tap Refresh quote to retry';
         payNow.disabled = true;
-        payNow.textContent = 'Buy Membership';
+        payNow.textContent = BUY;
         payNow.disabled = false;
-        payNow.title = 'Select Buy Membership to retry the live payment quote. No payment has been requested.';
+        payNow.title = `Select ${BUY} to retry the live payment quote. No payment has been requested.`;
         setWatch('Could not load a live quote', error.message || 'The live KLV price service is temporarily unavailable. No payment has been requested.', true);
         checkNow.disabled = true;
       } finally {
@@ -598,10 +642,10 @@ export async function ensureMembership(session, game) {
       payNow.textContent = `Preparing ${ui.symbol} quote…`;
       refresh.disabled = true;
       checkNow.disabled = true;
-      setWatch('Preparing your Gate Pass', `Getting a fresh ${ui.symbol}/USD quote before you send anything.`);
+      setWatch((isSlot ? 'Preparing your character slot' : 'Preparing your Gate Pass'), `Getting a fresh ${ui.symbol}/USD quote before you send anything.`);
       const requestedPlanId = selectedPlanId;
       try {
-        const result = await post(currentSession, { op: 'quote', chain, plan: requestedPlanId, payerAddress: chainWallets[chain] });
+        const result = await post(currentSession, { op: 'quote', product, chain, plan: requestedPlanId, payerAddress: chainWallets[chain] });
         currentSession = result.session;
         if (payChain !== chain) return;
         if (requestedPlanId !== selectedPlanId) {
@@ -615,14 +659,14 @@ export async function ensureMembership(session, game) {
         amount.textContent = `${quote.amount} ${ui.symbol}`;
         amountLabel.textContent = `Exact ${ui.symbol} amount · $${Number(quote.usdAmount).toFixed(2)} total`;
         payNow.disabled = false;
-        payNow.textContent = 'Buy Membership';
+        payNow.textContent = BUY;
         payNow.title = `Approve the exact quoted ${ui.symbol} amount in ${ui.wallet}.`;
-        setWatch(`Ready to send ${ui.symbol}`, `Paying from ${shortWallet(chainWallets[chain])}. Select Buy Membership and approve the transfer — the payment reference is attached so your pass activates automatically.`);
+        setWatch(`Ready to send ${ui.symbol}`, `Paying from ${shortWallet(chainWallets[chain])}. Select ${BUY} and approve the transfer — the payment reference is attached so your pass activates automatically.`);
       } catch (error) {
         if (payChain !== chain) return;
         quote = null;
         payNow.disabled = false;
-        payNow.textContent = 'Buy Membership';
+        payNow.textContent = BUY;
         setWatch('Could not load a live quote', error.message || `The live ${ui.symbol} price service is temporarily unavailable. No payment has been requested.`, true);
       } finally {
         chainQuoteLoading = false;
@@ -647,12 +691,12 @@ export async function ensureMembership(session, game) {
         const result = await post(currentSession, { op: 'watch', chain, txHash: paymentHash });
         currentSession = result.session;
         if (payChain !== chain) { again = false; return; }
-        if (result.data?.ok && result.data.expiresAt) {
+        if (activatedText(result.data)) {
           again = false;
           forgetPending();
-          setWatch('Gate Pass activated!', `Your membership is active until ${dateLabel(result.data.expiresAt)}.`);
+          setWatch(ACTIVATED, activatedText(result.data));
           checkNow.textContent = 'Payment confirmed';
-          setTimeout(() => finish(true), 900);
+          setTimeout(() => finish(settledValue(result.data)), 900);
           return;
         }
         setWatch(
@@ -670,8 +714,8 @@ export async function ensureMembership(session, game) {
           again = false;
           forgetPending();
           paymentHash = '';
-          setWatch('Payment could not be matched', message || 'This transaction does not pay a Gate Pass quote for this account.', true);
-          payNow.textContent = 'Buy Membership';
+          setWatch('Payment could not be matched', message || 'This transaction does not pay a quote for this account.', true);
+          payNow.textContent = BUY;
           payNow.disabled = false;
         }
       } finally {
@@ -709,13 +753,13 @@ export async function ensureMembership(session, game) {
         paymentHash = chain === 'cro'
           ? await sendCronosPayment(quote, chainWallets.cro)
           : await sendSolanaPayment(quote, chainWallets.sol, async () => (await post(currentSession, { op: 'blockhash', chain: 'sol' })).data);
-        rememberPending(currentSession, chain, paymentHash);
+        rememberPending(currentSession, chain, paymentHash, product);
         payNow.textContent = 'Payment sent';
         setWatch('Transfer broadcast — verifying', `Your signed transaction was submitted. We are waiting for ${ui.name} confirmation before activating access.`);
         scheduleChainPoll(2000);
       } catch (error) {
         setWatch('Payment not sent', error?.message || 'The payment could not be signed.', true);
-        payNow.textContent = 'Buy Membership';
+        payNow.textContent = BUY;
       } finally {
         paymentInFlight = false;
         if (!settled && !paymentHash && payNow.textContent !== `Preparing ${ui.symbol} quote…`) payNow.disabled = false;
@@ -728,7 +772,7 @@ export async function ensureMembership(session, game) {
       if (!value || payChain === 'klv' || pollInFlight) return;
       if (pollTimer) clearTimeout(pollTimer);
       paymentHash = value;
-      rememberPending(currentSession, payChain, value);
+      rememberPending(currentSession, payChain, value, product);
       checkChainPayment();
     };
     txButton.addEventListener('click', checkTransactionId);
@@ -763,11 +807,11 @@ export async function ensureMembership(session, game) {
       } else {
         loadRate();
         payNow.disabled = false;
-        payNow.textContent = 'Buy Membership';
-        payNow.title = 'View the live KLV estimate above, then select Buy Membership to connect your wallet and pay.';
+        payNow.textContent = BUY;
+        payNow.title = `View the live KLV estimate above, then select ${BUY} to connect your wallet and pay.`;
         checkNow.disabled = true;
         refresh.disabled = false;
-        setWatch('Ready to buy membership', 'Your live KLV amount is shown above. Select Buy Membership when you are ready to connect Klever Wallet and approve payment.');
+        setWatch(isSlot ? 'Ready to buy a slot' : 'Ready to buy membership', `Your live KLV amount is shown above. Select ${BUY} when you are ready to connect Klever Wallet and approve payment.`);
       }
     };
     const startChain = () => {
@@ -784,11 +828,11 @@ export async function ensureMembership(session, game) {
         return;
       }
       payNow.disabled = false;
-      payNow.textContent = 'Buy Membership';
-      payNow.title = `See the live ${ui.symbol} estimate above, then select Buy Membership to connect ${ui.wallet} and pay.`;
+      payNow.textContent = BUY;
+      payNow.title = `See the live ${ui.symbol} estimate above, then select ${BUY} to connect ${ui.wallet} and pay.`;
       checkNow.disabled = true;
       refresh.disabled = false;
-      setWatch(`Ready to pay in ${ui.symbol}`, `Your live ${ui.symbol} amount is shown above. Select Buy Membership to connect ${ui.wallet} and approve the payment on ${ui.name}.`);
+      setWatch(`Ready to pay in ${ui.symbol}`, `Your live ${ui.symbol} amount is shown above. Select ${BUY} to connect ${ui.wallet} and approve the payment on ${ui.name}.`);
       if (chainWallets[payChain]) loadChainQuote();
     };
     const switchChain = (id) => {
@@ -821,7 +865,7 @@ export async function ensureMembership(session, game) {
           status.walletAddress = refreshed.data.walletAddress || currentSession.kleverAddress || '';
           if (!status.walletAddress) throw new Error('The wallet was not linked to this game account. Please try again.');
           currentSession = saveAccount({ ...currentSession, kleverAddress: status.walletAddress });
-          setWatch('Wallet linked', 'Preparing your exact KLV payment amount. Select Buy Membership again to approve the transfer.');
+          setWatch('Wallet linked', `Preparing your exact KLV payment amount. Select ${BUY} again to approve the transfer.`);
           await loadQuote();
         } catch (error) {
           setWatch('Wallet not linked', error.message || 'Klever Wallet could not be linked. Please try again.', true);
@@ -829,7 +873,7 @@ export async function ensureMembership(session, game) {
           paymentInFlight = false;
           if (!settled) {
             payNow.disabled = false;
-            payNow.textContent = 'Buy Membership';
+            payNow.textContent = BUY;
           }
         }
         return;
@@ -853,7 +897,7 @@ export async function ensureMembership(session, game) {
       } catch (error) {
         const message = error?.message || 'The payment could not be signed.';
         setWatch('Payment not sent', message, true);
-        payNow.textContent = 'Buy Membership';
+        payNow.textContent = BUY;
         payNow.disabled = false;
       } finally {
         paymentInFlight = false;
@@ -873,7 +917,8 @@ export async function ensureMembership(session, game) {
     overlay.addEventListener('click', (event) => { if (event.target === overlay) finish(false); });
 
     paymentPanel.append(priceGrid, tokenLine, amountLabel, amountRow, watch, actions, txRow, footnote, payWith);
-    card.append(close, head, title, intro, codePanel, paymentPanel);
+    card.append(close, head, title, intro, ...(isSlot ? [] : [codePanel]), paymentPanel);
+    if (isSlot) priceGrid.classList.add('single');
     overlay.append(card);
     document.body.append(overlay);
     document.addEventListener('keydown', onKeyDown);
