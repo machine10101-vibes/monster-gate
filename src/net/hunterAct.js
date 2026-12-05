@@ -74,6 +74,10 @@ export function captureAct(p, extra = {}) {
   if (bf) a.bf = bf;
   // The hunter's pet, where and how their screen draws it: [kind, x, y, z, yaw, speed, attack, pouncing, bites, pounces].
   if (extra.pet) a.pe = [extra.pet[0], ...extra.pet.slice(1, 7).map(r2), extra.pet[7] ? 1 : 0, extra.pet[8] | 0, extra.pet[9] | 0];
+  // ...and where its legs are in their stride, so every screen steps it alike.
+  if (a.pe && Number.isFinite(extra.pet[10])) a.pe.push(r2(extra.pet[10]));
+  // The storage crate this hunter has open: its lid stands open on every screen nearby.
+  if (extra.crate) a.sc = 1;
   return a;
 }
 
@@ -118,11 +122,13 @@ export function cleanAct(raw) {
     }
     if (bf) a.bf = bf;
   }
-  if (Array.isArray(raw.pe) && raw.pe.length === 10 && kind(raw.pe[0])) {
+  if (Array.isArray(raw.pe) && (raw.pe.length === 10 || raw.pe.length === 11) && kind(raw.pe[0])) {
     const e = raw.pe;
     a.pe = [e[0], num(e[1], -4000, 4000), num(e[2], -200, 400), num(e[3], -4000, 4000), num(e[4], -Math.PI * 8, Math.PI * 8),
       num(e[5], 0, 30), num(e[6], 0, 1), e[7] ? 1 : 0, Math.round(num(e[8], 0, 1e6)), Math.round(num(e[9], 0, 1e6))];
+    if (e.length === 11) a.pe.push(num(e[10], 0, Math.PI * 2));
   }
+  if (raw.sc) a.sc = 1;
   if (raw.wp != null) a.wp = Math.round(num(raw.wp, 0, 99));
   if (raw.wn) a.wn = 1;
   return a;
@@ -141,6 +147,12 @@ export function blendAct(a, b, u) {
     if (dy > Math.PI) dy -= Math.PI * 2;
     if (dy < -Math.PI) dy += Math.PI * 2;
     pick = { ...pick, pe: [a.pe[0], L(1), L(2), L(3), a.pe[4] + dy * u, L(5), L(6), pick.pe?.[7] ?? 0, pick.pe?.[8] ?? 0, pick.pe?.[9] ?? 0] };
+    // The stride only runs forward: from a's to b's the short way on, across the turn.
+    if (a.pe.length > 10 && b.pe.length > 10) {
+      const TAU = Math.PI * 2;
+      const run = (((b.pe[10] - a.pe[10]) % TAU) + TAU) % TAU;
+      pick.pe.push((a.pe[10] + run * u) % TAU);
+    }
   }
   if (!(a.g && b.g && a.g[0] === b.g[0] && a.s === b.s)) return pick;
   let gu = b.g[1];

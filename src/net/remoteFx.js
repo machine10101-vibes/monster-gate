@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { GEAR } from '../data/catalog.js';
 import { castSkillVisual, clearSkillWorld, posePet, updateSkillWorld } from '../systems/skillcast.js';
-import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
+import { SKILLFX, keepBuffAuras, meleeSwing } from '../systems/skillfx.js';
 import { ENCHANT_BY_ID } from '../data/enchanting.js';
 import { enchantProcFx, fireGuard, phoenixFx, regenFx } from '../systems/enchanting.js';
 import { tickEnchantAura } from '../systems/enchantFx.js';
@@ -221,6 +221,8 @@ export function tickRemoteFx(remote, dt) {
         const own = key === 'ironHits' ? p[key] || 0 : Math.max(0, (p[key] || 0) - dt);
         p[key] = grace ? Math.max(told, own) : told;
       }
+      // A buff already going when this hunter came into view: the rest of the aura its cast started.
+      keepBuffAuras(g);
       if (act?.pe) remote.petKind = act.pe[0];
       posePet(g, act?.pe || null, dt);
       updateSkillWorld(g, dt);

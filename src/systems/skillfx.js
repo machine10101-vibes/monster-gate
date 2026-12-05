@@ -374,6 +374,20 @@ function handPos(p) {
   return { x: p.pos.x + p.facing.x * 0.6, y: p.pos.y + 1.2, z: p.pos.z + p.facing.z * 0.6 };
 }
 
+const WARCRY_AURA = [0xffe0c0, 0xff7a4a, 0xff3a2a];
+const PACK_AURA = [0xfff0c0, 0xffa850, 0xe86a2a];
+
+/**
+ * The lasting auras War Cry and Pack Tactics start at the cast, for a hunter whose cast this screen never saw (they
+ * came into view while the buff ran): the rest of the aura, for as long as the buff has left.
+ */
+export function keepBuffAuras(game) {
+  const p = game.player;
+  const store = game.vfxAuras || {};
+  if (p?.warcryT > 0 && !store.warcry) aura(game, 'warcry', WARCRY_AURA, () => game.player.warcryT > 0);
+  if (p?.packT > 0 && !store.pack) aura(game, 'pack', PACK_AURA, () => game.player.packT > 0);
+}
+
 function aura(game, key, color, active, o = {}) {
   const v = game.vfx;
   const store = (game.vfxAuras = game.vfxAuras || {});
@@ -938,7 +952,7 @@ export const SKILLFX = {
     v.sparks(x, y + 0.8, z, [0xffe0c0, 0xff5a3a, 0xff2a1a], 30, 7, 0.1, 0.9, 3, 1, 0.5);
     v.flash(x, y + 1, z, 0xff4a3a, 4, 0.4);
     game.fx.dust(x, y, z, 10, radius * 0.7);
-    aura(game, 'warcry', [0xffe0c0, 0xff7a4a, 0xff3a2a], () => game.player.warcryT > 0);
+    aura(game, 'warcry', WARCRY_AURA, () => game.player.warcryT > 0);
     void dur;
   },
 
@@ -959,7 +973,7 @@ export const SKILLFX = {
       v.ring(wolf.x, wolf.y + 0.1, wolf.z, { color: 0xffa850, r0: 0.3, r1: 2, life: 0.4, thick: 0.12 });
       v.glow(wolf.x, wolf.y + 0.7, wolf.z, 0xffa850, 3, 0.3, { grow: 0.5 });
     }
-    aura(game, 'pack', [0xfff0c0, 0xffa850, 0xe86a2a], () => game.player.packT > 0);
+    aura(game, 'pack', PACK_AURA, () => game.player.packT > 0);
     void dur;
   },
 

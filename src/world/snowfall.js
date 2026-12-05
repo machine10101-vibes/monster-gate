@@ -1,17 +1,26 @@
 import * as THREE from 'three';
+import { worldSeconds } from './worldClock.js';
+import { seededRng, wrapNear } from './ambientClock.js';
 
-/** Drifting snow that follows the camera. Opacity and density follow how deep into the Arctic the hunter is. */
+/**
+ * Drifting snow round the camera. Opacity and density follow how deep into the Arctic the hunter is.
+ *
+ * Each flake is fixed in the world, not on the screen: where it is follows from its own seed and World 1's clock
+ * (src/world/ambientClock.js), repeated every box-width across the land. Two hunters side by side see the same
+ * flakes fall in the same places.
+ */
 export class Snowfall {
   constructor(scene, count = 520) {
     this.count = count;
     this.box = { x: 46, y: 22, z: 46 };
     this.pos = new Float32Array(count * 3);
     this.seed = new Float32Array(count);
+    const rng = seededRng(0x5e0f, count);
     for (let i = 0; i < count; i++) {
-      this.pos[i * 3] = (Math.random() - 0.5) * this.box.x * 2;
-      this.pos[i * 3 + 1] = Math.random() * this.box.y * 2 - this.box.y;
-      this.pos[i * 3 + 2] = (Math.random() - 0.5) * this.box.z * 2;
-      this.seed[i] = Math.random() * 10;
+      this.pos[i * 3] = rng() * this.box.x * 2;
+      this.pos[i * 3 + 1] = rng() * this.box.y * 2;
+      this.pos[i * 3 + 2] = rng() * this.box.z * 2;
+      this.seed[i] = rng() * 10;
     }
     this.world = new Float32Array(count * 3);
     this.geo = new THREE.BufferGeometry();
@@ -25,38 +34,28 @@ export class Snowfall {
     this.wind = 0;
   }
 
-  update(dt, t, cam, amount) {
+  /** Flake i at world time T (seconds), placed in the box round (cx, cy, cz). Writes into out at o. */
+  place(i, T, cx, cy, cz, out, o) {
+    const s = this.seed[i];
+    const b = i * 3;
+    // The gust (0.6 + 0.4 sin 0.23t + 0.2 sin 0.61t) and each flake's own sway, run from the start of the clock.
+    const gust = 0.6 * T - (0.4 / 0.23) * Math.cos(0.23 * T) - (0.2 / 0.61) * Math.cos(0.61 * T);
+    const x = this.pos[b] + gust * 1.8 - (0.5 / 0.9) * Math.cos(0.9 * T + s);
+    const y = this.pos[b + 1] - T * (1.5 + (s % 1) * 1.6);
+    const z = this.pos[b + 2] + T * 0.4 + (0.45 / 0.7) * Math.sin(0.7 * T + s);
+    out[o] = wrapNear(x, cx, this.box.x);
+    out[o + 1] = wrapNear(y, cy, this.box.y);
+    out[o + 2] = wrapNear(z, cz, this.box.z);
+  }
+
+  update(dt, t, cam, amount, T = worldSeconds()) {
     const on = amount > 0.02;
     this.points.visible = on;
     if (!on) return;
     this.mat.opacity = Math.min(0.9, amount);
-    const bx = this.box.x;
-    const by = this.box.y;
-    const bz = this.box.z;
-    const gust = 0.6 + Math.sin(t * 0.23) * 0.4 + Math.sin(t * 0.61) * 0.2;
     const n = Math.floor(this.count * Math.min(1, 0.25 + amount * 0.75));
     this.geo.setDrawRange(0, n);
-    for (let i = 0; i < n; i++) {
-      const o = i * 3;
-      const s = this.seed[i];
-      this.pos[o + 1] -= dt * (1.5 + (s % 1) * 1.6);
-      this.pos[o] += dt * (gust * 1.8 + Math.sin(t * 0.9 + s) * 0.5);
-      this.pos[o + 2] += dt * (0.4 + Math.cos(t * 0.7 + s) * 0.45);
-      let wx = this.pos[o] + cam.x;
-      let wy = this.pos[o + 1] + cam.y;
-      let wz = this.pos[o + 2] + cam.z;
-      if (this.pos[o + 1] < -by) this.pos[o + 1] += by * 2;
-      if (this.pos[o] > bx) this.pos[o] -= bx * 2;
-      else if (this.pos[o] < -bx) this.pos[o] += bx * 2;
-      if (this.pos[o + 2] > bz) this.pos[o + 2] -= bz * 2;
-      else if (this.pos[o + 2] < -bz) this.pos[o + 2] += bz * 2;
-      wx = this.pos[o] + cam.x;
-      wy = this.pos[o + 1] + cam.y;
-      wz = this.pos[o + 2] + cam.z;
-      this.world[o] = wx;
-      this.world[o + 1] = wy;
-      this.world[o + 2] = wz;
-    }
+    for (let i = 0; i < n; i++) this.place(i, T, cam.x, cam.y, cam.z, this.world, i * 3);
     this.geo.attributes.position.needsUpdate = true;
   }
 }

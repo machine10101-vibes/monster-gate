@@ -50,6 +50,7 @@ import { placeWaygate as buildWaygateSite } from './waygate.js';
 import { placeTeleportPortals } from './teleport.js';
 import { placeRuneGate } from './runeGate.js';
 import { FISH_SPOTS, WOOD_GROVES, buildGatherSites, registerCharterSpots } from './gatherSite.js';
+import { seedHash, spotSeed } from './ambientClock.js';
 
 /** Landscape detail chunk size, and how far from the hunter it draws per graphics quality. */
 export const DETAIL_CHUNK = 48;
@@ -1622,7 +1623,8 @@ export class World {
       pos.set([s.x, s.y, s.z], i * 3);
       const c = new THREE.Color(s.color);
       col.set([c.r, c.g, c.b], i * 3);
-      phase[i] = Math.random() * 10;
+      // Fixed by the place, so a torch flickers alike on every screen (the halo shader runs on World 1's clock).
+      phase[i] = seedHash(spotSeed(s.x, s.z, 0x7c4)) * 10;
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -1828,11 +1830,12 @@ export class World {
 
   update(dt, t) {
     if (this.windmillSails) this.windmillSails.rotation.z = (t * 0.5) % (Math.PI * 2);
-    const crate = this.storage;
-    if (crate) {
+    // Oakhollow's crate and the Vault's in Falenstine: the lid opens while any hunter nearby uses it (main.js).
+    for (const crate of [this.storage, this.falenstine?.stations?.storage]) {
+      if (!crate?.lid) continue;
       const target = crate.open ? -1.12 : 0;
       crate.lid.rotation.x += (target - crate.lid.rotation.x) * Math.min(1, dt * 5);
-      crate.flag.rotation.y = Math.PI / 2 + Math.sin(t * 1.7) * 0.45;
+      if (crate.flag) crate.flag.rotation.y = Math.PI / 2 + Math.sin(t * 1.7) * 0.45;
     }
     this.waterMat.uniforms.uTime.value = t;
     this.falls?.update(t);

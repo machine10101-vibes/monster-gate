@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { ClockBits } from './ambientClock.js';
+import { worldSeconds } from './worldClock.js';
 import { TILE } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
@@ -558,23 +560,25 @@ export function buildVelthraDen(world) {
   const size = new Float32Array(BITS);
   const life = new Float32Array(BITS);
   const state = Array.from({ length: BITS }, () => ({}));
-  const respawn = (k, fresh) => {
+  // The bits run on World 1's clock with fixed dice (ClockBits), so every hunter in here sees the same ones.
+  const clock = new ClockBits(BITS, 0x7e17);
+  const R = clock.r;
+  const respawn = (k) => {
     const s = state[k];
     s.pollen = k % 3 === 0;
     const cells = s.pollen ? hallCells : openCells;
-    const i = cells[Math.floor(Math.random() * cells.length)];
-    s.x = OX + (i % W) + Math.random();
-    s.z = OZ + Math.floor(i / W) + Math.random();
-    s.y = s.pollen ? FLOOR + 8 + Math.random() * 14 : FLOOR + 0.5 + Math.random() * 3.5;
-    s.vy = s.pollen ? -(0.5 + Math.random() * 0.7) : (Math.random() - 0.5) * 0.4;
-    s.max = s.pollen ? 9 + Math.random() * 5 : 3 + Math.random() * 5;
-    s.age = fresh ? Math.random() * s.max : 0;
+    const i = cells[Math.floor(R() * cells.length)];
+    s.x = OX + (i % W) + R();
+    s.z = OZ + Math.floor(i / W) + R();
+    s.y = s.pollen ? FLOOR + 8 + R() * 14 : FLOOR + 0.5 + R() * 3.5;
+    s.vy = s.pollen ? -(0.5 + R() * 0.7) : (R() - 0.5) * 0.4;
+    s.max = s.pollen ? 9 + R() * 5 : 3 + R() * 5;
   };
   for (let k = 0; k < BITS; k++) {
+    const F = clock.fixed(k);
     col.set(k % 3 === 0 ? [1.0, 0.9, 0.45] : k % 3 === 1 ? [0.7, 1.0, 0.35] : [1.0, 0.78, 0.3], k * 3);
-    size[k] = k % 3 === 0 ? 0.05 + Math.random() * 0.05 : 0.1 + Math.random() * 0.1;
-    state[k].phase = Math.random() * Math.PI * 2;
-    respawn(k, true);
+    size[k] = k % 3 === 0 ? 0.05 + F() * 0.05 : 0.1 + F() * 0.1;
+    state[k].phase = F() * Math.PI * 2;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -649,20 +653,25 @@ export function buildVelthraDen(world) {
       if (!group.visible) return;
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
       shaftMat.uniforms.uTime.value += dt;
-      for (let k = 0; k < BITS; k++) {
-        const s = state[k];
+      const T = worldSeconds();
+      const move = (s, dt) => {
         s.age += dt;
-        if (s.age >= s.max || s.y < FLOOR) respawn(k, false);
         const wob = s.pollen ? 0.3 : 0.7;
         s.x += Math.sin(s.age * 1.7 + s.phase) * wob * dt;
         s.y += (s.vy + (s.pollen ? 0 : Math.sin(s.age * 2.3 + s.phase) * 0.3)) * dt;
         s.z += Math.cos(s.age * 1.3 + s.phase) * wob * dt;
+      };
+      for (let k = 0; k < BITS; k++) {
+        const s = state[k];
+        clock.tick(k, s, T, respawn, move);
+        if (s.y < FLOOR) s.gone = true;
         pos[k * 3] = s.x;
         pos[k * 3 + 1] = s.y;
         pos[k * 3 + 2] = s.z;
         const fade = Math.sin(Math.min(1, s.age / s.max) * Math.PI);
         // Fireflies blink; pollen just glints.
         life[k] = s.pollen ? fade * 0.55 : fade * (0.35 + 0.65 * Math.max(0, Math.sin(s.age * 5 + s.phase * 3)));
+        if (s.gone) life[k] = 0;
       }
       geo.attributes.position.needsUpdate = true;
       geo.attributes.aLife.needsUpdate = true;

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { GATE } from '../world/terrain.js';
+import { sceneClock } from '../world/worldClock.js';
+import { seededRng } from '../world/ambientClock.js';
 
 const MAX_P = 320;
 
@@ -32,9 +34,10 @@ export class FX {
     this.makeTelegraphs();
   }
 
-  emit(x, y, z, vx, vy, vz, c, size, life, g = 9) {
+  /** One particle. `spin` ([turn, turn speed]) fixes its tumble, for puffs every screen draws alike (ambientClock.js). */
+  emit(x, y, z, vx, vy, vz, c, size, life, g = 9, spin = null) {
     if (this.particles.length >= MAX_P) this.particles.shift();
-    this.particles.push({ x, y, z, vx, vy, vz, life, max: life, size, c, g, rx: Math.random() * 6, rv: (Math.random() - 0.5) * 14 });
+    this.particles.push({ x, y, z, vx, vy, vz, life, max: life, size, c, g, rx: spin ? spin[0] : Math.random() * 6, rv: spin ? spin[1] : (Math.random() - 0.5) * 14 });
   }
 
   /** Directional hit sparks plus a short white flash at the contact point. */
@@ -197,9 +200,12 @@ export class FX {
     const n = this.quality.motes;
     const pos = new Float32Array(n * 3);
     const seed = new Float32Array(n * 4);
+    // Fixed in the world by fixed seeds and moved by World 1's clock (update), so every screen has the same motes and
+    // fireflies in the same places; a lower quality shows the first of them.
     for (let i = 0; i < n; i++) {
-      pos.set([Math.random() * 56, Math.random() * 11, Math.random() * 56], i * 3);
-      seed.set([Math.random(), Math.random(), Math.random(), Math.random()], i * 4);
+      const rng = seededRng(0xf1ef, i);
+      pos.set([rng() * 56, rng() * 11, rng() * 56], i * 3);
+      seed.set([rng(), rng(), rng(), rng()], i * 4);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -333,7 +339,7 @@ export class FX {
 
   update(dt, time, focus, scaleFactor, night, forestAmt) {
     this.time = time;
-    this.moteMat.uniforms.uTime.value = time;
+    this.moteMat.uniforms.uTime.value = sceneClock();
     this.moteMat.uniforms.uFocus.value.copy(focus);
     this.moteMat.uniforms.uScale.value = scaleFactor;
     this.moteMat.uniforms.uNight.value = night;

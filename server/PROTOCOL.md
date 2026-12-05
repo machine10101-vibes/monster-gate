@@ -457,3 +457,37 @@ or fails. The coordinates only check whether the client and server agree;
 World 1 saves its own accepted pose. A temporary Rift or arena uses its
 server-owned return location. A failed or stale checkpoint leaves the client
 signed in so it can retry without losing the local save.
+
+## Ground items (server/ground.js)
+
+Stacks dropped from the bag on World 1 are World 1's: every hunter in view sees the same stack in the same place, and a
+hunter who walks up later sees what still lies there.
+
+- `ground_drop` `{ kind: good|part|material|gear|held, item, qty, request_id }`: checked with `cleanGroundDrop`
+  (known items only, whole numbers, gear one at a time, at most 999), at most 30 stacks per hunter and 800 in the
+  world, 3 a second (burst 8). For a signed-in hunter the stack leaves World 1's record inside the market's serial
+  chain (the same chain as Exchange and trades, so a drop cannot race a trade). Replies `social_result`
+  `{ ok, ground_id, shared }`; on refusal `code` is `ground_*`.
+  - `shared: true` (anyone signed in may take it) only when the record held the whole stack and the item can be paid
+    by `grant_world_reward` (goods, materials and the boss-drop gear list; any gear once migration
+    20261205210000_world_reward_ground_items.sql is applied and the server runs with `GROUND_GEAR_GRANTS=1`).
+  - Otherwise (a guest, a potion World 1 keeps no count of, more than the record held) the stack is shown to everyone
+    but only its dropper can pick it up, and what the record gave up is paid back to them.
+- `ground_take` `{ ground_id, request_id }`: within 4.5 units, after it has sat 1.5 s (its dropper may take it at
+  once). Once only: the stack is marked while it is paid, then paid with `grantOnce` under reward id
+  `ground:<id>` (unique, so a retry or a second taker can never be paid twice).
+- Server to client: `ground_item` `{ id, kind, item, qty, x, y, z, fx, fz, age, shared, mine, by }` when a stack comes
+  into view (age in ms since the drop, so the toss and bob line up); `ground_gone` `{ id, taker }` when it is taken
+  (`taker` absent when it crumbled away) or `{ id, away: true }` when it left view; `ground_taken`
+  `{ id, kind, item, qty }` to the hunter who got it. Stacks crumble after 3 minutes. World 1 keeps them in memory
+  only: a restart clears the ground.
+
+## Act additions (src/net/hunterAct.js)
+
+- `sc: 1` while the hunter has a storage crate open: the lid stands open on every screen within 4.8 units.
+- `pe[10]`: the pet's stride (where its legs are in their cycle, radians 0..2π). Acts from older clients with ten
+  elements still pass.
+- `hunter_fx` `{ k: 'guard', a: 'barrier'|'phase', ... }` also counts on World 1: the guard must be worn (gear_report
+  `ench`), follow a monster's blow within 1.5 s, and is limited by a credit that grows only by the worn chance on each
+  blow (at most 2 banked). Mana Shield then lowers the next 3 s of monster damage (up to 30%), Phase makes the
+  hunter untouchable by monsters for its time (at most 1.5 s).

@@ -29,6 +29,7 @@ import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN
 
 import { WorldTrade } from './trade.js';
 import { WorldMarket } from './market.js';
+import { WorldGround } from './ground.js';
 import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE_STATES, giantSkillHits, pickGiantSkill } from '../src/data/giantBudge.js';
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
 import { VARKARN_COOLDOWN, VARKARN_RAGE, VARKARN_REGROW, VARKARN_SKILLS, VARKARN_STATES, varkarnSkillHits, pickVarkarnSkill } from '../src/data/varkarn.js';
@@ -46,7 +47,12 @@ import { QUAGMAW_DEN } from '../src/data/quagmawDen.js';
 import { GRIMTHRESH_COOLDOWN, GRIMTHRESH_LUNGE, GRIMTHRESH_RAGE, GRIMTHRESH_SKILLS, GRIMTHRESH_STATES, grimthreshSkillHits, pickGrimthreshSkill } from '../src/data/grimthresh.js';
 import { GRIMTHRESH_DEN } from '../src/data/grimthreshDen.js';
 import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '../src/net/hunterFx.js';
+import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
+
+/** An armor guard is claimed this soon after the blow that fired it (claimGuard), and no more are banked than this. */
+const GUARD_CLAIM_MS = 1500;
+const GUARD_CREDIT_MAX = 2;
 
 /** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
 const GIANT_BUDGE_KIT = { skills: GIANT_BUDGE_SKILLS, cooldown: GIANT_BUDGE_COOLDOWN, rage: GIANT_BUDGE_RAGE, hits: giantSkillHits, pick: pickGiantSkill, ring: BUDGE_NEST.ring, speed: 2.8 };
@@ -297,6 +303,8 @@ export class World {
     this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom });
     this.market = new WorldMarket(this);
     this.trade = new WorldTrade(this);
+    // Items dropped from bags: one list for the whole world (server/ground.js).
+    this.ground = new WorldGround(this);
   }
 
   async idle() {
@@ -460,6 +468,8 @@ export class World {
       else if (msg.type === 'fire_light') this.lightFire(session, msg);
       else if (msg.type === 'loot_roll_choice') this.lootChoice(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'loot_corpse') this.lootCorpse(session, msg).catch((err) => this.actionError(session, err));
+      else if (msg.type === 'ground_drop') this.ground.drop(session, msg).catch((err) => this.actionError(session, err));
+      else if (msg.type === 'ground_take') this.ground.take(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'pvp_queue') this.pvp.enqueue(session, String(msg.mode || '1v1'));
       else if (msg.type === 'pvp_confirm') this.pvp.confirm(session, msg.proposal_id, msg.accept === true);
       else if (msg.type === 'pvp_cancel') this.pvp.cancel(session);
@@ -1031,6 +1041,7 @@ export class World {
     if (at && Math.hypot(at.x - session.x, at.z - session.z) > 40) return;
     if (!session.fxBucket) session.fxBucket = createBucket(16, 32, this.now);
     if (!session.fxBucket.take()) return;
+    if (fx.k === 'guard') this.claimGuard(session, fx);
     for (const observer of this.players.values()) {
       if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
       this._send(observer.ws, 'hunter_fx', { caster_id: session.id, ...fx });
@@ -1911,12 +1922,45 @@ export class World {
   }
 
   /** Ordinary and special monster strikes share the solo armor and Defense calculation. */
+  /**
+   * An armor guard the hunter's screen fired on a blow World 1 dealt (src/systems/enchanting.js onEnchantHurt): Mana
+   * Shield's barrier and Phantom's phase count here too, as they do off World 1. Only from armor enchantments the
+   * hunter wears (their gear_report), only just after a blow, and no more often than the worn chance allows: each
+   * blow earns the chance of a guard (12% Mana Shield, 10% Phantom), a guard spends one whole.
+   */
+  claimGuard(session, fx) {
+    if (fx.a !== 'barrier' && fx.a !== 'phase') return false;
+    const worn = session.liveVisual?.ench?.a || [];
+    if (!worn.includes(fx.e)) return false;
+    const g = armorGuards(worn.map((id) => ENCHANT_BY_ID[id]).filter(Boolean))[fx.a];
+    const t = this.now();
+    if (!g || !(t - (session.lastMonsterHitAt || -1e9) <= GUARD_CLAIM_MS)) return false;
+    const credit = (session.guardCredit ||= {});
+    if ((credit[fx.a] ?? 1) < 1) return false;
+    credit[fx.a] = (credit[fx.a] ?? 1) - 1;
+    if (fx.a === 'barrier') {
+      session.barrierUntil = t + 3000;
+      session.barrierDr = Math.min(0.3, Number(g.power) || 0);
+    } else session.phaseUntil = t + Math.min(1.5, Number(g.power) || 0) * 1000;
+    return true;
+  }
+
   hurtByMonster(monster, target, damage, t) {
+    // Phantom: faded from the world, as invulnerable as on the hunter's own screen.
+    if (t < (target.phaseUntil || 0)) return;
     const oldHp = target.hp;
     const weapon = worldCombatItem(target);
-    const reduction = armorReduction(target.combatArmor ?? target.armor, weapon);
+    // Mana Shield: 30% less, inside the usual ceiling on damage reduction (Player.hurt).
+    const barrier = t < (target.barrierUntil || 0) ? target.barrierDr || 0 : 0;
+    const reduction = Math.min(0.72, armorReduction(target.combatArmor ?? target.armor, weapon) + barrier);
     target.hp = Math.max(0, oldHp - mitigatedDamage(Math.max(1, damage || 2), levelForXp(target.defenseXp || 0), reduction));
     target.lastMonsterHitAt = t;
+    // Each blow earns the worn chance of each armor guard (claimGuard).
+    if (target.liveVisual?.ench?.a?.length) {
+      const guards = armorGuards(target.liveVisual.ench.a.map((id) => ENCHANT_BY_ID[id]).filter(Boolean));
+      const credit = (target.guardCredit ||= {});
+      for (const type of ['barrier', 'phase']) if (guards[type]) credit[type] = Math.min(GUARD_CREDIT_MAX, (credit[type] ?? 1) + guards[type].chance);
+    }
     this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: oldHp - target.hp, hp: target.hp });
     this.dirty.add(target.id);
     this.social.onHp(target, oldHp);
@@ -1948,6 +1992,7 @@ export class World {
     this.combatLoot.tick().catch((err) => console.warn('combatLoot.tick', err?.message || err));
     this.tickUncontrolledMonsters(t);
     this.tickRiftRuns(t);
+    this.ground.tick(t);
 
     this.tickCount += 1;
     const farTick = this.tickCount % this.farEvery === 0;

@@ -809,13 +809,26 @@ export function buildPetModel(kind, opts = {}) {
   return { root, parts, kind, tris: k.tris, rest };
 }
 
+/** How fast a pet's legs cycle (radians a second) at a pace (0 idle .. 1 trot .. 1.6 run). */
+export function petStrideRate(kind, speed) {
+  const def = DEFS[kind] || DEFS.wolf;
+  return (5.5 + Math.max(0, speed) * 6) / def.gait;
+}
+
+/** The stride run so far, moved on by dt at a pace, kept within one turn. */
+export function petStride(phase, kind, speed, dt) {
+  const TAU = Math.PI * 2;
+  const next = (Number(phase) || 0) + petStrideRate(kind, speed) * Math.max(0, dt);
+  return ((next % TAU) + TAU) % TAU;
+}
+
 /**
  * Poses a pet at time t (seconds).
  *  speed  0 idle .. 1 trot .. 1.5+ run: scales leg swing, stride rate and body bob.
  *  attack 0..1: lunges the body and head forward and opens the jaw.
  * Idle motion (breathing, tail sway, head look, ear flicks) always runs, damped while moving.
  */
-export function animatePet(model, t, { speed = 0, attack = 0 } = {}) {
+export function animatePet(model, t, { speed = 0, attack = 0, phase = null } = {}) {
   const p = model.parts;
   const def = DEFS[model.kind] || DEFS.wolf;
   const rest = model.rest;
@@ -825,9 +838,9 @@ export function animatePet(model, t, { speed = 0, attack = 0 } = {}) {
   const atk = clamp(attack, 0, 1);
   const seed = model.kind.length * 1.7;
 
-  // Stride: quicker and longer as speed rises; diagonal pairs move together (trot).
-  const rate = (5.5 + sp * 6) / def.gait;
-  const ph = t * rate;
+  // Stride: quicker and longer as speed rises; diagonal pairs move together (trot). `phase`, when given, is the stride
+  // already run (petStride): a pet out in the world steps by it, so its owner's screen and every other step alike.
+  const ph = Number.isFinite(phase) ? phase : t * petStrideRate(model.kind, sp);
   const amp = clamp(sp, 0, 1.6) * 0.55;
   for (const leg of p.legs) {
     const a = ph + leg.phase;

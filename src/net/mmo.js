@@ -568,6 +568,15 @@ export class MmoClient {
     }
     if (msg.type === 'pvp_hit') {
       if (msg.target === this.you?.id) {
+        const player = this.game?.player;
+        // The struck hunter flushes red and the blow bursts from the attacker's side, as a monster's blow does: on
+        // this screen, and (Player.hurtFx tells the world; the act carries the flush) on every screen in the arena.
+        if (player?.pos && Number(msg.damage) > 0) {
+          const by = this.game.remotes?.get?.(msg.attacker);
+          const f = player.facing;
+          player.hurtT = Math.max(player.hurtT || 0, 0.35);
+          player.hurtFx?.(Number.isFinite(by?.x) ? by.x : player.pos.x + (f?.x || 0), Number.isFinite(by?.z) ? by.z : player.pos.z + (f?.z || 1), false);
+        }
         if (this.game?.player) { this.game.player.hp = msg.hp; if (msg.defeated) { this.game.player.dead = true; this.game.player.setState?.('dead', 1); } this.game.refreshHud?.(); }
         this.updatePvpBoard(msg.damage ? `You took ${msg.damage} damage. ${msg.hp} HP remaining.` : 'Your opponent missed.');
       } else if (msg.attacker === this.you?.id && !msg.damage) {
@@ -695,6 +704,19 @@ export class MmoClient {
       return;
     }
     if (msg.type === 'loot_corpse_result') return;
+    // Items dropped from bags (server/ground.js): one list, shown on every screen nearby.
+    if (msg.type === 'ground_item') {
+      this.game?.onGroundItem?.(msg);
+      return;
+    }
+    if (msg.type === 'ground_gone') {
+      this.game?.onGroundGone?.(msg);
+      return;
+    }
+    if (msg.type === 'ground_taken') {
+      this.game?.onGroundTaken?.(msg);
+      return;
+    }
     if (msg.type === 'loot_roll') {
       this.showLootRoll(msg);
       return;
@@ -792,6 +814,8 @@ export class MmoClient {
       this.authRetried = false;
       this.attempt = 0;
       this.you = msg.you || null;
+      // A new session: World 1 tells the ground items in view afresh.
+      this.game?.clearGroundItems?.();
       this.updatePvpBoard();
       this.game?.syncPvpRank?.();
       this.features = Array.isArray(msg.features) ? msg.features.slice() : [];
@@ -1257,6 +1281,21 @@ export class MmoClient {
     if (!this.ws || this.ws.readyState !== 1 || !corpseId) return false;
     this.ws.send(encode('loot_corpse', { corpse_id: String(corpseId), index: which === 'all' ? 'all' : Number(which) }));
     return true;
+  }
+
+  /** True while World 1 can keep what this hunter drops (server/ground.js). */
+  get groundReady() {
+    return !this.closed && this.ws?.readyState === 1 && !!this.you;
+  }
+
+  /** Ask World 1 to lay a bag stack on the ground. Resolves with { ok, code, message }. */
+  dropToGround(kind, item, qty) {
+    return this.send('ground_drop', { kind, item: String(item), qty: Math.max(1, Math.floor(Number(qty) || 1)) });
+  }
+
+  /** Ask World 1 for a stack lying on the ground. What arrives comes as ground_taken. */
+  takeFromGround(id) {
+    return this.send('ground_take', { ground_id: String(id) });
   }
 
   chooseLoot(rollId, choice) {
