@@ -1679,3 +1679,8 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - membership function: product on quotes (KLV/CRO/SOL), slots op, KLV matching restricted to same product. admin/subscriptions: slot sales counted apart from paid members.
 - Client: buyCharacterSlot() reuses the pay window (title, one $3 plan, Buy Slot, no free-code box); character select shows "n / limit character slots" and "Unlock Slot · $3" when full.
 - Tests: character-slots (6), roster-new-account, gatepass-multichain, membership-pass-codes, klever-payment-loader, mg-theme, mg-character-sync-guard — 34/34 pass. Headless Chrome: slot window CRO flow end to end with mocked server; Gate Pass window unchanged.
+
+## 2026-12-05 character slots live
+- Migration character_slots applied to production (2 accounts grandfathered: base 2 and 4). membership v17, admin v14 deployed. PR #438 merged (8c06379); GitHub Pages publish succeeded.
+- Not done (by decision): rejecting account saves that exceed the slot limit — a refused save marks the device's saves refused and stops sync, so an honest two-device race could cost a player cloud sync. Limit is enforced at create/restore in the game.
+- Owner to verify: buy one slot with a small real payment.
