@@ -1649,4 +1649,6 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Optionally set `SOLANA_RPC_URL` to a dedicated RPC.
 - Apply the migration before deploying the membership and admin functions.
 
-**Commit / deploy:** see the PR; not merged; not deployed.
+**CI on PR #436 (commit f014c65):** `test-and-build` passed (`npm ci`, full `npm test`, production `npm run build`); `verify` and `verify-xp-persistence` passed.
+
+**Commit / deploy:** f014c65 on `claude/gatepass-cro-sol-referrals`, PR #436; not merged; migration and edge functions not deployed.
