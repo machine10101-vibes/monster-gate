@@ -553,7 +553,7 @@ export function animate(m, dt, ctx) {
   let rootY = Math.abs(Math.sin(m.step)) * 0.05 * walk;
   let rootX = 0;
   let crouch = 0;
-  let fire = enraged ? 1.35 : 1;
+  let fire = enraged ? 1.18 : 1;
   let spin = null;
   // Arms: [upper about x, spread about z, forearm about x]; 0 is the left (the flail), 1 the right (the scythe).
   const arm = [[0.08, 0.12, -0.25], [0.05, 0.1, -0.2]];
@@ -743,7 +743,7 @@ export function animate(m, dt, ctx) {
     scy[2] = -0.6 * we;
     chestX = -0.38 * we;
     headX = -0.4 * we;
-    fire *= 1 + 0.9 * we;
+    fire *= 1 + 0.25 * we;
     if (g && Math.random() < dt * 60) {
       try {
         const a = Math.random() * TAU;
@@ -757,7 +757,7 @@ export function animate(m, dt, ctx) {
     arm[1] = [-0.4 - 0.5 * d, 1.25 + 0.2 * d, -0.15];
     chestX = -0.38 + 0.2 * d;
     headX = -0.4 + 0.2 * d;
-    fire *= 1.9 + 0.5 * (1 - sk) - 0.9 * sk;
+    fire *= 1.25 + 0.12 * (1 - sk) - 0.25 * sk;
     rootY -= 0.15 * d;
     fast = kf;
   } else if (st === 'recover') {
@@ -795,7 +795,7 @@ export function animate(m, dt, ctx) {
   approach(p.head.rotation, 'y', headY, k);
   approach(p.head.rotation, 'z', headZ, k);
   p.hat.rotation.z = Math.sin(t * 1.7) * 0.03 + Math.sin(m.step) * 0.04 * walk;
-  p.hat.rotation.x = -Math.max(0, -p.head.rotation.x) * 0.25;
+  p.hat.rotation.x = -0.1 - Math.max(0, -p.head.rotation.x) * 0.25;
   p.arms.forEach((A, i) => {
     approach(A.a.rotation, 'x', arm[i][0], fast);
     approach(A.a.rotation, 'z', A.side * arm[i][1], fast);
@@ -840,10 +840,10 @@ export function animate(m, dt, ctx) {
   // The glow of the windup on his straw, and a red heat over all of him when he rages.
   const em = m.model.mat.emissive;
   if (wind) {
-    const pulse = 0.06 + Math.sin(bt * 22) * 0.03 + wk * 0.07;
+    const pulse = 0.012 + Math.sin(bt * 22) * 0.006 + wk * 0.018;
     em.setRGB(pulse, pulse * 0.4, pulse * 0.08);
   } else if (enraged) {
-    const pulse = 0.07 + Math.sin(t * 4.5) * 0.04;
+    const pulse = 0.018 + Math.sin(t * 4.5) * 0.01;
     em.setRGB(pulse, pulse * 0.25, 0);
   }
   // Chaff and embers drift off him always; embers rain round him when he rages.

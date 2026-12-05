@@ -167,7 +167,7 @@ function gourdShell(x, y, z, u) {
   const fy = y - cy;
   if (z > cz + 6 && carved(fx, fy)) return null;
   // The cut edges show the pale flesh of the rind.
-  if (z > cz + 6 && (carved(fx + 1, fy) || carved(fx - 1, fy) || carved(fx, fy + 1) || carved(fx, fy - 1))) return jitter(C.gourdRind, 0.05, h(x, y, z, 401));
+  if (z > cz + 6 && (carved(fx + 0.7, fy) || carved(fx - 0.7, fy) || carved(fx, fy + 0.7) || carved(fx, fy - 0.7))) return jitter(C.gourdRind, 0.05, h(x, y, z, 401));
   if (rib < 0.12) return jitter(C.gourdLo, 0.05, h(x, y, z, 402));
   const blotch = h(x / 3, y / 3, z / 3, 403);
   const c = blotch > 0.88 ? C.strawLo : rib > 0.75 ? (y > cy + 4 ? C.gourdHi : C.gourdMid) : C.gourd;
@@ -243,10 +243,10 @@ function sculptGrimthresh() {
           const front = Math.cos(ang) > 0.25;
           // Ribs: hoops round the cage every five units; staves: meridians crossing them.
           const ribV = frac((y + 0.5 - cy + 40) / 5.2);
-          const rib = ribV < (front ? 0.36 : 0.42);
-          const stave = frac((ang + Math.PI) / (Math.PI * 2) * (front ? 9 : 16)) < (front ? 0.12 : 0.22);
+          const rib = ribV < (front ? 0.28 : 0.42);
+          const stave = frac((ang + Math.PI) / (Math.PI * 2) * (front ? 8 : 16)) < (front ? 0.09 : 0.22);
           // The sternum: a broad woven plate down the front with the ribs bent into it.
-          const sternum = front && Math.abs(x + 0.5 - cx) < 2.6 && y < cy + 10;
+          const sternum = front && Math.abs(x + 0.5 - cx) < 1.8 && y < cy + 8;
           if (!rib && !stave && !sternum) continue;
           const u = ang * 14;
           R.set(x, y, z, sternum ? weave(y * 2, x * 2, x, y, z, 1.6, 3) : weave(u, y, x, y, z, 2.6, 4));
@@ -266,13 +266,13 @@ function sculptGrimthresh() {
           if (d > 1 || d < 0.87) continue;
           if (y + 0.5 > cc[1] + rr[1] * 0.95) continue;
           // The front hangs open: a gap that widens toward the bottom, with lapels folded back.
-          const gap = 9 + (78 - y) * 0.22;
+          const gap = 11.5 + (78 - y) * 0.2;
           if (z > 2 && Math.abs(x + 0.5) < gap) continue;
           const lapel = z > 2 && Math.abs(x + 0.5) < gap + 2.6;
           // Holes burned through, edged in char, and the odd glowing ember in them near the fire.
-          const hole = h(Math.floor(x / 3), Math.floor(y / 3), Math.floor(z / 3), 421) > 0.95 && y > 58 && y < 90;
+          const hole = h(Math.floor(x / 3), Math.floor(y / 3), Math.floor(z / 3), 421) > 0.975 && y > 58 && y < 90;
           if (hole) continue;
-          const singed = h(Math.floor(x / 3), Math.floor((y + 1) / 3), Math.floor(z / 3), 421) > 0.95 || h(Math.floor((x + 1) / 3), Math.floor(y / 3), Math.floor(z / 3), 421) > 0.95;
+          const singed = h(Math.floor(x / 3), Math.floor((y + 1) / 3), Math.floor(z / 3), 421) > 0.975 || h(Math.floor((x + 1) / 3), Math.floor(y / 3), Math.floor(z / 3), 421) > 0.975;
           if (singed) {
             R.set(x, y, z, h(x, y, z, 422) > 0.8 ? C.ember : char(x, y, z), h(x, y, z, 422) > 0.8);
             continue;
@@ -311,7 +311,7 @@ function sculptGrimthresh() {
   {
     const [cx, cy, cz] = CAGE.c;
     // A burning heart: a lump of glowing coal round a core of white fire, and flames climbing to the collar.
-    R.ell([cx, cy - 3, cz], [10, 9, 8], (x, y, z, t, u) => fire(u * 0.95), true);
+    R.ell([cx, cy - 3, cz], [10.5, 9.5, 8.5], (x, y, z, t, u) => fire(u * 0.62), true);
     for (let k = 0; k < 9; k++) {
       const a = (k / 9) * Math.PI * 2 + 0.4;
       const r = 4 + (k % 3) * 2;
@@ -451,11 +451,17 @@ function sculptGrimthresh() {
     R.ell(GOURD.c, GOURD.r, (x, y, z, t, u) => {
       const a = Math.atan2(x - cx, z - cz);
       const k = 0.94 + 0.06 * (Math.cos(a * 8) * 0.5 + 0.5);
-      if (u > k) return null;
-      if (u < k - 0.2) return u < k - 0.28 ? null : C.flame;
+      if (u > k || u < k - 0.2) return null;
       return gourdShell(x, y, z, u);
     });
-    R.ell([cx, cy - 1, cz], [8.6, 6.6, 7.6], (x, y, z, t, u) => fire(0.2 + u * 0.7), true);
+    // The flame inside lights the hollow: a glowing lining just inside the rind, seen through every cut.
+    R.ell(GOURD.c, GOURD.r, (x, y, z, t, u) => {
+      const a = Math.atan2(x - cx, z - cz);
+      const k = 0.94 + 0.06 * (Math.cos(a * 8) * 0.5 + 0.5);
+      if (u >= k - 0.2 || u < k - 0.34) return null;
+      return y > cy + 2 ? C.flame : y > cy - 3 ? C.flameHi : C.flameCore;
+    }, true);
+    R.ell([cx, cy - 1, cz], [7.6, 6, 6.6], (x, y, z, t, u) => fire(0.1 + u * 0.4), true);
     // Flames licking up out of the eyes.
     for (const s of [-1, 1]) {
       R.cap([cx + s * 5.2, cy + 2.6, cz + 9.6], [cx + s * 5.8, cy + 6.4, cz + 11.6], 1.3, 0.3, (x, y, z, t) => fire(0.2 + t * 0.7), [1, 1, 1], true);
@@ -468,33 +474,33 @@ function sculptGrimthresh() {
   // ---------------------------------------------------------------- the hat
   R.own('hat');
   {
-    const hc = [0, 111, 4];
+    const hc = [0, 112, 3];
     // The brim: broad, drooping, tattered and holed, lower at the front where it shades the eyes.
     for (let z = -20; z <= 20; z++)
       for (let x = -20; x <= 20; x++) {
         const r = Math.hypot(x + 0.5, z + 0.5);
         const a = Math.atan2(x + 0.5, z + 0.5);
-        const edge = 19 - h(Math.floor(a * 7), 1, 1, 511) * 3.4;
+        const edge = 18.5 - h(Math.floor(a * 7), 1, 1, 511) * 3.4 - Math.max(0, Math.cos(a)) * 4;
         if (r > edge) continue;
         if (r > 8 && h(Math.floor(x / 2), 0, Math.floor(z / 2), 512) > 0.95) continue;
-        const droop = (r / 19) ** 2 * (3 + Math.cos(a) * 1.8) + Math.sin(a * 3) * 0.4;
+        const droop = (r / 19) ** 2 * (3.4 - Math.cos(a) * 4.2) + Math.sin(a * 3) * 0.4;
         const y = hc[1] - droop;
         const col = r > edge - 1 ? C.hatLo : h(x, 0, z, 513) > 0.85 ? C.hatHi : C.hat;
         R.set(hc[0] + x, y, hc[2] + z, jitter(col, 0.05, h(x, 1, z, 514)));
         R.set(hc[0] + x, y + 0.9, hc[2] + z, jitter(r < edge - 1 ? C.hat : C.hatLo, 0.05, h(x, 2, z, 515)));
       }
     // The crown: tall, dented on top, a twine band with crow feathers and a spray of dry wheat in it.
-    for (let y = 111; y <= 124; y++)
+    for (let y = 112; y <= 125; y++)
       for (let z = -11; z <= 11; z++)
         for (let x = -11; x <= 11; x++) {
-          const t = (y - 111) / 13;
+          const t = (y - 112) / 13;
           const rr = lerp(9.8, 8.2, t) + Math.sin(Math.atan2(x, z) * 3 + y * 0.3) * 0.4;
           const d = Math.hypot(x + 0.5, (z + 0.5) * 1.12);
           if (d > rr) continue;
-          const dent = y > 121 - Math.abs(x + 0.5) * 0.45;
+          const dent = y > 122 - Math.abs(x + 0.5) * 0.45;
           if (dent) continue;
-          if (d < rr - 1.4 && y < 122.5 - Math.abs(x + 0.5) * 0.45) continue;
-          const band = y >= 112 && y <= 114;
+          if (d < rr - 1.4 && y < 123.5 - Math.abs(x + 0.5) * 0.45) continue;
+          const band = y >= 113 && y <= 115;
           R.set(hc[0] + x, y, hc[2] + z, band ? twine(x, y, z) : jitter(h(x, y, z, 521) > 0.8 ? C.hatHi : C.hat, 0.05, h(x, y, z, 522)));
         }
     for (const [dx, len, lean] of [[-2, 11, 0.2], [0, 13, 0.05], [2, 10, -0.15]]) {
@@ -545,11 +551,11 @@ function sculptGrimthresh() {
     const d = Math.hypot((x - fx0) / 17, (y - fy0) / 18.5, (z - fz0) / 13.5);
     if (d > 1.08 || z < fz0 + 4) return null;
     const r = h(gx / 2, gy / 2, gz / 2, 541);
-    if (r > 0.9 && R.exposed(gx, gy, gz)) {
+    if (r > 0.94 && R.exposed(gx, gy, gz)) {
       R.tintG(gx, gy, gz, C.ember, true);
       return null;
     }
-    return r > 0.55 ? char(x, y, z) : null;
+    return r > 0.78 ? char(x, y, z) : null;
   });
   return R;
 }
@@ -563,7 +569,7 @@ const GRIM_SPEC = [
   { id: 'fire', parent: 'chest', pivot: [0, 70, 1] },
   { id: 'bale', parent: 'chest', pivot: [0, 77, -21] },
   { id: 'head', parent: 'chest', pivot: [0, 93, 3] },
-  { id: 'hat', parent: 'head', pivot: [0, 111, 4] },
+  { id: 'hat', parent: 'head', pivot: [0, 112, 3] },
   ...ARMS.flatMap((A) => [
     { id: `${A.id}1`, parent: 'chest', pivot: SX(ARM.shoulder, A.s) },
     { id: `${A.id}2`, parent: `${A.id}1`, pivot: SX(ARM.elbow, A.s) },
@@ -631,7 +637,7 @@ export function buildGrimthresh() {
   const { root, groups: g } = instantiate(grimKind, mat);
   // Two crows perched on him (the hat brim and the left shoulder), and four wheeling round his hat.
   const perched = [
-    { at: g.hat, pos: [-11, 112.4, 12], yaw: 0.7, base: [0, 111, 4] },
+    { at: g.hat, pos: [-12, 112.6, 6], yaw: 0.7, base: [0, 112, 3] },
     { at: g.chest, pos: [20, 96.2, -2], yaw: 1.4, base: [0, 55, -1] },
   ].map((c) => {
     const crow = buildCrow(false);
