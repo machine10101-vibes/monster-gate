@@ -7,7 +7,8 @@ import { supportGripZ } from '../src/entities/hunterArms.js';
 import { SHAFT, FISTS } from '../src/entities/staffKit.js';
 
 const src = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const STAFFS = GEAR.filter((g) => g.wtype === 'staff').map((g) => g.held);
+// The nine resculpted on the shared staff kit; the staffs of later hunts keep their own builders.
+const STAFFS = ['darkstaff', 'budgestaff', 'yetistaff', 'volcstaff', 'varkstaff', 'grandstaff', 'bonestaff', 'rexstaff', 'grandiosestaff'];
 const GLOW = 1 << 25;
 
 const models = new Map();
@@ -28,7 +29,8 @@ function* voxels(kind) {
 }
 
 test('the catalog lists every war staff this suite covers', () => {
-  assert.equal(STAFFS.length, 9);
+  const listed = GEAR.filter((g) => g.wtype === 'staff').map((g) => g.held);
+  for (const kind of STAFFS) assert.ok(listed.includes(kind), kind);
   for (const g of GEAR.filter((x) => x.wtype === 'staff')) {
     assert.equal(g.item.style, 'staff', g.id);
     assert.equal(g.item.spell, true, g.id);
