@@ -139,7 +139,7 @@ test('Skyrend drops Pinionbolt and the Eye of the Tempest, one kill in a hundred
   assert.match(src('../src/systems/rareProcs.js'), /\n {2}skyrend\(game, m, dmg, x, y, z\)/);
   assert.match(src('../src/ui/icons.js'), /ART\.skyrendglaive = \[/);
   assert.match(src('../src/ui/icons.js'), /ART\.skyrendeye = \[/);
-  const sql = src('../supabase/migrations/20261205100000_world_reward_skyrend_drops.sql');
+  const sql = src('../supabase/migrations/20261205130000_world_reward_casindora_round2_drops.sql');
   for (const id of RARE) assert.ok(sql.includes(`'${id}'`), `World 1 may grant ${id}`);
   for (const id of ['velthrascythe', 'velthrabloom', 'bellwardenclaw', 'bellwardenknell']) assert.ok(sql.includes(`'${id}'`), `still grants ${id}`);
 });

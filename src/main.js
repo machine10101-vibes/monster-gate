@@ -100,6 +100,7 @@ import { MORROW_DEN } from './data/morrowgauntDen.js';
 import { BELLWARDEN_DEN } from './data/bellwardenDen.js';
 import { VELTHRA_DEN } from './data/velthraDen.js';
 import { SKYREND_DEN } from './data/skyrendDen.js';
+import { QUAGMAW_DEN } from './data/quagmawDen.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
 import { ZONE, GATE, GUILD, MINE, TOWN } from './world/terrain.js';
 import { OASIS } from './world/desert.js';
@@ -3228,6 +3229,7 @@ class Game {
             this.audio.hurt();
             if (p.kind === 'icebreath') P.chill(2.2);
             else if (p.kind === 'iceboulder') P.chill(2.6);
+            else if (p.slow) P.chill(p.slow);
           }
           struck = true;
         }
@@ -5835,6 +5837,7 @@ class Game {
           sunkenbelfry: BELLWARDEN_DEN.hall,
           briarhearthollow: VELTHRA_DEN.hall,
           thunderholdaerie: SKYREND_DEN.hall,
+          drownedfen: QUAGMAW_DEN.hall,
           pit: MINE,
           guild: GUILD,
           smithy: this.world.smithy,

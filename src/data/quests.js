@@ -965,6 +965,76 @@ export const QUESTS = [
     ],
   },
   {
+    id: 'drownedfen',
+    name: 'The Mire Hydra',
+    series: 'Noreldin',
+    kind: 'quest',
+    points: 6,
+    giver: 'Mira',
+    requires: ['ironhide'],
+    minLevel: 95,
+    reward: { gold: 1700 },
+    blurb: 'Will-o\'-wisps burn over the salt marsh at Saltmarch Hollow, and a black gate has risen among the reeds.',
+    opening:
+      'The eel-fishers of Saltmarch Hollow have pulled their boats up and will not go out. One came into Falenstine soaked to the chest, with a drowned lantern in his hand that would not go out, saying the mere had three heads now.',
+    steps: [
+      {
+        id: 'drownedfen-ask',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Speak with Mira about the gate in Saltmarch Hollow',
+        lines: [
+          'A Monster Gate has opened in the salt marsh at Saltmarch Hollow, west of Falenstine, among the reed beds and the mire pools where the old village drowned. The fishers say the water round it glows at night.',
+          'The marsh folk used to set a lantern adrift on the mere every midwinter, to keep something in the deep water. Then the sea came over the dyke and the lanterns stopped. It came up through the drowned graveyard looking for them, and ate everything down there. Quagmaw, they call her. The Mire Hydra.',
+          'Three heads, each its own beast. The gator bites, the toad spits bog that burns and clings, and the eel breathes marsh gas that will leave you wading. Her necks reach further than you think, and when she sinks into the mire, move: she comes up under you.',
+          'Hurt her badly and the peat grows her a new head, and the gas in her gills catches fire. Bring back her hide, her teeth and those lanterns. The forge has never had anything like them.',
+        ],
+        journal:
+          'Mira says a Monster Gate has opened in the salt marsh at Saltmarch Hollow, west of Falenstine. Beneath it, in the drowned village, lies Quagmaw, the Mire Hydra, a three-headed water-worm that ate the lanterns the marsh folk used to pay it.',
+      },
+      {
+        id: 'drownedfen-descend',
+        kind: 'visit',
+        spot: 'drownedfen',
+        radius: 34,
+        objective: 'Walk through the gate in Saltmarch Hollow and reach the mire at the heart of the Drowned Fen',
+        journal:
+          'The gate let me out on rotting boardwalks over black water, under gnarled bog-oak roots, with drowned lantern posts still burning and wisps drifting over the reeds. The boardwalk wound down to a vast flooded cavern round a mire that bubbled with green light.',
+      },
+      {
+        id: 'drownedfen-boglings',
+        kind: 'kill',
+        types: ['bogling'],
+        count: 5,
+        objective: 'Slay 5 Boglings',
+        journal:
+          'The Boglings lie half sunk in the reeds, waving their lures. Wake one and the whole pack comes, biting and slamming close in and spitting mud that leaves me slow from further off.',
+      },
+      {
+        id: 'drownedfen-quagmaw',
+        kind: 'kill',
+        types: ['quagmaw'],
+        count: 1,
+        objective: 'Defeat Quagmaw, the Mire Hydra',
+        journal:
+          'Her three heads came at me one after another, then all at once when the gator head grew back. I kept out of the toad\'s pools and the eel\'s gas, watched for the mire to boil under my feet, and in the end she sank into the mire and did not come up.',
+      },
+      {
+        id: 'drownedfen-back',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Return to Mira',
+        lines: [
+          'The eel-fishers are putting their boats back out at Saltmarch Hollow. They say the wisps have gone out over the mere.',
+          'The peat will grow her heads back, given time. But the marsh folk are talking about setting a lantern adrift again this midwinter, just in case.',
+          'Take her hide, her teeth and those drowned lanterns to the forge. Mirehide gear never quite dries, and the lanterns in it never go out.',
+        ],
+        journal:
+          'Mira wrote my name on the board beside the Saltmarch gate. Quagmaw will grow back in the mire. The forge can work her hide, teeth and drowned lanterns into Mirehide weapons and armour.',
+      },
+    ],
+  },
+  {
     id: 'gilan-pick',
     name: 'The Missing Pick',
     series: 'Gilantre',

@@ -14,6 +14,7 @@ import { MORROW_MATERIALS } from './materialsMorrowgaunt.js';
 import { BELL_MATERIALS } from './materialsBellwarden.js';
 import { VELTH_MATERIALS } from './materialsVelthra.js';
 import { SKYR_MATERIALS } from './materialsSkyrend.js';
+import { QUAG_MATERIALS } from './materialsQuagmaw.js';
 
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
 const SZ = 0.06;
@@ -357,6 +358,7 @@ const BUILDERS = {
   ...BELL_MATERIALS,
   ...VELTH_MATERIALS,
   ...SKYR_MATERIALS,
+  ...QUAG_MATERIALS,
   budgemembrane: (mat) => membraneModel(mat, BUDGE_MEMBRANE),
   yetihide: (mat) => hideModel(mat, YETI_HIDE),
   rimefur: furModel, glacierclaw: yetiClawModel, yetifang: yetiFangModel, frostshard: frostShardModel, frostheart: frostHeartModel,

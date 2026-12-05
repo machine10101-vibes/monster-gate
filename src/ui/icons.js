@@ -961,6 +961,57 @@ ART.skyrendeye = [
   '................',
   '................',
 ];
+// Quagmaw: moss-slick olive hide, yellowed teeth, peat and glowing wisp-green marsh gas.
+const QUAG_ICON = { q: 'X', l: 'X', g: 'A', G: 'x', v: 'A', V: 'x', m: 'D', n: 'W', y: 'a', b: 'W', e: 'D', E: 'E', t: 'X', h: 'h', o: 'D', O: 'E' };
+ART.quagsword = recolor(ART.darksword, QUAG_ICON);
+ART.quaggreatsword = recolor(ART.darkgreatsword, QUAG_ICON);
+ART.quagdual = recolor(ART.darkdual, QUAG_ICON);
+ART.quaghammer = recolor(ART.darkhammer, QUAG_ICON);
+ART.quagspear = recolor(ART.darkspear, QUAG_ICON);
+ART.quagscythe = recolor(ART.darkscythe, QUAG_ICON);
+ART.quagstaff = recolor(ART.darkstaff, QUAG_ICON);
+ART.quagwand = recolor(ART.darkwand, QUAG_ICON);
+ART.quagshortbow = recolor(ART.darkshortbow, QUAG_ICON);
+ART.quagbow = recolor(ART.darkbow, QUAG_ICON);
+ART.quagcrossbow = recolor(ART.darkcrossbow, QUAG_ICON);
+// The Jawspear of the Mire Hydra: the gator head's own lower jaw, toothed and glowing, on a haft of neck bones.
+ART.quagmawspear = [
+  '..............AX',
+  '.............ADx',
+  '...........XADx.',
+  '...........ADxX.',
+  '.........XADx...',
+  '.........AExX...',
+  '.......XAxx.....',
+  '........Wx......',
+  '.......Q..k.....',
+  '......X...O.....',
+  '.....Q...OhO....',
+  '....W.....k.....',
+  '...X............',
+  '..W.............',
+  '.Q..............',
+  'X...............',
+];
+// Wisp-Lantern of the Mire: a rusted iron cage round a flame of wisp-light on a cord strung with teeth.
+ART.quagmawlantern = [
+  '..X..........X..',
+  '...a........a...',
+  '....D......D....',
+  '.....a....a.....',
+  '......X..X......',
+  '.......kk.......',
+  '.....OkOkOk.....',
+  '.....kDDDDk.....',
+  '.....ODccDO.....',
+  '.....kDuuDk.....',
+  '.....ODccDO.....',
+  '.....kDDDDk.....',
+  '.....OkOkOk.....',
+  '.......XX.......',
+  '........X.......',
+  '........t.......',
+];
 ART.yetisword = recolor(ART.blade, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });
 ART.yetigreatsword = greatsword('i', 'u', 'j', 'F');
 ART.yetidual = recolor(ART.dual, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });

@@ -29,6 +29,7 @@ import { kingAxeVoxels } from './weaponsKing.js';
 import { volcanumWingVoxels, volcanumHeartVoxels } from './weaponsVolcanum.js';
 import { velthWeapons, velthraBloomVoxels, VELTH_THEME } from './weaponsVelthra.js';
 import { skyrWeapons, skyrendEyeVoxels, SKYR_THEME } from './weaponsSkyrend.js';
+import { quagWeapons, quagmawLanternVoxels, QUAG_THEME } from './weaponsQuag.js';
 
 /** Weapons, shields and books are sculpted at half the character voxel size for finer detail. */
 export const WEAPON_SIZE = 0.015;
@@ -37,9 +38,9 @@ const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /** Held kinds that wield a matching blade in each hand. */
-export const DUAL_KINDS = new Set(['dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', 'morrowdual', 'belldual', 'velthdual', 'skyrdual', ...JUNGLE_DUAL]);
+export const DUAL_KINDS = new Set(['dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', 'morrowdual', 'belldual', 'velthdual', 'skyrdual', 'quagdual', ...JUNGLE_DUAL]);
 /** Held kinds whose model is taller than wide (bows). */
-export const TALL_KINDS = new Set(['rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', ...JUNGLE_TALL]);
+export const TALL_KINDS = new Set(['rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', ...JUNGLE_TALL]);
 
 /**
  * Swords are sculpted flat in the horizontal plane. Rolled a quarter turn,
@@ -56,6 +57,7 @@ const EDGE_HOLD = new Set([
   'bellsword', 'bellgreatsword', 'belldual', 'bellwardenclaw',
   'velthsword', 'velthgreatsword', 'velthdual',
   'skyrsword', 'skyrgreatsword', 'skyrdual',
+  'quagsword', 'quaggreatsword', 'quagdual',
   'orcblade',
   'yetisword', 'yetigreatsword', 'yetidual', 'yetikingaxe', 'volcanumwing',
   'demonsword',
@@ -73,7 +75,7 @@ export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => g.wty
  * The same quarter roll that stands a sword on its edge stands that bar
  * up and down. The iron mallet's face is already taller than it is wide.
  */
-const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'varkarnhammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
+const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
 
 /**
  * Resting roll of a weapon in the hand, around the grip.
@@ -183,6 +185,8 @@ const THEMES = {
   velth: VELTH_THEME,
   // Skyrend: tempest hide, talon gold, copper lightning-rod quills and blue-white lightning.
   skyr: SKYR_THEME,
+  // Quagmaw: moss-slick scaled hide, yellowed gator teeth, rusted bog iron, grave reed and glowing marsh gas.
+  quag: QUAG_THEME,
   frost: {
     wrap: 0x8fb0cf, wrapLo: 0x5d84ac, wrapHi: 0xcfe6f6, blade: 0xa9dcff, edge: 0xf2fbff, dark: 0x5d84ac,
     guard: YETI.skin, guardHi: YETI.claw, glow: YETI.glow, glow2: YETI.glowHi, wood: YETI.leather, string: 0xdfeaf4,
@@ -1287,6 +1291,8 @@ const BUILDERS = {
   ...velthWeapons(KIT),
   // Skyrend's set, its two-handed maul and Pinionbolt, the glaive of its own pinion (a rare drop).
   ...skyrWeapons(KIT),
+  // Quagmaw's set, her two-handed maul and the gator head's own jaw on a spear (a rare drop).
+  ...quagWeapons(KIT),
   ...rexWeapons(KIT),
   // The Ravenous Snow Yeti King's greataxe: the same model he carries.
   // A hunter's arms are shorter than his: the same axe, drawn smaller in the hand.
@@ -1325,6 +1331,7 @@ const themeOf = (setId) => {
   if (setId.startsWith('bell')) return THEMES.bell;
   if (setId.startsWith('velth')) return THEMES.velth;
   if (setId.startsWith('skyr')) return THEMES.skyr;
+  if (setId.startsWith('quag')) return THEMES.quag;
   if (setId.startsWith('grand')) return THEMES.grandiose;
   if (setId.startsWith('yeti')) return THEMES.frost;
   return THEMES.budge;
@@ -1387,6 +1394,7 @@ export function buildNecklaceModel(id, worn = false) {
   if (id === 'bellwardenknell') return bellwardenKnellVoxels(KIT, { worn });
   if (id === 'velthrabloom') return velthraBloomVoxels(KIT, { worn });
   if (id === 'skyrendeye') return skyrendEyeVoxels(KIT, { worn });
+  if (id === 'quagmawlantern') return quagmawLanternVoxels(KIT, { worn });
   return null;
 }
 

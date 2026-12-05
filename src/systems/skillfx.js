@@ -12,6 +12,8 @@ const ZAP = [0xffffff, 0xd9ffff, 0x4ad0ff];
 const VOID = [0xf0c8ff, 0xb25cff, 0x6a2cc8];
 const TOXIN = [0xd7ffb0, 0x8fe35a, 0x4aa83a];
 const SAP = [0xfff6c8, 0xffc23a, 0xe0782a, 0x8fe35a];
+const WISP = [0xe8fff6, 0x9affe6, 0x4af0c4, 0x1e7a6c];
+const MUD = [0x8ed636, 0x5a4a2c, 0x3a3020, 0x2a2418];
 const HOLY = [0xfffef6, 0xfff6c4, 0xffe08a, 0xfff2d0];
 
 /* ------------------------------------------------------------------ */
@@ -34,6 +36,10 @@ const STYLES = {
   gravefire: { core: 0xe6fff0, c1: 0x3cff8a, size: 2.4, trail: [0x2ad874, 0.5, 0.36], sparks: [0xc8ffd8, 0x3cff8a, 0x14a85a], rate: 55, smoke: true, smokeCol: 0x9ad8bc, light: 0x3cff8a, coreSize: 0.32 },
   // Velthra's staff and wand: a lobbed bead of glowing amber sap trailing pollen.
   sapbolt: { core: 0xfff6c8, c1: 0xffa21e, size: 2.5, trail: [0xffc23a, 0.6, 0.32], sparks: SAP, rate: 64, light: 0xffb02a, coreSize: 0.38 },
+  // Quagmaw's staff and wand: a drifting will-o'-wisp of marsh-gas light that leads its way to the foe.
+  wispbolt: { core: 0xe8fff6, c1: 0x2ee8b8, size: 2.5, trail: [0x4af0c4, 0.6, 0.4], sparks: WISP, rate: 64, smoke: true, smokeCol: 0x1e3a30, light: 0x4af0c4, coreSize: 0.36 },
+  // A Bogling's spit: a gob of black bog mud with a toxic green froth.
+  mudspit: { core: 0x8ed636, c1: 0x3a3020, size: 2.0, trail: [0x4a4028, 0.42, 0.3], sparks: MUD, rate: 36, smoke: true, smokeCol: 0x2a2418, coreSize: 0.3 },
   orb: { core: 0xf3d6ff, c1: 0xb04dff, size: 2.1, trail: [0xb04dff, 0.36, 0.3], sparks: VOID, rate: 45, coreSize: 0.28 },
   gloom: { core: 0xf0c8ff, c1: 0x7a34e0, size: 2.7, trail: [0x6a2cc8, 0.5, 0.45], sparks: VOID, rate: 55, smoke: true, smokeCol: 0x2a1c44, coreSize: 0.32, homing: true },
   crescent: { core: 0xe9e4ff, c1: 0xb25cff, size: 2.2, trail: [0xb25cff, 0.6, 0.3], sparks: VOID, rate: 50, coreSize: 0 },
@@ -234,6 +240,17 @@ export function endProjectile(game, p, ground) {
       vfx.sparks(x, y, z, SAP, 12, 5, 0.08, 0.45, 6);
       vfx.ring(x, y, z, { axis: 'cam', color: 0x8fe35a, r0: 0.1, r1: 0.9, life: 0.24, thick: 0.12 });
       break;
+    case 'wispbolt':
+      vfx.glow(x, y, z, 0xe8fff6, 1.2, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, 0x2ee8b8, 2.1, 0.3, { grow: 0.5, gain: 0.6 });
+      vfx.sparks(x, y, z, WISP, 12, 4, 0.08, 0.5, -1.5);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0x4af0c4, r0: 0.1, r1: 0.95, life: 0.26, thick: 0.12 });
+      break;
+    case 'mudspit':
+      vfx.sparks(x, y, z, MUD, 10, 4, 0.09, 0.4, 9);
+      game.fx.dust(x, Math.max(y, 0), z, 5, 1, 0x3a3020);
+      vfx.ring(x, Math.max(y - 0.4, 0.05), z, { color: 0x8ed636, r0: 0.1, r1: 0.9, life: 0.3, thick: 0.14 });
+      break;
     case 'lavabolt':
       vfx.glow(x, y, z, 0xffe08a, 1.3, 0.14, { grow: 0.5 });
       vfx.glow(x, y, z, 0xff5a12, 2.1, 0.28, { grow: 0.45, gain: 0.65 });
@@ -389,6 +406,7 @@ const SWING = {
   bellwardenclaw: { c: 0x46f0c0, h: 0xc8fff0 },
   velthgreatsword: { c: 0xff3a5a, h: 0xffd0b0 },
   skyrgreatsword: { c: 0x8ac8ff, h: 0xeaf6ff },
+  quaggreatsword: { c: 0x4af0c4, h: 0xe8fff6 },
   coppergreatsword: { c: 0xffc890, h: 0xffe8c8 },
   irongreatsword: { c: 0xe6edf5, h: 0xffffff },
   steelgreatsword: { c: 0xdde8f5, h: 0xffffff },

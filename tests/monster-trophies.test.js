@@ -8,7 +8,7 @@ import { cleanLook } from '../server/protocol.js';
 
 /** Gear made from a monster wears that monster's parts; smithed gear stays plain. */
 
-const FAMILIES = { budge: 'budgeset', dark: 'darksyceset', volc: 'volcanumset', grand: 'grandioseset', yeti: 'yetiset', vark: 'varkarnset', morrow: 'morrowgauntset', bell: 'bellwardenset', velth: 'velthraset', skyr: 'skyrendset' };
+const FAMILIES = { budge: 'budgeset', dark: 'darksyceset', volc: 'volcanumset', grand: 'grandioseset', yeti: 'yetiset', vark: 'varkarnset', morrow: 'morrowgauntset', bell: 'bellwardenset', velth: 'velthraset', skyr: 'skyrendset', quag: 'quagmawset' };
 const solids = (r) => r.M.data.reduce((n, v) => n + (v ? 1 : 0), 0);
 
 test('every monster family maps its plate, leather and cloth sets to the same trophies', () => {
@@ -22,6 +22,7 @@ test('every monster family maps its plate, leather and cloth sets to the same tr
   for (const set of ['bellwardenset', 'bellwardenleather', 'bellwardencloth']) assert.equal(trophyFamily(set), 'bell');
   for (const set of ['velthraset', 'velthraleather', 'velthracloth']) assert.equal(trophyFamily(set), 'velth');
   for (const set of ['skyrendset', 'skyrendleather', 'skyrendcloth']) assert.equal(trophyFamily(set), 'skyr');
+  for (const set of ['quagmawset', 'quagmawleather', 'quagmawcloth']) assert.equal(trophyFamily(set), 'quag');
   for (const plain of ['iron', 'steel', 'dragonite', 'recruitplate', 'rexset', 'pirateset', '', undefined]) assert.equal(trophyFamily(plain), null, String(plain));
 });
 
@@ -43,9 +44,9 @@ test('each monster family has its own shield and book, not one shared shape', ()
     const r = buildShieldModel(set);
     shapes.add(`${r.M.sx}x${r.M.sy}x${r.M.sz}:${solids(r)}`);
   }
-  assert.equal(shapes.size, 10);
-  const books = new Set(['budgecloth', 'darkcloth', 'volcanumcloth', 'grandiosecloth', 'yeticloth', 'varkarncloth', 'morrowgauntcloth', 'bellwardencloth', 'velthracloth', 'skyrendcloth'].map((s) => solids(buildBookModel(s))));
-  assert.equal(books.size, 10);
+  assert.equal(shapes.size, 11);
+  const books = new Set(['budgecloth', 'darkcloth', 'volcanumcloth', 'grandiosecloth', 'yeticloth', 'varkarncloth', 'morrowgauntcloth', 'bellwardencloth', 'velthracloth', 'skyrendcloth', 'quagmawcloth'].map((s) => solids(buildBookModel(s))));
+  assert.equal(books.size, 11);
 });
 
 test('a hunter in monster armour gains trophy meshes; back trophies give way to a shield', () => {

@@ -189,6 +189,12 @@ function caveMapLabels(cave) {
       { name: 'The Thunderhold Aerie', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
     ];
   }
+  if (cave.kind === 'quagmaw') {
+    return [
+      { name: 'Quagmaw, the Mire Hydra', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Drowned Fen', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
   if (cave.kind === 'budge') {
     return [
       { name: 'Giant Budge Dragon', x: cave.nest.x, z: cave.nest.z - 3 },

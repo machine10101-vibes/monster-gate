@@ -189,6 +189,26 @@ const heads = {
     form([[-25,8],[-23,3],[-25,2],[-23,-3],[-24,2],[-22,3],[-24,8]], 9, t.glow, t.glow2, true);
     form([[25,8],[23,3],[25,2],[23,-3],[24,2],[22,3],[24,8]], 9, t.glow, t.glow2, true);
   },
+  // Quagmaw: a lump of rusted bog iron grown over with peat and barnacles round a drowned lantern burning in each
+  // face, gator teeth along its crown and spur, and grave reeds sprouting from the top.
+  quaghammer(form, oval, t) {
+    form([[-15,-6],[-18,1],[-15,9],[-7,12],[3,11],[11,12],[16,5],[16,-4],[9,-9],[-1,-7],[-9,-9]], 7, t.guard, t.guardHi);
+    form([[-17,-2],[-10,-6],[2,-5],[14,-3],[15,1],[3,-2],[-9,-3],[-16,1]], 8, t.wood, t.wrapLo);
+    form([[-13,8],[-6,11],[4,10],[12,10],[11,13],[3,13],[-6,14],[-12,12]], 8, t.wrap, t.membraneHi);
+    for (const x of [-12, -6, 0, 6, 12]) form([[x - 2,12],[x,19 + (x === 0 ? 3 : 0)],[x + 2,12]], 3, t.horn, t.hornDark);
+    form([[16,-2],[24,-5],[28,0],[23,-1],[16,3]], 3, t.horn, t.claw);
+    form([[-17,0],[-24,-3],[-28,2],[-24,2],[-17,5]], 3, t.horn, t.claw);
+    for (const [x, h] of [[-4, 23], [-2, 26], [2, 22]]) form([[x - 1,13],[x,h],[x + 1,13]], 1.6, t.string, t.wood);
+    form([[-3,22],[-2,27],[-1,22]], 2.6, t.wood, t.wood);
+    oval(-9, 2, 4.8, 4.8, 8.4, t.guard);
+    oval(-9, 2, 3.2, 3.2, 9.2, t.glow, true);
+    oval(-9, 2, 1.5, 1.5, 9.8, t.glow2, true);
+    oval(8, 2, 4.8, 4.8, 8.4, t.guard);
+    oval(8, 2, 3.2, 3.2, 9.2, t.glow, true);
+    oval(8, 2, 1.5, 1.5, 9.8, t.glow2, true);
+    oval(-14, 7, 1.4, 1.4, 8.8, t.edge);
+    oval(13, -5, 1.2, 1.2, 8.8, t.edge);
+  },
   // Varkarn's own rare drop: a burning shard of the living vein clamped between gold-banded chitin plates,
   // a tusk sweeping off each face, horn spikes over the crystal and a ruby eye on either cheek.
   varkarnhammer(form, oval, t) {
@@ -302,8 +322,10 @@ const heads = {
 
 export function monsterHandHammers(kit) {
   const { budge, dark, frost, volcanum, iron, orc, tide, vark, morrow, bell, velth, skyr } = kit.THEMES;
+  const { quag } = kit.THEMES;
   const grips = {
     budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, morrowhammer: morrow, bellhammer: bell, velthhammer: velth, skyrhammer: skyr, varkarnhammer: vark,
+    quaghammer: quag,
     rexhammer: orc, holyhammer: iron, tigerhammer: budge, raptorhammer: orc,
     piratehammer: iron, cursedhammer: orc, sandwormhammer: orc,
     scorpionhammer: orc, orcwarhammer: orc, demonhammer: volcanum, wardenhammer: iron,
