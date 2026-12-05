@@ -11,6 +11,14 @@
  *   Snow Yeti   tusks, an ice crown, shaggy fur mantle and cuffs, icicles and ice claws
  *   Varkarn     mammoth tusks and ruby eyes on the helm, a spiked gold-banded carapace dome on the back,
  *               domed chitin pauldrons, lapped bracers, tusk knee guards and fur at every edge
+ *   Morrowgaunt a crown of antlers hung with a grave lantern on the helm, a ribcage of bone over green fire on the
+ *               back, antler-tined pauldrons with shroud, bone bracers, bronze knee bosses and bronze hooves
+ *   Bellwarden  crab eye stalks and a verdigris bell spire on the helm, a little drowned belfry on the back,
+ *               crab-claw pauldrons, a cutting-claw spur on the arm, barnacles, starfish and kelp
+ *   Skyrend     a crest of lit copper quills, white ear tufts and a gold beak-brow on the helm, half-spread wings
+ *               and a storm eye on the back, pinion pauldrons, fletched forearms and gold eagle talons
+ *   Quagmaw     toad eyes, a row of gator teeth and a glowing eel lure on the helm, a hump of moss-slick hide sprouting
+ *               grave reeds over a drowned lantern on the back, gator-snout pauldrons, fang spurs, webbed claws
  *
  * Trophies are sculpted in the frame of the joint they hang from, in voxels of
  * TROPHY_SIZE (three to a body voxel): x to the hunter's right, y up, z forward.
@@ -22,6 +30,17 @@ import { VOLC } from '../data/volcanum.js';
 import { YETI } from '../data/yeti.js';
 import { VARK } from '../data/varkarn.js';
 import { chitin, rubyEye, V_TUSK, V_CRYSTAL, V_FUR } from './weaponsVark.js';
+import { MORROW } from '../data/morrowgaunt.js';
+import { M_ANTLER, M_FIRE } from './weaponsMorrow.js';
+import { BELL } from '../data/bellwarden.js';
+import { VEL } from '../data/velthra.js';
+import { bark as velBark, bloom, V_THORN } from './weaponsVelthra.js';
+import { SKY } from '../data/skyrend.js';
+import { feather as skyFeather, lightning as skyLightning, stormEye as skyEye, copperCol as skyCopper } from './weaponsSkyrend.js';
+import { QUAG } from '../data/quagmaw.js';
+import { hideCol as quagHide, Q_TOOTH, Q_WISP } from './weaponsQuag.js';
+import { GRIM } from '../data/grimthresh.js';
+import { rustIron, gourdLantern, wickerCage, G_TINE } from './weaponsGrim.js';
 import { J, shade, mix, hash3, curve, tube, horn, crystal, eyeGem, scaleCol, vnoise } from './monsterKit.js';
 
 export const TROPHY_SIZE = 0.01;
@@ -35,6 +54,12 @@ export function trophyFamily(setId) {
   if (id.startsWith('grandiose')) return 'grand';
   if (id.startsWith('yeti')) return 'yeti';
   if (id.startsWith('vark')) return 'vark';
+  if (id.startsWith('morrow')) return 'morrow';
+  if (id.startsWith('bellwarden')) return 'bell';
+  if (id.startsWith('velth')) return 'velth';
+  if (id.startsWith('skyr')) return 'skyr';
+  if (id.startsWith('quag')) return 'quag';
+  if (id.startsWith('grimthresh')) return 'grim';
   return null;
 }
 
@@ -348,6 +373,626 @@ FAMILY.vark = {
   },
 };
 
+/* ---------------------------- Morrowgaunt ---------------------------- */
+
+const MW = MORROW;
+/** Barrow bronze, green with verdigris in patches. */
+const mBronze = (x, y, z, seed = 520) => J(hash3(x >> 1, y >> 1, z >> 1, seed) > 0.78 ? MW.verdigris : (x + y + z) % 5 === 0 ? MW.bronzeHi : MW.bronze, x, y, z, seed + 1, 0.04);
+
+/** A small grave lantern hanging down (-y) from p: a chain, a bronze cage and a green flame. */
+function graveLantern(c, p, s = 1, chain = 4, seed = 521) {
+  const [x, y, z] = p;
+  for (let k = 0; k < chain; k++) c.set(x, y - k, z, k % 2 ? MW.iron : MW.ironHi);
+  const top = y - chain;
+  const h = Math.round(7 * s);
+  const w = Math.max(2, Math.round(2.4 * s));
+  for (let yy = top - h; yy <= top; yy++)
+    for (let zz = z - w; zz <= z + w; zz++)
+      for (let xx = x - w; xx <= x + w; xx++) {
+        const rim = yy === top || yy === top - h;
+        const bar = (xx === x - w || xx === x + w) && (zz === z - w || zz === z + w);
+        if (rim || bar) c.set(xx, yy, zz, mBronze(xx, yy, zz, seed));
+        else if (Math.abs(xx - x) < w - 0.5 && Math.abs(zz - z) < w - 0.5) c.set(xx, yy, zz, yy > top - h * 0.45 ? MW.fire : MW.fireHi, true);
+      }
+}
+
+/** Strips of grey shroud hanging down (-y) along x from x0 to x1 at depth z. */
+function shroudStrips(c, x0, x1, y, z, len, seed = 522) {
+  for (let x = x0; x <= x1; x++) {
+    const l = len - Math.round(hash3(x, seed, 0, 523) * len * 0.45);
+    for (let k = 0; k < l; k++) c.set(x, y - k, z + Math.round(Math.sin(k * 0.3 + x) * 0.6), J(k > l - 3 ? MW.shroudLo : (x + k) % 5 === 0 ? MW.shroudHi : MW.shroud, x, k, z, seed + 1, 0.05));
+  }
+}
+
+FAMILY.morrow = {
+  head(c) {
+    for (const s of [-1, 1]) {
+      // An antler beam each side, branching up and back off the brow, tines along it.
+      const beam = bez([s * 12, 34, 4], [s * 26, 48, 0], [s * 30, 66, -10]);
+      horn(c, beam, 3.4, 0.8, M_ANTLER, { ridges: 7, seed: 524, tipFrom: 0.88 });
+      for (const [k, dx, dy, dz] of [[0.3, 4, 10, 6], [0.55, -2, 12, 2], [0.8, 6, 8, -6]]) {
+        const [bx, by, bz] = beam[Math.round(k * (beam.length - 1))];
+        spike(c, [bx, by, bz], [bx + s * dx * 0.5, by + dy * 0.6, bz + dz * 0.5], [bx + s * dx, by + dy, bz + dz], 1.9, M_ANTLER, { ridges: 2, seed: 525 + k * 10 });
+      }
+      // Moss at the root, and a bronze burr.
+      tube(c, [[s * 12, 34, 4]], 4.2, (t, d, x, y, z) => (d > 0.5 ? mBronze(x, y, z, 526) : null));
+      for (let k = 0; k < 8; k++) c.set(s * (13 + (k % 3)), 37 + (k >> 2), 2 + (k % 4), hash3(k, s, 1, 527) > 0.5 ? MW.moss : MW.mossHi);
+    }
+    // A grave lantern swings from the right beam; green fire burns behind the visor.
+    graveLantern(c, [24, 54, -2], 0.9, 5, 528);
+    for (const s of [-1, 1]) for (let x = 4; x <= 7; x++) for (let y = 24; y <= 26; y++) c.set(s * x - (s < 0 ? 1 : 0), y, 15, y === 25 ? MW.fireHi : MW.fire, true);
+  },
+  back(c) {
+    // A ribcage of old bone over the shoulders, green fire burning between the ribs, a shroud hung from it.
+    for (let y = 18; y <= 58; y++)
+      for (let x = -14; x <= 14; x++) {
+        const z0 = -15 - 6 * Math.sqrt(Math.max(0, 1 - (x / 15) ** 2));
+        const rib = (y - 18) % 7 < 3;
+        const spine = Math.abs(x + 0.5) < 2;
+        if (spine || rib) {
+          c.set(x, y, z0, J(spine ? MW.boneLo : (y - 18) % 7 === 1 ? MW.boneHi : MW.bone, x, y, 0, 529, 0.04));
+          c.set(x, y, z0 + 1, J(MW.boneLo, x, y, 1, 530, 0.04));
+        } else if (Math.abs(x) < 12) c.set(x, y, z0 + 1.5, (x + y) % 4 === 0 ? MW.fireHi : MW.fire, true);
+      }
+    for (const s of [-1, 1]) spike(c, [s * 10, 58, -18], [s * 16, 66, -22], [s * 14, 76, -28], 2.6, M_ANTLER, { ridges: 3, seed: 531 });
+    shroudStrips(c, -12, 12, 20, -21, 16, 532);
+  },
+  shoulder(c) {
+    // A bronze pauldron, cracked and green at the edges, with a tine of antler rising off it and shroud below.
+    for (let z = -11; z <= 11; z++)
+      for (let x = -2; x <= 16; x++)
+        for (let y = 4; y <= 20; y++) {
+          const m = Math.hypot((x - 7) / 13, (y - 9) / 11, z / 12);
+          if (m > 1 || y < 9 + Math.abs(z) * 0.1 - (x > 12 ? 4 : 0) || m < 0.82) continue;
+          c.set(x, y, z, Math.abs(z) > 9.5 ? MW.bronzeHi : mBronze(x, y, z, 533));
+        }
+    spike(c, [10, 19, 1], [17, 27, 0], [20, 39, -4], 2.6, M_ANTLER, { ridges: 5, seed: 534 });
+    spike(c, [15, 28, 0], [19, 30, 4], [23, 33, 7], 1.5, M_ANTLER, { ridges: 1, seed: 535 });
+    for (let k = 0; k < 4; k++) c.set(16 + (k % 2), 12 - k, 5, MW.fire, true);
+    for (let z = -9; z <= 9; z++) {
+      const l = 6 + Math.round(hash3(z, 1, 0, 536) * 5);
+      for (let k = 0; k < l; k++) c.set(15 + Math.round(k * 0.1), 7 - k, z, J(k > l - 2 ? MW.shroudLo : MW.shroud, z, k, 0, 537, 0.05));
+    }
+  },
+  forearm(c) {
+    // Bone splints bound with chain down the outside of the arm, a dew-claw of antler at the elbow.
+    for (let y = -19; y <= 3; y++)
+      for (let z = -6; z <= 6; z++) {
+        const bulge = Math.sqrt(Math.max(0, 1 - (z / 7.5) ** 2));
+        if (bulge < 0.3) continue;
+        const x = 8 + bulge * 3;
+        const band = (y + 19) % 8 === 0;
+        const col = band ? J(MW.iron, 0, y, z, 538, 0.04) : Math.abs(z) % 3 === 0 ? J(MW.boneLo, 0, y, z, 539, 0.04) : J(MW.bone, 0, y, z, 540, 0.04);
+        c.set(x, y, z, col);
+        c.set(x - 1, y, z, shade(col, 0.85));
+      }
+    spike(c, [10, 1, -4], [16, 7, -10], [13, 16, -16], 2.1, M_ANTLER, { ridges: 3, seed: 541 });
+  },
+  knee(c) {
+    // A bronze knee boss with an eye of grave-fire, a short tine above it.
+    for (let z = 8; z <= 13; z++) for (let y = -8; y <= 4; y++) for (let x = -6; x <= 6; x++) {
+      const m = Math.hypot(x / 6, (y + 2) / 6, (z - 10) / 3.5);
+      if (m > 1) continue;
+      c.set(x, y, z, m < 0.4 && z > 11 ? MW.fire : mBronze(x, y, z, 542), m < 0.4 && z > 11);
+    }
+    spike(c, [0, 3, 11], [0, 6, 16], [0, 12, 16], 2.2, M_ANTLER, { ridges: 2, seed: 543 });
+  },
+  foot(c) {
+    // Cloven bronze hooves over the toes, cracked with grave-fire.
+    for (const s of [-1, 1])
+      for (let z = 2; z <= 16; z++)
+        for (let x = 0; x <= 7; x++)
+          for (let y = -1; y <= 5; y++) {
+            const m = Math.hypot((x - 3.5) / 4.2, (y - 1.5) / 4, (z - 8) / 8.5);
+            if (m > 1 || y > 5 - (z > 12 ? (z - 12) : 0)) continue;
+            const xx = s > 0 ? x + 1 : -x - 2;
+            const crack = z === 9 && y > 2;
+            c.set(xx, y, z, crack ? MW.fire : mBronze(xx, y, z, 544), crack);
+          }
+  },
+};
+
+/* ----------------------------- Bellwarden ----------------------------- */
+
+const B_CLAW = { root: BELL.coralLo, body: BELL.coral, tip: BELL.boneHi };
+const B_STALK = { root: BELL.coralLo, body: BELL.coralMid, tip: BELL.eye };
+const B_KELP = [BELL.kelpLo, BELL.kelp, BELL.kelpHi, BELL.moss];
+
+/** Sea-worn ashlar for a voxel: grey-green blocks, dark joints. */
+function bellStone(x, y, z, seed = 500) {
+  const row = Math.floor(y / 3);
+  if (((y % 3) + 3) % 3 === 0 || (((x + z + (row & 1) * 3) % 6) + 6) % 6 === 0) return J(BELL.mortar, x, y, z, seed, 0.04);
+  const h = hash3(x >> 1, row, z >> 1, seed + 1);
+  return J(h < 0.3 ? BELL.stoneMid : h > 0.85 ? BELL.stoneHi : BELL.stone, x, y, z, seed + 2, 0.05);
+}
+
+/**
+ * A bronze bell gone green, its crown at `p` and its mouth `h` voxels along `dir` (a unit axis), `r` wide at the
+ * lip, lit sea-green inside. `toW(a, u, v)` maps (along, across, across) to the sculpt frame.
+ */
+function drownedBell(c, p, r, h, dir = [0, -1, 0]) {
+  const ax = dir.findIndex((v) => v !== 0);
+  const sgn = dir[ax];
+  const [ua, va] = [0, 1, 2].filter((i) => i !== ax);
+  for (let a = 0; a <= h; a++) {
+    const t = a / h;
+    const rr = r * (0.42 + 0.38 * t ** 1.4 + (t > 0.85 ? (t - 0.85) * 1.6 : 0));
+    const R = Math.ceil(rr) + 1;
+    for (let u = -R; u <= R; u++)
+      for (let v = -R; v <= R; v++) {
+        const d = Math.hypot(u, v);
+        if (d > rr) continue;
+        const shell = d > rr - 1.6 || a === 0;
+        const q = [0, 0, 0];
+        q[ax] = p[ax] + sgn * a;
+        q[ua] = p[ua] + u;
+        q[va] = p[va] + v;
+        if (!shell) { if (a > h - 2) c.set(q[0], q[1], q[2], BELL.glow, true); continue; }
+        const lip = t > 0.86;
+        const band = a === Math.round(h * 0.55);
+        c.set(q[0], q[1], q[2], lip || band ? J(BELL.bronzeHi, q[0], q[1], q[2], 501, 0.04) : J(hash3(q[0], q[1], q[2], 502) > 0.75 ? BELL.verdiHi : BELL.verdi, q[0], q[1], q[2], 503, 0.04));
+      }
+  }
+}
+
+/** A five-armed orange starfish lying on the plane normal to axis `n` (0 x, 1 y, 2 z) at `p`. */
+function starfish(c, p, n, r = 5, seed = 504) {
+  const [ua, va] = [0, 1, 2].filter((i) => i !== n);
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 + hash3(k, 0, 0, seed) * 0.3;
+    for (let s = 0; s <= r * 2; s++) {
+      const f = s / (r * 2);
+      const w = (1 - f) * 1.2;
+      for (let o = -1; o <= 1; o++) {
+        if (Math.abs(o) > w + 0.3) continue;
+        const q = [...p];
+        q[ua] = p[ua] + Math.cos(a) * f * r - Math.sin(a) * o * 0.6;
+        q[va] = p[va] + Math.sin(a) * f * r + Math.cos(a) * o * 0.6;
+        c.set(q[0], q[1], q[2], J(f < 0.2 ? 0xf4a060 : (s + o) % 3 === 0 ? 0xffc08a : BELL.starfish, k, s, o, seed + 1, 0.04));
+      }
+    }
+  }
+}
+
+/** A cluster of barnacles round `p`: little white cones with dark mouths. */
+function barnacles(c, p, spread, count, seed = 506) {
+  for (let i = 0; i < count; i++) {
+    const x = p[0] + (hash3(i, 1, 0, seed) - 0.5) * spread;
+    const y = p[1] + (hash3(i, 2, 0, seed) - 0.5) * spread;
+    const z = p[2] + (hash3(i, 3, 0, seed) - 0.5) * spread;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) c.set(x + dx, y, z + dz, J(BELL.barnacle, x + dx, y, z + dz, seed + 1, 0.05));
+    c.set(x, y + 1, z, BELL.barnacleLo);
+  }
+}
+
+FAMILY.bell = {
+  head(c) {
+    for (const s of [-1, 1]) {
+      // The crab's eyes on long coral stalks, black with a lantern-yellow glint.
+      spike(c, [s * 9, 34, 10], [s * 12, 44, 14], [s * 15, 52, 12], 2.3, B_STALK, { ridges: 5, seed: 507, r1: 1.2 });
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++)
+        if (Math.hypot(dx, dy, dz) <= 2.4) c.set(s * 15 + dx, 53 + dy, 12 + dz, dx * s > 0 && dz > 0 && dy > 0 ? BELL.eyeHi : BELL.eye, dx * s > 0 && dz > 0 && dy > 0);
+      // A cutting-claw cheek spur sweeping down past the jaw.
+      spike(c, [s * 17, 14, 6], [s * 25, 6, 12], [s * 21, -4, 20], 2.6, B_CLAW, { ridges: 4, seed: 508 });
+    }
+    // A miniature belfry on the crown: stone posts round an open arch, a bell in it and a verdigris spire.
+    for (let y = 38; y <= 47; y++) for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) {
+      const post = Math.abs(x) >= 4 && Math.abs(z) >= 4;
+      if (y <= 39 || y >= 46 || post) c.set(x, y, z, bellStone(x, y, z, 509));
+    }
+    drownedBell(c, [0, 45, 0], 3.4, 5);
+    for (let k = 0; k < 10; k++) {
+      const r = 5.6 - k * 0.55;
+      for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) if (Math.abs(x) + Math.abs(z) * 0.4 <= r && Math.abs(z) + Math.abs(x) * 0.4 <= r) c.set(x, 48 + k, z, J(k % 3 === 2 ? BELL.verdiLo : BELL.verdi, x, k, z, 510, 0.04));
+    }
+    starfish(c, [18, 26, 0], 0, 4.5, 511);
+  },
+  back(c) {
+    // The drowned belfry: a tower of ashlar with lit lancet windows, an open bell chamber and a green spire.
+    for (let y = 8; y <= 54; y++) for (let x = -11; x <= 11; x++) for (let z = -31; z <= -17; z++) {
+      const edge = Math.abs(x) >= 10 || z <= -30 || z >= -18;
+      if (!edge) continue;
+      const lx = ((x + 11) % 7) - 3;
+      const window = z <= -30 && y >= 18 && y <= 34 && Math.abs(lx) <= 1 && !(y >= 33 && Math.abs(lx) === 1);
+      const chamber = y >= 40 && y <= 50 && Math.abs(x) <= 6 && (z <= -30);
+      const sideChamber = y >= 40 && y <= 50 && Math.abs(x) >= 10 && z >= -28 && z <= -20;
+      if (chamber || sideChamber) continue;
+      if (window) c.set(x, y, z, (y + x) % 4 === 0 ? BELL.glowHi : BELL.glow, true);
+      else c.set(x, y, z, bellStone(x, y, z, 512));
+    }
+    drownedBell(c, [0, 50, -24], 5, 9);
+    for (let k = 0; k < 16; k++) {
+      const r = 12 - k * 0.75;
+      for (let x = -12; x <= 12; x++) for (let z = -36; z <= -12; z++) if (Math.max(Math.abs(x), Math.abs(z + 24)) <= r) {
+        const inner = Math.max(Math.abs(x), Math.abs(z + 24)) <= r - 1.5;
+        if (inner && k < 15) continue;
+        c.set(x, 55 + k, z, J(k % 4 === 3 ? BELL.verdiLo : hash3(x, k, z, 513) > 0.8 ? BELL.verdiHi : BELL.verdi, x, k, z, 514, 0.04));
+      }
+    }
+    barnacles(c, [-6, 12, -31], 10, 7, 515);
+    barnacles(c, [7, 46, -31], 6, 3, 516);
+    starfish(c, [6, 26, -32], 2, 4, 517);
+    // Kelp hanging off the eaves.
+    for (const x of [-10, -3, 5, 10]) for (let k = 0; k < 18; k++) c.set(x + Math.round(Math.sin(k * 0.5 + x) * 1.2), 54 - k, -32, J(B_KELP[k % 4 === 3 ? 2 : k > 12 ? 0 : 1], x, k, 0, 518, 0.05));
+  },
+  shoulder(c) {
+    // The crusher claw for a pauldron: a dome of coral plate with bone-white knobs and two blunt bone fingers.
+    for (let y = 0; y <= 20; y++) for (let x = -6; x <= 20; x++) for (let z = -13; z <= 13; z++) {
+      const d = Math.hypot((x - 7) / 14, (y - 6) / 13, z / 13);
+      if (d > 1 || d < 0.8 || y < 2) continue;
+      const knob = hash3(x >> 1, y >> 1, z >> 1, 519) > 0.9;
+      c.set(x, y, z, y <= 3 ? J(BELL.bone, x, y, z, 520, 0.04) : knob ? BELL.boneHi : J(((x + z) & 3) === 0 ? BELL.coralHi : BELL.coral, x, y, z, 521, 0.04));
+    }
+    spike(c, [16, 14, 4], [26, 22, 8], [26, 32, 4], 3.6, B_CLAW, { ridges: 3, seed: 522 });
+    spike(c, [15, 14, -4], [23, 18, -9], [27, 24, -6], 3, B_CLAW, { ridges: 3, seed: 523 });
+    barnacles(c, [5, 18, 0], 9, 5, 524);
+  },
+  forearm(c) {
+    // The cutting claw: a long bone-edged blade riding the outside of the arm.
+    spike(c, [9, -18, 0], [18, -4, 2], [14, 14, 0], 3, B_CLAW, { ridges: 6, seed: 525, r1: 0.5 });
+    for (let y = -16; y <= 2; y += 4) for (const z of [-3, 3]) c.set(10, y, z, J(BELL.bone, 0, y, z, 526, 0.04));
+  },
+  knee(c) {
+    // A boss of barnacled coral with a starfish clinging to it.
+    for (let y = -6; y <= 4; y++) for (let x = -6; x <= 6; x++) {
+      const d = Math.hypot(x / 6, (y + 1) / 5.5);
+      if (d > 1) continue;
+      for (let z = 10; z <= 10 + Math.round((1 - d) * 3); z++) c.set(x, y, z, d > 0.82 ? J(BELL.bone, x, y, z, 527, 0.04) : J(BELL.coral, x, y, z, 528, 0.04));
+    }
+    starfish(c, [0, -1, 14], 2, 4, 529);
+    spike(c, [0, 3, 11], [0, 7, 16], [0, 12, 16], 2.2, B_CLAW, { ridges: 2, seed: 530 });
+  },
+  foot(c) {
+    furBand(c, 3, 14, 14, 7, 0, Math.PI * 2, 531, 0.35, B_KELP);
+    barnacles(c, [0, 2, 13], 8, 3, 532);
+  },
+};
+
+/* ------------------------------ Velthra ------------------------------ */
+
+const L_WING = { ray: VEL.vein, body: VEL.wing, hi: VEL.wingHi, edge: VEL.wingLo, vein: VEL.veinHi };
+const L_LEAF = { ray: VEL.leafLo, body: VEL.leaf, hi: VEL.leafHi, edge: VEL.mossHi, vein: null };
+
+/** A short twist of briar from a through m to b, with red thorns standing off it. */
+function briar(c, a, m, b, r = 1.2, seed = 600) {
+  const pts = bez(a, m, b);
+  tube(c, pts, r, (t, d, x, y, z) => J(d > 0.6 ? VEL.thornHi : VEL.thorn, x, y, z, seed, 0.04));
+  for (let i = 2; i < pts.length - 1; i += 3) {
+    const [x, y, z] = pts[i];
+    const k = hash3(i, seed, 0, 601) * Math.PI * 2;
+    c.set(x + Math.cos(k) * (r + 1), y + 0.6, z + Math.sin(k) * (r + 1), VEL.rose);
+  }
+}
+
+FAMILY.velth = {
+  head(c) {
+    // A crown of blackthorn rising round the brow with crimson blooms between the points.
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + 0.17;
+      const x = Math.cos(a) * 15, z = Math.sin(a) * 13 + 2;
+      const l = i % 2 ? 9 : 13;
+      spike(c, [x, 31, z], [x * 1.08, 31 + l * 0.6, z * 1.08], [x * 1.25, 31 + l, z * 1.2 - 2], 2.4, V_THORN, { ridges: 3, seed: 602 + i });
+      if (i % 2) bloom(c, [Math.cos(a + 0.35) * 14, 33, Math.sin(a + 0.35) * 12 + 2], 4.2, 1, 1, 603 + i);
+    }
+    // Two long mantis antennae sweeping back off the brow, and a mandible hooking in at each cheek.
+    for (const s of [-1, 1]) {
+      spike(c, [s * 6, 30, 12], [s * 12, 44, 6], [s * 20, 50, -10], 1.4, { root: VEL.barkMid, body: VEL.bark, tip: VEL.sapHi }, { ridges: 6, r1: 0.6, seed: 612 });
+      spike(c, [s * 16, 8, 11], [s * 19, 2, 20], [s * 8, 3, 26], 2.4, V_THORN, { ridges: 3, seed: 613 });
+    }
+  },
+  back(c) {
+    // A pair of folded wing-leaves veined in gold, a ridge of thorns down the spine between them.
+    for (const s of [-1, 1]) {
+      fan(c, [s * 3, 58, -14], [[s * 10, 64, -22], [s * 20, 50, -22], [s * 22, 30, -20], [s * 16, 10, -18], [s * 7, 0, -16]], L_WING, { r: 1.1 });
+      fan(c, [s * 4, 52, -16], [[s * 14, 44, -24], [s * 15, 24, -23], [s * 9, 12, -21]], L_LEAF, { r: 0.9 });
+    }
+    for (const [y, l] of [[60, 9], [50, 11], [40, 11], [30, 10], [20, 8]]) spike(c, [0, y, -19], [0, y + l * 0.4, -19 - l * 0.6], [0, y + l * 0.9, -19 - l * 0.8], 2.2, V_THORN, { ridges: 2, seed: 620 + y });
+    bloom(c, [0, 45, -22], 5, 2, -1, 625);
+  },
+  shoulder(c) {
+    // A knot of bark and briar on the pauldron, a rose blooming from it and two hooked thorns sweeping out.
+    K_ball(c, [8, 12, 0], 8);
+    bloom(c, [9, 21, 1], 6, 1, 1, 630);
+    spike(c, [12, 18, 2], [22, 24, 2], [26, 34, -3], 2.7, V_THORN, { ridges: 4, seed: 631 });
+    spike(c, [7, 18, -7], [12, 24, -12], [13, 31, -16], 1.9, V_THORN, { ridges: 3, seed: 632 });
+    fan(c, [8, 12, 6], [[18, 10, 14], [22, 6, 8], [20, 2, 0]], L_LEAF, { r: 0.8 });
+  },
+  forearm(c) {
+    // Her folded scythe, worn along the outside of the forearm: a hooked blackthorn blade, red along the edge.
+    flatBlade(c, [10, 4, 0], [16, -6, -1], [11, -24, 3], 4.2, { root: VEL.thorn, body: VEL.thornHi, tip: VEL.roseHi }, 640);
+    for (let y = -18; y <= 2; y += 5) c.set(12, y, -3, VEL.rose);
+    briar(c, [9, 3, -6], [12, -8, 7], [9, -18, -6], 1, 641);
+  },
+  knee(c) {
+    bloom(c, [0, 0, 12], 5.2, 2, 1, 650);
+    spike(c, [0, 4, 11], [0, 8, 16], [0, 13, 15], 2.2, V_THORN, { ridges: 2, seed: 651 });
+  },
+  foot(c) {
+    // Roots gripping round the boot, a leaf at the heel.
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      briar(c, [Math.cos(a) * 11, 6, Math.sin(a) * 11], [Math.cos(a) * 15, 2, Math.sin(a) * 15], [Math.cos(a) * 17, -1, Math.sin(a) * 17], 1.3, 660 + i);
+    }
+    fan(c, [0, 8, -12], [[-6, 14, -20], [0, 16, -22], [6, 14, -20]], L_LEAF, { r: 0.8 });
+  },
+};
+
+/** A lumpy knot of elm bark centred on p. */
+function K_ball(c, p, r) {
+  for (let z = -r; z <= r; z++)
+    for (let y = -r; y <= r; y++)
+      for (let x = -r; x <= r; x++) {
+        const d = Math.hypot(x, y * 1.2, z) / r;
+        if (d > 1 - hash3(x >> 1, y >> 1, z >> 1, 670) * 0.18 || y < -r * 0.4) continue;
+        c.set(p[0] + x, p[1] + y, p[2] + z, velBark(x, y, z, 671));
+      }
+}
+
+/* ------------------------------ Skyrend ------------------------------ */
+
+const S_WING = { ray: SKY.whiteHi, body: SKY.slate, hi: SKY.slateMid, edge: SKY.slateLo, vein: null };
+const S_WHITE = { ray: SKY.whiteLo, body: SKY.white, hi: SKY.whiteHi, edge: SKY.slateMid, vein: null };
+const S_QUILL = { root: SKY.verdigris, body: SKY.copper, tip: SKY.boltHi };
+const S_TALON = { root: SKY.goldLo, body: SKY.gold, tip: SKY.goldHi };
+
+/** A spread of pinions from o: each a white-shafted feather barred slate and white, out to its tip. */
+function pinions(c, o, tips, seed = 700) {
+  for (let i = 0; i < tips.length; i++) {
+    const t = tips[i];
+    const dir = [t[0] - o[0], t[1] - o[1], t[2] - o[2]];
+    const len = Math.hypot(...dir);
+    const side = i < tips.length - 1 ? [tips[i + 1][0] - t[0], tips[i + 1][1] - t[1], tips[i + 1][2] - t[2]] : [t[0] - tips[i - 1][0], t[1] - tips[i - 1][1], t[2] - tips[i - 1][2]];
+    skyFeather(c, o, dir, side, len, Math.max(2.4, len * 0.14), { seed: seed + i, lead: 0.4, curl: 1 });
+  }
+}
+
+FAMILY.skyr = {
+  head(c) {
+    // A crest of copper lightning-rod quills swept back over the crown, lit at their points.
+    for (let i = 0; i < 7; i++) {
+      const x = (i - 3) * 3.6;
+      const l = 18 - Math.abs(i - 3) * 3;
+      spike(c, [x, 30, 6], [x * 1.1, 31 + l * 0.7, -2], [x * 1.25, 30 + l, -6 - l * 0.7], 1.7, S_QUILL, { ridges: 5, seed: 702 + i, glow: SKY.bolt, tipFrom: 0.86 });
+    }
+    // White ear tufts sweeping up and back off the temples, and a gold beak-brow hooking over the forehead.
+    for (const s of [-1, 1]) fan(c, [s * 14, 22, 4], [[s * 20, 34, 2], [s * 23, 36, -6], [s * 22, 30, -12]], S_WHITE, { r: 0.9 });
+    spike(c, [0, 30, 12], [0, 33, 22], [0, 25, 25], 3, S_TALON, { ridges: 3, seed: 709 });
+  },
+  back(c) {
+    // A pair of half-spread wings, slate pinions barred in white, lightning crawling down the leading edges.
+    for (const s of [-1, 1]) {
+      fan(c, [s * 4, 58, -15], [[s * 16, 70, -20], [s * 28, 64, -22], [s * 30, 46, -22], [s * 24, 26, -20], [s * 12, 10, -18]], S_WING, { r: 1.2, arch: 2 });
+      pinions(c, [s * 18, 54, -21], [[s * 34, 44, -24], [s * 34, 32, -24], [s * 30, 18, -22], [s * 22, 6, -20]], 710 + s);
+      skyLightning(c, [s * 5, 59, -17], [s * 27, 66, -23], 715 + s, 1.2);
+    }
+    // A storm eye between the shoulder blades.
+    skyEye(c, [0, 46, -19], 5, 2, -1);
+  },
+  shoulder(c) {
+    // A storm eye boss on the pauldron, pinions fanning up and out from it like a raised wing.
+    skyEye(c, [8, 14, 0], 5, 1, 1);
+    pinions(c, [8, 14, 0], [[20, 34, -4], [25, 28, -2], [27, 20, 2], [25, 12, 6]], 720);
+    spike(c, [6, 16, -6], [8, 24, -12], [8, 31, -16], 1.5, S_QUILL, { ridges: 3, seed: 725, glow: SKY.bolt });
+  },
+  forearm(c) {
+    // Fletching of primaries along the outside of the forearm, a hooked talon at the wrist.
+    pinions(c, [10, 3, 0], [[16, -6, -2], [17, -14, -2], [16, -22, 0]], 730);
+    spike(c, [10, -22, 3], [14, -27, 8], [10, -30, 12], 2.2, S_TALON, { ridges: 2, seed: 735 });
+  },
+  knee(c) {
+    skyEye(c, [0, 0, 11], 4.6, 2, 1);
+    spike(c, [0, 4, 11], [0, 9, 16], [0, 14, 14], 2.2, S_TALON, { ridges: 2, seed: 740 });
+  },
+  foot(c) {
+    // Gold talons hooking off the toe like an eagle's foot, a spur behind.
+    for (const x of [-6, 0, 6]) spike(c, [x, 2, 12], [x * 1.1, 3, 20], [x * 1.2, -2, 23], 2.2, S_TALON, { ridges: 3, seed: 745 + x });
+    spike(c, [0, 3, -11], [0, 2, -17], [0, -2, -19], 1.9, S_TALON, { ridges: 2, seed: 752 });
+  },
+};
+
+const Q_REED = { root: QUAG.reedLo, body: QUAG.reed, tip: QUAG.cattail };
+const Q_STALK = { root: QUAG.hideLo, body: QUAG.hideMid, tip: QUAG.peatHi };
+const Q_WEB = { ray: QUAG.hideMid, body: QUAG.belly, hi: QUAG.bellyHi, edge: QUAG.bellyLo, vein: null };
+
+/** A ball of radius r at p: glowing core and mid shells, or a solid colour function. */
+function qBall(c, p, r, col, glow = false, sy = 1) {
+  const R = Math.ceil(r);
+  for (let z = -R; z <= R; z++)
+    for (let y = -R; y <= R; y++)
+      for (let x = -R; x <= R; x++) {
+        const d = Math.hypot(x, y / sy, z) / r;
+        if (d > 1) continue;
+        c.set(p[0] + x, p[1] + y, p[2] + z, typeof col === 'function' ? col(x, y, z, d) : col, glow);
+      }
+}
+const wispCol = (x, y, z, d) => (d < 0.45 ? Q_WISP.core : d < 0.75 ? Q_WISP.mid : Q_WISP.skin);
+
+/** A drowned lantern hung at p (its top): a rusted iron cage round a flame of wisp-light. */
+function qLantern(c, p, s = 1) {
+  const w = Math.round(3 * s), h = Math.round(8 * s);
+  for (let y = 0; y <= h; y++)
+    for (let x = -w; x <= w; x++)
+      for (let z = -w; z <= w; z++) {
+        const cap = y <= 1 || y >= h - 1;
+        const bar = Math.abs(x) === w && Math.abs(z) === w;
+        const q = [p[0] + x, p[1] - y, p[2] + z];
+        if (cap) c.set(q[0], q[1], q[2], J(hash3(x, y, z, 720) > 0.6 ? QUAG.rust : QUAG.iron, x, y, z, 721, 0.05));
+        else if (bar) c.set(q[0], q[1], q[2], J(QUAG.rustHi, x, y, z, 722, 0.05));
+        else if (Math.abs(x) < w && Math.abs(z) < w) c.set(q[0], q[1], q[2], Math.abs(x) + Math.abs(z) < w ? QUAG.wispHi : QUAG.wisp, true);
+      }
+  for (let y = 1; y <= 2; y++) c.set(p[0], p[1] + y, p[2], QUAG.ironHi);
+}
+
+/** A row of gator teeth from a to b, each hanging off toward `dir`. */
+function qTeeth(c, a, b, n, dir, len = 5, seed = 730) {
+  for (let i = 0; i < n; i++) {
+    const t = n > 1 ? i / (n - 1) : 0.5;
+    const p = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t);
+    const l = len * (0.7 + hash3(i, 0, 0, seed) * 0.5);
+    spike(c, p, [p[0] + dir[0] * l * 0.5, p[1] + dir[1] * l * 0.5, p[2] + dir[2] * l * 0.5], [p[0] + dir[0] * l, p[1] + dir[1] * l, p[2] + dir[2] * l + 0.6], 1.3, Q_TOOTH, { ridges: 0, seed: seed + i });
+  }
+}
+
+FAMILY.quag = {
+  head(c) {
+    // Two bulging toad eyes on the crown, gold with a dark bar of pupil.
+    for (const s of [-1, 1]) {
+      qBall(c, [s * 8, 34, 7], 4.2, (x, y, z, d) => (d > 0.8 ? J(QUAG.hideMid, x, y, z, 731, 0.05) : z > 1 && Math.abs(y) < 1 ? QUAG.pupil : QUAG.toadEye));
+    }
+    // A row of yellowed gator teeth hanging over the brow.
+    qTeeth(c, [-11, 27, 15], [11, 27, 15], 7, [0, -1, 0.35], 6, 732);
+    // The eel's lantern-lure: a stalk arching up off the crown and over the brow, its bulb burning wisp-green.
+    spike(c, [0, 32, -4], [0, 52, 4], [0, 46, 20], 1.8, Q_STALK, { ridges: 0, r1: 0.9, seed: 740 });
+    qBall(c, [0, 43, 21], 3.6, wispCol, true);
+    // Grave reeds sprouting from the back of the skull, a cattail or two among them.
+    for (let i = 0; i < 6; i++) {
+      const x = (i - 2.5) * 3.4;
+      const h = 14 + (i % 3) * 5;
+      spike(c, [x, 30, -9], [x * 1.2, 30 + h * 0.6, -12], [x * 1.5, 30 + h, -16 - (i % 2) * 3], 1.1, Q_REED, { ridges: 0, r1: 0.6, seed: 741 + i });
+    }
+  },
+  back(c) {
+    // A hump of moss-slick hide grown over the back, gills glowing down its flanks.
+    for (let z = -12; z <= 12; z++)
+      for (let y = -14; y <= 14; y++)
+        for (let x = -16; x <= 16; x++) {
+          const d = Math.hypot(x / 16, y / 14, z / 9);
+          if (d > 1 || z < -2 + Math.abs(y) * 0.05 - 4) continue;
+          const gill = Math.abs(x) > 11 && (y + 20) % 7 === 0 && d > 0.8;
+          c.set(x, 36 + y, -16 - z, gill ? QUAG.wisp : d > 0.82 ? quagHide(x, y, z, 750) : J(QUAG.hideLo, x, y, z, 751, 0.04), gill);
+        }
+    // Grave reeds and cattails sprouting out of the peat on top of it.
+    for (let i = 0; i < 9; i++) {
+      const x = (i - 4) * 3.2;
+      const h = 16 + ((i * 7) % 5) * 3;
+      spike(c, [x, 46, -22], [x * 1.1, 46 + h * 0.6, -26], [x * 1.3, 46 + h, -30 - (i % 3) * 2], 1.2, Q_REED, { ridges: 0, r1: 0.6, seed: 752 + i });
+    }
+    // A drowned lantern swinging off a hook in the hide, and barnacles on the iron.
+    spike(c, [10, 30, -26], [16, 30, -30], [16, 26, -31], 1.1, { root: QUAG.iron, body: QUAG.rust, tip: QUAG.ironHi }, { ridges: 0, seed: 762 });
+    qLantern(c, [16, 24, -31], 1);
+    for (const [x, y] of [[-8, 26], [-12, 40], [6, 44]]) qBall(c, [x, y, -26], 1.4, QUAG.barnacleHi);
+  },
+  shoulder(c) {
+    // A gator's snout lying along the pauldron, its teeth hanging off both edges and a gold eye at the root.
+    for (let z = -6; z <= 6; z++)
+      for (let x = 0; x <= 26; x++) {
+        const w = 6 - x * 0.12;
+        if (Math.abs(z) > w) continue;
+        for (let y = 0; y <= 4 - x * 0.08; y++) c.set(x + 2, 14 + y, z, y === 0 ? J(QUAG.bellyLo, x, y, z, 770, 0.04) : quagHide(x, y, z, 771));
+      }
+    for (const s of [-1, 1]) qTeeth(c, [5, 14, s * 6], [26, 14, s * 3.4], 6, [0, -1, s * 0.4], 4, 772 + s);
+    qBall(c, [7, 20, 4], 2, (x, y, z, d) => (d < 0.5 ? QUAG.pupil : QUAG.gatorEye), true);
+    qBall(c, [7, 20, -4], 2, (x, y, z, d) => (d < 0.5 ? QUAG.pupil : QUAG.gatorEye), true);
+    for (const z of [-2, 2]) c.set(28, 19, z, QUAG.hideLo);
+    qLantern(c, [10, 10, 8], 0.75);
+  },
+  forearm(c) {
+    // A row of fang spurs along the outside of the forearm over a binding of reed.
+    for (let y = -20; y <= 2; y += 5) spike(c, [10, y, 0], [14, y + 2, 0], [17, y + 5, -1], 1.6, Q_TOOTH, { ridges: 0, seed: 780 + y });
+    for (let y = -22; y <= 4; y += 2) for (let a = 0; a < 10; a++) {
+      const ang = (a / 10) * Math.PI - Math.PI / 2;
+      c.set(9 + Math.cos(ang) * 1.6, y + (a % 2), Math.sin(ang) * 9, y % 4 ? QUAG.reed : QUAG.reedHi);
+    }
+  },
+  knee(c) {
+    // A bulging toad eye for a knee boss, crusted with barnacles.
+    qBall(c, [0, 2, 12], 4.6, (x, y, z, d) => (d > 0.8 ? J(QUAG.hideMid, x, y, z, 790, 0.05) : z > 2 && Math.abs(y) < 1 ? QUAG.pupil : QUAG.toadEye), false);
+    for (const [x, y] of [[-4, 6], [4, -3]]) qBall(c, [x, y, 15], 1.2, QUAG.barnacleHi);
+  },
+  foot(c) {
+    // Webbed claws splayed out over the toe.
+    fan(c, [0, 4, 10], [[-9, 1, 22], [-3, 0, 25], [3, 0, 25], [9, 1, 22]], Q_WEB, { r: 0.8 });
+    for (const x of [-9, -3, 3, 9]) spike(c, [x, 1, 21 + (Math.abs(x) < 5 ? 3 : 0)], [x, 0, 24 + (Math.abs(x) < 5 ? 3 : 0)], [x, -2, 26 + (Math.abs(x) < 5 ? 3 : 0)], 1.2, Q_TOOTH, { ridges: 0, seed: 795 });
+  },
+};
+
+/* ----------------------------- Grimthresh ----------------------------- */
+
+const GR = GRIM;
+const G_SICKLE = { root: GR.rust, body: GR.iron, tip: GR.edge };
+const G_STALK = { root: GR.strawLo, body: GR.straw, tip: GR.strawPale };
+
+/** A bound sheaf of straw from a to b, r thick at the butt, twine round its waist and ears of grain at its head. */
+function sheaf(c, a, b, r, seed = 700) {
+  const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 1.5);
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const p = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t);
+    const rr = r * (t < 0.45 ? 1 - t * 0.5 : 0.78 + (t - 0.45) * 0.7);
+    const R0 = Math.ceil(rr) + 1;
+    for (let dz = -R0; dz <= R0; dz++)
+      for (let dx = -R0; dx <= R0; dx++) {
+        if (Math.hypot(dx, dz) > rr) continue;
+        if (t > 0.85 && hash3(dx, i, dz, seed) > 0.5) continue;
+        const band = Math.abs(t - 0.45) < 0.04;
+        const col = band ? GR.twine : t > 0.88 ? (hash3(dx, i, dz, seed + 1) > 0.5 ? GR.grainHi : GR.grain) : ((dx + dz * 3) & 3) === 0 ? GR.strawLo : (dx + dz) % 3 === 0 ? GR.strawHi : GR.straw;
+        c.set(p[0] + dx, p[1], p[2] + dz, J(col, dx, i, dz, seed + 2, 0.04));
+      }
+  }
+}
+
+/** A crow at p facing along +x (dir 1) or -x (dir -1): body, head, beak, an ember eye and a folded wing. */
+function crow(c, p, dir = 1, seed = 710) {
+  const [x0, y0, z0] = p;
+  for (let z = -3; z <= 3; z++)
+    for (let y = -3; y <= 3; y++)
+      for (let x = -5; x <= 5; x++) {
+        if ((x / 5) ** 2 + (y / 3.2) ** 2 + (z / 3.2) ** 2 > 1) continue;
+        c.set(x0 + x * dir, y0 + y, z0 + z, J(y > 1 ? GR.crowHi : (x + z) % 3 === 0 ? GR.crowSheen : GR.crow, x, y, z, seed, 0.04));
+      }
+  for (let z = -2; z <= 2; z++) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (Math.hypot(x, y, z) <= 2.3) c.set(x0 + (6 + x) * dir, y0 + 3 + y, z0 + z, J(GR.crow, x, y, z, seed + 1, 0.04));
+  for (let k = 0; k < 3; k++) c.set(x0 + (9 + k) * dir, y0 + 3 - k * 0.3, z0, GR.beak);
+  for (const s of [-1, 1]) c.set(x0 + 7 * dir, y0 + 4, z0 + s * 2, GR.crowEye, true);
+  // The tail fanned behind and two legs gripping.
+  for (let k = 0; k < 6; k++) for (let w = -k * 0.4; w <= k * 0.4; w++) c.set(x0 - (5 + k) * dir, y0 - k * 0.3, z0 + w, J(GR.crowLo, k, 0, w, seed + 2, 0.04));
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) c.set(x0, y0 - 3 - k, z0 + s, GR.beak);
+}
+
+FAMILY.grim = {
+  head(c) {
+    // A sickle crest arching over the crown from the nape, a crow perched on it, straw sprouting round the brow.
+    flatBlade(c, [0, 26, -14], [0, 46, -2], [2, 38, 16], 4.4, G_SICKLE, 720);
+    for (let k = 0; k < 4; k++) c.set(0, 30 + k * 3, -12 + k * 1.5, GR.twine);
+    crow(c, [9, 36, -4], 1, 721);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.2;
+      spike(c, [Math.cos(a) * 14, 26, Math.sin(a) * 12], [Math.cos(a) * 17, 29, Math.sin(a) * 15], [Math.cos(a) * 20, 27 - (i % 3), Math.sin(a) * 18], 1, G_STALK, { ridges: 0, r1: 0.4, seed: 722 + i });
+    }
+  },
+  back(c) {
+    // A woven wicker cage with a coal burning in it, his scythe slung over it, and a crow on the snath.
+    wickerCage(c, [0, 36, -24], 12, 16, 730);
+    tube(c, bez([-16, 6, -18], [0, 34, -32], [14, 66, -20]), 1.6, (t, d, x, y, z) => rustIron(x, y, z, 731));
+    for (let k = 0; k < 3; k++) tube(c, bez([-14 + k * 10, 9 + k * 19, -22], [-12 + k * 10, 12 + k * 19, -26], [-10 + k * 10, 10 + k * 19, -21]), 0.8, () => GR.twine);
+    flatBlade(c, [14, 66, -20], [-2, 80, -22], [-26, 66, -18], 5.5, G_SICKLE, 732);
+    crow(c, [-4, 50, -36], -1, 733);
+    sheaf(c, [10, 4, -16], [16, 30, -20], 4.4, 734);
+  },
+  shoulder(c) {
+    // A bound sheaf of straw standing off the pauldron, a sickle hooked through its binding.
+    sheaf(c, [8, 8, 0], [11, 32, -1], 5.6, 740);
+    spike(c, [3, 18, 6], [14, 26, 9], [22, 18, 4], 2, G_SICKLE, { ridges: 0, seed: 741 });
+    spike(c, [6, 10, -6], [12, 16, -12], [10, 24, -16], 1.6, G_TINE, { ridges: 3, seed: 742 });
+  },
+  forearm(c) {
+    // A sickle bound along the outside of the forearm, honed pale along the hook, with twine wrapped round it.
+    flatBlade(c, [10, 4, 0], [17, -8, -1], [10, -24, 4], 4.4, G_SICKLE, 750);
+    for (const y of [2, -6]) for (let a = 0; a < 16; a++) c.set(10 + Math.cos((a / 16) * Math.PI * 2) * 3, y, Math.sin((a / 16) * Math.PI * 2) * 3, GR.twine);
+  },
+  knee(c) {
+    // A little carved gourd burning at the knee.
+    gourdLantern(c, [0, 0, 12], 5.4, 760, [0, 0, 1]);
+  },
+  foot(c) {
+    // Straw sticking out over the top of the boot, an iron tine at the toe.
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.3;
+      spike(c, [Math.cos(a) * 10, 8, Math.sin(a) * 10], [Math.cos(a) * 14, 11, Math.sin(a) * 14], [Math.cos(a) * 17, 8, Math.sin(a) * 17], 1.1, G_STALK, { ridges: 0, r1: 0.4, seed: 770 + i });
+    }
+    spike(c, [0, 2, 14], [0, 4, 20], [0, 2, 25], 1.8, G_TINE, { ridges: 2, seed: 780 });
+  },
+};
+
 /** Which trophies each worn slot carries: [sculpt, joint, mirrored]. */
 const SLOT_TROPHIES = {
   helm: [['head', 'head', false]],
@@ -506,6 +1151,123 @@ SHIELD.vark = (K, c) => {
   spike(c, [0, 4, -19], [0, 8, -25], [0, 7, -32], 2.6, V_TUSK, { ridges: 3, seed: 491 });
 };
 
+// A slab of barrow bronze with a stag's skull for a boss: antlers sweeping out across the face, green fire in the
+// sockets, a grave lantern hung from the antler tip, and burial chain round the rim.
+SHIELD.morrow = (K, c) => {
+  slab(c, 26, (x, z) => (Math.abs(x) / 21) ** 2 + (Math.abs(z) / (z > 0 ? 25 : 22)) ** 2, (x, z, m) => {
+    if (m > 0.88) return J(((x + z) & 3) === 0 ? MW.ironHi : MW.iron, x, 4, z, 545, 0.04);
+    if (Math.abs(vnoise(x * 0.2, 3, z * 0.2, 546) - 0.5) < 0.018 && m < 0.75) return { c: MW.fire };
+    return mBronze(x, 3, z, 547);
+  }, MW.bronzeLo);
+  // The skull: a long face of bone down the middle, sockets burning.
+  K.ball(c, 0, 5, -2, 6, (x, y, z) => J(z < -6 ? MW.boneLo : MW.bone, x, y, z, 548, 0.04), false, 1.7, 0.55);
+  for (const s of [-1, 1]) {
+    K.ball(c, s * 3, 8, 2, 1.8, MW.fire, true);
+    const beam = bez([s * 5, 6, 6], [s * 18, 8, 12], [s * 19, 7, 26]);
+    horn(c, beam, 2.6, 0.6, M_ANTLER, { ridges: 5, seed: 549, tipFrom: 0.88 });
+    for (const k of [0.35, 0.7]) {
+      const [bx, by, bz] = beam[Math.round(k * (beam.length - 1))];
+      spike(c, [bx, by, bz], [bx + s * 3, by + 1, bz + 4], [bx + s * 6, by, bz + 6], 1.4, M_ANTLER, { ridges: 1, seed: 550 });
+    }
+  }
+  for (const [x, z] of [[-10, -12], [10, -12], [0, -16]]) K.ball(c, x, 5, z, 1.2, MW.fireHi, true);
+};
+
+// A slab of the drowned tower's wall under a lancet arch: three windows lit sea-green, the stone barnacled and
+// rimmed in coral plate, a bell hung under the point of the arch and a crab claw crossing either flank.
+SHIELD.bell = (K, c) => {
+  const shape = (x, z) => {
+    const ax = Math.abs(x);
+    if (z > -6) return Math.max(ax / 20, z / 26);
+    const k = (-z - 6) / 24;
+    return Math.max(ax / (20 * Math.max(0.05, 1 - k ** 1.6)), -z / 30);
+  };
+  slab(c, 30, shape, (x, z, m) => {
+    if (m > 0.86) return J(m > 0.95 ? BELL.boneHi : (x + z) % 4 === 0 ? BELL.coralHi : BELL.coral, x, 4, z, 533, 0.04);
+    for (const wx of [-10, 0, 10]) {
+      const dx = Math.abs(x + 0.5 - wx);
+      const top = -6 - (wx === 0 ? 6 : 0);
+      const inArch = z >= top ? dx <= 2.6 : Math.hypot(dx + 2, z - top) <= 4.6 && dx <= 2.6;
+      if (inArch && z <= 12) {
+        const rim = dx > 1.6 || z >= 11 || (z < top && Math.hypot(dx + 2, z - top) > 3.6);
+        return rim ? J(BELL.bone, x, 4, z, 534, 0.04) : { c: (x + z) % 5 === 0 ? BELL.glowHi : BELL.glow };
+      }
+    }
+    if (hash3(x >> 1, 0, z >> 1, 535) > 0.93) return J(BELL.barnacle, x, 4, z, 536, 0.04);
+    return bellStone(x, 4, z, 537);
+  }, BELL.stoneLo);
+  drownedBell(c, [0, 6, -24], 4, 7, [0, 0, 1]);
+  for (const s of [-1, 1]) {
+    spike(c, [s * 17, 5, 18], [s * 27, 8, 4], [s * 18, 7, -14], 3, B_CLAW, { ridges: 6, seed: 538 });
+    barnacles(c, [s * 12, 5, 18], 6, 3, 539);
+  }
+  starfish(c, [-6, 6, 17], 1, 4, 540);
+};
+
+// A kite of lapped elm bark bound in briar, thorns round the rim, a crimson bloom over a bead of sap for a boss and a
+// blackthorn scythe curving down each flank.
+SHIELD.velth = (K, c) => {
+  slab(c, 26, (x, z) => Math.max(Math.abs(x) / (20 * (z > 0 ? 1 - (z / 27) ** 1.6 * 0.85 : 1)), z < 0 ? -z / 21 : z / 26), (x, z, m) => {
+    if (m > 0.88) return J((x * 3 + z) % 7 === 0 ? VEL.rose : VEL.thorn, x, 4, z, 680, 0.04);
+    if (Math.abs(vnoise(x * 0.25, 4, z * 0.25, 681) - 0.5) < 0.03 && m < 0.75) return J(VEL.moss, x, 3, z, 682, 0.05);
+    return velBark(x, 3, z, 683);
+  }, VEL.barkLo);
+  K.ball(c, 0, 4, -3, 7.5, (x, y, z) => velBark(x, y, z, 684), false, 1, 0.45);
+  bloom(c, [0, 8, -3], 7.5, 1, 1, 685, true);
+  for (const s of [-1, 1]) {
+    flatBlade(c, [s * 13, 5, -16], [s * 25, 6, 0], [s * 10, 6, 24], 3, { root: VEL.thorn, body: VEL.thornHi, tip: VEL.roseHi }, 686);
+    briar(c, [s * 6, 5, 6], [s * 10, 6, 14], [s * 4, 5, 20], 1, 687);
+    bloom(c, [s * 8, 6, 12], 3, 1, 1, 688);
+  }
+  for (const x of [-10, 0, 10]) spike(c, [x, 4, -19 + Math.abs(x) * 0.2], [x * 1.1, 7, -24], [x * 1.25, 6, -30], 2.2, V_THORN, { ridges: 2, seed: 689 + x });
+};
+
+// A heater of slate pinion-scales rimmed in talon gold: a pair of wings spread across its face, a storm eye for a
+// boss under a fan of copper quills, a gold talon hooked over each shoulder.
+SHIELD.skyr = (K, c) => {
+  slab(c, 26, (x, z) => Math.max(Math.abs(x) / (21 * (z > 0 ? 1 - (z / 27) ** 1.8 * 0.85 : 1)), z < 0 ? -z / 20 : z / 26), (x, z, m) => {
+    if (m > 0.88) return J((x + z) % 5 === 0 ? SKY.goldHi : SKY.gold, x, 4, z, 760, 0.04);
+    const row = Math.floor((z + 30) / 3);
+    const v = (z + 30) % 3;
+    if (v === 0) return J(SKY.slateLo, x, 3, z, 761, 0.04);
+    return J(row & 1 ? (Math.abs(x) % 4 === 1 ? SKY.white : SKY.slateMid) : SKY.slate, x, 3, z, 762, 0.04);
+  }, SKY.slateLo);
+  for (const s of [-1, 1]) pinions(c, [s * 3, 5, -6], [[s * 13, 6, -18], [s * 19, 6, -10], [s * 21, 6, 0], [s * 18, 6, 9], [s * 12, 6, 16]], 763 + s);
+  K.ball(c, 0, 4, -5, 7.4, (x, y, z) => skyCopper(x, y, z, 766), false, 1, 0.45);
+  skyEye(c, [0, 7, -5], 6, 1, 1);
+  for (const x of [-8, -4, 0, 4, 8]) spike(c, [x, 5, -12], [x * 1.2, 8, -19], [x * 1.5, 7, -27 + Math.abs(x) * 0.3], 1.6, S_QUILL, { ridges: 3, seed: 767 + x, glow: SKY.bolt });
+  for (const s of [-1, 1]) spike(c, [s * 18, 5, -14], [s * 25, 7, -18], [s * 22, 6, -24], 2.2, S_TALON, { ridges: 2, seed: 775 });
+};
+
+// A broad shield of lapped mirehide on a rim of rusted bog iron crusted with barnacles, a drowned lantern burning at
+// the boss, gills glowing either side of it and a gator's teeth along the foot.
+SHIELD.quag = (K, c) => {
+  slab(c, 26, (x, z) => Math.hypot(x / 22, z / (z > 0 ? 26 : 23)), (x, z, m) => {
+    if (m > 0.88) return hash3(x, z, 0, 800) < 0.12 ? J(QUAG.barnacleHi, x, 4, z, 801, 0.04) : J(hash3(x >> 1, z >> 1, 0, 802) < 0.4 ? QUAG.rust : QUAG.iron, x, 4, z, 803, 0.05);
+    if (m > 0.4 && m < 0.7 && Math.abs(Math.abs(x) - 11) < 4 && (z + 40) % 5 === 0) return { c: QUAG.wisp };
+    return quagHide(x, 3, z, 804);
+  }, QUAG.hideLo);
+  K.ball(c, 0, 4, -3, 7.5, (x, y, z) => J(hash3(x, y, z, 805) < 0.3 ? QUAG.rust : QUAG.iron, x, y, z, 806, 0.05), false, 1, 0.45);
+  qBall(c, [0, 8, -3], 4.6, wispCol, true, 0.8);
+  for (const [x, z] of [[-4, -7], [4, -7], [-4, 1], [4, 1]]) for (let y = 5; y <= 11; y++) c.set(x, y, z, J(QUAG.rustHi, x, y, z, 807, 0.04));
+  qTeeth(c, [-14, 4, 21], [14, 4, 21], 8, [0, 0.2, 1], 7, 808);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) spike(c, [s * (6 + i * 3), 4, -20], [s * (7 + i * 3.5), 8, -26], [s * (8 + i * 4), 8, -32 + i * 2], 1, Q_REED, { ridges: 0, r1: 0.5, seed: 809 + i });
+};
+
+// A tall pavise of woven wicker hooped in rusted iron, a carved gourd burning for a boss and a sickle hooked down each
+// flank, straw sticking out of the weave at the foot.
+SHIELD.grim = (K, c) => {
+  slab(c, 27, (x, z) => ((Math.abs(x) / 19) ** 4 + (Math.abs(z) / 26) ** 4) ** 0.25, (x, z, m) => {
+    if (m > 0.9) return rustIron(x, 4, z, 790);
+    if (Math.abs(z) % 13 < 2 && m < 0.9) return rustIron(x, 4, z, 791);
+    const over = (((x >> 1) + (z >> 1)) & 1) === 0;
+    return J((x & 1) === 0 && (z & 1) === 0 ? GR.wickerLo : over ? GR.wickerHi : GR.wicker, x, 4, z, 792, 0.05);
+  }, GR.wickerLo);
+  gourdLantern(c, [0, 8, -1], 8, 793, [0, 1, 0]);
+  for (const s of [-1, 1]) flatBlade(c, [s * 14, 5, -22], [s * 26, 6, -2], [s * 13, 6, 22], 3, G_SICKLE, 794);
+  for (let i = 0; i < 14; i++) spike(c, [-14 + i * 2.2, 4, 25], [-14 + i * 2.2 + (i % 3 - 1), 5, 30], [-14 + i * 2.2 + (i % 3 - 1) * 2, 4, 34], 0.9, G_STALK, { ridges: 0, r1: 0.4, seed: 795 + i });
+};
+
 /** A family's own shield, or null to use the shared round shield. */
 export function trophyShield(K, setId) {
   const fam = trophyFamily(setId);
@@ -567,6 +1329,55 @@ export function trophyBookCover(K, c, setId) {
       spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, V_TUSK, { ridges: 3, seed: 496 });
       goldCuff(c, [12, 5, z], 2.4);
     }
+  } else if (fam === 'morrow') {
+    face((x, z) => (Math.abs(vnoise(x * 0.3, 2, z * 0.3, 551) - 0.5) < 0.03 ? { c: MW.fire } : J(hash3(x >> 1, z >> 1, 0, 552) < 0.3 ? MW.hideMid : MW.hide, x, 6, z, 553, 0.05)));
+    K.ball(c, 1, 7, 15, 5, (x, y, z) => J(MW.bone, x, y, z, 554, 0.04), false, 1.4, 0.5);
+    for (const s of [-1, 1]) {
+      K.ball(c, 1 + s * 2, 9, 17, 1.3, MW.fire, true);
+      spike(c, [1 + s * 3, 8, 21], [1 + s * 8, 9, 25], [1 + s * 8, 8, 30], 1.5, M_ANTLER, { ridges: 2, seed: 555 });
+    }
+    crystal(c, [1, 9, 9], [0, 1, 0], 3, 1.6, M_FIRE, { seed: 556, skinGlow: true });
+    for (const z of [8, 24]) {
+      for (let y = 2; y <= 8; y++) c.set(12, y, z, y % 2 ? MW.iron : MW.ironHi);
+      K.ball(c, 12, 5, z, 1.4, (x, y, zz) => mBronze(x, y, zz, 557));
+    }
+  } else if (fam === 'bell') {
+    face((x, z) => {
+      const dx = Math.abs(x + 0.5 - 1);
+      if (z >= 9 && z <= 24 && dx <= 3.5 && (z >= 13 || Math.hypot(dx + 2, z - 13) <= 5.5)) return dx > 2.5 || z === 24 ? J(BELL.bone, x, 6, z, 541, 0.04) : { c: (x + z) % 4 === 0 ? BELL.glowHi : BELL.glow };
+      return J(((x + z) & 3) === 0 ? BELL.coralHi : BELL.coral, x, 6, z, 542, 0.04);
+    });
+    drownedBell(c, [1, 7, 26], 3, 5, [0, 0, 1]);
+    for (const [x, z] of [[-8, 3], [8, 3], [-8, 28], [8, 28]]) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) c.set(x + dx, 7, z + dz, J(BELL.bronzeHi, x, 7, z, 543, 0.04));
+    barnacles(c, [-5, 7, 6], 5, 3, 544);
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, B_CLAW, { ridges: 3, seed: 545 });
+  } else if (fam === 'velth') {
+    face((x, z) => (Math.abs(vnoise(x * 0.3, 5, z * 0.3, 690) - 0.5) < 0.03 ? { c: VEL.sap } : velBark(x, 6, z, 691)));
+    briar(c, [-9, 7, 4], [0, 8, 16], [-9, 7, 28], 1, 692);
+    briar(c, [9, 7, 4], [0, 8, 16], [9, 7, 28], 1, 693);
+    bloom(c, [1, 8, 16], 6.5, 1, 1, 694);
+    for (const [x, z] of [[-8, 3], [8, 3], [-8, 28], [8, 28]]) spike(c, [x, 6, z], [x, 9, z], [x * 0.7, 10, z + (z < 16 ? 3 : -3)], 1.4, V_THORN, { ridges: 0 });
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, V_THORN, { ridges: 3, seed: 695 });
+  } else if (fam === 'skyr') {
+    // Slate pinion-scales barred in white, a storm eye clasped in talons, lightning stitched down the spine side.
+    face((x, z) => (Math.abs(x + 7 + Math.round(Math.sin(z * 0.9) * 1.2)) < 0.6 ? { c: SKY.bolt } : J(Math.floor(z / 3) & 1 ? (Math.abs(x) % 4 === 1 ? SKY.white : SKY.slateMid) : SKY.slate, x, 6, z, 780, 0.04)));
+    K.ball(c, 1, 6, 16, 5.6, (x, y, z) => skyCopper(x, y, z, 781), false, 1, 0.45);
+    skyEye(c, [1, 7, 16], 4.6, 1, 1);
+    for (const [x, z] of [[-6, 10], [8, 10], [-6, 22], [8, 22]]) spike(c, [x, 7, z], [x * 1.2, 10, z], [1 + (x - 1) * 0.5, 9, 16 + (z - 16) * 0.5], 1.4, S_TALON, { ridges: 0 });
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.6, S_QUILL, { ridges: 3, seed: 782, glow: SKY.bolt });
+  } else if (fam === 'quag') {
+    face((x, z) => (Math.abs(vnoise(x * 0.3, 6, z * 0.3, 810) - 0.5) < 0.03 ? { c: QUAG.wisp } : quagHide(x, 6, z, 811)));
+    K.ball(c, 1, 6, 16, 6.4, (x, y, z) => J(hash3(x, y, z, 812) < 0.3 ? QUAG.rust : QUAG.iron, x, y, z, 813, 0.05), false, 1.2, 0.4);
+    qBall(c, [1, 8, 16], 3.8, wispCol, true, 0.8);
+    for (const [x, z] of [[-3, 12], [5, 12], [-3, 20], [5, 20]]) for (let y = 7; y <= 11; y++) c.set(x, y, z, J(QUAG.rustHi, x, y, z, 814, 0.04));
+    for (const [x, z] of [[-8, 4], [8, 27]]) qBall(c, [x, 7, z], 1.3, QUAG.barnacleHi);
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, Q_TOOTH, { ridges: 0, seed: 815 });
+  } else if (fam === 'grim') {
+    face((x, z) => (((x >> 1) + (z >> 1)) & 1 ? J(GR.wicker, x, 6, z, 800, 0.05) : (x + z) % 9 === 0 ? J(GR.patch, x, 6, z, 801, 0.04) : J(GR.coat, x, 6, z, 802, 0.05)));
+    gourdLantern(c, [1, 10, 16], 6.5, 803, [0, 1, 0]);
+    for (const [x, z] of [[-8, 3], [8, 3], [-8, 28], [8, 28]]) spike(c, [x, 6, z], [x, 8, z], [x * 0.8, 10, z + (z < 16 ? 2 : -2)], 1.3, G_TINE, { ridges: 0 });
+    for (const s of [-1, 1]) spike(c, [s * 6, 7, 26], [s * 9, 8, 18], [s * 7, 7, 8], 1.3, { root: GR.crowLo, body: GR.crow, tip: GR.crowSheen }, { ridges: 0, r1: 0.5 });
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, G_SICKLE, { ridges: 0, seed: 804 });
   } else {
     face((x, z) => (Math.abs(vnoise(x * 0.3, 3, z * 0.3, 438) - 0.5) < 0.03 ? { c: YETI.glow } : J(hash3((x + z) >> 2, (z - x) >> 2, 0, 439) < 0.5 ? YETI.leather : YETI.hide, x, 6, z, 440, 0.05)));
     crystal(c, [1, 9, 16], [0, 1, 0], 6, 4, Y_ICE, { sides: 6 });

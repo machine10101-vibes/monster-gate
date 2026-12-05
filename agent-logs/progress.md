@@ -1504,6 +1504,23 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 
 **Commit / deploy:** committed and pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged, not deployed.
 
+## 2026-12-04 — Three new Casindora monsters: Morrowgaunt, Velthra, Bellwarden
+
+**Task:** three new monsters for Casindora, each with an instance (minions leading to the boss), a monster gate in a fitting part of the Falenstine Marches, armour and weapons, two rare drops, lore, and screenshots.
+
+**Change:** built in parallel by three builder agents (logs: `agent-logs/morrowgaunt-build.md`, `velthra-build.md`, `bellwarden-build.md`), then merged here.
+- Morrowgaunt, the Barrow Stag — den "The Antlered Barrow" (level 75), Gloamhound minions, gate on Wyndmere Moor (2520, 84); rare drops `morrowgauntscythe`, `morrowgauntring`.
+- Velthra, the Briar Queen — den "The Briarheart Hollow" (level 80), Thornling minions, gate under the ancient elm in Elmstead Wood (2372, 86); rare drops `velthrascythe`, `velthrabloom`.
+- Bellwarden, the Drowned Belfry — den "The Sunken Belfry" (level 85), Shellscuttler minions, gate on Greywatch Strand (2564, 330); rare drops `bellwardenclaw`, `bellwardenknell`.
+- Merge fixes: reward migrations chained Velthra (130000) -> Bellwarden (133000) -> Morrowgaunt (150000) so the newest whitelist has all six drops; trophy family count 9; Thornling Leathers sleeve got a briar vine so it no longer matches the Bellwarden leather sleeve.
+
+**Verification (merged branch):** `npx vite build` ok; `npm test` 1024/1024; `node server/scripts/smoke.mjs` ok. Browser (guest, ?debug=1, Playwright + swiftshader, deviceScaleFactor 2), each monster: stood at its gate, walked through it into the den (16-17 den monsters each), minions woke and attacked, boss used attacks (Morrowgaunt charge/sweep/bellow, Velthra thorns/pollen, Bellwarden spray/lunge); 0 page errors. Screenshots in `agent-logs/new-monsters-shots/`. Move, evade and attack were exercised by the builders' runs; village and quest progress covered by tests only.
+
+**Not verified:** World 1 multiplayer fights for the three bosses (server kits only run the main skills: Bellwarden geysers and Thornling spit are solo-only, Velthra pollen slow not applied on the server); the three Supabase migrations are not applied (need human approval); the three quests (`barrow`, `briarheart`, `belfry`) not played start to finish in the browser.
+
+**Commit / deploy:** merged and pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged to main, not deployed.
+
+
 ## 2026-12-04 — Published: swords, Casindora, smithies, admin pages, Enchanting
 - PR #432 merged to main (merge commit d51d5aa8) at the user's request ("grab all of the updates, merge and publish"). Merged: `ccr-80cef709-3xdis5` (17 swords), `ccr-81a4e261-p4hmfr` (Casindora, smithies, trainer camps, admin pages, Varkarn drops), `claude/hunter-enchantment-system-dmd2ji` (Enchanting). Conflicts in logs, `ambient.js` and `world.js` resolved by keeping both sides (trainer camps plus the Enchanting Trainer).
 - NOT merged: `ccr-d039e19a-ie5asf` (hunter walk/run, sheathing) conflicts with the keyed remote-hunter animation in `src/entities/remote.js` (4 hunks); needs a design decision. Older November branches and open PRs left alone.
@@ -1534,3 +1551,71 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - **Folded in `ccr-d039e19a-ie5asf`** (new gait in `hunterGait.js`, arm and sheathing motions, `hunter-motion` tests) on the user's instruction. Only `src/entities/remote.js` conflicted: the gait is now the walking and running baseline of other hunters (arms, legs, knees, pelvis, torso); while a skill cast or a weapon combo plays, its keyed channels override the legs, knees, hips and torso as before, and the gait resumes after.
 - **Verified on the merged tree:** build ok; `npm test` 1032/1032; server smoke ok; headless gameplay play-through passed again (equip, move, roll, damaging swing with trail, faint and respawn, quest talk; no page or console errors). A remote hunter driven in the real game: walk and run swing the legs about ±0.5–0.6 rad with knee fold, a keyed swing drives the right arm to -2.2 rad at the hit, a cast plays its keys, the gait returns afterwards, no NaN in any bone angle.
 - **Not verified:** how the new gait looks (screenshots of it not reviewed); two real clients side by side on World 1; the admin edge function is still not redeployed (needs approval).
+
+## 2026-12-05 — Applied the Casindora reward migration to Supabase
+
+**Task:** apply the World 1 reward migration for the three new monsters' rare drops.
+
+**Finding:** main had gained `20261204180000_world_reward_varkarn_drops.sql` (already live as version 20261204161126). Our three migrations (130000/133000/150000) were dated before it and did not list Varkarn's drops: applying them would have dropped `varkarnhammer`/`varkarncape` from the live whitelist, and a fresh database would replay Varkarn's file last and lose ours.
+
+**Change:** merged origin/main into this branch; replaced the three files with one `supabase/migrations/20261204190000_world_reward_casindora_drops.sql`, the Varkarn function plus the six new ids. Main's new greatsword suite needed our four two-handed swords on its shared hilt: Morrowgaunt/Bellwarden/Velthra greatswords now grip from -18 with the pommel below the left fist (Velthra's grip has no thorn spurs under the fists), the Bellwarden claw is full weapon scale (2.0 m, trail updated), and all four have slash colours in `skillfx.js`; the suite now counts 21 greatswords.
+
+**Verification:** `npx vite build` ok; `npm test` 1069/1069; smoke ok. Before applying, the live function held Varkarn's list and none of ours. Applied with Supabase `apply_migration` (recorded as version 20261205001033, name `world_reward_casindora_drops`). After: all 8 Varkarn + Casindora ids present in the live function; execute granted to service_role only (anon and authenticated false).
+
+**Not verified:** a real World 1 drop granted end to end (1% drops; the server deploy with the new monsters is still needed for anyone to reach them).
+
+**Commit / deploy:** pushed on `claude/hunter-enchantment-system-dmd2ji`; database migrated; app not merged to main, not deployed.
+
+## 2026-12-05 — Three more Casindora monsters: Skyrend, Quagmaw, Grimthresh
+
+**Task:** three more bosses for the new continent with the same scope as the first three: detailed model and attacks, minion-lined instance, gate, full armour/weapon lines, two rare drops each, lore, screenshots.
+
+**How:** three builder agents in parallel worktrees from one brief (per-monster ids, den origins and migration timestamps reserved in advance); merged here one by one. Per-builder notes, failures and screenshots: `agent-logs/skyrend-build.md`, `quagmaw-build.md`, `grimthresh-build.md` and their `*-shots/` folders.
+- **Skyrend, the Tempest Gryphon** (level 400): gate on Highreach Downs (2114, 74); the Thunderhold Aerie with Stormfledgling packs; rare drops `skyrendglaive` (Pinionbolt) and `skyrendeye` (Eye of the Tempest), proc Thunderstrike.
+- **Quagmaw, the Mire Hydra** (level 420): gate in Saltmarch Hollow (2108, 276); the Drowned Fen with Bogling packs; rare drops `quagmawspear` (Jawspear) and `quagmawlantern` (Wisp-Lantern), proc Mire Maw.
+- **Grimthresh, the Wicker Harvester** (level 440): gate in Hollin Fields (2418, 198); the Last Sheaf with Strawling packs; rare drops `grimthreshscythe` and `grimthreshlantern`, proc Harvest Pyre.
+- Gear tiers: weapons Velthra x1.04 / x1.08 / x1.12 (rounded up); armour max(that, Velthra +1 / +2 / +3), since small defence values rounded together (see failures.md).
+- One migration for all six rare ids: `supabase/migrations/20261205130000_world_reward_casindora_round2_drops.sql`, built on the casindora migration. **Not applied** to the live database.
+- Shared counts now 12 shield/book families and 24 greatswords.
+
+**Verification (merged tree, d98ee75):** `npx vite build` ok; `npm test` 1112/1112; `node server/scripts/smoke.mjs` ok. Each builder also ran its own browser play-through (move, evade, attack, gate into den, minion pack, three or more boss attacks and the enrage; zero page errors). Final screenshots on the merged build (`agent-logs/round2-shots/`, script with a free film camera): gate, instance with minions, arena, boss close-up and three attacks per boss; zero page errors; boss state sequences show wind-up, strike, recover for every attack (Skyrend pounce/rake/gale, Quagmaw gas/sweep/bite, Grimthresh bale/sheaves/flail). One run hit a 30 s screenshot timeout (logged); rerun passed.
+
+**Not verified:** World 1 multiplayer fights with real clients (server kits are unit-tested only); the three quests played through in the browser (unit tests only); a rare drop granted end to end; `npm run test:persistence` (no persistence code changed).
+
+**Commit / deploy:** pushed on `claude/hunter-enchantment-system-dmd2ji`; migration not applied; app not merged to main, not deployed.
+
+## 2026-12-05 — World 1: other hunters' gear, swings and shields shown as their own screen shows them
+
+**Task:** "not seeing players' gear, attacks or attack animations" on World 1 (recurring); everything must depend on the online server and every player must see the same thing. (Offline play removal is the next entry.)
+
+**Root causes found:**
+1. **The live server was one release behind the site.** Render ran 23a96e0 (PR #433) while the published site was 799a508 (PR #434). The server checks every reported gear id against *its own* catalog and silently drops what it does not know, so gear added in the newer release showed to others as a plain blade and no armour (and so the wrong swing animation). Server deploys are started by hand through the Render API after a merge; nothing redeploys the server when main changes, which is why this keeps coming back.
+2. **Swings were rebuilt from poses.** Others never heard "a swing started"; they inferred it from the 10 Hz pose stream (4 Hz beyond 32 units), re-quantised by the server and delayed 120 ms. A quick swing could be cut short, start late, or be missed between two poses.
+3. **Shield-up was sent by the client but dropped by the server** (not in the relayed pose), so nobody saw another hunter block.
+
+**Change:**
+- New `swing` message: `Player.beginAttack` tells the server (combo step and real length); the server relays it to everyone in range with the weapon it shows for that hunter; `RemoteHunter.playSwing` plays the whole swing on its own clock, with the contact-frame effects and projectile as before. Once swings arrive this way the pose stream stops starting swings for that hunter (no double play); with an older server the pose path still works.
+- `block` is carried through `readMove`, `applyMove`, the pose patch and the client buffer; other hunters raise the shield with the same arm pose as the local hunter.
+- `gear_report` carries `show` (how each piece looks on the sender's screen). The server uses its catalog for ids it knows and `show` only for ids it has no entry for (plain ids only, at most 24 characters). Looks only; stats, drops and inspect still use the catalog.
+- Gear changes are reported within 0.5 s (was 1.5 s). `/healthz` now includes `build` (the commit Render deployed).
+
+**Verification:** `npx vite build` ok; `npm test` 1139/1139 (new: `tests/remote-swing.test.js`, one case in `server/tests/hunter-actions.test.js`); `node server/scripts/smoke.mjs` ok.
+Two real browser clients against a local World 1 (Playwright, software rendering, a few frames a second): B saw A's Velthra sword, shield and armour set, and every swing A made arrived as a told swing (`swingEvents` true) and ran through on B's screen on the same combo step (0, 0, 1) from start to finish, returning to idle when A did.
+
+**Not verified:** at normal frame rates on real hardware; the shield raise in a browser (unit test only); gathering (chop, mine, fish) and stagger still show as standing on other screens; enchant glows and pets on other hunters not checked.
+
+**Commit / deploy:** f5381b7 pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged to main; server not deployed (the live server is still on PR #433).
+
+## 2026-12-05 — Offline play removed: the game is World 1 only
+
+**Task:** "get rid of the offline play all together"; everything depends on the online server.
+
+**Change (builder notes, failures and screenshots: `agent-logs/online-only-build.md`, `agent-logs/online-only-shots/`):** no guest or solo entry anywhere (title, world picker, hunter camp, settings, sign-in window, login queue); a remembered offline mode goes online; signed out always lands on sign-in; when the connection drops the hunt is held (`src/net/worldHold.js`: the game does not step, with Reconnect now / Leave hunt) instead of carrying on alone; `playAsGuest()` and `?debug=1`, `?mock=1`, `?mockwake=` work on the dev server only; production friends/party always use the World 1 backend. Server refusal text no longer mentions solo play.
+
+**Verification (merged tree with the swing/shield/gear change):** `npx vite build` ok; `npm test` 1144/1144; `node server/scripts/smoke.mjs` ok. Builder's browser checks: production build 11/11 (no guest control, forced guest cannot enter, debug flags inert), dev server with a local World 1 13/13 (hold freezes clock, hunter, monsters and progress for 9 s of input; resumes on reconnect), account path 4/4, dev entry 6/6; zero page errors.
+
+**Not verified:** the real sign-in -> Gate Pass -> World 1 path against live Supabase (unreachable from the sandbox); the hold card on phones; the friends/party backend change in a browser; `npm run test:persistence` (no persistence code changed).
+
+**Open product questions:** guest-only saves are no longer read and nothing imports them into an account; the whole game is now behind sign-in plus the paid Gate Pass; if World 1 is down nobody can play.
+
+**Commit / deploy:** pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged to main; not deployed.

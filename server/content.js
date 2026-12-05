@@ -16,6 +16,12 @@ import { VOLCANO_DEN, inVolcanoDen } from '../src/data/volcanoDen.js';
 import { ICE_DEN, inIceDen } from '../src/data/iceDen.js';
 import { BUDGE_NEST, inBudgeNest, budgeNestFloor } from '../src/data/budgeNest.js';
 import { VARKARN_DEN, inVarkarnDen } from '../src/data/varkarnDen.js';
+import { MORROW_DEN, inMorrowDen } from '../src/data/morrowgauntDen.js';
+import { BELLWARDEN_DEN, inBellwardenDen } from '../src/data/bellwardenDen.js';
+import { VELTHRA_DEN, inVelthraDen } from '../src/data/velthraDen.js';
+import { SKYREND_DEN, inSkyrendDen } from '../src/data/skyrendDen.js';
+import { QUAGMAW_DEN, inQuagmawDen } from '../src/data/quagmawDen.js';
+import { GRIMTHRESH_DEN, inGrimthreshDen } from '../src/data/grimthreshDen.js';
 import { TIDE_DEN, inTideDen } from '../src/data/tideDen.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
 import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
@@ -62,6 +68,23 @@ export const STATS = {
   // The Ironhide Hollow, through the Monster Gate west of the Oasis.
   tuskbeetle: { name: 'Tusk Beetle', level: 160, hp: 560, dmg: 8, speed: 4.0, aggro: 16, respawn: 45 },
   varkarn: { name: 'Varkarn the Unbreakable', level: 340, hp: 4800, dmg: 16, speed: 2.6, aggro: 32, respawn: 120 },
+  // The Antlered Barrow, through the Monster Gate on Wyndmere Moor.
+  gloamhound: { name: 'Gloamhound', level: 170, hp: 600, dmg: 9, speed: 5.0, aggro: 16, respawn: 45 },
+  morrowgaunt: { name: 'Morrowgaunt, the Barrow Stag', level: 360, hp: 5200, dmg: 17, speed: 2.8, aggro: 32, respawn: 120 },
+  // The Sunken Belfry, through the Monster Gate on Greywatch Strand.
+  shellscuttler: { name: 'Shellscuttler', level: 180, hp: 600, dmg: 9, speed: 4.2, aggro: 15, respawn: 45 },
+  bellwarden: { name: 'Bellwarden, the Drowned Belfry', level: 380, hp: 5400, dmg: 17, speed: 2.4, aggro: 32, respawn: 120 },
+  // The Briarheart Hollow, through the Monster Gate in Elmstead Wood.
+  thornling: { name: 'Thornling', level: 180, hp: 600, dmg: 8, speed: 4.2, aggro: 16, respawn: 45 },
+  velthra: { name: 'Velthra, the Briar Queen', level: 380, hp: 5400, dmg: 17, speed: 2.8, aggro: 32, respawn: 120 },
+  stormfledgling: { name: 'Stormfledgling', level: 190, hp: 640, dmg: 9, speed: 4.4, aggro: 16, respawn: 45 },
+  skyrend: { name: 'Skyrend, the Tempest Gryphon', level: 400, hp: 5600, dmg: 18, speed: 3.0, aggro: 32, respawn: 120 },
+  // The Drowned Fen, through the Monster Gate in Saltmarch Hollow.
+  bogling: { name: 'Bogling', level: 200, hp: 680, dmg: 9, speed: 3.8, aggro: 16, respawn: 45 },
+  quagmaw: { name: 'Quagmaw, the Mire Hydra', level: 420, hp: 5800, dmg: 18, speed: 2.6, aggro: 32, respawn: 120 },
+  // The Last Sheaf, through the Monster Gate in the burned tithe barn in Hollin Fields.
+  strawling: { name: 'Strawling', level: 210, hp: 720, dmg: 9, speed: 4.4, aggro: 16, respawn: 45 },
+  grimthresh: { name: 'Grimthresh, the Wicker Harvester', level: 440, hp: 6000, dmg: 19, speed: 2.5, aggro: 32, respawn: 120 },
 };
 
 export const NODE_RESPAWN = {
@@ -97,7 +120,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 export function zoneAt(x, z, realm) {
   if (inFishingCharter(x, z)) return 'cave';
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
   if (inRegion(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
@@ -292,6 +315,24 @@ export function createMonsters() {
   // Varkarn the Unbreakable stands in the vault of the Ironhide Hollow; Tusk Beetles nest along the burrow to it.
   VARKARN_DEN.guards.forEach(([x, z], i) => list.push(monster(`tuskbeetle_${i}`, 'tuskbeetle', x, z, VARKARN_DEN.floor, 'cave')));
   list.push(monster('varkarn_0', 'varkarn', VARKARN_DEN.nest.x, VARKARN_DEN.nest.z, VARKARN_DEN.floor, 'cave'));
+  // Morrowgaunt stands in the burial chamber of the Antlered Barrow; Gloamhounds run the passage grave to it.
+  MORROW_DEN.guards.forEach(([x, z], i) => list.push(monster(`gloamhound_${i}`, 'gloamhound', x, z, MORROW_DEN.floor, 'cave')));
+  list.push(monster('morrowgaunt_0', 'morrowgaunt', MORROW_DEN.nest.x, MORROW_DEN.nest.z, MORROW_DEN.floor, 'cave'));
+  // Bellwarden waits in the nave of the Sunken Belfry; packs of Shellscuttlers line the tide tunnel to it.
+  BELLWARDEN_DEN.guards.forEach(([x, z], i) => list.push(monster(`shellscuttler_${i}`, 'shellscuttler', x, z, BELLWARDEN_DEN.floor, 'cave')));
+  list.push(monster('bellwarden_0', 'bellwarden', BELLWARDEN_DEN.nest.x, BELLWARDEN_DEN.nest.z, BELLWARDEN_DEN.floor, 'cave'));
+  // Velthra, the Briar Queen, waits in the Briarheart Hollow; Thornlings nest along the root tunnel to her.
+  VELTHRA_DEN.guards.forEach(([x, z], i) => list.push(monster(`thornling_${i}`, 'thornling', x, z, VELTHRA_DEN.floor, 'cave')));
+  list.push(monster('velthra_0', 'velthra', VELTHRA_DEN.nest.x, VELTHRA_DEN.nest.z, VELTHRA_DEN.floor, 'cave'));
+  // The Thunderhold Aerie: Stormfledglings roosting along the chalk galleries, Skyrend on the cliff top.
+  SKYREND_DEN.guards.forEach(([x, z], i) => list.push(monster(`stormfledgling_${i}`, 'stormfledgling', x, z, SKYREND_DEN.floor, 'cave')));
+  list.push(monster('skyrend_0', 'skyrend', SKYREND_DEN.nest.x, SKYREND_DEN.nest.z, SKYREND_DEN.floor, 'cave'));
+  // Quagmaw, the Mire Hydra, lies in the mire of the Drowned Fen; Boglings lie in the reeds along the boardwalk to her.
+  QUAGMAW_DEN.guards.forEach(([x, z], i) => list.push(monster(`bogling_${i}`, 'bogling', x, z, QUAGMAW_DEN.floor, 'cave')));
+  list.push(monster('quagmaw_0', 'quagmaw', QUAGMAW_DEN.nest.x, QUAGMAW_DEN.nest.z, QUAGMAW_DEN.floor, 'cave'));
+  // Grimthresh, the Wicker Harvester, stands in the harvest hall of the Last Sheaf; Strawlings guard the way down.
+  GRIMTHRESH_DEN.guards.forEach(([x, z], i) => list.push(monster(`strawling_${i}`, 'strawling', x, z, GRIMTHRESH_DEN.floor, 'cave')));
+  list.push(monster('grimthresh_0', 'grimthresh', GRIMTHRESH_DEN.nest.x, GRIMTHRESH_DEN.nest.z, GRIMTHRESH_DEN.floor, 'cave'));
   // Grandiose swims the pool at the end of the Drowned Grotto.
   list.push(monster('grandiose_0', 'grandiose', TIDE_DEN.lair.x, TIDE_DEN.lair.z, TIDE_DEN.water, 'cave'));
   // Casindora's instances: the Durnhal Deeps, the Falenstine Sewers and the Copperhold Deep Mine (src/data/casindoraDens.js).

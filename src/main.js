@@ -26,6 +26,7 @@ import { Spawner } from './entities/monsters.js';
 import { startStatOverrides } from './net/statLoad.js';
 import { RemoteHunter } from './entities/remote.js';
 import { Session } from './net/session.js';
+import { WorldHold } from './net/worldHold.js';
 import { acquireAutoAttackTarget, attachDebug, grantDebugTankLoot, parseCloudShadowFlag, parseMapLabelsFlag, parsePhotoFlag, setDebugAutoAttack, tickDebugAutoAttack, tickDebugTank } from './debug/flags.js';
 import { DEBUG_LOOT_ID, isUnsellableGood, markDebugGranted } from './debug/transient.js';
 import { oasisAreaName } from './world/desert.js';
@@ -34,10 +35,11 @@ import { attachSocial } from './social/index.js';
 import { createAmbient } from './entities/ambient.js';
 import { HUD, ITEMS, POTION_SHOP } from './ui/hud.js';
 import {
+  campSearch,
   consumeWorldAuth,
   consumeWorldJoin,
+  devLocalHuntAllowed,
   disposeMmoClient,
-  dropOnlineWithoutSession,
   enterOnlineWorld,
   fetchWorldHealth,
   hasWorldSessionToken,
@@ -45,19 +47,17 @@ import {
   hrefWithSearch,
   isWorldOnline,
   lastWorldMode,
-  leaveOnlineWorld,
   markWorldJoin,
-  offlineSearch,
   onlineSearch,
   paintWorldModePill,
   paintWorldPicker,
   rememberWorldMode,
   remountMmoClient,
-  shouldDropOnlineWithoutSession,
   shouldForceWorldPick,
   shouldFreshMmoClient,
   shouldMountOnline,
   signedInWorldContinue,
+  worldEntryRoute,
   worldJoinContinue,
   worldPickerState,
   worldServerConfigured,
@@ -96,6 +96,12 @@ import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { BUDGE_NEST } from './data/budgeNest.js';
 import { VARKARN_DEN } from './data/varkarnDen.js';
+import { MORROW_DEN } from './data/morrowgauntDen.js';
+import { BELLWARDEN_DEN } from './data/bellwardenDen.js';
+import { VELTHRA_DEN } from './data/velthraDen.js';
+import { SKYREND_DEN } from './data/skyrendDen.js';
+import { QUAGMAW_DEN } from './data/quagmawDen.js';
+import { GRIMTHRESH_DEN } from './data/grimthreshDen.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
 import { ZONE, GATE, GUILD, MINE, TOWN } from './world/terrain.js';
 import { OASIS } from './world/desert.js';
@@ -322,6 +328,7 @@ class Game {
     this.syncPublishedBuild();
     this.time = 0;
     this.hitstopT = 0;
+    this.worldHold = new WorldHold(this);
     this.punchAmt = 0;
     this.slowT = 0;
     this.slowK = 1;
@@ -725,6 +732,9 @@ class Game {
         this.membershipChecking = false;
       }
     }
+    // Online-only: a hunt is always on World 1. The one exception is the developer-only local
+    // hunt, which a production build can never start.
+    if (!this.requireWorldOne()) return;
     if (this.wallet.kind === 'guest') this.cloudState = 'off';
     document.body.classList.add('hunting');
     // `selecting` hides the damage numbers and nameplates; it belongs to the character camp only.
@@ -740,6 +750,7 @@ class Game {
       if (window.__mgPendingBuild) this.offerBuildReload(window.__mgPendingBuild);
     }
     this.ensureWorldConnection?.();
+    if (!this.localHunt()) void this.ensureOnlineClient();
     // Keep the one-shot splash marker for this tab so auth/session reloads do not replay it.
     if (this.wakeWorld) {
       this.wakeWorld = false;
@@ -830,7 +841,7 @@ class Game {
 
   cloudStatusText() {
     if (!this.wallet) return '';
-    if (this.wallet.kind === 'guest') return 'Guest hunt. Saved on this device only.';
+    if (this.wallet.kind === 'guest') return 'Developer local hunt. Saved on this device only.';
     if (this.cloudSyncing) return 'Opening the hunt saved to your account…';
     if (this.cloudState === 'on' && this.cloudReachable) return 'Saved to your account';
     return 'Saved on this device — awaiting database sync';
@@ -1094,8 +1105,7 @@ class Game {
     // leaving Klever's recreated WebView on a blank or inaccessible screen.
     const signed = !!(this.wallet && this.wallet.kind === 'email');
     // Email authentication returns to the hunter camp, unless World 1 was the
-    // button that opened sign-in. That choice has to keep ?mmo=1 or the pill
-    // stays Offline on a solo hunt.
+    // button that opened sign-in. That choice keeps ?mmo=1 across the reload.
     if (signed) {
       const join = consumeWorldJoin();
       const search = typeof location !== 'undefined' ? location.search : '';
@@ -1199,11 +1209,11 @@ class Game {
     return worldServerConfigured(typeof location !== 'undefined' ? location.search : '');
   }
 
-  /** Drop a live World 1 socket without reloading, so the camp can start a solo hunt. */
+  /** Drop a live World 1 socket without reloading, for the hunter camp. The next hunter joins World 1 again. */
   leaveOnlineInPlace() {
     const search = typeof location !== 'undefined' ? location.search : '';
     if (isWorldOnline(search) && typeof history !== 'undefined' && history.replaceState) {
-      try { history.replaceState({}, '', hrefWithSearch(offlineSearch(search), location)); } catch { /* ignore */ }
+      try { history.replaceState({}, '', hrefWithSearch(campSearch(search), location)); } catch { /* ignore */ }
     }
     // Detach the presentation before closing the socket: an intentional exit
     // must not paint the reconnect/error UI or reopen an auth overlay.
@@ -1218,15 +1228,66 @@ class Game {
     paintWorldModePill(pill, { search: typeof location !== 'undefined' ? location.search : '' });
   }
 
-  enterSoloHunt(char) {
-    if (this.started || !char) return;
-    rememberWorldMode('offline');
-    this.charSelect?.hideWorldMenu?.();
-    this.leaveOnlineInPlace();
-    this.enterWorld(char);
+  /** The developer-only local hunt (vite dev server). Every other hunt is on World 1. */
+  localHunt() {
+    return this.wallet?.kind === 'guest'
+      && !isWorldOnline(typeof location !== 'undefined' ? location.search : '');
   }
 
-  async ensureOnlineClient() {
+  /**
+   * Online-only gate for entering the world. True when the hunt may start: World 1 is configured
+   * and the account session can join it (the URL is marked ?mmo=1), or this is the developer-only
+   * local hunt. Otherwise the hunter is sent to sign-in; nothing starts a hunt without World 1.
+   */
+  requireWorldOne() {
+    const search = typeof location !== 'undefined' ? location.search : '';
+    const guest = this.wallet?.kind === 'guest';
+    const route = worldEntryRoute({
+      guest,
+      dev: devLocalHuntAllowed(),
+      configured: worldServerConfigured(search),
+      hasToken: hasWorldSessionToken(),
+    });
+    if (route === 'local') return true;
+    if (route === 'closed') {
+      this.charSelect?.note?.('World 1 is not open on this build.', true, true);
+      return false;
+    }
+    if (route === 'signin') {
+      this.charSelect?.hideWorldMenu?.();
+      rememberWorldMode('online');
+      markWorldJoin('online');
+      this.openSocialSignIn();
+      return false;
+    }
+    rememberWorldMode('online');
+    // Mark the URL for World 1. Outside the dev server this also drops mock / debug flags, so no
+    // query string can stand in for the real server.
+    const next = devLocalHuntAllowed() && isWorldOnline(search) ? search : onlineSearch(search);
+    if (next !== search && typeof history !== 'undefined' && history.replaceState) {
+      try { history.replaceState({}, '', hrefWithSearch(next, location)); } catch { /* ignore */ }
+    }
+    return true;
+  }
+
+  /** Leave a hunt that is held because World 1 is not connected. Saves the hunter as held and opens the camp. */
+  leaveHeldHunt() {
+    if (!this.started) return false;
+    return this.returnToCharacterSelect();
+  }
+
+  ensureOnlineClient() {
+    if (this.onlineClientPending) return this.onlineClientPending;
+    const pending = this.mountOnlineClient().finally(() => {
+      if (this.onlineClientPending === pending) this.onlineClientPending = null;
+    });
+    this.onlineClientPending = pending;
+    return pending;
+  }
+
+  async mountOnlineClient() {
+    // A page that booted on ?mmo=1 is already mounting its view; never build a second one beside it.
+    if (this.worldViewReady) await this.worldViewReady;
     const search = typeof location !== 'undefined' ? location.search : '';
     if (!shouldMountOnline({ search })) return null;
     const worldViewMod = await import('./net/worldView.js');
@@ -1241,6 +1302,11 @@ class Game {
 
   async enterWorldOneHunt(char) {
     if (this.started || this.worldJoining || !char) return;
+    if (this.wallet?.kind === 'guest') {
+      // Developer-only local hunt; enterWorld refuses it outside the vite dev server.
+      this.charSelect?.hideWorldMenu?.();
+      return this.enterWorld(char);
+    }
     const search = typeof location !== 'undefined' ? location.search : '';
     if (!worldServerConfigured(search)) {
       this.charSelect?.note?.('World 1 is not open on this build.', true);
@@ -1323,17 +1389,6 @@ class Game {
     }
   }
 
-  pickWorldSolo() {
-    if (this.started || this.worldJoining) return;
-    rememberWorldMode('offline');
-    this.hideWorldPicker();
-    if (isWorldOnline(typeof location !== 'undefined' ? location.search : '')) {
-      leaveOnlineWorld();
-      return;
-    }
-    this.openCharacterSelect();
-  }
-
   showWorldAuth() {
     this.hideWorldPicker();
     const root = document.getElementById('world-auth');
@@ -1341,7 +1396,7 @@ class Game {
       root.hidden = false;
       root.classList.remove('hidden');
     }
-    this.worldView?.latchAuthReject?.('Sign in to hunt online. Guests stay solo.');
+    this.worldView?.latchAuthReject?.('Sign in to hunt online.');
     document.getElementById('title')?.classList.remove('hidden');
   }
 
@@ -1360,11 +1415,12 @@ class Game {
     this.openAccount('signin');
   }
 
-  onWorldAuthSolo() {
+  /** "Leave hunt" on the World 1 sign-in window: back to the title screens, never to a solo hunt. */
+  onWorldAuthLeave() {
     this.hideWorldAuth();
-    this.worldView?.clearAuthLatch?.();
-    if (isWorldOnline(typeof location !== 'undefined' ? location.search : '')) leaveOnlineWorld();
-    else this.refreshWalletUi();
+    if (this.started && this.returnToCharacterSelect()) return;
+    document.getElementById('title')?.classList.remove('hidden');
+    this.refreshWalletUi();
   }
 
   openSocialSignIn() {
@@ -1409,15 +1465,17 @@ class Game {
     if (!ok) this.hud?.toast('The old-site restore page is not up yet.', 3200);
   }
 
-  /** Local hunt only. No guild record, and the waygate stays closed. */
+  /**
+   * Developer-only local hunt for automated checks and tooling under the vite dev server
+   * (`window.__game.playAsGuest()`, usually with ?debug=1). Players cannot reach it: there is no
+   * button, and a production build (import.meta.env.DEV === false) refuses here and again in
+   * start() / enterWorld(). No guild record, and the waygate stays closed.
+   */
   playAsGuest() {
-    if (this.started || this.walletBusy) return;
-    if (this.wallet?.address) return;
-    rememberWorldMode('offline');
-    if (isWorldOnline(location.search)) {
-      leaveOnlineWorld();
-      return;
-    }
+    if (!devLocalHuntAllowed()) return false;
+    if (this.started || this.walletBusy) return false;
+    if (this.wallet?.address) return false;
+    if (isWorldOnline(location.search)) return false;
     this.closeAccount();
     this.hideWorldPicker();
     this.hideWorldAuth();
@@ -1433,6 +1491,7 @@ class Game {
     this.walletNote = this.roster.chars.length ? 'loaded' : 'new';
     this.refreshWalletUi();
     this.openCharacterSelect();
+    return true;
   }
 
   leaveCharacterSelect() {
@@ -1473,7 +1532,7 @@ class Game {
   /** Put the chosen character in the world. Runs inside the tap so phones can go fullscreen. */
   async enterWorld(char) {
     if (this.started || !this.roster?.get(char.id) || this.membershipChecking) return;
-    if (this.wallet?.kind === 'guest' && isWorldOnline(location.search)) return;
+    if (this.wallet?.kind === 'guest' && (!devLocalHuntAllowed() || isWorldOnline(location.search))) return;
     if (this.wallet?.kind !== 'guest') {
     this.membershipChecking = true;
     try {
@@ -1490,6 +1549,7 @@ class Game {
       this.membershipChecking = false;
     }
     }
+    if (!this.requireWorldOne()) return;
     rememberRotationRecovery(
       localStorage,
       char.id,
@@ -1504,7 +1564,6 @@ class Game {
       this.roster.saveWarning = null;
       queueMicrotask(() => this.hud?.toast('A hunt save was damaged. A backup was kept. Starting a fresh hunt.', 5200));
     }
-    rememberWorldMode(isWorldOnline(location.search) ? 'online' : 'offline');
     if (this.cloudState === 'on' && !this.cloudConflict) this.bindCloudPush();
     this.player.lookOpts = lookOptions(char.look);
     this.player.armorKey = null;
@@ -1550,7 +1609,7 @@ class Game {
       if (!forming) {
         sign.textContent = 'Log in with Klever';
         if (!unlinkedOpen) {
-          status.textContent = 'Play as a guest on this device, or sign in to keep the hunt on your account.';
+          status.textContent = 'Sign in to hunt on World 1. Your progress is saved to your account.';
         }
       }
       return;
@@ -1558,10 +1617,10 @@ class Game {
     if (guest) {
       if (!forming) {
         panel?.classList.add('hidden');
-        status.textContent = 'Playing as guest. The hunt stays on this device.';
+        status.textContent = 'Developer local hunt. The hunt stays on this device.';
       }
       help?.classList.add('hidden');
-      swap.textContent = 'Leave guest hunt';
+      swap.textContent = 'Leave local hunt';
       return;
     }
     panel?.classList.add('hidden');
@@ -2020,9 +2079,8 @@ class Game {
     });
     sign.addEventListener('click', () => this.onWallet());
     document.getElementById('pick-world1')?.addEventListener('click', () => this.pickWorldOnline());
-    document.getElementById('pick-solo')?.addEventListener('click', () => this.pickWorldSolo());
     document.getElementById('world-auth-signin')?.addEventListener('click', () => this.onWorldAuthSignIn());
-    document.getElementById('world-auth-solo')?.addEventListener('click', () => this.onWorldAuthSolo());
+    document.getElementById('world-auth-leave')?.addEventListener('click', () => this.onWorldAuthLeave());
     paintWorldModePill(document.getElementById('world-mode-pill'), {
       search: typeof location !== 'undefined' ? location.search : '',
     });
@@ -2032,7 +2090,6 @@ class Game {
       if (window.__mgPendingBuild) this.offerBuildReload(window.__mgPendingBuild);
     }
     document.getElementById('btn-account-create')?.addEventListener('click', () => this.openAccount('create'));
-    document.getElementById('btn-guest')?.addEventListener('click', () => this.playAsGuest());
     document.getElementById('btn-account-signin')?.addEventListener('click', () => this.openAccount('signin'));
     document.getElementById('account-cancel')?.addEventListener('click', () => {
       this.closeAccount();
@@ -2656,13 +2713,16 @@ class Game {
     const d = this.progress.data;
     const armor = {};
     for (const [slot, id] of Object.entries(d.armor || {})) if (id) armor[slot] = id;
-    return { weapon: d.weapon || null, armor, cls: d.skills?.classId || null };
+    // `show` is how each piece looks on this screen. The world uses its own catalog for gear it knows and
+    // falls back to this for anything newer than the server, so others never see a plain blade instead.
+    const show = { held: gearById(d.weapon)?.item?.held || null, armor: this.progress.armorLook?.() || {} };
+    return { weapon: d.weapon || null, armor, cls: d.skills?.classId || null, show };
   }
 
   syncGearReport(dt) {
     this.gearReportT = (this.gearReportT || 0) - dt;
     if (this.gearReportT > 0 || !this.mmo) return;
-    this.gearReportT = 1.5;
+    this.gearReportT = 0.5;
     const report = this.gearReport();
     const key = JSON.stringify(report);
     if (key === this.gearReportKey && this.gearReportConn === this.mmo.ws) return;
@@ -3166,7 +3226,7 @@ class Game {
       if (p.kind === 'holybolt') m.rotation.y += dt * 9;
       if (p.kind === 'holyshield') m.rotation.z += dt * 11;
       if (p.kind === 'gloom') m.rotation.y += dt * 5;
-      if (p.kind === 'lavabolt' || p.kind === 'waterbolt') m.rotation.x += dt * 6;
+      if (p.kind === 'lavabolt' || p.kind === 'waterbolt' || p.kind === 'sapbolt' || p.kind === 'wickerbolt') m.rotation.x += dt * 6;
       if (p.homing && p.age > 0.25) this.steerProjectile(p, dt);
       tickProjectile(this, p, dt);
       if (p.age > p.life) {
@@ -3224,6 +3284,7 @@ class Game {
             this.audio.hurt();
             if (p.kind === 'icebreath') P.chill(2.2);
             else if (p.kind === 'iceboulder') P.chill(2.6);
+            else if (p.slow) P.chill(p.slow);
           }
           struck = true;
         }
@@ -4338,7 +4399,7 @@ class Game {
     if (riftNote) {
       const party = this.wallet?.kind === 'guest' ? 1 : Math.min(4, 1 + (net.peers?.size || 0));
       riftNote.textContent = cool.ok
-        ? `A short instanced hunt. Waves scale with the party (${party}). Guests can enter solo. Host and join stay account-only.`
+        ? `A short instanced hunt. Waves scale with the party (${party}).`
         : `The last chest sealed the tear for ${Math.max(1, Math.ceil(cool.wait / 1000))}s.`;
     }
     status.textContent = net.status;
@@ -5711,7 +5772,8 @@ class Game {
         dt *= this.slowK + (1 - this.slowK) * Math.max(0, 1 - this.slowT / 0.25) * (this.slowT < 0.25 ? 1 : 0);
       }
       try {
-        this.step(dt, rawMs / 1000);
+        // Online-only: while World 1 is not connected the hunt is held and nothing accrues locally.
+        if (!this.worldHold.sync()) this.step(dt, rawMs / 1000);
       } catch (err) {
         // Still draw the frame: a fault in one system must not leave the world blank.
         this.reportFault(err);
@@ -5776,7 +5838,7 @@ class Game {
     updateFalenstine(this, dt);
     this.world.casindora?.update(this, dt, this.time);
     tendCaveDragon(this, dt);
-    if (this.world.realm === 'cave') this.world.den.update?.(dt);
+    if (this.world.realm === 'cave') this.world.den.update?.(dt, this.player?.pos);
     updateCeilingSpikes(this, dt);
     updateRift(this, dt);
     if (this.player) updateSkillWorld(this, dt);
@@ -5827,6 +5889,12 @@ class Game {
           gate: GATE,
           budgenest: BUDGE_NEST.summit,
           ironhidehollow: VARKARN_DEN.hall,
+          antleredbarrow: MORROW_DEN.hall,
+          sunkenbelfry: BELLWARDEN_DEN.hall,
+          briarhearthollow: VELTHRA_DEN.hall,
+          thunderholdaerie: SKYREND_DEN.hall,
+          drownedfen: QUAGMAW_DEN.hall,
+          lastsheaf: GRIMTHRESH_DEN.hall,
           pit: MINE,
           guild: GUILD,
           smithy: this.world.smithy,
@@ -5945,10 +6013,8 @@ async function startGame() {
   }
   // Start WebGL and world generation alongside the branded intro, as soon as the clip is moving.
   // The intro is only awaited when the game is ready to dismiss the loading UI.
-  const bootSearch = typeof location !== 'undefined' ? location.search : '';
-  if (shouldDropOnlineWithoutSession({ search: bootSearch })) {
-    dropOnlineWithoutSession({ search: bootSearch });
-  }
+  // Online-only: a signed-out visitor is shown sign-in on the title. Nothing here strips ?mmo=1 or
+  // falls back to a solo hunt.
   if (shouldForceNoGL() || !defaultGlProbe().ok) {
     showBootGlFail();
     return;
@@ -5969,14 +6035,18 @@ async function startGame() {
   startStatOverrides();
   try {
     installMockWallet();
-    attachDebug(game);
+    // Debug tools and the mock crowd drive a hunt without World 1, so they exist under the vite
+    // dev server only. A production build ignores ?debug=1, ?mock=1 and ?mockwake=.
+    const devTools = devLocalHuntAllowed();
+    if (devTools) attachDebug(game);
     game.setPhotoMode(parsePhotoFlag(location.search));
     game.hud?.setMapLabels(parseMapLabelsFlag(location.search));
-    attachSocial(game);
+    // Friends and parties always ride the World 1 socket. Only a dev-server local hunt reads the URL.
+    attachSocial(game, devTools ? undefined : onlineSearch(location.search));
     const q = new URLSearchParams(location.search);
     const liveSearch = location.search;
-    const mockOn = q.get('mock') === '1';
-    const wakeRaw = q.get('mockwake');
+    const mockOn = devTools && q.get('mock') === '1';
+    const wakeRaw = devTools ? q.get('mockwake') : null;
     const mockWake = !!(wakeRaw && wakeRaw !== '0' && wakeRaw !== 'false');
     if (q.get('mmo') === '1' && (shouldMountOnline({ search: liveSearch }) || mockOn || mockWake)) {
       game.worldViewReady = import('./net/worldView.js').then(async (m) => {
@@ -5998,6 +6068,8 @@ async function startGame() {
         try {
           const ready = await game.worldViewReady;
           if (!ready || ready.flags.mock || ready.flags.mockwake) return;
+          // The boot view is gone after a return to camp; ensureOnlineClient mounts the next one.
+          if (ready.view !== game.worldView || game.mmo) return;
           const { attachMmo } = await import('./net/mmo.js');
           attachMmo(game, ready.view, { search });
         } catch (err) {
@@ -6006,7 +6078,7 @@ async function startGame() {
       };
     }
   } catch {
-    /* query parsing failed; stay offline */
+    /* query parsing failed; World 1 mounts when the hunter enters */
   }
   game.load().catch((e) => {
     console.error(e);

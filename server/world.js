@@ -9,7 +9,7 @@ import {
   HELLO_MS, IDLE_MS, MAX_PAYLOAD, PRE_AUTH_BURST, PRE_AUTH_PER_SEC,
   PROTOCOL, RESUME_MS, SAVE_MS, TICK_HZ, TYPES,
   encode, errorFrame, inAoi, monsterView, nodeView, parseMessage, parseZoneCap,
-  playerPatch, playerView, quantizedPlayer, readChat, readGather, readHello, readMove,
+  playerPatch, playerView, quantizedPlayer, readChat, readGather, readHello, readMove, visualOf,
   ProtocolError,
 } from './protocol.js';
 import { PersistErrorCodes } from './persistence/index.js';
@@ -33,10 +33,59 @@ import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
 import { VARKARN_COOLDOWN, VARKARN_RAGE, VARKARN_REGROW, VARKARN_SKILLS, VARKARN_STATES, varkarnSkillHits, pickVarkarnSkill } from '../src/data/varkarn.js';
 import { VARKARN_DEN } from '../src/data/varkarnDen.js';
+import { MORROW_COOLDOWN, MORROW_LUNGE, MORROW_RAGE, MORROW_SKILLS, MORROW_STATES, morrowSkillHits, pickMorrowSkill } from '../src/data/morrowgaunt.js';
+import { MORROW_DEN } from '../src/data/morrowgauntDen.js';
+import { BELLWARDEN_COOLDOWN, BELLWARDEN_LUNGE, BELLWARDEN_RAGE, BELLWARDEN_SKILLS, BELLWARDEN_STATES, bellwardenSkillHits, pickBellwardenSkill } from '../src/data/bellwarden.js';
+import { BELLWARDEN_DEN } from '../src/data/bellwardenDen.js';
+import { VELTHRA_COOLDOWN, VELTHRA_LUNGE, VELTHRA_RAGE, VELTHRA_SKILLS, VELTHRA_STATES, velthraSkillHits, pickVelthraSkill } from '../src/data/velthra.js';
+import { VELTHRA_DEN } from '../src/data/velthraDen.js';
+import { SKYREND_COOLDOWN, SKYREND_LUNGE, SKYREND_RAGE, SKYREND_SKILLS, SKYREND_STATES, skyrendSkillHits, pickSkyrendSkill } from '../src/data/skyrend.js';
+import { SKYREND_DEN } from '../src/data/skyrendDen.js';
+import { QUAGMAW_COOLDOWN, QUAGMAW_LUNGE, QUAGMAW_MIRE, QUAGMAW_RAGE, QUAGMAW_SKILLS, QUAGMAW_STATES, inQuagmawPool, quagmawPools, quagmawSkillHits, pickQuagmawSkill } from '../src/data/quagmaw.js';
+import { QUAGMAW_DEN } from '../src/data/quagmawDen.js';
+import { GRIMTHRESH_COOLDOWN, GRIMTHRESH_LUNGE, GRIMTHRESH_RAGE, GRIMTHRESH_SKILLS, GRIMTHRESH_STATES, grimthreshSkillHits, pickGrimthreshSkill } from '../src/data/grimthresh.js';
+import { GRIMTHRESH_DEN } from '../src/data/grimthreshDen.js';
 
 /** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
 const GIANT_BUDGE_KIT = { skills: GIANT_BUDGE_SKILLS, cooldown: GIANT_BUDGE_COOLDOWN, rage: GIANT_BUDGE_RAGE, hits: giantSkillHits, pick: pickGiantSkill, ring: BUDGE_NEST.ring, speed: 2.8 };
 const VARKARN_KIT = { skills: VARKARN_SKILLS, cooldown: VARKARN_COOLDOWN, rage: VARKARN_RAGE, hits: varkarnSkillHits, pick: pickVarkarnSkill, ring: VARKARN_DEN.ring, speed: 2.6, lunge: { charge: 12, gore: 1.6 } };
+const MORROW_KIT = { skills: MORROW_SKILLS, cooldown: MORROW_COOLDOWN, rage: MORROW_RAGE, hits: morrowSkillHits, pick: pickMorrowSkill, ring: MORROW_DEN.ring, speed: 2.8, lunge: MORROW_LUNGE };
+const BELLWARDEN_KIT = { skills: BELLWARDEN_SKILLS, cooldown: BELLWARDEN_COOLDOWN, rage: BELLWARDEN_RAGE, hits: bellwardenSkillHits, pick: pickBellwardenSkill, ring: BELLWARDEN_DEN.ring, speed: 2.4, lunge: BELLWARDEN_LUNGE };
+/** Velthra's leap is judged where she lands, inside her ring; `bloom` is hers only once she is enraged. */
+const VELTHRA_KIT = {
+  skills: VELTHRA_SKILLS,
+  cooldown: VELTHRA_COOLDOWN,
+  rage: VELTHRA_RAGE,
+  hits: (skill, x, z, yaw, px, pz) => velthraSkillHits(skill, x, z, yaw, px, pz, 0.4, VELTHRA_DEN.ring),
+  pick: pickVelthraSkill,
+  ring: VELTHRA_DEN.ring,
+  speed: 2.8,
+  lunge: VELTHRA_LUNGE,
+};
+/** Skyrend's pounce is judged where it lands, inside its ring; its lightning by the marks; `tempest` only enraged. */
+const SKYREND_KIT = {
+  skills: SKYREND_SKILLS,
+  cooldown: SKYREND_COOLDOWN,
+  rage: SKYREND_RAGE,
+  hits: (skill, x, z, yaw, px, pz) => skyrendSkillHits(skill, x, z, yaw, px, pz, 0.4, SKYREND_DEN.ring),
+  pick: pickSkyrendSkill,
+  ring: SKYREND_DEN.ring,
+  speed: 3.0,
+  lunge: SKYREND_LUNGE,
+};
+/** Quagmaw's surge is judged where she comes up, inside her ring; `ignite` is hers only once she is enraged. */
+const QUAGMAW_KIT = {
+  skills: QUAGMAW_SKILLS,
+  cooldown: QUAGMAW_COOLDOWN,
+  rage: QUAGMAW_RAGE,
+  hits: (skill, x, z, yaw, px, pz) => quagmawSkillHits(skill, x, z, yaw, px, pz, 0.4, QUAGMAW_DEN.ring),
+  pick: pickQuagmawSkill,
+  ring: QUAGMAW_DEN.ring,
+  speed: 2.6,
+  lunge: QUAGMAW_LUNGE,
+};
+/** Grimthresh's hurled bale is judged where it comes down; `pyre` is his only once he is enraged. */
+const GRIMTHRESH_KIT = { skills: GRIMTHRESH_SKILLS, cooldown: GRIMTHRESH_COOLDOWN, rage: GRIMTHRESH_RAGE, hits: grimthreshSkillHits, pick: pickGrimthreshSkill, ring: GRIMTHRESH_DEN.ring, speed: 2.5, lunge: GRIMTHRESH_LUNGE };
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
 
@@ -101,6 +150,26 @@ export function cleanGear(msg) {
     if (g && g.type === 'armor' && g.slot === slot) armor[slot] = id;
   }
   return { weapon, armor };
+}
+
+const LOOK_ID = /^[a-z0-9_-]{1,24}$/;
+
+/**
+ * How gear looks when this server build has no entry for it (the site was published ahead of the server).
+ * The hunter's own word for the look is shown then, so a newer item is never drawn as a plain blade or as
+ * nothing at all. Looks only: stats, drops and inspect still come from the catalog.
+ */
+export function unknownLooks(msg) {
+  const out = { armor: {} };
+  const show = msg?.show;
+  if (!show || typeof show !== 'object') return out;
+  if (typeof msg.weapon === 'string' && msg.weapon && !gearById(msg.weapon) && LOOK_ID.test(show.held)) out.held = show.held;
+  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'neck', 'cape']) {
+    const id = msg.armor?.[slot];
+    const look = show.armor?.[slot];
+    if (typeof id === 'string' && id && !gearById(id) && LOOK_ID.test(look)) out.armor[slot] = look;
+  }
+  return out;
 }
 
 /** How long a replaced device's reconnects are refused. A deliberate new login (no resume token) always works. */
@@ -363,6 +432,7 @@ export class World {
       else if (msg.type === 'monster_move') this.moveMonster(session, msg);
       else if (msg.type === 'monster_status') this.monsterStatus(session, msg);
       else if (msg.type === 'skill_cast') this.relaySkillCast(session, msg);
+      else if (msg.type === 'swing') this.relaySwing(session, msg);
       else if (msg.type === 'loot_roll_choice') this.lootChoice(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'loot_corpse') this.lootCorpse(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'pvp_queue') this.pvp.enqueue(session, String(msg.mode || '1v1'));
@@ -423,7 +493,7 @@ export class World {
     } catch (err) {
       if (session.helloTimer) clearTimeout(session.helloTimer);
       const code = err instanceof ProtocolError ? err.code : 'auth';
-      send(session.ws, errorFrame(code, err.message || 'Sign in to hunt online. Guests stay solo.'));
+      send(session.ws, errorFrame(code, err.message || 'Sign in to hunt online.'));
       session.ws.close();
       return;
     }
@@ -634,10 +704,31 @@ export class World {
     // The same report dresses the hunter on everyone else's screen at once. The saved roster the server
     // otherwise reads can be far behind (the account save is slow, and stops entirely on a save conflict).
     const cls = typeof msg.cls === 'string' && CLASSES[msg.cls] ? msg.cls : null;
-    const next = { ...gearAppearance(session.gear), cls };
+    const known = gearAppearance(session.gear);
+    const newer = unknownLooks(msg);
+    const next = { armor: { ...known.armor, ...newer.armor }, held: newer.held ?? known.held, cls };
     if (JSON.stringify(next) !== JSON.stringify(session.liveVisual || null)) {
       session.liveVisual = next;
       this.dirty.add(session.id);
+    }
+  }
+
+  /**
+   * One weapon swing or shot, told to everyone nearby the moment it starts. Looks only: the blow itself is
+   * settled by the attack messages. Poses arrive a few times a second, so a quick swing read from them alone
+   * can be cut short or missed; this lets every screen play the whole swing at its real speed.
+   */
+  relaySwing(session, msg) {
+    if (session.gone || this.players.get(session.id) !== session || session.pvpDead) return;
+    const now = this.now();
+    if (now - (session.swingAt || 0) < 60) return;
+    session.swingAt = now;
+    const combo = Math.min(2, Math.max(0, Math.round(Number(msg.combo) || 0)));
+    const dur = Math.min(4, Math.max(0.05, Number(msg.dur) || 0.4));
+    const held = visualOf(session).held || 'blade';
+    for (const observer of this.players.values()) {
+      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
+      this._send(observer.ws, 'swing', { caster_id: session.id, combo, dur, held, yaw: session.yaw });
     }
   }
 
@@ -1362,7 +1453,7 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || VARKARN_STATES.has(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
         continue;
@@ -1375,6 +1466,36 @@ export class World {
       if (monster.type === 'varkarn') {
         this.tickVarkarn(monster, target, distance, dx, dz, dt, t);
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'morrowgaunt') {
+        this.tickMorrowgaunt(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'bellwarden') {
+        this.tickBellwarden(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'velthra') {
+        this.tickVelthra(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'skyrend') {
+        this.tickSkyrend(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'quagmaw') {
+        this.tickQuagmaw(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'grimthresh') {
+        this.tickGrimthresh(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       // Grandiose bites from the water: his jaws reach far past his body's centre, and he never leaves his pool.
@@ -1435,6 +1556,68 @@ export class World {
       }
     }
     this.tickAreaBoss(monster, VARKARN_KIT, target, distance, dx, dz, dt, t);
+  }
+
+  /** Morrowgaunt of the Antlered Barrow: the same brain with its own attacks (`sweep`, `stamp`, `charge`, `toll`, `bellow`). */
+  tickMorrowgaunt(monster, target, distance, dx, dz, dt, t) {
+    this.tickAreaBoss(monster, MORROW_KIT, target, distance, dx, dz, dt, t);
+  }
+
+  /**
+   * Bellwarden, the Drowned Belfry, of the Sunken Belfry: the same brain with its own attacks (`crush`, `sweep`,
+   * `toll`, `surge`, `spray`). The surge carries it down its line and the crush is a short step.
+   */
+  tickBellwarden(monster, target, distance, dx, dz, dt, t) {
+    this.tickAreaBoss(monster, BELLWARDEN_KIT, target, distance, dx, dz, dt, t);
+  }
+
+  /**
+   * Velthra, the Briar Queen of the Briarheart Hollow: the shared brain with her own attacks (`flurry`, `impale`,
+   * `thorns`, `pollen`, `leap`, and `bloom` once she is enraged). The impale and the leap carry her forward.
+   */
+  tickVelthra(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    this.tickAreaBoss(monster, { ...VELTHRA_KIT, pick: (d, roll, last) => pickVelthraSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
+  }
+
+  tickSkyrend(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    this.tickAreaBoss(monster, { ...SKYREND_KIT, pick: (d, roll, last) => pickSkyrendSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
+  }
+
+  /**
+   * Quagmaw, the Mire Hydra of the Drowned Fen: the shared brain with her own attacks (`bite`, `spit`, `sweep`,
+   * `submerge`, `gas`, and `ignite` once she is enraged). The surge carries her forward. Her spit leaves three
+   * pools of toxic bog that burn every hunter standing in them, a little each second, until they soak away.
+   */
+  tickQuagmaw(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    const before = monster.state;
+    this.tickAreaBoss(monster, { ...QUAGMAW_KIT, pick: (d, roll, last) => pickQuagmawSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
+    if (monster.state === 'spit' && before !== 'spit') {
+      const until = t + QUAGMAW_MIRE.life * 1000;
+      monster.mire = quagmawPools(monster.x, monster.z, monster.skillYaw ?? monster.yaw ?? 0).map((p) => ({ x: p.x, z: p.z, until }));
+    }
+    const pools = (monster.mire || []).filter((p) => p.until > t);
+    monster.mire = pools;
+    if (!pools.length) return;
+    monster.mireAt ||= new Map();
+    for (const p of this.players.values()) {
+      if (p.gone || p.hp <= 0) continue;
+      if (Math.abs((p.y ?? monster.y) - monster.y) > 4 || !inQuagmawPool(pools, p.x, p.z)) continue;
+      if (t < (monster.mireAt.get(p.id) || 0)) continue;
+      monster.mireAt.set(p.id, t + QUAGMAW_MIRE.tick * 1000);
+      this.hurtByMonster(monster, p, QUAGMAW_MIRE.dmg, t);
+    }
+  }
+
+  /**
+   * Grimthresh, the Wicker Harvester of the Last Sheaf: the shared brain with his own attacks (`reap`, `slam`,
+   * `flail`, `crows`, `bale`, `sheaves`, and `pyre` once he is enraged). The slam carries him forward.
+   */
+  tickGrimthresh(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    this.tickAreaBoss(monster, { ...GRIMTHRESH_KIT, pick: (d, roll, last) => pickGrimthreshSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
   }
 
   /** The brain the area-attack bosses share: wind up, strike everyone in the area, rest, keep to the ring. */
@@ -1635,6 +1818,8 @@ function healthBody(world) {
   return JSON.stringify({
     ok: true,
     protocol: PROTOCOL,
+    // Which commit this server runs, so a server left behind the published site is easy to spot.
+    build: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 12) || null,
     players: world.size,
     tickHz: TICK_HZ,
     aoi: world.aoi,

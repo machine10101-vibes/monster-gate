@@ -50,7 +50,7 @@ The first client message must be `hello` within 5 seconds, with `token` set to t
 
 The server verifies it with, in order: `SUPABASE_JWT_SECRET` (HS256), JWKS at `SUPABASE_URL/auth/v1/.well-known/jwks.json`, or `GET /auth/v1/user` with `SUPABASE_ANON_KEY`. A missing or invalid token is `error` `auth` and the socket is closed.
 
-Guests never get a welcome. The client should call `setStatus('offline')` and toast *"Sign in to hunt online. Guests stay solo."*
+Guests never get a welcome. The client shows its sign-in window with *"Sign in to hunt online."*
 
 Local smoke tests may set `ALLOW_DEV_TOKENS=1` and use `dev:<user-uuid>` or `dev:<user-uuid>:Name`. Do not enable this in production.
 

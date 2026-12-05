@@ -86,7 +86,7 @@ export class CharacterSelect {
     try {
       this.stage.show();
       $('cs-account').textContent = g.wallet?.kind === 'guest'
-        ? 'Playing as guest'
+        ? 'Developer local hunt'
         : (g.wallet?.email || shortAddress(g.wallet?.address || ''));
       this.paintWalletLink();
       g.paintCloudStatus?.();
@@ -241,9 +241,7 @@ export class CharacterSelect {
     }
     const canEnter = !!c && listMode;
     const choose = $('cs-choose-world');
-    const solo = $('cs-play-solo');
     if (choose) choose.disabled = !canEnter;
-    if (solo) solo.disabled = !canEnter;
     $('cs-delete').disabled = !c;
     $('cs-restore').disabled = !this.roster.canRestore();
     const canEdit = canEditRoster({ kind: this.game.wallet?.kind, cloudState: this.game.cloudState });
@@ -416,15 +414,6 @@ export class CharacterSelect {
     this.chooseWorld();
   }
 
-  playSolo() {
-    this.hideWorldMenu();
-    if (!this.active || this.mode !== 'list') return;
-    const c = this.roster.get(this.selectedId);
-    if (!c) return;
-    if (typeof this.game.enterSoloHunt === 'function') this.game.enterSoloHunt(c);
-    else this.game.enterWorld(c);
-  }
-
   chooseWorld() {
     if (!this.active || this.mode !== 'list' || !this.roster.get(this.selectedId)) return;
     this.worldsOpen = true;
@@ -447,10 +436,11 @@ export class CharacterSelect {
   paintWorldMenu() {
     const btn = $('cs-world-1');
     const status = $('cs-world-1-status');
+    // A guest session exists on the vite dev server only (developer local hunt).
     const guest = this.game.wallet?.kind === 'guest';
-    const ready = !guest && this.game.worldOneReady?.() !== false;
+    const ready = guest || this.game.worldOneReady?.() !== false;
     if (btn) btn.disabled = !ready;
-    if (status) status.textContent = ready ? (this.game.worldHealth?.label || 'Checking…') : guest ? 'Sign in to play online' : 'Coming soon';
+    if (status) status.textContent = guest ? 'Local hunt (dev server)' : ready ? (this.game.worldHealth?.label || 'Checking…') : 'Coming soon';
   }
 
   pickWorld1() {
@@ -781,7 +771,6 @@ export class CharacterSelect {
 
   bind() {
     if (!this.root) return;
-    $('cs-play-solo')?.addEventListener('click', () => this.playSolo());
     $('cs-choose-world')?.addEventListener('click', () => this.chooseWorld());
     $('cs-world-1')?.addEventListener('click', () => this.pickWorld1());
     $('cs-worlds-back')?.addEventListener('click', () => this.hideWorldMenu());

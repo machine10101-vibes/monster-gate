@@ -40,7 +40,7 @@ import { BUILD_ID } from './buildId.js';
 import { FALENSTINE } from '../data/falenstine.js';
 import { FALENSTINE_MAP_MARKS } from '../data/falenstineCountry.js';
 import { applyHudLayout, layoutPlaymapLabels, measureHudSafeRects, measurePlateSize, nameplateHitsHud, nameplateOutsideViewport, nudgeAnchorOffRects, readQuestOpen, stackNameplates, writeQuestOpen } from './hudLayout.js';
-import { isWorldOnline, leaveOnlineWorld, onWorldPlayClick, paintWorldModePill, paintWorldPlayButton } from '../net/worldPlay.js';
+import { onWorldPlayClick, paintWorldModePill, paintWorldPlayButton } from '../net/worldPlay.js';
 import { QUALITIES } from '../engine/quality.js';
 import { canCreateWorld } from '../admin/gate.js';
 import { paintMonsterGateMarker, visibleMonsterGates } from './gateMarkers.js';
@@ -159,10 +159,46 @@ function caveMapLabels(cave) {
     const at = (name, x, z) => ({ name, x: o.x + (x - 270), z: o.z + z, city: true });
     return [at('Great Hall', 340, 60), at('Throne Room', 340, 150), at('Royal Gallery', 340, 240)];
   }
+  if (cave.kind === 'bellwarden') {
+    return [
+      { name: 'Bellwarden, the Drowned Belfry', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Sunken Belfry', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
   if (cave.kind === 'varkarn') {
     return [
       { name: 'Varkarn the Unbreakable', x: cave.nest.x, z: cave.nest.z - 3 },
       { name: 'The Ironhide Hollow', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
+  if (cave.kind === 'morrowgaunt') {
+    return [
+      { name: 'Morrowgaunt', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Antlered Barrow', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
+  if (cave.kind === 'velthra') {
+    return [
+      { name: 'Velthra, the Briar Queen', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Briarheart Hollow', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
+  if (cave.kind === 'skyrend') {
+    return [
+      { name: 'Skyrend, the Tempest Gryphon', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Thunderhold Aerie', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
+  if (cave.kind === 'quagmaw') {
+    return [
+      { name: 'Quagmaw, the Mire Hydra', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Drowned Fen', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
+  if (cave.kind === 'grimthresh') {
+    return [
+      { name: 'Grimthresh, the Wicker Harvester', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Last Sheaf', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
     ];
   }
   if (cave.kind === 'budge') {
@@ -1288,7 +1324,7 @@ export class HUD {
       add(`<p id="wg-status" style="color:#cfe"></p>
         <div id="wg-rift">
           <button id="wg-rift-enter" class="wg-btn" type="button">Enter a rift</button>
-          <p id="wg-rift-note" style="color:#99a;font-size:13px">A short instanced hunt. Waves scale with the party. Guests can enter solo. Host and join stay account-only.</p>
+          <p id="wg-rift-note" style="color:#99a;font-size:13px">A short instanced hunt. Waves scale with the party.</p>
         </div>
         <div id="wg-lobby">
           <label class="wg-label">Your name</label>
@@ -1348,7 +1384,7 @@ export class HUD {
       const q = game.quality;
       const liveSearch = typeof location !== 'undefined' ? location.search : '';
       const rows = [
-        ['Switch world', '<span class="world-switch"><button id="set-world1" type="button">World 1</button><button id="set-world-solo" type="button">Solo</button></span>'],
+        ['World', '<span class="world-switch"><button id="set-world1" type="button">World 1</button></span>'],
         ['Graphics quality', `<span class="gfx-switch">${QUALITIES.map((item) => `<button type="button" class="gfx-opt${item.id === q.id ? ' on' : ''}" data-q="${item.id}">${item.label}</button>`).join('')}</span>`],
         ['Build', `<b id="set-build">${BUILD_ID}</b>`],
         ...(game.debug && !game.mmo && !game.worldView
@@ -1463,9 +1499,6 @@ export class HUD {
         search: liveSearch,
         onNeedSignIn: () => game.openSocialSignIn?.(),
       }));
-      document.getElementById('set-world-solo')?.addEventListener('click', () => {
-        if (isWorldOnline(liveSearch)) leaveOnlineWorld({ search: liveSearch });
-      });
       paintWorldModePill(document.getElementById('world-mode-pill'), { search: liveSearch });
       document.getElementById('set-spawn')?.addEventListener('click', () => game.debugSpawn?.());
       document.getElementById('set-spawn-tank')?.addEventListener('click', () => game.debugSpawnTank?.());

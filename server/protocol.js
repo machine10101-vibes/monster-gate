@@ -217,6 +217,8 @@ export function readMove(msg) {
     anim: animOf(msg.anim ?? msg.state),
     combo: clampNum(msg.combo, 0, 2, 0),
     attack_u: clampNum(msg.attack_u, 0, 1, 0),
+    // Shield raised. Shown to others; the server never treats it as a confirmed block.
+    block: msg.block === true,
     held: typeof msg.held === 'string' && msg.held ? String(msg.held).slice(0, 24) : 'blade',
     sheath: typeof msg.sheath === 'string' ? String(msg.sheath).slice(0, 24) : null,
     look: cleanLook(msg.look),
@@ -274,6 +276,7 @@ export function playerView(p, extra = {}) {
     anim: p.anim,
     combo: p.combo ?? 0,
     attack_u: p.attack_u ?? 0,
+    block: !!p.block,
     ...visualOf(p),
     sheath: p.sheath,
     zone: p.zone,
@@ -342,6 +345,7 @@ export function quantizedPlayer(p) {
     anim: p.anim,
     combo: p.combo ?? 0,
     attack_u: quant(p.attack_u ?? 0, 0.05),
+    block: !!p.block,
     ...visualOf(p),
     sheath: p.sheath,
     zone: p.zone,
@@ -351,7 +355,7 @@ export function quantizedPlayer(p) {
   };
 }
 
-const POSE_KEYS = ['name', 'x', 'y', 'z', 'yaw', 'move', 'anim', 'combo', 'attack_u', 'held', 'sheath', 'zone', 'hp', 'pvp_team', 'pvp_dead'];
+const POSE_KEYS = ['name', 'x', 'y', 'z', 'yaw', 'move', 'anim', 'combo', 'attack_u', 'block', 'held', 'sheath', 'zone', 'hp', 'pvp_team', 'pvp_dead'];
 
 function sameLook(a, b) {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

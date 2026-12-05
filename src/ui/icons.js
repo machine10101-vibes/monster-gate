@@ -812,6 +812,257 @@ ART.varkwand = recolor(ART.darkwand, VARK_ICON);
 ART.varkshortbow = recolor(ART.darkshortbow, VARK_ICON);
 ART.varkbow = recolor(ART.darkbow, VARK_ICON);
 ART.varkcrossbow = recolor(ART.darkcrossbow, VARK_ICON);
+// Morrowgaunt: old bone and antler, peat-black hide, barrow bronze and grave-green fire.
+const MORROW_ICON = { q: 'X', l: 'X', t: 'X', g: 'a', G: 'Q', v: 'd', V: 'k', n: 'k', m: 'D', h: 'D', o: 'D', e: 'D', E: 'E', O: 'E', y: 'Y', b: 'B' };
+ART.morrowsword = recolor(ART.darksword, MORROW_ICON);
+ART.morrowgreatsword = recolor(ART.darkgreatsword, MORROW_ICON);
+ART.morrowdual = recolor(ART.darkdual, MORROW_ICON);
+ART.morrowhammer = recolor(ART.darkhammer, MORROW_ICON);
+ART.morrowspear = recolor(ART.darkspear, MORROW_ICON);
+ART.morrowscythe = recolor(ART.darkscythe, MORROW_ICON);
+ART.morrowstaff = recolor(ART.darkstaff, MORROW_ICON);
+ART.morrowwand = recolor(ART.darkwand, MORROW_ICON);
+ART.morrowshortbow = recolor(ART.darkshortbow, MORROW_ICON);
+ART.morrowbow = recolor(ART.darkbow, MORROW_ICON);
+ART.morrowcrossbow = recolor(ART.darkcrossbow, MORROW_ICON);
+ART.morrowgauntscythe = recolor(ART.darkscythe, { ...MORROW_ICON, l: 'D', q: 'w', m: 'w' });
+// Bellwarden: coral-red claw, bone-white edges, verdigris bronze and sea-green window light.
+const BELL_ICON = { q: 'X', v: 'K', V: 'M', m: 'c', n: 'M', l: 'X', g: 'E', G: 'E', y: 'e', b: 'A', e: 'c', E: 'C', t: 'X', h: 'X', o: 'c', O: 'C' };
+ART.bellsword = recolor(ART.darksword, BELL_ICON);
+ART.bellgreatsword = recolor(ART.darkgreatsword, BELL_ICON);
+ART.belldual = recolor(ART.darkdual, BELL_ICON);
+ART.bellhammer = recolor(ART.darkhammer, BELL_ICON);
+ART.bellspear = recolor(ART.darkspear, BELL_ICON);
+ART.bellscythe = recolor(ART.darkscythe, BELL_ICON);
+ART.bellstaff = recolor(ART.darkstaff, BELL_ICON);
+ART.bellwand = recolor(ART.darkwand, BELL_ICON);
+ART.bellshortbow = recolor(ART.darkshortbow, BELL_ICON);
+ART.bellbow = recolor(ART.darkbow, BELL_ICON);
+ART.bellcrossbow = recolor(ART.darkcrossbow, BELL_ICON);
+ART.bellwardenclaw = recolor(ART.darkgreatsword, { ...BELL_ICON, l: 'X', g: 'K', G: 'M' });
+// Knell of Bellwarden: a verdigris bell with sea-green light in its mouth, on a chain of bronze and sea glass.
+ART.bellwardenknell = [
+  '...N.c..c.N.....',
+  '..N..........N..',
+  '.c............c.',
+  '.N............N.',
+  '..N....NN....N..',
+  '...N..N..N..N...',
+  '......EeeE......',
+  '.....EeeeeE.....',
+  '.....EeXeeE.....',
+  '....EeeeeeeE....',
+  '....EeeeeeXE....',
+  '...EEeeeeeeEE...',
+  '...NNNNNNNNNN...',
+  '.....cCwwCc.....',
+  '.......cc.......',
+  '................',
+];
+// Velthra: blackthorn edged in rose red, elm bark, moss and glowing amber sap.
+const VELTH_ICON = { q: 'h', l: 'r', g: 'd', G: 'k', v: 'Q', V: 'W', m: 'U', n: 'W', y: 'R', b: 'Q', e: 'e', E: 'E', t: 'e', h: 'h', o: 'r', O: 'R' };
+ART.velthsword = recolor(ART.darksword, VELTH_ICON);
+ART.velthgreatsword = recolor(ART.darkgreatsword, VELTH_ICON);
+ART.velthdual = recolor(ART.darkdual, VELTH_ICON);
+ART.velthhammer = recolor(ART.darkhammer, VELTH_ICON);
+ART.velthspear = recolor(ART.darkspear, VELTH_ICON);
+ART.velthscythe = recolor(ART.darkscythe, VELTH_ICON);
+ART.velthstaff = recolor(ART.darkstaff, VELTH_ICON);
+ART.velthwand = recolor(ART.darkwand, VELTH_ICON);
+ART.velthshortbow = recolor(ART.darkshortbow, VELTH_ICON);
+ART.velthbow = recolor(ART.darkbow, VELTH_ICON);
+ART.velthcrossbow = recolor(ART.darkcrossbow, VELTH_ICON);
+// The Briar Queen's own scythe: a great hooked blackthorn blade, red along the edge, on a briar haft with a rose.
+ART.velthrascythe = [
+  '................',
+  '...rrrrr........',
+  '.rRkkkkkRr......',
+  'rRkd....kkRr....',
+  'rk.......dkr....',
+  'r.........Qrr...',
+  '.........RQW....',
+  '........QW......',
+  '.......QW.......',
+  '......QWe.......',
+  '.....QW.........',
+  '....QWE.........',
+  '...QW...........',
+  '..QW............',
+  '.WW.............',
+  '................',
+];
+// Bloom of the Briar Queen: a crimson rose round a bead of sap, cupped in thorns on a briar chain.
+ART.velthrabloom = [
+  '...W.d..d.W.....',
+  '..W..........W..',
+  '.W............W.',
+  '.d............d.',
+  '..W..........W..',
+  '...W..eEEe..W...',
+  '....WkeEEekW....',
+  '....kRrrrrRk....',
+  '...RrRUhhURrR...',
+  '..rRrUhwwhUrRr..',
+  '..rRrUhwwhUrRr..',
+  '...RrRUhhURrR...',
+  '....kRrrrrRk....',
+  '.....kdRRdk.....',
+  '.......kk.......',
+  '................',
+];
+// Skyrend: talon gold, slate pinions barred in white, copper quills and blue-white lightning.
+const SKYR_ICON = { q: 'H', l: 'y', g: 'N', G: 'Y', v: 'j', V: 'J', m: 'c', n: 'z', y: 'U', b: 'z', e: 'c', E: 'C', t: 'u', h: 'H', o: 'U', O: 'O' };
+ART.skyrsword = recolor(ART.darksword, SKYR_ICON);
+ART.skyrgreatsword = recolor(ART.darkgreatsword, SKYR_ICON);
+ART.skyrdual = recolor(ART.darkdual, SKYR_ICON);
+ART.skyrhammer = recolor(ART.darkhammer, SKYR_ICON);
+ART.skyrspear = recolor(ART.darkspear, SKYR_ICON);
+ART.skyrscythe = recolor(ART.darkscythe, SKYR_ICON);
+ART.skyrstaff = recolor(ART.darkstaff, SKYR_ICON);
+ART.skyrwand = recolor(ART.darkwand, SKYR_ICON);
+ART.skyrshortbow = recolor(ART.darkshortbow, SKYR_ICON);
+ART.skyrbow = recolor(ART.darkbow, SKYR_ICON);
+ART.skyrcrossbow = recolor(ART.darkcrossbow, SKYR_ICON);
+// Pinionbolt: a great pinion for a blade, edged in gold with lightning in its shaft, on a long copper-banded haft.
+ART.skyrendglaive = [
+  '..........yyN...',
+  '.........yuzNy..',
+  '........yuzcjN..',
+  '.......yuzcjzN..',
+  '.......yzcjzN...',
+  '......yuzcjN....',
+  '......Nzcj......',
+  '.....HNcN.......',
+  '....YUU.y.......',
+  '....zU..........',
+  '...zz...........',
+  '..Uz............',
+  '..zz............',
+  '.zz.............',
+  'YU..............',
+  '................',
+];
+// The Eye of the Tempest: a storm-gold eye lit from inside, in a copper ring and a sunburst of feathers, on a chain.
+ART.skyrendeye = [
+  '...U.O..O.U.....',
+  '..U..........U..',
+  '.U............U.',
+  '.O............O.',
+  '..U..u.jj.u.U...',
+  '...Uj.uzzu.jU...',
+  '....jzUUUUzj....',
+  '...uzUyHHyUzu...',
+  '..jzUyHccHyUzj..',
+  '..jzUyHccHyUzj..',
+  '...uzUyHHyUzu...',
+  '....jzUUUUzj....',
+  '.....jNzzNj.....',
+  '......N..N......',
+  '................',
+  '................',
+];
+// Quagmaw: moss-slick olive hide, yellowed teeth, peat and glowing wisp-green marsh gas.
+const QUAG_ICON = { q: 'X', l: 'X', g: 'A', G: 'x', v: 'A', V: 'x', m: 'D', n: 'W', y: 'a', b: 'W', e: 'D', E: 'E', t: 'X', h: 'h', o: 'D', O: 'E' };
+ART.quagsword = recolor(ART.darksword, QUAG_ICON);
+ART.quaggreatsword = recolor(ART.darkgreatsword, QUAG_ICON);
+ART.quagdual = recolor(ART.darkdual, QUAG_ICON);
+ART.quaghammer = recolor(ART.darkhammer, QUAG_ICON);
+ART.quagspear = recolor(ART.darkspear, QUAG_ICON);
+ART.quagscythe = recolor(ART.darkscythe, QUAG_ICON);
+ART.quagstaff = recolor(ART.darkstaff, QUAG_ICON);
+ART.quagwand = recolor(ART.darkwand, QUAG_ICON);
+ART.quagshortbow = recolor(ART.darkshortbow, QUAG_ICON);
+ART.quagbow = recolor(ART.darkbow, QUAG_ICON);
+ART.quagcrossbow = recolor(ART.darkcrossbow, QUAG_ICON);
+// The Jawspear of the Mire Hydra: the gator head's own lower jaw, toothed and glowing, on a haft of neck bones.
+ART.quagmawspear = [
+  '..............AX',
+  '.............ADx',
+  '...........XADx.',
+  '...........ADxX.',
+  '.........XADx...',
+  '.........AExX...',
+  '.......XAxx.....',
+  '........Wx......',
+  '.......Q..k.....',
+  '......X...O.....',
+  '.....Q...OhO....',
+  '....W.....k.....',
+  '...X............',
+  '..W.............',
+  '.Q..............',
+  'X...............',
+];
+// Wisp-Lantern of the Mire: a rusted iron cage round a flame of wisp-light on a cord strung with teeth.
+ART.quagmawlantern = [
+  '..X..........X..',
+  '...a........a...',
+  '....D......D....',
+  '.....a....a.....',
+  '......X..X......',
+  '.......kk.......',
+  '.....OkOkOk.....',
+  '.....kDDDDk.....',
+  '.....ODccDO.....',
+  '.....kDuuDk.....',
+  '.....ODccDO.....',
+  '.....kDDDDk.....',
+  '.....OkOkOk.....',
+  '.......XX.......',
+  '........X.......',
+  '........t.......',
+];
+// Grimthresh: rusted iron honed pale, ash wood, twine and straw, and the glow of his coals.
+const GRIM_ICON = { q: 'X', l: 'L', g: 'T', G: 'W', v: 'Q', V: 'W', m: 'o', n: 'O', y: 'N', b: 'b', e: 'o', E: 'O', t: 'a', h: 'h', o: 'o', O: 'O' };
+ART.grimsword = recolor(ART.darksword, GRIM_ICON);
+ART.grimgreatsword = recolor(ART.darkgreatsword, GRIM_ICON);
+ART.grimdual = recolor(ART.darkdual, GRIM_ICON);
+ART.grimhammer = recolor(ART.darkhammer, GRIM_ICON);
+ART.grimspear = recolor(ART.darkspear, GRIM_ICON);
+ART.grimscythe = recolor(ART.darkscythe, GRIM_ICON);
+ART.grimstaff = recolor(ART.darkstaff, GRIM_ICON);
+ART.grimwand = recolor(ART.darkwand, GRIM_ICON);
+ART.grimshortbow = recolor(ART.darkshortbow, GRIM_ICON);
+ART.grimbow = recolor(ART.darkbow, GRIM_ICON);
+ART.grimcrossbow = recolor(ART.darkcrossbow, GRIM_ICON);
+// The Wicker Harvester's own scythe: a great crescent of rusted iron, bright along the edge, coals in its spine.
+ART.grimthreshscythe = [
+  '................',
+  '....LLLLLL......',
+  '..LLXTTTTTLo....',
+  '.LXT....oTTL....',
+  '.XT.......TLb...',
+  '.X.........ob...',
+  '..........bW....',
+  '..........bW....',
+  '.........bWa....',
+  '........bW......',
+  '.......bW.......',
+  '......bWa.......',
+  '.....bW.........',
+  '....bW..........',
+  '...WW...........',
+  '................',
+];
+// Lantern of the Last Sheaf: a carved gourd burning in a wicker cage on a twine cord, crow feathers under it.
+ART.grimthreshlantern = [
+  '....a......a....',
+  '...a........a...',
+  '..a..........a..',
+  '..a..........a..',
+  '...a...E....a...',
+  '......bEbb......',
+  '.....bUUUUb.....',
+  '....bUhUUhUb....',
+  '....UhhUUhhU....',
+  '....bUUUUUUb....',
+  '....UhhhhhhU....',
+  '....bUhUhUUb....',
+  '.....bUUUUb.....',
+  '......bbbb......',
+  '.....d....d.....',
+  '....d......d....',
+];
 ART.yetisword = recolor(ART.blade, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });
 ART.yetigreatsword = greatsword('i', 'u', 'j', 'F');
 ART.yetidual = recolor(ART.dual, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });

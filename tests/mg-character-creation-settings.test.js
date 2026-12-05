@@ -31,5 +31,5 @@ test('return-to-character-selection saves progress and keeps the current account
   assert.match(main, /this\.captureHunter\(\)/);
   assert.match(main, /this\.leaveOnlineInPlace\(\)/);
   assert.match(main, /this\.charSelect\?\.open\?\.\(\)/);
-  assert.doesNotMatch(main.slice(main.indexOf('returnToCharacterSelect()'), main.indexOf('/** Put the chosen character')), /signOut\(/);
+  assert.doesNotMatch(main.slice(main.indexOf('  returnToCharacterSelect() {'), main.indexOf('/** Put the chosen character')), /signOut\(/);
 });

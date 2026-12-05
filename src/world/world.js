@@ -18,6 +18,12 @@ import { buildVolcanoDen } from './volcanoDen.js';
 import { buildIceDen } from './iceDen.js';
 import { buildBudgeNest } from './budgeNest.js';
 import { buildVarkarnDen } from './varkarnDen.js';
+import { buildMorrowDen, placeBarrowMoor } from './morrowgauntDen.js';
+import { buildBellwardenDen, buildWreck as buildBelfryWreck } from './bellwardenDen.js';
+import { buildVelthraDen } from './velthraDen.js';
+import { buildSkyrendDen, placeAerieGate } from './skyrendDen.js';
+import { buildQuagmawDen, placeFenGate } from './quagmawDen.js';
+import { buildGrimthreshDen, placeTitheBarn } from './grimthreshDen.js';
 import { buildTideDen } from './tideDen.js';
 import { buildCasindoraDens } from './casindoraDens.js';
 import { buildFishingVillage } from './fishingVillage.js';
@@ -129,6 +135,12 @@ export class World {
     if (this.iceDen?.contains(x, z)) return this.iceDen.heightAt(x, z);
     if (this.budgeNest?.contains(x, z)) return this.budgeNest.heightAt(x, z);
     if (this.varkarnDen?.contains(x, z)) return this.varkarnDen.heightAt(x, z);
+    if (this.morrowDen?.contains(x, z)) return this.morrowDen.heightAt(x, z);
+    if (this.bellwardenDen?.contains(x, z)) return this.bellwardenDen.heightAt(x, z);
+    if (this.velthraDen?.contains(x, z)) return this.velthraDen.heightAt(x, z);
+    if (this.skyrendDen?.contains(x, z)) return this.skyrendDen.heightAt(x, z);
+    if (this.quagmawDen?.contains(x, z)) return this.quagmawDen.heightAt(x, z);
+    if (this.grimthreshDen?.contains(x, z)) return this.grimthreshDen.heightAt(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.heightAt(x, z);
     if (this.casDens) for (const den of this.casDens) if (den.contains(x, z)) return den.heightAt(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.heightAt(x, z);
@@ -170,7 +182,7 @@ export class World {
     return this.heightAt(x, z) < WATER_Y;
   }
   zoneAt(x, z) {
-    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z) || this.casDens?.some((d) => d.contains(x, z))) return ZONE.FIELD;
+    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.morrowDen?.contains(x, z) || this.bellwardenDen?.contains(x, z) || this.velthraDen?.contains(x, z) || this.skyrendDen?.contains(x, z) || this.quagmawDen?.contains(x, z) || this.grimthreshDen?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z) || this.casDens?.some((d) => d.contains(x, z))) return ZONE.FIELD;
     const land = this.landAt(x, z);
     if (!land) return ZONE.MOUNTAIN;
     const lx = Math.floor(x) - land.x0;
@@ -190,6 +202,12 @@ export class World {
     if (this.iceDen?.contains(x, z)) return this.iceDen.walkable(x, z);
     if (this.budgeNest?.contains(x, z)) return this.budgeNest.walkable(x, z);
     if (this.varkarnDen?.contains(x, z)) return this.varkarnDen.walkable(x, z);
+    if (this.morrowDen?.contains(x, z)) return this.morrowDen.walkable(x, z);
+    if (this.bellwardenDen?.contains(x, z)) return this.bellwardenDen.walkable(x, z);
+    if (this.velthraDen?.contains(x, z)) return this.velthraDen.walkable(x, z);
+    if (this.skyrendDen?.contains(x, z)) return this.skyrendDen.walkable(x, z);
+    if (this.quagmawDen?.contains(x, z)) return this.quagmawDen.walkable(x, z);
+    if (this.grimthreshDen?.contains(x, z)) return this.grimthreshDen.walkable(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.walkable(x, z);
     if (this.casDens) for (const den of this.casDens) if (den.contains(x, z)) return den.walkable(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.walkable(x, z);
@@ -548,6 +566,12 @@ export class World {
     this.iceDen = buildIceDen(this);
     this.budgeNest = buildBudgeNest(this);
     this.varkarnDen = buildVarkarnDen(this);
+    this.morrowDen = buildMorrowDen(this);
+    this.bellwardenDen = buildBellwardenDen(this);
+    this.velthraDen = buildVelthraDen(this);
+    this.skyrendDen = buildSkyrendDen(this);
+    this.quagmawDen = buildQuagmawDen(this);
+    this.grimthreshDen = buildGrimthreshDen(this);
     this.tideDen = buildTideDen(this);
     // Casindora's three underground instances: the Durnhal Deeps, the Falenstine Sewers and the Copperhold Deep Mine.
     const cas = buildCasindoraDens(this);
@@ -562,7 +586,13 @@ export class World {
     this.placeGrottoGate();
     this.placeIronhideGate();
     this.falenstine = dressFalenstine(this);
+    this.placeBriarheartGate();
+    this.placeFenGate();
     this.falenstineKeep = buildFalenstineKeep(this);
+    this.placeBarrowGate();
+    this.placeBelfryGate();
+    this.placeAerieGate();
+    this.placeSheafGate();
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
     this.den = this.cave;
     this.rift = buildRift(this);
@@ -1494,7 +1524,7 @@ export class World {
     this.streamRadius = radius;
     const pull = (obj) => {
       if (!obj) return;
-      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.tideDen?.group || this.casDens?.some((d) => d.group === obj) || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
+      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.morrowDen?.group || obj === this.bellwardenDen?.group || obj === this.velthraDen?.group || obj === this.skyrendDen?.group || obj === this.quagmawDen?.group || obj === this.grimthreshDen?.group || obj === this.tideDen?.group || this.casDens?.some((d) => d.group === obj) || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
         for (const child of [...obj.children]) pull(child);
         return;
       }
@@ -1829,7 +1859,7 @@ export class World {
 
   /** The dens, each its own small map: the Darksycle cave, the Volcano Den, the Frozen Throne, the Budge Nest and the castle of Falenstine (the city itself is open world). */
   get dens() {
-    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen, ...(this.casDens || [])].filter(Boolean);
+    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen, this.morrowDen, this.bellwardenDen, this.velthraDen, this.skyrendDen, this.quagmawDen, this.grimthreshDen, ...(this.casDens || [])].filter(Boolean);
   }
 
   /** The den whose map holds this position, if any. */
@@ -1889,6 +1919,97 @@ export class World {
       markGateDressing(this, cx, cz);
     }
     this.lightSpots.push({ x: g.x + Math.sin(g.yaw) * 2, y: this.heightAt(g.x, g.z) + 2.4, z: g.z + Math.cos(g.yaw) * 2, color: 0xffb040 });
+  }
+
+  /** The rune gate on Wyndmere Moor in the Falenstine Marches: the way into the Antlered Barrow, Morrowgaunt's lair. */
+  placeBarrowGate() {
+    if (!this.morrowDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    placeBarrowMoor(this);
+  }
+
+  /**
+   * The rune gate on Greywatch Strand, where the East Road ends above the shore: the way down into the Sunken
+   * Belfry, Bellwarden's lair. A fishing boat lies wrecked beside it and sea-worn rocks stand round it.
+   */
+  placeBelfryGate() {
+    if (!this.bellwardenDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    const g = this.bellwardenDen.outerGate;
+    placeRuneGate(this, { name: 'belfry-gate', x: g.x, z: g.z, yaw: g.yaw });
+    // The wreck, keel to the sky, on the seaward side; loose timbers from it nearer the gate.
+    const wreck = buildBelfryWreck(3);
+    const side = (d, f) => [g.x + Math.cos(g.yaw) * d + Math.sin(g.yaw) * f, g.z - Math.sin(g.yaw) * d + Math.cos(g.yaw) * f];
+    const [wx, wz] = side(8.5, -1.5);
+    this.putAt(wreck, wx, wz, g.yaw + 1.25, 0.95);
+    for (let d = -2; d <= 2; d++) this.circle(wx + Math.sin(g.yaw + 1.25) * d * 1.25, wz + Math.cos(g.yaw + 1.25) * d * 1.25, 1.1);
+    // Sea-worn rocks in an arc behind it, and two by the path.
+    const m = this.models;
+    for (let i = 0; i < 7; i++) {
+      const a = g.yaw + Math.PI + (i - 3) * 0.48;
+      const reach = 6.4 + (i % 2) * 1.6;
+      const cx = g.x + Math.sin(a) * reach;
+      const cz = g.z + Math.cos(a) * reach;
+      this.putAt(i % 3 === 0 ? m.boulders[i % 2] : m.rocks[i % 4], cx, cz, a * 3, 1 + (i % 3) * 0.35);
+      this.circle(cx, cz, 0.7);
+    }
+    for (const [d, f, k] of [[-5.5, 3.5, 0], [6, 4.5, 1]]) {
+      const [cx, cz] = side(d, f);
+      this.putAt(m.boulders[k], cx, cz, d, 0.9);
+      this.circle(cx, cz, 0.7);
+    }
+    this.lightSpots.push({ x: g.x + Math.sin(g.yaw) * 2, y: this.heightAt(g.x, g.z) + 2.4, z: g.z + Math.cos(g.yaw) * 2, color: 0x7affd8 });
+  }
+
+  /**
+   * The rune gate in a clearing of Elmstead Wood, the north tile of the Falenstine Marches: the way into the
+   * Briarheart Hollow, Velthra's lair under the ancient elm that stands behind it. Briars ring the clearing.
+   */
+  placeBriarheartGate() {
+    if (!this.velthraDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    const g = this.velthraDen.outerGate;
+    placeRuneGate(this, { name: 'briarheart-gate', x: g.x, z: g.z, yaw: g.yaw });
+    // The ancient elm the hollow lies under, just behind the gate.
+    const bx = g.x - Math.sin(g.yaw) * 9;
+    const bz = g.z - Math.cos(g.yaw) * 9;
+    this.putAt(this.models.oaks[2], bx, bz, 0.7, 2.6);
+    this.circle(bx, bz, 1.6);
+    // Thorny brambles and crimson flowers in an arc round the back of the clearing.
+    const m = this.models;
+    for (let i = 0; i < 9; i++) {
+      const a = g.yaw + Math.PI + (i - 4) * 0.36;
+      const reach = 5.6 + (i % 3) * 0.9;
+      const cx = g.x + Math.sin(a) * reach;
+      const cz = g.z + Math.cos(a) * reach;
+      const list = i % 3 === 1 ? m.flowers : m.ferns;
+      if (list?.length) this.putAt(list[i % list.length], cx, cz, a, 1.3 + (i % 2) * 0.3);
+    }
+    this.lightSpots.push({ x: g.x + Math.sin(g.yaw) * 2, y: this.heightAt(g.x, g.z) + 2.4, z: g.z + Math.cos(g.yaw) * 2, color: 0xff6a7a });
+  }
+
+  /**
+   * The rune gate on the open down of Highreach Downs, the north-west tile of the Falenstine Marches: the way into
+   * the Thunderhold Aerie, Skyrend's lair in the chalk cliffs. A lightning-split oak stands behind it.
+   */
+  placeAerieGate() {
+    if (!this.skyrendDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    placeAerieGate(this);
+  }
+
+  /**
+   * The rune gate among the reeds and mire pools of Saltmarch Hollow, the west tile of the Marches' middle row: the
+   * way down into the Drowned Fen, Quagmaw's lair under the salt marsh (dressing in src/world/quagmawDen.js).
+   */
+  placeFenGate() {
+    if (!this.quagmawDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    placeFenGate(this);
+  }
+
+  /**
+   * The rune gate in Hollin Fields, the middle tile east of the King's Road in the Falenstine Marches: it stands in the
+   * burned doorway of the old tithe barn off the Farm Road, the way down into the Last Sheaf, Grimthresh's lair.
+   */
+  placeSheafGate() {
+    if (!this.grimthreshDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    placeTitheBarn(this);
   }
 
   placeWaygate() {

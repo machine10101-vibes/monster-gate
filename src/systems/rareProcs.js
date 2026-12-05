@@ -61,6 +61,81 @@ const FIRE = {
     m.afflict('burn', 5, Math.max(1, dmg * 0.18));
     for (const o of near(game, m, 3.6)) { o.afflict('burn', 4, Math.max(1, dmg * 0.12)); bonusHit(game, o, dmg * 0.35); }
   },
+  velthra(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // A ring of blackthorns bursts up round the foe, as in the Briar Queen's bloom, and petals scatter.
+    for (let i = 0; i < v.n(8); i++) {
+      const a = (i / 8) * TAU + 0.2, r = 0.9 + (i % 2) * 0.5;
+      v.prism(x + Math.cos(a) * r, gy, z + Math.sin(a) * r, { w: 0.16, h: 1.6 + (i % 3) * 0.45, segs: 3, color: 0x3a1c14, core: 0xc81e3a, solid: true, rise: 0.06 + i * 0.012, hold: 0.16, fall: 0.35, taper: 0.3, tilt: 0.25 });
+    }
+    v.ring(x, gy + 0.12, z, { color: 0xc81e3a, r0: 0.3, r1: 3, life: 0.45, thick: 0.16, fill: 0.12 });
+    v.glow(x, y, z, 0xffc23a, 1.8, 0.3, { grow: 0.6 });
+    for (let i = 0; i < v.n(10); i++) {
+      const a = (i / 10) * TAU;
+      v.spark(x, y + 0.2, z, Math.cos(a) * 3, 3 + (i % 3), Math.sin(a) * 3, i % 3 ? 0xd8203a : 0xffd25a, 0.16, 0.9, 4, 0.9);
+    }
+    m.afflict('poison', 4, Math.max(1, dmg * 0.12));
+    m.afflict('slow', 2.5, 0.55);
+    for (const o of near(game, m, 3)) { o.afflict('poison', 3, Math.max(1, dmg * 0.08)); o.afflict('slow', 2, 0.6); bonusHit(game, o, dmg * 0.3); }
+  },
+  skyrend(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // Lightning falls out of the sky onto the foe, as on Skyrend's marked ground, and forks to whatever stands close.
+    v.bolt({ x: x + 1.5, y: gy + 14, z: z - 1 }, { x, y: gy + 0.1, z }, { color: 0xb8e4ff, width: 0.34, jag: 0.55, seg: 11, branches: 2, life: 0.3 });
+    zapBurst(game, x, y, z, 1.4);
+    for (let i = 0; i < 2; i++) v.ring(x, gy + 0.12 + i * 0.02, z, { color: i ? 0xeaf6ff : 0x6ab8ff, r0: 0.3, r1: 2.8 - i * 0.7, life: 0.4, thick: 0.2 - i * 0.05, delay: i * 0.05, fill: i ? 0 : 0.12 });
+    v.scorch(x, z, 1.4, 0x1c2030, 0.45, 2.5);
+    for (let i = 0; i < v.n(6); i++) {
+      const a = (i / 6) * TAU;
+      v.spark(x, y + 0.3, z, Math.cos(a) * 3, 2.5 + (i % 3), Math.sin(a) * 3, i % 2 ? 0xffffff : 0x8ac8ff, 0.12, 0.6, 4, 0.9);
+    }
+    game.audio?.tone?.(1200, 0.12, 'square', 0.05, -900);
+    m.afflict('stun', 0.5, 0);
+    for (const o of near(game, m, 4).slice(0, 2)) { lightningArc(game, { x, y, z }, { x: o.x, y: o.y + 1 + (o.hover || 0), z: o.z }); o.afflict('stun', 0.3, 0); bonusHit(game, o, dmg * 0.35); }
+  },
+  quagmaw(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // The ground turns to black bog round the foe, then a gator maw of marsh-gas light snaps up out of it.
+    v.ring(x, gy + 0.1, z, { color: 0x2c3620, r0: 0.3, r1: 3.2, life: 0.6, thick: 0.4, fill: 0.5 });
+    v.ring(x, gy + 0.13, z, { color: 0x8ed636, r0: 0.4, r1: 3, life: 0.5, thick: 0.12, delay: 0.06 });
+    for (const s of [-1, 1]) {
+      // Upper and lower jaw: rows of teeth leaning in and closing on the foe.
+      for (let i = 0; i < v.n(5); i++) {
+        const a = (i / 4 - 0.5) * 1.6;
+        v.prism(x + Math.cos(a) * 1.1 * s, gy - 0.1, z + Math.sin(a) * 1.1, { w: 0.14, h: 1.2 + (2 - Math.abs(i - 2)) * 0.3, segs: 3, color: 0xd6caa0, core: 0xf4ecd0, solid: true, rise: 0.05 + i * 0.015, hold: 0.12, fall: 0.3, taper: 0.2, tilt: -0.45 * s });
+      }
+    }
+    v.glow(x, y, z, 0x4af0c4, 2, 0.35, { grow: 0.6 });
+    v.glow(x, gy + 0.3, z, 0xc4fff0, 1.2, 0.18, { grow: 0.5 });
+    for (let i = 0; i < v.n(12); i++) {
+      const a = (i / 12) * TAU, r = 0.4 + (i % 3) * 0.6;
+      // Mud and toxic froth thrown up, and wisps rising out of the bog.
+      v.spark(x + Math.cos(a) * r, gy + 0.2, z + Math.sin(a) * r, Math.cos(a) * 2, 3 + (i % 3), Math.sin(a) * 2, i % 3 === 0 ? 0x8ed636 : i % 3 === 1 ? 0x3a3020 : 0x4af0c4, 0.16, 0.8, i % 3 === 2 ? -2 : 9, 0.9);
+    }
+    game.audio?.tone?.(70, 0.5, 'sawtooth', 0.06, -2);
+    m.afflict('poison', 4, Math.max(1, dmg * 0.13));
+    m.afflict('slow', 3, 0.45);
+    for (const o of near(game, m, 3.2)) { o.afflict('poison', 3, Math.max(1, dmg * 0.09)); o.afflict('slow', 2.5, 0.5); bonusHit(game, o, dmg * 0.32); }
+  },
+  grimthresh(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // Roots of burning grain tear up through the ground round the foe, as in the Harvester's ring, and his crows mob it.
+    v.ring(x, gy + 0.12, z, { color: 0xff6a1a, r0: 0.3, r1: 3.2, life: 0.5, thick: 0.18, fill: 0.14 });
+    for (let i = 0; i < v.n(9); i++) {
+      const a = (i / 9) * TAU + 0.3, r = 1 + (i % 3) * 0.45;
+      v.prism(x + Math.cos(a) * r, gy, z + Math.sin(a) * r, { w: 0.14, h: 1.4 + (i % 3) * 0.5, segs: 3, color: 0xc89a3a, core: 0xffc04a, solid: true, rise: 0.05 + i * 0.01, hold: 0.18, fall: 0.35, taper: 0.25, tilt: 0.3 });
+      v.spark(x + Math.cos(a) * r, gy + 1.4, z + Math.sin(a) * r, Math.cos(a) * 0.8, 3.5, Math.sin(a) * 0.8, i % 2 ? 0xff8a1e : 0xfff2c0, 0.12, 0.7, 4, 0.7);
+    }
+    v.glow(x, y, z, 0xff8a1e, 2, 0.32, { grow: 0.6 });
+    // Crows: dark flecks wheeling in and scattering.
+    for (let i = 0; i < v.n(7); i++) {
+      const a = (i / 7) * TAU;
+      v.spark(x + Math.cos(a) * 2.4, y + 1.2, z + Math.sin(a) * 2.4, -Math.cos(a) * 4, 1.5, -Math.sin(a) * 4, i % 2 ? 0x1c1c28 : 0x3a3a52, 0.2, 0.6, 2, 1);
+    }
+    m.afflict('burn', 5, Math.max(1, dmg * 0.16));
+    m.afflict('slow', 2.5, 0.55);
+    for (const o of near(game, m, 3.4)) { o.afflict('burn', 3, Math.max(1, dmg * 0.1)); o.afflict('slow', 2, 0.6); bonusHit(game, o, dmg * 0.3); }
+  },
   varkarn(game, m, dmg, x, y, z) {
     const v = game.vfx, gy = game.world.heightAt(x, z);
     // The Colossus comes down on its forefeet: the ground cracks outward and vein crystal breaks through.
@@ -92,6 +167,44 @@ const FIRE = {
       lightningArc(game, { x, y, z }, { x: o.x, y: o.y + 1 + (o.hover || 0), z: o.z });
       bonusHit(game, o, dmg * 0.5);
     }
+  },
+  morrowgaunt(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // A lantern tolls: grasping hands of green grave-fire tear up out of the ground round the foe.
+    v.ring(x, gy + 0.12, z, { color: 0x3cff8a, r0: 2.6, r1: 0.3, life: 0.5, thick: 0.18, ease: 'lin' });
+    v.ring(x, gy + 0.14, z, { color: 0xc8ffd8, r0: 0.3, r1: 2.4, life: 0.45, thick: 0.12, delay: 0.2 });
+    for (let i = 0; i < v.n(6); i++) {
+      const a = (i / 6) * TAU, r = 0.9 + (i % 2) * 0.5;
+      v.prism(x + Math.cos(a) * r, gy - 0.2, z + Math.sin(a) * r, { w: 0.28, h: 1.8 + (i % 3) * 0.3, segs: 4, color: 0x14a85a, core: 0xc8ffd8, rise: 0.08, hold: 0.16, fall: 0.3, taper: 0.7, alpha: 0.8 });
+      for (let f = 0; f < 3; f++) v.spark(x + Math.cos(a) * r, gy + 1.8, z + Math.sin(a) * r, Math.cos(a + (f - 1) * 0.5) * 1.6, 3, Math.sin(a + (f - 1) * 0.5) * 1.6, f % 2 ? 0x3cff8a : 0xc8ffd8, 0.1, 0.4, 8, 0.6);
+    }
+    voidBurst(game, x, y, z, 1, 0x3cff8a);
+    m.afflict('slow', 3, 0.55);
+    m.afflict('burn', 4, Math.max(1, dmg * 0.12));
+    // A ghost stag bounds on to the nearest other foe and tramples it.
+    const o = near(game, m, 7).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0];
+    if (o) {
+      for (let k = 0; k <= 6; k++) {
+        const t = k / 6;
+        v.glow(x + (o.x - x) * t, gy + 1 + Math.sin(t * Math.PI) * 1.2, z + (o.z - z) * t, 0x9affc8, 0.9, 0.5, { delay: k * 0.04 });
+      }
+      bonusHit(game, o, dmg * 0.45);
+    }
+  },
+  bellwarden(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // The drowned bell tolls over the foe: a ghost of verdigris bronze, then rings of sound racing out.
+    v.prism(x, y + 1.6, z, { w: 0.9, h: 1.3, segs: 4, color: 0x3fa58c, core: 0xc8fff0, rise: 0.05, hold: 0.16, fall: 0.3, taper: 1.6, alpha: 0.6 });
+    for (let i = 0; i < 4; i++) v.ring(x, gy + 0.14 + i * 0.03, z, { color: i % 2 ? 0x86d8bc : 0x46f0c0, r0: 0.3, r1: 3.6 + i * 0.5, life: 0.5 + i * 0.08, thick: 0.18 - i * 0.03, delay: i * 0.1 });
+    for (let i = 0; i < 2; i++) v.ring(x, y + 0.6, z, { axis: 'cam', color: 0xc8fff0, r0: 0.2, r1: 2 + i, life: 0.35, thick: 0.1, delay: i * 0.12 });
+    holyBurst(game, x, y, z, 0.9);
+    for (let i = 0; i < v.n(8); i++) {
+      const a = (i / 8) * TAU;
+      v.spark(x, gy + 0.4, z, Math.cos(a) * 5, 2.5, Math.sin(a) * 5, i % 2 ? 0x9fe8ff : 0xe8fbff, 0.14, 0.5, 8, 0.8);
+    }
+    game.audio?.tone?.(156, 0.9, 'triangle', 0.08, -4);
+    m.afflict('stun', 0.5, 0);
+    for (const o of near(game, m, 3.6)) { o.afflict('slow', 2, 0.6); bonusHit(game, o, dmg * 0.3); }
   },
 };
 

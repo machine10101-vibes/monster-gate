@@ -728,6 +728,10 @@ export class MmoClient {
       this.view?.playRemoteSkill?.(msg);
       return;
     }
+    if (msg.type === 'swing') {
+      this.view?.playRemoteSwing?.(msg);
+      return;
+    }
     if (msg.type === 'inspect_result') {
       this.game?.onInspectResult?.(msg);
       return;
@@ -843,14 +847,14 @@ export class MmoClient {
               return;
             }
             this.holdForAuth();
-            toast(this.game, msg.message || 'Sign in to hunt online. Guests stay solo.');
-            this.setStatus('error', { code: 'auth', message: msg.message || 'Sign in to hunt online.' });
+            toast(this.game, worldView.authCopy(msg.message) || 'Sign in to hunt online.');
+            this.setStatus('error', { code: 'auth', message: worldView.authCopy(msg.message) || 'Sign in to hunt online.' });
           });
           return;
         }
         this.holdForAuth();
-        toast(this.game, msg.message || 'Sign in to hunt online. Guests stay solo.');
-        this.setStatus('error', { code: 'auth', message: msg.message || 'Sign in to hunt online.' });
+        toast(this.game, worldView.authCopy(msg.message) || 'Sign in to hunt online.');
+        this.setStatus('error', { code: 'auth', message: worldView.authCopy(msg.message) || 'Sign in to hunt online.' });
         return;
       }
       if (msg.code === 'zone_full' && !this.you) {
@@ -1093,7 +1097,7 @@ export class MmoClient {
   /** What this hunter wears, so other hunters can inspect it. */
   sendGearReport(gear) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || !gear) return false;
-    this.ws.send(encode('gear_report', { weapon: gear.weapon, armor: gear.armor, cls: gear.cls || null }));
+    this.ws.send(encode('gear_report', { weapon: gear.weapon, armor: gear.armor, cls: gear.cls || null, show: gear.show || null }));
     return true;
   }
 
@@ -1108,6 +1112,13 @@ export class MmoClient {
   healHunter(targetId, amount) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || !targetId) return false;
     this.ws.send(encode('heal_target', { target_id: String(targetId), amount: Math.round(amount) }));
+    return true;
+  }
+
+  /** Tell nearby hunters a weapon swing or shot has started, so they play all of it. Looks only. */
+  sendSwing(swing) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false || !swing) return false;
+    this.ws.send(encode('swing', { combo: swing.combo || 0, dur: swing.dur }));
     return true;
   }
 
@@ -1349,7 +1360,7 @@ export class MmoClient {
 
 /**
  * Mount the socket client. No-ops unless ?mmo=1 and not ?mock=1.
- * Without a server URL, or as a guest, the view stays offline.
+ * Without a server URL, or without an account session, the view stays disconnected.
  */
 export function attachMmo(game, view, opts = {}) {
   const search = opts.search ?? (typeof location !== 'undefined' ? location.search : '');
@@ -1358,7 +1369,7 @@ export function attachMmo(game, view, opts = {}) {
   const target = view || game?.worldView || worldView;
   if (isGuestSession(game, opts)) {
     target?.setStatus?.('offline');
-    toast(game, 'Sign in to hunt online. Guests stay solo on this device.');
+    toast(game, 'Sign in to hunt online.');
     return null;
   }
   const url = resolveWorldUrl(search, opts);

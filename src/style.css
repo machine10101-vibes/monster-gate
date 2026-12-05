@@ -5586,6 +5586,65 @@ body.touch #world-chat .wc-log {
   to { transform: rotate(360deg); }
 }
 
+/* World 1 is not connected: the hunt is held behind this card (src/net/worldHold.js). */
+#world-hold {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: calc(10vh + var(--safe-t));
+  background: rgba(8, 10, 16, 0.62);
+}
+#world-hold .wh-card {
+  width: min(420px, 88vw);
+  padding: 22px 24px 18px;
+  text-align: center;
+}
+#world-hold small {
+  font-family: var(--font-px);
+  font-size: clamp(7px, 1.4vw, 10px);
+  letter-spacing: 2px;
+  color: #ffd23f;
+}
+#world-hold .wh-title {
+  margin: 10px 0 12px;
+  font-size: 18px;
+  color: #e8fbff;
+}
+#world-hold .wh-msg {
+  margin: 0 0 14px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #d5dced;
+}
+#world-hold .wh-spin {
+  width: 22px;
+  height: 22px;
+  margin: 0 auto 12px;
+  border: 3px solid #3b3d44;
+  border-top-color: #c27bff;
+  border-radius: 50%;
+  animation: ww-spin 0.8s linear infinite;
+}
+#world-hold[data-kind="down"] .wh-spin { display: none; }
+#world-hold .start {
+  display: block;
+  width: min(280px, 80vw);
+  margin: 0 auto 8px;
+  animation: none;
+}
+#world-hold .start[hidden] { display: none; }
+@media (max-height: 420px) {
+  #world-hold { padding-top: calc(3vh + var(--safe-t)); }
+  #world-hold .wh-card { padding: 10px 16px 8px; }
+  #world-hold .wh-title { margin: 6px 0; font-size: 15px; }
+  #world-hold .wh-msg { margin: 0 0 8px; font-size: 13px; }
+  #world-hold .wh-spin { width: 16px; height: 16px; margin-bottom: 8px; }
+  #world-hold .start { min-height: 36px; margin-bottom: 6px; }
+}
+
 #debug-badge {
   position: absolute;
   top: calc(8px + var(--safe-t));

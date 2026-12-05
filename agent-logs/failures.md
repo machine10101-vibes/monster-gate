@@ -725,9 +725,56 @@
 - **Retry reason:** added `enchanting` to the test's `LOCAL_ONLY` set (no database change; the server never grants Enchanting XP).
 - **Outcome:** resolved on the next run.
 
+## 2026-12-04 — Three Casindora monsters, merge of Velthra, iteration 1
+- **Task:** merge the Velthra, Bellwarden and Morrowgaunt builds into `claude/hunter-enchantment-system-dmd2ji`.
+- **Attempted approach:** token-level three-way merge of the shared-list conflicts, then `npm test`.
+- **Exact error:** `not ok 686 - no two monster sets share a silhouette` (`bellwardenleather and velthraleather arm differ by 13 voxels`, minimum 40).
+- **Root cause:** the two builders worked in parallel and never saw each other's sets; both leather sleeves came out as a plain hide box with a bracer and a shoulder cap.
+- **Retry reason:** gave the Thornling Leathers sleeve a winding briar vine with rose-tipped thorns (`src/entities/armorVelthra.js`). A first try passed the shape check but painted pure black, because I used `thornCol` (a function) as a colour; switched to `VEL.rose`.
+- **Outcome:** resolved; 1024/1024.
+
+## 2026-12-04 — Three Casindora monsters, final screenshots, iteration 1
+- **Task:** screenshots of each new monster, its gate location and its instance on the merged build.
+- **Attempted approach:** the normal follow camera, placed near the minion pack, the arena and the boss.
+- **Exact error:** no error; the in-den shots were unusable: the camera sat behind cave walls or was pushed into the floor.
+- **Root cause:** the follow camera collides with den walls, so at long distances it is pulled in tight against the rock.
+- **Retry reason:** overrode `positionCamera` in the shot script with a fixed "film" camera (no collision), as the Morrowgaunt builder had done.
+- **Outcome:** resolved.
+
+### Reflection (latest failures)
+Three of the recent failures are the same kind: parallel content builds that each edit shared lists and counts (dens getter, migration "newest" path, trophy counts, distinct-silhouette checks). Proposed improvement, needs human approval before it goes into `team-workflow.md`: when monsters are built in parallel, give each builder a reserved migration timestamp and a "merge last" note listing the shared counts it touches, and run the silhouette test across all new sets before merging.
+
+
 ## 2026-12-04 14:38 UTC — Hunter movement, sheathing and leg gap, iterations 1-4
 - **Task:** smoother, more human hunter movement (walk, run, holding, sheathing and drawing) and a small gap between the legs.
 - **Iteration 1 — attempted approach:** new shared gait (`hunterGait.js`) driven through the existing leg springs. **Exact error:** measured planted foot moving forward at about 0.5 of ground speed. **Root cause:** leg springs at 26 rad/s lag and flatten a 13 rad/s stride; hip-to-ankle length is 0.75, not 0.87, so the sweep was shorter than planned. **Retry reason:** stiffen leg springs only while striding and match stride rate to speed. **Outcome:** slide 0.19-0.25 of ground speed in `tests/hunter-motion.test.js`.
 - **Iteration 2 — attempted approach:** IK the hand to the stowed weapon's grip. **Exact error:** hip sheathing put a straight arm through the chest; `budgegreatsword hand 0.297 from the stowed grip`. **Root cause:** the opposite hip and the back carry are out of the arm's reach. **Retry reason:** bring the hip scabbard forward to a meeting point and seat the weapon where the hand actually is, then slide it home. **Outcome:** resolved.
 - **Iteration 3 — exact error:** `npm test` 981/982, `orcblade step 1 frame 0: primary grip enters chest`, then `budgebow step 1 frame 1`, then `raptorsaber step 1 frame 0` in `tests/weapon-rig.test.js`. **Root cause:** three separate things: the test never ticked the draw so the hand stayed at the scabbard; easing a hand from behind the shoulder during a swing passes through the body; a draw reused the previous weapon's carry position. **Retry reason:** tick the draw in the test as the game loop does, skip the back-carry ease during attacks, key the carry position to the weapon, and move the hip meeting point clear of chest armour. **Outcome:** 982/982.
 - **Unverified in this entry:** nothing was skipped or disabled to get green.
+
+## 2026-12-05 — Round-two Casindora monsters, merge, iteration 1
+- **Task:** merge Skyrend, Quagmaw and Grimthresh (built in parallel) into `claude/hunter-enchantment-system-dmd2ji`.
+- **Attempted approach:** fast-forward Skyrend; token-level three-way merge of Quagmaw, then `npm test`.
+- **Exact error:** `not ok 813 - Quagmaw gear outranks every other monster's forged gear but Grimthresh's` (`quagshield (10) against skyrshield (10)`); 15 armour pieces tied.
+- **Root cause:** my brief. Armour defence values are small (3–16), so Velthra × 1.04 and × 1.08, rounded up, land on the same number. Weapon damage is large enough for the factors to separate.
+- **Retry reason:** armour is now max(ceil(Velthra × factor), Velthra + step), with Skyrend +1, Quagmaw +2, Grimthresh +3; Grimthresh's builder was told mid-build. Weapons keep the factor rule.
+- **Outcome:** resolved; 1097/1097, then 1112/1112 after Grimthresh.
+
+## 2026-12-05 — Round-two Casindora monsters, merge, iteration 2
+- **Task:** same merge.
+- **Attempted approach:** the token-level merge script on the shared files.
+- **Exact error:** none raised; review of the diff found `const ABOVE` (and later `const LATER`) declared twice in `tests/velthra-gear.test.js`, and the greatsword count at 22 instead of 23. Each builder had written its own version of the same change.
+- **Root cause:** identical edits on both sides merge cleanly as one line in git (count), and near-identical inserts are kept twice by the token merge.
+- **Retry reason:** kept one skip list; set counts by hand (24 greatswords, 12 shield/book families).
+- **Outcome:** resolved.
+
+### Reflection (latest failures)
+Same theme as round one: parallel builds touching shared numbers. The reserved-timestamp idea worked (no migration ordering hazard this time). New concrete proposal, needs human approval before it changes `team-workflow.md` or any brief: when gear must order across parallel builds, give each builder an absolute value table (or an additive step) rather than a multiplier, and have the lead check rounding before sending the brief.
+
+## 2026-12-05 — Round-two Casindora monsters, final screenshots, iteration 1
+- **Task:** screenshots of Skyrend, Quagmaw and Grimthresh on the merged build.
+- **Attempted approach:** the round-one shot script with the three new dens.
+- **Exact error:** `page.screenshot: Timeout 30000ms exceeded.` at Quagmaw's first gate shot (Skyrend's 9 shots had been taken).
+- **Root cause:** a slow software-rendered frame (SwiftShader) while the Marches streamed in; no page error.
+- **Retry reason:** screenshot timeout raised to 180 s; rerun for Quagmaw and Grimthresh only.
+- **Outcome:** see the next entry or progress.md.
