@@ -2026,3 +2026,24 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Failure logged: the first play-through "missed" with Frost Bolt; the monster stood on a slope (harness), see failures.md.
 - Not verified: two real browsers over the World 1 server watching each other; a real GPU frame rate; the other eight catalogue staffs and other wands in the play-through (one of each was used); feel at normal frame rate (the headless run is about 2 frames a second). Not merged, not deployed.
 - Reflection (task end): two harness failures this session came from where the test monster stood (inside the staff's reach earlier, on a slope now). Proposal for the owner to approve: add a note to `agent-logs/team-workflow.md` that browser combat checks place the target on level ground at a stated range.
+
+## 2026-12-05 UTC — Merge and publish: quest rebuild, menus, hunter movement, mage rework, admin purchase log
+- Asked by the user: "merge and publish all upgrades and all of these chats".
+- Merged into `ccr-81a4e261-p4hmfr`:
+  - `origin/main` (96 commits: six Barrow Gate bosses, shared-world sweep, online only, gathering mirror, referrals, Tome/portals and more).
+  - `claude/hunter-enchantment-system-dmd2ji` (admin purchase log and subscriber list; hunters start as their chosen class).
+  - `ccr-80cef709-3xdis5` (nine war staffs resculpted; mage staff and wand casts).
+  - `ccr-d039e19a-ie5asf` was already on main (PR 447); nothing to merge. Older November branches and open PRs left alone, as before.
+- Conflicts and how they were settled:
+  - `src/data/quests.js`: main's six boss quests (`barrow`, `belfry`, `briarheart`, `thunderhold`, `drownedfen`, `lastsheaf`) moved into `src/data/gateQuests.js` as a journal line "The Barrow Gates". Ids, steps, givers and `minLevel` kept; quest level 75-99, size 4; rewards now from level and size like every other quest. Boss halls added to `questPlaces.js`.
+  - `src/entities/remote.js`: main's version kept (other hunters are now drawn by the Player code, so the elbow and knee work reaches them through `player.js`).
+  - `src/entities/player.js`: both sides kept (imports; resting elbow bend plus the mage branch's book-in-the-crook pose).
+  - `src/ui/hud.js` / `src/ui/options.js`: Game Menu kept; main's Refer & Earn added to it; Solo world button and the time skip removed from Options, as main did.
+  - `server/content.js`, `src/engine/audio.js`, `src/main.js`: both sides kept.
+  - Tests updated: den tests read boss quest places from `questPlaces.js`; the referral test finds the button in `options.js`; village hens are exempt from "every monster is hunted".
+- Verified on the merged tree (all run):
+  - `npx vite build`: ok.
+  - `npm test`: 1311/1311.
+  - `cd server && npm test`: 147/147. `node server/scripts/smoke.mjs`: ok.
+  - `npm run test:persistence`: 41/41.
+  - Local World 1 and headless Chromium (dev guest hunt, then a dev-token World 1 session): Game Menu shows Options, Catalog, Keybindings, Account & Wallet, Fullscreen, Character Select, Log Out; journal lists all five lines; three server orc scouts killed and "Smoke over Brookside" read 3 of 6. No page errors.
