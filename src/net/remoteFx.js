@@ -93,6 +93,9 @@ export function remoteFxGame(game, remote) {
     get model() { return remote.model; },
     get obj() { return remote.obj; },
     get dead() { return !!remote.dead; },
+    // What is in their hand and how long it is, so a spell leaves their staff head or wand tip as it does for them.
+    get heldKind() { return remote.body?.heldKind; },
+    get heldTipZ() { return remote.body?.heldTipZ; },
     playCast(_kind, dur) { this.castDur = remote.castDur || dur || 0.4; },
     heal: NOOP,
     spend: NOOP,

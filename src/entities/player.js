@@ -13,7 +13,7 @@ import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWea
 import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
-import { SKILL_POSES, samplePose } from './skillPoses.js';
+import { skillPose, samplePose } from './skillPoses.js';
 import { gait, gaitRate } from './hunterGait.js';
 import { mitigatedDamage } from '../data/combatStats.js';
 
@@ -1177,7 +1177,7 @@ export class Player {
     this.castAnim = kind || 'cast';
     this.castT = dur;
     // A class skill plays its own keyed body animation; gameplay timing below is unchanged.
-    const keyed = this.castSkillId && SKILL_POSES[this.castSkillId];
+    const keyed = this.castSkillId && skillPose(this.castSkillId, this.heldKind);
     if (keyed) {
       this.castAnim = this.castSkillId;
       this.castT = keyed.dur;
@@ -1277,6 +1277,9 @@ export class Player {
       if (ranged) want = clamp(k.two || 0, 0, 1);
       else if (SUPPORT_FAMILIES.has(fam) && (this.state !== 'attack' || this.attackItem?.kind === 'melee')) want = 1;
     }
+    // A skill keyed for two hands keeps the support hand on the staff through the cast.
+    const cast = this.castT > 0 && this.state !== 'roll' && this.state !== 'dead' && this.state !== 'stagger' && skillPose(this.castAnim, this.heldKind) ? this.castPose : null;
+    if (cast && fam === 'staff' && !this.shielding && !(this.stow?.w > 0.05)) want = clamp((cast.two || 0) * cast.w, 0, 1);
     this.ikW = (this.ikW || 0) + (want - (this.ikW || 0)) * Math.min(1, dt * (ranged ? 24 : 14));
     const aimW = free && ranged ? clamp(k.aim || 0, 0, 1) : 0;
     const drawW = free && ranged ? clamp(k.dw || 0, 0, 1) : 0;
@@ -1367,7 +1370,7 @@ export class Player {
     const m = this.model;
     m.hand.updateWorldMatrix(true, false);
     const parent = m.hand.getWorldQuaternion(LV_Q1).invert();
-    const want = this.pivot.getWorldQuaternion(LV_Q2).multiply(LV_Q3.setFromEuler(LV_E.set(this.levelPitch || 0, 0, gripRoll(this.heldKind) + (this.levelRoll || 0), 'XYZ')));
+    const want = this.pivot.getWorldQuaternion(LV_Q2).multiply(LV_Q3.setFromEuler(LV_E.set(this.levelPitch || 0, this.levelYaw || 0, gripRoll(this.heldKind) + (this.levelRoll || 0), 'YXZ')));
     m.heldSlot.quaternion.slerp(parent.multiply(want), Math.min(1, w));
     m.heldSlot.updateMatrixWorld(true);
   }
@@ -1477,7 +1480,9 @@ export class Player {
     const supportHeld = SUPPORT_FAMILIES.has(heldFamily);
     const guardingWeapon = this.heldKind && heldFamily !== 'tool' && heldFamily !== 'throw';
     const idleElbowR = guardingWeapon ? 0.48 : 0;
-    const idleElbowL = twoHandHeld || heldFamily === 'dual' ? 0.43 : 0;
+    // A spell book rides in the crook of the off arm beside a drawn wand, held up where it can be read.
+    const bookOut = !!this.heldKind && !!this.model.bookG?.visible && this.model.bookG.children.length > 0 && !this.shielding;
+    const idleElbowL = twoHandHeld || heldFamily === 'dual' ? 0.43 : bookOut ? 1.2 : 0;
     if (supportHeld) {
       // Two-handed melee rests in a low middle guard; the support hand is pinned to the grip.
       armR = -0.99;
@@ -1519,6 +1524,10 @@ export class Player {
     // Reaching for the carry: the shoulder follows the hand and the eyes drop to a hip scabbard.
     const stowW = this.stow?.w || 0;
     const stowHip = stowW > 0 && !!this.stow.grip.meet;
+    if (bookOut) {
+      armL = -0.5 + armL * 0.2;
+      armLz += 0.05;
+    }
     if (this.shielding && this.state !== 'attack') {
       armL = -1.15;
       armLz = 0.34;
@@ -1839,8 +1848,8 @@ export class Player {
       legR = rising ? 0.2 : 0.7;
       lean = rising ? 0.45 : 0.15;
       torsoYaw = 0;
-    } else if (this.castT > 0 && SKILL_POSES[this.castAnim]) {
-      const { v, w } = samplePose(SKILL_POSES[this.castAnim], clamp(1 - this.castT / (this.castDur || 1), 0, 1));
+    } else if (this.castT > 0 && skillPose(this.castAnim, this.heldKind)) {
+      const { v, w } = samplePose(skillPose(this.castAnim, this.heldKind), clamp(1 - this.castT / (this.castDur || 1), 0, 1));
       // Walking keeps the legs; the upper body still plays the skill.
       const legW = w * (1 - Math.min(1, mv * 1.5));
       const mix = (cur, key, k) => (key === undefined ? cur : lerp(cur, key, k));
@@ -1857,7 +1866,7 @@ export class Player {
       legL = mix(legL, v.legL, legW);
       legR = mix(legR, v.legR, legW);
       pivotY += (v.hop || 0) * legW;
-      this.castPose = { eR: v.eR, eL: v.eL, w, spin: v.spin };
+      this.castPose = { eR: v.eR, eL: v.eL, w, spin: v.spin, lv: v.lv, wp: v.wp, wr: v.wr, wy: v.wy, two: v.two };
     } else if (this.castT > 0) {
       if (this.castAnim === 'spin') {
         armR = -1.6;
@@ -1951,7 +1960,7 @@ export class Player {
     const flexOf = (total) => 0.14 + clamp(-total - 0.5, 0, 2.6) * 0.3;
     let eR = flexOf(armR) + (this.state === 'attack' ? 0 : idleElbowR);
     let eL = flexOf(armL) + (this.state === 'attack' ? 0 : idleElbowL);
-    const cp = this.castT > 0 && SKILL_POSES[this.castAnim] ? this.castPose : null;
+    const cp = this.castT > 0 && skillPose(this.castAnim, this.heldKind) ? this.castPose : null;
     if (cp) {
       if (cp.eR !== undefined) eR = lerp(eR, cp.eR, cp.w);
       if (cp.eL !== undefined) eL = lerp(eL, cp.eL, cp.w);
@@ -2074,6 +2083,7 @@ export class Player {
     let level = (heldFamily === 'spear' || aimed) && this.state !== 'roll' && this.state !== 'dead' && !this.sipping ? 1 : 0;
     if (level) weaponPitch = heldFamily === 'bow' ? BOW_READY_PITCH : -0.4;
     this.levelRoll = 0;
+    this.levelYaw = 0;
     if (this.state === 'attack' && this.attackItem?.kind === 'ranged' && this.attackStep) {
       // Shots and casts aim the weapon down the line of fire; a brief kick follows the release.
       const k = this.atkPose;
@@ -2101,7 +2111,21 @@ export class Player {
       weaponYaw = (k.wy || 0) + side * (impact * 0.08 + Math.sin(recover * Math.PI) * 0.1) * weight;
       weaponRollLag = (k.wr || 0) + side * (impact * 0.06 + Math.sin(recover * Math.PI) * 0.08) * weight;
     }
+    if (cp && this.state !== 'attack' && this.state !== 'roll' && this.state !== 'dead') {
+      // A skill's own keys aim the focus: the staff head or wand tip goes where the spell does.
+      level = Math.max(level, (cp.lv || 0) * cp.w);
+      weaponPitch = lerp(weaponPitch, cp.wp || 0, cp.w);
+      this.levelRoll = (cp.wr || 0) * cp.w;
+      // Whole turns of the focus end where they began, so the blend out never unwinds one.
+      const wy = cp.wy || 0;
+      this.levelYaw = (wy - Math.round(wy / (Math.PI * 2)) * Math.PI * 2) * cp.w;
+    }
     this.levelW = sp.step('weaponLevel', level, dt, rate * 0.8, 0.9);
+    if (cp && (cp.lv || 0) > 0 && this.state !== 'attack') {
+      // Cast keys are already eased: follow them exactly so the focus is on the line when the spell leaves it.
+      sp.get('weaponLevel').snap(level);
+      this.levelW = level;
+    }
     if (this.state === 'attack' && this.attackItem?.kind === 'ranged' && this.attackStep) {
       // Shot and cast keys are already eased; follow them exactly so a snap cast lands on the line.
       sp.get('weaponLevel').snap(level);

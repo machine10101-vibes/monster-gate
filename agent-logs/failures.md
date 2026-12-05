@@ -1045,3 +1045,13 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Root cause: PR #435's talent rework (skills v: 2) intentionally clears pre-rework `skills.learned`; the DB guard account_progress_regressed treats any learned skill turning false as regression, so every save from an upgraded device is refused.
 - Fix: migration 20261205240000_save_guard_talent_rework.sql — learned-skills check only applies when both saves use the same skills format. Verified 6 cases on local Postgres 16.
 - Improvement: a save-format change in the client must ship with a matching guard update (add to the PR checklist).
+
+## 2026-12-05 mage rework: Frost Bolt missed a foe 5 m ahead in the staff play-through
+- Timestamp: 2026-12-05
+- Task: mage class improvement run (cast animations, spells leaving the focus)
+- Iteration: 1
+- Attempted approach: bolt spells spawn at the staff head on the release beat and converge on the hunter's line 14 m out, as the basic staff shot does
+- Exact error: `AssertionError [ERR_ASSERTION]: budgestaff frostbolt damaged the monster` (headless play-through; shot left at up 1.09 m, out 2.06 m, damage 0; Fireball before it hit for 9)
+- Root cause (first guess, wrong): the sideways sweep leaving the head off the line on a slow frame. A per-frame trace of the bolt showed otherwise: the harness had stood the monster on a slope 1.5 m below (or 1 m above) the caster, bolts fly level and stop on the ground, and the old bare-handed chest-height cast missed the same monster the same way. On level ground the staff Frost Bolt hit for 9.
+- Retry reason: harness now picks level ground between caster and monster. The muzzle was still tightened (bolt held within 0.25 m of the line and 0.95-1.45 m high, offset closed within 6 m, covered by a unit test) so a sweep caught on a slow frame cannot fly wide.
+- Outcome: see the progress log entry for this task
