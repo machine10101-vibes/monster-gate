@@ -1808,3 +1808,5 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Verified in headless Chrome with an iPhone user agent and a mocked WalletConnect module: connect sheet -> quote -> approve sheet -> eth_sendTransaction -> watch -> activated. Fallback links verified with WalletConnect off. Not verified against the real WalletConnect relay or a real phone (sandbox has no network to esm.sh).
 - WalletConnect switched on (project id from owner).
 - Onchain button did nothing on a real phone: cryptowallet:// is outdated. Switched to the WalletConnect directory links (https://wallet.crypto.com/deeplink/wc?uri=..., dfw://) and MetaMask universal link.
+
+**Deploy (2026-12-05):** PR #444 merged to main (9601737); migration `world_reward_ground_items` applied to Supabase (ground ids may pay any gear; execute: service_role only, checked); Render `monster-gate-world-1` env `GROUND_GEAR_GRANTS=1` set and redeployed (dep-dca08ilg1s2s73a5amdg), `/healthz` build `9601737556a6`; GitHub Pages publish and World 1 production verification workflows succeeded on 9601737.
