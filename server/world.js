@@ -53,6 +53,11 @@ import { CEILING_DENS, CEILING_SPIKES, ceilingCooldown, ceilingOf, inCeilingCham
 
 /** An armor guard is claimed this soon after the blow that fired it (claimGuard), and no more are banked than this. */
 const GUARD_CLAIM_MS = 1500;
+/** A dodge roll's invulnerable span (Player.tryRoll: invuln 0.38 s), the least time between rolls, and a stamina cap. */
+const ROLL_INVULN_MS = 380;
+const ROLL_GAP_MS = 420;
+const ROLL_BUDGET = 5;
+const ROLL_BUDGET_MS = 4000;
 const GUARD_CREDIT_MAX = 2;
 
 /** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
@@ -926,7 +931,9 @@ export class World {
     const prevZone = session.zone;
     const prevHp = session.hp;
     const prevX = session.x, prevY = session.y, prevZ = session.z, prevYaw = session.yaw;
+    const prevAct = session.act;
     Object.assign(session, result.pose);
+    this.noteRoll(session, prevAct, session.act);
     if (!session.pvpMatchId && next.hp != null
       && !(this.now() - (session.lastMonsterHitAt || 0) < 1200 && next.hp > session.hp)) session.hp = next.hp;
     if (next.maxHp != null) session.maxHp = next.maxHp;
@@ -2009,12 +2016,36 @@ export class World {
   }
 
   /**
+   * A dodge roll the hunter's screen shows (its act) slips monster blows here too, as it does on their screen and on
+   * everyone else's: the roll's own invulnerable span (ROLL_INVULN_MS, Player.tryRoll), from when it began. Only a new
+   * roll counts, no sooner than ROLL_GAP_MS after the last, and no more than ROLL_BUDGET in ROLL_BUDGET_MS: a hunter's
+   * stamina allows no more.
+   */
+  noteRoll(session, prev, act) {
+    if (act?.s !== 'roll') return;
+    const t = Math.min(0.42, Math.max(0, Number(act.t) || 0));
+    const fresh = prev?.s !== 'roll' || t + 0.05 < (Number(prev.t) || 0);
+    if (!fresh) return;
+    const now = this.now();
+    const since = now - t * 1000;
+    if (since - (session.rollAt ?? -1e9) < ROLL_GAP_MS) return;
+    const recent = (session.rollTimes || []).filter((at) => now - at < ROLL_BUDGET_MS);
+    if (recent.length >= ROLL_BUDGET) return;
+    recent.push(now);
+    session.rollTimes = recent;
+    session.rollAt = since;
+    session.rollUntil = since + ROLL_INVULN_MS;
+  }
+
+  /**
    * Ordinary and special monster strikes share the solo armor and Defense calculation. `from` (optional, a
    * point and a strength) knocks the hunter back from it on their own screen, as a falling spike does.
    */
   hurtByMonster(monster, target, damage, t, from = null) {
     // Phantom: faded from the world, as invulnerable as on the hunter's own screen.
     if (t < (target.phaseUntil || 0)) return;
+    // Mid-roll: the blow passes through, as everyone saw it do.
+    if (t < (target.rollUntil || 0)) return;
     const oldHp = target.hp;
     const weapon = worldCombatItem(target);
     // Mana Shield: 30% less, inside the usual ceiling on damage reduction (Player.hurt).
