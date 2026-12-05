@@ -365,13 +365,14 @@ const when = (iso) => {
   const t = Date.parse(iso || '');
   return Number.isFinite(t) ? new Date(t).toLocaleString() : '—';
 };
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 const shortTx = (tx) => (tx.length > 18 ? `${tx.slice(0, 8)}…${tx.slice(-6)}` : tx);
 
 function tokenCard(c) {
   return `<button type="button" class="card klv-card token-card" data-tab="subscriptions">
     <span>Paid in ${esc(c.symbol)}</span>
     <b>${tokenImg(c.symbol, 'klv-logo sm')}<i>${esc(c.total)}</i> <em>${esc(c.symbol)}</em></b>
-    <small>${esc(usd(c.usd))} · ${esc(formatCount(c.payments))} purchases · ${esc(c.month)} ${esc(c.symbol)} this month</small>
+    <small>${esc(usd(c.usd))} · ${esc(plural(c.payments, 'purchase'))} · ${esc(c.month)} ${esc(c.symbol)} this month</small>
   </button>`;
 }
 
@@ -390,8 +391,8 @@ export function subscriptionCards(sub) {
   return `<div class="cards sub-cards">
     ${card('Active subscriptions', sub.active, 'data-tab="subscriptions"', `${formatCount(sub.activePaid)} paid · ${formatCount(sub.activeFree)} free pass`)}
     ${card('Inactive subscriptions', sub.inactive, 'data-tab="subscriptions"', `${formatCount(sub.expiring7d)} active ones end within 7 days`)}
-    ${moneyCard('Total sales', sub.usdTotal, `${formatCount(sub.payments)} purchases · ${formatCount(sub.payingAccounts)} paying accounts`)}
-    ${moneyCard('Sales this month', sub.usdMonth, `${formatCount(sub.buysMonth)} purchases in ${sub.month}`)}
+    ${moneyCard('Total sales', sub.usdTotal, `${plural(sub.payments, 'purchase')} · ${plural(sub.payingAccounts, 'paying account')}`)}
+    ${moneyCard('Sales this month', sub.usdMonth, `${plural(sub.buysMonth, 'purchase')} in ${sub.month}`)}
     ${tokens}
   </div>`;
 }
@@ -416,12 +417,12 @@ export function purchaseLogHtml(sub) {
 
 /** Every account with a Gate Pass (active or ended) or a purchase. */
 export function subscribersHtml(sub) {
-  const status = (r) => (r.status === 'active' ? `Active · ${formatCount(r.daysLeft)} days left` : r.status === 'ended' ? 'Ended' : 'No Gate Pass');
+  const status = (r) => (r.status === 'active' ? `Active · ${plural(r.daysLeft, 'day')} left` : r.status === 'ended' ? 'Ended' : 'No Gate Pass');
   const rows = (sub.subscribers || []).map((r) => `<tr>
       <td data-label="Account"><b>${esc(r.hunter || '—')}</b><small>${esc(r.email || r.userId)}</small></td>
       <td data-label="Gate Pass"><b>${esc(status(r))}</b><small>${r.expiresAt ? `${r.status === 'active' ? 'Ends' : 'Ended'} ${esc(when(r.expiresAt))}` : ''}</small></td>
       <td data-label="Kind"><b>${esc(r.kind === 'paid' ? 'Paid' : r.kind === 'free' ? 'Free pass' : '—')}</b></td>
-      <td data-label="Spent"><b>${esc(usd(r.usd))}</b><small>${esc(formatCount(r.gatepassBuys))} Gate Pass · ${esc(formatCount(r.slotBuys))} slots${r.tokens.length ? ` · ${esc(r.tokens.join(', '))}` : ''}</small></td>
+      <td data-label="Spent"><b>${esc(usd(r.usd))}</b><small>${esc(formatCount(r.gatepassBuys))} Gate Pass · ${esc(plural(r.slotBuys, 'slot'))}${r.tokens.length ? ` · ${esc(r.tokens.join(', '))}` : ''}</small></td>
       <td data-label="Last purchase">${r.lastBuy ? `<b>${esc(r.lastBuy.label)}</b><small>${esc(when(r.lastBuy.at))} · ${esc(r.lastBuy.symbol)}</small>` : '—'}</td>
     </tr>`).join('');
   return `<section class="sheet mg-frame subscriber-sheet">
@@ -442,7 +443,7 @@ export function subscriptionsHtml(ui) {
   const bars = months.map((m) => {
     const w = Math.round(((m.usd || 0) / max) * 100);
     const tokens = Object.entries(m.chains || {}).map(([sym, n]) => `${formatCount(n)} ${sym}`).join(' · ');
-    return `<div class="bar" style="--p:${w}%"><span>${esc(m.key)}</span><b>${esc(usd(m.usd))} · ${esc(formatCount(m.buys))} buys${tokens ? ` (${esc(tokens)})` : ''}</b><i></i></div>`;
+    return `<div class="bar" style="--p:${w}%"><span>${esc(m.key)}</span><b>${esc(usd(m.usd))} · ${esc(plural(m.buys, 'buy'))}${tokens ? ` (${esc(tokens)})` : ''}</b><i></i></div>`;
   }).join('');
   const products = (sub.products || []).map((p) => `<div><dt>${esc(p.label)}</dt><dd>${esc(formatCount(p.buys))} sold · ${esc(usd(p.usd))} · ${esc(formatCount(p.month))} this month</dd></div>`).join('');
   return `${subscriptionCards(sub)}
@@ -452,8 +453,8 @@ export function subscriptionsHtml(ui) {
         <div><dt>Active</dt><dd>${esc(formatCount(sub.active))} (${esc(formatCount(sub.activePaid))} paid, ${esc(formatCount(sub.activeFree))} on a free pass)</dd></div>
         <div><dt>Inactive</dt><dd>${esc(formatCount(sub.inactive))} expired</dd></div>
         <div><dt>Ending within 7 days</dt><dd>${esc(formatCount(sub.expiring7d))}</dd></div>
-        <div><dt>All sales</dt><dd>${esc(usd(sub.usdTotal))} from ${esc(formatCount(sub.payments))} purchases (${esc(usd(sub.usdGatePass))} Gate Pass, ${esc(usd(sub.usdSlots))} character slots)</dd></div>
-        <div><dt>Sales in ${esc(sub.month)}</dt><dd>${esc(usd(sub.usdMonth))} from ${esc(formatCount(sub.buysMonth))} purchases</dd></div>
+        <div><dt>All sales</dt><dd>${esc(usd(sub.usdTotal))} from ${esc(plural(sub.payments, 'purchase'))} (${esc(usd(sub.usdGatePass))} Gate Pass, ${esc(usd(sub.usdSlots))} character slots)</dd></div>
+        <div><dt>Sales in ${esc(sub.month)}</dt><dd>${esc(usd(sub.usdMonth))} from ${esc(plural(sub.buysMonth, 'purchase'))}</dd></div>
       </dl>
       <h3>Sales by month (all tokens, USD)</h3>
       <div class="bars">${bars}</div>
@@ -469,7 +470,7 @@ export function subscriptionsHtml(ui) {
 /** Totals for every payment token (KLV, CRO, SOL). */
 function tokenTotalsHtml(sub) {
   if (!sub.chains) return '';
-  const rows = Object.values(sub.chains).map((c) => `<div><dt>${tokenImg(c.symbol)}${esc(c.symbol)}</dt><dd>${esc(c.total)} ${esc(c.symbol)} total (${esc(usd(c.usd))}) · ${esc(c.month)} this month (${esc(usd(c.usdMonth))}) · ${esc(formatCount(c.payments))} payments</dd></div>`).join('');
+  const rows = Object.values(sub.chains).map((c) => `<div><dt>${tokenImg(c.symbol)}${esc(c.symbol)}</dt><dd>${esc(c.total)} ${esc(c.symbol)} total (${esc(usd(c.usd))}) · ${esc(c.month)} this month (${esc(usd(c.usdMonth))}) · ${esc(plural(c.payments, 'payment'))}</dd></div>`).join('');
   const slots = sub.slots ? `<div><dt>Character slots</dt><dd>${esc(formatCount(sub.slots.sales))} sold ($3 each) · ${esc(formatCount(sub.slots.month))} this month · ${esc(formatCount(sub.slots.accounts))} accounts</dd></div>` : '';
   return `<h3>Paid by token</h3><dl class="facts">${rows}${slots}</dl>`;
 }
