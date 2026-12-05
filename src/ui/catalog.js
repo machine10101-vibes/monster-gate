@@ -646,7 +646,9 @@ export class Catalog {
 
   gearCard(g) {
     const pr = this.progress;
-    const known = pr.gearSeen(g) || (this.forge && ['hammer', 'twohammer'].includes(g.wtype));
+    // A piece above the hunter's Smithing stays hidden, the same as at the forge.
+    const smithOk = pr.smithKnown(g);
+    const known = smithOk && (pr.gearSeen(g) || (this.forge && ['hammer', 'twohammer'].includes(g.wtype)));
     const crafted = pr.crafted(g.id);
     let badge = '';
     let cls = known ? '' : 'locked';
@@ -658,7 +660,7 @@ export class Catalog {
       badge = 'Craftable';
       cls += ' ready';
     }
-    const sub = !known ? 'Undiscovered' : g.type === 'weapon' ? `${WEAPON_LABEL[g.wtype]}  -  Dmg ${g.item.dmg}` : `${SLOT_LABEL[g.slot]}  -  Def ${g.def}`;
+    const sub = !smithOk ? `Smithing ${g.reqSmith}` : !known ? 'Undiscovered' : g.type === 'weapon' ? `${WEAPON_LABEL[g.wtype]}  -  Dmg ${g.item.dmg}` : `${SLOT_LABEL[g.slot]}  -  Def ${g.def}`;
     const spec = { kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id };
     const card = this.card(getStage().thumb(spec, !known), known ? g.name : '???', sub, cls, badge);
     card.onclick = () => this.goto({ type: 'gear', id: g.id });
@@ -699,7 +701,7 @@ export class Catalog {
       this.fillSet(info, set, known);
     } else {
       const g = gearById(view.id);
-      known = pr.gearSeen(g) || (this.forge && ['hammer', 'twohammer'].includes(g.wtype));
+      known = pr.smithKnown(g) && (pr.gearSeen(g) || (this.forge && ['hammer', 'twohammer'].includes(g.wtype)));
       spec = { kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id };
       this.fillGear(info, g, known);
     }
@@ -882,7 +884,9 @@ export class Catalog {
     const pr = this.progress;
     if (!known) {
       const m = monsterById(g.monster);
-      info.innerHTML = `<h3>???</h3><p class="cat-muted">A weapon or armor piece forged from the parts of a monster you have not discovered yet.</p>`;
+      info.innerHTML = !pr.smithKnown(g)
+        ? `<h3>???</h3><p class="cat-muted">A piece you will learn to forge at Smithing ${g.reqSmith | 0}. Your Smithing is ${pr.level('smithing')}.</p>`
+        : `<h3>???</h3><p class="cat-muted">A weapon or armor piece forged from the parts of a monster you have not discovered yet.</p>`;
       void m;
       return;
     }

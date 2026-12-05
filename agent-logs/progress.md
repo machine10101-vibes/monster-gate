@@ -1432,3 +1432,28 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Not run: `npm run test:persistence` (persistence untouched). Catching a fish online on World 1 was not run in a browser; it is covered by the server tests.
 
 **Commit:** see git log on `ccr-81a4e261-p4hmfr`. **Deployment:** not published.
+
+## 2026-12-05 — Task Q: Smithing levels decide what the forge shows
+**Done:**
+- Every weapon and piece of armor made at the forge has a Smithing level (`reqSmith`, 1–99), 378 pieces in all. Metal gear keeps its metal's levels.
+- Monster gear starts at a base per monster (`MONSTER_SMITH` in `src/data/catalog.js`): tiger and pirate 8, raptor 10, scorpion 12, sandworm 14, cursed pirate 16, Budge Dragon 20, timber wolf 24, Snow Yeti 36, Darksycle 42, T-Rex 78, Volcanum 84, Grandiose 86, Varkarn 88.
+- Within a monster's set, stronger pieces need up to 8 more levels.
+- **Forge:** pieces above the hunter's Smithing level are hidden. Pieces already made stay visible. Tab counts only count visible pieces. Locked kinds show "Smithing N". Each list ends with an "N more — Next at Smithing X" card, and an empty kind explains when it opens.
+- **Hunter Catalog:** forge pieces above the level show as "???" with their Smithing level.
+- Drops and starter pieces are not forged, so they have no Smithing level and are never hidden.
+- **Admin Balance → Gear:** a new "Forging — Smithing level" field (1–99) on every forged piece. List cards show "· Smithing N" and update while typing. "Set as default", "reset" and "restore" work as they do for the other fields. Drops say they have no Smithing level.
+- The value is sanitized by the shared `statBounds.js`. It is stored in the existing balance document, so no DB migration is needed. At publish, the Supabase `admin` edge function must be redeployed so it keeps `reqSmith` in saves.
+
+**Verification (run):**
+- `npx vite build`: ok.
+- `npm test`: 1032/1032, including the new `tests/smithing-levels.test.js` (6 tests).
+- Server tests 120/120. `node server/scripts/smoke.mjs`: ok.
+- Browser checks (standing at the anvil):
+  - Smithing 1: only the Copper Helm shows; other slots are locked with their levels; weapons explain they open at Smithing 5.
+  - Smithing 20: Budge shows its 2 lowest pieces and "27 more, next at 21".
+  - Smithing 40: the full Budge set shows.
+  - Catalog at Smithing 20: "??? Smithing 30–35".
+  - Admin: field, placeholder, live card subtitle, save payload `{reqSmith: 55}`, and the drop note were checked. No page errors.
+- Not run: `npm run test:persistence` (player saves untouched).
+
+**Commit:** see git log on `ccr-81a4e261-p4hmfr`. **Deployment:** not published.

@@ -26,8 +26,8 @@ function hunter() {
 
 test('wearing a two-handed weapon puts the shield away, and a shield is refused while it is worn', () => {
   const shield = GEAR.find((g) => g.slot === 'shield' && !g.reqLevel);
-  const twoH = GEAR.find((g) => g.type === 'weapon' && g.item?.style === 'twohand' && !g.reqLevel && !g.reqSmith);
-  const oneH = GEAR.find((g) => g.type === 'weapon' && g.item?.style === 'swordshield' && !g.reqLevel && !g.reqSmith);
+  const twoH = GEAR.find((g) => g.type === 'weapon' && g.item?.style === 'twohand' && !g.reqLevel);
+  const oneH = GEAR.find((g) => g.type === 'weapon' && g.item?.style === 'swordshield' && !g.reqLevel);
   const pr = hunter();
   for (const g of [shield, twoH, oneH]) { pr.data.crafted[g.id] = true; }
   pr.meetsReq = () => true;
@@ -46,7 +46,7 @@ test('wearing a two-handed weapon puts the shield away, and a shield is refused 
 
 test('older saves with both are normalised', () => {
   const shield = GEAR.find((g) => g.slot === 'shield' && !g.reqLevel);
-  const twoH = GEAR.find((g) => g.type === 'weapon' && g.item?.style === 'twohand' && !g.reqLevel && !g.reqSmith);
+  const twoH = GEAR.find((g) => g.type === 'weapon' && g.item?.style === 'twohand' && !g.reqLevel);
   const pr = hunter();
   pr.data.weapon = twoH.id;
   pr.data.armor.shield = shield.id;

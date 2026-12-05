@@ -12,6 +12,10 @@ import { button, el, esc, goodChip, reqPill, tabRow } from './craft.js';
  * every metal's version is laid out as a 3D-rendered card. Pick a card to turn it in the viewer, read what it
  * needs and forge it. Arrowheads sit under Weapons. A third tab, Monster Gear, lists the weapons and armor forged
  * from monster parts, one icon per monster; a monster's gear stays hidden until the hunter has met it.
+ *
+ * Only what the hunter's Smithing level can make is shown: every piece has its own level (`reqSmith`, which the
+ * guild master can change in the admin Balance tool), and more pieces appear as Smithing rises. A count of what is
+ * still to come, and the level of the next one, sits at the end of each list.
  */
 
 const ARMOR_TYPES = [['helm', 'Helms'], ['chest', 'Chest'], ['arms', 'Gloves'], ['legs', 'Legs'], ['boots', 'Boots'], ['shield', 'Shields']];
@@ -56,17 +60,22 @@ export function mountForge(body, game) {
     return { cls: '', label: lock === 'full' ? 'Bag full' : g.monster === 'smith' ? 'Need bars' : 'Need parts' };
   };
 
+  /** Whether the hunter's Smithing lets them see a piece (or a metal's arrowheads) at all. */
+  const visible = (g) => (g.head ? pr.level('smithing') >= g.metal.smith : pr.smithKnown(g));
+  const needOf = (g) => (g.head ? g.metal.smith : g.reqSmith | 0);
+  const shown = (tab, type) => piecesOf(tab, type).filter(visible);
+  /** The lowest Smithing level among the pieces still hidden, or 0 when none are. */
+  const nextLevel = (tab, type) => piecesOf(tab, type).filter((g) => !visible(g)).reduce((lo, g) => Math.min(lo || 999, needOf(g)), 0);
+
   const specOf = (g) => (g.head ? { kind: 'good', id: headIdFor(g.metal.id) } : { kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id });
 
   /** The icon for a kind of piece: the best metal the hunter can already forge. */
   const iconFor = (tab, type) => {
-    const list = piecesOf(tab, type);
-    let best = list[0];
-    for (const g of list) if (pr.level('smithing') >= (g.head ? g.metal.smith : g.reqSmith | 0)) best = g;
-    return best;
+    const list = shown(tab, type);
+    return list[list.length - 1] || piecesOf(tab, type)[0];
   };
 
-  const readyCount = (tab, type) => piecesOf(tab, type).filter((g) => status(g).cls === 'ready').length;
+  const readyCount = (tab, type) => shown(tab, type).filter((g) => status(g).cls === 'ready').length;
 
   const paint = () => {
     stopAll();
@@ -75,12 +84,13 @@ export function mountForge(body, game) {
     const lvl = pr.level('smithing');
     root.appendChild(el('div', 'cf-head', `<div><b>Bram the Blacksmith</b><span>${st.tab === 'monster' ? 'Monster parts become weapons and armor. Pick a monster, then a piece. Hunt a monster to learn its recipes.' : 'Bars from the Smithy become armor, weapons and arrowheads. Pick a kind of piece, then a metal.'}</span></div><div class="cf-lvl"><small>Smithing</small><b>${lvl}</b></div>`));
 
-    const armorDone = METALS.reduce((n, m) => n + armorPieces(m.setId).filter((g) => pr.crafted(g.id)).length, 0);
-    const weaponDone = weapons('smith').filter((g) => pr.crafted(g.id)).length;
-    const monsterAll = MONSTER_GROUPS.flatMap((x) => x.pieces);
-    const monsterDone = monsterAll.filter((g) => pr.crafted(g.id)).length;
+    // Counts cover only what the hunter can see: a piece above their Smithing is not counted until it appears.
+    const armorAll = METALS.flatMap((m) => armorPieces(m.setId)).filter((g) => ARMOR_TYPES.some(([t]) => t === g.slot) && visible(g));
+    const weaponAll = weapons('smith').filter(visible);
+    const monsterAll = MONSTER_GROUPS.flatMap((x) => x.pieces).filter(visible);
+    const done = (list) => list.filter((g) => pr.crafted(g.id)).length;
     root.appendChild(tabRow(
-      [['armor', 'Armor', `${armorDone}/${METALS.length * ARMOR_TYPES.length} forged`], ['weapons', 'Weapons', `${weaponDone}/${weapons('smith').length} forged`], ['monster', 'Monster Gear', `${monsterDone}/${monsterAll.length} forged`]],
+      [['armor', 'Armor', `${done(armorAll)}/${armorAll.length} forged`], ['weapons', 'Weapons', `${done(weaponAll)}/${weaponAll.length} forged`], ['monster', 'Monster Gear', `${done(monsterAll)}/${monsterAll.length} forged`]],
       st.tab,
       (id) => {
         st.tab = id;
@@ -94,13 +104,16 @@ export function mountForge(body, game) {
     for (const [id, label] of types) {
       const on = st.type[st.tab] === id;
       const ready = readyCount(st.tab, id);
-      const b = el('button', `cf-type${on ? ' on' : ''}${ready ? ' ready' : ''}`);
+      // A kind with nothing the hunter can make yet shows dark, with the level that opens it.
+      const none = !shown(st.tab, id).length;
+      const b = el('button', `cf-type${on ? ' on' : ''}${ready ? ' ready' : ''}${none ? ' locked' : ''}`);
       b.type = 'button';
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       const img = el('div', 'cf-type-img');
-      img.appendChild(st.tab === 'monster' ? renderThumb({ kind: 'monster', id }, 96, !pr.seen(id)) : renderThumb(specOf(iconFor(st.tab, id)), 96));
+      img.appendChild(st.tab === 'monster' ? renderThumb({ kind: 'monster', id }, 96, !pr.seen(id)) : renderThumb(specOf(iconFor(st.tab, id)), 96, none));
       b.appendChild(img);
       b.appendChild(el('b', null, esc(label)));
+      if (none && nextLevel(st.tab, id)) b.appendChild(el('small', 'cf-type-lock', `Smithing ${nextLevel(st.tab, id)}`));
       if (ready) b.appendChild(el('span', 'cf-dot', String(ready)));
       b.onclick = () => {
         st.type[st.tab] = id;
@@ -111,7 +124,9 @@ export function mountForge(body, game) {
     }
     root.appendChild(strip);
 
-    const list = piecesOf(st.tab, st.type[st.tab]);
+    const list = shown(st.tab, st.type[st.tab]);
+    const hiddenCount = piecesOf(st.tab, st.type[st.tab]).length - list.length;
+    const next = nextLevel(st.tab, st.type[st.tab]);
     const key = `${st.tab}:${st.type[st.tab]}`;
     let pick = list.find((g) => g.id === st.pick[key]);
     if (!pick) pick = list.find((g) => status(g).cls === 'ready') || list.find((g) => !['locked'].includes(status(g).cls)) || list[0];
@@ -149,8 +164,18 @@ export function mountForge(body, game) {
       };
       grid.appendChild(card);
     }
+    // What is still to come: how many more pieces, and the Smithing level of the next one. Nothing about them shows.
+    if (hiddenCount > 0) {
+      const more = el('div', 'cf-card locked cf-more');
+      more.appendChild(el('div', 'cf-card-img cf-more-img', '?'));
+      more.appendChild(el('b', null, `${hiddenCount} more`));
+      more.appendChild(el('small', null, `Next at Smithing ${next}`));
+      more.appendChild(el('span', 'cf-state', 'Raise your Smithing'));
+      grid.appendChild(more);
+    }
     main.appendChild(grid);
     if (pick) main.appendChild(pick.head ? headDetail(pick) : !pr.gearSeen(pick) ? unknownDetail(pick) : gearDetail(pick));
+    else main.appendChild(lockedDetail(next));
     root.appendChild(main);
     body.appendChild(root);
     flushThumbs(240);
@@ -254,6 +279,18 @@ export function mountForge(body, game) {
       acts.appendChild(b);
     }
     info.appendChild(acts);
+    d.appendChild(info);
+    return d;
+  }
+
+  /** A kind of piece the hunter's Smithing cannot make yet: nothing of it shows but the level that opens it. */
+  function lockedDetail(level) {
+    const d = el('div', 'cf-detail');
+    const info = el('div', 'cf-info');
+    info.appendChild(el('h3', null, 'Not yet'));
+    info.appendChild(el('p', 'cf-desc', level
+      ? `Your Smithing is ${pr.level('smithing')}. The first of these opens at Smithing ${level}. Smelt bars and forge what you can to raise it.`
+      : 'Nothing to forge here.'));
     d.appendChild(info);
     return d;
   }

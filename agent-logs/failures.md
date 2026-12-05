@@ -668,3 +668,19 @@
 - **Root cause:** frozen Frostmere is dressed like land, so trees grow on the ice, and the hole itself was not claimed.
 - **Retry reason:** seen in the screenshot.
 - **Outcome:** fixed. The dressing now also claims the water point (4 cells for an ice hole). A re-check found no trees within 4 cells of any hole, and the hole matches Glimmerfrost's.
+
+## 2026-12-05 — Task Q: shield tests picked weapons with no Smithing level
+- **Task:** give every forgeable piece a Smithing level and hide pieces above the hunter's level. **Iteration:** 1.
+- **Attempted approach:** filled in `reqSmith` on every forgeable piece that lacked one (378 pieces now have it).
+- **Exact error:** two tests in `tests/shield-two-hand.test.js` failed with `TypeError: Cannot read properties of undefined (reading 'id')`.
+- **Root cause:** the tests chose a starter weapon with `GEAR.find(... && !g.reqSmith && !g.reqLevel)`. No forgeable weapon is left without `reqSmith`, so `find` returned undefined.
+- **Retry reason:** the filter was only there to pick a low-level weapon. `!g.reqLevel` alone still does that.
+- **Outcome:** fixed. Dropped `!g.reqSmith` from both lookups, and both tests pass.
+
+## 2026-12-05 — Task Q: Balance list card kept the old Smithing level while typing
+- **Task:** as above. **Iteration:** 2.
+- **Attempted approach:** the admin list card's subtitle shows "Smithing N" from the draft.
+- **Exact error:** the browser check set the field to 55, but the card still read `One-Hand Sword · Smithing 25`.
+- **Root cause:** the input handler refreshes card subtitles only in the monsters section (for a monster's level). It does not redraw the list, so typing is not interrupted.
+- **Retry reason:** found by the browser check.
+- **Outcome:** fixed. The same in-place refresh now runs for gear `reqSmith` edits. A re-check read `Smithing 55`.

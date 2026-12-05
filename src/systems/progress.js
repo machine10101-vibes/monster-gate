@@ -260,6 +260,16 @@ export class Progress {
     return { got, leftover };
   }
 
+  /**
+   * Whether the hunter's Smithing is high enough to see a piece the forge makes. Anything already made, and
+   * anything not made at the forge (drops, starter kit), always shows.
+   */
+  smithKnown(gear) {
+    if (!gear || gear.found || !Object.keys(gear.recipe || {}).length) return true;
+    if (this.crafted(gear.id)) return true;
+    return this.level('smithing') >= (gear.reqSmith | 0);
+  }
+
   gearSeen(gear) {
     if (gear.monster === 'smith' || gear.starter) return true;
     return this.seen(gear.monster);

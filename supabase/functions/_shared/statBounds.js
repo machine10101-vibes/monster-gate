@@ -5,12 +5,14 @@
  * The document is { monsters, gear, drops, gearDrops, defaults }:
  *   monsters   { <type>: { hp, dmg, speed, aggro, level, respawn, goldMin, goldMax } }
  *   gear       { <id>:   { dmg, reach, arc, dur, hit, stam, knock, def, bonusHp, bonusMana, bonusStamina, bonusMelee,
- *                          bonusRanged, bonusSpell, bonusCrit, reqAttack, reqLevel, reqDefense, reqAgility, reqSpirit } }
+ *                          bonusRanged, bonusSpell, bonusCrit, reqAttack, reqLevel, reqDefense, reqAgility, reqSpirit,
+ *                          reqSmith } }
  *   drops      { <type>: { <material id>: chance 0..1 } }
  *   gearDrops  { <type>: { <gear id>: chance 0..1 } }
  *   defaults   { monsters, gear, drops, gearDrops }: the guild master's own defaults, the same shape. A value
  *              here replaces the built-in number as the default; an override above wins over both.
- * reqLevel is the Strength requirement (its name predates the other four).
+ * reqLevel is the Strength requirement (its name predates the other four). reqSmith is the Smithing level needed
+ * to see and forge a piece at the forge; it is not a requirement to wear it.
  * Only numbers inside these bounds are kept; anything else is dropped, so a bad save cannot break the game.
  */
 export const MONSTER_FIELDS = {
@@ -45,6 +47,7 @@ export const GEAR_FIELDS = {
   reqDefense: { label: 'Defense', min: 0, max: 999, int: true, req: 'defense' },
   reqAgility: { label: 'Agility', min: 0, max: 999, int: true, req: 'agility' },
   reqSpirit: { label: 'Spirit', min: 0, max: 999, int: true, req: 'spirit' },
+  reqSmith: { label: 'Smithing level', min: 1, max: 99, int: true, smith: true },
 };
 
 /** The stat bonuses any piece of gear (armor, weapon, necklace, ring, cape...) can carry: field -> key in gear.bonus. */
