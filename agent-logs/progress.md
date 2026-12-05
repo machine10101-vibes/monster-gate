@@ -1583,3 +1583,20 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Not verified:** World 1 multiplayer fights with real clients (server kits are unit-tested only); the three quests played through in the browser (unit tests only); a rare drop granted end to end; `npm run test:persistence` (no persistence code changed).
 
 **Commit / deploy:** pushed on `claude/hunter-enchantment-system-dmd2ji`; migration not applied; app not merged to main, not deployed.
+
+## 2026-12-05 — World 1: other hunters' gear, swings and shields shown as their own screen shows them
+
+**Task:** "not seeing players' gear, attacks or attack animations" on World 1 (recurring); everything must depend on the online server and every player must see the same thing. (Offline play removal is the next entry.)
+
+**Root causes found:**
+1. **The live server was one release behind the site.** Render ran 23a96e0 (PR #433) while the published site was 799a508 (PR #434). The server checks every reported gear id against *its own* catalog and silently drops what it does not know, so gear added in the newer release showed to others as a plain blade and no armour (and so the wrong swing animation). Server deploys are started by hand through the Render API after a merge; nothing redeploys the server when main changes, which is why this keeps coming back.
+2. **Swings were rebuilt from poses.** Others never heard "a swing started"; they inferred it from the 10 Hz pose stream (4 Hz beyond 32 units), re-quantised by the server and delayed 120 ms. A quick swing could be cut short, start late, or be missed between two poses.
+3. **Shield-up was sent by the client but dropped by the server** (not in the relayed pose), so nobody saw another hunter block.
+
+**Change:**
+- New `swing` message: `Player.beginAttack` tells the server (combo step and real length); the server relays it to everyone in range with the weapon it shows for that hunter; `RemoteHunter.playSwing` plays the whole swing on its own clock, with the contact-frame effects and projectile as before. Once swings arrive this way the pose stream stops starting swings for that hunter (no double play); with an older server the pose path still works.
+- `block` is carried through `readMove`, `applyMove`, the pose patch and the client buffer; other hunters raise the shield with the same arm pose as the local hunter.
+- `gear_report` carries `show` (how each piece looks on the sender's screen). The server uses its catalog for ids it knows and `show` only for ids it has no entry for (plain ids only, at most 24 characters). Looks only; stats, drops and inspect still use the catalog.
+- Gear changes are reported within 0.5 s (was 1.5 s). `/healthz` now includes `build` (the commit Render deployed).
+
+**Verification:** `npx vite build` ok; `npm test` 1139/1139 (new: `tests/remote-swing.test.js`, one case in `server/tests/hunter-actions.test.js`); `node server/scripts/smoke.mjs` ok.
