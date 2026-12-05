@@ -1708,3 +1708,15 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Not matching (stated in the build note):** interpolated-position rounding, per-screen gait phases and state timers, solo-only effects not drawn on World 1. `npm run test:persistence` not run (no persistence change).
 
 **Commit / deploy:** committed on the worktree branch; not pushed, not merged, not deployed.
+
+## 2026-12-05 — World 1: everything matching, round 3 (integration)
+
+**Task:** owner: "When I say I want everything matching I mean I want everything matching. Each player should see the exact same thing when playing together in world 1."
+
+**Merged on `claude/hunter-enchantment-system-dmd2ji`:** ground items, crate lid, clock-seeded weather/den particles, PvP hurt flush, pet strides, late buff auras, server-checked Mana Shield/Phantom (builder E, `gaps-build.md`); server-run ceiling spikes (D, `spikes-build.md`); other hunters' sounds by distance (H, `sound-build.md`); shared dice for hunter/skill/enchant/gather/fish effects (F, `dice-build.md`) and monster effects (G, `monster-dice-build.md`). Own changes: `src/engine/sparkDice.js` (shared dice), FX/VFX sparks keyed by spot, World 1 honours dodge-roll invulnerability (`noteRoll`), eating and drinking replicate with their amounts and "+N", chain-lightning jumps relayed (`hunter_fx` `arc`), full-bag spills go to World 1's ground, fury carries its dice number, monster states carry their World 1 start time (`sa`).
+
+**Verification (462df83):** `npm test` 1248/1248; `npx vite build` ok; `node server/scripts/smoke.mjs` ok; `npm run test:persistence` 41/41. Two browsers on a local World 1: gear, swing combo, sheath, chop, stagger match (`agent-logs/same-view-shots/final-*-side-by-side.png`).
+
+**Still different between screens:** network delay (~0.1–0.3 s) on everything another hunter does; spot-keyed sparks can differ when the spot lies on a half-block boundary; graphics quality setting changes particle density and draw distance per device; monster legs' stride phase is counted per screen; solo-only boss attack effects (yeti spikes/breath, knight fire line, volcanum lava, sandworm sand, grandiose hazards) are not drawn on World 1 for anyone; dropped stacks live in World 1 memory (a restart clears them); non-boss dropped gear needs migration `20261205210000_world_reward_ground_items.sql` + `GROUND_GEAR_GRANTS=1`.
+
+**Commit / deploy:** pushed to the branch; not merged to main; World 1 not redeployed; migration not applied (awaiting owner's go-ahead).
