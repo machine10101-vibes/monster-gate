@@ -1496,3 +1496,21 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Not verified:** a real World 1 drop granted end to end (1% drops; the server deploy with the new monsters is still needed for anyone to reach them).
 
 **Commit / deploy:** pushed on `claude/hunter-enchantment-system-dmd2ji`; database migrated; app not merged to main, not deployed.
+
+## 2026-12-05 — Three more Casindora monsters: Skyrend, Quagmaw, Grimthresh
+
+**Task:** three more bosses for the new continent with the same scope as the first three: detailed model and attacks, minion-lined instance, gate, full armour/weapon lines, two rare drops each, lore, screenshots.
+
+**How:** three builder agents in parallel worktrees from one brief (per-monster ids, den origins and migration timestamps reserved in advance); merged here one by one. Per-builder notes, failures and screenshots: `agent-logs/skyrend-build.md`, `quagmaw-build.md`, `grimthresh-build.md` and their `*-shots/` folders.
+- **Skyrend, the Tempest Gryphon** (level 400): gate on Highreach Downs (2114, 74); the Thunderhold Aerie with Stormfledgling packs; rare drops `skyrendglaive` (Pinionbolt) and `skyrendeye` (Eye of the Tempest), proc Thunderstrike.
+- **Quagmaw, the Mire Hydra** (level 420): gate in Saltmarch Hollow (2108, 276); the Drowned Fen with Bogling packs; rare drops `quagmawspear` (Jawspear) and `quagmawlantern` (Wisp-Lantern), proc Mire Maw.
+- **Grimthresh, the Wicker Harvester** (level 440): gate in Hollin Fields (2418, 198); the Last Sheaf with Strawling packs; rare drops `grimthreshscythe` and `grimthreshlantern`, proc Harvest Pyre.
+- Gear tiers: weapons Velthra x1.04 / x1.08 / x1.12 (rounded up); armour max(that, Velthra +1 / +2 / +3), since small defence values rounded together (see failures.md).
+- One migration for all six rare ids: `supabase/migrations/20261205130000_world_reward_casindora_round2_drops.sql`, built on the casindora migration. **Not applied** to the live database.
+- Shared counts now 12 shield/book families and 24 greatswords.
+
+**Verification (merged tree, d98ee75):** `npx vite build` ok; `npm test` 1112/1112; `node server/scripts/smoke.mjs` ok. Each builder also ran its own browser play-through (move, evade, attack, gate into den, minion pack, three or more boss attacks and the enrage; zero page errors). Final screenshots on the merged build (`agent-logs/round2-shots/`, script with a free film camera): gate, instance with minions, arena, boss close-up and three attacks per boss; zero page errors; boss state sequences show wind-up, strike, recover for every attack (Skyrend pounce/rake/gale, Quagmaw gas/sweep/bite, Grimthresh bale/sheaves/flail). One run hit a 30 s screenshot timeout (logged); rerun passed.
+
+**Not verified:** World 1 multiplayer fights with real clients (server kits are unit-tested only); the three quests played through in the browser (unit tests only); a rare drop granted end to end; `npm run test:persistence` (no persistence code changed).
+
+**Commit / deploy:** pushed on `claude/hunter-enchantment-system-dmd2ji`; migration not applied; app not merged to main, not deployed.
