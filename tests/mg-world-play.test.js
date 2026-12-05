@@ -5,7 +5,6 @@ import {
   ACCOUNT_SESSION_KEY,
   DROP_DEBUG_PARAMS,
   HEALTH_SLOW_MS,
-  WORLD_GUEST_NOTE,
   WORLD_HEALTH_WAKING,
   WORLD_JOIN_KEY,
   WORLD_MODE_KEY,
@@ -14,10 +13,10 @@ import {
   WORLD_PLAY_JOINING,
   WORLD_PLAY_ONLINE,
   WORLD_PLAY_READY,
-  WORLD_PLAY_SOLO,
   WORLD_PLAY_SOON,
+  campSearch,
   consumeWorldJoin,
-  dropOnlineWithoutSession,
+  devLocalHuntAllowed,
   enterOnlineWorld,
   fetchWorldHealth,
   hasWorldSessionToken,
@@ -25,11 +24,10 @@ import {
   hrefWithSearch,
   isWorldOnline,
   lastWorldMode,
-  leaveOnlineWorld,
   markWorldJoin,
   maybeResumeOnline,
   mmoClientClosed,
-  offlineSearch,
+  needsSignInForWorld,
   onWorldPlayClick,
   onlineSearch,
   paintWorldModePill,
@@ -40,11 +38,11 @@ import {
   remountMmoClient,
   signedInWorldContinue,
   shouldAutoOnline,
-  shouldDropOnlineWithoutSession,
   shouldForceWorldPick,
   shouldFreshMmoClient,
   shouldMountOnline,
   viteMmoUrl,
+  worldEntryRoute,
   worldJoinContinue,
   worldPickerState,
   worldPlayButton,
@@ -157,16 +155,17 @@ test('onlineSearch sets mmo=1, keeps other params, drops mock/debug flags', () =
   assert.equal(joined.get('join'), '1');
   assert.equal(joined.get('ref'), 'oak');
 
-  const off = new URLSearchParams((offlineSearch('?mmo=1&server=wss://x&debug=1&join=1') || '').replace(/^\?/, ''));
+  // The hunter camp between hunts carries no mmo flag; entering the world puts it back.
+  const off = new URLSearchParams((campSearch('?mmo=1&server=wss://x&debug=1&join=1') || '').replace(/^\?/, ''));
   assert.equal(off.get('mmo'), null);
   assert.equal(off.get('server'), 'wss://x');
   assert.equal(off.get('debug'), null);
   assert.equal(off.get('join'), null);
-  assert.equal(offlineSearch('?mmo=1&debug=1'), '');
+  assert.equal(campSearch('?mmo=1&debug=1'), '');
   assert.equal(hrefWithSearch('?mmo=1', { pathname: '/play', hash: '#hud' }), '/play?mmo=1#hud');
 });
 
-test('last world mode stays offline for first visits and auto-joins only when configured', () => {
+test('the only world mode is online: a remembered offline choice reads as online and is never written', () => {
   const store = memoryStore();
   assert.equal(lastWorldMode(store), null);
   assert.equal(shouldAutoOnline({ search: '', env: { VITE_MMO_URL: 'wss://x' }, storage: store }), false);
@@ -177,11 +176,22 @@ test('last world mode stays offline for first visits and auto-joins only when co
   assert.equal(shouldAutoOnline({ search: '?mmo=1', env: { VITE_MMO_URL: 'wss://x' }, storage: store }), false);
   assert.equal(shouldAutoOnline({ search: '', env: { VITE_MMO_URL: '' }, storage: store }), false);
 
+  // 'offline' can no longer be stored: the request is ignored and the mode stays online.
   rememberWorldMode('offline', store);
-  assert.equal(shouldAutoOnline({ search: '', env: { VITE_MMO_URL: 'wss://x' }, storage: store }), false);
+  assert.equal(store.data[WORLD_MODE_KEY], 'online');
+  assert.equal(shouldAutoOnline({ search: '', env: { VITE_MMO_URL: 'wss://x' }, storage: store }), true);
+
+  // A device that chose "Solo — Offline" on an older build goes online, and its key is left as it was.
+  const legacy = memoryStore({ [WORLD_MODE_KEY]: 'offline' });
+  assert.equal(lastWorldMode(legacy), 'online');
+  assert.equal(shouldAutoOnline({ search: '', env: { VITE_MMO_URL: 'wss://x' }, storage: legacy }), true);
+  assert.equal(legacy.data[WORLD_MODE_KEY], 'offline', 'old browser data is not rewritten');
+  const fresh = memoryStore();
+  rememberWorldMode('offline', fresh);
+  assert.equal(fresh.data[WORLD_MODE_KEY], undefined);
 });
 
-test('enter / leave rewrite the URL without touching saves', () => {
+test('entering World 1 rewrites the URL without touching saves; there is no leave-to-offline', async () => {
   const env = { VITE_MMO_URL: 'wss://world.example/ws' };
   const store = memoryStore();
   const loc = fakeLoc({ search: '?debug=1&ref=oak', pathname: '/', hash: '#t' });
@@ -206,14 +216,14 @@ test('enter / leave rewrite the URL without touching saves', () => {
   assert.equal(enterOnlineWorld({ search: same.search, env, storage: store, session: store, loc: same }), true);
   assert.equal(same.reloaded, true);
 
-  const leave = fakeLoc({ search: '?mmo=1&server=wss://x&mock=1', pathname: '/' });
-  assert.equal(leaveOnlineWorld({ search: leave.search, storage: store, session: store, loc: leave }), true);
-  assert.equal(store.data[WORLD_MODE_KEY], 'offline');
-  assert.equal(store.data[WORLD_JOIN_KEY], 'offline');
-  const left = new URLSearchParams(leave.replaced.replace(/.*\?/, ''));
-  assert.equal(left.get('server'), 'wss://x');
-  assert.equal(left.get('mmo'), null);
-  assert.equal(left.get('mock'), null);
+  const play = await import('../src/net/worldPlay.js');
+  for (const gone of ['leaveOnlineWorld', 'offlineSearch', 'dropOnlineWithoutSession', 'shouldDropOnlineWithoutSession', 'WORLD_PLAY_SOLO', 'WORLD_GUEST_NOTE']) {
+    assert.equal(play[gone], undefined, `${gone} belonged to solo play and is gone`);
+  }
+  assert.equal(store.data[WORLD_MODE_KEY], 'online');
+  assert.equal(store.data[WORLD_JOIN_KEY], 'online');
+  markWorldJoin('offline', store);
+  assert.equal(store.data[WORLD_JOIN_KEY], 'online', 'the join marker only ever means World 1');
 
   const resumeLoc = fakeLoc({ search: '?from=title', pathname: '/' });
   rememberWorldMode('online', store);
@@ -222,7 +232,7 @@ test('enter / leave rewrite the URL without touching saves', () => {
   assert.match(resumeLoc.replaced, /from=title/);
 });
 
-test('signed-in vs guest: picker only after sign-in; guests never mount the socket', () => {
+test('signed in vs signed out: picker only after sign-in; signed out is sent to sign-in, never solo', () => {
   const empty = memoryStore();
   const signed = memoryStore({ [ACCOUNT_SESSION_KEY]: sessionJson() });
   assert.equal(hasWorldSessionToken(empty), false);
@@ -235,15 +245,30 @@ test('signed-in vs guest: picker only after sign-in; guests never mount the sock
   assert.equal(shouldMountOnline({ search: '?mmo=1', token: '' }), false);
   assert.equal(shouldMountOnline({ search: '?mmo=1', token: 'tok' }), true);
 
-  assert.equal(shouldDropOnlineWithoutSession({ search: '?mmo=1', stores: empty }), true);
-  assert.equal(shouldDropOnlineWithoutSession({ search: '?mmo=1', stores: signed }), false);
-  assert.equal(shouldDropOnlineWithoutSession({ search: '?mmo=1&mock=1', stores: empty }), false);
-  assert.equal(shouldDropOnlineWithoutSession({ search: '', stores: empty }), false);
+  assert.equal(needsSignInForWorld({ stores: empty }), true);
+  assert.equal(needsSignInForWorld({ stores: signed }), false);
+  assert.equal(needsSignInForWorld({ token: '' }), true);
+  assert.equal(needsSignInForWorld({ token: 'tok' }), false);
 
-  const loc = fakeLoc({ search: '?mmo=1&ref=oak', pathname: '/' });
-  assert.equal(dropOnlineWithoutSession({ search: loc.search, storage: empty, session: empty, loc }), true);
-  assert.match(loc.history, /ref=oak/);
-  assert.equal(new URLSearchParams(loc.search.replace(/^\?/, '')).get('mmo'), null);
+  // Every way into the world: World 1, sign-in, or a closed build. Never a solo hunt.
+  const open = { configured: true, hasToken: true };
+  assert.equal(worldEntryRoute(open), 'online');
+  assert.equal(worldEntryRoute({ configured: true, hasToken: false }), 'signin');
+  assert.equal(worldEntryRoute({ configured: false, hasToken: false }), 'signin');
+  assert.equal(worldEntryRoute({ configured: false, hasToken: true }), 'closed');
+  assert.equal(worldEntryRoute({ ...open, guest: true }), 'signin', 'a guest session cannot enter in production');
+  assert.equal(worldEntryRoute({ ...open, guest: true, dev: false }), 'signin');
+  assert.equal(worldEntryRoute({ guest: true, dev: true }), 'local', 'vite dev server only');
+  for (const guest of [false, true]) for (const configured of [false, true]) for (const hasToken of [false, true]) {
+    assert.notEqual(worldEntryRoute({ guest, dev: false, configured, hasToken }), 'local');
+  }
+
+  // The developer-only local hunt exists under the vite dev server and nowhere else.
+  assert.equal(devLocalHuntAllowed({ DEV: true }), true);
+  assert.equal(devLocalHuntAllowed({ DEV: false, PROD: true }), false);
+  assert.equal(devLocalHuntAllowed({}), false);
+  assert.equal(devLocalHuntAllowed({ DEV: 'true' }), false);
+  assert.equal(devLocalHuntAllowed(), false, 'no Vite env (node, or anything that is not the dev server) is not dev');
 
   const guestPicker = worldPickerState({ search: '', env: { VITE_MMO_URL: 'wss://x' }, signedIn: false });
   assert.equal(guestPicker.show, false);
@@ -254,13 +279,14 @@ test('signed-in vs guest: picker only after sign-in; guests never mount the sock
     last: 'offline',
   });
   assert.equal(signedPicker.show, true);
-  assert.equal(signedPicker.solo.selected, true);
-  assert.equal(signedPicker.online.selected, false);
+  assert.equal(signedPicker.solo, undefined, 'the picker has no solo choice');
+  assert.equal(signedPicker.selected, 'online');
+  assert.equal(signedPicker.online.selected, true, 'a remembered offline pick still selects World 1');
   const forced = worldPickerState({ search: '', env: { VITE_MMO_URL: 'wss://x' }, force: true });
   assert.equal(forced.show, true);
 });
 
-test('auto-continue after reload: join marker + signed-in enters, guests get sign-in', () => {
+test('auto-continue after reload: join marker + signed-in enters, signed-out gets sign-in', () => {
   const store = memoryStore();
   markWorldJoin('online', store);
   const loc = fakeLoc({ search: '?mmo=1&join=1', pathname: '/' });
@@ -271,8 +297,12 @@ test('auto-continue after reload: join marker + signed-in enters, guests get sig
   assert.equal(worldJoinContinue({ signedIn: true, join: 'online', hasCharacter: true }), 'enter');
   assert.equal(worldJoinContinue({ signedIn: true, join: 'online', hasCharacter: false }), 'select');
   assert.equal(worldJoinContinue({ signedIn: false, join: 'online', hasCharacter: false }), 'signin');
-  assert.equal(worldJoinContinue({ signedIn: true, join: 'offline', hasCharacter: true }), 'enter');
+  // A stale 'offline' marker left by an older build is dropped: it cannot continue into a solo hunt.
+  assert.equal(worldJoinContinue({ signedIn: true, join: 'offline', hasCharacter: true }), 'none');
   assert.equal(worldJoinContinue({ signedIn: false, join: 'offline' }), 'none');
+  const stale = memoryStore({ [WORLD_JOIN_KEY]: 'offline' });
+  assert.equal(consumeWorldJoin({ search: '', storage: stale, loc: fakeLoc({ search: '' }) }), null);
+  assert.equal(stale.data[WORLD_JOIN_KEY], undefined);
   assert.equal(worldJoinContinue({ signedIn: true, join: null, hasCharacter: true }), 'none');
 });
 
@@ -293,7 +323,7 @@ test('picker states: coming soon, health, joining, last pick, test hook', () => 
   assert.equal(live.online.label, WORLD_PLAY_ONLINE);
   assert.equal(live.online.status, 'Online · 3');
   assert.equal(live.online.selected, true);
-  assert.equal(live.solo.label, WORLD_PLAY_SOLO);
+  assert.equal(live.solo, undefined);
   assert.equal(live.online.disabled, false);
 
   const joining = worldPickerState({
@@ -304,7 +334,6 @@ test('picker states: coming soon, health, joining, last pick, test hook', () => 
   });
   assert.equal(joining.online.label, WORLD_PLAY_JOINING);
   assert.equal(joining.online.disabled, true);
-  assert.equal(joining.solo.disabled, true);
 
   const root = {
     hidden: true,
@@ -313,7 +342,6 @@ test('picker states: coming soon, health, joining, last pick, test hook', () => 
       '.world-picker-title': { textContent: '' },
       '#pick-world1': { disabled: false, classList: { toggle() {} }, setAttribute() {}, querySelector: () => ({ textContent: '' }) },
       '#pick-world1-status': { textContent: '' },
-      '#pick-solo': { disabled: false, classList: { toggle() {} }, setAttribute() {}, querySelector: () => ({ textContent: '' }) },
     },
     querySelector(sel) { return this.nodes[sel]; },
   };
@@ -373,22 +401,27 @@ test('paintWorldPlayButton and the Online/Offline pill follow the same state', (
   assert.equal(live.dataset.mode, 'online');
 });
 
-test('character camp offers explicit online and offline world choices', () => {
+test('character camp offers World 1 and nothing else', () => {
   const html = src('../index.html');
   const camp = src('../src/ui/charselect.js');
   const main = src('../src/main.js');
   assert.match(html, /id="cs-choose-world"[^>]*>Choose world/);
-  assert.match(html, /id="cs-play-solo"[^>]*>Solo — Offline/);
+  assert.doesNotMatch(html, /cs-play-solo|Solo — Offline/);
   assert.doesNotMatch(html, /id="cs-enter"/);
   assert.match(html, /id="cs-worlds"/);
   assert.match(html, /id="cs-world-1"[\s\S]*World 1/);
-  assert.match(html, /id="cs-worlds"[\s\S]*id="cs-play-solo"[^>]*>Solo — Offline/);
   assert.match(camp, /chooseWorld\(\)/);
-  assert.match(camp, /playSolo\(\)/);
+  assert.doesNotMatch(camp, /playSolo|enterSoloHunt|cs-play-solo/);
   assert.match(camp, /pickWorld1\(\)/);
   assert.match(main, /enterWorldOneHunt/);
-  assert.match(main, /enterSoloHunt/);
+  assert.doesNotMatch(main, /enterSoloHunt/);
   assert.match(main, /ensureOnlineClient/);
+  // Every character entry passes the online-only gate, whichever button led to it.
+  const enter = main.slice(main.indexOf('  async enterWorld(char) {'), main.indexOf('  refreshWalletUi() {'));
+  assert.match(enter, /if \(!this\.requireWorldOne\(\)\) return;/);
+  const start = main.slice(main.indexOf('  async start() {'), main.indexOf('  cloudStatusText() {'));
+  assert.match(start, /if \(!this\.requireWorldOne\(\)\) return;[\s\S]*this\.started = true;/);
+  assert.match(start, /if \(!this\.localHunt\(\)\) void this\.ensureOnlineClient\(\);/);
 });
 
 test('signing in from World 1 stays on World 1', () => {
@@ -416,20 +449,21 @@ test('title, menu, HUD pill, Vite MG_WORLD_URL, picker, and Switch world stay wi
   const view = src('../src/net/worldView.js');
   const vite = src('../vite.config.js');
   const readme = src('../README.md');
-  assert.match(html, /id="btn-guest"[^>]*>Play as Guest/i);
+  assert.doesNotMatch(html, /btn-guest|Play as Guest/i);
   assert.doesNotMatch(html, /id="btn-world1"/);
   assert.doesNotMatch(html, /Play Online — World 1/);
   assert.doesNotMatch(html, /id="world-guest-note"/);
   assert.match(html, /id="world-picker"/);
   assert.match(html, /Choose a world/);
   assert.match(html, /id="pick-world1"/);
-  assert.match(html, /id="pick-solo"/);
+  assert.doesNotMatch(html, /pick-solo/);
   assert.match(html, /id="world-auth"/);
   assert.match(html, /id="world-auth-signin"[^>]*>Sign in/);
-  assert.match(html, /id="world-auth-solo"[^>]*>Play solo/);
+  assert.doesNotMatch(html, /world-auth-solo|Play solo/);
+  assert.match(html, /id="world-auth-leave"[^>]*>Leave hunt/);
   assert.match(html, /id="world-mode-pill"[^>]*data-mode="offline"[^>]*><\/div>/);
   assert.match(main, /shouldMountOnline/);
-  assert.match(main, /shouldDropOnlineWithoutSession/);
+  assert.doesNotMatch(main, /[dD]ropOnlineWithoutSession|leaveOnlineWorld|offlineSearch|rememberWorldMode\('offline'\)/);
   assert.match(main, /showWorldPicker/);
   assert.match(main, /__mgShowWorldPicker/);
   assert.match(main, /continueAfterAccount/);
@@ -451,17 +485,18 @@ test('title, menu, HUD pill, Vite MG_WORLD_URL, picker, and Switch world stay wi
   assert.match(signedInContinuation, /openCharacterSelect/);
   assert.doesNotMatch(signedInContinuation, /roster\.last|enterWorld/);
   assert.match(main, /this\.roster = new Roster\(session\.address/);
-  assert.match(main, /pickWorldSolo[\s\S]*openCharacterSelect/);
+  assert.doesNotMatch(main, /pickWorldSolo|onWorldAuthSolo|pick-solo|btn-guest/);
+  assert.match(main, /onWorldAuthLeave\(\) \{[\s\S]{0,160}returnToCharacterSelect\(\)/);
   assert.match(main, /pickWorldOnline[\s\S]*enterOnlineWorld/);
   assert.match(main, /remountOnlineClient/);
   assert.match(main, /shouldFreshMmoClient/);
   assert.match(main, /if \(this\.started && isWorldOnline\(search\)\) return/);
   assert.doesNotMatch(main, /playAsGuest\(\)[\s\S]{0,80}showWorldPicker/);
-  assert.match(hud, /Switch world/);
+  assert.doesNotMatch(hud, /Switch world|set-world-solo|leaveOnlineWorld/);
   assert.match(hud, /set-world1/);
-  assert.match(hud, /set-world-solo/);
   assert.match(hud, /search: liveSearch/);
-  assert.match(view, /leaveOnlineWorld/);
+  assert.doesNotMatch(view, /leaveOnlineWorld|playOffline|Play offline|Play solo/);
+  assert.match(view, /leaveHunt\(\)/);
   assert.match(view, /isAuthReject/);
   assert.match(view, /latchAuthReject/);
   assert.match(view, /dispose/);
@@ -470,7 +505,6 @@ test('title, menu, HUD pill, Vite MG_WORLD_URL, picker, and Switch world stay wi
   assert.match(vite, /VITE_WORLD_URL/);
   assert.match(readme, /MG_WORLD_URL/);
   assert.match(readme, /Choose a world/);
-  assert.equal(WORLD_GUEST_NOTE, 'Sign in to play online');
 });
 
 test('rejected mmo client is disposed and a new one connects after sign-in (MG-MMO-4)', () => {
@@ -573,9 +607,11 @@ test('resolveMmoUrl prefers MG_WORLD_URL and stays empty for Pages', () => {
   assert.equal(resolveMmoUrl({ VITE_MMO_URL: 'wss://from-vite' }), 'wss://from-vite');
 });
 
-test('character activation opens world menu and solo is an explicit choice inside it', () => {
+test('character activation opens the world menu, which lists World 1 only', () => {
   const camp = src('../src/ui/charselect.js');
   const html = src('../index.html');
   assert.match(camp, /enter\(\) \{\s*this\.chooseWorld\(\);/);
-  assert.match(html, /id="cs-worlds"[\s\S]*id="cs-world-1"[\s\S]*id="cs-play-solo"/);
+  assert.match(html, /id="cs-worlds"[\s\S]*id="cs-world-1"/);
+  const menu = html.slice(html.indexOf('id="cs-worlds"'), html.indexOf('id="cs-toggle"'));
+  assert.deepEqual([...menu.matchAll(/<button id="([^"]+)"/g)].map((m) => m[1]), ['cs-world-1', 'cs-worlds-back']);
 });

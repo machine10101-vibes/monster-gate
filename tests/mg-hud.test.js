@@ -96,14 +96,15 @@ test('MG-UI-25 DEBUG sits under open Menu and Settings panels', () => {
   assert.match(flags, /getElementById\('app'\)/);
 });
 
-test('MG-UI-26 short-landscape title does not overlap Play as guest', () => {
+test('MG-UI-26 short-landscape title keeps its sign-in buttons clear', () => {
   const theme = src('src/ui/theme.css');
   const html = src('index.html');
   assert.match(theme, /@media \(max-height: 500px\) \{[\s\S]*#title \.wallet-status \{[\s\S]*display:\s*none/);
   assert.match(theme, /@media \(max-height: 500px\) \{[\s\S]*body\.touch #title \.start \{[\s\S]*min-height:\s*30px/);
   assert.match(html, /class="touch-only"/);
   assert.doesNotMatch(html, /Play as a guest or sign in/);
-  assert.match(html, /Guest or sign in, pick a hunter upright/);
+  assert.match(html, /Sign in, pick a hunter upright/);
+  assert.doesNotMatch(html, /Guest or sign in/);
 });
 
 test('MG-UI-23 DEBUG sits under the clock while hunting, 8px off the menu', () => {

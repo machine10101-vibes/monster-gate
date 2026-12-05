@@ -166,7 +166,7 @@ function ledgerTab(model, ui) {
         <span>${esc(player.className)}${player.pathName ? ` · ${esc(player.pathName)}` : ''}</span>
         <em>${esc(ago(player.updatedAt, model.now))}</em>
       </button>`).join('')
-    : '<p class="empty">No hunts have been written to the guild record yet. Guest hunts stay on the device.</p>';
+    : '<p class="empty">No hunts have been written to the guild record yet.</p>';
   return `${cards(model)}
     ${subscriptionCards(ui.subscriptions)}
     <div class="split">

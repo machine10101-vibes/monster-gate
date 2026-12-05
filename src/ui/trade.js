@@ -115,7 +115,7 @@ export function mountTrade(body, game) {
     const inOffer = new Map(st.mine.items.map((x) => [`${x.kind}:${x.id}`, x.qty]));
     const rows = sellable(game, st.vault).filter((r) => r.max > 0);
     if (!st.vault) grid.appendChild(el('p', 'tw-hint', 'Checking what World 1 holds for you...'));
-    else if (!rows.length) grid.appendChild(el('p', 'tw-hint', 'Nothing to offer. Items earned in solo play stay in your own save; World 1 items can be traded.'));
+    else if (!rows.length) grid.appendChild(el('p', 'tw-hint', 'Nothing to offer. Only items World 1 holds for you can be traded.'));
     for (const r of rows) {
       const used = inOffer.get(`${r.t.kind}:${r.t.id}`) || 0;
       const left = r.max - used;
