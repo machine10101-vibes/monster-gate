@@ -176,9 +176,13 @@ test('a dodge roll throws the arms forward, then tucks chin and knees, then come
     run(player, DT);
     seen.push({ u: player.stateT / 0.42, arm: m.armR.rotation.x, elbow: m.elbowR.rotation.x, head: m.head.rotation.x, knee: m.kneeL.rotation.x, thigh: m.legL.rotation.x, turn: player.pivot.rotation.x });
   }
-  const reach = seen.filter((f) => f.u > 0.1 && f.u < 0.22);
-  assert.ok(reach.some((f) => f.arm < -1.9 && f.elbow > -0.5), 'arms thrown forward, nearly straight, as the dive starts');
-  const tuck = seen.filter((f) => f.u > 0.4 && f.u < 0.7);
+  // Stepped at 60 fps, as the game loop does: the arms must stay thrown straight out in front for a span a player
+  // can see (at least 0.1 s of the 0.42 s roll), not a flicker between frames.
+  const reach = seen.filter((f) => f.arm < -1.75 && f.elbow > -0.25);
+  assert.ok(reach.length * DT >= 0.1, `arms held straight out in front for ${(reach.length * DT).toFixed(3)} s`);
+  assert.ok(reach.every((f) => f.u < 0.42), 'the launch comes before the tumble');
+  assert.ok(seen.filter((f) => f.u < 0.34).every((f) => f.turn < 0.4), 'little turn while the arms launch');
+  const tuck = seen.filter((f) => f.u > 0.5 && f.u < 0.72);
   assert.ok(tuck.length && tuck.every((f) => f.head > 0.35 && f.knee > 1.9 && f.thigh < -1.4), 'chin down and knees to the chest through the turn');
   assert.ok(tuck.every((f) => f.elbow < -1.5), 'arms wrapped in while tucked');
   assert.ok(seen.at(-1).turn > 6, 'a full forward turn');
