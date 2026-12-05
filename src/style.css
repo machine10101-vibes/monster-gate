@@ -6924,3 +6924,9 @@ body.ios select {
 
 .im-menu > .item-tip { border: 0; border-bottom: 1px solid #5a6170; border-radius: 0; background: rgba(8, 10, 22, 0.96); max-width: 300px; }
 .ins-info > .item-tip { max-width: none; width: 100%; box-sizing: border-box; }
+
+/* Live World 1 name check under the character name field. */
+#charselect .cs-name-block .cs-name-status { min-height: 1.1em; margin: 2px 0 0; font-size: 13px; color: #b8b2a2; }
+#charselect .cs-name-block .cs-name-status:empty { min-height: 0; }
+#charselect .cs-name-block .cs-name-status.ok { color: #8fdc8f; }
+#charselect .cs-name-block .cs-name-status.bad { color: #ffb4b4; }

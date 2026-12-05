@@ -1853,3 +1853,17 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Not enforced on the server:** as before, the World 1 server accepts a landing at any portal or Oakhollow and does not check attunement or staff role.
 
 **Commit / deploy:** committed and pushed on `ccr-d039e19a-ie5asf`; not merged, not deployed.
+
+## 2026-12-05 16:10 UTC — Custom referral codes, unique World 1 names with a live check, one referrals list
+
+**Task:** players can choose their own referral code (no two alike); no two World 1 characters share a name, and character creation says whether a typed name is taken; remove the second "Your referrals" list at the bottom of the referral page. Merge and publish without asking.
+
+**Change:**
+- Migration `20261206000000_custom_referral_codes_unique_names.sql`: referral codes may be 4–16 letters/digits (stored upper-case, so the existing unique column makes them unique regardless of case); `claim_referral` accepts them. New `hunter_name_reservations` table and `hunter_name_status` / `reserve_hunter_name` / `release_hunter_name` (service_role only). A name is taken when another account's World 1 character has it (`characters`, case-insensitive) or another account holds it (30 days). The `characters_name_lower_idx` unique index stays the final guard.
+- `membership` edge function: ops `referral-code` (`check: true` only checks) and `name-check` / `name-reserve` / `name-release`. Shared helpers `_shared/referrals.js` (`customReferralCodeProblem`) and `_shared/hunterNames.js` (name rules + the account's own World 1 record ids, same derivation as `server/persistence/ids.js`).
+- Referral page: "Customize code" with a live availability check; bottom referrals list removed (the "Hunters referred" card stays). Gate Pass referral texts no longer say "8-letter".
+- Character creation (`src/ui/charselect.js`, `index.html`): signed-in accounts see "<name> is available." / "That name is already taken in World 1." shortly after typing; Create Hunter reserves the name first and stops if it is taken; deleting a character releases its name. If the service is unreachable creation continues (World 1 still refuses a duplicate on entry).
+
+**Verification:** `npm test` 1280/1280 (new `tests/unique-hunter-names.test.js`, referral tests extended); `npm run build` passed; `node server/scripts/smoke.mjs` ok. Migration run on a local Postgres 16 with stub tables: own name available, another account's name taken (any case), invalid name refused, reservation blocks a second account, release frees it, expired reservation can be taken, custom code claimable, duplicate code rejected by the unique constraint, lower-case code rejected by the check. Headless Chromium (membership answers stubbed): referral page — no bottom list, too-short/taken/available messages, saving updates code and link; character creation — "Bram" taken, "Lady Ash" available, Create blocked for "bram", created "Lady Ash". No page errors. Screenshots reviewed.
+
+**Not verified:** guests (no account) get no live check; their names are still refused by World 1 on entry if taken.

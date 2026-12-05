@@ -223,6 +223,16 @@ export async function characterSlots(session) {
   return result.data?.slots || null;
 }
 
+/**
+ * World 1 hunter names are unique. op 'name-check' asks whether a name is free, 'name-reserve' holds it for the
+ * character being made, 'name-release' gives it back when that character is deleted. Resolves to
+ * { name, available, reason, error }.
+ */
+export async function hunterNameRequest(session, name, op = 'name-check') {
+  const result = await post(session, { op, name });
+  return result.data || {};
+}
+
 /** What a newcomer reads after entering a referral code, by the server's answer. */
 export function referralClaimText(data) {
   if (data?.ok) return 'Referral code applied. Thank you, and good hunting!';
@@ -347,11 +357,11 @@ function openPayWindow(session, game, status, product) {
     referInput.autocomplete = 'off';
     referInput.autocapitalize = 'characters';
     referInput.spellcheck = false;
-    referInput.maxLength = 12;
+    referInput.maxLength = 20;
     referInput.setAttribute('aria-label', 'Referral code');
     const referButton = node('button', 'mg-gatepass-redeem', 'Apply code');
     referButton.type = 'button';
-    const referFeedback = node('p', 'mg-gatepass-code-feedback', 'The 8-letter code from the player who invited you. One code per account.');
+    const referFeedback = node('p', 'mg-gatepass-code-feedback', 'The code from the player who invited you. One code per account.');
     referFeedback.setAttribute('aria-live', 'polite');
     referRow.append(referInput, referButton);
     referBody.append(referRow, referFeedback);
@@ -376,7 +386,7 @@ function openPayWindow(session, game, status, product) {
       const code = normalizeCode(referInput.value);
       if (!code) {
         referFeedback.textContent = referInput.value.trim()
-          ? 'Referral codes are 8 letters and numbers, like ABCD2345.'
+          ? 'Referral codes are 4 to 16 letters and numbers, like ABCD2345.'
           : 'Enter the referral code you were given.';
         referInput.focus();
         return;

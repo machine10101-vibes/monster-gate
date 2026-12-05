@@ -7,7 +7,7 @@
  */
 const KEY = 'mg-referral-code';
 const KEEP_MS = 30 * 86_400_000;
-const CODE = /^[A-HJ-NP-Z2-9]{8}$/;
+const CODE = /^[A-Z0-9]{4,16}$/; // random 8-character codes and custom ones (4–16 letters and digits)
 
 export function normalizeCode(value) {
   const text = String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');

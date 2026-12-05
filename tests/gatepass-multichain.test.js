@@ -127,7 +127,9 @@ test('a Solana transfer pays only its own quote, with the memo, from the fee pay
 
 test('referral codes, the 5% share and the referral page summary', () => {
   assert.equal(normalizeReferralCode(' abcd-efgh '), 'ABCDEFGH');
-  assert.equal(normalizeReferralCode('ABCDEFGI'), '', 'I is not in the alphabet');
+  assert.equal(normalizeReferralCode('ABC'), '', 'too short');
+  assert.equal(normalizeReferralCode('A'.repeat(17)), '', 'too long');
+  assert.equal(normalizeReferralCode('hunter-gate'), 'HUNTERGATE', 'custom codes are allowed');
   assert.match(makeReferralCode([0, 1, 2, 3, 255, 254, 31, 32]), /^[A-HJ-NP-Z2-9]{8}$/);
   assert.equal(referralReward('1411290000000000000000'), 70564500000000000000n);
   assert.equal(referralReward(19), 0n);
@@ -219,7 +221,7 @@ test('Settings opens the referral page, which shows the link, referrals, totals 
   const page = src('../src/referral/page.js');
   assert.match(page, /request\(\{ op: 'referral' \}\)/);
   assert.match(page, /op: 'referral-payout', payout: \{ \[chain\]: address \}/);
-  for (const text of ['Payout wallets', 'Your referrals', 'Total earned', 'Received', 'Copy link']) assert.ok(page.includes(text), text);
+  for (const text of ['Payout wallets', 'Hunters referred', 'Total earned', 'Received', 'Copy link', 'Customize code']) assert.ok(page.includes(text), text);
   assert.match(page, /connectCronosWallet\(\{ switchChain: false \}\)/);
   assert.match(page, /connectSolanaWallet\(\)/);
   assert.match(src('../src/main.js'), /captureReferralFromUrl\(\);/);
@@ -275,4 +277,30 @@ test('the Gate Pass window has a referral code box for newcomers, under the free
   const { normalizeCode } = await import('../src/referral/capture.js');
   assert.equal(normalizeCode(' abcd-2345 '), 'ABCD2345');
   assert.equal(normalizeCode('abc'), '');
+});
+
+test('players can choose their own referral code, and every code is unique', async () => {
+  const { customReferralCodeProblem } = await import('../supabase/functions/_shared/referrals.js');
+  assert.equal(customReferralCodeProblem('Dragon7'), '');
+  assert.match(customReferralCodeProblem('abc'), /at least 4/);
+  assert.match(customReferralCodeProblem('a'.repeat(17)), /16 characters at most/);
+  assert.match(customReferralCodeProblem('no spaces'), /letters and numbers only/);
+  const fn = src('../supabase/functions/membership/index.ts');
+  assert.match(fn, /if\(b\.op==="referral-code"\)return setReferralCode\(db,id,b\);/);
+  assert.match(fn, /reason:"taken"/);
+  assert.match(fn, /error\.code==="23505"/, 'a code saved at the same moment by someone else is reported as taken');
+  const sql = src('../supabase/migrations/20261206000000_custom_referral_codes_unique_names.sql');
+  assert.match(sql, /add constraint referral_codes_code_check check \(code ~ '\^\[A-Z0-9\]\{4,16\}\$'\)/);
+  assert.match(sql, /p_code !~ '\^\[A-Z0-9\]\{4,16\}\$'/);
+  const page = src('../src/referral/page.js');
+  assert.match(page, /op: 'referral-code', code, check: true/);
+  assert.match(page, /op: 'referral-code', code \}/);
+});
+
+test('the referral page has no second referrals list under the payout wallets', () => {
+  const page = src('../src/referral/page.js');
+  assert.doesNotMatch(page, /Your referrals \(/);
+  assert.doesNotMatch(page, /mg-referral-people/);
+  assert.match(page, /const sections = \[intro, stats, wallets\];/);
+  assert.match(page, /stat\('Hunters referred'/);
 });
