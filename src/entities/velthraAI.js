@@ -2,6 +2,7 @@ import { clamp } from '../engine/voxel.js';
 import { VEL, VELTHRA_COOLDOWN, VELTHRA_RAGE, VELTHRA_SKILLS, VELTHRA_STATES, pickVelthraSkill, velthraLeapTo, velthraSkillHits } from '../data/velthra.js';
 import { VELTHRA_DEN, inVelthraDen } from '../data/velthraDen.js';
 import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
+import { monsterDice, monsterEvents } from './monsterDice.js';
 
 /**
  * Velthra, the Briar Queen, in the Briarheart Hollow. She keeps to the great hollow (VELTHRA_DEN.ring), swaying
@@ -102,6 +103,7 @@ function cut(m, k) {
 
 /** The briars bursting up out of the ground along a line, the nearest first. */
 function eruptLine(m, l, w, from = 1.5) {
+  const R = monsterDice(m, 'eruptLine');
   const g = m.game;
   const fx = Math.sin(m.yaw);
   const fz = Math.cos(m.yaw);
@@ -110,11 +112,11 @@ function eruptLine(m, l, w, from = 1.5) {
     const d = from + (k / n) * (l - from);
     for (const off of [-w * 0.28, w * 0.28, 0]) {
       if (off === 0 && k % 2) continue;
-      const jx = (Math.random() - 0.5) * 0.6;
+      const jx = (R() - 0.5) * 0.6;
       const x = m.x + fx * d + fz * off + jx;
       const z = m.z + fz * d - fx * off + jx;
       const gy = g.world.heightAt(x, z);
-      g.vfx.prism(x, gy - 0.2, z, { w: 0.55 + Math.random() * 0.3, h: 2.2 + Math.random() * 1.8 + (off === 0 ? 1 : 0), segs: 5, color: VEL.thorn, core: VEL.rose, taper: 0.12, solid: true, rise: 0.09, hold: 0.45, fall: 0.35, tilt: 0.25, delay: k * 0.035 });
+      g.vfx.prism(x, gy - 0.2, z, { w: 0.55 + R() * 0.3, h: 2.2 + R() * 1.8 + (off === 0 ? 1 : 0), segs: 5, color: VEL.thorn, core: VEL.rose, taper: 0.12, solid: true, rise: 0.09, hold: 0.45, fall: 0.35, tilt: 0.25, delay: k * 0.035 });
     }
     const x = m.x + fx * d;
     const z = m.z + fz * d;
@@ -124,6 +126,7 @@ function eruptLine(m, l, w, from = 1.5) {
 
 /** A ring of thorns bursting up all round her: the bloom. */
 function eruptRing(m, r) {
+  const R = monsterDice(m, 'eruptRing');
   const g = m.game;
   for (const [rad, n] of [[3.4, 9], [6.2, 15], [r - 0.6, 22]]) {
     for (let i = 0; i < n; i++) {
@@ -131,7 +134,7 @@ function eruptRing(m, r) {
       const x = m.x + Math.cos(a) * rad;
       const z = m.z + Math.sin(a) * rad;
       const gy = g.world.heightAt(x, z);
-      g.vfx.prism(x, gy - 0.2, z, { w: 0.6 + Math.random() * 0.3, h: 2.4 + Math.random() * 1.6, segs: 5, color: VEL.thorn, core: VEL.bloodHi, taper: 0.12, solid: true, rise: 0.1, hold: 0.45, fall: 0.35, tilt: 0.3, delay: rad * 0.03 });
+      g.vfx.prism(x, gy - 0.2, z, { w: 0.6 + R() * 0.3, h: 2.4 + R() * 1.6, segs: 5, color: VEL.thorn, core: VEL.bloodHi, taper: 0.12, solid: true, rise: 0.1, hold: 0.45, fall: 0.35, tilt: 0.3, delay: rad * 0.03 });
     }
   }
 }
@@ -463,15 +466,15 @@ export function animate(m, dt, ctx) {
     crown *= 1.3 - 0.3 * sk;
     wing = 0.35 * (1 - sk);
     // The storm pours out of her crown for the whole strike.
-    if (g && Math.random() < dt * 90) {
+    for (const { R } of monsterEvents(m, 'storm', 90, g)) {
       try {
         const s = VELTHRA_SKILLS.pollen;
         const fx = Math.sin(m.yaw);
         const fz = Math.cos(m.yaw);
         for (let i = 0; i < 3; i++) {
-          const across = (Math.random() - 0.5) * s.w * 0.55;
-          const v = 6 + Math.random() * 6;
-          g.fx.emit(m.x + fx * 2, m.y + 6.6, m.z + fz * 2, fx * v + fz * across, -1.6 - Math.random() * 1.5, fz * v - fx * across, POLLEN[(Math.random() * 4) | 0], 0.12 + Math.random() * 0.1, 0.9 + Math.random() * 0.4, 0);
+          const across = (R() - 0.5) * s.w * 0.55;
+          const v = 6 + R() * 6;
+          g.fx.emit(m.x + fx * 2, m.y + 6.6, m.z + fz * 2, fx * v + fz * across, -1.6 - R() * 1.5, fz * v - fx * across, POLLEN[(R() * 4) | 0], 0.12 + R() * 0.1, 0.9 + R() * 0.4, 0);
         }
       } catch { /* node tests stub fx */ }
     }
@@ -482,9 +485,10 @@ export function animate(m, dt, ctx) {
     chestX = 0.15 * we;
     for (const a of arm) a.splice(0, 3, -0.3 * we, 0, -0.6 * we);
     rootY -= 0.4 * we;
-    if (g && Math.random() < dt * 30 * we) {
+    for (const { R } of monsterEvents(m, 'leapdrift', 30, g)) {
+      if (R() >= we) continue;
       try {
-        g.fx.emit(m.x + (Math.random() - 0.5) * 8, m.y + 4 + Math.random() * 3, m.z + (Math.random() - 0.5) * 8, 0, -1, 0, POLLEN[(Math.random() * 4) | 0], 0.1, 0.6, 0);
+        g.fx.emit(m.x + (R() - 0.5) * 8, m.y + 4 + R() * 3, m.z + (R() - 0.5) * 8, 0, -1, 0, POLLEN[(R() * 4) | 0], 0.1, 0.6, 0);
       } catch { /* node tests stub fx */ }
     }
   } else if (hit === 'leap') {
@@ -510,10 +514,10 @@ export function animate(m, dt, ctx) {
     spread[1] = 0.7 * we;
     wing = we;
     crown *= 1 + 0.4 * we;
-    if (g && Math.random() < dt * 40) {
+    for (const { R } of monsterEvents(m, 'petalring', 40, g)) {
       try {
-        const a = Math.random() * TAU;
-        g.fx.emit(m.x + Math.cos(a) * 9, m.y + 0.3, m.z + Math.sin(a) * 9, -Math.cos(a) * 3, 1.5, -Math.sin(a) * 3, PETALS[(Math.random() * 4) | 0], 0.12, 0.7, 0);
+        const a = R() * TAU;
+        g.fx.emit(m.x + Math.cos(a) * 9, m.y + 0.3, m.z + Math.sin(a) * 9, -Math.cos(a) * 3, 1.5, -Math.sin(a) * 3, PETALS[(R() * 4) | 0], 0.12, 0.7, 0);
       } catch { /* node tests stub fx */ }
     }
   } else if (hit === 'bloom') {
@@ -588,12 +592,13 @@ export function animate(m, dt, ctx) {
     m.model.mat.emissive.setRGB(pulse, pulse * 0.25, pulse * 0.12);
   }
   // Pollen drifts round her always; petals fall from her when she rages.
-  if (g && Math.random() < dt * (enraged ? 10 : 4)) {
+  for (const { R } of monsterEvents(m, 'pollen', 10, !!g)) {
+    if (!enraged && R() >= 0.4) continue;
     try {
-      const a = Math.random() * TAU;
-      const r = 1 + Math.random() * 3;
-      const petal = enraged && Math.random() < 0.6;
-      g.fx.emit(m.x + Math.cos(a) * r, m.y + 6 + Math.random() * 3, m.z + Math.sin(a) * r, (Math.random() - 0.5) * 0.6, petal ? -0.8 : 0.2, (Math.random() - 0.5) * 0.6, petal ? BLOOD[(Math.random() * 4) | 0] : POLLEN[(Math.random() * 4) | 0], petal ? 0.13 : 0.08, 1.6, petal ? 0.4 : -0.05);
+      const a = R() * TAU;
+      const r = 1 + R() * 3;
+      const petal = enraged && R() < 0.6;
+      g.fx.emit(m.x + Math.cos(a) * r, m.y + 6 + R() * 3, m.z + Math.sin(a) * r, (R() - 0.5) * 0.6, petal ? -0.8 : 0.2, (R() - 0.5) * 0.6, petal ? BLOOD[(R() * 4) | 0] : POLLEN[(R() * 4) | 0], petal ? 0.13 : 0.08, 1.6, petal ? 0.4 : -0.05);
     } catch { /* node tests stub fx */ }
   }
   return { rootY, rootX };

@@ -1,6 +1,7 @@
 import { clamp } from '../engine/voxel.js';
 import { GRIM } from '../data/grimthresh.js';
 import { TAU, turn, strike, angDiff, stateClock, ease3, packmates } from './beastMove.js';
+import { monsterEvents } from './monsterDice.js';
 
 /**
  * Strawling: child-sized scarecrows of straw and sackcloth, button-eyed, sickles for hands, that stand in packs on
@@ -225,12 +226,12 @@ export function animate(m, dt, ctx) {
     const pulse = 0.05 + Math.sin(bt * 28) * 0.02 + (sw + tw) * 0.04;
     m.model.mat.emissive.setRGB(pulse, pulse * 0.3, pulse * 0.05);
   }
-  if (g && tw > 0.3 && Math.random() < dt * 30) {
+  for (const { R } of monsterEvents(m, 'cinders', 30, g && tw > 0.3)) {
     try {
       const a = m.yaw;
       const lx = Math.cos(a);
       const lz = -Math.sin(a);
-      g.fx.emit(m.x - lx * 0.5, m.y + 2.4, m.z - lz * 0.5, 0, 1.2, 0, Math.random() < 0.5 ? GRIM.flame : GRIM.ember, 0.1, 0.4, -1);
+      g.fx.emit(m.x - lx * 0.5, m.y + 2.4, m.z - lz * 0.5, 0, 1.2, 0, R() < 0.5 ? GRIM.flame : GRIM.ember, 0.1, 0.4, -1);
     } catch { /* node tests stub fx */ }
   }
   const hop = Math.abs(Math.sin(m.step)) * 0.09 * Math.min(1, walk);

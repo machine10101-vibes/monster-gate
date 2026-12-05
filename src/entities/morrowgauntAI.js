@@ -3,6 +3,7 @@ import { clamp } from '../engine/voxel.js';
 import { MORROW, MORROW_COOLDOWN, MORROW_LUNGE, MORROW_RAGE, MORROW_SKILLS, MORROW_STATES, morrowSkillHits, pickMorrowSkill, tollCentre } from '../data/morrowgaunt.js';
 import { MORROW_DEN, inMorrowDen } from '../data/morrowgauntDen.js';
 import { TAU, angDiff, ease3 } from './beastMove.js';
+import { monsterDice, monsterEvents } from './monsterDice.js';
 
 /**
  * Morrowgaunt, the Barrow Stag, in the burial chamber of the Antlered Barrow. It keeps to the chamber floor
@@ -166,10 +167,11 @@ function strikeFx(m, skill) {
           v.spark(hx, gy + 2.4, hz, Math.cos(fa) * 2.2, 4, Math.sin(fa) * 2.2, f % 2 ? GREEN : PALE, 0.14, 0.45, 9, 0.6);
         }
       }
+      const R = monsterDice(m, 'bolts');
       for (let i = 0; i < v.n(12); i++) {
-        const a = Math.random() * TAU;
-        const r = Math.random() * s.r;
-        v.spark(c.x + Math.cos(a) * r, gy + 8 + Math.random() * 3, c.z + Math.sin(a) * r, 0, -18, 0, i % 2 ? GREEN : PALE, 0.18, 0.5, 20, 0.9);
+        const a = R() * TAU;
+        const r = R() * s.r;
+        v.spark(c.x + Math.cos(a) * r, gy + 8 + R() * 3, c.z + Math.sin(a) * r, 0, -18, 0, i % 2 ? GREEN : PALE, 0.18, 0.5, 20, 0.9);
       }
       g.fx.burst(c.x, gy + 0.4, c.z, [PEAT, GREEN, MORROW.boneLo], 22, 6, 0.16, 0.8);
       g.audio.tone(220, 0.6, 'triangle', 0.12, -120);
@@ -440,7 +442,7 @@ export function animate(m, dt, ctx) {
     rootY = Math.abs(Math.sin(m.step)) * 0.16;
     fast = kf;
     swingAmp = 2;
-    if (Math.random() < dt * 16) ghostStag(m);
+    if (monsterEvents(m, 'ghost', 16).length) ghostStag(m);
   } else if (wind === 'toll') {
     // Head thrown up, the crown shaken so every lantern on it swings and flares.
     neckX = -0.45 * we;
@@ -467,7 +469,7 @@ export function animate(m, dt, ctx) {
     jaw = 0.75;
     bodyX = 0.04;
     fast = kf;
-    if (Math.random() < dt * 30) {
+    for (const { R } of monsterEvents(m, 'crownmist', 30)) {
       try {
         const g = m.game;
         const hx = m.x + Math.sin(m.yaw) * 5.6 * scale / 2;
@@ -556,27 +558,29 @@ export function animate(m, dt, ctx) {
   try {
     const g = m.game;
     // Mist pours off it, all the time; heavier when it moves.
-    if (Math.random() < dt * (6 + walk * 10)) {
-      const a = Math.random() * TAU;
-      const r = 1.4 + Math.random() * 1.8;
-      g.fx.burst(m.x + Math.cos(a) * r, m.y + 0.4 + Math.random() * 2, m.z + Math.sin(a) * r, [MIST, 0xb8d8cc, 0x7aa898], 1, 0.4, 0.42, 1.8, -0.3, 0.25);
+    for (const { R } of monsterEvents(m, 'mist', 16)) {
+      if (R() >= (6 + walk * 10) / 16) continue;
+      const a = R() * TAU;
+      const r = 1.4 + R() * 1.8;
+      g.fx.burst(m.x + Math.cos(a) * r, m.y + 0.4 + R() * 2, m.z + Math.sin(a) * r, [MIST, 0xb8d8cc, 0x7aa898], 1, 0.4, 0.42, 1.8, -0.3, 0.25);
     }
     // Hoofbeats throw up peat when it charges.
-    if (charging && Math.random() < dt * 30) g.fx.dust(m.x - Math.sin(m.yaw) * 2 + (Math.random() - 0.5) * 4, m.y, m.z - Math.cos(m.yaw) * 2 + (Math.random() - 0.5) * 4, 2, 1.6, PEAT);
+    for (const { R } of monsterEvents(m, 'peat', 30, charging)) g.fx.dust(m.x - Math.sin(m.yaw) * 2 + (R() - 0.5) * 4, m.y, m.z - Math.cos(m.yaw) * 2 + (R() - 0.5) * 4, 2, 1.6, PEAT);
     // Spirit fire rises off the ribs, and off the burning crown once it is enraged.
-    if (Math.random() < dt * (enraged ? 18 : 5)) {
-      const s = Math.random() < 0.5 ? 1 : -1;
+    for (const { R } of monsterEvents(m, 'ribfire', 18)) {
+      if (!enraged && R() >= 5 / 18) continue;
+      const s = R() < 0.5 ? 1 : -1;
       const fx = Math.sin(m.yaw);
       const fz = Math.cos(m.yaw);
       const side = 1.2 * scale;
       g.fx.burst(m.x + fz * side * s + fx * 0.6, m.y + 5.6, m.z - fx * side * s + fz * 0.6, [GREEN, PALE, MORROW.fireLo], 1, 0.6, 0.15, 0.7, -2, 0.6);
     }
-    if (enraged && Math.random() < dt * 14) {
-      const s = Math.random() < 0.5 ? 1 : -1;
+    for (const { R } of monsterEvents(m, 'crownfire', 14, enraged)) {
+      const s = R() < 0.5 ? 1 : -1;
       const fx = Math.sin(m.yaw);
       const fz = Math.cos(m.yaw);
-      const out = (1.2 + Math.random() * 3) * scale * 0.6;
-      g.fx.burst(m.x + fz * out * s + fx * 2.2, m.y + 11 + Math.random() * 3, m.z - fx * out * s + fz * 2.2, [GREEN, PALE, 0xffffff], 1, 0.8, 0.18, 0.6, -3, 0.8);
+      const out = (1.2 + R() * 3) * scale * 0.6;
+      g.fx.burst(m.x + fz * out * s + fx * 2.2, m.y + 11 + R() * 3, m.z - fx * out * s + fz * 2.2, [GREEN, PALE, 0xffffff], 1, 0.8, 0.18, 0.6, -3, 0.8);
     }
   } catch { /* node tests stub fx */ }
 
@@ -641,9 +645,9 @@ export function dead(m, dt, c) {
       g.punch?.(0.4);
     } catch { /* node tests stub fx */ }
   }
-  if (u > 1.5 && Math.random() < dt * 30) {
+  for (const { R } of monsterEvents(m, 'soul', 30, u > 1.5)) {
     try {
-      m.game.fx.burst(m.x + (Math.random() - 0.5) * 3, m.y + 2 + Math.random() * 3, m.z + (Math.random() - 0.5) * 3, [GREEN, PALE, MIST], 2, 1.4, 0.2, 1, -3, 1);
+      m.game.fx.burst(m.x + (R() - 0.5) * 3, m.y + 2 + R() * 3, m.z + (R() - 0.5) * 3, [GREEN, PALE, MIST], 2, 1.4, 0.2, 1, -3, 1);
     } catch { /* node tests stub fx */ }
   }
   const k4 = dissolve(3.1, 1.1, FX.death, 9);

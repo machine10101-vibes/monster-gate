@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
+import { monsterEvents, monsterJitter } from './monsterDice.js';
 
 /**
  * The Holy Knight and the Demon Knight: brains and body language.
@@ -397,15 +398,15 @@ export function animateKnight(m, dt, ctx) {
   void hk;
   void spawnS;
 
-  if (!holy && Math.random() < dt * 9) {
+  for (const { R } of monsterEvents(m, 'smoke', 9, !holy)) {
     const g = m.game;
-    const a = m.yaw + (Math.random() < 0.5 ? 1.6 : -1.6);
-    g.fx.emit(m.x + Math.sin(a) * 0.75, m.y + 2.4 + Math.random() * 0.6, m.z + Math.cos(a) * 0.75, 0, 0.9 + Math.random() * 0.7, 0, [0x3a3a42, 0x55555e, 0x2a2a30][(Math.random() * 3) | 0], 0.2, 1.6, -0.3);
+    const a = m.yaw + (R() < 0.5 ? 1.6 : -1.6);
+    g.fx.emit(m.x + Math.sin(a) * 0.75, m.y + 2.4 + R() * 0.6, m.z + Math.cos(a) * 0.75, 0, 0.9 + R() * 0.7, 0, [0x3a3a42, 0x55555e, 0x2a2a30][(R() * 3) | 0], 0.2, 1.6, -0.3);
   }
-  if (holy && Math.random() < dt * 5) {
+  for (const { R } of monsterEvents(m, 'motes', 5, holy)) {
     const g = m.game;
-    const a = Math.random() * TAU;
-    g.fx.emit(m.x + Math.cos(a) * 0.9, m.y + 0.6 + Math.random() * 2.2, m.z + Math.sin(a) * 0.9, 0, 0.6, 0, [0xfff0b0, 0x9fd0ff][(Math.random() * 2) | 0], 0.09, 1.1, -0.2);
+    const a = R() * TAU;
+    g.fx.emit(m.x + Math.cos(a) * 0.9, m.y + 0.6 + R() * 2.2, m.z + Math.sin(a) * 0.9, 0, 0.6, 0, [0xfff0b0, 0x9fd0ff][(R() * 2) | 0], 0.09, 1.1, -0.2);
   }
   // Weight into every blow: the knees bend and the body drops as the weapon lands.
   let crouch = 0;
@@ -427,8 +428,10 @@ export function animateKnight(m, dt, ctx) {
     });
   }
   const charging = st === 'wind' || st === 'strike';
-  const pulse = holy ? 0.78 + 0.22 * (0.5 + 0.5 * Math.sin(t * 2.1)) : 0.72 + 0.18 * Math.abs(Math.sin(t * 7.3)) + 0.1 * Math.random();
-  const level = charging ? 0.92 + Math.random() * 0.08 : Math.min(1, pulse + (m.enraged ? 0.12 : 0));
+  // The flicker follows World 1's clock with shared dice, so it flickers alike on every screen.
+  const flicker = monsterJitter(m, 'glow', 20);
+  const pulse = holy ? 0.78 + 0.22 * (0.5 + 0.5 * Math.sin(t * 2.1)) : 0.72 + 0.18 * Math.abs(Math.sin(t * 7.3)) + 0.1 * flicker();
+  const level = charging ? 0.92 + flicker() * 0.08 : Math.min(1, pulse + (m.enraged ? 0.12 : 0));
   for (const mat of m.glowMats) mat.color.setScalar(level);
 
   // Power gathers at the weapon's head on the wind-up: light for the hammer, embers for the blade.
@@ -436,9 +439,10 @@ export function animateKnight(m, dt, ctx) {
     const g = m.game;
     const head = p.weapon.localToWorld(HEAD_V.set(0, 0, holy ? 1.7 : 1.6));
     g.vfx.glowNow(head.x, head.y, head.z, holy ? 0x9fd0ff : 0xff3a1a, 0.6 + u * 1.8, 0.85);
-    if (Math.random() < dt * 30 * u) {
+    for (const { R } of monsterEvents(m, 'gather', 30)) {
+      if (R() >= u) continue;
       const col = holy ? GOLD : HELL;
-      g.fx.emit(head.x + (Math.random() - 0.5) * 0.5, head.y + (Math.random() - 0.5) * 0.5, head.z + (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 1.2, holy ? 0.8 : 1.4, (Math.random() - 0.5) * 1.2, col[(Math.random() * col.length) | 0], 0.09, 0.45, holy ? -0.5 : -1.5);
+      g.fx.emit(head.x + (R() - 0.5) * 0.5, head.y + (R() - 0.5) * 0.5, head.z + (R() - 0.5) * 0.5, (R() - 0.5) * 1.2, holy ? 0.8 : 1.4, (R() - 0.5) * 1.2, col[(R() * col.length) | 0], 0.09, 0.45, holy ? -0.5 : -1.5);
     }
   }
 
