@@ -10,6 +10,7 @@
  */
 
 import * as worldView from './worldView.js';
+import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import { showServerRiftChest } from '../world/rift.js';
 import { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl } from './worldProtocol.js';
 
@@ -665,7 +666,10 @@ export class MmoClient {
           const f = player.facing;
           player.hurtFx?.(by ? by.x : player.pos.x + (f?.x || 0), by ? by.z : player.pos.z + (f?.z || 1), false);
         }
-        if (player.hp === 0 && !player.dead) player.die();
+        // Armour enchantments answer the blow (thorns, frost, mana shield...) and Phoenix may lift a fallen hunter,
+        // as Player.hurt does off World 1; what they do to monsters goes through the world like any other strike.
+        if (Number(msg.damage) > 0 && player.hp > 0 && !player.dead) onEnchantHurt(this.game, by ? by.x : player.pos.x, by ? by.z : player.pos.z);
+        if (player.hp === 0 && !player.dead && !phoenixRebirth(this.game)) player.die();
         const [sx, sy] = this.game.screenOf(player.pos.x, player.pos.y + 1.9, player.pos.z);
         this.game?.hud?.floatText?.(sx, sy, `-${msg.damage}`, 'hurt');
         this.game?.refreshHud?.();
