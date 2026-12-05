@@ -89,7 +89,19 @@ Barrier: up to 30% less monster damage for 3 s (armour + barrier capped at 72%).
   `tests/gaps-sync.test.js` (9).
 - Two-browser probe: see below.
 
-PROBE_RESULTS
+Two-browser probe run 4 (`scratchpad/gaps/probe.mjs`, two SwiftShader clients at about 1.5 fps under load, raw output):
+- Ground: both screens hold the same stack `g7801d320d883478399a3` at (72, 73.9), same phase 0.1554, same clock
+  (offset from wall -0.001 / -0.002 s), shared. Bea walked onto it: Bea bag 3, Bea record 3, Ann record 2, 0 stacks
+  left on both screens. **Verified.**
+- Snow: flakes 0-4 at the same world time are identical on both screens to 3 decimals. **Verified.**
+- Crate: open on A then on B one sample later (A open/B not yet; after A closed, B still open, A closed) — the lid
+  follows with the act's delay; both open and close were seen on B. Timing only, not a mismatch in state.
+- Pet: A's own stride 3.37, B received `pe[10]` = 1.6 (sampled at different moments); the probe did not read B's drawn
+  stride (wrong field path), so leg agreement on screen is **not verified** by the probe (covered by unit tests).
+- Late War Cry: B received `bf.wc` 7.7 after arriving late; the probe's read of B's remote aura returned false
+  (field path in the probe may be wrong) — **not verified** in the browser; covered by a unit test only.
+- PvP (injected `pvp_hit`): B's own hurtT 0.3; A's read of B's flush returned 0 — **not verified** in the browser.
+
 
 ## Not matching / not verified (stated plainly)
 
