@@ -688,3 +688,51 @@ img.mg-gatepass-paylogo { background:#fff; padding:2px; box-sizing:border-box; }
 }
 .mg-gatepass-code-input { box-sizing:border-box; max-width:100%; min-width:0; }
 .mg-gatepass-txrow { min-width:0; }
+
+/* Free pass code: a compact drop-down row that opens only when a player needs it. */
+.mg-gatepass-code-panel { display:block !important; padding:0 !important; margin:8px 0 10px !important; }
+.mg-gatepass-code-toggle {
+ display:flex !important; align-items:center; justify-content:space-between; gap:8px; width:100%;
+ margin:0 !important; padding:9px 12px; border:0; border-radius:inherit; background:transparent;
+ color:#ead8f4; font:inherit; font-size:10px; font-weight:800; letter-spacing:.8px; text-transform:uppercase;
+ text-align:left; cursor:pointer;
+}
+.mg-gatepass-code-toggle::after {
+ content:''; flex:none; width:7px; height:7px; margin-right:3px;
+ border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:translateY(-2px) rotate(45deg);
+ transition:transform .16s;
+}
+.mg-gatepass-code-panel.open .mg-gatepass-code-toggle::after { transform:translateY(1px) rotate(-135deg); }
+.mg-gatepass-code-toggle:focus-visible { outline:2px solid #f2c77d; outline-offset:-2px; }
+.mg-gatepass-code-body { padding:0 12px 10px; }
+.mg-gatepass-code-body[hidden] { display:none !important; }
+.mg-gatepass-code-body .mg-gatepass-code-row { display:flex; gap:6px; }
+.mg-gatepass-code-body .mg-gatepass-code-feedback { margin:6px 0 0; }
+@media(max-width:420px) {
+ .mg-gatepass-code-body .mg-gatepass-code-row { flex-direction:column; }
+ .mg-gatepass-code-body .mg-gatepass-redeem { width:100%; }
+}
+
+/*
+ * Pay with: plain block layout (label, then the row of logo buttons) with fixed sizes, so no engine
+ * (mobile Safari included) can let the logos ride up over the "Pay with" label.
+ */
+.mg-gatepass-paywith { display:block !important; position:relative; margin-top:6px; padding-top:10px; text-align:center; overflow:visible; }
+.mg-gatepass-paywith > .mg-gatepass-sectionlabel {
+ display:block !important; position:static !important; margin:0 0 10px !important; padding:0;
+ font-size:10px !important; line-height:14px; height:14px; text-align:center;
+}
+.mg-gatepass-paywith-row { display:flex !important; flex-wrap:wrap; justify-content:center; align-items:flex-start; gap:0 !important; margin:0; }
+.mg-gatepass-paywith-row > .mg-gatepass-paychip { margin:0 5px 4px; }
+.mg-gatepass-paychip {
+ position:relative; flex:none; display:inline-flex; flex-direction:column; align-items:center; justify-content:flex-start;
+ gap:0 !important; width:64px; min-width:0 !important; height:auto; padding:7px 4px 6px !important; vertical-align:top;
+}
+.mg-gatepass-paychip .mg-gatepass-paylogo { display:block; flex:none; width:32px !important; height:32px !important; margin:0 0 4px; }
+.mg-gatepass-paychip-label { display:block; line-height:12px; }
+.mg-gatepass-paychip.selected { box-shadow:inset 0 0 0 1px rgba(242,199,125,.18); }
+@media(hover:none) { .mg-gatepass-paychip:hover { transform:none; } }
+@media(max-width:600px) {
+ .mg-gatepass-paychip { width:58px; }
+ .mg-gatepass-paychip .mg-gatepass-paylogo { width:28px !important; height:28px !important; }
+}

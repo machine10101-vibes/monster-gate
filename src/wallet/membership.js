@@ -240,8 +240,22 @@ export async function ensureMembership(session, game) {
     const title = node('h2', 'mg-gatepass-title', 'The Gate Pass');
     title.id = 'mg-gatepass-title';
     const intro = node('p', 'mg-gatepass-lede', 'Your key to the world beyond the Gate. Choose your access term or redeem a free 10-day pass code.');
+    // The free pass code box stays folded away until a player opens it.
     const codePanel = node('section', 'mg-gatepass-code-panel');
-    const codeHeading = node('span', 'mg-gatepass-sectionlabel', 'Have a 10-day free pass code?');
+    const codeHeading = node('button', 'mg-gatepass-sectionlabel mg-gatepass-code-toggle', 'Have a 10-day free pass code?');
+    codeHeading.type = 'button';
+    codeHeading.setAttribute('aria-expanded', 'false');
+    const codeBody = node('div', 'mg-gatepass-code-body');
+    codeBody.id = 'mg-gatepass-code-body';
+    codeBody.hidden = true;
+    codeHeading.setAttribute('aria-controls', codeBody.id);
+    codeHeading.addEventListener('click', () => {
+      const open = codeBody.hidden;
+      codeBody.hidden = !open;
+      codePanel.classList.toggle('open', open);
+      codeHeading.setAttribute('aria-expanded', String(open));
+      if (open) codeInput.focus({ preventScroll: true });
+    });
     const codeRow = node('div', 'mg-gatepass-code-row');
     const codeInput = node('input', 'mg-gatepass-code-input');
     codeInput.type = 'text';
@@ -255,7 +269,8 @@ export async function ensureMembership(session, game) {
     redeemButton.type = 'button';
     const codeFeedback = node('p', 'mg-gatepass-code-feedback', status.walletAddress ? 'Each code can be used once.' : 'You can redeem a free pass without connecting a Klever wallet.');
     codeRow.append(codeInput, redeemButton);
-    codePanel.append(codeHeading, codeRow, codeFeedback);
+    codeBody.append(codeRow, codeFeedback);
+    codePanel.append(codeHeading, codeBody);
     const paymentPanel = node('div', 'mg-gatepass-payment-panel');
     paymentPanel.hidden = false;
     const priceGrid = node('div', 'mg-gatepass-pricegrid');
