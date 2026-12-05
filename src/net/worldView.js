@@ -581,7 +581,7 @@ export class WorldView {
       }
       // Sparks/impact/flinch play once per hit_id from whichever frame arrives first, pointing away from this hunter.
       if (!already) monster.faceBlowFrom?.(this.game?.mmo?.you?.id);
-      if (dealt > 0) monster.playServerHitFx?.();
+      if (dealt > 0) monster.playServerHitFx?.(this.game?.mmo?.you?.id);
     }
     return !!monster;
   }

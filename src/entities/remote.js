@@ -7,6 +7,8 @@ import { dropRemoteFx, playRemoteSwingFx, remoteWeapon, tickRemoteFx } from '../
 import { dropRemoteGather, tickRemoteGather } from '../systems/gatherFx.js';
 import { WATER_Y } from '../world/terrain.js';
 import { cleanWornEnchants, wornEnchantDefs } from '../net/hunterFx.js';
+import { hunterVoice } from '../net/hunterSound.js';
+import { weaponFamily } from './weaponCombat.js';
 
 /*
  * Another hunter on World 1. The figure is a real Player, drawn by the very methods that draw the local hunter
@@ -70,12 +72,15 @@ const NOOP = () => {};
 const QUIET = new Proxy({}, { get: () => NOOP });
 const ANIM_STATE = ['idle', 'attack', 'roll', 'dead', 'stagger', 'use'];
 
-/** The game as another hunter's figure sees it: the real scene, effects and monsters; no HUD, sound, input or saves. */
+/**
+ * The game as another hunter's figure sees it: the real scene, effects and monsters; no HUD, input or saves. Its
+ * sound is the hunter's voice: what their own screen plays (steps, a drink), heard here by distance (hunterSound.js).
+ */
 function figureGame(game, remote) {
   const g = Object.create(game);
   Object.defineProperties(g, {
     hud: { value: QUIET },
-    audio: { value: QUIET },
+    audio: { get: () => hunterVoice(game, remote) },
     mmo: { value: null },
     input: { value: null },
     started: { value: true },
@@ -240,7 +245,7 @@ export class RemoteHunter {
   }
 
   /** Start a swing on the figure, as Player.beginAttack starts one on the local hunter. */
-  startSwing(combo, dur, held) {
+  startSwing(combo, dur, held, sound = true) {
     const b = this.body;
     if (b.dead) return;
     const kind = held || b.wantHeld || 'blade';
@@ -258,6 +263,8 @@ export class RemoteHunter {
     b.stateDur = dur;
     b.idleArm = 0;
     this.swingDone = false;
+    // The whoosh Player.beginAttack plays, from where the hunter stands.
+    if (sound) b.game.audio.swing(weaponFamily(item, item.held || kind));
   }
 
   /**
@@ -268,9 +275,11 @@ export class RemoteHunter {
     const c = Math.min(2, Math.max(0, Math.round(Number(combo) || 0)));
     const d = Math.min(4, Math.max(0.05, Number(dur) || REMOTE_ATTACK_S));
     if (typeof held === 'string' && held) this.body.wantHeld = held;
+    // The very first swing may already have been started by the pose stream a moment ago: heard once.
+    const echo = this.body.state === 'attack' && this.clock - (this.actSwingAt ?? -9) < 0.3;
     this.swing = { t: 0, dur: d };
     this.swingsTold = true;
-    this.startSwing(c, d, held);
+    this.startSwing(c, d, held, !echo);
     if (Number.isFinite(Number(yaw)) && !this.driven) this.tyaw = Number(yaw);
   }
 
@@ -368,16 +377,27 @@ export class RemoteHunter {
       }
     }
     const act = this.act || this.fallbackAct();
+    const was = b.state;
     applyAct(b, act, {
       swingOwned: () => !!this.swing,
       swingsTold: this.swingsTold,
       onAttack: (a) => {
         this.startSwing(a.c, a.d || REMOTE_ATTACK_S, b.wantHeld);
+        this.actSwingAt = this.clock;
         b.stateT = a.t;
       },
       hand: (hk, stow) => this.hand(hk, stow),
-      onWarp: () => b.arriveFx(),
+      // The arrival flash and the portal hum the traveller hears (Game.travelTo).
+      onWarp: () => {
+        b.arriveFx();
+        b.game.audio.portal();
+      },
     });
+    // The roll's rush of air (Player.tryRoll) and the cry of a fall (Game.onPlayerDeath), as their screen plays them.
+    if (b.state !== was && this.clock > 0.5) {
+      if (b.state === 'roll') b.game.audio.evade();
+      else if (b.state === 'dead') b.game.audio.hurt();
+    }
     if (act.vy == null && Math.abs(fall) > 3) b.vy = fall;
     // The gulp lands at the moment Player.update lands it on the hunter's own screen (its burst of red or blue).
     if (b.state === 'use' && b.sipping && !b.potionDone && b.stateT > 0.3) b.grantDrink();

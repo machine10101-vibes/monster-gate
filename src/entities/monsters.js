@@ -41,6 +41,7 @@ import { statusFx } from '../systems/skillfx.js';
 import { debugTankHpLabel } from '../debug/flags.js';
 import { ZONE, GATE, TOWN, WATER_Y, CENTER, MINE, LAKE } from '../world/terrain.js';
 import { CHICKEN_NESTS, CHICKEN_RESPAWN } from '../data/chickens.js';
+import { blowHeard, monsterVoice } from '../net/hunterSound.js';
 
 /** Damage numbers further than this from the hunter are not shown. */
 export const DAMAGE_TEXT_RANGE = 45;
@@ -451,9 +452,10 @@ export class Monster {
 
   /**
    * One impact / spark / flinch per server hit_id, from whichever of
-   * monster_state or combat_result arrives first.
+   * monster_state or combat_result arrives first. Its sound is heard by distance on every screen, and not at all
+   * where the hunter who struck (`attackerId`) already played the blow's hit at their contact frame.
    */
-  playServerHitFx() {
+  playServerHitFx(attackerId) {
     const id = this.lastServerHitId;
     if (id != null && this.lastServerHitFx === id) return false;
     if (id != null) this.lastServerHitFx = id;
@@ -470,7 +472,7 @@ export class Monster {
       g.fx?.impact?.(hx - dx * this.radius * 0.6, hy + 0.2, hz - dz * this.radius * 0.6, dx, dz, [0xfff2c0, 0xffb347, 0xffffff], 0.55);
       g.fx?.burst?.(hx, hy, hz, [0xfff2c0, 0xff5a46, 0xffffff], 4, 1.15, 0.05, 0.28);
       g.vfx?.sparks?.(hx, hy + 0.5, hz, [0xffffff, 0xffd67a], 8, 2, 0.06, 0.3, 1);
-      g.audio?.hit?.();
+      if (!blowHeard(g, attackerId)) monsterVoice(g, this).hit();
     } catch { /* node tests stub fx */ }
     return true;
   }
@@ -553,7 +555,7 @@ export class Monster {
       if (dealt > 0 && (!hp0 || Math.hypot(this.x - hp0.x, this.z - hp0.z) <= DAMAGE_TEXT_RANGE)) {
         this.game.hud.floatText(...this.game.screenOf(this.x, this.y + 1.6, this.z), String(dealt) + (state.crit ? '!' : ''), state.crit ? 'crit' : '');
       }
-      this.playServerHitFx();
+      this.playServerHitFx(state.attacker_id);
     }
     if (this.hp <= 0 && !this.dead) this.die();
     else if (this.hp > 0 && this.dead) {
@@ -599,7 +601,8 @@ export class Monster {
     this.deadT = 0;
     g.onMonsterKilled(this, { serverAuthoritative: !!this.serverAuthoritative });
     g.fx.burst(this.x, this.y + 0.7 + this.hover, this.z, familyFx(this.type) ? familyFx(this.type).death : this.type === 'boar' ? [0xc9967a, 0x8a5634, 0xffffff] : this.type === 'budgedragon' ? [0x6fd45a, 0xf1e6c6, 0xffffff] : this.type === 'lavabudgedragon' ? [0xff5a12, 0xffb236, 0x2a2428, 0xffffff] : this.type === 'volcanum' ? [0xff5a12, 0xffe08a, 0x1a1210] : this.type === 'darksycledragon' ? [0xb25cff, 0xd8d3ee, 0x2b2450] : isYeti(this.type) ? [0xb4d0e6, 0xe6f9ff, 0x7fd0ff, 0xffffff] : this.type === 'demonknight' ? [0x3a3a42, 0xff3a1a, 0xff8a2a, 0xffffff] : this.type === 'holyknight' ? [0xdfe1e6, 0xffd27a, 0x6fb8ff, 0xffffff] : [0xc27bff, 0x57d46c, 0xffffff], 22, 4.5, 0.14, 0.8);
-    g.audio.pop();
+    // Heard by distance, wherever the word of its fall comes from (a server message is not inside the monster loop).
+    monsterVoice(g, this).pop();
     g.hud.removePlate(this.id);
     this.clearWarn();
     this.clearStrikes();

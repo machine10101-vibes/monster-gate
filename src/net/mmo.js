@@ -690,6 +690,9 @@ export class MmoClient {
         // A blow that comes from a point of its own (a ceiling spike) bursts and knocks back from there.
         const from = knockFrom(msg);
         if (Number(msg.damage) > 0 && player.pos) {
+          // The cry of a blow taken, as Player.hurt plays it; every screen nearby hears it from this hunter's
+          // 'hurt' flourish (hurtFx tells them; src/net/remoteFx.js).
+          this.game?.audio?.hurt?.();
           const f = player.facing;
           if (from) player.hurtFx?.(from.x, from.z, false);
           else player.hurtFx?.(by ? by.x : player.pos.x + (f?.x || 0), by ? by.z : player.pos.z + (f?.z || 1), false);

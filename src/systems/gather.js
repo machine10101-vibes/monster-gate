@@ -8,7 +8,8 @@ import { WATER_Y, ZONE } from '../world/terrain.js';
 import { INVENTORY_FULL } from './stacks.js';
 import { isWorldOnline } from '../net/worldPlay.js';
 import { splitTraining } from '../data/combatStats.js';
-import { FishingLine, LIGHT_AT, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, STRIKE_AT, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip } from './gatherFx.js';
+import { voiceAt } from '../net/hunterSound.js';
+import { FishingLine, LIGHT_AT, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip } from './gatherFx.js';
 
 /** The best smithed pickaxe the hunter owns, or null for the plain pick everyone starts with. */
 export function bestPickaxe(pr) {
@@ -374,9 +375,7 @@ export class Gathering {
     // The sparks and the rock's flinch: other screens play the same from this hunter's stroke (gatherFx.js).
     playGatherFx(g, 'mine', g.player, { node: n });
     g.shake(0.06);
-    g.audio.tone(1500, 0.07, 'square', 0.1, -700);
-    g.audio.noise(0.09, 0.16, 2400, 1.2);
-    g.audio.tone(210, 0.1, 'triangle', 0.14, -90, 0.015);
+    gatherSound(g.audio, 'mine');
     // Every visible impact is one ore roll. World 1 rolls on the server; solo rolls locally.
     if (online) {
       this.gatherOnline(s);
@@ -480,8 +479,7 @@ export class Gathering {
     // The chips and the tree's shudder: other screens play the same from this hunter's stroke (gatherFx.js).
     playGatherFx(g, 'chop', g.player, { node: n });
     g.shake(0.05);
-    g.audio.tone(210, 0.07, 'triangle', 0.16, -70);
-    g.audio.noise(0.07, 0.14, 900, 0.7);
+    gatherSound(g.audio, 'chop');
     if (g.mmo?.marketReady) {
       if (Math.random() <= chopChance(tree, lvl)) this.gatherOnline(s);
       return;
@@ -616,8 +614,7 @@ export class Gathering {
     const n = s.node;
     if (s.prevU < LIGHT_AT && s.u >= LIGHT_AT) {
       playGatherFx(g, 'light', g.player, { at: [n.x, n.y, n.z] });
-      g.audio.noise(0.08, 0.1, 1800, 0.6);
-      g.audio.tone(680, 0.05, 'square', 0.05, 200);
+      gatherSound(g.audio, 'light');
       if (g.progress.good(s.log) < 1) {
         g.hud.toast('You have no logs left.', 1400);
         this.cancel();
@@ -645,7 +642,7 @@ export class Gathering {
     // World 1 keeps the fire for everyone nearby, and for whoever comes by while it burns (syncFires).
     g.mmo?.lightFire?.({ x: fire.x, y: fire.y, z: fire.z, tree: s.tree.id, rot: fire.root.rotation.y });
     g.hud.toast('The fire catches.', 1600);
-    g.audio.tone(420, 0.12, 'triangle', 0.12, 180);
+    gatherSound(g.audio, 'lit');
     g.bagDirty = true;
     this.stepOffFire(n.x, n.z);
     this.cancel();
@@ -732,6 +729,8 @@ export class Gathering {
       if (!(life > 0)) continue;
       const fire = this.spawnFire(row.x, row.y, row.z, tree, { serverId: id, life, age: Number(row.age) || 0, rot: Number(row.rot) });
       fire.until = Date.now() + life * 1000;
+      // Another hunter's fire catching: the sound their screen plays (lit), heard from the fire by distance.
+      if ((Number(row.age) || 0) < 1.5) gatherSound(voiceAt(this.game, () => fire), 'lit');
     }
     // World 1 keeps the clock: a fire it no longer lists has burnt out (smoke, on every screen alike) or left view.
     for (const f of [...this.fires]) {
@@ -877,17 +876,16 @@ export class Gathering {
       if (burnt) {
         g.hud.toast(`You burn the ${fish.name.toLowerCase()}.`, 1600);
         g.hud.floatText(...g.screenOf(P.x, P.y + 3.4, P.z), `+1 ${GOODS[made].name}`, '');
-        g.audio.noise(0.16, 0.12, 500, 0.7);
+        gatherSound(g.audio, 'burnt');
       } else {
         g.hud.toast(`You cook the ${fish.name.toLowerCase()}.`, 1600);
-        g.audio.tone(520, 0.08, 'triangle', 0.08, 240);
+        gatherSound(g.audio, 'cooked');
         g.hud.floatText(...g.screenOf(P.x, P.y + 3.4, P.z), `+1 ${GOODS[made].name}`, 'gold');
       }
       // The puff over the fire and the fish coming off it, on every screen nearby.
       this.cookFx(s.fire, made, burnt, g.player);
       g.mmo?.sendGatherFx?.('cook', { id: made, b: burnt ? 1 : 0 });
-    } else if (burnt) g.audio.noise(0.16, 0.12, 500, 0.7);
-    else g.audio.tone(520, 0.08, 'triangle', 0.08, 240);
+    } else gatherSound(g.audio, burnt ? 'burnt' : 'cooked');
     g.bagDirty = true;
     if (g.progress.good(s.raw) < 1) this.cancel(true);
   }
@@ -906,7 +904,7 @@ export class Gathering {
     const tz = p.pos.z + f.z * 1.55;
     if (s.prevU < NET_DIP_AT && s.u >= NET_DIP_AT) {
       playGatherFx(g, 'netDip', p, { at: [sp.x, wy, sp.z] });
-      g.audio.noise(0.2, 0.12, 900, 0.8);
+      gatherSound(g.audio, 'netDip');
     }
     if (s.prevU < NET_LIFT_AT && s.u >= NET_LIFT_AT) {
       playGatherFx(g, 'netLift', p, { at: [sp.x, wy, sp.z] });
@@ -953,7 +951,7 @@ export class Gathering {
         s.wait = fishTickTime(lvl) * rand(0.8, 1.3);
         s.nibbled = false;
         playGatherFx(g, 'land', p, { at: [bx, wy, bz] });
-        g.audio.noise(0.18, 0.1, 900, 0.8);
+        gatherSound(g.audio, 'land');
       }
     } else if (s.phase === 'wait') {
       const q = s.t / s.wait;
@@ -974,7 +972,7 @@ export class Gathering {
           s.t = 0;
           s.u = 0;
           playGatherFx(g, 'bite', p, { at: [bx, wy, bz] });
-          g.audio.tone(880, 0.08, 'triangle', 0.1, 400);
+          gatherSound(g.audio, 'bite');
         } else {
           s.t = 0;
           s.wait = fishTickTime(lvl) * rand(0.8, 1.3);
@@ -1101,6 +1099,8 @@ export class Gathering {
         fire = { x, z, y: this.game.world?.heightAt?.(x, z) ?? P.y };
       }
       this.cookFx(fire, String(msg.id || ''), !!msg.b, actor);
+      // The sizzle (or the burn) the cook hears, from their figure's voice (finishCook).
+      gatherSound(actor.game?.audio, msg.b ? 'burnt' : 'cooked');
     }
   }
 

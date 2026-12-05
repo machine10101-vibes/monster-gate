@@ -222,6 +222,50 @@ export function playGatherFx(game, ev, actor, ctx = {}) {
 }
 
 /**
+ * The sound of a stroke moment (the events of strokeEvents, plus 'cooked' and 'burnt' as a fish comes off the fire,
+ * and 'lit' as a campfire catches),
+ * on `audio`: the hunter's own Audio8, or another hunter's voice, so every screen nearby hears the same stroke.
+ */
+export function gatherSound(audio, ev) {
+  if (!audio) return false;
+  switch (ev) {
+    case 'mine':
+      audio.tone(1500, 0.07, 'square', 0.1, -700);
+      audio.noise(0.09, 0.16, 2400, 1.2);
+      audio.tone(210, 0.1, 'triangle', 0.14, -90, 0.015);
+      return true;
+    case 'chop':
+      audio.tone(210, 0.07, 'triangle', 0.16, -70);
+      audio.noise(0.07, 0.14, 900, 0.7);
+      return true;
+    case 'light':
+      audio.noise(0.08, 0.1, 1800, 0.6);
+      audio.tone(680, 0.05, 'square', 0.05, 200);
+      return true;
+    case 'netDip':
+      audio.noise(0.2, 0.12, 900, 0.8);
+      return true;
+    case 'land':
+      audio.noise(0.18, 0.1, 900, 0.8);
+      return true;
+    case 'bite':
+      audio.tone(880, 0.08, 'triangle', 0.1, 400);
+      return true;
+    case 'burnt':
+      audio.noise(0.16, 0.12, 500, 0.7);
+      return true;
+    case 'cooked':
+      audio.tone(520, 0.08, 'triangle', 0.08, 240);
+      return true;
+    case 'lit':
+      audio.tone(420, 0.12, 'triangle', 0.12, 180);
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
  * The flourish of a successful gather at node `n` (or the water spot of a catch): the rock breaking, the tree
  * coming down, the splash of the fish coming out. Returns where the prize flies from, [x, y, z].
  */
@@ -324,7 +368,8 @@ export function tickRemoteGather(game, remote) {
       if (ev === 'mine' || ev === 'chop') ctx.node = struckNode(game.world, ev, b.pos, b.facing);
       else if (ev === 'light') ctx.at = [b.pos.x, (game.world?.heightAt?.(b.pos.x, b.pos.z) ?? b.pos.y) + 0.6, b.pos.z];
       else ctx.at = spot;
-      playGatherFx(game, ev, b, ctx);
+      // The stroke's sound, as their own screen plays it with the same effect (gather.js), heard by distance.
+      if (playGatherFx(game, ev, b, ctx)) gatherSound(b.game?.audio, ev);
     }
   }
   st.prev = a ? { name: a.name, u: a.u } : null;
