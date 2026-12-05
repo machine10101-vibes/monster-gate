@@ -29,20 +29,17 @@ import { mountForge } from './forge.js';
 import { mountInspect } from './inspect.js';
 import { mountTrade } from './trade.js';
 import { mountJournal } from './journal.js';
-import { shortAddress } from '../wallet/klever.js';
-import { mountWalletSettings } from '../wallet/settings.js';
-import { writeStrafeSetting, writeTabCamera } from '../engine/input.js';
 import { decorateAllFrames, decorateFrame } from './theme.js';
-import { applyWeaponCursor, setWeaponCursorEnabled, weaponCursorEnabled } from './weaponCursor.js';
 import { mountFriends } from '../social/ui.js';
 import { mountExchange } from './exchange.js';
-import { BUILD_ID } from './buildId.js';
 import { FALENSTINE } from '../data/falenstine.js';
 import { FALENSTINE_MAP_MARKS } from '../data/falenstineCountry.js';
 import { applyHudLayout, layoutPlaymapLabels, measureHudSafeRects, measurePlateSize, nameplateHitsHud, nameplateOutsideViewport, nudgeAnchorOffRects, readQuestOpen, stackNameplates, writeQuestOpen } from './hudLayout.js';
 import { onWorldPlayClick, paintWorldModePill, paintWorldPlayButton } from '../net/worldPlay.js';
 import { QUALITIES } from '../engine/quality.js';
 import { canCreateWorld } from '../admin/gate.js';
+import { renderGameMenu, renderOptions } from './options.js';
+import { keyLabel } from '../engine/keybinds.js';
 import { paintMonsterGateMarker, visibleMonsterGates } from './gateMarkers.js';
 
 import { ITEMS } from '../data/items.js';
@@ -891,9 +888,11 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'enchanting' || name === 'enchantTrainer';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
+    card?.classList.toggle('game-menu', name === 'settings');
+    card?.classList.toggle('options-card', name === 'options');
     card?.querySelectorAll(':scope > .mg-corner').forEach((n) => n.remove());
     if (name !== 'quest') decorateFrame(card);
     const body = this.el.panelBody;
@@ -1371,7 +1370,7 @@ export class HUD {
       const back = document.createElement('button');
       back.type = 'button';
       back.className = 'set-jump set-back';
-      back.innerHTML = '<b>← Settings</b>';
+      back.innerHTML = '<b>← Game Menu</b>';
       back.onclick = () => this.openPanel('settings', game);
       body.appendChild(back);
       const holder = document.createElement('div');
@@ -1380,162 +1379,51 @@ export class HUD {
         .then(({ mountReferralPage }) => mountReferralPage(holder, game))
         .catch(() => { holder.textContent = 'The referral page could not be loaded. Check your connection and try again.'; });
     } else if (name === 'settings') {
-      title.textContent = 'Settings';
-      const jumpButton = (html, onClick, id) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'set-jump';
-        if (id) b.id = id;
-        b.innerHTML = html;
-        b.onclick = onClick;
-        return b;
-      };
-      const jumps = document.createElement('div');
-      jumps.className = 'set-jumps';
-      if (game.wallet?.kind === 'email') {
-        jumps.appendChild(jumpButton('<b>Refer &amp; Earn</b><small>Your referral link · earn 5% of referred Gate Passes</small>', () => this.openPanel('referral', game), 'set-referral'));
-      }
-      if (canCreateWorld(game.staffRole)) {
-        jumps.appendChild(jumpButton('<b>World Creator</b><small>Noreldin and Casindora</small>', () => this.openPanel('world', game)));
-      }
-      if (jumps.children.length) {
-        body.appendChild(jumps);
-      }
-      add(`<section class="set-hotbar-controls" aria-label="Hotbar controls">
-        <h3>Hotbar controls</h3>
-        <p>Lock a bar to prevent accidental long-press assignment or changes.</p>
-        <div class="panel-row"><span>Lock skill hot buttons</span><button id="set-skill-lock" type="button" aria-pressed="${this.hotbarLocked ? 'true' : 'false'}">${this.hotbarLocked ? 'Locked' : 'Unlocked'}</button></div>
-        <div class="panel-row"><span>Lock item hotbar</span><button id="set-item-hotbar-lock" type="button" aria-pressed="${this.itemHotbarLocked ? 'true' : 'false'}">${this.itemHotbarLocked ? 'Locked' : 'Unlocked'}</button></div>
-      </section>`);
-      const q = game.quality;
-      const liveSearch = typeof location !== 'undefined' ? location.search : '';
-      const rows = [
-        ['World', '<span class="world-switch"><button id="set-world1" type="button">World 1</button></span>'],
-        ['Graphics quality', `<span class="gfx-switch">${QUALITIES.map((item) => `<button type="button" class="gfx-opt${item.id === q.id ? ' on' : ''}" data-q="${item.id}">${item.label}</button>`).join('')}</span>`],
-        ['Build', `<b id="set-build">${BUILD_ID}</b>`],
-        ...(game.debug && !game.mmo && !game.worldView
-          ? [
-              ['Debug session', '<b id="set-debug-flag">DEBUG</b>'],
-              ['Spawn monster', '<button id="set-spawn">Spawn</button>'],
-              ['Spawn tanky monster (debug)', '<button id="set-spawn-tank">Spawn tank</button>'],
-              ['Auto-attack (debug)', `<button id="set-autoatk">${game.debug.autoAttack ? 'On' : 'Off'}</button>`],
-            ]
-          : []),
-        ['Sound', `<button id="set-snd">${game.audio.enabled ? 'On' : 'Off'}</button>`],
-        ['Fullscreen', `<button id="set-fs">Toggle</button>`],
-        ['Weapon cursor', `<button id="set-wcur">${weaponCursorEnabled() ? 'On' : 'Off'}</button>`],
-        ['Strafing', `<button id="set-strafe" aria-pressed="${game.input.strafe ? 'true' : 'false'}">${game.input.strafe ? 'On' : 'Off'}</button>`],
-        ['Tab camera rotation (R)', `<button id="set-tab-camera" aria-pressed="${game.input.tabCamera}">${game.input.tabCamera ? 'On' : 'Off'}</button>`],
-        ['Account save', `<b id="set-cloud">${game.cloudStatusText?.() || ''}</b>`],
-        ['Import old saves', '<button id="set-import-old">Open</button>'],
-      ];
-      rows.forEach(([a, b]) => add(`<div class="panel-row"><span>${a}</span>${b}</div>`));
-      if (game.wallet?.kind === 'email') mountWalletSettings(body, game);
-      if (game.wallet?.address) {
-        const row = document.createElement('div');
-        row.className = 'panel-row account';
-        const label = document.createElement('span');
-        const who = document.createElement('small');
-        who.textContent = game.wallet.email || shortAddress(game.wallet.address);
-        label.append('Log out', who);
-        const out = document.createElement('button');
-        out.id = 'set-out';
-        out.type = 'button';
-        out.textContent = 'Log out';
-        out.onclick = () => game.signOut(false);
-        const actions = document.createElement('div');
-        actions.className = 'account-actions';
-        const select = document.createElement('button');
-        select.id = 'set-character-select';
-        select.type = 'button';
-        select.textContent = 'Return to character selection';
-        select.onclick = () => game.returnToCharacterSelect?.();
-        actions.append(select, out);
-        row.append(label, actions);
-        body.appendChild(row);
-      }
-      add('<p class="panel-help">WASD move · Click attack · Shift shield · Space or right-click evade · Skill bubbles 1–5 (Z X V U I). An empty 1 is Spirit Bolt and an empty 3 is Fury. Hold a bubble to assign a learned skill. E character · B inventory · G skill book · K talent tree · H stats · P friends · T settings · 1-9 and 0 items · F talk, mine, fish, or chop · C catalog · [ ] or R rotate · wheel zoom.</p>');
-      const statsBtn = document.getElementById('set-stats');
-      if (statsBtn) statsBtn.onclick = () => this.openPanel('stats', game);
-      const catBtn = document.getElementById('set-cat');
-      if (catBtn) catBtn.onclick = () => this.openPanel('catalog', game);
-      const skillLock = document.getElementById('set-skill-lock');
-      if (skillLock) skillLock.onclick = () => {
-        const locked = !this.hotbarLocked;
-        this.hotbarLocked = locked;
-        writeHotbarLocked(locked);
-        skillLock.textContent = locked ? 'Locked' : 'Unlocked';
-        skillLock.setAttribute('aria-pressed', locked ? 'true' : 'false');
-        this.updateSkillbar(game);
-        this.toast(locked ? 'Skill hot buttons locked.' : 'Skill hot buttons unlocked.', 1400);
-      };
-      const itemHotbarLock = document.getElementById('set-item-hotbar-lock');
-      if (itemHotbarLock) itemHotbarLock.onclick = () => {
-        this.itemHotbarLocked = !this.itemHotbarLocked;
-        writeItemHotbarLocked(this.itemHotbarLocked);
-        itemHotbarLock.textContent = this.itemHotbarLocked ? 'Locked' : 'Unlocked';
-        itemHotbarLock.setAttribute('aria-pressed', this.itemHotbarLocked ? 'true' : 'false');
-        this.slots.forEach(({ b }) => b.classList.toggle('hotbar-locked', this.itemHotbarLocked));
-        this.toast(this.itemHotbarLocked ? 'Item hotbar locked.' : 'Item hotbar unlocked.', 1400);
-      };
-      const skillBtn = document.getElementById('set-skills');
-      if (skillBtn) skillBtn.onclick = () => this.openPanel('skills', game);
-      const gearBtn = document.getElementById('set-gear');
-      if (gearBtn) gearBtn.onclick = () => this.openPanel('gear', game);
-      const bagBtn = document.getElementById('set-bag');
-      if (bagBtn) bagBtn.onclick = () => this.openPanel('bag', game);
-      const bookBtn = document.getElementById('set-book');
-      if (bookBtn) bookBtn.onclick = () => this.openPanel('spellbook', game);
-      body.querySelectorAll('.gfx-opt').forEach((btn) => {
-        btn.onclick = () => {
-          game.setQuality(btn.dataset.q);
-          body.querySelectorAll('.gfx-opt').forEach((el) => {
-            el.classList.toggle('on', el.dataset.q === game.quality.id);
-          });
-        };
-      });
-      document.getElementById('set-snd').onclick = () => {
-        game.audio.toggle();
-        document.getElementById('set-snd').textContent = game.audio.enabled ? 'On' : 'Off';
-      };
-      document.getElementById('set-fs').onclick = () => game.toggleFullscreen();
-      document.getElementById('set-wcur').onclick = () => {
-        setWeaponCursorEnabled(!weaponCursorEnabled());
-        applyWeaponCursor(game);
-        document.getElementById('set-wcur').textContent = weaponCursorEnabled() ? 'On' : 'Off';
-      };
-      document.getElementById('set-strafe').onclick = () => {
-        game.input.strafe = writeStrafeSetting(!game.input.strafe);
-        const btn = document.getElementById('set-strafe');
-        btn.textContent = game.input.strafe ? 'On' : 'Off';
-        btn.setAttribute('aria-pressed', game.input.strafe ? 'true' : 'false');
-      };
-      document.getElementById('set-tab-camera').onclick = () => {
-        game.input.tabCamera = writeTabCamera(!game.input.tabCamera);
-        const btn = document.getElementById('set-tab-camera');
-        btn.textContent = game.input.tabCamera ? 'On' : 'Off';
-        btn.setAttribute('aria-pressed', String(game.input.tabCamera));
-      };
-      document.getElementById('set-import-old').onclick = () => game.importOldSaves();
-      const worldBtn = document.getElementById('set-world1');
-      paintWorldPlayButton(worldBtn, { search: liveSearch, short: true });
-      worldBtn?.addEventListener('click', () => onWorldPlayClick({
-        search: liveSearch,
-        onNeedSignIn: () => game.openSocialSignIn?.(),
-      }));
-      paintWorldModePill(document.getElementById('world-mode-pill'), { search: liveSearch });
-      document.getElementById('set-spawn')?.addEventListener('click', () => game.debugSpawn?.());
-      document.getElementById('set-spawn-tank')?.addEventListener('click', () => game.debugSpawnTank?.());
-      document.getElementById('set-autoatk')?.addEventListener('click', () => {
-        const on = !game.debug?.autoAttack;
-        game.setDebugAutoAttack?.(on);
-        const btn = document.getElementById('set-autoatk');
-        if (btn) btn.textContent = game.debug?.autoAttack ? 'On' : 'Off';
-      });
+      // The Game Menu: a short list. Every setting lives in Options.
+      title.textContent = 'Game Menu';
+      renderGameMenu(this, game, body);
+    } else if (name === 'options') {
+      title.textContent = 'Options';
+      renderOptions(this, game, body, options);
     }
     this.el.panel.classList.remove('hidden');
     this.syncWindows();
   }
+  /** Lock or unlock the skill bubbles (Options → Interface). */
+  setSkillHotbarLocked(game, locked) {
+    this.hotbarLocked = !!locked;
+    writeHotbarLocked(this.hotbarLocked);
+    this.updateSkillbar(game);
+    this.toast(this.hotbarLocked ? 'Skill hot buttons locked.' : 'Skill hot buttons unlocked.', 1400);
+  }
+
+  /** Lock or unlock the item hotbar (Options → Interface). */
+  setItemHotbarLocked(locked) {
+    this.itemHotbarLocked = !!locked;
+    writeItemHotbarLocked(this.itemHotbarLocked);
+    this.slots.forEach(({ b }) => b.classList.toggle('hotbar-locked', this.itemHotbarLocked));
+    this.toast(this.itemHotbarLocked ? 'Item hotbar locked.' : 'Item hotbar unlocked.', 1400);
+  }
+
+  /** Show each menu button's current key (from Options → Keybindings). */
+  paintKeyLabels(game) {
+    const binds = game?.input?.binds;
+    if (!binds || typeof document === 'undefined') return;
+    document.querySelectorAll('#menu-col .mbtn[data-panel]').forEach((btn) => {
+      const code = binds.keysFor('panel:' + btn.dataset.panel)[0];
+      let kbd = btn.querySelector('kbd');
+      if (!code) {
+        kbd?.remove();
+        return;
+      }
+      if (!kbd) {
+        kbd = document.createElement('kbd');
+        btn.appendChild(kbd);
+      }
+      kbd.textContent = keyLabel(code);
+    });
+  }
+
   runCleanup() {
     const fn = this.cleanup;
     this.cleanup = null;
@@ -1545,7 +1433,7 @@ export class HUD {
     this.runCleanup();
     this.panelId = null;
     this.journalRefresh = null;
-    this.el.panel.querySelector('.panel-card')?.classList.remove('adventures', 'wide');
+    this.el.panel.querySelector('.panel-card')?.classList.remove('adventures', 'wide', 'game-menu', 'options-card');
     this.el.panel.classList.remove('map-open', 'labels-off');
     this.el.panel.classList.add('hidden');
     this.syncWindows();

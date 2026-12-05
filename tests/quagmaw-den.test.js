@@ -251,6 +251,6 @@ test('the quest line sends a hunter who has beaten Varkarn down into the fen', (
   assert.ok(q.steps.some((s) => s.kind === 'visit' && s.spot === 'drownedfen'));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('bogling')));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('quagmaw')));
-  assert.match(src('../src/main.js'), /drownedfen: QUAGMAW_DEN\.hall,/);
+  assert.match(src('../src/data/questPlaces.js'), /\['drownedfen', QUAGMAW_DEN, /);
   assert.ok(QUESTS.indexOf(q) > QUESTS.findIndex((x) => x.id === 'ironhide'));
 });

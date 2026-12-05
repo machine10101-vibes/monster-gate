@@ -1552,6 +1552,35 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - **Verified on the merged tree:** build ok; `npm test` 1032/1032; server smoke ok; headless gameplay play-through passed again (equip, move, roll, damaging swing with trail, faint and respawn, quest talk; no page or console errors). A remote hunter driven in the real game: walk and run swing the legs about ±0.5–0.6 rad with knee fold, a keyed swing drives the right arm to -2.2 rad at the hit, a cast plays its keys, the gait returns afterwards, no NaN in any bone angle.
 - **Not verified:** how the new gait looks (screenshots of it not reviewed); two real clients side by side on World 1; the admin edge function is still not redeployed (needs approval).
 
+## 2026-12-05 — Admin edge function deployed (v11)
+- **Deploy:** Supabase project Monster Gate, function `admin`, deployed on the user's instruction with `functions/admin/index.ts`, `functions/admin/deno.json` and `functions/_shared/*.js` (new `hunter_get` / `hunter_edit` ops via `adminEdit.js`). Result: version 11, status ACTIVE, `verify_jwt: false`.
+- **Verified:** unauthenticated POST and GET to the function URL return HTTP 401 `MISSING_CREDENTIALS` (accepted mode: publishable), so the function boots and enforces auth; no 5xx.
+- **Not verified:** the authenticated `hunter_get` / `hunter_edit` ops (need a guild-master login); not exercised from the admin page.
+- **Rollback:** redeploy the v10 files from git `8b4d6f37^`.
+
+## 2026-12-05 02:50 UTC — War staff visuals
+- **Task:** "do the same thing for battle staffs that we did for greatswords": resculpt all nine war staffs.
+- **Change:** new `src/entities/staffKit.js` (shared shaft layout with both fist zones, turned shafts, bands, coils, solids carved from distance fields, painted orbs, cut crystals, charms, motes). All nine staffs rebuilt on it in their own files:
+  - Emberhorn (`budgestaff`): lyre of two horns with wing membrane, dragon brow and eyes, gilt talons on a burning ember, ember vein wound up the wood.
+  - Gloomcore (`darkstaff`): crescent of two thorned sickles round a cut gloom crystal, bat wings and an eye at the socket, runes up the shaft.
+  - Frostheart (`yetistaff`): three claws on a cluster of cut ice, ring of shards, fur, lashings, fangs on cords, icicles.
+  - Hearthcore (`volcstaff`): three twisting spire horns round a magma core under drifting crust, basalt crown, drips, cracked obsidian shaft.
+  - Veinheart (`varkstaff`): four gold-shod tusks caging an amber shard cluster, chitin collar with ruby eyes, vein coiled up the shaft.
+  - Riptide (`grandstaff`): coral shaft, cage of five nacre spikes round a turning ball of water, a spout and a pearl, fins at the collar.
+  - Deadman's (`bonestaff`): carved skull in a bandana over crossed bones, witchfire in the sockets and off the crown, gold crown collar, doubloons on cords.
+  - Amber Eye (`rexstaff`): carved rex skull with open toothed jaws round amber fire, lit eyes, claw crest, fang collar, hide sleeves.
+  - Maelstrom of Grandiose (`grandiosestaff`): drawn at 0.76 of the weapon voxel instead of 0.66 (now as tall as the others), grip lengthened so both fists are on hide (the left fist used to close on a vertebra), whirlpool rebuilt as a three-armed vortex round the pearl.
+- **Not changed:** stats, ids, recipes, drops, projectiles, icons, animations, server, database. The old shared staff builders in `weaponModels.js` are still there, overridden as before.
+- **Side effect, measured:** a bolt starts at the staff head, so on the two staffs that grew it starts further from the hunter: Amber Eye 1.72 m -> 2.03 m, Maelstrom 1.81 m -> 2.07 m (Emberhorn 2.06 m -> 2.10 m; the other six were not measured, their heights moved 0.06-0.2 m). All nine now start about 2.0-2.1 m out.
+- **Verification (all run on the final tree):**
+  - `npm test`: 1037/1037, including new `tests/warstaffs.test.js` (5 tests: nine staffs listed, all build with distinct silhouettes, 1.85-2.1 m tall with the foot above -0.45 m and under the detailed mesh limit, nothing but the grip within 6 cm of either fist, a lit focus in each head).
+  - `npm run build`: passed. `node server/scripts/smoke.mjs`: ok.
+  - `npm run test:persistence`: not run; persistence is not touched.
+  - Headless play-through in the real game with `budgestaff` (software rendering): equip through the gear path, move, roll, cast (ember leaves the head, slime 27 -> 14), faint and respawn with the staff still in hand, quest talk with Mira; no page or console errors.
+  - Looked at renders of every staff (front, three-quarter, side, head close-ups) and at all nine held and sheathed on the hunter in the real game.
+- **Not verified:** casting in the play-through with the other eight staffs; the staffs on other players' hunters; frame rate on real GPUs and phones (triangles per staff 43k-106k, was 29k-125k); the live site.
+- **Models:** 4.5k-8.9k voxels each; tops 1.92-2.07 m.
+- **Commit / deploy:** committed and pushed on `ccr-80cef709-3xdis5`; not merged, not deployed.
 ## 2026-12-05 — Applied the Casindora reward migration to Supabase
 
 **Task:** apply the World 1 reward migration for the three new monsters' rare drops.
@@ -1869,3 +1898,152 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Not verified:** guests (no account) get no live check; their names are still refused by World 1 on entry if taken.
 
 **Deploy (16:40 UTC):** migration `custom_referral_codes_unique_names` applied to production Supabase; `membership` edge function v18 deployed. Live checks: function answers (401 for a bad sign-in, so it boots); `hunter_name_status` on production returns taken for another account's existing hunter name (different case), available for the owner and for an unused name.
+
+## 2026-12-05 — Published PR 434 (Tasks O, P, Q)
+- Merged `origin/main` into `ccr-81a4e261-p4hmfr`. It brought in Enchanting, the two-handed sword resculpt and the walk/run work. Conflicts were only in the agent logs; both sides were kept.
+- Re-verified after the merge:
+  - `npx vite build`: ok.
+  - `npm test`: 1054/1054.
+  - Server tests 120/120. Smoke ok.
+  - Browser: the forge at Smithing 20 and the Catalog's Smithing-locked cards, with no page errors.
+- PR 434: CI `test-and-build` and `verify` passed. Merged as 799a5084.
+- Render deploy `dep-dc9puc0u01pc73avpvcg` for 799a5084: live.
+- Supabase `admin` edge function redeployed (version 12) from the repo files. Its `statBounds.js` now keeps `reqSmith` and the gear bonus fields; version 11 had neither, so bonus edits were also being dropped on save. Unauthenticated POST returns 401 (expected).
+- No migration was needed. `world_reward_varkarn_drops` and `world_reward_casindora_drops` were already applied.
+- Not checked: loading monstergate.online from this container (the network policy blocks the host).
+
+## 2026-12-05 08:20 UTC — Task R: hunter elbows, knees and thighs; lively character select
+- **Elbows** (`src/entities/hunterElbows.js`, new; `player.js`, `remote.js`, `hunterArms.js`):
+  - Free arms hang with a soft bend that breathes.
+  - Melee swings keep the elbows loaded and straighten only on the contact frame.
+  - On two-handed weapons the lead hand draws the second grip within about 93% of the support arm's reach (`pullLeadGrip`), so the support elbow stays bent too. It is drawn again after chest clearance.
+  - Measured (same body): support elbow about 40° through wind-up and recovery and about 20° at the hit, where it was 4-15°. Local and other players match within a few degrees.
+- **Other players' arms:** `RemoteHunter` now eases its arms from its own stored pose, not from the joints. This fixes IK corrections piling up over frames.
+- **Knees and thighs** (`hunterGait.js`):
+  - More knee give under load.
+  - The thigh drives forward with the folding knee late in the swing: about 41° forward at a walk and 59° at a run, with the knee up to about 90°.
+  - Standing knees stay soft, a little more with a weapon out.
+- **Character select and create** (`src/entities/hunterIdle.js`, new; `src/world/camp.js`):
+  - Each hunter breathes and shifts its weight from leg to leg; the pelvis slides and drops and the chest counters.
+  - Knees and elbows stay soft, and the weapon arm is bent and hefts the weapon now and then.
+  - The head glances around, meets the camera, looks down at the weapon or the ground, and stretches the neck now and then.
+- **Tests:** `tests/hunter-idle.test.js` (new).
+- **Verification:**
+  - `npx vite build`: ok.
+  - `npm test`: 1055/1055.
+  - Server tests: 120/120.
+  - `node server/scripts/smoke.mjs`: ok.
+  - Headless Chromium on the dev server: close-ups of the character-select lineup over about 6 s show head turns, weight shifts and bent arms, with no page errors. Side frames of a greatsword walk, run and swing show the knee fold and the thigh drive.
+- **Not verified:**
+  - Motion at real frame rate (judged from still frames).
+  - Two real clients side by side on World 1.
+  - The live site.
+  - Movement, attack, evade, quest and village by hand in a full play-through; covered by tests and frames only.
+- **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`. Not merged, not deployed.
+
+## 2026-12-05 UTC — Task S: Game Menu and Options window
+- **Game Menu** (settings button, T): a short list in the runestone theme. It holds Options, Catalog, World Creator (moderators only), Keybindings, Account & Wallet, Fullscreen, Character Select, Log Out and Return to Game, with a footer showing the player and the build.
+- **Options** (`src/ui/options.js`, `src/ui/options.css`, new):
+  - Game and Account tabs, a search box and a category sidebar. Pages:
+    - System: Audio, Graphics.
+    - Gameplay: Controls, Interface, World, Keybindings.
+    - Account: Account, Wallet, Session.
+    - Debug: only with `?debug=1`.
+  - Each page has a Defaults button. The footer has Game Menu (back) and Close; Escape steps back to the Game Menu.
+  - All the old settings are kept. Connecting a Klever wallet now lives under Account → Wallet.
+- **Keybindings** (`src/engine/keybinds.js`, new; `input.js`):
+  - A Command / Key 1 / Key 2 table. Click a key, press a new one; a key taken from another command is named.
+  - Buttons: Reset to Default, Unbind Key, Okay, Cancel.
+  - Saved per browser in `localStorage` as changes from the defaults. Escape and Tab cannot be bound.
+  - The menu column's key hints follow the bindings.
+- **Audio:** new master volume slider; sound on/off and volume are remembered (`localStorage`). No server or database change.
+- **Tests:** `tests/keybinds.test.js` (new, 7). 13 source-grep tests now read `options.js` too.
+- **Verification:**
+  - `npx vite build`: ok.
+  - `npm test`: 1062/1062.
+  - Server tests: 120/120.
+  - `node server/scripts/smoke.mjs`: ok.
+  - Headless Chromium, desktop 1280×800 and phone 390×844:
+    - Game Menu, every Options page, search, Account and Wallet.
+    - Rebinding Move forward key 2 to O worked live and was saved.
+    - Real key presses: W moves, J attacks, Space rolls, T opens the Game Menu, Esc closes, Q opens the quest log.
+    - After rebinding, O moves and W no longer does.
+    - No page errors.
+- **Not verified:**
+  - Signed-in email account wallet connect flow (needs a real account; the existing `mountWalletSettings` is reused unchanged).
+  - Touch rebinding (touch has no keys; shows a note).
+  - Village interactions and quest progress by hand (unchanged code; covered by tests).
+  - The live site.
+- **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`. Not merged, not deployed.
+
+## 2026-12-05 UTC — Task T: complete quest system
+- **Task:** rebuild the quests from the ground up: 100 story quests over both continents, complete class lines, a line per skill, fair gold and XP.
+- **What changed:**
+  - Story: 100 quests in 10 acts of 10 (`src/data/story/`), Oakhollow to the closing of the Gate; the 17 shipped story quests keep their ids and sit inside the acts. 84 places visited, every den entered, every World 1 monster hunted.
+  - Class lines: 17 quests each for Warrior, Ranger, Mage and Paladin, level 1 to 90 (`src/data/classQuests.js`, `src/data/classLate/`).
+  - Skill lines: 10 quests each for mining, smithing, cooking, woodcutting, firemaking, fletching and enchanting, 11 for fishing (`src/data/skillQuests/`). 249 quests in all.
+  - Rewards are computed from quest level and length (`src/data/questRewards.js`); quests now pay XP as well as gold; skill quests pay XP in their own skill.
+  - Engine: new step kinds (`skill`, `level`, `act`), a shared place registry (`src/data/questPlaces.js`), act hooks for equipping, buying, smelting, forging, fletching, fires, cooking, enchanting, banking, bounties, sailing, rifts and Exchange listings. Journal window has a line filter and shows level and reward.
+  - World 1 server: 349 overworld monster posts on both continents (`server/overworld-posts.js`) and 11 new monster types, so quest hunts exist online. 475 server monsters.
+  - Changed requirements on shipped quests: the Gilantre errands need `road-east`; `keepassault` needs `ashen-road`. Story quests from level 10 open at 80% of their level.
+- **Verification (all run):**
+  - `npx vite build`: built.
+  - `npm test`: 1070 pass, 0 fail. Includes a walk of every quest to its reward for each class, and reward fairness checks.
+  - `cd server && npm test`: 120 pass, 0 fail.
+  - `node server/scripts/smoke.mjs`: ok.
+  - Local World 1 server, headless Chromium, signed-in test hunter: six server orc scouts stood at the Brookside camp; three killed through the normal attack path; "Smoke over Brookside" read 3 of 6 with its journal pages. Journal window opened with the story and skill filters; no page errors.
+- **Not verified:**
+  - A full hand play-through of the 249 quests (covered by the automated walk only).
+  - Kills of the other new server monster types on World 1 (same code path as the orc scouts).
+  - Movement, evade and village interactions by hand (code unchanged; tests pass).
+  - The live site.
+- **Known limits:** `light` and `cook` steps cannot check where the hunter stands. No quest uses buying from the Exchange, since it needs another hunter's listing. The broker "Odila Vane" shares Edrik Vane's surname; not yet explained in the story.
+- **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`. Not merged, not deployed.
+
+## 2026-12-05 hunters start as their chosen class; admin dashboard tracks every purchase (KLV, CRO, SOL)
+- Unsworn: `Roster.migrate()` and the legacy `loadRaw()` branch made classless hunters named after the account out of stray saves or a new account's server record (seen live in hunter_account_save_history). Both now adopt only a hunt that already has a class (`sworn()`); every new hunter comes from the create screen with the class picked there. Tests: tests/roster-new-account.test.js.
+- Admin dashboard (Subscriptions tab and dashboard cards):
+  - dollar totals: all sales and this month, split into Gate Pass and character slots;
+  - one card per token (KLV, CRO, SOL) with real logos, token total and dollar value;
+  - sales by month in USD across all tokens;
+  - sold by product (Gate Pass 1/6/12 months, character slot);
+  - a purchase log of every buy (time, product, token amount, USD, buyer hunter and email, explorer link);
+  - a subscriber list (active or ended, paid or free pass, days left, total spent, last purchase).
+  - The admin function now reads each payment's quote (USD price, term) and the buyer's email and hunter name.
+- Verification: `npm test` 1276/1276; `npx vite build` ok; `node server/scripts/smoke.mjs` ok; local browser create-screen probe kept the Mage class into World 1.
+
+## 2026-12-05 mage class improvement run (casts, cast animations, staffs / wands / books in hand)
+- Branch `ccr-80cef709-3xdis5` first merged current main (99 commits) with the war staff commit kept; `tests/warstaffs.test.js` now names the nine resculpted staffs (main added six newer staffs with their own builders: Morrow, Bell, Velth, Skyr, Quag, Grim — not resculpted).
+- Before: every mage skill played one of nine bare-hand arm poses; the staff or wand just rode in the fist, bolts left the chest, eight skills (Blink, Inferno, Blizzard, Storm Call, Arcane Missiles, Cataclysm, Absolute Zero, Tempest) borrowed another skill's animation and effect, and a spell book hung by the thigh.
+- Cast animations (`src/entities/skillPoses.js`, `src/entities/player.js`): skill poses can now key the weapon (`lv` aim in the hunter's frame, `wp` pitch, `wy` turn, `wr` roll, `two` support hand). All 17 active mage skills have their own timeline, each with a `staff` version worked in both hands (lance thrust, side sweep, jab, ground sweep, spin and plant, sky call and slam, upward rip, leap and plant, whirl overhead, levitate and drop) and a wand version with the book arm raised. `skillPose(id, heldKind)` picks the version; other hunters' figures are Players too, so they play the same one for what they hold.
+- Spells leave the focus (`src/systems/skillfx.js` `focusPos`, `spellMuzzle`, `atRelease`; `src/systems/skillcast.js`): Fireball, Frost Bolt, Spark and Arcane Missiles spawn at the staff head or wand tip on the release beat (0.09 s after the press, 0.06 s for Spark, on the effects clock so every screen agrees), held within 0.25 m of the line of fire and 0.95-1.45 m high. Chain Lightning's first arc starts at the focus. The cast flourish trail follows the staff head or wand tip instead of the hands.
+- Own effects: Arcane Missiles (three staggered violet homing missiles, own flight look), Blink (fold, streak, unfold), Inferno (flame wall on the rim, rising spiral), Blizzard (sky call, falling sleet, ice on the rim), Absolute Zero (three rings of standing ice, white lock), Storm Call / Tempest / Meteor / Cataclysm (a line of power from the focus into the sky).
+- Holding: a spell book beside a drawn wand is carried in the crook of the arm at the ribs, not hanging; the staff keeps both hands on it through every cast.
+- Gameplay changes to note: bolt spells release 0.06-0.09 s after the press instead of on it; Arcane Missiles fire 0.11 s apart and home (2.4) instead of all at once in a fan; Tempest also draws a small thunderclap ring at the caster (looks only). Costs, cooldowns, damage and ranges are unchanged.
+- Verification (final tree): `npm test` 1285/1285 (new `tests/mage-casts.test.js`, 7 tests); `npm run build` ok; `node server/scripts/smoke.mjs` ok (two clients, move + chat in sync). `npm run test:persistence` not run: persistence untouched.
+- Headless Chrome on the dev server, guest hunter, real effects against a live monster on level ground: all 17 skills with `budgestaff` and again with `budgewand` played their own animation and (Blink aside) damaged the monster; bolts left 2.0 m out with a staff and 1.6-1.7 m out with a wand, 1.1-1.45 m high; Blink moved 1.43 m (a well stood in the way). No page errors.
+- Other players: a second hunter's figure on this screen (RemoteHunter + playRemoteSkillFx) cast Fireball, Meteor, Ice Nova and Arcane Missiles with a staff and Frost Bolt with a wand: same animation id, both hands on the staff (support weight 1), focus aimed, and looks-only shots (dmg 0) from their staff head / wand tip.
+- Failure logged: the first play-through "missed" with Frost Bolt; the monster stood on a slope (harness), see failures.md.
+- Not verified: two real browsers over the World 1 server watching each other; a real GPU frame rate; the other eight catalogue staffs and other wands in the play-through (one of each was used); feel at normal frame rate (the headless run is about 2 frames a second). Not merged, not deployed.
+- Reflection (task end): two harness failures this session came from where the test monster stood (inside the staff's reach earlier, on a slope now). Proposal for the owner to approve: add a note to `agent-logs/team-workflow.md` that browser combat checks place the target on level ground at a stated range.
+
+## 2026-12-05 UTC — Merge and publish: quest rebuild, menus, hunter movement, mage rework, admin purchase log
+- Asked by the user: "merge and publish all upgrades and all of these chats".
+- Merged into `ccr-81a4e261-p4hmfr`:
+  - `origin/main` (96 commits: six Barrow Gate bosses, shared-world sweep, online only, gathering mirror, referrals, Tome/portals and more).
+  - `claude/hunter-enchantment-system-dmd2ji` (admin purchase log and subscriber list; hunters start as their chosen class).
+  - `ccr-80cef709-3xdis5` (nine war staffs resculpted; mage staff and wand casts).
+  - `ccr-d039e19a-ie5asf` was already on main (PR 447); nothing to merge. Older November branches and open PRs left alone, as before.
+- Conflicts and how they were settled:
+  - `src/data/quests.js`: main's six boss quests (`barrow`, `belfry`, `briarheart`, `thunderhold`, `drownedfen`, `lastsheaf`) moved into `src/data/gateQuests.js` as a journal line "The Barrow Gates". Ids, steps, givers and `minLevel` kept; quest level 75-99, size 4; rewards now from level and size like every other quest. Boss halls added to `questPlaces.js`.
+  - `src/entities/remote.js`: main's version kept (other hunters are now drawn by the Player code, so the elbow and knee work reaches them through `player.js`).
+  - `src/entities/player.js`: both sides kept (imports; resting elbow bend plus the mage branch's book-in-the-crook pose).
+  - `src/ui/hud.js` / `src/ui/options.js`: Game Menu kept; main's Refer & Earn added to it; Solo world button and the time skip removed from Options, as main did.
+  - `server/content.js`, `src/engine/audio.js`, `src/main.js`: both sides kept.
+  - Tests updated: den tests read boss quest places from `questPlaces.js`; the referral test finds the button in `options.js`; village hens are exempt from "every monster is hunted".
+- Verified on the merged tree (all run):
+  - `npx vite build`: ok.
+  - `npm test`: 1311/1311.
+  - `cd server && npm test`: 147/147. `node server/scripts/smoke.mjs`: ok.
+  - `npm run test:persistence`: 41/41.
+  - Local World 1 and headless Chromium (dev guest hunt, then a dev-token World 1 session): Game Menu shows Options, Catalog, Keybindings, Account & Wallet, Fullscreen, Character Select, Log Out; journal lists all five lines; three server orc scouts killed and "Smoke over Brookside" read 3 of 6. No page errors.

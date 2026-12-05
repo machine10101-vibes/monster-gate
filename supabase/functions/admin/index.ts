@@ -126,13 +126,35 @@ async function allRows(admin: Admin, table: string, columns: string, orderBy: st
 
 async function subscriptions(admin: Admin): Promise<Response> {
   const memberships = await allRows(admin, "memberships", "user_id, expires_at", "user_id");
-  const payments = await allRows(admin, "membership_payments", "tx_hash, user_id, chain, product, amount_atomic::text, created_at", "tx_hash");
+  const payments = await allRows(admin, "membership_payments", "tx_hash, user_id, chain, product, amount_atomic::text, quote_id, created_at", "tx_hash");
   if (memberships.failed || payments.failed) return json({ error: "The subscription record could not be loaded." }, 503);
+  // What each purchase cost in dollars (its quote) and who bought it, for the purchase log and subscriber list.
+  const quotes = new Map<string, Record<string, unknown>>();
+  const quoteIds = [...new Set(payments.rows.map((r) => r.quote_id).filter(Boolean).map(String))];
+  for (let i = 0; i < quoteIds.length; i += 200) {
+    const { data } = await admin.from("membership_quotes").select("id, usd_amount, duration_days").in("id", quoteIds.slice(i, i + 200));
+    for (const q of data || []) quotes.set(String(q.id), q);
+  }
+  const people = new Map<string, { email: string; name: string }>();
+  const userIds = [...new Set([...memberships.rows, ...payments.rows].map((r) => r.user_id).filter(Boolean).map(String))];
+  for (let i = 0; i < userIds.length; i += 200) {
+    const ids = userIds.slice(i, i + 200);
+    const [accounts, chars] = await Promise.all([
+      admin.from("hunter_accounts").select("user_id, email").in("user_id", ids),
+      admin.from("characters").select("user_id, name").in("user_id", ids),
+    ]);
+    for (const a of accounts.data || []) people.set(String(a.user_id), { email: String(a.email || ""), name: "" });
+    for (const c of chars.data || []) {
+      const who = people.get(String(c.user_id)) || { email: "", name: "" };
+      who.name = String(c.name || "");
+      people.set(String(c.user_id), who);
+    }
+  }
   const owed = await admin.from("referral_rewards")
     .select("id, referrer_id, chain, amount_atomic::text, usd_amount, payout_address, created_at")
     .eq("status", "pending").order("created_at", { ascending: true }).limit(1000);
   return json({
-    subscriptions: summarizeSubscriptions({ memberships: memberships.rows, payments: payments.rows }),
+    subscriptions: summarizeSubscriptions({ memberships: memberships.rows, payments: payments.rows, quotes, people }),
     referralPayouts: owed.error ? null : await referralPayouts(admin, owed.data || []),
   });
 }

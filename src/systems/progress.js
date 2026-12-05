@@ -187,6 +187,7 @@ export class Progress {
     if (!PORTAL_IDS.has(id) || this.knowsPortal(id)) return false;
     this.data.portals = this.knownPortals().concat(id);
     this.save();
+    this.act('portal', 1, id);
     return true;
   }
 
@@ -352,6 +353,7 @@ export class Progress {
     }
     if (g.forgeXp > 0) this.addXp('smithing', g.forgeXp);
     this.save();
+    this.act('forge', 1, id);
     if (g.slot === 'quiver') {
       if (!this.data.ammo && this.good('iron_arrow') > 0) this.data.ammo = 'iron_arrow';
       this.refillQuiver();
@@ -394,6 +396,7 @@ export class Progress {
     else this.data.weapon = off ? null : id;
     if (!off && g.type === 'weapon') this.enforceShieldRule();
     this.save();
+    if (!off) this.act('equip', 1, g.type);
     if (g.slot === 'quiver') {
       if (off) this.dumpQuiver();
       else {
@@ -585,6 +588,7 @@ export class Progress {
     const s = this.data.skills;
     s.learned[id] = this.talentRank(id) + 1;
     this.save();
+    this.act('talent', 1, id);
     return true;
   }
 
@@ -606,6 +610,7 @@ export class Progress {
     this.data.gold = (this.data.gold | 0) - sk.gold;
     this.data.skills.trained[id] = true;
     this.save();
+    this.act('train', 1, id);
     return true;
   }
 
@@ -650,6 +655,7 @@ export class Progress {
     this.data.gold = (this.data.gold | 0) - PETS[id].gold;
     this.data.pets = normalizePets({ owned: [...this.pets.owned, id], active: id });
     this.save();
+    this.act('tame', 1, id);
     return true;
   }
 
@@ -686,6 +692,7 @@ export class Progress {
     this.onSpend?.('gold', 'gold', learnGold(e));
     this.data.enchantsKnown = { ...this.data.enchantsKnown, [id]: true };
     this.save();
+    this.act('learn-enchant', 1, id);
     return true;
   }
 
@@ -721,6 +728,7 @@ export class Progress {
     this.data.enchants = { ...this.data.enchants, [gearId]: id };
     const level = this.addXp('enchanting', applyXp(e));
     this.save();
+    this.act('enchant', 1, id);
     return { level };
   }
 
@@ -729,6 +737,11 @@ export class Progress {
     const weapon = this.enchantOf(this.data.weapon);
     const armor = ARMOR_SLOTS.map((s) => this.enchantOf(this.data.armor?.[s])).filter(Boolean);
     return { weapon, armor, all: weapon ? [weapon, ...armor] : armor };
+  }
+
+  /** Tell the journal the hunter did something a quest step can ask for (see src/data/questActs.js). */
+  act(name, n = 1, detail = null) {
+    try { this.onAct?.(name, n, detail); } catch { /* a quest hook must never break play */ }
   }
 
   /* ----------------------------- skill levels ----------------------------- */
@@ -911,6 +924,7 @@ export class Progress {
     for (const [good, need] of rec.ins) this.takeGood(good, need * n);
     this.addGood(rec.out, rec.n * n);
     if (rec.xp > 0) this.addXp('smithing', rec.xp * n);
+    this.act('smelt', n * rec.n, id);
     return n * rec.n;
   }
 
@@ -934,6 +948,7 @@ export class Progress {
     if (n < 1) return 0;
     this.takeGood(bar, n);
     this.addGood(head, n * HEADS_PER_BAR);
+    this.act('arrowheads', n * HEADS_PER_BAR, metalId);
     return n * HEADS_PER_BAR;
   }
 
@@ -964,6 +979,7 @@ export class Progress {
     // shaping ammunition. Each log awards half to each skill.
     this.addXp('woodcutting', n * CARVING_XP_PER_SKILL);
     this.addXp('fletching', n * CARVING_XP_PER_SKILL);
+    this.act('carve', n * SHAFTS_PER_LOG, logId);
     return n * SHAFTS_PER_LOG;
   }
 
@@ -992,6 +1008,7 @@ export class Progress {
     this.takeGood('feather', n);
     this.addGood(arrow, n);
     this.addXp('fletching', n * arrowXp(metal));
+    this.act('fletch', n, metalId);
     return n;
   }
 
@@ -1179,6 +1196,7 @@ export class Progress {
       }
     }
     this.save();
+    this.act('store', 1, k);
     return true;
   }
 

@@ -1,4 +1,8 @@
 import { OAK_MAGE, OAK_PALADIN, OAK_RANGER, OAK_WARRIOR } from './oakTrainerQuests.js';
+import { WARRIOR_LATE } from './classLate/warrior.js';
+import { RANGER_LATE } from './classLate/ranger.js';
+import { MAGE_LATE } from './classLate/mage.js';
+import { PALADIN_LATE } from './classLate/paladin.js';
 
 /**
  * Class quest lines: one chain per class, from the Oakhollow trainer (oakTrainerQuests.js)
@@ -12,7 +16,7 @@ import { OAK_MAGE, OAK_PALADIN, OAK_RANGER, OAK_WARRIOR } from './oakTrainerQues
 const WARRIOR = [
   {
     id: 'warrior-oath', name: 'The Ironvow', series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
-    points: 2, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-oak-letter'], minLevel: 3, reward: { gold: 40 },
+    points: 2, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-oak-letter'], minLevel: 3, level: 3, size: 2,
     blurb: 'Brannoc Ironvow trains Gilantre\'s warriors. He wants to see you stand still before he sees you swing.',
     opening: 'The warrior trainer in Gilantre has a shield on his back with more dents than paint. He said a warrior is the one who stays when the others step back, and that he would teach me how, for gold, one lesson at a time.',
     steps: [
@@ -52,7 +56,7 @@ const WARRIOR = [
   },
   {
     id: 'warrior-steel', name: 'Steel Before Pride', series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
-    points: 2, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-oath'], minLevel: 3, reward: { gold: 60 },
+    points: 2, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-oath'], minLevel: 3, level: 3, size: 2,
     blurb: 'Brannoc wants you to know your metal before you trust your life to it.',
     opening: 'Brannoc says most dead warriors were killed by bad iron, not by monsters. He wants me to make a bar with my own hands and put it in front of Grimbold.',
     steps: [
@@ -89,9 +93,9 @@ const WARRIOR = [
   },
   {
     id: 'warrior-sand', name: 'Blood on the Sand', series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
-    points: 3, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-steel'], minLevel: 6, reward: { gold: 80 },
+    points: 3, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-steel'], minLevel: 8, level: 8, size: 2,
     blurb: 'The arena teaches footwork. The jungle teaches what happens when three things come at once.',
-    opening: 'Brannoc says I fight well against one thing. He wants to know what I do against three.',
+    opening: 'Brannoc says I fight well against one thing. He wants to know what I do against three, and he does not mean in the yard.',
     steps: [
       { id: 'brannoc-sand', kind: 'talk', npc: 'gtr_warrior', objective: 'Ask Brannoc about fighting more than one',
         lines: [
@@ -135,7 +139,7 @@ const WARRIOR = [
   },
   {
     id: 'warrior-crossing', name: 'The Steelborn Hall', series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
-    points: 3, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-sand'], minLevel: 10, reward: { gold: 110 },
+    points: 3, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-sand'], minLevel: 10, level: 10, size: 2,
     blurb: 'Brannoc sends you across the sea to Hagra Steelborn, who trains Falenstine\'s warriors and dislikes Gilantre\'s.',
     opening: 'Brannoc wrote a letter, folded it twice and told me not to read it. He said Hagra would read it out loud anyway.',
     steps: [
@@ -181,7 +185,7 @@ const WARRIOR = [
   },
   {
     id: 'warrior-cold', name: 'The Long Cold', series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
-    points: 3, giver: 'Hagra Steelborn', giverNpc: 'ftr_warrior', requires: ['warrior-crossing'], minLevel: 15, reward: { gold: 150 },
+    points: 3, giver: 'Hagra Steelborn', giverNpc: 'ftr_warrior', requires: ['warrior-crossing'], minLevel: 15, level: 15, size: 2,
     blurb: 'Hagra wants to know if your nerve holds in the cold, where the yetis hit twice and breathe frost.',
     opening: 'Hagra says fury burns hot and cold puts it out. She wants me to carry mine up a mountain of ice and bring it back lit.',
     steps: [
@@ -218,7 +222,7 @@ const WARRIOR = [
   },
   {
     id: 'warrior-field', name: 'Neither Banner', series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
-    points: 4, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-cold'], minLevel: 20, reward: { gold: 200 },
+    points: 4, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-cold'], minLevel: 20, level: 20, size: 3,
     blurb: 'Walk into the Endless Field between Hellspire and Dawnspire, and fight under neither banner.',
     opening: 'Brannoc says there is a war that never ends in the ash country, between black iron and white gold. He wants me to walk into the middle of it and stand for nobody.',
     steps: [
@@ -246,7 +250,7 @@ const WARRIOR = [
   },
   {
     id: 'warrior-oathkept', name: 'The Oath Kept', series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
-    points: 5, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-field'], minLevel: 25, reward: { gold: 400, gear: 'darkgreatsword' },
+    points: 5, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-field'], minLevel: 25, level: 25, size: 4, reward: { gear: 'darkgreatsword' },
     blurb: 'Climb to the Budge Nest and stand in front of its mother. Brannoc will not tell you the last lesson before you do.',
     opening: 'Brannoc says the last lesson is not a skill. It is a fight with something three times my size that never leaves its nest, and the nest is above the clouds.',
     steps: [
@@ -293,7 +297,7 @@ const WARRIOR = [
 const RANGER = [
   {
     id: 'ranger-path', name: 'A Wolf at Heel', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 2, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-oak-letter'], minLevel: 3, reward: { gold: 40 },
+    points: 2, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-oak-letter'], minLevel: 3, level: 3, size: 2,
     blurb: 'Sela Thornwick trains Gilantre\'s rangers and keeps a stable with a wolf, a boar and a cheetah.',
     opening: 'The ranger trainer in Gilantre smells like hay and bowstring wax. Behind her, in the stable, a boar snorted at me and something spotted watched from the dark stall.',
     steps: [
@@ -334,7 +338,7 @@ const RANGER = [
   },
   {
     id: 'ranger-boar', name: 'The Tusked One', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 2, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-path'], minLevel: 3, reward: { gold: 60 },
+    points: 2, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-path'], minLevel: 3, level: 3, size: 2,
     blurb: 'Sela\'s boar will not let anyone near it until it smells the field on you and is fed by your hand.',
     opening: 'The boar in Sela\'s stable has tusks like plough blades and a temper to match. Sela says it needs two things from me before it will follow: the smell of a fight with its wild cousins, and food from my hand.',
     steps: [
@@ -378,7 +382,7 @@ const RANGER = [
   },
   {
     id: 'ranger-canopy', name: 'Tracks on the Neck', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 3, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-boar'], minLevel: 6, reward: { gold: 80 },
+    points: 3, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-boar'], minLevel: 8, level: 8, size: 2,
     blurb: 'Sela wants you to read ground the way the elves of Silverleaf do.',
     opening: 'Sela says I see the monster and miss the ground it walked on. She wants me to learn tracks from the people who have been reading them longest.',
     steps: [
@@ -413,7 +417,7 @@ const RANGER = [
   },
   {
     id: 'ranger-sting', name: 'Sting and Feather', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 3, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-canopy'], minLevel: 10, reward: { gold: 110 },
+    points: 3, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-canopy'], minLevel: 10, level: 10, size: 2,
     blurb: 'Gather stings in the desert, learn what venom does from Lyra, and cross the sea to Corin Ashfeather.',
     opening: 'Sela says Corin Ashfeather in Falenstine knows more about poison and long shots than anyone alive. She also says he will not talk to me until I have handled a sting.',
     steps: [
@@ -453,7 +457,7 @@ const RANGER = [
   },
   {
     id: 'ranger-cheetah', name: 'Fast as the Spotted Cat', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 3, giver: 'Corin Ashfeather', giverNpc: 'ftr_ranger', requires: ['ranger-sting'], minLevel: 15, reward: { gold: 150 },
+    points: 3, giver: 'Corin Ashfeather', giverNpc: 'ftr_ranger', requires: ['ranger-sting'], minLevel: 15, level: 15, size: 2,
     blurb: 'Sela\'s cheetah will not follow a slow hunter. Learn speed from a scout, a pack of raptors, and a captain\'s smoking rack.',
     opening: 'Corin says the cheetah in Sela\'s stable is the one he gave her. He says it will only follow someone who can keep up.',
     steps: [
@@ -498,7 +502,7 @@ const RANGER = [
   },
   {
     id: 'ranger-pack', name: 'The Pack in the Pines', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 4, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-cheetah'], minLevel: 20, reward: { gold: 200 },
+    points: 4, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-cheetah'], minLevel: 20, level: 20, size: 3,
     blurb: 'Timberfang packs are pushing out of the Northern Forest. A ranger with a wolf at heel should know why.',
     opening: 'Sela says the wild wolves in the north are coming closer to the villages, and the pelts are turning up cheap at the Exchange. She wants to know which came first.',
     steps: [
@@ -536,7 +540,7 @@ const RANGER = [
   },
   {
     id: 'ranger-mark', name: 'The Ranger\'s Mark', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 5, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-pack'], minLevel: 25, reward: { gold: 400, gear: 'darkbow' },
+    points: 5, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-pack'], minLevel: 25, level: 25, size: 4, reward: { gear: 'darkbow' },
     blurb: 'Follow the herded packs to their source: the yetis of Rimecrown and the dragon in the Southford cave.',
     opening: 'Sela says the packs are being pushed out of the north by the yetis coming down off Rimecrown, and the yetis are being pushed by something too. She wants it found and finished.',
     steps: [
@@ -575,7 +579,7 @@ const RANGER = [
 const MAGE = [
   {
     id: 'mage-spark', name: 'The First Spark', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
-    points: 2, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-oak-letter'], minLevel: 3, reward: { gold: 40 },
+    points: 2, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-oak-letter'], minLevel: 3, level: 3, size: 2,
     blurb: 'Ilvaine Corso trains Gilantre\'s mages. She wants to know where your mana goes before she teaches you to spend it.',
     opening: 'The mage trainer in Gilantre keeps a candle lit on her table in broad daylight. She says it is so she can tell when a student is lying, because the flame leans.',
     steps: [
@@ -612,7 +616,7 @@ const MAGE = [
   },
   {
     id: 'mage-reed', name: 'Still Water', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
-    points: 2, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-spark'], minLevel: 3, reward: { gold: 60 },
+    points: 2, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-spark'], minLevel: 3, level: 3, size: 2,
     blurb: 'A mage who cannot sit still cannot aim. Ilvaine sends you to look at water and old stone.',
     opening: 'Ilvaine says my spells go where my eyes go, and my eyes go everywhere. She wants me to look at one thing for a long time.',
     steps: [
@@ -649,7 +653,7 @@ const MAGE = [
   },
   {
     id: 'mage-moonwell', name: 'The Moonwell', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
-    points: 3, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-reed'], minLevel: 6, reward: { gold: 80 },
+    points: 3, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-reed'], minLevel: 9, level: 9, size: 2,
     blurb: 'The elves of Silverleaf keep a moonwell that holds the jungle back. Ilvaine wants to know how.',
     opening: 'Ilvaine says the elves have been doing magic longer than Gilantre has had walls, and they do not sell lessons. She wants me to earn one.',
     steps: [
@@ -688,7 +692,7 @@ const MAGE = [
   },
   {
     id: 'mage-school', name: 'The School by the Sea', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
-    points: 3, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-moonwell'], minLevel: 10, reward: { gold: 110 },
+    points: 3, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-moonwell'], minLevel: 10, level: 10, size: 2,
     blurb: 'Cross to Falenstine, meet Maelis Vey and the Mage School, and learn what lightning asks of you.',
     opening: 'Ilvaine says fire and ice are things you make. Lightning is a thing you let through. For that she sends me across the sea.',
     steps: [
@@ -733,7 +737,7 @@ const MAGE = [
   },
   {
     id: 'mage-gloom', name: 'The Gloom Core', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
-    points: 3, giver: 'Maelis Vey', giverNpc: 'ftr_mage', requires: ['mage-school'], minLevel: 15, reward: { gold: 150 },
+    points: 3, giver: 'Maelis Vey', giverNpc: 'ftr_mage', requires: ['mage-school'], minLevel: 15, level: 15, size: 2,
     blurb: 'The Darksycle Dragon carries a crystal of condensed dusk in its chest. Maelis wants to know if it is the same magic as the gate.',
     opening: 'Maelis says the dragon in the Southford cave has a core in its chest that hums when it is near its owner. She wants me to find out what it hums.',
     steps: [
@@ -764,7 +768,7 @@ const MAGE = [
   },
   {
     id: 'mage-balance', name: 'Snow, Fire and Green Between', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
-    points: 4, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-gloom'], minLevel: 20, reward: { gold: 200 },
+    points: 4, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-gloom'], minLevel: 20, level: 20, size: 3,
     blurb: 'The Sunfeather elder says the spirits like a balance. Ilvaine wants you to feel both ends of it.',
     opening: 'Ilvaine says a mage who only knows one element is a candle. She wants me to be a hearth, and for that I have to stand in the snow and in the fire.',
     steps: [
@@ -797,7 +801,7 @@ const MAGE = [
   },
   {
     id: 'mage-gate', name: 'What the Gate Remembers', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
-    points: 5, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-balance'], minLevel: 25, reward: { gold: 400, gear: 'darkstaff' },
+    points: 5, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-balance'], minLevel: 25, level: 25, size: 4, reward: { gear: 'darkstaff' },
     blurb: 'Walk through the Monster Gate to the Budge Nest and put down the mother of the dragons whose hearts it forged.',
     opening: 'Ilvaine says if the gate is a forge, then the Giant Budge Dragon on the nest is the first thing it made. She wants me to go through the gate and end it, and to tell Mira first.',
     steps: [
@@ -844,7 +848,7 @@ const MAGE = [
 const PALADIN = [
   {
     id: 'paladin-vow', name: 'The First Vow', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 2, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-oak-letter'], minLevel: 3, reward: { gold: 40 },
+    points: 2, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-oak-letter'], minLevel: 3, level: 3, size: 2,
     blurb: 'Ser Aldous Brightmere trains Gilantre\'s paladins. He begins with the people you are meant to protect.',
     opening: 'The paladin trainer in Gilantre wears his armor polished and his boots muddy. He said the armor is for the monsters and the boots are for the people, and the boots matter more.',
     steps: [
@@ -881,7 +885,7 @@ const PALADIN = [
   },
   {
     id: 'paladin-watch', name: 'Watch at the Gate', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 2, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-vow'], minLevel: 3, reward: { gold: 60 },
+    points: 2, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-vow'], minLevel: 3, level: 3, size: 2,
     blurb: 'Stand a night\'s watch at the Monster Gate, the way the city guards stand at the bridges.',
     opening: 'Ser Aldous says a paladin stands watch the way a guard does, except nobody pays us and nobody relieves us.',
     steps: [
@@ -912,7 +916,7 @@ const PALADIN = [
   },
   {
     id: 'paladin-rest', name: 'Those Who Cannot Rest', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 3, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-watch'], minLevel: 6, reward: { gold: 80 },
+    points: 3, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-watch'], minLevel: 9, level: 9, size: 2,
     blurb: 'A fishing captain has a brother walking in the jungle oasis who should have been buried years ago.',
     opening: 'Ser Aldous had a letter from the fishing village. The captain there wants a paladin, not a hunter. He says that is a difference she understands.',
     steps: [
@@ -954,7 +958,7 @@ const PALADIN = [
   },
   {
     id: 'paladin-sunward', name: 'Dame Oriel', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 3, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-rest'], minLevel: 10, reward: { gold: 110 },
+    points: 3, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-rest'], minLevel: 10, level: 10, size: 2,
     blurb: 'Cross the sea to Dame Oriel Sunward, who will send you to a shrine, a pilgrim and a village with a leaking roof.',
     opening: 'Ser Aldous says Dame Oriel was his student once and is better than him now. He says that is the point of having students.',
     steps: [
@@ -996,7 +1000,7 @@ const PALADIN = [
   },
   {
     id: 'paladin-temple', name: 'The Fallen Temple', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 3, giver: 'Dame Oriel Sunward', giverNpc: 'ftr_paladin', requires: ['paladin-sunward'], minLevel: 15, reward: { gold: 150 },
+    points: 3, giver: 'Dame Oriel Sunward', giverNpc: 'ftr_paladin', requires: ['paladin-sunward'], minLevel: 15, level: 15, size: 2,
     blurb: 'The elves\' temple in the Silverrun Canopy fell long ago. Dame Oriel asks whether it should be raised or remembered.',
     opening: 'Dame Oriel says there was a temple in the Canopy on my side of the sea, older than any she knows. The elves lost it. She wants a paladin to go and ask them what they want done.',
     steps: [
@@ -1040,7 +1044,7 @@ const PALADIN = [
   },
   {
     id: 'paladin-dawnspire', name: 'Light That Burns', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 4, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-temple'], minLevel: 20, reward: { gold: 200 },
+    points: 4, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-temple'], minLevel: 20, level: 20, size: 3,
     blurb: 'The Holy Knights of Dawnspire are what a paladin becomes without mercy. The Demon Knights of Hellspire are what they fight. Face both.',
     opening: 'Ser Aldous says there is a white castle in the ash country full of knights with holy light and no hearts. He says every paladin should see them once, so they know what not to become.',
     steps: [
@@ -1078,7 +1082,7 @@ const PALADIN = [
   },
   {
     id: 'paladin-vowkept', name: 'The Vow Kept', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 5, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-dawnspire'], minLevel: 25, reward: { gold: 400, gear: 'holyhammer' },
+    points: 5, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-dawnspire'], minLevel: 25, level: 25, size: 4, reward: { gear: 'holyhammer' },
     blurb: 'Stand in the Endless Field and end the Wardens that keep the war going, with the people you fought for watching.',
     opening: 'Ser Aldous says the Keep Wardens are why the war between the keeps never ends. They take the light and the fire both and keep fighting. He wants it stopped, and he wants the people I fought for to know it was done.',
     steps: [
@@ -1127,8 +1131,8 @@ export const CLASS_QUEST_SERIES = {
 };
 
 export const CLASS_QUESTS = [
-  ...OAK_WARRIOR, ...WARRIOR,
-  ...OAK_RANGER, ...RANGER,
-  ...OAK_MAGE, ...MAGE,
-  ...OAK_PALADIN, ...PALADIN,
-];
+  ...OAK_WARRIOR, ...WARRIOR, ...WARRIOR_LATE,
+  ...OAK_RANGER, ...RANGER, ...RANGER_LATE,
+  ...OAK_MAGE, ...MAGE, ...MAGE_LATE,
+  ...OAK_PALADIN, ...PALADIN, ...PALADIN_LATE,
+].map((q) => ({ ...q, line: 'class' }));

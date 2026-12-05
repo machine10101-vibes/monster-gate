@@ -257,6 +257,6 @@ test('the quest line sends a hunter who has beaten Varkarn up onto Highreach Dow
   assert.ok(q.steps.some((s) => s.kind === 'visit' && s.spot === 'thunderholdaerie'));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('stormfledgling')));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('skyrend')));
-  assert.match(src('../src/main.js'), /thunderholdaerie: SKYREND_DEN\.hall,/);
+  assert.match(src('../src/data/questPlaces.js'), /\['thunderholdaerie', SKYREND_DEN, /);
   assert.ok(QUESTS.indexOf(q) > QUESTS.findIndex((x) => x.id === 'ironhide'));
 });

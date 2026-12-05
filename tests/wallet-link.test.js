@@ -321,7 +321,7 @@ test('?mockwallet is session-only and never a signup path', () => {
 
   assert.match(walletFn, /UNLINKED_MESSAGE/);
   assert.doesNotMatch(src('../src/wallet/link.js'), /createAccount/);
-  assert.match(src('../src/ui/hud.js'), /mountWalletSettings/);
+  assert.match((src('../src/ui/hud.js') + src('../src/ui/options.js')), /mountWalletSettings/);
   assert.match(src('../src/wallet/settings.js'), /Connect Klever wallet/);
   assert.match(src('../src/wallet/mock.js'), /MOCK WALLET/);
   assert.match(src('../src/wallet/mock.js'), /sessionStorage/);

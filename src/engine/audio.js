@@ -1,10 +1,31 @@
+export const AUDIO_STORAGE_KEY = 'mg-audio';
+/** Full volume's gain on the master bus (the mix was tuned at this level). */
+const FULL_GAIN = 0.55;
+
+/** The hunter's sound settings: on or off, and master volume 0-1. */
+export function readAudioSettings(store = typeof localStorage !== 'undefined' ? localStorage : null) {
+  try {
+    const saved = JSON.parse(store?.getItem(AUDIO_STORAGE_KEY) || 'null');
+    const volume = Number(saved?.volume);
+    return { enabled: saved?.enabled !== false, volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1 };
+  } catch {
+    return { enabled: true, volume: 1 };
+  }
+}
+
+export function writeAudioSettings(settings, store = typeof localStorage !== 'undefined' ? localStorage : null) {
+  try { store?.setItem(AUDIO_STORAGE_KEY, JSON.stringify({ enabled: !!settings.enabled, volume: settings.volume })); } catch { /* private mode */ }
+}
+
 const NOOP = () => {};
 const clock = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
 
 export class Audio8 {
   constructor() {
     this.ctx = null;
-    this.enabled = true;
+    const saved = readAudioSettings();
+    this.enabled = saved.enabled;
+    this.volume = saved.volume;
     this.master = null;
     this.last = {};
     // Set by the game while a far-off monster (or any monster behind the title screen) updates.
@@ -22,7 +43,7 @@ export class Audio8 {
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.55;
+    this.master.gain.value = this.gain;
     this.master.connect(this.ctx.destination);
     const len = this.ctx.sampleRate * 0.5;
     this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -30,9 +51,28 @@ export class Audio8 {
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   }
 
+  get gain() {
+    return this.enabled ? FULL_GAIN * this.volume : 0;
+  }
+
+  apply() {
+    if (this.master) this.master.gain.value = this.gain;
+    writeAudioSettings(this);
+  }
+
   toggle() {
-    this.enabled = !this.enabled;
-    if (this.master) this.master.gain.value = this.enabled ? 0.55 : 0;
+    this.setEnabled(!this.enabled);
+  }
+
+  setEnabled(on) {
+    this.enabled = !!on;
+    this.apply();
+  }
+
+  /** Master volume, 0-1. */
+  setVolume(v) {
+    this.volume = Math.min(1, Math.max(0, Number(v) || 0));
+    this.apply();
   }
 
   tone(freq, dur, type = 'square', vol = 0.2, slide = 0, delay = 0) {

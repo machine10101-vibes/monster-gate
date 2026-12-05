@@ -1,5 +1,7 @@
 import { MONSTERS } from '../data/catalog.js';
 import { QUESTS, questById } from '../data/quests.js';
+import { rewardText } from '../data/questRewards.js';
+import { LEVEL_SKILLS } from '../data/gathering.js';
 
 
 const TABS = [
@@ -14,6 +16,14 @@ function el(tag, className, html) {
   if (className) n.className = className;
   if (html != null) n.innerHTML = html;
   return n;
+}
+
+const LINES = [['all', 'All quests'], ['story', 'The story'], ['skill', 'Skill lines'], ['class', 'Class line'], ['gate', 'The Barrow Gates']];
+
+/** "Level 24" for a story or class quest, "Mining 20" for a skill quest. */
+function levelText(q) {
+  if (!q.level) return '';
+  return q.skill ? `${LEVEL_SKILLS[q.skill]?.name || q.skill} ${q.level}` : `Level ${q.level}`;
 }
 
 function lockText(q, journal) {
@@ -62,6 +72,7 @@ export function mountJournal(body, game) {
   const state = {
     tab: 'quests',
     sort: 'series',
+    line: 'all',
     beastSort: 'name',
     locked: true,
     done: false,
@@ -86,6 +97,7 @@ export function mountJournal(body, game) {
   const visibleQuests = () => {
     let rows = QUESTS.filter((q) => {
       if (!journal.classReady?.(q)) return false;
+      if (state.line !== 'all' && q.line !== state.line) return false;
       const st = journal.status(q.id);
       if (st === 'locked' && !state.locked) return false;
       if (st === 'done' && !state.done) return false;
@@ -177,6 +189,24 @@ export function mountJournal(body, game) {
       });
       label.appendChild(sel);
       box.appendChild(label);
+      if (state.tab === 'quests') {
+        const lineLabel = el('label', 'qj-sort');
+        const lineSel = document.createElement('select');
+        lineSel.id = 'qj-line';
+        for (const [id, name] of LINES) {
+          const o = document.createElement('option');
+          o.value = id;
+          o.textContent = name;
+          if (state.line === id) o.selected = true;
+          lineSel.appendChild(o);
+        }
+        lineSel.addEventListener('change', () => {
+          state.line = lineSel.value;
+          paint();
+        });
+        lineLabel.appendChild(lineSel);
+        box.appendChild(lineLabel);
+      }
 
       const filters = el('div', 'qj-filters');
       const checks = state.tab === 'beasts'
@@ -237,7 +267,8 @@ export function mountJournal(body, game) {
       const btn = el('button', `qj-item ${st}` + (state.selected === q.id ? ' on' : ''));
       btn.type = 'button';
       const mark = q.kind === 'miniquest' ? 'mini' : 'quest';
-      btn.innerHTML = `<i class="qj-gem ${mark}"></i><span><b>${q.name}</b><small>${q.series}</small></span>`;
+      const lvl = levelText(q);
+      btn.innerHTML = `<i class="qj-gem ${mark}"></i><span><b>${q.name}</b><small>${lvl ? lvl + ' · ' : ''}${q.series}</small></span>`;
       if (journal.row(q.id)?.unseen) btn.appendChild(el('em', 'qj-dot'));
       btn.addEventListener('click', () => {
         state.selected = q.id;
@@ -367,6 +398,7 @@ export function mountJournal(body, game) {
     const log = el('div', 'qj-log' + (state.overview || st === 'available' ? ' overview' : ' story'));
     if (state.overview || st === 'available') {
       log.appendChild(el('p', '', `<b>Series.</b> ${q.series}`));
+      if (q.level) log.appendChild(el('p', '', `<b>Written for.</b> ${levelText(q)}`));
       log.appendChild(el('p', '', `<b>From.</b> ${q.giver}`));
       log.appendChild(el('p', '', q.blurb));
       if (q.requires.length) {
@@ -374,7 +406,7 @@ export function mountJournal(body, game) {
       }
       const obj = journal.objective(q.id);
       log.appendChild(el('p', '', `<b>Now.</b> ${st === 'done' ? 'Complete.' : obj ? obj.text : 'Locked.'}`));
-      log.appendChild(el('p', '', `<b>Reward.</b> ${q.points} quest point${q.points === 1 ? '' : 's'} and ${q.reward.gold} gold.`));
+      log.appendChild(el('p', 'qj-reward', `<b>Reward.</b> ${[`${q.points} quest point${q.points === 1 ? '' : 's'}`, rewardText(q.reward, (id) => LEVEL_SKILLS[id]?.name || id)].filter(Boolean).join(', ')}.`));
       if (st === 'locked') log.appendChild(el('p', 'qj-lock', lockText(q, journal)));
     } else if (st === 'locked') {
       log.appendChild(el('p', '', q.blurb));

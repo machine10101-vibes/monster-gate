@@ -199,6 +199,6 @@ test('the quest line sends a seasoned hunter after Varkarn to the moor gate', ()
   assert.ok(q.steps.some((s) => s.kind === 'visit' && s.spot === 'antleredbarrow'));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('gloamhound')));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('morrowgaunt')));
-  assert.match(src('../src/main.js'), /antleredbarrow: MORROW_DEN\.hall,/);
+  assert.match(src('../src/data/questPlaces.js'), /\['antleredbarrow', MORROW_DEN, /);
   assert.ok(QUESTS.indexOf(q) > QUESTS.findIndex((x) => x.id === 'ironhide'));
 });

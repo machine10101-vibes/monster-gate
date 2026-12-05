@@ -246,7 +246,7 @@ test('the quest line sends a hunter who has beaten Varkarn down under the tithe 
   assert.ok(q.steps.some((s) => s.kind === 'visit' && s.spot === 'lastsheaf'));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('strawling')));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('grimthresh')));
-  assert.match(src('../src/main.js'), /lastsheaf: GRIMTHRESH_DEN\.hall,/);
+  assert.match(src('../src/data/questPlaces.js'), /\['lastsheaf', GRIMTHRESH_DEN, /);
   assert.ok(QUESTS.indexOf(q) > QUESTS.findIndex((x) => x.id === 'ironhide'));
   const boss = MONSTERS.find((m) => m.id === 'grimthresh');
   assert.ok(boss.habitat.includes('Hollin Fields') && boss.desc.length > 200 && boss.lore.length > 300, 'lore, desc and habitat');

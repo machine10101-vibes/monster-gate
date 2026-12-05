@@ -4,8 +4,9 @@
  * Everything is crusted with frost.
  */
 import { YETI as P } from '../data/yeti.js';
-import { J, lerp, shade, mix, hash3, sweep, curve, horn, crystal, furRing, bowShape, crossbowShape, pathBlade, rime, spiralGrip } from './monsterKit.js';
-import { HILT, prof, outline, shape, tooth, emboss, rect, poly, any, gem } from './greatswordKit.js';
+import { J, lerp, shade, mix, hash3, sweep, curve, tube, horn, crystal, furRing, bowShape, crossbowShape, pathBlade, rime, spiralGrip } from './monsterKit.js';
+import { HILT, prof, outline, shape, tooth, emboss, rect, poly, any, gem, wraps } from './greatswordKit.js';
+import { shaft, wood, staffGrip, cutGem, dangle, motes } from './staffKit.js';
 
 const FUR = [P.furLo, P.fur, P.furHi, P.furWhite];
 const ICE = { core: P.glowHi, mid: P.glow, skin: P.ice };
@@ -218,24 +219,54 @@ function frostSpear(K) {
   return c.done();
 }
 
+/**
+ * Frostheart War Staff: three great claws close on the frostheart, a cluster of cut glacier ice with a ring of
+ * shards adrift round it. Fur at the collar, sinew lashings, fangs on cords and icicles hanging off it all.
+ */
 function frostStaff(K) {
   const c = K.ctx();
-  K.haft(c, K.THEMES.frost, -14, 90, 2, P.leather, 0);
-  spiralGrip(K, c, -6, 26, 2.2, P.leather, P.leatherLo, P.trimLo);
-  for (const z of [46, 66]) furRing(c, z, 2.6, 4, FUR, 519 + z, 0.9, 0.4);
+  const CUT = { hi: 0xf2fdff, mid: 0x86dcff, lo: 0x2f96e0, edge: 0xffffff };
+  const icicle = (x, y, z, l, r = 1.1) => tube(c, curve((t) => [x, y, z - t * l], l), (t) => lerp(r, 0.35, t), (t, d, xx, yy, zz) => J(t > 0.7 ? P.iceHi : t < 0.2 ? P.iceDeep : P.ice, xx, yy, zz, 525, 0.03));
   clawPommel(c, -15);
-  K.rod(c, 84, 92, 3.6, (x, y, z) => J(z === 88 ? P.trim : P.trimLo, x, y, z, 520, 0.04));
-  furRing(c, 86, 3.8, 7, FUR, 521, 1.5, 1);
-  // Three great claws cradling the frostheart.
-  for (let a = 0; a < 3; a++) {
-    const ang = a * 2.094 + 0.5;
-    horn(c, curve((t) => [Math.cos(ang) * (3 + Math.sin(t * 2.4) * 11), Math.sin(ang) * (3 + Math.sin(t * 2.4) * 11), 90 + t * 30], 34), 3, 0.6, CLAW, { ridges: 5 });
+  shaft(c, -14, 86, prof([0, 2], [0.86, 2], [1, 2.9]), wood(P.leather, 519));
+  staffGrip(c, { wrap: wraps.cross(P.leatherHi, P.leatherLo, 6, 518), ferrule: P.trimLo, riser: P.trim });
+  // Sinew lashings, each under a ruff of fur, with a fang swinging from the upper one.
+  for (const z of [44, 64]) {
+    shaft(c, z - 5, z - 1, 2.35, (x, y, zz, ang) => J(Math.floor(zz + ang * 1.2) & 1 ? P.fang : P.fangLo, x, y, zz, 517, 0.04));
+    furRing(c, z, 2.7, 4.5, FUR, 519 + z, 1, 0.5);
   }
-  crystal(c, [0, 0, 110], [0, 0, 1], 11, 7, ICE, { sides: 6 });
-  for (let a = 0; a < 6; a++) {
-    const ang = a * 1.047;
-    crystal(c, [Math.cos(ang) * 14, Math.sin(ang) * 14, 108 + Math.sin(a * 2.3) * 6], [Math.cos(ang) * 0.4, Math.sin(ang) * 0.4, 1], 4, 1.6, ICE);
+  for (const [x, y, l] of [[3, 0, 5], [-4, 1, 7], [0, -4, 4]]) {
+    dangle(c, [x, y, 59], l, P.leatherLo, (cc, cx, cy, cz) => tube(cc, curve((t) => [cx + 0.5, cy + 0.5, cz - t * 5], 5), (t) => lerp(1.25, 0.4, t), (t, d, xx, yy, zz) => J(t > 0.6 ? 0xffffff : t < 0.15 ? P.fangLo : P.fang, xx, yy, zz, 516, 0.03)));
   }
+  // Socket: a trim cup, a heavy ruff, icicles hanging from it.
+  shaft(c, 83, 91, prof([0, 3], [0.4, 3.5], [1, 4.5]), (x, y, z) => J(z === 87 || z === 91 ? P.trim : P.trimLo, x, y, z, 520, 0.04));
+  furRing(c, 85, 4, 8, FUR, 521, 1.6, 1);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.2;
+    icicle(Math.cos(a) * 5.2, Math.sin(a) * 5.2, 82, 4 + hash3(i, 0, 0, 526) * 5);
+  }
+  // Three great claws cradling the frostheart, rimed where the cold bites.
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.094 + 0.52;
+    const R = (t) => 3.4 + Math.sin(t * 2.45) * 11.2;
+    horn(c, curve((t) => [Math.cos(a) * R(t), Math.sin(a) * R(t), 90 + t * 33], 40), 3.3, 0.6, CLAW, { ridges: 6, seed: 527 });
+    // A knuckle of ice where each claw leaves the socket.
+    cutGem(c, [Math.cos(a) * 6, Math.sin(a) * 6, 93], [Math.cos(a), Math.sin(a), 0.5], 7, 2.2, CUT, { sides: 4, seed: 528 + i });
+  }
+  // The frostheart: one tall cut crystal and a cluster of lesser ones grown from its foot.
+  cutGem(c, [0, 0, 110], [0, 0, 1], 28, 6.6, CUT, { sides: 6, waist: 0.36, seed: 531 });
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.094 + 0.52 + 1.047;
+    cutGem(c, [Math.cos(a) * 4.6, Math.sin(a) * 4.6, 103], [Math.cos(a) * 0.55, Math.sin(a) * 0.55, 1], 15, 3, CUT, { sides: 6, waist: 0.4, edges: false, seed: 532 + i });
+  }
+  // A ring of shards adrift round it.
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const rr = 13.5 + (i & 1) * 1.5;
+    cutGem(c, [Math.cos(a) * rr, Math.sin(a) * rr, 112 + Math.sin(i * 2.3) * 5], [Math.cos(a) * 0.35, Math.sin(a) * 0.35, 1], 5 + (i % 3) * 1.5, 1.5, CUT, { sides: 4, waist: 0.45, seed: 536 + i });
+  }
+  motes(c, [0, 0, 114], 9, 15, 14, [P.glowHi, P.glow, 0xffffff], 546, 0.5);
+  rime(c, (x, y, z) => z > 30 && z < 82, [P.furWhite, P.iceHi], { chance: 0.1, seed: 547 });
   return c.done();
 }
 

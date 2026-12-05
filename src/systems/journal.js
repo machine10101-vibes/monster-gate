@@ -223,8 +223,9 @@ export class Journal {
     if (!q || !st?.started || st.done) return null;
     const step = q.steps[st.step];
     if (!step) return null;
-    const total = step.kind === 'kill' || step.kind === 'gather' ? step.count : 1;
-    const n = step.kind === 'kill' || step.kind === 'gather' ? Math.min(step.count, st.n || 0) : 0;
+    const counted = step.kind === 'kill' || step.kind === 'gather' || (step.kind === 'act' && step.count > 1);
+    const total = counted ? step.count : 1;
+    const n = counted ? Math.min(step.count, st.n || 0) : 0;
     return { text: step.objective, n, total, quest: q.name };
   }
 
@@ -337,7 +338,7 @@ export class Journal {
       if (this.status(q.id) !== 'active') continue;
       const st = this.row(q.id);
       const step = q.steps[st.step];
-      if (step?.kind !== 'gather' || step.fish !== fishId) continue;
+      if (step?.kind !== 'gather' || (step.fish || step.good) !== fishId) continue;
       st.n = Math.min(step.count, (st.n || 0) + count);
       if (st.n >= step.count) events.push(this.completeStep(q.id, step.journal));
       else {
@@ -348,9 +349,47 @@ export class Journal {
     return events;
   }
 
+  /**
+   * Something the hunter did that a quest step can ask for: forging, enchanting, lighting a fire, sailing,
+   * training a skill and so on. The names are listed in QUEST_ACTS (src/data/questActs.js).
+   */
+  onAct(act, amount = 1, detail = null) {
+    const events = [];
+    const count = Math.max(1, Math.min(999, Math.trunc(Number(amount) || 1)));
+    for (const q of QUESTS) {
+      if (this.status(q.id) !== 'active') continue;
+      const st = this.row(q.id);
+      const step = q.steps[st.step];
+      if (step?.kind !== 'act' || step.act !== act) continue;
+      if (step.only && !(Array.isArray(step.only) ? step.only.includes(detail) : step.only === detail)) continue;
+      const need = Math.max(1, step.count || 1);
+      st.n = Math.min(need, (st.n || 0) + count);
+      if (st.n >= need) events.push(this.completeStep(q.id, step.journal));
+      else {
+        this.persist();
+        events.push({ hud: true, questId: q.id });
+      }
+    }
+    return events;
+  }
+
+  /** Start every quest whose requirements and level are now met (a level gained since the last look). */
+  openAvailable() {
+    const events = [];
+    for (const q of QUESTS) {
+      if (this.status(q.id) !== 'available') continue;
+      const ev = this.start(q.id, true);
+      if (ev) events.push(ev);
+    }
+    if (events.length) this.persist();
+    return events;
+  }
+
   /** Visits and items already in the bag. Safe to call every few seconds. */
   pulse(pos, spots) {
     const events = [];
+    this.pulseN = (this.pulseN || 0) + 1;
+    if (this.pulseN % 12 === 0) events.push(...this.openAvailable());
     for (let guard = 0; guard < 4; guard++) {
       const hit = this.autoStep(pos, spots);
       if (!hit) break;
@@ -368,10 +407,12 @@ export class Journal {
       if (step.kind === 'visit') {
         const spot = spots?.[step.spot];
         if (!spot || !pos) continue;
-        if (Math.hypot(pos.x - spot.x, pos.z - spot.z) <= (step.radius || 12)) {
+        if (Math.hypot(pos.x - spot.x, pos.z - spot.z) <= (step.radius || spot.r || 12)) {
           return this.completeStep(q.id, step.journal);
         }
       }
+      if (step.kind === 'skill' && this.progress.level(step.skill) >= step.level) return this.completeStep(q.id, step.journal);
+      if (step.kind === 'level' && (Number(this.progress.hunterLevel) || 1) >= step.level) return this.completeStep(q.id, step.journal);
       if (step.kind === 'hold') {
         if (this.holds(step.goods)) return this.completeStep(q.id, step.journal);
         if (step.also && this.holds(step.also)) return this.completeStep(q.id, step.alsoJournal || step.journal);
@@ -411,12 +452,14 @@ export class Journal {
         questId: id,
         quest: q.name,
         gold: q.reward?.gold || 0,
+        xp: q.reward?.xp || 0,
+        skillXp: q.reward?.skillXp || null,
         gear: q.reward?.gear || null,
         points: q.points,
         started,
         fanfare: true,
         banner: ['Quest complete', q.name],
-        toast: started.length ? `New: ${started.join(', ')}` : `+${q.reward?.gold || 0} gold`,
+        toast: started.length ? `New: ${started.slice(0, 2).join(', ')}${started.length > 2 ? ` and ${started.length - 2} more` : ''}` : `+${q.reward?.gold || 0} gold`,
         hud: true,
         follow,
       };

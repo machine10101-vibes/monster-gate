@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { GEAR, MONSTERS, gearById } from '../src/data/catalog.js';
 import { QUESTS, questById } from '../src/data/quests.js';
+import { questGold } from '../src/data/questRewards.js';
 import { KNIGHT_TYPES } from '../src/data/knights.js';
 import {
   BOUNTY_HOUR_CAP,
@@ -51,8 +52,8 @@ function mockProgress(over = {}) {
 test('keep assault quest walks both keeps and the warden', () => {
   const q = questById('keepassault');
   assert.ok(q);
-  assert.deepEqual(q.requires, ['mark']);
-  assert.equal(q.reward.gold, 70);
+  assert.deepEqual(q.requires, ['ashen-road']);
+  assert.equal(q.reward.gold, questGold(q.level, q.size));
   assert.equal(q.reward.gear, 'ashenbrand');
   const kinds = q.steps.map((s) => `${s.kind}:${s.spot || s.types?.[0] || s.npc}`);
   assert.deepEqual(kinds, [
@@ -183,7 +184,7 @@ test('slice wiring: rift button, guest-session block, journal gear reward', () =
   assert.match(rift, /m\.def = \{ \.\.\.m\.def/);
   assert.match(session, /Sign in with an account to hunt with friends/);
   assert.match(journal, /gear: q\.reward\?\.gear/);
-  assert.match(main, /hellspire: this\.world\.demonKeep/);
+  assert.match(src('../src/data/questPlaces.js'), /hellspire: world\?\.demonKeep/);
   // Quest gear is delivered through the journal, which keeps it owed while the bag is full.
   assert.match(main, /deliverQuestGear\(e\.gear/);
   assert.match(main, /journal\.deliverGear\(id\)/);

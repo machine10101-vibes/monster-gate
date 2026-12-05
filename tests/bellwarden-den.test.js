@@ -202,6 +202,6 @@ test('the quest line sends a seasoned hunter down to the drowned church', () => 
   assert.ok(q.steps.some((s) => s.kind === 'visit' && s.spot === 'sunkenbelfry'));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('shellscuttler')));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('bellwarden')));
-  assert.match(src('../src/main.js'), /sunkenbelfry: BELLWARDEN_DEN\.hall,/);
+  assert.match(src('../src/data/questPlaces.js'), /\['sunkenbelfry', BELLWARDEN_DEN, /);
   assert.ok(QUESTS.indexOf(q) > QUESTS.findIndex((x) => x.id === 'ironhide'));
 });

@@ -6,6 +6,7 @@
  * mine, fish, and boss posts match the client.
  */
 
+import { OVERWORLD_POSTS } from './overworld-posts.js';
 import { cleanZone, cleanLook } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
@@ -71,6 +72,18 @@ export const STATS = {
   // The Ironhide Hollow, through the Monster Gate west of the Oasis.
   tuskbeetle: { name: 'Tusk Beetle', level: 160, hp: 560, dmg: 8, speed: 4.0, aggro: 16, respawn: 45 },
   varkarn: { name: 'Varkarn the Unbreakable', level: 340, hp: 4800, dmg: 16, speed: 2.6, aggro: 32, respawn: 120 },
+  // Overworld packs on both continents (posts in server/overworld-posts.js). Stats match the client's models (src/entities/monsters.js).
+  orcscout: { name: 'Orc Scout', level: 4, hp: 36, dmg: 4, speed: 2.7, aggro: 11, respawn: 20 },
+  pirate: { name: 'Pirate', level: 5, hp: 70, dmg: 4, speed: 3, aggro: 12, respawn: 25 },
+  tiger: { name: 'Bengal Tiger', level: 6, hp: 120, dmg: 5, speed: 4.4, aggro: 13, respawn: 30 },
+  raptor: { name: 'Battle Raptor', level: 6, hp: 90, dmg: 4, speed: 4.8, aggro: 13, respawn: 30 },
+  scorpion: { name: 'Desert Scorpion', level: 6, hp: 90, dmg: 5, speed: 4.2, aggro: 12, respawn: 30 },
+  cursedpirate: { name: 'Cursed Pirate', level: 7, hp: 110, dmg: 6, speed: 3.1, aggro: 13, respawn: 30 },
+  timberwolf: { name: 'Timberfang Wolf', level: 8, hp: 80, dmg: 4, speed: 5, aggro: 14, respawn: 30 },
+  snowyeti: { name: 'Ravenous Snow Yeti', level: 9, hp: 210, dmg: 5, speed: 3, aggro: 13, respawn: 40 },
+  oasiscroc: { name: 'Oasis Crocodile', level: 80, hp: 900, dmg: 8, speed: 4.6, aggro: 14, respawn: 60 },
+  sandworm: { name: 'Sand Spine Worm', level: 125, hp: 1500, dmg: 9, speed: 4.6, aggro: 16, respawn: 90 },
+  trex: { name: 'Tyrant Rex', level: 200, hp: 1800, dmg: 11, speed: 3.6, aggro: 18, respawn: 120 },
   // The Antlered Barrow, through the Monster Gate on Wyndmere Moor.
   gloamhound: { name: 'Gloamhound', level: 170, hp: 600, dmg: 9, speed: 5.0, aggro: 16, respawn: 45 },
   morrowgaunt: { name: 'Morrowgaunt, the Barrow Stag', level: 360, hp: 5200, dmg: 17, speed: 2.8, aggro: 32, respawn: 120 },
@@ -344,6 +357,10 @@ export function createMonsters() {
   list.push(monster('grimthresh_0', 'grimthresh', GRIMTHRESH_DEN.nest.x, GRIMTHRESH_DEN.nest.z, GRIMTHRESH_DEN.floor, 'cave'));
   // Grandiose swims the pool at the end of the Drowned Grotto.
   list.push(monster('grandiose_0', 'grandiose', TIDE_DEN.lair.x, TIDE_DEN.lair.z, TIDE_DEN.water, 'cave'));
+  // The overworld packs of both continents: meadow, jungle, coast, desert, forest and ice (server/overworld-posts.js).
+  for (const [region, posts] of Object.entries(OVERWORLD_POSTS)) {
+    posts.forEach(([type, x, z, y], i) => list.push(monster(`wild_${region}_${type}_${i}`, type, x, z, y, zoneAt(x, z))));
+  }
   // Casindora's instances: the Durnhal Deeps, the Falenstine Sewers and the Copperhold Deep Mine (src/data/casindoraDens.js).
   for (const den of Object.values(CAS_DENS)) {
     denPosts(den).forEach((p, i) => list.push(monster(`${den.kind}_${p.type}_${i}`, p.type, p.x, p.z, casDenFloor(den, p.x, p.z), 'cave')));

@@ -6,10 +6,10 @@ import { QUALITIES, QUALITY_CHOICE_KEY, chooseBootQuality, qualityById, readSave
 const src = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
 
 test('settings offers Low, Medium, and High', () => {
-  const hud = src('src/ui/hud.js');
-  assert.match(hud, /class="gfx-switch"/);
+  const hud = (src('src/ui/hud.js') + src('src/ui/options.js'));
+  assert.match(hud, /choice\('gfx-switch'/);
   assert.match(hud, /QUALITIES\.map/);
-  assert.match(hud, /game\.setQuality\(btn\.dataset\.q\)/);
+  assert.match(hud, /\(id\) => game\.setQuality\(id\)/);
   assert.deepEqual(QUALITIES.map((q) => q.label), ['Low', 'Medium', 'High']);
 });
 

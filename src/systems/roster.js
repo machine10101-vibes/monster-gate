@@ -139,6 +139,11 @@ function plainChar(raw) {
   };
 }
 
+/** A hunt that has chosen its class: the only kind of save that may become a character without the create screen. */
+export function sworn(hunt) {
+  return !!hunt && typeof hunt === 'object' && !Array.isArray(hunt) && !!CLASSES[hunt.skills?.classId];
+}
+
 /** What the character list and the lineup show about a saved hunt. */
 export function summarize(hunt) {
   const p = new Progress();
@@ -226,7 +231,10 @@ export class Roster {
    */
   migrate() {
     const old = readJson(saveKey(this.owner), this);
-    if (!old) return;
+    // Only a real hunt is adopted: one that already chose its class. Anything else (an empty account record, a
+    // scratch save) would become a classless "Unsworn" hunter the player never made; every hunter is created
+    // on the character screen with the class the player picks there.
+    if (!sworn(old)) return;
     const name = defaultName(this.label);
     const c = { id: newId(), name, look: { ...DEFAULT_LOOK }, createdAt: Number(old.savedAt) || Date.now(), playedAt: Number(old.savedAt) || 0 };
     writeJson(this.huntKey(c.id), old);
@@ -395,7 +403,7 @@ export class Roster {
       this.persist();
       return;
     }
-    if (raw && typeof raw === 'object' && !this.chars.length) {
+    if (sworn(raw) && !this.chars.length) {
       const c = { id: newId(), name: defaultName(this.label), look: { ...DEFAULT_LOOK }, createdAt: Number(raw.savedAt) || Date.now(), playedAt: 0 };
       writeJson(this.huntKey(c.id), raw);
       this.chars = [c];

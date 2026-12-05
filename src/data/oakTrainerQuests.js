@@ -12,7 +12,7 @@ const EARLY = ['slime', 'voidslime', 'boar', 'wraith'];
 export const OAK_WARRIOR = [
   {
     id: 'warrior-oak-yard', name: "Garrick's Yard", series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
-    points: 1, giver: 'Mira', giverNpc: 'otr_warrior', requires: [], reward: { gold: 25 },
+    points: 1, giver: 'Mira', giverNpc: 'otr_warrior', requires: [], level: 1, size: 1,
     blurb: 'Mira says every warrior in the valley learned to stand from Garrick Stonebrow, the Warrior Trainer in Oakhollow.',
     opening: 'Mira looked at the way I carry my blade and pointed north-east. "Garrick Stonebrow. Warrior Trainer. He keeps a camp up the gate road, where the shouting bothers nobody. Go and let him shout at you. Everyone does."',
     steps: [
@@ -46,7 +46,7 @@ export const OAK_WARRIOR = [
   },
   {
     id: 'warrior-oak-iron', name: 'Iron and Leather', series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
-    points: 1, giver: 'Garrick Stonebrow', giverNpc: 'otr_warrior', requires: ['warrior-oak-yard'], minLevel: 2, reward: { gold: 30 },
+    points: 1, giver: 'Garrick Stonebrow', giverNpc: 'otr_warrior', requires: ['warrior-oak-yard'], minLevel: 2, level: 2, size: 1,
     blurb: 'Garrick wants your gear checked by Bram before he sends you after anything with tusks.',
     opening: 'Garrick tapped the straps on my shield and frowned. "Loose. Bram fixes that. Then the boars. A boar teaches you more about straps than I ever could."',
     steps: [
@@ -76,7 +76,7 @@ export const OAK_WARRIOR = [
   },
   {
     id: 'warrior-oak-letter', name: 'A Letter for Brannoc', series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
-    points: 1, giver: 'Garrick Stonebrow', giverNpc: 'otr_warrior', requires: ['warrior-oak-iron'], minLevel: 3, reward: { gold: 35 },
+    points: 1, giver: 'Garrick Stonebrow', giverNpc: 'otr_warrior', requires: ['warrior-oak-iron'], minLevel: 3, level: 3, size: 1,
     blurb: 'Garrick has taught you what a village can. Brannoc Ironvow in Gilantre teaches the rest.',
     opening: 'Garrick wrote something short on a scrap of hide and pressed it into my hand. "Brannoc Ironvow. Gilantre. He trained me. Do not read it, it says you are slow."',
     steps: [
@@ -101,11 +101,11 @@ export const OAK_WARRIOR = [
 export const OAK_RANGER = [
   {
     id: 'ranger-oak-wind', name: 'Wind in the Meadow', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 1, giver: 'Mira', giverNpc: 'otr_ranger', requires: [], reward: { gold: 25 },
+    points: 1, giver: 'Mira', giverNpc: 'otr_ranger', requires: [], level: 1, size: 1,
     blurb: 'Mira sends every new ranger to Wren Halloway, the Ranger Trainer in Oakhollow.',
     opening: 'Mira saw the bow on my back and the wolf at my heel. "Wren Halloway. Ranger Trainer. Her camp is west of town, between the two forest roads. She will tell you your wolf is smarter than you. She is usually right."',
     steps: [
-      { id: 'wren-first', kind: 'talk', npc: 'otr_ranger', objective: 'Find Wren Halloway, the Ranger Trainer at her camp west of Oakhollow, between the two forest roads',
+      { id: 'wren-first', kind: 'talk', npc: 'otr_ranger', objective: 'Find Wren Halloway, the Ranger Trainer, at her camp west of Oakhollow',
         lines: [
           'A wolf pup and a bow. Every ranger in this valley started with exactly that.',
           'I teach skills for gold, when your level can carry them. Talk to me any time to see what I have.',
@@ -135,7 +135,7 @@ export const OAK_RANGER = [
   },
   {
     id: 'ranger-oak-snare', name: 'Trouble in the Wheat', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 1, giver: 'Wren Halloway', giverNpc: 'otr_ranger', requires: ['ranger-oak-wind'], minLevel: 2, reward: { gold: 30 },
+    points: 1, giver: 'Wren Halloway', giverNpc: 'otr_ranger', requires: ['ranger-oak-wind'], minLevel: 2, level: 2, size: 1,
     blurb: 'Old Tobin\'s field is being torn up again, and Wren thinks it is time you tracked something on purpose.',
     opening: 'Wren pointed east with her chin. "Tobin\'s wheat. Something with tusks has been rooting in it. Ask him where, then go and find it."',
     steps: [
@@ -165,7 +165,7 @@ export const OAK_RANGER = [
   },
   {
     id: 'ranger-oak-letter', name: 'A Letter for Sela', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 1, giver: 'Wren Halloway', giverNpc: 'otr_ranger', requires: ['ranger-oak-snare'], minLevel: 3, reward: { gold: 35 },
+    points: 1, giver: 'Wren Halloway', giverNpc: 'otr_ranger', requires: ['ranger-oak-snare'], minLevel: 3, level: 3, size: 1,
     blurb: 'Wren has taught you the meadow. Sela Thornwick in Gilantre teaches the beasts.',
     opening: 'Wren tied a feather to a folded note and gave it to me. "Sela Thornwick. Gilantre. She keeps a stable with things in it you will want. Tell her the wind is in your favor."',
     steps: [
@@ -190,7 +190,7 @@ export const OAK_RANGER = [
 export const OAK_MAGE = [
   {
     id: 'mage-oak-sleeve', name: 'A Singed Sleeve', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
-    points: 1, giver: 'Mira', giverNpc: 'otr_mage', requires: [], reward: { gold: 25 },
+    points: 1, giver: 'Mira', giverNpc: 'otr_mage', requires: [], level: 1, size: 1,
     blurb: 'Mira sends every new mage to Edda Quillsworth, the Mage Trainer in Oakhollow.',
     opening: 'Mira noticed the scorch on my cuff and smiled. "Edda Quillsworth. Mage Trainer. Her camp is north-west of town, off the forest road. She has burned more sleeves than you have."',
     steps: [
@@ -224,7 +224,7 @@ export const OAK_MAGE = [
   },
   {
     id: 'mage-oak-philter', name: 'Focus and Philters', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
-    points: 1, giver: 'Edda Quillsworth', giverNpc: 'otr_mage', requires: ['mage-oak-sleeve'], minLevel: 2, reward: { gold: 30 },
+    points: 1, giver: 'Edda Quillsworth', giverNpc: 'otr_mage', requires: ['mage-oak-sleeve'], minLevel: 2, level: 2, size: 1,
     blurb: 'Edda says a mage who runs dry is just a person in a robe. Lira the alchemist can help with that.',
     opening: 'Edda tipped an empty vial at me. "You ran dry out there. I saw it. Go and see Lira about it, then try your spells on something that is already half dead."',
     steps: [
@@ -254,7 +254,7 @@ export const OAK_MAGE = [
   },
   {
     id: 'mage-oak-letter', name: 'A Letter for Ilvaine', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
-    points: 1, giver: 'Edda Quillsworth', giverNpc: 'otr_mage', requires: ['mage-oak-philter'], minLevel: 3, reward: { gold: 35 },
+    points: 1, giver: 'Edda Quillsworth', giverNpc: 'otr_mage', requires: ['mage-oak-philter'], minLevel: 3, level: 3, size: 1,
     blurb: 'Edda has taught you what a village teacher can. Ilvaine Corso in Gilantre teaches the rest.',
     opening: 'Edda sealed a letter with a drop of blue wax that was still faintly glowing. "Ilvaine Corso. Gilantre. We studied together. Do not let her tell you she was better. She was, but do not let her tell you."',
     steps: [
@@ -279,11 +279,11 @@ export const OAK_MAGE = [
 export const OAK_PALADIN = [
   {
     id: 'paladin-oak-prayer', name: 'The First Prayer', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 1, giver: 'Mira', giverNpc: 'otr_paladin', requires: [], reward: { gold: 25 },
+    points: 1, giver: 'Mira', giverNpc: 'otr_paladin', requires: [], level: 1, size: 1,
     blurb: 'Mira sends every new paladin to Sister Maren Dawnhollow, the Paladin Trainer in Oakhollow.',
     opening: 'Mira glanced at the hammer on my belt. "Sister Maren Dawnhollow. Paladin Trainer. Her camp is south-east of town, off the south road. She will ask you a question. Answer honestly, she can tell."',
     steps: [
-      { id: 'maren-first', kind: 'talk', npc: 'otr_paladin', objective: 'Find Sister Maren Dawnhollow, the Paladin Trainer at her camp south-east of Oakhollow, off the south road',
+      { id: 'maren-first', kind: 'talk', npc: 'otr_paladin', objective: 'Find Sister Maren Dawnhollow, the Paladin Trainer, at her camp south-east of Oakhollow',
         lines: [
           'The light found this valley long before the gate did. It found you too, or you would not be standing here.',
           'I teach skills for gold, when your level can carry them. Talk to me any time to see what I have.',
@@ -313,7 +313,7 @@ export const OAK_PALADIN = [
   },
   {
     id: 'paladin-oak-gate', name: 'Light at the Gate', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 1, giver: 'Sister Maren Dawnhollow', giverNpc: 'otr_paladin', requires: ['paladin-oak-prayer'], minLevel: 2, reward: { gold: 30 },
+    points: 1, giver: 'Sister Maren Dawnhollow', giverNpc: 'otr_paladin', requires: ['paladin-oak-prayer'], minLevel: 2, level: 2, size: 1,
     blurb: 'Sister Maren wants you to see the Monster Gate up close, and to meet what does not rest beside it.',
     opening: 'Sister Maren pressed a small sun charm into my palm. "Carry that to the gate. Look at it. Then the wraiths. They were people once. Remember that when you swing."',
     steps: [
@@ -339,7 +339,7 @@ export const OAK_PALADIN = [
   },
   {
     id: 'paladin-oak-letter', name: 'A Letter for Ser Aldous', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 1, giver: 'Sister Maren Dawnhollow', giverNpc: 'otr_paladin', requires: ['paladin-oak-gate'], minLevel: 3, reward: { gold: 35 },
+    points: 1, giver: 'Sister Maren Dawnhollow', giverNpc: 'otr_paladin', requires: ['paladin-oak-gate'], minLevel: 3, level: 3, size: 1,
     blurb: 'Sister Maren has given you the first prayers. Ser Aldous Brightmere in Gilantre teaches what comes after.',
     opening: 'Sister Maren folded a letter around a sprig of white heather. "Ser Aldous Brightmere. Gilantre. His boots will be muddy. That is how you know he is the right one."',
     steps: [

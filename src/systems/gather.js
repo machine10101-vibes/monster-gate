@@ -642,6 +642,7 @@ export class Gathering {
       return;
     }
     this.train('firemaking', s.tree.fireXp, true);
+    g.progress.act('light', 1, s.log);
     const n = s.node;
     const fire = this.spawnFire(n.x, n.y - 0.6, n.z, s.tree, { mine: true });
     // World 1 keeps the fire for everyone nearby, and for whoever comes by while it burns (syncFires).
@@ -881,6 +882,7 @@ export class Gathering {
     const added = this.bagGood(made, 1, s.fire.x, s.fire.y + 0.6, s.fire.z);
     const P = g.player.pos;
     this.train('cooking', burnt ? burnXp(fish) : fish.cookXp, true);
+    if (!burnt) g.progress.act('cook', 1, fish.id);
     if (added) {
       if (burnt) {
         g.hud.toast(`You burn the ${fish.name.toLowerCase()}.`, 1600);

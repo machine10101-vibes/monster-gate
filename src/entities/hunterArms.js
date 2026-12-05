@@ -284,3 +284,30 @@ export function seatCarried(model, grip) {
     grip.twinMeet = grip.slot.worldToLocal(offhand.getWorldPosition(new THREE.Vector3())).sub(grip.twin);
   }
 }
+
+const PULL_GRIP = new THREE.Vector3();
+const PULL_TARGET = new THREE.Vector3();
+const PULL_ROT = new THREE.Quaternion();
+const PULL_HAND = new THREE.Quaternion();
+
+/**
+ * Bring a long weapon's second grip within `reachFraction` of the left arm's length, keeping the strike's
+ * direction: the lead hand gives way toward the left shoulder by `weight` of the gap. A fraction short of 1
+ * leaves the support elbow bent; it reaches straight only when the caller allows the full length.
+ */
+export function pullLeadGrip(model, gripZ, weight, reachFraction = 0.99) {
+  const { armR, elbowR, hand, armL, elbowL, offhand, upper, heldSlot } = model;
+  const reach = (Math.abs(elbowL.position.y) + armGripOffset(offhand).length()) * reachFraction;
+  heldSlot.getWorldQuaternion(PULL_ROT);
+  for (let i = 0; i < 3; i++) {
+    heldSlot.localToWorld(PULL_GRIP.set(0, 0, gripZ));
+    upper.worldToLocal(PULL_GRIP).sub(armL.position);
+    const distance = PULL_GRIP.length();
+    if (distance <= reach) break;
+    const correction = PULL_GRIP.multiplyScalar((reach - distance) / distance);
+    upper.worldToLocal(hand.getWorldPosition(PULL_TARGET)).sub(armR.position).addScaledVector(correction, weight);
+    solveArm(armR, elbowR, hand, PULL_TARGET, 1, 1);
+    heldSlot.quaternion.copy(hand.getWorldQuaternion(PULL_HAND).invert().multiply(PULL_ROT));
+    heldSlot.updateWorldMatrix(true, false);
+  }
+}

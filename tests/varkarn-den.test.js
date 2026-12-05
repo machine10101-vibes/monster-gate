@@ -190,6 +190,6 @@ test('the quest line sends a seasoned hunter to the Oasis gate', () => {
   assert.ok(q.steps.some((s) => s.kind === 'visit' && s.spot === 'ironhidehollow'));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('tuskbeetle')));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('varkarn')));
-  assert.match(src('../src/main.js'), /ironhidehollow: VARKARN_DEN\.hall,/);
+  assert.match(src('../src/data/questPlaces.js'), /add\('ironhidehollow', VARKARN_DEN\.hall\.x, VARKARN_DEN\.hall\.z,/);
   assert.ok(QUESTS.indexOf(q) > QUESTS.findIndex((x) => x.id === 'budgenest'));
 });
