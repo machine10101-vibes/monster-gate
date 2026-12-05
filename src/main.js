@@ -91,7 +91,7 @@ import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, sca
 import { PETS } from './data/pets.js';
 import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
-import { GOODS } from './data/gathering.js';
+import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { BUDGE_NEST } from './data/budgeNest.js';
@@ -4269,7 +4269,9 @@ class Game {
     if (reward.kind === 'gold') { this.addGold(amount); return; }
     if (reward.kind === 'xp') {
       const levelled = this.progress.addXp(String(reward.id), amount);
-      if (levelled) this.hud.banner('Level up', `${reward.id} ${levelled}`, 2600);
+      // The same level-up as any other: banner, toast and the burst in the world that nearby hunters see too.
+      if (levelled && this.gather?.levelUp && LEVEL_SKILLS[String(reward.id)]) this.gather.levelUp(String(reward.id), levelled);
+      else if (levelled) this.hud.banner('Level up', `${reward.id} ${levelled}`, 2600);
       return;
     }
     if (reward.kind === 'gear') {

@@ -4,6 +4,7 @@ import { comboStep } from './attackCombos.js';
 import { lookOptions } from '../systems/roster.js';
 import { applyAct } from '../net/hunterAct.js';
 import { dropRemoteFx, playRemoteSwingFx, remoteWeapon, tickRemoteFx } from '../net/remoteFx.js';
+import { dropRemoteGather, tickRemoteGather } from '../systems/gatherFx.js';
 import { WATER_Y } from '../world/terrain.js';
 
 /*
@@ -372,6 +373,8 @@ export class RemoteHunter {
     b.dressHands();
     b.presentBody(dt);
     tickRemoteFx(this, dt);
+    // Their fishing line, and the chips, sparks and splashes of each stroke, as their own screen plays them.
+    tickRemoteGather(this.game, this);
     if (this.driven) return;
     const [sx, sy, vis] = this.game.screenOf(this.x, this.y + 2.15, this.z, true);
     const d = Math.hypot(this.x - this.game.player.pos.x, this.z - this.game.player.pos.z);
@@ -383,6 +386,7 @@ export class RemoteHunter {
 
   dispose() {
     dropRemoteFx(this);
+    dropRemoteGather(this);
     const b = this.body;
     this.game.scene.remove(b.obj);
     b.trail?.dispose?.();

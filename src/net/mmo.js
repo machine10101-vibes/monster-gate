@@ -732,6 +732,16 @@ export class MmoClient {
       this.view?.playRemoteSwing?.(msg);
       return;
     }
+    if (msg.type === 'gathered') {
+      // A shared node gave up its ore, log or fish, to this hunter or another: the same flourish on every screen.
+      this.game?.gather?.onGathered?.(msg, this.hunterFigure(msg.caster_id));
+      return;
+    }
+    if (msg.type === 'gather_fx') {
+      const who = this.hunterFigure(msg.caster_id);
+      if (who && who !== this.game?.player) this.game?.gather?.onGatherFx?.(msg, who);
+      return;
+    }
     if (msg.type === 'inspect_result') {
       this.game?.onInspectResult?.(msg);
       return;
@@ -776,8 +786,10 @@ export class MmoClient {
       if (msg.entities) this.entities = {
         monsters: msg.entities.monsters || [],
         nodes: msg.entities.nodes || [],
+        fires: msg.entities.fires || [],
       };
       this.syncAuthoritativeNodes();
+      this.game?.gather?.syncFires?.(this.entities.fires);
       this.syncAuthoritativeMonsters();
     } else if (msg.type === TYPES.delta) {
       const upsert = [];
@@ -888,8 +900,10 @@ export class MmoClient {
     this.entities = {
       monsters: patch(this.entities.monsters, entities.monsters),
       nodes: patch(this.entities.nodes, entities.nodes),
+      fires: patch(this.entities.fires || [], entities.fires),
     };
     this.syncAuthoritativeNodes();
+    if (entities.fires) this.game?.gather?.syncFires?.(this.entities.fires);
   }
 
   syncAuthoritativeNodes() {
@@ -1119,6 +1133,28 @@ export class MmoClient {
   sendSwing(swing) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || !swing) return false;
     this.ws.send(encode('swing', { combo: swing.combo || 0, dur: swing.dur }));
+    return true;
+  }
+
+  /** The figure of a hunter World 1 names: this hunter's own Player, or another hunter's figure; null if not in view. */
+  hunterFigure(id) {
+    const key = String(id || '');
+    if (!key) return null;
+    if (key === String(this.you?.id || '')) return this.game?.player || null;
+    return this.view?.actors?.get?.(key)?.remote?.body || null;
+  }
+
+  /** A level-up or a fish coming off the fire, for nearby hunters to see. Looks only. */
+  sendGatherFx(k, data = {}) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false) return false;
+    this.ws.send(encode('gather_fx', { k, id: String(data.id || ''), b: data.b ? 1 : 0 }));
+    return true;
+  }
+
+  /** A campfire this hunter just lit: World 1 keeps it for everyone nearby until it burns out. Looks only. */
+  lightFire(fire) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false || !fire) return false;
+    this.ws.send(encode('fire_light', { x: fire.x, y: fire.y, z: fire.z, tree: fire.tree, rot: fire.rot }));
     return true;
   }
 
