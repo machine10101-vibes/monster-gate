@@ -1534,3 +1534,16 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - **Folded in `ccr-d039e19a-ie5asf`** (new gait in `hunterGait.js`, arm and sheathing motions, `hunter-motion` tests) on the user's instruction. Only `src/entities/remote.js` conflicted: the gait is now the walking and running baseline of other hunters (arms, legs, knees, pelvis, torso); while a skill cast or a weapon combo plays, its keyed channels override the legs, knees, hips and torso as before, and the gait resumes after.
 - **Verified on the merged tree:** build ok; `npm test` 1032/1032; server smoke ok; headless gameplay play-through passed again (equip, move, roll, damaging swing with trail, faint and respawn, quest talk; no page or console errors). A remote hunter driven in the real game: walk and run swing the legs about ±0.5–0.6 rad with knee fold, a keyed swing drives the right arm to -2.2 rad at the hit, a cast plays its keys, the gait returns afterwards, no NaN in any bone angle.
 - **Not verified:** how the new gait looks (screenshots of it not reviewed); two real clients side by side on World 1; the admin edge function is still not redeployed (needs approval).
+
+## 2026-12-05 — Published PR 434 (Tasks O, P, Q)
+- Merged `origin/main` into `ccr-81a4e261-p4hmfr`. It brought in Enchanting, the two-handed sword resculpt and the walk/run work. Conflicts were only in the agent logs; both sides were kept.
+- Re-verified after the merge:
+  - `npx vite build`: ok.
+  - `npm test`: 1054/1054.
+  - Server tests 120/120. Smoke ok.
+  - Browser: the forge at Smithing 20 and the Catalog's Smithing-locked cards, with no page errors.
+- PR 434: CI `test-and-build` and `verify` passed. Merged as 799a5084.
+- Render deploy `dep-dc9puc0u01pc73avpvcg` for 799a5084: live.
+- Supabase `admin` edge function redeployed (version 12) from the repo files. Its `statBounds.js` now keeps `reqSmith` and the gear bonus fields; version 11 had neither, so bonus edits were also being dropped on save. Unauthenticated POST returns 401 (expected).
+- No migration was needed. `world_reward_varkarn_drops` and `world_reward_casindora_drops` were already applied.
+- Not checked: loading monstergate.online from this container (the network policy blocks the host).
