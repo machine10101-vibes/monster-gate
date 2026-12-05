@@ -40,7 +40,7 @@ import { BUILD_ID } from './buildId.js';
 import { FALENSTINE } from '../data/falenstine.js';
 import { FALENSTINE_MAP_MARKS } from '../data/falenstineCountry.js';
 import { applyHudLayout, layoutPlaymapLabels, measureHudSafeRects, measurePlateSize, nameplateHitsHud, nameplateOutsideViewport, nudgeAnchorOffRects, readQuestOpen, stackNameplates, writeQuestOpen } from './hudLayout.js';
-import { isWorldOnline, leaveOnlineWorld, onWorldPlayClick, paintWorldModePill, paintWorldPlayButton } from '../net/worldPlay.js';
+import { onWorldPlayClick, paintWorldModePill, paintWorldPlayButton } from '../net/worldPlay.js';
 import { QUALITIES } from '../engine/quality.js';
 import { canCreateWorld } from '../admin/gate.js';
 import { paintMonsterGateMarker, visibleMonsterGates } from './gateMarkers.js';
@@ -1324,7 +1324,7 @@ export class HUD {
       add(`<p id="wg-status" style="color:#cfe"></p>
         <div id="wg-rift">
           <button id="wg-rift-enter" class="wg-btn" type="button">Enter a rift</button>
-          <p id="wg-rift-note" style="color:#99a;font-size:13px">A short instanced hunt. Waves scale with the party. Guests can enter solo. Host and join stay account-only.</p>
+          <p id="wg-rift-note" style="color:#99a;font-size:13px">A short instanced hunt. Waves scale with the party.</p>
         </div>
         <div id="wg-lobby">
           <label class="wg-label">Your name</label>
@@ -1384,7 +1384,7 @@ export class HUD {
       const q = game.quality;
       const liveSearch = typeof location !== 'undefined' ? location.search : '';
       const rows = [
-        ['Switch world', '<span class="world-switch"><button id="set-world1" type="button">World 1</button><button id="set-world-solo" type="button">Solo</button></span>'],
+        ['World', '<span class="world-switch"><button id="set-world1" type="button">World 1</button></span>'],
         ['Graphics quality', `<span class="gfx-switch">${QUALITIES.map((item) => `<button type="button" class="gfx-opt${item.id === q.id ? ' on' : ''}" data-q="${item.id}">${item.label}</button>`).join('')}</span>`],
         ['Build', `<b id="set-build">${BUILD_ID}</b>`],
         ...(game.debug && !game.mmo && !game.worldView
@@ -1499,9 +1499,6 @@ export class HUD {
         search: liveSearch,
         onNeedSignIn: () => game.openSocialSignIn?.(),
       }));
-      document.getElementById('set-world-solo')?.addEventListener('click', () => {
-        if (isWorldOnline(liveSearch)) leaveOnlineWorld({ search: liveSearch });
-      });
       paintWorldModePill(document.getElementById('world-mode-pill'), { search: liveSearch });
       document.getElementById('set-spawn')?.addEventListener('click', () => game.debugSpawn?.());
       document.getElementById('set-spawn-tank')?.addEventListener('click', () => game.debugSpawnTank?.());

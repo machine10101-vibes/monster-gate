@@ -16,20 +16,27 @@
  *
  * Flags: ?mmo=1 mounts this module. ?mmo=1&mock=1 also starts a local crowd.
  * ?mmo=1&mockwake=1 simulates a 30s waking queue, then online.
- * ?mmo=1&mockwake=90 waits 90 seconds (Almost there…, Retry, Play offline).
+ * ?mmo=1&mockwake=90 waits 90 seconds (Almost there…, Retry, Leave hunt).
  * ?mmo=1&mock=1&mockerr=name_taken shows the hunter-name prompt and stays final.
  */
 
 import { lookOptions, cleanName as rosterCleanName, nameProblem } from '../systems/roster.js';
-import { leaveOnlineWorld } from './worldPlay.js';
 import { decorateFrame } from '../ui/theme.js';
 import { applyWeaponCursor } from '../ui/weaponCursor.js';
 import { playRemoteSkillFx } from './remoteFx.js';
 
 export const AUTH_SIGNIN_TITLE = 'Sign in to hunt online';
-export const AUTH_SIGNIN_MSG = 'Guests stay solo.';
+export const AUTH_SIGNIN_MSG = 'Monster Gate is played online. Sign in to join World 1.';
 export const AUTH_SIGNIN_BTN = 'Sign in';
-export const AUTH_SOLO_BTN = 'Play solo';
+export const AUTH_LEAVE_BTN = 'Leave hunt';
+
+/**
+ * World 1 still words its auth refusal for the days of solo play ("... Guests stay solo.").
+ * The refusal is recognised as before; the sentence about solo play is not shown to the hunter.
+ */
+export function authCopy(text) {
+  return String(text ?? '').replace(/\s*Guests stay solo[^.]*\.?/gi, '').trim();
+}
 
 /** Default World 1 spawn. Matches server/world.js spawnPose. */
 export const WORLD_SPAWN = { x: 72, y: 3.2, z: 72.5 };
@@ -850,9 +857,10 @@ export class WorldView {
   }
 
   latchAuthReject(extra) {
-    const msg = extra && typeof extra === 'object'
+    const raw = extra && typeof extra === 'object'
       ? String(extra.message || extra.detail || AUTH_SIGNIN_TITLE)
       : (String(extra || '').trim() || AUTH_SIGNIN_TITLE);
+    const msg = authCopy(raw) || AUTH_SIGNIN_TITLE;
     this.authReject = true;
     this.authOpen = true;
     this.status = STATUS.error;
@@ -988,7 +996,7 @@ export class WorldView {
         <div class="load-bar ww-bar"><i></i></div>
         <div class="ww-actions">
           <button type="button" class="start ww-retry">Retry</button>
-          <button type="button" class="start quiet ww-offline">Play offline</button>
+          <button type="button" class="start quiet ww-leave">${AUTH_LEAVE_BTN}</button>
         </div>
       </div>`;
     (document.getElementById('app') || document.body).appendChild(root);
@@ -996,9 +1004,9 @@ export class WorldView {
       e.preventDefault();
       this.retryWake();
     });
-    root.querySelector('.ww-offline').addEventListener('click', (e) => {
+    root.querySelector('.ww-leave').addEventListener('click', (e) => {
       e.preventDefault();
-      this.playOffline();
+      this.leaveHunt();
     });
     this.wakeUi = {
       root,
@@ -1050,12 +1058,14 @@ export class WorldView {
     this.requestReconnect();
   }
 
-  playOffline() {
+  /** Leave a hunt World 1 cannot carry right now. Back to the title screens; there is no offline play. */
+  leaveHunt() {
     this.wakeDismissed = true;
     this.hideWakeOverlay();
     this.stopWakeTick();
-    this.clearAuthLatch();
-    leaveOnlineWorld({ search: this.search });
+    const g = this.game;
+    if (typeof g?.onWorldAuthLeave === 'function') g.onWorldAuthLeave();
+    else this.clearAuthLatch();
   }
 
   syncNamePrompt() {
@@ -1138,7 +1148,7 @@ export class WorldView {
           <p class="wa-title">${AUTH_SIGNIN_TITLE}</p>
           <p class="wa-msg">${AUTH_SIGNIN_MSG}</p>
           <button type="button" class="start" id="world-auth-signin">${AUTH_SIGNIN_BTN}</button>
-          <button type="button" class="start quiet" id="world-auth-solo">${AUTH_SOLO_BTN}</button>
+          <button type="button" class="start quiet" id="world-auth-leave">${AUTH_LEAVE_BTN}</button>
         </div>`;
       (document.getElementById('app') || document.body).appendChild(root);
       created = true;
@@ -1146,7 +1156,7 @@ export class WorldView {
     root.classList.remove('hidden');
     root.hidden = false;
     const sign = root.querySelector('#world-auth-signin');
-    const solo = root.querySelector('#world-auth-solo');
+    const leave = root.querySelector('#world-auth-leave');
     if (sign && !sign.dataset.wvBound) {
       sign.dataset.wvBound = '1';
       sign.addEventListener('click', (e) => {
@@ -1154,15 +1164,15 @@ export class WorldView {
         this.onAuthSignIn();
       });
     }
-    if (solo && !solo.dataset.wvBound) {
-      solo.dataset.wvBound = '1';
-      solo.addEventListener('click', (e) => {
+    if (leave && !leave.dataset.wvBound) {
+      leave.dataset.wvBound = '1';
+      leave.addEventListener('click', (e) => {
         e.preventDefault();
-        this.onAuthSolo();
+        this.onAuthLeave();
       });
     }
     if (created) decorateFrame(root.querySelector('.wa-card'));
-    this.authUi = { root, sign, solo, created };
+    this.authUi = { root, sign, leave, created };
     this.unsubs.push(() => this.hideAuthPanel());
   }
 
@@ -1193,9 +1203,8 @@ export class WorldView {
     this.game?.openAccount?.('signin');
   }
 
-  onAuthSolo() {
-    this.clearAuthLatch();
-    this.playOffline();
+  onAuthLeave() {
+    this.leaveHunt();
   }
 
   applyHunterName(raw) {

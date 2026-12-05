@@ -847,14 +847,14 @@ export class MmoClient {
               return;
             }
             this.holdForAuth();
-            toast(this.game, msg.message || 'Sign in to hunt online. Guests stay solo.');
-            this.setStatus('error', { code: 'auth', message: msg.message || 'Sign in to hunt online.' });
+            toast(this.game, worldView.authCopy(msg.message) || 'Sign in to hunt online.');
+            this.setStatus('error', { code: 'auth', message: worldView.authCopy(msg.message) || 'Sign in to hunt online.' });
           });
           return;
         }
         this.holdForAuth();
-        toast(this.game, msg.message || 'Sign in to hunt online. Guests stay solo.');
-        this.setStatus('error', { code: 'auth', message: msg.message || 'Sign in to hunt online.' });
+        toast(this.game, worldView.authCopy(msg.message) || 'Sign in to hunt online.');
+        this.setStatus('error', { code: 'auth', message: worldView.authCopy(msg.message) || 'Sign in to hunt online.' });
         return;
       }
       if (msg.code === 'zone_full' && !this.you) {
@@ -1360,7 +1360,7 @@ export class MmoClient {
 
 /**
  * Mount the socket client. No-ops unless ?mmo=1 and not ?mock=1.
- * Without a server URL, or as a guest, the view stays offline.
+ * Without a server URL, or without an account session, the view stays disconnected.
  */
 export function attachMmo(game, view, opts = {}) {
   const search = opts.search ?? (typeof location !== 'undefined' ? location.search : '');
@@ -1369,7 +1369,7 @@ export function attachMmo(game, view, opts = {}) {
   const target = view || game?.worldView || worldView;
   if (isGuestSession(game, opts)) {
     target?.setStatus?.('offline');
-    toast(game, 'Sign in to hunt online. Guests stay solo on this device.');
+    toast(game, 'Sign in to hunt online.');
     return null;
   }
   const url = resolveWorldUrl(search, opts);

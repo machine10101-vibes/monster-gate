@@ -82,7 +82,7 @@ export function exchangeStatus(mmo, search = '') {
 }
 
 const OFFLINE_COPY = {
-  solo: ['The Exchange trades on World 1', 'Sign in and choose World 1 to browse, buy and sell with other hunters.'],
+  solo: ['The Exchange trades on World 1', 'It opens when your hunter is connected to World 1.'],
   connecting: ['Connecting to World 1', 'The Exchange will open automatically when your World 1 connection is ready.'],
   signin: ['World 1 sign-in required', 'Sign in again to use your World 1 gold and listings.'],
   replaced: ['World 1 is open on another device', 'Use the World 1 reconnect control if you want to play here instead.'],
@@ -472,7 +472,7 @@ export function mountExchange(body, game) {
       hero.append(pic, txt);
       form.appendChild(hero);
       if (it.max < 1) {
-        form.appendChild(el('p', 'ex-help bad', 'World 1 does not hold this one. Items earned in solo play stay in your own save; anything you gather, loot or buy online can be sold here.'));
+        form.appendChild(el('p', 'ex-help bad', 'World 1 does not hold this one. Anything you gather, loot or buy on World 1 can be sold here.'));
       } else {
         if (t.stack) {
           const qrow = el('div', 'ex-qtyrow');
