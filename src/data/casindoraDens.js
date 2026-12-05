@@ -1,0 +1,370 @@
+/**
+ * The three underground instances of Casindora, each a map of its own at far-off world coordinates like the other
+ * dens: the Durnhal Deeps (a giant cave system under the dwarf mountain, entered through the Gate of Durnhal), the
+ * Falenstine Sewers (a giant drain network under the royal city, entered by the stair on the harbour quay) and the
+ * Copperhold Deep Mine (galleries under the mining town holding every ore there is, entered by the town's adit).
+ *
+ * Pure data and plain functions, shared by the client's den builder (src/world/casindoraDens.js), the World 1 server
+ * (which spawns the dens' monsters and the mine's ore nodes, and cannot import the world builder) and the tests.
+ *
+ * Local cells: x across, z along; the hunter enters at the high-z end and walks north. A den is a set of rooms
+ * (round chambers, each with a floor level) joined by tunnels. Floors stay below the climb cap, and the slope along
+ * every tunnel is gentle enough to walk.
+ */
+import { PADS, CAS_ORIGIN, CAS_TILE } from './casindora.js';
+import { FALENSTINE } from './falenstine.js';
+
+const T = CAS_TILE;
+const padOf = (id) => PADS.find((p) => p.id === id);
+
+/** Where the overworld doors are. The Deep Road is the Gate of Durnhal itself (casindoraDress.js); the mine is the
+ * adit at the back of Copperhold (casindoraTowns.js); the sewer stair is on Falenstine's harbour quay. */
+function durnhalDoor() {
+  const p = padOf('durnhal-gate');
+  const back = CAS_ORIGIN.z + (p.v - p.hv) * T + 1;
+  const x = CAS_ORIGIN.x + p.u * T;
+  return { gate: { x, z: back + 1.6, yaw: 0 }, landing: { x, z: back + 6 } };
+}
+function copperholdDoor() {
+  const p = padOf('copperhold');
+  const mouth = CAS_ORIGIN.z + (p.v - p.hv) * T + 2.2;
+  const x = CAS_ORIGIN.x + p.u * T;
+  return { gate: { x, z: mouth + 0.9, yaw: 0 }, landing: { x, z: mouth + 5 } };
+}
+/** The sewer stair, in Falenstine's local cells, and in the world. */
+export const SEWER_STAIR = { lx: 110, lz: 168 };
+function sewerDoor() {
+  const x = FALENSTINE.ox + SEWER_STAIR.lx;
+  const z = FALENSTINE.oz + SEWER_STAIR.lz;
+  return { gate: { x, z: z - 0.4, yaw: 0 }, landing: { x, z: z + 5 } };
+}
+
+export const CAS_DENS = {
+  deeps: {
+    kind: 'deeps',
+    name: 'The Durnhal Deeps',
+    banner: ['Beneath Mount Durnhal', 'The Durnhal Deeps'],
+    area: 'Durnhal Gate',
+    areaBanner: ['Mount Durnhal', 'Durnhal Gate'],
+    hint: 'The Deep Road — the Durnhal Deeps lie beyond the Gate. For hunters of level 150 and up. Walk up to the doors to descend.',
+    enterNote: 'Caverns older than the Hold. Tusk beetles nest in the dark, and lava dragons in the magma rift.',
+    theme: 'cave',
+    ox: 800,
+    oz: 1300,
+    w: 240,
+    d: 240,
+    wall: 4.4,
+    rooms: [
+      { id: 'gate', name: 'The Deep Road', x: 120, z: 233, r: 6, h: 2.0, dressed: 'dwarf' },
+      { id: 'gatehall', name: 'The Gatehall', x: 120, z: 214, r: 13, h: 2.0, dressed: 'dwarf' },
+      { id: 'glowcap', name: 'Glowcap Grotto', x: 62, z: 192, r: 16, h: 2.6, dressed: 'fungus' },
+      { id: 'delvings', name: 'The Old Delvings', x: 182, z: 190, r: 15, h: 2.4, dressed: 'dwarf' },
+      { id: 'crystal', name: 'The Crystal Vault', x: 120, z: 150, r: 20, h: 3.4, dressed: 'crystal' },
+      { id: 'underlake', name: 'The Underlake', x: 50, z: 118, r: 26, h: 3.0, lake: 14, dressed: 'lake' },
+      { id: 'magma', name: 'The Magma Rift', x: 190, z: 112, r: 22, h: 4.6, lava: 10, dressed: 'magma' },
+      { id: 'fungal', name: 'The Fungal Chasm', x: 52, z: 48, r: 16, h: 4.2, dressed: 'fungus' },
+      { id: 'echo', name: 'The Echo Hall', x: 124, z: 54, r: 28, h: 5.2, dressed: 'crystal' },
+      { id: 'bonepit', name: 'The Bone Pit', x: 196, z: 34, r: 14, h: 5.6, dressed: 'bones' },
+    ],
+    tunnels: [
+      ['gate', 'gatehall', 3.4], ['gatehall', 'glowcap', 3.2], ['gatehall', 'delvings', 3.2], ['gatehall', 'crystal', 3.6],
+      ['glowcap', 'underlake', 3.0], ['glowcap', 'crystal', 2.6], ['crystal', 'underlake', 3.0], ['delvings', 'magma', 3.0],
+      ['crystal', 'magma', 2.8], ['underlake', 'fungal', 3.0], ['fungal', 'echo', 3.2], ['crystal', 'echo', 3.4],
+      ['magma', 'echo', 3.0], ['magma', 'bonepit', 2.8], ['echo', 'bonepit', 2.8],
+    ],
+    spawn: { x: 120, z: 230 },
+    gate: { x: 120, z: 236.4 },
+    posts: [
+      ['tuskbeetle', 'glowcap', 0.6, 0.55], ['tuskbeetle', 'glowcap', 3.6, 0.5],
+      ['tuskbeetle', 'delvings', 0.4, 0.5], ['tuskbeetle', 'delvings', 3.4, 0.55],
+      ['tuskbeetle', 'crystal', 1.0, 0.6], ['tuskbeetle', 'crystal', 4.2, 0.55],
+      ['tuskbeetle', 'underlake', 0.0, 0.8], ['tuskbeetle', 'underlake', 3.1, 0.8],
+      ['tuskbeetle', 'fungal', 1.2, 0.5], ['tuskbeetle', 'fungal', 4.4, 0.5],
+      ['tuskbeetle', 'bonepit', 0.8, 0.4], ['tuskbeetle', 'bonepit', 3.9, 0.45],
+      ['lavabudgedragon', 'magma', 2.4, 0.78], ['lavabudgedragon', 'magma', 5.6, 0.78],
+      ['lavabudgedragon', 'echo', 0.0, 0.0], ['tuskbeetle', 'echo', 1.6, 0.6], ['tuskbeetle', 'echo', 4.6, 0.6],
+    ],
+    delay: 60,
+    level: 150,
+  },
+  sewers: {
+    kind: 'sewers',
+    name: 'The Falenstine Sewers',
+    banner: ['Beneath the Royal City', 'The Falenstine Sewers'],
+    area: 'Falenstine',
+    areaBanner: ['The Royal City', 'Falenstine'],
+    hint: 'The Falenstine Sewers — a stair down into the city drains. Slimes and wraiths: a hunt for any level. Walk down the stair to go in.',
+    enterNote: 'Drains, cisterns and overflow vaults under the whole city. Mind the slime.',
+    theme: 'sewer',
+    ox: 1100,
+    oz: 1300,
+    w: 200,
+    d: 196,
+    wall: 4.6,
+    rooms: [
+      { id: 'stair', name: 'The Quay Stair', x: 100, z: 186, r: 6, h: 2.0, square: true },
+      { id: 'hub', name: 'The Overflow Hub', x: 100, z: 146, r: 10, h: 2.0, square: true },
+      { id: 'westjunction', name: 'Craftdrain Junction', x: 38, z: 146, r: 8, h: 2.0, square: true },
+      { id: 'eastjunction', name: 'Templedrain Junction', x: 162, z: 146, r: 8, h: 2.0, square: true },
+      { id: 'cistern', name: 'The Great Cistern', x: 100, z: 88, r: 19, h: 2.0, square: true, pool: 8 },
+      { id: 'westvault', name: 'The Old Drain Vault', x: 38, z: 88, r: 10, h: 2.0, square: true },
+      { id: 'eastvault', name: "The Smugglers' Cache", x: 162, z: 88, r: 10, h: 2.0, square: true },
+      { id: 'outfall', name: 'The Outfall', x: 38, z: 26, r: 10, h: 2.0, square: true },
+      { id: 'warrens', name: 'The Slime Warrens', x: 100, z: 26, r: 12, h: 2.0, square: true },
+      { id: 'kingsdrain', name: 'The Kingsdrain', x: 162, z: 26, r: 10, h: 2.0, square: true },
+    ],
+    tunnels: [
+      ['stair', 'hub', 3.4], ['hub', 'cistern', 3.6], ['hub', 'westjunction', 3.4], ['hub', 'eastjunction', 3.4],
+      ['westjunction', 'westvault', 3.4], ['eastjunction', 'eastvault', 3.4], ['westvault', 'cistern', 3.4], ['eastvault', 'cistern', 3.4],
+      ['westvault', 'outfall', 3.4], ['eastvault', 'kingsdrain', 3.4], ['cistern', 'warrens', 3.6], ['outfall', 'warrens', 3.4], ['kingsdrain', 'warrens', 3.4],
+    ],
+    channel: 1.3,
+    spawn: { x: 100, z: 183 },
+    gate: { x: 100, z: 190.6 },
+    posts: [
+      ['slime', 'hub', 0.8, 0.6], ['slime', 'westjunction', 0.5, 0.5], ['slime', 'eastjunction', 3.6, 0.5],
+      ['voidslime', 'westvault', 0.6, 0.6], ['voidslime', 'eastvault', 3.7, 0.6], ['slime', 'cistern', 0.6, 0.8],
+      ['voidslime', 'cistern', 2.5, 0.8], ['wraith', 'cistern', 4.6, 0.8],
+      ['voidslime', 'outfall', 0.8, 0.5], ['wraith', 'kingsdrain', 3.9, 0.5],
+      ['slime', 'warrens', 0.3, 0.6], ['voidslime', 'warrens', 1.9, 0.6], ['slime', 'warrens', 3.5, 0.6], ['wraith', 'warrens', 5.0, 0.5],
+    ],
+    delay: 20,
+    level: 1,
+  },
+  mine: {
+    kind: 'deepmine',
+    name: 'The Copperhold Deep Mine',
+    banner: ['Beneath Copperhold', 'The Copperhold Deep Mine'],
+    area: 'Copperhold',
+    areaBanner: ['The East Way', 'Copperhold'],
+    hint: 'The Copperhold Deep Mine — every ore there is, from copper to dragonite. Walk into the adit to go down.',
+    enterNote: 'Copper and iron near the shaft; mithril and adamite below; titanium and platinum deeper; rune and dragonite in the Motherlode.',
+    theme: 'mine',
+    ox: 1400,
+    oz: 1300,
+    w: 172,
+    d: 210,
+    wall: 4.4,
+    rooms: [
+      { id: 'shaft', name: 'Shaft Bottom', x: 86, z: 196, r: 8, h: 2.0, dressed: 'shaft' },
+      { id: 'coal', name: 'The Coal Seam', x: 86, z: 156, r: 13, h: 2.6, ore: 'coal' },
+      { id: 'copper', name: 'The Copper Gallery', x: 36, z: 168, r: 12, h: 2.2, ore: 'copper' },
+      { id: 'iron', name: 'The Iron Gallery', x: 136, z: 168, r: 12, h: 2.4, ore: 'iron' },
+      { id: 'mithril', name: 'The Mithril Stope', x: 38, z: 112, r: 13, h: 3.2, ore: 'mithril' },
+      { id: 'adamite', name: 'The Adamite Stope', x: 134, z: 112, r: 13, h: 3.4, ore: 'adamite' },
+      { id: 'crossing', name: 'The Deep Crossing', x: 86, z: 86, r: 10, h: 3.8, dressed: 'shaft' },
+      { id: 'titanium', name: 'The Titanium Reach', x: 32, z: 58, r: 12, h: 4.2, ore: 'titanium' },
+      { id: 'platinum', name: 'The Platinum Reach', x: 140, z: 58, r: 12, h: 4.4, ore: 'platinum' },
+      { id: 'motherlode', name: 'The Motherlode', x: 86, z: 26, r: 18, h: 5.0, ore: ['rune', 'dragonite'] },
+    ],
+    tunnels: [
+      ['shaft', 'coal', 3.2], ['coal', 'copper', 3.0], ['coal', 'iron', 3.0], ['copper', 'mithril', 3.0], ['iron', 'adamite', 3.0],
+      ['mithril', 'crossing', 3.0], ['adamite', 'crossing', 3.0], ['coal', 'crossing', 2.8], ['mithril', 'titanium', 3.0],
+      ['adamite', 'platinum', 3.0], ['titanium', 'motherlode', 3.0], ['platinum', 'motherlode', 3.0], ['crossing', 'motherlode', 3.2],
+    ],
+    spawn: { x: 86, z: 194 },
+    gate: { x: 86, z: 202.6 },
+    posts: [
+      ['voidslime', 'copper', 0.4, 0.3], ['voidslime', 'iron', 3.4, 0.3], ['voidslime', 'coal', 1.6, 0.35],
+      ['wraith', 'mithril', 0.2, 0.3], ['wraith', 'adamite', 3.3, 0.3], ['wraith', 'crossing', 0.8, 0.4],
+      ['tuskbeetle', 'titanium', 0.9, 0.3], ['tuskbeetle', 'platinum', 2.6, 0.3], ['tuskbeetle', 'motherlode', 1.2, 0.25], ['tuskbeetle', 'motherlode', 2.0, 0.25],
+    ],
+    delay: 45,
+    level: 1,
+  },
+};
+
+CAS_DENS.deeps.outer = durnhalDoor();
+CAS_DENS.mine.outer = copperholdDoor();
+CAS_DENS.sewers.outer = sewerDoor();
+
+/** The first global ore-node index the Deep Mine's nodes use (see addRock in src/world/gatherSite.js). */
+export const DEEP_MINE_ORE_BASE = 200;
+/** How many of each ore stand in its gallery. */
+export const ORES_PER_GALLERY = 4;
+
+/* ------------------------------------------------------------ the plan ------------------------------------------------------------ */
+
+const hash = (x, z, s = 0) => {
+  let h = (Math.imul(Math.floor(x) | 0, 374761393) + Math.imul(Math.floor(z) | 0, 668265263) + Math.imul(s | 0, 2147483647)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+/** Smooth value noise in 0..1. */
+export function denNoise(x, z, s = 0) {
+  const x0 = Math.floor(x);
+  const z0 = Math.floor(z);
+  const fx = x - x0;
+  const fz = z - z0;
+  const u = fx * fx * (3 - 2 * fx);
+  const v = fz * fz * (3 - 2 * fz);
+  const a = hash(x0, z0, s);
+  const b = hash(x0 + 1, z0, s);
+  const c = hash(x0, z0 + 1, s);
+  const d = hash(x0 + 1, z0 + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+const roomById = (den, id) => den.rooms.find((r) => r.id === id);
+
+/** How far out a room's wall is in the direction of angle a: round rooms wobble, the sewer's square rooms do not. */
+function roomReach(room, dx, dz) {
+  if (room.square) return Math.max(Math.abs(dx), Math.abs(dz)) / room.r;
+  const a = Math.atan2(dz, dx);
+  const wob = 1 + (denNoise(Math.cos(a) * 2.2 + room.x, Math.sin(a) * 2.2 + room.z, 11) - 0.5) * 0.24;
+  return Math.hypot(dx, dz) / (room.r * wob);
+}
+
+const plans = new Map();
+/**
+ * The den's ground plan, made once: `open` (1 where a hunter can stand), `floor` (the floor level of every open or
+ * near-open cell), `wet` (1 lake water, 2 lava, 3 sewer channel, 4 cistern pool) and `room` (the index + 1 of the
+ * room a cell is in, 0 in tunnels and walls).
+ */
+export function planDen(den) {
+  if (plans.has(den.kind)) return plans.get(den.kind);
+  const { w: W, d: D } = den;
+  const open = new Uint8Array(W * D);
+  const floor = new Float32Array(W * D).fill(-1);
+  const wet = new Uint8Array(W * D);
+  const room = new Uint8Array(W * D);
+  const tun = den.tunnels.map(([a, b, hw]) => {
+    const A = roomById(den, a);
+    const B = roomById(den, b);
+    const m = hw + 2;
+    return { A, B, hw, x0: Math.min(A.x, B.x) - m, x1: Math.max(A.x, B.x) + m, z0: Math.min(A.z, B.z) - m, z1: Math.max(A.z, B.z) + m };
+  });
+  for (let z = 0; z < D; z++) {
+    for (let x = 0; x < W; x++) {
+      const i = z * W + x;
+      const px = x + 0.5;
+      const pz = z + 0.5;
+      // Rooms first: inside one, the floor is its level.
+      let best = null;
+      for (let k = 0; k < den.rooms.length; k++) {
+        const r = den.rooms[k];
+        if (Math.abs(px - r.x) > r.r * 1.15 || Math.abs(pz - r.z) > r.r * 1.15) continue;
+        const t = roomReach(r, px - r.x, pz - r.z);
+        if (t <= 1 && (!best || t < best.t)) best = { r, t, k };
+      }
+      if (best) {
+        const r = best.r;
+        open[i] = 1;
+        floor[i] = r.h;
+        room[i] = best.k + 1;
+        const dist = Math.hypot(px - r.x, pz - r.z);
+        if (r.lake && dist < r.lake + (denNoise(px * 0.2, pz * 0.2, 3) - 0.5) * 3) wet[i] = 1;
+        if (r.lava && dist < r.lava + (denNoise(px * 0.25, pz * 0.25, 4) - 0.5) * 3) wet[i] = 2;
+        if (r.pool && Math.max(Math.abs(px - r.x), Math.abs(pz - r.z)) < r.pool) wet[i] = 4;
+        continue;
+      }
+      // Tunnels: the floor eases from one room's level to the other's between their walls.
+      for (const t of tun) {
+        if (px < t.x0 || px > t.x1 || pz < t.z0 || pz > t.z1) continue;
+        const ax = t.A.x;
+        const az = t.A.z;
+        const dx = t.B.x - ax;
+        const dz = t.B.z - az;
+        const L = Math.hypot(dx, dz);
+        const s = Math.max(0, Math.min(L, ((px - ax) * dx + (pz - az) * dz) / L));
+        const cx = ax + (dx / L) * s;
+        const cz = az + (dz / L) * s;
+        const off = Math.hypot(px - cx, pz - cz);
+        const wob = den.theme === 'sewer' ? 0 : (denNoise(s * 0.12, t.hw * 7 + t.A.x, 5) - 0.5) * 1.6;
+        if (off > t.hw + wob) continue;
+        const k = Math.max(0, Math.min(1, (s - t.A.r) / Math.max(1, L - t.A.r - t.B.r)));
+        const h = t.A.h + (t.B.h - t.A.h) * k;
+        if (!open[i] || h < floor[i]) floor[i] = h;
+        open[i] = 1;
+        if (den.channel && off < den.channel) wet[i] = 3;
+      }
+    }
+  }
+  // Water and lava cannot be stood in; the sewer's channel can (it is shallow).
+  for (let i = 0; i < W * D; i++) if (wet[i] === 1 || wet[i] === 2 || wet[i] === 4) open[i] = 0;
+  const plan = { open, floor, wet, room, W, D };
+  plans.set(den.kind, plan);
+  return plan;
+}
+
+/** True for a world position inside the den's map. */
+export function inCasDen(den, x, z) {
+  return x >= den.ox && z >= den.oz && x < den.ox + den.w && z < den.oz + den.d;
+}
+
+/** Floor height under a world position (what monsters and the server stand on). */
+export function casDenFloor(den, x, z) {
+  const P = planDen(den);
+  const lx = Math.floor(x - den.ox);
+  const lz = Math.floor(z - den.oz);
+  if (lx < 0 || lz < 0 || lx >= P.W || lz >= P.D) return 2;
+  const f = P.floor[lz * P.W + lx];
+  return f >= 0 ? f : 2;
+}
+
+/**
+ * A spot in a room, in world coordinates: `turn` (radians round the room) and `out` (0 the middle, 1 its wall),
+ * nudged to the nearest cell a hunter can stand on and that is not a tunnel mouth's middle.
+ */
+export function roomSpot(den, roomId, turn, out) {
+  const P = planDen(den);
+  const r = roomById(den, roomId);
+  const want = { x: r.x + Math.cos(turn) * r.r * out, z: r.z + Math.sin(turn) * r.r * out };
+  let best = null;
+  for (let dz = -6; dz <= 6; dz++) {
+    for (let dx = -6; dx <= 6; dx++) {
+      const lx = Math.floor(want.x) + dx;
+      const lz = Math.floor(want.z) + dz;
+      if (lx < 1 || lz < 1 || lx >= P.W - 1 || lz >= P.D - 1) continue;
+      let ok = true;
+      for (let q = -1; q <= 1 && ok; q++) for (let p = -1; p <= 1 && ok; p++) if (!P.open[(lz + q) * P.W + lx + p] || P.wet[(lz + q) * P.W + lx + p] === 3) ok = false;
+      if (!ok) continue;
+      const d = Math.hypot(dx, dz);
+      if (!best || d < best.d) best = { d, x: lx + 0.5, z: lz + 0.5 };
+    }
+  }
+  const at = best || want;
+  return { x: den.ox + at.x, z: den.oz + at.z };
+}
+
+/** The den's monster posts in world coordinates: { type, x, z, delay }. */
+export function denPosts(den) {
+  return den.posts.map(([type, roomId, turn, out]) => ({ type, ...roomSpot(den, roomId, turn, out), delay: den.delay }));
+}
+
+/**
+ * The Deep Mine's ore nodes, gallery by gallery, in world coordinates, each with its global index: four of each ore
+ * round its gallery's wall, away from the tunnel mouths. The client builds rocks here and the server mirrors them.
+ */
+export function deepMineOres() {
+  const den = CAS_DENS.mine;
+  const out = [];
+  let i = DEEP_MINE_ORE_BASE;
+  const mouths = (room) => den.tunnels.filter(([a, b]) => a === room.id || b === room.id).map(([a, b]) => {
+    const o = roomById(den, a === room.id ? b : a);
+    return Math.atan2(o.z - room.z, o.x - room.x);
+  });
+  for (const room of den.rooms) {
+    if (!room.ore) continue;
+    const kinds = Array.isArray(room.ore) ? room.ore : [room.ore];
+    const n = kinds.length * ORES_PER_GALLERY;
+    const gaps = mouths(room);
+    const angles = [];
+    const wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v));
+    // Even steps round the wall, skipping the tunnel mouths; a crowded gallery takes a tighter spacing.
+    for (let spread = 1.6; angles.length < n && spread < 4; spread += 0.3) {
+      angles.length = 0;
+      for (let k = 0; angles.length < n && k < 720; k++) {
+        const a = (k / 720) * Math.PI * 2 * 7.13 + room.x * 0.1;
+        if (gaps.some((g) => Math.abs(wrap(a - g)) < 0.42)) continue;
+        if (angles.some((b) => Math.abs(wrap(a - b)) < (Math.PI * 2) / (n * spread))) continue;
+        angles.push(a);
+      }
+    }
+    angles.forEach((a, k) => {
+      const at = roomSpot(den, room.id, a, 0.74);
+      out.push({ type: kinds[k % kinds.length], x: at.x, z: at.z, i: i++, room: room.id, cx: den.ox + room.x, cz: den.oz + room.z });
+    });
+  }
+  return out;
+}

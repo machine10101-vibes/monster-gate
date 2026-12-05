@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { GOODS, LEVEL_SKILLS, ROCKS } from '../src/data/gathering.js';
 import { SPECIAL_ORES, SPECIAL_ORE_SITES } from '../src/data/specialOres.js';
 import { createNodes, gatherYield } from '../server/content.js';
+import { CAS_DENS, inCasDen } from '../src/data/casindoraDens.js';
 
 test('Rune and Dragonite are complete mining resources', () => {
   for (const ore of Object.values(SPECIAL_ORES)) {
@@ -33,7 +34,8 @@ test('Dragonite is scattered around Cinderfall and all deposits are server-autho
 
   const nodes = createNodes();
   for (const ore of Object.values(SPECIAL_ORES)) {
-    const deposits = nodes.filter((node) => node.kind === 'mine' && node.type === ore.id);
+    // The Copperhold Deep Mine has four of every ore of its own; count the open-world deposits.
+    const deposits = nodes.filter((node) => node.kind === 'mine' && node.type === ore.id && !inCasDen(CAS_DENS.mine, node.x, node.z));
     assert.equal(deposits.length, SPECIAL_ORE_SITES.find((site) => site.type === ore.id).spots.length);
     for (const node of deposits) {
       assert.deepEqual(gatherYield(node), { skill: 'mining', id: ore.ore, amount: 1, xp: ore.xp });

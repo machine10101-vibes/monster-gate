@@ -645,6 +645,78 @@
   - The full suite then passed 1010/1010.
   - Not fixed here; the test should be seeded so it cannot fail by chance (proposed, needs approval).
 
+## 2026-12-04 — Task O: existing tests counted den monsters and ores world-wide
+- **Task:** Casindora settlements and the three underground instances. **Iteration:** 1.
+- **Attempted approach:** full `npm test` after adding the dens' server monsters and the Deep Mine's ore nodes.
+- **Exact errors:**
+  - `dens.test.js:114` 18 !== 15 (lavabudgedragon);
+  - `varkarn-den.test.js:72` 32 !== 14 (tuskbeetle);
+  - `special-ores.test.js:37` 9 !== 5 (dragonite deposits);
+  - `budge-nest.test.js:79` den list regex no longer matched.
+- **Root cause:** the Durnhal Deeps and Deep Mine reuse those monster and ore types, and the tests counted every one in the world rather than their own den's. The regex pinned the exact `get dens()` line.
+- **Retry reason:** intended new content, not a regression.
+- **Outcome:** each count is now scoped to its own den (id prefix, `inVarkarnDen`, or outside the Deep Mine), and the regex includes the new dens. 31/31 pass in those files.
+
+## 2026-12-04 — Task O: settlements straddling tile edges
+- **Task:** as above. **Iteration:** 2.
+- **Attempted approach:** browser screenshots of the six settlements.
+- **Exact error:** none thrown. Saltmere was covered in palms with one hut. Sylvaranth had no wall on its north side. Frostgaze was crowded.
+- **Root cause:** a pad is dressed only by the tile that holds its middle, and only that tile cleared trees. Six new pads crossed a tile edge (found with a script), so the far part got trees and no buildings. Frostgaze's pad (11.5 cells) was too small for two giant huts.
+- **Retry reason:** cause confirmed by script and screenshots.
+- **Outcome:** fixed.
+  - Every tile now clears trees from any pad that reaches into it, which also helps the older pads.
+  - The six new pads were nudged inside one tile. Saltmere moved east onto its coast (the sea is all in tile 17).
+  - Cyclops pads were enlarged and their layout spread out.
+  - A new test checks that no settlement straddles a tile edge.
+
+## 2026-12-04 — Task O: browser harness could not start a game
+- **Task:** as above. **Iteration:** 3.
+- **Attempted approach:** the scratchpad screenshot harness `mg.cjs`.
+- **Exact error:** `page.evaluate: TypeError: Cannot read properties of null (reading 'create')`.
+- **Root cause:** character creation now requires a class pick ("Choose a class before creating your character."), and the harness never picked one. Harness only, not a game bug.
+- **Retry reason:** the cause was clear from a screenshot.
+- **Outcome:** the harness clicks the first class before Create Hunter.
+
+## 2026-12-04 — Task O: could not walk into the sewers
+- **Task:** as above. **Iteration:** 4.
+- **Attempted approach:** walking from the sewer landing to its door in the browser.
+- **Exact error:** `falenstineSewers {"entered":false,"steps":200 ...}`, with the hunter held at z 460.7.
+- **Root cause:** the Falenstine sailor NPC Jessa Wren stands at local (100, 172), exactly on the stair's landing, and her collider blocked the straight walk.
+- **Retry reason:** found by listing colliders and NPCs at the landing.
+- **Outcome:** fixed. The stair moved along the quay to local (110, 168). Entering and leaving were then verified in the browser.
+
+## 2026-12-05 — Task P: Casindora fishing spots, no lake spots found
+- **Task:** add habitat-correct fishing spots across Casindora. **Iteration:** 1.
+- **Attempted approach:** a scratchpad search pairing a bank cell with deep water exactly 2.6 cells away.
+- **Exact error:** `glasmere 0 []`, `hollowmere 0 []`, `emerald 0 []`, `sunwell 0 []`: no candidate pairs on any lake.
+- **Root cause:** every Casindora lake has a band of wadeable shallows 4 to 7 cells wide between the bank and deep water, so deep water is never 2.6 cells from dry ground.
+- **Retry reason:** a shore profile (H, kind, wet per cell) showed the shallow band.
+- **Outcome:** fixed. The search now looks 2.6 to 5.6 cells out and also requires the bank to be at least 0.1 above the water. All lakes then had pairs. Skymere Tarn is left out: its banks are cliffs with no walkable bank.
+
+## 2026-12-05 — Task P: tree beside a Frostmere ice hole
+- **Task:** as above. **Iteration:** 2.
+- **Attempted approach:** the dressing kept only the bank and the midpoint between bank and water clear.
+- **Exact error:** none in the checks (all 36 spots targeted correctly). The screenshot of `fish_cas_10` showed a dead tree growing about 2 cells from the hole.
+- **Root cause:** frozen Frostmere is dressed like land, so trees grow on the ice, and the hole itself was not claimed.
+- **Retry reason:** seen in the screenshot.
+- **Outcome:** fixed. The dressing now also claims the water point (4 cells for an ice hole). A re-check found no trees within 4 cells of any hole, and the hole matches Glimmerfrost's.
+
+## 2026-12-05 — Task Q: shield tests picked weapons with no Smithing level
+- **Task:** give every forgeable piece a Smithing level and hide pieces above the hunter's level. **Iteration:** 1.
+- **Attempted approach:** filled in `reqSmith` on every forgeable piece that lacked one (378 pieces now have it).
+- **Exact error:** two tests in `tests/shield-two-hand.test.js` failed with `TypeError: Cannot read properties of undefined (reading 'id')`.
+- **Root cause:** the tests chose a starter weapon with `GEAR.find(... && !g.reqSmith && !g.reqLevel)`. No forgeable weapon is left without `reqSmith`, so `find` returned undefined.
+- **Retry reason:** the filter was only there to pick a low-level weapon. `!g.reqLevel` alone still does that.
+- **Outcome:** fixed. Dropped `!g.reqSmith` from both lookups, and both tests pass.
+
+## 2026-12-05 — Task Q: Balance list card kept the old Smithing level while typing
+- **Task:** as above. **Iteration:** 2.
+- **Attempted approach:** the admin list card's subtitle shows "Smithing N" from the draft.
+- **Exact error:** the browser check set the field to 55, but the card still read `One-Hand Sword · Smithing 25`.
+- **Root cause:** the input handler refreshes card subtitles only in the monsters section (for a monster's level). It does not redraw the list, so typing is not interrupted.
+- **Retry reason:** found by the browser check.
+- **Outcome:** fixed. The same in-place refresh now runs for gear `reqSmith` edits. A re-check read `Smithing 55`.
+
 ## 2026-12-04 — Hunter Enchanting skill, iteration 1
 - **Task:** add the Enchanting skill (levels 1-99), enchantment window, Enchanting Trainer and gear visuals.
 - **Attempted approach:** added `enchanting` to `SKILL_ORDER` and ran `npm test`.

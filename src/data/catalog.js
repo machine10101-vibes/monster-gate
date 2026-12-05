@@ -1110,3 +1110,36 @@ for (const drops of Object.values(GEAR_DROPS)) for (const d of drops) {
   const g = GEAR.find((x) => x.id === d.id);
   if (g) g.desc = `${g.desc}${procLine(g.id, g.type === 'weapon')}`;
 }
+
+/**
+ * The Smithing level each monster's gear needs at the forge: its weakest piece needs the base, its strongest up
+ * to SMITH_SPREAD more. Metal gear and the few hand-set pieces already carry `reqSmith` and keep it. The guild
+ * master can change any piece's level in the admin Balance tool (src/data/statOverrides.js).
+ */
+export const MONSTER_SMITH = {
+  tiger: 8, pirate: 8, raptor: 10, scorpion: 12, sandworm: 14, cursedpirate: 16, budgedragon: 20, timberwolf: 24,
+  snowyeti: 36, darksycledragon: 42, trex: 78, volcanum: 84, grandiose: 86, varkarn: 88,
+};
+export const SMITH_SPREAD = 8;
+
+/** Every piece the forge can make: anything with a recipe. */
+export const forgeable = (g) => !!g && !g.found && Object.keys(g.recipe || {}).length > 0;
+
+{
+  const wearReq = (g) => Math.max(g.reqAttack | 0, g.reqLevel | 0, g.reqDefense | 0, g.reqAgility | 0, g.reqSpirit | 0);
+  const power = (g) => wearReq(g) * 1000 + (g.item?.dmg || 0) + (g.def || 0) * 8;
+  const byMonster = new Map();
+  for (const g of GEAR) {
+    if (!forgeable(g) || g.reqSmith) continue;
+    if (!byMonster.has(g.monster)) byMonster.set(g.monster, []);
+    byMonster.get(g.monster).push(g);
+  }
+  for (const [monster, list] of byMonster) {
+    // A monster without a set base falls back to its gear's own wear requirement.
+    const base = MONSTER_SMITH[monster] ?? Math.max(1, Math.min(90, Math.max(...list.map(wearReq)) * 2));
+    const ranked = [...list].sort((a, b) => power(a) - power(b));
+    ranked.forEach((g, i) => {
+      g.reqSmith = Math.min(99, Math.max(1, Math.round(base + (ranked.length > 1 ? (SMITH_SPREAD * i) / (ranked.length - 1) : 0))));
+    });
+  }
+}
