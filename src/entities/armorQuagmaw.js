@@ -22,10 +22,14 @@ const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
 function scale(x, y, z, size = 4, seed = 2900) {
   const col = Math.floor((x + z) / 3);
   const v = (((y + (col & 1 ? 2 : 0)) % size) + size) % size;
-  if (v === 0) return J(QUAG.hideLo, x, y, z, seed, 0.04);
-  if (v === 1 && hash3(x, y, z, seed + 1) < 0.3) return J(QUAG.moss, x, y, z, seed + 2, 0.06);
-  if (v === size - 1) return J(hash3(col, y, 0, seed + 3) < 0.3 ? QUAG.slick : QUAG.hideHi, x, y, z, seed + 4, 0.04);
-  return J(hash3(col, y >> 1, 0, seed + 5) < 0.4 ? QUAG.hideMid : QUAG.hide, x, y, z, seed + 6, 0.04);
+  // Kept low in contrast: a soft dark lip, mid-olive body, a lighter crown only now and then, so it reads as hide, not camouflage.
+  if (v === 0) return J(hash3(col, y, 0, seed) < 0.55 ? QUAG.hide : QUAG.hideLo, x, y, z, seed, 0.03);
+  if (v === 1 && hash3(x, y, z, seed + 1) < 0.12) return J(QUAG.moss, x, y, z, seed + 2, 0.04);
+  if (v === size - 1) {
+    const h = hash3(col, y, 0, seed + 3);
+    return J(h < 0.08 ? QUAG.slick : h < 0.4 ? QUAG.hideHi : QUAG.hideMid, x, y, z, seed + 4, 0.03);
+  }
+  return J(hash3(col, y >> 1, 0, seed + 5) < 0.6 ? QUAG.hideMid : QUAG.hide, x, y, z, seed + 6, 0.03);
 }
 /** Peat-iron trim: rusted, barnacled here and there. */
 const iron = (x, y, z, s = 2910) => {

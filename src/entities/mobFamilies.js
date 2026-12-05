@@ -7,7 +7,7 @@ import * as hollow from './hollowAI.js';
 import * as barrow from './barrowAI.js';
 import * as belfry from './belfryAI.js';
 import * as briar from './briarAI.js';
-import * as fen from './fenAI.js';
+import * as fen from './quagmawFenAI.js';
 
 /**
  * Jungle and shipyard monsters live in their own modules. Each family exports:
