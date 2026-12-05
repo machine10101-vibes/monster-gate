@@ -1817,3 +1817,15 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Test (`tests/hunter-motion.test.js`): at real 60 fps steps the arms must be held straight out for at least 0.1 s before the tumble, with little turn during the launch.
 - Verification: `npm test` 1273/1273; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Real-time browser frames (60 fps from a standing start, no held poses) in `agent-logs/same-view-shots/dodge-roll-realtime.png`.
 - The pose code draws other hunters too (RemoteHunter.body is a Player), so every screen sees the same roll.
+
+## 2026-12-05 13:51 UTC — Referral code box in the Gate Pass window
+
+**Task:** give newcomers a place to type a referral code in the subscription (Gate Pass) window.
+
+**Change:** `src/wallet/membership.js` adds a fold-down "Invited by a player? Enter their referral code" panel under the free pass code panel (Gate Pass only, not the character slot window). It sends the existing `referral-claim` operation (the same one `?ref=` links use), so no server or database change. It shows a message for each server answer (applied, not found, own code, already linked, circular, already paid). A code already applied from an invite link shows as applied. `src/wallet/membership.css`: spacing. Test added to `tests/gatepass-multichain.test.js`.
+
+**Verification:** `npm test` 1274/1274; `npm run build` passed; `node server/scripts/smoke.mjs` ok. Browser (headless Chromium, server answers stubbed): too-short code, unknown code, applied code (input locks), already-paid account, code from invite link, phone width 390 px with no sideways overflow; screenshots reviewed.
+
+**Not verified:** against the real membership service; the server rules themselves are unchanged and were already in production.
+
+**Commit / deploy:** committed and pushed on `ccr-d039e19a-ie5asf`; not merged, not deployed.

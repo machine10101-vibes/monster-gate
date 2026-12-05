@@ -734,3 +734,8 @@ img.mg-gatepass-paylogo { background:#fff; padding:2px; box-sizing:border-box; }
  .mg-gatepass-paychip .mg-gatepass-paylogo { width:28px !important; height:28px !important; }
 }
 .mg-gatepass-pricegrid.single { grid-template-columns:minmax(0,220px); justify-content:center; }
+
+/* Referral code: the same drop-down row as the free pass code, sitting just below it. */
+.mg-gatepass-refer-panel { margin-top:-4px !important; }
+.mg-gatepass-refer-panel .mg-gatepass-code-input:disabled { opacity:.7; }
+.mg-gatepass-refer-panel .mg-gatepass-redeem:disabled { cursor:default; }

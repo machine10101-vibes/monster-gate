@@ -5,7 +5,7 @@ import { linkKleverWallet } from './link.js';
 import { klvLogoImg } from '../ui/klvLogo.js';
 import { TOKENS, tokenLogoImg } from '../ui/tokenLogos.js';
 import { connectCronosWallet, connectSolanaWallet, sendCronosPayment, sendSolanaPayment } from './chainPay.js';
-import { clearPendingReferral, pendingReferralCode } from '../referral/capture.js';
+import { clearPendingReferral, normalizeCode, pendingReferralCode } from '../referral/capture.js';
 
 /** How each payment token is described in the Gate Pass window. */
 const CHAIN_UI = {
@@ -88,12 +88,16 @@ export function membershipRequest(session, body) {
  * Send a referral code kept from a ?ref= link. Best-effort: never blocks entering the world. The code is
  * dropped once the server has answered (attached, or refused for good — self, already referred, already paid).
  */
+/** A code from a ?ref= link that the server just accepted, so the Gate Pass window can say so. */
+let linkReferral = '';
+
 async function claimPendingReferral(session) {
   const code = pendingReferralCode();
   if (!code) return session;
   try {
     const result = await post(session, { op: 'referral-claim', code });
     clearPendingReferral();
+    if (result.data?.ok) linkReferral = code;
     return result.session;
   } catch {
     return session;
@@ -219,6 +223,18 @@ export async function characterSlots(session) {
   return result.data?.slots || null;
 }
 
+/** What a newcomer reads after entering a referral code, by the server's answer. */
+export function referralClaimText(data) {
+  if (data?.ok) return 'Referral code applied. Thank you, and good hunting!';
+  switch (data?.reason) {
+    case 'self': return 'That is your own referral code. Enter the code of the player who invited you.';
+    case 'already_referred': return 'This account is already linked to a referrer. Only one code can be used.';
+    case 'circular': return 'You referred that player yourself, so their code cannot be used here.';
+    case 'already_subscribed': return 'Referral codes can only be added before your first paid Gate Pass.';
+    default: return 'That referral code was not found. Check it and try again.';
+  }
+}
+
 function openPayWindow(session, game, status, product) {
   let currentSession = session;
   const isSlot = product === 'slot';
@@ -315,6 +331,88 @@ function openPayWindow(session, game, status, product) {
     codeRow.append(codeInput, redeemButton);
     codeBody.append(codeRow, codeFeedback);
     codePanel.append(codeHeading, codeBody);
+    // Referral code: a newcomer names the player who invited them, before their first paid Gate Pass.
+    const referPanel = node('section', 'mg-gatepass-code-panel mg-gatepass-refer-panel');
+    const referHeading = node('button', 'mg-gatepass-sectionlabel mg-gatepass-code-toggle', 'Invited by a player? Enter their referral code');
+    referHeading.type = 'button';
+    referHeading.setAttribute('aria-expanded', 'false');
+    const referBody = node('div', 'mg-gatepass-code-body');
+    referBody.id = 'mg-gatepass-refer-body';
+    referBody.hidden = true;
+    referHeading.setAttribute('aria-controls', referBody.id);
+    const referRow = node('div', 'mg-gatepass-code-row');
+    const referInput = node('input', 'mg-gatepass-code-input');
+    referInput.type = 'text';
+    referInput.placeholder = 'ABCD2345';
+    referInput.autocomplete = 'off';
+    referInput.autocapitalize = 'characters';
+    referInput.spellcheck = false;
+    referInput.maxLength = 12;
+    referInput.setAttribute('aria-label', 'Referral code');
+    const referButton = node('button', 'mg-gatepass-redeem', 'Apply code');
+    referButton.type = 'button';
+    const referFeedback = node('p', 'mg-gatepass-code-feedback', 'The 8-letter code from the player who invited you. One code per account.');
+    referFeedback.setAttribute('aria-live', 'polite');
+    referRow.append(referInput, referButton);
+    referBody.append(referRow, referFeedback);
+    referPanel.append(referHeading, referBody);
+    const lockReferral = (code, text) => {
+      referInput.value = code;
+      referInput.disabled = true;
+      referButton.disabled = true;
+      referButton.textContent = 'Applied';
+      referFeedback.textContent = text;
+    };
+    if (linkReferral) lockReferral(linkReferral, 'Referral code from your invite link applied.');
+    referHeading.addEventListener('click', () => {
+      const open = referBody.hidden;
+      referBody.hidden = !open;
+      referPanel.classList.toggle('open', open);
+      referHeading.setAttribute('aria-expanded', String(open));
+      if (open && !referInput.disabled) referInput.focus({ preventScroll: true });
+    });
+    const applyReferral = async () => {
+      if (settled || referButton.disabled) return;
+      const code = normalizeCode(referInput.value);
+      if (!code) {
+        referFeedback.textContent = referInput.value.trim()
+          ? 'Referral codes are 8 letters and numbers, like ABCD2345.'
+          : 'Enter the referral code you were given.';
+        referInput.focus();
+        return;
+      }
+      referButton.disabled = true;
+      referButton.textContent = 'Checking…';
+      referFeedback.textContent = 'Checking the code…';
+      try {
+        const result = await post(currentSession, { op: 'referral-claim', code });
+        currentSession = result.session;
+        if (result.data?.ok) {
+          linkReferral = code;
+          lockReferral(code, referralClaimText(result.data));
+          return;
+        }
+        referFeedback.textContent = referralClaimText(result.data);
+        if (result.data?.reason === 'already_referred' || result.data?.reason === 'already_subscribed') {
+          referInput.disabled = true;
+          referButton.textContent = 'Apply code';
+          return;
+        }
+      } catch (error) {
+        referFeedback.textContent = error.message || 'The referral code could not be checked. Try again.';
+      }
+      if (!settled) {
+        referButton.disabled = false;
+        referButton.textContent = 'Apply code';
+      }
+    };
+    referButton.addEventListener('click', applyReferral);
+    referInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        applyReferral();
+      }
+    });
     const paymentPanel = node('div', 'mg-gatepass-payment-panel');
     paymentPanel.hidden = false;
     const priceGrid = node('div', 'mg-gatepass-pricegrid');
@@ -889,7 +987,7 @@ function openPayWindow(session, game, status, product) {
     overlay.addEventListener('click', (event) => { if (event.target === overlay) finish(false); });
 
     paymentPanel.append(priceGrid, tokenLine, amountLabel, amountRow, watch, actions, footnote, payWith);
-    card.append(close, head, title, intro, ...(isSlot ? [] : [codePanel]), paymentPanel);
+    card.append(close, head, title, intro, ...(isSlot ? [] : [codePanel, referPanel]), paymentPanel);
     if (isSlot) priceGrid.classList.add('single');
     overlay.append(card);
     document.body.append(overlay);

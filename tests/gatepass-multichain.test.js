@@ -255,3 +255,24 @@ test('the guild ledger lists referral payouts owed and records them as paid', ()
   assert.match(src('../src/admin/main.js'), /markReferralPaid\(session, group\.rewardIds, tx\)/);
   assert.match(src('../supabase/functions/admin/index.ts'), /if \(body\.op === "referral_paid"\) \{[\s\S]*?user\.role !== "master"/);
 });
+
+test('the Gate Pass window has a referral code box for newcomers, under the free pass code', async () => {
+  const gate = src('../src/wallet/membership.js');
+  // Shown for the Gate Pass, not for character slot purchases.
+  assert.match(gate, /\.\.\.\(isSlot \? \[\] : \[codePanel, referPanel\]\)/);
+  assert.match(gate, /Invited by a player\? Enter their referral code/);
+  // Typed codes go through the same server claim as ?ref= links, normalised like them.
+  assert.match(gate, /const code = normalizeCode\(referInput\.value\);/);
+  assert.match(gate, /post\(currentSession, \{ op: 'referral-claim', code \}\)/);
+  // A code already taken from an invite link shows as applied instead of asking again.
+  assert.match(gate, /if \(result\.data\?\.ok\) linkReferral = code;/);
+  assert.match(gate, /if \(linkReferral\) lockReferral\(linkReferral,/);
+  // Every refusal the server gives has its own message.
+  const sql = src('../supabase/migrations/20261205200000_gate_pass_multichain_referrals.sql');
+  const reasons = [...sql.matchAll(/'reason', '([a-z_]+)'/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(reasons)].sort(), ['already_referred', 'already_subscribed', 'circular', 'invalid', 'self']);
+  for (const reason of reasons) assert.ok(reason === 'invalid' || gate.includes(`case '${reason}':`), reason);
+  const { normalizeCode } = await import('../src/referral/capture.js');
+  assert.equal(normalizeCode(' abcd-2345 '), 'ABCD2345');
+  assert.equal(normalizeCode('abc'), '');
+});
