@@ -679,3 +679,22 @@ Three of the recent failures are the same kind: parallel content builds that eac
 - **Iteration 2 — attempted approach:** IK the hand to the stowed weapon's grip. **Exact error:** hip sheathing put a straight arm through the chest; `budgegreatsword hand 0.297 from the stowed grip`. **Root cause:** the opposite hip and the back carry are out of the arm's reach. **Retry reason:** bring the hip scabbard forward to a meeting point and seat the weapon where the hand actually is, then slide it home. **Outcome:** resolved.
 - **Iteration 3 — exact error:** `npm test` 981/982, `orcblade step 1 frame 0: primary grip enters chest`, then `budgebow step 1 frame 1`, then `raptorsaber step 1 frame 0` in `tests/weapon-rig.test.js`. **Root cause:** three separate things: the test never ticked the draw so the hand stayed at the scabbard; easing a hand from behind the shoulder during a swing passes through the body; a draw reused the previous weapon's carry position. **Retry reason:** tick the draw in the test as the game loop does, skip the back-carry ease during attacks, key the carry position to the weapon, and move the hip meeting point clear of chest armour. **Outcome:** 982/982.
 - **Unverified in this entry:** nothing was skipped or disabled to get green.
+
+## 2026-12-05 — Round-two Casindora monsters, merge, iteration 1
+- **Task:** merge Skyrend, Quagmaw and Grimthresh (built in parallel) into `claude/hunter-enchantment-system-dmd2ji`.
+- **Attempted approach:** fast-forward Skyrend; token-level three-way merge of Quagmaw, then `npm test`.
+- **Exact error:** `not ok 813 - Quagmaw gear outranks every other monster's forged gear but Grimthresh's` (`quagshield (10) against skyrshield (10)`); 15 armour pieces tied.
+- **Root cause:** my brief. Armour defence values are small (3–16), so Velthra × 1.04 and × 1.08, rounded up, land on the same number. Weapon damage is large enough for the factors to separate.
+- **Retry reason:** armour is now max(ceil(Velthra × factor), Velthra + step), with Skyrend +1, Quagmaw +2, Grimthresh +3; Grimthresh's builder was told mid-build. Weapons keep the factor rule.
+- **Outcome:** resolved; 1097/1097, then 1112/1112 after Grimthresh.
+
+## 2026-12-05 — Round-two Casindora monsters, merge, iteration 2
+- **Task:** same merge.
+- **Attempted approach:** the token-level merge script on the shared files.
+- **Exact error:** none raised; review of the diff found `const ABOVE` (and later `const LATER`) declared twice in `tests/velthra-gear.test.js`, and the greatsword count at 22 instead of 23. Each builder had written its own version of the same change.
+- **Root cause:** identical edits on both sides merge cleanly as one line in git (count), and near-identical inserts are kept twice by the token merge.
+- **Retry reason:** kept one skip list; set counts by hand (24 greatswords, 12 shield/book families).
+- **Outcome:** resolved.
+
+### Reflection (latest failures)
+Same theme as round one: parallel builds touching shared numbers. The reserved-timestamp idea worked (no migration ordering hazard this time). New concrete proposal, needs human approval before it changes `team-workflow.md` or any brief: when gear must order across parallel builds, give each builder an absolute value table (or an additive step) rather than a multiplier, and have the lead check rounding before sending the brief.
