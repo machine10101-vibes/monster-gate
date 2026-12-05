@@ -1,0 +1,7 @@
+/* Token badge shown until the official CRO / SOL logo file is in public/brand/. */
+.mg-token-badge {
+  display:inline-grid; place-items:center; flex:none; box-sizing:border-box; border-radius:50%;
+  color:#fff; font-weight:900; letter-spacing:.3px; line-height:1; border:1px solid rgba(255,255,255,.35);
+}
+.mg-token-badge-cro { background:radial-gradient(circle at 35% 30%,#2b4d7e,#0d1f3a); }
+.mg-token-badge-sol { background:radial-gradient(circle at 35% 30%,#3b2f63,#131027); }

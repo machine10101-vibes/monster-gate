@@ -1362,17 +1362,40 @@ export class HUD {
       };
       document.getElementById('wg-leave').onclick = () => game.net.leave();
       game.refreshWaygate();
+    } else if (name === 'referral') {
+      title.textContent = 'Refer & Earn';
+      this.el.panel.querySelector('.panel-card')?.classList.add('wide');
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'set-jump set-back';
+      back.innerHTML = '<b>← Settings</b>';
+      back.onclick = () => this.openPanel('settings', game);
+      body.appendChild(back);
+      const holder = document.createElement('div');
+      body.appendChild(holder);
+      import('../referral/page.js')
+        .then(({ mountReferralPage }) => mountReferralPage(holder, game))
+        .catch(() => { holder.textContent = 'The referral page could not be loaded. Check your connection and try again.'; });
     } else if (name === 'settings') {
       title.textContent = 'Settings';
-      if (canCreateWorld(game.staffRole)) {
-        const jumps = document.createElement('div');
-        jumps.className = 'set-jumps';
+      const jumpButton = (html, onClick, id) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'set-jump';
-        b.innerHTML = '<b>World Creator</b><small>Noreldin and Casindora</small>';
-        b.onclick = () => this.openPanel('world', game);
-        jumps.appendChild(b);
+        if (id) b.id = id;
+        b.innerHTML = html;
+        b.onclick = onClick;
+        return b;
+      };
+      const jumps = document.createElement('div');
+      jumps.className = 'set-jumps';
+      if (game.wallet?.kind === 'email') {
+        jumps.appendChild(jumpButton('<b>Refer &amp; Earn</b><small>Your referral link · earn 5% of referred Gate Passes</small>', () => this.openPanel('referral', game), 'set-referral'));
+      }
+      if (canCreateWorld(game.staffRole)) {
+        jumps.appendChild(jumpButton('<b>World Creator</b><small>Noreldin and Casindora</small>', () => this.openPanel('world', game)));
+      }
+      if (jumps.children.length) {
         body.appendChild(jumps);
       }
       add(`<section class="set-hotbar-controls" aria-label="Hotbar controls">

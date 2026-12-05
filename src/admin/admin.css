@@ -1044,3 +1044,8 @@ select.ed-in { appearance: auto; }
   .ed-overlay { padding: 0; }
   .ed { height: 100%; }
 }
+
+/* Referral payouts owed (subscriptions tab) */
+.payout-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
+.payout-row span { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.payout-row input { min-width: 0; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(0, 0, 0, .3); color: inherit; font: 12px ui-monospace, monospace; }

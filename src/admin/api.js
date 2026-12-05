@@ -136,7 +136,13 @@ export async function issuePassCode(session) {
 
 export async function loadSubscriptions(session) {
   const result = await postAdminData(session, { op: 'subscriptions' });
-  return result.subscriptions && typeof result.subscriptions === 'object' ? result.subscriptions : null;
+  if (!result.subscriptions || typeof result.subscriptions !== 'object') return null;
+  return { ...result.subscriptions, referralPayouts: Array.isArray(result.referralPayouts) ? result.referralPayouts : null };
+}
+
+/** Record that the 5% referral rewards in `rewardIds` were sent, with the payout transaction id. */
+export async function markReferralPaid(session, rewardIds, payoutTx) {
+  return postAdminData(session, { op: 'referral_paid', rewardIds, payoutTx });
 }
 
 /** The guild master's balance overrides: { overrides, version, updatedAt, updatedBy, log }. */

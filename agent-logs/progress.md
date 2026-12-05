@@ -1730,3 +1730,81 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Change:** `rollPose(u)` in `src/entities/player.js`: reach (arms forward and up, nearly straight, body diving off the front foot), tuck (chin down, knees to the chest, forearms wrapped in while the body turns over), open (legs plant, arms out for balance, the hunter rises). The same code draws other hunters' rolls on every screen.
 
 **Verification:** `npm test` 1249/1249 (new roll test in `tests/hunter-motion.test.js`); `npx vite build` ok; smoke ok; `npm run test:persistence` 41/41; browser frames of the roll at eight moments: `agent-logs/same-view-shots/dodge-roll-sequence.png`.
+## 2026-12-05 — Gate Pass in CRO and SOL, "Pay with" logo switcher, 5% player referrals
+
+**Task:** add Cronos (CRO) and Solana (SOL) Gate Pass payments alongside KLV. Put KLV, CRO and SOL logo buttons under "Pay with" at the bottom of the Gate Pass to switch the payment option. Add a referral system (a Settings button, a referral page with link, referees and totals, payout wallets per token). Referrers earn 5% of the referred player's subscription payment, and nothing for a token with no payout wallet connected.
+
+**Change:** see `docs/payments-and-referrals.md`.
+- New migration `20261205200000_gate_pass_multichain_referrals.sql`.
+- `supabase/functions/_shared/payChains.js` and `referrals.js` (pure; tested).
+- The membership edge function has CRO and SOL rate, quote, watch and blockhash ops, plus the referral, referral-claim and referral-payout ops. Every chain goes through `activate_membership_payment`.
+- The admin function returns per-token totals and referral payouts owed, and has a `referral_paid` op.
+- New client files: `src/wallet/chainPay.js`, `src/ui/tokenLogos.js`, `src/referral/` (capture, page, css).
+- Changed client files: Gate Pass window (`membership.js`/`.css`), Settings shortcut (`hud.js`), guild ledger (Subscriptions tab).
+
+**Verification:**
+- `node --test tests/gatepass-multichain.test.js`: 14/14.
+- Full `node --test` in the sandbox: the same 122 file-level failures before and after the change, all from missing `node_modules` (no registry access in this sandbox), and no new failures. The 15 new cases pass.
+- Pinned-source checks from `subscriptions.test.js` and `mg-hud.test.js` were run by hand and pass.
+- The migration was applied to a local Postgres 16 on top of the membership migrations. Checked: claims (ok, again, self, bad code, after paying), CRO, SOL and KLV activation, underpay and wrong-wallet refused, quote reuse refused, the 5% reward booked, the reward forfeited with no SOL payout wallet, mark paid, the old `activate_membership_service` still working, and invalid quotes rejected.
+- Headless Chrome with mocked services: Gate Pass KLV→CRO switch, connect, quote, `eth_sendTransaction` (to the vault, memo in `data`), watch until activation. Also a phone-width SOL view and the referral page on desktop and phone, with payout wallet connect and save. No page errors.
+
+**Not verified:**
+- `npm run build`, the full `npm test` and `node server/scripts/smoke.mjs` (left to PR CI).
+- Real wallets and mainnet RPCs: a real Cronos or Solana payment end to end, and Phantom's handling of the esm.sh `@solana/web3.js` transaction.
+- The edge function under Deno: syntax- and type-checked with tsc only.
+
+**Needs the owner:**
+- Add `public/brand/cro-logo.png` and `public/brand/sol-logo.png`; until then the buttons show token badges.
+- Optionally set `SOLANA_RPC_URL` to a dedicated RPC.
+- Apply the migration before deploying the membership and admin functions.
+
+**CI on PR #436 (commit f014c65):** `test-and-build` passed (`npm ci`, full `npm test`, production `npm run build`); `verify` and `verify-xp-persistence` passed.
+
+**Commit / deploy:** f014c65 on `claude/gatepass-cro-sol-referrals`, PR #436; not merged; migration and edge functions not deployed.
+
+## 2026-12-05 logos and deploy status
+- Added public/brand/cro-logo.png and sol-logo.png (supplied by the user; 256px circles).
+- Live: migration applied; membership edge function deployed (v16). admin edge function NOT yet deployed (ledger per-token totals / referral payouts pending).
+
+## 2026-12-05 new accounts started with an "Unsworn" hunter
+- Cause: Roster.migrate() adopted the browser's signed-out save (saveKey(null)) as the first character of any account with no roster yet, named after the email and with no class.
+- Fix: migrate() only adopts a pre-roster hunt saved under the account's own key; the signed-out save is never consumed.
+- Verified: tests/roster-new-account.test.js fails on the old code and passes now (2/2); mg-character-sync-guard and mg-save-bridge pass. starter-armor and `npm run build` cannot run here (three/vite missing, npm registry blocked) — same as before this change; CI on the PR will run them.
+- Gate Pass UI: PR #436 is not merged; GitHub Pages publishes from main, so the live site still has the old Gate Pass.
+
+## 2026-12-05 live rollout complete
+- PR #436 merged to main (d1901a1); "Build and publish GitHub Pages" succeeded on d1901a1 — new Gate Pass (KLV/CRO/SOL), referral page, logos and the no-auto-hunter fix are live.
+- Edge functions: membership v16 (serving 200s, boots cleanly), admin v13 (all seven files; index.ts verified identical to repo after deploy).
+- Still to do by the owner: one small real CRO and one small real SOL payment to confirm end to end.
+
+## 2026-12-05 Gate Pass mobile: Pay with overlap, free pass drop-down
+- Pay with section rebuilt as plain block layout (label, then a wrapping row of fixed-size logo buttons); hover lift off on touch screens. Could not reproduce the overlap in Chromium with the published CSS (likely mobile Safari); verified layout at 390x780, 360x600, 844x390.
+- Free pass code is now a collapsed drop-down row; opening it reveals the code field and focuses it. Verified open/close and aria-expanded in headless Chrome.
+- Tests: gatepass-multichain, membership-pass-codes, klever-payment-loader, mg-theme pass; subscriptions.test.js cannot load here (three missing) — same as before.
+
+## 2026-12-05 character slots: 1 free, 4 more at $3 (KLV/CRO/SOL)
+- Migration 20261205230000_character_slots.sql: product on quotes/payments, $3 slot price check, character_slots (base/purchased), character_slots_for(), activate_membership_payment handles slots + 5% referral. Existing rosters grandfathered (base = roster size).
+- Verified on local Postgres 16: grandfathering (3-char account -> limit 3), slot quote price check, SOL slot activation (+1 slot, payment product=slot, 5% referral pending, no membership row), Gate Pass activation unchanged, limit math.
+- membership function: product on quotes (KLV/CRO/SOL), slots op, KLV matching restricted to same product. admin/subscriptions: slot sales counted apart from paid members.
+- Client: buyCharacterSlot() reuses the pay window (title, one $3 plan, Buy Slot, no free-code box); character select shows "n / limit character slots" and "Unlock Slot · $3" when full.
+- Tests: character-slots (6), roster-new-account, gatepass-multichain, membership-pass-codes, klever-payment-loader, mg-theme, mg-character-sync-guard — 34/34 pass. Headless Chrome: slot window CRO flow end to end with mocked server; Gate Pass window unchanged.
+
+## 2026-12-05 character slots live
+- Migration character_slots applied to production (2 accounts grandfathered: base 2 and 4). membership v17, admin v14 deployed. PR #438 merged (8c06379); GitHub Pages publish succeeded.
+- Not done (by decision): rejecting account saves that exceed the slot limit — a refused save marks the device's saves refused and stops sync, so an honest two-device race could cost a player cloud sync. Limit is enforced at create/restore in the game.
+- Owner to verify: buy one slot with a small real payment.
+
+## 2026-12-05 save guard fix live
+- Applied save_guard_talent_rework to production; the latest refused snapshot for the affected account now passes account_progress_regressed (false). PR #439 merged (b148ea0) after CI passed.
+- The account has not retried yet: the client holds back an identical refused payload until the hunt changes.
+
+## 2026-12-05 removed manual transaction-id check from the pay window
+- Gate Pass and character slot windows no longer show "Already paid? Paste the transaction hash" + Check transaction; Check for payment now and the auto-watch remain. Tests 30/30; headless CRO slot flow passes.
+- PR #440 merged (c13bec4); Pages publish succeeded. Pay windows show no vault address or manual tx field: payment is only through the in-game wallet Buy button.
+
+## 2026-12-05 CRO/SOL on phones
+- Phone browsers have no injected wallet, so CRO said "No Cronos wallet found". Added src/wallet/walletConnect.js: WalletConnect (EthereumProvider 2.17.0 from esm.sh/jsDelivr, chains [25], own bottom sheet with cryptowallet:// and metamask:// links, approve sheet for the payment). Needs WALLETCONNECT_PROJECT_ID (owner creating at cloud.reown.com). Without it, phones get open-in-wallet links (MetaMask; Phantom/Solflare for SOL) and Onchain browser instructions.
+- Verified in headless Chrome with an iPhone user agent and a mocked WalletConnect module: connect sheet -> quote -> approve sheet -> eth_sendTransaction -> watch -> activated. Fallback links verified with WalletConnect off. Not verified against the real WalletConnect relay or a real phone (sandbox has no network to esm.sh).
+- WalletConnect switched on (project id from owner).
+- Onchain button did nothing on a real phone: cryptowallet:// is outdated. Switched to the WalletConnect directory links (https://wallet.crypto.com/deeplink/wc?uri=..., dfw://) and MetaMask universal link.

@@ -149,6 +149,10 @@ import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPendi
 import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
 import { INVENTORY_FULL } from './systems/stacks.js';
 import { ensureMembership } from './wallet/membership.js';
+import { captureReferralFromUrl } from './referral/capture.js';
+
+// Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
+captureReferralFromUrl();
 
 /** How long the hunter is seen falling before the faint card, and how long it counts down home. */
 const FAINT_FALL_MS = 1600;

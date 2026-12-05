@@ -1025,3 +1025,18 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Root cause:** a real bug: after `die()` set `state = 'dead'`, the next server message re-applied the last state (`spray`) and replayed `strikeFx` on the corpse. The timeout itself: software rendering ran the pages at a few frames a second.
 - **Retry reason:** `applyServerState` no longer re-applies states to a dead monster (test added); the probe shoots the fall at `deadT > 0.3`.
 - **Outcome:** spray 26/26 identical on both browsers, death impact 23/23; shots in `agent-logs/monster-dice-shots/`.
+## 2026-12-05 — Gate Pass CRO/SOL + referrals, iteration 1
+- **Task:** fetch the official CRO and SOL token logos into `public/brand/`, and install dependencies to run `npm test`, `npm run build` and the smoke check.
+- **Attempted approach:** `curl` from raw.githubusercontent.com, then `gh api` on the token-list repositories; then `npm ci` (online, then `--offline`).
+- **Exact error:** `curl: (56) CONNECT tunnel failed, response 403`; `gh: GitHub access to this repository is not enabled for this session (HTTP 403)`; `npm error code ENOTCACHED`.
+- **Root cause:** the sandbox has no outbound access except the repository's git remote.
+- **Retry reason:** none possible from the sandbox. The logos load from `public/brand/{cro,sol}-logo.png` with a badge fallback. Tests that need no packages were run, plus a before/after comparison of the full suite; build, full tests and smoke are left to PR CI.
+- **Outcome:** blocked by the environment and recorded. Not a code failure.
+- **Proposed fix:** a test failure in the sandbox should be told apart from missing `node_modules`. Proposal (needs approval): `team-workflow.md` should say to compare before/after `node --test` results when `npm ci` cannot reach the registry.
+
+## 2026-12-05 — account saves refused after the talent rework (found from a player screenshot)
+- Task: investigate "This hunt was not saved to the account because it would lose progress" at character select.
+- Exact error: hunter account-save 409 protected; hunter_account_save_history shows 279 'rejected' snapshots for one account since 2026-12-04.
+- Root cause: PR #435's talent rework (skills v: 2) intentionally clears pre-rework `skills.learned`; the DB guard account_progress_regressed treats any learned skill turning false as regression, so every save from an upgraded device is refused.
+- Fix: migration 20261205240000_save_guard_talent_rework.sql — learned-skills check only applies when both saves use the same skills format. Verified 6 cases on local Postgres 16.
+- Improvement: a save-format change in the client must ship with a matching guard update (add to the PR checklist).
