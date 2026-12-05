@@ -92,11 +92,10 @@ import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, sca
 import { PETS } from './data/pets.js';
 import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
-import { GOODS } from './data/gathering.js';
+import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
-import { BUDGE_NEST } from './data/budgeNest.js';
-import { VARKARN_DEN } from './data/varkarnDen.js';
+import { questSpots } from './data/questPlaces.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
 import { ZONE, GATE, GUILD, MINE, TOWN } from './world/terrain.js';
 import { OASIS } from './world/desert.js';
@@ -133,7 +132,7 @@ import { hideLootWindow, lootWindowTarget, refreshLootWindow, showLootWindow } f
 import { Targeting } from './systems/targeting.js';
 import { tradeMessage } from './data/trade.js';
 import { mountTargetFrame } from './ui/targetFrame.js';
-import { armoredDamage, hitChance } from './data/combatStats.js';
+import { armoredDamage, hitChance, splitWhole } from './data/combatStats.js';
 import { exitGameFullscreen, fullscreenSupported, guardTouchZoom, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
 import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
@@ -348,6 +347,8 @@ class Game {
       if (!this.marketApplying) this.mmo?.reportSpend?.(kind, id, n);
     };
     this.journal = new Journal(this.progress);
+    // Forging, enchanting, lighting a fire and the like can each be a quest step (src/data/questActs.js).
+    this.progress.onAct = (name, n, detail) => { if (this.started) this.applyJournal(this.journal.onAct(name, n, detail)); };
     this.bounties = new Bounties(this.progress);
     this.journalT = 0;
     this.talkScript = null;
@@ -3040,6 +3041,7 @@ class Game {
     }
     this.addGold(r.gold);
     this.audio.quest();
+    this.progress.act('bounty', 1);
     this.hud.toast(`${r.label}: +${r.gold} gold, +${r.xp} ${r.skill} XP.`, 2800);
     if (r.levelled) this.hud.banner('Level up', `${r.skill} ${r.levelled}`, 2600);
     this.syncTracker();
@@ -3080,6 +3082,7 @@ class Game {
     for (const e of list) {
       if (!e) continue;
       if (e.gold) this.addGold(e.gold);
+      if (e.xp || e.skillXp) this.grantQuestXp(e.xp, e.skillXp);
       if (e.gear) this.deliverQuestGear(e.gear, true);
       if (e.fanfare) this.audio.quest();
       if (e.banner) this.hud.banner(e.banner[0], e.banner[1], 3800);
@@ -3088,6 +3091,29 @@ class Game {
     }
     if (hud) this.syncTracker();
     if (hud && this.hud.panelId === 'quest' && this.hud.journalRefresh) this.hud.journalRefresh();
+  }
+
+  /**
+   * A finished quest's XP. Combat XP is shared between the stats the hunter is training (as a kill's is);
+   * skill XP goes to the skill the quest belongs to.
+   */
+  grantQuestXp(xp = 0, skillXp = null) {
+    const ups = [];
+    const give = (id, n) => {
+      if (!(n > 0)) return;
+      const level = this.progress.addXp(id, n);
+      if (level) ups.push([id, level]);
+    };
+    if (xp > 0) {
+      for (const [id, n] of splitWhole(Math.round(xp), this.progress.trainFocus)) give(id, n);
+      this.hud.toast(`+${Math.round(xp)} combat XP`, 2200);
+    }
+    for (const [id, n] of Object.entries(skillXp || {})) {
+      give(id, n);
+      this.hud.toast(`+${Math.round(n)} ${LEVEL_SKILLS[id]?.name || id} XP`, 2200);
+    }
+    for (const [id, level] of ups) this.hud.banner('Level up', `${LEVEL_SKILLS[id]?.name || id} ${level}`, 2600);
+    if (ups.length) this.syncVitals?.();
   }
 
   /* ------------------------------ gameplay ------------------------------ */
@@ -4760,6 +4786,7 @@ class Game {
     this.itemsChanged();
     this.audio.coin();
     this.hud.toast(`Bought ${it.name}`, 1200);
+    this.progress.act('buy', 1, id);
     const a = this.world.alchemy;
     if (a) this.fx.burst(a.x, a.y + 0.7, a.z, id === 'manapotion' ? [0x4ec8ff, 0xffffff] : [0xff6a8a, 0xffffff], 10, 2, 0.07, 0.6, -1, 1);
     return true;
@@ -5827,23 +5854,7 @@ class Game {
         this.journalT = 0.45;
         // A quest reward that did not fit in the bag is delivered as soon as there is room.
         for (const id of this.journal.owedGear()) this.deliverQuestGear(id);
-        const gilan = this.world.gilantre;
-        this.applyJournal(this.journal.pulse(this.player.pos, {
-          gate: GATE,
-          budgenest: BUDGE_NEST.summit,
-          ironhidehollow: VARKARN_DEN.hall,
-          pit: MINE,
-          guild: GUILD,
-          smithy: this.world.smithy,
-          forge: this.world.smithy?.forge,
-          hellspire: this.world.demonKeep,
-          dawnspire: this.world.holyKeep,
-          warfield: this.world.warfield,
-          coliseum: gilan?.arena,
-          westwood: gilan?.grove,
-          markoak: gilan?.oak,
-          reed: gilan?.reed,
-        }));
+        this.applyJournal(this.journal.pulse(this.player.pos, questSpots(this.world)));
       }
     }
     if (this.started) this.spawner.update(dt);

@@ -160,6 +160,7 @@ export async function startVoyage(game, dest) {
 /** Step ashore: onto Falenstine's east quay, or back onto the Pirate Shore pier. Both are in the open world. */
 function arrive(game, dest) {
   const w = game.world;
+  game.progress?.act?.('sail', 1, dest);
   if (dest === 'fishing_charter') {
     if (!w.fishingCharter) return;
     game.gather?.cancel?.();

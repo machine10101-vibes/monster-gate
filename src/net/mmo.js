@@ -626,6 +626,7 @@ export class MmoClient {
         if (this.game.progress?.data) {
           this.game.progress.data.riftClearAt = Date.now();
           this.game.progress.save();
+          this.game.progress.act?.('rift', 1);
         }
         toast(this.game, 'Rift rewards distributed to the party.');
       } else toast(this.game, msg.message || 'The Rift chest could not be claimed.');

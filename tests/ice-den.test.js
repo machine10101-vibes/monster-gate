@@ -96,7 +96,8 @@ test('World 1 runs the den: zone, landings, the King and fourteen Giant Snow Wol
     assert.equal(r.teleport, false, `${id} is accepted`);
   }
   const list = createMonsters();
-  const wolves = list.filter((m) => m.type === 'giantsnowwolf');
+  // The den's own pack; Giant Snow Wolves also roam the open ice of Casindora.
+  const wolves = list.filter((m) => m.type === 'giantsnowwolf' && !m.id.startsWith('wild_'));
   const king = list.filter((m) => m.type === 'yetiking');
   assert.equal(wolves.length, 14);
   assert.equal(king.length, 1);

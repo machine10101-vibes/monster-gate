@@ -194,7 +194,7 @@ test('the nest quest follows The Eternal War and opens at hunter level 15', () =
   assert.ok(q.steps.some((s) => s.kind === 'visit' && s.spot === 'budgenest'));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('giantbudgedragon')));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('budgedragon')));
-  assert.match(src('../src/main.js'), /budgenest: BUDGE_NEST\.summit,/);
+  assert.match(src('../src/data/questPlaces.js'), /add\('budgenest', BUDGE_NEST\.summit\.x, BUDGE_NEST\.summit\.z,/);
   const done = Object.fromEntries(QUESTS.filter((x) => x.id !== 'budgenest').map((x) => [x.id, { started: true, done: true }]));
   const make = (level) => {
     const progress = { data: { journal: { quests: { ...done } } }, hunterLevel: level, save() {} };

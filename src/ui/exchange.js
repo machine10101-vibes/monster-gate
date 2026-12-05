@@ -420,6 +420,7 @@ export function mountExchange(body, game) {
       }
       game.marketGold(-r.price);
       game.marketGive(r.kind, r.itemId, r.qty);
+      game.progress?.act?.('market-buy', 1, r.itemId);
       say(`Bought ${t?.name || r.itemId}${r.qty > 1 ? ' x' + r.qty : ''} for ${fmt(r.price)} gold.`);
       game.audio?.coin?.();
       await loadMine();
@@ -601,6 +602,7 @@ export function mountExchange(body, game) {
       return;
     }
     game.marketTake(r.kind, r.itemId, r.qty);
+    game.progress?.act?.('market-list', 1, r.itemId);
     say(`Listed ${t.name}${r.qty > 1 ? ' x' + r.qty : ''} for ${fmt(r.price)} gold.`);
     state.sellPick = null;
     state.results = null;

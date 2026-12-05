@@ -29,7 +29,8 @@ test('Mira shows a gold ! for the offering talk, then a green ! to continue', ()
   const j = new Journal(stubProgress());
   assert.equal(j.status('restless'), 'active');
   assert.equal(j.markFor('guild'), QUEST_MARK_OFFER);
-  assert.equal(j.markFor('smith'), '');
+  assert.equal(j.markFor('smith'), QUEST_MARK_OFFER, 'Bram opens the mining and smithing lines');
+  assert.equal(j.markFor('farmer'), '', 'nobody marks a quest that is still locked');
 
   const first = j.finishTalk('restless', 'lore');
   assert.equal(first.ok, true);

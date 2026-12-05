@@ -1611,3 +1611,27 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
   - Village interactions and quest progress by hand (unchanged code; covered by tests).
   - The live site.
 - **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`. Not merged, not deployed.
+
+## 2026-12-05 UTC — Task T: complete quest system
+- **Task:** rebuild the quests from the ground up: 100 story quests over both continents, complete class lines, a line per skill, fair gold and XP.
+- **What changed:**
+  - Story: 100 quests in 10 acts of 10 (`src/data/story/`), Oakhollow to the closing of the Gate; the 17 shipped story quests keep their ids and sit inside the acts. 84 places visited, every den entered, every World 1 monster hunted.
+  - Class lines: 17 quests each for Warrior, Ranger, Mage and Paladin, level 1 to 90 (`src/data/classQuests.js`, `src/data/classLate/`).
+  - Skill lines: 10 quests each for mining, smithing, cooking, woodcutting, firemaking, fletching and enchanting, 11 for fishing (`src/data/skillQuests/`). 249 quests in all.
+  - Rewards are computed from quest level and length (`src/data/questRewards.js`); quests now pay XP as well as gold; skill quests pay XP in their own skill.
+  - Engine: new step kinds (`skill`, `level`, `act`), a shared place registry (`src/data/questPlaces.js`), act hooks for equipping, buying, smelting, forging, fletching, fires, cooking, enchanting, banking, bounties, sailing, rifts and Exchange listings. Journal window has a line filter and shows level and reward.
+  - World 1 server: 349 overworld monster posts on both continents (`server/overworld-posts.js`) and 11 new monster types, so quest hunts exist online. 475 server monsters.
+  - Changed requirements on shipped quests: the Gilantre errands need `road-east`; `keepassault` needs `ashen-road`. Story quests from level 10 open at 80% of their level.
+- **Verification (all run):**
+  - `npx vite build`: built.
+  - `npm test`: 1070 pass, 0 fail. Includes a walk of every quest to its reward for each class, and reward fairness checks.
+  - `cd server && npm test`: 120 pass, 0 fail.
+  - `node server/scripts/smoke.mjs`: ok.
+  - Local World 1 server, headless Chromium, signed-in test hunter: six server orc scouts stood at the Brookside camp; three killed through the normal attack path; "Smoke over Brookside" read 3 of 6 with its journal pages. Journal window opened with the story and skill filters; no page errors.
+- **Not verified:**
+  - A full hand play-through of the 249 quests (covered by the automated walk only).
+  - Kills of the other new server monster types on World 1 (same code path as the orc scouts).
+  - Movement, evade and village interactions by hand (code unchanged; tests pass).
+  - The live site.
+- **Known limits:** `light` and `cook` steps cannot check where the hunter stands. No quest uses buying from the Exchange, since it needs another hunter's listing. The broker "Odila Vane" shares Edrik Vane's surname; not yet explained in the story.
+- **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`. Not merged, not deployed.

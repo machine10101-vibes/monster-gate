@@ -294,6 +294,7 @@ export function lootRiftChest(game) {
     if (added < g.n) game.dropStack?.('good', g.id, g.n - added, r.chest.x, r.chest.y + 0.6, r.chest.z);
   }
   game.progress.save();
+  game.progress.act?.('rift', 1);
   game.hud.toast(`Rift chest: +${gold} gold.`, 2800);
   game.audio.quest();
   game.fx.burst(r.chest.x, r.chest.y + 0.6, r.chest.z, [0xffd23f, 0xffffff, 0xc27bff], 22, 4.5, 0.12, 0.8);
