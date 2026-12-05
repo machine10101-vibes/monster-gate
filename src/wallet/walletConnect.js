@@ -10,7 +10,7 @@
 import './walletSheet.css';
 
 /** Free project id from cloud.reown.com (allowed domains: monstergate.online). Public by design. Empty = off. */
-export const WALLETCONNECT_PROJECT_ID = '';
+export const WALLETCONNECT_PROJECT_ID = '061ef467ee29d0de5b79dbb83ca2f6bb';
 
 const WC_VERSION = '2.17.0';
 const WC_SOURCES = [
