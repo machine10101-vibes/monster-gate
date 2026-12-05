@@ -23,6 +23,8 @@ import { SKYREND_DEN, inSkyrendDen } from '../src/data/skyrendDen.js';
 import { QUAGMAW_DEN, inQuagmawDen } from '../src/data/quagmawDen.js';
 import { GRIMTHRESH_DEN, inGrimthreshDen } from '../src/data/grimthreshDen.js';
 import { TIDE_DEN, inTideDen } from '../src/data/tideDen.js';
+import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
+import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
 import { inKeep } from '../src/data/falenstine.js';
 import { inRegion } from '../src/data/falenstineCountry.js';
 
@@ -118,7 +120,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 export function zoneAt(x, z, realm) {
   if (inFishingCharter(x, z)) return 'cave';
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inTideDen(x, z) || inKeep(x, z)) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inSkyrendDen(x, z) || inQuagmawDen(x, z) || inGrimthreshDen(x, z) || inTideDen(x, z) || inKeep(x, z) || Object.values(CAS_DENS).some((d) => inCasDen(d, x, z))) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
   if (inRegion(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
@@ -333,6 +335,10 @@ export function createMonsters() {
   list.push(monster('grimthresh_0', 'grimthresh', GRIMTHRESH_DEN.nest.x, GRIMTHRESH_DEN.nest.z, GRIMTHRESH_DEN.floor, 'cave'));
   // Grandiose swims the pool at the end of the Drowned Grotto.
   list.push(monster('grandiose_0', 'grandiose', TIDE_DEN.lair.x, TIDE_DEN.lair.z, TIDE_DEN.water, 'cave'));
+  // Casindora's instances: the Durnhal Deeps, the Falenstine Sewers and the Copperhold Deep Mine (src/data/casindoraDens.js).
+  for (const den of Object.values(CAS_DENS)) {
+    denPosts(den).forEach((p, i) => list.push(monster(`${den.kind}_${p.type}_${i}`, p.type, p.x, p.z, casDenFloor(den, p.x, p.z), 'cave')));
+  }
   return list;
 }
 
@@ -383,7 +389,12 @@ function mineRocks() {
     `ore_${spot.type}_${80 + i}`, 'mine', spot.type, spot.x, spot.z,
     1, spot.zone, NODE_RESPAWN[spot.type],
   ));
-  return [...main, ...deepwell, ...zoned];
+  // The Copperhold Deep Mine: four of every ore, gallery by gallery, the same ids as the client's rocks.
+  const deepMine = deepMineOres().map((o) => node(
+    `ore_${o.type}_${o.i}`, 'mine', o.type, o.x, o.z,
+    casDenFloor(CAS_DENS.mine, o.x, o.z), 'cave', NODE_RESPAWN[o.type],
+  ));
+  return [...main, ...deepwell, ...zoned, ...deepMine];
 }
 
 function groveTrees() {
@@ -452,7 +463,13 @@ function fishSpots() {
     spot.charter = true;
     return spot;
   });
-  return [...lake, ...river, ...ice, ...sea, ...charter];
+  // Casindora (src/data/casindoraFishing.js): every spot catches only what lives in its water.
+  const casindora = CAS_FISH_SPOTS.map((s) => {
+    const spot = node(s.id, s.kind, s.catches[0], s.x, s.z, s.y, 'Casindora', NODE_RESPAWN[s.catches[0]] ?? 15);
+    spot.catches = [...s.catches];
+    return spot;
+  });
+  return [...lake, ...river, ...ice, ...sea, ...charter, ...casindora];
 }
 
 export function createNodes() {

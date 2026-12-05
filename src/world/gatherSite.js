@@ -3,6 +3,7 @@ import { DOCK, LAKE, MINE, TOWN, WATER_Y, ZONE } from './terrain.js';
 import { FISH } from '../data/gathering.js';
 import { CHARTER_FISH_SPOTS, FISHING_CHARTER } from '../data/fishingCharter.js';
 import { SPECIAL_ORE_SITES } from '../data/specialOres.js';
+import { CAS_FISH_SPOTS } from '../data/casindoraFishing.js';
 import { SAND_MINE } from './desert.js';
 import { originOf, TILES } from './tiles.js';
 import { buildDock, buildMineCart, buildMineFrame, buildOrePile, buildOreRock, buildWoodStump } from './gatherModels.js';
@@ -273,7 +274,7 @@ function addFishSpot(world, def, y) {
   (def.site === 'charter' ? world.fishingCharter.group : world.group).add(mesh);
   const n = world.fishSpots.length;
   const offset = def.site === 'river' ? FISH_SPOTS.length : def.site === 'ice' ? FISH_SPOTS.length + RIVER_SPOTS.length : FISH_SPOTS.length + RIVER_SPOTS.length + ICE_HOLES.length;
-  const spot = { ...def, id: `${def.site}${n}`, serverId: def.serverId || `fish_${def.site}_${n - offset}`, y, standY: world.heightAt(def.standX, def.standZ), mesh, jump: null, nextJump: 2 + (n % 5) * 1.3 };
+  const spot = { ...def, id: `${def.site}${n}`, serverId: def.serverId || `fish_${def.site}_${n - offset}`, y, standY: def.standY ?? world.heightAt(def.standX, def.standZ), mesh, jump: null, nextJump: 2 + (n % 5) * 1.3 };
   world.fishSpots.push(spot);
   return spot;
 }
@@ -322,6 +323,41 @@ function buildIceHoles(world) {
         from: -0.22,
       },
       top + 0.12
+    );
+  });
+}
+
+/**
+ * Casindora's fishing (src/data/casindoraFishing.js): lake, river, estuary and sea spots off their banks, and holes
+ * cut in frozen Frostmere. The banks' heights come with the data, since the continent's ground streams in later.
+ */
+function buildCasindoraFishing(world) {
+  const holes = world.models.arctic?.iceHoles;
+  CAS_FISH_SPOTS.forEach((f, i) => {
+    const ice = f.water === 'ice';
+    if (ice && holes) {
+      world.putAt(holes[i % holes.length], f.x, f.z, i * 1.9, 1, { y: f.y });
+      world.circle(f.x, f.z, 0.9);
+    }
+    addFishSpot(
+      world,
+      {
+        kind: f.kind,
+        site: ice ? 'ice' : f.water === 'sea' ? 'sea' : `cas-${f.water}`,
+        look: ice ? 'ice' : f.kind,
+        title: f.title,
+        catches: [...f.catches],
+        x: f.x,
+        z: f.z,
+        standX: f.standX,
+        standZ: f.standZ,
+        standY: f.standY,
+        serverId: f.id,
+        reach: ice ? 2.6 : 3,
+        run: ice ? 0.45 : f.water === 'sea' ? 1.2 : 0.9,
+        from: ice ? -0.22 : f.water === 'sea' ? 0.8 : 0,
+      },
+      ice ? f.y + 0.12 : f.y
     );
   });
 }
@@ -477,6 +513,7 @@ export function buildGatherSites(world) {
   buildLake(world);
   buildRiver(world);
   buildIceHoles(world);
+  buildCasindoraFishing(world);
   buildWoods(world);
 }
 

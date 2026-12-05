@@ -1423,6 +1423,75 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 
 **Deployment:** not published.
 
+## 2026-12-04 — Task O: Casindora settlements, NPCs and three underground instances
+**Checklist (all done):**
+- Cyclops encampments: Frostgaze, Cindereye, Oneye Mesa. Giant one-eyed folk, hide huts, eye totem, spit, bone arch.
+- Dwarven outskirt cities: Kragmor, Grimhollow, Ironhearth.
+- Elven city Sylvaranth (hall, towers, moonwell, wall), and the elven towns Elandor and Thalindel.
+- Orc war camps: Ashfang, Emberjaw, Sandtusk, with orc scouts in solo play. One friendly orc village: Gor'Thrak.
+- Fishing village Saltmere (docks, boats, racks) and mining town Copperhold (adit, headframe, rails).
+- About 46 named NPCs with lines, spawned one per frame.
+- The Durnhal Deeps: a giant cave system entered at the Gate of Durnhal. 10 caverns, an underlake and a magma rift; Tusk Beetles and Lava Budge Dragons.
+- The Falenstine Sewers: a drain network entered by a stair on the harbour quay. 10 rooms, a cistern and a sludge channel; slimes and wraiths.
+- The Copperhold Deep Mine: 10 galleries with 4 of every ore (36 rocks). They are server nodes with the same ids on World 1.
+- All three dens are built lazily on first entry. The server runs their monsters.
+
+**Verification (run):**
+- `npx vite build`: ok.
+- `npm test`: 1020/1020, including the new `tests/casindora-settlements.test.js` with 10 tests.
+- Server tests 120/120. `node server/scripts/smoke.mjs`: ok.
+- Browser checks:
+  - Screenshots of all six reworked settlements plus Kragmor; NPC scale and positions probed.
+  - Walked into and out of all three dens through their outer doors. Correct monsters were stocked and the minimap and lights were present.
+  - In the Deep Mine, copper, rune and dragonite rocks were targeted from their standing spots and a copper strike started.
+  - No page errors.
+- Not run: `npm run test:persistence` (persistence untouched). Online World 1 play in a browser was not run; server-side monsters and nodes are covered by tests.
+
+**Commit:** see git log on `ccr-81a4e261-p4hmfr`. **Deployment:** not published.
+
+## 2026-12-05 — Task P: fishing spots on Casindora, matched to their water
+**Done:** 36 spots in `src/data/casindoraFishing.js`, shared by the client (`gatherSite.js`, `buildCasindoraFishing`) and the server (`fishSpots()`, ids `fish_cas_0..35`).
+- Lakes (shrimp nets, trout rods): Glasmere ×4, Hollowmere, the Emerald Pool, Sunwell Oasis, and the Westdown and Eastdown ponds near Falenstine, ×2 each.
+- Frozen Frostmere: 3 ice holes (pike, sturgeon).
+- Rivers (pikeminnow nets, salmon rods): the Aldwater, Vinewater, Coldbrook, Saltwash and Mirewater ×2 each, and 1 salmon rod above Aldwater Falls.
+- River mouths: baitfish nets at the Aldwater, Coldbrook and Mirewater mouths.
+- Sea (tuna, stingray, tiger shark): 3 off Saltmere's shore and 2 off Falenstine's west harbour quay.
+- No sea fish in lakes or rivers. The spots were found from the terrain itself: deep water of the right kind, and a dry, flat, walkable bank above it, away from towns, bridges and waterfalls. The dressing keeps the banks and holes clear.
+
+**Verification (run):**
+- `npx vite build`: ok.
+- `npm test`: 1026/1026, including the new `tests/casindora-fishing.test.js` (6 tests). They cover habitat and tool per fish, water kind under each spot, a dry walkable bank, server nodes, and `gatherYield` refusing other fish.
+- Server tests 120/120. Smoke ok.
+- Browser: stood on all 36 banks. Every one is playable and not blocked by colliders, ground matches standY within 0.3, and `findTarget()` picks that exact spot. Screenshots of Glasmere, the Frostmere holes (re-checked after the tree fix), the Westdown pond and the Falenstine harbour. No page errors.
+- Not run: `npm run test:persistence` (persistence untouched). Catching a fish online on World 1 was not run in a browser; it is covered by the server tests.
+
+**Commit:** see git log on `ccr-81a4e261-p4hmfr`. **Deployment:** not published.
+
+## 2026-12-05 — Task Q: Smithing levels decide what the forge shows
+**Done:**
+- Every weapon and piece of armor made at the forge has a Smithing level (`reqSmith`, 1–99), 378 pieces in all. Metal gear keeps its metal's levels.
+- Monster gear starts at a base per monster (`MONSTER_SMITH` in `src/data/catalog.js`): tiger and pirate 8, raptor 10, scorpion 12, sandworm 14, cursed pirate 16, Budge Dragon 20, timber wolf 24, Snow Yeti 36, Darksycle 42, T-Rex 78, Volcanum 84, Grandiose 86, Varkarn 88.
+- Within a monster's set, stronger pieces need up to 8 more levels.
+- **Forge:** pieces above the hunter's Smithing level are hidden. Pieces already made stay visible. Tab counts only count visible pieces. Locked kinds show "Smithing N". Each list ends with an "N more — Next at Smithing X" card, and an empty kind explains when it opens.
+- **Hunter Catalog:** forge pieces above the level show as "???" with their Smithing level.
+- Drops and starter pieces are not forged, so they have no Smithing level and are never hidden.
+- **Admin Balance → Gear:** a new "Forging — Smithing level" field (1–99) on every forged piece. List cards show "· Smithing N" and update while typing. "Set as default", "reset" and "restore" work as they do for the other fields. Drops say they have no Smithing level.
+- The value is sanitized by the shared `statBounds.js`. It is stored in the existing balance document, so no DB migration is needed. At publish, the Supabase `admin` edge function must be redeployed so it keeps `reqSmith` in saves.
+
+**Verification (run):**
+- `npx vite build`: ok.
+- `npm test`: 1032/1032, including the new `tests/smithing-levels.test.js` (6 tests).
+- Server tests 120/120. `node server/scripts/smoke.mjs`: ok.
+- Browser checks (standing at the anvil):
+  - Smithing 1: only the Copper Helm shows; other slots are locked with their levels; weapons explain they open at Smithing 5.
+  - Smithing 20: Budge shows its 2 lowest pieces and "27 more, next at 21".
+  - Smithing 40: the full Budge set shows.
+  - Catalog at Smithing 20: "??? Smithing 30–35".
+  - Admin: field, placeholder, live card subtitle, save payload `{reqSmith: 55}`, and the drop note were checked. No page errors.
+- Not run: `npm run test:persistence` (player saves untouched).
+
+**Commit:** see git log on `ccr-81a4e261-p4hmfr`. **Deployment:** not published.
+
 ## 2026-12-04 — Hunter Enchanting skill, window, trainer and gear visuals
 
 **Task:** new Enchanting stat (1-99); enchantments from level 1 to 99 with buffs, abilities and procs; an Enchanting window opened from the Enchanting tile on the Stats page to enchant gear from the bag; an Enchanting Trainer who teaches enchantments for gold as Enchanting rises; a visual animation per enchantment on the gear (Vampiric = blood dripping from the weapon).
