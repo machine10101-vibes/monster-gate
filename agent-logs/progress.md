@@ -1652,3 +1652,7 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **CI on PR #436 (commit f014c65):** `test-and-build` passed (`npm ci`, full `npm test`, production `npm run build`); `verify` and `verify-xp-persistence` passed.
 
 **Commit / deploy:** f014c65 on `claude/gatepass-cro-sol-referrals`, PR #436; not merged; migration and edge functions not deployed.
+
+## 2026-12-05 logos and deploy status
+- Added public/brand/cro-logo.png and sol-logo.png (supplied by the user; 256px circles).
+- Live: migration applied; membership edge function deployed (v16). admin edge function NOT yet deployed (ledger per-token totals / referral payouts pending).
