@@ -79,6 +79,8 @@ export function remoteFxGame(game, remote) {
   if (remote.fxGame) return remote.fxGame;
   const actor = {
     remote: true,
+    // Its World 1 id, so its effects roll the same shared dice as on the hunter's own screen (src/engine/sparkDice.js).
+    netId: remote.id,
     pos: new THREE.Vector3(),
     facing: new THREE.Vector3(0, 0, 1),
     leapDir: new THREE.Vector3(),
@@ -155,12 +157,14 @@ function guard(remote, what, fn) {
 }
 
 /** Show another hunter's skill with its real effects. Returns false when there was nothing to show. */
-export function playRemoteSkillFx(game, remote, skillId) {
+export function playRemoteSkillFx(game, remote, skillId, n = null) {
   if (!game?.vfx || !remote?.model) return false;
   return guard(remote, `skill ${skillId}`, () => {
     const g = remoteFxGame(game, remote);
     g.player.sync();
     g.player.castDur = remote.castDur || 0.5;
+    // The cast's number as the hunter's screen counted it: the same dice for every effect of the cast.
+    if (Number.isInteger(n)) g.player.fxSeq = n;
     // The buffs a cast starts run on their own here until the hunter's next poses carry them.
     remote.buffGrace = (remote.clock || 0) + 0.8;
     return !!castSkillVisual(g, skillId);
@@ -175,6 +179,8 @@ export function playRemoteSwingFx(game, remote, item, combo, step) {
     const p = g.player;
     p.sync();
     p.attackStep = step || null;
+    // The swing's number as the hunter's screen counted it: the same sparks off the same swing.
+    p.attackId = remote.swingN | 0;
     const f = p.facing;
     if (item.kind === 'melee') {
       const reach = (item.reach || 2.4) * (step?.reach ?? (combo === 2 ? 1.2 : 1));

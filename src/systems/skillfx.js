@@ -1,8 +1,17 @@
 import * as THREE from 'three';
 import { SKILLS } from '../data/skills.js';
+import { actorDice, actorEvents, clockEvents, sparkDice } from '../engine/sparkDice.js';
+import { diceBox } from '../engine/diceBox.js';
+import { worldSeconds } from '../world/worldClock.js';
 
 const TAU = Math.PI * 2;
-const R = (a = 0, b = 1) => a + Math.random() * (b - a);
+// Every effect here rolls dice every World 1 screen agrees on (src/engine/sparkDice.js), never its own Math.random:
+// a skill's by its caster and cast number, a swing's by its hunter and swing number, a burst's by its spot, and a
+// steady emitter's by the world clock.
+const D = diceBox('skillfx');
+const R = D.R;
+/** The place key of a spot, to half a block, for emitters tied to a place. */
+const spotKey = (x, z) => `${Math.round((Number(x) || 0) * 2)}:${Math.round((Number(z) || 0) * 2)}`;
 const tmpV = new THREE.Vector3();
 
 const FIRE = [0xfff4c0, 0xffd25a, 0xff8a1e, 0xff4a1a];
@@ -154,18 +163,26 @@ export function tickProjectile(game, p, dt) {
     vfx.glowNow(m.x, m.y, m.z, st.c1, st.size * pulse, 0.85);
     if (st.coreSize || st.arrow) vfx.glowNow(m.x, m.y, m.z, 0xffffff, st.size * 0.38 * pulse, 0.7);
   }
-  if (st.rate && Math.random() < dt * st.rate * vfx.density) {
-    const cols = st.sparks;
-    const c = cols[(Math.random() * cols.length) | 0];
-    vfx.spark(m.x + R(-0.12, 0.12), m.y + R(-0.12, 0.12), m.z + R(-0.12, 0.12), -p.vx * 0.06 + R(-0.8, 0.8), R(-0.4, 1.2), -p.vz * 0.06 + R(-0.8, 0.8), c, R(0.04, 0.09), R(0.25, 0.5), st.zap ? 0 : 3, 1.5);
+  // Its sparks, smoke and crackle leave on World 1's clock with the clock's dice, the same on every screen.
+  const ev = (p.fxEv = p.fxEv || {});
+  const kind = p.skill || p.kind || 'shot';
+  if (st.rate) {
+    D.each(clockEvents((ev.s = ev.s || {}), st.rate, `proj:${kind}:spark`, vfx.density), () => {
+      const c = D.pick(st.sparks);
+      vfx.spark(m.x + R(-0.12, 0.12), m.y + R(-0.12, 0.12), m.z + R(-0.12, 0.12), -p.vx * 0.06 + R(-0.8, 0.8), R(-0.4, 1.2), -p.vz * 0.06 + R(-0.8, 0.8), c, R(0.04, 0.09), R(0.25, 0.5), st.zap ? 0 : 3, 1.5);
+    });
   }
-  if (st.smoke && Math.random() < dt * 22 * vfx.density) {
-    game.fx.emit(m.x, m.y, m.z, R(-0.3, 0.3), R(0.4, 1), R(-0.3, 0.3), st.smokeCol || 0x4a4040, R(0.12, 0.2), R(0.4, 0.7), -0.8);
+  if (st.smoke) {
+    D.each(clockEvents((ev.m = ev.m || {}), 22, `proj:${kind}:smoke`, vfx.density), () => {
+      game.fx.emit(m.x, m.y, m.z, R(-0.3, 0.3), R(0.4, 1), R(-0.3, 0.3), st.smokeCol || 0x4a4040, R(0.12, 0.2), R(0.4, 0.7), -0.8);
+    });
   }
-  if (st.zap && Math.random() < dt * 14 * vfx.density) {
-    const a = R(0, TAU);
-    const r = R(0.3, 0.7);
-    vfx.bolt({ x: m.x, y: m.y, z: m.z }, { x: m.x + Math.cos(a) * r, y: m.y + R(-0.4, 0.4), z: m.z + Math.sin(a) * r }, { seg: 3, width: 0.07, jag: 0.15, life: 0.1, branches: 0, color: 0xb5ecff });
+  if (st.zap) {
+    D.each(clockEvents((ev.z = ev.z || {}), 14, `proj:${kind}:zap`, vfx.density), () => {
+      const a = R(0, TAU);
+      const r = R(0.3, 0.7);
+      vfx.bolt({ x: m.x, y: m.y, z: m.z }, { x: m.x + Math.cos(a) * r, y: m.y + R(-0.4, 0.4), z: m.z + Math.sin(a) * r }, { seg: 3, width: 0.07, jag: 0.15, life: 0.1, branches: 0, color: 0xb5ecff });
+    });
   }
   if (st.light && p.skill) vfx.flash(m.x, m.y, m.z, st.light, 2.2, 0.12);
 }
@@ -276,7 +293,7 @@ export function endProjectile(game, p, ground) {
 /* shared bursts                                                      */
 /* ------------------------------------------------------------------ */
 
-export function holyBurst(game, x, y, z, s = 1) {
+function holyBurstAt(game, x, y, z, s = 1) {
   const v = game.vfx;
   v.glow(x, y, z, 0xffffff, 1.5 * s, 0.12, { grow: 0.55 });
   v.glow(x, y, z, 0xffe08a, 2.7 * s, 0.3, { grow: 0.75 });
@@ -286,7 +303,7 @@ export function holyBurst(game, x, y, z, s = 1) {
   v.prism(x, y - 0.35, z, { w: 0.26 * s, h: 1.7 * s, segs: 4, color: 0xffe08a, core: 0xfffef6, rise: 0.08, hold: 0.08, fall: 0.28, taper: 0.5, alpha: 0.5 });
 }
 
-export function iceBurst(game, x, y, z, s = 1) {
+function iceBurstAt(game, x, y, z, s = 1) {
   const v = game.vfx;
   v.glow(x, y, z, 0xffffff, 1.6 * s, 0.14, { grow: 0.6 });
   v.glow(x, y, z, 0x7fd0ff, 2.8 * s, 0.3, { grow: 0.8 });
@@ -299,7 +316,7 @@ export function iceBurst(game, x, y, z, s = 1) {
   v.flash(x, y, z, 0x8fd4ff, 2.4, 0.2);
 }
 
-export function zapBurst(game, x, y, z, s = 1) {
+function zapBurstAt(game, x, y, z, s = 1) {
   const v = game.vfx;
   v.glow(x, y, z, 0xffffff, 1.4 * s, 0.1, { grow: 0.5 });
   v.glow(x, y, z, 0x4ad0ff, 2.6 * s, 0.22, { grow: 0.8 });
@@ -313,7 +330,7 @@ export function zapBurst(game, x, y, z, s = 1) {
   v.flash(x, y, z, 0x6fd8ff, 2.4, 0.16);
 }
 
-export function voidBurst(game, x, y, z, s, color) {
+function voidBurstAt(game, x, y, z, s, color) {
   const v = game.vfx;
   v.glow(x, y, z, 0xffffff, 1.2 * s, 0.1, { grow: 0.5 });
   v.glow(x, y, z, color, 2.8 * s, 0.34, { grow: 0.9 });
@@ -324,7 +341,7 @@ export function voidBurst(game, x, y, z, s, color) {
   v.flash(x, y, z, 0x8a3ae0, 2, 0.2);
 }
 
-export function toxinPuff(game, x, y, z, s = 1) {
+function toxinPuffAt(game, x, y, z, s = 1) {
   const v = game.vfx;
   for (let i = 0; i < v.n(5); i++) {
     v.glow(x + R(-0.4, 0.4) * s, y + R(0, 0.4), z + R(-0.4, 0.4) * s, i % 2 ? 0x6dce4a : 0x9a5ae0, R(1.2, 2.2) * s, R(0.5, 0.9), { grow: 0.8, vy: R(0.4, 1), gain: 0.7 });
@@ -333,7 +350,7 @@ export function toxinPuff(game, x, y, z, s = 1) {
   v.sparks(x, y, z, TOXIN, 10 * s, 3, 0.08, 0.7, -0.5, 1, 0.8);
 }
 
-export function fireExplosion(game, x, y, z, radius) {
+function fireExplosionAt(game, x, y, z, radius) {
   const v = game.vfx;
   const gy = game.world.heightAt(x, z);
   v.glow(x, y, z, 0xffffff, radius * 1.5, 0.12, { grow: 0.6, pow: 1.2 });
@@ -355,6 +372,15 @@ export function fireExplosion(game, x, y, z, radius) {
   v.scorch(x, z, radius * 0.95, 0x120c08, 0.5, 5);
   v.flash(x, y + 0.5, z, 0xff8a2a, 3, 0.35);
 }
+
+/** A burst at a spot, with the dice of that spot, kind and size: the same burst on every screen. */
+const atSpot = (kind, fn) => (game, x, y, z, s = 1, ...rest) => D.use(sparkDice(x, z, kind, Math.round((Number(s) || 1) * 10)), () => fn(game, x, y, z, s, ...rest));
+export const holyBurst = atSpot('holyBurst', holyBurstAt);
+export const iceBurst = atSpot('iceBurst', iceBurstAt);
+export const zapBurst = atSpot('zapBurst', zapBurstAt);
+export const voidBurst = atSpot('voidBurst', voidBurstAt);
+export const toxinPuff = atSpot('toxinPuff', toxinPuffAt);
+export const fireExplosion = atSpot('fireExplosion', fireExplosionAt);
 
 /* ------------------------------------------------------------------ */
 /* helpers                                                            */
@@ -399,11 +425,11 @@ function aura(game, key, color, active, o = {}) {
         return false;
       }
       const p = game.player;
-      if (Math.random() < dt * (o.rate ?? 26) * v.density) {
+      D.each(actorEvents(p, self, o.rate ?? 26, `aura:${key}`, v.density), () => {
         const ang = R(0, TAU);
         const r = R(0.3, 0.7);
-        v.spark(p.pos.x + Math.cos(ang) * r, p.pos.y + R(0.1, 0.5), p.pos.z + Math.sin(ang) * r, 0, R(1.2, 2.6), 0, color[(Math.random() * color.length) | 0], R(0.05, 0.09), R(0.5, 0.9), -0.5, 0.2);
-      }
+        v.spark(p.pos.x + Math.cos(ang) * r, p.pos.y + R(0.1, 0.5), p.pos.z + Math.sin(ang) * r, 0, R(1.2, 2.6), 0, D.pick(color), R(0.05, 0.09), R(0.5, 0.9), -0.5, 0.2);
+      });
       v.glowNow(p.pos.x, p.pos.y + 0.12, p.pos.z, color[color.length > 2 ? 2 : 0], 1.7 + Math.sin(self.t * 9) * 0.15, 0.35);
       return true;
     },
@@ -467,7 +493,12 @@ const SWING = {
   varkarnhammer: { c: 0xffb040, h: 0xfff6d8 },
 };
 
+/** A swing's effects, with the dice of this hunter's swing number (relayed with the swing): the same on every screen. */
 export function meleeSwing(game, p, it, combo, reach, shape = null) {
+  return D.use(actorDice(p, 'swing', p?.attackId | 0), () => swingAt(game, p, it, combo, reach, shape));
+}
+
+function swingAt(game, p, it, combo, reach, shape) {
   const v = game.vfx;
   const f = p.facing;
   const yaw = yawOf(f);
@@ -708,14 +739,12 @@ function legendCast(game, p, id, color, dur) {
   v.add({
     update: (dt, self) => {
       if (self.t > hold || p.dead) return false;
-      const n = dt * (great ? 70 : 40) * v.density;
-      for (let i = 0; i < n || Math.random() < n - Math.floor(n); i++) {
-        if (i >= 6) break;
+      D.each(actorEvents(p, self, great ? 70 : 40, `motes:${id}`, v.density), () => {
         const a = R(0, TAU);
         const r = R0 * R(0.55, 1);
-        v.spark(p.pos.x + Math.cos(a) * r, p.pos.y + 0.1, p.pos.z + Math.sin(a) * r, -Math.cos(a) * 0.6, R(1.6, 3.8), -Math.sin(a) * 0.6, Math.random() < 0.3 ? au.hot : Math.random() < 0.5 ? color : au.c, R(0.04, 0.08), R(0.45, 0.85), -1.2, 0.3);
-        if (i >= n - 1) break;
-      }
+        const c = D.roll();
+        v.spark(p.pos.x + Math.cos(a) * r, p.pos.y + 0.1, p.pos.z + Math.sin(a) * r, -Math.cos(a) * 0.6, R(1.6, 3.8), -Math.sin(a) * 0.6, c < 0.3 ? au.hot : c < 0.65 ? color : au.c, R(0.04, 0.08), R(0.45, 0.85), -1.2, 0.3);
+      });
       return true;
     },
   });
@@ -751,7 +780,7 @@ export const SKILLFX = {
           const h = handWorld(p, t.side);
           t.tr.add(h.x, h.y, h.z);
           v.glowNow(h.x, h.y, h.z, color, 0.75, 0.75);
-          if (Math.random() < dt * 28 * v.density) v.spark(h.x, h.y, h.z, R(-0.8, 0.8), R(0.4, 1.6), R(-0.8, 0.8), Math.random() < 0.4 ? 0xffffff : color, 0.045, 0.4, -0.5, 0.3);
+          D.each(actorEvents(p, t, 28, `flourish:${t.side}`, v.density), () => v.spark(h.x, h.y, h.z, R(-0.8, 0.8), R(0.4, 1.6), R(-0.8, 0.8), D.roll() < 0.4 ? 0xffffff : color, 0.045, 0.4, -0.5, 0.3));
         }
         return true;
       },
@@ -821,11 +850,17 @@ export const SKILLFX = {
       update: (dt, self) => {
         if (self.t > 0.42) return false;
         const a = self.t * 15;
+        // The two blade-ends glow every frame; their sparks leave on World 1's clock, with its dice.
         for (let k = 0; k < 2; k++) {
           const aa = a + k * Math.PI;
           v.glow(p.pos.x + Math.cos(aa) * radius * 0.85, p.pos.y + 0.8, p.pos.z + Math.sin(aa) * radius * 0.85, color, 1.1, 0.22, { grow: 0.4 });
-          v.spark(p.pos.x + Math.cos(aa) * radius * 0.9, p.pos.y + 0.8, p.pos.z + Math.sin(aa) * radius * 0.9, -Math.sin(aa) * 4, R(0.5, 2), Math.cos(aa) * 4, hot, 0.07, 0.35, 4, 1);
         }
+        D.each(actorEvents(p, self, 60, 'whirl'), () => {
+          for (let k = 0; k < 2; k++) {
+            const aa = a + k * Math.PI;
+            v.spark(p.pos.x + Math.cos(aa) * radius * 0.9, p.pos.y + 0.8, p.pos.z + Math.sin(aa) * radius * 0.9, -Math.sin(aa) * 4, R(0.5, 2), Math.cos(aa) * 4, hot, 0.07, 0.35, 4, 1);
+          }
+        });
         return true;
       },
     });
@@ -1293,6 +1328,15 @@ export const SKILLFX = {
   },
 };
 
+// Each skill effect rolls the dice of its caster's cast (actorDice with the cast number the cast is relayed with,
+// p.fxSeq), or, for one that starts at a spot (a wolf called, a leap landing), the dice of that spot.
+for (const [name, fn] of Object.entries(SKILLFX)) {
+  SKILLFX[name] = function skillFx(game, p, ...rest) {
+    const dice = p && typeof p === 'object' ? actorDice(p, `fx:${name}`, p.fxSeq | 0) : sparkDice(p, rest[1], `fx:${name}`);
+    return D.use(dice, () => fn.call(this, game, p, ...rest));
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* chain lightning and meteors                                         */
 /* ------------------------------------------------------------------ */
@@ -1312,6 +1356,7 @@ export function summonMeteor(game, tx, tz, onImpact) {
   const gy = game.world.heightAt(tx, tz);
   const fall = 0.85;
   const start = { x: tx + 7, y: gy + 24, z: tz - 5 };
+  const key = spotKey(tx, tz);
   game.fx.telegraph(tx, gy, tz, 0, 'circle', 3.3, 0, 0xff5a1a, fall + 0.1);
   v.ring(tx, gy + 0.12, tz, { color: 0xff5a1a, r0: 4, r1: 0.6, life: fall, thick: 0.05, ease: 'lin', gain: 0.8 });
   const tr = v.trail(0xff6a1a, { width: 1.1, life: 0.5, pts: 30, white: 0.6, step: 0.2 });
@@ -1327,19 +1372,22 @@ export function summonMeteor(game, tx, tz, onImpact) {
       v.glowNow(x, y, z, 0xff7a1a, 5.2, 0.9);
       v.glowNow(x, y, z, 0xfff0b0, 2.6, 0.9);
       v.glowNow(x, y, z, 0xffffff, 1.2, 1);
-      if (Math.random() < dt * 60 * v.density) v.spark(x, y, z, R(-1, 1), R(-1, 2), R(-1, 1), FIRE[(Math.random() * 4) | 0], R(0.1, 0.2), R(0.4, 0.8), 3, 1);
-      if (Math.random() < dt * 40) game.fx.emit(x, y, z, R(-0.5, 0.5), R(0, 1), R(-0.5, 0.5), 0x3a3030, R(0.2, 0.34), R(0.6, 1), -0.5);
+      // Sparks and smoke leave on World 1's clock, keyed by where it falls: the same on every screen.
+      D.each(clockEvents((self.sp = self.sp || {}), 60, `meteor:${key}:spark`, v.density), () => v.spark(x, y, z, R(-1, 1), R(-1, 2), R(-1, 1), D.pick(FIRE), R(0.1, 0.2), R(0.4, 0.8), 3, 1));
+      D.each(clockEvents((self.sm = self.sm || {}), 40, `meteor:${key}:smoke`), () => game.fx.emit(x, y, z, R(-0.5, 0.5), R(0, 1), R(-0.5, 0.5), 0x3a3030, R(0.2, 0.34), R(0.6, 1), -0.5));
       v.flash(x, y, z, 0xff8a2a, 4, 0.12);
       if (k >= 1 && !done) {
         done = true;
         tr.end();
         fireExplosion(game, tx, gy + 0.7, tz, 3.4);
         v.ring(tx, gy + 0.9, tz, { axis: 'cam', color: 0xffffff, r0: 0.3, r1: 5, life: 0.3, thick: 0.1 });
-        for (let i = 0; i < v.n(14); i++) {
-          const a = R(0, TAU);
-          const sp = R(3, 8);
-          game.fx.emit(tx, gy + 0.5, tz, Math.cos(a) * sp, R(4, 9), Math.sin(a) * sp, i % 2 ? 0x5a4636 : 0x2a2220, R(0.14, 0.26), R(0.7, 1.2), 14);
-        }
+        D.use(sparkDice(tx, tz, 'meteor', 14), () => {
+          for (let i = 0; i < v.n(14); i++) {
+            const a = R(0, TAU);
+            const sp = R(3, 8);
+            game.fx.emit(tx, gy + 0.5, tz, Math.cos(a) * sp, R(4, 9), Math.sin(a) * sp, i % 2 ? 0x5a4636 : 0x2a2220, R(0.14, 0.26), R(0.7, 1.2), 14);
+          }
+        });
         onImpact();
         return false;
       }
@@ -1358,43 +1406,47 @@ export function statusFx(game, mon, dt) {
   const cy = mon.y + (mon.hover || 0);
   const h = Math.max(0.9, (mon.radius || 0.5) * 2.1);
   const r = mon.radius || 0.5;
-  if (mon.burnT > 0 && Math.random() < dt * 28 * v.density) {
+  // Flames, poison and frost leave the monster on World 1's clock with its dice (by the monster's World 1 id).
+  const ev = (mon.statusEv = mon.statusEv || { burn: {}, poison: {}, slow: {} });
+  if (mon.burnT > 0) D.each(actorEvents(mon, ev.burn, 28, 'burn', v.density), () => {
     const a = R(0, TAU);
     const d = R(0, r * 0.9);
     const px = mon.x + Math.cos(a) * d;
     const pz = mon.z + Math.sin(a) * d;
     const py = cy + R(0.2, h);
     v.glow(px, py, pz, i2c(), R(0.7, 1.2), R(0.35, 0.6), { vy: R(1, 2), grow: -0.3, gain: 0.8 });
-    v.spark(px, py, pz, R(-0.3, 0.3), R(1.2, 2.5), R(-0.3, 0.3), FIRE[(Math.random() * 4) | 0], 0.06, 0.6, -1, 0.3);
-    if (Math.random() < 0.3) game.fx.emit(px, py + 0.2, pz, 0, 1, 0, 0x3a3434, 0.12, 0.6, -1);
-  }
-  if (mon.poisonT > 0 && Math.random() < dt * 14 * v.density) {
+    v.spark(px, py, pz, R(-0.3, 0.3), R(1.2, 2.5), R(-0.3, 0.3), D.pick(FIRE), 0.06, 0.6, -1, 0.3);
+    if (D.roll() < 0.3) game.fx.emit(px, py + 0.2, pz, 0, 1, 0, 0x3a3434, 0.12, 0.6, -1);
+  });
+  if (mon.poisonT > 0) D.each(actorEvents(mon, ev.poison, 14, 'poison', v.density), () => {
     const a = R(0, TAU);
     const px = mon.x + Math.cos(a) * r * R(0.3, 1);
     const pz = mon.z + Math.sin(a) * r * R(0.3, 1);
     const py = cy + R(0.2, h);
     v.glow(px, py, pz, 0x6dce4a, R(0.5, 0.9), R(0.5, 0.9), { vy: R(0.4, 1), gain: 0.8 });
     v.spark(px, py, pz, 0, R(0.6, 1.2), 0, 0xb8ff7a, 0.06, 0.8, -0.5, 0.2);
-  }
-  if (mon.slowT > 0 && Math.random() < dt * 12 * v.density) {
+  });
+  if (mon.slowT > 0) D.each(actorEvents(mon, ev.slow, 12, 'slow', v.density), () => {
     const a = R(0, TAU);
     const px = mon.x + Math.cos(a) * r * R(0.4, 1);
     const pz = mon.z + Math.sin(a) * r * R(0.4, 1);
     v.spark(px, cy + R(0.1, h), pz, 0, R(0.3, 0.8), 0, 0xd7f4ff, 0.07, 0.8, -0.2, 0.2);
     v.glow(mon.x, cy + 0.1, mon.z, 0x8fd4ff, r * 3.2, 0.1, { gain: 0.35, grow: 0 });
-  }
+  });
+  // The mark and the stars of a stun turn on World 1's clock, at the same angle on every screen.
+  const wt = worldSeconds() % 3600;
   if (mon.markT > 0) {
-    const t = game.time * 3;
+    const t = wt * 3;
     const y = cy + h + 0.7;
     for (let i = 0; i < 4; i++) {
       const a = t + (i / 4) * TAU;
       v.glowNow(mon.x + Math.cos(a) * 0.5, y, mon.z + Math.sin(a) * 0.5, 0xffd23f, 0.5, 0.9);
     }
-    v.glowNow(mon.x, y - 0.35 + Math.sin(game.time * 6) * 0.08, mon.z, 0xffe27a, 0.6, 1);
-    v.glowNow(mon.x, y - 0.6 + Math.sin(game.time * 6) * 0.08, mon.z, 0xffd23f, 0.4, 0.9);
+    v.glowNow(mon.x, y - 0.35 + Math.sin(wt * 6) * 0.08, mon.z, 0xffe27a, 0.6, 1);
+    v.glowNow(mon.x, y - 0.6 + Math.sin(wt * 6) * 0.08, mon.z, 0xffd23f, 0.4, 0.9);
   }
   if (mon.stun > 0.05) {
-    const t = game.time * 5;
+    const t = wt * 5;
     const y = cy + h + 0.35;
     for (let i = 0; i < 3; i++) {
       const a = t + (i / 3) * TAU;
@@ -1404,5 +1456,5 @@ export function statusFx(game, mon, dt) {
 }
 
 function i2c() {
-  return Math.random() < 0.5 ? 0xff8a1e : 0xffd25a;
+  return D.roll() < 0.5 ? 0xff8a1e : 0xffd25a;
 }

@@ -172,8 +172,17 @@ test('enchantments worn show their aura on another hunter, from the ids alone', 
   const { remote, rec } = setup();
   remote.setEnchants({ w: 'ember', a: ['regeneration', 'thorns'] });
   assert.equal(remote.ench.weapon.id, 'ember');
-  for (let i = 0; i < 60; i++) {
-    remote.update(DT);
+  // A second of World 1's clock: the aura's motes leave on it (src/engine/sparkDice.js actorEvents).
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    for (let i = 0; i < 60; i++) {
+      now += DT * 1000;
+      remote.update(DT);
+    }
+  } finally {
+    Date.now = realNow;
   }
   const sparks = rec.calls.filter(([, k]) => k === 'spark' || k === 'glow' || k === 'emit');
   assert.ok(sparks.length > 20, `the aura is drawn (${sparks.length} motes in a second)`);

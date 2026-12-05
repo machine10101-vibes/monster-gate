@@ -1686,3 +1686,14 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Not verified / not matching:** server-path monster windups are silent on every screen; level-up jingle local; eating not replicated; skills/drinks/rolls/flourishes in a browser (unit tests only).
 
 **Commit / deploy:** committed on the worktree branch only; not pushed, not deployed.
+## 2026-12-05 — Shared dice for hunter, skill, enchantment, gathering and world effects (builder F)
+
+**Task:** every effect a hunter, skill, enchantment, gathering or the world shows must roll dice every World 1 screen agrees on, not each screen's own `Math.random`. Notes: `agent-logs/dice-build.md`; screenshots `agent-logs/dice-shots/`.
+
+**Change:** new `src/engine/diceBox.js`; skill effects roll the caster's dice by a cast number now relayed with `skill_cast` (`n`), swings by the swing number relayed with `swing` (`n`, server `fxSeqOf`); bursts by spot; every steady emitter (projectiles, auras, motes, statuses, zones, clouds, pets, enchant auras, frost, skid, wade, fire embers, spike grit, corpse glints) on World 1's clock; fish leaps are a pure function of World 1's clock and the spot id, each spot with its own fish.
+
+**Verification:** `npx vite build` ok; `npm test` 1226/1226; `node server/scripts/smoke.mjs` ok; 9 new two-screen tests + 1 server relay test; two browsers: the same fish at the same place and pose at the same World 1 second (numbers identical).
+
+**Not matching (in the build note):** chain lightning arc only on the caster's screen (gameplay roll not relayed); bag-overflow stack local only; spot-keyed bursts can roll differently when the two screens' spots fall in different half-block cells; first event of an emitter; spot shimmer pixels in the browser pair not explained. `npm run test:persistence` not run (no persistence change). Movement/attack/evade/quest/village not hand-checked in a browser.
+
+**Commit / deploy:** committed on the worktree branch; not pushed, not deployed.

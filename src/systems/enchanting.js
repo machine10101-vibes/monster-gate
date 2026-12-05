@@ -1,6 +1,8 @@
 import { PHOENIX_COOLDOWN, armorGuards, enchantMods } from '../data/enchanting.js';
 import { fireExplosion, holyBurst, iceBurst, lightningArc, toxinPuff, voidBurst, zapBurst } from './skillfx.js';
 import { tickEnchantAura } from './enchantFx.js';
+import { actorDice, sparkDice } from '../engine/sparkDice.js';
+import { diceBox } from '../engine/diceBox.js';
 
 /**
  * Enchantments in play: stat mods are read by skillMods (src/systems/skillcast.js). This module runs what happens on
@@ -10,7 +12,10 @@ import { tickEnchantAura } from './enchantFx.js';
  */
 
 const TAU = Math.PI * 2;
-const R = (a, b) => a + Math.random() * (b - a);
+// The looks roll dice every screen agrees on (the struck foe's spot, the hunter's World 1 id); the proc chances
+// (onEnchantHit, onEnchantHurt) are the hunter's own screen's to roll, and are told to the others as they land.
+const D = diceBox('enchanting');
+const R = D.R;
 
 export function refreshEnchants(game) {
   const worn = game.progress?.wornEnchants || { weapon: null, armor: [], all: [] };
@@ -91,10 +96,12 @@ function drainStream(game, m, colors) {
   const v = game.vfx;
   const x = m.x, y = m.y + 1 + (m.hover || 0), z = m.z;
   const tx = p.pos.x - x, ty = p.pos.y + 1.2 - y, tz = p.pos.z - z;
-  for (let i = 0; i < v.n(10); i++) {
-    const t = R(1.2, 2);
-    v.spark(x + R(-0.2, 0.2), y + R(-0.2, 0.2), z + R(-0.2, 0.2), tx * t, ty * t + R(0, 1), tz * t, colors[i % colors.length], R(0.06, 0.1), 0.45, 0, 0);
-  }
+  D.use(sparkDice(x, z, colors, 10, 3), () => {
+    for (let i = 0; i < v.n(10); i++) {
+      const t = R(1.2, 2);
+      v.spark(x + R(-0.2, 0.2), y + R(-0.2, 0.2), z + R(-0.2, 0.2), tx * t, ty * t + R(0, 1), tz * t, colors[i % colors.length], R(0.06, 0.1), 0.45, 0, 0);
+    }
+  });
 }
 
 /** Each proc: what it does and how it looks. (x, y, z) is the struck foe's chest. */
@@ -182,11 +189,13 @@ const PROC = {
     const p = game.player;
     // A cone of dragon breath from the hunter through the foe.
     const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz) || 1;
-    for (let i = 0; i < v.n(18); i++) {
-      const a = Math.atan2(dz, dx) + R(-0.4, 0.4);
-      const sp = R(6, 11);
-      v.spark(p.pos.x + (dx / d) * 0.8, p.pos.y + 1.3, p.pos.z + (dz / d) * 0.8, Math.cos(a) * sp, R(-0.5, 1.5), Math.sin(a) * sp, i % 3 ? 0xff9a1a : 0xffe060, R(0.1, 0.18), 0.45, -1, 1.5);
-    }
+    D.use(sparkDice(x, z, 'dragon', 18), () => {
+      for (let i = 0; i < v.n(18); i++) {
+        const a = Math.atan2(dz, dx) + R(-0.4, 0.4);
+        const sp = R(6, 11);
+        v.spark(p.pos.x + (dx / d) * 0.8, p.pos.y + 1.3, p.pos.z + (dz / d) * 0.8, Math.cos(a) * sp, R(-0.5, 1.5), Math.sin(a) * sp, i % 3 ? 0xff9a1a : 0xffe060, R(0.1, 0.18), 0.45, -1, 1.5);
+      }
+    });
     fireExplosion(game, x, y, z, 1.6);
     bonusHit(game, m, dmg * pw);
     if (!m.dead) m.afflict('burn', 5, Math.max(1, dmg * 0.2));
@@ -198,10 +207,12 @@ const PROC = {
     v.prism(x, gy, z, { w: 0.35, h: 9, segs: 4, color: 0xc8b0ff, core: 0xffffff, rise: 0.04, hold: 0.06, fall: 0.3, taper: 0.2, alpha: 0.6 });
     holyBurst(game, x, y, z, 1.4);
     v.ring(x, gy + 0.12, z, { color: 0xe0d0ff, r0: 0.3, r1: 3, life: 0.45, thick: 0.18, fill: 0.2 });
-    for (let i = 0; i < v.n(10); i++) {
-      const a = (i / 10) * TAU;
-      v.spark(x, gy + 0.4, z, Math.cos(a) * 4, R(2, 5), Math.sin(a) * 4, i % 2 ? 0xffffff : 0xc8b0ff, 0.1, 0.6, 9, 0.6);
-    }
+    D.use(sparkDice(x, z, 'star', 10), () => {
+      for (let i = 0; i < v.n(10); i++) {
+        const a = (i / 10) * TAU;
+        v.spark(x, gy + 0.4, z, Math.cos(a) * 4, R(2, 5), Math.sin(a) * 4, i % 2 ? 0xffffff : 0xc8b0ff, 0.1, 0.6, 9, 0.6);
+      }
+    });
     bonusHit(game, m, dmg * pw);
     for (const o of near(game, m, 3)) bonusHit(game, o, dmg * pw * 0.5);
   },
@@ -376,8 +387,10 @@ export function phoenixFx(game) {
   fireExplosion(game, x, y, z, 1.8);
   const v = game.vfx;
   v.prism(x, y - 1, z, { w: 0.9, h: 5, segs: 6, color: 0xff8a1a, core: 0xfff0a0, rise: 0.06, hold: 0.25, fall: 0.5, taper: 0.4, alpha: 0.6 });
-  for (let i = 0; i < v.n(16); i++) {
-    const a = (i / 16) * TAU;
-    v.spark(x, y, z, Math.cos(a) * 3, R(3, 6), Math.sin(a) * 3, i % 2 ? 0xffd040 : 0xff4a10, 0.12, 0.9, 4, 0.6);
-  }
+  D.use(actorDice(p, 'phoenix'), () => {
+    for (let i = 0; i < v.n(16); i++) {
+      const a = (i / 16) * TAU;
+      v.spark(x, y, z, Math.cos(a) * 3, R(3, 6), Math.sin(a) * 3, i % 2 ? 0xffd040 : 0xff4a10, 0.12, 0.9, 4, 0.6);
+    }
+  });
 }

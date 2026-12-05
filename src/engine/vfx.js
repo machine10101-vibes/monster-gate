@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { sparkDice } from './sparkDice.js';
+import { seedHash } from '../world/ambientClock.js';
 
 const TAU = Math.PI * 2;
 // The dice of the effect being made: fixed by its spot (sparkDice) while one is made, so the same blow throws the same
-// sparks on every screen; each screen's own dice only for what nobody else is told of.
-let dice = Math.random;
+// sparks on every screen. Outside one, a fixed run (never this screen's own Math.random).
+const loose = sparkDice(0, 0, 'loose:vfx');
+let dice = loose;
 const R = (a = 0, b = 1) => a + dice() * (b - a);
 /** Run fn with dice fixed by the spot (x, z) and what the effect is (key, salt). */
 function fixed(x, z, key, salt, fn) {
@@ -343,7 +345,11 @@ export class VFX {
   spark(x, y, z, vx, vy, vz, color, size = 0.08, life = 0.5, g = 6, drag = 0) {
     if (this.hots.length >= MAX_HOT) this.hots.shift();
     this.c.set(color);
-    this.hots.push({ x, y, z, vx, vy, vz, r: this.c.r, g: this.c.g, b: this.c.b, size, life, max: life, grav: g, drag, rx: R(0, 6), rv: R(-12, 12) });
+    // Its spin: the effect's dice while one is being made, else fixed by where it starts and how it flies (as FX.emit).
+    const free = dice === loose;
+    const rx = free ? seedHash(x * 64, z * 64, vx * 64 + vy * 32) * 6 : R(0, 6);
+    const rv = free ? (seedHash(vx * 64, vz * 64, y * 64) - 0.5) * 24 : R(-12, 12);
+    this.hots.push({ x, y, z, vx, vy, vz, r: this.c.r, g: this.c.g, b: this.c.b, size, life, max: life, grav: g, drag, rx, rv });
   }
 
   sparks(x, y, z, colors, count, speed = 3, size = 0.08, life = 0.5, g = 6, up = 0.5, drag = 0.5) {

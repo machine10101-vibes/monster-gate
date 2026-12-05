@@ -5,6 +5,7 @@ import { VOLCANO_DEN as V } from '../data/volcanoDen.js';
 import { ICE_DEN } from '../data/iceDen.js';
 import { CEILING_SPIKES, cleanVolley } from '../data/ceilingSpikes.js';
 import { worldMs } from './worldClock.js';
+import { clockEvents } from '../engine/sparkDice.js';
 
 /**
  * Ceiling spikes: how they look. While a den's lord fights hunters in its chamber it shakes the roof and brings
@@ -163,7 +164,10 @@ function stepSpike(game, den, S, sp, dt) {
     const fallStart = C.warn - C.fall;
     if (sp.t < fallStart) {
       // Grit and embers trickle down first: something above is coming loose.
-      if (Math.random() < dt * 7) fx?.emit?.(sp.x + (Math.random() - 0.5) * 1.6, sp.ground + 7, sp.z + (Math.random() - 0.5) * 1.6, 0, -5, 0, Math.random() < 0.3 ? K.grit[0] : K.grit[1], 0.06, 1.1, 9);
+      // On World 1's clock with the dice of that spot: the same grit over the same circle on every screen.
+      for (const { R } of clockEvents((sp.gritEv = sp.gritEv || {}), 7, `grit:${Math.round(sp.x * 2)}:${Math.round(sp.z * 2)}`)) {
+        fx?.emit?.(sp.x + (R() - 0.5) * 1.6, sp.ground + 7, sp.z + (R() - 0.5) * 1.6, 0, -5, 0, R() < 0.3 ? K.grit[0] : K.grit[1], 0.06, 1.1, 9);
+      }
       return;
     }
     const u = Math.min(1, (sp.t - fallStart) / C.fall);

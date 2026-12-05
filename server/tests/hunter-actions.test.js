@@ -110,3 +110,26 @@ test('gear newer than the server still shows as the hunter sees it, and each swi
     await srv.close();
   }
 });
+
+test('a cast and a swing carry their number to the others, so every screen rolls the same dice for their effects', async () => {
+  const { fxSeqOf } = await import('../world.js');
+  assert.equal(fxSeqOf(7), 7);
+  assert.equal(fxSeqOf(0xffff), 0xffff);
+  for (const junk of [-1, 70000, 1.5, '7x', null, undefined, {}]) assert.equal(fxSeqOf(junk), null, `drops ${String(junk)}`);
+  const { srv, a, b, aMsgs } = await two();
+  try {
+    b.send(encode('gear_report', { weapon: 'yetikingaxe', armor: {}, cls: 'warrior' }));
+    const { SKILLS } = await import('../../src/data/skills.js');
+    const skill = Object.values(SKILLS).find((s) => s.classId === 'warrior' && s.kind !== 'passive').id;
+    await new Promise((r) => setTimeout(r, 50));
+    b.send(encode('skill_cast', { skill, n: 41 }));
+    b.send(encode('swing', { combo: 1, dur: 0.4, n: 9 }));
+    await waitUntil(() => aMsgs.some((m) => m.type === 'skill_cast') && aMsgs.some((m) => m.type === 'swing'));
+    assert.equal(aMsgs.find((m) => m.type === 'skill_cast').n, 41);
+    assert.equal(aMsgs.find((m) => m.type === 'swing').n, 9);
+    a.close();
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});

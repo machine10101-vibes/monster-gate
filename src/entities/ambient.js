@@ -331,6 +331,10 @@ export class NPC {
   }
 }
 
+/**
+ * A fowl pecking round its spot. It wanders on World 1's clock (graze), so the same bird is in the same place, facing
+ * the same way, on every screen. (None are placed at present: the chickens of the meadow are World 1 monsters.)
+ */
 export class Fowl {
   constructor(game, x, z) {
     this.game = game;
@@ -340,72 +344,29 @@ export class Fowl {
     this.x = x;
     this.z = z;
     this.y = game.world.heightAt(x, z);
-    this.yaw = Math.random() * TAU;
-    this.t = Math.random() * 5;
-    this.state = 'idle';
-    this.target = { x, z };
     this.home = { x, z };
-    this.peck = 0;
-    this.phase = Math.random() * 10;
+    this.seed = seedOf(`fowl:${Math.round(x * 10)}:${Math.round(z * 10)}`);
+    this.yaw = hash01(this.seed, 0, 4) * TAU;
+    this.phase = hash01(this.seed, 0, 5) * 10;
     game.scene.add(this.obj);
-    this.hop = 0;
   }
 
-  ok(x, z) {
-    const w = this.game.world;
-    const h = w.heightAt(x, z);
-    return w.playable(x, z) && h > WATER_Y + 0.1 && Math.abs(h - this.y) < 1.01 && h < 6;
-  }
-
-  update(dt, t) {
-    const P = this.game.player.pos;
-    const dx = this.x - P.x;
-    const dz = this.z - P.z;
-    const d = Math.hypot(dx, dz);
-    let sp = 0;
-    if (d < 3.2) {
-      this.state = 'flee';
-      this.target = { x: this.x + (dx / d) * 5, z: this.z + (dz / d) * 5 };
-      this.fleeT = 1.2;
-    }
-    if (this.state === 'flee') {
-      this.fleeT -= dt;
-      if (this.fleeT <= 0) this.state = 'idle';
-    }
-    this.t -= dt;
-    if (this.state === 'idle' && this.t <= 0) {
-      this.t = 1.5 + Math.random() * 3;
-      if (Math.random() < 0.55) {
-        const a = Math.random() * TAU;
-        this.target = { x: this.home.x + Math.cos(a) * 3.5, z: this.home.z + Math.sin(a) * 3.5 };
-        this.state = 'walk';
-      } else this.peck = 0.7;
-    }
-    if (this.state === 'walk' || this.state === 'flee') {
-      const tx = this.target.x - this.x;
-      const tz = this.target.z - this.z;
-      const td = Math.hypot(tx, tz);
-      if (td < 0.3) {
-        if (this.state === 'walk') this.state = 'idle';
-      } else {
-        sp = this.state === 'flee' ? 3.4 : 0.9;
-        const nx = this.x + (tx / td) * sp * dt;
-        const nz = this.z + (tz / td) * sp * dt;
-        if (this.ok(nx, nz)) {
-          this.x = nx;
-          this.z = nz;
-        } else this.state = 'idle';
-        this.yaw += angDiff(this.yaw, Math.atan2(tx, tz)) * Math.min(1, dt * 8);
-      }
-    }
-    this.peck = Math.max(0, this.peck - dt);
+  update(dt, t, wt = worldSeconds()) {
+    const at = graze(this.seed, this.home.x, this.home.z, 3.5, 3.5, wt, { period: 4.5, walk: 2.2, speed: 0.9 });
+    const sp = at.moving ? 0.9 : 0;
+    this.x = at.x;
+    this.z = at.z;
+    if (at.moving) this.yaw += angDiff(this.yaw, Math.atan2(at.dx, at.dz)) * Math.min(1, dt * 8);
+    // A peck now and then while it stands, at the same moments everywhere.
+    const peck = at.moving ? 0 : Math.max(0, Math.sin(wt * 1.3 + this.phase) - 0.6) / 0.4;
     const gh = this.game.world.heightAt(this.x, this.z);
     this.y += (gh - this.y) * Math.min(1, dt * 14);
-    const bob = sp > 0.1 ? Math.abs(Math.sin(t * (sp > 2 ? 18 : 9) + this.phase)) * 0.06 : 0;
+    const bob = sp > 0.1 ? Math.abs(Math.sin(wt * 9 + this.phase)) * 0.06 : 0;
     this.obj.position.set(this.x, this.y + bob, this.z);
     this.obj.rotation.y = this.yaw;
-    this.model.body.rotation.x = this.peck > 0 ? Math.sin(this.peck * 22) * 0.35 + 0.15 : 0;
-    this.model.body.rotation.z = sp > 2 ? Math.sin(t * 18) * 0.1 : 0;
+    this.model.body.rotation.x = peck > 0 ? Math.sin(wt * 22) * 0.35 * peck + 0.15 : 0;
+    this.model.body.rotation.z = 0;
+    void t;
   }
 }
 

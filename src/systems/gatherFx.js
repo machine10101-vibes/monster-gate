@@ -6,6 +6,7 @@
 // rolls or saves anything. Sounds and camera shake stay with the hunter's own screen (gather.js).
 import * as THREE from 'three';
 import { ROCKS, TREES } from '../data/gathering.js';
+import { sparkDice } from '../engine/sparkDice.js';
 
 /** The moment of a stroke when the tool lands, as a share of the stroke. */
 export const STRIKE_AT = 0.56;
@@ -177,7 +178,8 @@ export function playGatherFx(game, ev, actor, ctx = {}) {
       fx.burst(hx, hy, hz, tree.chip, 9, 3.2, 0.07, 0.45, 7, 1.6);
       vfx?.sparks(hx, hy, hz, tree.chip, 7, 3.2, 0.06, 0.4, 6, 1);
       if (n.full?.rotation) {
-        n.full.rotation.z = (Math.random() < 0.5 ? -1 : 1) * 0.07;
+        // Which way the trunk shudders: the dice of the spot struck, the same on every screen.
+        n.full.rotation.z = (sparkDice(hx, hz, tree.chip, 9)() < 0.5 ? -1 : 1) * 0.07;
         setTimeout(() => {
           if (n.full) n.full.rotation.z = 0;
         }, 80);
@@ -300,9 +302,14 @@ export function levelUpFx(game, pos, color) {
   fx.burst(pos.x, pos.y + 1.4, pos.z, [col, 0xffffff, 0xffe9a0], 26, 4, 0.1, 1, -1, 3);
   vfx?.ring(pos.x, pos.y + 0.12, pos.z, { color: col, r0: 0.3, r1: 2.8, life: 0.7, thick: 0.18, gain: 0.8 });
   vfx?.ring(pos.x, pos.y + 0.12, pos.z, { color: 0xffffff, r0: 0.2, r1: 2.0, life: 0.55, thick: 0.1, gain: 0.7 });
+  // The trailing sparkles: where each goes is fixed now, by where the hunter stood and the skill's colour.
+  const R = sparkDice(pos.x, pos.z, col, 6, 5);
   for (let k = 0; k < 6; k++) {
+    const ox = (R() - 0.5) * 1.6;
+    const oy = 2 + R() * 1.3;
+    const oz = (R() - 0.5) * 1.6;
     setTimeout(() => {
-      fx.burst(pos.x + (Math.random() - 0.5) * 1.6, pos.y + 2 + Math.random() * 1.3, pos.z + (Math.random() - 0.5) * 1.6, [col, 0xffffff, 0xffe9a0], 10, 2.4, 0.08, 0.8, 1.5, 0.4);
+      fx.burst(pos.x + ox, pos.y + oy, pos.z + oz, [col, 0xffffff, 0xffe9a0], 10, 2.4, 0.08, 0.8, 1.5, 0.4);
     }, 120 + k * 110);
   }
 }

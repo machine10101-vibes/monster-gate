@@ -978,3 +978,27 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Root cause:** the probe: two pages at deviceScaleFactor 2 in software rendering run the game clock far below real time, so no stroke reached STRIKE_AT.
 - **Retry reason:** the probe sets the session's `u` just before STRIKE_AT and lets the real `Gathering.runChop`/`chopStrike` cross it.
 - **Outcome:** 2 chop strokes heard on each screen (see `agent-logs/sound-shots/probe.log`).
+## 2026-12-05 — Shared dice for hunter/skill/world effects (builder F), iteration 1
+- **Task:** convert visual Math.random to shared dice; run `npm test`.
+- **Attempted approach:** steady emitters moved to `actorEvents` / `clockEvents` (World 1's clock).
+- **Exact error:** `remote-flourish.test.js` "enchantments worn show their aura on another hunter": `the aura is drawn (6 motes in a second)`; `mmo-online-vis.test.js` and `remote-fx.test.js`: source regex `/playRemoteSkillFx\(this\.game, p, msg\.skill\)/` did not match.
+- **Root cause:** the aura test ran 60 frames instantly while the world clock (Date.now) barely moved; the two source checks pinned the old call before the cast number was passed.
+- **Retry reason:** the aura test now runs a second of World 1's clock (Date.now stubbed); the regexes name `msg.n`.
+- **Outcome:** pass.
+
+## 2026-12-05 — Shared dice (builder F), iteration 2
+- **Task:** new two-screen tests (`tests/shared-dice-fx.test.js`) and server `fxSeqOf`.
+- **Attempted approach:** compare draw-call sequences across frame rates; `Number(v)` for the relayed number.
+- **Exact error:** status/aura/projectile tests: sequences differed (interleaving of emitters and one event at the start/end); fish test: positions off by ~1e-5; server: `drops null` `0 !== null`.
+- **Root cause:** test design (frames group events differently; accumulated float time; loops ended at different world times); `Number(null)` is 0 (code bug).
+- **Retry reason:** compare particle sets, step to absolute world times including both ends, round fish positions to 1e-3; `fxSeqOf` accepts only integers.
+- **Outcome:** 9/9 and 5/5 pass.
+
+## 2026-12-05 — Shared dice (builder F), iteration 3
+- **Task:** two-browser fish leap screenshots.
+- **Attempted approach:** the shared probe with vite on port 4193 (no strictPort).
+- **Exact error:** `Port 4193 is in use, trying another one...` then `ann error Failed to load resource: ... 403 (Forbidden)`.
+- **Root cause:** same as the spikes builder's iteration 2: another builder's vite held the port, the pages went to theirs.
+- **Retry reason:** probe on port 4467 with `strictPort: true`.
+- **Outcome:** see `agent-logs/dice-build.md`.
+- **Reflection (3 similar failures across builders):** the shared probe's `port` without `strictPort` has now misled two builders. Proposed improvement (needs human approval): make `strictPort: true` and a per-builder port the default in the shared probe / `team-workflow.md` browser check notes.
