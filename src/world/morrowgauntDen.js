@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { ClockBits } from './ambientClock.js';
+import { worldSeconds } from './worldClock.js';
 import { TILE } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter, mix } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
@@ -678,24 +680,26 @@ export function buildMorrowDen(world) {
   const size = new Float32Array(BITS);
   const life = new Float32Array(BITS);
   const state = Array.from({ length: BITS }, () => ({}));
-  const respawn = (k, fresh) => {
+  // The bits run on World 1's clock with fixed dice (ClockBits), so every hunter in here sees the same ones.
+  const clock = new ClockBits(BITS, 0x7e21);
+  const R = clock.r;
+  const respawn = (k) => {
     const s = state[k];
     s.kind = k % 9 === 0 ? 'wisp' : k % 3 === 0 ? 'dust' : 'mote';
     const cells = s.kind === 'dust' ? vaultCells : openCells;
-    const i = cells[Math.floor(Math.random() * cells.length)];
-    s.x = OX + (i % W) + Math.random();
-    s.z = OZ + Math.floor(i / W) + Math.random();
-    s.y = s.kind === 'dust' ? FLOOR + 9 + Math.random() * 10 : s.kind === 'wisp' ? FLOOR + 1.2 + Math.random() * 2.5 : FLOOR + 0.2 + Math.random() * 2;
-    s.vy = s.kind === 'dust' ? -(0.8 + Math.random()) : s.kind === 'wisp' ? (Math.random() - 0.5) * 0.2 : 0.2 + Math.random() * 0.4;
-    s.max = s.kind === 'wisp' ? 7 + Math.random() * 5 : 4 + Math.random() * 5;
-    s.age = fresh ? Math.random() * s.max : 0;
+    const i = cells[Math.floor(R() * cells.length)];
+    s.x = OX + (i % W) + R();
+    s.z = OZ + Math.floor(i / W) + R();
+    s.y = s.kind === 'dust' ? FLOOR + 9 + R() * 10 : s.kind === 'wisp' ? FLOOR + 1.2 + R() * 2.5 : FLOOR + 0.2 + R() * 2;
+    s.vy = s.kind === 'dust' ? -(0.8 + R()) : s.kind === 'wisp' ? (R() - 0.5) * 0.2 : 0.2 + R() * 0.4;
+    s.max = s.kind === 'wisp' ? 7 + R() * 5 : 4 + R() * 5;
   };
   for (let k = 0; k < BITS; k++) {
+    const F = clock.fixed(k);
     const kind = k % 9 === 0 ? 'wisp' : k % 3 === 0 ? 'dust' : 'mote';
     col.set(kind === 'wisp' ? [0.4, 1.0, 0.62] : kind === 'dust' ? [0.7, 0.78, 0.74] : [0.55, 0.95, 0.7], k * 3);
-    size[k] = kind === 'wisp' ? 0.55 + Math.random() * 0.35 : kind === 'dust' ? 0.06 + Math.random() * 0.05 : 0.09 + Math.random() * 0.08;
-    state[k].phase = Math.random() * Math.PI * 2;
-    respawn(k, true);
+    size[k] = kind === 'wisp' ? 0.55 + F() * 0.35 : kind === 'dust' ? 0.06 + F() * 0.05 : 0.09 + F() * 0.08;
+    state[k].phase = F() * Math.PI * 2;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -770,19 +774,24 @@ export function buildMorrowDen(world) {
       if (!group.visible) return;
       shaftMat.uniforms.uTime.value += dt;
       fogMat.uniforms.uTime.value += dt;
-      for (let k = 0; k < BITS; k++) {
-        const s = state[k];
+      const T = worldSeconds();
+      const move = (s, dt) => {
         s.age += dt;
-        if (s.age >= s.max || s.y < FLOOR) respawn(k, false);
         const drift = s.kind === 'wisp' ? 0.6 : 0.25;
         s.x += Math.sin(s.age * (s.kind === 'wisp' ? 0.5 : 1.3) + s.phase) * drift * dt;
         s.y += (s.vy + (s.kind === 'wisp' ? Math.sin(s.age * 1.7 + s.phase) * 0.25 : 0)) * dt;
         s.z += Math.cos(s.age * (s.kind === 'wisp' ? 0.4 : 1.1) + s.phase) * drift * dt;
+      };
+      for (let k = 0; k < BITS; k++) {
+        const s = state[k];
+        clock.tick(k, s, T, respawn, move);
+        if (s.y < FLOOR) s.gone = true;
         pos[k * 3] = s.x;
         pos[k * 3 + 1] = s.y;
         pos[k * 3 + 2] = s.z;
         const flick = s.kind === 'wisp' ? 0.75 + Math.sin(s.age * 9 + s.phase) * 0.15 : 1;
         life[k] = Math.sin(Math.min(1, s.age / s.max) * Math.PI) * (s.kind === 'dust' ? 0.45 : 0.85) * flick;
+        if (s.gone) life[k] = 0;
       }
       geo.attributes.position.needsUpdate = true;
       geo.attributes.aLife.needsUpdate = true;

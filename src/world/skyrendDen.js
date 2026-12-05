@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { ClockBits, seedHash, seededRng } from './ambientClock.js';
+import { worldSeconds } from './worldClock.js';
 import { TILE } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
@@ -726,7 +728,6 @@ export function buildSkyrendDen(world) {
     group.add(mesh);
     return mesh;
   });
-  let boltAt = 3;
   let boltLife = 0;
   let boltOn = null;
 
@@ -735,16 +736,24 @@ export function buildSkyrendDen(world) {
   const RAIN = 420;
   const rainPos = new Float32Array(RAIN * 6);
   const rainState = Array.from({ length: RAIN }, () => ({ x: 0, y: 0, z: 0, v: 0 }));
-  const dropRain = (k, fresh) => {
+  // Each drop falls from 24 up on World 1's clock, and starts each fall where fixed dice for that fall say: the same
+  // rain on every screen.
+  const RAIN_H = 24;
+  const rainSpeed = Array.from({ length: RAIN }, (_, k) => 16 + seedHash(0x5a1, k) * 6);
+  const rainOff = Array.from({ length: RAIN }, (_, k) => seedHash(0x5a1, k, 1) * 10);
+  const placeRain = (k, T) => {
     const s = rainState[k];
-    const a = Math.random() * Math.PI * 2;
-    const r = Math.sqrt(Math.random()) * (V.hall.r + 4);
-    s.x = V.hall.x + Math.cos(a) * r;
+    const C = RAIN_H / rainSpeed[k];
+    const u = T + rainOff[k];
+    const c = Math.floor(u / C);
+    const t = u - c * C;
+    const r0 = seededRng(0x5a1 ^ Math.imul(k + 1, 0x9e3779b1), c | 0);
+    const a = r0() * Math.PI * 2;
+    const r = Math.sqrt(r0()) * (V.hall.r + 4);
+    s.x = V.hall.x + Math.cos(a) * r + 3 * t;
     s.z = V.hall.z + Math.sin(a) * r;
-    s.y = FLOOR + (fresh ? Math.random() * 22 : 20 + Math.random() * 4);
-    s.v = 16 + Math.random() * 6;
+    s.y = FLOOR + RAIN_H - rainSpeed[k] * t;
   };
-  for (let k = 0; k < RAIN; k++) dropRain(k, true);
   const rainGeo = new THREE.BufferGeometry();
   rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
   const rainMat = new THREE.LineBasicMaterial({ color: 0x9ab8d8, transparent: true, opacity: 0.45, depthWrite: false });
@@ -762,23 +771,25 @@ export function buildSkyrendDen(world) {
   const size = new Float32Array(BITS);
   const life = new Float32Array(BITS);
   const state = Array.from({ length: BITS }, () => ({}));
-  const respawn = (k, fresh) => {
+  // The bits run on World 1's clock with fixed dice (ClockBits), so every hunter in here sees the same ones.
+  const clock = new ClockBits(BITS, 0x7e24);
+  const R = clock.r;
+  const respawn = (k) => {
     const s = state[k];
     s.spark = k % 4 === 0;
-    const i = openCells[Math.floor(Math.random() * openCells.length)];
-    s.x = OX + (i % W) + Math.random();
-    s.z = OZ + Math.floor(i / W) + Math.random();
-    s.y = FLOOR + 0.4 + Math.random() * (s.spark ? 2.5 : 5);
-    s.vx = s.spark ? 0 : 0.6 + Math.random() * 0.8;
-    s.vy = s.spark ? (Math.random() - 0.5) * 0.6 : -0.15;
-    s.max = s.spark ? 0.8 + Math.random() * 1.6 : 4 + Math.random() * 5;
-    s.age = fresh ? Math.random() * s.max : 0;
+    const i = openCells[Math.floor(R() * openCells.length)];
+    s.x = OX + (i % W) + R();
+    s.z = OZ + Math.floor(i / W) + R();
+    s.y = FLOOR + 0.4 + R() * (s.spark ? 2.5 : 5);
+    s.vx = s.spark ? 0 : 0.6 + R() * 0.8;
+    s.vy = s.spark ? (R() - 0.5) * 0.6 : -0.15;
+    s.max = s.spark ? 0.8 + R() * 1.6 : 4 + R() * 5;
   };
   for (let k = 0; k < BITS; k++) {
+    const F = clock.fixed(k);
     col.set(k % 4 === 0 ? [0.6, 0.85, 1.0] : [0.85, 0.85, 0.8], k * 3);
-    size[k] = k % 4 === 0 ? 0.07 + Math.random() * 0.06 : 0.05 + Math.random() * 0.05;
-    state[k].phase = Math.random() * Math.PI * 2;
-    respawn(k, true);
+    size[k] = k % 4 === 0 ? 0.07 + F() * 0.06 : 0.05 + F() * 0.05;
+    state[k].phase = F() * Math.PI * 2;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -858,13 +869,18 @@ export function buildSkyrendDen(world) {
       skyDome.visible = arena;
       rain.visible = arena;
       skyMat.uniforms.uTime.value += dt;
-      // Lightning: every few seconds a bolt hits one of the spires' rods, and the clouds light up.
-      boltAt -= dt;
-      if (boltAt <= 0 && bolts.length) {
-        boltOn = bolts[Math.floor(Math.random() * bolts.length)];
+      // Lightning: every few seconds a bolt hits one of the spires' rods, and the clouds light up. When and where come
+      // from World 1's clock and fixed dice: one strike every 6 s slot, at a fixed moment in it, on every screen.
+      const Tw = worldSeconds();
+      const slot = Math.floor(Tw / 6);
+      const strike = slot * 6 + seedHash(0x5b17, slot) * 3;
+      const since = Tw - strike;
+      if (since >= 0 && since < 0.32 && bolts.length) {
+        const rod = bolts[Math.floor(seedHash(0x5b17, slot, 1) * bolts.length)];
+        if (boltOn && boltOn !== rod) boltOn.visible = false;
+        boltOn = rod;
         boltOn.visible = true;
-        boltLife = 0.32;
-        boltAt = 3.5 + Math.random() * 5;
+        boltLife = 0.32 - since + dt;
       }
       if (boltLife > 0) {
         boltLife -= dt;
@@ -881,9 +897,7 @@ export function buildSkyrendDen(world) {
       if (arena) {
         for (let k = 0; k < RAIN; k++) {
           const s = rainState[k];
-          s.y -= s.v * dt;
-          s.x += 3 * dt;
-          if (s.y < FLOOR) dropRain(k, false);
+          placeRain(k, Tw);
           const o = k * 6;
           rainPos[o] = s.x;
           rainPos[o + 1] = s.y;
@@ -894,19 +908,24 @@ export function buildSkyrendDen(world) {
         }
         rainGeo.attributes.position.needsUpdate = true;
       }
-      for (let k = 0; k < BITS; k++) {
-        const s = state[k];
+      const T = worldSeconds();
+      const move = (s, dt) => {
         s.age += dt;
-        if (s.age >= s.max || s.y < FLOOR) respawn(k, false);
         s.x += (s.vx + Math.sin(s.age * 1.7 + s.phase) * 0.3) * dt;
         s.y += s.vy * dt;
         s.z += Math.cos(s.age * 1.3 + s.phase) * 0.4 * dt;
+      };
+      for (let k = 0; k < BITS; k++) {
+        const s = state[k];
+        clock.tick(k, s, T, respawn, move);
+        if (s.y < FLOOR) s.gone = true;
         pos[k * 3] = s.x;
         pos[k * 3 + 1] = s.y;
         pos[k * 3 + 2] = s.z;
         const fade = Math.sin(Math.min(1, s.age / s.max) * Math.PI);
         // Static sparks snap on and off; dust just drifts.
         life[k] = s.spark ? fade * (Math.sin(s.age * 31 + s.phase * 5) > 0.2 ? 1 : 0.1) : fade * 0.35;
+        if (s.gone) life[k] = 0;
       }
       geo.attributes.position.needsUpdate = true;
       geo.attributes.aLife.needsUpdate = true;

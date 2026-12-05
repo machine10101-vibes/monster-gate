@@ -1,3 +1,6 @@
+const NOOP = () => {};
+const clock = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
+
 export class Audio8 {
   constructor() {
     this.ctx = null;
@@ -6,6 +9,8 @@ export class Audio8 {
     this.last = {};
     // Set by the game while a far-off monster (or any monster behind the title screen) updates.
     this.quiet = false;
+    // When some sounds last played (hit), so a blow the hunter already heard is not heard again from the server.
+    this.heard = {};
   }
 
   unlock() {
@@ -102,6 +107,7 @@ export class Audio8 {
   }
   /** Contact sounds distinguish edge, blunt, polearm and magical impacts. */
   hit(family = 'sword') {
+    if (this.heard) this.heard.hit = clock();
     if (family === 'heavy') {
       this.noise(0.16, 0.27, 420, 0.65);
       this.tone(92, 0.2, 'sine', 0.16, -42);
@@ -179,4 +185,53 @@ export class Audio8 {
   portal() {
     this.tone(90, 0.8, 'sawtooth', 0.05, 40);
   }
+}
+
+/**
+ * A voice of the game's sound for something heard from somewhere in the world (another hunter, a monster): every
+ * call of the Audio8 (swing, hit, step, tone, noise...) plays the very same notes, each at its own volume times
+ * `gain()` (0..1, read when it plays), and nothing at all when gain() is 0. `base` is the Audio8 or a function
+ * returning it. The voice keeps its own throttle clock, so another hunter's footsteps never swallow this hunter's
+ * own, and its own record of when it last played each sound (heardAgo). Existing callers of Audio8 are unchanged.
+ */
+export function voiceOf(base, gain) {
+  const get = typeof base === 'function' ? base : () => base;
+  const loud = () => {
+    const k = Number(gain?.()) || 0;
+    return k > 0 ? Math.min(1, k) : 0;
+  };
+  const own = { last: {}, heard: {} };
+  const scaled = (name, volAt) => (...args) => {
+    const a = get();
+    const k = loud();
+    if (!a || !(k > 0) || typeof a[name] !== 'function') return;
+    const v = Number(args[volAt]);
+    args[volAt] = (Number.isFinite(v) ? v : 0.2) * k;
+    a[name](...args);
+  };
+  own.tone = scaled('tone', 3);
+  own.noise = scaled('noise', 1);
+  const voice = new Proxy(own, {
+    get(t, key) {
+      if (key in t) return t[key];
+      const a = get();
+      const v = a?.[key];
+      if (v === undefined) return typeof key === 'string' ? NOOP : undefined;
+      if (typeof v !== 'function') return v;
+      return (...args) => {
+        t.heard[key] = clock();
+        if (!(loud() > 0)) return undefined;
+        // A real synth: its own method, whose notes come back through this voice's tone and noise.
+        if (typeof a.tone === 'function' || typeof a.noise === 'function') return v.apply(voice, args);
+        return v.apply(a, args);
+      };
+    },
+  });
+  return voice;
+}
+
+/** How long ago (ms) an Audio8 or a voice last played the named sound (hit, for an Audio8); Infinity if never. */
+export function heardAgo(audio, name) {
+  const at = audio?.heard?.[name];
+  return Number.isFinite(at) ? clock() - at : Infinity;
 }

@@ -79,6 +79,7 @@ export function applyMove(prev, next, nowMs) {
         combo: next.combo,
         attack_u: next.attack_u,
         block: !!next.block,
+        act: next.act ?? null,
         sheath: next.sheath,
         zone: next.zone || prev.zone,
         movedAt: nowMs,
@@ -104,6 +105,7 @@ export function applyMove(prev, next, nowMs) {
         combo: next.combo,
         attack_u: next.attack_u,
         block: !!next.block,
+        act: next.act ?? null,
         sheath: next.sheath,
         zone: next.zone || prev.zone,
         movedAt: nowMs,
@@ -135,6 +137,7 @@ export function applyMove(prev, next, nowMs) {
       combo: next.combo,
       attack_u: next.attack_u,
       block: !!next.block,
+      act: next.act ?? null,
       sheath: next.sheath,
       // held, look, and armor stay on prev — the server owns appearance.
       zone: next.zone || prev.zone,

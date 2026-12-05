@@ -27,6 +27,7 @@ import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/
 import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
 import { inKeep } from '../src/data/falenstine.js';
 import { inRegion } from '../src/data/falenstineCountry.js';
+import { chickenPosts, CHICKEN_RESPAWN, CHICKEN_RUN } from '../src/data/chickens.js';
 
 export const TILE_SIZE = 144;
 export const STARTER_TX = 4;
@@ -47,6 +48,8 @@ export const TILE_NAMES = [
 ];
 
 export const STATS = {
+  // The hens round Oakhollow and in Mara's pen (src/data/chickens.js). They never fight back; they run.
+  chicken: { name: 'Chicken', level: 1, hp: 8, dmg: 0, speed: CHICKEN_RUN, aggro: 0, respawn: CHICKEN_RESPAWN, passive: true },
   slime: { name: 'Gate Slime', level: 1, hp: 18, dmg: 2, speed: 2.6, aggro: 9, respawn: 12 },
   voidslime: { name: 'Void Slime', level: 2, hp: 26, dmg: 3, speed: 3, aggro: 11, respawn: 14 },
   boar: { name: 'Thorn Boar', level: 3, hp: 38, dmg: 3, speed: 2.5, aggro: 10, respawn: 18 },
@@ -246,12 +249,14 @@ function monster(id, type, x, z, y, zone, extras = {}) {
     dmg: stats.dmg,
     speed: stats.speed || 2.8,
     aggro: stats.aggro || 12,
+    ...(stats.passive ? { passive: true } : {}),
     zone,
     respawn: stats.respawn,
     respawnAt: 0,
     homeX: x,
     homeZ: z,
     homeY: y ?? 3.2,
+    ...(extras.pen ? { pen: extras.pen } : {}),
   };
 }
 
@@ -291,6 +296,10 @@ export function createMonsters() {
   ];
   commonSpawns.forEach(([type, x, z], i) => {
     list.push(monster(`field_${type}_${i}`, type, x, z, 3.2, zoneAt(x, z)));
+  });
+  // Every hen on World 1, so all hunters see the same flock and the same hen run from the same boot.
+  chickenPosts().forEach((post, i) => {
+    list.push(monster(`chicken_${i}`, 'chicken', post.x, post.z, 3.2, zoneAt(post.x, post.z), post.pen ? { pen: post.pen } : {}));
   });
   const demon = keepPosts(3, 1, 72, 66, 0); // Hellspire
   demon.posts.forEach((p, i) => {

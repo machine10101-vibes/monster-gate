@@ -1,5 +1,6 @@
 import { clamp } from '../engine/voxel.js';
 import { iceBurst } from '../systems/skillfx.js';
+import { monsterEvents } from './monsterDice.js';
 
 /**
  * Ravenous Snow Yeti: brain and body language.
@@ -546,7 +547,10 @@ export function animateYeti(m, dt, c) {
     T.hx = -0.6 * ew; T.jaw = 0.25 + 0.75 * ew; T.bx = 0.1 - 0.3 * ew; T.chest = 1 + 0.1 * ew;
     T.aLx = -0.3 * ew; T.aRx = -0.3 * ew; T.aLz = -0.25 - 0.55 * ew; T.aRz = 0.25 + 0.55 * ew; T.eL = -0.5; T.eR = -0.5;
     T.thZ = 0.06 + 0.14 * ew; T.thL = -0.1 * ew; T.thR = -0.1 * ew; T.knL = 0.25 * ew; T.knR = 0.25 * ew; T.rootY = -0.08 * ew;
-    if (Math.random() < dt * 30 * ew) g.fx.emit(m.x + Math.sin(m.yaw) * 1.5, m.y + 3.1, m.z + Math.cos(m.yaw) * 1.5, Math.sin(m.yaw) * -1.5, 0.3, Math.cos(m.yaw) * -1.5, 0xcdeeff, 0.1, 0.4, 0);
+    for (const { R } of monsterEvents(m, 'frostbreath', 30)) {
+      if (R() >= ew) continue;
+      g.fx.emit(m.x + Math.sin(m.yaw) * 1.5, m.y + 3.1, m.z + Math.cos(m.yaw) * 1.5, Math.sin(m.yaw) * -1.5, 0.3, Math.cos(m.yaw) * -1.5, 0xcdeeff, 0.1, 0.4, 0);
+    }
   } else if (st === 'breath') {
     T.hx = 0.18 + Math.sin(m.t * 30) * 0.03; T.jaw = 1.0; T.bx = 0.12; T.chest = 1.08;
     T.aLx = -0.4; T.aRx = -0.4; T.aLz = -0.75; T.aRz = 0.75; T.eL = -0.5; T.eR = -0.5;
@@ -597,7 +601,7 @@ export function animateYeti(m, dt, c) {
   } else if (st === 'idle' || st === 'wander') {
     T.bx = 0.22 + Math.sin(t * 1.4) * 0.025; T.hx = 0.12 + Math.sin(t * 0.9) * 0.05; T.chest = 1 + Math.sin(t * 1.4) * 0.025;
     T.aLx = 0.1 + Math.sin(t * 1.4) * 0.04; T.aRx = 0.1 + Math.sin(t * 1.4 + 0.6) * 0.04;
-    if (st === 'idle' && Math.random() < dt * 1.1) {
+    for (const { R } of monsterEvents(m, 'idlebreath', 1.1, st === 'idle')) {
       g.fx.emit(m.x + Math.sin(m.yaw) * 1.5, m.y + 3.1, m.z + Math.cos(m.yaw) * 1.5, Math.sin(m.yaw) * 1.2, 0.5, Math.cos(m.yaw) * 1.2, 0xe6f4ff, 0.18, 0.9, -0.3);
     }
   } else if (st === 'chase') {
@@ -606,7 +610,7 @@ export function animateYeti(m, dt, c) {
     T.thL = swing * 0.7; T.thR = sw2 * 0.7; T.knL = Math.max(0, swing) * 1.2; T.knR = Math.max(0, sw2) * 1.2;
     T.rootY = Math.abs(Math.sin(cc)) * 0.075 * walk;
     T.bz = swing * 0.07;
-    if (Math.random() < dt * 3) g.fx.emit(m.x + Math.sin(m.yaw) * 1.5, m.y + 3.0, m.z + Math.cos(m.yaw) * 1.5, Math.sin(m.yaw) * 1.5, 0.4, Math.cos(m.yaw) * 1.5, 0xe6f4ff, 0.14, 0.6, -0.3);
+    for (const { R } of monsterEvents(m, 'chasebreath', 3)) g.fx.emit(m.x + Math.sin(m.yaw) * 1.5, m.y + 3.0, m.z + Math.cos(m.yaw) * 1.5, Math.sin(m.yaw) * 1.5, 0.4, Math.cos(m.yaw) * 1.5, 0xe6f4ff, 0.14, 0.6, -0.3);
   }
 
   const k = Math.min(1, dt * fast);

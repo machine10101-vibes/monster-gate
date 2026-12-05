@@ -44,3 +44,18 @@ export function blocksShield(item) {
 export function isTwoHandedFamily(family) {
   return ['heavy', 'spear', 'scythe', 'bow', 'crossbow', 'staff'].includes(family);
 }
+
+/**
+ * Whether a melee swing from `pos` facing `f` (unit), with `reach` and the weapon's arc (`around`: a full circle),
+ * lands on monster `m`. The local hunter's contact frame (Player.doAttackHit) and another hunter's figure
+ * (src/net/remoteFx.js, for the hit sound) use the same test.
+ */
+export function swingReaches(m, pos, f, it, reach, around = false) {
+  if (!m || m.dead || (m.hover || 0) > 2.5) return false;
+  const dx = m.x - pos.x;
+  const dz = m.z - pos.z;
+  const d = Math.hypot(dx, dz);
+  if (d > reach + m.radius) return false;
+  const dot = (dx * f.x + dz * f.z) / (d || 1);
+  return !(!around && dot < Math.cos(it.arc / 2) && d > m.radius + 0.4);
+}

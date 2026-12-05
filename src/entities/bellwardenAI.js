@@ -3,6 +3,7 @@ import { BELL, BELLWARDEN_COOLDOWN, BELLWARDEN_LUNGE, BELLWARDEN_RAGE, BELLWARDE
 import { BELLWARDEN_DEN, inBellwardenDen } from '../data/bellwardenDen.js';
 import { BELLWARDEN_POINTS } from './bellwardenModel.js';
 import { TAU, angDiff, ease3 } from './beastMove.js';
+import { monsterDice, monsterEvents } from './monsterDice.js';
 
 /**
  * Bellwarden, the Drowned Belfry, in the Sunken Belfry beneath Greywatch Strand. It keeps to the drowned nave
@@ -138,11 +139,12 @@ function strikeFx(m, skill) {
       // Brine and barnacle shot from its mouth and the belfry's arches, fanning down the band.
       const [mx, my, mz] = at(m, BELLWARDEN_POINTS.mouth);
       const [bx, by, bz] = at(m, BELLWARDEN_POINTS.belfry);
+      const R = monsterDice(m, 'spray');
       for (let k = 0; k < 26; k++) {
-        const a = m.yaw + (Math.random() - 0.5) * 0.7;
-        const sp = 14 + Math.random() * 10;
+        const a = m.yaw + (R() - 0.5) * 0.7;
+        const sp = 14 + R() * 10;
         const from = k % 3 ? [mx, my, mz] : [bx, by, bz];
-        g.fx.emit(from[0], from[1], from[2], Math.sin(a) * sp, 2 + Math.random() * 3, Math.cos(a) * sp, k % 4 ? BRINE : BELL.barnacle, 0.12 + Math.random() * 0.1, 0.65, 9);
+        g.fx.emit(from[0], from[1], from[2], Math.sin(a) * sp, 2 + R() * 3, Math.cos(a) * sp, k % 4 ? BRINE : BELL.barnacle, 0.12 + R() * 0.1, 0.65, 9);
       }
       for (let k = 1; k <= 4; k++) g.fx.burst(m.x + fx * (s.l * k) / 4, y + 0.3, m.z + fz * (s.l * k) / 4, [FOAM, BRINE, BELL.barnacle], 8, 4, 0.12, 0.5, 6, 2);
       g.audio.tone(400, 0.45, 'sawtooth', 0.05, -300);
@@ -377,22 +379,24 @@ function ambient(m, dt, t) {
   if (!g || m.dead) return;
   try {
     const s = m.baseScale || 1;
-    // Drips off the tower and the claws.
-    if (Math.random() < dt * 14) {
-      const r = Math.random();
+    // Drips off the tower and the claws (World 1's clock and shared dice: the same drips on every screen).
+    for (const { R } of monsterEvents(m, 'drip', 14)) {
+      const r = R();
       const p = r < 0.5 ? BELLWARDEN_POINTS.belfry : r < 0.75 ? BELLWARDEN_POINTS.crusher : BELLWARDEN_POINTS.cutter;
       const [x, y, z] = at(m, p);
-      g.fx.emit(x + (Math.random() - 0.5) * 2 * s, y - (r < 0.5 ? 0.6 * s : 0), z + (Math.random() - 0.5) * 2 * s, 0, -1, 0, Math.random() < 0.5 ? BRINE : FOAM, 0.06, 0.9, 12);
+      g.fx.emit(x + (R() - 0.5) * 2 * s, y - (r < 0.5 ? 0.6 * s : 0), z + (R() - 0.5) * 2 * s, 0, -1, 0, R() < 0.5 ? BRINE : FOAM, 0.06, 0.9, 12);
     }
+    const blaze = monsterEvents(m, 'blaze', 5, rage);
+    const motes = monsterEvents(m, 'spire', 8, rage);
     if (rage) {
       // The windows blaze: green light pours from the belfry and the shaft.
-      if (Math.random() < dt * 5) {
+      for (const { R } of blaze) {
         const [x, y, z] = at(m, BELLWARDEN_POINTS.belfry);
-        g.vfx.glow(x, y, z, SEA, 3.2 + Math.random() * 1.4, 0.5, { gain: 0.7 });
+        g.vfx.glow(x, y, z, SEA, 3.2 + R() * 1.4, 0.5, { gain: 0.7 });
       }
-      if (Math.random() < dt * 8) {
+      for (const { R } of motes) {
         const [x, y, z] = at(m, BELLWARDEN_POINTS.spire);
-        g.fx.emit(x + (Math.random() - 0.5) * 2, y, z + (Math.random() - 0.5) * 2, 0, 1.2, 0, SEA, 0.12, 0.9, -0.8);
+        g.fx.emit(x + (R() - 0.5) * 2, y, z + (R() - 0.5) * 2, 0, 1.2, 0, SEA, 0.12, 0.9, -0.8);
       }
       if (m.puppet) geysers(m, dt, g.player, false);
     }
@@ -487,10 +491,11 @@ export function animate(m, dt, ctx) {
     claw[0] = { ax: -0.25 * we, ay: -0.35 * we, hx: 0.2 * we, fx: 0 };
     claw[1] = { ax: -0.25 * we, ay: 0.35 * we, hx: 0.2 * we, fx: 0 };
     tuck = 0.3 * we;
-    if (m.game && Math.random() < dt * 40 * we) {
+    for (const { R } of monsterEvents(m, 'boil', 40, !!m.game)) {
+      if (R() >= we) continue;
       try {
-        const a = Math.random() * TAU;
-        m.game.fx.emit(m.x + Math.cos(a) * 3.5, m.y + 0.2, m.z + Math.sin(a) * 3.5, Math.cos(a) * 1.5, 3 + Math.random() * 3, Math.sin(a) * 1.5, Math.random() < 0.5 ? FOAM : BRINE, 0.14, 0.6, 9);
+        const a = R() * TAU;
+        m.game.fx.emit(m.x + Math.cos(a) * 3.5, m.y + 0.2, m.z + Math.sin(a) * 3.5, Math.cos(a) * 1.5, 3 + R() * 3, Math.sin(a) * 1.5, R() < 0.5 ? FOAM : BRINE, 0.14, 0.6, 9);
       } catch { /* node tests stub fx */ }
     }
   } else if (hit === 'surge') {
@@ -500,9 +505,9 @@ export function animate(m, dt, ctx) {
     claw[0] = { ax: -0.35, ay: -0.3, hx: 0.25, fx: -0.2 };
     claw[1] = { ax: -0.35, ay: 0.3, hx: 0.25, fx: -0.2 };
     fast = kf;
-    if (m.game && Math.random() < dt * 40) {
+    for (const { R } of monsterEvents(m, 'surgefoam', 40, !!m.game)) {
       try {
-        m.game.fx.burst(m.x + (Math.random() - 0.5) * 6, m.y + 0.3, m.z + (Math.random() - 0.5) * 6, [FOAM, BRINE], 3, 4, 0.16, 0.6, 7, 4);
+        m.game.fx.burst(m.x + (R() - 0.5) * 6, m.y + 0.3, m.z + (R() - 0.5) * 6, [FOAM, BRINE], 3, 4, 0.16, 0.6, 7, 4);
       } catch { /* node tests stub fx */ }
     }
   } else if (wind === 'spray') {
@@ -571,9 +576,9 @@ export function animate(m, dt, ctx) {
   });
 
   // Heavy footfalls: spray when it surges or lunges.
-  if ((surging || lunging) && Math.random() < dt * 25) {
+  for (const { R } of monsterEvents(m, 'footfall', 25, surging || lunging)) {
     try {
-      m.game.fx.dust(m.x + (Math.random() - 0.5) * 6, m.y, m.z + (Math.random() - 0.5) * 6, 2, 1.6, FOAM);
+      m.game.fx.dust(m.x + (R() - 0.5) * 6, m.y, m.z + (R() - 0.5) * 6, 2, 1.6, FOAM);
     } catch { /* node tests stub fx */ }
   }
 

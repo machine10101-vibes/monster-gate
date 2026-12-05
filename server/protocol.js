@@ -1,3 +1,4 @@
+import { cleanAct } from '../src/net/hunterAct.js';
 /** Protocol v1 helpers. See server/PROTOCOL.md. */
 
 /** Highest health a hunter can have: 20 base, 10 per Stamina level to 99, gear and talents on top. */
@@ -219,6 +220,8 @@ export function readMove(msg) {
     attack_u: clampNum(msg.attack_u, 0, 1, 0),
     // Shield raised. Shown to others; the server never treats it as a confirmed block.
     block: msg.block === true,
+    // What the hunter is doing as their own screen draws it (src/net/hunterAct.js). Looks only.
+    act: cleanAct(msg.act),
     held: typeof msg.held === 'string' && msg.held ? String(msg.held).slice(0, 24) : 'blade',
     sheath: typeof msg.sheath === 'string' ? String(msg.sheath).slice(0, 24) : null,
     look: cleanLook(msg.look),
@@ -261,6 +264,8 @@ export function visualOf(p) {
     held: p.liveVisual?.held ?? p.rosterVisual?.held ?? p.held,
     look: cls && look?.cls !== cls ? { ...(look || {}), cls } : look,
     armor: p.liveVisual?.armor ?? p.rosterVisual?.armor ?? p.armor ?? {},
+    // The enchantments the hunter wears (its own gear report, checked): every screen draws the same aura.
+    ench: p.liveVisual?.ench ?? null,
   };
 }
 
@@ -277,6 +282,7 @@ export function playerView(p, extra = {}) {
     combo: p.combo ?? 0,
     attack_u: p.attack_u ?? 0,
     block: !!p.block,
+    act: p.act ?? null,
     ...visualOf(p),
     sheath: p.sheath,
     zone: p.zone,
@@ -288,8 +294,27 @@ export function playerView(p, extra = {}) {
   };
 }
 
-export function monsterView(m) {
+/**
+ * A monster's count of state changes, as every hunter is told it: each screen keys the dice of what the monster
+ * shows in that state (a strike's spray, a windup's dust, its fall) on it (src/entities/monsterDice.js), so all
+ * of them draw the same. Counted here, where every change a hunter can see passes.
+ */
+export function stateCount(m, now = null) {
+  const state = m.state || 'idle';
+  if (m.viewState !== state) {
+    m.viewState = state;
+    m.stateSeq = ((m.stateSeq || 0) + 1) % 1000000;
+    // When the state began on World 1's clock (world_ms), so every screen poses a windup or strike at the same moment.
+    m.stateAt = Number.isFinite(now) ? now : null;
+  }
+  return m.stateSeq;
+}
+
+export function monsterView(m, now = null) {
+  const sq = stateCount(m, now);
   return {
+    sq,
+    ...(Number.isFinite(m.stateAt) ? { sa: m.stateAt } : {}),
     id: m.id,
     type: m.type,
     name: m.name,
@@ -346,6 +371,7 @@ export function quantizedPlayer(p) {
     combo: p.combo ?? 0,
     attack_u: quant(p.attack_u ?? 0, 0.05),
     block: !!p.block,
+    act: p.act ?? null,
     ...visualOf(p),
     sheath: p.sheath,
     zone: p.zone,
@@ -388,6 +414,14 @@ export function playerPatch(prev, next, { full = false } = {}) {
   }
   if (!sameArmor(prev.armor, next.armor)) {
     patch.armor = next.armor;
+    changed = true;
+  }
+  if (!sameLook(prev.act, next.act)) {
+    patch.act = next.act;
+    changed = true;
+  }
+  if (!sameLook(prev.ench, next.ench)) {
+    patch.ench = next.ench;
     changed = true;
   }
   return changed ? patch : null;

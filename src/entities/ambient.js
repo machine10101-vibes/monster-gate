@@ -3,6 +3,7 @@ import { buildHumanoid, S } from './humanoid.js';
 import { buildFowl, buildButterfly, buildCow } from './creatures.js';
 import { clamp, RNG, shade } from '../engine/voxel.js';
 import { ZONE, WATER_Y } from '../world/terrain.js';
+import { worldSeconds } from '../world/worldClock.js';
 
 /** Talk / F range. Matches Lira's stall so Mira is not tighter than the crate. */
 export const NPC_TALK_RANGE = 3.4;
@@ -14,6 +15,77 @@ function angDiff(a, b) {
   if (d < -Math.PI) d += TAU;
   return d;
 }
+
+/*
+ * On World 1 every hunter must see the village alike: the same people standing in the same spots, the same cows
+ * grazing the same corner of the pen, the same butterflies over the same flowers. So nothing here draws on the
+ * browser's own dice or clock. Each creature's whereabouts is worked out from the world clock
+ * (src/world/worldClock.js) and its own fixed seed; folk turn to whichever hunter is nearest, local or not.
+ */
+
+/** A fixed number for a name, so the same creature gets the same seed on every screen. */
+function seedOf(key) {
+  let h = 2166136261;
+  const str = String(key);
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** A fixed pick in 0..1 for (seed, step, which). */
+export function hash01(seed, k, salt = 0) {
+  let h = Math.imul((seed ^ 0x9e3779b9) | 0, 0x85ebca6b) ^ Math.imul(((k | 0) + 0x27d4eb2f) | 0, 0xc2b2ae35) ^ Math.imul((salt + 0x165667b1) | 0, 0x27d4eb2f);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  h ^= h >>> 12;
+  h = Math.imul(h, 0x297a2d39);
+  h ^= h >>> 15;
+  return (h >>> 0) / 4294967296;
+}
+
+/** The nearest hunter to (x, z): this screen's own and every other hunter in sight. */
+export function nearestHunter(game, x, z) {
+  let best = null;
+  let bd = Infinity;
+  const P = game.player;
+  if (P?.pos && !P.dead) {
+    bd = Math.hypot(P.pos.x - x, P.pos.z - z);
+    best = { x: P.pos.x, z: P.pos.z };
+  }
+  for (const r of game.remotes?.values?.() || []) {
+    if (!r?.ready || r.dead) continue;
+    const d = Math.hypot(r.x - x, r.z - z);
+    if (d < bd) {
+      bd = d;
+      best = { x: r.x, z: r.z };
+    }
+  }
+  return best ? { ...best, d: bd } : null;
+}
+
+/**
+ * A slow wander inside a box of half-size (ax, az) round (cx, cz), as a pure function of time, with stops:
+ * in every `period` seconds the walker moves for `walk` of them and stands for the rest.
+ * Returns { x, z, dx, dz, moving } (dx, dz: the heading, kept while standing).
+ */
+export function graze(seed, cx, cz, ax, az, T, { period = 10, walk = 4, speed = 0.4 } = {}) {
+  const off = hash01(seed, 7, 1) * period;
+  const s = T + off;
+  const k = Math.floor(s / period);
+  const u = s - k * period;
+  const tau = k * walk + Math.min(u, walk);
+  const p = [0, 1, 2, 3].map((i) => hash01(seed, i, 2) * TAU);
+  const fx = speed / Math.max(0.5, ax);
+  const fz = speed / Math.max(0.5, az);
+  const x = cx + ax * (0.6 * Math.sin(fx * tau + p[0]) + 0.4 * Math.sin(1.7 * fx * tau + p[1]));
+  const z = cz + az * (0.6 * Math.sin(fz * tau + p[2]) + 0.4 * Math.sin(1.7 * fz * tau + p[3]));
+  const dx = ax * fx * (0.6 * Math.cos(fx * tau + p[0]) + 0.68 * Math.cos(1.7 * fx * tau + p[1]));
+  const dz = az * fz * (0.6 * Math.cos(fz * tau + p[2]) + 0.68 * Math.cos(1.7 * fz * tau + p[3]));
+  return { x, z, dx, dz, moving: u < walk };
+}
+
+/** Seconds a roaming villager's leg lasts: a walk from one spot to the next, then a stand. */
+const ROAM_LEG = 12;
+const ROAM_SPEED = 1.15;
 
 const NPC_DEFS = [
   // Oakhollow's class trainers. Their ids are the plain otr_* ids the class quests name.
@@ -113,7 +185,10 @@ export class NPC {
     this.yaw = def.yaw;
     this.baseYaw = def.yaw;
     this.obj.rotation.y = this.yaw;
-    this.phase = Math.random() * 10;
+    this.seed = seedOf(this.id);
+    this.phase = hash01(this.seed, 0, 9) * 10;
+    this.home = { x: this.x, z: this.z };
+    this.legs = new Map();
     this.line = 0;
     game.scene.add(this.obj);
     if (!def.roam) game.world.circle(this.x, this.z, 0.4);
@@ -121,14 +196,17 @@ export class NPC {
     this.speed = 0;
   }
 
-  update(dt, t) {
+  update(dt, t, wt = worldSeconds()) {
     const P = this.game.player.pos;
-    const dx = P.x - this.x;
-    const dz = P.z - this.z;
-    const d = Math.hypot(dx, dz);
-    if (this.def.roam && d >= 5) this.stepRoam(dt);
+    const d = Math.hypot(P.x - this.x, P.z - this.z);
+    if (this.def.roam) this.roamAt(wt);
     else this.speed = 0;
-    const target = d < 6 ? Math.atan2(dx, dz) : this.baseYaw;
+    // Folk turn to the nearest hunter, whoever's screen this is, so every hunter sees them face the same way.
+    const near = nearestHunter(this.game, this.x, this.z);
+    const dx = near ? near.x - this.x : 0;
+    const dz = near ? near.z - this.z : 0;
+    const nd = near ? near.d : Infinity;
+    const target = nd < 6 && this.speed < 0.2 ? Math.atan2(dx, dz) : this.baseYaw;
     this.yaw += angDiff(this.yaw, target) * Math.min(1, dt * 4);
     this.obj.rotation.y = this.yaw;
     const m = this.model;
@@ -146,14 +224,14 @@ export class NPC {
       m.armL.rotation.x = Math.sin(t * 1.5 + this.phase) * 0.04;
       m.armR.rotation.x = -Math.sin(t * 1.5 + this.phase) * 0.04;
     }
-    const look = d < 6 ? clamp(angDiff(this.yaw, Math.atan2(dx, dz)), -0.6, 0.6) : 0;
+    const look = nd < 6 ? clamp(angDiff(this.yaw, Math.atan2(dx, dz)), -0.6, 0.6) : 0;
     m.head.rotation.y = look * 0.5;
-    if (this.id === 'npc-smith') m.armR.rotation.x = -0.9 + Math.sin(t * 4) * 0.35 * (d > 6 ? 1 : 0.15);
+    if (this.id === 'npc-smith') m.armR.rotation.x = -0.9 + Math.sin(t * 4) * 0.35 * (nd > 6 ? 1 : 0.15);
     if (this.id === 'npc-alchemist') {
       m.armR.rotation.x = -1.15 + Math.sin(t * 3.2) * 0.28;
       m.armL.rotation.x = -0.55 + Math.sin(t * 2.1) * 0.08;
     }
-    if (this.id === 'npc-guild' && d < 6) m.armR.rotation.z = -0.5 + Math.sin(t * 5) * 0.25;
+    if (this.id === 'npc-guild' && nd < 6) m.armR.rotation.z = -0.5 + Math.sin(t * 5) * 0.25;
     else m.armR.rotation.z *= 0.9;
     this.near = d < NPC_TALK_RANGE;
     const [sx, sy, vis] = this.game.screenOf(this.x, this.y + this.height + 0.4, this.z, true);
@@ -163,50 +241,87 @@ export class NPC {
     this.game.hud.placePlate(this.id, sx, sy, vis && d < 16, { dist: d });
   }
 
-  stepRoam(dt) {
-    const rects = this.def.roam;
-    if (!this.goal) {
-      this.wait = (this.wait || 0) - dt;
-      if (this.wait > 0) {
-        this.speed = 0;
-        return;
-      }
-      const rect = rects[Math.floor(Math.random() * rects.length)];
-      this.goal = {
-        x: rect.x0 + Math.random() * (rect.x1 - rect.x0),
-        z: rect.z0 + Math.random() * (rect.z1 - rect.z0),
+  /** A spot the villager walks to on leg `k`: inside its roaming ground, reachable in a straight line from home. */
+  roamGoal(k) {
+    const rects = Array.isArray(this.def.roam) ? this.def.roam : [{ x0: this.home.x - 9, z0: this.home.z - 9, x1: this.home.x + 9, z1: this.home.z + 9 }];
+    for (let a = 0; a < 6; a++) {
+      const rect = rects[Math.floor(hash01(this.seed, k, 10 + a) * rects.length) % rects.length];
+      const g = {
+        x: rect.x0 + hash01(this.seed, k, 20 + a) * (rect.x1 - rect.x0),
+        z: rect.z0 + hash01(this.seed, k, 30 + a) * (rect.z1 - rect.z0),
       };
+      if (this.clearPath(this.home, g)) return g;
     }
-    const dx = this.goal.x - this.x;
-    const dz = this.goal.z - this.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist < 0.45) {
-      this.goal = null;
-      this.wait = 0.8 + Math.random() * 2.4;
-      this.speed = 0;
-      return;
+    return this.home;
+  }
+
+  /** True when a villager can walk straight from a to b: nothing to walk round, no ledge, no water. */
+  clearPath(a, b) {
+    const w = this.game.world;
+    if (!w?.resolve || !w.canStep || !w.heightAt) return true;
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const n = Math.max(1, Math.ceil(len / 0.6));
+    let y = w.heightAt(a.x, a.z);
+    for (let i = 1; i <= n; i++) {
+      const x = a.x + ((b.x - a.x) * i) / n;
+      const z = a.z + ((b.z - a.z) * i) / n;
+      const pos = { x, z };
+      w.resolve(pos, 0.34);
+      if (Math.hypot(pos.x - x, pos.z - z) > 0.05 || !w.canStep(x, z, y)) return false;
+      y = w.heightAt(x, z);
     }
-    const sp = 1.15;
-    const pos = { x: this.x + (dx / dist) * sp * dt, z: this.z + (dz / dist) * sp * dt };
-    this.game.world.resolve(pos, 0.34);
-    const moved = Math.hypot(pos.x - this.x, pos.z - this.z);
-    if (!this.game.world.canStep(pos.x, pos.z, this.y) || moved < sp * dt * 0.2) {
-      this.stuck = (this.stuck || 0) + 1;
-      if (this.stuck > 10) {
-        this.goal = null;
-        this.stuck = 0;
-        this.wait = 0.4;
+    return true;
+  }
+
+  /** Leg `k`: the way from the last spot to the next, straight if it can be, else by way of home. */
+  roamLeg(k) {
+    let leg = this.legs.get(k);
+    if (leg) return leg;
+    const from = this.roamGoal(k - 1);
+    const to = this.roamGoal(k);
+    const pts = this.clearPath(from, to) ? [from, to] : [from, this.home, to];
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    const speed = Math.max(ROAM_SPEED, len / (ROAM_LEG - 1.5));
+    leg = { pts, len, speed, walk: len / speed };
+    if (this.legs.size > 6) this.legs.clear();
+    this.legs.set(k, leg);
+    return leg;
+  }
+
+  /** Where a roaming villager is at world time T: the same spot on every screen. */
+  roamAt(T) {
+    const s = T / ROAM_LEG + hash01(this.seed, 1, 3);
+    const k = Math.floor(s);
+    const u = (s - k) * ROAM_LEG;
+    const leg = this.roamLeg(k);
+    let along = Math.min(u, leg.walk) * leg.speed;
+    let x = leg.pts[0].x;
+    let z = leg.pts[0].z;
+    let hx = 0;
+    let hz = 0;
+    for (let i = 1; i < leg.pts.length; i++) {
+      const a = leg.pts[i - 1];
+      const b = leg.pts[i];
+      const seg = Math.hypot(b.x - a.x, b.z - a.z);
+      if (seg > 1e-4) {
+        hx = b.x - a.x;
+        hz = b.z - a.z;
       }
-      this.speed = 0;
-      return;
+      if (along <= seg || i === leg.pts.length - 1) {
+        const f = seg > 1e-4 ? Math.min(1, along / seg) : 1;
+        x = a.x + (b.x - a.x) * f;
+        z = a.z + (b.z - a.z) * f;
+        break;
+      }
+      along -= seg;
     }
-    this.stuck = 0;
-    this.x = pos.x;
-    this.z = pos.z;
-    this.y = this.game.world.heightAt(this.x, this.z);
+    this.x = x;
+    this.z = z;
+    this.y = this.game.world.heightAt(x, z);
     this.obj.position.set(this.x, this.y, this.z);
-    this.baseYaw = Math.atan2(dx, dz);
-    this.speed = sp;
+    if (hx || hz) this.baseYaw = Math.atan2(hx, hz);
+    this.speed = u < leg.walk && leg.len > 0.05 ? leg.speed : 0;
   }
 
   nextLine() {
@@ -216,6 +331,10 @@ export class NPC {
   }
 }
 
+/**
+ * A fowl pecking round its spot. It wanders on World 1's clock (graze), so the same bird is in the same place, facing
+ * the same way, on every screen. (None are placed at present: the chickens of the meadow are World 1 monsters.)
+ */
 export class Fowl {
   constructor(game, x, z) {
     this.game = game;
@@ -225,72 +344,29 @@ export class Fowl {
     this.x = x;
     this.z = z;
     this.y = game.world.heightAt(x, z);
-    this.yaw = Math.random() * TAU;
-    this.t = Math.random() * 5;
-    this.state = 'idle';
-    this.target = { x, z };
     this.home = { x, z };
-    this.peck = 0;
-    this.phase = Math.random() * 10;
+    this.seed = seedOf(`fowl:${Math.round(x * 10)}:${Math.round(z * 10)}`);
+    this.yaw = hash01(this.seed, 0, 4) * TAU;
+    this.phase = hash01(this.seed, 0, 5) * 10;
     game.scene.add(this.obj);
-    this.hop = 0;
   }
 
-  ok(x, z) {
-    const w = this.game.world;
-    const h = w.heightAt(x, z);
-    return w.playable(x, z) && h > WATER_Y + 0.1 && Math.abs(h - this.y) < 1.01 && h < 6;
-  }
-
-  update(dt, t) {
-    const P = this.game.player.pos;
-    const dx = this.x - P.x;
-    const dz = this.z - P.z;
-    const d = Math.hypot(dx, dz);
-    let sp = 0;
-    if (d < 3.2) {
-      this.state = 'flee';
-      this.target = { x: this.x + (dx / d) * 5, z: this.z + (dz / d) * 5 };
-      this.fleeT = 1.2;
-    }
-    if (this.state === 'flee') {
-      this.fleeT -= dt;
-      if (this.fleeT <= 0) this.state = 'idle';
-    }
-    this.t -= dt;
-    if (this.state === 'idle' && this.t <= 0) {
-      this.t = 1.5 + Math.random() * 3;
-      if (Math.random() < 0.55) {
-        const a = Math.random() * TAU;
-        this.target = { x: this.home.x + Math.cos(a) * 3.5, z: this.home.z + Math.sin(a) * 3.5 };
-        this.state = 'walk';
-      } else this.peck = 0.7;
-    }
-    if (this.state === 'walk' || this.state === 'flee') {
-      const tx = this.target.x - this.x;
-      const tz = this.target.z - this.z;
-      const td = Math.hypot(tx, tz);
-      if (td < 0.3) {
-        if (this.state === 'walk') this.state = 'idle';
-      } else {
-        sp = this.state === 'flee' ? 3.4 : 0.9;
-        const nx = this.x + (tx / td) * sp * dt;
-        const nz = this.z + (tz / td) * sp * dt;
-        if (this.ok(nx, nz)) {
-          this.x = nx;
-          this.z = nz;
-        } else this.state = 'idle';
-        this.yaw += angDiff(this.yaw, Math.atan2(tx, tz)) * Math.min(1, dt * 8);
-      }
-    }
-    this.peck = Math.max(0, this.peck - dt);
+  update(dt, t, wt = worldSeconds()) {
+    const at = graze(this.seed, this.home.x, this.home.z, 3.5, 3.5, wt, { period: 4.5, walk: 2.2, speed: 0.9 });
+    const sp = at.moving ? 0.9 : 0;
+    this.x = at.x;
+    this.z = at.z;
+    if (at.moving) this.yaw += angDiff(this.yaw, Math.atan2(at.dx, at.dz)) * Math.min(1, dt * 8);
+    // A peck now and then while it stands, at the same moments everywhere.
+    const peck = at.moving ? 0 : Math.max(0, Math.sin(wt * 1.3 + this.phase) - 0.6) / 0.4;
     const gh = this.game.world.heightAt(this.x, this.z);
     this.y += (gh - this.y) * Math.min(1, dt * 14);
-    const bob = sp > 0.1 ? Math.abs(Math.sin(t * (sp > 2 ? 18 : 9) + this.phase)) * 0.06 : 0;
+    const bob = sp > 0.1 ? Math.abs(Math.sin(wt * 9 + this.phase)) * 0.06 : 0;
     this.obj.position.set(this.x, this.y + bob, this.z);
     this.obj.rotation.y = this.yaw;
-    this.model.body.rotation.x = this.peck > 0 ? Math.sin(this.peck * 22) * 0.35 + 0.15 : 0;
-    this.model.body.rotation.z = sp > 2 ? Math.sin(t * 18) * 0.1 : 0;
+    this.model.body.rotation.x = peck > 0 ? Math.sin(wt * 22) * 0.35 * peck + 0.15 : 0;
+    this.model.body.rotation.z = 0;
+    void t;
   }
 }
 
@@ -304,53 +380,30 @@ export class Cow {
     this.x = x;
     this.z = z;
     this.y = game.world.heightAt(x, z);
-    this.yaw = Math.random() * TAU;
-    this.t = Math.random() * 4;
-    this.goal = null;
-    this.phase = Math.random() * 10;
+    this.seed = seedOf(`cow:${Math.round(x * 10)}:${Math.round(z * 10)}`);
+    this.yaw = hash01(this.seed, 0, 4) * TAU;
+    this.phase = hash01(this.seed, 0, 5) * 10;
     game.scene.add(this.obj);
     this.obj.position.set(this.x, this.y, this.z);
   }
 
-  update(dt, t) {
-    if (!this.goal) {
-      this.t -= dt;
-      if (this.t <= 0) {
-        this.t = 1.4 + Math.random() * 2.6;
-        const b = this.bounds;
-        this.goal = {
-          x: b.cx + (Math.random() - 0.5) * b.hx * 1.7,
-          z: b.cz + (Math.random() - 0.5) * b.hz * 1.7,
-        };
-      }
-    }
-    let sp = 0;
-    if (this.goal) {
-      const dx = this.goal.x - this.x;
-      const dz = this.goal.z - this.z;
-      const d = Math.hypot(dx, dz);
-      if (d < 0.4) this.goal = null;
-      else {
-        sp = 0.7;
-        const nx = this.x + (dx / d) * sp * dt;
-        const nz = this.z + (dz / d) * sp * dt;
-        const b = this.bounds;
-        if (Math.abs(nx - b.cx) < b.hx && Math.abs(nz - b.cz) < b.hz && this.game.world.canStep(nx, nz, this.y)) {
-          this.x = nx;
-          this.z = nz;
-          this.yaw += angDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 4);
-        } else this.goal = null;
-      }
-    }
+  update(dt, t, wt = worldSeconds()) {
+    // Grazing on the world clock: the same cow in the same corner of the pen on every screen.
+    const b = this.bounds;
+    const at = graze(this.seed, b.cx, b.cz, b.hx * 0.85, b.hz * 0.85, wt, { period: 11, walk: 4.5, speed: 0.5 });
+    const sp = at.moving ? 0.7 : 0;
+    this.x = at.x;
+    this.z = at.z;
+    this.yaw += angDiff(this.yaw, Math.atan2(at.dx, at.dz)) * Math.min(1, dt * 4);
     this.y += (this.game.world.heightAt(this.x, this.z) - this.y) * Math.min(1, dt * 10);
     this.obj.position.set(this.x, this.y, this.z);
     this.obj.rotation.y = this.yaw;
-    const step = sp > 0.1 ? Math.sin(t * 7 + this.phase) : 0;
+    const step = sp > 0.1 ? Math.sin(wt * 7 + this.phase) : 0;
     this.model.parts.legs.forEach((leg, i) => {
       leg.rotation.x = step * (i % 2 ? 0.35 : -0.35);
     });
-    this.model.parts.head.rotation.y = Math.sin(t * 0.8 + this.phase) * 0.15;
-    this.model.parts.tail.rotation.x = 0.4 + Math.sin(t * 2 + this.phase) * 0.2;
+    this.model.parts.head.rotation.y = Math.sin(wt * 0.8 + this.phase) * 0.15;
+    this.model.parts.tail.rotation.x = 0.4 + Math.sin(wt * 2 + this.phase) * 0.2;
   }
 }
 
@@ -362,23 +415,25 @@ export class Butterfly {
     this.x = x;
     this.z = z;
     this.home = { x, z };
-    this.yaw = Math.random() * TAU;
-    this.t = Math.random() * 10;
-    this.h = 1 + Math.random();
+    this.seed = seedOf(`fly:${Math.round(x * 100)}:${Math.round(z * 100)}`);
+    this.yaw = 0;
+    this.h = 1 + hash01(this.seed, 0, 6);
+    this.t0 = hash01(this.seed, 0, 7) * 100;
     game.scene.add(this.obj);
   }
-  update(dt) {
-    this.t += dt;
-    this.yaw += Math.sin(this.t * 0.9 + this.home.x) * dt * 2.2;
-    const sp = 0.8;
-    this.x += Math.sin(this.yaw) * sp * dt;
-    this.z += Math.cos(this.yaw) * sp * dt;
-    if (Math.hypot(this.x - this.home.x, this.z - this.home.z) > 6) this.yaw = Math.atan2(this.home.x - this.x, this.home.z - this.z);
+
+  /** Flitting round its flowers on the world clock: the same path on every screen. */
+  update(dt, wt = worldSeconds()) {
+    const T = wt + this.t0;
+    const at = graze(this.seed, this.home.x, this.home.z, 3.4, 3.4, T, { period: 1, walk: 1, speed: 0.75 });
+    this.x = at.x;
+    this.z = at.z;
+    this.yaw = Math.atan2(at.dx, at.dz);
     const gh = this.game.world.heightAt(this.x, this.z);
-    const y = Math.max(gh, WATER_Y) + this.h + Math.sin(this.t * 1.7) * 0.35;
+    const y = Math.max(gh, WATER_Y) + this.h + Math.sin(T * 1.7) * 0.35;
     this.obj.position.set(this.x, y, this.z);
     this.obj.rotation.y = this.yaw;
-    const f = Math.sin(this.t * 22) * 0.95 + 0.25;
+    const f = Math.sin(T * 22) * 0.95 + 0.25;
     this.b.wingL.rotation.z = f;
     this.b.wingR.rotation.z = -f;
   }

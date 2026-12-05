@@ -23,7 +23,10 @@
 import { lookOptions, cleanName as rosterCleanName, nameProblem } from '../systems/roster.js';
 import { decorateFrame } from '../ui/theme.js';
 import { applyWeaponCursor } from '../ui/weaponCursor.js';
-import { playRemoteSkillFx } from './remoteFx.js';
+import { playRemoteFlourish, playRemoteSkillFx } from './remoteFx.js';
+import { blendAct, captureAct, cleanAct, WARP_JUMP } from './hunterAct.js';
+import { cleanTalents, cleanWornEnchants } from './hunterFx.js';
+import { sharePet } from '../systems/skillcast.js';
 
 export const AUTH_SIGNIN_TITLE = 'Sign in to hunt online';
 export const AUTH_SIGNIN_MSG = 'Monster Gate is played online. Sign in to join World 1.';
@@ -269,10 +272,12 @@ export function normalizePlayer(raw, fallbackY = 3) {
     combo: clampNum(raw.combo, 0, 2, 0),
     attack_u: clampNum(raw.attack_u, 0, 1, 0),
     block: raw.block === true,
+    act: cleanAct(raw.act),
     held: typeof raw.held === 'string' && raw.held ? raw.held : 'blade',
     sheath: typeof raw.sheath === 'string' ? raw.sheath : null,
     look: cleanLook(raw.look),
     armor: cleanArmor(raw.armor),
+    ench: cleanWornEnchants(raw.ench),
     zone: raw.zone != null ? String(raw.zone).slice(0, 32) : '',
     hp: clampNum(raw.hp, 0, 999, 20),
     maxHp: clampNum(raw.max_hp ?? raw.maxHp, 1, 999, 20),
@@ -442,6 +447,12 @@ export class SnapshotBuffer {
     const b = f[i];
     const span = b.time - a.time;
     const u = span <= 1e-6 ? 1 : Math.min(1, Math.max(0, (t - a.time) / span));
+    // A waygate, a den door, a voyage or a respawn moves the hunter in one step on their own screen: show the
+    // same step here rather than a streak across the map.
+    if (Math.hypot(b.pose.x - a.pose.x, b.pose.z - a.pose.z) > WARP_JUMP) {
+      const pose = u < 0.5 ? a.pose : b.pose;
+      return { ...pose, act: pose.act || null, snapped: true };
+    }
     const anim = stickyAnim(a.pose.anim, b.pose.anim, u);
     const action = anim === a.pose.anim ? a.pose : anim === b.pose.anim ? b.pose : (u < 0.5 ? a.pose : b.pose);
     return {
@@ -453,6 +464,7 @@ export class SnapshotBuffer {
       anim,
       combo: action.combo,
       block: !!(u < 0.5 ? a.pose : b.pose).block,
+      act: blendAct(a.pose.act, b.pose.act, u),
       attack_u: a.pose.anim === ANIM.attack && b.pose.anim === ANIM.attack && a.pose.combo === b.pose.combo
         ? (a.pose.attack_u || 0) + ((b.pose.attack_u || 0) - (a.pose.attack_u || 0)) * u
         : (action.attack_u || 0),
@@ -567,8 +579,9 @@ export class WorldView {
       if (!already && point?.length >= 2 && point[2] !== false && Number.isFinite(dealt)) {
         this.game?.hud?.floatText?.(point[0], point[1], String(Math.max(0, Math.floor(dealt))), '');
       }
-      // Sparks/impact/flinch play once per hit_id from whichever frame arrives first.
-      if (dealt > 0) monster.playServerHitFx?.();
+      // Sparks/impact/flinch play once per hit_id from whichever frame arrives first, pointing away from this hunter.
+      if (!already) monster.faceBlowFrom?.(this.game?.mmo?.you?.id);
+      if (dealt > 0) monster.playServerHitFx?.(this.game?.mmo?.you?.id);
     }
     return !!monster;
   }
@@ -674,6 +687,9 @@ export class WorldView {
   /** Another hunter started a swing or a shot: their figure plays all of it, at the speed they see it. */
   playRemoteSwing(msg) {
     const row = this.actors.get(String(msg?.caster_id || ''));
+    if (row?.remote) row.remote.pierce = msg.pierce === true;
+    // The swing's number, for the shared dice of its sparks (src/net/remoteFx.js playRemoteSwingFx).
+    if (row?.remote && Number.isInteger(msg?.n)) row.remote.swingN = msg.n;
     row?.remote?.playSwing?.(msg.combo, msg.dur, msg.held, msg.yaw);
   }
 
@@ -689,15 +705,23 @@ export class WorldView {
     const z = Number.isFinite(p?.z) ? p.z : Number(msg.z);
     if (![x, y, z].every(Number.isFinite)) return;
     const yaw = Number.isFinite(Number(msg.yaw)) ? Number(msg.yaw) : (Number.isFinite(p?.yaw) ? p.yaw : 0);
+    if (Array.isArray(msg.tal)) p.talents = new Set(cleanTalents(msg.tal));
     p.playSkill?.(msg.skill, yaw);
     // The skill's own effects, played for looks only; a plain flare covers anything that has none to show.
-    if (playRemoteSkillFx(this.game, p, msg.skill)) return;
+    if (playRemoteSkillFx(this.game, p, msg.skill, msg.n)) return;
     const color = msg.skill === 'fireball' || msg.skill === 'meteor' || msg.skill === 'flamewave' ? 0xff8a1e
       : msg.skill.includes('frost') || msg.skill.includes('ice') ? 0x65cfff
       : msg.skill.includes('lightning') || msg.skill === 'spark' ? 0xb4aaff : 0xffd67a;
     v?.glow?.(x, y + 1.3, z, color, 2.3, 0.4, { grow: 0.6 });
     v?.ring?.(x, y + 1.3, z, { axis: 'cam', color, r0: 0.15, r1: 1.0, life: 0.35, thick: 0.15 });
     v?.sparks?.(x, y + 1.3, z, [0xffffff, color], 12, 3, 0.07, 0.45, 2);
+  }
+
+  /** A flourish another hunter's screen drew in the world (an enchantment proc, a guard, a blow taken): draw it here too. */
+  playRemoteFlourish(msg) {
+    const row = this.actors.get(String(msg?.caster_id || ''));
+    if (!row?.remote?.ready) return false;
+    return playRemoteFlourish(this.game, row.remote, msg);
   }
 
   removePlayer(id) {
@@ -726,6 +750,7 @@ export class WorldView {
       held: p.held,
       sheath: p.sheath,
     });
+    row.remote.setEnchants?.(p.ench);
     row.remote.hp = p.hp;
     row.remote.maxHp = Math.max(p.maxHp || 20, p.hp || 0);
     const t = this.game?.time ?? 0;
@@ -739,9 +764,10 @@ export class WorldView {
       combo: p.combo,
       attack_u: p.attack_u,
       block: p.block,
+      act: p.act,
     });
     if (!row.remote.ready) {
-      row.remote.present?.({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, move: p.move, anim: p.anim, combo: p.combo, attack_u: p.attack_u, block: p.block, hp: p.hp });
+      row.remote.present?.({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, move: p.move, anim: p.anim, combo: p.combo, attack_u: p.attack_u, block: p.block, act: p.act, hp: p.hp });
     }
   }
 
@@ -1413,6 +1439,7 @@ export class WorldView {
       attack_u: p.state === 'attack' ? Math.min(1, p.stateT / Math.max(0.01, p.stateDur)) : 0,
       // Untrusted shield-up INTENT only. Remotes must not treat this as a confirmed block.
       block: !!p.shielding,
+      act: captureAct(p, { line: this.game?.gather?.shareLine?.(), pet: sharePet(this.game), crate: !!this.game?.crateInUse }),
       move: p.moveAmt || 0,
       held: p.heldKind || 'blade',
       sheath: p.sheathKind || null,

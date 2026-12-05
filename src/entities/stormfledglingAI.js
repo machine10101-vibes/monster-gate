@@ -1,6 +1,7 @@
 import { clamp } from '../engine/voxel.js';
 import { SKY } from '../data/skyrend.js';
 import { TAU, turn, strike, angDiff, stateClock, ease3, packmates } from './beastMove.js';
+import { monsterEvents } from './monsterDice.js';
 
 /**
  * Stormfledgling: half-grown gryphon chicks that roost in packs on the nest ledges of the Thunderhold Aerie,
@@ -240,9 +241,9 @@ export function animate(m, dt, ctx) {
     const pulse = 0.05 + Math.sin(bt * 30) * 0.03 + (pw + gw + sw) * 0.05;
     m.model.mat.emissive.setRGB(pulse * 0.35, pulse * 0.6, pulse);
   }
-  if (g && sw && Math.random() < dt * 20) {
+  for (const { R } of monsterEvents(m, 'crackle', 20, g && sw)) {
     try {
-      g.fx.emit(m.x + (Math.random() - 0.5) * 1.2, m.y + 1.6 + Math.random() * 0.6, m.z + (Math.random() - 0.5) * 1.2, 0, 1, 0, Math.random() < 0.5 ? SKY.boltHi : SKY.bolt, 0.07, 0.25, 0);
+      g.fx.emit(m.x + (R() - 0.5) * 1.2, m.y + 1.6 + R() * 0.6, m.z + (R() - 0.5) * 1.2, 0, 1, 0, R() < 0.5 ? SKY.boltHi : SKY.bolt, 0.07, 0.25, 0);
     } catch { /* node tests stub fx */ }
   }
   const bob = hop * 0.18 * walk;

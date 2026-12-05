@@ -1620,6 +1620,116 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 
 **Commit / deploy:** pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged to main; not deployed.
 
+## 2026-12-05 — Merged and deployed (user's go-ahead)
+
+- PR #435 merged into main as `6cb1768` (GitHub API, merge commit). `Build and publish GitHub Pages` and `World 1 production verification` both succeeded on `6cb1768`.
+- Render `monster-gate-world-1` redeployed from `6cb1768` (deploy `dep-dc9s61vlk1mc738a72t0`, live 07:55 UTC). `/healthz` now reports `"build":"6cb176892da5"`, so the server and the site are on the same release.
+- Supabase: `world_reward_casindora_round2_drops` applied. Before: the live function had the round-one ids and none of round two. After: all round-one and round-two ids present; execute for service_role only (anon and authenticated false).
+- User answers: guest entry existed only for their AI agents' testing (it stays on the dev server); the paywall (sign-in plus Gate Pass for the whole game) is intended.
+
+**Not verified:** monstergate.online fetched from here (the sandbox proxy refuses the host; the Pages workflow succeeded); a real signed-in hunt on the live site.
+
+## 2026-12-05 — Combat flourishes, enchantments, buffs and pets drawn the same for everyone (builder B)
+
+**Task:** another hunter's enchant aura, enchant procs/guards/regen/phoenix, rare-drop procs, hit reactions, buffs and lasting skills, pets, drink bursts and shots must look on my screen as on theirs.
+
+**Change (details, screenshots and gaps: `agent-logs/combat-build.md`, `agent-logs/combat-shots/`):** worn enchant ids on gear_report (server-checked) drive `tickEnchantAura` on figures; a new checked, rate-bounded `hunter_fx` relay replays enchant procs, guards, regen, phoenix, rare procs, hit bursts, Bolt and Fury with the same functions; the act carries buff timers (`bf`) and the pet pose (`pe`), and pets are drawn with the same model as puppets; skill casts carry talents and use a per-skill bucket, so real casts are never dropped; figures play drink bursts; ranged shots share `shotOf`, pierce and homing; monster afflictions and facing are shown on every screen.
+
+**Verification:** `npm test` 1159/1159; `npx vite build` ok; `node server/scripts/smoke.mjs` ok; two-browser probe with zero page errors (enchantments, talents and pet seen; Pack Tactics 4.85/4.9 and War Cry 4.85/4.9 own/other).
+
+**Not verified / not matching:** guards and Phoenix never fire in World 1 because `monster_hit` bypasses `Player.hurt` (pre-existing); cast-time aura particles are not shown to someone who arrives mid-buff; pet leg phase differs; short bursts are not captured in the stills (1.5 fps sandbox); `npm run test:persistence` not run (no persistence change); no manual live-site check.
+
+**Commit / deploy:** committed on the worktree branch only; not pushed, not deployed.
+## 2026-12-05 — World 1 same-view sweep (sky, hens, village life, journeys)
+
+**Task:** sweep everything outside builder A's (gathering, fishing, fires, level-up) and builder B's (combat flourishes, enchants, buffs, pets) areas that one hunter could see differently from another, and fix it. Full list with status: `agent-logs/sweep-build.md`; screenshots `agent-logs/sweep-shots/`.
+
+**Change:** one world clock from World 1 (`world_ms` in `welcome` and `pong`) for the hour, clouds, water/glows and the windmill; Skip +3h removed; World 1 runs every hen (meadow and Mara's pen; a hen pays 1–2 gold and 3 XP); monsters World 1 does not run are dropped on the client (no private field monsters, no private Darksycle dragon); villagers, cows and butterflies move by the world clock and fixed seeds and face the nearest hunter; travelling hunters step (no streak) and other screens play the same arrival flash, including when the traveller arrives from out of sight.
+
+**Verification:** `npm test` 1160/1160; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Two browsers with clocks 5 minutes apart: same sky hour (8.243 / 8.255), same 12 server hens, no local monsters, same villagers and cows, one arrival flash at the landing and no in-between position. `npm run test:persistence` not run (no persistence code changed).
+
+**Not fixed (stated in sweep-build.md):** Volcanum's and the Yeti King's ceiling spikes (client-run per hunter); items dropped from the bag (needs a server ground-item list); the storage crate lid; particle-level snow, ash and smoke.
+
+**Commit / deploy:** committed on the worktree branch; not pushed, not merged, not deployed.
+## 2026-12-05 — World 1: gathering and skilling look the same on every screen (builder A)
+
+**Task:** everything another hunter does while gathering or skilling (fishing line and float, strike chips/sparks/splashes, catches, campfires, cooking, level-up bursts) shows on my screen as on theirs.
+
+**Change (details: `agent-logs/gathering-build.md`):** new `src/systems/gatherFx.js` holds the one copy of each looks-only piece, used by the local hunter and by other hunters' figures; stroke effects are replayed from the replicated stroke (act `g`) crossing its contact frame; the act's `fl` now carries the fished water spot; World 1 tells `gathered` (authoritative, to gatherer and watchers), relays `gather_fx` (level-up, cooking), and keeps lit campfires (`fire_light`, `entities.fires`, AOI, expiry). Axe strikes and gather flourishes now also play on the gatherer's own World 1 screen (they were missing).
+
+**Verification:** `npx vite build` ok; `npm test` 1159/1159; `node server/scripts/smoke.mjs` ok. Two real browsers on a local World 1: fishing line/float, mining, chopping, campfire (incl. a late comer walking up), cooking and level-up matched (numbers and screenshots in the build note, `agent-logs/gathering-shots/`).
+
+**Not verified:** real hardware; net fishing and tinder spark in a browser (unit tests only); `npm run test:persistence` (no persistence change).
+
+**Commit / deploy:** committed on this builder's worktree branch; not pushed, not merged, not deployed.
+
+## 2026-12-05 — Volcanum's and the Yeti King's ceiling spikes run by World 1
+
+**Task:** the ceiling-spike volleys were rolled, aimed and judged by each fighting hunter's own browser (each saw their own volley, hurt only by their own). Make World 1 run them so every hunter sees the same volley and the hits are the server's. Notes: `agent-logs/spikes-build.md`; screenshots `agent-logs/spikes-shots/`.
+
+**Change:** shared `src/data/ceilingSpikes.js` (constants, targets for every hunter in the chamber, roll, hit test, wire form and check) and `src/data/denPlans.js` (the two dens' floor plans, moved from `src/world/` so the server can read them); `server/world.js` `tickCeilingSpikes` rolls each volley, sends `ceiling_spikes` to everyone nearby and judges each spike as it shatters through `hurtByMonster` (now with an optional knock-back point); the client only draws told volleys (`showCeilingVolley`, timed on the world clock) and applies the knock-back from `monster_hit`. No local volley or local spike damage is left.
+
+**Verification:** `npm test` 1183/1183; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Two browsers in Volcanum's chamber and in the Yeti King's hall: the same volleys (2 of 2 each), the same spikes in the same places with the same turn and size, one World 1 hit per hunter per volley from the spike on them.
+
+**Not verified / not matching:** rolling or blocking does not avoid a spike on World 1 (as for every World 1 monster blow); no full moving fight was run in the browsers; `npm run test:persistence` not run (no persistence change); live server not deployed.
+
+**Commit / deploy:** committed on the worktree branch only; not pushed, not deployed.
+
+## 2026-12-05 — Other hunters are heard (builder H)
+
+**Task:** other hunters were silent on World 1 (their figure and stand-in game had `audio: QUIET`). Make every sound the hunter's own screen plays heard by others nearby, by distance, not doubled; monster blows by distance. Notes: `agent-logs/sound-build.md`; probe and screenshots `agent-logs/sound-shots/`.
+
+**Change:** `voiceOf` in `src/engine/audio.js`, new `src/net/hunterSound.js`; remote figure, stand-in game, gather strokes (`gatherSound`), flourishes, server monster hits and falls, and the World 1 `monster_hit` cry now play through positional voices.
+
+**Verification:** `npm test` 1225/1225; `npx vite build` ok; `node server/scripts/smoke.mjs` ok; two browsers: Ann's swing 2 notes / Bea 2 notes ×0.83 at 5.4; Ann's chop 2 strokes / Bea 2 strokes ×0.83; at 40 Bea hears 0.
+
+**Not verified / not matching:** server-path monster windups are silent on every screen; level-up jingle local; eating not replicated; skills/drinks/rolls/flourishes in a browser (unit tests only).
+
+**Commit / deploy:** committed on the worktree branch only; not pushed, not deployed.
+## 2026-12-05 — Shared dice for hunter, skill, enchantment, gathering and world effects (builder F)
+
+**Task:** every effect a hunter, skill, enchantment, gathering or the world shows must roll dice every World 1 screen agrees on, not each screen's own `Math.random`. Notes: `agent-logs/dice-build.md`; screenshots `agent-logs/dice-shots/`.
+
+**Change:** new `src/engine/diceBox.js`; skill effects roll the caster's dice by a cast number now relayed with `skill_cast` (`n`), swings by the swing number relayed with `swing` (`n`, server `fxSeqOf`); bursts by spot; every steady emitter (projectiles, auras, motes, statuses, zones, clouds, pets, enchant auras, frost, skid, wade, fire embers, spike grit, corpse glints) on World 1's clock; fish leaps are a pure function of World 1's clock and the spot id, each spot with its own fish.
+
+**Verification:** `npx vite build` ok; `npm test` 1226/1226; `node server/scripts/smoke.mjs` ok; 9 new two-screen tests + 1 server relay test; two browsers: the same fish at the same place and pose at the same World 1 second (numbers identical).
+
+**Not matching (in the build note):** chain lightning arc only on the caster's screen (gameplay roll not relayed); bag-overflow stack local only; spot-keyed bursts can roll differently when the two screens' spots fall in different half-block cells; first event of an emitter; spot shimmer pixels in the browser pair not explained. `npm run test:persistence` not run (no persistence change). Movement/attack/evade/quest/village not hand-checked in a browser.
+
+**Commit / deploy:** committed on the worktree branch; not pushed, not deployed.
+## 2026-12-05 — World 1 monsters draw the same particles, debris and sway on every screen (builder G)
+
+**Task:** everything a World 1 monster draws (boss skill sprays, thorns, lightning, drips, embers, dust, death debris, flicker, idle sway) came from each screen's own Math.random; convert it to the shared dice. Notes: `agent-logs/monster-dice-build.md`; shots `agent-logs/monster-dice-shots/`.
+
+**Change:** `src/entities/monsterDice.js` (moment dice keyed by the monster's server id and the server's state count, world-clock emitters, flicker, clock phase); `server/protocol.js` sends `sq` (state count) in `monsterView` (additive); `src/entities/monsters.js` and the on-path parts of 16 AI files converted; fall side and sway phase from the id; poison/burn puffs on the world clock; Grimthresh's crow wheel eased onto the world clock; a dead monster no longer replays its last strike.
+
+**Verification:** `npx vite build` ok; `npm test` 1224/1224; `node server/scripts/smoke.mjs` ok; two browsers at deviceScaleFactor 2: Bellwarden spray 26/26 particles identical, death impact 23/23.
+
+**Not matching (stated in the build note):** interpolated-position rounding, per-screen gait phases and state timers, solo-only effects not drawn on World 1. `npm run test:persistence` not run (no persistence change).
+
+**Commit / deploy:** committed on the worktree branch; not pushed, not merged, not deployed.
+
+## 2026-12-05 — World 1: everything matching, round 3 (integration)
+
+**Task:** owner: "When I say I want everything matching I mean I want everything matching. Each player should see the exact same thing when playing together in world 1."
+
+**Merged on `claude/hunter-enchantment-system-dmd2ji`:** ground items, crate lid, clock-seeded weather/den particles, PvP hurt flush, pet strides, late buff auras, server-checked Mana Shield/Phantom (builder E, `gaps-build.md`); server-run ceiling spikes (D, `spikes-build.md`); other hunters' sounds by distance (H, `sound-build.md`); shared dice for hunter/skill/enchant/gather/fish effects (F, `dice-build.md`) and monster effects (G, `monster-dice-build.md`). Own changes: `src/engine/sparkDice.js` (shared dice), FX/VFX sparks keyed by spot, World 1 honours dodge-roll invulnerability (`noteRoll`), eating and drinking replicate with their amounts and "+N", chain-lightning jumps relayed (`hunter_fx` `arc`), full-bag spills go to World 1's ground, fury carries its dice number, monster states carry their World 1 start time (`sa`).
+
+**Verification (462df83):** `npm test` 1248/1248; `npx vite build` ok; `node server/scripts/smoke.mjs` ok; `npm run test:persistence` 41/41. Two browsers on a local World 1: gear, swing combo, sheath, chop, stagger match (`agent-logs/same-view-shots/final-*-side-by-side.png`).
+
+**Still different between screens:** network delay (~0.1–0.3 s) on everything another hunter does; spot-keyed sparks can differ when the spot lies on a half-block boundary; graphics quality setting changes particle density and draw distance per device; monster legs' stride phase is counted per screen; solo-only boss attack effects (yeti spikes/breath, knight fire line, volcanum lava, sandworm sand, grandiose hazards) are not drawn on World 1 for anyone; dropped stacks live in World 1 memory (a restart clears them); non-boss dropped gear needs migration `20261205210000_world_reward_ground_items.sql` + `GROUND_GEAR_GRANTS=1`.
+
+**Commit / deploy:** pushed to the branch; not merged to main; World 1 not redeployed; migration not applied (awaiting owner's go-ahead).
+
+## 2026-12-05 — Dodge roll: arms thrown forward, tuck and roll
+
+**Task:** owner: the roll should throw the arms forward, then tuck and roll like a real dodge roll; the arms stayed down and only the head tucked.
+
+**Cause:** the roll set the shoulders to -1.8 and the elbow bend to +1.6, and the shoulder target is their sum, so the upper arm stayed at -0.2 (down); legs and head held one fixed pose for the whole roll.
+
+**Change:** `rollPose(u)` in `src/entities/player.js`: reach (arms forward and up, nearly straight, body diving off the front foot), tuck (chin down, knees to the chest, forearms wrapped in while the body turns over), open (legs plant, arms out for balance, the hunter rises). The same code draws other hunters' rolls on every screen.
+
+**Verification:** `npm test` 1249/1249 (new roll test in `tests/hunter-motion.test.js`); `npx vite build` ok; smoke ok; `npm run test:persistence` 41/41; browser frames of the roll at eight moments: `agent-logs/same-view-shots/dodge-roll-sequence.png`.
 ## 2026-12-05 — Gate Pass in CRO and SOL, "Pay with" logo switcher, 5% player referrals
 
 **Task:** add Cronos (CRO) and Solana (SOL) Gate Pass payments alongside KLV. Put KLV, CRO and SOL logo buttons under "Pay with" at the bottom of the Gate Pass to switch the payment option. Add a referral system (a Settings button, a referral page with link, referees and totals, payout wallets per token). Referrers earn 5% of the referred player's subscription payment, and nothing for a token with no payout wallet connected.

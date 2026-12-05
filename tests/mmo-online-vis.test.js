@@ -36,13 +36,13 @@ test('World 1 live sessions do not spawn client-only region packs', () => {
 });
 
 test('a server hit plays impact/sparks/flinch once even if monster_state arrives first', () => {
-  const fx = monSrc.slice(monSrc.indexOf('playServerHitFx() {'), monSrc.indexOf('applyServerAnimState(serverState)'));
+  const fx = monSrc.slice(monSrc.indexOf('playServerHitFx(attackerId) {'), monSrc.indexOf('applyServerAnimState(serverState)'));
   assert.match(fx, /lastServerHitFx/);
   assert.match(fx, /this\.hitT = 0\.34/);
   assert.match(fx, /g\.fx\?\.impact\?/);
   assert.match(fx, /g\.vfx\?\.sparks\?/);
-  assert.match(monSrc, /this\.playServerHitFx\(\)/);
-  assert.match(viewSrc, /monster\.playServerHitFx\?\.\(\)/);
+  assert.match(monSrc, /this\.playServerHitFx\(state\.attacker_id\)/);
+  assert.match(viewSrc, /monster\.playServerHitFx\?\.\(this\.game\?\.mmo\?\.you\?\.id\)/);
   assert.match(monSrc, /Math\.hypot\(this\.x - hp0\.x, this\.z - hp0\.z\) <= DAMAGE_TEXT_RANGE/);
   assert.equal(DAMAGE_TEXT_RANGE, 45);
 });
@@ -67,7 +67,7 @@ test('remote hunters synthesize an attack clock and play a skill body pose', () 
   const remoteSrc = readFileSync(new URL('../src/entities/remote.js', import.meta.url), 'utf8');
   assert.match(remoteSrc, /playSkill\(skill, yaw\)/);
   assert.match(viewSrc, /p\.playSkill\?\.\(msg\.skill, yaw\)/);
-  assert.match(viewSrc, /playRemoteSkillFx\(this\.game, p, msg\.skill\)/);
+  assert.match(viewSrc, /playRemoteSkillFx\(this\.game, p, msg\.skill, msg\.n\)/);
   assert.match(readFileSync(new URL('../src/net/remoteFx.js', import.meta.url), 'utf8'), /owner: 'remote', cosmetic: true, dmg: 0/);
   assert.match(mainSrc, /p\.owner === 'remote' \|\| p\.cosmetic/);
 });

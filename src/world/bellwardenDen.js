@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { ClockBits, seedHash, spotSeed } from './ambientClock.js';
+import { worldSeconds } from './worldClock.js';
 import { TILE } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter, shade } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
@@ -684,23 +686,25 @@ export function buildBellwardenDen(world) {
   const size = new Float32Array(BITS);
   const life = new Float32Array(BITS);
   const state = Array.from({ length: BITS }, () => ({}));
-  const respawn = (k, fresh) => {
+  // The bits run on World 1's clock with fixed dice (ClockBits), so every hunter in here sees the same ones.
+  const clock = new ClockBits(BITS, 0x7e27);
+  const R = clock.r;
+  const respawn = (k) => {
     const s = state[k];
     s.drip = k % 2 === 0;
     const cells = s.drip ? openCells : churchCells;
-    const i = cells[Math.floor(Math.random() * cells.length)];
-    s.x = OX + (i % W) + Math.random();
-    s.z = OZ + Math.floor(i / W) + Math.random();
-    s.y = s.drip ? FLOOR + 8 + Math.random() * 6 : FLOOR + 0.4 + Math.random() * 4;
-    s.vy = s.drip ? -(5 + Math.random() * 4) : 0.15 + Math.random() * 0.3;
-    s.max = s.drip ? 2.5 : 5 + Math.random() * 5;
-    s.age = fresh ? Math.random() * s.max : 0;
+    const i = cells[Math.floor(R() * cells.length)];
+    s.x = OX + (i % W) + R();
+    s.z = OZ + Math.floor(i / W) + R();
+    s.y = s.drip ? FLOOR + 8 + R() * 6 : FLOOR + 0.4 + R() * 4;
+    s.vy = s.drip ? -(5 + R() * 4) : 0.15 + R() * 0.3;
+    s.max = s.drip ? 2.5 : 5 + R() * 5;
   };
   for (let k = 0; k < BITS; k++) {
+    const F = clock.fixed(k);
     col.set(k % 2 === 0 ? [0.75, 0.95, 1.0] : k % 4 === 1 ? [0.35, 1.0, 0.8] : [0.8, 1.0, 0.95], k * 3);
-    size[k] = k % 2 === 0 ? 0.05 + Math.random() * 0.03 : 0.08 + Math.random() * 0.08;
-    state[k].phase = Math.random() * Math.PI * 2;
-    respawn(k, true);
+    size[k] = k % 2 === 0 ? 0.05 + F() * 0.03 : 0.08 + F() * 0.08;
+    state[k].phase = F() * Math.PI * 2;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -799,23 +803,31 @@ export function buildBellwardenDen(world) {
       if (!group.visible) return;
       time += dt;
       waterMat.uniforms.uTime.value = time;
-      for (let k = 0; k < BITS; k++) {
-        const s = state[k];
+      const T = worldSeconds();
+      // A drip that reaches the water ends there (half of them ring it: fixed by where it fell, so on every screen).
+      // `live` is false while a bit is run on to where the clock has it, so no ripple is drawn for that.
+      const move = (s, dt, live) => {
         s.age += dt;
-        if (s.drip && s.y < V.water && s.age < s.max) {
-          if (wetCell(s.x, s.z) && Math.random() < 0.5) splash(s.x, s.z);
-          s.age = s.max;
+        if (s.gone) return;
+        if (s.drip && s.y < V.water) {
+          if (live && wetCell(s.x, s.z) && seedHash(spotSeed(s.x, s.z, 0xb11)) < 0.5) splash(s.x, s.z);
+          s.gone = true;
+          return;
         }
-        if (s.age >= s.max || s.y < FLOOR - 0.5) respawn(k, false);
         if (!s.drip) {
           s.x += Math.sin(s.age * 1.3 + s.phase) * 0.2 * dt;
           s.z += Math.cos(s.age * 1.1 + s.phase) * 0.2 * dt;
         }
         s.y += s.vy * dt;
+      };
+      for (let k = 0; k < BITS; k++) {
+        const s = state[k];
+        clock.tick(k, s, T, respawn, move);
+        if (s.y < FLOOR - 0.5) s.gone = true;
         pos[k * 3] = s.x;
         pos[k * 3 + 1] = s.y;
         pos[k * 3 + 2] = s.z;
-        life[k] = s.drip ? 0.8 : Math.sin(Math.min(1, s.age / s.max) * Math.PI) * 0.8;
+        life[k] = s.gone ? 0 : s.drip ? 0.8 : Math.sin(Math.min(1, s.age / s.max) * Math.PI) * 0.8;
       }
       geo.attributes.position.needsUpdate = true;
       geo.attributes.aLife.needsUpdate = true;

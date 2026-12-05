@@ -1,6 +1,7 @@
 import { clamp } from '../engine/voxel.js';
 import { MORROW } from '../data/morrowgaunt.js';
 import { TAU, turn, strike, angDiff, stateClock, ease3, packmates } from './beastMove.js';
+import { monsterEvents } from './monsterDice.js';
 
 /**
  * Gloamhound: the gaunt spectral hounds that run the passage grave of the Antlered Barrow ahead of
@@ -240,7 +241,7 @@ export function animate(m, dt, ctx) {
 
   try {
     // A thin trail of mist off its flanks.
-    if (Math.random() < dt * (2 + walk * 4)) m.game.fx.burst(m.x, m.y + 1.2, m.z, [MORROW.mist, 0x7aa898], 1, 0.3, 0.2, 0.9, -0.3, 0.2);
+    for (const { R } of monsterEvents(m, 'mist', 6)) if (R() < (2 + walk * 4) / 6) m.game.fx.burst(m.x, m.y + 1.2, m.z, [MORROW.mist, 0x7aa898], 1, 0.3, 0.2, 0.9, -0.3, 0.2);
   } catch { /* node tests stub fx */ }
   if (crouch) {
     const pulse = 0.04 + Math.sin(bt * 30) * 0.03;

@@ -8,8 +8,9 @@ import { WeaponTrail } from '../engine/trail.js';
 import { SpringSet, smooth01 } from '../engine/motion.js';
 import { skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
+import { actorEvents } from '../engine/sparkDice.js';
 import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
-import { weaponFamily, isTwoHandedFamily } from './weaponCombat.js';
+import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
 import { SKILL_POSES, samplePose } from './skillPoses.js';
@@ -27,6 +28,42 @@ function angDiff(a, b) {
 }
 function ease(t) {
   return t * t * (3 - 2 * t);
+}
+
+const mix3 = (wr, wt, wo, r, t, o) => r * wr + t * wt + o * wo;
+
+/**
+ * The dodge roll's pose at u (0..1 of the roll), in three beats:
+ *  - reach (to ~0.25): the arms are thrown forward and up, nearly straight, the body dives forward off the front foot;
+ *  - tuck (~0.2 to ~0.8): chin to the chest, knees pulled up, forearms wrapped in; the body turns over;
+ *  - open (from ~0.75): the legs come down to plant, the arms out a little for balance, the hunter rises.
+ * Angles: shoulder (upper arm forward is negative), elbow bend, legs (thigh forward is negative), knee bend,
+ * lean forward and head down positive; spin is the fraction of the forward turn.
+ */
+export function rollPose(u) {
+  const t = clamp(u, 0, 1);
+  const reach = 1 - ease(clamp((t - 0.14) / 0.14, 0, 1));
+  const tuckIn = ease(clamp((t - 0.12) / 0.16, 0, 1));
+  const tuckOut = ease(clamp((t - 0.7) / 0.22, 0, 1));
+  const wr = reach * (1 - tuckIn * 0.5);
+  const wt = Math.max(0, tuckIn * (1 - tuckOut) * (1 - wr));
+  const wo = Math.max(0, 1 - wr - wt);
+  const tuck = wt;
+  return {
+    reach: wr,
+    tuck,
+    spin: ease(clamp((t - 0.1) / 0.8, 0, 1)),
+    shoulder: mix3(wr, wt, wo, -2.3, -1.25, -0.55),
+    elbow: mix3(wr, wt, wo, 0.12, 1.95, 0.55),
+    spread: mix3(wr, wt, wo, 0.08, 0.32, 0.22),
+    legL: mix3(wr, wt, wo, -0.7, -1.75, -0.45),
+    legR: mix3(wr, wt, wo, 0.55, -1.6, -0.2),
+    kneeL: mix3(wr, wt, wo, 0.5, 2.3, 0.95),
+    kneeR: mix3(wr, wt, wo, 0.25, 2.2, 0.7),
+    lean: mix3(wr, wt, wo, 0.6, 0.65, 0.15),
+    head: mix3(wr, wt, wo, 0.1, 0.65, 0.05),
+    crouch: mix3(wr, wt, wo, 0.06, 0.3, 0.16),
+  };
 }
 
 export class Player {
@@ -257,12 +294,16 @@ export class Player {
     }
     if (this.shielding) return;
     this.idleArm += dt;
-    if (this.idleArm >= 5 && this.heldKind && !this.stow) {
-      const grip = carriedGrip(this.model, weapon);
-      this.syncSheath();
-      if (grip) this.stow = { phase: 'in', t: 0, dur: STOW_TIME, w: 0, kind: weapon, grip };
-      else this.showHeld(null);
-    }
+    if (this.idleArm >= 5 && this.heldKind && !this.stow) this.beginStow();
+  }
+
+  /** The hand carries the equipped weapon back to the hip or the back. */
+  beginStow() {
+    const weapon = this.wantHeld;
+    const grip = carriedGrip(this.model, weapon);
+    this.syncSheath();
+    if (grip) this.stow = { phase: 'in', t: 0, dur: STOW_TIME, w: 0, kind: weapon, grip };
+    else this.showHeld(null);
   }
 
   setHeld(kind) {
@@ -340,7 +381,7 @@ export class Player {
       this.spend(14 + dmg * 3);
       this.stamDelay = 0.9;
       this.knock.set((dx / d) * knock * 0.5, 0, (dz / d) * knock * 0.5);
-      g.fx.impact(this.pos.x + f.x * 0.6, this.pos.y + 1, this.pos.z + f.z * 0.6, -dx / d, -dz / d, [0xffffff, 0xffe27a, 0x9fd8ff], 0.9);
+      this.hurtFx(fromX, fromZ, true);
       g.punch(0.12);
       g.audio.block();
       g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 1.9, this.pos.z), 'Blocked', 'gold');
@@ -389,8 +430,7 @@ export class Player {
     this.hurtT = 0.4;
     const auto = !!g.debug?.autoAttack;
     this.knock.set((dx / d) * (auto ? 0 : knock), 0, (dz / d) * (auto ? 0 : knock));
-    g.fx.impact(this.pos.x, this.pos.y + 1.1, this.pos.z, dx / d, dz / d, [0xff4d5a, 0xffa0a8, 0xffffff], 0.22);
-    g.fx.burst(this.pos.x, this.pos.y + 1.15, this.pos.z, [0xff4d5a, 0xffa0a8], 3, 1.05, 0.045, 0.22);
+    this.hurtFx(fromX, fromZ, false);
     g.punch(auto ? 0.1 : 0.28);
     g.audio.hurt();
     g.hud.hurtFlash();
@@ -411,6 +451,28 @@ export class Player {
     return true;
   }
 
+  /**
+   * The burst of a blow taken (red) or caught on the shield (white and gold) from (fromX, fromZ). Every screen
+   * draws it: the hunter's own tells the world, and another hunter's figure plays it when told (src/net/hunterFx.js).
+   */
+  hurtFx(fromX, fromZ, blocked = false) {
+    const g = this.game;
+    if (!g?.fx) return;
+    const dx = this.pos.x - fromX;
+    const dz = this.pos.z - fromZ;
+    const d = Math.hypot(dx, dz) || 1;
+    if (blocked) {
+      const f = this.facing;
+      g.fx.impact(this.pos.x + f.x * 0.6, this.pos.y + 1, this.pos.z + f.z * 0.6, -dx / d, -dz / d, [0xffffff, 0xffe27a, 0x9fd8ff], 0.9);
+    } else {
+      g.fx.impact(this.pos.x, this.pos.y + 1.1, this.pos.z, dx / d, dz / d, [0xff4d5a, 0xffa0a8, 0xffffff], 0.22);
+      g.fx.burst(this.pos.x, this.pos.y + 1.15, this.pos.z, [0xff4d5a, 0xffa0a8], 3, 1.05, 0.045, 0.22);
+    }
+    if (Number.isFinite(fromX) && Number.isFinite(fromZ)) {
+      g.mmo?.sendHunterFx?.({ k: 'hurt', p: [Math.round(fromX * 100) / 100, 0, Math.round(fromZ * 100) / 100], ...(blocked ? { b: 1 } : {}) });
+    }
+  }
+
   /** Remembers where the last blow came from, for a companion on guard (it answers whoever hit you). */
   noteAttacker(x, z) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
@@ -428,6 +490,12 @@ export class Player {
     this.deadFx = false;
     this.game.slowmo(0.7, 0.35);
     this.game.onPlayerDeath();
+  }
+
+  /** The flash of a hunter arriving by waygate, tome or ship, at their feet. */
+  arriveFx() {
+    const p = this.pos;
+    this.game.fx.burst(p.x, p.y + 1.2, p.z, [0xd6f3ff, 0xffffff, 0x6fd6ff], 18, 2.6, 0.1, 0.5);
   }
 
   respawn(x, z) {
@@ -471,10 +539,11 @@ export class Player {
       g.fx.burst(this.pos.x, this.pos.y + 1.3, this.pos.z, [0xff6a8a, 0xffc0cc, 0xffffff], 14, 1.8, 0.08, 0.9, -1.5, 0.6);
       g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 2, this.pos.z), '+' + fx.heal, 'heal');
     }
-    if (fx.mana) {
+    if (fx.mana || fx.manaOn) {
       const before = this.mana;
       this.mana = Math.min(this.maxMana, this.mana + fx.mana);
-      const got = Math.round(this.mana - before);
+      // Another hunter's figure is told what their screen showed (their spirit is theirs).
+      const got = g.mmoFigure ? fx.mana : Math.round(this.mana - before);
       g.fx.burst(this.pos.x, this.pos.y + 1.3, this.pos.z, [0x4ec8ff, 0xb8f0ff, 0xffffff], 14, 1.8, 0.08, 0.9, -1.5, 0.6);
       g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 2.3, this.pos.z), '+' + got, 'mana');
     }
@@ -600,14 +669,19 @@ export class Player {
     this.bufferedAttack = null;
     this.spend(item.stam);
     this.stamDelay = 0.7;
-    const swing = skillMods(this.game).speed ?? 1;
+    const mods = skillMods(this.game);
+    const swing = mods.speed ?? 1;
     const melee = item.kind === 'melee';
     const step = melee || item.kind === 'ranged' ? comboStep(item, item.held || this.heldKind, combo) : null;
     this.attackStep = step;
     this.attackHitFrac = step ? step.hit : clamp((item.hit ?? item.dur * 0.6) / item.dur, 0.05, 0.9);
     this.setState('attack', item.dur * swing * (step ? step.dur : 1));
     this.game.mmo?.sendCombatPose?.();
-    this.game.mmo?.sendSwing?.({ combo, dur: this.stateDur });
+    // Whether its shot flies on through the first foe, so other screens' arrows stop where this one's does.
+    const focus = item.style === 'staff' || item.style === 'wand' || item.style === 'tome';
+    const pierce = item.kind === 'ranged' && !!((item.style === 'crossbow' && mods.pierce) || item.proj === 'crescent' || (mods.allPierce && !focus));
+    // n: this swing's number, so other screens throw the same sparks off it (skillfx.js meleeSwing).
+    this.game.mmo?.sendSwing?.({ combo, dur: this.stateDur, n: this.attackId & 0xffff, ...(pierce ? { pierce } : {}) });
     this.game.audio.swing(weaponFamily(item, item.held || this.heldKind));
   }
 
@@ -645,7 +719,7 @@ export class Player {
     this.invuln = Math.max(0, this.invuln - dt);
     if (this.chillT > 0) {
       this.chillT = Math.max(0, this.chillT - dt);
-      if (Math.random() < dt * 14) this.game.fx.emit(this.pos.x + (Math.random() - 0.5) * 0.7, this.pos.y + 0.3 + Math.random() * 1.4, this.pos.z + (Math.random() - 0.5) * 0.7, 0, 0.5, 0, Math.random() < 0.5 ? 0xbfeaff : 0xffffff, 0.07, 0.5, -0.3);
+      this.chillFx(dt);
     }
     this.hurtT = Math.max(0, this.hurtT - dt);
     this.comboT = Math.max(0, this.comboT - dt);
@@ -686,17 +760,7 @@ export class Player {
     const wantShield = inp.shieldHeld && !this.dead && (this.state === 'idle' || this.state === 'shield') && this.stamina > 4 && !g.uiBlocking;
     this.shielding = wantShield;
     if (wantShield && this.state === 'idle') this.state = 'idle';
-    const dualHeld = DUAL_KINDS.has(this.heldKind);
-    const heldFamily = weaponFamily({ kind: 'melee' }, this.heldKind);
-    const twoHandHeld = isTwoHandedFamily(heldFamily);
-    // The shield goes on the arm with the weapon: while blocking, and whenever a one-handed weapon is drawn
-    // (attacking or walking with it out). When the weapon goes back on the back, so does the shield.
-    const weaponOut = !!this.heldKind && this.heldKind === this.sheathKind;
-    const shieldOnArm = this.shielding || (!!this.armorWorn?.shield && weaponOut && !dualHeld && !twoHandHeld);
-    if (this.model.shieldG) this.model.shieldG.visible = shieldOnArm;
-    if (this.model.shieldBack) this.model.shieldBack.visible = !shieldOnArm;
-    if (this.model.offhand) this.model.offhand.visible = dualHeld && !this.shielding;
-    if (this.model.bookG) this.model.bookG.visible = !dualHeld && !twoHandHeld && !this.shielding;
+    this.dressHands();
 
     let speed = 0;
     const moveDir = new THREE.Vector3();
@@ -828,6 +892,44 @@ export class Player {
         g.gather.train('agility', 2);
       }
     }
+    this.stride(dt);
+    this.tickSheath(dt);
+    this.torchOn = g.items[g.sel].id === 'torch';
+    this.presentBody(dt);
+  }
+
+  /*
+   * From here to moveBy: how the hunter LOOKS, and nothing else. Other hunters on World 1 are drawn by these same
+   * methods (src/entities/remote.js drives a Player with the state its owner sends), so whatever is added here shows
+   * on every screen. Keep game rules out of them.
+   */
+
+  /** Shield, off-hand weapon and book: on the arm, on the back or hidden, from what is held. */
+  dressHands() {
+    const dualHeld = DUAL_KINDS.has(this.heldKind);
+    const heldFamily = weaponFamily({ kind: 'melee' }, this.heldKind);
+    const twoHandHeld = isTwoHandedFamily(heldFamily);
+    // The shield goes on the arm with the weapon: while blocking, and whenever a one-handed weapon is drawn
+    // (attacking or walking with it out). When the weapon goes back on the back, so does the shield.
+    const weaponOut = !!this.heldKind && this.heldKind === this.sheathKind;
+    const shieldOnArm = this.shielding || (!!this.armorWorn?.shield && weaponOut && !dualHeld && !twoHandHeld);
+    if (this.model.shieldG) this.model.shieldG.visible = shieldOnArm;
+    if (this.model.shieldBack) this.model.shieldBack.visible = !shieldOnArm;
+    if (this.model.offhand) this.model.offhand.visible = dualHeld && !this.shielding;
+    if (this.model.bookG) this.model.bookG.visible = !dualHeld && !twoHandHeld && !this.shielding;
+  }
+
+  /** Frost rising off a chilled hunter. */
+  chillFx() {
+    // On World 1's clock with this hunter's dice: the same frost off the same hunter on every screen.
+    for (const { R } of actorEvents(this, (this.chillEv = this.chillEv || {}), 14, 'chill')) {
+      this.game.fx.emit(this.pos.x + (R() - 0.5) * 0.7, this.pos.y + 0.3 + R() * 1.4, this.pos.z + (R() - 0.5) * 0.7, 0, 0.5, 0, R() < 0.5 ? 0xbfeaff : 0xffffff, 0.07, 0.5, -0.3);
+    }
+  }
+
+  /** The stride from the hunter's speed, with footfall and roll dust. */
+  stride(dt) {
+    const g = this.game;
     const moving = this.speed > 0.4 && this.state !== 'dead';
     this.moveAmt = lerp(this.moveAmt, moving ? clamp(this.speed / 4.7, 0.3, 1.4) : 0, Math.min(1, dt * 12));
     this.cycle += dt * (this.speed * gaitRate(this.moveAmt) + 0.01);
@@ -839,8 +941,9 @@ export class Player {
         if (this.speed > 3) g.fx.dust(this.pos.x - Math.sin(this.yaw) * 0.1, this.pos.y, this.pos.z - Math.cos(this.yaw) * 0.1, 2, 0.7);
       }
     }
-    if (this.state === 'idle' && this.accSm < -22 && this.speed > 2.4 && !this.wading && Math.random() < dt * 40) {
-      g.fx.dust(this.pos.x, this.pos.y, this.pos.z, 2, 1.2);
+    // Skid dust on a hard stop, puffed on World 1's clock (FX.dust throws the same dust at the same spot everywhere).
+    if (this.state === 'idle' && this.accSm < -22 && this.speed > 2.4 && !this.wading) {
+      for (const _ of actorEvents(this, (this.skidEv = this.skidEv || {}), 40, 'skid')) g.fx.dust(this.pos.x, this.pos.y, this.pos.z, 2, 1.2);
     }
     if (this.state === 'roll') {
       this.rollPuff -= dt;
@@ -849,8 +952,10 @@ export class Player {
         g.fx.dust(this.pos.x, this.pos.y, this.pos.z, 2, 0.8);
       }
     }
+  }
 
-    this.tickSheath(dt);
+  /** Draw and sheath, the body pose, the weapon trail, the hurt flush, the blink of a hunter just hit, the torch. */
+  presentBody(dt) {
     this.tickStow(dt);
     this.pose(dt);
     if (this.game.started) this._modelReady = true;
@@ -865,8 +970,7 @@ export class Player {
       this.obj.visible = Math.floor(this.invuln * 18) % 2 === 0 || this.invuln > 1.4;
     } else this.obj.visible = true;
 
-    const torchOn = g.items[g.sel].id === 'torch';
-    this.torchLight.intensity = torchOn ? 2.4 + Math.sin(g.time * 14) * 0.25 : 0;
+    this.torchLight.intensity = this.torchOn ? 2.4 + Math.sin(this.game.time * 14) * 0.25 : 0;
   }
 
   moveBy(dx, dz) {
@@ -919,8 +1023,14 @@ export class Player {
         this.vy = 0;
       }
     }
-    if (this.wading && this.speed > 1 && Math.random() < dt * 14) {
-      this.game.fx.ring(this.pos.x, WATER_Y + 0.05, this.pos.z, 0xbfeaff, 6, 1.3, 0.07, 0.45);
+    this.wadeFx(dt);
+  }
+
+  /** Ripples round a hunter wading. */
+  wadeFx(dt) {
+    // Ripples on World 1's clock: the same rings round the same wading hunter on every screen.
+    if (this.wading && this.speed > 1) {
+      for (const _ of actorEvents(this, (this.wadeEv = this.wadeEv || {}), 14, 'wade')) this.game.fx.ring(this.pos.x, WATER_Y + 0.05, this.pos.z, 0xbfeaff, 6, 1.3, 0.07, 0.45);
     }
   }
 
@@ -936,13 +1046,10 @@ export class Player {
       meleeSwing(g, this, it, this.combo, reach, step?.fx);
       let hits = 0;
       for (const m of g.monsters) {
-        if (m.dead || (m.hover || 0) > 2.5) continue;
+        if (!swingReaches(m, this.pos, f, it, reach, around)) continue;
         const dx = m.x - this.pos.x;
         const dz = m.z - this.pos.z;
         const d = Math.hypot(dx, dz);
-        if (d > reach + m.radius) continue;
-        const dot = (dx * f.x + dz * f.z) / (d || 1);
-        if (!around && dot < Math.cos(it.arc / 2) && d > m.radius + 0.4) continue;
         const { damage: dmgOut, crit } = rollMeleeDamage(it, this.combo, mods);
         g.strikeMonster(m, dmgOut, dx / (d || 1), dz / (d || 1), it.knock * (mods.knock || 1) * knockMult, crit);
         if (mods.poison && !m.dead) m.afflict('poison', 4 + (mods.poisonTime || 0), 4 + (mods.poisonBonus || 0));
@@ -974,15 +1081,11 @@ export class Player {
       }
       const pierce = (it.style === 'crossbow' && mods.pierce) || it.proj === 'crescent' || (mods.allPierce && !focus);
       if (it.proj) {
-        const sp = it.proj === 'gloom' ? 12 : it.proj === 'bolt' ? 16 : 18;
-        const lava = it.proj === 'lavabolt' || it.proj === 'waterbolt' || it.proj === 'sapbolt' || it.proj === 'wickerbolt';
-        const mz = this.muzzle(f, 0.6, 1.2);
-        g.spawnProjectile({ owner: 'player', kind: it.proj, spell: focus, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * (lava ? sp * 0.72 : sp), vz: mz.dz * (lava ? sp * 0.72 : sp), vy: lava ? 4.2 : 0, gravity: lava ? 14 : 0, dmg, life: it.proj === 'gloom' ? 2.6 : lava ? 1.8 : 1.5, r: lava ? 0.58 : 0.5, pierce, homing: it.proj === 'gloom' ? 3.2 : it.proj === 'wispbolt' ? 1.4 : 0, crit: aimed });
+        g.spawnProjectile({ owner: 'player', ...this.shotOf(it, f), dmg, pierce, crit: aimed });
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
       } else {
         if (!g.progress.drawArrow()) return;
-        const mz = this.muzzle(f, 0.5, 1.15);
-        g.spawnProjectile({ owner: 'player', kind: 'arrow', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * (it.style === 'crossbow' ? 26 : 20), vz: mz.dz * (it.style === 'crossbow' ? 26 : 20), dmg, life: 1.3, r: 0.35, crit: aimed, pierce });
+        g.spawnProjectile({ owner: 'player', ...this.shotOf(it, f), dmg, crit: aimed, pierce });
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
       }
     } else if (it.kind === 'throw') {
@@ -991,6 +1094,34 @@ export class Player {
       g.itemsChanged();
       g.spawnProjectile({ owner: 'player', kind: 'stone', x: this.pos.x + f.x * 0.5, y: this.pos.y + 1.3, z: this.pos.z + f.z * 0.5, vx: f.x * 12, vz: f.z * 12, vy: 3.5, dmg: it.dmg, life: 1.4, r: 0.4, gravity: 12 });
     }
+  }
+
+  /**
+   * The flight of a shot from a ranged weapon in this hunter's hand: what flies, from where, how fast, how it arcs
+   * and homes. Damage is the caller's. Another hunter's figure looses the very same shot (src/net/remoteFx.js).
+   */
+  shotOf(it, f) {
+    if (it.proj) {
+      const focus = it.style === 'staff' || it.style === 'wand' || it.style === 'tome';
+      const sp = it.proj === 'gloom' ? 12 : it.proj === 'bolt' ? 16 : 18;
+      const lava = it.proj === 'lavabolt' || it.proj === 'waterbolt' || it.proj === 'sapbolt' || it.proj === 'wickerbolt';
+      const mz = this.muzzle(f, 0.6, 1.2);
+      return { kind: it.proj, spell: focus, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * (lava ? sp * 0.72 : sp), vz: mz.dz * (lava ? sp * 0.72 : sp), vy: lava ? 4.2 : 0, gravity: lava ? 14 : 0, life: it.proj === 'gloom' ? 2.6 : lava ? 1.8 : 1.5, r: lava ? 0.58 : 0.5, homing: it.proj === 'gloom' ? 3.2 : it.proj === 'wispbolt' ? 1.4 : 0 };
+    }
+    const mz = this.muzzle(f, 0.5, 1.15);
+    return { kind: 'arrow', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * (it.style === 'crossbow' ? 26 : 20), vz: mz.dz * (it.style === 'crossbow' ? 26 : 20), life: 1.3, r: 0.35 };
+  }
+
+  /** The bare-handed spirit bolt (castBolt), from this hunter. */
+  boltShot() {
+    const f = this.facing;
+    return { kind: 'bolt', spell: true, x: this.pos.x + f.x * 0.6, y: this.pos.y + 1.15, z: this.pos.z + f.z * 0.6, vx: f.x * 15, vz: f.z * 15, life: 1.2, r: 0.5, pierce: true };
+  }
+
+  /** The bare-handed fury: a war cry and a whirlwind round this hunter. */
+  furyFx() {
+    SKILLFX.warcry(this.game, this, 5.5, 0);
+    SKILLFX.whirlwind(this.game, this, 4.6, 0xffb347, 0xfff0b0);
   }
 
   /**
@@ -1033,11 +1164,11 @@ export class Player {
     const cost = Math.max(1, Math.round(8 * (skillMods(g).manaCost ?? 1)));
     if (this.dead || this.mana < cost || this.state === 'roll' || this.state === 'stagger') return;
     this.mana -= cost;
-    const f = this.facing;
     this.setState('use', 0.32);
     this.potionDone = true;
     g.audio.bolt();
-    g.spawnProjectile({ owner: 'player', kind: 'bolt', spell: true, x: this.pos.x + f.x * 0.6, y: this.pos.y + 1.15, z: this.pos.z + f.z * 0.6, vx: f.x * 15, vz: f.z * 15, dmg: 11, life: 1.2, r: 0.5, pierce: true });
+    g.spawnProjectile({ owner: 'player', ...this.boltShot(), dmg: 11 });
+    g.mmo?.sendHunterFx?.({ k: 'bolt', w: Math.round(this.yaw * 1000) / 1000 });
   }
 
   playCast(kind, dur = 0.34) {
@@ -1069,8 +1200,9 @@ export class Player {
     g.audio.fury();
     g.shake(0.6);
     g.hitstop(0.1);
-    SKILLFX.warcry(g, this, 5.5, 0);
-    SKILLFX.whirlwind(g, this, 4.6, 0xffb347, 0xfff0b0);
+    this.furyFx();
+    // With the cast number its dice came from, so every screen throws the same sparks.
+    g.mmo?.sendHunterFx?.({ k: 'fury', ...(Number.isInteger(this.fxSeq) ? { n: this.fxSeq } : {}) });
     for (const m of g.monsters) {
       if (m.dead) continue;
       const dx = m.x - this.pos.x;
@@ -1516,20 +1648,25 @@ export class Player {
         break;
       }
       case 'roll': {
-        const tt = clamp(this.stateT / this.stateDur, 0, 1);
-        pivotX = ease(tt) * TAU;
-        armR = -1.8;
-        armL = -1.8;
-        armLz = 0.3;
-        armRz = -0.3;
-        legL = 1.35;
-        legR = 1.35;
-        crouch = 0.24 * Math.sin(tt * Math.PI);
-        lean = 0;
+        // A dodge roll in three beats: the arms are thrown forward as the hunter dives, then chin down, knees to
+        // the chest and arms wrapped in for the tumble, then the legs plant and the hunter comes up (rollPose).
+        const r = rollPose(clamp(this.stateT / this.stateDur, 0, 1));
+        this.rollJoint = r;
+        pivotX = r.spin * TAU;
+        // The shoulder lands on armR + eR (the elbow override below), so the elbow is taken back out here.
+        armR = r.shoulder - r.elbow;
+        armL = r.shoulder - r.elbow;
+        armRz = -r.spread;
+        armLz = r.spread;
+        legL = r.legL;
+        legR = r.legR;
+        crouch = r.crouch;
+        lean = r.lean;
+        headPitch = r.head;
         tilt = 0;
         torsoYaw = 0;
-        pivotY = 0.55 - 0.1 * Math.sin(tt * Math.PI);
-        rate = 40;
+        pivotY = 0.55 - 0.16 * r.tuck;
+        rate = 46;
         break;
       }
       case 'stagger': {
@@ -1841,8 +1978,8 @@ export class Player {
       eR = heldFamily === 'bow' || heldFamily === 'crossbow' ? 0.1 : eR;
     }
     if (this.state === 'roll') {
-      eR = 1.6;
-      eL = 1.6;
+      eR = this.rollJoint?.elbow ?? 1.6;
+      eL = eR;
     } else if (this.state === 'dead') {
       eR = 0.5;
       eL = 0.5;
@@ -1868,8 +2005,8 @@ export class Player {
     }
     let flex = 0;
     if (this.state === 'roll') {
-      kL = 1.5;
-      kR = 1.5;
+      kL = this.rollJoint?.kneeL ?? 1.5;
+      kR = this.rollJoint?.kneeR ?? 1.5;
     } else if (this.state === 'dead') {
       kL = 1.3 * (crouch / 0.16 || 0);
       kR = 0.6 * (crouch / 0.16 || 0);
@@ -2000,8 +2137,9 @@ export class Player {
 
     // The stride is already a smooth curve; a stiff spring keeps the planted foot under the ground speed.
     const striding = locomoting && mv > 0.2;
-    const legW = striding ? 70 : this.state === 'attack' ? 30 : 26;
-    const kneeW = striding ? 70 : 30;
+    const rolling = this.state === 'roll';
+    const legW = striding ? 70 : rolling ? 48 : this.state === 'attack' ? 30 : 26;
+    const kneeW = striding ? 70 : rolling ? 48 : 30;
     m.legL.rotation.x = sp.step('legL', legL, dt, legW, striding ? 1 : 0.85);
     m.legR.rotation.x = sp.step('legR', legR, dt, legW, striding ? 1 : 0.85);
     m.kneeL.rotation.x = sp.step('kL', kL, dt, kneeW, striding ? 1 : 0.8);

@@ -1419,7 +1419,6 @@ export class HUD {
             ]
           : []),
         ['Sound', `<button id="set-snd">${game.audio.enabled ? 'On' : 'Off'}</button>`],
-        ['Time of day', `<button id="set-time">Skip +3h</button>`],
         ['Fullscreen', `<button id="set-fs">Toggle</button>`],
         ['Weapon cursor', `<button id="set-wcur">${weaponCursorEnabled() ? 'On' : 'Off'}</button>`],
         ['Strafing', `<button id="set-strafe" aria-pressed="${game.input.strafe ? 'true' : 'false'}">${game.input.strafe ? 'On' : 'Off'}</button>`],
@@ -1496,7 +1495,6 @@ export class HUD {
         game.audio.toggle();
         document.getElementById('set-snd').textContent = game.audio.enabled ? 'On' : 'Off';
       };
-      document.getElementById('set-time').onclick = () => game.sky.setHour(game.sky.hour + 3);
       document.getElementById('set-fs').onclick = () => game.toggleFullscreen();
       document.getElementById('set-wcur').onclick = () => {
         setWeaponCursorEnabled(!weaponCursorEnabled());
