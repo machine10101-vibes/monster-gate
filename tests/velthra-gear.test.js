@@ -56,9 +56,11 @@ test('a full weapon rack and three armour sets are forged from those parts alone
   assert.match(src('../src/systems/skillfx.js'), /case 'sapbolt':/, 'and an impact');
 });
 
+// Skyrend, Quagmaw and Grimthresh are the den bosses above Velthra; their own gear tests rank their gear over this.
+const ABOVE = ['skyrend', 'quagmaw', 'grimthresh'];
 test('Velthra gear outranks Varkarn gear, the strongest below her', () => {
   for (const g of forged.filter((x) => x.type === 'weapon')) {
-    const rivals = GEAR.filter((x) => x.type === 'weapon' && x.wtype === g.wtype && x.monster !== 'velthra' && !x.found && Object.keys(x.recipe || {}).length);
+    const rivals = GEAR.filter((x) => x.type === 'weapon' && x.wtype === g.wtype && x.monster !== 'velthra' && !ABOVE.includes(x.monster) && !x.found && Object.keys(x.recipe || {}).length);
     for (const r of rivals) assert.ok(g.item.dmg >= r.item.dmg, `${g.id} (${g.item.dmg}) against ${r.id} (${r.item.dmg})`);
   }
   for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield']) {

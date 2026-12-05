@@ -113,6 +113,11 @@ export const GEAR_DROPS = {
     { id: 'velthrascythe', chance: 0.01 },
     { id: 'velthrabloom', chance: 0.01 },
   ],
+  // Quagmaw's two rare drops: the gator head's Jawspear and a Wisp-Lantern off her back, one kill in a hundred each.
+  quagmaw: [
+    { id: 'quagmawspear', chance: 0.01 },
+    { id: 'quagmawlantern', chance: 0.01 },
+  ],
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);

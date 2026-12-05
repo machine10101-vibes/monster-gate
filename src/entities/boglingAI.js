@@ -44,7 +44,7 @@ function spit(m, P) {
   const a = Math.atan2(P.pos.x - m.x, P.pos.z - m.z);
   const d = Math.hypot(P.pos.x - m.x, P.pos.z - m.z);
   const life = d / SPIT.speed + 0.25;
-  g.spawnProjectile({ owner: 'enemy', kind: 'stone', skill: 'mudspit', x: m.x + Math.sin(a) * 1, y: m.y + 0.9, z: m.z + Math.cos(a) * 1, vx: Math.sin(a) * SPIT.speed, vz: Math.cos(a) * SPIT.speed, vy: 2.4, gravity: 4.4, dmg: Math.max(2, m.def.dmg - 1), life, r: 0.35, slow: SPIT.slow });
+  g.spawnProjectile({ owner: 'enemy', kind: 'mudspit', skill: 'mudspit', x: m.x + Math.sin(a) * 1, y: m.y + 0.9, z: m.z + Math.cos(a) * 1, vx: Math.sin(a) * SPIT.speed, vz: Math.cos(a) * SPIT.speed, vy: 2.4, gravity: 4.4, dmg: Math.max(2, m.def.dmg - 1), life, r: 0.35, slow: SPIT.slow });
   g.fx.burst(m.x + Math.sin(a) * 1, m.y + 0.9, m.z + Math.cos(a) * 1, MUD, 8, 3, 0.1, 0.4);
   g.audio.tone(160, 0.14, 'square', 0.05, -120);
 }

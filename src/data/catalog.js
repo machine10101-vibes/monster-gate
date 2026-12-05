@@ -95,10 +95,18 @@ export const MATERIALS = {
   heartsap: { name: 'Heartsap Amber', desc: 'A bead of the glowing amber sap that runs in Velthra\'s veins, warm in the hand and bright enough to read by.' },
   thornlingcane: { name: 'Thornling Cane', desc: 'A twisted cane of living briar from a Thornling\'s body, studded with red thorns.' },
   thornlingseed: { name: 'Thornling Seed', desc: 'The glowing seed at a Thornling\'s heart. It still pulses faintly, as if it would sprout given half a chance.' },
+  // Quagmaw, the Mire Hydra (level 420) and the Boglings that lie in the reeds of the Drowned Fen (level 200).
+  quaghide: { name: 'Mirehide', desc: 'A flap of Quagmaw\'s hide: overlapping olive scales slick with moss and bog water, stiff as horn at the crowns and supple as leather in the creases. It never quite dries.' },
+  quagfang: { name: 'Gator Fang', desc: 'A hooked tooth from the hydra\'s gator head, yellowed with age and as long as a hand, still keen enough to shave reed.' },
+  quagreed: { name: 'Grave Reed', desc: 'A bundle of the reeds that grow out of Quagmaw\'s back, rooted in the peat on her hide. Green-gold, tough as wire and tipped with brown cattails.' },
+  quaglantern: { name: 'Drowned Lantern', desc: 'One of the drowned lanterns caught in Quagmaw\'s hide: a cage of rusted bog iron, its glass green with age, a candle of wisp-light still burning in it after who knows how long under the water.' },
+  quagwisp: { name: 'Wisp Bladder', desc: 'A gas bladder from behind one of the hydra\'s gills, swollen with glowing marsh gas. Carry it carefully: it lights a room, and near a flame it lights everything else.' },
+  boglingclay: { name: 'Bog Clay', desc: 'A cake of black peat and grey-green clay pressed in layers off a Bogling\'s back, a reed stem and a snail shell caught in it.' },
+  boglinglure: { name: 'Bogling Lure', desc: 'The glowing bulb off a Bogling\'s antenna. It still gives a soft lantern light, the same light they wave in the reeds to bring prey close.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -235,6 +243,19 @@ export const DROPS = {
     { id: 'thornlingcane', chance: 0.85, qty: [1, 3], rate: 'Common' },
     { id: 'thornlingseed', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
     { id: 'briarbark', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
+  // The Mire Hydra sheds hide, reeds, teeth, drowned lanterns and gas; her gear is forged from them.
+  quagmaw: [
+    { id: 'quaghide', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'quagreed', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'quagfang', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'quaglantern', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'quagwisp', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  bogling: [
+    { id: 'boglingclay', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'boglinglure', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'quaghide', chance: 0.1, qty: [1, 1], rate: 'Rare' },
   ],
   holyknight: [
     { id: 'holydust', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
@@ -383,6 +404,15 @@ export const MONSTERS = [
   {
     id: 'velthra', name: 'Velthra, the Briar Queen', level: 380, temper: 'Imperious', style: 'Duelist', habitat: 'The Briarheart Hollow, a vault of living roots under Elmstead Wood in the Falenstine Marches, reached through the monster gate at the foot of the great elm',
     desc: 'The Queen of the Old Wood: a towering mantis grown from elm and bramble, her body lapped in dark bark and moss, her forearms two great scythes of blackthorn, her back hung with veined wing-leaves and her head crowned in blood-red roses. Amber sap glows in her joints. She slashes in a flurry, lunges to impale, drives a line of thorns up through the ground, breathes a cloud of choking pollen that slows you, and leaps across her throne room to crash down where you stand. Below half health she blooms in fury: her crown burns red, thorns burst from the ground all around her and she barely pauses between attacks. Very rarely she drops her scythe, or the bloom from her crown.',
+  },
+  {
+    id: 'bogling', name: 'Bogling', level: 200, temper: 'Lurking', style: 'Skirmisher', habitat: 'The reed beds along the boardwalks of the Drowned Fen, under Saltmarch Hollow in the Falenstine Marches: take the monster gate among the reeds there',
+    desc: 'A squat newt-thing of mud and reed the size of a hound, with a wide toad mouth, webbed claws and two antennae ending in glowing lantern-lures. They lie half sunk in the reeds along the boardwalks down to the Mire Hydra, waving their lures in the dark, and when one sees a hunter the whole pack wakes. Up close they bite and throw their weight down in a slam that knocks you back; a few lengths off they rear and spit a gob of bog mud that slows you. They do not leave the fen.',
+  },
+  {
+    id: 'quagmaw', name: 'Quagmaw, the Mire Hydra', level: 420, temper: 'Ravenous', style: 'Juggernaut', habitat: 'The Drowned Fen, a sunken peat cavern under the salt marsh of Saltmarch Hollow in the Falenstine Marches, reached through the monster gate among the reeds and mire pools there',
+    desc: 'A three-headed hydra of peat, reed and moss-slick hide, as long as a barn and half sunk in her mire. One neck ends in a snapping gator maw, one in a bulging-eyed toad mouth that spits, one in a lantern-jawed eel head lit with marsh-gas light; her back is barnacled with drowned lanterns and broken eel-traps and sprouts grave reeds, and will-o\'-wisp gas vents glowing from the gills along her flanks. Her heads bite one after another down a line, the toad lobs toxic bog onto marked pools that linger and slow, her necks sweep all the way round, she sinks into the mire and erupts under you, and the eel breathes a cone of marsh gas that slows. Below half health a severed head regrows, all three strike together and her gill vents catch fire, so the whole arena burns when she rages. Very rarely she drops the gator head\'s own jaw, or a drowned lantern that will not go out.',
+    lore: 'Saltmarch Hollow was farmland once, before the sea came over the dyke in the winter of the long storm and never went back. The farms drowned, then the village, then the chapel and its graveyard, and the peat closed over all of it. The marsh folk say something was down there already, older than the dyke, older than the farms: a water-worm that the first settlers had paid in lanterns, setting one adrift on the mere every midwinter so it would keep to the deep water. When the flood came the lanterns stopped, and the worm came up through the drowned graveyard looking for them. It ate the reeds and the eel-traps, the lanterns and the coffins and the bog-oaks they were buried under, and grew a head for every mouthful it could not swallow. Cut one off and the peat grows it back. The lanterns it ate still burn inside it, and when it breathes their light leaks out through its gills as marsh gas, so the fishers on the salt marsh still see will-o\'-wisps on the water on still nights and row the long way round. The Boglings are said to be what is left of the drowned villagers\' dogs and cats and children\'s newts, grown in the mud around her and waving her own stolen light to bring her food.',
   },
   {
     id: 'snowyeti', name: 'Ravenous Snow Yeti', level: 9, temper: 'Ravenous', style: 'Brawler', habitat: 'The flat-topped mountain of Rimecrown, high in the Arctic north',
@@ -693,6 +723,23 @@ GEAR.push(
   weapon('velthcrossbow', 'crossbow', 'Briarlock Arbalest', VELTH, 'A stock of lapped elm bark wound in briar, blackthorn prods and a crimson bloom over the trigger. Each bolt lands like a thorn through the ground.', { blackthorn: 1, briarbark: 4, thornlingcane: 2, queenwing: 1 }, R('crossbow', 66, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 50 }),
 );
 
+// Quagmaw, the Mire Hydra: moss-slick scaled hide stiff as horn, yellowed gator teeth, grave reeds, drowned lanterns
+// of rusted bog iron and glowing marsh gas. Forged from her parts; none of it drops whole.
+const QUAG = 'quagmaw';
+GEAR.push(
+  weapon('quagsword', 'onesword', 'Gatorjaw Saber', QUAG, 'A broad blade of scaled hide shaped like a gator\'s snout, toothed along both edges, with a gaping jaw for a guard and reed cord bound round a peat-dark grip.', { quagfang: 2, quaghide: 2, boglingclay: 1 }, M('swordshield', 70, 2.6, 2.1, 0.36, 0.15, 9, 7, 'Sword and shield. A snout full of teeth.'), { reqLevel: 50 }),
+  weapon('quaggreatsword', 'twosword', 'Mirefang Greatblade', QUAG, 'A long blade of hide on a spine of rusted bog iron, toothed down both edges, a vein of marsh gas glowing in its fuller and a gator\'s jaw biting at the root.', { quagfang: 4, quaghide: 4, quagreed: 1, quagwisp: 1 }, M('twohand', 104, 3.0, 2.6, 0.6, 0.27, 14, 11, 'Two-handed. A bite the length of a man.'), { reqLevel: 56 }),
+  weapon('quagdual', 'dual', 'Bogfang Twins', QUAG, 'A matched pair of hooked fang blades, toothed along the inside of the hook, in grips of bog clay and reed. She bites with three heads; you get two.', { quagfang: 2, boglingclay: 3, quaghide: 1 }, M('dual', 49, 2.3, 1.9, 0.27, 0.11, 6, 5, 'Dual swords. Two hooked fangs.'), { reqLevel: 50 }),
+  weapon('quaghammer', 'hammer', 'Peatheart Maul', QUAG, 'A lump of bog iron grown over with peat and barnacles round a drowned lantern, studded with gator teeth, with grave reeds sprouting from its crown.', { quaghide: 6, quagfang: 1, quagwisp: 1 }, M('swordshield', 93, 2.5, 2.0, 0.54, 0.24, 12, 10, 'One-handed. Lands like the mire closing over you.'), { reqLevel: 56 }),
+  weapon('quagspear', 'spear', 'Eeljaw Pike', QUAG, 'An eel\'s lantern jaw for a head, long and narrow with needle teeth down both edges and marsh gas glowing inside, on a haft of hide wound in reed with a drowned lantern swinging under the collar.', { quagfang: 3, quaghide: 2, quagreed: 1, boglingclay: 1 }, M('twohand', 78, 3.5, 1.0, 0.44, 0.19, 10, 6, 'Two-handed. The eel strikes from the reeds.'), { reqLevel: 50 }),
+  weapon('quagscythe', 'scythe', 'Reedreaper Scythe', QUAG, 'A hooked blade of hide like the hydra\'s neck fin, toothed along its edge, on a haft bound in grave reed with cattails tied at the socket.', { quagfang: 3, quaghide: 2, quagreed: 1, quaglantern: 1 }, M('twohand', 76, 2.9, 2.7, 0.56, 0.24, 12, 9, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 52 }),
+  weapon('quagstaff', 'staff', 'Wisplantern Staff', QUAG, 'Three necks of hide curl up from an iron collar like the hydra\'s own, each ending in a small toothed head, and between them hangs a drowned lantern with a crystal of wisp-light burning inside. It throws bolts of marsh fire.', { quagwisp: 1, quaghide: 2, quagfang: 1, quagreed: 2 }, R('staff', 52, 0.62, 6, 'A war staff. Bolts of wisp-light.', { spell: true, proj: 'wispbolt', shotLabel: 'Wisp' }), { reqLevel: 50 }),
+  weapon('quagwand', 'wand', 'Bogling Lure Wand', QUAG, 'A Bogling\'s lure-antenna on a grip of reed and bog clay, its bulb of lantern-light glowing at the tip.', { boglingclay: 1, boglinglure: 1, quaglantern: 1 }, R('wand', 36, 0.32, 4, 'A wand. Rapid bolts of wisp-light.', { spell: true, proj: 'wispbolt', shotLabel: 'Wisp' }), { reqLevel: 48 }),
+  weapon('quagshortbow', 'shortbow', 'Reedsnap Shortbow', QUAG, 'Two short limbs of scaled hide off a knot of bog iron, teeth standing along their backs, strung with plaited reed.', { boglingclay: 2, quagreed: 1, quaghide: 1 }, R('shortbow', 47, 0.36, 5, 'A short bow. Quick, toothy shafts.'), { reqLevel: 48 }),
+  weapon('quagbow', 'longbow', 'Hydraneck Longbow', QUAG, 'A longbow whose limbs end in two small gator heads, a fin of glowing marsh gas down each, sprung from a bog-iron riser with a drowned lantern at the grip.', { quagfang: 2, quagreed: 2, quaghide: 1, quaglantern: 1 }, R('longbow', 63, 0.5, 8, 'A longbow. Shafts that strike like a bite.'), { reqLevel: 52 }),
+  weapon('quagcrossbow', 'crossbow', 'Drowned Arbalest', QUAG, 'A stock of hide and rusted bog iron, gator-jaw prods toothed along their fronts and a drowned lantern burning over the trigger.', { quagfang: 1, quaghide: 4, boglingclay: 2, quagreed: 1 }, R('crossbow', 72, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 52 }),
+);
+
 const GRAND = 'grandiose';
 GEAR.push(
   weapon('grandsword', 'onesword', 'Tidecutter', GRAND, 'A curved nacre saber with a tide-scale grip and a fuller that ripples like running water.', { crownspike: 2, tidescale: 2, coralclaw: 1 }, M('swordshield', 56, 2.6, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A blade that runs like water.'), { reqLevel: 44 }),
@@ -726,6 +773,7 @@ GEAR.push(
   { id: 'morrowshield', type: 'armor', slot: 'shield', name: 'Barrowhorn Bulwark', monster: 'morrowgaunt', set: 'morrowgauntset', def: 9, reqLevel: 46, desc: 'A slab of cracked barrow bronze bound in burial chain, with a stag\'s skull for a boss: antlers sweep out across the face and grave-fire burns in the sockets.', recipe: { barrowbronze: 4, gravebone: 2, morrowantler: 1, gravelight: 1 } },
   { id: 'bellshield', type: 'armor', slot: 'shield', name: 'Belfry Bulwark', monster: 'bellwarden', set: 'bellwardenset', def: 8, reqLevel: 46, desc: 'A slab of the drowned tower\'s wall in a rim of coral plate: three lancet windows glowing sea-green, barnacles on the stone and a small bronze bell hung at the top.', recipe: { belfrystone: 5, coralplate: 2, tidelight: 1 } },
   { id: 'velthshield', type: 'armor', slot: 'shield', name: 'Briarheart Aegis', monster: 'velthra', set: 'velthraset', def: 9, reqLevel: 46, desc: 'A kite of lapped elm-bark plates bound in briar and edged with thorns, with a crimson bloom over a bead of glowing sap for a boss.', recipe: { briarbark: 6, blackthorn: 1, crimsonbloom: 1 } },
+  { id: 'quagshield', type: 'armor', slot: 'shield', name: 'Mirehide Bulwark', monster: 'quagmaw', set: 'quagmawset', def: 10, reqLevel: 48, desc: 'A broad shield of lapped mirehide scales on a rim of rusted bog iron, barnacled at the edge, with a drowned lantern burning wisp-green at its boss and a gator\'s teeth along its foot.', recipe: { quaghide: 6, quagfang: 1, quaglantern: 1 } },
   { id: 'yetishield', type: 'armor', slot: 'shield', name: 'Glacierplate Shield', monster: YETI_ARMOR, set: 'yetiset', def: 3, desc: 'A slab of frost-shard plate in a rime-fur rim, with a frostheart blue boss and a claw fin on each side.', recipe: { frostshard: 4, rimefur: 3, frostheart: 1 } },
 );
 
@@ -874,6 +922,28 @@ armorSetReq('velthra', 'velthracloth', 42, [
   ['legs', 'velthclothlegs', 'Bloomweave Trousers', 5, 'Soft moss-green trousers tied at the knee with briar cord.', { queenwing: 4, thornlingcane: 1 }],
   ['boots', 'velthclothboots', 'Bloomweave Slippers', 3, 'Leaf slippers with a petal at the toe and a glint of sap at the heel.', { queenwing: 2, thornlingseed: 1 }],
   ['book', 'velthbook', 'Grimoire of the Old Wood', 0, 'A tome bound in lapped elm bark, wound shut with a briar clasp. A crimson bloom grows from its cover around an amber eye of sap.', { heartsap: 1, crimsonbloom: 1, briarbark: 2, queenwing: 1 }, { mana: 92, spell: 0.24 }],
+]);
+armorSetReq('quagmaw', 'quagmawset', 48, [
+  ['helm', 'quaghelm', 'Mirehide Gatorhelm', 8, 'A low dome of moss-slick scale with a gator\'s upper jaw jutting out over the face, a row of yellowed teeth hanging from its lip, slit gold eyes in its brows, glowing gill slits down the cheeks and grave reeds sprouting from the back.', { quaghide: 4, quagfang: 1, quagreed: 1 }],
+  ['chest', 'quagchest', 'Mirehide Cuirass', 15, 'Lapped plates of scaled hide hooped in rusted bog iron, gills glowing wisp-green down the flanks, a drowned lantern caged in teeth at the sternum and a crest of grave reeds down the back.', { quaghide: 8, quagreed: 2, quagwisp: 1, quagfang: 1 }],
+  ['arms', 'quagarms', 'Mirehide Gauntlets', 8, 'Scaled vambraces with a glowing gill on the forearm and bog-iron gauntlets clawed with teeth, under domed pauldrons each hung with a burning drowned lantern.', { quaghide: 4, quaglantern: 1, boglingclay: 1 }],
+  ['legs', 'quaglegs', 'Mirehide Greaves', 11, 'Scaled thigh plates banded in bog iron at the knee and crusted with barnacles.', { quaghide: 6, quagreed: 1, boglingclay: 2 }],
+  ['boots', 'quagboots', 'Mirehide Sabatons', 8, 'Webbed sabatons of scale and bog iron with three hooked claws at the toe.', { quaghide: 3, boglingclay: 2, quagfang: 1 }],
+]);
+armorSetReq('quagmaw', 'quagmawleather', 44, [
+  ['helm', 'quagleatherhelm', 'Bogling Hood', 6, 'A mud-slick toad hood with two bulging gold eyes on the crown and a glowing lantern-lure arching over the brow.', { quagreed: 2, boglingclay: 2, boglinglure: 1 }],
+  ['chest', 'quagleatherchest', 'Bogling Jerkin', 10, 'Mud-brown leather with a pale toad-belly panel, crossed by two reed bandoliers with pouches of bog clay, a lure glowing at the clasp and a wicker eel-trap on the back.', { quagreed: 4, boglingclay: 4, quaghide: 2, quaglantern: 1 }],
+  ['arms', 'quagleathergloves', 'Bogling Grips', 6, 'Webbed leather gloves inside wicker eel-trap bracers, with a frog-skin cap on each shoulder.', { boglingclay: 2, quagreed: 1, quagfang: 1 }],
+  ['legs', 'quagleatherlegs', 'Bogling Leggings', 8, 'Mud-slick leggings bound at knee and shin with plaited reed.', { quagreed: 3, boglingclay: 3 }],
+  ['boots', 'quagleatherboots', 'Bogling Waders', 6, 'Soft leather waders that splay into webbed toes.', { quagreed: 2, boglingclay: 2 }],
+]);
+armorSetReq('quagmaw', 'quagmawcloth', 44, [
+  ['helm', 'quagclothhood', 'Wispweave Cowl', 5, 'A tall cowl of woven grave reed drawn up into a curling eel crest that glows from inside, with a lantern jaw of wisp-light framing the face.', { quagreed: 3, quaglantern: 1 }],
+  ['chest', 'quagclothrobe', 'Wispweave Robe', 9, 'Robes of woven grave reed, peat-dark at the collar to wisp-green at a ragged reed hem, threaded through with glowing gas, a mantle of hanging weed over the shoulders and a drowned lantern on a chain at the hip.', { quagreed: 6, boglinglure: 2, quagwisp: 1 }],
+  ['arms', 'quagclothgloves', 'Wispweave Sleeves', 4, 'Deep bell sleeves trailing weed, with a wisp floating over each shoulder.', { quagreed: 2, quaglantern: 1 }],
+  ['legs', 'quagclothlegs', 'Wispweave Trousers', 6, 'Peat-dark trousers tied at the knee with reed cord.', { quagreed: 4, boglingclay: 1 }],
+  ['boots', 'quagclothboots', 'Wispweave Slippers', 4, 'Peat slippers with a reed cuff and a glint of wisp-light at the toe.', { quagreed: 2, boglinglure: 1 }],
+  ['book', 'quagbook', 'Codex of the Drowned Mere', 0, 'A waterlogged tome bound in mirehide, clasped by two gator teeth, with a drowned lantern set in the cover burning wisp-green through glass gone green with age.', { quagwisp: 1, quaglantern: 1, quaghide: 2, quagreed: 1 }, { mana: 100, spell: 0.26 }],
 ]);
 armorSetReq(VOLC, 'volcanumset', 40, [
   ['helm', 'volchelm', 'Cinderscale Helm', 4, 'An obsidian helm with purple spines and eyes that glow like vents.', { cinderscale: 4, spirehorn: 1, lavavein: 1 }],
@@ -1139,6 +1209,23 @@ GEAR.push(
     desc: 'A blood-red rose from Velthra\'s crown that will not wilt, its heart a bead of glowing amber sap, cupped in hooked blackthorns on a chain of twisted briar. It smells of iron and honey.',
   },
 );
+GEAR.push(
+  {
+    // Quagmaw's rare drop, the gator head's own lower jaw on a haft of her neck bones. Only she drops it.
+    id: 'quagmawspear', type: 'weapon', wtype: 'spear', name: 'Jawspear of the Mire Hydra', monster: 'quagmaw', held: 'quagmawspear', found: true, reqLevel: 58, reqAttack: 54,
+    desc: 'The gator head\'s own lower jaw, two long jawbones meeting in a point with a row of yellowed teeth standing up along each and marsh gas glowing in the mouth between them, on a haft of the hydra\'s neck bones wrapped in moss-slick hide and reed. A drowned lantern swings under the hinge.',
+    recipe: {},
+    item: { id: 'quagmawspear', icon: 'quagmawspear', name: 'Jawspear of the Mire Hydra', kind: 'melee', style: 'twohand', dmg: 108, reach: 3.7, arc: 1.1, dur: 0.46, hit: 0.2, stam: 11, knock: 8, held: 'quagmawspear', desc: 'Two-handed. Her own jaw; the mire pulls at whatever it bites.' },
+    stats: [['Damage', 108], ['Reach', '3.7'], ['Style', 'Two-Handed'], ['Requires', 'Attack 54, Strength 58']],
+  },
+  {
+    // Quagmaw's other rare drop, a drowned lantern from her back on a cord of reed. Only she drops it.
+    id: 'quagmawlantern', type: 'armor', slot: 'neck', name: 'Wisp-Lantern of the Mire', monster: 'quagmaw', found: true, recipe: {},
+    def: 4, reqDefense: 48, reqSpirit: 36,
+    bonus: { hp: 8, mana: 48, spell: 0.11, crit: 0.07 },
+    desc: 'One of the drowned lanterns caught on Quagmaw\'s back, small enough to wear: a cage of rusted bog iron round a flame of will-o\'-wisp light that has never gone out, a gator tooth hanging under it, on a cord of plaited reed strung with teeth and beads of glowing gas.',
+  },
+);
 GEAR.push({
   // Volcanum's other rare drop, a necklace. It cannot be forged; only he drops it.
   id: 'volcanumheart', type: 'armor', slot: 'neck', name: 'Heart of Volcanum', monster: 'volcanum', found: true, recipe: {},
@@ -1332,6 +1419,9 @@ export const SETS = [
   set('velthraset', 'Briarheart Plate', 'velthra', 'metal', 'Warrior', { hp: 14, stamina: 24 }, 'Full set: +14 max health (7 hearts) and +24 max stamina.'),
   set('velthraleather', 'Thornling Leathers', 'velthra', 'leather', 'Ranger', { stamina: 80, crit: 0.15 }, 'Full set: +80 max stamina and +15% critical chance.'),
   set('velthracloth', 'Bloomweave Robes', 'velthra', 'cloth', 'Mage', { mana: 116, spell: 0.28 }, 'Full set: +116 max mana and +28% spell damage.'),
+  set('quagmawset', 'Mirehide Plate', 'quagmaw', 'metal', 'Warrior', { hp: 16, stamina: 26 }, 'Full set: +16 max health (8 hearts) and +26 max stamina.'),
+  set('quagmawleather', 'Bogling Leathers', 'quagmaw', 'leather', 'Ranger', { stamina: 87, crit: 0.17 }, 'Full set: +87 max stamina and +17% critical chance.'),
+  set('quagmawcloth', 'Wispweave Robes', 'quagmaw', 'cloth', 'Mage', { mana: 126, spell: 0.31 }, 'Full set: +126 max mana and +31% spell damage.'),
   set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 8, stamina: 16 }, 'Full set: +8 max health (4 hearts) and +16 max stamina.'),
   set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),

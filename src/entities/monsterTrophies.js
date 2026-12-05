@@ -15,6 +15,8 @@
  *               back, antler-tined pauldrons with shroud, bone bracers, bronze knee bosses and bronze hooves
  *   Bellwarden  crab eye stalks and a verdigris bell spire on the helm, a little drowned belfry on the back,
  *               crab-claw pauldrons, a cutting-claw spur on the arm, barnacles, starfish and kelp
+ *   Quagmaw     toad eyes, a row of gator teeth and a glowing eel lure on the helm, a hump of moss-slick hide sprouting
+ *               grave reeds over a drowned lantern on the back, gator-snout pauldrons, fang spurs, webbed claws
  *
  * Trophies are sculpted in the frame of the joint they hang from, in voxels of
  * TROPHY_SIZE (three to a body voxel): x to the hunter's right, y up, z forward.
@@ -31,6 +33,8 @@ import { M_ANTLER, M_FIRE } from './weaponsMorrow.js';
 import { BELL } from '../data/bellwarden.js';
 import { VEL } from '../data/velthra.js';
 import { bark as velBark, bloom, V_THORN } from './weaponsVelthra.js';
+import { QUAG } from '../data/quagmaw.js';
+import { hideCol as quagHide, Q_TOOTH, Q_WISP } from './weaponsQuag.js';
 import { J, shade, mix, hash3, curve, tube, horn, crystal, eyeGem, scaleCol, vnoise } from './monsterKit.js';
 
 export const TROPHY_SIZE = 0.01;
@@ -47,6 +51,7 @@ export function trophyFamily(setId) {
   if (id.startsWith('morrow')) return 'morrow';
   if (id.startsWith('bellwarden')) return 'bell';
   if (id.startsWith('velth')) return 'velth';
+  if (id.startsWith('quag')) return 'quag';
   return null;
 }
 
@@ -715,6 +720,122 @@ function K_ball(c, p, r) {
       }
 }
 
+const Q_REED = { root: QUAG.reedLo, body: QUAG.reed, tip: QUAG.cattail };
+const Q_STALK = { root: QUAG.hideLo, body: QUAG.hideMid, tip: QUAG.peatHi };
+const Q_WEB = { ray: QUAG.hideMid, body: QUAG.belly, hi: QUAG.bellyHi, edge: QUAG.bellyLo, vein: null };
+
+/** A ball of radius r at p: glowing core and mid shells, or a solid colour function. */
+function qBall(c, p, r, col, glow = false, sy = 1) {
+  const R = Math.ceil(r);
+  for (let z = -R; z <= R; z++)
+    for (let y = -R; y <= R; y++)
+      for (let x = -R; x <= R; x++) {
+        const d = Math.hypot(x, y / sy, z) / r;
+        if (d > 1) continue;
+        c.set(p[0] + x, p[1] + y, p[2] + z, typeof col === 'function' ? col(x, y, z, d) : col, glow);
+      }
+}
+const wispCol = (x, y, z, d) => (d < 0.45 ? Q_WISP.core : d < 0.75 ? Q_WISP.mid : Q_WISP.skin);
+
+/** A drowned lantern hung at p (its top): a rusted iron cage round a flame of wisp-light. */
+function qLantern(c, p, s = 1) {
+  const w = Math.round(3 * s), h = Math.round(8 * s);
+  for (let y = 0; y <= h; y++)
+    for (let x = -w; x <= w; x++)
+      for (let z = -w; z <= w; z++) {
+        const cap = y <= 1 || y >= h - 1;
+        const bar = Math.abs(x) === w && Math.abs(z) === w;
+        const q = [p[0] + x, p[1] - y, p[2] + z];
+        if (cap) c.set(q[0], q[1], q[2], J(hash3(x, y, z, 720) > 0.6 ? QUAG.rust : QUAG.iron, x, y, z, 721, 0.05));
+        else if (bar) c.set(q[0], q[1], q[2], J(QUAG.rustHi, x, y, z, 722, 0.05));
+        else if (Math.abs(x) < w && Math.abs(z) < w) c.set(q[0], q[1], q[2], Math.abs(x) + Math.abs(z) < w ? QUAG.wispHi : QUAG.wisp, true);
+      }
+  for (let y = 1; y <= 2; y++) c.set(p[0], p[1] + y, p[2], QUAG.ironHi);
+}
+
+/** A row of gator teeth from a to b, each hanging off toward `dir`. */
+function qTeeth(c, a, b, n, dir, len = 5, seed = 730) {
+  for (let i = 0; i < n; i++) {
+    const t = n > 1 ? i / (n - 1) : 0.5;
+    const p = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t);
+    const l = len * (0.7 + hash3(i, 0, 0, seed) * 0.5);
+    spike(c, p, [p[0] + dir[0] * l * 0.5, p[1] + dir[1] * l * 0.5, p[2] + dir[2] * l * 0.5], [p[0] + dir[0] * l, p[1] + dir[1] * l, p[2] + dir[2] * l + 0.6], 1.3, Q_TOOTH, { ridges: 0, seed: seed + i });
+  }
+}
+
+FAMILY.quag = {
+  head(c) {
+    // Two bulging toad eyes on the crown, gold with a dark bar of pupil.
+    for (const s of [-1, 1]) {
+      qBall(c, [s * 8, 34, 7], 4.2, (x, y, z, d) => (d > 0.8 ? J(QUAG.hideMid, x, y, z, 731, 0.05) : z > 1 && Math.abs(y) < 1 ? QUAG.pupil : QUAG.toadEye));
+    }
+    // A row of yellowed gator teeth hanging over the brow.
+    qTeeth(c, [-11, 27, 15], [11, 27, 15], 7, [0, -1, 0.35], 6, 732);
+    // The eel's lantern-lure: a stalk arching up off the crown and over the brow, its bulb burning wisp-green.
+    spike(c, [0, 32, -4], [0, 52, 4], [0, 46, 20], 1.8, Q_STALK, { ridges: 0, r1: 0.9, seed: 740 });
+    qBall(c, [0, 43, 21], 3.6, wispCol, true);
+    // Grave reeds sprouting from the back of the skull, a cattail or two among them.
+    for (let i = 0; i < 6; i++) {
+      const x = (i - 2.5) * 3.4;
+      const h = 14 + (i % 3) * 5;
+      spike(c, [x, 30, -9], [x * 1.2, 30 + h * 0.6, -12], [x * 1.5, 30 + h, -16 - (i % 2) * 3], 1.1, Q_REED, { ridges: 0, r1: 0.6, seed: 741 + i });
+    }
+  },
+  back(c) {
+    // A hump of moss-slick hide grown over the back, gills glowing down its flanks.
+    for (let z = -12; z <= 12; z++)
+      for (let y = -14; y <= 14; y++)
+        for (let x = -16; x <= 16; x++) {
+          const d = Math.hypot(x / 16, y / 14, z / 9);
+          if (d > 1 || z < -2 + Math.abs(y) * 0.05 - 4) continue;
+          const gill = Math.abs(x) > 11 && (y + 20) % 7 === 0 && d > 0.8;
+          c.set(x, 36 + y, -16 - z, gill ? QUAG.wisp : d > 0.82 ? quagHide(x, y, z, 750) : J(QUAG.hideLo, x, y, z, 751, 0.04), gill);
+        }
+    // Grave reeds and cattails sprouting out of the peat on top of it.
+    for (let i = 0; i < 9; i++) {
+      const x = (i - 4) * 3.2;
+      const h = 16 + ((i * 7) % 5) * 3;
+      spike(c, [x, 46, -22], [x * 1.1, 46 + h * 0.6, -26], [x * 1.3, 46 + h, -30 - (i % 3) * 2], 1.2, Q_REED, { ridges: 0, r1: 0.6, seed: 752 + i });
+    }
+    // A drowned lantern swinging off a hook in the hide, and barnacles on the iron.
+    spike(c, [10, 30, -26], [16, 30, -30], [16, 26, -31], 1.1, { root: QUAG.iron, body: QUAG.rust, tip: QUAG.ironHi }, { ridges: 0, seed: 762 });
+    qLantern(c, [16, 24, -31], 1);
+    for (const [x, y] of [[-8, 26], [-12, 40], [6, 44]]) qBall(c, [x, y, -26], 1.4, QUAG.barnacleHi);
+  },
+  shoulder(c) {
+    // A gator's snout lying along the pauldron, its teeth hanging off both edges and a gold eye at the root.
+    for (let z = -6; z <= 6; z++)
+      for (let x = 0; x <= 26; x++) {
+        const w = 6 - x * 0.12;
+        if (Math.abs(z) > w) continue;
+        for (let y = 0; y <= 4 - x * 0.08; y++) c.set(x + 2, 14 + y, z, y === 0 ? J(QUAG.bellyLo, x, y, z, 770, 0.04) : quagHide(x, y, z, 771));
+      }
+    for (const s of [-1, 1]) qTeeth(c, [5, 14, s * 6], [26, 14, s * 3.4], 6, [0, -1, s * 0.4], 4, 772 + s);
+    qBall(c, [7, 20, 4], 2, (x, y, z, d) => (d < 0.5 ? QUAG.pupil : QUAG.gatorEye), true);
+    qBall(c, [7, 20, -4], 2, (x, y, z, d) => (d < 0.5 ? QUAG.pupil : QUAG.gatorEye), true);
+    for (const z of [-2, 2]) c.set(28, 19, z, QUAG.hideLo);
+    qLantern(c, [10, 10, 8], 0.75);
+  },
+  forearm(c) {
+    // A row of fang spurs along the outside of the forearm over a binding of reed.
+    for (let y = -20; y <= 2; y += 5) spike(c, [10, y, 0], [14, y + 2, 0], [17, y + 5, -1], 1.6, Q_TOOTH, { ridges: 0, seed: 780 + y });
+    for (let y = -22; y <= 4; y += 2) for (let a = 0; a < 10; a++) {
+      const ang = (a / 10) * Math.PI - Math.PI / 2;
+      c.set(9 + Math.cos(ang) * 1.6, y + (a % 2), Math.sin(ang) * 9, y % 4 ? QUAG.reed : QUAG.reedHi);
+    }
+  },
+  knee(c) {
+    // A bulging toad eye for a knee boss, crusted with barnacles.
+    qBall(c, [0, 2, 12], 4.6, (x, y, z, d) => (d > 0.8 ? J(QUAG.hideMid, x, y, z, 790, 0.05) : z > 2 && Math.abs(y) < 1 ? QUAG.pupil : QUAG.toadEye), false);
+    for (const [x, y] of [[-4, 6], [4, -3]]) qBall(c, [x, y, 15], 1.2, QUAG.barnacleHi);
+  },
+  foot(c) {
+    // Webbed claws splayed out over the toe.
+    fan(c, [0, 4, 10], [[-9, 1, 22], [-3, 0, 25], [3, 0, 25], [9, 1, 22]], Q_WEB, { r: 0.8 });
+    for (const x of [-9, -3, 3, 9]) spike(c, [x, 1, 21 + (Math.abs(x) < 5 ? 3 : 0)], [x, 0, 24 + (Math.abs(x) < 5 ? 3 : 0)], [x, -2, 26 + (Math.abs(x) < 5 ? 3 : 0)], 1.2, Q_TOOTH, { ridges: 0, seed: 795 });
+  },
+};
+
 /** Which trophies each worn slot carries: [sculpt, joint, mirrored]. */
 const SLOT_TROPHIES = {
   helm: [['head', 'head', false]],
@@ -944,6 +1065,21 @@ SHIELD.velth = (K, c) => {
   for (const x of [-10, 0, 10]) spike(c, [x, 4, -19 + Math.abs(x) * 0.2], [x * 1.1, 7, -24], [x * 1.25, 6, -30], 2.2, V_THORN, { ridges: 2, seed: 689 + x });
 };
 
+// A broad shield of lapped mirehide on a rim of rusted bog iron crusted with barnacles, a drowned lantern burning at
+// the boss, gills glowing either side of it and a gator's teeth along the foot.
+SHIELD.quag = (K, c) => {
+  slab(c, 26, (x, z) => Math.hypot(x / 22, z / (z > 0 ? 26 : 23)), (x, z, m) => {
+    if (m > 0.88) return hash3(x, z, 0, 800) < 0.12 ? J(QUAG.barnacleHi, x, 4, z, 801, 0.04) : J(hash3(x >> 1, z >> 1, 0, 802) < 0.4 ? QUAG.rust : QUAG.iron, x, 4, z, 803, 0.05);
+    if (m > 0.4 && m < 0.7 && Math.abs(Math.abs(x) - 11) < 4 && (z + 40) % 5 === 0) return { c: QUAG.wisp };
+    return quagHide(x, 3, z, 804);
+  }, QUAG.hideLo);
+  K.ball(c, 0, 4, -3, 7.5, (x, y, z) => J(hash3(x, y, z, 805) < 0.3 ? QUAG.rust : QUAG.iron, x, y, z, 806, 0.05), false, 1, 0.45);
+  qBall(c, [0, 8, -3], 4.6, wispCol, true, 0.8);
+  for (const [x, z] of [[-4, -7], [4, -7], [-4, 1], [4, 1]]) for (let y = 5; y <= 11; y++) c.set(x, y, z, J(QUAG.rustHi, x, y, z, 807, 0.04));
+  qTeeth(c, [-14, 4, 21], [14, 4, 21], 8, [0, 0.2, 1], 7, 808);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) spike(c, [s * (6 + i * 3), 4, -20], [s * (7 + i * 3.5), 8, -26], [s * (8 + i * 4), 8, -32 + i * 2], 1, Q_REED, { ridges: 0, r1: 0.5, seed: 809 + i });
+};
+
 /** A family's own shield, or null to use the shared round shield. */
 export function trophyShield(K, setId) {
   const fam = trophyFamily(setId);
@@ -1034,6 +1170,13 @@ export function trophyBookCover(K, c, setId) {
     bloom(c, [1, 8, 16], 6.5, 1, 1, 694);
     for (const [x, z] of [[-8, 3], [8, 3], [-8, 28], [8, 28]]) spike(c, [x, 6, z], [x, 9, z], [x * 0.7, 10, z + (z < 16 ? 3 : -3)], 1.4, V_THORN, { ridges: 0 });
     for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, V_THORN, { ridges: 3, seed: 695 });
+  } else if (fam === 'quag') {
+    face((x, z) => (Math.abs(vnoise(x * 0.3, 6, z * 0.3, 810) - 0.5) < 0.03 ? { c: QUAG.wisp } : quagHide(x, 6, z, 811)));
+    K.ball(c, 1, 6, 16, 6.4, (x, y, z) => J(hash3(x, y, z, 812) < 0.3 ? QUAG.rust : QUAG.iron, x, y, z, 813, 0.05), false, 1.2, 0.4);
+    qBall(c, [1, 8, 16], 3.8, wispCol, true, 0.8);
+    for (const [x, z] of [[-3, 12], [5, 12], [-3, 20], [5, 20]]) for (let y = 7; y <= 11; y++) c.set(x, y, z, J(QUAG.rustHi, x, y, z, 814, 0.04));
+    for (const [x, z] of [[-8, 4], [8, 27]]) qBall(c, [x, 7, z], 1.3, QUAG.barnacleHi);
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, Q_TOOTH, { ridges: 0, seed: 815 });
   } else {
     face((x, z) => (Math.abs(vnoise(x * 0.3, 3, z * 0.3, 438) - 0.5) < 0.03 ? { c: YETI.glow } : J(hash3((x + z) >> 2, (z - x) >> 2, 0, 439) < 0.5 ? YETI.leather : YETI.hide, x, 6, z, 440, 0.05)));
     crystal(c, [1, 9, 16], [0, 1, 0], 6, 4, Y_ICE, { sides: 6 });
