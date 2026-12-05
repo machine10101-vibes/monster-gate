@@ -1008,7 +1008,10 @@ function buildScorch(seed) {
       const d = Math.hypot(x + 0.5 - S / 2, z + 0.5 - S / 2) / (S / 2);
       const rays = 0.75 + Math.abs(Math.sin(Math.atan2(z - S / 2, x - S / 2) * 5 + seed)) * 0.3;
       if (d > rays) continue;
-      M.set(x, 0, z, hash3(x, 0, z, seed) > 0.95 ? 0x9ab8d0 : J(d < 0.4 ? ROCK.scorch : 0x4a4a3e, x, 0, z, 899, 0.06));
+      // Burnt black only at the strike, browning out through singed turf to a ragged edge that lets the grass through.
+      const h = hash3(x, 0, z, seed);
+      if (d > rays * 0.62 && h < (d / rays - 0.62) * 2.2) continue;
+      M.set(x, 0, z, h > 0.97 ? 0x9ab8d0 : J(d < 0.12 ? 0x2e2a24 : d < 0.45 ? 0x4e4636 : 0x5e6a3c, x, 0, z, 899, 0.06));
     }
   return bundle([[M, 0.16, S / 2, 0, S / 2]]);
 }
@@ -1046,7 +1049,7 @@ export function placeAerieGate(world) {
   world.putAt(buildCairn(2), cairn.x, cairn.z, 0.7, 1);
   world.circle(cairn.x, cairn.z, 1.4);
   const scorch = buildScorch(4);
-  for (const [b, s, k] of [[8, 3, 1.4], [-6, -7, 1], [2, 9, 1.2]]) {
+  for (const [b, s, k] of [[8, 3, 1.1], [-6, -7, 0.8], [2, 9, 0.9]]) {
     const p = at(b, s);
     world.putAt(scorch, p.x, p.z, b, k, { y: world.heightAt(p.x, p.z) + 0.02 });
   }
