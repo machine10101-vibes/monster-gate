@@ -63,9 +63,9 @@ test('the admin function serves the tracker to the guild master only, and the le
   const fn = src('../supabase/functions/admin/index.ts');
   assert.match(fn, /if \(body\.op === "subscriptions"\) \{\s*const user = await seatStaff\(admin, body\);[\s\S]*?user\.role !== "master"[\s\S]*?return subscriptions\(admin\);/);
   assert.match(fn, /allRows\(admin, "memberships", "user_id, expires_at", "user_id"\)/);
-  assert.match(fn, /allRows\(admin, "membership_payments", "tx_hash, user_id, chain, product, amount_atomic::text, created_at", "tx_hash"\)/);
+  assert.match(fn, /allRows\(admin, "membership_payments", "tx_hash, user_id, chain, product, amount_atomic::text, quote_id, created_at", "tx_hash"\)/);
   const view = src('../src/admin/view.js');
-  for (const label of ['Active subscriptions', 'Inactive subscriptions', 'Total KLV paid', 'KLV paid this month']) assert.ok(view.includes(label), label);
+  for (const label of ['Active subscriptions', 'Inactive subscriptions', 'Total sales', 'Sales this month', 'Paid in ${esc(c.symbol)}', 'Purchase log', 'Subscribers']) assert.ok(view.includes(label), label);
   assert.match(view, /if \(ui\.tab === 'subscriptions'\) return subscriptionsHtml\(ui\);/);
   assert.match(view, /\$\{subscriptionCards\(ui\.subscriptions\)\}/, 'on the dashboard too');
   assert.match(src('../src/admin/main.js'), /if \(state\.canPromote\) \{\s*state\.passCodes = await loadPassCodes\(session\);/);
@@ -102,4 +102,53 @@ test('a hunter whose screen is ahead of the saved account gets a sync and a retr
   assert.match(g, /\^Requires \.\* \\\(your saved level is \\d\+\\\)/);
   assert.match(g, /g\.scheduleAccountSave\?\.\(\{ force: true \}\)/);
   assert.match(g, /localLevelMeets\(n, catchId\)/);
+});
+
+test('every purchase in KLV, CRO or SOL is logged with its dollar price, buyer and transaction, and totals add up', async () => {
+  const { purchaseLog } = await import('../supabase/functions/_shared/subscriptions.js');
+  const quotes = new Map([
+    ['q1', { usd_amount: 5, duration_days: 30 }],
+    ['q2', { usd_amount: 3, duration_days: 0 }],
+    ['q3', { usd_amount: 48, duration_days: 365 }],
+  ]);
+  const people = new Map([['a', { email: 'ann@example.com', name: 'Ann' }], ['b', { email: 'bea@example.com', name: 'Bea' }]]);
+  const payments = [
+    { tx_hash: 'klvtx1', user_id: 'a', chain: 'klv', product: 'gatepass', amount_atomic: '1411290000', quote_id: 'q1', created_at: '2026-11-25T00:00:00Z' },
+    { tx_hash: '0xabc', user_id: 'b', chain: 'cro', product: 'slot', amount_atomic: '31280000000000000000', quote_id: 'q2', created_at: '2026-12-05T11:55:53Z' },
+    { tx_hash: 'solsig', user_id: 'b', chain: 'sol', product: 'gatepass', amount_atomic: '350000000', quote_id: 'q3', created_at: '2026-12-06T10:00:00Z' },
+  ];
+  const memberships = [
+    { user_id: 'a', expires_at: new Date(now - day).toISOString() },
+    { user_id: 'b', expires_at: new Date(now + 300 * day).toISOString() },
+    { user_id: 'c', expires_at: new Date(now + 4 * day).toISOString() },
+  ];
+  const s = summarizeSubscriptions({ memberships, payments, quotes, people, now });
+  assert.equal(s.usdTotal, 56);
+  assert.equal(s.usdMonth, 51, 'December: the CRO slot and the SOL year');
+  assert.equal(s.usdSlots, 3);
+  assert.equal(s.usdGatePass, 53);
+  assert.equal(s.buysMonth, 2);
+  assert.deepEqual(Object.fromEntries(Object.entries(s.chains).map(([id, c]) => [id, [c.symbol, c.payments, c.usd]])), { klv: ['KLV', 1, 5], cro: ['CRO', 1, 3], sol: ['SOL', 1, 48] });
+  assert.equal(s.chains.cro.total, '31.28');
+  assert.equal(s.chains.sol.total, '0.35');
+  const [first, second, third] = s.purchases;
+  assert.deepEqual([first.label, first.symbol, first.usd, first.hunter, first.email], ['Gate Pass · 12 months', 'SOL', 48, 'Bea', 'bea@example.com']);
+  assert.equal(first.url, 'https://solscan.io/tx/solsig');
+  assert.deepEqual([second.label, second.symbol, second.amount, second.usd], ['Character slot', 'CRO', '31.28', 3]);
+  assert.equal(second.url, 'https://explorer.cronos.org/tx/0xabc');
+  assert.deepEqual([third.label, third.symbol], ['Gate Pass · 1 month', 'KLV']);
+  assert.equal(s.usdMonths.find((m) => m.key === '2026-12').usd, 51);
+  assert.deepEqual(s.usdMonths.find((m) => m.key === '2026-12').chains, { CRO: 1, SOL: 1 });
+  const subs = Object.fromEntries(s.subscribers.map((r) => [r.userId, r]));
+  assert.deepEqual([subs.b.status, subs.b.kind, subs.b.usd, subs.b.slotBuys, subs.b.gatepassBuys], ['active', 'paid', 51, 1, 1]);
+  assert.deepEqual([subs.a.status, subs.a.kind, subs.a.usd], ['ended', 'paid', 5]);
+  assert.deepEqual([subs.c.status, subs.c.kind, subs.c.usd], ['active', 'free', 0]);
+  assert.equal(s.subscribers[0].userId, 'c', 'the active pass ending soonest is listed first');
+  assert.equal(purchaseLog([{ chain: 'cro', amount_atomic: '0' }]).length, 0, 'empty payments are skipped');
+
+  const { subscriptionsHtml } = await import('../src/admin/view.js');
+  const html = subscriptionsHtml({ subscriptions: { ...s, referralPayouts: [] } });
+  for (const text of ['Paid in KLV', 'Paid in CRO', 'Paid in SOL', 'cro-logo.png', 'sol-logo.png', 'Purchase log', 'Character slot', 'Gate Pass · 12 months', 'bea@example.com', 'https://explorer.cronos.org/tx/0xabc', 'Subscribers', '$56.00', 'Free pass']) {
+    assert.ok(html.includes(text), text);
+  }
 });
