@@ -1,6 +1,7 @@
 import { hash3, jitter, shade, mix } from '../engine/voxel.js';
-import { curve, tube } from './monsterKit.js';
-import { HILT, prof, outline, emboss, grip, wraps, stamp, forged } from './greatswordKit.js';
+import { curve, tube, clamp01 } from './monsterKit.js';
+import { HILT, prof, ramp, outline, emboss, grip, wraps, stamp, forged } from './greatswordKit.js';
+import { shaft, staffGrip, band, sculpt, ball3, limb3, box3, melt3, cut3, pair3, join3, dangle, motes } from './staffKit.js';
 
 const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -184,64 +185,72 @@ function tigerSpear(K) {
   return c.done();
 }
 
+/**
+ * Deadman's Staff: a pirate's skull, still in its bandana, over crossed bones on a shaft of bone bound in red
+ * cord and ringed in gold. Witchfire burns in the sockets and trails up off the crown. The face looks along +y.
+ */
 function boneStaff(K) {
   const T = CURSED;
   const c = K.ctx();
-  for (let z = -14; z <= 86; z++) {
-    const joint = z % 15 === 0 || z % 15 === 1;
-    K.rod(c, z, z, joint ? 2.7 : 2.0, (x, y, zz) => J(joint ? T.guardHi : (x + y > 0 ? T.wood : shade(T.wood, 0.92)), x, y, zz, 170, 0.04));
+  const GOLD = 0xd2a22c;
+  const GOLD_HI = 0xffd95a;
+  const RED = 0xa82424;
+  const GHOST = [0xa8ffc8, 0x4cf08a, 0x1fd868, 0x0ea850];
+  const bone = (seed) => (x, y, z) => {
+    const h = hash3(x >> 1, y >> 1, z >> 2, seed);
+    return J(h < 0.14 ? T.wrapLo : h < 0.5 ? T.wood : T.guardHi, x, y, z, seed + 1, 0.035);
+  };
+  // Foot: the knuckle end of a long bone.
+  sculpt(c, [-5, 4, -4, 3, -20, -11], melt3(1.2, ball3(-1.7, 0, -15.5, 2.5), ball3(1.7, 0, -15.5, 2.5), limb3([0, 0, -15], [0, 0, -11], 2.1)), (p) => bone(170)(p.x, p.y, p.z));
+  // Shaft: one long bone, swelling at three old breaks that were bound in gold.
+  shaft(c, -12, 86, (f) => 2 + (f > 0.92 ? (f - 0.92) * 9 : 0), bone(171));
+  staffGrip(c, { wrap: wraps.cord(0x7a1818, 0x420d0d, 0.55, 172), ferrule: GOLD, riser: GOLD_HI });
+  for (const z of [44, 60, 76]) {
+    shaft(c, z - 2, z + 3, prof([0, 2], [0.5, 2.9], [1, 2]), bone(173));
+    band(c, z, 2.9, GOLD, { h: 2, seed: 174 });
   }
-  K.wrapRod(c, { wrap: 0x6a1616, wrapLo: 0x3a0c0c }, -6, 22, 2.3);
-  K.ringAt(c, -6, 2.3, 0xd2a22c, 1);
-  K.ringAt(c, 22, 2.3, 0xd2a22c, 2);
-  K.pommelAt(c, T, -14, 'horn', T.glow);
-  K.rod(c, 84, 91, 3.6, (x, y, z) => J(z === 87 ? 0xffd95a : 0xd2a22c, x, y, z, 171, 0.04));
-  K.rod(c, 80, 82, 3, (x, y, z) => J(0xd2a22c, x, y, z, 172, 0.04));
-
-  const bone = (x, y, z, s) => J(((x + z) & 3) === 0 ? T.wrapLo : T.guardHi, x, y, z, s, 0.03);
+  // Doubloons on cords under the top band.
+  for (const [x, y, l] of [[3, 0, 4], [-4, 0, 6], [0, 3, 5]]) {
+    dangle(c, [x, y, 75], l, 0x3a0c0c, (cc, cx, cy, cz) => {
+      for (let k = -1; k <= 1; k++) for (let i = -1; i <= 1; i++) if (Math.abs(i) + Math.abs(k) < 2) cc.set(cx + (y ? i : 0), cy + (y ? 0 : i), cz - 1 + k, i || k ? GOLD : GOLD_HI);
+    });
+  }
+  // A gold crown for a collar.
+  shaft(c, 83, 90, prof([0, 3], [0.4, 3.7], [1, 4.4]), (x, y, z) => J(z === 86 ? GOLD_HI : GOLD, x, y, z, 175, 0.04));
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    for (let k = 0; k < 3; k++) c.set(Math.floor(Math.cos(a) * 4.3), Math.floor(Math.sin(a) * 4.3), 91 + k, k === 2 ? GOLD_HI : GOLD);
+  }
+  // Crossed bones behind the skull.
   for (const dir of [-1, 1]) {
-    const x0 = dir * 11;
-    for (let k = 0; k <= 26; k++) {
-      const t = k / 26;
-      const x = lerp(-x0, x0, t);
-      const z = 94 + t * 20;
-      K.ball(c, x, 3.5, z, k === 0 || k === 26 ? 2.2 : 1.35, (xx, yy, zz) => bone(xx, yy, zz, 173));
-    }
-    for (const ex of [dir * 11.5, dir * -11.5]) {
-      const ez = ex * dir > 0 ? 114 : 94;
-      for (const o of [-1.4, 1.4]) K.ball(c, ex + o * 0.8, 3.5, ez + (ez > 100 ? 1.3 : -1.3), 1.5, (xx, yy, zz) => J(T.guardHi, xx, yy, zz, 174, 0.03));
-    }
+    const a = [dir * -12.5, -3, 95];
+    const b = [dir * 12.5, -3, 121];
+    const ends = [a, b].flatMap(([x, y, z], i) => [ball3(x - dir * 1.6, y, z + (i ? 0.9 : -0.9) * 1.7, 2.3), ball3(x + dir * 1.6, y, z + (i ? 1 : -1) * 0.2, 2.3)]);
+    sculpt(c, [-16, 15, -6, 0, 91, 125], melt3(1, limb3(a, b, 1.7), ...ends), (p) => bone(176 + dir)(p.x, p.y, p.z));
   }
-  const sx = 0;
-  const sy = 0;
-  const sz = 106;
-  K.ball(c, sx, sy, sz, 7, (x, y, z, d) => {
-    const fy = -(y + 0.5);
-    const dx = x + 0.5;
-    const dz = z + 0.5 - sz;
-    const eye = fy > 3.2 && dz > -1.5 && dz < 3.2 && Math.abs(Math.abs(dx) - 2.6) < 1.7;
-    if (eye) return null;
-    const nose = fy > 4.6 && dz < -0.8 && dz > -3.4 && Math.abs(dx) < 1.2;
-    if (nose) return null;
-    if (dz < -3.2 && (fy < 2 || Math.abs(dx) > 4.5)) return null;
-    if (dz < -2.4 && Math.abs(dx) > 5.2) return null;
-    return J(d > 0.86 ? shade(T.guardHi, 0.86) : T.guardHi, x, y, z, 175, 0.035);
-  }, false, 0.95, 1);
-  for (let i = -3; i <= 3; i++) {
-    const tx = i * 1.05;
-    for (let k = 0; k < 3; k++) c.set(Math.round(tx), -6 + 0, sz - 4 - k, i % 2 ? T.wrapLo : T.guardHi);
-    for (let k = 0; k < 4; k++) c.set(Math.round(tx), -5, sz - 4 - k, i % 2 ? 0x33281c : T.guardHi);
-  }
-  for (const sxx of [-1, 1]) {
-    K.ball(c, sxx * 2.6, -3.2, sz + 1.4, 1.5, T.glow, true);
-    c.set(Math.round(sxx * 2.6 - (sxx > 0 ? 0 : 1)), -5, sz + 1, T.glow2, true);
-  }
-  for (let k = 0; k < 13; k++) {
-    const t = k / 12;
-    const w = Math.sin(t * 5) * 2.4 * t;
-    K.ball(c, w, 0.5 + Math.cos(t * 4) * 1.2, 114 + k * 1.5, lerp(2.2, 0.5, t), (x, y, z, d) => (d < 0.4 ? 0xe6ffe8 : d < 0.75 ? T.glow2 : T.glow), true, 1.4, 1);
-  }
-  for (let a = 0; a < 5; a++) K.ball(c, Math.cos(a * 1.26) * 11, Math.sin(a * 1.26) * 6 - 2, 100 + a * 5, 1.2, T.glow, true);
+  // The skull.
+  const Z = 108;
+  const holes = join3(pair3(ball3(2.9, 6.3, Z - 0.6, 2.3, 2.8, 2.1)), ball3(0, 7.4, Z - 4.3, 1.1, 1.7, 1.5));
+  const skull = cut3(melt3(1.3, ball3(0, 0, Z + 1, 6.6, 7.2, 6.6), box3(0, 2.8, Z - 6.4, 3.9, 3.7, 2.7, 1.6)), holes, pair3(ball3(6.6, 3.2, Z - 3.6, 1.9)));
+  // The neck of the shaft runs up into it.
+  shaft(c, 87, Z - 8, 2.2, bone(184));
+  sculpt(c, [-8, 7, -8, 8, Z - 10, Z + 8], skull, (p) => {
+    const { x, y, z, px, py, pz, d } = p;
+    // Teeth along the jaw, one of them gold.
+    if (pz < Z - 7.4 && py > 3.6 && d < 1.6) return x === 1 ? GOLD_HI : (x & 1) ? 0x2a2018 : 0xfffbe8;
+    // The bandana, tied low over the brow.
+    if (holes(px, py, pz) >= 0.6 && d < 1.5 && pz > Z + 2.4 - py * 0.22) return J(hash3(x >> 1, y >> 1, z >> 1, 177) < 0.16 ? 0xe8d8b0 : pz < Z + 3.6 - py * 0.22 ? shade(RED, 0.7) : RED, x, y, z, 178, 0.05);
+    if (holes(px, py, pz) < 0.6) return J(0x2a2418, x, y, z, 185, 0.05);
+    return bone(179)(x, y, z);
+  });
+  // The knot of the bandana and its two tails.
+  K.ball(c, 6.8, -1.5, Z + 3.5, 1.7, (x, y, z) => J(shade(RED, 0.8), x, y, z, 180, 0.05));
+  for (const [dx, l] of [[1.2, 9], [-0.4, 7]]) tube(c, curve((t) => [7.4 + dx * t * 2, -2 - t * 1.5, Z + 3 - t * l], l), (t) => lerp(1.3, 0.7, t), (t, d, x, y, z) => J(t > 0.85 ? 0xe8d8b0 : RED, x, y, z, 181, 0.06));
+  // Witchfire: in the sockets, and trailing up off the crown.
+  for (const sx of [-1, 1]) K.ball(c, sx * 2.9, 5, Z - 0.6, 1.5, (x, y, z, d) => (d < 0.6 ? GHOST[0] : GHOST[1]), true);
+  tube(c, curve((t) => [Math.sin(t * 5.2) * 2.6 * t, -1 + Math.cos(t * 4) * 1.5 * t, Z + 7 + t * 14], 17), (t) => lerp(3.6, 0.5, t ** 0.7), (t, d) => ({ c: ramp(GHOST.map((col, i) => [i / 3, col]), clamp01(t * 0.9 + d * 0.35)), g: true }));
+  tube(c, curve((t) => [-3 - t * 3, -3 + t, Z + 5 + t * 9], 10), (t) => lerp(1.8, 0.4, t), (t) => ({ c: t < 0.4 ? GHOST[1] : GHOST[2], g: true }));
+  motes(c, [0, 0, Z + 12], 8, 14, 14, [GHOST[1], GHOST[2], GHOST[0]], 183, 0.6);
   return c.done();
 }
 

@@ -4,6 +4,7 @@
  */
 import { J, lerp, shade, mix, hash3, sweep, curve, tube, horn, teethRow, eyeGem, bowShape, crossbowShape } from './monsterKit.js';
 import { HILT, prof, outline, emboss, inlay } from './greatswordKit.js';
+import { shaft, staffGrip, sculpt, ball3, limb3, box3, join3, melt3, cut3, pair3, narrow3, orb, dangle, motes } from './staffKit.js';
 
 const P = {
   grn: 0x56702e, grnLo: 0x3d5222, grnHi: 0x6f8a3a, tan: 0xb39a68,
@@ -225,21 +226,71 @@ function rexCrossbow(K) {
   });
 }
 
-/** A bone staff crowned with a small rex skull; the amber eye still burns. */
+/**
+ * Amber Eye Staff: a young rex's skull lashed to a shaft of its own bone, jaws agape round the amber fire it
+ * still spits, eyes still lit. Toe claws stand behind the skull like a crest and fangs hang from the lashings.
+ * The snout points along +y.
+ */
 function rexStaff(K) {
   const c = K.ctx();
-  K.rod(c, -14, 86, 2, (x, y, z) => J(z % 12 === 0 ? P.boneLo : P.bone, x, y, z, 726, 0.04));
-  hideGrip(K, c, -6, 26, 2.2);
-  for (const z of [46, 66]) K.rod(c, z, z + 3, 2.6, hideCol);
-  horn(c, curve((t) => [0, 0, -14 - t * 6], 6), 2.6, 0.8, BONE, { ridges: 2 });
-  // Skull: cranium, long snout, open jaw lined with teeth, pointing forward (+y face).
-  K.ball(c, 0, 0, 96, 7.6, (x, y, z) => J(hash3(x >> 1, y >> 1, z >> 1, 727) < 0.15 ? P.boneLo : P.bone, x, y, z, 728, 0.04));
-  tube(c, curve((t) => [0, 3 + t * 9, 98 - t * 2], 10), (t) => lerp(6.4, 4.4, t), (t, d, x, y, z) => J(P.bone, x, y, z, 729, 0.04));
-  tube(c, curve((t) => [0, 2 + t * 8, 92 - t * 2], 9), (t) => lerp(4.2, 3, t), (t, d, x, y, z) => J(P.boneLo, x, y, z, 730, 0.04));
-  teethRow(c, [-3.6, 6, 95], [-3.6, 13, 95], 4, [0, 0, -1], 2.6, 0.8, { body: P.fang, tip: 0xffffff }, 731);
-  teethRow(c, [3.6, 6, 95], [3.6, 13, 95], 4, [0, 0, -1], 2.6, 0.8, { body: P.fang, tip: 0xffffff }, 732);
-  for (const sx of [-1, 1]) eyeGem(c, [sx * 5.6, 3, 99], 2.2, P.eye, P.pupil, P.boneDark);
-  K.orb(c, 0, 10, 94, 2.6, P.eyeHi, P.eye, 0xff7a1a);
+  const FIRE = [0xffd860, 0xffa818, 0xff7a10, 0xe04a08];
+  const bone = (seed) => (x, y, z) => {
+    const h = hash3(x >> 1, y >> 1, z >> 2, seed);
+    return J(h < 0.16 ? P.boneLo : h > 0.82 ? P.fang : P.bone, x, y, z, seed + 1, 0.04);
+  };
+  const lash = (x, y, z, ang) => J(Math.floor(z + ang * 1.4) & 1 ? P.tan : shade(P.tan, 0.7), x, y, z, 733, 0.05);
+  // Foot: a toe claw.
+  horn(c, curve((t) => [t * t * 3, 0, -13 - t * 9], 10), 2.7, 0.5, CLAW, { ridges: 3, seed: 734 });
+  shaft(c, -15, -12, 3, (x, y, z) => J(P.boneLo, x, y, z, 735, 0.04));
+  // Shaft: a long bone, thick at both ends, with growth rings.
+  shaft(c, -12, 96, prof([0, 2.5], [0.08, 2.05], [0.84, 2.05], [1, 2.9]), (x, y, z) => (z % 13 === 0 ? J(P.boneLo, x, y, z, 726, 0.04) : bone(727)(x, y, z)));
+  staffGrip(c, { wrap: hideCol, ferrule: P.bone, riser: P.fang });
+  // Two hide sleeves lashed on with sinew; fangs and a claw swing from the upper one.
+  for (const z0 of [40, 62]) {
+    shaft(c, z0, z0 + 7, 2.6, hideCol);
+    shaft(c, z0 - 1, z0 - 1, 2.75, lash);
+    shaft(c, z0 + 8, z0 + 8, 2.75, lash);
+  }
+  for (const [x, y, l, claw] of [[3, 0, 3, 0], [-4, 0, 5, 1], [0, -4, 4, 0], [0, 3, 6, 0]]) {
+    dangle(c, [x, y, 61], l, shade(P.tan, 0.6), (cc, cx, cy, cz) => tube(cc, curve((t) => [cx + 0.5 + (claw ? -t * t * 2 : 0), cy + 0.5, cz - t * 6], 6), (t) => lerp(1.35, 0.4, t), (t, d, xx, yy, zz) => J(claw ? (t > 0.7 ? P.clawTip : P.claw) : t > 0.6 ? 0xffffff : t < 0.15 ? P.gum : P.fang, xx, yy, zz, 736, 0.03)));
+  }
+  // A collar of fangs, points down, under the skull.
+  shaft(c, 84, 88, 2.9, lash);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    tube(c, curve((t) => [Math.cos(a) * (3.3 + t * 1.6), Math.sin(a) * (3.3 + t * 1.6), 85 - t * 5], 5), (t) => lerp(1.2, 0.4, t), (t, d, x, y, z) => J(t > 0.55 ? 0xffffff : P.fang, x, y, z, 737, 0.03));
+  }
+  // The skull: deep and narrow, brow ridges over the sockets, windows behind them, jaws agape.
+  const Z = 96;
+  const upper = cut3(
+    melt3(1.6, ball3(0, -1, Z + 9, 5, 5.8, 5.2), narrow3(limb3([0, 2, Z + 9], [0, 16, Z + 7.2], 5.2, 3.3), 1.2), pair3(ball3(3.4, 4.6, Z + 12.6, 1.9, 2.6, 1.5))),
+    box3(0, 11, Z + 2.2, 7, 9.5, 3),
+    pair3(ball3(4.6, 4.2, Z + 9.8, 2, 2.2, 2)),
+    pair3(ball3(4.8, -1.2, Z + 8.6, 1.7, 2, 2.1)),
+    pair3(ball3(2.2, 15.6, Z + 8.6, 1, 1.3, 1)),
+  );
+  const jaw = melt3(1.2, narrow3(limb3([0, -2.5, Z + 3.4], [0, 14, Z - 1.6], 2.5, 1.7), 0.78), limb3([0, -3.4, Z + 8], [0, -2.6, Z + 3.4], 2.4));
+  sculpt(c, [-7, 6, -8, 20, Z - 5, Z + 16], join3(upper, jaw), (p) => {
+    const { x, y, z, px, py, pz } = p;
+    if (pair3(ball3(4.6, 4.2, Z + 9.8, 2, 2.2, 2))(px, py, pz) < 1.1 || pair3(ball3(4.8, -1.2, Z + 8.6, 1.7, 2, 2.1))(px, py, pz) < 0.9) return J(P.boneDark, x, y, z, 738, 0.05);
+    // The roof of the mouth and the tongue side of the jaw are lit by what burns between them.
+    if (py > 1 && pz > Z + 0.6 && pz < Z + 6.4 && Math.abs(px) < 2.6) return J(0xb86a24, x, y, z, 739, 0.06);
+    return bone(728)(x, y, z);
+  });
+  for (const sx of [-1, 1]) {
+    teethRow(c, [sx * 3.5, 4.5, Z + 5.4], [sx * 2.6, 15, Z + 5], 7, [0, 0, -1], 3, 0.85, { body: P.fang, tip: 0xffffff }, 731 + sx);
+    teethRow(c, [sx * 2.9, 4.5, Z + 1.6], [sx * 2, 13, Z - 0.6], 5, [0, 0, 1], 2.4, 0.75, { body: P.fang, tip: 0xffffff }, 741 + sx);
+    eyeGem(c, [sx * 4, 4.2, Z + 9.8], 1.9, P.eye, P.pupil, null);
+  }
+  // The fire in its throat, licking out past the teeth.
+  orb(c, [0, 5, Z + 3.4], 2.9, FIRE, { kind: 'flame', seed: 742, glint: null });
+  tube(c, curve((t) => [Math.sin(t * 5) * 0.8, 6 + t * 9, Z + 3.2 + t * t * 7], 12), (t) => lerp(1.9, 0.4, t), (t, d) => ({ c: t < 0.3 ? FIRE[0] : t < 0.65 ? FIRE[1] : FIRE[2], g: true }));
+  // Toe claws lashed up behind the skull like a crest.
+  shaft(c, Z + 0, Z + 2, 3.1, lash);
+  for (const [x, lean, len, r] of [[0, 0, 22, 2.6], [-4, -0.5, 17, 2.1], [4, 0.5, 17, 2.1]]) {
+    horn(c, curve((t) => [x + lean * t * 10, -5.5 - Math.sin(t * 1.7) * 3.6 + t * t * 7, Z + 9 + t * len], len + 4), r, 0.5, CLAW, { ridges: 5, seed: 743 });
+  }
+  motes(c, [0, 8, Z + 12], 5, 10, 9, [FIRE[0], FIRE[1], FIRE[2]], 744, 0.6);
   return c.done();
 }
 

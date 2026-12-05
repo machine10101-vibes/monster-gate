@@ -1471,3 +1471,27 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - **Verified:** unauthenticated POST and GET to the function URL return HTTP 401 `MISSING_CREDENTIALS` (accepted mode: publishable), so the function boots and enforces auth; no 5xx.
 - **Not verified:** the authenticated `hunter_get` / `hunter_edit` ops (need a guild-master login); not exercised from the admin page.
 - **Rollback:** redeploy the v10 files from git `8b4d6f37^`.
+
+## 2026-12-05 02:50 UTC — War staff visuals
+- **Task:** "do the same thing for battle staffs that we did for greatswords": resculpt all nine war staffs.
+- **Change:** new `src/entities/staffKit.js` (shared shaft layout with both fist zones, turned shafts, bands, coils, solids carved from distance fields, painted orbs, cut crystals, charms, motes). All nine staffs rebuilt on it in their own files:
+  - Emberhorn (`budgestaff`): lyre of two horns with wing membrane, dragon brow and eyes, gilt talons on a burning ember, ember vein wound up the wood.
+  - Gloomcore (`darkstaff`): crescent of two thorned sickles round a cut gloom crystal, bat wings and an eye at the socket, runes up the shaft.
+  - Frostheart (`yetistaff`): three claws on a cluster of cut ice, ring of shards, fur, lashings, fangs on cords, icicles.
+  - Hearthcore (`volcstaff`): three twisting spire horns round a magma core under drifting crust, basalt crown, drips, cracked obsidian shaft.
+  - Veinheart (`varkstaff`): four gold-shod tusks caging an amber shard cluster, chitin collar with ruby eyes, vein coiled up the shaft.
+  - Riptide (`grandstaff`): coral shaft, cage of five nacre spikes round a turning ball of water, a spout and a pearl, fins at the collar.
+  - Deadman's (`bonestaff`): carved skull in a bandana over crossed bones, witchfire in the sockets and off the crown, gold crown collar, doubloons on cords.
+  - Amber Eye (`rexstaff`): carved rex skull with open toothed jaws round amber fire, lit eyes, claw crest, fang collar, hide sleeves.
+  - Maelstrom of Grandiose (`grandiosestaff`): drawn at 0.76 of the weapon voxel instead of 0.66 (now as tall as the others), grip lengthened so both fists are on hide (the left fist used to close on a vertebra), whirlpool rebuilt as a three-armed vortex round the pearl.
+- **Not changed:** stats, ids, recipes, drops, projectiles, icons, animations, server, database. The old shared staff builders in `weaponModels.js` are still there, overridden as before.
+- **Side effect, measured:** a bolt starts at the staff head, so on the two staffs that grew it starts further from the hunter: Amber Eye 1.72 m -> 2.03 m, Maelstrom 1.81 m -> 2.07 m (Emberhorn 2.06 m -> 2.10 m; the other six were not measured, their heights moved 0.06-0.2 m). All nine now start about 2.0-2.1 m out.
+- **Verification (all run on the final tree):**
+  - `npm test`: 1037/1037, including new `tests/warstaffs.test.js` (5 tests: nine staffs listed, all build with distinct silhouettes, 1.85-2.1 m tall with the foot above -0.45 m and under the detailed mesh limit, nothing but the grip within 6 cm of either fist, a lit focus in each head).
+  - `npm run build`: passed. `node server/scripts/smoke.mjs`: ok.
+  - `npm run test:persistence`: not run; persistence is not touched.
+  - Headless play-through in the real game with `budgestaff` (software rendering): equip through the gear path, move, roll, cast (ember leaves the head, slime 27 -> 14), faint and respawn with the staff still in hand, quest talk with Mira; no page or console errors.
+  - Looked at renders of every staff (front, three-quarter, side, head close-ups) and at all nine held and sheathed on the hunter in the real game.
+- **Not verified:** casting in the play-through with the other eight staffs; the staffs on other players' hunters; frame rate on real GPUs and phones (triangles per staff 43k-106k, was 29k-125k); the live site.
+- **Models:** 4.5k-8.9k voxels each; tops 1.92-2.07 m.
+- **Commit / deploy:** committed and pushed on `ccr-80cef709-3xdis5`; not merged, not deployed.

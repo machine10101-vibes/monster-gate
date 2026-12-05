@@ -4,8 +4,9 @@
  * bones, and gloom-core crystals at their hearts. Everything crescents.
  */
 import { DARK as P } from '../data/darksycle.js';
-import { J, lerp, shade, mix, sweep, curve, horn, crystal, eyeGem, scaleCol, scaleGrip, bowShape, crossbowShape, pathBlade, batWing, rune } from './monsterKit.js';
+import { J, lerp, shade, mix, sweep, curve, tube, horn, crystal, eyeGem, scaleCol, scaleGrip, bowShape, crossbowShape, pathBlade, batWing, rune } from './monsterKit.js';
 import { HILT, prof, ribbon, walk, shape, tooth, carve, emboss, disc, less, inlay, gem } from './greatswordKit.js';
+import { shaft, staffGrip, band, cutGem, motes } from './staffKit.js';
 
 const GRIP = [P.scaleLo, P.scale, P.scaleHi];
 const TRIM = P.trim;
@@ -225,31 +226,64 @@ function duskSpear(K) {
   return c.done();
 }
 
+/**
+ * Gloomcore Staff: two great sickles close into a crescent moon round a floating gloom crystal, over a socket
+ * with bat wings spread and a watching eye. Runes burn all the way up the shaft.
+ */
 function duskStaff(K) {
   const c = K.ctx();
-  const T = K.THEMES.dark;
-  K.haft(c, T, -14, 90, 2, P.scaleLo, 0);
-  scaleGrip(K, c, -6, 24, 2.2, GRIP, TRIM);
-  for (const z of [40, 58, 76]) {
-    K.ringAt(c, z, 2.3, TRIM, z);
-    rune(c, 0, 3, z + 5, P.glow, z);
-  }
+  const dusk = (x, y, z) => scaleCol(P.scaleLo, shade(P.scale, 0.8), P.scale, x + 6, y + 6, z, 4, 418);
   crescentPommel(K, c, -15);
-  K.rod(c, 86, 94, 3.8, (x, y, z) => J(z === 90 ? P.belly : TRIM, x, y, z, 412, 0.04));
-  // Two great sickles rising around the crystal, tips nearly meeting overhead.
+  shaft(c, -13, 86, prof([0, 2], [0.88, 2], [1, 2.8]), dusk);
+  staffGrip(c, { wrap: (x, y, z) => scaleCol(P.scaleLo, P.scale, P.scaleHi, x + 2, y + 2, z, 2, 230), ferrule: TRIM, riser: P.belly });
+  // Bands with studs of gloom light, and a rune on each face between them.
+  for (const z of [36, 52, 68]) {
+    band(c, z, 2, TRIM, { h: 2, studs: 4, stud: { c: P.glowHi, g: true }, seed: 419 });
+    for (const y of [2, -3]) rune(c, 0, y, z + 8, P.glow, z + y);
+  }
+  // Socket with a watching eye on each face and a bat wing spread to either side.
+  shaft(c, 82, 91, prof([0, 2.8], [0.3, 3.4], [0.6, 3.2], [1, 4.4]), (x, y, z) => J(z === 86 || z === 91 ? P.belly : TRIM, x, y, z, 412, 0.04));
+  for (const sy of [-1, 1]) eyeGem(c, [0, sy * 3.3, 87], 1.7, P.eye, P.pupil, P.belly);
+  for (const dir of [-1, 1]) batWing(c, [dir * 3, 86], [[dir * 0.95, 11], [dir * 1.45, 15], [dir * 1.95, 13], [dir * 2.45, 9]], WING, 0, 420);
+  // A yoke joins the sickles over the socket.
+  K.ball(c, 0, 0, 93.5, 4.6, (x, y, z) => J(z > 95 ? P.belly : TRIM, x, y, z, 424, 0.04), false, 0.7);
+  // The sickles: scaled spines outside, bone bellies honed toward the crystal, thorns along their backs.
+  const R = 20;
+  const A0 = 1.05;
+  const at = (dir, f) => {
+    const a = A0 - f * 2.2;
+    return [dir * (4 + R * (Math.cos(a) - Math.cos(A0))), 93 + R * (Math.sin(A0) - Math.sin(a)), a];
+  };
   for (const dir of [-1, 1]) {
     pathBlade(c, {
-      x0: dir * 3, z0: 92, a0: dir * 0.95, len: 46, turn: -dir * 2.5, side: -dir,
-      thick: (f) => Math.round(lerp(4, 2, f)),
-      width: (f) => 5 * Math.sin(Math.PI * Math.min(1, f + 0.06)) ** 0.6 * (1 - f ** 3) + 0.4,
-      paint: (p) => duskBone(p, { spineSide: dir, runeEvery: 5 }),
+      x0: dir * 4, z0: 93, a0: dir * A0, len: 44, turn: -dir * 2.2, side: -dir,
+      thick: (f) => Math.round(lerp(6, 2, f)),
+      width: (f) => 6.2 * Math.sin(Math.PI * Math.min(1, f + 0.1)) ** 0.6 * (1 - f ** 3) + 0.5,
+      paint: (p) => {
+        const { u, ed, x, y, z, top, bot } = p;
+        if (u < 0.3) return (top || bot) && (x + z) % 5 === 0 ? { c: P.glowHi, g: true } : scaleCol(P.scaleLo, P.scale, P.scaleHi, x, y, z, 2, 401);
+        if (ed < 1.1) return J(P.edge, x, y, z, 400, 0.02);
+        if (ed < 2.2 && (top || bot)) return { c: P.glow, g: true };
+        return J(shade(mix(BONE, mix(P.blade, P.belly, 0.15), u), top ? 1.04 : 0.88), x, y, z, 402, 0.03);
+      },
     });
+    for (const f of [0.16, 0.36, 0.56, 0.76]) {
+      const [x, z, a] = at(dir, f);
+      const nx = dir * Math.cos(a);
+      const nz = -Math.sin(a) + 0.35;
+      const l = 6.5 - f * 3;
+      tube(c, curve((t) => [x + nx * t * l, 0, z + nz * t * l], l), (t) => lerp(1.5, 0.4, t), (t, d, xx, yy, zz) => J(t > 0.6 ? P.edge : P.bladeDark, xx, yy, zz, 421, 0.03));
+    }
   }
-  crystal(c, [0, 0, 112], [0, 0, 1], 12, 6.2, GEM, { sides: 6 });
-  for (let a = 0; a < 5; a++) {
-    const ang = a * 1.257 + 0.3;
-    crystal(c, [Math.cos(ang) * 11, Math.sin(ang) * 11, 110 + Math.sin(a * 2.1) * 6], [Math.cos(ang) * 0.3, Math.sin(ang) * 0.3, 1], 3.2, 1.4, GEM);
+  // The gloom crystal, adrift between them, with splinters of itself in orbit.
+  const CUT = { hi: 0xdca8ff, mid: P.glow, lo: 0x6a2cc8, edge: P.glowHi };
+  cutGem(c, [0, 0, 111], [0, 0, 1], 24, 6.4, CUT, { sides: 6, waist: 0.42, seed: 422 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.5;
+    const z = 111 + Math.sin(i * 2.4) * 7;
+    cutGem(c, [Math.cos(a) * 3.4, Math.sin(a) * 10.5, z], [Math.cos(a) * 0.2, Math.sin(a) * 0.3, 1], 6, 1.5, CUT, { sides: 4, waist: 0.4, seed: 423 + i });
   }
+  motes(c, [0, 0, 112], 8, 13, 12, [P.glowHi, P.glow], 430, 0.3);
   return c.done();
 }
 

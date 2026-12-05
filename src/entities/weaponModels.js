@@ -17,7 +17,7 @@ import { duskWeapons } from './weaponsDusk.js';
 import { frostWeapons } from './weaponsFrost.js';
 import { volcWeapons } from './weaponsVolc.js';
 import { grandWeapons, TIDE_THEME } from './weaponsGrand.js';
-import { grandioseStaffVoxels } from './weaponsGrandiose.js';
+import { grandioseStaffVoxels, GRANDIOSE_SCALE } from './weaponsGrandiose.js';
 import { capeVoxels } from './capes.js';
 import { varkWeapons, VARK_THEME } from './weaponsVark.js';
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
@@ -1272,7 +1272,7 @@ const BUILDERS = {
   // Volcanum's own rare drop: a greataxe whose two blades are dragon wings.
   volcanumwing: () => ({ ...volcanumWingVoxels(KIT), size: WEAPON_SIZE * 0.66 }),
   // Grandiose's rare drop: a staff of his spine, fins cupping a whirlpool round an abyssal pearl.
-  grandiosestaff: () => ({ ...grandioseStaffVoxels(KIT), size: WEAPON_SIZE * 0.66 }),
+  grandiosestaff: () => ({ ...grandioseStaffVoxels(KIT), size: WEAPON_SIZE * GRANDIOSE_SCALE }),
   ...monsterHandHammers(KIT),
   // Two-handed monster hammers: each one sculpted from its own monster.
   ...bossTwoHammers(KIT),
