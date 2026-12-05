@@ -81,6 +81,8 @@ export const YARDS = [
   { id: 'gate-e', rect: [248, 88, 310, 116] },
   // The clearing on Wyndmere Moor round the Monster Gate to the Antlered Barrow.
   { id: 'barrow', rect: [338, -232, 382, -196] },
+  // The windswept clearing on Highreach Downs round the Monster Gate to the Thunderhold Aerie.
+  { id: 'aerie', rect: [-62, -232, -30, -198] },
 ];
 
 /** Orchards: oak rows, [x0, z0, x1, z1], spacing in units. */

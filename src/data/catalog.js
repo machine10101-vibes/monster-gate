@@ -95,10 +95,18 @@ export const MATERIALS = {
   heartsap: { name: 'Heartsap Amber', desc: 'A bead of the glowing amber sap that runs in Velthra\'s veins, warm in the hand and bright enough to read by.' },
   thornlingcane: { name: 'Thornling Cane', desc: 'A twisted cane of living briar from a Thornling\'s body, studded with red thorns.' },
   thornlingseed: { name: 'Thornling Seed', desc: 'The glowing seed at a Thornling\'s heart. It still pulses faintly, as if it would sprout given half a chance.' },
+  // Skyrend, the Tempest Gryphon (level 400) and the Stormfledglings that roost in its aerie (level 190).
+  tempesthide: { name: 'Tempest Hide', desc: 'A pelt from Skyrend\'s lion half, silver-grey dappled with slate, the hair standing on end. It crackles when you fold it and never quite lies flat.' },
+  stormplume: { name: 'Stormplume Pinion', desc: 'A flight feather from Skyrend\'s wing as long as a spear, slate-blue barred in white. Static runs along its shaft in the dark.' },
+  skyrtalon: { name: 'Skyrend Talon', desc: 'A hooked gold talon from one of the Tempest Gryphon\'s eagle feet, as long as a forearm and sharp enough to split chalk.' },
+  stormquill: { name: 'Copper Stormquill', desc: 'One of the copper lightning-rod quills from Skyrend\'s crest, green with verdigris at the root and scorched at the tip where the lightning came down it.' },
+  stormeye: { name: 'Storm Eye', desc: 'A stone of storm-gold from the Tempest Gryphon\'s skull, clouds turning slowly inside it. Hold it up and you can hear thunder a long way off.' },
+  fledgedown: { name: 'Fledgling Down', desc: 'A handful of grey down from a Stormfledgling, light as smoke and full of static. It clings to everything.' },
+  staticpin: { name: 'Static Pinfeather', desc: 'A Stormfledgling\'s pin feather still in its copper-red sheath, with a spark of static caught at the tip.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -235,6 +243,19 @@ export const DROPS = {
     { id: 'thornlingcane', chance: 0.85, qty: [1, 3], rate: 'Common' },
     { id: 'thornlingseed', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
     { id: 'briarbark', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
+  // The Tempest Gryphon sheds hide, pinions, talons and quills; its gear is forged from them.
+  skyrend: [
+    { id: 'tempesthide', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'stormplume', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'skyrtalon', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'stormquill', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'stormeye', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  stormfledgling: [
+    { id: 'fledgedown', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'staticpin', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'tempesthide', chance: 0.1, qty: [1, 1], rate: 'Rare' },
   ],
   holyknight: [
     { id: 'holydust', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
@@ -383,6 +404,15 @@ export const MONSTERS = [
   {
     id: 'velthra', name: 'Velthra, the Briar Queen', level: 380, temper: 'Imperious', style: 'Duelist', habitat: 'The Briarheart Hollow, a vault of living roots under Elmstead Wood in the Falenstine Marches, reached through the monster gate at the foot of the great elm',
     desc: 'The Queen of the Old Wood: a towering mantis grown from elm and bramble, her body lapped in dark bark and moss, her forearms two great scythes of blackthorn, her back hung with veined wing-leaves and her head crowned in blood-red roses. Amber sap glows in her joints. She slashes in a flurry, lunges to impale, drives a line of thorns up through the ground, breathes a cloud of choking pollen that slows you, and leaps across her throne room to crash down where you stand. Below half health she blooms in fury: her crown burns red, thorns burst from the ground all around her and she barely pauses between attacks. Very rarely she drops her scythe, or the bloom from her crown.',
+  },
+  {
+    id: 'stormfledgling', name: 'Stormfledgling', level: 190, temper: 'Squabbling', style: 'Skirmisher', habitat: 'The chalk galleries of the Thunderhold Aerie, under Highreach Downs in the north-west of the Falenstine Marches: take the monster gate on the open down there',
+    desc: 'A half-grown gryphon chick as big as a calf: scruffy grey down, a white bib, gold legs too big for it and pin feathers coming through that spark with static. They roost in packs on the nest ledges of the chalk galleries, and when one sees a hunter the whole roost wakes screeching. Up close they hop in to peck and rake; a few lengths off they beat their stubby wings in a gust that knocks you back; further off they shake loose a spark of static and fling it. They do not leave the aerie.',
+  },
+  {
+    id: 'skyrend', name: 'Skyrend, the Tempest Gryphon', level: 400, temper: 'Proud', style: 'Juggernaut', habitat: 'The Thunderhold Aerie, a storm-wracked eyrie in the chalk cliffs under Highreach Downs in the Falenstine Marches, reached through the monster gate on the open down beside the lightning-split oak',
+    desc: 'A colossal storm gryphon, eagle before and lion behind: slate-blue and white plumage, a mane of storm-cloud feathers, gold talons and a great hooked gold beak, and a crest of copper lightning-rod quills that glow white-hot before it strikes. Lightning crawls along its pinions. It rakes with its talons and lashes its tail, crouches and dives onto you from across its nest, buffets a gale from its wings that throws you off your feet, calls lightning down on marked circles of ground, and claps its wings over its back in a thunderclap that rings all round it. Below half health the storm wraps it: stray lightning falls round you, it rears and brings the sky down on two rings of ground about itself, and it barely pauses between attacks. Very rarely it drops a glaive of its own pinion, or the storm eye from its skull.',
+    lore: 'The shepherds of Highreach say there was always weather on the downs before there were people to name it, and that the weather had a shape. When the Marches were young the storm came down the same way every autumn, along the chalk scarp, and every autumn the lightning struck the same high place on the cliffs, until the old smiths drove copper rods into the chalk there to give it somewhere to go. The storm took the rods for its own. Something built a nest among them out of torn oaks and the bones of the herds it carried off, and in time it hatched: a gryphon with the storm in its feathers and the smiths\' copper growing from its crown. The downsfolk call it Skyrend, because the sky tears open when it flies. Its fledglings squabble in the chalk below the eyrie; no one has ever seen it raise more than one brood, and no one knows how old it is.',
   },
   {
     id: 'snowyeti', name: 'Ravenous Snow Yeti', level: 9, temper: 'Ravenous', style: 'Brawler', habitat: 'The flat-topped mountain of Rimecrown, high in the Arctic north',
@@ -693,6 +723,24 @@ GEAR.push(
   weapon('velthcrossbow', 'crossbow', 'Briarlock Arbalest', VELTH, 'A stock of lapped elm bark wound in briar, blackthorn prods and a crimson bloom over the trigger. Each bolt lands like a thorn through the ground.', { blackthorn: 1, briarbark: 4, thornlingcane: 2, queenwing: 1 }, R('crossbow', 66, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 50 }),
 );
 
+// Skyrend, the Tempest Gryphon: slate-blue and white pinions barred like a hawk's, gold talons and beak, silver
+// lion's hide, copper lightning-rod quills green at the root, and the storm-gold of its eyes. Forged from its
+// parts; none of it drops whole.
+const SKYR = 'skyrend';
+GEAR.push(
+  weapon('skyrsword', 'onesword', 'Talonbrand Saber', SKYR, 'A single hooked blade of Skyrend talon, gold at the hook, set in a guard of swept slate pinions with a copper quill at the cross and tempest hide bound round the grip.', { skyrtalon: 2, tempesthide: 2, fledgedown: 1 }, M('swordshield', 67, 2.6, 2.1, 0.36, 0.15, 9, 7, 'Sword and shield. A talon with an edge.'), { reqLevel: 49 }),
+  weapon('skyrgreatsword', 'twosword', 'Stormcaller Greatsword', SKYR, 'A long, straight blade of hammered talon gold with a copper storm-rod set down the fuller, lightning crawling along it, a guard of spread pinions and a storm eye in the pommel.', { skyrtalon: 4, tempesthide: 4, stormplume: 1, stormeye: 1 }, M('twohand', 100, 3.0, 2.6, 0.6, 0.27, 14, 11, 'Two-handed. Falls like a thunderbolt.'), { reqLevel: 55 }),
+  weapon('skyrdual', 'dual', 'Gryphon\'s Rakes', SKYR, 'A matched pair of hooked gold talons in grips of tempest hide, each with a tuft of storm-grey down at the pommel. It rakes with two; so do you.', { skyrtalon: 2, fledgedown: 3, tempesthide: 1 }, M('dual', 47, 2.3, 1.9, 0.27, 0.11, 6, 5, 'Dual swords. A gryphon\'s pair of talons.'), { reqLevel: 49 }),
+  weapon('skyrhammer', 'hammer', 'Thunderhold Maul', SKYR, 'A head of storm-dark chalk flint banded in copper round a glowing storm eye, with a crest of copper quills at the socket and gold talons curled round the haft.', { tempesthide: 6, skyrtalon: 1, stormeye: 1 }, M('swordshield', 90, 2.5, 2.0, 0.54, 0.24, 12, 10, 'One-handed. Lands like a thunderclap.'), { reqLevel: 55 }),
+  weapon('skyrspear', 'spear', 'Divebeak Spear', SKYR, 'A hooked gold point shaped like the gryphon\'s beak, on a haft of copper-banded ash with a fan of slate pinions streaming below the head.', { skyrtalon: 3, tempesthide: 2, stormplume: 1, fledgedown: 1 }, M('twohand', 75, 3.5, 1.0, 0.44, 0.19, 10, 6, 'Two-handed. The dive, on a pole.'), { reqLevel: 49 }),
+  weapon('skyrscythe', 'scythe', 'Galecleaver Scythe', SKYR, 'A long sweeping blade cut from one great slate pinion edged in talon gold, on a haft wound in tempest hide with a copper quill crackling at the socket.', { skyrtalon: 3, tempesthide: 2, stormplume: 1, stormquill: 1 }, M('twohand', 73, 2.9, 2.7, 0.56, 0.24, 12, 9, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 51 }),
+  weapon('skyrstaff', 'staff', 'Lightning-Rod Staff', SKYR, 'A tall copper lightning rod, green with verdigris, whose crown of three prongs cages a storm eye. Pinions fan out under the head. It calls bolts of lightning down the rod.', { stormeye: 1, tempesthide: 2, stormquill: 1, stormplume: 2 }, R('staff', 50, 0.62, 6, 'A war staff. Bolts of lightning.', { spell: true, proj: 'bolt', shotLabel: 'Lightning' }), { reqLevel: 49 }),
+  weapon('skyrwand', 'wand', 'Staticpin Wand', SKYR, 'A Stormfledgling\'s pin feather in a copper ferrule, a spark of static snapping at its tip.', { fledgedown: 1, staticpin: 1, stormquill: 1 }, R('wand', 35, 0.32, 4, 'A wand. Rapid crackling sparks.', { spell: true, proj: 'spark', shotLabel: 'Spark' }), { reqLevel: 47 }),
+  weapon('skyrshortbow', 'shortbow', 'Fledgling Shortbow', SKYR, 'Two short limbs of pinion shaft bound to a grip of tempest hide, fletched with fledgling down at each nock.', { fledgedown: 2, stormplume: 1, tempesthide: 1 }, R('shortbow', 45, 0.36, 5, 'A short bow. Quick, crackling shafts.'), { reqLevel: 47 }),
+  weapon('skyrbow', 'longbow', 'Skyreach Longbow', SKYR, 'A longbow whose limbs are two of Skyrend\'s great pinions over spines of talon gold, sprung from a riser of copper-banded hide with a storm-gold bead at the grip.', { skyrtalon: 2, stormplume: 2, tempesthide: 1, stormquill: 1 }, R('longbow', 61, 0.5, 8, 'A longbow. Shafts that fall like a dive.'), { reqLevel: 51 }),
+  weapon('skyrcrossbow', 'crossbow', 'Thunderbolt Arbalest', SKYR, 'A stock of tempest hide over a copper frame, talon prods swept back like wings and a copper quill for a sight. Each bolt lands like a clap of thunder.', { skyrtalon: 1, tempesthide: 4, fledgedown: 2, stormplume: 1 }, R('crossbow', 69, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 51 }),
+);
+
 const GRAND = 'grandiose';
 GEAR.push(
   weapon('grandsword', 'onesword', 'Tidecutter', GRAND, 'A curved nacre saber with a tide-scale grip and a fuller that ripples like running water.', { crownspike: 2, tidescale: 2, coralclaw: 1 }, M('swordshield', 56, 2.6, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A blade that runs like water.'), { reqLevel: 44 }),
@@ -726,6 +774,7 @@ GEAR.push(
   { id: 'morrowshield', type: 'armor', slot: 'shield', name: 'Barrowhorn Bulwark', monster: 'morrowgaunt', set: 'morrowgauntset', def: 9, reqLevel: 46, desc: 'A slab of cracked barrow bronze bound in burial chain, with a stag\'s skull for a boss: antlers sweep out across the face and grave-fire burns in the sockets.', recipe: { barrowbronze: 4, gravebone: 2, morrowantler: 1, gravelight: 1 } },
   { id: 'bellshield', type: 'armor', slot: 'shield', name: 'Belfry Bulwark', monster: 'bellwarden', set: 'bellwardenset', def: 8, reqLevel: 46, desc: 'A slab of the drowned tower\'s wall in a rim of coral plate: three lancet windows glowing sea-green, barnacles on the stone and a small bronze bell hung at the top.', recipe: { belfrystone: 5, coralplate: 2, tidelight: 1 } },
   { id: 'velthshield', type: 'armor', slot: 'shield', name: 'Briarheart Aegis', monster: 'velthra', set: 'velthraset', def: 9, reqLevel: 46, desc: 'A kite of lapped elm-bark plates bound in briar and edged with thorns, with a crimson bloom over a bead of glowing sap for a boss.', recipe: { briarbark: 6, blackthorn: 1, crimsonbloom: 1 } },
+  { id: 'skyrshield', type: 'armor', slot: 'shield', name: 'Tempest Aegis', monster: 'skyrend', set: 'skyrendset', def: 10, reqLevel: 47, desc: 'A heater shield of slate-blue pinions laid over tempest hide and rimmed in talon gold, with a pair of spread wings across its face and a storm eye for a boss under a fan of copper quills.', recipe: { tempesthide: 6, skyrtalon: 1, stormquill: 1 } },
   { id: 'yetishield', type: 'armor', slot: 'shield', name: 'Glacierplate Shield', monster: YETI_ARMOR, set: 'yetiset', def: 3, desc: 'A slab of frost-shard plate in a rime-fur rim, with a frostheart blue boss and a claw fin on each side.', recipe: { frostshard: 4, rimefur: 3, frostheart: 1 } },
 );
 
@@ -874,6 +923,28 @@ armorSetReq('velthra', 'velthracloth', 42, [
   ['legs', 'velthclothlegs', 'Bloomweave Trousers', 5, 'Soft moss-green trousers tied at the knee with briar cord.', { queenwing: 4, thornlingcane: 1 }],
   ['boots', 'velthclothboots', 'Bloomweave Slippers', 3, 'Leaf slippers with a petal at the toe and a glint of sap at the heel.', { queenwing: 2, thornlingseed: 1 }],
   ['book', 'velthbook', 'Grimoire of the Old Wood', 0, 'A tome bound in lapped elm bark, wound shut with a briar clasp. A crimson bloom grows from its cover around an amber eye of sap.', { heartsap: 1, crimsonbloom: 1, briarbark: 2, queenwing: 1 }, { mana: 92, spell: 0.24 }],
+]);
+armorSetReq('skyrend', 'skyrendset', 47, [
+  ['helm', 'skyrhelm', 'Tempest Crest', 8, 'A gryphon-headed helm of slate plate with a hooked gold beak over the brow, storm-gold eyes and a crest of copper lightning-rod quills raked back over the crown.', { tempesthide: 4, stormquill: 1, skyrtalon: 1 }],
+  ['chest', 'skyrchest', 'Tempest Cuirass', 14, 'Slate-blue plate lapped like the gryphon\'s mantle over a white breastplate scalloped in feathers, a storm eye glowing at the sternum and a pair of folded pinions down the back.', { tempesthide: 8, stormplume: 2, stormeye: 1, skyrtalon: 1 }],
+  ['arms', 'skyrarms', 'Tempest Gauntlets', 8, 'Gold-scaled vambraces like the gryphon\'s legs, with hooked talons at the knuckles and pauldrons of layered slate feathers.', { tempesthide: 4, skyrtalon: 1, fledgedown: 1 }],
+  ['legs', 'skyrlegs', 'Tempest Greaves', 11, 'Silver-grey thigh plates dappled like lion hide, with a copper rivet at each knee and down bound behind.', { tempesthide: 6, stormplume: 1, fledgedown: 2 }],
+  ['boots', 'skyrboots', 'Tempest Sabatons', 8, 'Gold-scaled sabatons with three hooked talons at the toe and one at the heel.', { tempesthide: 3, fledgedown: 2, skyrtalon: 1 }],
+]);
+armorSetReq('skyrend', 'skyrendleather', 43, [
+  ['helm', 'skyrleatherhelm', 'Stormfledge Hood', 6, 'A soft slate hood trimmed in fledgling down, a little gold beak over the brow and three copper pin feathers sparking at the crown.', { fledgedown: 2, stormplume: 2, staticpin: 1 }],
+  ['chest', 'skyrleatherchest', 'Stormfledge Jerkin', 10, 'Silver-grey hide dappled like a lion\'s, with a mantle of slate feathers over the shoulders and a white bib of down at the throat.', { tempesthide: 2, stormplume: 4, fledgedown: 4, stormquill: 1 }],
+  ['arms', 'skyrleathergloves', 'Stormfledge Gloves', 6, 'Hide gloves with gold-scaled cuffs and a talon spur at the wrist.', { fledgedown: 2, stormplume: 1, skyrtalon: 1 }],
+  ['legs', 'skyrleatherlegs', 'Stormfledge Leggings', 8, 'Dappled grey leggings with feathered knee guards and copper-buckled straps.', { stormplume: 3, fledgedown: 3 }],
+  ['boots', 'skyrleatherboots', 'Stormfledge Boots', 6, 'Soft hide boots with a fringe of slate feathers at the cuff.', { stormplume: 2, fledgedown: 2 }],
+]);
+armorSetReq('skyrend', 'skyrendcloth', 43, [
+  ['helm', 'skyrclothhood', 'Stormweave Hood', 5, 'A deep slate-blue hood barred in white like a hawk\'s wing, with a copper quill pinned at the brow and a spark of static at its point.', { stormplume: 3, stormquill: 1 }],
+  ['chest', 'skyrclothrobe', 'Stormweave Robe', 9, 'Robes of storm-grey cloth woven with white pinion bars, lightning stitched in glowing thread from the collar to a hem of cloud, a mantle of feathers and a storm eye at the clasp.', { stormplume: 6, staticpin: 2, stormeye: 1 }],
+  ['arms', 'skyrclothgloves', 'Stormweave Gloves', 4, 'Feather-cuffed gloves under wide barred sleeves, with a little cloud floating over each shoulder.', { stormplume: 2, stormquill: 1 }],
+  ['legs', 'skyrclothlegs', 'Stormweave Trousers', 6, 'Soft slate trousers tied at the knee with copper wire.', { stormplume: 4, fledgedown: 1 }],
+  ['boots', 'skyrclothboots', 'Stormweave Slippers', 4, 'Down-lined slippers with a feather at the toe and a glint of static at the heel.', { stormplume: 2, staticpin: 1 }],
+  ['book', 'skyrbook', 'Codex of the Tempest', 0, 'A tome bound in slate-blue pinions under copper corners, clasped with a gold talon. A storm eye set in its cover turns slowly, and the pages crackle when they are turned.', { stormeye: 1, stormquill: 1, tempesthide: 2, stormplume: 1 }, { mana: 96, spell: 0.25 }],
 ]);
 armorSetReq(VOLC, 'volcanumset', 40, [
   ['helm', 'volchelm', 'Cinderscale Helm', 4, 'An obsidian helm with purple spines and eyes that glow like vents.', { cinderscale: 4, spirehorn: 1, lavavein: 1 }],
@@ -1139,6 +1210,23 @@ GEAR.push(
     desc: 'A blood-red rose from Velthra\'s crown that will not wilt, its heart a bead of glowing amber sap, cupped in hooked blackthorns on a chain of twisted briar. It smells of iron and honey.',
   },
 );
+GEAR.push(
+  {
+    // Skyrend's rare drop, a glaive of its own pinion. It cannot be forged; only it drops it.
+    id: 'skyrendglaive', type: 'weapon', wtype: 'spear', name: 'Pinionbolt, Glaive of the Tempest', monster: 'skyrend', held: 'skyrendglaive', found: true, reqLevel: 57, reqAttack: 53,
+    desc: 'One of Skyrend\'s great primaries, hardened into a long curved glaive blade of slate and white edged in talon gold, on a haft of copper lightning rod green with verdigris. Lightning still crawls along the shaft of the feather.',
+    recipe: {},
+    item: { id: 'skyrendglaive', icon: 'skyrendglaive', name: 'Pinionbolt, Glaive of the Tempest', kind: 'melee', style: 'twohand', dmg: 104, reach: 3.6, arc: 1.6, dur: 0.5, hit: 0.22, stam: 12, knock: 9, held: 'skyrendglaive', desc: 'Two-handed. Its own pinion; lightning follows the cut.' },
+    stats: [['Damage', 104], ['Reach', '3.6'], ['Style', 'Two-Handed'], ['Requires', 'Attack 53, Strength 57']],
+  },
+  {
+    // Skyrend's other rare drop, the storm eye from its skull on a chain of copper. Only it drops it.
+    id: 'skyrendeye', type: 'armor', slot: 'neck', name: 'Eye of the Tempest', monster: 'skyrend', found: true, recipe: {},
+    def: 4, reqDefense: 47, reqSpirit: 35,
+    bonus: { hp: 8, mana: 46, spell: 0.11, crit: 0.07 },
+    desc: 'The storm-gold eye from Skyrend\'s skull, clouds turning slowly inside it, caged in copper quills on a chain of copper links between two small white feathers. Hold it to your ear and you can hear thunder.',
+  },
+);
 GEAR.push({
   // Volcanum's other rare drop, a necklace. It cannot be forged; only he drops it.
   id: 'volcanumheart', type: 'armor', slot: 'neck', name: 'Heart of Volcanum', monster: 'volcanum', found: true, recipe: {},
@@ -1332,6 +1420,9 @@ export const SETS = [
   set('velthraset', 'Briarheart Plate', 'velthra', 'metal', 'Warrior', { hp: 14, stamina: 24 }, 'Full set: +14 max health (7 hearts) and +24 max stamina.'),
   set('velthraleather', 'Thornling Leathers', 'velthra', 'leather', 'Ranger', { stamina: 80, crit: 0.15 }, 'Full set: +80 max stamina and +15% critical chance.'),
   set('velthracloth', 'Bloomweave Robes', 'velthra', 'cloth', 'Mage', { mana: 116, spell: 0.28 }, 'Full set: +116 max mana and +28% spell damage.'),
+  set('skyrendset', 'Tempest Plate', 'skyrend', 'metal', 'Warrior', { hp: 15, stamina: 25 }, 'Full set: +15 max health (7.5 hearts) and +25 max stamina.'),
+  set('skyrendleather', 'Stormfledge Leathers', 'skyrend', 'leather', 'Ranger', { stamina: 84, crit: 0.16 }, 'Full set: +84 max stamina and +16% critical chance.'),
+  set('skyrendcloth', 'Stormweave Robes', 'skyrend', 'cloth', 'Mage', { mana: 121, spell: 0.3 }, 'Full set: +121 max mana and +30% spell damage.'),
   set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 8, stamina: 16 }, 'Full set: +8 max health (4 hearts) and +16 max stamina.'),
   set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),

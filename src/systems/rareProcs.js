@@ -78,6 +78,21 @@ const FIRE = {
     m.afflict('slow', 2.5, 0.55);
     for (const o of near(game, m, 3)) { o.afflict('poison', 3, Math.max(1, dmg * 0.08)); o.afflict('slow', 2, 0.6); bonusHit(game, o, dmg * 0.3); }
   },
+  skyrend(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // Lightning falls out of the sky onto the foe, as on Skyrend's marked ground, and forks to whatever stands close.
+    v.bolt({ x: x + 1.5, y: gy + 14, z: z - 1 }, { x, y: gy + 0.1, z }, { color: 0xb8e4ff, width: 0.34, jag: 0.55, seg: 11, branches: 2, life: 0.3 });
+    zapBurst(game, x, y, z, 1.4);
+    for (let i = 0; i < 2; i++) v.ring(x, gy + 0.12 + i * 0.02, z, { color: i ? 0xeaf6ff : 0x6ab8ff, r0: 0.3, r1: 2.8 - i * 0.7, life: 0.4, thick: 0.2 - i * 0.05, delay: i * 0.05, fill: i ? 0 : 0.12 });
+    v.scorch(x, z, 1.4, 0x1c2030, 0.45, 2.5);
+    for (let i = 0; i < v.n(6); i++) {
+      const a = (i / 6) * TAU;
+      v.spark(x, y + 0.3, z, Math.cos(a) * 3, 2.5 + (i % 3), Math.sin(a) * 3, i % 2 ? 0xffffff : 0x8ac8ff, 0.12, 0.6, 4, 0.9);
+    }
+    game.audio?.tone?.(1200, 0.12, 'square', 0.05, -900);
+    m.afflict('stun', 0.5, 0);
+    for (const o of near(game, m, 4).slice(0, 2)) { lightningArc(game, { x, y, z }, { x: o.x, y: o.y + 1 + (o.hover || 0), z: o.z }); o.afflict('stun', 0.3, 0); bonusHit(game, o, dmg * 0.35); }
+  },
   varkarn(game, m, dmg, x, y, z) {
     const v = game.vfx, gy = game.world.heightAt(x, z);
     // The Colossus comes down on its forefeet: the ground cracks outward and vein crystal breaks through.

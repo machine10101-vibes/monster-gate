@@ -39,6 +39,8 @@ import { BELLWARDEN_COOLDOWN, BELLWARDEN_LUNGE, BELLWARDEN_RAGE, BELLWARDEN_SKIL
 import { BELLWARDEN_DEN } from '../src/data/bellwardenDen.js';
 import { VELTHRA_COOLDOWN, VELTHRA_LUNGE, VELTHRA_RAGE, VELTHRA_SKILLS, VELTHRA_STATES, velthraSkillHits, pickVelthraSkill } from '../src/data/velthra.js';
 import { VELTHRA_DEN } from '../src/data/velthraDen.js';
+import { SKYREND_COOLDOWN, SKYREND_LUNGE, SKYREND_RAGE, SKYREND_SKILLS, SKYREND_STATES, skyrendSkillHits, pickSkyrendSkill } from '../src/data/skyrend.js';
+import { SKYREND_DEN } from '../src/data/skyrendDen.js';
 
 /** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
 const GIANT_BUDGE_KIT = { skills: GIANT_BUDGE_SKILLS, cooldown: GIANT_BUDGE_COOLDOWN, rage: GIANT_BUDGE_RAGE, hits: giantSkillHits, pick: pickGiantSkill, ring: BUDGE_NEST.ring, speed: 2.8 };
@@ -55,6 +57,17 @@ const VELTHRA_KIT = {
   ring: VELTHRA_DEN.ring,
   speed: 2.8,
   lunge: VELTHRA_LUNGE,
+};
+/** Skyrend's pounce is judged where it lands, inside its ring; its lightning by the marks; `tempest` only enraged. */
+const SKYREND_KIT = {
+  skills: SKYREND_SKILLS,
+  cooldown: SKYREND_COOLDOWN,
+  rage: SKYREND_RAGE,
+  hits: (skill, x, z, yaw, px, pz) => skyrendSkillHits(skill, x, z, yaw, px, pz, 0.4, SKYREND_DEN.ring),
+  pick: pickSkyrendSkill,
+  ring: SKYREND_DEN.ring,
+  speed: 3.0,
+  lunge: SKYREND_LUNGE,
 };
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
@@ -1381,7 +1394,7 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
         continue;
@@ -1408,6 +1421,11 @@ export class World {
       }
       if (monster.type === 'velthra') {
         this.tickVelthra(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'skyrend') {
+        this.tickSkyrend(monster, target, distance, dx, dz, dt, t);
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
@@ -1491,6 +1509,11 @@ export class World {
   tickVelthra(monster, target, distance, dx, dz, dt, t) {
     const rage = monster.hp < monster.maxHp / 2;
     this.tickAreaBoss(monster, { ...VELTHRA_KIT, pick: (d, roll, last) => pickVelthraSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
+  }
+
+  tickSkyrend(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    this.tickAreaBoss(monster, { ...SKYREND_KIT, pick: (d, roll, last) => pickSkyrendSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
   }
 
   /** The brain the area-attack bosses share: wind up, strike everyone in the area, rest, keep to the ring. */

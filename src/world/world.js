@@ -21,6 +21,7 @@ import { buildVarkarnDen } from './varkarnDen.js';
 import { buildMorrowDen, placeBarrowMoor } from './morrowgauntDen.js';
 import { buildBellwardenDen, buildWreck as buildBelfryWreck } from './bellwardenDen.js';
 import { buildVelthraDen } from './velthraDen.js';
+import { buildSkyrendDen, placeAerieGate } from './skyrendDen.js';
 import { buildTideDen } from './tideDen.js';
 import { buildFishingVillage } from './fishingVillage.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
@@ -134,6 +135,7 @@ export class World {
     if (this.morrowDen?.contains(x, z)) return this.morrowDen.heightAt(x, z);
     if (this.bellwardenDen?.contains(x, z)) return this.bellwardenDen.heightAt(x, z);
     if (this.velthraDen?.contains(x, z)) return this.velthraDen.heightAt(x, z);
+    if (this.skyrendDen?.contains(x, z)) return this.skyrendDen.heightAt(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.heightAt(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.heightAt(x, z);
     if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.heightAt(x, z);
@@ -174,7 +176,7 @@ export class World {
     return this.heightAt(x, z) < WATER_Y;
   }
   zoneAt(x, z) {
-    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.morrowDen?.contains(x, z) || this.bellwardenDen?.contains(x, z) || this.velthraDen?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
+    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.morrowDen?.contains(x, z) || this.bellwardenDen?.contains(x, z) || this.velthraDen?.contains(x, z) || this.skyrendDen?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
     const land = this.landAt(x, z);
     if (!land) return ZONE.MOUNTAIN;
     const lx = Math.floor(x) - land.x0;
@@ -197,6 +199,7 @@ export class World {
     if (this.morrowDen?.contains(x, z)) return this.morrowDen.walkable(x, z);
     if (this.bellwardenDen?.contains(x, z)) return this.bellwardenDen.walkable(x, z);
     if (this.velthraDen?.contains(x, z)) return this.velthraDen.walkable(x, z);
+    if (this.skyrendDen?.contains(x, z)) return this.skyrendDen.walkable(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.walkable(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.walkable(x, z);
     if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.walkable(x, z);
@@ -557,6 +560,7 @@ export class World {
     this.morrowDen = buildMorrowDen(this);
     this.bellwardenDen = buildBellwardenDen(this);
     this.velthraDen = buildVelthraDen(this);
+    this.skyrendDen = buildSkyrendDen(this);
     this.tideDen = buildTideDen(this);
     this.fishingCharter = buildFishingCharterDen(this);
     registerCharterSpots(this);
@@ -567,6 +571,7 @@ export class World {
     this.falenstineKeep = buildFalenstineKeep(this);
     this.placeBarrowGate();
     this.placeBelfryGate();
+    this.placeAerieGate();
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
     this.den = this.cave;
     this.rift = buildRift(this);
@@ -1498,7 +1503,7 @@ export class World {
     this.streamRadius = radius;
     const pull = (obj) => {
       if (!obj) return;
-      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.morrowDen?.group || obj === this.bellwardenDen?.group || obj === this.velthraDen?.group || obj === this.tideDen?.group || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
+      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.morrowDen?.group || obj === this.bellwardenDen?.group || obj === this.velthraDen?.group || obj === this.skyrendDen?.group || obj === this.tideDen?.group || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
         for (const child of [...obj.children]) pull(child);
         return;
       }
@@ -1833,7 +1838,7 @@ export class World {
 
   /** The dens, each its own small map: the Darksycle cave, the Volcano Den, the Frozen Throne, the Budge Nest and the castle of Falenstine (the city itself is open world). */
   get dens() {
-    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen, this.morrowDen, this.bellwardenDen, this.velthraDen].filter(Boolean);
+    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen, this.morrowDen, this.bellwardenDen, this.velthraDen, this.skyrendDen].filter(Boolean);
   }
 
   /** The den whose map holds this position, if any. */
@@ -1956,6 +1961,15 @@ export class World {
       if (list?.length) this.putAt(list[i % list.length], cx, cz, a, 1.3 + (i % 2) * 0.3);
     }
     this.lightSpots.push({ x: g.x + Math.sin(g.yaw) * 2, y: this.heightAt(g.x, g.z) + 2.4, z: g.z + Math.cos(g.yaw) * 2, color: 0xff6a7a });
+  }
+
+  /**
+   * The rune gate on the open down of Highreach Downs, the north-west tile of the Falenstine Marches: the way into
+   * the Thunderhold Aerie, Skyrend's lair in the chalk cliffs. A lightning-split oak stands behind it.
+   */
+  placeAerieGate() {
+    if (!this.skyrendDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    placeAerieGate(this);
   }
 
   placeWaygate() {

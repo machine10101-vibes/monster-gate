@@ -113,6 +113,11 @@ export const GEAR_DROPS = {
     { id: 'velthrascythe', chance: 0.01 },
     { id: 'velthrabloom', chance: 0.01 },
   ],
+  // Skyrend's two rare drops: Pinionbolt (a glaive of its pinion) and the Eye of the Tempest, one kill in a hundred each.
+  skyrend: [
+    { id: 'skyrendglaive', chance: 0.01 },
+    { id: 'skyrendeye', chance: 0.01 },
+  ],
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);

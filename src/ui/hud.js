@@ -183,6 +183,12 @@ function caveMapLabels(cave) {
       { name: 'The Briarheart Hollow', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
     ];
   }
+  if (cave.kind === 'skyrend') {
+    return [
+      { name: 'Skyrend, the Tempest Gryphon', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Thunderhold Aerie', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
   if (cave.kind === 'budge') {
     return [
       { name: 'Giant Budge Dragon', x: cave.nest.x, z: cave.nest.z - 3 },

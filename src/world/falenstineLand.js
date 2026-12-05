@@ -213,7 +213,7 @@ export function regionTerrain() {
             g = 0.92 - stripe * 0.12;
             b = 0.9;
             fo = 0;
-          } else if (p > 0.45 && YARDS.some((y) => inRect(y.rect, lx, lz) && !/^(shrine|gate|tower|barrow)/.test(y.id))) {
+          } else if (p > 0.45 && YARDS.some((y) => inRect(y.rect, lx, lz) && !/^(shrine|gate|tower|barrow|aerie)/.test(y.id))) {
             tile = TILE.PATH;
             r = 0.96;
             g = 0.94;

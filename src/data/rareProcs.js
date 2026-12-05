@@ -14,6 +14,7 @@ export const RARE_PROCS = {
   yetiking: { name: 'Avalanche', bonus: 0.6, text: 'ice crashes down: bonus damage and a deep chill on everything close' },
   volcanum: { name: 'Eruption', bonus: 0.7, text: 'the ground erupts: bonus damage and a burn on everything close' },
   velthra: { name: 'Briar Bloom', bonus: 0.65, text: 'thorns burst up round the foe and a rose blooms: bonus damage, a poison and a slow on everything close' },
+  skyrend: { name: 'Thunderstrike', bonus: 0.65, text: 'lightning falls from a clear sky onto the foe: bonus damage and a stun, and it forks to the foes close by' },
   varkarn: { name: 'Quake', bonus: 0.7, text: 'the ground heaves like Varkarn landing: bonus damage and a stun on everything close' },
   grandiose: { name: 'Maelstrom', bonus: 0.6, text: 'a whirlpool opens under the foe: bonus damage, a slow, and lightning leaps to another' },
   morrowgaunt: { name: 'Grave Toll', bonus: 0.65, text: 'grasping hands of grave-fire tear up round the foe: bonus damage, a slow and a burn, and a ghost stag tramples the next foe' },
