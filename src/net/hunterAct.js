@@ -52,6 +52,8 @@ export function captureAct(p, extra = {}) {
   if (p.leapArm || p.leapT > 0) a.lp = [p.leapArm ? 1 : 0, r2(p.leapT || 0)];
   if (Math.abs(p.vy || 0) > 0.05) a.vy = r2(p.vy);
   if (p.warpSeq) a.wp = p.warpSeq % 100;
+  // Just arrived: a hunter who only now comes into view still sees the flash.
+  if (p.warpSeq && p.warpAt && Date.now() - p.warpAt < 800) a.wn = 1;
   if (extra.line) a.fl = extra.line.map(r2);
   return a;
 }
@@ -89,6 +91,7 @@ export function cleanAct(raw) {
   if (raw.vy != null) a.vy = num(raw.vy, -60, 60);
   if (Array.isArray(raw.fl) && raw.fl.length === 4) a.fl = raw.fl.map((v) => num(v, -4000, 4000));
   if (raw.wp != null) a.wp = Math.round(num(raw.wp, 0, 99));
+  if (raw.wn) a.wn = 1;
   return a;
 }
 
@@ -166,7 +169,7 @@ export function applyAct(p, act, hooks = {}) {
   }
   // A journey by waygate, tome or ship: the arrival flash the traveller saw (Player.arriveFx), once per journey.
   if (act.wp != null && act.wp !== p.warpSeen) {
-    if (p.warpSeen != null) hooks.onWarp?.();
+    if (p.warpSeen != null || act.wn) hooks.onWarp?.();
     p.warpSeen = act.wp;
   }
   if (act.vy != null) p.vy = act.vy;

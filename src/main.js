@@ -81,7 +81,7 @@ import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
 import { Journal } from './systems/journal.js';
 import { Bounties } from './systems/bounties.js';
 import { Roster, lookOptions } from './systems/roster.js';
-import { cloudClock, worldHour, worldSeconds } from './world/worldClock.js';
+import { cloudClock, sceneClock, worldHour, worldSeconds } from './world/worldClock.js';
 import { blocksShield } from './entities/weaponCombat.js';
 import { CharacterSelect } from './ui/charselect.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from './data/skills.js';
@@ -4477,6 +4477,7 @@ class Game {
     this.hud.closePanel();
     this.audio.portal();
     // The arrival flash, which other hunters see too (the act's journey count, src/net/hunterAct.js).
+    this.player.warpAt = Date.now();
     this.player.warpSeq = (this.player.warpSeq || 0) + 1;
     this.player.arriveFx();
     const banner = dest.banner || ['Travel', dest.name];
@@ -5961,7 +5962,8 @@ class Game {
     this.world.haloMat.uniforms.uScale.value = scale;
     this.world.haloMat.uniforms.uNight.value = night;
     if (this.world.lavaHaloMat) this.world.lavaHaloMat.uniforms.uScale.value = scale;
-    if (!this.campParked) this.world.update(dt, t);
+    // Water, gate glows and the windmill turn on the world clock: the same phase on every screen.
+    if (!this.campParked) this.world.update(dt, sceneClock());
 
     this.refreshHud();
     const wgate = this.world.waygate;

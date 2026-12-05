@@ -778,3 +778,43 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Root cause:** a slow software-rendered frame (SwiftShader) while the Marches streamed in; no page error.
 - **Retry reason:** screenshot timeout raised to 180 s; rerun for Quagmaw and Grimthresh only.
 - **Outcome:** see the next entry or progress.md.
+
+## 2026-12-05 — World 1 same-view sweep, iteration 1
+- **Task:** the sweep (sky, monsters, village life, journeys) so every hunter sees the same world.
+- **Attempted approach:** `npm test` after the first set of changes.
+- **Exact error:** `not ok 894 - every monster type the World 1 server spawns has a mapped attack` (`chicken plays an attack`); `not ok 1103 - snapshot buffer interpolates position and wraps yaw` and `not ok 1107 - WorldView interpolates before the game step presents a pose` (`assert.ok(Math.abs(mid.x - 5) < 1e-6)`).
+- **Root cause:** hens are now World 1 monsters and never attack (the test lists every server type); the jump threshold for stepping instead of streaking was 8, and those tests move a hunter 10–14 units in 0.2 s.
+- **Retry reason:** the attack test skips hens, with the reason; the threshold is 16 (no run, leap or knock-back covers that between two poses; any journey does).
+- **Outcome:** resolved; both files pass.
+
+## 2026-12-05 — World 1 same-view sweep, iteration 2
+- **Task:** two-browser check of the sweep.
+- **Attempted approach:** Playwright probe against the worktree's vite dev server, while still editing `src/main.js` and `src/world/world.js`.
+- **Exact error:** `[vite] (client) page reload src/main.js` mid-run; the two clients restarted and the probe could not continue.
+- **Root cause:** the dev server watches the worktree; any source edit during a probe reloads both pages.
+- **Retry reason:** finished all source edits first, then ran the probe again.
+- **Outcome:** see `agent-logs/sweep-build.md`.
+
+## 2026-12-05 — World 1 same-view sweep, iteration 3
+- **Task:** two-browser check of the sweep.
+- **Attempted approach:** the probe again at 1280x800, deviceScaleFactor 2, while builder A's own two-browser probe was running in the same sandbox.
+- **Exact error:** `page.evaluate: Target crashed`; the kernel killed a process for lack of memory (about 11 GB in use).
+- **Root cause:** two software-rendered (SwiftShader) game clients at 2x scale, twice over, do not fit in the sandbox's memory.
+- **Retry reason:** viewport cut to 480x300 (still deviceScaleFactor 2); builder A's probe left running.
+- **Outcome:** run 3 got through the sky, hens, folk and cows and their screenshots, then crashed the same way at the travel screenshot.
+
+## 2026-12-05 — World 1 same-view sweep, iteration 4
+- **Task:** the travel part of the two-browser check, run on its own.
+- **Attempted approach:** Ann travels to a spot beside Bea (not a waygate landing); the probe counted any `fx.burst` with x between 70 and 90 as her arrival flash.
+- **Exact error:** no wrong output was raised, but the result proved nothing: World 1 refused the move ("That move was too far.", the far-move check in `server/limits.js` only lets a hunter land at a waygate, den or the town return), and the 26 "flashes" were other bursts in that band.
+- **Root cause:** the probe, not the game. Looking at it found a real gap though: a hunter arriving from out of sight appears on the other screen as a new figure, and the journey count (`wp`) was then taken as "first seen", so the flash was skipped exactly when it matters most.
+- **Retry reason:** the act now carries `wn` (just arrived, for 0.8 s) so a first-seen hunter still flashes; the probe sends Ann to Glimmerfrost and back to the town return landing and counts only bursts at that landing.
+- **Outcome:** run 5: Bea saw one flash at (72, 4.2, 73) and no in-between position.
+
+## 2026-12-05 — World 1 same-view sweep, iteration 5
+- **Task:** full `npm test` before commit.
+- **Attempted approach:** the whole suite (1160 tests).
+- **Exact error:** `not ok 68 - a hen runs from the hunter who comes close, never strikes, and a penned hen stays in its pen` — `AssertionError: it ran` (`penned.x > 3.5` was false).
+- **Root cause:** the test, not the hen: during the earlier 86 ticks the penned hen pottered to a random spot in its pen, sometimes west of the hunter, so it then fled west (correctly) and never passed x 3.5. It passed alone earlier by luck of the dice.
+- **Retry reason:** the test puts the penned hen back by the east rail before the chase.
+- **Outcome:** the file passed 8 runs out of 8; full suite rerun below in `agent-logs/sweep-build.md`.

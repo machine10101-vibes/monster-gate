@@ -176,6 +176,15 @@ test('a hunter who jumps across the map steps there on other screens, with the a
   applyAct(p, { ...act, wp: 2 }, { onWarp: () => warps++ });
   applyAct(p, { ...act, wp: 3 }, { onWarp: () => warps++ });
   assert.equal(warps, 1);
+  // A hunter who arrives from beyond sight: the first act seen carries the just-arrived mark, so the flash plays.
+  const fresh = cleanAct(captureAct({ state: 'idle', stateT: 0, stateDur: 0, warpSeq: 4, warpAt: Date.now() }));
+  assert.equal(fresh.wn, 1);
+  assert.equal(cleanAct(captureAct({ state: 'idle', stateT: 0, stateDur: 0, warpSeq: 4, warpAt: Date.now() - 5000 })).wn, undefined);
+  const q = { state: 'idle', stateT: 0, stateDur: 0, endSip() {}, beginSip() {} };
+  applyAct(q, fresh, { onWarp: () => warps++ });
+  assert.equal(warps, 2, 'just arrived, first seen: the flash plays');
+  applyAct(q, fresh, { onWarp: () => warps++ });
+  assert.equal(warps, 2, 'once');
 
   let bursts = 0;
   const fx = new Proxy({}, { get: (_, k) => (k === 'burst' ? () => bursts++ : () => {}) });

@@ -48,7 +48,9 @@ test('a hen runs from the hunter who comes close, never strikes, and a penned he
       assert.ok(Math.hypot(hen.x - 90, hen.z - 90) <= 5.01, 'a meadow hen keeps near its nest');
     }
     assert.notEqual(hen.state, 'flee');
-    // A penned hen chased to the rails stops there.
+    // A penned hen chased to the rails stops there. (It has been pottering about the pen meanwhile: put it back
+    // by the east rail, so the chase runs east whatever it picked.)
+    Object.assign(penned, { x: 3.5, z: 200, goal: null });
     Object.assign(ann, { x: 1, z: 200, zone: 'Longacre' });
     for (let i = 0; i < 30; i++) {
       clock += 100;

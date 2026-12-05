@@ -70,3 +70,6 @@ export function cloudClock(ms = worldMs()) {
   const s = ms / 1000;
   return ((s % CLOUD_WRAP_S) + CLOUD_WRAP_S) % CLOUD_WRAP_S;
 }
+
+/** The clock the world's own moving parts run on (water, gate glows, the windmill): world seconds, wrapped. */
+export const sceneClock = cloudClock;

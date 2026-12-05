@@ -1827,7 +1827,7 @@ export class World {
   }
 
   update(dt, t) {
-    if (this.windmillSails) this.windmillSails.rotation.z += dt * 0.5;
+    if (this.windmillSails) this.windmillSails.rotation.z = (t * 0.5) % (Math.PI * 2);
     const crate = this.storage;
     if (crate) {
       const target = crate.open ? -1.12 : 0;

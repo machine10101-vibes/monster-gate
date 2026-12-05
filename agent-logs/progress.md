@@ -1628,3 +1628,15 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - User answers: guest entry existed only for their AI agents' testing (it stays on the dev server); the paywall (sign-in plus Gate Pass for the whole game) is intended.
 
 **Not verified:** monstergate.online fetched from here (the sandbox proxy refuses the host; the Pages workflow succeeded); a real signed-in hunt on the live site.
+
+## 2026-12-05 — World 1 same-view sweep (sky, hens, village life, journeys)
+
+**Task:** sweep everything outside builder A's (gathering, fishing, fires, level-up) and builder B's (combat flourishes, enchants, buffs, pets) areas that one hunter could see differently from another, and fix it. Full list with status: `agent-logs/sweep-build.md`; screenshots `agent-logs/sweep-shots/`.
+
+**Change:** one world clock from World 1 (`world_ms` in `welcome` and `pong`) for the hour, clouds, water/glows and the windmill; Skip +3h removed; World 1 runs every hen (meadow and Mara's pen; a hen pays 1–2 gold and 3 XP); monsters World 1 does not run are dropped on the client (no private field monsters, no private Darksycle dragon); villagers, cows and butterflies move by the world clock and fixed seeds and face the nearest hunter; travelling hunters step (no streak) and other screens play the same arrival flash, including when the traveller arrives from out of sight.
+
+**Verification:** `npm test` 1160/1160; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Two browsers with clocks 5 minutes apart: same sky hour (8.243 / 8.255), same 12 server hens, no local monsters, same villagers and cows, one arrival flash at the landing and no in-between position. `npm run test:persistence` not run (no persistence code changed).
+
+**Not fixed (stated in sweep-build.md):** Volcanum's and the Yeti King's ceiling spikes (client-run per hunter); items dropped from the bag (needs a server ground-item list); the storage crate lid; particle-level snow, ash and smoke.
+
+**Commit / deploy:** committed on the worktree branch; not pushed, not merged, not deployed.
