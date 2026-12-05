@@ -974,7 +974,7 @@ export class Player {
       const pierce = (it.style === 'crossbow' && mods.pierce) || it.proj === 'crescent' || (mods.allPierce && !focus);
       if (it.proj) {
         const sp = it.proj === 'gloom' ? 12 : it.proj === 'bolt' ? 16 : 18;
-        const lava = it.proj === 'lavabolt' || it.proj === 'waterbolt' || it.proj === 'sapbolt';
+        const lava = it.proj === 'lavabolt' || it.proj === 'waterbolt' || it.proj === 'sapbolt' || it.proj === 'wickerbolt';
         const mz = this.muzzle(f, 0.6, 1.2);
         g.spawnProjectile({ owner: 'player', kind: it.proj, spell: focus, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * (lava ? sp * 0.72 : sp), vz: mz.dz * (lava ? sp * 0.72 : sp), vy: lava ? 4.2 : 0, gravity: lava ? 14 : 0, dmg, life: it.proj === 'gloom' ? 2.6 : lava ? 1.8 : 1.5, r: lava ? 0.58 : 0.5, pierce, homing: it.proj === 'gloom' ? 3.2 : it.proj === 'wispbolt' ? 1.4 : 0, crit: aimed });
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
@@ -2096,7 +2096,7 @@ const LV_Q2 = new THREE.Quaternion();
 const LV_Q3 = new THREE.Quaternion();
 const LV_E = new THREE.Euler();
 
-const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade']);
+const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade']);
 
 const TRAIL_SPEC = {
   blade: { b: [0, 0, 0.35], t: [0, 0, 1.25], col: 0xfff2c0, hot: 0xffd27a },
@@ -2176,6 +2176,13 @@ const TRAIL_SPEC = {
   quagspear: { b: [0, 0, 1.6], t: [0, 0, 2.4], col: 0x4af0c4, hot: 0xe8fff6 },
   quagscythe: { b: [-0.1, 0, 1.4], t: [-0.69, 0, 1.05], col: 0x4af0c4, hot: 0xe8fff6 },
   quagmawspear: { b: [0, 0, 1.7], t: [0, 0, 2.57], col: 0x8ed636, hot: 0xd6ff7a },
+  grimsword: { b: [0.02, 0, 0.41], t: [0.2, 0, 1.45], col: 0xff7a1e, hot: 0xffe6a0 },
+  grimgreatsword: { b: [0, 0, 0.53], t: [-0.03, 0, 1.875], col: 0xff7a1e, hot: 0xffe6a0 },
+  grimdual: { b: [0.08, 0, 0.25], t: [0.45, 0, 0.5], col: 0xff7a1e, hot: 0xffe6a0 },
+  grimhammer: { b: [0, 0, 0.85], t: [0.05, 0, 1.54], col: 0xff7a1e, hot: 0xffe6a0 },
+  grimspear: { b: [0, 0, 1.6], t: [0, 0, 2.31], col: 0xff7a1e, hot: 0xffe6a0 },
+  grimscythe: { b: [-0.1, 0, 1.45], t: [-0.69, 0, 1.08], col: 0xff7a1e, hot: 0xffe6a0 },
+  grimthreshscythe: { b: [-0.1, 0, 1.3], t: [-0.8, 0, 1.0], col: 0xff5a12, hot: 0xfff2c0 },
   tigerclaws: { b: [0, 0, 0.25], t: [-0.3, 0, 1.05], col: 0xff9a3a, hot: 0xfff0c0 },
   tigerspear: { b: [0, 0, 1.6], t: [-0.1, 0, 2.35], col: 0xff9a3a, hot: 0xfff0c0 },
   raptorsaber: { b: [0, 0, 0.35], t: [-0.33, 0, 1.42], col: 0xd2da72, hot: 0xfff6d0 },

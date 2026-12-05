@@ -23,6 +23,7 @@ import { buildBellwardenDen, buildWreck as buildBelfryWreck } from './bellwarden
 import { buildVelthraDen } from './velthraDen.js';
 import { buildSkyrendDen, placeAerieGate } from './skyrendDen.js';
 import { buildQuagmawDen, placeFenGate } from './quagmawDen.js';
+import { buildGrimthreshDen, placeTitheBarn } from './grimthreshDen.js';
 import { buildTideDen } from './tideDen.js';
 import { buildFishingVillage } from './fishingVillage.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
@@ -138,6 +139,7 @@ export class World {
     if (this.velthraDen?.contains(x, z)) return this.velthraDen.heightAt(x, z);
     if (this.skyrendDen?.contains(x, z)) return this.skyrendDen.heightAt(x, z);
     if (this.quagmawDen?.contains(x, z)) return this.quagmawDen.heightAt(x, z);
+    if (this.grimthreshDen?.contains(x, z)) return this.grimthreshDen.heightAt(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.heightAt(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.heightAt(x, z);
     if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.heightAt(x, z);
@@ -178,7 +180,7 @@ export class World {
     return this.heightAt(x, z) < WATER_Y;
   }
   zoneAt(x, z) {
-    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.morrowDen?.contains(x, z) || this.bellwardenDen?.contains(x, z) || this.velthraDen?.contains(x, z) || this.skyrendDen?.contains(x, z) || this.quagmawDen?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
+    if (this.colosseum?.contains(x, z) || this.rift?.contains(x, z) || this.cave?.contains(x, z) || this.volcano?.contains(x, z) || this.iceDen?.contains(x, z) || this.budgeNest?.contains(x, z) || this.varkarnDen?.contains(x, z) || this.morrowDen?.contains(x, z) || this.bellwardenDen?.contains(x, z) || this.velthraDen?.contains(x, z) || this.skyrendDen?.contains(x, z) || this.quagmawDen?.contains(x, z) || this.grimthreshDen?.contains(x, z) || this.tideDen?.contains(x, z) || this.fishingCharter?.contains(x, z) || this.falenstineKeep?.contains(x, z) || this.forestBridge?.contains(x, z)) return ZONE.FIELD;
     const land = this.landAt(x, z);
     if (!land) return ZONE.MOUNTAIN;
     const lx = Math.floor(x) - land.x0;
@@ -203,6 +205,7 @@ export class World {
     if (this.velthraDen?.contains(x, z)) return this.velthraDen.walkable(x, z);
     if (this.skyrendDen?.contains(x, z)) return this.skyrendDen.walkable(x, z);
     if (this.quagmawDen?.contains(x, z)) return this.quagmawDen.walkable(x, z);
+    if (this.grimthreshDen?.contains(x, z)) return this.grimthreshDen.walkable(x, z);
     if (this.tideDen?.contains(x, z)) return this.tideDen.walkable(x, z);
     if (this.fishingCharter?.contains(x, z)) return this.fishingCharter.walkable(x, z);
     if (this.falenstineKeep?.contains(x, z)) return this.falenstineKeep.walkable(x, z);
@@ -565,6 +568,7 @@ export class World {
     this.velthraDen = buildVelthraDen(this);
     this.skyrendDen = buildSkyrendDen(this);
     this.quagmawDen = buildQuagmawDen(this);
+    this.grimthreshDen = buildGrimthreshDen(this);
     this.tideDen = buildTideDen(this);
     this.fishingCharter = buildFishingCharterDen(this);
     registerCharterSpots(this);
@@ -577,6 +581,7 @@ export class World {
     this.placeBarrowGate();
     this.placeBelfryGate();
     this.placeAerieGate();
+    this.placeSheafGate();
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
     this.den = this.cave;
     this.rift = buildRift(this);
@@ -1508,7 +1513,7 @@ export class World {
     this.streamRadius = radius;
     const pull = (obj) => {
       if (!obj) return;
-      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.morrowDen?.group || obj === this.bellwardenDen?.group || obj === this.velthraDen?.group || obj === this.skyrendDen?.group || obj === this.quagmawDen?.group || obj === this.tideDen?.group || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
+      if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.morrowDen?.group || obj === this.bellwardenDen?.group || obj === this.velthraDen?.group || obj === this.skyrendDen?.group || obj === this.quagmawDen?.group || obj === this.grimthreshDen?.group || obj === this.tideDen?.group || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
         for (const child of [...obj.children]) pull(child);
         return;
       }
@@ -1843,7 +1848,7 @@ export class World {
 
   /** The dens, each its own small map: the Darksycle cave, the Volcano Den, the Frozen Throne, the Budge Nest and the castle of Falenstine (the city itself is open world). */
   get dens() {
-    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen, this.morrowDen, this.bellwardenDen, this.velthraDen, this.skyrendDen, this.quagmawDen].filter(Boolean);
+    return [this.cave, this.volcano, this.iceDen, this.budgeNest, this.tideDen, this.fishingCharter, this.falenstineKeep, this.varkarnDen, this.morrowDen, this.bellwardenDen, this.velthraDen, this.skyrendDen, this.quagmawDen, this.grimthreshDen].filter(Boolean);
   }
 
   /** The den whose map holds this position, if any. */
@@ -1984,6 +1989,15 @@ export class World {
   placeFenGate() {
     if (!this.quagmawDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
     placeFenGate(this);
+  }
+
+  /**
+   * The rune gate in Hollin Fields, the middle tile east of the King's Road in the Falenstine Marches: it stands in the
+   * burned doorway of the old tithe barn off the Farm Road, the way down into the Last Sheaf, Grimthresh's lair.
+   */
+  placeSheafGate() {
+    if (!this.grimthreshDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    placeTitheBarn(this);
   }
 
   placeWaygate() {

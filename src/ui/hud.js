@@ -195,6 +195,12 @@ function caveMapLabels(cave) {
       { name: 'The Drowned Fen', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
     ];
   }
+  if (cave.kind === 'grimthresh') {
+    return [
+      { name: 'Grimthresh, the Wicker Harvester', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Last Sheaf', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
   if (cave.kind === 'budge') {
     return [
       { name: 'Giant Budge Dragon', x: cave.nest.x, z: cave.nest.z - 3 },

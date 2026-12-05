@@ -117,6 +117,25 @@ const FIRE = {
     m.afflict('slow', 3, 0.45);
     for (const o of near(game, m, 3.2)) { o.afflict('poison', 3, Math.max(1, dmg * 0.09)); o.afflict('slow', 2.5, 0.5); bonusHit(game, o, dmg * 0.32); }
   },
+  grimthresh(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // Roots of burning grain tear up through the ground round the foe, as in the Harvester's ring, and his crows mob it.
+    v.ring(x, gy + 0.12, z, { color: 0xff6a1a, r0: 0.3, r1: 3.2, life: 0.5, thick: 0.18, fill: 0.14 });
+    for (let i = 0; i < v.n(9); i++) {
+      const a = (i / 9) * TAU + 0.3, r = 1 + (i % 3) * 0.45;
+      v.prism(x + Math.cos(a) * r, gy, z + Math.sin(a) * r, { w: 0.14, h: 1.4 + (i % 3) * 0.5, segs: 3, color: 0xc89a3a, core: 0xffc04a, solid: true, rise: 0.05 + i * 0.01, hold: 0.18, fall: 0.35, taper: 0.25, tilt: 0.3 });
+      v.spark(x + Math.cos(a) * r, gy + 1.4, z + Math.sin(a) * r, Math.cos(a) * 0.8, 3.5, Math.sin(a) * 0.8, i % 2 ? 0xff8a1e : 0xfff2c0, 0.12, 0.7, 4, 0.7);
+    }
+    v.glow(x, y, z, 0xff8a1e, 2, 0.32, { grow: 0.6 });
+    // Crows: dark flecks wheeling in and scattering.
+    for (let i = 0; i < v.n(7); i++) {
+      const a = (i / 7) * TAU;
+      v.spark(x + Math.cos(a) * 2.4, y + 1.2, z + Math.sin(a) * 2.4, -Math.cos(a) * 4, 1.5, -Math.sin(a) * 4, i % 2 ? 0x1c1c28 : 0x3a3a52, 0.2, 0.6, 2, 1);
+    }
+    m.afflict('burn', 5, Math.max(1, dmg * 0.16));
+    m.afflict('slow', 2.5, 0.55);
+    for (const o of near(game, m, 3.4)) { o.afflict('burn', 3, Math.max(1, dmg * 0.1)); o.afflict('slow', 2, 0.6); bonusHit(game, o, dmg * 0.3); }
+  },
   varkarn(game, m, dmg, x, y, z) {
     const v = game.vfx, gy = game.world.heightAt(x, z);
     // The Colossus comes down on its forefeet: the ground cracks outward and vein crystal breaks through.

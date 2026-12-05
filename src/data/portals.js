@@ -7,6 +7,7 @@ import { BELLWARDEN_DEN } from './bellwardenDen.js';
 import { VELTHRA_DEN } from './velthraDen.js';
 import { SKYREND_DEN } from './skyrendDen.js';
 import { QUAGMAW_DEN } from './quagmawDen.js';
+import { GRIMTHRESH_DEN } from './grimthreshDen.js';
 import { TIDE_DEN } from './tideDen.js';
 import { FALENSTINE_LANDINGS, SHORE_LANDING } from './falenstine.js';
 
@@ -119,6 +120,8 @@ export const DEN_LANDINGS = [
   { id: 'skyrend-out', x: SKYREND_DEN.outer.landing.x, z: SKYREND_DEN.outer.landing.z },
   { id: 'quagmaw-in', x: QUAGMAW_DEN.spawn.x, z: QUAGMAW_DEN.spawn.z },
   { id: 'quagmaw-out', x: QUAGMAW_DEN.outer.landing.x, z: QUAGMAW_DEN.outer.landing.z },
+  { id: 'sheaf-in', x: GRIMTHRESH_DEN.spawn.x, z: GRIMTHRESH_DEN.spawn.z },
+  { id: 'sheaf-out', x: GRIMTHRESH_DEN.outer.landing.x, z: GRIMTHRESH_DEN.outer.landing.z },
   { id: 'tide-in', x: TIDE_DEN.spawn.x, z: TIDE_DEN.spawn.z },
   { id: 'tide-out', x: TIDE_DEN.outer.landing.x, z: TIDE_DEN.outer.landing.z },
   // The royal galleon: the Pirate Shore pier, Falenstine's quay, and the castle doors and stairs.

@@ -43,6 +43,8 @@ import { SKYREND_COOLDOWN, SKYREND_LUNGE, SKYREND_RAGE, SKYREND_SKILLS, SKYREND_
 import { SKYREND_DEN } from '../src/data/skyrendDen.js';
 import { QUAGMAW_COOLDOWN, QUAGMAW_LUNGE, QUAGMAW_MIRE, QUAGMAW_RAGE, QUAGMAW_SKILLS, QUAGMAW_STATES, inQuagmawPool, quagmawPools, quagmawSkillHits, pickQuagmawSkill } from '../src/data/quagmaw.js';
 import { QUAGMAW_DEN } from '../src/data/quagmawDen.js';
+import { GRIMTHRESH_COOLDOWN, GRIMTHRESH_LUNGE, GRIMTHRESH_RAGE, GRIMTHRESH_SKILLS, GRIMTHRESH_STATES, grimthreshSkillHits, pickGrimthreshSkill } from '../src/data/grimthresh.js';
+import { GRIMTHRESH_DEN } from '../src/data/grimthreshDen.js';
 
 /** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
 const GIANT_BUDGE_KIT = { skills: GIANT_BUDGE_SKILLS, cooldown: GIANT_BUDGE_COOLDOWN, rage: GIANT_BUDGE_RAGE, hits: giantSkillHits, pick: pickGiantSkill, ring: BUDGE_NEST.ring, speed: 2.8 };
@@ -82,6 +84,8 @@ const QUAGMAW_KIT = {
   speed: 2.6,
   lunge: QUAGMAW_LUNGE,
 };
+/** Grimthresh's hurled bale is judged where it comes down; `pyre` is his only once he is enraged. */
+const GRIMTHRESH_KIT = { skills: GRIMTHRESH_SKILLS, cooldown: GRIMTHRESH_COOLDOWN, rage: GRIMTHRESH_RAGE, hits: grimthreshSkillHits, pick: pickGrimthreshSkill, ring: GRIMTHRESH_DEN.ring, speed: 2.5, lunge: GRIMTHRESH_LUNGE };
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
 
@@ -1407,7 +1411,7 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
         continue;
@@ -1444,6 +1448,11 @@ export class World {
       }
       if (monster.type === 'quagmaw') {
         this.tickQuagmaw(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'grimthresh') {
+        this.tickGrimthresh(monster, target, distance, dx, dz, dt, t);
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
@@ -1558,6 +1567,15 @@ export class World {
       monster.mireAt.set(p.id, t + QUAGMAW_MIRE.tick * 1000);
       this.hurtByMonster(monster, p, QUAGMAW_MIRE.dmg, t);
     }
+  }
+
+  /**
+   * Grimthresh, the Wicker Harvester of the Last Sheaf: the shared brain with his own attacks (`reap`, `slam`,
+   * `flail`, `crows`, `bale`, `sheaves`, and `pyre` once he is enraged). The slam carries him forward.
+   */
+  tickGrimthresh(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    this.tickAreaBoss(monster, { ...GRIMTHRESH_KIT, pick: (d, roll, last) => pickGrimthreshSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
   }
 
   /** The brain the area-attack bosses share: wind up, strike everyone in the area, rest, keep to the ring. */

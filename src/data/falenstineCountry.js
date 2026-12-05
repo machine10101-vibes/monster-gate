@@ -49,6 +49,8 @@ export const ROADS = [
   { id: 'inn', name: 'Inn Lane', half: 1.8, cobble: 0, pts: [[130, -6], [146, -8], [156, 0]] },
   // Up from the end of the Farm Road, round Marrow Farm and its pond, to the barrow on Wyndmere Moor.
   { id: 'barrow', name: 'Barrow Track', half: 1.8, cobble: 0, pts: [[304, -86], [350, -84], [370, -110], [372, -150], [362, -200]] },
+  // Off the Farm Road between Hollin and Marrow, up to the burned tithe barn and the Monster Gate in its doorway.
+  { id: 'sheaf', name: 'Tithe Lane', half: 1.6, cobble: 0, pts: [[262, -71], [260, -80], [258, -85]] },
 ];
 
 /** Ponds: [x, z, radius]. */
@@ -83,6 +85,8 @@ export const YARDS = [
   { id: 'barrow', rect: [338, -232, 382, -196] },
   // The windswept clearing on Highreach Downs round the Monster Gate to the Thunderhold Aerie.
   { id: 'aerie', rect: [-62, -232, -30, -198] },
+  // The yard of the burned tithe barn in Hollin Fields, round the Monster Gate to the Last Sheaf.
+  { id: 'sheaf', rect: [246, -110, 272, -80] },
 ];
 
 /** Orchards: oak rows, [x0, z0, x1, z1], spacing in units. */

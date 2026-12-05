@@ -1,6 +1,6 @@
 -- The rare drops of the round-two Casindora monsters (1% each) join the gear World 1 may grant: Skyrend
--- (skyrendglaive, skyrendeye) and Quagmaw (quagmawspear, quagmawlantern). Nothing else in grant_world_reward
--- changes (built on 20261204190000_world_reward_casindora_drops.sql).
+-- (skyrendglaive, skyrendeye), Quagmaw (quagmawspear, quagmawlantern) and Grimthresh (grimthreshscythe,
+-- grimthreshlantern). Nothing else in grant_world_reward changes (built on 20261204190000_world_reward_casindora_drops.sql).
 CREATE OR REPLACE FUNCTION public.grant_world_reward(p_reward_id text, p_user_id uuid, p_kind text, p_item_id text, p_amount integer)
  RETURNS TABLE(granted boolean, version bigint)
  LANGUAGE plpgsql
@@ -67,7 +67,8 @@ begin
       'velthrascythe','velthrabloom',
       'bellwardenclaw','bellwardenknell',
       'skyrendglaive','skyrendeye',
-      'quagmawspear','quagmawlantern'
+      'quagmawspear','quagmawlantern',
+      'grimthreshscythe','grimthreshlantern'
     ) then
       raise exception 'invalid_gear';
     end if;
