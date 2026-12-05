@@ -350,25 +350,86 @@ function pathsTab(model, ui) {
 
 /** The real Klever (KLV) token logo, as shown on KleverScan. */
 export const KLV_LOGO = klvLogoSrc();
-const klvImg = (cls = 'klv-logo') => `<img class="${cls}" src="${KLV_LOGO}" alt="KLV" width="28" height="28" decoding="async" />`;
 
-function klvCard(label, text, hint) {
-  return `<button type="button" class="card klv-card" data-tab="subscriptions">
+/** The real token logos (public/brand): KLV from KleverScan, CRO and SOL from the Cronos and Solana brand kits. */
+const BRAND = (() => {
+  const base = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
+  return `${base.endsWith('/') ? base : `${base}/`}brand/`;
+})();
+const TOKEN_LOGOS = { KLV: KLV_LOGO, CRO: `${BRAND}cro-logo.png`, SOL: `${BRAND}sol-logo.png` };
+const tokenImg = (symbol, cls = 'klv-logo xs') => (TOKEN_LOGOS[symbol]
+  ? `<img class="${cls}" src="${TOKEN_LOGOS[symbol]}" alt="${esc(symbol)}" width="28" height="28" decoding="async" />`
+  : '');
+const usd = (n) => `$${(Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const when = (iso) => {
+  const t = Date.parse(iso || '');
+  return Number.isFinite(t) ? new Date(t).toLocaleString() : '—';
+};
+const shortTx = (tx) => (tx.length > 18 ? `${tx.slice(0, 8)}…${tx.slice(-6)}` : tx);
+
+function tokenCard(c) {
+  return `<button type="button" class="card klv-card token-card" data-tab="subscriptions">
+    <span>Paid in ${esc(c.symbol)}</span>
+    <b>${tokenImg(c.symbol, 'klv-logo sm')}<i>${esc(c.total)}</i> <em>${esc(c.symbol)}</em></b>
+    <small>${esc(usd(c.usd))} · ${esc(formatCount(c.payments))} purchases · ${esc(c.month)} ${esc(c.symbol)} this month</small>
+  </button>`;
+}
+
+function moneyCard(label, amount, hint) {
+  return `<button type="button" class="card" data-tab="subscriptions">
     <span>${esc(label)}</span>
-    <b>${klvImg('klv-logo sm')}<i>${esc(text)}</i> <em>KLV</em></b>
+    <b>${esc(usd(amount))}</b>
     ${hint ? `<small>${esc(hint)}</small>` : ''}
   </button>`;
 }
 
-/** Subscription tracker cards: active and inactive Gate Passes, total KLV paid, and KLV paid this month. */
+/** Subscription tracker cards: Gate Passes active and ended, all sales in dollars, and each token (KLV, CRO, SOL). */
 export function subscriptionCards(sub) {
   if (!sub) return '';
+  const tokens = Object.values(sub.chains || {}).map(tokenCard).join('');
   return `<div class="cards sub-cards">
     ${card('Active subscriptions', sub.active, 'data-tab="subscriptions"', `${formatCount(sub.activePaid)} paid · ${formatCount(sub.activeFree)} free pass`)}
     ${card('Inactive subscriptions', sub.inactive, 'data-tab="subscriptions"', `${formatCount(sub.expiring7d)} active ones end within 7 days`)}
-    ${klvCard('Total KLV paid', sub.totalKlv, `${formatCount(sub.payments)} payments · ${formatCount(sub.payingAccounts)} accounts`)}
-    ${klvCard('KLV paid this month', sub.monthKlv, sub.month)}
+    ${moneyCard('Total sales', sub.usdTotal, `${formatCount(sub.payments)} purchases · ${formatCount(sub.payingAccounts)} paying accounts`)}
+    ${moneyCard('Sales this month', sub.usdMonth, `${formatCount(sub.buysMonth)} purchases in ${sub.month}`)}
+    ${tokens}
   </div>`;
+}
+
+/** Every real-money purchase, newest first. */
+export function purchaseLogHtml(sub) {
+  const rows = (sub.purchases || []).map((p) => `<tr>
+      <td data-label="When"><b>${esc(when(p.at))}</b></td>
+      <td data-label="Bought"><b>${esc(p.label)}</b></td>
+      <td data-label="Paid"><b>${tokenImg(p.symbol)}${esc(p.amount)} ${esc(p.symbol)}</b><small>${p.usd == null ? '—' : esc(usd(p.usd))}</small></td>
+      <td data-label="Account"><b>${esc(p.hunter || '—')}</b><small>${esc(p.email || p.userId || '—')}</small></td>
+      <td data-label="Transaction">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer"><code>${esc(shortTx(p.tx))}</code></a>` : '—'}</td>
+    </tr>`).join('');
+  return `<section class="sheet mg-frame purchase-sheet">
+    <header><span>In-game purchases</span><h2>Purchase log</h2></header>
+    <div class="table-wrap"><table class="hunters purchase-table"><thead><tr>
+      <th>When</th><th>Bought</th><th>Paid</th><th>Account</th><th>Transaction</th>
+    </tr></thead><tbody>${rows || '<tr><td colspan="5" class="empty">No purchases yet.</td></tr>'}</tbody></table></div>
+    <p class="empty">Gate Pass terms and character slots paid in KLV, CRO or SOL, verified on-chain. The dollar price is the one quoted at checkout. Open a transaction to see it on the token's explorer.</p>
+  </section>`;
+}
+
+/** Every account with a Gate Pass (active or ended) or a purchase. */
+export function subscribersHtml(sub) {
+  const status = (r) => (r.status === 'active' ? `Active · ${formatCount(r.daysLeft)} days left` : r.status === 'ended' ? 'Ended' : 'No Gate Pass');
+  const rows = (sub.subscribers || []).map((r) => `<tr>
+      <td data-label="Account"><b>${esc(r.hunter || '—')}</b><small>${esc(r.email || r.userId)}</small></td>
+      <td data-label="Gate Pass"><b>${esc(status(r))}</b><small>${r.expiresAt ? `${r.status === 'active' ? 'Ends' : 'Ended'} ${esc(when(r.expiresAt))}` : ''}</small></td>
+      <td data-label="Kind"><b>${esc(r.kind === 'paid' ? 'Paid' : r.kind === 'free' ? 'Free pass' : '—')}</b></td>
+      <td data-label="Spent"><b>${esc(usd(r.usd))}</b><small>${esc(formatCount(r.gatepassBuys))} Gate Pass · ${esc(formatCount(r.slotBuys))} slots${r.tokens.length ? ` · ${esc(r.tokens.join(', '))}` : ''}</small></td>
+      <td data-label="Last purchase">${r.lastBuy ? `<b>${esc(r.lastBuy.label)}</b><small>${esc(when(r.lastBuy.at))} · ${esc(r.lastBuy.symbol)}</small>` : '—'}</td>
+    </tr>`).join('');
+  return `<section class="sheet mg-frame subscriber-sheet">
+    <header><span>Gate Pass</span><h2>Subscribers</h2></header>
+    <div class="table-wrap"><table class="hunters subscriber-table"><thead><tr>
+      <th>Account</th><th>Gate Pass</th><th>Kind</th><th>Spent</th><th>Last purchase</th>
+    </tr></thead><tbody>${rows || '<tr><td colspan="5" class="empty">No subscribers yet.</td></tr>'}</tbody></table></div>
+  </section>`;
 }
 
 export function subscriptionsHtml(ui) {
@@ -376,11 +437,14 @@ export function subscriptionsHtml(ui) {
   if (!sub) {
     return `<section class="sheet mg-frame"><header><span>Gate Pass</span><h2>Subscriptions</h2></header><p class="empty">${esc(ui.subscriptionsError || 'Loading the subscription record…')}</p></section>`;
   }
-  const max = Math.max(1, ...sub.months.map((m) => Number(m.klvAtomic) || 0));
-  const bars = sub.months.map((m) => {
-    const w = Math.round(((Number(m.klvAtomic) || 0) / max) * 100);
-    return `<div class="bar" style="--p:${w}%"><span>${esc(m.key)}</span><b>${klvImg('klv-logo xs')} ${esc(m.klv)}</b><i></i></div>`;
+  const months = sub.usdMonths || [];
+  const max = Math.max(1, ...months.map((m) => m.usd || 0));
+  const bars = months.map((m) => {
+    const w = Math.round(((m.usd || 0) / max) * 100);
+    const tokens = Object.entries(m.chains || {}).map(([sym, n]) => `${formatCount(n)} ${sym}`).join(' · ');
+    return `<div class="bar" style="--p:${w}%"><span>${esc(m.key)}</span><b>${esc(usd(m.usd))} · ${esc(formatCount(m.buys))} buys${tokens ? ` (${esc(tokens)})` : ''}</b><i></i></div>`;
   }).join('');
+  const products = (sub.products || []).map((p) => `<div><dt>${esc(p.label)}</dt><dd>${esc(formatCount(p.buys))} sold · ${esc(usd(p.usd))} · ${esc(formatCount(p.month))} this month</dd></div>`).join('');
   return `${subscriptionCards(sub)}
     <section class="sheet mg-frame sub-sheet">
       <header><span>Gate Pass</span><h2>Subscriptions</h2></header>
@@ -388,21 +452,24 @@ export function subscriptionsHtml(ui) {
         <div><dt>Active</dt><dd>${esc(formatCount(sub.active))} (${esc(formatCount(sub.activePaid))} paid, ${esc(formatCount(sub.activeFree))} on a free pass)</dd></div>
         <div><dt>Inactive</dt><dd>${esc(formatCount(sub.inactive))} expired</dd></div>
         <div><dt>Ending within 7 days</dt><dd>${esc(formatCount(sub.expiring7d))}</dd></div>
-        <div><dt>Total KLV paid</dt><dd>${klvImg('klv-logo xs')} ${esc(sub.totalKlv)} KLV from ${esc(formatCount(sub.payments))} payments</dd></div>
-        <div><dt>Paid in ${esc(sub.month)}</dt><dd>${klvImg('klv-logo xs')} ${esc(sub.monthKlv)} KLV</dd></div>
+        <div><dt>All sales</dt><dd>${esc(usd(sub.usdTotal))} from ${esc(formatCount(sub.payments))} purchases (${esc(usd(sub.usdGatePass))} Gate Pass, ${esc(usd(sub.usdSlots))} character slots)</dd></div>
+        <div><dt>Sales in ${esc(sub.month)}</dt><dd>${esc(usd(sub.usdMonth))} from ${esc(formatCount(sub.buysMonth))} purchases</dd></div>
       </dl>
-      <h3>KLV paid by month</h3>
+      <h3>Sales by month (all tokens, USD)</h3>
       <div class="bars">${bars}</div>
       ${tokenTotalsHtml(sub)}
+      ${products ? `<h3>Sold by product</h3><dl class="facts">${products}</dl>` : ''}
       <p class="empty">Months are UTC calendar months. Active means the Gate Pass has not run out yet. Amounts come from the verified on-chain payments recorded in the account system.</p>
     </section>
+    ${purchaseLogHtml(sub)}
+    ${subscribersHtml(sub)}
     ${referralPayoutsHtml(sub.referralPayouts)}`;
 }
 
 /** Totals for every payment token (KLV, CRO, SOL). */
 function tokenTotalsHtml(sub) {
   if (!sub.chains) return '';
-  const rows = Object.values(sub.chains).map((c) => `<div><dt>${esc(c.symbol)}</dt><dd>${esc(c.total)} ${esc(c.symbol)} total · ${esc(c.month)} this month · ${esc(formatCount(c.payments))} payments</dd></div>`).join('');
+  const rows = Object.values(sub.chains).map((c) => `<div><dt>${tokenImg(c.symbol)}${esc(c.symbol)}</dt><dd>${esc(c.total)} ${esc(c.symbol)} total (${esc(usd(c.usd))}) · ${esc(c.month)} this month (${esc(usd(c.usdMonth))}) · ${esc(formatCount(c.payments))} payments</dd></div>`).join('');
   const slots = sub.slots ? `<div><dt>Character slots</dt><dd>${esc(formatCount(sub.slots.sales))} sold ($3 each) · ${esc(formatCount(sub.slots.month))} this month · ${esc(formatCount(sub.slots.accounts))} accounts</dd></div>` : '';
   return `<h3>Paid by token</h3><dl class="facts">${rows}${slots}</dl>`;
 }

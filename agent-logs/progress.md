@@ -1817,3 +1817,15 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Test (`tests/hunter-motion.test.js`): at real 60 fps steps the arms must be held straight out for at least 0.1 s before the tumble, with little turn during the launch.
 - Verification: `npm test` 1273/1273; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Real-time browser frames (60 fps from a standing start, no held poses) in `agent-logs/same-view-shots/dodge-roll-realtime.png`.
 - The pose code draws other hunters too (RemoteHunter.body is a Player), so every screen sees the same roll.
+
+## 2026-12-05 hunters start as their chosen class; admin dashboard tracks every purchase (KLV, CRO, SOL)
+- Unsworn: `Roster.migrate()` and the legacy `loadRaw()` branch made classless hunters named after the account out of stray saves or a new account's server record (seen live in hunter_account_save_history). Both now adopt only a hunt that already has a class (`sworn()`); every new hunter comes from the create screen with the class picked there. Tests: tests/roster-new-account.test.js.
+- Admin dashboard (Subscriptions tab and dashboard cards):
+  - dollar totals: all sales and this month, split into Gate Pass and character slots;
+  - one card per token (KLV, CRO, SOL) with real logos, token total and dollar value;
+  - sales by month in USD across all tokens;
+  - sold by product (Gate Pass 1/6/12 months, character slot);
+  - a purchase log of every buy (time, product, token amount, USD, buyer hunter and email, explorer link);
+  - a subscriber list (active or ended, paid or free pass, days left, total spent, last purchase).
+  - The admin function now reads each payment's quote (USD price, term) and the buyer's email and hunter name.
+- Verification: `npm test` 1276/1276; `npx vite build` ok; `node server/scripts/smoke.mjs` ok; local browser create-screen probe kept the Mage class into World 1.

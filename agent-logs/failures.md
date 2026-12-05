@@ -1049,3 +1049,12 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Retry reason:** the launch is now held at u 0–0.36 with straight arms in front of the chest, the turn happens after it, the roll joint rate is 64 and the head spring is 40 while rolling. The test and screenshots now step at real 60 fps.
 - **Outcome:** arms straight out in front for about 0.13 s at 60 and 30 fps; 1273/1273 tests pass.
 - **Improvement:** check animation timing at real frame steps, never with held or settled poses. (Proposal: add to team-workflow.md visual-check notes; needs approval.)
+
+## 2026-12-05 — Hunters still started "Unsworn" (user report), iteration 1
+- **Task:** a hunter must start as the class chosen on the create screen.
+- **Attempted approach:** a browser probe on a local World 1 (create a Mage on the create screen, enter the world).
+- **Exact error:** the first probe ran with `?debug=1`, which freezes saves (`freezeSaves(true)`), so the hunt was never written. That was a false repro (`cls: null`). Without the flag the class held (`cls: 'mage'`).
+- **Root cause (real bug, from live data):** `hunter_account_save_history` showed classless hunters named after the account ("Brutalsbest" 09:24 and 09:35 UTC, a second "Machine" 06:45 UTC). Two legacy adoption paths in `Roster` turned any save into a character: `migrate()` (the account-level pre-roster key) and the legacy branch of `loadRaw()` (an account record without a roster, e.g. a new account's server record, reached through `mergeFrom`). Neither required a class. The earlier fix only covered the signed-out key.
+- **Retry reason:** both paths now adopt only a hunt with a valid `skills.classId` (`sworn()`); everything else is left alone.
+- **Outcome:** tests pass (a classless save or record adopts nothing; each class created shows that class); 1276/1276.
+- **Improvement:** never run a save or persistence probe with `?debug=1` (it freezes saves). Proposal for team-workflow.md visual-check notes; needs approval.
