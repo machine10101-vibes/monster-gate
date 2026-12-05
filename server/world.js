@@ -39,6 +39,8 @@ import { BELLWARDEN_COOLDOWN, BELLWARDEN_LUNGE, BELLWARDEN_RAGE, BELLWARDEN_SKIL
 import { BELLWARDEN_DEN } from '../src/data/bellwardenDen.js';
 import { VELTHRA_COOLDOWN, VELTHRA_LUNGE, VELTHRA_RAGE, VELTHRA_SKILLS, VELTHRA_STATES, velthraSkillHits, pickVelthraSkill } from '../src/data/velthra.js';
 import { VELTHRA_DEN } from '../src/data/velthraDen.js';
+import { QUAGMAW_COOLDOWN, QUAGMAW_LUNGE, QUAGMAW_MIRE, QUAGMAW_RAGE, QUAGMAW_SKILLS, QUAGMAW_STATES, inQuagmawPool, quagmawPools, quagmawSkillHits, pickQuagmawSkill } from '../src/data/quagmaw.js';
+import { QUAGMAW_DEN } from '../src/data/quagmawDen.js';
 
 /** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
 const GIANT_BUDGE_KIT = { skills: GIANT_BUDGE_SKILLS, cooldown: GIANT_BUDGE_COOLDOWN, rage: GIANT_BUDGE_RAGE, hits: giantSkillHits, pick: pickGiantSkill, ring: BUDGE_NEST.ring, speed: 2.8 };
@@ -55,6 +57,17 @@ const VELTHRA_KIT = {
   ring: VELTHRA_DEN.ring,
   speed: 2.8,
   lunge: VELTHRA_LUNGE,
+};
+/** Quagmaw's surge is judged where she comes up, inside her ring; `ignite` is hers only once she is enraged. */
+const QUAGMAW_KIT = {
+  skills: QUAGMAW_SKILLS,
+  cooldown: QUAGMAW_COOLDOWN,
+  rage: QUAGMAW_RAGE,
+  hits: (skill, x, z, yaw, px, pz) => quagmawSkillHits(skill, x, z, yaw, px, pz, 0.4, QUAGMAW_DEN.ring),
+  pick: pickQuagmawSkill,
+  ring: QUAGMAW_DEN.ring,
+  speed: 2.6,
+  lunge: QUAGMAW_LUNGE,
 };
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
@@ -1381,7 +1394,7 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
         continue;
@@ -1408,6 +1421,11 @@ export class World {
       }
       if (monster.type === 'velthra') {
         this.tickVelthra(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'quagmaw') {
+        this.tickQuagmaw(monster, target, distance, dx, dz, dt, t);
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
@@ -1491,6 +1509,32 @@ export class World {
   tickVelthra(monster, target, distance, dx, dz, dt, t) {
     const rage = monster.hp < monster.maxHp / 2;
     this.tickAreaBoss(monster, { ...VELTHRA_KIT, pick: (d, roll, last) => pickVelthraSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
+  }
+
+  /**
+   * Quagmaw, the Mire Hydra of the Drowned Fen: the shared brain with her own attacks (`bite`, `spit`, `sweep`,
+   * `submerge`, `gas`, and `ignite` once she is enraged). The surge carries her forward. Her spit leaves three
+   * pools of toxic bog that burn every hunter standing in them, a little each second, until they soak away.
+   */
+  tickQuagmaw(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    const before = monster.state;
+    this.tickAreaBoss(monster, { ...QUAGMAW_KIT, pick: (d, roll, last) => pickQuagmawSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
+    if (monster.state === 'spit' && before !== 'spit') {
+      const until = t + QUAGMAW_MIRE.life * 1000;
+      monster.mire = quagmawPools(monster.x, monster.z, monster.skillYaw ?? monster.yaw ?? 0).map((p) => ({ x: p.x, z: p.z, until }));
+    }
+    const pools = (monster.mire || []).filter((p) => p.until > t);
+    monster.mire = pools;
+    if (!pools.length) return;
+    monster.mireAt ||= new Map();
+    for (const p of this.players.values()) {
+      if (p.gone || p.hp <= 0) continue;
+      if (Math.abs((p.y ?? monster.y) - monster.y) > 4 || !inQuagmawPool(pools, p.x, p.z)) continue;
+      if (t < (monster.mireAt.get(p.id) || 0)) continue;
+      monster.mireAt.set(p.id, t + QUAGMAW_MIRE.tick * 1000);
+      this.hurtByMonster(monster, p, QUAGMAW_MIRE.dmg, t);
+    }
   }
 
   /** The brain the area-attack bosses share: wind up, strike everyone in the area, rest, keep to the ring. */

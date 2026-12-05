@@ -19,6 +19,7 @@ import { VARKARN_DEN, inVarkarnDen } from '../src/data/varkarnDen.js';
 import { MORROW_DEN, inMorrowDen } from '../src/data/morrowgauntDen.js';
 import { BELLWARDEN_DEN, inBellwardenDen } from '../src/data/bellwardenDen.js';
 import { VELTHRA_DEN, inVelthraDen } from '../src/data/velthraDen.js';
+import { QUAGMAW_DEN, inQuagmawDen } from '../src/data/quagmawDen.js';
 import { TIDE_DEN, inTideDen } from '../src/data/tideDen.js';
 import { inKeep } from '../src/data/falenstine.js';
 import { inRegion } from '../src/data/falenstineCountry.js';
@@ -72,6 +73,9 @@ export const STATS = {
   // The Briarheart Hollow, through the Monster Gate in Elmstead Wood.
   thornling: { name: 'Thornling', level: 180, hp: 600, dmg: 8, speed: 4.2, aggro: 16, respawn: 45 },
   velthra: { name: 'Velthra, the Briar Queen', level: 380, hp: 5400, dmg: 17, speed: 2.8, aggro: 32, respawn: 120 },
+  // The Drowned Fen, through the Monster Gate in Saltmarch Hollow.
+  bogling: { name: 'Bogling', level: 200, hp: 680, dmg: 9, speed: 3.8, aggro: 16, respawn: 45 },
+  quagmaw: { name: 'Quagmaw, the Mire Hydra', level: 420, hp: 5800, dmg: 18, speed: 2.6, aggro: 32, respawn: 120 },
 };
 
 export const NODE_RESPAWN = {
@@ -107,7 +111,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 export function zoneAt(x, z, realm) {
   if (inFishingCharter(x, z)) return 'cave';
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inTideDen(x, z) || inKeep(x, z)) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inQuagmawDen(x, z) || inTideDen(x, z) || inKeep(x, z)) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
   if (inRegion(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
@@ -311,6 +315,9 @@ export function createMonsters() {
   // Velthra, the Briar Queen, waits in the Briarheart Hollow; Thornlings nest along the root tunnel to her.
   VELTHRA_DEN.guards.forEach(([x, z], i) => list.push(monster(`thornling_${i}`, 'thornling', x, z, VELTHRA_DEN.floor, 'cave')));
   list.push(monster('velthra_0', 'velthra', VELTHRA_DEN.nest.x, VELTHRA_DEN.nest.z, VELTHRA_DEN.floor, 'cave'));
+  // Quagmaw, the Mire Hydra, lies in the mire of the Drowned Fen; Boglings lie in the reeds along the boardwalk to her.
+  QUAGMAW_DEN.guards.forEach(([x, z], i) => list.push(monster(`bogling_${i}`, 'bogling', x, z, QUAGMAW_DEN.floor, 'cave')));
+  list.push(monster('quagmaw_0', 'quagmaw', QUAGMAW_DEN.nest.x, QUAGMAW_DEN.nest.z, QUAGMAW_DEN.floor, 'cave'));
   // Grandiose swims the pool at the end of the Drowned Grotto.
   list.push(monster('grandiose_0', 'grandiose', TIDE_DEN.lair.x, TIDE_DEN.lair.z, TIDE_DEN.water, 'cave'));
   return list;
