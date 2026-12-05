@@ -1600,3 +1600,8 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Gear changes are reported within 0.5 s (was 1.5 s). `/healthz` now includes `build` (the commit Render deployed).
 
 **Verification:** `npx vite build` ok; `npm test` 1139/1139 (new: `tests/remote-swing.test.js`, one case in `server/tests/hunter-actions.test.js`); `node server/scripts/smoke.mjs` ok.
+Two real browser clients against a local World 1 (Playwright, software rendering, a few frames a second): B saw A's Velthra sword, shield and armour set, and every swing A made arrived as a told swing (`swingEvents` true) and ran through on B's screen on the same combo step (0, 0, 1) from start to finish, returning to idle when A did.
+
+**Not verified:** at normal frame rates on real hardware; the shield raise in a browser (unit test only); gathering (chop, mine, fish) and stagger still show as standing on other screens; enchant glows and pets on other hunters not checked.
+
+**Commit / deploy:** f5381b7 pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged to main; server not deployed (the live server is still on PR #433).
