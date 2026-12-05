@@ -4,6 +4,8 @@ import { GRIM, GRIMTHRESH_COOLDOWN, GRIMTHRESH_RAGE, GRIMTHRESH_SKILLS, GRIMTHRE
 import { GRIMTHRESH_DEN, inGrimthreshDen } from '../data/grimthreshDen.js';
 import { buildBale } from './grimthreshModel.js';
 import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
+import { heldEvents, monsterDice, monsterEvents } from './monsterDice.js';
+import { worldSeconds } from '../world/worldClock.js';
 
 /**
  * Grimthresh, the Wicker Harvester, in the harvest hall under the burned tithe barn. He keeps to the hall
@@ -120,6 +122,7 @@ function reapArc(m, turn, turns) {
 
 /** The scythe biting into the ground ahead: a crack of fire runs down the line, throwing earth and sparks. */
 function slamCrack(m) {
+  const R = monsterDice(m, 'slam');
   const g = m.game;
   const s = GRIMTHRESH_SKILLS.slam;
   const at = m.windAt || m;
@@ -128,10 +131,10 @@ function slamCrack(m) {
   const n = 9;
   for (let k = 0; k <= n; k++) {
     const d = 3 + (k / n) * (s.l - 3);
-    const x = at.x + fx * d + (Math.random() - 0.5) * 0.6;
-    const z = at.z + fz * d + (Math.random() - 0.5) * 0.6;
+    const x = at.x + fx * d + (R() - 0.5) * 0.6;
+    const z = at.z + fz * d + (R() - 0.5) * 0.6;
     const gy = g.world.heightAt(x, z);
-    g.vfx.prism(x, gy - 0.3, z, { w: 0.7 + Math.random() * 0.4, h: 1.2 + Math.random() * 1.2, segs: 4, color: 0x3a2a1c, core: EMBER, taper: 0.3, solid: true, rise: 0.06, hold: 0.35, fall: 0.4, tilt: 0.5, delay: k * 0.025 });
+    g.vfx.prism(x, gy - 0.3, z, { w: 0.7 + R() * 0.4, h: 1.2 + R() * 1.2, segs: 4, color: 0x3a2a1c, core: EMBER, taper: 0.3, solid: true, rise: 0.06, hold: 0.35, fall: 0.4, tilt: 0.5, delay: k * 0.025 });
     g.fx.burst(x, gy + 0.3, z, k % 2 ? EARTH : EMBERS, 5, 4, 0.13, 0.6, 9, 3);
     if (k % 3 === 0) g.vfx.scorch(x, z, 1.6, 0x1a0e08, 0.5, 5);
   }
@@ -184,6 +187,7 @@ function baleLand(m, at) {
 
 /** Stalks of grain spear up out of the ground in a ring round him, from just beyond his feet to the ring's edge. */
 function sheafRing(m) {
+  const R = monsterDice(m, 'sheaf');
   const g = m.game;
   const s = GRIMTHRESH_SKILLS.sheaves;
   const at = m.windAt || m;
@@ -194,7 +198,7 @@ function sheafRing(m) {
       const x = at.x + Math.cos(a) * rad;
       const z = at.z + Math.sin(a) * rad;
       const gy = g.world.heightAt(x, z);
-      g.vfx.prism(x, gy - 0.3, z, { w: 0.35 + Math.random() * 0.2, h: 2.4 + Math.random() * 1.6, segs: 4, color: GRIM.straw, core: GRIM.grainHi, taper: 0.06, solid: true, rise: 0.08, hold: 0.55, fall: 0.35, tilt: 0.3, delay: (rad - s.r0) * 0.035 });
+      g.vfx.prism(x, gy - 0.3, z, { w: 0.35 + R() * 0.2, h: 2.4 + R() * 1.6, segs: 4, color: GRIM.straw, core: GRIM.grainHi, taper: 0.06, solid: true, rise: 0.08, hold: 0.55, fall: 0.35, tilt: 0.3, delay: (rad - s.r0) * 0.035 });
     }
     g.vfx.ring(at.x, m.y + 0.2, at.z, { color: GRIM.grainHi, r0: rad - 0.5, r1: rad + 0.8, life: 0.4, thick: 0.25, gain: 0.7, delay: (rad - s.r0) * 0.035 });
   }
@@ -209,6 +213,7 @@ function sheafRing(m) {
 
 /** Enraged: the fire bursts out through the wicker of his cage in a ring of flame all round him. */
 function pyreNova(m) {
+  const R = monsterDice(m, 'pyre');
   const g = m.game;
   const s = GRIMTHRESH_SKILLS.pyre;
   const y = m.y + 0.2;
@@ -220,7 +225,7 @@ function pyreNova(m) {
     const r = s.r * (0.5 + (k % 3) * 0.2);
     const x = m.x + Math.cos(a) * r;
     const z = m.z + Math.sin(a) * r;
-    g.vfx.prism(x, g.world.heightAt(x, z) - 0.2, z, { w: 0.8, h: 2.5 + Math.random() * 2, segs: 5, color: GRIM.ember, core: GRIM.flameCore, taper: 0.1, solid: false, rise: 0.08, hold: 0.25, fall: 0.35, tilt: 0.2, delay: r * 0.02 });
+    g.vfx.prism(x, g.world.heightAt(x, z) - 0.2, z, { w: 0.8, h: 2.5 + R() * 2, segs: 5, color: GRIM.ember, core: GRIM.flameCore, taper: 0.1, solid: false, rise: 0.08, hold: 0.25, fall: 0.35, tilt: 0.2, delay: r * 0.02 });
   }
   g.fx.burst(m.x, m.y + 7, m.z, FIRE, 60, 10, 0.2, 1.1, 2, 3);
   g.vfx.glow(m.x, m.y + 7, m.z, GRIM.flameHi, 10, 0.5, { grow: 1.6 });
@@ -409,6 +414,7 @@ export const think = grimthreshThink;
 
 /** The blazing bale in flight from his hand to where it lands; it bursts there. */
 function throwBale(m) {
+  const R = monsterDice(m, 'bale');
   const g = m.game;
   const to = m.windAt ? grimthreshBaleAt(m.windAt.x, m.windAt.z, m.yaw) : grimthreshBaleAt(m.x, m.z, m.yaw);
   const lx = Math.cos(m.yaw);
@@ -425,7 +431,7 @@ function throwBale(m) {
     } catch { mesh = null; }
   }
   m.bales ||= [];
-  m.bales.push({ mesh, from, to, t: 0, dur: 0.42, spin: (Math.random() - 0.5) * 8 });
+  m.bales.push({ mesh, from, to, t: 0, dur: 0.42, spin: (R() - 0.5) * 8 });
 }
 
 function tickBales(m, dt) {
@@ -444,7 +450,7 @@ function tickBales(m, dt) {
       b.mesh.rotation.y += b.spin * 0.6 * dt;
     }
     try {
-      if (Math.random() < dt * 60) g.fx.emit(x, y + 0.5, z, (Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2, EMBERS[(Math.random() * 4) | 0], 0.14, 0.5, -1);
+      for (const { R } of heldEvents(m, b, 'trail', 60)) g.fx.emit(x, y + 0.5, z, (R() - 0.5) * 2, 1.5, (R() - 0.5) * 2, EMBERS[(R() * 4) | 0], 0.14, 0.5, -1);
       if (k >= 1 && !b.done) {
         b.done = true;
         clearBaleMark(m);
@@ -474,6 +480,8 @@ function flyCrows(m, dt, t, mode, q, enraged) {
     let head;
     const speed = c.speed * (mode === 'call' ? 2.4 : enraged ? 1.5 : 1);
     c.a = (c.a ?? c.phase) + dt * speed;
+    // On World 1 the wheel keeps to World 1's clock, so every screen shows each crow at the same place on it.
+    if (m.serverAuthoritative && mode !== 'call') c.a += angDiff(c.a, c.phase + (worldSeconds() % 3600) * speed) * Math.min(1, dt * 0.8);
     const r = c.r * (mode === 'call' ? 0.6 : 1);
     const ox = Math.cos(c.a) * r;
     const oz = Math.sin(c.a) * r;
@@ -592,10 +600,10 @@ export function animate(m, dt, ctx) {
       } catch { /* node tests stub fx */ }
       m.beat = (m.beat || 0) + 1;
     }
-    if (g && Math.random() < dt * 50) {
+    for (const { R } of monsterEvents(m, 'reapchaff', 50, g)) {
       try {
         const a = m.yaw + spin + Math.PI / 2;
-        g.fx.emit(m.x - Math.sin(a) * 7, m.y + 0.8, m.z - Math.cos(a) * 7, 0, 2, 0, CHAFF[(Math.random() * 4) | 0], 0.12, 0.6, 4);
+        g.fx.emit(m.x - Math.sin(a) * 7, m.y + 0.8, m.z - Math.cos(a) * 7, 0, 2, 0, CHAFF[(R() * 4) | 0], 0.12, 0.6, 4);
       } catch { /* node tests stub fx */ }
     }
   } else if (wind === 'slam') {
@@ -631,12 +639,13 @@ export function animate(m, dt, ctx) {
     m.flailA = (m.flailA || 0) + dt * (4 + we * 14);
     flailSpin = m.flailA;
     fl[1] = 1.25 * we;
-    if (g && Math.random() < dt * 40 * we) {
+    for (const { R } of monsterEvents(m, 'flailembers', 40, g)) {
+      if (R() >= we) continue;
       try {
         const a = m.flailA;
         const lx = Math.cos(m.yaw);
         const lz = -Math.sin(m.yaw);
-        g.fx.emit(m.x + lx * 2 * scale + Math.cos(a) * 3, m.y + 12 * scale * 0.55, m.z + lz * 2 * scale + Math.sin(a) * 3, 0, 1, 0, EMBERS[(Math.random() * 4) | 0], 0.15, 0.5, -1);
+        g.fx.emit(m.x + lx * 2 * scale + Math.cos(a) * 3, m.y + 12 * scale * 0.55, m.z + lz * 2 * scale + Math.sin(a) * 3, 0, 1, 0, EMBERS[(R() * 4) | 0], 0.15, 0.5, -1);
       } catch { /* node tests stub fx */ }
     }
   } else if (hit === 'flail') {
@@ -665,10 +674,10 @@ export function animate(m, dt, ctx) {
     arm[0] = [-0.6 * we, 0.95 * we, -0.2];
     arm[1] = [-0.6 * we, 0.95 * we, -0.2];
     crows = 'call';
-    if (g && Math.random() < dt * 25) {
+    for (const { R } of monsterEvents(m, 'crowcall', 25, g)) {
       try {
-        const a = Math.random() * TAU;
-        g.fx.emit(m.x + Math.cos(a) * 2, m.y + 9 + Math.random() * 3, m.z + Math.sin(a) * 2, Math.cos(a) * 2, 2.5, Math.sin(a) * 2, CROWS[(Math.random() * 4) | 0], 0.14, 0.9, -0.5);
+        const a = R() * TAU;
+        g.fx.emit(m.x + Math.cos(a) * 2, m.y + 9 + R() * 3, m.z + Math.sin(a) * 2, Math.cos(a) * 2, 2.5, Math.sin(a) * 2, CROWS[(R() * 4) | 0], 0.14, 0.9, -0.5);
       } catch { /* node tests stub fx */ }
     }
   } else if (hit === 'crows') {
@@ -681,16 +690,16 @@ export function animate(m, dt, ctx) {
     crows = 'dive';
     crowQ = sk;
     fast = kf;
-    if (g && Math.random() < dt * 70) {
+    for (const { R } of monsterEvents(m, 'crowdive', 70, g)) {
       try {
         const s = GRIMTHRESH_SKILLS.crows;
         const at = m.windAt || m;
         const fx = Math.sin(m.yaw);
         const fz = Math.cos(m.yaw);
-        const along = (0.15 + Math.random() * 0.85) * s.l * Math.min(1, sk * 1.6);
-        const across = (Math.random() - 0.5) * s.w;
-        g.fx.emit(at.x + fx * along + fz * across, m.y + 0.6 + Math.random() * 2, at.z + fz * along - fx * across, fx * 7, -0.5, fz * 7, CROWS[(Math.random() * 4) | 0], 0.16 + Math.random() * 0.1, 0.5, 0);
-        if (Math.random() < 0.15) g.fx.burst(at.x + fx * along, m.y + 0.8, at.z + fz * along, [GRIM.crowEye, GRIM.crow], 3, 2, 0.08, 0.3, 4, 1);
+        const along = (0.15 + R() * 0.85) * s.l * Math.min(1, sk * 1.6);
+        const across = (R() - 0.5) * s.w;
+        g.fx.emit(at.x + fx * along + fz * across, m.y + 0.6 + R() * 2, at.z + fz * along - fx * across, fx * 7, -0.5, fz * 7, CROWS[(R() * 4) | 0], 0.16 + R() * 0.1, 0.5, 0);
+        if (R() < 0.15) g.fx.burst(at.x + fx * along, m.y + 0.8, at.z + fz * along, [GRIM.crowEye, GRIM.crow], 3, 2, 0.08, 0.3, 4, 1);
       } catch { /* node tests stub fx */ }
     }
   } else if (wind === 'bale') {
@@ -700,9 +709,9 @@ export function animate(m, dt, ctx) {
     chestY = 0.35 * we;
     headX = -0.1 * we;
     if (wk > 0.6) baleShow = 0;
-    if (g && wk > 0.6 && Math.random() < dt * 30) {
+    for (const { R } of monsterEvents(m, 'baleembers', 30, g && wk > 0.6)) {
       try {
-        g.fx.emit(m.x - Math.sin(m.yaw) * 2, m.y + 8 * scale * 0.55, m.z - Math.cos(m.yaw) * 2, 0, 1.6, 0, EMBERS[(Math.random() * 4) | 0], 0.16, 0.5, -1);
+        g.fx.emit(m.x - Math.sin(m.yaw) * 2, m.y + 8 * scale * 0.55, m.z - Math.cos(m.yaw) * 2, 0, 1.6, 0, EMBERS[(R() * 4) | 0], 0.16, 0.5, -1);
       } catch { /* node tests stub fx */ }
     }
   } else if (hit === 'bale') {
@@ -744,11 +753,11 @@ export function animate(m, dt, ctx) {
     chestX = -0.38 * we;
     headX = -0.4 * we;
     fire *= 1 + 0.25 * we;
-    if (g && Math.random() < dt * 60) {
+    for (const { R } of monsterEvents(m, 'pyrebuild', 60, g)) {
       try {
-        const a = Math.random() * TAU;
-        const r = 9 + Math.random() * 3;
-        g.fx.emit(m.x + Math.cos(a) * r, m.y + 0.6, m.z + Math.sin(a) * r, -Math.cos(a) * 9, 3.5, -Math.sin(a) * 9, EMBERS[(Math.random() * 4) | 0], 0.15, 0.9, 0);
+        const a = R() * TAU;
+        const r = 9 + R() * 3;
+        g.fx.emit(m.x + Math.cos(a) * r, m.y + 0.6, m.z + Math.sin(a) * r, -Math.cos(a) * 9, 3.5, -Math.sin(a) * 9, EMBERS[(R() * 4) | 0], 0.15, 0.9, 0);
       } catch { /* node tests stub fx */ }
     }
   } else if (hit === 'pyre') {
@@ -847,16 +856,17 @@ export function animate(m, dt, ctx) {
     em.setRGB(pulse, pulse * 0.25, 0);
   }
   // Chaff and embers drift off him always; embers rain round him when he rages.
-  if (g && Math.random() < dt * (enraged ? 22 : 5)) {
+  for (const { R } of monsterEvents(m, 'chaff', 22, !!g)) {
+    if (!enraged && R() >= 5 / 22) continue;
     try {
-      const a = Math.random() * TAU;
-      const ember = enraged || Math.random() < 0.4;
-      if (enraged && Math.random() < 0.7) {
-        const r = 2 + Math.random() * 8;
-        g.fx.emit(m.x + Math.cos(a) * r, m.y + 9 + Math.random() * 5, m.z + Math.sin(a) * r, (Math.random() - 0.5) * 0.8, -1.5, (Math.random() - 0.5) * 0.8, EMBERS[(Math.random() * 4) | 0], 0.12, 1.6, 2);
+      const a = R() * TAU;
+      const ember = enraged || R() < 0.4;
+      if (enraged && R() < 0.7) {
+        const r = 2 + R() * 8;
+        g.fx.emit(m.x + Math.cos(a) * r, m.y + 9 + R() * 5, m.z + Math.sin(a) * r, (R() - 0.5) * 0.8, -1.5, (R() - 0.5) * 0.8, EMBERS[(R() * 4) | 0], 0.12, 1.6, 2);
       } else {
-        const r = Math.random() * 1.5;
-        g.fx.emit(m.x + Math.cos(a) * r, m.y + 6.5 * scale * 0.55 + Math.random() * 2, m.z + Math.sin(a) * r, (Math.random() - 0.5) * 0.6, ember ? 1.6 : 0.2, (Math.random() - 0.5) * 0.6, ember ? EMBERS[(Math.random() * 4) | 0] : CHAFF[(Math.random() * 4) | 0], ember ? 0.09 : 0.1, 1.6, ember ? -0.4 : 0.6);
+        const r = R() * 1.5;
+        g.fx.emit(m.x + Math.cos(a) * r, m.y + 6.5 * scale * 0.55 + R() * 2, m.z + Math.sin(a) * r, (R() - 0.5) * 0.6, ember ? 1.6 : 0.2, (R() - 0.5) * 0.6, ember ? EMBERS[(R() * 4) | 0] : CHAFF[(R() * 4) | 0], ember ? 0.09 : 0.1, 1.6, ember ? -0.4 : 0.6);
       }
     } catch { /* node tests stub fx */ }
   }

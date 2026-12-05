@@ -1697,3 +1697,14 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Not matching (in the build note):** chain lightning arc only on the caster's screen (gameplay roll not relayed); bag-overflow stack local only; spot-keyed bursts can roll differently when the two screens' spots fall in different half-block cells; first event of an emitter; spot shimmer pixels in the browser pair not explained. `npm run test:persistence` not run (no persistence change). Movement/attack/evade/quest/village not hand-checked in a browser.
 
 **Commit / deploy:** committed on the worktree branch; not pushed, not deployed.
+## 2026-12-05 — World 1 monsters draw the same particles, debris and sway on every screen (builder G)
+
+**Task:** everything a World 1 monster draws (boss skill sprays, thorns, lightning, drips, embers, dust, death debris, flicker, idle sway) came from each screen's own Math.random; convert it to the shared dice. Notes: `agent-logs/monster-dice-build.md`; shots `agent-logs/monster-dice-shots/`.
+
+**Change:** `src/entities/monsterDice.js` (moment dice keyed by the monster's server id and the server's state count, world-clock emitters, flicker, clock phase); `server/protocol.js` sends `sq` (state count) in `monsterView` (additive); `src/entities/monsters.js` and the on-path parts of 16 AI files converted; fall side and sway phase from the id; poison/burn puffs on the world clock; Grimthresh's crow wheel eased onto the world clock; a dead monster no longer replays its last strike.
+
+**Verification:** `npx vite build` ok; `npm test` 1224/1224; `node server/scripts/smoke.mjs` ok; two browsers at deviceScaleFactor 2: Bellwarden spray 26/26 particles identical, death impact 23/23.
+
+**Not matching (stated in the build note):** interpolated-position rounding, per-screen gait phases and state timers, solo-only effects not drawn on World 1. `npm run test:persistence` not run (no persistence change).
+
+**Commit / deploy:** committed on the worktree branch; not pushed, not merged, not deployed.

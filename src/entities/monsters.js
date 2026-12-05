@@ -38,6 +38,7 @@ import { yetiThink, animateYeti, yetiHoldsWarn, YETI_BUSY, YETI_WIND } from './y
 import { FAMILY_DEFS, FAMILY_BY_TYPE, familyFx } from './mobFamilies.js';
 import { clamp, lerp, RNG } from '../engine/voxel.js';
 import { statusFx } from '../systems/skillfx.js';
+import { clockPhase, monsterDice, monsterEvents } from './monsterDice.js';
 import { debugTankHpLabel } from '../debug/flags.js';
 import { ZONE, GATE, TOWN, WATER_Y, CENTER, MINE, LAKE } from '../world/terrain.js';
 import { CHICKEN_NESTS, CHICKEN_RESPAWN } from '../data/chickens.js';
@@ -314,6 +315,9 @@ export class Monster {
   tickServerStatus(dt) {
     if (this.dead) return;
     const tick = (timeKey, dpsKey, accKey, carryKey, color, ownKey) => {
+      // The puff every hunter sees leaves twice a second of World 1's clock, the same moments on every screen.
+      const puffs = monsterEvents(this, timeKey, 2, this[timeKey] > 0);
+      if (puffs.length) this.game.fx.burst(this.x, this.y + 0.8 + (this.hover || 0), this.z, color, 3, 1.4, 0.07, 0.35);
       if (!(this[timeKey] > 0)) return;
       this[timeKey] = Math.max(0, this[timeKey] - dt);
       // Only this hunter's own poison or burn deals its damage from here; one another hunter left is only shown.
@@ -328,7 +332,6 @@ export class Monster {
         this[carryKey] -= whole;
         this.game.strikeMonster(this, whole, 0, 0, 0, false, 'dot');
       }
-      this.game.fx.burst(this.x, this.y + 0.8 + (this.hover || 0), this.z, color, 3, 1.4, 0.07, 0.35);
     };
     tick('poisonT', 'poisonDps', '_poisAcc', '_poisCarry', 0x7dff5a, 'ownPoisonT');
     tick('burnT', 'burnDps', '_burnAcc', '_burnCarry', 0xff7a1a, 'ownBurnT');
@@ -534,6 +537,8 @@ export class Monster {
     // hunter. A browser that took control moved the monster locally but could never hurt anyone,
     // and its moves kept the server from attacking, so the monster crept after the hunter forever.
     this.serverController = false;
+    this.adoptServerLooks();
+    if (Number.isFinite(Number(state.sq))) this.stateN = Number(state.sq);
     const previousHp = this.hp;
     const maxHp = Number(state.maxHp ?? state.max_hp);
     if (Number.isFinite(maxHp) && maxHp > 0) this.maxHp = maxHp;
@@ -544,7 +549,9 @@ export class Monster {
       }
       this.serverTarget = target;
     }
-    if (typeof state.state === 'string') this.applyServerAnimState(state.state);
+    // A fallen monster keeps falling: the server's last state (its last strike) must not play again on the corpse
+    // when a later message about it arrives.
+    if (typeof state.state === 'string' && !this.dead) this.applyServerAnimState(state.state);
     this.hp = Math.max(0, Math.min(this.maxHp, Number(state.hp)));
     const freshHit = state.hit_id != null && state.hit_id !== this.lastServerHitId;
     if (freshHit) this.lastServerHitId = state.hit_id;
@@ -570,6 +577,19 @@ export class Monster {
       this.clearWarn();
       this.clearStrikes();
     }
+  }
+
+  /**
+   * Once a monster is the world's (it has its server id), what it shows comes from dice every screen shares
+   * (src/entities/monsterDice.js): which way it falls, the phase of its sway.
+   */
+  adoptServerLooks() {
+    if (this.serverId == null || this.looksFor === this.serverId) return;
+    this.looksFor = this.serverId;
+    const R = monsterDice(this, 'looks', 0);
+    this.deadSide = R() < 0.5 ? -1 : 1;
+    this.lookPhase = R() * 10;
+    this.phase = clockPhase(this);
   }
 
   enrage() {
@@ -847,11 +867,13 @@ export class Monster {
         this.y = Number.isFinite(ground) ? ground : this.y + (this.serverTarget.y - this.y) * blend;
         this.yaw += Math.atan2(Math.sin(this.serverTarget.yaw - this.yaw), Math.cos(this.serverTarget.yaw - this.yaw)) * blend;
       }
+      if (Number.isFinite(Number(state.sq))) this.stateN = Number(state.sq);
       if (state.state) this.applyServerAnimState(state.state);
       this.hp = state.hp;
       this.obj.position.set(this.x, this.y, this.z);
       this.obj.rotation.y = this.yaw;
       this.t += dt;
+      this.phase = clockPhase(this);
       this.flash = Math.max(0, this.flash - dt);
       this.hitT = Math.max(0, this.hitT - dt);
       this.landT = Math.max(0, (this.landT || 0) - dt);
@@ -1581,7 +1603,7 @@ export class Monster {
         } else if (rec) ang = Math.sin(t * 3 + i) * 0.04;
         l.rotation.x += (ang - l.rotation.x) * lk;
       });
-      if (winding && Math.sin(this.t * 26) > 0.9 && Math.random() < dt * 40) {
+      for (const e of monsterEvents(this, 'paw', 40, winding && Math.sin(this.t * 26) > 0.9)) {
         g.fx.dust(this.x + Math.sin(this.yaw) * 0.8 - Math.cos(this.yaw) * 0.3, this.y, this.z + Math.cos(this.yaw) * 0.8 + Math.sin(this.yaw) * 0.3, 2, 1.4);
       }
       let headX = Math.sin(t * 2) * 0.03 + (this.state === 'wander' || this.state === 'idle' ? Math.max(0, Math.sin(t * 5)) * 0.05 : 0);
@@ -1695,8 +1717,8 @@ export class Monster {
         lean = -0.14 * wk;
         this.model.mat.emissive.setRGB(0.28 + Math.sin(t * 34) * 0.12, 0.07, 0);
         if (this.atk === 'spit') g.vfx.glowNow(this.x + Math.sin(this.yaw) * 1.4, this.y + 1.05, this.z + Math.cos(this.yaw) * 1.4, 0xff8a1e, 0.6 + wk * 1.6, 0.9);
-        if (this.atk === 'spit' && Math.random() < dt * 36) {
-          g.fx.emit(this.x + Math.sin(this.yaw) * 1.4, this.y + 1.05, this.z + Math.cos(this.yaw) * 1.4, (Math.random() - 0.5) * 0.8, 0.8 + Math.random(), (Math.random() - 0.5) * 0.8, [0xff9a2a, 0xffe27a][Math.random() < 0.5 ? 0 : 1], 0.09, 0.35, -1);
+        for (const { R } of monsterEvents(this, 'spit', 36, this.atk === 'spit')) {
+          g.fx.emit(this.x + Math.sin(this.yaw) * 1.4, this.y + 1.05, this.z + Math.cos(this.yaw) * 1.4, (R() - 0.5) * 0.8, 0.8 + R(), (R() - 0.5) * 0.8, [0xff9a2a, 0xffe27a][R() < 0.5 ? 0 : 1], 0.09, 0.35, -1);
         }
       } else if (this.state === 'bite') {
         const k = Math.min(1, this.t / 0.1);
@@ -1880,6 +1902,7 @@ export class Monster {
         jawX = 0.3 * Math.max(0, 1 - this.t * 3);
       }
       const gather = this.state === 'breath' ? 1 : winding && this.atk !== 'slash' && this.atk !== 'tail' ? Math.min(1, this.t / ({ sickle: 0.65, gloom: 0.95, breath: 0.85 }[this.atk] || 0.6)) : chargeK;
+      const gathers = monsterEvents(this, 'gather', 40, gather > 0);
       if (gather > 0) {
         const pulse = 0.18 + gather * 0.25 + Math.sin(t * 30) * 0.06;
         this.model.mat.emissive.setRGB(lava ? pulse * 1.1 : pulse * 0.6, lava ? pulse * 0.35 : pulse * 0.2, lava ? pulse * 0.05 : pulse);
@@ -1888,13 +1911,14 @@ export class Monster {
         const mz = this.z + Math.cos(this.yaw) * reach;
         const my = this.y + this.hover + (lava ? 2.3 : 1.6);
         g.vfx.glowNow(mx, my, mz, lava ? 0xff6a12 : 0x5aa8ff, 0.6 + gather * (lava ? 2.8 : 2.2), 0.9);
-        if (Math.random() < dt * 40 * gather) {
-          const a = Math.random() * TAU;
+        for (const { R } of gathers) {
+          if (R() >= gather) continue;
+          const a = R() * TAU;
           const col = lava ? [0xff5a12, 0xffe08a] : [0x5aa8ff, 0xc6e6ff];
-          g.fx.emit(mx + Math.cos(a) * 0.7, my + Math.sin(a) * 0.7, mz, (lava ? Math.sin(this.yaw) * 3 : 0) - Math.cos(a) * 1.8, -Math.sin(a) * 1.8, (lava ? Math.cos(this.yaw) * 3 : 0), col[Math.random() < 0.5 ? 0 : 1], 0.08, 0.38, lava ? 2 : 0);
+          g.fx.emit(mx + Math.cos(a) * 0.7, my + Math.sin(a) * 0.7, mz, (lava ? Math.sin(this.yaw) * 3 : 0) - Math.cos(a) * 1.8, -Math.sin(a) * 1.8, (lava ? Math.cos(this.yaw) * 3 : 0), col[R() < 0.5 ? 0 : 1], 0.08, 0.38, lava ? 2 : 0);
         }
       }
-      if (inAir && Math.random() < dt * 16) g.fx.emit(this.x + (Math.random() - 0.5) * 2.2, this.y + this.hover + 0.8, this.z + (Math.random() - 0.5) * 2.2, 0, -1.2, 0, [0x4c97e8, 0x9258e4][Math.random() < 0.5 ? 0 : 1], 0.08, 0.5, 0);
+      for (const { R } of monsterEvents(this, 'wingdust', 16, inAir)) g.fx.emit(this.x + (R() - 0.5) * 2.2, this.y + this.hover + 0.8, this.z + (R() - 0.5) * 2.2, 0, -1.2, 0, [0x4c97e8, 0x9258e4][R() < 0.5 ? 0 : 1], 0.08, 0.5, 0);
       headX += this.kick * 0.3;
       lean += this.kick * 0.2;
       if (ascending) neckX = -0.16;
@@ -1942,8 +1966,10 @@ export class Monster {
       if (winding) {
         this.model.mat.emissive.setRGB(0.25 + Math.sin(t * 36) * 0.15, 0.0, 0.35);
         g.vfx.glowNow(this.x + Math.sin(this.yaw) * 0.6, this.y + this.hover + 1.5, this.z + Math.cos(this.yaw) * 0.6, 0xc27bff, 0.5 + wk * 1.5, 0.9);
-        if (Math.random() < dt * 30 * wk) {
-          const a = Math.random() * TAU;
+      }
+      for (const { R } of monsterEvents(this, 'gloom', 30, winding)) {
+        if (R() < wk) {
+          const a = R() * TAU;
           g.fx.emit(this.x + Math.sin(this.yaw) * 0.6 + Math.cos(a) * 0.6, this.y + this.hover + 1.5 + Math.sin(a) * 0.6, this.z + Math.cos(this.yaw) * 0.6, -Math.cos(a) * 1.6, -Math.sin(a) * 1.6, 0, 0xc27bff, 0.08, 0.35, 0);
         }
       }
@@ -1991,14 +2017,15 @@ export class Monster {
     m.mat.emissive.setRGB(white, white, white);
     // A body with loot on it stays where it fell until it is looted: nothing dissolves or fades away.
     const keepBody = !!this.loot;
+    // The motes it dissolves into leave on World 1's clock with shared dice: the same motes on every screen.
     const dissolve = (start, len, cols, n = 2) => {
       if (keepBody) return 0;
       const k = clamp((u - start) / len, 0, 1);
-      if (k > 0 && k < 1 && Math.random() < dt * 70) {
+      for (const { R } of monsterEvents(this, 'dissolve', 70, k > 0 && k < 1)) {
         for (let i = 0; i < n; i++) {
-          const a = Math.random() * TAU;
-          const r = Math.random() * 0.9 * bs;
-          fx.emit(this.x + Math.cos(a) * r, this.y + this.hover + 0.2 + Math.random() * 1.0, this.z + Math.sin(a) * r, (Math.random() - 0.5) * 0.6, 1.2 + Math.random() * 1.6, (Math.random() - 0.5) * 0.6, cols[Math.floor(Math.random() * cols.length)], 0.1 + Math.random() * 0.08, 0.7, -0.4);
+          const a = R() * TAU;
+          const r = R() * 0.9 * bs;
+          fx.emit(this.x + Math.cos(a) * r, this.y + this.hover + 0.2 + R() * 1.0, this.z + Math.sin(a) * r, (R() - 0.5) * 0.6, 1.2 + R() * 1.6, (R() - 0.5) * 0.6, cols[Math.floor(R() * cols.length)], 0.1 + R() * 0.08, 0.7, -0.4);
         }
       }
       return k;
@@ -2072,9 +2099,9 @@ export class Monster {
         g.shake(0.5);
         g.punch(0.35);
       }
-      if (u > 0.2 && u < 1.3 && Math.random() < dt * 30) {
-        const a = Math.random() * TAU;
-        fx.emit(this.x + Math.cos(a) * 1.4, this.y + 0.4 + Math.random() * 1.6, this.z + Math.sin(a) * 1.4, 0, 1.2, 0, [0xbfeaff, 0xffffff, 0x7fd0ff][Math.floor(Math.random() * 3)], 0.12, 0.7, -0.5);
+      for (const { R } of monsterEvents(this, 'frost', 30, u > 0.2 && u < 1.3)) {
+        const a = R() * TAU;
+        fx.emit(this.x + Math.cos(a) * 1.4, this.y + 0.4 + R() * 1.6, this.z + Math.sin(a) * 1.4, 0, 1.2, 0, [0xbfeaff, 0xffffff, 0x7fd0ff][Math.floor(R() * 3)], 0.12, 0.7, -0.5);
       }
       const k2 = dissolve(1.25, 0.85, [0xb4d0e6, 0xe6f9ff, 0x7fd0ff, 0xffffff], 5);
       if (k2 >= 1 && !fl.shatter) {
@@ -2201,9 +2228,9 @@ export class Monster {
       o.scale.set(bs * sq, bs * (1 + 0.8 * ks) * (1 - ks * ks * 0.9), bs * sq);
       const fl2 = settled ? 0 : 0.4 + 0.4 * Math.sin(u * 50);
       m.mat.emissive.setRGB(fl2 * 0.5, 0, fl2);
-      if (!settled && Math.random() < dt * 80) {
-        const a = u * 18 + Math.random();
-        fx.emit(this.x + Math.cos(a) * 0.5 * (1 - k), this.y + this.hover + 0.2 + k * 1.5, this.z + Math.sin(a) * 0.5 * (1 - k), Math.cos(a) * 0.8, 1.4, Math.sin(a) * 0.8, [0xc27bff, 0xffffff, 0x8c52da][Math.floor(Math.random() * 3)], 0.1, 0.5, -0.5);
+      for (const { R } of monsterEvents(this, 'swirl', 80, !settled)) {
+        const a = u * 18 + R();
+        fx.emit(this.x + Math.cos(a) * 0.5 * (1 - k), this.y + this.hover + 0.2 + k * 1.5, this.z + Math.sin(a) * 0.5 * (1 - k), Math.cos(a) * 0.8, 1.4, Math.sin(a) * 0.8, [0xc27bff, 0xffffff, 0x8c52da][Math.floor(R() * 3)], 0.1, 0.5, -0.5);
       }
     }
     if (u >= dur) {

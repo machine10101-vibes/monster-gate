@@ -2,6 +2,7 @@ import { clamp } from '../engine/voxel.js';
 import { VARK, VARKARN_COOLDOWN, VARKARN_RAGE, VARKARN_REGROW, VARKARN_SKILLS, VARKARN_STATES, pickVarkarnSkill, varkarnSkillHits } from '../data/varkarn.js';
 import { VARKARN_DEN, inVarkarnDen } from '../data/varkarnDen.js';
 import { TAU, angDiff, ease3 } from './beastMove.js';
+import { monsterEvents } from './monsterDice.js';
 
 /**
  * Varkarn the Unbreakable, in the Ironhide Hollow. It keeps to the vault floor (VARKARN_DEN.ring) and fights
@@ -426,9 +427,9 @@ export function animate(m, dt, ctx) {
   });
 
   // Heavy footfalls: dust when it runs.
-  if (charging && Math.random() < dt * 30) {
+  for (const { R } of monsterEvents(m, 'hoofdust', 30, charging)) {
     try {
-      m.game.fx.dust(m.x - Math.sin(m.yaw) * 2 + (Math.random() - 0.5) * 5, m.y, m.z - Math.cos(m.yaw) * 2 + (Math.random() - 0.5) * 5, 2, 1.6, DUST);
+      m.game.fx.dust(m.x - Math.sin(m.yaw) * 2 + (R() - 0.5) * 5, m.y, m.z - Math.cos(m.yaw) * 2 + (R() - 0.5) * 5, 2, 1.6, DUST);
     } catch { /* node tests stub fx */ }
   }
 

@@ -1002,3 +1002,26 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Retry reason:** probe on port 4467 with `strictPort: true`.
 - **Outcome:** see `agent-logs/dice-build.md`.
 - **Reflection (3 similar failures across builders):** the shared probe's `port` without `strictPort` has now misled two builders. Proposed improvement (needs human approval): make `strictPort: true` and a per-builder port the default in the shared probe / `team-workflow.md` browser check notes.
+## 2026-12-05 — Monster dice on World 1 (builder G), iteration 1
+- **Task:** new `tests/monster-dice.test.js` (two Monsters, same server id, same server states).
+- **Attempted approach:** fake game with only `heightAt` on the world; Velthra state `thornwind`; phase compared after each screen's own last frame.
+- **Exact error:** `TypeError: w.playable is not a function` / `this.game.world.resolve is not a function` (deadAnim → moveBy); `'the thorns came up'` (0 prisms); phase assertion false.
+- **Root cause:** the test fixture: the dying monster moves through `groundOk`/`resolve`; the skill is `thorns` (`thornswind`); the two screens' last frames were at different world times.
+- **Retry reason:** world stub gains `playable/zoneAt/onDock/resolve`; correct skill names; both screens take one last frame at the same world time.
+- **Outcome:** 7/7 pass.
+
+## 2026-12-05 — Monster dice on World 1 (builder G), iteration 2
+- **Task:** full `npm test`.
+- **Attempted approach:** `adoptServerLooks()` and the `sq` read placed at the top of `applyServerState`; then a `this.dead` return at the top of `applyServerAnimState`.
+- **Exact error:** `not ok 961 - World 1 monsters are always driven by the server` (regex `applyServerState\(state\) \{[\s\S]{0,400}this\.serverController = false;`) and later `not ok 5 - a server state change restarts the animation timer` (regex on the head of `applyServerAnimState`).
+- **Root cause:** source-shape tests in `tests/server-anim.test.js` pin those function heads.
+- **Retry reason:** the new lines moved after `this.serverController = false;`; the corpse guard moved to the call site in `applyServerState`.
+- **Outcome:** 1224/1224.
+
+## 2026-12-05 — Monster dice on World 1 (builder G), iteration 3
+- **Task:** two-browser check of a Bellwarden spray and death.
+- **Attempted approach:** probe waiting for `deadT > 2.2` on `g.monsters.find(...)`.
+- **Exact error:** `page.waitForFunction: Timeout 60000ms exceeded`; diagnostics showed the dead boss with `state 'spray'`, `t 0` and a second 26-particle volley on both screens.
+- **Root cause:** a real bug: after `die()` set `state = 'dead'`, the next server message re-applied the last state (`spray`) and replayed `strikeFx` on the corpse. The timeout itself: software rendering ran the pages at a few frames a second.
+- **Retry reason:** `applyServerState` no longer re-applies states to a dead monster (test added); the probe shoots the fall at `deadT > 0.3`.
+- **Outcome:** spray 26/26 identical on both browsers, death impact 23/23; shots in `agent-logs/monster-dice-shots/`.

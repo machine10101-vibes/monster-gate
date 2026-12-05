@@ -4,6 +4,7 @@ import { QUAG, QUAGMAW_COOLDOWN, QUAGMAW_MIRE, QUAGMAW_RAGE, QUAGMAW_SKILLS, QUA
 import { QUAGMAW_DEN, inQuagmawDen } from '../data/quagmawDen.js';
 import { QUAGMAW_VENTS_M } from './quagmawModel.js';
 import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
+import { heldEvents, monsterDice, monsterEvents } from './monsterDice.js';
 
 /**
  * Quagmaw, the Mire Hydra, in the Drowned Fen. She keeps to the flooded cavern (QUAGMAW_DEN.ring), her three necks
@@ -188,6 +189,7 @@ function layPools(m, spots) {
     slot.z = p.z;
     slot.until = now + QUAGMAW_MIRE.life;
     slot.age = 0;
+    slot._emitters = null;
     const y = safeHeight(g, p.x, p.z);
     slot.mesh.position.set(p.x, y + 0.24, p.z);
     slot.mesh.visible = true;
@@ -282,6 +284,7 @@ function snap(m, kind, k) {
 
 /** A ring of water and torn reeds thrown up round her by the sweep. */
 function sweepFx(m) {
+  const R = monsterDice(m, 'sweep');
   const g = m.game;
   const s = QUAGMAW_SKILLS.sweep;
   const y = safeHeight(g, m.x, m.z);
@@ -291,7 +294,7 @@ function sweepFx(m) {
     const a = (i / 18) * TAU;
     const x = m.x + Math.cos(a) * s.r * 0.8;
     const z = m.z + Math.sin(a) * s.r * 0.8;
-    g.fx.emit(x, y + 0.3, z, Math.cos(a) * 4, 4 + Math.random() * 3, Math.sin(a) * 4, SPLASH[i % 4], 0.16, 0.7, 9);
+    g.fx.emit(x, y + 0.3, z, Math.cos(a) * 4, 4 + R() * 3, Math.sin(a) * 4, SPLASH[i % 4], 0.16, 0.7, 9);
   }
   g.audio.tone(90, 0.5, 'sawtooth', 0.14, 40);
 }
@@ -313,6 +316,7 @@ function eruptFx(m) {
 
 /** What the attack looks and sounds like as it lands. */
 function strikeFx(m, skill) {
+  const R = monsterDice(m, 'strike');
   const g = m.game;
   const s = QUAGMAW_SKILLS[skill];
   if (!g || !s) return;
@@ -344,7 +348,7 @@ function strikeFx(m, skill) {
           const a = (i / n) * TAU + rad;
           const x = m.x + Math.cos(a) * rad;
           const z = m.z + Math.sin(a) * rad;
-          g.fx.emit(x, safeHeight(g, x, z) + 0.2, z, Math.cos(a) * 1.5, 5 + Math.random() * 4, Math.sin(a) * 1.5, FLAME[i % 4], 0.22, 0.7 + Math.random() * 0.3, -2);
+          g.fx.emit(x, safeHeight(g, x, z) + 0.2, z, Math.cos(a) * 1.5, 5 + R() * 4, Math.sin(a) * 1.5, FLAME[i % 4], 0.22, 0.7 + R() * 0.3, -2);
         }
       }
       g.vfx.ring(m.x, y + 0.2, m.z, { color: QUAG.flame, r0: 0.8, r1: s.r * 1.05, life: 0.6, thick: 0.4, gain: 1 });
@@ -552,7 +556,8 @@ function tickDecals(m, dt, enraged) {
     u.uA.value = gas ? clamp(1 - (m._bt || 0) / QUAGMAW_SKILLS.gas.strike, 0, 1) : Math.min(1, d.coneT * 6);
     if (!gas && m.state !== 'gaswind') d.cone.visible = false;
   }
-  for (const b of d.globs) {
+  for (const [gi, b] of d.globs.entries()) {
+    const drips = heldEvents(m, b, `glob${gi}`, 40, b.mesh.visible);
     if (!b.mesh.visible) continue;
     b.t += dt;
     const k = clamp(b.t / b.dur, 0, 1);
@@ -561,7 +566,7 @@ function tickDecals(m, dt, enraged) {
     const y = b.from.y + (b.to.y - b.from.y) * k + Math.sin(k * Math.PI) * 5;
     b.mesh.position.set(x, y, z);
     b.mesh.rotation.set(b.t * 7, b.t * 5, 0);
-    if (Math.random() < dt * 40) safe(() => g.fx.emit(x, y, z, 0, -0.5, 0, SPIT[(Math.random() * 4) | 0], 0.14, 0.5, 2));
+    for (const { R } of drips) safe(() => g.fx.emit(x, y, z, 0, -0.5, 0, SPIT[(R() * 4) | 0], 0.14, 0.5, 2));
     if (k >= 1) b.mesh.visible = false;
   }
   const live = [];
@@ -578,10 +583,11 @@ function tickDecals(m, dt, enraged) {
       continue;
     }
     live.push({ x: p.x, z: p.z });
-    if (Math.random() < dt * 5) {
-      const a = Math.random() * TAU;
-      const r = Math.random() * QUAGMAW_MIRE.r * 0.8;
-      safe(() => g.fx.emit(p.x + Math.cos(a) * r, p.mesh.position.y, p.z + Math.sin(a) * r, 0, 1.2 + Math.random(), 0, enraged && Math.random() < 0.5 ? FLAME[(Math.random() * 4) | 0] : SPIT[(Math.random() * 4) | 0], 0.12, 0.6, -0.5));
+    // Each pool bubbles on World 1's clock, its dice fixed by where it lies: the same bubbles on every screen.
+    for (const { R } of heldEvents(m, p, `pool${Math.round(p.x * 2)}:${Math.round(p.z * 2)}`, 5)) {
+      const a = R() * TAU;
+      const r = R() * QUAGMAW_MIRE.r * 0.8;
+      safe(() => g.fx.emit(p.x + Math.cos(a) * r, p.mesh.position.y, p.z + Math.sin(a) * r, 0, 1.2 + R(), 0, enraged && R() < 0.5 ? FLAME[(R() * 4) | 0] : SPIT[(R() * 4) | 0], 0.12, 0.6, -0.5));
     }
   }
   m.mirePools = live;
@@ -730,18 +736,18 @@ export function animate(m, dt, ctx) {
       N[kd].hx = -0.5 * we;
     }
     crouch = 0.6 * we;
-    if (g && Math.random() < dt * 40) {
+    for (const { R } of monsterEvents(m, 'sink', 40, g)) {
       safe(() => {
-        const a = Math.random() * TAU;
-        const r = Math.random() * 5;
+        const a = R() * TAU;
+        const r = R() * 5;
         const x = m.x + Math.cos(a) * r;
         const z = m.z + Math.sin(a) * r;
-        g.fx.emit(x, safeHeight(g, x, z) + 0.2, z, 0, 2 + Math.random() * 2, 0, SPLASH[(Math.random() * 4) | 0], 0.14, 0.5, 5);
+        g.fx.emit(x, safeHeight(g, x, z) + 0.2, z, 0, 2 + R() * 2, 0, SPLASH[(R() * 4) | 0], 0.14, 0.5, 5);
         const at = m.eruptTo;
-        if (at && Math.random() < 0.6) {
-          const b = Math.random() * TAU;
-          const rr = Math.random() * QUAGMAW_SKILLS.submerge.r * wk;
-          g.fx.emit(at.x + Math.cos(b) * rr, safeHeight(g, at.x, at.z) + 0.2, at.z + Math.sin(b) * rr, 0, 1.5 + Math.random() * 2, 0, WISP[(Math.random() * 4) | 0], 0.12, 0.6, 3);
+        if (at && R() < 0.6) {
+          const b = R() * TAU;
+          const rr = R() * QUAGMAW_SKILLS.submerge.r * wk;
+          g.fx.emit(at.x + Math.cos(b) * rr, safeHeight(g, at.x, at.z) + 0.2, at.z + Math.sin(b) * rr, 0, 1.5 + R() * 2, 0, WISP[(R() * 4) | 0], 0.12, 0.6, 3);
         }
       });
     }
@@ -769,10 +775,11 @@ export function animate(m, dt, ctx) {
     ek.ay += 0.25 * we;
     ek.fast = true;
     vent = Math.max(vent, 0.5 + 0.5 * we);
-    if (g && Math.random() < dt * 30 * we) {
+    for (const { R } of monsterEvents(m, 'gasbuild', 30, g)) {
+      if (R() >= we) continue;
       safe(() => {
         const at = mouthOf(m, 'eel');
-        g.fx.emit(at.x + (Math.random() - 0.5) * 3, at.y + (Math.random() - 0.5) * 2, at.z + (Math.random() - 0.5) * 3, 0, 0, 0, WISP[(Math.random() * 4) | 0], 0.1, 0.3, 0);
+        g.fx.emit(at.x + (R() - 0.5) * 3, at.y + (R() - 0.5) * 2, at.z + (R() - 0.5) * 3, 0, 0, 0, WISP[(R() * 4) | 0], 0.1, 0.3, 0);
       });
     }
   } else if (hit === 'gas') {
@@ -786,18 +793,18 @@ export function animate(m, dt, ctx) {
     ek.fast = true;
     fast = kf;
     vent = 1;
-    if (g && sk < 0.85) {
+    const breath = monsterEvents(m, 'gas', 120, !!g && sk < 0.85);
+    if (breath.length) {
       safe(() => {
         const s = QUAGMAW_SKILLS.gas;
         const at = mouthOf(m, 'eel');
-        const n = Math.ceil(dt * 120);
-        for (let i = 0; i < n; i++) {
-          const ang = m.yaw + (Math.random() - 0.5) * s.a * 1.8;
-          const v = 8 + Math.random() * 7;
+        for (const { R } of breath) {
+          const ang = m.yaw + (R() - 0.5) * s.a * 1.8;
+          const v = 8 + R() * 7;
           const gy = safeHeight(g, at.x, at.z);
           const drop = (at.y - gy - 1) * (v / s.l);
-          const col = enraged && Math.random() < 0.4 ? FLAME[(Math.random() * 4) | 0] : WISP[(Math.random() * 4) | 0];
-          g.fx.emit(at.x, at.y, at.z, Math.sin(ang) * v, -drop, Math.cos(ang) * v, col, 0.18 + Math.random() * 0.16, 0.9 + Math.random() * 0.4, -0.4);
+          const col = enraged && R() < 0.4 ? FLAME[(R() * 4) | 0] : WISP[(R() * 4) | 0];
+          g.fx.emit(at.x, at.y, at.z, Math.sin(ang) * v, -drop, Math.cos(ang) * v, col, 0.18 + R() * 0.16, 0.9 + R() * 0.4, -0.4);
         }
       });
     }
@@ -879,11 +886,11 @@ export function animate(m, dt, ctx) {
         g.shake(0.4);
       });
     }
-    if (g && r.t > 0.15 && r.t < 2.4 && Math.random() < dt * 30) {
+    for (const { R } of monsterEvents(m, 'gatorbreath', 30, g && r.t > 0.15 && r.t < 2.4)) {
       safe(() => {
         const at = mouthOf(m, 'gator');
         const fire = r.t > 1.1;
-        g.fx.emit(at.x, at.y, at.z, (Math.random() - 0.5) * 3, 2 + Math.random() * 3, (Math.random() - 0.5) * 3, fire ? [QUAG.hideHi, QUAG.slick, QUAG.moss, QUAG.wisp][(Math.random() * 4) | 0] : WISP[(Math.random() * 4) | 0], 0.16, 0.6, 2);
+        g.fx.emit(at.x, at.y, at.z, (R() - 0.5) * 3, 2 + R() * 3, (R() - 0.5) * 3, fire ? [QUAG.hideHi, QUAG.slick, QUAG.moss, QUAG.wisp][(R() * 4) | 0] : WISP[(R() * 4) | 0], 0.16, 0.6, 2);
       });
     }
     if (g && r.fx === 1 && r.t > 2.4) {
@@ -924,16 +931,17 @@ export function animate(m, dt, ctx) {
     m._ventCol.lerp(new THREE.Color(target), Math.min(1, dt * 2));
     vm.color.copy(m._ventCol).multiplyScalar(Math.min(1.6, (0.75 + vent * 0.35) * flick));
   }
-  if (g && Math.random() < dt * (6 + vent * 14)) {
+  for (const { R } of monsterEvents(m, 'vent', 20, !!g)) {
+    if (R() >= (6 + vent * 14) / 20) continue;
     safe(() => {
-      const i = (Math.random() * QUAGMAW_VENTS_M.length) | 0;
+      const i = (R() * QUAGMAW_VENTS_M.length) | 0;
       const v = ventAt(m, i, rootY);
       const side = v.side;
       const c = Math.cos(m.yaw);
       const sn = Math.sin(m.yaw);
       const out = side ? [side * c * 1.2, side * -sn * 1.2] : [0, 0];
-      const fire = enraged && Math.random() < 0.8;
-      g.fx.emit(v.x, v.y, v.z, out[0] + (Math.random() - 0.5) * 0.6, (fire ? 3 : 1.2) + Math.random() * 1.5, out[1] + (Math.random() - 0.5) * 0.6, fire ? FLAME[(Math.random() * 4) | 0] : WISP[(Math.random() * 4) | 0], fire ? 0.2 : 0.14, fire ? 0.7 : 1.2, fire ? -3 : -0.6);
+      const fire = enraged && R() < 0.8;
+      g.fx.emit(v.x, v.y, v.z, out[0] + (R() - 0.5) * 0.6, (fire ? 3 : 1.2) + R() * 1.5, out[1] + (R() - 0.5) * 0.6, fire ? FLAME[(R() * 4) | 0] : WISP[(R() * 4) | 0], fire ? 0.2 : 0.14, fire ? 0.7 : 1.2, fire ? -3 : -0.6);
     });
   }
   if (wind) {

@@ -3,6 +3,8 @@ import { clamp } from '../engine/voxel.js';
 import { SKY, SKYREND_COOLDOWN, SKYREND_RAGE, SKYREND_SKILLS, SKYREND_STATES, pickSkyrendSkill, skyrendLeapTo, skyrendMarks, skyrendSkillHits } from '../data/skyrend.js';
 import { SKYREND_DEN, inSkyrendDen } from '../data/skyrendDen.js';
 import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
+import { monsterDice, monsterEvents } from './monsterDice.js';
+import { sparkDice } from '../engine/sparkDice.js';
 
 /**
  * Skyrend, the Tempest Gryphon, on the cliff top of the Thunderhold Aerie. It keeps to the nest arena
@@ -210,7 +212,8 @@ function rakeCut(m, k, last) {
 /** Lightning from the storm overhead onto one spot. */
 function strikeAt(g, x, z, r, big = false) {
   const y = g.world.heightAt(x, z);
-  g.vfx.bolt({ x: x + (Math.random() - 0.5) * 6, y: y + 22, z: z + (Math.random() - 0.5) * 6 }, { x, y: y + 0.1, z }, { color: 0xb8e4ff, width: big ? 0.42 : 0.3, jag: 0.6, seg: 11, branches: 2, life: 0.3 });
+  const R = sparkDice(x, z, 'skyrend-strike', big ? 1 : 0);
+  g.vfx.bolt({ x: x + (R() - 0.5) * 6, y: y + 22, z: z + (R() - 0.5) * 6 }, { x, y: y + 0.1, z }, { color: 0xb8e4ff, width: big ? 0.42 : 0.3, jag: 0.6, seg: 11, branches: 2, life: 0.3 });
   g.vfx.ring(x, y + 0.14, z, { color: STORM, r0: 0.3, r1: r * 1.1, life: 0.4, thick: 0.28, gain: 0.9 });
   g.fx.burst(x, y + 0.4, z, SPARKS, big ? 16 : 10, 6, 0.1, 0.45, 6, 2);
   g.vfx.scorch(x, z, r * 0.8, 0x1c2030, 0.45, 3);
@@ -218,6 +221,7 @@ function strikeAt(g, x, z, r, big = false) {
 
 /** What the attack looks and sounds like as it lands. */
 function strikeFx(m, skill) {
+  const R = monsterDice(m, 'strike');
   const g = m.game;
   const s = SKYREND_SKILLS[skill];
   if (!g || !s) return;
@@ -241,9 +245,9 @@ function strikeFx(m, skill) {
         g.vfx.ring(m.x + fx * d, y + 1.2, m.z + fz * d, { color: 0xdce8f4, r0: 0.8, r1: s.w * (0.3 + k * 0.06), life: 0.55, thick: 0.12, gain: 0.55, delay: k * 0.05, axis: { x: fx, y: 0, z: fz } });
       }
       for (let k = 0; k < 14; k++) {
-        const across = (Math.random() - 0.5) * s.w;
-        const h0 = 0.4 + Math.random() * 2.6;
-        g.vfx.streak({ x: m.x + fx * 2 + fz * across, y: y + h0, z: m.z + fz * 2 - fx * across }, { x: m.x + fx * s.l + fz * across * 1.2, y: y + h0, z: m.z + fz * s.l - fx * across * 1.2 }, { color: 0xeaf2fa, width: 0.12, life: 0.3 + Math.random() * 0.15 });
+        const across = (R() - 0.5) * s.w;
+        const h0 = 0.4 + R() * 2.6;
+        g.vfx.streak({ x: m.x + fx * 2 + fz * across, y: y + h0, z: m.z + fz * 2 - fx * across }, { x: m.x + fx * s.l + fz * across * 1.2, y: y + h0, z: m.z + fz * s.l - fx * across * 1.2 }, { color: 0xeaf2fa, width: 0.12, life: 0.3 + R() * 0.15 });
       }
       g.fx.burst(m.x + fx * 4, y + 0.5, m.z + fz * 4, [...DUST, ...FEATHERS], 26, 9, 0.12, 0.8, 2, 1);
       g.audio.tone(90, 0.7, 'sawtooth', 0.12, 40);
@@ -658,13 +662,13 @@ export function animate(m, dt, ctx) {
     lag = 0.3 - 0.8 * d + 0.5 * back;
     bodyX = 0.15 * d * (1 - back);
     fast = kf;
-    if (g && sk < 0.6 && Math.random() < dt * 80) {
+    for (const { R } of monsterEvents(m, 'galegrit', 80, g && sk < 0.6)) {
       try {
         const s = SKYREND_SKILLS.gale;
         const fx = Math.sin(m.yaw);
         const fz = Math.cos(m.yaw);
-        const across = (Math.random() - 0.5) * s.w;
-        g.fx.emit(m.x + fx * 3 + fz * across, m.y + 0.5 + Math.random() * 2, m.z + fz * 3 - fx * across, fx * 16, 0.5, fz * 16, DUST[(Math.random() * 3) | 0], 0.1, 0.6, 0);
+        const across = (R() - 0.5) * s.w;
+        g.fx.emit(m.x + fx * 3 + fz * across, m.y + 0.5 + R() * 2, m.z + fz * 3 - fx * across, fx * 16, 0.5, fz * 16, DUST[(R() * 3) | 0], 0.1, 0.6, 0);
       } catch { /* node tests stub fx */ }
     }
   } else if (wind === 'storm') {
@@ -675,10 +679,11 @@ export function animate(m, dt, ctx) {
     fold = 1 - 0.5 * we;
     flap = 0.45 * we;
     jaw = 0.3 * we;
-    if (g && Math.random() < dt * (10 + 30 * we)) {
+    for (const { R } of monsterEvents(m, 'crestbolt', 40, !!g)) {
+      if (R() >= (10 + 30 * we) / 40) continue;
       try {
         const c = wpos(p.crestTip);
-        g.vfx.bolt({ x: c.x, y: c.y, z: c.z }, { x: c.x + (Math.random() - 0.5) * 4, y: c.y + 3 + Math.random() * 4, z: c.z + (Math.random() - 0.5) * 4 }, { color: 0xb8e4ff, width: 0.12, jag: 0.5, seg: 6, branches: 0, life: 0.12 });
+        g.vfx.bolt({ x: c.x, y: c.y, z: c.z }, { x: c.x + (R() - 0.5) * 4, y: c.y + 3 + R() * 4, z: c.z + (R() - 0.5) * 4 }, { color: 0xb8e4ff, width: 0.12, jag: 0.5, seg: 6, branches: 0, life: 0.12 });
       } catch { /* node tests stub fx */ }
     }
   } else if (hit === 'storm') {
@@ -725,12 +730,12 @@ export function animate(m, dt, ctx) {
     crest = 1;
     fore[0] = [-1.3 * we, 1.1 * we];
     fore[1] = [-1.1 * we, 1.2 * we];
-    if (g && Math.random() < dt * 40) {
+    for (const { R } of monsterEvents(m, 'stormcall', 40, g)) {
       try {
         const c = wpos(p.crestTip);
-        g.vfx.bolt({ x: c.x, y: c.y, z: c.z }, { x: c.x + (Math.random() - 0.5) * 6, y: c.y + 5 + Math.random() * 5, z: c.z + (Math.random() - 0.5) * 6 }, { color: 0xb8e4ff, width: 0.16, jag: 0.55, seg: 7, branches: 1, life: 0.14 });
-        const a = Math.random() * TAU;
-        g.fx.emit(m.x + Math.cos(a) * 10, m.y + 0.3, m.z + Math.sin(a) * 10, -Math.cos(a) * 4, 1, -Math.sin(a) * 4, CLOUD[(Math.random() * 4) | 0], 0.16, 0.8, 0);
+        g.vfx.bolt({ x: c.x, y: c.y, z: c.z }, { x: c.x + (R() - 0.5) * 6, y: c.y + 5 + R() * 5, z: c.z + (R() - 0.5) * 6 }, { color: 0xb8e4ff, width: 0.16, jag: 0.55, seg: 7, branches: 1, life: 0.14 });
+        const a = R() * TAU;
+        g.fx.emit(m.x + Math.cos(a) * 10, m.y + 0.3, m.z + Math.sin(a) * 10, -Math.cos(a) * 4, 1, -Math.sin(a) * 4, CLOUD[(R() * 4) | 0], 0.16, 0.8, 0);
       } catch { /* node tests stub fx */ }
     }
   } else if (hit === 'tempest') {
@@ -804,19 +809,20 @@ export function animate(m, dt, ctx) {
     m.model.mat.emissive.setRGB(pulse * 0.35, pulse * 0.6, pulse);
   }
   // Static crawls along the wings; storm cloud wraps it when it rages.
-  if (g && Math.random() < dt * (enraged ? 4 : 1.2)) {
+  for (const { R } of monsterEvents(m, 'static', 4, !!g)) {
+    if (!enraged && R() >= 0.3) continue;
     try {
-      const W = p.wings[(Math.random() * 2) | 0];
+      const W = p.wings[(R() * 2) | 0];
       const a = wpos(W.wrist);
       const b = wpos(W.tip, new THREE.Vector3());
       g.vfx.bolt({ x: a.x, y: a.y, z: a.z }, { x: b.x, y: b.y, z: b.z }, { color: 0xb8e4ff, width: 0.1, jag: 0.4, seg: 7, branches: 0, life: 0.14 });
     } catch { /* node tests stub fx */ }
   }
-  if (g && enraged && Math.random() < dt * 14) {
+  for (const { R } of monsterEvents(m, 'cloud', 14, g && enraged)) {
     try {
-      const a = Math.random() * TAU;
-      const r = 3 + Math.random() * 4;
-      g.fx.emit(m.x + Math.cos(a) * r, m.y + 3 + Math.random() * 6, m.z + Math.sin(a) * r, -Math.sin(a) * 2, 0.3, Math.cos(a) * 2, CLOUD[(Math.random() * 4) | 0], 0.22, 1.4, -0.1);
+      const a = R() * TAU;
+      const r = 3 + R() * 4;
+      g.fx.emit(m.x + Math.cos(a) * r, m.y + 3 + R() * 6, m.z + Math.sin(a) * r, -Math.sin(a) * 2, 0.3, Math.cos(a) * 2, CLOUD[(R() * 4) | 0], 0.22, 1.4, -0.1);
     } catch { /* node tests stub fx */ }
   }
   if (m.puppet && enraged && g?.player) strays(m, dt, g.player, false);
