@@ -778,3 +778,12 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Root cause:** a slow software-rendered frame (SwiftShader) while the Marches streamed in; no page error.
 - **Retry reason:** screenshot timeout raised to 180 s; rerun for Quagmaw and Grimthresh only.
 - **Outcome:** see the next entry or progress.md.
+
+## 2026-12-05 — Gate Pass CRO/SOL + referrals, iteration 1
+- **Task:** fetch the official CRO and SOL token logos into `public/brand/`, and install dependencies to run `npm test`, `npm run build` and the smoke check.
+- **Attempted approach:** `curl` from raw.githubusercontent.com, then `gh api` on the token-list repositories; then `npm ci` (online, then `--offline`).
+- **Exact error:** `curl: (56) CONNECT tunnel failed, response 403`; `gh: GitHub access to this repository is not enabled for this session (HTTP 403)`; `npm error code ENOTCACHED`.
+- **Root cause:** the sandbox has no outbound access except the repository's git remote.
+- **Retry reason:** none possible from the sandbox. The logos load from `public/brand/{cro,sol}-logo.png` with a badge fallback. Tests that need no packages were run, plus a before/after comparison of the full suite; build, full tests and smoke are left to PR CI.
+- **Outcome:** blocked by the environment and recorded. Not a code failure.
+- **Proposed fix:** a test failure in the sandbox should be told apart from missing `node_modules`. Proposal (needs approval): `team-workflow.md` should say to compare before/after `node --test` results when `npm ci` cannot reach the registry.

@@ -63,7 +63,7 @@ test('the admin function serves the tracker to the guild master only, and the le
   const fn = src('../supabase/functions/admin/index.ts');
   assert.match(fn, /if \(body\.op === "subscriptions"\) \{\s*const user = await seatStaff\(admin, body\);[\s\S]*?user\.role !== "master"[\s\S]*?return subscriptions\(admin\);/);
   assert.match(fn, /allRows\(admin, "memberships", "user_id, expires_at", "user_id"\)/);
-  assert.match(fn, /allRows\(admin, "membership_payments", "tx_hash, user_id, amount_atomic, created_at", "tx_hash"\)/);
+  assert.match(fn, /allRows\(admin, "membership_payments", "tx_hash, user_id, chain, amount_atomic::text, created_at", "tx_hash"\)/);
   const view = src('../src/admin/view.js');
   for (const label of ['Active subscriptions', 'Inactive subscriptions', 'Total KLV paid', 'KLV paid this month']) assert.ok(view.includes(label), label);
   assert.match(view, /if \(ui\.tab === 'subscriptions'\) return subscriptionsHtml\(ui\);/);

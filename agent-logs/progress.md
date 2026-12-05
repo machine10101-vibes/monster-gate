@@ -1619,3 +1619,34 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Open product questions:** guest-only saves are no longer read and nothing imports them into an account; the whole game is now behind sign-in plus the paid Gate Pass; if World 1 is down nobody can play.
 
 **Commit / deploy:** pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged to main; not deployed.
+
+## 2026-12-05 — Gate Pass in CRO and SOL, "Pay with" logo switcher, 5% player referrals
+
+**Task:** add Cronos (CRO) and Solana (SOL) Gate Pass payments alongside KLV. Put KLV, CRO and SOL logo buttons under "Pay with" at the bottom of the Gate Pass to switch the payment option. Add a referral system (a Settings button, a referral page with link, referees and totals, payout wallets per token). Referrers earn 5% of the referred player's subscription payment, and nothing for a token with no payout wallet connected.
+
+**Change:** see `docs/payments-and-referrals.md`.
+- New migration `20261205200000_gate_pass_multichain_referrals.sql`.
+- `supabase/functions/_shared/payChains.js` and `referrals.js` (pure; tested).
+- The membership edge function has CRO and SOL rate, quote, watch and blockhash ops, plus the referral, referral-claim and referral-payout ops. Every chain goes through `activate_membership_payment`.
+- The admin function returns per-token totals and referral payouts owed, and has a `referral_paid` op.
+- New client files: `src/wallet/chainPay.js`, `src/ui/tokenLogos.js`, `src/referral/` (capture, page, css).
+- Changed client files: Gate Pass window (`membership.js`/`.css`), Settings shortcut (`hud.js`), guild ledger (Subscriptions tab).
+
+**Verification:**
+- `node --test tests/gatepass-multichain.test.js`: 14/14.
+- Full `node --test` in the sandbox: the same 122 file-level failures before and after the change, all from missing `node_modules` (no registry access in this sandbox), and no new failures. The 15 new cases pass.
+- Pinned-source checks from `subscriptions.test.js` and `mg-hud.test.js` were run by hand and pass.
+- The migration was applied to a local Postgres 16 on top of the membership migrations. Checked: claims (ok, again, self, bad code, after paying), CRO, SOL and KLV activation, underpay and wrong-wallet refused, quote reuse refused, the 5% reward booked, the reward forfeited with no SOL payout wallet, mark paid, the old `activate_membership_service` still working, and invalid quotes rejected.
+- Headless Chrome with mocked services: Gate Pass KLV→CRO switch, connect, quote, `eth_sendTransaction` (to the vault, memo in `data`), watch until activation. Also a phone-width SOL view and the referral page on desktop and phone, with payout wallet connect and save. No page errors.
+
+**Not verified:**
+- `npm run build`, the full `npm test` and `node server/scripts/smoke.mjs` (left to PR CI).
+- Real wallets and mainnet RPCs: a real Cronos or Solana payment end to end, and Phantom's handling of the esm.sh `@solana/web3.js` transaction.
+- The edge function under Deno: syntax- and type-checked with tsc only.
+
+**Needs the owner:**
+- Add `public/brand/cro-logo.png` and `public/brand/sol-logo.png`; until then the buttons show token badges.
+- Optionally set `SOLANA_RPC_URL` to a dedicated RPC.
+- Apply the migration before deploying the membership and admin functions.
+
+**Commit / deploy:** see the PR; not merged; not deployed.

@@ -6,7 +6,11 @@
  * - A paid account has at least one KLV payment on record; a free-pass account is active on a guild
  *   master's 10-day code alone (no payment).
  * - KLV amounts are stored in atomic units (1 KLV = 1,000,000), summed as BigInt so a large total stays exact.
+ * - Payments can also be in CRO (18 decimals) or SOL (9 decimals). The KLV fields count KLV only; `chains`
+ *   carries the total and this-month figure for every token.
  */
+import { PAY_CHAINS, formatUnits } from './payChains.js';
+
 export const KLV_DECIMALS = 6;
 const UNIT = 10n ** BigInt(KLV_DECIMALS);
 const MONTHS = 6;
@@ -46,11 +50,20 @@ export function summarizeSubscriptions({ memberships = [], payments = [], now = 
     series.set(monthKey(d.getTime()), 0n);
   }
   const paidCounts = new Map();
+  const chainSums = {};
+  for (const id of Object.keys(PAY_CHAINS)) chainSums[id] = { total: 0n, month: 0n, payments: 0 };
   for (const row of payments) {
     const amount = toAtomic(row.amount_atomic);
     if (amount <= 0n) continue;
-    total += amount;
     if (row.user_id) paidBy.add(String(row.user_id));
+    const chain = PAY_CHAINS[row.chain] ? row.chain : 'klv';
+    const sums = chainSums[chain];
+    sums.total += amount;
+    sums.payments += 1;
+    const paidAt = Date.parse(row.created_at || '');
+    if (Number.isFinite(paidAt) && monthKey(paidAt) === nowMonth) sums.month += amount;
+    if (chain !== 'klv') continue;
+    total += amount;
     const at = Date.parse(row.created_at || '');
     if (!Number.isFinite(at)) continue;
     const key = monthKey(at);
@@ -90,7 +103,43 @@ export function summarizeSubscriptions({ memberships = [], payments = [], now = 
     totalKlv: formatKlv(total),
     monthKlv: formatKlv(month),
     month: nowMonth,
+    chains: Object.fromEntries(Object.entries(chainSums).map(([id, sums]) => [id, {
+      symbol: PAY_CHAINS[id].symbol,
+      total: formatUnits(sums.total, PAY_CHAINS[id].decimals),
+      month: formatUnits(sums.month, PAY_CHAINS[id].decimals),
+      payments: sums.payments,
+    }])),
     months: [...series].map(([key, atomic]) => ({ key, klvAtomic: atomic.toString(), klv: formatKlv(atomic), payments: paidCounts.get(key) || 0 })),
     asOf: new Date(now).toISOString(),
   };
+}
+
+/**
+ * Pending referral rewards grouped per referrer and token, for the guild master's payout list.
+ * rows: referral_rewards (id, referrer_id, chain, amount_atomic, usd_amount, payout_address, created_at);
+ * wallets: Map referrer id → referral_codes row (current payout wallets); names: Map referrer id → hunter name.
+ */
+export function groupReferralPayouts(rows = [], wallets = new Map(), names = new Map()) {
+  const groups = new Map();
+  for (const row of rows) {
+    const chain = PAY_CHAINS[row.chain] ? row.chain : null;
+    const amount = toAtomic(row.amount_atomic);
+    if (!chain || amount <= 0n) continue;
+    const key = `${row.referrer_id}:${chain}`;
+    const current = wallets.get?.(String(row.referrer_id))?.[`payout_${chain}_address`];
+    const g = groups.get(key) || {
+      referrer: String(names.get?.(String(row.referrer_id)) || '').slice(0, 24) || 'Hunter',
+      chain, symbol: PAY_CHAINS[chain].symbol, address: current || row.payout_address || '',
+      atomic: 0n, usd: 0, rewardIds: [], since: row.created_at || null,
+    };
+    g.atomic += amount;
+    g.usd += Number(row.usd_amount) || 0;
+    g.rewardIds.push(String(row.id));
+    groups.set(key, g);
+  }
+  return [...groups.values()].map((g) => ({
+    referrer: g.referrer, chain: g.chain, symbol: g.symbol, address: g.address,
+    amount: formatUnits(g.atomic, PAY_CHAINS[g.chain].decimals, 6),
+    usd: Math.round(g.usd * 100) / 100, rewardIds: g.rewardIds, rewards: g.rewardIds.length, since: g.since,
+  }));
 }
