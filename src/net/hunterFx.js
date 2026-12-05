@@ -54,6 +54,8 @@ export function cleanHunterFx(raw) {
     Object.assign(out, { p }, raw.b ? { b: 1 } : {});
   } else if (k === 'bolt') {
     if (raw.w != null) out.w = r2(num(raw.w, -Math.PI * 8, Math.PI * 8));
+  } else if (k === 'fury') {
+    if (Number.isInteger(raw.n) && raw.n >= 0 && raw.n <= 65535) out.n = raw.n;
   } else if (k === 'arc') {
     // A spell's lightning jumping from one foe to the next (Chain Lightning talent): from p to q.
     const q = point(raw.q);

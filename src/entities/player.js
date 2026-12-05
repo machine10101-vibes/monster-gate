@@ -1165,7 +1165,8 @@ export class Player {
     g.shake(0.6);
     g.hitstop(0.1);
     this.furyFx();
-    g.mmo?.sendHunterFx?.({ k: 'fury' });
+    // With the cast number its dice came from, so every screen throws the same sparks.
+    g.mmo?.sendHunterFx?.({ k: 'fury', ...(Number.isInteger(this.fxSeq) ? { n: this.fxSeq } : {}) });
     for (const m of g.monsters) {
       if (m.dead) continue;
       const dx = m.x - this.pos.x;

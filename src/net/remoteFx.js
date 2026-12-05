@@ -309,7 +309,8 @@ export function playRemoteFlourish(game, remote, raw) {
         lightningArc(g, { x: fx.p[0], y: fx.p[1], z: fx.p[2] }, { x: fx.q[0], y: fx.q[1], z: fx.q[2] });
         return true;
       case 'fury':
-        // Player.furyFx, on the stand-in whose player is this hunter.
+        // Player.furyFx, on the stand-in whose player is this hunter, with the dice of the hunter's own count.
+        if (fx.n != null) p.fxSeq = fx.n;
         SKILLFX.warcry(g, p, 5.5, 0);
         SKILLFX.whirlwind(g, p, 4.6, 0xffb347, 0xfff0b0);
         g.audio.fury();
