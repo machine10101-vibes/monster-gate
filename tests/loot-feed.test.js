@@ -17,7 +17,7 @@ test('each received item maps to a 3D thumbnail spec', () => {
 test('the panel is wired to every item the hunter receives', () => {
   const main = src('../src/main.js');
   assert.match(main, /import \{ noteLoot \} from '\.\/ui\/lootFeed\.js';/);
-  assert.equal((main.match(/noteLoot\(/g) || []).length, 7, 'loot bag, stack, found gear, server gear, server goods/materials, and taking from a body (gear, goods/materials)');
+  assert.equal((main.match(/noteLoot\(/g) || []).length, 10, 'loot bag, stack, found gear, server gear, server goods/materials, taking from a body (gear, goods/materials), and a World 1 ground stack (good, material, gear)');
   assert.match(main, /if \(added > 0\) noteLoot\(reward\.kind === 'material'/);
 });
 

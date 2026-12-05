@@ -859,3 +859,59 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Root cause:** the test, not the hen: during the earlier 86 ticks the penned hen pottered to a random spot in its pen, sometimes west of the hunter, so it then fled west (correctly) and never passed x 3.5. It passed alone earlier by luck of the dice.
 - **Retry reason:** the test puts the penned hen back by the east rail before the chase.
 - **Outcome:** the file passed 8 runs out of 8; full suite rerun below in `agent-logs/sweep-build.md`.
+
+## 2026-12-05 — World 1 gaps (ground items, crate, ambient, PvP, pets, late buffs, guards), iteration 1
+- **Task:** edit files for the gaps build.
+- **Attempted approach:** shell commands mixing `cd`, heredocs and several git subcommands in one call.
+- **Exact error:** "This agent is isolated in the worktree ... but this command is too complex to verify that it stays inside the worktree. Refusing to run it".
+- **Root cause:** the worktree guard refuses compound commands it cannot check.
+- **Retry reason:** spec files written with the Write tool and applied by a small replace script (`scratchpad/gaps/rep.py`); git commands run one at a time with `git -C <worktree>`.
+- **Outcome:** worked. Also noted: early on this builder wrote edit scripts into the shared scratchpad root and overwrote other builders' `ed1-ed4.py`; since then only `scratchpad/gaps/` was used.
+
+## 2026-12-05 — World 1 gaps, iteration 2
+- **Task:** `server/tests/ground-items.test.js`.
+- **Attempted approach:** first draft of the tests.
+- **Exact error:** (a) `ground_invalid` for `slime_gel`; (b) `undefined !== 0` for `goods.bones`; (c) both sessions dropped after shifting the test clock 181 s to expire a stack.
+- **Root cause:** (a) `slime_gel` is not a material; (b) the record drops goods whose count is 0; (c) the server's idle-drop also reads the shifted clock.
+- **Retry reason:** `budgescale` as the material, `|| 0` in the assertions, and expiry tested by setting `item.expiresAt` in the past.
+- **Outcome:** 4/4 pass.
+
+## 2026-12-05 — World 1 gaps, iteration 3
+- **Task:** `tests/gaps-sync.test.js`.
+- **Attempted approach:** `deepEqual` on a landed toss.
+- **Exact error:** `lift: 1.2246467991473532e-16` expected `0`.
+- **Root cause:** `Math.sin(Math.PI)` is not exactly 0.
+- **Retry reason:** `groundToss` returns exactly `lift: 0, landed: true` once landed.
+- **Outcome:** pass.
+
+## 2026-12-05 — World 1 gaps, iteration 4
+- **Task:** den particles on World 1's clock (`ClockBits`).
+- **Attempted approach:** a screen that watched frame by frame (1/60 s) against one that came in late and caught up in 0.05 s steps.
+- **Exact error:** `bit 0: same x` (positions differed by a few hundredths).
+- **Root cause:** Euler steps of different sizes give slightly different paths for the wobbling bits.
+- **Retry reason:** every bit now moves in fixed 1/60 s steps counted from the start of its life, whatever the frame rate, so all screens compute the same path.
+- **Outcome:** test passes; positions agree to 1e-3.
+
+## 2026-12-05 — World 1 gaps, iteration 5
+- **Task:** `npx vite build` after converting the dens.
+- **Attempted approach:** the converted dens named the clock helper `bits` (and its dice `R`).
+- **Exact error:** `[PARSE_ERROR] Identifier 'bits' has already been declared` (9 dens; `bits` is also the THREE.Points), then `Identifier 'R' has already been declared` in `budgeNest.js` (`const R = V.ring`).
+- **Root cause:** name clash with existing locals; `node --test` of the den sources did not load the den modules, so only the build caught it.
+- **Retry reason:** renamed to `clock` (and `rnd` in budgeNest).
+- **Outcome:** build ok.
+
+## 2026-12-05 — World 1 gaps, iteration 6
+- **Task:** full `npm test`.
+- **Attempted approach:** whole suite (1189 tests).
+- **Exact error:** `not ok 433 - the panel is wired to every item the hunter receives` (`10 !== 7`) and `not ok 909 - the pet the hunter has out is shared from the same state that draws it` (an extra trailing `0`).
+- **Root cause:** both tests count shapes this build changed on purpose: ground pick-ups now feed the loot panel (3 more `noteLoot` calls), and the shared pet pose carries an 11th element (stride).
+- **Retry reason:** the two assertions updated to the new shapes (additive).
+- **Outcome:** both files pass; full rerun recorded in `agent-logs/gaps-build.md`.
+
+## 2026-12-05 — World 1 gaps, iteration 7
+- **Task:** two-browser probe.
+- **Attempted approach:** vite on port 4193.
+- **Exact error:** `Port 4193 is in use, trying another one...` — the pages would have loaded whatever another builder serves on 4193.
+- **Root cause:** fixed port shared with other probes in the same sandbox.
+- **Retry reason:** a random port with `strictPort: true`, the world's allowed origin set from it.
+- **Outcome:** see `agent-logs/gaps-build.md`.

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { ClockBits } from './ambientClock.js';
+import { worldSeconds } from './worldClock.js';
 import { TILE } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
@@ -806,24 +808,26 @@ export function buildQuagmawDen(world) {
   const size = new Float32Array(BITS);
   const life = new Float32Array(BITS);
   const state = Array.from({ length: BITS }, () => ({}));
-  const respawn = (k, fresh) => {
+  // The bits run on World 1's clock with fixed dice (ClockBits), so every hunter in here sees the same ones.
+  const clock = new ClockBits(BITS, 0x7e22);
+  const R = clock.r;
+  const respawn = (k) => {
     const s = state[k];
     s.kind = k < 36 ? 'wisp' : k % 3 === 0 && mireCells.length ? 'bubble' : 'mote';
     const cells = s.kind === 'bubble' ? mireCells : openCells;
-    const i = cells[Math.floor(Math.random() * cells.length)];
-    s.x = OX + (i % W) + Math.random();
-    s.z = OZ + Math.floor(i / W) + Math.random();
-    s.y = s.kind === 'wisp' ? WATER + 0.8 + Math.random() * 2.6 : WATER + 0.05;
-    s.vy = s.kind === 'wisp' ? 0 : s.kind === 'bubble' ? 0.6 + Math.random() * 0.8 : 0.15 + Math.random() * 0.35;
-    s.max = s.kind === 'wisp' ? 7 + Math.random() * 6 : s.kind === 'bubble' ? 0.8 + Math.random() * 0.6 : 3 + Math.random() * 4;
-    s.age = fresh ? Math.random() * s.max : 0;
+    const i = cells[Math.floor(R() * cells.length)];
+    s.x = OX + (i % W) + R();
+    s.z = OZ + Math.floor(i / W) + R();
+    s.y = s.kind === 'wisp' ? WATER + 0.8 + R() * 2.6 : WATER + 0.05;
+    s.vy = s.kind === 'wisp' ? 0 : s.kind === 'bubble' ? 0.6 + R() * 0.8 : 0.15 + R() * 0.35;
+    s.max = s.kind === 'wisp' ? 7 + R() * 6 : s.kind === 'bubble' ? 0.8 + R() * 0.6 : 3 + R() * 4;
   };
   for (let k = 0; k < BITS; k++) {
+    const F = clock.fixed(k);
     const wisp = k < 36;
     col.set(wisp ? (k % 4 === 0 ? [1.0, 0.82, 0.4] : [0.45, 1.0, 0.8]) : k % 3 === 0 ? [0.5, 0.9, 0.4] : [0.55, 0.95, 0.85], k * 3);
-    size[k] = wisp ? 0.45 + Math.random() * 0.3 : 0.06 + Math.random() * 0.08;
-    state[k].phase = Math.random() * Math.PI * 2;
-    respawn(k, true);
+    size[k] = wisp ? 0.45 + F() * 0.3 : 0.06 + F() * 0.08;
+    state[k].phase = F() * Math.PI * 2;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -903,10 +907,9 @@ export function buildQuagmawDen(world) {
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
       waterMat.uniforms.uTime.value += dt;
       mistMat.uniforms.uTime.value += dt;
-      for (let k = 0; k < BITS; k++) {
-        const s = state[k];
+      const T = worldSeconds();
+      const move = (s, dt) => {
         s.age += dt;
-        if (s.age >= s.max) respawn(k, false);
         if (s.kind === 'wisp') {
           // A wisp wanders, bobs, and now and then darts.
           s.x += Math.sin(s.age * 0.7 + s.phase) * 0.6 * dt;
@@ -917,11 +920,16 @@ export function buildQuagmawDen(world) {
           s.y += s.vy * dt;
           s.z += Math.cos(s.age * 1.3 + s.phase) * 0.15 * dt;
         }
+      };
+      for (let k = 0; k < BITS; k++) {
+        const s = state[k];
+        clock.tick(k, s, T, respawn, move);
         pos[k * 3] = s.x;
         pos[k * 3 + 1] = s.y;
         pos[k * 3 + 2] = s.z;
         const fade = Math.sin(Math.min(1, s.age / s.max) * Math.PI);
         life[k] = s.kind === 'wisp' ? fade * (0.55 + 0.45 * Math.sin(s.age * 3 + s.phase)) : s.kind === 'bubble' ? fade * 0.7 : fade * 0.4;
+        if (s.gone) life[k] = 0;
       }
       geo.attributes.position.needsUpdate = true;
       geo.attributes.aLife.needsUpdate = true;

@@ -18,6 +18,9 @@ import { requireUserId } from '../ids.js';
 import { requireName } from '../names.js';
 import { blankState, characterView, columnsFromState, sanitizeState } from '../schema.js';
 import { createMemoryMarket } from '../market.js';
+import { GROUND_REWARD_PREFIX, REWARD_GEAR } from '../rewardGear.js';
+
+const REWARD_XP = new Set(['strength', 'agility', 'stamina', 'attack', 'defense', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking']);
 
 /**
  * In-memory store for local dev and unit tests. Same contract as the
@@ -53,9 +56,49 @@ export function createMemoryAdapter() {
     },
   });
 
+  const claims = new Set();
+
   return {
     kind: 'memory',
     market,
+
+    /**
+     * grant_world_reward, step for step (supabase/migrations/20261205210000_world_reward_ground_items.sql): a reward id
+     * is paid once, into the character's record, in one step.
+     */
+    async grantOnce({ rewardId, userId, kind, id: itemId, amount }) {
+      const uid = requireUserId(userId);
+      const n = Math.floor(Number(amount));
+      if (typeof rewardId !== 'string' || rewardId.length < 8 || rewardId.length > 180
+          || !['good', 'material', 'gold', 'xp', 'gear', 'rift_clear'].includes(kind)
+          || typeof itemId !== 'string' || !itemId || itemId.length > 48 || !(n >= 1 && n <= 100000)) throw invalid('invalid_reward');
+      const row = rowOf(uid);
+      if (claims.has(rewardId)) return { granted: false, version: row?.version };
+      if (!row) throw notFound(uid);
+      const state = JSON.parse(JSON.stringify(row.state || {}));
+      const bump = (bag, cap) => {
+        state[bag] = { ...(state[bag] || {}) };
+        state[bag][itemId] = Math.min(cap, (Number(state[bag][itemId]) || 0) + n);
+      };
+      if (kind === 'gold') state.gold = Math.min(1_000_000, (Number(state.gold) || 0) + n);
+      else if (kind === 'xp') {
+        if (!REWARD_XP.has(itemId)) throw invalid('invalid_xp_skill');
+        bump('xp', 2_000_000_000);
+      } else if (kind === 'good') bump('goods', 99999);
+      else if (kind === 'material') bump('materials', 99999);
+      else if (kind === 'rift_clear') {
+        if (itemId !== 'rift' || n !== 1) throw invalid('invalid_rift_clear');
+        state.riftClearAt = Date.now();
+      } else if (kind === 'gear') {
+        const ground = rewardId.startsWith(GROUND_REWARD_PREFIX) && /^[a-z0-9_]{1,48}$/.test(itemId);
+        if (n !== 1 || !(REWARD_GEAR.has(itemId) || ground)) throw invalid('invalid_gear');
+        state.crafted = { ...(state.crafted || {}), [itemId]: true };
+      }
+      claims.add(rewardId);
+      const next = { ...row, state, gold: Number(state.gold) || 0, version: row.version + 1, updated_at: new Date().toISOString() };
+      put(uid, next);
+      return { granted: true, version: next.version };
+    },
     /** Tests can set the balance overrides here: { data, version }. */
     statOverrides: null,
     async loadStatOverrides() {

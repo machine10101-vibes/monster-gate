@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { ClockBits } from './ambientClock.js';
+import { worldSeconds } from './worldClock.js';
 import { TILE } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
@@ -865,30 +867,32 @@ export function buildGrimthreshDen(world) {
   const size = new Float32Array(BITS);
   const life = new Float32Array(BITS);
   const state = Array.from({ length: BITS }, () => ({}));
-  const respawn = (k, fresh) => {
+  // The bits run on World 1's clock with fixed dice (ClockBits), so every hunter in here sees the same ones.
+  const clock = new ClockBits(BITS, 0x7e25);
+  const R = clock.r;
+  const respawn = (k) => {
     const s = state[k];
     s.ember = k % 3 === 0;
     if (s.ember && k % 2 === 0) {
       // From the pit.
-      s.x = V.pit.x + (Math.random() - 0.5) * V.pit.r * 1.6;
-      s.z = V.pit.z + (Math.random() - 0.5) * V.pit.r * 1.6;
+      s.x = V.pit.x + (R() - 0.5) * V.pit.r * 1.6;
+      s.z = V.pit.z + (R() - 0.5) * V.pit.r * 1.6;
       s.y = FLOOR + 0.3;
     } else {
       const cells = s.ember ? hallCells : openCells;
-      const i = cells[Math.floor(Math.random() * cells.length)];
-      s.x = OX + (i % W) + Math.random();
-      s.z = OZ + Math.floor(i / W) + Math.random();
-      s.y = s.ember ? FLOOR + 0.5 + Math.random() * 6 : FLOOR + 0.4 + Math.random() * 4;
+      const i = cells[Math.floor(R() * cells.length)];
+      s.x = OX + (i % W) + R();
+      s.z = OZ + Math.floor(i / W) + R();
+      s.y = s.ember ? FLOOR + 0.5 + R() * 6 : FLOOR + 0.4 + R() * 4;
     }
-    s.vy = s.ember ? 0.6 + Math.random() * 1.1 : (Math.random() - 0.5) * 0.3;
-    s.max = s.ember ? 3 + Math.random() * 4 : 4 + Math.random() * 5;
-    s.age = fresh ? Math.random() * s.max : 0;
+    s.vy = s.ember ? 0.6 + R() * 1.1 : (R() - 0.5) * 0.3;
+    s.max = s.ember ? 3 + R() * 4 : 4 + R() * 5;
   };
   for (let k = 0; k < BITS; k++) {
+    const F = clock.fixed(k);
     col.set(k % 3 === 0 ? [1.0, 0.5, 0.15] : k % 3 === 1 ? [0.95, 0.82, 0.5] : [0.8, 0.7, 0.5], k * 3);
-    size[k] = k % 3 === 0 ? 0.06 + Math.random() * 0.06 : 0.07 + Math.random() * 0.08;
-    state[k].phase = Math.random() * Math.PI * 2;
-    respawn(k, true);
+    size[k] = k % 3 === 0 ? 0.06 + F() * 0.06 : 0.07 + F() * 0.08;
+    state[k].phase = F() * Math.PI * 2;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -963,20 +967,25 @@ export function buildGrimthreshDen(world) {
       if (!group.visible) return;
       if (at) for (const a of archGroups) a.visible = Math.hypot(a.position.x - at.x, a.position.z - at.z) > 9;
       shaftMat.uniforms.uTime.value += dt;
-      for (let k = 0; k < BITS; k++) {
-        const s = state[k];
+      const T = worldSeconds();
+      const move = (s, dt) => {
         s.age += dt;
-        if (s.age >= s.max || s.y < FLOOR) respawn(k, false);
         const wob = s.ember ? 0.4 : 0.5;
         s.x += Math.sin(s.age * 1.5 + s.phase) * wob * dt;
         s.y += (s.vy + (s.ember ? 0 : Math.sin(s.age * 1.9 + s.phase) * 0.2)) * dt;
         s.z += Math.cos(s.age * 1.2 + s.phase) * wob * dt;
+      };
+      for (let k = 0; k < BITS; k++) {
+        const s = state[k];
+        clock.tick(k, s, T, respawn, move);
+        if (s.y < FLOOR) s.gone = true;
         pos[k * 3] = s.x;
         pos[k * 3 + 1] = s.y;
         pos[k * 3 + 2] = s.z;
         const fade = Math.sin(Math.min(1, s.age / s.max) * Math.PI);
         // Embers flicker; chaff just glints as it turns.
         life[k] = s.ember ? fade * (0.5 + 0.5 * Math.max(0, Math.sin(s.age * 9 + s.phase * 3))) : fade * 0.32;
+        if (s.gone) life[k] = 0;
       }
       geo.attributes.position.needsUpdate = true;
       geo.attributes.aLife.needsUpdate = true;

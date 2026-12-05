@@ -1437,7 +1437,7 @@ export class WorldView {
       attack_u: p.state === 'attack' ? Math.min(1, p.stateT / Math.max(0.01, p.stateDur)) : 0,
       // Untrusted shield-up INTENT only. Remotes must not treat this as a confirmed block.
       block: !!p.shielding,
-      act: captureAct(p, { line: this.game?.gather?.shareLine?.(), pet: sharePet(this.game) }),
+      act: captureAct(p, { line: this.game?.gather?.shareLine?.(), pet: sharePet(this.game), crate: !!this.game?.crateInUse }),
       move: p.moveAmt || 0,
       held: p.heldKind || 'blade',
       sheath: p.sheathKind || null,

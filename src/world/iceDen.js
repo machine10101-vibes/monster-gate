@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { ClockBits } from './ambientClock.js';
+import { worldSeconds } from './worldClock.js';
 import { TILE } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
@@ -637,59 +639,61 @@ export function buildIceDen(world) {
   const size = new Float32Array(N);
   const life = new Float32Array(N);
   const state = kinds;
-  const respawn = (k, fresh) => {
+  // The bits run on World 1's clock with fixed dice (ClockBits), so every hunter in here sees the same ones.
+  const clock = new ClockBits(N, 0x1ce0);
+  const R = clock.r;
+  const respawn = (k) => {
     const s = state[k];
     if (s.kind === 'shaft') {
-      const a = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(Math.random()) * 5.5;
+      const a = R() * Math.PI * 2;
+      const r = Math.sqrt(R()) * 5.5;
       s.x = V.lake.x + Math.cos(a) * r;
       s.z = V.lake.z + Math.sin(a) * r;
-      s.y = ROOF - Math.random() * 3;
-      s.vy = -(1.2 + Math.random() * 1.2);
+      s.y = ROOF - R() * 3;
+      s.vy = -(1.2 + R() * 1.2);
       s.vx = 0;
       s.vz = 0;
       s.max = (s.y - LAKE_H) / -s.vy;
     } else if (s.kind === 'snow') {
-      const i = openCells[Math.floor(Math.random() * openCells.length)];
-      s.x = OX + (i % W) + Math.random();
-      s.z = OZ + Math.floor(i / W) + Math.random();
-      s.y = FLOOR + 3 + Math.random() * 9;
-      s.vy = -(0.4 + Math.random() * 0.5);
+      const i = openCells[Math.floor(R() * openCells.length)];
+      s.x = OX + (i % W) + R();
+      s.z = OZ + Math.floor(i / W) + R();
+      s.y = FLOOR + 3 + R() * 9;
+      s.vy = -(0.4 + R() * 0.5);
       s.vx = 0;
       s.vz = 0;
-      s.max = 8 + Math.random() * 8;
+      s.max = 8 + R() * 8;
     } else if (s.kind === 'spark') {
-      const i = sparkCells[Math.floor(Math.random() * sparkCells.length)];
-      s.x = OX + (i % W) + Math.random();
-      s.z = OZ + Math.floor(i / W) + Math.random();
-      s.y = FLOOR + 0.3 + Math.random() * 4.5;
+      const i = sparkCells[Math.floor(R() * sparkCells.length)];
+      s.x = OX + (i % W) + R();
+      s.z = OZ + Math.floor(i / W) + R();
+      s.y = FLOOR + 0.3 + R() * 4.5;
       s.vx = 0;
       s.vy = 0;
       s.vz = 0;
-      s.max = 0.6 + Math.random() * 1.6;
+      s.max = 0.6 + R() * 1.6;
     } else {
       const f = flames[s.src];
-      const a = Math.random() * Math.PI * 2;
-      const r = Math.random() * f.r;
+      const a = R() * Math.PI * 2;
+      const r = R() * f.r;
       s.x = f.x + Math.cos(a) * r;
       s.z = f.z + Math.sin(a) * r;
       s.y = f.y;
-      s.vx = (Math.random() - 0.5) * 0.3;
-      s.vz = (Math.random() - 0.5) * 0.3;
-      s.vy = 1.2 + Math.random() * 1.4;
-      s.max = 0.5 + Math.random() * 0.5;
+      s.vx = (R() - 0.5) * 0.3;
+      s.vz = (R() - 0.5) * 0.3;
+      s.vy = 1.2 + R() * 1.4;
+      s.max = 0.5 + R() * 0.5;
     }
-    s.age = fresh ? Math.random() * s.max : 0;
   };
   const SIZE = { shaft: [0.16, 0.14], snow: [0.12, 0.12], spark: [0.16, 0.22], flame: [0.7, 0.5] };
   const COLOR = { shaft: [0.85, 0.94, 1.0], snow: [0.7, 0.82, 0.92], spark: [0.75, 0.95, 1.0] };
   for (let k = 0; k < N; k++) {
+    const F = clock.fixed(k);
     const kind = state[k].kind;
     col.set(kind === 'flame' ? (k % 3 === 0 ? [0.75, 0.97, 1.0] : [0.25, 0.7, 1.0]) : COLOR[kind], k * 3);
     const [s0, s1] = SIZE[kind];
-    size[k] = s0 + Math.random() * s1;
-    state[k].phase = Math.random() * Math.PI * 2;
-    respawn(k, true);
+    size[k] = s0 + F() * s1;
+    state[k].phase = F() * Math.PI * 2;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -743,20 +747,27 @@ export function buildIceDen(world) {
   const mSize = new Float32Array(MIST);
   const mLife = new Float32Array(MIST);
   const mState = Array.from({ length: MIST }, (_, k) => ({ src: mistSrc[k % mistSrc.length] }));
-  const mistRespawn = (k, fresh) => {
+  const mistBits = new ClockBits(MIST, 0x1ce1);
+  const mistRespawn = (k) => {
     const s = mState[k];
-    const a = Math.random() * Math.PI * 2;
-    const r = Math.random() * s.src.r;
+    const R = mistBits.r;
+    const a = R() * Math.PI * 2;
+    const r = R() * s.src.r;
     s.x = s.src.x + Math.cos(a) * r;
     s.z = s.src.z + Math.sin(a) * r;
     s.y = s.src.y;
-    s.vx = (Math.random() - 0.5) * 0.6;
-    s.vz = (Math.random() - 0.5) * 0.6;
-    s.vy = s.src.rise * (0.6 + Math.random() * 0.8);
-    s.max = 7 + Math.random() * 6;
-    s.age = fresh ? Math.random() * s.max : 0;
+    s.vx = (R() - 0.5) * 0.6;
+    s.vz = (R() - 0.5) * 0.6;
+    s.vy = s.src.rise * (0.6 + R() * 0.8);
+    s.max = 7 + R() * 6;
   };
-  for (let k = 0; k < MIST; k++) mistRespawn(k, true);
+  // Mist drifts in straight lines, so it is placed outright.
+  const mistMove = (s, dt) => {
+    s.age += dt;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.z += s.vz * dt;
+  };
   const mistGeo = new THREE.BufferGeometry();
   mistGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
   mistGeo.setAttribute('aSize', new THREE.BufferAttribute(mSize, 1));
@@ -827,19 +838,22 @@ export function buildIceDen(world) {
     update(dt) {
       if (!group.visible) return;
       uTime.value += dt;
-      for (let k = 0; k < N; k++) {
-        const s = state[k];
+      const T = worldSeconds();
+      const move = (s, dt) => {
         s.age += dt;
-        if (s.age >= s.max) respawn(k, false);
         if (s.kind === 'shaft' || s.kind === 'snow') {
           // Flakes sway as they fall.
           s.x += Math.sin(s.age * 1.3 + s.phase) * 0.35 * dt;
           s.z += Math.cos(s.age * 1.1 + s.phase) * 0.35 * dt;
-          if (s.y < FLOOR) respawn(k, false);
         }
         s.x += s.vx * dt;
         s.y += s.vy * dt;
         s.z += s.vz * dt;
+      };
+      for (let k = 0; k < N; k++) {
+        const s = state[k];
+        clock.tick(k, s, T, respawn, move);
+        if ((s.kind === 'shaft' || s.kind === 'snow') && s.y < FLOOR) s.gone = true;
         pos[k * 3] = s.x;
         pos[k * 3 + 1] = s.y;
         pos[k * 3 + 2] = s.z;
@@ -848,16 +862,13 @@ export function buildIceDen(world) {
           : s.kind === 'flame' ? (1 - u) * 0.9
             : s.kind === 'shaft' ? Math.min(1, u * 6) * 0.85
               : Math.sin(u * Math.PI) * 0.6;
+        if (s.gone) life[k] = 0;
       }
       geo.attributes.position.needsUpdate = true;
       geo.attributes.aLife.needsUpdate = true;
       for (let k = 0; k < MIST; k++) {
         const s = mState[k];
-        s.age += dt;
-        if (s.age >= s.max) mistRespawn(k, false);
-        s.x += s.vx * dt;
-        s.y += s.vy * dt;
-        s.z += s.vz * dt;
+        mistBits.tick(k, s, T, mistRespawn, mistMove);
         const u = s.age / s.max;
         mPos[k * 3] = s.x;
         mPos[k * 3 + 1] = s.y;

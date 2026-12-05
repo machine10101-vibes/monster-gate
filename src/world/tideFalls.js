@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TILE } from '../engine/materials.js';
+import { seededRng } from './ambientClock.js';
 import { W, ZONE, WATER_SURFACE } from './terrain.js';
 
 /**
@@ -223,7 +224,9 @@ export function buildFalls() {
   // Mist and spray drifting up from the foot.
   const COUNT = 70;
   const mp = new Float32Array(COUNT * 3);
-  const seed = Array.from({ length: COUNT }, (_, i) => ({ ox: (Math.random() * 2 - 1) * (half + 0.8), oz: Math.random() * 2.4, sp: 0.4 + Math.random() * 0.9, ph: Math.random(), i }));
+  // Fixed dice and World 1's clock (update), so the spray is the same on every screen.
+  const rng = seededRng(0x7a11, COUNT);
+  const seed = Array.from({ length: COUNT }, (_, i) => ({ ox: (rng() * 2 - 1) * (half + 0.8), oz: rng() * 2.4, sp: 0.4 + rng() * 0.9, ph: rng(), i }));
   const mgeo = new THREE.BufferGeometry();
   mgeo.setAttribute('position', new THREE.BufferAttribute(mp, 3));
   const mist = new THREE.Points(mgeo, new THREE.PointsMaterial({ color: 0xe8f6ff, size: 0.55, transparent: true, opacity: 0.55, depthWrite: false }));

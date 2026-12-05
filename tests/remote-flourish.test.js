@@ -217,7 +217,7 @@ test('procs, guards, blows and statuses told by another hunter are drawn by the 
 
 test('the pet the hunter has out is shared from the same state that draws it', () => {
   const game = { skillState: { wolf: { kind: 'wolf', x: 1, y: 0, z: 2, yaw: 0.3, spd: 4, atk: 0.5, pounce: null, bites: 2, pounces: 0, vx: 0, vz: 0 } } };
-  assert.deepEqual(sharePet(game), ['wolf', 1, 0, 2, 0.3, 4, 0.5, 0, 2, 0]);
+  assert.deepEqual(sharePet(game), ['wolf', 1, 0, 2, 0.3, 4, 0.5, 0, 2, 0, 0], 'the last is the stride (where its legs are), so they step alike on every screen');
   game.skillState.wolf.puppet = true;
   assert.equal(sharePet(game), null, 'never another hunter\'s pet');
   assert.equal(sharePet({}), null);

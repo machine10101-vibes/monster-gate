@@ -1,6 +1,7 @@
 import { enchantMods } from '../data/enchanting.js';
 import { strengthMultiplier } from '../data/combatStats.js';
-import { animatePet, buildPetModel } from '../world/petModels.js';
+import { animatePet, buildPetModel, petStride } from '../world/petModels.js';
+import { sceneClock } from '../world/worldClock.js';
 import * as THREE from 'three';
 import { SKILLS } from '../data/skills.js';
 import { PETS } from '../data/pets.js';
@@ -2106,11 +2107,14 @@ function summonWolf(game, dur, kind = petDef(game).id) {
   }
 }
 
-/** The pet as this screen draws it, for other screens: [kind, x, y, z, yaw, speed, attack, pouncing, bites, pounces]. */
+/**
+ * The pet as this screen draws it, for other screens: [kind, x, y, z, yaw, speed, attack, pouncing, bites, pounces,
+ * stride] (stride: where its legs are in their cycle, radians).
+ */
 export function sharePet(game) {
   const w = game?.skillState?.wolf;
   if (!w || w.puppet || !Number.isFinite(w.x)) return null;
-  return [w.kind, w.x, w.y, w.z, w.yaw, w.spd || 0, w.atk || 0, w.pounce ? 1 : 0, w.bites || 0, w.pounces || 0];
+  return [w.kind, w.x, w.y, w.z, w.yaw, w.spd || 0, w.atk || 0, w.pounce ? 1 : 0, w.bites || 0, w.pounces || 0, w.legPh || 0];
 }
 
 /** The monster a pet's bite or pounce landed on, as another screen finds it: the nearest one just ahead of the pet. */
@@ -2154,7 +2158,7 @@ export function posePet(game, pose, dt) {
     if (w && (w.posed || (w.wait = (w.wait || 0) + dt) > 0.8)) dropWolf(game);
     return;
   }
-  const [kind, x, y, z, yaw, spd, atk, pouncing, bites, pounces] = pose;
+  const [kind, x, y, z, yaw, spd, atk, pouncing, bites, pounces, stride] = pose;
   if (w && w.kind !== kind) {
     const swapped = w.posed;
     dropWolf(game);
@@ -2189,6 +2193,9 @@ export function posePet(game, pose, dt) {
   }
   if (w.pounce && Math.random() < dt * 30) game.fx.burst(w.x, w.y + 0.5, w.z, [0xffd27a, 0xfff2c0], 1, 1.5, 0.05, 0.25);
   w.atk = atk;
+  // Its legs where its owner's screen has them (an older owner's screen does not tell: its own stride then).
+  if (Number.isFinite(stride)) w.legPh = stride;
+  else w.legPh = petStride(w.legPh, w.model?.kind || kind, Math.min(1.6, spd / 6), dt);
   // The simple wolf's jaw reads the bite clock: put it where the attack pose is.
   w.bite = atk > 0.05 ? 0.22 * (1 - atk) : 1;
   animateWolf(game, w, spd, dt);
@@ -2606,7 +2613,11 @@ function animatePetModel(game, w, spd, dt) {
     w.atk = (w.atk || 0) + (Math.max(biting, pouncing) - (w.atk || 0)) * Math.min(1, dt * 18);
   }
   // animatePet takes a normalised pace: 1 is a brisk trot, 1.6 a flat-out run.
-  animatePet(w.model, game.time, { speed: Math.min(1.6, spd / 6), attack: w.atk });
+  // The stride is run here on the owner's screen and told to the others (sharePet / posePet); breathing, the look
+  // about and the ears go by World 1's clock. So every screen steps, breathes and flicks the ears together.
+  const pace = Math.min(1.6, spd / 6);
+  if (!w.puppet) w.legPh = petStride(w.legPh, w.model.kind, pace, dt);
+  animatePet(w.model, sceneClock(), { speed: pace, attack: w.atk, phase: w.legPh || 0 });
   w.mesh.position.set(w.x, w.y, w.z);
   w.mesh.rotation.y = w.yaw;
   if (game.player.packT > 0 && game.vfx) {
