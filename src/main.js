@@ -15,6 +15,7 @@ import { Sky } from './world/sky.js';
 import { Snowfall } from './world/snowfall.js';
 import { Ashfall } from './world/ashfall.js';
 import { FX } from './engine/fx.js';
+import { clockEvents } from './engine/sparkDice.js';
 import { QUALITIES, QUALITY_CHOICE_KEY, chooseBootQuality, qualityById, readSavedQuality } from './engine/quality.js';
 import { VFX } from './engine/vfx.js';
 import { Audio8 } from './engine/audio.js';
@@ -3408,9 +3409,9 @@ class Game {
       c.obj.visible = (c.realm || 'over') === here;
       if (!c.obj.visible || !P) continue;
       // A small gold glint marks a body that still has loot on it.
-      c.sparkT = (c.sparkT ?? 0) - dt;
-      if (c.sparkT <= 0 && Math.hypot(P.x - c.x, P.z - c.z) < 40) {
-        c.sparkT = 1.2 + Math.random();
+      // Its glints go by World 1's clock, at the same moments on every screen that shows the body.
+      const glints = clockEvents((c.glintEv = c.glintEv || {}), 0.6, `glint:${Math.round(c.x * 2)}:${Math.round(c.z * 2)}`);
+      if (glints.length && Math.hypot(P.x - c.x, P.z - c.z) < 40) {
         this.fx.burst(c.x, c.y + 0.5, c.z, [0xffd23f, 0xfff2c0], 3, 0.9, 0.05, 0.6);
       }
     }

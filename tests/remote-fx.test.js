@@ -68,5 +68,5 @@ test('remote shots and skills stay looks-only end to end', () => {
   assert.match(remote, /playRemoteSwingFx\(this\.game, this, b\.attackItem, b\.combo, b\.attackStep\)/);
   assert.match(remote, /tickRemoteFx\(this, dt\)/);
   assert.match(remote, /dropRemoteFx\(this\)/);
-  assert.match(read('../src/net/worldView.js'), /if \(playRemoteSkillFx\(this\.game, p, msg\.skill\)\) return;/);
+  assert.match(read('../src/net/worldView.js'), /if \(playRemoteSkillFx\(this\.game, p, msg\.skill, msg\.n\)\) return;/);
 });

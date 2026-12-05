@@ -688,6 +688,8 @@ export class WorldView {
   playRemoteSwing(msg) {
     const row = this.actors.get(String(msg?.caster_id || ''));
     if (row?.remote) row.remote.pierce = msg.pierce === true;
+    // The swing's number, for the shared dice of its sparks (src/net/remoteFx.js playRemoteSwingFx).
+    if (row?.remote && Number.isInteger(msg?.n)) row.remote.swingN = msg.n;
     row?.remote?.playSwing?.(msg.combo, msg.dur, msg.held, msg.yaw);
   }
 
@@ -706,7 +708,7 @@ export class WorldView {
     if (Array.isArray(msg.tal)) p.talents = new Set(cleanTalents(msg.tal));
     p.playSkill?.(msg.skill, yaw);
     // The skill's own effects, played for looks only; a plain flare covers anything that has none to show.
-    if (playRemoteSkillFx(this.game, p, msg.skill)) return;
+    if (playRemoteSkillFx(this.game, p, msg.skill, msg.n)) return;
     const color = msg.skill === 'fireball' || msg.skill === 'meteor' || msg.skill === 'flamewave' ? 0xff8a1e
       : msg.skill.includes('frost') || msg.skill.includes('ice') ? 0x65cfff
       : msg.skill.includes('lightning') || msg.skill === 'spark' ? 0xb4aaff : 0xffd67a;

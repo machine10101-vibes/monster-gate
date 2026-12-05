@@ -209,6 +209,11 @@ function resumeToken() {
   return randomBytes(18).toString('base64url');
 }
 
+/** A cast or swing number a hunter's screen tells with it (0..65535), for the shared dice of its effects; null if none. */
+export function fxSeqOf(v) {
+  return Number.isInteger(v) && v >= 0 && v <= 0xffff ? v : null;
+}
+
 export class World {
   constructor(opts = {}) {
     this.persist = opts.persist;
@@ -772,9 +777,11 @@ export class World {
     const combo = Math.min(2, Math.max(0, Math.round(Number(msg.combo) || 0)));
     const dur = Math.min(4, Math.max(0.05, Number(msg.dur) || 0.4));
     const held = visualOf(session).held || 'blade';
+    // The swing's number: its sparks roll the dice of this hunter and this number on every screen. Looks only.
+    const n = fxSeqOf(msg.n);
     for (const observer of this.players.values()) {
       if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
-      this._send(observer.ws, 'swing', { caster_id: session.id, combo, dur, held, yaw: session.yaw, ...(msg.pierce === true ? { pierce: true } : {}) });
+      this._send(observer.ws, 'swing', { caster_id: session.id, combo, dur, held, yaw: session.yaw, ...(n != null ? { n } : {}), ...(msg.pierce === true ? { pierce: true } : {}) });
     }
   }
 
@@ -1023,10 +1030,12 @@ export class World {
     }
     if (!bucket.take()) return;
     const tal = session.liveTalents || [];
+    // The cast's number: its effects roll the dice of this hunter and this number on every screen. Looks only.
+    const n = fxSeqOf(msg.n);
     for (const observer of this.players.values()) {
       if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
       this._send(observer.ws, 'skill_cast', {
-        caster_id: session.id, skill: id, x: session.x, y: session.y, z: session.z, yaw: session.yaw, tal,
+        caster_id: session.id, skill: id, x: session.x, y: session.y, z: session.z, yaw: session.yaw, tal, ...(n != null ? { n } : {}),
       });
     }
   }

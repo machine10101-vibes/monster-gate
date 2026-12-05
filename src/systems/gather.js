@@ -8,6 +8,8 @@ import { WATER_Y, ZONE } from '../world/terrain.js';
 import { INVENTORY_FULL } from './stacks.js';
 import { isWorldOnline } from '../net/worldPlay.js';
 import { splitTraining } from '../data/combatStats.js';
+import { clockEvents, sparkDice } from '../engine/sparkDice.js';
+import { worldSeconds } from '../world/worldClock.js';
 import { FishingLine, LIGHT_AT, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, STRIKE_AT, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip } from './gatherFx.js';
 
 /** The best smithed pickaxe the hunter owns, or null for the plain pick everyone starts with. */
@@ -756,12 +758,16 @@ export class Gathering {
       const f = this.fires[i];
       f.t += dt;
       f.life -= dt;
-      const flick = 0.86 + Math.sin(f.t * 17) * 0.08 + Math.sin(f.t * 9.3) * 0.06;
+      // The flicker and the embers go by World 1's clock and the fire's spot: the same fire burns the same everywhere.
+      const ft = (worldSeconds() % 3600) + f.x * 1.3 + f.z * 0.7;
+      const flick = 0.86 + Math.sin(ft * 17) * 0.08 + Math.sin(ft * 9.3) * 0.06;
       f.flame.scale.set(1, flick, 1);
       f.flame.position.y = (flick - 1) * 0.15;
-      f.light.intensity = 1.5 + Math.sin(f.t * 13) * 0.45 + Math.sin(f.t * 23) * 0.2;
-      if (g.started && Math.random() < dt * 7) {
-        g.fx.burst(f.x + (Math.random() - 0.5) * 0.3, f.y + 0.7 + Math.random() * 0.4, f.z + (Math.random() - 0.5) * 0.3, [0xfff2a0, 0xff8a22, 0x6a6a6a], 1, 0.7, 0.05, 0.8, -1.2, 1.1);
+      f.light.intensity = 1.5 + Math.sin(ft * 13) * 0.45 + Math.sin(ft * 23) * 0.2;
+      if (g.started) {
+        for (const { R } of clockEvents((f.emberEv = f.emberEv || {}), 7, `fire:${Math.round(f.x * 2)}:${Math.round(f.z * 2)}`)) {
+          g.fx.burst(f.x + (R() - 0.5) * 0.3, f.y + 0.7 + R() * 0.4, f.z + (R() - 0.5) * 0.3, [0xfff2a0, 0xff8a22, 0x6a6a6a], 1, 0.7, 0.05, 0.8, -1.2, 1.1);
+        }
       }
       if (f.life > 0) continue;
       this.removeFire(f);
@@ -1116,7 +1122,8 @@ export class Gathering {
     const fishish = isFishGood(id);
     mesh.scale.setScalar(fishish ? (id.endsWith('sturgeon') || id.endsWith('tigershark') ? 0.7 : 0.9) : id.endsWith('_logs') ? 0.62 : 0.75);
     g.scene.add(mesh);
-    this.flyers.push({ mesh, x0, y0, z0, x1, y1, z1, t: 0, dur, spin: rand(4, 9), id, to });
+    // Its tumble from the spot it was won at, so it turns the same on every screen that sees it fly.
+    this.flyers.push({ mesh, x0, y0, z0, x1, y1, z1, t: 0, dur, spin: 4 + 5 * sparkDice(x0, z0, id, 9)(), id, to });
   }
 
   updateFlyers(dt) {

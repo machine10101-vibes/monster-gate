@@ -67,7 +67,7 @@ test('remote hunters synthesize an attack clock and play a skill body pose', () 
   const remoteSrc = readFileSync(new URL('../src/entities/remote.js', import.meta.url), 'utf8');
   assert.match(remoteSrc, /playSkill\(skill, yaw\)/);
   assert.match(viewSrc, /p\.playSkill\?\.\(msg\.skill, yaw\)/);
-  assert.match(viewSrc, /playRemoteSkillFx\(this\.game, p, msg\.skill\)/);
+  assert.match(viewSrc, /playRemoteSkillFx\(this\.game, p, msg\.skill, msg\.n\)/);
   assert.match(readFileSync(new URL('../src/net/remoteFx.js', import.meta.url), 'utf8'), /owner: 'remote', cosmetic: true, dmg: 0/);
   assert.match(mainSrc, /p\.owner === 'remote' \|\| p\.cosmetic/);
 });

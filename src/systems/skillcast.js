@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { SKILLS } from '../data/skills.js';
 import { PETS } from '../data/pets.js';
 import { SKILLFX, fireExplosion, lightningArc, summonMeteor } from './skillfx.js';
+import { actorEvents, clockEvents } from '../engine/sparkDice.js';
+import { diceBox } from '../engine/diceBox.js';
 
 function world(game) {
   if (!game.skillState) game.skillState = { wolf: null, clouds: [], arcs: [], petMode: loadPetMode(), petCd: 0 };
@@ -481,6 +483,9 @@ export function castSkill(game, id) {
     return false;
   }
   p.castSkillId = id;
+  // The cast's number: its effects roll the dice of this hunter and this number, and other screens are told it with
+  // the cast, so they roll the very same dice (src/engine/sparkDice.js actorDice).
+  p.fxSeq = ((p.fxSeq | 0) + 1) & 0xffff;
   let ok = false;
   try {
     ok = effect(game, skill);
@@ -489,7 +494,7 @@ export function castSkill(game, id) {
   }
   if (!ok) return false;
   // Broadcast successful casts once; the world server validates the learned skill.
-  game?.mmo?.sendSkillCast?.(id);
+  game?.mmo?.sendSkillCast?.(id, p.fxSeq);
   SKILLFX.castFlourish?.(game, p, id);
   pay(game, skill);
   const haste = skillMods(game).haste || 0;
@@ -2191,7 +2196,7 @@ export function posePet(game, pose, dt) {
     w.pounces = pounces;
     pounceFx(game, preyAhead(game, w, 1.3));
   }
-  if (w.pounce && Math.random() < dt * 30) game.fx.burst(w.x, w.y + 0.5, w.z, [0xffd27a, 0xfff2c0], 1, 1.5, 0.05, 0.25);
+  if (w.pounce) pounceTrail(game, w);
   w.atk = atk;
   // Its legs where its owner's screen has them (an older owner's screen does not tell: its own stride then).
   if (Number.isFinite(stride)) w.legPh = stride;
@@ -2338,7 +2343,9 @@ export function updateSkillWorld(game, dt) {
   }
   const st = world(game);
   for (const key of ['titanT', 'avatarT', 'guardianT', 'ascendT', 'mightT']) if (p[key] > 0) p[key] = Math.max(0, p[key] - dt);
-  if (p.avatarT > 0 && game.vfx && Math.random() < dt * 14) game.vfx.spark(p.pos.x, p.pos.y + 1, p.pos.z, R2(-0.6, 0.6), R2(0.8, 1.8), R2(-0.6, 0.6), 0xff4a2a, 0.06, 0.5, -0.4, 0.3);
+  if (p.avatarT > 0 && game.vfx) {
+    D.each(actorEvents(p, (st.avatarEv = st.avatarEv || {}), 14, 'avatar'), () => game.vfx.spark(p.pos.x, p.pos.y + 1, p.pos.z, R2(-0.6, 0.6), R2(0.8, 1.8), R2(-0.6, 0.6), 0xff4a2a, 0.06, 0.5, -0.4, 0.3));
+  }
   if ((p.guardianT > 0 || p.titanT > 0) && game.vfx) game.vfx.glowNow(p.pos.x, p.pos.y + 1, p.pos.z, p.titanT > 0 ? 0x9ec8ff : 0xffe9a0, 2.2, 0.35);
   if (p.ascendT > 0 && game.vfx) game.vfx.glowNow(p.pos.x, p.pos.y + 1.6, p.pos.z, 0xfff2c0, 2.6, 0.45);
   st.petCd = Math.max(0, (st.petCd || 0) - dt);
@@ -2488,7 +2495,7 @@ function tickPounce(game, w, dt) {
   w.vx = 0;
   w.vz = 0;
   animateWolf(game, w, 9, dt);
-  if (Math.random() < dt * 30) game.fx.burst(w.x, w.y + 0.5, w.z, [0xffd27a, 0xfff2c0], 1, 1.5, 0.05, 0.25);
+  pounceTrail(game, w);
   if (u < 1) return true;
   const mods = skillMods(game);
   const lead = game.progress?.hasSkill?.('packleader') ? 1.6 : 1;
@@ -2507,20 +2514,28 @@ function tickPounce(game, w, dt) {
   return false;
 }
 
+/** The dust a pouncing pet kicks up, on World 1's clock with its owner's dice. */
+function pounceTrail(game, w) {
+  D.each(actorEvents(game.player, (w.pounceEv = w.pounceEv || {}), 30, 'pounce'), () => game.fx.burst(w.x, w.y + 0.5, w.z, [0xffd27a, 0xfff2c0], 1, 1.5, 0.05, 0.25));
+}
+
+/** A zone or cloud's own emitters, keyed by where it lies, so every screen draws the same drops, motes and smoke. */
+const zoneKey = (c, what) => `zone:${Math.round(c.x * 2)}:${Math.round(c.z * 2)}:${what}`;
+const zoneEvents = (c, what, rate, density = 1) => clockEvents(((c.fxEv = c.fxEv || {})[what] = c.fxEv[what] || {}), rate, zoneKey(c, what), density);
+
 /** Falling arrows or snow over a zone. */
 function zoneFx(game, c, dt) {
   const v = game.vfx;
-  const n = Math.random() < dt * (c.rain ? 30 : 40) * v.density ? 1 : 0;
-  for (let i = 0; i < n + (Math.random() < 0.5 ? 1 : 0); i++) {
-    const a = Math.random() * Math.PI * 2;
-    const d = Math.sqrt(Math.random()) * c.r;
+  D.each(zoneEvents(c, 'fall', (c.rain ? 30 : 40) + 30, v.density), () => {
+    const a = D.roll() * Math.PI * 2;
+    const d = Math.sqrt(D.roll()) * c.r;
     const x = c.x + Math.cos(a) * d;
     const z = c.z + Math.sin(a) * d;
     if (c.rain) v.streak({ x: x + 0.4, y: c.y + 6, z }, { x, y: c.y + 0.2, z }, { color: 0xfff2c0, width: 0.05, life: 0.16 });
-    else if (c.blight) v.glow(x, c.y + 0.4 + Math.random() * 1.2, z, Math.random() < 0.7 ? 0x6dce4a : 0x9a5ae0, 1.8, 1.1, { vy: 0.6, grow: 0.8, gain: 0.5 });
-    else v.spark(x, c.y + 4 + Math.random() * 2, z, 0.6, -3, 0.2, Math.random() < 0.5 ? 0xffffff : 0xbfeaff, 0.08, 1.4, 0, 0.2);
-  }
-  if (Math.random() < dt * 3) v.ring(c.x, c.y + 0.08, c.z, { color: c.rain ? 0xfff2c0 : c.blight ? 0x8fe35a : 0xbfeaff, r0: c.r * 0.9, r1: c.r, life: 0.4, thick: 0.08 });
+    else if (c.blight) v.glow(x, c.y + 0.4 + D.roll() * 1.2, z, D.roll() < 0.7 ? 0x6dce4a : 0x9a5ae0, 1.8, 1.1, { vy: 0.6, grow: 0.8, gain: 0.5 });
+    else v.spark(x, c.y + 4 + D.roll() * 2, z, 0.6, -3, 0.2, D.roll() < 0.5 ? 0xffffff : 0xbfeaff, 0.08, 1.4, 0, 0.2);
+  });
+  if (zoneEvents(c, 'ring', 3).length) v.ring(c.x, c.y + 0.08, c.z, { color: c.rain ? 0xfff2c0 : c.blight ? 0x8fe35a : 0xbfeaff, r0: c.r * 0.9, r1: c.r, life: 0.4, thick: 0.08 });
 }
 
 function cloudFx(game, c, dt) {
@@ -2529,23 +2544,23 @@ function cloudFx(game, c, dt) {
   c.mesh.children[0].material.opacity = 0.14 + pulse * 0.1;
   c.mesh.children[1].material.opacity = 0.35 + pulse * 0.25;
   const holy = !!c.holy;
-  if (Math.random() < dt * 9 * v.density) {
-    const a = Math.random() * Math.PI * 2;
-    const d = Math.sqrt(Math.random()) * c.r * 0.9;
-    const col = holy ? (Math.random() < 0.6 ? 0xffe08a : 0xfff6c4) : (Math.random() < 0.7 ? 0x6dce4a : 0x9a5ae0);
-    v.glow(c.x + Math.cos(a) * d, c.y + 0.3 + Math.random() * 0.4, c.z + Math.sin(a) * d, col, 1.5 + Math.random(), 1.0, { vy: holy ? 0.9 : 0.5, vx: Math.cos(c.t) * 0.3, grow: 0.8, gain: 0.55 });
-  }
-  if (Math.random() < dt * 14 * v.density) {
-    const a = Math.random() * Math.PI * 2;
-    const d = Math.sqrt(Math.random()) * c.r;
-    const spark = holy ? (Math.random() < 0.5 ? 0xfff6c4 : 0xffe08a) : (Math.random() < 0.5 ? 0xb8ff7a : 0xd7ffb0);
-    v.spark(c.x + Math.cos(a) * d, c.y + 0.1, c.z + Math.sin(a) * d, 0, 0.9 + Math.random() * 0.9, 0, spark, 0.07, 1.1, -0.2, 0.3);
-  }
-  if (Math.random() < dt * 5) {
-    const a = Math.random() * Math.PI * 2;
-    const d = Math.sqrt(Math.random()) * c.r;
+  D.each(zoneEvents(c, 'glow', 9, v.density), () => {
+    const a = D.roll() * Math.PI * 2;
+    const d = Math.sqrt(D.roll()) * c.r * 0.9;
+    const col = holy ? (D.roll() < 0.6 ? 0xffe08a : 0xfff6c4) : (D.roll() < 0.7 ? 0x6dce4a : 0x9a5ae0);
+    v.glow(c.x + Math.cos(a) * d, c.y + 0.3 + D.roll() * 0.4, c.z + Math.sin(a) * d, col, 1.5 + D.roll(), 1.0, { vy: holy ? 0.9 : 0.5, vx: Math.cos(c.t) * 0.3, grow: 0.8, gain: 0.55 });
+  });
+  D.each(zoneEvents(c, 'spark', 14, v.density), () => {
+    const a = D.roll() * Math.PI * 2;
+    const d = Math.sqrt(D.roll()) * c.r;
+    const spark = holy ? (D.roll() < 0.5 ? 0xfff6c4 : 0xffe08a) : (D.roll() < 0.5 ? 0xb8ff7a : 0xd7ffb0);
+    v.spark(c.x + Math.cos(a) * d, c.y + 0.1, c.z + Math.sin(a) * d, 0, 0.9 + D.roll() * 0.9, 0, spark, 0.07, 1.1, -0.2, 0.3);
+  });
+  D.each(zoneEvents(c, 'smoke', 5), () => {
+    const a = D.roll() * Math.PI * 2;
+    const d = Math.sqrt(D.roll()) * c.r;
     game.fx.emit(c.x + Math.cos(a) * d, c.y + 0.2, c.z + Math.sin(a) * d, 0, 0.7, 0, holy ? 0xfff2c0 : 0x2f5a2a, 0.22, 1.1, -0.3);
-  }
+  });
 }
 
 function animateWolf(game, w, spd, dt) {
@@ -2596,7 +2611,7 @@ function animateWolf(game, w, spd, dt) {
   w.mesh.rotation.y = w.yaw;
   if (game.player.packT > 0 && game.vfx) {
     game.vfx.glowNow(w.x, w.y + 0.6, w.z, 0xffa850, 1.5, 0.45);
-    if (Math.random() < dt * 20) game.vfx.spark(w.x, w.y + 0.5, w.z, R2(-0.5, 0.5), R2(0.8, 1.8), R2(-0.5, 0.5), 0xffa850, 0.05, 0.5, -0.5, 0.3);
+    packSparks(game, w);
   }
 }
 
@@ -2622,9 +2637,16 @@ function animatePetModel(game, w, spd, dt) {
   w.mesh.rotation.y = w.yaw;
   if (game.player.packT > 0 && game.vfx) {
     game.vfx.glowNow(w.x, w.y + 0.6, w.z, 0xffa850, 1.5, 0.45);
-    if (Math.random() < dt * 20) game.vfx.spark(w.x, w.y + 0.5, w.z, R2(-0.5, 0.5), R2(0.8, 1.8), R2(-0.5, 0.5), 0xffa850, 0.05, 0.5, -0.5, 0.3);
+    packSparks(game, w);
   }
 }
 
+/** The pack glow's sparks off a pet, on World 1's clock with its owner's dice. */
+function packSparks(game, w) {
+  D.each(actorEvents(game.player, (w.packEv = w.packEv || {}), 20, 'packpet'), () => game.vfx.spark(w.x, w.y + 0.5, w.z, R2(-0.5, 0.5), R2(0.8, 1.8), R2(-0.5, 0.5), 0xffa850, 0.05, 0.5, -0.5, 0.3));
+}
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const R2 = (a, b) => a + Math.random() * (b - a);
+// The dice of this module's effects: always a steady emitter's own event (D.each), never the screen's Math.random.
+const D = diceBox('skillcast');
+const R2 = D.R;

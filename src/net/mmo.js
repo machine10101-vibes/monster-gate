@@ -1224,7 +1224,7 @@ export class MmoClient {
   /** Tell nearby hunters a weapon swing or shot has started, so they play all of it. Looks only. */
   sendSwing(swing) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || !swing) return false;
-    this.ws.send(encode('swing', { combo: swing.combo || 0, dur: swing.dur, ...(swing.pierce ? { pierce: true } : {}) }));
+    this.ws.send(encode('swing', { combo: swing.combo || 0, dur: swing.dur, ...(Number.isInteger(swing.n) ? { n: swing.n & 0xffff } : {}), ...(swing.pierce ? { pierce: true } : {}) }));
     return true;
   }
 
@@ -1258,9 +1258,10 @@ export class MmoClient {
   }
 
   /** Send cosmetic active-skill event to nearby World 1 observers. */
-  sendSkillCast(skill) {
+  sendSkillCast(skill, n = null) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || typeof skill !== 'string') return false;
-    this.ws.send(encode('skill_cast', { skill }));
+    // n: the cast's number, so other screens roll the same dice for its effects (src/engine/sparkDice.js actorDice).
+    this.ws.send(encode('skill_cast', { skill, ...(Number.isInteger(n) ? { n: n & 0xffff } : {}) }));
     return true;
   }
 

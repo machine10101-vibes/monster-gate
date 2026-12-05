@@ -8,6 +8,7 @@ import { WeaponTrail } from '../engine/trail.js';
 import { SpringSet, smooth01 } from '../engine/motion.js';
 import { skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
+import { actorEvents } from '../engine/sparkDice.js';
 import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { weaponFamily, isTwoHandedFamily } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
@@ -642,7 +643,8 @@ export class Player {
     // Whether its shot flies on through the first foe, so other screens' arrows stop where this one's does.
     const focus = item.style === 'staff' || item.style === 'wand' || item.style === 'tome';
     const pierce = item.kind === 'ranged' && !!((item.style === 'crossbow' && mods.pierce) || item.proj === 'crescent' || (mods.allPierce && !focus));
-    this.game.mmo?.sendSwing?.({ combo, dur: this.stateDur, ...(pierce ? { pierce } : {}) });
+    // n: this swing's number, so other screens throw the same sparks off it (skillfx.js meleeSwing).
+    this.game.mmo?.sendSwing?.({ combo, dur: this.stateDur, n: this.attackId & 0xffff, ...(pierce ? { pierce } : {}) });
     this.game.audio.swing(weaponFamily(item, item.held || this.heldKind));
   }
 
@@ -881,8 +883,11 @@ export class Player {
   }
 
   /** Frost rising off a chilled hunter. */
-  chillFx(dt) {
-    if (Math.random() < dt * 14) this.game.fx.emit(this.pos.x + (Math.random() - 0.5) * 0.7, this.pos.y + 0.3 + Math.random() * 1.4, this.pos.z + (Math.random() - 0.5) * 0.7, 0, 0.5, 0, Math.random() < 0.5 ? 0xbfeaff : 0xffffff, 0.07, 0.5, -0.3);
+  chillFx() {
+    // On World 1's clock with this hunter's dice: the same frost off the same hunter on every screen.
+    for (const { R } of actorEvents(this, (this.chillEv = this.chillEv || {}), 14, 'chill')) {
+      this.game.fx.emit(this.pos.x + (R() - 0.5) * 0.7, this.pos.y + 0.3 + R() * 1.4, this.pos.z + (R() - 0.5) * 0.7, 0, 0.5, 0, R() < 0.5 ? 0xbfeaff : 0xffffff, 0.07, 0.5, -0.3);
+    }
   }
 
   /** The stride from the hunter's speed, with footfall and roll dust. */
@@ -899,8 +904,9 @@ export class Player {
         if (this.speed > 3) g.fx.dust(this.pos.x - Math.sin(this.yaw) * 0.1, this.pos.y, this.pos.z - Math.cos(this.yaw) * 0.1, 2, 0.7);
       }
     }
-    if (this.state === 'idle' && this.accSm < -22 && this.speed > 2.4 && !this.wading && Math.random() < dt * 40) {
-      g.fx.dust(this.pos.x, this.pos.y, this.pos.z, 2, 1.2);
+    // Skid dust on a hard stop, puffed on World 1's clock (FX.dust throws the same dust at the same spot everywhere).
+    if (this.state === 'idle' && this.accSm < -22 && this.speed > 2.4 && !this.wading) {
+      for (const _ of actorEvents(this, (this.skidEv = this.skidEv || {}), 40, 'skid')) g.fx.dust(this.pos.x, this.pos.y, this.pos.z, 2, 1.2);
     }
     if (this.state === 'roll') {
       this.rollPuff -= dt;
@@ -985,8 +991,9 @@ export class Player {
 
   /** Ripples round a hunter wading. */
   wadeFx(dt) {
-    if (this.wading && this.speed > 1 && Math.random() < dt * 14) {
-      this.game.fx.ring(this.pos.x, WATER_Y + 0.05, this.pos.z, 0xbfeaff, 6, 1.3, 0.07, 0.45);
+    // Ripples on World 1's clock: the same rings round the same wading hunter on every screen.
+    if (this.wading && this.speed > 1) {
+      for (const _ of actorEvents(this, (this.wadeEv = this.wadeEv || {}), 14, 'wade')) this.game.fx.ring(this.pos.x, WATER_Y + 0.05, this.pos.z, 0xbfeaff, 6, 1.3, 0.07, 0.45);
     }
   }
 
