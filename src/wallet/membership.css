@@ -736,3 +736,4 @@ img.mg-gatepass-paylogo { background:#fff; padding:2px; box-sizing:border-box; }
  .mg-gatepass-paychip { width:58px; }
  .mg-gatepass-paychip .mg-gatepass-paylogo { width:28px !important; height:28px !important; }
 }
+.mg-gatepass-pricegrid.single { grid-template-columns:minmax(0,220px); justify-content:center; }

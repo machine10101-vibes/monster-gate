@@ -529,3 +529,12 @@
   :root #charselect form.cs-form .cs-form-title { background: #14111d; }
   :root #charselect form.cs-form .cs-form-foot { background: #0b0a11; }
 }
+
+/* Character slots: "1 / 2 character slots" under the list, and the buy-a-slot state of Create Character. */
+:root #charselect .cs-slots { margin: 0; padding: 7px 12px 0; color: #cdbf9f; font-size: 11px; line-height: 1.3; text-align: center; border-top: 1px solid var(--cs-line); }
+:root #charselect .cs-slots.hidden { display: none; }
+:root #charselect #cs-create.buy-slot {
+  color: #1d1408;
+  background: linear-gradient(180deg, #9fe3c9, #3fae8a);
+  border-color: rgba(159, 227, 201, 0.75);
+}

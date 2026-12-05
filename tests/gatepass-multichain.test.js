@@ -199,7 +199,7 @@ test('the Gate Pass window has KLV, CRO and SOL logo buttons under "Pay with" th
   assert.match(gate, /tokenLogoImg\(id, 34, 'mg-gatepass-paylogo'\)/);
   assert.match(gate, /button\.addEventListener\('click', \(\) => switchChain\(id\)\)/);
   assert.match(gate, /paymentPanel\.append\([^)]*footnote, payWith\)/, 'Pay with sits at the bottom of the Gate Pass');
-  assert.match(gate, /post\(currentSession, \{ op: 'quote', chain, plan: requestedPlanId, payerAddress: chainWallets\[chain\] \}\)/);
+  assert.match(gate, /post\(currentSession, \{ op: 'quote', product, chain, plan: requestedPlanId, payerAddress: chainWallets\[chain\] \}\)/);
   assert.match(gate, /post\(currentSession, \{ op: 'watch', chain, txHash: paymentHash \}\)/);
   const pay = src('../src/wallet/chainPay.js');
   assert.match(pay, /CRO_VAULT = '0x68a42935ee376ef1442581fdd23a021055966cca'/);

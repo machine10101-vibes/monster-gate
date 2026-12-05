@@ -221,13 +221,14 @@ async function activatePayment(db:Admin,id:string,q:any,a:string,hash:string,pay
   if(message.includes("duplicate")){const prior=await alreadyRecorded(db,id,hash);if(prior)return prior}
   return out({error:message.includes("duplicate")?"This transaction was already used.":"Could not activate membership. Please retry or contact support."},503);
  }
- return out({ok:true,expiresAt:activated.expires_at,txHash:hash,chain});
+ return out({ok:true,product:activated.product||"gatepass",expiresAt:activated.expires_at,slots:activated.slots||undefined,txHash:hash,chain});
 }
 /** The payment is already on record for this account (a retried check after activation): report success. */
 async function alreadyRecorded(db:Admin,id:string,hash:string):Promise<Response|null>{
- const {data}=await db.from("membership_payments").select("user_id").eq("tx_hash",hash).maybeSingle();
+ const {data}=await db.from("membership_payments").select("user_id, product").eq("tx_hash",hash).maybeSingle();
  if(!data)return null;
  if(data.user_id!==id)return out({error:"This transaction was already used."},409);
+ if(data.product==="slot"){const slots=await slotsFor(db,id);return out({ok:true,product:"slot",slots:slots||undefined,txHash:hash})}
  const {data:m}=await db.from("memberships").select("expires_at").eq("user_id",id).maybeSingle();
  return out({ok:true,expiresAt:m?.expires_at||null,txHash:hash});
 }
@@ -236,6 +237,7 @@ async function watchPayment(db:Admin,id:string,quoteId:string,requestedHash=""):
  const {data:q,error:qe}=await db.from("membership_quotes").select("*").eq("id",quoteId).eq("user_id",id).maybeSingle();
  if(qe)return out({error:"Could not read your membership quote."},503);
  if(!q)return out({error:"This quote could not be found. Refresh your quote."},404);
+ if(q.used_at&&q.product==="slot"){const slots=await slotsFor(db,id);return out({ok:true,product:"slot",slots:slots||undefined})}
  if(q.used_at){
   const {data:membership}=await db.from("memberships").select("expires_at").eq("user_id",id).maybeSingle();
   if(membership?.expires_at&&Date.parse(membership.expires_at)>Date.now())return out({ok:true,expiresAt:membership.expires_at});
@@ -258,7 +260,7 @@ async function watchPayment(db:Admin,id:string,quoteId:string,requestedHash=""):
  // Include every recent unused quote for this account/wallet. If the player closes
  // checkout after sending, a later checkout can still find the original payment.
  const {data:pendingQuotes,error:pendingError}=await db.from("membership_quotes")
-  .select("*").eq("user_id",id).eq("chain","klv").eq("klever_address",a).is("used_at",null)
+  .select("*").eq("user_id",id).eq("chain","klv").eq("product",q.product||"gatepass").eq("klever_address",a).is("used_at",null)
   .gte("created_at",cutoff).order("created_at",{ascending:true}).limit(100);
  if(pendingError)return out({error:"Could not load pending membership quotes."},503);
  const quotes=(pendingQuotes||[]).filter((item:any)=>item?.id&&Date.parse(item.created_at)>=Date.parse(cutoff));
@@ -348,13 +350,15 @@ async function chainQuote(db:Admin,id:string,chain:string,b:any):Promise<Respons
  const c=(PAY_CHAINS as any)[chain];
  const payer=normalizePayer(chain,b.payerAddress);
  if(!payer)return out({error:`Connect your ${c.name} wallet before requesting a ${c.symbol} quote.`},409);
- const plan=PLANS[String(b.plan||"monthly")];if(!plan)return out({error:"Choose a valid membership term."},400);
+ const product=b.product==="slot"?"slot":"gatepass";
+ const plan=product==="slot"?SLOT_PLAN:PLANS[String(b.plan||"monthly")];if(!plan)return out({error:"Choose a valid membership term."},400);
+ if(product==="slot"){const refused=await slotRefusal(db,id);if(refused)return refused}
  const p=await chainPrice(chain);if(!p)return out({error:`The live ${c.symbol} price feed is temporarily unavailable. Please refresh your quote.`},503);
  const atomic=quoteAtomic(plan.usd,p.price,c.decimals),expires=new Date(Date.now()+600000).toISOString();
- const {data,error}=await db.from("membership_quotes").insert({user_id:id,chain,payer_address:payer,usd_price:p.price,usd_amount:plan.usd,duration_days:plan.days,amount_atomic:atomic.toString(),source_time:p.sourceTime,expires_at:expires}).select("id").single();
+ const {data,error}=await db.from("membership_quotes").insert({user_id:id,chain,product,payer_address:payer,usd_price:p.price,usd_amount:plan.usd,duration_days:plan.days,amount_atomic:atomic.toString(),source_time:p.sourceTime,expires_at:expires}).select("id").single();
  if(error||!data?.id)return out({error:"Could not prepare a membership quote."},503);
  const memo=paymentMemo(data.id);
- return out({quoteId:data.id,chain,symbol:c.symbol,usdPrice:p.price,usdAmount:plan.usd,durationDays:plan.days,
+ return out({quoteId:data.id,product,chain,symbol:c.symbol,usdPrice:p.price,usdAmount:plan.usd,durationDays:plan.days,
   amount:decimalUnits(atomic,c.decimals,6),amountAtomic:atomic.toString(),decimals:c.decimals,expiresAt:expires,
   sourceTime:p.sourceTime,priceSource:p.source,receiverAddress:c.receiver,payerAddress:payer,memo,
   memoHex:chain==="cro"?utf8Hex(memo):undefined,chainId:c.chainId});
@@ -462,6 +466,18 @@ async function setReferralPayout(db:Admin,id:string,b:any):Promise<Response>{
 }
 
 const PLANS:any={"monthly":{days:30,usd:5},"six-month":{days:180,usd:27},"annual":{days:365,usd:48}};
+// Character slots: 1 free, up to 4 more at $3 each (see the character_slots migration).
+const SLOT_PLAN={days:0,usd:3};
+async function slotsFor(db:Admin,id:string):Promise<any|null>{
+ const {data,error}=await db.rpc("character_slots_for",{p_user_id:id});
+ return error||!data?null:data;
+}
+async function slotRefusal(db:Admin,id:string):Promise<Response|null>{
+ const slots=await slotsFor(db,id);
+ if(!slots)return out({error:"Your character slots could not be checked. Please try again."},503);
+ if(!slots.canBuy)return out({error:"This account already has every character slot.",slots},409);
+ return null;
+}
 async function handle(db:Admin,id:string,b:any){
  const chain=String(b.chain||"klv").toLowerCase();
  if(chain!=="klv"){
@@ -471,6 +487,7 @@ async function handle(db:Admin,id:string,b:any){
   if(b.op==="watch"||b.op==="verify")return watchChainPayment(db,id,chain,String(b.txHash||""));
   if(b.op==="blockhash"&&chain==="sol")return solanaBlockhash();
  }
+ if(b.op==="slots"){const slots=await slotsFor(db,id);return slots?out({slots}):out({error:"Your character slots could not be checked."},503)}
  if(b.op==="referral")return referralPage(db,id);
  if(b.op==="referral-claim")return claimReferral(db,id,b.code);
  if(b.op==="referral-payout")return setReferralPayout(db,id,b);
@@ -482,13 +499,14 @@ async function handle(db:Admin,id:string,b:any){
  if(b.op==="redeem")return redeemPassCode(db,id,b.code);
  if(b.op==="rate"){const p=await ticker();if(!p)return out({error:"Swopus live KLV/USDT price feed is temporarily unavailable."},503);return out({usdPrice:p.price,sourceTime:p.sourceTime,priceSource:p.source});}
  if(b.op==="quote"){const a=await walletFor(db,id);if(a instanceof Response)return a;if(!a)return out({error:"Connect your Klever wallet in character selection before paying."},409);
- const plans:any={"monthly":{days:30,usd:5},"six-month":{days:180,usd:27},"annual":{days:365,usd:48}};
- const plan=plans[String(b.plan||"monthly")];if(!plan)return out({error:"Choose a valid membership term."},400);
+ const product=b.product==="slot"?"slot":"gatepass";
+ const plan=product==="slot"?SLOT_PLAN:PLANS[String(b.plan||"monthly")];if(!plan)return out({error:"Choose a valid membership term."},400);
+ if(product==="slot"){const refused=await slotRefusal(db,id);if(refused)return refused}
  const p=await ticker();if(!p)return out({error:"Swopus live KLV/USDT price feed is temporarily unavailable. Please refresh your quote."},503);
  const atomic=BigInt(Math.ceil(plan.usd/p.price*1e6)),expires=new Date(Date.now()+600000).toISOString();
- const {data,error}=await db.from("membership_quotes").insert({user_id:id,chain:"klv",klever_address:a,usd_price:p.price,usd_amount:plan.usd,duration_days:plan.days,klv_amount_atomic:atomic.toString(),amount_atomic:atomic.toString(),source_time:p.sourceTime,expires_at:expires}).select("id").single();
+ const {data,error}=await db.from("membership_quotes").insert({user_id:id,chain:"klv",product,klever_address:a,usd_price:p.price,usd_amount:plan.usd,duration_days:plan.days,klv_amount_atomic:atomic.toString(),amount_atomic:atomic.toString(),source_time:p.sourceTime,expires_at:expires}).select("id").single();
  if(error||!data?.id)return out({error:"Could not prepare a membership quote."},503);
- return out({quoteId:data.id,usdPrice:p.price,usdAmount:plan.usd,durationDays:plan.days,klvAmount:(Number(atomic)/1e6).toFixed(6),expiresAt:expires,sourceTime:p.sourceTime,priceSource:p.source,receiverAddress:RECEIVER})}
+ return out({quoteId:data.id,product,usdPrice:p.price,usdAmount:plan.usd,durationDays:plan.days,klvAmount:(Number(atomic)/1e6).toFixed(6),expiresAt:expires,sourceTime:p.sourceTime,priceSource:p.source,receiverAddress:RECEIVER})}
  if(b.op==="verify"){const qid=String(b.quoteId||""),hash=String(b.txHash||"").trim().toLowerCase();if(!UUID.test(qid)||!HASH.test(hash))return out({error:"Enter the 64-character transaction hash from Klever."},400);
  const {data:q,error:qe}=await db.from("membership_quotes").select("*").eq("id",qid).eq("user_id",id).maybeSingle();
  if(qe)return out({error:"Could not read payment quote."},503);if(!q||q.used_at||Date.parse(q.created_at)<Date.now()-7*24*60*60*1000)return out({error:"Quote expired. Request a new one."},410);

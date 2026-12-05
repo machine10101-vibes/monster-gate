@@ -126,7 +126,7 @@ async function allRows(admin: Admin, table: string, columns: string, orderBy: st
 
 async function subscriptions(admin: Admin): Promise<Response> {
   const memberships = await allRows(admin, "memberships", "user_id, expires_at", "user_id");
-  const payments = await allRows(admin, "membership_payments", "tx_hash, user_id, chain, amount_atomic::text, created_at", "tx_hash");
+  const payments = await allRows(admin, "membership_payments", "tx_hash, user_id, chain, product, amount_atomic::text, created_at", "tx_hash");
   if (memberships.failed || payments.failed) return json({ error: "The subscription record could not be loaded." }, 503);
   const owed = await admin.from("referral_rewards")
     .select("id, referrer_id, chain, amount_atomic::text, usd_amount, payout_address, created_at")
