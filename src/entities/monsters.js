@@ -260,9 +260,11 @@ export class Monster {
     if (kind === 'poison') {
       this.poisonT = Math.max(this.poisonT || 0, time);
       this.poisonDps = Math.max(this.poisonDps || 0, power);
+      this.ownPoisonT = Math.max(this.ownPoisonT || 0, time);
     } else if (kind === 'burn') {
       this.burnT = Math.max(this.burnT || 0, time);
       this.burnDps = Math.max(this.burnDps || 0, power);
+      this.ownBurnT = Math.max(this.ownBurnT || 0, time);
     } else if (kind === 'slow') {
       const longer = time >= (this.slowT || 0);
       this.slowT = Math.max(this.slowT || 0, time);
@@ -277,6 +279,35 @@ export class Monster {
     if ((kind === 'stun' || kind === 'slow') && this.serverAuthoritative && this.serverId) {
       this.game?.mmo?.sendMonsterStatus?.(this.serverId, kind, time, kind === 'slow' ? this.slowMul : 0);
     }
+    if (this.serverAuthoritative && this.serverId) this.tellAffliction(kind);
+  }
+
+  /**
+   * Every hunter near a shared monster sees what a hit left on it (the flames, the poison, the slow, the mark, the
+   * stars): told when it starts or is lengthened, at most a few times a second per kind (src/net/hunterFx.js).
+   */
+  tellAffliction(kind) {
+    const left = kind === 'poison' ? this.poisonT : kind === 'burn' ? this.burnT : kind === 'slow' ? this.slowT : kind === 'mark' ? this.markT : this.stun;
+    const now = Number(this.game?.time) || 0;
+    const sent = (this.toldFx ||= {});
+    if (!(left > 0) || now + left <= (sent[kind] || 0) + 0.25) return;
+    sent[kind] = now + left;
+    const v = kind === 'slow' ? this.slowMul : kind === 'mark' ? this.markAmp : 0;
+    this.game?.mmo?.sendHunterFx?.({ k: 'afflict', a: kind, m: String(this.serverId), t: Math.round(left * 100) / 100, v: Math.round((v || 0) * 100) / 100 });
+  }
+
+  /** An affliction another hunter's hit left on this monster: the same look, never the damage (that is theirs). */
+  showAffliction(kind, time, power) {
+    if (this.dead || !(time > 0)) return;
+    if (kind === 'poison') this.poisonT = Math.max(this.poisonT || 0, time);
+    else if (kind === 'burn') this.burnT = Math.max(this.burnT || 0, time);
+    else if (kind === 'slow') {
+      this.slowT = Math.max(this.slowT || 0, time);
+      if (power > 0) this.slowMul = power;
+    } else if (kind === 'mark') {
+      this.markT = Math.max(this.markT || 0, time);
+      if (power > 0) this.markAmp = power;
+    } else if (kind === 'stun') this.stun = Math.max(this.stun || 0, time);
   }
 
   /**
@@ -285,13 +316,16 @@ export class Monster {
    */
   tickServerStatus(dt) {
     if (this.dead) return;
-    const tick = (timeKey, dpsKey, accKey, carryKey, color) => {
+    const tick = (timeKey, dpsKey, accKey, carryKey, color, ownKey) => {
       if (!(this[timeKey] > 0)) return;
       this[timeKey] = Math.max(0, this[timeKey] - dt);
+      // Only this hunter's own poison or burn deals its damage from here; one another hunter left is only shown.
+      const own = this[ownKey] > 0;
+      if (own) this[ownKey] = Math.max(0, this[ownKey] - dt);
       this[accKey] = (this[accKey] || 0) + dt;
       if (this[accKey] < 0.5) return;
       this[accKey] -= 0.5;
-      this[carryKey] = (this[carryKey] || 0) + (this[dpsKey] || 0) * 0.5;
+      if (own) this[carryKey] = (this[carryKey] || 0) + (this[dpsKey] || 0) * 0.5;
       const whole = Math.floor(this[carryKey]);
       if (whole >= 1) {
         this[carryKey] -= whole;
@@ -299,8 +333,8 @@ export class Monster {
       }
       this.game.fx.burst(this.x, this.y + 0.8 + (this.hover || 0), this.z, color, 3, 1.4, 0.07, 0.35);
     };
-    tick('poisonT', 'poisonDps', '_poisAcc', '_poisCarry', 0x7dff5a);
-    tick('burnT', 'burnDps', '_burnAcc', '_burnCarry', 0xff7a1a);
+    tick('poisonT', 'poisonDps', '_poisAcc', '_poisCarry', 0x7dff5a, 'ownPoisonT');
+    tick('burnT', 'burnDps', '_burnAcc', '_burnCarry', 0xff7a1a, 'ownBurnT');
     if (this.slowT > 0) this.slowT = Math.max(0, this.slowT - dt);
     if (this.markT > 0) this.markT = Math.max(0, this.markT - dt);
     this.stun = Math.max(0, (this.stun || 0) - dt);
@@ -396,6 +430,27 @@ export class Monster {
     if (!hp0 || Math.hypot(hx - hp0.x, hz - hp0.z) <= DAMAGE_TEXT_RANGE) g.hud.floatText(...g.screenOf(hx, hy + 0.9, hz), String(dmg) + (crit ? '!' : ''), crit ? 'crit' : '');
     if ((this.state === 'idle' || this.state === 'wander' || this.state === 'peck') && this.type !== 'chicken') this.state = 'chase';
     if (this.hp <= 0) this.die();
+  }
+
+  /**
+   * The direction a server-told blow came from, so the impact and the flinch point away from the hunter who struck,
+   * on every screen alike: the local hunter, or another hunter's figure.
+   */
+  faceBlowFrom(attackerId) {
+    const g = this.game;
+    const who = attackerId != null ? String(attackerId) : '';
+    if (!who) return false;
+    const mine = who === String(g?.mmo?.you?.id ?? '');
+    const remote = mine ? null : g?.remotes?.get?.('wv:' + who);
+    const x = mine ? g?.player?.pos?.x : remote?.x;
+    const z = mine ? g?.player?.pos?.z : remote?.z;
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    const dx = this.x - x;
+    const dz = this.z - z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.01) return false;
+    this.flashDir = { x: dx / d, z: dz / d };
+    return true;
   }
 
   /**
@@ -495,6 +550,7 @@ export class Monster {
     this.hp = Math.max(0, Math.min(this.maxHp, Number(state.hp)));
     const freshHit = state.hit_id != null && state.hit_id !== this.lastServerHitId;
     if (freshHit) this.lastServerHitId = state.hit_id;
+    if (freshHit) this.faceBlowFrom(state.attacker_id);
     if (freshHit || (state.hit_id == null && this.hp < previousHp && this.hp > 0)) {
       const dealt = freshHit ? Number(state.damage) || 0 : previousHp - this.hp;
       const hp0 = this.game.player?.pos;

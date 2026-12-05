@@ -219,6 +219,9 @@ export function fireRareProc(game, monster, m, dmg) {
     bonusHit(game, m, dmg * def.bonus);
     if (!m.dead) FIRE[monster](game, m, dmg, x, y, z);
   } finally { game._rareProc = false; }
+  // Every hunter nearby sees it too (src/net/hunterFx.js); another hunter's stand-in game has no mmo.
+  const r2 = (v) => Math.round(v * 100) / 100;
+  game.mmo?.sendHunterFx?.({ k: 'rare', a: monster, ...(m.serverId ? { m: String(m.serverId) } : {}), p: [r2(x), r2(y), r2(z)] });
   game.hud?.floatText?.(...game.screenOf(x, y + 0.9, z), def.name, 'crit');
   return true;
 }

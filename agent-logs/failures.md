@@ -778,3 +778,45 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Root cause:** a slow software-rendered frame (SwiftShader) while the Marches streamed in; no page error.
 - **Retry reason:** screenshot timeout raised to 180 s; rerun for Quagmaw and Grimthresh only.
 - **Outcome:** see the next entry or progress.md.
+
+## 2026-12-05 — Combat flourishes, enchantments, buffs and pets seen the same by everyone (builder B), iteration 1
+- **Task:** another hunter's enchant aura, procs, guards, hit bursts, buffs, pets and shots drawn on my screen exactly as on theirs.
+- **Attempted approach:** new unit tests (`tests/remote-flourish.test.js`) against the first cut.
+- **Exact error:** `buffs on another hunter last exactly as long as on their own screen`: `[11.983333333333333, 4, 3]` vs `[12, 4, 3]`; `every class skill plays its own effects on another hunter's screen`: `hurlaxe draws something`, then `markedprey plays its own effects (not the plain flare)`, then `venomburst plays its own effects`.
+- **Root cause:** test expectations. updateSkillWorld runs the capstone timers down by one frame after the act sets them; Hurl Axe only throws a projectile (no vfx call); Marked Prey, Venom Burst and the storms need a (poisoned) foe in reach on the caster's screen too, or no cast is ever sent. Found along the way (a real bug): a ghost monster in the stand-in game kept anything an effect wrote on it (Venom Burst's `poisonT = 0`) for ever, hiding the real monster's state from later replays.
+- **Retry reason:** tolerance on the timer; count projectiles as drawn; give the test a poisoned foe; ghosts are now made fresh for each effect (`src/net/remoteFx.js` guard).
+- **Outcome:** resolved; 10/10.
+
+## 2026-12-05 — Combat flourishes (builder B), iteration 2
+- **Task:** same.
+- **Attempted approach:** full `npm test` after moving Player.hurt's burst into `hurtFx`.
+- **Exact error:** `not ok 539 - MG-UI-27 hit glow is small and on the monster, player swing stays subtle`: `The input did not match the regular expression /fx\.burst\([\s\S]{0,180}3,\s*1\.05,\s*0\.045/`.
+- **Root cause:** the source test reads player.js for `fx.burst(`; the moved line was written `g.fx?.burst?.(`.
+- **Retry reason:** plain `g.fx.burst(` / `g.fx.impact(` (a figure's game always has fx).
+- **Outcome:** resolved; mg-hud 42/42.
+
+## 2026-12-05 — Combat flourishes (builder B), two-browser probe, iteration 1
+- **Task:** same, two real clients.
+- **Attempted approach:** probe on vite port 4193.
+- **Exact error:** `Port 4193 is in use, trying another one...` (the pages would then load whatever another builder's vite serves on 4193).
+- **Root cause:** parallel builders run their own probes; vite silently moves to a free port while the probe still opens the old one.
+- **Retry reason:** `strictPort: true` on port 4277, so a clash fails loudly instead of testing someone else's tree.
+- **Outcome:** resolved; the probe ran to the end with zero page errors.
+
+## 2026-12-05 — Combat flourishes (builder B), two-browser probe, iteration 2
+- **Task:** same.
+- **Attempted approach:** probe read `act.bf` / the stand-in's `packT` on Bea's screen 500 ms after Ann cast Pack Tactics.
+- **Exact error:** `PACK on B {... "bf":null, "actor":{"packT":0}}` while Ann's own packT was about 4.5.
+- **Root cause:** the sandbox, not the code. Measured 3 rendered frames in 2 s on each headless SwiftShader page (1.5 fps), so Bea's view of Ann trailed by seconds (Ann's position on Bea's screen was still mid-walk). A focused probe that waits on each screen showed Pack Tactics own 4.85 / other 4.9 and War Cry own 4.85 / other 4.9.
+- **Retry reason:** a second probe (`probe-c.mjs`) waits on the observer's frame instead of a fixed sleep.
+- **Outcome:** resolved; buffs match.
+
+## 2026-12-05 — Combat flourishes (builder B), iteration 3
+- **Task:** same.
+- **Attempted approach:** full `npm test` after the probe.
+- **Exact error:** `not ok 737 - authoritative lethal hit calls the real death lifecycle exactly once; nonlethal hp is not damaged twice`: `TypeError: Cannot read properties of undefined (reading 'impact')` at `Player.hurtFx (src/entities/player.js:430)` from `MmoClient.onFrame (src/net/mmo.js:666)`.
+- **Root cause:** a World 1 `monster_hit` now draws the hit burst through `player.hurtFx`, and the test's game has no `fx`. The iteration-2 fix had dropped the optional chaining to satisfy the MG-UI-27 source regex.
+- **Retry reason:** `if (!g?.fx) return;` at the top of hurtFx keeps the plain `g.fx.burst(` line the regex reads and does not crash a game without fx.
+- **Outcome:** resolved; `npm test` 1159/1159.
+- **Reflection (three similar failures this task: test/source expectations broken by moving code):** proposed improvement, for human approval and not applied: when moving drawing code, grep `tests/` for source-text regexes on the moved lines (`grep -rn "readFileSync.*<file>" tests`) before running the suite.
+

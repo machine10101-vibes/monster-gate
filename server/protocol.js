@@ -264,6 +264,8 @@ export function visualOf(p) {
     held: p.liveVisual?.held ?? p.rosterVisual?.held ?? p.held,
     look: cls && look?.cls !== cls ? { ...(look || {}), cls } : look,
     armor: p.liveVisual?.armor ?? p.rosterVisual?.armor ?? p.armor ?? {},
+    // The enchantments the hunter wears (its own gear report, checked): every screen draws the same aura.
+    ench: p.liveVisual?.ench ?? null,
   };
 }
 
@@ -397,6 +399,10 @@ export function playerPatch(prev, next, { full = false } = {}) {
   }
   if (!sameLook(prev.act, next.act)) {
     patch.act = next.act;
+    changed = true;
+  }
+  if (!sameLook(prev.ench, next.ench)) {
+    patch.ench = next.ench;
     changed = true;
   }
   return changed ? patch : null;

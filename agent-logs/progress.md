@@ -1628,3 +1628,15 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - User answers: guest entry existed only for their AI agents' testing (it stays on the dev server); the paywall (sign-in plus Gate Pass for the whole game) is intended.
 
 **Not verified:** monstergate.online fetched from here (the sandbox proxy refuses the host; the Pages workflow succeeded); a real signed-in hunt on the live site.
+
+## 2026-12-05 — Combat flourishes, enchantments, buffs and pets drawn the same for everyone (builder B)
+
+**Task:** another hunter's enchant aura, enchant procs/guards/regen/phoenix, rare-drop procs, hit reactions, buffs and lasting skills, pets, drink bursts and shots must look on my screen as on theirs.
+
+**Change (details, screenshots and gaps: `agent-logs/combat-build.md`, `agent-logs/combat-shots/`):** worn enchant ids on gear_report (server-checked) drive `tickEnchantAura` on figures; a new checked, rate-bounded `hunter_fx` relay replays enchant procs, guards, regen, phoenix, rare procs, hit bursts, Bolt and Fury with the same functions; the act carries buff timers (`bf`) and the pet pose (`pe`), and pets are drawn with the same model as puppets; skill casts carry talents and use a per-skill bucket, so real casts are never dropped; figures play drink bursts; ranged shots share `shotOf`, pierce and homing; monster afflictions and facing are shown on every screen.
+
+**Verification:** `npm test` 1159/1159; `npx vite build` ok; `node server/scripts/smoke.mjs` ok; two-browser probe with zero page errors (enchantments, talents and pet seen; Pack Tactics 4.85/4.9 and War Cry 4.85/4.9 own/other).
+
+**Not verified / not matching:** guards and Phoenix never fire in World 1 because `monster_hit` bypasses `Player.hurt` (pre-existing); cast-time aura particles are not shown to someone who arrives mid-buff; pet leg phase differs; short bursts are not captured in the stills (1.5 fps sandbox); `npm run test:persistence` not run (no persistence change); no manual live-site check.
+
+**Commit / deploy:** committed on the worktree branch only; not pushed, not deployed.
