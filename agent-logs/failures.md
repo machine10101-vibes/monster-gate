@@ -787,3 +787,10 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Retry reason:** none possible from the sandbox. The logos load from `public/brand/{cro,sol}-logo.png` with a badge fallback. Tests that need no packages were run, plus a before/after comparison of the full suite; build, full tests and smoke are left to PR CI.
 - **Outcome:** blocked by the environment and recorded. Not a code failure.
 - **Proposed fix:** a test failure in the sandbox should be told apart from missing `node_modules`. Proposal (needs approval): `team-workflow.md` should say to compare before/after `node --test` results when `npm ci` cannot reach the registry.
+
+## 2026-12-05 — account saves refused after the talent rework (found from a player screenshot)
+- Task: investigate "This hunt was not saved to the account because it would lose progress" at character select.
+- Exact error: hunter account-save 409 protected; hunter_account_save_history shows 279 'rejected' snapshots for one account since 2026-12-04.
+- Root cause: PR #435's talent rework (skills v: 2) intentionally clears pre-rework `skills.learned`; the DB guard account_progress_regressed treats any learned skill turning false as regression, so every save from an upgraded device is refused.
+- Fix: migration 20261205240000_save_guard_talent_rework.sql — learned-skills check only applies when both saves use the same skills format. Verified 6 cases on local Postgres 16.
+- Improvement: a save-format change in the client must ship with a matching guard update (add to the PR checklist).
