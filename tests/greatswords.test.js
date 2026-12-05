@@ -28,7 +28,7 @@ function* voxels(kind) {
 }
 
 test('the catalog lists every two-handed sword this suite covers', () => {
-  assert.equal(GREATSWORDS.length, 21);
+  assert.equal(GREATSWORDS.length, 22);
   for (const m of METALS) assert.ok(GREATSWORDS.includes(`${m.id}greatsword`), `${m.id} greatsword`);
 });
 

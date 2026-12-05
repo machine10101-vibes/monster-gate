@@ -4,8 +4,8 @@ import { VoxelModel } from '../src/engine/voxel.js';
 import { painterFor } from '../src/entities/armorSets.js';
 import { BEAST_SETS, PLATE_SIGNATURES } from '../src/entities/armorBeasts.js';
 
-const MONSTER_SOFT = ['budgeleather', 'budgecloth', 'darkleather', 'darkcloth', 'volcanumleather', 'volcanumcloth', 'yetileather', 'yeticloth', 'varkarnleather', 'varkarncloth', 'morrowgauntleather', 'morrowgauntcloth', 'bellwardenleather', 'bellwardencloth', 'velthraleather', 'velthracloth', 'raptorleather', 'raptorcloth', 'rexleather', 'rexcloth'];
-const MONSTER_PLATE = ['budgeset', 'darksyceset', 'volcanumset', 'yetiset', 'rexset', 'varkarnset', 'morrowgauntset', 'bellwardenset', 'velthraset'];
+const MONSTER_SOFT = ['budgeleather', 'budgecloth', 'darkleather', 'darkcloth', 'volcanumleather', 'volcanumcloth', 'yetileather', 'yeticloth', 'varkarnleather', 'varkarncloth', 'morrowgauntleather', 'morrowgauntcloth', 'bellwardenleather', 'bellwardencloth', 'velthraleather', 'velthracloth', 'skyrendleather', 'skyrendcloth', 'raptorleather', 'raptorcloth', 'rexleather', 'rexcloth'];
+const MONSTER_PLATE = ['budgeset', 'darksyceset', 'volcanumset', 'yetiset', 'rexset', 'varkarnset', 'morrowgauntset', 'bellwardenset', 'velthraset', 'skyrendset'];
 
 /** The set of filled voxels each painter produces on an empty canvas, as a string key set. */
 function shapes(id) {
@@ -34,7 +34,7 @@ const diff = (a, b) => {
 };
 
 test('every monster leather, cloth and plate set has its own painter', () => {
-  for (const id of [...MONSTER_SOFT, 'rexset', 'varkarnset', 'morrowgauntset', 'bellwardenset', 'velthraset']) assert.ok(BEAST_SETS.includes(id), `${id} is bespoke`);
+  for (const id of [...MONSTER_SOFT, 'rexset', 'varkarnset', 'morrowgauntset', 'bellwardenset', 'velthraset', 'skyrendset']) assert.ok(BEAST_SETS.includes(id), `${id} is bespoke`);
   for (const id of ['budgeset', 'darksyceset', 'volcanumset', 'yetiset']) assert.ok(PLATE_SIGNATURES[id], `${id} has a signature`);
   for (const id of [...MONSTER_SOFT, ...MONSTER_PLATE]) assert.ok(painterFor(id), id);
 });

@@ -910,6 +910,57 @@ ART.velthrabloom = [
   '.......kk.......',
   '................',
 ];
+// Skyrend: talon gold, slate pinions barred in white, copper quills and blue-white lightning.
+const SKYR_ICON = { q: 'H', l: 'y', g: 'N', G: 'Y', v: 'j', V: 'J', m: 'c', n: 'z', y: 'U', b: 'z', e: 'c', E: 'C', t: 'u', h: 'H', o: 'U', O: 'O' };
+ART.skyrsword = recolor(ART.darksword, SKYR_ICON);
+ART.skyrgreatsword = recolor(ART.darkgreatsword, SKYR_ICON);
+ART.skyrdual = recolor(ART.darkdual, SKYR_ICON);
+ART.skyrhammer = recolor(ART.darkhammer, SKYR_ICON);
+ART.skyrspear = recolor(ART.darkspear, SKYR_ICON);
+ART.skyrscythe = recolor(ART.darkscythe, SKYR_ICON);
+ART.skyrstaff = recolor(ART.darkstaff, SKYR_ICON);
+ART.skyrwand = recolor(ART.darkwand, SKYR_ICON);
+ART.skyrshortbow = recolor(ART.darkshortbow, SKYR_ICON);
+ART.skyrbow = recolor(ART.darkbow, SKYR_ICON);
+ART.skyrcrossbow = recolor(ART.darkcrossbow, SKYR_ICON);
+// Pinionbolt: a great pinion for a blade, edged in gold with lightning in its shaft, on a long copper-banded haft.
+ART.skyrendglaive = [
+  '..........yyN...',
+  '.........yuzNy..',
+  '........yuzcjN..',
+  '.......yuzcjzN..',
+  '.......yzcjzN...',
+  '......yuzcjN....',
+  '......Nzcj......',
+  '.....HNcN.......',
+  '....YUU.y.......',
+  '....zU..........',
+  '...zz...........',
+  '..Uz............',
+  '..zz............',
+  '.zz.............',
+  'YU..............',
+  '................',
+];
+// The Eye of the Tempest: a storm-gold eye lit from inside, in a copper ring and a sunburst of feathers, on a chain.
+ART.skyrendeye = [
+  '...U.O..O.U.....',
+  '..U..........U..',
+  '.U............U.',
+  '.O............O.',
+  '..U..u.jj.u.U...',
+  '...Uj.uzzu.jU...',
+  '....jzUUUUzj....',
+  '...uzUyHHyUzu...',
+  '..jzUyHccHyUzj..',
+  '..jzUyHccHyUzj..',
+  '...uzUyHHyUzu...',
+  '....jzUUUUzj....',
+  '.....jNzzNj.....',
+  '......N..N......',
+  '................',
+  '................',
+];
 ART.yetisword = recolor(ART.blade, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });
 ART.yetigreatsword = greatsword('i', 'u', 'j', 'F');
 ART.yetidual = recolor(ART.dual, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });

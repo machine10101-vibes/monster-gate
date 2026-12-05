@@ -48,7 +48,7 @@ export const SKYREND_DEN = {
   pools: [[33, 22, 3], [58, 20, 2.6], [30, 48, 2.4], [61, 46, 2.6]],
   /** Where the Stormfledglings roost, in world coordinates: five packs along the galleries and two at the arena's mouth. */
   guards: [
-    [OX + 41, OZ + 157], [OX + 44, OZ + 154], [OX + 39, OZ + 153],
+    [OX + 41, OZ + 158], [OX + 40, OZ + 154], [OX + 37, OZ + 152],
     [OX + 27, OZ + 145], [OX + 31, OZ + 140], [OX + 25, OZ + 139],
     [OX + 34, OZ + 126], [OX + 38, OZ + 122], [OX + 33, OZ + 120],
     [OX + 60, OZ + 110], [OX + 64, OZ + 106], [OX + 57, OZ + 104],

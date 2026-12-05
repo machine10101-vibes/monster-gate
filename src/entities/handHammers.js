@@ -167,6 +167,28 @@ const heads = {
     oval(10, 5, 1.6, 1.6, 9.8, t.glow2, true);
     oval(0, -2, 1.8, 1.8, 8.6, t.glow, true);
   },
+  // Skyrend: a block of storm-dark flint in copper caps, a storm eye in a copper band, a crest of copper quills and gold talons round the socket.
+  skyrhammer(form, oval, t) {
+    form([[-20,-6],[-22,0],[-21,7],[-15,11],[15,11],[21,7],[22,0],[20,-6],[13,-9],[-13,-9]], 7, t.dark, t.membrane);
+    form([[-21,-5],[-26,-4],[-28,2],[-26,9],[-21,9],[-20,2]], 8, t.guard, t.guardHi);
+    form([[21,-5],[26,-4],[28,2],[26,9],[21,9],[20,2]], 8, t.guard, t.guardHi);
+    form([[-5,-10],[5,-10],[5,12],[-5,12]], 8, t.guard, t.guardHi);
+    // Copper quills fanning up off the crown, lit at their points.
+    for (const [x, lean, h] of [[-14,-5,9],[-8,-3,13],[0,0,16],[8,3,13],[14,5,9]]) {
+      form([[x-1.6,11],[x+lean-0.6,11+h],[x+lean+0.6,11+h],[x+1.6,11]], 2, t.guard, t.guardHi);
+      oval(x + lean, 11 + h, 1, 1, 2.6, t.glow2, true);
+    }
+    // Gold talons curling down round the socket.
+    form([[-8,-9],[-13,-13],[-14,-19],[-11,-22],[-10,-17],[-5,-11]], 3, t.horn, t.claw);
+    form([[8,-9],[13,-13],[14,-19],[11,-22],[10,-17],[5,-11]], 3, t.horn, t.claw);
+    // The storm eye.
+    oval(0, 1, 4.2, 4.2, 8.6, t.guardHi);
+    oval(0, 1, 3, 3, 9.3, 0xffc828, true);
+    oval(0, 1, 1.3, 1.3, 9.9, t.glow2, true);
+    // A lightning sigil on each copper cap.
+    form([[-25,8],[-23,3],[-25,2],[-23,-3],[-24,2],[-22,3],[-24,8]], 9, t.glow, t.glow2, true);
+    form([[25,8],[23,3],[25,2],[23,-3],[24,2],[22,3],[24,8]], 9, t.glow, t.glow2, true);
+  },
   // Varkarn's own rare drop: a burning shard of the living vein clamped between gold-banded chitin plates,
   // a tusk sweeping off each face, horn spikes over the crystal and a ruby eye on either cheek.
   varkarnhammer(form, oval, t) {
@@ -279,9 +301,9 @@ const heads = {
 };
 
 export function monsterHandHammers(kit) {
-  const { budge, dark, frost, volcanum, iron, orc, tide, vark, morrow, bell, velth } = kit.THEMES;
+  const { budge, dark, frost, volcanum, iron, orc, tide, vark, morrow, bell, velth, skyr } = kit.THEMES;
   const grips = {
-    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, morrowhammer: morrow, bellhammer: bell, velthhammer: velth, varkarnhammer: vark,
+    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, morrowhammer: morrow, bellhammer: bell, velthhammer: velth, skyrhammer: skyr, varkarnhammer: vark,
     rexhammer: orc, holyhammer: iron, tigerhammer: budge, raptorhammer: orc,
     piratehammer: iron, cursedhammer: orc, sandwormhammer: orc,
     scorpionhammer: orc, orcwarhammer: orc, demonhammer: volcanum, wardenhammer: iron,

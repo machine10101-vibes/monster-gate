@@ -15,6 +15,8 @@
  *               back, antler-tined pauldrons with shroud, bone bracers, bronze knee bosses and bronze hooves
  *   Bellwarden  crab eye stalks and a verdigris bell spire on the helm, a little drowned belfry on the back,
  *               crab-claw pauldrons, a cutting-claw spur on the arm, barnacles, starfish and kelp
+ *   Skyrend     a crest of lit copper quills, white ear tufts and a gold beak-brow on the helm, half-spread wings
+ *               and a storm eye on the back, pinion pauldrons, fletched forearms and gold eagle talons
  *
  * Trophies are sculpted in the frame of the joint they hang from, in voxels of
  * TROPHY_SIZE (three to a body voxel): x to the hunter's right, y up, z forward.
@@ -31,6 +33,8 @@ import { M_ANTLER, M_FIRE } from './weaponsMorrow.js';
 import { BELL } from '../data/bellwarden.js';
 import { VEL } from '../data/velthra.js';
 import { bark as velBark, bloom, V_THORN } from './weaponsVelthra.js';
+import { SKY } from '../data/skyrend.js';
+import { feather as skyFeather, lightning as skyLightning, stormEye as skyEye, copperCol as skyCopper } from './weaponsSkyrend.js';
 import { J, shade, mix, hash3, curve, tube, horn, crystal, eyeGem, scaleCol, vnoise } from './monsterKit.js';
 
 export const TROPHY_SIZE = 0.01;
@@ -47,6 +51,7 @@ export function trophyFamily(setId) {
   if (id.startsWith('morrow')) return 'morrow';
   if (id.startsWith('bellwarden')) return 'bell';
   if (id.startsWith('velth')) return 'velth';
+  if (id.startsWith('skyr')) return 'skyr';
   return null;
 }
 
@@ -715,6 +720,68 @@ function K_ball(c, p, r) {
       }
 }
 
+/* ------------------------------ Skyrend ------------------------------ */
+
+const S_WING = { ray: SKY.whiteHi, body: SKY.slate, hi: SKY.slateMid, edge: SKY.slateLo, vein: null };
+const S_WHITE = { ray: SKY.whiteLo, body: SKY.white, hi: SKY.whiteHi, edge: SKY.slateMid, vein: null };
+const S_QUILL = { root: SKY.verdigris, body: SKY.copper, tip: SKY.boltHi };
+const S_TALON = { root: SKY.goldLo, body: SKY.gold, tip: SKY.goldHi };
+
+/** A spread of pinions from o: each a white-shafted feather barred slate and white, out to its tip. */
+function pinions(c, o, tips, seed = 700) {
+  for (let i = 0; i < tips.length; i++) {
+    const t = tips[i];
+    const dir = [t[0] - o[0], t[1] - o[1], t[2] - o[2]];
+    const len = Math.hypot(...dir);
+    const side = i < tips.length - 1 ? [tips[i + 1][0] - t[0], tips[i + 1][1] - t[1], tips[i + 1][2] - t[2]] : [t[0] - tips[i - 1][0], t[1] - tips[i - 1][1], t[2] - tips[i - 1][2]];
+    skyFeather(c, o, dir, side, len, Math.max(2.4, len * 0.14), { seed: seed + i, lead: 0.4, curl: 1 });
+  }
+}
+
+FAMILY.skyr = {
+  head(c) {
+    // A crest of copper lightning-rod quills swept back over the crown, lit at their points.
+    for (let i = 0; i < 7; i++) {
+      const x = (i - 3) * 3.6;
+      const l = 18 - Math.abs(i - 3) * 3;
+      spike(c, [x, 30, 6], [x * 1.1, 31 + l * 0.7, -2], [x * 1.25, 30 + l, -6 - l * 0.7], 1.7, S_QUILL, { ridges: 5, seed: 702 + i, glow: SKY.bolt, tipFrom: 0.86 });
+    }
+    // White ear tufts sweeping up and back off the temples, and a gold beak-brow hooking over the forehead.
+    for (const s of [-1, 1]) fan(c, [s * 14, 22, 4], [[s * 20, 34, 2], [s * 23, 36, -6], [s * 22, 30, -12]], S_WHITE, { r: 0.9 });
+    spike(c, [0, 30, 12], [0, 33, 22], [0, 25, 25], 3, S_TALON, { ridges: 3, seed: 709 });
+  },
+  back(c) {
+    // A pair of half-spread wings, slate pinions barred in white, lightning crawling down the leading edges.
+    for (const s of [-1, 1]) {
+      fan(c, [s * 4, 58, -15], [[s * 16, 70, -20], [s * 28, 64, -22], [s * 30, 46, -22], [s * 24, 26, -20], [s * 12, 10, -18]], S_WING, { r: 1.2, arch: 2 });
+      pinions(c, [s * 18, 54, -21], [[s * 34, 44, -24], [s * 34, 32, -24], [s * 30, 18, -22], [s * 22, 6, -20]], 710 + s);
+      skyLightning(c, [s * 5, 59, -17], [s * 27, 66, -23], 715 + s, 1.2);
+    }
+    // A storm eye between the shoulder blades.
+    skyEye(c, [0, 46, -19], 5, 2, -1);
+  },
+  shoulder(c) {
+    // A storm eye boss on the pauldron, pinions fanning up and out from it like a raised wing.
+    skyEye(c, [8, 14, 0], 5, 1, 1);
+    pinions(c, [8, 14, 0], [[20, 34, -4], [25, 28, -2], [27, 20, 2], [25, 12, 6]], 720);
+    spike(c, [6, 16, -6], [8, 24, -12], [8, 31, -16], 1.5, S_QUILL, { ridges: 3, seed: 725, glow: SKY.bolt });
+  },
+  forearm(c) {
+    // Fletching of primaries along the outside of the forearm, a hooked talon at the wrist.
+    pinions(c, [10, 3, 0], [[16, -6, -2], [17, -14, -2], [16, -22, 0]], 730);
+    spike(c, [10, -22, 3], [14, -27, 8], [10, -30, 12], 2.2, S_TALON, { ridges: 2, seed: 735 });
+  },
+  knee(c) {
+    skyEye(c, [0, 0, 11], 4.6, 2, 1);
+    spike(c, [0, 4, 11], [0, 9, 16], [0, 14, 14], 2.2, S_TALON, { ridges: 2, seed: 740 });
+  },
+  foot(c) {
+    // Gold talons hooking off the toe like an eagle's foot, a spur behind.
+    for (const x of [-6, 0, 6]) spike(c, [x, 2, 12], [x * 1.1, 3, 20], [x * 1.2, -2, 23], 2.2, S_TALON, { ridges: 3, seed: 745 + x });
+    spike(c, [0, 3, -11], [0, 2, -17], [0, -2, -19], 1.9, S_TALON, { ridges: 2, seed: 752 });
+  },
+};
+
 /** Which trophies each worn slot carries: [sculpt, joint, mirrored]. */
 const SLOT_TROPHIES = {
   helm: [['head', 'head', false]],
@@ -944,6 +1011,23 @@ SHIELD.velth = (K, c) => {
   for (const x of [-10, 0, 10]) spike(c, [x, 4, -19 + Math.abs(x) * 0.2], [x * 1.1, 7, -24], [x * 1.25, 6, -30], 2.2, V_THORN, { ridges: 2, seed: 689 + x });
 };
 
+// A heater of slate pinion-scales rimmed in talon gold: a pair of wings spread across its face, a storm eye for a
+// boss under a fan of copper quills, a gold talon hooked over each shoulder.
+SHIELD.skyr = (K, c) => {
+  slab(c, 26, (x, z) => Math.max(Math.abs(x) / (21 * (z > 0 ? 1 - (z / 27) ** 1.8 * 0.85 : 1)), z < 0 ? -z / 20 : z / 26), (x, z, m) => {
+    if (m > 0.88) return J((x + z) % 5 === 0 ? SKY.goldHi : SKY.gold, x, 4, z, 760, 0.04);
+    const row = Math.floor((z + 30) / 3);
+    const v = (z + 30) % 3;
+    if (v === 0) return J(SKY.slateLo, x, 3, z, 761, 0.04);
+    return J(row & 1 ? (Math.abs(x) % 4 === 1 ? SKY.white : SKY.slateMid) : SKY.slate, x, 3, z, 762, 0.04);
+  }, SKY.slateLo);
+  for (const s of [-1, 1]) pinions(c, [s * 3, 5, -6], [[s * 13, 6, -18], [s * 19, 6, -10], [s * 21, 6, 0], [s * 18, 6, 9], [s * 12, 6, 16]], 763 + s);
+  K.ball(c, 0, 4, -5, 7.4, (x, y, z) => skyCopper(x, y, z, 766), false, 1, 0.45);
+  skyEye(c, [0, 7, -5], 6, 1, 1);
+  for (const x of [-8, -4, 0, 4, 8]) spike(c, [x, 5, -12], [x * 1.2, 8, -19], [x * 1.5, 7, -27 + Math.abs(x) * 0.3], 1.6, S_QUILL, { ridges: 3, seed: 767 + x, glow: SKY.bolt });
+  for (const s of [-1, 1]) spike(c, [s * 18, 5, -14], [s * 25, 7, -18], [s * 22, 6, -24], 2.2, S_TALON, { ridges: 2, seed: 775 });
+};
+
 /** A family's own shield, or null to use the shared round shield. */
 export function trophyShield(K, setId) {
   const fam = trophyFamily(setId);
@@ -1034,6 +1118,13 @@ export function trophyBookCover(K, c, setId) {
     bloom(c, [1, 8, 16], 6.5, 1, 1, 694);
     for (const [x, z] of [[-8, 3], [8, 3], [-8, 28], [8, 28]]) spike(c, [x, 6, z], [x, 9, z], [x * 0.7, 10, z + (z < 16 ? 3 : -3)], 1.4, V_THORN, { ridges: 0 });
     for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, V_THORN, { ridges: 3, seed: 695 });
+  } else if (fam === 'skyr') {
+    // Slate pinion-scales barred in white, a storm eye clasped in talons, lightning stitched down the spine side.
+    face((x, z) => (Math.abs(x + 7 + Math.round(Math.sin(z * 0.9) * 1.2)) < 0.6 ? { c: SKY.bolt } : J(Math.floor(z / 3) & 1 ? (Math.abs(x) % 4 === 1 ? SKY.white : SKY.slateMid) : SKY.slate, x, 6, z, 780, 0.04)));
+    K.ball(c, 1, 6, 16, 5.6, (x, y, z) => skyCopper(x, y, z, 781), false, 1, 0.45);
+    skyEye(c, [1, 7, 16], 4.6, 1, 1);
+    for (const [x, z] of [[-6, 10], [8, 10], [-6, 22], [8, 22]]) spike(c, [x, 7, z], [x * 1.2, 10, z], [1 + (x - 1) * 0.5, 9, 16 + (z - 16) * 0.5], 1.4, S_TALON, { ridges: 0 });
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.6, S_QUILL, { ridges: 3, seed: 782, glow: SKY.bolt });
   } else {
     face((x, z) => (Math.abs(vnoise(x * 0.3, 3, z * 0.3, 438) - 0.5) < 0.03 ? { c: YETI.glow } : J(hash3((x + z) >> 2, (z - x) >> 2, 0, 439) < 0.5 ? YETI.leather : YETI.hide, x, 6, z, 440, 0.05)));
     crystal(c, [1, 9, 16], [0, 1, 0], 6, 4, Y_ICE, { sides: 6 });

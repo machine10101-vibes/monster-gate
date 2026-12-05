@@ -99,6 +99,7 @@ import { VARKARN_DEN } from './data/varkarnDen.js';
 import { MORROW_DEN } from './data/morrowgauntDen.js';
 import { BELLWARDEN_DEN } from './data/bellwardenDen.js';
 import { VELTHRA_DEN } from './data/velthraDen.js';
+import { SKYREND_DEN } from './data/skyrendDen.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
 import { ZONE, GATE, GUILD, MINE, TOWN } from './world/terrain.js';
 import { OASIS } from './world/desert.js';
@@ -5833,6 +5834,7 @@ class Game {
           antleredbarrow: MORROW_DEN.hall,
           sunkenbelfry: BELLWARDEN_DEN.hall,
           briarhearthollow: VELTHRA_DEN.hall,
+          thunderholdaerie: SKYREND_DEN.hall,
           pit: MINE,
           guild: GUILD,
           smithy: this.world.smithy,

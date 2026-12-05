@@ -895,6 +895,76 @@ export const QUESTS = [
     ],
   },
   {
+    id: 'thunderhold',
+    name: 'The Tempest Gryphon',
+    series: 'Noreldin',
+    kind: 'quest',
+    points: 6,
+    giver: 'Mira',
+    requires: ['ironhide'],
+    minLevel: 90,
+    reward: { gold: 1600 },
+    blurb: 'Lightning keeps falling on the same oak on Highreach Downs, and the shepherds say it falls out of a clear sky.',
+    opening:
+      'The drovers on Highreach Downs have brought their flocks down early. One of them came into Falenstine with his crook burnt black at the tip, swearing the thunder over the downs had a voice, and that it screamed like a hawk.',
+    steps: [
+      {
+        id: 'thunderhold-ask',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Speak with Mira about the gate on Highreach Downs',
+        lines: [
+          'A Monster Gate has opened on Highreach Downs, in the far north-west of the Marches, beside the oak the lightning split in two. Nothing grows in the ring of scorched turf round it, and the air there tastes of copper.',
+          'The downs folk have a name for what lives under that chalk. Skyrend, the Tempest Gryphon. Half eagle, half lion, big as a barn, with a crest that holds the storm like a lantern holds a flame. They say it was born in a thunderhead and came down to roost.',
+          'It rakes with both forefeet and lashes with its tail. It bounds across a field in one leap and lands where you stood. It beats its wings and the wind throws you off your feet, and it calls the lightning down on ground it has marked. Watch for the marks. Watch its crest.',
+          'Wound it and the storm wakes over the whole aerie. Then the sky itself strikes at you. Bring back its talons, plumes and storm eyes. The forge has never had feathers that hold a charge.',
+        ],
+        journal:
+          'Mira says a Monster Gate has opened beside the lightning-split oak on Highreach Downs, the far north-west of the Falenstine Marches. Beneath it roosts Skyrend, the Tempest Gryphon, a storm-born gryphon that calls down the lightning.',
+      },
+      {
+        id: 'thunderhold-descend',
+        kind: 'visit',
+        spot: 'thunderholdaerie',
+        radius: 32,
+        objective: 'Walk through the gate on Highreach Downs and reach the storm-wracked eyrie',
+        journal:
+          'The gate let me out on a winding chalk path under wind-holed arches, past copper rods humming with static and rain that never stopped. It climbed to a cliff-top eyrie open to the sky, ringed by stone spires that the lightning keeps striking, with a nest of broken spars and bones at its heart.',
+      },
+      {
+        id: 'thunderhold-fledglings',
+        kind: 'kill',
+        types: ['stormfledgling'],
+        count: 5,
+        objective: 'Slay 5 Stormfledglings',
+        journal:
+          'The Stormfledglings roost in packs in the chalk hollows. Wake one and the whole flock comes, pecking close in, beating gusts that throw you back, and spitting sparks from further off.',
+      },
+      {
+        id: 'thunderhold-skyrend',
+        kind: 'kill',
+        types: ['skyrend'],
+        count: 1,
+        objective: 'Defeat Skyrend, the Tempest Gryphon',
+        journal:
+          'It paced its eyrie like a cat and watched me like a hawk. When its crest flared white the storm broke over the whole cliff, and lightning fell wherever I stood. I watched the marks and its wings, and in the end it came down out of the rain and did not rise.',
+      },
+      {
+        id: 'thunderhold-back',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Return to Mira',
+        lines: [
+          'The drovers are taking their flocks back up onto Highreach Downs. They say the sky over the split oak has gone clear and quiet.',
+          'A storm does not die. It blows itself out and gathers again. Skyrend will roost there again. But now the downs know it can be brought to earth.',
+          'Take its talons, hide and plumes to the forge. Tempest gear holds the storm, and it will spark when you strike.',
+        ],
+        journal:
+          'Mira wrote my name on the board beside the Highreach gate. Skyrend will return to its aerie with the next storm. The forge can work its talons, hide and plumes into Tempest weapons and armour.',
+      },
+    ],
+  },
+  {
     id: 'gilan-pick',
     name: 'The Missing Pick',
     series: 'Gilantre',
