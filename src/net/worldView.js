@@ -24,6 +24,7 @@ import { lookOptions, cleanName as rosterCleanName, nameProblem } from '../syste
 import { decorateFrame } from '../ui/theme.js';
 import { applyWeaponCursor } from '../ui/weaponCursor.js';
 import { playRemoteSkillFx } from './remoteFx.js';
+import { blendAct, captureAct, cleanAct } from './hunterAct.js';
 
 export const AUTH_SIGNIN_TITLE = 'Sign in to hunt online';
 export const AUTH_SIGNIN_MSG = 'Monster Gate is played online. Sign in to join World 1.';
@@ -269,6 +270,7 @@ export function normalizePlayer(raw, fallbackY = 3) {
     combo: clampNum(raw.combo, 0, 2, 0),
     attack_u: clampNum(raw.attack_u, 0, 1, 0),
     block: raw.block === true,
+    act: cleanAct(raw.act),
     held: typeof raw.held === 'string' && raw.held ? raw.held : 'blade',
     sheath: typeof raw.sheath === 'string' ? raw.sheath : null,
     look: cleanLook(raw.look),
@@ -453,6 +455,7 @@ export class SnapshotBuffer {
       anim,
       combo: action.combo,
       block: !!(u < 0.5 ? a.pose : b.pose).block,
+      act: blendAct(a.pose.act, b.pose.act, u),
       attack_u: a.pose.anim === ANIM.attack && b.pose.anim === ANIM.attack && a.pose.combo === b.pose.combo
         ? (a.pose.attack_u || 0) + ((b.pose.attack_u || 0) - (a.pose.attack_u || 0)) * u
         : (action.attack_u || 0),
@@ -739,9 +742,10 @@ export class WorldView {
       combo: p.combo,
       attack_u: p.attack_u,
       block: p.block,
+      act: p.act,
     });
     if (!row.remote.ready) {
-      row.remote.present?.({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, move: p.move, anim: p.anim, combo: p.combo, attack_u: p.attack_u, block: p.block, hp: p.hp });
+      row.remote.present?.({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, move: p.move, anim: p.anim, combo: p.combo, attack_u: p.attack_u, block: p.block, act: p.act, hp: p.hp });
     }
   }
 
@@ -1413,6 +1417,7 @@ export class WorldView {
       attack_u: p.state === 'attack' ? Math.min(1, p.stateT / Math.max(0.01, p.stateDur)) : 0,
       // Untrusted shield-up INTENT only. Remotes must not treat this as a confirmed block.
       block: !!p.shielding,
+      act: captureAct(p, { line: this.game?.gather?.shareLine?.() }),
       move: p.moveAmt || 0,
       held: p.heldKind || 'blade',
       sheath: p.sheathKind || null,

@@ -1285,7 +1285,7 @@ export class MmoClient {
     this.ws.send(encode(TYPES.move, {
       x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw,
       anim: pose.anim, move: pose.move,
-      combo: pose.combo, attack_u: pose.attack_u, block: !!pose.block,
+      combo: pose.combo, attack_u: pose.attack_u, block: !!pose.block, act: pose.act || null,
       held: pose.held, sheath: pose.sheath,
       look: pose.look, armor: pose.armor, hp: pose.hp, max_hp: pose.max_hp, zone: pose.zone,
       spirit_ratio: pose.spirit_ratio,

@@ -257,12 +257,16 @@ export class Player {
     }
     if (this.shielding) return;
     this.idleArm += dt;
-    if (this.idleArm >= 5 && this.heldKind && !this.stow) {
-      const grip = carriedGrip(this.model, weapon);
-      this.syncSheath();
-      if (grip) this.stow = { phase: 'in', t: 0, dur: STOW_TIME, w: 0, kind: weapon, grip };
-      else this.showHeld(null);
-    }
+    if (this.idleArm >= 5 && this.heldKind && !this.stow) this.beginStow();
+  }
+
+  /** The hand carries the equipped weapon back to the hip or the back. */
+  beginStow() {
+    const weapon = this.wantHeld;
+    const grip = carriedGrip(this.model, weapon);
+    this.syncSheath();
+    if (grip) this.stow = { phase: 'in', t: 0, dur: STOW_TIME, w: 0, kind: weapon, grip };
+    else this.showHeld(null);
   }
 
   setHeld(kind) {
@@ -645,7 +649,7 @@ export class Player {
     this.invuln = Math.max(0, this.invuln - dt);
     if (this.chillT > 0) {
       this.chillT = Math.max(0, this.chillT - dt);
-      if (Math.random() < dt * 14) this.game.fx.emit(this.pos.x + (Math.random() - 0.5) * 0.7, this.pos.y + 0.3 + Math.random() * 1.4, this.pos.z + (Math.random() - 0.5) * 0.7, 0, 0.5, 0, Math.random() < 0.5 ? 0xbfeaff : 0xffffff, 0.07, 0.5, -0.3);
+      this.chillFx(dt);
     }
     this.hurtT = Math.max(0, this.hurtT - dt);
     this.comboT = Math.max(0, this.comboT - dt);
@@ -686,17 +690,7 @@ export class Player {
     const wantShield = inp.shieldHeld && !this.dead && (this.state === 'idle' || this.state === 'shield') && this.stamina > 4 && !g.uiBlocking;
     this.shielding = wantShield;
     if (wantShield && this.state === 'idle') this.state = 'idle';
-    const dualHeld = DUAL_KINDS.has(this.heldKind);
-    const heldFamily = weaponFamily({ kind: 'melee' }, this.heldKind);
-    const twoHandHeld = isTwoHandedFamily(heldFamily);
-    // The shield goes on the arm with the weapon: while blocking, and whenever a one-handed weapon is drawn
-    // (attacking or walking with it out). When the weapon goes back on the back, so does the shield.
-    const weaponOut = !!this.heldKind && this.heldKind === this.sheathKind;
-    const shieldOnArm = this.shielding || (!!this.armorWorn?.shield && weaponOut && !dualHeld && !twoHandHeld);
-    if (this.model.shieldG) this.model.shieldG.visible = shieldOnArm;
-    if (this.model.shieldBack) this.model.shieldBack.visible = !shieldOnArm;
-    if (this.model.offhand) this.model.offhand.visible = dualHeld && !this.shielding;
-    if (this.model.bookG) this.model.bookG.visible = !dualHeld && !twoHandHeld && !this.shielding;
+    this.dressHands();
 
     let speed = 0;
     const moveDir = new THREE.Vector3();
@@ -828,6 +822,41 @@ export class Player {
         g.gather.train('agility', 2);
       }
     }
+    this.stride(dt);
+    this.tickSheath(dt);
+    this.torchOn = g.items[g.sel].id === 'torch';
+    this.presentBody(dt);
+  }
+
+  /*
+   * From here to moveBy: how the hunter LOOKS, and nothing else. Other hunters on World 1 are drawn by these same
+   * methods (src/entities/remote.js drives a Player with the state its owner sends), so whatever is added here shows
+   * on every screen. Keep game rules out of them.
+   */
+
+  /** Shield, off-hand weapon and book: on the arm, on the back or hidden, from what is held. */
+  dressHands() {
+    const dualHeld = DUAL_KINDS.has(this.heldKind);
+    const heldFamily = weaponFamily({ kind: 'melee' }, this.heldKind);
+    const twoHandHeld = isTwoHandedFamily(heldFamily);
+    // The shield goes on the arm with the weapon: while blocking, and whenever a one-handed weapon is drawn
+    // (attacking or walking with it out). When the weapon goes back on the back, so does the shield.
+    const weaponOut = !!this.heldKind && this.heldKind === this.sheathKind;
+    const shieldOnArm = this.shielding || (!!this.armorWorn?.shield && weaponOut && !dualHeld && !twoHandHeld);
+    if (this.model.shieldG) this.model.shieldG.visible = shieldOnArm;
+    if (this.model.shieldBack) this.model.shieldBack.visible = !shieldOnArm;
+    if (this.model.offhand) this.model.offhand.visible = dualHeld && !this.shielding;
+    if (this.model.bookG) this.model.bookG.visible = !dualHeld && !twoHandHeld && !this.shielding;
+  }
+
+  /** Frost rising off a chilled hunter. */
+  chillFx(dt) {
+    if (Math.random() < dt * 14) this.game.fx.emit(this.pos.x + (Math.random() - 0.5) * 0.7, this.pos.y + 0.3 + Math.random() * 1.4, this.pos.z + (Math.random() - 0.5) * 0.7, 0, 0.5, 0, Math.random() < 0.5 ? 0xbfeaff : 0xffffff, 0.07, 0.5, -0.3);
+  }
+
+  /** The stride from the hunter's speed, with footfall and roll dust. */
+  stride(dt) {
+    const g = this.game;
     const moving = this.speed > 0.4 && this.state !== 'dead';
     this.moveAmt = lerp(this.moveAmt, moving ? clamp(this.speed / 4.7, 0.3, 1.4) : 0, Math.min(1, dt * 12));
     this.cycle += dt * (this.speed * gaitRate(this.moveAmt) + 0.01);
@@ -849,8 +878,10 @@ export class Player {
         g.fx.dust(this.pos.x, this.pos.y, this.pos.z, 2, 0.8);
       }
     }
+  }
 
-    this.tickSheath(dt);
+  /** Draw and sheath, the body pose, the weapon trail, the hurt flush, the blink of a hunter just hit, the torch. */
+  presentBody(dt) {
     this.tickStow(dt);
     this.pose(dt);
     if (this.game.started) this._modelReady = true;
@@ -865,8 +896,7 @@ export class Player {
       this.obj.visible = Math.floor(this.invuln * 18) % 2 === 0 || this.invuln > 1.4;
     } else this.obj.visible = true;
 
-    const torchOn = g.items[g.sel].id === 'torch';
-    this.torchLight.intensity = torchOn ? 2.4 + Math.sin(g.time * 14) * 0.25 : 0;
+    this.torchLight.intensity = this.torchOn ? 2.4 + Math.sin(this.game.time * 14) * 0.25 : 0;
   }
 
   moveBy(dx, dz) {
@@ -919,6 +949,11 @@ export class Player {
         this.vy = 0;
       }
     }
+    this.wadeFx(dt);
+  }
+
+  /** Ripples round a hunter wading. */
+  wadeFx(dt) {
     if (this.wading && this.speed > 1 && Math.random() < dt * 14) {
       this.game.fx.ring(this.pos.x, WATER_Y + 0.05, this.pos.z, 0xbfeaff, 6, 1.3, 0.07, 0.45);
     }

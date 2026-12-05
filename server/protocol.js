@@ -1,3 +1,4 @@
+import { cleanAct } from '../src/net/hunterAct.js';
 /** Protocol v1 helpers. See server/PROTOCOL.md. */
 
 /** Highest health a hunter can have: 20 base, 10 per Stamina level to 99, gear and talents on top. */
@@ -219,6 +220,8 @@ export function readMove(msg) {
     attack_u: clampNum(msg.attack_u, 0, 1, 0),
     // Shield raised. Shown to others; the server never treats it as a confirmed block.
     block: msg.block === true,
+    // What the hunter is doing as their own screen draws it (src/net/hunterAct.js). Looks only.
+    act: cleanAct(msg.act),
     held: typeof msg.held === 'string' && msg.held ? String(msg.held).slice(0, 24) : 'blade',
     sheath: typeof msg.sheath === 'string' ? String(msg.sheath).slice(0, 24) : null,
     look: cleanLook(msg.look),
@@ -277,6 +280,7 @@ export function playerView(p, extra = {}) {
     combo: p.combo ?? 0,
     attack_u: p.attack_u ?? 0,
     block: !!p.block,
+    act: p.act ?? null,
     ...visualOf(p),
     sheath: p.sheath,
     zone: p.zone,
@@ -346,6 +350,7 @@ export function quantizedPlayer(p) {
     combo: p.combo ?? 0,
     attack_u: quant(p.attack_u ?? 0, 0.05),
     block: !!p.block,
+    act: p.act ?? null,
     ...visualOf(p),
     sheath: p.sheath,
     zone: p.zone,
@@ -388,6 +393,10 @@ export function playerPatch(prev, next, { full = false } = {}) {
   }
   if (!sameArmor(prev.armor, next.armor)) {
     patch.armor = next.armor;
+    changed = true;
+  }
+  if (!sameLook(prev.act, next.act)) {
+    patch.act = next.act;
     changed = true;
   }
   return changed ? patch : null;

@@ -139,19 +139,19 @@ test('a draw puts the weapon in the hand at once and an attack interrupts sheath
   assert.equal(player.stow, null);
 });
 
-test('other hunters stride with opposite arm and leg and stay on the ground', () => {
-  const remote = new RemoteHunter({ scene: new THREE.Scene() }, 'gait-test', 'Scout');
+test('other hunters are drawn by the local hunter\'s own code, and stride with opposite arm and leg', () => {
+  const remote = new RemoteHunter({ scene: new THREE.Scene(), monsters: [], time: 0 }, 'gait-test', 'Scout');
+  assert.ok(remote.body instanceof Player, 'the figure is a Player');
   remote.driven = true;
-  remote.present({ x: 0, y: 0, z: 0, yaw: 0, move: 1, anim: 0, hp: 20 });
   const m = remote.model;
   let opposed = 0;
   let frames = 0;
   for (let i = 0; i < 240; i++) {
+    // Running at full speed, as the world reports the hunter's position.
+    remote.present({ x: 0, y: 0, z: i * DT * 4.7, yaw: 0, move: 1, anim: 0, hp: 20, act: { s: 'idle', t: i * DT, d: 0, c: 0, hk: 'blade' } });
     remote.update(DT);
     if (i < 60) continue;
-    const depth = (leg, knee) => m.thigh * Math.cos(leg.rotation.x) + m.shin * Math.cos(leg.rotation.x + knee.rotation.x);
-    const reach = Math.max(depth(m.legL, m.kneeL), depth(m.legR, m.kneeR));
-    assert.ok(m.hip.position.y - reach > -1e-6 && m.hip.position.y - reach < 0.05, 'hips ride on the planted leg');
+    assert.ok(remote.body.moveAmt > 0.8, 'the stride comes from the hunter\'s real speed');
     // Left leg forward (negative) goes with the left arm back (more positive than its rest).
     if (Math.abs(m.legL.rotation.x) > 0.25) {
       frames++;

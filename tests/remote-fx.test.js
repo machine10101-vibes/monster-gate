@@ -65,7 +65,7 @@ test('remote shots and skills stay looks-only end to end', () => {
   assert.match(cast, /export function castSkillVisual\(game, id\)/);
   assert.match(cast, /if \(proj\.cosmetic \|\| proj\.owner === 'remote'\) \{[\s\S]{0,320}return;\n  \}/, 'a remote blast never reaches explode()');
   const remote = read('../src/entities/remote.js');
-  assert.match(remote, /playRemoteSwingFx\(this\.game, this, item, this\.combo, step\)/);
+  assert.match(remote, /playRemoteSwingFx\(this\.game, this, b\.attackItem, b\.combo, b\.attackStep\)/);
   assert.match(remote, /tickRemoteFx\(this, dt\)/);
   assert.match(remote, /dropRemoteFx\(this\)/);
   assert.match(read('../src/net/worldView.js'), /if \(playRemoteSkillFx\(this\.game, p, msg\.skill\)\) return;/);
