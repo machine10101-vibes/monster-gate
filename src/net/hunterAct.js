@@ -108,7 +108,8 @@ export function cleanAct(raw) {
   if (raw.tc) a.tc = 1;
   if (Array.isArray(raw.lp)) a.lp = [raw.lp[0] ? 1 : 0, num(raw.lp[1], 0, 5)];
   if (raw.vy != null) a.vy = num(raw.vy, -60, 60);
-  if (Array.isArray(raw.fl) && raw.fl.length === 4) a.fl = raw.fl.map((v) => num(v, -4000, 4000));
+  // The water spot a hunter fishes, [x, y, z] (Gathering.shareLine): their line and splashes are drawn out to it.
+  if (Array.isArray(raw.fl) && raw.fl.length === 3) a.fl = raw.fl.map((v) => num(v, -4000, 4000));
   if (raw.bf && typeof raw.bf === 'object' && !Array.isArray(raw.bf)) {
     let bf = null;
     for (const k of Object.keys(BUFFS)) {

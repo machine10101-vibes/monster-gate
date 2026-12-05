@@ -19,7 +19,7 @@ import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
 import { createPvpRuntime } from './pvp.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
-import { FISH, GOODS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
+import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
@@ -98,6 +98,22 @@ const MAX_WORLD_TREE_NODES = 3000;
 
 /** How often the server looks for new balance overrides. */
 const STAT_SYNC_MS = 60_000;
+
+/** Campfires hunters light (looks only): how far from the lighter, how many each, how many in all, how often. */
+const FIRE_REACH = 4;
+const FIRES_EACH = 6;
+const FIRES_MAX = 300;
+const FIRE_GAP_MS = 900;
+/** The least time between two told gathering moments of one kind, per hunter. */
+const GATHER_FX_GAP_MS = { lvl: 150, cook: 900 };
+
+/** A campfire as a screen draws it: where, which wood, which way its logs lie, how long it has burned and has left. */
+export function fireView(f, now) {
+  return {
+    id: f.id, tree: f.tree, x: f.x, y: f.y, z: f.z, rot: f.rot, zone: f.zone,
+    life: Math.max(0, (f.until - now) / 1000), age: Math.max(0, (now - f.lit) / 1000),
+  };
+}
 
 /** Longest stun and slow a hunter's skill may put on a shared monster (seconds). */
 export const MAX_STUN_S = 2.5;
@@ -211,6 +227,9 @@ export class World {
     this.dirty = new Set();
     this.dirtyMonsters = new Set();
     this.dirtyNodes = new Set();
+    this.fires = [];
+    this.fireSeq = 0;
+    this.firesDirty = false;
     this.monsters = opts.monsters || createMonsters();
     this.nodes = opts.nodes || createNodes();
     this.byNode = new Map(this.nodes.map((n) => [n.id, n]));
@@ -437,6 +456,8 @@ export class World {
       else if (msg.type === 'skill_cast') this.relaySkillCast(session, msg);
       else if (msg.type === 'swing') this.relaySwing(session, msg);
       else if (msg.type === 'hunter_fx') this.relayHunterFx(session, msg);
+      else if (msg.type === 'gather_fx') this.relayGatherFx(session, msg);
+      else if (msg.type === 'fire_light') this.lightFire(session, msg);
       else if (msg.type === 'loot_roll_choice') this.lootChoice(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'loot_corpse') this.lootCorpse(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'pvp_queue') this.pvp.enqueue(session, String(msg.mode || '1v1'));
@@ -662,6 +683,7 @@ export class World {
     return {
       monsters: this.nearbyMonsters(session).map(monsterView),
       nodes: this.nearbyNodes(session).map(nodeView),
+      fires: this.nearbyFires(session).map((f) => fireView(f, this.now())),
     };
   }
 
@@ -741,6 +763,66 @@ export class World {
       if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
       this._send(observer.ws, 'swing', { caster_id: session.id, combo, dur, held, yaw: session.yaw, ...(msg.pierce === true ? { pierce: true } : {}) });
     }
+  }
+
+  /**
+   * A level-up or a fish coming off the fire, told to everyone nearby so they see the burst or the puff on the
+   * hunter. Looks only: levels and cooking stay with the hunter's own save.
+   */
+  relayGatherFx(session, msg) {
+    if (session.gone || this.players.get(session.id) !== session) return;
+    const k = msg.k === 'lvl' || msg.k === 'cook' ? msg.k : null;
+    const id = typeof msg.id === 'string' ? msg.id : '';
+    if (!k || (k === 'lvl' ? !LEVEL_SKILLS[id] : !GOODS[id])) return;
+    const now = this.now();
+    if (!session.gatherFxAt) session.gatherFxAt = {};
+    if (now - (session.gatherFxAt[k] || 0) < GATHER_FX_GAP_MS[k]) return;
+    session.gatherFxAt[k] = now;
+    const out = { caster_id: session.id, k, id };
+    if (k === 'cook') out.b = msg.b ? 1 : 0;
+    for (const observer of this.players.values()) {
+      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
+      this._send(observer.ws, 'gather_fx', out);
+    }
+  }
+
+  /**
+   * A campfire a hunter lit. World 1 keeps it until its wood burns out, so everyone nearby, and anyone who comes
+   * by later, sees the same fire. Looks only (cooking is the hunter's own); checked for place, wood and number.
+   */
+  lightFire(session, msg) {
+    if (session.gone || this.players.get(session.id) !== session) return;
+    const tree = TREES[msg.tree];
+    const x = Number(msg.x);
+    const y = Number(msg.y);
+    const z = Number(msg.z);
+    if (!tree || ![x, y, z].every(Number.isFinite)) return;
+    if (Math.hypot(x - (session.x ?? 0), z - (session.z ?? 0)) > FIRE_REACH || Math.abs(y - (session.y ?? 0)) > FIRE_REACH) return;
+    const now = this.now();
+    if (now - (session.fireAt || 0) < FIRE_GAP_MS) return;
+    this.expireFires(now);
+    if (this.fires.length >= FIRES_MAX || this.fires.filter((f) => f.owner === session.id).length >= FIRES_EACH) return;
+    session.fireAt = now;
+    const rot = Number(msg.rot);
+    const burn = Math.min(600, Math.max(1, Number(tree.burn) || 30));
+    this.fires.push({
+      id: `fire${++this.fireSeq}`, owner: session.id, tree: tree.id, x, y, z, zone: session.zone,
+      rot: Number.isFinite(rot) ? ((rot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) : 0,
+      lit: now, until: now + burn * 1000,
+    });
+    this.firesDirty = true;
+  }
+
+  expireFires(now) {
+    const keep = this.fires.filter((f) => f.until > now);
+    if (keep.length !== this.fires.length) {
+      this.fires = keep;
+      this.firesDirty = true;
+    }
+  }
+
+  nearbyFires(session) {
+    return this.fires.filter((f) => inAoi(session, f, this.aoi));
   }
 
   /** Another hunter's equipment (never their stats), for the inspect window. */
@@ -1254,6 +1336,7 @@ export class World {
     }
     // Lock before the await: two same-frame requests must never double grant.
     node.busy = true;
+    let bonus = null;
     try {
       const saved = await this.persist.loadCharacter(session.charId || session.userId);
       const requirement = node.kind === 'mine' ? ROCKS[node.type]?.level
@@ -1282,7 +1365,7 @@ export class World {
         session.lastWorldChop = now;
       }
       const rare = node.kind === 'chop' ? TREE_RARES[node.type] : null;
-      const bonus = rare && Math.random() < rare.chance ? rare.id : null;
+      bonus = rare && Math.random() < rare.chance ? rare.id : null;
       // Add to what the character has: gather saves used to write over it, so the saved XP never grew.
       await this.persist.addProgress(session.charId || session.userId, {
         goods: bonus ? { [reward.id]: reward.amount, [bonus]: 1 } : { [reward.id]: reward.amount },
@@ -1302,6 +1385,16 @@ export class World {
       kind: 'xp', id: reward.skill, amount: reward.xp, source: 'gather', node_id: node.id,
     });
     send(session.ws, 'gather_result', { request_id: String(msg.request_id || ''), ok: true, node_id: node.id, reward_id: reward.id });
+    // The flourish (the rock breaking, the tree coming down, the fish out of the water) and the prize flying to
+    // the hunter, on their screen and every screen nearby at once.
+    const got = {
+      caster_id: session.id, node_id: node.id, kind: node.kind, node_type: node.type,
+      x: node.x, y: node.y, z: node.z, id: reward.id, bonus: bonus || null,
+    };
+    for (const observer of this.players.values()) {
+      if (observer.gone || (observer !== session && !inAoi(observer, session, this.aoi))) continue;
+      this._send(observer.ws, 'gathered', got);
+    }
   }
 
   /**
@@ -1453,6 +1546,7 @@ export class World {
     // A snapshot replaces the entire entity view; track its AOI membership for future crossings.
     session.monsterInterest = new Set(this.nearbyMonsters(session).map((m) => m.id));
     session.nodeInterest = new Set(this.nearbyNodes(session).map((n) => n.id));
+    session.fireInterest = new Set(this.nearbyFires(session).map((f) => f.id));
     const players = [];
     for (const p of this.nearbyPlayers(session)) {
       const q = quantizedPlayer(p);
@@ -1844,6 +1938,7 @@ export class World {
       }
     }
     this.pruneWorldTrees(t);
+    this.expireFires(t);
     for (const expired of [...this.resume.values()]) {
       if (t - expired.at > RESUME_MS) this.resume.delete(expired.token);
     }
@@ -1858,7 +1953,9 @@ export class World {
     const farTick = this.tickCount % this.farEvery === 0;
     const dirtyMonsters = this.monsters.filter((m) => this.dirtyMonsters.has(m.id));
     const dirtyNodes = this.nodes.filter((n) => this.dirtyNodes.has(n.id));
-    const hasEntityDelta = dirtyMonsters.length || dirtyNodes.length;
+    const firesDirty = this.firesDirty;
+    this.firesDirty = false;
+    const hasEntityDelta = dirtyMonsters.length || dirtyNodes.length || firesDirty;
     const dirtyPlayers = this.dirty.size;
     // Pose broadcasts stay inside the 96-unit AOI. Near hunters (aoiNear)
     // get ~15 Hz patches; the outer ring is about farHz (default 4 Hz).
@@ -1907,7 +2004,15 @@ export class World {
       const nodeRemove = [...observer.nodeInterest].filter((id) => !visibleNodeIds.has(id));
       observer.nodeInterest = visibleNodeIds;
       if (nodes.length || nodeRemove.length) entityDelta.nodes = { upsert: nodes, remove: nodeRemove };
-      if (!upsert.length && !remove.length && !entityDelta.monsters && !entityDelta.nodes) continue;
+      // Campfires never change once lit: each is sent when it comes into view and dropped when it leaves or goes out.
+      if (!observer.fireInterest) observer.fireInterest = new Set();
+      const visibleFires = this.fires.filter((f) => inAoi(observer, f, this.aoi));
+      const fireIds = new Set(visibleFires.map((f) => f.id));
+      const fireNew = visibleFires.filter((f) => !observer.fireInterest.has(f.id)).map((f) => fireView(f, t));
+      const fireRemove = [...observer.fireInterest].filter((id) => !fireIds.has(id));
+      observer.fireInterest = fireIds;
+      if (fireNew.length || fireRemove.length) entityDelta.fires = { upsert: fireNew, remove: fireRemove };
+      if (!upsert.length && !remove.length && !entityDelta.monsters && !entityDelta.nodes && !entityDelta.fires) continue;
       const payload = {};
       if (upsert.length) payload.upsert = upsert;
       if (remove.length) payload.remove = remove;
@@ -1915,7 +2020,7 @@ export class World {
         payload.online = online;
         observer.lastOnline = online;
       }
-      if (entityDelta.monsters || entityDelta.nodes) payload.entities = entityDelta;
+      if (entityDelta.monsters || entityDelta.nodes || entityDelta.fires) payload.entities = entityDelta;
       send(observer.ws, TYPES.delta, payload);
     }
     this.dirty.clear();

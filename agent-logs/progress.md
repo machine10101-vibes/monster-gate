@@ -1651,3 +1651,14 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Not fixed (stated in sweep-build.md):** Volcanum's and the Yeti King's ceiling spikes (client-run per hunter); items dropped from the bag (needs a server ground-item list); the storage crate lid; particle-level snow, ash and smoke.
 
 **Commit / deploy:** committed on the worktree branch; not pushed, not merged, not deployed.
+## 2026-12-05 — World 1: gathering and skilling look the same on every screen (builder A)
+
+**Task:** everything another hunter does while gathering or skilling (fishing line and float, strike chips/sparks/splashes, catches, campfires, cooking, level-up bursts) shows on my screen as on theirs.
+
+**Change (details: `agent-logs/gathering-build.md`):** new `src/systems/gatherFx.js` holds the one copy of each looks-only piece, used by the local hunter and by other hunters' figures; stroke effects are replayed from the replicated stroke (act `g`) crossing its contact frame; the act's `fl` now carries the fished water spot; World 1 tells `gathered` (authoritative, to gatherer and watchers), relays `gather_fx` (level-up, cooking), and keeps lit campfires (`fire_light`, `entities.fires`, AOI, expiry). Axe strikes and gather flourishes now also play on the gatherer's own World 1 screen (they were missing).
+
+**Verification:** `npx vite build` ok; `npm test` 1159/1159; `node server/scripts/smoke.mjs` ok. Two real browsers on a local World 1: fishing line/float, mining, chopping, campfire (incl. a late comer walking up), cooking and level-up matched (numbers and screenshots in the build note, `agent-logs/gathering-shots/`).
+
+**Not verified:** real hardware; net fishing and tinder spark in a browser (unit tests only); `npm run test:persistence` (no persistence change).
+
+**Commit / deploy:** committed on this builder's worktree branch; not pushed, not merged, not deployed.

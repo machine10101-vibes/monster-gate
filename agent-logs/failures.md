@@ -859,3 +859,18 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Root cause:** the test, not the hen: during the earlier 86 ticks the penned hen pottered to a random spot in its pen, sometimes west of the hunter, so it then fled west (correctly) and never passed x 3.5. It passed alone earlier by luck of the dice.
 - **Retry reason:** the test puts the penned hen back by the east rail before the chase.
 - **Outcome:** the file passed 8 runs out of 8; full suite rerun below in `agent-logs/sweep-build.md`.
+## 2026-12-05 — Gathering same view (builder A), two-browser probe, iteration 1
+- **Task:** other hunters' gathering and skilling look the same on every screen; two-client Playwright check.
+- **Attempted approach:** one probe run (Ann fishes, mines, chops, lights a fire, cooks, levels; Bea watches) at deviceScaleFactor 2 under SwiftShader, while other builders' browsers were also running (16 chromium processes, ~8 GB in use).
+- **Exact error:** `page.evaluate: Target crashed` at the woodcutting stage (probe.mjs:169), after fishing and mining had passed.
+- **Root cause:** unknown; most likely the renderer ran out of memory (software rendering, two pages at 2x, shared machine). No page error before the crash.
+- **Retry reason:** probe split into stages (`STAGES=`), the open chat panel hidden, the remaining stages rerun in a fresh browser.
+- **Outcome:** see the next entry or `agent-logs/gathering-build.md`.
+
+## 2026-12-05 — Gathering same view (builder A), two-browser probe, iterations 2-4
+- **Task:** as above; stages fire, cooking, late comer.
+- **Attempted approach:** rerun of the remaining stages; then the fire stage alone with a third client 'cal' joining afterwards.
+- **Exact errors:** (2) mining, chop, fire and level-up passed, then `page.waitForFunction: Timeout 60000ms exceeded` in `mk` for the third client; (3) the same with 240 s; also `COOKS own [] other []` and `COOK SESSION {"fires":0,...}`; (4) `Cal sees no fire`, `LATE []`.
+- **Root cause:** (2, 3) a probe bug: the third client was named "Bea" (the name map only knew ann/bea), so World 1 refused it as a name already in use. (3, 4) another probe bug: the cook was started after a slow side-by-side screenshot, by which time the 48 s birch fire had burnt out on both screens (both screens agreed: no fire), and the late comer only loaded after it was out. Not a game failure.
+- **Retry reason:** names fixed; the third client loads first and stays far away, then walks up while the fire burns; cooking starts the moment the fire is seen on both screens; oak logs (64 s).
+- **Outcome:** see `agent-logs/gathering-build.md`.
