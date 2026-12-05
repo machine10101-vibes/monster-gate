@@ -1619,3 +1619,12 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Open product questions:** guest-only saves are no longer read and nothing imports them into an account; the whole game is now behind sign-in plus the paid Gate Pass; if World 1 is down nobody can play.
 
 **Commit / deploy:** pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged to main; not deployed.
+
+## 2026-12-05 — Merged and deployed (user's go-ahead)
+
+- PR #435 merged into main as `6cb1768` (GitHub API, merge commit). `Build and publish GitHub Pages` and `World 1 production verification` both succeeded on `6cb1768`.
+- Render `monster-gate-world-1` redeployed from `6cb1768` (deploy `dep-dc9s61vlk1mc738a72t0`, live 07:55 UTC). `/healthz` now reports `"build":"6cb176892da5"`, so the server and the site are on the same release.
+- Supabase: `world_reward_casindora_round2_drops` applied. Before: the live function had the round-one ids and none of round two. After: all round-one and round-two ids present; execute for service_role only (anon and authenticated false).
+- User answers: guest entry existed only for their AI agents' testing (it stays on the dev server); the paywall (sign-in plus Gate Pass for the whole game) is intended.
+
+**Not verified:** monstergate.online fetched from here (the sandbox proxy refuses the host; the Pages workflow succeeded); a real signed-in hunt on the live site.
