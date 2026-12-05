@@ -211,6 +211,7 @@ test('procs, guards, blows and statuses told by another hunter are drawn by the 
     { k: 'hurt', p: [12, 0, 10] },
     { k: 'hurt', p: [12, 0, 10], b: 1 },
     { k: 'fury' },
+    { k: 'arc', p: [12, 1, 10], q: [15, 1, 11] },
   ]) {
     rec.calls.length = 0;
     assert.ok(playRemoteFlourish(remote.game, remote, fx), `${fx.k} ${fx.a || ''} plays`);
@@ -222,6 +223,8 @@ test('procs, guards, blows and statuses told by another hunter are drawn by the 
   assert.ok(playRemoteFlourish(remote.game, remote, { k: 'afflict', a: 'burn', m: 'field_slime_1', t: 4, v: 0 }));
   assert.deepEqual(mon.shown, ['burn', 4, 0]);
   assert.deepEqual(struck, [], 'no damage, no status, no retaliation from another hunter\'s flourish');
+  assert.equal(cleanHunterFx({ k: 'arc', p: [12, 1, 10], q: [40, 1, 10] }), null, 'a chain jump too long to be real is refused');
+  assert.equal(cleanHunterFx({ k: 'arc', p: [12, 1, 10] }), null);
 });
 
 test('the pet the hunter has out is shared from the same state that draws it', () => {

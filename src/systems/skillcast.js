@@ -2062,7 +2062,12 @@ function explode(game, proj) {
 function jumpLightning(game, from, dmg) {
   const next = nearest(game, from.x, from.z, 5, new Set([from]));
   if (!next) return;
-  lightningArc(game, { x: from.x, y: from.y + 1, z: from.z }, { x: next.x, y: next.y + 1, z: next.z });
+  const a = { x: from.x, y: from.y + 1, z: from.z };
+  const b = { x: next.x, y: next.y + 1, z: next.z };
+  lightningArc(game, a, b);
+  // Every screen nearby draws the same jump (src/net/hunterFx.js 'arc').
+  const r2 = (v) => Math.round(v * 100) / 100;
+  game.mmo?.sendHunterFx?.({ k: 'arc', p: [r2(a.x), r2(a.y), r2(a.z)], q: [r2(b.x), r2(b.y), r2(b.z)] });
   game.strikeMonster(next, dmg, 0.2, 1, 2, false, 'spell');
   const mods = skillMods(game);
   if (!next.dead && mods.burn) applyBurn(game, next, 4);

@@ -184,3 +184,18 @@ test('the storage crate lid opens on every screen while any hunter nearby uses i
   assert.match(src('../src/net/worldView.js'), /crate: !!this\.game\?\.crateInUse/);
   assert.match(src('../src/world/world.js'), /for \(const crate of \[this\.storage, this\.falenstine\?\.stations\?\.storage\]\)/);
 });
+
+test('what spills from a full bag on World 1 lies on the shared ground, not on one screen', async () => {
+  const { Gathering } = await import('../src/systems/gather.js');
+  const sent = [];
+  const local = [];
+  const game = {
+    progress: { addGood: (id, n) => n - 2 },
+    hud: { toast() {} },
+    mmo: { groundReady: true, dropToGround: (...a) => sent.push(a) },
+    dropStack: (...a) => local.push(a),
+  };
+  assert.equal(Gathering.prototype.bagGood.call({ game }, 'trout', 3, 1, 2, 3), 1);
+  assert.deepEqual(sent, [['good', 'trout', 2]]);
+  assert.equal(local.length, 0);
+});

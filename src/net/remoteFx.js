@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { GEAR } from '../data/catalog.js';
 import { castSkillVisual, clearSkillWorld, posePet, updateSkillWorld } from '../systems/skillcast.js';
-import { SKILLFX, keepBuffAuras, meleeSwing } from '../systems/skillfx.js';
+import { SKILLFX, keepBuffAuras, lightningArc, meleeSwing } from '../systems/skillfx.js';
 import { ENCHANT_BY_ID } from '../data/enchanting.js';
 import { enchantProcFx, fireGuard, phoenixFx, regenFx } from '../systems/enchanting.js';
 import { tickEnchantAura } from '../systems/enchantFx.js';
@@ -305,6 +305,9 @@ export function playRemoteFlourish(game, remote, raw) {
         g.audio.bolt();
         return true;
       }
+      case 'arc':
+        lightningArc(g, { x: fx.p[0], y: fx.p[1], z: fx.p[2] }, { x: fx.q[0], y: fx.q[1], z: fx.q[2] });
+        return true;
       case 'fury':
         // Player.furyFx, on the stand-in whose player is this hunter.
         SKILLFX.warcry(g, p, 5.5, 0);

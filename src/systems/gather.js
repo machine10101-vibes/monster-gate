@@ -430,7 +430,10 @@ export class Gathering {
     const g = this.game;
     const added = g.progress.addGood(id, n);
     if (added < n) {
-      g.dropStack('good', id, n - added, x, y, z);
+      // On World 1 what spills from a full bag lies on the world's ground, where every hunter nearby sees it
+      // (server/ground.js); only off-line would it be this screen's own.
+      if (g.mmo?.groundReady) g.mmo.dropToGround('good', id, n - added);
+      else g.dropStack('good', id, n - added, x, y, z);
       g.hud.toast(INVENTORY_FULL, 1800);
     }
     return added;

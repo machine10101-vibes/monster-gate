@@ -1,7 +1,7 @@
 // One-off flourishes a hunter's own screen draws in the world, told to every other screen nearby so they draw the
 // same: an enchantment or rare-drop proc on a struck foe, an armor guard answering a blow, Regeneration's mending,
-// a Phoenix rebirth, the burst of a blow taken or blocked, the bare-handed bolt and fury, and the status a hit leaves
-// on a shared monster (burning, poisoned, slowed, marked, stunned).
+// a Phoenix rebirth, the burst of a blow taken or blocked, the bare-handed bolt and fury, the status a hit leaves
+// on a shared monster (burning, poisoned, slowed, marked, stunned), and a spell's lightning jumping to the next foe.
 //
 // The sender calls the same effect code it draws with and tells the world (mmo.sendHunterFx). The world server
 // checks the message with cleanHunterFx (shared by both sides), limits how often, and passes it on to hunters
@@ -11,7 +11,7 @@ import { ENCHANTS, ENCHANT_BY_ID } from '../data/enchanting.js';
 import { RARE_PROCS } from '../data/rareProcs.js';
 import { SKILLS } from '../data/skills.js';
 
-export const FX_KINDS = ['ench', 'rare', 'guard', 'regen', 'phoenix', 'hurt', 'bolt', 'fury', 'afflict'];
+export const FX_KINDS = ['ench', 'rare', 'guard', 'regen', 'phoenix', 'hurt', 'bolt', 'fury', 'afflict', 'arc'];
 const KIND_SET = new Set(FX_KINDS);
 const PROC_TYPES = new Set(ENCHANTS.map((e) => e.proc?.type).filter(Boolean));
 const GUARD_TYPES = new Set(ENCHANTS.map((e) => e.guard?.type).filter(Boolean));
@@ -54,6 +54,11 @@ export function cleanHunterFx(raw) {
     Object.assign(out, { p }, raw.b ? { b: 1 } : {});
   } else if (k === 'bolt') {
     if (raw.w != null) out.w = r2(num(raw.w, -Math.PI * 8, Math.PI * 8));
+  } else if (k === 'arc') {
+    // A spell's lightning jumping from one foe to the next (Chain Lightning talent): from p to q.
+    const q = point(raw.q);
+    if (!p || !q || Math.hypot(p[0] - q[0], p[2] - q[2]) > 12) return null;
+    Object.assign(out, { p, q });
   } else if (k === 'afflict') {
     if (!AFFLICT_SET.has(raw.a) || !m) return null;
     Object.assign(out, { a: raw.a, m, t: r2(num(raw.t, 0, 30)), v: r2(num(raw.v, 0, 5)) });
