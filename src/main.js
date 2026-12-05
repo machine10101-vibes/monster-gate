@@ -4689,6 +4689,11 @@ class Game {
 
   attunePortal(site) {
     if (!site) return;
+    // Portals travel only for moderators; a hunter's tome goes home to Oakhollow and nowhere else.
+    if (this.staffRole !== 'moderator') {
+      this.hud.toast('This portal answers only to moderators. Your tome can take you home to Oakhollow.', 2800);
+      return;
+    }
     const fresh = this.progress.rememberPortal(site.id);
     this.audio.portal();
     this.fx.burst(site.x, site.y + 1.6, site.z, [0xd6f3ff, 0xffffff, 0x6fd6ff], 14, 2.2, 0.08, 0.45);
@@ -4727,12 +4732,14 @@ class Game {
     this.portalNear = !!(site && this.started);
     if (this.portalNear && !this.portalHinted) {
       this.portalHinted = true;
-      this.hud.toast('Teleportation Portal — press F to attune it to your tome', 2800);
+      this.hud.toast(this.staffRole === 'moderator' ? 'Teleportation Portal — press F to attune it to your tome' : 'Teleportation Portal — open to moderators only', 2800);
     }
     if (site) {
       const known = this.progress.knowsPortal(site.id);
       const [sx, sy, vis] = this.screenOf(site.x, site.y + 3.2, site.z, true);
-      const label = known
+      const label = this.staffRole !== 'moderator'
+        ? `${site.name}<small>moderators only</small>`
+        : known
         ? `${site.name}<small>F · open tome</small>`
         : `${site.name}<small>F · attune</small>`;
       this.hud.plate('portal', label);

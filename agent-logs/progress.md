@@ -1829,3 +1829,15 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Not verified:** against the real membership service; the server rules themselves are unchanged and were already in production.
 
 **Commit / deploy:** committed and pushed on `ccr-d039e19a-ie5asf`; not merged, not deployed.
+
+## 2026-12-05 14:05 UTC — Teleportation Tome: Oakhollow only for hunters, every portal for moderators
+
+**Task:** regular players may only use the tome to teleport back to Oakhollow; moderator accounts get every teleport portal.
+
+**Change:** `src/ui/teleport.js` lists Oakhollow alone unless `game.staffRole === 'moderator'`, which lists every portal (as before); a click on a portal is refused again if the role is gone. Portals a hunter attuned earlier stay saved in their progress but are no longer listed. `src/main.js`: pressing F at a portal as a regular hunter shows "This portal answers only to moderators…" instead of attuning; the portal's label reads "moderators only". `src/ui/bag.js`: tome description. Test in `tests/mg-input.test.js` updated.
+
+**Verification:** `npm test` 1274/1274; `npm run build` passed; `node server/scripts/smoke.mjs` ok. Real game in headless Chromium (dev guest, `?debug=1`): a hunter with the Oasis portal attuned saw only Oakhollow and was taken from (300, 300) to (72, 73); F at Glimmerfrost portal showed the refusal and opened nothing; as moderator the tome listed Oakhollow and all six portals and Glimmerfrost Portal travelled there. No page errors. Screenshots reviewed.
+
+**Not enforced on the server:** the World 1 server still accepts a landing at any portal (`isPortalLanding` in `server/limits.js`) and does not know staff roles, so a modified client could still jump to a portal. It also did not check attunement before this change. Enforcing it means adding a staff lookup to server sign-in (auth), which needs human approval.
+
+**Commit / deploy:** committed and pushed on `ccr-d039e19a-ie5asf`; not merged, not deployed.

@@ -1,21 +1,23 @@
 import { PORTALS, TOWN_RETURN, arrivalOf } from '../data/portals.js';
 
-/** The Teleportation Tome. Oakhollow is always written in it. Attuned portals are added underneath. */
+/**
+ * The Teleportation Tome. A hunter can only use it to go home to Oakhollow; moderators can also
+ * open every teleport portal from it.
+ */
 export function mountTeleport(body, game) {
   const root = document.createElement('div');
   root.className = 'tome';
   const note = document.createElement('p');
   note.className = 'tome-note';
   const moderator = game.staffRole === 'moderator';
-  note.textContent = moderator ? 'Moderator access: all teleport gates are unlocked. Choose a destination to travel immediately.' : 'Choose a destination to teleport immediately. Oakhollow is written on the first page. Walk up to a light-blue portal and attune it to add another.';
+  note.textContent = moderator ? 'Moderator access: all teleport gates are unlocked. Choose a destination to travel immediately.' : 'The tome carries you home. Choose Oakhollow to teleport there immediately.';
   root.appendChild(note);
 
   const list = document.createElement('div');
   list.className = 'tome-list';
-  const known = new Set(moderator ? PORTALS.map(p => p.id) : game.progress.knownPortals());
   const destinations = [
     TOWN_RETURN,
-    ...PORTALS.filter((p) => known.has(p.id)).map((p) => {
+    ...(moderator ? PORTALS : []).map((p) => {
       const at = arrivalOf(p);
       return { ...p, x: at.x, z: at.z };
     }),
@@ -32,23 +34,14 @@ export function mountTeleport(body, game) {
     b.append(name, place);
     b.onclick = () => {
       if (traveling) return;
-      if (dest.id !== TOWN_RETURN.id && game.staffRole !== 'moderator' && !game.progress.knownPortals().includes(dest.id)) return;
+      // Checked again on the click, in case the window outlived a moderator signing out.
+      if (dest.id !== TOWN_RETURN.id && game.staffRole !== 'moderator') return;
       traveling = true;
       game.travelTo(dest);
     };
     list.appendChild(b);
   }
   root.appendChild(list);
-
-  const left = PORTALS.filter((p) => !known.has(p.id)).length;
-  if (left) {
-    const more = document.createElement('p');
-    more.className = 'tome-more';
-    more.textContent = left === 1
-      ? 'One portal is still unwritten.'
-      : `${left} portals are still unwritten.`;
-    root.appendChild(more);
-  }
   body.appendChild(root);
   return () => {};
 }

@@ -417,7 +417,7 @@ function collect(game) {
   const tools = [{
     key: 'tome',
     name: 'Teleportation Tome',
-    sub: 'Opens a path back to Oakhollow, and to every portal you have attuned.',
+    sub: 'Opens a path back to Oakhollow.',
     canvas: () => {
       const c = document.createElement('canvas');
       c.width = 96;

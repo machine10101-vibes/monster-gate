@@ -60,7 +60,7 @@ test('strafe preference persists and movement/facing use independent references'
 });
 
 
-test('teleport interaction waits for release and travels directly to a known destination once', () => {
+test('the tome takes a hunter home to Oakhollow only, and a moderator to every portal, once per click', () => {
   const input = src('src/engine/input.js');
   assert.match(input, /!SKILL_ACTIONS\.has\(act\) && act !== 'talk'/);
   assert.match(input, /e\.type === 'pointerup' && act === 'talk'/);
@@ -70,17 +70,17 @@ test('teleport interaction waits for release and travels directly to a known des
   try {
     const body = element('div');
     const trips = [];
+    // Even with portals attuned before this change, a hunter's tome lists Oakhollow alone.
     mountTeleport(body, { progress: { knownPortals: () => ['oasis'] }, travelTo: d => trips.push(d) });
     const root = body.children[0];
     const list = root.children.find(c => c.className === 'tome-list');
-    assert.equal(list.children.length, 2);
+    assert.equal(list.children.length, 1);
+    assert.equal(list.children[0].children[0].textContent, 'Oakhollow');
     assert.equal(root.children.filter(c => c.tag === 'button').length, 0);
-    const oasis = list.children.find(c => c.children[0].textContent === 'Oasis Portal');
-    assert.ok(oasis);
-    oasis.onclick();
-    oasis.onclick();
+    list.children[0].onclick();
+    list.children[0].onclick();
     assert.equal(trips.length, 1);
-    assert.equal(trips[0].id, 'oasis');
+    assert.equal(trips[0].id, 'town');
     const modBody = element('div');
     const mod = { staffRole: 'moderator', progress: { knownPortals: () => [] }, travelTo: d => trips.push(d) };
     mountTeleport(modBody, mod);
