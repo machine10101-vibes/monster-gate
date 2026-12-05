@@ -5,6 +5,7 @@ import { lookOptions } from '../systems/roster.js';
 import { applyAct } from '../net/hunterAct.js';
 import { dropRemoteFx, playRemoteSwingFx, remoteWeapon, tickRemoteFx } from '../net/remoteFx.js';
 import { WATER_Y } from '../world/terrain.js';
+import { cleanWornEnchants, wornEnchantDefs } from '../net/hunterFx.js';
 
 /*
  * Another hunter on World 1. The figure is a real Player, drawn by the very methods that draw the local hunter
@@ -170,6 +171,14 @@ export class RemoteHunter {
     b.sheathKind = this.sheathKind;
     b.setArmor(this.portraitArmor);
     b.syncSheath();
+  }
+
+  /** The enchantments the hunter wears (ids from their gear report): their aura is drawn by tickRemoteFx. */
+  setEnchants(ench) {
+    const key = JSON.stringify(cleanWornEnchants(ench));
+    if (key === this.enchKey) return;
+    this.enchKey = key;
+    this.ench = wornEnchantDefs(ench);
   }
 
   /** Older name for setAppearance's weapon part, kept for callers and tests. */
@@ -358,6 +367,8 @@ export class RemoteHunter {
       hand: (hk, stow) => this.hand(hk, stow),
     });
     if (act.vy == null && Math.abs(fall) > 3) b.vy = fall;
+    // The gulp lands at the moment Player.update lands it on the hunter's own screen (its burst of red or blue).
+    if (b.state === 'use' && b.sipping && !b.potionDone && b.stateT > 0.3) b.grantDrink();
     b.dead = act.s === 'dead' || this.hp <= 0;
     // The contact frame of a swing or shot: the slash, the sparks, the arrow or bolt.
     if (b.state === 'attack' && b.attackItem) {

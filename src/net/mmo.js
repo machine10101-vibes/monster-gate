@@ -659,6 +659,12 @@ export class MmoClient {
       if (player && Number.isFinite(Number(msg.hp))) {
         player.hp = Math.max(0, Number(msg.hp));
         player.hurtT = Math.max(player.hurtT || 0, 0.35);
+        // The burst of the blow, from the monster that struck, on this screen and every screen nearby.
+        const by = (this.game.monsters || []).find((m) => m?.serverId && String(m.serverId) === String(msg.monster_id));
+        if (Number(msg.damage) > 0 && player.pos) {
+          const f = player.facing;
+          player.hurtFx?.(by ? by.x : player.pos.x + (f?.x || 0), by ? by.z : player.pos.z + (f?.z || 1), false);
+        }
         if (player.hp === 0 && !player.dead) player.die();
         const [sx, sy] = this.game.screenOf(player.pos.x, player.pos.y + 1.9, player.pos.z);
         this.game?.hud?.floatText?.(sx, sy, `-${msg.damage}`, 'hurt');
@@ -730,6 +736,10 @@ export class MmoClient {
     }
     if (msg.type === 'swing') {
       this.view?.playRemoteSwing?.(msg);
+      return;
+    }
+    if (msg.type === 'hunter_fx') {
+      this.view?.playRemoteFlourish?.(msg);
       return;
     }
     if (msg.type === 'inspect_result') {
@@ -1097,7 +1107,7 @@ export class MmoClient {
   /** What this hunter wears, so other hunters can inspect it. */
   sendGearReport(gear) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || !gear) return false;
-    this.ws.send(encode('gear_report', { weapon: gear.weapon, armor: gear.armor, cls: gear.cls || null, show: gear.show || null }));
+    this.ws.send(encode('gear_report', { weapon: gear.weapon, armor: gear.armor, cls: gear.cls || null, show: gear.show || null, ench: gear.ench || null, tal: gear.tal || [] }));
     return true;
   }
 
@@ -1118,7 +1128,14 @@ export class MmoClient {
   /** Tell nearby hunters a weapon swing or shot has started, so they play all of it. Looks only. */
   sendSwing(swing) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || !swing) return false;
-    this.ws.send(encode('swing', { combo: swing.combo || 0, dur: swing.dur }));
+    this.ws.send(encode('swing', { combo: swing.combo || 0, dur: swing.dur, ...(swing.pierce ? { pierce: true } : {}) }));
+    return true;
+  }
+
+  /** Tell nearby hunters about a flourish this screen drew in the world (src/net/hunterFx.js). Looks only. */
+  sendHunterFx(fx) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false || !fx?.k) return false;
+    this.ws.send(encode('hunter_fx', fx));
     return true;
   }
 

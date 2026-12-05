@@ -45,6 +45,7 @@ import { QUAGMAW_COOLDOWN, QUAGMAW_LUNGE, QUAGMAW_MIRE, QUAGMAW_RAGE, QUAGMAW_SK
 import { QUAGMAW_DEN } from '../src/data/quagmawDen.js';
 import { GRIMTHRESH_COOLDOWN, GRIMTHRESH_LUNGE, GRIMTHRESH_RAGE, GRIMTHRESH_SKILLS, GRIMTHRESH_STATES, grimthreshSkillHits, pickGrimthreshSkill } from '../src/data/grimthresh.js';
 import { GRIMTHRESH_DEN } from '../src/data/grimthreshDen.js';
+import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '../src/net/hunterFx.js';
 
 /** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
 const GIANT_BUDGE_KIT = { skills: GIANT_BUDGE_SKILLS, cooldown: GIANT_BUDGE_COOLDOWN, rage: GIANT_BUDGE_RAGE, hits: giantSkillHits, pick: pickGiantSkill, ring: BUDGE_NEST.ring, speed: 2.8 };
@@ -433,6 +434,7 @@ export class World {
       else if (msg.type === 'monster_status') this.monsterStatus(session, msg);
       else if (msg.type === 'skill_cast') this.relaySkillCast(session, msg);
       else if (msg.type === 'swing') this.relaySwing(session, msg);
+      else if (msg.type === 'hunter_fx') this.relayHunterFx(session, msg);
       else if (msg.type === 'loot_roll_choice') this.lootChoice(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'loot_corpse') this.lootCorpse(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'pvp_queue') this.pvp.enqueue(session, String(msg.mode || '1v1'));
@@ -707,6 +709,11 @@ export class World {
     const known = gearAppearance(session.gear);
     const newer = unknownLooks(msg);
     const next = { armor: { ...known.armor, ...newer.armor }, held: newer.held ?? known.held, cls };
+    // The enchantments worn, so every screen draws the same aura round the weapon and the body. Looks only.
+    const ench = cleanWornEnchants(msg.ench);
+    if (ench) next.ench = ench;
+    // Skills and talents held, so another screen plays this hunter's casts at the same size and length.
+    if (Array.isArray(msg.tal)) session.liveTalents = cleanTalents(msg.tal);
     if (JSON.stringify(next) !== JSON.stringify(session.liveVisual || null)) {
       session.liveVisual = next;
       this.dirty.add(session.id);
@@ -728,7 +735,7 @@ export class World {
     const held = visualOf(session).held || 'blade';
     for (const observer of this.players.values()) {
       if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
-      this._send(observer.ws, 'swing', { caster_id: session.id, combo, dur, held, yaw: session.yaw });
+      this._send(observer.ws, 'swing', { caster_id: session.id, combo, dur, held, yaw: session.yaw, ...(msg.pierce === true ? { pierce: true } : {}) });
     }
   }
 
@@ -904,16 +911,43 @@ export class World {
     const cls = session.liveVisual?.cls || session.rosterVisual?.look?.cls || null;
     const known = session.skillsLearned?.[id] || (cls && skill?.classId === cls);
     if (!skill || skill.kind === 'passive' || !known) return;
-    // Haste and talents shorten a cooldown well below its listed length, so only clear spam is dropped.
-    const now = this.now();
+    // Only clear spam is dropped, never a cast the hunter really made. Haste and talents bring a cooldown down to
+    // 0.42 of its listed length at most (src/systems/skillcast.js castSkill), and two real casts can arrive
+    // together after a stall, so each skill keeps a small bucket: three casts at once, refilled a little faster
+    // than the quickest real recovery.
     if (!session.skillFxAt) session.skillFxAt = new Map();
-    if (now - (session.skillFxAt.get(id) || 0) < Math.max(250, (Number(skill.cd) || 1) * 300)) return;
-    session.skillFxAt.set(id, now);
+    let bucket = session.skillFxAt.get(id);
+    if (!bucket) {
+      const every = Math.max(0.2, (Number(skill.cd) || 1) * 0.42 * 0.8);
+      bucket = createBucket(1 / every, 3, this.now);
+      session.skillFxAt.set(id, bucket);
+    }
+    if (!bucket.take()) return;
+    const tal = session.liveTalents || [];
     for (const observer of this.players.values()) {
       if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
       this._send(observer.ws, 'skill_cast', {
-        caster_id: session.id, skill: id, x: session.x, y: session.y, z: session.z, yaw: session.yaw,
+        caster_id: session.id, skill: id, x: session.x, y: session.y, z: session.z, yaw: session.yaw, tal,
       });
+    }
+  }
+
+  /**
+   * A flourish the hunter's own screen drew in the world (an enchantment proc, a guard, a blow taken, a status left
+   * on a monster: src/net/hunterFx.js), told to everyone nearby so they draw it too. Looks only, and bounded: known
+   * kinds and ids, near the hunter, a few dozen a second at most.
+   */
+  relayHunterFx(session, msg) {
+    if (session.gone || this.players.get(session.id) !== session || !session.authed) return;
+    const fx = cleanHunterFx(msg);
+    if (!fx) return;
+    const at = hunterFxPoint(fx);
+    if (at && Math.hypot(at.x - session.x, at.z - session.z) > 40) return;
+    if (!session.fxBucket) session.fxBucket = createBucket(16, 32, this.now);
+    if (!session.fxBucket.take()) return;
+    for (const observer of this.players.values()) {
+      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
+      this._send(observer.ws, 'hunter_fx', { caster_id: session.id, ...fx });
     }
   }
 

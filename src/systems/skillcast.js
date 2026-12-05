@@ -2062,13 +2062,12 @@ function jumpLightning(game, from, dmg) {
   if (!next.dead && mods.burn) applyBurn(game, next, 4);
 }
 
-function summonWolf(game, dur) {
+function summonWolf(game, dur, kind = petDef(game).id) {
   const st = world(game);
   if (st.wolf) {
     st.wolf.life = dur;
     return;
   }
-  const kind = petDef(game).id;
   // Every pet wears the stable's detailed model; the old simple wolf stays as a fallback.
   let model = null;
   try {
@@ -2099,6 +2098,100 @@ function summonWolf(game, dur) {
     pitch: 0,
     ay: 0,
   };
+  // Another hunter's pet (a looks-only stand-in game, src/net/remoteFx.js) never runs its own AI: it waits, unseen,
+  // for its owner's pose (posePet), so it is only ever drawn where its owner's screen draws it.
+  if (p.remote) {
+    st.wolf.puppet = true;
+    mesh.visible = false;
+  }
+}
+
+/** The pet as this screen draws it, for other screens: [kind, x, y, z, yaw, speed, attack, pouncing, bites, pounces]. */
+export function sharePet(game) {
+  const w = game?.skillState?.wolf;
+  if (!w || w.puppet || !Number.isFinite(w.x)) return null;
+  return [w.kind, w.x, w.y, w.z, w.yaw, w.spd || 0, w.atk || 0, w.pounce ? 1 : 0, w.bites || 0, w.pounces || 0];
+}
+
+/** The monster a pet's bite or pounce landed on, as another screen finds it: the nearest one just ahead of the pet. */
+function preyAhead(game, w, reach) {
+  const fx = Math.sin(w.yaw);
+  const fz = Math.cos(w.yaw);
+  let best = null;
+  let bd = Infinity;
+  for (const m of game.monsters || []) {
+    if (!m || m.dead) continue;
+    const d = Math.hypot(m.x - w.x, m.z - w.z);
+    if (d > reach + (m.radius || 0.4) + 0.6 || ((m.x - w.x) * fx + (m.z - w.z) * fz) < -0.2) continue;
+    if (d < bd) {
+      bd = d;
+      best = m;
+    }
+  }
+  return best || { x: w.x + fx * reach, y: w.y, z: w.z + fz * reach };
+}
+
+/** A pet's bite landing. */
+function biteFx(game, prey) {
+  game.fx.burst(prey.x, prey.y + 0.6, prey.z, [0xfff2c0, 0xc9967a], 4, 2, 0.06, 0.25);
+}
+
+/** A pounce coming down on its prey. */
+function pounceFx(game, prey) {
+  game.vfx.ring(prey.x, prey.y + 0.1, prey.z, { color: 0xffd27a, r0: 0.3, r1: 1.8, life: 0.35, thick: 0.14 });
+  game.fx.burst(prey.x, prey.y + 0.8, prey.z, [0xfff2c0, 0xc9967a, 0xffffff], 12, 3.5, 0.08, 0.4);
+}
+
+/**
+ * Another hunter's pet, drawn from its owner's pose (sharePet, carried by their act): the same model and the same
+ * animation code, put exactly where the owner's screen has it, biting and pouncing when it does. Null sends it home.
+ */
+export function posePet(game, pose, dt) {
+  const st = world(game);
+  let w = st.wolf;
+  if (!pose || !PETS[pose[0]]) {
+    // A pet just called by a cast waits a moment for the first pose before it is sent home.
+    if (w && (w.posed || (w.wait = (w.wait || 0) + dt) > 0.8)) dropWolf(game);
+    return;
+  }
+  const [kind, x, y, z, yaw, spd, atk, pouncing, bites, pounces] = pose;
+  if (w && w.kind !== kind) {
+    const swapped = w.posed;
+    dropWolf(game);
+    w = null;
+    if (swapped) SKILLFX.callwolf(game, x, y, z);
+  }
+  if (!w) {
+    summonWolf(game, 1e9, kind);
+    w = st.wolf;
+    if (!w) return;
+  }
+  w.puppet = true;
+  w.life = 1e9;
+  if (!w.posed) {
+    w.posed = true;
+    w.bites = bites;
+    w.pounces = pounces;
+    w.mesh.visible = true;
+  }
+  w.x = x;
+  w.y = y;
+  w.z = z;
+  w.yaw = yaw;
+  w.pounce = pouncing ? w.pounce || { t: 0 } : null;
+  if (bites !== w.bites) {
+    w.bites = bites;
+    biteFx(game, preyAhead(game, w, 1.45));
+  }
+  if (pounces !== w.pounces) {
+    w.pounces = pounces;
+    pounceFx(game, preyAhead(game, w, 1.3));
+  }
+  if (w.pounce && Math.random() < dt * 30) game.fx.burst(w.x, w.y + 0.5, w.z, [0xffd27a, 0xfff2c0], 1, 1.5, 0.05, 0.25);
+  w.atk = atk;
+  // The simple wolf's jaw reads the bite clock: put it where the attack pose is.
+  w.bite = atk > 0.05 ? 0.22 * (1 - atk) : 1;
+  animateWolf(game, w, spd, dt);
 }
 
 function buildWolf() {
@@ -2242,7 +2335,7 @@ export function updateSkillWorld(game, dt) {
   if ((p.guardianT > 0 || p.titanT > 0) && game.vfx) game.vfx.glowNow(p.pos.x, p.pos.y + 1, p.pos.z, p.titanT > 0 ? 0x9ec8ff : 0xffe9a0, 2.2, 0.35);
   if (p.ascendT > 0 && game.vfx) game.vfx.glowNow(p.pos.x, p.pos.y + 1.6, p.pos.z, 0xfff2c0, 2.6, 0.45);
   st.petCd = Math.max(0, (st.petCd || 0) - dt);
-  if (st.wolf) tickWolf(game, st.wolf, dt);
+  if (st.wolf && !st.wolf.puppet) tickWolf(game, st.wolf, dt);
   for (let i = st.clouds.length - 1; i >= 0; i--) {
     const c = st.clouds[i];
     c.t -= dt;
@@ -2350,7 +2443,8 @@ function tickWolf(game, w, dt) {
     const hz = prey.z - w.z;
     const hd = Math.hypot(hx, hz) || 1;
     game.strikeMonster(prey, dmg, hx / hd, hz / hd, 2, false, 'spell');
-    game.fx.burst(prey.x, prey.y + 0.6, prey.z, [0xfff2c0, 0xc9967a], 4, 2, 0.06, 0.25);
+    w.bites = (w.bites || 0) + 1;
+    biteFx(game, prey);
     if (mods.wolfHeal > 0 && !p.dead) {
       const before = p.hp;
       p.heal(mods.wolfHeal);
@@ -2398,8 +2492,8 @@ function tickPounce(game, w, dt) {
   const d = Math.hypot(dx, dz) || 1;
   game.strikeMonster(prey, dmg, dx / d, dz / d, 5, true, 'spell');
   if (!prey.dead) prey.afflict('stun', pet.pounce.stun);
-  game.vfx.ring(prey.x, prey.y + 0.1, prey.z, { color: 0xffd27a, r0: 0.3, r1: 1.8, life: 0.35, thick: 0.14 });
-  game.fx.burst(prey.x, prey.y + 0.8, prey.z, [0xfff2c0, 0xc9967a, 0xffffff], 12, 3.5, 0.08, 0.4);
+  w.pounces = (w.pounces || 0) + 1;
+  pounceFx(game, prey);
   game.shake(0.12);
   w.pounce = null;
   w.bite = 0.5;
@@ -2448,6 +2542,7 @@ function cloudFx(game, c, dt) {
 }
 
 function animateWolf(game, w, spd, dt) {
+  w.spd = spd;
   if (w.model) return animatePetModel(game, w, spd, dt);
   const P = w.parts;
   const run = Math.min(1, spd / 7);
@@ -2504,9 +2599,12 @@ function animatePetModel(game, w, spd, dt) {
   const step = Math.floor(w.gait / Math.PI);
   if (step !== (w.stepIdx || 0) && spd > 3) game.fx.dust(w.x, w.y, w.z, 1, 0.8);
   w.stepIdx = step;
-  const biting = w.bite > 0 && w.bite < 0.22 ? 1 - w.bite / 0.22 : 0;
-  const pouncing = w.pounce ? 1 : 0;
-  w.atk = (w.atk || 0) + (Math.max(biting, pouncing) - (w.atk || 0)) * Math.min(1, dt * 18);
+  // Another hunter's pet is given its attack pose by its owner (posePet).
+  if (!w.puppet) {
+    const biting = w.bite > 0 && w.bite < 0.22 ? 1 - w.bite / 0.22 : 0;
+    const pouncing = w.pounce ? 1 : 0;
+    w.atk = (w.atk || 0) + (Math.max(biting, pouncing) - (w.atk || 0)) * Math.min(1, dt * 18);
+  }
   // animatePet takes a normalised pace: 1 is a brisk trot, 1.6 a flat-out run.
   animatePet(w.model, game.time, { speed: Math.min(1.6, spd / 6), attack: w.atk });
   w.mesh.position.set(w.x, w.y, w.z);

@@ -344,7 +344,7 @@ export class Player {
       this.spend(14 + dmg * 3);
       this.stamDelay = 0.9;
       this.knock.set((dx / d) * knock * 0.5, 0, (dz / d) * knock * 0.5);
-      g.fx.impact(this.pos.x + f.x * 0.6, this.pos.y + 1, this.pos.z + f.z * 0.6, -dx / d, -dz / d, [0xffffff, 0xffe27a, 0x9fd8ff], 0.9);
+      this.hurtFx(fromX, fromZ, true);
       g.punch(0.12);
       g.audio.block();
       g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 1.9, this.pos.z), 'Blocked', 'gold');
@@ -393,8 +393,7 @@ export class Player {
     this.hurtT = 0.4;
     const auto = !!g.debug?.autoAttack;
     this.knock.set((dx / d) * (auto ? 0 : knock), 0, (dz / d) * (auto ? 0 : knock));
-    g.fx.impact(this.pos.x, this.pos.y + 1.1, this.pos.z, dx / d, dz / d, [0xff4d5a, 0xffa0a8, 0xffffff], 0.22);
-    g.fx.burst(this.pos.x, this.pos.y + 1.15, this.pos.z, [0xff4d5a, 0xffa0a8], 3, 1.05, 0.045, 0.22);
+    this.hurtFx(fromX, fromZ, false);
     g.punch(auto ? 0.1 : 0.28);
     g.audio.hurt();
     g.hud.hurtFlash();
@@ -413,6 +412,28 @@ export class Player {
     if (this.hp <= 0 && phoenixRebirth(g)) return true;
     if (this.hp <= 0) this.die();
     return true;
+  }
+
+  /**
+   * The burst of a blow taken (red) or caught on the shield (white and gold) from (fromX, fromZ). Every screen
+   * draws it: the hunter's own tells the world, and another hunter's figure plays it when told (src/net/hunterFx.js).
+   */
+  hurtFx(fromX, fromZ, blocked = false) {
+    const g = this.game;
+    if (!g?.fx) return;
+    const dx = this.pos.x - fromX;
+    const dz = this.pos.z - fromZ;
+    const d = Math.hypot(dx, dz) || 1;
+    if (blocked) {
+      const f = this.facing;
+      g.fx.impact(this.pos.x + f.x * 0.6, this.pos.y + 1, this.pos.z + f.z * 0.6, -dx / d, -dz / d, [0xffffff, 0xffe27a, 0x9fd8ff], 0.9);
+    } else {
+      g.fx.impact(this.pos.x, this.pos.y + 1.1, this.pos.z, dx / d, dz / d, [0xff4d5a, 0xffa0a8, 0xffffff], 0.22);
+      g.fx.burst(this.pos.x, this.pos.y + 1.15, this.pos.z, [0xff4d5a, 0xffa0a8], 3, 1.05, 0.045, 0.22);
+    }
+    if (Number.isFinite(fromX) && Number.isFinite(fromZ)) {
+      g.mmo?.sendHunterFx?.({ k: 'hurt', p: [Math.round(fromX * 100) / 100, 0, Math.round(fromZ * 100) / 100], ...(blocked ? { b: 1 } : {}) });
+    }
   }
 
   /** Remembers where the last blow came from, for a companion on guard (it answers whoever hit you). */
@@ -604,14 +625,18 @@ export class Player {
     this.bufferedAttack = null;
     this.spend(item.stam);
     this.stamDelay = 0.7;
-    const swing = skillMods(this.game).speed ?? 1;
+    const mods = skillMods(this.game);
+    const swing = mods.speed ?? 1;
     const melee = item.kind === 'melee';
     const step = melee || item.kind === 'ranged' ? comboStep(item, item.held || this.heldKind, combo) : null;
     this.attackStep = step;
     this.attackHitFrac = step ? step.hit : clamp((item.hit ?? item.dur * 0.6) / item.dur, 0.05, 0.9);
     this.setState('attack', item.dur * swing * (step ? step.dur : 1));
     this.game.mmo?.sendCombatPose?.();
-    this.game.mmo?.sendSwing?.({ combo, dur: this.stateDur });
+    // Whether its shot flies on through the first foe, so other screens' arrows stop where this one's does.
+    const focus = item.style === 'staff' || item.style === 'wand' || item.style === 'tome';
+    const pierce = item.kind === 'ranged' && !!((item.style === 'crossbow' && mods.pierce) || item.proj === 'crescent' || (mods.allPierce && !focus));
+    this.game.mmo?.sendSwing?.({ combo, dur: this.stateDur, ...(pierce ? { pierce } : {}) });
     this.game.audio.swing(weaponFamily(item, item.held || this.heldKind));
   }
 
@@ -1009,15 +1034,11 @@ export class Player {
       }
       const pierce = (it.style === 'crossbow' && mods.pierce) || it.proj === 'crescent' || (mods.allPierce && !focus);
       if (it.proj) {
-        const sp = it.proj === 'gloom' ? 12 : it.proj === 'bolt' ? 16 : 18;
-        const lava = it.proj === 'lavabolt' || it.proj === 'waterbolt' || it.proj === 'sapbolt' || it.proj === 'wickerbolt';
-        const mz = this.muzzle(f, 0.6, 1.2);
-        g.spawnProjectile({ owner: 'player', kind: it.proj, spell: focus, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * (lava ? sp * 0.72 : sp), vz: mz.dz * (lava ? sp * 0.72 : sp), vy: lava ? 4.2 : 0, gravity: lava ? 14 : 0, dmg, life: it.proj === 'gloom' ? 2.6 : lava ? 1.8 : 1.5, r: lava ? 0.58 : 0.5, pierce, homing: it.proj === 'gloom' ? 3.2 : it.proj === 'wispbolt' ? 1.4 : 0, crit: aimed });
+        g.spawnProjectile({ owner: 'player', ...this.shotOf(it, f), dmg, pierce, crit: aimed });
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
       } else {
         if (!g.progress.drawArrow()) return;
-        const mz = this.muzzle(f, 0.5, 1.15);
-        g.spawnProjectile({ owner: 'player', kind: 'arrow', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * (it.style === 'crossbow' ? 26 : 20), vz: mz.dz * (it.style === 'crossbow' ? 26 : 20), dmg, life: 1.3, r: 0.35, crit: aimed, pierce });
+        g.spawnProjectile({ owner: 'player', ...this.shotOf(it, f), dmg, crit: aimed, pierce });
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
       }
     } else if (it.kind === 'throw') {
@@ -1026,6 +1047,34 @@ export class Player {
       g.itemsChanged();
       g.spawnProjectile({ owner: 'player', kind: 'stone', x: this.pos.x + f.x * 0.5, y: this.pos.y + 1.3, z: this.pos.z + f.z * 0.5, vx: f.x * 12, vz: f.z * 12, vy: 3.5, dmg: it.dmg, life: 1.4, r: 0.4, gravity: 12 });
     }
+  }
+
+  /**
+   * The flight of a shot from a ranged weapon in this hunter's hand: what flies, from where, how fast, how it arcs
+   * and homes. Damage is the caller's. Another hunter's figure looses the very same shot (src/net/remoteFx.js).
+   */
+  shotOf(it, f) {
+    if (it.proj) {
+      const focus = it.style === 'staff' || it.style === 'wand' || it.style === 'tome';
+      const sp = it.proj === 'gloom' ? 12 : it.proj === 'bolt' ? 16 : 18;
+      const lava = it.proj === 'lavabolt' || it.proj === 'waterbolt' || it.proj === 'sapbolt' || it.proj === 'wickerbolt';
+      const mz = this.muzzle(f, 0.6, 1.2);
+      return { kind: it.proj, spell: focus, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * (lava ? sp * 0.72 : sp), vz: mz.dz * (lava ? sp * 0.72 : sp), vy: lava ? 4.2 : 0, gravity: lava ? 14 : 0, life: it.proj === 'gloom' ? 2.6 : lava ? 1.8 : 1.5, r: lava ? 0.58 : 0.5, homing: it.proj === 'gloom' ? 3.2 : it.proj === 'wispbolt' ? 1.4 : 0 };
+    }
+    const mz = this.muzzle(f, 0.5, 1.15);
+    return { kind: 'arrow', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * (it.style === 'crossbow' ? 26 : 20), vz: mz.dz * (it.style === 'crossbow' ? 26 : 20), life: 1.3, r: 0.35 };
+  }
+
+  /** The bare-handed spirit bolt (castBolt), from this hunter. */
+  boltShot() {
+    const f = this.facing;
+    return { kind: 'bolt', spell: true, x: this.pos.x + f.x * 0.6, y: this.pos.y + 1.15, z: this.pos.z + f.z * 0.6, vx: f.x * 15, vz: f.z * 15, life: 1.2, r: 0.5, pierce: true };
+  }
+
+  /** The bare-handed fury: a war cry and a whirlwind round this hunter. */
+  furyFx() {
+    SKILLFX.warcry(this.game, this, 5.5, 0);
+    SKILLFX.whirlwind(this.game, this, 4.6, 0xffb347, 0xfff0b0);
   }
 
   /**
@@ -1068,11 +1117,11 @@ export class Player {
     const cost = Math.max(1, Math.round(8 * (skillMods(g).manaCost ?? 1)));
     if (this.dead || this.mana < cost || this.state === 'roll' || this.state === 'stagger') return;
     this.mana -= cost;
-    const f = this.facing;
     this.setState('use', 0.32);
     this.potionDone = true;
     g.audio.bolt();
-    g.spawnProjectile({ owner: 'player', kind: 'bolt', spell: true, x: this.pos.x + f.x * 0.6, y: this.pos.y + 1.15, z: this.pos.z + f.z * 0.6, vx: f.x * 15, vz: f.z * 15, dmg: 11, life: 1.2, r: 0.5, pierce: true });
+    g.spawnProjectile({ owner: 'player', ...this.boltShot(), dmg: 11 });
+    g.mmo?.sendHunterFx?.({ k: 'bolt', w: Math.round(this.yaw * 1000) / 1000 });
   }
 
   playCast(kind, dur = 0.34) {
@@ -1104,8 +1153,8 @@ export class Player {
     g.audio.fury();
     g.shake(0.6);
     g.hitstop(0.1);
-    SKILLFX.warcry(g, this, 5.5, 0);
-    SKILLFX.whirlwind(g, this, 4.6, 0xffb347, 0xfff0b0);
+    this.furyFx();
+    g.mmo?.sendHunterFx?.({ k: 'fury' });
     for (const m of g.monsters) {
       if (m.dead) continue;
       const dx = m.x - this.pos.x;

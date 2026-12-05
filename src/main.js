@@ -87,6 +87,7 @@ import { CLASSES, SKILLS, attrDef, weaponDef } from './data/skills.js';
 import { buildProjectileMesh, endProjectile, initProjectile, tickProjectile } from './systems/skillfx.js';
 import { rollRareProcs } from './systems/rareProcs.js';
 import { onEnchantHit, refreshEnchants, tickEnchants } from './systems/enchanting.js';
+import { wornEnchantIds } from './net/hunterFx.js';
 import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
 import { Catalog } from './ui/catalog.js';
@@ -2716,7 +2717,11 @@ class Game {
     // `show` is how each piece looks on this screen. The world uses its own catalog for gear it knows and
     // falls back to this for anything newer than the server, so others never see a plain blade instead.
     const show = { held: gearById(d.weapon)?.item?.held || null, armor: this.progress.armorLook?.() || {} };
-    return { weapon: d.weapon || null, armor, cls: d.skills?.classId || null, show };
+    // The enchantments worn (every screen draws their aura) and the skills held (casts play at the same size).
+    const ench = wornEnchantIds(this.progress.wornEnchants);
+    const sk = d.skills || {};
+    const tal = [...Object.keys(sk.trained || {}).filter((id) => sk.trained[id]), ...Object.keys(sk.learned || {}).filter((id) => (sk.learned[id] | 0) > 0)];
+    return { weapon: d.weapon || null, armor, cls: d.skills?.classId || null, show, ench, tal };
   }
 
   syncGearReport(dt) {
@@ -3173,12 +3178,12 @@ class Game {
   }
 
   steerProjectile(p, dt) {
-    if (p.owner === 'remote' || p.cosmetic) return;
     const m = p.mesh;
     let tx;
     let ty;
     let tz;
-    if (p.owner === 'player') {
+    // Another hunter's homing shot (looks only) seeks the same monsters theirs does, so it flies the same path.
+    if (p.owner === 'player' || p.owner === 'remote' || p.cosmetic) {
       let best = null;
       let bd = 12;
       for (const mon of this.monsters) {

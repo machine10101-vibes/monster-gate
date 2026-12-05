@@ -17,6 +17,17 @@ const num = (v, lo, hi, d = 0) => {
 const r2 = (v) => Math.round(v * 100) / 100;
 const kind = (v) => (typeof v === 'string' && KIND.test(v) ? v : null);
 
+/**
+ * Buffs that show on the hunter while they last (war cry, bulwark, iron skin, faith, retribution, titan, guardian,
+ * avatar, ascension, might, pack tactics, the Mana Shield barrier), by their short wire name. Their glows and
+ * auras are drawn by the skill effect code from these timers, so another screen keeps them exactly as long.
+ */
+export const BUFFS = {
+  wc: 'warcryT', bw: 'bulwarkT', pa: 'packT', ir: 'ironT', ih: 'ironHits', fa: 'faithT', rb: 'retribT',
+  ti: 'titanT', av: 'avatarT', gu: 'guardianT', as: 'ascendT', mi: 'mightT', eb: 'enchBarrierT',
+};
+const r1 = (v) => Math.round(v * 10) / 10;
+
 /** The act of the local hunter, from its Player. `extra` carries what lives outside the Player (the fishing line). */
 export function captureAct(p, extra = {}) {
   if (!p) return null;
@@ -50,6 +61,14 @@ export function captureAct(p, extra = {}) {
   if (p.leapArm || p.leapT > 0) a.lp = [p.leapArm ? 1 : 0, r2(p.leapT || 0)];
   if (Math.abs(p.vy || 0) > 0.05) a.vy = r2(p.vy);
   if (extra.line) a.fl = extra.line.map(r2);
+  let bf = null;
+  for (const [k, key] of Object.entries(BUFFS)) {
+    const v = Number(p[key]);
+    if (v > 0) (bf ||= {})[k] = k === 'ih' ? Math.round(v) : Math.max(0.1, r1(v));
+  }
+  if (bf) a.bf = bf;
+  // The hunter's pet, where and how their screen draws it: [kind, x, y, z, yaw, speed, attack, pouncing, bites, pounces].
+  if (extra.pet) a.pe = [extra.pet[0], ...extra.pet.slice(1, 7).map(r2), extra.pet[7] ? 1 : 0, extra.pet[8] | 0, extra.pet[9] | 0];
   return a;
 }
 
@@ -85,6 +104,19 @@ export function cleanAct(raw) {
   if (Array.isArray(raw.lp)) a.lp = [raw.lp[0] ? 1 : 0, num(raw.lp[1], 0, 5)];
   if (raw.vy != null) a.vy = num(raw.vy, -60, 60);
   if (Array.isArray(raw.fl) && raw.fl.length === 4) a.fl = raw.fl.map((v) => num(v, -4000, 4000));
+  if (raw.bf && typeof raw.bf === 'object' && !Array.isArray(raw.bf)) {
+    let bf = null;
+    for (const k of Object.keys(BUFFS)) {
+      const v = num(raw.bf[k], 0, k === 'ih' ? 20 : 120);
+      if (v > 0) (bf ||= {})[k] = v;
+    }
+    if (bf) a.bf = bf;
+  }
+  if (Array.isArray(raw.pe) && raw.pe.length === 10 && kind(raw.pe[0])) {
+    const e = raw.pe;
+    a.pe = [e[0], num(e[1], -4000, 4000), num(e[2], -200, 400), num(e[3], -4000, 4000), num(e[4], -Math.PI * 8, Math.PI * 8),
+      num(e[5], 0, 30), num(e[6], 0, 1), e[7] ? 1 : 0, Math.round(num(e[8], 0, 1e6)), Math.round(num(e[9], 0, 1e6))];
+  }
   return a;
 }
 
@@ -94,6 +126,14 @@ export function blendAct(a, b, u) {
   let pick = u < 0.5 ? a : b;
   // The state clock runs on between the two, as it did on the hunter's screen.
   if (a.s === b.s && b.t >= a.t) pick = { ...pick, t: a.t + (b.t - a.t) * u };
+  // The pet moves smoothly between the two, as the hunter does.
+  if (a.pe && b.pe && a.pe[0] === b.pe[0]) {
+    const L = (i) => a.pe[i] + (b.pe[i] - a.pe[i]) * u;
+    let dy = (b.pe[4] - a.pe[4]) % (Math.PI * 2);
+    if (dy > Math.PI) dy -= Math.PI * 2;
+    if (dy < -Math.PI) dy += Math.PI * 2;
+    pick = { ...pick, pe: [a.pe[0], L(1), L(2), L(3), a.pe[4] + dy * u, L(5), L(6), pick.pe?.[7] ?? 0, pick.pe?.[8] ?? 0, pick.pe?.[9] ?? 0] };
+  }
   if (!(a.g && b.g && a.g[0] === b.g[0] && a.s === b.s)) return pick;
   let gu = b.g[1];
   // A looping stroke (chop, mine) runs 0..1 and starts again: never run it backwards across the wrap.
