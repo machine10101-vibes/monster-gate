@@ -24,7 +24,7 @@ test('skill hotbar lock persists and can be toggled', () => {
 });
 
 test('HUD wires hold-to-assign for desktop and touch buttons and exposes the lock setting', () => {
-  const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
+  const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/options.js', import.meta.url), 'utf8');
   assert.match(hud, /armLongPress/);
   assert.match(hud, /HOTBAR_HOLD_MS/);
   assert.match(hud, /openSkillPicker/);

@@ -1576,3 +1576,38 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
   - The live site.
   - Movement, attack, evade, quest and village by hand in a full play-through; covered by tests and frames only.
 - **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`. Not merged, not deployed.
+
+## 2026-12-05 UTC — Task S: Game Menu and Options window
+- **Game Menu** (settings button, T): a short list in the runestone theme. It holds Options, Catalog, World Creator (moderators only), Keybindings, Account & Wallet, Fullscreen, Character Select, Log Out and Return to Game, with a footer showing the player and the build.
+- **Options** (`src/ui/options.js`, `src/ui/options.css`, new):
+  - Game and Account tabs, a search box and a category sidebar. Pages:
+    - System: Audio, Graphics.
+    - Gameplay: Controls, Interface, World, Keybindings.
+    - Account: Account, Wallet, Session.
+    - Debug: only with `?debug=1`.
+  - Each page has a Defaults button. The footer has Game Menu (back) and Close; Escape steps back to the Game Menu.
+  - All the old settings are kept. Connecting a Klever wallet now lives under Account → Wallet.
+- **Keybindings** (`src/engine/keybinds.js`, new; `input.js`):
+  - A Command / Key 1 / Key 2 table. Click a key, press a new one; a key taken from another command is named.
+  - Buttons: Reset to Default, Unbind Key, Okay, Cancel.
+  - Saved per browser in `localStorage` as changes from the defaults. Escape and Tab cannot be bound.
+  - The menu column's key hints follow the bindings.
+- **Audio:** new master volume slider; sound on/off and volume are remembered (`localStorage`). No server or database change.
+- **Tests:** `tests/keybinds.test.js` (new, 7). 13 source-grep tests now read `options.js` too.
+- **Verification:**
+  - `npx vite build`: ok.
+  - `npm test`: 1062/1062.
+  - Server tests: 120/120.
+  - `node server/scripts/smoke.mjs`: ok.
+  - Headless Chromium, desktop 1280×800 and phone 390×844:
+    - Game Menu, every Options page, search, Account and Wallet.
+    - Rebinding Move forward key 2 to O worked live and was saved.
+    - Real key presses: W moves, J attacks, Space rolls, T opens the Game Menu, Esc closes, Q opens the quest log.
+    - After rebinding, O moves and W no longer does.
+    - No page errors.
+- **Not verified:**
+  - Signed-in email account wallet connect flow (needs a real account; the existing `mountWalletSettings` is reused unchanged).
+  - Touch rebinding (touch has no keys; shows a note).
+  - Village interactions and quest progress by hand (unchanged code; covered by tests).
+  - The live site.
+- **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`. Not merged, not deployed.

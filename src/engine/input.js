@@ -1,5 +1,9 @@
 import { SKILL_SLOTS } from '../data/skillSlots.js';
+import { BIND_ACTIONS, KeyMap, readBindings } from './keybinds.js';
+/** Commands read every frame while their key is down, rather than pressed once. */
+const HOLD_ACTIONS = new Set(BIND_ACTIONS.filter((a) => a.hold).map((a) => a.id));
 const SKILL_ACTIONS = new Set(SKILL_SLOTS.map(({ action }) => action));
+const DEFAULT_KEYS = new KeyMap();
 /** 180° of yaw per full-width one-finger swipe on touch / coarse pointers. */
 export const LOOK_SWIPE_RAD = Math.PI;
 export const MOUSE_LOOK_GAIN = 0.006;
@@ -56,6 +60,7 @@ export class Input {
     this.enabled = true;
     this.strafe = readStrafeSetting();
     this.tabCamera = readTabCamera();
+    this.binds = new KeyMap(readBindings());
 
     this.detectTouch();
     this.bind();
@@ -65,6 +70,12 @@ export class Input {
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     this.touch = coarse || 'ontouchstart' in window;
     document.body.classList.toggle('touch', this.touch);
+  }
+
+  /** Use a new set of key bindings (from Options → Keybindings). */
+  setBindings(binds) {
+    this.binds = new KeyMap(binds);
+    this.keys.clear();
   }
 
   press(name) {
@@ -123,75 +134,17 @@ export class Input {
         return;
       }
       k.add(e.code);
-      switch (e.code) {
-        case 'Space':
-          this.press('evade');
-          e.preventDefault();
-          break;
-        case 'KeyF':
-          this.press('talk');
-          break;
-        case 'KeyZ':
-        case 'KeyX':
-        case 'KeyV':
-        case 'KeyU':
-        case 'KeyI':
-          this.press(SKILL_SLOTS.find(({ key }) => e.code === 'Key' + key).action);
-          break;
-        case 'KeyK':
-          this.press('panel:skills');
-          break;
-        case 'KeyG':
-          this.press('panel:spellbook');
-          break;
-        case 'KeyH':
-          this.press('photo');
-          break;
-        case 'KeyJ':
-        case 'Enter':
-          this.press('attack');
-          break;
-        case 'KeyR':
-        case 'BracketRight':
-          this.press('rotateR');
-          break;
-        case 'BracketLeft':
-          this.press('rotateL');
-          break;
-        case 'KeyM':
-          this.press('panel:map');
-          break;
-        case 'KeyL':
-          this.press('maplabels');
-          break;
-        case 'KeyQ':
-          this.press('panel:quest');
-          break;
-        case 'KeyE':
-          this.press('panel:gear');
-          break;
-        case 'KeyB':
-          this.press('panel:bag');
-          break;
-        case 'KeyN':
-          this.press('panel:tome');
-          break;
-        case 'KeyC':
-          this.press('panel:catalog');
-          break;
-        case 'KeyT':
-          this.press('panel:settings');
-          break;
-        case 'KeyP':
-          this.press('panel:friends');
-          break;
-        case 'Escape':
-          this.press('escape');
-          break;
-        default:
-          if (/^Digit[1-9]$/.test(e.code)) this.slotSelect = Number(e.code.slice(5)) - 1;
-          else if (e.code === 'Digit0') this.slotSelect = 9;
+      // Escape always backs out; every other key does what the hunter's bindings say.
+      if (e.code === 'Escape') {
+        this.press('escape');
+        return;
       }
+      const action = (this.binds || DEFAULT_KEYS).actionFor(e.code);
+      if (e.code === 'Space') e.preventDefault();
+      if (!action || HOLD_ACTIONS.has(action)) return;
+      const slot = /^slot(\d+)$/.exec(action);
+      if (slot) this.slotSelect = Number(slot[1]) - 1;
+      else this.press(action);
     });
     window.addEventListener('keyup', (e) => k.delete(e.code), true);
     window.addEventListener('pointermove', (e) => {
@@ -402,17 +355,18 @@ export class Input {
   }
 
   get shieldHeld() {
-    return this.shieldBtn || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    return this.shieldBtn || (this.binds || DEFAULT_KEYS).held(this.keys, 'shield');
   }
 
   update() {
     const k = this.keys;
     let x = 0;
     let y = 0;
-    if (k.has('KeyA') || k.has('ArrowLeft')) x -= 1;
-    if (k.has('KeyD') || k.has('ArrowRight')) x += 1;
-    if (k.has('KeyW') || k.has('ArrowUp')) y -= 1;
-    if (k.has('KeyS') || k.has('ArrowDown')) y += 1;
+    const b = this.binds || DEFAULT_KEYS;
+    if (b.held(k, 'moveLeft')) x -= 1;
+    if (b.held(k, 'moveRight')) x += 1;
+    if (b.held(k, 'moveForward')) y -= 1;
+    if (b.held(k, 'moveBack')) y += 1;
     if (this.stick.id !== null) {
       x += this.stick.x;
       y += this.stick.y;

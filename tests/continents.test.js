@@ -74,9 +74,9 @@ test('the World Creator switches between continents', () => {
   assert.match(map, /cont = c;/);
   assert.match(map, /ensureThumbs\(game, cont\)/);
   assert.match(map, /paintTileMap\(c, tile\)/);
-  const hud = src('../src/ui/hud.js');
+  const hud = (src('../src/ui/hud.js') + src('../src/ui/options.js'));
   assert.match(hud, /title\.textContent = 'World Creator';/);
-  assert.match(hud, /Noreldin and Casindora/);
+  assert.match(hud, /button\('World Creator', \{ id: 'gm-world'/);
 });
 
 test('Noreldin keeps every unbuilt tile as open ocean', () => {

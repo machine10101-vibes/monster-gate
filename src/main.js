@@ -8,6 +8,7 @@ import './ui/skin.css';
 import './ui/glass.css';
 import './ui/charselect.css';
 import './ui/hunterHud.css';
+import './ui/options.css';
 import { SKILL_SLOTS } from './data/skillSlots.js';
 import * as THREE from 'three';
 import { World, DETAIL_RADIUS } from './world/world.js';
@@ -309,6 +310,7 @@ class Game {
     this.hud = new HUD();
     this.audio = new Audio8();
     this.input = new Input(this.canvas);
+    this.hud.paintKeyLabels(this);
     this.input.canTabCamera = () => this.started && !this.uiBlocking && !this.hud?.panelOpen;
     // Right-click on a slain monster's body opens its loot; anywhere else it is still the evade.
     this.input.onSecondary = (x, y) => this.started && !this.uiBlocking && (this.rightClickBody(x, y) || this.rightClickStation(x, y) || this.targeting.rightClick(x, y));
@@ -1049,7 +1051,8 @@ class Game {
     if (this.cloudGate !== gate || this.wallet !== session || !gate.open) return;
     this.cloudState = result?.abandoned ? 'off' : (result?.state || 'error');
     this.staffRole = result?.staff === 'moderator' ? 'moderator' : '';
-    if (this.hud && (this.hud.panelId === 'settings' || this.hud.panelId === 'menu')) {
+    // The Game Menu shows moderator-only entries; Options' account status is repainted by paintCloudStatus below.
+    if (this.hud && this.hud.panelId === 'settings') {
       this.hud.openPanel(this.hud.panelId, this);
     }
     if (result?.replaced) this.walletNote = 'loaded';
@@ -5364,7 +5367,9 @@ class Game {
       hud.setMapLabels(!hud.mapLabels);
     }
     if (inp.take('escape')) {
-      if (hud.panelOpen) hud.closePanel();
+      // Escape in Options steps back to the Game Menu, as the menu opened it; anywhere else it closes.
+      if (hud.panelOpen && hud.panelId === 'options') hud.openPanel('settings', this);
+      else if (hud.panelOpen) hud.closePanel();
       else if (lootWindowTarget()) hideLootWindow();
       else if (this.targeting?.current) { this.targeting.stopFollow(true); this.targeting.clear(); }
       else if (this.talkNpc) {

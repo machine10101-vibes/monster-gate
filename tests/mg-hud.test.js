@@ -109,7 +109,7 @@ test('MG-UI-26 short-landscape title does not overlap Play as guest', () => {
 test('MG-UI-23 DEBUG sits under the clock while hunting, 8px off the menu', () => {
   const theme = src('src/ui/theme.css');
   const style = src('src/style.css');
-  const hud = src('src/ui/hud.js');
+  const hud = (src('src/ui/hud.js') + src('src/ui/options.js'));
   assert.match(theme, /body\.hunting #debug-badge \{[\s\S]{0,220}--hud-clock-gap/);
   assert.match(style, /body\.hunting #debug-badge \{[\s\S]{0,220}--hud-clock-gap/);
   assert.match(theme, /--hud-clock-gap:\s*8px/);
@@ -256,7 +256,7 @@ test('MG-UI-19 an open window hides the NPC dialogue', () => {
 });
 
 test('build id is shown in Settings', () => {
-  assert.match(src('src/ui/hud.js'), /set-build/);
+  assert.match((src('src/ui/hud.js') + src('src/ui/options.js')), /set-build/);
   assert.match(src('src/ui/buildId.js'), /VITE_BUILD_ID/);
   assert.match(src('index.html'), /id="build-id"/);
   assert.match(src('vite.config.js'), /VITE_BUILD_ID/);
@@ -304,7 +304,7 @@ test('weapon cursor maps each weapon type and dusk-tints Duskbreaker', () => {
       }
     }
   }
-  const hud = src('src/ui/hud.js');
+  const hud = (src('src/ui/hud.js') + src('src/ui/options.js'));
   assert.match(hud, /set-wcur/);
   assert.match(src('src/ui/theme.css'), /body\.weapon-cursor-on/);
 });
@@ -658,10 +658,10 @@ test('MG-UI-38 pin shares the log stack so the panel height stays put', () => {
 });
 
  test('Settings only renders the World Creator shortcut for moderators', () => {
-  const hud = src('src/ui/hud.js');
-  const settings = hud.slice(hud.indexOf("} else if (name === 'settings')"), hud.indexOf('add(`<section class="set-hotbar-controls"'));
-  assert.match(settings, /if \(canCreateWorld\(game\.staffRole\)\) \{/);
-  assert.match(settings, /this\.openPanel\('world', game\)/);
-  assert.match(settings, /body\.appendChild\(jumps\);\s*\}/);
-  assert.doesNotMatch(settings, /Teleportation Tome|Friends list and party|Equipped and unequipped|Bag, tools and goods/);
+  const hud = (src('src/ui/hud.js') + src('src/ui/options.js'));
+  const options = src('src/ui/options.js');
+  const menu = options.slice(options.indexOf('export function renderGameMenu'), options.indexOf("id: 'gm-keybinds'"));
+  assert.match(hud, /name === 'settings'\) \{[\s\S]*?renderGameMenu\(this, game, body\)/);
+  assert.match(menu, /if \(canCreateWorld\(game\.staffRole\)\) \{\s*\/\/ Moderators only[^\n]*\n\s*top\.appendChild\(button\('World Creator', \{ id: 'gm-world'[^\n]*open\('world'\)/);
+  assert.doesNotMatch(menu, /Teleportation Tome|Friends list and party|Equipped and unequipped|Bag, tools and goods/);
 });
