@@ -1,21 +1,24 @@
 import { PORTALS, TOWN_RETURN, arrivalOf } from '../data/portals.js';
 
-/** The Teleportation Tome. Oakhollow is always written in it. Attuned portals are added underneath. */
+/**
+ * The Teleportation Tome, carried in the bag. A hunter can only use it to go home to Oakhollow;
+ * moderators can also travel to every teleport portal from it. The portals in the world are a
+ * separate thing: see mountPortalList below.
+ */
 export function mountTeleport(body, game) {
   const root = document.createElement('div');
   root.className = 'tome';
   const note = document.createElement('p');
   note.className = 'tome-note';
   const moderator = game.staffRole === 'moderator';
-  note.textContent = moderator ? 'Moderator access: all teleport gates are unlocked. Choose a destination to travel immediately.' : 'Choose a destination to teleport immediately. Oakhollow is written on the first page. Walk up to a light-blue portal and attune it to add another.';
+  note.textContent = moderator ? 'Moderator access: all teleport gates are unlocked. Choose a destination to travel immediately.' : 'The tome carries you home. Choose Oakhollow to teleport there immediately.';
   root.appendChild(note);
 
   const list = document.createElement('div');
   list.className = 'tome-list';
-  const known = new Set(moderator ? PORTALS.map(p => p.id) : game.progress.knownPortals());
   const destinations = [
     TOWN_RETURN,
-    ...PORTALS.filter((p) => known.has(p.id)).map((p) => {
+    ...(moderator ? PORTALS : []).map((p) => {
       const at = arrivalOf(p);
       return { ...p, x: at.x, z: at.z };
     }),
@@ -32,23 +35,111 @@ export function mountTeleport(body, game) {
     b.append(name, place);
     b.onclick = () => {
       if (traveling) return;
-      if (dest.id !== TOWN_RETURN.id && game.staffRole !== 'moderator' && !game.progress.knownPortals().includes(dest.id)) return;
+      // Checked again on the click, in case the window outlived a moderator signing out.
+      if (dest.id !== TOWN_RETURN.id && game.staffRole !== 'moderator') return;
       traveling = true;
       game.travelTo(dest);
     };
     list.appendChild(b);
   }
   root.appendChild(list);
-
-  const left = PORTALS.filter((p) => !known.has(p.id)).length;
-  if (left) {
-    const more = document.createElement('p');
-    more.className = 'tome-more';
-    more.textContent = left === 1
-      ? 'One portal is still unwritten.'
-      : `${left} portals are still unwritten.`;
-    root.appendChild(more);
-  }
   body.appendChild(root);
+  return () => {};
+}
+
+/**
+ * The list shown at a teleportation portal: every portal this hunter has attuned. Choosing one asks
+ * first; Yes travels there, No goes back to the list without travelling.
+ */
+export function mountPortalList(body, game, hereId = null) {
+  const root = document.createElement('div');
+  root.className = 'tome portal-list';
+  body.appendChild(root);
+  let traveling = false;
+
+  const attuned = () => {
+    const known = new Set(game.progress.knownPortals());
+    return PORTALS.filter((p) => known.has(p.id));
+  };
+
+  const showList = () => {
+    root.replaceChildren();
+    const portals = attuned();
+    const others = portals.filter((p) => p.id !== hereId);
+    const note = document.createElement('p');
+    note.className = 'tome-note';
+    note.textContent = others.length
+      ? 'Choose an attuned portal to travel to.'
+      : 'No other portal is attuned yet. Walk up to a light-blue portal and attune it to travel there from here.';
+    root.appendChild(note);
+    const list = document.createElement('div');
+    list.className = 'tome-list';
+    for (const portal of portals) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tome-go';
+      const name = document.createElement('b');
+      name.textContent = portal.name;
+      const place = document.createElement('small');
+      place.textContent = portal.id === hereId ? 'You are here' : portal.place;
+      b.append(name, place);
+      if (portal.id === hereId) {
+        b.disabled = true;
+        b.classList.add('here');
+      } else {
+        b.onclick = () => askTravel(portal);
+      }
+      list.appendChild(b);
+    }
+    root.appendChild(list);
+    const left = PORTALS.length - portals.length;
+    if (left) {
+      const more = document.createElement('p');
+      more.className = 'tome-more';
+      more.textContent = left === 1 ? 'One portal is not attuned yet.' : `${left} portals are not attuned yet.`;
+      root.appendChild(more);
+    }
+  };
+
+  const askTravel = (portal) => {
+    if (traveling) return;
+    root.replaceChildren();
+    const ask = document.createElement('div');
+    ask.className = 'portal-confirm';
+    ask.setAttribute('role', 'alertdialog');
+    const q = document.createElement('p');
+    q.className = 'tome-note';
+    q.textContent = `Are you sure you want to teleport to ${portal.name}?`;
+    const place = document.createElement('p');
+    place.className = 'tome-more';
+    place.textContent = portal.place;
+    const row = document.createElement('div');
+    row.className = 'portal-confirm-row';
+    const yes = document.createElement('button');
+    yes.type = 'button';
+    yes.className = 'tome-go portal-yes';
+    yes.textContent = 'Yes';
+    const no = document.createElement('button');
+    no.type = 'button';
+    no.className = 'tome-go portal-no';
+    no.textContent = 'No';
+    yes.onclick = () => {
+      if (traveling) return;
+      // Only to a portal this hunter has really attuned.
+      if (!game.progress.knownPortals().includes(portal.id)) return showList();
+      traveling = true;
+      const at = arrivalOf(portal);
+      game.travelTo({ ...portal, x: at.x, z: at.z });
+    };
+    no.onclick = () => {
+      if (!traveling) showList();
+    };
+    row.append(yes, no);
+    ask.append(q, place, row);
+    root.appendChild(ask);
+    yes.focus?.();
+  };
+
+  showList();
   return () => {};
 }

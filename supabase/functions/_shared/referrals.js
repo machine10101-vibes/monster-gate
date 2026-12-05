@@ -9,12 +9,24 @@ import { PAY_CHAINS, formatUnits } from './payChains.js';
 
 export const REFERRAL_RATE_PERCENT = 5;
 export const REFERRAL_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CODE = /^[A-HJ-NP-Z2-9]{8}$/;
+/** Referral codes: the random 8-character ones, or a code the player chose — 4 to 16 letters and digits. */
+export const REFERRAL_CODE_MIN = 4;
+export const REFERRAL_CODE_MAX = 16;
+const CODE = /^[A-Z0-9]{4,16}$/;
 
 /** "abcd-efgh" / " ABCDEFGH " → "ABCDEFGH", or '' when it cannot be a referral code. */
 export function normalizeReferralCode(value) {
   const text = String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   return CODE.test(text) ? text : '';
+}
+
+/** Why a code a player typed cannot be their custom code, or '' when it can. */
+export function customReferralCodeProblem(value) {
+  const raw = String(value ?? '').trim();
+  if (/[^A-Za-z0-9]/.test(raw)) return 'Use letters and numbers only.';
+  if (raw.length < REFERRAL_CODE_MIN) return `Codes need at least ${REFERRAL_CODE_MIN} characters.`;
+  if (raw.length > REFERRAL_CODE_MAX) return `Codes can be ${REFERRAL_CODE_MAX} characters at most.`;
+  return '';
 }
 
 /** An 8-character code from 8 random bytes (32-letter alphabet, so every byte maps evenly). */

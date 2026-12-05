@@ -1049,3 +1049,11 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Retry reason:** the launch is now held at u 0–0.36 with straight arms in front of the chest, the turn happens after it, the roll joint rate is 64 and the head spring is 40 while rolling. The test and screenshots now step at real 60 fps.
 - **Outcome:** arms straight out in front for about 0.13 s at 60 and 30 fps; 1273/1273 tests pass.
 - **Improvement:** check animation timing at real frame steps, never with held or settled poses. (Proposal: add to team-workflow.md visual-check notes; needs approval.)
+
+## 2026-12-05 14:47 UTC — Teleportation Tome, iteration 1 (misread request)
+- **Task:** regular players' Teleportation Tome lists only Oakhollow; moderators get every portal.
+- **Attempted approach:** treated the world portals and the tome as one system and made portals moderator-only for travel and attuning (commit de2456b).
+- **Exact error:** the user said: "the teleportation portals are for everyone and any player can walk up and attune to one … the teleporting portals and the teleporting Tome are two totally different things."
+- **Root cause:** the code had portals feed the tome's list, and I assumed the request meant to keep that link; I did not ask which list "teleport portal options" meant.
+- **Retry reason:** user corrected the requirement.
+- **Outcome:** portals restored for everyone; attuning or using one opens its own list of attuned portals with a Yes/No confirmation; the tome stays Oakhollow-only (all portals for moderators).

@@ -10,7 +10,8 @@ import { membershipRequest } from '../wallet/membership.js';
 import { connectCronosWallet, connectSolanaWallet } from '../wallet/chainPay.js';
 import { connectWallet as connectKleverExtension } from '../wallet/klever.js';
 import { TOKENS, tokenLogoImg } from '../ui/tokenLogos.js';
-import { referralLink } from './capture.js';
+import { referralLink, normalizeCode } from './capture.js';
+import { customReferralCodeProblem as codeProblem, REFERRAL_CODE_MAX } from '../../supabase/functions/_shared/referrals.js';
 
 const CHAINS = ['klv', 'cro', 'sol'];
 const WALLET_HINT = {
@@ -92,7 +93,7 @@ export function mountReferralPage(body, game) {
       share.onclick = () => navigator.share({ title: 'Monster Gate', text: 'Join me in Monster Gate!', url: link.value }).catch(() => {});
       linkRow.append(share);
     }
-    intro.append(linkRow, el('small', 'mg-referral-code', `Code ${data.code}`));
+    intro.append(linkRow, codeEditor());
 
     // Totals
     const t = data.totals;
@@ -127,29 +128,8 @@ export function mountReferralPage(body, game) {
       el('p', 'mg-referral-note', 'Connect the wallet you want each token’s referral fees sent to. You can change it any time.'));
     for (const chain of CHAINS) wallets.append(walletRow(chain));
 
-    // Referees
-    const people = el('section', 'mg-referral-people mg-frame');
-    people.append(el('h3', 'mg-title', `Your referrals (${data.referees.length})`));
-    if (!data.referees.length) {
-      people.append(el('p', 'mg-referral-note', 'No one has joined through your link yet. Share it with friends and guildmates.'));
-    } else {
-      const list = el('ul', 'mg-referral-list');
-      for (const r of data.referees) {
-        const li = el('li');
-        const who = el('div', 'mg-referral-who');
-        who.append(el('b', '', r.name), el('small', '', `Joined ${day(r.joinedAt)}`));
-        const pass = el('span', `mg-referral-pass ${r.active ? 'on' : 'off'}`, r.active ? 'Gate Pass active' : 'No Gate Pass');
-        const earnedText = r.earnedUsd > 0 ? `${usd(r.earnedUsd)} earned` : r.forfeitedUsd > 0 ? `${usd(r.forfeitedUsd)} missed` : 'No payments yet';
-        const earned = el('span', `mg-referral-earned${r.earnedUsd > 0 ? '' : ' none'}`, earnedText);
-        if (r.forfeitedUsd > 0) earned.title = `${usd(r.forfeitedUsd)} missed (no payout wallet for that token)`;
-        li.append(who, pass, earned);
-        list.append(li);
-      }
-      people.append(list);
-    }
-
     // History
-    const sections = [intro, stats, wallets, people];
+    const sections = [intro, stats, wallets];
     if (data.history.length) {
       const hist = el('section', 'mg-referral-history mg-frame');
       hist.append(el('h3', 'mg-title', 'Referral payments'));
@@ -166,6 +146,93 @@ export function mountReferralPage(body, game) {
       sections.push(hist);
     }
     root.append(...sections);
+  };
+
+  // Custom code: the player picks their own (4–16 letters and numbers). Codes are unique, so the field checks
+  // the code as it is typed and only saves one nobody else has.
+  const codeEditor = () => {
+    const box = el('div', 'mg-referral-codebox');
+    const head = el('div', 'mg-referral-coderow');
+    head.append(el('small', 'mg-referral-code', `Your code: ${data.code}`));
+    const edit = button('Customize code', 'mg-btn quiet');
+    head.append(edit);
+    const form = el('div', 'mg-referral-paste hidden');
+    const input = el('input', 'mg-referral-input');
+    input.type = 'text';
+    input.maxLength = REFERRAL_CODE_MAX;
+    input.placeholder = 'e.g. DRAGONSLAYER';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.setAttribute('autocapitalize', 'characters');
+    input.setAttribute('aria-label', 'Your custom referral code');
+    const saveCode = button('Save code');
+    const note = el('p', 'mg-referral-codestate');
+    note.setAttribute('aria-live', 'polite');
+    form.append(input, saveCode);
+    box.append(head, form, note);
+    let timer = 0;
+    let asked = 0;
+    const say = (text, state = '') => {
+      note.textContent = text;
+      note.className = `mg-referral-codestate${state ? ` ${state}` : ''}`;
+    };
+    const check = async () => {
+      const typed = input.value.trim();
+      const problem = codeProblem(typed);
+      if (!typed) return say('');
+      if (problem) return say(problem, 'bad');
+      const code = normalizeCode(typed);
+      if (code === data.code) return say('That is already your code.', 'ok');
+      const ticket = ++asked;
+      say('Checking…');
+      try {
+        const result = await request({ op: 'referral-code', code, check: true });
+        if (ticket !== asked) return;
+        say(result.available ? `${code} is available.` : result.error || 'That code is already taken.', result.available ? 'ok' : 'bad');
+      } catch (e) {
+        if (ticket === asked) say(e.message || 'That code could not be checked.', 'bad');
+      }
+    };
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(check, 350);
+    });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveCode.click(); });
+    edit.onclick = () => {
+      form.classList.toggle('hidden');
+      if (!form.classList.contains('hidden')) {
+        say('Links with your old code stop working once you change it.');
+        input.focus();
+      }
+    };
+    saveCode.onclick = async () => {
+      if (busy) return;
+      clearTimeout(timer);
+      const problem = codeProblem(input.value);
+      if (problem) return say(problem, 'bad');
+      const code = normalizeCode(input.value);
+      if (code === data.code) return say('That is already your code.', 'ok');
+      busy = true;
+      asked++;
+      saveCode.disabled = true;
+      say('Saving…');
+      try {
+        const result = await request({ op: 'referral-code', code });
+        if (!result.ok) {
+          say(result.error || 'That code is already taken.', 'bad');
+          return;
+        }
+        data.code = result.code;
+        game.hud?.toast?.(`Your referral code is now ${result.code}.`, 2200);
+        render();
+      } catch (e) {
+        say(e.message || 'Your code could not be saved.', 'bad');
+      } finally {
+        busy = false;
+        saveCode.disabled = false;
+      }
+    };
+    return box;
   };
 
   const walletRow = (chain) => {

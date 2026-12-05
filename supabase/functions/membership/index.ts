@@ -3,7 +3,8 @@ import { withSupabase } from "@supabase/server";
 import { bech32 } from "bech32";
 import { PAY_CHAINS, chainFor, normalizePayer, normalizeTxId, quoteAtomic, decimalUnits, paymentMemo, utf8Hex,
  parseCryptoComTicker, parseCoinbaseSpot, readCronosTransfer, readSolanaTransfer, transferPaysQuote } from "../_shared/payChains.js";
-import { normalizeReferralCode, makeReferralCode, summarizeReferrals } from "../_shared/referrals.js";
+import { normalizeReferralCode, makeReferralCode, summarizeReferrals, customReferralCodeProblem } from "../_shared/referrals.js";
+import { cleanHunterName, hunterNameProblem, ownedCharacterIds } from "../_shared/hunterNames.js";
 const RECEIVER="klv1mhrz0thhdsu4rznyfa27c9jr8hwtnf9f4sf8ef2kajgkup4sdhyqfs0wtv";
 const SWOPUS_API="https://api4.swopus.com";
 const KLV_ASSET="KLV";
@@ -447,6 +448,38 @@ async function claimReferral(db:Admin,id:string,raw:any):Promise<Response>{
  if(error)return out({error:"The referral could not be recorded."},503);
  return out({ok:!!data?.ok,reason:data?.reason||null});
 }
+// A player's own referral code. {code, check:true} only says whether it is free; {code} makes it theirs.
+// Codes are unique (referral_codes.code is a unique column, stored upper-case, so case never matters).
+async function setReferralCode(db:Admin,id:string,b:any):Promise<Response>{
+ const problem=customReferralCodeProblem(b.code);
+ if(problem)return out({ok:false,available:false,reason:"invalid",error:problem});
+ const code=normalizeReferralCode(b.code);
+ const row=await referralCodeFor(db,id);
+ if(!row)return out({error:"Your referral profile could not be loaded."},503);
+ if(row.code===code)return out({ok:true,available:true,reason:"same",code});
+ const {data:other,error:e}=await db.from("referral_codes").select("user_id").eq("code",code).maybeSingle();
+ if(e)return out({error:"That code could not be checked. Please try again."},503);
+ if(other)return out({ok:false,available:false,reason:"taken",error:"That code is already taken."});
+ if(b.check)return out({ok:true,available:true,reason:null,code});
+ const {data,error}=await db.from("referral_codes").update({code,updated_at:new Date().toISOString()}).eq("user_id",id).select("code").single();
+ if(error){
+  const dup=error.code==="23505"||String(error.message||"").toLowerCase().includes("duplicate");
+  return dup?out({ok:false,available:false,reason:"taken",error:"That code is already taken."}):out({error:"Your referral code could not be saved."},503);
+ }
+ return out({ok:true,available:true,reason:null,code:data.code});
+}
+// World 1 hunter names: {op:"name-check"} while the player types, {op:"name-reserve"} when the character is made,
+// {op:"name-release"} when it is deleted. A player's own World 1 hunters never count as taken.
+async function hunterName(db:Admin,id:string,op:string,raw:any):Promise<Response>{
+ const name=cleanHunterName(raw),problem=hunterNameProblem(name);
+ if(problem)return out({name,available:false,reason:"invalid",error:problem});
+ if(op==="name-release"){const {error}=await db.rpc("release_hunter_name",{p_user_id:id,p_name:name});return error?out({error:"The name could not be released."},503):out({ok:true})}
+ const owned=await ownedCharacterIds(id,name);
+ const {data,error}=await db.rpc(op==="name-reserve"?"reserve_hunter_name":"hunter_name_status",{p_user_id:id,p_name:name,p_owned:owned});
+ if(error)return out({error:"That name could not be checked. Please try again."},503);
+ const available=data==="available";
+ return out({name,available,reason:available?null:(data==="invalid"?"invalid":"taken"),error:available?null:(data==="invalid"?"That name cannot be used.":"That name is already taken in World 1.")});
+}
 async function setReferralPayout(db:Admin,id:string,b:any):Promise<Response>{
  const row=await referralCodeFor(db,id);
  if(!row)return out({error:"Your referral profile could not be loaded."},503);
@@ -491,6 +524,8 @@ async function handle(db:Admin,id:string,b:any){
  if(b.op==="referral")return referralPage(db,id);
  if(b.op==="referral-claim")return claimReferral(db,id,b.code);
  if(b.op==="referral-payout")return setReferralPayout(db,id,b);
+ if(b.op==="referral-code")return setReferralCode(db,id,b);
+ if(b.op==="name-check"||b.op==="name-reserve"||b.op==="name-release")return hunterName(db,id,b.op,b.name);
  if(b.op==="status"){const a=await walletFor(db,id);if(a instanceof Response)return a;
  const {data,error}=await db.from("memberships").select("expires_at").eq("user_id",id).maybeSingle();if(error)return out({error:"Could not read membership."},503);
  const expiresAt=data?.expires_at||null,active=!!expiresAt&&Date.parse(expiresAt)>Date.now();

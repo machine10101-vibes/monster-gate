@@ -1817,3 +1817,55 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Test (`tests/hunter-motion.test.js`): at real 60 fps steps the arms must be held straight out for at least 0.1 s before the tumble, with little turn during the launch.
 - Verification: `npm test` 1273/1273; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Real-time browser frames (60 fps from a standing start, no held poses) in `agent-logs/same-view-shots/dodge-roll-realtime.png`.
 - The pose code draws other hunters too (RemoteHunter.body is a Player), so every screen sees the same roll.
+
+## 2026-12-05 13:51 UTC — Referral code box in the Gate Pass window
+
+**Task:** give newcomers a place to type a referral code in the subscription (Gate Pass) window.
+
+**Change:** `src/wallet/membership.js` adds a fold-down "Invited by a player? Enter their referral code" panel under the free pass code panel (Gate Pass only, not the character slot window). It sends the existing `referral-claim` operation (the same one `?ref=` links use), so no server or database change. It shows a message for each server answer (applied, not found, own code, already linked, circular, already paid). A code already applied from an invite link shows as applied. `src/wallet/membership.css`: spacing. Test added to `tests/gatepass-multichain.test.js`.
+
+**Verification:** `npm test` 1274/1274; `npm run build` passed; `node server/scripts/smoke.mjs` ok. Browser (headless Chromium, server answers stubbed): too-short code, unknown code, applied code (input locks), already-paid account, code from invite link, phone width 390 px with no sideways overflow; screenshots reviewed.
+
+**Not verified:** against the real membership service; the server rules themselves are unchanged and were already in production.
+
+**Commit / deploy:** committed and pushed on `ccr-d039e19a-ie5asf`; not merged, not deployed.
+
+## 2026-12-05 14:05 UTC — Teleportation Tome: Oakhollow only for hunters, every portal for moderators
+
+**Task:** regular players may only use the tome to teleport back to Oakhollow; moderator accounts get every teleport portal.
+
+**Change:** `src/ui/teleport.js` lists Oakhollow alone unless `game.staffRole === 'moderator'`, which lists every portal (as before); a click on a portal is refused again if the role is gone. Portals a hunter attuned earlier stay saved in their progress but are no longer listed. `src/main.js`: pressing F at a portal as a regular hunter shows "This portal answers only to moderators…" instead of attuning; the portal's label reads "moderators only". `src/ui/bag.js`: tome description. Test in `tests/mg-input.test.js` updated.
+
+**Verification:** `npm test` 1274/1274; `npm run build` passed; `node server/scripts/smoke.mjs` ok. Real game in headless Chromium (dev guest, `?debug=1`): a hunter with the Oasis portal attuned saw only Oakhollow and was taken from (300, 300) to (72, 73); F at Glimmerfrost portal showed the refusal and opened nothing; as moderator the tome listed Oakhollow and all six portals and Glimmerfrost Portal travelled there. No page errors. Screenshots reviewed.
+
+**Not enforced on the server:** the World 1 server still accepts a landing at any portal (`isPortalLanding` in `server/limits.js`) and does not know staff roles, so a modified client could still jump to a portal. It also did not check attunement before this change. Enforcing it means adding a staff lookup to server sign-in (auth), which needs human approval.
+
+**Commit / deploy:** committed and pushed on `ccr-d039e19a-ie5asf`; not merged, not deployed.
+
+## 2026-12-05 14:47 UTC — Teleportation portals: their own attuned list with a Yes/No confirmation
+
+**Task (corrected):** world portals are for everyone. Attuning or using a portal opens a list of every portal the player has attuned; choosing one asks "Are you sure you want to teleport to …?"; Yes travels, No cancels. The Teleportation Tome is separate and lists only Oakhollow for regular players (every portal for moderators, unchanged from the previous entry).
+
+**Change:** `src/ui/teleport.js` adds `mountPortalList` (attuned portals only; the portal you stand at shows "You are here" and is disabled; Yes/No confirmation; Yes travels once to the portal's arrival point). `src/main.js`: `attunePortal` attunes for everyone again and opens the new list (`openPortalList`); portal label "F · attune" / "F · travel". `src/ui/hud.js`: 'portals' panel. `src/style.css`: disabled row and Yes/No row. Test added to `tests/mg-input.test.js`.
+
+**Verification:** `npm test` 1275/1275; `npm run build` passed; `node server/scripts/smoke.mjs` ok. Real game in headless Chromium (dev guest, regular player): F at Oasis portal attuned it and opened the list; F at Glimmerfrost attuned it and listed both (Glimmerfrost "You are here"); choosing Oasis asked the question; No left the player in place and returned to the list; Yes moved them from Glimmerfrost (484, -230) to Oasis (50, 458) and closed the window; the tome then listed only Oakhollow. No page errors. Screenshots reviewed.
+
+**Not enforced on the server:** as before, the World 1 server accepts a landing at any portal or Oakhollow and does not check attunement or staff role.
+
+**Commit / deploy:** committed and pushed on `ccr-d039e19a-ie5asf`; not merged, not deployed.
+
+## 2026-12-05 16:10 UTC — Custom referral codes, unique World 1 names with a live check, one referrals list
+
+**Task:** players can choose their own referral code (no two alike); no two World 1 characters share a name, and character creation says whether a typed name is taken; remove the second "Your referrals" list at the bottom of the referral page. Merge and publish without asking.
+
+**Change:**
+- Migration `20261206000000_custom_referral_codes_unique_names.sql`: referral codes may be 4–16 letters/digits (stored upper-case, so the existing unique column makes them unique regardless of case); `claim_referral` accepts them. New `hunter_name_reservations` table and `hunter_name_status` / `reserve_hunter_name` / `release_hunter_name` (service_role only). A name is taken when another account's World 1 character has it (`characters`, case-insensitive) or another account holds it (30 days). The `characters_name_lower_idx` unique index stays the final guard.
+- `membership` edge function: ops `referral-code` (`check: true` only checks) and `name-check` / `name-reserve` / `name-release`. Shared helpers `_shared/referrals.js` (`customReferralCodeProblem`) and `_shared/hunterNames.js` (name rules + the account's own World 1 record ids, same derivation as `server/persistence/ids.js`).
+- Referral page: "Customize code" with a live availability check; bottom referrals list removed (the "Hunters referred" card stays). Gate Pass referral texts no longer say "8-letter".
+- Character creation (`src/ui/charselect.js`, `index.html`): signed-in accounts see "<name> is available." / "That name is already taken in World 1." shortly after typing; Create Hunter reserves the name first and stops if it is taken; deleting a character releases its name. If the service is unreachable creation continues (World 1 still refuses a duplicate on entry).
+
+**Verification:** `npm test` 1280/1280 (new `tests/unique-hunter-names.test.js`, referral tests extended); `npm run build` passed; `node server/scripts/smoke.mjs` ok. Migration run on a local Postgres 16 with stub tables: own name available, another account's name taken (any case), invalid name refused, reservation blocks a second account, release frees it, expired reservation can be taken, custom code claimable, duplicate code rejected by the unique constraint, lower-case code rejected by the check. Headless Chromium (membership answers stubbed): referral page — no bottom list, too-short/taken/available messages, saving updates code and link; character creation — "Bram" taken, "Lady Ash" available, Create blocked for "bram", created "Lady Ash". No page errors. Screenshots reviewed.
+
+**Not verified:** guests (no account) get no live check; their names are still refused by World 1 on entry if taken.
+
+**Deploy (16:40 UTC):** migration `custom_referral_codes_unique_names` applied to production Supabase; `membership` edge function v18 deployed. Live checks: function answers (401 for a bad sign-in, so it boots); `hunter_name_status` on production returns taken for another account's existing hunter name (different case), available for the owner and for an unused name.

@@ -21,7 +21,7 @@ import { mountBag } from './bag.js';
 import { mountStorage } from './storage.js';
 import { flushThumbs, renderThumb, renderThumbNow } from './catalog.js';
 import { mountSpellbook } from './spellbook.js';
-import { mountTeleport } from './teleport.js';
+import { mountPortalList, mountTeleport } from './teleport.js';
 import { mountCarve, mountSmithy } from './smithy.js';
 import { mountFletching } from './fletching.js';
 import { mountEnchanting, mountEnchantTrainer } from './enchanting.js';
@@ -1226,6 +1226,9 @@ export class HUD {
     } else if (name === 'tome') {
       title.textContent = 'Teleportation Tome';
       this.cleanup = mountTeleport(body, game);
+    } else if (name === 'portals') {
+      title.textContent = 'Teleportation Portal';
+      this.cleanup = mountPortalList(body, game, game.portalHere);
     } else if (name === 'spellbook') {
       title.textContent = 'Skill & Spell Book';
       this.cleanup = mountSpellbook(body, game);
