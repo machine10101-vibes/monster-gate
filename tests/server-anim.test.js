@@ -32,7 +32,8 @@ test('every monster type the World 1 server spawns has a mapped attack', () => {
     ...[...serverContent.matchAll(/monster\(`[a-z]+_\$\{i\}`, '([a-z]+)'/g)].map((m) => m[1]),
     ...[...serverContent.matchAll(/monster\('[a-z_0-9]+', '([a-z]+)'/g)].map((m) => m[1]),
   ];
-  const types = [...new Set(found)];
+  // Hens (src/data/chickens.js) never strike: they run.
+  const types = [...new Set(found)].filter((t) => t !== 'chicken');
   assert.ok(types.length >= 6, `found ${types}`);
   for (const t of types) {
     const visible = hopsToAttack(t) || serverAnimState(t, 'attack') !== 'attack';

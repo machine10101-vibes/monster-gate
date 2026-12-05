@@ -324,7 +324,8 @@ function denPosts(den) {
  */
 function stockDen(game, den) {
   if (!game.spawner) return;
-  if (den.posts && serverRuns(game)) return;
+  // Every den, the Darksycle cave included: World 1 has its own dragon there (server/content.js darksycle_0).
+  if (serverRuns(game)) return;
   const now = Date.now();
   denPosts(den).forEach((post, i) => {
     const st = den.state[i] || (den.state[i] = {});

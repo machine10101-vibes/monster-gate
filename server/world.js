@@ -45,6 +45,7 @@ import { QUAGMAW_COOLDOWN, QUAGMAW_LUNGE, QUAGMAW_MIRE, QUAGMAW_RAGE, QUAGMAW_SK
 import { QUAGMAW_DEN } from '../src/data/quagmawDen.js';
 import { GRIMTHRESH_COOLDOWN, GRIMTHRESH_LUNGE, GRIMTHRESH_RAGE, GRIMTHRESH_SKILLS, GRIMTHRESH_STATES, grimthreshSkillHits, pickGrimthreshSkill } from '../src/data/grimthresh.js';
 import { GRIMTHRESH_DEN } from '../src/data/grimthreshDen.js';
+import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
 
 /** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
 const GIANT_BUDGE_KIT = { skills: GIANT_BUDGE_SKILLS, cooldown: GIANT_BUDGE_COOLDOWN, rage: GIANT_BUDGE_RAGE, hits: giantSkillHits, pick: pickGiantSkill, ring: BUDGE_NEST.ring, speed: 2.8 };
@@ -242,8 +243,9 @@ export class World {
         const item = worldCombatItem(player);
         return item?.kind === 'ranged' ? 24 : Math.max(6, Number(item?.reach) || 2.8);
       },
-      xpFor: (monster) => Math.max(5, monster.level * 18),
-      goldFor: (monster) => Math.max(2, monster.level * 5),
+      // A hen is worth what it is worth in solo play: a coin or two, and a feather (its drops).
+      xpFor: (monster) => (monster.passive ? 3 : Math.max(5, monster.level * 18)),
+      goldFor: (monster) => (monster.passive ? 1 + Math.floor(Math.random() * 2) : Math.max(2, monster.level * 5)),
       dropsFor: (monster) => dropsOf(monster.type).flatMap((drop) => {
         if (Math.random() >= drop.chance) return [];
         const [min, max] = drop.qty || [1, 1];
@@ -445,7 +447,8 @@ export class World {
       else if (msg.type === 'rift_chest_claim') this.claimRiftChest(session).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_leave') this.leaveRift(session);
       else if (msg.type === TYPES.leave) this.drop(session, true);
-      else if (msg.type === TYPES.ping) send(session.ws, TYPES.pong, { t: msg.t ?? this.now() });
+      // world_ms: the world clock every screen sets its sky (and village folk) by (src/world/worldClock.js).
+      else if (msg.type === TYPES.ping) send(session.ws, TYPES.pong, { t: msg.t ?? this.now(), world_ms: this.now() });
     } catch (err) {
       const code = err instanceof ProtocolError ? err.code : 'protocol';
       send(session.ws, errorFrame(code, err.message));
@@ -616,6 +619,7 @@ export class World {
       features: ident.guest ? ['party'] : this.social.features,
       logout_position: true,
       market_dual_prices: true,
+      world_ms: this.now(),
     });
     this.sendSnapshot(session);
     if (row?.state) {
@@ -1444,6 +1448,12 @@ export class World {
       monster.controllerId = null;
       const dt = Math.min(0.2, Math.max(0, (t - (monster.lastAiAt || t - this.tickMs)) / 1000));
       monster.lastAiAt = t;
+      if (monster.passive) {
+        const before = { x: monster.x, z: monster.z, state: monster.state };
+        this.tickChicken(monster, dt, t);
+        if (monster.x !== before.x || monster.z !== before.z || monster.state !== before.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
       const target = [...this.players.values()]
         .filter((player) => !player.gone && player.hp > 0 && inAoi(player, monster, monster.aggro || 12))
         .sort((a, b) => Math.hypot(a.x - monster.x, a.z - monster.z) - Math.hypot(b.x - monster.x, b.z - monster.z))[0];
@@ -1530,6 +1540,82 @@ export class World {
       if (target) monster.yaw = Math.atan2(dx, dz);
       if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
     }
+  }
+
+  /**
+   * A hen (src/data/chickens.js): it runs from the nearest hunter who comes close, and otherwise pecks or
+   * potters about its nest, or inside its pen. It never strikes. The same walk the solo hen has (monsters.js).
+   */
+  tickChicken(monster, dt, t) {
+    let near = null;
+    let nd = CHICKEN_FLEE_RANGE;
+    for (const p of this.players.values()) {
+      if (p.gone || p.hp <= 0 || !inAoi(p, monster, CHICKEN_FLEE_RANGE)) continue;
+      const d = Math.hypot(p.x - monster.x, p.z - monster.z);
+      if (d < nd) {
+        nd = d;
+        near = p;
+      }
+    }
+    if (t < (monster.stunUntil || 0)) return;
+    const hx = monster.homeX ?? monster.x;
+    const hz = monster.homeZ ?? monster.z;
+    let mx = 0;
+    let mz = 0;
+    if (near) {
+      monster.state = 'flee';
+      const d = Math.max(0.2, nd);
+      mx = (monster.x - near.x) / d * CHICKEN_RUN;
+      mz = (monster.z - near.z) / d * CHICKEN_RUN;
+      monster.wanderAt = t + 600;
+    } else {
+      if (monster.state === 'flee') monster.state = 'idle';
+      if (t >= (monster.wanderAt || 0)) {
+        monster.wanderAt = t + 1100 + Math.random() * 2400;
+        if (Math.random() < 0.5) {
+          monster.state = 'peck';
+          monster.goal = null;
+        } else {
+          monster.state = 'wander';
+          const pen = monster.pen;
+          if (pen) {
+            monster.goal = { x: pen.cx + (Math.random() - 0.5) * pen.hx * 1.6, z: pen.cz + (Math.random() - 0.5) * pen.hz * 1.6 };
+          } else {
+            const a = Math.random() * Math.PI * 2;
+            const r = 1.2 + Math.random() * 2.4;
+            monster.goal = { x: hx + Math.cos(a) * r, z: hz + Math.sin(a) * r };
+          }
+        }
+      }
+      const g = monster.state === 'wander' ? monster.goal : null;
+      if (g) {
+        const gx = g.x - monster.x;
+        const gz = g.z - monster.z;
+        const gd = Math.hypot(gx, gz);
+        if (gd > 0.3) {
+          mx = gx / gd * CHICKEN_WALK;
+          mz = gz / gd * CHICKEN_WALK;
+        } else {
+          monster.state = 'idle';
+          monster.goal = null;
+        }
+      }
+    }
+    if (!mx && !mz) return;
+    let x = monster.x + mx * dt;
+    let z = monster.z + mz * dt;
+    const pen = monster.pen;
+    if (pen) {
+      // A penned hen runs to the rails and no further.
+      x = Math.min(pen.cx + pen.hx, Math.max(pen.cx - pen.hx, x));
+      z = Math.min(pen.cz + pen.hz, Math.max(pen.cz - pen.hz, z));
+    } else if (Math.hypot(x - hx, z - hz) > CHICKEN_LEASH) {
+      // A meadow hen keeps to the grass round its nest (the server knows nothing of walls and water).
+      return;
+    }
+    monster.x = x;
+    monster.z = z;
+    monster.yaw = Math.atan2(mx, mz);
   }
 
   /**

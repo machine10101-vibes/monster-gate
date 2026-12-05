@@ -434,6 +434,12 @@ export class Player {
     this.game.onPlayerDeath();
   }
 
+  /** The flash of a hunter arriving by waygate, tome or ship, at their feet. */
+  arriveFx() {
+    const p = this.pos;
+    this.game.fx.burst(p.x, p.y + 1.2, p.z, [0xd6f3ff, 0xffffff, 0x6fd6ff], 18, 2.6, 0.1, 0.5);
+  }
+
   respawn(x, z) {
     this.dead = false;
     this.hp = this.maxHp;

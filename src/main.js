@@ -81,6 +81,7 @@ import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
 import { Journal } from './systems/journal.js';
 import { Bounties } from './systems/bounties.js';
 import { Roster, lookOptions } from './systems/roster.js';
+import { cloudClock, worldHour, worldSeconds } from './world/worldClock.js';
 import { blocksShield } from './entities/weaponCombat.js';
 import { CharacterSelect } from './ui/charselect.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from './data/skills.js';
@@ -4475,7 +4476,9 @@ class Game {
     this.snapCamera();
     this.hud.closePanel();
     this.audio.portal();
-    this.fx.burst(dest.x, y + 1.2, dest.z, [0xd6f3ff, 0xffffff, 0x6fd6ff], 18, 2.6, 0.1, 0.5);
+    // The arrival flash, which other hunters see too (the act's journey count, src/net/hunterAct.js).
+    this.player.warpSeq = (this.player.warpSeq || 0) + 1;
+    this.player.arriveFx();
     const banner = dest.banner || ['Travel', dest.name];
     this.hud.banner(banner[0], banner[1], 2400);
   }
@@ -5830,7 +5833,8 @@ class Game {
     this.syncGearReport(dt);
 
     // Debug cloudshadow=strong only: freeze lighting for screenshots. Never saved.
-    if (this.started && !(this.debug && this.sky?.cloudShadowStrong)) this.sky.setHour(this.sky.hour + rawDt / 50);
+    // The hour is World 1's (src/world/worldClock.js): every hunter has the same sky at the same moment.
+    if (this.started && !(this.debug && this.sky?.cloudShadowStrong)) this.sky.setHour(worldHour());
 
     if (!this.campParked) this.player.update(dt);
     if (!this.campParked) tickEnchants(this, dt);
@@ -5919,10 +5923,12 @@ class Game {
       }
     }
     if (!this.campParked) {
-      for (const n of this.ambient.npcs) n.update(dt, t);
+      // Village life runs on the world clock, so every hunter sees the same folk, cows and butterflies.
+      const wt = worldSeconds();
+      for (const n of this.ambient.npcs) n.update(dt, t, wt);
       for (const f of this.ambient.fowl) f.update(dt, t);
-      for (const c of this.ambient.cows || []) c.update(dt, t);
-      for (const b of this.ambient.butterflies) b.update(dt);
+      for (const c of this.ambient.cows || []) c.update(dt, t, wt);
+      for (const b of this.ambient.butterflies) b.update(dt, wt);
       this.emitVillageSmoke(dt);
     }
     this.updateProjectiles(dt);
@@ -5936,7 +5942,8 @@ class Game {
     this.sky.chill = this.chill;
     this.sky.ember = this.ember;
     if (this.mmo || this.worldView) this.sky.cloudShadowStrong = false;
-    this.sky.update(dt, t, this.camera.position.clone().lerp(this.cam.look, 0.5), this.camera);
+    // Clouds drift on the world clock too, so their shadows cross the same ground for everyone.
+    this.sky.update(dt, cloudClock(), this.camera.position.clone().lerp(this.cam.look, 0.5), this.camera);
     this.syncViewDistance();
     if (!this.campParked) {
       this.snowfall.update(dt, t, this.camera.position, this.world.realm === 'cave' || this.world.realm === 'rift' ? 0 : this.chill);

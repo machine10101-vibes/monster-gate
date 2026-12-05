@@ -195,7 +195,7 @@ A hunter with no frames for 30 s is disconnected.
 { "v": 1, "type": "welcome", "protocol": 1, "tickHz": 15, "aoi": 96, "aoiNear": 32, "farHz": 4, "zoneCap": 150, "resumeToken": "…", "resumed": false, "you": { "id": "u_…", "name": "Hunter", "guest": false, "user_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" }, "features": ["friends", "party", "whisper", "block"] }
 ```
 
-`features` is always that list, in that order, so the client can leave Online-only mode. `you.user_id` is the account id from the login token (`auth.users.id`), never a wallet address. After `welcome` the server also pushes `friend_list` and `party_state` (`party: null` when the hunter is not in a party).
+`world_ms` is the world clock (server milliseconds). Every client sets the hour of the day, the cloud drift and the village folk's comings and goings by it (`src/world/worldClock.js`), so hunters in the same place see the same sky. `features` is always that list, in that order, so the client can leave Online-only mode. `you.user_id` is the account id from the login token (`auth.users.id`), never a wallet address. After `welcome` the server also pushes `friend_list` and `party_state` (`party: null` when the hunter is not in a party).
 
 ### snapshot
 
@@ -239,8 +239,10 @@ AOI patch. Nearby hunters (≤ 32 units) are considered at 15 Hz; the outer ring
 ### pong
 
 ```json
-{ "v": 1, "type": "pong", "t": 1731500000000 }
+{ "v": 1, "type": "pong", "t": 1731500000000, "world_ms": 1731500000042 }
 ```
+
+`t` echoes the ping; `world_ms` is the world clock when the server answered (the client halves out the round trip).
 
 ### friend_request / friend_accept / friend_decline / friend_remove / friend_list
 

@@ -40,6 +40,7 @@ import { clamp, lerp, RNG } from '../engine/voxel.js';
 import { statusFx } from '../systems/skillfx.js';
 import { debugTankHpLabel } from '../debug/flags.js';
 import { ZONE, GATE, TOWN, WATER_Y, CENTER, MINE, LAKE } from '../world/terrain.js';
+import { CHICKEN_NESTS, CHICKEN_RESPAWN } from '../data/chickens.js';
 
 /** Damage numbers further than this from the hunter are not shown. */
 export const DAMAGE_TEXT_RANGE = 45;
@@ -97,11 +98,6 @@ const DRAGON_AIR_PLAN = [
 ];
 const AIR_STATES = new Set(['ascend', 'air', 'descend']);
 
-const CHICKEN_NESTS = [
-  [93, 88], [97, 91], [101, 88], [105, 91], [94, 94], [99, 95], [103, 95],
-  [70, 96], [64, 98], [86, 98], [78, 106], [56, 94],
-];
-const CHICKEN_RESPAWN = 4;
 
 export const DEFS = {
   chicken: { name: 'Chicken', hp: 8, radius: 0.42, speed: 3.4, dmg: 0, gold: [1, 2], aggro: 0, build: buildFowl },
@@ -2324,11 +2320,12 @@ export class Spawner {
 
   update(dt) {
     if (this.game.net?.role === 'guest') return;
-    this.fillChickens(dt);
+    // On World 1 the world runs the hens too (src/data/chickens.js): no browser keeps a flock of its own.
     if (worldCombatLive(this.game)) {
       this.cullLocalOnlineMobs();
       return;
     }
+    this.fillChickens(dt);
     this.fillKnights(dt);
     if (this.game.world?.realm === 'cave' || this.game.world?.realm === 'rift') return;
     const g = this.game;
