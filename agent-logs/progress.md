@@ -1651,3 +1651,15 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Not fixed (stated in sweep-build.md):** Volcanum's and the Yeti King's ceiling spikes (client-run per hunter); items dropped from the bag (needs a server ground-item list); the storage crate lid; particle-level snow, ash and smoke.
 
 **Commit / deploy:** committed on the worktree branch; not pushed, not merged, not deployed.
+
+## 2026-12-05 — Volcanum's and the Yeti King's ceiling spikes run by World 1
+
+**Task:** the ceiling-spike volleys were rolled, aimed and judged by each fighting hunter's own browser (each saw their own volley, hurt only by their own). Make World 1 run them so every hunter sees the same volley and the hits are the server's. Notes: `agent-logs/spikes-build.md`; screenshots `agent-logs/spikes-shots/`.
+
+**Change:** shared `src/data/ceilingSpikes.js` (constants, targets for every hunter in the chamber, roll, hit test, wire form and check) and `src/data/denPlans.js` (the two dens' floor plans, moved from `src/world/` so the server can read them); `server/world.js` `tickCeilingSpikes` rolls each volley, sends `ceiling_spikes` to everyone nearby and judges each spike as it shatters through `hurtByMonster` (now with an optional knock-back point); the client only draws told volleys (`showCeilingVolley`, timed on the world clock) and applies the knock-back from `monster_hit`. No local volley or local spike damage is left.
+
+**Verification:** `npm test` 1183/1183; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Two browsers in Volcanum's chamber and in the Yeti King's hall: the same volleys (2 of 2 each), the same spikes in the same places with the same turn and size, one World 1 hit per hunter per volley from the spike on them.
+
+**Not verified / not matching:** rolling or blocking does not avoid a spike on World 1 (as for every World 1 monster blow); no full moving fight was run in the browsers; `npm run test:persistence` not run (no persistence change); live server not deployed.
+
+**Commit / deploy:** committed on the worktree branch only; not pushed, not deployed.

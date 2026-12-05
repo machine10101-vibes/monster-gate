@@ -859,3 +859,27 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Root cause:** the test, not the hen: during the earlier 86 ticks the penned hen pottered to a random spot in its pen, sometimes west of the hunter, so it then fled west (correctly) and never passed x 3.5. It passed alone earlier by luck of the dice.
 - **Retry reason:** the test puts the penned hen back by the east rail before the chase.
 - **Outcome:** the file passed 8 runs out of 8; full suite rerun below in `agent-logs/sweep-build.md`.
+
+## 2026-12-05 — Ceiling spikes run by World 1, iteration 1
+- **Task:** client tests for the server-run ceiling spikes (`tests/ceiling-spikes-client.test.js`).
+- **Attempted approach:** a fake `Player` built with `Object.assign(Object.create(Player.prototype), { facing: ... })`; a volley heard a minute late clamped to `warn + rest`.
+- **Exact error:** `TypeError: Cannot set property facing of #<Player> which has only a getter`; and `AssertionError: expected 0, actual 3` (a stale volley still drew 3 spikes).
+- **Root cause:** `facing` is a getter on `Player` (the test's fault); the clamp let every spike after the first start just under its end (a real bug in `showCeilingVolley`).
+- **Retry reason:** the fixture sets `yaw`; `showCeilingVolley` measures lateness unclamped and skips spikes already over.
+- **Outcome:** 5/5 pass.
+
+## 2026-12-05 — Ceiling spikes run by World 1, iteration 2
+- **Task:** two-browser check in Volcanum's chamber.
+- **Attempted approach:** the shared probe with vite on port 4193 (`server.port` without `strictPort`).
+- **Exact error:** `Port 4193 is in use, trying another one...`; the pages still opened `http://127.0.0.1:4193`, so they were served by another builder's vite (old code): each screen rolled its own volley around its own hunter (`same spikes on both screens: false`). Earlier run: `page.waitForFunction: Timeout 120000ms exceeded` and a page reset after the hunters' World 1 health ran out.
+- **Root cause:** the probe, not the game: it navigated to the port it asked for, not the one vite got; and it did not keep the hunters' server health up.
+- **Retry reason:** vite now starts first with `strictPort: true` on 4317, the world's allowed origin follows it; the probe keeps both sessions' health at 5000 and compares the volley both screens heard by its `at`.
+- **Outcome:** see `agent-logs/spikes-build.md`.
+
+## 2026-12-05 — Ceiling spikes run by World 1, iteration 3
+- **Task:** two-browser check, Volcanum's chamber (run 3) and the Yeti King's hall (run 1).
+- **Attempted approach:** the probe placed Ann in the chamber, then loaded Bea, and only then started keeping both World 1 health values at 5000.
+- **Exact error:** `ANN at fall []`; Ann's screen showed blue sky; `Ann state {"realm":"over",...,"x":72,"z":73}` (respawned at Oakhollow) while Bea stayed in the den. Also once `page.evaluate: Target crashed` while another builder's probe was using the sandbox's memory.
+- **Root cause:** the probe: Ann is a fresh 20-health guest, and in the seconds before the health guard started the first volley (rolled with only Ann in the chamber) killed her through World 1, which is the game working as meant. The crash was memory.
+- **Retry reason:** the health guard starts before either hunter enters the den; probes run only when no other probe is running.
+- **Outcome:** see `agent-logs/spikes-build.md`.

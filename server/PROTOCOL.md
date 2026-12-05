@@ -244,6 +244,18 @@ AOI patch. Nearby hunters (≤ 32 units) are considered at 15 Hz; the outer ring
 
 `t` echoes the ping; `world_ms` is the world clock when the server answered (the client halves out the round trip).
 
+### ceiling_spikes
+
+```json
+{ "v": 1, "type": "ceiling_spikes", "id": "volcanum_0", "den": "volcano", "at": 1731500000042, "s": [[1026.4, 838.1, 0, 2.31, 1.12], [1029.9, 841.7, 0.16, 5.02, 0.97]] }
+```
+
+A volley of Volcanum's (`den: "volcano"`) or the Yeti King's (`den: "ice"`) ceiling spikes, rolled by World 1 and sent
+to every hunter whose area holds the lord. `at` is the world clock when it was rolled; each spike is
+`[x, z, delay, rot, scale]`: its circle shows `delay` seconds after `at` and it shatters `CEILING_SPIKES.warn` seconds
+later (src/data/ceilingSpikes.js). The server judges the hits itself when each spike shatters: a hunter inside the
+circle gets a `monster_hit` from the lord carrying `kx`, `kz` (the spike) and `kn` (knock-back strength).
+
 ### friend_request / friend_accept / friend_decline / friend_remove / friend_list
 
 Friends are keyed by account `user_id`. Lookup by hunter `name` is resolved server-side (case-insensitive, trimmed, 16 characters). An empty, whitespace-only, or otherwise invalid `name` is `error` `name` — it is never treated as "Hunter". Guests cannot use friends (`error` `auth`). A hunter may have at most **100** accepted friends (pending outgoing requests count toward the cap too).
