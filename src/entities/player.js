@@ -30,6 +30,42 @@ function ease(t) {
   return t * t * (3 - 2 * t);
 }
 
+const mix3 = (wr, wt, wo, r, t, o) => r * wr + t * wt + o * wo;
+
+/**
+ * The dodge roll's pose at u (0..1 of the roll), in three beats:
+ *  - reach (to ~0.25): the arms are thrown forward and up, nearly straight, the body dives forward off the front foot;
+ *  - tuck (~0.2 to ~0.8): chin to the chest, knees pulled up, forearms wrapped in; the body turns over;
+ *  - open (from ~0.75): the legs come down to plant, the arms out a little for balance, the hunter rises.
+ * Angles: shoulder (upper arm forward is negative), elbow bend, legs (thigh forward is negative), knee bend,
+ * lean forward and head down positive; spin is the fraction of the forward turn.
+ */
+export function rollPose(u) {
+  const t = clamp(u, 0, 1);
+  const reach = 1 - ease(clamp((t - 0.14) / 0.14, 0, 1));
+  const tuckIn = ease(clamp((t - 0.12) / 0.16, 0, 1));
+  const tuckOut = ease(clamp((t - 0.7) / 0.22, 0, 1));
+  const wr = reach * (1 - tuckIn * 0.5);
+  const wt = Math.max(0, tuckIn * (1 - tuckOut) * (1 - wr));
+  const wo = Math.max(0, 1 - wr - wt);
+  const tuck = wt;
+  return {
+    reach: wr,
+    tuck,
+    spin: ease(clamp((t - 0.1) / 0.8, 0, 1)),
+    shoulder: mix3(wr, wt, wo, -2.3, -1.25, -0.55),
+    elbow: mix3(wr, wt, wo, 0.12, 1.95, 0.55),
+    spread: mix3(wr, wt, wo, 0.08, 0.32, 0.22),
+    legL: mix3(wr, wt, wo, -0.7, -1.75, -0.45),
+    legR: mix3(wr, wt, wo, 0.55, -1.6, -0.2),
+    kneeL: mix3(wr, wt, wo, 0.5, 2.3, 0.95),
+    kneeR: mix3(wr, wt, wo, 0.25, 2.2, 0.7),
+    lean: mix3(wr, wt, wo, 0.6, 0.65, 0.15),
+    head: mix3(wr, wt, wo, 0.1, 0.65, 0.05),
+    crouch: mix3(wr, wt, wo, 0.06, 0.3, 0.16),
+  };
+}
+
 export class Player {
   constructor(game) {
     this.game = game;
@@ -1612,20 +1648,25 @@ export class Player {
         break;
       }
       case 'roll': {
-        const tt = clamp(this.stateT / this.stateDur, 0, 1);
-        pivotX = ease(tt) * TAU;
-        armR = -1.8;
-        armL = -1.8;
-        armLz = 0.3;
-        armRz = -0.3;
-        legL = 1.35;
-        legR = 1.35;
-        crouch = 0.24 * Math.sin(tt * Math.PI);
-        lean = 0;
+        // A dodge roll in three beats: the arms are thrown forward as the hunter dives, then chin down, knees to
+        // the chest and arms wrapped in for the tumble, then the legs plant and the hunter comes up (rollPose).
+        const r = rollPose(clamp(this.stateT / this.stateDur, 0, 1));
+        this.rollJoint = r;
+        pivotX = r.spin * TAU;
+        // The shoulder lands on armR + eR (the elbow override below), so the elbow is taken back out here.
+        armR = r.shoulder - r.elbow;
+        armL = r.shoulder - r.elbow;
+        armRz = -r.spread;
+        armLz = r.spread;
+        legL = r.legL;
+        legR = r.legR;
+        crouch = r.crouch;
+        lean = r.lean;
+        headPitch = r.head;
         tilt = 0;
         torsoYaw = 0;
-        pivotY = 0.55 - 0.1 * Math.sin(tt * Math.PI);
-        rate = 40;
+        pivotY = 0.55 - 0.16 * r.tuck;
+        rate = 46;
         break;
       }
       case 'stagger': {
@@ -1937,8 +1978,8 @@ export class Player {
       eR = heldFamily === 'bow' || heldFamily === 'crossbow' ? 0.1 : eR;
     }
     if (this.state === 'roll') {
-      eR = 1.6;
-      eL = 1.6;
+      eR = this.rollJoint?.elbow ?? 1.6;
+      eL = eR;
     } else if (this.state === 'dead') {
       eR = 0.5;
       eL = 0.5;
@@ -1964,8 +2005,8 @@ export class Player {
     }
     let flex = 0;
     if (this.state === 'roll') {
-      kL = 1.5;
-      kR = 1.5;
+      kL = this.rollJoint?.kneeL ?? 1.5;
+      kR = this.rollJoint?.kneeR ?? 1.5;
     } else if (this.state === 'dead') {
       kL = 1.3 * (crouch / 0.16 || 0);
       kR = 0.6 * (crouch / 0.16 || 0);
@@ -2096,8 +2137,9 @@ export class Player {
 
     // The stride is already a smooth curve; a stiff spring keeps the planted foot under the ground speed.
     const striding = locomoting && mv > 0.2;
-    const legW = striding ? 70 : this.state === 'attack' ? 30 : 26;
-    const kneeW = striding ? 70 : 30;
+    const rolling = this.state === 'roll';
+    const legW = striding ? 70 : rolling ? 48 : this.state === 'attack' ? 30 : 26;
+    const kneeW = striding ? 70 : rolling ? 48 : 30;
     m.legL.rotation.x = sp.step('legL', legL, dt, legW, striding ? 1 : 0.85);
     m.legR.rotation.x = sp.step('legR', legR, dt, legW, striding ? 1 : 0.85);
     m.kneeL.rotation.x = sp.step('kL', kL, dt, kneeW, striding ? 1 : 0.8);

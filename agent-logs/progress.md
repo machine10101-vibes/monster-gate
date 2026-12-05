@@ -1720,3 +1720,13 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Still different between screens:** network delay (~0.1–0.3 s) on everything another hunter does; spot-keyed sparks can differ when the spot lies on a half-block boundary; graphics quality setting changes particle density and draw distance per device; monster legs' stride phase is counted per screen; solo-only boss attack effects (yeti spikes/breath, knight fire line, volcanum lava, sandworm sand, grandiose hazards) are not drawn on World 1 for anyone; dropped stacks live in World 1 memory (a restart clears them); non-boss dropped gear needs migration `20261205210000_world_reward_ground_items.sql` + `GROUND_GEAR_GRANTS=1`.
 
 **Commit / deploy:** pushed to the branch; not merged to main; World 1 not redeployed; migration not applied (awaiting owner's go-ahead).
+
+## 2026-12-05 — Dodge roll: arms thrown forward, tuck and roll
+
+**Task:** owner: the roll should throw the arms forward, then tuck and roll like a real dodge roll; the arms stayed down and only the head tucked.
+
+**Cause:** the roll set the shoulders to -1.8 and the elbow bend to +1.6, and the shoulder target is their sum, so the upper arm stayed at -0.2 (down); legs and head held one fixed pose for the whole roll.
+
+**Change:** `rollPose(u)` in `src/entities/player.js`: reach (arms forward and up, nearly straight, body diving off the front foot), tuck (chin down, knees to the chest, forearms wrapped in while the body turns over), open (legs plant, arms out for balance, the hunter rises). The same code draws other hunters' rolls on every screen.
+
+**Verification:** `npm test` 1249/1249 (new roll test in `tests/hunter-motion.test.js`); `npx vite build` ok; smoke ok; `npm run test:persistence` 41/41; browser frames of the roll at eight moments: `agent-logs/same-view-shots/dodge-roll-sequence.png`.

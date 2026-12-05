@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { Player } from '../src/entities/player.js';
+import { Player, rollPose } from '../src/entities/player.js';
 import { RemoteHunter } from '../src/entities/remote.js';
 import { gait, gaitRate } from '../src/entities/hunterGait.js';
 
@@ -159,4 +159,29 @@ test('other hunters are drawn by the local hunter\'s own code, and stride with o
     }
   }
   assert.ok(frames > 40 && opposed === frames, 'legs alternate');
+});
+
+test('a dodge roll throws the arms forward, then tucks chin and knees, then comes up on its feet', () => {
+  const player = newPlayer();
+  player.setLook({});
+  player.setSheath('blade');
+  player.setHeld('blade');
+  run(player, 0.5);
+  player.state = 'roll';
+  player.stateT = 0;
+  player.stateDur = 0.42;
+  const m = player.model;
+  const seen = [];
+  for (let i = 0; i < 26; i++) {
+    run(player, DT);
+    seen.push({ u: player.stateT / 0.42, arm: m.armR.rotation.x, elbow: m.elbowR.rotation.x, head: m.head.rotation.x, knee: m.kneeL.rotation.x, thigh: m.legL.rotation.x, turn: player.pivot.rotation.x });
+  }
+  const reach = seen.filter((f) => f.u > 0.1 && f.u < 0.22);
+  assert.ok(reach.some((f) => f.arm < -1.9 && f.elbow > -0.5), 'arms thrown forward, nearly straight, as the dive starts');
+  const tuck = seen.filter((f) => f.u > 0.4 && f.u < 0.7);
+  assert.ok(tuck.length && tuck.every((f) => f.head > 0.35 && f.knee > 1.9 && f.thigh < -1.4), 'chin down and knees to the chest through the turn');
+  assert.ok(tuck.every((f) => f.elbow < -1.5), 'arms wrapped in while tucked');
+  assert.ok(seen.at(-1).turn > 6, 'a full forward turn');
+  const end = rollPose(1);
+  assert.ok(end.tuck < 0.05 && end.kneeL < 1.2 && end.shoulder > -0.8, 'opens out to stand at the end');
 });
