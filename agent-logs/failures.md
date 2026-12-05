@@ -652,3 +652,19 @@
 - **Root cause:** the Falenstine sailor NPC Jessa Wren stands at local (100, 172), exactly on the stair's landing, and her collider blocked the straight walk.
 - **Retry reason:** found by listing colliders and NPCs at the landing.
 - **Outcome:** fixed. The stair moved along the quay to local (110, 168). Entering and leaving were then verified in the browser.
+
+## 2026-12-05 — Task P: Casindora fishing spots, no lake spots found
+- **Task:** add habitat-correct fishing spots across Casindora. **Iteration:** 1.
+- **Attempted approach:** a scratchpad search pairing a bank cell with deep water exactly 2.6 cells away.
+- **Exact error:** `glasmere 0 []`, `hollowmere 0 []`, `emerald 0 []`, `sunwell 0 []`: no candidate pairs on any lake.
+- **Root cause:** every Casindora lake has a band of wadeable shallows 4 to 7 cells wide between the bank and deep water, so deep water is never 2.6 cells from dry ground.
+- **Retry reason:** a shore profile (H, kind, wet per cell) showed the shallow band.
+- **Outcome:** fixed. The search now looks 2.6 to 5.6 cells out and also requires the bank to be at least 0.1 above the water. All lakes then had pairs. Skymere Tarn is left out: its banks are cliffs with no walkable bank.
+
+## 2026-12-05 — Task P: tree beside a Frostmere ice hole
+- **Task:** as above. **Iteration:** 2.
+- **Attempted approach:** the dressing kept only the bank and the midpoint between bank and water clear.
+- **Exact error:** none in the checks (all 36 spots targeted correctly). The screenshot of `fish_cas_10` showed a dead tree growing about 2 cells from the hole.
+- **Root cause:** frozen Frostmere is dressed like land, so trees grow on the ice, and the hole itself was not claimed.
+- **Retry reason:** seen in the screenshot.
+- **Outcome:** fixed. The dressing now also claims the water point (4 cells for an ice hole). A re-check found no trees within 4 cells of any hole, and the hole matches Glimmerfrost's.

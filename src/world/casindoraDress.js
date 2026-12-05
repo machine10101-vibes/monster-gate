@@ -6,6 +6,7 @@ import { casindoraModels, buildStoneBridge } from './casindoraModels.js';
 import { spawnRealmFolk } from '../entities/ambient.js';
 import { dressTown } from './casindoraTowns.js';
 import { casindoraTownModels } from './casindoraTownModels.js';
+import { CAS_FISH_SPOTS } from '../data/casindoraFishing.js';
 
 /**
  * Dressing for one streamed Casindora tile: the plants and rocks of its biomes, then whatever of the plan stands on
@@ -115,6 +116,19 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
     const hd = (p.z1 - p.z0) / 2;
     dressPad(p, { lx, lz, hw, hd, C, M, put, solid, claim, yAt, data, idx, inTile, after, world, WX, WZ, ctx });
     yield;
+  }
+
+  // The fishing banks (src/data/casindoraFishing.js): nothing grows or stands where a hunter fishes.
+  for (const f of CAS_FISH_SPOTS) {
+    const X = f.standX - CAS_ORIGIN.x;
+    const Z = f.standZ - CAS_ORIGIN.z;
+    if (!within(X, Z, box, 4)) continue;
+    const [lx, lz] = L(X, Z);
+    claim(lx, lz, 3);
+    const [wx, wz] = L(f.x - CAS_ORIGIN.x, f.z - CAS_ORIGIN.z);
+    claim((lx + wx) / 2, (lz + wz) / 2, 2);
+    // An ice hole is cut in open ice, clear of the trees that grow on frozen Frostmere.
+    claim(wx, wz, f.water === 'ice' ? 4 : 2);
   }
 
   for (const b of plan.bridges) {

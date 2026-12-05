@@ -18,6 +18,7 @@ import { BUDGE_NEST, inBudgeNest, budgeNestFloor } from '../src/data/budgeNest.j
 import { VARKARN_DEN, inVarkarnDen } from '../src/data/varkarnDen.js';
 import { TIDE_DEN, inTideDen } from '../src/data/tideDen.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
+import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
 import { inKeep } from '../src/data/falenstine.js';
 import { inRegion } from '../src/data/falenstineCountry.js';
 
@@ -421,7 +422,13 @@ function fishSpots() {
     spot.charter = true;
     return spot;
   });
-  return [...lake, ...river, ...ice, ...sea, ...charter];
+  // Casindora (src/data/casindoraFishing.js): every spot catches only what lives in its water.
+  const casindora = CAS_FISH_SPOTS.map((s) => {
+    const spot = node(s.id, s.kind, s.catches[0], s.x, s.z, s.y, 'Casindora', NODE_RESPAWN[s.catches[0]] ?? 15);
+    spot.catches = [...s.catches];
+    return spot;
+  });
+  return [...lake, ...river, ...ice, ...sea, ...charter, ...casindora];
 }
 
 export function createNodes() {

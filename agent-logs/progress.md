@@ -1414,3 +1414,21 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Not run: `npm run test:persistence` (persistence untouched). Online World 1 play in a browser was not run; server-side monsters and nodes are covered by tests.
 
 **Commit:** see git log on `ccr-81a4e261-p4hmfr`. **Deployment:** not published.
+
+## 2026-12-05 — Task P: fishing spots on Casindora, matched to their water
+**Done:** 36 spots in `src/data/casindoraFishing.js`, shared by the client (`gatherSite.js`, `buildCasindoraFishing`) and the server (`fishSpots()`, ids `fish_cas_0..35`).
+- Lakes (shrimp nets, trout rods): Glasmere ×4, Hollowmere, the Emerald Pool, Sunwell Oasis, and the Westdown and Eastdown ponds near Falenstine, ×2 each.
+- Frozen Frostmere: 3 ice holes (pike, sturgeon).
+- Rivers (pikeminnow nets, salmon rods): the Aldwater, Vinewater, Coldbrook, Saltwash and Mirewater ×2 each, and 1 salmon rod above Aldwater Falls.
+- River mouths: baitfish nets at the Aldwater, Coldbrook and Mirewater mouths.
+- Sea (tuna, stingray, tiger shark): 3 off Saltmere's shore and 2 off Falenstine's west harbour quay.
+- No sea fish in lakes or rivers. The spots were found from the terrain itself: deep water of the right kind, and a dry, flat, walkable bank above it, away from towns, bridges and waterfalls. The dressing keeps the banks and holes clear.
+
+**Verification (run):**
+- `npx vite build`: ok.
+- `npm test`: 1026/1026, including the new `tests/casindora-fishing.test.js` (6 tests). They cover habitat and tool per fish, water kind under each spot, a dry walkable bank, server nodes, and `gatherYield` refusing other fish.
+- Server tests 120/120. Smoke ok.
+- Browser: stood on all 36 banks. Every one is playable and not blocked by colliders, ground matches standY within 0.3, and `findTarget()` picks that exact spot. Screenshots of Glasmere, the Frostmere holes (re-checked after the tree fix), the Westdown pond and the Falenstine harbour. No page errors.
+- Not run: `npm run test:persistence` (persistence untouched). Catching a fish online on World 1 was not run in a browser; it is covered by the server tests.
+
+**Commit:** see git log on `ccr-81a4e261-p4hmfr`. **Deployment:** not published.
