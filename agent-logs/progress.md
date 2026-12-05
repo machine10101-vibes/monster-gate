@@ -1692,3 +1692,7 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 ## 2026-12-05 removed manual transaction-id check from the pay window
 - Gate Pass and character slot windows no longer show "Already paid? Paste the transaction hash" + Check transaction; Check for payment now and the auto-watch remain. Tests 30/30; headless CRO slot flow passes.
 - PR #440 merged (c13bec4); Pages publish succeeded. Pay windows show no vault address or manual tx field: payment is only through the in-game wallet Buy button.
+
+## 2026-12-05 CRO/SOL on phones
+- Phone browsers have no injected wallet, so CRO said "No Cronos wallet found". Added src/wallet/walletConnect.js: WalletConnect (EthereumProvider 2.17.0 from esm.sh/jsDelivr, chains [25], own bottom sheet with cryptowallet:// and metamask:// links, approve sheet for the payment). Needs WALLETCONNECT_PROJECT_ID (owner creating at cloud.reown.com). Without it, phones get open-in-wallet links (MetaMask; Phantom/Solflare for SOL) and Onchain browser instructions.
+- Verified in headless Chrome with an iPhone user agent and a mocked WalletConnect module: connect sheet -> quote -> approve sheet -> eth_sendTransaction -> watch -> activated. Fallback links verified with WalletConnect off. Not verified against the real WalletConnect relay or a real phone (sandbox has no network to esm.sh).

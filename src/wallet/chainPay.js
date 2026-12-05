@@ -6,6 +6,10 @@
  * data field on Cronos and as a Memo instruction on Solana. The server matches the payment to the quote by
  * that memo, so the exact quote is paid even if the window is closed before the hash comes back.
  */
+import {
+  connectWalletConnect, isMobileDevice, isWalletConnect, showOpenInWallet, walletConnectEnabled, walletConnectRequest,
+} from './walletConnect.js';
+
 export const CRO_VAULT = '0x68a42935ee376ef1442581fdd23a021055966cca';
 export const SOL_VAULT = '6dmC3FVKFiqFjJNmo5oSHwBdKtk7Jbr46B7rFaB63hkM';
 const MEMO_PROGRAM = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
@@ -36,6 +40,21 @@ export function evmProvider() {
   return list.find((p) => p.isDeficonnectProvider || p.isCryptoCom) || list.find((p) => p.isMetaMask) || list[0];
 }
 
+/** The wallet that last connected for CRO: the injected one, or the phone wallet over WalletConnect. */
+let activeEvm = null;
+
+/** An injected wallet, or on a phone the Cronos wallet app over WalletConnect. */
+async function resolveEvm() {
+  const injected = evmProvider();
+  if (injected) return injected;
+  if (isMobileDevice() && walletConnectEnabled()) return connectWalletConnect();
+  if (isMobileDevice()) {
+    showOpenInWallet('cro');
+    throw new Error('Open Monster Gate inside your Crypto.com Onchain or MetaMask app to pay in CRO.');
+  }
+  throw new Error('No Cronos wallet found. Install MetaMask or the Crypto.com Onchain extension, or open Monster Gate in your wallet app’s browser.');
+}
+
 async function ensureCronos(eth) {
   const current = await eth.request({ method: 'eth_chainId' });
   if (parseInt(current, 16) === 25) return;
@@ -54,19 +73,23 @@ async function ensureCronos(eth) {
 
 /** Ask the wallet for its account (and, for payments, move it to Cronos mainnet). Returns a lowercase 0x address. */
 export async function connectCronosWallet({ switchChain = true } = {}) {
-  const eth = evmProvider();
-  if (!eth) {
-    throw new Error('No Cronos wallet found. Install MetaMask or the Crypto.com Onchain extension, or open Monster Gate in your wallet app’s browser.');
-  }
-  let accounts;
+  let eth;
   try {
-    accounts = await eth.request({ method: 'eth_requestAccounts' });
+    eth = await resolveEvm();
   } catch (error) {
     throw walletError(error, 'Your Cronos wallet could not be connected.');
   }
+  let accounts;
+  try {
+    accounts = isWalletConnect(eth) ? eth.accounts : await eth.request({ method: 'eth_requestAccounts' });
+  } catch (error) {
+    throw walletError(error, 'Your Cronos wallet could not be connected.');
+  }
+  activeEvm = eth;
   const address = String(accounts?.[0] || '').toLowerCase();
   if (!EVM_ADDRESS.test(address)) throw new Error('Your wallet did not share a Cronos address.');
-  if (switchChain) await ensureCronos(eth);
+  // A WalletConnect session is made on Cronos mainnet only, so there is nothing to switch.
+  if (switchChain && !isWalletConnect(eth)) await ensureCronos(eth);
   return address;
 }
 
@@ -80,10 +103,13 @@ export async function sendCronosPayment(quote, expectedPayer) {
   if (value <= 0n) throw new Error('The CRO quote is invalid. Refresh the quote and try again.');
   let hash;
   try {
-    hash = await evmProvider().request({
+    const args = {
       method: 'eth_sendTransaction',
       params: [{ from, to: CRO_VAULT, value: `0x${value.toString(16)}`, data: quote.memoHex }],
-    });
+    };
+    hash = isWalletConnect(activeEvm)
+      ? await walletConnectRequest(activeEvm, args, { title: 'Approve your CRO payment', text: 'Open your wallet app, check the amount and approve, then come back here.' })
+      : await activeEvm.request(args);
   } catch (error) {
     throw walletError(error, 'The CRO payment could not be sent.');
   }
@@ -102,6 +128,10 @@ export function solanaProvider() {
 export async function connectSolanaWallet() {
   const provider = solanaProvider();
   if (!provider) {
+    if (isMobileDevice()) {
+      showOpenInWallet('sol');
+      throw new Error('Open Monster Gate inside your Phantom or Solflare app to pay in SOL.');
+    }
     throw new Error('No Solana wallet found. Install Phantom or Solflare, or open Monster Gate in your wallet app’s browser.');
   }
   let result;
