@@ -8,6 +8,10 @@ import { WATER_Y, ZONE } from '../world/terrain.js';
 import { INVENTORY_FULL } from './stacks.js';
 import { isWorldOnline } from '../net/worldPlay.js';
 import { splitTraining } from '../data/combatStats.js';
+import { voiceAt } from '../net/hunterSound.js';
+import { clockEvents, sparkDice } from '../engine/sparkDice.js';
+import { worldSeconds } from '../world/worldClock.js';
+import { FishingLine, LIGHT_AT, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip } from './gatherFx.js';
 
 /** The best smithed pickaxe the hunter owns, or null for the plain pick everyone starts with. */
 export function bestPickaxe(pr) {
@@ -20,7 +24,6 @@ export function bestPickaxe(pr) {
 }
 
 const TOOL_HELD = { mine: 'pick', net: 'fishnet', rod: 'fishrod', chop: 'axe', light: 'tinder' };
-const STRIKE_AT = 0.56;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const fmtXp = (n) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1));
@@ -38,22 +41,10 @@ export class Gathering {
     this.mat = toonMaterial({ vertexColors: true });
     this.models = {};
 
-    this.bobber = new THREE.Group();
-    const top = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.1, 0.13), new THREE.MeshBasicMaterial({ color: 0xff3a3a }));
-    const bot = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.09, 0.13), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    top.position.y = 0.06;
-    bot.position.y = -0.02;
-    this.bobber.add(top, bot);
-    this.bobber.visible = false;
-    game.scene.add(this.bobber);
-
-    const geo = new THREE.BufferGeometry();
-    this.linePts = new Float32Array(14 * 3);
-    geo.setAttribute('position', new THREE.BufferAttribute(this.linePts, 3));
-    this.line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xf6f2e4, transparent: true, opacity: 0.9 }));
-    this.line.frustumCulled = false;
-    this.line.visible = false;
-    game.scene.add(this.line);
+    // The fishing line and float: the same drawing every other screen makes of this hunter's line (gatherFx.js).
+    this.fline = new FishingLine(game.scene);
+    this.bobber = this.fline.bobber;
+    this.line = this.fline.line;
     this.tip = new THREE.Vector3();
   }
 
@@ -91,17 +82,9 @@ export class Gathering {
     g.hud.banner('Level up', `${def.name} ${level}`, 2600);
     g.hud.toast(`Congratulations! Your ${def.name} level is now ${level}.`, 3200);
     g.audio.quest();
-    const P = g.player.pos;
-    const col = parseInt(def.color.slice(1), 16);
-    g.fx.burst(P.x, P.y + 1.4, P.z, [col, 0xffffff, 0xffe9a0], 26, 4, 0.1, 1, -1, 3);
-    g.vfx.ring(P.x, P.y + 0.12, P.z, { color: col, r0: 0.3, r1: 2.8, life: 0.7, thick: 0.18, gain: 0.8 });
-    g.vfx.ring(P.x, P.y + 0.12, P.z, { color: 0xffffff, r0: 0.2, r1: 2.0, life: 0.55, thick: 0.1, gain: 0.7 });
-    for (let k = 0; k < 6; k++) {
-      setTimeout(() => {
-        const q = g.player.pos;
-        g.fx.burst(q.x + (Math.random() - 0.5) * 1.6, q.y + 2 + Math.random() * 1.3, q.z + (Math.random() - 0.5) * 1.6, [col, 0xffffff, 0xffe9a0], 10, 2.4, 0.08, 0.8, 1.5, 0.4);
-      }, 120 + k * 110);
-    }
+    // The burst is in the world, so every hunter nearby sees it as well (onGatherFx on their screens).
+    levelUpFx(g, g.player.pos, def.color);
+    g.mmo?.sendGatherFx?.('lvl', { id });
   }
 
   flushDrops(dt) {
@@ -391,20 +374,10 @@ export class Gathering {
       this.cancel();
       return;
     }
-    const f = g.player.facing;
-    const hx = g.player.pos.x + f.x * 1.1;
-    const hz = g.player.pos.z + f.z * 1.1;
-    const hy = n.y + 0.7;
-    g.fx.burst(hx, hy, hz, rock.spark, 8, 3.4, 0.06, 0.4, 8, 2);
-    g.fx.burst(hx, hy, hz, [0x8d939c, 0x6f747d], 4, 2.4, 0.09, 0.5, 12, 1.4);
-    g.vfx.sparks(hx, hy, hz, rock.spark, 8, 3.6, 0.07, 0.45, 8, 1.2);
-    g.vfx.flash(hx, hy, hz, rock.color, 1.6, 0.14);
+    // The sparks and the rock's flinch: other screens play the same from this hunter's stroke (gatherFx.js).
+    playGatherFx(g, 'mine', g.player, { node: n });
     g.shake(0.06);
-    g.audio.tone(1500, 0.07, 'square', 0.1, -700);
-    g.audio.noise(0.09, 0.16, 2400, 1.2);
-    g.audio.tone(210, 0.1, 'triangle', 0.14, -90, 0.015);
-    n.root.scale.set(1.04, 0.95, 1.04);
-    setTimeout(() => n.root.scale.set(1, 1, 1), 70);
+    gatherSound(g.audio, 'mine');
     // Every visible impact is one ore roll. World 1 rolls on the server; solo rolls locally.
     if (online) {
       this.gatherOnline(s);
@@ -427,11 +400,7 @@ export class Gathering {
     if (!g.mmo.gatherNode(nodeId, (result) => {
       s.serverPending = false;
       if (result?.ok) {
-        if (FISH[result.reward_id]) {
-          const fish = FISH[result.reward_id];
-          const P = g.player.pos;
-          this.flyGood(fish.id, n.x, n.y + 0.3, n.z, P.x, P.y + 1.4, P.z, 0.8);
-        }
+        // The flourish and the prize flying home come with World 1's 'gathered' word, on every screen at once (onGathered).
         if (this.session === s) this.cancel();
       }
       else if (result?.miss) {
@@ -461,7 +430,10 @@ export class Gathering {
     const g = this.game;
     const added = g.progress.addGood(id, n);
     if (added < n) {
-      g.dropStack('good', id, n - added, x, y, z);
+      // On World 1 what spills from a full bag lies on the world's ground, where every hunter nearby sees it
+      // (server/ground.js); only off-line would it be this screen's own.
+      if (g.mmo?.groundReady) g.mmo.dropToGround('good', id, n - added);
+      else g.dropStack('good', id, n - added, x, y, z);
       g.hud.toast(INVENTORY_FULL, 1800);
     }
     return added;
@@ -475,12 +447,10 @@ export class Gathering {
       if (g.bounties?.onGather(rock.ore, 1) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
       g.hud.toast(`You manage to mine some ${n.type}.`, 1800);
       g.hud.floatText(...g.screenOf(P.x, P.y + 3.7, P.z), `+1 ${GOODS[rock.ore].name}`, 'gold');
-      this.flyGood(rock.ore, n.x, n.y + 0.9, n.z, P.x, P.y + 1.3, P.z, 0.75);
     }
     this.train('mining', rock.xp, true);
     g.audio.coin();
-    g.fx.burst(n.x, n.y + 0.8, n.z, [0x8d939c, 0x6f747d, 0xb3b8c0], 14, 3.6, 0.12, 0.8, 11, 2.4);
-    g.fx.shockwave(n.x, n.y, n.z, 0xb9ae98, 1.2);
+    this.showGot('mine', n, g.player, added ? rock.ore : null);
     g.shake(0.14);
     n.ready = false;
     n.respawnT = rock.respawn;
@@ -507,29 +477,18 @@ export class Gathering {
     const g = this.game;
     const tree = s.tree;
     const n = s.node;
-    if (g.mmo?.marketReady) {
-      if (!n.ready) { this.cancel(); return; }
-      if (Math.random() <= chopChance(tree, lvl)) this.gatherOnline(s);
-      return;
-    }
     if (!n.ready) {
       this.cancel();
       return;
     }
-    const f = g.player.facing;
-    const hx = g.player.pos.x + f.x * 1.05;
-    const hz = g.player.pos.z + f.z * 1.05;
-    const hy = n.y + 0.85;
-    g.fx.burst(hx, hy, hz, tree.chip, 9, 3.2, 0.07, 0.45, 7, 1.6);
-    g.vfx.sparks(hx, hy, hz, tree.chip, 7, 3.2, 0.06, 0.4, 6, 1);
+    // The chips and the tree's shudder: other screens play the same from this hunter's stroke (gatherFx.js).
+    playGatherFx(g, 'chop', g.player, { node: n });
     g.shake(0.05);
-    g.audio.tone(210, 0.07, 'triangle', 0.16, -70);
-    g.audio.noise(0.07, 0.14, 900, 0.7);
-    const lean = Math.random() < 0.5 ? -1 : 1;
-    n.full.rotation.z = lean * 0.07;
-    setTimeout(() => {
-      if (n.full) n.full.rotation.z = 0;
-    }, 80);
+    gatherSound(g.audio, 'chop');
+    if (g.mmo?.marketReady) {
+      if (Math.random() <= chopChance(tree, lvl)) this.gatherOnline(s);
+      return;
+    }
     if (Math.random() > chopChance(tree, lvl)) {
       if (Math.random() < 0.35) g.hud.toast(`You swing your axe at the ${tree.name.toLowerCase()}.`, 700);
       return;
@@ -545,18 +504,17 @@ export class Gathering {
       if (g.bounties?.onGather(tree.log, 1) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
       g.hud.toast(`You get some ${GOODS[tree.log].name.toLowerCase()}.`, 1800);
       g.hud.floatText(...g.screenOf(P.x, P.y + 3.7, P.z), `+1 ${GOODS[tree.log].name}`, 'gold');
-      this.flyGood(tree.log, n.x, n.y + 1.2, n.z, P.x, P.y + 1.3, P.z, 0.75);
     }
     this.train('woodcutting', tree.xp, true);
     const rare = TREE_RARES[n.type];
+    let bonus = null;
     if (rare && Math.random() < rare.chance && this.bagGood(rare.id, 1, n.x, n.y + 1.2, n.z)) {
       g.hud.toast(`Rare! The ${tree.name.toLowerCase()} weeps ${GOODS[rare.id].name.toLowerCase()}.`, 2400);
-      this.flyGood(rare.id, n.x, n.y + 1.2, n.z, P.x, P.y + 1.3, P.z, 0.9);
+      bonus = rare.id;
     }
     g.audio.tone(140, 0.14, 'triangle', 0.18, -40);
     g.audio.coin();
-    g.fx.burst(n.x, n.y + 1.6, n.z, tree.chip, 18, 3.8, 0.12, 0.9, 6, 2.2);
-    g.fx.shockwave(n.x, n.y, n.z, tree.chip[0], 1.3);
+    this.showGot('chop', n, g.player, added ? tree.log : null, bonus);
     g.shake(0.12);
     n.ready = false;
     n.respawnT = tree.respawn;
@@ -595,7 +553,7 @@ export class Gathering {
       g.hud.toast(`You have no ${GOODS[tree.log].name.toLowerCase()}.`, 1600);
       return false;
     }
-    if (this.fires.length >= 6) {
+    if (this.fires.filter((f) => f.mine).length >= 6) {
       g.hud.toast('There are too many fires burning.', 1600);
       return false;
     }
@@ -659,10 +617,9 @@ export class Gathering {
     s.prevU = s.u;
     s.u += dt / dur;
     const n = s.node;
-    if (s.prevU < 0.62 && s.u >= 0.62) {
-      g.fx.burst(n.x, n.y, n.z, [0xfff2a0, 0xffb020, 0xff6a18], 8, 2.4, 0.05, 0.4, 4, 1.4);
-      g.audio.noise(0.08, 0.1, 1800, 0.6);
-      g.audio.tone(680, 0.05, 'square', 0.05, 200);
+    if (s.prevU < LIGHT_AT && s.u >= LIGHT_AT) {
+      playGatherFx(g, 'light', g.player, { at: [n.x, n.y, n.z] });
+      gatherSound(g.audio, 'light');
       if (g.progress.good(s.log) < 1) {
         g.hud.toast('You have no logs left.', 1400);
         this.cancel();
@@ -687,9 +644,11 @@ export class Gathering {
     this.train('firemaking', s.tree.fireXp, true);
     g.progress.act('light', 1, s.log);
     const n = s.node;
-    this.spawnFire(n.x, n.y - 0.6, n.z, s.tree);
+    const fire = this.spawnFire(n.x, n.y - 0.6, n.z, s.tree, { mine: true });
+    // World 1 keeps the fire for everyone nearby, and for whoever comes by while it burns (syncFires).
+    g.mmo?.lightFire?.({ x: fire.x, y: fire.y, z: fire.z, tree: s.tree.id, rot: fire.root.rotation.y });
     g.hud.toast('The fire catches.', 1600);
-    g.audio.tone(420, 0.12, 'triangle', 0.12, 180);
+    gatherSound(g.audio, 'lit');
     g.bagDirty = true;
     this.stepOffFire(n.x, n.z);
     this.cancel();
@@ -711,7 +670,11 @@ export class Gathering {
     }
   }
 
-  spawnFire(x, y, z, tree) {
+  /**
+   * A campfire in the world. `opts.mine` marks the hunter's own; `serverId`, `life`, `age` and `rot` come with
+   * a fire World 1 tells about (another hunter's, or one already burning when this hunter came by).
+   */
+  spawnFire(x, y, z, tree, opts = {}) {
     const g = this.game;
     const built = buildCampfire(tree.id);
     const logs = this.fireGroup(built.logs);
@@ -719,13 +682,66 @@ export class Gathering {
     const root = new THREE.Group();
     root.add(logs, flame);
     root.position.set(x, y, z);
-    root.rotation.y = Math.random() * Math.PI * 2;
+    root.rotation.y = Number.isFinite(opts.rot) ? opts.rot : Math.random() * Math.PI * 2;
     g.scene.add(root);
     const light = new THREE.PointLight(0xff7a22, 2.2, 8, 1.8);
     light.position.set(x, y + 0.9, z);
     g.scene.add(light);
-    g.fx.burst(x, y + 0.5, z, [0xfff2a0, 0xff8a22, 0xfff6e0], 16, 2.8, 0.08, 0.7, 3, 2);
-    this.fires.push({ root, flame, light, x, y, z, life: tree.burn, t: 0, tree });
+    const age = Math.max(0, Number(opts.age) || 0);
+    // The flare of the fire catching, unless it was lit well before this hunter saw it.
+    if (age < 1.5) g.fx.burst(x, y + 0.5, z, [0xfff2a0, 0xff8a22, 0xfff6e0], 16, 2.8, 0.08, 0.7, 3, 2);
+    const fire = {
+      root, flame, light, x, y, z, tree,
+      life: Number.isFinite(opts.life) ? opts.life : tree.burn,
+      t: age,
+      mine: !!opts.mine,
+      serverId: opts.serverId || null,
+    };
+    this.fires.push(fire);
+    return fire;
+  }
+
+  removeFire(f, smoke = true) {
+    const g = this.game;
+    const i = this.fires.indexOf(f);
+    if (i < 0) return;
+    if (smoke) g.fx.burst(f.x, f.y + 0.3, f.z, [0x6a6a6a, 0x3a3a3a, 0xffe0b0], 10, 1.6, 0.08, 0.7, 1, 1.2);
+    g.scene.remove(f.root);
+    g.scene.remove(f.light);
+    this.fires.splice(i, 1);
+  }
+
+  /**
+   * The campfires World 1 says burn near this hunter: their own and everyone else's. A new one is lit; the
+   * hunter's own, lit a moment ago, is matched rather than drawn twice; one that has left view goes. A fire whose
+   * time is up burns out on its own clock, as it does on the lighter's screen.
+   */
+  syncFires(list) {
+    const rows = Array.isArray(list) ? list : [];
+    const seen = new Set();
+    for (const row of rows) {
+      const id = String(row?.id || '');
+      const tree = TREES[row?.tree];
+      if (!id || !tree || ![row.x, row.y, row.z].every(Number.isFinite)) continue;
+      seen.add(id);
+      if (this.fires.some((f) => f.serverId === id)) continue;
+      const life = Number(row.life);
+      const own = this.fires.find((f) => f.mine && !f.serverId && Math.hypot(f.x - row.x, f.z - row.z) < 0.75);
+      if (own) {
+        own.serverId = id;
+        if (life > 0) own.until = Date.now() + life * 1000;
+        continue;
+      }
+      if (!(life > 0)) continue;
+      const fire = this.spawnFire(row.x, row.y, row.z, tree, { serverId: id, life, age: Number(row.age) || 0, rot: Number(row.rot) });
+      fire.until = Date.now() + life * 1000;
+      // Another hunter's fire catching: the sound their screen plays (lit), heard from the fire by distance.
+      if ((Number(row.age) || 0) < 1.5) gatherSound(voiceAt(this.game, () => fire), 'lit');
+    }
+    // World 1 keeps the clock: a fire it no longer lists has burnt out (smoke, on every screen alike) or left view.
+    for (const f of [...this.fires]) {
+      if (f.serverId && !seen.has(f.serverId)) this.removeFire(f, f.life <= 1.5 || Date.now() >= (f.until || Infinity) - 2000);
+    }
   }
 
   fireGroup(parts) {
@@ -745,18 +761,19 @@ export class Gathering {
       const f = this.fires[i];
       f.t += dt;
       f.life -= dt;
-      const flick = 0.86 + Math.sin(f.t * 17) * 0.08 + Math.sin(f.t * 9.3) * 0.06;
+      // The flicker and the embers go by World 1's clock and the fire's spot: the same fire burns the same everywhere.
+      const ft = (worldSeconds() % 3600) + f.x * 1.3 + f.z * 0.7;
+      const flick = 0.86 + Math.sin(ft * 17) * 0.08 + Math.sin(ft * 9.3) * 0.06;
       f.flame.scale.set(1, flick, 1);
       f.flame.position.y = (flick - 1) * 0.15;
-      f.light.intensity = 1.5 + Math.sin(f.t * 13) * 0.45 + Math.sin(f.t * 23) * 0.2;
-      if (g.started && Math.random() < dt * 7) {
-        g.fx.burst(f.x + (Math.random() - 0.5) * 0.3, f.y + 0.7 + Math.random() * 0.4, f.z + (Math.random() - 0.5) * 0.3, [0xfff2a0, 0xff8a22, 0x6a6a6a], 1, 0.7, 0.05, 0.8, -1.2, 1.1);
+      f.light.intensity = 1.5 + Math.sin(ft * 13) * 0.45 + Math.sin(ft * 23) * 0.2;
+      if (g.started) {
+        for (const { R } of clockEvents((f.emberEv = f.emberEv || {}), 7, `fire:${Math.round(f.x * 2)}:${Math.round(f.z * 2)}`)) {
+          g.fx.burst(f.x + (R() - 0.5) * 0.3, f.y + 0.7 + R() * 0.4, f.z + (R() - 0.5) * 0.3, [0xfff2a0, 0xff8a22, 0x6a6a6a], 1, 0.7, 0.05, 0.8, -1.2, 1.1);
+        }
       }
       if (f.life > 0) continue;
-      g.fx.burst(f.x, f.y + 0.3, f.z, [0x6a6a6a, 0x3a3a3a, 0xffe0b0], 10, 1.6, 0.08, 0.7, 1, 1.2);
-      g.scene.remove(f.root);
-      g.scene.remove(f.light);
-      this.fires.splice(i, 1);
+      this.removeFire(f);
     }
   }
 
@@ -870,17 +887,16 @@ export class Gathering {
       if (burnt) {
         g.hud.toast(`You burn the ${fish.name.toLowerCase()}.`, 1600);
         g.hud.floatText(...g.screenOf(P.x, P.y + 3.4, P.z), `+1 ${GOODS[made].name}`, '');
-        g.audio.noise(0.16, 0.12, 500, 0.7);
-        g.fx.burst(s.fire.x, s.fire.y + 0.6, s.fire.z, [0x2a2a2a, 0x6a6a6a, 0xffe0b0], 10, 1.8, 0.07, 0.6, 2, 1.4);
+        gatherSound(g.audio, 'burnt');
       } else {
         g.hud.toast(`You cook the ${fish.name.toLowerCase()}.`, 1600);
-        g.audio.tone(520, 0.08, 'triangle', 0.08, 240);
-        g.fx.burst(s.fire.x, s.fire.y + 0.6, s.fire.z, [0xfff2a0, 0xff8a22, 0xffe0b0], 10, 1.8, 0.06, 0.6, 2, 1.4);
+        gatherSound(g.audio, 'cooked');
         g.hud.floatText(...g.screenOf(P.x, P.y + 3.4, P.z), `+1 ${GOODS[made].name}`, 'gold');
       }
-      this.flyGood(made, s.fire.x, s.fire.y + 0.7, s.fire.z, P.x, P.y + 1.3, P.z, 0.7);
-    } else if (burnt) g.audio.noise(0.16, 0.12, 500, 0.7);
-    else g.audio.tone(520, 0.08, 'triangle', 0.08, 240);
+      // The puff over the fire and the fish coming off it, on every screen nearby.
+      this.cookFx(s.fire, made, burnt, g.player);
+      g.mmo?.sendGatherFx?.('cook', { id: made, b: burnt ? 1 : 0 });
+    } else gatherSound(g.audio, burnt ? 'burnt' : 'cooked');
     g.bagDirty = true;
     if (g.progress.good(s.raw) < 1) this.cancel(true);
   }
@@ -897,13 +913,12 @@ export class Gathering {
     const f = p.facing;
     const tx = p.pos.x + f.x * 1.55;
     const tz = p.pos.z + f.z * 1.55;
-    if (s.prevU < 0.42 && s.u >= 0.42) {
-      g.fx.burst(tx, wy + 0.1, tz, [0xbfeaff, 0xffffff], 9, 2.2, 0.07, 0.5, -5, 1);
-      g.fx.ring(tx, wy + 0.07, tz, 0xbfeaff, 10, 1.8, 0.07, 0.5);
-      g.audio.noise(0.2, 0.12, 900, 0.8);
+    if (s.prevU < NET_DIP_AT && s.u >= NET_DIP_AT) {
+      playGatherFx(g, 'netDip', p, { at: [sp.x, wy, sp.z] });
+      gatherSound(g.audio, 'netDip');
     }
-    if (s.prevU < 0.72 && s.u >= 0.72) {
-      g.fx.burst(tx, wy + 0.2, tz, [0xbfeaff, 0xffffff], 6, 2.4, 0.05, 0.5, 8, 2);
+    if (s.prevU < NET_LIFT_AT && s.u >= NET_LIFT_AT) {
+      playGatherFx(g, 'netLift', p, { at: [sp.x, wy, sp.z] });
       s.fish = pickFish(this.usableFish(sp, lvl), lvl) || s.fish;
       const tool = this.fishingTool(s.fish);
       if (s.tool !== tool) { s.tool = tool; p.setHeld(tool); }
@@ -919,8 +934,15 @@ export class Gathering {
   }
 
   hideLine() {
-    this.bobber.visible = false;
-    this.line.visible = false;
+    this.fline.hide();
+  }
+
+  /** What another screen needs to draw this hunter's line and splashes (the act's `fl`): the water spot fished, [x, y, z]. */
+  shareLine() {
+    const s = this.session;
+    if (!s || !s.ready || (s.kind !== 'rod' && s.kind !== 'net')) return null;
+    const n = s.node;
+    return [n.x, n.y, n.z].every(Number.isFinite) ? [n.x, n.y, n.z] : null;
   }
 
   runRod(s, dt, lvl) {
@@ -933,27 +955,25 @@ export class Gathering {
     if (s.phase === 'cast') {
       s.u += dt / 1.05;
       p.gAnim = { name: 'cast', u: Math.min(1, s.u) };
-      if (s.u > 0.52) this.drawLine(s, bx, bz, Math.min(1, (s.u - 0.52) / 0.26), 0);
-      else this.hideLine();
+      this.drawLine(s, bx, bz);
       if (s.u >= 1) {
         s.phase = 'wait';
         s.t = 0;
         s.wait = fishTickTime(lvl) * rand(0.8, 1.3);
         s.nibbled = false;
-        g.fx.ring(bx, wy + 0.07, bz, 0xbfeaff, 10, 1.6, 0.07, 0.55);
-        g.fx.burst(bx, wy + 0.1, bz, [0xbfeaff, 0xffffff], 6, 2, 0.06, 0.4, -4, 1);
-        g.audio.noise(0.18, 0.1, 900, 0.8);
+        playGatherFx(g, 'land', p, { at: [bx, wy, bz] });
+        gatherSound(g.audio, 'land');
       }
     } else if (s.phase === 'wait') {
       const q = s.t / s.wait;
       let dip = 0;
       if (q > 0.55 && q < 0.95) dip = Math.max(0, Math.sin((q - 0.55) * 38)) * 0.6 * (q < 0.8 ? 0.5 : 1);
-      if (q > 0.55 && !s.nibbled) {
+      if (q > NIBBLE_AT && !s.nibbled) {
         s.nibbled = true;
-        g.fx.ring(bx, wy + 0.07, bz, 0xffffff, 8, 1.2, 0.06, 0.4);
+        playGatherFx(g, 'nibble', p, { at: [bx, wy, bz] });
       }
       p.gAnim = { name: 'wait', u: q, dip };
-      this.drawLine(s, bx, bz, 1, dip * 0.12);
+      this.drawLine(s, bx, bz);
       if (s.t >= s.wait) {
         s.fish = pickFish(this.usableFish(sp, lvl), lvl) || s.fish;
         const tool = this.fishingTool(s.fish);
@@ -962,9 +982,8 @@ export class Gathering {
           s.phase = 'bite';
           s.t = 0;
           s.u = 0;
-          g.fx.burst(bx, wy + 0.15, bz, [0xbfeaff, 0xffffff], 12, 2.8, 0.07, 0.6, -6, 2.2);
-          g.fx.ring(bx, wy + 0.07, bz, 0xbfeaff, 12, 2.2, 0.08, 0.6);
-          g.audio.tone(880, 0.08, 'triangle', 0.1, 400);
+          playGatherFx(g, 'bite', p, { at: [bx, wy, bz] });
+          gatherSound(g.audio, 'bite');
         } else {
           s.t = 0;
           s.wait = fishTickTime(lvl) * rand(0.8, 1.3);
@@ -976,7 +995,7 @@ export class Gathering {
       s.u += dt / 0.8;
       const u = Math.min(1, s.u);
       p.gAnim = { name: 'bite', u };
-      this.drawLine(s, bx, bz, 1, 0.1 * (1 - u));
+      this.drawLine(s, bx, bz);
       if (s.u >= 0.45 && !s.struck) {
         s.struck = true;
         this.caught(s, sp, bx, bz);
@@ -991,36 +1010,17 @@ export class Gathering {
   }
 
   tipWorld() {
-    const p = this.game.player;
-    p.obj.updateMatrixWorld(true);
-    this.tip.set(0, 0.08, 1.96);
-    p.model.heldSlot.localToWorld(this.tip);
-    return this.tip;
+    return rodTip(this.game.player, this.tip);
   }
 
-  drawLine(s, bx, bz, k, dip) {
-    const g = this.game;
-    const tip = this.tipWorld();
-    const t = g.time;
-    const by = s.node.y + 0.06 - dip + Math.sin(t * 2.4) * 0.025;
-    const ex = tip.x + (bx - tip.x) * k;
-    const ez = tip.z + (bz - tip.z) * k;
-    const flight = Math.sin(k * Math.PI) * 1.4;
-    const ey = tip.y + (by - tip.y) * k + (k < 1 ? flight : 0);
-    this.bobber.visible = k > 0.02;
-    this.bobber.position.set(ex, ey, ez);
-    const pts = this.linePts;
-    const n = pts.length / 3;
-    const dist = Math.hypot(ex - tip.x, ez - tip.z);
-    for (let i = 0; i < n; i++) {
-      const u = i / (n - 1);
-      const sag = Math.sin(u * Math.PI) * Math.min(0.5, dist * 0.09) * (k >= 1 ? 1 : 0.4);
-      pts[i * 3] = tip.x + (ex - tip.x) * u;
-      pts[i * 3 + 1] = tip.y + (ey - tip.y) * u - sag;
-      pts[i * 3 + 2] = tip.z + (ez - tip.z) * u;
+  /** The line as the stroke has it now (lineShape): the very drawing other screens make of this hunter's line. */
+  drawLine(s, bx, bz) {
+    const shape = lineShape(this.game.player.gAnim);
+    if (!shape) {
+      this.hideLine();
+      return;
     }
-    this.line.geometry.attributes.position.needsUpdate = true;
-    this.line.visible = true;
+    this.fline.draw(this.tipWorld(), bx, s.node.y, bz, shape.k, shape.dip, this.game.time);
   }
 
   caught(s, sp, tx, tz) {
@@ -1039,17 +1039,85 @@ export class Gathering {
       if (g.bounties?.onGather(fish.id, added) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
       g.hud.toast(fish.catchText, 1800);
       g.hud.floatText(...g.screenOf(P.x, P.y + 3.7, P.z), `+1 ${GOODS[fish.id].name}`, 'gold');
-      this.flyGood(fish.id, tx, sp.y + 0.3, tz, P.x, P.y + 1.4, P.z, 0.8);
     }
     this.train('fishing', fish.xp, true);
     g.audio.coin();
-    g.fx.burst(tx, sp.y + 0.2, tz, [0xbfeaff, 0xffffff], 14, 3.4, 0.08, 0.7, 8, 2.8);
-    g.fx.ring(tx, sp.y + 0.07, tz, 0xbfeaff, 14, 2.4, 0.08, 0.6);
+    this.showGot(s.kind, sp, g.player, added ? fish.id : null);
     g.bagDirty = true;
   }
 
+  /* ------------------------- what every screen nearby sees ------------------------- */
+
+  /**
+   * A hunter (`actor`: the local Player or another hunter's figure) won something at node `n`: the flourish at
+   * the node, then the prize (and a rare bonus) flying into them.
+   */
+  showGot(kind, n, actor, id, bonus = null) {
+    const from = gotFx(this.game, kind, n, actor);
+    if (!from || !actor?.pos) return;
+    const fishy = kind === 'rod' || kind === 'net';
+    const to = actor === this.game.player ? null : actor.pos;
+    const P = actor.pos;
+    if (id && GOODS[id]) this.flyGood(id, from[0], from[1], from[2], P.x, P.y + (fishy ? 1.4 : 1.3), P.z, fishy ? 0.8 : 0.75, to);
+    if (bonus && GOODS[bonus]) this.flyGood(bonus, from[0], from[1], from[2], P.x, P.y + 1.3, P.z, 0.9, to);
+  }
+
+  /** The puff over the fire as a fish comes off it, cooked or burnt, and the fish flying to the cook. */
+  cookFx(fire, made, burnt, actor) {
+    const g = this.game;
+    if (!fire || !actor?.pos) return;
+    g.fx.burst(fire.x, fire.y + 0.6, fire.z, burnt ? [0x2a2a2a, 0x6a6a6a, 0xffe0b0] : [0xfff2a0, 0xff8a22, 0xffe0b0], 10, 1.8, burnt ? 0.07 : 0.06, 0.6, 2, 1.4);
+    const P = actor.pos;
+    if (GOODS[made]) this.flyGood(made, fire.x, fire.y + 0.7, fire.z, P.x, P.y + 1.3, P.z, 0.7, actor === g.player ? null : P);
+  }
+
+  /** World 1 says a hunter (this one or another, `actor`) gathered from a shared node: every screen nearby plays it. */
+  onGathered(msg, actor) {
+    if (!msg || !actor?.pos) return;
+    const w = this.game.world;
+    const local = nodeByServerId(w, msg.node_id);
+    const x = Number(local?.x ?? msg.x);
+    const z = Number(local?.z ?? msg.z);
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    // A world tree's node on the server has no height of its own; this screen's world has.
+    const y = Number.isFinite(local?.y) ? local.y : (w?.heightAt?.(x, z) ?? Number(msg.y) ?? 0);
+    const kind = ['mine', 'chop', 'rod', 'net'].includes(msg.kind) ? msg.kind : 'mine';
+    this.showGot(kind, { x, y, z, type: local?.type || msg.node_type }, actor, msg.id, msg.bonus || null);
+  }
+
+  /** Another hunter's level-up or cooking, told by World 1: played on their figure with the same effects. */
+  onGatherFx(msg, actor) {
+    if (!msg || !actor?.pos) return;
+    if (msg.k === 'lvl') {
+      const def = LEVEL_SKILLS[msg.id];
+      if (def) levelUpFx(this.game, actor.pos, def.color);
+    } else if (msg.k === 'cook') {
+      const P = actor.pos;
+      let fire = null;
+      let bd = 3.8;
+      for (const f of this.fires) {
+        const d = Math.hypot(f.x - P.x, f.z - P.z);
+        if (d < bd) {
+          bd = d;
+          fire = f;
+        }
+      }
+      if (!fire) {
+        // The fire is out of this screen's view: the puff goes just in front of the cook, where it would be.
+        const f = actor.facing;
+        const x = P.x + (f?.x || 0) * 1.35;
+        const z = P.z + (f?.z || 0) * 1.35;
+        fire = { x, z, y: this.game.world?.heightAt?.(x, z) ?? P.y };
+      }
+      this.cookFx(fire, String(msg.id || ''), !!msg.b, actor);
+      // The sizzle (or the burn) the cook hears, from their figure's voice (finishCook).
+      gatherSound(actor.game?.audio, msg.b ? 'burnt' : 'cooked');
+    }
+  }
+
   /* ---------------------------- flying catch visuals ---------------------------- */
-  flyGood(id, x0, y0, z0, x1, y1, z1, dur) {
+  /** A prize flying from where it was won into the hunter (`to`: that hunter's position; the local hunter by default). */
+  flyGood(id, x0, y0, z0, x1, y1, z1, dur, to = null) {
     const g = this.game;
     if (!this.models[id]) {
       const [m, size, ox, oy, oz] = goodsVoxels(id);
@@ -1059,7 +1127,8 @@ export class Gathering {
     const fishish = isFishGood(id);
     mesh.scale.setScalar(fishish ? (id.endsWith('sturgeon') || id.endsWith('tigershark') ? 0.7 : 0.9) : id.endsWith('_logs') ? 0.62 : 0.75);
     g.scene.add(mesh);
-    this.flyers.push({ mesh, x0, y0, z0, x1, y1, z1, t: 0, dur, spin: rand(4, 9), id });
+    // Its tumble from the spot it was won at, so it turns the same on every screen that sees it fly.
+    this.flyers.push({ mesh, x0, y0, z0, x1, y1, z1, t: 0, dur, spin: 4 + 5 * sparkDice(x0, z0, id, 9)(), id, to });
   }
 
   updateFlyers(dt) {
@@ -1068,7 +1137,7 @@ export class Gathering {
       const f = this.flyers[i];
       f.t += dt;
       const u = Math.min(1, f.t / f.dur);
-      const P = g.player.pos;
+      const P = f.to || g.player.pos;
       const ex = P.x;
       const ez = P.z;
       const ey = P.y + 1.3;

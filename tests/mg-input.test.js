@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { PORTALS } from '../src/data/portals.js';
-import { mountTeleport } from '../src/ui/teleport.js';
+import { mountPortalList, mountTeleport } from '../src/ui/teleport.js';
 import { readTabCamera, writeTabCamera, Input, LOOK_SWIPE_RAD, STRAFE_STORAGE_KEY, inStickZone, lookRadiansPerPixel, readStrafeSetting, writeStrafeSetting } from '../src/engine/input.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -60,7 +60,7 @@ test('strafe preference persists and movement/facing use independent references'
 });
 
 
-test('teleport interaction waits for release and travels directly to a known destination once', () => {
+test('the tome takes a hunter home to Oakhollow only, and a moderator to every portal, once per click', () => {
   const input = src('src/engine/input.js');
   assert.match(input, /!SKILL_ACTIONS\.has\(act\) && act !== 'talk'/);
   assert.match(input, /e\.type === 'pointerup' && act === 'talk'/);
@@ -70,17 +70,17 @@ test('teleport interaction waits for release and travels directly to a known des
   try {
     const body = element('div');
     const trips = [];
+    // Even with portals attuned before this change, a hunter's tome lists Oakhollow alone.
     mountTeleport(body, { progress: { knownPortals: () => ['oasis'] }, travelTo: d => trips.push(d) });
     const root = body.children[0];
     const list = root.children.find(c => c.className === 'tome-list');
-    assert.equal(list.children.length, 2);
+    assert.equal(list.children.length, 1);
+    assert.equal(list.children[0].children[0].textContent, 'Oakhollow');
     assert.equal(root.children.filter(c => c.tag === 'button').length, 0);
-    const oasis = list.children.find(c => c.children[0].textContent === 'Oasis Portal');
-    assert.ok(oasis);
-    oasis.onclick();
-    oasis.onclick();
+    list.children[0].onclick();
+    list.children[0].onclick();
     assert.equal(trips.length, 1);
-    assert.equal(trips[0].id, 'oasis');
+    assert.equal(trips[0].id, 'town');
     const modBody = element('div');
     const mod = { staffRole: 'moderator', progress: { knownPortals: () => [] }, travelTo: d => trips.push(d) };
     mountTeleport(modBody, mod);
@@ -155,4 +155,52 @@ test('a mouse button released outside the window does not leave attack or camera
   assert.match(src2, /if \(!this\.touch\) this\.syncMouseButtons\(e\.buttons\)/);
   assert.match(src2, /addEventListener\('pointercancel', \(e\) => \{\n\s*if \(e\.pointerType === 'mouse'\) this\.syncMouseButtons\(0\)/);
   assert.match(src2, /window\.addEventListener\('blur', \(\) => this\.releaseControls\(\)\)/);
+});
+
+test('a teleportation portal lists the portals this hunter attuned and asks before travelling', () => {
+  const element = (tag) => ({
+    tag, children: [], disabled: false, classList: { add() {} }, setAttribute() {},
+    appendChild(c) { this.children.push(c); }, append(...c) { this.children.push(...c); },
+    replaceChildren(...c) { this.children = [...c]; },
+  });
+  const previous = globalThis.document;
+  globalThis.document = { createElement: element };
+  try {
+    const body = element('div');
+    const trips = [];
+    const known = ['oasis', 'glimmerfrost'];
+    mountPortalList(body, { staffRole: '', progress: { knownPortals: () => known }, travelTo: (d) => trips.push(d) }, 'glimmerfrost');
+    const root = body.children[0];
+    const list = () => root.children.find((c) => c.className === 'tome-list');
+    const names = list().children.map((b) => b.children[0].textContent);
+    assert.deepEqual(names.sort(), ['Glimmerfrost Portal', 'Oasis Portal'], 'attuned portals only, never the tome\'s Oakhollow');
+    const here = list().children.find((b) => b.children[0].textContent === 'Glimmerfrost Portal');
+    assert.equal(here.disabled, true);
+    assert.equal(here.children[1].textContent, 'You are here');
+    const oasis = () => list().children.find((b) => b.children[0].textContent === 'Oasis Portal');
+    const ask = () => root.children.find((c) => c.className === 'portal-confirm');
+    const button = (cls) => ask().children.find((c) => c.className === 'portal-confirm-row').children.find((b) => b.className.includes(cls));
+
+    // No cancels and goes back to the list.
+    oasis().onclick();
+    assert.equal(trips.length, 0, 'choosing a portal only asks');
+    assert.match(ask().children[0].textContent, /Are you sure you want to teleport to Oasis Portal\?/);
+    button('portal-no').onclick();
+    assert.equal(trips.length, 0);
+    assert.ok(list(), 'back to the list');
+
+    // Yes travels once, to the portal's arrival point.
+    oasis().onclick();
+    button('portal-yes').onclick();
+    button('portal-yes').onclick();
+    assert.equal(trips.length, 1);
+    assert.equal(trips[0].id, 'oasis');
+    const portal = PORTALS.find((p) => p.id === 'oasis');
+    assert.ok(Number.isFinite(trips[0].x) && Math.hypot(trips[0].x - portal.x, trips[0].z - portal.z) < 12);
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+  const main = src('src/main.js');
+  assert.match(main, /const fresh = this\.progress\.rememberPortal\(site\.id\);[\s\S]*?this\.openPortalList\(site\);/, 'every hunter attunes, then sees the portal list');
 });

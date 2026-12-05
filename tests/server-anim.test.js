@@ -32,7 +32,8 @@ test('every monster type the World 1 server spawns has a mapped attack', () => {
     ...[...serverContent.matchAll(/monster\(`[a-z]+_\$\{i\}`, '([a-z]+)'/g)].map((m) => m[1]),
     ...[...serverContent.matchAll(/monster\('[a-z_0-9]+', '([a-z]+)'/g)].map((m) => m[1]),
   ];
-  const types = [...new Set(found)];
+  // Hens (src/data/chickens.js) never strike: they run.
+  const types = [...new Set(found)].filter((t) => t !== 'chicken');
   assert.ok(types.length >= 6, `found ${types}`);
   for (const t of types) {
     const visible = hopsToAttack(t) || serverAnimState(t, 'attack') !== 'attack';
@@ -47,9 +48,9 @@ test('the slime hop rises and lands', () => {
   assert.ok(hopHeight(0.25) < hopHeight(0.5));
 });
 
-test('a server state change restarts the animation timer, and far damage numbers are hidden', () => {
-  assert.match(monSrc, /applyServerAnimState\(serverState\) \{\s*const next = serverAnimState\(this\.type, serverState\);\s*if \(next === this\.state\) return;\s*this\.state = next;\s*this\.t = 0;/);
-  assert.equal((monSrc.match(/this\.applyServerAnimState\(state\.state\)/g) || []).length, 2, 'both server state paths use the mapping');
+test('a server state change restarts the animation timer from when World 1 began it, and far damage numbers are hidden', () => {
+  assert.match(monSrc, /applyServerAnimState\(serverState, startedAt = null\) \{\s*const next = serverAnimState\(this\.type, serverState\);\s*if \(next === this\.state\) return;\s*this\.state = next;[\s\S]{0,260}this\.t = stateAge\(startedAt\);/);
+  assert.equal((monSrc.match(/this\.applyServerAnimState\(state\.state, state\.sa\)/g) || []).length, 2, 'both server state paths use the mapping and the start time');
   assert.doesNotMatch(monSrc, /!this\.serverController && (typeof state\.state === 'string'|state\.state)\) this\.state = state\.state/);
   assert.match(monSrc, /Math\.hypot\(hx - hp0\.x, hz - hp0\.z\) <= DAMAGE_TEXT_RANGE\) g\.hud\.floatText/);
 });

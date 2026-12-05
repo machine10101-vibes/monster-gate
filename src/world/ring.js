@@ -14,6 +14,7 @@ import { oceanRectsFor, shapeCoast } from './coast.js';
 import { EAST_COAST_SPECS, coastFeature, paintCoastCell, coastChill, dressFrozenCoast, dressSeawind, OCEAN_FLOOR } from './eastCoast.js';
 import { NORTH_FOREST_SPECS, NORTH_FOREST_KINDS, forestFeature, paintForestCell, forestChill, forestDetailBiome, dressNorthForest } from './northForest.js';
 import { GILANTRE_SPECS, openGilantreWest, carveGilantre, dressGilantre } from './gilantre.js';
+import { penBounds, penSpots } from '../data/chickens.js';
 
 /**
  * The seven tiles around Oakhollow (44, 45, 46, 54, 56, 64, 66).
@@ -1846,23 +1847,9 @@ function buildLongacre(world, land) {
     };
     const gateAt = farm.gate === 'n' || farm.gate === 's' ? (pen.x0 + pen.x1) / 2 : (pen.z0 + pen.z1) / 2;
     fenceRect(world, pen.x0, pen.z0, pen.x1, pen.z1, { side: farm.gate, at: gateAt });
-    const bounds = {
-      cx: (pen.x0 + pen.x1) / 2,
-      cz: (pen.z0 + pen.z1) / 2,
-      hx: (pen.x1 - pen.x0) / 2 - 1.6,
-      hz: (pen.z1 - pen.z0) / 2 - 1.6,
-    };
-    const spots = [];
-    const cols = farm.animals === 'chicken' ? 4 : 2;
-    const rows = Math.ceil(farm.herd / cols);
-    for (let i = 0; i < farm.herd; i++) {
-      const c = i % cols;
-      const r = Math.floor(i / cols);
-      spots.push({
-        x: bounds.cx + (c - (cols - 1) / 2) * (bounds.hx * 1.3 / Math.max(1, cols - 1)),
-        z: bounds.cz + (r - (rows - 1) / 2) * (bounds.hz * 1.1 / Math.max(1, rows - 1)),
-      });
-    }
+    // The same pen and nests World 1 runs its hens in (src/data/chickens.js).
+    const bounds = penBounds(pen);
+    const spots = penSpots(bounds, farm.herd, farm.animals === 'chicken' ? 4 : 2);
     if (farm.animals === 'chicken') {
       for (const spot of spots) world.chickenNests.push({ x: spot.x, z: spot.z, pen: bounds });
     } else {

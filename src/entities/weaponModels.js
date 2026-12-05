@@ -20,11 +20,17 @@ import { grandWeapons, TIDE_THEME } from './weaponsGrand.js';
 import { grandioseStaffVoxels } from './weaponsGrandiose.js';
 import { capeVoxels } from './capes.js';
 import { varkWeapons, VARK_THEME } from './weaponsVark.js';
+import { morrowWeapons, MORROW_THEME, gravelightVoxels } from './weaponsMorrow.js';
+import { bellWeapons, BELL_THEME, bellwardenClawVoxels, bellwardenKnellVoxels } from './weaponsBell.js';
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
 import { metalGreatsword } from './greatswordsMetal.js';
 import { rexWeapons } from './weaponsRex.js';
 import { kingAxeVoxels } from './weaponsKing.js';
 import { volcanumWingVoxels, volcanumHeartVoxels } from './weaponsVolcanum.js';
+import { velthWeapons, velthraBloomVoxels, VELTH_THEME } from './weaponsVelthra.js';
+import { skyrWeapons, skyrendEyeVoxels, SKYR_THEME } from './weaponsSkyrend.js';
+import { quagWeapons, quagmawLanternVoxels, QUAG_THEME } from './weaponsQuag.js';
+import { grimWeapons, grimthreshLanternVoxels, GRIM_THEME } from './weaponsGrim.js';
 
 /** Weapons, shields and books are sculpted at half the character voxel size for finer detail. */
 export const WEAPON_SIZE = 0.015;
@@ -33,9 +39,9 @@ const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /** Held kinds that wield a matching blade in each hand. */
-export const DUAL_KINDS = new Set(['dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', ...JUNGLE_DUAL]);
+export const DUAL_KINDS = new Set(['dual', 'budgedual', 'darkdual', 'yetidual', 'volcdual', 'granddual', 'varkdual', 'morrowdual', 'belldual', 'velthdual', 'skyrdual', 'quagdual', 'grimdual', ...JUNGLE_DUAL]);
 /** Held kinds whose model is taller than wide (bows). */
-export const TALL_KINDS = new Set(['rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', ...JUNGLE_TALL]);
+export const TALL_KINDS = new Set(['rexbow', 'bow', 'budgebow', 'darkbow', 'budgeshortbow', 'darkshortbow', 'yetilongbow', 'yetishortbow', 'volcbow', 'volcshortbow', 'grandbow', 'grandshortbow', 'varkbow', 'varkshortbow', 'morrowbow', 'morrowshortbow', 'bellbow', 'bellshortbow', 'velthbow', 'velthshortbow', 'skyrbow', 'skyrshortbow', 'quagbow', 'quagshortbow', 'grimbow', 'grimshortbow', ...JUNGLE_TALL]);
 
 /**
  * Swords are sculpted flat in the horizontal plane. Rolled a quarter turn,
@@ -48,6 +54,12 @@ const EDGE_HOLD = new Set([
   'volcsword', 'volcgreatsword', 'volcdual',
   'grandsword', 'grandgreatsword', 'granddual',
   'varksword', 'varkgreatsword', 'varkdual',
+  'morrowsword', 'morrowgreatsword', 'morrowdual',
+  'bellsword', 'bellgreatsword', 'belldual', 'bellwardenclaw',
+  'velthsword', 'velthgreatsword', 'velthdual',
+  'skyrsword', 'skyrgreatsword', 'skyrdual',
+  'quagsword', 'quaggreatsword', 'quagdual',
+  'grimsword', 'grimgreatsword', 'grimdual',
   'orcblade',
   'yetisword', 'yetigreatsword', 'yetidual', 'yetikingaxe', 'volcanumwing',
   'demonsword',
@@ -65,7 +77,7 @@ export const HIP_WEAPONS = new Set(['blade', 'hammer', ...GEAR.filter(g => g.wty
  * The same quarter roll that stands a sword on its edge stands that bar
  * up and down. The iron mallet's face is already taller than it is wide.
  */
-const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'varkarnhammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
+const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer', 'budgemaul', 'darkhammer', 'yetihammer', 'holyhammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'varkarnhammer', 'quaghammer', 'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer', 'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer']);
 
 /**
  * Resting roll of a weapon in the hand, around the grip.
@@ -167,6 +179,18 @@ const THEMES = {
   tide: TIDE_THEME,
   // Varkarn: maroon chitin plate, old-gold banding, ivory tusk, tan fur and amber vein crystal.
   vark: VARK_THEME,
+  // Morrowgaunt: peat-black hide, old bone and antler, cracked barrow bronze, grey shroud and grave-green fire.
+  morrow: MORROW_THEME,
+  // Bellwarden: coral-red claw armour, bone-white edges, verdigris bell bronze and sea-green window light.
+  bell: BELL_THEME,
+  // Velthra: elm bark, polished blackthorn serrated in rose red, crimson petals and glowing amber sap.
+  velth: VELTH_THEME,
+  // Skyrend: tempest hide, talon gold, copper lightning-rod quills and blue-white lightning.
+  skyr: SKYR_THEME,
+  // Quagmaw: moss-slick scaled hide, yellowed gator teeth, rusted bog iron, grave reed and glowing marsh gas.
+  quag: QUAG_THEME,
+  // Grimthresh: rusted scythe iron honed pale, ash wood bound in harvest twine, woven wicker and burning coals.
+  grim: GRIM_THEME,
   frost: {
     wrap: 0x8fb0cf, wrapLo: 0x5d84ac, wrapHi: 0xcfe6f6, blade: 0xa9dcff, edge: 0xf2fbff, dark: 0x5d84ac,
     guard: YETI.skin, guardHi: YETI.claw, glow: YETI.glow, glow2: YETI.glowHi, wood: YETI.leather, string: 0xdfeaf4,
@@ -1265,6 +1289,16 @@ const BUILDERS = {
   ...volcWeapons(KIT),
   ...grandWeapons(KIT),
   ...varkWeapons(KIT),
+  ...morrowWeapons(KIT),
+  ...bellWeapons(KIT),
+  // Velthra's set, her two-handed maul and her own scythe-limb (a rare drop).
+  ...velthWeapons(KIT),
+  // Skyrend's set, its two-handed maul and Pinionbolt, the glaive of its own pinion (a rare drop).
+  ...skyrWeapons(KIT),
+  // Quagmaw's set, her two-handed maul and the gator head's own jaw on a spear (a rare drop).
+  ...quagWeapons(KIT),
+  // Grimthresh's set, his two-handed maul and his own scythe (a rare drop).
+  ...grimWeapons(KIT),
   ...rexWeapons(KIT),
   // The Ravenous Snow Yeti King's greataxe: the same model he carries.
   // A hunter's arms are shorter than his: the same axe, drawn smaller in the hand.
@@ -1273,6 +1307,10 @@ const BUILDERS = {
   volcanumwing: () => ({ ...volcanumWingVoxels(KIT), size: WEAPON_SIZE * 0.66 }),
   // Grandiose's rare drop: a staff of his spine, fins cupping a whirlpool round an abyssal pearl.
   grandiosestaff: () => ({ ...grandioseStaffVoxels(KIT), size: WEAPON_SIZE * 0.66 }),
+  // Morrowgaunt's rare drop: a great scythe of its own antler beam, its grave lanterns still burning.
+  morrowgauntscythe: () => ({ ...gravelightVoxels(KIT), size: WEAPON_SIZE * 0.9 }),
+  // Bellwarden's rare drop: a greatsword of its cutting claw, a bronze bell at the guard.
+  bellwardenclaw: () => bellwardenClawVoxels(KIT),
   ...monsterHandHammers(KIT),
   // Two-handed monster hammers: each one sculpted from its own monster.
   ...bossTwoHammers(KIT),
@@ -1295,6 +1333,12 @@ const themeOf = (setId) => {
   if (setId.startsWith('volc')) return THEMES.volcanum;
   if (setId.startsWith('grand')) return THEMES.tide;
   if (setId.startsWith('vark')) return THEMES.vark;
+  if (setId.startsWith('morrow')) return THEMES.morrow;
+  if (setId.startsWith('bell')) return THEMES.bell;
+  if (setId.startsWith('velth')) return THEMES.velth;
+  if (setId.startsWith('skyr')) return THEMES.skyr;
+  if (setId.startsWith('quag')) return THEMES.quag;
+  if (setId.startsWith('grim')) return THEMES.grim;
   if (setId.startsWith('grand')) return THEMES.grandiose;
   if (setId.startsWith('yeti')) return THEMES.frost;
   return THEMES.budge;
@@ -1354,6 +1398,11 @@ export function buildShieldModel(setId) {
 /** The Heart of Volcanum necklace (src/entities/weaponsVolcanum.js): flat for the catalog, or worn round the neck. */
 export function buildNecklaceModel(id, worn = false) {
   if (id === 'volcanumheart') return volcanumHeartVoxels(KIT, { worn });
+  if (id === 'bellwardenknell') return bellwardenKnellVoxels(KIT, { worn });
+  if (id === 'velthrabloom') return velthraBloomVoxels(KIT, { worn });
+  if (id === 'skyrendeye') return skyrendEyeVoxels(KIT, { worn });
+  if (id === 'quagmawlantern') return quagmawLanternVoxels(KIT, { worn });
+  if (id === 'grimthreshlantern') return grimthreshLanternVoxels(KIT, { worn });
   return null;
 }
 

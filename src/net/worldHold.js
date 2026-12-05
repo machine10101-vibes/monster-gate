@@ -1,0 +1,196 @@
+/**
+ * The hunt is held whenever World 1 is not connected. Monster Gate is online-only: a dropped
+ * socket, a sleeping server or a refused sign-in must never turn into a hunt played alone on the
+ * device, so while this hold is up the game does not step (no kills, loot, XP, gathering or
+ * crafting) and the HUD cannot be used. The hold lifts by itself when the socket is back.
+ *
+ * worldHoldState() is the rule (pure, tested). WorldHold paints the card and is driven once a
+ * frame from Game.loop.
+ */
+
+export const HOLD_JOIN_TITLE = 'Joining World 1…';
+export const HOLD_WAKE_TITLE = 'Waking World 1…';
+export const HOLD_LOST_TITLE = 'Connection lost';
+export const HOLD_DOWN_TITLE = 'World 1 is not connected';
+export const HOLD_JOIN_MSG = 'Your hunt starts as soon as World 1 answers.';
+export const HOLD_WAKE_MSG = 'World 1 is starting up. Your hunt starts as soon as it answers.';
+export const HOLD_LOST_MSG = 'Reconnecting to World 1. Your hunt is held until you are back: nothing is gained or lost while you wait.';
+export const HOLD_DOWN_MSG = 'Your hunt is held until World 1 is back: nothing is gained or lost while you wait.';
+export const HOLD_RETRY_BTN = 'Reconnect now';
+export const HOLD_LEAVE_BTN = 'Leave hunt';
+/** Screens that keep working on a held hunt: sign-in, the hunter camp and World 1's own windows. */
+export const HOLD_LIVE_IDS = ['world-hold', 'title', 'charselect', 'world-auth', 'world-name', 'world-wake', 'loading', 'gl-fail', 'rotate-overlay'];
+/** A healthy join takes well under this, so the card does not flash on every entry. */
+export const HOLD_CARD_DELAY_MS = 1200;
+
+/**
+ * @param started     a hunter is in the world
+ * @param local       developer-only local hunt (vite dev server); never held
+ * @param status      worldView status, or '' while the view is still mounting
+ * @param authReject  World 1 refused the sign-in: the sign-in panel is on screen
+ * @param code        worldView error code ('auth', 'name_taken', ...)
+ * @param message     server / client detail text for an offline or error state
+ * @param everOnline  this hunt has been connected at least once
+ */
+export function worldHoldState({
+  started = false,
+  local = false,
+  status = '',
+  authReject = false,
+  code = '',
+  message = '',
+  everOnline = false,
+} = {}) {
+  if (!started || local || status === 'online') return { held: false, kind: 'none', card: false, title: '', message: '', retry: false };
+  // These states already put their own window on screen; the hunt is still held behind it.
+  if (authReject || code === 'auth') return { held: true, kind: 'auth', card: false, title: '', message: '', retry: false };
+  if (code === 'name_taken') return { held: true, kind: 'name', card: false, title: '', message: '', retry: false };
+  if (status === 'waking') return { held: true, kind: 'waking', card: false, title: '', message: '', retry: false };
+  if (!status || status === 'connecting') {
+    return { held: true, kind: 'joining', card: true, title: everOnline ? HOLD_LOST_TITLE : HOLD_JOIN_TITLE, message: everOnline ? HOLD_LOST_MSG : HOLD_JOIN_MSG, retry: false };
+  }
+  if (status === 'reconnecting') {
+    return everOnline
+      ? { held: true, kind: 'reconnecting', card: true, title: HOLD_LOST_TITLE, message: HOLD_LOST_MSG, retry: true }
+      : { held: true, kind: 'reconnecting', card: true, title: HOLD_WAKE_TITLE, message: HOLD_WAKE_MSG, retry: true };
+  }
+  const detail = String(message || '').trim();
+  return { held: true, kind: 'down', card: true, title: HOLD_DOWN_TITLE, message: detail ? `${detail} ${HOLD_DOWN_MSG}` : HOLD_DOWN_MSG, retry: true };
+}
+
+/** Reads the live game into worldHoldState(). `search` decides whether a dev guest hunt is local. */
+export function holdStateOf(game, { search = '', everOnline = false } = {}) {
+  const view = game?.worldView;
+  const online = /(?:^|[?&])mmo=1(?:&|$)/.test(String(search || ''));
+  return worldHoldState({
+    started: !!game?.started,
+    local: game?.wallet?.kind === 'guest' && !online,
+    status: view?.status || '',
+    authReject: !!view?.authReject,
+    code: view?.errorCode?.() || '',
+    message: view?.errorMessage?.() || '',
+    everOnline,
+  });
+}
+
+export class WorldHold {
+  constructor(game, { now } = {}) {
+    this.game = game;
+    this.now = now || (() => Date.now());
+    this.held = false;
+    this.heldAt = 0;
+    this.everOnline = false;
+    this.state = worldHoldState();
+    this.ui = null;
+  }
+
+  /** Call once a frame. Returns true while the hunt must not step. */
+  sync() {
+    const g = this.game;
+    if (!g?.started) this.everOnline = false;
+    else if (g.worldView?.status === 'online') this.everOnline = true;
+    const search = typeof location !== 'undefined' ? location.search : '';
+    const state = holdStateOf(g, { search, everOnline: this.everOnline });
+    this.state = state;
+    // The rule above decides the hold. A fault while painting it must not release the hunt.
+    try {
+      if (state.held && !this.held) this.begin();
+      else if (!state.held && this.held) this.end();
+      if (state.held) this.paint(state);
+    } catch (err) {
+      g?.reportFault?.(err);
+    }
+    return state.held;
+  }
+
+  begin() {
+    this.held = true;
+    this.heldAt = this.now();
+    const g = this.game;
+    // Nothing may be bought, crafted, looted or equipped on a held hunt.
+    try { g?.hud?.closePanel?.(); } catch { /* panel already closed */ }
+    if (typeof document === 'undefined') return;
+    document.body?.classList.add('world-held');
+    // Every game window (HUD, panels, dialog, trade, storage, exchange) stops taking input. The
+    // sign-in screens and World 1's own windows stay live so the hunter can get back in.
+    this.inerted = [];
+    const app = document.getElementById('app');
+    for (const el of app?.children || []) {
+      if (HOLD_LIVE_IDS.includes(el.id) || el.tagName === 'CANVAS' || el.inert) continue;
+      el.inert = true;
+      this.inerted.push(el);
+    }
+    try { document.activeElement?.blur?.(); } catch { /* nothing focused */ }
+  }
+
+  end() {
+    this.held = false;
+    this.heldAt = 0;
+    if (typeof document === 'undefined') return;
+    document.body?.classList.remove('world-held');
+    for (const el of this.inerted || []) el.inert = false;
+    this.inerted = [];
+    this.hideCard();
+  }
+
+  paint(state) {
+    if (typeof document === 'undefined') return;
+    const due = state.kind !== 'joining' || this.now() - this.heldAt >= HOLD_CARD_DELAY_MS;
+    if (!state.card || !due) {
+      this.hideCard();
+      return;
+    }
+    this.ensureCard();
+    if (!this.ui) return;
+    if (this.ui.title.textContent !== state.title) this.ui.title.textContent = state.title;
+    if (this.ui.msg.textContent !== state.message) this.ui.msg.textContent = state.message;
+    this.ui.retry.hidden = !state.retry;
+    this.ui.root.dataset.kind = state.kind;
+  }
+
+  ensureCard() {
+    if (this.ui) return;
+    const root = document.createElement('div');
+    root.id = 'world-hold';
+    root.setAttribute('role', 'alertdialog');
+    root.setAttribute('aria-live', 'assertive');
+    root.setAttribute('aria-label', 'World 1 connection');
+    root.innerHTML = `
+      <div class="wh-card mg-frame">
+        <small>World 1</small>
+        <p class="wh-title"></p>
+        <div class="wh-spin" aria-hidden="true"></div>
+        <p class="wh-msg"></p>
+        <button type="button" class="start wh-retry">${HOLD_RETRY_BTN}</button>
+        <button type="button" class="start quiet wh-leave">${HOLD_LEAVE_BTN}</button>
+      </div>`;
+    (document.getElementById('app') || document.body).appendChild(root);
+    const retry = root.querySelector('.wh-retry');
+    const leave = root.querySelector('.wh-leave');
+    retry.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.reconnect();
+    });
+    leave.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.leave();
+    });
+    this.ui = { root, title: root.querySelector('.wh-title'), msg: root.querySelector('.wh-msg'), retry, leave };
+  }
+
+  hideCard() {
+    this.ui?.root?.remove();
+    this.ui = null;
+  }
+
+  reconnect() {
+    const g = this.game;
+    if (g?.worldView?.requestReconnect) g.worldView.requestReconnect();
+    else g?.mmo?.retry?.();
+  }
+
+  /** The way out of a held hunt: the hunter is saved as held and the hunter camp comes back. */
+  leave() {
+    this.game?.leaveHeldHunt?.();
+  }
+}

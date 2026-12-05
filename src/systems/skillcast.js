@@ -1,10 +1,13 @@
 import { enchantMods } from '../data/enchanting.js';
 import { strengthMultiplier } from '../data/combatStats.js';
-import { animatePet, buildPetModel } from '../world/petModels.js';
+import { animatePet, buildPetModel, petStride } from '../world/petModels.js';
+import { sceneClock } from '../world/worldClock.js';
 import * as THREE from 'three';
 import { SKILLS } from '../data/skills.js';
 import { PETS } from '../data/pets.js';
 import { SKILLFX, fireExplosion, lightningArc, summonMeteor } from './skillfx.js';
+import { actorEvents, clockEvents } from '../engine/sparkDice.js';
+import { diceBox } from '../engine/diceBox.js';
 
 function world(game) {
   if (!game.skillState) game.skillState = { wolf: null, clouds: [], arcs: [], petMode: loadPetMode(), petCd: 0 };
@@ -480,6 +483,9 @@ export function castSkill(game, id) {
     return false;
   }
   p.castSkillId = id;
+  // The cast's number: its effects roll the dice of this hunter and this number, and other screens are told it with
+  // the cast, so they roll the very same dice (src/engine/sparkDice.js actorDice).
+  p.fxSeq = ((p.fxSeq | 0) + 1) & 0xffff;
   let ok = false;
   try {
     ok = effect(game, skill);
@@ -488,7 +494,7 @@ export function castSkill(game, id) {
   }
   if (!ok) return false;
   // Broadcast successful casts once; the world server validates the learned skill.
-  game?.mmo?.sendSkillCast?.(id);
+  game?.mmo?.sendSkillCast?.(id, p.fxSeq);
   SKILLFX.castFlourish?.(game, p, id);
   pay(game, skill);
   const haste = skillMods(game).haste || 0;
@@ -2056,19 +2062,23 @@ function explode(game, proj) {
 function jumpLightning(game, from, dmg) {
   const next = nearest(game, from.x, from.z, 5, new Set([from]));
   if (!next) return;
-  lightningArc(game, { x: from.x, y: from.y + 1, z: from.z }, { x: next.x, y: next.y + 1, z: next.z });
+  const a = { x: from.x, y: from.y + 1, z: from.z };
+  const b = { x: next.x, y: next.y + 1, z: next.z };
+  lightningArc(game, a, b);
+  // Every screen nearby draws the same jump (src/net/hunterFx.js 'arc').
+  const r2 = (v) => Math.round(v * 100) / 100;
+  game.mmo?.sendHunterFx?.({ k: 'arc', p: [r2(a.x), r2(a.y), r2(a.z)], q: [r2(b.x), r2(b.y), r2(b.z)] });
   game.strikeMonster(next, dmg, 0.2, 1, 2, false, 'spell');
   const mods = skillMods(game);
   if (!next.dead && mods.burn) applyBurn(game, next, 4);
 }
 
-function summonWolf(game, dur) {
+function summonWolf(game, dur, kind = petDef(game).id) {
   const st = world(game);
   if (st.wolf) {
     st.wolf.life = dur;
     return;
   }
-  const kind = petDef(game).id;
   // Every pet wears the stable's detailed model; the old simple wolf stays as a fallback.
   let model = null;
   try {
@@ -2099,6 +2109,106 @@ function summonWolf(game, dur) {
     pitch: 0,
     ay: 0,
   };
+  // Another hunter's pet (a looks-only stand-in game, src/net/remoteFx.js) never runs its own AI: it waits, unseen,
+  // for its owner's pose (posePet), so it is only ever drawn where its owner's screen draws it.
+  if (p.remote) {
+    st.wolf.puppet = true;
+    mesh.visible = false;
+  }
+}
+
+/**
+ * The pet as this screen draws it, for other screens: [kind, x, y, z, yaw, speed, attack, pouncing, bites, pounces,
+ * stride] (stride: where its legs are in their cycle, radians).
+ */
+export function sharePet(game) {
+  const w = game?.skillState?.wolf;
+  if (!w || w.puppet || !Number.isFinite(w.x)) return null;
+  return [w.kind, w.x, w.y, w.z, w.yaw, w.spd || 0, w.atk || 0, w.pounce ? 1 : 0, w.bites || 0, w.pounces || 0, w.legPh || 0];
+}
+
+/** The monster a pet's bite or pounce landed on, as another screen finds it: the nearest one just ahead of the pet. */
+function preyAhead(game, w, reach) {
+  const fx = Math.sin(w.yaw);
+  const fz = Math.cos(w.yaw);
+  let best = null;
+  let bd = Infinity;
+  for (const m of game.monsters || []) {
+    if (!m || m.dead) continue;
+    const d = Math.hypot(m.x - w.x, m.z - w.z);
+    if (d > reach + (m.radius || 0.4) + 0.6 || ((m.x - w.x) * fx + (m.z - w.z) * fz) < -0.2) continue;
+    if (d < bd) {
+      bd = d;
+      best = m;
+    }
+  }
+  return best || { x: w.x + fx * reach, y: w.y, z: w.z + fz * reach };
+}
+
+/** A pet's bite landing. */
+function biteFx(game, prey) {
+  game.fx.burst(prey.x, prey.y + 0.6, prey.z, [0xfff2c0, 0xc9967a], 4, 2, 0.06, 0.25);
+}
+
+/** A pounce coming down on its prey. */
+function pounceFx(game, prey) {
+  game.vfx.ring(prey.x, prey.y + 0.1, prey.z, { color: 0xffd27a, r0: 0.3, r1: 1.8, life: 0.35, thick: 0.14 });
+  game.fx.burst(prey.x, prey.y + 0.8, prey.z, [0xfff2c0, 0xc9967a, 0xffffff], 12, 3.5, 0.08, 0.4);
+}
+
+/**
+ * Another hunter's pet, drawn from its owner's pose (sharePet, carried by their act): the same model and the same
+ * animation code, put exactly where the owner's screen has it, biting and pouncing when it does. Null sends it home.
+ */
+export function posePet(game, pose, dt) {
+  const st = world(game);
+  let w = st.wolf;
+  if (!pose || !PETS[pose[0]]) {
+    // A pet just called by a cast waits a moment for the first pose before it is sent home.
+    if (w && (w.posed || (w.wait = (w.wait || 0) + dt) > 0.8)) dropWolf(game);
+    return;
+  }
+  const [kind, x, y, z, yaw, spd, atk, pouncing, bites, pounces, stride] = pose;
+  if (w && w.kind !== kind) {
+    const swapped = w.posed;
+    dropWolf(game);
+    w = null;
+    if (swapped) SKILLFX.callwolf(game, x, y, z);
+  }
+  if (!w) {
+    summonWolf(game, 1e9, kind);
+    w = st.wolf;
+    if (!w) return;
+  }
+  w.puppet = true;
+  w.life = 1e9;
+  if (!w.posed) {
+    w.posed = true;
+    w.bites = bites;
+    w.pounces = pounces;
+    w.mesh.visible = true;
+  }
+  w.x = x;
+  w.y = y;
+  w.z = z;
+  w.yaw = yaw;
+  w.pounce = pouncing ? w.pounce || { t: 0 } : null;
+  if (bites !== w.bites) {
+    w.bites = bites;
+    biteFx(game, preyAhead(game, w, 1.45));
+  }
+  if (pounces !== w.pounces) {
+    w.pounces = pounces;
+    pounceFx(game, preyAhead(game, w, 1.3));
+  }
+  if (w.pounce) pounceTrail(game, w);
+  w.atk = atk;
+  // Its legs where its owner's screen has them (an older owner's screen does not tell: its own stride then).
+  if (Number.isFinite(stride)) w.legPh = stride;
+  else w.legPh = petStride(w.legPh, w.model?.kind || kind, Math.min(1.6, spd / 6), dt);
+  // The simple wolf's jaw reads the bite clock: put it where the attack pose is.
+  w.bite = atk > 0.05 ? 0.22 * (1 - atk) : 1;
+  animateWolf(game, w, spd, dt);
 }
 
 function buildWolf() {
@@ -2238,11 +2348,13 @@ export function updateSkillWorld(game, dt) {
   }
   const st = world(game);
   for (const key of ['titanT', 'avatarT', 'guardianT', 'ascendT', 'mightT']) if (p[key] > 0) p[key] = Math.max(0, p[key] - dt);
-  if (p.avatarT > 0 && game.vfx && Math.random() < dt * 14) game.vfx.spark(p.pos.x, p.pos.y + 1, p.pos.z, R2(-0.6, 0.6), R2(0.8, 1.8), R2(-0.6, 0.6), 0xff4a2a, 0.06, 0.5, -0.4, 0.3);
+  if (p.avatarT > 0 && game.vfx) {
+    D.each(actorEvents(p, (st.avatarEv = st.avatarEv || {}), 14, 'avatar'), () => game.vfx.spark(p.pos.x, p.pos.y + 1, p.pos.z, R2(-0.6, 0.6), R2(0.8, 1.8), R2(-0.6, 0.6), 0xff4a2a, 0.06, 0.5, -0.4, 0.3));
+  }
   if ((p.guardianT > 0 || p.titanT > 0) && game.vfx) game.vfx.glowNow(p.pos.x, p.pos.y + 1, p.pos.z, p.titanT > 0 ? 0x9ec8ff : 0xffe9a0, 2.2, 0.35);
   if (p.ascendT > 0 && game.vfx) game.vfx.glowNow(p.pos.x, p.pos.y + 1.6, p.pos.z, 0xfff2c0, 2.6, 0.45);
   st.petCd = Math.max(0, (st.petCd || 0) - dt);
-  if (st.wolf) tickWolf(game, st.wolf, dt);
+  if (st.wolf && !st.wolf.puppet) tickWolf(game, st.wolf, dt);
   for (let i = st.clouds.length - 1; i >= 0; i--) {
     const c = st.clouds[i];
     c.t -= dt;
@@ -2350,7 +2462,8 @@ function tickWolf(game, w, dt) {
     const hz = prey.z - w.z;
     const hd = Math.hypot(hx, hz) || 1;
     game.strikeMonster(prey, dmg, hx / hd, hz / hd, 2, false, 'spell');
-    game.fx.burst(prey.x, prey.y + 0.6, prey.z, [0xfff2c0, 0xc9967a], 4, 2, 0.06, 0.25);
+    w.bites = (w.bites || 0) + 1;
+    biteFx(game, prey);
     if (mods.wolfHeal > 0 && !p.dead) {
       const before = p.hp;
       p.heal(mods.wolfHeal);
@@ -2387,7 +2500,7 @@ function tickPounce(game, w, dt) {
   w.vx = 0;
   w.vz = 0;
   animateWolf(game, w, 9, dt);
-  if (Math.random() < dt * 30) game.fx.burst(w.x, w.y + 0.5, w.z, [0xffd27a, 0xfff2c0], 1, 1.5, 0.05, 0.25);
+  pounceTrail(game, w);
   if (u < 1) return true;
   const mods = skillMods(game);
   const lead = game.progress?.hasSkill?.('packleader') ? 1.6 : 1;
@@ -2398,28 +2511,36 @@ function tickPounce(game, w, dt) {
   const d = Math.hypot(dx, dz) || 1;
   game.strikeMonster(prey, dmg, dx / d, dz / d, 5, true, 'spell');
   if (!prey.dead) prey.afflict('stun', pet.pounce.stun);
-  game.vfx.ring(prey.x, prey.y + 0.1, prey.z, { color: 0xffd27a, r0: 0.3, r1: 1.8, life: 0.35, thick: 0.14 });
-  game.fx.burst(prey.x, prey.y + 0.8, prey.z, [0xfff2c0, 0xc9967a, 0xffffff], 12, 3.5, 0.08, 0.4);
+  w.pounces = (w.pounces || 0) + 1;
+  pounceFx(game, prey);
   game.shake(0.12);
   w.pounce = null;
   w.bite = 0.5;
   return false;
 }
 
+/** The dust a pouncing pet kicks up, on World 1's clock with its owner's dice. */
+function pounceTrail(game, w) {
+  D.each(actorEvents(game.player, (w.pounceEv = w.pounceEv || {}), 30, 'pounce'), () => game.fx.burst(w.x, w.y + 0.5, w.z, [0xffd27a, 0xfff2c0], 1, 1.5, 0.05, 0.25));
+}
+
+/** A zone or cloud's own emitters, keyed by where it lies, so every screen draws the same drops, motes and smoke. */
+const zoneKey = (c, what) => `zone:${Math.round(c.x * 2)}:${Math.round(c.z * 2)}:${what}`;
+const zoneEvents = (c, what, rate, density = 1) => clockEvents(((c.fxEv = c.fxEv || {})[what] = c.fxEv[what] || {}), rate, zoneKey(c, what), density);
+
 /** Falling arrows or snow over a zone. */
 function zoneFx(game, c, dt) {
   const v = game.vfx;
-  const n = Math.random() < dt * (c.rain ? 30 : 40) * v.density ? 1 : 0;
-  for (let i = 0; i < n + (Math.random() < 0.5 ? 1 : 0); i++) {
-    const a = Math.random() * Math.PI * 2;
-    const d = Math.sqrt(Math.random()) * c.r;
+  D.each(zoneEvents(c, 'fall', (c.rain ? 30 : 40) + 30, v.density), () => {
+    const a = D.roll() * Math.PI * 2;
+    const d = Math.sqrt(D.roll()) * c.r;
     const x = c.x + Math.cos(a) * d;
     const z = c.z + Math.sin(a) * d;
     if (c.rain) v.streak({ x: x + 0.4, y: c.y + 6, z }, { x, y: c.y + 0.2, z }, { color: 0xfff2c0, width: 0.05, life: 0.16 });
-    else if (c.blight) v.glow(x, c.y + 0.4 + Math.random() * 1.2, z, Math.random() < 0.7 ? 0x6dce4a : 0x9a5ae0, 1.8, 1.1, { vy: 0.6, grow: 0.8, gain: 0.5 });
-    else v.spark(x, c.y + 4 + Math.random() * 2, z, 0.6, -3, 0.2, Math.random() < 0.5 ? 0xffffff : 0xbfeaff, 0.08, 1.4, 0, 0.2);
-  }
-  if (Math.random() < dt * 3) v.ring(c.x, c.y + 0.08, c.z, { color: c.rain ? 0xfff2c0 : c.blight ? 0x8fe35a : 0xbfeaff, r0: c.r * 0.9, r1: c.r, life: 0.4, thick: 0.08 });
+    else if (c.blight) v.glow(x, c.y + 0.4 + D.roll() * 1.2, z, D.roll() < 0.7 ? 0x6dce4a : 0x9a5ae0, 1.8, 1.1, { vy: 0.6, grow: 0.8, gain: 0.5 });
+    else v.spark(x, c.y + 4 + D.roll() * 2, z, 0.6, -3, 0.2, D.roll() < 0.5 ? 0xffffff : 0xbfeaff, 0.08, 1.4, 0, 0.2);
+  });
+  if (zoneEvents(c, 'ring', 3).length) v.ring(c.x, c.y + 0.08, c.z, { color: c.rain ? 0xfff2c0 : c.blight ? 0x8fe35a : 0xbfeaff, r0: c.r * 0.9, r1: c.r, life: 0.4, thick: 0.08 });
 }
 
 function cloudFx(game, c, dt) {
@@ -2428,26 +2549,27 @@ function cloudFx(game, c, dt) {
   c.mesh.children[0].material.opacity = 0.14 + pulse * 0.1;
   c.mesh.children[1].material.opacity = 0.35 + pulse * 0.25;
   const holy = !!c.holy;
-  if (Math.random() < dt * 9 * v.density) {
-    const a = Math.random() * Math.PI * 2;
-    const d = Math.sqrt(Math.random()) * c.r * 0.9;
-    const col = holy ? (Math.random() < 0.6 ? 0xffe08a : 0xfff6c4) : (Math.random() < 0.7 ? 0x6dce4a : 0x9a5ae0);
-    v.glow(c.x + Math.cos(a) * d, c.y + 0.3 + Math.random() * 0.4, c.z + Math.sin(a) * d, col, 1.5 + Math.random(), 1.0, { vy: holy ? 0.9 : 0.5, vx: Math.cos(c.t) * 0.3, grow: 0.8, gain: 0.55 });
-  }
-  if (Math.random() < dt * 14 * v.density) {
-    const a = Math.random() * Math.PI * 2;
-    const d = Math.sqrt(Math.random()) * c.r;
-    const spark = holy ? (Math.random() < 0.5 ? 0xfff6c4 : 0xffe08a) : (Math.random() < 0.5 ? 0xb8ff7a : 0xd7ffb0);
-    v.spark(c.x + Math.cos(a) * d, c.y + 0.1, c.z + Math.sin(a) * d, 0, 0.9 + Math.random() * 0.9, 0, spark, 0.07, 1.1, -0.2, 0.3);
-  }
-  if (Math.random() < dt * 5) {
-    const a = Math.random() * Math.PI * 2;
-    const d = Math.sqrt(Math.random()) * c.r;
+  D.each(zoneEvents(c, 'glow', 9, v.density), () => {
+    const a = D.roll() * Math.PI * 2;
+    const d = Math.sqrt(D.roll()) * c.r * 0.9;
+    const col = holy ? (D.roll() < 0.6 ? 0xffe08a : 0xfff6c4) : (D.roll() < 0.7 ? 0x6dce4a : 0x9a5ae0);
+    v.glow(c.x + Math.cos(a) * d, c.y + 0.3 + D.roll() * 0.4, c.z + Math.sin(a) * d, col, 1.5 + D.roll(), 1.0, { vy: holy ? 0.9 : 0.5, vx: Math.cos(c.t) * 0.3, grow: 0.8, gain: 0.55 });
+  });
+  D.each(zoneEvents(c, 'spark', 14, v.density), () => {
+    const a = D.roll() * Math.PI * 2;
+    const d = Math.sqrt(D.roll()) * c.r;
+    const spark = holy ? (D.roll() < 0.5 ? 0xfff6c4 : 0xffe08a) : (D.roll() < 0.5 ? 0xb8ff7a : 0xd7ffb0);
+    v.spark(c.x + Math.cos(a) * d, c.y + 0.1, c.z + Math.sin(a) * d, 0, 0.9 + D.roll() * 0.9, 0, spark, 0.07, 1.1, -0.2, 0.3);
+  });
+  D.each(zoneEvents(c, 'smoke', 5), () => {
+    const a = D.roll() * Math.PI * 2;
+    const d = Math.sqrt(D.roll()) * c.r;
     game.fx.emit(c.x + Math.cos(a) * d, c.y + 0.2, c.z + Math.sin(a) * d, 0, 0.7, 0, holy ? 0xfff2c0 : 0x2f5a2a, 0.22, 1.1, -0.3);
-  }
+  });
 }
 
 function animateWolf(game, w, spd, dt) {
+  w.spd = spd;
   if (w.model) return animatePetModel(game, w, spd, dt);
   const P = w.parts;
   const run = Math.min(1, spd / 7);
@@ -2494,7 +2616,7 @@ function animateWolf(game, w, spd, dt) {
   w.mesh.rotation.y = w.yaw;
   if (game.player.packT > 0 && game.vfx) {
     game.vfx.glowNow(w.x, w.y + 0.6, w.z, 0xffa850, 1.5, 0.45);
-    if (Math.random() < dt * 20) game.vfx.spark(w.x, w.y + 0.5, w.z, R2(-0.5, 0.5), R2(0.8, 1.8), R2(-0.5, 0.5), 0xffa850, 0.05, 0.5, -0.5, 0.3);
+    packSparks(game, w);
   }
 }
 
@@ -2504,18 +2626,32 @@ function animatePetModel(game, w, spd, dt) {
   const step = Math.floor(w.gait / Math.PI);
   if (step !== (w.stepIdx || 0) && spd > 3) game.fx.dust(w.x, w.y, w.z, 1, 0.8);
   w.stepIdx = step;
-  const biting = w.bite > 0 && w.bite < 0.22 ? 1 - w.bite / 0.22 : 0;
-  const pouncing = w.pounce ? 1 : 0;
-  w.atk = (w.atk || 0) + (Math.max(biting, pouncing) - (w.atk || 0)) * Math.min(1, dt * 18);
+  // Another hunter's pet is given its attack pose by its owner (posePet).
+  if (!w.puppet) {
+    const biting = w.bite > 0 && w.bite < 0.22 ? 1 - w.bite / 0.22 : 0;
+    const pouncing = w.pounce ? 1 : 0;
+    w.atk = (w.atk || 0) + (Math.max(biting, pouncing) - (w.atk || 0)) * Math.min(1, dt * 18);
+  }
   // animatePet takes a normalised pace: 1 is a brisk trot, 1.6 a flat-out run.
-  animatePet(w.model, game.time, { speed: Math.min(1.6, spd / 6), attack: w.atk });
+  // The stride is run here on the owner's screen and told to the others (sharePet / posePet); breathing, the look
+  // about and the ears go by World 1's clock. So every screen steps, breathes and flicks the ears together.
+  const pace = Math.min(1.6, spd / 6);
+  if (!w.puppet) w.legPh = petStride(w.legPh, w.model.kind, pace, dt);
+  animatePet(w.model, sceneClock(), { speed: pace, attack: w.atk, phase: w.legPh || 0 });
   w.mesh.position.set(w.x, w.y, w.z);
   w.mesh.rotation.y = w.yaw;
   if (game.player.packT > 0 && game.vfx) {
     game.vfx.glowNow(w.x, w.y + 0.6, w.z, 0xffa850, 1.5, 0.45);
-    if (Math.random() < dt * 20) game.vfx.spark(w.x, w.y + 0.5, w.z, R2(-0.5, 0.5), R2(0.8, 1.8), R2(-0.5, 0.5), 0xffa850, 0.05, 0.5, -0.5, 0.3);
+    packSparks(game, w);
   }
 }
 
+/** The pack glow's sparks off a pet, on World 1's clock with its owner's dice. */
+function packSparks(game, w) {
+  D.each(actorEvents(game.player, (w.packEv = w.packEv || {}), 20, 'packpet'), () => game.vfx.spark(w.x, w.y + 0.5, w.z, R2(-0.5, 0.5), R2(0.8, 1.8), R2(-0.5, 0.5), 0xffa850, 0.05, 0.5, -0.5, 0.3));
+}
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const R2 = (a, b) => a + Math.random() * (b - a);
+// The dice of this module's effects: always a steady emitter's own event (D.each), never the screen's Math.random.
+const D = diceBox('skillcast');
+const R2 = D.R;

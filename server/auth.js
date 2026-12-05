@@ -207,7 +207,7 @@ export async function verifyAccessToken(token, env = process.env) {
 export async function identify(hello, env = process.env, verifyToken, membershipCheck = verifyActiveMembership) {
   const token = hello?.token || '';
   if (!token) {
-    throw new ProtocolError('auth', 'Sign in to hunt online. Guests stay solo.');
+    throw new ProtocolError('auth', 'Sign in to hunt online.');
   }
   let user = null;
   try {

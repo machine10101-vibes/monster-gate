@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { ClockBits } from './ambientClock.js';
+import { worldSeconds } from './worldClock.js';
 import { TILE } from '../engine/materials.js';
 import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
@@ -436,23 +438,25 @@ export function buildBudgeNest(world) {
   const life = new Float32Array(BITS);
   const state = Array.from({ length: BITS }, () => ({}));
   const palette = [[0.45, 0.75, 0.32], [0.62, 0.85, 0.4], [0.95, 0.97, 0.9], [0.78, 0.9, 0.6]];
-  const respawn = (k, fresh) => {
+  // The bits run on World 1's clock with fixed dice (ClockBits), so every hunter in here sees the same ones.
+  const clock = new ClockBits(BITS, 0x7e26);
+  const rnd = clock.r;
+  const respawn = (k) => {
     const s = state[k];
-    const i = openCells[Math.floor(Math.random() * openCells.length)];
-    s.x = OX + (i % W) + Math.random() - 6;
-    s.z = OZ + Math.floor(i / W) + Math.random();
-    s.y = H[i] + 0.5 + Math.random() * 5;
-    s.vx = 1.6 + Math.random() * 1.8;
-    s.vz = (Math.random() - 0.5) * 0.8;
-    s.vy = (Math.random() - 0.6) * 0.4;
-    s.max = 4 + Math.random() * 5;
-    s.age = fresh ? Math.random() * s.max : 0;
+    const i = openCells[Math.floor(rnd() * openCells.length)];
+    s.x = OX + (i % W) + rnd() - 6;
+    s.z = OZ + Math.floor(i / W) + rnd();
+    s.y = H[i] + 0.5 + rnd() * 5;
+    s.vx = 1.6 + rnd() * 1.8;
+    s.vz = (rnd() - 0.5) * 0.8;
+    s.vy = (rnd() - 0.6) * 0.4;
+    s.max = 4 + rnd() * 5;
   };
   for (let k = 0; k < BITS; k++) {
+    const F = clock.fixed(k);
     col.set(palette[k % palette.length], k * 3);
-    size[k] = 0.1 + Math.random() * 0.12;
-    state[k].phase = Math.random() * Math.PI * 2;
-    respawn(k, true);
+    size[k] = 0.1 + F() * 0.12;
+    state[k].phase = F() * Math.PI * 2;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -532,17 +536,21 @@ export function buildBudgeNest(world) {
     update(dt) {
       if (!group.visible) return;
       uTime.value += dt;
-      for (let k = 0; k < BITS; k++) {
-        const s = state[k];
+      const T = worldSeconds();
+      const move = (s, dt) => {
         s.age += dt;
-        if (s.age >= s.max) respawn(k, false);
         s.x += (s.vx + Math.sin(s.age * 2 + s.phase) * 0.6) * dt;
         s.y += (s.vy + Math.sin(s.age * 3.1 + s.phase) * 0.35) * dt;
         s.z += (s.vz + Math.cos(s.age * 1.7 + s.phase) * 0.4) * dt;
+      };
+      for (let k = 0; k < BITS; k++) {
+        const s = state[k];
+        clock.tick(k, s, T, respawn, move);
         pos[k * 3] = s.x;
         pos[k * 3 + 1] = s.y;
         pos[k * 3 + 2] = s.z;
         life[k] = Math.sin(Math.min(1, s.age / s.max) * Math.PI) * 0.95;
+        if (s.gone) life[k] = 0;
       }
       geo.attributes.position.needsUpdate = true;
       geo.attributes.aLife.needsUpdate = true;

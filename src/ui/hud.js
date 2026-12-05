@@ -21,7 +21,7 @@ import { mountBag } from './bag.js';
 import { mountStorage } from './storage.js';
 import { flushThumbs, renderThumb, renderThumbNow } from './catalog.js';
 import { mountSpellbook } from './spellbook.js';
-import { mountTeleport } from './teleport.js';
+import { mountPortalList, mountTeleport } from './teleport.js';
 import { mountCarve, mountSmithy } from './smithy.js';
 import { mountFletching } from './fletching.js';
 import { mountEnchanting, mountEnchantTrainer } from './enchanting.js';
@@ -35,7 +35,8 @@ import { mountExchange } from './exchange.js';
 import { FALENSTINE } from '../data/falenstine.js';
 import { FALENSTINE_MAP_MARKS } from '../data/falenstineCountry.js';
 import { applyHudLayout, layoutPlaymapLabels, measureHudSafeRects, measurePlateSize, nameplateHitsHud, nameplateOutsideViewport, nudgeAnchorOffRects, readQuestOpen, stackNameplates, writeQuestOpen } from './hudLayout.js';
-import { paintWorldModePill } from '../net/worldPlay.js';
+import { onWorldPlayClick, paintWorldModePill, paintWorldPlayButton } from '../net/worldPlay.js';
+import { QUALITIES } from '../engine/quality.js';
 import { canCreateWorld } from '../admin/gate.js';
 import { renderGameMenu, renderOptions } from './options.js';
 import { keyLabel } from '../engine/keybinds.js';
@@ -155,10 +156,46 @@ function caveMapLabels(cave) {
     const at = (name, x, z) => ({ name, x: o.x + (x - 270), z: o.z + z, city: true });
     return [at('Great Hall', 340, 60), at('Throne Room', 340, 150), at('Royal Gallery', 340, 240)];
   }
+  if (cave.kind === 'bellwarden') {
+    return [
+      { name: 'Bellwarden, the Drowned Belfry', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Sunken Belfry', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
   if (cave.kind === 'varkarn') {
     return [
       { name: 'Varkarn the Unbreakable', x: cave.nest.x, z: cave.nest.z - 3 },
       { name: 'The Ironhide Hollow', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
+  if (cave.kind === 'morrowgaunt') {
+    return [
+      { name: 'Morrowgaunt', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Antlered Barrow', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
+  if (cave.kind === 'velthra') {
+    return [
+      { name: 'Velthra, the Briar Queen', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Briarheart Hollow', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
+  if (cave.kind === 'skyrend') {
+    return [
+      { name: 'Skyrend, the Tempest Gryphon', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Thunderhold Aerie', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
+  if (cave.kind === 'quagmaw') {
+    return [
+      { name: 'Quagmaw, the Mire Hydra', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Drowned Fen', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
+    ];
+  }
+  if (cave.kind === 'grimthresh') {
+    return [
+      { name: 'Grimthresh, the Wicker Harvester', x: cave.nest.x, z: cave.nest.z - 3 },
+      { name: 'The Last Sheaf', x: cave.origin.x + cave.w / 2, z: cave.origin.z + cave.d * 0.9, city: true },
     ];
   }
   if (cave.kind === 'budge') {
@@ -1188,6 +1225,9 @@ export class HUD {
     } else if (name === 'tome') {
       title.textContent = 'Teleportation Tome';
       this.cleanup = mountTeleport(body, game);
+    } else if (name === 'portals') {
+      title.textContent = 'Teleportation Portal';
+      this.cleanup = mountPortalList(body, game, game.portalHere);
     } else if (name === 'spellbook') {
       title.textContent = 'Skill & Spell Book';
       this.cleanup = mountSpellbook(body, game);
@@ -1286,7 +1326,7 @@ export class HUD {
       add(`<p id="wg-status" style="color:#cfe"></p>
         <div id="wg-rift">
           <button id="wg-rift-enter" class="wg-btn" type="button">Enter a rift</button>
-          <p id="wg-rift-note" style="color:#99a;font-size:13px">A short instanced hunt. Waves scale with the party. Guests can enter solo. Host and join stay account-only.</p>
+          <p id="wg-rift-note" style="color:#99a;font-size:13px">A short instanced hunt. Waves scale with the party.</p>
         </div>
         <div id="wg-lobby">
           <label class="wg-label">Your name</label>
@@ -1324,6 +1364,20 @@ export class HUD {
       };
       document.getElementById('wg-leave').onclick = () => game.net.leave();
       game.refreshWaygate();
+    } else if (name === 'referral') {
+      title.textContent = 'Refer & Earn';
+      this.el.panel.querySelector('.panel-card')?.classList.add('wide');
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'set-jump set-back';
+      back.innerHTML = '<b>← Game Menu</b>';
+      back.onclick = () => this.openPanel('settings', game);
+      body.appendChild(back);
+      const holder = document.createElement('div');
+      body.appendChild(holder);
+      import('../referral/page.js')
+        .then(({ mountReferralPage }) => mountReferralPage(holder, game))
+        .catch(() => { holder.textContent = 'The referral page could not be loaded. Check your connection and try again.'; });
     } else if (name === 'settings') {
       // The Game Menu: a short list. Every setting lives in Options.
       title.textContent = 'Game Menu';

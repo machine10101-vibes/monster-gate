@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { GATE } from '../world/terrain.js';
+import { sceneClock } from '../world/worldClock.js';
+import { seedHash, seededRng } from '../world/ambientClock.js';
+import { sparkDice } from './sparkDice.js';
+
+export { sparkDice };
 
 const MAX_P = 320;
 
@@ -32,38 +37,43 @@ export class FX {
     this.makeTelegraphs();
   }
 
-  emit(x, y, z, vx, vy, vz, c, size, life, g = 9) {
+  /** One particle. `spin` ([turn, turn speed]) fixes its tumble, for puffs every screen draws alike (ambientClock.js). */
+  emit(x, y, z, vx, vy, vz, c, size, life, g = 9, spin = null) {
     if (this.particles.length >= MAX_P) this.particles.shift();
-    this.particles.push({ x, y, z, vx, vy, vz, life, max: life, size, c, g, rx: Math.random() * 6, rv: (Math.random() - 0.5) * 14 });
+    this.particles.push({ x, y, z, vx, vy, vz, life, max: life, size, c, g, rx: spin ? spin[0] : (this.dice ? this.dice() : seedHash(x * 64, z * 64, vx * 64 + vy * 32)) * 6, rv: spin ? spin[1] : ((this.dice ? this.dice() : seedHash(vx * 64, vz * 64, y * 64)) - 0.5) * 14 });
   }
 
   /** Directional hit sparks plus a short white flash at the contact point. */
   impact(x, y, z, dx, dz, color, power = 1) {
+    const R = (this.dice = sparkDice(x, z, color, Math.round(power * 10), 1));
     const l = Math.hypot(dx, dz) || 1;
     const ux = dx / l;
     const uz = dz / l;
     const n = Math.round(6 + power * 7);
     for (let i = 0; i < n; i++) {
-      const a = (Math.random() - 0.5) * 1.5;
+      const a = (R() - 0.5) * 1.5;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
       const dxr = ux * ca - uz * sa;
       const dzr = ux * sa + uz * ca;
-      const sp = (4 + Math.random() * 6) * (0.7 + power * 0.4);
-      const c = Array.isArray(color) ? color[Math.floor(Math.random() * color.length)] : color;
-      this.emit(x, y, z, dxr * sp, Math.random() * 3 + 0.5, dzr * sp, c, 0.05 + Math.random() * 0.05, 0.22 + Math.random() * 0.18, 7);
+      const sp = (4 + R() * 6) * (0.7 + power * 0.4);
+      const c = Array.isArray(color) ? color[Math.floor(R() * color.length)] : color;
+      this.emit(x, y, z, dxr * sp, R() * 3 + 0.5, dzr * sp, c, 0.05 + R() * 0.05, 0.22 + R() * 0.18, 7);
     }
     this.emit(x, y, z, 0, 0, 0, 0xffffff, 0.07 + power * 0.03, 0.05, 0);
     this.emit(x, y, z, 0, 0, 0, 0xfff2c0, 0.1 + power * 0.04, 0.04, 0);
+    this.dice = null;
     this.vfx?.hit(x, y, z, dx, dz, Array.isArray(color) ? color[0] : color, power);
   }
 
   dust(x, y, z, count = 3, spread = 1, color = 0xd9c9a0) {
+    const R = (this.dice = sparkDice(x, z, color, count, 2));
     for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = (0.4 + Math.random() * 0.8) * spread;
-      this.emit(x + Math.cos(a) * 0.12, y + 0.06, z + Math.sin(a) * 0.12, Math.cos(a) * sp, 0.5 + Math.random() * 0.9, Math.sin(a) * sp, color, 0.1 + Math.random() * 0.1, 0.35 + Math.random() * 0.25, -0.5);
+      const a = R() * Math.PI * 2;
+      const sp = (0.4 + R() * 0.8) * spread;
+      this.emit(x + Math.cos(a) * 0.12, y + 0.06, z + Math.sin(a) * 0.12, Math.cos(a) * sp, 0.5 + R() * 0.9, Math.sin(a) * sp, color, 0.1 + R() * 0.1, 0.35 + R() * 0.25, -0.5);
     }
+    this.dice = null;
   }
 
   shockwave(x, y, z, color = 0xd9c9a0, radius = 2.2) {
@@ -85,10 +95,10 @@ export class FX {
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -1,
         side: THREE.DoubleSide,
-        uniforms: { uProg: { value: 0 }, uA: { value: 0 }, uCol: { value: new THREE.Color(0xff4a3a) }, uShape: { value: 0 } },
+        uniforms: { uProg: { value: 0 }, uA: { value: 0 }, uCol: { value: new THREE.Color(0xff4a3a) }, uShape: { value: 0 }, uInner: { value: 0 } },
         vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: `
-          uniform float uProg; uniform float uA; uniform vec3 uCol; uniform float uShape; varying vec2 vUv;
+          uniform float uProg; uniform float uA; uniform vec3 uCol; uniform float uShape; uniform float uInner; varying vec2 vUv;
           void main(){
             float a;
             if (uShape < 0.5) {
@@ -96,6 +106,13 @@ export class FX {
               float edge = smoothstep(0.86, 0.94, r) * smoothstep(1.0, 0.95, r);
               float fill = step(r, uProg) * 0.32 * step(r, 0.94);
               a = max(edge * 0.95, fill);
+            } else if (uShape > 1.5) {
+              float r = length(vUv - 0.5) * 2.0;
+              float edge = smoothstep(0.86, 0.94, r) * smoothstep(1.0, 0.95, r);
+              float iedge = smoothstep(uInner - 0.06, uInner - 0.01, r) * smoothstep(uInner + 0.05, uInner, r);
+              float band = step(uInner, r) * step(r, 0.94);
+              float fill = step(r, uInner + (0.94 - uInner) * uProg) * 0.32 * band;
+              a = max(max(edge, iedge) * 0.95, fill);
             } else {
               float along = 1.0 - vUv.y;
               float side = abs(vUv.x - 0.5) * 2.0;
@@ -115,7 +132,10 @@ export class FX {
     }
   }
 
-  /** Ground warning decal. shape 'circle' (radius w) or 'line' (width w, length l, starts at x,z along yaw). */
+  /**
+   * Ground warning decal. shape 'circle' (radius w) or 'line' (width w, length l, starts at x,z along yaw), or 'ring'
+   * (outer radius w, inner radius l: the ground inside l is left unmarked).
+   */
   telegraph(x, y, z, yaw, shape, w, l, color, dur) {
     let slot = this.tele.find((s) => !s.active);
     if (!slot) slot = this.tele[0];
@@ -125,7 +145,8 @@ export class FX {
     slot.dur = dur;
     m.visible = true;
     m.material.uniforms.uCol.value.set(color);
-    m.material.uniforms.uShape.value = shape === 'line' ? 1 : 0;
+    m.material.uniforms.uShape.value = shape === 'line' ? 1 : shape === 'ring' ? 2 : 0;
+    m.material.uniforms.uInner.value = shape === 'ring' ? Math.min(0.9, l / Math.max(0.01, w)) * 0.94 : 0;
     m.material.uniforms.uProg.value = 0;
     m.material.uniforms.uA.value = 0;
     if (shape === 'line') {
@@ -147,23 +168,24 @@ export class FX {
   }
 
   burst(x, y, z, color, count = 10, speed = 3, size = 0.1, life = 0.6, gravity = 9, up = 1.5) {
+    const R = sparkDice(x, z, color, count, Math.round(size * 100));
     for (let i = 0; i < count; i++) {
       if (this.particles.length >= MAX_P) this.particles.shift();
-      const a = Math.random() * Math.PI * 2;
-      const sp = speed * (0.35 + Math.random() * 0.65);
-      const c = Array.isArray(color) ? color[Math.floor(Math.random() * color.length)] : color;
+      const a = R() * Math.PI * 2;
+      const sp = speed * (0.35 + R() * 0.65);
+      const c = Array.isArray(color) ? color[Math.floor(R() * color.length)] : color;
       this.particles.push({
         x, y, z,
         vx: Math.cos(a) * sp,
-        vy: Math.random() * speed * 0.8 + up,
+        vy: R() * speed * 0.8 + up,
         vz: Math.sin(a) * sp,
         life,
         max: life,
-        size: size * (0.6 + Math.random() * 0.8),
+        size: size * (0.6 + R() * 0.8),
         c,
         g: gravity,
-        rx: Math.random() * 6,
-        rv: (Math.random() - 0.5) * 12,
+        rx: R() * 6,
+        rv: (R() - 0.5) * 12,
       });
     }
   }
@@ -186,9 +208,12 @@ export class FX {
     const n = this.quality.motes;
     const pos = new Float32Array(n * 3);
     const seed = new Float32Array(n * 4);
+    // Fixed in the world by fixed seeds and moved by World 1's clock (update), so every screen has the same motes and
+    // fireflies in the same places; a lower quality shows the first of them.
     for (let i = 0; i < n; i++) {
-      pos.set([Math.random() * 56, Math.random() * 11, Math.random() * 56], i * 3);
-      seed.set([Math.random(), Math.random(), Math.random(), Math.random()], i * 4);
+      const rng = seededRng(0xf1ef, i);
+      pos.set([rng() * 56, rng() * 11, rng() * 56], i * 3);
+      seed.set([rng(), rng(), rng(), rng()], i * 4);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -243,9 +268,10 @@ export class FX {
     const n = this.quality.gateMotes;
     const pos = new Float32Array(n * 3);
     const seed = new Float32Array(n * 3);
+    const gateDice = seededRng(0x6a7e, n);
     for (let i = 0; i < n; i++) {
       pos.set([0, 0, 0], i * 3);
-      seed.set([Math.random(), Math.random(), Math.random()], i * 3);
+      seed.set([gateDice(), gateDice(), gateDice()], i * 3);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -322,7 +348,7 @@ export class FX {
 
   update(dt, time, focus, scaleFactor, night, forestAmt) {
     this.time = time;
-    this.moteMat.uniforms.uTime.value = time;
+    this.moteMat.uniforms.uTime.value = sceneClock();
     this.moteMat.uniforms.uFocus.value.copy(focus);
     this.moteMat.uniforms.uScale.value = scaleFactor;
     this.moteMat.uniforms.uNight.value = night;

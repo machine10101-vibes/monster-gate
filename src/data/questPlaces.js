@@ -16,6 +16,12 @@ import { VARKARN_DEN } from './varkarnDen.js';
 import { VOLCANO_DEN } from './volcanoDen.js';
 import { ICE_DEN } from './iceDen.js';
 import { TIDE_DEN } from './tideDen.js';
+import { MORROW_DEN } from './morrowgauntDen.js';
+import { BELLWARDEN_DEN } from './bellwardenDen.js';
+import { VELTHRA_DEN } from './velthraDen.js';
+import { SKYREND_DEN } from './skyrendDen.js';
+import { QUAGMAW_DEN } from './quagmawDen.js';
+import { GRIMTHRESH_DEN } from './grimthreshDen.js';
 import { PORTALS } from './portals.js';
 
 export const placeSlug = (name) => String(name).toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -54,6 +60,15 @@ add('tide-door', TIDE_DEN.outer.landing.x, TIDE_DEN.outer.landing.z, 12, 'The Dr
 add('drowned-grotto', TIDE_DEN.lair.x, TIDE_DEN.lair.z, 26, "Grandiose's pool");
 add('ironhide-door', VARKARN_DEN.outer.landing.x, VARKARN_DEN.outer.landing.z, 12, 'The Ironhide Hollow door');
 add('darksycle-door', 96, 188, 12, 'The Darksycle cave mouth');
+/* The six Monster Gate barrows of the Falenstine Marches: each quest's visit is the boss hall. */
+for (const [id, den, name] of [
+  ['antleredbarrow', MORROW_DEN, 'The Antlered Barrow'],
+  ['sunkenbelfry', BELLWARDEN_DEN, 'The Sunken Belfry'],
+  ['briarhearthollow', VELTHRA_DEN, 'The Briarheart Hollow'],
+  ['thunderholdaerie', SKYREND_DEN, 'The Thunderhold Aerie'],
+  ['drownedfen', QUAGMAW_DEN, 'The Drowned Fen'],
+  ['lastsheaf', GRIMTHRESH_DEN, 'The Last Sheaf'],
+]) add(id, den.hall.x, den.hall.z, den.hall.r || 30, name);
 add('budge-door', BUDGE_NEST.outer.landing.x, BUDGE_NEST.outer.landing.z, 12, 'The Budge Nest door');
 
 /* Casindora: every named place on the continent plan. */

@@ -3,7 +3,8 @@ import {
   DEFAULT_LOOK,
   HAIR_COLORS,
   HAIR_STYLES,
-  MAX_CHARACTERS,
+  FREE_SLOTS,
+  MAX_SLOTS,
   RANK_LETTERS,
   SKINS,
   TUNICS,
@@ -16,6 +17,7 @@ import { starterLook, starterHeld } from '../data/catalog.js';
 import { shortAddress } from '../wallet/klever.js';
 import { readAccount } from '../wallet/account.js';
 import { linkKleverWallet, linkedWalletStatus } from '../wallet/link.js';
+import { buyCharacterSlot, characterSlots, hunterNameRequest } from '../wallet/membership.js';
 
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const $ = (id) => document.getElementById(id);
@@ -86,9 +88,10 @@ export class CharacterSelect {
     try {
       this.stage.show();
       $('cs-account').textContent = g.wallet?.kind === 'guest'
-        ? 'Playing as guest'
+        ? 'Developer local hunt'
         : (g.wallet?.email || shortAddress(g.wallet?.address || ''));
       this.paintWalletLink();
+      this.loadSlots();
       g.paintCloudStatus?.();
       this.filter = '';
       this.root.classList.remove('list-off');
@@ -100,6 +103,43 @@ export class CharacterSelect {
       throw err;
     } finally {
       if (this.active) g.parkWorld?.();
+    }
+  }
+
+  /** Email accounts: how many character slots they hold, from the server. Until it answers, no new slot. */
+  loadSlots() {
+    const session = readAccount();
+    if (!(session?.kind === 'email' && session.userId) || this.game.wallet?.kind === 'guest') {
+      this.slots = null;
+      this.roster.slotLimit = null;
+      return;
+    }
+    if (!this.slots) this.roster.slotLimit = Math.max(FREE_SLOTS, this.roster.chars.length);
+    characterSlots(session).then((slots) => {
+      if (!slots || !this.roster) return;
+      this.slots = slots;
+      this.roster.slotLimit = Number(slots.limit) || FREE_SLOTS;
+      if (this.active) this.syncChrome();
+    }).catch(() => {});
+  }
+
+  /** Create Character, or (when every slot is in use) buy one more slot. */
+  async createOrBuy() {
+    if (!this.roster.full) return this.showForm();
+    if (!this.slots?.canBuy || this.buyingSlot) return;
+    this.buyingSlot = true;
+    try {
+      const slots = await buyCharacterSlot(readAccount(), this.game);
+      if (slots && typeof slots === 'object') {
+        this.slots = slots;
+        this.roster.slotLimit = Number(slots.limit) || this.roster.slotLimit;
+        this.note(`Character slot unlocked. You can now hold ${this.roster.limit} characters.`);
+      } else if (slots === true) {
+        this.loadSlots();
+      }
+    } finally {
+      this.buyingSlot = false;
+      if (this.active) this.syncChrome();
     }
   }
 
@@ -241,18 +281,28 @@ export class CharacterSelect {
     }
     const canEnter = !!c && listMode;
     const choose = $('cs-choose-world');
-    const solo = $('cs-play-solo');
     if (choose) choose.disabled = !canEnter;
-    if (solo) solo.disabled = !canEnter;
     $('cs-delete').disabled = !c;
     $('cs-restore').disabled = !this.roster.canRestore();
     const canEdit = canEditRoster({ kind: this.game.wallet?.kind, cloudState: this.game.cloudState });
-    $('cs-create').disabled = this.roster.full || !canEdit;
+    const full = this.roster.full;
+    const canBuy = full && !!this.slots?.canBuy;
+    const create = $('cs-create');
+    create.disabled = (full && !canBuy) || !canEdit || !!this.buyingSlot;
+    create.textContent = canBuy ? 'Unlock Slot · $3' : (full && this.slots ? 'All Slots Used' : 'Create Character');
+    create.classList.toggle('buy-slot', canBuy);
     $('cs-delete').disabled = !c || !canEdit;
     $('cs-restore').disabled = !this.roster.canRestore() || !canEdit;
-    $('cs-create').title = !canEdit
+    create.title = !canEdit
       ? 'Account sync is unavailable. Retry account sync before changing characters.'
-      : (this.roster.full ? `This account holds ${MAX_CHARACTERS} characters.` : '');
+      : canBuy
+        ? `Every slot is in use. Buy one more character slot for $3 (KLV, CRO or SOL), up to ${MAX_SLOTS}.`
+        : (full ? `This account holds ${this.roster.limit} characters.` : '');
+    const count = $('cs-slots');
+    if (count) {
+      count.classList.toggle('hidden', !this.slots);
+      if (this.slots) count.textContent = `${this.roster.chars.length} / ${this.roster.limit} character slots${this.slots.canBuy ? ` · more for $3, up to ${MAX_SLOTS}` : ''}`;
+    }
     $('cs-rotate').classList.toggle('hidden', !c && listMode);
     for (const [id, p] of this.plates) p.classList.toggle('selected', id === this.selectedId || id === 'preview');
   }
@@ -416,15 +466,6 @@ export class CharacterSelect {
     this.chooseWorld();
   }
 
-  playSolo() {
-    this.hideWorldMenu();
-    if (!this.active || this.mode !== 'list') return;
-    const c = this.roster.get(this.selectedId);
-    if (!c) return;
-    if (typeof this.game.enterSoloHunt === 'function') this.game.enterSoloHunt(c);
-    else this.game.enterWorld(c);
-  }
-
   chooseWorld() {
     if (!this.active || this.mode !== 'list' || !this.roster.get(this.selectedId)) return;
     this.worldsOpen = true;
@@ -447,10 +488,11 @@ export class CharacterSelect {
   paintWorldMenu() {
     const btn = $('cs-world-1');
     const status = $('cs-world-1-status');
+    // A guest session exists on the vite dev server only (developer local hunt).
     const guest = this.game.wallet?.kind === 'guest';
-    const ready = !guest && this.game.worldOneReady?.() !== false;
+    const ready = guest || this.game.worldOneReady?.() !== false;
     if (btn) btn.disabled = !ready;
-    if (status) status.textContent = ready ? (this.game.worldHealth?.label || 'Checking…') : guest ? 'Sign in to play online' : 'Coming soon';
+    if (status) status.textContent = guest ? 'Local hunt (dev server)' : ready ? (this.game.worldHealth?.label || 'Checking…') : 'Coming soon';
   }
 
   pickWorld1() {
@@ -484,6 +526,8 @@ export class CharacterSelect {
     $('cs-confirm').classList.add('hidden');
     const c = this.roster.get(id);
     if (!c || !this.roster.remove(id)) return;
+    const session = this.nameSession();
+    if (session) hunterNameRequest(session, c.name, 'name-release').catch(() => {});
     this.game.pushRoster();
     this.note(`${c.name} was deleted.`);
     this.refresh();
@@ -493,7 +537,7 @@ export class CharacterSelect {
     if (!canEditRoster({ kind: this.game.wallet?.kind, cloudState: this.game.cloudState })) return;
     const c = this.roster.restore();
     if (!c) {
-      this.note(this.roster.full ? `This account holds ${MAX_CHARACTERS} characters.` : 'Nothing to restore.', true);
+      this.note(this.roster.full ? `Every character slot is in use (${this.roster.limit}). Free one or unlock another slot to restore.` : 'Nothing to restore.', true);
       return;
     }
     this.game.pushRoster();
@@ -523,6 +567,9 @@ export class CharacterSelect {
     this.frameAt = 0;
     $('cs-name-input').value = '';
     $('cs-form-error').textContent = '';
+    clearTimeout(this.nameTimer);
+    this.nameTicket = (this.nameTicket || 0) + 1;
+    this.nameStatus('');
     $('cs-form-cancel').textContent = this.roster.chars.length ? 'Cancel' : 'Back';
     this.stage.setPreview(this.draft.look, {}, 'blade');
     const host = $('cs-plates');
@@ -743,10 +790,62 @@ export class CharacterSelect {
     const plate = this.plates.get('preview');
     if (plate) plate.querySelector('b').textContent = name || 'New Hunter';
     $('cs-form-error').textContent = '';
+    this.queueNameCheck(name);
   }
 
-  submitForm(event) {
+  /** Signed-in accounts: World 1 names are unique, so the name is looked up shortly after the player stops typing. */
+  nameSession() {
+    const session = readAccount();
+    return session?.kind === 'email' && session.userId && this.game.wallet?.kind !== 'guest' ? session : null;
+  }
+
+  nameStatus(text = '', state = '') {
+    const n = $('cs-name-status');
+    if (!n) return;
+    n.textContent = text;
+    n.className = `cs-name-status${state ? ` ${state}` : ''}`;
+  }
+
+  queueNameCheck(name) {
+    clearTimeout(this.nameTimer);
+    const ticket = (this.nameTicket = (this.nameTicket || 0) + 1);
+    const session = this.nameSession();
+    if (!session || !name || nameProblem(name, this.roster)) {
+      this.nameStatus('');
+      return;
+    }
+    this.nameStatus('Checking name…', 'busy');
+    this.nameTimer = setTimeout(async () => {
+      try {
+        const result = await hunterNameRequest(session, name, 'name-check');
+        if (ticket !== this.nameTicket) return;
+        if (result.available) this.nameStatus(`${name} is available.`, 'ok');
+        else this.nameStatus(result.error || 'That name is already taken in World 1.', 'bad');
+      } catch {
+        if (ticket === this.nameTicket) this.nameStatus('');
+      }
+    }, 300);
+  }
+
+  /** Hold the name in World 1 for the character being made. false when another hunter has it. */
+  async reserveName(name) {
+    const session = this.nameSession();
+    if (!session) return true;
+    try {
+      const result = await hunterNameRequest(session, name, 'name-reserve');
+      if (result.available) return true;
+      $('cs-form-error').textContent = result.error || 'That name is already taken in World 1.';
+      this.nameStatus('');
+      return false;
+    } catch {
+      // The service is unreachable: World 1 still refuses a duplicate name when the hunter enters.
+      return true;
+    }
+  }
+
+  async submitForm(event) {
     event.preventDefault();
+    if (this.creating) return;
     if (!canEditRoster({ kind: this.game.wallet?.kind, cloudState: this.game.cloudState })) {
       $('cs-form-error').textContent = 'Account sync is unavailable. Your characters are safe; retry sync before creating.';
       return;
@@ -764,8 +863,20 @@ export class CharacterSelect {
       $('cs-name-input').focus();
       return;
     }
+    this.creating = true;
+    const submit = $('cs-form')?.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = true;
     try {
+      if (this.nameSession()) this.nameStatus('Checking name…', 'busy');
+      if (!(await this.reserveName(cleanName(name)))) {
+        $('cs-name-input').focus();
+        return;
+      }
+      if (!this.draft) return;
       const c = this.roster.create({ name, look: this.draft.look, classId: this.draft.classId });
+      clearTimeout(this.nameTimer);
+      this.nameTicket = (this.nameTicket || 0) + 1;
+      this.nameStatus('');
       this.mode = 'list';
       this.draft = null;
       this.stage.endPreview();
@@ -774,6 +885,9 @@ export class CharacterSelect {
       this.note(`${c.name} joins the guild.`);
     } catch (err) {
       $('cs-form-error').textContent = err.message || 'That character could not be made.';
+    } finally {
+      this.creating = false;
+      if (submit) submit.disabled = false;
     }
   }
 
@@ -781,7 +895,6 @@ export class CharacterSelect {
 
   bind() {
     if (!this.root) return;
-    $('cs-play-solo')?.addEventListener('click', () => this.playSolo());
     $('cs-choose-world')?.addEventListener('click', () => this.chooseWorld());
     $('cs-world-1')?.addEventListener('click', () => this.pickWorld1());
     $('cs-worlds-back')?.addEventListener('click', () => this.hideWorldMenu());
@@ -790,7 +903,7 @@ export class CharacterSelect {
     });
     $('cs-wallet-connect').addEventListener('click', () => this.connectKlever());
     $('cs-back').addEventListener('click', () => this.back());
-    $('cs-create').addEventListener('click', () => this.showForm());
+    $('cs-create').addEventListener('click', () => this.createOrBuy());
     $('cs-sync-retry')?.addEventListener('click', () => this.retryAccountSync());
     $('cs-delete').addEventListener('click', () => this.askDelete());
     $('cs-restore').addEventListener('click', () => this.doRestore());

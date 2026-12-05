@@ -6,6 +6,9 @@ import { CLASS_STARTER_ARMOR, CLASS_STARTER_WEAPON } from '../data/catalog.js';
 import { dropKey, readJson as readStored, writeJson } from './saveio.js';
 
 export const MAX_CHARACTERS = 8;
+/** Character slots: 1 free, up to 4 more bought at $3 each (accounts keep any characters they already had). */
+export const FREE_SLOTS = 1;
+export const MAX_SLOTS = 5;
 
 /**
  * Skill XP only increases. A newer position/gear snapshot can lag behind an
@@ -174,6 +177,9 @@ export class Roster {
     this.savedAt = 0;
     this.revision = 0;
     this.saveWarning = null;
+    // How many characters this account may hold. null = no limit known (developer local hunt);
+    // character select sets it from the account's slots.
+    this.slotLimit = null;
     this.load();
   }
 
@@ -213,11 +219,13 @@ export class Roster {
     for (const c of this.chars) this.savedAt = Math.max(this.savedAt, Number(this.hunt(c.id)?.savedAt) || 0);
   }
 
-  /** Hunts saved before characters existed become the account's first character. */
+  /**
+   * A hunt this same account saved before characters existed becomes its first character.
+   * The browser's signed-out scratch save (saveKey(null)) is never adopted: a brand-new account starts
+   * with no hunters, and players create every one of them themselves.
+   */
   migrate() {
-    const own = readJson(saveKey(this.owner), this);
-    const anon = own ? null : readJson(saveKey(null), this);
-    const old = own || anon;
+    const old = readJson(saveKey(this.owner), this);
     if (!old) return;
     const name = defaultName(this.label);
     const c = { id: newId(), name, look: { ...DEFAULT_LOOK }, createdAt: Number(old.savedAt) || Date.now(), playedAt: Number(old.savedAt) || 0 };
@@ -226,7 +234,7 @@ export class Roster {
     this.last = c.id;
     this.savedAt = Number(old.savedAt) || 0;
     this.persist();
-    dropKey(own ? saveKey(this.owner) : saveKey(null));
+    dropKey(saveKey(this.owner));
   }
 
   prune() {
@@ -257,14 +265,20 @@ export class Roster {
     return summarize(this.hunt(id));
   }
 
+  /** The most characters this account may hold right now. */
+  get limit() {
+    const slots = Number(this.slotLimit);
+    return Number.isFinite(slots) && slots > 0 ? Math.min(MAX_CHARACTERS, Math.floor(slots)) : MAX_CHARACTERS;
+  }
+
   get full() {
-    return this.chars.length >= MAX_CHARACTERS;
+    return this.chars.length >= this.limit;
   }
 
   create({ name, look, classId }) {
     const problem = nameProblem(name, this);
     if (problem) throw new Error(problem);
-    if (this.full) throw new Error('This account already holds ' + MAX_CHARACTERS + ' characters.');
+    if (this.full) throw new Error(`Every character slot on this account is in use (${this.limit}).`);
     if (!CLASSES[classId]) throw new Error('Choose a path for this hunter.');
     const now = Date.now();
     const c = { id: newId(), name: cleanName(name), look: cleanLook(look), createdAt: now, playedAt: 0 };

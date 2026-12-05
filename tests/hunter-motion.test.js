@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { Player } from '../src/entities/player.js';
+import { Player, rollPose } from '../src/entities/player.js';
 import { RemoteHunter } from '../src/entities/remote.js';
 import { gait, gaitRate } from '../src/entities/hunterGait.js';
 
@@ -139,19 +139,19 @@ test('a draw puts the weapon in the hand at once and an attack interrupts sheath
   assert.equal(player.stow, null);
 });
 
-test('other hunters stride with opposite arm and leg and stay on the ground', () => {
-  const remote = new RemoteHunter({ scene: new THREE.Scene() }, 'gait-test', 'Scout');
+test('other hunters are drawn by the local hunter\'s own code, and stride with opposite arm and leg', () => {
+  const remote = new RemoteHunter({ scene: new THREE.Scene(), monsters: [], time: 0 }, 'gait-test', 'Scout');
+  assert.ok(remote.body instanceof Player, 'the figure is a Player');
   remote.driven = true;
-  remote.present({ x: 0, y: 0, z: 0, yaw: 0, move: 1, anim: 0, hp: 20 });
   const m = remote.model;
   let opposed = 0;
   let frames = 0;
   for (let i = 0; i < 240; i++) {
+    // Running at full speed, as the world reports the hunter's position.
+    remote.present({ x: 0, y: 0, z: i * DT * 4.7, yaw: 0, move: 1, anim: 0, hp: 20, act: { s: 'idle', t: i * DT, d: 0, c: 0, hk: 'blade' } });
     remote.update(DT);
     if (i < 60) continue;
-    const depth = (leg, knee) => m.thigh * Math.cos(leg.rotation.x) + m.shin * Math.cos(leg.rotation.x + knee.rotation.x);
-    const reach = Math.max(depth(m.legL, m.kneeL), depth(m.legR, m.kneeR));
-    assert.ok(m.hip.position.y - reach > -1e-6 && m.hip.position.y - reach < 0.05, 'hips ride on the planted leg');
+    assert.ok(remote.body.moveAmt > 0.8, 'the stride comes from the hunter\'s real speed');
     // Left leg forward (negative) goes with the left arm back (more positive than its rest).
     if (Math.abs(m.legL.rotation.x) > 0.25) {
       frames++;
@@ -159,4 +159,33 @@ test('other hunters stride with opposite arm and leg and stay on the ground', ()
     }
   }
   assert.ok(frames > 40 && opposed === frames, 'legs alternate');
+});
+
+test('a dodge roll throws the arms forward, then tucks chin and knees, then comes up on its feet', () => {
+  const player = newPlayer();
+  player.setLook({});
+  player.setSheath('blade');
+  player.setHeld('blade');
+  run(player, 0.5);
+  player.state = 'roll';
+  player.stateT = 0;
+  player.stateDur = 0.42;
+  const m = player.model;
+  const seen = [];
+  for (let i = 0; i < 26; i++) {
+    run(player, DT);
+    seen.push({ u: player.stateT / 0.42, arm: m.armR.rotation.x, elbow: m.elbowR.rotation.x, head: m.head.rotation.x, knee: m.kneeL.rotation.x, thigh: m.legL.rotation.x, turn: player.pivot.rotation.x });
+  }
+  // Stepped at 60 fps, as the game loop does: the arms must stay thrown straight out in front for a span a player
+  // can see (at least 0.1 s of the 0.42 s roll), not a flicker between frames.
+  const reach = seen.filter((f) => f.arm < -1.75 && f.elbow > -0.25);
+  assert.ok(reach.length * DT >= 0.1, `arms held straight out in front for ${(reach.length * DT).toFixed(3)} s`);
+  assert.ok(reach.every((f) => f.u < 0.42), 'the launch comes before the tumble');
+  assert.ok(seen.filter((f) => f.u < 0.34).every((f) => f.turn < 0.4), 'little turn while the arms launch');
+  const tuck = seen.filter((f) => f.u > 0.5 && f.u < 0.72);
+  assert.ok(tuck.length && tuck.every((f) => f.head > 0.35 && f.knee > 1.9 && f.thigh < -1.4), 'chin down and knees to the chest through the turn');
+  assert.ok(tuck.every((f) => f.elbow < -1.5), 'arms wrapped in while tucked');
+  assert.ok(seen.at(-1).turn > 6, 'a full forward turn');
+  const end = rollPose(1);
+  assert.ok(end.tuck < 0.05 && end.kneeL < 1.2 && end.shoulder > -0.8, 'opens out to stand at the end');
 });

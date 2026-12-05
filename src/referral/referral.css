@@ -1,0 +1,65 @@
+/* Settings → Refer & Earn */
+.mg-referral { display:grid; gap:12px; min-width:0; }
+.mg-referral section { min-width:0; }
+.mg-referral .mg-frame { padding:12px 14px; }
+.mg-referral h3 { margin:0 0 6px; }
+.mg-referral p { margin:4px 0; line-height:1.4; }
+.mg-referral-status { color:#cfe; }
+.mg-referral-warn { color:#f2c77d; font-size:12px; }
+.mg-referral-note { color:#aab; font-size:12px; }
+.mg-referral-linkrow { display:flex; gap:8px; margin-top:8px; min-width:0; }
+.mg-referral-link, .mg-referral-input {
+  flex:1; min-width:0; box-sizing:border-box; padding:8px 10px; border-radius:8px;
+  border:1px solid rgba(242,199,125,.35); background:rgba(0,0,0,.35); color:#fff1d8;
+  font:12px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.mg-referral-code { display:block; margin-top:6px; color:#99a; letter-spacing:1px; }
+.mg-referral-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; }
+.mg-referral-stat {
+  display:grid; gap:2px; padding:10px 12px; border-radius:10px;
+  border:1px solid rgba(242,199,125,.22); background:rgba(255,255,255,.04);
+}
+.mg-referral-stat span { color:#b9b5c1; font-size:11px; text-transform:uppercase; letter-spacing:.6px; }
+.mg-referral-stat b { color:#f2c77d; font-size:20px; }
+.mg-referral-stat small { color:#99a; font-size:11px; }
+.mg-referral-tokens { grid-column:1 / -1; display:grid; gap:6px; }
+.mg-referral-token { display:grid; grid-template-columns:auto 44px 1fr; align-items:center; gap:8px; font-size:12px; color:#ddd; }
+.mg-referral-logo { flex:none; object-fit:contain; border-radius:50%; }
+img.mg-referral-logo { background:#fff; padding:2px; box-sizing:border-box; }
+.mg-referral-wallet {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:6px 10px;
+  padding:10px 0; border-top:1px solid rgba(255,255,255,.08);
+}
+.mg-referral-wallet .account-error, .mg-referral-paste { grid-column:1 / -1; margin:0; }
+.mg-referral-paste { display:flex; gap:8px; }
+.mg-referral-paste.hidden { display:none; }
+.mg-referral-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
+.mg-referral-who { display:grid; gap:2px; min-width:0; }
+.mg-referral-who b { color:#fff1d8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mg-referral-who small { color:#99a; font-size:11px; overflow-wrap:anywhere; }
+.mg-referral-addr { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; color:#9fe0b0 !important; }
+.mg-referral-missing { color:#e8a37a !important; }
+.mg-referral-list { list-style:none; margin:0; padding:0; display:grid; gap:2px; }
+.mg-referral-list li {
+  display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:10px;
+  padding:8px 0; border-top:1px solid rgba(255,255,255,.07);
+}
+.mg-referral-history .mg-referral-list li { grid-template-columns:auto minmax(0,1fr) auto; }
+.mg-referral-pass { font-size:11px; padding:3px 8px; border-radius:999px; white-space:nowrap; border:1px solid rgba(255,255,255,.15); color:#bbb; }
+.mg-referral-pass.on, .mg-referral-pass.paid { color:#9fe0b0; border-color:rgba(120,220,150,.4); }
+.mg-referral-pass.pending { color:#f2c77d; border-color:rgba(242,199,125,.45); }
+.mg-referral-pass.forfeited { color:#e8a37a; border-color:rgba(232,163,122,.45); }
+.mg-referral-earned { color:#f2c77d; font-size:12px; white-space:nowrap; }
+.mg-referral-earned.none { color:#99a; }
+@media (max-width:600px) {
+  .mg-referral-wallet { grid-template-columns:auto minmax(0,1fr); }
+  .mg-referral-actions { grid-column:1 / -1; justify-content:flex-start; }
+  .mg-referral-list li { grid-template-columns:minmax(0,1fr) auto; }
+  .mg-referral-earned { grid-column:1 / -1; }
+}
+.mg-referral-codebox { margin-top:8px; display:grid; gap:6px; }
+.mg-referral-coderow { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.mg-referral-coderow .mg-referral-code { margin-top:0; }
+.mg-referral-codestate { margin:0; min-height:1.1em; font-size:13px; color:#99a; }
+.mg-referral-codestate.ok { color:#7fd18b; }
+.mg-referral-codestate.bad { color:#ff8a7a; }

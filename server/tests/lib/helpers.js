@@ -38,6 +38,7 @@ export async function startWorld(extra = {}) {
     env: extra.env,
     now: extra.now,
     combatRandom: extra.combatRandom,
+    spikeRandom: extra.spikeRandom,
     friends: extra.friends,
     friendsCap: extra.friendsCap,
     partyMax: extra.partyMax,

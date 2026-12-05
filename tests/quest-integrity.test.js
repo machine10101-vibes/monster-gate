@@ -104,9 +104,13 @@ test('between them the quests use every kind of play and hunt every monster on W
   assert.ok(!acts.has('market-buy'), 'no quest waits on another hunter selling something');
   for (const act of Object.keys(QUEST_ACTS)) if (act !== 'market-buy') assert.ok(acts.has(act), `some quest asks a hunter to ${act}`);
   const hunted = new Set(steps().filter(({ s }) => s.kind === 'kill').flatMap(({ s }) => s.types || []));
-  for (const type of Object.keys(STATS)) assert.ok(hunted.has(type), `some quest hunts ${type}`);
+  // The village hens are the one thing on World 1 no quest asks a hunter to kill.
+  const huntable = Object.keys(STATS).filter((type) => type !== 'chicken');
+  for (const type of huntable) assert.ok(hunted.has(type), `some quest hunts ${type}`);
+  // The Barrow Gates' monsters live behind those gates, so their own line hunts them; the story hunts everything else.
+  const gateHunted = new Set(steps(QUESTS.filter((q) => q.line === 'gate')).filter(({ s }) => s.kind === 'kill').flatMap(({ s }) => s.types || []));
   const storyHunted = new Set(steps(STORY_QUESTS).filter(({ s }) => s.kind === 'kill').flatMap(({ s }) => s.types || []));
-  for (const type of Object.keys(STATS)) assert.ok(storyHunted.has(type), `the story hunts ${type}`);
+  for (const type of huntable) if (!gateHunted.has(type)) assert.ok(storyHunted.has(type), `the story hunts ${type}`);
   const kinds = new Set(steps().map(({ s }) => s.kind));
   for (const kind of ['talk', 'visit', 'kill', 'hold', 'gather', 'skill', 'act']) assert.ok(kinds.has(kind), `some quest has a ${kind} step`);
 });
@@ -177,7 +181,7 @@ test('gold and XP follow the level and size of the quest, and nothing pays out o
 function hunter(classId) {
   const goods = {};
   return {
-    data: { journal: null }, classId, hunterLevel: 99, goods,
+    data: { journal: null }, classId, hunterLevel: 200, goods,
     save() {}, level: () => 99, good: (id) => goods[id] | 0,
     takeGood(id, n) { if ((goods[id] | 0) < n) return false; goods[id] -= n; return true; },
     crafted: () => false, grantFound() { return true; },

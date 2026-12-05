@@ -1,6 +1,13 @@
 import * as THREE from 'three';
+import { worldSeconds } from './worldClock.js';
+import { seededRng, wrapNear } from './ambientClock.js';
 
-/** Drifting ash flakes and rising embers that follow the camera inside the volcanic wasteland. */
+/**
+ * Drifting ash flakes and rising embers round the camera inside the volcanic wasteland.
+ *
+ * As with the snow (snowfall.js), each flake is fixed in the world and moves by its seed and World 1's clock, so every
+ * hunter in the wasteland sees the same ash fall and the same embers rise in the same places.
+ */
 export class Ashfall {
   constructor(scene, count = 460) {
     this.count = count;
@@ -10,11 +17,12 @@ export class Ashfall {
     this.kind = new Uint8Array(count);
     this.world = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
+    const rng = seededRng(0xa54, count);
     for (let i = 0; i < count; i++) {
-      this.pos[i * 3] = (Math.random() - 0.5) * this.box.x * 2;
-      this.pos[i * 3 + 1] = Math.random() * this.box.y * 2 - this.box.y;
-      this.pos[i * 3 + 2] = (Math.random() - 0.5) * this.box.z * 2;
-      this.seed[i] = Math.random() * 10;
+      this.pos[i * 3] = rng() * this.box.x * 2;
+      this.pos[i * 3 + 1] = rng() * this.box.y * 2;
+      this.pos[i * 3 + 2] = rng() * this.box.z * 2;
+      this.seed[i] = rng() * 10;
       const ember = i % 4 === 0;
       this.kind[i] = ember ? 1 : 0;
       const c = ember ? new THREE.Color(0xff8a2a) : new THREE.Color(0x9a9aa2);
@@ -31,33 +39,27 @@ export class Ashfall {
     scene.add(this.points);
   }
 
-  update(dt, t, cam, amount) {
+  /** Flake (or ember) i at world time T, placed in the box round (cx, cy, cz). Writes into out at o. */
+  place(i, T, cx, cy, cz, out, o) {
+    const s = this.seed[i];
+    const b = i * 3;
+    const ember = this.kind[i] === 1;
+    const x = this.pos[b] + 0.8 * T - (0.5 / 0.7) * Math.cos(0.7 * T + s);
+    const y = this.pos[b + 1] + T * (ember ? 0.9 + (s % 1) * 1.4 : -(0.55 + (s % 1) * 0.7));
+    const z = this.pos[b + 2] + 0.25 * T + (0.4 / 0.6) * Math.sin(0.6 * T + s);
+    out[o] = wrapNear(x, cx, this.box.x);
+    out[o + 1] = wrapNear(y, cy, this.box.y);
+    out[o + 2] = wrapNear(z, cz, this.box.z);
+  }
+
+  update(dt, t, cam, amount, T = worldSeconds()) {
     const on = amount > 0.02;
     this.points.visible = on;
     if (!on) return;
     this.mat.opacity = Math.min(0.85, amount);
-    const bx = this.box.x;
-    const by = this.box.y;
-    const bz = this.box.z;
     const n = Math.floor(this.count * Math.min(1, 0.25 + amount * 0.75));
     this.geo.setDrawRange(0, n);
-    for (let i = 0; i < n; i++) {
-      const o = i * 3;
-      const s = this.seed[i];
-      const ember = this.kind[i] === 1;
-      this.pos[o + 1] += dt * (ember ? 0.9 + (s % 1) * 1.4 : -(0.55 + (s % 1) * 0.7));
-      this.pos[o] += dt * (0.8 + Math.sin(t * 0.7 + s) * 0.5);
-      this.pos[o + 2] += dt * (0.25 + Math.cos(t * 0.6 + s) * 0.4);
-      if (this.pos[o + 1] < -by) this.pos[o + 1] += by * 2;
-      else if (this.pos[o + 1] > by) this.pos[o + 1] -= by * 2;
-      if (this.pos[o] > bx) this.pos[o] -= bx * 2;
-      else if (this.pos[o] < -bx) this.pos[o] += bx * 2;
-      if (this.pos[o + 2] > bz) this.pos[o + 2] -= bz * 2;
-      else if (this.pos[o + 2] < -bz) this.pos[o + 2] += bz * 2;
-      this.world[o] = this.pos[o] + cam.x;
-      this.world[o + 1] = this.pos[o + 1] + cam.y;
-      this.world[o + 2] = this.pos[o + 2] + cam.z;
-    }
+    for (let i = 0; i < n; i++) this.place(i, T, cam.x, cam.y, cam.z, this.world, i * 3);
     this.geo.attributes.position.needsUpdate = true;
   }
 }

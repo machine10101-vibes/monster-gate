@@ -13,7 +13,7 @@ import {
 } from '../engine/keybinds.js';
 import { applyWeaponCursor, setWeaponCursorEnabled, weaponCursorEnabled } from './weaponCursor.js';
 import { BUILD_ID } from './buildId.js';
-import { isWorldOnline, leaveOnlineWorld, onWorldPlayClick, paintWorldModePill, paintWorldPlayButton } from '../net/worldPlay.js';
+import { onWorldPlayClick, paintWorldModePill, paintWorldPlayButton } from '../net/worldPlay.js';
 import { canCreateWorld } from '../admin/gate.js';
 import { mountWalletSettings } from '../wallet/settings.js';
 import { shortAddress } from '../wallet/klever.js';
@@ -56,6 +56,10 @@ export function renderGameMenu(hud, game, body) {
     button('Options', { id: 'gm-options', className: 'gm-btn', onClick: () => open('options') }),
     button('Catalog', { id: 'gm-catalog', className: 'gm-btn', onClick: () => open('catalog') }),
   );
+  if (game.wallet?.kind === 'email') {
+    // Email accounts have a referral link: 5% of every Gate Pass a referred hunter buys.
+    top.appendChild(button('Refer & Earn', { id: 'set-referral', className: 'gm-btn', onClick: () => open('referral') }));
+  }
   if (canCreateWorld(game.staffRole)) {
     // Moderators only: the World Creator.
     top.appendChild(button('World Creator', { id: 'gm-world', className: 'gm-btn gm-staff', onClick: () => open('world') }));
@@ -203,16 +207,14 @@ const PAGES = [
     tab: 'game', group: 'Gameplay', id: 'world', title: 'World',
     rows: ({ game }) => {
       const sw = el('span', 'world-switch');
+      // The game is online only: World 1 is the one world.
       const w1 = button('World 1', { id: 'set-world1' });
-      const solo = button('Solo', { id: 'set-world-solo' });
-      sw.append(w1, solo);
+      sw.append(w1);
       paintWorldPlayButton(w1, { search: liveSearch(), short: true });
       w1.addEventListener('click', () => onWorldPlayClick({ search: liveSearch(), onNeedSignIn: () => game.openSocialSignIn?.() }));
-      solo.addEventListener('click', () => { if (isWorldOnline(liveSearch())) leaveOnlineWorld({ search: liveSearch() }); });
       paintWorldModePill(document.getElementById('world-mode-pill'), { search: liveSearch() });
       return [
-        { label: 'Switch world', control: sw },
-        { label: 'Time of day', control: button('Skip +3h', { id: 'set-time', onClick: () => game.sky.setHour(game.sky.hour + 3) }) },
+        { label: 'World', control: sw },
       ];
     },
   },

@@ -1,4 +1,5 @@
 import { clamp } from '../engine/voxel.js';
+import { monsterJitter } from './monsterDice.js';
 
 /**
  * Volcanum, the dragon of Cinderfall.
@@ -304,7 +305,7 @@ export function volcanumPose(m, p, t, dt, { flying, diving, dive, flapRate, wind
   // Lava pulse: a double heartbeat; flat out while breathing, roaring or enraged.
   const beat = Math.max(0, Math.sin(t * 2.4)) ** 6 + 0.6 * Math.max(0, Math.sin(t * 2.4 - 0.55)) ** 6;
   let glow = 0.7 + beat * 0.3;
-  if (m.state === 'breath' || m.roarT > 0 || (winding && m.atk === 'breath')) glow = 0.9 + Math.random() * 0.1;
+  if (m.state === 'breath' || m.roarT > 0 || (winding && m.atk === 'breath')) glow = 0.9 + monsterJitter(m, 'glow', 20)() * 0.1;
   else if (m.enraged) glow = Math.min(1, glow + 0.15);
   for (const mat of p.glowMats || []) mat.color.setScalar(glow);
 

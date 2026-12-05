@@ -14,7 +14,7 @@ import { STATS } from '../server/content.js';
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-export const QUEST_LINES = ['story', 'class', 'skill'];
+export const QUEST_LINES = ['story', 'class', 'skill', 'gate'];
 export const CLASS_IDS = ['warrior', 'ranger', 'mage', 'paladin'];
 export const GATHER_SKILLS = ['mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'enchanting'];
 
@@ -72,7 +72,8 @@ export function checkQuest(q, known = null) {
   if (!(Number.isInteger(q.level) && q.level >= 1 && q.level <= 99)) bad('level must be a whole number 1-99');
   if (![1, 2, 3, 4].includes(q.size)) bad('size must be 1, 2, 3 or 4');
   if (!(Number.isInteger(q.points) && q.points >= 1 && q.points <= 8)) bad('points must be 1-8');
-  if (q.minLevel != null && !(q.minLevel >= 1 && q.minLevel <= q.level)) bad('minLevel must not be above level');
+  // Quest levels stop at 99 (rewards top out there); a hunter's own level can climb past it, so a gate may ask more.
+  if (q.minLevel != null && !(q.minLevel >= 1 && (q.minLevel <= q.level || q.level === 99))) bad('minLevel must not be above level');
   if (q.line === 'class' && !CLASS_IDS.includes(q.classId)) bad('a class quest needs classId');
   if (q.line !== 'class' && q.classId) bad('only class quests carry classId');
   if (q.line === 'skill' && !GATHER_SKILLS.includes(q.skill)) bad('a skill quest needs skill');

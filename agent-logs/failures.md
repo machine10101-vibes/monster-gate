@@ -725,12 +725,338 @@
 - **Retry reason:** added `enchanting` to the test's `LOCAL_ONLY` set (no database change; the server never grants Enchanting XP).
 - **Outcome:** resolved on the next run.
 
+## 2026-12-04 — Three Casindora monsters, merge of Velthra, iteration 1
+- **Task:** merge the Velthra, Bellwarden and Morrowgaunt builds into `claude/hunter-enchantment-system-dmd2ji`.
+- **Attempted approach:** token-level three-way merge of the shared-list conflicts, then `npm test`.
+- **Exact error:** `not ok 686 - no two monster sets share a silhouette` (`bellwardenleather and velthraleather arm differ by 13 voxels`, minimum 40).
+- **Root cause:** the two builders worked in parallel and never saw each other's sets; both leather sleeves came out as a plain hide box with a bracer and a shoulder cap.
+- **Retry reason:** gave the Thornling Leathers sleeve a winding briar vine with rose-tipped thorns (`src/entities/armorVelthra.js`). A first try passed the shape check but painted pure black, because I used `thornCol` (a function) as a colour; switched to `VEL.rose`.
+- **Outcome:** resolved; 1024/1024.
+
+## 2026-12-04 — Three Casindora monsters, final screenshots, iteration 1
+- **Task:** screenshots of each new monster, its gate location and its instance on the merged build.
+- **Attempted approach:** the normal follow camera, placed near the minion pack, the arena and the boss.
+- **Exact error:** no error; the in-den shots were unusable: the camera sat behind cave walls or was pushed into the floor.
+- **Root cause:** the follow camera collides with den walls, so at long distances it is pulled in tight against the rock.
+- **Retry reason:** overrode `positionCamera` in the shot script with a fixed "film" camera (no collision), as the Morrowgaunt builder had done.
+- **Outcome:** resolved.
+
+### Reflection (latest failures)
+Three of the recent failures are the same kind: parallel content builds that each edit shared lists and counts (dens getter, migration "newest" path, trophy counts, distinct-silhouette checks). Proposed improvement, needs human approval before it goes into `team-workflow.md`: when monsters are built in parallel, give each builder a reserved migration timestamp and a "merge last" note listing the shared counts it touches, and run the silhouette test across all new sets before merging.
+
+
 ## 2026-12-04 14:38 UTC — Hunter movement, sheathing and leg gap, iterations 1-4
 - **Task:** smoother, more human hunter movement (walk, run, holding, sheathing and drawing) and a small gap between the legs.
 - **Iteration 1 — attempted approach:** new shared gait (`hunterGait.js`) driven through the existing leg springs. **Exact error:** measured planted foot moving forward at about 0.5 of ground speed. **Root cause:** leg springs at 26 rad/s lag and flatten a 13 rad/s stride; hip-to-ankle length is 0.75, not 0.87, so the sweep was shorter than planned. **Retry reason:** stiffen leg springs only while striding and match stride rate to speed. **Outcome:** slide 0.19-0.25 of ground speed in `tests/hunter-motion.test.js`.
 - **Iteration 2 — attempted approach:** IK the hand to the stowed weapon's grip. **Exact error:** hip sheathing put a straight arm through the chest; `budgegreatsword hand 0.297 from the stowed grip`. **Root cause:** the opposite hip and the back carry are out of the arm's reach. **Retry reason:** bring the hip scabbard forward to a meeting point and seat the weapon where the hand actually is, then slide it home. **Outcome:** resolved.
 - **Iteration 3 — exact error:** `npm test` 981/982, `orcblade step 1 frame 0: primary grip enters chest`, then `budgebow step 1 frame 1`, then `raptorsaber step 1 frame 0` in `tests/weapon-rig.test.js`. **Root cause:** three separate things: the test never ticked the draw so the hand stayed at the scabbard; easing a hand from behind the shoulder during a swing passes through the body; a draw reused the previous weapon's carry position. **Retry reason:** tick the draw in the test as the game loop does, skip the back-carry ease during attacks, key the carry position to the weapon, and move the hip meeting point clear of chest armour. **Outcome:** 982/982.
 - **Unverified in this entry:** nothing was skipped or disabled to get green.
+
+## 2026-12-05 — Round-two Casindora monsters, merge, iteration 1
+- **Task:** merge Skyrend, Quagmaw and Grimthresh (built in parallel) into `claude/hunter-enchantment-system-dmd2ji`.
+- **Attempted approach:** fast-forward Skyrend; token-level three-way merge of Quagmaw, then `npm test`.
+- **Exact error:** `not ok 813 - Quagmaw gear outranks every other monster's forged gear but Grimthresh's` (`quagshield (10) against skyrshield (10)`); 15 armour pieces tied.
+- **Root cause:** my brief. Armour defence values are small (3–16), so Velthra × 1.04 and × 1.08, rounded up, land on the same number. Weapon damage is large enough for the factors to separate.
+- **Retry reason:** armour is now max(ceil(Velthra × factor), Velthra + step), with Skyrend +1, Quagmaw +2, Grimthresh +3; Grimthresh's builder was told mid-build. Weapons keep the factor rule.
+- **Outcome:** resolved; 1097/1097, then 1112/1112 after Grimthresh.
+
+## 2026-12-05 — Round-two Casindora monsters, merge, iteration 2
+- **Task:** same merge.
+- **Attempted approach:** the token-level merge script on the shared files.
+- **Exact error:** none raised; review of the diff found `const ABOVE` (and later `const LATER`) declared twice in `tests/velthra-gear.test.js`, and the greatsword count at 22 instead of 23. Each builder had written its own version of the same change.
+- **Root cause:** identical edits on both sides merge cleanly as one line in git (count), and near-identical inserts are kept twice by the token merge.
+- **Retry reason:** kept one skip list; set counts by hand (24 greatswords, 12 shield/book families).
+- **Outcome:** resolved.
+
+### Reflection (latest failures)
+Same theme as round one: parallel builds touching shared numbers. The reserved-timestamp idea worked (no migration ordering hazard this time). New concrete proposal, needs human approval before it changes `team-workflow.md` or any brief: when gear must order across parallel builds, give each builder an absolute value table (or an additive step) rather than a multiplier, and have the lead check rounding before sending the brief.
+
+## 2026-12-05 — Round-two Casindora monsters, final screenshots, iteration 1
+- **Task:** screenshots of Skyrend, Quagmaw and Grimthresh on the merged build.
+- **Attempted approach:** the round-one shot script with the three new dens.
+- **Exact error:** `page.screenshot: Timeout 30000ms exceeded.` at Quagmaw's first gate shot (Skyrend's 9 shots had been taken).
+- **Root cause:** a slow software-rendered frame (SwiftShader) while the Marches streamed in; no page error.
+- **Retry reason:** screenshot timeout raised to 180 s; rerun for Quagmaw and Grimthresh only.
+- **Outcome:** see the next entry or progress.md.
+
+## 2026-12-05 — Combat flourishes, enchantments, buffs and pets seen the same by everyone (builder B), iteration 1
+- **Task:** another hunter's enchant aura, procs, guards, hit bursts, buffs, pets and shots drawn on my screen exactly as on theirs.
+- **Attempted approach:** new unit tests (`tests/remote-flourish.test.js`) against the first cut.
+- **Exact error:** `buffs on another hunter last exactly as long as on their own screen`: `[11.983333333333333, 4, 3]` vs `[12, 4, 3]`; `every class skill plays its own effects on another hunter's screen`: `hurlaxe draws something`, then `markedprey plays its own effects (not the plain flare)`, then `venomburst plays its own effects`.
+- **Root cause:** test expectations. updateSkillWorld runs the capstone timers down by one frame after the act sets them; Hurl Axe only throws a projectile (no vfx call); Marked Prey, Venom Burst and the storms need a (poisoned) foe in reach on the caster's screen too, or no cast is ever sent. Found along the way (a real bug): a ghost monster in the stand-in game kept anything an effect wrote on it (Venom Burst's `poisonT = 0`) for ever, hiding the real monster's state from later replays.
+- **Retry reason:** tolerance on the timer; count projectiles as drawn; give the test a poisoned foe; ghosts are now made fresh for each effect (`src/net/remoteFx.js` guard).
+- **Outcome:** resolved; 10/10.
+
+## 2026-12-05 — Combat flourishes (builder B), iteration 2
+- **Task:** same.
+- **Attempted approach:** full `npm test` after moving Player.hurt's burst into `hurtFx`.
+- **Exact error:** `not ok 539 - MG-UI-27 hit glow is small and on the monster, player swing stays subtle`: `The input did not match the regular expression /fx\.burst\([\s\S]{0,180}3,\s*1\.05,\s*0\.045/`.
+- **Root cause:** the source test reads player.js for `fx.burst(`; the moved line was written `g.fx?.burst?.(`.
+- **Retry reason:** plain `g.fx.burst(` / `g.fx.impact(` (a figure's game always has fx).
+- **Outcome:** resolved; mg-hud 42/42.
+
+## 2026-12-05 — Combat flourishes (builder B), two-browser probe, iteration 1
+- **Task:** same, two real clients.
+- **Attempted approach:** probe on vite port 4193.
+- **Exact error:** `Port 4193 is in use, trying another one...` (the pages would then load whatever another builder's vite serves on 4193).
+- **Root cause:** parallel builders run their own probes; vite silently moves to a free port while the probe still opens the old one.
+- **Retry reason:** `strictPort: true` on port 4277, so a clash fails loudly instead of testing someone else's tree.
+- **Outcome:** resolved; the probe ran to the end with zero page errors.
+
+## 2026-12-05 — Combat flourishes (builder B), two-browser probe, iteration 2
+- **Task:** same.
+- **Attempted approach:** probe read `act.bf` / the stand-in's `packT` on Bea's screen 500 ms after Ann cast Pack Tactics.
+- **Exact error:** `PACK on B {... "bf":null, "actor":{"packT":0}}` while Ann's own packT was about 4.5.
+- **Root cause:** the sandbox, not the code. Measured 3 rendered frames in 2 s on each headless SwiftShader page (1.5 fps), so Bea's view of Ann trailed by seconds (Ann's position on Bea's screen was still mid-walk). A focused probe that waits on each screen showed Pack Tactics own 4.85 / other 4.9 and War Cry own 4.85 / other 4.9.
+- **Retry reason:** a second probe (`probe-c.mjs`) waits on the observer's frame instead of a fixed sleep.
+- **Outcome:** resolved; buffs match.
+
+## 2026-12-05 — Combat flourishes (builder B), iteration 3
+- **Task:** same.
+- **Attempted approach:** full `npm test` after the probe.
+- **Exact error:** `not ok 737 - authoritative lethal hit calls the real death lifecycle exactly once; nonlethal hp is not damaged twice`: `TypeError: Cannot read properties of undefined (reading 'impact')` at `Player.hurtFx (src/entities/player.js:430)` from `MmoClient.onFrame (src/net/mmo.js:666)`.
+- **Root cause:** a World 1 `monster_hit` now draws the hit burst through `player.hurtFx`, and the test's game has no `fx`. The iteration-2 fix had dropped the optional chaining to satisfy the MG-UI-27 source regex.
+- **Retry reason:** `if (!g?.fx) return;` at the top of hurtFx keeps the plain `g.fx.burst(` line the regex reads and does not crash a game without fx.
+- **Outcome:** resolved; `npm test` 1159/1159.
+- **Reflection (three similar failures this task: test/source expectations broken by moving code):** proposed improvement, for human approval and not applied: when moving drawing code, grep `tests/` for source-text regexes on the moved lines (`grep -rn "readFileSync.*<file>" tests`) before running the suite.
+
+## 2026-12-05 — World 1 same-view sweep, iteration 1
+- **Task:** the sweep (sky, monsters, village life, journeys) so every hunter sees the same world.
+- **Attempted approach:** `npm test` after the first set of changes.
+- **Exact error:** `not ok 894 - every monster type the World 1 server spawns has a mapped attack` (`chicken plays an attack`); `not ok 1103 - snapshot buffer interpolates position and wraps yaw` and `not ok 1107 - WorldView interpolates before the game step presents a pose` (`assert.ok(Math.abs(mid.x - 5) < 1e-6)`).
+- **Root cause:** hens are now World 1 monsters and never attack (the test lists every server type); the jump threshold for stepping instead of streaking was 8, and those tests move a hunter 10–14 units in 0.2 s.
+- **Retry reason:** the attack test skips hens, with the reason; the threshold is 16 (no run, leap or knock-back covers that between two poses; any journey does).
+- **Outcome:** resolved; both files pass.
+
+## 2026-12-05 — World 1 same-view sweep, iteration 2
+- **Task:** two-browser check of the sweep.
+- **Attempted approach:** Playwright probe against the worktree's vite dev server, while still editing `src/main.js` and `src/world/world.js`.
+- **Exact error:** `[vite] (client) page reload src/main.js` mid-run; the two clients restarted and the probe could not continue.
+- **Root cause:** the dev server watches the worktree; any source edit during a probe reloads both pages.
+- **Retry reason:** finished all source edits first, then ran the probe again.
+- **Outcome:** see `agent-logs/sweep-build.md`.
+
+## 2026-12-05 — World 1 same-view sweep, iteration 3
+- **Task:** two-browser check of the sweep.
+- **Attempted approach:** the probe again at 1280x800, deviceScaleFactor 2, while builder A's own two-browser probe was running in the same sandbox.
+- **Exact error:** `page.evaluate: Target crashed`; the kernel killed a process for lack of memory (about 11 GB in use).
+- **Root cause:** two software-rendered (SwiftShader) game clients at 2x scale, twice over, do not fit in the sandbox's memory.
+- **Retry reason:** viewport cut to 480x300 (still deviceScaleFactor 2); builder A's probe left running.
+- **Outcome:** run 3 got through the sky, hens, folk and cows and their screenshots, then crashed the same way at the travel screenshot.
+
+## 2026-12-05 — World 1 same-view sweep, iteration 4
+- **Task:** the travel part of the two-browser check, run on its own.
+- **Attempted approach:** Ann travels to a spot beside Bea (not a waygate landing); the probe counted any `fx.burst` with x between 70 and 90 as her arrival flash.
+- **Exact error:** no wrong output was raised, but the result proved nothing: World 1 refused the move ("That move was too far.", the far-move check in `server/limits.js` only lets a hunter land at a waygate, den or the town return), and the 26 "flashes" were other bursts in that band.
+- **Root cause:** the probe, not the game. Looking at it found a real gap though: a hunter arriving from out of sight appears on the other screen as a new figure, and the journey count (`wp`) was then taken as "first seen", so the flash was skipped exactly when it matters most.
+- **Retry reason:** the act now carries `wn` (just arrived, for 0.8 s) so a first-seen hunter still flashes; the probe sends Ann to Glimmerfrost and back to the town return landing and counts only bursts at that landing.
+- **Outcome:** run 5: Bea saw one flash at (72, 4.2, 73) and no in-between position.
+
+## 2026-12-05 — World 1 same-view sweep, iteration 5
+- **Task:** full `npm test` before commit.
+- **Attempted approach:** the whole suite (1160 tests).
+- **Exact error:** `not ok 68 - a hen runs from the hunter who comes close, never strikes, and a penned hen stays in its pen` — `AssertionError: it ran` (`penned.x > 3.5` was false).
+- **Root cause:** the test, not the hen: during the earlier 86 ticks the penned hen pottered to a random spot in its pen, sometimes west of the hunter, so it then fled west (correctly) and never passed x 3.5. It passed alone earlier by luck of the dice.
+- **Retry reason:** the test puts the penned hen back by the east rail before the chase.
+- **Outcome:** the file passed 8 runs out of 8; full suite rerun below in `agent-logs/sweep-build.md`.
+## 2026-12-05 — Gathering same view (builder A), two-browser probe, iteration 1
+- **Task:** other hunters' gathering and skilling look the same on every screen; two-client Playwright check.
+- **Attempted approach:** one probe run (Ann fishes, mines, chops, lights a fire, cooks, levels; Bea watches) at deviceScaleFactor 2 under SwiftShader, while other builders' browsers were also running (16 chromium processes, ~8 GB in use).
+- **Exact error:** `page.evaluate: Target crashed` at the woodcutting stage (probe.mjs:169), after fishing and mining had passed.
+- **Root cause:** unknown; most likely the renderer ran out of memory (software rendering, two pages at 2x, shared machine). No page error before the crash.
+- **Retry reason:** probe split into stages (`STAGES=`), the open chat panel hidden, the remaining stages rerun in a fresh browser.
+- **Outcome:** see the next entry or `agent-logs/gathering-build.md`.
+
+## 2026-12-05 — Gathering same view (builder A), two-browser probe, iterations 2-4
+- **Task:** as above; stages fire, cooking, late comer.
+- **Attempted approach:** rerun of the remaining stages; then the fire stage alone with a third client 'cal' joining afterwards.
+- **Exact errors:** (2) mining, chop, fire and level-up passed, then `page.waitForFunction: Timeout 60000ms exceeded` in `mk` for the third client; (3) the same with 240 s; also `COOKS own [] other []` and `COOK SESSION {"fires":0,...}`; (4) `Cal sees no fire`, `LATE []`.
+- **Root cause:** (2, 3) a probe bug: the third client was named "Bea" (the name map only knew ann/bea), so World 1 refused it as a name already in use. (3, 4) another probe bug: the cook was started after a slow side-by-side screenshot, by which time the 48 s birch fire had burnt out on both screens (both screens agreed: no fire), and the late comer only loaded after it was out. Not a game failure.
+- **Retry reason:** names fixed; the third client loads first and stays far away, then walks up while the fire burns; cooking starts the moment the fire is seen on both screens; oak logs (64 s).
+- **Outcome:** see `agent-logs/gathering-build.md`.
+
+## 2026-12-05 — World 1 gaps (ground items, crate, ambient, PvP, pets, late buffs, guards), iteration 1
+- **Task:** edit files for the gaps build.
+- **Attempted approach:** shell commands mixing `cd`, heredocs and several git subcommands in one call.
+- **Exact error:** "This agent is isolated in the worktree ... but this command is too complex to verify that it stays inside the worktree. Refusing to run it".
+- **Root cause:** the worktree guard refuses compound commands it cannot check.
+- **Retry reason:** spec files written with the Write tool and applied by a small replace script (`scratchpad/gaps/rep.py`); git commands run one at a time with `git -C <worktree>`.
+- **Outcome:** worked. Also noted: early on this builder wrote edit scripts into the shared scratchpad root and overwrote other builders' `ed1-ed4.py`; since then only `scratchpad/gaps/` was used.
+
+## 2026-12-05 — World 1 gaps, iteration 2
+- **Task:** `server/tests/ground-items.test.js`.
+- **Attempted approach:** first draft of the tests.
+- **Exact error:** (a) `ground_invalid` for `slime_gel`; (b) `undefined !== 0` for `goods.bones`; (c) both sessions dropped after shifting the test clock 181 s to expire a stack.
+- **Root cause:** (a) `slime_gel` is not a material; (b) the record drops goods whose count is 0; (c) the server's idle-drop also reads the shifted clock.
+- **Retry reason:** `budgescale` as the material, `|| 0` in the assertions, and expiry tested by setting `item.expiresAt` in the past.
+- **Outcome:** 4/4 pass.
+
+## 2026-12-05 — World 1 gaps, iteration 3
+- **Task:** `tests/gaps-sync.test.js`.
+- **Attempted approach:** `deepEqual` on a landed toss.
+- **Exact error:** `lift: 1.2246467991473532e-16` expected `0`.
+- **Root cause:** `Math.sin(Math.PI)` is not exactly 0.
+- **Retry reason:** `groundToss` returns exactly `lift: 0, landed: true` once landed.
+- **Outcome:** pass.
+
+## 2026-12-05 — World 1 gaps, iteration 4
+- **Task:** den particles on World 1's clock (`ClockBits`).
+- **Attempted approach:** a screen that watched frame by frame (1/60 s) against one that came in late and caught up in 0.05 s steps.
+- **Exact error:** `bit 0: same x` (positions differed by a few hundredths).
+- **Root cause:** Euler steps of different sizes give slightly different paths for the wobbling bits.
+- **Retry reason:** every bit now moves in fixed 1/60 s steps counted from the start of its life, whatever the frame rate, so all screens compute the same path.
+- **Outcome:** test passes; positions agree to 1e-3.
+
+## 2026-12-05 — World 1 gaps, iteration 5
+- **Task:** `npx vite build` after converting the dens.
+- **Attempted approach:** the converted dens named the clock helper `bits` (and its dice `R`).
+- **Exact error:** `[PARSE_ERROR] Identifier 'bits' has already been declared` (9 dens; `bits` is also the THREE.Points), then `Identifier 'R' has already been declared` in `budgeNest.js` (`const R = V.ring`).
+- **Root cause:** name clash with existing locals; `node --test` of the den sources did not load the den modules, so only the build caught it.
+- **Retry reason:** renamed to `clock` (and `rnd` in budgeNest).
+- **Outcome:** build ok.
+
+## 2026-12-05 — World 1 gaps, iteration 6
+- **Task:** full `npm test`.
+- **Attempted approach:** whole suite (1189 tests).
+- **Exact error:** `not ok 433 - the panel is wired to every item the hunter receives` (`10 !== 7`) and `not ok 909 - the pet the hunter has out is shared from the same state that draws it` (an extra trailing `0`).
+- **Root cause:** both tests count shapes this build changed on purpose: ground pick-ups now feed the loot panel (3 more `noteLoot` calls), and the shared pet pose carries an 11th element (stride).
+- **Retry reason:** the two assertions updated to the new shapes (additive).
+- **Outcome:** both files pass; full rerun recorded in `agent-logs/gaps-build.md`.
+
+## 2026-12-05 — World 1 gaps, iteration 7
+- **Task:** two-browser probe.
+- **Attempted approach:** vite on port 4193.
+- **Exact error:** `Port 4193 is in use, trying another one...` — the pages would have loaded whatever another builder serves on 4193.
+- **Root cause:** fixed port shared with other probes in the same sandbox.
+- **Retry reason:** a random port with `strictPort: true`, the world's allowed origin set from it.
+- **Outcome:** see `agent-logs/gaps-build.md`.
+
+## 2026-12-05 — Ceiling spikes run by World 1, iteration 1
+- **Task:** client tests for the server-run ceiling spikes (`tests/ceiling-spikes-client.test.js`).
+- **Attempted approach:** a fake `Player` built with `Object.assign(Object.create(Player.prototype), { facing: ... })`; a volley heard a minute late clamped to `warn + rest`.
+- **Exact error:** `TypeError: Cannot set property facing of #<Player> which has only a getter`; and `AssertionError: expected 0, actual 3` (a stale volley still drew 3 spikes).
+- **Root cause:** `facing` is a getter on `Player` (the test's fault); the clamp let every spike after the first start just under its end (a real bug in `showCeilingVolley`).
+- **Retry reason:** the fixture sets `yaw`; `showCeilingVolley` measures lateness unclamped and skips spikes already over.
+- **Outcome:** 5/5 pass.
+
+## 2026-12-05 — Ceiling spikes run by World 1, iteration 2
+- **Task:** two-browser check in Volcanum's chamber.
+- **Attempted approach:** the shared probe with vite on port 4193 (`server.port` without `strictPort`).
+- **Exact error:** `Port 4193 is in use, trying another one...`; the pages still opened `http://127.0.0.1:4193`, so they were served by another builder's vite (old code): each screen rolled its own volley around its own hunter (`same spikes on both screens: false`). Earlier run: `page.waitForFunction: Timeout 120000ms exceeded` and a page reset after the hunters' World 1 health ran out.
+- **Root cause:** the probe, not the game: it navigated to the port it asked for, not the one vite got; and it did not keep the hunters' server health up.
+- **Retry reason:** vite now starts first with `strictPort: true` on 4317, the world's allowed origin follows it; the probe keeps both sessions' health at 5000 and compares the volley both screens heard by its `at`.
+- **Outcome:** see `agent-logs/spikes-build.md`.
+
+## 2026-12-05 — Ceiling spikes run by World 1, iteration 3
+- **Task:** two-browser check, Volcanum's chamber (run 3) and the Yeti King's hall (run 1).
+- **Attempted approach:** the probe placed Ann in the chamber, then loaded Bea, and only then started keeping both World 1 health values at 5000.
+- **Exact error:** `ANN at fall []`; Ann's screen showed blue sky; `Ann state {"realm":"over",...,"x":72,"z":73}` (respawned at Oakhollow) while Bea stayed in the den. Also once `page.evaluate: Target crashed` while another builder's probe was using the sandbox's memory.
+- **Root cause:** the probe: Ann is a fresh 20-health guest, and in the seconds before the health guard started the first volley (rolled with only Ann in the chamber) killed her through World 1, which is the game working as meant. The crash was memory.
+- **Retry reason:** the health guard starts before either hunter enters the den; probes run only when no other probe is running.
+- **Outcome:** see `agent-logs/spikes-build.md`.
+
+## 2026-12-05 — Other hunters' sounds (builder H), iteration 1
+- **Task:** positional sound for other hunters and monster blows on World 1 (`agent-logs/sound-build.md`).
+- **Attempted approach:** `playServerHitFx(attackerId)` and its callers pass the striker's id; first full `npm test`.
+- **Exact error:** `tests/mmo-online-vis.test.js:40` `The input did not match the regular expression /lastServerHitFx/. Input: ''`.
+- **Root cause:** the test slices the source by the literal text `playServerHitFx() {`, which the new parameter changed (behaviour unchanged).
+- **Retry reason:** the test's three source patterns now name the new signature and the attacker id passed by both callers.
+- **Outcome:** 1225/1225 pass.
+
+## 2026-12-05 — Other hunters' sounds (builder H), iteration 2
+- **Task:** unit tests `tests/hunter-sound.test.js`.
+- **Attempted approach:** a walking figure on ground at height 0; the skill test cast on `Object.create(game)`.
+- **Exact error:** `the walk is heard (0 steps)`; `TypeError: Cannot read properties of undefined (reading 'hasSkill')`.
+- **Root cause:** the fixtures: ground at 0 is under WATER_Y (0.35), so the figure was wading (no footsteps, as on the hunter's own screen), and a later run heard one step because `Audio8.step` throttles on the wall clock; the plain game had no `progress`.
+- **Retry reason:** ground at 2 and at least one (quieter) step; the caster's own cast runs on the stand-in game with the plain synth.
+- **Outcome:** 9/9 pass.
+
+## 2026-12-05 — Other hunters' sounds (builder H), iteration 3
+- **Task:** two-browser sound probe (Ann chops, Bea listens).
+- **Attempted approach:** start the real chop session and wait 5 s.
+- **Exact error:** `CHOP ann own notes 0 ... bea hears 0`; the session's stroke clock only reached u=0.30 in 5.4 s.
+- **Root cause:** the probe: two pages at deviceScaleFactor 2 in software rendering run the game clock far below real time, so no stroke reached STRIKE_AT.
+- **Retry reason:** the probe sets the session's `u` just before STRIKE_AT and lets the real `Gathering.runChop`/`chopStrike` cross it.
+- **Outcome:** 2 chop strokes heard on each screen (see `agent-logs/sound-shots/probe.log`).
+## 2026-12-05 — Shared dice for hunter/skill/world effects (builder F), iteration 1
+- **Task:** convert visual Math.random to shared dice; run `npm test`.
+- **Attempted approach:** steady emitters moved to `actorEvents` / `clockEvents` (World 1's clock).
+- **Exact error:** `remote-flourish.test.js` "enchantments worn show their aura on another hunter": `the aura is drawn (6 motes in a second)`; `mmo-online-vis.test.js` and `remote-fx.test.js`: source regex `/playRemoteSkillFx\(this\.game, p, msg\.skill\)/` did not match.
+- **Root cause:** the aura test ran 60 frames instantly while the world clock (Date.now) barely moved; the two source checks pinned the old call before the cast number was passed.
+- **Retry reason:** the aura test now runs a second of World 1's clock (Date.now stubbed); the regexes name `msg.n`.
+- **Outcome:** pass.
+
+## 2026-12-05 — Shared dice (builder F), iteration 2
+- **Task:** new two-screen tests (`tests/shared-dice-fx.test.js`) and server `fxSeqOf`.
+- **Attempted approach:** compare draw-call sequences across frame rates; `Number(v)` for the relayed number.
+- **Exact error:** status/aura/projectile tests: sequences differed (interleaving of emitters and one event at the start/end); fish test: positions off by ~1e-5; server: `drops null` `0 !== null`.
+- **Root cause:** test design (frames group events differently; accumulated float time; loops ended at different world times); `Number(null)` is 0 (code bug).
+- **Retry reason:** compare particle sets, step to absolute world times including both ends, round fish positions to 1e-3; `fxSeqOf` accepts only integers.
+- **Outcome:** 9/9 and 5/5 pass.
+
+## 2026-12-05 — Shared dice (builder F), iteration 3
+- **Task:** two-browser fish leap screenshots.
+- **Attempted approach:** the shared probe with vite on port 4193 (no strictPort).
+- **Exact error:** `Port 4193 is in use, trying another one...` then `ann error Failed to load resource: ... 403 (Forbidden)`.
+- **Root cause:** same as the spikes builder's iteration 2: another builder's vite held the port, the pages went to theirs.
+- **Retry reason:** probe on port 4467 with `strictPort: true`.
+- **Outcome:** see `agent-logs/dice-build.md`.
+- **Reflection (3 similar failures across builders):** the shared probe's `port` without `strictPort` has now misled two builders. Proposed improvement (needs human approval): make `strictPort: true` and a per-builder port the default in the shared probe / `team-workflow.md` browser check notes.
+## 2026-12-05 — Monster dice on World 1 (builder G), iteration 1
+- **Task:** new `tests/monster-dice.test.js` (two Monsters, same server id, same server states).
+- **Attempted approach:** fake game with only `heightAt` on the world; Velthra state `thornwind`; phase compared after each screen's own last frame.
+- **Exact error:** `TypeError: w.playable is not a function` / `this.game.world.resolve is not a function` (deadAnim → moveBy); `'the thorns came up'` (0 prisms); phase assertion false.
+- **Root cause:** the test fixture: the dying monster moves through `groundOk`/`resolve`; the skill is `thorns` (`thornswind`); the two screens' last frames were at different world times.
+- **Retry reason:** world stub gains `playable/zoneAt/onDock/resolve`; correct skill names; both screens take one last frame at the same world time.
+- **Outcome:** 7/7 pass.
+
+## 2026-12-05 — Monster dice on World 1 (builder G), iteration 2
+- **Task:** full `npm test`.
+- **Attempted approach:** `adoptServerLooks()` and the `sq` read placed at the top of `applyServerState`; then a `this.dead` return at the top of `applyServerAnimState`.
+- **Exact error:** `not ok 961 - World 1 monsters are always driven by the server` (regex `applyServerState\(state\) \{[\s\S]{0,400}this\.serverController = false;`) and later `not ok 5 - a server state change restarts the animation timer` (regex on the head of `applyServerAnimState`).
+- **Root cause:** source-shape tests in `tests/server-anim.test.js` pin those function heads.
+- **Retry reason:** the new lines moved after `this.serverController = false;`; the corpse guard moved to the call site in `applyServerState`.
+- **Outcome:** 1224/1224.
+
+## 2026-12-05 — Monster dice on World 1 (builder G), iteration 3
+- **Task:** two-browser check of a Bellwarden spray and death.
+- **Attempted approach:** probe waiting for `deadT > 2.2` on `g.monsters.find(...)`.
+- **Exact error:** `page.waitForFunction: Timeout 60000ms exceeded`; diagnostics showed the dead boss with `state 'spray'`, `t 0` and a second 26-particle volley on both screens.
+- **Root cause:** a real bug: after `die()` set `state = 'dead'`, the next server message re-applied the last state (`spray`) and replayed `strikeFx` on the corpse. The timeout itself: software rendering ran the pages at a few frames a second.
+- **Retry reason:** `applyServerState` no longer re-applies states to a dead monster (test added); the probe shoots the fall at `deadT > 0.3`.
+- **Outcome:** spray 26/26 identical on both browsers, death impact 23/23; shots in `agent-logs/monster-dice-shots/`.
+## 2026-12-05 — Gate Pass CRO/SOL + referrals, iteration 1
+- **Task:** fetch the official CRO and SOL token logos into `public/brand/`, and install dependencies to run `npm test`, `npm run build` and the smoke check.
+- **Attempted approach:** `curl` from raw.githubusercontent.com, then `gh api` on the token-list repositories; then `npm ci` (online, then `--offline`).
+- **Exact error:** `curl: (56) CONNECT tunnel failed, response 403`; `gh: GitHub access to this repository is not enabled for this session (HTTP 403)`; `npm error code ENOTCACHED`.
+- **Root cause:** the sandbox has no outbound access except the repository's git remote.
+- **Retry reason:** none possible from the sandbox. The logos load from `public/brand/{cro,sol}-logo.png` with a badge fallback. Tests that need no packages were run, plus a before/after comparison of the full suite; build, full tests and smoke are left to PR CI.
+- **Outcome:** blocked by the environment and recorded. Not a code failure.
+- **Proposed fix:** a test failure in the sandbox should be told apart from missing `node_modules`. Proposal (needs approval): `team-workflow.md` should say to compare before/after `node --test` results when `npm ci` cannot reach the registry.
+
+## 2026-12-05 — account saves refused after the talent rework (found from a player screenshot)
+- Task: investigate "This hunt was not saved to the account because it would lose progress" at character select.
+- Exact error: hunter account-save 409 protected; hunter_account_save_history shows 279 'rejected' snapshots for one account since 2026-12-04.
+- Root cause: PR #435's talent rework (skills v: 2) intentionally clears pre-rework `skills.learned`; the DB guard account_progress_regressed treats any learned skill turning false as regression, so every save from an upgraded device is refused.
+- Fix: migration 20261205240000_save_guard_talent_rework.sql — learned-skills check only applies when both saves use the same skills format. Verified 6 cases on local Postgres 16.
+- Improvement: a save-format change in the client must ship with a matching guard update (add to the PR checklist).
+
+## 2026-12-05 — Dodge roll launch not visible (user report), iteration 2
+- **Task:** dodge roll should throw the arms out in front to launch, then tuck them down to roll.
+- **Attempted approach (iteration 1, merged in #444):** `rollPose` with a reach beat at u 0.08–0.2, checked only with poses held still in a browser.
+- **Exact error:** user: "The Dodge roll still looks the same they don't cost their arms in front of them to launch". A real-time step at 60 fps showed full reach for about 0.05 s only (arm -2.09 at u 0.16, the tuck already started by u 0.24), and the hands were up at head level.
+- **Root cause:** the reach window was too short for a 0.42 s roll, and verification froze poses and let springs settle, which hid the lag. The chin's spring (14 Hz) also lagged the tuck.
+- **Retry reason:** the launch is now held at u 0–0.36 with straight arms in front of the chest, the turn happens after it, the roll joint rate is 64 and the head spring is 40 while rolling. The test and screenshots now step at real 60 fps.
+- **Outcome:** arms straight out in front for about 0.13 s at 60 and 30 fps; 1273/1273 tests pass.
+- **Improvement:** check animation timing at real frame steps, never with held or settled poses. (Proposal: add to team-workflow.md visual-check notes; needs approval.)
+
+## 2026-12-05 14:47 UTC — Teleportation Tome, iteration 1 (misread request)
+- **Task:** regular players' Teleportation Tome lists only Oakhollow; moderators get every portal.
+- **Attempted approach:** treated the world portals and the tome as one system and made portals moderator-only for travel and attuning (commit de2456b).
+- **Exact error:** the user said: "the teleportation portals are for everyone and any player can walk up and attune to one … the teleporting portals and the teleporting Tome are two totally different things."
+- **Root cause:** the code had portals feed the tome's list, and I assumed the request meant to keep that link; I did not ask which list "teleport portal options" meant.
+- **Retry reason:** user corrected the requirement.
+- **Outcome:** portals restored for everyone; attuning or using one opens its own list of attuned portals with a Yes/No confirmation; the tome stays Oakhollow-only (all portals for moderators).
 
 ## 2026-12-05 08:20 UTC — Task R: bent elbows, knees and thighs, lively character select (iterations 1-4)
 - **Task:** elbows always bent when armed and through swings (straight only at full reach); knees bend and thighs drive with the shins when walking and running; character-select hunters move naturally and look around.
