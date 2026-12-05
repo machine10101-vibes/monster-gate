@@ -1667,3 +1667,8 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - PR #436 merged to main (d1901a1); "Build and publish GitHub Pages" succeeded on d1901a1 — new Gate Pass (KLV/CRO/SOL), referral page, logos and the no-auto-hunter fix are live.
 - Edge functions: membership v16 (serving 200s, boots cleanly), admin v13 (all seven files; index.ts verified identical to repo after deploy).
 - Still to do by the owner: one small real CRO and one small real SOL payment to confirm end to end.
+
+## 2026-12-05 Gate Pass mobile: Pay with overlap, free pass drop-down
+- Pay with section rebuilt as plain block layout (label, then a wrapping row of fixed-size logo buttons); hover lift off on touch screens. Could not reproduce the overlap in Chromium with the published CSS (likely mobile Safari); verified layout at 390x780, 360x600, 844x390.
+- Free pass code is now a collapsed drop-down row; opening it reveals the code field and focuses it. Verified open/close and aria-expanded in headless Chrome.
+- Tests: gatepass-multichain, membership-pass-codes, klever-payment-loader, mg-theme pass; subscriptions.test.js cannot load here (three missing) — same as before.
