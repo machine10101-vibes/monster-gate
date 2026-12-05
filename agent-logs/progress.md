@@ -1691,3 +1691,4 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 
 ## 2026-12-05 removed manual transaction-id check from the pay window
 - Gate Pass and character slot windows no longer show "Already paid? Paste the transaction hash" + Check transaction; Check for payment now and the auto-watch remain. Tests 30/30; headless CRO slot flow passes.
+- PR #440 merged (c13bec4); Pages publish succeeded. Pay windows show no vault address or manual tx field: payment is only through the in-game wallet Buy button.
