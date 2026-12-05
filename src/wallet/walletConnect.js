@@ -22,8 +22,10 @@ const LAST_WALLET_KEY = 'mg-wc-wallet';
 
 /** Wallet apps that take a WalletConnect link on a phone. `open` brings the app forward to approve a request. */
 export const WC_WALLETS = Object.freeze([
-  Object.freeze({ id: 'onchain', name: 'Crypto.com Onchain', link: (uri) => `cryptowallet://wc?uri=${encodeURIComponent(uri)}`, open: 'cryptowallet://wc' }),
-  Object.freeze({ id: 'metamask', name: 'MetaMask', link: (uri) => `metamask://wc?uri=${encodeURIComponent(uri)}`, open: 'metamask://' }),
+  // Links from the WalletConnect wallet directory: Crypto.com Onchain is dfw:// and https://wallet.crypto.com/deeplink.
+  // The web (universal) link opens the app on iOS and Android, or its store page when it is not installed.
+  Object.freeze({ id: 'onchain', name: 'Crypto.com Onchain', link: (uri) => `https://wallet.crypto.com/deeplink/wc?uri=${encodeURIComponent(uri)}`, open: 'dfw://' }),
+  Object.freeze({ id: 'metamask', name: 'MetaMask', link: (uri) => `https://metamask.app.link/wc?uri=${encodeURIComponent(uri)}`, open: 'metamask://' }),
 ]);
 
 export function isMobileDevice(nav = typeof navigator === 'undefined' ? null : navigator) {
