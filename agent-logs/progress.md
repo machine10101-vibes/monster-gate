@@ -1684,3 +1684,7 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Migration character_slots applied to production (2 accounts grandfathered: base 2 and 4). membership v17, admin v14 deployed. PR #438 merged (8c06379); GitHub Pages publish succeeded.
 - Not done (by decision): rejecting account saves that exceed the slot limit — a refused save marks the device's saves refused and stops sync, so an honest two-device race could cost a player cloud sync. Limit is enforced at create/restore in the game.
 - Owner to verify: buy one slot with a small real payment.
+
+## 2026-12-05 save guard fix live
+- Applied save_guard_talent_rework to production; the latest refused snapshot for the affected account now passes account_progress_regressed (false). PR #439 merged (b148ea0) after CI passed.
+- The account has not retried yet: the client holds back an identical refused payload until the hunt changes.
