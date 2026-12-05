@@ -166,7 +166,7 @@ function ledgerTab(model, ui) {
         <span>${esc(player.className)}${player.pathName ? ` · ${esc(player.pathName)}` : ''}</span>
         <em>${esc(ago(player.updatedAt, model.now))}</em>
       </button>`).join('')
-    : '<p class="empty">No hunts have been written to the guild record yet. Guest hunts stay on the device.</p>';
+    : '<p class="empty">No hunts have been written to the guild record yet.</p>';
   return `${cards(model)}
     ${subscriptionCards(ui.subscriptions)}
     <div class="split">
@@ -393,8 +393,34 @@ export function subscriptionsHtml(ui) {
       </dl>
       <h3>KLV paid by month</h3>
       <div class="bars">${bars}</div>
+      ${tokenTotalsHtml(sub)}
       <p class="empty">Months are UTC calendar months. Active means the Gate Pass has not run out yet. Amounts come from the verified on-chain payments recorded in the account system.</p>
-    </section>`;
+    </section>
+    ${referralPayoutsHtml(sub.referralPayouts)}`;
+}
+
+/** Totals for every payment token (KLV, CRO, SOL). */
+function tokenTotalsHtml(sub) {
+  if (!sub.chains) return '';
+  const rows = Object.values(sub.chains).map((c) => `<div><dt>${esc(c.symbol)}</dt><dd>${esc(c.total)} ${esc(c.symbol)} total · ${esc(c.month)} this month · ${esc(formatCount(c.payments))} payments</dd></div>`).join('');
+  const slots = sub.slots ? `<div><dt>Character slots</dt><dd>${esc(formatCount(sub.slots.sales))} sold ($3 each) · ${esc(formatCount(sub.slots.month))} this month · ${esc(formatCount(sub.slots.accounts))} accounts</dd></div>` : '';
+  return `<h3>Paid by token</h3><dl class="facts">${rows}${slots}</dl>`;
+}
+
+/** 5% referral rewards owed, one line per referrer and token, with a field for the payout transaction id. */
+export function referralPayoutsHtml(owed) {
+  if (!Array.isArray(owed)) return '';
+  const rows = owed.map((g, i) => `<div class="recent payout-row">
+      <b>${esc(g.referrer)} · ${esc(g.amount)} ${esc(g.symbol)}</b>
+      <span>$${esc(Number(g.usd).toFixed(2))} · ${esc(formatCount(g.rewards))} referral payments · to <code>${esc(g.address || 'no wallet')}</code></span>
+      <input type="text" data-payout-tx="${i}" placeholder="${esc(g.symbol)} payout transaction id" autocomplete="off" spellcheck="false" />
+      <button type="button" class="act" data-payout-index="${i}">Mark paid</button>
+    </div>`).join('');
+  return `<section class="sheet mg-frame payout-sheet">
+    <header><span>Referrals</span><h2>Referral payouts owed</h2></header>
+    <p class="empty">Send each line to the wallet shown (the referrer's current payout wallet for that token), then paste the transaction id and mark it paid. Players see it as received.</p>
+    <div class="recents">${rows || '<p class="empty">Nothing owed right now.</p>'}</div>
+  </section>`;
 }
 
 export function passCodesHtml(ui) {

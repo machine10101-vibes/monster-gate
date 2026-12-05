@@ -96,3 +96,22 @@ test('loot all preserves a failed item and retries it without duplicating paid l
   assert.equal(new Set(items.map((g) => g.rewardId)).size, body.items.length);
   assert.ok(f.frames.some((fr) => fr.type === 'corpse_gone'));
 });
+
+test('a hen killed on World 1 pays what a hen is worth: a coin or two and a little XP', async () => {
+  const f = makeWorld();
+  const hen = f.world.monsters.find((m) => m.type === 'chicken');
+  assert.ok(hen, 'World 1 runs the hens');
+  hen.x = 60; hen.z = 40;
+  for (let i = 0; i < 30 && !hen.dead; i++) {
+    f.advance(1000);
+    await f.world.combatLoot.attack(f.session, hen.id, 0, i + 1).catch(() => {});
+  }
+  assert.ok(hen.dead, 'the hen died');
+  const body = f.frames.find((fr) => fr.type === 'corpse' && fr.monster_id === hen.id);
+  assert.ok(body, 'it leaves a body to loot, like any World 1 monster');
+  assert.ok(body.items.some((i) => i.id === 'feather'), 'feathers, for fletching');
+  const paid = (kind) => f.frames.filter((fr) => fr.type === 'reward_update' && fr.kind === kind).reduce((n, fr) => n + fr.amount, 0);
+  const gold = paid('gold');
+  assert.ok(gold >= 1 && gold <= 2, `a coin or two, not a monster's purse (${gold})`);
+  assert.equal(paid('xp'), 3, 'a hen is not worth a slime\'s XP');
+});

@@ -10,7 +10,10 @@
  */
 
 import * as worldView from './worldView.js';
+import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import { showServerRiftChest } from '../world/rift.js';
+import { showCeilingVolley } from '../world/volcanoSpikes.js';
+import { syncWorldClock } from '../world/worldClock.js';
 import { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl } from './worldProtocol.js';
 
 export { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
@@ -106,8 +109,22 @@ function localLook(game) {
   return look ? { ...look } : null;
 }
 
+/** A monster World 1 does not run: made by this browser alone (not a debug spawn, not one already dying). */
+export function localOnlyMonster(m) {
+  return !!m && !m.serverAuthoritative && !m.dead && !m.remove && !m.debugSpawn && !m.puppet;
+}
+
 function toast(game, text, ms = 3200) {
   game?.hud?.toast?.(text, ms);
+}
+
+/** The point and strength a `monster_hit` knocks back from (a ceiling spike), or null. */
+export function knockFrom(msg) {
+  const x = Number(msg?.kx);
+  const z = Number(msg?.kz);
+  const knock = Number(msg?.kn);
+  if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(knock) || knock <= 0) return null;
+  return { x, z, knock: Math.min(knock, 20) };
 }
 
 export class MmoClient {
@@ -561,6 +578,15 @@ export class MmoClient {
     }
     if (msg.type === 'pvp_hit') {
       if (msg.target === this.you?.id) {
+        const player = this.game?.player;
+        // The struck hunter flushes red and the blow bursts from the attacker's side, as a monster's blow does: on
+        // this screen, and (Player.hurtFx tells the world; the act carries the flush) on every screen in the arena.
+        if (player?.pos && Number(msg.damage) > 0) {
+          const by = this.game.remotes?.get?.(msg.attacker);
+          const f = player.facing;
+          player.hurtT = Math.max(player.hurtT || 0, 0.35);
+          player.hurtFx?.(Number.isFinite(by?.x) ? by.x : player.pos.x + (f?.x || 0), Number.isFinite(by?.z) ? by.z : player.pos.z + (f?.z || 1), false);
+        }
         if (this.game?.player) { this.game.player.hp = msg.hp; if (msg.defeated) { this.game.player.dead = true; this.game.player.setState?.('dead', 1); } this.game.refreshHud?.(); }
         this.updatePvpBoard(msg.damage ? `You took ${msg.damage} damage. ${msg.hp} HP remaining.` : 'Your opponent missed.');
       } else if (msg.attacker === this.you?.id && !msg.damage) {
@@ -659,11 +685,37 @@ export class MmoClient {
       if (player && Number.isFinite(Number(msg.hp))) {
         player.hp = Math.max(0, Number(msg.hp));
         player.hurtT = Math.max(player.hurtT || 0, 0.35);
-        if (player.hp === 0 && !player.dead) player.die();
+        // The burst of the blow, from the monster that struck, on this screen and every screen nearby.
+        const by = (this.game.monsters || []).find((m) => m?.serverId && String(m.serverId) === String(msg.monster_id));
+        // A blow that comes from a point of its own (a ceiling spike) bursts and knocks back from there.
+        const from = knockFrom(msg);
+        if (Number(msg.damage) > 0 && player.pos) {
+          // The cry of a blow taken, as Player.hurt plays it; every screen nearby hears it from this hunter's
+          // 'hurt' flourish (hurtFx tells them; src/net/remoteFx.js).
+          this.game?.audio?.hurt?.();
+          const f = player.facing;
+          if (from) player.hurtFx?.(from.x, from.z, false);
+          else player.hurtFx?.(by ? by.x : player.pos.x + (f?.x || 0), by ? by.z : player.pos.z + (f?.z || 1), false);
+          if (from && player.knock?.set && !player.dead) {
+            const dx = player.pos.x - from.x;
+            const dz = player.pos.z - from.z;
+            const d = Math.hypot(dx, dz) || 1;
+            player.knock.set((dx / d) * from.knock, 0, (dz / d) * from.knock);
+          }
+        }
+        // Armour enchantments answer the blow (thorns, frost, mana shield...) and Phoenix may lift a fallen hunter,
+        // as Player.hurt does off World 1; what they do to monsters goes through the world like any other strike.
+        if (Number(msg.damage) > 0 && player.hp > 0 && !player.dead) onEnchantHurt(this.game, by ? by.x : player.pos.x, by ? by.z : player.pos.z);
+        if (player.hp === 0 && !player.dead && !phoenixRebirth(this.game)) player.die();
         const [sx, sy] = this.game.screenOf(player.pos.x, player.pos.y + 1.9, player.pos.z);
         this.game?.hud?.floatText?.(sx, sy, `-${msg.damage}`, 'hurt');
         this.game?.refreshHud?.();
       }
+      return;
+    }
+    if (msg.type === 'ceiling_spikes') {
+      // Volcanum's and the Yeti King's ceiling spikes: World 1 rolled the volley, every screen draws the same one.
+      if (this.game) showCeilingVolley(this.game, msg);
       return;
     }
     if (msg.type === 'corpse') {
@@ -679,6 +731,19 @@ export class MmoClient {
       return;
     }
     if (msg.type === 'loot_corpse_result') return;
+    // Items dropped from bags (server/ground.js): one list, shown on every screen nearby.
+    if (msg.type === 'ground_item') {
+      this.game?.onGroundItem?.(msg);
+      return;
+    }
+    if (msg.type === 'ground_gone') {
+      this.game?.onGroundGone?.(msg);
+      return;
+    }
+    if (msg.type === 'ground_taken') {
+      this.game?.onGroundTaken?.(msg);
+      return;
+    }
     if (msg.type === 'loot_roll') {
       this.showLootRoll(msg);
       return;
@@ -728,6 +793,24 @@ export class MmoClient {
       this.view?.playRemoteSkill?.(msg);
       return;
     }
+    if (msg.type === 'swing') {
+      this.view?.playRemoteSwing?.(msg);
+      return;
+    }
+    if (msg.type === 'hunter_fx') {
+      this.view?.playRemoteFlourish?.(msg);
+      return;
+    }
+    if (msg.type === 'gathered') {
+      // A shared node gave up its ore, log or fish, to this hunter or another: the same flourish on every screen.
+      this.game?.gather?.onGathered?.(msg, this.hunterFigure(msg.caster_id));
+      return;
+    }
+    if (msg.type === 'gather_fx') {
+      const who = this.hunterFigure(msg.caster_id);
+      if (who && who !== this.game?.player) this.game?.gather?.onGatherFx?.(msg, who);
+      return;
+    }
     if (msg.type === 'inspect_result') {
       this.game?.onInspectResult?.(msg);
       return;
@@ -749,10 +832,17 @@ export class MmoClient {
       if(pending){clearTimeout(pending.timer);this.pendingSocial.delete(String(msg.request_id));pending.resolve({ok:!!msg.ok,pending:!!msg.pending,code:msg.code||'',message:msg.message||''});}
       return;
     }
+    if (msg.type === TYPES.pong) {
+      syncWorldClock(msg.world_ms, msg.t);
+      return;
+    }
     if (msg.type === TYPES.welcome) {
+      syncWorldClock(msg.world_ms);
       this.authRetried = false;
       this.attempt = 0;
       this.you = msg.you || null;
+      // A new session: World 1 tells the ground items in view afresh.
+      this.game?.clearGroundItems?.();
       this.updatePvpBoard();
       this.game?.syncPvpRank?.();
       this.features = Array.isArray(msg.features) ? msg.features.slice() : [];
@@ -765,6 +855,7 @@ export class MmoClient {
       this.setStatus('online', { online: msg.online });
       this.view?.applySavedPose?.(msg.pose);
     } else if (msg.type === TYPES.snapshot) {
+      this.entitiesSeen = true;
       this.nearby = new Map();
       for (const p of msg.players || []) if (p?.id) this.nearby.set(p.id, { ...p });
       this.view?.applySnapshot?.(msg.players || [], { online: msg.online, zone: msg.zone });
@@ -772,8 +863,10 @@ export class MmoClient {
       if (msg.entities) this.entities = {
         monsters: msg.entities.monsters || [],
         nodes: msg.entities.nodes || [],
+        fires: msg.entities.fires || [],
       };
       this.syncAuthoritativeNodes();
+      this.game?.gather?.syncFires?.(this.entities.fires);
       this.syncAuthoritativeMonsters();
     } else if (msg.type === TYPES.delta) {
       const upsert = [];
@@ -843,14 +936,14 @@ export class MmoClient {
               return;
             }
             this.holdForAuth();
-            toast(this.game, msg.message || 'Sign in to hunt online. Guests stay solo.');
-            this.setStatus('error', { code: 'auth', message: msg.message || 'Sign in to hunt online.' });
+            toast(this.game, worldView.authCopy(msg.message) || 'Sign in to hunt online.');
+            this.setStatus('error', { code: 'auth', message: worldView.authCopy(msg.message) || 'Sign in to hunt online.' });
           });
           return;
         }
         this.holdForAuth();
-        toast(this.game, msg.message || 'Sign in to hunt online. Guests stay solo.');
-        this.setStatus('error', { code: 'auth', message: msg.message || 'Sign in to hunt online.' });
+        toast(this.game, worldView.authCopy(msg.message) || 'Sign in to hunt online.');
+        this.setStatus('error', { code: 'auth', message: worldView.authCopy(msg.message) || 'Sign in to hunt online.' });
         return;
       }
       if (msg.code === 'zone_full' && !this.you) {
@@ -884,8 +977,10 @@ export class MmoClient {
     this.entities = {
       monsters: patch(this.entities.monsters, entities.monsters),
       nodes: patch(this.entities.nodes, entities.nodes),
+      fires: patch(this.entities.fires || [], entities.fires),
     };
     this.syncAuthoritativeNodes();
+    if (entities.fires) this.game?.gather?.syncFires?.(this.entities.fires);
   }
 
   syncAuthoritativeNodes() {
@@ -942,13 +1037,19 @@ export class MmoClient {
   syncAuthoritativeMonsters() {
     if (this.you?.guest !== false || !this.game?.monsters) return;
     const allEntries = this.entities.monsters || [];
-    if (!allEntries.length) return;
+    if (!allEntries.length) {
+      this.dropLocalOnlyMonsters();
+      return;
+    }
     for (const entry of allEntries) {
       const existing = this.game.monsters.find((monster) => monster.serverId === entry.id);
       if (existing) existing.applyServerState?.(entry);
     }
     const available = allEntries.filter((entry) => entry.alive !== false && entry.hp > 0);
-    if (!available.length) return;
+    if (!available.length) {
+      this.dropLocalOnlyMonsters();
+      return;
+    }
     const used = new Set((this.game.monsters || []).map((monster) => monster.serverId).filter(Boolean));
     for (const entry of available) {
       if (used.has(entry.id)) continue;
@@ -971,11 +1072,23 @@ export class MmoClient {
       used.add(entry.id);
       local.applyServerState?.(entry);
     }
-    for (const monster of [...this.game.monsters]) {
-      if ((monster.realm || 'over') === (this.game.world?.realm || 'over') && !monster.serverAuthoritative && monster.serverId) {
-        monster.dispose?.();
-        this.game.monsters.splice(this.game.monsters.indexOf(monster), 1);
-      }
+    this.dropLocalOnlyMonsters();
+  }
+
+  /**
+   * On World 1 every monster on screen is one of the world's: a monster this browser made for itself (a field
+   * spawn the world has not matched, because the world's one there is dead or out of sight, a den's own stock)
+   * would be seen, fought and looted by this hunter alone. Once the world has told us what is around, any such
+   * monster goes. A dying one finishes its fall first.
+   */
+  dropLocalOnlyMonsters() {
+    if (!this.entitiesSeen || this.you?.guest !== false || !this.game?.monsters) return;
+    const list = this.game.monsters;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const monster = list[i];
+      if (!localOnlyMonster(monster)) continue;
+      monster.dispose?.();
+      list.splice(i, 1);
     }
   }
 
@@ -1093,7 +1206,7 @@ export class MmoClient {
   /** What this hunter wears, so other hunters can inspect it. */
   sendGearReport(gear) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || !gear) return false;
-    this.ws.send(encode('gear_report', { weapon: gear.weapon, armor: gear.armor, cls: gear.cls || null }));
+    this.ws.send(encode('gear_report', { weapon: gear.weapon, armor: gear.armor, cls: gear.cls || null, show: gear.show || null, ench: gear.ench || null, tal: gear.tal || [] }));
     return true;
   }
 
@@ -1111,10 +1224,47 @@ export class MmoClient {
     return true;
   }
 
+  /** Tell nearby hunters a weapon swing or shot has started, so they play all of it. Looks only. */
+  sendSwing(swing) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false || !swing) return false;
+    this.ws.send(encode('swing', { combo: swing.combo || 0, dur: swing.dur, ...(Number.isInteger(swing.n) ? { n: swing.n & 0xffff } : {}), ...(swing.pierce ? { pierce: true } : {}) }));
+    return true;
+  }
+
+  /** Tell nearby hunters about a flourish this screen drew in the world (src/net/hunterFx.js). Looks only. */
+  sendHunterFx(fx) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false || !fx?.k) return false;
+    this.ws.send(encode('hunter_fx', fx));
+    return true;
+  }
+
+  /** The figure of a hunter World 1 names: this hunter's own Player, or another hunter's figure; null if not in view. */
+  hunterFigure(id) {
+    const key = String(id || '');
+    if (!key) return null;
+    if (key === String(this.you?.id || '')) return this.game?.player || null;
+    return this.view?.actors?.get?.(key)?.remote?.body || null;
+  }
+
+  /** A level-up or a fish coming off the fire, for nearby hunters to see. Looks only. */
+  sendGatherFx(k, data = {}) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false) return false;
+    this.ws.send(encode('gather_fx', { k, id: String(data.id || ''), b: data.b ? 1 : 0 }));
+    return true;
+  }
+
+  /** A campfire this hunter just lit: World 1 keeps it for everyone nearby until it burns out. Looks only. */
+  lightFire(fire) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false || !fire) return false;
+    this.ws.send(encode('fire_light', { x: fire.x, y: fire.y, z: fire.z, tree: fire.tree, rot: fire.rot }));
+    return true;
+  }
+
   /** Send cosmetic active-skill event to nearby World 1 observers. */
-  sendSkillCast(skill) {
+  sendSkillCast(skill, n = null) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || typeof skill !== 'string') return false;
-    this.ws.send(encode('skill_cast', { skill }));
+    // n: the cast's number, so other screens roll the same dice for its effects (src/engine/sparkDice.js actorDice).
+    this.ws.send(encode('skill_cast', { skill, ...(Number.isInteger(n) ? { n: n & 0xffff } : {}) }));
     return true;
   }
 
@@ -1159,6 +1309,21 @@ export class MmoClient {
     if (!this.ws || this.ws.readyState !== 1 || !corpseId) return false;
     this.ws.send(encode('loot_corpse', { corpse_id: String(corpseId), index: which === 'all' ? 'all' : Number(which) }));
     return true;
+  }
+
+  /** True while World 1 can keep what this hunter drops (server/ground.js). */
+  get groundReady() {
+    return !this.closed && this.ws?.readyState === 1 && !!this.you;
+  }
+
+  /** Ask World 1 to lay a bag stack on the ground. Resolves with { ok, code, message }. */
+  dropToGround(kind, item, qty) {
+    return this.send('ground_drop', { kind, item: String(item), qty: Math.max(1, Math.floor(Number(qty) || 1)) });
+  }
+
+  /** Ask World 1 for a stack lying on the ground. What arrives comes as ground_taken. */
+  takeFromGround(id) {
+    return this.send('ground_take', { ground_id: String(id) });
   }
 
   chooseLoot(rollId, choice) {
@@ -1274,7 +1439,7 @@ export class MmoClient {
     this.ws.send(encode(TYPES.move, {
       x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw,
       anim: pose.anim, move: pose.move,
-      combo: pose.combo, attack_u: pose.attack_u, block: !!pose.block,
+      combo: pose.combo, attack_u: pose.attack_u, block: !!pose.block, act: pose.act || null,
       held: pose.held, sheath: pose.sheath,
       look: pose.look, armor: pose.armor, hp: pose.hp, max_hp: pose.max_hp, zone: pose.zone,
       spirit_ratio: pose.spirit_ratio,
@@ -1349,7 +1514,7 @@ export class MmoClient {
 
 /**
  * Mount the socket client. No-ops unless ?mmo=1 and not ?mock=1.
- * Without a server URL, or as a guest, the view stays offline.
+ * Without a server URL, or without an account session, the view stays disconnected.
  */
 export function attachMmo(game, view, opts = {}) {
   const search = opts.search ?? (typeof location !== 'undefined' ? location.search : '');
@@ -1358,7 +1523,7 @@ export function attachMmo(game, view, opts = {}) {
   const target = view || game?.worldView || worldView;
   if (isGuestSession(game, opts)) {
     target?.setStatus?.('offline');
-    toast(game, 'Sign in to hunt online. Guests stay solo on this device.');
+    toast(game, 'Sign in to hunt online.');
     return null;
   }
   const url = resolveWorldUrl(search, opts);

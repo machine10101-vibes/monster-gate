@@ -1,6 +1,9 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { bech32 } from "bech32";
+import { PAY_CHAINS, chainFor, normalizePayer, normalizeTxId, quoteAtomic, decimalUnits, paymentMemo, utf8Hex,
+ parseCryptoComTicker, parseCoinbaseSpot, readCronosTransfer, readSolanaTransfer, transferPaysQuote } from "../_shared/payChains.js";
+import { normalizeReferralCode, makeReferralCode, summarizeReferrals } from "../_shared/referrals.js";
 const RECEIVER="klv1mhrz0thhdsu4rznyfa27c9jr8hwtnf9f4sf8ef2kajgkup4sdhyqfs0wtv";
 const SWOPUS_API="https://api4.swopus.com";
 const KLV_ASSET="KLV";
@@ -207,22 +210,34 @@ async function transactionByHash(hash:string):Promise<any|null>{
   return await r.json();
  }catch{return null}finally{clearTimeout(timer)}
 }
-async function activatePayment(db:Admin,id:string,q:any,a:string,hash:string,payment:any):Promise<Response>{
- const {data:activated,error}=await db.rpc("activate_membership_service",{
-  p_user_id:id,p_klever_address:a,p_tx_hash:hash,p_receiver_address:RECEIVER,
-  p_amount_atomic:payment.amount.toString(),p_usd_price:q.usd_price,p_quote_id:q.id,
+async function activatePayment(db:Admin,id:string,q:any,a:string,hash:string,payment:any,chain="klv",receiver=RECEIVER):Promise<Response>{
+ // One activation path for KLV, CRO and SOL. It also books the 5% referral reward (see the migration).
+ const {data:activated,error}=await db.rpc("activate_membership_payment",{
+  p_user_id:id,p_quote_id:q.id,p_chain:chain,p_payer_address:a,p_tx_hash:hash,
+  p_receiver_address:receiver,p_amount_atomic:payment.amount.toString(),
  });
  if(error||!activated?.ok){
   const message=String(error?.message||"").toLowerCase();
+  if(message.includes("duplicate")){const prior=await alreadyRecorded(db,id,hash);if(prior)return prior}
   return out({error:message.includes("duplicate")?"This transaction was already used.":"Could not activate membership. Please retry or contact support."},503);
  }
- return out({ok:true,expiresAt:activated.expires_at,txHash:hash});
+ return out({ok:true,product:activated.product||"gatepass",expiresAt:activated.expires_at,slots:activated.slots||undefined,txHash:hash,chain});
+}
+/** The payment is already on record for this account (a retried check after activation): report success. */
+async function alreadyRecorded(db:Admin,id:string,hash:string):Promise<Response|null>{
+ const {data}=await db.from("membership_payments").select("user_id, product").eq("tx_hash",hash).maybeSingle();
+ if(!data)return null;
+ if(data.user_id!==id)return out({error:"This transaction was already used."},409);
+ if(data.product==="slot"){const slots=await slotsFor(db,id);return out({ok:true,product:"slot",slots:slots||undefined,txHash:hash})}
+ const {data:m}=await db.from("memberships").select("expires_at").eq("user_id",id).maybeSingle();
+ return out({ok:true,expiresAt:m?.expires_at||null,txHash:hash});
 }
 async function watchPayment(db:Admin,id:string,quoteId:string,requestedHash=""):Promise<Response>{
  if(!UUID.test(quoteId))return out({error:"Refresh your Gate Pass quote to continue."},400);
  const {data:q,error:qe}=await db.from("membership_quotes").select("*").eq("id",quoteId).eq("user_id",id).maybeSingle();
  if(qe)return out({error:"Could not read your membership quote."},503);
  if(!q)return out({error:"This quote could not be found. Refresh your quote."},404);
+ if(q.used_at&&q.product==="slot"){const slots=await slotsFor(db,id);return out({ok:true,product:"slot",slots:slots||undefined})}
  if(q.used_at){
   const {data:membership}=await db.from("memberships").select("expires_at").eq("user_id",id).maybeSingle();
   if(membership?.expires_at&&Date.parse(membership.expires_at)>Date.now())return out({ok:true,expiresAt:membership.expires_at});
@@ -245,7 +260,7 @@ async function watchPayment(db:Admin,id:string,quoteId:string,requestedHash=""):
  // Include every recent unused quote for this account/wallet. If the player closes
  // checkout after sending, a later checkout can still find the original payment.
  const {data:pendingQuotes,error:pendingError}=await db.from("membership_quotes")
-  .select("*").eq("user_id",id).eq("klever_address",a).is("used_at",null)
+  .select("*").eq("user_id",id).eq("chain","klv").eq("product",q.product||"gatepass").eq("klever_address",a).is("used_at",null)
   .gte("created_at",cutoff).order("created_at",{ascending:true}).limit(100);
  if(pendingError)return out({error:"Could not load pending membership quotes."},503);
  const quotes=(pendingQuotes||[]).filter((item:any)=>item?.id&&Date.parse(item.created_at)>=Date.parse(cutoff));
@@ -294,7 +309,188 @@ async function redeemPassCode(db:Admin,id:string,rawCode:any):Promise<Response>{
  return out({ok:true,expiresAt:data.expires_at,daysAdded:10});
 }
 
+// ---------------------------------------------------------------------------------------------------
+// CRO (Cronos) and SOL (Solana) Gate Pass payments.
+const CRONOS_RPC=Deno.env.get("CRONOS_RPC_URL")||"https://evm.cronos.org";
+const SOLANA_RPC=Deno.env.get("SOLANA_RPC_URL")||"https://api.mainnet-beta.solana.com";
+const chainPriceCache:Record<string,any>={};
+async function getJson(url:string,timeout=8000):Promise<any|null>{
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),timeout);
+ try{const r=await fetch(url,{signal:ctl.signal,headers:{accept:"application/json","cache-control":"no-cache"}});return r.ok?await r.json():null}
+ catch{return null}finally{clearTimeout(timer)}
+}
+/** JSON-RPC call. Returns {result} or {failed:true} when the node could not be reached. */
+async function rpc(url:string,method:string,params:unknown[],timeout=10000):Promise<{result?:any,failed?:boolean}>{
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),timeout);
+ try{
+  const r=await fetch(url,{method:"POST",signal:ctl.signal,headers:{"content-type":"application/json",accept:"application/json"},
+   body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
+  if(!r.ok)return{failed:true};
+  const j=await r.json();
+  if(j?.error)return{failed:true};
+  return{result:j?.result??null};
+ }catch{return{failed:true}}finally{clearTimeout(timer)}
+}
+async function chainPrice(chain:string):Promise<any|null>{
+ const cached=chainPriceCache[chain];
+ if(cached&&Date.now()-cached.at<10000)return cached;
+ const instrument=chain==="cro"?"CRO_USD":"SOL_USD";
+ let p=parseCryptoComTicker(await getJson("https://api.crypto.com/exchange/v1/public/get-tickers?instrument_name="+instrument),instrument);
+ // Coinbase is a fallback for SOL only: its CRO book is thin and can sit far from the Crypto.com market.
+ if(!p&&chain==="sol")p=parseCoinbaseSpot(await getJson("https://api.coinbase.com/v2/prices/SOL-USD/spot"));
+ if(!p){console.error("Gate Pass price feed failed",{chain});return null}
+ return chainPriceCache[chain]={...p,at:Date.now()};
+}
+async function chainRate(chain:string):Promise<Response>{
+ const c=(PAY_CHAINS as any)[chain],p=await chainPrice(chain);
+ if(!p)return out({error:`The live ${c.symbol} price feed is temporarily unavailable.`},503);
+ return out({chain,symbol:c.symbol,usdPrice:p.price,sourceTime:p.sourceTime,priceSource:p.source});
+}
+async function chainQuote(db:Admin,id:string,chain:string,b:any):Promise<Response>{
+ const c=(PAY_CHAINS as any)[chain];
+ const payer=normalizePayer(chain,b.payerAddress);
+ if(!payer)return out({error:`Connect your ${c.name} wallet before requesting a ${c.symbol} quote.`},409);
+ const product=b.product==="slot"?"slot":"gatepass";
+ const plan=product==="slot"?SLOT_PLAN:PLANS[String(b.plan||"monthly")];if(!plan)return out({error:"Choose a valid membership term."},400);
+ if(product==="slot"){const refused=await slotRefusal(db,id);if(refused)return refused}
+ const p=await chainPrice(chain);if(!p)return out({error:`The live ${c.symbol} price feed is temporarily unavailable. Please refresh your quote.`},503);
+ const atomic=quoteAtomic(plan.usd,p.price,c.decimals),expires=new Date(Date.now()+600000).toISOString();
+ const {data,error}=await db.from("membership_quotes").insert({user_id:id,chain,product,payer_address:payer,usd_price:p.price,usd_amount:plan.usd,duration_days:plan.days,amount_atomic:atomic.toString(),source_time:p.sourceTime,expires_at:expires}).select("id").single();
+ if(error||!data?.id)return out({error:"Could not prepare a membership quote."},503);
+ const memo=paymentMemo(data.id);
+ return out({quoteId:data.id,product,chain,symbol:c.symbol,usdPrice:p.price,usdAmount:plan.usd,durationDays:plan.days,
+  amount:decimalUnits(atomic,c.decimals,6),amountAtomic:atomic.toString(),decimals:c.decimals,expiresAt:expires,
+  sourceTime:p.sourceTime,priceSource:p.source,receiverAddress:c.receiver,payerAddress:payer,memo,
+  memoHex:chain==="cro"?utf8Hex(memo):undefined,chainId:c.chainId});
+}
+async function readTransfer(chain:string,hash:string):Promise<any>{
+ if(chain==="cro"){
+  const tx=await rpc(CRONOS_RPC,"eth_getTransactionByHash",[hash]);
+  if(tx.failed)return{unreachable:true};
+  if(!tx.result?.blockNumber)return readCronosTransfer({tx:tx.result,receipt:null,block:null},hash);
+  const [receipt,block]=await Promise.all([
+   rpc(CRONOS_RPC,"eth_getTransactionReceipt",[hash]),
+   rpc(CRONOS_RPC,"eth_getBlockByNumber",[tx.result.blockNumber,false]),
+  ]);
+  if(receipt.failed||block.failed)return{unreachable:true};
+  return readCronosTransfer({tx:tx.result,receipt:receipt.result,block:block.result},hash);
+ }
+ const r=await rpc(SOLANA_RPC,"getTransaction",[hash,{encoding:"jsonParsed",commitment:"confirmed",maxSupportedTransactionVersion:0}]);
+ if(r.failed)return{unreachable:true};
+ return readSolanaTransfer(r.result,hash);
+}
+async function watchChainPayment(db:Admin,id:string,chain:string,rawHash:string):Promise<Response>{
+ const c=(PAY_CHAINS as any)[chain],hash=normalizeTxId(chain,rawHash);
+ if(!hash)return out({error:chain==="cro"?"Enter the 0x… transaction hash from your Cronos wallet.":"Enter the transaction signature from your Solana wallet."},400);
+ const prior=await alreadyRecorded(db,id,hash);if(prior)return prior;
+ const transfer=await readTransfer(chain,hash);
+ if(transfer.unreachable)return out({error:`${c.name} mainnet is taking a moment to respond. We’ll retry automatically.`},503);
+ if(transfer.pending)return out({ok:false,found:false,pending:true,checkedAt:new Date().toISOString()});
+ if(transfer.error)return out({error:transfer.error},400);
+ const {data:q,error:qe}=await db.from("membership_quotes").select("*").eq("id",transfer.quoteId).eq("user_id",id).maybeSingle();
+ if(qe)return out({error:"Could not read your membership quote."},503);
+ if(q?.used_at)return out({error:"This quote has already been used. Contact support with the transaction id."},409);
+ const verdict=transferPaysQuote(transfer,q);
+ if(!verdict.ok)return out({error:verdict.reason},400);
+ return activatePayment(db,id,q,q.payer_address,hash,transfer,chain,c.receiver);
+}
+async function solanaBlockhash():Promise<Response>{
+ const r=await rpc(SOLANA_RPC,"getLatestBlockhash",[{commitment:"confirmed"}]);
+ const value=r.result?.value;
+ if(r.failed||!value?.blockhash)return out({error:"Solana mainnet is busy. Please try again."},503);
+ return out({blockhash:value.blockhash,lastValidBlockHeight:value.lastValidBlockHeight});
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Referrals: 5% of a referred player's Gate Pass payment, in the token paid, to a connected payout wallet.
+async function referralCodeFor(db:Admin,id:string):Promise<any>{
+ const {data,error}=await db.from("referral_codes").select("*").eq("user_id",id).maybeSingle();
+ if(error)return null;
+ if(data)return data;
+ for(let i=0;i<6;i++){
+  const code=makeReferralCode(crypto.getRandomValues(new Uint8Array(8)));
+  const {data:made,error:e}=await db.from("referral_codes").insert({user_id:id,code}).select("*").single();
+  if(made)return made;
+  if(e&&!String(e.message||"").toLowerCase().includes("duplicate"))break;
+  const {data:again}=await db.from("referral_codes").select("*").eq("user_id",id).maybeSingle();
+  if(again)return again;
+ }
+ return null;
+}
+async function referralPage(db:Admin,id:string):Promise<Response>{
+ const row=await referralCodeFor(db,id);
+ if(!row)return out({error:"Your referral link could not be prepared. Please try again."},503);
+ const [refs,rewards,linked]=await Promise.all([
+  db.from("referrals").select("referee_id, created_at").eq("referrer_id",id).order("created_at",{ascending:false}).limit(500),
+  db.from("referral_rewards").select("referee_id, chain, amount_atomic::text, usd_amount, status, payout_tx_hash, created_at").eq("referrer_id",id).order("created_at",{ascending:false}).limit(1000),
+  walletFor(db,id),
+ ]);
+ if(refs.error||rewards.error)return out({error:"Your referrals could not be loaded."},503);
+ const referrals=refs.data||[],ids=referrals.map((r:any)=>r.referee_id);
+ let names:Record<string,string>={},memberships:any[]=[];
+ if(ids.length){
+  const [chars,ms]=await Promise.all([
+   db.from("characters").select("user_id, name").in("user_id",ids),
+   db.from("memberships").select("user_id, expires_at").in("user_id",ids),
+  ]);
+  for(const c of chars.data||[])names[c.user_id]=c.name;
+  memberships=ms.data||[];
+ }
+ const summary=summarizeReferrals({referrals,names,memberships,rewards:rewards.data||[]} as any);
+ return out({code:row.code,payout:{klv:row.payout_klv_address||null,cro:row.payout_cro_address||null,sol:row.payout_sol_address||null},
+  linkedKlever:linked instanceof Response?null:(linked||null),...summary});
+}
+async function claimReferral(db:Admin,id:string,raw:any):Promise<Response>{
+ const code=normalizeReferralCode(raw);
+ if(!code)return out({ok:false,reason:"invalid"});
+ const {data,error}=await db.rpc("claim_referral",{p_user_id:id,p_code:code});
+ if(error)return out({error:"The referral could not be recorded."},503);
+ return out({ok:!!data?.ok,reason:data?.reason||null});
+}
+async function setReferralPayout(db:Admin,id:string,b:any):Promise<Response>{
+ const row=await referralCodeFor(db,id);
+ if(!row)return out({error:"Your referral profile could not be loaded."},503);
+ const patch:Record<string,string|null>={};
+ for(const chain of ["klv","cro","sol"]){
+  if(!(chain in (b.payout||{})))continue;
+  const raw=b.payout[chain];
+  if(raw===null||raw===""){patch[`payout_${chain}_address`]=null;continue}
+  const address=normalizePayer(chain,raw);
+  if(!address)return out({error:`That is not a valid ${(PAY_CHAINS as any)[chain].name} wallet address.`},400);
+  patch[`payout_${chain}_address`]=address;
+ }
+ if(!Object.keys(patch).length)return out({error:"Nothing to update."},400);
+ const {data,error}=await db.from("referral_codes").update({...patch,updated_at:new Date().toISOString()}).eq("user_id",id).select("payout_klv_address, payout_cro_address, payout_sol_address").single();
+ if(error||!data)return out({error:"Your payout wallet could not be saved."},503);
+ return out({ok:true,payout:{klv:data.payout_klv_address||null,cro:data.payout_cro_address||null,sol:data.payout_sol_address||null}});
+}
+
+const PLANS:any={"monthly":{days:30,usd:5},"six-month":{days:180,usd:27},"annual":{days:365,usd:48}};
+// Character slots: 1 free, up to 4 more at $3 each (see the character_slots migration).
+const SLOT_PLAN={days:0,usd:3};
+async function slotsFor(db:Admin,id:string):Promise<any|null>{
+ const {data,error}=await db.rpc("character_slots_for",{p_user_id:id});
+ return error||!data?null:data;
+}
+async function slotRefusal(db:Admin,id:string):Promise<Response|null>{
+ const slots=await slotsFor(db,id);
+ if(!slots)return out({error:"Your character slots could not be checked. Please try again."},503);
+ if(!slots.canBuy)return out({error:"This account already has every character slot.",slots},409);
+ return null;
+}
 async function handle(db:Admin,id:string,b:any){
+ const chain=String(b.chain||"klv").toLowerCase();
+ if(chain!=="klv"){
+  if(!chainFor(chain))return out({error:"Choose KLV, CRO or SOL."},400);
+  if(b.op==="rate")return chainRate(chain);
+  if(b.op==="quote")return chainQuote(db,id,chain,b);
+  if(b.op==="watch"||b.op==="verify")return watchChainPayment(db,id,chain,String(b.txHash||""));
+  if(b.op==="blockhash"&&chain==="sol")return solanaBlockhash();
+ }
+ if(b.op==="slots"){const slots=await slotsFor(db,id);return slots?out({slots}):out({error:"Your character slots could not be checked."},503)}
+ if(b.op==="referral")return referralPage(db,id);
+ if(b.op==="referral-claim")return claimReferral(db,id,b.code);
+ if(b.op==="referral-payout")return setReferralPayout(db,id,b);
  if(b.op==="status"){const a=await walletFor(db,id);if(a instanceof Response)return a;
  const {data,error}=await db.from("memberships").select("expires_at").eq("user_id",id).maybeSingle();if(error)return out({error:"Could not read membership."},503);
  const expiresAt=data?.expires_at||null,active=!!expiresAt&&Date.parse(expiresAt)>Date.now();
@@ -303,13 +499,14 @@ async function handle(db:Admin,id:string,b:any){
  if(b.op==="redeem")return redeemPassCode(db,id,b.code);
  if(b.op==="rate"){const p=await ticker();if(!p)return out({error:"Swopus live KLV/USDT price feed is temporarily unavailable."},503);return out({usdPrice:p.price,sourceTime:p.sourceTime,priceSource:p.source});}
  if(b.op==="quote"){const a=await walletFor(db,id);if(a instanceof Response)return a;if(!a)return out({error:"Connect your Klever wallet in character selection before paying."},409);
- const plans:any={"monthly":{days:30,usd:5},"six-month":{days:180,usd:27},"annual":{days:365,usd:48}};
- const plan=plans[String(b.plan||"monthly")];if(!plan)return out({error:"Choose a valid membership term."},400);
+ const product=b.product==="slot"?"slot":"gatepass";
+ const plan=product==="slot"?SLOT_PLAN:PLANS[String(b.plan||"monthly")];if(!plan)return out({error:"Choose a valid membership term."},400);
+ if(product==="slot"){const refused=await slotRefusal(db,id);if(refused)return refused}
  const p=await ticker();if(!p)return out({error:"Swopus live KLV/USDT price feed is temporarily unavailable. Please refresh your quote."},503);
  const atomic=BigInt(Math.ceil(plan.usd/p.price*1e6)),expires=new Date(Date.now()+600000).toISOString();
- const {data,error}=await db.from("membership_quotes").insert({user_id:id,klever_address:a,usd_price:p.price,usd_amount:plan.usd,duration_days:plan.days,klv_amount_atomic:atomic.toString(),source_time:p.sourceTime,expires_at:expires}).select("id").single();
+ const {data,error}=await db.from("membership_quotes").insert({user_id:id,chain:"klv",product,klever_address:a,usd_price:p.price,usd_amount:plan.usd,duration_days:plan.days,klv_amount_atomic:atomic.toString(),amount_atomic:atomic.toString(),source_time:p.sourceTime,expires_at:expires}).select("id").single();
  if(error||!data?.id)return out({error:"Could not prepare a membership quote."},503);
- return out({quoteId:data.id,usdPrice:p.price,usdAmount:plan.usd,durationDays:plan.days,klvAmount:(Number(atomic)/1e6).toFixed(6),expiresAt:expires,sourceTime:p.sourceTime,priceSource:p.source,receiverAddress:RECEIVER})}
+ return out({quoteId:data.id,product,usdPrice:p.price,usdAmount:plan.usd,durationDays:plan.days,klvAmount:(Number(atomic)/1e6).toFixed(6),expiresAt:expires,sourceTime:p.sourceTime,priceSource:p.source,receiverAddress:RECEIVER})}
  if(b.op==="verify"){const qid=String(b.quoteId||""),hash=String(b.txHash||"").trim().toLowerCase();if(!UUID.test(qid)||!HASH.test(hash))return out({error:"Enter the 64-character transaction hash from Klever."},400);
  const {data:q,error:qe}=await db.from("membership_quotes").select("*").eq("id",qid).eq("user_id",id).maybeSingle();
  if(qe)return out({error:"Could not read payment quote."},503);if(!q||q.used_at||Date.parse(q.created_at)<Date.now()-7*24*60*60*1000)return out({error:"Quote expired. Request a new one."},410);

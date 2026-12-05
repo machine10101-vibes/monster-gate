@@ -1,0 +1,208 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { CAS_TILE as T, CAS_ORIGIN, PADS, ROADS } from '../src/data/casindora.js';
+import { CAS_DENS, SEWER_STAIR, planDen, inCasDen, casDenFloor, denPosts, deepMineOres, ORES_PER_GALLERY } from '../src/data/casindoraDens.js';
+import { FALENSTINE } from '../src/data/falenstine.js';
+import { VOLCANO_DEN } from '../src/data/volcanoDen.js';
+import { ICE_DEN } from '../src/data/iceDen.js';
+import { BUDGE_NEST } from '../src/data/budgeNest.js';
+import { VARKARN_DEN } from '../src/data/varkarnDen.js';
+import { TIDE_DEN } from '../src/data/tideDen.js';
+import { FISHING_CHARTER } from '../src/data/fishingCharter.js';
+import { ROCKS } from '../src/data/gathering.js';
+import { SETTLEMENT_FOLK } from '../src/world/casindoraTowns.js';
+import { throughGate } from '../src/world/cave.js';
+import { STATS, createMonsters, createNodes, zoneAt } from '../server/content.js';
+
+const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const towns = PADS.filter((p) => p.town);
+const ofKind = (k) => towns.filter((p) => p.town === k);
+
+test('Casindora has every kind of settlement asked for', () => {
+  assert.ok(ofKind('cyclops').length >= 2, 'cyclops encampments');
+  assert.ok(ofKind('dwarf').length >= 2, 'dwarven outskirt cities');
+  assert.equal(ofKind('elf-city').length, 1, 'an elven city');
+  assert.ok(ofKind('elf').length >= 2, 'elven towns');
+  assert.ok(ofKind('orc-camp').length >= 2, 'orc encampments');
+  assert.equal(ofKind('orc-village').length, 1, 'one orc village');
+  assert.equal(ofKind('fishing').length, 1, 'a fishing village');
+  assert.equal(ofKind('mining').length, 1, 'a mining town');
+});
+
+test('every settlement sits inside one tile, clear of the other places, with a road or path to it where it is a town', () => {
+  const m = 4 / T; // the clearing the dressing keeps round a pad
+  for (const p of towns) {
+    assert.equal(Math.floor(p.u - p.hu - m), Math.floor(p.u + p.hu + m), `${p.id} straddles a tile edge across`);
+    assert.equal(Math.floor(p.v - p.hv - m), Math.floor(p.v + p.hv + m), `${p.id} straddles a tile edge along`);
+    for (const q of PADS) {
+      if (q === p) continue;
+      const apart = Math.abs(p.u - q.u) > p.hu + q.hu || Math.abs(p.v - q.v) > p.hv + q.hv;
+      assert.ok(apart, `${p.id} overlaps ${q.id}`);
+    }
+  }
+  const inPad = (p, [u, v]) => Math.abs(u - p.u) <= p.hu + 4 / T && Math.abs(v - p.v) <= p.hv + 4 / T;
+  for (const id of ['kragmor', 'grimhollow', 'ironhearth', 'sylvaranth', 'elandor', 'thalindel', 'gorthrak', 'saltmere', 'copperhold']) {
+    const p = PADS.find((q) => q.id === id);
+    assert.ok(ROADS.some((r) => inPad(p, r.pts[r.pts.length - 1]) || inPad(p, r.pts[0])), `a road reaches ${id}`);
+  }
+});
+
+test('every settlement has its own people, each standing on the settlement and with something to say', () => {
+  // The orc war camps are hostile: orc scouts hold them (solo play), not townsfolk.
+  for (const p of ofKind('orc-camp')) assert.ok(!SETTLEMENT_FOLK[p.id], `${p.id} is a war camp`);
+  assert.match(src('../src/world/casindoraTowns.js'), /game\.spawner\.spawn\('orcscout'/);
+  for (const p of towns) {
+    if (p.town === 'orc-camp') continue;
+    const folk = SETTLEMENT_FOLK[p.id];
+    assert.ok(folk && folk.length >= 2, `${p.id} has folk`);
+    const keys = new Set();
+    for (const [key, name, title, dx, dz, look, lines] of folk) {
+      assert.ok(!keys.has(key), `${p.id}: ${key} is unique`);
+      keys.add(key);
+      assert.ok(name && title, `${p.id}: ${key} is named`);
+      assert.ok(Math.abs(dx) <= p.hu * T && Math.abs(dz) <= p.hv * T, `${p.id}: ${key} stands on the settlement`);
+      assert.ok(look && typeof look === 'object', `${p.id}: ${key} has a look`);
+      assert.ok(Array.isArray(lines) && lines.length >= 1, `${p.id}: ${key} talks`);
+    }
+  }
+  const cyclops = ofKind('cyclops').flatMap((p) => SETTLEMENT_FOLK[p.id]);
+  assert.ok(cyclops.every((f) => f[5].eyes === 'one'), 'cyclopes have one eye');
+  const orcs = ofKind('orc-village').flatMap((p) => SETTLEMENT_FOLK[p.id]);
+  assert.ok(orcs.every((f) => f[5].tusks), 'orcs have tusks');
+});
+
+const DENS = Object.values(CAS_DENS);
+const box = (d) => [d.ox, d.oz, d.ox + d.w, d.oz + d.d];
+
+test('the three instances have maps of their own, clear of every other den and of Casindora', () => {
+  const others = [
+    [800, 800, 840, 832], [1600, 800, 1636, 836], [1700, 800, 1740, 840],
+    ...[VOLCANO_DEN, ICE_DEN, BUDGE_NEST, VARKARN_DEN, TIDE_DEN, FISHING_CHARTER].map(box),
+    [1720 + 270, 800, 1720 + 270 + 300, 1100], // the castle keep's far bound, generously
+    [CAS_ORIGIN.x, CAS_ORIGIN.z, CAS_ORIGIN.x + 20 * T, CAS_ORIGIN.z + 10 * T],
+  ];
+  const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  for (const d of DENS) {
+    for (const o of others) assert.ok(!hit(box(d), o), `${d.kind} overlaps ${o}`);
+    for (const e of DENS) if (e !== d) assert.ok(!hit(box(d), box(e)), `${d.kind} overlaps ${e.kind}`);
+  }
+});
+
+test('every open cell of each instance can be walked to from the way in, never stepping more than a stair, never above the climb cap', () => {
+  for (const d of DENS) {
+    const P = planDen(d);
+    const start = Math.floor(d.spawn.z) * P.W + Math.floor(d.spawn.x);
+    assert.equal(P.open[start], 1, `${d.kind}: the spawn is open`);
+    assert.equal(P.open[Math.floor(d.gate.z - 1) * P.W + Math.floor(d.gate.x)], 1, `${d.kind}: the way out is open`);
+    const seen = new Uint8Array(P.W * P.D);
+    const q = [start];
+    seen[start] = 1;
+    let worst = 0;
+    while (q.length) {
+      const i = q.pop();
+      const x = i % P.W;
+      const z = (i - x) / P.W;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx;
+        const nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= P.W || nz >= P.D) continue;
+        const j = nz * P.W + nx;
+        if (!P.open[j] || seen[j]) continue;
+        worst = Math.max(worst, Math.abs(P.floor[j] - P.floor[i]));
+        seen[j] = 1;
+        q.push(j);
+      }
+    }
+    let open = 0;
+    let missed = 0;
+    for (let i = 0; i < P.W * P.D; i++) {
+      if (!P.open[i]) continue;
+      open++;
+      if (!seen[i]) missed++;
+      assert.ok(P.floor[i] < 9, `${d.kind}: floors stay under the climb cap`);
+    }
+    assert.ok(open > 3000, `${d.kind} is big (${open} open cells)`);
+    assert.equal(missed, 0, `${d.kind}: ${missed} open cells cannot be reached`);
+    assert.ok(worst < 0.5, `${d.kind}: steepest step ${worst}`);
+  }
+});
+
+test('the instances are giant: the Deeps the largest, and every one many caverns big', () => {
+  const area = (d) => planDen(d).open.reduce((n, v) => n + v, 0);
+  assert.ok(CAS_DENS.deeps.rooms.length >= 8);
+  assert.ok(CAS_DENS.sewers.rooms.length >= 8);
+  assert.ok(CAS_DENS.mine.rooms.length >= 8);
+  assert.ok(area(CAS_DENS.deeps) > area(CAS_DENS.sewers) && area(CAS_DENS.deeps) > area(CAS_DENS.mine));
+});
+
+test('the instances have monsters on open floor, the same ones in solo play and on World 1', () => {
+  const list = createMonsters();
+  for (const d of DENS) {
+    const posts = denPosts(d);
+    assert.ok(posts.length >= 8, `${d.kind} has monsters`);
+    const P = planDen(d);
+    for (const p of posts) {
+      assert.ok(STATS[p.type], `${p.type} is a server monster`);
+      assert.ok(inCasDen(d, p.x, p.z));
+      assert.equal(P.open[Math.floor(p.z - d.oz) * P.W + Math.floor(p.x - d.ox)], 1, `${d.kind}: ${p.type} post is open`);
+      assert.equal(zoneAt(p.x, p.z, 'over'), 'cave');
+    }
+    const served = list.filter((m) => m.id.startsWith(`${d.kind}_`));
+    assert.equal(served.length, posts.length, `World 1 runs ${d.kind}'s monsters`);
+    for (const m of served) assert.equal(m.y, casDenFloor(d, m.x, m.z));
+  }
+  const builder = src('../src/world/casindoraDens.js');
+  assert.match(builder, /posts: denPosts\(def\)/, 'solo play stocks the same posts');
+});
+
+test('the Deep Mine holds every ore there is, mirrored on World 1 with the same ids', () => {
+  const ores = deepMineOres();
+  const kinds = Object.keys(ROCKS);
+  for (const k of kinds) assert.equal(ores.filter((o) => o.type === k).length, ORES_PER_GALLERY, `${ORES_PER_GALLERY} ${k}`);
+  const nodes = createNodes();
+  const ids = new Set();
+  for (const n of nodes) {
+    assert.ok(!ids.has(n.id), `${n.id} is unique`);
+    ids.add(n.id);
+  }
+  const P = planDen(CAS_DENS.mine);
+  for (const o of ores) {
+    const n = nodes.find((x) => x.id === `ore_${o.type}_${o.i}`);
+    assert.ok(n, `World 1 has ${o.type} ${o.i}`);
+    assert.deepEqual([n.x, n.z, n.kind, n.type], [o.x, o.z, 'mine', o.type]);
+    // A hunter can stand beside it.
+    const near = [];
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) near.push(P.open[Math.floor(o.z - CAS_DENS.mine.oz + dz) * P.W + Math.floor(o.x - CAS_DENS.mine.ox + dx)]);
+    assert.ok(near.some(Boolean), `${o.type} ${o.i} can be reached`);
+  }
+  for (let a = 0; a < ores.length; a++) for (let b = a + 1; b < ores.length; b++) {
+    assert.ok(Math.hypot(ores[a].x - ores[b].x, ores[a].z - ores[b].z) > 3, 'rocks do not crowd each other');
+  }
+});
+
+test('each instance has a door in the open world, walked into from its landing, and the way out lands there', () => {
+  for (const d of DENS) {
+    const { gate, landing } = d.outer;
+    // Walking north from the landing reaches the door; standing beside it does not.
+    assert.equal(throughGate(gate, { x: gate.x, z: gate.z - 0.5 }), true, `${d.kind} door`);
+    assert.equal(throughGate(gate, { x: gate.x + 4, z: gate.z - 0.5 }), false);
+    assert.ok(landing.z > gate.z && Math.hypot(landing.x - gate.x, landing.z - gate.z) < 7, `${d.kind} landing is in front`);
+  }
+  const pad = (id) => PADS.find((p) => p.id === id);
+  const onPad = (p, x, z, m = 0) => Math.abs((x - CAS_ORIGIN.x) / T - p.u) <= p.hu + m && Math.abs((z - CAS_ORIGIN.z) / T - p.v) <= p.hv + m;
+  assert.ok(onPad(pad('durnhal-gate'), CAS_DENS.deeps.outer.gate.x, CAS_DENS.deeps.outer.gate.z, 0.02), 'the Deeps open at the Gate of Durnhal');
+  assert.ok(onPad(pad('copperhold'), CAS_DENS.mine.outer.gate.x, CAS_DENS.mine.outer.gate.z), 'the Deep Mine opens in Copperhold');
+  const s = CAS_DENS.sewers.outer.gate;
+  assert.ok(s.x >= FALENSTINE.ox && s.x < FALENSTINE.ox + FALENSTINE.w && s.z >= FALENSTINE.oz && s.z < FALENSTINE.oz + FALENSTINE.d, 'the sewers open in Falenstine');
+  assert.deepEqual([s.x, Math.round(s.z + 0.4)], [FALENSTINE.ox + SEWER_STAIR.lx, FALENSTINE.oz + SEWER_STAIR.lz]);
+  assert.match(src('../src/world/falenstine.js'), /casindoraTownModels\(\)\.sewerEntrance/, 'the sewer stair is built in the city');
+});
+
+test('the world registers the instances: ground, walking, the den list and the lazy build on entry', () => {
+  const w = src('../src/world/world.js');
+  assert.match(w, /buildCasindoraDens\(this\)/);
+  assert.match(w, /\.\.\.\(this\.casDens \|\| \[\]\)/);
+  assert.match(w, /this\.den\.prepare\?\.\(\);/);
+  assert.match(w, /cas\.mine\.registerNodes\(\);/);
+});

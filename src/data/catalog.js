@@ -70,10 +70,59 @@ export const MATERIALS = {
   veincrystal: { name: 'Vein Crystal', desc: 'An amber shard of the living crystal vein Varkarn was born in. It glows from inside and hums against chitin.' },
   beetleshell: { name: 'Beetle Shell', desc: 'A curved wing case of maroon chitin with a thin gold rim. Light, stiff and hard to crack.' },
   beetletusk: { name: 'Beetle Tusk', desc: 'A short ivory tusk from a Tusk Beetle\'s jaw, hooked at the tip.' },
+  // Morrowgaunt, the Barrow Stag (level 360) and the Gloamhounds that run the passage grave to it (level 170).
+  morrowantler: { name: 'Barrow Antler', desc: 'A forked tine of Morrowgaunt\'s crown: old bone ringed with growth lines, with moss in the crotch. It is cold to hold, and it never warms.' },
+  gravebone: { name: 'Grave Bone', desc: 'A long bone from the Barrow Stag\'s frame, stained with peat and harder than iron.' },
+  peathide: { name: 'Peat-Black Hide', desc: 'Hide stretched thin over Morrowgaunt\'s ribs, black as the bog it was buried in and greying where it has worn.' },
+  barrowbronze: { name: 'Barrow Bronze', desc: 'A cracked plate of bronze from a burial hoof, green with verdigris. Grave-fire glows faintly in the cracks.' },
+  shroudcloth: { name: 'Funeral Shroud', desc: 'A length of grey grave linen from the shrouds hung on its antlers, rotting at the hem, a green thread of corpse-light still in the weave.' },
+  gravelight: { name: 'Gravelight Ember', desc: 'A coal of the grave-green spirit fire that burns in Morrowgaunt\'s ribs, caught in a cage of rib bone. It gives light and no heat.' },
+  houndfang: { name: 'Gloamhound Fang', desc: 'A long curved fang from a Gloamhound\'s jaw, yellowed bone darkening to black at the root.' },
+  gloamchain: { name: 'Gloam Chain', desc: 'A few links of the burial chain the Gloamhounds wear for collars, with a little bronze lantern bell that still burns green.' },
+  // Bellwarden, the Drowned Belfry (level 380), and the Shellscuttlers of its sea cave (level 180).
+  coralplate: { name: 'Coral Plate', desc: 'A plate of crab armour off one of Bellwarden\'s legs, coral red with a bone-white rim. It still smells of the tide.' },
+  belfrystone: { name: 'Belfry Stone', desc: 'A block of the drowned tower\'s ashlar, sea-worn smooth, crusted with barnacles on top and green with weed at the foot.' },
+  bellclaw: { name: 'Bellwarden Claw', desc: 'A finger of its great claws: coral red at the root, bone white and sharp as a saw at the tip.' },
+  bellbronze: { name: 'Bell Bronze', desc: 'A curved shard of the great bell, green with verdigris, bright old bronze at the broken edge. Tap it and it rings for a long time.' },
+  tidelight: { name: 'Tidelight Glass', desc: 'A lancet pane of the belfry\'s windows in its lead frame. It glows sea-green on its own, even in the dark.' },
+  scuttlershell: { name: 'Scuttler Shell', desc: 'A ship\'s lantern, a helmet or a jar a Shellscuttler lived in. The glass in this one is still lit.' },
+  brinegland: { name: 'Brine Gland', desc: 'The sac a Shellscuttler spits from: pale, cold and full of glowing brine.' },
+  // Velthra, the Briar Queen (level 380) and the Thornlings that nest along her root tunnel (level 180).
+  briarbark: { name: 'Briarheart Bark', desc: 'A slab of Velthra\'s armoured bark, dark elm grown in lapped plates with a skin of moss in the seams. It bends like green wood and turns a blade like oak.' },
+  blackthorn: { name: 'Blackthorn Scythe', desc: 'A long hooked blade of black thorn from one of Velthra\'s forearms, red at the root and keen as glass along the inner curve.' },
+  queenwing: { name: 'Queenwing Leaf', desc: 'A wing-leaf from the Briar Queen\'s back, thin as paper and veined with gold sap. It hums when the wind takes it.' },
+  crimsonbloom: { name: 'Crimson Bloom', desc: 'A rose the size of a fist from Velthra\'s crown. Its petals are blood-red and never wilt; it smells of iron and honey.' },
+  heartsap: { name: 'Heartsap Amber', desc: 'A bead of the glowing amber sap that runs in Velthra\'s veins, warm in the hand and bright enough to read by.' },
+  thornlingcane: { name: 'Thornling Cane', desc: 'A twisted cane of living briar from a Thornling\'s body, studded with red thorns.' },
+  thornlingseed: { name: 'Thornling Seed', desc: 'The glowing seed at a Thornling\'s heart. It still pulses faintly, as if it would sprout given half a chance.' },
+  // Skyrend, the Tempest Gryphon (level 400) and the Stormfledglings that roost in its aerie (level 190).
+  tempesthide: { name: 'Tempest Hide', desc: 'A pelt from Skyrend\'s lion half, silver-grey dappled with slate, the hair standing on end. It crackles when you fold it and never quite lies flat.' },
+  stormplume: { name: 'Stormplume Pinion', desc: 'A flight feather from Skyrend\'s wing as long as a spear, slate-blue barred in white. Static runs along its shaft in the dark.' },
+  skyrtalon: { name: 'Skyrend Talon', desc: 'A hooked gold talon from one of the Tempest Gryphon\'s eagle feet, as long as a forearm and sharp enough to split chalk.' },
+  stormquill: { name: 'Copper Stormquill', desc: 'One of the copper lightning-rod quills from Skyrend\'s crest, green with verdigris at the root and scorched at the tip where the lightning came down it.' },
+  stormeye: { name: 'Storm Eye', desc: 'A stone of storm-gold from the Tempest Gryphon\'s skull, clouds turning slowly inside it. Hold it up and you can hear thunder a long way off.' },
+  fledgedown: { name: 'Fledgling Down', desc: 'A handful of grey down from a Stormfledgling, light as smoke and full of static. It clings to everything.' },
+  staticpin: { name: 'Static Pinfeather', desc: 'A Stormfledgling\'s pin feather still in its copper-red sheath, with a spark of static caught at the tip.' },
+  // Quagmaw, the Mire Hydra (level 420) and the Boglings that lie in the reeds of the Drowned Fen (level 200).
+  quaghide: { name: 'Mirehide', desc: 'A flap of Quagmaw\'s hide: overlapping olive scales slick with moss and bog water, stiff as horn at the crowns and supple as leather in the creases. It never quite dries.' },
+  quagfang: { name: 'Gator Fang', desc: 'A hooked tooth from the hydra\'s gator head, yellowed with age and as long as a hand, still keen enough to shave reed.' },
+  quagreed: { name: 'Grave Reed', desc: 'A bundle of the reeds that grow out of Quagmaw\'s back, rooted in the peat on her hide. Green-gold, tough as wire and tipped with brown cattails.' },
+  quaglantern: { name: 'Drowned Lantern', desc: 'One of the drowned lanterns caught in Quagmaw\'s hide: a cage of rusted bog iron, its glass green with age, a candle of wisp-light still burning in it after who knows how long under the water.' },
+  quagwisp: { name: 'Wisp Bladder', desc: 'A gas bladder from behind one of the hydra\'s gills, swollen with glowing marsh gas. Carry it carefully: it lights a room, and near a flame it lights everything else.' },
+  boglingclay: { name: 'Bog Clay', desc: 'A cake of black peat and grey-green clay pressed in layers off a Bogling\'s back, a reed stem and a snail shell caught in it.' },
+  boglinglure: { name: 'Bogling Lure', desc: 'The glowing bulb off a Bogling\'s antenna. It still gives a soft lantern light, the same light they wave in the reeds to bring prey close.' },
+  // Grimthresh, the Wicker Harvester (level 440) and the Strawlings on the threshing floors before him (level 210).
+  grimwicker: { name: 'Wicker Rib', desc: 'A rib of Grimthresh\'s cage, withies woven tight as a basket round a core of green ash and scorched black on the inside curve. It springs back from a blow like a bough.' },
+  grimiron: { name: 'Reaper\'s Iron', desc: 'A hooked shard of the rusted iron bristling from Grimthresh\'s arms: sickle, scythe or pitchfork tine. Rust blooms on the flat, but the inner edge is honed bright and keen.' },
+  grimrag: { name: 'Threshcoat Rag', desc: 'A strip of the harvester\'s long coat, oiled canvas gone grey-brown and patched in rust red, a bone button still sewn on. It smells of smoke and wet straw.' },
+  grimplume: { name: 'Carrion Plume', desc: 'A long black feather from one of the crows that nest in Grimthresh, with a violet sheen along the vane. Crows follow whoever carries it.' },
+  grimember: { name: 'Wickerheart Ember', desc: 'A coal from the fire in Grimthresh\'s ribcage. It never quite goes out: under its skin of ash it glows like the last evening of harvest.' },
+  grimsheaf: { name: 'Strawling Sheaf', desc: 'A bound sheaf of straw from a Strawling\'s body, ears of grain still at its head and twine knotted round its waist.' },
+  grimsack: { name: 'Sackcloth Face', desc: 'The stitched sackcloth face of a Strawling, two bone buttons for eyes and a grin sewn shut. It is warm, as if something were still behind it.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -168,6 +217,87 @@ export const DROPS = {
     { id: 'beetleshell', chance: 0.85, qty: [1, 3], rate: 'Common' },
     { id: 'beetletusk', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
     { id: 'ironhideplate', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
+  // Morrowgaunt gives up its bones, antler, hide and fire; its gear is forged from them. Its Gravelight scythe and
+  // Barrowlight Ring drop whole, one kill in a hundred each (GEAR_DROPS).
+  morrowgaunt: [
+    { id: 'gravebone', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'peathide', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'morrowantler', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'shroudcloth', chance: 0.55, qty: [1, 3], rate: 'Uncommon' },
+    { id: 'barrowbronze', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'gravelight', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  gloamhound: [
+    { id: 'houndfang', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'gloamchain', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'gravebone', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
+  // Bellwarden gives up its plate, stone, claws, bell and glass; its gear is forged from them. Its two rare
+  // drops (GEAR_DROPS) come whole.
+  bellwarden: [
+    { id: 'coralplate', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'belfrystone', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'bellclaw', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'bellbronze', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'tidelight', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  shellscuttler: [
+    { id: 'scuttlershell', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'brinegland', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'coralplate', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
+  // The Briar Queen sheds bark, thorn, wing and bloom; her gear is grown and forged from them.
+  velthra: [
+    { id: 'briarbark', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'queenwing', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'blackthorn', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'crimsonbloom', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'heartsap', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  thornling: [
+    { id: 'thornlingcane', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'thornlingseed', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'briarbark', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
+  // The Tempest Gryphon sheds hide, pinions, talons and quills; its gear is forged from them.
+  skyrend: [
+    { id: 'tempesthide', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'stormplume', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'skyrtalon', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'stormquill', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'stormeye', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  stormfledgling: [
+    { id: 'fledgedown', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'staticpin', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'tempesthide', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
+  // The Mire Hydra sheds hide, reeds, teeth, drowned lanterns and gas; her gear is forged from them.
+  quagmaw: [
+    { id: 'quaghide', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'quagreed', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'quagfang', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'quaglantern', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'quagwisp', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  bogling: [
+    { id: 'boglingclay', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'boglinglure', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'quaghide', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
+  // The Wicker Harvester sheds wicker, iron, rag, plume and ember; his gear is woven and forged from them.
+  grimthresh: [
+    { id: 'grimwicker', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'grimrag', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'grimiron', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'grimplume', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'grimember', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  strawling: [
+    { id: 'grimsheaf', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'grimsack', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'grimwicker', chance: 0.1, qty: [1, 1], rate: 'Rare' },
   ],
   holyknight: [
     { id: 'holydust', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
@@ -291,6 +421,58 @@ export const MONSTERS = [
   {
     id: 'varkarn', name: 'Varkarn the Unbreakable', level: 340, temper: 'Immovable', style: 'Juggernaut', habitat: 'The Ironhide Hollow, a fallen vault under the dunes south of the Oasis, reached through the monster gate on the sand there',
     desc: 'The Living Fortress, the Chitin Colossus: a Primordial, part mammoth and part beetle-lord, fused in a living crystal vein. Maroon chitin plates edged in old gold, a dome of horn spikes down its back, ivory tusks, ruby compound eyes and shaggy fur under the armour. It gores with its tusks, whips its armoured trunk all the way round, lowers its head and charges the length of the vault, and rears up to bring the whole hollow down in a quake. Leave it alone for a few breaths and its plates regrow. Below half health it is enraged and barely pauses between attacks. It drops no whole gear, only the parts its gear is forged from.',
+  },
+  {
+    id: 'gloamhound', name: 'Gloamhound', level: 170, temper: 'Ravenous', style: 'Pack Hunter', habitat: 'The passage grave of the Antlered Barrow, under Wyndmere Moor in the north-east of the Falenstine Marches: take the monster gate on the moor there',
+    desc: 'A gaunt hound of smoke and bone with a ribcage full of green fire, little lanterns for eyes and the broken chain of a burial collar dragging from its neck. They lie up in packs in the wide hollows of the barrow. The first to see a hunter throws its head back and howls, and the whole pack comes. They snap up close and crouch and pounce from a few lengths off. They do not leave the barrow.',
+  },
+  {
+    id: 'morrowgaunt', name: 'Morrowgaunt, the Barrow Stag', level: 360, temper: 'Mournful', style: 'Juggernaut', habitat: 'The Antlered Barrow, a burial chamber under Wyndmere Moor in the north-east of the Falenstine Marches, reached through the monster gate on the moor',
+    desc: 'A colossal undead stag, peat-black hide stretched over a ribcage that burns with grave-green spirit fire, its hollow eye sockets lit the same green. Its crown of antlers is hung with grave lanterns, burial chains, funeral shrouds and moss, its hooves are cracked bronze, and mist pours off it as it walks. It sweeps its antlers across the ground, rears and stamps a ring of grave-fire out across the floor, charges the length of its chamber leaving ghost stags in its wake, tolls its lanterns to pull grasping hands of fire up out of the earth ahead of it, and bellows hard enough to throw a hunter off their feet. Below half health the fire in its ribs flares and its antlers catch light. It gives up its bones, antler, hide and fire; very rarely its Gravelight scythe or its Barrowlight Ring.',
+    lore: 'When the first kings of the Marches were laid under Wyndmere Moor, one was buried with the white stag he had hunted all his life, so that it could carry him on into the dark. The stag was walled in alive at his feet. The king went to dust; the stag did not. Something in the moor kept it, and over the centuries the barrow-folk hung their dead\'s lanterns and shrouds on its antlers to light the way down, until its crown was a cemetery of its own. The shepherds of the Marches call it Morrowgaunt, because it walks on the morrow of every burial, and leave the moor to it after dark. Its hounds are the dogs that were buried with the barrow\'s other dead, and they still come when it bells.',
+  },
+  {
+    id: 'shellscuttler', name: 'Shellscuttler', level: 180, temper: 'Skittish', style: 'Skirmisher', habitat: 'The tide tunnel of the Sunken Belfry, in a sea cave under Greywatch Strand on the east coast of the Falenstine Marches: take the monster gate at the end of the East Road',
+    desc: 'A dog-sized hermit crab in coral red and bone white that lives in whatever the sea brought down: a ship\'s lantern still burning, an old diving helmet, a clay jar. They stand in packs in the grottos along the tunnel to the drowned church and come at a hunter sideways. Close in they rear and pinch with both claws; further off they spit a gob of glowing brine down a line. They do not leave the cave.',
+  },
+  {
+    id: 'bellwarden', name: 'Bellwarden, the Drowned Belfry', level: 380, temper: 'Brooding', style: 'Juggernaut', habitat: 'The Sunken Belfry, a drowned church in a sea cave under Greywatch Strand, reached through the monster gate where the East Road ends above the shore',
+    desc: 'A hermit crab the size of a chapel that has taken a sunken stone bell tower for its shell: barnacle-crusted masonry, arched windows glowing sea-green, a verdigris bronze bell swinging in its open belfry, kelp and fishing nets hanging off it and anchors and chains tangled about it. Coral-red and bone-white armoured legs, one huge crusher claw and one long cutting claw, stalked eyes, starfish and gull feathers stuck on. It scuttles sideways and lunges without warning. It slams down the crusher, sweeps the cutter all the way round, tolls the bell so rings of sound race across the floor and throw everyone back, rides a tidal surge the length of the nave and spits brine and barnacles down a wide band. Below half health its windows blaze, the bell tolls between its attacks and geysers burst from the flooded floor. It gives up the parts its gear is forged from, and very rarely its own cutting claw or the little bell it wears.',
+  },
+  {
+    id: 'thornling', name: 'Thornling', level: 180, temper: 'Swarming', style: 'Skirmisher', habitat: 'The root tunnel of the Briarheart Hollow, under Elmstead Wood in the Falenstine Marches: take the monster gate at the foot of the great elm there',
+    desc: 'A knee-high crawler of living bramble: a tangle of red-thorned briar canes on six twig legs round a glowing seed. They nest in packs along the root tunnel down to the Briar Queen, and when one sees a hunter the whole pack wakes. Up close they snap with their thorn mandibles; a few lengths off they rear and spit a fan of thorns. They do not leave the hollow.',
+  },
+  {
+    id: 'velthra', name: 'Velthra, the Briar Queen', level: 380, temper: 'Imperious', style: 'Duelist', habitat: 'The Briarheart Hollow, a vault of living roots under Elmstead Wood in the Falenstine Marches, reached through the monster gate at the foot of the great elm',
+    desc: 'The Queen of the Old Wood: a towering mantis grown from elm and bramble, her body lapped in dark bark and moss, her forearms two great scythes of blackthorn, her back hung with veined wing-leaves and her head crowned in blood-red roses. Amber sap glows in her joints. She slashes in a flurry, lunges to impale, drives a line of thorns up through the ground, breathes a cloud of choking pollen that slows you, and leaps across her throne room to crash down where you stand. Below half health she blooms in fury: her crown burns red, thorns burst from the ground all around her and she barely pauses between attacks. Very rarely she drops her scythe, or the bloom from her crown.',
+  },
+  {
+    id: 'stormfledgling', name: 'Stormfledgling', level: 190, temper: 'Squabbling', style: 'Skirmisher', habitat: 'The chalk galleries of the Thunderhold Aerie, under Highreach Downs in the north-west of the Falenstine Marches: take the monster gate on the open down there',
+    desc: 'A half-grown gryphon chick as big as a calf: scruffy grey down, a white bib, gold legs too big for it and pin feathers coming through that spark with static. They roost in packs on the nest ledges of the chalk galleries, and when one sees a hunter the whole roost wakes screeching. Up close they hop in to peck and rake; a few lengths off they beat their stubby wings in a gust that knocks you back; further off they shake loose a spark of static and fling it. They do not leave the aerie.',
+  },
+  {
+    id: 'skyrend', name: 'Skyrend, the Tempest Gryphon', level: 400, temper: 'Proud', style: 'Juggernaut', habitat: 'The Thunderhold Aerie, a storm-wracked eyrie in the chalk cliffs under Highreach Downs in the Falenstine Marches, reached through the monster gate on the open down beside the lightning-split oak',
+    desc: 'A colossal storm gryphon, eagle before and lion behind: slate-blue and white plumage, a mane of storm-cloud feathers, gold talons and a great hooked gold beak, and a crest of copper lightning-rod quills that glow white-hot before it strikes. Lightning crawls along its pinions. It rakes with its talons and lashes its tail, crouches and dives onto you from across its nest, buffets a gale from its wings that throws you off your feet, calls lightning down on marked circles of ground, and claps its wings over its back in a thunderclap that rings all round it. Below half health the storm wraps it: stray lightning falls round you, it rears and brings the sky down on two rings of ground about itself, and it barely pauses between attacks. Very rarely it drops a glaive of its own pinion, or the storm eye from its skull.',
+    lore: 'The shepherds of Highreach say there was always weather on the downs before there were people to name it, and that the weather had a shape. When the Marches were young the storm came down the same way every autumn, along the chalk scarp, and every autumn the lightning struck the same high place on the cliffs, until the old smiths drove copper rods into the chalk there to give it somewhere to go. The storm took the rods for its own. Something built a nest among them out of torn oaks and the bones of the herds it carried off, and in time it hatched: a gryphon with the storm in its feathers and the smiths\' copper growing from its crown. The downsfolk call it Skyrend, because the sky tears open when it flies. Its fledglings squabble in the chalk below the eyrie; no one has ever seen it raise more than one brood, and no one knows how old it is.',
+  },
+  {
+    id: 'bogling', name: 'Bogling', level: 200, temper: 'Lurking', style: 'Skirmisher', habitat: 'The reed beds along the boardwalks of the Drowned Fen, under Saltmarch Hollow in the Falenstine Marches: take the monster gate among the reeds there',
+    desc: 'A squat newt-thing of mud and reed the size of a hound, with a wide toad mouth, webbed claws and two antennae ending in glowing lantern-lures. They lie half sunk in the reeds along the boardwalks down to the Mire Hydra, waving their lures in the dark, and when one sees a hunter the whole pack wakes. Up close they bite and throw their weight down in a slam that knocks you back; a few lengths off they rear and spit a gob of bog mud that slows you. They do not leave the fen.',
+  },
+  {
+    id: 'quagmaw', name: 'Quagmaw, the Mire Hydra', level: 420, temper: 'Ravenous', style: 'Juggernaut', habitat: 'The Drowned Fen, a sunken peat cavern under the salt marsh of Saltmarch Hollow in the Falenstine Marches, reached through the monster gate among the reeds and mire pools there',
+    desc: 'A three-headed hydra of peat, reed and moss-slick hide, as long as a barn and half sunk in her mire. One neck ends in a snapping gator maw, one in a bulging-eyed toad mouth that spits, one in a lantern-jawed eel head lit with marsh-gas light; her back is barnacled with drowned lanterns and broken eel-traps and sprouts grave reeds, and will-o\'-wisp gas vents glowing from the gills along her flanks. Her heads bite one after another down a line, the toad lobs toxic bog onto marked pools that linger and slow, her necks sweep all the way round, she sinks into the mire and erupts under you, and the eel breathes a cone of marsh gas that slows. Below half health a severed head regrows, all three strike together and her gill vents catch fire, so the whole arena burns when she rages. Very rarely she drops the gator head\'s own jaw, or a drowned lantern that will not go out.',
+    lore: 'Saltmarch Hollow was farmland once, before the sea came over the dyke in the winter of the long storm and never went back. The farms drowned, then the village, then the chapel and its graveyard, and the peat closed over all of it. The marsh folk say something was down there already, older than the dyke, older than the farms: a water-worm that the first settlers had paid in lanterns, setting one adrift on the mere every midwinter so it would keep to the deep water. When the flood came the lanterns stopped, and the worm came up through the drowned graveyard looking for them. It ate the reeds and the eel-traps, the lanterns and the coffins and the bog-oaks they were buried under, and grew a head for every mouthful it could not swallow. Cut one off and the peat grows it back. The lanterns it ate still burn inside it, and when it breathes their light leaks out through its gills as marsh gas, so the fishers on the salt marsh still see will-o\'-wisps on the water on still nights and row the long way round. The Boglings are said to be what is left of the drowned villagers\' dogs and cats and children\'s newts, grown in the mud around her and waving her own stolen light to bring her food.',
+  },
+  {
+    id: 'strawling', name: 'Strawling', level: 210, temper: 'Watchful', style: 'Skirmisher', habitat: 'The threshing floors of the Last Sheaf, under the burned tithe barn in Hollin Fields in the Falenstine Marches: take the monster gate in the barn doorway',
+    desc: 'A man-high scarecrow of straw and twine in a farmer\'s cast-off coat, with a stitched sackcloth face and two bone buttons for eyes. They stand in packs on the threshing floors along the way down to the Wicker Harvester, arms out as if nailed to a post, and when one turns its head the whole pack comes down off its stakes. Close in they rake with sickle hands; a few lengths off they tear a burning wisp from their own chests and hurl it. They do not leave the Last Sheaf.',
+  },
+  {
+    id: 'grimthresh', name: 'Grimthresh, the Wicker Harvester', level: 440, temper: 'Implacable', style: 'Juggernaut', habitat: 'The Last Sheaf, a harvest hall dug under the burned tithe barn in Hollin Fields, east of the King\'s Road in the Falenstine Marches, reached through the monster gate in the barn doorway',
+    desc: 'A colossus of woven wicker and straw in a farmer\'s long coat and hat gone to rags, its ribcage a hollow wicker cage with a fire roaring inside it and its head a carved gourd with flame for eyes. Crows nest in its shoulders and hat, sickles and pitchfork tines bristle from its arms, and it carries a great rusted scythe. It reaps all the way round itself, brings its fist down in a line that splits the floor, swings a burning flail, sends its crows diving down a lane, hurls a blazing bale and makes roots of grain erupt from the ground in a ring that snares you. Below half health its fire roars up, embers rain over the hall and it reaps faster and faster. Very rarely it drops its scythe, or the lantern from its heart.',
+    lore: 'Every harvest in Hollin Fields used to end the same way. The last sheaf of the last field was never threshed: the reapers wove it into a figure, dressed it in an old coat and hat, and carried it to the tithe barn, where it stood watch over the grain through the winter. Each year a new one was woven on the old one\'s bones. Nobody remembers who first set a coal inside the cage of its chest to keep the cold off the barn, or who first left it a scythe. One autumn the rains never stopped, the harvest rotted in the fields, and the reapers did not come to weave the sheaf. The figure in the barn waited a season, and then it went out to bring the harvest in itself. The tithe barn burned that night. The farmers say it is still reaping under the ashes, and that the Strawlings are every year\'s sheaf it ever wore, still standing guard.',
   },
   {
     id: 'snowyeti', name: 'Ravenous Snow Yeti', level: 9, temper: 'Ravenous', style: 'Brawler', habitat: 'The flat-topped mountain of Rimecrown, high in the Arctic north',
@@ -549,6 +731,111 @@ GEAR.push(
   weapon('varkcrossbow', 'crossbow', 'Carapace Arbalest', VARK, 'A stock plated in gold-banded chitin, tusk prods, a fur cheek pad and a ruby eye over the trigger. It lands a bolt like a tusk.', { varkarntusk: 1, ironhideplate: 4, beetleshell: 2, colossusfur: 1 }, R('crossbow', 62, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 48 }),
 );
 
+// Morrowgaunt, the Barrow Stag: old bone and antler blades, peat-black hide grips, cracked barrow bronze, burial
+// chain, grey shroud and grave-green fire caught in bronze lanterns. Forged from its parts; only its Gravelight
+// scythe and Barrowlight Ring drop whole.
+const MORROW = 'morrowgaunt';
+GEAR.push(
+  weapon('morrowsword', 'onesword', 'Barrowhorn Blade', MORROW, 'A long tine of antler ground to an edge, a channel of grave-fire burning down the flat, in a bronze guard of two short tines with a grave lantern hung from one.', { morrowantler: 2, gravebone: 2, houndfang: 1 }, M('swordshield', 64, 2.6, 2.1, 0.36, 0.15, 9, 7, 'Sword and shield. Antler with an edge.'), { reqLevel: 48 }),
+  weapon('morrowgreatsword', 'twosword', 'Gravecrown Greatsword', MORROW, 'A slab of grave bone ribbed like the stag\'s own chest, grave-fire burning between the ribs, tines of antler raking down its back and a shroud hanging from the cross.', { morrowantler: 3, gravebone: 4, peathide: 1, gravelight: 1 }, M('twohand', 95, 3.0, 2.6, 0.6, 0.27, 14, 11, 'Two-handed. A barrow\'s weight in one swing.'), { reqLevel: 54 }),
+  weapon('morrowdual', 'dual', 'Twin Gravefangs', MORROW, 'A matched pair of hooked Gloamhound fangs in bronze-ringed hilts, a twist of burial chain round each pommel.', { houndfang: 3, gravebone: 2, gloamchain: 1 }, M('dual', 45, 2.3, 1.9, 0.27, 0.11, 6, 5, 'Dual swords. Snap like the pack.'), { reqLevel: 48 }),
+  weapon('morrowhammer', 'hammer', 'Barrow Stag Skull', MORROW, 'A stag\'s skull of old bone banded in bronze for a head, antler tines branching off the crown and green fire burning in the socket.', { gravebone: 6, morrowantler: 2, gravelight: 1 }, M('swordshield', 85, 2.5, 2.0, 0.54, 0.24, 12, 10, 'One-handed. Lands like a falling hoof.'), { reqLevel: 54 }),
+  weapon('morrowspear', 'spear', 'Antlered Pike', MORROW, 'A straight tine of antler for a point between two that branch forward like a lowered crown, on a haft bound in burial chain with a grave lantern swinging below the head.', { morrowantler: 3, gravebone: 2, peathide: 1, gloamchain: 1 }, M('twohand', 71, 3.5, 1.0, 0.44, 0.19, 10, 6, 'Two-handed. The charge, on a pole.'), { reqLevel: 48 }),
+  weapon('morrowscythe', 'scythe', 'Morrowreaper Scythe', MORROW, 'A great curved beam of antler for a blade, its tines raking back along it, on a chain-bound haft with a lantern at the socket.', { morrowantler: 3, gravebone: 2, shroudcloth: 1, barrowbronze: 1 }, M('twohand', 69, 2.9, 2.7, 0.56, 0.24, 12, 9, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 50 }),
+  weapon('morrowstaff', 'staff', 'Gravelight Staff', MORROW, 'A crown of antler round a great grave lantern, shrouds hanging from the bronze collar. It throws bolts of grave-fire.', { gravelight: 1, morrowantler: 2, gravebone: 2, shroudcloth: 1 }, R('staff', 47, 0.62, 6, 'A war staff. Bolts of grave-fire.', { spell: true, proj: 'gravefire', shotLabel: 'Gravefire' }), { reqLevel: 48 }),
+  weapon('morrowwand', 'wand', 'Corpse-candle Wand', MORROW, 'A long finger bone capped in bronze, a flame of grave-fire burning at its tip like a candle on a coffin.', { gravebone: 1, barrowbronze: 1, shroudcloth: 1 }, R('wand', 32, 0.32, 4, 'A wand. Rapid grave-fire bolts.', { spell: true, proj: 'gravefire', shotLabel: 'Gravefire' }), { reqLevel: 46 }),
+  weapon('morrowshortbow', 'shortbow', 'Gloamhound Shortbow', MORROW, 'Two short tines of antler on a bronze riser, strung with grave linen, a little lantern bell hung from the grip.', { houndfang: 2, morrowantler: 1, gloamchain: 1, shroudcloth: 1 }, R('shortbow', 42, 0.36, 5, 'A short bow. Quick, cold shafts.'), { reqLevel: 46 }),
+  weapon('morrowbow', 'longbow', 'Barrow Stag Longbow', MORROW, 'A longbow whose limbs are a pair of Morrowgaunt\'s antler beams, a tine branching off each, sprung from a riser of cracked bronze with grave-fire where antler meets metal.', { morrowantler: 2, barrowbronze: 2, shroudcloth: 1, gravebone: 1 }, R('longbow', 57, 0.5, 8, 'A longbow. Shafts that fly like a charge.'), { reqLevel: 50 }),
+  weapon('morrowcrossbow', 'crossbow', 'Cairnlock Crossbow', MORROW, 'A stock of bog-black wood bound in burial chain, antler prods, a stag\'s skull with burning sockets on the prod block and a lantern over the rail.', { morrowantler: 1, gravebone: 3, gloamchain: 2, barrowbronze: 1 }, R('crossbow', 66, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 50 }),
+);
+
+// Bellwarden, the Drowned Belfry: coral-red claw armour with bone-white edges, verdigris bell bronze, sea-green
+// window light and tarred rope. As heavy as Varkarn's forged set, no heavier; all of it comes from parts.
+const BELLW = 'bellwarden';
+GEAR.push(
+  weapon('bellsword', 'onesword', 'Bellwarden Cutter', BELLW, 'One finger of the cutting claw, curved and sawn along its inner edge with white teeth, over a guard of bell bronze, with a little verdigris bell for a pommel.', { bellclaw: 2, coralplate: 2, brinegland: 1 }, M('swordshield', 60, 2.6, 2.1, 0.36, 0.15, 9, 7, 'Sword and shield. A claw with a saw for an edge.'), { reqLevel: 48 }),
+  weapon('bellgreatsword', 'twosword', 'Tidetoll Greatblade', BELLW, 'The long cutting claw as a greatsword: coral plate down the spine, a saw of bone teeth on the edge and a row of lancet windows glowing sea-green down the fuller, set in a collar of belfry stone.', { bellclaw: 4, coralplate: 4, belfrystone: 1, tidelight: 1 }, M('twohand', 90, 3.0, 2.6, 0.6, 0.27, 14, 11, 'Two-handed. It tolls when it lands.'), { reqLevel: 54 }),
+  weapon('belldual', 'dual', 'Pincer Pair', BELLW, 'A matched pair of short hooked claw fingers in bronze-ringed rope grips, each with a little bell at the pommel.', { scuttlershell: 3, coralplate: 2, bellclaw: 1 }, M('dual', 42, 2.3, 1.9, 0.27, 0.11, 6, 5, 'Dual swords. Snap, snap.'), { reqLevel: 48 }),
+  weapon('bellhammer', 'hammer', 'Crusher Knell', BELLW, 'The crusher claw clenched round a bell of verdigris bronze, sea-green light in the bell\'s mouth and bone knobs along the knuckle.', { coralplate: 6, bellclaw: 2, bellbronze: 1 }, M('swordshield', 80, 2.5, 2.0, 0.54, 0.24, 12, 10, 'One-handed. A blow you hear twice.'), { reqLevel: 54 }),
+  weapon('bellspear', 'spear', 'Drownbell Pike', BELLW, 'A long bone claw tip over a belfry collar with glowing window slots, a small bell slung under it, on a shaft banded in coral plate.', { bellclaw: 3, coralplate: 2, belfrystone: 1, brinegland: 1 }, M('twohand', 67, 3.5, 1.0, 0.44, 0.19, 10, 6, 'Two-handed. The surge, on a pole.'), { reqLevel: 48 }),
+  weapon('bellscythe', 'scythe', 'Undertow Scythe', BELLW, 'The cutting claw swung out from a belfry socket, bone teeth along its edge and kelp streaming from the collar.', { bellclaw: 3, coralplate: 2, belfrystone: 1, bellbronze: 1 }, M('twohand', 65, 2.9, 2.7, 0.56, 0.24, 12, 9, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 50 }),
+  weapon('bellstaff', 'staff', 'Belfry Staff', BELLW, 'A little open belfry of sea-worn stone on a coral-plated shaft, a glowing bell swinging inside it and kelp hanging off the eaves. It throws bolts of brine.', { tidelight: 1, bellbronze: 1, belfrystone: 2, coralplate: 1 }, R('staff', 44, 0.62, 6, 'A war staff. Bolts of glowing brine.', { spell: true, proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 48 }),
+  weapon('bellwand', 'wand', 'Knell Wand', BELLW, 'A coral claw finger capped in bronze, a bead of glowing sea glass at the tip and a bell at the pommel.', { brinegland: 1, bellbronze: 1, scuttlershell: 1 }, R('wand', 30, 0.32, 4, 'A wand. Rapid brine bolts.', { spell: true, proj: 'waterbolt', shotLabel: 'Brine' }), { reqLevel: 46 }),
+  weapon('bellshortbow', 'shortbow', 'Scuttlebow', BELLW, 'Two Shellscuttler legs for limbs, banded coral and bone, on a riser of bell bronze with a bead of sea glass at the rest.', { scuttlershell: 2, brinegland: 2, coralplate: 1 }, R('shortbow', 40, 0.36, 5, 'A short bow. Quick, sideways shots.'), { reqLevel: 46 }),
+  weapon('bellbow', 'longbow', 'Tidetoll Longbow', BELLW, 'A longbow whose limbs are two of Bellwarden\'s legs, sprung from a verdigris riser, with bone spurs along them and a little bell hung under the grip.', { bellclaw: 2, coralplate: 2, bellbronze: 1, belfrystone: 1 }, R('longbow', 54, 0.5, 8, 'A longbow. Shafts that ring.'), { reqLevel: 50 }),
+  weapon('bellcrossbow', 'crossbow', 'Barnacle Arbalest', BELLW, 'A stock of coral plate crusted with barnacles, claw prods, a sea-glass sight and a bell for a butt cap.', { bellclaw: 1, coralplate: 4, scuttlershell: 2, belfrystone: 1 }, R('crossbow', 62, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 50 }),
+);
+
+// Velthra, the Briar Queen: dark elm bark lapped like plate, blackthorn scythe blades red at the root, blood-red
+// roses, wing-leaves veined in gold and glowing amber sap. Grown from her parts; none of it drops whole.
+const VELTH = 'velthra';
+GEAR.push(
+  weapon('velthsword', 'onesword', 'Briarfang Saber', VELTH, 'A single hooked blade of blackthorn, red at the root, set in a guard of curled briar with a crimson bloom at the cross and moss bound round the grip.', { blackthorn: 2, briarbark: 2, thornlingcane: 1 }, M('swordshield', 64, 2.6, 2.1, 0.36, 0.15, 9, 7, 'Sword and shield. A thorn with an edge.'), { reqLevel: 48 }),
+  weapon('velthgreatsword', 'twosword', 'Queen\'s Thornblade', VELTH, 'A long curved blade of blackthorn on a spine of lapped elm bark, thorns down its back, a vein of amber sap glowing in the fuller and a rose blooming at the guard.', { blackthorn: 4, briarbark: 4, queenwing: 1, heartsap: 1 }, M('twohand', 96, 3.0, 2.6, 0.6, 0.27, 14, 11, 'Two-handed. The Queen\'s own scythe, made straight.'), { reqLevel: 54 }),
+  weapon('velthdual', 'dual', 'Mantis Hooks', VELTH, 'A matched pair of hooked blackthorn blades in briar hilts. She cuts with two; so do you.', { blackthorn: 2, thornlingcane: 3, briarbark: 1 }, M('dual', 45, 2.3, 1.9, 0.27, 0.11, 6, 5, 'Dual swords. A mantis\'s pair of hooks.'), { reqLevel: 48 }),
+  weapon('velthhammer', 'hammer', 'Rootheart Maul', VELTH, 'A knot of elm root grown hard as iron round a bead of glowing sap, studded with thorns, with a crimson bloom at the socket.', { briarbark: 6, blackthorn: 1, heartsap: 1 }, M('swordshield', 86, 2.5, 2.0, 0.54, 0.24, 12, 10, 'One-handed. Lands like a falling elm.'), { reqLevel: 54 }),
+  weapon('velthspear', 'spear', 'Impaler\'s Thorn', VELTH, 'One long straight thorn for a point, two hooked ones curling back beside it, on a haft of twisted briar ringed in bark with a wing-leaf streaming below the head.', { blackthorn: 3, briarbark: 2, queenwing: 1, thornlingcane: 1 }, M('twohand', 72, 3.5, 1.0, 0.44, 0.19, 10, 6, 'Two-handed. The impaling lunge, on a pole.'), { reqLevel: 48 }),
+  weapon('velthscythe', 'scythe', 'Briarreaper Scythe', VELTH, 'A great hooked blade of blackthorn, red at the root, sweeping out from a bark socket wound in briar, with roses blooming along the haft.', { blackthorn: 3, briarbark: 2, queenwing: 1, crimsonbloom: 1 }, M('twohand', 70, 2.9, 2.7, 0.56, 0.24, 12, 9, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 50 }),
+  weapon('velthstaff', 'staff', 'Heartwood Staff', VELTH, 'A staff of living elm whose crown splits into four briar canes caging a bead of glowing amber sap, roses blooming between them. It lobs bolts of burning sap.', { heartsap: 1, briarbark: 2, blackthorn: 1, queenwing: 2 }, R('staff', 48, 0.62, 6, 'A war staff. Bolts of glowing sap.', { spell: true, proj: 'sapbolt', shotLabel: 'Sap' }), { reqLevel: 48 }),
+  weapon('velthwand', 'wand', 'Thornling Wand', VELTH, 'A twisted briar cane with a thornling seed glowing at the tip and a rosebud for a pommel.', { thornlingcane: 1, thornlingseed: 1, crimsonbloom: 1 }, R('wand', 33, 0.32, 4, 'A wand. Rapid sap bolts.', { spell: true, proj: 'sapbolt', shotLabel: 'Sap' }), { reqLevel: 46 }),
+  weapon('velthshortbow', 'shortbow', 'Bramble Shortbow', VELTH, 'Two curled briar canes bound to a bark grip, thorns along their backs and a wing-leaf at each nock.', { thornlingcane: 2, queenwing: 1, briarbark: 1 }, R('shortbow', 43, 0.36, 5, 'A short bow. Quick, thorny shafts.'), { reqLevel: 46 }),
+  weapon('velthbow', 'longbow', 'Queenwing Longbow', VELTH, 'A longbow whose limbs are two of Velthra\'s wing-leaves over spines of blackthorn, sprung from an elm-bark riser with a rose at the grip.', { blackthorn: 2, queenwing: 2, briarbark: 1, crimsonbloom: 1 }, R('longbow', 58, 0.5, 8, 'A longbow. Shafts that strike like a lunge.'), { reqLevel: 50 }),
+  weapon('velthcrossbow', 'crossbow', 'Briarlock Arbalest', VELTH, 'A stock of lapped elm bark wound in briar, blackthorn prods and a crimson bloom over the trigger. Each bolt lands like a thorn through the ground.', { blackthorn: 1, briarbark: 4, thornlingcane: 2, queenwing: 1 }, R('crossbow', 66, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 50 }),
+);
+
+// Skyrend, the Tempest Gryphon: slate-blue and white pinions barred like a hawk's, gold talons and beak, silver
+// lion's hide, copper lightning-rod quills green at the root, and the storm-gold of its eyes. Forged from its
+// parts; none of it drops whole.
+const SKYR = 'skyrend';
+GEAR.push(
+  weapon('skyrsword', 'onesword', 'Talonbrand Saber', SKYR, 'A single hooked blade of Skyrend talon, gold at the hook, set in a guard of swept slate pinions with a copper quill at the cross and tempest hide bound round the grip.', { skyrtalon: 2, tempesthide: 2, fledgedown: 1 }, M('swordshield', 67, 2.6, 2.1, 0.36, 0.15, 9, 7, 'Sword and shield. A talon with an edge.'), { reqLevel: 49 }),
+  weapon('skyrgreatsword', 'twosword', 'Stormcaller Greatsword', SKYR, 'A long, straight blade of hammered talon gold with a copper storm-rod set down the fuller, lightning crawling along it, a guard of spread pinions and a storm eye in the pommel.', { skyrtalon: 4, tempesthide: 4, stormplume: 1, stormeye: 1 }, M('twohand', 100, 3.0, 2.6, 0.6, 0.27, 14, 11, 'Two-handed. Falls like a thunderbolt.'), { reqLevel: 55 }),
+  weapon('skyrdual', 'dual', 'Gryphon\'s Rakes', SKYR, 'A matched pair of hooked gold talons in grips of tempest hide, each with a tuft of storm-grey down at the pommel. It rakes with two; so do you.', { skyrtalon: 2, fledgedown: 3, tempesthide: 1 }, M('dual', 47, 2.3, 1.9, 0.27, 0.11, 6, 5, 'Dual swords. A gryphon\'s pair of talons.'), { reqLevel: 49 }),
+  weapon('skyrhammer', 'hammer', 'Thunderhold Maul', SKYR, 'A head of storm-dark chalk flint banded in copper round a glowing storm eye, with a crest of copper quills at the socket and gold talons curled round the haft.', { tempesthide: 6, skyrtalon: 1, stormeye: 1 }, M('swordshield', 90, 2.5, 2.0, 0.54, 0.24, 12, 10, 'One-handed. Lands like a thunderclap.'), { reqLevel: 55 }),
+  weapon('skyrspear', 'spear', 'Divebeak Spear', SKYR, 'A hooked gold point shaped like the gryphon\'s beak, on a haft of copper-banded ash with a fan of slate pinions streaming below the head.', { skyrtalon: 3, tempesthide: 2, stormplume: 1, fledgedown: 1 }, M('twohand', 75, 3.5, 1.0, 0.44, 0.19, 10, 6, 'Two-handed. The dive, on a pole.'), { reqLevel: 49 }),
+  weapon('skyrscythe', 'scythe', 'Galecleaver Scythe', SKYR, 'A long sweeping blade cut from one great slate pinion edged in talon gold, on a haft wound in tempest hide with a copper quill crackling at the socket.', { skyrtalon: 3, tempesthide: 2, stormplume: 1, stormquill: 1 }, M('twohand', 73, 2.9, 2.7, 0.56, 0.24, 12, 9, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 51 }),
+  weapon('skyrstaff', 'staff', 'Lightning-Rod Staff', SKYR, 'A tall copper lightning rod, green with verdigris, whose crown of three prongs cages a storm eye. Pinions fan out under the head. It calls bolts of lightning down the rod.', { stormeye: 1, tempesthide: 2, stormquill: 1, stormplume: 2 }, R('staff', 50, 0.62, 6, 'A war staff. Bolts of lightning.', { spell: true, proj: 'bolt', shotLabel: 'Lightning' }), { reqLevel: 49 }),
+  weapon('skyrwand', 'wand', 'Staticpin Wand', SKYR, 'A Stormfledgling\'s pin feather in a copper ferrule, a spark of static snapping at its tip.', { fledgedown: 1, staticpin: 1, stormquill: 1 }, R('wand', 35, 0.32, 4, 'A wand. Rapid crackling sparks.', { spell: true, proj: 'spark', shotLabel: 'Spark' }), { reqLevel: 47 }),
+  weapon('skyrshortbow', 'shortbow', 'Fledgling Shortbow', SKYR, 'Two short limbs of pinion shaft bound to a grip of tempest hide, fletched with fledgling down at each nock.', { fledgedown: 2, stormplume: 1, tempesthide: 1 }, R('shortbow', 45, 0.36, 5, 'A short bow. Quick, crackling shafts.'), { reqLevel: 47 }),
+  weapon('skyrbow', 'longbow', 'Skyreach Longbow', SKYR, 'A longbow whose limbs are two of Skyrend\'s great pinions over spines of talon gold, sprung from a riser of copper-banded hide with a storm-gold bead at the grip.', { skyrtalon: 2, stormplume: 2, tempesthide: 1, stormquill: 1 }, R('longbow', 61, 0.5, 8, 'A longbow. Shafts that fall like a dive.'), { reqLevel: 51 }),
+  weapon('skyrcrossbow', 'crossbow', 'Thunderbolt Arbalest', SKYR, 'A stock of tempest hide over a copper frame, talon prods swept back like wings and a copper quill for a sight. Each bolt lands like a clap of thunder.', { skyrtalon: 1, tempesthide: 4, fledgedown: 2, stormplume: 1 }, R('crossbow', 69, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 51 }),
+);
+
+// Quagmaw, the Mire Hydra: moss-slick scaled hide stiff as horn, yellowed gator teeth, grave reeds, drowned lanterns
+// of rusted bog iron and glowing marsh gas. Forged from her parts; none of it drops whole.
+const QUAG = 'quagmaw';
+GEAR.push(
+  weapon('quagsword', 'onesword', 'Gatorjaw Saber', QUAG, 'A broad blade of scaled hide shaped like a gator\'s snout, toothed along both edges, with a gaping jaw for a guard and reed cord bound round a peat-dark grip.', { quagfang: 2, quaghide: 2, boglingclay: 1 }, M('swordshield', 70, 2.6, 2.1, 0.36, 0.15, 9, 7, 'Sword and shield. A snout full of teeth.'), { reqLevel: 50 }),
+  weapon('quaggreatsword', 'twosword', 'Mirefang Greatblade', QUAG, 'A long blade of hide on a spine of rusted bog iron, toothed down both edges, a vein of marsh gas glowing in its fuller and a gator\'s jaw biting at the root.', { quagfang: 4, quaghide: 4, quagreed: 1, quagwisp: 1 }, M('twohand', 104, 3.0, 2.6, 0.6, 0.27, 14, 11, 'Two-handed. A bite the length of a man.'), { reqLevel: 56 }),
+  weapon('quagdual', 'dual', 'Bogfang Twins', QUAG, 'A matched pair of hooked fang blades, toothed along the inside of the hook, in grips of bog clay and reed. She bites with three heads; you get two.', { quagfang: 2, boglingclay: 3, quaghide: 1 }, M('dual', 49, 2.3, 1.9, 0.27, 0.11, 6, 5, 'Dual swords. Two hooked fangs.'), { reqLevel: 50 }),
+  weapon('quaghammer', 'hammer', 'Peatheart Maul', QUAG, 'A lump of bog iron grown over with peat and barnacles round a drowned lantern, studded with gator teeth, with grave reeds sprouting from its crown.', { quaghide: 6, quagfang: 1, quagwisp: 1 }, M('swordshield', 93, 2.5, 2.0, 0.54, 0.24, 12, 10, 'One-handed. Lands like the mire closing over you.'), { reqLevel: 56 }),
+  weapon('quagspear', 'spear', 'Eeljaw Pike', QUAG, 'An eel\'s lantern jaw for a head, long and narrow with needle teeth down both edges and marsh gas glowing inside, on a haft of hide wound in reed with a drowned lantern swinging under the collar.', { quagfang: 3, quaghide: 2, quagreed: 1, boglingclay: 1 }, M('twohand', 78, 3.5, 1.0, 0.44, 0.19, 10, 6, 'Two-handed. The eel strikes from the reeds.'), { reqLevel: 50 }),
+  weapon('quagscythe', 'scythe', 'Reedreaper Scythe', QUAG, 'A hooked blade of hide like the hydra\'s neck fin, toothed along its edge, on a haft bound in grave reed with cattails tied at the socket.', { quagfang: 3, quaghide: 2, quagreed: 1, quaglantern: 1 }, M('twohand', 76, 2.9, 2.7, 0.56, 0.24, 12, 9, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 52 }),
+  weapon('quagstaff', 'staff', 'Wisplantern Staff', QUAG, 'Three necks of hide curl up from an iron collar like the hydra\'s own, each ending in a small toothed head, and between them hangs a drowned lantern with a crystal of wisp-light burning inside. It throws bolts of marsh fire.', { quagwisp: 1, quaghide: 2, quagfang: 1, quagreed: 2 }, R('staff', 52, 0.62, 6, 'A war staff. Bolts of wisp-light.', { spell: true, proj: 'wispbolt', shotLabel: 'Wisp' }), { reqLevel: 50 }),
+  weapon('quagwand', 'wand', 'Bogling Lure Wand', QUAG, 'A Bogling\'s lure-antenna on a grip of reed and bog clay, its bulb of lantern-light glowing at the tip.', { boglingclay: 1, boglinglure: 1, quaglantern: 1 }, R('wand', 36, 0.32, 4, 'A wand. Rapid bolts of wisp-light.', { spell: true, proj: 'wispbolt', shotLabel: 'Wisp' }), { reqLevel: 48 }),
+  weapon('quagshortbow', 'shortbow', 'Reedsnap Shortbow', QUAG, 'Two short limbs of scaled hide off a knot of bog iron, teeth standing along their backs, strung with plaited reed.', { boglingclay: 2, quagreed: 1, quaghide: 1 }, R('shortbow', 47, 0.36, 5, 'A short bow. Quick, toothy shafts.'), { reqLevel: 48 }),
+  weapon('quagbow', 'longbow', 'Hydraneck Longbow', QUAG, 'A longbow whose limbs end in two small gator heads, a fin of glowing marsh gas down each, sprung from a bog-iron riser with a drowned lantern at the grip.', { quagfang: 2, quagreed: 2, quaghide: 1, quaglantern: 1 }, R('longbow', 63, 0.5, 8, 'A longbow. Shafts that strike like a bite.'), { reqLevel: 52 }),
+  weapon('quagcrossbow', 'crossbow', 'Drowned Arbalest', QUAG, 'A stock of hide and rusted bog iron, gator-jaw prods toothed along their fronts and a drowned lantern burning over the trigger.', { quagfang: 1, quaghide: 4, boglingclay: 2, quagreed: 1 }, R('crossbow', 72, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 52 }),
+);
+
+// Grimthresh, the Wicker Harvester: rusted scythe iron honed pale at the edge, old ash wound in harvest twine, woven
+// wicker cages round coals from his ribcage, straw, gourd lanterns and crow feathers. Made from his parts; none of it
+// drops whole. A step above the Briar Queen's (her values x 1.12, rounded up).
+const GRIMH = 'grimthresh';
+GEAR.push(
+  weapon('grimsword', 'onesword', 'Gleaner\'s Sickle-Sword', GRIMH, 'A long sickle blade of rusted iron, honed pale along its inner curve, with a coal caged in wicker at the cross, sickle hooks for a guard and crow feathers bound under it.', { grimiron: 2, grimwicker: 2, grimsheaf: 1 }, M('swordshield', 72, 2.6, 2.1, 0.36, 0.15, 9, 7, 'Sword and shield. A sickle with a reach.'), { reqLevel: 50 }),
+  weapon('grimgreatsword', 'twosword', 'Harvestfall Greatblade', GRIMH, 'A broad cleaver of scythe iron with threshing teeth along its back and a line of embers glowing down the flat, on a twine-bound hilt with a burning coal in a wicker knot at the guard.', { grimiron: 4, grimwicker: 4, grimrag: 1, grimember: 1 }, M('twohand', 108, 3.0, 2.6, 0.6, 0.27, 14, 11, 'Two-handed. Brings the harvest down in one stroke.'), { reqLevel: 56 }),
+  weapon('grimdual', 'dual', 'Twin Sickles', GRIMH, 'A matched pair of harvest sickles in twine-bound ash, rust on the flat and the inside of each hook honed bright.', { grimiron: 2, grimsheaf: 3, grimwicker: 1 }, M('dual', 51, 2.3, 1.9, 0.27, 0.11, 6, 5, 'Dual sickles. Reap with both hands.'), { reqLevel: 50 }),
+  weapon('grimhammer', 'hammer', 'Threshing Maul', GRIMH, 'A block of old ash bound in hoops of rusted iron, studded with pitchfork tines, a coal burning in a wicker knot at its heart and straw bound round the socket.', { grimwicker: 6, grimiron: 1, grimember: 1 }, M('swordshield', 97, 2.5, 2.0, 0.54, 0.24, 12, 10, 'One-handed. Threshes like a flail.'), { reqLevel: 56 }),
+  weapon('grimspear', 'spear', 'Hayfork Pike', GRIMH, 'Three long rusted tines on an iron fork, the middle one longest, over a collar of straw and twine on a haft of old ash, with a crow feather streaming below.', { grimiron: 3, grimwicker: 2, grimrag: 1, grimsheaf: 1 }, M('twohand', 81, 3.5, 1.0, 0.44, 0.19, 10, 6, 'Two-handed. A pitchfork that goes through.'), { reqLevel: 50 }),
+  weapon('grimscythe', 'scythe', 'Gleaning Scythe', GRIMH, 'A curved scythe blade of rusted iron on an ash snath with a twine-bound nib, a coal glowing in a wicker knot at the heel.', { grimiron: 3, grimwicker: 2, grimrag: 1, grimplume: 1 }, M('twohand', 79, 2.9, 2.7, 0.56, 0.24, 12, 9, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 52 }),
+  weapon('grimstaff', 'staff', 'Wickerheart Staff', GRIMH, 'An ash staff whose head bursts into a woven wicker cage round a coal from Grimthresh\'s ribcage, straw bound under it and crow feathers hanging. It lobs burning wisps of straw.', { grimember: 1, grimwicker: 2, grimiron: 1, grimrag: 2 }, R('staff', 54, 0.62, 6, 'A war staff. Lobs burning wicker.', { spell: true, proj: 'wickerbolt', shotLabel: 'Ember' }), { reqLevel: 50 }),
+  weapon('grimwand', 'wand', 'Strawling Wand', GRIMH, 'A twig of ash bound in twine with a little carved gourd lantern burning at its tip.', { grimsheaf: 1, grimsack: 1, grimplume: 1 }, R('wand', 37, 0.32, 4, 'A wand. Rapid burning wisps.', { spell: true, proj: 'wickerbolt', shotLabel: 'Ember' }), { reqLevel: 48 }),
+  weapon('grimshortbow', 'shortbow', 'Gleaner\'s Shortbow', GRIMH, 'Two short limbs of ash bound in twine, straw at the grip, a sickle hook and a crow feather at each nock.', { grimsheaf: 2, grimrag: 1, grimwicker: 1 }, R('shortbow', 49, 0.36, 5, 'A short bow. Quick, keen shafts.'), { reqLevel: 48 }),
+  weapon('grimbow', 'longbow', 'Crowcaller Longbow', GRIMH, 'A longbow of old ash fletched along both limbs with crow feathers, sickle hooks at the tips and a coal glowing in the arrow rest.', { grimiron: 2, grimrag: 2, grimwicker: 1, grimplume: 1 }, R('longbow', 65, 0.5, 8, 'A longbow. Shafts that dive like crows.'), { reqLevel: 52 }),
+  weapon('grimcrossbow', 'crossbow', 'Harrow Arbalest', GRIMH, 'An ash stock banded in rusted iron, two sickle blades for a prod and a carved gourd lantern burning over the trigger.', { grimiron: 1, grimwicker: 4, grimsheaf: 2, grimrag: 1 }, R('crossbow', 74, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 52 }),
+);
+
 const GRAND = 'grandiose';
 GEAR.push(
   weapon('grandsword', 'onesword', 'Tidecutter', GRAND, 'A curved nacre saber with a tide-scale grip and a fuller that ripples like running water.', { crownspike: 2, tidescale: 2, coralclaw: 1 }, M('swordshield', 56, 2.6, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A blade that runs like water.'), { reqLevel: 44 }),
@@ -579,6 +866,12 @@ GEAR.push(
   { id: 'volcshield', type: 'armor', slot: 'shield', name: 'Cinderscale Shield', monster: VOLC, set: 'volcanumset', def: 6, reqLevel: 40, desc: 'An obsidian kite shield with a hearth-core boss and a lava rim.', recipe: { cinderscale: 6, spirehorn: 1, lavavein: 1 } },
   { id: 'grandshield', type: 'armor', slot: 'shield', name: 'Tidescale Shield', monster: 'grandiose', set: 'grandioseset', def: 7, reqLevel: 42, desc: 'A round shield of overlapping tide scale with a crown-spike rim and an abyssal pearl boss that holds a turning tide.', recipe: { tidescale: 6, crownspike: 1, abyssalpearl: 1 } },
   { id: 'varkshield', type: 'armor', slot: 'shield', name: 'Ironhide Bulwark', monster: 'varkarn', set: 'varkarnset', def: 8, reqLevel: 44, desc: 'A wing case of maroon chitin plates, each edged in gold, with a ruby compound eye for a boss and a pair of tusks curving across the foot.', recipe: { ironhideplate: 6, varkarntusk: 1, rubyfacet: 1 } },
+  { id: 'morrowshield', type: 'armor', slot: 'shield', name: 'Barrowhorn Bulwark', monster: 'morrowgaunt', set: 'morrowgauntset', def: 9, reqLevel: 46, desc: 'A slab of cracked barrow bronze bound in burial chain, with a stag\'s skull for a boss: antlers sweep out across the face and grave-fire burns in the sockets.', recipe: { barrowbronze: 4, gravebone: 2, morrowantler: 1, gravelight: 1 } },
+  { id: 'bellshield', type: 'armor', slot: 'shield', name: 'Belfry Bulwark', monster: 'bellwarden', set: 'bellwardenset', def: 8, reqLevel: 46, desc: 'A slab of the drowned tower\'s wall in a rim of coral plate: three lancet windows glowing sea-green, barnacles on the stone and a small bronze bell hung at the top.', recipe: { belfrystone: 5, coralplate: 2, tidelight: 1 } },
+  { id: 'velthshield', type: 'armor', slot: 'shield', name: 'Briarheart Aegis', monster: 'velthra', set: 'velthraset', def: 9, reqLevel: 46, desc: 'A kite of lapped elm-bark plates bound in briar and edged with thorns, with a crimson bloom over a bead of glowing sap for a boss.', recipe: { briarbark: 6, blackthorn: 1, crimsonbloom: 1 } },
+  { id: 'skyrshield', type: 'armor', slot: 'shield', name: 'Tempest Aegis', monster: 'skyrend', set: 'skyrendset', def: 10, reqLevel: 47, desc: 'A heater shield of slate-blue pinions laid over tempest hide and rimmed in talon gold, with a pair of spread wings across its face and a storm eye for a boss under a fan of copper quills.', recipe: { tempesthide: 6, skyrtalon: 1, stormquill: 1 } },
+  { id: 'quagshield', type: 'armor', slot: 'shield', name: 'Mirehide Bulwark', monster: 'quagmaw', set: 'quagmawset', def: 11, reqLevel: 48, desc: 'A broad shield of lapped mirehide scales on a rim of rusted bog iron, barnacled at the edge, with a drowned lantern burning wisp-green at its boss and a gator\'s teeth along its foot.', recipe: { quaghide: 6, quagfang: 1, quaglantern: 1 } },
+  { id: 'grimshield', type: 'armor', slot: 'shield', name: 'Wickerheart Pavise', monster: 'grimthresh', set: 'grimthreshset', def: 12, reqLevel: 48, desc: 'A tall pavise of woven wicker bound in hoops of rusted iron, a carved gourd for a boss with flame in its eyes and grin, and a sickle hooked down each flank.', recipe: { grimwicker: 6, grimiron: 1, grimplume: 1 } },
   { id: 'yetishield', type: 'armor', slot: 'shield', name: 'Glacierplate Shield', monster: YETI_ARMOR, set: 'yetiset', def: 3, desc: 'A slab of frost-shard plate in a rime-fur rim, with a frostheart blue boss and a claw fin on each side.', recipe: { frostshard: 4, rimefur: 3, frostheart: 1 } },
 );
 
@@ -661,6 +954,138 @@ armorSetReq('varkarn', 'varkarncloth', 40, [
   ['legs', 'varkclothlegs', 'Veinweave Trousers', 4, 'Soft maroon trousers bound at the knee with gold cord.', { colossusfur: 4, beetleshell: 1 }],
   ['boots', 'varkclothboots', 'Veinweave Slippers', 2, 'Fur slippers with a gold band and an amber glint at the heel.', { colossusfur: 2, beetleshell: 1 }],
   ['book', 'varkbook', 'Primordial Grimoire', 0, 'A tome bound in chitin plate with gold corners, clasped by two small tusks. A ruby compound eye stares from the cover, ringed in vein crystal.', { veincrystal: 1, rubyfacet: 1, ironhideplate: 2, colossusfur: 1 }, { mana: 84, spell: 0.22 }],
+]);
+armorSetReq('morrowgaunt', 'morrowgauntset', 46, [
+  ['helm', 'morrowhelm', 'Barrowhorn Helm', 6, 'A stag\'s skull worn as a helm, banded across the brow in cracked bronze, green fire burning in the sockets and a crown of antler branching off the crown.', { gravebone: 3, morrowantler: 1, barrowbronze: 1, gravelight: 1 }],
+  ['chest', 'morrowchest', 'Barrowhorn Cuirass', 13, 'Cracked barrow bronze with a ribcage of old bone across the front and grave-fire burning between the ribs, a gorget of burial chain and a spine of vertebrae down the back.', { barrowbronze: 3, gravebone: 5, peathide: 2, gravelight: 1 }],
+  ['arms', 'morrowarms', 'Barrowhorn Gauntlets', 6, 'Bronze vambraces banded in chain under domed pauldrons, each crowned with a tine of antler.', { barrowbronze: 2, gravebone: 2, morrowantler: 1 }],
+  ['legs', 'morrowlegs', 'Barrowhorn Greaves', 10, 'Bronze thigh plates banded in burial chain, with a knee boss holding an eye of grave-fire.', { barrowbronze: 2, gravebone: 3, peathide: 2 }],
+  ['boots', 'morrowboots', 'Barrowhorn Hooves', 6, 'Cloven sabatons of cracked bronze over peat-black hide, grave-fire glowing in the split.', { barrowbronze: 2, peathide: 1, houndfang: 1 }],
+]);
+armorSetReq('morrowgaunt', 'morrowgauntleather', 42, [
+  ['helm', 'morrowleatherhelm', 'Gloamhide Cap', 4, 'A peat-black hide cap under a Gloamhound\'s skull with lantern eyes, a chain across the jaw and a fang at each cheek.', { peathide: 2, houndfang: 1, gloamchain: 1 }],
+  ['chest', 'morrowleatherchest', 'Gloamhide Jerkin', 9, 'Peat-black hide under a harness of rib bone strapped with burial chain, fire glowing between the ribs, a ragged collar of shroud.', { peathide: 5, gravebone: 2, gloamchain: 2, shroudcloth: 1 }],
+  ['arms', 'morrowleathergloves', 'Gloamhide Gloves', 4, 'Hide gloves with a bone splint down the forearm and a fang spur at the elbow.', { peathide: 2, houndfang: 1, gravebone: 1 }],
+  ['legs', 'morrowleatherlegs', 'Gloamhide Leggings', 7, 'Hide leggings with bone knee plates bound in chain.', { peathide: 3, gravebone: 1, gloamchain: 1 }],
+  ['boots', 'morrowleatherboots', 'Gloamhide Boots', 4, 'Chain-wrapped hide boots with toes capped in bone.', { peathide: 2, houndfang: 1 }],
+]);
+armorSetReq('morrowgaunt', 'morrowgauntcloth', 42, [
+  ['helm', 'morrowclothhood', 'Shroudweave Hood', 3, 'A deep hood of funeral shroud, rimmed in bone, dark inside, with a bronze circlet holding a flame of grave-fire at the brow.', { shroudcloth: 3, gravebone: 1 }],
+  ['chest', 'morrowclothrobe', 'Shroudweave Robe', 8, 'Grey funeral shrouds rotting to a ragged hem, green corpse-light wandering in the weave, a mantle of bone and a grave lantern burning at the breast.', { shroudcloth: 6, gravebone: 2, gravelight: 1 }],
+  ['arms', 'morrowclothgloves', 'Shroudweave Gloves', 3, 'Gloves under wide shroud sleeves banded in bronze, a wisp of corpse-light floating over each shoulder.', { shroudcloth: 2, houndfang: 1 }],
+  ['legs', 'morrowclothlegs', 'Shroudweave Trousers', 4, 'Grey grave-linen trousers bound at the knee with burial chain.', { shroudcloth: 4, gloamchain: 1 }],
+  ['boots', 'morrowclothboots', 'Shroudweave Slippers', 3, 'Peat-black slippers banded in bronze, a green glint at the heel.', { shroudcloth: 2, peathide: 1 }],
+  ['book', 'morrowbook', 'Barrow Grimoire', 0, 'A tome bound in peat-black hide with a stag\'s skull on the cover, green fire in its sockets, and two small tines of antler for a clasp. Its pages are grave linen.', { gravelight: 1, morrowantler: 1, peathide: 2, shroudcloth: 1 }, { mana: 92, spell: 0.24 }],
+]);
+armorSetReq('bellwarden', 'bellwardenset', 46, [
+  ['helm', 'bellhelm', 'Tidetoll Helm', 6, 'A helm shaped like a little belfry: coral plate, a ring of glowing arched windows round the crown, a bronze bell for a crest and two stalked eyes on the brow.', { coralplate: 4, bellbronze: 1, tidelight: 1 }],
+  ['chest', 'bellchest', 'Tidetoll Cuirass', 12, 'Lapped coral-red plate rimmed in bone, barnacles on the shoulders, a lancet window glowing at the sternum and a stone belfry on the back with a bell in it.', { coralplate: 8, belfrystone: 2, tidelight: 1, bellclaw: 1 }],
+  ['arms', 'bellarms', 'Tidetoll Gauntlets', 6, 'Banded coral vambraces under pauldrons of belfry stone, each with a crusher-claw knuckle and a twist of kelp.', { coralplate: 4, bellclaw: 1, belfrystone: 1 }],
+  ['legs', 'belllegs', 'Tidetoll Greaves', 9, 'Coral-red leg plate banded in bone white like Bellwarden\'s own legs, with a knob of barnacles at each knee.', { coralplate: 6, belfrystone: 1, scuttlershell: 1 }],
+  ['boots', 'bellboots', 'Tidetoll Sabatons', 6, 'Pointed crab-foot sabatons in coral and bone, bronze at the ankle.', { coralplate: 3, bellclaw: 1, bellbronze: 1 }],
+]);
+armorSetReq('bellwarden', 'bellwardenleather', 42, [
+  ['helm', 'bellleatherhelm', 'Scuttlehide Cap', 4, 'A tarred-rope cap under a scuttler\'s lantern-brass brow, two little eye stalks over the forehead.', { scuttlershell: 2, brinegland: 1, coralplate: 1 }],
+  ['chest', 'bellleatherchest', 'Scuttlehide Jerkin', 8, 'Sea-dark leather under a fishing net, cork floats along the shoulders and coral plates over the ribs.', { scuttlershell: 4, coralplate: 3, brinegland: 2, bellbronze: 1 }],
+  ['arms', 'bellleathergloves', 'Scuttlehide Gloves', 4, 'Rope-wrapped gloves with a pincer of coral plate over the back of each hand.', { scuttlershell: 2, bellclaw: 1 }],
+  ['legs', 'bellleatherlegs', 'Scuttlehide Leggings', 6, 'Tarred leggings with coral knee plates and a net bound round the shin.', { scuttlershell: 3, coralplate: 2 }],
+  ['boots', 'bellleatherboots', 'Scuttlehide Boots', 4, 'Sea boots capped in coral plate, crusted with barnacles at the toe.', { scuttlershell: 2, coralplate: 1 }],
+]);
+armorSetReq('bellwarden', 'bellwardencloth', 42, [
+  ['helm', 'bellclothhood', 'Brinebell Hood', 3, 'A sea-green hood hemmed in kelp, a small bronze bell at the brow that glows from inside.', { brinegland: 2, scuttlershell: 1 }],
+  ['chest', 'bellclothrobe', 'Brinebell Robe', 7, 'Deep sea-green robes, kelp-hemmed, with a row of glowing lancet windows embroidered down the front and a mantle of net.', { brinegland: 5, scuttlershell: 2, tidelight: 1 }],
+  ['arms', 'bellclothgloves', 'Brinebell Gloves', 2, 'Gloves under wide sleeves hemmed in kelp, a sea-glass bead glowing at each wrist.', { brinegland: 2, bellclaw: 1 }],
+  ['legs', 'bellclothlegs', 'Brinebell Trousers', 4, 'Soft sea-green trousers bound at the knee with tarred rope.', { brinegland: 3, scuttlershell: 1 }],
+  ['boots', 'bellclothboots', 'Brinebell Slippers', 2, 'Kelp-woven slippers with a bead of sea glass at the heel.', { brinegland: 2, scuttlershell: 1 }],
+  ['book', 'bellbook', 'Belfry Hymnal', 0, 'A drowned hymnal bound in coral plate with bronze corners, a little bell hanging from its clasp and its pages glowing sea-green where the water got in.', { tidelight: 1, bellbronze: 1, coralplate: 2, brinegland: 1 }, { mana: 84, spell: 0.22 }],
+]);
+armorSetReq('velthra', 'velthraset', 46, [
+  ['helm', 'velthhelm', 'Briarheart Crown', 7, 'A mantis-headed helm of lapped elm bark, with two great amber eyes, moss in the seams and a crown of blood-red roses and thorns.', { briarbark: 4, crimsonbloom: 1, blackthorn: 1 }],
+  ['chest', 'velthchest', 'Briarheart Cuirass', 13, 'Plates of dark elm bark lapped like a mantis\'s thorax and edged in thorn, with a bead of heartsap glowing at the sternum, a collar of wing-leaves and a ridge of thorns down the back.', { briarbark: 8, queenwing: 2, heartsap: 1, blackthorn: 1 }],
+  ['arms', 'veltharms', 'Briarheart Gauntlets', 7, 'Bark vambraces wound in briar under thorned pauldrons, each with a blackthorn scythe-spur folded along the forearm.', { briarbark: 4, blackthorn: 1, thornlingcane: 1 }],
+  ['legs', 'velthlegs', 'Briarheart Greaves', 10, 'Lapped bark thigh plates with a rose at each knee and briar binding behind.', { briarbark: 6, queenwing: 1, thornlingcane: 2 }],
+  ['boots', 'velthboots', 'Briarheart Sabatons', 7, 'Root-gripped sabatons of ringed bark with three hooked thorns at the toe.', { briarbark: 3, thornlingcane: 2, blackthorn: 1 }],
+]);
+armorSetReq('velthra', 'velthraleather', 42, [
+  ['helm', 'velthleatherhelm', 'Thornling Hood', 5, 'A moss-green leather hood with a briar band round the brow, a thornling seed glowing at its centre and two leaf antennae.', { queenwing: 2, thornlingcane: 2, thornlingseed: 1 }],
+  ['chest', 'velthleatherchest', 'Thornling Jerkin', 9, 'Moss-dyed leather under a pair of folded wing-leaves veined in gold, strapped with briar and set with a rose at the throat.', { queenwing: 4, thornlingcane: 4, briarbark: 2, crimsonbloom: 1 }],
+  ['arms', 'velthleathergloves', 'Thornling Gloves', 5, 'Leather gloves with a bark bracer and a thorn spur at the elbow.', { thornlingcane: 2, queenwing: 1, blackthorn: 1 }],
+  ['legs', 'velthleatherlegs', 'Thornling Leggings', 7, 'Moss-green leggings with bark knee plates and briar wound round the calves.', { queenwing: 3, thornlingcane: 3 }],
+  ['boots', 'velthleatherboots', 'Thornling Boots', 5, 'Soft leather boots capped in bark, with a leaf at each heel.', { queenwing: 2, thornlingcane: 2 }],
+]);
+armorSetReq('velthra', 'velthracloth', 42, [
+  ['helm', 'velthclothhood', 'Bloomweave Hood', 4, 'A deep green hood edged with petals, a wreath of small roses round the brow and a bead of sap at its point.', { queenwing: 3, crimsonbloom: 1 }],
+  ['chest', 'velthclothrobe', 'Bloomweave Robe', 8, 'Robes of woven wing-leaf in moss and rose, veined in gold sap that glows down to a hem of petals, with a mantle of leaves and a bloom at the clasp.', { queenwing: 6, thornlingseed: 2, heartsap: 1 }],
+  ['arms', 'velthclothgloves', 'Bloomweave Gloves', 3, 'Leaf-cuffed gloves under wide petal sleeves, with a rosebud floating over each shoulder.', { queenwing: 2, crimsonbloom: 1 }],
+  ['legs', 'velthclothlegs', 'Bloomweave Trousers', 5, 'Soft moss-green trousers tied at the knee with briar cord.', { queenwing: 4, thornlingcane: 1 }],
+  ['boots', 'velthclothboots', 'Bloomweave Slippers', 3, 'Leaf slippers with a petal at the toe and a glint of sap at the heel.', { queenwing: 2, thornlingseed: 1 }],
+  ['book', 'velthbook', 'Grimoire of the Old Wood', 0, 'A tome bound in lapped elm bark, wound shut with a briar clasp. A crimson bloom grows from its cover around an amber eye of sap.', { heartsap: 1, crimsonbloom: 1, briarbark: 2, queenwing: 1 }, { mana: 92, spell: 0.24 }],
+]);
+armorSetReq('skyrend', 'skyrendset', 47, [
+  ['helm', 'skyrhelm', 'Tempest Crest', 8, 'A gryphon-headed helm of slate plate with a hooked gold beak over the brow, storm-gold eyes and a crest of copper lightning-rod quills raked back over the crown.', { tempesthide: 4, stormquill: 1, skyrtalon: 1 }],
+  ['chest', 'skyrchest', 'Tempest Cuirass', 14, 'Slate-blue plate lapped like the gryphon\'s mantle over a white breastplate scalloped in feathers, a storm eye glowing at the sternum and a pair of folded pinions down the back.', { tempesthide: 8, stormplume: 2, stormeye: 1, skyrtalon: 1 }],
+  ['arms', 'skyrarms', 'Tempest Gauntlets', 8, 'Gold-scaled vambraces like the gryphon\'s legs, with hooked talons at the knuckles and pauldrons of layered slate feathers.', { tempesthide: 4, skyrtalon: 1, fledgedown: 1 }],
+  ['legs', 'skyrlegs', 'Tempest Greaves', 11, 'Silver-grey thigh plates dappled like lion hide, with a copper rivet at each knee and down bound behind.', { tempesthide: 6, stormplume: 1, fledgedown: 2 }],
+  ['boots', 'skyrboots', 'Tempest Sabatons', 8, 'Gold-scaled sabatons with three hooked talons at the toe and one at the heel.', { tempesthide: 3, fledgedown: 2, skyrtalon: 1 }],
+]);
+armorSetReq('skyrend', 'skyrendleather', 43, [
+  ['helm', 'skyrleatherhelm', 'Stormfledge Hood', 6, 'A soft slate hood trimmed in fledgling down, a little gold beak over the brow and three copper pin feathers sparking at the crown.', { fledgedown: 2, stormplume: 2, staticpin: 1 }],
+  ['chest', 'skyrleatherchest', 'Stormfledge Jerkin', 10, 'Silver-grey hide dappled like a lion\'s, with a mantle of slate feathers over the shoulders and a white bib of down at the throat.', { tempesthide: 2, stormplume: 4, fledgedown: 4, stormquill: 1 }],
+  ['arms', 'skyrleathergloves', 'Stormfledge Gloves', 6, 'Hide gloves with gold-scaled cuffs and a talon spur at the wrist.', { fledgedown: 2, stormplume: 1, skyrtalon: 1 }],
+  ['legs', 'skyrleatherlegs', 'Stormfledge Leggings', 8, 'Dappled grey leggings with feathered knee guards and copper-buckled straps.', { stormplume: 3, fledgedown: 3 }],
+  ['boots', 'skyrleatherboots', 'Stormfledge Boots', 6, 'Soft hide boots with a fringe of slate feathers at the cuff.', { stormplume: 2, fledgedown: 2 }],
+]);
+armorSetReq('skyrend', 'skyrendcloth', 43, [
+  ['helm', 'skyrclothhood', 'Stormweave Hood', 5, 'A deep slate-blue hood barred in white like a hawk\'s wing, with a copper quill pinned at the brow and a spark of static at its point.', { stormplume: 3, stormquill: 1 }],
+  ['chest', 'skyrclothrobe', 'Stormweave Robe', 9, 'Robes of storm-grey cloth woven with white pinion bars, lightning stitched in glowing thread from the collar to a hem of cloud, a mantle of feathers and a storm eye at the clasp.', { stormplume: 6, staticpin: 2, stormeye: 1 }],
+  ['arms', 'skyrclothgloves', 'Stormweave Gloves', 4, 'Feather-cuffed gloves under wide barred sleeves, with a little cloud floating over each shoulder.', { stormplume: 2, stormquill: 1 }],
+  ['legs', 'skyrclothlegs', 'Stormweave Trousers', 6, 'Soft slate trousers tied at the knee with copper wire.', { stormplume: 4, fledgedown: 1 }],
+  ['boots', 'skyrclothboots', 'Stormweave Slippers', 4, 'Down-lined slippers with a feather at the toe and a glint of static at the heel.', { stormplume: 2, staticpin: 1 }],
+  ['book', 'skyrbook', 'Codex of the Tempest', 0, 'A tome bound in slate-blue pinions under copper corners, clasped with a gold talon. A storm eye set in its cover turns slowly, and the pages crackle when they are turned.', { stormeye: 1, stormquill: 1, tempesthide: 2, stormplume: 1 }, { mana: 96, spell: 0.25 }],
+]);
+armorSetReq('quagmaw', 'quagmawset', 48, [
+  ['helm', 'quaghelm', 'Mirehide Gatorhelm', 9, 'A low dome of moss-slick scale with a gator\'s upper jaw jutting out over the face, a row of yellowed teeth hanging from its lip, slit gold eyes in its brows, glowing gill slits down the cheeks and grave reeds sprouting from the back.', { quaghide: 4, quagfang: 1, quagreed: 1 }],
+  ['chest', 'quagchest', 'Mirehide Cuirass', 15, 'Lapped plates of scaled hide hooped in rusted bog iron, gills glowing wisp-green down the flanks, a drowned lantern caged in teeth at the sternum and a crest of grave reeds down the back.', { quaghide: 8, quagreed: 2, quagwisp: 1, quagfang: 1 }],
+  ['arms', 'quagarms', 'Mirehide Gauntlets', 9, 'Scaled vambraces with a glowing gill on the forearm and bog-iron gauntlets clawed with teeth, under domed pauldrons each hung with a burning drowned lantern.', { quaghide: 4, quaglantern: 1, boglingclay: 1 }],
+  ['legs', 'quaglegs', 'Mirehide Greaves', 12, 'Scaled thigh plates banded in bog iron at the knee and crusted with barnacles.', { quaghide: 6, quagreed: 1, boglingclay: 2 }],
+  ['boots', 'quagboots', 'Mirehide Sabatons', 9, 'Webbed sabatons of scale and bog iron with three hooked claws at the toe.', { quaghide: 3, boglingclay: 2, quagfang: 1 }],
+]);
+armorSetReq('quagmaw', 'quagmawleather', 44, [
+  ['helm', 'quagleatherhelm', 'Bogling Hood', 7, 'A mud-slick toad hood with two bulging gold eyes on the crown and a glowing lantern-lure arching over the brow.', { quagreed: 2, boglingclay: 2, boglinglure: 1 }],
+  ['chest', 'quagleatherchest', 'Bogling Jerkin', 11, 'Mud-brown leather with a pale toad-belly panel, crossed by two reed bandoliers with pouches of bog clay, a lure glowing at the clasp and a wicker eel-trap on the back.', { quagreed: 4, boglingclay: 4, quaghide: 2, quaglantern: 1 }],
+  ['arms', 'quagleathergloves', 'Bogling Grips', 7, 'Webbed leather gloves inside wicker eel-trap bracers, with a frog-skin cap on each shoulder.', { boglingclay: 2, quagreed: 1, quagfang: 1 }],
+  ['legs', 'quagleatherlegs', 'Bogling Leggings', 9, 'Mud-slick leggings bound at knee and shin with plaited reed.', { quagreed: 3, boglingclay: 3 }],
+  ['boots', 'quagleatherboots', 'Bogling Waders', 7, 'Soft leather waders that splay into webbed toes.', { quagreed: 2, boglingclay: 2 }],
+]);
+armorSetReq('quagmaw', 'quagmawcloth', 44, [
+  ['helm', 'quagclothhood', 'Wispweave Cowl', 6, 'A tall cowl of woven grave reed drawn up into a curling eel crest that glows from inside, with a lantern jaw of wisp-light framing the face.', { quagreed: 3, quaglantern: 1 }],
+  ['chest', 'quagclothrobe', 'Wispweave Robe', 10, 'Robes of woven grave reed, peat-dark at the collar to wisp-green at a ragged reed hem, threaded through with glowing gas, a mantle of hanging weed over the shoulders and a drowned lantern on a chain at the hip.', { quagreed: 6, boglinglure: 2, quagwisp: 1 }],
+  ['arms', 'quagclothgloves', 'Wispweave Sleeves', 5, 'Deep bell sleeves trailing weed, with a wisp floating over each shoulder.', { quagreed: 2, quaglantern: 1 }],
+  ['legs', 'quagclothlegs', 'Wispweave Trousers', 7, 'Peat-dark trousers tied at the knee with reed cord.', { quagreed: 4, boglingclay: 1 }],
+  ['boots', 'quagclothboots', 'Wispweave Slippers', 5, 'Peat slippers with a reed cuff and a glint of wisp-light at the toe.', { quagreed: 2, boglinglure: 1 }],
+  ['book', 'quagbook', 'Codex of the Drowned Mere', 0, 'A waterlogged tome bound in mirehide, clasped by two gator teeth, with a drowned lantern set in the cover burning wisp-green through glass gone green with age.', { quagwisp: 1, quaglantern: 1, quaghide: 2, quagreed: 1 }, { mana: 100, spell: 0.26 }],
+]);
+armorSetReq('grimthresh', 'grimthreshset', 48, [
+  ['helm', 'grimhelm', 'Wickerheart Gourd', 10, 'A great helm carved from a gourd the size of a cauldron, flame flickering in its eyes and grin, under a crown of rusted iron set with three pitchfork tines.', { grimwicker: 4, grimplume: 1, grimiron: 1 }],
+  ['chest', 'grimchest', 'Wickerheart Cuirass', 16, 'Woven wicker banded in rusted iron, its ribs arching over a coal that burns at the breastbone, a skirt of straw at the belt and a bound sheaf with a sickle through it on the back.', { grimwicker: 8, grimrag: 2, grimember: 1, grimiron: 1 }],
+  ['arms', 'grimarms', 'Wickerheart Gauntlets', 10, 'Wicker vambraces hooped in iron with a sickle bound along each forearm, under pauldrons of bound straw capped in iron.', { grimwicker: 4, grimiron: 1, grimsheaf: 1 }],
+  ['legs', 'grimlegs', 'Wickerheart Greaves', 13, 'Woven wicker greaves in iron hoops, with a coal set in each knee cop.', { grimwicker: 6, grimrag: 1, grimsheaf: 2 }],
+  ['boots', 'grimboots', 'Wickerheart Sabatons', 10, 'Iron-shod wicker boots with straw poking out over the tops.', { grimwicker: 3, grimsheaf: 2, grimiron: 1 }],
+]);
+armorSetReq('grimthresh', 'grimthreshleather', 44, [
+  ['helm', 'grimleatherhelm', 'Crowkeeper Hood', 8, 'A stitched sackcloth hood with two bone buttons for eyes and a sewn grin, gathered with twine at the neck, and a crow perched on the crown.', { grimrag: 2, grimsheaf: 2, grimsack: 1 }],
+  ['chest', 'grimleatherchest', 'Crowkeeper Coat', 12, 'The farmer\'s long coat, patched in rust and faded green, buttoned in bone and belted with twine, under a mantle of crow feathers.', { grimrag: 4, grimsheaf: 4, grimwicker: 2, grimplume: 1 }],
+  ['arms', 'grimleathergloves', 'Crowkeeper Gloves', 8, 'Sackcloth gloves under patched coat sleeves, straw sticking out at the cuffs and crow feathers at the shoulder.', { grimsheaf: 2, grimrag: 1, grimiron: 1 }],
+  ['legs', 'grimleatherlegs', 'Crowkeeper Breeches', 10, 'Patched canvas breeches tied with twine at the knee.', { grimrag: 3, grimsheaf: 3 }],
+  ['boots', 'grimleatherboots', 'Crowkeeper Boots', 8, 'Boots of sacking bound with twine on wooden soles, straw stuffed in at the tops.', { grimrag: 2, grimsheaf: 2 }],
+]);
+armorSetReq('grimthresh', 'grimthreshcloth', 44, [
+  ['helm', 'grimclothhood', 'Harvestfire Hat', 7, 'A broad straw hat over a hood of coat-cloth, harvest candles burning in its twine band and embers glowing along the hem.', { grimrag: 3, grimplume: 1 }],
+  ['chest', 'grimclothrobe', 'Harvestfire Robe', 11, 'Robes of oiled coat-cloth that smoulder from rust brown to living embers at the hem, under a ragged thatch of straw, with a corn dolly tied at the breast.', { grimrag: 6, grimsack: 2, grimember: 1 }],
+  ['arms', 'grimclothgloves', 'Harvestfire Gloves', 6, 'Wide sleeves smouldering at the cuff, under a shoulder of thatch.', { grimrag: 2, grimplume: 1 }],
+  ['legs', 'grimclothlegs', 'Harvestfire Trousers', 8, 'Soft coat-cloth trousers tied at the knee with twine.', { grimrag: 4, grimsheaf: 1 }],
+  ['boots', 'grimclothboots', 'Harvestfire Slippers', 6, 'Slippers of plaited straw with an ember glowing at the heel.', { grimrag: 2, grimsack: 1 }],
+  ['book', 'grimbook', 'Almanac of the Last Sheaf', 0, 'A farmer\'s almanac bound in wicker and coat-cloth, its pages stained with smoke. A carved gourd burns on its cover between two crow feathers, and the last page is a calendar that ends at harvest.', { grimember: 1, grimplume: 1, grimwicker: 2, grimrag: 1 }, { mana: 104, spell: 0.27 }],
 ]);
 armorSetReq(VOLC, 'volcanumset', 40, [
   ['helm', 'volchelm', 'Cinderscale Helm', 4, 'An obsidian helm with purple spines and eyes that glow like vents.', { cinderscale: 4, spirehorn: 1, lavavein: 1 }],
@@ -892,6 +1317,91 @@ GEAR.push(
     desc: 'A band of silver scale worked like waves, gripped by the claws of a tiny water dragon whose fins wrap the finger. Set in its jaws is an abyssal pearl with a storm turning inside it.',
   },
 );
+GEAR.push(
+  {
+    // Morrowgaunt's rare drop. It cannot be forged; only the Barrow Stag drops it.
+    id: 'morrowgauntscythe', type: 'weapon', wtype: 'scythe', name: 'Gravelight, Crown of the Barrow Stag', monster: 'morrowgaunt', held: 'morrowgauntscythe', found: true, reqLevel: 56, reqAttack: 52,
+    desc: 'Morrowgaunt\'s own antler beam, torn from its skull, for a great scythe. The crown of tines rakes back along the blade, three of its grave lanterns still hang from them and still burn, the stag\'s skull blazes at the socket and a funeral shroud streams from the collar. The edge burns green.',
+    recipe: {},
+    item: { id: 'morrowgauntscythe', icon: 'morrowgauntscythe', name: 'Gravelight, Crown of the Barrow Stag', kind: 'melee', style: 'twohand', dmg: 94, reach: 3.2, arc: 2.8, dur: 0.62, hit: 0.28, stam: 14, knock: 11, held: 'morrowgauntscythe', desc: 'Two-handed. The Barrow Stag\'s own crown, still burning.' },
+    stats: [['Damage', 94], ['Reach', '3.2'], ['Style', 'Two-Handed'], ['Requires', 'Attack 52, Strength 56']],
+  },
+  {
+    // Morrowgaunt's other rare drop, a ring. It cannot be forged; only the Barrow Stag drops it.
+    id: 'morrowgauntring', type: 'armor', slot: 'ring', name: 'Barrowlight Ring', monster: 'morrowgaunt', found: true, recipe: {},
+    def: 2, reqDefense: 45, reqSpirit: 40,
+    bonus: { hp: 6, mana: 40, spell: 0.1, crit: 0.06 },
+    desc: 'A band of cracked barrow bronze worked as two antler beams that meet over the finger, cradling a tiny grave lantern in which a coal of green spirit fire burns. It is always cold.',
+  },
+);
+GEAR.push(
+  {
+    // Velthra's rare drop, one of her own forearm scythes. It cannot be forged; only she drops it.
+    id: 'velthrascythe', type: 'weapon', wtype: 'scythe', name: 'Scythe of the Briar Queen', monster: 'velthra', held: 'velthrascythe', found: true, reqLevel: 56, reqAttack: 52,
+    desc: 'One of Velthra\'s own forearms: a great hooked blade of blackthorn, red at the root and glass-keen along the inner curve, still jointed to a bark haft wound in living briar. Roses bloom along it and amber sap glows in the joint.',
+    recipe: {},
+    item: { id: 'velthrascythe', icon: 'velthrascythe', name: 'Scythe of the Briar Queen', kind: 'melee', style: 'twohand', dmg: 100, reach: 3.3, arc: 2.8, dur: 0.6, hit: 0.26, stam: 14, knock: 11, held: 'velthrascythe', desc: 'Two-handed. Her own scythe; thorns follow the cut.' },
+    stats: [['Damage', 100], ['Reach', '3.3'], ['Style', 'Two-Handed'], ['Requires', 'Attack 52, Strength 56']],
+  },
+  {
+    // Velthra's other rare drop, the bloom from her crown on a briar chain. Only she drops it.
+    id: 'velthrabloom', type: 'armor', slot: 'neck', name: 'Bloom of the Briar Queen', monster: 'velthra', found: true, recipe: {},
+    def: 3, reqDefense: 46, reqSpirit: 34,
+    bonus: { hp: 7, mana: 44, spell: 0.1, crit: 0.06 },
+    desc: 'A blood-red rose from Velthra\'s crown that will not wilt, its heart a bead of glowing amber sap, cupped in hooked blackthorns on a chain of twisted briar. It smells of iron and honey.',
+  },
+);
+GEAR.push(
+  {
+    // Skyrend's rare drop, a glaive of its own pinion. It cannot be forged; only it drops it.
+    id: 'skyrendglaive', type: 'weapon', wtype: 'spear', name: 'Pinionbolt, Glaive of the Tempest', monster: 'skyrend', held: 'skyrendglaive', found: true, reqLevel: 57, reqAttack: 53,
+    desc: 'One of Skyrend\'s great primaries, hardened into a long curved glaive blade of slate and white edged in talon gold, on a haft of copper lightning rod green with verdigris. Lightning still crawls along the shaft of the feather.',
+    recipe: {},
+    item: { id: 'skyrendglaive', icon: 'skyrendglaive', name: 'Pinionbolt, Glaive of the Tempest', kind: 'melee', style: 'twohand', dmg: 104, reach: 3.6, arc: 1.6, dur: 0.5, hit: 0.22, stam: 12, knock: 9, held: 'skyrendglaive', desc: 'Two-handed. Its own pinion; lightning follows the cut.' },
+    stats: [['Damage', 104], ['Reach', '3.6'], ['Style', 'Two-Handed'], ['Requires', 'Attack 53, Strength 57']],
+  },
+  {
+    // Skyrend's other rare drop, the storm eye from its skull on a chain of copper. Only it drops it.
+    id: 'skyrendeye', type: 'armor', slot: 'neck', name: 'Eye of the Tempest', monster: 'skyrend', found: true, recipe: {},
+    def: 4, reqDefense: 47, reqSpirit: 35,
+    bonus: { hp: 8, mana: 46, spell: 0.11, crit: 0.07 },
+    desc: 'The storm-gold eye from Skyrend\'s skull, clouds turning slowly inside it, caged in copper quills on a chain of copper links between two small white feathers. Hold it to your ear and you can hear thunder.',
+  },
+);
+GEAR.push(
+  {
+    // Quagmaw's rare drop, the gator head's own lower jaw on a haft of her neck bones. Only she drops it.
+    id: 'quagmawspear', type: 'weapon', wtype: 'spear', name: 'Jawspear of the Mire Hydra', monster: 'quagmaw', held: 'quagmawspear', found: true, reqLevel: 58, reqAttack: 54,
+    desc: 'The gator head\'s own lower jaw, two long jawbones meeting in a point with a row of yellowed teeth standing up along each and marsh gas glowing in the mouth between them, on a haft of the hydra\'s neck bones wrapped in moss-slick hide and reed. A drowned lantern swings under the hinge.',
+    recipe: {},
+    item: { id: 'quagmawspear', icon: 'quagmawspear', name: 'Jawspear of the Mire Hydra', kind: 'melee', style: 'twohand', dmg: 108, reach: 3.7, arc: 1.1, dur: 0.46, hit: 0.2, stam: 11, knock: 8, held: 'quagmawspear', desc: 'Two-handed. Her own jaw; the mire pulls at whatever it bites.' },
+    stats: [['Damage', 108], ['Reach', '3.7'], ['Style', 'Two-Handed'], ['Requires', 'Attack 54, Strength 58']],
+  },
+  {
+    // Quagmaw's other rare drop, a drowned lantern from her back on a cord of reed. Only she drops it.
+    id: 'quagmawlantern', type: 'armor', slot: 'neck', name: 'Wisp-Lantern of the Mire', monster: 'quagmaw', found: true, recipe: {},
+    def: 4, reqDefense: 48, reqSpirit: 36,
+    bonus: { hp: 8, mana: 48, spell: 0.11, crit: 0.07 },
+    desc: 'One of the drowned lanterns caught on Quagmaw\'s back, small enough to wear: a cage of rusted bog iron round a flame of will-o\'-wisp light that has never gone out, a gator tooth hanging under it, on a cord of plaited reed strung with teeth and beads of glowing gas.',
+  },
+);
+GEAR.push(
+  {
+    // Grimthresh's rare drop, his own rusted scythe cut down to a hunter's reach. It cannot be forged; only he drops it.
+    id: 'grimthreshscythe', type: 'weapon', wtype: 'scythe', name: 'Scythe of the Wicker Harvester', monster: 'grimthresh', held: 'grimthreshscythe', found: true, reqLevel: 58, reqAttack: 54,
+    desc: 'Grimthresh\'s own scythe: a great crescent of rusted iron honed bright along its whole inner edge, its spine bitten by the fire in his ribs so the nicks still glow like coals, on an ash snath with two twine-bound nibs. A coal burns in a wicker knot at the heel; a corn dolly and two crow feathers hang from the collar.',
+    recipe: {},
+    item: { id: 'grimthreshscythe', icon: 'grimthreshscythe', name: 'Scythe of the Wicker Harvester', kind: 'melee', style: 'twohand', dmg: 112, reach: 3.4, arc: 2.9, dur: 0.6, hit: 0.26, stam: 14, knock: 12, held: 'grimthreshscythe', desc: 'Two-handed. His own scythe; the harvest burns where it falls.' },
+    stats: [['Damage', 112], ['Reach', '3.4'], ['Style', 'Two-Handed'], ['Requires', 'Attack 54, Strength 58']],
+  },
+  {
+    // Grimthresh's other rare drop, the lantern from the cage of his chest. Only he drops it.
+    id: 'grimthreshlantern', type: 'armor', slot: 'neck', name: 'Lantern of the Last Sheaf', monster: 'grimthresh', found: true, recipe: {},
+    def: 4, reqDefense: 48, reqSpirit: 36,
+    bonus: { hp: 8, mana: 50, spell: 0.12, crit: 0.07 },
+    desc: 'A little carved gourd burning from inside, caged in woven wicker with straw bound round its waist, on a cord of braided harvest twine strung with grains of gold and two crow feathers. It was the first coal ever set in the Harvester\'s chest, and it is still warm.',
+  },
+);
 GEAR.push({
   // Volcanum's other rare drop, a necklace. It cannot be forged; only he drops it.
   id: 'volcanumheart', type: 'armor', slot: 'neck', name: 'Heart of Volcanum', monster: 'volcanum', found: true, recipe: {},
@@ -899,6 +1409,23 @@ GEAR.push({
   bonus: { hp: 6, mana: 40, spell: 0.1, crit: 0.05 },
   desc: 'A heart of living fire inside a cracked obsidian shell, gripped by four talons beneath a horned skull and two small wings, on a chain of obsidian links and ember beads. It is still warm, and it beats.',
 });
+GEAR.push(
+  {
+    // Bellwarden's rare drop: its own cutting claw. It cannot be forged; only Bellwarden drops it.
+    id: 'bellwardenclaw', type: 'weapon', wtype: 'twosword', name: 'Bellwarden\'s Cutting Claw', monster: 'bellwarden', held: 'bellwardenclaw', found: true, reqLevel: 56, reqAttack: 52,
+    desc: 'Bellwarden\'s own long cutting claw, taken off at the wrist: a coral-red palm knobbed with bone, the long fixed finger for a blade with a saw of white teeth down its edge, the hinged finger standing open above it, and the wrist set in a collar of belfry stone whose windows still glow. A little bell hangs at the pommel.',
+    recipe: {},
+    item: { id: 'bellwardenclaw', icon: 'bellwardenclaw', name: 'Bellwarden\'s Cutting Claw', kind: 'melee', style: 'twohand', dmg: 98, reach: 3.4, arc: 2.6, dur: 0.66, hit: 0.3, stam: 16, knock: 14, held: 'bellwardenclaw', desc: 'Two-handed. The bell rings on every cut.' },
+    stats: [['Damage', 98], ['Reach', '3.4'], ['Style', 'Two-Handed'], ['Requires', 'Attack 52, Strength 56']],
+  },
+  {
+    // Bellwarden's other rare drop, a necklace. It cannot be forged; only Bellwarden drops it.
+    id: 'bellwardenknell', type: 'armor', slot: 'neck', name: 'Knell of Bellwarden', monster: 'bellwarden', found: true, recipe: {},
+    def: 3, reqDefense: 46, reqSpirit: 32,
+    bonus: { hp: 6, mana: 44, spell: 0.1, crit: 0.05 },
+    desc: 'A small bell of verdigris bronze with sea-green light burning inside it, hung from a barnacled ring with a starfish and a gull feather caught in it, on a chain of bronze links, tarred rope and beads of sea glass. It rings on its own when the tide turns.',
+  },
+);
 GEAR.push(
   {
     // Varkarn's rare drop. It cannot be forged; only he drops it.
@@ -1059,6 +1586,24 @@ export const SETS = [
   set('varkarnset', 'Ironhide Plate', 'varkarn', 'metal', 'Warrior', { hp: 12, stamina: 20 }, 'Full set: +12 max health (6 hearts) and +20 max stamina.'),
   set('varkarnleather', 'Tuskhide Leathers', 'varkarn', 'leather', 'Ranger', { stamina: 70, crit: 0.14 }, 'Full set: +70 max stamina and +14% critical chance.'),
   set('varkarncloth', 'Veinweave Robes', 'varkarn', 'cloth', 'Mage', { mana: 104, spell: 0.26 }, 'Full set: +104 max mana and +26% spell damage.'),
+  set('morrowgauntset', 'Barrowhorn Plate', 'morrowgaunt', 'metal', 'Warrior', { hp: 14, stamina: 22 }, 'Full set: +14 max health (7 hearts) and +22 max stamina.'),
+  set('morrowgauntleather', 'Gloamhide Leathers', 'morrowgaunt', 'leather', 'Ranger', { stamina: 76, crit: 0.15 }, 'Full set: +76 max stamina and +15% critical chance.'),
+  set('morrowgauntcloth', 'Shroudweave Robes', 'morrowgaunt', 'cloth', 'Mage', { mana: 112, spell: 0.28 }, 'Full set: +112 max mana and +28% spell damage.'),
+  set('bellwardenset', 'Tidetoll Plate', 'bellwarden', 'metal', 'Warrior', { hp: 12, stamina: 20 }, 'Full set: +12 max health (6 hearts) and +20 max stamina.'),
+  set('bellwardenleather', 'Scuttlehide Leathers', 'bellwarden', 'leather', 'Ranger', { stamina: 70, crit: 0.14 }, 'Full set: +70 max stamina and +14% critical chance.'),
+  set('bellwardencloth', 'Brinebell Robes', 'bellwarden', 'cloth', 'Mage', { mana: 104, spell: 0.26 }, 'Full set: +104 max mana and +26% spell damage.'),
+  set('velthraset', 'Briarheart Plate', 'velthra', 'metal', 'Warrior', { hp: 14, stamina: 24 }, 'Full set: +14 max health (7 hearts) and +24 max stamina.'),
+  set('velthraleather', 'Thornling Leathers', 'velthra', 'leather', 'Ranger', { stamina: 80, crit: 0.15 }, 'Full set: +80 max stamina and +15% critical chance.'),
+  set('velthracloth', 'Bloomweave Robes', 'velthra', 'cloth', 'Mage', { mana: 116, spell: 0.28 }, 'Full set: +116 max mana and +28% spell damage.'),
+  set('skyrendset', 'Tempest Plate', 'skyrend', 'metal', 'Warrior', { hp: 15, stamina: 25 }, 'Full set: +15 max health (7.5 hearts) and +25 max stamina.'),
+  set('skyrendleather', 'Stormfledge Leathers', 'skyrend', 'leather', 'Ranger', { stamina: 84, crit: 0.16 }, 'Full set: +84 max stamina and +16% critical chance.'),
+  set('skyrendcloth', 'Stormweave Robes', 'skyrend', 'cloth', 'Mage', { mana: 121, spell: 0.3 }, 'Full set: +121 max mana and +30% spell damage.'),
+  set('quagmawset', 'Mirehide Plate', 'quagmaw', 'metal', 'Warrior', { hp: 16, stamina: 26 }, 'Full set: +16 max health (8 hearts) and +26 max stamina.'),
+  set('quagmawleather', 'Bogling Leathers', 'quagmaw', 'leather', 'Ranger', { stamina: 87, crit: 0.17 }, 'Full set: +87 max stamina and +17% critical chance.'),
+  set('quagmawcloth', 'Wispweave Robes', 'quagmaw', 'cloth', 'Mage', { mana: 126, spell: 0.31 }, 'Full set: +126 max mana and +31% spell damage.'),
+  set('grimthreshset', 'Wickerheart Plate', 'grimthresh', 'metal', 'Warrior', { hp: 16, stamina: 27 }, 'Full set: +16 max health (8 hearts) and +27 max stamina.'),
+  set('grimthreshleather', 'Crowkeeper Leathers', 'grimthresh', 'leather', 'Ranger', { stamina: 90, crit: 0.17 }, 'Full set: +90 max stamina and +17% critical chance.'),
+  set('grimthreshcloth', 'Harvestfire Robes', 'grimthresh', 'cloth', 'Mage', { mana: 130, spell: 0.32 }, 'Full set: +130 max mana and +32% spell damage.'),
   set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 8, stamina: 16 }, 'Full set: +8 max health (4 hearts) and +16 max stamina.'),
   set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),
@@ -1109,4 +1654,37 @@ export function gearSalePrice(g) {
 for (const drops of Object.values(GEAR_DROPS)) for (const d of drops) {
   const g = GEAR.find((x) => x.id === d.id);
   if (g) g.desc = `${g.desc}${procLine(g.id, g.type === 'weapon')}`;
+}
+
+/**
+ * The Smithing level each monster's gear needs at the forge: its weakest piece needs the base, its strongest up
+ * to SMITH_SPREAD more. Metal gear and the few hand-set pieces already carry `reqSmith` and keep it. The guild
+ * master can change any piece's level in the admin Balance tool (src/data/statOverrides.js).
+ */
+export const MONSTER_SMITH = {
+  tiger: 8, pirate: 8, raptor: 10, scorpion: 12, sandworm: 14, cursedpirate: 16, budgedragon: 20, timberwolf: 24,
+  snowyeti: 36, darksycledragon: 42, trex: 78, volcanum: 84, grandiose: 86, varkarn: 88,
+};
+export const SMITH_SPREAD = 8;
+
+/** Every piece the forge can make: anything with a recipe. */
+export const forgeable = (g) => !!g && !g.found && Object.keys(g.recipe || {}).length > 0;
+
+{
+  const wearReq = (g) => Math.max(g.reqAttack | 0, g.reqLevel | 0, g.reqDefense | 0, g.reqAgility | 0, g.reqSpirit | 0);
+  const power = (g) => wearReq(g) * 1000 + (g.item?.dmg || 0) + (g.def || 0) * 8;
+  const byMonster = new Map();
+  for (const g of GEAR) {
+    if (!forgeable(g) || g.reqSmith) continue;
+    if (!byMonster.has(g.monster)) byMonster.set(g.monster, []);
+    byMonster.get(g.monster).push(g);
+  }
+  for (const [monster, list] of byMonster) {
+    // A monster without a set base falls back to its gear's own wear requirement.
+    const base = MONSTER_SMITH[monster] ?? Math.max(1, Math.min(90, Math.max(...list.map(wearReq)) * 2));
+    const ranked = [...list].sort((a, b) => power(a) - power(b));
+    ranked.forEach((g, i) => {
+      g.reqSmith = Math.min(99, Math.max(1, Math.round(base + (ranked.length > 1 ? (SMITH_SPREAD * i) / (ranked.length - 1) : 0))));
+    });
+  }
 }

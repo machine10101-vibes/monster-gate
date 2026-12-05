@@ -15,6 +15,7 @@ import { Sky } from './world/sky.js';
 import { Snowfall } from './world/snowfall.js';
 import { Ashfall } from './world/ashfall.js';
 import { FX } from './engine/fx.js';
+import { clockEvents } from './engine/sparkDice.js';
 import { QUALITIES, QUALITY_CHOICE_KEY, chooseBootQuality, qualityById, readSavedQuality } from './engine/quality.js';
 import { VFX } from './engine/vfx.js';
 import { Audio8 } from './engine/audio.js';
@@ -26,6 +27,7 @@ import { Spawner } from './entities/monsters.js';
 import { startStatOverrides } from './net/statLoad.js';
 import { RemoteHunter } from './entities/remote.js';
 import { Session } from './net/session.js';
+import { WorldHold } from './net/worldHold.js';
 import { acquireAutoAttackTarget, attachDebug, grantDebugTankLoot, parseCloudShadowFlag, parseMapLabelsFlag, parsePhotoFlag, setDebugAutoAttack, tickDebugAutoAttack, tickDebugTank } from './debug/flags.js';
 import { DEBUG_LOOT_ID, isUnsellableGood, markDebugGranted } from './debug/transient.js';
 import { oasisAreaName } from './world/desert.js';
@@ -34,10 +36,11 @@ import { attachSocial } from './social/index.js';
 import { createAmbient } from './entities/ambient.js';
 import { HUD, ITEMS, POTION_SHOP } from './ui/hud.js';
 import {
+  campSearch,
   consumeWorldAuth,
   consumeWorldJoin,
+  devLocalHuntAllowed,
   disposeMmoClient,
-  dropOnlineWithoutSession,
   enterOnlineWorld,
   fetchWorldHealth,
   hasWorldSessionToken,
@@ -45,19 +48,17 @@ import {
   hrefWithSearch,
   isWorldOnline,
   lastWorldMode,
-  leaveOnlineWorld,
   markWorldJoin,
-  offlineSearch,
   onlineSearch,
   paintWorldModePill,
   paintWorldPicker,
   rememberWorldMode,
   remountMmoClient,
-  shouldDropOnlineWithoutSession,
   shouldForceWorldPick,
   shouldFreshMmoClient,
   shouldMountOnline,
   signedInWorldContinue,
+  worldEntryRoute,
   worldJoinContinue,
   worldPickerState,
   worldServerConfigured,
@@ -78,24 +79,34 @@ import {
 import { applyWeaponCursor } from './ui/weaponCursor.js';
 import { BAG_SLOTS, Progress } from './systems/progress.js';
 import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
+import { GROUND, groundPhase, groundToss } from './data/groundItems.js';
 import { Journal } from './systems/journal.js';
 import { Bounties } from './systems/bounties.js';
 import { Roster, lookOptions } from './systems/roster.js';
+import { cloudClock, sceneClock, worldHour, worldSeconds } from './world/worldClock.js';
+import { clockPuffs, seededBurst, seededEmit, seededRng, spotSeed } from './world/ambientClock.js';
 import { blocksShield } from './entities/weaponCombat.js';
 import { CharacterSelect } from './ui/charselect.js';
 import { CLASSES, SKILLS, attrDef, weaponDef } from './data/skills.js';
 import { buildProjectileMesh, endProjectile, initProjectile, tickProjectile } from './systems/skillfx.js';
 import { rollRareProcs } from './systems/rareProcs.js';
 import { onEnchantHit, refreshEnchants, tickEnchants } from './systems/enchanting.js';
+import { wornEnchantIds } from './net/hunterFx.js';
 import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
 import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
-import { GOODS } from './data/gathering.js';
+import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { BUDGE_NEST } from './data/budgeNest.js';
 import { VARKARN_DEN } from './data/varkarnDen.js';
+import { MORROW_DEN } from './data/morrowgauntDen.js';
+import { BELLWARDEN_DEN } from './data/bellwardenDen.js';
+import { VELTHRA_DEN } from './data/velthraDen.js';
+import { SKYREND_DEN } from './data/skyrendDen.js';
+import { QUAGMAW_DEN } from './data/quagmawDen.js';
+import { GRIMTHRESH_DEN } from './data/grimthreshDen.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
 import { ZONE, GATE, GUILD, MINE, TOWN } from './world/terrain.js';
 import { OASIS } from './world/desert.js';
@@ -138,6 +149,10 @@ import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPendi
 import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
 import { INVENTORY_FULL } from './systems/stacks.js';
 import { ensureMembership } from './wallet/membership.js';
+import { captureReferralFromUrl } from './referral/capture.js';
+
+// Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
+captureReferralFromUrl();
 
 /** How long the hunter is seen falling before the faint card, and how long it counts down home. */
 const FAINT_FALL_MS = 1600;
@@ -322,6 +337,7 @@ class Game {
     this.syncPublishedBuild();
     this.time = 0;
     this.hitstopT = 0;
+    this.worldHold = new WorldHold(this);
     this.punchAmt = 0;
     this.slowT = 0;
     this.slowK = 1;
@@ -725,6 +741,9 @@ class Game {
         this.membershipChecking = false;
       }
     }
+    // Online-only: a hunt is always on World 1. The one exception is the developer-only local
+    // hunt, which a production build can never start.
+    if (!this.requireWorldOne()) return;
     if (this.wallet.kind === 'guest') this.cloudState = 'off';
     document.body.classList.add('hunting');
     // `selecting` hides the damage numbers and nameplates; it belongs to the character camp only.
@@ -740,6 +759,7 @@ class Game {
       if (window.__mgPendingBuild) this.offerBuildReload(window.__mgPendingBuild);
     }
     this.ensureWorldConnection?.();
+    if (!this.localHunt()) void this.ensureOnlineClient();
     // Keep the one-shot splash marker for this tab so auth/session reloads do not replay it.
     if (this.wakeWorld) {
       this.wakeWorld = false;
@@ -830,7 +850,7 @@ class Game {
 
   cloudStatusText() {
     if (!this.wallet) return '';
-    if (this.wallet.kind === 'guest') return 'Guest hunt. Saved on this device only.';
+    if (this.wallet.kind === 'guest') return 'Developer local hunt. Saved on this device only.';
     if (this.cloudSyncing) return 'Opening the hunt saved to your account…';
     if (this.cloudState === 'on' && this.cloudReachable) return 'Saved to your account';
     return 'Saved on this device — awaiting database sync';
@@ -1094,8 +1114,7 @@ class Game {
     // leaving Klever's recreated WebView on a blank or inaccessible screen.
     const signed = !!(this.wallet && this.wallet.kind === 'email');
     // Email authentication returns to the hunter camp, unless World 1 was the
-    // button that opened sign-in. That choice has to keep ?mmo=1 or the pill
-    // stays Offline on a solo hunt.
+    // button that opened sign-in. That choice keeps ?mmo=1 across the reload.
     if (signed) {
       const join = consumeWorldJoin();
       const search = typeof location !== 'undefined' ? location.search : '';
@@ -1199,11 +1218,11 @@ class Game {
     return worldServerConfigured(typeof location !== 'undefined' ? location.search : '');
   }
 
-  /** Drop a live World 1 socket without reloading, so the camp can start a solo hunt. */
+  /** Drop a live World 1 socket without reloading, for the hunter camp. The next hunter joins World 1 again. */
   leaveOnlineInPlace() {
     const search = typeof location !== 'undefined' ? location.search : '';
     if (isWorldOnline(search) && typeof history !== 'undefined' && history.replaceState) {
-      try { history.replaceState({}, '', hrefWithSearch(offlineSearch(search), location)); } catch { /* ignore */ }
+      try { history.replaceState({}, '', hrefWithSearch(campSearch(search), location)); } catch { /* ignore */ }
     }
     // Detach the presentation before closing the socket: an intentional exit
     // must not paint the reconnect/error UI or reopen an auth overlay.
@@ -1218,15 +1237,66 @@ class Game {
     paintWorldModePill(pill, { search: typeof location !== 'undefined' ? location.search : '' });
   }
 
-  enterSoloHunt(char) {
-    if (this.started || !char) return;
-    rememberWorldMode('offline');
-    this.charSelect?.hideWorldMenu?.();
-    this.leaveOnlineInPlace();
-    this.enterWorld(char);
+  /** The developer-only local hunt (vite dev server). Every other hunt is on World 1. */
+  localHunt() {
+    return this.wallet?.kind === 'guest'
+      && !isWorldOnline(typeof location !== 'undefined' ? location.search : '');
   }
 
-  async ensureOnlineClient() {
+  /**
+   * Online-only gate for entering the world. True when the hunt may start: World 1 is configured
+   * and the account session can join it (the URL is marked ?mmo=1), or this is the developer-only
+   * local hunt. Otherwise the hunter is sent to sign-in; nothing starts a hunt without World 1.
+   */
+  requireWorldOne() {
+    const search = typeof location !== 'undefined' ? location.search : '';
+    const guest = this.wallet?.kind === 'guest';
+    const route = worldEntryRoute({
+      guest,
+      dev: devLocalHuntAllowed(),
+      configured: worldServerConfigured(search),
+      hasToken: hasWorldSessionToken(),
+    });
+    if (route === 'local') return true;
+    if (route === 'closed') {
+      this.charSelect?.note?.('World 1 is not open on this build.', true, true);
+      return false;
+    }
+    if (route === 'signin') {
+      this.charSelect?.hideWorldMenu?.();
+      rememberWorldMode('online');
+      markWorldJoin('online');
+      this.openSocialSignIn();
+      return false;
+    }
+    rememberWorldMode('online');
+    // Mark the URL for World 1. Outside the dev server this also drops mock / debug flags, so no
+    // query string can stand in for the real server.
+    const next = devLocalHuntAllowed() && isWorldOnline(search) ? search : onlineSearch(search);
+    if (next !== search && typeof history !== 'undefined' && history.replaceState) {
+      try { history.replaceState({}, '', hrefWithSearch(next, location)); } catch { /* ignore */ }
+    }
+    return true;
+  }
+
+  /** Leave a hunt that is held because World 1 is not connected. Saves the hunter as held and opens the camp. */
+  leaveHeldHunt() {
+    if (!this.started) return false;
+    return this.returnToCharacterSelect();
+  }
+
+  ensureOnlineClient() {
+    if (this.onlineClientPending) return this.onlineClientPending;
+    const pending = this.mountOnlineClient().finally(() => {
+      if (this.onlineClientPending === pending) this.onlineClientPending = null;
+    });
+    this.onlineClientPending = pending;
+    return pending;
+  }
+
+  async mountOnlineClient() {
+    // A page that booted on ?mmo=1 is already mounting its view; never build a second one beside it.
+    if (this.worldViewReady) await this.worldViewReady;
     const search = typeof location !== 'undefined' ? location.search : '';
     if (!shouldMountOnline({ search })) return null;
     const worldViewMod = await import('./net/worldView.js');
@@ -1241,6 +1311,11 @@ class Game {
 
   async enterWorldOneHunt(char) {
     if (this.started || this.worldJoining || !char) return;
+    if (this.wallet?.kind === 'guest') {
+      // Developer-only local hunt; enterWorld refuses it outside the vite dev server.
+      this.charSelect?.hideWorldMenu?.();
+      return this.enterWorld(char);
+    }
     const search = typeof location !== 'undefined' ? location.search : '';
     if (!worldServerConfigured(search)) {
       this.charSelect?.note?.('World 1 is not open on this build.', true);
@@ -1323,17 +1398,6 @@ class Game {
     }
   }
 
-  pickWorldSolo() {
-    if (this.started || this.worldJoining) return;
-    rememberWorldMode('offline');
-    this.hideWorldPicker();
-    if (isWorldOnline(typeof location !== 'undefined' ? location.search : '')) {
-      leaveOnlineWorld();
-      return;
-    }
-    this.openCharacterSelect();
-  }
-
   showWorldAuth() {
     this.hideWorldPicker();
     const root = document.getElementById('world-auth');
@@ -1341,7 +1405,7 @@ class Game {
       root.hidden = false;
       root.classList.remove('hidden');
     }
-    this.worldView?.latchAuthReject?.('Sign in to hunt online. Guests stay solo.');
+    this.worldView?.latchAuthReject?.('Sign in to hunt online.');
     document.getElementById('title')?.classList.remove('hidden');
   }
 
@@ -1360,11 +1424,12 @@ class Game {
     this.openAccount('signin');
   }
 
-  onWorldAuthSolo() {
+  /** "Leave hunt" on the World 1 sign-in window: back to the title screens, never to a solo hunt. */
+  onWorldAuthLeave() {
     this.hideWorldAuth();
-    this.worldView?.clearAuthLatch?.();
-    if (isWorldOnline(typeof location !== 'undefined' ? location.search : '')) leaveOnlineWorld();
-    else this.refreshWalletUi();
+    if (this.started && this.returnToCharacterSelect()) return;
+    document.getElementById('title')?.classList.remove('hidden');
+    this.refreshWalletUi();
   }
 
   openSocialSignIn() {
@@ -1409,15 +1474,17 @@ class Game {
     if (!ok) this.hud?.toast('The old-site restore page is not up yet.', 3200);
   }
 
-  /** Local hunt only. No guild record, and the waygate stays closed. */
+  /**
+   * Developer-only local hunt for automated checks and tooling under the vite dev server
+   * (`window.__game.playAsGuest()`, usually with ?debug=1). Players cannot reach it: there is no
+   * button, and a production build (import.meta.env.DEV === false) refuses here and again in
+   * start() / enterWorld(). No guild record, and the waygate stays closed.
+   */
   playAsGuest() {
-    if (this.started || this.walletBusy) return;
-    if (this.wallet?.address) return;
-    rememberWorldMode('offline');
-    if (isWorldOnline(location.search)) {
-      leaveOnlineWorld();
-      return;
-    }
+    if (!devLocalHuntAllowed()) return false;
+    if (this.started || this.walletBusy) return false;
+    if (this.wallet?.address) return false;
+    if (isWorldOnline(location.search)) return false;
     this.closeAccount();
     this.hideWorldPicker();
     this.hideWorldAuth();
@@ -1433,6 +1500,7 @@ class Game {
     this.walletNote = this.roster.chars.length ? 'loaded' : 'new';
     this.refreshWalletUi();
     this.openCharacterSelect();
+    return true;
   }
 
   leaveCharacterSelect() {
@@ -1473,7 +1541,7 @@ class Game {
   /** Put the chosen character in the world. Runs inside the tap so phones can go fullscreen. */
   async enterWorld(char) {
     if (this.started || !this.roster?.get(char.id) || this.membershipChecking) return;
-    if (this.wallet?.kind === 'guest' && isWorldOnline(location.search)) return;
+    if (this.wallet?.kind === 'guest' && (!devLocalHuntAllowed() || isWorldOnline(location.search))) return;
     if (this.wallet?.kind !== 'guest') {
     this.membershipChecking = true;
     try {
@@ -1490,6 +1558,7 @@ class Game {
       this.membershipChecking = false;
     }
     }
+    if (!this.requireWorldOne()) return;
     rememberRotationRecovery(
       localStorage,
       char.id,
@@ -1504,7 +1573,6 @@ class Game {
       this.roster.saveWarning = null;
       queueMicrotask(() => this.hud?.toast('A hunt save was damaged. A backup was kept. Starting a fresh hunt.', 5200));
     }
-    rememberWorldMode(isWorldOnline(location.search) ? 'online' : 'offline');
     if (this.cloudState === 'on' && !this.cloudConflict) this.bindCloudPush();
     this.player.lookOpts = lookOptions(char.look);
     this.player.armorKey = null;
@@ -1550,7 +1618,7 @@ class Game {
       if (!forming) {
         sign.textContent = 'Log in with Klever';
         if (!unlinkedOpen) {
-          status.textContent = 'Play as a guest on this device, or sign in to keep the hunt on your account.';
+          status.textContent = 'Sign in to hunt on World 1. Your progress is saved to your account.';
         }
       }
       return;
@@ -1558,10 +1626,10 @@ class Game {
     if (guest) {
       if (!forming) {
         panel?.classList.add('hidden');
-        status.textContent = 'Playing as guest. The hunt stays on this device.';
+        status.textContent = 'Developer local hunt. The hunt stays on this device.';
       }
       help?.classList.add('hidden');
-      swap.textContent = 'Leave guest hunt';
+      swap.textContent = 'Leave local hunt';
       return;
     }
     panel?.classList.add('hidden');
@@ -2020,9 +2088,8 @@ class Game {
     });
     sign.addEventListener('click', () => this.onWallet());
     document.getElementById('pick-world1')?.addEventListener('click', () => this.pickWorldOnline());
-    document.getElementById('pick-solo')?.addEventListener('click', () => this.pickWorldSolo());
     document.getElementById('world-auth-signin')?.addEventListener('click', () => this.onWorldAuthSignIn());
-    document.getElementById('world-auth-solo')?.addEventListener('click', () => this.onWorldAuthSolo());
+    document.getElementById('world-auth-leave')?.addEventListener('click', () => this.onWorldAuthLeave());
     paintWorldModePill(document.getElementById('world-mode-pill'), {
       search: typeof location !== 'undefined' ? location.search : '',
     });
@@ -2032,7 +2099,6 @@ class Game {
       if (window.__mgPendingBuild) this.offerBuildReload(window.__mgPendingBuild);
     }
     document.getElementById('btn-account-create')?.addEventListener('click', () => this.openAccount('create'));
-    document.getElementById('btn-guest')?.addEventListener('click', () => this.playAsGuest());
     document.getElementById('btn-account-signin')?.addEventListener('click', () => this.openAccount('signin'));
     document.getElementById('account-cancel')?.addEventListener('click', () => {
       this.closeAccount();
@@ -2656,13 +2722,20 @@ class Game {
     const d = this.progress.data;
     const armor = {};
     for (const [slot, id] of Object.entries(d.armor || {})) if (id) armor[slot] = id;
-    return { weapon: d.weapon || null, armor, cls: d.skills?.classId || null };
+    // `show` is how each piece looks on this screen. The world uses its own catalog for gear it knows and
+    // falls back to this for anything newer than the server, so others never see a plain blade instead.
+    const show = { held: gearById(d.weapon)?.item?.held || null, armor: this.progress.armorLook?.() || {} };
+    // The enchantments worn (every screen draws their aura) and the skills held (casts play at the same size).
+    const ench = wornEnchantIds(this.progress.wornEnchants);
+    const sk = d.skills || {};
+    const tal = [...Object.keys(sk.trained || {}).filter((id) => sk.trained[id]), ...Object.keys(sk.learned || {}).filter((id) => (sk.learned[id] | 0) > 0)];
+    return { weapon: d.weapon || null, armor, cls: d.skills?.classId || null, show, ench, tal };
   }
 
   syncGearReport(dt) {
     this.gearReportT = (this.gearReportT || 0) - dt;
     if (this.gearReportT > 0 || !this.mmo) return;
-    this.gearReportT = 1.5;
+    this.gearReportT = 0.5;
     const report = this.gearReport();
     const key = JSON.stringify(report);
     if (key === this.gearReportKey && this.gearReportConn === this.mmo.ws) return;
@@ -3113,12 +3186,12 @@ class Game {
   }
 
   steerProjectile(p, dt) {
-    if (p.owner === 'remote' || p.cosmetic) return;
     const m = p.mesh;
     let tx;
     let ty;
     let tz;
-    if (p.owner === 'player') {
+    // Another hunter's homing shot (looks only) seeks the same monsters theirs does, so it flies the same path.
+    if (p.owner === 'player' || p.owner === 'remote' || p.cosmetic) {
       let best = null;
       let bd = 12;
       for (const mon of this.monsters) {
@@ -3166,7 +3239,7 @@ class Game {
       if (p.kind === 'holybolt') m.rotation.y += dt * 9;
       if (p.kind === 'holyshield') m.rotation.z += dt * 11;
       if (p.kind === 'gloom') m.rotation.y += dt * 5;
-      if (p.kind === 'lavabolt' || p.kind === 'waterbolt') m.rotation.x += dt * 6;
+      if (p.kind === 'lavabolt' || p.kind === 'waterbolt' || p.kind === 'sapbolt' || p.kind === 'wickerbolt') m.rotation.x += dt * 6;
       if (p.homing && p.age > 0.25) this.steerProjectile(p, dt);
       tickProjectile(this, p, dt);
       if (p.age > p.life) {
@@ -3224,6 +3297,7 @@ class Game {
             this.audio.hurt();
             if (p.kind === 'icebreath') P.chill(2.2);
             else if (p.kind === 'iceboulder') P.chill(2.6);
+            else if (p.slow) P.chill(p.slow);
           }
           struck = true;
         }
@@ -3339,9 +3413,9 @@ class Game {
       c.obj.visible = (c.realm || 'over') === here;
       if (!c.obj.visible || !P) continue;
       // A small gold glint marks a body that still has loot on it.
-      c.sparkT = (c.sparkT ?? 0) - dt;
-      if (c.sparkT <= 0 && Math.hypot(P.x - c.x, P.z - c.z) < 40) {
-        c.sparkT = 1.2 + Math.random();
+      // Its glints go by World 1's clock, at the same moments on every screen that shows the body.
+      const glints = clockEvents((c.glintEv = c.glintEv || {}), 0.6, `glint:${Math.round(c.x * 2)}:${Math.round(c.z * 2)}`);
+      if (glints.length && Math.hypot(P.x - c.x, P.z - c.z) < 40) {
         this.fx.burst(c.x, c.y + 0.5, c.z, [0xffd23f, 0xfff2c0], 3, 0.9, 0.05, 0.6);
       }
     }
@@ -3593,12 +3667,33 @@ class Game {
     this.pickups.push({ holder, mesh: model, kind: 'orcblade', value: 0, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: 4.2, age: 0, grounded: false });
   }
 
+  /** A bag stack lying on the ground: a small block, green for monster parts, blue for held things. */
+  stackMesh(k) {
+    const geo = new THREE.BoxGeometry(0.28, 0.28, 0.28);
+    const mat = new THREE.MeshBasicMaterial({ color: k === 'part' || k === 'material' ? 0x6fd45a : k === 'held' ? 0x8ec4ff : 0xc6a15a });
+    return new THREE.Mesh(geo, mat);
+  }
+
+  /** A piece of gear lying on the ground: the weapon itself, or a dark (or holy) gem for armour. */
+  gearMesh(gear) {
+    const holy = gear.monster === 'holyknight';
+    if (gear.type === 'weapon') {
+      const mesh = buildHeld(gear.held);
+      mesh.scale.setScalar(0.85);
+      return mesh;
+    }
+    const mesh = new THREE.Group();
+    const col = holy ? 0xffd27a : 0xff3a1a;
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.34), new THREE.MeshBasicMaterial({ color: holy ? 0xffffff : 0x2a2a30 }));
+    const halo = new THREE.Mesh(new THREE.OctahedronGeometry(0.46), new THREE.MeshBasicMaterial({ color: col, wireframe: true }));
+    mesh.add(core, halo);
+    return mesh;
+  }
+
   dropStack(k, id, n, x, y, z, sit = null) {
     n = n | 0;
     if (n < 1) return;
-    const geo = new THREE.BoxGeometry(0.28, 0.28, 0.28);
-    const mat = new THREE.MeshBasicMaterial({ color: k === 'part' ? 0x6fd45a : k === 'held' ? 0x8ec4ff : 0xc6a15a });
-    const mesh = new THREE.Mesh(geo, mat);
+    const mesh = this.stackMesh(k);
     const holder = new THREE.Group();
     holder.add(mesh);
     holder.position.set(x, y, z);
@@ -3618,17 +3713,7 @@ class Game {
     if (!gear) return;
     const holy = gear.monster === 'holyknight';
     const holder = new THREE.Group();
-    let mesh;
-    if (gear.type === 'weapon') {
-      mesh = buildHeld(gear.held);
-      mesh.scale.setScalar(0.85);
-    } else {
-      mesh = new THREE.Group();
-      const col = holy ? 0xffd27a : 0xff3a1a;
-      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.34), new THREE.MeshBasicMaterial({ color: holy ? 0xffffff : 0x2a2a30 }));
-      const halo = new THREE.Mesh(new THREE.OctahedronGeometry(0.46), new THREE.MeshBasicMaterial({ color: col, wireframe: true }));
-      mesh.add(core, halo);
-    }
+    const mesh = this.gearMesh(gear);
     holder.add(mesh);
     holder.position.set(x, y, z);
     this.scene.add(holder);
@@ -3651,6 +3736,7 @@ class Game {
   /** Toss a bag stack in front of the hunter. Returns false if it could not leave the bag. */
   dropBagItem(spec) {
     if (!spec || !this.player || !this.started) return false;
+    if (this.mmo?.groundReady) return this.dropToWorld(spec);
     const n = Math.max(1, spec.n | 0);
     const P = this.player.pos;
     const toss = tossFrom(P, this.player.yaw);
@@ -3688,9 +3774,221 @@ class Game {
     return true;
   }
 
+  /**
+   * On World 1 a dropped stack is World 1's (server/ground.js): it leaves the bag here at once (without telling the
+   * world it was spent: the world takes it from its own record as it records the drop), and lands on every screen
+   * nearby when World 1 tells of it (onGroundItem). If World 1 says no, it comes back.
+   */
+  dropToWorld(spec) {
+    const n = Math.max(1, spec.n | 0);
+    let label = spec.name || 'Item';
+    let kind = null;
+    let back = null;
+    if (spec.k === 'good') {
+      if (this.progress.good(spec.id) < n) return false;
+      this.applyMarket(() => this.progress.takeGood(spec.id, n));
+      label = GOODS[spec.id]?.name || spec.id;
+      kind = 'good';
+      back = () => this.marketGive('good', spec.id, n);
+    } else if (spec.k === 'part') {
+      if (this.progress.count(spec.id) < n) return false;
+      this.applyMarket(() => this.progress.takePart(spec.id, n));
+      label = MATERIALS[spec.id]?.name || spec.id;
+      kind = 'material';
+      back = () => this.marketGive('material', spec.id, n);
+    } else if (spec.k === 'gear') {
+      const g = gearById(spec.id);
+      if (!g || !this.progress.crafted(spec.id)) return false;
+      this.applyMarket(() => this.progress.releaseCrafted(spec.id));
+      if (g.type === 'weapon') this.selectSlot(0, true);
+      label = g.name;
+      kind = 'gear';
+      back = () => this.marketGive('gear', spec.id, 1);
+    } else if (spec.k === 'held') {
+      const it = this.baseItems.find((i) => i.id === spec.id);
+      if (!it || it.count == null || it.count < n) return false;
+      it.count -= n;
+      if (it.kind === 'use') this.progress.setStock(spec.id, it.count);
+      this.itemsChanged();
+      label = it.name;
+      kind = 'held';
+      back = () => {
+        it.count += n;
+        if (it.kind === 'use') this.progress.setStock(spec.id, it.count);
+        this.itemsChanged();
+      };
+    } else return false;
+    this.audio.select();
+    this.hud.toast(`Dropped ${label}`, 1400);
+    this.mmo.dropToGround(kind, spec.id, n).then((r) => {
+      // Only a plain "no" from World 1 brings it back: a lost answer may still have dropped it (the record then no
+      // longer holds it, and the next reward snapshot keeps the two honest).
+      if (r?.ok || !String(r?.code || '').startsWith('ground_')) return;
+      back();
+      this.hud.toast(r.message || 'That could not be dropped here.', 2000);
+    });
+    return true;
+  }
+
+  /** A stack World 1 holds came into view (or was just dropped): it lies, bobs and turns the same on every screen. */
+  onGroundItem(msg) {
+    if (!msg?.id || !this.scene) return;
+    let k = this.pickups.find((p) => p.serverGround === msg.id && !p.done);
+    if (k) {
+      k.ground = msg;
+      return;
+    }
+    let mesh = null;
+    if (msg.kind === 'gear') {
+      const gear = gearById(msg.item);
+      if (!gear) return;
+      mesh = this.gearMesh(gear);
+    } else mesh = this.stackMesh(msg.kind);
+    const holder = new THREE.Group();
+    holder.add(mesh);
+    holder.position.set(msg.x, msg.y + 0.9, msg.z);
+    this.scene.add(holder);
+    k = {
+      holder, mesh, kind: msg.kind === 'gear' ? 'gear' : 'stack', serverGround: msg.id, ground: msg,
+      gearId: msg.kind === 'gear' ? msg.item : null, k: msg.kind === 'material' ? 'part' : msg.kind, id: msg.item, n: msg.qty,
+      bornAt: this.time - (Number(msg.age) || 0) / 1000, phase: groundPhase(msg.id), age: 0, value: 0, grounded: true,
+    };
+    this.pickups.push(k);
+    if ((Number(msg.age) || 0) < 600) {
+      const gear = msg.kind === 'gear' ? gearById(msg.item) : null;
+      if (gear) this.fx.ring(msg.x, msg.y, msg.z, gear.monster === 'holyknight' ? 0xffd27a : 0xff3a1a, 16, 3.2, 0.1, 0.6);
+      this.fx.burst(msg.fx ?? msg.x, msg.y + 1, msg.fz ?? msg.z, [0xc6a15a, 0xffd23f, 0xffffff], 8, 1.8, 0.07, 0.4);
+    }
+  }
+
+  /** A stack left the world (picked up, crumbled away) or went out of view. */
+  onGroundGone(msg) {
+    const k = this.pickups.find((p) => p.serverGround === msg?.id && !p.done);
+    if (!k) return;
+    if (msg.taker) {
+      const h = k.holder.position;
+      this.fx.burst(h.x, h.y, h.z, k.kind === 'gear' ? [0xffd27a, 0xff6a3a, 0xffffff] : [0xc6a15a, 0xffffff], 5, 2, 0.07, 0.3);
+    }
+    k.done = true;
+  }
+
+  /** What this hunter picked up off World 1's ground arrives in the bag. */
+  onGroundTaken(msg) {
+    const n = Math.max(1, Math.floor(Number(msg?.qty) || 1));
+    const id = String(msg?.item || '');
+    const P = this.player?.pos;
+    if (!P || !this.progress) return;
+    let label = id;
+    let added = 0;
+    if (msg.kind === 'good') {
+      added = this.progress.addGood(id, n);
+      label = GOODS[id]?.name || id;
+      if (added > 0) noteLoot('good', id, added);
+    } else if (msg.kind === 'material') {
+      added = this.progress.addPart(id, n);
+      label = MATERIALS[id]?.name || id;
+      if (added > 0) noteLoot('material', id, added);
+    } else if (msg.kind === 'gear') {
+      const gg = gearById(id);
+      label = gg?.name || id;
+      if (this.progress.crafted(id)) {
+        this.hud.toast(`You already carry ${label}`, 2800);
+        return;
+      }
+      if (this.progress.grantFound(id)) {
+        added = 1;
+        noteLoot('gear', id, 1);
+        this.applyGear();
+        if (gg?.type === 'weapon' && this.progress.data.weapon === id) this.selectSlot(0, true);
+      }
+    } else if (msg.kind === 'held') {
+      const it = this.baseItems.find((i) => i.id === id);
+      if (it && it.count != null) {
+        const cap = POTION_SHOP[id]?.max;
+        added = Math.min(n, cap != null ? Math.max(0, cap - (it.count | 0)) : n);
+        if (added > 0) {
+          it.count += added;
+          if (it.kind === 'use') this.progress.setStock(id, it.count);
+        }
+        label = it.name;
+      }
+    }
+    this.itemsChanged?.();
+    if (added < 1) {
+      this.hud.toast(INVENTORY_FULL, 1400);
+      return;
+    }
+    if (added < n) this.hud.toast(INVENTORY_FULL, 1400);
+    this.audio.coin();
+    this.hud.floatText(...this.screenOf(P.x, P.y + 2, P.z), `+${added > 1 ? added + ' ' : ''}${label}`, 'gold');
+  }
+
+  /** Forget every World 1 stack (a new session is told them afresh). */
+  clearGroundItems() {
+    for (const k of this.pickups) if (k.serverGround) k.done = true;
+  }
+
+  /** Whether this hunter's bag has room for a World 1 stack before asking for it. */
+  groundFits(k) {
+    try {
+      if (k.kind === 'gear') return !this.progress.crafted(k.gearId) && this.progress.wouldFit({ gear: 1 });
+      if (k.k === 'good') return this.progress.wouldFit({ goods: { [k.id]: k.n } });
+      if (k.k === 'part') return this.progress.wouldFit({ materials: { [k.id]: k.n } });
+    } catch {
+      return true;
+    }
+    return true;
+  }
+
+  /** A World 1 stack: placed by World 1's clock (the toss, then the bob and turn), and asked for when walked onto. */
+  updateGroundPickup(k, P) {
+    const h = k.holder.position;
+    const g = k.ground;
+    const age = this.time - k.bornAt;
+    const toss = groundToss(g, age);
+    const T = sceneClock() + k.phase * 10;
+    const ground = Math.max(this.world.heightAt(toss.x, toss.z), 0.4) + 0.4;
+    h.set(toss.x, ground + toss.lift + (toss.landed ? Math.sin(T * 4) * 0.06 : 0), toss.z);
+    k.mesh.rotation.y = T * 4;
+    if (k.done || !toss.landed || !this.player || this.player.dead) return;
+    const d = Math.hypot(P.x - h.x, P.z - h.z);
+    const mine = !!g.mine;
+    if (d > GROUND.takeRange) return;
+    if (!mine && !g.shared) {
+      if (!k.toldNotMine) {
+        k.toldNotMine = true;
+        this.hud.toast(`${g.by || 'Another hunter'} dropped that. Only they can pick it up.`, 2200);
+      }
+      return;
+    }
+    if (!mine && age * 1000 < GROUND.sitMs) return;
+    if (k.asking || this.time < (k.askAgainAt || 0)) return;
+    if (!this.groundFits(k)) {
+      k.askAgainAt = this.time + 2;
+      this.hud.toast(INVENTORY_FULL, 1400);
+      return;
+    }
+    k.asking = true;
+    this.mmo?.takeFromGround?.(k.serverGround).then((r) => {
+      k.asking = false;
+      if (r?.ok) return;
+      k.askAgainAt = this.time + 2;
+      if (r?.message && r.code !== 'ground_taking') this.hud.toast(r.message, 1600);
+    });
+  }
+
   updatePickups(dt) {
     const P = this.player.pos;
     for (const k of this.pickups) {
+      if (k.serverGround) {
+        this.updateGroundPickup(k, P);
+        if (k.done || this.time - k.bornAt > GROUND.ttlMs / 1000 + 20) {
+          k.done = true;
+          this.scene.remove(k.holder);
+          k.holder.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+        }
+        continue;
+      }
       k.age += dt;
       const h = k.holder.position;
       if (!k.grounded) {
@@ -4208,7 +4506,9 @@ class Game {
     if (reward.kind === 'gold') { this.addGold(amount); return; }
     if (reward.kind === 'xp') {
       const levelled = this.progress.addXp(String(reward.id), amount);
-      if (levelled) this.hud.banner('Level up', `${reward.id} ${levelled}`, 2600);
+      // The same level-up as any other: banner, toast and the burst in the world that nearby hunters see too.
+      if (levelled && this.gather?.levelUp && LEVEL_SKILLS[String(reward.id)]) this.gather.levelUp(String(reward.id), levelled);
+      else if (levelled) this.hud.banner('Level up', `${reward.id} ${levelled}`, 2600);
       return;
     }
     if (reward.kind === 'gear') {
@@ -4338,7 +4638,7 @@ class Game {
     if (riftNote) {
       const party = this.wallet?.kind === 'guest' ? 1 : Math.min(4, 1 + (net.peers?.size || 0));
       riftNote.textContent = cool.ok
-        ? `A short instanced hunt. Waves scale with the party (${party}). Guests can enter solo. Host and join stay account-only.`
+        ? `A short instanced hunt. Waves scale with the party (${party}).`
         : `The last chest sealed the tear for ${Math.max(1, Math.ceil(cool.wait / 1000))}s.`;
     }
     status.textContent = net.status;
@@ -4414,7 +4714,10 @@ class Game {
     this.snapCamera();
     this.hud.closePanel();
     this.audio.portal();
-    this.fx.burst(dest.x, y + 1.2, dest.z, [0xd6f3ff, 0xffffff, 0x6fd6ff], 18, 2.6, 0.1, 0.5);
+    // The arrival flash, which other hunters see too (the act's journey count, src/net/hunterAct.js).
+    this.player.warpAt = Date.now();
+    this.player.warpSeq = (this.player.warpSeq || 0) + 1;
+    this.player.arriveFx();
     const banner = dest.banner || ['Travel', dest.name];
     this.hud.banner(banner[0], banner[1], 2400);
   }
@@ -4787,8 +5090,12 @@ class Game {
     this._alchemySpot = a;
     if (!a) return;
     this.alchemyNear = d < 3.4 && this.started;
-    if (d < 20 && Math.random() < dt * 8) {
-      this.fx.burst(a.x + (Math.random() - 0.5) * 0.3, a.y + 0.55, a.z + (Math.random() - 0.5) * 0.3, [0x5dffb0, 0xc8ffe4, 0x4ec8ff], 1, 0.35, 0.07, 1.1, -1.6, 1.3);
+    // The kettle's bubbles: eight a second on World 1's clock, from fixed dice (src/world/ambientClock.js).
+    a.puffs ||= {};
+    for (const { k, age } of clockPuffs(a.puffs, 8)) {
+      if (d >= 20) continue;
+      const r = seededRng(spotSeed(a.x, a.z, 0xa1c), k);
+      seededBurst(this.fx, r, a.x + (r() - 0.5) * 0.3, a.y + 0.55, a.z + (r() - 0.5) * 0.3, [0x5dffb0, 0xc8ffe4, 0x4ec8ff], 1, 0.35, 0.07, 1.1, -1.6, 1.3, age);
     }
     const label = a.name || "Lira's Alchemy";
     if (this.alchemyNear && !this.alchemyHinted) {
@@ -5101,7 +5408,20 @@ class Game {
       this.hud.placePlate('storage', sx, sy, vis, { dist: d });
     } else this.hud.removePlate('storage');
     const showing = this.hud.panelId === 'storage' && this.hud.panelOpen;
-    c.open = showing && d < 4.8;
+    // Told with every pose (act `sc`), so the lid stands open on every screen nearby while this hunter uses it.
+    this.crateInUse = showing && d < 4.8;
+    for (const crate of [this.world.storage, this.world.falenstine?.stations?.storage]) {
+      if (!crate) continue;
+      const mine = crate === c && this.crateInUse;
+      let open = mine;
+      for (const r of this.remotes?.values?.() || []) {
+        if (open) break;
+        if (r.act?.sc && Math.hypot(r.x - crate.x, r.z - crate.z) < 4.8) open = true;
+      }
+      // Another hunter lifting the lid: the same puff of dust as when this hunter opens it (openStorage).
+      if (open && !crate.open && !mine) this.fx.burst(crate.x, crate.y + 1.2, crate.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
+      crate.open = open;
+    }
     if (showing && d > 4.8) this.hud.closePanel();
   }
 
@@ -5241,12 +5561,15 @@ class Game {
     if (!s) return;
     // The anvils stand a few steps from the forge: whichever is nearer answers F.
     this.smithyNear = d < 2.7 && this.started && d <= this.nearestSpot(this.world.anvils || []).d;
-    if (d < 22 && Math.random() < dt * 8) {
-      this.fx.burst(s.x, s.y + 0.8, s.z + 0.3, [0xff8a1e, 0xffd27a, 0xff5a1a], 1, 0.6, 0.06, 1.1, -1.4, 1.6);
+    // The forge's sparks and its chimney smoke, on World 1's clock and fixed dice (src/world/ambientClock.js).
+    s.sparkPuffs ||= {};
+    s.smokePuffs ||= {};
+    for (const { k, age } of clockPuffs(s.sparkPuffs, 8)) {
+      if (d < 22) seededBurst(this.fx, seededRng(spotSeed(s.x, s.z, 0xf0e), k), s.x, s.y + 0.8, s.z + 0.3, [0xff8a1e, 0xffd27a, 0xff5a1a], 1, 0.6, 0.06, 1.1, -1.4, 1.6, age);
     }
-    if (d < 30 && Math.random() < dt * 2) {
+    for (const { k, age } of clockPuffs(s.smokePuffs, 2)) {
       const top = s.y + 5.6 * (s.group?.scale.x || 1) / 1.2;
-      this.fx.burst(s.x, top, s.z, [0x6a6a70, 0x8a8a90], 1, 0.35, 0.16, 1.6, -0.4, 0.7);
+      if (d < 30) seededBurst(this.fx, seededRng(spotSeed(s.x, s.z, 0x5c0), k), s.x, top, s.z, [0x6a6a70, 0x8a8a90], 1, 0.35, 0.16, 1.6, -0.4, 0.7, age);
     }
     const label = s.name || 'The Forge';
     if (this.smithyNear && !this.smithyHinted) {
@@ -5613,11 +5936,12 @@ class Game {
     const P = this.player.pos;
     for (const s of spots) {
       if (Math.abs(s.x - P.x) > 70 || Math.abs(s.z - P.z) > 70) continue;
-      s.acc = (s.acc || 0) + dt * 7;
-      while (s.acc >= 1) {
-        s.acc -= 1;
-        const c = [0x9a948a, 0x8a847a, 0xb0aaa0, 0x7a746c][Math.floor(Math.random() * 4)];
-        this.fx.emit(s.x + (Math.random() - 0.5) * 0.6, s.y, s.z + (Math.random() - 0.5) * 0.6, 0.25 + (Math.random() - 0.5) * 0.3, 1.1 + Math.random() * 0.5, (Math.random() - 0.5) * 0.3, c, 0.22 + Math.random() * 0.14, 3.2, -0.12);
+      // Seven puffs a second on World 1's clock, each from its own fixed dice: the same smoke on every screen.
+      s.puffs ||= {};
+      for (const { k, age } of clockPuffs(s.puffs, 7)) {
+        const r = seededRng(spotSeed(s.x, s.z, 0x5307e), k);
+        const c = [0x9a948a, 0x8a847a, 0xb0aaa0, 0x7a746c][Math.floor(r() * 4)];
+        seededEmit(this.fx, s.x + (r() - 0.5) * 0.6, s.y, s.z + (r() - 0.5) * 0.6, 0.25 + (r() - 0.5) * 0.3, 1.1 + r() * 0.5, (r() - 0.5) * 0.3, c, 0.22 + r() * 0.14, 3.2, -0.12, age, [r() * 6, (r() - 0.5) * 14]);
       }
     }
   }
@@ -5711,7 +6035,8 @@ class Game {
         dt *= this.slowK + (1 - this.slowK) * Math.max(0, 1 - this.slowT / 0.25) * (this.slowT < 0.25 ? 1 : 0);
       }
       try {
-        this.step(dt, rawMs / 1000);
+        // Online-only: while World 1 is not connected the hunt is held and nothing accrues locally.
+        if (!this.worldHold.sync()) this.step(dt, rawMs / 1000);
       } catch (err) {
         // Still draw the frame: a fault in one system must not leave the world blank.
         this.reportFault(err);
@@ -5768,7 +6093,8 @@ class Game {
     this.syncGearReport(dt);
 
     // Debug cloudshadow=strong only: freeze lighting for screenshots. Never saved.
-    if (this.started && !(this.debug && this.sky?.cloudShadowStrong)) this.sky.setHour(this.sky.hour + rawDt / 50);
+    // The hour is World 1's (src/world/worldClock.js): every hunter has the same sky at the same moment.
+    if (this.started && !(this.debug && this.sky?.cloudShadowStrong)) this.sky.setHour(worldHour());
 
     if (!this.campParked) this.player.update(dt);
     if (!this.campParked) tickEnchants(this, dt);
@@ -5776,7 +6102,7 @@ class Game {
     updateFalenstine(this, dt);
     this.world.casindora?.update(this, dt, this.time);
     tendCaveDragon(this, dt);
-    if (this.world.realm === 'cave') this.world.den.update?.(dt);
+    if (this.world.realm === 'cave') this.world.den.update?.(dt, this.player?.pos);
     updateCeilingSpikes(this, dt);
     updateRift(this, dt);
     if (this.player) updateSkillWorld(this, dt);
@@ -5827,6 +6153,12 @@ class Game {
           gate: GATE,
           budgenest: BUDGE_NEST.summit,
           ironhidehollow: VARKARN_DEN.hall,
+          antleredbarrow: MORROW_DEN.hall,
+          sunkenbelfry: BELLWARDEN_DEN.hall,
+          briarhearthollow: VELTHRA_DEN.hall,
+          thunderholdaerie: SKYREND_DEN.hall,
+          drownedfen: QUAGMAW_DEN.hall,
+          lastsheaf: GRIMTHRESH_DEN.hall,
           pit: MINE,
           guild: GUILD,
           smithy: this.world.smithy,
@@ -5851,10 +6183,12 @@ class Game {
       }
     }
     if (!this.campParked) {
-      for (const n of this.ambient.npcs) n.update(dt, t);
+      // Village life runs on the world clock, so every hunter sees the same folk, cows and butterflies.
+      const wt = worldSeconds();
+      for (const n of this.ambient.npcs) n.update(dt, t, wt);
       for (const f of this.ambient.fowl) f.update(dt, t);
-      for (const c of this.ambient.cows || []) c.update(dt, t);
-      for (const b of this.ambient.butterflies) b.update(dt);
+      for (const c of this.ambient.cows || []) c.update(dt, t, wt);
+      for (const b of this.ambient.butterflies) b.update(dt, wt);
       this.emitVillageSmoke(dt);
     }
     this.updateProjectiles(dt);
@@ -5868,7 +6202,8 @@ class Game {
     this.sky.chill = this.chill;
     this.sky.ember = this.ember;
     if (this.mmo || this.worldView) this.sky.cloudShadowStrong = false;
-    this.sky.update(dt, t, this.camera.position.clone().lerp(this.cam.look, 0.5), this.camera);
+    // Clouds drift on the world clock too, so their shadows cross the same ground for everyone.
+    this.sky.update(dt, cloudClock(), this.camera.position.clone().lerp(this.cam.look, 0.5), this.camera);
     this.syncViewDistance();
     if (!this.campParked) {
       this.snowfall.update(dt, t, this.camera.position, this.world.realm === 'cave' || this.world.realm === 'rift' ? 0 : this.chill);
@@ -5886,7 +6221,8 @@ class Game {
     this.world.haloMat.uniforms.uScale.value = scale;
     this.world.haloMat.uniforms.uNight.value = night;
     if (this.world.lavaHaloMat) this.world.lavaHaloMat.uniforms.uScale.value = scale;
-    if (!this.campParked) this.world.update(dt, t);
+    // Water, gate glows and the windmill turn on the world clock: the same phase on every screen.
+    if (!this.campParked) this.world.update(dt, sceneClock());
 
     this.refreshHud();
     const wgate = this.world.waygate;
@@ -5945,10 +6281,8 @@ async function startGame() {
   }
   // Start WebGL and world generation alongside the branded intro, as soon as the clip is moving.
   // The intro is only awaited when the game is ready to dismiss the loading UI.
-  const bootSearch = typeof location !== 'undefined' ? location.search : '';
-  if (shouldDropOnlineWithoutSession({ search: bootSearch })) {
-    dropOnlineWithoutSession({ search: bootSearch });
-  }
+  // Online-only: a signed-out visitor is shown sign-in on the title. Nothing here strips ?mmo=1 or
+  // falls back to a solo hunt.
   if (shouldForceNoGL() || !defaultGlProbe().ok) {
     showBootGlFail();
     return;
@@ -5969,14 +6303,18 @@ async function startGame() {
   startStatOverrides();
   try {
     installMockWallet();
-    attachDebug(game);
+    // Debug tools and the mock crowd drive a hunt without World 1, so they exist under the vite
+    // dev server only. A production build ignores ?debug=1, ?mock=1 and ?mockwake=.
+    const devTools = devLocalHuntAllowed();
+    if (devTools) attachDebug(game);
     game.setPhotoMode(parsePhotoFlag(location.search));
     game.hud?.setMapLabels(parseMapLabelsFlag(location.search));
-    attachSocial(game);
+    // Friends and parties always ride the World 1 socket. Only a dev-server local hunt reads the URL.
+    attachSocial(game, devTools ? undefined : onlineSearch(location.search));
     const q = new URLSearchParams(location.search);
     const liveSearch = location.search;
-    const mockOn = q.get('mock') === '1';
-    const wakeRaw = q.get('mockwake');
+    const mockOn = devTools && q.get('mock') === '1';
+    const wakeRaw = devTools ? q.get('mockwake') : null;
     const mockWake = !!(wakeRaw && wakeRaw !== '0' && wakeRaw !== 'false');
     if (q.get('mmo') === '1' && (shouldMountOnline({ search: liveSearch }) || mockOn || mockWake)) {
       game.worldViewReady = import('./net/worldView.js').then(async (m) => {
@@ -5998,6 +6336,8 @@ async function startGame() {
         try {
           const ready = await game.worldViewReady;
           if (!ready || ready.flags.mock || ready.flags.mockwake) return;
+          // The boot view is gone after a return to camp; ensureOnlineClient mounts the next one.
+          if (ready.view !== game.worldView || game.mmo) return;
           const { attachMmo } = await import('./net/mmo.js');
           attachMmo(game, ready.view, { search });
         } catch (err) {
@@ -6006,7 +6346,7 @@ async function startGame() {
       };
     }
   } catch {
-    /* query parsing failed; stay offline */
+    /* query parsing failed; World 1 mounts when the hunter enters */
   }
   game.load().catch((e) => {
     console.error(e);

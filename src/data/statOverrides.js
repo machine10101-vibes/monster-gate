@@ -45,6 +45,7 @@ function syncGearStats(g) {
     if (g.item.kind !== 'ranged') set('Reach', Number(g.item.reach).toFixed(1));
   }
   if (g.type === 'armor') set('Defense', g.def);
+  if (g.reqSmith) set('Smithing', g.reqSmith);
   const needs = reqText(g);
   if (needs) {
     if (!set('Requires', needs)) next.push(['Requires', needs]);
@@ -102,6 +103,8 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
       setProp(g, field, row[field]);
       if (g.item) setProp(g.item, field, row[field]);
     }
+    // The Smithing level to see and forge it. Only a piece the forge makes has one.
+    if (row.reqSmith != null && Object.keys(g.recipe || {}).length && !g.found) setProp(g, 'reqSmith', row.reqSmith);
     syncGearStats(g);
   }
   for (const [type, row] of Object.entries(doc.drops)) {

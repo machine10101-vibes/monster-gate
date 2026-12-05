@@ -3,14 +3,23 @@
 // A remote hunter's blows are settled by their own client and the world server, so everything here is looks only.
 // Rather than keep a second, thinner copy of every effect, the real skill and swing code runs against a stand-in
 // game: it shares the scene, effects and terrain, but its player is the remote hunter, its monsters cannot be
-// touched, and anything that would hurt, heal, cost, shake the camera, make a sound or talk to the server does nothing.
+// touched, and anything that would hurt, heal, cost, shake the camera or talk to the server does nothing. Its sounds
+// are the hunter's voice: the same calls their own screen makes, heard here by distance (src/net/hunterSound.js).
 import * as THREE from 'three';
 import { GEAR } from '../data/catalog.js';
-import { castSkillVisual, clearSkillWorld, updateSkillWorld } from '../systems/skillcast.js';
-import { meleeSwing } from '../systems/skillfx.js';
+import { castSkillVisual, clearSkillWorld, posePet, updateSkillWorld } from '../systems/skillcast.js';
+import { SKILLFX, keepBuffAuras, lightningArc, meleeSwing } from '../systems/skillfx.js';
+import { ENCHANT_BY_ID } from '../data/enchanting.js';
+import { enchantProcFx, fireGuard, phoenixFx, regenFx } from '../systems/enchanting.js';
+import { tickEnchantAura } from '../systems/enchantFx.js';
+import { fireRareProc } from '../systems/rareProcs.js';
+import { BUFFS } from './hunterAct.js';
+import { cleanHunterFx } from './hunterFx.js';
+import { hunterVoice } from './hunterSound.js';
+import { swingReaches, weaponFamily } from '../entities/weaponCombat.js';
 
 const NOOP = () => {};
-/** Stands in for the HUD and the audio: every call is accepted and ignored. */
+/** Stands in for the HUD: every call is accepted and ignored. */
 const QUIET = new Proxy({}, { get: () => NOOP });
 
 const BY_HELD = new Map();
@@ -32,8 +41,12 @@ export function remoteWeapon(kind) {
   return it;
 }
 
-const GHOSTS = new WeakMap();
-/** A monster the stand-in game may look at but never change. */
+let GHOSTS = new WeakMap();
+/**
+ * A monster the stand-in game may look at but never change. The same ghost stands for a monster through one effect
+ * (so "every foe but this one" holds), and a fresh one is made for the next, so nothing an effect wrote on it
+ * (Venom Burst spending the poison) hides the real monster's state from later ones.
+ */
 function ghostMonster(mon) {
   let g = GHOSTS.get(mon);
   if (!g) {
@@ -48,9 +61,14 @@ function progressStub(remote) {
   return new Proxy({}, {
     get(_, key) {
       if (key === 'classId') return remote.look?.cls || 'warrior';
-      if (key === 'data' || key === 'activePet') return undefined;
+      if (key === 'data') return undefined;
+      // The pet the hunter has out, as their act last showed it.
+      if (key === 'activePet') return remote.act?.pe?.[0] || remote.petKind || undefined;
       if (key === 'drawArrow') return () => true;
       if (key === 'skillPoints') return () => ({ spent: 0, total: 0 });
+      // The skills and talents the hunter holds (told with each cast), so a cast plays at the size it did for them.
+      if (key === 'hasSkill') return (id) => !!remote.talents?.has?.(id);
+      if (key === 'talentRank') return (id) => (remote.talents?.has?.(id) ? 1 : 0);
       return () => false;
     },
   });
@@ -61,6 +79,8 @@ export function remoteFxGame(game, remote) {
   if (remote.fxGame) return remote.fxGame;
   const actor = {
     remote: true,
+    // Its World 1 id, so its effects roll the same shared dice as on the hunter's own screen (src/engine/sparkDice.js).
+    netId: remote.id,
     pos: new THREE.Vector3(),
     facing: new THREE.Vector3(0, 0, 1),
     leapDir: new THREE.Vector3(),
@@ -88,17 +108,22 @@ export function remoteFxGame(game, remote) {
     monsters: { get: () => (game.monsters || []).map(ghostMonster) },
     progress: { value: progressStub(remote) },
     hud: { value: QUIET },
-    audio: { value: QUIET },
+    audio: { get: () => hunterVoice(game, remote) },
     mmo: { value: null },
-    items: { value: null },
-    sel: { value: null },
+    // The weapon in the hunter's hand, for the skills that change with it (a two-hander's heavier crusader strike).
+    items: { get: () => [remoteWeapon(remote.body?.wantHeld || remote.heldKind)] },
+    sel: { value: 0 },
+    retaliate: { value: NOOP },
     targeting: { value: null },
     skillState: { value: undefined, writable: true },
+    // Their own buff auras: a war cry of theirs must never end this hunter's (skillfx.js aura keeps one per key).
+    vfxAuras: { value: {}, writable: true },
     shake: { value: NOOP },
     punch: { value: NOOP },
     hitstop: { value: NOOP },
     strikeMonster: { value: NOOP },
-    spawnProjectile: { value: (o) => game.spawnProjectile({ ...o, owner: 'remote', cosmetic: true, dmg: 0, homing: 0 }) },
+    // The same flight as theirs, homing included; it hurts nothing (main.js updateProjectiles).
+    spawnProjectile: { value: (o) => game.spawnProjectile({ ...o, owner: 'remote', cosmetic: true, dmg: 0 }) },
   });
   remote.fxGame = g;
   return g;
@@ -117,6 +142,7 @@ export function dropRemoteFx(remote) {
 }
 
 function guard(remote, what, fn) {
+  GHOSTS = new WeakMap();
   try {
     return fn();
   } catch (err) {
@@ -131,12 +157,16 @@ function guard(remote, what, fn) {
 }
 
 /** Show another hunter's skill with its real effects. Returns false when there was nothing to show. */
-export function playRemoteSkillFx(game, remote, skillId) {
+export function playRemoteSkillFx(game, remote, skillId, n = null) {
   if (!game?.vfx || !remote?.model) return false;
   return guard(remote, `skill ${skillId}`, () => {
     const g = remoteFxGame(game, remote);
     g.player.sync();
     g.player.castDur = remote.castDur || 0.5;
+    // The cast's number as the hunter's screen counted it: the same dice for every effect of the cast.
+    if (Number.isInteger(n)) g.player.fxSeq = n;
+    // The buffs a cast starts run on their own here until the hunter's next poses carry them.
+    remote.buffGrace = (remote.clock || 0) + 0.8;
     return !!castSkillVisual(g, skillId);
   });
 }
@@ -149,44 +179,144 @@ export function playRemoteSwingFx(game, remote, item, combo, step) {
     const p = g.player;
     p.sync();
     p.attackStep = step || null;
+    // The swing's number as the hunter's screen counted it: the same sparks off the same swing.
+    p.attackId = remote.swingN | 0;
     const f = p.facing;
     if (item.kind === 'melee') {
       const reach = (item.reach || 2.4) * (step?.reach ?? (combo === 2 ? 1.2 : 1));
       meleeSwing(g, p, item, combo, reach, step?.fx);
       if (combo === 2) game.fx?.shockwave?.(p.pos.x + f.x * reach * 0.75, p.pos.y, p.pos.z + f.z * reach * 0.75, 0xd9c9a0, 1.6);
+      // The contact sound Player.doAttackHit plays when the blade finds a monster, by the same reach test.
+      const around = step?.arc === 'full';
+      if (g.monsters.some((m) => swingReaches(m, p.pos, f, item, reach, around))) g.audio.hit(weaponFamily(item, item.held));
     } else if (item.kind === 'ranged') {
-      const focus = item.style === 'staff' || item.style === 'wand' || item.style === 'tome';
-      const x = p.pos.x + f.x * 0.6;
-      const y = p.pos.y + 1.2;
-      const z = p.pos.z + f.z * 0.6;
-      if (item.proj) {
-        const lava = item.proj === 'lavabolt' || item.proj === 'waterbolt';
-        const sp = (item.proj === 'gloom' ? 12 : item.proj === 'bolt' ? 16 : 18) * (lava ? 0.72 : 1);
-        g.spawnProjectile({ kind: item.proj, spell: focus, x, y, z, vx: f.x * sp, vz: f.z * sp, vy: lava ? 4.2 : 0, gravity: lava ? 14 : 0, life: item.proj === 'gloom' ? 2.6 : lava ? 1.8 : 1.5, r: lava ? 0.58 : 0.5 });
-      } else {
-        const sp = item.style === 'crossbow' ? 26 : 20;
-        g.spawnProjectile({ kind: 'arrow', x, y: y - 0.05, z, vx: f.x * sp, vz: f.z * sp, life: 1.3, r: 0.35 });
+      // The very shot the hunter's own screen looses (Player.shotOf), from the figure's own hand.
+      const body = remote.body;
+      const shot = body?.shotOf ? body.shotOf(item, f) : null;
+      if (shot) {
+        g.spawnProjectile({ ...shot, pierce: item.proj === 'crescent' || !!remote.pierce });
+        // The release Player.doAttackHit plays with the shot.
+        g.audio.release(weaponFamily(item, item.held));
       }
     }
     return true;
   });
 }
 
-/** Keep a remote hunter's lasting effects (pet, clouds, a leap about to land) moving. */
+/** The game as the enchantment aura sees it: the figure itself is the player, so the aura follows its hand and body. */
+function auraGame(remote) {
+  if (remote.auraGame?.player !== remote.body) {
+    remote.auraGame = Object.create(remote.body.game, { player: { value: remote.body } });
+    remote.auraState = {};
+  }
+  return remote.auraGame;
+}
+
+/** Keep a remote hunter's lasting effects (buff glows, pet, clouds, a leap about to land, enchantment aura) moving. */
 export function tickRemoteFx(remote, dt) {
+  const act = remote.act;
+  // A pet or a buff already going when this hunter came into view still needs its stand-in game.
+  if (!remote.fxGame && (act?.pe || act?.bf) && remote.game?.vfx && remote.model) remoteFxGame(remote.game, remote);
   const g = remote.fxGame;
-  if (!g) return;
-  guard(remote, 'tick', () => {
+  if (g) {
+    guard(remote, 'tick', () => {
+      const p = g.player;
+      p.sync();
+      if (p.leapArm) {
+        p.leapT = (p.leapT || 0) - dt;
+        if (p.leapT <= 0) {
+          p.leapArm = false;
+          p.leapLand = true;
+        }
+      }
+      // Buffs last exactly as long as on the hunter's screen: their act carries every timer. Just after a cast,
+      // before the poses catch up, the timer the cast started runs down here.
+      const grace = (remote.clock || 0) < (remote.buffGrace || 0);
+      for (const [k, key] of Object.entries(BUFFS)) {
+        const told = Number(act?.bf?.[k]) || 0;
+        const own = key === 'ironHits' ? p[key] || 0 : Math.max(0, (p[key] || 0) - dt);
+        p[key] = grace ? Math.max(told, own) : told;
+      }
+      // A buff already going when this hunter came into view: the rest of the aura its cast started.
+      keepBuffAuras(g);
+      if (act?.pe) remote.petKind = act.pe[0];
+      posePet(g, act?.pe || null, dt);
+      updateSkillWorld(g, dt);
+    });
+  }
+  // The enchantments worn: the same aura on the same weapon and body as the hunter's own screen draws.
+  if (remote.ench && remote.body?.obj?.visible !== false) {
+    guard(remote, 'aura', () => tickEnchantAura(auraGame(remote), dt, remote.ench, remote.auraState));
+  }
+}
+
+const foeAt = (g, fx) => {
+  const id = fx.m;
+  const mon = id ? g.monsters.find((m) => m && String(m.serverId || '') === id) : null;
+  if (mon) return mon;
+  // A monster only their screen has (a chicken, a local roamer): the effect still plays where it was.
+  return { x: fx.p[0], y: fx.p[1] - 1, z: fx.p[2], hover: 0, radius: 0.5, hp: 1, maxHp: 1, dead: false, afflict: NOOP };
+};
+
+/**
+ * A flourish another hunter's screen drew in the world (src/net/hunterFx.js), drawn here by the same effect code on
+ * their stand-in game: an enchantment or rare-drop proc, an armor guard, Regeneration, Phoenix, a blow taken or
+ * blocked, the bare-handed bolt and fury, a status left on a shared monster.
+ */
+export function playRemoteFlourish(game, remote, raw) {
+  const fx = cleanHunterFx(raw);
+  if (!fx || !game || !remote?.model) return false;
+  if (fx.k === 'afflict') {
+    const mon = (game.monsters || []).find((m) => m && String(m.serverId || '') === fx.m);
+    mon?.showAffliction?.(fx.a, fx.t, fx.v);
+    return !!mon;
+  }
+  if (!game.vfx) return false;
+  return guard(remote, `fx ${fx.k}`, () => {
+    const g = remoteFxGame(game, remote);
     const p = g.player;
     p.sync();
-    if (p.leapArm) {
-      p.leapT = (p.leapT || 0) - dt;
-      if (p.leapT <= 0) {
-        p.leapArm = false;
-        p.leapLand = true;
+    switch (fx.k) {
+      case 'ench':
+        return enchantProcFx(g, fx.a, foeAt(g, fx), fx.p[0], fx.p[1], fx.p[2]);
+      case 'rare':
+        return fireRareProc(g, fx.a, foeAt(g, fx), 1);
+      case 'guard': {
+        const e = ENCHANT_BY_ID[fx.e];
+        return fireGuard(g, fx.a, { power: e?.guard?.power || 0, enchant: e }, fx.p[0], fx.p[2]);
       }
+      case 'regen':
+        regenFx(g);
+        return true;
+      case 'phoenix':
+        phoenixFx(g);
+        return true;
+      case 'hurt':
+        remote.body?.hurtFx?.(fx.p[0], fx.p[2], !!fx.b);
+        // Player.hurt's ring of a blow caught on the shield, or the cry of one taken.
+        if (fx.b) g.audio.block();
+        else g.audio.hurt();
+        return true;
+      case 'bolt': {
+        const body = remote.body;
+        if (!body?.boltShot) return false;
+        if (fx.w != null) body.yaw = fx.w;
+        g.spawnProjectile(body.boltShot());
+        g.audio.bolt();
+        return true;
+      }
+      case 'arc':
+        lightningArc(g, { x: fx.p[0], y: fx.p[1], z: fx.p[2] }, { x: fx.q[0], y: fx.q[1], z: fx.q[2] });
+        return true;
+      case 'fury':
+        // Player.furyFx, on the stand-in whose player is this hunter, with the dice of the hunter's own count.
+        if (fx.n != null) p.fxSeq = fx.n;
+        SKILLFX.warcry(g, p, 5.5, 0);
+        SKILLFX.whirlwind(g, p, 4.6, 0xffb347, 0xfff0b0);
+        g.audio.fury();
+        return true;
+      default:
+        return false;
     }
-    for (const key of ['faithT', 'warcryT', 'packT', 'bulwarkT', 'ironT', 'retribT']) if (p[key] > 0) p[key] = Math.max(0, p[key] - dt);
-    updateSkillWorld(g, dt);
   });
 }

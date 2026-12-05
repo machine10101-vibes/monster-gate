@@ -113,6 +113,117 @@ const heads = {
     oval(-10, 8, 1.4, 1.4, 9.9, 0xff3048, true);
     oval(-6, -5, 1.8, 1.8, 8.6, t.glow, true);
   },
+  // Morrowgaunt: a stag's skull of old bone banded in bronze, antler tines branching off the crown, green fire
+  // burning in the eye socket.
+  morrowhammer(form, oval, t) {
+    form([[-16,-6],[-18,2],[-15,9],[-8,13],[2,14],[10,11],[15,4],[14,-4],[8,-9],[-6,-10]], 7, t.horn, t.hornDark);
+    // The long face runs off one side to a blunt muzzle: the striking face.
+    form([[-15,-4],[-24,-3],[-30,1],[-30,7],[-24,9],[-16,6]], 6, t.horn, t.hornDark);
+    form([[-31,0],[-33,3],[-31,8],[-28,8],[-28,1]], 7, t.guard, t.guardHi);
+    form([[-17,-6],[-9,-10],[6,-10],[13,-6],[12,-4],[6,-8],[-9,-8],[-16,-4]], 8, t.guard, t.guardHi);
+    form([[-19,-1],[-17,2],[14,2],[16,-1]], 8, t.guard, t.guardHi);
+    // Antler tines off the crown, one forked.
+    form([[-9,12],[-14,20],[-19,25],[-16,26],[-11,21],[-6,13]], 3, t.horn, t.claw);
+    form([[-13,18],[-10,25],[-8,25],[-10,18]], 3, t.horn, t.claw);
+    form([[1,13],[2,23],[5,30],[7,29],[5,22],[4,13]], 3, t.horn, t.claw);
+    form([[9,10],[15,16],[20,18],[19,15],[13,9]], 3, t.horn, t.claw);
+    form([[12,-3],[20,-5],[24,-1],[20,0],[13,1]], 3, t.horn, t.claw);
+    oval(-8, 4, 4.4, 4, 8.6, t.wrapLo);
+    oval(-8, 4, 2.6, 2.4, 9.4, t.glow, true);
+    oval(-8, 4, 1.2, 1.2, 9.9, t.glow2, true);
+    oval(5, 4, 1.8, 1.8, 8.6, t.glow, true);
+  },
+  // Bellwarden: the crusher claw's knuckle clenched round a bell of verdigris bronze, light in its mouth.
+  bellhammer(form, oval, t) {
+    // The claw: a swollen coral palm closing over the bell, bone knobs along its crown.
+    form([[-16,-6],[-19,2],[-17,10],[-11,15],[-3,17],[6,15],[12,10],[14,3],[11,-4],[4,-9],[-8,-10]], 7, t.wrap, t.wrapHi);
+    form([[-12,12],[-9,19],[-6,13]], 4, t.horn, t.claw);
+    form([[-2,15],[1,21],[3,15]], 4, t.horn, t.claw);
+    form([[6,13],[9,18],[10,11]], 4, t.horn, t.claw);
+    // The fingers wrapping the striking face, bone-white at the tips.
+    form([[-17,-4],[-23,-2],[-27,4],[-26,11],[-22,15],[-22,8],[-19,3],[-15,1]], 5, t.wrapLo, t.horn);
+    form([[-27,6],[-25,13],[-22,15],[-23,10]], 6, t.claw, t.horn);
+    // The bell in its grip, mouth outward, sea-green light inside.
+    form([[2,-2],[8,-4],[15,-3],[19,1],[20,7],[18,11],[13,12],[8,10],[3,6]], 8, t.guard, t.guardHi);
+    form([[15,-1],[19,2],[20,6],[19,10],[16,9],[16,3]], 9, t.guardHi, t.guard);
+    oval(12, 4, 3, 3, 9.4, t.glow, true);
+    oval(13, 4, 1.4, 1.4, 9.9, t.glow2, true);
+    oval(-7, 5, 2.4, 2.4, 7.6, t.glow, true);
+  },
+  // Velthra: a gnarled burl of elm bark, a crimson bloom on each striking face, blackthorn thorns off the crown and spur.
+  velthhammer(form, oval, t) {
+    form([[-16,-4],[-18,3],[-15,10],[-8,14],[0,13],[8,15],[14,10],[17,2],[15,-5],[8,-9],[-2,-8],[-10,-9]], 7, t.wrap, t.wrapLo);
+    form([[-12,12],[-14,21],[-9,14]], 3, t.horn, t.claw);
+    form([[-2,13],[0,24],[3,13]], 3, t.horn, t.claw);
+    form([[7,14],[11,22],[12,12]], 3, t.horn, t.claw);
+    form([[15,-3],[23,-6],[27,-1],[22,-2],[16,3]], 3, t.horn, t.claw);
+    form([[-16,0],[-24,-2],[-29,3],[-24,2],[-17,5]], 3, t.horn, t.claw);
+    form([[-17,-3],[-9,-7],[4,-7],[14,-4],[13,-2],[4,-5],[-9,-5],[-16,-1]], 8, t.hornDark, t.horn);
+    oval(-11, 4, 5, 5, 8.4, t.guard);
+    oval(-11, 4, 3.4, 3.4, 9.2, t.guardHi);
+    oval(-11, 4, 1.6, 1.6, 9.8, t.glow2, true);
+    oval(10, 5, 5, 5, 8.4, t.guard);
+    oval(10, 5, 3.4, 3.4, 9.2, t.guardHi);
+    oval(10, 5, 1.6, 1.6, 9.8, t.glow2, true);
+    oval(0, -2, 1.8, 1.8, 8.6, t.glow, true);
+  },
+  // Skyrend: a block of storm-dark flint in copper caps, a storm eye in a copper band, a crest of copper quills and gold talons round the socket.
+  skyrhammer(form, oval, t) {
+    form([[-20,-6],[-22,0],[-21,7],[-15,11],[15,11],[21,7],[22,0],[20,-6],[13,-9],[-13,-9]], 7, t.dark, t.membrane);
+    form([[-21,-5],[-26,-4],[-28,2],[-26,9],[-21,9],[-20,2]], 8, t.guard, t.guardHi);
+    form([[21,-5],[26,-4],[28,2],[26,9],[21,9],[20,2]], 8, t.guard, t.guardHi);
+    form([[-5,-10],[5,-10],[5,12],[-5,12]], 8, t.guard, t.guardHi);
+    // Copper quills fanning up off the crown, lit at their points.
+    for (const [x, lean, h] of [[-14,-5,9],[-8,-3,13],[0,0,16],[8,3,13],[14,5,9]]) {
+      form([[x-1.6,11],[x+lean-0.6,11+h],[x+lean+0.6,11+h],[x+1.6,11]], 2, t.guard, t.guardHi);
+      oval(x + lean, 11 + h, 1, 1, 2.6, t.glow2, true);
+    }
+    // Gold talons curling down round the socket.
+    form([[-8,-9],[-13,-13],[-14,-19],[-11,-22],[-10,-17],[-5,-11]], 3, t.horn, t.claw);
+    form([[8,-9],[13,-13],[14,-19],[11,-22],[10,-17],[5,-11]], 3, t.horn, t.claw);
+    // The storm eye.
+    oval(0, 1, 4.2, 4.2, 8.6, t.guardHi);
+    oval(0, 1, 3, 3, 9.3, 0xffc828, true);
+    oval(0, 1, 1.3, 1.3, 9.9, t.glow2, true);
+    // A lightning sigil on each copper cap.
+    form([[-25,8],[-23,3],[-25,2],[-23,-3],[-24,2],[-22,3],[-24,8]], 9, t.glow, t.glow2, true);
+    form([[25,8],[23,3],[25,2],[23,-3],[24,2],[22,3],[24,8]], 9, t.glow, t.glow2, true);
+  },
+  // Quagmaw: a lump of rusted bog iron grown over with peat and barnacles round a drowned lantern burning in each
+  // face, gator teeth along its crown and spur, and grave reeds sprouting from the top.
+  quaghammer(form, oval, t) {
+    form([[-15,-6],[-18,1],[-15,9],[-7,12],[3,11],[11,12],[16,5],[16,-4],[9,-9],[-1,-7],[-9,-9]], 7, t.guard, t.guardHi);
+    form([[-17,-2],[-10,-6],[2,-5],[14,-3],[15,1],[3,-2],[-9,-3],[-16,1]], 8, t.wood, t.wrapLo);
+    form([[-13,8],[-6,11],[4,10],[12,10],[11,13],[3,13],[-6,14],[-12,12]], 8, t.wrap, t.membraneHi);
+    for (const x of [-12, -6, 0, 6, 12]) form([[x - 2,12],[x,19 + (x === 0 ? 3 : 0)],[x + 2,12]], 3, t.horn, t.hornDark);
+    form([[16,-2],[24,-5],[28,0],[23,-1],[16,3]], 3, t.horn, t.claw);
+    form([[-17,0],[-24,-3],[-28,2],[-24,2],[-17,5]], 3, t.horn, t.claw);
+    for (const [x, h] of [[-4, 23], [-2, 26], [2, 22]]) form([[x - 1,13],[x,h],[x + 1,13]], 1.6, t.string, t.wood);
+    form([[-3,22],[-2,27],[-1,22]], 2.6, t.wood, t.wood);
+    oval(-9, 2, 4.8, 4.8, 8.4, t.guard);
+    oval(-9, 2, 3.2, 3.2, 9.2, t.glow, true);
+    oval(-9, 2, 1.5, 1.5, 9.8, t.glow2, true);
+    oval(8, 2, 4.8, 4.8, 8.4, t.guard);
+    oval(8, 2, 3.2, 3.2, 9.2, t.glow, true);
+    oval(8, 2, 1.5, 1.5, 9.8, t.glow2, true);
+    oval(-14, 7, 1.4, 1.4, 8.8, t.edge);
+    oval(13, -5, 1.2, 1.2, 8.8, t.edge);
+  },
+  // Grimthresh: a block of old ash hooped in rusted iron, pitchfork tines off the crown, a sickle hooked off one
+  // face and a coal burning in a wicker knot at its heart.
+  grimhammer(form, oval, t) {
+    form([[-16,-7],[-17,0],[-16,9],[-12,11],[12,11],[16,9],[17,0],[16,-7],[12,-9],[-12,-9]], 7, t.wood, t.wrapLo);
+    form([[-13,-10],[-10,-10],[-10,12],[-13,12]], 8, t.hornDark, t.horn);
+    form([[10,-10],[13,-10],[13,12],[10,12]], 8, t.hornDark, t.horn);
+    form([[-9,11],[-8,22],[-7,11]], 3, t.horn, t.edge);
+    form([[-1,11],[0,25],[1,11]], 3, t.horn, t.edge);
+    form([[7,11],[8,22],[9,11]], 3, t.horn, t.edge);
+    form([[16,2],[24,6],[28,12],[25,13],[21,8],[16,6]], 3, t.horn, t.edge);
+    form([[-16,-2],[-22,-5],[-25,-11],[-22,-11],[-19,-7],[-16,-5]], 3, t.horn, t.edge);
+    oval(0, 1, 5.6, 5.6, 8.4, t.guard);
+    oval(0, 1, 3.8, 3.8, 9.0, t.guardHi);
+    oval(0, 1, 2.2, 2.2, 9.6, t.glow2, true);
+  },
   // Varkarn's own rare drop: a burning shard of the living vein clamped between gold-banded chitin plates,
   // a tusk sweeping off each face, horn spikes over the crystal and a ruby eye on either cheek.
   varkarnhammer(form, oval, t) {
@@ -225,9 +336,11 @@ const heads = {
 };
 
 export function monsterHandHammers(kit) {
-  const { budge, dark, frost, volcanum, iron, orc, tide, vark } = kit.THEMES;
+  const { budge, dark, frost, volcanum, iron, orc, tide, vark, morrow, bell, velth, skyr } = kit.THEMES;
+  const { quag, grim } = kit.THEMES;
   const grips = {
-    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, varkarnhammer: vark,
+    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, morrowhammer: morrow, bellhammer: bell, velthhammer: velth, skyrhammer: skyr, grimhammer: grim, varkarnhammer: vark,
+    quaghammer: quag,
     rexhammer: orc, holyhammer: iron, tigerhammer: budge, raptorhammer: orc,
     piratehammer: iron, cursedhammer: orc, sandwormhammer: orc,
     scorpionhammer: orc, orcwarhammer: orc, demonhammer: volcanum, wardenhammer: iron,

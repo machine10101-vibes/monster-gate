@@ -50,7 +50,7 @@ The first client message must be `hello` within 5 seconds, with `token` set to t
 
 The server verifies it with, in order: `SUPABASE_JWT_SECRET` (HS256), JWKS at `SUPABASE_URL/auth/v1/.well-known/jwks.json`, or `GET /auth/v1/user` with `SUPABASE_ANON_KEY`. A missing or invalid token is `error` `auth` and the socket is closed.
 
-Guests never get a welcome. The client should call `setStatus('offline')` and toast *"Sign in to hunt online. Guests stay solo."*
+Guests never get a welcome. The client shows its sign-in window with *"Sign in to hunt online."*
 
 Local smoke tests may set `ALLOW_DEV_TOKENS=1` and use `dev:<user-uuid>` or `dev:<user-uuid>:Name`. Do not enable this in production.
 
@@ -195,7 +195,7 @@ A hunter with no frames for 30 s is disconnected.
 { "v": 1, "type": "welcome", "protocol": 1, "tickHz": 15, "aoi": 96, "aoiNear": 32, "farHz": 4, "zoneCap": 150, "resumeToken": "…", "resumed": false, "you": { "id": "u_…", "name": "Hunter", "guest": false, "user_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" }, "features": ["friends", "party", "whisper", "block"] }
 ```
 
-`features` is always that list, in that order, so the client can leave Online-only mode. `you.user_id` is the account id from the login token (`auth.users.id`), never a wallet address. After `welcome` the server also pushes `friend_list` and `party_state` (`party: null` when the hunter is not in a party).
+`world_ms` is the world clock (server milliseconds). Every client sets the hour of the day, the cloud drift and the village folk's comings and goings by it (`src/world/worldClock.js`), so hunters in the same place see the same sky. `features` is always that list, in that order, so the client can leave Online-only mode. `you.user_id` is the account id from the login token (`auth.users.id`), never a wallet address. After `welcome` the server also pushes `friend_list` and `party_state` (`party: null` when the hunter is not in a party).
 
 ### snapshot
 
@@ -239,8 +239,22 @@ AOI patch. Nearby hunters (≤ 32 units) are considered at 15 Hz; the outer ring
 ### pong
 
 ```json
-{ "v": 1, "type": "pong", "t": 1731500000000 }
+{ "v": 1, "type": "pong", "t": 1731500000000, "world_ms": 1731500000042 }
 ```
+
+`t` echoes the ping; `world_ms` is the world clock when the server answered (the client halves out the round trip).
+
+### ceiling_spikes
+
+```json
+{ "v": 1, "type": "ceiling_spikes", "id": "volcanum_0", "den": "volcano", "at": 1731500000042, "s": [[1026.4, 838.1, 0, 2.31, 1.12], [1029.9, 841.7, 0.16, 5.02, 0.97]] }
+```
+
+A volley of Volcanum's (`den: "volcano"`) or the Yeti King's (`den: "ice"`) ceiling spikes, rolled by World 1 and sent
+to every hunter whose area holds the lord. `at` is the world clock when it was rolled; each spike is
+`[x, z, delay, rot, scale]`: its circle shows `delay` seconds after `at` and it shatters `CEILING_SPIKES.warn` seconds
+later (src/data/ceilingSpikes.js). The server judges the hits itself when each spike shatters: a hunter inside the
+circle gets a `monster_hit` from the lord carrying `kx`, `kz` (the spike) and `kn` (knock-back strength).
 
 ### friend_request / friend_accept / friend_decline / friend_remove / friend_list
 
@@ -455,3 +469,37 @@ or fails. The coordinates only check whether the client and server agree;
 World 1 saves its own accepted pose. A temporary Rift or arena uses its
 server-owned return location. A failed or stale checkpoint leaves the client
 signed in so it can retry without losing the local save.
+
+## Ground items (server/ground.js)
+
+Stacks dropped from the bag on World 1 are World 1's: every hunter in view sees the same stack in the same place, and a
+hunter who walks up later sees what still lies there.
+
+- `ground_drop` `{ kind: good|part|material|gear|held, item, qty, request_id }`: checked with `cleanGroundDrop`
+  (known items only, whole numbers, gear one at a time, at most 999), at most 30 stacks per hunter and 800 in the
+  world, 3 a second (burst 8). For a signed-in hunter the stack leaves World 1's record inside the market's serial
+  chain (the same chain as Exchange and trades, so a drop cannot race a trade). Replies `social_result`
+  `{ ok, ground_id, shared }`; on refusal `code` is `ground_*`.
+  - `shared: true` (anyone signed in may take it) only when the record held the whole stack and the item can be paid
+    by `grant_world_reward` (goods, materials and the boss-drop gear list; any gear once migration
+    20261205210000_world_reward_ground_items.sql is applied and the server runs with `GROUND_GEAR_GRANTS=1`).
+  - Otherwise (a guest, a potion World 1 keeps no count of, more than the record held) the stack is shown to everyone
+    but only its dropper can pick it up, and what the record gave up is paid back to them.
+- `ground_take` `{ ground_id, request_id }`: within 4.5 units, after it has sat 1.5 s (its dropper may take it at
+  once). Once only: the stack is marked while it is paid, then paid with `grantOnce` under reward id
+  `ground:<id>` (unique, so a retry or a second taker can never be paid twice).
+- Server to client: `ground_item` `{ id, kind, item, qty, x, y, z, fx, fz, age, shared, mine, by }` when a stack comes
+  into view (age in ms since the drop, so the toss and bob line up); `ground_gone` `{ id, taker }` when it is taken
+  (`taker` absent when it crumbled away) or `{ id, away: true }` when it left view; `ground_taken`
+  `{ id, kind, item, qty }` to the hunter who got it. Stacks crumble after 3 minutes. World 1 keeps them in memory
+  only: a restart clears the ground.
+
+## Act additions (src/net/hunterAct.js)
+
+- `sc: 1` while the hunter has a storage crate open: the lid stands open on every screen within 4.8 units.
+- `pe[10]`: the pet's stride (where its legs are in their cycle, radians 0..2π). Acts from older clients with ten
+  elements still pass.
+- `hunter_fx` `{ k: 'guard', a: 'barrier'|'phase', ... }` also counts on World 1: the guard must be worn (gear_report
+  `ench`), follow a monster's blow within 1.5 s, and is limited by a credit that grows only by the worn chance on each
+  blow (at most 2 banked). Mana Shield then lowers the next 3 s of monster damage (up to 30%), Phase makes the
+  hunter untouchable by monsters for its time (at most 1.5 s).

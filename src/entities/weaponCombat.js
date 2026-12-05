@@ -4,7 +4,7 @@ import { METALS } from '../data/metals.js';
 const has = (value, pattern) => pattern.test(String(value || '').toLowerCase());
 const ONE_HANDED_HAMMERS = new Set([
   'squirehammer',
-  'budgemaul', 'darkhammer', 'yetihammer', 'volchammer', 'grandhammer', 'varkhammer', 'varkarnhammer', 'rexhammer', 'holyhammer',
+  'budgemaul', 'darkhammer', 'yetihammer', 'volchammer', 'grandhammer', 'varkhammer', 'morrowhammer', 'bellhammer', 'velthhammer', 'skyrhammer', 'grimhammer', 'varkarnhammer', 'quaghammer', 'rexhammer', 'holyhammer',
   'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer',
   'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer',
   ...METALS.map((metal) => `${metal.id}onehammer`),
@@ -18,9 +18,9 @@ export function weaponFamily(item = {}, heldKind = item.held || '') {
   if (style === 'staff' || has(held, /staff/)) return 'staff';
   if (has(held, /wand|tome|book/)) return 'magic';
   if (has(held, /scythe/)) return 'scythe';
-  if (has(held, /spear|pike|lance/)) return 'spear';
+  if (has(held, /spear|pike|lance|glaive/)) return 'spear';
   if (/dual|claws/.test(held) || style === 'dual') return 'dual';
-  if (style === 'twohand' || held === 'volcanumwing') return 'heavy';
+  if (style === 'twohand' || held === 'volcanumwing' || held === 'bellwardenclaw') return 'heavy';
   if (has(held, /hammer|maul/) && (style === 'swordshield' || ONE_HANDED_HAMMERS.has(held))) return 'hammer';
   if (has(held, /hammer|maul|greatsword|cleaver|axe/) || style === 'twohand') return 'heavy';
   if (style === 'swordshield' || has(held, /sword|blade|cutlass|saber/)) return 'sword';
@@ -43,4 +43,19 @@ export function blocksShield(item) {
 
 export function isTwoHandedFamily(family) {
   return ['heavy', 'spear', 'scythe', 'bow', 'crossbow', 'staff'].includes(family);
+}
+
+/**
+ * Whether a melee swing from `pos` facing `f` (unit), with `reach` and the weapon's arc (`around`: a full circle),
+ * lands on monster `m`. The local hunter's contact frame (Player.doAttackHit) and another hunter's figure
+ * (src/net/remoteFx.js, for the hit sound) use the same test.
+ */
+export function swingReaches(m, pos, f, it, reach, around = false) {
+  if (!m || m.dead || (m.hover || 0) > 2.5) return false;
+  const dx = m.x - pos.x;
+  const dz = m.z - pos.z;
+  const d = Math.hypot(dx, dz);
+  if (d > reach + m.radius) return false;
+  const dot = (dx * f.x + dz * f.z) / (d || 1);
+  return !(!around && dot < Math.cos(it.arc / 2) && d > m.radius + 0.4);
 }

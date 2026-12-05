@@ -38,6 +38,8 @@ export class WorldTrade {
   }
 
   serial(fn) {
+    // Swaps share the Exchange's chain, so a bag drop (server/ground.js) never reads a record a swap is changing.
+    if (this.world.market?.serial) return this.world.market.serial(fn);
     const run = this.chain.then(fn, fn);
     this.chain = run.catch(() => {});
     return run;

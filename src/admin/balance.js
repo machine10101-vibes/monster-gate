@@ -56,6 +56,9 @@ function loadCatalog() {
         // Every piece can carry stat bonuses: armor, weapons, necklaces, rings and capes alike.
         for (const { field, key } of GEAR_BONUS_FIELDS) base[field] = Number(g.bonus?.[key]) || 0;
         for (const { field } of GEAR_REQ_FIELDS) base[field] = Number(g[field]) || 0;
+        // The Smithing level to see and forge it: only pieces the forge makes have one.
+        const forged = !g.found && Object.keys(g.recipe || {}).length > 0;
+        if (forged) base.reqSmith = Number(g.reqSmith) || 1;
         return { id: g.id, name: g.name, type: g.type === 'weapon' ? 'weapon' : 'armor', sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base };
       });
       const names = new Map(cat.MONSTERS.map((m) => [m.id, m.name]));
@@ -148,7 +151,13 @@ export async function mountBalance(stage, session) {
   /** A monster's level as the game will use it: the edit, else its custom default, else the built-in level. */
   const levelOf = (c) => Number(rowDraft('monsters', c.id).level ?? rowDefault('monsters', c.id).level ?? c.base.level) || 0;
   /** The card's subtitle: monsters show their current level, not the built-in one. */
-  const subOf = (c) => (ui.section === 'monsters' ? `Lv ${levelOf(c)}` : c.sub || '');
+  /** A forged piece's Smithing level as the game will use it, the same way. */
+  const smithOf = (c) => Number(rowDraft('gear', c.id).reqSmith ?? rowDefault('gear', c.id).reqSmith ?? c.base.reqSmith) || 0;
+  const subOf = (c) => {
+    if (ui.section === 'monsters') return `Lv ${levelOf(c)}`;
+    if (ui.section === 'gear' && c.base.reqSmith != null) return `${c.sub || ''} · Smithing ${smithOf(c)}`;
+    return c.sub || '';
+  };
 
   function cards() {
     const q = ui.q.trim().toLowerCase();
@@ -272,11 +281,16 @@ export async function mountBalance(stage, session) {
       return `${head}${block('Parts', parts)}${block('Gear', gearRows)}`;
     }
     const fields = ui.section === 'monsters' ? MONSTER_FIELDS : GEAR_FIELDS;
-    const inputs = Object.entries(fields).filter(([, spec]) => !spec.req && !spec.bonus).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
+    const inputs = Object.entries(fields).filter(([, spec]) => !spec.req && !spec.bonus && !spec.smith).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
     if (ui.section !== 'gear') return `${head}<div class="bal-fields">${inputs}</div>`;
     const reqs = Object.entries(fields).filter(([, spec]) => spec.req).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
     const bonuses = Object.entries(fields).filter(([, spec]) => spec.bonus).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
+    const smith = card.base.reqSmith != null
+      ? `<h4>Forging <small>Smithing level a hunter needs to see this piece at the forge and make it (1–99)</small></h4>
+      <div class="bal-fields bal-smith">${fieldHtml(ui.section, card.id, 'reqSmith', fields.reqSmith, card.base.reqSmith)}</div>`
+      : '<h4>Forging <small>not made at the forge (a drop or starter piece), so it has no Smithing level</small></h4>';
     return `${head}<div class="bal-fields">${inputs}</div>
+      ${smith}
       <h4>Bonuses <small>added to the wearer's stats while it is worn (0 = none)</small></h4>
       <div class="bal-fields bal-bonus">${bonuses}</div>
       <h4>Requirements <small>level needed in each stat to use it (0 = none)</small></h4>
@@ -398,8 +412,8 @@ export async function mountBalance(stage, session) {
       badge.hidden = !n;
       badge.textContent = n ? `${n} edited` : '';
     }
-    // The level in the card and the header follows the box; the list re-sorts on its next redraw.
-    if (card && ui.section === 'monsters') {
+    // The level (or a piece's Smithing level) in the card and the header follows the box; the list re-sorts on its next redraw.
+    if (card && (ui.section === 'monsters' || (ui.section === 'gear' && f === 'reqSmith'))) {
       const sub = root.querySelector(`.bal-card[data-id="${cssId(id)}"] .bal-card-text small`);
       if (sub) sub.textContent = subOf(card);
       const head = root.querySelector('.bal-hero-text small');

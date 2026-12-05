@@ -1,6 +1,8 @@
 import { PHOENIX_COOLDOWN, armorGuards, enchantMods } from '../data/enchanting.js';
 import { fireExplosion, holyBurst, iceBurst, lightningArc, toxinPuff, voidBurst, zapBurst } from './skillfx.js';
 import { tickEnchantAura } from './enchantFx.js';
+import { actorDice, sparkDice } from '../engine/sparkDice.js';
+import { diceBox } from '../engine/diceBox.js';
 
 /**
  * Enchantments in play: stat mods are read by skillMods (src/systems/skillcast.js). This module runs what happens on
@@ -10,7 +12,10 @@ import { tickEnchantAura } from './enchantFx.js';
  */
 
 const TAU = Math.PI * 2;
-const R = (a, b) => a + Math.random() * (b - a);
+// The looks roll dice every screen agrees on (the struck foe's spot, the hunter's World 1 id); the proc chances
+// (onEnchantHit, onEnchantHurt) are the hunter's own screen's to roll, and are told to the others as they land.
+const D = diceBox('enchanting');
+const R = D.R;
 
 export function refreshEnchants(game) {
   const worn = game.progress?.wornEnchants || { weapon: null, armor: [], all: [] };
@@ -26,6 +31,16 @@ export function refreshEnchants(game) {
 }
 
 const st = (game) => game.enchantState || refreshEnchants(game);
+
+/** Tell other hunters nearby about a flourish drawn here (src/net/hunterFx.js). Another hunter's stand-in game has no mmo. */
+const tell = (game, fx) => game.mmo?.sendHunterFx?.(fx);
+const r2 = (v) => Math.round(v * 100) / 100;
+
+/** Regeneration's mending: green sparks off the hunter. */
+export function regenFx(game) {
+  const p = game.player;
+  game.vfx?.sparks?.(p.pos.x, p.pos.y + 1.2, p.pos.z, [0x5af07a, 0xc8ffd0], 5, 1.2, 0.06, 0.6, -2);
+}
 
 /* ------------------------------------------------------------------ per frame */
 
@@ -48,7 +63,8 @@ export function tickEnchants(game, dt) {
       rt.regen = 0;
       if (p.hp < p.maxHp) {
         p.heal(s.mods.regen);
-        game.vfx?.sparks?.(p.pos.x, p.pos.y + 1.2, p.pos.z, [0x5af07a, 0xc8ffd0], 5, 1.2, 0.06, 0.6, -2);
+        regenFx(game);
+        tell(game, { k: 'regen' });
       }
     }
   }
@@ -80,10 +96,12 @@ function drainStream(game, m, colors) {
   const v = game.vfx;
   const x = m.x, y = m.y + 1 + (m.hover || 0), z = m.z;
   const tx = p.pos.x - x, ty = p.pos.y + 1.2 - y, tz = p.pos.z - z;
-  for (let i = 0; i < v.n(10); i++) {
-    const t = R(1.2, 2);
-    v.spark(x + R(-0.2, 0.2), y + R(-0.2, 0.2), z + R(-0.2, 0.2), tx * t, ty * t + R(0, 1), tz * t, colors[i % colors.length], R(0.06, 0.1), 0.45, 0, 0);
-  }
+  D.use(sparkDice(x, z, colors, 10, 3), () => {
+    for (let i = 0; i < v.n(10); i++) {
+      const t = R(1.2, 2);
+      v.spark(x + R(-0.2, 0.2), y + R(-0.2, 0.2), z + R(-0.2, 0.2), tx * t, ty * t + R(0, 1), tz * t, colors[i % colors.length], R(0.06, 0.1), 0.45, 0, 0);
+    }
+  });
 }
 
 /** Each proc: what it does and how it looks. (x, y, z) is the struck foe's chest. */
@@ -171,11 +189,13 @@ const PROC = {
     const p = game.player;
     // A cone of dragon breath from the hunter through the foe.
     const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz) || 1;
-    for (let i = 0; i < v.n(18); i++) {
-      const a = Math.atan2(dz, dx) + R(-0.4, 0.4);
-      const sp = R(6, 11);
-      v.spark(p.pos.x + (dx / d) * 0.8, p.pos.y + 1.3, p.pos.z + (dz / d) * 0.8, Math.cos(a) * sp, R(-0.5, 1.5), Math.sin(a) * sp, i % 3 ? 0xff9a1a : 0xffe060, R(0.1, 0.18), 0.45, -1, 1.5);
-    }
+    D.use(sparkDice(x, z, 'dragon', 18), () => {
+      for (let i = 0; i < v.n(18); i++) {
+        const a = Math.atan2(dz, dx) + R(-0.4, 0.4);
+        const sp = R(6, 11);
+        v.spark(p.pos.x + (dx / d) * 0.8, p.pos.y + 1.3, p.pos.z + (dz / d) * 0.8, Math.cos(a) * sp, R(-0.5, 1.5), Math.sin(a) * sp, i % 3 ? 0xff9a1a : 0xffe060, R(0.1, 0.18), 0.45, -1, 1.5);
+      }
+    });
     fireExplosion(game, x, y, z, 1.6);
     bonusHit(game, m, dmg * pw);
     if (!m.dead) m.afflict('burn', 5, Math.max(1, dmg * 0.2));
@@ -187,10 +207,12 @@ const PROC = {
     v.prism(x, gy, z, { w: 0.35, h: 9, segs: 4, color: 0xc8b0ff, core: 0xffffff, rise: 0.04, hold: 0.06, fall: 0.3, taper: 0.2, alpha: 0.6 });
     holyBurst(game, x, y, z, 1.4);
     v.ring(x, gy + 0.12, z, { color: 0xe0d0ff, r0: 0.3, r1: 3, life: 0.45, thick: 0.18, fill: 0.2 });
-    for (let i = 0; i < v.n(10); i++) {
-      const a = (i / 10) * TAU;
-      v.spark(x, gy + 0.4, z, Math.cos(a) * 4, R(2, 5), Math.sin(a) * 4, i % 2 ? 0xffffff : 0xc8b0ff, 0.1, 0.6, 9, 0.6);
-    }
+    D.use(sparkDice(x, z, 'star', 10), () => {
+      for (let i = 0; i < v.n(10); i++) {
+        const a = (i / 10) * TAU;
+        v.spark(x, gy + 0.4, z, Math.cos(a) * 4, R(2, 5), Math.sin(a) * 4, i % 2 ? 0xffffff : 0xc8b0ff, 0.1, 0.6, 9, 0.6);
+      }
+    });
     bonusHit(game, m, dmg * pw);
     for (const o of near(game, m, 3)) bonusHit(game, o, dmg * pw * 0.5);
   },
@@ -221,6 +243,26 @@ const PROC = {
 };
 
 /**
+ * A weapon enchantment's proc as another hunter's screen shows it: the same effect, on the same foe (or at the point
+ * their screen struck when this screen has no such monster). `game` is a looks-only stand-in (src/net/remoteFx.js).
+ */
+export function enchantProcFx(game, type, m, x, y, z) {
+  if (!PROC[type] || !m) return false;
+  // Soul Reaper only shows on a foe low enough to reap: the hunter's screen already found it so.
+  const foe = type === 'reap' ? Object.assign(Object.create(m), { hp: 0 }) : m;
+  game._enchProc = true;
+  const rare = game._rareProc;
+  game._rareProc = true;
+  try {
+    PROC[type](game, foe, 1, 0, x, y, z);
+  } finally {
+    game._enchProc = false;
+    game._rareProc = rare;
+  }
+  return true;
+}
+
+/**
  * Called for every landed weapon or spell hit (not damage over time): lifesteal, then the weapon enchantment's proc.
  * Returns the proc type that fired, or null.
  */
@@ -246,6 +288,7 @@ export function onEnchantHit(game, m, dmg, kind, rand = Math.random) {
     game._rareProc = rare;
   }
   if (out === false) return null;
+  tell(game, { k: 'ench', a: proc.type, ...(m.serverId ? { m: String(m.serverId) } : {}), p: [r2(x), r2(y), r2(z)] });
   if (out !== 'quiet') game.hud?.floatText?.(...game.screenOf(x, y + 0.9, z), e.name, 'crit');
   return proc.type;
 }
@@ -266,49 +309,59 @@ function nearestFoe(game, x, z, r = 4) {
   return best;
 }
 
+/**
+ * One armor guard answering a blow from (fromX, fromZ): what it does and how it looks. `g` is { power, enchant }.
+ * Another hunter's screen calls it on its looks-only stand-in game, where nothing it does can hurt or heal.
+ */
+export function fireGuard(game, type, g, fromX, fromZ) {
+  const p = game.player;
+  const lvl = game.progress?.hunterLevel || 1;
+  const px = p.pos.x, py = p.pos.y + 1.1, pz = p.pos.z;
+  const say = (text) => game.hud?.floatText?.(...game.screenOf(px, py + 1.4, pz), text, 'gold');
+  const foe = nearestFoe(game, fromX, fromZ);
+  if (type === 'thorns') {
+    if (!foe) return false;
+    game.vfx.sparks(foe.x, foe.y + 1, foe.z, g.enchant?.id === 'aegis' ? [0xffe680, 0xffffff] : [0x8ac040, 0x3a5a18], 10, 4, 0.07, 0.4, 6);
+    game.retaliate?.(fromX, fromZ, Math.round(g.power * (1 + lvl * 0.1)), 'spell');
+  } else if (type === 'chill') {
+    if (!foe) return false;
+    iceBurst(game, foe.x, foe.y + 1, foe.z, 0.7);
+    game.retaliate?.(fromX, fromZ, 0, 'chill');
+  } else if (type === 'burn') {
+    if (!foe) return false;
+    fireExplosion(game, foe.x, foe.y + 1, foe.z, 0.6);
+    foe.afflict('burn', 4, Math.max(1, g.power * (1 + lvl * 0.05)));
+  } else if (type === 'shock') {
+    if (!foe) return false;
+    lightningArc(game, { x: px, y: py, z: pz }, { x: foe.x, y: foe.y + 1 + (foe.hover || 0), z: foe.z });
+    game.retaliate?.(fromX, fromZ, Math.round(g.power * (1 + lvl * 0.1)), 'spell');
+  } else if (type === 'barrier') {
+    p.enchBarrierT = 3;
+    game.vfx.ring(px, py, pz, { axis: 'cam', color: 0x6fb8ff, r0: 0.3, r1: 1.4, life: 0.5, thick: 0.18, fill: 0.15 });
+    game.vfx.sparks(px, py, pz, [0x6fb8ff, 0xc8e8ff], 10, 2.5, 0.06, 0.5, 0);
+    say('Mana Shield');
+  } else if (type === 'heal') {
+    const got = mend(game, g.power);
+    game.vfx.sparks(px, py, pz, [0xff9ad8, 0x9af0a0, 0xffffff], 12, 2, 0.07, 0.7, -2);
+    if (got > 0) say('+' + got);
+  } else if (type === 'phase') {
+    p.invuln = Math.max(p.invuln || 0, g.power);
+    game.vfx.glow(px, py, pz, 0xc0b8ff, 2.4, 0.6, { grow: 0.6, gain: 0.5 });
+    say('Phased');
+  } else return false;
+  return true;
+}
+
 /** Called after the hunter takes a blow from (fromX, fromZ). Rolls each armor guard. */
 export function onEnchantHurt(game, fromX, fromZ, rand = Math.random) {
   const s = st(game);
   const p = game.player;
   if (!p || p.dead) return [];
   const fired = [];
-  const lvl = game.progress?.hunterLevel || 1;
-  const px = p.pos.x, py = p.pos.y + 1.1, pz = p.pos.z;
-  const say = (text) => game.hud?.floatText?.(...game.screenOf(px, py + 1.4, pz), text, 'gold');
   for (const [type, g] of Object.entries(s.guards)) {
     if (rand() >= g.chance) continue;
     fired.push(type);
-    const foe = nearestFoe(game, fromX, fromZ);
-    if (type === 'thorns') {
-      if (!foe) continue;
-      game.vfx.sparks(foe.x, foe.y + 1, foe.z, g.enchant?.id === 'aegis' ? [0xffe680, 0xffffff] : [0x8ac040, 0x3a5a18], 10, 4, 0.07, 0.4, 6);
-      game.retaliate?.(fromX, fromZ, Math.round(g.power * (1 + lvl * 0.1)), 'spell');
-    } else if (type === 'chill') {
-      if (!foe) continue;
-      iceBurst(game, foe.x, foe.y + 1, foe.z, 0.7);
-      game.retaliate?.(fromX, fromZ, 0, 'chill');
-    } else if (type === 'burn') {
-      if (!foe) continue;
-      fireExplosion(game, foe.x, foe.y + 1, foe.z, 0.6);
-      foe.afflict('burn', 4, Math.max(1, g.power * (1 + lvl * 0.05)));
-    } else if (type === 'shock') {
-      if (!foe) continue;
-      lightningArc(game, { x: px, y: py, z: pz }, { x: foe.x, y: foe.y + 1 + (foe.hover || 0), z: foe.z });
-      game.retaliate?.(fromX, fromZ, Math.round(g.power * (1 + lvl * 0.1)), 'spell');
-    } else if (type === 'barrier') {
-      p.enchBarrierT = 3;
-      game.vfx.ring(px, py, pz, { axis: 'cam', color: 0x6fb8ff, r0: 0.3, r1: 1.4, life: 0.5, thick: 0.18, fill: 0.15 });
-      game.vfx.sparks(px, py, pz, [0x6fb8ff, 0xc8e8ff], 10, 2.5, 0.06, 0.5, 0);
-      say('Mana Shield');
-    } else if (type === 'heal') {
-      const got = mend(game, g.power);
-      game.vfx.sparks(px, py, pz, [0xff9ad8, 0x9af0a0, 0xffffff], 12, 2, 0.07, 0.7, -2);
-      if (got > 0) say('+' + got);
-    } else if (type === 'phase') {
-      p.invuln = Math.max(p.invuln || 0, g.power);
-      game.vfx.glow(px, py, pz, 0xc0b8ff, 2.4, 0.6, { grow: 0.6, gain: 0.5 });
-      say('Phased');
-    }
+    if (fireGuard(game, type, g, fromX, fromZ) && g.enchant?.id) tell(game, { k: 'guard', a: type, e: g.enchant.id, p: [r2(fromX), 0, r2(fromZ)] });
   }
   return fired;
 }
@@ -321,14 +374,23 @@ export function phoenixRebirth(game) {
   game.phoenixCd = PHOENIX_COOLDOWN;
   p.hp = Math.max(1, Math.round(p.maxHp * s.phoenix));
   p.invuln = Math.max(p.invuln || 0, 2);
+  phoenixFx(game);
+  tell(game, { k: 'phoenix' });
+  game.hud?.banner?.('Phoenix', 'Reborn from the flames', 2000);
+  return true;
+}
+
+/** Phoenix's burst of fire round a hunter reborn. */
+export function phoenixFx(game) {
+  const p = game.player;
   const x = p.pos.x, y = p.pos.y + 1, z = p.pos.z;
   fireExplosion(game, x, y, z, 1.8);
   const v = game.vfx;
   v.prism(x, y - 1, z, { w: 0.9, h: 5, segs: 6, color: 0xff8a1a, core: 0xfff0a0, rise: 0.06, hold: 0.25, fall: 0.5, taper: 0.4, alpha: 0.6 });
-  for (let i = 0; i < v.n(16); i++) {
-    const a = (i / 16) * TAU;
-    v.spark(x, y, z, Math.cos(a) * 3, R(3, 6), Math.sin(a) * 3, i % 2 ? 0xffd040 : 0xff4a10, 0.12, 0.9, 4, 0.6);
-  }
-  game.hud?.banner?.('Phoenix', 'Reborn from the flames', 2000);
-  return true;
+  D.use(actorDice(p, 'phoenix'), () => {
+    for (let i = 0; i < v.n(16); i++) {
+      const a = (i / 16) * TAU;
+      v.spark(x, y, z, Math.cos(a) * 3, R(3, 6), Math.sin(a) * 3, i % 2 ? 0xffd040 : 0xff4a10, 0.12, 0.9, 4, 0.6);
+    }
+  });
 }

@@ -98,6 +98,36 @@ export const GEAR_DROPS = {
     { id: 'grandiosestaff', chance: 0.01 },
     { id: 'grandiosering', chance: 0.01 },
   ],
+  // Morrowgaunt's two rare drops: Gravelight (a great scythe of its antler) and its Barrowlight Ring, one kill in a hundred each.
+  morrowgaunt: [
+    { id: 'morrowgauntscythe', chance: 0.01 },
+    { id: 'morrowgauntring', chance: 0.01 },
+  ],
+  // Bellwarden's two rare drops: its Cutting Claw (a greatsword) and its Knell (a necklace), one kill in a hundred each.
+  bellwarden: [
+    { id: 'bellwardenclaw', chance: 0.01 },
+    { id: 'bellwardenknell', chance: 0.01 },
+  ],
+  // Velthra's two rare drops: her Scythe and the Bloom from her crown, one kill in a hundred each.
+  velthra: [
+    { id: 'velthrascythe', chance: 0.01 },
+    { id: 'velthrabloom', chance: 0.01 },
+  ],
+  // Skyrend's two rare drops: Pinionbolt (a glaive of its pinion) and the Eye of the Tempest, one kill in a hundred each.
+  skyrend: [
+    { id: 'skyrendglaive', chance: 0.01 },
+    { id: 'skyrendeye', chance: 0.01 },
+  ],
+  // Quagmaw's two rare drops: the gator head's Jawspear and a Wisp-Lantern off her back, one kill in a hundred each.
+  quagmaw: [
+    { id: 'quagmawspear', chance: 0.01 },
+    { id: 'quagmawlantern', chance: 0.01 },
+  ],
+  // Grimthresh's two rare drops: his Scythe and the Lantern of the Last Sheaf, one kill in a hundred each.
+  grimthresh: [
+    { id: 'grimthreshscythe', chance: 0.01 },
+    { id: 'grimthreshlantern', chance: 0.01 },
+  ],
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);

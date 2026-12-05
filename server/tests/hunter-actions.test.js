@@ -83,3 +83,53 @@ test('a gear report dresses the hunter for everyone at once, and a class skill c
     await srv.close();
   }
 });
+
+test('gear newer than the server still shows as the hunter sees it, and each swing is told to those nearby', async () => {
+  const { srv, a, b, aMsgs, bMsgs, idB } = await two();
+  try {
+    // A site published ahead of the server sends ids this build has never heard of.
+    b.send(encode('gear_report', {
+      weapon: 'tomorrowscythe', armor: { helm: 'copperhelm', chest: 'tomorrowchest', legs: 'tomorrowlegs' }, cls: 'warrior',
+      show: { held: 'tomorrowscythe', armor: { helm: 'forged', chest: 'tomorrow', legs: '<b>bad</b>' } },
+    }));
+    const seen = () => aMsgs.flatMap((m) => (m.type === 'delta' ? m.upsert || [] : [])).filter((p) => p.id === idB);
+    await waitUntil(() => seen().some((p) => p.held === 'tomorrowscythe'));
+    const row = seen().reverse().find((p) => p.armor);
+    assert.deepEqual(row.armor, { helm: 'copper', chest: 'tomorrow' }, 'known gear keeps the catalog look; unknown gear takes the hunter\'s, when it is a plain id');
+    b.send(encode('swing', { combo: 2, dur: 0.6 }));
+    await waitUntil(() => aMsgs.some((m) => m.type === 'swing'));
+    const swing = aMsgs.find((m) => m.type === 'swing');
+    assert.equal(swing.caster_id, idB);
+    assert.equal(swing.combo, 2);
+    assert.equal(swing.dur, 0.6);
+    assert.equal(swing.held, 'tomorrowscythe', 'the swing names the weapon everyone is shown');
+    assert.ok(!bMsgs.some((m) => m.type === 'swing'), 'a hunter is not told of their own swing');
+    a.close();
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a cast and a swing carry their number to the others, so every screen rolls the same dice for their effects', async () => {
+  const { fxSeqOf } = await import('../world.js');
+  assert.equal(fxSeqOf(7), 7);
+  assert.equal(fxSeqOf(0xffff), 0xffff);
+  for (const junk of [-1, 70000, 1.5, '7x', null, undefined, {}]) assert.equal(fxSeqOf(junk), null, `drops ${String(junk)}`);
+  const { srv, a, b, aMsgs } = await two();
+  try {
+    b.send(encode('gear_report', { weapon: 'yetikingaxe', armor: {}, cls: 'warrior' }));
+    const { SKILLS } = await import('../../src/data/skills.js');
+    const skill = Object.values(SKILLS).find((s) => s.classId === 'warrior' && s.kind !== 'passive').id;
+    await new Promise((r) => setTimeout(r, 50));
+    b.send(encode('skill_cast', { skill, n: 41 }));
+    b.send(encode('swing', { combo: 1, dur: 0.4, n: 9 }));
+    await waitUntil(() => aMsgs.some((m) => m.type === 'skill_cast') && aMsgs.some((m) => m.type === 'swing'));
+    assert.equal(aMsgs.find((m) => m.type === 'skill_cast').n, 41);
+    assert.equal(aMsgs.find((m) => m.type === 'swing').n, 9);
+    a.close();
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});

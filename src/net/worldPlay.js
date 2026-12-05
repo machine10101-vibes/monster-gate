@@ -12,15 +12,13 @@ export const WORLD_PLAY_READY = 'Play Online — World 1';
 export const WORLD_PLAY_SOON = 'World 1 coming soon';
 export const WORLD_PLAY_HERE = 'On World 1';
 export const WORLD_PLAY_ONLINE = 'World 1 — Online';
-export const WORLD_PLAY_SOLO = 'Solo — Offline';
 export const WORLD_PLAY_JOINING = 'Joining World 1…';
 export const WORLD_PICKER_TITLE = 'Choose a world';
-export const WORLD_GUEST_NOTE = 'Sign in to play online';
 export const WORLD_HEALTH_WAKING = 'Waking…';
 export const WORLD_HEALTH_CHECKING = 'Checking…';
 export const HEALTH_SLOW_MS = 2500;
 
-/** Mock / debug flags dropped when switching online or offline. */
+/** Mock / debug flags dropped when a hunter joins World 1. */
 export const DROP_DEBUG_PARAMS = [
   'mock',
   'mockwake',
@@ -150,8 +148,33 @@ export function onlineSearch(search = '', { join = false } = {}) {
   return rewriteSearch(search, { mmo: true, join });
 }
 
-export function offlineSearch(search = '') {
+/** The camp URL between hunts: no mmo flag until the next hunter joins World 1. */
+export function campSearch(search = '') {
   return rewriteSearch(search, { mmo: false, join: false });
+}
+
+/**
+ * The game is online-only. A local hunt (no World 1) exists for the vite dev server alone, where
+ * automated checks and tooling need one; a production build has DEV === false and can never start it.
+ */
+export function devLocalHuntAllowed(env) {
+  const src = env ?? (typeof import.meta !== 'undefined' ? import.meta.env : undefined);
+  return !!src && src.DEV === true;
+}
+
+/**
+ * Where a hunter who asks to enter the world goes.
+ *   'online'  join World 1
+ *   'signin'  no account session (or no session token): show sign-in
+ *   'closed'  this build has no World 1 server configured
+ *   'local'   developer-only local hunt (vite dev server)
+ * There is no solo / offline route.
+ */
+export function worldEntryRoute({ guest = false, dev = false, configured = false, hasToken = false } = {}) {
+  if (guest) return dev ? 'local' : 'signin';
+  if (!hasToken) return 'signin';
+  if (!configured) return 'closed';
+  return 'online';
 }
 
 export function hrefWithSearch(search = '', loc = {}) {
@@ -197,6 +220,7 @@ export function paintWorldModePill(el, { search, loc } = {}) {
   if (el.dataset?.connectionState) return;
   const requested = isWorldOnline(search ?? loc?.search ?? currentLoc().search);
   el.hidden = false;
+  // 'offline' here is the pill's "not connected" colour, not a way to play.
   el.dataset.mode = 'offline';
   el.textContent = '';
   const label = requested ? 'Connecting to online play' : 'Not connected to online play';
@@ -204,14 +228,19 @@ export function paintWorldModePill(el, { search, loc } = {}) {
   el.setAttribute?.('aria-label', label);
 }
 
+/**
+ * The only world mode is 'online'. A device that remembered 'offline' from the days of solo play
+ * reads as 'online' too, so it can never start a hunt without World 1.
+ */
 export function lastWorldMode(storage) {
   const raw = storageOf(storage)?.getItem?.(WORLD_MODE_KEY);
-  return raw === 'online' || raw === 'offline' ? raw : null;
+  return raw === 'online' || raw === 'offline' ? 'online' : null;
 }
 
+/** Nothing but 'online' is ever written; an 'offline' request is ignored. */
 export function rememberWorldMode(mode, storage) {
   const store = storageOf(storage);
-  if (!store || (mode !== 'online' && mode !== 'offline')) return;
+  if (!store || mode !== 'online') return;
   try {
     store.setItem(WORLD_MODE_KEY, mode);
   } catch {
@@ -236,11 +265,12 @@ export function maybeResumeOnline(opts = {}) {
   return true;
 }
 
+/** Marks that the hunter asked for World 1 before a reload or a sign-in. `mode` is always 'online'. */
 export function markWorldJoin(mode = 'online', storage) {
   const store = sessionOf(storage);
   if (!store) return;
   try {
-    store.setItem(WORLD_JOIN_KEY, mode === 'offline' ? 'offline' : 'online');
+    store.setItem(WORLD_JOIN_KEY, 'online');
   } catch {
     /* quota / private mode */
   }
@@ -259,14 +289,14 @@ export function consumeWorldJoin({ search, storage, loc } = {}) {
     fromStore = '';
   }
   if (fromQuery) stripJoinParam(locn, qSearch);
-  if (fromStore === 'offline') return 'offline';
+  // A stale 'offline' marker from a build that still had solo play is dropped, not honoured.
   if (fromStore === 'online' || fromStore === '1' || fromQuery) return 'online';
   return null;
 }
 
 export function worldJoinContinue({ signedIn = false, join = null, hasCharacter = false } = {}) {
   if (!join) return 'none';
-  if (join === 'offline') return signedIn ? (hasCharacter ? 'enter' : 'select') : 'none';
+  if (join !== 'online') return 'none';
   if (!signedIn) return 'signin';
   return hasCharacter ? 'enter' : 'select';
 }
@@ -319,31 +349,13 @@ export function shouldMountOnline({ search = '', stores, token } = {}) {
   return has;
 }
 
-export function shouldDropOnlineWithoutSession({ search = '', stores, token } = {}) {
-  if (!isWorldOnline(search)) return false;
-  const mock = paramsOf(search).get('mock') === '1';
-  const wake = paramsOf(search).get('mockwake');
-  if (mock || (wake && wake !== '0' && wake !== 'false')) return false;
+/**
+ * True when the page has no account session token, so World 1 cannot be joined yet. The visitor
+ * is shown sign-in; the URL and the remembered mode are left alone (nothing falls back to solo).
+ */
+export function needsSignInForWorld({ stores, token } = {}) {
   const has = token == null ? hasWorldSessionToken(stores) : !!token && token !== '';
   return !has;
-}
-
-export function dropOnlineWithoutSession(opts = {}) {
-  const loc = currentLoc(opts.loc);
-  const search = opts.search ?? loc.search ?? '';
-  if (!isWorldOnline(search)) return false;
-  rememberWorldMode('offline', opts.storage);
-  markWorldAuth(opts.session || opts.storage);
-  const href = hrefWithSearch(offlineSearch(search), loc);
-  if (typeof loc.replaceState === 'function') loc.replaceState({}, '', href);
-  else if (typeof history !== 'undefined' && history.replaceState) {
-    try {
-      history.replaceState({}, '', href);
-    } catch {
-      loc.replace?.(href);
-    }
-  } else loc.replace?.(href);
-  return true;
 }
 
 export function enterOnlineWorld(opts = {}) {
@@ -412,16 +424,6 @@ export function remountMmoClient({ game, view, mmo, attach, search } = {}) {
   return next || game?.mmo || null;
 }
 
-export function leaveOnlineWorld(opts = {}) {
-  const loc = currentLoc(opts.loc);
-  const search = opts.search ?? loc.search ?? '';
-  rememberWorldMode('offline', opts.storage);
-  if (opts.continue !== false) markWorldJoin('offline', opts.session || opts.storage);
-  if (!isWorldOnline(search)) return false;
-  loc.replace(hrefWithSearch(offlineSearch(search), loc));
-  return true;
-}
-
 export function onWorldPlayClick(opts = {}) {
   if (!hasWorldSessionToken(opts.stores) && !opts.force) {
     rememberWorldMode('online', opts.storage);
@@ -456,7 +458,7 @@ export function worldPickerState({
   force = false,
 } = {}) {
   const configured = worldServerConfigured(search, env);
-  const selected = last === 'online' || last === 'offline' ? last : 'online';
+  const selected = 'online';
   const status = !configured ? '' : (health?.label || WORLD_HEALTH_CHECKING);
   const onlineDisabled = !configured || joining;
   return {
@@ -470,12 +472,6 @@ export function worldPickerState({
       selected: selected === 'online',
       action: configured && !joining ? 'online' : 'none',
     },
-    solo: {
-      label: WORLD_PLAY_SOLO,
-      disabled: joining,
-      selected: selected === 'offline',
-      action: joining ? 'none' : 'offline',
-    },
   };
 }
 
@@ -487,7 +483,6 @@ export function paintWorldPicker(root, state) {
   if (title) title.textContent = state.title;
   const onlineBtn = root.querySelector('#pick-world1');
   const status = root.querySelector('#pick-world1-status');
-  const soloBtn = root.querySelector('#pick-solo');
   if (onlineBtn) {
     const label = onlineBtn.querySelector('b');
     if (label) label.textContent = state.online.label;
@@ -497,14 +492,6 @@ export function paintWorldPicker(root, state) {
     onlineBtn.setAttribute('aria-pressed', state.online.selected ? 'true' : 'false');
   }
   if (status) status.textContent = state.online.status;
-  if (soloBtn) {
-    const label = soloBtn.querySelector('b');
-    if (label) label.textContent = state.solo.label;
-    else soloBtn.textContent = state.solo.label;
-    soloBtn.disabled = state.solo.disabled;
-    soloBtn.classList.toggle('sel', state.solo.selected);
-    soloBtn.setAttribute('aria-pressed', state.solo.selected ? 'true' : 'false');
-  }
   return state;
 }
 

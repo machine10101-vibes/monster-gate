@@ -183,6 +183,8 @@ test('the game wires enchanting into the skill page, the trainer, combat and the
   assert.match(src('../src/main.js'), /onEnchantHit\(this, m/);
   assert.match(src('../src/main.js'), /tickEnchants\(this, dt\)/);
   assert.match(src('../src/entities/player.js'), /onEnchantHurt\(g, fromX, fromZ\)/);
+  // On World 1 a monster's blow arrives as monster_hit and never passes Player.hurt: guards and Phoenix answer it there.
+  assert.match(src('../src/net/mmo.js'), /onEnchantHurt\(this\.game, [\s\S]{0,120}\);\n\s*if \(player\.hp === 0 && !player\.dead && !phoenixRebirth\(this\.game\)\) player\.die\(\);/);
   assert.match(src('../src/entities/player.js'), /phoenixRebirth\(g\)/);
   assert.match(src('../src/systems/skillcast.js'), /enchantMods\(pr\.wornEnchants/);
 });

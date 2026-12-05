@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { PIRATE_TIMES, CURSED_TIMES, S } from '../data/pirates.js';
 import { buildPirate, buildCursedPirate, HIP_Y } from './pirates.js';
+import { monsterDice, monsterEvents } from './monsterDice.js';
 
 /**
  * The Pirate and the Cursed Pirate: brains and body language.
@@ -700,12 +701,13 @@ export function animate(m, dt, ctx) {
     p.hip.position.x = Math.sin(t * 61) * rattle * 0.3;
     if (st === 'chase' || STRIKE_STATES.has(st)) {
       const g = m.game;
-      if (Math.random() < dt * 6 * rage) {
-        const a = Math.random() * TAU;
-        g.fx.emit(m.x + Math.cos(a) * 0.5, m.y + 0.3 + Math.random() * 1.5, m.z + Math.sin(a) * 0.5, 0, 0.8, 0, GHOST[(Math.random() * 3) | 0], 0.07, 0.7, -0.3);
+      for (const { R } of monsterEvents(m, 'wisps', 8)) {
+        if (R() >= (6 * rage) / 8) continue;
+        const a = R() * TAU;
+        g.fx.emit(m.x + Math.cos(a) * 0.5, m.y + 0.3 + R() * 1.5, m.z + Math.sin(a) * 0.5, 0, 0.8, 0, GHOST[(R() * 3) | 0], 0.07, 0.7, -0.3);
       }
     }
-    if (STRIKE_STATES.has(st) && st !== 'strikeG' && m._at < 0.18 && Math.random() < dt * 30) ghostBlade(m, 0x3aff7a, 0.22, 0.42);
+    for (const { R } of monsterEvents(m, 'blade', 30, STRIKE_STATES.has(st) && st !== 'strikeG' && m._at < 0.18)) ghostBlade(m, 0x3aff7a, 0.22, 0.42);
     if (m.flash <= 0 && rage > 1) m.model.mat.emissive.setRGB(0.04, 0.16 + Math.sin(t * 6) * 0.04, 0.07);
     if (st.startsWith('wind') && m.flash <= 0) m.model.mat.emissive.setRGB(0.03, 0.13 + Math.sin(t * 30) * 0.05, 0.06);
   } else if (st.startsWith('wind') && m.flash <= 0) {
@@ -729,6 +731,7 @@ const PIECES = [
 const REST_H = { head: 0.14, hat: 0.06, jaw: 0.04, knot: 0.03, armL: 0.07, elbowL: 0.07, armR: 0.07, elbowR: 0.07, legL: 0.09, kneeL: 0.09, legR: 0.09, kneeR: 0.09, clothL: 0.05, clothR: 0.05, body: 0.14 };
 
 function shatter(m, c) {
+  const R = monsterDice(m, 'shatter');
   const o = m.obj;
   const p = m.model.parts;
   const bone = [];
@@ -737,9 +740,9 @@ function shatter(m, c) {
     const g = p[name];
     if (!g) continue;
     o.attach(g);
-    const v = new THREE.Vector3(Math.sin(m.yaw) * -1 + (Math.random() - 0.5) * 2.2, 2.2 + Math.random() * 2.6, Math.cos(m.yaw) * -1 + (Math.random() - 0.5) * 2.2);
+    const v = new THREE.Vector3(Math.sin(m.yaw) * -1 + (R() - 0.5) * 2.2, 2.2 + R() * 2.6, Math.cos(m.yaw) * -1 + (R() - 0.5) * 2.2);
     if (name === 'head') v.y += 1.2;
-    bone.push({ g, v, w: new THREE.Vector3((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 10), rest: REST_H[name], grounded: false, tgt: new THREE.Euler((Math.random() < 0.5 ? 1 : -1) * Math.PI * 0.5, Math.random() * TAU, (Math.random() - 0.5) * 0.6) });
+    bone.push({ g, v, w: new THREE.Vector3((R() - 0.5) * 10, (R() - 0.5) * 6, (R() - 0.5) * 10), rest: REST_H[name], grounded: false, tgt: new THREE.Euler((R() < 0.5 ? 1 : -1) * Math.PI * 0.5, R() * TAU, (R() - 0.5) * 0.6) });
   }
   m.deadFlags.bone = bone;
   const g = m.game;
@@ -794,7 +797,7 @@ export function dead(m, dt, c) {
       p.jaw.rotation.x = 0.7 * s;
       p.armR.rotation.x = -1.0 * s;
       p.armL.rotation.z = -0.9 * s;
-      if (Math.random() < dt * 40) g.fx.emit(m.x + (Math.random() - 0.5) * 0.5, m.y + 0.5 + Math.random() * 1.4, m.z + (Math.random() - 0.5) * 0.5, 0, 1.4, 0, GHOST[(Math.random() * 3) | 0], 0.09, 0.6, -0.4);
+      for (const { R } of monsterEvents(m, 'souls', 40)) g.fx.emit(m.x + (R() - 0.5) * 0.5, m.y + 0.5 + R() * 1.4, m.z + (R() - 0.5) * 0.5, 0, 1.4, 0, GHOST[(R() * 3) | 0], 0.09, 0.6, -0.4);
     } else {
       m.model.root.rotation.x = 0;
       shatter(m, c);
@@ -817,7 +820,7 @@ export function dead(m, dt, c) {
         b.v.x *= 0.6;
         b.v.z *= 0.6;
         b.w.multiplyScalar(0.55);
-        if (Math.random() < 0.5) g.fx.dust(m.x + gr.position.x, m.y, m.z + gr.position.z, 1, 0.5, 0xd9cfb4);
+        if (monsterDice(m, `bone${fl.bone.indexOf(b)}`, (b.hops = (b.hops || 0) + 1))() < 0.5) g.fx.dust(m.x + gr.position.x, m.y, m.z + gr.position.z, 1, 0.5, 0xd9cfb4);
       } else {
         b.v.set(0, 0, 0);
         b.grounded = true;
@@ -838,5 +841,5 @@ export function dead(m, dt, c) {
     fl.wisp = true;
     g.vfx.glow?.(m.x, m.y + 0.5, m.z, 0x3aff7a, 3.2, 0.7, { grow: 0.6 });
   }
-  if (k2 > 0.2 && k2 < 1 && Math.random() < dt * 22) g.fx.emit(m.x + (Math.random() - 0.5) * 1.6, m.y + 0.3, m.z + (Math.random() - 0.5) * 1.6, 0, 2.2 + Math.random() * 2, 0, GHOST[(Math.random() * 3) | 0], 0.14, 1.0, -0.8);
+  for (const { R } of monsterEvents(m, 'rise', 22, k2 > 0.2 && k2 < 1)) g.fx.emit(m.x + (R() - 0.5) * 1.6, m.y + 0.3, m.z + (R() - 0.5) * 1.6, 0, 2.2 + R() * 2, 0, GHOST[(R() * 3) | 0], 0.14, 1.0, -0.8);
 }

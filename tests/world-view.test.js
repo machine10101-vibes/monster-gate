@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  ANIM, AUTH_SIGNIN_BTN, AUTH_SIGNIN_TITLE, AUTH_SOLO_BTN, CHAT_MAX, LOCAL_BUBBLE_S, LOCAL_PIN_S,
+  ANIM, AUTH_LEAVE_BTN, AUTH_SIGNIN_BTN, AUTH_SIGNIN_MSG, AUTH_SIGNIN_TITLE, CHAT_MAX, LOCAL_BUBBLE_S, LOCAL_PIN_S,
   REMOTE_PREFIX, STATUS, WAKE_SECONDS, WORLD_SPAWN, WORLD_VIEW,
-  SnapshotBuffer, WorldView, angLerp, animName, animOf, fullyVisibleRows, isAuthReject, isWorldWireError,
+  SnapshotBuffer, WorldView, angLerp, animName, animOf, authCopy, fullyVisibleRows, isAuthReject, isWorldWireError,
   newestKeepIndex, normalizeChat, normalizePlayer, parseMmoFlags, planLogCull, wakeClock, worldModeLabel, worldView,
 } from '../src/net/worldView.js';
 import { HUNTERS, MockWorld } from '../src/net/worldMock.js';
@@ -486,7 +486,13 @@ test('setStatus waking counts down locally and exposes retry / stuck states', ()
 
   view.setStatus('waking', { secondsLeft: 0, elapsedMs: 76000 });
   assert.equal(view.pollWake(t).phase, 'stuck');
-  view.playOffline();
+  // The stuck queue offers Retry or Leave hunt. Leaving hands the hunter back to the title
+  // screens; it never reloads into an offline hunt.
+  assert.equal(view.playOffline, undefined);
+  let left = 0;
+  game.onWorldAuthLeave = () => { left += 1; };
+  view.leaveHunt();
+  assert.equal(left, 1);
   assert.equal(view.wakeActive(), false);
 });
 
@@ -600,7 +606,11 @@ test('auth reject latches Sign in panel and ignores later reconnecting (MG-MMO-3
   assert.equal(isAuthReject({ code: 'name_taken' }), false);
   assert.equal(AUTH_SIGNIN_TITLE, 'Sign in to hunt online');
   assert.equal(AUTH_SIGNIN_BTN, 'Sign in');
-  assert.equal(AUTH_SOLO_BTN, 'Play solo');
+  assert.equal(AUTH_LEAVE_BTN, 'Leave hunt');
+  assert.doesNotMatch(AUTH_SIGNIN_MSG, /solo|guest|offline/i);
+  assert.equal(authCopy('Sign in to hunt online. Guests stay solo.'), 'Sign in to hunt online.');
+  assert.equal(authCopy('Guests stay solo.'), '');
+  assert.equal(authCopy('That sign-in is not valid.'), 'That sign-in is not valid.');
 
   const game = stubGame();
   const view = new WorldView(game, { spawnRemote: stubRemote, search: '?mmo=1' });
@@ -617,6 +627,7 @@ test('auth reject latches Sign in panel and ignores later reconnecting (MG-MMO-3
   assert.equal(view.status, STATUS.error);
   assert.equal(view.errorCode(), 'auth');
   assert.match(view.errorMessage(), /Sign in to hunt online/);
+  assert.doesNotMatch(view.errorMessage(), /solo|guest/i, 'the server\'s old solo wording is not shown');
   assert.equal(disposed, 1);
 
   view.setStatus('reconnecting');

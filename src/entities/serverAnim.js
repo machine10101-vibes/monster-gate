@@ -23,6 +23,29 @@ export function serverAnimState(type, state) {
   // The Tusk Beetles brace and rush.
   if (type === 'varkarn') return s === 'windup' ? 'gorewind' : s === 'attack' ? 'gore' : s;
   if (type === 'tuskbeetle') return s === 'windup' ? 'tuskwind' : s === 'attack' ? 'tusk' : s;
+  // The Antlered Barrow: Morrowgaunt's own attack states come from the server; a plain windup/attack plays the
+  // antler sweep. The Gloamhounds crouch and pounce.
+  if (type === 'morrowgaunt') return s === 'windup' ? 'sweepwind' : s === 'attack' ? 'sweep' : s;
+  if (type === 'gloamhound') return s === 'windup' ? 'pouncewind' : s === 'attack' ? 'pounce' : s;
+  // The Sunken Belfry: the server sends Bellwarden's own attack states; a plain windup/attack plays the crush.
+  // The Shellscuttlers rear and pinch.
+  if (type === 'bellwarden') return s === 'windup' ? 'crushwind' : s === 'attack' ? 'crush' : s;
+  if (type === 'shellscuttler') return s === 'windup' ? 'pinchwind' : s === 'attack' ? 'pinch' : s;
+  // The Briarheart Hollow: the server sends Velthra's own attack states; a plain windup/attack plays the flurry.
+  // The Thornlings snap.
+  if (type === 'velthra') return s === 'windup' ? 'flurrywind' : s === 'attack' ? 'flurry' : s;
+  if (type === 'thornling') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s;
+  // The Thunderhold Aerie: Skyrend's own attack states; a plain windup/attack plays the rake. The Stormfledglings peck.
+  if (type === 'skyrend') return s === 'windup' ? 'rakewind' : s === 'attack' ? 'rake' : s;
+  if (type === 'stormfledgling') return s === 'windup' ? 'peckwind' : s === 'attack' ? 'peck' : s;
+  // The Drowned Fen: the server sends Quagmaw's own attack states; a plain windup/attack plays the triple bite.
+  // The Boglings bite.
+  if (type === 'quagmaw') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s;
+  if (type === 'bogling') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s;
+  // The Last Sheaf: the server sends Grimthresh's own attack states; a plain windup/attack plays the reap.
+  // The Strawlings slash.
+  if (type === 'grimthresh') return s === 'windup' ? 'reapwind' : s === 'attack' ? 'reap' : s;
+  if (type === 'strawling') return s === 'windup' ? 'slashwind' : s === 'attack' ? 'slash' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // Slimes keep the server names; the hop itself is played by Monster.applyServerAnimState.

@@ -91,7 +91,7 @@ test('walking through a gate opening enters; the sides, the front and far behind
 });
 
 test('World 1 accepts the jump through a den gate, in and out, and nothing else far away', () => {
-  assert.deepEqual(DEN_LANDINGS.map((d) => d.id), ['darksycle-in', 'darksycle-out', 'volcano-in', 'volcano-out', 'ice-in', 'ice-out', 'budge-in', 'budge-out', 'varkarn-in', 'varkarn-out', 'tide-in', 'tide-out', 'ship-out', ...FALENSTINE_LANDINGS.map((d) => d.id)]);
+  assert.deepEqual(DEN_LANDINGS.map((d) => d.id), ['darksycle-in', 'darksycle-out', 'volcano-in', 'volcano-out', 'ice-in', 'ice-out', 'budge-in', 'budge-out', 'varkarn-in', 'varkarn-out', 'morrowgaunt-in', 'morrowgaunt-out', 'belfry-in', 'belfry-out', 'velthra-in', 'velthra-out', 'skyrend-in', 'skyrend-out', 'quagmaw-in', 'quagmaw-out', 'sheaf-in', 'sheaf-out', 'tide-in', 'tide-out', 'ship-out', ...FALENSTINE_LANDINGS.map((d) => d.id)]);
   assert.deepEqual(DEN_LANDINGS[1], { id: 'darksycle-out', x: CAVE_OUTSIDE.x, z: CAVE_OUTSIDE.z }, 'matches Southford');
   assert.match(src('../src/world/cave.js'), /const OX = 800;\s*const OZ = 800;/);
   assert.match(src('../src/world/cave.js'), /spawn: \{ x: OX \+ 20, z: OZ \+ 24 \}/);
@@ -110,7 +110,8 @@ test('the server runs the den: zone, Volcanum and fifteen Lava Budge Dragons', (
   assert.equal(zoneAt(V.spawn.x, V.spawn.z, 'over'), 'cave');
   assert.equal(zoneAt(V.nest.x, V.nest.z, 'over'), 'cave');
   const list = createMonsters();
-  const lava = list.filter((m) => m.type === 'lavabudgedragon');
+  // The Durnhal Deeps (Casindora) keep Lava Budge Dragons of their own; count the Volcano Den's.
+  const lava = list.filter((m) => m.type === 'lavabudgedragon' && /^lavabudge_\d+$/.test(m.id));
   assert.equal(lava.length, 15);
   const volcanum = list.filter((m) => m.type === 'volcanum');
   assert.equal(volcanum.length, 1);

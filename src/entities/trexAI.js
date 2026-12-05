@@ -1,5 +1,6 @@
 import { clamp } from '../engine/voxel.js';
 import { TAU, angDiff, turn, lunge, tween, stateClock, ease3 } from './beastMove.js';
+import { monsterEvents } from './monsterDice.js';
 
 /**
  * Tyrant Rex: a level 200 apex predator.
@@ -427,10 +428,11 @@ export function animate(m, dt, ctx) {
     neckX = -0.55 * r;
     headX = -0.4 * r + Math.sin(t * 38) * 0.04 * r;
     jaw = 1.05 * r;
-    if (Math.random() < dt * 30 * r) {
+    for (const { R } of monsterEvents(m, 'roardust', 30)) {
+      if (R() >= r) continue;
       const hx = m.x + Math.sin(m.yaw) * 5;
       const hz = m.z + Math.cos(m.yaw) * 5;
-      g.fx.emit(hx, m.y + 5, hz, (Math.random() - 0.5) * 4, 2 + Math.random() * 2, (Math.random() - 0.5) * 4, 0xd9c9a0, 0.14, 0.6, -0.5);
+      g.fx.emit(hx, m.y + 5, hz, (R() - 0.5) * 4, 2 + R() * 2, (R() - 0.5) * 4, 0xd9c9a0, 0.14, 0.6, -0.5);
     }
   } else if (st === 'bitewind') {
     // Rear the head back and up, jaws flung wide.

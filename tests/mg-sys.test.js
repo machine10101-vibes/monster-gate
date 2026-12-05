@@ -101,15 +101,16 @@ test('MG-UI title: account sign-in, password hint, cover fit, no float', () => {
   const html = src('../index.html');
   const css = src('../src/style.css');
   const main = src('../src/main.js');
-  assert.match(html, /id="btn-guest"[^>]*>Play as Guest/i);
+  assert.doesNotMatch(html, /btn-guest|Play as Guest/i);
   assert.doesNotMatch(html, /id="btn-world1"/);
   assert.doesNotMatch(html, /id="world-guest-note"/);
   assert.match(html, /id="btn-account-signin" class="start"/);
   assert.match(html, /id="account-pass-hint"[^>]*>Use 8 to 72 characters/);
   assert.match(css, /#game \{[\s\S]*object-fit: cover/);
   assert.match(css, /#title \.account-choices \.start \{[\s\S]*animation: none/);
-  assert.match(main, /getElementById\([\'"]btn-guest[\'"]\)/);
-  assert.match(main, /kind: 'guest'/);
+  assert.doesNotMatch(main, /btn-guest/);
+  // The guest wallet survives only as the developer-only local hunt, behind the dev-server check.
+  assert.match(main, /playAsGuest\(\) \{\s*if \(!devLocalHuntAllowed\(\)\) return false;[\s\S]{0,700}kind: 'guest'/);
 });
 
 test('dusk weapons besides the hammer still gate on Strength', () => {

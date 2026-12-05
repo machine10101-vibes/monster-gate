@@ -3,6 +3,50 @@ import { loadCloudConfig } from './cloud.js';
 import { refreshAccountSession, saveAccount } from './account.js';
 import { linkKleverWallet } from './link.js';
 import { klvLogoImg } from '../ui/klvLogo.js';
+import { TOKENS, tokenLogoImg } from '../ui/tokenLogos.js';
+import { connectCronosWallet, connectSolanaWallet, sendCronosPayment, sendSolanaPayment } from './chainPay.js';
+import { clearPendingReferral, pendingReferralCode } from '../referral/capture.js';
+
+/** How each payment token is described in the Gate Pass window. */
+const CHAIN_UI = {
+  klv: { symbol: 'KLV', name: 'Klever', wallet: 'Klever Wallet', source: 'Swopus live pool · KLV/USDT' },
+  cro: { symbol: 'CRO', name: 'Cronos', wallet: 'your Cronos wallet', source: 'Crypto.com · CRO/USD' },
+  sol: { symbol: 'SOL', name: 'Solana', wallet: 'your Solana wallet', source: 'Crypto.com · SOL/USD' },
+};
+const PAY_CHAIN_KEY = 'mg-gatepass-chain';
+const PENDING_KEY = 'mg-gatepass-pending';
+
+function readPayChain() {
+  try {
+    const value = localStorage.getItem(PAY_CHAIN_KEY);
+    return CHAIN_UI[value] ? value : 'klv';
+  } catch {
+    return 'klv';
+  }
+}
+function storePayChain(chain) {
+  try { localStorage.setItem(PAY_CHAIN_KEY, chain); } catch { /* private mode */ }
+}
+/** A CRO/SOL payment sent but not yet confirmed, so reopening the Gate Pass picks the check back up. */
+function readPending(session, product = 'gatepass') {
+  try {
+    const value = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
+    if (!value || value.account !== (session?.userId || '') || !['cro', 'sol'].includes(value.chain)) return null;
+    if ((value.product || 'gatepass') !== product) return null;
+    if (!(Date.now() - Number(value.at) < 7 * 86_400_000)) return null;
+    return typeof value.txHash === 'string' && value.txHash ? value : null;
+  } catch {
+    return null;
+  }
+}
+function rememberPending(session, chain, txHash, product = 'gatepass') {
+  try { localStorage.setItem(PENDING_KEY, JSON.stringify({ account: session?.userId || '', chain, txHash, product, at: Date.now() })); } catch { /* ignore */ }
+}
+function forgetPending() {
+  try { localStorage.removeItem(PENDING_KEY); } catch { /* ignore */ }
+}
+const priceText = (price) => (price < 1 ? price.toFixed(6) : price.toFixed(4));
+const shortWallet = (address) => (address && address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address || '');
 
 async function post(session, body) {
   const cfg = await loadCloudConfig();
@@ -32,6 +76,27 @@ async function post(session, body) {
     throw error;
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+/** Signed request to the membership service (also used by the referral page). Resolves to { data, session }. */
+export function membershipRequest(session, body) {
+  return post(session, body);
+}
+
+/**
+ * Send a referral code kept from a ?ref= link. Best-effort: never blocks entering the world. The code is
+ * dropped once the server has answered (attached, or refused for good — self, already referred, already paid).
+ */
+async function claimPendingReferral(session) {
+  const code = pendingReferralCode();
+  if (!code) return session;
+  try {
+    const result = await post(session, { op: 'referral-claim', code });
+    clearPendingReferral();
+    return result.session;
+  } catch {
+    return session;
   }
 }
 
@@ -113,7 +178,7 @@ function dateLabel(value) {
 }
 
 export async function ensureMembership(session, game) {
-  let currentSession = session;
+  let currentSession = await claimPendingReferral(session);
   let status;
   try {
     const checked = await post(currentSession, { op: 'status' });
@@ -127,12 +192,51 @@ export async function ensureMembership(session, game) {
     return false;
   }
   if (status.active) return true;
+  return openPayWindow(currentSession, game, status, 'gatepass');
+}
+
+/**
+ * Buy one extra character slot ($3) with KLV, CRO or SOL in the same pay window as the Gate Pass.
+ * Resolves to the account's new slot record ({ limit, purchased, canBuy, ... }) or false if closed.
+ */
+export async function buyCharacterSlot(session, game) {
+  let currentSession = session;
+  let status;
+  try {
+    const checked = await post(currentSession, { op: 'status' });
+    currentSession = checked.session;
+    status = checked.data;
+  } catch (error) {
+    game?.charSelect?.note?.(error.message || 'Could not open the slot purchase.', true, true);
+    return false;
+  }
+  return openPayWindow(currentSession, game, status, 'slot');
+}
+
+/** The account's character slots: { limit, base, purchased, max, canBuy }. */
+export async function characterSlots(session) {
+  const result = await post(session, { op: 'slots' });
+  return result.data?.slots || null;
+}
+
+function openPayWindow(session, game, status, product) {
+  let currentSession = session;
+  const isSlot = product === 'slot';
+  const BUY = isSlot ? 'Buy Slot' : 'Buy Membership';
+  /** Did this server answer settle the purchase? Returns the line to show, or ''. */
+  const activatedText = (data) => {
+    if (!data?.ok) return '';
+    if (isSlot) return data.product === 'slot' ? `You now have ${data.slots?.limit || 'one more'} character slots.` : '';
+    return data.expiresAt ? `Your membership is active until ${dateLabel(data.expiresAt)}.` : '';
+  };
+  const ACTIVATED = isSlot ? 'Character slot unlocked!' : 'Gate Pass activated!';
+  const settledValue = (data) => (isSlot ? (data?.slots || true) : true);
   return new Promise((resolve) => {
     let settled = false;
     let quote = null;
     let estimatedKlvAmount = '';
     let liveKlvUsdPrice = 0;
-    let selectedPlanId = 'monthly';
+    let selectedPlanId = isSlot ? 'slot' : 'monthly';
     let pollTimer = null;
     let pollInFlight = false;
     let quoteLoading = false;
@@ -140,7 +244,18 @@ export async function ensureMembership(session, game) {
     let paymentInFlight = false;
     let paymentHash = '';
     let pollCount = 0;
-    const plans = [
+    let payChain = readPayChain();
+    const chainRates = {};
+    const chainWallets = { cro: '', sol: '' };
+    let chainQuoteLoading = false;
+    const pendingPayment = readPending(currentSession, product);
+    if (pendingPayment) {
+      payChain = pendingPayment.chain;
+      paymentHash = pendingPayment.txHash;
+    }
+    const plans = isSlot ? [
+      { id: 'slot', days: 0, total: 3, title: '1 character slot', rate: '$3.00' },
+    ] : [
       { id: 'monthly', days: 30, total: 5, title: '30 days', rate: '$5.00 / month' },
       { id: 'six-month', days: 180, total: 27, title: '6 months', rate: '$4.50 / month' },
       { id: 'annual', days: 365, total: 48, title: '12 months', rate: '$4.00 / month' },
@@ -154,21 +269,37 @@ export async function ensureMembership(session, game) {
     const card = node('section', 'mg-gatepass-card');
     const close = node('button', 'mg-gatepass-close', '×');
     close.type = 'button';
-    close.setAttribute('aria-label', 'Close Gate Pass');
+    close.setAttribute('aria-label', isSlot ? 'Close character slot purchase' : 'Close Gate Pass');
     const head = node('div', 'mg-gatepass-head');
     const mark = node('div', 'mg-gatepass-mark', 'MG');
     mark.setAttribute('aria-hidden', 'true');
     const brandcopy = node('div');
     brandcopy.append(
-      node('p', 'mg-gatepass-kicker', 'MONSTER GATE MEMBERSHIP'),
-      node('p', 'mg-gatepass-brand', 'OFFICIAL WORLD ACCESS'),
+      node('p', 'mg-gatepass-kicker', isSlot ? 'MONSTER GATE' : 'MONSTER GATE MEMBERSHIP'),
+      node('p', 'mg-gatepass-brand', isSlot ? 'EXTRA CHARACTER SLOT' : 'OFFICIAL WORLD ACCESS'),
     );
     head.append(mark, brandcopy);
-    const title = node('h2', 'mg-gatepass-title', 'The Gate Pass');
+    const title = node('h2', 'mg-gatepass-title', isSlot ? 'Character Slot' : 'The Gate Pass');
     title.id = 'mg-gatepass-title';
-    const intro = node('p', 'mg-gatepass-lede', 'Your key to the world beyond the Gate. Choose your access term or redeem a free 10-day pass code.');
+    const intro = node('p', 'mg-gatepass-lede', isSlot
+      ? 'Unlock room for one more hunter on this account. $3 per slot, up to 5 characters.'
+      : 'Your key to the world beyond the Gate. Choose your access term or redeem a free 10-day pass code.');
+    // The free pass code box stays folded away until a player opens it.
     const codePanel = node('section', 'mg-gatepass-code-panel');
-    const codeHeading = node('span', 'mg-gatepass-sectionlabel', 'Have a 10-day free pass code?');
+    const codeHeading = node('button', 'mg-gatepass-sectionlabel mg-gatepass-code-toggle', 'Have a 10-day free pass code?');
+    codeHeading.type = 'button';
+    codeHeading.setAttribute('aria-expanded', 'false');
+    const codeBody = node('div', 'mg-gatepass-code-body');
+    codeBody.id = 'mg-gatepass-code-body';
+    codeBody.hidden = true;
+    codeHeading.setAttribute('aria-controls', codeBody.id);
+    codeHeading.addEventListener('click', () => {
+      const open = codeBody.hidden;
+      codeBody.hidden = !open;
+      codePanel.classList.toggle('open', open);
+      codeHeading.setAttribute('aria-expanded', String(open));
+      if (open) codeInput.focus({ preventScroll: true });
+    });
     const codeRow = node('div', 'mg-gatepass-code-row');
     const codeInput = node('input', 'mg-gatepass-code-input');
     codeInput.type = 'text';
@@ -182,7 +313,8 @@ export async function ensureMembership(session, game) {
     redeemButton.type = 'button';
     const codeFeedback = node('p', 'mg-gatepass-code-feedback', status.walletAddress ? 'Each code can be used once.' : 'You can redeem a free pass without connecting a Klever wallet.');
     codeRow.append(codeInput, redeemButton);
-    codePanel.append(codeHeading, codeRow, codeFeedback);
+    codeBody.append(codeRow, codeFeedback);
+    codePanel.append(codeHeading, codeBody);
     const paymentPanel = node('div', 'mg-gatepass-payment-panel');
     paymentPanel.hidden = false;
     const priceGrid = node('div', 'mg-gatepass-pricegrid');
@@ -202,9 +334,15 @@ export async function ensureMembership(session, game) {
       button.setAttribute('aria-label', `${plan.title}, ${plan.rate}, ${plan.total.toFixed(2)} dollars total`);
       button.addEventListener('click', () => {
         if (selectedPlanId === plan.id || settled || paymentInFlight) return;
+        if (payChain !== 'klv' && paymentHash) return;
         selectedPlanId = plan.id;
         renderPlans();
         quote = null;
+        if (payChain !== 'klv') {
+          showChainEstimate();
+          if (chainWallets[payChain]) loadChainQuote();
+          return;
+        }
         if (liveKlvUsdPrice > 0) {
           const atomic = Math.ceil((selectedPlan().total / liveKlvUsdPrice) * 1_000_000);
           estimatedKlvAmount = (atomic / 1_000_000).toFixed(6);
@@ -221,12 +359,16 @@ export async function ensureMembership(session, game) {
     const livePrice = node('strong', '', 'Fetching live KLV price…');
     const quoteExpiry = node('span', '', 'Swopus live pool · KLV/USDT');
     const tokenHead = node('span', 'mg-gatepass-tokenhead');
-    tokenHead.append(klvLogoImg(22, 'mg-gatepass-klv'), livePrice);
+    const headLogo = node('span', 'mg-gatepass-logoslot');
+    headLogo.append(klvLogoImg(22, 'mg-gatepass-klv'));
+    tokenHead.append(headLogo, livePrice);
     tokenLine.append(tokenHead, quoteExpiry);
     const amountLabel = node('span', 'mg-gatepass-sectionlabel', 'Estimated KLV payment');
     const amountRow = node('div', 'mg-gatepass-amountrow');
     const amount = node('code', 'mg-gatepass-amount', '— KLV');
-    amountRow.append(klvLogoImg(30, 'mg-gatepass-klv lg'), amount);
+    const amountLogo = node('span', 'mg-gatepass-logoslot');
+    amountLogo.append(klvLogoImg(30, 'mg-gatepass-klv lg'));
+    amountRow.append(amountLogo, amount);
 
     const watch = node('div', 'mg-gatepass-watch');
     const watchIcon = node('span', 'mg-gatepass-watchicon');
@@ -238,7 +380,7 @@ export async function ensureMembership(session, game) {
     watch.append(watchIcon, watchCopy);
 
     const actions = node('div', 'mg-gatepass-actions');
-    const payNow = node('button', 'mg-gatepass-pay', 'Buy Membership');
+    const payNow = node('button', 'mg-gatepass-pay', BUY);
     payNow.type = 'button';
     const checkNow = node('button', 'mg-gatepass-check', 'Check for payment now');
     checkNow.type = 'button';
@@ -246,7 +388,30 @@ export async function ensureMembership(session, game) {
     refresh.type = 'button';
     actions.append(payNow, checkNow, refresh);
 
-    const footnote = node('p', 'mg-gatepass-footnote', 'Manual renewal · No recurring wallet charge · Network fees are paid separately.');
+    const footnote = node('p', 'mg-gatepass-footnote', isSlot ? 'One-time purchase · The slot is yours to keep · Network fees are paid separately.' : 'Manual renewal · No recurring wallet charge · Network fees are paid separately.');
+
+    // CRO / SOL: check a transaction by id. Its on-chain memo names the quote, so the id alone is enough.
+
+    // Pay with: the token logos are the buttons that switch the window to that payment option.
+    const payWith = node('section', 'mg-gatepass-paywith');
+    const payWithLabel = node('span', 'mg-gatepass-sectionlabel', 'Pay with');
+    const payWithRow = node('div', 'mg-gatepass-paywith-row');
+    payWithRow.setAttribute('role', 'radiogroup');
+    payWithRow.setAttribute('aria-label', 'Payment token');
+    const chainButtons = new Map();
+    for (const id of ['klv', 'cro', 'sol']) {
+      const token = TOKENS[id];
+      const button = node('button', `mg-gatepass-paychip mg-gatepass-paychip-${id}`);
+      button.type = 'button';
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-label', `Pay with ${token.symbol} on ${token.name}`);
+      button.title = `Pay with ${token.symbol} (${token.name})`;
+      button.append(tokenLogoImg(id, 34, 'mg-gatepass-paylogo'), node('span', 'mg-gatepass-paychip-label', token.symbol));
+      button.addEventListener('click', () => switchChain(id));
+      chainButtons.set(id, button);
+      payWithRow.append(button);
+    }
+    payWith.append(payWithLabel, payWithRow);
 
 
     const setWatch = (heading, message, isError = false) => {
@@ -303,6 +468,7 @@ export async function ensureMembership(session, game) {
       pollTimer = setTimeout(checkPayment, delay);
     };
     const checkPayment = async () => {
+      if (payChain !== 'klv') return checkChainPayment();
       if (settled || !quote || pollInFlight) return;
       pollInFlight = true;
       pollCount += 1;
@@ -311,10 +477,11 @@ export async function ensureMembership(session, game) {
       try {
         const result = await post(currentSession, { op: 'watch', quoteId: quote.quoteId, txHash: paymentHash || undefined });
         currentSession = result.session;
-        if (result.data?.ok && result.data.expiresAt) {
-          setWatch('Gate Pass activated!', `Your membership is active until ${dateLabel(result.data.expiresAt)}.`);
+        if (payChain !== 'klv') return;
+        if (activatedText(result.data)) {
+          setWatch(ACTIVATED, activatedText(result.data));
           checkNow.textContent = 'Payment confirmed';
-          setTimeout(() => finish(true), 900);
+          setTimeout(() => finish(settledValue(result.data)), 900);
           return;
         }
         setWatch(
@@ -333,6 +500,8 @@ export async function ensureMembership(session, game) {
         setWatch('Still watching for your payment', 'Klever mainnet is taking a moment to respond. We’ll retry automatically.', true);
       } finally {
         pollInFlight = false;
+        // The player switched to CRO or SOL while this KLV check was in flight: leave that view alone.
+        if (payChain !== 'klv') return;
         checkNow.disabled = false;
         if (!quote) {
           payNow.disabled = true;
@@ -353,6 +522,7 @@ export async function ensureMembership(session, game) {
       try {
         const result = await post(currentSession, { op: 'rate' });
         currentSession = result.session;
+        if (payChain !== 'klv') return;
         const price = Number(result.data.usdPrice);
         if (!Number.isFinite(price) || price <= 0) throw new Error('Swopus returned an invalid KLV price.');
         liveKlvUsdPrice = price;
@@ -363,6 +533,7 @@ export async function ensureMembership(session, game) {
         amountLabel.textContent = 'Estimated payment amount';
         amount.textContent = `${estimatedKlvAmount} KLV`;
       } catch (error) {
+        if (payChain !== 'klv') return;
         livePrice.textContent = 'KLV rate temporarily unavailable';
         quoteExpiry.textContent = 'Swopus live pool · retry shortly';
         amount.textContent = 'Rate unavailable';
@@ -383,11 +554,12 @@ export async function ensureMembership(session, game) {
       livePrice.textContent = 'Fetching live KLV price…';
       quoteExpiry.textContent = 'Swopus live pool · KLV/USDT';
       if (!estimatedKlvAmount) amount.textContent = 'Calculating…';
-      setWatch('Preparing your Gate Pass', 'Getting a fresh KLV/USDT quote before you send anything.');
+      setWatch((isSlot ? 'Preparing your character slot' : 'Preparing your Gate Pass'), 'Getting a fresh KLV/USDT quote before you send anything.');
       const requestedPlanId = selectedPlanId;
       try {
-        const result = await post(currentSession, { op: 'quote', plan: requestedPlanId });
+        const result = await post(currentSession, { op: 'quote', product, plan: requestedPlanId });
         currentSession = result.session;
+        if (payChain !== 'klv') return;
         if (requestedPlanId !== selectedPlanId) {
           quoteLoading = false;
           return loadQuote();
@@ -398,19 +570,20 @@ export async function ensureMembership(session, game) {
         amount.textContent = `${quote.klvAmount} KLV`;
         amountLabel.textContent = `Exact KLV amount · ${Number(quote.usdAmount).toFixed(2)} total`;
         payNow.disabled = false;
-        payNow.textContent = 'Buy Membership';
+        payNow.textContent = BUY;
         payNow.title = 'Approve the exact quoted KLV amount in Klever Wallet.';
         setWatch('Waiting for your KLV transfer', 'Once you send the exact amount from your linked wallet, we’ll detect it and activate your pass automatically.');
         checkNow.disabled = false;
         schedulePoll(2500);
       } catch (error) {
+        if (payChain !== 'klv') return;
         quote = null;
         livePrice.textContent = 'Live KLV price unavailable';
         quoteExpiry.textContent = 'Tap Refresh quote to retry';
         payNow.disabled = true;
-        payNow.textContent = 'Buy Membership';
+        payNow.textContent = BUY;
         payNow.disabled = false;
-        payNow.title = 'Select Buy Membership to retry the live payment quote. No payment has been requested.';
+        payNow.title = `Select ${BUY} to retry the live payment quote. No payment has been requested.`;
         setWatch('Could not load a live quote', error.message || 'The live KLV price service is temporarily unavailable. No payment has been requested.', true);
         checkNow.disabled = true;
       } finally {
@@ -418,8 +591,240 @@ export async function ensureMembership(session, game) {
         refresh.disabled = false;
       }
     };
+    // ---- CRO and SOL ------------------------------------------------------------------------------
+    const showChainEstimate = () => {
+      const price = chainRates[payChain];
+      if (!price) return;
+      const units = Math.ceil((selectedPlan().total / price) * 1_000_000) / 1_000_000;
+      amount.textContent = `${units.toFixed(6)} ${CHAIN_UI[payChain].symbol}`;
+      amountLabel.textContent = 'Estimated payment amount';
+    };
+    const loadChainRate = async () => {
+      const chain = payChain;
+      const ui = CHAIN_UI[chain];
+      livePrice.textContent = `Loading current ${ui.symbol} rate…`;
+      quoteExpiry.textContent = ui.source;
+      try {
+        const result = await post(currentSession, { op: 'rate', chain });
+        currentSession = result.session;
+        if (payChain !== chain) return;
+        const price = Number(result.data.usdPrice);
+        if (!Number.isFinite(price) || price <= 0) throw new Error(`The ${ui.symbol} price is invalid.`);
+        chainRates[chain] = price;
+        livePrice.textContent = `1 ${ui.symbol} = $${priceText(price)} USD`;
+        quoteExpiry.textContent = `Live estimate · ${result.data.priceSource || 'Crypto.com'} ${ui.symbol}/USD`;
+        if (!quote) showChainEstimate();
+      } catch {
+        if (payChain !== chain) return;
+        livePrice.textContent = `${ui.symbol} rate temporarily unavailable`;
+        quoteExpiry.textContent = `${ui.source} · retry shortly`;
+        amount.textContent = 'Rate unavailable';
+      }
+    };
+    const loadChainQuote = async () => {
+      const chain = payChain;
+      const ui = CHAIN_UI[chain];
+      if (settled || chainQuoteLoading || !chainWallets[chain]) return;
+      if (pollTimer) clearTimeout(pollTimer);
+      quote = null;
+      chainQuoteLoading = true;
+      payNow.disabled = true;
+      payNow.textContent = `Preparing ${ui.symbol} quote…`;
+      refresh.disabled = true;
+      checkNow.disabled = true;
+      setWatch((isSlot ? 'Preparing your character slot' : 'Preparing your Gate Pass'), `Getting a fresh ${ui.symbol}/USD quote before you send anything.`);
+      const requestedPlanId = selectedPlanId;
+      try {
+        const result = await post(currentSession, { op: 'quote', product, chain, plan: requestedPlanId, payerAddress: chainWallets[chain] });
+        currentSession = result.session;
+        if (payChain !== chain) return;
+        if (requestedPlanId !== selectedPlanId) {
+          chainQuoteLoading = false;
+          return loadChainQuote();
+        }
+        quote = result.data;
+        chainRates[chain] = Number(quote.usdPrice) || chainRates[chain];
+        livePrice.textContent = `1 ${ui.symbol} = $${priceText(Number(quote.usdPrice))} USD`;
+        quoteExpiry.textContent = `${quote.priceSource || 'Crypto.com'} · Quote valid until ${dateLabel(quote.expiresAt)}`;
+        amount.textContent = `${quote.amount} ${ui.symbol}`;
+        amountLabel.textContent = `Exact ${ui.symbol} amount · $${Number(quote.usdAmount).toFixed(2)} total`;
+        payNow.disabled = false;
+        payNow.textContent = BUY;
+        payNow.title = `Approve the exact quoted ${ui.symbol} amount in ${ui.wallet}.`;
+        setWatch(`Ready to send ${ui.symbol}`, `Paying from ${shortWallet(chainWallets[chain])}. Select ${BUY} and approve the transfer — the payment reference is attached so your pass activates automatically.`);
+      } catch (error) {
+        if (payChain !== chain) return;
+        quote = null;
+        payNow.disabled = false;
+        payNow.textContent = BUY;
+        setWatch('Could not load a live quote', error.message || `The live ${ui.symbol} price service is temporarily unavailable. No payment has been requested.`, true);
+      } finally {
+        chainQuoteLoading = false;
+        refresh.disabled = false;
+      }
+    };
+    const scheduleChainPoll = (delay) => {
+      if (settled || !paymentHash) return;
+      if (pollTimer) clearTimeout(pollTimer);
+      pollTimer = setTimeout(checkPayment, delay);
+    };
+    const checkChainPayment = async () => {
+      const chain = payChain;
+      const ui = CHAIN_UI[chain];
+      if (settled || pollInFlight || !paymentHash) return;
+      pollInFlight = true;
+      pollCount += 1;
+      checkNow.disabled = true;
+      checkNow.textContent = `Checking ${ui.name}…`;
+      let again = true;
+      try {
+        const result = await post(currentSession, { op: 'watch', chain, txHash: paymentHash });
+        currentSession = result.session;
+        if (payChain !== chain) { again = false; return; }
+        if (activatedText(result.data)) {
+          again = false;
+          forgetPending();
+          setWatch(ACTIVATED, activatedText(result.data));
+          checkNow.textContent = 'Payment confirmed';
+          setTimeout(() => finish(settledValue(result.data)), 900);
+          return;
+        }
+        setWatch(
+          `Watching the ${ui.name} chain`,
+          pollCount > 1
+            ? 'Your transfer is not confirmed yet. We’ll keep checking in the background.'
+            : 'Waiting for the network to confirm your transfer. You can leave this open while we keep watching.',
+        );
+      } catch (error) {
+        if (payChain !== chain) { again = false; return; }
+        const message = error.message || '';
+        if (/taking a moment|took too long|could not be reached|temporarily/i.test(message)) {
+          setWatch('Still watching for your payment', `${ui.name} is taking a moment to respond. We’ll retry automatically.`, true);
+        } else {
+          again = false;
+          forgetPending();
+          paymentHash = '';
+          setWatch('Payment could not be matched', message || 'This transaction does not pay a quote for this account.', true);
+          payNow.textContent = BUY;
+          payNow.disabled = false;
+        }
+      } finally {
+        pollInFlight = false;
+        if (checkNow.textContent !== 'Payment confirmed') {
+          checkNow.disabled = !paymentHash;
+          checkNow.textContent = 'Check for payment now';
+        }
+        if (again) scheduleChainPoll(pollCount > 24 ? 15000 : 5000);
+      }
+    };
+    const payWithChain = async () => {
+      const chain = payChain;
+      const ui = CHAIN_UI[chain];
+      paymentInFlight = true;
+      payNow.disabled = true;
+      refresh.disabled = true;
+      checkNow.disabled = true;
+      try {
+        if (!chainWallets[chain]) {
+          payNow.textContent = 'Connecting wallet…';
+          setWatch(`Connect ${ui.wallet}`, `Approve the connection in ${ui.wallet}. Nothing is sent yet — you will see the exact ${ui.symbol} amount first.`);
+          chainWallets[chain] = chain === 'cro' ? await connectCronosWallet() : await connectSolanaWallet();
+          paymentInFlight = false;
+          await loadChainQuote();
+          return;
+        }
+        if (!quote || quote.chain !== chain) {
+          paymentInFlight = false;
+          await loadChainQuote();
+          return;
+        }
+        payNow.textContent = 'Approve in your wallet…';
+        setWatch(`Approve your payment in ${ui.wallet}`, `Review the ${quote.amount} ${ui.symbol} transfer to the Monster Gate membership vault. Your wallet will ask you to sign it.`);
+        paymentHash = chain === 'cro'
+          ? await sendCronosPayment(quote, chainWallets.cro)
+          : await sendSolanaPayment(quote, chainWallets.sol, async () => (await post(currentSession, { op: 'blockhash', chain: 'sol' })).data);
+        rememberPending(currentSession, chain, paymentHash, product);
+        payNow.textContent = 'Payment sent';
+        setWatch('Transfer broadcast — verifying', `Your signed transaction was submitted. We are waiting for ${ui.name} confirmation before activating access.`);
+        scheduleChainPoll(2000);
+      } catch (error) {
+        setWatch('Payment not sent', error?.message || 'The payment could not be signed.', true);
+        payNow.textContent = BUY;
+      } finally {
+        paymentInFlight = false;
+        if (!settled && !paymentHash && payNow.textContent !== `Preparing ${ui.symbol} quote…`) payNow.disabled = false;
+        refresh.disabled = false;
+        checkNow.disabled = !paymentHash;
+      }
+    };
+
+    const renderChain = () => {
+      const ui = CHAIN_UI[payChain];
+      chainButtons.forEach((button, id) => {
+        const on = id === payChain;
+        button.classList.toggle('selected', on);
+        button.setAttribute('aria-checked', String(on));
+      });
+      card.dataset.chain = payChain;
+      headLogo.replaceChildren(payChain === 'klv' ? klvLogoImg(22, 'mg-gatepass-klv') : tokenLogoImg(payChain, 22, 'mg-gatepass-klv'));
+      amountLogo.replaceChildren(payChain === 'klv' ? klvLogoImg(30, 'mg-gatepass-klv lg') : tokenLogoImg(payChain, 30, 'mg-gatepass-klv lg'));
+      amount.textContent = `— ${ui.symbol}`;
+      amountLabel.textContent = `Estimated ${ui.symbol} payment`;
+      livePrice.textContent = `Fetching live ${ui.symbol} price…`;
+      quoteExpiry.textContent = ui.source;
+    };
+    const startKlv = () => {
+      if (status.walletAddress) {
+        loadQuote();
+      } else {
+        loadRate();
+        payNow.disabled = false;
+        payNow.textContent = BUY;
+        payNow.title = `View the live KLV estimate above, then select ${BUY} to connect your wallet and pay.`;
+        checkNow.disabled = true;
+        refresh.disabled = false;
+        setWatch(isSlot ? 'Ready to buy a slot' : 'Ready to buy membership', `Your live KLV amount is shown above. Select ${BUY} when you are ready to connect Klever Wallet and approve payment.`);
+      }
+    };
+    const startChain = () => {
+      renderChain();
+      if (payChain === 'klv') return startKlv();
+      const ui = CHAIN_UI[payChain];
+      loadChainRate();
+      if (paymentHash) {
+        payNow.disabled = true;
+        payNow.textContent = 'Payment sent';
+        checkNow.disabled = false;
+        setWatch('Checking your earlier payment', `We found a ${ui.symbol} payment you sent from this device and are confirming it on ${ui.name}.`);
+        checkChainPayment();
+        return;
+      }
+      payNow.disabled = false;
+      payNow.textContent = BUY;
+      payNow.title = `See the live ${ui.symbol} estimate above, then select ${BUY} to connect ${ui.wallet} and pay.`;
+      checkNow.disabled = true;
+      refresh.disabled = false;
+      setWatch(`Ready to pay in ${ui.symbol}`, `Your live ${ui.symbol} amount is shown above. Select ${BUY} to connect ${ui.wallet} and approve the payment on ${ui.name}.`);
+      if (chainWallets[payChain]) loadChainQuote();
+    };
+    const switchChain = (id) => {
+      if (id === payChain || settled || paymentInFlight || !CHAIN_UI[id]) return;
+      if (pollTimer) clearTimeout(pollTimer);
+      payChain = id;
+      storePayChain(id);
+      quote = null;
+      paymentHash = '';
+      pollCount = 0;
+      estimatedKlvAmount = '';
+      startChain();
+    };
+
     payNow.addEventListener('click', async () => {
       if (settled || paymentInFlight) return;
+      if (payChain !== 'klv') {
+        await payWithChain();
+        return;
+      }
       if (!status.walletAddress) {
         paymentInFlight = true;
         payNow.disabled = true;
@@ -432,7 +837,7 @@ export async function ensureMembership(session, game) {
           status.walletAddress = refreshed.data.walletAddress || currentSession.kleverAddress || '';
           if (!status.walletAddress) throw new Error('The wallet was not linked to this game account. Please try again.');
           currentSession = saveAccount({ ...currentSession, kleverAddress: status.walletAddress });
-          setWatch('Wallet linked', 'Preparing your exact KLV payment amount. Select Buy Membership again to approve the transfer.');
+          setWatch('Wallet linked', `Preparing your exact KLV payment amount. Select ${BUY} again to approve the transfer.`);
           await loadQuote();
         } catch (error) {
           setWatch('Wallet not linked', error.message || 'Klever Wallet could not be linked. Please try again.', true);
@@ -440,7 +845,7 @@ export async function ensureMembership(session, game) {
           paymentInFlight = false;
           if (!settled) {
             payNow.disabled = false;
-            payNow.textContent = 'Buy Membership';
+            payNow.textContent = BUY;
           }
         }
         return;
@@ -464,7 +869,7 @@ export async function ensureMembership(session, game) {
       } catch (error) {
         const message = error?.message || 'The payment could not be signed.';
         setWatch('Payment not sent', message, true);
-        payNow.textContent = 'Buy Membership';
+        payNow.textContent = BUY;
         payNow.disabled = false;
       } finally {
         paymentInFlight = false;
@@ -476,25 +881,19 @@ export async function ensureMembership(session, game) {
       if (pollTimer) clearTimeout(pollTimer);
       checkPayment();
     });
-    refresh.addEventListener('click', () => status.walletAddress ? loadQuote() : loadRate());
+    refresh.addEventListener('click', () => {
+      if (payChain !== 'klv') return chainWallets[payChain] ? loadChainQuote() : loadChainRate();
+      return status.walletAddress ? loadQuote() : loadRate();
+    });
     close.addEventListener('click', () => finish(false));
     overlay.addEventListener('click', (event) => { if (event.target === overlay) finish(false); });
 
-    paymentPanel.append(priceGrid, tokenLine, amountLabel, amountRow, watch, actions, footnote);
-    card.append(close, head, title, intro, codePanel, paymentPanel);
+    paymentPanel.append(priceGrid, tokenLine, amountLabel, amountRow, watch, actions, footnote, payWith);
+    card.append(close, head, title, intro, ...(isSlot ? [] : [codePanel]), paymentPanel);
+    if (isSlot) priceGrid.classList.add('single');
     overlay.append(card);
     document.body.append(overlay);
     document.addEventListener('keydown', onKeyDown);
-    if (status.walletAddress) {
-      loadQuote();
-    } else {
-      loadRate();
-      payNow.disabled = false;
-      payNow.textContent = 'Buy Membership';
-      payNow.title = 'View the live KLV estimate above, then select Buy Membership to connect your wallet and pay.';
-      checkNow.disabled = true;
-      refresh.disabled = false;
-      setWatch('Ready to buy membership', 'Your live KLV amount is shown above. Select Buy Membership when you are ready to connect Klever Wallet and approve payment.');
-    }
+    startChain();
   });
 }

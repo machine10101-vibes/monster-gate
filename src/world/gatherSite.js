@@ -3,6 +3,7 @@ import { DOCK, LAKE, MINE, TOWN, WATER_Y, ZONE } from './terrain.js';
 import { FISH } from '../data/gathering.js';
 import { CHARTER_FISH_SPOTS, FISHING_CHARTER } from '../data/fishingCharter.js';
 import { SPECIAL_ORE_SITES } from '../data/specialOres.js';
+import { CAS_FISH_SPOTS } from '../data/casindoraFishing.js';
 import { SAND_MINE } from './desert.js';
 import { originOf, TILES } from './tiles.js';
 import { buildDock, buildMineCart, buildMineFrame, buildOrePile, buildOreRock, buildWoodStump } from './gatherModels.js';
@@ -10,6 +11,9 @@ import { buildOak } from './models.js';
 import { goodsVoxels } from './gatherModels.js';
 import { meshFrom } from '../entities/humanoid.js';
 import { toonMaterial } from '../engine/materials.js';
+import { textSeed } from '../engine/sparkDice.js';
+import { seededRng } from './ambientClock.js';
+import { worldSeconds } from './worldClock.js';
 
 /** Irregular ore seams around the Greyrock floor; offsets form natural clusters. */
 export const ROCK_SPOTS = [
@@ -244,7 +248,7 @@ function buildLake(world) {
     world.group.add(mesh);
     const sx = Math.min(DOCK.x1 - 0.6, Math.max(DOCK.x0 + 0.55, s.x));
     const sz = Math.min(DOCK.z + DOCK.hw - 0.45, Math.max(DOCK.z - DOCK.hw + 0.45, s.z));
-    return { ...s, id: `${s.kind}${i}`, serverId: `fish_lake_${i}`, y: WATER_Y, standX: sx, standZ: sz, standY: DOCK.y, mesh, jump: null, nextJump: 2 + i * 1.7, run: 0.9, from: 0 };
+    return { ...s, id: `${s.kind}${i}`, serverId: `fish_lake_${i}`, y: WATER_Y, standX: sx, standZ: sz, standY: DOCK.y, mesh, jump: null, run: 0.9, from: 0 };
   });
   world.fishSpots = spots;
   world.fishMats = mats;
@@ -273,7 +277,7 @@ function addFishSpot(world, def, y) {
   (def.site === 'charter' ? world.fishingCharter.group : world.group).add(mesh);
   const n = world.fishSpots.length;
   const offset = def.site === 'river' ? FISH_SPOTS.length : def.site === 'ice' ? FISH_SPOTS.length + RIVER_SPOTS.length : FISH_SPOTS.length + RIVER_SPOTS.length + ICE_HOLES.length;
-  const spot = { ...def, id: `${def.site}${n}`, serverId: def.serverId || `fish_${def.site}_${n - offset}`, y, standY: world.heightAt(def.standX, def.standZ), mesh, jump: null, nextJump: 2 + (n % 5) * 1.3 };
+  const spot = { ...def, id: `${def.site}${n}`, serverId: def.serverId || `fish_${def.site}_${n - offset}`, y, standY: def.standY ?? world.heightAt(def.standX, def.standZ), mesh, jump: null };
   world.fishSpots.push(spot);
   return spot;
 }
@@ -322,6 +326,41 @@ function buildIceHoles(world) {
         from: -0.22,
       },
       top + 0.12
+    );
+  });
+}
+
+/**
+ * Casindora's fishing (src/data/casindoraFishing.js): lake, river, estuary and sea spots off their banks, and holes
+ * cut in frozen Frostmere. The banks' heights come with the data, since the continent's ground streams in later.
+ */
+function buildCasindoraFishing(world) {
+  const holes = world.models.arctic?.iceHoles;
+  CAS_FISH_SPOTS.forEach((f, i) => {
+    const ice = f.water === 'ice';
+    if (ice && holes) {
+      world.putAt(holes[i % holes.length], f.x, f.z, i * 1.9, 1, { y: f.y });
+      world.circle(f.x, f.z, 0.9);
+    }
+    addFishSpot(
+      world,
+      {
+        kind: f.kind,
+        site: ice ? 'ice' : f.water === 'sea' ? 'sea' : `cas-${f.water}`,
+        look: ice ? 'ice' : f.kind,
+        title: f.title,
+        catches: [...f.catches],
+        x: f.x,
+        z: f.z,
+        standX: f.standX,
+        standZ: f.standZ,
+        standY: f.standY,
+        serverId: f.id,
+        reach: ice ? 2.6 : 3,
+        run: ice ? 0.45 : f.water === 'sea' ? 1.2 : 0.9,
+        from: ice ? -0.22 : f.water === 'sea' ? 0.8 : 0,
+      },
+      ice ? f.y + 0.12 : f.y
     );
   });
 }
@@ -477,13 +516,53 @@ export function buildGatherSites(world) {
   buildLake(world);
   buildRiver(world);
   buildIceHoles(world);
+  buildCasindoraFishing(world);
   buildWoods(world);
 }
 
-/** Per-frame life for the sites: fish spot shaders, leaping fish, rock pop-in. */
-export function updateGatherSites(world, dt, t, game) {
+/** Seconds of World 1's clock in which each fishing spot leaps once, and how long a leap lasts. */
+export const FISH_JUMP_SLOT = 7;
+export const FISH_JUMP_DUR = 0.85;
+
+/**
+ * The leap of a fishing spot at world time T, if a fish is in the air: which fish, which way, and how far through.
+ * It is read from World 1's clock and the spot's id alone, so every screen sees the same fish leap at the same
+ * moment, the same way, and a hunter walking up mid-leap sees it mid-leap. Each slot of the clock has one leap,
+ * at a time within it its dice choose.
+ */
+export function fishJumpAt(s, T) {
+  if (!s?.catches?.length || !Number.isFinite(T)) return null;
+  const k = Math.floor(T / FISH_JUMP_SLOT);
+  const R = seededRng(textSeed(`leap:${s.serverId || s.id}`), k);
+  const start = k * FISH_JUMP_SLOT + R() * (FISH_JUMP_SLOT - FISH_JUMP_DUR - 0.25);
+  const id = s.catches[Math.floor(R() * s.catches.length)];
+  const ang = R() * Math.PI * 2;
+  const u = (T - start) / FISH_JUMP_DUR;
+  if (u < 0 || u >= 1) return null;
+  return { k, u, id, dx: Math.cos(ang), dz: Math.sin(ang) };
+}
+
+/** This spot's own leaping fish model (a light copy sharing the catch's mesh), so two spots never fight over one. */
+function jumperOf(world, s, id) {
+  s.jumpers = s.jumpers || {};
+  let model = s.jumpers[id];
+  if (!model) {
+    const base = world.jumpers?.[id];
+    if (!base) return null;
+    model = base.clone();
+    model.visible = false;
+    s.jumpers[id] = model;
+  }
+  const parent = s.site === 'charter' ? world.fishingCharter.group : world.group;
+  if (parent && model.parent !== parent) parent.add(model);
+  return model;
+}
+
+/** Per-frame life for the sites: fish spot shaders, leaping fish, rock pop-in. `T` is World 1's clock. */
+export function updateGatherSites(world, dt, t, game, T = worldSeconds()) {
   if (world.fishMats) {
-    for (const mat of Object.values(world.fishMats)) mat.uniforms.uTime.value = t;
+    // The shimmer on World 1's clock, the same on every screen.
+    for (const mat of Object.values(world.fishMats)) mat.uniforms.uTime.value = T % 3600;
   }
   if (world.fishSpots && game?.player) {
     const P = game.player.pos;
@@ -496,26 +575,26 @@ export function updateGatherSites(world, dt, t, game) {
         }
         continue;
       }
-      s.nextJump -= dt;
-      if (!s.jump && s.nextJump <= 0) {
-        s.nextJump = 4 + Math.random() * 6;
-        const id = s.catches[Math.floor(Math.random() * s.catches.length)];
-        const model = world.jumpers[id];
+      const leap = fishJumpAt(s, T);
+      let j = s.jump;
+      if (j && leap?.k !== j.k) {
+        // Back in the water (or the next leap already begun): the splash where it lands.
+        const off = s.run + s.from;
+        const ox = s.x + j.dx * off;
+        const oz = s.z + j.dz * off;
+        j.model.visible = false;
+        game.fx.ring(ox, s.y + 0.06, oz, 0xbfeaff, 8, 1.6, 0.07, 0.5);
+        game.fx.burst(ox, s.y + 0.1, oz, [0xbfeaff, 0xffffff], 5, 1.4, 0.06, 0.4, -4, 0.5);
+        s.jump = j = null;
+      }
+      if (leap && !j) {
+        const model = jumperOf(world, s, leap.id);
         if (!model) continue;
-        const parent = s.site === 'charter' ? world.fishingCharter.group : world.group;
-        if (model.parent !== parent) parent.add(model);
-        if (model.visible) {
-          s.nextJump = 0.6;
-          continue;
-        }
-        const ang = Math.random() * Math.PI * 2;
-        const dx = Math.cos(ang);
-        const dz = Math.sin(ang);
-        s.jump = {
-          t: 0,
-          dur: 0.85,
-          dx,
-          dz,
+        const id = leap.id;
+        s.jump = j = {
+          k: leap.k,
+          dx: leap.dx,
+          dz: leap.dz,
           model,
           head: HEAD_DIR[id] ?? -1,
           spin: id === 'shrimp' ? 6 : 0,
@@ -523,28 +602,20 @@ export function updateGatherSites(world, dt, t, game) {
           scale: id === 'sturgeon' || id === 'tigershark' ? 0.7 : 0.85,
         };
         model.visible = true;
-        game.fx.burst(s.x + dx * s.from, s.y + 0.1, s.z + dz * s.from, [0xbfeaff, 0xffffff], 5, 1.6, 0.06, 0.4, -4, 0.5);
+        // The splash it leaps out of, unless this screen only came near once it was well on its way.
+        if (leap.u < 0.3) game.fx.burst(s.x + j.dx * s.from, s.y + 0.1, s.z + j.dz * s.from, [0xbfeaff, 0xffffff], 5, 1.6, 0.06, 0.4, -4, 0.5);
       }
-      const j = s.jump;
-      if (j) {
-        j.t += dt;
-        const u = j.t / j.dur;
+      if (j && leap) {
+        const u = leap.u;
         const off = s.run * u + s.from;
         const ox = s.x + j.dx * off;
         const oz = s.z + j.dz * off;
-        if (u >= 1) {
-          j.model.visible = false;
-          game.fx.ring(ox, s.y + 0.06, oz, 0xbfeaff, 8, 1.6, 0.07, 0.5);
-          game.fx.burst(ox, s.y + 0.1, oz, [0xbfeaff, 0xffffff], 5, 1.4, 0.06, 0.4, -4, 0.5);
-          s.jump = null;
-        } else {
-          const h = Math.sin(u * Math.PI) * j.lift;
-          j.model.position.set(ox, s.y + h, oz);
-          // The head leads: yaw it onto the travel direction, then nose up on the way out and down on the way in.
-          const yaw = Math.atan2(j.dx, j.dz) - Math.PI / 2 + (j.head < 0 ? Math.PI : 0);
-          j.model.rotation.set(0, yaw, j.head * Math.cos(u * Math.PI) * 0.9 + j.spin * u);
-          j.model.scale.setScalar(j.scale);
-        }
+        const h = Math.sin(u * Math.PI) * j.lift;
+        j.model.position.set(ox, s.y + h, oz);
+        // The head leads: yaw it onto the travel direction, then nose up on the way out and down on the way in.
+        const yaw = Math.atan2(j.dx, j.dz) - Math.PI / 2 + (j.head < 0 ? Math.PI : 0);
+        j.model.rotation.set(0, yaw, j.head * Math.cos(u * Math.PI) * 0.9 + j.spin * u);
+        j.model.scale.setScalar(j.scale);
       }
     }
   }

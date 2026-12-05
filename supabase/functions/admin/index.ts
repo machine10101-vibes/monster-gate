@@ -7,7 +7,7 @@ import {
   takenBody,
   writeAccountSession,
 } from "../_shared/accountSession.js";
-import { summarizeSubscriptions } from "../_shared/subscriptions.js";
+import { summarizeSubscriptions, groupReferralPayouts } from "../_shared/subscriptions.js";
 import { countStatOverrides, describeStatChanges, sanitizeStatOverrides } from "../_shared/statBounds.js";
 import { applyAccountEdit, capWorldState, describeHuntEdit, sanitizeHuntEdit, worldRecordId } from "../_shared/adminEdit.js";
 
@@ -126,9 +126,40 @@ async function allRows(admin: Admin, table: string, columns: string, orderBy: st
 
 async function subscriptions(admin: Admin): Promise<Response> {
   const memberships = await allRows(admin, "memberships", "user_id, expires_at", "user_id");
-  const payments = await allRows(admin, "membership_payments", "tx_hash, user_id, amount_atomic, created_at", "tx_hash");
+  const payments = await allRows(admin, "membership_payments", "tx_hash, user_id, chain, product, amount_atomic::text, created_at", "tx_hash");
   if (memberships.failed || payments.failed) return json({ error: "The subscription record could not be loaded." }, 503);
-  return json({ subscriptions: summarizeSubscriptions({ memberships: memberships.rows, payments: payments.rows }) });
+  const owed = await admin.from("referral_rewards")
+    .select("id, referrer_id, chain, amount_atomic::text, usd_amount, payout_address, created_at")
+    .eq("status", "pending").order("created_at", { ascending: true }).limit(1000);
+  return json({
+    subscriptions: summarizeSubscriptions({ memberships: memberships.rows, payments: payments.rows }),
+    referralPayouts: owed.error ? null : await referralPayouts(admin, owed.data || []),
+  });
+}
+
+/** Pending 5% referral rewards, one line per referrer and token, paid to the wallet connected now. */
+async function referralPayouts(admin: Admin, rows: Record<string, unknown>[]) {
+  const ids = [...new Set(rows.map((r) => String(r.referrer_id)))];
+  const wallets = new Map<string, Record<string, unknown>>();
+  const names = new Map<string, string>();
+  if (ids.length) {
+    const [codes, chars] = await Promise.all([
+      admin.from("referral_codes").select("user_id, payout_klv_address, payout_cro_address, payout_sol_address").in("user_id", ids),
+      admin.from("characters").select("user_id, name").in("user_id", ids),
+    ]);
+    for (const c of codes.data || []) wallets.set(String(c.user_id), c);
+    for (const c of chars.data || []) names.set(String(c.user_id), String(c.name || ""));
+  }
+  return groupReferralPayouts(rows, wallets, names);
+}
+
+async function markReferralPaid(admin: Admin, body: Record<string, unknown>): Promise<Response> {
+  const ids = Array.isArray(body.rewardIds) ? body.rewardIds.map(String).filter((id) => UUID_RE.test(id)).slice(0, 500) : [];
+  const tx = String(body.payoutTx || "").trim();
+  if (!ids.length || tx.length < 40 || tx.length > 100 || /\s/.test(tx)) return json({ error: "Enter the payout transaction id." }, 400);
+  const { data, error } = await admin.rpc("mark_referral_rewards_paid", { p_ids: ids, p_payout_tx_hash: tx });
+  if (error) return json({ error: "The payout could not be recorded." }, 503);
+  return json({ ok: true, marked: Number(data) || 0 });
 }
 
 async function statsGet(admin: Admin): Promise<Response> {
@@ -362,6 +393,12 @@ export default {
       if (user instanceof Response) return user;
       if (user.role !== "master") return json({ error: "Only the guild master can see subscriptions." }, 403);
       return subscriptions(admin);
+    }
+    if (body.op === "referral_paid") {
+      const user = await seatStaff(admin, body);
+      if (user instanceof Response) return user;
+      if (user.role !== "master") return json({ error: "Only the guild master can record referral payouts." }, 403);
+      return markReferralPaid(admin, body);
     }
     if (body.op === "stats_get" || body.op === "stats_save") {
       const user = await seatStaff(admin, body);

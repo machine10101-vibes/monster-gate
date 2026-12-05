@@ -1,8 +1,14 @@
 import * as THREE from 'three';
+import { ClockBits } from './ambientClock.js';
+import { worldSeconds } from './worldClock.js';
 import { TILE } from '../engine/materials.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { VOLCANO_DEN as V } from '../data/volcanoDen.js';
+import { noise, vnoise, segDist, planVolcanoDen } from '../data/denPlans.js';
+
+// The floor plan and the noise it is drawn with live in src/data/denPlans.js, so World 1 can read it too.
+export { noise, vnoise, segDist, planVolcanoDen };
 
 const W = V.w;
 const D = V.d;
@@ -13,73 +19,6 @@ const WALL = V.wall;
 const LAVA_H = 0.9;
 /** How far above the lake the fire climbs: well past the walls, toward the mouth of the volcano. */
 const SPOUT_APEX = 46;
-
-export const noise = (x, z, s = 1) => {
-  const v = Math.sin(x * 12.9898 + z * 78.233 + s * 37.719) * 43758.5453;
-  return v - Math.floor(v);
-};
-
-/** Smooth value noise (0..1) for floor patches and wall strata, so the ground reads in patches, not a checkerboard. */
-export function vnoise(x, z, s = 1) {
-  const x0 = Math.floor(x);
-  const z0 = Math.floor(z);
-  const fx = x - x0;
-  const fz = z - z0;
-  const u = fx * fx * (3 - 2 * fx);
-  const v = fz * fz * (3 - 2 * fz);
-  const a = noise(x0, z0, s);
-  const b = noise(x0 + 1, z0, s);
-  const c = noise(x0, z0 + 1, s);
-  const d = noise(x0 + 1, z0 + 1, s);
-  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
-}
-
-export function segDist(px, pz, ax, az, bx, bz) {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
-}
-
-/** The den's floor plan: which cells are open ground, lava, or wall. Pure, so tests can check it. */
-export function planVolcanoDen() {
-  const open = new Uint8Array(W * D);
-  const lava = new Uint8Array(W * D);
-  const shore = new Uint8Array(W * D);
-  const cz0 = V.chamber.z - OZ;
-  const cx0 = V.chamber.x - OX;
-  const lx0 = V.lake.x - OX;
-  const lz0 = V.lake.z - OZ;
-  // Small lava pools set into the pockets, off the walking line.
-  const pools = [[15.5, 99, 2.2], [47, 74, 2.4], [40.5, 49.5, 2.0], [22, 114, 1.6], ...V.falls.map(([fx, fz]) => [fx, fz, 1.8])];
-  for (let z = 0; z < D; z++) {
-    for (let x = 0; x < W; x++) {
-      const i = z * W + x;
-      const cx = x + 0.5;
-      const cz = z + 0.5;
-      const n = noise(x, z, 3);
-      let dPath = Infinity;
-      for (let k = 0; k < V.path.length - 1; k++) {
-        const [ax, az] = V.path[k];
-        const [bx, bz] = V.path[k + 1];
-        dPath = Math.min(dPath, segDist(cx, cz, ax, az, bx, bz));
-      }
-      let isOpen = dPath < V.halfWidth + n * 0.9;
-      for (const [px, pz, pr] of V.pockets) if (Math.hypot(cx - px, cz - pz) < pr + n * 0.9) isOpen = true;
-      if (x >= 26 && x < 38 && z >= 131 && z < 143) isOpen = true;
-      const cd = Math.hypot(cx - cx0, cz - cz0);
-      if (cd < V.chamber.r + (n - 0.5) * 1.4) isOpen = true;
-      // The outer ring of the map is always wall, except the open hall at the entry.
-      if ((x < 2 || z < 1 || x >= W - 2 || z >= D - 1) && !(x >= 26 && x < 38 && z >= 131 && z < 143)) isOpen = false;
-      open[i] = isOpen ? 1 : 0;
-      const ld = Math.hypot(cx - lx0, cz - lz0);
-      if (isOpen && ld < V.lake.r + (n - 0.5) * 1.2) lava[i] = 1;
-      else if (isOpen && ld < V.lake.r + 1.8) shore[i] = 1;
-      for (const [px, pz, pr] of pools) if (isOpen && Math.hypot(cx - px, cz - pz) < pr) lava[i] = 1;
-    }
-  }
-  return { open, lava, shore };
-}
 
 /**
  * The Volcano Den. A map of its own, far from the overworld. A long winding cave runs from the entry
@@ -276,59 +215,62 @@ export function buildVolcanoDen(world) {
   const life = new Float32Array(N);
   const state = kinds;
   const palette = [[1.0, 0.42, 0.08], [1.0, 0.62, 0.16], [1.0, 0.82, 0.3], [0.9, 0.25, 0.05]];
-  const respawn = (k, fresh) => {
+  // The bits run on World 1's clock with fixed dice (ClockBits), so every hunter in here sees the same ones.
+  const clock = new ClockBits(N, 0x7015);
+  const R = clock.r;
+  const respawn = (k) => {
     const s = state[k];
     if (s.kind === 'spout') {
       const [sx, sz] = SPOUTS[s.src];
-      s.x = OX + sx + (Math.random() - 0.5) * 1.1;
-      s.z = OZ + sz + (Math.random() - 0.5) * 1.1;
+      s.x = OX + sx + (R() - 0.5) * 1.1;
+      s.z = OZ + sz + (R() - 0.5) * 1.1;
       s.y = LAVA_H + 0.1;
       // Thrown up fast enough to reach the top of the volcano, with a little spread so it reads as a fountain.
-      s.vy = Math.sqrt(2 * 9 * SPOUT_APEX) * (0.55 + Math.random() * 0.45);
-      const a = Math.random() * Math.PI * 2;
-      const sp = Math.random() * 1.8;
+      s.vy = Math.sqrt(2 * 9 * SPOUT_APEX) * (0.55 + R() * 0.45);
+      const a = R() * Math.PI * 2;
+      const sp = R() * 1.8;
       s.vx = Math.cos(a) * sp;
       s.vz = Math.sin(a) * sp;
       s.max = (2 * s.vy) / 9 + 0.3;
     } else if (s.kind === 'drip') {
       const d = DRIPS[s.src];
-      s.x = d.x + (Math.random() - 0.5) * 0.5;
-      s.z = d.z + (Math.random() - 0.5) * 0.5;
-      s.y = d.y - Math.random() * 0.4;
+      s.x = d.x + (R() - 0.5) * 0.5;
+      s.z = d.z + (R() - 0.5) * 0.5;
+      s.y = d.y - R() * 0.4;
       s.vx = 0;
       s.vz = 0;
       s.vy = -0.4;
-      s.max = 1.7 + Math.random() * 1.2;
+      s.max = 1.7 + R() * 1.2;
     } else if (s.kind === 'splash') {
       const f = FALLS[s.src];
-      s.x = f.x + (Math.random() - 0.5) * 1.6;
-      s.z = f.z + (Math.random() - 0.5) * 0.8;
+      s.x = f.x + (R() - 0.5) * 1.6;
+      s.z = f.z + (R() - 0.5) * 0.8;
       s.y = LAVA_H + 0.15;
-      const a = Math.random() * Math.PI * 2;
-      const sp = 0.6 + Math.random() * 1.6;
+      const a = R() * Math.PI * 2;
+      const sp = 0.6 + R() * 1.6;
       s.vx = Math.cos(a) * sp;
       s.vz = Math.sin(a) * sp;
-      s.vy = 2.4 + Math.random() * 3.2;
-      s.max = 0.5 + Math.random() * 0.5;
+      s.vy = 2.4 + R() * 3.2;
+      s.max = 0.5 + R() * 0.5;
     } else {
-      const i = emberCells[Math.floor(Math.random() * emberCells.length)];
-      s.x = OX + (i % W) + Math.random();
-      s.z = OZ + Math.floor(i / W) + Math.random();
-      s.y = FLOOR + Math.random() * 1.5;
-      s.vx = (Math.random() - 0.5) * 0.5;
-      s.vz = (Math.random() - 0.5) * 0.5;
-      s.vy = 0.6 + Math.random() * 1.4;
-      s.max = 3 + Math.random() * 3.5;
+      const i = emberCells[Math.floor(R() * emberCells.length)];
+      s.x = OX + (i % W) + R();
+      s.z = OZ + Math.floor(i / W) + R();
+      s.y = FLOOR + R() * 1.5;
+      s.vx = (R() - 0.5) * 0.5;
+      s.vz = (R() - 0.5) * 0.5;
+      s.vy = 0.6 + R() * 1.4;
+      s.max = 3 + R() * 3.5;
     }
-    s.age = fresh ? Math.random() * s.max : 0;
   };
   const SIZE = { spout: [0.9, 0.9], drip: [0.5, 0.3], splash: [0.6, 0.5], ember: [0.22, 0.2] };
   for (let k = 0; k < N; k++) {
+    const F = clock.fixed(k);
     const c = palette[k % palette.length];
     col.set(state[k].kind === 'ember' ? palette[2 - (k % 2)] : c, k * 3);
     const [s0, s1] = SIZE[state[k].kind];
-    size[k] = s0 + Math.random() * s1;
-    respawn(k, true);
+    size[k] = s0 + F() * s1;
+    state[k].phase = F() * Math.PI * 2;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -555,20 +497,26 @@ export function buildVolcanoDen(world) {
   const sSize = new Float32Array(SMOKE);
   const sLife = new Float32Array(SMOKE);
   const sState = Array.from({ length: SMOKE }, (_, k) => ({ src: smokeSrc[k % smokeSrc.length] }));
-  const smokeRespawn = (k, fresh) => {
+  const smokeBits = new ClockBits(SMOKE, 0x7016);
+  const smokeRespawn = (k) => {
     const s = sState[k];
-    const a = Math.random() * Math.PI * 2;
-    const r = Math.random() * s.src.r;
+    const R = smokeBits.r;
+    const a = R() * Math.PI * 2;
+    const r = R() * s.src.r;
     s.x = s.src.x + Math.cos(a) * r;
     s.z = s.src.z + Math.sin(a) * r;
     s.y = s.src.y + 0.4;
-    s.vx = (Math.random() - 0.5) * 0.5;
-    s.vz = (Math.random() - 0.5) * 0.5 - 0.15;
-    s.vy = 1.1 + Math.random() * 1.2;
-    s.max = 6 + Math.random() * 5;
-    s.age = fresh ? Math.random() * s.max : 0;
+    s.vx = (R() - 0.5) * 0.5;
+    s.vz = (R() - 0.5) * 0.5 - 0.15;
+    s.vy = 1.1 + R() * 1.2;
+    s.max = 6 + R() * 5;
   };
-  for (let k = 0; k < SMOKE; k++) smokeRespawn(k, true);
+  const smokeMove = (s, dt) => {
+    s.age += dt;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.z += s.vz * dt;
+  };
   const smokeGeo = new THREE.BufferGeometry();
   smokeGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
   smokeGeo.setAttribute('aSize', new THREE.BufferAttribute(sSize, 1));
@@ -656,20 +604,24 @@ export function buildVolcanoDen(world) {
     update(dt) {
       if (!group.visible) return;
       uTime.value += dt;
-      for (let k = 0; k < N; k++) {
-        const s = state[k];
+      const T = worldSeconds();
+      const move = (s, dt) => {
         s.age += dt;
-        if (s.age >= s.max) respawn(k, false);
         if (s.kind === 'spout' || s.kind === 'splash') s.vy -= 9 * dt;
         else if (s.kind === 'ember') {
-          s.vx += (Math.random() - 0.5) * dt * 1.4;
-          s.vz += (Math.random() - 0.5) * dt * 1.4;
+          // An ember wavers on the heat: a fixed waver for each one, so it wavers the same way on every screen.
+          s.vx += Math.sin(s.age * 4.7 + s.phase * 5) * dt * 0.7;
+          s.vz += Math.cos(s.age * 3.9 + s.phase * 3) * dt * 0.7;
         }
         s.x += s.vx * dt;
         s.y += s.vy * dt;
         s.z += s.vz * dt;
-        // A drop that reaches the floor or the lava starts again at the wall.
-        if (s.kind === 'drip' && s.y < FLOOR) respawn(k, false);
+      };
+      for (let k = 0; k < N; k++) {
+        const s = state[k];
+        clock.tick(k, s, T, respawn, move);
+        // A drop that reaches the floor or the lava is gone until it starts again at the wall.
+        if (s.kind === 'drip' && s.y < FLOOR) s.gone = true;
         pos[k * 3] = s.x;
         pos[k * 3 + 1] = s.y;
         pos[k * 3 + 2] = s.z;
@@ -678,16 +630,13 @@ export function buildVolcanoDen(world) {
           : s.kind === 'splash' ? (1 - u) * 0.95
             : s.kind === 'ember' ? Math.sin(u * Math.PI) * (0.55 + 0.35 * Math.sin(s.age * 9 + k))
               : Math.sin(u * Math.PI) * 0.9;
+        if (s.gone) life[k] = 0;
       }
       geo.attributes.position.needsUpdate = true;
       geo.attributes.aLife.needsUpdate = true;
       for (let k = 0; k < SMOKE; k++) {
         const s = sState[k];
-        s.age += dt;
-        if (s.age >= s.max) smokeRespawn(k, false);
-        s.x += s.vx * dt;
-        s.y += s.vy * dt;
-        s.z += s.vz * dt;
+        smokeBits.tick(k, s, T, smokeRespawn, smokeMove);
         const u = s.age / s.max;
         sPos[k * 3] = s.x;
         sPos[k * 3 + 1] = s.y;

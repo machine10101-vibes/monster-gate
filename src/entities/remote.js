@@ -1,21 +1,21 @@
 import * as THREE from 'three';
-import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, S } from './humanoid.js';
-import { BOW_READY_PITCH, DUAL_KINDS, gripRoll, swingRoll } from './weaponModels.js';
-import { braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, supportGripZ, supportWeapon, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
-import { isTwoHandedFamily, weaponFamily } from './weaponCombat.js';
-import { comboStep, sampleStep } from './attackCombos.js';
+import { Player } from './player.js';
+import { comboStep } from './attackCombos.js';
 import { lookOptions } from '../systems/roster.js';
-import { SKILL_POSES, samplePose } from './skillPoses.js';
+import { applyAct, WARP_JUMP } from '../net/hunterAct.js';
 import { dropRemoteFx, playRemoteSwingFx, remoteWeapon, tickRemoteFx } from '../net/remoteFx.js';
-import { gait, gaitRate } from './hunterGait.js';
+import { dropRemoteGather, tickRemoteGather } from '../systems/gatherFx.js';
+import { WATER_Y } from '../world/terrain.js';
+import { cleanWornEnchants, wornEnchantDefs } from '../net/hunterFx.js';
+import { hunterVoice } from '../net/hunterSound.js';
+import { weaponFamily } from './weaponCombat.js';
 
-const REMOTE_MELEE = { kind: 'melee' };
-const REMOTE_BOW_PARENT = new THREE.Quaternion();
-const REMOTE_BOW_FACING = new THREE.Quaternion();
-const REMOTE_BOW_PITCH = new THREE.Quaternion();
-const REMOTE_BOW_X = new THREE.Vector3(1, 0, 0);
-const REMOTE_CROSSBOW = { kind: 'ranged', style: 'crossbow' };
-const HELD_BOUNDS = new THREE.Box3();
+/*
+ * Another hunter on World 1. The figure is a real Player, drawn by the very methods that draw the local hunter
+ * (stride, dressHands, presentBody: pose, draw and sheath, trail, hurt flush), and driven by the state its owner
+ * sends (src/net/hunterAct.js). Nothing here plays its own version of an animation, so whatever the local hunter
+ * shows, other screens show too. Looks only: the figure never fights, takes damage or saves anything.
+ */
 
 const LOOKS = [
   { tunic: 0x2c3d4a, hair: 0x1c140e, hairStyle: 'messy' },
@@ -32,7 +32,7 @@ function angDiff(a, b) {
   return d;
 }
 
-/** Swing clock when the server pose has anim=1 but no attack_u (mmo.sendMove used to drop it). */
+/** Swing clock when the server pose has anim=1 but no attack_u (older clients). */
 export const REMOTE_ATTACK_S = 0.45;
 
 export function remoteAttackU(state, attackU, dt = 0, clock = 0) {
@@ -45,8 +45,6 @@ export function remoteAttackU(state, attackU, dt = 0, clock = 0) {
 const KITS = new Set(['warrior', 'ranger', 'mage', 'paladin']);
 /** The class kit another hunter wears over the realistic body (older clients send none). */
 const kitOf = (look) => (KITS.has(look?.cls) ? look.cls : 'warrior');
-/** Other hunters share the player's realistic body, at the lighter voxel resolution. */
-const bodyOf = (look) => ({ ...look, hero: true, hd: false, style: 'real', kit: look.cls || 'warrior' });
 
 export function lookFrom(id, look) {
   if (look?.resolved) {
@@ -69,10 +67,38 @@ export function lookFrom(id, look) {
   return { ...LOOKS[n], hero: true, seed: n + 4 };
 }
 
-function disposeModel(model) {
-  model?.root?.traverse((o) => {
-    if (o.isMesh && o.geometry) o.geometry.dispose();
+const NOOP = () => {};
+/** Stands in for the HUD and the audio of a figure: every call is accepted and ignored. */
+const QUIET = new Proxy({}, { get: () => NOOP });
+const ANIM_STATE = ['idle', 'attack', 'roll', 'dead', 'stagger', 'use'];
+
+/**
+ * The game as another hunter's figure sees it: the real scene, effects and monsters; no HUD, input or saves. Its
+ * sound is the hunter's voice: what their own screen plays (steps, a drink), heard here by distance (hunterSound.js).
+ */
+function figureGame(game, remote) {
+  const g = Object.create(game);
+  Object.defineProperties(g, {
+    // The words that rise over the hunter (a heal's "+N", "Chilled") rise here too; the rest of the HUD is theirs.
+    hud: { value: new Proxy({}, { get: (_, k) => (k === 'floatText' ? (...a) => game.hud?.floatText?.(...a) : NOOP) }) },
+    audio: { get: () => hunterVoice(game, remote) },
+    mmo: { value: null },
+    input: { value: null },
+    started: { value: true },
+    fx: { get: () => game.fx || QUIET },
+    vfx: { get: () => game.vfx || null },
+    time: { get: () => (Number.isFinite(game.time) ? game.time : remote.clock) },
+    monsters: { get: () => game.monsters || [] },
+    progress: { value: { get classId() { return remote.look?.cls || 'warrior'; }, level: () => 1, hasSkill: () => false } },
+    gather: { value: { train: NOOP, cancel: NOOP } },
+    shake: { value: NOOP },
+    punch: { value: NOOP },
+    hitstop: { value: NOOP },
+    slowmo: { value: NOOP },
+    onPlayerDeath: { value: NOOP },
+    mmoFigure: { value: true },
   });
+  return g;
 }
 
 export class RemoteHunter {
@@ -89,92 +115,89 @@ export class RemoteHunter {
     this.yaw = 0;
     this.tyaw = 0;
     this.move = 0;
-    this.state = 0;
-    this.attackClock = 0;
-    this.atkPose = {};
-    this.swingU = 0;
-    this.swingDone = false;
+    this.combo = 0;
+    this.attackU = 0;
+    this.anim = 0;
+    this.act = null;
     this.hp = 20;
-    this.dead = false;
     this.ready = false;
     this.driven = false;
-    this.cycle = Math.random() * 6;
+    this.clock = 0;
     this.appearKey = '';
-    this.heldKind = null;
     this.sheathKind = null;
+    this.swing = null;
+    this.swingsTold = false;
+    this.swingDone = false;
     this.look = lookFrom(id, null);
-    this.model = buildHumanoid(bodyOf(this.look));
-    this.obj = new THREE.Group();
-    this.pivot = new THREE.Group();
-    this.pivot.position.y = 0.55;
-    this.model.root.position.y = -0.55;
-    this.pivot.add(this.model.root);
-    this.obj.add(this.pivot);
+    this.body = new Player(figureGame(game, this));
+    // Its World 1 id, for the shared dice of its effects (src/engine/sparkDice.js actorId).
+    this.body.netId = id;
+    this.body.lookOpts = this.look;
+    this.body.armorKey = null;
+    this.body.setArmor({});
+    this.obj = this.body.obj;
     this.obj.visible = false;
-    this.setHeld('blade');
-    game.scene.add(this.obj);
+    this.last = null;
+  }
+
+  get model() { return this.body.model; }
+  get pivot() { return this.body.pivot; }
+  get heldKind() { return this.body.heldKind; }
+  get castDur() { return this.body.castDur || 0.4; }
+  get dead() { return this.body.dead || this.hp <= 0; }
+  /** The figure's state as the world counts it (0 idle, 1 attack, 2 roll, 3 dead, 4 stagger, 5 use). */
+  get state() {
+    const i = ANIM_STATE.indexOf(this.body.state);
+    return i < 0 ? 0 : i;
+  }
+  get swingU() {
+    const b = this.body;
+    return b.state === 'attack' ? Math.min(1, b.stateT / Math.max(0.01, b.stateDur)) : 0;
   }
 
   setAppearance({ name, look, armor, held, sheath } = {}) {
     if (name) this.name = name;
+    const b = this.body;
     const nextLook = lookFrom(this.id, look);
-    const armorKey = JSON.stringify(armor || {});
     const lookKey = JSON.stringify({
-      skin: nextLook.skin, hair: nextLook.hair, hairStyle: nextLook.hairStyle,
-      tunic: nextLook.tunic, beard: !!nextLook.beard, cls: nextLook.cls, armor: armorKey,
+      skin: nextLook.skin, hair: nextLook.hair, hairStyle: nextLook.hairStyle, hairLen: nextLook.hairLen ?? null,
+      tunic: nextLook.tunic, beard: !!nextLook.beard, cls: nextLook.cls,
     });
     if (lookKey !== this.appearKey) {
       this.appearKey = lookKey;
       this.look = nextLook;
-      this.portraitArmor = armor || {};
-      const old = this.model;
-      const next = buildHumanoid({ ...bodyOf(nextLook), armor: armor || {} });
-      next.root.position.copy(old.root.position);
-      this.pivot.remove(old.root);
-      disposeModel(old);
-      this.model = next;
-      this.pivot.add(next.root);
-      this.heldKind = null;
-      this.sheathKind = null;
+      b.lookOpts = nextLook;
+      b.armorKey = null;
     }
-    this.setHeld(held || this.heldKind || 'blade');
-    this.setSheath(sheath || null);
+    this.portraitArmor = armor || {};
+    // The weapon the hunter has equipped; what is in the hand right now comes with each act.
+    const weapon = held || b.wantHeld || 'blade';
+    this.sheathKind = sheath || null;
+    if (b.wantHeld !== weapon) {
+      b.wantHeld = weapon;
+      if (!this.act) b.showHeld(weapon);
+    }
+    b.sheathKind = this.sheathKind;
+    b.setArmor(this.portraitArmor);
+    b.syncSheath();
   }
 
+  /** The enchantments the hunter wears (ids from their gear report): their aura is drawn by tickRemoteFx. */
+  setEnchants(ench) {
+    const key = JSON.stringify(cleanWornEnchants(ench));
+    if (key === this.enchKey) return;
+    this.enchKey = key;
+    this.ench = wornEnchantDefs(ench);
+  }
+
+  /** Older name for setAppearance's weapon part, kept for callers and tests. */
   setHeld(kind) {
-    if (this.heldKind === kind) {
-      this.syncSheath();
-      return;
-    }
-    this.heldKind = kind;
-    this.heldFamily = weaponFamily(REMOTE_MELEE, kind);
-    const slot = this.model.heldSlot;
-    while (slot.children.length) slot.remove(slot.children[0]);
-    slot.rotation.z = 0;
-    if (kind) {
-      const g = buildHeld(kind);
-      g.traverse((o) => (o.castShadow = true));
-      this.gripZ = supportGripZ(this.heldFamily, HELD_BOUNDS.setFromObject(g));
-      slot.rotation.z = gripRoll(kind);
-      slot.add(g);
-    }
-    const off = this.model.offhand;
-    if (off) {
-      while (off.children.length) off.remove(off.children[0]);
-      if (DUAL_KINDS.has(kind)) {
-        off.add(buildOffhand(kind));
-      }
-    }
-    this.syncSheath();
+    this.setAppearance({ look: this.look, armor: this.portraitArmor, held: kind, sheath: this.sheathKind });
   }
 
   setSheath(kind) {
     this.sheathKind = kind || null;
-    this.syncSheath();
-  }
-
-  syncSheath() {
-    syncCarriedWeapon(this.model, this.sheathKind === this.heldKind ? null : this.sheathKind);
+    this.body.setSheath(this.sheathKind);
   }
 
   pushPose(data) {
@@ -184,9 +207,8 @@ export class RemoteHunter {
     this.tz = z;
     this.tyaw = yaw;
     this.move = move || 0;
-    this.state = state || 0;
+    this.anim = state || 0;
     this.hp = hp ?? this.hp;
-    this.dead = this.hp <= 0 || this.state === 3;
     if (!this.ready) {
       this.x = x;
       this.y = y;
@@ -197,7 +219,7 @@ export class RemoteHunter {
     }
   }
 
-  /** Authoritative interpolated pose from the world-view buffer. Skips local lerp. */
+  /** The interpolated pose from the world-view buffer, with the hunter's act. */
   present(pose) {
     if (!pose) return;
     this.x = pose.x;
@@ -209,233 +231,193 @@ export class RemoteHunter {
     this.tz = pose.z;
     this.tyaw = pose.yaw;
     this.move = pose.move || 0;
+    this.anim = pose.anim ?? pose.state ?? 0;
     this.combo = pose.combo || 0;
-    const nextState = pose.anim ?? pose.state ?? 0;
-    if (nextState !== 1) this.attackClock = 0;
-    else if ((pose.attack_u || 0) <= 0 && this.state !== 1) this.attackClock = 0;
-    this.state = nextState;
     this.attackU = pose.attack_u || 0;
+    this.block = !!pose.block;
+    this.act = pose.act || null;
     if (pose.hp != null) this.hp = pose.hp;
-    this.dead = this.hp <= 0 || this.state === 3;
+    if (!this.ready) {
+      this.body.pos.set(this.x, this.y, this.z);
+      this.body.yaw = this.yaw;
+    }
     this.ready = true;
     this.obj.visible = true;
-    this.obj.position.set(this.x, this.y, this.z);
-    this.obj.rotation.y = this.yaw;
+  }
+
+  /** Start a swing on the figure, as Player.beginAttack starts one on the local hunter. */
+  startSwing(combo, dur, held, sound = true) {
+    const b = this.body;
+    if (b.dead) return;
+    const kind = held || b.wantHeld || 'blade';
+    if (b.stow) b.endStow();
+    if (b.sipping) b.endSip();
+    b.showHeld(kind);
+    const item = remoteWeapon(kind);
+    const step = item.kind === 'melee' || item.kind === 'ranged' ? comboStep(item, item.held || kind, combo) : null;
+    b.attackItem = item;
+    b.combo = combo;
+    b.attackStep = step;
+    b.attackHitFrac = step ? step.hit : Math.min(0.9, Math.max(0.05, (item.hit ?? item.dur * 0.6) / item.dur));
+    b.state = 'attack';
+    b.stateT = 0;
+    b.stateDur = dur;
+    b.idleArm = 0;
+    this.swingDone = false;
+    // The whoosh Player.beginAttack plays, from where the hunter stands.
+    if (sound) b.game.audio.swing(weaponFamily(item, item.held || kind));
+  }
+
+  /**
+   * A swing or shot the hunter started, told by the world the moment it began. It plays whole on its own clock,
+   * so it is seen however few poses arrive; from then on the pose stream does not start swings for this hunter.
+   */
+  playSwing(combo, dur, held, yaw) {
+    const c = Math.min(2, Math.max(0, Math.round(Number(combo) || 0)));
+    const d = Math.min(4, Math.max(0.05, Number(dur) || REMOTE_ATTACK_S));
+    if (typeof held === 'string' && held) this.body.wantHeld = held;
+    // The very first swing may already have been started by the pose stream a moment ago: heard once.
+    const echo = this.body.state === 'attack' && this.clock - (this.actSwingAt ?? -9) < 0.3;
+    this.swing = { t: 0, dur: d };
+    this.swingsTold = true;
+    this.startSwing(c, d, held, !echo);
+    if (Number.isFinite(Number(yaw)) && !this.driven) this.tyaw = Number(yaw);
   }
 
   playSkill(skill, yaw) {
     const id = typeof skill === 'string' ? skill : '';
     if (!id) return;
-    const pose = SKILL_POSES[id];
-    this.castSkill = id;
-    this.castT = pose?.dur || 0.4;
-    this.castDur = this.castT;
-    this.state = 5;
+    const b = this.body;
+    // The same keyed body animation the caster sees (Player.playCast reads castSkillId).
+    b.castSkillId = id;
+    b.playCast('cast', 0.34);
+    b.castSkillId = null;
     if (Number.isFinite(Number(yaw))) {
       this.yaw = Number(yaw);
       this.tyaw = this.yaw;
     }
   }
 
+  /** The hand: a tool, nothing, or the weapon drawn from or put back on its carry. */
+  hand(hk, stow) {
+    const b = this.body;
+    const weapon = b.wantHeld;
+    if (stow === 'in') {
+      b.idleArm = 99;
+      if (!b.stow && b.heldKind && b.heldKind === weapon) b.beginStow();
+      return;
+    }
+    b.idleArm = 0;
+    if (stow === 'out' && b.heldKind !== weapon && weapon && weapon === b.sheathKind) {
+      b.drawWeapon();
+      return;
+    }
+    if (b.stow) {
+      if (b.stow.phase === 'in' && hk === weapon) b.cancelStow();
+      return;
+    }
+    if (hk !== b.heldKind) b.showHeld(hk);
+  }
+
+  /** Without an act (an older world server): the anim number alone. */
+  fallbackAct() {
+    const s = ANIM_STATE[this.anim] || 'idle';
+    const act = { s, t: 0, d: 0, c: this.combo, hk: this.body.wantHeld || null, sh: this.block ? 1 : 0 };
+    if (s === 'attack') {
+      act.d = REMOTE_ATTACK_S;
+      act.t = Math.min(1, this.attackU || 0) * REMOTE_ATTACK_S;
+    }
+    return act;
+  }
+
   update(dt) {
     if (!this.ready) return;
+    this.clock += dt;
     if (!this.driven) {
       const k = Math.min(1, dt * 12);
       this.x += (this.tx - this.x) * k;
       this.y += (this.ty - this.y) * k;
       this.z += (this.tz - this.z) * k;
       this.yaw += angDiff(this.yaw, this.tyaw) * Math.min(1, dt * 14);
-      this.obj.position.set(this.x, this.y, this.z);
-      this.obj.rotation.y = this.yaw;
     }
-    // `move` is the sender's stride amount: 1 is a full run at 4.7 units a second.
-    this.cycle += dt * (this.move * 4.7 * gaitRate(this.move) + 0.01);
-    const m = this.model;
-    const mv = this.state === 2 || this.state === 3 ? 0 : this.move;
-    const step = gait(this.cycle, mv);
-    const walk = step.arm;
-    const armSwing = step.arm * (0.38 + 0.24 * step.run);
-    const guarding = this.state === 0 && this.heldKind && !(this.castT > 0);
-    const spear = this.heldFamily === 'spear' && (guarding || this.state === 1) && !(this.castT > 0);
-    const dual = guarding && DUAL_KINDS.has(this.heldKind);
-    let spearPose = null;
-    let crossbowPose = null;
-    // Extra keyed channels (elbows, torso, legs, weapon) of a skill's or a weapon combo's own animation.
-    let kp = null;
-    // Each arm swings against the leg on its own side.
-    let armR = (guarding ? -1.08 : -0.85) + armSwing * 0.45;
-    let armL = (dual ? -0.97 : 0) - armSwing * (dual ? 0.5 : 1.25);
-    if (this.state !== 1) {
-      this.swingU = 0;
-      this.swingDone = false;
+    const b = this.body;
+    const step = Math.max(1e-4, dt);
+    // A jump across the map (a waygate, a den door, a respawn) is a step, not a sprint: no stride, no fall.
+    if (Math.hypot(this.x - b.pos.x, this.z - b.pos.z) > WARP_JUMP) {
+      b.pos.set(this.x, this.y, this.z);
+      b.speed = 0;
+      b.accSm = 0;
+      b.vy = 0;
+      b.trail?.clear?.();
     }
-    if (this.castT > 0) {
-      this.castT = Math.max(0, this.castT - dt);
-      const pose = SKILL_POSES[this.castSkill];
-      if (pose) {
-        const { v, w } = samplePose(pose, 1 - this.castT / Math.max(0.01, this.castDur));
-        const mix = (cur, key, k = w) => (key === undefined ? cur : cur + (key - cur) * k);
-        // Walking keeps the legs; the upper body still plays the skill.
-        const legW = w * (1 - Math.min(1, mv * 1.5));
-        armR = mix(armR, v.armR);
-        armL = mix(armL, v.armL);
-        kp = {
-          armRz: mix(0, v.armRz), armLz: mix(-0.04, v.armLz),
-          eR: mix(0.14, v.eR), eL: mix(0.14, v.eL),
-          torso: mix(0, v.yaw), lean: mix(0, v.lean), tilt: mix(0, v.tilt),
-          legL: mix(step.legL, v.legL, legW), legR: mix(step.legR, v.legR, legW),
-          crouch: mix(0, v.crouch, legW), spin: v.spin || 0, hop: (v.hop || 0) * legW,
-        };
-      } else {
-        armR = -1.65;
-        armL = -1.35;
+    // Speed, turn and fall from how the figure actually moves, as Player.update measures them for the local hunter.
+    const sp = Math.hypot(this.x - b.pos.x, this.z - b.pos.z) / step;
+    const prevSpeed = b.speed;
+    b.speed += (Math.min(14, sp) - b.speed) * Math.min(1, dt * 10);
+    b.accSm += ((b.speed - prevSpeed) / step - b.accSm) * Math.min(1, dt * 9);
+    b.yawRate += (Math.max(-14, Math.min(14, angDiff(b.yaw, this.yaw) / step)) - b.yawRate) * Math.min(1, dt * 8);
+    const fall = (this.y - b.pos.y) / step;
+    b.pos.set(this.x, this.y, this.z);
+    b.yaw = this.yaw;
+    const h = this.game.world?.heightAt?.(this.x, this.z);
+    b.wading = Number.isFinite(h) && h < WATER_Y;
+    // The timers Player.update runs down.
+    b.stateT += dt;
+    b.hurtT = Math.max(0, (b.hurtT || 0) - dt);
+    b.invuln = Math.max(0, (b.invuln || 0) - dt);
+    b.castT = Math.max(0, (b.castT || 0) - dt);
+    // A told swing owns the figure until it ends.
+    if (this.swing) {
+      this.swing.t += dt;
+      if (this.swing.t >= this.swing.dur || b.state !== 'attack') {
+        this.swing = null;
+        if (b.state === 'attack') {
+          b.state = 'idle';
+          b.stateT = 0;
+        }
       }
-    } else if (this.state === 1) {
-      const swing = remoteAttackU(this.state, this.attackU, dt, this.attackClock || 0);
-      this.attackClock = swing.clock;
-      const u = Math.min(1, Math.max(0, swing.u));
-      const item = remoteWeapon(this.heldKind);
-      const step = comboStep(item, this.heldKind, this.combo);
-      // A new swing starts when the clock runs back or the combo step changes; its effects fire on the contact frame.
-      if (u < this.swingU - 0.2 || this.swingCombo !== this.combo) this.swingDone = false;
-      this.swingU = u;
-      this.swingCombo = this.combo;
-      if (!this.swingDone && u >= (step?.hit ?? 0.4)) {
+    }
+    const act = this.act || this.fallbackAct();
+    const was = b.state;
+    applyAct(b, act, {
+      swingOwned: () => !!this.swing,
+      swingsTold: this.swingsTold,
+      onAttack: (a) => {
+        this.startSwing(a.c, a.d || REMOTE_ATTACK_S, b.wantHeld);
+        this.actSwingAt = this.clock;
+        b.stateT = a.t;
+      },
+      hand: (hk, stow) => this.hand(hk, stow),
+      // The arrival flash and the portal hum the traveller hears (Game.travelTo).
+      onWarp: () => {
+        b.arriveFx();
+        b.game.audio.portal();
+      },
+    });
+    // The roll's rush of air (Player.tryRoll) and the cry of a fall (Game.onPlayerDeath), as their screen plays them.
+    if (b.state !== was && this.clock > 0.5) {
+      if (b.state === 'roll') b.game.audio.evade();
+      else if (b.state === 'dead') b.game.audio.hurt();
+    }
+    if (act.vy == null && Math.abs(fall) > 3) b.vy = fall;
+    // The gulp lands at the moment Player.update lands it on the hunter's own screen (its burst of red or blue).
+    if (b.state === 'use' && (b.sipping || b.useFx?.eat) && !b.potionDone && b.stateT > 0.3) b.grantDrink();
+    b.dead = act.s === 'dead' || this.hp <= 0;
+    // The contact frame of a swing or shot: the slash, the sparks, the arrow or bolt.
+    if (b.state === 'attack' && b.attackItem) {
+      if (!this.swingDone && b.stateT / Math.max(0.01, b.stateDur) >= b.attackHitFrac) {
         this.swingDone = true;
-        playRemoteSwingFx(this.game, this, item, this.combo, step);
+        playRemoteSwingFx(this.game, this, b.attackItem, b.combo, b.attackStep);
       }
-      if (spear) spearPose = sampleStep(comboStep(REMOTE_MELEE, this.heldKind, this.combo), u);
-      if (this.heldFamily === 'crossbow') crossbowPose = sampleStep(comboStep(REMOTE_CROSSBOW, this.heldKind, this.combo), u);
-      const ranged = item.kind === 'ranged' || /bow|crossbow|wand|staff/.test(this.heldKind || '');
-      if (!ranged && !spear && step) {
-        // The weapon's own three-step combo, keyed like the local hunter's.
-        const k = sampleStep(step, u, this.atkPose);
-        const hitT = step.hit ?? 0.4;
-        const impact = Math.exp(-Math.pow((u - hitT) / 0.08, 2));
-        const reach = Math.exp(-Math.pow((u - hitT) / 0.14, 2));
-        const recover = Math.min(1, Math.max(0, (u - hitT) / Math.max(0.08, 1 - hitT)));
-        const side = step.side ?? (this.combo === 1 ? -1 : 1);
-        const family = weaponFamily(item, this.heldKind);
-        const weight = family === 'heavy' ? 1.3 : family === 'scythe' ? 1.15 : family === 'dual' ? 0.75 : 0.7;
-        const oneHammer = family === 'hammer';
-        armR = k.aR;
-        armL = oneHammer ? -0.32 + 0.3 * Math.sin(Math.PI * u) * side : k.aL;
-        let roll = gripRoll(this.heldKind);
-        if (swingRoll(this.heldKind)) roll += (-Math.PI / 2) * Math.min(1, Math.max(0, k.rl || 0));
-        kp = {
-          snap: true,
-          armRz: k.aRz, armLz: oneHammer ? -0.12 - 0.22 * Math.sin(Math.PI * u) : k.aLz,
-          eR: Math.max(0.04, 0.14 + (k.eR || 0) + impact * 0.1),
-          eL: Math.max(0.04, 0.14 + (oneHammer ? 0 : k.eL || 0) + impact * 0.06),
-          torso: k.ty, lean: k.ln, tilt: k.tl, legL: k.lL, legR: k.lR, crouch: k.cr, spin: k.spin || 0, hop: k.hop || 0,
-          attack: true,
-          weapon: {
-            pitch: (k.wp || 0) + reach * -k.aR * 0.68 + impact * 0.06 * weight,
-            yaw: (k.wy || 0) + side * (impact * 0.08 + Math.sin(recover * Math.PI) * 0.1) * weight,
-            roll: roll + (k.wr || 0) + side * (impact * 0.06 + Math.sin(recover * Math.PI) * 0.08) * weight,
-          },
-        };
-      } else {
-        const windup = Math.min(1, u / 0.36);
-        const recover = Math.min(1, Math.max(0, (u - 0.62) / 0.38));
-        armR = -1.35 - 0.35 * windup + 0.3 * recover;
-        armL = -1.25;
-      }
-    }
-    // Spinning steps turn the whole body and end on a full circle, so the turn is followed exactly.
-    if (kp) this.pivot.rotation.y = kp.spin || 0;
-    else {
-      if (Math.abs(this.pivot.rotation.y) > Math.PI) this.pivot.rotation.y = 0;
-      this.pivot.rotation.y += (0 - this.pivot.rotation.y) * Math.min(1, dt * 12);
-    }
-    this.pivot.position.y = 0.55 + (kp?.hop || 0);
-    if (this.state === 2) this.pivot.rotation.x += (Math.PI - this.pivot.rotation.x) * Math.min(1, dt * 8);
-    else this.pivot.rotation.x += (0 - this.pivot.rotation.x) * Math.min(1, dt * 8);
-    if (this.state === 3) this.pivot.rotation.x = -1.2;
-    // A keyed swing follows its clip closely so the hands arrive on the contact frame.
-    const s = Math.min(1, dt * (kp?.snap ? 30 : 14));
-    const elbowR = kp?.eR ?? (guarding ? 0.72 : this.state === 1 ? 0.38 : 0.14);
-    const elbowL = kp?.eL ?? (dual ? 0.65 : 0.14 + step.amount * (0.12 + 0.5 * step.run + 0.5 * Math.max(0, step.arm)));
-    const armRz = kp ? kp.armRz || 0 : guarding ? 0.21 : 0;
-    const armLz = kp ? kp.armLz || 0 : dual ? -0.22 : -0.04;
-    m.armR.rotation.set(m.armR.rotation.x + (armR + elbowR - m.armR.rotation.x) * s, 0, m.armR.rotation.z + (armRz - m.armR.rotation.z) * s);
-    m.armL.rotation.set(m.armL.rotation.x + (armL + elbowL - m.armL.rotation.x) * s, 0, m.armL.rotation.z + (armLz - m.armL.rotation.z) * s);
-    m.elbowR.rotation.x += (-elbowR - m.elbowR.rotation.x) * s;
-    m.elbowL.rotation.x += (-elbowL - m.elbowL.rotation.x) * s;
-    // A crouch folds hips and knees together, as on the local hunter.
-    const flex = kp?.crouch > 0 ? Math.acos(Math.min(1, Math.max(0.2, 1 - kp.crouch / 0.72))) : 0;
-    // The stride follows its curve closely so the planted foot keeps pace with the ground; a keyed clip sets its own pace.
-    const ls = kp ? s : Math.min(1, dt * 40);
-    const legL = (kp?.legL ?? step.legL) - flex;
-    const legR = (kp?.legR ?? step.legR) - flex;
-    m.legL.rotation.x += (legL - m.legL.rotation.x) * ls;
-    m.legR.rotation.x += (legR - m.legR.rotation.x) * ls;
-    // Knees follow the stride, or bend through a keyed swing; feet stay flat, elbows and hands follow the arms.
-    const knL = (kp?.attack ? 0.1 + Math.abs(kp.legL) * 0.45 : step.kneeL) + flex * 2;
-    const knR = (kp?.attack ? 0.1 + Math.abs(kp.legR) * 0.45 : step.kneeR) + flex * 2;
-    if (m.kneeL) {
-      m.kneeL.rotation.x += (knL - m.kneeL.rotation.x) * ls;
-      m.kneeR.rotation.x += (knR - m.kneeR.rotation.x) * ls;
-    }
-    if (m.ankleL) {
-      m.ankleL.rotation.x = -(m.legL.rotation.x + m.kneeL.rotation.x) + m.kneeL.rotation.x * 0.45;
-      m.ankleR.rotation.x = -(m.legR.rotation.x + m.kneeR.rotation.x) + m.kneeR.rotation.x * 0.45;
-    }
-    if (m.wristL) m.wristL.rotation.x += (-m.armL.rotation.x * 0.3 - m.wristL.rotation.x) * Math.min(1, dt * 8);
-    // The hips ride on whichever leg reaches the ground, turn with the stride and dip toward the swinging leg;
-    // a keyed clip drives its own torso and keeps only the ground contact.
-    const depth = (leg, knee) => m.thigh * Math.cos(leg.rotation.x) + m.shin * Math.cos(leg.rotation.x + knee.rotation.x);
-    const gk = kp ? 0 : 1;
-    m.hip.position.y = (m.kneeL ? Math.max(depth(m.legL, m.kneeL), depth(m.legR, m.kneeR)) : m.hipY) + step.flight * gk;
-    m.hip.position.x = step.sway * gk;
-    m.hip.rotation.y += (step.pelvisYaw * gk - m.hip.rotation.y) * s;
-    m.hip.rotation.z += (step.pelvisList * gk - m.hip.rotation.z) * s;
-    const guardYaw = (spear ? SPEAR_STANCE_YAW + (spearPose?.ty || 0) * 0.28
-      : crossbowPose ? CROSSBOW_STANCE_YAW * (crossbowPose.aim || 0)
-        : kp?.torso || 0) + (step.arm * (0.1 + 0.1 * step.run) - step.pelvisYaw) * gk;
-    m.upper.rotation.y += (guardYaw - m.upper.rotation.y) * s;
-    m.upper.rotation.x += ((kp?.lean || 0) - m.upper.rotation.x) * s;
-    m.upper.rotation.z += ((kp?.tilt || 0) * 0.6 - m.hip.rotation.z * 1.3 - m.upper.rotation.z) * s;
-    m.heldSlot.rotation.set(0, 0, gripRoll(this.heldKind));
-    if (this.heldFamily === 'bow') {
-      // Like the local bow, its string stays on the hunter side as arms bend.
-      m.hand.updateWorldMatrix(true, false);
-      const parent = m.hand.getWorldQuaternion(REMOTE_BOW_PARENT).invert();
-      const facing = this.pivot.getWorldQuaternion(REMOTE_BOW_FACING);
-      const pitch = this.state === 1 ? 0 : BOW_READY_PITCH;
-      m.heldSlot.quaternion.copy(parent.multiply(facing.multiply(REMOTE_BOW_PITCH.setFromAxisAngle(REMOTE_BOW_X, pitch))));
-    } else if (spear) {
-      const extension = spearPose ? THREE.MathUtils.clamp((-spearPose.aR - 0.65) / 0.93, 0, 1) : 0;
-      braceSpear(m, spearPose?.wp ?? -0.13, extension, 1);
-    } else if (crossbowPose) {
-      braceCrossbow(m, crossbowPose.wp, crossbowPose.aim);
-      supportWeapon(m, this.gripZ, crossbowPose.two);
-    } else if (guarding && SUPPORT_FAMILIES.has(this.heldFamily)) {
-      guardLongWeapon(m, this.heldFamily, this.gripZ, gripRoll(this.heldKind), walk * mv * 0.018);
-      supportWeapon(m, this.gripZ, 1);
-    } else if (kp?.weapon) {
-      // The wrist drives the head or edge through the target; long weapons keep both hands on the shaft.
-      m.heldSlot.rotation.set(kp.weapon.pitch, kp.weapon.yaw, kp.weapon.roll);
-      const twoHanded = SUPPORT_FAMILIES.has(this.heldFamily);
-      if (twoHanded) supportWeapon(m, this.gripZ, 1);
-      this.pivot.updateMatrixWorld(true);
-      clearAttackGrip(m, this.gripZ, twoHanded);
-    } else if (this.state === 1 && this.heldKind && !(this.castT > 0)) {
-      clearAttackGrip(m, this.gripZ, false);
-    }
-    // As on the local hunter: a shield rides on the arm while a one-handed weapon is drawn, else on the back.
-    const shieldOnArm = !!this.portraitArmor?.shield && !!this.heldKind && this.sheathKind === this.heldKind && !DUAL_KINDS.has(this.heldKind)
-      && !isTwoHandedFamily(this.heldFamily);
-    if (m.shieldG && m.shieldG.children.length) {
-      m.shieldG.visible = shieldOnArm;
-      if (m.shieldBack) m.shieldBack.visible = !shieldOnArm;
-      if (shieldOnArm && m.wristL) {
-        m.shieldG.rotation.x = Math.PI / 2 - m.armL.rotation.x - m.elbowL.rotation.x - m.wristL.rotation.x;
-        m.shieldG.rotation.z = -m.armL.rotation.z - m.elbowL.rotation.z - m.wristL.rotation.z;
-      }
-    }
-    if (m.capeG) m.capeG.rotation.x += (Math.min(0.5, (this.move || 0) * 0.5) - m.capeG.rotation.x) * Math.min(1, dt * 6);
+    } else this.swingDone = false;
+    if (b.chillT > 0) b.chillFx(dt);
+    b.wadeFx(dt);
+    b.stride(dt);
+    b.dressHands();
+    b.presentBody(dt);
     tickRemoteFx(this, dt);
+    // Their fishing line, and the chips, sparks and splashes of each stroke, as their own screen plays them.
+    tickRemoteGather(this.game, this);
     if (this.driven) return;
     const [sx, sy, vis] = this.game.screenOf(this.x, this.y + 2.15, this.z, true);
     const d = Math.hypot(this.x - this.game.player.pos.x, this.z - this.game.player.pos.z);
@@ -447,8 +429,13 @@ export class RemoteHunter {
 
   dispose() {
     dropRemoteFx(this);
-    this.game.scene.remove(this.obj);
-    this.game.hud.removePlate(this.id);
-    disposeModel(this.model);
+    dropRemoteGather(this);
+    const b = this.body;
+    this.game.scene.remove(b.obj);
+    b.trail?.dispose?.();
+    this.game.hud?.removePlate?.(this.id);
+    b.model?.root?.traverse((o) => {
+      if (o.isMesh && o.geometry) o.geometry.dispose();
+    });
   }
 }

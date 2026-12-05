@@ -1423,6 +1423,75 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 
 **Deployment:** not published.
 
+## 2026-12-04 — Task O: Casindora settlements, NPCs and three underground instances
+**Checklist (all done):**
+- Cyclops encampments: Frostgaze, Cindereye, Oneye Mesa. Giant one-eyed folk, hide huts, eye totem, spit, bone arch.
+- Dwarven outskirt cities: Kragmor, Grimhollow, Ironhearth.
+- Elven city Sylvaranth (hall, towers, moonwell, wall), and the elven towns Elandor and Thalindel.
+- Orc war camps: Ashfang, Emberjaw, Sandtusk, with orc scouts in solo play. One friendly orc village: Gor'Thrak.
+- Fishing village Saltmere (docks, boats, racks) and mining town Copperhold (adit, headframe, rails).
+- About 46 named NPCs with lines, spawned one per frame.
+- The Durnhal Deeps: a giant cave system entered at the Gate of Durnhal. 10 caverns, an underlake and a magma rift; Tusk Beetles and Lava Budge Dragons.
+- The Falenstine Sewers: a drain network entered by a stair on the harbour quay. 10 rooms, a cistern and a sludge channel; slimes and wraiths.
+- The Copperhold Deep Mine: 10 galleries with 4 of every ore (36 rocks). They are server nodes with the same ids on World 1.
+- All three dens are built lazily on first entry. The server runs their monsters.
+
+**Verification (run):**
+- `npx vite build`: ok.
+- `npm test`: 1020/1020, including the new `tests/casindora-settlements.test.js` with 10 tests.
+- Server tests 120/120. `node server/scripts/smoke.mjs`: ok.
+- Browser checks:
+  - Screenshots of all six reworked settlements plus Kragmor; NPC scale and positions probed.
+  - Walked into and out of all three dens through their outer doors. Correct monsters were stocked and the minimap and lights were present.
+  - In the Deep Mine, copper, rune and dragonite rocks were targeted from their standing spots and a copper strike started.
+  - No page errors.
+- Not run: `npm run test:persistence` (persistence untouched). Online World 1 play in a browser was not run; server-side monsters and nodes are covered by tests.
+
+**Commit:** see git log on `ccr-81a4e261-p4hmfr`. **Deployment:** not published.
+
+## 2026-12-05 — Task P: fishing spots on Casindora, matched to their water
+**Done:** 36 spots in `src/data/casindoraFishing.js`, shared by the client (`gatherSite.js`, `buildCasindoraFishing`) and the server (`fishSpots()`, ids `fish_cas_0..35`).
+- Lakes (shrimp nets, trout rods): Glasmere ×4, Hollowmere, the Emerald Pool, Sunwell Oasis, and the Westdown and Eastdown ponds near Falenstine, ×2 each.
+- Frozen Frostmere: 3 ice holes (pike, sturgeon).
+- Rivers (pikeminnow nets, salmon rods): the Aldwater, Vinewater, Coldbrook, Saltwash and Mirewater ×2 each, and 1 salmon rod above Aldwater Falls.
+- River mouths: baitfish nets at the Aldwater, Coldbrook and Mirewater mouths.
+- Sea (tuna, stingray, tiger shark): 3 off Saltmere's shore and 2 off Falenstine's west harbour quay.
+- No sea fish in lakes or rivers. The spots were found from the terrain itself: deep water of the right kind, and a dry, flat, walkable bank above it, away from towns, bridges and waterfalls. The dressing keeps the banks and holes clear.
+
+**Verification (run):**
+- `npx vite build`: ok.
+- `npm test`: 1026/1026, including the new `tests/casindora-fishing.test.js` (6 tests). They cover habitat and tool per fish, water kind under each spot, a dry walkable bank, server nodes, and `gatherYield` refusing other fish.
+- Server tests 120/120. Smoke ok.
+- Browser: stood on all 36 banks. Every one is playable and not blocked by colliders, ground matches standY within 0.3, and `findTarget()` picks that exact spot. Screenshots of Glasmere, the Frostmere holes (re-checked after the tree fix), the Westdown pond and the Falenstine harbour. No page errors.
+- Not run: `npm run test:persistence` (persistence untouched). Catching a fish online on World 1 was not run in a browser; it is covered by the server tests.
+
+**Commit:** see git log on `ccr-81a4e261-p4hmfr`. **Deployment:** not published.
+
+## 2026-12-05 — Task Q: Smithing levels decide what the forge shows
+**Done:**
+- Every weapon and piece of armor made at the forge has a Smithing level (`reqSmith`, 1–99), 378 pieces in all. Metal gear keeps its metal's levels.
+- Monster gear starts at a base per monster (`MONSTER_SMITH` in `src/data/catalog.js`): tiger and pirate 8, raptor 10, scorpion 12, sandworm 14, cursed pirate 16, Budge Dragon 20, timber wolf 24, Snow Yeti 36, Darksycle 42, T-Rex 78, Volcanum 84, Grandiose 86, Varkarn 88.
+- Within a monster's set, stronger pieces need up to 8 more levels.
+- **Forge:** pieces above the hunter's Smithing level are hidden. Pieces already made stay visible. Tab counts only count visible pieces. Locked kinds show "Smithing N". Each list ends with an "N more — Next at Smithing X" card, and an empty kind explains when it opens.
+- **Hunter Catalog:** forge pieces above the level show as "???" with their Smithing level.
+- Drops and starter pieces are not forged, so they have no Smithing level and are never hidden.
+- **Admin Balance → Gear:** a new "Forging — Smithing level" field (1–99) on every forged piece. List cards show "· Smithing N" and update while typing. "Set as default", "reset" and "restore" work as they do for the other fields. Drops say they have no Smithing level.
+- The value is sanitized by the shared `statBounds.js`. It is stored in the existing balance document, so no DB migration is needed. At publish, the Supabase `admin` edge function must be redeployed so it keeps `reqSmith` in saves.
+
+**Verification (run):**
+- `npx vite build`: ok.
+- `npm test`: 1032/1032, including the new `tests/smithing-levels.test.js` (6 tests).
+- Server tests 120/120. `node server/scripts/smoke.mjs`: ok.
+- Browser checks (standing at the anvil):
+  - Smithing 1: only the Copper Helm shows; other slots are locked with their levels; weapons explain they open at Smithing 5.
+  - Smithing 20: Budge shows its 2 lowest pieces and "27 more, next at 21".
+  - Smithing 40: the full Budge set shows.
+  - Catalog at Smithing 20: "??? Smithing 30–35".
+  - Admin: field, placeholder, live card subtitle, save payload `{reqSmith: 55}`, and the drop note were checked. No page errors.
+- Not run: `npm run test:persistence` (player saves untouched).
+
+**Commit:** see git log on `ccr-81a4e261-p4hmfr`. **Deployment:** not published.
+
 ## 2026-12-04 — Hunter Enchanting skill, window, trainer and gear visuals
 
 **Task:** new Enchanting stat (1-99); enchantments from level 1 to 99 with buffs, abilities and procs; an Enchanting window opened from the Enchanting tile on the Stats page to enchant gear from the bag; an Enchanting Trainer who teaches enchantments for gold as Enchanting rises; a visual animation per enchantment on the gear (Vampiric = blood dripping from the weapon).
@@ -1434,6 +1503,23 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 **Not verified / limits:** at the game's top-down zoom the in-world blood drops are small (clearly visible in the window preview); other players do not see enchant visuals (not sent over the network); enchantments live in the hunt save (account roster), not the World 1 server character schema; touch layout not checked; balance numbers are first-pass.
 
 **Commit / deploy:** committed and pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged, not deployed.
+
+## 2026-12-04 — Three new Casindora monsters: Morrowgaunt, Velthra, Bellwarden
+
+**Task:** three new monsters for Casindora, each with an instance (minions leading to the boss), a monster gate in a fitting part of the Falenstine Marches, armour and weapons, two rare drops, lore, and screenshots.
+
+**Change:** built in parallel by three builder agents (logs: `agent-logs/morrowgaunt-build.md`, `velthra-build.md`, `bellwarden-build.md`), then merged here.
+- Morrowgaunt, the Barrow Stag — den "The Antlered Barrow" (level 75), Gloamhound minions, gate on Wyndmere Moor (2520, 84); rare drops `morrowgauntscythe`, `morrowgauntring`.
+- Velthra, the Briar Queen — den "The Briarheart Hollow" (level 80), Thornling minions, gate under the ancient elm in Elmstead Wood (2372, 86); rare drops `velthrascythe`, `velthrabloom`.
+- Bellwarden, the Drowned Belfry — den "The Sunken Belfry" (level 85), Shellscuttler minions, gate on Greywatch Strand (2564, 330); rare drops `bellwardenclaw`, `bellwardenknell`.
+- Merge fixes: reward migrations chained Velthra (130000) -> Bellwarden (133000) -> Morrowgaunt (150000) so the newest whitelist has all six drops; trophy family count 9; Thornling Leathers sleeve got a briar vine so it no longer matches the Bellwarden leather sleeve.
+
+**Verification (merged branch):** `npx vite build` ok; `npm test` 1024/1024; `node server/scripts/smoke.mjs` ok. Browser (guest, ?debug=1, Playwright + swiftshader, deviceScaleFactor 2), each monster: stood at its gate, walked through it into the den (16-17 den monsters each), minions woke and attacked, boss used attacks (Morrowgaunt charge/sweep/bellow, Velthra thorns/pollen, Bellwarden spray/lunge); 0 page errors. Screenshots in `agent-logs/new-monsters-shots/`. Move, evade and attack were exercised by the builders' runs; village and quest progress covered by tests only.
+
+**Not verified:** World 1 multiplayer fights for the three bosses (server kits only run the main skills: Bellwarden geysers and Thornling spit are solo-only, Velthra pollen slow not applied on the server); the three Supabase migrations are not applied (need human approval); the three quests (`barrow`, `briarheart`, `belfry`) not played start to finish in the browser.
+
+**Commit / deploy:** merged and pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged to main, not deployed.
+
 
 ## 2026-12-04 — Published: swords, Casindora, smithies, admin pages, Enchanting
 - PR #432 merged to main (merge commit d51d5aa8) at the user's request ("grab all of the updates, merge and publish"). Merged: `ccr-80cef709-3xdis5` (17 swords), `ccr-81a4e261-p4hmfr` (Casindora, smithies, trainer camps, admin pages, Varkarn drops), `claude/hunter-enchantment-system-dmd2ji` (Enchanting). Conflicts in logs, `ambient.js` and `world.js` resolved by keeping both sides (trainer camps plus the Enchanting Trainer).
@@ -1495,3 +1581,261 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - **Not verified:** casting in the play-through with the other eight staffs; the staffs on other players' hunters; frame rate on real GPUs and phones (triangles per staff 43k-106k, was 29k-125k); the live site.
 - **Models:** 4.5k-8.9k voxels each; tops 1.92-2.07 m.
 - **Commit / deploy:** committed and pushed on `ccr-80cef709-3xdis5`; not merged, not deployed.
+## 2026-12-05 — Applied the Casindora reward migration to Supabase
+
+**Task:** apply the World 1 reward migration for the three new monsters' rare drops.
+
+**Finding:** main had gained `20261204180000_world_reward_varkarn_drops.sql` (already live as version 20261204161126). Our three migrations (130000/133000/150000) were dated before it and did not list Varkarn's drops: applying them would have dropped `varkarnhammer`/`varkarncape` from the live whitelist, and a fresh database would replay Varkarn's file last and lose ours.
+
+**Change:** merged origin/main into this branch; replaced the three files with one `supabase/migrations/20261204190000_world_reward_casindora_drops.sql`, the Varkarn function plus the six new ids. Main's new greatsword suite needed our four two-handed swords on its shared hilt: Morrowgaunt/Bellwarden/Velthra greatswords now grip from -18 with the pommel below the left fist (Velthra's grip has no thorn spurs under the fists), the Bellwarden claw is full weapon scale (2.0 m, trail updated), and all four have slash colours in `skillfx.js`; the suite now counts 21 greatswords.
+
+**Verification:** `npx vite build` ok; `npm test` 1069/1069; smoke ok. Before applying, the live function held Varkarn's list and none of ours. Applied with Supabase `apply_migration` (recorded as version 20261205001033, name `world_reward_casindora_drops`). After: all 8 Varkarn + Casindora ids present in the live function; execute granted to service_role only (anon and authenticated false).
+
+**Not verified:** a real World 1 drop granted end to end (1% drops; the server deploy with the new monsters is still needed for anyone to reach them).
+
+**Commit / deploy:** pushed on `claude/hunter-enchantment-system-dmd2ji`; database migrated; app not merged to main, not deployed.
+
+## 2026-12-05 — Three more Casindora monsters: Skyrend, Quagmaw, Grimthresh
+
+**Task:** three more bosses for the new continent with the same scope as the first three: detailed model and attacks, minion-lined instance, gate, full armour/weapon lines, two rare drops each, lore, screenshots.
+
+**How:** three builder agents in parallel worktrees from one brief (per-monster ids, den origins and migration timestamps reserved in advance); merged here one by one. Per-builder notes, failures and screenshots: `agent-logs/skyrend-build.md`, `quagmaw-build.md`, `grimthresh-build.md` and their `*-shots/` folders.
+- **Skyrend, the Tempest Gryphon** (level 400): gate on Highreach Downs (2114, 74); the Thunderhold Aerie with Stormfledgling packs; rare drops `skyrendglaive` (Pinionbolt) and `skyrendeye` (Eye of the Tempest), proc Thunderstrike.
+- **Quagmaw, the Mire Hydra** (level 420): gate in Saltmarch Hollow (2108, 276); the Drowned Fen with Bogling packs; rare drops `quagmawspear` (Jawspear) and `quagmawlantern` (Wisp-Lantern), proc Mire Maw.
+- **Grimthresh, the Wicker Harvester** (level 440): gate in Hollin Fields (2418, 198); the Last Sheaf with Strawling packs; rare drops `grimthreshscythe` and `grimthreshlantern`, proc Harvest Pyre.
+- Gear tiers: weapons Velthra x1.04 / x1.08 / x1.12 (rounded up); armour max(that, Velthra +1 / +2 / +3), since small defence values rounded together (see failures.md).
+- One migration for all six rare ids: `supabase/migrations/20261205130000_world_reward_casindora_round2_drops.sql`, built on the casindora migration. **Not applied** to the live database.
+- Shared counts now 12 shield/book families and 24 greatswords.
+
+**Verification (merged tree, d98ee75):** `npx vite build` ok; `npm test` 1112/1112; `node server/scripts/smoke.mjs` ok. Each builder also ran its own browser play-through (move, evade, attack, gate into den, minion pack, three or more boss attacks and the enrage; zero page errors). Final screenshots on the merged build (`agent-logs/round2-shots/`, script with a free film camera): gate, instance with minions, arena, boss close-up and three attacks per boss; zero page errors; boss state sequences show wind-up, strike, recover for every attack (Skyrend pounce/rake/gale, Quagmaw gas/sweep/bite, Grimthresh bale/sheaves/flail). One run hit a 30 s screenshot timeout (logged); rerun passed.
+
+**Not verified:** World 1 multiplayer fights with real clients (server kits are unit-tested only); the three quests played through in the browser (unit tests only); a rare drop granted end to end; `npm run test:persistence` (no persistence code changed).
+
+**Commit / deploy:** pushed on `claude/hunter-enchantment-system-dmd2ji`; migration not applied; app not merged to main, not deployed.
+
+## 2026-12-05 — World 1: other hunters' gear, swings and shields shown as their own screen shows them
+
+**Task:** "not seeing players' gear, attacks or attack animations" on World 1 (recurring); everything must depend on the online server and every player must see the same thing. (Offline play removal is the next entry.)
+
+**Root causes found:**
+1. **The live server was one release behind the site.** Render ran 23a96e0 (PR #433) while the published site was 799a508 (PR #434). The server checks every reported gear id against *its own* catalog and silently drops what it does not know, so gear added in the newer release showed to others as a plain blade and no armour (and so the wrong swing animation). Server deploys are started by hand through the Render API after a merge; nothing redeploys the server when main changes, which is why this keeps coming back.
+2. **Swings were rebuilt from poses.** Others never heard "a swing started"; they inferred it from the 10 Hz pose stream (4 Hz beyond 32 units), re-quantised by the server and delayed 120 ms. A quick swing could be cut short, start late, or be missed between two poses.
+3. **Shield-up was sent by the client but dropped by the server** (not in the relayed pose), so nobody saw another hunter block.
+
+**Change:**
+- New `swing` message: `Player.beginAttack` tells the server (combo step and real length); the server relays it to everyone in range with the weapon it shows for that hunter; `RemoteHunter.playSwing` plays the whole swing on its own clock, with the contact-frame effects and projectile as before. Once swings arrive this way the pose stream stops starting swings for that hunter (no double play); with an older server the pose path still works.
+- `block` is carried through `readMove`, `applyMove`, the pose patch and the client buffer; other hunters raise the shield with the same arm pose as the local hunter.
+- `gear_report` carries `show` (how each piece looks on the sender's screen). The server uses its catalog for ids it knows and `show` only for ids it has no entry for (plain ids only, at most 24 characters). Looks only; stats, drops and inspect still use the catalog.
+- Gear changes are reported within 0.5 s (was 1.5 s). `/healthz` now includes `build` (the commit Render deployed).
+
+**Verification:** `npx vite build` ok; `npm test` 1139/1139 (new: `tests/remote-swing.test.js`, one case in `server/tests/hunter-actions.test.js`); `node server/scripts/smoke.mjs` ok.
+Two real browser clients against a local World 1 (Playwright, software rendering, a few frames a second): B saw A's Velthra sword, shield and armour set, and every swing A made arrived as a told swing (`swingEvents` true) and ran through on B's screen on the same combo step (0, 0, 1) from start to finish, returning to idle when A did.
+
+**Not verified:** at normal frame rates on real hardware; the shield raise in a browser (unit test only); gathering (chop, mine, fish) and stagger still show as standing on other screens; enchant glows and pets on other hunters not checked.
+
+**Commit / deploy:** f5381b7 pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged to main; server not deployed (the live server is still on PR #433).
+
+## 2026-12-05 — Offline play removed: the game is World 1 only
+
+**Task:** "get rid of the offline play all together"; everything depends on the online server.
+
+**Change (builder notes, failures and screenshots: `agent-logs/online-only-build.md`, `agent-logs/online-only-shots/`):** no guest or solo entry anywhere (title, world picker, hunter camp, settings, sign-in window, login queue); a remembered offline mode goes online; signed out always lands on sign-in; when the connection drops the hunt is held (`src/net/worldHold.js`: the game does not step, with Reconnect now / Leave hunt) instead of carrying on alone; `playAsGuest()` and `?debug=1`, `?mock=1`, `?mockwake=` work on the dev server only; production friends/party always use the World 1 backend. Server refusal text no longer mentions solo play.
+
+**Verification (merged tree with the swing/shield/gear change):** `npx vite build` ok; `npm test` 1144/1144; `node server/scripts/smoke.mjs` ok. Builder's browser checks: production build 11/11 (no guest control, forced guest cannot enter, debug flags inert), dev server with a local World 1 13/13 (hold freezes clock, hunter, monsters and progress for 9 s of input; resumes on reconnect), account path 4/4, dev entry 6/6; zero page errors.
+
+**Not verified:** the real sign-in -> Gate Pass -> World 1 path against live Supabase (unreachable from the sandbox); the hold card on phones; the friends/party backend change in a browser; `npm run test:persistence` (no persistence code changed).
+
+**Open product questions:** guest-only saves are no longer read and nothing imports them into an account; the whole game is now behind sign-in plus the paid Gate Pass; if World 1 is down nobody can play.
+
+**Commit / deploy:** pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged to main; not deployed.
+
+## 2026-12-05 — Merged and deployed (user's go-ahead)
+
+- PR #435 merged into main as `6cb1768` (GitHub API, merge commit). `Build and publish GitHub Pages` and `World 1 production verification` both succeeded on `6cb1768`.
+- Render `monster-gate-world-1` redeployed from `6cb1768` (deploy `dep-dc9s61vlk1mc738a72t0`, live 07:55 UTC). `/healthz` now reports `"build":"6cb176892da5"`, so the server and the site are on the same release.
+- Supabase: `world_reward_casindora_round2_drops` applied. Before: the live function had the round-one ids and none of round two. After: all round-one and round-two ids present; execute for service_role only (anon and authenticated false).
+- User answers: guest entry existed only for their AI agents' testing (it stays on the dev server); the paywall (sign-in plus Gate Pass for the whole game) is intended.
+
+**Not verified:** monstergate.online fetched from here (the sandbox proxy refuses the host; the Pages workflow succeeded); a real signed-in hunt on the live site.
+
+## 2026-12-05 — Combat flourishes, enchantments, buffs and pets drawn the same for everyone (builder B)
+
+**Task:** another hunter's enchant aura, enchant procs/guards/regen/phoenix, rare-drop procs, hit reactions, buffs and lasting skills, pets, drink bursts and shots must look on my screen as on theirs.
+
+**Change (details, screenshots and gaps: `agent-logs/combat-build.md`, `agent-logs/combat-shots/`):** worn enchant ids on gear_report (server-checked) drive `tickEnchantAura` on figures; a new checked, rate-bounded `hunter_fx` relay replays enchant procs, guards, regen, phoenix, rare procs, hit bursts, Bolt and Fury with the same functions; the act carries buff timers (`bf`) and the pet pose (`pe`), and pets are drawn with the same model as puppets; skill casts carry talents and use a per-skill bucket, so real casts are never dropped; figures play drink bursts; ranged shots share `shotOf`, pierce and homing; monster afflictions and facing are shown on every screen.
+
+**Verification:** `npm test` 1159/1159; `npx vite build` ok; `node server/scripts/smoke.mjs` ok; two-browser probe with zero page errors (enchantments, talents and pet seen; Pack Tactics 4.85/4.9 and War Cry 4.85/4.9 own/other).
+
+**Not verified / not matching:** guards and Phoenix never fire in World 1 because `monster_hit` bypasses `Player.hurt` (pre-existing); cast-time aura particles are not shown to someone who arrives mid-buff; pet leg phase differs; short bursts are not captured in the stills (1.5 fps sandbox); `npm run test:persistence` not run (no persistence change); no manual live-site check.
+
+**Commit / deploy:** committed on the worktree branch only; not pushed, not deployed.
+## 2026-12-05 — World 1 same-view sweep (sky, hens, village life, journeys)
+
+**Task:** sweep everything outside builder A's (gathering, fishing, fires, level-up) and builder B's (combat flourishes, enchants, buffs, pets) areas that one hunter could see differently from another, and fix it. Full list with status: `agent-logs/sweep-build.md`; screenshots `agent-logs/sweep-shots/`.
+
+**Change:** one world clock from World 1 (`world_ms` in `welcome` and `pong`) for the hour, clouds, water/glows and the windmill; Skip +3h removed; World 1 runs every hen (meadow and Mara's pen; a hen pays 1–2 gold and 3 XP); monsters World 1 does not run are dropped on the client (no private field monsters, no private Darksycle dragon); villagers, cows and butterflies move by the world clock and fixed seeds and face the nearest hunter; travelling hunters step (no streak) and other screens play the same arrival flash, including when the traveller arrives from out of sight.
+
+**Verification:** `npm test` 1160/1160; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Two browsers with clocks 5 minutes apart: same sky hour (8.243 / 8.255), same 12 server hens, no local monsters, same villagers and cows, one arrival flash at the landing and no in-between position. `npm run test:persistence` not run (no persistence code changed).
+
+**Not fixed (stated in sweep-build.md):** Volcanum's and the Yeti King's ceiling spikes (client-run per hunter); items dropped from the bag (needs a server ground-item list); the storage crate lid; particle-level snow, ash and smoke.
+
+**Commit / deploy:** committed on the worktree branch; not pushed, not merged, not deployed.
+## 2026-12-05 — World 1: gathering and skilling look the same on every screen (builder A)
+
+**Task:** everything another hunter does while gathering or skilling (fishing line and float, strike chips/sparks/splashes, catches, campfires, cooking, level-up bursts) shows on my screen as on theirs.
+
+**Change (details: `agent-logs/gathering-build.md`):** new `src/systems/gatherFx.js` holds the one copy of each looks-only piece, used by the local hunter and by other hunters' figures; stroke effects are replayed from the replicated stroke (act `g`) crossing its contact frame; the act's `fl` now carries the fished water spot; World 1 tells `gathered` (authoritative, to gatherer and watchers), relays `gather_fx` (level-up, cooking), and keeps lit campfires (`fire_light`, `entities.fires`, AOI, expiry). Axe strikes and gather flourishes now also play on the gatherer's own World 1 screen (they were missing).
+
+**Verification:** `npx vite build` ok; `npm test` 1159/1159; `node server/scripts/smoke.mjs` ok. Two real browsers on a local World 1: fishing line/float, mining, chopping, campfire (incl. a late comer walking up), cooking and level-up matched (numbers and screenshots in the build note, `agent-logs/gathering-shots/`).
+
+**Not verified:** real hardware; net fishing and tinder spark in a browser (unit tests only); `npm run test:persistence` (no persistence change).
+
+**Commit / deploy:** committed on this builder's worktree branch; not pushed, not merged, not deployed.
+
+## 2026-12-05 — Volcanum's and the Yeti King's ceiling spikes run by World 1
+
+**Task:** the ceiling-spike volleys were rolled, aimed and judged by each fighting hunter's own browser (each saw their own volley, hurt only by their own). Make World 1 run them so every hunter sees the same volley and the hits are the server's. Notes: `agent-logs/spikes-build.md`; screenshots `agent-logs/spikes-shots/`.
+
+**Change:** shared `src/data/ceilingSpikes.js` (constants, targets for every hunter in the chamber, roll, hit test, wire form and check) and `src/data/denPlans.js` (the two dens' floor plans, moved from `src/world/` so the server can read them); `server/world.js` `tickCeilingSpikes` rolls each volley, sends `ceiling_spikes` to everyone nearby and judges each spike as it shatters through `hurtByMonster` (now with an optional knock-back point); the client only draws told volleys (`showCeilingVolley`, timed on the world clock) and applies the knock-back from `monster_hit`. No local volley or local spike damage is left.
+
+**Verification:** `npm test` 1183/1183; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Two browsers in Volcanum's chamber and in the Yeti King's hall: the same volleys (2 of 2 each), the same spikes in the same places with the same turn and size, one World 1 hit per hunter per volley from the spike on them.
+
+**Not verified / not matching:** rolling or blocking does not avoid a spike on World 1 (as for every World 1 monster blow); no full moving fight was run in the browsers; `npm run test:persistence` not run (no persistence change); live server not deployed.
+
+**Commit / deploy:** committed on the worktree branch only; not pushed, not deployed.
+
+## 2026-12-05 — Other hunters are heard (builder H)
+
+**Task:** other hunters were silent on World 1 (their figure and stand-in game had `audio: QUIET`). Make every sound the hunter's own screen plays heard by others nearby, by distance, not doubled; monster blows by distance. Notes: `agent-logs/sound-build.md`; probe and screenshots `agent-logs/sound-shots/`.
+
+**Change:** `voiceOf` in `src/engine/audio.js`, new `src/net/hunterSound.js`; remote figure, stand-in game, gather strokes (`gatherSound`), flourishes, server monster hits and falls, and the World 1 `monster_hit` cry now play through positional voices.
+
+**Verification:** `npm test` 1225/1225; `npx vite build` ok; `node server/scripts/smoke.mjs` ok; two browsers: Ann's swing 2 notes / Bea 2 notes ×0.83 at 5.4; Ann's chop 2 strokes / Bea 2 strokes ×0.83; at 40 Bea hears 0.
+
+**Not verified / not matching:** server-path monster windups are silent on every screen; level-up jingle local; eating not replicated; skills/drinks/rolls/flourishes in a browser (unit tests only).
+
+**Commit / deploy:** committed on the worktree branch only; not pushed, not deployed.
+## 2026-12-05 — Shared dice for hunter, skill, enchantment, gathering and world effects (builder F)
+
+**Task:** every effect a hunter, skill, enchantment, gathering or the world shows must roll dice every World 1 screen agrees on, not each screen's own `Math.random`. Notes: `agent-logs/dice-build.md`; screenshots `agent-logs/dice-shots/`.
+
+**Change:** new `src/engine/diceBox.js`; skill effects roll the caster's dice by a cast number now relayed with `skill_cast` (`n`), swings by the swing number relayed with `swing` (`n`, server `fxSeqOf`); bursts by spot; every steady emitter (projectiles, auras, motes, statuses, zones, clouds, pets, enchant auras, frost, skid, wade, fire embers, spike grit, corpse glints) on World 1's clock; fish leaps are a pure function of World 1's clock and the spot id, each spot with its own fish.
+
+**Verification:** `npx vite build` ok; `npm test` 1226/1226; `node server/scripts/smoke.mjs` ok; 9 new two-screen tests + 1 server relay test; two browsers: the same fish at the same place and pose at the same World 1 second (numbers identical).
+
+**Not matching (in the build note):** chain lightning arc only on the caster's screen (gameplay roll not relayed); bag-overflow stack local only; spot-keyed bursts can roll differently when the two screens' spots fall in different half-block cells; first event of an emitter; spot shimmer pixels in the browser pair not explained. `npm run test:persistence` not run (no persistence change). Movement/attack/evade/quest/village not hand-checked in a browser.
+
+**Commit / deploy:** committed on the worktree branch; not pushed, not deployed.
+## 2026-12-05 — World 1 monsters draw the same particles, debris and sway on every screen (builder G)
+
+**Task:** everything a World 1 monster draws (boss skill sprays, thorns, lightning, drips, embers, dust, death debris, flicker, idle sway) came from each screen's own Math.random; convert it to the shared dice. Notes: `agent-logs/monster-dice-build.md`; shots `agent-logs/monster-dice-shots/`.
+
+**Change:** `src/entities/monsterDice.js` (moment dice keyed by the monster's server id and the server's state count, world-clock emitters, flicker, clock phase); `server/protocol.js` sends `sq` (state count) in `monsterView` (additive); `src/entities/monsters.js` and the on-path parts of 16 AI files converted; fall side and sway phase from the id; poison/burn puffs on the world clock; Grimthresh's crow wheel eased onto the world clock; a dead monster no longer replays its last strike.
+
+**Verification:** `npx vite build` ok; `npm test` 1224/1224; `node server/scripts/smoke.mjs` ok; two browsers at deviceScaleFactor 2: Bellwarden spray 26/26 particles identical, death impact 23/23.
+
+**Not matching (stated in the build note):** interpolated-position rounding, per-screen gait phases and state timers, solo-only effects not drawn on World 1. `npm run test:persistence` not run (no persistence change).
+
+**Commit / deploy:** committed on the worktree branch; not pushed, not merged, not deployed.
+
+## 2026-12-05 — World 1: everything matching, round 3 (integration)
+
+**Task:** owner: "When I say I want everything matching I mean I want everything matching. Each player should see the exact same thing when playing together in world 1."
+
+**Merged on `claude/hunter-enchantment-system-dmd2ji`:** ground items, crate lid, clock-seeded weather/den particles, PvP hurt flush, pet strides, late buff auras, server-checked Mana Shield/Phantom (builder E, `gaps-build.md`); server-run ceiling spikes (D, `spikes-build.md`); other hunters' sounds by distance (H, `sound-build.md`); shared dice for hunter/skill/enchant/gather/fish effects (F, `dice-build.md`) and monster effects (G, `monster-dice-build.md`). Own changes: `src/engine/sparkDice.js` (shared dice), FX/VFX sparks keyed by spot, World 1 honours dodge-roll invulnerability (`noteRoll`), eating and drinking replicate with their amounts and "+N", chain-lightning jumps relayed (`hunter_fx` `arc`), full-bag spills go to World 1's ground, fury carries its dice number, monster states carry their World 1 start time (`sa`).
+
+**Verification (462df83):** `npm test` 1248/1248; `npx vite build` ok; `node server/scripts/smoke.mjs` ok; `npm run test:persistence` 41/41. Two browsers on a local World 1: gear, swing combo, sheath, chop, stagger match (`agent-logs/same-view-shots/final-*-side-by-side.png`).
+
+**Still different between screens:** network delay (~0.1–0.3 s) on everything another hunter does; spot-keyed sparks can differ when the spot lies on a half-block boundary; graphics quality setting changes particle density and draw distance per device; monster legs' stride phase is counted per screen; solo-only boss attack effects (yeti spikes/breath, knight fire line, volcanum lava, sandworm sand, grandiose hazards) are not drawn on World 1 for anyone; dropped stacks live in World 1 memory (a restart clears them); non-boss dropped gear needs migration `20261205210000_world_reward_ground_items.sql` + `GROUND_GEAR_GRANTS=1`.
+
+**Commit / deploy:** pushed to the branch; not merged to main; World 1 not redeployed; migration not applied (awaiting owner's go-ahead).
+
+## 2026-12-05 — Dodge roll: arms thrown forward, tuck and roll
+
+**Task:** owner: the roll should throw the arms forward, then tuck and roll like a real dodge roll; the arms stayed down and only the head tucked.
+
+**Cause:** the roll set the shoulders to -1.8 and the elbow bend to +1.6, and the shoulder target is their sum, so the upper arm stayed at -0.2 (down); legs and head held one fixed pose for the whole roll.
+
+**Change:** `rollPose(u)` in `src/entities/player.js`: reach (arms forward and up, nearly straight, body diving off the front foot), tuck (chin down, knees to the chest, forearms wrapped in while the body turns over), open (legs plant, arms out for balance, the hunter rises). The same code draws other hunters' rolls on every screen.
+
+**Verification:** `npm test` 1249/1249 (new roll test in `tests/hunter-motion.test.js`); `npx vite build` ok; smoke ok; `npm run test:persistence` 41/41; browser frames of the roll at eight moments: `agent-logs/same-view-shots/dodge-roll-sequence.png`.
+## 2026-12-05 — Gate Pass in CRO and SOL, "Pay with" logo switcher, 5% player referrals
+
+**Task:** add Cronos (CRO) and Solana (SOL) Gate Pass payments alongside KLV. Put KLV, CRO and SOL logo buttons under "Pay with" at the bottom of the Gate Pass to switch the payment option. Add a referral system (a Settings button, a referral page with link, referees and totals, payout wallets per token). Referrers earn 5% of the referred player's subscription payment, and nothing for a token with no payout wallet connected.
+
+**Change:** see `docs/payments-and-referrals.md`.
+- New migration `20261205200000_gate_pass_multichain_referrals.sql`.
+- `supabase/functions/_shared/payChains.js` and `referrals.js` (pure; tested).
+- The membership edge function has CRO and SOL rate, quote, watch and blockhash ops, plus the referral, referral-claim and referral-payout ops. Every chain goes through `activate_membership_payment`.
+- The admin function returns per-token totals and referral payouts owed, and has a `referral_paid` op.
+- New client files: `src/wallet/chainPay.js`, `src/ui/tokenLogos.js`, `src/referral/` (capture, page, css).
+- Changed client files: Gate Pass window (`membership.js`/`.css`), Settings shortcut (`hud.js`), guild ledger (Subscriptions tab).
+
+**Verification:**
+- `node --test tests/gatepass-multichain.test.js`: 14/14.
+- Full `node --test` in the sandbox: the same 122 file-level failures before and after the change, all from missing `node_modules` (no registry access in this sandbox), and no new failures. The 15 new cases pass.
+- Pinned-source checks from `subscriptions.test.js` and `mg-hud.test.js` were run by hand and pass.
+- The migration was applied to a local Postgres 16 on top of the membership migrations. Checked: claims (ok, again, self, bad code, after paying), CRO, SOL and KLV activation, underpay and wrong-wallet refused, quote reuse refused, the 5% reward booked, the reward forfeited with no SOL payout wallet, mark paid, the old `activate_membership_service` still working, and invalid quotes rejected.
+- Headless Chrome with mocked services: Gate Pass KLV→CRO switch, connect, quote, `eth_sendTransaction` (to the vault, memo in `data`), watch until activation. Also a phone-width SOL view and the referral page on desktop and phone, with payout wallet connect and save. No page errors.
+
+**Not verified:**
+- `npm run build`, the full `npm test` and `node server/scripts/smoke.mjs` (left to PR CI).
+- Real wallets and mainnet RPCs: a real Cronos or Solana payment end to end, and Phantom's handling of the esm.sh `@solana/web3.js` transaction.
+- The edge function under Deno: syntax- and type-checked with tsc only.
+
+**Needs the owner:**
+- Add `public/brand/cro-logo.png` and `public/brand/sol-logo.png`; until then the buttons show token badges.
+- Optionally set `SOLANA_RPC_URL` to a dedicated RPC.
+- Apply the migration before deploying the membership and admin functions.
+
+**CI on PR #436 (commit f014c65):** `test-and-build` passed (`npm ci`, full `npm test`, production `npm run build`); `verify` and `verify-xp-persistence` passed.
+
+**Commit / deploy:** f014c65 on `claude/gatepass-cro-sol-referrals`, PR #436; not merged; migration and edge functions not deployed.
+
+## 2026-12-05 logos and deploy status
+- Added public/brand/cro-logo.png and sol-logo.png (supplied by the user; 256px circles).
+- Live: migration applied; membership edge function deployed (v16). admin edge function NOT yet deployed (ledger per-token totals / referral payouts pending).
+
+## 2026-12-05 new accounts started with an "Unsworn" hunter
+- Cause: Roster.migrate() adopted the browser's signed-out save (saveKey(null)) as the first character of any account with no roster yet, named after the email and with no class.
+- Fix: migrate() only adopts a pre-roster hunt saved under the account's own key; the signed-out save is never consumed.
+- Verified: tests/roster-new-account.test.js fails on the old code and passes now (2/2); mg-character-sync-guard and mg-save-bridge pass. starter-armor and `npm run build` cannot run here (three/vite missing, npm registry blocked) — same as before this change; CI on the PR will run them.
+- Gate Pass UI: PR #436 is not merged; GitHub Pages publishes from main, so the live site still has the old Gate Pass.
+
+## 2026-12-05 live rollout complete
+- PR #436 merged to main (d1901a1); "Build and publish GitHub Pages" succeeded on d1901a1 — new Gate Pass (KLV/CRO/SOL), referral page, logos and the no-auto-hunter fix are live.
+- Edge functions: membership v16 (serving 200s, boots cleanly), admin v13 (all seven files; index.ts verified identical to repo after deploy).
+- Still to do by the owner: one small real CRO and one small real SOL payment to confirm end to end.
+
+## 2026-12-05 Gate Pass mobile: Pay with overlap, free pass drop-down
+- Pay with section rebuilt as plain block layout (label, then a wrapping row of fixed-size logo buttons); hover lift off on touch screens. Could not reproduce the overlap in Chromium with the published CSS (likely mobile Safari); verified layout at 390x780, 360x600, 844x390.
+- Free pass code is now a collapsed drop-down row; opening it reveals the code field and focuses it. Verified open/close and aria-expanded in headless Chrome.
+- Tests: gatepass-multichain, membership-pass-codes, klever-payment-loader, mg-theme pass; subscriptions.test.js cannot load here (three missing) — same as before.
+
+## 2026-12-05 character slots: 1 free, 4 more at $3 (KLV/CRO/SOL)
+- Migration 20261205230000_character_slots.sql: product on quotes/payments, $3 slot price check, character_slots (base/purchased), character_slots_for(), activate_membership_payment handles slots + 5% referral. Existing rosters grandfathered (base = roster size).
+- Verified on local Postgres 16: grandfathering (3-char account -> limit 3), slot quote price check, SOL slot activation (+1 slot, payment product=slot, 5% referral pending, no membership row), Gate Pass activation unchanged, limit math.
+- membership function: product on quotes (KLV/CRO/SOL), slots op, KLV matching restricted to same product. admin/subscriptions: slot sales counted apart from paid members.
+- Client: buyCharacterSlot() reuses the pay window (title, one $3 plan, Buy Slot, no free-code box); character select shows "n / limit character slots" and "Unlock Slot · $3" when full.
+- Tests: character-slots (6), roster-new-account, gatepass-multichain, membership-pass-codes, klever-payment-loader, mg-theme, mg-character-sync-guard — 34/34 pass. Headless Chrome: slot window CRO flow end to end with mocked server; Gate Pass window unchanged.
+
+## 2026-12-05 character slots live
+- Migration character_slots applied to production (2 accounts grandfathered: base 2 and 4). membership v17, admin v14 deployed. PR #438 merged (8c06379); GitHub Pages publish succeeded.
+- Not done (by decision): rejecting account saves that exceed the slot limit — a refused save marks the device's saves refused and stops sync, so an honest two-device race could cost a player cloud sync. Limit is enforced at create/restore in the game.
+- Owner to verify: buy one slot with a small real payment.
+
+## 2026-12-05 save guard fix live
+- Applied save_guard_talent_rework to production; the latest refused snapshot for the affected account now passes account_progress_regressed (false). PR #439 merged (b148ea0) after CI passed.
+- The account has not retried yet: the client holds back an identical refused payload until the hunt changes.
+
+## 2026-12-05 removed manual transaction-id check from the pay window
+- Gate Pass and character slot windows no longer show "Already paid? Paste the transaction hash" + Check transaction; Check for payment now and the auto-watch remain. Tests 30/30; headless CRO slot flow passes.
+- PR #440 merged (c13bec4); Pages publish succeeded. Pay windows show no vault address or manual tx field: payment is only through the in-game wallet Buy button.
+
+## 2026-12-05 CRO/SOL on phones
+- Phone browsers have no injected wallet, so CRO said "No Cronos wallet found". Added src/wallet/walletConnect.js: WalletConnect (EthereumProvider 2.17.0 from esm.sh/jsDelivr, chains [25], own bottom sheet with cryptowallet:// and metamask:// links, approve sheet for the payment). Needs WALLETCONNECT_PROJECT_ID (owner creating at cloud.reown.com). Without it, phones get open-in-wallet links (MetaMask; Phantom/Solflare for SOL) and Onchain browser instructions.
+- Verified in headless Chrome with an iPhone user agent and a mocked WalletConnect module: connect sheet -> quote -> approve sheet -> eth_sendTransaction -> watch -> activated. Fallback links verified with WalletConnect off. Not verified against the real WalletConnect relay or a real phone (sandbox has no network to esm.sh).
+- WalletConnect switched on (project id from owner).
+- Onchain button did nothing on a real phone: cryptowallet:// is outdated. Switched to the WalletConnect directory links (https://wallet.crypto.com/deeplink/wc?uri=..., dfw://) and MetaMask universal link.
+
+**Deploy (2026-12-05):** PR #444 merged to main (9601737); migration `world_reward_ground_items` applied to Supabase (ground ids may pay any gear; execute: service_role only, checked); Render `monster-gate-world-1` env `GROUND_GEAR_GRANTS=1` set and redeployed (dep-dca08ilg1s2s73a5amdg), `/healthz` build `9601737556a6`; GitHub Pages publish and World 1 production verification workflows succeeded on 9601737.

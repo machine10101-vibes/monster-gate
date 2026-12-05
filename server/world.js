@@ -9,7 +9,7 @@ import {
   HELLO_MS, IDLE_MS, MAX_PAYLOAD, PRE_AUTH_BURST, PRE_AUTH_PER_SEC,
   PROTOCOL, RESUME_MS, SAVE_MS, TICK_HZ, TYPES,
   encode, errorFrame, inAoi, monsterView, nodeView, parseMessage, parseZoneCap,
-  playerPatch, playerView, quantizedPlayer, readChat, readGather, readHello, readMove,
+  playerPatch, playerView, quantizedPlayer, readChat, readGather, readHello, readMove, visualOf,
   ProtocolError,
 } from './protocol.js';
 import { PersistErrorCodes } from './persistence/index.js';
@@ -19,7 +19,7 @@ import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
 import { createPvpRuntime } from './pvp.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
-import { FISH, GOODS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
+import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
@@ -29,14 +29,77 @@ import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN
 
 import { WorldTrade } from './trade.js';
 import { WorldMarket } from './market.js';
+import { WorldGround } from './ground.js';
 import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE_STATES, giantSkillHits, pickGiantSkill } from '../src/data/giantBudge.js';
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
 import { VARKARN_COOLDOWN, VARKARN_RAGE, VARKARN_REGROW, VARKARN_SKILLS, VARKARN_STATES, varkarnSkillHits, pickVarkarnSkill } from '../src/data/varkarn.js';
 import { VARKARN_DEN } from '../src/data/varkarnDen.js';
+import { MORROW_COOLDOWN, MORROW_LUNGE, MORROW_RAGE, MORROW_SKILLS, MORROW_STATES, morrowSkillHits, pickMorrowSkill } from '../src/data/morrowgaunt.js';
+import { MORROW_DEN } from '../src/data/morrowgauntDen.js';
+import { BELLWARDEN_COOLDOWN, BELLWARDEN_LUNGE, BELLWARDEN_RAGE, BELLWARDEN_SKILLS, BELLWARDEN_STATES, bellwardenSkillHits, pickBellwardenSkill } from '../src/data/bellwarden.js';
+import { BELLWARDEN_DEN } from '../src/data/bellwardenDen.js';
+import { VELTHRA_COOLDOWN, VELTHRA_LUNGE, VELTHRA_RAGE, VELTHRA_SKILLS, VELTHRA_STATES, velthraSkillHits, pickVelthraSkill } from '../src/data/velthra.js';
+import { VELTHRA_DEN } from '../src/data/velthraDen.js';
+import { SKYREND_COOLDOWN, SKYREND_LUNGE, SKYREND_RAGE, SKYREND_SKILLS, SKYREND_STATES, skyrendSkillHits, pickSkyrendSkill } from '../src/data/skyrend.js';
+import { SKYREND_DEN } from '../src/data/skyrendDen.js';
+import { QUAGMAW_COOLDOWN, QUAGMAW_LUNGE, QUAGMAW_MIRE, QUAGMAW_RAGE, QUAGMAW_SKILLS, QUAGMAW_STATES, inQuagmawPool, quagmawPools, quagmawSkillHits, pickQuagmawSkill } from '../src/data/quagmaw.js';
+import { QUAGMAW_DEN } from '../src/data/quagmawDen.js';
+import { GRIMTHRESH_COOLDOWN, GRIMTHRESH_LUNGE, GRIMTHRESH_RAGE, GRIMTHRESH_SKILLS, GRIMTHRESH_STATES, grimthreshSkillHits, pickGrimthreshSkill } from '../src/data/grimthresh.js';
+import { GRIMTHRESH_DEN } from '../src/data/grimthreshDen.js';
+import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '../src/net/hunterFx.js';
+import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
+import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
+import { CEILING_DENS, CEILING_SPIKES, ceilingCooldown, ceilingOf, inCeilingChamber, packVolley, rollVolley, spikeImpactAt, underSpike } from '../src/data/ceilingSpikes.js';
+
+/** An armor guard is claimed this soon after the blow that fired it (claimGuard), and no more are banked than this. */
+const GUARD_CLAIM_MS = 1500;
+/** A dodge roll's invulnerable span (Player.tryRoll: invuln 0.38 s), the least time between rolls, and a stamina cap. */
+const ROLL_INVULN_MS = 380;
+const ROLL_GAP_MS = 420;
+const ROLL_BUDGET = 5;
+const ROLL_BUDGET_MS = 4000;
+const GUARD_CREDIT_MAX = 2;
 
 /** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
 const GIANT_BUDGE_KIT = { skills: GIANT_BUDGE_SKILLS, cooldown: GIANT_BUDGE_COOLDOWN, rage: GIANT_BUDGE_RAGE, hits: giantSkillHits, pick: pickGiantSkill, ring: BUDGE_NEST.ring, speed: 2.8 };
 const VARKARN_KIT = { skills: VARKARN_SKILLS, cooldown: VARKARN_COOLDOWN, rage: VARKARN_RAGE, hits: varkarnSkillHits, pick: pickVarkarnSkill, ring: VARKARN_DEN.ring, speed: 2.6, lunge: { charge: 12, gore: 1.6 } };
+const MORROW_KIT = { skills: MORROW_SKILLS, cooldown: MORROW_COOLDOWN, rage: MORROW_RAGE, hits: morrowSkillHits, pick: pickMorrowSkill, ring: MORROW_DEN.ring, speed: 2.8, lunge: MORROW_LUNGE };
+const BELLWARDEN_KIT = { skills: BELLWARDEN_SKILLS, cooldown: BELLWARDEN_COOLDOWN, rage: BELLWARDEN_RAGE, hits: bellwardenSkillHits, pick: pickBellwardenSkill, ring: BELLWARDEN_DEN.ring, speed: 2.4, lunge: BELLWARDEN_LUNGE };
+/** Velthra's leap is judged where she lands, inside her ring; `bloom` is hers only once she is enraged. */
+const VELTHRA_KIT = {
+  skills: VELTHRA_SKILLS,
+  cooldown: VELTHRA_COOLDOWN,
+  rage: VELTHRA_RAGE,
+  hits: (skill, x, z, yaw, px, pz) => velthraSkillHits(skill, x, z, yaw, px, pz, 0.4, VELTHRA_DEN.ring),
+  pick: pickVelthraSkill,
+  ring: VELTHRA_DEN.ring,
+  speed: 2.8,
+  lunge: VELTHRA_LUNGE,
+};
+/** Skyrend's pounce is judged where it lands, inside its ring; its lightning by the marks; `tempest` only enraged. */
+const SKYREND_KIT = {
+  skills: SKYREND_SKILLS,
+  cooldown: SKYREND_COOLDOWN,
+  rage: SKYREND_RAGE,
+  hits: (skill, x, z, yaw, px, pz) => skyrendSkillHits(skill, x, z, yaw, px, pz, 0.4, SKYREND_DEN.ring),
+  pick: pickSkyrendSkill,
+  ring: SKYREND_DEN.ring,
+  speed: 3.0,
+  lunge: SKYREND_LUNGE,
+};
+/** Quagmaw's surge is judged where she comes up, inside her ring; `ignite` is hers only once she is enraged. */
+const QUAGMAW_KIT = {
+  skills: QUAGMAW_SKILLS,
+  cooldown: QUAGMAW_COOLDOWN,
+  rage: QUAGMAW_RAGE,
+  hits: (skill, x, z, yaw, px, pz) => quagmawSkillHits(skill, x, z, yaw, px, pz, 0.4, QUAGMAW_DEN.ring),
+  pick: pickQuagmawSkill,
+  ring: QUAGMAW_DEN.ring,
+  speed: 2.6,
+  lunge: QUAGMAW_LUNGE,
+};
+/** Grimthresh's hurled bale is judged where it comes down; `pyre` is his only once he is enraged. */
+const GRIMTHRESH_KIT = { skills: GRIMTHRESH_SKILLS, cooldown: GRIMTHRESH_COOLDOWN, rage: GRIMTHRESH_RAGE, hits: grimthreshSkillHits, pick: pickGrimthreshSkill, ring: GRIMTHRESH_DEN.ring, speed: 2.5, lunge: GRIMTHRESH_LUNGE };
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
 
@@ -47,6 +110,22 @@ const MAX_WORLD_TREE_NODES = 3000;
 
 /** How often the server looks for new balance overrides. */
 const STAT_SYNC_MS = 60_000;
+
+/** Campfires hunters light (looks only): how far from the lighter, how many each, how many in all, how often. */
+const FIRE_REACH = 4;
+const FIRES_EACH = 6;
+const FIRES_MAX = 300;
+const FIRE_GAP_MS = 900;
+/** The least time between two told gathering moments of one kind, per hunter. */
+const GATHER_FX_GAP_MS = { lvl: 150, cook: 900 };
+
+/** A campfire as a screen draws it: where, which wood, which way its logs lie, how long it has burned and has left. */
+export function fireView(f, now) {
+  return {
+    id: f.id, tree: f.tree, x: f.x, y: f.y, z: f.z, rot: f.rot, zone: f.zone,
+    life: Math.max(0, (f.until - now) / 1000), age: Math.max(0, (now - f.lit) / 1000),
+  };
+}
 
 /** Longest stun and slow a hunter's skill may put on a shared monster (seconds). */
 export const MAX_STUN_S = 2.5;
@@ -103,6 +182,26 @@ export function cleanGear(msg) {
   return { weapon, armor };
 }
 
+const LOOK_ID = /^[a-z0-9_-]{1,24}$/;
+
+/**
+ * How gear looks when this server build has no entry for it (the site was published ahead of the server).
+ * The hunter's own word for the look is shown then, so a newer item is never drawn as a plain blade or as
+ * nothing at all. Looks only: stats, drops and inspect still come from the catalog.
+ */
+export function unknownLooks(msg) {
+  const out = { armor: {} };
+  const show = msg?.show;
+  if (!show || typeof show !== 'object') return out;
+  if (typeof msg.weapon === 'string' && msg.weapon && !gearById(msg.weapon) && LOOK_ID.test(show.held)) out.held = show.held;
+  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'neck', 'cape']) {
+    const id = msg.armor?.[slot];
+    const look = show.armor?.[slot];
+    if (typeof id === 'string' && id && !gearById(id) && LOOK_ID.test(look)) out.armor[slot] = look;
+  }
+  return out;
+}
+
 /** How long a replaced device's reconnects are refused. A deliberate new login (no resume token) always works. */
 const REPLACED_MS = 6 * 60 * 60 * 1000;
 
@@ -113,6 +212,11 @@ function worldCombatItem(player) {
 
 function resumeToken() {
   return randomBytes(18).toString('base64url');
+}
+
+/** A cast or swing number a hunter's screen tells with it (0..65535), for the shared dice of its effects; null if none. */
+export function fxSeqOf(v) {
+  return Number.isInteger(v) && v >= 0 && v <= 0xffff ? v : null;
 }
 
 export class World {
@@ -140,12 +244,17 @@ export class World {
     this.dirty = new Set();
     this.dirtyMonsters = new Set();
     this.dirtyNodes = new Set();
+    this.fires = [];
+    this.fireSeq = 0;
+    this.firesDirty = false;
     this.monsters = opts.monsters || createMonsters();
     this.nodes = opts.nodes || createNodes();
     this.byNode = new Map(this.nodes.map((n) => [n.id, n]));
     this.pendingSaves = new Set();
     this.riftRuns = new Map();
     this._send = send;
+    /** Dice for the ceiling-spike volleys (tests pass their own). */
+    this.spikeRandom = opts.spikeRandom || Math.random;
     this.combatLoot = opts.combatLoot || createCombatLoot({
       monsters: this.monsters,
       players: this.players,
@@ -173,8 +282,9 @@ export class World {
         const item = worldCombatItem(player);
         return item?.kind === 'ranged' ? 24 : Math.max(6, Number(item?.reach) || 2.8);
       },
-      xpFor: (monster) => Math.max(5, monster.level * 18),
-      goldFor: (monster) => Math.max(2, monster.level * 5),
+      // A hen is worth what it is worth in solo play: a coin or two, and a feather (its drops).
+      xpFor: (monster) => (monster.passive ? 3 : Math.max(5, monster.level * 18)),
+      goldFor: (monster) => (monster.passive ? 1 + Math.floor(Math.random() * 2) : Math.max(2, monster.level * 5)),
       dropsFor: (monster) => dropsOf(monster.type).flatMap((drop) => {
         if (Math.random() >= drop.chance) return [];
         const [min, max] = drop.qty || [1, 1];
@@ -206,6 +316,8 @@ export class World {
     this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom });
     this.market = new WorldMarket(this);
     this.trade = new WorldTrade(this);
+    // Items dropped from bags: one list for the whole world (server/ground.js).
+    this.ground = new WorldGround(this);
   }
 
   async idle() {
@@ -363,8 +475,14 @@ export class World {
       else if (msg.type === 'monster_move') this.moveMonster(session, msg);
       else if (msg.type === 'monster_status') this.monsterStatus(session, msg);
       else if (msg.type === 'skill_cast') this.relaySkillCast(session, msg);
+      else if (msg.type === 'swing') this.relaySwing(session, msg);
+      else if (msg.type === 'hunter_fx') this.relayHunterFx(session, msg);
+      else if (msg.type === 'gather_fx') this.relayGatherFx(session, msg);
+      else if (msg.type === 'fire_light') this.lightFire(session, msg);
       else if (msg.type === 'loot_roll_choice') this.lootChoice(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'loot_corpse') this.lootCorpse(session, msg).catch((err) => this.actionError(session, err));
+      else if (msg.type === 'ground_drop') this.ground.drop(session, msg).catch((err) => this.actionError(session, err));
+      else if (msg.type === 'ground_take') this.ground.take(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'pvp_queue') this.pvp.enqueue(session, String(msg.mode || '1v1'));
       else if (msg.type === 'pvp_confirm') this.pvp.confirm(session, msg.proposal_id, msg.accept === true);
       else if (msg.type === 'pvp_cancel') this.pvp.cancel(session);
@@ -375,7 +493,8 @@ export class World {
       else if (msg.type === 'rift_chest_claim') this.claimRiftChest(session).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_leave') this.leaveRift(session);
       else if (msg.type === TYPES.leave) this.drop(session, true);
-      else if (msg.type === TYPES.ping) send(session.ws, TYPES.pong, { t: msg.t ?? this.now() });
+      // world_ms: the world clock every screen sets its sky (and village folk) by (src/world/worldClock.js).
+      else if (msg.type === TYPES.ping) send(session.ws, TYPES.pong, { t: msg.t ?? this.now(), world_ms: this.now() });
     } catch (err) {
       const code = err instanceof ProtocolError ? err.code : 'protocol';
       send(session.ws, errorFrame(code, err.message));
@@ -423,7 +542,7 @@ export class World {
     } catch (err) {
       if (session.helloTimer) clearTimeout(session.helloTimer);
       const code = err instanceof ProtocolError ? err.code : 'auth';
-      send(session.ws, errorFrame(code, err.message || 'Sign in to hunt online. Guests stay solo.'));
+      send(session.ws, errorFrame(code, err.message || 'Sign in to hunt online.'));
       session.ws.close();
       return;
     }
@@ -546,6 +665,7 @@ export class World {
       features: ident.guest ? ['party'] : this.social.features,
       logout_position: true,
       market_dual_prices: true,
+      world_ms: this.now(),
     });
     this.sendSnapshot(session);
     if (row?.state) {
@@ -584,8 +704,9 @@ export class World {
       if (!monster.controllerId && !monster.dead && inAoi(session, monster, (monster.aggro || 12) + 14)) monster.controllerId = session.id;
     }
     return {
-      monsters: this.nearbyMonsters(session).map(monsterView),
+      monsters: this.nearbyMonsters(session).map((m) => monsterView(m, this.now())),
       nodes: this.nearbyNodes(session).map(nodeView),
+      fires: this.nearbyFires(session).map((f) => fireView(f, this.now())),
     };
   }
 
@@ -634,11 +755,99 @@ export class World {
     // The same report dresses the hunter on everyone else's screen at once. The saved roster the server
     // otherwise reads can be far behind (the account save is slow, and stops entirely on a save conflict).
     const cls = typeof msg.cls === 'string' && CLASSES[msg.cls] ? msg.cls : null;
-    const next = { ...gearAppearance(session.gear), cls };
+    const known = gearAppearance(session.gear);
+    const newer = unknownLooks(msg);
+    const next = { armor: { ...known.armor, ...newer.armor }, held: newer.held ?? known.held, cls };
+    // The enchantments worn, so every screen draws the same aura round the weapon and the body. Looks only.
+    const ench = cleanWornEnchants(msg.ench);
+    if (ench) next.ench = ench;
+    // Skills and talents held, so another screen plays this hunter's casts at the same size and length.
+    if (Array.isArray(msg.tal)) session.liveTalents = cleanTalents(msg.tal);
     if (JSON.stringify(next) !== JSON.stringify(session.liveVisual || null)) {
       session.liveVisual = next;
       this.dirty.add(session.id);
     }
+  }
+
+  /**
+   * One weapon swing or shot, told to everyone nearby the moment it starts. Looks only: the blow itself is
+   * settled by the attack messages. Poses arrive a few times a second, so a quick swing read from them alone
+   * can be cut short or missed; this lets every screen play the whole swing at its real speed.
+   */
+  relaySwing(session, msg) {
+    if (session.gone || this.players.get(session.id) !== session || session.pvpDead) return;
+    const now = this.now();
+    if (now - (session.swingAt || 0) < 60) return;
+    session.swingAt = now;
+    const combo = Math.min(2, Math.max(0, Math.round(Number(msg.combo) || 0)));
+    const dur = Math.min(4, Math.max(0.05, Number(msg.dur) || 0.4));
+    const held = visualOf(session).held || 'blade';
+    // The swing's number: its sparks roll the dice of this hunter and this number on every screen. Looks only.
+    const n = fxSeqOf(msg.n);
+    for (const observer of this.players.values()) {
+      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
+      this._send(observer.ws, 'swing', { caster_id: session.id, combo, dur, held, yaw: session.yaw, ...(n != null ? { n } : {}), ...(msg.pierce === true ? { pierce: true } : {}) });
+    }
+  }
+
+  /**
+   * A level-up or a fish coming off the fire, told to everyone nearby so they see the burst or the puff on the
+   * hunter. Looks only: levels and cooking stay with the hunter's own save.
+   */
+  relayGatherFx(session, msg) {
+    if (session.gone || this.players.get(session.id) !== session) return;
+    const k = msg.k === 'lvl' || msg.k === 'cook' ? msg.k : null;
+    const id = typeof msg.id === 'string' ? msg.id : '';
+    if (!k || (k === 'lvl' ? !LEVEL_SKILLS[id] : !GOODS[id])) return;
+    const now = this.now();
+    if (!session.gatherFxAt) session.gatherFxAt = {};
+    if (now - (session.gatherFxAt[k] || 0) < GATHER_FX_GAP_MS[k]) return;
+    session.gatherFxAt[k] = now;
+    const out = { caster_id: session.id, k, id };
+    if (k === 'cook') out.b = msg.b ? 1 : 0;
+    for (const observer of this.players.values()) {
+      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
+      this._send(observer.ws, 'gather_fx', out);
+    }
+  }
+
+  /**
+   * A campfire a hunter lit. World 1 keeps it until its wood burns out, so everyone nearby, and anyone who comes
+   * by later, sees the same fire. Looks only (cooking is the hunter's own); checked for place, wood and number.
+   */
+  lightFire(session, msg) {
+    if (session.gone || this.players.get(session.id) !== session) return;
+    const tree = TREES[msg.tree];
+    const x = Number(msg.x);
+    const y = Number(msg.y);
+    const z = Number(msg.z);
+    if (!tree || ![x, y, z].every(Number.isFinite)) return;
+    if (Math.hypot(x - (session.x ?? 0), z - (session.z ?? 0)) > FIRE_REACH || Math.abs(y - (session.y ?? 0)) > FIRE_REACH) return;
+    const now = this.now();
+    if (now - (session.fireAt || 0) < FIRE_GAP_MS) return;
+    this.expireFires(now);
+    if (this.fires.length >= FIRES_MAX || this.fires.filter((f) => f.owner === session.id).length >= FIRES_EACH) return;
+    session.fireAt = now;
+    const rot = Number(msg.rot);
+    const burn = Math.min(600, Math.max(1, Number(tree.burn) || 30));
+    this.fires.push({
+      id: `fire${++this.fireSeq}`, owner: session.id, tree: tree.id, x, y, z, zone: session.zone,
+      rot: Number.isFinite(rot) ? ((rot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) : 0,
+      lit: now, until: now + burn * 1000,
+    });
+    this.firesDirty = true;
+  }
+
+  expireFires(now) {
+    const keep = this.fires.filter((f) => f.until > now);
+    if (keep.length !== this.fires.length) {
+      this.fires = keep;
+      this.firesDirty = true;
+    }
+  }
+
+  nearbyFires(session) {
+    return this.fires.filter((f) => inAoi(session, f, this.aoi));
   }
 
   /** Another hunter's equipment (never their stats), for the inspect window. */
@@ -729,7 +938,9 @@ export class World {
     const prevZone = session.zone;
     const prevHp = session.hp;
     const prevX = session.x, prevY = session.y, prevZ = session.z, prevYaw = session.yaw;
+    const prevAct = session.act;
     Object.assign(session, result.pose);
+    this.noteRoll(session, prevAct, session.act);
     if (!session.pvpMatchId && next.hp != null
       && !(this.now() - (session.lastMonsterHitAt || 0) < 1200 && next.hp > session.hp)) session.hp = next.hp;
     if (next.maxHp != null) session.maxHp = next.maxHp;
@@ -813,16 +1024,46 @@ export class World {
     const cls = session.liveVisual?.cls || session.rosterVisual?.look?.cls || null;
     const known = session.skillsLearned?.[id] || (cls && skill?.classId === cls);
     if (!skill || skill.kind === 'passive' || !known) return;
-    // Haste and talents shorten a cooldown well below its listed length, so only clear spam is dropped.
-    const now = this.now();
+    // Only clear spam is dropped, never a cast the hunter really made. Haste and talents bring a cooldown down to
+    // 0.42 of its listed length at most (src/systems/skillcast.js castSkill), and two real casts can arrive
+    // together after a stall, so each skill keeps a small bucket: three casts at once, refilled a little faster
+    // than the quickest real recovery.
     if (!session.skillFxAt) session.skillFxAt = new Map();
-    if (now - (session.skillFxAt.get(id) || 0) < Math.max(250, (Number(skill.cd) || 1) * 300)) return;
-    session.skillFxAt.set(id, now);
+    let bucket = session.skillFxAt.get(id);
+    if (!bucket) {
+      const every = Math.max(0.2, (Number(skill.cd) || 1) * 0.42 * 0.8);
+      bucket = createBucket(1 / every, 3, this.now);
+      session.skillFxAt.set(id, bucket);
+    }
+    if (!bucket.take()) return;
+    const tal = session.liveTalents || [];
+    // The cast's number: its effects roll the dice of this hunter and this number on every screen. Looks only.
+    const n = fxSeqOf(msg.n);
     for (const observer of this.players.values()) {
       if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
       this._send(observer.ws, 'skill_cast', {
-        caster_id: session.id, skill: id, x: session.x, y: session.y, z: session.z, yaw: session.yaw,
+        caster_id: session.id, skill: id, x: session.x, y: session.y, z: session.z, yaw: session.yaw, tal, ...(n != null ? { n } : {}),
       });
+    }
+  }
+
+  /**
+   * A flourish the hunter's own screen drew in the world (an enchantment proc, a guard, a blow taken, a status left
+   * on a monster: src/net/hunterFx.js), told to everyone nearby so they draw it too. Looks only, and bounded: known
+   * kinds and ids, near the hunter, a few dozen a second at most.
+   */
+  relayHunterFx(session, msg) {
+    if (session.gone || this.players.get(session.id) !== session || !session.authed) return;
+    const fx = cleanHunterFx(msg);
+    if (!fx) return;
+    const at = hunterFxPoint(fx);
+    if (at && Math.hypot(at.x - session.x, at.z - session.z) > 40) return;
+    if (!session.fxBucket) session.fxBucket = createBucket(16, 32, this.now);
+    if (!session.fxBucket.take()) return;
+    if (fx.k === 'guard') this.claimGuard(session, fx);
+    for (const observer of this.players.values()) {
+      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
+      this._send(observer.ws, 'hunter_fx', { caster_id: session.id, ...fx });
     }
   }
 
@@ -1125,6 +1366,7 @@ export class World {
     }
     // Lock before the await: two same-frame requests must never double grant.
     node.busy = true;
+    let bonus = null;
     try {
       const saved = await this.persist.loadCharacter(session.charId || session.userId);
       const requirement = node.kind === 'mine' ? ROCKS[node.type]?.level
@@ -1153,7 +1395,7 @@ export class World {
         session.lastWorldChop = now;
       }
       const rare = node.kind === 'chop' ? TREE_RARES[node.type] : null;
-      const bonus = rare && Math.random() < rare.chance ? rare.id : null;
+      bonus = rare && Math.random() < rare.chance ? rare.id : null;
       // Add to what the character has: gather saves used to write over it, so the saved XP never grew.
       await this.persist.addProgress(session.charId || session.userId, {
         goods: bonus ? { [reward.id]: reward.amount, [bonus]: 1 } : { [reward.id]: reward.amount },
@@ -1173,6 +1415,16 @@ export class World {
       kind: 'xp', id: reward.skill, amount: reward.xp, source: 'gather', node_id: node.id,
     });
     send(session.ws, 'gather_result', { request_id: String(msg.request_id || ''), ok: true, node_id: node.id, reward_id: reward.id });
+    // The flourish (the rock breaking, the tree coming down, the fish out of the water) and the prize flying to
+    // the hunter, on their screen and every screen nearby at once.
+    const got = {
+      caster_id: session.id, node_id: node.id, kind: node.kind, node_type: node.type,
+      x: node.x, y: node.y, z: node.z, id: reward.id, bonus: bonus || null,
+    };
+    for (const observer of this.players.values()) {
+      if (observer.gone || (observer !== session && !inAoi(observer, session, this.aoi))) continue;
+      this._send(observer.ws, 'gathered', got);
+    }
   }
 
   /**
@@ -1324,6 +1576,7 @@ export class World {
     // A snapshot replaces the entire entity view; track its AOI membership for future crossings.
     session.monsterInterest = new Set(this.nearbyMonsters(session).map((m) => m.id));
     session.nodeInterest = new Set(this.nearbyNodes(session).map((n) => n.id));
+    session.fireInterest = new Set(this.nearbyFires(session).map((f) => f.id));
     const players = [];
     for (const p of this.nearbyPlayers(session)) {
       const q = quantizedPlayer(p);
@@ -1353,6 +1606,12 @@ export class World {
       monster.controllerId = null;
       const dt = Math.min(0.2, Math.max(0, (t - (monster.lastAiAt || t - this.tickMs)) / 1000));
       monster.lastAiAt = t;
+      if (monster.passive) {
+        const before = { x: monster.x, z: monster.z, state: monster.state };
+        this.tickChicken(monster, dt, t);
+        if (monster.x !== before.x || monster.z !== before.z || monster.state !== before.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
       const target = [...this.players.values()]
         .filter((player) => !player.gone && player.hp > 0 && inAoi(player, monster, monster.aggro || 12))
         .sort((a, b) => Math.hypot(a.x - monster.x, a.z - monster.z) - Math.hypot(b.x - monster.x, b.z - monster.z))[0];
@@ -1362,7 +1621,7 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || VARKARN_STATES.has(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
         continue;
@@ -1375,6 +1634,36 @@ export class World {
       if (monster.type === 'varkarn') {
         this.tickVarkarn(monster, target, distance, dx, dz, dt, t);
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'morrowgaunt') {
+        this.tickMorrowgaunt(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'bellwarden') {
+        this.tickBellwarden(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'velthra') {
+        this.tickVelthra(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'skyrend') {
+        this.tickSkyrend(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'quagmaw') {
+        this.tickQuagmaw(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'grimthresh') {
+        this.tickGrimthresh(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       // Grandiose bites from the water: his jaws reach far past his body's centre, and he never leaves his pool.
@@ -1412,6 +1701,82 @@ export class World {
   }
 
   /**
+   * A hen (src/data/chickens.js): it runs from the nearest hunter who comes close, and otherwise pecks or
+   * potters about its nest, or inside its pen. It never strikes. The same walk the solo hen has (monsters.js).
+   */
+  tickChicken(monster, dt, t) {
+    let near = null;
+    let nd = CHICKEN_FLEE_RANGE;
+    for (const p of this.players.values()) {
+      if (p.gone || p.hp <= 0 || !inAoi(p, monster, CHICKEN_FLEE_RANGE)) continue;
+      const d = Math.hypot(p.x - monster.x, p.z - monster.z);
+      if (d < nd) {
+        nd = d;
+        near = p;
+      }
+    }
+    if (t < (monster.stunUntil || 0)) return;
+    const hx = monster.homeX ?? monster.x;
+    const hz = monster.homeZ ?? monster.z;
+    let mx = 0;
+    let mz = 0;
+    if (near) {
+      monster.state = 'flee';
+      const d = Math.max(0.2, nd);
+      mx = (monster.x - near.x) / d * CHICKEN_RUN;
+      mz = (monster.z - near.z) / d * CHICKEN_RUN;
+      monster.wanderAt = t + 600;
+    } else {
+      if (monster.state === 'flee') monster.state = 'idle';
+      if (t >= (monster.wanderAt || 0)) {
+        monster.wanderAt = t + 1100 + Math.random() * 2400;
+        if (Math.random() < 0.5) {
+          monster.state = 'peck';
+          monster.goal = null;
+        } else {
+          monster.state = 'wander';
+          const pen = monster.pen;
+          if (pen) {
+            monster.goal = { x: pen.cx + (Math.random() - 0.5) * pen.hx * 1.6, z: pen.cz + (Math.random() - 0.5) * pen.hz * 1.6 };
+          } else {
+            const a = Math.random() * Math.PI * 2;
+            const r = 1.2 + Math.random() * 2.4;
+            monster.goal = { x: hx + Math.cos(a) * r, z: hz + Math.sin(a) * r };
+          }
+        }
+      }
+      const g = monster.state === 'wander' ? monster.goal : null;
+      if (g) {
+        const gx = g.x - monster.x;
+        const gz = g.z - monster.z;
+        const gd = Math.hypot(gx, gz);
+        if (gd > 0.3) {
+          mx = gx / gd * CHICKEN_WALK;
+          mz = gz / gd * CHICKEN_WALK;
+        } else {
+          monster.state = 'idle';
+          monster.goal = null;
+        }
+      }
+    }
+    if (!mx && !mz) return;
+    let x = monster.x + mx * dt;
+    let z = monster.z + mz * dt;
+    const pen = monster.pen;
+    if (pen) {
+      // A penned hen runs to the rails and no further.
+      x = Math.min(pen.cx + pen.hx, Math.max(pen.cx - pen.hx, x));
+      z = Math.min(pen.cz + pen.hz, Math.max(pen.cz - pen.hz, z));
+    } else if (Math.hypot(x - hx, z - hz) > CHICKEN_LEASH) {
+      // A meadow hen keeps to the grass round its nest (the server knows nothing of walls and water).
+      return;
+    }
+    monster.x = x;
+    monster.z = z;
+    monster.yaw = Math.atan2(mx, mz);
+  }
+
+  /**
    * The Giant Budge Dragon of the Budge Nest. It winds up one of its attacks (`sweepwind`, `gustwind`,
    * `slamwind`), lands it (`sweep`, `gust`, `slam`) and hurts every hunter in the area, not just the one it
    * faces. It keeps to its nest. Below half health it winds up faster and rests less between attacks.
@@ -1435,6 +1800,68 @@ export class World {
       }
     }
     this.tickAreaBoss(monster, VARKARN_KIT, target, distance, dx, dz, dt, t);
+  }
+
+  /** Morrowgaunt of the Antlered Barrow: the same brain with its own attacks (`sweep`, `stamp`, `charge`, `toll`, `bellow`). */
+  tickMorrowgaunt(monster, target, distance, dx, dz, dt, t) {
+    this.tickAreaBoss(monster, MORROW_KIT, target, distance, dx, dz, dt, t);
+  }
+
+  /**
+   * Bellwarden, the Drowned Belfry, of the Sunken Belfry: the same brain with its own attacks (`crush`, `sweep`,
+   * `toll`, `surge`, `spray`). The surge carries it down its line and the crush is a short step.
+   */
+  tickBellwarden(monster, target, distance, dx, dz, dt, t) {
+    this.tickAreaBoss(monster, BELLWARDEN_KIT, target, distance, dx, dz, dt, t);
+  }
+
+  /**
+   * Velthra, the Briar Queen of the Briarheart Hollow: the shared brain with her own attacks (`flurry`, `impale`,
+   * `thorns`, `pollen`, `leap`, and `bloom` once she is enraged). The impale and the leap carry her forward.
+   */
+  tickVelthra(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    this.tickAreaBoss(monster, { ...VELTHRA_KIT, pick: (d, roll, last) => pickVelthraSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
+  }
+
+  tickSkyrend(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    this.tickAreaBoss(monster, { ...SKYREND_KIT, pick: (d, roll, last) => pickSkyrendSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
+  }
+
+  /**
+   * Quagmaw, the Mire Hydra of the Drowned Fen: the shared brain with her own attacks (`bite`, `spit`, `sweep`,
+   * `submerge`, `gas`, and `ignite` once she is enraged). The surge carries her forward. Her spit leaves three
+   * pools of toxic bog that burn every hunter standing in them, a little each second, until they soak away.
+   */
+  tickQuagmaw(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    const before = monster.state;
+    this.tickAreaBoss(monster, { ...QUAGMAW_KIT, pick: (d, roll, last) => pickQuagmawSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
+    if (monster.state === 'spit' && before !== 'spit') {
+      const until = t + QUAGMAW_MIRE.life * 1000;
+      monster.mire = quagmawPools(monster.x, monster.z, monster.skillYaw ?? monster.yaw ?? 0).map((p) => ({ x: p.x, z: p.z, until }));
+    }
+    const pools = (monster.mire || []).filter((p) => p.until > t);
+    monster.mire = pools;
+    if (!pools.length) return;
+    monster.mireAt ||= new Map();
+    for (const p of this.players.values()) {
+      if (p.gone || p.hp <= 0) continue;
+      if (Math.abs((p.y ?? monster.y) - monster.y) > 4 || !inQuagmawPool(pools, p.x, p.z)) continue;
+      if (t < (monster.mireAt.get(p.id) || 0)) continue;
+      monster.mireAt.set(p.id, t + QUAGMAW_MIRE.tick * 1000);
+      this.hurtByMonster(monster, p, QUAGMAW_MIRE.dmg, t);
+    }
+  }
+
+  /**
+   * Grimthresh, the Wicker Harvester of the Last Sheaf: the shared brain with his own attacks (`reap`, `slam`,
+   * `flail`, `crows`, `bale`, `sheaves`, and `pyre` once he is enraged). The slam carries him forward.
+   */
+  tickGrimthresh(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    this.tickAreaBoss(monster, { ...GRIMTHRESH_KIT, pick: (d, roll, last) => pickGrimthreshSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
   }
 
   /** The brain the area-attack bosses share: wind up, strike everyone in the area, rest, keep to the ring. */
@@ -1513,14 +1940,136 @@ export class World {
     if (target) monster.yaw = Math.atan2(dx, dz);
   }
 
-  /** Ordinary and special monster strikes share the solo armor and Defense calculation. */
-  hurtByMonster(monster, target, damage, t) {
+  /**
+   * An armor guard the hunter's screen fired on a blow World 1 dealt (src/systems/enchanting.js onEnchantHurt): Mana
+   * Shield's barrier and Phantom's phase count here too, as they do off World 1. Only from armor enchantments the
+   * hunter wears (their gear_report), only just after a blow, and no more often than the worn chance allows: each
+   * blow earns the chance of a guard (12% Mana Shield, 10% Phantom), a guard spends one whole.
+   */
+  claimGuard(session, fx) {
+    if (fx.a !== 'barrier' && fx.a !== 'phase') return false;
+    const worn = session.liveVisual?.ench?.a || [];
+    if (!worn.includes(fx.e)) return false;
+    const g = armorGuards(worn.map((id) => ENCHANT_BY_ID[id]).filter(Boolean))[fx.a];
+    const t = this.now();
+    if (!g || !(t - (session.lastMonsterHitAt || -1e9) <= GUARD_CLAIM_MS)) return false;
+    const credit = (session.guardCredit ||= {});
+    if ((credit[fx.a] ?? 1) < 1) return false;
+    credit[fx.a] = (credit[fx.a] ?? 1) - 1;
+    if (fx.a === 'barrier') {
+      session.barrierUntil = t + 3000;
+      session.barrierDr = Math.min(0.3, Number(g.power) || 0);
+    } else session.phaseUntil = t + Math.min(1.5, Number(g.power) || 0) * 1000;
+    return true;
+  }
+
+  /**
+   * Volcanum's and the Yeti King's ceiling spikes (src/data/ceilingSpikes.js). While the lord lives and hunters
+   * stand in its chamber within reach, it rolls a volley every few seconds around them, tells every hunter nearby
+   * (`ceiling_spikes`: one volley, the same on every screen), and judges each spike as it shatters: every hunter
+   * inside its circle then is hurt once, through the lord's own blow, and knocked back from the spike.
+   */
+  tickCeilingSpikes(t) {
+    const C = CEILING_SPIKES;
+    for (const monster of this.monsters) {
+      const kind = ceilingOf(monster.type);
+      if (!kind) continue;
+      const den = CEILING_DENS[kind];
+      const S = monster.spikes || (monster.spikes = { cool: C.firstDelay, falling: [], seen: new Map(), lastT: t });
+      const dt = Math.max(0, Math.min(0.5, (t - S.lastT) / 1000));
+      S.lastT = t;
+      // Spikes already falling come down whatever happens to the lord meanwhile.
+      for (const sp of [...S.falling]) {
+        if (t < sp.hitAt) continue;
+        S.falling.splice(S.falling.indexOf(sp), 1);
+        for (const p of this.players.values()) {
+          if (p.gone || p.hp <= 0 || !inAoi(p, monster, C.reach + 10)) continue;
+          if (!underSpike(sp, p.x, p.y, p.z, den.floor)) continue;
+          this.hurtByMonster(monster, p, C.dmg, t, { x: sp.x, z: sp.z, knock: C.knock });
+        }
+      }
+      const alive = !monster.dead && monster.hp > 0;
+      const hunters = [];
+      if (alive) {
+        for (const p of this.players.values()) {
+          if (p.gone || p.hp <= 0 || !inAoi(p, monster, C.reach)) continue;
+          if (!inCeilingChamber(kind, p.x, p.z)) continue;
+          // Where they are heading: their run over the last quarter second or so.
+          const prev = S.seen.get(p.id);
+          let lead = prev?.lead || { x: 0, z: 0 };
+          if (!prev || t - prev.t >= 250) {
+            const span = prev ? (t - prev.t) / 1000 : 0;
+            lead = prev && span < 1.5 ? { x: (p.x - prev.x) / span * C.lead, z: (p.z - prev.z) / span * C.lead } : { x: 0, z: 0 };
+            S.seen.set(p.id, { x: p.x, z: p.z, t, lead });
+          }
+          hunters.push({ x: p.x, z: p.z, lead });
+        }
+      }
+      if (!hunters.length) {
+        S.cool = Math.max(S.cool, 2.5);
+        if (!alive) S.cool = C.firstDelay;
+        S.seen.clear();
+        continue;
+      }
+      S.cool -= dt;
+      if (S.cool > 0) continue;
+      S.cool = ceilingCooldown(monster, this.spikeRandom);
+      const spikes = rollVolley(kind, monster, hunters, this.spikeRandom);
+      if (!spikes.length) continue;
+      for (const sp of spikes) S.falling.push({ x: sp.x, z: sp.z, hitAt: spikeImpactAt(t, sp) });
+      const volley = { id: monster.id, den: kind, at: t, s: packVolley(spikes) };
+      for (const observer of this.players.values()) {
+        if (!observer.gone && inAoi(observer, monster, this.aoi)) this._send(observer.ws, 'ceiling_spikes', volley);
+      }
+    }
+  }
+
+  /**
+   * A dodge roll the hunter's screen shows (its act) slips monster blows here too, as it does on their screen and on
+   * everyone else's: the roll's own invulnerable span (ROLL_INVULN_MS, Player.tryRoll), from when it began. Only a new
+   * roll counts, no sooner than ROLL_GAP_MS after the last, and no more than ROLL_BUDGET in ROLL_BUDGET_MS: a hunter's
+   * stamina allows no more.
+   */
+  noteRoll(session, prev, act) {
+    if (act?.s !== 'roll') return;
+    const t = Math.min(0.42, Math.max(0, Number(act.t) || 0));
+    const fresh = prev?.s !== 'roll' || t + 0.05 < (Number(prev.t) || 0);
+    if (!fresh) return;
+    const now = this.now();
+    const since = now - t * 1000;
+    if (since - (session.rollAt ?? -1e9) < ROLL_GAP_MS) return;
+    const recent = (session.rollTimes || []).filter((at) => now - at < ROLL_BUDGET_MS);
+    if (recent.length >= ROLL_BUDGET) return;
+    recent.push(now);
+    session.rollTimes = recent;
+    session.rollAt = since;
+    session.rollUntil = since + ROLL_INVULN_MS;
+  }
+
+  /**
+   * Ordinary and special monster strikes share the solo armor and Defense calculation. `from` (optional, a
+   * point and a strength) knocks the hunter back from it on their own screen, as a falling spike does.
+   */
+  hurtByMonster(monster, target, damage, t, from = null) {
+    // Phantom: faded from the world, as invulnerable as on the hunter's own screen.
+    if (t < (target.phaseUntil || 0)) return;
+    // Mid-roll: the blow passes through, as everyone saw it do.
+    if (t < (target.rollUntil || 0)) return;
     const oldHp = target.hp;
     const weapon = worldCombatItem(target);
-    const reduction = armorReduction(target.combatArmor ?? target.armor, weapon);
+    // Mana Shield: 30% less, inside the usual ceiling on damage reduction (Player.hurt).
+    const barrier = t < (target.barrierUntil || 0) ? target.barrierDr || 0 : 0;
+    const reduction = Math.min(0.72, armorReduction(target.combatArmor ?? target.armor, weapon) + barrier);
     target.hp = Math.max(0, oldHp - mitigatedDamage(Math.max(1, damage || 2), levelForXp(target.defenseXp || 0), reduction));
     target.lastMonsterHitAt = t;
-    this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: oldHp - target.hp, hp: target.hp });
+    // Each blow earns the worn chance of each armor guard (claimGuard).
+    if (target.liveVisual?.ench?.a?.length) {
+      const guards = armorGuards(target.liveVisual.ench.a.map((id) => ENCHANT_BY_ID[id]).filter(Boolean));
+      const credit = (target.guardCredit ||= {});
+      for (const type of ['barrier', 'phase']) if (guards[type]) credit[type] = Math.min(GUARD_CREDIT_MAX, (credit[type] ?? 1) + guards[type].chance);
+    }
+    const knock = from ? { kx: Math.round(from.x * 100) / 100, kz: Math.round(from.z * 100) / 100, kn: from.knock } : {};
+    this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: oldHp - target.hp, hp: target.hp, ...knock });
     this.dirty.add(target.id);
     this.social.onHp(target, oldHp);
     this.persistPose(target);
@@ -1541,6 +2090,7 @@ export class World {
       }
     }
     this.pruneWorldTrees(t);
+    this.expireFires(t);
     for (const expired of [...this.resume.values()]) {
       if (t - expired.at > RESUME_MS) this.resume.delete(expired.token);
     }
@@ -1549,13 +2099,17 @@ export class World {
     this.social.parties.expire();
     this.combatLoot.tick().catch((err) => console.warn('combatLoot.tick', err?.message || err));
     this.tickUncontrolledMonsters(t);
+    this.tickCeilingSpikes(t);
     this.tickRiftRuns(t);
+    this.ground.tick(t);
 
     this.tickCount += 1;
     const farTick = this.tickCount % this.farEvery === 0;
     const dirtyMonsters = this.monsters.filter((m) => this.dirtyMonsters.has(m.id));
     const dirtyNodes = this.nodes.filter((n) => this.dirtyNodes.has(n.id));
-    const hasEntityDelta = dirtyMonsters.length || dirtyNodes.length;
+    const firesDirty = this.firesDirty;
+    this.firesDirty = false;
+    const hasEntityDelta = dirtyMonsters.length || dirtyNodes.length || firesDirty;
     const dirtyPlayers = this.dirty.size;
     // Pose broadcasts stay inside the 96-unit AOI. Near hunters (aoiNear)
     // get ~15 Hz patches; the outer ring is about farHz (default 4 Hz).
@@ -1594,7 +2148,7 @@ export class World {
       // when a player enters range, and disappear when they leave it.
       const visibleMonsters = this.monsters.filter((m) => inAoi(observer, m, this.aoi));
       const visibleMonsterIds = new Set(visibleMonsters.map((m) => m.id));
-      const mon = visibleMonsters.filter((m) => !observer.monsterInterest.has(m.id) || this.dirtyMonsters.has(m.id)).map(monsterView);
+      const mon = visibleMonsters.filter((m) => !observer.monsterInterest.has(m.id) || this.dirtyMonsters.has(m.id)).map((m) => monsterView(m, this.now()));
       const monRemove = [...observer.monsterInterest].filter((id) => !visibleMonsterIds.has(id));
       observer.monsterInterest = visibleMonsterIds;
       if (mon.length || monRemove.length) entityDelta.monsters = { upsert: mon, remove: monRemove };
@@ -1604,7 +2158,15 @@ export class World {
       const nodeRemove = [...observer.nodeInterest].filter((id) => !visibleNodeIds.has(id));
       observer.nodeInterest = visibleNodeIds;
       if (nodes.length || nodeRemove.length) entityDelta.nodes = { upsert: nodes, remove: nodeRemove };
-      if (!upsert.length && !remove.length && !entityDelta.monsters && !entityDelta.nodes) continue;
+      // Campfires never change once lit: each is sent when it comes into view and dropped when it leaves or goes out.
+      if (!observer.fireInterest) observer.fireInterest = new Set();
+      const visibleFires = this.fires.filter((f) => inAoi(observer, f, this.aoi));
+      const fireIds = new Set(visibleFires.map((f) => f.id));
+      const fireNew = visibleFires.filter((f) => !observer.fireInterest.has(f.id)).map((f) => fireView(f, t));
+      const fireRemove = [...observer.fireInterest].filter((id) => !fireIds.has(id));
+      observer.fireInterest = fireIds;
+      if (fireNew.length || fireRemove.length) entityDelta.fires = { upsert: fireNew, remove: fireRemove };
+      if (!upsert.length && !remove.length && !entityDelta.monsters && !entityDelta.nodes && !entityDelta.fires) continue;
       const payload = {};
       if (upsert.length) payload.upsert = upsert;
       if (remove.length) payload.remove = remove;
@@ -1612,7 +2174,7 @@ export class World {
         payload.online = online;
         observer.lastOnline = online;
       }
-      if (entityDelta.monsters || entityDelta.nodes) payload.entities = entityDelta;
+      if (entityDelta.monsters || entityDelta.nodes || entityDelta.fires) payload.entities = entityDelta;
       send(observer.ws, TYPES.delta, payload);
     }
     this.dirty.clear();
@@ -1635,6 +2197,8 @@ function healthBody(world) {
   return JSON.stringify({
     ok: true,
     protocol: PROTOCOL,
+    // Which commit this server runs, so a server left behind the published site is easy to spot.
+    build: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 12) || null,
     players: world.size,
     tickHz: TICK_HZ,
     aoi: world.aoi,
@@ -1665,6 +2229,7 @@ export async function createWorldServer(options = {}) {
     env: options.env || process.env,
     now: options.now,
     combatRandom: options.combatRandom,
+    spikeRandom: options.spikeRandom,
     tickMs: options.tickMs,
     verifyToken: options.verifyToken,
     verifyMembership: options.verifyMembership,

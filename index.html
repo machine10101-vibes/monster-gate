@@ -293,12 +293,11 @@
           <small>A 3D pixel monster hunting adventure</small>
           <h1>MONSTER <em>GATE</em></h1>
           <p id="build-stale" class="hidden" role="status">New version available, it'll load in a few minutes</p>
-          <p id="wallet-status" class="wallet-status" aria-live="polite">Sign in to save your progress and play online.</p>
+          <p id="wallet-status" class="wallet-status" aria-live="polite">Sign in to hunt on World 1. Your progress is saved to your account.</p>
           <div id="account-choices" class="account-choices">
             <button id="btn-account-create" class="start" type="button">Create an account</button>
             <button id="btn-account-signin" class="start" type="button">Sign in with email</button>
             <button id="btn-wallet" class="start" type="button">Log in with Klever</button>
-            <button id="btn-guest" class="start quiet" type="button">Play as Guest</button>
           </div>
           <div id="world-picker" class="world-picker hidden" hidden>
             <p class="world-picker-kicker">World 1</p>
@@ -306,9 +305,6 @@
             <button id="pick-world1" class="start world-pick" type="button" aria-pressed="false">
               <b>World 1 — Online</b>
               <small id="pick-world1-status">Checking…</small>
-            </button>
-            <button id="pick-solo" class="start quiet world-pick" type="button" aria-pressed="false">
-              <b>Solo — Offline</b>
             </button>
           </div>
           <form id="account-panel" class="account-panel mg-frame hidden" novalidate>
@@ -341,7 +337,7 @@
             <span><kbd>1-8</kbd> Items</span>
             <span><kbd>F</kbd> Talk</span>
           </div>
-          <p class="touch-only">Guest or sign in, pick a hunter upright, then turn sideways. Stick moves, buttons fight, drag looks.</p>
+          <p class="touch-only">Sign in, pick a hunter upright, then turn sideways. Stick moves, buttons fight, drag looks.</p>
         </div>
       </div>
 
@@ -370,6 +366,7 @@
             <input id="cs-search" type="search" placeholder="Search" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" />
           </div>
           <div id="cs-list" class="cs-list" role="listbox" aria-label="Characters"></div>
+          <p id="cs-slots" class="cs-slots hidden" aria-live="polite"></p>
           <div class="cs-foot">
             <button id="cs-create" class="cs-btn" type="button">Create Character</button>
             <button id="cs-delete" class="cs-icon" type="button" title="Delete character" aria-label="Delete character"></button>
@@ -427,7 +424,6 @@
                 <small id="cs-world-1-status">Checking…</small>
               </button>
             </div>
-            <button id="cs-play-solo" class="cs-btn big quiet" type="button">Solo — Offline</button>
             <button id="cs-worlds-back" class="cs-btn quiet" type="button">Back</button>
           </div>
         </div>
@@ -451,9 +447,9 @@
         <div class="wa-card mg-frame">
           <small>World 1</small>
           <p class="wa-title">Sign in to hunt online</p>
-          <p class="wa-msg">Guests stay solo.</p>
+          <p class="wa-msg">Monster Gate is played online. Sign in to join World 1.</p>
           <button type="button" class="start" id="world-auth-signin">Sign in</button>
-          <button type="button" class="start quiet" id="world-auth-solo">Play solo</button>
+          <button type="button" class="start quiet" id="world-auth-leave">Leave hunt</button>
         </div>
       </div>
 
