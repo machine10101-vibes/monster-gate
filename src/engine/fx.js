@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { GATE } from '../world/terrain.js';
 import { sceneClock } from '../world/worldClock.js';
-import { seededRng } from '../world/ambientClock.js';
+import { seedHash, seededRng } from '../world/ambientClock.js';
+import { sparkDice } from './sparkDice.js';
+
+export { sparkDice };
 
 const MAX_P = 320;
 
@@ -37,36 +40,40 @@ export class FX {
   /** One particle. `spin` ([turn, turn speed]) fixes its tumble, for puffs every screen draws alike (ambientClock.js). */
   emit(x, y, z, vx, vy, vz, c, size, life, g = 9, spin = null) {
     if (this.particles.length >= MAX_P) this.particles.shift();
-    this.particles.push({ x, y, z, vx, vy, vz, life, max: life, size, c, g, rx: spin ? spin[0] : Math.random() * 6, rv: spin ? spin[1] : (Math.random() - 0.5) * 14 });
+    this.particles.push({ x, y, z, vx, vy, vz, life, max: life, size, c, g, rx: spin ? spin[0] : (this.dice ? this.dice() : seedHash(x * 64, z * 64, vx * 64 + vy * 32)) * 6, rv: spin ? spin[1] : ((this.dice ? this.dice() : seedHash(vx * 64, vz * 64, y * 64)) - 0.5) * 14 });
   }
 
   /** Directional hit sparks plus a short white flash at the contact point. */
   impact(x, y, z, dx, dz, color, power = 1) {
+    const R = (this.dice = sparkDice(x, z, color, Math.round(power * 10), 1));
     const l = Math.hypot(dx, dz) || 1;
     const ux = dx / l;
     const uz = dz / l;
     const n = Math.round(6 + power * 7);
     for (let i = 0; i < n; i++) {
-      const a = (Math.random() - 0.5) * 1.5;
+      const a = (R() - 0.5) * 1.5;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
       const dxr = ux * ca - uz * sa;
       const dzr = ux * sa + uz * ca;
-      const sp = (4 + Math.random() * 6) * (0.7 + power * 0.4);
-      const c = Array.isArray(color) ? color[Math.floor(Math.random() * color.length)] : color;
-      this.emit(x, y, z, dxr * sp, Math.random() * 3 + 0.5, dzr * sp, c, 0.05 + Math.random() * 0.05, 0.22 + Math.random() * 0.18, 7);
+      const sp = (4 + R() * 6) * (0.7 + power * 0.4);
+      const c = Array.isArray(color) ? color[Math.floor(R() * color.length)] : color;
+      this.emit(x, y, z, dxr * sp, R() * 3 + 0.5, dzr * sp, c, 0.05 + R() * 0.05, 0.22 + R() * 0.18, 7);
     }
     this.emit(x, y, z, 0, 0, 0, 0xffffff, 0.07 + power * 0.03, 0.05, 0);
     this.emit(x, y, z, 0, 0, 0, 0xfff2c0, 0.1 + power * 0.04, 0.04, 0);
+    this.dice = null;
     this.vfx?.hit(x, y, z, dx, dz, Array.isArray(color) ? color[0] : color, power);
   }
 
   dust(x, y, z, count = 3, spread = 1, color = 0xd9c9a0) {
+    const R = (this.dice = sparkDice(x, z, color, count, 2));
     for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = (0.4 + Math.random() * 0.8) * spread;
-      this.emit(x + Math.cos(a) * 0.12, y + 0.06, z + Math.sin(a) * 0.12, Math.cos(a) * sp, 0.5 + Math.random() * 0.9, Math.sin(a) * sp, color, 0.1 + Math.random() * 0.1, 0.35 + Math.random() * 0.25, -0.5);
+      const a = R() * Math.PI * 2;
+      const sp = (0.4 + R() * 0.8) * spread;
+      this.emit(x + Math.cos(a) * 0.12, y + 0.06, z + Math.sin(a) * 0.12, Math.cos(a) * sp, 0.5 + R() * 0.9, Math.sin(a) * sp, color, 0.1 + R() * 0.1, 0.35 + R() * 0.25, -0.5);
     }
+    this.dice = null;
   }
 
   shockwave(x, y, z, color = 0xd9c9a0, radius = 2.2) {
@@ -161,23 +168,24 @@ export class FX {
   }
 
   burst(x, y, z, color, count = 10, speed = 3, size = 0.1, life = 0.6, gravity = 9, up = 1.5) {
+    const R = sparkDice(x, z, color, count, Math.round(size * 100));
     for (let i = 0; i < count; i++) {
       if (this.particles.length >= MAX_P) this.particles.shift();
-      const a = Math.random() * Math.PI * 2;
-      const sp = speed * (0.35 + Math.random() * 0.65);
-      const c = Array.isArray(color) ? color[Math.floor(Math.random() * color.length)] : color;
+      const a = R() * Math.PI * 2;
+      const sp = speed * (0.35 + R() * 0.65);
+      const c = Array.isArray(color) ? color[Math.floor(R() * color.length)] : color;
       this.particles.push({
         x, y, z,
         vx: Math.cos(a) * sp,
-        vy: Math.random() * speed * 0.8 + up,
+        vy: R() * speed * 0.8 + up,
         vz: Math.sin(a) * sp,
         life,
         max: life,
-        size: size * (0.6 + Math.random() * 0.8),
+        size: size * (0.6 + R() * 0.8),
         c,
         g: gravity,
-        rx: Math.random() * 6,
-        rv: (Math.random() - 0.5) * 12,
+        rx: R() * 6,
+        rv: (R() - 0.5) * 12,
       });
     }
   }
@@ -260,9 +268,10 @@ export class FX {
     const n = this.quality.gateMotes;
     const pos = new Float32Array(n * 3);
     const seed = new Float32Array(n * 3);
+    const gateDice = seededRng(0x6a7e, n);
     for (let i = 0; i < n; i++) {
       pos.set([0, 0, 0], i * 3);
-      seed.set([Math.random(), Math.random(), Math.random()], i * 3);
+      seed.set([gateDice(), gateDice(), gateDice()], i * 3);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));

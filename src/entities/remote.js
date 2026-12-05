@@ -124,6 +124,8 @@ export class RemoteHunter {
     this.swingDone = false;
     this.look = lookFrom(id, null);
     this.body = new Player(figureGame(game, this));
+    // Its World 1 id, for the shared dice of its effects (src/engine/sparkDice.js actorId).
+    this.body.netId = id;
     this.body.lookOpts = this.look;
     this.body.armorKey = null;
     this.body.setArmor({});

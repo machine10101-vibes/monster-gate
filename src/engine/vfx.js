@@ -1,7 +1,21 @@
 import * as THREE from 'three';
+import { sparkDice } from './sparkDice.js';
 
 const TAU = Math.PI * 2;
-const R = (a = 0, b = 1) => a + Math.random() * (b - a);
+// The dice of the effect being made: fixed by its spot (sparkDice) while one is made, so the same blow throws the same
+// sparks on every screen; each screen's own dice only for what nobody else is told of.
+let dice = Math.random;
+const R = (a = 0, b = 1) => a + dice() * (b - a);
+/** Run fn with dice fixed by the spot (x, z) and what the effect is (key, salt). */
+function fixed(x, z, key, salt, fn) {
+  const was = dice;
+  dice = sparkDice(x, z, key, salt);
+  try {
+    return fn();
+  } finally {
+    dice = was;
+  }
+}
 const MAX_GLOW = 300;
 const MAX_HOT = 620;
 const MAX_RINGS = 18;
@@ -333,15 +347,17 @@ export class VFX {
   }
 
   sparks(x, y, z, colors, count, speed = 3, size = 0.08, life = 0.5, g = 6, up = 0.5, drag = 0.5) {
-    const cols = Array.isArray(colors) ? colors : [colors];
-    const n = this.n(count);
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * TAU;
-      const el = R(-0.3, 1);
-      const sp = speed * R(0.35, 1);
-      const ce = Math.sqrt(1 - Math.min(1, el * el));
-      this.spark(x, y, z, Math.cos(a) * ce * sp, el * sp * 0.9 + up, Math.sin(a) * ce * sp, cols[(Math.random() * cols.length) | 0], size * R(0.6, 1.4), life * R(0.7, 1.2), g, drag);
-    }
+    return fixed(x, z, colors, count * 7 + Math.round(size * 100), () => {
+      const cols = Array.isArray(colors) ? colors : [colors];
+      const n = this.n(count);
+      for (let i = 0; i < n; i++) {
+        const a = dice() * TAU;
+        const el = R(-0.3, 1);
+        const sp = speed * R(0.35, 1);
+        const ce = Math.sqrt(1 - Math.min(1, el * el));
+        this.spark(x, y, z, Math.cos(a) * ce * sp, el * sp * 0.9 + up, Math.sin(a) * ce * sp, cols[(dice() * cols.length) | 0], size * R(0.6, 1.4), life * R(0.7, 1.2), g, drag);
+      }
+    });
   }
 
   /* ----------------------------- rings ----------------------------- */
@@ -397,18 +413,20 @@ export class VFX {
 
   /* ----------------------------- decals ----------------------------- */
   scorch(x, z, radius, color = 0x000000, opacity = 0.4, life = 4) {
-    const w = this.game.world;
-    const y = w.heightAt(x, z) + 0.04;
-    if (this.decals.length >= 14) this.dropDecal(this.decals.shift());
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    const mesh = new THREE.Mesh(this.circleGeo, mat);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.rotation.z = R(0, TAU);
-    mesh.position.set(x, y, z);
-    mesh.scale.setScalar(radius);
-    mesh.renderOrder = 2;
-    this.scene.add(mesh);
-    this.decals.push({ mesh, t: 0, life, base: opacity, grow: radius });
+    return fixed(x, z, color, 13 + Math.round(radius * 10), () => {
+      const w = this.game.world;
+      const y = w.heightAt(x, z) + 0.04;
+      if (this.decals.length >= 14) this.dropDecal(this.decals.shift());
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const mesh = new THREE.Mesh(this.circleGeo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.rotation.z = R(0, TAU);
+      mesh.position.set(x, y, z);
+      mesh.scale.setScalar(radius);
+      mesh.renderOrder = 2;
+      this.scene.add(mesh);
+      this.decals.push({ mesh, t: 0, life, base: opacity, grow: radius });
+    });
   }
 
   dropDecal(d) {
@@ -472,15 +490,18 @@ export class VFX {
     const p2x = uy * pz;
     const p2y = uz * px - ux * pz;
     const p2z = -uy * px;
-    let acc = 0;
+    let redraw = -1;
     const self = {
       life,
       update: (dt) => {
         const k = self.t / life;
         if (k >= 1) return false;
-        acc += dt;
-        if (acc >= 0.04 || !self.pts) {
-          acc = 0;
+        // Redrawn every 0.04 s of its life, the same shapes at the same moments on every screen.
+        const step = Math.floor(self.t / 0.04);
+        if (step !== redraw || !self.pts) {
+          redraw = step;
+          const was = dice;
+          dice = sparkDice(a.x + b.x, a.z + b.z, o.color ?? 0xb5e3ff, redraw * 31 + seg);
           const pts = [];
           for (let i = 0; i <= seg; i++) {
             const u = i / seg;
@@ -491,7 +512,7 @@ export class VFX {
           }
           self.pts = pts;
           branches.forEach((br) => {
-            const s = pts[1 + ((Math.random() * (seg - 2)) | 0)];
+            const s = pts[1 + ((dice() * (seg - 2)) | 0)];
             const bp = [];
             const dir = R(0, TAU);
             const bl = R(0.5, 1.4) * Math.min(1.6, len * 0.35);
@@ -502,6 +523,7 @@ export class VFX {
             self.bpts = self.bpts || [];
             self.bpts[branches.indexOf(br)] = bp;
           });
+          dice = was;
         }
         const fl = 0.65 + 0.35 * Math.sin(self.t * 90);
         const fade = Math.pow(1 - k, 0.8) * fl;
@@ -553,89 +575,91 @@ export class VFX {
    * solid draws opaque lit voxels, otherwise additive light.
    */
   prism(x, y, z, o = {}) {
-    const segs = o.segs ?? 4;
-    const w0 = o.w ?? 0.5;
-    const h = o.h ?? 2;
-    const taper = o.taper ?? 0.6;
-    const solid = !!o.solid;
-    const grp = new THREE.Group();
-    const mats = [];
-    const meshes = [];
-    const base = new THREE.Color(o.color ?? 0xff8a1e);
-    const core = new THREE.Color(o.core ?? 0xfff2b0);
-    for (let i = 0; i < segs; i++) {
-      const u = i / segs;
-      const w = w0 * (1 - u * (1 - taper) - u * u * (1 - taper) * 0.6);
-      const sh = h / segs;
-      const col = base.clone().lerp(core, u * 0.85);
-      const mat = solid
-        ? new THREE.MeshBasicMaterial({ color: col })
-        : new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o.alpha ?? 0.7, depthWrite: false, blending: THREE.AdditiveBlending });
-      const mesh = new THREE.Mesh(this.boxGeo, mat);
-      mesh.scale.set(w, sh * 1.04, w);
-      mesh.position.y = sh * (i + 0.5);
-      mesh.rotation.y = R(0, TAU) * (solid ? 0.2 : 1);
-      grp.add(mesh);
-      mats.push(mat);
-      meshes.push({ mesh, w, sh, u });
-    }
-    if (solid) {
-      const inner = new THREE.Mesh(this.boxGeo, new THREE.MeshBasicMaterial({ color: core, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
-      inner.scale.set(w0 * 0.35, h * 0.9, w0 * 0.35);
-      inner.position.y = h * 0.47;
-      grp.add(inner);
-      mats.push(inner.material);
-    }
-    grp.position.set(x, y, z);
-    const tilt = o.tilt ?? 0;
-    grp.rotation.set(R(-tilt, tilt), R(0, TAU), R(-tilt, tilt));
-    grp.visible = false;
-    this.scene.add(grp);
-    const delay = o.delay ?? 0;
-    const rise = o.rise ?? 0.14;
-    const hold = o.hold ?? 0.25;
-    const fall = o.fall ?? 0.3;
-    const total = delay + rise + hold + fall;
-    let ended = false;
-    return this.add({
-      update: (dt, self) => {
-        const t = self.t - delay;
-        if (t < 0) return true;
-        grp.visible = true;
-        let s;
-        let fade = 1;
-        if (t < rise) s = easeOutBack(t / rise);
-        else if (t < rise + hold) s = 1;
-        else {
-          const k = (t - rise - hold) / fall;
-          s = solid ? 1 - k * k * 0.5 : 1 - k * 0.6;
-          fade = 1 - k;
-          if (solid && !ended && k > 0.55) {
-            ended = true;
-            o.onShatter?.(x, y + h * 0.4, z);
+    return fixed(x, z, o.color ?? 0, 17 + (o.segs ?? 4), () => {
+      const segs = o.segs ?? 4;
+      const w0 = o.w ?? 0.5;
+      const h = o.h ?? 2;
+      const taper = o.taper ?? 0.6;
+      const solid = !!o.solid;
+      const grp = new THREE.Group();
+      const mats = [];
+      const meshes = [];
+      const base = new THREE.Color(o.color ?? 0xff8a1e);
+      const core = new THREE.Color(o.core ?? 0xfff2b0);
+      for (let i = 0; i < segs; i++) {
+        const u = i / segs;
+        const w = w0 * (1 - u * (1 - taper) - u * u * (1 - taper) * 0.6);
+        const sh = h / segs;
+        const col = base.clone().lerp(core, u * 0.85);
+        const mat = solid
+          ? new THREE.MeshBasicMaterial({ color: col })
+          : new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o.alpha ?? 0.7, depthWrite: false, blending: THREE.AdditiveBlending });
+        const mesh = new THREE.Mesh(this.boxGeo, mat);
+        mesh.scale.set(w, sh * 1.04, w);
+        mesh.position.y = sh * (i + 0.5);
+        mesh.rotation.y = R(0, TAU) * (solid ? 0.2 : 1);
+        grp.add(mesh);
+        mats.push(mat);
+        meshes.push({ mesh, w, sh, u });
+      }
+      if (solid) {
+        const inner = new THREE.Mesh(this.boxGeo, new THREE.MeshBasicMaterial({ color: core, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+        inner.scale.set(w0 * 0.35, h * 0.9, w0 * 0.35);
+        inner.position.y = h * 0.47;
+        grp.add(inner);
+        mats.push(inner.material);
+      }
+      grp.position.set(x, y, z);
+      const tilt = o.tilt ?? 0;
+      grp.rotation.set(R(-tilt, tilt), R(0, TAU), R(-tilt, tilt));
+      grp.visible = false;
+      this.scene.add(grp);
+      const delay = o.delay ?? 0;
+      const rise = o.rise ?? 0.14;
+      const hold = o.hold ?? 0.25;
+      const fall = o.fall ?? 0.3;
+      const total = delay + rise + hold + fall;
+      let ended = false;
+      return this.add({
+        update: (dt, self) => {
+          const t = self.t - delay;
+          if (t < 0) return true;
+          grp.visible = true;
+          let s;
+          let fade = 1;
+          if (t < rise) s = easeOutBack(t / rise);
+          else if (t < rise + hold) s = 1;
+          else {
+            const k = (t - rise - hold) / fall;
+            s = solid ? 1 - k * k * 0.5 : 1 - k * 0.6;
+            fade = 1 - k;
+            if (solid && !ended && k > 0.55) {
+              ended = true;
+              o.onShatter?.(x, y + h * 0.4, z);
+            }
           }
-        }
-        const fl = o.flicker ? 1 + Math.sin(self.t * 38 + x * 5) * 0.12 : 1;
-        for (const m of meshes) {
-          m.mesh.scale.set(m.w * fl * (solid ? 1 : 1 + Math.sin(self.t * 26 + m.u * 6) * 0.1), m.sh * 1.04 * Math.max(0.01, s) * (o.flicker ? 1 + Math.sin(self.t * 31 + m.u * 4) * 0.08 : 1), m.w * fl);
-          m.mesh.position.y = m.sh * (meshes.indexOf(m) + 0.5) * Math.max(0.01, s);
-        }
-        if (o.flicker) grp.rotation.y += dt * 2;
-        const alpha = solid ? 1 : (o.alpha ?? 0.7) * fade;
-        for (const mat of mats) {
-          if (!solid) mat.opacity = Math.max(0, alpha);
-          else if (mat.transparent) mat.opacity = 0.55 * fade;
-          else if (fade < 1) {
-            mat.transparent = true;
-            mat.opacity = Math.max(0, fade);
+          const fl = o.flicker ? 1 + Math.sin(self.t * 38 + x * 5) * 0.12 : 1;
+          for (const m of meshes) {
+            m.mesh.scale.set(m.w * fl * (solid ? 1 : 1 + Math.sin(self.t * 26 + m.u * 6) * 0.1), m.sh * 1.04 * Math.max(0.01, s) * (o.flicker ? 1 + Math.sin(self.t * 31 + m.u * 4) * 0.08 : 1), m.w * fl);
+            m.mesh.position.y = m.sh * (meshes.indexOf(m) + 0.5) * Math.max(0.01, s);
           }
-        }
-        return self.t < total;
-      },
-      dispose: () => {
-        this.scene.remove(grp);
-        mats.forEach((m) => m.dispose());
-      },
+          if (o.flicker) grp.rotation.y += dt * 2;
+          const alpha = solid ? 1 : (o.alpha ?? 0.7) * fade;
+          for (const mat of mats) {
+            if (!solid) mat.opacity = Math.max(0, alpha);
+            else if (mat.transparent) mat.opacity = 0.55 * fade;
+            else if (fade < 1) {
+              mat.transparent = true;
+              mat.opacity = Math.max(0, fade);
+            }
+          }
+          return self.t < total;
+        },
+        dispose: () => {
+          this.scene.remove(grp);
+          mats.forEach((m) => m.dispose());
+        },
+      });
     });
   }
 
@@ -682,9 +706,14 @@ export class VFX {
         mat.uniforms.uA.value = Math.max(0, out) * (0.8 + Math.sin(self.t * 7) * 0.08);
         mat.uniforms.uTime.value = self.t;
         mat.uniforms.uHit.value = Math.max(0, mat.uniforms.uHit.value - dt * 5);
-        if (Math.random() < dt * 14 * this.density) {
-          const a = R(0, TAU);
-          this.spark(pos.x + Math.cos(a) * radius * 0.9, pos.y + R(0.2, 1.8), pos.z + Math.sin(a) * radius * 0.9, 0, R(0.4, 1.2), 0, o.color ?? 0x9fd8ff, 0.06, 0.6, -0.5);
+        // Sparks off the dome at a steady rate of its own life, from dice fixed by its spot and count.
+        const due = Math.floor(self.t * 14 * this.density);
+        while ((self.sparked ?? 0) < due) {
+          self.sparked = (self.sparked ?? 0) + 1;
+          fixed(pos.x, pos.z, o.color ?? 0x9fd8ff, self.sparked, () => {
+            const a = R(0, TAU);
+            this.spark(pos.x + Math.cos(a) * radius * 0.9, pos.y + R(0.2, 1.8), pos.z + Math.sin(a) * radius * 0.9, 0, R(0.4, 1.2), 0, o.color ?? 0x9fd8ff, 0.06, 0.6, -0.5);
+          });
         }
         return true;
       },
@@ -784,22 +813,24 @@ export class VFX {
 
   /** Hit flare on the struck target. Caps size so it never swallows the hunter. */
   hit(x, y, z, dx, dz, color = 0xffe27a, power = 1) {
-    const col = Array.isArray(color) ? color[0] : color;
-    const p = Math.min(0.48, Math.max(0.15, Number(power) || 0.3));
-    this.glow(x, y, z, 0xffffff, 0.14 + p * 0.05, 0.05, { grow: 0.1, pow: 1.2, gain: 0.28 });
-    this.glow(x, y, z, col, 0.24 + p * 0.08, 0.1, { grow: 0.14, gain: 0.38 });
-    this.ring(x, y, z, { axis: 'cam', color: col, r0: 0.08, r1: 0.2 + p * 0.08, life: 0.12, thick: 0.1, fill: 0.1 });
-    const l = Math.hypot(dx, dz) || 1;
-    const ux = dx / l;
-    const uz = dz / l;
-    const n = this.n(3 + p * 3);
-    for (let i = 0; i < n; i++) {
-      const a = R(-0.8, 0.8);
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      const sp = R(3, 7) * (0.6 + p * 0.25);
-      this.spark(x, y, z, (ux * ca - uz * sa) * sp, R(0, 2), (ux * sa + uz * ca) * sp, i % 3 === 0 ? 0xffffff : col, R(0.03, 0.055), R(0.12, 0.22), 9, 1.2);
-    }
+    return fixed(x, z, color, 11 + Math.round((Number(power) || 0) * 100), () => {
+      const col = Array.isArray(color) ? color[0] : color;
+      const p = Math.min(0.48, Math.max(0.15, Number(power) || 0.3));
+      this.glow(x, y, z, 0xffffff, 0.14 + p * 0.05, 0.05, { grow: 0.1, pow: 1.2, gain: 0.28 });
+      this.glow(x, y, z, col, 0.24 + p * 0.08, 0.1, { grow: 0.14, gain: 0.38 });
+      this.ring(x, y, z, { axis: 'cam', color: col, r0: 0.08, r1: 0.2 + p * 0.08, life: 0.12, thick: 0.1, fill: 0.1 });
+      const l = Math.hypot(dx, dz) || 1;
+      const ux = dx / l;
+      const uz = dz / l;
+      const n = this.n(3 + p * 3);
+      for (let i = 0; i < n; i++) {
+        const a = R(-0.8, 0.8);
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const sp = R(3, 7) * (0.6 + p * 0.25);
+        this.spark(x, y, z, (ux * ca - uz * sa) * sp, R(0, 2), (ux * sa + uz * ca) * sp, i % 3 === 0 ? 0xffffff : col, R(0.03, 0.055), R(0.12, 0.22), 9, 1.2);
+      }
+    });
   }
 
   /* ----------------------------- update ----------------------------- */
