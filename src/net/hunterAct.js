@@ -48,8 +48,11 @@ export function captureAct(p, extra = {}) {
   if (p.sipping) {
     a.sip = 1;
     const fx = p.useFx || {};
-    a.uf = [fx.heal > 0 ? 1 : 0, fx.mana > 0 ? 1 : 0];
+    // How much it gives, for the same burst and the same "+N" over the hunter on every screen.
+    a.uf = [Math.max(0, Math.round(fx.heal || 0)), fx.mana > 0 ? 1 : 0, Math.max(0, Math.round(Math.min(fx.mana || 0, (p.maxMana || 0) - (p.mana || 0))))];
   }
+  // Eating from the bag (no bottle): the bite lands with the same burst and "+N" everywhere.
+  if (p.state === 'use' && !p.sipping && p.useFx?.eat) a.et = Math.max(1, Math.round(p.useFx.heal || 1));
   if (p.castT > 0 && p.castAnim) {
     a.ca = p.castAnim;
     a.ct = r2(p.castT);
@@ -98,8 +101,9 @@ export function cleanAct(raw) {
   }
   if (raw.sip) {
     a.sip = 1;
-    a.uf = Array.isArray(raw.uf) ? [raw.uf[0] ? 1 : 0, raw.uf[1] ? 1 : 0] : [0, 0];
+    a.uf = Array.isArray(raw.uf) ? [Math.round(num(raw.uf[0], 0, 99999)), raw.uf[1] ? 1 : 0, Math.round(num(raw.uf[2], 0, 99999))] : [0, 0, 0];
   }
+  if (raw.et && a.s === 'use') a.et = Math.max(1, Math.round(num(raw.et, 1, 99999)));
   if (kind(raw.ca)) {
     a.ca = raw.ca;
     a.ct = num(raw.ct, 0, 5);
@@ -181,6 +185,8 @@ export function applyAct(p, act, hooks = {}) {
       p.state = s;
       p.stateT = act.t;
       p.stateDur = act.d || (s === 'gather' ? 1e9 : 0.4);
+      // A new drink or bite: its gulp is still to land.
+      if (s === 'use') p.potionDone = act.t > 0.6;
       if (s === 'dead') {
         p.dead = true;
         p.deadFx = false;
@@ -228,8 +234,9 @@ export function applyAct(p, act, hooks = {}) {
   if (act.vy != null) p.vy = act.vy;
   else if (Math.abs(p.vy || 0) > 0.05) p.vy = 0;
   // The hand: a drink, a tool, or the weapon drawn from or put back on its carry.
+  if (act.et && p.state === 'use' && !act.sip) p.useFx = { heal: act.et, mana: 0, eat: true };
   if (act.sip && !p.sipping) {
-    p.useFx = { heal: act.uf?.[0] ? 1 : 0, mana: act.uf?.[1] ? 1 : 0 };
+    p.useFx = { heal: act.uf?.[0] || 0, mana: act.uf?.[1] ? act.uf[2] || 0 : 0, manaOn: !!act.uf?.[1] };
     p.potionDone = false;
     p.beginSip(act.hk || 'potion');
   } else if (!act.sip && p.sipping) p.endSip();

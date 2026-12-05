@@ -90,3 +90,40 @@ test('the act a hunter sends survives the world\'s checks', () => {
   assert.equal(cleanAct({ s: 'fly', hk: '<b>', g: ['dance', 9] }).s, 'idle', 'unknown states are dropped');
   assert.equal(cleanAct({ s: 'idle', hk: '<b>' }).hk, null);
 });
+
+test('another hunter eating or drinking shows the same burst and the same "+N" over them', () => {
+  const texts = [];
+  const bursts = [];
+  const game = {
+    scene: new THREE.Scene(), monsters: [], time: 0,
+    hud: { floatText: (x, y, text, kind) => texts.push([text, kind]) },
+    fx: { burst: (...a) => bursts.push(a[3]), emit() {}, dust() {}, impact() {} },
+    screenOf: () => [0, 0],
+  };
+  const remote = new RemoteHunter(game, 'eat-test', 'Scout');
+  remote.driven = true;
+  remote.setAppearance({ held: 'blade', sheath: 'blade', armor: {} });
+  // Sender side: the act a hunter eating a 12-heal food sends, checked as the world checks it.
+  const eater = { state: 'use', stateT: 0.05, stateDur: 0.6, heldKind: 'blade', useFx: { heal: 12, mana: 0, eat: true } };
+  const act = cleanAct(captureAct(eater));
+  assert.equal(act.et, 12);
+  for (let i = 0; i < 40; i++) {
+    remote.present({ x: 0, y: 0, z: 0, yaw: 0, move: 0, anim: 5, hp: 20, act: { ...act, t: 0.05 + i * DT } });
+    remote.update(DT);
+  }
+  assert.deepEqual(texts, [['+12', 'heal']], 'the heal rises once, with its amount');
+  assert.equal(bursts.length, 1, 'one red burst');
+  // A mana potion: the blue burst and what the drinker's screen showed.
+  const drinker = { state: 'use', stateT: 0.05, stateDur: 0.6, heldKind: 'potion', sipping: true, mana: 10, maxMana: 50, useFx: { heal: 0, mana: 25 } };
+  const sip = cleanAct(captureAct(drinker));
+  assert.deepEqual(sip.uf, [0, 1, 25]);
+  for (let i = 0; i < 30; i++) {
+    remote.present({ x: 0, y: 0, z: 0, yaw: 0, move: 0, anim: 0, hp: 20, act: { s: 'idle', t: 0, d: 0, c: 0, hk: 'blade' } });
+    remote.update(DT);
+  }
+  for (let i = 0; i < 40; i++) {
+    remote.present({ x: 0, y: 0, z: 0, yaw: 0, move: 0, anim: 5, hp: 20, act: { ...sip, t: 0.05 + i * DT } });
+    remote.update(DT);
+  }
+  assert.deepEqual(texts.slice(1), [['+25', 'mana']]);
+});

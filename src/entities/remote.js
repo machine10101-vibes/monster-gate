@@ -79,7 +79,8 @@ const ANIM_STATE = ['idle', 'attack', 'roll', 'dead', 'stagger', 'use'];
 function figureGame(game, remote) {
   const g = Object.create(game);
   Object.defineProperties(g, {
-    hud: { value: QUIET },
+    // The words that rise over the hunter (a heal's "+N", "Chilled") rise here too; the rest of the HUD is theirs.
+    hud: { value: new Proxy({}, { get: (_, k) => (k === 'floatText' ? (...a) => game.hud?.floatText?.(...a) : NOOP) }) },
     audio: { get: () => hunterVoice(game, remote) },
     mmo: { value: null },
     input: { value: null },
@@ -400,7 +401,7 @@ export class RemoteHunter {
     }
     if (act.vy == null && Math.abs(fall) > 3) b.vy = fall;
     // The gulp lands at the moment Player.update lands it on the hunter's own screen (its burst of red or blue).
-    if (b.state === 'use' && b.sipping && !b.potionDone && b.stateT > 0.3) b.grantDrink();
+    if (b.state === 'use' && (b.sipping || b.useFx?.eat) && !b.potionDone && b.stateT > 0.3) b.grantDrink();
     b.dead = act.s === 'dead' || this.hp <= 0;
     // The contact frame of a swing or shot: the slash, the sparks, the arrow or bolt.
     if (b.state === 'attack' && b.attackItem) {

@@ -502,10 +502,11 @@ export class Player {
       g.fx.burst(this.pos.x, this.pos.y + 1.3, this.pos.z, [0xff6a8a, 0xffc0cc, 0xffffff], 14, 1.8, 0.08, 0.9, -1.5, 0.6);
       g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 2, this.pos.z), '+' + fx.heal, 'heal');
     }
-    if (fx.mana) {
+    if (fx.mana || fx.manaOn) {
       const before = this.mana;
       this.mana = Math.min(this.maxMana, this.mana + fx.mana);
-      const got = Math.round(this.mana - before);
+      // Another hunter's figure is told what their screen showed (their spirit is theirs).
+      const got = g.mmoFigure ? fx.mana : Math.round(this.mana - before);
       g.fx.burst(this.pos.x, this.pos.y + 1.3, this.pos.z, [0x4ec8ff, 0xb8f0ff, 0xffffff], 14, 1.8, 0.08, 0.9, -1.5, 0.6);
       g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 2.3, this.pos.z), '+' + got, 'mana');
     }
