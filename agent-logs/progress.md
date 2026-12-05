@@ -1656,3 +1656,9 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 ## 2026-12-05 logos and deploy status
 - Added public/brand/cro-logo.png and sol-logo.png (supplied by the user; 256px circles).
 - Live: migration applied; membership edge function deployed (v16). admin edge function NOT yet deployed (ledger per-token totals / referral payouts pending).
+
+## 2026-12-05 new accounts started with an "Unsworn" hunter
+- Cause: Roster.migrate() adopted the browser's signed-out save (saveKey(null)) as the first character of any account with no roster yet, named after the email and with no class.
+- Fix: migrate() only adopts a pre-roster hunt saved under the account's own key; the signed-out save is never consumed.
+- Verified: tests/roster-new-account.test.js fails on the old code and passes now (2/2); mg-character-sync-guard and mg-save-bridge pass. starter-armor and `npm run build` cannot run here (three/vite missing, npm registry blocked) — same as before this change; CI on the PR will run them.
+- Gate Pass UI: PR #436 is not merged; GitHub Pages publishes from main, so the live site still has the old Gate Pass.

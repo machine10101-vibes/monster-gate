@@ -213,11 +213,13 @@ export class Roster {
     for (const c of this.chars) this.savedAt = Math.max(this.savedAt, Number(this.hunt(c.id)?.savedAt) || 0);
   }
 
-  /** Hunts saved before characters existed become the account's first character. */
+  /**
+   * A hunt this same account saved before characters existed becomes its first character.
+   * The browser's signed-out scratch save (saveKey(null)) is never adopted: a brand-new account starts
+   * with no hunters, and players create every one of them themselves.
+   */
   migrate() {
-    const own = readJson(saveKey(this.owner), this);
-    const anon = own ? null : readJson(saveKey(null), this);
-    const old = own || anon;
+    const old = readJson(saveKey(this.owner), this);
     if (!old) return;
     const name = defaultName(this.label);
     const c = { id: newId(), name, look: { ...DEFAULT_LOOK }, createdAt: Number(old.savedAt) || Date.now(), playedAt: Number(old.savedAt) || 0 };
@@ -226,7 +228,7 @@ export class Roster {
     this.last = c.id;
     this.savedAt = Number(old.savedAt) || 0;
     this.persist();
-    dropKey(own ? saveKey(this.owner) : saveKey(null));
+    dropKey(saveKey(this.owner));
   }
 
   prune() {
