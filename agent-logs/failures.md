@@ -954,3 +954,27 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Root cause:** the probe: Ann is a fresh 20-health guest, and in the seconds before the health guard started the first volley (rolled with only Ann in the chamber) killed her through World 1, which is the game working as meant. The crash was memory.
 - **Retry reason:** the health guard starts before either hunter enters the den; probes run only when no other probe is running.
 - **Outcome:** see `agent-logs/spikes-build.md`.
+
+## 2026-12-05 — Other hunters' sounds (builder H), iteration 1
+- **Task:** positional sound for other hunters and monster blows on World 1 (`agent-logs/sound-build.md`).
+- **Attempted approach:** `playServerHitFx(attackerId)` and its callers pass the striker's id; first full `npm test`.
+- **Exact error:** `tests/mmo-online-vis.test.js:40` `The input did not match the regular expression /lastServerHitFx/. Input: ''`.
+- **Root cause:** the test slices the source by the literal text `playServerHitFx() {`, which the new parameter changed (behaviour unchanged).
+- **Retry reason:** the test's three source patterns now name the new signature and the attacker id passed by both callers.
+- **Outcome:** 1225/1225 pass.
+
+## 2026-12-05 — Other hunters' sounds (builder H), iteration 2
+- **Task:** unit tests `tests/hunter-sound.test.js`.
+- **Attempted approach:** a walking figure on ground at height 0; the skill test cast on `Object.create(game)`.
+- **Exact error:** `the walk is heard (0 steps)`; `TypeError: Cannot read properties of undefined (reading 'hasSkill')`.
+- **Root cause:** the fixtures: ground at 0 is under WATER_Y (0.35), so the figure was wading (no footsteps, as on the hunter's own screen), and a later run heard one step because `Audio8.step` throttles on the wall clock; the plain game had no `progress`.
+- **Retry reason:** ground at 2 and at least one (quieter) step; the caster's own cast runs on the stand-in game with the plain synth.
+- **Outcome:** 9/9 pass.
+
+## 2026-12-05 — Other hunters' sounds (builder H), iteration 3
+- **Task:** two-browser sound probe (Ann chops, Bea listens).
+- **Attempted approach:** start the real chop session and wait 5 s.
+- **Exact error:** `CHOP ann own notes 0 ... bea hears 0`; the session's stroke clock only reached u=0.30 in 5.4 s.
+- **Root cause:** the probe: two pages at deviceScaleFactor 2 in software rendering run the game clock far below real time, so no stroke reached STRIKE_AT.
+- **Retry reason:** the probe sets the session's `u` just before STRIKE_AT and lets the real `Gathering.runChop`/`chopStrike` cross it.
+- **Outcome:** 2 chop strokes heard on each screen (see `agent-logs/sound-shots/probe.log`).

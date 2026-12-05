@@ -3,7 +3,8 @@
 // A remote hunter's blows are settled by their own client and the world server, so everything here is looks only.
 // Rather than keep a second, thinner copy of every effect, the real skill and swing code runs against a stand-in
 // game: it shares the scene, effects and terrain, but its player is the remote hunter, its monsters cannot be
-// touched, and anything that would hurt, heal, cost, shake the camera, make a sound or talk to the server does nothing.
+// touched, and anything that would hurt, heal, cost, shake the camera or talk to the server does nothing. Its sounds
+// are the hunter's voice: the same calls their own screen makes, heard here by distance (src/net/hunterSound.js).
 import * as THREE from 'three';
 import { GEAR } from '../data/catalog.js';
 import { castSkillVisual, clearSkillWorld, posePet, updateSkillWorld } from '../systems/skillcast.js';
@@ -14,9 +15,11 @@ import { tickEnchantAura } from '../systems/enchantFx.js';
 import { fireRareProc } from '../systems/rareProcs.js';
 import { BUFFS } from './hunterAct.js';
 import { cleanHunterFx } from './hunterFx.js';
+import { hunterVoice } from './hunterSound.js';
+import { swingReaches, weaponFamily } from '../entities/weaponCombat.js';
 
 const NOOP = () => {};
-/** Stands in for the HUD and the audio: every call is accepted and ignored. */
+/** Stands in for the HUD: every call is accepted and ignored. */
 const QUIET = new Proxy({}, { get: () => NOOP });
 
 const BY_HELD = new Map();
@@ -103,7 +106,7 @@ export function remoteFxGame(game, remote) {
     monsters: { get: () => (game.monsters || []).map(ghostMonster) },
     progress: { value: progressStub(remote) },
     hud: { value: QUIET },
-    audio: { value: QUIET },
+    audio: { get: () => hunterVoice(game, remote) },
     mmo: { value: null },
     // The weapon in the hunter's hand, for the skills that change with it (a two-hander's heavier crusader strike).
     items: { get: () => [remoteWeapon(remote.body?.wantHeld || remote.heldKind)] },
@@ -177,11 +180,18 @@ export function playRemoteSwingFx(game, remote, item, combo, step) {
       const reach = (item.reach || 2.4) * (step?.reach ?? (combo === 2 ? 1.2 : 1));
       meleeSwing(g, p, item, combo, reach, step?.fx);
       if (combo === 2) game.fx?.shockwave?.(p.pos.x + f.x * reach * 0.75, p.pos.y, p.pos.z + f.z * reach * 0.75, 0xd9c9a0, 1.6);
+      // The contact sound Player.doAttackHit plays when the blade finds a monster, by the same reach test.
+      const around = step?.arc === 'full';
+      if (g.monsters.some((m) => swingReaches(m, p.pos, f, item, reach, around))) g.audio.hit(weaponFamily(item, item.held));
     } else if (item.kind === 'ranged') {
       // The very shot the hunter's own screen looses (Player.shotOf), from the figure's own hand.
       const body = remote.body;
       const shot = body?.shotOf ? body.shotOf(item, f) : null;
-      if (shot) g.spawnProjectile({ ...shot, pierce: item.proj === 'crescent' || !!remote.pierce });
+      if (shot) {
+        g.spawnProjectile({ ...shot, pierce: item.proj === 'crescent' || !!remote.pierce });
+        // The release Player.doAttackHit plays with the shot.
+        g.audio.release(weaponFamily(item, item.held));
+      }
     }
     return true;
   });
@@ -277,18 +287,23 @@ export function playRemoteFlourish(game, remote, raw) {
         return true;
       case 'hurt':
         remote.body?.hurtFx?.(fx.p[0], fx.p[2], !!fx.b);
+        // Player.hurt's ring of a blow caught on the shield, or the cry of one taken.
+        if (fx.b) g.audio.block();
+        else g.audio.hurt();
         return true;
       case 'bolt': {
         const body = remote.body;
         if (!body?.boltShot) return false;
         if (fx.w != null) body.yaw = fx.w;
         g.spawnProjectile(body.boltShot());
+        g.audio.bolt();
         return true;
       }
       case 'fury':
         // Player.furyFx, on the stand-in whose player is this hunter.
         SKILLFX.warcry(g, p, 5.5, 0);
         SKILLFX.whirlwind(g, p, 4.6, 0xffb347, 0xfff0b0);
+        g.audio.fury();
         return true;
       default:
         return false;

@@ -1674,3 +1674,15 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Not verified / not matching:** rolling or blocking does not avoid a spike on World 1 (as for every World 1 monster blow); no full moving fight was run in the browsers; `npm run test:persistence` not run (no persistence change); live server not deployed.
 
 **Commit / deploy:** committed on the worktree branch only; not pushed, not deployed.
+
+## 2026-12-05 — Other hunters are heard (builder H)
+
+**Task:** other hunters were silent on World 1 (their figure and stand-in game had `audio: QUIET`). Make every sound the hunter's own screen plays heard by others nearby, by distance, not doubled; monster blows by distance. Notes: `agent-logs/sound-build.md`; probe and screenshots `agent-logs/sound-shots/`.
+
+**Change:** `voiceOf` in `src/engine/audio.js`, new `src/net/hunterSound.js`; remote figure, stand-in game, gather strokes (`gatherSound`), flourishes, server monster hits and falls, and the World 1 `monster_hit` cry now play through positional voices.
+
+**Verification:** `npm test` 1225/1225; `npx vite build` ok; `node server/scripts/smoke.mjs` ok; two browsers: Ann's swing 2 notes / Bea 2 notes ×0.83 at 5.4; Ann's chop 2 strokes / Bea 2 strokes ×0.83; at 40 Bea hears 0.
+
+**Not verified / not matching:** server-path monster windups are silent on every screen; level-up jingle local; eating not replicated; skills/drinks/rolls/flourishes in a browser (unit tests only).
+
+**Commit / deploy:** committed on the worktree branch only; not pushed, not deployed.

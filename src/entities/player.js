@@ -9,7 +9,7 @@ import { SpringSet, smooth01 } from '../engine/motion.js';
 import { skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
 import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
-import { weaponFamily, isTwoHandedFamily } from './weaponCombat.js';
+import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
 import { SKILL_POSES, samplePose } from './skillPoses.js';
@@ -1002,13 +1002,10 @@ export class Player {
       meleeSwing(g, this, it, this.combo, reach, step?.fx);
       let hits = 0;
       for (const m of g.monsters) {
-        if (m.dead || (m.hover || 0) > 2.5) continue;
+        if (!swingReaches(m, this.pos, f, it, reach, around)) continue;
         const dx = m.x - this.pos.x;
         const dz = m.z - this.pos.z;
         const d = Math.hypot(dx, dz);
-        if (d > reach + m.radius) continue;
-        const dot = (dx * f.x + dz * f.z) / (d || 1);
-        if (!around && dot < Math.cos(it.arc / 2) && d > m.radius + 0.4) continue;
         const { damage: dmgOut, crit } = rollMeleeDamage(it, this.combo, mods);
         g.strikeMonster(m, dmgOut, dx / (d || 1), dz / (d || 1), it.knock * (mods.knock || 1) * knockMult, crit);
         if (mods.poison && !m.dead) m.afflict('poison', 4 + (mods.poisonTime || 0), 4 + (mods.poisonBonus || 0));
