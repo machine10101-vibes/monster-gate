@@ -679,15 +679,12 @@
 .mg-gatepass-paylogo { width:34px; height:34px; object-fit:contain; border-radius:50%; }
 img.mg-gatepass-paylogo { background:#fff; padding:2px; box-sizing:border-box; }
 .mg-gatepass-paychip-label { font-size:10px; font-weight:800; letter-spacing:1px; }
-.mg-gatepass-txrow[hidden] { display:none; }
-.mg-gatepass-txinput { flex:1; text-transform:none !important; letter-spacing:0 !important; }
 @media(max-width:600px) {
  .mg-gatepass-paywith-row { gap:8px; }
  .mg-gatepass-paychip { min-width:54px; padding:6px 8px 5px; }
  .mg-gatepass-paylogo { width:28px; height:28px; }
 }
 .mg-gatepass-code-input { box-sizing:border-box; max-width:100%; min-width:0; }
-.mg-gatepass-txrow { min-width:0; }
 
 /* Free pass code: a compact drop-down row that opens only when a player needs it. */
 .mg-gatepass-code-panel { display:block !important; padding:0 !important; margin:8px 0 10px !important; }

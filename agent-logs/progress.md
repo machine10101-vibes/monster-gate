@@ -1688,3 +1688,6 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 ## 2026-12-05 save guard fix live
 - Applied save_guard_talent_rework to production; the latest refused snapshot for the affected account now passes account_progress_regressed (false). PR #439 merged (b148ea0) after CI passed.
 - The account has not retried yet: the client holds back an identical refused payload until the hunt changes.
+
+## 2026-12-05 removed manual transaction-id check from the pay window
+- Gate Pass and character slot windows no longer show "Already paid? Paste the transaction hash" + Check transaction; Check for payment now and the auto-watch remain. Tests 30/30; headless CRO slot flow passes.
