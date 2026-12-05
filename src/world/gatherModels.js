@@ -21,91 +21,297 @@ function blob(m, cx, cy, cz, rx, ry, rz, color, seed, noise = 0.3) {
       }
 }
 
+// A metal's spark is a list of spark colours (for the mining effect); a rock's glint is the first of them.
+const oreLook = (look) => ({ ...look, spark: Array.isArray(look.spark) ? look.spark[0] : look.spark });
 const ORES = {
   coal: { vein: 0x2a2a32, hi: 0x5a5a66, lo: 0x141418, patina: 0x3a3a44, spark: 0x9a9aaa },
-  ...Object.fromEntries(SPECIAL_ORE_LIST.map((ore) => [ore.id, ore.look])),
-  ...Object.fromEntries(METALS.filter((m) => m.oreLook).map((m) => [m.id, m.oreLook])),
+  ...Object.fromEntries(SPECIAL_ORE_LIST.map((ore) => [ore.id, oreLook(ore.look)])),
+  ...Object.fromEntries(METALS.filter((m) => m.oreLook).map((m) => [m.id, oreLook(m.oreLook)])),
 };
 
 const NEIGHBORS = [
   [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
 ];
 
-/** Chunky boulder with ore seams. `depleted` leaves a dull, cracked stump. */
-export function buildOreRock(kind, seed = 1, depleted = false) {
-  const ore = ORES[kind] || ORES.iron;
-  const M = new VoxelModel(24, 20, 24);
-  const stone = (x, y, z, d) => {
-    const t = hash3(x >> 1, y >> 1, z >> 1, seed);
-    let c = mix(0x6f747d, 0x8e939c, t);
-    if (y < 3) c = mix(c, 0x55524f, 0.5);
-    if (d > 0.78 && y > 6) c = shade(c, 1.1);
-    return J(c, x, y, z, seed, 0.07);
-  };
-  const dull = (x, y, z) => J(mix(0x625f5c, 0x7a7774, hash3(x >> 1, y >> 1, z >> 1, seed + 3)), x, y, z, seed, 0.06);
-  const pick = depleted ? dull : stone;
-  const top = depleted ? 5.2 : 7.4;
-  blob(M, 12, top * 0.58, 12, 8.4, top, 7.8, pick, seed, 0.34);
-  blob(M, 7.6, top * 0.4, 10.2, 4.8, top * 0.62, 4.6, pick, seed + 1, 0.3);
-  blob(M, 16.4, top * 0.44, 13.6, 4.4, top * 0.66, 4.2, pick, seed + 2, 0.3);
-  blob(M, 11.5, top * 0.35, 17.2, 4.2, top * 0.5, 3.4, pick, seed + 3, 0.3);
-  if (!depleted) blob(M, 11.6, top * 1.2, 11, 4.6, top * 0.55, 4.2, pick, seed + 4, 0.32);
+/* ------------------------------------------------------------------ */
+/* Ore rocks                                                           */
+/* ------------------------------------------------------------------ */
 
-  const surface = [];
-  for (let z = 0; z < M.sz; z++)
-    for (let y = 0; y < M.sy; y++)
-      for (let x = 0; x < M.sx; x++) {
-        if (!M.has(x, y, z) || y < 2) continue;
-        if (NEIGHBORS.some(([a, b, c]) => !M.has(x + a, y + b, z + c))) surface.push([x, y, z]);
-      }
+const rnd = (a, b, seed) => hash3(a, b, 0, seed);
+const norm = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
 
-  if (depleted) {
-    for (const [x, y, z] of surface) {
-      if (hash3(x, y, z, seed + 21) > 0.93) M.set(x, y, z, shade(dull(x, y, z), 0.55));
-    }
-    for (let k = 0; k < 4; k++) {
-      const a = k * 1.7 + seed;
-      blob(M, 12 + Math.cos(a) * 10, 1, 12 + Math.sin(a) * 9, 1.6, 1.2, 1.5, (x, y, z) => J(0x6b6865, x, y, z, seed + k, 0.08), seed + 30 + k, 0.2);
-    }
-    return bundle([[M, 0.08, 12, 0, 12]]);
+/**
+ * A crag: a faceted lump cut by random planes, the way real rock breaks. Each plane is [nx, ny, nz, dist];
+ * a point is inside when it is behind every one. `face(x, y, z)` says which plane a point lies nearest, so
+ * each facet can be lit as one flat face.
+ */
+function cragPlanes(cx, cy, cz, rx, ry, rz, seed, count = 11) {
+  const planes = [];
+  for (let k = 0; k < count; k++) {
+    const a = rnd(k, 1, seed) * Math.PI * 2;
+    // Mostly sides and shoulders, a couple of near-flat tops.
+    const up = k < 2 ? 0.75 + rnd(k, 2, seed) * 0.25 : -0.15 + rnd(k, 2, seed) * 0.8;
+    const h = Math.sqrt(Math.max(0, 1 - up * up));
+    const n = [Math.cos(a) * h, up, Math.sin(a) * h];
+    const reach = Math.hypot(n[0] * rx, n[1] * ry, n[2] * rz) * (0.72 + rnd(k, 3, seed) * 0.3);
+    planes.push([n[0], n[1], n[2], reach]);
   }
+  return { cx, cy, cz, planes };
+}
 
-  const seams = Math.min(9, 6 + (seed % 3));
-  const used = [];
-  for (let k = 0; k < seams; k++) {
-    let best = null;
-    for (let tries = 0; tries < 30; tries++) {
+/** How deep (x, y, z) sits inside a crag (negative: outside) and the facet it is nearest. */
+function cragAt(crag, x, y, z) {
+  let depth = Infinity, face = 0;
+  const px = x + 0.5 - crag.cx, py = y + 0.5 - crag.cy, pz = z + 0.5 - crag.cz;
+  for (let k = 0; k < crag.planes.length; k++) {
+    const [nx, ny, nz, r] = crag.planes[k];
+    const d = r - (px * nx + py * ny + pz * nz);
+    if (d < depth) { depth = d; face = k; }
+  }
+  return [depth, face];
+}
+
+const STONE = { lo: 0x565a62, mid: 0x777c85, hi: 0x9a9fa8, dust: 0x6a6660 };
+const DULL = { lo: 0x4e4c4a, mid: 0x686563, hi: 0x827f7c, dust: 0x5c5a57 };
+
+/** Fills every crag into M with flat-lit facets, bedding lines, cracks along the facet edges and grit. */
+function carveCrags(M, crags, pal, seed) {
+  for (let ci = 0; ci < crags.length; ci++) {
+    const crag = crags[ci];
+    const R = Math.ceil(Math.max(...crag.planes.map((p) => p[3]))) + 1;
+    const lo = (c) => Math.max(0, Math.floor(c - R)), hi = (c, n) => Math.min(n, Math.ceil(c + R) + 1);
+    for (let z = lo(crag.cz); z < hi(crag.cz, M.sz); z++)
+      for (let y = lo(crag.cy); y < hi(crag.cy, M.sy); y++)
+        for (let x = lo(crag.cx); x < hi(crag.cx, M.sx); x++) {
+          const [depth, face] = cragAt(crag, x, y, z);
+          if (depth < 0) continue;
+          const [nx, ny, nz] = crag.planes[face];
+          // Light from above and one side: every facet takes one tone.
+          const lit = 0.5 + ny * 0.34 + nx * 0.12 - nz * 0.1 + (rnd(face, ci, seed + 5) - 0.5) * 0.16;
+          let c = lit > 0.62 ? mix(pal.mid, pal.hi, Math.min(1, (lit - 0.62) * 2.6)) : mix(pal.lo, pal.mid, Math.max(0, lit / 0.62));
+          // Bedding: faint tilted layers through the whole rock.
+          const bed = Math.floor((y + x * 0.22 + z * 0.12 + ci * 3) / 3);
+          if (bed % 3 === 0) c = shade(c, 0.9);
+          // Grit and the odd pale fleck.
+          const g = hash3(x, y, z, seed + 9);
+          if (g > 0.965) c = shade(c, 1.22);
+          else if (g < 0.05) c = shade(c, 0.78);
+          // Weathered foot.
+          if (y < 4) c = mix(c, pal.dust, 0.45 - y * 0.08);
+          M.set(x, y, z, J(c, x >> 1, y >> 1, z >> 1, seed, 0.05));
+        }
+  }
+}
+
+/** Darkens the creases where two facets or two crags meet, so the rock reads as broken, not moulded. */
+function creaseCrags(M, crags, seed) {
+  for (let z = 1; z < M.sz - 1; z++)
+    for (let y = 2; y < M.sy - 1; y++)
+      for (let x = 1; x < M.sx - 1; x++) {
+        if (!M.has(x, y, z)) continue;
+        let open = 0;
+        for (const [a, b, c] of NEIGHBORS) if (!M.has(x + a, y + b, z + c)) open++;
+        if (!open) continue;
+        // A surface voxel boxed in on most sides sits in a crease.
+        let around = 0;
+        for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (M.has(x + dx, y + dy, z + dz)) around++;
+        if (around >= 21) M.set(x, y, z, shade(M.get(x, y, z) & 0xffffff, 0.66));
+        else if (around <= 11 && hash3(x, y, z, seed + 12) > 0.4) M.set(x, y, z, shade(M.get(x, y, z) & 0xffffff, 1.14));
+      }
+}
+
+function surfaceOf(M, minY = 2) {
+  const out = [];
+  for (let z = 0; z < M.sz; z++)
+    for (let y = minY; y < M.sy; y++)
+      for (let x = 0; x < M.sx; x++) {
+        if (!M.has(x, y, z)) continue;
+        if (NEIGHBORS.some(([a, b, c]) => !M.has(x + a, y + b, z + c))) out.push([x, y, z]);
+      }
+  return out;
+}
+
+/** Well-spaced surface points, the same for a given seed. */
+function scatter(surface, count, gap, seed, ok = () => true, used = []) {
+  const out = [];
+  for (let k = 0; k < count; k++) {
+    for (let tries = 0; tries < 40; tries++) {
       const cand = surface[Math.floor(hash3(k, tries, seed, 77) * surface.length)];
-      if (!cand) continue;
-      if (cand[1] < 5) continue;
-      if (used.some((u) => Math.hypot(u[0] - cand[0], u[1] - cand[1], u[2] - cand[2]) < 4.5)) continue;
-      best = cand;
+      if (!cand || !ok(cand)) continue;
+      if (used.some((u) => Math.hypot(u[0] - cand[0], u[1] - cand[1], u[2] - cand[2]) < gap)) continue;
+      used.push(cand);
+      out.push(cand);
       break;
     }
-    if (!best) continue;
-    used.push(best);
-    const [bx, by, bz] = best;
-    for (let dz = -1; dz <= 1; dz++)
-      for (let dy = -1; dy <= 1; dy++)
-        for (let dx = -1; dx <= 1; dx++) {
-          const x = bx + dx;
-          const y = by + dy;
-          const z = bz + dz;
-          const d = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
-          if (d > 2 || (d === 2 && hash3(x, y, z, seed + 40) > 0.6)) continue;
-          if (M.has(x, y, z)) {
-            const sh = dy > 0 ? ore.hi : dy < 0 ? ore.lo : ore.vein;
-            M.set(x, y, z, J(sh, x, y, z, seed + k, 0.06));
-          } else if (d <= 1) {
-            M.set(x, y, z, J(dy >= 0 ? ore.hi : ore.vein, x, y, z, seed + k + 9, 0.05));
-          }
-        }
-    M.set(bx, by + 1, bz, ore.spark, true);
-    for (const [a, b, c] of NEIGHBORS) {
-      if (M.has(bx + a * 2, by + b * 2, bz + c * 2) && hash3(a, b, c, seed + k) > 0.5) M.set(bx + a * 2, by + b * 2, bz + c * 2, J(ore.patina, bx, by, bz, 5, 0.1));
-    }
   }
-  return bundle([[M, 0.08, 12, 0, 12]]);
+  return out;
+}
+
+/** A lump of raw metal bedded in the stone: it bulges out of the face, lit on top, dark below. */
+function nugget(M, ore, bx, by, bz, r, out, seed, stain = true) {
+  const R = Math.ceil(r) + 1;
+  const cx = bx + out[0] * r * 0.25, cy = by + out[1] * r * 0.25, cz = bz + out[2] * r * 0.25;
+  for (let dz = -R; dz <= R; dz++)
+    for (let dy = -R; dy <= R; dy++)
+      for (let dx = -R; dx <= R; dx++) {
+        const x = Math.round(cx + dx), y = Math.round(cy + dy), z = Math.round(cz + dz);
+        if (!M.inside(x, y, z) || y < 1) continue;
+        // A blocky lump, not a ball: the corners are knocked off unevenly.
+        const d = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) * 0.55 + Math.hypot(dx, dy, dz) * 0.45;
+        const lim = r * (0.82 + hash3(x >> 1, y >> 1, z >> 1, seed) * 0.36);
+        if (d > lim) {
+          // Stain the stone around it with the ore's tarnish.
+          if (stain && d < lim + 1.6 && M.has(x, y, z) && hash3(x, y, z, seed + 3) > 0.45) M.set(x, y, z, mix(M.get(x, y, z) & 0xffffff, ore.patina, 0.38));
+          continue;
+        }
+        const up = dy / (r || 1);
+        let c = up > 0.3 ? ore.hi : up < -0.3 ? ore.lo : ore.vein;
+        const h = hash3(x, y, z, seed + 1);
+        if (h > 0.9) c = ore.hi; else if (h < 0.12) c = ore.lo;
+        M.set(x, y, z, J(c, x, y, z, seed + 2, 0.05));
+      }
+  M.set(Math.round(cx + out[0] * r * 0.7), Math.round(cy + out[1] * r * 0.7 + 0.4), Math.round(cz + out[2] * r * 0.7), ore.spark, true);
+}
+
+/** A shard of metal driven out of the rock along `dir`: a tapering four-sided spike, one side bright, one dark. */
+function shard(M, ore, bx, by, bz, dir, len, width, seed) {
+  const [ux, uy, uz] = dir;
+  // Two axes across the shard.
+  const a = norm(-uz, 0, ux + 0.001);
+  const b = [uy * a[2] - uz * a[1], uz * a[0] - ux * a[2], ux * a[1] - uy * a[0]];
+  for (let t = -2; t <= len; t += 0.5) {
+    const k = Math.max(0, t) / len;
+    // Widest a little above the root, then a long taper to the point; the tip is cut on a slant.
+    const w = width * (k < 0.18 ? 0.8 + k * 1.1 : 1 - Math.pow((k - 0.18) / 0.82, 1.5));
+    if (w <= 0.05) continue;
+    for (let i = -Math.ceil(w); i <= Math.ceil(w); i++)
+      for (let j = -Math.ceil(w); j <= Math.ceil(w); j++) {
+        if (Math.abs(i) + Math.abs(j) * 0.8 > w + 0.25) continue;
+        const x = Math.round(bx + ux * t + a[0] * i + b[0] * j);
+        const y = Math.round(by + uy * t + a[1] * i + b[1] * j);
+        const z = Math.round(bz + uz * t + a[2] * i + b[2] * j);
+        if (!M.inside(x, y, z) || y < 1) continue;
+        const lit = (a[1] * i + b[1] * j) * 0.9 + (a[0] * i + b[0] * j) * 0.5;
+        let c = lit > 0.35 ? ore.hi : lit < -0.35 ? ore.lo : ore.vein;
+        if (Math.abs(i) + Math.abs(j) < 0.5 && w > 1.2 && hash3(x, y, z, seed) > 0.6) c = ore.hi;
+        M.set(x, y, z, J(c, x, y, z, seed + 1, 0.045));
+      }
+  }
+  const tx = Math.round(bx + ux * (len - 1)), ty = Math.round(by + uy * (len - 1)), tz = Math.round(bz + uz * (len - 1));
+  if (M.inside(tx, ty, tz)) M.set(tx, ty, tz, ore.spark, true);
+}
+
+/** A thin seam of ore wandering across the rock face along a tilted plane. */
+function seam(M, ore, surface, c, n, off, seed) {
+  for (const [x, y, z] of surface) {
+    const d = (x - c[0]) * n[0] + (y - c[1]) * n[1] + (z - c[2]) * n[2] - off + Math.sin(x * 0.5 + z * 0.37 + seed) * 1.3;
+    if (Math.abs(d) > 0.75) continue;
+    const h = hash3(x, y, z, seed + 50);
+    if (h < 0.22) continue; // broken, not a painted line
+    M.set(x, y, z, J(h > 0.82 ? ore.hi : h < 0.4 ? ore.lo : ore.vein, x, y, z, seed + 51, 0.05), h > 0.97);
+  }
+}
+
+const ROCK = 46; // voxels across; at 0.043 m a rock is about two metres wide
+const ROCK_SIZE = 0.043;
+
+/**
+ * An ore rock: a broken outcrop of faceted stone with lumps of raw metal bedded in its faces, a seam running
+ * through it and shards of the metal driven out of the top. `depleted` leaves the worked stump: lower,
+ * dull, with empty sockets where the metal was and rubble at its foot.
+ */
+export function buildOreRock(kind, seed = 1, depleted = false) {
+  // Five shapes of each ore, shared by every rock that asks: the world turns each one a different way.
+  const shape = 3 + (Math.abs(seed | 0) % ROCK_SHAPES) * 2;
+  const key = `${ORES[kind] ? kind : 'iron'}:${shape}:${depleted ? 1 : 0}`;
+  if (!rockCache.has(key)) rockCache.set(key, sculptOreRock(kind, shape, depleted));
+  return rockCache.get(key);
+}
+
+const ROCK_SHAPES = 5;
+const rockCache = new Map();
+
+function sculptOreRock(kind, seed, depleted) {
+  const ore = ORES[kind] || ORES.iron;
+  const M = new VoxelModel(ROCK, 48, ROCK);
+  const mid = ROCK / 2;
+  const k = depleted ? 0.6 : 1;
+  const lean = (rnd(seed, 1, 60) - 0.5) * 3;
+  // One main mass, three shoulders leaning on it and a cap. The same crags make the full rock and its stump.
+  const crags = [
+    cragPlanes(mid, 8 * k, mid, 15.5, 15 * k, 14.5, seed * 7 + 1, 12),
+    cragPlanes(mid - 9 + lean, 5 * k, mid - 3, 9, 10 * k, 8.5, seed * 7 + 2, 9),
+    cragPlanes(mid + 9, 5.5 * k, mid + 3 - lean, 8.5, 11 * k, 8, seed * 7 + 3, 9),
+    cragPlanes(mid - 1, 4.5 * k, mid + 10, 8, 8 * k, 6.5, seed * 7 + 4, 9),
+  ];
+  if (!depleted) crags.push(cragPlanes(mid - 1 + lean, 19, mid - 1, 8.5, 8.5, 8, seed * 7 + 5, 10));
+  carveCrags(M, crags, depleted ? DULL : STONE, seed);
+  creaseCrags(M, crags, seed);
+
+  const surface = surfaceOf(M, 3);
+  const outward = ([x, y, z]) => norm(x - mid, (y - 6 * k) * 0.9 + 3, z - mid);
+  const used = [];
+  const lumps = scatter(surface, depleted ? 6 : 7 + (seed % 3), 7, seed + 20, (p) => p[1] >= 5, used);
+
+  if (depleted) {
+    // Empty sockets where the lumps were prised out, each with a scrap of ore left in the bottom.
+    for (let i = 0; i < lumps.length; i++) {
+      const [bx, by, bz] = lumps[i];
+      const r = 2.4 + rnd(i, seed, 61) * 1.2;
+      for (let dz = -4; dz <= 4; dz++) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const d = Math.hypot(dx, dy, dz);
+        const x = bx + dx, y = by + dy, z = bz + dz;
+        if (!M.inside(x, y, z) || y < 2) continue;
+        if (d <= r) M.clear(x, y, z);
+        else if (d <= r + 1.2 && M.has(x, y, z)) M.set(x, y, z, shade(M.get(x, y, z) & 0xffffff, 0.62));
+      }
+      const o = outward(lumps[i]);
+      const fx = Math.round(bx - o[0] * (r + 0.6)), fy = Math.round(by - o[1] * (r + 0.6)), fz = Math.round(bz - o[2] * (r + 0.6));
+      if (i % 2 === 0 && M.has(fx, fy, fz)) M.set(fx, fy, fz, J(ore.lo, fx, fy, fz, seed, 0.06));
+    }
+    // Pick marks: short dark scores on the faces.
+    for (const [x, y, z] of surfaceOf(M, 3)) if (hash3(x >> 2, y, z >> 2, seed + 21) > 0.9 && hash3(x, y, z, seed + 22) > 0.35) M.set(x, y, z, shade(M.get(x, y, z) & 0xffffff, 0.7));
+    // Broken stone round the foot.
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.74 + seed, r = 17 + rnd(i, seed, 62) * 4.5;
+      const rub = cragPlanes(mid + Math.cos(a) * r, 0.8, mid + Math.sin(a) * r, 2 + rnd(i, seed, 63) * 1.8, 1.6 + rnd(i, seed, 64) * 1.4, 2 + rnd(i, seed, 65) * 1.6, seed * 13 + i, 7);
+      carveCrags(M, [rub], DULL, seed + i);
+    }
+    return bundle([[M, ROCK_SIZE, mid, 0, mid]]);
+  }
+
+  // A seam or two of ore cutting through the faces.
+  const seams = 1 + (seed % 2);
+  for (let i = 0; i < seams; i++) {
+    const a = rnd(i, seed, 66) * Math.PI;
+    seam(M, ore, surface, [mid, 12, mid], norm(Math.cos(a) * 0.5, 0.75, Math.sin(a) * 0.5), (i ? 6 : -3) + rnd(i, seed, 67) * 4, seed + i * 9);
+  }
+  // Lumps of raw metal bedded in the faces.
+  lumps.forEach((p, i) => nugget(M, ore, p[0], p[1], p[2], 1.6 + rnd(i, seed, 68) * 1.4, outward(p), seed + 30 + i));
+  // Shards driven out of the top and shoulders, in clusters: one tall, one or two short beside it.
+  const roots = scatter(surface, 3 + (seed % 2), 9, seed + 40, (p) => p[1] >= 13, []);
+  roots.forEach((p, i) => {
+    const o = outward(p);
+    const tilt = (j) => norm(o[0] * 0.75 + (rnd(i, j, seed + 41) - 0.5) * 0.7, Math.max(0.55, o[1]) + 0.55, o[2] * 0.75 + (rnd(i, j, seed + 42) - 0.5) * 0.7);
+    const len = 10 + rnd(i, seed, 69) * 8;
+    shard(M, ore, p[0], p[1], p[2], tilt(0), len, 1.7 + rnd(i, seed, 70) * 0.7, seed + 50 + i);
+    const side = 1 + ((seed + i) % 2);
+    for (let j = 1; j <= side; j++) {
+      const a = rnd(i, j, seed + 43) * Math.PI * 2;
+      shard(M, ore, Math.round(p[0] + Math.cos(a) * 2.6), p[1] - 1, Math.round(p[2] + Math.sin(a) * 2.6), tilt(j), len * (0.38 + rnd(i, j, seed + 44) * 0.25), 1.3, seed + 60 + i * 3 + j);
+    }
+    // The metal shows where the shard breaks the stone.
+    nugget(M, ore, p[0], p[1] - 1, p[2], 1.9, [0, 0.3, 0], seed + 70 + i);
+  });
+  // Chips of ore and stone that have fallen at the foot.
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.07 + seed * 0.7, r = 18.5 + rnd(i, seed, 71) * 3.5;
+    const x = mid + Math.cos(a) * r, z = mid + Math.sin(a) * r;
+    const chip = cragPlanes(x, 0.8, z, 1.6 + rnd(i, seed, 72) * 1.4, 1.4 + rnd(i, seed, 73), 1.6 + rnd(i, seed, 74) * 1.2, seed * 17 + i, 7);
+    carveCrags(M, [chip], STONE, seed + i);
+    if (i % 2 === 0) nugget(M, ore, Math.round(x), 2, Math.round(z), 1.3, [0, 1, 0], seed + 80 + i, false);
+  }
+  return bundle([[M, ROCK_SIZE, mid, 0, mid]]);
 }
 
 /** Cart on a short pair of rails, heaped with copper and iron. Long axis on x. */
@@ -270,22 +476,24 @@ export function buildDock({ length = 11.1, width = 2.4, baseY = -1.5, deckY = 1,
 
 function oreChunk(kind) {
   const ore = ORES[kind] || ORES.iron;
-  const M = new VoxelModel(16, 14, 16);
+  const M = new VoxelModel(22, 20, 22);
   const seed = { copper: 4, iron: 14, coal: 19, mithril: 24, adamite: 29, titanium: 34, platinum: 39 }[kind] || 9;
-  blob(M, 8, 5, 8, 6, 4.4, 5.6, (x, y, z) => J(mix(0x6f747d, 0x8e939c, hash3(x >> 1, y >> 1, z >> 1, seed)), x, y, z, seed, 0.07), seed, 0.4);
-  blob(M, 5, 3, 9, 3.6, 3, 3.4, (x, y, z) => J(mix(0x626770, 0x80858e, hash3(x >> 1, y >> 1, z >> 1, seed + 1)), x, y, z, seed + 1, 0.07), seed + 1, 0.4);
-  const spots = [[8, 9, 7], [11, 6, 9], [5, 7, 5], [9, 5, 12], [4, 4, 9]];
-  for (const [bx, by, bz] of spots) {
-    for (let dz = -1; dz <= 1; dz++)
-      for (let dy = -1; dy <= 1; dy++)
-        for (let dx = -1; dx <= 1; dx++) {
-          if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 2) continue;
-          if (!M.has(bx + dx, by + dy, bz + dz)) continue;
-          M.set(bx + dx, by + dy, bz + dz, J(dy > 0 ? ore.hi : dy < 0 ? ore.lo : ore.vein, bx + dx, by + dy, bz + dz, seed, 0.06));
-        }
-  }
-  M.set(8, 10, 7, ore.spark, true);
-  return [M, 0.06, 8, 0, 8];
+  // A fist of broken stone with the metal showing: lumps in the faces, a seam, and two small shards.
+  const crags = [
+    cragPlanes(11, 5.5, 11, 8, 6.5, 7.4, seed * 5 + 1, 11),
+    cragPlanes(6.5, 3.5, 12.5, 5, 4.2, 4.6, seed * 5 + 2, 8),
+  ];
+  carveCrags(M, crags, STONE, seed);
+  creaseCrags(M, crags, seed);
+  const surface = surfaceOf(M, 2);
+  seam(M, ore, surface, [11, 6, 11], norm(0.4, 0.8, 0.3), 1, seed);
+  const out = ([x, y, z]) => norm(x - 11, y - 4, z - 11);
+  scatter(surface, 6, 4.5, seed + 20, (p) => p[1] >= 3).forEach((p, i) => nugget(M, ore, p[0], p[1], p[2], 1.5 + rnd(i, seed, 68) * 1.1, out(p), seed + 30 + i));
+  scatter(surface, 2, 6, seed + 40, (p) => p[1] >= 8).forEach((p, i) => {
+    const o = out(p);
+    shard(M, ore, p[0], p[1], p[2], norm(o[0] * 0.8, Math.max(0.5, o[1]) + 0.4, o[2] * 0.8), 5 + i * 2, 1.4, seed + 50 + i);
+  });
+  return [M, 0.045, 11, 0, 11];
 }
 
 /** A glass bottle of brew; the colour and height tell the health potions apart. */

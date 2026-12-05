@@ -43,7 +43,7 @@ test('right-click opens a body\'s loot and otherwise still evades; F opens the n
   const input = src('../src/engine/input.js');
   assert.match(input, /if \(!this\.onSecondary\?\.\(e\.clientX, e\.clientY\)\) this\.press\('evade'\);/);
   const main = src('../src/main.js');
-  assert.match(main, /this\.input\.onSecondary = \(x, y\) => this\.started && !this\.uiBlocking && \(this\.rightClickBody\(x, y\) \|\| this\.targeting\.rightClick\(x, y\)\);/);
+  assert.match(main, /this\.input\.onSecondary = \(x, y\) => this\.started && !this\.uiBlocking && \(this\.rightClickBody\(x, y\) \|\| this\.rightClickStation\(x, y\) \|\| this\.targeting\.rightClick\(x, y\)\);/);
   assert.match(main, /const body = this\.nearestBody\(BODY_RANGE\);\s*if \(body\) \{\s*this\.openBody\(body\);/);
   assert.match(main, /else if \(lootWindowTarget\(\)\) hideLootWindow\(\);/, 'Escape closes the loot window');
   assert.match(main, /\|\| !!this\.nearestBody\(BODY_RANGE\);\s*this\.hud\.setTalkVisible\(near && this\.input\.touch\);/, 'touch players get the interact button beside a body');

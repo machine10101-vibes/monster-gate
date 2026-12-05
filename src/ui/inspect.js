@@ -9,7 +9,7 @@ import { bindItemTip, gearTip, tipCard } from './itemTip.js';
  * clicked for the piece's item card (itemTip.js). The equipment comes from the world server (gear_report).
  */
 
-const LEFT = ['helm', 'neck', 'chest', 'arms'];
+const LEFT = ['helm', 'neck', 'cape', 'chest', 'arms'];
 const RIGHT = ['legs', 'boots', 'ring', 'quiver'];
 const BOTTOM = ['weapon', 'shield', 'book'];
 const TIER_COLOR = { metal: '#aab4c4', leather: '#c88a4a', cloth: '#b98aff' };
@@ -21,6 +21,7 @@ function colorOf(gear) {
   if (gear.slot === 'book') return '#b98aff';
   if (gear.slot === 'neck') return '#ff8a24';
   if (gear.slot === 'ring') return '#5ad8e6';
+  if (gear.slot === 'cape') return '#d0607a';
   return TIER_COLOR[setById(gear.set)?.tier] || '#aab4c4';
 }
 
@@ -31,6 +32,7 @@ function bonusText(gear) {
   if (b.spell) bits.push(`+${Math.round(b.spell * 100)}% spells`);
   if (b.hp) bits.push(`+${b.hp} health`);
   if (b.stamina) bits.push(`+${b.stamina} stamina`);
+  if (b.melee) bits.push(`+${Math.round(b.melee * 100)}% melee`);
   if (b.ranged) bits.push(`+${Math.round(b.ranged * 100)}% ranged`);
   if (b.crit) bits.push(`+${Math.round(b.crit * 100)}% crit`);
   return bits.join(', ');
@@ -113,7 +115,7 @@ export function mountInspect(body, game, data) {
     for (const [slot, id] of Object.entries(gear.armor || {})) {
       const g = gearById(id);
       if (!g || slot === 'quiver' || slot === 'ring') continue;
-      look[slot] = slot === 'neck' ? g.id : g.set;
+      look[slot] = slot === 'neck' || slot === 'cape' ? g.id : g.set;
     }
     requestAnimationFrame(() => {
       if (!cv.isConnected) return;

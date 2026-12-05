@@ -137,8 +137,8 @@ function morrowSword(K) {
 /** Gravecrown Greatsword: a slab of bone with tines of antler down its back and a lantern at the cross. */
 function morrowGreatsword(K) {
   const c = K.ctx();
-  hideGrip(K, c, -10, 26, 2.4);
-  skull(K, c, -11, 3.6);
+  hideGrip(K, c, -18, 26, 2.4);
+  skull(K, c, -21, 3.6);
   socket(K, c, 27, 33, 4.4, 925);
   for (const d of [-1, 1]) antler(c, curve((t) => [d * (4 + Math.sin(t * 1.4) * 13), 0, 30 + t * t * 16 - Math.sin(t * Math.PI) * 2], 26), 3, 0.6, 926 + d);
   const right = (t) => (t < 0.8 ? 8.4 : 8.4 * (1 - ((t - 0.8) / 0.2) ** 1.2)) + 0.3;

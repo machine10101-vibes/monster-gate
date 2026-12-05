@@ -35,7 +35,7 @@ function thorn(c, pts, r0, r1 = 0.4, seed = 902) {
 }
 
 /** A briar vine wound `turns` times round the z axis from z0 to z1 at radius r, with thorns standing off it. */
-function briarWrap(c, z0, z1, r, turns, seed = 903, phase = 0) {
+function briarWrap(c, z0, z1, r, turns, seed = 903, phase = 0, bare = []) {
   const n = Math.ceil((z1 - z0) * 3);
   for (let i = 0; i <= n; i++) {
     const t = i / n;
@@ -45,7 +45,7 @@ function briarWrap(c, z0, z1, r, turns, seed = 903, phase = 0) {
     const z = lerp(z0, z1, t);
     c.set(x, y, z, J(i % 5 ? P.thorn : P.thornHi, i, 0, 0, seed, 0.04));
     c.set(x * 1.1, y * 1.1, z + 0.5, P.thorn);
-    if (hash3(i, seed, 1, 904) > 0.88) {
+    if (hash3(i, seed, 1, 904) > 0.88 && !bare.some(([lo, hi]) => z >= lo - 1 && z <= hi + 1)) {
       c.set(x * 1.4, y * 1.4, z, P.thornHi);
       c.set(x * 1.7, y * 1.7, z + 1, P.rose);
     }
@@ -53,9 +53,9 @@ function briarWrap(c, z0, z1, r, turns, seed = 903, phase = 0) {
 }
 
 /** A grip of elm bark bound with briar, a ring of leaves at each end. */
-function barkGrip(K, c, z0, z1, r, seed = 905) {
+function barkGrip(K, c, z0, z1, r, seed = 905, bare = []) {
   K.rod(c, z0, z1, r, (x, y, z) => bark(x, y, z, seed));
-  briarWrap(c, z0 + 1, z1 - 1, r + 0.4, (z1 - z0) / 9, seed + 1);
+  briarWrap(c, z0 + 1, z1 - 1, r + 0.4, (z1 - z0) / 9, seed + 1, 0, bare);
   K.ringAt(c, z0, r, P.leaf, 1);
   K.ringAt(c, z1, r, P.leafHi, 2);
 }
@@ -168,8 +168,9 @@ function velthSword(K) {
 /** Thornheart Greatsword: a broad blackthorn blade serrated down both edges, sap burning in the fuller. */
 function velthGreatsword(K) {
   const c = K.ctx();
-  barkGrip(K, c, -10, 26, 2.4);
-  pommel(K, c, -11, 3.6);
+  // No thorn spurs where the two fists close.
+  barkGrip(K, c, -18, 26, 2.1, 905, [[-17, -9], [-4, 4]]);
+  pommel(K, c, -19, 3.6);
   K.rod(c, 27, 32, 4.4, (x, y, z) => bark(x, y, z, 920));
   // Two great thorns for a guard, sweeping up beside the blade.
   for (const d of [-1, 1]) thorn(c, curve((t) => [d * (4 + Math.sin(t * 1.5) * 14), 0, 29 + t * t * 18 - Math.sin(t * Math.PI) * 3], 28), 3.2, 0.5, 921);

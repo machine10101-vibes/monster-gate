@@ -99,6 +99,23 @@ function flatRaster(PAD = 7) {
   return f;
 }
 
+/**
+ * 0 to 1: how much of the country's outer edge at `along` (cells from its north or west corner) faces open sea, from
+ * the Casindora tiles just outside it. The change is eased across 30 cells at a tile corner, so a beach can start.
+ */
+function outerSea(side, along) {
+  const cas = CONTINENTS.find((c) => c.id === 'casindora');
+  const seaAt = (k) => {
+    const k2 = clamp(k, 0, REGION.rows - 1);
+    const t = side === 'w' ? cas.at(REGION.cx0 - 1, REGION.cz0 + k2) : side === 'e' ? cas.at(REGION.cx0 + REGION.cols, REGION.cz0 + k2) : cas.at(REGION.cx0 + clamp(k, 0, REGION.cols - 1), REGION.cz0 - 1);
+    return !t || t.code === 'S' ? 1 : 0;
+  };
+  const f = along / TW - 0.5;
+  const k = Math.floor(f);
+  const t = smoothstep(0.3, 0.7, f - k);
+  return seaAt(k) * (1 - t) + seaAt(k + 1) * t;
+}
+
 const inRect = (r, x, z) => x >= r[0] && x < r[2] && z >= r[1] && z < r[3];
 
 /** The whole region's terrain arrays (R by R), memoised: the lands, the minimap and the dressing share them. */
@@ -219,11 +236,12 @@ export function regionTerrain() {
           g = 0.92;
           b = 0.8;
         }
-        // The country is an island: its outer edge slopes into the sea.
-        const edge = Math.min(rx, R - 1 - rx, rz);
-        if (edge < 18) {
-          const t = 1 - edge / 18;
-          h -= t * t * 6;
+        // Where the country's outer edge faces the sea it slopes into it; where Casindora's land goes on beyond it,
+        // the ground runs on and the continent's own terrain meets it at the edge (src/world/casindoraTerrain.js).
+        const fall = (d, sea) => (d < 18 ? sea * (1 - d / 18) ** 2 * 6 : 0);
+        const drop = Math.max(fall(rx, outerSea('w', rz)), fall(R - 1 - rx, outerSea('e', rz)), fall(rz, outerSea('n', rx)));
+        if (drop > 0) {
+          h -= drop;
           if (h < 0.7) {
             tile = TILE.SAND;
             fo = 0;

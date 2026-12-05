@@ -109,6 +109,6 @@ test('Velthra drops her Scythe and her Bloom, one kill in a hundred each, with t
   assert.match(src('../src/systems/rareProcs.js'), /\n {2}velthra\(game, m, dmg, x, y, z\)/);
   assert.match(src('../src/ui/icons.js'), /ART\.velthrascythe = \[/);
   assert.match(src('../src/ui/icons.js'), /ART\.velthrabloom = \[/);
-  const sql = src('../supabase/migrations/20261204130000_world_reward_velthra_drops.sql');
+  const sql = src('../supabase/migrations/20261204190000_world_reward_casindora_drops.sql');
   for (const id of RARE) assert.ok(sql.includes(`'${id}'`), `World 1 may grant ${id}`);
 });

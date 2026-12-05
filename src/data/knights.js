@@ -88,6 +88,11 @@ export const GEAR_DROPS = {
     { id: 'volcanumwing', chance: 0.01 },
     { id: 'volcanumheart', chance: 0.01 },
   ],
+  // Varkarn's two rare drops: his Fortressbreaker (a one-handed hammer) and his Mantle (a cape), one kill in a hundred each.
+  varkarn: [
+    { id: 'varkarnhammer', chance: 0.01 },
+    { id: 'varkarncape', chance: 0.01 },
+  ],
   // Grandiose's two rare drops: his Maelstrom (a staff) and his Ring, one kill in a hundred each.
   grandiose: [
     { id: 'grandiosestaff', chance: 0.01 },

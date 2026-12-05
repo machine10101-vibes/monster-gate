@@ -78,6 +78,21 @@ const FIRE = {
     m.afflict('slow', 2.5, 0.55);
     for (const o of near(game, m, 3)) { o.afflict('poison', 3, Math.max(1, dmg * 0.08)); o.afflict('slow', 2, 0.6); bonusHit(game, o, dmg * 0.3); }
   },
+  varkarn(game, m, dmg, x, y, z) {
+    const v = game.vfx, gy = game.world.heightAt(x, z);
+    // The Colossus comes down on its forefeet: the ground cracks outward and vein crystal breaks through.
+    for (let i = 0; i < 3; i++) v.ring(x, gy + 0.12 + i * 0.02, z, { color: i === 1 ? 0xffe6a0 : 0xffb040, r0: 0.3, r1: 3.8 - i * 0.6, life: 0.45, thick: 0.22 - i * 0.04, delay: i * 0.06, fill: i ? 0 : 0.12 });
+    for (let i = 0; i < v.n(7); i++) {
+      const a = (i / 7) * TAU, r = 0.9 + (i % 3) * 0.7;
+      v.prism(x + Math.cos(a) * r, gy, z + Math.sin(a) * r, { w: 0.2, h: 0.9 + (i % 3) * 0.5, segs: 4, color: 0xffb040, core: 0xfff6d8, rise: 0.06, hold: 0.22, fall: 0.35, taper: 0.9, alpha: 0.8 });
+    }
+    for (let i = 0; i < v.n(10); i++) {
+      const a = (i / 10) * TAU;
+      v.spark(x + Math.cos(a) * 0.8, gy + 0.2, z + Math.sin(a) * 0.8, Math.cos(a) * 4, 4 + (i % 3) * 1.5, Math.sin(a) * 4, i % 2 ? 0x7a2a2c : 0xd8c08a, 0.16, 0.7, 14, 0.9);
+    }
+    m.afflict('stun', 0.9, 0);
+    for (const o of near(game, m, 3.8)) { o.afflict('stun', 0.6, 0); bonusHit(game, o, dmg * 0.35); }
+  },
   grandiose(game, m, dmg, x, y, z) {
     const v = game.vfx, gy = game.world.heightAt(x, z);
     // A whirlpool closes on the foe, then the storm answers.

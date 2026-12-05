@@ -379,6 +379,24 @@ function aura(game, key, color, active, o = {}) {
 const SWING = {
   blade: { c: 0xfff2c0, h: 0xffffff },
   budgeblade: { c: 0xb8ff7a, h: 0xffffff },
+  budgegreatsword: { c: 0xb8ff8a, h: 0xfff09a },
+  darkgreatsword: { c: 0xc78bff, h: 0xf0e0ff },
+  volcgreatsword: { c: 0xff6a12, h: 0xffe08a },
+  grandgreatsword: { c: 0x28e0ff, h: 0xd8fdff },
+  varkgreatsword: { c: 0xffb040, h: 0xffe6a0 },
+  morrowgreatsword: { c: 0x3cff8a, h: 0xc8ffd8 },
+  bellgreatsword: { c: 0x46f0c0, h: 0xc8fff0 },
+  bellwardenclaw: { c: 0x46f0c0, h: 0xc8fff0 },
+  velthgreatsword: { c: 0xff3a5a, h: 0xffd0b0 },
+  coppergreatsword: { c: 0xffc890, h: 0xffe8c8 },
+  irongreatsword: { c: 0xe6edf5, h: 0xffffff },
+  steelgreatsword: { c: 0xdde8f5, h: 0xffffff },
+  mithrilgreatsword: { c: 0xa8d8ff, h: 0xf0faff },
+  adamitegreatsword: { c: 0x9ae6a8, h: 0xe6ffe8 },
+  titaniumgreatsword: { c: 0xf2f6fb, h: 0x9fc4ff },
+  platinumgreatsword: { c: 0xfff0c0, h: 0xffd95a },
+  runegreatsword: { c: 0x8fd8ff, h: 0xd8c8ff },
+  dragonitegreatsword: { c: 0xff7a30, h: 0xffd166 },
   dual: { c: 0xd7f4ff, h: 0xffffff },
   axe: { c: 0xffe0b0, h: 0xffffff },
   hammer: { c: 0xffd9a0, h: 0xffffff },
@@ -403,6 +421,7 @@ const SWING = {
   cursedblade: { c: 0x5cff9a, h: 0xe0ffe8 },
   demonsword: { c: 0xff3a1a, h: 0xffd0a0 },
   holyhammer: { c: 0x9fd0ff, h: 0xffffff },
+  varkarnhammer: { c: 0xffb040, h: 0xfff6d8 },
 };
 
 export function meleeSwing(game, p, it, combo, reach, shape = null) {

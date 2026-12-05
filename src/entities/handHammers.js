@@ -167,6 +167,39 @@ const heads = {
     oval(10, 5, 1.6, 1.6, 9.8, t.glow2, true);
     oval(0, -2, 1.8, 1.8, 8.6, t.glow, true);
   },
+  // Varkarn's own rare drop: a burning shard of the living vein clamped between gold-banded chitin plates,
+  // a tusk sweeping off each face, horn spikes over the crystal and a ruby eye on either cheek.
+  varkarnhammer(form, oval, t) {
+    // The crystal heart, proud of the plates so it shows from both sides.
+    form([[-5,-9],[5,-9],[8,-1],[7,9],[3,17],[0,23],[-3,17],[-7,9],[-8,-1]], 8, t.glow, t.glow2, true);
+    form([[-2,-6],[2,-6],[4,0],[3,8],[0,15],[-3,8],[-4,0]], 9, t.glow2, 0xfff6d8, true);
+    // Two chitin jaws, one each side of the crystal, their striking faces flat and wide.
+    form([[-8,-9],[-19,-10],[-23,-6],[-24,6],[-21,11],[-13,13],[-8,10],[-10,2]], 7, t.wrap, t.guard);
+    form([[8,-9],[19,-10],[23,-6],[24,6],[21,11],[13,13],[8,10],[10,2]], 7, t.wrap, t.guard);
+    form([[-25,-8],[-22,-10],[-22,11],[-25,9]], 8, t.dark, t.wrapHi);
+    form([[25,-8],[22,-10],[22,11],[25,9]], 8, t.dark, t.wrapHi);
+    // Gold banding across each jaw.
+    for (const s of [-1, 1]) {
+      const band = (pts) => form(pts.map(([x, z]) => [s * x, z]), 8, t.guard, t.guardHi);
+      band([[9,-3],[23,-4],[23,-1],[10,0]]);
+      band([[9,5],[22,6],[22,8],[9,7]]);
+      band([[14,-10],[17,-10],[17,12],[14,12]]);
+    }
+    // The collar that grips the crystal, and the socket band.
+    form([[-10,-12],[10,-12],[12,-8],[-12,-8]], 9, t.guard, t.guardHi);
+    form([[-9,9],[-6,12],[6,12],[9,9],[6,8],[-6,8]], 9, t.guard, t.guardHi);
+    // Tusks: one sweeps out and up off each striking face.
+    form([[-23,-6],[-29,-7],[-34,-2],[-36,6],[-34,14],[-31,18],[-31,10],[-29,3],[-25,-1],[-23,0]], 3, t.horn, t.claw);
+    form([[23,-6],[29,-7],[34,-2],[36,6],[34,14],[31,18],[31,10],[29,3],[25,-1],[23,0]], 3, t.horn, t.claw);
+    // Horn spikes along the crown of each jaw.
+    for (const [x, h] of [[-19, 7], [-13, 9], [13, 9], [19, 7]]) form([[x-2,11],[x,11+h],[x+2,11]], 3, t.horn, t.claw);
+    // Ruby compound eyes.
+    for (const x of [-18.5, 18.5]) {
+      oval(x, 2, 3.4, 3.4, 8.4, t.guardHi);
+      oval(x, 2, 2.4, 2.4, 9.2, 0x8a1020, true);
+      oval(x, 2.6, 1, 1, 9.8, 0xff3048, true);
+    }
+  },
   // Rex: deep snout, separated upper and lower jaws, and ivory teeth.
   rexhammer(form, oval) {
     form([[-22,0],[-21,7],[-15,10],[-6,11],[0,15],[8,12],[11,6],[7,-3],[1,-5],[-1,-2],[-7,1],[-10,-4],[-12,1],[-16,1],[-18,-4],[-19,0]], 6, 0xc4a67b, 0xf2d8a8);
@@ -248,7 +281,7 @@ const heads = {
 export function monsterHandHammers(kit) {
   const { budge, dark, frost, volcanum, iron, orc, tide, vark, morrow, bell, velth } = kit.THEMES;
   const grips = {
-    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, morrowhammer: morrow, bellhammer: bell, velthhammer: velth,
+    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, morrowhammer: morrow, bellhammer: bell, velthhammer: velth, varkarnhammer: vark,
     rexhammer: orc, holyhammer: iron, tigerhammer: budge, raptorhammer: orc,
     piratehammer: iron, cursedhammer: orc, sandwormhammer: orc,
     scorpionhammer: orc, orcwarhammer: orc, demonhammer: volcanum, wardenhammer: iron,

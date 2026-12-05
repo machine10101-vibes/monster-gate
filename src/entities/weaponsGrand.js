@@ -7,7 +7,8 @@
  * builder here then sculpts the Grandiose detail on top (fins, coral spurs, nacre spikes, pearls, water channels).
  * The trident, staff and wand are sculpted from scratch.
  */
-import { J, lerp, mix } from './monsterKit.js';
+import { J, lerp, mix, curve, tube, scaleCol } from './monsterKit.js';
+import { HILT, prof, ramp, outline, shape, emboss, bar, any } from './greatswordKit.js';
 
 export const TIDE = {
   deep: 0x08243a,
@@ -132,25 +133,77 @@ function grandSword(K) {
   });
 }
 
+/**
+ * Leviathan Greatsword: a broad blade shaped like a breaking wave. Tide scale darkens toward the back, the
+ * cutting edge is a band of nacre that shifts colour along its length, living water winds down the fuller, and
+ * an abyssal pearl sits in a coral claw between two webbed fins.
+ */
 function grandGreatsword(K) {
-  const T = K.THEMES.tide;
-  return K.sword(T, {
-    g0: -10, g1: 28, gr: 2.4, guardHalf: 16, sweep: 7, cap: 'fang', pommel: 'claw', gem: P.pearl, pgem: P.glow,
-    b: { z1: 126, w0: 15, curve: 6, exp: 2.2, fuller: 'glow', glowEvery: 3, serr: 4, tip: 0.78 },
-    after(c) {
-      pearl(K, c, 0, 0, 31, 3.2);
-      // Nacre crown spikes rising from the guard, like Grandiose's back.
-      for (const d of [-1, 1]) {
-        crownSpike(K, c, [d * 8, 0, 33], [d * 0.35, 0, 1, d * 0.4], 14, 2, 301);
-        crownSpike(K, c, [d * 14, 0, 31], [d * 0.6, 0, 0.9, d * 0.5], 10, 1.6, 302);
-        fin(c, d * 4, 29, [[d * 8, -10], [d * 16, -6], [d * 18, 2]], 0);
+  const c = K.ctx();
+  const G = HILT.guard + 2;
+  const NACRE = [[0, 0xb9ccd2], [0.25, 0xd88cb4], [0.5, 0x9c98dc], [0.75, 0x7cd0b4], [1, 0xb9ccd2]];
+  K.rod(c, HILT.grip0, HILT.grip1, 2.3, (x, y, z) => scaleCol(P.scaleLo, P.scale, P.scaleHi, x + 2, y + 2, z, 2, 340));
+  for (const z of [HILT.grip0, HILT.grip1]) K.rod(c, z, z, 2.75, (x, y, zz) => J(P.silver, x, y, zz, 341, 0.04));
+  K.rod(c, HILT.riser, HILT.riser + 1, 2.75, (x, y, z) => J(z === HILT.riser ? P.steel : P.silver, x, y, z, 342, 0.04));
+  // Pommel: a tail fluke, with a small pearl caught in the fork.
+  emboss(c, shape([-8, 7, -28, -18], any(bar(0, -19.5, -5.6, -26, 2.3, 0.9), bar(0, -19.5, 5.6, -26, 2.3, 0.9))), {
+    layers: (p) => (p.d < 0.9 ? 2 : 4),
+    paint: (p) => J(p.d < 0.9 ? (p.pz < -24 ? P.nacre : P.scaleHi) : p.pz < -24.5 ? P.mem : P.scale, p.x, p.y, p.z, 343, 0.04),
+  });
+  pearl(K, c, 0, 0, -22.4, 1.7);
+  // Guard: webbed fins on nacre rays, a crown spike rising beside the blade, and the pearl in its coral claw.
+  K.rod(c, HILT.guard, HILT.blade - 1, 3.1, (x, y, z) => J(z === HILT.guard || z === HILT.blade - 1 ? P.silver : P.scale, x, y, z, 344, 0.04));
+  for (const d of [-1, 1]) {
+    fin(c, d * 3, G, [[d * 10, -3], [d * 15, 1], [d * 14, 6], [d * 8, 9]], -1, 2);
+    line(K, c, [d * 3, 0, G], [d * 13, 0, G - 3], 1.7, 0.7, (t, x, y, z) => J(t > 0.8 ? P.silverHi : P.nacre, x, y, z, 345, 0.03));
+    crownSpike(K, c, [d * 5, 0, G + 2], [d * 0.42, 0, 1, d * 0.5], 11, 1.9, 301);
+  }
+  pearl(K, c, 0, 0, G, 3.7);
+  for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const prong = (t) => {
+      const a = 0.35 + t * 1.75;
+      return [dx * 2.83 * Math.sin(a), dy * 2.83 * Math.sin(a), G - 4 * Math.cos(a)];
+    };
+    tube(c, curve(prong, 8), (t) => lerp(1.15, 0.55, t), (t, q, x, y, z) => J(t > 0.75 ? P.coralHi : P.coral, x, y, z, 346, 0.05));
+  }
+
+  const z0 = HILT.blade + 1;
+  const z1 = 126;
+  const right = prof([0, 3.4], [0.05, 7.2], [0.35, 8.2], [0.7, 9.4], [0.88, 7], [1, 0.4]);
+  const left = prof([0, 3.4], [0.05, 6], [0.5, 6.2], [0.8, 5.4], [1, 0.2]);
+  const bend = (t) => -2.5 * Math.sin(t * Math.PI) + 5 * t ** 3;
+  /** Where the water runs, measured from the centreline. */
+  const flow = (z) => -0.8 + 1.5 * Math.sin((z - z0) * 0.15);
+  const water = (p) => {
+    if (p.t < 0.06 || p.t > 0.8) return 0;
+    const a = Math.abs(p.off - flow(p.z));
+    const w = p.t > 0.66 ? lerp(1.3, 0.5, (p.t - 0.66) / 0.14) : 1.3;
+    return a < w ? 1 : a < w + 1 ? 2 : 0;
+  };
+  emboss(c, outline({ z0, z1, right, left, bend }), {
+    layers: (p) => (p.d < 1.1 ? 2 : water(p) === 1 ? 4 : p.d < 2.6 ? 4 : 6),
+    paint: (p) => {
+      const { x, y, z, d, side, off } = p;
+      if (side > 0 && d < 1.1) return J(P.silverHi, x, y, z, 347, 0.02);
+      if (side < 0 && d < 1.1) return J(P.steel, x, y, z, 348, 0.03);
+      const W = water(p);
+      if (W === 1) {
+        if (!(p.top || p.bot)) return P.scaleLo;
+        // Brightest on the crest of every bend.
+        const crest = Math.abs(Math.sin((z - z0) * 0.15)) > 0.93;
+        return { c: crest ? P.glowHi : Math.abs(off - flow(z)) > 0.7 || (z & 3) === 0 ? P.water : P.glow, g: true };
       }
-      // A second water channel on each face, beside the fuller.
-      channel(c, -4, 40, 108, [-2, 1]);
-      channel(c, 4, 40, 108, [-2, 1]);
-      for (let z = 6; z <= 24; z += 6) coral(K, c, 0, 0, z, 0.35, 322 + z);
+      if (W === 2) return J(P.deep, x, y, z, 349, 0.04);
+      const f = (off + p.wl) / (p.wl + p.wr);
+      if (f > 0.72) return J(ramp(NACRE, ((((z + off * 2.4) / 22) % 1) + 1) % 1), x, y, z, 350, 0.025);
+      if (f > 0.67) return J(P.silver, x, y, z, 354, 0.03);
+      return scaleCol(mix(P.deep, P.scaleLo, 0.3 + f * 0.7), mix(P.scaleLo, P.scale, Math.min(1, 0.2 + f)), mix(P.scaleLo, P.scale, Math.min(1, 0.7 + f)), x + 30, y, z, 5, 351);
     },
   });
+  // Crown spikes barb the back, hooking up toward the point, and coral has taken hold at the root.
+  for (const [t, len] of [[0.28, 9], [0.46, 11], [0.64, 9]]) crownSpike(K, c, [bend(t) - left(t) + 1.2, 0, z0 + t * (z1 - z0)], [-0.72, 0, 0.7, 0.5], len, 2, 352);
+  coral(K, c, bend(0.05) - 5.4, 0, z0 + 4, 0.5, 353);
+  return c.done();
 }
 
 function grandDual(K) {

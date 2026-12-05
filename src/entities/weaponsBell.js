@@ -123,8 +123,8 @@ function bellSword(K) {
 /** Tidetoll Greatblade: the cutting claw, lit through its fuller by a row of lancet windows. */
 function bellGreatsword(K) {
   const c = K.ctx();
-  ropeGrip(K, c, -10, 26, 2.4);
-  smallBell(c, [0, 0, -11], 3.8, -1, 950);
+  ropeGrip(K, c, -18, 26, 2.4);
+  smallBell(c, [0, 0, -19], 3.8, -1, 950);
   belfryCollar(K, c, 27, 34, 4.8, 951);
   for (const d of [-1, 1]) {
     tooth(c, curve((t) => [d * (5 + Math.sin(t * 1.4) * 9), 0, 31 + t * 12 + t * t * 4], 18), 3.2, 0.6, 952);

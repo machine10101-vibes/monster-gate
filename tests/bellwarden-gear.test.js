@@ -72,6 +72,6 @@ test('two rare drops, one kill in a hundred each, with the Tidetoll proc and the
   assert.ok(buildWeaponVoxels('bellwardenclaw'), 'the claw has a model');
   assert.equal(RARE_PROCS.bellwarden.name, 'Tidetoll');
   assert.match(src('../src/systems/rareProcs.js'), /\n {2}bellwarden\(game, m, dmg, x, y, z\) \{/, 'the proc has its own visuals');
-  const sql = src('../supabase/migrations/20261204133000_world_reward_bellwarden_drops.sql');
+  const sql = src('../supabase/migrations/20261204190000_world_reward_casindora_drops.sql');
   for (const id of RARES) assert.ok(sql.includes(`'${id}'`), `World 1 may grant ${id}`);
 });

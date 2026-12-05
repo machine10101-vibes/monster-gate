@@ -804,6 +804,7 @@ ART.varksword = recolor(ART.darksword, VARK_ICON);
 ART.varkgreatsword = recolor(ART.darkgreatsword, VARK_ICON);
 ART.varkdual = recolor(ART.darkdual, VARK_ICON);
 ART.varkhammer = recolor(ART.darkhammer, VARK_ICON);
+ART.varkarnhammer = recolor(ART.darkhammer, { ...VARK_ICON, m: 'O', n: 'O' });
 ART.varkspear = recolor(ART.darkspear, VARK_ICON);
 ART.varkscythe = recolor(ART.darkscythe, VARK_ICON);
 ART.varkstaff = recolor(ART.darkstaff, VARK_ICON);

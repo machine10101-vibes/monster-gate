@@ -5,7 +5,7 @@ import { VoxelModel, hash2, lerp, clamp } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE } from './terrain.js';
 import { J, bundle, buildHouse, buildStall } from './models.js';
-import { buildSmithy } from './smithy.js';
+import { placeSmithy } from './smithy.js';
 import { exchangeShape, exchangeLevel, exchangeEdge, dressExchange, EXCHANGE } from './exchange.js';
 
 /**
@@ -34,7 +34,7 @@ export const GILANTRE_SPOTS = {
   oak: { x: 506, z: 156 },
   reed: { x: 486, z: 156 },
   hall: { x: 422, z: 120 },
-  smithy: { x: 410, z: 166 },
+  smithy: { x: 444.4, z: 155.2 },
   forge: { x: 422, z: 154 },
   mine: { x: 408, z: 126 },
   wood: { x: 424, z: 122 },
@@ -1023,35 +1023,10 @@ function dressTown(world, parts) {
   house(world, { x: 418, z: 136, w: 4, d: 4, seed: 60, wall: 0x9a6a3c, roof: roofs.moss, shutters: 0xa8452f });
   house(world, { x: 454, z: 146, w: 4, d: 4, seed: 61, wall: 0x8a5a34, roof: roofs.rust, shutters: 0x4a8c86, rot: -Math.PI / 2 });
 
-  const sx = GILANTRE_SPOTS.smithy.x;
-  const sz = GILANTRE_SPOTS.smithy.z;
-  const sy = world.heightAt(sx, sz);
-  const g = new THREE.Group();
-  g.name = 'ironhaven';
-  g.position.set(sx, sy, sz);
-  g.rotation.y = Math.PI;
-  for (const p of buildSmithy(57)) {
-    const mat = p.kind === 'solid' ? world.mats.solid : p.kind === 'glow' ? world.mats.glow : world.mats.window;
-    const mesh = new THREE.Mesh(p.geo, mat);
-    mesh.castShadow = p.kind === 'solid';
-    mesh.receiveShadow = p.kind === 'solid';
-    g.add(mesh);
-  }
-  world.group.add(g);
-  world.box(sx, sz, 2.4, 2.1);
-  world.occupy(sx, sz, 2.8);
-  world.lightSpots.push({ x: sx, y: sy + 1.6, z: sz - 1.4, color: 0xff9a3a });
-  world.gilantreSmithy = { x: sx, y: sy, z: sz - 1.6, name: 'Ironhaven', group: g };
-
-  const fx = GILANTRE_SPOTS.forge.x;
-  const fz = GILANTRE_SPOTS.forge.z;
-  const fy = world.heightAt(fx, fz);
-  world.putAt(m.forge, fx, fz, 0.4, 1.15);
-  world.box(fx, fz, 0.85, 1.15);
-  world.putAt(m.anvil, fx + 1.6, fz + 0.2, 0.5, 1);
-  world.circle(fx + 1.6, fz + 0.2, 0.4);
-  world.lightSpots.push({ x: fx + 0.4, y: fy + 0.9, z: fz, color: 0xff7a22 });
-  world.gilantreForge = { x: fx, y: fy, z: fz, name: 'Ironhaven Forge' };
+  // Ironhaven: a walk-in smithy with the forge (ore into bars) and two anvils (bars into gear) inside.
+  const hall = placeSmithy(world, { x: GILANTRE_SPOTS.smithy.x, z: GILANTRE_SPOTS.smithy.z, rot: Math.PI, seed: 57, roof: 'slate', name: 'Ironhaven' });
+  world.gilantreSmithy = hall;
+  world.gilantreForge = hall.anvils[0];
 
   const stalls = [
     { spot: GILANTRE_SPOTS.mine, seed: 4, awning: [0x6e7680, 0xd7c4a4], goods: 'pick', rot: 0 },
@@ -1247,11 +1222,10 @@ const PEOPLE = [
     name: 'Grimbold Ironfist',
     title: 'Blacksmith',
     spot: 'grimbold',
-    service: 'forge',
-    x: 418, z: 156, yaw: 0.4,
+    x: 446.7, z: 153.9, yaw: Math.PI,
     look: { skin: 0xc58a5e, hair: 0x1a120e, hairStyle: 'short', beard: true, tunic: 0x6a3030, sleeve: 0x4a4038, apron: 0x2e2c2a, pants: 0x2a2420, boots: 0x1c1612, bracer: true, seed: 57 },
     lines: [
-      'Ironhaven is the hall. The anvil out front is mine. Bring bars if you want a weapon, the same as Bram asks on the pit road.',
+      'Ironhaven is the hall. The forge smelts your ore and the anvils inside are free to use. Make the piece yourself, the same as Bram asks on the pit road.',
       'The wall keeps the prairie out. It does not keep a bad edge out. Mind the heat.',
     ],
   },
@@ -1364,7 +1338,7 @@ const PEOPLE = [
   // Class trainers: they teach a class its skills for gold once the hunter is level enough.
   { id: 'gtr_warrior', name: 'Brannoc Ironvow', title: 'Warrior Trainer', spot: 'gtr_warrior', service: 'trainer', trainerClass: 'warrior', x: 444, z: 136.5, yaw: -2.2, look: { skin: 0xc58a5e, hair: 0x2a1a14, hairStyle: 'short', beard: true, tunic: 0x7a2a2a, sleeve: 0x4a4038, pants: 0x3a2a20, boots: 0x2a1e16, bracer: true, metal: 0x9a9ea4, belt: true, seed: 420 }, lines: ['Shield up, chin down. I teach warriors what the arena does not have time to.', 'Every lesson costs gold. The first bruise is free.'] },
   { id: 'gtr_ranger', name: 'Sela Thornwick', title: 'Ranger Trainer & Stable Master', spot: 'gtr_ranger', service: 'trainer', trainerClass: 'ranger', x: 434.6, z: 156, yaw: -2.4, look: { skin: 0xe0b890, hair: 0x8a4a2a, hairStyle: 'long', tunic: 0x3f6a38, sleeve: 0x6a5438, pants: 0x4a3a2c, boots: 0x3a2a1c, hat: 'hood', hatColor: 0x2f4a2a, belt: true, seed: 421, eye: 0x3a6a40 }, lines: ['The stable behind me holds a wolf, a boar and a cheetah. Each one wants a different kind of hunter.', 'A bow keeps the danger far. A good pet keeps it busy.'] },
-  { id: 'gtr_mage', name: 'Ilvaine Corso', title: 'Mage Trainer', spot: 'gtr_mage', service: 'trainer', trainerClass: 'mage', x: 444, z: 155.5, yaw: -0.9, look: { skin: 0xf0c8a4, hair: 0xe8d8b0, hairStyle: 'long', tunic: 0x2a3a8a, sleeve: 0x3a4a9a, pants: 0x241c30, boots: 0x1a141c, hat: 'hood', hatColor: 0x1f2a6a, belt: true, seed: 422, eye: 0x6a8aff }, lines: ['Fire, frost, lightning. Pick one to love and two to respect.', 'Spells are bought with gold and paid for with focus.'] },
+  { id: 'gtr_mage', name: 'Ilvaine Corso', title: 'Mage Trainer', spot: 'gtr_mage', service: 'trainer', trainerClass: 'mage', x: 440.5, z: 148.5, yaw: -0.9, look: { skin: 0xf0c8a4, hair: 0xe8d8b0, hairStyle: 'long', tunic: 0x2a3a8a, sleeve: 0x3a4a9a, pants: 0x241c30, boots: 0x1a141c, hat: 'hood', hatColor: 0x1f2a6a, belt: true, seed: 422, eye: 0x6a8aff }, lines: ['Fire, frost, lightning. Pick one to love and two to respect.', 'Spells are bought with gold and paid for with focus.'] },
   { id: 'gtr_paladin', name: 'Ser Aldous Brightmere', title: 'Paladin Trainer', spot: 'gtr_paladin', service: 'trainer', trainerClass: 'paladin', x: 416, z: 148.5, yaw: 1.6, look: { skin: 0xd8a882, hair: 0xd8a040, hairStyle: 'short', beard: true, tunic: 0xe8e0c8, sleeve: 0xc8b88a, pants: 0x4a4030, boots: 0x3a2e20, metal: 0xd8c890, belt: true, seed: 423 }, lines: ['The light is patient. I am less so. Ready to learn?', 'A hammer for the wicked, a hand for the hurt. Both are taught here.'] },
 ];
 
