@@ -8,12 +8,13 @@ import { WeaponTrail } from '../engine/trail.js';
 import { SpringSet, smooth01 } from '../engine/motion.js';
 import { skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
-import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
+import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { weaponFamily, isTwoHandedFamily } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
 import { SKILL_POSES, samplePose } from './skillPoses.js';
 import { gait, gaitRate } from './hunterGait.js';
+import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExtension, supportReach } from './hunterElbows.js';
 import { mitigatedDamage } from '../data/combatStats.js';
 
 const R = 0.32;
@@ -1162,7 +1163,14 @@ export class Player {
         } else {
           this.levelWeapon();
           if (this.ikW > 0.01) this.pullLeadArm();
-          if (free && step) clearAttackGrip(m, this.gripZ ?? -0.18, this.ikW > 0.6);
+          if (free && step) {
+            clearAttackGrip(m, this.gripZ ?? -0.18, this.ikW > 0.6);
+            // Clearing the chest can carry the second grip back out of reach; draw it in again so the support elbow stays bent.
+            if (this.ikW > 0.01) {
+              this.pullLeadArm();
+              clearAttackGrip(m, this.gripZ ?? -0.18, this.ikW > 0.6);
+            }
+          }
         }
       }
       if (this.ikW > 0.01) this.placeSupportHand(this.ikW);
@@ -1206,21 +1214,7 @@ export class Player {
 
   /** Bring the support grip into reach while preserving the direction of the strike. */
   pullLeadArm() {
-    const m = this.model;
-    const reach = (Math.abs(m.elbowL.position.y) + armGripOffset(m.offhand).length()) * 0.99;
-    const z = this.gripZ ?? -0.18;
-    m.heldSlot.getWorldQuaternion(LEAD_WEAPON_ROT);
-    for (let i = 0; i < 3; i++) {
-      const grip = this.gripFromLeftShoulder(RIG_V2, z);
-      const distance = grip.length();
-      if (distance <= reach) break;
-      const correction = grip.multiplyScalar((reach - distance) / distance);
-      const target = m.upper.worldToLocal(m.hand.getWorldPosition(RIG_V1))
-        .sub(m.armR.position).addScaledVector(correction, this.ikW);
-      solveArm(m.armR, m.elbowR, m.hand, target, 1, 1);
-      m.hand.getWorldQuaternion(WRIST_Q).invert();
-      m.heldSlot.quaternion.copy(WRIST_Q.multiply(LEAD_WEAPON_ROT));
-    }
+    pullLeadGrip(this.model, this.gripZ ?? -0.18, this.ikW, this.leadReach ?? 0.99);
   }
 
   /**
@@ -1343,8 +1337,10 @@ export class Player {
     const idle = 1 - Math.min(1, mv * 2);
     const supportHeld = SUPPORT_FAMILIES.has(heldFamily);
     const guardingWeapon = this.heldKind && heldFamily !== 'tool' && heldFamily !== 'throw';
-    const idleElbowR = guardingWeapon ? 0.48 : 0;
-    const idleElbowL = twoHandHeld || heldFamily === 'dual' ? 0.43 : 0;
+    // A free arm hangs with a soft bend that breathes; a held weapon is carried with the elbow bent.
+    const breath = Math.sin(t * 1.7) * 0.05 * idle;
+    const idleElbowR = guardingWeapon ? 0.48 : RELAXED_ELBOW - 0.14 + breath;
+    const idleElbowL = twoHandHeld || heldFamily === 'dual' ? 0.43 : RELAXED_ELBOW - 0.14 - breath;
     if (supportHeld) {
       // Two-handed melee rests in a low middle guard; the support hand is pinned to the grip.
       armR = -0.99;
@@ -1836,6 +1832,11 @@ export class Player {
       eR = Math.max(0.04, eR + (k.eR || 0) + impact * (ranged ? 0.02 : 0.1));
       const oneHandedHammer = weaponFamily(this.attackItem, this.heldKind) === 'hammer';
       eL = Math.max(0.04, eL + (oneHandedHammer ? 0 : k.eL || 0) + impact * (ranged ? 0 : 0.06));
+      if (!ranged) {
+        // Loaded through the wind-up and the recovery: an arm only reaches straight as the blow lands.
+        eR = Math.max(eR, swingElbowFloor(tt, this.attackHitFrac));
+        eL = Math.max(eL, swingElbowFloor(tt, this.attackHitFrac, oneHandedHammer ? READY_ELBOW + 0.15 : READY_ELBOW));
+      }
     } else if (rangedAim) {
       eR = heldFamily === 'bow' || heldFamily === 'crossbow' ? 0.1 : eR;
     }
@@ -1854,6 +1855,9 @@ export class Player {
       eL = eR;
     }
     if (this.shielding && this.state !== 'attack') eL = 0.72;
+    // The second hand on a long grip keeps its elbow bent, reaching full length only at a swing's furthest reach.
+    this.leadReach = supportReach(this.state === 'attack' && this.attackItem?.kind === 'melee'
+      ? swingExtension(clamp(this.stateT / this.stateDur, 0, 1), this.attackHitFrac) : 0);
 
     let kL = step.kneeL;
     let kR = step.kneeR;
@@ -1873,7 +1877,8 @@ export class Player {
       kL = 1.3 * (crouch / 0.16 || 0);
       kR = 0.6 * (crouch / 0.16 || 0);
     } else {
-      const cs2 = sp.step('crouch', crouch, dt, 18, 0.55);
+      const ready = this.state === 'idle' || this.state === 'move' ? standingCrouch(guardingWeapon && this.heldKind, idle) : 0;
+      const cs2 = sp.step('crouch', crouch + ready, dt, 18, 0.55);
       flex = Math.acos(clamp(1 - Math.max(0, cs2) / 0.72, 0.2, 1));
       legL -= flex;
       legR -= flex;
@@ -2070,7 +2075,6 @@ const MUZZLE = { x: 0, y: 0, z: 0, dx: 0, dz: 1 };
 const RIG_Q1 = new THREE.Quaternion();
 const RIG_Q2 = new THREE.Quaternion();
 const WRIST_Q = new THREE.Quaternion();
-const LEAD_WEAPON_ROT = new THREE.Quaternion();
 const gripBox = new THREE.Box3();
 
 let arrowParts = null;

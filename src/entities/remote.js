@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, S } from './humanoid.js';
 import { BOW_READY_PITCH, DUAL_KINDS, gripRoll, swingRoll } from './weaponModels.js';
-import { braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, supportGripZ, supportWeapon, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
+import { braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, pullLeadGrip, supportGripZ, supportWeapon, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { isTwoHandedFamily, weaponFamily } from './weaponCombat.js';
 import { comboStep, sampleStep } from './attackCombos.js';
 import { lookOptions } from '../systems/roster.js';
 import { SKILL_POSES, samplePose } from './skillPoses.js';
 import { dropRemoteFx, playRemoteSwingFx, remoteWeapon, tickRemoteFx } from '../net/remoteFx.js';
 import { gait, gaitRate } from './hunterGait.js';
+import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, supportReach, swingElbowFloor, swingExtension } from './hunterElbows.js';
 
 const REMOTE_MELEE = { kind: 'melee' };
 const REMOTE_BOW_PARENT = new THREE.Quaternion();
@@ -325,10 +326,12 @@ export class RemoteHunter {
         kp = {
           snap: true,
           armRz: k.aRz, armLz: oneHammer ? -0.12 - 0.22 * Math.sin(Math.PI * u) : k.aLz,
-          eR: Math.max(0.04, 0.14 + (k.eR || 0) + impact * 0.1),
-          eL: Math.max(0.04, 0.14 + (oneHammer ? 0 : k.eL || 0) + impact * 0.06),
+          // As on the local hunter: loaded through the wind-up and recovery, straight only as the blow lands.
+          eR: Math.max(swingElbowFloor(u, hitT), 0.14 + (k.eR || 0) + impact * 0.1),
+          eL: Math.max(swingElbowFloor(u, hitT, oneHammer ? READY_ELBOW + 0.15 : READY_ELBOW), 0.14 + (oneHammer ? 0 : k.eL || 0) + impact * 0.06),
           torso: k.ty, lean: k.ln, tilt: k.tl, legL: k.lL, legR: k.lR, crouch: k.cr, spin: k.spin || 0, hop: k.hop || 0,
           attack: true,
+          ext: swingExtension(u, hitT),
           weapon: {
             pitch: (k.wp || 0) + reach * -k.aR * 0.68 + impact * 0.06 * weight,
             yaw: (k.wy || 0) + side * (impact * 0.08 + Math.sin(recover * Math.PI) * 0.1) * weight,
@@ -354,16 +357,26 @@ export class RemoteHunter {
     if (this.state === 3) this.pivot.rotation.x = -1.2;
     // A keyed swing follows its clip closely so the hands arrive on the contact frame.
     const s = Math.min(1, dt * (kp?.snap ? 30 : 14));
-    const elbowR = kp?.eR ?? (guarding ? 0.72 : this.state === 1 ? 0.38 : 0.14);
-    const elbowL = kp?.eL ?? (dual ? 0.65 : 0.14 + step.amount * (0.12 + 0.5 * step.run + 0.5 * Math.max(0, step.arm)));
+    // A free arm hangs with a soft bend that breathes, as on the local hunter.
+    const breath = Math.sin((this.game?.time ?? 0) * 1.7) * 0.05 * (1 - Math.min(1, mv * 2));
+    const elbowR = kp?.eR ?? (guarding ? 0.72 : this.state === 1 ? 0.38 : RELAXED_ELBOW + breath);
+    const elbowL = kp?.eL ?? (dual ? 0.65 : RELAXED_ELBOW - breath + step.amount * (0.12 + 0.5 * step.run + 0.5 * Math.max(0, step.arm)));
     const armRz = kp ? kp.armRz || 0 : guarding ? 0.21 : 0;
     const armLz = kp ? kp.armLz || 0 : dual ? -0.22 : -0.04;
-    m.armR.rotation.set(m.armR.rotation.x + (armR + elbowR - m.armR.rotation.x) * s, 0, m.armR.rotation.z + (armRz - m.armR.rotation.z) * s);
-    m.armL.rotation.set(m.armL.rotation.x + (armL + elbowL - m.armL.rotation.x) * s, 0, m.armL.rotation.z + (armLz - m.armL.rotation.z) * s);
-    m.elbowR.rotation.x += (-elbowR - m.elbowR.rotation.x) * s;
-    m.elbowL.rotation.x += (-elbowL - m.elbowL.rotation.x) * s;
+    // The arms ease toward the pose from their own state, not from the joints: the grips below bend
+    // the joints each frame, and reading those back would pile the corrections up over frames.
+    const fk = this.armFk || (this.armFk = { rx: m.armR.rotation.x, rz: m.armR.rotation.z, lx: m.armL.rotation.x, lz: m.armL.rotation.z, er: -m.elbowR.rotation.x, el: -m.elbowL.rotation.x });
+    fk.rx += (armR + elbowR - fk.rx) * s; fk.rz += (armRz - fk.rz) * s;
+    fk.lx += (armL + elbowL - fk.lx) * s; fk.lz += (armLz - fk.lz) * s;
+    fk.er += (elbowR - fk.er) * s; fk.el += (elbowL - fk.el) * s;
+    m.armR.rotation.set(fk.rx, 0, fk.rz);
+    m.armL.rotation.set(fk.lx, 0, fk.lz);
+    m.elbowR.rotation.set(-fk.er, 0, 0);
+    m.elbowL.rotation.set(-fk.el, 0, 0);
     // A crouch folds hips and knees together, as on the local hunter.
-    const flex = kp?.crouch > 0 ? Math.acos(Math.min(1, Math.max(0.2, 1 - kp.crouch / 0.72))) : 0;
+    // Soft knees while standing, as on the local hunter.
+    const crouch = (kp?.crouch || 0) + (kp || this.state !== 0 ? 0 : standingCrouch(!!this.heldKind, 1 - Math.min(1, mv * 2)));
+    const flex = crouch > 0 ? Math.acos(Math.min(1, Math.max(0.2, 1 - crouch / 0.72))) : 0;
     // The stride follows its curve closely so the planted foot keeps pace with the ground; a keyed clip sets its own pace.
     const ls = kp ? s : Math.min(1, dt * 40);
     const legL = (kp?.legL ?? step.legL) - flex;
@@ -417,9 +430,16 @@ export class RemoteHunter {
       // The wrist drives the head or edge through the target; long weapons keep both hands on the shaft.
       m.heldSlot.rotation.set(kp.weapon.pitch, kp.weapon.yaw, kp.weapon.roll);
       const twoHanded = SUPPORT_FAMILIES.has(this.heldFamily);
-      if (twoHanded) supportWeapon(m, this.gripZ, 1);
       this.pivot.updateMatrixWorld(true);
+      // As on the local hunter: the lead hand draws the second grip within the support arm's reach (its elbow
+      // stays bent, straight only as the blow lands), the grips clear the chest, then the support hand takes hold.
+      if (twoHanded) pullLeadGrip(m, this.gripZ, 1, supportReach(kp.ext));
       clearAttackGrip(m, this.gripZ, twoHanded);
+      if (twoHanded) {
+        pullLeadGrip(m, this.gripZ, 1, supportReach(kp.ext));
+        clearAttackGrip(m, this.gripZ, true);
+        supportWeapon(m, this.gripZ, 1);
+      }
     } else if (this.state === 1 && this.heldKind && !(this.castT > 0)) {
       clearAttackGrip(m, this.gripZ, false);
     }

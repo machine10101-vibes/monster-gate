@@ -1547,3 +1547,32 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Supabase `admin` edge function redeployed (version 12) from the repo files. Its `statBounds.js` now keeps `reqSmith` and the gear bonus fields; version 11 had neither, so bonus edits were also being dropped on save. Unauthenticated POST returns 401 (expected).
 - No migration was needed. `world_reward_varkarn_drops` and `world_reward_casindora_drops` were already applied.
 - Not checked: loading monstergate.online from this container (the network policy blocks the host).
+
+## 2026-12-05 08:20 UTC — Task R: hunter elbows, knees and thighs; lively character select
+- **Elbows** (`src/entities/hunterElbows.js`, new; `player.js`, `remote.js`, `hunterArms.js`):
+  - Free arms hang with a soft bend that breathes.
+  - Melee swings keep the elbows loaded and straighten only on the contact frame.
+  - On two-handed weapons the lead hand draws the second grip within about 93% of the support arm's reach (`pullLeadGrip`), so the support elbow stays bent too. It is drawn again after chest clearance.
+  - Measured (same body): support elbow about 40° through wind-up and recovery and about 20° at the hit, where it was 4-15°. Local and other players match within a few degrees.
+- **Other players' arms:** `RemoteHunter` now eases its arms from its own stored pose, not from the joints. This fixes IK corrections piling up over frames.
+- **Knees and thighs** (`hunterGait.js`):
+  - More knee give under load.
+  - The thigh drives forward with the folding knee late in the swing: about 41° forward at a walk and 59° at a run, with the knee up to about 90°.
+  - Standing knees stay soft, a little more with a weapon out.
+- **Character select and create** (`src/entities/hunterIdle.js`, new; `src/world/camp.js`):
+  - Each hunter breathes and shifts its weight from leg to leg; the pelvis slides and drops and the chest counters.
+  - Knees and elbows stay soft, and the weapon arm is bent and hefts the weapon now and then.
+  - The head glances around, meets the camera, looks down at the weapon or the ground, and stretches the neck now and then.
+- **Tests:** `tests/hunter-idle.test.js` (new).
+- **Verification:**
+  - `npx vite build`: ok.
+  - `npm test`: 1055/1055.
+  - Server tests: 120/120.
+  - `node server/scripts/smoke.mjs`: ok.
+  - Headless Chromium on the dev server: close-ups of the character-select lineup over about 6 s show head turns, weight shifts and bent arms, with no page errors. Side frames of a greatsword walk, run and swing show the knee fold and the thigh drive.
+- **Not verified:**
+  - Motion at real frame rate (judged from still frames).
+  - Two real clients side by side on World 1.
+  - The live site.
+  - Movement, attack, evade, quest and village by hand in a full play-through; covered by tests and frames only.
+- **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`. Not merged, not deployed.

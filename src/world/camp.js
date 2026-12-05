@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon } from '../entities/humanoid.js';
 import { DUAL_KINDS, gripRoll } from '../entities/weaponModels.js';
+import { IdleLife } from '../entities/hunterIdle.js';
 import { buildTent } from './models.js';
 import { buildCampfire } from './gatherModels.js';
 import { toonMaterial } from '../engine/materials.js';
@@ -174,6 +175,8 @@ function turn(from, to) {
 }
 
 /** One hunter standing in the camp. Holds the model, the weapon on the back or in hand, and an idle pose. */
+const CAM_LOCAL = new THREE.Vector3();
+
 class CampFigure {
   constructor(id, look, armor, held, hd = true, kit = null) {
     this.id = id;
@@ -185,6 +188,8 @@ class CampFigure {
     this.model = null;
     this.drawn = false;
     this.phase = Math.random() * 6;
+    // Breathing, weight shifts, glances and fidgets, each hunter on its own rhythm.
+    this.life = new IdleLife(Math.random());
     this.spin = 0;
     this.spinV = 0;
     this.yaw = 0;
@@ -235,7 +240,7 @@ class CampFigure {
     if (DUAL_KINDS.has(this.held)) m.offhand.add(buildOffhand(this.held));
   }
 
-  update(dt, t, selected) {
+  update(dt, t, selected, camera = null) {
     this.x += (this.tx - this.x) * ease(7, dt);
     this.z += (this.tz - this.z) * ease(7, dt);
     this.scale += (this.tscale - this.scale) * ease(8, dt);
@@ -245,20 +250,56 @@ class CampFigure {
     this.obj.position.set(this.x, 0, this.z);
     this.obj.rotation.y = this.yaw + this.spin;
     this.obj.scale.setScalar(this.scale);
+    // Where the camera is from this hunter's point of view, so a glance can meet it.
+    let camYaw = null;
+    let camPitch = 0;
+    if (camera) {
+      this.obj.updateMatrixWorld();
+      const v = this.obj.worldToLocal(CAM_LOCAL.copy(camera.position));
+      camYaw = Math.atan2(v.x, v.z);
+      camPitch = Math.atan2(1.55 - v.y, Math.hypot(v.x, v.z));
+    }
+    const p = this.life.update(dt, t, this.drawn, camYaw, camPitch);
     const m = this.model;
-    const s = Math.sin(t * 1.7 + this.phase);
-    m.hip.position.y = m.hipY + s * 0.012;
-    const armR = this.drawn ? -0.85 + s * 0.04 : s * 0.05;
-    const armL = this.drawn ? 0.18 + s * 0.04 : -s * 0.05;
-    m.armR.rotation.x += (armR - m.armR.rotation.x) * ease(10, dt);
-    m.armL.rotation.x += (armL - m.armL.rotation.x) * ease(10, dt);
-    m.legL.rotation.x += (0 - m.legL.rotation.x) * ease(10, dt);
-    m.legR.rotation.x += (0 - m.legR.rotation.x) * ease(10, dt);
-    // A relaxed stance: the free hand breathes with the body, the weapon hand settles on the grip.
+    const k = ease(9, dt);
+    const to = (joint, axis, value) => { joint.rotation[axis] += (value - joint.rotation[axis]) * k; };
+    // Arms: the elbow flex rides on the shoulder and comes off at the elbow, so the forearm keeps its angle.
+    to(m.armR, 'x', p.armR + p.elbowR);
+    to(m.armL, 'x', p.armL + p.elbowL);
+    to(m.armR, 'z', p.armRz);
+    to(m.armL, 'z', p.armLz);
+    to(m.elbowR, 'x', -p.elbowR);
+    to(m.elbowL, 'x', -p.elbowL);
     if (m.wristL) {
-      m.wristL.rotation.x = Math.sin(t * 1.3 + this.phase) * 0.07 - 0.05;
+      m.wristL.rotation.x = p.wristL;
       m.wristL.rotation.z = -0.1;
-      m.wristR.rotation.x = this.drawn ? -0.1 + s * 0.03 : Math.sin(t * 1.3 + this.phase + 1) * 0.07;
+      m.wristR.rotation.x = p.wristR;
+    }
+    // Legs and pelvis: weight on one leg, the other knee soft; the feet stay on the ground.
+    to(m.legL, 'x', p.legL);
+    to(m.legR, 'x', p.legR);
+    if (m.kneeL) {
+      to(m.kneeL, 'x', p.kneeL);
+      to(m.kneeR, 'x', p.kneeR);
+      const depth = (leg, knee) => m.thigh * Math.cos(leg.rotation.x) + m.shin * Math.cos(leg.rotation.x + knee.rotation.x);
+      m.hip.position.y = Math.max(depth(m.legL, m.kneeL), depth(m.legR, m.kneeR));
+      if (m.ankleL) {
+        m.ankleL.rotation.x = -(m.legL.rotation.x + m.kneeL.rotation.x) + p.heelL;
+        m.ankleR.rotation.x = -(m.legR.rotation.x + m.kneeR.rotation.x) + p.heelR;
+      }
+    } else {
+      m.hip.position.y = m.hipY;
+    }
+    m.hip.position.x = p.hipX;
+    to(m.hip, 'z', p.hipZ);
+    to(m.hip, 'y', p.hipYaw);
+    to(m.upper, 'x', p.chestX);
+    to(m.upper, 'y', p.chestYaw);
+    to(m.upper, 'z', p.chestZ - m.hip.rotation.z);
+    if (m.head) {
+      m.head.rotation.x = p.headPitch;
+      m.head.rotation.y = p.headYaw;
+      m.head.rotation.z = p.headRoll;
     }
   }
 
@@ -975,8 +1016,9 @@ export class CampStage {
         l.pivot.rotation.x = Math.sin(t * 0.8 + l.phase * 1.7) * 0.06;
       }
     }
-    for (const [id, f] of this.figures) f.update(dt, t, id === this.selectedId);
-    this.preview?.update(dt, t, true);
+    const camera = this.game?.camera || null;
+    for (const [id, f] of this.figures) f.update(dt, t, id === this.selectedId, camera);
+    this.preview?.update(dt, t, true, camera);
     const sel = this.mode === 'lineup' ? this.figures.get(this.selectedId) : null;
     this.ring.visible = !!sel;
     if (sel) {
