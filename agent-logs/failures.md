@@ -752,6 +752,11 @@ Three of the recent failures are the same kind: parallel content builds that eac
 - **Iteration 3 — exact error:** `npm test` 981/982, `orcblade step 1 frame 0: primary grip enters chest`, then `budgebow step 1 frame 1`, then `raptorsaber step 1 frame 0` in `tests/weapon-rig.test.js`. **Root cause:** three separate things: the test never ticked the draw so the hand stayed at the scabbard; easing a hand from behind the shoulder during a swing passes through the body; a draw reused the previous weapon's carry position. **Retry reason:** tick the draw in the test as the game loop does, skip the back-carry ease during attacks, key the carry position to the weapon, and move the hip meeting point clear of chest armour. **Outcome:** 982/982.
 - **Unverified in this entry:** nothing was skipped or disabled to get green.
 
+## 2026-12-05 02:50 UTC — War staff visuals, verification iterations 1-2
+- **Task:** resculpt the nine war staffs (models only) and verify them in the game.
+- **Iteration 1 — attempted approach:** headless play-through with `budgestaff` in hand, casting at a debug-spawned Gate Slime from where the hunter stood. **Exact error:** `AssertionError [ERR_ASSERTION]: a bolt damaged the monster` (14 casts, 12 embers fired, slime still at 27/27). **Root cause:** harness, not the model: the slime stood 2.0 m away and a staff's bolt starts at the staff head, 2.1 m out, so every bolt began past it. **Retry reason:** a staff is a ranged weapon; stand off 6.5 m before casting. **Outcome:** passed (first ember took the slime from 27 to 14).
+- **Iteration 2 — attempted approach:** measure where the bolt starts for all nine staffs with the new and the old tip height in one headless run. **Exact error:** `Exit code 143 Terminated` after 590 s. **Root cause:** eighteen casts at about 0.5 s a frame under software rendering do not fit one run, and the dev server had also reached its 30 minute background limit. **Retry reason:** restart the dev server and measure the three staffs that bound the change (largest, second largest, smallest height change). **Outcome:** measured; see the progress log.
+- **Found while measuring (not a failure of a check):** the bolt starts further out on the two staffs that grew the most: Amber Eye 1.72 m -> 2.03 m, Maelstrom 1.81 m -> 2.07 m; Emberhorn 2.06 m -> 2.10 m. A target standing closer than that is passed over, as it already was on the taller staffs.
 ## 2026-12-05 — Round-two Casindora monsters, merge, iteration 1
 - **Task:** merge Skyrend, Quagmaw and Grimthresh (built in parallel) into `claude/hunter-enchantment-system-dmd2ji`.
 - **Attempted approach:** fast-forward Skyrend; token-level three-way merge of Quagmaw, then `npm test`.
@@ -1090,3 +1095,13 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Retry reason:** both paths now adopt only a hunt with a valid `skills.classId` (`sworn()`); everything else is left alone.
 - **Outcome:** tests pass (a classless save or record adopts nothing; each class created shows that class); 1276/1276.
 - **Improvement:** never run a save or persistence probe with `?debug=1` (it freezes saves). Proposal for team-workflow.md visual-check notes; needs approval.
+
+## 2026-12-05 mage rework: Frost Bolt missed a foe 5 m ahead in the staff play-through
+- Timestamp: 2026-12-05
+- Task: mage class improvement run (cast animations, spells leaving the focus)
+- Iteration: 1
+- Attempted approach: bolt spells spawn at the staff head on the release beat and converge on the hunter's line 14 m out, as the basic staff shot does
+- Exact error: `AssertionError [ERR_ASSERTION]: budgestaff frostbolt damaged the monster` (headless play-through; shot left at up 1.09 m, out 2.06 m, damage 0; Fireball before it hit for 9)
+- Root cause (first guess, wrong): the sideways sweep leaving the head off the line on a slow frame. A per-frame trace of the bolt showed otherwise: the harness had stood the monster on a slope 1.5 m below (or 1 m above) the caster, bolts fly level and stop on the ground, and the old bare-handed chest-height cast missed the same monster the same way. On level ground the staff Frost Bolt hit for 9.
+- Retry reason: harness now picks level ground between caster and monster. The muzzle was still tightened (bolt held within 0.25 m of the line and 0.95-1.45 m high, offset closed within 6 m, covered by a unit test) so a sweep caught on a slow frame cannot fly wide.
+- Outcome: see the progress log entry for this task

@@ -18,6 +18,7 @@ const FIRE = [0xfff4c0, 0xffd25a, 0xff8a1e, 0xff4a1a];
 const ICE = [0xffffff, 0xd7f4ff, 0x8fd4ff];
 const WATER = [0xeafcff, 0x9fe8ff, 0x28c8ff, 0x1478b4];
 const ZAP = [0xffffff, 0xd9ffff, 0x4ad0ff];
+const ARCANE = [0xffffff, 0xe6c8ff, 0xb46aff, 0x7a5cff];
 const VOID = [0xf0c8ff, 0xb25cff, 0x6a2cc8];
 const TOXIN = [0xd7ffb0, 0x8fe35a, 0x4aa83a];
 const SAP = [0xfff6c8, 0xffc23a, 0xe0782a, 0x8fe35a];
@@ -34,6 +35,7 @@ const STYLES = {
   fireball: { core: 0xfff4c0, c1: 0xff8a1e, size: 2.5, trail: [0xff6a1a, 0.55, 0.38], sparks: FIRE, rate: 60, smoke: true, light: 0xff8a2a, coreSize: 0.34 },
   frostbolt: { core: 0xffffff, c1: 0x7fd0ff, size: 2.1, trail: [0x9fdcff, 0.4, 0.35], sparks: ICE, rate: 50, light: 0x8fd4ff, coreSize: 0.3, shard: true },
   spark: { core: 0xffffff, c1: 0x4ad0ff, size: 1.7, trail: [0x8fe4ff, 0.26, 0.2], sparks: ZAP, rate: 70, coreSize: 0.22, zap: true },
+  arcanemissiles: { core: 0xffffff, c1: 0xb46aff, size: 2.0, trail: [0xc48aff, 0.34, 0.34], sparks: ARCANE, rate: 70, light: 0xb46aff, coreSize: 0.24 },
   bolt: { core: 0xffffff, c1: 0x4ad0ff, size: 1.9, trail: [0x6fd8ff, 0.3, 0.26], sparks: ZAP, rate: 55, coreSize: 0.26, zap: true },
   ember: { core: 0xfff4c0, c1: 0xff8a1e, size: 2.2, trail: [0xff6a1a, 0.45, 0.32], sparks: FIRE, rate: 50, smoke: true, coreSize: 0.3 },
   frost: { core: 0xffffff, c1: 0x7fd0ff, size: 1.9, trail: [0x9fdcff, 0.34, 0.3], sparks: ICE, rate: 40, coreSize: 0.26 },
@@ -622,6 +624,65 @@ function legendSwing(game, p, o) {
 
 /* ------------------------------------------------------------------ */
 /* skills                                                             */
+/** Whether the hunter casts through what is in the weapon hand: a war staff or a wand. */
+function holdsFocus(p) {
+  return /staff|wand/.test(String(p.heldKind || '')) && p.heldTipZ > 0 && !!p.model?.heldSlot;
+}
+
+/** The head of the staff or the tip of the wand in the hunter's hand; the hand itself for anyone else. */
+export function focusPos(p) {
+  if (!holdsFocus(p)) return handPos(p);
+  p.obj.updateMatrixWorld(true);
+  tmpV.set(0, 0, p.heldTipZ * 0.94);
+  p.model.heldSlot.localToWorld(tmpV);
+  return { x: tmpV.x, y: tmpV.y, z: tmpV.z };
+}
+
+/**
+ * Where a bolt spell leaves the caster and which way it flies: out of the staff head or wand tip when it is on the
+ * line of fire, converging on the hunter's aim; the old chest point otherwise.
+ */
+export function spellMuzzle(p, ahead = 0.6, height = 1.2) {
+  const f = p.facing;
+  const out = { x: p.pos.x + f.x * ahead, y: p.pos.y + height, z: p.pos.z + f.z * ahead, dx: f.x, dz: f.z };
+  if (!holdsFocus(p)) return out;
+  const h = focusPos(p);
+  const rx = h.x - p.pos.x;
+  const rz = h.z - p.pos.z;
+  const along = rx * f.x + rz * f.z;
+  const side = rx * f.z - rz * f.x;
+  const up = h.y - p.pos.y;
+  if (!Number.isFinite(along + side + up) || along < 0.3 || along > 2.8 || Math.abs(side) > 0.9 || up < 0.6 || up > 2.0) return out;
+  // The bolt starts at the focus but never far off the hunter's line or out of a foe's height, so a sweep caught
+  // a frame early or late still flies true; what is left of the offset closes within a few strides.
+  const off = Math.max(-0.25, Math.min(0.25, side));
+  out.x = p.pos.x + f.x * along + f.z * off;
+  out.y = p.pos.y + Math.max(0.95, Math.min(1.45, up));
+  out.z = p.pos.z + f.z * along - f.x * off;
+  const reach = Math.max(6, along + 3);
+  const tx = p.pos.x + f.x * reach - out.x;
+  const tz = p.pos.z + f.z * reach - out.z;
+  const d = Math.hypot(tx, tz) || 1;
+  out.dx = tx / d;
+  out.dz = tz / d;
+  return out;
+}
+
+/**
+ * Run `fn` when a keyed cast reaches its release (the thrust, flick or slam a beat after the press), on the
+ * world's clock so it lands on the same frame of the animation on every screen. A dead caster releases nothing.
+ */
+export function atRelease(game, p, delay, fn) {
+  game.vfx.add({
+    update: (dt, self) => {
+      if (p.dead) return false;
+      if (self.t < delay) return true;
+      fn();
+      return false;
+    },
+  });
+}
+
 /* ------------------------------------------------------------------ */
 
 /**
@@ -637,7 +698,8 @@ const FLOURISH = {
   poisonvolley: [0x8fe35a, 'R'], toxiccloud: [0x8fe35a, 'R'], plaguearrow: [0x9a5ae0, 'R'],
   aimedshot: [0xfff2c0, 'R'], snipe: [0xfff2c0, 'R'], markedprey: [0xff5a5a, 'L'],
   fireball: [0xff8a1e, 'R'], flamewave: [0xff7a1e, 'B'], meteor: [0xff5a1a, 'B'],
-  frostbolt: [0x9fe0ff, 'L'], icenova: [0xbfeaff, 'B'], glacier: [0x9fe0ff, 'B'],
+  blink: [0x9fd8ff, 'B'], arcanemissiles: [0xb46aff, 'R'], absolutezero: [0xe6f8ff, 'B'],
+  frostbolt: [0x9fe0ff, 'R'], icenova: [0xbfeaff, 'B'], glacier: [0x9fe0ff, 'B'],
   spark: [0x8fe8ff, 'R'], chainlightning: [0x8fe8ff, 'R'], thunderclap: [0xb5ecff, 'B'],
   layhands: [0xffe08a, 'B'], smite: [0xfff2c0, 'R'], consecration: [0xffe08a, 'B'],
   crusader: [0xffd27a, 'R'], judgment: [0xfff2c0, 'B'], divinestorm: [0xffe08a, 'B'],
@@ -661,7 +723,7 @@ function handWorld(p, side) {
 function launch(game, p, color, kind) {
   const v = game.vfx;
   const f = p.facing;
-  const h = handPos(p);
+  const h = focusPos(p);
   const gy = p.pos.y + 0.08;
   v.ring(p.pos.x, gy, p.pos.z, { color, r0: 0.3, r1: 1.7, life: 0.45, thick: 0.08, fill: 0.18 });
   v.ring(p.pos.x, gy + 0.02, p.pos.z, { color: 0xffffff, r0: 0.2, r1: 1.1, life: 0.3, thick: 0.12, delay: 0.05 });
@@ -760,9 +822,11 @@ export const SKILLFX = {
     const dur = Math.max(0.3, (p.castDur || 0.5) * 0.8);
     p.obj?.updateMatrixWorld(true);
     legendCast(game, p, id, color, dur);
-    const sides = hands === 'B' ? ['R', 'L'] : [hands];
+    // A staff or wand is the casting hand: the light gathers on its head and follows it through the cast.
+    const sides = holdsFocus(p) ? ['F'] : hands === 'B' ? ['R', 'L'] : [hands];
+    const at = (side) => (side === 'F' ? focusPos(p) : handWorld(p, side));
     const trails = sides.map((side) => {
-      const h = handWorld(p, side);
+      const h = at(side);
       v.glow(h.x, h.y, h.z, 0xffffff, 0.9, 0.12, { grow: 0.6 });
       v.glow(h.x, h.y, h.z, color, 1.8, 0.28, { grow: 0.7 });
       v.ring(h.x, h.y, h.z, { axis: 'cam', color, r0: 0.05, r1: 0.7, life: 0.22, thick: 0.18 });
@@ -777,7 +841,7 @@ export const SKILLFX = {
         }
         p.obj?.updateMatrixWorld(true);
         for (const t of trails) {
-          const h = handWorld(p, t.side);
+          const h = at(t.side);
           t.tr.add(h.x, h.y, h.z);
           v.glowNow(h.x, h.y, h.z, color, 0.75, 0.75);
           D.each(actorEvents(p, t, 28, `flourish:${t.side}`, v.density), () => v.spark(h.x, h.y, h.z, R(-0.8, 0.8), R(0.4, 1.6), R(-0.8, 0.8), D.roll() < 0.4 ? 0xffffff : color, 0.045, 0.4, -0.5, 0.3));
@@ -1082,7 +1146,7 @@ export const SKILLFX = {
 
   fireball(game, p) {
     const v = game.vfx;
-    const h = handPos(p);
+    const h = focusPos(p);
     v.glow(h.x, h.y, h.z, 0xfff0b0, 1.6, 0.14, { grow: 0.6 });
     v.glow(h.x, h.y, h.z, 0xff7a1a, 3, 0.3, { grow: 0.6 });
     v.ring(h.x + p.facing.x * 0.4, h.y, h.z + p.facing.z * 0.4, { axis: p.facing, color: 0xff9a3a, r0: 0.1, r1: 1.0, life: 0.22, thick: 0.22 });
@@ -1119,7 +1183,7 @@ export const SKILLFX = {
 
   frostbolt(game, p) {
     const v = game.vfx;
-    const h = handPos(p);
+    const h = focusPos(p);
     v.glow(h.x, h.y, h.z, 0xffffff, 1.4, 0.14, { grow: 0.6 });
     v.glow(h.x, h.y, h.z, 0x7fd0ff, 2.8, 0.3, { grow: 0.6 });
     v.ring(h.x + p.facing.x * 0.4, h.y, h.z + p.facing.z * 0.4, { axis: p.facing, color: 0x9fdcff, r0: 0.1, r1: 0.9, life: 0.22, thick: 0.22 });
@@ -1179,12 +1243,134 @@ export const SKILLFX = {
 
   spark(game, p) {
     const v = game.vfx;
-    const h = handPos(p);
+    const h = focusPos(p);
     v.glow(h.x, h.y, h.z, 0xffffff, 1.2, 0.1, { grow: 0.5 });
     v.glow(h.x, h.y, h.z, 0x4ad0ff, 2.2, 0.2, { grow: 0.6 });
     v.bolt(h, { x: h.x + p.facing.x * 1.3, y: h.y + 0.05, z: h.z + p.facing.z * 1.3 }, { seg: 4, width: 0.1, jag: 0.2, life: 0.12, branches: 0, color: 0xc5f0ff });
     v.sparks(h.x, h.y, h.z, ZAP, 6, 4, 0.06, 0.3, 0);
     launch(game, p, 0x4ad0ff, 'zap');
+  },
+
+  /** One missile of the volley leaving the focus: a violet snap and a ring down the line. */
+  arcanemissile(game, p, i = 0) {
+    const v = game.vfx;
+    const h = focusPos(p);
+    const f = p.facing;
+    v.glow(h.x, h.y, h.z, 0xffffff, 1.1, 0.1, { grow: 0.5 });
+    v.glow(h.x, h.y, h.z, 0xb46aff, 2.2, 0.22, { grow: 0.6 });
+    v.ring(h.x + f.x * 0.35, h.y, h.z + f.z * 0.35, { axis: f, color: i % 2 ? 0xe6c8ff : 0xb46aff, r0: 0.08, r1: 0.7, life: 0.2, thick: 0.2 });
+    v.sparks(h.x, h.y, h.z, ARCANE, 7, 4, 0.06, 0.35, 1);
+    v.flash(h.x, h.y, h.z, 0xb46aff, 2.4, 0.14);
+  },
+
+  /** Blink: the hunter folds into light where they stood, a streak crosses the gap, and they unfold at the far end. */
+  blink(game, p, x0, y0, z0) {
+    const v = game.vfx;
+    const x1 = p.pos.x;
+    const y1 = p.pos.y;
+    const z1 = p.pos.z;
+    for (const [x, y, z, out] of [[x0, y0, z0, false], [x1, y1, z1, true]]) {
+      v.glow(x, y + 1, z, 0xffffff, 1.6, 0.14, { grow: 0.6 });
+      v.glow(x, y + 1, z, 0x9fd8ff, 3, 0.4, { grow: 0.5 });
+      v.ring(x, y + 0.1, z, { color: 0x9fd8ff, r0: out ? 0.2 : 1.7, r1: out ? 1.7 : 0.2, life: 0.35, thick: 0.1, fill: 0.2, ease: out ? undefined : 'in' });
+      v.prism(x, y, z, { w: 0.55, h: 2.4, segs: 5, color: 0x9fd8ff, core: 0xffffff, rise: 0.05, hold: 0.06, fall: 0.3, taper: 0.3, alpha: 0.5 });
+      v.sparks(x, y + 1, z, [0xffffff, 0x9fd8ff, 0x6a8aff], 16, out ? 4 : 2.5, 0.08, 0.5, 0, 1);
+    }
+    for (const dy of [0.5, 1.0, 1.5]) v.streak({ x: x0, y: y0 + dy, z: z0 }, { x: x1, y: y1 + dy, z: z1 }, { color: dy === 1.0 ? 0xffffff : 0x9fd8ff, width: dy === 1.0 ? 0.16 : 0.07, life: 0.28 });
+    const steps = v.n(8);
+    for (let i = 1; i < steps; i++) {
+      const k = i / steps;
+      v.glow(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k + 1, z0 + (z1 - z0) * k, 0x8fc8ff, 1.3, 0.22 + k * 0.2, { grow: 0.3, gain: 0.6 });
+    }
+    v.flash(x1, y1 + 1, z1, 0x9fd8ff, 3, 0.25);
+  },
+
+  /** A line of power from the focus into the sky: the call that brings a meteor, a storm or a blizzard down. */
+  skycall(game, p, color, hot = 0xffffff) {
+    const v = game.vfx;
+    const h = focusPos(p);
+    v.streak(h, { x: h.x, y: h.y + 14, z: h.z }, { color, width: 0.22, life: 0.4 });
+    v.streak(h, { x: h.x, y: h.y + 14, z: h.z }, { color: hot, width: 0.08, life: 0.3 });
+    v.glow(h.x, h.y, h.z, hot, 1.6, 0.16, { grow: 0.6 });
+    v.glow(h.x, h.y, h.z, color, 3.4, 0.45, { grow: 0.6 });
+    v.ring(h.x, h.y + 0.5, h.z, { color, r0: 0.1, r1: 1.1, life: 0.3, thick: 0.14 });
+    v.ring(h.x, h.y + 1.6, h.z, { color: hot, r0: 0.1, r1: 0.8, life: 0.3, thick: 0.1, delay: 0.06 });
+    v.sparks(h.x, h.y, h.z, [hot, color], 12, 5, 0.07, 0.5, -2, 2);
+    v.flash(h.x, h.y, h.z, color, 3.2, 0.25);
+  },
+
+  /** Inferno: fire bursts from the caster's feet and a wall of flame stands on the rim for a breath. */
+  inferno(game, p, radius) {
+    const v = game.vfx;
+    const x = p.pos.x;
+    const z = p.pos.z;
+    const y = p.pos.y;
+    fireExplosion(game, x, y, z, radius);
+    const n = v.n(14);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU;
+      const px = x + Math.cos(a) * radius * 0.95;
+      const pz = z + Math.sin(a) * radius * 0.95;
+      v.prism(px, game.world.heightAt(px, pz), pz, { w: 0.5, h: R(1.8, 2.8), segs: 5, color: 0xff5a12, core: 0xffe9a0, delay: 0.1 + (i % 4) * 0.02, rise: 0.12, hold: 0.3, fall: 0.45, flicker: true, tilt: 0.1 });
+    }
+    v.ring(x, y + 0.16, z, { color: 0xffe9a0, r0: 0.3, r1: radius, life: 0.3, thick: 0.3, fill: 0.25 });
+    v.prism(x, y, z, { w: 1.2, h: 4.5, segs: 6, color: 0xff6a1a, core: 0xffffff, rise: 0.08, hold: 0.1, fall: 0.4, taper: 0.2, alpha: 0.4, flicker: true });
+    for (let i = 0; i < v.n(20); i++) {
+      const a = R(0, TAU);
+      const d = radius * R(0.2, 0.95);
+      v.spark(x + Math.cos(a) * d, y + 0.2, z + Math.sin(a) * d, -Math.sin(a) * 2.5, R(3, 6.5), Math.cos(a) * 2.5, D.pick(FIRE), R(0.06, 0.1), R(0.6, 1.1), -2, 0.4);
+    }
+  },
+
+  /** Blizzard: the focus calls the sky, and the cold arrives over the ground it will fall on. */
+  blizzard(game, p, at, radius) {
+    const v = game.vfx;
+    SKILLFX.skycall(game, p, 0x9fe0ff);
+    v.ring(at.x, at.y + 0.1, at.z, { color: 0xbfeaff, r0: 0.3, r1: radius, life: 0.6, thick: 0.12, fill: 0.2 });
+    v.ring(at.x, at.y + 0.12, at.z, { color: 0xffffff, r0: radius * 1.3, r1: radius * 0.96, life: 0.5, thick: 0.06, ease: 'in' });
+    v.glow(at.x, at.y + 6, at.z, 0xdff6ff, radius * 2.4, 0.7, { grow: 0.4, gain: 0.5 });
+    const n = v.n(9);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + R(-0.15, 0.15);
+      const px = at.x + Math.cos(a) * radius * 0.96;
+      const pz = at.z + Math.sin(a) * radius * 0.96;
+      v.prism(px, game.world.heightAt(px, pz) - 0.1, pz, { w: R(0.25, 0.4), h: R(0.7, 1.3), segs: 4, color: 0x8fd4ff, core: 0xffffff, solid: true, taper: 0.1, tilt: 0.3, delay: 0.15 + (i % 3) * 0.04, rise: 0.12, hold: 0.9, fall: 0.4 });
+    }
+    for (let i = 0; i < v.n(16); i++) {
+      const a = R(0, TAU);
+      const d = radius * R(0, 1);
+      v.streak({ x: at.x + Math.cos(a) * d + 1.2, y: at.y + R(6, 9), z: at.z + Math.sin(a) * d - 0.8 }, { x: at.x + Math.cos(a) * d, y: at.y + 0.1, z: at.z + Math.sin(a) * d }, { color: i % 3 ? 0xbfeaff : 0xffffff, width: 0.05, life: R(0.25, 0.45) });
+    }
+  },
+
+  /** Absolute Zero: the air locks white around the caster, then a field of standing ice breaks out to the rim. */
+  absolutezero(game, p, radius) {
+    const v = game.vfx;
+    const x = p.pos.x;
+    const z = p.pos.z;
+    const y = p.pos.y;
+    SKILLFX.icenova(game, p, radius * 0.55);
+    v.glow(x, y + 1, z, 0xffffff, radius * 2.2, 0.3, { grow: 0.9, gain: 0.7 });
+    v.ring(x, y + 0.1, z, { color: 0xe6f8ff, r0: 0.4, r1: radius * 1.1, life: 0.8, thick: 0.2, fill: 0.3 });
+    v.ring(x, y + 1.2, z, { axis: 'cam', color: 0xffffff, r0: 0.3, r1: radius * 1.1, life: 0.5, thick: 0.08 });
+    v.ring(x, y + 0.14, z, { color: 0xffffff, r0: radius * 1.4, r1: 0.3, life: 0.5, thick: 0.1, ease: 'in', delay: 0.35 });
+    [[0.95, 16, 2.6, 0.18], [0.68, 11, 1.9, 0.1], [0.4, 7, 1.3, 0.04]].forEach(([k, cnt, h, delay], layer) => {
+      const n = v.n(cnt);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + layer * 0.5 + R(-0.1, 0.1);
+        const px = x + Math.cos(a) * radius * k;
+        const pz = z + Math.sin(a) * radius * k;
+        v.prism(px, game.world.heightAt(px, pz) - 0.1, pz, { w: R(0.35, 0.55), h: h * R(0.8, 1.3), segs: 5, color: 0x8fd4ff, core: 0xffffff, solid: true, taper: 0.08, tilt: 0.3, delay: delay + (i % 4) * 0.02, rise: 0.1, hold: 1.4, fall: 0.4, onShatter: (sx, sy, sz) => v.sparks(sx, sy, sz, ICE, 5, 3, 0.08, 0.5, 9) });
+      }
+    });
+    v.prism(x, y, z, { w: 1.3, h: 6, segs: 6, color: 0xbfeaff, core: 0xffffff, rise: 0.1, hold: 0.5, fall: 0.5, taper: 0.15, alpha: 0.3 });
+    for (let i = 0; i < v.n(30); i++) {
+      const a = R(0, TAU);
+      const d = radius * R(0.1, 1);
+      v.spark(x + Math.cos(a) * d, y + R(0.2, 2.4), z + Math.sin(a) * d, 0, R(-0.3, 0.3), 0, D.pick(ICE), R(0.05, 0.1), R(0.9, 1.6), 0.4, 0.2);
+    }
+    v.scorch(x, z, radius * 0.95, 0xcfeeff, 0.55, 5);
+    v.flash(x, y + 1.5, z, 0xcfeeff, 8, 0.5);
   },
 
   thunderclap(game, p, radius) {

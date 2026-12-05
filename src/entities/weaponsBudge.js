@@ -7,6 +7,7 @@
 import { BUDGE as P } from '../data/budge.js';
 import { J, lerp, shade, mix, hash3, sweep, curve, tube, horn, teethRow, eyeGem, membrane, scaleCol, scaleGrip, spiralGrip, bowShape, crossbowShape } from './monsterKit.js';
 import { HILT, prof, outline, shape, tooth, emboss, poly, inlay, gem } from './greatswordKit.js';
+import { shaft, wood, staffGrip, band, coil, orb, motes } from './staffKit.js';
 
 const GRIP = [P.scaleLo, P.scale, P.scaleHi];
 const GOLD = P.bellyDark;
@@ -239,37 +240,72 @@ function budgeSpear(K) {
   return c.done();
 }
 
+/**
+ * Emberhorn War Staff: a dragon's brow for a socket, two great horns swept out and back in like a lyre, wing
+ * membrane webbed between them, and four gilt talons closed on an ember that never goes out.
+ */
 function budgeStaff(K) {
   const c = K.ctx();
   const T = K.THEMES.budge;
-  K.haft(c, T, -14, 92, 2, T.wood, 0);
-  scaleGrip(K, c, -6, 28, 2.2, GRIP, GOLD);
-  for (const z of [46, 64, 82]) {
-    K.ringAt(c, z, 2.3, GOLD, z);
-    for (let k = 1; k <= 4; k++) K.rod(c, z + k, z + k, 2.25, (x, y, zz) => scaleCol(P.scaleLo, P.scale, P.scaleHi, x + 2, y + 2, zz, 2, 315));
+  const scales = (size, seed) => (x, y, z) => scaleCol(P.scaleLo, P.scale, P.scaleHi, x + 6, y + 6, z, size, seed);
+  // Foot: a horn spike in a gold shoe.
+  horn(c, curve((t) => [0, 0, -14 - t * 10], 10), 2.8, 0.5, HORN, { ridges: 3 });
+  shaft(c, -15, -12, prof([0, 3.1], [0.4, 3.4], [1, 2.5]), (x, y, z) => J(z === -14 ? GOLD_HI : GOLD, x, y, z, 330, 0.04));
+  // Dragonwood, swelling into the socket, with the ember vein wound up it.
+  shaft(c, -11, 86, prof([0, 2], [0.86, 2], [1, 3]), wood(T.wood, 331));
+  coil(c, 34, 84, { rad: 2.2, r: 0.85, turns: 3, paint: (f, x, y, z) => ({ c: z % 7 === 0 ? EMBER : VEIN, g: true }) });
+  staffGrip(c, { wrap: scales(2, 230), ferrule: GOLD, riser: GOLD_HI });
+  // Two sleeves of scaled hide, each between gold bands.
+  for (const z0 of [42, 62]) {
+    shaft(c, z0, z0 + 9, 2.5, scales(3, 332));
+    band(c, z0 - 1, 2.5, GOLD, { seed: 333 });
+    band(c, z0 + 10, 2.5, GOLD_HI, { seed: 334 });
   }
-  horn(c, curve((t) => [0, 0, -14 - t * 8], 8), 2.6, 0.5, HORN);
-  // Skull crown: a gold brow, two great horns swept back and out, membrane between them.
-  // Skull crown: a scaled brow with a toothed jaw, two great horns swept back
-  // and out, membrane frills between horn and brow.
-  for (let z = 88; z <= 100; z++) {
-    const r = 3.6 + Math.sin(((z - 88) / 12) * Math.PI) * 2.6;
-    K.rod(c, z, z, r, (x, y, zz) => (z === 88 || z === 100 ? J(GOLD, x, y, zz, 316, 0.04) : scaleCol(P.scaleLo, P.scale, P.scaleHi, x + 6, y + 6, zz, 2, 340)));
+  // Socket: a gold cup, then the dragon's scaled brow with an eye on each face.
+  shaft(c, 84, 88, prof([0, 3.2], [0.5, 3.6], [1, 4.6]), (x, y, z) => J(z === 86 ? GOLD_HI : GOLD, x, y, z, 336, 0.04));
+  shaft(c, 89, 101, (f) => 4 + Math.sin(f * Math.PI) ** 0.8 * 2.7, (x, y, z) => (z === 101 ? J(GUM, x, y, z, 337, 0.05) : scales(3, 340)(x, y, z)));
+  for (const sy of [-1, 1]) {
+    // A slit-pupilled eye set into the skin of the brow, rimmed in gold.
+    for (let dz = -3; dz <= 3; dz++)
+      for (let dx = -3; dx < 3; dx++) {
+        const q = Math.hypot(dx + 0.5, (dz + 0.5) * 0.85) / 2.9;
+        if (q > 1) continue;
+        for (let y = 9; y >= 2; y--) {
+          const yy = sy > 0 ? y : -y - 1;
+          if (!c.has(dx, yy, 95 + dz)) continue;
+          if (q > 0.74) c.set(dx, yy, 95 + dz, J(GOLD_HI, dx, yy, dz, 339, 0.03));
+          else if (Math.abs(dx + 0.5) < 0.6 && Math.abs(dz) < 2) c.set(dx, yy, 95 + dz, P.pupil);
+          else c.set(dx, yy, 95 + dz, q < 0.4 ? 0xffe060 : P.eye, true);
+          break;
+        }
+      }
+    tube(c, curve((t) => [lerp(-4.4, 4.4, t), sy * (6.3 - Math.abs(t - 0.5) * 3.4), 98.6 - Math.abs(t - 0.5) * 2.4], 10), 0.9, (t, d, x, y, z) => J(GOLD_HI, x, y, z, 338, 0.03));
   }
-  for (const sy of [-1, 1]) eyeGem(c, [0, sy * 5.6, 95], 1.8, P.eye, P.pupil, GOLD);
+  // A crown of teeth round the cradle.
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + 0.31;
+    tube(c, curve((t) => [Math.cos(a) * (5 + t * 1.6), Math.sin(a) * (5 + t * 1.6), 101 + t * 4.4], 5), (t) => lerp(1.25, 0.4, t), (t, d, x, y, z) => J(t > 0.55 ? 0xffffff : P.tooth, x, y, z, 341, 0.02));
+  }
+  // The great horns, and the wing membrane webbed from the cradle to each.
+  const hx = (s) => 4 + 16 * Math.sin(Math.PI * 0.78 * s);
   for (const dir of [-1, 1]) {
-    const hp = curve((t) => [dir * (4 + t * 15 + Math.sin(t * 2.6) * 4), 0, 96 + t * 34 - t * t * 22], 40);
-    horn(c, hp, 4.2, 0.7, HORN, { ridges: 10 });
-    membrane(c, 98, 118, () => dir * 4, (t) => dir * (5 + Math.sin(t * Math.PI) * 13), 0, { body: P.membrane, edge: P.membraneHi, vein: P.scaleLo }, { vein: 4 });
+    for (const y of [-1, 0]) {
+      membrane(c, 98, 119, (t) => dir * (5 + t * t * 8.5), (t) => dir * (hx((4 + t * 21) / 34) - 1.5), y, { body: P.membrane, edge: P.membraneHi, vein: P.scaleLo }, { vein: 5, seed: 342 });
+    }
+    horn(c, curve((s) => [dir * hx(s), 0, 94 + s * 34], 46), 4.3, 0.7, HORN, { ridges: 11, seed: 343 });
+    // A second, smaller horn behind the first, as on the dragon's own crest.
+    horn(c, curve((s) => [dir * (5 + s * 12), 0, 91 + s * 6 - s * s * 9], 14), 2.4, 0.5, HORN, { ridges: 4, seed: 344 });
   }
-  teethRow(c, [-4, 0, 100], [4, 0, 100], 5, [0, 0, 1], 4, 1.3, { body: P.tooth, tip: 0xffffff }, 341);
-  // Talons cradling the ember orb.
-  for (let a = 0; a < 4; a++) {
-    const ang = a * Math.PI / 2 + Math.PI / 4;
-    horn(c, curve((t) => [Math.cos(ang) * (4 + Math.sin(t * 2.4) * 8), Math.sin(ang) * (4 + Math.sin(t * 2.4) * 8), 100 + t * 24], 26), 2.2, 0.5, { root: GOLD, body: P.claw, tip: 0xffffff }, { ridges: 3 });
+  // Four gilt talons closed over the ember.
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4;
+    const R = (t) => 3.6 + Math.sin(t * 2.6) * 7.3;
+    horn(c, curve((t) => [Math.cos(a) * R(t), Math.sin(a) * R(t), 100 + t * 22], 30), 2.2, 0.5, { root: GOLD, body: P.claw, tip: 0xffffff }, { ridges: 3, seed: 345 });
   }
-  K.orb(c, 0, 0, 114, 8.5, 0xfff2a0, EMBER, 0xff6a12);
-  for (const [x, y, z] of [[-11, 3, 124], [10, -4, 108], [3, 11, 126], [-6, -10, 120], [0, 0, 128], [7, 7, 122]]) K.ball(c, x, y, z, 1.3, z > 120 ? VEIN : EMBER, true);
+  orb(c, [0, 0, 113], 7.6, [0xffe070, 0xffb224, 0xff7a12, 0xf04a0a, 0xc02c06], { kind: 'flame', arms: 4, seed: 346 });
+  // The ember burns up through the talons: a tongue of fire that ends in the dragon's own green.
+  tube(c, curve((t) => [Math.sin(t * 5) * 1.6, Math.cos(t * 4) * 1.2 - 1.2, 119 + t * 12], 14), (t) => lerp(3, 0.5, t ** 0.8), (t, d) => ({ c: t < 0.28 ? 0xfff2a0 : t < 0.6 ? (d < 0.5 ? 0xffd24a : EMBER) : t < 0.82 ? 0xff5a12 : VEIN, g: true }));
+  motes(c, [0, 0, 118], 9, 15, 16, [VEIN, EMBER, 0xfff2a0], 347);
   return c.done();
 }
 

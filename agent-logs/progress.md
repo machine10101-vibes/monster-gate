@@ -1552,6 +1552,35 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - **Verified on the merged tree:** build ok; `npm test` 1032/1032; server smoke ok; headless gameplay play-through passed again (equip, move, roll, damaging swing with trail, faint and respawn, quest talk; no page or console errors). A remote hunter driven in the real game: walk and run swing the legs about ±0.5–0.6 rad with knee fold, a keyed swing drives the right arm to -2.2 rad at the hit, a cast plays its keys, the gait returns afterwards, no NaN in any bone angle.
 - **Not verified:** how the new gait looks (screenshots of it not reviewed); two real clients side by side on World 1; the admin edge function is still not redeployed (needs approval).
 
+## 2026-12-05 — Admin edge function deployed (v11)
+- **Deploy:** Supabase project Monster Gate, function `admin`, deployed on the user's instruction with `functions/admin/index.ts`, `functions/admin/deno.json` and `functions/_shared/*.js` (new `hunter_get` / `hunter_edit` ops via `adminEdit.js`). Result: version 11, status ACTIVE, `verify_jwt: false`.
+- **Verified:** unauthenticated POST and GET to the function URL return HTTP 401 `MISSING_CREDENTIALS` (accepted mode: publishable), so the function boots and enforces auth; no 5xx.
+- **Not verified:** the authenticated `hunter_get` / `hunter_edit` ops (need a guild-master login); not exercised from the admin page.
+- **Rollback:** redeploy the v10 files from git `8b4d6f37^`.
+
+## 2026-12-05 02:50 UTC — War staff visuals
+- **Task:** "do the same thing for battle staffs that we did for greatswords": resculpt all nine war staffs.
+- **Change:** new `src/entities/staffKit.js` (shared shaft layout with both fist zones, turned shafts, bands, coils, solids carved from distance fields, painted orbs, cut crystals, charms, motes). All nine staffs rebuilt on it in their own files:
+  - Emberhorn (`budgestaff`): lyre of two horns with wing membrane, dragon brow and eyes, gilt talons on a burning ember, ember vein wound up the wood.
+  - Gloomcore (`darkstaff`): crescent of two thorned sickles round a cut gloom crystal, bat wings and an eye at the socket, runes up the shaft.
+  - Frostheart (`yetistaff`): three claws on a cluster of cut ice, ring of shards, fur, lashings, fangs on cords, icicles.
+  - Hearthcore (`volcstaff`): three twisting spire horns round a magma core under drifting crust, basalt crown, drips, cracked obsidian shaft.
+  - Veinheart (`varkstaff`): four gold-shod tusks caging an amber shard cluster, chitin collar with ruby eyes, vein coiled up the shaft.
+  - Riptide (`grandstaff`): coral shaft, cage of five nacre spikes round a turning ball of water, a spout and a pearl, fins at the collar.
+  - Deadman's (`bonestaff`): carved skull in a bandana over crossed bones, witchfire in the sockets and off the crown, gold crown collar, doubloons on cords.
+  - Amber Eye (`rexstaff`): carved rex skull with open toothed jaws round amber fire, lit eyes, claw crest, fang collar, hide sleeves.
+  - Maelstrom of Grandiose (`grandiosestaff`): drawn at 0.76 of the weapon voxel instead of 0.66 (now as tall as the others), grip lengthened so both fists are on hide (the left fist used to close on a vertebra), whirlpool rebuilt as a three-armed vortex round the pearl.
+- **Not changed:** stats, ids, recipes, drops, projectiles, icons, animations, server, database. The old shared staff builders in `weaponModels.js` are still there, overridden as before.
+- **Side effect, measured:** a bolt starts at the staff head, so on the two staffs that grew it starts further from the hunter: Amber Eye 1.72 m -> 2.03 m, Maelstrom 1.81 m -> 2.07 m (Emberhorn 2.06 m -> 2.10 m; the other six were not measured, their heights moved 0.06-0.2 m). All nine now start about 2.0-2.1 m out.
+- **Verification (all run on the final tree):**
+  - `npm test`: 1037/1037, including new `tests/warstaffs.test.js` (5 tests: nine staffs listed, all build with distinct silhouettes, 1.85-2.1 m tall with the foot above -0.45 m and under the detailed mesh limit, nothing but the grip within 6 cm of either fist, a lit focus in each head).
+  - `npm run build`: passed. `node server/scripts/smoke.mjs`: ok.
+  - `npm run test:persistence`: not run; persistence is not touched.
+  - Headless play-through in the real game with `budgestaff` (software rendering): equip through the gear path, move, roll, cast (ember leaves the head, slime 27 -> 14), faint and respawn with the staff still in hand, quest talk with Mira; no page or console errors.
+  - Looked at renders of every staff (front, three-quarter, side, head close-ups) and at all nine held and sheathed on the hunter in the real game.
+- **Not verified:** casting in the play-through with the other eight staffs; the staffs on other players' hunters; frame rate on real GPUs and phones (triangles per staff 43k-106k, was 29k-125k); the live site.
+- **Models:** 4.5k-8.9k voxels each; tops 1.92-2.07 m.
+- **Commit / deploy:** committed and pushed on `ccr-80cef709-3xdis5`; not merged, not deployed.
 ## 2026-12-05 — Applied the Casindora reward migration to Supabase
 
 **Task:** apply the World 1 reward migration for the three new monsters' rare drops.
@@ -1982,3 +2011,18 @@ Two real browser clients against a local World 1 (Playwright, software rendering
   - a subscriber list (active or ended, paid or free pass, days left, total spent, last purchase).
   - The admin function now reads each payment's quote (USD price, term) and the buyer's email and hunter name.
 - Verification: `npm test` 1276/1276; `npx vite build` ok; `node server/scripts/smoke.mjs` ok; local browser create-screen probe kept the Mage class into World 1.
+
+## 2026-12-05 mage class improvement run (casts, cast animations, staffs / wands / books in hand)
+- Branch `ccr-80cef709-3xdis5` first merged current main (99 commits) with the war staff commit kept; `tests/warstaffs.test.js` now names the nine resculpted staffs (main added six newer staffs with their own builders: Morrow, Bell, Velth, Skyr, Quag, Grim — not resculpted).
+- Before: every mage skill played one of nine bare-hand arm poses; the staff or wand just rode in the fist, bolts left the chest, eight skills (Blink, Inferno, Blizzard, Storm Call, Arcane Missiles, Cataclysm, Absolute Zero, Tempest) borrowed another skill's animation and effect, and a spell book hung by the thigh.
+- Cast animations (`src/entities/skillPoses.js`, `src/entities/player.js`): skill poses can now key the weapon (`lv` aim in the hunter's frame, `wp` pitch, `wy` turn, `wr` roll, `two` support hand). All 17 active mage skills have their own timeline, each with a `staff` version worked in both hands (lance thrust, side sweep, jab, ground sweep, spin and plant, sky call and slam, upward rip, leap and plant, whirl overhead, levitate and drop) and a wand version with the book arm raised. `skillPose(id, heldKind)` picks the version; other hunters' figures are Players too, so they play the same one for what they hold.
+- Spells leave the focus (`src/systems/skillfx.js` `focusPos`, `spellMuzzle`, `atRelease`; `src/systems/skillcast.js`): Fireball, Frost Bolt, Spark and Arcane Missiles spawn at the staff head or wand tip on the release beat (0.09 s after the press, 0.06 s for Spark, on the effects clock so every screen agrees), held within 0.25 m of the line of fire and 0.95-1.45 m high. Chain Lightning's first arc starts at the focus. The cast flourish trail follows the staff head or wand tip instead of the hands.
+- Own effects: Arcane Missiles (three staggered violet homing missiles, own flight look), Blink (fold, streak, unfold), Inferno (flame wall on the rim, rising spiral), Blizzard (sky call, falling sleet, ice on the rim), Absolute Zero (three rings of standing ice, white lock), Storm Call / Tempest / Meteor / Cataclysm (a line of power from the focus into the sky).
+- Holding: a spell book beside a drawn wand is carried in the crook of the arm at the ribs, not hanging; the staff keeps both hands on it through every cast.
+- Gameplay changes to note: bolt spells release 0.06-0.09 s after the press instead of on it; Arcane Missiles fire 0.11 s apart and home (2.4) instead of all at once in a fan; Tempest also draws a small thunderclap ring at the caster (looks only). Costs, cooldowns, damage and ranges are unchanged.
+- Verification (final tree): `npm test` 1285/1285 (new `tests/mage-casts.test.js`, 7 tests); `npm run build` ok; `node server/scripts/smoke.mjs` ok (two clients, move + chat in sync). `npm run test:persistence` not run: persistence untouched.
+- Headless Chrome on the dev server, guest hunter, real effects against a live monster on level ground: all 17 skills with `budgestaff` and again with `budgewand` played their own animation and (Blink aside) damaged the monster; bolts left 2.0 m out with a staff and 1.6-1.7 m out with a wand, 1.1-1.45 m high; Blink moved 1.43 m (a well stood in the way). No page errors.
+- Other players: a second hunter's figure on this screen (RemoteHunter + playRemoteSkillFx) cast Fireball, Meteor, Ice Nova and Arcane Missiles with a staff and Frost Bolt with a wand: same animation id, both hands on the staff (support weight 1), focus aimed, and looks-only shots (dmg 0) from their staff head / wand tip.
+- Failure logged: the first play-through "missed" with Frost Bolt; the monster stood on a slope (harness), see failures.md.
+- Not verified: two real browsers over the World 1 server watching each other; a real GPU frame rate; the other eight catalogue staffs and other wands in the play-through (one of each was used); feel at normal frame rate (the headless run is about 2 frames a second). Not merged, not deployed.
+- Reflection (task end): two harness failures this session came from where the test monster stood (inside the staff's reach earlier, on a slope now). Proposal for the owner to approve: add a note to `agent-logs/team-workflow.md` that browser combat checks place the target on level ground at a stated range.

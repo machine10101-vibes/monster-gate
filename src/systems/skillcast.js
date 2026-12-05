@@ -5,7 +5,7 @@ import { sceneClock } from '../world/worldClock.js';
 import * as THREE from 'three';
 import { SKILLS } from '../data/skills.js';
 import { PETS } from '../data/pets.js';
-import { SKILLFX, fireExplosion, lightningArc, summonMeteor } from './skillfx.js';
+import { SKILLFX, atRelease, fireExplosion, focusPos, lightningArc, spellMuzzle, summonMeteor } from './skillfx.js';
 import { actorEvents, clockEvents } from '../engine/sparkDice.js';
 import { diceBox } from '../engine/diceBox.js';
 
@@ -981,27 +981,19 @@ function markedPrey(game, s) {
   return true;
 }
 
+/** The beat between the press and the thrust or flick that lets a bolt go (the keyed casts land there). */
+const RELEASE = 0.09;
+
 function fireball(game, s) {
   const p = game.player;
   p.playCast('cast', 0.3);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'ember',
-    skill: 'fireball',
-    spell: true,
-    splash: s.splash + (game.progress.hasSkill('immolate') ? 6 : 0),
-    radius: s.radius + (game.progress.hasSkill('combustion') ? 0.8 : 0),
-    x: p.pos.x + f.x * 0.6,
-    y: p.pos.y + 1.2,
-    z: p.pos.z + f.z * 0.6,
-    vx: f.x * 14,
-    vz: f.z * 14,
-    dmg: s.power,
-    life: 1.4,
-    r: 0.45,
+  const splash = s.splash + (game.progress.hasSkill('immolate') ? 6 : 0);
+  const radius = s.radius + (game.progress.hasSkill('combustion') ? 0.8 : 0);
+  atRelease(game, p, RELEASE, () => {
+    const mz = spellMuzzle(p, 0.6, 1.2);
+    game.spawnProjectile({ owner: 'player', kind: 'ember', skill: 'fireball', spell: true, splash, radius, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 14, vz: mz.dz * 14, dmg: s.power, life: 1.4, r: 0.45 });
+    SKILLFX.fireball(game, p);
   });
-  SKILLFX.fireball(game, p);
   game.audio.tone(240, 0.14, 'sawtooth', 0.09, -80);
   return true;
 }
@@ -1020,22 +1012,11 @@ function flameWave(game, s) {
 function frostBolt(game, s) {
   const p = game.player;
   p.playCast('cast', 0.26);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'frost',
-    skill: 'frostbolt',
-    spell: true,
-    x: p.pos.x + f.x * 0.6,
-    y: p.pos.y + 1.15,
-    z: p.pos.z + f.z * 0.6,
-    vx: f.x * 16,
-    vz: f.z * 16,
-    dmg: s.power,
-    life: 1.3,
-    r: 0.42,
+  atRelease(game, p, RELEASE, () => {
+    const mz = spellMuzzle(p, 0.6, 1.15);
+    game.spawnProjectile({ owner: 'player', kind: 'frost', skill: 'frostbolt', spell: true, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 16, vz: mz.dz * 16, dmg: s.power, life: 1.3, r: 0.42 });
+    SKILLFX.frostbolt(game, p);
   });
-  SKILLFX.frostbolt(game, p);
   game.audio.tone(520, 0.1, 'triangle', 0.08, 120);
   return true;
 }
@@ -1056,22 +1037,11 @@ function iceNova(game, s) {
 function spark(game, s) {
   const p = game.player;
   p.playCast('cast', 0.22);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'bolt',
-    skill: 'spark',
-    spell: true,
-    x: p.pos.x + f.x * 0.55,
-    y: p.pos.y + 1.15,
-    z: p.pos.z + f.z * 0.55,
-    vx: f.x * 26,
-    vz: f.z * 26,
-    dmg: s.power,
-    life: 0.7,
-    r: 0.35,
+  atRelease(game, p, 0.06, () => {
+    const mz = spellMuzzle(p, 0.55, 1.15);
+    game.spawnProjectile({ owner: 'player', kind: 'bolt', skill: 'spark', spell: true, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 26, vz: mz.dz * 26, dmg: s.power, life: 0.7, r: 0.35 });
+    SKILLFX.spark(game, p);
   });
-  SKILLFX.spark(game, p);
   game.audio.tone(880, 0.06, 'square', 0.07, -200);
   return true;
 }
@@ -1086,9 +1056,8 @@ function chainLightning(game) {
   }
   p.playCast('cast', 0.3);
   const seen = new Set();
-  let x = p.pos.x;
-  let y = p.pos.y + 1.2;
-  let z = p.pos.z;
+  // The first arc leaves the staff head or wand tip.
+  let { x, y, z } = focusPos(p);
   const mods = skillMods(game);
   const bonus = game.progress.hasSkill('overcharge') ? 3 : 0;
   for (const dmg of powers) {
@@ -1208,9 +1177,8 @@ function meteor(game) {
   const prey = nearest(game, p.pos.x + f.x * 4, p.pos.z + f.z * 4, 11);
   const tx = prey ? prey.x : p.pos.x + f.x * 6.5;
   const tz = prey ? prey.z : p.pos.z + f.z * 6.5;
-  const h = p.model?.heldSlot ? p.pos : p.pos;
-  game.vfx.glow(h.x, h.y + 2.2, h.z, 0xff7a1a, 3, 0.4, { grow: 0.6 });
-  game.vfx.ring(h.x, h.y + 0.1, h.z, { color: 0xff7a1a, r0: 0.3, r1: 1.8, life: 0.4, thick: 0.12 });
+  SKILLFX.skycall(game, p, 0xff7a1a, 0xfff0b0);
+  game.vfx.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xff7a1a, r0: 0.3, r1: 1.8, life: 0.4, thick: 0.12 });
   summonMeteor(game, tx, tz, () => {
     radiusHit(game, tx, tz, 3.1 + (game.progress.hasSkill('combustion') ? 0.9 : 0), 24 + extra, 7, (mon) => applyBurn(game, mon, 4), 'spell');
     game.shake(0.5);
@@ -1536,7 +1504,7 @@ function inferno(game, s) {
   const p = game.player;
   p.playCast('cast', 0.36);
   const n = radiusHit(game, p.pos.x, p.pos.z, s.radius, s.power, 6, (mon) => applyBurn(game, mon, 5), 'spell');
-  fireExplosion(game, p.pos.x, p.pos.y, p.pos.z, s.radius);
+  SKILLFX.inferno(game, p, s.radius);
   game.audio.tone(90, 0.28, 'sawtooth', 0.12, -30);
   if (n) game.shake(0.3);
   return true;
@@ -1546,7 +1514,7 @@ function blizzard(game, s) {
   const p = game.player;
   p.playCast('cast', 0.34);
   const at = zoneAt(game, s, { frost: true, dps: s.dps });
-  game.vfx.ring(at.x, at.y + 0.1, at.z, { color: 0xbfeaff, r0: 0.3, r1: s.radius, life: 0.6, thick: 0.12, fill: 0.2 });
+  SKILLFX.blizzard(game, p, at, s.radius);
   game.audio.tone(600, 0.2, 'triangle', 0.08, -150);
   return true;
 }
@@ -1563,6 +1531,7 @@ function stormCall(game, s) {
     return false;
   }
   p.playCast('cast', 0.3);
+  SKILLFX.skycall(game, p, 0x6fd8ff);
   foes.sort((a, b) => a[0] - b[0]);
   for (const [, mon] of foes.slice(0, 5)) {
     lightningArc(game, { x: mon.x + 0.6, y: mon.y + 10, z: mon.z - 0.4 }, { x: mon.x, y: mon.y + 0.8 + (mon.hover || 0), z: mon.z }, { width: 0.26 });
@@ -1685,8 +1654,6 @@ function blink(game, s) {
   const z0 = p.pos.z;
   const y0 = p.pos.y;
   radiusHit(game, x0, z0, 2.6, 0, 0, (mon) => applySlow(game, mon, 3, 0.5));
-  game.vfx.glow(x0, y0 + 1, z0, 0x9fd8ff, 2.4, 0.4, { grow: 0.5 });
-  game.vfx.sparks(x0, y0 + 1, z0, [0xffffff, 0x9fd8ff, 0x6a8aff], 16, 3, 0.08, 0.5, 0, 1);
   const fx = p.facing.x;
   const fz = p.facing.z;
   for (let i = 0; i < 24; i++) {
@@ -1698,8 +1665,7 @@ function blink(game, s) {
   p.pos.y = Math.max(p.pos.y, game.world.heightAt(p.pos.x, p.pos.z));
   p.invuln = Math.max(p.invuln || 0, 0.3);
   p.playCast('cast', 0.2);
-  game.vfx.glow(p.pos.x, p.pos.y + 1, p.pos.z, 0x9fd8ff, 2.4, 0.4, { grow: 0.5 });
-  game.vfx.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0x9fd8ff, r0: 0.2, r1: 1.6, life: 0.35, thick: 0.1 });
+  SKILLFX.blink(game, p, x0, y0, z0);
   game.audio.tone(900, 0.1, 'sine', 0.08, 400);
   return true;
 }
@@ -1707,18 +1673,20 @@ function blink(game, s) {
 function arcaneMissiles(game, s) {
   const p = game.player;
   p.playCast('cast', 0.3);
-  const base = Math.atan2(p.facing.x, p.facing.z);
-  [-0.08, 0, 0.08].forEach((off, i) => {
-    const dx = Math.sin(base + off);
-    const dz = Math.cos(base + off);
-    game.spawnProjectile({
-      owner: 'player', kind: 'bolt', skill: 'arcanemissiles', spell: true,
-      x: p.pos.x + dx * 0.55, y: p.pos.y + 1.1 + i * 0.12, z: p.pos.z + dz * 0.55,
-      vx: dx * (20 + i * 2), vz: dz * (20 + i * 2), dmg: s.power, life: 0.9, r: 0.35,
+  // Three jabs of the focus, one missile off each; they fan out and bend back onto the foe ahead.
+  [-0.16, 0.16, 0].forEach((off, i) => {
+    atRelease(game, p, 0.07 + i * 0.11, () => {
+      const mz = spellMuzzle(p, 0.55, 1.15);
+      const a = Math.atan2(mz.dx, mz.dz) + off;
+      const sp = 19 + i * 1.5;
+      game.spawnProjectile({
+        owner: 'player', kind: 'bolt', skill: 'arcanemissiles', spell: true,
+        x: mz.x, y: mz.y, z: mz.z, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, dmg: s.power, life: 0.95, r: 0.35, homing: 2.4,
+      });
+      SKILLFX.arcanemissile(game, p, i);
+      game.audio.tone(980 + i * 140, 0.07, 'square', 0.06, -300);
     });
   });
-  SKILLFX.spark(game, p);
-  game.audio.tone(980, 0.12, 'square', 0.07, -300);
   return true;
 }
 
@@ -1859,6 +1827,7 @@ function cataclysm(game, s) {
       });
     }, i * 160);
   }
+  SKILLFX.skycall(game, p, 0xff7a1a, 0xfff0b0);
   game.vfx.glow(p.pos.x, p.pos.y + 2.4, p.pos.z, 0xff7a1a, 4, 0.5, { grow: 0.7 });
   game.audio.tone(140, 0.3, 'sawtooth', 0.12, -60);
   return true;
@@ -1872,8 +1841,7 @@ function absoluteZero(game, s) {
     applySlow(game, mon, s.dur + 3, 0.4);
     mon.afflict('stun', s.dur);
   }, 'spell');
-  SKILLFX.icenova(game, p, s.radius);
-  game.vfx.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xe6f8ff, r0: 0.4, r1: s.radius * 1.15, life: 0.8, thick: 0.18, fill: 0.3 });
+  SKILLFX.absolutezero(game, p, s.radius);
   game.audio.tone(820, 0.3, 'triangle', 0.1, -400);
   if (n) game.shake(0.22);
   return true;
@@ -1891,6 +1859,8 @@ function tempest(game, s) {
     return false;
   }
   p.playCast('cast', 0.36);
+  SKILLFX.skycall(game, p, 0x6fd8ff);
+  SKILLFX.thunderclap(game, p, 2.2);
   foes.sort((a, b) => a[0] - b[0]);
   const struck = foes.slice(0, 8).map(([, m]) => m);
   for (const mon of struck) {
