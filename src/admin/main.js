@@ -10,7 +10,7 @@ import { adminHref, gameHref, isAdminAccount } from './gate.js';
 import { clearSession } from '../wallet/klever.js';
 import { clearCloudToken } from '../wallet/cloud.js';
 import { clearRotationRecovery } from '../engine/rotationRecovery.js';
-import { changeStaff, issuePassCode, loadLedger, loadPassCodes, loadSubscriptions } from './api.js';
+import { changeStaff, issuePassCode, loadLedger, loadPassCodes, loadSubscriptions, markReferralPaid } from './api.js';
 import { present } from '../../supabase/functions/_shared/ledger.js';
 import { chipsHtml, drawerHtml, leadIndex, stageHtml, toolsNote, windowsHtml } from './view.js';
 import { decorateAllFrames } from '../ui/theme.js';
@@ -240,7 +240,35 @@ function onClick(event) {
     createPassCode();
     return;
   }
+  if (button.dataset.payoutIndex !== undefined) {
+    recordReferralPayout(Number(button.dataset.payoutIndex));
+    return;
+  }
   paint();
+}
+
+async function recordReferralPayout(index) {
+  const group = state.subscriptions?.referralPayouts?.[index];
+  if (!session || !state.canPromote || !group || state.payoutBusy) return;
+  const input = document.querySelector(`[data-payout-tx="${index}"]`);
+  const tx = String(input?.value || '').trim();
+  if (tx.length < 40) {
+    state.error = `Paste the ${group.symbol} payout transaction id for ${group.referrer} first.`;
+    paint();
+    return;
+  }
+  if (!window.confirm(`Mark ${group.amount} ${group.symbol} to ${group.referrer} as paid?`)) return;
+  state.payoutBusy = true;
+  try {
+    await markReferralPaid(session, group.rewardIds, tx);
+    state.subscriptions = await loadSubscriptions(session);
+    state.error = '';
+  } catch (err) {
+    state.error = err.message || 'The payout could not be recorded.';
+  } finally {
+    state.payoutBusy = false;
+    paint();
+  }
 }
 
 async function createPassCode() {
