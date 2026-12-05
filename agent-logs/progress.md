@@ -1605,3 +1605,17 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Not verified:** at normal frame rates on real hardware; the shield raise in a browser (unit test only); gathering (chop, mine, fish) and stagger still show as standing on other screens; enchant glows and pets on other hunters not checked.
 
 **Commit / deploy:** f5381b7 pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged to main; server not deployed (the live server is still on PR #433).
+
+## 2026-12-05 — Offline play removed: the game is World 1 only
+
+**Task:** "get rid of the offline play all together"; everything depends on the online server.
+
+**Change (builder notes, failures and screenshots: `agent-logs/online-only-build.md`, `agent-logs/online-only-shots/`):** no guest or solo entry anywhere (title, world picker, hunter camp, settings, sign-in window, login queue); a remembered offline mode goes online; signed out always lands on sign-in; when the connection drops the hunt is held (`src/net/worldHold.js`: the game does not step, with Reconnect now / Leave hunt) instead of carrying on alone; `playAsGuest()` and `?debug=1`, `?mock=1`, `?mockwake=` work on the dev server only; production friends/party always use the World 1 backend. Server refusal text no longer mentions solo play.
+
+**Verification (merged tree with the swing/shield/gear change):** `npx vite build` ok; `npm test` 1144/1144; `node server/scripts/smoke.mjs` ok. Builder's browser checks: production build 11/11 (no guest control, forced guest cannot enter, debug flags inert), dev server with a local World 1 13/13 (hold freezes clock, hunter, monsters and progress for 9 s of input; resumes on reconnect), account path 4/4, dev entry 6/6; zero page errors.
+
+**Not verified:** the real sign-in -> Gate Pass -> World 1 path against live Supabase (unreachable from the sandbox); the hold card on phones; the friends/party backend change in a browser; `npm run test:persistence` (no persistence code changed).
+
+**Open product questions:** guest-only saves are no longer read and nothing imports them into an account; the whole game is now behind sign-in plus the paid Gate Pass; if World 1 is down nobody can play.
+
+**Commit / deploy:** pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged to main; not deployed.

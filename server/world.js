@@ -493,7 +493,7 @@ export class World {
     } catch (err) {
       if (session.helloTimer) clearTimeout(session.helloTimer);
       const code = err instanceof ProtocolError ? err.code : 'auth';
-      send(session.ws, errorFrame(code, err.message || 'Sign in to hunt online. Guests stay solo.'));
+      send(session.ws, errorFrame(code, err.message || 'Sign in to hunt online.'));
       session.ws.close();
       return;
     }
