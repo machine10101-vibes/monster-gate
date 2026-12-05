@@ -1,3 +1,4 @@
+import { enchantMods } from '../data/enchanting.js';
 import { strengthMultiplier } from '../data/combatStats.js';
 import { animatePet, buildPetModel } from '../world/petModels.js';
 import * as THREE from 'three';
@@ -315,6 +316,16 @@ export function skillMods(game) {
   mods.melee *= 1 + (gear.melee || 0);
   mods.ranged *= 1 + gear.ranged;
   mods.crit += gear.crit;
+  // Enchantments on the weapon in hand and the armor worn (src/data/enchanting.js).
+  const ench = enchantMods(pr.wornEnchants?.all || []);
+  mods.melee *= 1 + ench.melee;
+  mods.ranged *= 1 + ench.ranged;
+  mods.spell *= 1 + ench.spell;
+  mods.crit += ench.crit;
+  mods.hp += ench.hp;
+  mods.mana += ench.mana;
+  mods.stamina += ench.stamina;
+  mods.dr += ench.dr;
   const style = heldItem(game)?.style;
   const bookActive = pr.bookWorn && (style === 'staff' || style === 'wand');
   const wr = (id) => (style === id || (id === 'tome' && bookActive) ? pr.weaponRank(id) : 0);
@@ -347,6 +358,7 @@ export function skillMods(game) {
   }
   if (has('colossus')) mods.knock *= 1.25;
   applyTalentMods(mods, pr);
+  mods.haste += ench.haste;
   // Capstone buffs while they last.
   if (p.titanT > 0) mods.dr += 0.5;
   if (p.avatarT > 0) {

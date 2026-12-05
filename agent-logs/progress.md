@@ -1240,6 +1240,40 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 
 **Commit / deploy:** committed and pushed on `ccr-81a4e261-p4hmfr`; not merged, not deployed.
 
+## 2026-12-04 — All 17 two-handed swords resculpted
+
+**Task:** "improve on all of the two-handed sword visuals details they should look amazing" — every catalog weapon of type `twosword`: the nine smithed greatswords (copper to dragonite) and the eight monster blades (Fangreaver, Gloomreaver, Glacierfall, Volcanum's, Leviathan, Unbreakable, Tyrant's Jaw, Captain's Greatcutlass).
+
+**Change:** models and their swing visuals only. No stats, ids, recipes, drops, server or database change.
+- New `src/entities/greatswordKit.js`: shared sculpting kit. One hilt layout so both fists close on the grip of every sword; outlines as cell maps; blade thickness and paint driven by distance to the edge; turned pommels, grip wraps, inlays, gems, forged-steel paint.
+- New `src/entities/greatswordsMetal.js`: one sculpt per metal tier, each with its own outline and furniture. Before, all nine were the same 3,410-voxel model recoloured.
+- The eight monster blades rebuilt in their set files (`weaponsBudge.js`, `weaponsDusk.js`, `weaponsFrost.js`, `weaponsVolc.js`, `weaponsGrand.js`, `weaponsVark.js`, `weaponsRex.js`, `weaponsJungle.js`), each from its monster's own features.
+- `weaponModels.js`: the registry uses the new metal builder; the iron override and four generic greatsword entries that the set files already overrode are removed.
+- `player.js` `TRAIL_SPEC`: trail ends moved to the new guards and points; the nine smithed greatswords get their own trail (they used the short default blade trail). `skillfx.js` `SWING`: slash colours for the 14 greatswords that fell back to the default pale gold.
+- New `tests/greatswords.test.js` (5 tests): catalog coverage, weapon scale and 17 distinct silhouettes, length / pommel depth / detailed-mesh voxel limit, nothing but the grip inside either fist, and for each sword a trail that ends at the blade's point plus a slash colour.
+- Hotbar, gear panel and catalog pictures are 3D thumbnails of the model, so they follow. The 16x16 pixel icons in `src/ui/icons.js` are not drawn for weapons and were left alone.
+
+**Model cost (measured on the final tree):** 38,400–75,650 triangles each, average 53k (before: 31,692–77,902, average 44k); 4.7k–11.4k voxels against the 20k detailed-mesh limit; one-off sculpt time 6–38 ms per sword, cached per kind.
+
+**Verification:**
+- `npm run build`: passed (exit 0).
+- `npm test`: 981/981 (976 before, 5 new).
+- `node server/scripts/smoke.mjs`: "smoke ok: two clients on :32781, move + chat in sync, /healthz ok".
+- `npm run test:persistence`: not run, persistence is not touched.
+- Browser play-through (headless Chromium with software rendering against the dev server on the working tree, guest warrior), run three times with the Copper Greatsword, Glacierfall and the Captain's Greatcutlass: sword granted with `grantFound` and equipped with `wearPiece` (in hand and on the back); W moved the hunter; the roll started; `doAttack` gave a two-handed swing with the trail drawn that damaged a Gate Slime (27 -> 15 hp, killed outright, 27 -> 4 hp); a fatal hit brought up the faint card (count 10, "Oakhollow") and then the respawn at (72, 73) at full health with the sword still in hand; Mira's dialogue advanced the first quest to step 1 with 2 journal pages. No page errors, no console errors.
+- Renders: all 17 on before/after contact sheets (broadside and three-quarter); all 17 in the hunter's hands (front and side) and sheathed on the back in the running game; hotbar, gear and catalog thumbnails at 64 / 96 / 192 px; swing frames with the trail for six (Gloomreaver, iron, Volcanum's, Greatcutlass, Glacierfall, dragonite). The final tree re-rendered pixel-identical to the sheets those checks were made against.
+
+**Not verified:** frame rate on a real GPU or a phone with the heavier models; a World 1 session and the swords on other players' bodies (same model builder, not looked at); swing frames for the other eleven; the other fourteen swords in the play-through (thirteen need Strength a level-1 guest does not have, Fangreaver was simply not run; all fourteen were posed in hand by setting the held model directly).
+
+**Failures:** four entries added to `failures.md` (first-pass renders reworked, a mistimed swing capture, one over-strict new test assertion, the faint wait in the play-through harness). All resolved.
+
+**Reflection (latest 15 failure entries reviewed):** five of them are one-off browser harnesses failing on their own assumptions, not on the game (Tide Ledger DevTools timeout, Varkarn den page reload, storage right-click window, and this task's swing capture and faint wait). The repository's own gameplay smoke, `tools/combat-browser-smoke.mjs`, cannot be used as it stands: it needs a puppeteer install the container does not have, and it waits 10 s for a respawn that now takes at least 11.6 s (1.6 s fall + 10 s countdown; 27 s at the 2 fps of software rendering). Reading only; the tool was not run.
+- **Proposal (needs human approval; nothing applied):** make that tool the maintained browser smoke. (1) Use the pre-installed Playwright when `PUPPETEER_MODULE` is unset. (2) Wait for the faint card, then for the respawn, with limits scaled to a measured frame time. (3) Add `npm run test:browser` and list it under AGENTS.md "Verification commands" as the check for movement, attack, evade, quest progress and village.
+- **Evidence:** this session's Playwright port of it passed three times in about two minutes each once the faint wait was corrected.
+- **Verification plan:** run the updated tool in this container (headless, software rendering) and on a developer machine; require "BROWSER SMOKE PASS" on an unchanged tree before relying on it.
+
+**Commit / deploy:** committed and pushed on `ccr-80cef709-3xdis5`; no pull request, not merged, not deployed.
+
 ## 2026-12-04 — Published live gear and class skill relay
 - PR #431 merged to main (merge commit 31b84aed). Render deploy dep-dc99tkmq1p3s73cvavbg triggered; status build_in_progress when logged.
 - Re-verified after merging main: vite build ok, npm test 976/0, smoke ok.
@@ -1457,3 +1491,46 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - Not run: `npm run test:persistence` (player saves untouched).
 
 **Commit:** see git log on `ccr-81a4e261-p4hmfr`. **Deployment:** not published.
+
+## 2026-12-04 — Hunter Enchanting skill, window, trainer and gear visuals
+
+**Task:** new Enchanting stat (1-99); enchantments from level 1 to 99 with buffs, abilities and procs; an Enchanting window opened from the Enchanting tile on the Stats page to enchant gear from the bag; an Enchanting Trainer who teaches enchantments for gold as Enchanting rises; a visual animation per enchantment on the gear (Vampiric = blood dripping from the weapon).
+
+**Change:** `src/data/enchanting.js` (43 enchantments: 22 weapon, 21 armor, levels 1-99; stat buffs, lifesteal, on-hit procs, when-struck guards, regeneration, Phoenix cheat-death; learn/bind gold, XP, caps). `src/data/gathering.js` (Enchanting skill), `src/ui/icons.js` (icon), `src/systems/progress.js` (`enchantsKnown`, `enchants` gear->enchant, learn/bind/normalize; tossing a piece drops its enchant), `src/systems/skillcast.js` (stat mods), `src/systems/enchanting.js` (procs, guards, regen, Phoenix, state), `src/systems/enchantFx.js` (particle styles on the blade / around the body), `src/ui/enchanting.js` (window with animated 2D preview, trainer panel), `src/ui/stats.js`, `src/ui/hud.js`, `src/ui/itemTip.js` (enchant line on item cards), `src/main.js` (hit hook, tick, trainer service), `src/entities/player.js` (guards, barrier, Phoenix, move speed), `src/entities/ambient.js` + `src/world/world.js` (Ysolde Runewright at 68.0, 81.6, Oakhollow), `src/style.css`. Tests: new `tests/enchanting.test.js` (11); `tests/combat-stats.test.js` lists Enchanting as local-only XP like Spirit and Fletching.
+
+**Verification:** `npx vite build` passed; `npm test` 987/987; smoke ok. Browser (guest, ?debug=1, Playwright + swiftshader): move/evade/attack ok; talked to the trainer (panel opened), learned three enchantments through the buttons, a level-99 one refused ("Needs Enchanting 99."); Stats tile opened the Enchanting window; Vampiric bound to the worn blade through the UI (gold and XP changed, state live); 30 hits on a monster landed procs and lifesteal healed; Godslayer + Phoenix bound; a 999 blow at 1 hp left the hunter alive at 8 hp; 0 page errors. Screenshots in `agent-logs/enchanting-verification/`.
+
+**Not verified / limits:** at the game's top-down zoom the in-world blood drops are small (clearly visible in the window preview); other players do not see enchant visuals (not sent over the network); enchantments live in the hunt save (account roster), not the World 1 server character schema; touch layout not checked; balance numbers are first-pass.
+
+**Commit / deploy:** committed and pushed on `claude/hunter-enchantment-system-dmd2ji`; not merged, not deployed.
+
+## 2026-12-04 — Published: swords, Casindora, smithies, admin pages, Enchanting
+- PR #432 merged to main (merge commit d51d5aa8) at the user's request ("grab all of the updates, merge and publish"). Merged: `ccr-80cef709-3xdis5` (17 swords), `ccr-81a4e261-p4hmfr` (Casindora, smithies, trainer camps, admin pages, Varkarn drops), `claude/hunter-enchantment-system-dmd2ji` (Enchanting). Conflicts in logs, `ambient.js` and `world.js` resolved by keeping both sides (trainer camps plus the Enchanting Trainer).
+- NOT merged: `ccr-d039e19a-ie5asf` (hunter walk/run, sheathing) conflicts with the keyed remote-hunter animation in `src/entities/remote.js` (4 hunks); needs a design decision. Older November branches and open PRs left alone.
+- Verified on the merged tree: build ok, npm test 1026/1026, persistence 41/41, server smoke ok. Browser play-through not re-run on the merge.
+- NOT applied: migration `20261204180000_world_reward_varkarn_drops.sql` (Varkarn drops not grantable in World 1 until applied); admin edge function not redeployed. Both need approval.
+
+## 2026-12-04 14:38 UTC — Hunter movement, sheathing and leg gap
+
+**Task:** make all hunter movement smooth and human (walking, holding, sheathing and drawing weapons) and leave a small gap between the legs.
+
+**Change:**
+- `src/entities/hunterGait.js` (new): one walk/run cycle with a planted and a swinging phase per leg, knee loading and folding, pelvis turn, dip and sway, flight in a run, arms a beat behind the legs. Stride rate now depends on speed (`gaitRate`). Used by `player.js` and `remote.js`; other players' arms used to swing with the same-side leg.
+- `src/entities/player.js`: sheathing is now a motion (`tickStow`, 0.85 s): the hand carries the weapon to the hip or over the shoulder, seats it, comes back; the torso and head follow. A draw eases the hand away from the carry (0.32 s, faster into an attack; from the back the wind-up is the draw). Attacks, rolls, blocks and drinks interrupt it. Gameplay timing is unchanged: the weapon is in hand the instant an attack starts.
+- `src/entities/humanoid.js`, `hunterArms.js`: `carriedGrip`, `reachCarried`, `seatCarried`, `settleCarried`.
+- `src/entities/hunterReal.js`, `humanoid.js`: hip joints 4.9 voxels out (was 3.6) and the inner column of wraps and plates trimmed; measured gap 0.04-0.12 units bare and in iron.
+- `tests/hunter-motion.test.js` (new, 6 tests); `tests/weapon-rig.test.js` now ticks the draw like the game loop.
+
+**Verification:** `npm test` 982/982; `npm run build` passed; `node server/scripts/smoke.mjs` ok. Rendered the hunter in headless Chromium on a preview page (not committed): front view of four classes shows the gap; side strips of walk and run; sheathing sequences for sword (hip) and greatsword (back); seat frame for twin blades, bow, spear, hammer, scythe, crossbow, maul; a draw from the hip.
+
+**Not verified:** the live game in a browser (movement, attack, evade, quest, village by hand) — only the preview page and tests. Feel in motion at real frame rate was judged from still frames, not video. Draw-into-attack was seen only as a draw in idle (the preview's stub game could not start an attack); the attack path is covered by `weapon-rig.test.js`.
+
+**Known limits:** planted feet still slide about 0.2 of ground speed. Other players do not see the sheathing motion: the wire sends `held: 'blade'` when the hand is empty (`worldView.js`), so a sheathed hunter shows a basic blade in hand to others; fixing that touches the protocol and was left alone.
+
+**Commit / deploy:** committed and pushed on `ccr-d039e19a-ie5asf`; not merged, not deployed.
+
+## 2026-12-04 — Varkarn migration applied; hunter walk/run and sheathing folded in
+- **Migration:** `world_reward_varkarn_drops` (`20261204180000`) applied to Supabase project Monster Gate on the user's instruction; `apply_migration` returned success and `list_migrations` now lists it (`20261204161126`). Function-only change: `varkarnhammer` and `varkarncape` join the gear `grant_world_reward` allows. Live drop not rolled.
+- **Folded in `ccr-d039e19a-ie5asf`** (new gait in `hunterGait.js`, arm and sheathing motions, `hunter-motion` tests) on the user's instruction. Only `src/entities/remote.js` conflicted: the gait is now the walking and running baseline of other hunters (arms, legs, knees, pelvis, torso); while a skill cast or a weapon combo plays, its keyed channels override the legs, knees, hips and torso as before, and the gait resumes after.
+- **Verified on the merged tree:** build ok; `npm test` 1032/1032; server smoke ok; headless gameplay play-through passed again (equip, move, roll, damaging swing with trail, faint and respawn, quest talk; no page or console errors). A remote hunter driven in the real game: walk and run swing the legs about ±0.5–0.6 rad with knee fold, a keyed swing drives the right arm to -2.2 rad at the hit, a cast plays its keys, the gait returns afterwards, no NaN in any bone angle.
+- **Not verified:** how the new gait looks (screenshots of it not reviewed); two real clients side by side on World 1; the admin edge function is still not redeployed (needs approval).

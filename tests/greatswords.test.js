@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buildWeaponVoxels, WEAPON_SIZE } from '../src/entities/weaponModels.js';
+import { GEAR } from '../src/data/catalog.js';
+import { METALS } from '../src/data/metals.js';
+import { HILT } from '../src/entities/greatswordKit.js';
+
+const src = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const GREATSWORDS = GEAR.filter((g) => g.wtype === 'twosword').map((g) => g.held);
+const GLOW = 1 << 25;
+
+const models = new Map();
+function model(kind) {
+  if (!models.has(kind)) models.set(kind, buildWeaponVoxels(kind));
+  return models.get(kind);
+}
+
+/** Every filled voxel of a model, in weapon voxels from the grip. */
+function* voxels(kind) {
+  const { M, ox, oy, oz } = model(kind);
+  for (let z = 0; z < M.sz; z++)
+    for (let y = 0; y < M.sy; y++)
+      for (let x = 0; x < M.sx; x++) {
+        const v = M.data[x + M.sx * (y + M.sy * z)];
+        if (v) yield { x: x - ox, y: y - oy, z: z - oz, glow: !!(v & GLOW) };
+      }
+}
+
+test('the catalog lists every two-handed sword this suite covers', () => {
+  assert.equal(GREATSWORDS.length, 17);
+  for (const m of METALS) assert.ok(GREATSWORDS.includes(`${m.id}greatsword`), `${m.id} greatsword`);
+});
+
+test('every two-handed sword is sculpted at weapon scale and no two share a silhouette', () => {
+  const seen = new Map();
+  for (const kind of GREATSWORDS) {
+    const m = model(kind);
+    assert.ok(m?.M?.data?.some(Boolean), `${kind} builds`);
+    assert.equal(m.size, WEAPON_SIZE, `${kind} scale`);
+    let filled = 0;
+    for (let i = 0; i < m.M.data.length; i++) if (m.M.data[i]) filled++;
+    const sig = `${m.M.sx}x${m.M.sy}x${m.M.sz}:${filled}`;
+    assert.ok(!seen.has(sig), `${kind} shares a silhouette with ${seen.get(sig)}`);
+    seen.set(sig, kind);
+  }
+});
+
+test('two-handed swords fit the swing animations and the detailed mesher', () => {
+  const limit = Number(/const GEAR_HD_LIMIT = (\d+);/.exec(src('src/entities/humanoid.js'))[1]);
+  for (const kind of GREATSWORDS) {
+    let top = -Infinity;
+    let butt = Infinity;
+    let solid = 0;
+    for (const v of voxels(kind)) {
+      top = Math.max(top, v.z + 1);
+      butt = Math.min(butt, v.z);
+      if (!v.glow) solid++;
+    }
+    assert.ok(top * WEAPON_SIZE > 1.6 && top * WEAPON_SIZE < 2.0, `${kind} reaches ${(top * WEAPON_SIZE).toFixed(2)}m`);
+    assert.ok(butt * WEAPON_SIZE > -0.65, `${kind} pommel at ${(butt * WEAPON_SIZE).toFixed(2)}m`);
+    // The support hand sits 0.2 m below the grip, and only looks for it on a hilt that runs this far down.
+    assert.ok(butt <= -20, `${kind} hilt ends at ${butt}, too short for the second hand`);
+    assert.ok(solid <= limit, `${kind} has ${solid} voxels, over the detailed mesh limit`);
+  }
+});
+
+test('nothing but the grip passes through either fist', () => {
+  // The right fist closes on the origin and the left a fist's width under the riser.
+  const fists = [[-4, 4], [HILT.riser - 10, HILT.riser - 2]];
+  for (const kind of GREATSWORDS) {
+    for (const v of voxels(kind)) {
+      if (!fists.some(([lo, hi]) => v.z >= lo && v.z <= hi)) continue;
+      const r = Math.hypot(v.x + 0.5, v.y + 0.5);
+      // A knuckle bow may pass outside the fingers; anything nearer than that must be the grip itself.
+      assert.ok(r <= 3.4 || r >= 5, `${kind} has a voxel ${r.toFixed(1)} from the grip at z ${v.z}`);
+    }
+  }
+});
+
+test('each two-handed sword has its own swing trail and slash colour', () => {
+  const player = src('src/entities/player.js');
+  const fx = src('src/systems/skillfx.js');
+  for (const kind of GREATSWORDS) {
+    const trail = new RegExp(`\\b${kind}: \\{ b: \\[[^\\]]+\\], t: \\[([^\\]]+)\\]`).exec(player);
+    assert.ok(trail, `${kind} has no trail`);
+    // The trail must end at the point of the blade it follows.
+    const tipZ = Number(trail[1].split(',')[2]);
+    let top = -Infinity;
+    for (const v of voxels(kind)) top = Math.max(top, v.z + 1);
+    assert.ok(Math.abs(tipZ - top * WEAPON_SIZE) < 0.06, `${kind} trail ends at ${tipZ}m, blade at ${(top * WEAPON_SIZE).toFixed(2)}m`);
+    assert.match(fx, new RegExp(`\\b${kind}: \\{ c: 0x`), `${kind} has no slash colour`);
+  }
+});

@@ -21,6 +21,7 @@ import { grandioseStaffVoxels } from './weaponsGrandiose.js';
 import { capeVoxels } from './capes.js';
 import { varkWeapons, VARK_THEME } from './weaponsVark.js';
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
+import { metalGreatsword } from './greatswordsMetal.js';
 import { rexWeapons } from './weaponsRex.js';
 import { kingAxeVoxels } from './weaponsKing.js';
 import { volcanumWingVoxels, volcanumHeartVoxels } from './weaponsVolcanum.js';
@@ -444,22 +445,14 @@ const SWORDS = {
     sword(THEMES.dark, { guardHalf: 11, sweep: 5, cap: 'fang', gem: THEMES.dark.glow2, pgem: THEMES.dark.glow2, b: { z1: 93, w0: 10, curve: 10, exp: 2.2, fuller: 'glow', glowEvery: 5, runes: 7, tip: 0.74 } }),
   volcsword: () =>
     sword(THEMES.volcanum, { guardHalf: 11, sweep: 5, cap: 'fang', gem: THEMES.volcanum.glow2, pgem: THEMES.volcanum.glow2, b: { z1: 96, w0: 11, curve: 8, exp: 2.1, fuller: 'glow', glowEvery: 4, serr: 5, tip: 0.74 } }),
-  volcgreatsword: () =>
-    sword(THEMES.volcanum, { g0: -10, g1: 28, gr: 2.4, guardHalf: 16, sweep: 6, cap: 'fang', pommel: 'claw', gem: THEMES.volcanum.glow2, pgem: THEMES.volcanum.glow2, b: { z1: 124, w0: 15, curve: 8, exp: 2.2, fuller: 'glow', glowEvery: 4, serr: 5, tip: 0.78 } }),
   volcdual: () =>
     sword(THEMES.volcanum, { g0: -4, g1: 8, gr: 1.8, guardHalf: 8, sweep: 4, cap: 'fang', pommel: 'ball', pgem: THEMES.volcanum.glow2, b: { z1: 64, w0: 7, curve: 14, exp: 1.7, tip: 0.5, thick: 2, fuller: 'glow', glowEvery: 4 } }),
   yetisword: () =>
     sword(THEMES.frost, { guardHalf: 11, sweep: 4, cap: 'fang', pommel: 'claw', gem: THEMES.frost.glow2, pgem: THEMES.frost.glow2, b: { z1: 94, w0: 11, curve: 8, exp: 2, fuller: 'glow', glowEvery: 4, serr: 6, tip: 0.76 } }),
-  yetigreatsword: () =>
-    sword(THEMES.frost, { g0: -10, g1: 28, gr: 2.4, guardHalf: 16, sweep: 5, cap: 'fang', pommel: 'claw', gem: THEMES.frost.glow2, pgem: THEMES.frost.glow2, b: { z1: 122, w0: 15, curve: 6, exp: 2.2, fuller: 'glow', glowEvery: 5, serr: 6, tip: 0.8 } }),
   yetidual: () =>
     sword(THEMES.frost, { g0: -4, g1: 8, gr: 1.8, guardHalf: 8, sweep: 3, cap: 'fang', pommel: 'claw', pgem: THEMES.frost.glow2, b: { z1: 64, w0: 7, curve: 14, exp: 1.7, tip: 0.5, thick: 2, fuller: 'glow', glowEvery: 5, serr: 5 } }),
   budgeblade: () =>
     sword(THEMES.budge, { g1: 12, guardHalf: 10, cap: 'fang', pommel: 'horn', gem: THEMES.budge.glow, pgem: THEMES.budge.glow, b: { z1: 92, w0: 10, fuller: 'glow', glowEvery: 6, serr: 7, tip: 0.8 } }),
-  budgegreatsword: () =>
-    sword(THEMES.budge, { g0: -10, g1: 28, gr: 2.4, guardHalf: 16, cap: 'fang', pommel: 'claw', gem: THEMES.budge.glow, pgem: THEMES.budge.glow, b: { z1: 116, w0: 14, fuller: 'glow', glowEvery: 5, serr: 6, tip: 0.82 } }),
-  darkgreatsword: () =>
-    sword(THEMES.dark, { g0: -10, g1: 28, gr: 2.4, guardHalf: 16, sweep: 7, cap: 'fang', pommel: 'claw', gem: THEMES.dark.glow2, pgem: THEMES.dark.glow2, b: { z1: 120, w0: 14, curve: 12, exp: 2.4, fuller: 'glow', glowEvery: 5, runes: 8, tip: 0.76 } }),
   budgedual: () =>
     sword(THEMES.budge, { g0: -4, g1: 8, gr: 1.8, guardHalf: 7, cap: 'ball', pommel: 'horn', pgem: THEMES.budge.glow, b: { z1: 62, w0: 7, curve: -10, exp: 1.8, tip: 0.5, thick: 2, fuller: 'glow', glowEvery: 5, serr: 0 } }),
   darkdual: () =>
@@ -1217,7 +1210,7 @@ const BUILDERS = {
     const T = THEMES[m.id] || THEMES.iron;
     return [
       [`${m.id}sword`, () => sword(T, { guardHalf: 8, b: { z1: 86, w0: 9, tip: 0.82 } })],
-      [`${m.id}greatsword`, () => sword(T, { guardHalf: 12, b: { z1: 108, w0: 12, tip: 0.78 } })],
+      [`${m.id}greatsword`, () => metalGreatsword(KIT, m)],
       [`${m.id}spear`, () => spear(T, false)],
       [`${m.id}hammer`, () => metalHammer(T)],
       [`${m.id}onehammer`, () => metalHandHammer(KIT, T)],
@@ -1225,7 +1218,6 @@ const BUILDERS = {
     ];
   })),
   ironsword: () => sword(THEMES.iron, { guardHalf: 8, b: { z1: 86, w0: 9, tip: 0.82 } }),
-  irongreatsword: () => sword(THEMES.iron, { guardHalf: 12, b: { z1: 108, w0: 12, tip: 0.78 } }),
   ironspear: () => spear(THEMES.iron, false),
   ironhammer: ironHammer,
   pick: ironPick,

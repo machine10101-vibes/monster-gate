@@ -1056,6 +1056,8 @@ export class World {
       dalla: { x: 77, z: 83.8 },
       // Oakhollow's class trainers each keep a camp on the outskirts (src/world/trainerCamps.js).
       ...buildTrainerCamps(this),
+      // The Enchanting Trainer, on the cobbles south-west of the well.
+      otr_enchanter: { x: 68.0, z: 81.6 },
     };
   }
 

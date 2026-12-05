@@ -558,6 +558,38 @@
 - **Retry reason:** second attempt used the game's own open call; same result.
 - **Outcome:** unresolved; storage card reported as unverified in the browser.
 
+## 2026-12-04 ~14:55–15:30 UTC — Two-handed sword resculpt, first-pass renders (iterations 1–2)
+- **Task:** improve the visuals of all 17 two-handed swords.
+- **Attempted approach:** sculpted each sword on the shared kit with colours taken straight from the monster and metal themes, then reviewed contact sheets and in-hand shots.
+- **Exact error:** none thrown. The renders showed: Gloomreaver's scale back too stripy, its runes unreadable and the pommel crystal floating; Glacierfall too noisy and its crack reading as a dark chain; Volcanum's lava reading as cream paste; Varkarn's ivory swamping the chitin; Leviathan's nacre washed out and its scales bricky; Tyrant's Jaw teeth too thin with oversized gums; the Captain's steel too pale with a broken blued spine and gold line.
+- **Root cause:** colours were chosen by their painted value, not by how they render: under the catalog and game lights with AgX, mid tones come out about 1.4x brighter and highlights flatten near 200, so pale theme colours wash out and unlit glow voxels go white. Several details were also finer or higher in contrast than the sword's size on screen can carry.
+- **Retry reason:** the renders did not meet "should look amazing"; each fix was a local repaint or reshape.
+- **Outcome:** resolved in two passes (blade flats painted at luminance 80–130, deeper saturated glow colours, calmer larger patterns, fatter teeth and so on) and re-rendered. Next time measure a painted swatch under the real lights before sculpting.
+
+## 2026-12-04 ~15:35 UTC — Swing-trail capture missed the trail (iteration 1)
+- **Task:** show the swing trails spanning the new blades in the running game.
+- **Attempted approach:** started an attack from the harness and took screenshots on a fixed timer.
+- **Exact error:** none thrown; every frame was captured at swing time t <= 0.33, before the hit at t = 0.46, so no trail was on screen.
+- **Root cause:** under software rendering a frame takes about half a second, so wall-clock timers do not line up with the game's swing clock.
+- **Retry reason:** the capture proved nothing about the trails.
+- **Outcome:** rewrote the capture to sample on the swing's own clock (t = 0.3, 0.42, 0.5, 0.58, 0.68, checked every animation frame). Trails drawn tip to guard on the six swords sampled. Resolved.
+
+## 2026-12-04 15:44 UTC — New greatsword test: hilt-thickness assertion (verification iteration 1)
+- **Task:** tests for the resculpted two-handed swords (`tests/greatswords.test.js`).
+- **Attempted approach:** besides the fist-zone check, asserted that every voxel between the pommel and two voxels under the guard lies within radius 3.4 of the grip or within |y| <= 2.
+- **Exact error:** `# pass 4 # fail 1` — `AssertionError: 'yetigreatsword hilt is too thick at z 5'` at `tests/greatswords.test.js:78`.
+- **Root cause:** the assertion was stricter than the requirement. Glacierfall's fur ruff hangs from the guard down to z 5, one voxel above the right fist (z -4..4); nothing is wrong with the model. The real requirement, that nothing but the grip passes through either fist, is the first assertion, and it passed for all 17.
+- **Retry reason:** remove the invented constraint, keep the one that encodes the requirement.
+- **Outcome:** extra loop deleted; file passes 5/5 and the full suite 981/981. Resolved.
+
+## 2026-12-04 15:50–15:55 UTC — Gameplay browser smoke: faint and respawn step timed out (verification iterations 2–3)
+- **Task:** headless play-through with a two-handed sword equipped (equip, move, evade, attack, faint and respawn, village quest talk).
+- **Attempted approach:** Playwright port of `tools/combat-browser-smoke.mjs` against the dev server; after the fatal hit, waited 15 s for `player.dead` to clear (iteration 2), then 15 s for the faint card to show (iteration 3).
+- **Exact error:** `page.waitForFunction: Timeout 15000ms exceeded.` at the faint step, both times. Equip, movement, evade and the attack had already passed.
+- **Root cause:** harness assumption, not the game. Fainting is no longer a flat 2.8 s timer: the hunter falls (the card waits for 1.1 s of game time, in 100 ms timer steps counted up to a nominal 4 s), then the card counts 10 s down. Headless software rendering ran at 493 ms per frame, so the card appeared after 17.1 s and the respawn came at 27.3 s. `tools/combat-browser-smoke.mjs` still waits 10 s and its comment still names the 2800 ms timer; by reading the code (not run: it needs a puppeteer install) it cannot pass that step, since the fall plus countdown is at least 11.6 s.
+- **Retry reason:** the check itself was sound, only the wait was wrong; measured the frame time and waited on the card, then on the respawn, with longer limits.
+- **Outcome:** iteration 4 passed end to end (see the progress log). Side observation, not changed: the "4 s at most" fall wait in `showFaint` counts timer ticks, so at about 2 fps it lasted 17 s.
+
 ## 2026-12-04 — Task J: one test failed once in the full suite
 - **Task:** verify the admin restyle and hunter editor.
 - **Iteration:** 1.
@@ -684,3 +716,18 @@
 - **Root cause:** the input handler refreshes card subtitles only in the monsters section (for a monster's level). It does not redraw the list, so typing is not interrupted.
 - **Retry reason:** found by the browser check.
 - **Outcome:** fixed. The same in-place refresh now runs for gear `reqSmith` edits. A re-check read `Smithing 55`.
+
+## 2026-12-04 — Hunter Enchanting skill, iteration 1
+- **Task:** add the Enchanting skill (levels 1-99), enchantment window, Enchanting Trainer and gear visuals.
+- **Attempted approach:** added `enchanting` to `SKILL_ORDER` and ran `npm test`.
+- **Exact error:** `not ok 179 - the World 1 database migration only adds Attack and Defense to the XP skills` (`enchanting can be granted`).
+- **Root cause:** the test requires every skill in `SKILL_ORDER` to be grantable by the World 1 reward function unless listed as local-only; Enchanting is trained only on the client, like Spirit and Fletching.
+- **Retry reason:** added `enchanting` to the test's `LOCAL_ONLY` set (no database change; the server never grants Enchanting XP).
+- **Outcome:** resolved on the next run.
+
+## 2026-12-04 14:38 UTC — Hunter movement, sheathing and leg gap, iterations 1-4
+- **Task:** smoother, more human hunter movement (walk, run, holding, sheathing and drawing) and a small gap between the legs.
+- **Iteration 1 — attempted approach:** new shared gait (`hunterGait.js`) driven through the existing leg springs. **Exact error:** measured planted foot moving forward at about 0.5 of ground speed. **Root cause:** leg springs at 26 rad/s lag and flatten a 13 rad/s stride; hip-to-ankle length is 0.75, not 0.87, so the sweep was shorter than planned. **Retry reason:** stiffen leg springs only while striding and match stride rate to speed. **Outcome:** slide 0.19-0.25 of ground speed in `tests/hunter-motion.test.js`.
+- **Iteration 2 — attempted approach:** IK the hand to the stowed weapon's grip. **Exact error:** hip sheathing put a straight arm through the chest; `budgegreatsword hand 0.297 from the stowed grip`. **Root cause:** the opposite hip and the back carry are out of the arm's reach. **Retry reason:** bring the hip scabbard forward to a meeting point and seat the weapon where the hand actually is, then slide it home. **Outcome:** resolved.
+- **Iteration 3 — exact error:** `npm test` 981/982, `orcblade step 1 frame 0: primary grip enters chest`, then `budgebow step 1 frame 1`, then `raptorsaber step 1 frame 0` in `tests/weapon-rig.test.js`. **Root cause:** three separate things: the test never ticked the draw so the hand stayed at the scabbard; easing a hand from behind the shoulder during a swing passes through the body; a draw reused the previous weapon's carry position. **Retry reason:** tick the draw in the test as the game loop does, skip the back-carry ease during attacks, key the carry position to the weapon, and move the hip meeting point clear of chest armour. **Outcome:** 982/982.
+- **Unverified in this entry:** nothing was skipped or disabled to get green.

@@ -7,6 +7,7 @@ import { comboStep, sampleStep } from './attackCombos.js';
 import { lookOptions } from '../systems/roster.js';
 import { SKILL_POSES, samplePose } from './skillPoses.js';
 import { dropRemoteFx, playRemoteSwingFx, remoteWeapon, tickRemoteFx } from '../net/remoteFx.js';
+import { gait, gaitRate } from './hunterGait.js';
 
 const REMOTE_MELEE = { kind: 'melee' };
 const REMOTE_BOW_PARENT = new THREE.Quaternion();
@@ -247,10 +248,13 @@ export class RemoteHunter {
       this.obj.position.set(this.x, this.y, this.z);
       this.obj.rotation.y = this.yaw;
     }
-    this.cycle += dt * (2 + this.move * 6);
+    // `move` is the sender's stride amount: 1 is a full run at 4.7 units a second.
+    this.cycle += dt * (this.move * 4.7 * gaitRate(this.move) + 0.01);
     const m = this.model;
-    const walk = Math.sin(this.cycle);
     const mv = this.state === 2 || this.state === 3 ? 0 : this.move;
+    const step = gait(this.cycle, mv);
+    const walk = step.arm;
+    const armSwing = step.arm * (0.38 + 0.24 * step.run);
     const guarding = this.state === 0 && this.heldKind && !(this.castT > 0);
     const spear = this.heldFamily === 'spear' && (guarding || this.state === 1) && !(this.castT > 0);
     const dual = guarding && DUAL_KINDS.has(this.heldKind);
@@ -258,9 +262,9 @@ export class RemoteHunter {
     let crossbowPose = null;
     // Extra keyed channels (elbows, torso, legs, weapon) of a skill's or a weapon combo's own animation.
     let kp = null;
-    let armR = (guarding ? -1.08 : -0.85) - walk * 0.25 * mv;
-    let armL = (dual ? -0.97 : 0) + walk * 0.7 * mv;
-    const leg = walk * 0.8 * mv;
+    // Each arm swings against the leg on its own side.
+    let armR = (guarding ? -1.08 : -0.85) + armSwing * 0.45;
+    let armL = (dual ? -0.97 : 0) - armSwing * (dual ? 0.5 : 1.25);
     if (this.state !== 1) {
       this.swingU = 0;
       this.swingDone = false;
@@ -279,7 +283,7 @@ export class RemoteHunter {
           armRz: mix(0, v.armRz), armLz: mix(-0.04, v.armLz),
           eR: mix(0.14, v.eR), eL: mix(0.14, v.eL),
           torso: mix(0, v.yaw), lean: mix(0, v.lean), tilt: mix(0, v.tilt),
-          legL: mix(leg, v.legL, legW), legR: mix(-leg, v.legR, legW),
+          legL: mix(step.legL, v.legL, legW), legR: mix(step.legR, v.legR, legW),
           crouch: mix(0, v.crouch, legW), spin: v.spin || 0, hop: (v.hop || 0) * legW,
         };
       } else {
@@ -351,7 +355,7 @@ export class RemoteHunter {
     // A keyed swing follows its clip closely so the hands arrive on the contact frame.
     const s = Math.min(1, dt * (kp?.snap ? 30 : 14));
     const elbowR = kp?.eR ?? (guarding ? 0.72 : this.state === 1 ? 0.38 : 0.14);
-    const elbowL = kp?.eL ?? (dual ? 0.65 : 0.14 + Math.max(0, -walk) * 0.35 * mv);
+    const elbowL = kp?.eL ?? (dual ? 0.65 : 0.14 + step.amount * (0.12 + 0.5 * step.run + 0.5 * Math.max(0, step.arm)));
     const armRz = kp ? kp.armRz || 0 : guarding ? 0.21 : 0;
     const armLz = kp ? kp.armLz || 0 : dual ? -0.22 : -0.04;
     m.armR.rotation.set(m.armR.rotation.x + (armR + elbowR - m.armR.rotation.x) * s, 0, m.armR.rotation.z + (armRz - m.armR.rotation.z) * s);
@@ -360,33 +364,38 @@ export class RemoteHunter {
     m.elbowL.rotation.x += (-elbowL - m.elbowL.rotation.x) * s;
     // A crouch folds hips and knees together, as on the local hunter.
     const flex = kp?.crouch > 0 ? Math.acos(Math.min(1, Math.max(0.2, 1 - kp.crouch / 0.72))) : 0;
-    const legL = (kp?.legL ?? leg) - flex;
-    const legR = (kp?.legR ?? -leg) - flex;
-    m.legL.rotation.x += (legL - m.legL.rotation.x) * s;
-    m.legR.rotation.x += (legR - m.legR.rotation.x) * s;
-    // Knees bend through the forward swing, feet stay flat, elbows and hands follow the arms.
-    const knL = (kp?.attack ? 0.1 + Math.abs(kp.legL) * 0.45 : Math.max(0, -Math.cos(this.cycle)) * 0.9 * mv) + flex * 2;
-    const knR = (kp?.attack ? 0.1 + Math.abs(kp.legR) * 0.45 : Math.max(0, Math.cos(this.cycle)) * 0.9 * mv) + flex * 2;
+    // The stride follows its curve closely so the planted foot keeps pace with the ground; a keyed clip sets its own pace.
+    const ls = kp ? s : Math.min(1, dt * 40);
+    const legL = (kp?.legL ?? step.legL) - flex;
+    const legR = (kp?.legR ?? step.legR) - flex;
+    m.legL.rotation.x += (legL - m.legL.rotation.x) * ls;
+    m.legR.rotation.x += (legR - m.legR.rotation.x) * ls;
+    // Knees follow the stride, or bend through a keyed swing; feet stay flat, elbows and hands follow the arms.
+    const knL = (kp?.attack ? 0.1 + Math.abs(kp.legL) * 0.45 : step.kneeL) + flex * 2;
+    const knR = (kp?.attack ? 0.1 + Math.abs(kp.legR) * 0.45 : step.kneeR) + flex * 2;
     if (m.kneeL) {
-      m.kneeL.rotation.x += (knL - m.kneeL.rotation.x) * s;
-      m.kneeR.rotation.x += (knR - m.kneeR.rotation.x) * s;
+      m.kneeL.rotation.x += (knL - m.kneeL.rotation.x) * ls;
+      m.kneeR.rotation.x += (knR - m.kneeR.rotation.x) * ls;
     }
     if (m.ankleL) {
       m.ankleL.rotation.x = -(m.legL.rotation.x + m.kneeL.rotation.x) + m.kneeL.rotation.x * 0.45;
       m.ankleR.rotation.x = -(m.legR.rotation.x + m.kneeR.rotation.x) + m.kneeR.rotation.x * 0.45;
     }
     if (m.wristL) m.wristL.rotation.x += (-m.armL.rotation.x * 0.3 - m.wristL.rotation.x) * Math.min(1, dt * 8);
-    if (kp && m.kneeL && m.thigh) {
-      // Keep the feet on the ground whatever the legs are doing.
-      const depth = (th, kn) => m.thigh * Math.cos(th) + m.shin * Math.cos(th + kn);
-      m.hip.position.y = Math.max(depth(m.legL.rotation.x, m.kneeL.rotation.x), depth(m.legR.rotation.x, m.kneeR.rotation.x));
-    } else m.hip.position.y = m.hipY + Math.abs(Math.sin(this.cycle)) * 0.03 * mv;
-    const guardYaw = spear ? SPEAR_STANCE_YAW + (spearPose?.ty || 0) * 0.28
+    // The hips ride on whichever leg reaches the ground, turn with the stride and dip toward the swinging leg;
+    // a keyed clip drives its own torso and keeps only the ground contact.
+    const depth = (leg, knee) => m.thigh * Math.cos(leg.rotation.x) + m.shin * Math.cos(leg.rotation.x + knee.rotation.x);
+    const gk = kp ? 0 : 1;
+    m.hip.position.y = (m.kneeL ? Math.max(depth(m.legL, m.kneeL), depth(m.legR, m.kneeR)) : m.hipY) + step.flight * gk;
+    m.hip.position.x = step.sway * gk;
+    m.hip.rotation.y += (step.pelvisYaw * gk - m.hip.rotation.y) * s;
+    m.hip.rotation.z += (step.pelvisList * gk - m.hip.rotation.z) * s;
+    const guardYaw = (spear ? SPEAR_STANCE_YAW + (spearPose?.ty || 0) * 0.28
       : crossbowPose ? CROSSBOW_STANCE_YAW * (crossbowPose.aim || 0)
-        : kp?.torso || 0;
+        : kp?.torso || 0) + (step.arm * (0.1 + 0.1 * step.run) - step.pelvisYaw) * gk;
     m.upper.rotation.y += (guardYaw - m.upper.rotation.y) * s;
     m.upper.rotation.x += ((kp?.lean || 0) - m.upper.rotation.x) * s;
-    m.upper.rotation.z += ((kp?.tilt || 0) * 0.6 - m.upper.rotation.z) * s;
+    m.upper.rotation.z += ((kp?.tilt || 0) * 0.6 - m.hip.rotation.z * 1.3 - m.upper.rotation.z) * s;
     m.heldSlot.rotation.set(0, 0, gripRoll(this.heldKind));
     if (this.heldFamily === 'bow') {
       // Like the local bow, its string stays on the hunter side as arms bend.

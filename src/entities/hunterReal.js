@@ -11,7 +11,9 @@ export const REAL = {
   headScale: 0.76,
   headY: 20,
   armX: 9.5,
-  legX: 3.6,
+  // Hip joints sit wide enough to leave a narrow gap between the legs.
+  legX: 4.9,
+  legInner: 3,
   chestSqueeze: 0.84,
   arm: { rows: 34, top: 26, elbow: 14, wrist: 7 },
   leg: { rows: 35, top: 29, knee: 15, ankle: 4 },
