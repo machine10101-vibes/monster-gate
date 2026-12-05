@@ -1328,6 +1328,9 @@ body.touch #top-right {
 }
 .tome-go b { font-family: var(--font-px); font-size: 8px; letter-spacing: 0.04em; }
 .tome-go small { color: #1c4660; font-size: 13px; }
+.tome-go.here { opacity: .55; cursor: default; }
+.portal-confirm-row { display: flex; gap: 10px; }
+.portal-confirm-row .tome-go { flex: 1; align-items: center; font-family: var(--font-px); font-size: 10px; }
 .wg-btn {
   margin-top: 8px;
   padding: 8px 12px;

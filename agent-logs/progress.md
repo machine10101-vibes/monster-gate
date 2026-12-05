@@ -1841,3 +1841,15 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 **Not enforced on the server:** the World 1 server still accepts a landing at any portal (`isPortalLanding` in `server/limits.js`) and does not know staff roles, so a modified client could still jump to a portal. It also did not check attunement before this change. Enforcing it means adding a staff lookup to server sign-in (auth), which needs human approval.
 
 **Commit / deploy:** committed and pushed on `ccr-d039e19a-ie5asf`; not merged, not deployed.
+
+## 2026-12-05 14:47 UTC — Teleportation portals: their own attuned list with a Yes/No confirmation
+
+**Task (corrected):** world portals are for everyone. Attuning or using a portal opens a list of every portal the player has attuned; choosing one asks "Are you sure you want to teleport to …?"; Yes travels, No cancels. The Teleportation Tome is separate and lists only Oakhollow for regular players (every portal for moderators, unchanged from the previous entry).
+
+**Change:** `src/ui/teleport.js` adds `mountPortalList` (attuned portals only; the portal you stand at shows "You are here" and is disabled; Yes/No confirmation; Yes travels once to the portal's arrival point). `src/main.js`: `attunePortal` attunes for everyone again and opens the new list (`openPortalList`); portal label "F · attune" / "F · travel". `src/ui/hud.js`: 'portals' panel. `src/style.css`: disabled row and Yes/No row. Test added to `tests/mg-input.test.js`.
+
+**Verification:** `npm test` 1275/1275; `npm run build` passed; `node server/scripts/smoke.mjs` ok. Real game in headless Chromium (dev guest, regular player): F at Oasis portal attuned it and opened the list; F at Glimmerfrost attuned it and listed both (Glimmerfrost "You are here"); choosing Oasis asked the question; No left the player in place and returned to the list; Yes moved them from Glimmerfrost (484, -230) to Oasis (50, 458) and closed the window; the tome then listed only Oakhollow. No page errors. Screenshots reviewed.
+
+**Not enforced on the server:** as before, the World 1 server accepts a landing at any portal or Oakhollow and does not check attunement or staff role.
+
+**Commit / deploy:** committed and pushed on `ccr-d039e19a-ie5asf`; not merged, not deployed.

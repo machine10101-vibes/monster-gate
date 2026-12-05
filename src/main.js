@@ -4689,16 +4689,19 @@ class Game {
 
   attunePortal(site) {
     if (!site) return;
-    // Portals travel only for moderators; a hunter's tome goes home to Oakhollow and nowhere else.
-    if (this.staffRole !== 'moderator') {
-      this.hud.toast('This portal answers only to moderators. Your tome can take you home to Oakhollow.', 2800);
-      return;
-    }
     const fresh = this.progress.rememberPortal(site.id);
     this.audio.portal();
     this.fx.burst(site.x, site.y + 1.6, site.z, [0xd6f3ff, 0xffffff, 0x6fd6ff], 14, 2.2, 0.08, 0.45);
-    this.hud.toast(fresh ? `${site.name} is written in the tome` : `${site.name} is already in the tome`, 2400);
-    this.openTome();
+    if (fresh) this.hud.toast(`${site.name} is attuned`, 2400);
+    this.openPortalList(site);
+  }
+
+  /** The portal network: every portal this hunter has attuned, opened from the portal they stand at. */
+  openPortalList(site) {
+    this.portalHere = site?.id || null;
+    this.hud.openPanel('portals', this);
+    this.hud.panelId = 'portals';
+    this.audio.select();
   }
 
   travelTo(dest) {
@@ -4732,15 +4735,13 @@ class Game {
     this.portalNear = !!(site && this.started);
     if (this.portalNear && !this.portalHinted) {
       this.portalHinted = true;
-      this.hud.toast(this.staffRole === 'moderator' ? 'Teleportation Portal — press F to attune it to your tome' : 'Teleportation Portal — open to moderators only', 2800);
+      this.hud.toast('Teleportation Portal — press F to attune it and travel', 2800);
     }
     if (site) {
       const known = this.progress.knowsPortal(site.id);
       const [sx, sy, vis] = this.screenOf(site.x, site.y + 3.2, site.z, true);
-      const label = this.staffRole !== 'moderator'
-        ? `${site.name}<small>moderators only</small>`
-        : known
-        ? `${site.name}<small>F · open tome</small>`
+      const label = known
+        ? `${site.name}<small>F · travel</small>`
         : `${site.name}<small>F · attune</small>`;
       this.hud.plate('portal', label);
       this.hud.placePlate('portal', sx, sy, vis, { dist: Math.hypot(this.player.pos.x - site.x, this.player.pos.z - site.z) });
