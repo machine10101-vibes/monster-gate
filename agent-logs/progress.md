@@ -1465,3 +1465,9 @@ Not every model is a literal 2x: full doubling of the tiger, raptor, orc and pir
 - **Folded in `ccr-d039e19a-ie5asf`** (new gait in `hunterGait.js`, arm and sheathing motions, `hunter-motion` tests) on the user's instruction. Only `src/entities/remote.js` conflicted: the gait is now the walking and running baseline of other hunters (arms, legs, knees, pelvis, torso); while a skill cast or a weapon combo plays, its keyed channels override the legs, knees, hips and torso as before, and the gait resumes after.
 - **Verified on the merged tree:** build ok; `npm test` 1032/1032; server smoke ok; headless gameplay play-through passed again (equip, move, roll, damaging swing with trail, faint and respawn, quest talk; no page or console errors). A remote hunter driven in the real game: walk and run swing the legs about ±0.5–0.6 rad with knee fold, a keyed swing drives the right arm to -2.2 rad at the hit, a cast plays its keys, the gait returns afterwards, no NaN in any bone angle.
 - **Not verified:** how the new gait looks (screenshots of it not reviewed); two real clients side by side on World 1; the admin edge function is still not redeployed (needs approval).
+
+## 2026-12-05 — Admin edge function deployed (v11)
+- **Deploy:** Supabase project Monster Gate, function `admin`, deployed on the user's instruction with `functions/admin/index.ts`, `functions/admin/deno.json` and `functions/_shared/*.js` (new `hunter_get` / `hunter_edit` ops via `adminEdit.js`). Result: version 11, status ACTIVE, `verify_jwt: false`.
+- **Verified:** unauthenticated POST and GET to the function URL return HTTP 401 `MISSING_CREDENTIALS` (accepted mode: publishable), so the function boots and enforces auth; no 5xx.
+- **Not verified:** the authenticated `hunter_get` / `hunter_edit` ops (need a guild-master login); not exercised from the admin page.
+- **Rollback:** redeploy the v10 files from git `8b4d6f37^`.
