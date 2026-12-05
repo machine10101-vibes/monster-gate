@@ -698,3 +698,11 @@ Three of the recent failures are the same kind: parallel content builds that eac
 
 ### Reflection (latest failures)
 Same theme as round one: parallel builds touching shared numbers. The reserved-timestamp idea worked (no migration ordering hazard this time). New concrete proposal, needs human approval before it changes `team-workflow.md` or any brief: when gear must order across parallel builds, give each builder an absolute value table (or an additive step) rather than a multiplier, and have the lead check rounding before sending the brief.
+
+## 2026-12-05 — Round-two Casindora monsters, final screenshots, iteration 1
+- **Task:** screenshots of Skyrend, Quagmaw and Grimthresh on the merged build.
+- **Attempted approach:** the round-one shot script with the three new dens.
+- **Exact error:** `page.screenshot: Timeout 30000ms exceeded.` at Quagmaw's first gate shot (Skyrend's 9 shots had been taken).
+- **Root cause:** a slow software-rendered frame (SwiftShader) while the Marches streamed in; no page error.
+- **Retry reason:** screenshot timeout raised to 180 s; rerun for Quagmaw and Grimthresh only.
+- **Outcome:** see the next entry or progress.md.
