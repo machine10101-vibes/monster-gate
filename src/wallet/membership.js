@@ -391,16 +391,6 @@ function openPayWindow(session, game, status, product) {
     const footnote = node('p', 'mg-gatepass-footnote', isSlot ? 'One-time purchase · The slot is yours to keep · Network fees are paid separately.' : 'Manual renewal · No recurring wallet charge · Network fees are paid separately.');
 
     // CRO / SOL: check a transaction by id. Its on-chain memo names the quote, so the id alone is enough.
-    const txRow = node('div', 'mg-gatepass-code-row mg-gatepass-txrow');
-    const txInput = node('input', 'mg-gatepass-code-input mg-gatepass-txinput');
-    txInput.type = 'text';
-    txInput.autocomplete = 'off';
-    txInput.spellcheck = false;
-    txInput.maxLength = 100;
-    const txButton = node('button', 'mg-gatepass-redeem', 'Check transaction');
-    txButton.type = 'button';
-    txRow.append(txInput, txButton);
-    txRow.hidden = true;
 
     // Pay with: the token logos are the buttons that switch the window to that payment option.
     const payWith = node('section', 'mg-gatepass-paywith');
@@ -767,21 +757,6 @@ function openPayWindow(session, game, status, product) {
         checkNow.disabled = !paymentHash;
       }
     };
-    const checkTransactionId = () => {
-      const value = txInput.value.trim();
-      if (!value || payChain === 'klv' || pollInFlight) return;
-      if (pollTimer) clearTimeout(pollTimer);
-      paymentHash = value;
-      rememberPending(currentSession, payChain, value, product);
-      checkChainPayment();
-    };
-    txButton.addEventListener('click', checkTransactionId);
-    txInput.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        checkTransactionId();
-      }
-    });
 
     const renderChain = () => {
       const ui = CHAIN_UI[payChain];
@@ -797,9 +772,6 @@ function openPayWindow(session, game, status, product) {
       amountLabel.textContent = `Estimated ${ui.symbol} payment`;
       livePrice.textContent = `Fetching live ${ui.symbol} price…`;
       quoteExpiry.textContent = ui.source;
-      txRow.hidden = payChain === 'klv';
-      txInput.placeholder = payChain === 'cro' ? 'Already paid? Paste the 0x… transaction hash' : 'Already paid? Paste the transaction signature';
-      txInput.setAttribute('aria-label', `${ui.symbol} transaction id`);
     };
     const startKlv = () => {
       if (status.walletAddress) {
@@ -916,7 +888,7 @@ function openPayWindow(session, game, status, product) {
     close.addEventListener('click', () => finish(false));
     overlay.addEventListener('click', (event) => { if (event.target === overlay) finish(false); });
 
-    paymentPanel.append(priceGrid, tokenLine, amountLabel, amountRow, watch, actions, txRow, footnote, payWith);
+    paymentPanel.append(priceGrid, tokenLine, amountLabel, amountRow, watch, actions, footnote, payWith);
     card.append(close, head, title, intro, ...(isSlot ? [] : [codePanel]), paymentPanel);
     if (isSlot) priceGrid.classList.add('single');
     overlay.append(card);
