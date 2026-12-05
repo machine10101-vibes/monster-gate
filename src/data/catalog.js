@@ -95,10 +95,18 @@ export const MATERIALS = {
   heartsap: { name: 'Heartsap Amber', desc: 'A bead of the glowing amber sap that runs in Velthra\'s veins, warm in the hand and bright enough to read by.' },
   thornlingcane: { name: 'Thornling Cane', desc: 'A twisted cane of living briar from a Thornling\'s body, studded with red thorns.' },
   thornlingseed: { name: 'Thornling Seed', desc: 'The glowing seed at a Thornling\'s heart. It still pulses faintly, as if it would sprout given half a chance.' },
+  // Grimthresh, the Wicker Harvester (level 440) and the Strawlings on the threshing floors before him (level 210).
+  grimwicker: { name: 'Wicker Rib', desc: 'A rib of Grimthresh\'s cage, withies woven tight as a basket round a core of green ash and scorched black on the inside curve. It springs back from a blow like a bough.' },
+  grimiron: { name: 'Reaper\'s Iron', desc: 'A hooked shard of the rusted iron bristling from Grimthresh\'s arms: sickle, scythe or pitchfork tine. Rust blooms on the flat, but the inner edge is honed bright and keen.' },
+  grimrag: { name: 'Threshcoat Rag', desc: 'A strip of the harvester\'s long coat, oiled canvas gone grey-brown and patched in rust red, a bone button still sewn on. It smells of smoke and wet straw.' },
+  grimplume: { name: 'Carrion Plume', desc: 'A long black feather from one of the crows that nest in Grimthresh, with a violet sheen along the vane. Crows follow whoever carries it.' },
+  grimember: { name: 'Wickerheart Ember', desc: 'A coal from the fire in Grimthresh\'s ribcage. It never quite goes out: under its skin of ash it glows like the last evening of harvest.' },
+  grimsheaf: { name: 'Strawling Sheaf', desc: 'A bound sheaf of straw from a Strawling\'s body, ears of grain still at its head and twine knotted round its waist.' },
+  grimsack: { name: 'Sackcloth Face', desc: 'The stitched sackcloth face of a Strawling, two bone buttons for eyes and a grin sewn shut. It is warm, as if something were still behind it.' },
   wolffang: { name: 'Timberfang Fang', desc: 'A long cream fang, yellowed at the root. Packs leave these in the bark of trees they have marked.' },
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed'];
+export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack'];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -235,6 +243,19 @@ export const DROPS = {
     { id: 'thornlingcane', chance: 0.85, qty: [1, 3], rate: 'Common' },
     { id: 'thornlingseed', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
     { id: 'briarbark', chance: 0.1, qty: [1, 1], rate: 'Rare' },
+  ],
+  // The Wicker Harvester sheds wicker, iron, rag, plume and ember; his gear is woven and forged from them.
+  grimthresh: [
+    { id: 'grimwicker', chance: 1, qty: [4, 7], rate: 'Common' },
+    { id: 'grimrag', chance: 0.8, qty: [2, 4], rate: 'Common' },
+    { id: 'grimiron', chance: 0.65, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'grimplume', chance: 0.45, qty: [1, 2], rate: 'Rare' },
+    { id: 'grimember', chance: 0.16, qty: [1, 1], rate: 'Very rare' },
+  ],
+  strawling: [
+    { id: 'grimsheaf', chance: 0.85, qty: [1, 3], rate: 'Common' },
+    { id: 'grimsack', chance: 0.45, qty: [1, 2], rate: 'Uncommon' },
+    { id: 'grimwicker', chance: 0.1, qty: [1, 1], rate: 'Rare' },
   ],
   holyknight: [
     { id: 'holydust', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
@@ -383,6 +404,15 @@ export const MONSTERS = [
   {
     id: 'velthra', name: 'Velthra, the Briar Queen', level: 380, temper: 'Imperious', style: 'Duelist', habitat: 'The Briarheart Hollow, a vault of living roots under Elmstead Wood in the Falenstine Marches, reached through the monster gate at the foot of the great elm',
     desc: 'The Queen of the Old Wood: a towering mantis grown from elm and bramble, her body lapped in dark bark and moss, her forearms two great scythes of blackthorn, her back hung with veined wing-leaves and her head crowned in blood-red roses. Amber sap glows in her joints. She slashes in a flurry, lunges to impale, drives a line of thorns up through the ground, breathes a cloud of choking pollen that slows you, and leaps across her throne room to crash down where you stand. Below half health she blooms in fury: her crown burns red, thorns burst from the ground all around her and she barely pauses between attacks. Very rarely she drops her scythe, or the bloom from her crown.',
+  },
+  {
+    id: 'strawling', name: 'Strawling', level: 210, temper: 'Watchful', style: 'Skirmisher', habitat: 'The threshing floors of the Last Sheaf, under the burned tithe barn in Hollin Fields in the Falenstine Marches: take the monster gate in the barn doorway',
+    desc: 'A man-high scarecrow of straw and twine in a farmer\'s cast-off coat, with a stitched sackcloth face and two bone buttons for eyes. They stand in packs on the threshing floors along the way down to the Wicker Harvester, arms out as if nailed to a post, and when one turns its head the whole pack comes down off its stakes. Close in they rake with sickle hands; a few lengths off they tear a burning wisp from their own chests and hurl it. They do not leave the Last Sheaf.',
+  },
+  {
+    id: 'grimthresh', name: 'Grimthresh, the Wicker Harvester', level: 440, temper: 'Implacable', style: 'Juggernaut', habitat: 'The Last Sheaf, a harvest hall dug under the burned tithe barn in Hollin Fields, east of the King\'s Road in the Falenstine Marches, reached through the monster gate in the barn doorway',
+    desc: 'A colossus of woven wicker and straw in a farmer\'s long coat and hat gone to rags, its ribcage a hollow wicker cage with a fire roaring inside it and its head a carved gourd with flame for eyes. Crows nest in its shoulders and hat, sickles and pitchfork tines bristle from its arms, and it carries a great rusted scythe. It reaps all the way round itself, brings its fist down in a line that splits the floor, swings a burning flail, sends its crows diving down a lane, hurls a blazing bale and makes roots of grain erupt from the ground in a ring that snares you. Below half health its fire roars up, embers rain over the hall and it reaps faster and faster. Very rarely it drops its scythe, or the lantern from its heart.',
+    lore: 'Every harvest in Hollin Fields used to end the same way. The last sheaf of the last field was never threshed: the reapers wove it into a figure, dressed it in an old coat and hat, and carried it to the tithe barn, where it stood watch over the grain through the winter. Each year a new one was woven on the old one\'s bones. Nobody remembers who first set a coal inside the cage of its chest to keep the cold off the barn, or who first left it a scythe. One autumn the rains never stopped, the harvest rotted in the fields, and the reapers did not come to weave the sheaf. The figure in the barn waited a season, and then it went out to bring the harvest in itself. The tithe barn burned that night. The farmers say it is still reaping under the ashes, and that the Strawlings are every year\'s sheaf it ever wore, still standing guard.',
   },
   {
     id: 'snowyeti', name: 'Ravenous Snow Yeti', level: 9, temper: 'Ravenous', style: 'Brawler', habitat: 'The flat-topped mountain of Rimecrown, high in the Arctic north',
@@ -693,6 +723,24 @@ GEAR.push(
   weapon('velthcrossbow', 'crossbow', 'Briarlock Arbalest', VELTH, 'A stock of lapped elm bark wound in briar, blackthorn prods and a crimson bloom over the trigger. Each bolt lands like a thorn through the ground.', { blackthorn: 1, briarbark: 4, thornlingcane: 2, queenwing: 1 }, R('crossbow', 66, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 50 }),
 );
 
+// Grimthresh, the Wicker Harvester: rusted scythe iron honed pale at the edge, old ash wound in harvest twine, woven
+// wicker cages round coals from his ribcage, straw, gourd lanterns and crow feathers. Made from his parts; none of it
+// drops whole. A step above the Briar Queen's (her values x 1.12, rounded up).
+const GRIMH = 'grimthresh';
+GEAR.push(
+  weapon('grimsword', 'onesword', 'Gleaner\'s Sickle-Sword', GRIMH, 'A long sickle blade of rusted iron, honed pale along its inner curve, with a coal caged in wicker at the cross, sickle hooks for a guard and crow feathers bound under it.', { grimiron: 2, grimwicker: 2, grimsheaf: 1 }, M('swordshield', 72, 2.6, 2.1, 0.36, 0.15, 9, 7, 'Sword and shield. A sickle with a reach.'), { reqLevel: 50 }),
+  weapon('grimgreatsword', 'twosword', 'Harvestfall Greatblade', GRIMH, 'A broad cleaver of scythe iron with threshing teeth along its back and a line of embers glowing down the flat, on a twine-bound hilt with a burning coal in a wicker knot at the guard.', { grimiron: 4, grimwicker: 4, grimrag: 1, grimember: 1 }, M('twohand', 108, 3.0, 2.6, 0.6, 0.27, 14, 11, 'Two-handed. Brings the harvest down in one stroke.'), { reqLevel: 56 }),
+  weapon('grimdual', 'dual', 'Twin Sickles', GRIMH, 'A matched pair of harvest sickles in twine-bound ash, rust on the flat and the inside of each hook honed bright.', { grimiron: 2, grimsheaf: 3, grimwicker: 1 }, M('dual', 51, 2.3, 1.9, 0.27, 0.11, 6, 5, 'Dual sickles. Reap with both hands.'), { reqLevel: 50 }),
+  weapon('grimhammer', 'hammer', 'Threshing Maul', GRIMH, 'A block of old ash bound in hoops of rusted iron, studded with pitchfork tines, a coal burning in a wicker knot at its heart and straw bound round the socket.', { grimwicker: 6, grimiron: 1, grimember: 1 }, M('swordshield', 97, 2.5, 2.0, 0.54, 0.24, 12, 10, 'One-handed. Threshes like a flail.'), { reqLevel: 56 }),
+  weapon('grimspear', 'spear', 'Hayfork Pike', GRIMH, 'Three long rusted tines on an iron fork, the middle one longest, over a collar of straw and twine on a haft of old ash, with a crow feather streaming below.', { grimiron: 3, grimwicker: 2, grimrag: 1, grimsheaf: 1 }, M('twohand', 81, 3.5, 1.0, 0.44, 0.19, 10, 6, 'Two-handed. A pitchfork that goes through.'), { reqLevel: 50 }),
+  weapon('grimscythe', 'scythe', 'Gleaning Scythe', GRIMH, 'A curved scythe blade of rusted iron on an ash snath with a twine-bound nib, a coal glowing in a wicker knot at the heel.', { grimiron: 3, grimwicker: 2, grimrag: 1, grimplume: 1 }, M('twohand', 79, 2.9, 2.7, 0.56, 0.24, 12, 9, 'Two-handed. Long reach, wide sweep.'), { reqLevel: 52 }),
+  weapon('grimstaff', 'staff', 'Wickerheart Staff', GRIMH, 'An ash staff whose head bursts into a woven wicker cage round a coal from Grimthresh\'s ribcage, straw bound under it and crow feathers hanging. It lobs burning wisps of straw.', { grimember: 1, grimwicker: 2, grimiron: 1, grimrag: 2 }, R('staff', 54, 0.62, 6, 'A war staff. Lobs burning wicker.', { spell: true, proj: 'wickerbolt', shotLabel: 'Ember' }), { reqLevel: 50 }),
+  weapon('grimwand', 'wand', 'Strawling Wand', GRIMH, 'A twig of ash bound in twine with a little carved gourd lantern burning at its tip.', { grimsheaf: 1, grimsack: 1, grimplume: 1 }, R('wand', 37, 0.32, 4, 'A wand. Rapid burning wisps.', { spell: true, proj: 'wickerbolt', shotLabel: 'Ember' }), { reqLevel: 48 }),
+  weapon('grimshortbow', 'shortbow', 'Gleaner\'s Shortbow', GRIMH, 'Two short limbs of ash bound in twine, straw at the grip, a sickle hook and a crow feather at each nock.', { grimsheaf: 2, grimrag: 1, grimwicker: 1 }, R('shortbow', 49, 0.36, 5, 'A short bow. Quick, keen shafts.'), { reqLevel: 48 }),
+  weapon('grimbow', 'longbow', 'Crowcaller Longbow', GRIMH, 'A longbow of old ash fletched along both limbs with crow feathers, sickle hooks at the tips and a coal glowing in the arrow rest.', { grimiron: 2, grimrag: 2, grimwicker: 1, grimplume: 1 }, R('longbow', 65, 0.5, 8, 'A longbow. Shafts that dive like crows.'), { reqLevel: 52 }),
+  weapon('grimcrossbow', 'crossbow', 'Harrow Arbalest', GRIMH, 'An ash stock banded in rusted iron, two sickle blades for a prod and a carved gourd lantern burning over the trigger.', { grimiron: 1, grimwicker: 4, grimsheaf: 2, grimrag: 1 }, R('crossbow', 74, 0.64, 8, 'A crossbow. Slow, heavy bolts.'), { reqLevel: 52 }),
+);
+
 const GRAND = 'grandiose';
 GEAR.push(
   weapon('grandsword', 'onesword', 'Tidecutter', GRAND, 'A curved nacre saber with a tide-scale grip and a fuller that ripples like running water.', { crownspike: 2, tidescale: 2, coralclaw: 1 }, M('swordshield', 56, 2.6, 2.1, 0.36, 0.15, 9, 6, 'Sword and shield. A blade that runs like water.'), { reqLevel: 44 }),
@@ -726,6 +774,7 @@ GEAR.push(
   { id: 'morrowshield', type: 'armor', slot: 'shield', name: 'Barrowhorn Bulwark', monster: 'morrowgaunt', set: 'morrowgauntset', def: 9, reqLevel: 46, desc: 'A slab of cracked barrow bronze bound in burial chain, with a stag\'s skull for a boss: antlers sweep out across the face and grave-fire burns in the sockets.', recipe: { barrowbronze: 4, gravebone: 2, morrowantler: 1, gravelight: 1 } },
   { id: 'bellshield', type: 'armor', slot: 'shield', name: 'Belfry Bulwark', monster: 'bellwarden', set: 'bellwardenset', def: 8, reqLevel: 46, desc: 'A slab of the drowned tower\'s wall in a rim of coral plate: three lancet windows glowing sea-green, barnacles on the stone and a small bronze bell hung at the top.', recipe: { belfrystone: 5, coralplate: 2, tidelight: 1 } },
   { id: 'velthshield', type: 'armor', slot: 'shield', name: 'Briarheart Aegis', monster: 'velthra', set: 'velthraset', def: 9, reqLevel: 46, desc: 'A kite of lapped elm-bark plates bound in briar and edged with thorns, with a crimson bloom over a bead of glowing sap for a boss.', recipe: { briarbark: 6, blackthorn: 1, crimsonbloom: 1 } },
+  { id: 'grimshield', type: 'armor', slot: 'shield', name: 'Wickerheart Pavise', monster: 'grimthresh', set: 'grimthreshset', def: 11, reqLevel: 48, desc: 'A tall pavise of woven wicker bound in hoops of rusted iron, a carved gourd for a boss with flame in its eyes and grin, and a sickle hooked down each flank.', recipe: { grimwicker: 6, grimiron: 1, grimplume: 1 } },
   { id: 'yetishield', type: 'armor', slot: 'shield', name: 'Glacierplate Shield', monster: YETI_ARMOR, set: 'yetiset', def: 3, desc: 'A slab of frost-shard plate in a rime-fur rim, with a frostheart blue boss and a claw fin on each side.', recipe: { frostshard: 4, rimefur: 3, frostheart: 1 } },
 );
 
@@ -874,6 +923,28 @@ armorSetReq('velthra', 'velthracloth', 42, [
   ['legs', 'velthclothlegs', 'Bloomweave Trousers', 5, 'Soft moss-green trousers tied at the knee with briar cord.', { queenwing: 4, thornlingcane: 1 }],
   ['boots', 'velthclothboots', 'Bloomweave Slippers', 3, 'Leaf slippers with a petal at the toe and a glint of sap at the heel.', { queenwing: 2, thornlingseed: 1 }],
   ['book', 'velthbook', 'Grimoire of the Old Wood', 0, 'A tome bound in lapped elm bark, wound shut with a briar clasp. A crimson bloom grows from its cover around an amber eye of sap.', { heartsap: 1, crimsonbloom: 1, briarbark: 2, queenwing: 1 }, { mana: 92, spell: 0.24 }],
+]);
+armorSetReq('grimthresh', 'grimthreshset', 48, [
+  ['helm', 'grimhelm', 'Wickerheart Gourd', 8, 'A great helm carved from a gourd the size of a cauldron, flame flickering in its eyes and grin, under a crown of rusted iron set with three pitchfork tines.', { grimwicker: 4, grimplume: 1, grimiron: 1 }],
+  ['chest', 'grimchest', 'Wickerheart Cuirass', 15, 'Woven wicker banded in rusted iron, its ribs arching over a coal that burns at the breastbone, a skirt of straw at the belt and a bound sheaf with a sickle through it on the back.', { grimwicker: 8, grimrag: 2, grimember: 1, grimiron: 1 }],
+  ['arms', 'grimarms', 'Wickerheart Gauntlets', 8, 'Wicker vambraces hooped in iron with a sickle bound along each forearm, under pauldrons of bound straw capped in iron.', { grimwicker: 4, grimiron: 1, grimsheaf: 1 }],
+  ['legs', 'grimlegs', 'Wickerheart Greaves', 12, 'Woven wicker greaves in iron hoops, with a coal set in each knee cop.', { grimwicker: 6, grimrag: 1, grimsheaf: 2 }],
+  ['boots', 'grimboots', 'Wickerheart Sabatons', 8, 'Iron-shod wicker boots with straw poking out over the tops.', { grimwicker: 3, grimsheaf: 2, grimiron: 1 }],
+]);
+armorSetReq('grimthresh', 'grimthreshleather', 44, [
+  ['helm', 'grimleatherhelm', 'Crowkeeper Hood', 6, 'A stitched sackcloth hood with two bone buttons for eyes and a sewn grin, gathered with twine at the neck, and a crow perched on the crown.', { grimrag: 2, grimsheaf: 2, grimsack: 1 }],
+  ['chest', 'grimleatherchest', 'Crowkeeper Coat', 11, 'The farmer\'s long coat, patched in rust and faded green, buttoned in bone and belted with twine, under a mantle of crow feathers.', { grimrag: 4, grimsheaf: 4, grimwicker: 2, grimplume: 1 }],
+  ['arms', 'grimleathergloves', 'Crowkeeper Gloves', 6, 'Sackcloth gloves under patched coat sleeves, straw sticking out at the cuffs and crow feathers at the shoulder.', { grimsheaf: 2, grimrag: 1, grimiron: 1 }],
+  ['legs', 'grimleatherlegs', 'Crowkeeper Breeches', 8, 'Patched canvas breeches tied with twine at the knee.', { grimrag: 3, grimsheaf: 3 }],
+  ['boots', 'grimleatherboots', 'Crowkeeper Boots', 6, 'Boots of sacking bound with twine on wooden soles, straw stuffed in at the tops.', { grimrag: 2, grimsheaf: 2 }],
+]);
+armorSetReq('grimthresh', 'grimthreshcloth', 44, [
+  ['helm', 'grimclothhood', 'Harvestfire Hat', 5, 'A broad straw hat over a hood of coat-cloth, harvest candles burning in its twine band and embers glowing along the hem.', { grimrag: 3, grimplume: 1 }],
+  ['chest', 'grimclothrobe', 'Harvestfire Robe', 9, 'Robes of oiled coat-cloth that smoulder from rust brown to living embers at the hem, under a ragged thatch of straw, with a corn dolly tied at the breast.', { grimrag: 6, grimsack: 2, grimember: 1 }],
+  ['arms', 'grimclothgloves', 'Harvestfire Gloves', 4, 'Wide sleeves smouldering at the cuff, under a shoulder of thatch.', { grimrag: 2, grimplume: 1 }],
+  ['legs', 'grimclothlegs', 'Harvestfire Trousers', 6, 'Soft coat-cloth trousers tied at the knee with twine.', { grimrag: 4, grimsheaf: 1 }],
+  ['boots', 'grimclothboots', 'Harvestfire Slippers', 4, 'Slippers of plaited straw with an ember glowing at the heel.', { grimrag: 2, grimsack: 1 }],
+  ['book', 'grimbook', 'Almanac of the Last Sheaf', 0, 'A farmer\'s almanac bound in wicker and coat-cloth, its pages stained with smoke. A carved gourd burns on its cover between two crow feathers, and the last page is a calendar that ends at harvest.', { grimember: 1, grimplume: 1, grimwicker: 2, grimrag: 1 }, { mana: 104, spell: 0.27 }],
 ]);
 armorSetReq(VOLC, 'volcanumset', 40, [
   ['helm', 'volchelm', 'Cinderscale Helm', 4, 'An obsidian helm with purple spines and eyes that glow like vents.', { cinderscale: 4, spirehorn: 1, lavavein: 1 }],
@@ -1139,6 +1210,23 @@ GEAR.push(
     desc: 'A blood-red rose from Velthra\'s crown that will not wilt, its heart a bead of glowing amber sap, cupped in hooked blackthorns on a chain of twisted briar. It smells of iron and honey.',
   },
 );
+GEAR.push(
+  {
+    // Grimthresh's rare drop, his own rusted scythe cut down to a hunter's reach. It cannot be forged; only he drops it.
+    id: 'grimthreshscythe', type: 'weapon', wtype: 'scythe', name: 'Scythe of the Wicker Harvester', monster: 'grimthresh', held: 'grimthreshscythe', found: true, reqLevel: 58, reqAttack: 54,
+    desc: 'Grimthresh\'s own scythe: a great crescent of rusted iron honed bright along its whole inner edge, its spine bitten by the fire in his ribs so the nicks still glow like coals, on an ash snath with two twine-bound nibs. A coal burns in a wicker knot at the heel; a corn dolly and two crow feathers hang from the collar.',
+    recipe: {},
+    item: { id: 'grimthreshscythe', icon: 'grimthreshscythe', name: 'Scythe of the Wicker Harvester', kind: 'melee', style: 'twohand', dmg: 112, reach: 3.4, arc: 2.9, dur: 0.6, hit: 0.26, stam: 14, knock: 12, held: 'grimthreshscythe', desc: 'Two-handed. His own scythe; the harvest burns where it falls.' },
+    stats: [['Damage', 112], ['Reach', '3.4'], ['Style', 'Two-Handed'], ['Requires', 'Attack 54, Strength 58']],
+  },
+  {
+    // Grimthresh's other rare drop, the lantern from the cage of his chest. Only he drops it.
+    id: 'grimthreshlantern', type: 'armor', slot: 'neck', name: 'Lantern of the Last Sheaf', monster: 'grimthresh', found: true, recipe: {},
+    def: 4, reqDefense: 48, reqSpirit: 36,
+    bonus: { hp: 8, mana: 50, spell: 0.12, crit: 0.07 },
+    desc: 'A little carved gourd burning from inside, caged in woven wicker with straw bound round its waist, on a cord of braided harvest twine strung with grains of gold and two crow feathers. It was the first coal ever set in the Harvester\'s chest, and it is still warm.',
+  },
+);
 GEAR.push({
   // Volcanum's other rare drop, a necklace. It cannot be forged; only he drops it.
   id: 'volcanumheart', type: 'armor', slot: 'neck', name: 'Heart of Volcanum', monster: 'volcanum', found: true, recipe: {},
@@ -1332,6 +1420,9 @@ export const SETS = [
   set('velthraset', 'Briarheart Plate', 'velthra', 'metal', 'Warrior', { hp: 14, stamina: 24 }, 'Full set: +14 max health (7 hearts) and +24 max stamina.'),
   set('velthraleather', 'Thornling Leathers', 'velthra', 'leather', 'Ranger', { stamina: 80, crit: 0.15 }, 'Full set: +80 max stamina and +15% critical chance.'),
   set('velthracloth', 'Bloomweave Robes', 'velthra', 'cloth', 'Mage', { mana: 116, spell: 0.28 }, 'Full set: +116 max mana and +28% spell damage.'),
+  set('grimthreshset', 'Wickerheart Plate', 'grimthresh', 'metal', 'Warrior', { hp: 16, stamina: 27 }, 'Full set: +16 max health (8 hearts) and +27 max stamina.'),
+  set('grimthreshleather', 'Crowkeeper Leathers', 'grimthresh', 'leather', 'Ranger', { stamina: 90, crit: 0.17 }, 'Full set: +90 max stamina and +17% critical chance.'),
+  set('grimthreshcloth', 'Harvestfire Robes', 'grimthresh', 'cloth', 'Mage', { mana: 130, spell: 0.32 }, 'Full set: +130 max mana and +32% spell damage.'),
   set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 8, stamina: 16 }, 'Full set: +8 max health (4 hearts) and +16 max stamina.'),
   set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),

@@ -910,6 +910,57 @@ ART.velthrabloom = [
   '.......kk.......',
   '................',
 ];
+// Grimthresh: rusted iron honed pale, ash wood, twine and straw, and the glow of his coals.
+const GRIM_ICON = { q: 'X', l: 'L', g: 'T', G: 'W', v: 'Q', V: 'W', m: 'o', n: 'O', y: 'N', b: 'b', e: 'o', E: 'O', t: 'a', h: 'h', o: 'o', O: 'O' };
+ART.grimsword = recolor(ART.darksword, GRIM_ICON);
+ART.grimgreatsword = recolor(ART.darkgreatsword, GRIM_ICON);
+ART.grimdual = recolor(ART.darkdual, GRIM_ICON);
+ART.grimhammer = recolor(ART.darkhammer, GRIM_ICON);
+ART.grimspear = recolor(ART.darkspear, GRIM_ICON);
+ART.grimscythe = recolor(ART.darkscythe, GRIM_ICON);
+ART.grimstaff = recolor(ART.darkstaff, GRIM_ICON);
+ART.grimwand = recolor(ART.darkwand, GRIM_ICON);
+ART.grimshortbow = recolor(ART.darkshortbow, GRIM_ICON);
+ART.grimbow = recolor(ART.darkbow, GRIM_ICON);
+ART.grimcrossbow = recolor(ART.darkcrossbow, GRIM_ICON);
+// The Wicker Harvester's own scythe: a great crescent of rusted iron, bright along the edge, coals in its spine.
+ART.grimthreshscythe = [
+  '................',
+  '....LLLLLL......',
+  '..LLXTTTTTLo....',
+  '.LXT....oTTL....',
+  '.XT.......TLb...',
+  '.X.........ob...',
+  '..........bW....',
+  '..........bW....',
+  '.........bWa....',
+  '........bW......',
+  '.......bW.......',
+  '......bWa.......',
+  '.....bW.........',
+  '....bW..........',
+  '...WW...........',
+  '................',
+];
+// Lantern of the Last Sheaf: a carved gourd burning in a wicker cage on a twine cord, crow feathers under it.
+ART.grimthreshlantern = [
+  '....a......a....',
+  '...a........a...',
+  '..a..........a..',
+  '..a..........a..',
+  '...a...E....a...',
+  '......bEbb......',
+  '.....bUUUUb.....',
+  '....bUhUUhUb....',
+  '....UhhUUhhU....',
+  '....bUUUUUUb....',
+  '....UhhhhhhU....',
+  '....bUhUhUUb....',
+  '.....bUUUUb.....',
+  '......bbbb......',
+  '.....d....d.....',
+  '....d......d....',
+];
 ART.yetisword = recolor(ART.blade, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });
 ART.yetigreatsword = greatsword('i', 'u', 'j', 'F');
 ART.yetidual = recolor(ART.dual, { l: 'u', g: 'i', d: 'j', y: 'I', b: 'F' });

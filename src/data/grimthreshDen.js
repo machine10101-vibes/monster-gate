@@ -47,7 +47,7 @@ export const GRIMTHRESH_DEN = {
   posts: [[22, 28, 1.6], [68, 28, 1.6], [24, 52, 1.6], [66, 52, 1.6]],
   /** Where the Strawlings stand guard, in world coordinates: four packs along the way and two at the hall's mouth. */
   guards: [
-    [1946, 1358], [1943, 1355], [1948, 1353],
+    [1946, 1358], [1943, 1355], [1940, 1352],
     [1927, 1340], [1931, 1336], [1925, 1334], [1930, 1331],
     [1959, 1312], [1963, 1308], [1957, 1306],
     [1951, 1286], [1955, 1282], [1949, 1280],

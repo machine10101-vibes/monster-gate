@@ -167,6 +167,21 @@ const heads = {
     oval(10, 5, 1.6, 1.6, 9.8, t.glow2, true);
     oval(0, -2, 1.8, 1.8, 8.6, t.glow, true);
   },
+  // Grimthresh: a block of old ash hooped in rusted iron, pitchfork tines off the crown, a sickle hooked off one
+  // face and a coal burning in a wicker knot at its heart.
+  grimhammer(form, oval, t) {
+    form([[-16,-7],[-17,0],[-16,9],[-12,11],[12,11],[16,9],[17,0],[16,-7],[12,-9],[-12,-9]], 7, t.wood, t.wrapLo);
+    form([[-13,-10],[-10,-10],[-10,12],[-13,12]], 8, t.hornDark, t.horn);
+    form([[10,-10],[13,-10],[13,12],[10,12]], 8, t.hornDark, t.horn);
+    form([[-9,11],[-8,22],[-7,11]], 3, t.horn, t.edge);
+    form([[-1,11],[0,25],[1,11]], 3, t.horn, t.edge);
+    form([[7,11],[8,22],[9,11]], 3, t.horn, t.edge);
+    form([[16,2],[24,6],[28,12],[25,13],[21,8],[16,6]], 3, t.horn, t.edge);
+    form([[-16,-2],[-22,-5],[-25,-11],[-22,-11],[-19,-7],[-16,-5]], 3, t.horn, t.edge);
+    oval(0, 1, 5.6, 5.6, 8.4, t.guard);
+    oval(0, 1, 3.8, 3.8, 9.0, t.guardHi);
+    oval(0, 1, 2.2, 2.2, 9.6, t.glow2, true);
+  },
   // Varkarn's own rare drop: a burning shard of the living vein clamped between gold-banded chitin plates,
   // a tusk sweeping off each face, horn spikes over the crystal and a ruby eye on either cheek.
   varkarnhammer(form, oval, t) {
@@ -279,9 +294,9 @@ const heads = {
 };
 
 export function monsterHandHammers(kit) {
-  const { budge, dark, frost, volcanum, iron, orc, tide, vark, morrow, bell, velth } = kit.THEMES;
+  const { budge, dark, frost, volcanum, iron, orc, tide, vark, morrow, bell, velth, grim } = kit.THEMES;
   const grips = {
-    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, morrowhammer: morrow, bellhammer: bell, velthhammer: velth, varkarnhammer: vark,
+    budgemaul: budge, darkhammer: dark, yetihammer: frost, volchammer: volcanum, grandhammer: tide, varkhammer: vark, morrowhammer: morrow, bellhammer: bell, velthhammer: velth, grimhammer: grim, varkarnhammer: vark,
     rexhammer: orc, holyhammer: iron, tigerhammer: budge, raptorhammer: orc,
     piratehammer: iron, cursedhammer: orc, sandwormhammer: orc,
     scorpionhammer: orc, orcwarhammer: orc, demonhammer: volcanum, wardenhammer: iron,

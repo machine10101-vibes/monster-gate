@@ -12,6 +12,7 @@ const ZAP = [0xffffff, 0xd9ffff, 0x4ad0ff];
 const VOID = [0xf0c8ff, 0xb25cff, 0x6a2cc8];
 const TOXIN = [0xd7ffb0, 0x8fe35a, 0x4aa83a];
 const SAP = [0xfff6c8, 0xffc23a, 0xe0782a, 0x8fe35a];
+const CHAFF = [0xfff2c0, 0xffc04a, 0xff6a1a, 0xdcb050];
 const HOLY = [0xfffef6, 0xfff6c4, 0xffe08a, 0xfff2d0];
 
 /* ------------------------------------------------------------------ */
@@ -34,6 +35,8 @@ const STYLES = {
   gravefire: { core: 0xe6fff0, c1: 0x3cff8a, size: 2.4, trail: [0x2ad874, 0.5, 0.36], sparks: [0xc8ffd8, 0x3cff8a, 0x14a85a], rate: 55, smoke: true, smokeCol: 0x9ad8bc, light: 0x3cff8a, coreSize: 0.32 },
   // Velthra's staff and wand: a lobbed bead of glowing amber sap trailing pollen.
   sapbolt: { core: 0xfff6c8, c1: 0xffa21e, size: 2.5, trail: [0xffc23a, 0.6, 0.32], sparks: SAP, rate: 64, light: 0xffb02a, coreSize: 0.38 },
+  // Grimthresh's staff and wand: a lobbed wisp of burning wicker trailing chaff and smoke.
+  wickerbolt: { core: 0xfff2c0, c1: 0xff6a1a, size: 2.6, trail: [0xff8a1e, 0.6, 0.3], sparks: CHAFF, rate: 66, smoke: true, smokeCol: 0x3a2c22, light: 0xff6a1a, coreSize: 0.4 },
   orb: { core: 0xf3d6ff, c1: 0xb04dff, size: 2.1, trail: [0xb04dff, 0.36, 0.3], sparks: VOID, rate: 45, coreSize: 0.28 },
   gloom: { core: 0xf0c8ff, c1: 0x7a34e0, size: 2.7, trail: [0x6a2cc8, 0.5, 0.45], sparks: VOID, rate: 55, smoke: true, smokeCol: 0x2a1c44, coreSize: 0.32, homing: true },
   crescent: { core: 0xe9e4ff, c1: 0xb25cff, size: 2.2, trail: [0xb25cff, 0.6, 0.3], sparks: VOID, rate: 50, coreSize: 0 },
@@ -228,6 +231,12 @@ export function endProjectile(game, p, ground) {
       vfx.sparks(x, y, z, [0xc8ffd8, 0x3cff8a, 0x14a85a], 10, 4, 0.08, 0.45, -2);
       vfx.ring(x, y, z, { axis: 'cam', color: 0x3cff8a, r0: 0.1, r1: 0.95, life: 0.24, thick: 0.12 });
       break;
+    case 'wickerbolt':
+      vfx.glow(x, y, z, 0xfff2c0, 1.2, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, 0xff6a1a, 2.1, 0.3, { grow: 0.45, gain: 0.65 });
+      vfx.sparks(x, y, z, CHAFF, 14, 5, 0.08, 0.5, 7);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0xffc04a, r0: 0.1, r1: 1, life: 0.24, thick: 0.12 });
+      break;
     case 'sapbolt':
       vfx.glow(x, y, z, 0xfff6c8, 1.2, 0.14, { grow: 0.5 });
       vfx.glow(x, y, z, 0xffa21e, 2, 0.28, { grow: 0.45, gain: 0.6 });
@@ -388,6 +397,7 @@ const SWING = {
   bellgreatsword: { c: 0x46f0c0, h: 0xc8fff0 },
   bellwardenclaw: { c: 0x46f0c0, h: 0xc8fff0 },
   velthgreatsword: { c: 0xff3a5a, h: 0xffd0b0 },
+  grimgreatsword: { c: 0xff7a1e, h: 0xffe6a0 },
   coppergreatsword: { c: 0xffc890, h: 0xffe8c8 },
   irongreatsword: { c: 0xe6edf5, h: 0xffffff },
   steelgreatsword: { c: 0xdde8f5, h: 0xffffff },

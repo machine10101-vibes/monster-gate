@@ -895,6 +895,76 @@ export const QUESTS = [
     ],
   },
   {
+    id: 'lastsheaf',
+    name: 'The Wicker Harvester',
+    series: 'Noreldin',
+    kind: 'quest',
+    points: 6,
+    giver: 'Mira',
+    requires: ['ironhide'],
+    minLevel: 100,
+    reward: { gold: 1800 },
+    blurb: 'Crows have been gathering over the burned tithe barn in Hollin Fields, and a black gate stands in its doorway.',
+    opening:
+      'The farmers of Hollin Fields will not cut their last row of barley. Something walks the stubble at night with a scythe, and every morning another scarecrow is gone from its post.',
+    steps: [
+      {
+        id: 'lastsheaf-ask',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Speak with Mira about the gate in Hollin Fields',
+        lines: [
+          'A Monster Gate has opened in Hollin Fields, east of the King\'s Road, right in the doorway of the old tithe barn that burned. The farmers walk the long way round it, and you can see why: the crows will not leave it.',
+          'Hollin had a harvest custom. The last sheaf of the year was woven into a figure, dressed in a coat and hat and stood in the tithe barn to guard the grain. Every year a new one, woven on the old one\'s bones. The year the harvest rotted, nobody came to weave it. It went out to bring the harvest in itself. Grimthresh, the farmers call it now. The Wicker Harvester.',
+          'It is slow, but its reach is enormous. It reaps all the way round itself, brings its fist down hard enough to split the floor, swings a burning flail, sends its crows down at you in a line and throws bales of burning straw. Watch the ground: grain comes up through it in a ring and holds your feet.',
+          'Hurt it and the fire in its ribs roars. Then it reaps faster and faster. Bring back its wicker and its iron. The forge could use a fire that never goes out.',
+        ],
+        journal:
+          'Mira says a Monster Gate has opened in the doorway of the burned tithe barn in Hollin Fields, east of the King\'s Road. Under it walks Grimthresh, the Wicker Harvester: the harvest figure the farmers stopped weaving, gone out to reap on its own.',
+      },
+      {
+        id: 'lastsheaf-descend',
+        kind: 'visit',
+        spot: 'lastsheaf',
+        radius: 32,
+        objective: 'Walk through the gate in the tithe barn and reach the harvest hall below',
+        journal:
+          'The gate let me out on a sunken lane between walls of standing corn, threshing floors opening off it with scarecrows nailed to their posts. It ended in a vast barn hall under the earth, bales stacked to the rafters, candles burning in the straw and a wicker sun-wheel over the altar at the far end.',
+      },
+      {
+        id: 'lastsheaf-strawlings',
+        kind: 'kill',
+        types: ['strawling'],
+        count: 5,
+        objective: 'Slay 5 Strawlings',
+        journal:
+          'The scarecrows on the threshing floors are not scarecrows. When one turns its sackcloth head the whole pack comes down off its stakes, raking with sickle hands and throwing burning straw torn from their own chests.',
+      },
+      {
+        id: 'lastsheaf-grimthresh',
+        kind: 'kill',
+        types: ['grimthresh'],
+        count: 1,
+        objective: 'Defeat Grimthresh, the Wicker Harvester',
+        journal:
+          'It stood in its hall with the fire roaring in its ribs and its crows wheeling round its hat. When the fire flared it reaped faster than I could count. I watched the ground and the crows, and in the end it went down in a heap of burning straw.',
+      },
+      {
+        id: 'lastsheaf-back',
+        kind: 'talk',
+        npc: 'guild',
+        objective: 'Return to Mira',
+        lines: [
+          'The farmers in Hollin Fields cut their last row this morning. They say the crows have gone quiet.',
+          'They will weave a new sheaf this year, I think. They will not forget again. And it will be back, one way or another: a harvest always comes round.',
+          'Take its wicker, iron and embers to the forge. Wickerheart gear burns warm, and the coal in it never quite goes out.',
+        ],
+        journal:
+          'Mira wrote my name on the board beside the Hollin Fields gate. The Wicker Harvester will rise again with the next harvest. The forge can weave and work its wicker, iron and embers into Wickerheart weapons and armour.',
+      },
+    ],
+  },
+  {
     id: 'gilan-pick',
     name: 'The Missing Pick',
     series: 'Gilantre',

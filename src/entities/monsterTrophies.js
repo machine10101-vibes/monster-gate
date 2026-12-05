@@ -31,6 +31,8 @@ import { M_ANTLER, M_FIRE } from './weaponsMorrow.js';
 import { BELL } from '../data/bellwarden.js';
 import { VEL } from '../data/velthra.js';
 import { bark as velBark, bloom, V_THORN } from './weaponsVelthra.js';
+import { GRIM } from '../data/grimthresh.js';
+import { rustIron, gourdLantern, wickerCage, G_TINE } from './weaponsGrim.js';
 import { J, shade, mix, hash3, curve, tube, horn, crystal, eyeGem, scaleCol, vnoise } from './monsterKit.js';
 
 export const TROPHY_SIZE = 0.01;
@@ -47,6 +49,7 @@ export function trophyFamily(setId) {
   if (id.startsWith('morrow')) return 'morrow';
   if (id.startsWith('bellwarden')) return 'bell';
   if (id.startsWith('velth')) return 'velth';
+  if (id.startsWith('grimthresh')) return 'grim';
   return null;
 }
 
@@ -715,6 +718,93 @@ function K_ball(c, p, r) {
       }
 }
 
+/* ----------------------------- Grimthresh ----------------------------- */
+
+const GR = GRIM;
+const G_SICKLE = { root: GR.rust, body: GR.iron, tip: GR.edge };
+const G_STALK = { root: GR.strawLo, body: GR.straw, tip: GR.strawPale };
+
+/** A bound sheaf of straw from a to b, r thick at the butt, twine round its waist and ears of grain at its head. */
+function sheaf(c, a, b, r, seed = 700) {
+  const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 1.5);
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const p = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t);
+    const rr = r * (t < 0.45 ? 1 - t * 0.5 : 0.78 + (t - 0.45) * 0.7);
+    const R0 = Math.ceil(rr) + 1;
+    for (let dz = -R0; dz <= R0; dz++)
+      for (let dx = -R0; dx <= R0; dx++) {
+        if (Math.hypot(dx, dz) > rr) continue;
+        if (t > 0.85 && hash3(dx, i, dz, seed) > 0.5) continue;
+        const band = Math.abs(t - 0.45) < 0.04;
+        const col = band ? GR.twine : t > 0.88 ? (hash3(dx, i, dz, seed + 1) > 0.5 ? GR.grainHi : GR.grain) : ((dx + dz * 3) & 3) === 0 ? GR.strawLo : (dx + dz) % 3 === 0 ? GR.strawHi : GR.straw;
+        c.set(p[0] + dx, p[1], p[2] + dz, J(col, dx, i, dz, seed + 2, 0.04));
+      }
+  }
+}
+
+/** A crow at p facing along +x (dir 1) or -x (dir -1): body, head, beak, an ember eye and a folded wing. */
+function crow(c, p, dir = 1, seed = 710) {
+  const [x0, y0, z0] = p;
+  for (let z = -3; z <= 3; z++)
+    for (let y = -3; y <= 3; y++)
+      for (let x = -5; x <= 5; x++) {
+        if ((x / 5) ** 2 + (y / 3.2) ** 2 + (z / 3.2) ** 2 > 1) continue;
+        c.set(x0 + x * dir, y0 + y, z0 + z, J(y > 1 ? GR.crowHi : (x + z) % 3 === 0 ? GR.crowSheen : GR.crow, x, y, z, seed, 0.04));
+      }
+  for (let z = -2; z <= 2; z++) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (Math.hypot(x, y, z) <= 2.3) c.set(x0 + (6 + x) * dir, y0 + 3 + y, z0 + z, J(GR.crow, x, y, z, seed + 1, 0.04));
+  for (let k = 0; k < 3; k++) c.set(x0 + (9 + k) * dir, y0 + 3 - k * 0.3, z0, GR.beak);
+  for (const s of [-1, 1]) c.set(x0 + 7 * dir, y0 + 4, z0 + s * 2, GR.crowEye, true);
+  // The tail fanned behind and two legs gripping.
+  for (let k = 0; k < 6; k++) for (let w = -k * 0.4; w <= k * 0.4; w++) c.set(x0 - (5 + k) * dir, y0 - k * 0.3, z0 + w, J(GR.crowLo, k, 0, w, seed + 2, 0.04));
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) c.set(x0, y0 - 3 - k, z0 + s, GR.beak);
+}
+
+FAMILY.grim = {
+  head(c) {
+    // A sickle crest arching over the crown from the nape, a crow perched on it, straw sprouting round the brow.
+    flatBlade(c, [0, 26, -14], [0, 46, -2], [2, 38, 16], 4.4, G_SICKLE, 720);
+    for (let k = 0; k < 4; k++) c.set(0, 30 + k * 3, -12 + k * 1.5, GR.twine);
+    crow(c, [9, 36, -4], 1, 721);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.2;
+      spike(c, [Math.cos(a) * 14, 26, Math.sin(a) * 12], [Math.cos(a) * 17, 29, Math.sin(a) * 15], [Math.cos(a) * 20, 27 - (i % 3), Math.sin(a) * 18], 1, G_STALK, { ridges: 0, r1: 0.4, seed: 722 + i });
+    }
+  },
+  back(c) {
+    // A woven wicker cage with a coal burning in it, his scythe slung over it, and a crow on the snath.
+    wickerCage(c, [0, 36, -24], 12, 16, 730);
+    tube(c, bez([-16, 6, -18], [0, 34, -32], [14, 66, -20]), 1.6, (t, d, x, y, z) => rustIron(x, y, z, 731));
+    for (let k = 0; k < 3; k++) tube(c, bez([-14 + k * 10, 9 + k * 19, -22], [-12 + k * 10, 12 + k * 19, -26], [-10 + k * 10, 10 + k * 19, -21]), 0.8, () => GR.twine);
+    flatBlade(c, [14, 66, -20], [-2, 80, -22], [-26, 66, -18], 5.5, G_SICKLE, 732);
+    crow(c, [-4, 50, -36], -1, 733);
+    sheaf(c, [10, 4, -16], [16, 30, -20], 4.4, 734);
+  },
+  shoulder(c) {
+    // A bound sheaf of straw standing off the pauldron, a sickle hooked through its binding.
+    sheaf(c, [8, 8, 0], [11, 32, -1], 5.6, 740);
+    spike(c, [3, 18, 6], [14, 26, 9], [22, 18, 4], 2, G_SICKLE, { ridges: 0, seed: 741 });
+    spike(c, [6, 10, -6], [12, 16, -12], [10, 24, -16], 1.6, G_TINE, { ridges: 3, seed: 742 });
+  },
+  forearm(c) {
+    // A sickle bound along the outside of the forearm, honed pale along the hook, with twine wrapped round it.
+    flatBlade(c, [10, 4, 0], [17, -8, -1], [10, -24, 4], 4.4, G_SICKLE, 750);
+    for (const y of [2, -6]) for (let a = 0; a < 16; a++) c.set(10 + Math.cos((a / 16) * Math.PI * 2) * 3, y, Math.sin((a / 16) * Math.PI * 2) * 3, GR.twine);
+  },
+  knee(c) {
+    // A little carved gourd burning at the knee.
+    gourdLantern(c, [0, 0, 12], 5.4, 760, [0, 0, 1]);
+  },
+  foot(c) {
+    // Straw sticking out over the top of the boot, an iron tine at the toe.
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.3;
+      spike(c, [Math.cos(a) * 10, 8, Math.sin(a) * 10], [Math.cos(a) * 14, 11, Math.sin(a) * 14], [Math.cos(a) * 17, 8, Math.sin(a) * 17], 1.1, G_STALK, { ridges: 0, r1: 0.4, seed: 770 + i });
+    }
+    spike(c, [0, 2, 14], [0, 4, 20], [0, 2, 25], 1.8, G_TINE, { ridges: 2, seed: 780 });
+  },
+};
+
 /** Which trophies each worn slot carries: [sculpt, joint, mirrored]. */
 const SLOT_TROPHIES = {
   helm: [['head', 'head', false]],
@@ -944,6 +1034,20 @@ SHIELD.velth = (K, c) => {
   for (const x of [-10, 0, 10]) spike(c, [x, 4, -19 + Math.abs(x) * 0.2], [x * 1.1, 7, -24], [x * 1.25, 6, -30], 2.2, V_THORN, { ridges: 2, seed: 689 + x });
 };
 
+// A tall pavise of woven wicker hooped in rusted iron, a carved gourd burning for a boss and a sickle hooked down each
+// flank, straw sticking out of the weave at the foot.
+SHIELD.grim = (K, c) => {
+  slab(c, 27, (x, z) => ((Math.abs(x) / 19) ** 4 + (Math.abs(z) / 26) ** 4) ** 0.25, (x, z, m) => {
+    if (m > 0.9) return rustIron(x, 4, z, 790);
+    if (Math.abs(z) % 13 < 2 && m < 0.9) return rustIron(x, 4, z, 791);
+    const over = (((x >> 1) + (z >> 1)) & 1) === 0;
+    return J((x & 1) === 0 && (z & 1) === 0 ? GR.wickerLo : over ? GR.wickerHi : GR.wicker, x, 4, z, 792, 0.05);
+  }, GR.wickerLo);
+  gourdLantern(c, [0, 8, -1], 8, 793, [0, 1, 0]);
+  for (const s of [-1, 1]) flatBlade(c, [s * 14, 5, -22], [s * 26, 6, -2], [s * 13, 6, 22], 3, G_SICKLE, 794);
+  for (let i = 0; i < 14; i++) spike(c, [-14 + i * 2.2, 4, 25], [-14 + i * 2.2 + (i % 3 - 1), 5, 30], [-14 + i * 2.2 + (i % 3 - 1) * 2, 4, 34], 0.9, G_STALK, { ridges: 0, r1: 0.4, seed: 795 + i });
+};
+
 /** A family's own shield, or null to use the shared round shield. */
 export function trophyShield(K, setId) {
   const fam = trophyFamily(setId);
@@ -1034,6 +1138,12 @@ export function trophyBookCover(K, c, setId) {
     bloom(c, [1, 8, 16], 6.5, 1, 1, 694);
     for (const [x, z] of [[-8, 3], [8, 3], [-8, 28], [8, 28]]) spike(c, [x, 6, z], [x, 9, z], [x * 0.7, 10, z + (z < 16 ? 3 : -3)], 1.4, V_THORN, { ridges: 0 });
     for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, V_THORN, { ridges: 3, seed: 695 });
+  } else if (fam === 'grim') {
+    face((x, z) => (((x >> 1) + (z >> 1)) & 1 ? J(GR.wicker, x, 6, z, 800, 0.05) : (x + z) % 9 === 0 ? J(GR.patch, x, 6, z, 801, 0.04) : J(GR.coat, x, 6, z, 802, 0.05)));
+    gourdLantern(c, [1, 10, 16], 6.5, 803, [0, 1, 0]);
+    for (const [x, z] of [[-8, 3], [8, 3], [-8, 28], [8, 28]]) spike(c, [x, 6, z], [x, 8, z], [x * 0.8, 10, z + (z < 16 ? 2 : -2)], 1.3, G_TINE, { ridges: 0 });
+    for (const s of [-1, 1]) spike(c, [s * 6, 7, 26], [s * 9, 8, 18], [s * 7, 7, 8], 1.3, { root: GR.crowLo, body: GR.crow, tip: GR.crowSheen }, { ridges: 0, r1: 0.5 });
+    for (const z of [8, 24]) spike(c, [12, 2, z], [13, 9, z], [4, 8, z + (z < 16 ? 2 : -2)], 1.9, G_SICKLE, { ridges: 0, seed: 804 });
   } else {
     face((x, z) => (Math.abs(vnoise(x * 0.3, 3, z * 0.3, 438) - 0.5) < 0.03 ? { c: YETI.glow } : J(hash3((x + z) >> 2, (z - x) >> 2, 0, 439) < 0.5 ? YETI.leather : YETI.hide, x, 6, z, 440, 0.05)));
     crystal(c, [1, 9, 16], [0, 1, 0], 6, 4, Y_ICE, { sides: 6 });

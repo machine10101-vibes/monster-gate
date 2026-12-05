@@ -113,6 +113,11 @@ export const GEAR_DROPS = {
     { id: 'velthrascythe', chance: 0.01 },
     { id: 'velthrabloom', chance: 0.01 },
   ],
+  // Grimthresh's two rare drops: his Scythe and the Lantern of the Last Sheaf, one kill in a hundred each.
+  grimthresh: [
+    { id: 'grimthreshscythe', chance: 0.01 },
+    { id: 'grimthreshlantern', chance: 0.01 },
+  ],
 };
 
 export const KNIGHT_TYPES = new Set(['demonknight', 'holyknight', 'keepwarden']);

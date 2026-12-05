@@ -26,7 +26,41 @@ Branch: `worktree-agent-a0369ba9c2e1dd5eb`.
   - Falenstine country data: a `sheaf` yard and Tithe Lane.
   - Server: content.js, world.js (tickGrimthresh) and combat-loot.js (HEAVY).
 - `npx vite build` passes after the den and server wiring.
+- 2026-12-05: Gear written:
+  - `src/entities/weaponsGrim.js`: 11 weapons, `grimhammer_twohand`, the rare scythe and the lantern.
+  - `src/entities/armorGrimthresh.js`: Wickerheart Plate, Crowkeeper Leathers and Harvestfire Robes.
+  - `src/entities/materialsGrimthresh.js`: 7 materials.
+  - Catalog: recipes, set bonuses, drops and lore. Every forged value is ceil(Velthra x 1.12), and every level
+    requirement is higher.
+  - Rare drops, each at 1%: Grimthresh's Scythe and the Lantern of the Last Sheaf, with the Harvest Pyre proc and
+    its visual.
+  - Icons, trophies (family `grim`), the `wickerbolt` staff projectile and the `lastsheaf` quest from Mira after
+    ironhide.
+  - Migration `20261205120000`, with ice-den's newest path pointed at it.
+  - Tests `grimthresh-den` and `grimthresh-gear`, plus the shared test updates.
+- 2026-12-05T01:20Z: Verification:
+  - `npx vite build` exited 0.
+  - `npm test` passed 1084 of 1084.
+  - `node server/scripts/smoke.mjs` printed "smoke ok: two clients ..., move + chat in sync, /healthz ok".
 
 ## Failures and retries
 
-(none yet)
+- 2026-12-05T01:12Z | task: grimthresh gear and den tests | iteration 1 | approach: first run of the new
+  `grimthresh-den` and `grimthresh-gear` tests | exact errors:
+  - "a strawling post at 1948,1353 is on open ground" (`walkable` false).
+  - "The input did not match the regular expression /update\(dt, at\)/".
+  - "grimthreshset 0" (the set-bonus check).
+  
+  Root causes:
+  - The third guard of the first pack sat 11 cells east of the path centre line, inside the rock.
+  - The den's signature is `update(dt, at = null)`.
+  - The test read `SETS[].bonus`, which is the description string; the stats are top-level fields.
+
+  Retry reason: these were real data or test bugs. The guard moved to (1940, 1352), the regex now matches the real
+  arch-fade line, and the test compares hp/mana/stamina/spell/ranged/crit. Outcome: 15 of 15 passed.
+- 2026-12-05T01:16Z | task: full `npm test` | iteration 2 | approach: run the whole suite | exact error:
+  "not ok 736 - bespoke sets never paint black holes ... error: 'grimthreshcloth painted pure black at 4528'".
+  Root cause: the Harvestfire robe hem (`skirt`) and sleeve cuff (`box`) painters returned `{ c, g }` objects, but
+  those helpers pass the value straight to `set` as a colour, so `object & 0xffffff` came out as 0. Retry reason: a
+  real paint bug, which would have shown black hems in game. Added a `lit(set)` wrapper that unpacks `{ c, g }` so
+  the hem glows. Outcome: 1084 of 1084 passed.
