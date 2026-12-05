@@ -6,8 +6,11 @@ import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { bundle, buildTorch } from './models.js';
-import { noise, vnoise, segDist } from './volcanoDen.js';
+import { noise, vnoise, segDist, planIceDen } from '../data/denPlans.js';
 import { ICE_DEN as V } from '../data/iceDen.js';
+
+// The floor plan lives in src/data/denPlans.js, so World 1 can read it too.
+export { planIceDen };
 
 const W = V.w;
 const D = V.d;
@@ -22,47 +25,6 @@ const ROOF = 34;
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
 
 const ICE = { white: 0xeef8ff, frost: 0xd4ecfa, pale: 0xa9dcf5, blue: 0x6fbde8, deep: 0x2f7fb8, abyss: 0x16466e, glow: 0x7fe8ff, glowHi: 0xd8fbff, rock: 0x56606e, rockLo: 0x3a414c };
-
-/** The den's floor plan: open ground, the frozen lake, the crevasses and the throne dais. Pure, so tests can check it. */
-export function planIceDen() {
-  const open = new Uint8Array(W * D);
-  const lake = new Uint8Array(W * D);
-  const deep = new Uint8Array(W * D);
-  const dais = new Uint8Array(W * D);
-  const hx = V.hall.x - OX;
-  const hz = V.hall.z - OZ;
-  const lx0 = V.lake.x - OX;
-  const lz0 = V.lake.z - OZ;
-  const tx = V.throne.x - OX;
-  const tz = V.throne.z - OZ;
-  const entry = (x, z) => x >= 26 && x < 38 && z >= 137 && z < D;
-  for (let z = 0; z < D; z++) {
-    for (let x = 0; x < W; x++) {
-      const i = z * W + x;
-      const cx = x + 0.5;
-      const cz = z + 0.5;
-      const n = noise(x, z, 4);
-      let dPath = Infinity;
-      for (let k = 0; k < V.path.length - 1; k++) {
-        const [ax, az] = V.path[k];
-        const [bx, bz] = V.path[k + 1];
-        dPath = Math.min(dPath, segDist(cx, cz, ax, az, bx, bz));
-      }
-      let isOpen = dPath < V.halfWidth + n * 0.9;
-      for (const [px, pz, pr] of V.hollows) if (Math.hypot(cx - px, cz - pz) < pr + n * 0.9) isOpen = true;
-      if (entry(x, z)) isOpen = true;
-      if (Math.hypot(cx - hx, (cz - hz) * 0.92) < V.hall.r + (n - 0.5) * 1.4) isOpen = true;
-      if ((x < 2 || z < 1 || x >= W - 2 || z >= D - 1) && !entry(x, z)) isOpen = false;
-      open[i] = isOpen ? 1 : 0;
-      if (!isOpen) continue;
-      if (Math.hypot(cx - lx0, cz - lz0) < V.lake.r + (n - 0.5) * 1.3) lake[i] = 1;
-      for (const [px, pz, pr] of V.crevasses) if (Math.hypot((cx - px) * 0.8, cz - pz) < pr + (n - 0.5) * 0.6) deep[i] = 1;
-      for (const [px, pz, pr] of V.pillars) if (Math.hypot(cx - px, cz - pz) < pr) deep[i] = 0;
-      if (Math.hypot(cx - tx, (cz - tz) * 1.3) < 7.5) dais[i] = 1;
-    }
-  }
-  return { open, lake, deep, dais };
-}
 
 /* ------------------------------- voxel props ------------------------------- */
 

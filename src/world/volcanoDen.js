@@ -5,6 +5,10 @@ import { TILE } from '../engine/materials.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { VOLCANO_DEN as V } from '../data/volcanoDen.js';
+import { noise, vnoise, segDist, planVolcanoDen } from '../data/denPlans.js';
+
+// The floor plan and the noise it is drawn with live in src/data/denPlans.js, so World 1 can read it too.
+export { noise, vnoise, segDist, planVolcanoDen };
 
 const W = V.w;
 const D = V.d;
@@ -15,73 +19,6 @@ const WALL = V.wall;
 const LAVA_H = 0.9;
 /** How far above the lake the fire climbs: well past the walls, toward the mouth of the volcano. */
 const SPOUT_APEX = 46;
-
-export const noise = (x, z, s = 1) => {
-  const v = Math.sin(x * 12.9898 + z * 78.233 + s * 37.719) * 43758.5453;
-  return v - Math.floor(v);
-};
-
-/** Smooth value noise (0..1) for floor patches and wall strata, so the ground reads in patches, not a checkerboard. */
-export function vnoise(x, z, s = 1) {
-  const x0 = Math.floor(x);
-  const z0 = Math.floor(z);
-  const fx = x - x0;
-  const fz = z - z0;
-  const u = fx * fx * (3 - 2 * fx);
-  const v = fz * fz * (3 - 2 * fz);
-  const a = noise(x0, z0, s);
-  const b = noise(x0 + 1, z0, s);
-  const c = noise(x0, z0 + 1, s);
-  const d = noise(x0 + 1, z0 + 1, s);
-  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
-}
-
-export function segDist(px, pz, ax, az, bx, bz) {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
-}
-
-/** The den's floor plan: which cells are open ground, lava, or wall. Pure, so tests can check it. */
-export function planVolcanoDen() {
-  const open = new Uint8Array(W * D);
-  const lava = new Uint8Array(W * D);
-  const shore = new Uint8Array(W * D);
-  const cz0 = V.chamber.z - OZ;
-  const cx0 = V.chamber.x - OX;
-  const lx0 = V.lake.x - OX;
-  const lz0 = V.lake.z - OZ;
-  // Small lava pools set into the pockets, off the walking line.
-  const pools = [[15.5, 99, 2.2], [47, 74, 2.4], [40.5, 49.5, 2.0], [22, 114, 1.6], ...V.falls.map(([fx, fz]) => [fx, fz, 1.8])];
-  for (let z = 0; z < D; z++) {
-    for (let x = 0; x < W; x++) {
-      const i = z * W + x;
-      const cx = x + 0.5;
-      const cz = z + 0.5;
-      const n = noise(x, z, 3);
-      let dPath = Infinity;
-      for (let k = 0; k < V.path.length - 1; k++) {
-        const [ax, az] = V.path[k];
-        const [bx, bz] = V.path[k + 1];
-        dPath = Math.min(dPath, segDist(cx, cz, ax, az, bx, bz));
-      }
-      let isOpen = dPath < V.halfWidth + n * 0.9;
-      for (const [px, pz, pr] of V.pockets) if (Math.hypot(cx - px, cz - pz) < pr + n * 0.9) isOpen = true;
-      if (x >= 26 && x < 38 && z >= 131 && z < 143) isOpen = true;
-      const cd = Math.hypot(cx - cx0, cz - cz0);
-      if (cd < V.chamber.r + (n - 0.5) * 1.4) isOpen = true;
-      // The outer ring of the map is always wall, except the open hall at the entry.
-      if ((x < 2 || z < 1 || x >= W - 2 || z >= D - 1) && !(x >= 26 && x < 38 && z >= 131 && z < 143)) isOpen = false;
-      open[i] = isOpen ? 1 : 0;
-      const ld = Math.hypot(cx - lx0, cz - lz0);
-      if (isOpen && ld < V.lake.r + (n - 0.5) * 1.2) lava[i] = 1;
-      else if (isOpen && ld < V.lake.r + 1.8) shore[i] = 1;
-      for (const [px, pz, pr] of pools) if (isOpen && Math.hypot(cx - px, cz - pz) < pr) lava[i] = 1;
-    }
-  }
-  return { open, lava, shore };
-}
 
 /**
  * The Volcano Den. A map of its own, far from the overworld. A long winding cave runs from the entry

@@ -49,6 +49,7 @@ import { GRIMTHRESH_DEN } from '../src/data/grimthreshDen.js';
 import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '../src/net/hunterFx.js';
 import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
+import { CEILING_DENS, CEILING_SPIKES, ceilingCooldown, ceilingOf, inCeilingChamber, packVolley, rollVolley, spikeImpactAt, underSpike } from '../src/data/ceilingSpikes.js';
 
 /** An armor guard is claimed this soon after the blow that fired it (claimGuard), and no more are banked than this. */
 const GUARD_CLAIM_MS = 1500;
@@ -242,6 +243,8 @@ export class World {
     this.pendingSaves = new Set();
     this.riftRuns = new Map();
     this._send = send;
+    /** Dice for the ceiling-spike volleys (tests pass their own). */
+    this.spikeRandom = opts.spikeRandom || Math.random;
     this.combatLoot = opts.combatLoot || createCombatLoot({
       monsters: this.monsters,
       players: this.players,
@@ -1921,7 +1924,6 @@ export class World {
     if (target) monster.yaw = Math.atan2(dx, dz);
   }
 
-  /** Ordinary and special monster strikes share the solo armor and Defense calculation. */
   /**
    * An armor guard the hunter's screen fired on a blow World 1 dealt (src/systems/enchanting.js onEnchantHurt): Mana
    * Shield's barrier and Phantom's phase count here too, as they do off World 1. Only from armor enchantments the
@@ -1945,7 +1947,72 @@ export class World {
     return true;
   }
 
-  hurtByMonster(monster, target, damage, t) {
+  /**
+   * Volcanum's and the Yeti King's ceiling spikes (src/data/ceilingSpikes.js). While the lord lives and hunters
+   * stand in its chamber within reach, it rolls a volley every few seconds around them, tells every hunter nearby
+   * (`ceiling_spikes`: one volley, the same on every screen), and judges each spike as it shatters: every hunter
+   * inside its circle then is hurt once, through the lord's own blow, and knocked back from the spike.
+   */
+  tickCeilingSpikes(t) {
+    const C = CEILING_SPIKES;
+    for (const monster of this.monsters) {
+      const kind = ceilingOf(monster.type);
+      if (!kind) continue;
+      const den = CEILING_DENS[kind];
+      const S = monster.spikes || (monster.spikes = { cool: C.firstDelay, falling: [], seen: new Map(), lastT: t });
+      const dt = Math.max(0, Math.min(0.5, (t - S.lastT) / 1000));
+      S.lastT = t;
+      // Spikes already falling come down whatever happens to the lord meanwhile.
+      for (const sp of [...S.falling]) {
+        if (t < sp.hitAt) continue;
+        S.falling.splice(S.falling.indexOf(sp), 1);
+        for (const p of this.players.values()) {
+          if (p.gone || p.hp <= 0 || !inAoi(p, monster, C.reach + 10)) continue;
+          if (!underSpike(sp, p.x, p.y, p.z, den.floor)) continue;
+          this.hurtByMonster(monster, p, C.dmg, t, { x: sp.x, z: sp.z, knock: C.knock });
+        }
+      }
+      const alive = !monster.dead && monster.hp > 0;
+      const hunters = [];
+      if (alive) {
+        for (const p of this.players.values()) {
+          if (p.gone || p.hp <= 0 || !inAoi(p, monster, C.reach)) continue;
+          if (!inCeilingChamber(kind, p.x, p.z)) continue;
+          // Where they are heading: their run over the last quarter second or so.
+          const prev = S.seen.get(p.id);
+          let lead = prev?.lead || { x: 0, z: 0 };
+          if (!prev || t - prev.t >= 250) {
+            const span = prev ? (t - prev.t) / 1000 : 0;
+            lead = prev && span < 1.5 ? { x: (p.x - prev.x) / span * C.lead, z: (p.z - prev.z) / span * C.lead } : { x: 0, z: 0 };
+            S.seen.set(p.id, { x: p.x, z: p.z, t, lead });
+          }
+          hunters.push({ x: p.x, z: p.z, lead });
+        }
+      }
+      if (!hunters.length) {
+        S.cool = Math.max(S.cool, 2.5);
+        if (!alive) S.cool = C.firstDelay;
+        S.seen.clear();
+        continue;
+      }
+      S.cool -= dt;
+      if (S.cool > 0) continue;
+      S.cool = ceilingCooldown(monster, this.spikeRandom);
+      const spikes = rollVolley(kind, monster, hunters, this.spikeRandom);
+      if (!spikes.length) continue;
+      for (const sp of spikes) S.falling.push({ x: sp.x, z: sp.z, hitAt: spikeImpactAt(t, sp) });
+      const volley = { id: monster.id, den: kind, at: t, s: packVolley(spikes) };
+      for (const observer of this.players.values()) {
+        if (!observer.gone && inAoi(observer, monster, this.aoi)) this._send(observer.ws, 'ceiling_spikes', volley);
+      }
+    }
+  }
+
+  /**
+   * Ordinary and special monster strikes share the solo armor and Defense calculation. `from` (optional, a
+   * point and a strength) knocks the hunter back from it on their own screen, as a falling spike does.
+   */
+  hurtByMonster(monster, target, damage, t, from = null) {
     // Phantom: faded from the world, as invulnerable as on the hunter's own screen.
     if (t < (target.phaseUntil || 0)) return;
     const oldHp = target.hp;
@@ -1961,7 +2028,8 @@ export class World {
       const credit = (target.guardCredit ||= {});
       for (const type of ['barrier', 'phase']) if (guards[type]) credit[type] = Math.min(GUARD_CREDIT_MAX, (credit[type] ?? 1) + guards[type].chance);
     }
-    this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: oldHp - target.hp, hp: target.hp });
+    const knock = from ? { kx: Math.round(from.x * 100) / 100, kz: Math.round(from.z * 100) / 100, kn: from.knock } : {};
+    this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: oldHp - target.hp, hp: target.hp, ...knock });
     this.dirty.add(target.id);
     this.social.onHp(target, oldHp);
     this.persistPose(target);
@@ -1991,6 +2059,7 @@ export class World {
     this.social.parties.expire();
     this.combatLoot.tick().catch((err) => console.warn('combatLoot.tick', err?.message || err));
     this.tickUncontrolledMonsters(t);
+    this.tickCeilingSpikes(t);
     this.tickRiftRuns(t);
     this.ground.tick(t);
 
@@ -2120,6 +2189,7 @@ export async function createWorldServer(options = {}) {
     env: options.env || process.env,
     now: options.now,
     combatRandom: options.combatRandom,
+    spikeRandom: options.spikeRandom,
     tickMs: options.tickMs,
     verifyToken: options.verifyToken,
     verifyMembership: options.verifyMembership,

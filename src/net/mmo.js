@@ -12,6 +12,7 @@
 import * as worldView from './worldView.js';
 import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import { showServerRiftChest } from '../world/rift.js';
+import { showCeilingVolley } from '../world/volcanoSpikes.js';
 import { syncWorldClock } from '../world/worldClock.js';
 import { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl } from './worldProtocol.js';
 
@@ -115,6 +116,15 @@ export function localOnlyMonster(m) {
 
 function toast(game, text, ms = 3200) {
   game?.hud?.toast?.(text, ms);
+}
+
+/** The point and strength a `monster_hit` knocks back from (a ceiling spike), or null. */
+export function knockFrom(msg) {
+  const x = Number(msg?.kx);
+  const z = Number(msg?.kz);
+  const knock = Number(msg?.kn);
+  if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(knock) || knock <= 0) return null;
+  return { x, z, knock: Math.min(knock, 20) };
 }
 
 export class MmoClient {
@@ -677,9 +687,18 @@ export class MmoClient {
         player.hurtT = Math.max(player.hurtT || 0, 0.35);
         // The burst of the blow, from the monster that struck, on this screen and every screen nearby.
         const by = (this.game.monsters || []).find((m) => m?.serverId && String(m.serverId) === String(msg.monster_id));
+        // A blow that comes from a point of its own (a ceiling spike) bursts and knocks back from there.
+        const from = knockFrom(msg);
         if (Number(msg.damage) > 0 && player.pos) {
           const f = player.facing;
-          player.hurtFx?.(by ? by.x : player.pos.x + (f?.x || 0), by ? by.z : player.pos.z + (f?.z || 1), false);
+          if (from) player.hurtFx?.(from.x, from.z, false);
+          else player.hurtFx?.(by ? by.x : player.pos.x + (f?.x || 0), by ? by.z : player.pos.z + (f?.z || 1), false);
+          if (from && player.knock?.set && !player.dead) {
+            const dx = player.pos.x - from.x;
+            const dz = player.pos.z - from.z;
+            const d = Math.hypot(dx, dz) || 1;
+            player.knock.set((dx / d) * from.knock, 0, (dz / d) * from.knock);
+          }
         }
         // Armour enchantments answer the blow (thorns, frost, mana shield...) and Phoenix may lift a fallen hunter,
         // as Player.hurt does off World 1; what they do to monsters goes through the world like any other strike.
@@ -689,6 +708,11 @@ export class MmoClient {
         this.game?.hud?.floatText?.(sx, sy, `-${msg.damage}`, 'hurt');
         this.game?.refreshHud?.();
       }
+      return;
+    }
+    if (msg.type === 'ceiling_spikes') {
+      // Volcanum's and the Yeti King's ceiling spikes: World 1 rolled the volley, every screen draws the same one.
+      if (this.game) showCeilingVolley(this.game, msg);
       return;
     }
     if (msg.type === 'corpse') {

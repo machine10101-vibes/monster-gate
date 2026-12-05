@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { CEILING_SPIKES, spikeTargets } from '../src/world/volcanoSpikes.js';
+import { ceilingEnraged, underSpike } from '../src/data/ceilingSpikes.js';
 import { planVolcanoDen } from '../src/world/volcanoDen.js';
 import { VOLCANO_DEN as V } from '../src/data/volcanoDen.js';
 
@@ -38,11 +39,19 @@ test('spikes are telegraphed, hurt only inside their circle, and come faster whe
   assert.ok(C.dmg > 0 && C.dmg < 12, 'a little less than his bite');
   assert.ok(C.enragedCooldown[1] <= C.cooldown[0], 'below half health he calls them more often');
   assert.ok(C.enragedCount[0] > C.count[1] - 1, 'and more at once');
+  const spike = { x: 10, z: 10 };
+  assert.equal(underSpike(spike, 11, 2, 10, 2), true, 'inside the circle, on the floor');
+  assert.equal(underSpike(spike, 10 + C.radius + 0.01, 2, 10, 2), false, 'just outside it');
+  assert.equal(underSpike(spike, 10, 2 + C.headroom + 0.1, 10, 2), false, 'mid-leap over it');
+  assert.equal(ceilingEnraged({ hp: 49, maxHp: 100 }), true);
+  assert.equal(ceilingEnraged({ hp: 50, maxHp: 100 }), false);
   const s = src('../src/world/volcanoSpikes.js');
-  assert.match(s, /Math\.hypot\(P\.pos\.x - sp\.x, P\.pos\.z - sp\.z\) < C\.radius && P\.pos\.y < sp\.ground \+ 2\.5\) \{\s*P\.hurt\(C\.dmg, sp\.x, sp\.z, C\.knock\);/);
   assert.match(s, /fx\?\.telegraph\?\.\(sp\.x, sp\.ground \+ 0\.05, sp\.z, 0, 'circle', C\.radius/);
-  assert.match(s, /const enraged = boss\.hp < boss\.maxHp \* 0\.5;/);
   assert.match(src('../src/main.js'), /updateCeilingSpikes\(this, dt\);/);
+  // Online only: the browser neither rolls a volley nor judges a hit. World 1 does both.
+  assert.doesNotMatch(s, /\.hurt\(/, 'no local damage');
+  assert.doesNotMatch(s, /spikeTargets\(|callDown|S\.cool/, 'no local volley');
+  assert.match(src('../server/world.js'), /this\.tickCeilingSpikes\(t\);/);
 });
 
 test('the den has lavafalls, fissures, smoke, embers, heat haze and a dressed nest', () => {
