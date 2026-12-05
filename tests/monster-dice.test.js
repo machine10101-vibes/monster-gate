@@ -186,3 +186,29 @@ test('a fallen monster does not play its last strike again when the server speak
   assert.equal(s.m.state, 'dead');
   assert.equal(s.game.fx.particles.length, after, 'no second volley from the corpse');
 });
+
+test('a windup heard late on one screen is posed from when World 1 began it', async () => {
+  const { syncWorldClock, resetWorldClock } = await import('../src/world/worldClock.js');
+  const a = watch('slime', 3);
+  const b = watch('slime', 99);
+  try {
+    at(999, Math.random, () => syncWorldClock(999000, null, 999000));
+    tell(a, 1000.05, { state: 'windup', sa: 1000000, sq: 7 });
+    tell(b, 1000.3, { state: 'windup', sa: 1000000, sq: 7 });
+    assert.ok(Math.abs(a.m.t - 0.05) < 1e-6, `A ${a.m.t}`);
+    assert.ok(Math.abs(b.m.t - 0.3) < 1e-6, `B ${b.m.t}`);
+    // A start time that makes no sense (far off) is ignored rather than jumping the pose.
+    tell(a, 1010, { state: 'chase', sa: 1000000, sq: 8 });
+    assert.equal(a.m.t, 0);
+  } finally {
+    resetWorldClock();
+  }
+});
+
+test('World 1 tells when a monster\'s state began, once per change', () => {
+  const m = { id: 'm1', type: 'slime', state: 'chase', hp: 5, maxHp: 5, x: 0, y: 0, z: 0 };
+  assert.equal(monsterView(m, 1000).sa, 1000);
+  assert.equal(monsterView(m, 1500).sa, 1000, 'the same state keeps its start');
+  m.state = 'windup';
+  assert.equal(monsterView(m, 2000).sa, 2000);
+});

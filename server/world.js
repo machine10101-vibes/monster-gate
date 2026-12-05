@@ -704,7 +704,7 @@ export class World {
       if (!monster.controllerId && !monster.dead && inAoi(session, monster, (monster.aggro || 12) + 14)) monster.controllerId = session.id;
     }
     return {
-      monsters: this.nearbyMonsters(session).map(monsterView),
+      monsters: this.nearbyMonsters(session).map((m) => monsterView(m, this.now())),
       nodes: this.nearbyNodes(session).map(nodeView),
       fires: this.nearbyFires(session).map((f) => fireView(f, this.now())),
     };
@@ -2148,7 +2148,7 @@ export class World {
       // when a player enters range, and disappear when they leave it.
       const visibleMonsters = this.monsters.filter((m) => inAoi(observer, m, this.aoi));
       const visibleMonsterIds = new Set(visibleMonsters.map((m) => m.id));
-      const mon = visibleMonsters.filter((m) => !observer.monsterInterest.has(m.id) || this.dirtyMonsters.has(m.id)).map(monsterView);
+      const mon = visibleMonsters.filter((m) => !observer.monsterInterest.has(m.id) || this.dirtyMonsters.has(m.id)).map((m) => monsterView(m, this.now()));
       const monRemove = [...observer.monsterInterest].filter((id) => !visibleMonsterIds.has(id));
       observer.monsterInterest = visibleMonsterIds;
       if (mon.length || monRemove.length) entityDelta.monsters = { upsert: mon, remove: monRemove };

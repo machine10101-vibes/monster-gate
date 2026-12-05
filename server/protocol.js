@@ -299,18 +299,22 @@ export function playerView(p, extra = {}) {
  * shows in that state (a strike's spray, a windup's dust, its fall) on it (src/entities/monsterDice.js), so all
  * of them draw the same. Counted here, where every change a hunter can see passes.
  */
-export function stateCount(m) {
+export function stateCount(m, now = null) {
   const state = m.state || 'idle';
   if (m.viewState !== state) {
     m.viewState = state;
     m.stateSeq = ((m.stateSeq || 0) + 1) % 1000000;
+    // When the state began on World 1's clock (world_ms), so every screen poses a windup or strike at the same moment.
+    m.stateAt = Number.isFinite(now) ? now : null;
   }
   return m.stateSeq;
 }
 
-export function monsterView(m) {
+export function monsterView(m, now = null) {
+  const sq = stateCount(m, now);
   return {
-    sq: stateCount(m),
+    sq,
+    ...(Number.isFinite(m.stateAt) ? { sa: m.stateAt } : {}),
     id: m.id,
     type: m.type,
     name: m.name,

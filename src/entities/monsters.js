@@ -1,4 +1,5 @@
 import { TIDE_DEN, inGrandiosePool } from '../data/tideDen.js';
+import { worldClockSynced, worldMs } from '../world/worldClock.js';
 import * as THREE from 'three';
 import { wormSand } from './sandwormAI.js';
 import { serverAnimState, hopsToAttack, hopHeight } from './serverAnim.js';
@@ -143,6 +144,14 @@ export function worldCombatLive(game) {
 
 export function tickServerSpawn(spawnT, dt) {
   return Math.max(0, (Number(spawnT) || 0) - Math.max(0, dt));
+}
+
+/** Seconds since World 1 began a monster's state (its `sa`, on the world clock), or 0 if unknown or far off. */
+function stateAge(startedAt) {
+  const at = Number(startedAt);
+  if (!Number.isFinite(at) || !worldClockSynced()) return 0;
+  const age = (worldMs() - at) / 1000;
+  return age > 0 && age < 3 ? age : 0;
 }
 
 export class Monster {
@@ -484,11 +493,13 @@ export class Monster {
    * Plays a server-driven attack lifecycle with this type's own animation states. The state
    * timer restarts on every change so a windup builds up instead of snapping to its end pose.
    */
-  applyServerAnimState(serverState) {
+  applyServerAnimState(serverState, startedAt = null) {
     const next = serverAnimState(this.type, serverState);
     if (next === this.state) return;
     this.state = next;
-    this.t = 0;
+    // Time in the state from when World 1 began it (sa), not from when this screen heard: every screen poses the
+    // windup, the strike and the fall at the same moment.
+    this.t = stateAge(startedAt);
     if (this.type === 'giantbudgedragon') giantBudgeState(this, next);
     if (this.type === 'varkarn') varkarnState(this, next);
     if (this.type === 'morrowgaunt') morrowState(this, next);
@@ -551,7 +562,7 @@ export class Monster {
     }
     // A fallen monster keeps falling: the server's last state (its last strike) must not play again on the corpse
     // when a later message about it arrives.
-    if (typeof state.state === 'string' && !this.dead) this.applyServerAnimState(state.state);
+    if (typeof state.state === 'string' && !this.dead) this.applyServerAnimState(state.state, state.sa);
     this.hp = Math.max(0, Math.min(this.maxHp, Number(state.hp)));
     const freshHit = state.hit_id != null && state.hit_id !== this.lastServerHitId;
     if (freshHit) this.lastServerHitId = state.hit_id;
@@ -868,7 +879,7 @@ export class Monster {
         this.yaw += Math.atan2(Math.sin(this.serverTarget.yaw - this.yaw), Math.cos(this.serverTarget.yaw - this.yaw)) * blend;
       }
       if (Number.isFinite(Number(state.sq))) this.stateN = Number(state.sq);
-      if (state.state) this.applyServerAnimState(state.state);
+      if (state.state) this.applyServerAnimState(state.state, state.sa);
       this.hp = state.hp;
       this.obj.position.set(this.x, this.y, this.z);
       this.obj.rotation.y = this.yaw;
