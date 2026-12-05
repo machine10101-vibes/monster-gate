@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Player } from './player.js';
 import { comboStep } from './attackCombos.js';
 import { lookOptions } from '../systems/roster.js';
-import { applyAct } from '../net/hunterAct.js';
+import { applyAct, WARP_JUMP } from '../net/hunterAct.js';
 import { dropRemoteFx, playRemoteSwingFx, remoteWeapon, tickRemoteFx } from '../net/remoteFx.js';
 import { WATER_Y } from '../world/terrain.js';
 import { cleanWornEnchants, wornEnchantDefs } from '../net/hunterFx.js';
@@ -151,7 +151,7 @@ export class RemoteHunter {
     const b = this.body;
     const nextLook = lookFrom(this.id, look);
     const lookKey = JSON.stringify({
-      skin: nextLook.skin, hair: nextLook.hair, hairStyle: nextLook.hairStyle,
+      skin: nextLook.skin, hair: nextLook.hair, hairStyle: nextLook.hairStyle, hairLen: nextLook.hairLen ?? null,
       tunic: nextLook.tunic, beard: !!nextLook.beard, cls: nextLook.cls,
     });
     if (lookKey !== this.appearKey) {
@@ -329,6 +329,14 @@ export class RemoteHunter {
     }
     const b = this.body;
     const step = Math.max(1e-4, dt);
+    // A jump across the map (a waygate, a den door, a respawn) is a step, not a sprint: no stride, no fall.
+    if (Math.hypot(this.x - b.pos.x, this.z - b.pos.z) > WARP_JUMP) {
+      b.pos.set(this.x, this.y, this.z);
+      b.speed = 0;
+      b.accSm = 0;
+      b.vy = 0;
+      b.trail?.clear?.();
+    }
     // Speed, turn and fall from how the figure actually moves, as Player.update measures them for the local hunter.
     const sp = Math.hypot(this.x - b.pos.x, this.z - b.pos.z) / step;
     const prevSpeed = b.speed;
@@ -365,6 +373,7 @@ export class RemoteHunter {
         b.stateT = a.t;
       },
       hand: (hk, stow) => this.hand(hk, stow),
+      onWarp: () => b.arriveFx(),
     });
     if (act.vy == null && Math.abs(fall) > 3) b.vy = fall;
     // The gulp lands at the moment Player.update lands it on the hunter's own screen (its burst of red or blue).

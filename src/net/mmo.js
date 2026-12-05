@@ -12,6 +12,7 @@
 import * as worldView from './worldView.js';
 import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import { showServerRiftChest } from '../world/rift.js';
+import { syncWorldClock } from '../world/worldClock.js';
 import { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl } from './worldProtocol.js';
 
 export { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
@@ -105,6 +106,11 @@ function localName(game) {
 function localLook(game) {
   const look = game?.character?.look;
   return look ? { ...look } : null;
+}
+
+/** A monster World 1 does not run: made by this browser alone (not a debug spawn, not one already dying). */
+export function localOnlyMonster(m) {
+  return !!m && !m.serverAuthoritative && !m.dead && !m.remove && !m.debugSpawn && !m.puppet;
 }
 
 function toast(game, text, ms = 3200) {
@@ -767,7 +773,12 @@ export class MmoClient {
       if(pending){clearTimeout(pending.timer);this.pendingSocial.delete(String(msg.request_id));pending.resolve({ok:!!msg.ok,pending:!!msg.pending,code:msg.code||'',message:msg.message||''});}
       return;
     }
+    if (msg.type === TYPES.pong) {
+      syncWorldClock(msg.world_ms, msg.t);
+      return;
+    }
     if (msg.type === TYPES.welcome) {
+      syncWorldClock(msg.world_ms);
       this.authRetried = false;
       this.attempt = 0;
       this.you = msg.you || null;
@@ -783,6 +794,7 @@ export class MmoClient {
       this.setStatus('online', { online: msg.online });
       this.view?.applySavedPose?.(msg.pose);
     } else if (msg.type === TYPES.snapshot) {
+      this.entitiesSeen = true;
       this.nearby = new Map();
       for (const p of msg.players || []) if (p?.id) this.nearby.set(p.id, { ...p });
       this.view?.applySnapshot?.(msg.players || [], { online: msg.online, zone: msg.zone });
@@ -960,13 +972,19 @@ export class MmoClient {
   syncAuthoritativeMonsters() {
     if (this.you?.guest !== false || !this.game?.monsters) return;
     const allEntries = this.entities.monsters || [];
-    if (!allEntries.length) return;
+    if (!allEntries.length) {
+      this.dropLocalOnlyMonsters();
+      return;
+    }
     for (const entry of allEntries) {
       const existing = this.game.monsters.find((monster) => monster.serverId === entry.id);
       if (existing) existing.applyServerState?.(entry);
     }
     const available = allEntries.filter((entry) => entry.alive !== false && entry.hp > 0);
-    if (!available.length) return;
+    if (!available.length) {
+      this.dropLocalOnlyMonsters();
+      return;
+    }
     const used = new Set((this.game.monsters || []).map((monster) => monster.serverId).filter(Boolean));
     for (const entry of available) {
       if (used.has(entry.id)) continue;
@@ -989,11 +1007,23 @@ export class MmoClient {
       used.add(entry.id);
       local.applyServerState?.(entry);
     }
-    for (const monster of [...this.game.monsters]) {
-      if ((monster.realm || 'over') === (this.game.world?.realm || 'over') && !monster.serverAuthoritative && monster.serverId) {
-        monster.dispose?.();
-        this.game.monsters.splice(this.game.monsters.indexOf(monster), 1);
-      }
+    this.dropLocalOnlyMonsters();
+  }
+
+  /**
+   * On World 1 every monster on screen is one of the world's: a monster this browser made for itself (a field
+   * spawn the world has not matched, because the world's one there is dead or out of sight, a den's own stock)
+   * would be seen, fought and looted by this hunter alone. Once the world has told us what is around, any such
+   * monster goes. A dying one finishes its fall first.
+   */
+  dropLocalOnlyMonsters() {
+    if (!this.entitiesSeen || this.you?.guest !== false || !this.game?.monsters) return;
+    const list = this.game.monsters;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const monster = list[i];
+      if (!localOnlyMonster(monster)) continue;
+      monster.dispose?.();
+      list.splice(i, 1);
     }
   }
 

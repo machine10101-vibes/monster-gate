@@ -24,7 +24,7 @@ import { lookOptions, cleanName as rosterCleanName, nameProblem } from '../syste
 import { decorateFrame } from '../ui/theme.js';
 import { applyWeaponCursor } from '../ui/weaponCursor.js';
 import { playRemoteFlourish, playRemoteSkillFx } from './remoteFx.js';
-import { blendAct, captureAct, cleanAct } from './hunterAct.js';
+import { blendAct, captureAct, cleanAct, WARP_JUMP } from './hunterAct.js';
 import { cleanTalents, cleanWornEnchants } from './hunterFx.js';
 import { sharePet } from '../systems/skillcast.js';
 
@@ -447,6 +447,12 @@ export class SnapshotBuffer {
     const b = f[i];
     const span = b.time - a.time;
     const u = span <= 1e-6 ? 1 : Math.min(1, Math.max(0, (t - a.time) / span));
+    // A waygate, a den door, a voyage or a respawn moves the hunter in one step on their own screen: show the
+    // same step here rather than a streak across the map.
+    if (Math.hypot(b.pose.x - a.pose.x, b.pose.z - a.pose.z) > WARP_JUMP) {
+      const pose = u < 0.5 ? a.pose : b.pose;
+      return { ...pose, act: pose.act || null, snapped: true };
+    }
     const anim = stickyAnim(a.pose.anim, b.pose.anim, u);
     const action = anim === a.pose.anim ? a.pose : anim === b.pose.anim ? b.pose : (u < 0.5 ? a.pose : b.pose);
     return {

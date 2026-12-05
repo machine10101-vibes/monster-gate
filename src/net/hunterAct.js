@@ -6,6 +6,8 @@
 // here changes health, damage, loot or progress anywhere.
 
 export const ACT_STATES = ['idle', 'attack', 'roll', 'dead', 'stagger', 'use', 'gather'];
+/** Farther than a hunter can run between two poses (sprint, leap and knock-back included): a jump, not a run. */
+export const WARP_JUMP = 16;
 const STATE_SET = new Set(ACT_STATES);
 const KIND = /^[a-z0-9_-]{1,24}$/;
 const GATHER_ANIMS = new Set(['mine', 'chop', 'light', 'cook', 'net', 'cast', 'wait', 'bite']);
@@ -60,6 +62,9 @@ export function captureAct(p, extra = {}) {
   if (p.torchOn) a.tc = 1;
   if (p.leapArm || p.leapT > 0) a.lp = [p.leapArm ? 1 : 0, r2(p.leapT || 0)];
   if (Math.abs(p.vy || 0) > 0.05) a.vy = r2(p.vy);
+  if (p.warpSeq) a.wp = p.warpSeq % 100;
+  // Just arrived: a hunter who only now comes into view still sees the flash.
+  if (p.warpSeq && p.warpAt && Date.now() - p.warpAt < 800) a.wn = 1;
   if (extra.line) a.fl = extra.line.map(r2);
   let bf = null;
   for (const [k, key] of Object.entries(BUFFS)) {
@@ -117,6 +122,8 @@ export function cleanAct(raw) {
     a.pe = [e[0], num(e[1], -4000, 4000), num(e[2], -200, 400), num(e[3], -4000, 4000), num(e[4], -Math.PI * 8, Math.PI * 8),
       num(e[5], 0, 30), num(e[6], 0, 1), e[7] ? 1 : 0, Math.round(num(e[8], 0, 1e6)), Math.round(num(e[9], 0, 1e6))];
   }
+  if (raw.wp != null) a.wp = Math.round(num(raw.wp, 0, 99));
+  if (raw.wn) a.wn = 1;
   return a;
 }
 
@@ -199,6 +206,11 @@ export function applyAct(p, act, hooks = {}) {
   } else {
     p.leapArm = false;
     p.leapT = 0;
+  }
+  // A journey by waygate, tome or ship: the arrival flash the traveller saw (Player.arriveFx), once per journey.
+  if (act.wp != null && act.wp !== p.warpSeen) {
+    if (p.warpSeen != null || act.wn) hooks.onWarp?.();
+    p.warpSeen = act.wp;
   }
   if (act.vy != null) p.vy = act.vy;
   else if (Math.abs(p.vy || 0) > 0.05) p.vy = 0;
