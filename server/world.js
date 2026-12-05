@@ -39,6 +39,8 @@ import { BELLWARDEN_COOLDOWN, BELLWARDEN_LUNGE, BELLWARDEN_RAGE, BELLWARDEN_SKIL
 import { BELLWARDEN_DEN } from '../src/data/bellwardenDen.js';
 import { VELTHRA_COOLDOWN, VELTHRA_LUNGE, VELTHRA_RAGE, VELTHRA_SKILLS, VELTHRA_STATES, velthraSkillHits, pickVelthraSkill } from '../src/data/velthra.js';
 import { VELTHRA_DEN } from '../src/data/velthraDen.js';
+import { GRIMTHRESH_COOLDOWN, GRIMTHRESH_LUNGE, GRIMTHRESH_RAGE, GRIMTHRESH_SKILLS, GRIMTHRESH_STATES, grimthreshSkillHits, pickGrimthreshSkill } from '../src/data/grimthresh.js';
+import { GRIMTHRESH_DEN } from '../src/data/grimthreshDen.js';
 
 /** What the area-attack bosses share one brain over: their skills, their rests, and the ground they keep to. */
 const GIANT_BUDGE_KIT = { skills: GIANT_BUDGE_SKILLS, cooldown: GIANT_BUDGE_COOLDOWN, rage: GIANT_BUDGE_RAGE, hits: giantSkillHits, pick: pickGiantSkill, ring: BUDGE_NEST.ring, speed: 2.8 };
@@ -56,6 +58,8 @@ const VELTHRA_KIT = {
   speed: 2.8,
   lunge: VELTHRA_LUNGE,
 };
+/** Grimthresh's hurled bale is judged where it comes down; `pyre` is his only once he is enraged. */
+const GRIMTHRESH_KIT = { skills: GRIMTHRESH_SKILLS, cooldown: GRIMTHRESH_COOLDOWN, rage: GRIMTHRESH_RAGE, hits: grimthreshSkillHits, pick: pickGrimthreshSkill, ring: GRIMTHRESH_DEN.ring, speed: 2.5, lunge: GRIMTHRESH_LUNGE };
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
 
@@ -1381,7 +1385,7 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
         continue;
@@ -1408,6 +1412,11 @@ export class World {
       }
       if (monster.type === 'velthra') {
         this.tickVelthra(monster, target, distance, dx, dz, dt, t);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        continue;
+      }
+      if (monster.type === 'grimthresh') {
+        this.tickGrimthresh(monster, target, distance, dx, dz, dt, t);
         if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
@@ -1491,6 +1500,15 @@ export class World {
   tickVelthra(monster, target, distance, dx, dz, dt, t) {
     const rage = monster.hp < monster.maxHp / 2;
     this.tickAreaBoss(monster, { ...VELTHRA_KIT, pick: (d, roll, last) => pickVelthraSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
+  }
+
+  /**
+   * Grimthresh, the Wicker Harvester of the Last Sheaf: the shared brain with his own attacks (`reap`, `slam`,
+   * `flail`, `crows`, `bale`, `sheaves`, and `pyre` once he is enraged). The slam carries him forward.
+   */
+  tickGrimthresh(monster, target, distance, dx, dz, dt, t) {
+    const rage = monster.hp < monster.maxHp / 2;
+    this.tickAreaBoss(monster, { ...GRIMTHRESH_KIT, pick: (d, roll, last) => pickGrimthreshSkill(d, roll, last, rage) }, target, distance, dx, dz, dt, t);
   }
 
   /** The brain the area-attack bosses share: wind up, strike everyone in the area, rest, keep to the ring. */

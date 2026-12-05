@@ -19,6 +19,7 @@ import { VARKARN_DEN, inVarkarnDen } from '../src/data/varkarnDen.js';
 import { MORROW_DEN, inMorrowDen } from '../src/data/morrowgauntDen.js';
 import { BELLWARDEN_DEN, inBellwardenDen } from '../src/data/bellwardenDen.js';
 import { VELTHRA_DEN, inVelthraDen } from '../src/data/velthraDen.js';
+import { GRIMTHRESH_DEN, inGrimthreshDen } from '../src/data/grimthreshDen.js';
 import { TIDE_DEN, inTideDen } from '../src/data/tideDen.js';
 import { inKeep } from '../src/data/falenstine.js';
 import { inRegion } from '../src/data/falenstineCountry.js';
@@ -72,6 +73,9 @@ export const STATS = {
   // The Briarheart Hollow, through the Monster Gate in Elmstead Wood.
   thornling: { name: 'Thornling', level: 180, hp: 600, dmg: 8, speed: 4.2, aggro: 16, respawn: 45 },
   velthra: { name: 'Velthra, the Briar Queen', level: 380, hp: 5400, dmg: 17, speed: 2.8, aggro: 32, respawn: 120 },
+  // The Last Sheaf, through the Monster Gate in the burned tithe barn in Hollin Fields.
+  strawling: { name: 'Strawling', level: 210, hp: 720, dmg: 9, speed: 4.4, aggro: 16, respawn: 45 },
+  grimthresh: { name: 'Grimthresh, the Wicker Harvester', level: 440, hp: 6000, dmg: 19, speed: 2.5, aggro: 32, respawn: 120 },
 };
 
 export const NODE_RESPAWN = {
@@ -107,7 +111,7 @@ function keepPosts(tx, tz, localCx, localCz, theta) {
 export function zoneAt(x, z, realm) {
   if (inFishingCharter(x, z)) return 'cave';
   if (realm === 'rift' || (x >= 1600 && x < 1636 && z >= 800 && z < 836)) return 'rift';
-  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inTideDen(x, z) || inKeep(x, z)) return 'cave';
+  if (realm === 'cave' || (x >= 800 && x < 840 && z >= 800 && z < 832) || inVolcanoDen(x, z) || inIceDen(x, z) || inBudgeNest(x, z) || inVarkarnDen(x, z) || inMorrowDen(x, z) || inBellwardenDen(x, z) || inVelthraDen(x, z) || inGrimthreshDen(x, z) || inTideDen(x, z) || inKeep(x, z)) return 'cave';
   // Falenstine is open world: its streets are one zone, not a den.
   if (inRegion(x, z)) return 'Falenstine';
   const tx = STARTER_TX + Math.floor(Number(x) / TILE_SIZE);
@@ -311,6 +315,9 @@ export function createMonsters() {
   // Velthra, the Briar Queen, waits in the Briarheart Hollow; Thornlings nest along the root tunnel to her.
   VELTHRA_DEN.guards.forEach(([x, z], i) => list.push(monster(`thornling_${i}`, 'thornling', x, z, VELTHRA_DEN.floor, 'cave')));
   list.push(monster('velthra_0', 'velthra', VELTHRA_DEN.nest.x, VELTHRA_DEN.nest.z, VELTHRA_DEN.floor, 'cave'));
+  // Grimthresh, the Wicker Harvester, stands in the harvest hall of the Last Sheaf; Strawlings guard the way down.
+  GRIMTHRESH_DEN.guards.forEach(([x, z], i) => list.push(monster(`strawling_${i}`, 'strawling', x, z, GRIMTHRESH_DEN.floor, 'cave')));
+  list.push(monster('grimthresh_0', 'grimthresh', GRIMTHRESH_DEN.nest.x, GRIMTHRESH_DEN.nest.z, GRIMTHRESH_DEN.floor, 'cave'));
   // Grandiose swims the pool at the end of the Drowned Grotto.
   list.push(monster('grandiose_0', 'grandiose', TIDE_DEN.lair.x, TIDE_DEN.lair.z, TIDE_DEN.water, 'cave'));
   return list;

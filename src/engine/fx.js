@@ -85,10 +85,10 @@ export class FX {
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -1,
         side: THREE.DoubleSide,
-        uniforms: { uProg: { value: 0 }, uA: { value: 0 }, uCol: { value: new THREE.Color(0xff4a3a) }, uShape: { value: 0 } },
+        uniforms: { uProg: { value: 0 }, uA: { value: 0 }, uCol: { value: new THREE.Color(0xff4a3a) }, uShape: { value: 0 }, uInner: { value: 0 } },
         vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: `
-          uniform float uProg; uniform float uA; uniform vec3 uCol; uniform float uShape; varying vec2 vUv;
+          uniform float uProg; uniform float uA; uniform vec3 uCol; uniform float uShape; uniform float uInner; varying vec2 vUv;
           void main(){
             float a;
             if (uShape < 0.5) {
@@ -96,6 +96,13 @@ export class FX {
               float edge = smoothstep(0.86, 0.94, r) * smoothstep(1.0, 0.95, r);
               float fill = step(r, uProg) * 0.32 * step(r, 0.94);
               a = max(edge * 0.95, fill);
+            } else if (uShape > 1.5) {
+              float r = length(vUv - 0.5) * 2.0;
+              float edge = smoothstep(0.86, 0.94, r) * smoothstep(1.0, 0.95, r);
+              float iedge = smoothstep(uInner - 0.06, uInner - 0.01, r) * smoothstep(uInner + 0.05, uInner, r);
+              float band = step(uInner, r) * step(r, 0.94);
+              float fill = step(r, uInner + (0.94 - uInner) * uProg) * 0.32 * band;
+              a = max(max(edge, iedge) * 0.95, fill);
             } else {
               float along = 1.0 - vUv.y;
               float side = abs(vUv.x - 0.5) * 2.0;
@@ -115,7 +122,10 @@ export class FX {
     }
   }
 
-  /** Ground warning decal. shape 'circle' (radius w) or 'line' (width w, length l, starts at x,z along yaw). */
+  /**
+   * Ground warning decal. shape 'circle' (radius w) or 'line' (width w, length l, starts at x,z along yaw), or 'ring'
+   * (outer radius w, inner radius l: the ground inside l is left unmarked).
+   */
   telegraph(x, y, z, yaw, shape, w, l, color, dur) {
     let slot = this.tele.find((s) => !s.active);
     if (!slot) slot = this.tele[0];
@@ -125,7 +135,8 @@ export class FX {
     slot.dur = dur;
     m.visible = true;
     m.material.uniforms.uCol.value.set(color);
-    m.material.uniforms.uShape.value = shape === 'line' ? 1 : 0;
+    m.material.uniforms.uShape.value = shape === 'line' ? 1 : shape === 'ring' ? 2 : 0;
+    m.material.uniforms.uInner.value = shape === 'ring' ? Math.min(0.9, l / Math.max(0.01, w)) * 0.94 : 0;
     m.material.uniforms.uProg.value = 0;
     m.material.uniforms.uA.value = 0;
     if (shape === 'line') {

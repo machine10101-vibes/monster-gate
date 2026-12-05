@@ -35,6 +35,10 @@ export function serverAnimState(type, state) {
   // The Thornlings snap.
   if (type === 'velthra') return s === 'windup' ? 'flurrywind' : s === 'attack' ? 'flurry' : s;
   if (type === 'thornling') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s;
+  // The Last Sheaf: the server sends Grimthresh's own attack states; a plain windup/attack plays the reap.
+  // The Strawlings slash.
+  if (type === 'grimthresh') return s === 'windup' ? 'reapwind' : s === 'attack' ? 'reap' : s;
+  if (type === 'strawling') return s === 'windup' ? 'slashwind' : s === 'attack' ? 'slash' : s;
   // The Drowned Grotto: Grandiose rears and bites from the water.
   if (type === 'grandiose') return s === 'windup' ? 'bitewind' : s === 'attack' ? 'bite' : s === 'chase' ? 'swim' : s;
   // Slimes keep the server names; the hop itself is played by Monster.applyServerAnimState.
