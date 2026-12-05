@@ -9,7 +9,7 @@ import {
   HELLO_MS, IDLE_MS, MAX_PAYLOAD, PRE_AUTH_BURST, PRE_AUTH_PER_SEC,
   PROTOCOL, RESUME_MS, SAVE_MS, TICK_HZ, TYPES,
   encode, errorFrame, inAoi, monsterView, nodeView, parseMessage, parseZoneCap,
-  playerPatch, playerView, quantizedPlayer, readChat, readGather, readHello, readMove,
+  playerPatch, playerView, quantizedPlayer, readChat, readGather, readHello, readMove, visualOf,
   ProtocolError,
 } from './protocol.js';
 import { PersistErrorCodes } from './persistence/index.js';
@@ -150,6 +150,26 @@ export function cleanGear(msg) {
     if (g && g.type === 'armor' && g.slot === slot) armor[slot] = id;
   }
   return { weapon, armor };
+}
+
+const LOOK_ID = /^[a-z0-9_-]{1,24}$/;
+
+/**
+ * How gear looks when this server build has no entry for it (the site was published ahead of the server).
+ * The hunter's own word for the look is shown then, so a newer item is never drawn as a plain blade or as
+ * nothing at all. Looks only: stats, drops and inspect still come from the catalog.
+ */
+export function unknownLooks(msg) {
+  const out = { armor: {} };
+  const show = msg?.show;
+  if (!show || typeof show !== 'object') return out;
+  if (typeof msg.weapon === 'string' && msg.weapon && !gearById(msg.weapon) && LOOK_ID.test(show.held)) out.held = show.held;
+  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'neck', 'cape']) {
+    const id = msg.armor?.[slot];
+    const look = show.armor?.[slot];
+    if (typeof id === 'string' && id && !gearById(id) && LOOK_ID.test(look)) out.armor[slot] = look;
+  }
+  return out;
 }
 
 /** How long a replaced device's reconnects are refused. A deliberate new login (no resume token) always works. */
@@ -412,6 +432,7 @@ export class World {
       else if (msg.type === 'monster_move') this.moveMonster(session, msg);
       else if (msg.type === 'monster_status') this.monsterStatus(session, msg);
       else if (msg.type === 'skill_cast') this.relaySkillCast(session, msg);
+      else if (msg.type === 'swing') this.relaySwing(session, msg);
       else if (msg.type === 'loot_roll_choice') this.lootChoice(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'loot_corpse') this.lootCorpse(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'pvp_queue') this.pvp.enqueue(session, String(msg.mode || '1v1'));
@@ -683,10 +704,31 @@ export class World {
     // The same report dresses the hunter on everyone else's screen at once. The saved roster the server
     // otherwise reads can be far behind (the account save is slow, and stops entirely on a save conflict).
     const cls = typeof msg.cls === 'string' && CLASSES[msg.cls] ? msg.cls : null;
-    const next = { ...gearAppearance(session.gear), cls };
+    const known = gearAppearance(session.gear);
+    const newer = unknownLooks(msg);
+    const next = { armor: { ...known.armor, ...newer.armor }, held: newer.held ?? known.held, cls };
     if (JSON.stringify(next) !== JSON.stringify(session.liveVisual || null)) {
       session.liveVisual = next;
       this.dirty.add(session.id);
+    }
+  }
+
+  /**
+   * One weapon swing or shot, told to everyone nearby the moment it starts. Looks only: the blow itself is
+   * settled by the attack messages. Poses arrive a few times a second, so a quick swing read from them alone
+   * can be cut short or missed; this lets every screen play the whole swing at its real speed.
+   */
+  relaySwing(session, msg) {
+    if (session.gone || this.players.get(session.id) !== session || session.pvpDead) return;
+    const now = this.now();
+    if (now - (session.swingAt || 0) < 60) return;
+    session.swingAt = now;
+    const combo = Math.min(2, Math.max(0, Math.round(Number(msg.combo) || 0)));
+    const dur = Math.min(4, Math.max(0.05, Number(msg.dur) || 0.4));
+    const held = visualOf(session).held || 'blade';
+    for (const observer of this.players.values()) {
+      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
+      this._send(observer.ws, 'swing', { caster_id: session.id, combo, dur, held, yaw: session.yaw });
     }
   }
 
@@ -1776,6 +1818,8 @@ function healthBody(world) {
   return JSON.stringify({
     ok: true,
     protocol: PROTOCOL,
+    // Which commit this server runs, so a server left behind the published site is easy to spot.
+    build: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 12) || null,
     players: world.size,
     tickHz: TICK_HZ,
     aoi: world.aoi,

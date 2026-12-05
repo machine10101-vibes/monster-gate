@@ -83,3 +83,30 @@ test('a gear report dresses the hunter for everyone at once, and a class skill c
     await srv.close();
   }
 });
+
+test('gear newer than the server still shows as the hunter sees it, and each swing is told to those nearby', async () => {
+  const { srv, a, b, aMsgs, bMsgs, idB } = await two();
+  try {
+    // A site published ahead of the server sends ids this build has never heard of.
+    b.send(encode('gear_report', {
+      weapon: 'tomorrowscythe', armor: { helm: 'copperhelm', chest: 'tomorrowchest', legs: 'tomorrowlegs' }, cls: 'warrior',
+      show: { held: 'tomorrowscythe', armor: { helm: 'forged', chest: 'tomorrow', legs: '<b>bad</b>' } },
+    }));
+    const seen = () => aMsgs.flatMap((m) => (m.type === 'delta' ? m.upsert || [] : [])).filter((p) => p.id === idB);
+    await waitUntil(() => seen().some((p) => p.held === 'tomorrowscythe'));
+    const row = seen().reverse().find((p) => p.armor);
+    assert.deepEqual(row.armor, { helm: 'copper', chest: 'tomorrow' }, 'known gear keeps the catalog look; unknown gear takes the hunter\'s, when it is a plain id');
+    b.send(encode('swing', { combo: 2, dur: 0.6 }));
+    await waitUntil(() => aMsgs.some((m) => m.type === 'swing'));
+    const swing = aMsgs.find((m) => m.type === 'swing');
+    assert.equal(swing.caster_id, idB);
+    assert.equal(swing.combo, 2);
+    assert.equal(swing.dur, 0.6);
+    assert.equal(swing.held, 'tomorrowscythe', 'the swing names the weapon everyone is shown');
+    assert.ok(!bMsgs.some((m) => m.type === 'swing'), 'a hunter is not told of their own swing');
+    a.close();
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});

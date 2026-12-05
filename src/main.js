@@ -2662,13 +2662,16 @@ class Game {
     const d = this.progress.data;
     const armor = {};
     for (const [slot, id] of Object.entries(d.armor || {})) if (id) armor[slot] = id;
-    return { weapon: d.weapon || null, armor, cls: d.skills?.classId || null };
+    // `show` is how each piece looks on this screen. The world uses its own catalog for gear it knows and
+    // falls back to this for anything newer than the server, so others never see a plain blade instead.
+    const show = { held: gearById(d.weapon)?.item?.held || null, armor: this.progress.armorLook?.() || {} };
+    return { weapon: d.weapon || null, armor, cls: d.skills?.classId || null, show };
   }
 
   syncGearReport(dt) {
     this.gearReportT = (this.gearReportT || 0) - dt;
     if (this.gearReportT > 0 || !this.mmo) return;
-    this.gearReportT = 1.5;
+    this.gearReportT = 0.5;
     const report = this.gearReport();
     const key = JSON.stringify(report);
     if (key === this.gearReportKey && this.gearReportConn === this.mmo.ws) return;

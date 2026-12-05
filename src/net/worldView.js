@@ -261,6 +261,7 @@ export function normalizePlayer(raw, fallbackY = 3) {
     anim: animOf(raw.anim ?? raw.state),
     combo: clampNum(raw.combo, 0, 2, 0),
     attack_u: clampNum(raw.attack_u, 0, 1, 0),
+    block: raw.block === true,
     held: typeof raw.held === 'string' && raw.held ? raw.held : 'blade',
     sheath: typeof raw.sheath === 'string' ? raw.sheath : null,
     look: cleanLook(raw.look),
@@ -444,6 +445,7 @@ export class SnapshotBuffer {
       move: a.pose.move + (b.pose.move - a.pose.move) * u,
       anim,
       combo: action.combo,
+      block: !!(u < 0.5 ? a.pose : b.pose).block,
       attack_u: a.pose.anim === ANIM.attack && b.pose.anim === ANIM.attack && a.pose.combo === b.pose.combo
         ? (a.pose.attack_u || 0) + ((b.pose.attack_u || 0) - (a.pose.attack_u || 0)) * u
         : (action.attack_u || 0),
@@ -662,6 +664,12 @@ export class WorldView {
     this.paintHud();
   }
 
+  /** Another hunter started a swing or a shot: their figure plays all of it, at the speed they see it. */
+  playRemoteSwing(msg) {
+    const row = this.actors.get(String(msg?.caster_id || ''));
+    row?.remote?.playSwing?.(msg.combo, msg.dur, msg.held, msg.yaw);
+  }
+
   /** Render an incoming skill cast without changing combat or monster health. */
   playRemoteSkill(msg) {
     const id = String(msg?.caster_id || '');
@@ -723,9 +731,10 @@ export class WorldView {
       anim: p.anim,
       combo: p.combo,
       attack_u: p.attack_u,
+      block: p.block,
     });
     if (!row.remote.ready) {
-      row.remote.present?.({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, move: p.move, anim: p.anim, combo: p.combo, attack_u: p.attack_u, hp: p.hp });
+      row.remote.present?.({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, move: p.move, anim: p.anim, combo: p.combo, attack_u: p.attack_u, block: p.block, hp: p.hp });
     }
   }
 

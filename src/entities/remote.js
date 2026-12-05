@@ -215,12 +215,45 @@ export class RemoteHunter {
     else if ((pose.attack_u || 0) <= 0 && this.state !== 1) this.attackClock = 0;
     this.state = nextState;
     this.attackU = pose.attack_u || 0;
+    this.block = !!pose.block;
     if (pose.hp != null) this.hp = pose.hp;
     this.dead = this.hp <= 0 || this.state === 3;
     this.ready = true;
     this.obj.visible = true;
     this.obj.position.set(this.x, this.y, this.z);
     this.obj.rotation.y = this.yaw;
+  }
+
+  /**
+   * A swing or shot the hunter started, told by the world the moment it began. It runs on its own clock for
+   * its real length, so it is seen whole however few poses arrive. Once a hunter's swings arrive this way,
+   * the pose stream no longer starts swings for them (it would play each one twice).
+   */
+  playSwing(combo, dur, held, yaw) {
+    if (this.dead) return;
+    if (typeof held === 'string' && held && held !== this.heldKind) this.setHeld(held);
+    this.swing = { combo: Math.min(2, Math.max(0, Math.round(Number(combo) || 0))), t: 0, dur: Math.min(4, Math.max(0.05, Number(dur) || REMOTE_ATTACK_S)) };
+    this.swingEvents = true;
+    this.swingDone = false;
+    this.swingU = 0;
+    this.castT = 0;
+    if (Number.isFinite(Number(yaw)) && !this.driven) this.tyaw = Number(yaw);
+  }
+
+  /** Puts a told swing in charge of the attack state for this frame. */
+  tickSwing(dt) {
+    const s = this.swing;
+    if (s) {
+      s.t += dt;
+      if (s.t < s.dur && !this.dead && this.state !== 2 && this.state !== 4) {
+        this.state = 1;
+        this.combo = s.combo;
+        this.attackU = Math.max(0.001, s.t / s.dur);
+        return;
+      }
+      this.swing = null;
+    }
+    if (this.swingEvents && this.state === 1) this.state = 0;
   }
 
   playSkill(skill, yaw) {
@@ -239,6 +272,7 @@ export class RemoteHunter {
 
   update(dt) {
     if (!this.ready) return;
+    this.tickSwing(dt);
     if (!this.driven) {
       const k = Math.min(1, dt * 12);
       this.x += (this.tx - this.x) * k;
@@ -265,6 +299,12 @@ export class RemoteHunter {
     // Each arm swings against the leg on its own side.
     let armR = (guarding ? -1.08 : -0.85) + armSwing * 0.45;
     let armL = (dual ? -0.97 : 0) - armSwing * (dual ? 0.5 : 1.25);
+    // Shield up, as the hunter's own screen shows it: the arm across the body and a slight turn behind it.
+    const blocking = !!this.block && this.state !== 1 && !(this.castT > 0) && !this.dead && !!this.portraitArmor?.shield;
+    if (blocking) {
+      armL = -1.15;
+      if (this.heldKind && !/bow|wand|staff|tome|gun/.test(this.heldKind)) armR = -1.05;
+    }
     if (this.state !== 1) {
       this.swingU = 0;
       this.swingDone = false;
@@ -355,9 +395,9 @@ export class RemoteHunter {
     // A keyed swing follows its clip closely so the hands arrive on the contact frame.
     const s = Math.min(1, dt * (kp?.snap ? 30 : 14));
     const elbowR = kp?.eR ?? (guarding ? 0.72 : this.state === 1 ? 0.38 : 0.14);
-    const elbowL = kp?.eL ?? (dual ? 0.65 : 0.14 + step.amount * (0.12 + 0.5 * step.run + 0.5 * Math.max(0, step.arm)));
+    const elbowL = kp?.eL ?? (blocking ? 0.72 : dual ? 0.65 : 0.14 + step.amount * (0.12 + 0.5 * step.run + 0.5 * Math.max(0, step.arm)));
     const armRz = kp ? kp.armRz || 0 : guarding ? 0.21 : 0;
-    const armLz = kp ? kp.armLz || 0 : dual ? -0.22 : -0.04;
+    const armLz = kp ? kp.armLz || 0 : blocking ? 0.34 : dual ? -0.22 : -0.04;
     m.armR.rotation.set(m.armR.rotation.x + (armR + elbowR - m.armR.rotation.x) * s, 0, m.armR.rotation.z + (armRz - m.armR.rotation.z) * s);
     m.armL.rotation.set(m.armL.rotation.x + (armL + elbowL - m.armL.rotation.x) * s, 0, m.armL.rotation.z + (armLz - m.armL.rotation.z) * s);
     m.elbowR.rotation.x += (-elbowR - m.elbowR.rotation.x) * s;
@@ -392,7 +432,7 @@ export class RemoteHunter {
     m.hip.rotation.z += (step.pelvisList * gk - m.hip.rotation.z) * s;
     const guardYaw = (spear ? SPEAR_STANCE_YAW + (spearPose?.ty || 0) * 0.28
       : crossbowPose ? CROSSBOW_STANCE_YAW * (crossbowPose.aim || 0)
-        : kp?.torso || 0) + (step.arm * (0.1 + 0.1 * step.run) - step.pelvisYaw) * gk;
+        : kp?.torso || (blocking ? -0.2 : 0)) + (step.arm * (0.1 + 0.1 * step.run) - step.pelvisYaw) * gk;
     m.upper.rotation.y += (guardYaw - m.upper.rotation.y) * s;
     m.upper.rotation.x += ((kp?.lean || 0) - m.upper.rotation.x) * s;
     m.upper.rotation.z += ((kp?.tilt || 0) * 0.6 - m.hip.rotation.z * 1.3 - m.upper.rotation.z) * s;
@@ -424,8 +464,8 @@ export class RemoteHunter {
       clearAttackGrip(m, this.gripZ, false);
     }
     // As on the local hunter: a shield rides on the arm while a one-handed weapon is drawn, else on the back.
-    const shieldOnArm = !!this.portraitArmor?.shield && !!this.heldKind && this.sheathKind === this.heldKind && !DUAL_KINDS.has(this.heldKind)
-      && !isTwoHandedFamily(this.heldFamily);
+    const shieldOnArm = blocking || (!!this.portraitArmor?.shield && !!this.heldKind && this.sheathKind === this.heldKind && !DUAL_KINDS.has(this.heldKind)
+      && !isTwoHandedFamily(this.heldFamily));
     if (m.shieldG && m.shieldG.children.length) {
       m.shieldG.visible = shieldOnArm;
       if (m.shieldBack) m.shieldBack.visible = !shieldOnArm;

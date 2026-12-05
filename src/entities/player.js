@@ -607,6 +607,7 @@ export class Player {
     this.attackHitFrac = step ? step.hit : clamp((item.hit ?? item.dur * 0.6) / item.dur, 0.05, 0.9);
     this.setState('attack', item.dur * swing * (step ? step.dur : 1));
     this.game.mmo?.sendCombatPose?.();
+    this.game.mmo?.sendSwing?.({ combo, dur: this.stateDur });
     this.game.audio.swing(weaponFamily(item, item.held || this.heldKind));
   }
 

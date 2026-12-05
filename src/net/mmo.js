@@ -728,6 +728,10 @@ export class MmoClient {
       this.view?.playRemoteSkill?.(msg);
       return;
     }
+    if (msg.type === 'swing') {
+      this.view?.playRemoteSwing?.(msg);
+      return;
+    }
     if (msg.type === 'inspect_result') {
       this.game?.onInspectResult?.(msg);
       return;
@@ -1093,7 +1097,7 @@ export class MmoClient {
   /** What this hunter wears, so other hunters can inspect it. */
   sendGearReport(gear) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || !gear) return false;
-    this.ws.send(encode('gear_report', { weapon: gear.weapon, armor: gear.armor, cls: gear.cls || null }));
+    this.ws.send(encode('gear_report', { weapon: gear.weapon, armor: gear.armor, cls: gear.cls || null, show: gear.show || null }));
     return true;
   }
 
@@ -1108,6 +1112,13 @@ export class MmoClient {
   healHunter(targetId, amount) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || !targetId) return false;
     this.ws.send(encode('heal_target', { target_id: String(targetId), amount: Math.round(amount) }));
+    return true;
+  }
+
+  /** Tell nearby hunters a weapon swing or shot has started, so they play all of it. Looks only. */
+  sendSwing(swing) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false || !swing) return false;
+    this.ws.send(encode('swing', { combo: swing.combo || 0, dur: swing.dur }));
     return true;
   }
 
