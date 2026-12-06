@@ -2249,3 +2249,12 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - **Verification (all run after the last source change):** `npm test` 1360/1360; `npm run build` ok; `node server/scripts/smoke.mjs` ok. The staircase test fails on the old mesh (57 sight lines through) and passes on the new.
 - **Not verified:** `npm run test:shaders` was not run; the shader was exercised by the capture runs only (SwiftShader, no compile errors logged). No phone or iPad was tried. Attack, evade, quest progress and village interactions were not played by hand; the change touches drawing only, and the captures moved a hunter through every tile. The last terrain edit (wedge colour) was not re-captured.
 - **Commit / deploy:** on branch `ccr-d039e19a-ie5asf`; not merged, not live. No database or server change.
+
+## 2026-12-06 UTC — Published: PR #456 (legendary swords, bars in monster gear, essence enchanting, World 1 join fix)
+- User: "Merge and publish all updates".
+- Merged latest `main` (#455, Noreldin environment pass) into `ccr-80cef709-3xdis5` first; only the two agent logs conflicted (both sides kept). On the merged tree: `npm test` 1381/1381, `cd server && npm test` 153/153, `npm run test:persistence` 41/41 (after `npm ci --prefix server/persistence`), `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0.
+- PR #456 CI: test-and-build, verify, verify-xp-persistence passed (Supabase Preview skipped). Merged as `a4b76729`.
+- On `main` for `a4b76729`: build-and-publish (GitHub Pages) and verify succeeded. Supabase Preview failed with "Remote migration versions not found in local migrations directory." — the same failure as on the two previous `main` commits (`606afe11`, `dcbab07c`); this change has no migration.
+- Render World 1: auto-deploy did not start; triggered `dep-dcaqais0916s73d4ep2g` at 18:11:23 UTC. `/healthz` at 18:13:00 UTC: `ok: true`, `protocol: 1`, build `a4b76729f64d`.
+- No database migration and no edge function change.
+- Not checked: monstergate.online itself was not loaded from this container.
