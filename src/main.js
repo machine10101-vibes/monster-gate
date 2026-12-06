@@ -1766,14 +1766,22 @@ class Game {
           this.mmo?.marketReady || isWorldOnline(typeof location !== 'undefined' ? location.search : '')
         );
         if (online) {
+          // Confirm the logout spot with World 1 while it is reachable. When the link is down (and does not come
+          // back within a few seconds), World 1 already kept the last place it saw this hunter when the link
+          // dropped, so logout goes on: a lost connection must never trap a hunter in the game.
           this.logoutPosePending = true;
-          const result = await this.mmo?.saveLogoutPosition?.();
-          if (!result?.ok) {
-            positionIssue = result?.code === 'logout_position_failed'
-              ? 'World 1 could not save your location. Your progress is still on this device. Retry Save & Log Out.'
-              : 'World 1 could not confirm your location. Wait for it to reconnect, then retry logout.';
-            throw new Error('World 1 location save not confirmed');
+          if (button) button.textContent = 'Saving location…';
+          const reachable = !!this.mmo && (this.mmo.marketReady || await this.mmo.waitForWorld?.(6000));
+          if (reachable) {
+            const result = await this.mmo?.saveLogoutPosition?.();
+            if (!result?.ok && result?.code !== 'offline' && this.mmo?.marketReady) {
+              positionIssue = result?.code === 'logout_position_failed'
+                ? 'World 1 could not save your location. Your progress is still on this device. Retry Save & Log Out.'
+                : 'World 1 did not confirm your location. Retry Save & Log Out.';
+              throw new Error('World 1 location save not confirmed');
+            }
           }
+          if (button) button.textContent = 'Saving progress…';
         }
         if (session.kind === 'guest') confirmed = true;
         else if (session.kind === 'email' && this.cloudConflict) {

@@ -2078,3 +2078,11 @@ Two real browser clients against a local World 1 (Playwright, software rendering
   - `tests/mining-world1.test.js`.
 - Verified (all run): `npm test` 1319/1319; `cd server && npm test` 147/147; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser on a local World 1, real swing at the Greyrock Pit: "Copper ore x 1" card shown, the rock down for 11.2 s; with the World 1 link closed mid-hunt: no ore, the rock stayed, "Reconnecting to World 1…" shown. No page errors.
 - Not known: why the user's World 1 link was not ready while mining; the new toast will show when it happens.
+
+## 2026-12-06 UTC — Logout works when the World 1 link is down
+- User report: the World 1 connection dropped and the game would not log out.
+- Cause: a signed-in logout on World 1 required World 1 to confirm the logout spot; with the link down (or held after another login, a refused sign-in, or a World 1 restart) that confirmation always failed and logout stayed blocked ("World 1 could not confirm your location. Wait for it to reconnect, then retry logout.").
+- Change: `mmo.waitForWorld(ms)` (`src/net/mmo.js`) waits up to 6 s for the link to come back, and gives up at once when it is held and cannot come back by itself. `signOut` (`src/main.js`) confirms the spot with World 1 whenever it is reachable, as before; when it is not, logout goes on (World 1 already saves the hunter's spot when a link closes: `drop()` → `persistPose`). A World 1 that is reachable but refuses or does not answer the save still asks for a retry. The account cloud save is unchanged.
+- Verified (all run): `npm test` 1323/1323 (new `tests/logout-offline.test.js`; `tests/logout-save-order.test.js` updated); `cd server && npm test` 147/147; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser on a local World 1, email-account session (cloud step held to its "guild refused" path): link held after another login → logged out at once; link dropped with World 1 gone → logged out after the 6 s wait; link up → World 1 confirmed the spot, logged out in 0.7 s. Same check on the old code with the link held: still signed in. No page errors.
+- `npm run test:persistence` not run: no save format or persistence code changed.
+- Not live: on branch `ccr-81a4e261-p4hmfr` with the health and mining fixes; merge and publish wait for the user.
