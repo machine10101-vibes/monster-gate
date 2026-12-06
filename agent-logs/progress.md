@@ -2200,3 +2200,11 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - **Verification (all run after the last source change):** `npm test` 1360/1360; `npm run build` ok; `node server/scripts/smoke.mjs` ok. The staircase test fails on the old mesh (57 sight lines through) and passes on the new.
 - **Not verified:** `npm run test:shaders` was not run; the shader was exercised by the capture runs only (SwiftShader, no compile errors logged). No phone or iPad was tried. Attack, evade, quest progress and village interactions were not played by hand; the change touches drawing only, and the captures moved a hunter through every tile. The last terrain edit (wedge colour) was not re-captured.
 - **Commit / deploy:** on branch `ccr-d039e19a-ie5asf`; not merged, not live. No database or server change.
+
+## 2026-12-06 UTC — Published: PR 455 (Noreldin environment pass)
+- User request: "Merge and publish".
+- Merged latest `main` (PR 454, smithy) into `ccr-d039e19a-ie5asf` first; no conflicts. On the merged tree: `npm test` 1362/1362, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- PR 455 CI passed (test-and-build, verify; Supabase Preview skipped) and was squash-merged as `dcbab07c`.
+- GitHub Pages: "Build and publish GitHub Pages" and "World 1 production verification" succeeded for `dcbab07c`.
+- Render World 1 still reports build `0f4432b1eb55` on `/healthz` (ok: true); the change is client-only, so the game server needs no redeploy.
+- No database migration and no edge function change. monstergate.online was not loaded from this container (the egress proxy refuses the host).
