@@ -77,7 +77,8 @@ test('smithy bars and forge arrowheads use timed single-item processing', () => 
   const smithy = readFileSync(new URL('../src/ui/smithy.js', import.meta.url), 'utf8');
   const catalog = readFileSync(new URL('../src/ui/catalog.js', import.meta.url), 'utf8');
   assert.match(smithy, /startSmithingQueue/);
-  assert.match(smithy, /smelt\(rec\.id, false\)/);
+  // Still one bar per step; the step is told how much of the batch is left (a full bag fits the batch, not one bar).
+  assert.match(smithy, /smelt\(rec\.id, false, count - done\)/);
   assert.doesNotMatch(smithy, /smelt\(rec\.id, true\)/);
   assert.match(catalog, /import \{ startSmithingQueue, smithingDurationMs \} from '\.\/smithingQueue\.js'/);
   assert.match(catalog, /queueSmithing\(container, `Forging \$\{metal\.name\.toLowerCase\(\)\} arrowheads`/);
