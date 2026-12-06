@@ -8,6 +8,7 @@ import './ui/skin.css';
 import './ui/glass.css';
 import './ui/charselect.css';
 import './ui/hunterHud.css';
+import './ui/options.css';
 import { SKILL_SLOTS } from './data/skillSlots.js';
 import * as THREE from 'three';
 import { World, DETAIL_RADIUS } from './world/world.js';
@@ -77,7 +78,7 @@ import {
   showGlFailPanel,
 } from './ui/glFail.js';
 import { applyWeaponCursor } from './ui/weaponCursor.js';
-import { BAG_SLOTS, Progress } from './systems/progress.js';
+import { BAG_SLOTS, Progress, goldAmount } from './systems/progress.js';
 import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
 import { GROUND, groundPhase, groundToss } from './data/groundItems.js';
 import { Journal } from './systems/journal.js';
@@ -99,14 +100,7 @@ import { Gathering } from './systems/gather.js';
 import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
-import { BUDGE_NEST } from './data/budgeNest.js';
-import { VARKARN_DEN } from './data/varkarnDen.js';
-import { MORROW_DEN } from './data/morrowgauntDen.js';
-import { BELLWARDEN_DEN } from './data/bellwardenDen.js';
-import { VELTHRA_DEN } from './data/velthraDen.js';
-import { SKYREND_DEN } from './data/skyrendDen.js';
-import { QUAGMAW_DEN } from './data/quagmawDen.js';
-import { GRIMTHRESH_DEN } from './data/grimthreshDen.js';
+import { questSpots } from './data/questPlaces.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
 import { ZONE, GATE, GUILD, MINE, TOWN } from './world/terrain.js';
 import { OASIS } from './world/desert.js';
@@ -143,13 +137,14 @@ import { hideLootWindow, lootWindowTarget, refreshLootWindow, showLootWindow } f
 import { Targeting } from './systems/targeting.js';
 import { tradeMessage } from './data/trade.js';
 import { mountTargetFrame } from './ui/targetFrame.js';
-import { armoredDamage, hitChance } from './data/combatStats.js';
+import { armoredDamage, hitChance, splitWhole } from './data/combatStats.js';
 import { exitGameFullscreen, fullscreenSupported, guardTouchZoom, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
 import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
 import { INVENTORY_FULL } from './systems/stacks.js';
 import { ensureMembership } from './wallet/membership.js';
 import { captureReferralFromUrl } from './referral/capture.js';
+import { healCap, scaleHeal } from './data/healing.js';
 
 // Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
 captureReferralFromUrl();
@@ -324,6 +319,7 @@ class Game {
     this.hud = new HUD();
     this.audio = new Audio8();
     this.input = new Input(this.canvas);
+    this.hud.paintKeyLabels(this);
     this.input.canTabCamera = () => this.started && !this.uiBlocking && !this.hud?.panelOpen;
     // Right-click on a slain monster's body opens its loot; anywhere else it is still the evade.
     this.input.onSecondary = (x, y) => this.started && !this.uiBlocking && (this.rightClickBody(x, y) || this.rightClickStation(x, y) || this.targeting.rightClick(x, y));
@@ -359,9 +355,16 @@ class Game {
     // Mirror what this hunter uses, sells or drops onto World 1, so the Exchange never sells what is gone.
     this.progress.onLevel = () => this.syncVitals();
     this.progress.onSpend = (kind, id, n) => {
-      if (!this.marketApplying) this.mmo?.reportSpend?.(kind, id, n);
+      if (!this.marketApplying && !this.worldGoldApplying) this.mmo?.reportSpend?.(kind, id, n);
+    };
+    // Gold earned in this game (quests, bounties, sales, pickups) is told to World 1 as well, so its record
+    // of this hunter holds the same purse. Gold World 1 itself paid or took is not told back (worldGold).
+    this.progress.onEarn = (n) => {
+      if (!this.marketApplying && !this.worldGoldApplying) this.mmo?.reportEarn?.(n);
     };
     this.journal = new Journal(this.progress);
+    // Forging, enchanting, lighting a fire and the like can each be a quest step (src/data/questActs.js).
+    this.progress.onAct = (name, n, detail) => { if (this.started) this.applyJournal(this.journal.onAct(name, n, detail)); };
     this.bounties = new Bounties(this.progress);
     this.journalT = 0;
     this.talkScript = null;
@@ -770,7 +773,7 @@ class Game {
     this.cam.targetDist = 18;
     document.getElementById('title').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
-    const returning = this.restoreHunter();
+    const returning = this.restoreHunter(true);
     if (this.world.realm === 'cave') this.hud.banner(this.world.den.banner[0], this.world.den.banner[1], 3200);
     else if (returning) this.hud.banner('Welcome back', this.character.name, 3200);
     else {
@@ -1069,7 +1072,8 @@ class Game {
     if (this.cloudGate !== gate || this.wallet !== session || !gate.open) return;
     this.cloudState = result?.abandoned ? 'off' : (result?.state || 'error');
     this.staffRole = result?.staff === 'moderator' ? 'moderator' : '';
-    if (this.hud && (this.hud.panelId === 'settings' || this.hud.panelId === 'menu')) {
+    // The Game Menu shows moderator-only entries; Options' account status is repainted by paintCloudStatus below.
+    if (this.hud && this.hud.panelId === 'settings') {
       this.hud.openPanel(this.hud.panelId, this);
     }
     if (result?.replaced) this.walletNote = 'loaded';
@@ -1767,14 +1771,22 @@ class Game {
           this.mmo?.marketReady || isWorldOnline(typeof location !== 'undefined' ? location.search : '')
         );
         if (online) {
+          // Confirm the logout spot with World 1 while it is reachable. When the link is down (and does not come
+          // back within a few seconds), World 1 already kept the last place it saw this hunter when the link
+          // dropped, so logout goes on: a lost connection must never trap a hunter in the game.
           this.logoutPosePending = true;
-          const result = await this.mmo?.saveLogoutPosition?.();
-          if (!result?.ok) {
-            positionIssue = result?.code === 'logout_position_failed'
-              ? 'World 1 could not save your location. Your progress is still on this device. Retry Save & Log Out.'
-              : 'World 1 could not confirm your location. Wait for it to reconnect, then retry logout.';
-            throw new Error('World 1 location save not confirmed');
+          if (button) button.textContent = 'Saving location…';
+          const reachable = !!this.mmo && (this.mmo.marketReady || await this.mmo.waitForWorld?.(6000));
+          if (reachable) {
+            const result = await this.mmo?.saveLogoutPosition?.();
+            if (!result?.ok && result?.code !== 'offline' && this.mmo?.marketReady) {
+              positionIssue = result?.code === 'logout_position_failed'
+                ? 'World 1 could not save your location. Your progress is still on this device. Retry Save & Log Out.'
+                : 'World 1 did not confirm your location. Retry Save & Log Out.';
+              throw new Error('World 1 location save not confirmed');
+            }
           }
+          if (button) button.textContent = 'Saving progress…';
         }
         if (session.kind === 'guest') confirmed = true;
         else if (session.kind === 'email' && this.cloudConflict) {
@@ -2044,7 +2056,12 @@ class Game {
     }, false);
   }
 
-  restoreHunter() {
+  /**
+   * Puts the saved hunter back where they stood. `rested` (entering the world from camp or sign-in) starts them at
+   * full health: health does not mend on its own, and a save from before Stamina added health could hold a hunter
+   * at a fraction of their max for good.
+   */
+  restoreHunter(rested = false) {
     const h = this.progress.data.hunter;
     if (!h) return false;
     this.huntStep = Math.max(0, Math.min(6, h.rank | 0));
@@ -2066,7 +2083,8 @@ class Game {
     }
     this.syncVitals();
     const p = this.player;
-    if (h.hp > 0) p.hp = Math.min(p.maxHp, h.hp);
+    if (rested) p.hp = p.maxHp;
+    else if (h.hp > 0) p.hp = Math.min(p.maxHp, h.hp);
     p.mana = Math.min(p.maxMana, h.mana);
     p.stamina = Math.min(p.maxStamina, h.stamina);
     this.refreshHud(true);
@@ -2707,7 +2725,7 @@ class Game {
   onHealed(msg) {
     const p = this.player;
     if (!p || p.dead) return;
-    const n = Math.max(0, Math.min(60, Math.round(Number(msg?.amount) || 0)));
+    const n = Math.max(0, Math.min(healCap(p.maxHp), Math.round(Number(msg?.amount) || 0)));
     if (!n) return;
     const before = p.hp;
     p.heal(n);
@@ -3110,6 +3128,7 @@ class Game {
     }
     this.addGold(r.gold);
     this.audio.quest();
+    this.progress.act('bounty', 1);
     this.hud.toast(`${r.label}: +${r.gold} gold, +${r.xp} ${r.skill} XP.`, 2800);
     if (r.levelled) this.hud.banner('Level up', `${r.skill} ${r.levelled}`, 2600);
     this.syncTracker();
@@ -3150,6 +3169,7 @@ class Game {
     for (const e of list) {
       if (!e) continue;
       if (e.gold) this.addGold(e.gold);
+      if (e.xp || e.skillXp) this.grantQuestXp(e.xp, e.skillXp);
       if (e.gear) this.deliverQuestGear(e.gear, true);
       if (e.fanfare) this.audio.quest();
       if (e.banner) this.hud.banner(e.banner[0], e.banner[1], 3800);
@@ -3158,6 +3178,29 @@ class Game {
     }
     if (hud) this.syncTracker();
     if (hud && this.hud.panelId === 'quest' && this.hud.journalRefresh) this.hud.journalRefresh();
+  }
+
+  /**
+   * A finished quest's XP. Combat XP is shared between the stats the hunter is training (as a kill's is);
+   * skill XP goes to the skill the quest belongs to.
+   */
+  grantQuestXp(xp = 0, skillXp = null) {
+    const ups = [];
+    const give = (id, n) => {
+      if (!(n > 0)) return;
+      const level = this.progress.addXp(id, n);
+      if (level) ups.push([id, level]);
+    };
+    if (xp > 0) {
+      for (const [id, n] of splitWhole(Math.round(xp), this.progress.trainFocus)) give(id, n);
+      this.hud.toast(`+${Math.round(xp)} combat XP`, 2200);
+    }
+    for (const [id, n] of Object.entries(skillXp || {})) {
+      give(id, n);
+      this.hud.toast(`+${Math.round(n)} ${LEVEL_SKILLS[id]?.name || id} XP`, 2200);
+    }
+    for (const [id, level] of ups) this.hud.banner('Level up', `${LEVEL_SKILLS[id]?.name || id} ${level}`, 2600);
+    if (ups.length) this.syncVitals?.();
   }
 
   /* ------------------------------ gameplay ------------------------------ */
@@ -4070,9 +4113,10 @@ class Game {
           }
         } else if (k.kind === 'heart') {
           k.done = true;
-          this.player.heal(4);
+          const before = this.player.hp;
+          this.player.heal(scaleHeal(4, this.player.maxHp));
           this.audio.potion();
-          this.hud.floatText(...this.screenOf(P.x, P.y + 2, P.z), '+2', 'heal');
+          this.hud.floatText(...this.screenOf(P.x, P.y + 2, P.z), '+' + Math.round(this.player.hp - before), 'heal');
           this.fx.burst(h.x, h.y, h.z, [0xff4a5c, 0xffffff], 5, 2, 0.07, 0.3);
         } else if (k.kind === 'gear') {
           const gg = gearById(k.gearId);
@@ -4362,7 +4406,7 @@ class Game {
     const trainLanded = () => {
       if (kind !== 'dot') this.gather?.trainCombat?.(2 + (Number(dmg) || 0) * 0.8);
       // Bloodthirst: a landed melee blow mends the hunter.
-      if (kind === 'melee' && this.progress?.hasSkill?.('bloodthirst') && this.player && !this.player.dead) this.player.heal(this.player.fury > 50 ? 2 : 1);
+      if (kind === 'melee' && this.progress?.hasSkill?.('bloodthirst') && this.player && !this.player.dead) this.player.heal(scaleHeal(this.player.fury > 50 ? 2 : 1, this.player.maxHp));
       // Avatar of Rage: every landed blow mends the hunter.
       if (kind !== 'dot' && this.player?.avatarT > 0 && !this.player.dead) this.player.heal(Math.max(1, Math.round((Number(dmg) || 0) * 0.12)));
     };
@@ -4483,7 +4527,13 @@ class Game {
       }
       return next;
     };
-    this.progress.data.gold = Math.max(this.progress.gold, Math.floor(Number(snapshot.gold) || 0));
+    // World 1's record and this purse are one figure. Gold this game holds that the record lacks (earned before
+    // earnings were told to World 1, or while it was out of reach) is told now; gold the record holds that this
+    // save lacks (a World 1 reward the last account save missed) comes back here.
+    // pendingGold: gold this game had spent or earned but not yet sent when the snapshot arrived (src/net/mmo.js).
+    const serverGold = goldAmount(goldAmount(snapshot.gold) + (Number(snapshot.pendingGold) || 0));
+    if (snapshot.join && this.progress.gold > serverGold) this.mmo?.reportEarn?.(this.progress.gold - serverGold);
+    this.progress.data.gold = Math.max(this.progress.gold, serverGold);
     this.progress.data.xp = mergeCounts(this.progress.data.xp, snapshot.xp);
     this.progress.data.goods = mergeCounts(this.progress.data.goods, snapshot.goods);
     this.progress.data.materials = mergeCounts(this.progress.data.materials, snapshot.materials);
@@ -4503,7 +4553,7 @@ class Game {
   applyServerReward(reward) {
     if (!reward || !this.progress || !(Number(reward.amount) > 0)) return;
     const amount = Math.floor(Number(reward.amount));
-    if (reward.kind === 'gold') { this.addGold(amount); return; }
+    if (reward.kind === 'gold') { this.worldGold(amount); return; }
     if (reward.kind === 'xp') {
       const levelled = this.progress.addXp(String(reward.id), amount);
       // The same level-up as any other: banner, toast and the burst in the world that nearby hunters see too.
@@ -5044,9 +5094,19 @@ class Game {
   }
 
   addGold(n) {
-    this.gold = Math.max(0, this.gold + n);
+    this.gold = goldAmount(this.gold + n);
     this.hud.setGold(this.gold);
     this.progress.setGold(this.gold);
+  }
+
+  /** Gold World 1 already paid into or took out of its own record of this hunter: kept here, not told back. */
+  worldGold(n) {
+    this.worldGoldApplying = true;
+    try {
+      this.addGold(n);
+    } finally {
+      this.worldGoldApplying = false;
+    }
   }
 
   buyPotion(id) {
@@ -5068,6 +5128,7 @@ class Game {
     this.itemsChanged();
     this.audio.coin();
     this.hud.toast(`Bought ${it.name}`, 1200);
+    this.progress.act('buy', 1, id);
     const a = this.world.alchemy;
     if (a) this.fx.burst(a.x, a.y + 0.7, a.z, id === 'manapotion' ? [0x4ec8ff, 0xffffff] : [0xff6a8a, 0xffffff], 10, 2, 0.07, 0.6, -1, 1);
     return true;
@@ -5695,7 +5756,9 @@ class Game {
       hud.setMapLabels(!hud.mapLabels);
     }
     if (inp.take('escape')) {
-      if (hud.panelOpen) hud.closePanel();
+      // Escape in Options steps back to the Game Menu, as the menu opened it; anywhere else it closes.
+      if (hud.panelOpen && hud.panelId === 'options') hud.openPanel('settings', this);
+      else if (hud.panelOpen) hud.closePanel();
       else if (lootWindowTarget()) hideLootWindow();
       else if (this.targeting?.current) { this.targeting.stopFollow(true); this.targeting.clear(); }
       else if (this.talkNpc) {
@@ -6156,29 +6219,7 @@ class Game {
         this.journalT = 0.45;
         // A quest reward that did not fit in the bag is delivered as soon as there is room.
         for (const id of this.journal.owedGear()) this.deliverQuestGear(id);
-        const gilan = this.world.gilantre;
-        this.applyJournal(this.journal.pulse(this.player.pos, {
-          gate: GATE,
-          budgenest: BUDGE_NEST.summit,
-          ironhidehollow: VARKARN_DEN.hall,
-          antleredbarrow: MORROW_DEN.hall,
-          sunkenbelfry: BELLWARDEN_DEN.hall,
-          briarhearthollow: VELTHRA_DEN.hall,
-          thunderholdaerie: SKYREND_DEN.hall,
-          drownedfen: QUAGMAW_DEN.hall,
-          lastsheaf: GRIMTHRESH_DEN.hall,
-          pit: MINE,
-          guild: GUILD,
-          smithy: this.world.smithy,
-          forge: this.world.smithy?.forge,
-          hellspire: this.world.demonKeep,
-          dawnspire: this.world.holyKeep,
-          warfield: this.world.warfield,
-          coliseum: gilan?.arena,
-          westwood: gilan?.grove,
-          markoak: gilan?.oak,
-          reed: gilan?.reed,
-        }));
+        this.applyJournal(this.journal.pulse(this.player.pos, questSpots(this.world)));
       }
     }
     if (this.started) this.spawner.update(dt);

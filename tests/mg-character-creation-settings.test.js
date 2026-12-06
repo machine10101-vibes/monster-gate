@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 const charselect = readFileSync(new URL('../src/ui/charselect.js', import.meta.url), 'utf8');
 const roster = readFileSync(new URL('../src/systems/roster.js', import.meta.url), 'utf8');
-const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
+const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/options.js', import.meta.url), 'utf8');
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 
 test('new characters require an explicit class choice and save that class to their own hunt', () => {
@@ -20,7 +20,7 @@ test('settings prominently expose both persistent hotbar locks', () => {
   assert.match(hud, /Lock item hotbar/);
   assert.match(hud, /set-skill-lock/);
   assert.match(hud, /set-item-hotbar-lock/);
-  assert.match(hud, /writeHotbarLocked\(locked\)/);
+  assert.match(hud, /writeHotbarLocked\(this\.hotbarLocked\)/);
   assert.match(hud, /writeItemHotbarLocked\(this\.itemHotbarLocked\)/);
 });
 

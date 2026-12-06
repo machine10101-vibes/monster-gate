@@ -10,11 +10,22 @@
  *
  * Built with the weapon voxel kit (src/entities/weaponModels.js ctx), haft along +z.
  */
-import { J, lerp, mix } from './monsterKit.js';
+import { J, lerp, mix, clamp01, hash3 } from './monsterKit.js';
+import { ramp } from './greatswordKit.js';
+import { orb, motes } from './staffKit.js';
 import { TIDE as P } from './weaponsGrand.js';
 
-const COLLAR = 112;
-const EYE = 140;
+/**
+ * The staff is drawn at GRANDIOSE_SCALE of the weapon voxel, so a fist is wider in its voxels than on the other
+ * staffs: the right closes on the origin and the left on HAND, and the hide grip runs under both.
+ */
+export const GRANDIOSE_SCALE = 0.76;
+const HAND = Math.round(0.36 / (0.015 * GRANDIOSE_SCALE));
+const GRIP = [-8, HAND + 8];
+const FIRST = GRIP[1] + 7;
+const COLLAR = FIRST + 7 * 10 + 1;
+const EYE = COLLAR + 28;
+const FOOT = -20;
 
 /** A tapered line of balls; `col(t, x, y, z, d)` colours it and `glow(t)` lights it. */
 function bone(K, c, a, b, r0, r1, col, glow = () => false) {
@@ -39,16 +50,21 @@ function coralTuft(K, c, x, y, z, s, seed) {
 /** The spine: vertebrae, spurs, scale between, silver bands, coral. */
 function spine(K, c) {
   // Core of tide scale.
-  K.rod(c, -16, COLLAR, 2.2, (x, y, z) => J((z & 1) ? P.scale : P.scaleLo, x, y, z, 400, 0.05));
-  // Grip of abyssal hide, wound in a spiral, between silver bands.
-  K.rod(c, -4, 30, 2.7, (x, y, z) => {
+  K.rod(c, FOOT, COLLAR, 2.2, (x, y, z) => J((z & 1) ? P.scale : P.scaleLo, x, y, z, 400, 0.05));
+  // Grip of abyssal hide, wound in a spiral under both fists, between silver bands with a riser between them.
+  K.rod(c, GRIP[0], GRIP[1], 2.7, (x, y, z) => {
     const a = Math.atan2(y + 0.5, x + 0.5);
     return J((Math.floor(z * 0.6 + a * 1.1) & 1) ? P.hide : P.deep, x, y, z, 401, 0.05);
   });
-  for (const z of [-5, 30]) K.ringAt(c, z, 3, P.silverHi, 2);
+  for (const z of [GRIP[0] - 1, GRIP[1] + 1]) {
+    K.ringAt(c, z, 3, P.silverHi, 2);
+    for (let i = 0; i < 4; i++) c.set(Math.floor(Math.cos(i * 1.571 + 0.785) * 3.9), Math.floor(Math.sin(i * 1.571 + 0.785) * 3.9), z, P.pearl, true);
+  }
+  K.ringAt(c, HAND >> 1, 2.8, P.silver, 3);
+  K.ringAt(c, (HAND >> 1) + 1, 2.8, P.silverHi, 4);
   // Vertebrae from the grip to the collar.
-  for (let z = 34; z < COLLAR - 2; z += 7) {
-    const big = ((z - 34) / 7) % 3 === 0;
+  for (let z = FIRST; z < COLLAR - 2; z += 7) {
+    const big = ((z - FIRST) / 7) % 3 === 0;
     K.ball(c, 0, 0, z, big ? 3.6 : 3.2, (x, y, zz, d) => J(d > 0.85 ? P.nacreLo : P.nacre, x, y, zz, 402, 0.04), false, 0.6);
     // Transverse processes and a dorsal spur.
     for (const d of [-1, 1]) bone(K, c, [d * 2, 0, z], [d * 5, 0, z + 1.5], 1.1, 0.6, () => P.nacreLo);
@@ -56,21 +72,21 @@ function spine(K, c) {
     if (big) K.ringAt(c, z + 3, 2.6, P.silver, 1);
   }
   // A glowing water channel running up the front of the spine.
-  for (let z = 34; z < COLLAR; z++) if ((z - 34) % 7 > 1) c.set(0, -3, z, (z & 3) === 0 ? P.glowHi : P.glow, true);
+  for (let z = FIRST; z < COLLAR; z++) if ((z - FIRST) % 7 > 1) c.set(0, -3, z, (z & 3) === 0 ? P.glowHi : P.glow, true);
   // Coral grown over the joints.
-  coralTuft(K, c, -2, -1, 52, 0.7, 404);
-  coralTuft(K, c, 2, 1, 80, 0.6, 405);
-  coralTuft(K, c, -1, 2, 98, 0.5, 406);
+  coralTuft(K, c, -2, -1, FIRST + 18, 0.7, 404);
+  coralTuft(K, c, 2, 1, FIRST + 39, 0.6, 405);
+  coralTuft(K, c, -1, 2, FIRST + 60, 0.5, 406);
 }
 
 /** The tail fluke at the foot of the staff, with a small pearl. */
 function fluke(K, c) {
-  K.ringAt(c, -16, 2.8, P.silver, 1);
+  K.ringAt(c, FOOT, 2.8, P.silver, 1);
   for (const d of [-1, 1]) {
     for (let k = 0; k <= 16; k++) {
       const t = k / 16;
       const x = d * (1 + t * 10);
-      const z = -18 - Math.sin(t * Math.PI * 0.8) * 7 + t * t * 4;
+      const z = FOOT - 2 - Math.sin(t * Math.PI * 0.8) * 7 + t * t * 4;
       const w = lerp(2.6, 0.6, t);
       for (let s = -w; s <= w; s += 0.5) {
         const zz = Math.round(z + s);
@@ -81,7 +97,7 @@ function fluke(K, c) {
       }
     }
   }
-  K.ball(c, 0, 0, -20, 2.2, (x, y, z, d) => (d < 0.5 ? P.pearl : P.glow), true);
+  K.ball(c, 0, 0, FOOT - 4, 2.2, (x, y, z, d) => (d < 0.5 ? P.pearl : P.glow), true);
 }
 
 /** Collar: a silver cup ringed with coral, where the fins and spikes are seated. */
@@ -107,7 +123,7 @@ function wingFins(K, c) {
     const ray = (r, t) => {
       // Fan angle from near-vertical to outward-low.
       const fan = lerp(0.15, 1.2, r / (rays - 1));
-      const len = lerp(44, 26, r / (rays - 1));
+      const len = lerp(40, 24, r / (rays - 1));
       const L = t * len;
       const x = d * (5 + Math.sin(fan) * L * 1.05);
       const z = COLLAR + 6 + Math.cos(fan) * L;
@@ -145,41 +161,38 @@ function wingFins(K, c) {
   }
 }
 
-/** The whirlpool: three glowing spiral arms tightening into the pearl, with spray. */
+/**
+ * The whirlpool, seen as Grandiose's prey sees it: a disc of water turning in the cup of the fins, three arms
+ * winding in to the eye, foam on their crests, the middle sunk away from you. Open water shows between the arms.
+ */
 function whirlpool(K, c) {
-  const arms = 3;
-  for (let a0 = 0; a0 < arms; a0++) {
-    const base = (a0 / arms) * Math.PI * 2;
-    for (let i = 0; i <= 120; i++) {
-      const t = i / 120;
-      const a = base + t * Math.PI * 2 * 1.75;
-      const r = lerp(14, 5.2, t ** 0.85);
-      const z = EYE - 10 + t * 14 + Math.sin(a * 2) * 1.2;
-      const col = t > 0.75 ? P.glowHi : t > 0.35 ? P.glow : P.water;
-      K.ball(c, Math.cos(a) * r, Math.sin(a) * r * 0.75 - 4, z, lerp(1.6, 0.8, t), col, true);
+  const R = 16;
+  const stops = [[0, P.glowHi], [0.3, P.glow], [0.65, P.water], [1, 0x0c82d0]];
+  for (let z = -R; z <= R; z++)
+    for (let x = -R; x <= R; x++) {
+      const r = Math.hypot(x + 0.5, z + 0.5);
+      if (r < 4 || r > R) continue;
+      const t = r / R;
+      const band = 0.5 + 0.5 * Math.sin(3 * Math.atan2(z + 0.5, x + 0.5) + 6.2 * Math.log(r));
+      if (band < 0.22 + 0.42 * t * t) continue;
+      // The funnel: the eye lies deeper than the rim.
+      const y0 = -4 + Math.round((1 - t) * 3);
+      const foam = band > 0.93 && hash3(x, 0, z, 450) < 0.7;
+      const col = foam ? P.pearl : ramp(stops, clamp01(t * 1.05 - (band - 0.5) * 0.3));
+      for (let k = 0; k < (t < 0.55 ? 3 : 2); k++) c.set(x, y0 - k, EYE + z, col, true);
     }
-  }
-  // Spray droplets flung off the rim.
-  for (let i = 0; i < 18; i++) {
-    const a = i * 2.39996;
-    const r = 15 + (i % 4) * 1.5;
-    c.set(Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r * 0.75 - 4), Math.round(EYE - 8 + (i % 5) * 3), P.glowHi, true);
-  }
+  // Spray flung off the rim.
+  motes(c, [0, -4, EYE], R, R + 4, 22, [P.glowHi, P.glow, P.pearl], 451, 0);
 }
 
-/** The abyssal pearl at the heart: white core, iridescent shell. */
+/** The abyssal pearl in the eye of it: white at the heart, a sheen of rose and sea-light turning on its skin. */
 function abyssalPearl(K, c) {
-  K.ball(c, 0, -4, EYE, 5.4, (x, y, z, d) => {
-    if (d < 0.4) return P.pearl;
-    if (d < 0.7) return P.glowHi;
-    const hue = (x + z) & 3;
-    return hue === 0 ? P.nacreHi : hue === 1 ? P.glowHi : P.glow;
-  }, true);
+  orb(c, [0, -4, EYE], 5.6, [P.pearl, 0xd4f6ff, P.nacreHi, P.glowHi, P.glow], { kind: 'swirl', arms: 2, twist: 3.2, seed: 452 });
 }
 
 /** Nacre crown spikes rising over the head, curving outward, as on Grandiose's back. */
 function crown(K, c) {
-  const spikes = [[0, 30, 2.6], [-1, 24, 2.2], [1, 24, 2.2], [-2, 17, 1.8], [2, 17, 1.8]];
+  const spikes = [[0, 27, 2.6], [-1, 22, 2.2], [1, 22, 2.2], [-2, 16, 1.8], [2, 16, 1.8]];
   for (const [k, len, r0] of spikes) {
     const x0 = k * 4;
     const z0 = EYE + 6;

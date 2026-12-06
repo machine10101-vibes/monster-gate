@@ -215,11 +215,11 @@ test('debug monster spawn is inert without ?debug=1 and picks a zone mob with th
   assert.equal(pickDebugMonsterType({ zone: 'Oasis', player: { pos: { x: 0, z: 400 } }, world: { landAt: () => ({ kind: 'greenbowl' }) } }), 'scorpion');
   assert.equal(pickDebugMonsterType({ zone: 'Endless Field', player: { pos: { x: 0, z: 0 } }, world: { landAt: () => ({ kind: 'warfield' }) } }), 'keepwarden');
   assert.equal(parseDebugFlags('?debug=1').enabled, true);
-  const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
+  const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/options.js', import.meta.url), 'utf8');
   assert.match(hud, /game\.debug && !game\.mmo && !game\.worldView/);
   assert.match(hud, /Spawn monster/);
-  assert.match(hud, /Spawn tanky monster \(debug\)/);
-  assert.match(hud, /Auto-attack \(debug\)/);
+  assert.match(hud, /Spawn tanky monster/);
+  assert.match(hud, /Auto-attack/);
   const flagsSrc = readFileSync(new URL('../src/debug/flags.js', import.meta.url), 'utf8');
   assert.match(flagsSrc, /F9/);
   assert.match(flagsSrc, /shiftKey/);
@@ -248,7 +248,7 @@ test('debug spawn is offline-only; World 1 rejects debug messages with code debu
   freezeSaves(false);
   const attached = attachDebug({ progress: { sessionOnly: false } }, '?debug=1&mmo=1');
   assert.equal(attached, null);
-  const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
+  const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/options.js', import.meta.url), 'utf8');
   assert.match(hud, /!game\.mmo && !game\.worldView/);
   const docs = readFileSync(new URL('../docs/debug-flags.md', import.meta.url), 'utf8');
   assert.match(docs, /error code `debug`/);
@@ -286,7 +286,7 @@ test('debug spawn is hostile and adjacent; auto-attack toggle is debug-gated', (
   assert.equal(attacks.length, 1);
   game.debug.autoAttack = false;
   assert.equal(tickDebugAutoAttack(game), false);
-  const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
+  const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/options.js', import.meta.url), 'utf8');
   assert.match(hud, /set-autoatk/);
   assert.match(hud, /game\.debug && !game\.mmo && !game\.worldView/);
 });
@@ -354,7 +354,7 @@ test('debug tank spawn is capped HP, hits back, and stays out of saves', () => {
   const online = { ...game, mmo: { send() {} }, worldView: {} };
   const rejected = spawnDebugMonster(online, '?debug=1&mmo=1', { tank: true });
   assert.equal(rejected.code, 'debug');
-  const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
+  const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/options.js', import.meta.url), 'utf8');
   assert.match(hud, /set-spawn-tank/);
   assert.match(hud, /game\.debug && !game\.mmo && !game\.worldView/);
   const slim = applyDebugTank({ hp: 10, maxHp: 10, name: 'Boar', cd: 0 });

@@ -31,7 +31,7 @@ test('a worn cape counts for defense and bonus, shows on the hunter and online',
   p.loadRaw({ goods: {}, materials: {}, crafted: { yeticape: true }, armor: {} });
   const before = p.bonusHp;
   p.data.armor.cape = 'yeticape';
-  assert.equal(p.bonusHp - before, 10);
+  assert.equal(p.bonusHp - before, 100);
   assert.equal(p.armorLook().cape, 'yeticape', 'the look names the cape itself');
   assert.deepEqual(cleanArmor({ cape: 'yeticape' }), { cape: 'yeticape' });
   assert.equal(gearAppearance({ armor: { cape: 'yeticape' } }).armor.cape, 'yeticape');

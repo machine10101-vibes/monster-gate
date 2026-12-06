@@ -1,75 +1,37 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
 import { CLASS_QUESTS } from '../src/data/classQuests.js';
 import { QUESTS, questById, questGiverNpc } from '../src/data/quests.js';
 import { MONSTERS, gearById } from '../src/data/catalog.js';
 import { MONSTER_BUILDERS } from '../src/entities/monsters.js';
 import { GOODS } from '../src/data/gathering.js';
-import { falenstineFolk, shoreCaptain } from '../src/data/falenstineFolk.js';
+import { QUEST_PLACES, WORLD_PLACE_IDS } from '../src/data/questPlaces.js';
+import { QUEST_ACTS } from '../src/data/questActs.js';
+import { npcIds } from './quest-check.mjs';
 import { Journal } from '../src/systems/journal.js';
 
 const CLASS_IDS = ['warrior', 'ranger', 'mage', 'paladin'];
-/** Class trainers: Oakhollow (otr_), Gilantre (gtr_) and Falenstine (ftr_). */
-const TRAINERS = CLASS_IDS.flatMap((c) => [`otr_${c}`, `gtr_${c}`, `ftr_${c}`]);
 
-const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
-const between = (text, from, to) => {
-  const a = text.indexOf(from);
-  assert.ok(a >= 0, `marker ${from}`);
-  const b = text.indexOf(to, a + from.length);
-  return text.slice(a, b < 0 ? undefined : b);
-};
-const ids = (text, re = /\bid: '([A-Za-z0-9_-]+)'/g) => [...text.matchAll(re)].map((m) => m[1]);
+const questSpots = () => new Set([...Object.keys(QUEST_PLACES), ...WORLD_PLACE_IDS]);
+/** The class lines as the journal holds them, with rewards worked out. */
+const CLASS_LINE = QUESTS.filter((q) => q.classId);
 
-/** Every NPC def id the ambient crowd can hold, read the same way each builder names its people. */
-function npcIds() {
-  const out = new Set(TRAINERS);
-  // Oakhollow folk and Gilantre's PEOPLE keep their ids as written.
-  for (const id of ids(between(src('src/entities/ambient.js'), 'NPC_DEFS', 'class NPC'))) out.add(id);
-  for (const id of ids(between(src('src/world/gilantre.js'), 'const PEOPLE', 'function placePeople'))) out.add(id);
-  // Falenstine: city, country and castle folk become falenstine_<id>; Merrow also waits on the Pirate Shore.
-  for (const p of falenstineFolk()) out.add(p.id);
-  out.add(shoreCaptain('x').id);
-  // The Gilantre Exchange: brokers, hawkers and shoppers become exchange_<id>.
-  const ex = between(src('src/world/exchange.js'), 'const BROKERS', 'function placePeople');
-  for (const id of ids(ex)) out.add(`exchange_${id}`);
-  for (const id of ids(ex, /^\s*\['([a-z_-]+)',/gm)) out.add(`exchange_${id}`);
-  // Elves and the jungle tribes keep their ids.
-  for (const id of ids(between(src('src/world/elven.js'), 'export const ELVEN_FOLK', 'function dressVillage'))) out.add(id);
-  for (const id of ids(between(src('src/world/northJungle.js'), 'VILLAGERS', 'const ROOF_'))) out.add(id);
-  // The fishing village captain and the charter return captain.
-  for (const f of ['src/world/fishingVillage.js', 'src/world/fishingCharterDen.js']) {
-    for (const id of ids(src(f), /\bid: '([A-Za-z]+)', spot:/g)) out.add(id);
-  }
-  // Ring farms: the farmer's NPC id is the farm id.
-  for (const id of ids(between(src('src/world/ring.js'), 'const LONGACRE_FARMS', '];'))) out.add(id);
-  return out;
-}
-
-/** Places the journal checks for visit steps: the keys of the pulse map in main.js. */
-function questSpots() {
-  const main = src('src/main.js');
-  const at = main.indexOf('this.journal.pulse(this.player.pos, {');
-  assert.ok(at > 0, 'the journal pulse map is wired');
-  const block = main.slice(at, main.indexOf('}));', at));
-  return new Set([...block.matchAll(/^\s*([a-z]+):/gm)].map((m) => m[1]));
-}
-
-const chain = (cls) => CLASS_QUESTS.filter((q) => q.classId === cls);
+const chain = (cls) => CLASS_LINE.filter((q) => q.classId === cls);
 
 test('class quests are in the journal list with unique ids and a known class', () => {
   const seen = new Set();
-  for (const q of CLASS_QUESTS) {
+  for (const q of CLASS_LINE) {
     assert.ok(!seen.has(q.id), `duplicate id ${q.id}`);
     seen.add(q.id);
     assert.ok(CLASS_IDS.includes(q.classId), `${q.id} classId ${q.classId}`);
     assert.equal(q.kind, 'quest');
     assert.ok(q.points > 0 && q.name && q.blurb && q.opening && q.series, `${q.id} has the quest fields`);
     assert.equal(questById(q.id), q, `${q.id} is in QUESTS`);
+    assert.equal(q.line, 'class');
     const stepIds = q.steps.map((s) => s.id);
     assert.equal(new Set(stepIds).size, stepIds.length, `${q.id} step ids are unique`);
   }
+  assert.equal(CLASS_LINE.length, CLASS_QUESTS.length, 'every class quest written is in the journal');
   assert.equal(QUESTS.filter((q) => q.id === 'restless').length, 1, 'the story quests are still there');
   assert.equal(new Set(QUESTS.map((q) => q.id)).size, QUESTS.length, 'no class quest id clashes with a story quest');
 });
@@ -77,7 +39,7 @@ test('class quests are in the journal list with unique ids and a known class', (
 test('each class has one linked chain that starts in Oakhollow and rises in level', () => {
   for (const cls of CLASS_IDS) {
     const qs = chain(cls);
-    assert.ok(qs.length >= 9 && qs.length <= 11, `${cls} has ${qs.length} quests`);
+    assert.equal(qs.length, 17, `${cls} has ${qs.length} quests`);
     assert.equal(new Set(qs.map((q) => q.series)).size, 1, `${cls} uses one series`);
     assert.deepEqual(qs[0].requires, [], `${cls} opens without requirements`);
     assert.ok(!qs[0].minLevel, `${cls} opens at any level`);
@@ -104,14 +66,15 @@ test('every step points at a person, place, monster or good the game knows', () 
   const spots = questSpots();
   const monsters = new Set(MONSTERS.map((m) => m.id));
   const problems = [];
-  for (const q of CLASS_QUESTS) {
+  for (const q of CLASS_LINE) {
     if (!npcs.has(questGiverNpc(q))) problems.push(`${q.id}: giver ${questGiverNpc(q)} is nobody`);
     if (q.reward.gear && !gearById(q.reward.gear)) problems.push(`${q.id}: reward gear ${q.reward.gear} does not exist`);
-    for (const k of Object.keys(q.reward)) if (!['gold', 'gear'].includes(k)) problems.push(`${q.id}: reward field ${k} is not paid out`);
+    for (const k of Object.keys(q.reward)) if (!['gold', 'gear', 'xp'].includes(k)) problems.push(`${q.id}: reward field ${k} is not paid out`);
     q.steps.forEach((s, i) => {
       const where = `${q.id} step ${i + 1} (${s.kind})`;
       if (!s.objective) problems.push(`${where}: no objective`);
-      if (!['talk', 'visit', 'kill', 'gather', 'hold'].includes(s.kind)) problems.push(`${where}: unknown kind`);
+      if (!['talk', 'visit', 'kill', 'gather', 'hold', 'level', 'act'].includes(s.kind)) problems.push(`${where}: unknown kind`);
+      if (s.kind === 'act' && !QUEST_ACTS[s.act]) problems.push(`${where}: nothing in the game reports ${s.act}`);
       if (s.kind === 'talk') {
         if (!npcs.has(s.npc)) problems.push(`${where}: nobody called ${s.npc}`);
         if (!s.lines?.length) problems.push(`${where}: nothing to say`);
@@ -215,7 +178,11 @@ test('a hunter can walk every class chain from first talk to final reward', () =
           for (const g of step.goods) p.goods[g.id] = (p.goods[g.id] | 0) + g.n;
           evs = j.pulse({ x: -99999, z: -99999 }, spots);
         } else if (step.kind === 'gather') {
-          evs = j.onGather(step.fish, step.count);
+          evs = j.onGather(step.fish || step.good, step.count);
+        } else if (step.kind === 'act') {
+          evs = j.onAct(step.act, step.count || 1, [].concat(step.only || [])[0] ?? null);
+        } else if (step.kind === 'level') {
+          evs = j.pulse({ x: -99999, z: -99999 }, spots);
         }
         for (const e of evs) {
           if (e?.complete && e.questId === q.id) {

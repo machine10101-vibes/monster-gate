@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { encode, PROTOCOL, TICK_HZ } from '../protocol.js';
 import { createNodes } from '../content.js';
 import { xpForLevel } from '../../src/data/gathering.js';
+import { armorReduction, mitigatedDamage, monsterHitDamage } from '../../src/data/combatStats.js';
 import { characterRecordId } from '../persistence/ids.js';
 import { ANN, BEA, collect, hello, once, open, startWorld, waitUntil } from './lib/helpers.js';
 
@@ -164,7 +165,9 @@ test('server drives a monster after its client controller stalls and resolves on
   }
   assert.equal(monster.controllerId, null);
   assert.ok(monster.x > 72 && monster.x < 78, 'fallback monster chases the nearest hunter');
-  assert.equal(target.hp, 16);
+  // A level-2 boar's 4 grows with its level (monsterHitDamage) to 6; no armor, Defense 1.
+  assert.equal(target.hp, 20 - monsterHitDamage(4, 2));
+  assert.equal(target.hp, 14);
   await waitUntil(() => frames.some((m) => m.type === 'monster_hit' && m.monster_id === monster.id));
   a.close(); b.close(); await srv.close();
 });
@@ -766,18 +769,21 @@ test('World 1 normal and boss strikes use the exact armor from the selected hunt
   ] });
   const welcome = await hello(a, 'ann', { name: 'Ann' });
   const p = srv.world.players.get(welcome.you.id);
-  Object.assign(p, { hp: 200, x: 73, z: 72, zone: 'Oakhollow' });
+  Object.assign(p, { hp: 1000, x: 73, z: 72, zone: 'Oakhollow' });
+  // The boar's 100 grows with its level (monsterHitDamage) before armor and Defense, as on every screen.
+  const blow = monsterHitDamage(100, 2);
+  const armored = mitigatedDamage(blow, 50, armorReduction({ chest: 'darkchest' }));
   let hit = once(a, 'monster_hit');
   Object.assign(monster, { state: 'windup', attackAt: 1, controllerId: null });
   srv.world.tickUncontrolledMonsters(Date.now());
-  assert.equal((await hit).damage, 61, 'ordinary server strike matches the solo calculation');
-  assert.equal(p.hp, 139);
+  assert.equal((await hit).damage, armored, 'ordinary server strike matches the solo calculation');
+  assert.equal(p.hp, 1000 - armored);
   hit = once(a, 'monster_hit');
   srv.world.hurtByMonster(monster, p, 100, Date.now());
-  assert.equal((await hit).damage, 61, 'special attacks use the same mitigation');
+  assert.equal((await hit).damage, armored, 'special attacks use the same mitigation');
   armor = {};
   await srv.world.refreshAppearance(p);
   hit = once(a, 'monster_hit');
   srv.world.hurtByMonster(monster, p, 100, Date.now());
-  assert.equal((await hit).damage, 78, 'unequipped armor no longer protects');
+  assert.equal((await hit).damage, mitigatedDamage(blow, 50, 0), 'unequipped armor no longer protects');
 });

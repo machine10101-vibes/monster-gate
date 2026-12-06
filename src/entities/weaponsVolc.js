@@ -6,6 +6,7 @@
 import { VOLC as P } from '../data/volcanum.js';
 import { J, lerp, shade, mix, hash3, sweep, curve, tube, horn, scaleCol, membrane, bowShape, crossbowShape, pathBlade, veins } from './monsterKit.js';
 import { HILT, prof, outline, emboss, inlay } from './greatswordKit.js';
+import { shaft, staffGrip, band, orb, motes } from './staffKit.js';
 
 const SPIRE = { root: P.membrane, body: P.scale, tip: P.edge };
 
@@ -231,22 +232,45 @@ function volcSpear(K) {
   return c.done();
 }
 
-/** Hearthcore Staff: three spire horns cradle a beating hearth core. */
+/**
+ * Hearthcore Staff: three spire horns twist up round a hearth core, a ball of magma under drifting plates of
+ * crust, over a crown of basalt columns. The core drips down a shaft of cracked obsidian.
+ */
 function volcStaff(K) {
   const c = K.ctx();
-  K.rod(c, -14, 90, 2, (x, y, z) => J(P.scale, x, y, z, 623, 0.05));
-  cinderGrip(K, c, -6, 26, 2.2);
+  const stone = (seed) => (x, y, z) => J(hash3(x >> 1, y >> 1, z >> 2, seed) < 0.3 ? P.scaleHi : hash3(x, y, z >> 1, seed + 1) < 0.5 ? P.scale : P.scaleLo, x, y, z, seed + 2, 0.05);
   spirePommel(c, -14, 9);
-  K.rod(c, 84, 92, 3.8, (x, y, z) => J(z === 88 ? P.trim : P.scale, x, y, z, 624, 0.04));
-  for (let a = 0; a < 3; a++) {
-    const ang = a * 2.094 + 0.3;
-    horn(c, curve((t) => [Math.cos(ang) * (3 + Math.sin(t * 2.3) * 12), Math.sin(ang) * (3 + Math.sin(t * 2.3) * 12), 90 + t * 34], 38), 3.2, 0.6, SPIRE, { ridges: 6 });
+  shaft(c, -14, 86, prof([0, 2.2], [0.1, 2], [0.86, 2], [1, 3]), stone(623));
+  staffGrip(c, { wrap: (x, y, z) => scaleCol(P.scaleLo, P.scale, P.scaleHi, x + 2, y + 2, z, 2, 603), ferrule: P.trim, riser: P.edge });
+  // Iron-dark bands, each set with embers.
+  for (const z of [38, 54, 70]) band(c, z, 2, P.scaleHi, { h: 3, studs: 5, stud: { c: P.glowHi, g: true }, seed: 629 });
+  // A crown of basalt columns round the socket, magma between them.
+  shaft(c, 82, 90, prof([0, 3], [0.5, 3.6], [1, 4.4]), (x, y, z) => (z === 86 ? { c: P.glow, g: true } : stone(624)(x, y, z)));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.2;
+    const h = 5 + Math.round(hash3(i, 0, 0, 630) * 6);
+    const cx = Math.cos(a) * 5.2;
+    const cy = Math.sin(a) * 5.2;
+    tube(c, curve((t) => [cx, cy, 84 + t * h], h), 1.55, (t, d, x, y, z) => (t > 0.9 ? J(P.scaleHi, x, y, z, 631, 0.04) : stone(632 + i)(x, y, z)));
   }
-  hearth(c, [0, 0, 110], 8, 625);
-  for (const [x, y, z] of [[-11, 4, 120], [9, -6, 104], [4, 10, 124], [-6, -10, 116], [0, 0, 124]]) K.ball(c, x, y, z, 1.2, z > 118 ? P.glowHi : P.glow, true);
-  // Magma dripping from the core down the shaft.
-  for (const [x, y] of [[2, 1], [-2, -1]]) tube(c, curve((t) => [x, y, 102 - t * 14], 14), (t) => lerp(1.2, 0.5, t), () => ({ c: P.glow, g: true }));
-  crack(c, (x, y, z) => z < 84 && z > -12, { scale: 0.22, width: 0.05, seed: 626 });
+  // Three spire horns, twisting as they climb: purple at the root, black, a gold point.
+  for (let i = 0; i < 3; i++) {
+    const a0 = i * 2.094 + 0.3;
+    const R = (t) => 3.6 + Math.sin(t * 2.35) * 12.2;
+    horn(c, curve((t) => [Math.cos(a0 + t * 0.9) * R(t), Math.sin(a0 + t * 0.9) * R(t), 90 + t * 36], 44), 3.5, 0.6, SPIRE, { ridges: 8, seed: 633 });
+    // A lesser spur off the back of each.
+    horn(c, curve((t) => [Math.cos(a0 + 0.2) * (7 + t * 7), Math.sin(a0 + 0.2) * (7 + t * 7), 96 + t * 3 - t * t * 6], 9), 1.9, 0.4, SPIRE, { ridges: 3, seed: 634 });
+  }
+  // The hearth core, and what runs out of it.
+  orb(c, [0, 0, 111], 8.2, [0xffd040, 0xff9a14, 0xff5a0c, 0xd83406], { kind: 'crust', crust: 0x221a1c, cover: 0.6, seed: 625, glint: null });
+  for (const [x, y, l] of [[2, 1, 17], [-2, -2, 12], [-1, 2, 8]]) {
+    tube(c, curve((t) => [x, y, 104 - t * l], l), (t) => lerp(1.3, 0.55, t), (t) => ({ c: t < 0.3 ? 0xffb020 : P.glow, g: true }));
+    K.ball(c, x, y, 104 - l - 1, 1.1, 0xffb020, true);
+  }
+  // Heat rising off it.
+  tube(c, curve((t) => [Math.sin(t * 6) * 1.4 + 0.5, Math.cos(t * 5) * 1.2, 118 + t * 9], 10), (t) => lerp(2.4, 0.5, t), (t, d) => ({ c: t < 0.35 ? 0xffc030 : t < 0.7 ? 0xff8a14 : P.glow, g: true }));
+  motes(c, [0, 0, 118], 9, 15, 16, [0xffc030, P.glow, 0xff8a14], 635, 0.6);
+  crack(c, (x, y, z) => z < 84 && z > -12 && !(z >= -7 && z <= 31), { scale: 0.22, width: 0.05, seed: 626 });
   return c.done();
 }
 

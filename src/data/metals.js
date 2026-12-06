@@ -44,10 +44,6 @@ function cap99(n) {
   return Math.max(1, Math.min(99, n | 0));
 }
 
-function hearts(hp) {
-  const n = hp / 2;
-  return n === 1 ? '1 heart' : `${n} hearts`;
-}
 
 function metal(row) {
   const Name = row.name;
@@ -56,7 +52,7 @@ function metal(row) {
   const oreId = row.ore ? `${row.id}_ore` : null;
   const hp = row.setHp;
   const stam = row.setStam || 0;
-  const bonusBits = [`+${hp} max health (${hearts(hp)})`];
+  const bonusBits = [`+${hp} max health`];
   if (stam) bonusBits.push(`+${stam} max stamina`);
   const theme = row.theme;
   return {
@@ -126,12 +122,12 @@ export const METALS = [
     id: 'copper', name: 'Copper', rank: 0,
     mine: 1, smith: 1, equip: 1,
     ore: true, coal: 0,
-    mineXp: 17.5, mineBase: 0.52, respawn: 10, barXp: 12.5, barPrice: 6, orePrice: 4,
+    mineXp: 17.5, mineBase: 0.52, respawn: 11, barXp: 12.5, barPrice: 6, orePrice: 4,
     swordDmg: 11, greatDmg: 13, spearDmg: 10, hammerDmg: 14,
     def: { helm: 1, chest: 1, arms: 1, legs: 1, boots: 1, shield: 1 },
     helmBars: 1, chestBars: 3, armsBars: 1, legsBars: 2, bootsBars: 1, shieldBars: 2,
     swordBars: 2, greatBars: 3, spearBars: 2, hammerBars: 3,
-    setHp: 2, setStam: 0,
+    setHp: 20, setStam: 0,
     zone: 'Greyrock Pit, east of Oakhollow',
     desc: 'Orange starter metal from the Greyrock Pit.',
     theme: {
@@ -148,7 +144,7 @@ export const METALS = [
     def: { helm: 1, chest: 2, arms: 1, legs: 1, boots: 1, shield: 2 },
     helmBars: 2, chestBars: 5, armsBars: 2, legsBars: 3, bootsBars: 2, shieldBars: 3,
     swordBars: 2, greatBars: 4, spearBars: 3, hammerBars: 4,
-    setHp: 2, setStam: 0,
+    setHp: 20, setStam: 0,
     zone: 'Greyrock Pit and the Deepwell dig',
     desc: 'Honest grey iron. Heavier than copper, and it holds an edge.',
     theme: {
@@ -165,7 +161,7 @@ export const METALS = [
     def: { helm: 1, chest: 2, arms: 1, legs: 2, boots: 1, shield: 2 },
     helmBars: 2, chestBars: 5, armsBars: 2, legsBars: 3, bootsBars: 2, shieldBars: 3,
     swordBars: 2, greatBars: 4, spearBars: 3, hammerBars: 4,
-    setHp: 4, setStam: 0,
+    setHp: 40, setStam: 0,
     zone: 'Smelted at the smithy from iron ore and coal',
     desc: 'Blue-grey steel. Iron and coal, folded until it sings.',
     theme: {
@@ -177,12 +173,12 @@ export const METALS = [
     id: 'mithril', name: 'Mithril', rank: 3,
     mine: 45, smith: 50, equip: 12,
     ore: true, coal: 2,
-    mineXp: 80, mineBase: 0.34, respawn: 32, barXp: 50, barPrice: 72, orePrice: 28,
+    mineXp: 80, mineBase: 0.34, respawn: 36, barXp: 50, barPrice: 72, orePrice: 28,
     swordDmg: 21, greatDmg: 24, spearDmg: 19, hammerDmg: 27,
     def: { helm: 1, chest: 3, arms: 1, legs: 2, boots: 1, shield: 2 },
     helmBars: 3, chestBars: 6, armsBars: 2, legsBars: 4, bootsBars: 2, shieldBars: 4,
     swordBars: 3, greatBars: 5, spearBars: 4, hammerBars: 5,
-    setHp: 4, setStam: 0,
+    setHp: 40, setStam: 0,
     zone: 'Deepwell, south of Southford',
     desc: 'Pale blue metal from the Deepwell seams. Light for how hard it hits.',
     theme: {
@@ -194,12 +190,12 @@ export const METALS = [
     id: 'adamite', name: 'Adamite', rank: 4,
     mine: 60, smith: 65, equip: 16,
     ore: true, coal: 3,
-    mineXp: 110, mineBase: 0.3, respawn: 42, barXp: 75, barPrice: 140, orePrice: 52,
+    mineXp: 110, mineBase: 0.3, respawn: 48, barXp: 75, barPrice: 140, orePrice: 52,
     swordDmg: 26, greatDmg: 30, spearDmg: 24, hammerDmg: 33,
     def: { helm: 2, chest: 3, arms: 1, legs: 2, boots: 1, shield: 2 },
     helmBars: 3, chestBars: 7, armsBars: 3, legsBars: 4, bootsBars: 3, shieldBars: 4,
     swordBars: 3, greatBars: 6, spearBars: 4, hammerBars: 6,
-    setHp: 6, setStam: 0,
+    setHp: 60, setStam: 0,
     zone: 'The deepest Deepwell seams',
     desc: 'Green adamite from the deepest desert seams. It does not like to bend.',
     theme: {
@@ -211,12 +207,12 @@ export const METALS = [
     id: 'titanium', name: 'Titanium', rank: 5,
     mine: 75, smith: 80, equip: 20,
     ore: true, coal: 4,
-    mineXp: 150, mineBase: 0.26, respawn: 54, barXp: 112.5, barPrice: 220, orePrice: 88,
+    mineXp: 150, mineBase: 0.26, respawn: 60, barXp: 112.5, barPrice: 220, orePrice: 88,
     swordDmg: 32, greatDmg: 37, spearDmg: 29, hammerDmg: 41,
     def: { helm: 2, chest: 3, arms: 2, legs: 2, boots: 1, shield: 2 },
     helmBars: 4, chestBars: 8, armsBars: 3, legsBars: 5, bootsBars: 3, shieldBars: 5,
     swordBars: 4, greatBars: 7, spearBars: 5, hammerBars: 7,
-    setHp: 6, setStam: 10,
+    setHp: 60, setStam: 10,
     zone: 'Cinderfall, the smoking mountain',
     desc: 'Silver-white metal from the volcano. Light, and it does not scar.',
     theme: {
@@ -233,7 +229,7 @@ export const METALS = [
     def: { helm: 2, chest: 3, arms: 2, legs: 2, boots: 2, shield: 2 },
     helmBars: 5, chestBars: 10, armsBars: 4, legsBars: 6, bootsBars: 4, shieldBars: 6,
     swordBars: 5, greatBars: 8, spearBars: 6, hammerBars: 8,
-    setHp: 8, setStam: 12,
+    setHp: 80, setStam: 12,
     zone: 'Glimmerfrost glacier',
     desc: 'Bright white-gold platinum. The last metal a pick can open.',
     theme: {
@@ -251,7 +247,7 @@ export const METALS = [
     def: { helm: 3, chest: 4, arms: 2, legs: 3, boots: 2, shield: 3 },
     helmBars: 5, chestBars: 10, armsBars: 4, legsBars: 6, bootsBars: 4, shieldBars: 6,
     swordBars: 5, greatBars: 8, spearBars: 6, hammerBars: 8,
-    setHp: 10, setStam: 14,
+    setHp: 100, setStam: 14,
     zone: 'The Silverleaf Rune Pit',
     desc: 'Violet rune metal threaded with cool blue light. The runes in it never quite go dark.',
     theme: {
@@ -264,12 +260,12 @@ export const METALS = [
     // Dragonite ore comes from the Cinderfall seams (specialOres.js).
     mine: 95, smith: 97, equip: 32,
     ore: true, special: true, coal: 8,
-    mineXp: 280, mineBase: 0.18, respawn: 90, barXp: 260, barPrice: 900, orePrice: 210,
+    mineXp: 280, mineBase: 0.18, respawn: 180, respawnMax: 300, barXp: 260, barPrice: 900, orePrice: 210,
     swordDmg: 52, greatDmg: 60, spearDmg: 47, hammerDmg: 64,
     def: { helm: 3, chest: 5, arms: 3, legs: 3, boots: 2, shield: 3 },
     helmBars: 6, chestBars: 12, armsBars: 5, legsBars: 7, bootsBars: 5, shieldBars: 7,
     swordBars: 6, greatBars: 9, spearBars: 7, hammerBars: 9,
-    setHp: 12, setStam: 16,
+    setHp: 120, setStam: 16,
     zone: 'The Cinderfall Dragonite seams',
     desc: 'Dragonite: red-gold metal forged in dragon heat. It is warm to the touch and glows along every edge.',
     theme: {
@@ -423,6 +419,7 @@ export function metalRock(metal) {
     xp: metal.mineXp,
     base: metal.mineBase,
     respawn: metal.respawn,
+    ...(metal.respawnMax ? { respawnMax: metal.respawnMax } : {}),
     color: metal.theme.rock,
     spark: metal.theme.spark,
   };

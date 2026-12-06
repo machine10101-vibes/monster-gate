@@ -203,6 +203,6 @@ test('the quest line sends a hunter who has beaten Varkarn down under the elm', 
   assert.ok(q.steps.some((s) => s.kind === 'visit' && s.spot === 'briarhearthollow'));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('thornling')));
   assert.ok(q.steps.some((s) => s.kind === 'kill' && s.types?.includes('velthra')));
-  assert.match(src('../src/main.js'), /briarhearthollow: VELTHRA_DEN\.hall,/);
+  assert.match(src('../src/data/questPlaces.js'), /\['briarhearthollow', VELTHRA_DEN, /);
   assert.ok(QUESTS.indexOf(q) > QUESTS.findIndex((x) => x.id === 'ironhide'));
 });

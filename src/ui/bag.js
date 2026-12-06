@@ -3,6 +3,7 @@ import { STYLE_LABEL } from '../data/skills.js';
 import { iconCanvas } from './icons.js';
 import { FISH, FISHING_QUEST_TOOLS, GOODS, GOODS_ORDER, SHAFT_FROM_LOG, SHAFTS_PER_LOG, TOOLS, burnChance } from '../data/gathering.js';
 import { BAG_SLOTS } from '../systems/progress.js';
+import { scaleHeal } from '../data/healing.js';
 import { BAG_HOLD_MS, bagHoldChoices } from '../systems/bagDrop.js';
 import { splitStacks, stackMaxOf } from '../systems/stacks.js';
 import { flushThumbs, renderThumb } from './catalog.js';
@@ -464,7 +465,8 @@ function collect(game) {
     if (fish) {
       const cooked = GOODS[fish.cooked];
       const burn = Math.round(burnChance(fish, game.progress.level('cooking')) * 100);
-      sub = `Eat for ${g.heal} health. Cook on a fire for ${cooked.heal} health, with a ${burn}% chance to burn. You have ${total}.`;
+      const maxHp = game.player?.maxHp;
+      sub = `Eat for ${scaleHeal(g.heal, maxHp)} health. Cook on a fire for ${scaleHeal(cooked.heal, maxHp)} health, with a ${burn}% chance to burn. You have ${total}.`;
       actions = [
         { label: 'Eat', run: (paint) => { if (game.eatGood(id)) paint(); } },
         { label: 'Cook', run: (paint) => { if (game.cookFish(id)) game.hud.closePanel(); else paint(); } },
@@ -476,7 +478,7 @@ function collect(game) {
         { label: 'Bury all', run: (paint) => { game.buryBones(total, () => { if (game.hud.panelId === 'bag') paint(); }); } },
       ];
     } else if (g.heal) {
-      sub = `${g.drink ? 'Drink' : 'Eat'} to restore ${g.heal} health. You have ${total}.`;
+      sub = `${g.drink ? 'Drink' : 'Eat'} to restore ${scaleHeal(g.heal, game.player?.maxHp)} health. You have ${total}.`;
       action = g.drink ? 'Drink' : 'Eat';
       run = (paint) => { if (game.eatGood(id)) paint(); };
     } else if (g.burnt) {

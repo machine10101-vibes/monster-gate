@@ -215,8 +215,9 @@ test('the Gate Pass window has KLV, CRO and SOL logo buttons under "Pay with" th
 
 test('Settings opens the referral page, which shows the link, referrals, totals and payout wallets', () => {
   const hud = src('../src/ui/hud.js');
-  assert.match(hud, /<b>Refer &amp; Earn<\/b>/);
-  assert.match(hud, /this\.openPanel\('referral', game\)/);
+  // The Game Menu holds the button; the HUD opens the page.
+  assert.match(src('../src/ui/options.js'), /button\('Refer & Earn', \{ id: 'set-referral', className: 'gm-btn', onClick: \(\) => open\('referral'\) \}\)/);
+  assert.match(hud, /name === 'referral'/);
   assert.match(hud, /import\('\.\.\/referral\/page\.js'\)/);
   const page = src('../src/referral/page.js');
   assert.match(page, /request\(\{ op: 'referral' \}\)/);

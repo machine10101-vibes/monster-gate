@@ -11,16 +11,16 @@ const TIERS = ['potion_medium', 'potion_large', 'potion_great'];
 test('the original healing potion is now the Small Health Potion, with the same id and effect', () => {
   const small = ITEMS.find((i) => i.id === 'potion');
   assert.equal(small.name, 'Small Health Potion');
-  assert.equal(small.heal, 8);
+  assert.equal(small.heal, 20);
   assert.equal(small.kind, 'use');
 });
 
 test('medium, large and great health potions heal more and cost more at each step', () => {
   const heals = [ITEMS.find((i) => i.id === 'potion').heal, ...TIERS.map((id) => GOODS[id].heal)];
-  assert.deepEqual(heals, [8, 16, 28, 40]);
+  assert.deepEqual(heals, [20, 35, 50, 75]);
   const prices = ['potion', ...TIERS].map((id) => POTION_SHOP[id].price);
   assert.deepEqual([...prices].sort((a, b) => a - b), prices, 'the shop price rises with the size');
-  assert.equal(GOODS.potion_great.heal, 40, 'the Great potion restores a full heart bar');
+  assert.equal(GOODS.potion_great.heal, 75, 'the Great potion restores three quarters of a hunter\'s health');
   for (const id of TIERS) {
     assert.equal(GOODS[id].drink, true);
     assert.match(GOODS[id].name, /Health Potion$/);

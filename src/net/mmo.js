@@ -652,6 +652,7 @@ export class MmoClient {
         if (this.game.progress?.data) {
           this.game.progress.data.riftClearAt = Date.now();
           this.game.progress.save();
+          this.game.progress.act?.('rift', 1);
         }
         toast(this.game, 'Rift rewards distributed to the party.');
       } else toast(this.game, msg.message || 'The Rift chest could not be claimed.');
@@ -664,7 +665,8 @@ export class MmoClient {
     }
     if (msg.type === 'rift_left') return;
     if (msg.type === 'reward_snapshot') {
-      this.rewardSnapshot = msg;
+      // What this game has earned less spent that World 1 has not been told yet: the snapshot is read with it.
+      this.rewardSnapshot = { ...msg, pendingGold: this.unsentGold() };
       this.applyRewardSnapshot();
       return;
     }
@@ -1296,6 +1298,25 @@ export class MmoClient {
 
   sendCombatPose() { this.view?.emitMove?.(); }
 
+  /**
+   * Resolves true once this hunter is signed in on World 1 again, or false after `ms`. Resolves false at once
+   * while the link is held and will not come back by itself (another device logged in, sign-in refused, closed).
+   */
+  waitForWorld(ms = 6000) {
+    if (this.marketReady) return Promise.resolve(true);
+    const stuck = () => this.closed || this.fatal || this.replacedHold || this.authHold;
+    if (stuck()) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const until = Date.now() + Math.max(0, ms);
+      const tick = () => {
+        if (this.marketReady) return resolve(true);
+        if (stuck() || Date.now() >= until) return resolve(false);
+        setTimeout(tick, 250);
+      };
+      setTimeout(tick, 250);
+    });
+  }
+
   async saveLogoutPosition() {
     if (!this.marketReady || !this.canSaveLogoutPosition) return { ok: false, code: 'offline' };
     const p = this.game?.player?.pos;
@@ -1374,25 +1395,50 @@ export class MmoClient {
    * Exchange never sells what is already gone. Batched; only ever lowers server counts.
    */
   reportSpend(kind, id, n) {
-    if (!this.marketReady || !(n > 0)) return;
+    if (this.you?.guest === true || !(n > 0)) return;
     const b = (this.spendBatch ||= { gold: 0, goods: {}, materials: {}, gear: [] });
     if (kind === 'gold') b.gold += n;
     else if (kind === 'good') b.goods[id] = (b.goods[id] || 0) + n;
     else if (kind === 'material') b.materials[id] = (b.materials[id] || 0) + n;
     else if (kind === 'gear' && !b.gear.includes(id)) b.gear.push(id);
-    if (!this.spendTimer) this.spendTimer = setTimeout(() => this.flushSpend(), 1200);
+    this.queueFlush();
   }
 
+  /** Gold earned in the hunter's own game (quests, bounties, sales), told to World 1 so its record keeps the same purse. */
+  reportEarn(n) {
+    n = Math.floor(Number(n) || 0);
+    if (this.you?.guest === true || !(n > 0)) return;
+    this.earnBatch = Math.min(Number.MAX_SAFE_INTEGER, (this.earnBatch || 0) + n);
+    this.queueFlush();
+  }
+
+  /** Earned less spent gold not yet sent to World 1. */
+  unsentGold() {
+    return (this.earnBatch || 0) - (this.spendBatch?.gold || 0);
+  }
+
+  queueFlush(ms = 1200) {
+    if (!this.spendTimer && !this.closed) this.spendTimer = setTimeout(() => this.flushSpend(), ms);
+  }
+
+  /** Sends what was spent and earned. Out of reach of World 1, it is kept and sent once the hunter is back. */
   flushSpend() {
     clearTimeout(this.spendTimer);
     this.spendTimer = null;
+    if (!this.spendBatch && !this.earnBatch) return;
+    if (!this.marketReady) {
+      this.queueFlush(3000);
+      return;
+    }
     const b = this.spendBatch;
+    const earn = this.earnBatch;
     this.spendBatch = null;
-    if (!b || !this.marketReady) return;
+    this.earnBatch = 0;
     try {
-      this.ws.send(encode('inv_spend', b));
+      if (b) this.ws.send(encode('inv_spend', b));
+      if (earn > 0) this.ws.send(encode('inv_earn', { gold: earn }));
     } catch {
-      /* the next reward snapshot keeps the server copy honest */
+      /* the next join's reward snapshot squares the purse with World 1 */
     }
   }
 
@@ -1495,6 +1541,12 @@ export class MmoClient {
 
   dispose(status = 'offline', detail) {
     this.pvpBoard?.root?.remove(); this.pvpBoard = null;
+    // Send what was spent and earned while the socket is still open; never carry it over to another hunter.
+    this.flushSpend();
+    clearTimeout(this.spendTimer);
+    this.spendTimer = null;
+    this.spendBatch = null;
+    this.earnBatch = 0;
     this.closed = true;
     this.lootQueue = [];
     this.closeLootRoll(null, false);

@@ -6,6 +6,7 @@
 import { VARK as P } from '../data/varkarn.js';
 import { J, lerp, shade, mix, hash3, sweep, curve, tube, horn, crystal, furRing, bowShape, crossbowShape, pathBlade } from './monsterKit.js';
 import { HILT, prof, outline, emboss } from './greatswordKit.js';
+import { shaft, staffGrip, band, coil, cutGem, motes } from './staffKit.js';
 
 /** The Varkarn theme for the shared weapon builders (hammer grips, shield and book bases). */
 export const VARK_THEME = {
@@ -300,26 +301,43 @@ function varkScythe(K) {
 
 /* ---------------------------- staff and wand -------------------------- */
 
-/** Veinheart Staff: four tusks cage a shard of the living vein. */
+/**
+ * Veinheart Staff: four ringed tusks curl up from a gold-banded chitin collar and cage a great shard of the
+ * living vein, with lesser shards grown round its foot. The vein itself runs down the shaft in a gold channel.
+ */
 function varkStaff(K) {
   const c = K.ctx();
-  plateRod(K, c, -14, 86, 2, 11, 762);
-  furGrip(K, c, -6, 26, 2.3);
-  pommel(K, c, -15, 3);
-  K.rod(c, 82, 92, 4.2, (x, y, z) => (z === 82 || z === 92 || z === 87 ? J(P.gold, x, y, z, 763, 0.04) : J(z > 87 ? P.plateHi : P.plate, x, y, z, 764, 0.04)));
-  ruff(c, 81, 3.8, 8, 765, 0.7);
-  for (let i = 0; i < 4; i++) {
-    const ang = i * (Math.PI / 2) + 0.4;
-    tusk(c, curve((t) => [Math.cos(ang) * (3.5 + Math.sin(t * 2.4) * 11), Math.sin(ang) * (3.5 + Math.sin(t * 2.4) * 11), 90 + t * 36], 42), 3, 0.55, 7, 766 + i);
-  }
+  const CUT = { hi: 0xffd050, mid: 0xff9c14, lo: 0xd05c06, edge: 0xffeaa0 };
+  const gold = (seed) => (x, y, z) => J(P.gold, x, y, z, seed, 0.04);
+  pommel(K, c, -15, 3.2);
+  shaft(c, -14, 86, prof([0, 2.2], [0.08, 2], [0.86, 2], [1, 3]), (x, y, z) => chitin(x, y, z, 11, 0, 762));
+  // The vein, wound up the shaft from the grip to the collar.
+  coil(c, 34, 82, { rad: 2.1, r: 0.85, turns: 2, paint: (f, x, y, z) => ({ c: z % 5 === 0 ? P.crystalHi : P.crystal, g: true }) });
+  staffGrip(c, { wrap: (x, y, z, ang) => J(Math.floor(z * 0.5 + ang * 1.3) & 1 ? P.furLo : hash3(x, y, z, 713) < 0.25 ? P.furHi : P.fur, x, y, z, 714, 0.05), ferrule: P.gold, riser: P.goldHi });
+  // Gold bands, each with a ruby stud to every side.
+  for (const z of [40, 56, 72]) band(c, z, 2, P.gold, { h: 3, studs: 4, stud: { c: P.eyeHi, g: true }, seed: 761 });
+  // The collar: lapped chitin between gold, a ruby eye to each side and a ruff of mammoth fur under it.
+  ruff(c, 81, 4, 9, 765, 0.7);
+  shaft(c, 82, 93, prof([0, 3.4], [0.25, 4.6], [0.75, 4.6], [1, 5.4]), (x, y, z) => (z === 82 || z === 93 || z === 87 || z === 88 ? gold(763)(x, y, z) : J(z > 88 ? P.plateHi : P.plateMid, x, y, z, 764, 0.04)));
   for (const s of [-1, 1]) {
-    rubyEye(c, [s * 4, 0, 87.5], 2, 0, s, 770 + s);
-    rubyEye(c, [0, s * 4, 87.5], 2, 1, s, 772 + s);
+    rubyEye(c, [s * 4.6, 0, 87.5], 2.3, 0, s, 770 + s);
+    rubyEye(c, [0, s * 4.6, 87.5], 2.3, 1, s, 772 + s);
   }
-  shard(c, [0, 0, 110], [0, 0, 1], 15, 6.4, 774);
-  for (const [x, y, z, l] of [[5, 3, 100, 5], [-5, -2, 118, 5], [-3, 5, 104, 4], [4, -5, 116, 4]]) shard(c, [x, y, z], [x * 0.1, y * 0.1, 1], l, 1.7, 775 + z, 4);
-  // The vein runs down the shaft from the collar.
-  for (const [x, y] of [[2, 1], [-2, -1]]) tube(c, curve((t) => [x, y, 82 - t * 22], 22), (t) => lerp(1.1, 0.5, t), (t, d, xx, yy, zz) => (zz % 4 === 0 ? null : { c: t < 0.3 ? P.crystalHi : P.crystal, g: true }));
+  // Four tusks, a gold ferrule on the root of each.
+  for (let i = 0; i < 4; i++) {
+    const a = i * (Math.PI / 2) + Math.PI / 4;
+    const R = (t) => 4 + Math.sin(t * 2.5) * 11.6;
+    const pts = curve((t) => [Math.cos(a) * R(t), Math.sin(a) * R(t), 91 + t * 37], 44);
+    tusk(c, pts, 3.3, 0.55, 8, 766 + i);
+    tube(c, pts.slice(3, 8), 3.6, (t, d, x, y, z) => J(d > 0.7 ? P.goldHi : P.gold, x, y, z, 767, 0.04));
+  }
+  // The heart shard, and its lesser kin.
+  cutGem(c, [0, 0, 110.5], [0, 0, 1], 31, 6.8, CUT, { sides: 6, waist: 0.4, seed: 774, band: 6 });
+  for (let i = 0; i < 4; i++) {
+    const a = i * (Math.PI / 2);
+    cutGem(c, [Math.cos(a) * 5, Math.sin(a) * 5, 101], [Math.cos(a) * 0.6, Math.sin(a) * 0.6, 1], 13 - (i & 1) * 3, 2.7, CUT, { sides: 6, waist: 0.45, edges: false, seed: 775 + i });
+  }
+  motes(c, [0, 0, 116], 8, 13, 12, [P.crystalHi, P.crystal], 779, 0.5);
   return c.done();
 }
 

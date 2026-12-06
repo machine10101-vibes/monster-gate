@@ -7,8 +7,9 @@
  * builder here then sculpts the Grandiose detail on top (fins, coral spurs, nacre spikes, pearls, water channels).
  * The trident, staff and wand are sculpted from scratch.
  */
-import { J, lerp, mix, curve, tube, scaleCol } from './monsterKit.js';
+import { J, lerp, mix, hash3, curve, tube, scaleCol } from './monsterKit.js';
 import { HILT, prof, ramp, outline, shape, emboss, bar, any } from './greatswordKit.js';
+import { shaft, staffGrip, band, orb, motes } from './staffKit.js';
 
 export const TIDE = {
   deep: 0x08243a,
@@ -298,28 +299,48 @@ function whirl(K, c, zc, r0, r1, turns, h, n = 80) {
   }
 }
 
+/**
+ * Riptide Staff: a shaft of living coral under a cage of five nacre spikes. Inside the cage a ball of sea water
+ * turns, a spout winds up out of it, and an abyssal pearl rides the top of the spout. Fins flare at the collar.
+ */
 function grandStaff(K) {
-  const T = K.THEMES.tide;
   const c = K.ctx();
-  K.haft(c, T, -14, 82, 2, P.coralLo, 0);
-  K.wrapRod(c, T, -6, 24, 2.2);
-  for (const z of [-6, 24, 44, 62, 80]) K.ringAt(c, z, 2.3, P.silver, z & 3);
-  K.pommelAt(c, T, -14, 'ball', P.glow);
-  for (const z of [34, 54, 70]) coral(K, c, -2, 0, z, 0.5, 350 + z);
-  K.rod(c, 80, 88, 3.4, (x, y, z) => J(z === 84 ? P.silverHi : P.silver, x, y, z, 351, 0.04));
-  // A cage of nacre spikes curling up round the swirl.
+  const silver = (seed, hi = false) => (x, y, z) => J(hi ? P.silverHi : P.silver, x, y, z, seed, 0.04);
+  const reef = (x, y, z) => {
+    const h = hash3(x >> 1, y >> 1, z >> 1, 353);
+    return J(h < 0.22 ? P.coralHi : h < 0.62 ? P.coral : P.coralLo, x, y, z, 354, 0.05);
+  };
+  // Foot: a silver shoe with three prongs round a small pearl.
+  shaft(c, -16, -13, prof([0, 2.4], [0.5, 3.2], [1, 2.6]), silver(355));
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.094 + 0.4;
+    tube(c, curve((t) => [Math.cos(a) * (2.6 - t * 1.2), Math.sin(a) * (2.6 - t * 1.2), -16 - t * 6], 6), (t) => lerp(1.1, 0.5, t), (t, d, x, y, z) => silver(356, t > 0.7)(x, y, z));
+  }
+  pearl(K, c, 0, 0, -18.5, 2);
+  // Coral shaft: knobbled, never quite straight-sided.
+  shaft(c, -12, 85, (f) => 2 + 0.32 * Math.sin(f * 61) * Math.sin(f * 23) + (f > 0.9 ? (f - 0.9) * 8 : 0), reef);
+  staffGrip(c, { wrap: (x, y, z) => scaleCol(P.scaleLo, P.scale, P.scaleHi, x + 2, y + 2, z, 2, 357), ferrule: P.silver, riser: P.silverHi });
+  // Silver bands set with pearls, and coral budding off the shaft between them.
+  for (const z of [36, 54, 72]) band(c, z, 2.1, P.silver, { h: 2, studs: 4, stud: { c: P.pearl, g: true }, seed: 358 });
+  for (const [x, y, z, s] of [[2, 0, 42, 0.6], [-2, 1, 48, 0.5], [0, -2, 60, 0.6], [-2, -1, 65, 0.5], [2, 1, 77, 0.55]]) coral(K, c, x, y, z, s, 350 + z);
+  // Collar: a silver cup, a ring of coral, and a fin flaring to either side.
+  shaft(c, 82, 91, prof([0, 2.9], [0.3, 3.6], [0.6, 3.3], [1, 4.6]), (x, y, z) => silver(351, z === 85 || z === 91)(x, y, z));
+  for (const dir of [-1, 1]) fin(c, dir * 3, 84, [[dir * 5, 12], [dir * 13, 8], [dir * 13, -3]], -1, 2);
+  for (let i = 0; i < 4; i++) coral(K, c, Math.cos(i * 1.571 + 0.785) * 4.2, Math.sin(i * 1.571 + 0.785) * 4.2, 91, 0.5, 359 + i);
+  // The cage: five nacre spikes curling up and closing overhead.
   for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    for (let k = 0; k <= 28; k++) {
-      const t = k / 28;
-      const r = 4 + Math.sin(t * Math.PI * 0.9) * 9;
-      K.ball(c, ca * r, sa * r, 88 + t * 34, lerp(1.8, 0.55, t), (x, y, z) => J(t > 0.86 ? P.silverHi : (k & 3) === 3 ? P.nacreLo : P.nacre, x, y, z, 352, 0.03));
+    const a = (i / 5) * Math.PI * 2 + 0.31;
+    for (let k = 0; k <= 60; k++) {
+      const t = k / 60;
+      const r = 4.2 + Math.sin(t * Math.PI * 0.88) * 10.4;
+      K.ball(c, Math.cos(a) * r, Math.sin(a) * r, 90 + t * 37, lerp(2.1, 0.55, t ** 0.9), (x, y, z) => J(t > 0.88 ? P.silverHi : (k % 7) === 6 ? P.nacreLo : t > 0.5 ? P.nacreHi : P.nacre, x, y, z, 352, 0.03));
     }
   }
-  whirl(K, c, 106, 2, 8, 1.6, 14);
-  pearl(K, c, 0, 0, 106, 4.2);
+  // The water: a turning ball, a spout rising off it, the pearl on top.
+  orb(c, [0, 0, 105], 6.8, [P.glowHi, P.glow, P.water, 0x0c82d0], { kind: 'swirl', arms: 2, twist: 5, seed: 360 });
+  whirl(K, c, 117, 1.6, 7.6, 1.5, 15, 110);
+  pearl(K, c, 0, 0, 126.5, 2.9);
+  motes(c, [0, 0, 116], 9, 14, 12, [P.glowHi, P.glow], 361, 0.4);
   return c.done();
 }
 

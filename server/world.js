@@ -21,8 +21,9 @@ import { createPvpRuntime } from './pvp.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
+import { healCap } from '../src/data/healing.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
-import { COMBAT_STATS, armorReduction, mitigatedDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
+import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides } from '../src/data/statOverrides.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
@@ -167,7 +168,6 @@ function closeWith(ws, code, reason) {
 /** Healing another hunter: how far, how often and how much one cast may mend. */
 const HEAL_RANGE = 26;
 const HEAL_GAP_MS = 600;
-const HEAL_MAX = 60;
 const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'ring', 'book', 'quiver', 'cape'];
 
 /** A gear report cut down to catalog ids that fit their slots. */
@@ -255,6 +255,7 @@ export class World {
     this._send = send;
     /** Dice for the ceiling-spike volleys (tests pass their own). */
     this.spikeRandom = opts.spikeRandom || Math.random;
+    this.nodeRandom = opts.nodeRandom || Math.random;
     this.combatLoot = opts.combatLoot || createCombatLoot({
       monsters: this.monsters,
       players: this.players,
@@ -669,7 +670,9 @@ export class World {
     });
     this.sendSnapshot(session);
     if (row?.state) {
+      // join: the client squares its purse with this record once, on arrival (src/main.js syncServerRewardState).
       send(session.ws, 'reward_snapshot', {
+        join: true,
         gold: Number(row.state.gold ?? row.gold) || 0,
         xp: row.state.xp || {},
         goods: row.state.goods || {},
@@ -722,12 +725,16 @@ export class World {
         session.rosterVisual = visual;
         const selected = roster?.chars?.find((char) => String(char.name).toLowerCase() === String(session.name).toLowerCase());
         const hunt = selected.hunt;
-        const item = gearById(hunt.weapon);
-        if (item?.type === 'weapon') session.weapon = item.id;
-        // Keep combat loadout separate from the character-row pose that is saved.
         const loadout = cleanGear(hunt);
         session.combatWeapon = loadout.weapon;
         session.combatArmor = loadout.armor;
+        // The saved World 1 record follows the hunter's own save: what they wear and how they look. A live gear
+        // report (gearReport) is newer than the account save, so once one has come it wins.
+        if (!session.gear) {
+          session.weapon = loadout.weapon;
+          session.armor = { ...loadout.armor };
+        }
+        if (visual.look) session.look = visual.look;
         session.skillsLearned = learnedSkills(selected?.hunt?.skills);
         // Which of Strength, Attack and Defense the hunter's kills train (split evenly).
         session.trainFocus = normalizeFocus(selected?.hunt?.trainFocus);
@@ -752,6 +759,9 @@ export class World {
     if (this.now() - (session.gearAt || 0) < 400) return;
     session.gearAt = this.now();
     session.gear = cleanGear(msg);
+    // The saved World 1 record keeps what the hunter wears now, so a later join shows it from the first frame.
+    session.weapon = session.gear.weapon;
+    session.armor = { ...session.gear.armor };
     // The same report dresses the hunter on everyone else's screen at once. The saved roster the server
     // otherwise reads can be far behind (the account save is slow, and stops entirely on a save conflict).
     const cls = typeof msg.cls === 'string' && CLASSES[msg.cls] ? msg.cls : null;
@@ -881,7 +891,7 @@ export class World {
     if (session.pvpMatchId || target.pvpMatchId) {
       if (session.pvpMatchId !== target.pvpMatchId || session.pvpTeam !== target.pvpTeam) return;
     }
-    const amount = Math.max(1, Math.min(HEAL_MAX, Math.round(Number(msg.amount) || 0)));
+    const amount = Math.max(1, Math.min(healCap(target.maxHp), Math.round(Number(msg.amount) || 0)));
     session.healAt = now;
     send(target.ws, 'healed', { from_id: session.id, from_name: session.name, amount });
   }
@@ -1403,7 +1413,9 @@ export class World {
       });
       if (bonus) send(session.ws, 'reward_update', { kind: 'good', id: bonus, amount: 1, source: 'gather', node_id: node.id });
       node.ready = false;
-      node.respawnAt = this.now() + (node.respawn || 12) * 1000;
+      const wait = node.respawn || 12;
+      const longest = node.respawnMax > wait ? node.respawnMax : wait;
+      node.respawnAt = this.now() + (wait + (longest - wait) * this.nodeRandom()) * 1000;
       this.dirtyNodes.add(node.id);
     } finally {
       node.busy = false;
@@ -2060,7 +2072,9 @@ export class World {
     // Mana Shield: 30% less, inside the usual ceiling on damage reduction (Player.hurt).
     const barrier = t < (target.barrierUntil || 0) ? target.barrierDr || 0 : 0;
     const reduction = Math.min(0.72, armorReduction(target.combatArmor ?? target.armor, weapon) + barrier);
-    target.hp = Math.max(0, oldHp - mitigatedDamage(Math.max(1, damage || 2), levelForXp(target.defenseXp || 0), reduction));
+    // Every blow (ordinary, special, falling spike) grows with the monster's level (monsterHitDamage).
+    const blow = monsterHitDamage(Math.max(1, damage || 2), monster?.level);
+    target.hp = Math.max(0, oldHp - mitigatedDamage(blow, levelForXp(target.defenseXp || 0), reduction));
     target.lastMonsterHitAt = t;
     // Each blow earns the worn chance of each armor guard (claimGuard).
     if (target.liveVisual?.ench?.a?.length) {

@@ -1,0 +1,162 @@
+/**
+ * Act 2, The Walled City: the road east across Eastleas to Gilantre, its gate guards, its market and the
+ * Exchange outside the wall. The city's first errands (gilan-pick, gilan-bowl, gilan-roots, gilan-timber,
+ * gilan-reed) live in legacy.js. Here the orc scouts at Brookside are first seen listening for something.
+ */
+export const ACT_02 = [
+  {
+    id: 'road-east', name: 'The Road to Gilantre', series: 'The Walled City', kind: 'quest',
+    level: 5, size: 2, points: 2,
+    giver: 'Mira', giverNpc: 'guild', requires: ['mark'],
+    blurb: "Oakhollow's board is small and the walled city has work. Mira is sending the hunter east before the hunter gets comfortable.",
+    opening: 'Mira had turned the board round to face me, which I took for a bad sign. There were four postings on it and I had done three of them. She said a hunter who has finished a town should stop standing in it.',
+    steps: [
+      { id: 'mira-east', kind: 'talk', npc: 'guild', objective: 'Speak with Mira at the Hunter Guild',
+        lines: [
+          'Four postings. You have done three, and the fourth is a fence. This board is too small for you now, and I say that about one hunter a year.',
+          'East, past the farm, the road opens into Eastleas. Keep on it until you see brick. That is Gilantre. It has a wall, a moat, an arena, and more work than it has hands.',
+          'Give your name to the guard on the west bridge. Then find Aldric Goldhand. He sells to everyone, so he knows everyone. A hunter better than you walked that road once. Try to make it look as easy.',
+        ],
+        journal: 'Mira is sending me east: through Eastleas to the walled city of Gilantre, a name for the guard on the west bridge, then a merchant called Aldric Goldhand. She said a better hunter than me walked that road once. She did not say who, and she straightened a pin on the board that was already straight.' },
+      { id: 'see-eastleas', kind: 'visit', spot: 'eastleas', objective: 'Follow the east road into Eastleas',
+        journal: 'Past the farm the hills step back and the road runs out into meadow. Wildflowers to the knee, and slimes sitting among them like dropped fruit. The road is older than the fences. Somebody laid it wide enough for two carts and then stopped sending carts.' },
+      { id: 'see-gilantre', kind: 'visit', spot: 'gilantre', objective: 'Reach the walled city of Gilantre',
+        journal: 'I saw the wall before I saw the city: red brick, a moat the color of old tea, and a drawbridge with a guard on it who had already started counting me. Oakhollow would fit in one corner of it, with room left over for the wheat.' },
+      { id: 'osta-name', kind: 'talk', npc: 'osta', objective: 'Give your name to Osta at the west bridge',
+        lines: [
+          'Name and business. Hunter, from Oakhollow, sent by the guild. Good. That is three answers and I only asked for two.',
+          'I count who comes in and who goes out. You are in. Stay off the reeds, the moat drops where it looks shallow. Aldric keeps his stall by the well. Follow the cobbles until someone tries to sell you something.',
+        ],
+        journal: 'The guard on the west bridge is called Osta. She wrote me down as one hunter, in, and told me the moat is deeper than it looks. Aldric Goldhand is by the well. I am to follow the cobbles until somebody tries to sell me something.' },
+      { id: 'aldric-lay', kind: 'talk', npc: 'aldric', objective: 'Ask Aldric Goldhand for the lay of the city',
+        lines: [
+          'One of Mira\'s. She sends me a hunter every year or so, and every one arrives looking at the wall as if it might be for sale. It is not. I asked.',
+          'The well is the middle. Grimbold\'s anvil is south of it, at Ironhaven. The arena is north, and Marcellus keeps the doors. The class trainers are inside the wall too, and they charge like it.',
+          'Out past the east bridge is the Exchange, where hunters sell to hunters and the house takes its five in a hundred. Me, I buy goods and monster parts, at a fair price, with a sad face. Welcome to Gilantre.',
+        ],
+        journal: 'Aldric Goldhand gave me the city in three breaths. The well in the middle. Ironhaven and Grimbold\'s anvil to the south, the arena to the north, the trainers inside the wall. The Exchange stands outside, past the east bridge. He buys goods and monster parts himself, and looks sad about every coin.' },
+    ],
+  },
+  {
+    id: 'orc-brook', name: 'Smoke over Brookside', series: 'The Walled City', kind: 'quest',
+    level: 6, size: 2, points: 2,
+    giver: 'Osta', giverNpc: 'osta', requires: ['road-east'],
+    blurb: 'Orc scouts have made a camp by the ford at Brookside. They are not raiding. The guards at Gilantre would like that explained.',
+    opening: 'Osta counts everything that crosses her bridge. This week her count had a hole in it. Three carters came in off the west road, and all three spoke of smoke over Brookside and of orcs who stood and watched them pass.',
+    steps: [
+      { id: 'osta-smoke', kind: 'talk', npc: 'osta', objective: 'Speak with Osta at the west bridge',
+        lines: [
+          'Three carters this week, all with the same story. Smoke at Brookside, west of Oakhollow, by the ford. Orc scouts with a camp. None of the three was robbed.',
+          'That is what I do not like. A raider who does not raid is doing something else. I cannot leave the bridge, and Bren cannot leave his.',
+          'You came in by that road. Go back along it, find the camp, and thin it. Six will do. Then tell me what they were doing there.',
+        ],
+        journal: 'Orc scouts have a camp at Brookside, west of Oakhollow by the ford. They watch the road and rob nobody, and Osta likes that less than robbery. She wants six of them down and a reason brought back.' },
+      { id: 'see-brookside', kind: 'visit', spot: 'brookside', objective: 'Find the orc camp at Brookside',
+        journal: 'The camp sits above the ford where the brook runs out through the mountains. Hide tents, one fire, and a watch post with a clear view of the road. There are no carts. No sacks, no loot pile. It is the tidiest camp I have ever seen, and the emptiest.' },
+      { id: 'scouts', kind: 'kill', types: ['orcscout'], count: 6, objective: 'Slay 6 Orc Scouts at the Brookside camp',
+        lines: [
+          'One scout down. He had a blade, a waterskin and nothing else. Not a coin on him.',
+          'Another. This one was not watching the road when I came up. He had his head on one side, the way a dog does at a door.',
+          'They carry nothing to trade and nothing to eat that I can find. Whatever they came to Brookside for, it does not fit in a pack.',
+        ] },
+      { id: 'bren-word', kind: 'talk', npc: 'bren', objective: 'Tell Bren at the east bridge what you saw',
+        lines: [
+          'Osta sent you round to me? Then she is worried. She only shares a report when she wants it worried about twice.',
+          'Listening, you say. My father drove the Brookside road thirty years and the orcs there traded hides, loudly. They never sat still for anything. You tell her Bren says that is not scouting. That is waiting.',
+        ],
+        journal: 'Bren keeps the east bridge and half of Osta\'s worries. His father drove the Brookside road for thirty years, and the orcs there traded hides and never sat still. He says what I saw was not scouting. It was waiting.' },
+      { id: 'osta-back', kind: 'talk', npc: 'osta', objective: 'Report to Osta at the west bridge',
+        lines: [
+          'Six down, no loot, nothing in the packs. And they were listening. To what? The brook? The road?',
+          'I count what comes in and what goes out. Those scouts came in from the north and nothing went out with them. When the numbers do not match, something stayed.',
+          'I will put it in the gate book and send a copy to your Mira. Take the coin. If the smoke comes back, so will you.',
+        ],
+        journal: 'Osta wrote it in the gate book: six scouts, no loot, all of them listening for something I could not hear. She is sending a copy to Mira. The fire at Brookside is out. Nobody at either bridge thinks it will stay out.' },
+    ],
+  },
+  {
+    id: 'board-work', name: 'The Board Never Sleeps', series: 'The Walled City', kind: 'quest',
+    level: 6, size: 1, points: 1,
+    giver: 'Marcellus Valerius', giverNpc: 'marcellus', requires: ['gilan-bowl'],
+    blurb: 'The arena master has noticed a hunter waiting for a grand fight. He recommends the guild board, which pays for small ones.',
+    opening: 'I had been standing by the arena doors for some time, hoping to look like someone worth announcing. Marcellus Valerius let me stand there. Then he asked, quite loudly, what I was doing for money in the meantime.',
+    steps: [
+      { id: 'marcellus-ask', kind: 'talk', npc: 'marcellus', objective: 'Speak with Marcellus at the arena',
+        lines: [
+          'You are waiting for a great fight. Everyone at my doors is waiting for a great fight. In thirty years I have seen four. The rest was practice, and the practice is what the crowd was really watching.',
+          'The guild board posts work every day. So many boars, so many slimes, so many of whatever crawled out this week. It is not glory. It is paid, and it is steady.',
+          'Take a posting. Finish it. Claim it in your journal like a professional. Then come and tell me it was beneath you.',
+        ],
+        journal: 'Marcellus has seen four great fights in thirty years and a great deal of practice. He sent me to the guild board. I am to take a posting, finish it, claim it in the journal, and come back and tell him it was beneath me.' },
+      { id: 'claim-one', kind: 'act', act: 'bounty', count: 1, objective: 'Finish a guild board posting and claim it in the journal',
+        journal: 'One posting finished and claimed. The board asked for a number, I brought the number, and the guild paid without a speech. There was already a new posting under the old one. I do not think the board has ever been empty.' },
+      { id: 'marcellus-back', kind: 'talk', npc: 'marcellus', objective: 'Tell Marcellus the posting is claimed',
+        lines: [
+          'Claimed and paid. And was it beneath you? No. I thought not. Nothing that pays is beneath a hunter who eats.',
+          'The board will have another tomorrow, and another after that. The gate does not rest, so the board does not. When the great fight comes, you will meet it with a full purse and a tired arm. That is the right way round.',
+        ],
+        journal: 'Marcellus asked if the board was beneath me and answered for me. The postings come every day because the gate does not rest. He says a hunter should meet the great fight with a full purse and a tired arm. I still have not been announced.' },
+    ],
+  },
+  {
+    id: 'ledger-and-lock', name: 'Ledger and Lock', series: 'The Walled City', kind: 'quest',
+    level: 7, size: 2, points: 2,
+    giver: 'Odila Vane', giverNpc: 'exchange_odila', requires: ['road-east'],
+    blurb: 'The broker at the Gilantre Exchange has two rules for a hunter with a full bag: lock up what you keep, and list what you do not.',
+    opening: 'The Exchange stands outside the wall, past the east bridge, because Gilantre likes its money close and its hunters a short walk away. Odila Vane runs the floor. She looked at my bag the way Bram looks at a cracked blade.',
+    steps: [
+      { id: 'odila-ask', kind: 'talk', npc: 'exchange_odila', objective: 'Speak with Odila Vane at the Gilantre Exchange',
+        lines: [
+          'You carry everything you own on one shoulder. I can hear it from here. Hunters do that until the first time they fall in a moat.',
+          'Two rules. What you mean to keep goes in a bank box, behind a lock. What you do not mean to keep goes on my board, where another hunter can pay you for it.',
+          'Do the first one now. Put something in a box. Anything. Then see Tobin about the second. He keeps the ledger, and he likes to be asked.',
+        ],
+        journal: 'Odila Vane has two rules. What I keep goes in a bank box behind a lock. What I do not keep goes on the Exchange board for other hunters to buy. She wants something of mine in a box first, then a word with Tobin, who keeps the ledger.' },
+      { id: 'box', kind: 'act', act: 'store', count: 1, objective: 'Put something in a bank storage box',
+        journal: 'I put a piece of my kit in a bank box and shut the lid. The bag is lighter by exactly one thing. It is an odd feeling, owning something I am not carrying. I checked the lock twice, in case it minded.' },
+      { id: 'tobin-ledger', kind: 'talk', npc: 'exchange_tobin', objective: 'Ask Tobin Ledger how a listing works',
+        lines: [
+          'A lot is a thing and a price, with your name beside it. That is all the ledger wants. I write it down and it stands for three days.',
+          'If it sells, the house keeps five coins in a hundred and you collect the rest. If it does not sell, it comes back to you, and nobody says a word. Price it like you want it gone.',
+          'List one thing. A hide, a bar, a spare cap. I do not mind what. The ledger likes a first entry.',
+        ],
+        journal: 'Tobin Ledger writes every lot down: a thing, a price and a name. A listing stands three days. If it sells, the house keeps five coins in a hundred. If it does not, it comes back to me. He wants one thing of mine on the board.' },
+      { id: 'list-one', kind: 'act', act: 'market-list', count: 1, objective: 'List one thing for sale at the Exchange',
+        journal: 'My lot is on the board, with a price I thought about for longer than the thing deserved. Tobin wrote it in without looking up. Somewhere a hunter I will never meet may decide it is worth the coin.' },
+      { id: 'odila-back', kind: 'talk', npc: 'exchange_odila', objective: 'Return to Odila Vane',
+        lines: [
+          'One thing in a box and one on the board. There. You are now harder to rob and easier to pay. Most of civilisation is those two things.',
+          'Come back when the bag is full again. It will be. The fields see to that, and so does the gate.',
+        ],
+        journal: 'One thing locked up and one listed. Odila says that makes me harder to rob and easier to pay, and that most of civilisation is those two things. She expects my bag to fill again. The gate, she says, will see to it.' },
+    ],
+  },
+  {
+    id: 'mara-acre', name: "Mara's Acre", series: 'The Walled City', kind: 'quest',
+    level: 7, size: 1, points: 1,
+    giver: 'Mara', giverNpc: 'mara', requires: ['road-east'],
+    blurb: 'Thorn Boars are rooting up Longacre beside the hen pens. The hens have stopped laying and started holding meetings.',
+    opening: 'Longacre lies south-west of Oakhollow, where the lane comes down from the vale. Mara keeps hens there, a great many, and she was standing at her gate with a bucket in one hand and no patience in the other.',
+    steps: [
+      { id: 'mara-ask', kind: 'talk', npc: 'mara', objective: 'Speak with Mara at Mara\'s Acre in Longacre',
+        lines: [
+          'Mind the gate. No, shut it. Shut it properly. There. Now, boars.',
+          'Thorn Boars, rooting along the pen fence every night. The hens will not lay. They stand in a ring and mutter. I have had four eggs this week and one of those was an apology.',
+          'Five boars. Here on Longacre, or over at Hayfield if they run that way. They are the same boars. I know their faces.',
+        ],
+        journal: 'Mara has had four eggs this week, and she counts one of them as an apology. Thorn Boars are rooting along her pen fence at night and the hens will not lay. She wants five put down, on Longacre or over at Hayfield.' },
+      { id: 'boars', kind: 'kill', types: ['boar'], count: 5, objective: 'Slay 5 Thorn Boars at Longacre or Hayfield',
+        lines: [
+          'One boar down by the fence. The hens watched all of it from the top rail, in a row.',
+          'Another. The turned earth along the pens runs in a straight line, as if the boars were digging toward something and the hens were only in the way.',
+          'That is the count. The hens have come down off the rail and are inspecting my work. I do not think I have passed.',
+        ] },
+      { id: 'mara-back', kind: 'talk', npc: 'mara', objective: 'Tell Mara the boars are dealt with',
+        lines: [
+          'Five. Good. The speckled one has gone back to her box already, and she does not do that for just anyone.',
+          'Boars never came this far south when I was a girl. They kept to the north wood. Something up there has got too crowded for them. Take the coin. And mind the gate on your way out.',
+        ],
+        journal: 'Mara paid me at the gate and watched me shut it. The speckled hen is back on her box. Mara says the boars never came this far south when she was a girl. Something in the north wood has got too crowded for them.' },
+    ],
+  },
+];

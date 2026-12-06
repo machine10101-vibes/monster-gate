@@ -59,9 +59,9 @@ test('the guild master is sent to the ledger before a hunt can start', () => {
   assert.match(adminMain, /changeStaff/);
   assert.match(adminMain, /isAdminAccount/);
   assert.match(adminMain, /location\.replace\(gameHref\(\)\)/);
-  assert.match(src('../src/ui/hud.js'), /canCreateWorld\(game\.staffRole\)/);
-  assert.match(src('../src/ui/hud.js'), /World Creator/);
-  assert.match(src('../src/ui/hud.js'), /if \(canCreateWorld\(game\.staffRole\)\)/);
+  assert.match((src('../src/ui/hud.js') + src('../src/ui/options.js')), /canCreateWorld\(game\.staffRole\)/);
+  assert.match((src('../src/ui/hud.js') + src('../src/ui/options.js')), /World Creator/);
+  assert.match((src('../src/ui/hud.js') + src('../src/ui/options.js')), /if \(canCreateWorld\(game\.staffRole\)\)/);
   assert.match(hunter, /staffKind/);
   assert.match(hunter, /role === "moderator"/);
   assert.match(hunter, /staff,/);

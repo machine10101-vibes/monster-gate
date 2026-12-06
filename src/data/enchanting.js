@@ -21,7 +21,7 @@ export const ENCHANT_TARGET = { weapon: 'Weapon', armor: 'Armor' };
 export const PHOENIX_COOLDOWN = 120;
 
 /** Caps on what a whole outfit of enchantments can add. */
-export const ENCHANT_CAPS = { hp: 16, mana: 80, stamina: 40, dr: 0.12, speed: 0.1, haste: 0.15, guard: 0.5, regen: 4 };
+export const ENCHANT_CAPS = { hp: 160, mana: 80, stamina: 40, dr: 0.12, speed: 0.1, haste: 0.15, guard: 0.5, regen: 4 };
 
 const W = 'weapon';
 const A = 'armor';
@@ -53,27 +53,27 @@ export const ENCHANTS = [
   { id: 'godslayer', name: 'Godslayer', level: 99, target: W, fx: 'godslayer', color: '#ffe680', leech: 0.05, stats: { melee: 0.1, ranged: 0.1, spell: 0.1, crit: 0.05 }, proc: { chance: 0.1, type: 'judgment', power: 1.2 }, desc: 'The master enchantment. +10% damage, +5% critical chance, every hit drinks 5%, and 10% chance on hit for divine judgment.' },
 
   // ---------------------------------------------------------------- armor
-  { id: 'vitality', name: 'Vitality', level: 2, target: A, fx: 'vital', color: '#7cf08a', stats: { hp: 1 }, desc: '+1 max health.' },
+  { id: 'vitality', name: 'Vitality', level: 2, target: A, fx: 'vital', color: '#7cf08a', stats: { hp: 10 }, desc: '+10 max health.' },
   { id: 'spiritwell', name: 'Spirit Well', level: 6, target: A, fx: 'arcane', color: '#6fb8ff', stats: { mana: 6 }, desc: '+6 max spirit.' },
   { id: 'fortitude', name: 'Fortitude', level: 10, target: A, fx: 'amber', color: '#f2c542', stats: { stamina: 5 }, desc: '+5 max stamina.' },
   { id: 'thorns', name: 'Thorns', level: 14, target: A, fx: 'thorns', color: '#8ac040', guard: { chance: 0.25, type: 'thorns', power: 4 }, desc: 'When struck, 25% chance to drive thorns into the attacker.' },
   { id: 'warding', name: 'Warding', level: 18, target: A, fx: 'ward', color: '#d8e0ea', stats: { dr: 0.01 }, desc: '1% less damage taken.' },
   { id: 'swiftness', name: 'Swiftness', level: 22, target: A, fx: 'wind', color: '#c8fff0', stats: { speed: 0.02 }, desc: '+2% move speed.' },
-  { id: 'regeneration', name: 'Regeneration', level: 28, target: A, fx: 'regen', color: '#5af07a', regen: 1, desc: 'Mends 1 health every 4 seconds.' },
+  { id: 'regeneration', name: 'Regeneration', level: 28, target: A, fx: 'regen', color: '#5af07a', regen: 1, desc: 'Mends 1% of your health every 4 seconds (at least 1).' },
   { id: 'frostward', name: 'Frost Ward', level: 33, target: A, fx: 'frost', color: '#9fe0ff', guard: { chance: 0.2, type: 'chill', power: 0 }, desc: 'When struck, 20% chance to chill the attacker.' },
   { id: 'flamemantle', name: 'Flame Mantle', level: 38, target: A, fx: 'fire', color: '#ff7a2a', guard: { chance: 0.2, type: 'burn', power: 3 }, desc: 'When struck, 20% chance to set the attacker burning.' },
-  { id: 'stoneskin', name: 'Stoneskin', level: 42, target: A, fx: 'stone', color: '#b0a090', stats: { dr: 0.01, hp: 2 }, desc: '1% less damage taken and +2 max health.' },
+  { id: 'stoneskin', name: 'Stoneskin', level: 42, target: A, fx: 'stone', color: '#b0a090', stats: { dr: 0.01, hp: 20 }, desc: '1% less damage taken and +20 max health.' },
   { id: 'manashield', name: 'Mana Shield', level: 48, target: A, fx: 'arcane', color: '#6fb8ff', stats: { mana: 8 }, guard: { chance: 0.12, type: 'barrier', power: 0.3 }, desc: '+8 max spirit. When struck, 12% chance to raise a barrier: 30% less damage for 3 seconds.' },
   { id: 'celerity', name: 'Celerity', level: 53, target: A, fx: 'wind', color: '#c8fff0', stats: { haste: 0.03, speed: 0.01 }, desc: 'Skills recover 3% faster and +1% move speed.' },
   { id: 'lifebloom', name: 'Lifebloom', level: 58, target: A, fx: 'bloom', color: '#ff9ad8', guard: { chance: 0.15, type: 'heal', power: 0.06 }, desc: 'When struck, 15% chance to bloom and mend 6% of your health.' },
   { id: 'guardian', name: 'Guardian', level: 63, target: A, fx: 'holy', color: '#fff2b0', stats: { dr: 0.02 }, desc: '2% less damage taken.' },
   { id: 'stormmantle', name: 'Storm Mantle', level: 68, target: A, fx: 'lightning', color: '#ffe85a', guard: { chance: 0.2, type: 'shock', power: 8 }, desc: 'When struck, 20% chance to lash the attacker with lightning.' },
-  { id: 'juggernaut', name: 'Juggernaut', level: 73, target: A, fx: 'stone', color: '#b0a090', stats: { hp: 3, dr: 0.015 }, desc: '+3 max health and 1.5% less damage taken.' },
+  { id: 'juggernaut', name: 'Juggernaut', level: 73, target: A, fx: 'stone', color: '#b0a090', stats: { hp: 30, dr: 0.015 }, desc: '+30 max health and 1.5% less damage taken.' },
   { id: 'phantom', name: 'Phantom', level: 78, target: A, fx: 'phantom', color: '#c0b8ff', stats: { speed: 0.02 }, guard: { chance: 0.1, type: 'phase', power: 1.5 }, desc: '+2% move speed. When struck, 10% chance to fade from the world for 1.5 seconds.' },
-  { id: 'titan', name: 'Titan', level: 83, target: A, fx: 'titan', color: '#ffb060', stats: { hp: 4, stamina: 6 }, desc: '+4 max health and +6 max stamina.' },
+  { id: 'titan', name: 'Titan', level: 83, target: A, fx: 'titan', color: '#ffb060', stats: { hp: 40, stamina: 6 }, desc: '+40 max health and +6 max stamina.' },
   { id: 'phoenix', name: 'Phoenix', level: 88, target: A, fx: 'phoenix', color: '#ff8a1a', phoenix: 0.4, desc: `A killing blow leaves you at 40% health instead, in a burst of fire. Once every ${PHOENIX_COOLDOWN} seconds.` },
   { id: 'aegis', name: 'Aegis', level: 93, target: A, fx: 'aegis', color: '#ffe680', stats: { dr: 0.025 }, guard: { chance: 0.2, type: 'thorns', power: 10 }, desc: '2.5% less damage taken. When struck, 20% chance to strike back with holy force.' },
-  { id: 'eternity', name: 'Eternity', level: 97, target: A, fx: 'eternity', color: '#f0e8ff', stats: { hp: 4, mana: 12 }, regen: 1, desc: '+4 max health, +12 max spirit, and mends 1 health every 4 seconds.' },
+  { id: 'eternity', name: 'Eternity', level: 97, target: A, fx: 'eternity', color: '#f0e8ff', stats: { hp: 40, mana: 12 }, regen: 1, desc: '+40 max health, +12 max spirit, and mends 1% of your health every 4 seconds (at least 1).' },
 ];
 
 export const ENCHANT_BY_ID = Object.fromEntries(ENCHANTS.map((e) => [e.id, e]));

@@ -752,6 +752,11 @@ Three of the recent failures are the same kind: parallel content builds that eac
 - **Iteration 3 — exact error:** `npm test` 981/982, `orcblade step 1 frame 0: primary grip enters chest`, then `budgebow step 1 frame 1`, then `raptorsaber step 1 frame 0` in `tests/weapon-rig.test.js`. **Root cause:** three separate things: the test never ticked the draw so the hand stayed at the scabbard; easing a hand from behind the shoulder during a swing passes through the body; a draw reused the previous weapon's carry position. **Retry reason:** tick the draw in the test as the game loop does, skip the back-carry ease during attacks, key the carry position to the weapon, and move the hip meeting point clear of chest armour. **Outcome:** 982/982.
 - **Unverified in this entry:** nothing was skipped or disabled to get green.
 
+## 2026-12-05 02:50 UTC — War staff visuals, verification iterations 1-2
+- **Task:** resculpt the nine war staffs (models only) and verify them in the game.
+- **Iteration 1 — attempted approach:** headless play-through with `budgestaff` in hand, casting at a debug-spawned Gate Slime from where the hunter stood. **Exact error:** `AssertionError [ERR_ASSERTION]: a bolt damaged the monster` (14 casts, 12 embers fired, slime still at 27/27). **Root cause:** harness, not the model: the slime stood 2.0 m away and a staff's bolt starts at the staff head, 2.1 m out, so every bolt began past it. **Retry reason:** a staff is a ranged weapon; stand off 6.5 m before casting. **Outcome:** passed (first ember took the slime from 27 to 14).
+- **Iteration 2 — attempted approach:** measure where the bolt starts for all nine staffs with the new and the old tip height in one headless run. **Exact error:** `Exit code 143 Terminated` after 590 s. **Root cause:** eighteen casts at about 0.5 s a frame under software rendering do not fit one run, and the dev server had also reached its 30 minute background limit. **Retry reason:** restart the dev server and measure the three staffs that bound the change (largest, second largest, smallest height change). **Outcome:** measured; see the progress log.
+- **Found while measuring (not a failure of a check):** the bolt starts further out on the two staffs that grew the most: Amber Eye 1.72 m -> 2.03 m, Maelstrom 1.81 m -> 2.07 m; Emberhorn 2.06 m -> 2.10 m. A target standing closer than that is passed over, as it already was on the taller staffs.
 ## 2026-12-05 — Round-two Casindora monsters, merge, iteration 1
 - **Task:** merge Skyrend, Quagmaw and Grimthresh (built in parallel) into `claude/hunter-enchantment-system-dmd2ji`.
 - **Attempted approach:** fast-forward Skyrend; token-level three-way merge of Quagmaw, then `npm test`.
@@ -1057,3 +1062,136 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Root cause:** the code had portals feed the tome's list, and I assumed the request meant to keep that link; I did not ask which list "teleport portal options" meant.
 - **Retry reason:** user corrected the requirement.
 - **Outcome:** portals restored for everyone; attuning or using one opens its own list of attuned portals with a Yes/No confirmation; the tome stays Oakhollow-only (all portals for moderators).
+
+## 2026-12-05 08:20 UTC — Task R: bent elbows, knees and thighs, lively character select (iterations 1-4)
+- **Task:** elbows always bent when armed and through swings (straight only at full reach); knees bend and thighs drive with the shins when walking and running; character-select hunters move naturally and look around.
+- **Iteration 1 — attempted approach:** knee drive added to the swing phase of the shared gait (`hunterGait.js`). **Exact error:** `not ok - other hunters stride with opposite arm and leg` ("legs alternate"): both thighs read -0.26 at the crossover. **Root cause:** the drive started too early in the swing, so the swinging thigh met the planted one. **Retry reason:** start the drive late in the swing with smooth ramps. **Outcome:** test passes.
+- **Iteration 2 — attempted approach:** browser frames of the local hunter. **Exact error:** frames showed the game camera's view, not the probe camera, and a run took about 4.5 minutes. **Root cause:** the game's render loop drew over the probe's frame every tick. **Retry reason:** render the hunter alone in a studio scene through the renderer's original `render`, with the loop's render turned off. **Outcome:** about 2 minutes, clean frames.
+- **Iteration 3 — attempted approach:** the shared support-hand pull (`pullLeadGrip`) on other players' two-handed swings. **Exact error:** probe showed the remote right elbow at 110-140° against the local 50°. **Root cause:** two things. (a) A real bug: `RemoteHunter.update` eased the shoulders and elbows from the joints' current rotation, so each frame's IK correction was read back and piled up. (b) A probe error: the local probe never called `setArmor`, so it measured the default body, not the realistic body the game uses (arm segments 0.30/0.15 against 0.36/0.21). **Retry reason:** remote arms now ease from their own stored pose; probe fixed. **Outcome:** with the same body, local and remote match within a few degrees.
+- **Iteration 4 — attempted approach:** pull again after chest clearance, so the support arm stays bent in recovery (it was about 15°). **Exact error:** `not ok - back carry and wrist grips stay aligned across the weapon catalog`: `darkstaff step 1 frame 0: primary grip enters chest`. **Root cause:** the second pull drew the lead hand back into the chest. **Retry reason:** clear the chest once more after the second pull. **Outcome:** 9/9 rig and motion tests, then 1055/1055.
+- **Pattern:** two of these four came from a probe that did not match the game (camera, body). Proposal for review (not applied, needs approval): add a note to the team workflow that rig probes must build hunters as the game does (`setArmor` for the local hunter) before comparing with other players.
+
+## 2026-12-05 UTC — Task S: Game Menu and Options window (iterations 1-4)
+- **Task:** the settings button opens a Game Menu list; its Options button opens a tabbed Options window (settings, keybindings, account and wallet).
+- **Iteration 1 — attempted approach:** key handling moved from a `switch` on `e.code` to a binding map. **Exact error:** `Cannot read properties of undefined (reading 'held')` in the input tests, and the photo-mode tests failed on `case 'KeyH'`. **Root cause:** the tests build `Input` with `Object.create`, so the constructor never set `binds`; the photo tests grepped the old `case` lines. **Retry reason:** fall back to a default `KeyMap`; the photo tests now check the default bindings. **Outcome:** passes.
+- **Iteration 2 — attempted approach:** browser screenshots of Options. **Exact error:** the close X sat over the "Options" title, the keybinding status line was hidden under the sticky footer, and the checkbox tick was hard to see. **Root cause:** the shared `#panel-close` rule floats it sticky, which breaks in a flex-column card; the status sat above the sticky footer in the scroll area. **Retry reason:** absolute close button for the Options card; status moved into the footer; bolder tick. **Outcome:** fixed in the next screenshots.
+- **Iteration 3 — exact error:** the Account → Wallet page read "Signed in with Klever wallet guest:local." for a guest. **Root cause:** guests carry a placeholder address. **Retry reason:** treat guest wallets as not signed in, so they get the sign-in prompt. **Outcome:** fixed.
+- **Iteration 4 — exact error:** `npm test` 1035 pass / 20 fail. Tests read `src/ui/hud.js` for settings ids and markup that moved to `src/ui/options.js` (e.g. `id="set-strafe"`, `class="gfx-switch"`, `Spawn tanky monster (debug)`, the World Creator slice). **Root cause:** source-grep tests tied to the old settings markup. **Retry reason:** those tests now read hud.js plus options.js and match the new code. No test was skipped or removed. **Outcome:** 1062/1062.
+
+## 2026-12-05 UTC — Task T: complete quest system (iterations 1-5)
+- **Task:** rebuild the quest system: a 100-quest story across both continents, full class lines, a line for every skill, level-fair rewards.
+- **Iteration 1 — attempted approach:** read every monster post from the running game in a headless browser so the World 1 server could host the same monsters. **Exact error:** `page.evaluate: Execution context was destroyed, most likely because of a navigation`, and the first snapshot server failed on missing `supabase/functions/_shared` and `admin.html`. **Root cause:** the dev server reloaded the page whenever a quest writer saved a file under `src/`; the frozen copy lacked two things the client imports. **Retry reason:** serve a frozen copy of the client with those files added. **Outcome:** fixed; 349 of 349 posts read.
+- **Iteration 2 — attempted approach:** quest validator importing skill ids. **Exact error:** `SKILL_ORDER` not exported by `combatStats.js`; later `SKILL_NAMES` not exported. **Root cause:** guessed names; the list lives in `gathering.js` and names in `LEVEL_SKILLS`. **Retry reason:** grep for the export first. **Outcome:** fixed.
+- **Iteration 3 — attempted approach:** story outline levels. **Exact error:** integrity test `passage-east is not below cold-counsel, which it requires` (and `hollowmere` below `mountain-oath`). **Root cause:** two outline levels were lower than a quest they depend on. **Retry reason:** raise the levels (44→45, 62→63). **Outcome:** fixed; the test now guards it.
+- **Iteration 4 — attempted approach:** World 1 kill of a new overworld monster by calling `monster.takeHit` in the page. **Exact error:** the orc scout stayed at 54 hp after 12 hits, no kill. **Root cause:** the test, not the game: on World 1 damage goes through `strikeMonster` to the server; `takeHit` only changes the local copy. **Retry reason:** hit through `strikeMonster`. **Outcome:** fixed; 3 scouts killed and the quest read 3 of 6.
+- **Iteration 5 — exact error:** `npm test` 1053 pass / 16 fail. Older tests read the quest-place map from `src/main.js`, expected 9-11 class quests, `keepassault` after `mark`, Bram with no quest mark, 14 Giant Snow Wolves on the server, and one test required a quest to use `market-buy`. **Root cause:** tests tied to the old layout; and a quest step that needs another player's listing would block hunters on a quiet market. **Retry reason:** point the tests at `questPlaces.js` and the new chain; count the den's own wolves; forbid `market-buy` in quests. **Outcome:** fixed; 1070 of 1070 pass.
+- **Pattern:** iteration 5 is the third task in a row where source-grep tests broke on a file move. Proposal for review (not applied, needs approval): add to the team workflow that tests should import data modules instead of matching text in `main.js`.
+
+## 2026-12-05 — Hunters still started "Unsworn" (user report), iteration 1
+- **Task:** a hunter must start as the class chosen on the create screen.
+- **Attempted approach:** a browser probe on a local World 1 (create a Mage on the create screen, enter the world).
+- **Exact error:** the first probe ran with `?debug=1`, which freezes saves (`freezeSaves(true)`), so the hunt was never written. That was a false repro (`cls: null`). Without the flag the class held (`cls: 'mage'`).
+- **Root cause (real bug, from live data):** `hunter_account_save_history` showed classless hunters named after the account ("Brutalsbest" 09:24 and 09:35 UTC, a second "Machine" 06:45 UTC). Two legacy adoption paths in `Roster` turned any save into a character: `migrate()` (the account-level pre-roster key) and the legacy branch of `loadRaw()` (an account record without a roster, e.g. a new account's server record, reached through `mergeFrom`). Neither required a class. The earlier fix only covered the signed-out key.
+- **Retry reason:** both paths now adopt only a hunt with a valid `skills.classId` (`sworn()`); everything else is left alone.
+- **Outcome:** tests pass (a classless save or record adopts nothing; each class created shows that class); 1276/1276.
+- **Improvement:** never run a save or persistence probe with `?debug=1` (it freezes saves). Proposal for team-workflow.md visual-check notes; needs approval.
+
+## 2026-12-05 mage rework: Frost Bolt missed a foe 5 m ahead in the staff play-through
+- Timestamp: 2026-12-05
+- Task: mage class improvement run (cast animations, spells leaving the focus)
+- Iteration: 1
+- Attempted approach: bolt spells spawn at the staff head on the release beat and converge on the hunter's line 14 m out, as the basic staff shot does
+- Exact error: `AssertionError [ERR_ASSERTION]: budgestaff frostbolt damaged the monster` (headless play-through; shot left at up 1.09 m, out 2.06 m, damage 0; Fireball before it hit for 9)
+- Root cause (first guess, wrong): the sideways sweep leaving the head off the line on a slow frame. A per-frame trace of the bolt showed otherwise: the harness had stood the monster on a slope 1.5 m below (or 1 m above) the caster, bolts fly level and stop on the ground, and the old bare-handed chest-height cast missed the same monster the same way. On level ground the staff Frost Bolt hit for 9.
+- Retry reason: harness now picks level ground between caster and monster. The muzzle was still tightened (bolt held within 0.25 m of the line and 0.95-1.45 m high, offset closed within 6 m, covered by a unit test) so a sweep caught on a slow frame cannot fly wide.
+- Outcome: see the progress log entry for this task
+
+## 2026-12-06 ranger rework: play-through stopped at Multi-Shot
+- Timestamp: 2026-12-06
+- Task: ranger class improvement run (bow cast animations, arrows leaving the bow)
+- Iteration: 1
+- Attempted approach: headless play-through casting every ranger skill at a monster, asserting Multi-Shot looses at least five arrows
+- Exact error: `AssertionError [ERR_ASSERTION]: budgebow multishot shots`
+- Root cause: harness, not the game. The script (copied from the mage run) kept only the first three recorded shots (`shots.slice(0, 3)`), so five could never be counted; the log line showed the fan had fired and damaged the monster.
+- Retry reason: record up to six shots and run again.
+- Outcome: play-through passed for longbow, shortbow and crossbow (see progress.md).
+
+## 2026-12-06 paladin rework: mg-paladin unit test broke on waited releases
+- Timestamp: 2026-12-06
+- Task: paladin class improvement run
+- Iteration: 1
+- Attempted approach: Smite, hammers, Avenger's Shield and the melee skills do their work in `atRelease` (on the animation's release beat) instead of on the press
+- Exact error: `TypeError: Cannot read properties of undefined (reading 'kind')` in `tests/mg-paladin.test.js` (`game.spawned.at(-1).kind`)
+- Root cause: the test's stand-in `vfx.add` did nothing, so the waiting actor never ran and nothing was spawned.
+- Retry reason: the stand-in now runs the actor once with a clock past the release.
+- Outcome: 1324/1324.
+
+## 2026-12-06 paladin rework: two play-through misses with the greatsword
+- Timestamp: 2026-12-06
+- Task: paladin class improvement run
+- Iteration: 2 and 3
+- Attempted approach: headless play-through casting all 17 skills at one monster, asserting every damaging skill damages it
+- Exact error: `AssertionError [ERR_ASSERTION]: coppergreatsword avengershield damaged the monster`, then on the next run `AssertionError [ERR_ASSERTION]: coppergreatsword divinestorm damaged the monster` (damage 0)
+- Root cause: not measured. The first miss came in the run during which the dev server was killed at the background shell's 30 minute limit. The second most likely came from the monster still being carried out of reach by the knockback of Lightbringer's Verdict cast just before; unconfirmed.
+- Retry reason: dev server restarted with a 2 hour limit; the harness now puts the monster back in place right before each cast and records the gap.
+- Outcome: play-through passed for both weapon setups; neither miss recurred.
+
+## 2026-12-06 paladin rework: remote timing check too strict for the headless frame rate
+- Timestamp: 2026-12-06
+- Task: paladin class improvement run
+- Iteration: 4
+- Attempted approach: other-player check asserting the looks-only bolt appears at least two frames after the cast starts
+- Exact error: `their bolt waits for the release` (frame 1 < 2)
+- Root cause: harness. At about 2 frames a second a 0.1 s release falls on the first frame after the press.
+- Retry reason: check relaxed to at least one frame.
+- Outcome: REMOTE OK.
+- Reflection (task end): three of this task's four failures, and the mage and ranger ones before it, were harness faults in the scratch play-through scripts (target position, recording limits, frame-rate assumptions). Proposal for the owner to approve: keep one checked-in class play-through script under `tools/` with the target re-placed on level ground before each cast, instead of rebuilding it per session.
+
+## 2026-12-06 UTC — Health after the Stamina update (user report: "I keep starting with 28 health even though my character has 468")
+- **Task:** start hunters at their real health; bring every other health number up to the larger pool (Stamina adds 10 per level); stronger potions.
+- **Iteration 1 — attempted approach:** read the client and World 1 code for a cap at the old maximum. **Exact error:** none found in code; 28 is 20 base + 8 gear, the hunter's full health before Stamina added any. **Root cause (from live data):** `characters.state.hunter.hp` and the account roster's `hunt.hunter.hp` both held 28 for the hunter with Stamina XP 75201.9 (level 45, max 468). The hunter's health is written to the save only on leave (tab hidden, page closed, log out) and restored on entry as `min(maxHp, saved)`; health never mends on its own, so a save from before the update held the hunter at 28 on every sign-in. **Retry reason:** n/a. **Outcome:** entering the world now starts at full health.
+- **Iteration 2 — attempted approach:** headless browser check of each potion by waiting for the sip animation. **Exact error:** `afterSmall: 100` (no heal after 1.4 s, then 3 s); later the Small potion's heal showed up during the next check; and `attached false` on a new dev uid. **Root cause:** the harness, not the game: the software-rendered page ran the game loop slowly, so the gulp landed after the wait. **Retry reason:** read the heal each drink carries (`useFx.heal`) and finish the gulp with `grantDrink()`. **Outcome:** at 460 max health Small 92, Medium 161, Large 230, Great 345, Cooked sturgeon 166, as designed.
+
+## 2026-12-06 UTC — Mining: no loot card, rocks back at once (user report)
+- **Task:** bring back the left-side loot card for mined ore; make mined rocks wait, longer for higher ores.
+- **Iteration 1 — attempted approach:** reproduce on a local World 1 by calling `mmo.gatherNode` and by the real swing (`gather.begin`). **Exact error:** none: the card showed ("Copper ore x 1") and the rock stayed down 10.8 s (World 1 copper 11 s). **Root cause (of the report):** `gather.strike`/`chopStrike`/`caught` settled a stroke on the hunter's own screen whenever `g.mmo.marketReady` was false (World 1 link not open, held or replaced). That path bags the ore with no loot card and never tells World 1, whose next node update puts the rock straight back. Live data agrees: the hunter's World 1 record has 682.5 Mining XP against 8277 in the account save. **Retry reason:** n/a. **Outcome:** a signed-in hunt now waits for World 1 ("Reconnecting to World 1…") and grants nothing on its own; only the developer-only local hunt mines locally.
+- **Iteration 2 — attempted approach:** browser check of the fix. **Exact error:** `attached false`, `fatal: "name_taken"`, game clock frozen (`dt: 0`), no swings. **Root cause:** the harness: the local World 1 still held the name "Tester" for the previous run's reconnect window. **Retry reason:** restart the local World 1 between runs. **Outcome:** passed (see progress log).
+
+## 2026-12-06 UTC — Logout blocked after the World 1 link dropped (user report)
+- **Task:** "my world one connection [dropped] and now it's not letting me log out": find out why and fix it.
+- **Iteration 1 — attempted approach:** read `signOut` (`src/main.js`) and `saveLogoutPosition` (`src/net/mmo.js`). **Exact error (what the player sees):** "World 1 could not confirm your location. Wait for it to reconnect, then retry logout." with the button left at "Retry save & log out". **Root cause:** a signed-in (non-guest) logout on a World 1 page always asked World 1 to confirm the logout spot, and `saveLogoutPosition` returns `{ ok: false, code: 'offline' }` whenever the link is not ready, so logout threw and kept the account open. A link that will not come back by itself (another device or tab logged in: `replacedHold`; sign-in refused: `authHold`; `fatal`) or a World 1 restart kept the player in the game indefinitely. World 1 already saves the hunter's spot when a link closes (`drop()` → `persistPose(session, true)`), so the confirmation was not needed to keep the spot. **Retry reason:** n/a. **Outcome:** fixed (see progress log).
+- **Iteration 2 — attempted approach:** browser check with a dev session. **Exact error:** none, but the result was meaningless: every case logged out at once because the test session was a guest, which skips the World 1 step. **Root cause:** harness: `playAsGuest` makes `wallet.kind === 'guest'`. **Retry reason:** act as an email account (`wallet.kind = 'email'`) with the cloud step held to its "guild refused" path so only the World 1 gate decides. **Outcome:** passed (see progress log).
+
+## 2026-12-06 server/save investigation: harness probes
+- Timestamp: 2026-12-06
+- Task: server, logout/save, character list and gear report
+- Iteration: 1
+- Attempted approach: headless character-select probe with `?debug=1`, and a CDP `Runtime.queryObjects` buffer count
+- Exact error: `TypeError: Cannot read properties of null (reading 'crafted')` (probe); queryObjects returned 0 arrays
+- Root cause: `?debug=1` freezes saves (known, noted 2026-12-05), so the new character's hunt was never written; queryObjects result not iterable as used (unknown).
+- Retry reason: reran the probe without `?debug=1` (character select rendered correctly); measured memory with `Runtime.getHeapUsage` after forced GC instead.
+- Outcome: both probes answered what was needed.
+- Reflection: second time `?debug=1` broke a save-related probe. Repeats the 2026-12-05 proposal (owner approval needed): note in team-workflow.md that save/persistence probes must not use `?debug=1`.
+
+## 2026-12-06 UTC — Stale World 1 character records; gold cap (user report)
+- Timestamp: 2026-12-06
+- Task: make World 1's character records hold the hunter's real gear, look and gold; no ceiling on gold.
+- Iteration: 1
+- Attempted approach: `npm test` after lifting the gold caps.
+- Exact error: `tests/trade.test.js` "an offer is cut down…" expected `9007199254740991`, actual `9999999999`; `server/tests/trade.test.js` "if the swap cannot finish nothing changes hands" `waitUntil timeout`.
+- Root cause: both tests were written against the old 1,000,000 cap (the first offered 9,999,999,999 gold and expected the cap; the second relied on a 999,999-gold purse overflowing to make the swap fail).
+- Retry reason: tests changed to the new rule: the offer test uses 1e20 (past what a number holds exactly); the failed-swap test now fails on a full ore stack (99,999), and a new test trades 2,500,000 gold in full.
+- Outcome: passed. Same for `persistence.test.js` (import clamp now expects the safe-integer ceiling) and the new `worldRecords.test.js`, whose first draft used `knife`, which is not a catalog weapon (switched to `copperonehammer`).
+- Iteration: 2
+- Attempted approach: browser check script in the scratchpad importing `playwright` by name, then `playAsGuest()` alone.
+- Exact error: `ERR_MODULE_NOT_FOUND: Cannot find package 'playwright'`; then `TypeError: Cannot read properties of undefined (reading 'hour')` in `CharacterSelect.open`.
+- Root cause: harness: the script ran outside the repo (no local `node_modules`), and the guest start needs a roster character picked and `enterWorld` called, as the earlier probes do.
+- Retry reason: loaded the global Playwright with `createRequire` and copied the character-entry steps from `agent-logs/monster-dice-shots/probe-monster.mjs`.
+- Outcome: passed (see progress log).
+
+## 2026-12-06 UTC — Gear and monster rescale, dragonite wait (user request)
+- **Task:** dragonite rocks wait 3-5 minutes; rescale gear health and monster damage to the larger health pools.
+- **Iteration 1 — attempted approach:** scale World 1 monster blows by level in `hurtByMonster`, ×10 gear/cape/enchant/talent health in data, then `npm test`. **Exact error:** the run never finished (moved to background after 600 s, still running at 20 min); `node --test --test-timeout=30000 server/tests/world.test.js` then showed `not ok 7 - server drives a monster after its client controller stalls and resolves one attack`, `not ok 34 - World 1 normal and boss strikes use the exact armor from the selected hunter`, `error: 'test timed out after 30000ms'`. **Root cause:** both tests held the old unscaled hit numbers (boar 4 → 16 hp left; armored 61 / 78); test 34 then awaited a `monster_hit` frame that never matched, and with no per-test timeout `npm test` hangs instead of failing. **Retry reason:** expected values now come from `monsterHitDamage`/`mitigatedDamage` (6 and 89 / 117), the hunter in test 34 has 1000 health, and full runs use `--test-timeout=60000`. **Outcome:** 1340/1340.
+- **Iteration 2 — attempted approach:** full run after the data change. **Exact error:** `a worn cape counts for defense and bonus…` expected 10, actual 100; `a Necklace slot…` expected 6, actual 60. **Root cause:** the tests held the old ×1 bonuses. **Retry reason:** updated to 100 and 60. **Outcome:** passed.
+- **Iteration 3 — attempted approach:** grep for leftover "+N health" text. **Exact error:** 13 talents (Fortify, Brace, Unbreakable, Savage, Thick Hide, Colossus, Ice Barrier, Devotion, Zeal, Righteous Fury, Aegis, Sanctuary, Bastion) and the Vitality talent still gave and said the old amounts. **Root cause:** their health is added in code (`src/systems/skillcast.js`), not in a `mods` field, so the data pass missed them. **Retry reason:** scaled those additions and descriptions ×10. **Outcome:** passed.
+- **Improvement proposed (needs approval to change rules):** run the suite as `node --test --test-timeout=60000 …` in `npm test`, so a test that waits on a frame fails instead of hanging the whole run.

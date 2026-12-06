@@ -1049,3 +1049,26 @@ select.ed-in { appearance: auto; }
 .payout-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
 .payout-row span { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .payout-row input { min-width: 0; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(0, 0, 0, .3); color: inherit; font: 12px ui-monospace, monospace; }
+
+/* Purchase log and subscriber list (subscriptions tab): a row per card on a phone, a table on a wide screen. */
+.purchase-table code { font-size: 12px; }
+.purchase-table a { color: var(--mg-gold-hi, #e7c56a); }
+.purchase-table td .klv-logo { margin-right: 4px; }
+@media (max-width: 760px) {
+  .purchase-table, .subscriber-table,
+  .purchase-table tbody, .subscriber-table tbody { display: block; width: 100%; min-width: 0; }
+  .purchase-table thead, .subscriber-table thead { display: none; }
+  .purchase-table tr, .subscriber-table tr {
+    display: block; margin: 0 0 8px; padding: 8px 10px;
+    border: 1px solid rgba(124, 114, 102, .35); border-radius: 8px; background: #16131d;
+  }
+  .purchase-table td, .subscriber-table td {
+    display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 2px 8px;
+    width: 100%; padding: 4px 0; border: 0; overflow-wrap: anywhere;
+  }
+  .purchase-table td::before, .subscriber-table td::before {
+    content: attr(data-label); grid-column: 1;
+    font-family: var(--font-px); font-size: 8px; letter-spacing: .4px; color: var(--mg-gold-dim);
+  }
+  .purchase-table td > *, .subscriber-table td > * { grid-column: 2; display: block; min-width: 0; }
+}

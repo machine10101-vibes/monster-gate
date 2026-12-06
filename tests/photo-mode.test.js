@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseMapLabelsFlag, parsePhotoFlag } from '../src/debug/flags.js';
+import { KeyMap } from '../src/engine/keybinds.js';
 
 const src = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
 
@@ -25,8 +26,8 @@ test('H toggles photo mode and the HUD chrome hides', () => {
   const input = src('src/engine/input.js');
   const theme = src('src/ui/theme.css');
   const html = src('index.html');
-  assert.match(input, /case 'KeyH':\s*this\.press\('photo'\)/);
-  assert.doesNotMatch(input, /case 'KeyH':\s*this\.press\('panel:stats'\)/);
+  assert.equal(new KeyMap().actionFor('KeyH'), 'photo');
+  assert.match(input, /\.actionFor\(e\.code\)/);
   assert.match(theme, /body\.photo-mode #hud/);
   assert.match(theme, /body\.photo-mode #nameplates/);
   assert.match(theme, /body\.photo-mode #build-id/);
@@ -41,7 +42,7 @@ test('photo mode still opens the world map with M', () => {
   const theme = src('src/ui/theme.css');
   const main = src('src/main.js');
   const hud = src('src/ui/hud.js');
-  assert.match(input, /case 'KeyM':\s*this\.press\('panel:map'\)/);
+  assert.equal(new KeyMap().actionFor('KeyM'), 'panel:map');
   assert.match(theme, /body\.photo-mode #panel:not\(\.map-open\)/);
   assert.match(theme, /body\.photo-mode #panel\.map-open/);
   assert.doesNotMatch(theme, /body\.photo-mode #panel,/);
@@ -61,7 +62,7 @@ test('L and maplabels=0 hide world map names', () => {
   const main = src('src/main.js');
   const hud = src('src/ui/hud.js');
   const style = src('src/style.css');
-  assert.match(input, /case 'KeyL':\s*this\.press\('maplabels'\)/);
+  assert.equal(new KeyMap().actionFor('KeyL'), 'maplabels');
   assert.match(main, /parseMapLabelsFlag/);
   assert.match(main, /inp\.take\('maplabels'\)/);
   assert.match(main, /hud\.setMapLabels\(!hud\.mapLabels\)/);

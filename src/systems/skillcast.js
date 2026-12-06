@@ -1,11 +1,13 @@
 import { enchantMods } from '../data/enchanting.js';
 import { strengthMultiplier } from '../data/combatStats.js';
+import { healCap, scaleHeal } from '../data/healing.js';
 import { animatePet, buildPetModel, petStride } from '../world/petModels.js';
 import { sceneClock } from '../world/worldClock.js';
 import * as THREE from 'three';
 import { SKILLS } from '../data/skills.js';
 import { PETS } from '../data/pets.js';
-import { SKILLFX, fireExplosion, lightningArc, summonMeteor } from './skillfx.js';
+import { SKILLFX, arrowMuzzle, weaponMuzzle, atRelease, fireExplosion, focusPos, lightningArc, spellMuzzle, summonMeteor } from './skillfx.js';
+import { skillPose } from '../entities/skillPoses.js';
 import { actorEvents, clockEvents } from '../engine/sparkDice.js';
 import { diceBox } from '../engine/diceBox.js';
 
@@ -181,7 +183,7 @@ export function skillMods(game) {
   mods.stamina += pr.level('stamina') - 1;
   if (has('fortify')) {
     mods.dr += p.shielding ? 0.22 : 0.1;
-    mods.hp += 10;
+    mods.hp += 100;
   }
   if (has('bloodlust')) {
     mods.furyGain += 1;
@@ -189,7 +191,7 @@ export function skillMods(game) {
   }
   if (has('savage')) {
     mods.melee *= 1.2;
-    mods.hp += 8;
+    mods.hp += 80;
   }
   if (has('bond')) {
     mods.wolf = 1.4;
@@ -205,8 +207,8 @@ export function skillMods(game) {
   if (has('static')) mods.chain = 0.25;
   if (p.warcryT > 0) mods.melee *= 1.3;
   if (p.packT > 0) mods.melee *= 1.4;
-  if (has('brace')) mods.hp += 6;
-  if (has('thickhide')) mods.hp += 12;
+  if (has('brace')) mods.hp += 60;
+  if (has('thickhide')) mods.hp += 120;
   if (has('rampage')) mods.melee *= 1.1;
   if (has('alpha')) {
     mods.wolf = 1.8;
@@ -226,12 +228,12 @@ export function skillMods(game) {
   if (has('devotion')) {
     mods.spell *= 1.12;
     mods.mana += 8;
-    mods.hp += 4;
+    mods.hp += 40;
   }
   if (has('beacon')) mods.spell *= 1.08;
   if (has('zeal')) {
     mods.melee *= 1.16;
-    mods.hp += 6;
+    mods.hp += 60;
     if (heldItem(game)?.style === 'twohand') mods.melee *= 1.1;
   }
   if (has('reckoning')) {
@@ -240,14 +242,14 @@ export function skillMods(game) {
   }
   if (has('aegis')) {
     mods.dr += p.shielding ? 0.16 : 0.07;
-    mods.hp += 8;
+    mods.hp += 80;
     mods.blockDr += 0.05;
   }
-  if (has('sanctuary')) mods.hp += 6;
+  if (has('sanctuary')) mods.hp += 60;
   // Tier-six capstones (one of each pair).
   const low = p.maxHp > 0 ? p.hp / p.maxHp : 1;
   if (has('unbreakable')) {
-    mods.hp += 15;
+    mods.hp += 150;
     if (low < 0.35) mods.dr += 0.25;
   }
   if (has('berserker') && low < 0.5) {
@@ -255,7 +257,7 @@ export function skillMods(game) {
     mods.furyRegen += 4;
   }
   if (has('colossus')) {
-    mods.hp += 22;
+    mods.hp += 220;
     mods.dr += 0.06;
   }
   if (has('virulence')) {
@@ -277,7 +279,7 @@ export function skillMods(game) {
     mods.manaRegen = 1.6;
   }
   if (has('icebarrier')) {
-    mods.hp += 12;
+    mods.hp += 120;
     mods.dr += 0.1;
   }
   if (has('conductor')) mods.chain = Math.max(mods.chain, 0.5);
@@ -285,14 +287,14 @@ export function skillMods(game) {
   if (has('wrathoflight')) mods.spell *= 1.12;
   if (has('righteousfury')) {
     mods.melee *= 1.12;
-    mods.hp += 10;
+    mods.hp += 100;
   }
   if (has('bastion')) {
-    mods.hp += 12;
+    mods.hp += 120;
     mods.dr += 0.05;
   }
   const rank = (id) => pr.attrRank(id);
-  mods.hp += rank('vitality') * 4;
+  mods.hp += rank('vitality') * 40;
   mods.melee *= 1 + rank('might') * 0.06;
   mods.dr += rank('guard') * 0.03;
   mods.furyGain *= 1 + rank('wrath') * 0.1;
@@ -876,32 +878,37 @@ function packTactics(game, s) {
   return true;
 }
 
+/**
+ * The beat between the press and the string hand letting go, the trigger breaking, the hammer leaving the hand or
+ * the great blow landing: the release keyed in the skill's animation for what the hunter holds.
+ */
+function looseAt(p, id) {
+  return skillPose(id, p.heldKind)?.release ?? 0.13;
+}
+
+/** A fan of `count` arrows off the bow, `gap` radians apart, each along its own line from the arrow rest. */
+function looseFan(game, p, count, gap, shot) {
+  const mz = arrowMuzzle(p, 0.5, 1.15);
+  const base = Math.atan2(mz.dx, mz.dz);
+  const half = (count - 1) / 2;
+  for (let i = -half; i <= half; i++) {
+    const yaw = base + i * gap;
+    const dx = Math.sin(yaw);
+    const dz = Math.cos(yaw);
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', x: mz.x, y: mz.y, z: mz.z, vx: dx * shot.speed, vz: dz * shot.speed, dmg: shot.dmg, life: shot.life, r: 0.35, skill: shot.skill });
+  }
+}
+
 function poisonVolley(game, s) {
   const p = game.player;
   p.playCast('cast', 0.28);
-  const f = p.facing;
-  const base = Math.atan2(f.x, f.z);
-  const half = (skillMods(game).volley - 1) / 2;
-  for (let i = -half; i <= half; i++) {
-    const yaw = base + i * 0.14;
-    const dx = Math.sin(yaw);
-    const dz = Math.cos(yaw);
-    game.spawnProjectile({
-      owner: 'player',
-      kind: 'arrow',
-      skill: 'poisonvolley',
-      x: p.pos.x + dx * 0.5,
-      y: p.pos.y + 1.15,
-      z: p.pos.z + dz * 0.5,
-      vx: dx * 18,
-      vz: dz * 18,
-      dmg: s.power,
-      life: 1.2,
-      r: 0.35,
-    });
-  }
-  SKILLFX.poisonvolley(game, p);
-  game.audio.tone(700, 0.1, 'triangle', 0.08, -300);
+  const count = skillMods(game).volley;
+  atRelease(game, p, looseAt(p, 'poisonvolley'), () => {
+    looseFan(game, p, count, 0.14, { skill: 'poisonvolley', speed: 18, dmg: s.power, life: 1.2 });
+    SKILLFX.poisonvolley(game, p);
+    game.audio.tone(700, 0.1, 'triangle', 0.08, -300);
+  });
+  game.audio.tone(240, 0.08, 'sine', 0.05, 260);
   return true;
 }
 
@@ -944,25 +951,15 @@ function toxicCloud(game, s) {
 function aimedShot(game, s) {
   const p = game.player;
   p.playCast('cast', 0.3);
+  // The stillness is spent on the press; the arrow it bought leaves on the release.
   const shot = consumeAim(game, s.power);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'arrow',
-    skill: 'aimedshot',
-    x: p.pos.x + f.x * 0.55,
-    y: p.pos.y + 1.2,
-    z: p.pos.z + f.z * 0.55,
-    vx: f.x * 28,
-    vz: f.z * 28,
-    dmg: shot.dmg,
-    crit: shot.crit,
-    life: 1.6,
-    r: 0.3,
-    pierce: true,
+  atRelease(game, p, looseAt(p, 'aimedshot'), () => {
+    const mz = arrowMuzzle(p, 0.55, 1.2);
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'aimedshot', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 28, vz: mz.dz * 28, dmg: shot.dmg, crit: shot.crit, life: 1.6, r: 0.3, pierce: true });
+    SKILLFX.aimedshot(game, p);
+    game.audio.tone(980, 0.09, 'triangle', 0.1, -400);
   });
-  SKILLFX.aimedshot(game, p);
-  game.audio.tone(980, 0.09, 'triangle', 0.1, -400);
+  game.audio.tone(220, 0.14, 'sine', 0.05, 320);
   return true;
 }
 
@@ -981,27 +978,19 @@ function markedPrey(game, s) {
   return true;
 }
 
+/** The beat between the press and the thrust or flick that lets a bolt go (the keyed casts land there). */
+const RELEASE = 0.09;
+
 function fireball(game, s) {
   const p = game.player;
   p.playCast('cast', 0.3);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'ember',
-    skill: 'fireball',
-    spell: true,
-    splash: s.splash + (game.progress.hasSkill('immolate') ? 6 : 0),
-    radius: s.radius + (game.progress.hasSkill('combustion') ? 0.8 : 0),
-    x: p.pos.x + f.x * 0.6,
-    y: p.pos.y + 1.2,
-    z: p.pos.z + f.z * 0.6,
-    vx: f.x * 14,
-    vz: f.z * 14,
-    dmg: s.power,
-    life: 1.4,
-    r: 0.45,
+  const splash = s.splash + (game.progress.hasSkill('immolate') ? 6 : 0);
+  const radius = s.radius + (game.progress.hasSkill('combustion') ? 0.8 : 0);
+  atRelease(game, p, RELEASE, () => {
+    const mz = spellMuzzle(p, 0.6, 1.2);
+    game.spawnProjectile({ owner: 'player', kind: 'ember', skill: 'fireball', spell: true, splash, radius, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 14, vz: mz.dz * 14, dmg: s.power, life: 1.4, r: 0.45 });
+    SKILLFX.fireball(game, p);
   });
-  SKILLFX.fireball(game, p);
   game.audio.tone(240, 0.14, 'sawtooth', 0.09, -80);
   return true;
 }
@@ -1020,22 +1009,11 @@ function flameWave(game, s) {
 function frostBolt(game, s) {
   const p = game.player;
   p.playCast('cast', 0.26);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'frost',
-    skill: 'frostbolt',
-    spell: true,
-    x: p.pos.x + f.x * 0.6,
-    y: p.pos.y + 1.15,
-    z: p.pos.z + f.z * 0.6,
-    vx: f.x * 16,
-    vz: f.z * 16,
-    dmg: s.power,
-    life: 1.3,
-    r: 0.42,
+  atRelease(game, p, RELEASE, () => {
+    const mz = spellMuzzle(p, 0.6, 1.15);
+    game.spawnProjectile({ owner: 'player', kind: 'frost', skill: 'frostbolt', spell: true, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 16, vz: mz.dz * 16, dmg: s.power, life: 1.3, r: 0.42 });
+    SKILLFX.frostbolt(game, p);
   });
-  SKILLFX.frostbolt(game, p);
   game.audio.tone(520, 0.1, 'triangle', 0.08, 120);
   return true;
 }
@@ -1056,22 +1034,11 @@ function iceNova(game, s) {
 function spark(game, s) {
   const p = game.player;
   p.playCast('cast', 0.22);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'bolt',
-    skill: 'spark',
-    spell: true,
-    x: p.pos.x + f.x * 0.55,
-    y: p.pos.y + 1.15,
-    z: p.pos.z + f.z * 0.55,
-    vx: f.x * 26,
-    vz: f.z * 26,
-    dmg: s.power,
-    life: 0.7,
-    r: 0.35,
+  atRelease(game, p, 0.06, () => {
+    const mz = spellMuzzle(p, 0.55, 1.15);
+    game.spawnProjectile({ owner: 'player', kind: 'bolt', skill: 'spark', spell: true, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 26, vz: mz.dz * 26, dmg: s.power, life: 0.7, r: 0.35 });
+    SKILLFX.spark(game, p);
   });
-  SKILLFX.spark(game, p);
   game.audio.tone(880, 0.06, 'square', 0.07, -200);
   return true;
 }
@@ -1086,9 +1053,8 @@ function chainLightning(game) {
   }
   p.playCast('cast', 0.3);
   const seen = new Set();
-  let x = p.pos.x;
-  let y = p.pos.y + 1.2;
-  let z = p.pos.z;
+  // The first arc leaves the staff head or wand tip.
+  let { x, y, z } = focusPos(p);
   const mods = skillMods(game);
   const bonus = game.progress.hasSkill('overcharge') ? 3 : 0;
   for (const dmg of powers) {
@@ -1155,23 +1121,13 @@ function howl(game) {
 function plagueArrow(game) {
   const p = game.player;
   p.playCast('cast', 0.28);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'arrow',
-    skill: 'plaguearrow',
-    x: p.pos.x + f.x * 0.55,
-    y: p.pos.y + 1.2,
-    z: p.pos.z + f.z * 0.55,
-    vx: f.x * 22,
-    vz: f.z * 22,
-    dmg: 12,
-    life: 1.4,
-    r: 0.32,
-    pierce: true,
+  atRelease(game, p, looseAt(p, 'plaguearrow'), () => {
+    const mz = arrowMuzzle(p, 0.55, 1.2);
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'plaguearrow', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 22, vz: mz.dz * 22, dmg: 12, life: 1.4, r: 0.32, pierce: true });
+    SKILLFX.plaguearrow(game, p);
+    game.audio.tone(540, 0.1, 'triangle', 0.08, -200);
   });
-  SKILLFX.plaguearrow(game, p);
-  game.audio.tone(540, 0.1, 'triangle', 0.08, -200);
+  game.audio.tone(200, 0.12, 'sine', 0.05, 240);
   return true;
 }
 
@@ -1179,24 +1135,13 @@ function snipe(game) {
   const p = game.player;
   p.playCast('cast', 0.32);
   const shot = consumeAim(game, 18);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'arrow',
-    skill: 'snipe',
-    x: p.pos.x + f.x * 0.55,
-    y: p.pos.y + 1.25,
-    z: p.pos.z + f.z * 0.55,
-    vx: f.x * 32,
-    vz: f.z * 32,
-    dmg: shot.dmg,
-    crit: shot.crit,
-    life: 1.5,
-    r: 0.28,
-    pierce: true,
+  atRelease(game, p, looseAt(p, 'snipe'), () => {
+    const mz = arrowMuzzle(p, 0.55, 1.25);
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'snipe', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 32, vz: mz.dz * 32, dmg: shot.dmg, crit: shot.crit, life: 1.5, r: 0.28, pierce: true });
+    SKILLFX.snipe(game, p);
+    game.audio.tone(1100, 0.08, 'triangle', 0.1, -500);
   });
-  SKILLFX.snipe(game, p);
-  game.audio.tone(1100, 0.08, 'triangle', 0.1, -500);
+  game.audio.tone(200, 0.2, 'sine', 0.05, 360);
   return true;
 }
 
@@ -1208,9 +1153,8 @@ function meteor(game) {
   const prey = nearest(game, p.pos.x + f.x * 4, p.pos.z + f.z * 4, 11);
   const tx = prey ? prey.x : p.pos.x + f.x * 6.5;
   const tz = prey ? prey.z : p.pos.z + f.z * 6.5;
-  const h = p.model?.heldSlot ? p.pos : p.pos;
-  game.vfx.glow(h.x, h.y + 2.2, h.z, 0xff7a1a, 3, 0.4, { grow: 0.6 });
-  game.vfx.ring(h.x, h.y + 0.1, h.z, { color: 0xff7a1a, r0: 0.3, r1: 1.8, life: 0.4, thick: 0.12 });
+  SKILLFX.skycall(game, p, 0xff7a1a, 0xfff0b0);
+  game.vfx.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xff7a1a, r0: 0.3, r1: 1.8, life: 0.4, thick: 0.12 });
   summonMeteor(game, tx, tz, () => {
     radiusHit(game, tx, tz, 3.1 + (game.progress.hasSkill('combustion') ? 0.9 : 0), 24 + extra, 7, (mon) => applyBurn(game, mon, 4), 'spell');
     game.shake(0.5);
@@ -1244,9 +1188,14 @@ function thunderclap(game) {
   return true;
 }
 
-function holyHeal(game, amount) {
+/**
+ * A holy heal on the caster. `amount` is sized per 100 max health (src/data/healing.js) unless `grow` is false:
+ * a heal that is a share of a blow dealt already grows with the hunter's power.
+ */
+function holyHeal(game, amount, grow = true) {
   const p = game.player;
-  const n = Math.round(scaleDmg(game, amount, 'spell') * (skillMods(game).healMul || 1));
+  const base = grow ? scaleHeal(amount, p.maxHp) : amount;
+  const n = Math.round(scaleDmg(game, base, 'spell') * (skillMods(game).healMul || 1));
   const before = p.hp;
   p.heal(n);
   const got = Math.max(0, Math.round(p.hp - before));
@@ -1262,7 +1211,9 @@ function twoHanding(game) {
 function healTargeted(game, amount) {
   const who = game.targeting?.healTarget();
   if (!who || !game.mmo?.healHunter) return false;
-  const n = scaleDmg(game, amount, 'spell');
+  // Sized for the hunter being healed, and held to what World 1 lets one heal mend.
+  const maxHp = who.maxHp || who.remote?.maxHp || 20;
+  const n = Math.min(healCap(maxHp), Math.round(scaleDmg(game, scaleHeal(amount, maxHp), 'spell') * (skillMods(game).healMul || 1)));
   if (!game.mmo.healHunter(who.id, n)) return false;
   game.hud.floatText(...game.screenOf(who.x, (who.y || 0) + 2.2, who.z), '+' + Math.round(n), 'gold');
   return true;
@@ -1281,23 +1232,15 @@ function layHands(game, s) {
 function smite(game, s) {
   const p = game.player;
   p.playCast('smite', 0.36);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'holybolt',
-    skill: 'smite',
-    spell: true,
-    x: p.pos.x + f.x * 0.6,
-    y: p.pos.y + 1.25,
-    z: p.pos.z + f.z * 0.6,
-    vx: f.x * 18,
-    vz: f.z * 18,
-    dmg: s.power + (game.progress.hasSkill('wrathoflight') ? 6 : 0),
-    life: 1.15,
-    r: 0.42,
+  const dmg = s.power + (game.progress.hasSkill('wrathoflight') ? 6 : 0);
+  // The bolt leaves the weapon's point as it comes level at the foe.
+  atRelease(game, p, looseAt(p, 'smite'), () => {
+    const mz = weaponMuzzle(p, 0.6, 1.25);
+    game.spawnProjectile({ owner: 'player', kind: 'holybolt', skill: 'smite', spell: true, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 18, vz: mz.dz * 18, dmg, life: 1.15, r: 0.42 });
+    SKILLFX.smite(game, p);
+    game.audio.tone(680, 0.12, 'square', 0.08, 90);
   });
-  SKILLFX.smite(game, p);
-  game.audio.tone(680, 0.12, 'square', 0.08, 90);
+  game.audio.tone(420, 0.1, 'sine', 0.05, 240);
   return true;
 }
 
@@ -1341,10 +1284,13 @@ function crusader(game, s) {
   const heavy = twoHanding(game);
   const reckoning = game.progress.hasSkill('reckoning');
   const power = s.power + (heavy ? 6 : 0) + (reckoning ? 4 : 0);
-  const n = coneHit(game, s.reach + (heavy ? 0.35 : 0), s.dot, power, s.knock + (reckoning ? 3 : 0), null, 'melee');
-  SKILLFX.crusader(game, p, s.reach + (heavy ? 0.35 : 0), heavy);
-  game.audio.tone(180, 0.14, 'sawtooth', 0.1, -70);
-  if (n) game.shake(heavy ? 0.22 : 0.14);
+  // The cleave lands as the weapon crosses the body, not on the press.
+  atRelease(game, p, looseAt(p, 'crusader'), () => {
+    const n = coneHit(game, s.reach + (heavy ? 0.35 : 0), s.dot, power, s.knock + (reckoning ? 3 : 0), null, 'melee');
+    SKILLFX.crusader(game, p, s.reach + (heavy ? 0.35 : 0), heavy);
+    game.audio.tone(180, 0.14, 'sawtooth', 0.1, -70);
+    if (n) game.shake(heavy ? 0.22 : 0.14);
+  });
   return true;
 }
 
@@ -1355,10 +1301,14 @@ function judgment(game, s) {
   const reckoning = game.progress.hasSkill('reckoning');
   const power = s.power + (heavy ? 8 : 0) + (reckoning ? 4 : 0);
   const reach = s.reach + (heavy ? 0.4 : 0);
-  const n = coneHit(game, reach, s.dot, power, s.knock + (heavy ? 3 : 0), null, 'spell');
-  SKILLFX.judgment(game, p, reach, heavy);
-  game.audio.tone(240, 0.16, 'square', 0.1, -20);
-  if (n) game.shake(0.2);
+  // The blow lands when the leap does.
+  atRelease(game, p, looseAt(p, 'judgment'), () => {
+    const n = coneHit(game, reach, s.dot, power, s.knock + (heavy ? 3 : 0), null, 'spell');
+    SKILLFX.judgment(game, p, reach, heavy);
+    game.audio.tone(240, 0.16, 'square', 0.1, -20);
+    if (n) game.shake(0.2);
+  });
+  game.audio.tone(300, 0.14, 'sine', 0.05, 200);
   return true;
 }
 
@@ -1390,23 +1340,13 @@ function faithShield(game, s) {
 function avengerShield(game, s) {
   const p = game.player;
   p.playCast('bash', 0.32);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'holyshield',
-    skill: 'avengershield',
-    spell: true,
-    x: p.pos.x + f.x * 0.7,
-    y: p.pos.y + 1.15,
-    z: p.pos.z + f.z * 0.7,
-    vx: f.x * 16,
-    vz: f.z * 16,
-    dmg: s.power,
-    life: 0.9,
-    r: 0.55,
+  // The shield leaves the arm at the end of the throw.
+  atRelease(game, p, looseAt(p, 'avengershield'), () => {
+    const f = p.facing;
+    game.spawnProjectile({ owner: 'player', kind: 'holyshield', skill: 'avengershield', spell: true, x: p.pos.x + f.x * 0.7, y: p.pos.y + 1.15, z: p.pos.z + f.z * 0.7, vx: f.x * 16, vz: f.z * 16, dmg: s.power, life: 0.9, r: 0.55 });
+    SKILLFX.avengershield(game, p);
+    game.audio.tone(220, 0.12, 'square', 0.09, -30);
   });
-  SKILLFX.avengershield(game, p);
-  game.audio.tone(220, 0.12, 'square', 0.09, -30);
   return true;
 }
 
@@ -1476,7 +1416,7 @@ function callOfTheWild(game, s) {
   st.wolf.bite = 0;
   radiusHit(game, p.pos.x, p.pos.z, s.radius, 0, 0, (mon) => applySlow(game, mon, 3, 0.5));
   SKILLFX.callwolf(game, st.wolf.x, st.wolf.y, st.wolf.z);
-  SKILLFX.howl(game, p, st.wolf, s.radius);
+  SKILLFX.callofthewild(game, p, st.wolf, s.radius);
   game.audio.tone(300, 0.22, 'sawtooth', 0.1, -40);
   return true;
 }
@@ -1500,21 +1440,20 @@ function venomBurst(game, s) {
     const d = Math.hypot(dx, dz) || 1;
     game.strikeMonster(mon, scaleDmg(game, s.power + extra, 'ranged'), dx / d, dz / d, 3, extra > s.power * 0.6, 'spell');
     mon.poisonT = 0;
-    game.vfx.ring(mon.x, mon.y + 0.2, mon.z, { color: 0x8fe35a, r0: 0.2, r1: 1.8, life: 0.4, thick: 0.12, fill: 0.2 });
-    game.vfx.sparks(mon.x, mon.y + 1, mon.z, [0xd7ffb0, 0x8fe35a, 0x9a5ae0], 14, 4, 0.08, 0.6, 4, 1);
   }
+  SKILLFX.venomburst(game, p, hit);
   game.audio.tone(320, 0.16, 'sine', 0.1, -120);
   game.shake(0.14);
   return true;
 }
 
 /** A timed area on the ground (rain, blizzard): kept with the clouds, ticking in updateSkillWorld. */
-function zoneAt(game, s, extra) {
+function zoneAt(game, s, extra, spot) {
   const p = game.player;
   const f = p.facing;
-  const prey = nearest(game, p.pos.x + f.x * 4, p.pos.z + f.z * 4, s.range || 12);
-  const x = prey ? prey.x : p.pos.x + f.x * 6;
-  const z = prey ? prey.z : p.pos.z + f.z * 6;
+  const prey = spot ? null : nearest(game, p.pos.x + f.x * 4, p.pos.z + f.z * 4, s.range || 12);
+  const x = spot ? spot.x : prey ? prey.x : p.pos.x + f.x * 6;
+  const z = spot ? spot.z : prey ? prey.z : p.pos.z + f.z * 6;
   const y = game.world.heightAt(x, z);
   const st = world(game);
   st.clouds.push({ x, z, y, r: s.radius, t: s.dur, acc: 0.3, ...extra });
@@ -1525,10 +1464,17 @@ function zoneAt(game, s, extra) {
 function rainOfArrows(game, s) {
   const p = game.player;
   p.playCast('cast', 0.3);
-  const at = zoneAt(game, s, { rain: true, dps: s.power });
-  game.vfx.ring(at.x, at.y + 0.1, at.z, { color: 0xfff2c0, r0: 0.3, r1: s.radius, life: 0.5, thick: 0.1, fill: 0.15 });
-  SKILLFX.poisonvolley(game, p);
-  game.audio.tone(820, 0.12, 'triangle', 0.08, -300);
+  // The ground is chosen on the press; the rain begins when the signal shaft leaves the bow.
+  const f = p.facing;
+  const prey = nearest(game, p.pos.x + f.x * 4, p.pos.z + f.z * 4, s.range || 12);
+  const x = prey ? prey.x : p.pos.x + f.x * 6;
+  const z = prey ? prey.z : p.pos.z + f.z * 6;
+  atRelease(game, p, looseAt(p, 'rainofarrows'), () => {
+    const at = zoneAt(game, s, { rain: true, dps: s.power }, { x, z });
+    SKILLFX.rainofarrows(game, p, at, s.radius);
+    game.audio.tone(820, 0.12, 'triangle', 0.08, -300);
+  });
+  game.audio.tone(240, 0.12, 'sine', 0.05, 300);
   return true;
 }
 
@@ -1536,7 +1482,7 @@ function inferno(game, s) {
   const p = game.player;
   p.playCast('cast', 0.36);
   const n = radiusHit(game, p.pos.x, p.pos.z, s.radius, s.power, 6, (mon) => applyBurn(game, mon, 5), 'spell');
-  fireExplosion(game, p.pos.x, p.pos.y, p.pos.z, s.radius);
+  SKILLFX.inferno(game, p, s.radius);
   game.audio.tone(90, 0.28, 'sawtooth', 0.12, -30);
   if (n) game.shake(0.3);
   return true;
@@ -1546,7 +1492,7 @@ function blizzard(game, s) {
   const p = game.player;
   p.playCast('cast', 0.34);
   const at = zoneAt(game, s, { frost: true, dps: s.dps });
-  game.vfx.ring(at.x, at.y + 0.1, at.z, { color: 0xbfeaff, r0: 0.3, r1: s.radius, life: 0.6, thick: 0.12, fill: 0.2 });
+  SKILLFX.blizzard(game, p, at, s.radius);
   game.audio.tone(600, 0.2, 'triangle', 0.08, -150);
   return true;
 }
@@ -1563,6 +1509,7 @@ function stormCall(game, s) {
     return false;
   }
   p.playCast('cast', 0.3);
+  SKILLFX.skycall(game, p, 0x6fd8ff);
   foes.sort((a, b) => a[0] - b[0]);
   for (const [, mon] of foes.slice(0, 5)) {
     lightningArc(game, { x: mon.x + 0.6, y: mon.y + 10, z: mon.z - 0.4 }, { x: mon.x, y: mon.y + 0.8 + (mon.hover || 0), z: mon.z }, { width: 0.26 });
@@ -1579,23 +1526,24 @@ function holyNova(game, s) {
   p.playCast('heal', 0.38);
   radiusHit(game, p.pos.x, p.pos.z, s.radius, s.power, 4, null, 'spell');
   holyHeal(game, s.heal);
-  SKILLFX.consecration(game, p, s.radius);
-  game.vfx.ring(p.pos.x, p.pos.y + 1, p.pos.z, { color: 0xfff2c0, r0: 0.3, r1: s.radius * 1.2, life: 0.4, thick: 0.16 });
+  SKILLFX.holynova(game, p, s.radius);
   game.audio.tone(560, 0.2, 'sine', 0.1, 60);
+  game.audio.tone(840, 0.16, 'sine', 0.06, 120);
   return true;
 }
 
 function hammerOfWrath(game, s) {
   const p = game.player;
   p.playCast('smite', 0.36);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player', kind: 'holybolt', skill: 'hammerofwrath', spell: true,
-    x: p.pos.x + f.x * 0.6, y: p.pos.y + 1.3, z: p.pos.z + f.z * 0.6,
-    vx: f.x * 20, vz: f.z * 20, dmg: s.power, life: 1.1, r: 0.5,
+  atRelease(game, p, looseAt(p, 'hammerofwrath'), () => {
+    const mz = weaponMuzzle(p, 0.6, 1.3);
+    game.spawnProjectile({ owner: 'player', kind: 'holybolt', skill: 'hammerofwrath', spell: true, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 20, vz: mz.dz * 20, dmg: s.power, life: 1.1, r: 0.5 });
+    SKILLFX.hammerthrow(game, p, true);
+    game.audio.tone(200, 0.16, 'square', 0.1, -40);
+    game.audio.tone(90, 0.18, 'sine', 0.09, -20);
   });
-  SKILLFX.smite(game, p);
-  game.audio.tone(200, 0.16, 'square', 0.1, -40);
+  // The wind-up: a rising hum as the arm goes back.
+  game.audio.tone(180, 0.2, 'sine', 0.05, 260);
   return true;
 }
 
@@ -1604,8 +1552,9 @@ function retribution(game, s) {
   p.playCast('guard', 0.36);
   p.retribT = s.dur;
   p.retribPower = s.power;
-  SKILLFX.divineprotection(game, p, s.dur);
+  SKILLFX.retribution(game, p, s.dur);
   game.audio.tone(330, 0.2, 'sine', 0.09, 20);
+  game.audio.tone(220, 0.24, 'sawtooth', 0.05, 60);
   return true;
 }
 
@@ -1646,19 +1595,13 @@ function rallyingCry(game, s) {
 function multiShot(game, s) {
   const p = game.player;
   p.playCast('cast', 0.28);
-  const base = Math.atan2(p.facing.x, p.facing.z);
-  for (let i = -2; i <= 2; i++) {
-    const yaw = base + i * 0.2;
-    const dx = Math.sin(yaw);
-    const dz = Math.cos(yaw);
-    game.spawnProjectile({
-      owner: 'player', kind: 'arrow', skill: 'multishot',
-      x: p.pos.x + dx * 0.5, y: p.pos.y + 1.15, z: p.pos.z + dz * 0.5,
-      vx: dx * 22, vz: dz * 22, dmg: s.power, life: 1.1, r: 0.35,
-    });
-  }
-  SKILLFX.poisonvolley(game, p);
-  game.audio.tone(760, 0.1, 'triangle', 0.08, -260);
+  atRelease(game, p, looseAt(p, 'multishot'), () => {
+    looseFan(game, p, 5, 0.2, { skill: 'multishot', speed: 22, dmg: s.power, life: 1.1 });
+    SKILLFX.multishot(game, p);
+    game.audio.tone(760, 0.1, 'triangle', 0.08, -260);
+    game.audio.tone(540, 0.12, 'triangle', 0.06, -200);
+  });
+  game.audio.tone(240, 0.1, 'sine', 0.05, 280);
   return true;
 }
 
@@ -1666,7 +1609,7 @@ function multiShot(game, s) {
 function disengage(game, s) {
   const p = game.player;
   radiusHit(game, p.pos.x, p.pos.z, s.radius, 0, 0, (mon) => applySlow(game, mon, 3, 0.45));
-  game.vfx.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xbfeaff, r0: 0.3, r1: s.radius, life: 0.4, thick: 0.1, fill: 0.15 });
+  SKILLFX.disengage(game, p, s.radius);
   p.playCast('cast', 0.3);
   p.vy = 6;
   p.pos.y += 0.2;
@@ -1685,8 +1628,6 @@ function blink(game, s) {
   const z0 = p.pos.z;
   const y0 = p.pos.y;
   radiusHit(game, x0, z0, 2.6, 0, 0, (mon) => applySlow(game, mon, 3, 0.5));
-  game.vfx.glow(x0, y0 + 1, z0, 0x9fd8ff, 2.4, 0.4, { grow: 0.5 });
-  game.vfx.sparks(x0, y0 + 1, z0, [0xffffff, 0x9fd8ff, 0x6a8aff], 16, 3, 0.08, 0.5, 0, 1);
   const fx = p.facing.x;
   const fz = p.facing.z;
   for (let i = 0; i < 24; i++) {
@@ -1698,8 +1639,7 @@ function blink(game, s) {
   p.pos.y = Math.max(p.pos.y, game.world.heightAt(p.pos.x, p.pos.z));
   p.invuln = Math.max(p.invuln || 0, 0.3);
   p.playCast('cast', 0.2);
-  game.vfx.glow(p.pos.x, p.pos.y + 1, p.pos.z, 0x9fd8ff, 2.4, 0.4, { grow: 0.5 });
-  game.vfx.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0x9fd8ff, r0: 0.2, r1: 1.6, life: 0.35, thick: 0.1 });
+  SKILLFX.blink(game, p, x0, y0, z0);
   game.audio.tone(900, 0.1, 'sine', 0.08, 400);
   return true;
 }
@@ -1707,18 +1647,20 @@ function blink(game, s) {
 function arcaneMissiles(game, s) {
   const p = game.player;
   p.playCast('cast', 0.3);
-  const base = Math.atan2(p.facing.x, p.facing.z);
-  [-0.08, 0, 0.08].forEach((off, i) => {
-    const dx = Math.sin(base + off);
-    const dz = Math.cos(base + off);
-    game.spawnProjectile({
-      owner: 'player', kind: 'bolt', skill: 'arcanemissiles', spell: true,
-      x: p.pos.x + dx * 0.55, y: p.pos.y + 1.1 + i * 0.12, z: p.pos.z + dz * 0.55,
-      vx: dx * (20 + i * 2), vz: dz * (20 + i * 2), dmg: s.power, life: 0.9, r: 0.35,
+  // Three jabs of the focus, one missile off each; they fan out and bend back onto the foe ahead.
+  [-0.16, 0.16, 0].forEach((off, i) => {
+    atRelease(game, p, 0.07 + i * 0.11, () => {
+      const mz = spellMuzzle(p, 0.55, 1.15);
+      const a = Math.atan2(mz.dx, mz.dz) + off;
+      const sp = 19 + i * 1.5;
+      game.spawnProjectile({
+        owner: 'player', kind: 'bolt', skill: 'arcanemissiles', spell: true,
+        x: mz.x, y: mz.y, z: mz.z, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, dmg: s.power, life: 0.95, r: 0.35, homing: 2.4,
+      });
+      SKILLFX.arcanemissile(game, p, i);
+      game.audio.tone(980 + i * 140, 0.07, 'square', 0.06, -300);
     });
   });
-  SKILLFX.spark(game, p);
-  game.audio.tone(980, 0.12, 'square', 0.07, -300);
   return true;
 }
 
@@ -1726,23 +1668,21 @@ function blessingOfMight(game, s) {
   const p = game.player;
   p.playCast('cast', 0.34);
   p.mightT = s.dur;
-  game.vfx.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xffc04a, r0: 0.3, r1: 2.4, life: 0.5, thick: 0.14, fill: 0.2 });
-  game.vfx.glow(p.pos.x, p.pos.y + 1.4, p.pos.z, 0xffd27a, 2.6, 0.5, { grow: 0.5 });
+  SKILLFX.blessingofmight(game, p);
   game.audio.tone(440, 0.2, 'sine', 0.09, 60);
+  game.audio.tone(220, 0.3, 'sine', 0.07, 110);
   return true;
 }
 
 function hammerOfJustice(game, s) {
   const p = game.player;
   p.playCast('smite', 0.3);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player', kind: 'holybolt', skill: 'hammerofjustice', spell: true, stun: s.stun,
-    x: p.pos.x + f.x * 0.6, y: p.pos.y + 1.3, z: p.pos.z + f.z * 0.6,
-    vx: f.x * 18, vz: f.z * 18, dmg: s.power, life: 1, r: 0.45,
+  atRelease(game, p, looseAt(p, 'hammerofjustice'), () => {
+    const mz = weaponMuzzle(p, 0.6, 1.3);
+    game.spawnProjectile({ owner: 'player', kind: 'holybolt', skill: 'hammerofjustice', spell: true, stun: s.stun, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 18, vz: mz.dz * 18, dmg: s.power, life: 1, r: 0.45 });
+    SKILLFX.hammerthrow(game, p, false);
+    game.audio.tone(260, 0.14, 'square', 0.09, -40);
   });
-  SKILLFX.smite(game, p);
-  game.audio.tone(260, 0.14, 'square', 0.09, -40);
   return true;
 }
 
@@ -1804,6 +1744,7 @@ function wildHunt(game, s) {
   const n = radiusHit(game, p.pos.x, p.pos.z, s.radius, s.power, 4, (mon) => applySlow(game, mon, 3, 0.5), 'ranged');
   SKILLFX.callwolf(game, st.wolf.x, st.wolf.y, st.wolf.z);
   SKILLFX.howl(game, p, st.wolf, s.radius);
+  SKILLFX.wildhunt(game, p, st.wolf, s.radius);
   game.audio.tone(240, 0.3, 'sawtooth', 0.12, -40);
   if (n) game.shake(0.16);
   return true;
@@ -1813,25 +1754,26 @@ function blightstorm(game, s) {
   const p = game.player;
   p.playCast('cast', 0.34);
   const at = zoneAt(game, s, { dps: s.dps, slow: s.slow, blight: true });
-  game.vfx.ring(at.x, at.y + 0.1, at.z, { color: 0x8fe35a, r0: 0.3, r1: s.radius * 1.2, life: 0.6, thick: 0.14, fill: 0.25 });
-  game.vfx.glow(at.x, at.y + 0.8, at.z, 0x8fe35a, s.radius * 2.6, 0.6, { grow: 0.5, gain: 0.7 });
+  SKILLFX.blightstorm(game, p, at, s.radius);
   radiusHit(game, at.x, at.z, s.radius, 0, 0, (mon) => applyPoison(game, mon, s.dur, s.dps));
   game.audio.tone(200, 0.24, 'sine', 0.1, -40);
+  game.audio.tone(70, 0.4, 'sawtooth', 0.07, -20);
   return true;
 }
 
 function heartseeker(game, s) {
   const p = game.player;
   p.playCast('cast', 0.34);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player', kind: 'arrow', skill: 'heartseeker',
-    x: p.pos.x + f.x * 0.55, y: p.pos.y + 1.25, z: p.pos.z + f.z * 0.55,
-    vx: f.x * 36, vz: f.z * 36, dmg: s.power, crit: true, life: 1.6, r: 0.32, pierce: true,
+  atRelease(game, p, looseAt(p, 'heartseeker'), () => {
+    const mz = arrowMuzzle(p, 0.55, 1.25);
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'heartseeker', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 36, vz: mz.dz * 36, dmg: s.power, crit: true, life: 1.6, r: 0.32, pierce: true });
+    SKILLFX.heartseeker(game, p);
+    game.audio.tone(1200, 0.1, 'triangle', 0.11, -600);
+    game.audio.tone(90, 0.2, 'sine', 0.1, -30);
+    game.shake(0.12);
   });
-  SKILLFX.snipe(game, p);
-  game.vfx.glow(p.pos.x + f.x, p.pos.y + 1.25, p.pos.z + f.z, 0xff4a6a, 1.6, 0.3, { grow: 0.4 });
-  game.audio.tone(1200, 0.1, 'triangle', 0.11, -600);
+  // The long draw: a rising creak under the hand.
+  game.audio.tone(160, 0.3, 'sine', 0.06, 380);
   return true;
 }
 
@@ -1859,6 +1801,7 @@ function cataclysm(game, s) {
       });
     }, i * 160);
   }
+  SKILLFX.skycall(game, p, 0xff7a1a, 0xfff0b0);
   game.vfx.glow(p.pos.x, p.pos.y + 2.4, p.pos.z, 0xff7a1a, 4, 0.5, { grow: 0.7 });
   game.audio.tone(140, 0.3, 'sawtooth', 0.12, -60);
   return true;
@@ -1872,8 +1815,7 @@ function absoluteZero(game, s) {
     applySlow(game, mon, s.dur + 3, 0.4);
     mon.afflict('stun', s.dur);
   }, 'spell');
-  SKILLFX.icenova(game, p, s.radius);
-  game.vfx.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xe6f8ff, r0: 0.4, r1: s.radius * 1.15, life: 0.8, thick: 0.18, fill: 0.3 });
+  SKILLFX.absolutezero(game, p, s.radius);
   game.audio.tone(820, 0.3, 'triangle', 0.1, -400);
   if (n) game.shake(0.22);
   return true;
@@ -1891,6 +1833,8 @@ function tempest(game, s) {
     return false;
   }
   p.playCast('cast', 0.36);
+  SKILLFX.skycall(game, p, 0x6fd8ff);
+  SKILLFX.thunderclap(game, p, 2.2);
   foes.sort((a, b) => a[0] - b[0]);
   const struck = foes.slice(0, 8).map(([, m]) => m);
   for (const mon of struck) {
@@ -1921,9 +1865,7 @@ function divineAscension(game, s) {
   if (got > 0) game.hud.floatText(...game.screenOf(p.pos.x, p.pos.y + 2.2, p.pos.z), '+' + got, 'gold');
   radiusHit(game, p.pos.x, p.pos.z, s.radius, s.power, 5, null, 'spell');
   p.ascendT = s.dur;
-  SKILLFX.consecration(game, p, s.radius);
-  game.vfx.ring(p.pos.x, p.pos.y + 1, p.pos.z, { color: 0xfff2c0, r0: 0.3, r1: s.radius * 1.3, life: 0.5, thick: 0.18 });
-  game.vfx.glow(p.pos.x, p.pos.y + 2, p.pos.z, 0xfff2c0, 4, 0.6, { grow: 0.7 });
+  SKILLFX.divineascension(game, p, s.radius);
   game.audio.tone(620, 0.3, 'sine', 0.11, 80);
   return true;
 }
@@ -1931,23 +1873,27 @@ function divineAscension(game, s) {
 function lightbringer(game, s) {
   const p = game.player;
   p.playCast('smite', 0.42);
-  const f = p.facing;
-  let n = 0;
-  eachMonster(game, (mon) => {
-    const dx = mon.x - p.pos.x;
-    const dz = mon.z - p.pos.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist > s.reach + (mon.radius || 0.5)) return;
-    const dot = (dx * f.x + dz * f.z) / (dist || 1);
-    if (dist > 0.45 && dot < s.dot) return;
-    const low = mon.hp < mon.maxHp * 0.35;
-    game.strikeMonster(mon, scaleDmg(game, low ? s.power * 2 : s.power, 'spell'), f.x, f.z, s.knock, low, 'spell');
-    n++;
+  // The verdict falls at the end of the rising turn.
+  atRelease(game, p, looseAt(p, 'lightbringer'), () => {
+    const f = p.facing;
+    let n = 0;
+    eachMonster(game, (mon) => {
+      const dx = mon.x - p.pos.x;
+      const dz = mon.z - p.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > s.reach + (mon.radius || 0.5)) return;
+      const dot = (dx * f.x + dz * f.z) / (dist || 1);
+      if (dist > 0.45 && dot < s.dot) return;
+      const low = mon.hp < mon.maxHp * 0.35;
+      game.strikeMonster(mon, scaleDmg(game, low ? s.power * 2 : s.power, 'spell'), f.x, f.z, s.knock, low, 'spell');
+      n++;
+    });
+    SKILLFX.lightbringer(game, p, s.reach);
+    game.audio.tone(200, 0.24, 'square', 0.12, -30);
+    game.audio.tone(70, 0.3, 'sine', 0.1, -10);
+    game.shake(n ? 0.3 : 0.12);
   });
-  SKILLFX.judgment(game, p, s.reach, true);
-  game.vfx.glow(p.pos.x + f.x * 2, p.pos.y + 1.4, p.pos.z + f.z * 2, 0xfff2c0, 3.4, 0.5, { grow: 0.6 });
-  game.audio.tone(200, 0.24, 'square', 0.12, -30);
-  if (n) game.shake(0.28);
+  game.audio.tone(260, 0.28, 'sine', 0.06, 320);
   return true;
 }
 
@@ -1956,8 +1902,7 @@ function guardianOfLight(game, s) {
   p.playCast('guard', 0.42);
   p.guardianT = s.dur;
   p.guardianPower = s.power;
-  SKILLFX.divineprotection(game, p, s.dur);
-  game.vfx.glow(p.pos.x, p.pos.y + 2.2, p.pos.z, 0xffe9a0, 3.6, 0.6, { grow: 0.6 });
+  SKILLFX.guardianoflight(game, p, s.dur);
   game.audio.tone(300, 0.3, 'sine', 0.1, 30);
   return true;
 }
@@ -2001,7 +1946,7 @@ export function skillOnHit(game, proj, mon) {
   if (id === 'snipe') mon.afflict('mark', 6, game.progress.hasSkill('killshot') ? 0.7 : 0.4);
   if (id === 'smite') {
     const share = game.progress.hasSkill('beacon') ? 0.45 : 0.22;
-    holyHeal(game, Math.max(2, Math.round((proj.dmg || 8) * share)));
+    holyHeal(game, Math.max(2, Math.round((proj.dmg || 8) * share)), false);
   }
   if (id === 'hammerofwrath' && !mon.dead && mon.hp < mon.maxHp * 0.35) {
     game.strikeMonster(mon, scaleDmg(game, Math.round((proj.dmg || 18) * 1.2), 'spell'), 0, 0, 4, true, 'spell');
@@ -2466,7 +2411,7 @@ function tickWolf(game, w, dt) {
     biteFx(game, prey);
     if (mods.wolfHeal > 0 && !p.dead) {
       const before = p.hp;
-      p.heal(mods.wolfHeal);
+      p.heal(scaleHeal(mods.wolfHeal, p.maxHp));
       if (p.hp > before) game.hud.floatText(...game.screenOf(p.pos.x, p.pos.y + 1.8, p.pos.z), '+' + Math.round(p.hp - before), 'heal');
     }
     if (w.huntT > 0 && !p.dead) {

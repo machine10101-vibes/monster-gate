@@ -49,14 +49,14 @@ test('strafe preference persists and movement/facing use independent references'
   assert.equal(readStrafeSetting(store), false);
 
   const player = src('src/entities/player.js');
-  const hud = src('src/ui/hud.js');
+  const hud = (src('src/ui/hud.js') + src('src/ui/options.js'));
   assert.match(player, /const moveYaw = cy;/);
   assert.doesNotMatch(player, /const moveYaw = inp\.strafe/);
   assert.match(player, /addScaledVector\(right, inp\.moveX\)\.addScaledVector\(fwd, -inp\.moveY\)/);
   assert.match(player, /!inp\.touch && inp\.strafe && !inp\.aim\?\.has/);
   assert.match(player, /!inp\.touch && inp\.aim\?\.has && this\.aimDir/);
-  assert.match(hud, /id="set-strafe"/);
-  assert.match(hud, /writeStrafeSetting\(!game\.input\.strafe\)/);
+  assert.match(hud, /checkbox\('set-strafe'/);
+  assert.match(hud, /game\.input\.strafe = writeStrafeSetting\(on\)/);
 });
 
 
@@ -134,7 +134,7 @@ test('Tab camera preference persists and shares R action only during gameplay', 
   assert.equal(readTabCamera(store), true);
   assert.match(src('src/engine/input.js'), /if \(!e\.repeat\) this\.press\('rotateR'\)/);
   assert.match(src('src/main.js'), /canTabCamera = \(\) => this\.started/);
-  assert.match(src('src/ui/hud.js'), /writeTabCamera\(!game\.input\.tabCamera\)/);
+  assert.match((src('src/ui/hud.js') + src('src/ui/options.js')), /game\.input\.tabCamera = writeTabCamera\(on\)/);
 });
 
 
