@@ -12,7 +12,8 @@ export const TRADE = {
   stay: 24,
   requestMs: 30_000,
   maxRows: 16,
-  maxGold: 1_000_000,
+  // No ceiling on a purse, so none on what a trade may hand over either.
+  maxGold: Number.MAX_SAFE_INTEGER,
   maxQty: 99_999,
 };
 

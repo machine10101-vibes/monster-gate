@@ -78,7 +78,7 @@ import {
   showGlFailPanel,
 } from './ui/glFail.js';
 import { applyWeaponCursor } from './ui/weaponCursor.js';
-import { BAG_SLOTS, Progress } from './systems/progress.js';
+import { BAG_SLOTS, Progress, goldAmount } from './systems/progress.js';
 import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
 import { GROUND, groundPhase, groundToss } from './data/groundItems.js';
 import { Journal } from './systems/journal.js';
@@ -355,7 +355,12 @@ class Game {
     // Mirror what this hunter uses, sells or drops onto World 1, so the Exchange never sells what is gone.
     this.progress.onLevel = () => this.syncVitals();
     this.progress.onSpend = (kind, id, n) => {
-      if (!this.marketApplying) this.mmo?.reportSpend?.(kind, id, n);
+      if (!this.marketApplying && !this.worldGoldApplying) this.mmo?.reportSpend?.(kind, id, n);
+    };
+    // Gold earned in this game (quests, bounties, sales, pickups) is told to World 1 as well, so its record
+    // of this hunter holds the same purse. Gold World 1 itself paid or took is not told back (worldGold).
+    this.progress.onEarn = (n) => {
+      if (!this.marketApplying && !this.worldGoldApplying) this.mmo?.reportEarn?.(n);
     };
     this.journal = new Journal(this.progress);
     // Forging, enchanting, lighting a fire and the like can each be a quest step (src/data/questActs.js).
@@ -4522,7 +4527,13 @@ class Game {
       }
       return next;
     };
-    this.progress.data.gold = Math.max(this.progress.gold, Math.floor(Number(snapshot.gold) || 0));
+    // World 1's record and this purse are one figure. Gold this game holds that the record lacks (earned before
+    // earnings were told to World 1, or while it was out of reach) is told now; gold the record holds that this
+    // save lacks (a World 1 reward the last account save missed) comes back here.
+    // pendingGold: gold this game had spent or earned but not yet sent when the snapshot arrived (src/net/mmo.js).
+    const serverGold = goldAmount(goldAmount(snapshot.gold) + (Number(snapshot.pendingGold) || 0));
+    if (snapshot.join && this.progress.gold > serverGold) this.mmo?.reportEarn?.(this.progress.gold - serverGold);
+    this.progress.data.gold = Math.max(this.progress.gold, serverGold);
     this.progress.data.xp = mergeCounts(this.progress.data.xp, snapshot.xp);
     this.progress.data.goods = mergeCounts(this.progress.data.goods, snapshot.goods);
     this.progress.data.materials = mergeCounts(this.progress.data.materials, snapshot.materials);
@@ -4542,7 +4553,7 @@ class Game {
   applyServerReward(reward) {
     if (!reward || !this.progress || !(Number(reward.amount) > 0)) return;
     const amount = Math.floor(Number(reward.amount));
-    if (reward.kind === 'gold') { this.addGold(amount); return; }
+    if (reward.kind === 'gold') { this.worldGold(amount); return; }
     if (reward.kind === 'xp') {
       const levelled = this.progress.addXp(String(reward.id), amount);
       // The same level-up as any other: banner, toast and the burst in the world that nearby hunters see too.
@@ -5083,9 +5094,19 @@ class Game {
   }
 
   addGold(n) {
-    this.gold = Math.max(0, this.gold + n);
+    this.gold = goldAmount(this.gold + n);
     this.hud.setGold(this.gold);
     this.progress.setGold(this.gold);
+  }
+
+  /** Gold World 1 already paid into or took out of its own record of this hunter: kept here, not told back. */
+  worldGold(n) {
+    this.worldGoldApplying = true;
+    try {
+      this.addGold(n);
+    } finally {
+      this.worldGoldApplying = false;
+    }
   }
 
   buyPotion(id) {

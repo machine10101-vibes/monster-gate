@@ -670,7 +670,9 @@ export class World {
     });
     this.sendSnapshot(session);
     if (row?.state) {
+      // join: the client squares its purse with this record once, on arrival (src/main.js syncServerRewardState).
       send(session.ws, 'reward_snapshot', {
+        join: true,
         gold: Number(row.state.gold ?? row.gold) || 0,
         xp: row.state.xp || {},
         goods: row.state.goods || {},
@@ -723,12 +725,16 @@ export class World {
         session.rosterVisual = visual;
         const selected = roster?.chars?.find((char) => String(char.name).toLowerCase() === String(session.name).toLowerCase());
         const hunt = selected.hunt;
-        const item = gearById(hunt.weapon);
-        if (item?.type === 'weapon') session.weapon = item.id;
-        // Keep combat loadout separate from the character-row pose that is saved.
         const loadout = cleanGear(hunt);
         session.combatWeapon = loadout.weapon;
         session.combatArmor = loadout.armor;
+        // The saved World 1 record follows the hunter's own save: what they wear and how they look. A live gear
+        // report (gearReport) is newer than the account save, so once one has come it wins.
+        if (!session.gear) {
+          session.weapon = loadout.weapon;
+          session.armor = { ...loadout.armor };
+        }
+        if (visual.look) session.look = visual.look;
         session.skillsLearned = learnedSkills(selected?.hunt?.skills);
         // Which of Strength, Attack and Defense the hunter's kills train (split evenly).
         session.trainFocus = normalizeFocus(selected?.hunt?.trainFocus);
@@ -753,6 +759,9 @@ export class World {
     if (this.now() - (session.gearAt || 0) < 400) return;
     session.gearAt = this.now();
     session.gear = cleanGear(msg);
+    // The saved World 1 record keeps what the hunter wears now, so a later join shows it from the first frame.
+    session.weapon = session.gear.weapon;
+    session.armor = { ...session.gear.armor };
     // The same report dresses the hunter on everyone else's screen at once. The saved roster the server
     // otherwise reads can be far behind (the account save is slow, and stops entirely on a save conflict).
     const cls = typeof msg.cls === 'string' && CLASSES[msg.cls] ? msg.cls : null;

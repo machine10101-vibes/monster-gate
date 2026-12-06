@@ -1162,6 +1162,33 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Iteration 1 — attempted approach:** read `signOut` (`src/main.js`) and `saveLogoutPosition` (`src/net/mmo.js`). **Exact error (what the player sees):** "World 1 could not confirm your location. Wait for it to reconnect, then retry logout." with the button left at "Retry save & log out". **Root cause:** a signed-in (non-guest) logout on a World 1 page always asked World 1 to confirm the logout spot, and `saveLogoutPosition` returns `{ ok: false, code: 'offline' }` whenever the link is not ready, so logout threw and kept the account open. A link that will not come back by itself (another device or tab logged in: `replacedHold`; sign-in refused: `authHold`; `fatal`) or a World 1 restart kept the player in the game indefinitely. World 1 already saves the hunter's spot when a link closes (`drop()` → `persistPose(session, true)`), so the confirmation was not needed to keep the spot. **Retry reason:** n/a. **Outcome:** fixed (see progress log).
 - **Iteration 2 — attempted approach:** browser check with a dev session. **Exact error:** none, but the result was meaningless: every case logged out at once because the test session was a guest, which skips the World 1 step. **Root cause:** harness: `playAsGuest` makes `wallet.kind === 'guest'`. **Retry reason:** act as an email account (`wallet.kind = 'email'`) with the cloud step held to its "guild refused" path so only the World 1 gate decides. **Outcome:** passed (see progress log).
 
+## 2026-12-06 server/save investigation: harness probes
+- Timestamp: 2026-12-06
+- Task: server, logout/save, character list and gear report
+- Iteration: 1
+- Attempted approach: headless character-select probe with `?debug=1`, and a CDP `Runtime.queryObjects` buffer count
+- Exact error: `TypeError: Cannot read properties of null (reading 'crafted')` (probe); queryObjects returned 0 arrays
+- Root cause: `?debug=1` freezes saves (known, noted 2026-12-05), so the new character's hunt was never written; queryObjects result not iterable as used (unknown).
+- Retry reason: reran the probe without `?debug=1` (character select rendered correctly); measured memory with `Runtime.getHeapUsage` after forced GC instead.
+- Outcome: both probes answered what was needed.
+- Reflection: second time `?debug=1` broke a save-related probe. Repeats the 2026-12-05 proposal (owner approval needed): note in team-workflow.md that save/persistence probes must not use `?debug=1`.
+
+## 2026-12-06 UTC — Stale World 1 character records; gold cap (user report)
+- Timestamp: 2026-12-06
+- Task: make World 1's character records hold the hunter's real gear, look and gold; no ceiling on gold.
+- Iteration: 1
+- Attempted approach: `npm test` after lifting the gold caps.
+- Exact error: `tests/trade.test.js` "an offer is cut down…" expected `9007199254740991`, actual `9999999999`; `server/tests/trade.test.js` "if the swap cannot finish nothing changes hands" `waitUntil timeout`.
+- Root cause: both tests were written against the old 1,000,000 cap (the first offered 9,999,999,999 gold and expected the cap; the second relied on a 999,999-gold purse overflowing to make the swap fail).
+- Retry reason: tests changed to the new rule: the offer test uses 1e20 (past what a number holds exactly); the failed-swap test now fails on a full ore stack (99,999), and a new test trades 2,500,000 gold in full.
+- Outcome: passed. Same for `persistence.test.js` (import clamp now expects the safe-integer ceiling) and the new `worldRecords.test.js`, whose first draft used `knife`, which is not a catalog weapon (switched to `copperonehammer`).
+- Iteration: 2
+- Attempted approach: browser check script in the scratchpad importing `playwright` by name, then `playAsGuest()` alone.
+- Exact error: `ERR_MODULE_NOT_FOUND: Cannot find package 'playwright'`; then `TypeError: Cannot read properties of undefined (reading 'hour')` in `CharacterSelect.open`.
+- Root cause: harness: the script ran outside the repo (no local `node_modules`), and the guest start needs a roster character picked and `enterWorld` called, as the earlier probes do.
+- Retry reason: loaded the global Playwright with `createRequire` and copied the character-entry steps from `agent-logs/monster-dice-shots/probe-monster.mjs`.
+- Outcome: passed (see progress log).
+
 ## 2026-12-06 UTC — Gear and monster rescale, dragonite wait (user request)
 - **Task:** dragonite rocks wait 3-5 minutes; rescale gear health and monster damage to the larger health pools.
 - **Iteration 1 — attempted approach:** scale World 1 monster blows by level in `hurtByMonster`, ×10 gear/cape/enchant/talent health in data, then `npm test`. **Exact error:** the run never finished (moved to background after 600 s, still running at 20 min); `node --test --test-timeout=30000 server/tests/world.test.js` then showed `not ok 7 - server drives a monster after its client controller stalls and resolves one attack`, `not ok 34 - World 1 normal and boss strikes use the exact armor from the selected hunter`, `error: 'test timed out after 30000ms'`. **Root cause:** both tests held the old unscaled hit numbers (boar 4 → 16 hp left; armored 61 / 78); test 34 then awaited a `monster_hit` frame that never matched, and with no per-test timeout `npm test` hangs instead of failing. **Retry reason:** expected values now come from `monsterHitDamage`/`mitigatedDamage` (6 and 89 / 117), the hunter in test 34 has 1000 health, and full runs use `--test-timeout=60000`. **Outcome:** 1340/1340.

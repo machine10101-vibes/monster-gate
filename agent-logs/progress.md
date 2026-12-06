@@ -2115,6 +2115,46 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - `npm run test:persistence` not run: no save format or persistence code changed.
 - Not live: on branch `ccr-81a4e261-p4hmfr` with the health and mining fixes; merge and publish wait for the user.
 
+## 2026-12-06 UTC — Merge and publish: ranger and paladin reworks
+- Asked by the user: "Merge and publish".
+- `ccr-80cef709-3xdis5` was current main plus the ranger (4fdcf441) and paladin (760dec85) commits; no conflicts.
+- PR 449: CI `test-and-build` and `verify` passed. Merged as b154e135.
+- GitHub Pages "Build and publish GitHub Pages" for b154e135: success. "World 1 production verification" for b154e135: success.
+- Render deploy `dep-dcad1le8bjmc739mu010` for b154e135: live (03:06 UTC; Render deploys here are API-triggered).
+- `npm test` on the merged tree: 1324/1324.
+- No migration or edge function changes in this merge.
+- Not checked: loading monstergate.online from this container (the network policy blocks the host).
+
+## 2026-12-06 UTC — Server, logout/save, character list and gear report: investigation and keep-awake fix
+- Asked by the user: "Having server issues and log out and save issues as well as characters not displaying at character login and gear disappearing figure out what's going on fix it and publish it live".
+- Found (evidence):
+  - World 1 (Render `monster-gate-world-1`) is on the free plan, which sleeps after ~15 min without traffic; a cold start takes 30-60 s, during which the World 1 link fails or hangs and logout could not confirm the spot. The GitHub keep-awake workflow (`*/10 * * * *`) ran only ~3 times a day (runs 2026-12-03 18h, 12-04 09h/18h, 12-05 01h/09h/18h, 12-06 00h); Render metrics show no instance from ~16:30 to 23:45 on 12-05 and 13 instance replacements in 24 h.
+  - Every commit to main redeploys and restarts World 1, disconnecting everyone: 7 deploys in 24 h, two of them 10 minutes apart tonight (PR 449 at 03:04, PR 450 at 03:15). Logins at 03:12 and 03:18-03:20 followed those restarts.
+  - A player's browser crashed while loading the world at 03:20 (`RangeError: Array buffer allocation failed`, `src/world/ring.js` makeTile via `world.js` generateRing, mapped with the matching production bundle `index-C7ao0T1K.js`). The whole world (68 land tiles, ~3,900 geometries) is built on page load: ~1.65 GB of buffers kept after load (headless Chromium, after GC), ~2 GB peak; the 2026-12-04 build was ~1.6 GB, so this has grown gradually.
+  - Stored saves are intact: every account's characters are in `hunter_accounts`, all hunter-function calls since 02:50 returned 200, no refused (409) saves since 2026-12-05 10:30, and no owned gear (`crafted`) dropped between stored saves in 72 h (only in refused saves, which were never stored). The one "lost" shield (Alm, 03:15) is still owned; it was unequipped by a two-handed hammer.
+  - World 1's own `characters` rows hold a stale copy (e.g. Alm: no armor/weapon, 21,831 gold vs 57,926 in the account). On join World 1 shows that copy until the client's gear report and the roster refresh arrive; it is not written back to the account.
+  - Character select renders all characters with their gear in the current code (dev server, four characters, paladin in Volcanum gear).
+- Fixed and live: migration `20261206034603_keep_world1_awake.sql` (pg_cron + pg_net) pings World 1 `/healthz` every 5 minutes from the database. Applied to production Supabase; runs at 03:50 and 03:55 UTC returned 200 (`build 217be3ffbe04`, 1 player).
+- Not fixed (needs a decision or a larger change): load memory (build only the lands near the hunter, or free far land geometry); World 1 restarting on every deploy (paid plan / deploy only server changes / deploy at quiet times); the stale World 1 character rows.
+- Not verified: the user's own device and account (no reproduction details); loading monstergate.online from this container (blocked).
+- Verification: see the commit for this entry.
+
+## 2026-12-06 — World 1 character records hold the real gear, look and gold; no gold ceiling
+**Task (user):** "World 1's own character records are stale… Alm with no gear and 21,831 gold against 57,926 in the account save." Then: "there is only supposed to be world one… everything should be accurate as it is in world 1 and there's no cap on how much gold a player can have they should have how much they earned".
+**Root causes:**
+- Gear and look: World 1 wrote back the gear its record already held (loaded at join), never the gear from the account save or the live gear report. The save also dropped any worn piece not in the record's `crafted` list (Alm's record knew 1 of 28 pieces), and `armor` was merged slot by slot, so a slot taken off never cleared.
+- Gold: only World 1's own rewards, the Exchange and trades reached the record. Gold earned in the hunter's game (quests, bounties, merchant sales, pickups) never did. Trainer and stable fees were not mirrored as spending. The charter fare was taken twice (World 1 debits it; the client then reported it as spending again). Spending while World 1 was out of reach was dropped. Gold was capped at 1,000,000 in SQL, the server and trades, and truncated to 32 bits on the client.
+**Change:**
+- `server/world.js`: the account save's weapon, armor and look are kept on the session and so written to the record; the live gear report wins once it arrives; the join snapshot is marked `join: true`.
+- `server/persistence/schema.js`: worn gear need not be in `crafted` (looks only; trading still checks ownership); `armor` is replaced, not merged; `MAX_GOLD = Number.MAX_SAFE_INTEGER`; gold column no longer `| 0`.
+- `server/market.js` + `server/persistence/market.js`: new `inv_earn` → `op_earn` → store `earn` (memory, and SQL `inventory_earn`); balance caps removed from spend, collect and trades.
+- `src/systems/progress.js` (`goldAmount`, `onEarn`, trainer/stable spends), `src/main.js` (earn mirror, `worldGold` for gold World 1 paid itself, join catch-up), `src/net/mmo.js` (earn batch; spend/earn kept until World 1 is reachable; snapshot read with what is unsent), `src/ui/voyage.js` (fare not taken twice), `src/data/trade.js` (no trade gold ceiling).
+- Migration `20261206044704_uncapped_gold_and_earn_mirror.sql` (applied to production 2026-12-06, version 20261206044704; column bigint and no balance cap in the 8 functions checked after): `characters.gold` → bigint; the 7 gold functions rewritten in place, each edit asserted; `inventory_earn` (service role only).
+- Tests: `server/tests/worldRecords.test.js` (3), `tests/gold-purse.test.js` (3), one in `tests/mmo-client.test.js`, two trade tests updated and one added, persistence import test updated.
+**Verification:** `npm run build` ok; `npm test` 1344/1344; `npm run test:persistence` 41/41; `node server/scripts/smoke.mjs` ok. Migration dry run on production inside a transaction that raised on purpose: column bigint, no 1,000,000 balance cap or integer gold cast left in the 7 functions, privileges unchanged; afterwards the column was still integer and `inventory_earn` absent (rolled back). Browser (dev server, guest, Playwright + swiftshader): +2,500,000 reported as earned, -500,000 as spent, a World 1 reward and an Exchange payment not reported back, the join snapshot (gold 0) reported the whole 2,000,800 gap, the purse and HUD read 2,000,800, the hunter walked and the attack and evade keys ran with 0 page errors.
+**Not verified:** attack and evade by hand beyond pressing the keys; quest and village checks were covered by the tests only; the two-player join view was covered by the server test only.
+**Limits (told to the user):** earned gold is the hunter's own game's word, as the account save already was; the admin edit tool still limits a gold edit to 1,000,000; listing prices keep their 1,000,000 limit; the record's owned-gear list is still only what World 1 has seen.
+
 ## 2026-12-06 UTC — Published: PR 450 (health, mining, logout)
 - Merged latest `main` (PR 449, paladin and ranger rework) into `ccr-81a4e261-p4hmfr` first; only the agent logs conflicted (both sides kept). No heal code came in from main. On the merged tree: `npm test` 1336/1336, `cd server && npm test` 147/147, `npx vite build` ok, `node server/scripts/smoke.mjs` ok.
 - PR 450 CI passed (test-and-build, verify, verify-xp-persistence; Supabase Preview skipped) and was merged as `217be3ff`.

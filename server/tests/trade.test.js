@@ -122,10 +122,11 @@ test('hunters who drift apart mid-trade have the trade cancelled', async () => {
 });
 
 test('if the swap cannot finish nothing changes hands', async () => {
-  const t = await pair({ beaState: { gold: 999_999, goods: {}, materials: {}, crafted: { knife: true } } });
+  // Bea's ore stack is full, so Ann's ore cannot land: the whole swap, gold too, is called off.
+  const t = await pair({ beaState: { gold: 50, goods: { copper_ore: 99_999 }, materials: {}, crafted: { knife: true } } });
   try {
     const id = await openTrade(t);
-    t.a.send(encode('trade_offer', { trade_id: id, free: 20, offer: { gold: 500, items: [] } }));
+    t.a.send(encode('trade_offer', { trade_id: id, free: 20, offer: { gold: 500, items: [{ kind: 'good', id: 'copper_ore', qty: 5 }] } }));
     await waitUntil(() => state(t.bm)?.theirs?.gold === 500);
     t.a.send(encode('trade_accept', { trade_id: id, stage: 1 }));
     t.b.send(encode('trade_accept', { trade_id: id, stage: 1 }));
@@ -133,8 +134,32 @@ test('if the swap cannot finish nothing changes hands', async () => {
     t.a.send(encode('trade_accept', { trade_id: id, stage: 2 }));
     t.b.send(encode('trade_accept', { trade_id: id, stage: 2 }));
     await waitUntil(() => t.am.some((m) => m.type === 'trade_cancel' && m.reason === 'trade_full'));
-    assert.equal((await t.srv.persist.loadCharacter(ANN)).state.gold, 1000);
-    assert.equal((await t.srv.persist.loadCharacter(BEA)).state.gold, 999_999);
+    const ann = (await t.srv.persist.loadCharacter(ANN)).state;
+    const bea = (await t.srv.persist.loadCharacter(BEA)).state;
+    assert.equal(ann.gold, 1000);
+    assert.equal(ann.goods.copper_ore, 10);
+    assert.equal(bea.gold, 50);
+    assert.equal(bea.goods.copper_ore, 99_999);
+  } finally {
+    await t.close();
+  }
+});
+
+test('a purse has no ceiling: gold past the old 1,000,000 limit trades in full', async () => {
+  const t = await pair({ annState: { gold: 3_000_000, goods: {}, materials: {}, crafted: { knife: true } },
+    beaState: { gold: 900_000, goods: {}, materials: {}, crafted: { knife: true } } });
+  try {
+    const id = await openTrade(t);
+    t.a.send(encode('trade_offer', { trade_id: id, free: 20, offer: { gold: 2_500_000, items: [] } }));
+    await waitUntil(() => state(t.bm)?.theirs?.gold === 2_500_000);
+    t.a.send(encode('trade_accept', { trade_id: id, stage: 1 }));
+    t.b.send(encode('trade_accept', { trade_id: id, stage: 1 }));
+    await waitUntil(() => state(t.am)?.stage === 2);
+    t.a.send(encode('trade_accept', { trade_id: id, stage: 2 }));
+    t.b.send(encode('trade_accept', { trade_id: id, stage: 2 }));
+    await waitUntil(() => t.am.some((m) => m.type === 'trade_done'));
+    assert.equal((await t.srv.persist.loadCharacter(ANN)).state.gold, 500_000);
+    assert.equal((await t.srv.persist.loadCharacter(BEA)).state.gold, 3_400_000);
   } finally {
     await t.close();
   }
