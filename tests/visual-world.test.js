@@ -130,12 +130,13 @@ test('view distance tracks fog and parks land beyond it', () => {
   assert.match(sky, /cloudShadowUniforms/);
 });
 
-test('character camp uses a dusk sky, smooth ground and oak canopy', () => {
+test('character camp uses a dusk sky, sculpted voxel ground and oak canopy', () => {
   const camp = src('src/world/camp.js');
   const select = src('src/ui/charselect.js');
   assert.match(select, /setHour\(19\.55\)/);
   assert.match(select, /g\.sky\.camp = true/);
-  assert.match(camp, /CircleGeometry/);
+  assert.match(camp, /buildCampTerrain\(phone \? 0\.6 : 0\.3\)/);
+  assert.doesNotMatch(camp, /CircleGeometry\(31/);
   assert.match(camp, /M\.oaks/);
   assert.doesNotMatch(camp, /CylinderGeometry\(30, 31\.5, 2/);
 });

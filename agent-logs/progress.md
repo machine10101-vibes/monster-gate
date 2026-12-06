@@ -2188,3 +2188,15 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Verified (all run): `node --test --test-timeout=60000 tests/*.js server/tests/*.test.js` 1354/1354 (new `tests/vault-matches-bag.test.js` 5/5); `cd server && npm test` 152/152; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser on a local World 1: bag and vault both list 21 items, none only in one; Holy Dust deposited (3 → 2 carried, 1 in the box); a kept item is not draggable and toasts "Hunter Blade stays in your bag"; every thumbnail drew; no page errors.
 - Not verified by hand: movement, attack, evade, quest and village (UI-only change; covered by the test suite).
 - No database or save format change. Not live: on branch `ccr-81a4e261-p4hmfr`.
+
+## 2026-12-06 UTC — Character select camp: sculpted terrain, water, detailed props, more motion
+- User request: improve the character selection screen's 3D terrain, environment and assets; much higher quality and detail.
+- New `src/world/campScenery.js`; `src/world/camp.js` uses it. Camp only: nothing in the game world, saves or World 1 changed.
+- Terrain: the flat disc, dirt circles, cone tufts and loose flagstone boxes are replaced by one voxel heightfield (0.3 m columns, 0.6 m on phones): level stage round the fire, hills rising behind, baked flagstone ring and gate way with mortar and moss, trodden and scorched earth, wildflowers, contact shading, level pads under the tents and well.
+- New features: a rock cliff with a stream, an animated waterfall with spray, and a pond with ripples, foam, reeds, lily pads and mossy boulders; a stepped mountain range with forest, rock and snow that keeps its shape through the haze (replaces 11 cones).
+- Props: voxel hearth (soot-dark stones, ash, live coals) with climbing flame tongues; carved stone braziers with iron bowls; three weathered rune stones with moss, cracks and glowing glyphs (replace box menhirs); log benches; bedrolls by the tents.
+- Motion: ~3000 grass clumps sway in the wind (shader), trees sway, banners ripple in hinged strips, water and falls animate.
+- Phones and low quality: coarser terrain and peaks, 420 grass clumps, fewer rocks, reeds and flame tongues.
+- Verified (all run): `node --test --test-timeout=60000 tests/*.js server/tests/*.test.js` 1359/1359 (new `tests/camp-scenery.test.js` 5/5; `tests/visual-world.test.js` camp test updated); `cd server && npm test` 152/152; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser (dev server, Playwright + swiftshader): camp built and rendered at 1280×760 and at 390×844 touch with 0 page errors; screenshots in `agent-logs/charselect-shots/`.
+- Not verified: real frame rate (the software renderer gave 1.3 fps before and after; triangle count in that harness went 1.72M → 2.03M with the world unparked, draw calls 591 → 633). Movement, attack, evade, quest and village not checked by hand (camp-only change; covered by the suite).
+- Not live: on branch `ccr-81a4e261-p4hmfr`.
