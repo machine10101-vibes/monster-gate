@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { fbm, hash2, smoothstep, lerp, clamp } from '../engine/voxel.js';
+import { fbm, hash2, smoothstep, lerp, clamp, valueNoise } from '../engine/voxel.js';
 import { TILE, tileUV } from '../engine/materials.js';
 import { STARTER } from './tiles.js';
 
@@ -354,8 +354,8 @@ const LOOSE_GROUND = new Set([
 /**
  * The lands are laid out on a coarse plan, so a shingle bank on a beach or a bare patch in a meadow came out
  * as a rectangle with ruler-straight sides. This returns the ground as it is drawn: along every level border
- * between two kinds of loose ground, some cells take the other side's tile and colour, most right on the
- * line and a few one cell back, so the two run into each other in a ragged edge.
+ * between two kinds of loose ground, runs of cells on the line take the other side's tile and colour, so the
+ * edge wanders a cell either way instead of following the plan.
  *
  * Only the look changes. The land's own `top` and `tint` are left as they were (they decide what grows and
  * what can be walked or dug), and the choice hangs on the world position alone, so every player sees the
@@ -372,37 +372,34 @@ export function featherGround(data, width, depth, ox = 0, oz = 0) {
     return LOOSE_GROUND.has(src[i]) && zn !== ZONE.WATER && zn !== ZONE.LAKE && zn !== ZONE.MINE && H[i] >= WATER_Y + 0.05;
   };
   const near = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  const far = [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]];
   for (let z = 0; z < depth; z++) {
     for (let x = 0; x < width; x++) {
       const i = z * width + x;
       if (!loose(i)) continue;
-      const roll = hash2(x + ox, z + oz, 977);
-      if (roll > 0.46) continue;
-      const pickFrom = (list, pass) => {
-        const start = Math.floor(hash2(x + ox, z + oz, 978) * list.length);
-        for (let k = 0; k < list.length; k++) {
-          const [dx, dz] = list[(start + k) % list.length];
-          const nx = x + dx;
-          const nz = z + dz;
-          if (nx < 0 || nz < 0 || nx >= width || nz >= depth) continue;
-          const j = nz * width + nx;
-          if (src[j] === src[i] || !loose(j) || Math.abs(H[j] - H[i]) > 1.001) continue;
-          // Flowers in grass are the same ground: nothing to feather.
-          const grassPair = (src[i] === TILE.GRASS || src[i] === TILE.FLOWER_GRASS) && (src[j] === TILE.GRASS || src[j] === TILE.FLOWER_GRASS);
-          if (grassPair) continue;
-          return pass(j);
-        }
-        return false;
-      };
-      const take = (j) => {
+      // A slow noise decides which way the border leans at each spot: where it runs high the lower-numbered
+      // ground spills one cell over the line, where it runs low the other does, and in between the line holds.
+      // Only one side ever gives way at a place, so the edge wanders in lobes instead of breaking into a
+      // checkerboard of single cells.
+      const lean = valueNoise((x + ox) * 0.42, (z + oz) * 0.42, 977);
+      if (lean > 0.4 && lean < 0.6) continue;
+      const start = Math.floor(hash2(x + ox, z + oz, 978) * near.length);
+      for (let k = 0; k < near.length; k++) {
+        const [dx, dz] = near[(start + k) % near.length];
+        const nx = x + dx;
+        const nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= width || nz >= depth) continue;
+        const j = nz * width + nx;
+        if (src[j] === src[i] || !loose(j) || Math.abs(H[j] - H[i]) > 1.001) continue;
+        // Flowers in grass are the same ground: nothing to feather.
+        const grassPair = (src[i] === TILE.GRASS || src[i] === TILE.FLOWER_GRASS) && (src[j] === TILE.GRASS || src[j] === TILE.FLOWER_GRASS);
+        if (grassPair) continue;
+        if (lean >= 0.6 ? src[j] > src[i] : src[j] < src[i]) continue;
         top[i] = src[j];
         tint[i * 3] = srcTint[j * 3];
         tint[i * 3 + 1] = srcTint[j * 3 + 1];
         tint[i * 3 + 2] = srcTint[j * 3 + 2];
-        return true;
-      };
-      if (!pickFrom(near, take) && roll < 0.16) pickFrom(far, take);
+        break;
+      }
     }
   }
   return { top, tint };
@@ -660,7 +657,7 @@ export function buildTerrainMeshes(data, material, opt = {}) {
                 const tb2 = edgeY[di][ib] + 0.01;
                 const ba = Math.min(nTop[ia], edgeY[di][ia]) - 0.06;
                 const bb = Math.min(nTop[ib], edgeY[di][ib]) - 0.06;
-                const wc = [tr * 0.97, tg * 0.97, tb * 0.97];
+                const wc = [tr, tg, tb];
                 quad(
                   [
                     [wx0 - wrx + ox, ba, wz0 - wrz + oz],
