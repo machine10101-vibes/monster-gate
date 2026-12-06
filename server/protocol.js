@@ -33,7 +33,13 @@ export const DEFAULT_ZONE_CAP = 150;
 export const SPEED_MAX = 16;
 export const TELEPORT_MAX = 40;
 export const WORLD_MIN = -800;
+/** Far edge for z (south): Noreldin and the den maps below it. */
 export const WORLD_MAX = 1700;
+/**
+ * Far edge for x (east). Casindora runs from x = 1152 to 4032, with Falenstine, its castle and its
+ * instance doors all east of 1700; the saved-pose bounds (persistence/schema.js) already reach 4200.
+ */
+export const WORLD_MAX_X = 4200;
 
 export const MOVE_PER_SEC = 12;
 export const CHAT_PER_SEC = 2;
@@ -210,7 +216,7 @@ export function readHello(msg) {
 export function readMove(msg) {
   if (msg.type !== TYPES.move) throw new ProtocolError('protocol', 'Expected move.');
   return {
-    x: clampNum(msg.x, WORLD_MIN, WORLD_MAX, 72),
+    x: clampNum(msg.x, WORLD_MIN, WORLD_MAX_X, 72),
     y: clampNum(msg.y, -20, 80, 3.2),
     z: clampNum(msg.z, WORLD_MIN, WORLD_MAX, 72.5),
     yaw: clampNum(msg.yaw, -Math.PI * 8, Math.PI * 8, 0),

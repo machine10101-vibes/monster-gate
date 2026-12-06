@@ -2279,3 +2279,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verified (all run): `node --test --test-timeout=60000 tests/*.js server/tests/*.test.js` 1359/1359 (new `tests/camp-scenery.test.js` 5/5; `tests/visual-world.test.js` camp test updated); `cd server && npm test` 152/152; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser (dev server, Playwright + swiftshader): camp built and rendered at 1280×760 and at 390×844 touch with 0 page errors; screenshots in `agent-logs/charselect-shots/`.
 - Not verified: real frame rate (the software renderer gave 1.3 fps before and after; triangle count in that harness went 1.72M → 2.03M with the world unparked, draw calls 591 → 633). Movement, attack, evade, quest and village not checked by hand (camp-only change; covered by the suite).
 - Not live: on branch `ccr-81a4e261-p4hmfr`.
+
+## 2026-12-06T23:38Z — Party invite clears; Casindora travel and instances reach players
+- Party invite: the online social backend never removed an invite after it was answered, so the card stayed up. Accept/decline now drop it, a party_state also clears it, and expiry is capped at 60 s (src/social/mmo.js, tests/party-invite-clears.test.js).
+- Boat to Falenstine: World 1 clamped every move to x <= 1700, so each Falenstine move became x = 1700, failed the landing check and was refused as a teleport. The server kept both hunters at the Pirate Shore pier, so they were drawn in Noreldin and out of each other's view. x now runs to 4200 (server/protocol.js), matching the saved-pose bounds.
+- Empty Casindora: the same clamp meant the server never saw anyone on Casindora, so its monsters were never sent. The Deeps, Sewers and Deep Mine doors were also not accepted landings, so entering was refused as a teleport. Added them (src/data/portals.js, tests/dens.test.js).
+- New: server/tests/casindora-travel.test.js (fails without the fix, passes with it).
+- Verification: full suite 1397/1397, server npm test 156/156, vite build ok, smoke ok; two-browser local World 1 check shows Alm and Elm drawn to each other on the Falenstine quay with no "too far" toasts.
+- Commit: see git log. Not deployed (awaiting user's go-ahead to merge and publish, incl. World 1 Render deploy).

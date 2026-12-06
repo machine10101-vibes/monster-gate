@@ -1283,3 +1283,17 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Iteration 1 — attempted approach:** screenshot the camp from the browser harness after `playAsGuest()`. **Exact error:** none thrown; the canvas showed the boot splash, then an empty sky with `stage.built === false`. **Root cause:** harness: in headless Chromium the boot video fails, `#loading` stays `held`, and the camp is not shown by the normal path. **Retry reason:** waited for `world.models`, hid `#loading`, called `charSelect.stage.show()`. **Outcome:** baseline captured.
 - **Iteration 2 — attempted approach:** voxel terrain with colours written as hex/255. **Exact error:** none thrown; ground rendered pale and washed out. **Root cause:** vertex colours are read as linear, the hex values are sRGB. **Retry reason:** convert with `THREE.Color.setHex`. **Outcome:** colours match the rest of the scene.
 - **Iteration 3 — attempted approach:** full suite. **Exact error:** `not ok - the stage round the fire is level…` expected 0, actual -0.0102, then a `-0` vs `0` strict mismatch. **Root cause:** ground micro-noise began at r = 9, inside the tested stage; then `assert.equal` treats -0 and 0 as different. **Retry reason:** noise starts at r = 10; the test compares with a tolerance. **Outcome:** 1359/1359.
+
+## 2026-12-06T23:38Z — Party invite / Casindora travel and instances
+- Task: party invite stays on screen; players invisible to each other after the boat to Falenstine; Casindora bosses and instances empty.
+- Iteration: 1 (unit tests) and 2 (two-browser check).
+- Approach: new server test sent move messages without `type: 'move'`.
+- Exact error: `Expected move.`
+- Root cause: `readMove` checks the message type; the test fixture left it out.
+- Retry reason: fixture bug, not a game bug. Added the type.
+- Outcome: tests pass.
+- Approach: two-browser boat check with two local characters.
+- Exact error: second browser stuck with `fatal: true`, `you: null` (server `name_taken`).
+- Root cause: both test characters were named "Tester"; World 1 refuses a second live hunter with the same name. Harness issue.
+- Retry reason: renamed the characters (Alm, Elm) before attaching.
+- Outcome: both attached; each sees the other on the Falenstine quay (2332, 484), no teleport toasts.
