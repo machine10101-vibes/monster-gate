@@ -2114,3 +2114,27 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Verified (all run): `npm test` 1323/1323 (new `tests/logout-offline.test.js`; `tests/logout-save-order.test.js` updated); `cd server && npm test` 147/147; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser on a local World 1, email-account session (cloud step held to its "guild refused" path): link held after another login → logged out at once; link dropped with World 1 gone → logged out after the 6 s wait; link up → World 1 confirmed the spot, logged out in 0.7 s. Same check on the old code with the link held: still signed in. No page errors.
 - `npm run test:persistence` not run: no save format or persistence code changed.
 - Not live: on branch `ccr-81a4e261-p4hmfr` with the health and mining fixes; merge and publish wait for the user.
+
+## 2026-12-06 UTC — Merge and publish: ranger and paladin reworks
+- Asked by the user: "Merge and publish".
+- `ccr-80cef709-3xdis5` was current main plus the ranger (4fdcf441) and paladin (760dec85) commits; no conflicts.
+- PR 449: CI `test-and-build` and `verify` passed. Merged as b154e135.
+- GitHub Pages "Build and publish GitHub Pages" for b154e135: success. "World 1 production verification" for b154e135: success.
+- Render deploy `dep-dcad1le8bjmc739mu010` for b154e135: live (03:06 UTC; Render deploys here are API-triggered).
+- `npm test` on the merged tree: 1324/1324.
+- No migration or edge function changes in this merge.
+- Not checked: loading monstergate.online from this container (the network policy blocks the host).
+
+## 2026-12-06 UTC — Server, logout/save, character list and gear report: investigation and keep-awake fix
+- Asked by the user: "Having server issues and log out and save issues as well as characters not displaying at character login and gear disappearing figure out what's going on fix it and publish it live".
+- Found (evidence):
+  - World 1 (Render `monster-gate-world-1`) is on the free plan, which sleeps after ~15 min without traffic; a cold start takes 30-60 s, during which the World 1 link fails or hangs and logout could not confirm the spot. The GitHub keep-awake workflow (`*/10 * * * *`) ran only ~3 times a day (runs 2026-12-03 18h, 12-04 09h/18h, 12-05 01h/09h/18h, 12-06 00h); Render metrics show no instance from ~16:30 to 23:45 on 12-05 and 13 instance replacements in 24 h.
+  - Every commit to main redeploys and restarts World 1, disconnecting everyone: 7 deploys in 24 h, two of them 10 minutes apart tonight (PR 449 at 03:04, PR 450 at 03:15). Logins at 03:12 and 03:18-03:20 followed those restarts.
+  - A player's browser crashed while loading the world at 03:20 (`RangeError: Array buffer allocation failed`, `src/world/ring.js` makeTile via `world.js` generateRing, mapped with the matching production bundle `index-C7ao0T1K.js`). The whole world (68 land tiles, ~3,900 geometries) is built on page load: ~1.65 GB of buffers kept after load (headless Chromium, after GC), ~2 GB peak; the 2026-12-04 build was ~1.6 GB, so this has grown gradually.
+  - Stored saves are intact: every account's characters are in `hunter_accounts`, all hunter-function calls since 02:50 returned 200, no refused (409) saves since 2026-12-05 10:30, and no owned gear (`crafted`) dropped between stored saves in 72 h (only in refused saves, which were never stored). The one "lost" shield (Alm, 03:15) is still owned; it was unequipped by a two-handed hammer.
+  - World 1's own `characters` rows hold a stale copy (e.g. Alm: no armor/weapon, 21,831 gold vs 57,926 in the account). On join World 1 shows that copy until the client's gear report and the roster refresh arrive; it is not written back to the account.
+  - Character select renders all characters with their gear in the current code (dev server, four characters, paladin in Volcanum gear).
+- Fixed and live: migration `20261206034603_keep_world1_awake.sql` (pg_cron + pg_net) pings World 1 `/healthz` every 5 minutes from the database. Applied to production Supabase; runs at 03:50 and 03:55 UTC returned 200 (`build 217be3ffbe04`, 1 player).
+- Not fixed (needs a decision or a larger change): load memory (build only the lands near the hunter, or free far land geometry); World 1 restarting on every deploy (paid plan / deploy only server changes / deploy at quiet times); the stale World 1 character rows.
+- Not verified: the user's own device and account (no reproduction details); loading monstergate.online from this container (blocked).
+- Verification: see the commit for this entry.
