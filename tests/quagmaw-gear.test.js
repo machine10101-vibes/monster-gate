@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, corePieces, dropsOf, gearById, setById, weapons } from '../src/data/catalog.js';
+import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, corePieces, dropsOf, gearById, setById, weapons, barMetalFor } from '../src/data/catalog.js';
 import { RARE_PROCS, PROC_MONSTER } from '../src/data/rareProcs.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
 import { buildWeaponVoxels, buildNecklaceModel, buildShieldModel, buildBookModel, buildTrophies } from '../src/entities/weaponModels.js';
@@ -41,14 +41,17 @@ test('Quagmaw and the Boglings drop parts with models', () => {
   assert.equal(MONSTERS.find((m) => m.id === 'bogling').level, 200);
 });
 
-test('a full weapon rack and three armour sets are forged from those parts alone', () => {
+test('a full weapon rack and three armour sets are forged from those parts and the bars for their level', () => {
   const types = new Set(weapons('quagmaw').map((g) => g.wtype));
   for (const t of WEAPON_ORDER.filter((w) => w !== 'twoaxe')) assert.ok(types.has(t), `a Quagmaw ${t}`);
   assert.ok(forged.length >= 11 + 1 + 16 + 1);
   for (const g of forged) {
     assert.ok(g.id.startsWith('quag'), g.id);
     assert.ok(crafted(g), `${g.id} is crafted`);
-    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat), `${g.id} needs ${mat}`);
+    // Its own parts, and the metal bars every forged monster piece takes for its level.
+    const bar = barMetalFor(g.reqSmith).barId;
+    assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
+    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar, `${g.id} needs ${mat}`);
   }
   for (const id of SETS) {
     assert.ok(setById(id), id);
@@ -97,7 +100,7 @@ test('every Quagmaw piece is the matching Velthra piece times 1.08, rounded up (
 
 test('Quagmaw gear outranks every other monster\'s forged gear but Grimthresh\'s', () => {
   for (const g of forged.filter((x) => x.type === 'weapon')) {
-    const rivals = GEAR.filter((x) => x.type === 'weapon' && x.wtype === g.wtype && x.monster && x.monster !== 'quagmaw' && !ABOVE.includes(x.monster) && crafted(x) && x.id.endsWith('_twohand') === g.id.endsWith('_twohand'));
+    const rivals = GEAR.filter((x) => x.type === 'weapon' && !x.legend && x.wtype === g.wtype && x.monster && x.monster !== 'quagmaw' && !ABOVE.includes(x.monster) && crafted(x) && x.id.endsWith('_twohand') === g.id.endsWith('_twohand'));
     for (const r of rivals) assert.ok(g.item.dmg > r.item.dmg, `${g.id} (${g.item.dmg}) against ${r.id} (${r.item.dmg})`);
   }
   for (const g of forged.filter((x) => x.type === 'armor' && x.def > 0)) {

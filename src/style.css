@@ -6914,6 +6914,7 @@ body.ios select {
 .item-tip { display: flex; flex-direction: column; gap: 2px; min-width: 200px; max-width: 320px; padding: 8px 10px; background: rgba(8, 10, 22, 0.96); border: 1px solid #8f9bb0; border-radius: 6px; color: #fff; font-size: 13px; line-height: 1.35; text-align: left; }
 .item-tip.floating { position: fixed; z-index: 100000; pointer-events: none; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); }
 .item-tip-name { font-size: 15px; }
+.item-tip-name.q-legend { color: #ffd34a; text-shadow: 0 0 6px rgba(255, 170, 40, 0.75); }
 .item-tip-name.q-rare { color: #ff8000; }
 .item-tip-name.q-monster { color: #4aa3ff; }
 .item-tip-name.q-metal { color: #ffffff; }

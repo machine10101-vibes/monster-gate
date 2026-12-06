@@ -61,7 +61,7 @@ test('a flourish is checked before any screen draws it', () => {
   assert.deepEqual(cleanHunterFx({ k: 'guard', a: 'thorns', e: 'aegis', p: [1, 0, 2] }), { k: 'guard', a: 'thorns', e: 'aegis', p: [1, 0, 2] });
   assert.equal(cleanHunterFx({ k: 'rare', a: 'notamonster', p: [0, 0, 0] }), null);
   assert.equal(cleanHunterFx({ k: 'afflict', a: 'burn', t: 3 }), null, 'an affliction names its monster');
-  assert.deepEqual(cleanHunterFx({ k: 'afflict', a: 'slow', m: 'm1', t: 99, v: 0.5 }), { k: 'afflict', a: 'slow', m: 'm1', t: 30, v: 0.5 });
+  assert.deepEqual(cleanHunterFx({ k: 'afflict', a: 'slow', m: 'm1', t: 99, s: 0.5 }), { k: 'afflict', a: 'slow', m: 'm1', t: 30, s: 0.5 });
   assert.deepEqual(cleanHunterFx({ k: 'hurt', p: [1, 0, 2], b: true }), { k: 'hurt', p: [1, 0, 2], b: 1 });
   assert.deepEqual(cleanWornEnchants({ w: 'thorns', a: ['ember', 'thorns', 'regeneration'] }), { w: null, a: ['thorns', 'regeneration'] }, 'each enchantment only where it can be bound');
   assert.equal(cleanWornEnchants({ w: 'nope', a: [] }), null);
@@ -220,7 +220,7 @@ test('procs, guards, blows and statuses told by another hunter are drawn by the 
   assert.ok(playRemoteFlourish(remote.game, remote, { k: 'bolt', w: 1.5 }));
   assert.equal(remote.game.projectiles.at(-1).kind, 'bolt');
   assert.equal(remote.game.projectiles.at(-1).owner, 'remote', 'a looks-only bolt');
-  assert.ok(playRemoteFlourish(remote.game, remote, { k: 'afflict', a: 'burn', m: 'field_slime_1', t: 4, v: 0 }));
+  assert.ok(playRemoteFlourish(remote.game, remote, { k: 'afflict', a: 'burn', m: 'field_slime_1', t: 4, s: 0 }));
   assert.deepEqual(mon.shown, ['burn', 4, 0]);
   assert.deepEqual(struck, [], 'no damage, no status, no retaliation from another hunter\'s flourish');
   assert.equal(cleanHunterFx({ k: 'arc', p: [12, 1, 10], q: [40, 1, 10] }), null, 'a chain jump too long to be real is refused');

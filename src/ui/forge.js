@@ -18,6 +18,8 @@ import { button, el, esc, goodChip, reqPill, tabRow } from './craft.js';
  * still to come, and the level of the next one, sits at the end of each list.
  */
 
+/** Forging time of a legendary sword, in the units other pieces count their parts and bars in (36 seconds). */
+const LEGEND_FORGE_UNITS = 20;
 const ARMOR_TYPES = [['helm', 'Helms'], ['chest', 'Chest'], ['arms', 'Gloves'], ['legs', 'Legs'], ['boots', 'Boots'], ['shield', 'Shields']];
 const WEAPON_TYPES = [['onesword', 'One-Hand Swords'], ['twosword', 'Two-Hand Swords'], ['hammer', 'One-Hand Hammers'], ['twohammer', 'Two-Hand Hammers'], ['spear', 'Spears'], ['pickaxe', 'Pickaxes'], ['heads', 'Arrowheads']];
 const metalIndex = (id) => METALS.findIndex((m) => m.id === id);
@@ -57,7 +59,7 @@ export function mountForge(body, game) {
     const lock = pr.craftLock(g);
     if (!lock) return { cls: 'ready', label: 'Ready to forge' };
     if (lock.startsWith('smith:')) return { cls: 'locked', label: `Smithing ${lock.slice(6)}` };
-    return { cls: '', label: lock === 'full' ? 'Bag full' : g.monster === 'smith' ? 'Need bars' : 'Need parts' };
+    return { cls: '', label: lock === 'full' ? 'Bag full' : g.monster === 'smith' ? 'Need bars' : 'Need parts and bars' };
   };
 
   /** Whether the hunter's Smithing lets them see a piece (or a metal's arrowheads) at all. */
@@ -82,7 +84,7 @@ export function mountForge(body, game) {
     body.innerHTML = '';
     const root = el('div', 'cf cf-forge');
     const lvl = pr.level('smithing');
-    root.appendChild(el('div', 'cf-head', `<div><b>Bram the Blacksmith</b><span>${st.tab === 'monster' ? 'Monster parts become weapons and armor. Pick a monster, then a piece. Hunt a monster to learn its recipes.' : 'Bars from the Smithy become armor, weapons and arrowheads. Pick a kind of piece, then a metal.'}</span></div><div class="cf-lvl"><small>Smithing</small><b>${lvl}</b></div>`));
+    root.appendChild(el('div', 'cf-head', `<div><b>Bram the Blacksmith</b><span>${st.tab === 'monster' ? 'Monster parts and metal bars become weapons and armor. Pick a monster, then a piece. Hunt a monster to learn its recipes.' : 'Bars from the Smithy become armor, weapons and arrowheads. Pick a kind of piece, then a metal.'}</span></div><div class="cf-lvl"><small>Smithing</small><b>${lvl}</b></div>`));
 
     // Counts cover only what the hunter can see: a piece above their Smithing is not counted until it appears.
     const armorAll = METALS.flatMap((m) => armorPieces(m.setId)).filter((g) => ARMOR_TYPES.some(([t]) => t === g.slot) && visible(g));
@@ -99,7 +101,7 @@ export function mountForge(body, game) {
       },
     ));
 
-    const types = st.tab === 'armor' ? ARMOR_TYPES : st.tab === 'weapons' ? WEAPON_TYPES : MONSTER_GROUPS.map((x) => [x.monster.id, pr.seen(x.monster.id) ? x.monster.name : '???']);
+    const types = st.tab === 'armor' ? ARMOR_TYPES : st.tab === 'weapons' ? WEAPON_TYPES : MONSTER_GROUPS.map((x) => [x.monster.id, x.legend || pr.seen(x.monster.id) ? x.monster.name : '???']);
     const strip = el('div', 'cf-types');
     for (const [id, label] of types) {
       const on = st.type[st.tab] === id;
@@ -110,7 +112,9 @@ export function mountForge(body, game) {
       b.type = 'button';
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       const img = el('div', 'cf-type-img');
-      img.appendChild(st.tab === 'monster' ? renderThumb({ kind: 'monster', id }, 96, !pr.seen(id)) : renderThumb(specOf(iconFor(st.tab, id)), 96, none));
+      // The legendary group is no monster: it shows its first sword.
+      const legend = st.tab === 'monster' && MONSTER_GROUPS.find((x) => x.monster.id === id)?.legend;
+      img.appendChild(legend ? renderThumb(specOf(piecesOf('monster', id)[0]), 96, none) : st.tab === 'monster' ? renderThumb({ kind: 'monster', id }, 96, !pr.seen(id)) : renderThumb(specOf(iconFor(st.tab, id)), 96, none));
       b.appendChild(img);
       b.appendChild(el('b', null, esc(label)));
       if (none && nextLevel(st.tab, id)) b.appendChild(el('small', 'cf-type-lock', `Smithing ${nextLevel(st.tab, id)}`));
@@ -254,7 +258,8 @@ export function mountForge(body, game) {
       b.onclick = () => {
         if (cancelQueue) return;
         const before = pr.level('smithing');
-        const bars = Object.values(g.recipe).reduce((n, a) => n + (a | 0), 0);
+        // A legendary sword takes a whole hoard of parts: its forging is long, but not counted out part by part.
+        const bars = g.legend ? LEGEND_FORGE_UNITS : Object.values(g.recipe).reduce((n, a) => n + (a | 0), 0);
         runQueue(acts, `Forging ${g.name}`, 1, bars, [b], () => pr.craft(g.id), (done) => {
           if (!done) return;
           game.applyGear();
@@ -300,7 +305,9 @@ export function mountForge(body, game) {
     const d = el('div', 'cf-detail');
     const info = el('div', 'cf-info');
     info.appendChild(el('h3', null, '???'));
-    info.appendChild(el('p', 'cf-desc', `A ${esc((g.type === 'weapon' ? WEAPON_LABEL[g.wtype] : SLOT_LABEL[g.slot]).toLowerCase())} forged from the parts of a monster you have not discovered yet. Hunt it to learn the recipe.`));
+    info.appendChild(el('p', 'cf-desc', g.bosses
+      ? `A legendary two-hand sword forged from the parts of ${g.bosses.length} bosses. You have met ${g.bosses.filter((id) => pr.seen(id)).length} of them. Hunt them all to learn the recipe.`
+      : `A ${esc((g.type === 'weapon' ? WEAPON_LABEL[g.wtype] : SLOT_LABEL[g.slot]).toLowerCase())} forged from the parts of a monster you have not discovered yet. Hunt it to learn the recipe.`));
     d.appendChild(info);
     return d;
   }

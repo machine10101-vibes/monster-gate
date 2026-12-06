@@ -1235,3 +1235,33 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Outcome: 1354/1354.
 - Root cause of the user's report: see the progress log of the same date.
 - Reflection (three similar harness failures this session: probes that could not enter the game): proposed improvement, needs approval before it becomes a rule or skill: keep one checked-in browser probe helper that signs in a test account against a local World 1, so each task does not rebuild it.
+
+## 2026-12-06 — Ten legendary two-hand swords, and metal bars in monster gear recipes
+- Timestamp: 2026-12-06
+- Task: "make me 10 legendary 2 hand swords made from parts from multiple boss monsters ... They should each have a proc effect. We also need to make it so all monster gear and weapons also take metal bars to make the level of metal bar should depend on the level of weapon or gear".
+- Iteration: 1
+- Attempted approach: the ten sculpts, their catalog entries and procs, and a bar added to every forged monster piece; then `npm test`.
+- Exact error: 1358 tests, 18 failed. Among them: `greatswords.test.js` "24 !== 34"; "rotbriar has a voxel 4.7 from the grip at z 3"; "wintereclipse has no trail"; `weapon-rig.test.js` "wintereclipse: support grip is in front of the chest"; boss gear rank tests ("grimgreatsword (108) against wintereclipse (112)"); parts-only recipe tests ("volcsword uses platinum_bar", "budgeblade: iron_bar drops from Green Budge Dragons").
+- Root cause: (a) a real bug: the game decides how a weapon is held from its held id (`weaponFamily`, `comboStyle`) and the new ids do not say "greatsword", so they were held one-handed; (b) a real sculpt fault: Rotbriar's rose guard reached into the right fist; (c) tests that pinned the old counts, the parts-only recipes and "the boss's own greatsword is the strongest two-hand sword".
+- Retry reason: fixed (a) with an explicit set of legendary ids in both functions and (b) by lifting the bloom clear of the grip; rewrote (c) to state the new rules (each piece takes its level's bar and otherwise only its own monster's parts; legendary swords are left out of the per-boss rank).
+- Outcome: 62/62 in the affected files.
+- Iteration: 2
+- Attempted approach: new `tests/legend-swords.test.js`.
+- Exact error: `SyntaxError: The requested module '../src/data/catalog.js' does not provide an export named 'METALS'`; then "a hit with a legendary sword in hand rolls its proc at its own chance: null !== 'ninegates'".
+- Root cause: mine, in the test: `METALS` lives in `src/data/metals.js`; and the stand-in game answered every unknown field with a truthy stub, so `game._rareProc` read as "a proc is already firing".
+- Retry reason: fixed the import and gave the stand-in `_rareProc: false`.
+- Outcome: 11/11; full suite 1369/1369.
+- Iteration: 3
+- Attempted approach: two signed-in browsers on a local World 1; Ann forges Cinderstorm at the forge.
+- Exact error: 0.7 s after pressing Forge: `{"crafted":false,"weapon":null,...,"rune_bar":10}`.
+- Root cause: forging takes 1.8 s per part in the recipe, and a legendary sword takes 40 to 56 parts: 72 to 101 s (the longest piece before was 27 s), with Gatefall, the best, the quickest at 38 s.
+- Retry reason: a legendary sword forges in a fixed 36 s (`LEGEND_FORGE_UNITS` in `src/ui/forge.js`); the probe now waits for it.
+- Outcome: forged in the browser; parts and bars spent; sword equipped.
+- Iteration: 4
+- Attempted approach: same run; Ann fires the proc beside Bea.
+- Exact error: toast on Ann's screen "Need protocol 1."; outbound frames `{"v":0,"type":"hunter_fx","k":"afflict","a":"stun","m":"chicken_7","t":0.6}` and `{"v":0,...,"a":"burn",...}`, each answered `{"type":"error","code":"protocol","message":"Need protocol 1."}`.
+- Root cause: older than this task. The message that tells other hunters what a hit left on a monster (burn, poison, slow, mark, stun) carried its strength in a field named `v`, and `encode` writes the protocol version under the same name first, so the strength replaced it. World 1 refused every such message: other hunters never saw those effects, and the sender got the error. No test sent one over a real socket.
+- Retry reason: the strength travels as `s` (`src/entities/monsters.js`, `src/net/hunterFx.js`, `src/net/remoteFx.js`); new World 1 test sends afflictions and a legendary proc between two sockets.
+- Outcome: ten procs fired, ten received by the second hunter, no rejected frame on either side.
+- Harness notes (not game faults): the forge window closes itself more than 5.2 m from the forge, so the probe stands the hunter at it; a 40 m jump is refused by World 1 ("That move was too far."), so the second hunter walks in 6 m hops; item thumbnails in the forge stay blank for a long time under the software renderer, for old gear as well as new (they draw at once when asked for directly).
+- Reflection (latest failures reviewed): this is the second task where a held-weapon id had to be taught to code that reads meaning from the id's spelling (iteration 1a). Proposed improvement, needs approval before it becomes a rule: classify held weapons from the catalog entry (`wtype`) in one place instead of from substrings of the id.

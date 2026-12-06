@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { startWorld, open, collect, hello, waitUntil } from './lib/helpers.js';
-import { encode } from '../protocol.js';
+import { PROTOCOL, encode } from '../protocol.js';
 
 async function two() {
   const srv = await startWorld();
@@ -39,6 +39,32 @@ test('a flourish one hunter draws is told to the hunters nearby, checked, and ne
     await pause(300);
     const regen = aMsgs.filter((m) => m.type === 'hunter_fx' && m.k === 'regen').length;
     assert.ok(regen >= 20 && regen < 60, `a burst is let through, a flood is not (${regen})`);
+    a.close();
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});
+
+test('what a hit leaves on a monster (and a legendary sword\'s proc) is told to the hunters nearby, in a frame the world accepts', async () => {
+  const { srv, a, b, aMsgs, bMsgs, idB } = await two();
+  try {
+    // The strength of a slow or a mark travels as `s`: a field named `v` would overwrite the protocol version.
+    const frame = encode('hunter_fx', { k: 'afflict', a: 'slow', m: 'field_slime_1', t: 3, s: 0.45 });
+    assert.equal(JSON.parse(frame).v, PROTOCOL);
+    b.send(frame);
+    b.send(encode('hunter_fx', { k: 'afflict', a: 'burn', m: 'field_slime_1', t: 5, s: 0 }));
+    b.send(encode('hunter_fx', { k: 'rare', a: 'stormcinder', m: 'field_slime_1', p: [72, 3, 73] }));
+    await waitUntil(() => aMsgs.filter((m) => m.type === 'hunter_fx').length >= 3);
+    const told = aMsgs.filter((m) => m.type === 'hunter_fx');
+    assert.ok(told.every((m) => m.v === PROTOCOL), 'every frame the world sends on carries the protocol version');
+    assert.deepEqual(told.map(({ v, type, ...rest }) => rest), [
+      { caster_id: idB, k: 'afflict', a: 'slow', m: 'field_slime_1', t: 3, s: 0.45 },
+      { caster_id: idB, k: 'afflict', a: 'burn', m: 'field_slime_1', t: 5, s: 0 },
+      { caster_id: idB, k: 'rare', a: 'stormcinder', p: [72, 3, 73], m: 'field_slime_1' },
+    ]);
+    await pause(100);
+    assert.ok(!bMsgs.some((m) => m.type === 'error'), 'the sender is not told its frame was bad');
     a.close();
     b.close();
   } finally {

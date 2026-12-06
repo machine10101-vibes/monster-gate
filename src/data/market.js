@@ -34,6 +34,7 @@ export const GOOD_KIND_LABEL = { ore: 'Ore', bar: 'Bars', fish: 'Fish', log: 'Lo
 
 const FAMILY_NAME = Object.fromEntries(MONSTERS.map((m) => [m.id, m.name]));
 FAMILY_NAME.smith = 'Smithed metal';
+FAMILY_NAME.legend = 'Legendary';
 
 /** material id -> the monster whose drops include it */
 const MATERIAL_FAMILY = {};
