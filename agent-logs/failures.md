@@ -1172,3 +1172,19 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Retry reason: reran the probe without `?debug=1` (character select rendered correctly); measured memory with `Runtime.getHeapUsage` after forced GC instead.
 - Outcome: both probes answered what was needed.
 - Reflection: second time `?debug=1` broke a save-related probe. Repeats the 2026-12-05 proposal (owner approval needed): note in team-workflow.md that save/persistence probes must not use `?debug=1`.
+
+## 2026-12-06 UTC — Stale World 1 character records; gold cap (user report)
+- Timestamp: 2026-12-06
+- Task: make World 1's character records hold the hunter's real gear, look and gold; no ceiling on gold.
+- Iteration: 1
+- Attempted approach: `npm test` after lifting the gold caps.
+- Exact error: `tests/trade.test.js` "an offer is cut down…" expected `9007199254740991`, actual `9999999999`; `server/tests/trade.test.js` "if the swap cannot finish nothing changes hands" `waitUntil timeout`.
+- Root cause: both tests were written against the old 1,000,000 cap (the first offered 9,999,999,999 gold and expected the cap; the second relied on a 999,999-gold purse overflowing to make the swap fail).
+- Retry reason: tests changed to the new rule: the offer test uses 1e20 (past what a number holds exactly); the failed-swap test now fails on a full ore stack (99,999), and a new test trades 2,500,000 gold in full.
+- Outcome: passed. Same for `persistence.test.js` (import clamp now expects the safe-integer ceiling) and the new `worldRecords.test.js`, whose first draft used `knife`, which is not a catalog weapon (switched to `copperonehammer`).
+- Iteration: 2
+- Attempted approach: browser check script in the scratchpad importing `playwright` by name, then `playAsGuest()` alone.
+- Exact error: `ERR_MODULE_NOT_FOUND: Cannot find package 'playwright'`; then `TypeError: Cannot read properties of undefined (reading 'hour')` in `CharacterSelect.open`.
+- Root cause: harness: the script ran outside the repo (no local `node_modules`), and the guest start needs a roster character picked and `enterWorld` called, as the earlier probes do.
+- Retry reason: loaded the global Playwright with `createRequire` and copied the character-entry steps from `agent-logs/monster-dice-shots/probe-monster.mjs`.
+- Outcome: passed (see progress log).

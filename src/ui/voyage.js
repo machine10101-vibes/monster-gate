@@ -110,7 +110,8 @@ export async function startVoyage(game, dest) {
           game.hud.toast(result.message || 'The captain cannot confirm the crossing yet.', 3000);
           return false;
         }
-        if (dest === 'fishing_charter') game.addGold(-FISHING_CHARTER.fare);
+        // World 1 already took the fare from its record when it booked the crossing: not told back as spending.
+        if (dest === 'fishing_charter') (game.worldGold ? game.worldGold(-FISHING_CHARTER.fare) : game.addGold(-FISHING_CHARTER.fare));
       } else if (dest === 'fishing_charter') {
         game.addGold(-FISHING_CHARTER.fare);
       }

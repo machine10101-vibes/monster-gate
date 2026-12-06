@@ -7,7 +7,7 @@ const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('an offer is cut down to known tradeable items, merged, and bounded', () => {
   const o = cleanOffer({
-    gold: 9_999_999_999,
+    gold: 1e20,
     items: [
       { kind: 'good', id: 'copper_ore', qty: 5 },
       { kind: 'good', id: 'copper_ore', qty: 7 },

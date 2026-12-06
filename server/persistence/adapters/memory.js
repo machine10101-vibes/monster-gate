@@ -80,7 +80,7 @@ export function createMemoryAdapter() {
         state[bag] = { ...(state[bag] || {}) };
         state[bag][itemId] = Math.min(cap, (Number(state[bag][itemId]) || 0) + n);
       };
-      if (kind === 'gold') state.gold = Math.min(1_000_000, (Number(state.gold) || 0) + n);
+      if (kind === 'gold') state.gold = Math.min(Number.MAX_SAFE_INTEGER, (Number(state.gold) || 0) + n);
       else if (kind === 'xp') {
         if (!REWARD_XP.has(itemId)) throw invalid('invalid_xp_skill');
         bump('xp', 2_000_000_000);

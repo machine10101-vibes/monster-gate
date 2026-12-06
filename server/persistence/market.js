@@ -159,9 +159,8 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
         if (l.seller_id !== sellerId) continue;
         const due = l.pending_payout + (l.status === 'sold' && !l.settled ? l.price - l.fee : 0);
         if (due > 0) {
-          const payable = Math.min(Math.max(0, 1_000_000 - (Number(state.gold) || 0) - gold), due);
-          gold += payable;
-          l.pending_payout = due - payable;
+          gold += due;
+          l.pending_payout = 0;
           if (l.status === 'sold') l.settled = true;
         }
         if (l.status === 'active' && Date.parse(l.expires_at) <= now()) {
@@ -171,13 +170,13 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
           Object.assign(l, { status: 'expired', settled: true });
         }
       }
-      if (gold > 0) state.gold = Math.min(1_000_000, (Number(state.gold) || 0) + gold);
+      if (gold > 0) state.gold = (Number(state.gold) || 0) + gold;
       const version = gold > 0 || items.length ? writeState(sellerId, state) : getRow(sellerId).version;
       return { gold, items, version };
     },
 
     async spend({ userId, gold = 0, goods = {}, materials = {}, gear = [] }) {
-      if (!(gold >= 0 && gold <= 1_000_000)) throw marketError('spend_invalid');
+      if (!(Number.isSafeInteger(gold) && gold >= 0)) throw marketError('spend_invalid');
       const state = stateOf(userId);
       const lower = (bag, map) => {
         for (const [k, v] of Object.entries(map || {})) {
@@ -196,6 +195,13 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
       return { version: writeState(userId, state) };
     },
 
+    /** Gold the hunter earned in their own game: raises World 1's record by that much, with no ceiling. */
+    async earn({ userId, gold = 0 }) {
+      if (!(Number.isSafeInteger(gold) && gold > 0)) throw marketError('spend_invalid');
+      const state = stateOf(userId);
+      state.gold = Math.min(Number.MAX_SAFE_INTEGER, (Number(state.gold) || 0) + gold);
+      return { version: writeState(userId, state) };
+    },
 
     /**
      * Swaps two hunters' offers in one step: each side gives its offer and receives the other's. Either everything
@@ -204,7 +210,7 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
     async trade({ aId, bId, aOffer, bOffer }) {
       if (!aId || !bId || aId === bId) throw marketError('trade_invalid');
       const check = (o) => {
-        if (!o || !(o.gold >= 0 && o.gold <= 1_000_000)) throw marketError('trade_invalid');
+        if (!o || !(Number.isSafeInteger(o.gold) && o.gold >= 0)) throw marketError('trade_invalid');
         for (const [bag, map] of [['goods', o.goods], ['materials', o.materials]]) {
           for (const [k, v] of Object.entries(map || {})) if (!ID_RE.test(k) || !(Number(v) >= 1 && Number(v) <= 99999)) throw marketError('trade_invalid');
           void bag;
@@ -218,9 +224,7 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
       const apply = (state, out, inn) => {
         const gold = Number(state.gold) || 0;
         if (gold < out.gold) throw marketError('market_gold');
-        const next = gold - out.gold + inn.gold;
-        if (next > 1_000_000) throw marketError('market_full');
-        state.gold = next;
+        state.gold = gold - out.gold + inn.gold;
         for (const [kind, bag] of [['goods', 'goods'], ['materials', 'materials']]) {
           for (const [k, v] of Object.entries(out[kind] || {})) {
             const have = Number(state[bag]?.[k]) || 0;
@@ -316,6 +320,10 @@ export function createSupabaseMarket(db) {
     async collect({ sellerId }) {
       const r = await call('market_collect', { p_seller: sellerId });
       return { gold: Number(r?.gold) || 0, items: Array.isArray(r?.items) ? r.items : [], version: Number(r?.version) || undefined };
+    },
+    async earn({ userId, gold = 0 }) {
+      const r = await call('inventory_earn', { p_user: userId, p_gold: gold });
+      return { version: Number(r?.version) || undefined };
     },
     async spend({ userId, gold = 0, goods = {}, materials = {}, gear = [] }) {
       const r = await call('inventory_spend', { p_user: userId, p_gold: gold, p_goods: goods, p_materials: materials, p_gear: gear });

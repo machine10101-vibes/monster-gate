@@ -36,6 +36,12 @@ export const STAMINA_HP_PER_LEVEL = 10;
 export const STORAGE_SLOTS = STORAGE_TABS * STORAGE_PAGE_SLOTS;
 export const STORAGE_TAB_NAME_MAX = 14;
 /** Older saves held three pages (120 slots) or, before that, 30. Their slots keep their places. */
+/** A purse figure: a whole number of coins, never below zero and with no ceiling short of what a number can hold. */
+export function goldAmount(n) {
+  const v = Math.floor(Number(n) || 0);
+  return v > 0 ? Math.min(Number.MAX_SAFE_INTEGER, v) : 0;
+}
+
 const LEGACY_STORAGE_LENGTHS = new Set([30, 120]);
 const FORTY_SLOT_TABS = 10;
 export { BAG_SLOTS, MAX_STACK } from './stacks.js';
@@ -171,7 +177,7 @@ export class Progress {
   }
 
   get gold() {
-    return this.data.gold | 0;
+    return goldAmount(this.data.gold);
   }
 
   knownPortals() {
@@ -191,9 +197,15 @@ export class Progress {
     return true;
   }
 
+  /**
+   * The purse has no ceiling: a hunter keeps every coin they earn. A rise is told to World 1 (onEarn) and a
+   * fall (onSpend), so the World 1 record keeps the same figure as this one.
+   */
   setGold(n) {
-    const next = Math.max(0, n | 0);
-    if (next < this.gold) this.onSpend?.('gold', 'gold', this.gold - next);
+    const next = goldAmount(n);
+    const prev = this.gold;
+    if (next < prev) this.onSpend?.('gold', 'gold', prev - next);
+    else if (next > prev) this.onEarn?.(next - prev);
     this.data.gold = next;
     this.save();
   }
@@ -599,7 +611,7 @@ export class Progress {
     if (sk.classId !== this.classId) return `Only a ${CLASSES[sk.classId]?.name || 'class'} can learn this.`;
     if (this.isTrained(id)) return 'Already learned.';
     if ((this.hunterLevel || 1) < sk.level) return `Requires level ${sk.level}.`;
-    if ((this.data.gold | 0) < sk.gold) return `Costs ${sk.gold} gold.`;
+    if (this.gold < sk.gold) return `Costs ${sk.gold} gold.`;
     return null;
   }
 
@@ -607,7 +619,8 @@ export class Progress {
   train(id) {
     if (this.trainBlock(id)) return false;
     const sk = SKILLS[id];
-    this.data.gold = (this.data.gold | 0) - sk.gold;
+    this.data.gold = this.gold - sk.gold;
+    this.onSpend?.('gold', 'gold', sk.gold);
     this.data.skills.trained[id] = true;
     this.save();
     this.act('train', 1, id);
@@ -646,13 +659,14 @@ export class Progress {
     if (this.classId !== 'ranger') return 'Only Rangers keep pets.';
     if (this.ownsPet(id)) return 'Already yours.';
     if ((this.hunterLevel || 1) < pet.level) return `Requires level ${pet.level}.`;
-    if ((this.data.gold | 0) < pet.gold) return `Costs ${pet.gold} gold.`;
+    if (this.gold < pet.gold) return `Costs ${pet.gold} gold.`;
     return null;
   }
 
   tamePet(id) {
     if (this.tameBlock(id)) return false;
-    this.data.gold = (this.data.gold | 0) - PETS[id].gold;
+    this.data.gold = this.gold - PETS[id].gold;
+    this.onSpend?.('gold', 'gold', PETS[id].gold);
     this.data.pets = normalizePets({ owned: [...this.pets.owned, id], active: id });
     this.save();
     this.act('tame', 1, id);
