@@ -861,6 +861,9 @@ tr:hover { background:rgba(231,197,106,.055); }
 .bal-hero-text h3 { margin: 0; font-size: 20px; color: #f0d48a; }
 .bal-back { display: none; width: 100%; justify-content: flex-start; }
 .bal-detail h4 { margin: 16px 0 6px; color: #b5aea5; font-weight: 600; }
+.bal-dossier { display: grid; gap: 6px; margin-top: 12px; }
+.bal-lore { margin: 0; color: #d9d3cb; font-size: 14px; }
+.bal-gaps { margin: 0; padding-left: 18px; color: #f0b429; }
 .bal-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
 .bal-field { display: grid; gap: 4px; }
 .bal-field label { color: #b5aea5; font-size: 13px; }

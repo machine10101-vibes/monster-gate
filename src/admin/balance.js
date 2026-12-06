@@ -17,6 +17,7 @@
  */
 import { loadStats, saveStats } from './api.js';
 import { GEAR_BONUS_FIELDS, GEAR_FIELDS, GEAR_REQ_FIELDS, MONSTER_FIELDS, describeStatChanges, sanitizeStatOverrides, countStatOverrides, countStatDefaults } from '../../supabase/functions/_shared/statBounds.js';
+import { describeBalance } from './balanceAudit.js';
 import { esc } from './view.js';
 
 const PAGE = 60;
@@ -24,6 +25,7 @@ const SECTIONS = [
   ['monsters', 'Monsters'],
   ['gear', 'Gear'],
   ['drops', 'Drops'],
+  ['gaps', 'Gaps'],
 ];
 const NOUN = { monsters: 'monster', gear: 'gear', drops: 'monster' };
 
@@ -41,13 +43,23 @@ function loadCatalog() {
       }),
     ]).then(([cat, mon, srv, thumbs]) => {
       const defs = mon.DEFS;
-      const monsters = cat.MONSTERS.filter((m) => defs[m.id]).map((m) => {
+      const sheet = describeBalance(defs);
+      const monsters = cat.MONSTERS.map((m) => {
         const d = defs[m.id];
         const server = srv.STATS[m.id];
-        const base = { hp: d.hp, dmg: d.dmg, speed: d.speed, aggro: d.aggro, level: m.level, goldMin: d.gold?.[0], goldMax: d.gold?.[1] };
+        const base = d
+          ? { hp: d.hp, dmg: d.dmg, speed: d.speed, aggro: d.aggro, level: m.level, goldMin: d.gold?.[0], goldMax: d.gold?.[1] }
+          : { level: m.level };
         if (server?.respawn != null) base.respawn = server.respawn;
-        return { id: m.id, name: m.name, sub: `Lv ${m.level}`, thumb: { kind: 'monster', id: m.id }, base };
+        return { id: m.id, name: m.name, sub: m.level == null ? '' : `Lv ${m.level}`, thumb: { kind: 'monster', id: m.id }, base, dossier: sheet.monsters[m.id] };
       });
+      for (const [id, d] of Object.entries(defs)) {
+        if (monsters.some((m) => m.id === id)) continue;
+        const base = { hp: d.hp, dmg: d.dmg, speed: d.speed, aggro: d.aggro, goldMin: d.gold?.[0], goldMax: d.gold?.[1] };
+        const server = srv.STATS[id];
+        if (server?.respawn != null) base.respawn = server.respawn;
+        monsters.push({ id, name: d.name || id, sub: 'Missing from the catalog', thumb: { kind: 'monster', id }, base, dossier: sheet.monsters[id] });
+      }
       const thumbOfGear = (g) => ({ kind: g?.type === 'weapon' ? 'weapon' : 'armor', id: g?.id });
       const gear = cat.GEAR.map((g) => {
         const base = {};
@@ -59,7 +71,7 @@ function loadCatalog() {
         // The Smithing level to see and forge it: only pieces the forge makes have one.
         const forged = !g.found && Object.keys(g.recipe || {}).length > 0;
         if (forged) base.reqSmith = Number(g.reqSmith) || 1;
-        return { id: g.id, name: g.name, type: g.type === 'weapon' ? 'weapon' : 'armor', sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base };
+        return { id: g.id, name: g.name, type: g.type === 'weapon' ? 'weapon' : 'armor', sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base, dossier: sheet.gear[g.id] };
       });
       const names = new Map(cat.MONSTERS.map((m) => [m.id, m.name]));
       const monsterThumb = new Map(monsters.map((m) => [m.id, m.thumb]));
@@ -68,10 +80,13 @@ function loadCatalog() {
         if (!groups.has(type)) groups.set(type, { id: type, name: names.get(type) || type, sub: '', thumb: monsterThumb.get(type) || { kind: 'monster', id: type }, rows: [] });
         return groups.get(type);
       };
+      for (const m of cat.MONSTERS) group(m.id);
+      for (const id of Object.keys(defs)) group(id);
       for (const [type, list] of Object.entries(cat.DROPS)) {
         for (const d of list) {
           const known = cat.MATERIALS[d.id];
-          group(type).rows.push({ section: 'drops', item: d.id, name: known?.name || d.id, kind: 'Part', thumb: { kind: known ? 'material' : 'good', id: d.id }, base: d.chance });
+          const note = sheet.dropNotes[type]?.[d.id] || '';
+          group(type).rows.push({ section: 'drops', item: d.id, name: known?.name || d.id, kind: 'Part', note, thumb: { kind: known ? 'material' : 'good', id: d.id }, base: d.chance });
         }
       }
       for (const [type, list] of Object.entries(cat.GEAR_DROPS)) {
@@ -80,8 +95,8 @@ function loadCatalog() {
           group(type).rows.push({ section: 'gearDrops', item: d.id, name: g?.name || d.id, kind: 'Gear', thumb: thumbOfGear(g || { id: d.id }), base: d.chance });
         }
       }
-      const drops = [...groups.values()].map((g) => ({ ...g, sub: `${g.rows.length} drop${g.rows.length === 1 ? '' : 's'}` }));
-      return { monsters, gear, drops, thumbs };
+      const drops = [...groups.values()].map((g) => ({ ...g, sub: `${g.rows.length} drop${g.rows.length === 1 ? '' : 's'}`, dossier: sheet.monsters[g.id] }));
+      return { monsters, gear, drops, gaps: sheet.gaps, thumbs };
     });
   }
   return catalogPromise;
@@ -102,7 +117,7 @@ export async function mountBalance(stage, session) {
     root.innerHTML = `<p class="empty">${esc(err.message || 'The balance could not be loaded.')}</p>`;
     return;
   }
-  const ui = { section: 'monsters', q: '', type: 'all', changedOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '' };
+  const ui = { section: 'monsters', q: '', type: 'all', changedOnly: false, gapsOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '' };
   let saved = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
   let log = server.log || [];
@@ -159,12 +174,19 @@ export async function mountBalance(stage, session) {
     return c.sub || '';
   };
 
+  function blobOf(c) {
+    const rows = (c.rows || []).map((r) => `${r.name} ${r.item || ''} ${r.note || ''}`).join(' ');
+    const d = c.dossier;
+    return `${c.name} ${c.id} ${subOf(c)} ${rows} ${(d?.lines || []).join(' ')} ${(d?.gaps || []).join(' ')}`;
+  }
+
   function cards() {
     const q = ui.q.trim().toLowerCase();
-    const list = cat[ui.section].filter((c) => {
+    const list = (cat[ui.section] || []).filter((c) => {
       if (ui.section === 'gear' && ui.type !== 'all' && c.type !== ui.type) return false;
-      if (q && !`${c.name} ${c.id} ${subOf(c)}`.toLowerCase().includes(q)) return false;
+      if (q && !blobOf(c).toLowerCase().includes(q)) return false;
       if (ui.changedOnly && !editsOf(c) && !defaultsOf(c)) return false;
+      if (ui.gapsOnly && !c.dossier?.gaps?.length) return false;
       return true;
     });
     // Monsters run from the lowest level to the highest.
@@ -202,7 +224,19 @@ export async function mountBalance(stage, session) {
     return list.find((c) => c.id === cur) || list[0];
   }
 
+  function gapsHtml() {
+    const q = ui.q.trim().toLowerCase();
+    const list = cat.gaps.filter((g) => !q || `${g.section} ${g.id} ${g.text}`.toLowerCase().includes(q));
+    if (!list.length) return '<p class="empty">Nothing is missing.</p>';
+    const body = list.slice(0, ui.shown).map((g) => `<button type="button" class="bal-card" data-bal="goto" data-v="${esc(g.section)}" data-id="${esc(g.id)}">
+        <span class="bal-card-text"><b>${esc(g.section)}</b><small>${esc(g.text)}</small></span>
+      </button>`).join('');
+    const more = list.length > ui.shown ? `<button type="button" class="act bal-more-btn" data-bal="more">Show more (${list.length - ui.shown} left)</button>` : '';
+    return `${body}${more}<p class="bal-count">${Math.min(ui.shown, list.length)} of ${list.length}</p>`;
+  }
+
   function listHtml() {
+    if (ui.section === 'gaps') return gapsHtml();
     const list = cards();
     const sel = ensureSel(list);
     ui.sel[ui.section] = sel?.id;
@@ -250,7 +284,7 @@ export async function mountBalance(stage, session) {
     const changed = v != null && v !== dflt;
     return `<div class="bal-drop${changed ? ' changed' : ''}">
       ${thumbHtml(r.thumb, r.name, 96)}
-      <span class="bal-drop-text"><b>${esc(r.name)}</b><small>${esc(r.kind)} · ${defaultLine(def == null ? null : def * 100, r.base * 100, '%')}</small></span>
+      <span class="bal-drop-text"><b>${esc(r.name)}</b><small>${esc(r.kind)}${r.note ? ` · ${esc(r.note)}` : ''} · ${defaultLine(def == null ? null : def * 100, r.base * 100, '%')}</small></span>
       <span class="bal-field-row">
         <input class="bal-in${changed ? ' changed' : ''}" type="number" inputmode="decimal" min="0" max="100" step="0.1" data-sec="${r.section}" data-id="${esc(card.id)}" data-f="${esc(r.item)}" data-pct="1" data-base="${dflt}" value="${v == null ? '' : esc(fmt(v * 100))}" placeholder="${esc(fmt(dflt * 100))}" aria-label="${esc(r.name)} drop chance percent" />
         <span class="bal-unit">%</span>
@@ -259,8 +293,17 @@ export async function mountBalance(stage, session) {
     </div>`;
   }
 
+  function dossierHtml(card) {
+    const d = card?.dossier;
+    if (!d?.lines?.length && !d?.gaps?.length) return '';
+    const lines = (d.lines || []).map((line) => `<p class="bal-lore">${esc(line)}</p>`).join('');
+    const holes = (d.gaps || []).length ? `<ul class="bal-gaps">${d.gaps.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>` : '';
+    return `<div class="bal-dossier">${lines}${holes}</div>`;
+  }
+
   function detailHtml() {
-    const card = cat[ui.section].find((c) => c.id === ui.sel[ui.section]);
+    if (ui.section === 'gaps') return '<p class="empty">Each line is something the catalog does not finish. Open it to see that creature, drop, or piece.</p>';
+    const card = (cat[ui.section] || []).find((c) => c.id === ui.sel[ui.section]);
     if (!card) return '<p class="empty">Pick one from the list.</p>';
     const n = editsOf(card);
     const d = defaultsOf(card);
@@ -278,18 +321,19 @@ export async function mountBalance(stage, session) {
       const parts = card.rows.filter((r) => r.section === 'drops');
       const gearRows = card.rows.filter((r) => r.section === 'gearDrops');
       const block = (title, rows) => (rows.length ? `<h4>${title}</h4><div class="bal-drops">${rows.map((r) => dropRowHtml(card, r)).join('')}</div>` : '');
-      return `${head}${block('Parts', parts)}${block('Gear', gearRows)}`;
+      const empty = !parts.length && !gearRows.length ? '<p class="empty">No parts and no whole-gear drops. A kill still leaves bones.</p>' : '';
+      return `${head}${dossierHtml(card)}${block('Parts', parts)}${block('Gear', gearRows)}${empty}`;
     }
     const fields = ui.section === 'monsters' ? MONSTER_FIELDS : GEAR_FIELDS;
     const inputs = Object.entries(fields).filter(([, spec]) => !spec.req && !spec.bonus && !spec.smith).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
-    if (ui.section !== 'gear') return `${head}<div class="bal-fields">${inputs}</div>`;
+    if (ui.section !== 'gear') return `${head}${dossierHtml(card)}<div class="bal-fields">${inputs}</div>`;
     const reqs = Object.entries(fields).filter(([, spec]) => spec.req).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
     const bonuses = Object.entries(fields).filter(([, spec]) => spec.bonus).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
     const smith = card.base.reqSmith != null
       ? `<h4>Forging <small>Smithing level a hunter needs to see this piece at the forge and make it (1–99)</small></h4>
       <div class="bal-fields bal-smith">${fieldHtml(ui.section, card.id, 'reqSmith', fields.reqSmith, card.base.reqSmith)}</div>`
       : '<h4>Forging <small>not made at the forge (a drop or starter piece), so it has no Smithing level</small></h4>';
-    return `${head}<div class="bal-fields">${inputs}</div>
+    return `${head}${dossierHtml(card)}<div class="bal-fields">${inputs}</div>
       ${smith}
       <h4>Bonuses <small>added to the wearer's stats while it is worn (0 = none)</small></h4>
       <div class="bal-fields bal-bonus">${bonuses}</div>
@@ -312,14 +356,15 @@ export async function mountBalance(stage, session) {
   }
 
   function topHtml() {
-    const tabs = SECTIONS.map(([id, label]) => `<button type="button" class="chip${ui.section === id ? ' on' : ''}" data-bal="section" data-v="${id}">${label}</button>`).join('');
+    const tabs = SECTIONS.map(([id, label]) => `<button type="button" class="chip${ui.section === id ? ' on' : ''}" data-bal="section" data-v="${id}">${id === 'gaps' ? `Gaps (${cat.gaps.length})` : label}</button>`).join('');
     const type = ui.section === 'gear'
       ? `<select id="bal-type" aria-label="Gear type"><option value="all"${ui.type === 'all' ? ' selected' : ''}>All gear</option><option value="weapon"${ui.type === 'weapon' ? ' selected' : ''}>Weapons</option><option value="armor"${ui.type === 'armor' ? ' selected' : ''}>Armor</option></select>`
       : '';
     return `<div class="bal-seg">${tabs}</div>
       <input id="bal-q" type="search" placeholder="Search…" value="${esc(ui.q)}" autocomplete="off" spellcheck="false" aria-label="Search" />
       ${type}
-      <label class="bal-check"><input id="bal-changed" type="checkbox" ${ui.changedOnly ? 'checked' : ''} /> Changed only</label>`;
+      <label class="bal-check"><input id="bal-changed" type="checkbox" ${ui.changedOnly ? 'checked' : ''} /> Changed only</label>
+      <label class="bal-check"><input id="bal-gaps" type="checkbox" ${ui.gapsOnly ? 'checked' : ''} /> Missing only</label>`;
   }
 
   function draw() {
@@ -381,6 +426,12 @@ export async function mountBalance(stage, session) {
       drawSelection();
       return;
     }
+    if (el.id === 'bal-gaps') {
+      ui.gapsOnly = el.checked;
+      ui.shown = PAGE;
+      drawSelection();
+      return;
+    }
     if (el.id === 'bal-type') {
       ui.type = el.value;
       ui.shown = PAGE;
@@ -428,7 +479,21 @@ export async function mountBalance(stage, session) {
     if (!btn) return;
     event.stopPropagation();
     const act = btn.dataset.bal;
-    if (act === 'section') {
+    if (act === 'goto') {
+      const section = btn.dataset.v === 'drops' ? 'drops' : btn.dataset.v;
+      const id = btn.dataset.id;
+      ui.shown = PAGE;
+      if (cat[section]?.some((c) => c.id === id)) {
+        ui.section = section;
+        ui.sel[section] = id;
+        ui.pane = 'detail';
+      } else {
+        ui.section = 'drops';
+        ui.q = id;
+        ui.pane = 'list';
+      }
+      draw();
+    } else if (act === 'section') {
       ui.section = btn.dataset.v;
       ui.shown = PAGE;
       ui.pane = 'list';
