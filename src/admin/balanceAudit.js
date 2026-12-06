@@ -26,6 +26,19 @@ function qtyText(qty) {
   return qty[0] === qty[1] ? String(qty[0]) : `${qty[0]}–${qty[1]}`;
 }
 
+/** Average number of this part a kill is expected to leave. */
+function expectedCount(drop) {
+  const qty = drop.qty;
+  if (!Array.isArray(qty) || qty.length < 2 || drop.chance == null) return null;
+  return drop.chance * (Number(qty[0]) + Number(qty[1])) / 2;
+}
+
+function median(nums) {
+  const sorted = [...nums].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
 /** Who drops each part, and which pieces consume it. */
 function indexes() {
   const droppedBy = new Map();
@@ -118,8 +131,17 @@ export function describeBalance(defs = {}) {
     for (const g of made) {
       if (SPECIAL_GEAR[g.id]) lines.push(SPECIAL_GEAR[g.id]);
     }
+    const [goldLo, goldHi] = d?.gold || [];
+    const scan = [
+      d ? `${d.hp} hp` : '',
+      d ? `${d.dmg} dmg` : '',
+      d && goldLo != null ? `${goldLo}–${goldHi} gold` : '',
+      `${parts.length} part${parts.length === 1 ? '' : 's'}`,
+    ].filter(Boolean).join(' · ');
+    const links = [{ section: 'drops', id: m.id, label: 'Drop table' }];
+    for (const g of made) links.push({ section: 'gear', id: g.id, label: g.name });
     for (const text of rowGaps) push('monsters', m.id, `${m.name}: ${text}`);
-    monsters[m.id] = { lines, gaps: rowGaps, parts, whole, made: made.map((g) => g.id) };
+    monsters[m.id] = { lines, gaps: rowGaps, parts, whole, made: made.map((g) => g.id), scan, links };
   }
 
   for (const [id, d] of Object.entries(defs)) {
@@ -132,7 +154,33 @@ export function describeBalance(defs = {}) {
       parts: [],
       whole: [],
       made: [],
+      scan: `${d.hp} hp · ${d.dmg} dmg`,
+      links: [],
     };
+  }
+
+  // Health against creatures of a similar level, so a boss that is merely high level is not called out
+  // and one that is far tougher than its neighbors is.
+  const ranked = MONSTERS.filter((m) => defs[m.id] && m.level != null).map((m) => ({
+    id: m.id, name: m.name, level: m.level, hp: defs[m.id].hp, dmg: defs[m.id].dmg,
+  }));
+  for (const row of ranked) {
+    let peers = ranked.filter((p) => p.id !== row.id && p.level >= row.level * 0.6 && p.level <= row.level * 1.6);
+    if (peers.length < 3) {
+      peers = ranked.filter((p) => p.id !== row.id)
+        .sort((a, b) => Math.abs(a.level - row.level) - Math.abs(b.level - row.level) || a.level - b.level)
+        .slice(0, 5);
+    }
+    if (peers.length < 3 || !median(peers.map((p) => p.hp))) continue;
+    const ratio = row.hp / median(peers.map((p) => p.hp));
+    const lo = Math.min(...peers.map((p) => p.level));
+    const hi = Math.max(...peers.map((p) => p.level));
+    const line = `Health is ${Math.round(ratio * 10) / 10}× the median of ${peers.length} creatures from level ${lo} to ${hi}.`;
+    monsters[row.id].lines.push(line);
+    if (row.dmg > 0 && (ratio >= 2.5 || ratio <= 0.4)) {
+      monsters[row.id].gaps.push(line);
+      push('monsters', row.id, `${row.name}: ${line}`);
+    }
   }
 
   const gear = {};
@@ -168,8 +216,15 @@ export function describeBalance(defs = {}) {
     if (g.monster && !NOT_CREATURES.has(g.monster) && !monsterById(g.monster)) {
       rowGaps.push(`Attributed to “${g.monster}”, which is not a catalog monster.`);
     }
+    const links = [];
+    const source = g.monster && monsterById(g.monster);
+    if (source) links.push({ section: 'monsters', id: source.id, label: source.name });
+    if (drops[0]) links.push({ section: 'drops', id: drops[0].type, label: `Drops from ${drops[0].name}` });
+    const scan = g.type === 'weapon' && typeof g.item?.dmg === 'number'
+      ? `${g.item.dmg} dmg`
+      : (typeof g.def === 'number' ? `${g.def} def` : '');
     for (const text of rowGaps) push('gear', g.id, `${g.name}: ${text}`);
-    gear[g.id] = { lines, gaps: rowGaps, recipe, drops };
+    gear[g.id] = { lines, gaps: rowGaps, recipe, drops, links, scan };
   }
 
   for (const [id, mat] of Object.entries(MATERIALS)) {
@@ -185,13 +240,16 @@ export function describeBalance(defs = {}) {
     for (const d of list) {
       const qty = qtyText(d.qty);
       const uses = usedBy.get(d.id) || [];
+      const each = expectedCount(d);
       dropNotes[type][d.id] = [
         qty ? `×${qty}` : '',
         d.rate || '',
+        each == null ? '' : `~${Math.round(each * 10) / 10} a kill`,
         uses.length ? `used in ${uses.length} recipe${uses.length === 1 ? '' : 's'}` : 'no recipe uses it',
       ].filter(Boolean).join(' · ');
     }
   }
 
-  return { monsters, gear, dropNotes, gaps, sets: SETS.length };
+  const dropUses = Object.fromEntries([...usedBy].map(([id, uses]) => [id, uses.map((u) => ({ id: u.id, name: u.name }))]));
+  return { monsters, gear, dropNotes, dropUses, gaps, sets: SETS.length };
 }

@@ -86,7 +86,7 @@ function loadCatalog() {
         for (const d of list) {
           const known = cat.MATERIALS[d.id];
           const note = sheet.dropNotes[type]?.[d.id] || '';
-          group(type).rows.push({ section: 'drops', item: d.id, name: known?.name || d.id, kind: 'Part', note, thumb: { kind: known ? 'material' : 'good', id: d.id }, base: d.chance });
+          group(type).rows.push({ section: 'drops', item: d.id, name: known?.name || d.id, kind: 'Part', note, uses: sheet.dropUses[d.id] || [], thumb: { kind: known ? 'material' : 'good', id: d.id }, base: d.chance });
         }
       }
       for (const [type, list] of Object.entries(cat.GEAR_DROPS)) {
@@ -117,7 +117,7 @@ export async function mountBalance(stage, session) {
     root.innerHTML = `<p class="empty">${esc(err.message || 'The balance could not be loaded.')}</p>`;
     return;
   }
-  const ui = { section: 'monsters', q: '', type: 'all', changedOnly: false, gapsOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '' };
+  const ui = { section: 'monsters', q: '', type: 'all', kind: 'all', sort: 'level', changedOnly: false, gapsOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '' };
   let saved = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
   let log = server.log || [];
@@ -184,13 +184,29 @@ export async function mountBalance(stage, session) {
     const q = ui.q.trim().toLowerCase();
     const list = (cat[ui.section] || []).filter((c) => {
       if (ui.section === 'gear' && ui.type !== 'all' && c.type !== ui.type) return false;
+      if (ui.section === 'gear' && ui.kind !== 'all' && c.sub !== ui.kind) return false;
       if (q && !blobOf(c).toLowerCase().includes(q)) return false;
       if (ui.changedOnly && !editsOf(c) && !defaultsOf(c)) return false;
       if (ui.gapsOnly && !c.dossier?.gaps?.length) return false;
       return true;
     });
+    const numOf = (c, field) => Number(rowDraft(ui.section, c.id)[field] ?? rowDefault(ui.section, c.id)[field] ?? c.base[field]) || 0;
     // Monsters run from the lowest level to the highest.
     if (ui.section === 'monsters') list.sort((a, b) => levelOf(a) - levelOf(b) || a.name.localeCompare(b.name));
+    if (ui.section === 'monsters' && ui.sort && ui.sort !== 'level') {
+      list.sort((a, b) => {
+        if (ui.sort === 'name') return a.name.localeCompare(b.name);
+        if (ui.sort === 'gold') return numOf(a, 'goldMax') - numOf(b, 'goldMax') || a.name.localeCompare(b.name);
+        return numOf(a, ui.sort) - numOf(b, ui.sort) || a.name.localeCompare(b.name);
+      });
+    }
+    if (ui.section === 'gear' && ui.sort === 'power') {
+      list.sort((a, b) => (numOf(b, 'dmg') || numOf(b, 'def')) - (numOf(a, 'dmg') || numOf(a, 'def')) || a.name.localeCompare(b.name));
+    } else if (ui.section === 'gear' && ui.sort === 'smith') {
+      list.sort((a, b) => smithOf(a) - smithOf(b) || a.name.localeCompare(b.name));
+    } else if (ui.section === 'gear' && ui.sort === 'name') {
+      list.sort((a, b) => a.name.localeCompare(b.name));
+    }
     return list;
   }
 
@@ -245,7 +261,7 @@ export async function mountBalance(stage, session) {
       const n = editsOf(c);
       return `<button type="button" class="bal-card${c.id === sel.id ? ' on' : ''}" data-bal="pick" data-id="${esc(c.id)}">
         ${thumbHtml(c.thumb, c.name, 96)}
-        <span class="bal-card-text"><b>${esc(c.name)}</b><small>${esc(subOf(c))}</small></span>
+        <span class="bal-card-text"><b>${esc(c.name)}</b><small>${esc(subOf(c))}</small>${c.dossier?.scan ? `<small class="bal-scan">${esc(c.dossier.scan)}</small>` : ''}</span>
         <span class="bal-badge" ${n ? '' : 'hidden'}>${n ? `${n} edited` : ''}</span>
         ${defaultsOf(c) ? '<span class="bal-def" title="Has its own defaults">default set</span>' : ''}
       </button>`;
@@ -290,15 +306,17 @@ export async function mountBalance(stage, session) {
         <span class="bal-unit">%</span>
         <button type="button" class="bal-undo" data-bal="reset-field" data-sec="${r.section}" data-id="${esc(card.id)}" data-f="${esc(r.item)}" title="Back to the built-in value" aria-label="Reset ${esc(r.name)}">↺</button>
       </span>
+      ${(r.uses || []).slice(0, 3).map((u) => `<button type="button" class="chip" data-bal="goto" data-v="gear" data-id="${esc(u.id)}">${esc(u.name)}</button>`).join('')}
     </div>`;
   }
 
   function dossierHtml(card) {
     const d = card?.dossier;
-    if (!d?.lines?.length && !d?.gaps?.length) return '';
+    if (!d?.lines?.length && !d?.gaps?.length && !d?.links?.length) return '';
     const lines = (d.lines || []).map((line) => `<p class="bal-lore">${esc(line)}</p>`).join('');
     const holes = (d.gaps || []).length ? `<ul class="bal-gaps">${d.gaps.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>` : '';
-    return `<div class="bal-dossier">${lines}${holes}</div>`;
+    const links = (d.links || []).map((link) => `<button type="button" class="chip" data-bal="goto" data-v="${esc(link.section)}" data-id="${esc(link.id)}">${esc(link.label)}</button>`).join('');
+    return `<div class="bal-dossier">${lines}${holes}${links ? `<div class="bal-links">${links}</div>` : ''}</div>`;
   }
 
   function detailHtml() {
@@ -307,11 +325,15 @@ export async function mountBalance(stage, session) {
     if (!card) return '<p class="empty">Pick one from the list.</p>';
     const n = editsOf(card);
     const d = defaultsOf(card);
+    const order = cards();
+    const at = order.findIndex((c) => c.id === card.id);
     const head = `<div class="bal-hero">
         <button type="button" class="act quiet bal-back" data-bal="back">← Back</button>
         ${thumbHtml(card.thumb, card.name, 192, true)}
         <div class="bal-hero-text"><h3>${esc(card.name)}</h3><small>${esc(card.id)} · ${esc(subOf(card))}</small>
           <div class="bal-hero-acts">
+            <button type="button" class="act quiet" data-bal="step" data-v="-1" ${at <= 0 ? 'disabled' : ''}>Previous</button>
+            <button type="button" class="act quiet" data-bal="step" data-v="1" ${at < 0 || at >= order.length - 1 ? 'disabled' : ''}>Next</button>
             <button type="button" class="act" data-bal="make-default" ${n ? '' : 'disabled'} title="Keep these numbers as this ${NOUN[ui.section]}'s defaults">Make these the new default</button>
             <button type="button" class="act quiet" data-bal="reset-row" ${n ? '' : 'disabled'}>Reset to default</button>
             <button type="button" class="act quiet" data-bal="restore-row" ${d || n ? '' : 'disabled'}>Restore original</button>
@@ -360,9 +382,23 @@ export async function mountBalance(stage, session) {
     const type = ui.section === 'gear'
       ? `<select id="bal-type" aria-label="Gear type"><option value="all"${ui.type === 'all' ? ' selected' : ''}>All gear</option><option value="weapon"${ui.type === 'weapon' ? ' selected' : ''}>Weapons</option><option value="armor"${ui.type === 'armor' ? ' selected' : ''}>Armor</option></select>`
       : '';
+    const kinds = ui.section === 'gear'
+      ? [...new Set(cat.gear.map((g) => g.sub).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+      : [];
+    const kind = kinds.length
+      ? `<select id="bal-kind" aria-label="Gear kind"><option value="all"${ui.kind === 'all' ? ' selected' : ''}>All kinds</option>${kinds.map((k) => `<option value="${esc(k)}"${ui.kind === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>`
+      : '';
+    const sort = ui.section === 'monsters' || ui.section === 'gear'
+      ? `<select id="bal-sort" aria-label="Sort">${(ui.section === 'monsters'
+        ? [['level', 'Level'], ['hp', 'Health'], ['dmg', 'Damage'], ['gold', 'Gold'], ['name', 'Name']]
+        : [['', 'Catalog order'], ['name', 'Name'], ['power', 'Power'], ['smith', 'Smithing']]
+      ).map(([id, label]) => `<option value="${id}"${ui.sort === id ? ' selected' : ''}>${label}</option>`).join('')}</select>`
+      : '';
     return `<div class="bal-seg">${tabs}</div>
-      <input id="bal-q" type="search" placeholder="Search…" value="${esc(ui.q)}" autocomplete="off" spellcheck="false" aria-label="Search" />
+      <input id="bal-q" type="search" placeholder="Search name, part, habitat…" value="${esc(ui.q)}" autocomplete="off" spellcheck="false" aria-label="Search" />
       ${type}
+      ${kind}
+      ${sort}
       <label class="bal-check"><input id="bal-changed" type="checkbox" ${ui.changedOnly ? 'checked' : ''} /> Changed only</label>
       <label class="bal-check"><input id="bal-gaps" type="checkbox" ${ui.gapsOnly ? 'checked' : ''} /> Missing only</label>`;
   }
@@ -416,6 +452,14 @@ export async function mountBalance(stage, session) {
     const el = event.target;
     if (el.id === 'bal-q') {
       ui.q = el.value;
+      ui.shown = PAGE;
+      clearTimeout(root._balSearch);
+      root._balSearch = setTimeout(() => drawSelection(), 80);
+      return;
+    }
+    if (el.id === 'bal-sort' || el.id === 'bal-kind') {
+      if (el.id === 'bal-sort') ui.sort = el.value;
+      else ui.kind = el.value;
       ui.shown = PAGE;
       drawSelection();
       return;
@@ -479,7 +523,15 @@ export async function mountBalance(stage, session) {
     if (!btn) return;
     event.stopPropagation();
     const act = btn.dataset.bal;
-    if (act === 'goto') {
+    if (act === 'step') {
+      const list = cards();
+      const i = list.findIndex((c) => c.id === ui.sel[ui.section]);
+      const next = list[i + Number(btn.dataset.v)];
+      if (!next) return;
+      ui.sel[ui.section] = next.id;
+      ui.pane = 'detail';
+      drawSelection();
+    } else if (act === 'goto') {
       const section = btn.dataset.v === 'drops' ? 'drops' : btn.dataset.v;
       const id = btn.dataset.id;
       ui.shown = PAGE;
@@ -493,8 +545,10 @@ export async function mountBalance(stage, session) {
         ui.pane = 'list';
       }
       draw();
-    } else if (act === 'section') {
+    } else     if (act === 'section') {
       ui.section = btn.dataset.v;
+      if (ui.section === 'monsters' && !['level', 'hp', 'dmg', 'gold', 'name'].includes(ui.sort)) ui.sort = 'level';
+      if (ui.section === 'gear' && !['', 'name', 'power', 'smith'].includes(ui.sort)) ui.sort = '';
       ui.shown = PAGE;
       ui.pane = 'list';
       draw();

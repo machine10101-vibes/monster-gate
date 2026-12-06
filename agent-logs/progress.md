@@ -2292,3 +2292,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - A Gaps list names the holes. Class kits and legend swords are not treated as missing monsters. The one-time Orc Scout Blade (40%) is shown even though it is not on the editable gear-drop table.
 - Holes still in the data, now visible: Gate Slime, Void Slime, Thorn Boar, Gate Wraith, and Orc Scout have no unique parts. Holy Dust, Demon Ash, and the four Oasis Croc parts drop but no recipe uses them.
 - Verification: `npm test` 1384/1384; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). No persistence change.
+
+## 2026-12-06 UTC — Balance sheet is faster to scan
+- List cards show health, damage, gold, and part count (or damage/defense for gear) so a page can be read without opening each card.
+- Each dossier links to the drop table, the gear made from that creature, and the creature a piece comes from. A drop row links to the recipes that use it, and shows the expected count per kill.
+- Previous and Next walk the current filter. Monsters can be sorted by level, health, damage, gold, or name. Gear can be filtered by kind and sorted by power or Smithing. Search waits a moment before redrawing.
+- A creature whose health is at least 2.5× or at most 0.4× the median of similar-level creatures is listed under Gaps. On the live catalog that is Tyrant Rex and Sand Spine Worm.
+- Verification: `npm test` 1384/1384; `npm run build` ok. The guild-master screen was not opened in a browser.

@@ -34,6 +34,12 @@ test('the balance audit covers every monster, every drop and every piece of gear
   assert.ok(blade.lines.some((line) => /not on the editable gear-drop table/.test(line)));
   assert.equal(blade.gaps.some((line) => /not on that creature/.test(line)), false, 'the special orc blade is not a false hole');
   assert.equal(sheet.gaps.some((g) => /starter|legend/.test(g.text)), false, 'class kits and legend swords are sources, not missing monsters');
+  const budge = sheet.monsters.budgedragon;
+  assert.ok(budge.links.some((link) => link.section === 'drops' && link.id === 'budgedragon'));
+  assert.ok(budge.links.some((link) => link.section === 'gear' && link.id === 'budgeblade'));
+  assert.ok(sheet.gear.budgeblade.links.some((link) => link.section === 'monsters' && link.id === 'budgedragon'));
+  assert.match(sheet.dropNotes.budgedragon.budgescale, /a kill/);
+  assert.ok(sheet.dropUses.budgescale.some((use) => use.id === 'budgeblade'));
 });
 
 test('a combat creature missing from the catalog is a hole, and a part with no recipe is a hole', () => {
@@ -47,6 +53,17 @@ test('a combat creature missing from the catalog is a hole, and a part with no r
     return dropped && !used;
   });
   if (unused) assert.ok(sheet.gaps.some((g) => g.id === unused && /no recipe uses it/.test(g.text)), unused);
+  const tough = describeBalance({
+    slime: { hp: 20, dmg: 2, speed: 1, aggro: 1, gold: [1, 2] },
+    voidslime: { hp: 22, dmg: 3, speed: 1, aggro: 1, gold: [1, 2] },
+    boar: { hp: 400, dmg: 3, speed: 1, aggro: 1, gold: [1, 2] },
+    wraith: { hp: 24, dmg: 2, speed: 1, aggro: 1, gold: [1, 2] },
+    budgedragon: { hp: 28, dmg: 4, speed: 1, aggro: 1, gold: [1, 2] },
+    orcscout: { hp: 30, dmg: 4, speed: 1, aggro: 1, gold: [1, 2] },
+  });
+  assert.ok(tough.monsters.boar.lines.some((line) => /Health is .*× the median/.test(line)));
+  assert.ok(tough.gaps.some((g) => g.id === 'boar' && /median/.test(g.text)), 'a creature far tougher than its neighbors is a gap');
+  assert.equal(tough.gaps.some((g) => g.id === 'slime' && /median/.test(g.text)), false);
 });
 
 test('the balance sheet shows the dossier, the drop quantity, and the gaps list', () => {
@@ -59,4 +76,8 @@ test('the balance sheet shows the dossier, the drop quantity, and the gaps list'
   assert.match(bal, /No parts and no whole-gear drops/);
   assert.match(bal, /for \(const m of cat\.MONSTERS\) group\(m\.id\)/);
   assert.match(bal, /r\.note/);
+  assert.match(bal, /class="bal-scan"/);
+  assert.match(bal, /data-bal="step"/);
+  assert.match(bal, /id="bal-sort"/);
+  assert.match(bal, /setTimeout\(\(\) => drawSelection\(\), 80\)/);
 });
