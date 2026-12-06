@@ -61,6 +61,8 @@ const STYLES = {
   plaguearrow: { c1: 0x8a4ad0, size: 1.7, trail: [0x7a3ac8, 0.28, 0.5], sparks: [0xd7ffb0, 0x9a5ae0, 0x6dce4a], rate: 48, smoke: true, smokeCol: 0x2c4a2a, arrow: { tip: 0xb8ff7a, fletch: 0x8a4ad0, thick: 1.5 } },
   aimedshot: { c1: 0xffd23f, size: 1.5, trail: [0xffd23f, 0.2, 0.28], sparks: [0xffffff, 0xffd23f], rate: 28, arrow: { tip: 0xfff0b0, fletch: 0xffd23f, thick: 1.2 } },
   snipe: { c1: 0x8fe4ff, size: 1.8, trail: [0xaee9ff, 0.26, 0.5], sparks: [0xffffff, 0x8fe4ff], rate: 36, arrow: { tip: 0xffffff, fletch: 0x8fe4ff, thick: 1.3 } },
+  multishot: { c1: 0xffe9b0, size: 1.1, trail: [0xffe9b0, 0.16, 0.26], sparks: [0xffffff, 0xffe9b0], rate: 20, arrow: { tip: 0xffffff, fletch: 0xffc04a } },
+  heartseeker: { c1: 0xff4a6a, size: 2.2, trail: [0xff4a6a, 0.34, 0.6], sparks: [0xffffff, 0xff8aa0, 0xff4a6a], rate: 60, light: 0xff4a6a, arrow: { tip: 0xffffff, fletch: 0xff4a6a, thick: 1.6 } },
   arrow: { c1: 0xfff2d0, size: 0, trail: [0xfff2d0, 0.09, 0.14], rate: 0, arrow: { tip: 0xdfe6ee, fletch: 0xf2efe6 } },
   stone: { c1: 0xd9c9a0, size: 0, trail: [0xd9c9a0, 0.12, 0.2], rate: 0 },
   holybolt: { core: 0xfffef6, c1: 0xffe08a, size: 2.3, trail: [0xffe9a0, 0.42, 0.34], sparks: HOLY, rate: 58, light: 0xffe08a, coreSize: 0.3 },
@@ -643,18 +645,49 @@ export function focusPos(p) {
  * line of fire, converging on the hunter's aim; the old chest point otherwise.
  */
 export function spellMuzzle(p, ahead = 0.6, height = 1.2) {
+  return muzzleAt(p, holdsFocus(p) ? focusPos(p) : null, ahead, height);
+}
+
+/** Run a part of an effect a beat later, on the effects clock. */
+function later(game, delay, fn) {
+  game.vfx.add({ update: (dt, self) => (self.t < delay ? true : (fn(), false)) });
+}
+
+/** A bow's arrow rest or a crossbow's nose, in the frame of the hand that holds it; null with neither in hand. */
+function shotPoint(p) {
+  if (!p.model?.heldSlot) return null;
+  const held = String(p.heldKind || '');
+  if (/crossbow|gun/.test(held)) return p.heldTipZ > 0 ? [0, 0, p.heldTipZ * 0.96] : null;
+  return /bow/.test(held) ? [0.03, 0.1, 0.14] : null;
+}
+
+/** Where the arrow sits on the hunter's bow (or the nose of their crossbow); the hand itself for anyone else. */
+export function bowPos(p) {
+  const at = shotPoint(p);
+  if (!at) return handPos(p);
+  p.obj.updateMatrixWorld(true);
+  tmpV.set(at[0], at[1], at[2]);
+  p.model.heldSlot.localToWorld(tmpV);
+  return { x: tmpV.x, y: tmpV.y, z: tmpV.z };
+}
+
+/** Where a skill's arrow leaves the archer and which way it flies: off the bow in their hand, down their aim. */
+export function arrowMuzzle(p, ahead = 0.55, height = 1.2) {
+  return muzzleAt(p, shotPoint(p) ? bowPos(p) : null, ahead, height);
+}
+
+function muzzleAt(p, h, ahead, height) {
   const f = p.facing;
   const out = { x: p.pos.x + f.x * ahead, y: p.pos.y + height, z: p.pos.z + f.z * ahead, dx: f.x, dz: f.z };
-  if (!holdsFocus(p)) return out;
-  const h = focusPos(p);
+  if (!h) return out;
   const rx = h.x - p.pos.x;
   const rz = h.z - p.pos.z;
   const along = rx * f.x + rz * f.z;
   const side = rx * f.z - rz * f.x;
   const up = h.y - p.pos.y;
   if (!Number.isFinite(along + side + up) || along < 0.3 || along > 2.8 || Math.abs(side) > 0.9 || up < 0.6 || up > 2.0) return out;
-  // The bolt starts at the focus but never far off the hunter's line or out of a foe's height, so a sweep caught
-  // a frame early or late still flies true; what is left of the offset closes within a few strides.
+  // The shot starts at the focus or the bow but never far off the hunter's line or out of a foe's height, so a
+  // sweep caught a frame early or late still flies true; what is left of the offset closes within a few strides.
   const off = Math.max(-0.25, Math.min(0.25, side));
   out.x = p.pos.x + f.x * along + f.z * off;
   out.y = p.pos.y + Math.max(0.95, Math.min(1.45, up));
@@ -695,8 +728,10 @@ const FLOURISH = {
   whirlwind: [0xffb347, 'B'], bloodstorm: [0xff3a3a, 'B'], execute: [0xff5a3a, 'B'],
   earthquake: [0xffc070, 'B'], warcry: [0xffd27a, 'B'],
   callwolf: [0xffd27a, 'L'], packtactics: [0xffd27a, 'L'], howl: [0xffe0a0, 'B'],
-  poisonvolley: [0x8fe35a, 'R'], toxiccloud: [0x8fe35a, 'R'], plaguearrow: [0x9a5ae0, 'R'],
+  poisonvolley: [0x8fe35a, 'R'], toxiccloud: [0x8fe35a, 'L'], plaguearrow: [0x9a5ae0, 'R'],
   aimedshot: [0xfff2c0, 'R'], snipe: [0xfff2c0, 'R'], markedprey: [0xff5a5a, 'L'],
+  multishot: [0xffe9b0, 'R'], heartseeker: [0xff4a6a, 'R'], rainofarrows: [0xfff2c0, 'R'], disengage: [0xbfeaff, 'B'],
+  venomburst: [0x8fe35a, 'L'], blightstorm: [0x8fe35a, 'L'], callofthewild: [0xffd27a, 'B'], wildhunt: [0xff7a3a, 'B'],
   fireball: [0xff8a1e, 'R'], flamewave: [0xff7a1e, 'B'], meteor: [0xff5a1a, 'B'],
   blink: [0x9fd8ff, 'B'], arcanemissiles: [0xb46aff, 'R'], absolutezero: [0xe6f8ff, 'B'],
   frostbolt: [0x9fe0ff, 'R'], icenova: [0xbfeaff, 'B'], glacier: [0x9fe0ff, 'B'],
@@ -723,7 +758,7 @@ function handWorld(p, side) {
 function launch(game, p, color, kind) {
   const v = game.vfx;
   const f = p.facing;
-  const h = focusPos(p);
+  const h = shotPoint(p) ? bowPos(p) : focusPos(p);
   const gy = p.pos.y + 0.08;
   v.ring(p.pos.x, gy, p.pos.z, { color, r0: 0.3, r1: 1.7, life: 0.45, thick: 0.08, fill: 0.18 });
   v.ring(p.pos.x, gy + 0.02, p.pos.z, { color: 0xffffff, r0: 0.2, r1: 1.1, life: 0.3, thick: 0.12, delay: 0.05 });
@@ -1094,7 +1129,7 @@ export const SKILLFX = {
 
   poisonvolley(game, p) {
     const v = game.vfx;
-    const h = handPos(p);
+    const h = bowPos(p);
     v.glow(h.x, h.y, h.z, 0x8fe35a, 2.2, 0.2, { grow: 0.6 });
     v.ring(h.x + p.facing.x * 0.4, h.y, h.z + p.facing.z * 0.4, { axis: p.facing, color: 0x8fe35a, r0: 0.1, r1: 1.0, life: 0.22, thick: 0.2 });
     v.sparks(h.x, h.y, h.z, TOXIN, 8, 3, 0.07, 0.5, 2);
@@ -1103,7 +1138,7 @@ export const SKILLFX = {
 
   aimedshot(game, p) {
     const v = game.vfx;
-    const h = handPos(p);
+    const h = bowPos(p);
     const f = p.facing;
     v.ring(h.x + f.x * 0.5, h.y, h.z + f.z * 0.5, { axis: f, color: 0xffd23f, r0: 1.1, r1: 0.1, life: 0.22, thick: 0.18, ease: 'lin' });
     v.ring(h.x + f.x * 0.5, h.y, h.z + f.z * 0.5, { axis: f, color: 0xffffff, r0: 0.1, r1: 1.4, life: 0.25, thick: 0.15, delay: 0.1 });
@@ -1114,7 +1149,7 @@ export const SKILLFX = {
 
   snipe(game, p) {
     const v = game.vfx;
-    const h = handPos(p);
+    const h = bowPos(p);
     const f = p.facing;
     v.ring(h.x + f.x * 0.5, h.y, h.z + f.z * 0.5, { axis: f, color: 0xaee9ff, r0: 1.4, r1: 0.1, life: 0.26, thick: 0.18, ease: 'lin' });
     v.ring(h.x + f.x * 0.6, h.y, h.z + f.z * 0.6, { axis: f, color: 0xffffff, r0: 0.1, r1: 2.0, life: 0.3, thick: 0.12, delay: 0.12 });
@@ -1127,11 +1162,155 @@ export const SKILLFX = {
 
   plaguearrow(game, p) {
     const v = game.vfx;
-    const h = handPos(p);
+    const h = bowPos(p);
     v.glow(h.x, h.y, h.z, 0x9a5ae0, 2.6, 0.26, { grow: 0.6 });
     v.glow(h.x, h.y, h.z, 0x8fe35a, 1.6, 0.2, { grow: 0.5 });
     v.sparks(h.x, h.y, h.z, [0xd7ffb0, 0x9a5ae0, 0x6dce4a], 10, 3, 0.07, 0.6, -1);
     launch(game, p, 0x9a5ae0, 'toxin');
+  },
+
+  multishot(game, p) {
+    const v = game.vfx;
+    const h = bowPos(p);
+    const f = p.facing;
+    const base = Math.atan2(f.x, f.z);
+    // A flat fan of five flashes off the bow, one down each arrow's line.
+    for (let i = -2; i <= 2; i++) {
+      const a = base + i * 0.2;
+      const dx = Math.sin(a);
+      const dz = Math.cos(a);
+      v.streak({ x: h.x, y: h.y, z: h.z }, { x: h.x + dx * 3.2, y: h.y, z: h.z + dz * 3.2 }, { color: i ? 0xffe9b0 : 0xffffff, width: 0.07, life: 0.16 });
+      v.spark(h.x, h.y, h.z, dx * 9, R(0, 1), dz * 9, 0xfff2c0, 0.05, 0.3, 2, 1);
+    }
+    v.ring(h.x + f.x * 0.3, h.y, h.z + f.z * 0.3, { color: 0xffe9b0, r0: 0.2, r1: 1.6, life: 0.24, thick: 0.1 });
+    v.glow(h.x, h.y, h.z, 0xffe9b0, 2.4, 0.2, { grow: 0.6 });
+    launch(game, p, 0xffe9b0, 'wind');
+  },
+
+  heartseeker(game, p) {
+    const v = game.vfx;
+    const h = bowPos(p);
+    const f = p.facing;
+    // The air folds in on the arrowhead, then tears open down the whole line of the shot.
+    for (let i = 0; i < 3; i++) v.ring(h.x + f.x * (0.4 + i * 0.5), h.y, h.z + f.z * (0.4 + i * 0.5), { axis: f, color: i === 1 ? 0xffffff : 0xff4a6a, r0: 1.6 - i * 0.3, r1: 0.08, life: 0.2, thick: 0.16, ease: 'lin', delay: i * 0.02 });
+    for (let i = 0; i < 4; i++) v.ring(h.x + f.x * (1 + i * 1.6), h.y, h.z + f.z * (1 + i * 1.6), { axis: f, color: i % 2 ? 0xffd0d8 : 0xff4a6a, r0: 0.1, r1: 1.5 + i * 0.3, life: 0.3, thick: 0.1, delay: 0.1 + i * 0.03 });
+    v.streak({ x: h.x, y: h.y, z: h.z }, { x: h.x + f.x * 22, y: h.y, z: h.z + f.z * 22 }, { color: 0xffffff, width: 0.24, life: 0.22 });
+    v.streak({ x: h.x, y: h.y, z: h.z }, { x: h.x + f.x * 22, y: h.y, z: h.z + f.z * 22 }, { color: 0xff4a6a, width: 0.5, life: 0.36 });
+    v.glow(h.x, h.y, h.z, 0xffffff, 2.6, 0.16, { grow: 0.6 });
+    v.glow(h.x, h.y, h.z, 0xff4a6a, 4.2, 0.4, { grow: 0.6 });
+    v.sparks(h.x, h.y, h.z, [0xffffff, 0xff8aa0, 0xff4a6a], 16, 7, 0.06, 0.5, 3);
+    // The release kicks dust back past the archer.
+    v.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xffd0d8, r0: 0.4, r1: 2.6, life: 0.4, thick: 0.1, fill: 0.12 });
+    for (let i = 0; i < v.n(8); i++) v.spark(p.pos.x + R(-0.3, 0.3), p.pos.y + 0.15, p.pos.z + R(-0.3, 0.3), -f.x * R(2, 5) + R(-1, 1), R(0.4, 1.6), -f.z * R(2, 5) + R(-1, 1), 0xd9c9a0, 0.06, 0.5, 3, 0.8);
+    launch(game, p, 0xff4a6a, 'wind');
+  },
+
+  /** The signal shaft goes up off the bow; the sky answers over `at` a moment later. */
+  rainofarrows(game, p, at, radius) {
+    const v = game.vfx;
+    const h = bowPos(p);
+    const f = p.facing;
+    const top = { x: h.x + f.x * 2.4, y: h.y + 9, z: h.z + f.z * 2.4 };
+    v.streak({ x: h.x, y: h.y, z: h.z }, top, { color: 0xfff2c0, width: 0.1, life: 0.3 });
+    v.streak({ x: h.x, y: h.y, z: h.z }, top, { color: 0xffffff, width: 0.04, life: 0.4 });
+    v.ring(h.x, h.y + 0.5, h.z, { color: 0xfff2c0, r0: 0.1, r1: 0.8, life: 0.22, thick: 0.14 });
+    v.glow(h.x, h.y, h.z, 0xfff2c0, 2.2, 0.2, { grow: 0.6 });
+    v.sparks(h.x, h.y, h.z, [0xffffff, 0xfff2c0], 8, 4, 0.06, 0.4, 2);
+    // Over the target: the mark closes on the ground and the first flight comes down inside it.
+    v.ring(at.x, at.y + 0.1, at.z, { color: 0xfff2c0, r0: radius * 1.5, r1: radius, life: 0.4, thick: 0.1, ease: 'lin' });
+    v.ring(at.x, at.y + 0.12, at.z, { color: 0xffffff, r0: 0.3, r1: radius, life: 0.5, thick: 0.08, fill: 0.14, delay: 0.3 });
+    v.glow(at.x, at.y + 6, at.z, 0xfff2c0, radius * 1.6, 0.5, { grow: 0.4, delay: 0.15 });
+    for (let i = 0; i < v.n(14); i++) {
+      const a = R(0, Math.PI * 2);
+      const d = Math.sqrt(R(0, 1)) * radius;
+      const x = at.x + Math.cos(a) * d;
+      const z = at.z + Math.sin(a) * d;
+      later(game, 0.3 + i * 0.02, () => v.streak({ x: x - f.x * 1.2, y: at.y + 7, z: z - f.z * 1.2 }, { x, y: at.y + 0.15, z }, { color: i % 3 ? 0xfff2c0 : 0xffffff, width: 0.06, life: 0.2 }));
+    }
+  },
+
+  /** A slide of dust where the ranger stood and a pale wake back along the spring. */
+  disengage(game, p, radius) {
+    const v = game.vfx;
+    const f = p.facing;
+    const x = p.pos.x;
+    const y = p.pos.y;
+    const z = p.pos.z;
+    v.ring(x, y + 0.1, z, { color: 0xbfeaff, r0: 0.3, r1: radius, life: 0.4, thick: 0.1, fill: 0.15 });
+    v.ring(x, y + 0.12, z, { color: 0xffffff, r0: 0.2, r1: radius * 0.6, life: 0.26, thick: 0.14 });
+    for (let i = 0; i < 3; i++) v.ring(x - f.x * (0.5 + i * 0.8), y + 1 + i * 0.25, z - f.z * (0.5 + i * 0.8), { axis: f, color: i ? 0xbfeaff : 0xffffff, r0: 0.9 - i * 0.15, r1: 0.2, life: 0.3, thick: 0.08, delay: i * 0.06 });
+    for (let i = 0; i < v.n(12); i++) v.spark(x + R(-0.4, 0.4), y + 0.12, z + R(-0.4, 0.4), f.x * R(1.5, 4) + R(-1.2, 1.2), R(0.5, 2), f.z * R(1.5, 4) + R(-1.2, 1.2), i % 3 ? 0xd9c9a0 : 0xbfeaff, 0.06, 0.5, 3, 0.8);
+    v.glow(x, y + 0.5, z, 0xbfeaff, 2.4, 0.3, { grow: 0.6 });
+  },
+
+  /** Threads of venom are pulled out of each poisoned foe toward the ranger's closing hand, and the foe bursts. */
+  venomburst(game, p, mons) {
+    const v = game.vfx;
+    const h = handWorld(p, 'L');
+    v.glow(h.x, h.y, h.z, 0x8fe35a, 2.2, 0.36, { grow: 0.5 });
+    v.ring(h.x, h.y, h.z, { axis: 'cam', color: 0xd7ffb0, r0: 0.9, r1: 0.1, life: 0.24, thick: 0.1, ease: 'lin' });
+    for (const mon of mons) {
+      const my = mon.y + (mon.hover || 0) + 0.9;
+      v.streak({ x: mon.x, y: my, z: mon.z }, { x: h.x, y: h.y, z: h.z }, { color: 0x8fe35a, width: 0.12, life: 0.28 });
+      v.streak({ x: mon.x, y: my, z: mon.z }, { x: h.x, y: h.y, z: h.z }, { color: 0x9a5ae0, width: 0.05, life: 0.4 });
+      v.ring(mon.x, mon.y + 0.2, mon.z, { color: 0x8fe35a, r0: 0.2, r1: 2.0, life: 0.4, thick: 0.12, fill: 0.2 });
+      v.ring(mon.x, my, mon.z, { axis: 'cam', color: 0xd7ffb0, r0: 0.2, r1: 1.5, life: 0.3, thick: 0.14, delay: 0.05 });
+      v.prism(mon.x, mon.y, mon.z, { w: 0.5, h: 2.2, segs: 5, color: 0x6dce4a, core: 0xd7ffb0, rise: 0.06, hold: 0.08, fall: 0.3, taper: 0.5, alpha: 0.4, flicker: true });
+      v.glow(mon.x, my, mon.z, 0x8fe35a, 3, 0.3, { grow: 0.6 });
+      v.sparks(mon.x, my, mon.z, [0xd7ffb0, 0x8fe35a, 0x9a5ae0], 18, 5, 0.08, 0.7, 4, 1);
+    }
+  },
+
+  /** The storm is thrown down: a green column drops on `at`, the ground splits in rings and spores boil up. */
+  blightstorm(game, p, at, radius) {
+    const v = game.vfx;
+    const h = handWorld(p, 'L');
+    v.glow(h.x, h.y, h.z, 0x8fe35a, 2.6, 0.4, { grow: 0.5 });
+    v.streak({ x: h.x, y: h.y, z: h.z }, { x: at.x, y: at.y + 7, z: at.z }, { color: 0x8fe35a, width: 0.14, life: 0.3 });
+    later(game, 0.12, () => v.prism(at.x, at.y, at.z, { w: radius * 0.7, h: 8, segs: 7, color: 0x4aa83a, core: 0xd7ffb0, rise: 0.1, hold: 0.25, fall: 0.5, taper: 0.3, alpha: 0.3, flicker: true }));
+    for (let i = 0; i < 3; i++) v.ring(at.x, at.y + 0.1 + i * 0.02, at.z, { color: i === 1 ? 0x9a5ae0 : 0x8fe35a, r0: 0.3, r1: radius * (1.25 - i * 0.2), life: 0.6, thick: 0.14, fill: i ? 0 : 0.25, delay: 0.12 + i * 0.1 });
+    v.glow(at.x, at.y + 0.8, at.z, 0x8fe35a, radius * 2.8, 0.7, { grow: 0.5, gain: 0.7, delay: 0.12 });
+    v.sparks(at.x, at.y + 0.3, at.z, [0xd7ffb0, 0x8fe35a, 0x9a5ae0, 0x4aa83a], 30, 5, 0.09, 1.0, -0.6, 1.5, 1);
+    for (let i = 0; i < v.n(10); i++) {
+      const a = R(0, Math.PI * 2);
+      const d = R(0.3, 1) * radius;
+      game.fx.emit(at.x + Math.cos(a) * d, at.y + 0.2, at.z + Math.sin(a) * d, R(-0.3, 0.3), R(0.6, 1.4), R(-0.3, 0.3), i % 2 ? 0x4aa83a : 0x2c4a2a, R(0.3, 0.5), R(0.9, 1.5), -0.3);
+    }
+  },
+
+  /** The rallying cry: the raised bow flares, and a wave runs along the ground from ranger to pet. */
+  callofthewild(game, p, wolf, radius) {
+    const v = game.vfx;
+    const h = bowPos(p);
+    v.glow(h.x, h.y, h.z, 0xffd27a, 2.8, 0.4, { grow: 0.6 });
+    v.ring(h.x, h.y, h.z, { axis: 'cam', color: 0xffe9b0, r0: 0.2, r1: 1.6, life: 0.4, thick: 0.1 });
+    v.ring(p.pos.x, p.pos.y + 0.12, p.pos.z, { color: 0xffd27a, r0: 0.4, r1: radius, life: 0.5, thick: 0.1, fill: 0.14 });
+    if (wolf) {
+      v.streak({ x: p.pos.x, y: p.pos.y + 0.2, z: p.pos.z }, { x: wolf.x, y: wolf.y + 0.3, z: wolf.z }, { color: 0xffd27a, width: 0.18, life: 0.35 });
+      later(game, 0.1, () => v.prism(wolf.x, wolf.y, wolf.z, { w: 0.9, h: 2.6, segs: 6, color: 0xffa850, core: 0xfff0c0, rise: 0.1, hold: 0.2, fall: 0.4, taper: 0.4, alpha: 0.32, flicker: true }));
+      v.ring(wolf.x, wolf.y + 0.1, wolf.z, { color: 0xffa850, r0: 0.3, r1: 2.2, life: 0.45, thick: 0.14, delay: 0.1 });
+      v.sparks(wolf.x, wolf.y + 0.6, wolf.z, [0xffffff, 0xffd27a, 0xffa850], 16, 4, 0.07, 0.7, -1, 2, 1);
+    }
+  },
+
+  /** The Hunt is loosed: a red-gold shockwave off the ranger and spectral streaks racing out past the pet. */
+  wildhunt(game, p, wolf, radius) {
+    const v = game.vfx;
+    const f = p.facing;
+    const y = p.pos.y;
+    for (let i = 0; i < 3; i++) v.ring(p.pos.x, y + 0.1 + i * 0.03, p.pos.z, { color: i === 1 ? 0xffffff : 0xff7a3a, r0: 0.4, r1: radius * (1.1 - i * 0.2), life: 0.55, thick: 0.14, fill: i ? 0 : 0.16, delay: i * 0.08 });
+    v.prism(p.pos.x, y, p.pos.z, { w: 1.1, h: 4, segs: 6, color: 0xff7a3a, core: 0xfff0c0, rise: 0.12, hold: 0.3, fall: 0.5, taper: 0.4, alpha: 0.28, flicker: true });
+    v.glow(p.pos.x, y + 1.2, p.pos.z, 0xff9a4a, radius * 1.6, 0.5, { grow: 0.6 });
+    for (let i = -2; i <= 2; i++) {
+      const sx = p.pos.x + f.z * i * 0.8;
+      const sz = p.pos.z - f.x * i * 0.8;
+      later(game, 0.5 + Math.abs(i) * 0.04, () => v.streak({ x: sx, y: y + 0.5, z: sz }, { x: sx + f.x * (radius + 3), y: y + 0.5, z: sz + f.z * (radius + 3) }, { color: i % 2 ? 0xffd27a : 0xff7a3a, width: 0.16, life: 0.4 }));
+    }
+    if (wolf) {
+      v.prism(wolf.x, wolf.y, wolf.z, { w: 1.0, h: 3.2, segs: 6, color: 0xff5a3a, core: 0xffe0a0, rise: 0.1, hold: 0.3, fall: 0.5, taper: 0.4, alpha: 0.36, flicker: true });
+      v.ring(wolf.x, wolf.y + 0.1, wolf.z, { color: 0xff5a3a, r0: 0.3, r1: 2.6, life: 0.5, thick: 0.16 });
+      v.sparks(wolf.x, wolf.y + 0.6, wolf.z, [0xffffff, 0xffd27a, 0xff5a3a], 22, 5, 0.08, 0.8, -1, 2, 1);
+    }
   },
 
   markedprey(game, p, mon) {

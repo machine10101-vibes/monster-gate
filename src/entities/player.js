@@ -1284,11 +1284,18 @@ export class Player {
     // A skill keyed for two hands keeps the support hand on the staff through the cast.
     const cast = this.castT > 0 && this.state !== 'roll' && this.state !== 'dead' && this.state !== 'stagger' && skillPose(this.castAnim, this.heldKind) ? this.castPose : null;
     if (cast && fam === 'staff' && !this.shielding && !(this.stow?.w > 0.05)) want = clamp((cast.two || 0) * cast.w, 0, 1);
+    // A skill keyed for a bow or crossbow works the weapon itself: the bow arm comes onto the line, the string
+    // hand draws and looses, the arrow sits nocked until the release (see the bow timelines in skillPoses.js).
+    const shot = cast && cast.aim !== undefined && (fam === 'bow' || fam === 'crossbow') && !this.shielding && !this.sipping && !(this.stow?.w > 0.05) ? cast : null;
+    if (shot && fam === 'crossbow') want = clamp((shot.two || 0) * shot.w, 0, 1);
     this.ikW = (this.ikW || 0) + (want - (this.ikW || 0)) * Math.min(1, dt * (ranged ? 24 : 14));
-    const aimW = free && ranged ? clamp(k.aim || 0, 0, 1) : 0;
-    const drawW = free && ranged ? clamp(k.dw || 0, 0, 1) : 0;
+    const bowK = shot ? shot : free && ranged ? k : null;
+    // Aiming up for a lobbed shot raises the bow arm with the bow.
+    const bowStep = shot ? { aimMode: 'dir', drawLen: shot.dl || 0.55, aimRise: 0.06 - (this.levelPitch || 0) } : step;
+    const aimW = shot ? clamp((shot.aim || 0) * shot.w, 0, 1) : free && ranged ? clamp(k.aim || 0, 0, 1) : 0;
+    const drawW = shot ? clamp((shot.dw || 0) * shot.w, 0, 1) : free && ranged ? clamp(k.dw || 0, 0, 1) : 0;
     this.pivot.updateMatrixWorld(true);
-    if (aimW > 0.01 && fam !== 'crossbow') this.aimArm(step, aimW);
+    if (aimW > 0.01 && fam !== 'crossbow') this.aimArm(bowStep, aimW);
     if (fam === 'spear' && free) {
       const extension = k ? clamp((-k.aR - 0.65) / 0.93, 0, 1) : 0;
       braceSpear(m, this.levelPitch + (k ? 0 : 0.27), extension, this.ikW);
@@ -1297,7 +1304,7 @@ export class Player {
         const sway = Math.sin(this.cycle) * this.moveAmt * 0.018;
         guardLongWeapon(m, fam, this.gripZ ?? -0.18, gripRoll(this.heldKind), sway);
       } else {
-        if (free && ranged && fam === 'crossbow') {
+        if ((shot || (free && ranged)) && fam === 'crossbow') {
           braceCrossbow(m, this.levelPitch, aimW);
         } else {
           this.levelWeapon();
@@ -1314,8 +1321,8 @@ export class Player {
       }
       if (this.ikW > 0.01) this.placeSupportHand(this.ikW);
     }
-    if (drawW > 0.01) this.placeDrawHand(k, step, drawW);
-    this.updateBowRig(ranged ? k : null, step, drawW);
+    if (drawW > 0.01) this.placeDrawHand(bowK, bowStep, drawW);
+    this.updateBowRig(shot || (ranged ? k : null), bowStep, drawW);
     if (this.stow) reachCarried(m, this.stow.grip, this.stow.w);
   }
 
@@ -1338,7 +1345,8 @@ export class Player {
     } else {
       // Straight down the facing, a touch above level, expressed in the torso's frame.
       const up = m.upper.getWorldQuaternion(RIG_Q1).invert();
-      t.set(0, 0.06, 1).applyQuaternion(this.pivot.getWorldQuaternion(RIG_Q2)).applyQuaternion(up).normalize().multiplyScalar(L1 + L2);
+      const rise = step.aimRise ?? 0.06;
+      t.set(0, Math.sin(rise), Math.cos(rise)).applyQuaternion(this.pivot.getWorldQuaternion(RIG_Q2)).applyQuaternion(up).normalize().multiplyScalar(L1 + L2);
     }
     solveArm(m.armR, m.elbowR, m.hand, t, w);
     m.armR.updateMatrixWorld(true);
@@ -1839,7 +1847,8 @@ export class Player {
       default:
     }
 
-    if (this.leapArm || this.leapT > 0) {
+    // A ranger's backward spring is keyed as a skill of its own; every other leap flies arms-high.
+    if ((this.leapArm || this.leapT > 0) && !(this.castT > 0 && this.castAnim === 'disengage')) {
       const rising = this.vy > 0;
       armR = rising ? -2.6 : -0.4;
       armL = rising ? -2.6 : -0.2;
@@ -1865,7 +1874,7 @@ export class Player {
       legL = mix(legL, v.legL, legW);
       legR = mix(legR, v.legR, legW);
       pivotY += (v.hop || 0) * legW;
-      this.castPose = { eR: v.eR, eL: v.eL, w, spin: v.spin, lv: v.lv, wp: v.wp, wr: v.wr, wy: v.wy, two: v.two };
+      this.castPose = { eR: v.eR, eL: v.eL, w, spin: v.spin, lv: v.lv, wp: v.wp, wr: v.wr, wy: v.wy, two: v.two, aim: v.aim, dw: v.dw, pull: v.pull, arw: v.arw, dl: v.dl };
     } else if (this.castT > 0) {
       if (this.castAnim === 'spin') {
         armR = -1.6;

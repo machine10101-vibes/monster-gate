@@ -5,7 +5,8 @@ import { sceneClock } from '../world/worldClock.js';
 import * as THREE from 'three';
 import { SKILLS } from '../data/skills.js';
 import { PETS } from '../data/pets.js';
-import { SKILLFX, atRelease, fireExplosion, focusPos, lightningArc, spellMuzzle, summonMeteor } from './skillfx.js';
+import { SKILLFX, arrowMuzzle, atRelease, fireExplosion, focusPos, lightningArc, spellMuzzle, summonMeteor } from './skillfx.js';
+import { skillPose } from '../entities/skillPoses.js';
 import { actorEvents, clockEvents } from '../engine/sparkDice.js';
 import { diceBox } from '../engine/diceBox.js';
 
@@ -876,32 +877,37 @@ function packTactics(game, s) {
   return true;
 }
 
+/**
+ * The beat between the press and the string hand letting go (or the trigger breaking): the release keyed in the
+ * skill's animation for what the hunter holds. The arrow waits for it, then leaves the bow itself.
+ */
+function looseAt(p, id) {
+  return skillPose(id, p.heldKind)?.release ?? 0.13;
+}
+
+/** A fan of `count` arrows off the bow, `gap` radians apart, each along its own line from the arrow rest. */
+function looseFan(game, p, count, gap, shot) {
+  const mz = arrowMuzzle(p, 0.5, 1.15);
+  const base = Math.atan2(mz.dx, mz.dz);
+  const half = (count - 1) / 2;
+  for (let i = -half; i <= half; i++) {
+    const yaw = base + i * gap;
+    const dx = Math.sin(yaw);
+    const dz = Math.cos(yaw);
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', x: mz.x, y: mz.y, z: mz.z, vx: dx * shot.speed, vz: dz * shot.speed, dmg: shot.dmg, life: shot.life, r: 0.35, skill: shot.skill });
+  }
+}
+
 function poisonVolley(game, s) {
   const p = game.player;
   p.playCast('cast', 0.28);
-  const f = p.facing;
-  const base = Math.atan2(f.x, f.z);
-  const half = (skillMods(game).volley - 1) / 2;
-  for (let i = -half; i <= half; i++) {
-    const yaw = base + i * 0.14;
-    const dx = Math.sin(yaw);
-    const dz = Math.cos(yaw);
-    game.spawnProjectile({
-      owner: 'player',
-      kind: 'arrow',
-      skill: 'poisonvolley',
-      x: p.pos.x + dx * 0.5,
-      y: p.pos.y + 1.15,
-      z: p.pos.z + dz * 0.5,
-      vx: dx * 18,
-      vz: dz * 18,
-      dmg: s.power,
-      life: 1.2,
-      r: 0.35,
-    });
-  }
-  SKILLFX.poisonvolley(game, p);
-  game.audio.tone(700, 0.1, 'triangle', 0.08, -300);
+  const count = skillMods(game).volley;
+  atRelease(game, p, looseAt(p, 'poisonvolley'), () => {
+    looseFan(game, p, count, 0.14, { skill: 'poisonvolley', speed: 18, dmg: s.power, life: 1.2 });
+    SKILLFX.poisonvolley(game, p);
+    game.audio.tone(700, 0.1, 'triangle', 0.08, -300);
+  });
+  game.audio.tone(240, 0.08, 'sine', 0.05, 260);
   return true;
 }
 
@@ -944,25 +950,15 @@ function toxicCloud(game, s) {
 function aimedShot(game, s) {
   const p = game.player;
   p.playCast('cast', 0.3);
+  // The stillness is spent on the press; the arrow it bought leaves on the release.
   const shot = consumeAim(game, s.power);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'arrow',
-    skill: 'aimedshot',
-    x: p.pos.x + f.x * 0.55,
-    y: p.pos.y + 1.2,
-    z: p.pos.z + f.z * 0.55,
-    vx: f.x * 28,
-    vz: f.z * 28,
-    dmg: shot.dmg,
-    crit: shot.crit,
-    life: 1.6,
-    r: 0.3,
-    pierce: true,
+  atRelease(game, p, looseAt(p, 'aimedshot'), () => {
+    const mz = arrowMuzzle(p, 0.55, 1.2);
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'aimedshot', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 28, vz: mz.dz * 28, dmg: shot.dmg, crit: shot.crit, life: 1.6, r: 0.3, pierce: true });
+    SKILLFX.aimedshot(game, p);
+    game.audio.tone(980, 0.09, 'triangle', 0.1, -400);
   });
-  SKILLFX.aimedshot(game, p);
-  game.audio.tone(980, 0.09, 'triangle', 0.1, -400);
+  game.audio.tone(220, 0.14, 'sine', 0.05, 320);
   return true;
 }
 
@@ -1124,23 +1120,13 @@ function howl(game) {
 function plagueArrow(game) {
   const p = game.player;
   p.playCast('cast', 0.28);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'arrow',
-    skill: 'plaguearrow',
-    x: p.pos.x + f.x * 0.55,
-    y: p.pos.y + 1.2,
-    z: p.pos.z + f.z * 0.55,
-    vx: f.x * 22,
-    vz: f.z * 22,
-    dmg: 12,
-    life: 1.4,
-    r: 0.32,
-    pierce: true,
+  atRelease(game, p, looseAt(p, 'plaguearrow'), () => {
+    const mz = arrowMuzzle(p, 0.55, 1.2);
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'plaguearrow', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 22, vz: mz.dz * 22, dmg: 12, life: 1.4, r: 0.32, pierce: true });
+    SKILLFX.plaguearrow(game, p);
+    game.audio.tone(540, 0.1, 'triangle', 0.08, -200);
   });
-  SKILLFX.plaguearrow(game, p);
-  game.audio.tone(540, 0.1, 'triangle', 0.08, -200);
+  game.audio.tone(200, 0.12, 'sine', 0.05, 240);
   return true;
 }
 
@@ -1148,24 +1134,13 @@ function snipe(game) {
   const p = game.player;
   p.playCast('cast', 0.32);
   const shot = consumeAim(game, 18);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'arrow',
-    skill: 'snipe',
-    x: p.pos.x + f.x * 0.55,
-    y: p.pos.y + 1.25,
-    z: p.pos.z + f.z * 0.55,
-    vx: f.x * 32,
-    vz: f.z * 32,
-    dmg: shot.dmg,
-    crit: shot.crit,
-    life: 1.5,
-    r: 0.28,
-    pierce: true,
+  atRelease(game, p, looseAt(p, 'snipe'), () => {
+    const mz = arrowMuzzle(p, 0.55, 1.25);
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'snipe', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 32, vz: mz.dz * 32, dmg: shot.dmg, crit: shot.crit, life: 1.5, r: 0.28, pierce: true });
+    SKILLFX.snipe(game, p);
+    game.audio.tone(1100, 0.08, 'triangle', 0.1, -500);
   });
-  SKILLFX.snipe(game, p);
-  game.audio.tone(1100, 0.08, 'triangle', 0.1, -500);
+  game.audio.tone(200, 0.2, 'sine', 0.05, 360);
   return true;
 }
 
@@ -1444,7 +1419,7 @@ function callOfTheWild(game, s) {
   st.wolf.bite = 0;
   radiusHit(game, p.pos.x, p.pos.z, s.radius, 0, 0, (mon) => applySlow(game, mon, 3, 0.5));
   SKILLFX.callwolf(game, st.wolf.x, st.wolf.y, st.wolf.z);
-  SKILLFX.howl(game, p, st.wolf, s.radius);
+  SKILLFX.callofthewild(game, p, st.wolf, s.radius);
   game.audio.tone(300, 0.22, 'sawtooth', 0.1, -40);
   return true;
 }
@@ -1468,21 +1443,20 @@ function venomBurst(game, s) {
     const d = Math.hypot(dx, dz) || 1;
     game.strikeMonster(mon, scaleDmg(game, s.power + extra, 'ranged'), dx / d, dz / d, 3, extra > s.power * 0.6, 'spell');
     mon.poisonT = 0;
-    game.vfx.ring(mon.x, mon.y + 0.2, mon.z, { color: 0x8fe35a, r0: 0.2, r1: 1.8, life: 0.4, thick: 0.12, fill: 0.2 });
-    game.vfx.sparks(mon.x, mon.y + 1, mon.z, [0xd7ffb0, 0x8fe35a, 0x9a5ae0], 14, 4, 0.08, 0.6, 4, 1);
   }
+  SKILLFX.venomburst(game, p, hit);
   game.audio.tone(320, 0.16, 'sine', 0.1, -120);
   game.shake(0.14);
   return true;
 }
 
 /** A timed area on the ground (rain, blizzard): kept with the clouds, ticking in updateSkillWorld. */
-function zoneAt(game, s, extra) {
+function zoneAt(game, s, extra, spot) {
   const p = game.player;
   const f = p.facing;
-  const prey = nearest(game, p.pos.x + f.x * 4, p.pos.z + f.z * 4, s.range || 12);
-  const x = prey ? prey.x : p.pos.x + f.x * 6;
-  const z = prey ? prey.z : p.pos.z + f.z * 6;
+  const prey = spot ? null : nearest(game, p.pos.x + f.x * 4, p.pos.z + f.z * 4, s.range || 12);
+  const x = spot ? spot.x : prey ? prey.x : p.pos.x + f.x * 6;
+  const z = spot ? spot.z : prey ? prey.z : p.pos.z + f.z * 6;
   const y = game.world.heightAt(x, z);
   const st = world(game);
   st.clouds.push({ x, z, y, r: s.radius, t: s.dur, acc: 0.3, ...extra });
@@ -1493,10 +1467,17 @@ function zoneAt(game, s, extra) {
 function rainOfArrows(game, s) {
   const p = game.player;
   p.playCast('cast', 0.3);
-  const at = zoneAt(game, s, { rain: true, dps: s.power });
-  game.vfx.ring(at.x, at.y + 0.1, at.z, { color: 0xfff2c0, r0: 0.3, r1: s.radius, life: 0.5, thick: 0.1, fill: 0.15 });
-  SKILLFX.poisonvolley(game, p);
-  game.audio.tone(820, 0.12, 'triangle', 0.08, -300);
+  // The ground is chosen on the press; the rain begins when the signal shaft leaves the bow.
+  const f = p.facing;
+  const prey = nearest(game, p.pos.x + f.x * 4, p.pos.z + f.z * 4, s.range || 12);
+  const x = prey ? prey.x : p.pos.x + f.x * 6;
+  const z = prey ? prey.z : p.pos.z + f.z * 6;
+  atRelease(game, p, looseAt(p, 'rainofarrows'), () => {
+    const at = zoneAt(game, s, { rain: true, dps: s.power }, { x, z });
+    SKILLFX.rainofarrows(game, p, at, s.radius);
+    game.audio.tone(820, 0.12, 'triangle', 0.08, -300);
+  });
+  game.audio.tone(240, 0.12, 'sine', 0.05, 300);
   return true;
 }
 
@@ -1615,19 +1596,13 @@ function rallyingCry(game, s) {
 function multiShot(game, s) {
   const p = game.player;
   p.playCast('cast', 0.28);
-  const base = Math.atan2(p.facing.x, p.facing.z);
-  for (let i = -2; i <= 2; i++) {
-    const yaw = base + i * 0.2;
-    const dx = Math.sin(yaw);
-    const dz = Math.cos(yaw);
-    game.spawnProjectile({
-      owner: 'player', kind: 'arrow', skill: 'multishot',
-      x: p.pos.x + dx * 0.5, y: p.pos.y + 1.15, z: p.pos.z + dz * 0.5,
-      vx: dx * 22, vz: dz * 22, dmg: s.power, life: 1.1, r: 0.35,
-    });
-  }
-  SKILLFX.poisonvolley(game, p);
-  game.audio.tone(760, 0.1, 'triangle', 0.08, -260);
+  atRelease(game, p, looseAt(p, 'multishot'), () => {
+    looseFan(game, p, 5, 0.2, { skill: 'multishot', speed: 22, dmg: s.power, life: 1.1 });
+    SKILLFX.multishot(game, p);
+    game.audio.tone(760, 0.1, 'triangle', 0.08, -260);
+    game.audio.tone(540, 0.12, 'triangle', 0.06, -200);
+  });
+  game.audio.tone(240, 0.1, 'sine', 0.05, 280);
   return true;
 }
 
@@ -1635,7 +1610,7 @@ function multiShot(game, s) {
 function disengage(game, s) {
   const p = game.player;
   radiusHit(game, p.pos.x, p.pos.z, s.radius, 0, 0, (mon) => applySlow(game, mon, 3, 0.45));
-  game.vfx.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xbfeaff, r0: 0.3, r1: s.radius, life: 0.4, thick: 0.1, fill: 0.15 });
+  SKILLFX.disengage(game, p, s.radius);
   p.playCast('cast', 0.3);
   p.vy = 6;
   p.pos.y += 0.2;
@@ -1772,6 +1747,7 @@ function wildHunt(game, s) {
   const n = radiusHit(game, p.pos.x, p.pos.z, s.radius, s.power, 4, (mon) => applySlow(game, mon, 3, 0.5), 'ranged');
   SKILLFX.callwolf(game, st.wolf.x, st.wolf.y, st.wolf.z);
   SKILLFX.howl(game, p, st.wolf, s.radius);
+  SKILLFX.wildhunt(game, p, st.wolf, s.radius);
   game.audio.tone(240, 0.3, 'sawtooth', 0.12, -40);
   if (n) game.shake(0.16);
   return true;
@@ -1781,25 +1757,26 @@ function blightstorm(game, s) {
   const p = game.player;
   p.playCast('cast', 0.34);
   const at = zoneAt(game, s, { dps: s.dps, slow: s.slow, blight: true });
-  game.vfx.ring(at.x, at.y + 0.1, at.z, { color: 0x8fe35a, r0: 0.3, r1: s.radius * 1.2, life: 0.6, thick: 0.14, fill: 0.25 });
-  game.vfx.glow(at.x, at.y + 0.8, at.z, 0x8fe35a, s.radius * 2.6, 0.6, { grow: 0.5, gain: 0.7 });
+  SKILLFX.blightstorm(game, p, at, s.radius);
   radiusHit(game, at.x, at.z, s.radius, 0, 0, (mon) => applyPoison(game, mon, s.dur, s.dps));
   game.audio.tone(200, 0.24, 'sine', 0.1, -40);
+  game.audio.tone(70, 0.4, 'sawtooth', 0.07, -20);
   return true;
 }
 
 function heartseeker(game, s) {
   const p = game.player;
   p.playCast('cast', 0.34);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player', kind: 'arrow', skill: 'heartseeker',
-    x: p.pos.x + f.x * 0.55, y: p.pos.y + 1.25, z: p.pos.z + f.z * 0.55,
-    vx: f.x * 36, vz: f.z * 36, dmg: s.power, crit: true, life: 1.6, r: 0.32, pierce: true,
+  atRelease(game, p, looseAt(p, 'heartseeker'), () => {
+    const mz = arrowMuzzle(p, 0.55, 1.25);
+    game.spawnProjectile({ owner: 'player', kind: 'arrow', skill: 'heartseeker', x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 36, vz: mz.dz * 36, dmg: s.power, crit: true, life: 1.6, r: 0.32, pierce: true });
+    SKILLFX.heartseeker(game, p);
+    game.audio.tone(1200, 0.1, 'triangle', 0.11, -600);
+    game.audio.tone(90, 0.2, 'sine', 0.1, -30);
+    game.shake(0.12);
   });
-  SKILLFX.snipe(game, p);
-  game.vfx.glow(p.pos.x + f.x, p.pos.y + 1.25, p.pos.z + f.z, 0xff4a6a, 1.6, 0.3, { grow: 0.4 });
-  game.audio.tone(1200, 0.1, 'triangle', 0.11, -600);
+  // The long draw: a rising creak under the hand.
+  game.audio.tone(160, 0.3, 'sine', 0.06, 380);
   return true;
 }
 

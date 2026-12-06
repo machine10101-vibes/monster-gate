@@ -19,7 +19,8 @@ import { SKILLS } from '../data/skills.js';
  *   lv             0..1 the held weapon leaves the wrist and aims in the hunter's own frame:
  *   wp wy wr       its pitch (0 level down the line of fire, + dips the tip, -1.57 straight up), turn to the
  *                  side and roll while it does
- *   two            0..1 support hand pinned to a war staff's second grip
+ *   two            0..1 support hand pinned to a war staff's second grip (or a crossbow's fore-end)
+ *   aim dw pull arw dl   bow and crossbow handling, see the bow timelines below
  *
  * The action lands in the first ~0.1 of the timeline so the body agrees with
  * the effect, which fires on the press. The tail follows through and the pose
@@ -37,9 +38,70 @@ const STAFF_SETTLE = { armR: -0.55, eR: 0.95, lean: 0.04, yaw: 0, crouch: 0.02, 
 const SWEEP = 1.1;
 const FAN = 0.16;
 
-/** A bow draw: bow arm out straight, draw hand at the cheek, side-on. */
-const DRAW = { armL: -1.58, eL: 0.06, armLz: 0.05, armR: -1.45, eR: 2.35, armRz: -0.35, yaw: -0.55, lean: 0.04, head: 0.04, headYaw: 0.5, legL: 0.35, legR: -0.35 };
-const LOOSE = { armR: -1.25, eR: 1.4, armRz: 0.25 };
+/*
+ * Bow skills work the bow itself. The bow is in the right hand; the left hand draws the string. On top of the body
+ * keys a bow timeline sets:
+ *
+ *   aim            0..1 the bow arm comes straight onto the line of fire
+ *   dw pull        0..1 the string hand is on the string, drawn back `pull` of the draw length `dl`
+ *   arw            > 0.5 an arrow sits nocked on the string
+ *
+ * The arrow leaves at `release` seconds (skillcast.js waits the same beat), when the string hand lets go. A
+ * `crossbow` timeline plays instead with a crossbow shouldered: `aim` brings the stock up, `two` keeps the support
+ * hand under the fore-end, and the trigger is squeezed at the same `release`.
+ */
+const BOW_NOCK = { armR: -1.1, eR: 0.25, armL: -1.3, eL: 1.4, armLz: 0, yaw: -0.5, lean: 0.02, tilt: 0, crouch: 0.02, legL: 0.32, legR: -0.3, head: 0, headYaw: 0.25, aim: 0.6, dw: 0.9, pull: 0.1, arw: 1, wp: 0, wr: 0 };
+const BOW_FULL = { armR: -1.5, eR: 0.04, armL: -1.5, eL: 2.0, yaw: -1.0, lean: -0.04, tilt: -0.05, headYaw: 0.45, aim: 1, dw: 1, pull: 1 };
+const BOW_LOOSE = { pull: 0, dw: 0, arw: 0, armL: -1.6, armLz: 0.35, eL: 0.6 };
+const BOW_REST = { ...SETTLE, armLz: 0, tilt: 0, headYaw: 0, aim: 0, dw: 0, pull: 0, arw: 0, wp: 0, wr: 0 };
+
+/** Nock, draw to `full`, loose at `release` seconds, follow through and lower the bow. */
+function bowShot(dur, release, { nock = {}, full = {}, after = {}, dl = 0.55 } = {}) {
+  const u = release / dur;
+  const drawn = { ...BOW_FULL, ...full };
+  return {
+    dur,
+    release,
+    keys: [
+      [0, { ...BOW_NOCK, dl, ...nock }],
+      [u * 0.8, drawn],
+      [u - 0.004, { pull: drawn.pull * 1.03, dw: 1, arw: 1, armL: drawn.armL, eL: drawn.eL, armLz: 0 }],
+      [u, BOW_LOOSE],
+      [Math.min(0.6, u + 0.14), { armL: -1.4, armLz: 0.55, eL: 0.35, yaw: drawn.yaw * 0.94, lean: drawn.lean - 0.03, ...after }],
+      [0.74, { aim: 1, yaw: drawn.yaw * 0.9 }],
+      [1, BOW_REST],
+    ],
+  };
+}
+
+/** Matches CROSSBOW_STANCE_YAW in hunterArms.js: the body turns side-on behind a shouldered crossbow. */
+const XBOW_YAW = 1.12;
+const XBOW_UP = { armR: -1.3, armL: -0.9, eL: 0.9, yaw: XBOW_YAW, lean: 0.03, tilt: 0.05, crouch: 0.03, legL: 0.32, legR: -0.24, head: 0.04, headYaw: -0.55, aim: 1, two: 1, wp: 0.02, wr: 0 };
+const XBOW_REST = { ...SETTLE, tilt: 0, headYaw: 0, aim: 0, two: 1, wp: 0, wr: 0 };
+
+/** Shoulder the crossbow, settle, squeeze at `release` seconds, ride the kick and lower it. */
+function crossbowShot(dur, release, { up = {}, kick = 0.3, after = {} } = {}) {
+  const u = release / dur;
+  const held = { ...XBOW_UP, ...up };
+  return {
+    dur,
+    release,
+    keys: [
+      [0, { ...held, aim: 0.55, yaw: held.yaw * 0.6, headYaw: held.headYaw * 0.6 }],
+      [u * 0.7, held],
+      [u, { wp: held.wp - 0.02, lean: held.lean }],
+      [u + 0.05, { wp: held.wp - kick, lean: held.lean - kick * 0.4 }],
+      [Math.min(0.62, u + 0.22), { wp: held.wp, lean: held.lean, ...after }],
+      [0.74, { aim: 1, yaw: held.yaw }],
+      [1, XBOW_REST],
+    ],
+  };
+}
+
+/** A bow skill for both weapons: the same shot drawn on a bow and squeezed off a crossbow. */
+function shot(dur, release, bow = {}, crossbow = {}) {
+  return { ...bowShot(dur, release, bow), crossbow: crossbowShot(dur, release, crossbow) };
+}
 
 export const SKILL_POSES = {
   /* ------------------------------- warrior ------------------------------- */
@@ -117,6 +179,10 @@ export const SKILL_POSES = {
   },
 
   /* -------------------------------- ranger -------------------------------- */
+  /*
+   * The bow stays in the right hand through every skill: shots are drawn and loosed on it, and everything else
+   * (whistles, signals, vials) is done with the free left hand.
+   */
   callwolf: {
     dur: 0.85,
     keys: [
@@ -145,41 +211,85 @@ export const SKILL_POSES = {
       [1, SETTLE],
     ],
   },
-  poisonvolley: {
-    dur: 0.62,
-    keys: [
-      [0, DRAW],
-      [0.12, { ...DRAW, ...LOOSE }],
-      [0.4, { ...DRAW, ...LOOSE, yaw: -0.4 }],
-      [1, SETTLE],
-    ],
-  },
-  aimedshot: {
-    dur: 0.75,
-    keys: [
-      [0, { ...DRAW, eR: 2.45, lean: 0.06 }],
-      [0.14, { ...DRAW, ...LOOSE, armRz: 0.45, lean: 0.0 }],
-      [0.5, { ...DRAW, ...LOOSE, armRz: 0.4 }],
-      [1, SETTLE],
-    ],
-  },
-  plaguearrow: {
-    dur: 0.72,
-    keys: [
-      [0, { ...DRAW, armL: -1.75 }],
-      [0.13, { ...DRAW, ...LOOSE, armL: -1.72 }],
-      [0.48, { ...DRAW, ...LOOSE, armL: -1.68 }],
-      [1, SETTLE],
-    ],
-  },
-  snipe: {
+  // Call of the Wild: a whistle through the fingers, then the bow thrown high to bring the pet in at a run.
+  callofthewild: {
     dur: 0.95,
     keys: [
-      [0, { ...DRAW, crouch: 0.26, legL: -0.85, legR: 0.75, lean: 0.12 }],
-      [0.16, { ...DRAW, ...LOOSE, crouch: 0.26, legL: -0.85, legR: 0.75, lean: 0.06, armRz: 0.5 }],
-      [0.6, { ...DRAW, ...LOOSE, crouch: 0.24, legL: -0.8, legR: 0.7, armRz: 0.45 }],
-      [1, SETTLE],
+      [0, { armL: -2.3, eL: 2.45, head: -0.2, lean: -0.06, armR: -0.8, eR: 0.6 }],
+      [0.2, { armL: -2.3, eL: 2.45, head: -0.26, lean: -0.1, crouch: 0.06 }],
+      [0.36, { armR: -2.75, eR: 0.15, armRz: 0.2, armL: -0.3, eL: 0.5, armLz: -0.4, lean: -0.16, head: -0.3, crouch: 0, hop: 0.08, legL: -0.25, legR: 0.3, wp: -0.5 }],
+      [0.68, { armR: -2.65, eR: 0.2, armRz: 0.2, lean: -0.12, head: -0.24, hop: 0, wp: -0.4 }],
+      [1, { ...SETTLE, armRz: 0, armLz: 0, wp: 0, hop: 0 }],
     ],
+  },
+  // The Wild Hunt: head back in a long cry with the bow raised, then the whole body drives the pack forward.
+  wildhunt: {
+    dur: 1.15,
+    keys: [
+      [0, { crouch: 0.16, lean: 0.2, head: 0.2, armR: -0.6, eR: 1.2, armL: -0.6, eL: 1.2 }],
+      [0.16, { crouch: 0.04, lean: -0.36, head: -0.66, armR: -2.8, eR: 0.1, armRz: 0.25, armL: 0.3, eL: 0.5, armLz: -0.6, wp: -0.6, legL: -0.3, legR: 0.3 }],
+      [0.5, { lean: -0.32, head: -0.6, armR: -2.75, eR: 0.14, armRz: 0.25, armL: 0.28, eL: 0.5, armLz: -0.58, wp: -0.6, yaw: 0 }],
+      [0.64, { lean: 0.3, head: 0.06, crouch: 0.14, armR: -1.0, eR: 0.5, armRz: 0, armL: -1.66, eL: 0.04, armLz: 0, yaw: 0.4, legL: -0.7, legR: 0.6, wp: 0 }],
+      [0.82, { lean: 0.26, crouch: 0.12, armL: -1.6, eL: 0.08, yaw: 0.36, legL: -0.66, legR: 0.56 }],
+      [1, { ...SETTLE, armRz: 0, armLz: 0, wp: 0 }],
+    ],
+  },
+  // Snap volley: the bow canted, a short draw, gone.
+  poisonvolley: shot(0.62, 0.13, { dl: 0.48, nock: { wr: 0.3 }, full: { wr: 0.38, pull: 0.9, yaw: -0.78, lean: 0.03 } }, { up: { crouch: 0.06 }, kick: 0.2 }),
+  // Multi-Shot: the bow laid over flat with five shafts across it, loosed low from a wide stance.
+  multishot: shot(
+    0.74, 0.16,
+    { dl: 0.5, nock: { wr: 0.8, crouch: 0.08 }, full: { wr: 1.3, pull: 0.95, yaw: -0.85, lean: 0.14, crouch: 0.16, legL: 0.6, legR: -0.55, tilt: 0 }, after: { lean: 0.06 } },
+    { up: { crouch: 0.16, lean: 0.12, legL: 0.55, legR: -0.5, wr: 0.5 }, kick: 0.36 },
+  ),
+  // Aimed Shot: a full, upright draw held a breath on the anchor.
+  aimedshot: shot(0.82, 0.2, { dl: 0.62, full: { lean: -0.06, legL: 0.4, legR: -0.38 } }, { up: { lean: 0.05, legL: 0.38, legR: -0.3 }, kick: 0.3 }),
+  // Plague Arrow: a heavy shaft drawn from a deep lunge, the shoulders rolling through the release.
+  plaguearrow: shot(
+    0.8, 0.18,
+    { dl: 0.6, nock: { lean: 0.1, crouch: 0.08 }, full: { lean: 0.1, crouch: 0.12, legL: 0.6, legR: -0.5, tilt: -0.1, wr: 0.14 }, after: { lean: 0.2, tilt: 0.04 } },
+    { up: { lean: 0.12, crouch: 0.1, legL: 0.55, legR: -0.4 }, kick: 0.34, after: { lean: 0.16 } },
+  ),
+  // Snipe: down on one knee, the draw long and still.
+  snipe: shot(
+    1.0, 0.24,
+    { dl: 0.64, nock: { crouch: 0.2, legL: -0.6, legR: 0.6 }, full: { crouch: 0.3, legL: -0.9, legR: 0.8, lean: 0.02, tilt: -0.03 }, after: { crouch: 0.3, legL: -0.9, legR: 0.8 } },
+    { up: { crouch: 0.3, legL: -0.9, legR: 0.8, lean: 0.08 }, kick: 0.26, after: { crouch: 0.3, legL: -0.9, legR: 0.8 } },
+  ),
+  // Heartseeker: the whole back in the draw, past the anchor, and a release that rocks the archer.
+  heartseeker: shot(
+    1.15, 0.32,
+    { dl: 0.7, nock: { lean: 0.08, crouch: 0.06, legL: 0.4, legR: -0.36 }, full: { pull: 1.06, lean: -0.14, yaw: -1.12, tilt: -0.08, crouch: 0.1, legL: 0.62, legR: -0.56, head: -0.04 }, after: { lean: -0.26, armLz: 0.8, crouch: 0.04 } },
+    { up: { lean: 0.1, crouch: 0.12, legL: 0.6, legR: -0.5 }, kick: 0.5, after: { lean: -0.1 } },
+  ),
+  // Rain of Arrows: the bow swung up at the sky and a shaft sent over the top.
+  rainofarrows: shot(
+    0.9, 0.2,
+    { dl: 0.6, nock: { wp: -0.5, lean: -0.08, head: -0.2 }, full: { wp: -1.0, lean: -0.26, head: -0.42, crouch: 0.06, legL: 0.45, legR: -0.4 }, after: { lean: -0.3, head: -0.46, wp: -1.0 } },
+    { up: { wp: -0.95, lean: -0.24, head: -0.4, crouch: 0.06 }, kick: 0.2, after: { head: -0.44 } },
+  ),
+  // Disengage: both feet off the ground, legs tucked, already nocking the next arrow on the way back.
+  disengage: {
+    dur: 0.9,
+    keys: [
+      [0, { ...BOW_NOCK, crouch: 0.3, lean: 0.34, legL: -0.5, legR: 0.5, yaw: -0.2, aim: 0.3, dw: 0, pull: 0, arw: 0 }],
+      [0.14, { crouch: 0.02, lean: 0.4, legL: -1.1, legR: -0.7, yaw: -0.5, head: -0.1, aim: 0.75, dw: 0.6, pull: 0.05, arw: 1, armL: -1.3, eL: 1.4 }],
+      [0.42, { lean: 0.26, legL: -0.9, legR: -0.4, yaw: -0.8, aim: 1, dw: 1, pull: 0.45 }],
+      [0.62, { crouch: 0.26, lean: 0.14, legL: 0.75, legR: -0.6, yaw: -0.9, pull: 0.6 }],
+      [0.8, { crouch: 0.16, pull: 0.3, dw: 0.8 }],
+      [1, BOW_REST],
+    ],
+    crossbow: {
+      dur: 0.9,
+      keys: [
+        [0, { crouch: 0.3, lean: 0.34, legL: -0.5, legR: 0.5, armR: -1.0, two: 1, aim: 0.2, wp: 0.3 }],
+        [0.14, { crouch: 0.02, lean: 0.4, legL: -1.1, legR: -0.7, head: -0.1, aim: 0.5, wp: 0.2, yaw: XBOW_YAW * 0.5, headYaw: -0.3 }],
+        [0.42, { lean: 0.26, legL: -0.9, legR: -0.4, aim: 1, wp: 0.02, yaw: XBOW_YAW, headYaw: -0.55 }],
+        [0.62, { crouch: 0.26, lean: 0.14, legL: 0.75, legR: -0.6 }],
+        [0.8, { crouch: 0.16 }],
+        [1, XBOW_REST],
+      ],
+    },
   },
   markedprey: {
     dur: 0.7,
@@ -190,13 +300,37 @@ export const SKILL_POSES = {
       [1, SETTLE],
     ],
   },
+  // Toxic Cloud: a vial lobbed underarm from the free hand; the bow never leaves the other.
   toxiccloud: {
-    dur: 0.7,
+    dur: 0.72,
     keys: [
-      [0, { armR: 0.65, eR: 0.35, crouch: 0.12, lean: 0.22, yaw: 0.3, legL: -0.4, legR: 0.35 }],
-      [0.15, { armR: -2.15, eR: 0.25, crouch: 0.04, lean: -0.06, yaw: -0.2, legL: -0.45, legR: 0.4 }],
-      [0.45, { armR: -1.9, eR: 0.3, lean: 0.0, yaw: -0.15 }],
-      [1, SETTLE],
+      [0, { armL: 0.7, eL: 0.35, armLz: -0.1, crouch: 0.12, lean: 0.2, yaw: -0.35, legL: 0.4, legR: -0.35, armR: -0.7, eR: 0.7 }],
+      [0.15, { armL: -2.05, eL: 0.2, armLz: 0, crouch: 0.03, lean: -0.05, yaw: 0.3, legL: 0.3, legR: -0.4, head: -0.08 }],
+      [0.45, { armL: -1.8, eL: 0.3, lean: 0.0, yaw: 0.22 }],
+      [1, { ...SETTLE, armLz: 0 }],
+    ],
+  },
+  // Venom Burst: the free hand reaches for the poison in them, closes, and rips it out.
+  venomburst: {
+    dur: 0.78,
+    keys: [
+      [0, { armL: -1.7, eL: 0.05, armLz: -0.2, yaw: 0.4, lean: 0.14, legL: -0.4, legR: 0.35, head: 0.06, armR: -0.7, eR: 0.7 }],
+      [0.1, { armL: -1.74, eL: 0.02, armLz: -0.05, yaw: 0.46, lean: 0.18 }],
+      [0.24, { armL: -0.7, eL: 2.2, armLz: 0.25, yaw: -0.4, lean: -0.12, crouch: 0.1, legL: -0.2, legR: 0.3, head: -0.06 }],
+      [0.55, { armL: -0.6, eL: 2.1, armLz: 0.2, yaw: -0.32, lean: -0.08, crouch: 0.08 }],
+      [1, { ...SETTLE, armLz: 0 }],
+    ],
+  },
+  // Blightstorm: the bow planted low, the free arm hauled up overhead and thrown down at the ground ahead.
+  blightstorm: {
+    dur: 1.05,
+    keys: [
+      [0, { crouch: 0.18, lean: 0.26, armL: 0.5, eL: 0.4, armLz: -0.3, yaw: -0.3, legL: 0.4, legR: -0.4, armR: -0.5, eR: 0.9, head: 0.14 }],
+      [0.2, { crouch: 0.02, lean: -0.24, armL: -2.95, eL: 0.1, armLz: -0.1, yaw: 0.1, head: -0.36, hop: 0.06 }],
+      [0.36, { lean: -0.26, armL: -3.0, eL: 0.06, head: -0.38, hop: 0.02 }],
+      [0.48, { crouch: 0.2, lean: 0.36, armL: -1.2, eL: 0.05, armLz: 0, yaw: 0.36, head: 0.16, hop: 0, legL: -0.6, legR: 0.55 }],
+      [0.74, { crouch: 0.18, lean: 0.3, armL: -1.1, eL: 0.1, yaw: 0.3 }],
+      [1, { ...SETTLE, armLz: 0, hop: 0 }],
     ],
   },
 
@@ -632,12 +766,15 @@ const smooth = (t) => t * t * (3 - 2 * t);
  */
 /**
  * The animation of a skill for what the hunter holds. A pose may carry a `staff` timeline for a two-handed
- * war staff; a wand, a book or an empty hand plays the plain one.
+ * war staff, or a `crossbow` timeline for a shouldered crossbow; anything else plays the plain one.
  */
 export function skillPose(id, heldKind) {
   const pose = SKILL_POSES[id];
   if (!pose) return null;
-  return pose.staff && /staff/.test(String(heldKind || '')) ? pose.staff : pose;
+  const held = String(heldKind || '');
+  if (pose.staff && /staff/.test(held)) return pose.staff;
+  if (pose.crossbow && /crossbow|gun/.test(held)) return pose.crossbow;
+  return pose;
 }
 
 // Skills that borrow another skill's look (see src/data/skills.js) borrow its body animation too.

@@ -1105,3 +1105,13 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Root cause (first guess, wrong): the sideways sweep leaving the head off the line on a slow frame. A per-frame trace of the bolt showed otherwise: the harness had stood the monster on a slope 1.5 m below (or 1 m above) the caster, bolts fly level and stop on the ground, and the old bare-handed chest-height cast missed the same monster the same way. On level ground the staff Frost Bolt hit for 9.
 - Retry reason: harness now picks level ground between caster and monster. The muzzle was still tightened (bolt held within 0.25 m of the line and 0.95-1.45 m high, offset closed within 6 m, covered by a unit test) so a sweep caught on a slow frame cannot fly wide.
 - Outcome: see the progress log entry for this task
+
+## 2026-12-06 ranger rework: play-through stopped at Multi-Shot
+- Timestamp: 2026-12-06
+- Task: ranger class improvement run (bow cast animations, arrows leaving the bow)
+- Iteration: 1
+- Attempted approach: headless play-through casting every ranger skill at a monster, asserting Multi-Shot looses at least five arrows
+- Exact error: `AssertionError [ERR_ASSERTION]: budgebow multishot shots`
+- Root cause: harness, not the game. The script (copied from the mage run) kept only the first three recorded shots (`shots.slice(0, 3)`), so five could never be counted; the log line showed the fan had fired and damaged the monster.
+- Retry reason: record up to six shots and run again.
+- Outcome: play-through passed for longbow, shortbow and crossbow (see progress.md).
