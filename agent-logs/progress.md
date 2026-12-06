@@ -2287,3 +2287,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - New: server/tests/casindora-travel.test.js (fails without the fix, passes with it).
 - Verification: full suite 1397/1397, server npm test 156/156, vite build ok, smoke ok; two-browser local World 1 check shows Alm and Elm drawn to each other on the Falenstine quay with no "too far" toasts.
 - Commit: see git log. Not deployed (awaiting user's go-ahead to merge and publish, incl. World 1 Render deploy).
+
+## 2026-12-06 UTC — Published: PR 458 (Casindora travel and instances, party invite, vault, camp)
+- PR 458 CI: test-and-build and verify passed; Supabase Preview skipped. Merged as `6a359f3a`.
+- GitHub Pages: "Build and publish GitHub Pages" and "World 1 production verification" succeeded for `6a359f3a`.
+- Render World 1: no automatic deploy started within ~1 minute, so it was triggered by API (`dep-dcav9lp7lnhs73d01qkg`); `/healthz` returns `ok: true`, build `6a359f3acafb`.
