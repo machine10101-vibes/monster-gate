@@ -1161,3 +1161,14 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Task:** "my world one connection [dropped] and now it's not letting me log out": find out why and fix it.
 - **Iteration 1 — attempted approach:** read `signOut` (`src/main.js`) and `saveLogoutPosition` (`src/net/mmo.js`). **Exact error (what the player sees):** "World 1 could not confirm your location. Wait for it to reconnect, then retry logout." with the button left at "Retry save & log out". **Root cause:** a signed-in (non-guest) logout on a World 1 page always asked World 1 to confirm the logout spot, and `saveLogoutPosition` returns `{ ok: false, code: 'offline' }` whenever the link is not ready, so logout threw and kept the account open. A link that will not come back by itself (another device or tab logged in: `replacedHold`; sign-in refused: `authHold`; `fatal`) or a World 1 restart kept the player in the game indefinitely. World 1 already saves the hunter's spot when a link closes (`drop()` → `persistPose(session, true)`), so the confirmation was not needed to keep the spot. **Retry reason:** n/a. **Outcome:** fixed (see progress log).
 - **Iteration 2 — attempted approach:** browser check with a dev session. **Exact error:** none, but the result was meaningless: every case logged out at once because the test session was a guest, which skips the World 1 step. **Root cause:** harness: `playAsGuest` makes `wallet.kind === 'guest'`. **Retry reason:** act as an email account (`wallet.kind = 'email'`) with the cloud step held to its "guild refused" path so only the World 1 gate decides. **Outcome:** passed (see progress log).
+
+## 2026-12-06 server/save investigation: harness probes
+- Timestamp: 2026-12-06
+- Task: server, logout/save, character list and gear report
+- Iteration: 1
+- Attempted approach: headless character-select probe with `?debug=1`, and a CDP `Runtime.queryObjects` buffer count
+- Exact error: `TypeError: Cannot read properties of null (reading 'crafted')` (probe); queryObjects returned 0 arrays
+- Root cause: `?debug=1` freezes saves (known, noted 2026-12-05), so the new character's hunt was never written; queryObjects result not iterable as used (unknown).
+- Retry reason: reran the probe without `?debug=1` (character select rendered correctly); measured memory with `Runtime.getHeapUsage` after forced GC instead.
+- Outcome: both probes answered what was needed.
+- Reflection: second time `?debug=1` broke a save-related probe. Repeats the 2026-12-05 proposal (owner approval needed): note in team-workflow.md that save/persistence probes must not use `?debug=1`.
