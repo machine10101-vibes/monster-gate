@@ -2075,3 +2075,13 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Failures logged: four, see failures.md (a unit-test stub, two play-through misses, an over-strict remote timing check).
 - Not verified: two real browsers over the World 1 server watching each other; a real GPU frame rate and feel (the headless run is about 2 frames a second); weapons other than the two used (one-handed hammers and maces play the one-handed timeline).
 - Commit and deployment: committed and pushed to `ccr-80cef709-3xdis5` (see git log). Not merged to main, not deployed.
+
+## 2026-12-06 UTC — Merge and publish: ranger and paladin reworks
+- Asked by the user: "Merge and publish".
+- `ccr-80cef709-3xdis5` was current main plus the ranger (4fdcf441) and paladin (760dec85) commits; no conflicts.
+- PR 449: CI `test-and-build` and `verify` passed. Merged as b154e135.
+- GitHub Pages "Build and publish GitHub Pages" for b154e135: success. "World 1 production verification" for b154e135: success.
+- Render deploy `dep-dcad1le8bjmc739mu010` for b154e135: live (03:06 UTC; Render deploys here are API-triggered).
+- `npm test` on the merged tree: 1324/1324.
+- No migration or edge function changes in this merge.
+- Not checked: loading monstergate.online from this container (the network policy blocks the host).
