@@ -89,10 +89,11 @@ export function buildFrostPine(seed, tiers = 5, r0 = 6) {
   ]);
 }
 
-export function buildDeadTree(seed) {
+/** A bare snag. `snow` caps its limbs (the arctic); without it `wood` sets the bark, e.g. sun-bleached in the desert. */
+export function buildDeadTree(seed, snow = true, wood = 0x5a4a42) {
   const rng = new RNG(seed * 53 + 3);
   const M = new VoxelModel(30, 38, 30);
-  const bark = (x, y, z) => shade(J(0x5a4a42, x, y, z, seed, 0.08), hash3(x, y, z, seed + 1) > 0.7 ? 0.8 : 1);
+  const bark = (x, y, z) => shade(J(wood, x, y, z, seed, 0.08), hash3(x, y, z, seed + 1) > 0.7 ? 0.8 : 1);
   M.box(13, 0, 13, 17, 26, 17, bark);
   M.box(12, 0, 13, 13, 3, 17, bark);
   M.box(17, 0, 13, 18, 3, 17, bark);
@@ -111,7 +112,7 @@ export function buildDeadTree(seed) {
     const mz = 15 + Math.sin(a) * len * 0.6;
     M.line(mx, y0 + 3, mz, mx + Math.cos(a + 0.7) * 4, y0 + 8, mz + Math.sin(a + 0.7) * 4, bark, 1);
   }
-  for (let z = 0; z < 30; z++)
+  for (let z = 0; snow && z < 30; z++)
     for (let x = 0; x < 30; x++) {
       for (let y = 37; y > 3; y--) {
         if (M.has(x, y, z) && !M.has(x, y + 1, z)) {

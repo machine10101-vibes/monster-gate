@@ -2229,3 +2229,23 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 **Deploy note:** not live; on branch `ccr-80cef709-3xdis5` with the two earlier unpublished commits. World 1 must be redeployed with it (no `[skip render]`): it shares the catalog (held weapon of each hunter) and the effect check. Until then an old World 1 drops the new procs and afflictions for other hunters, as it dropped afflictions before.
 **Changes existing players will notice:** monster gear they have parts for now also needs bars.
 **Commit:** `d2d3c6b3` on `ccr-80cef709-3xdis5`, pushed. Not merged, not deployed.
+
+
+## 2026-12-06 UTC — Noreldin environment pass: every tile inspected, terrain and assets reworked
+- **User request:** "Do inspection of every world tile in the Noreldin continent and improve all of our environment, environment assets and terrain visual details making them much more detailed and realistic looking fixing any issues you find."
+- **Inspection:** all 52 built Noreldin tiles captured in a headless browser at midday (three ground views at game camera pitch and one aerial each), before and after. Second full run after the changes: 52/52 tiles, no page errors.
+- **Bugs found and fixed:**
+  - Sky-coloured triangles on stepped ground (seen on 3-4, 3-5, 4-3, 4-5, 4-6, 5-5, 6-2, 7-1, 7-3, 7-6, 7-8, 8-1, 8-3, 1-5, 1-6, 3-3): on a staircase the middle step welded its corner lower than the step above. `buildTerrainMeshes` now walls the gap along the shared edge.
+  - White line along the top of every ledge: walls stand 0.04 outside the cell and left a slot beside the top face. The top course now leans back onto the edge.
+  - Desert cacti, scrub and buttes were never drawn (`desertProps.js` took `hash % length` of a 0..1 hash, so every colour lookup missed); only stray accent voxels showed as thin green poles.
+  - Snow-capped arctic snags and mossy grey rocks in the desert; replaced with bleached snags (same count and woodcutting type, so the same trees stand in the same places) and sandstone.
+  - Furrows and brick turned per cell (basket-weave fields on 3-6, 7-5, 7-6).
+  - One atlas tile stretched over tall rolled slopes (oasis cliffs, 4-8).
+  - Windward Haven (8-1) huts were plain boxes under a flat cone; now voxel cottages.
+- **Detail added:** world-space ground detail in the terrain shader (grain, clumps, patches; lush/dry grass, sand ripples, snow hollows), richer grass/dirt/snow/sand/gravel tiles, loose ground feathering into its neighbour (drawn mesh only), foliage shaded in clumps with a lit crown, softer autumn/maple colours, finer giant-tree crown (1/3 wu voxels), fuller tussocks, weathered rocks, surf as a thin line with broken lace.
+- **Not changed (seen, left):** prop placement and collision; the land data (`top`, `tint`, heights); the path's tint blocks on Ashen Road (3-3); the sawtooth where the road crosses the oasis cliff (4-8); Southford's straight river channel; scattered farm plots on 7-5/7-6; white surf on small ponds.
+- **Cost:** giant tree 11,136 → 23,296 vertices each; grass tuft 256 → 336; desert props now have their real geometry (cactus ~6,000 vertices). Frame rate was not measured (software renderer here).
+- **Files:** `src/world/terrain.js`, `src/engine/materials.js`, `src/world/models.js`, `src/world/treeModels.js`, `src/world/desertProps.js`, `src/world/arcticModels.js`, `src/world/enrich.js`, `src/world/fishingVillage.js`, `src/world/world.js`, new `tests/noreldin-environment.test.js` (11 tests).
+- **Verification (all run after the last source change):** `npm test` 1360/1360; `npm run build` ok; `node server/scripts/smoke.mjs` ok. The staircase test fails on the old mesh (57 sight lines through) and passes on the new.
+- **Not verified:** `npm run test:shaders` was not run; the shader was exercised by the capture runs only (SwiftShader, no compile errors logged). No phone or iPad was tried. Attack, evade, quest progress and village interactions were not played by hand; the change touches drawing only, and the captures moved a hunter through every tile. The last terrain edit (wedge colour) was not re-captured.
+- **Commit / deploy:** on branch `ccr-d039e19a-ie5asf`; not merged, not live. No database or server change.
