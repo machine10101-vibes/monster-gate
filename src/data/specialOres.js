@@ -26,7 +26,9 @@ export const SPECIAL_ORES = {
     level: 95,
     xp: 280,
     base: 0.18,
-    respawn: 90,
+    // World 1 holds a mined dragonite rock for 3 to 5 minutes, picked fresh each time.
+    respawn: 180,
+    respawnMax: 300,
     price: 210,
     color: 0xc83b28,
     spark: [0xffd166, 0xff6a2a, 0xfff0b0],
@@ -46,6 +48,7 @@ export function specialRock(ore) {
     xp: ore.xp,
     base: ore.base,
     respawn: ore.respawn,
+    ...(ore.respawnMax ? { respawnMax: ore.respawnMax } : {}),
     color: ore.color,
     spark: ore.spark,
   };
