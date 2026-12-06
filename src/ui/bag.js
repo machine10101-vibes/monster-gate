@@ -1,7 +1,8 @@
 import { GEAR, MATERIAL_ORDER, MATERIALS, SLOT_LABEL, setById } from '../data/catalog.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { iconCanvas } from './icons.js';
-import { FISH, FISHING_QUEST_TOOLS, GOODS, GOODS_ORDER, SHAFT_FROM_LOG, SHAFTS_PER_LOG, TOOLS, burnChance } from '../data/gathering.js';
+import { FISH, GOODS, GOODS_ORDER, SHAFT_FROM_LOG, SHAFTS_PER_LOG, burnChance } from '../data/gathering.js';
+import { bagTools, carriedKit } from '../systems/bagKit.js';
 import { BAG_SLOTS } from '../systems/progress.js';
 import { scaleHeal } from '../data/healing.js';
 import { BAG_HOLD_MS, bagHoldChoices } from '../systems/bagDrop.js';
@@ -390,10 +391,8 @@ function emptyText(tab) {
 }
 
 function collect(game) {
-  const forged = new Set(GEAR.map((g) => g.id));
   const carried = [];
-  (game.baseItems || game.items).forEach((it, i) => {
-    if (!it || it.id === 'empty' || !it.held || forged.has(it.id)) return;
+  carriedKit(game.baseItems || game.items).forEach(({ item: it, index: i }) => {
     const count = it.count !== undefined ? `Carried ${it.count}` : i === game.sel ? 'In hand' : 'On the hotbar';
     const held = heldStats(it);
     carried.push({
@@ -415,38 +414,41 @@ function collect(game) {
     });
   });
 
-  const tools = [{
-    key: 'tome',
-    name: 'Teleportation Tome',
-    sub: 'Opens a path back to Oakhollow.',
-    canvas: () => {
-      const c = document.createElement('canvas');
-      c.width = 96;
-      c.height = 96;
-      const ctx = c.getContext('2d');
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(iconCanvas('warp'), 16, 16, 64, 64);
-      return c;
+  const TOOL_INFO = {
+    tome: { sub: 'Opens a path back to Oakhollow.', action: 'Open', run: () => game.openTome() },
+    knife: {
+      sub: 'Shaves a log into 15 shafts of that wood. A feather and an arrowhead fletch each shaft in the Fletching menu.',
+      action: 'Carve',
+      run: () => game.openCarve(),
     },
-    action: 'Open',
-    run: () => game.openTome(),
-  }].concat(game.progress.crafted('knife') ? [{
-    key: 'tkife',
-    name: 'Carving knife',
-    sub: 'Shaves a log into 15 shafts of that wood. A feather and an arrowhead fletch each shaft in the Fletching menu.',
-    canvas: () => renderThumb({ kind: 'held', id: 'knife' }, 96),
-    action: 'Carve',
-    run: () => game.openCarve(),
-  }] : []).concat(TOOLS.filter(({ id }) => id !== 'pickaxe' && (!FISHING_QUEST_TOOLS.includes(id) || game.journal?.hasTool(id))).map((t) => ({
-    key: 't' + t.id,
-    name: t.name,
-    sub: t.id === 'tinderbox' ? 'Light a log from Gathered.' : t.desc,
-    canvas: () => renderThumb({ kind: 'held', id: t.held }, 96),
-    action: t.id === 'tinderbox' ? 'Light logs' : null,
-    run: () => {
-      if (game.lightLog()) game.hud.closePanel();
-    },
-  })));
+  };
+  const tools = bagTools(game).map((t) => {
+    const info = TOOL_INFO[t.id] || {
+      sub: t.id === 'tinderbox' ? 'Light a log from Gathered.' : t.tool.desc,
+      action: t.id === 'tinderbox' ? 'Light logs' : null,
+      run: () => {
+        if (game.lightLog()) game.hud.closePanel();
+      },
+    };
+    return {
+      key: t.id === 'tome' ? 'tome' : t.id === 'knife' ? 'tkife' : 't' + t.id,
+      name: t.name,
+      sub: info.sub,
+      canvas: t.icon
+        ? () => {
+          const c = document.createElement('canvas');
+          c.width = 96;
+          c.height = 96;
+          const ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(iconCanvas(t.icon), 16, 16, 64, 64);
+          return c;
+        }
+        : () => renderThumb({ kind: 'held', id: t.held }, 96),
+      action: info.action,
+      run: info.run,
+    };
+  });
 
   const goods = [];
   const seenGoods = new Set();

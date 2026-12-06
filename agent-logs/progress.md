@@ -2249,3 +2249,41 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - **Verification (all run after the last source change):** `npm test` 1360/1360; `npm run build` ok; `node server/scripts/smoke.mjs` ok. The staircase test fails on the old mesh (57 sight lines through) and passes on the new.
 - **Not verified:** `npm run test:shaders` was not run; the shader was exercised by the capture runs only (SwiftShader, no compile errors logged). No phone or iPad was tried. Attack, evade, quest progress and village interactions were not played by hand; the change touches drawing only, and the captures moved a hunter through every tile. The last terrain edit (wedge colour) was not re-captured.
 - **Commit / deploy:** on branch `ccr-d039e19a-ie5asf`; not merged, not live. No database or server change.
+
+
+## 2026-12-06 UTC — Published: PR 453 (gear health ×10, monster damage by level, dragonite 3-5 min)
+- Merged latest `main` (PRs 451 and 452) into `ccr-81a4e261-p4hmfr` first; only the agent logs conflicted (both sides kept). Their migrations (`keep_world1_awake`, `uncapped_gold_and_earn_mirror`) were already applied in Supabase. On the merged tree: `node --test --test-timeout=60000 tests/*.js server/tests/*.test.js` 1349/1349, `cd server && npm test` 152/152, `npx vite build` ok, `node server/scripts/smoke.mjs` ok.
+- PR 453 CI: test-and-build, verify and "Verify pull requests" passed; Supabase Preview skipped; verify-xp-persistence did not run (no persistence files changed). Merged as `0f4432b1`.
+- GitHub Pages: "Build and publish GitHub Pages" and "World 1 production verification" succeeded for `0f4432b1`.
+- Render World 1: deploy `dep-dcaeqr8u01pc73ct73ng`; `/healthz` returns `ok: true`, build `0f4432b1eb55`.
+- No database migration or edge function change in this PR.
+- Not checked: monstergate.online not loaded from this container (egress proxy refuses the host).
+
+## 2026-12-06 UTC — Storage vault shows everything the bag shows
+- User report: "items I see in my inventory that I don't see in my inventory when I open my storage vault".
+- Cause 1: the vault's Carried panel listed only what the box can take (goods, parts, gear, potions). The bag also shows hotbar kit (starter weapons, pickaxe, axe, hammer, bow, throwing stones, torches) and the Tools tab (Teleportation Tome, Carving knife, fishing pole, tinderbox, earned fishing tools). A browser comparison on a local World 1 found 15 bag items missing from the vault.
+- Cause 2: Holy Dust and Demon Ash (knight drops) were missing from `MATERIAL_ORDER`, so they showed in neither the bag nor the vault and could not be stored, although saves kept them.
+- Fix: `src/systems/bagKit.js` (new) holds the bag's kit lists (`carriedKit`, `bagTools`, `keptInBag`); `src/ui/bag.js` builds its Bag and Tools entries from it; `src/ui/storage.js` lists the kit in Carried, dimmed, tagged "Kept", under a new "Kept" filter, not draggable; a click says it stays in the bag. Holy Dust and Demon Ash added to `MATERIAL_ORDER`. Torches and stones stay unstorable: their counts refill each session and are not saved, so storing them would need a save format change (not made).
+- Verified (all run): `node --test --test-timeout=60000 tests/*.js server/tests/*.test.js` 1354/1354 (new `tests/vault-matches-bag.test.js` 5/5); `cd server && npm test` 152/152; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser on a local World 1: bag and vault both list 21 items, none only in one; Holy Dust deposited (3 → 2 carried, 1 in the box); a kept item is not draggable and toasts "Hunter Blade stays in your bag"; every thumbnail drew; no page errors.
+- Not verified by hand: movement, attack, evade, quest and village (UI-only change; covered by the test suite).
+- No database or save format change. Not live: on branch `ccr-81a4e261-p4hmfr`.
+
+## 2026-12-06 UTC — Character select camp: sculpted terrain, water, detailed props, more motion
+- User request: improve the character selection screen's 3D terrain, environment and assets; much higher quality and detail.
+- New `src/world/campScenery.js`; `src/world/camp.js` uses it. Camp only: nothing in the game world, saves or World 1 changed.
+- Terrain: the flat disc, dirt circles, cone tufts and loose flagstone boxes are replaced by one voxel heightfield (0.3 m columns, 0.6 m on phones): level stage round the fire, hills rising behind, baked flagstone ring and gate way with mortar and moss, trodden and scorched earth, wildflowers, contact shading, level pads under the tents and well.
+- New features: a rock cliff with a stream, an animated waterfall with spray, and a pond with ripples, foam, reeds, lily pads and mossy boulders; a stepped mountain range with forest, rock and snow that keeps its shape through the haze (replaces 11 cones).
+- Props: voxel hearth (soot-dark stones, ash, live coals) with climbing flame tongues; carved stone braziers with iron bowls; three weathered rune stones with moss, cracks and glowing glyphs (replace box menhirs); log benches; bedrolls by the tents.
+- Motion: ~3000 grass clumps sway in the wind (shader), trees sway, banners ripple in hinged strips, water and falls animate.
+- Phones and low quality: coarser terrain and peaks, 420 grass clumps, fewer rocks, reeds and flame tongues.
+- Verified (all run): `node --test --test-timeout=60000 tests/*.js server/tests/*.test.js` 1359/1359 (new `tests/camp-scenery.test.js` 5/5; `tests/visual-world.test.js` camp test updated); `cd server && npm test` 152/152; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser (dev server, Playwright + swiftshader): camp built and rendered at 1280×760 and at 390×844 touch with 0 page errors; screenshots in `agent-logs/charselect-shots/`.
+- Not verified: real frame rate (the software renderer gave 1.3 fps before and after; triangle count in that harness went 1.72M → 2.03M with the world unparked, draw calls 591 → 633). Movement, attack, evade, quest and village not checked by hand (camp-only change; covered by the suite).
+- Not live: on branch `ccr-81a4e261-p4hmfr`.
+
+## 2026-12-06T23:38Z — Party invite clears; Casindora travel and instances reach players
+- Party invite: the online social backend never removed an invite after it was answered, so the card stayed up. Accept/decline now drop it, a party_state also clears it, and expiry is capped at 60 s (src/social/mmo.js, tests/party-invite-clears.test.js).
+- Boat to Falenstine: World 1 clamped every move to x <= 1700, so each Falenstine move became x = 1700, failed the landing check and was refused as a teleport. The server kept both hunters at the Pirate Shore pier, so they were drawn in Noreldin and out of each other's view. x now runs to 4200 (server/protocol.js), matching the saved-pose bounds.
+- Empty Casindora: the same clamp meant the server never saw anyone on Casindora, so its monsters were never sent. The Deeps, Sewers and Deep Mine doors were also not accepted landings, so entering was refused as a teleport. Added them (src/data/portals.js, tests/dens.test.js).
+- New: server/tests/casindora-travel.test.js (fails without the fix, passes with it).
+- Verification: full suite 1397/1397, server npm test 156/156, vite build ok, smoke ok; two-browser local World 1 check shows Alm and Elm drawn to each other on the Falenstine quay with no "too far" toasts.
+- Commit: see git log. Not deployed (awaiting user's go-ahead to merge and publish, incl. World 1 Render deploy).

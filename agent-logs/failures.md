@@ -1273,3 +1273,27 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Iteration 3 — attempted approach:** feather loose ground by a per-cell random pick, two cells deep. **Exact error:** none from a check; the captures showed a checkerboard of single cells along beaches and on Oakhollow's lagoon island. **Root cause:** both sides of a border swapped independently. **Retry reason:** a slow world-space noise picks which side gives way, one cell deep. **Outcome:** borders wander in lobes; re-captured 4-5, 8-1, 3-4, 7-3.
 - **Iteration 4 — attempted approach:** give the gap-closing wedge an upward normal so it is lit as ground. **Exact error:** 4 tests failed: `the coast ground meshes have no cracks on gentle terraces`, `the forest ground meshes…`, `the Northern Jungle ground meshes…`, `Oakhollow guild/tent and Brookside meadow skirts have no 1-unit cracks`. **Root cause:** those tests take every up-facing quad for a top face. The dark dart it was meant to hide was ordinary shading on a dip, not the wedge. **Retry reason:** reverted the normal. **Outcome:** 1360/1360.
 - **Harness note:** the Vite dev server reloads the page when a source file changes, so `src/` must not be edited while a capture run is going; the first full run was stopped and restarted for that reason.
+
+## 2026-12-06 UTC — Vault matches bag (user report)
+- **Task:** the storage vault must show what the bag shows.
+- **Iteration 1 — attempted approach:** screenshot after `g.openStorage()` in the browser harness with the hunter at spawn. **Exact error:** none thrown; `hud.panelId` read `null` and the screenshot showed no panel. **Root cause:** harness: `updateStorage()` closes the vault on the next frame when the hunter is not within 3.6 m of the crate. **Retry reason:** moved the hunter next to `world.storage` before opening. **Outcome:** passed; panel captured.
+
+## 2026-12-06 UTC — Character select camp scenery (user request)
+- **Task:** higher quality terrain, environment and assets on the character select screen.
+- **Iteration 1 — attempted approach:** screenshot the camp from the browser harness after `playAsGuest()`. **Exact error:** none thrown; the canvas showed the boot splash, then an empty sky with `stage.built === false`. **Root cause:** harness: in headless Chromium the boot video fails, `#loading` stays `held`, and the camp is not shown by the normal path. **Retry reason:** waited for `world.models`, hid `#loading`, called `charSelect.stage.show()`. **Outcome:** baseline captured.
+- **Iteration 2 — attempted approach:** voxel terrain with colours written as hex/255. **Exact error:** none thrown; ground rendered pale and washed out. **Root cause:** vertex colours are read as linear, the hex values are sRGB. **Retry reason:** convert with `THREE.Color.setHex`. **Outcome:** colours match the rest of the scene.
+- **Iteration 3 — attempted approach:** full suite. **Exact error:** `not ok - the stage round the fire is level…` expected 0, actual -0.0102, then a `-0` vs `0` strict mismatch. **Root cause:** ground micro-noise began at r = 9, inside the tested stage; then `assert.equal` treats -0 and 0 as different. **Retry reason:** noise starts at r = 10; the test compares with a tolerance. **Outcome:** 1359/1359.
+
+## 2026-12-06T23:38Z — Party invite / Casindora travel and instances
+- Task: party invite stays on screen; players invisible to each other after the boat to Falenstine; Casindora bosses and instances empty.
+- Iteration: 1 (unit tests) and 2 (two-browser check).
+- Approach: new server test sent move messages without `type: 'move'`.
+- Exact error: `Expected move.`
+- Root cause: `readMove` checks the message type; the test fixture left it out.
+- Retry reason: fixture bug, not a game bug. Added the type.
+- Outcome: tests pass.
+- Approach: two-browser boat check with two local characters.
+- Exact error: second browser stuck with `fatal: true`, `you: null` (server `name_taken`).
+- Root cause: both test characters were named "Tester"; World 1 refuses a second live hunter with the same name. Harness issue.
+- Retry reason: renamed the characters (Alm, Elm) before attaching.
+- Outcome: both attached; each sees the other on the Falenstine quay (2332, 484), no teleport toasts.
