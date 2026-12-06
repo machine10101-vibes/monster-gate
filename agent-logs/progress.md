@@ -2114,3 +2114,11 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Verified (all run): `npm test` 1323/1323 (new `tests/logout-offline.test.js`; `tests/logout-save-order.test.js` updated); `cd server && npm test` 147/147; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser on a local World 1, email-account session (cloud step held to its "guild refused" path): link held after another login → logged out at once; link dropped with World 1 gone → logged out after the 6 s wait; link up → World 1 confirmed the spot, logged out in 0.7 s. Same check on the old code with the link held: still signed in. No page errors.
 - `npm run test:persistence` not run: no save format or persistence code changed.
 - Not live: on branch `ccr-81a4e261-p4hmfr` with the health and mining fixes; merge and publish wait for the user.
+
+## 2026-12-06 UTC — Published: PR 450 (health, mining, logout)
+- Merged latest `main` (PR 449, paladin and ranger rework) into `ccr-81a4e261-p4hmfr` first; only the agent logs conflicted (both sides kept). No heal code came in from main. On the merged tree: `npm test` 1336/1336, `cd server && npm test` 147/147, `npx vite build` ok, `node server/scripts/smoke.mjs` ok.
+- PR 450 CI passed (test-and-build, verify, verify-xp-persistence; Supabase Preview skipped) and was merged as `217be3ff`.
+- GitHub Pages: "Build and publish GitHub Pages" and "World 1 production verification" succeeded for `217be3ff`.
+- Render World 1: deploy `dep-dcad6e8u01pc73cnn7cg` live at 03:16:43 UTC; `/healthz` returns `ok: true`, build `217be3ffbe04`.
+- No database migration and no edge function change.
+- Not checked: monstergate.online was not loaded from this container (the egress proxy refuses the host).
