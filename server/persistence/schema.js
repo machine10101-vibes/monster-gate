@@ -28,7 +28,8 @@ import { cleanName, nameProblem, requireName } from './names.js';
 
 export const STORAGE_SLOTS = 30;
 export const SKILL_POINT_PER_KILLS = 8;
-export const MAX_GOLD = 1_000_000;
+/** A purse has no ceiling: a hunter keeps every coin they earn (bounded only by what a number can hold exactly). */
+export const MAX_GOLD = Number.MAX_SAFE_INTEGER;
 export const MAX_STACK = 99_999;
 export const MAX_KILLS = 10_000;
 export const MAX_STATE_BYTES = 262_144;
@@ -106,7 +107,8 @@ export function blankState(name = 'Hunter', look = DEFAULT_LOOK) {
 export function mergeState(base, patch) {
   const src = base && typeof base === 'object' ? base : {};
   const next = { ...src, ...patch };
-  for (const key of ['hunter', 'xp', 'goods', 'materials', 'stock', 'armor', 'kills', 'seen', 'crafted', 'look']) {
+  // armor is not merged: World 1 always writes the whole set worn, so a slot taken off must clear.
+  for (const key of ['hunter', 'xp', 'goods', 'materials', 'stock', 'kills', 'seen', 'crafted', 'look']) {
     if (patch?.[key] && typeof patch[key] === 'object' && !Array.isArray(patch[key]) && src[key] && typeof src[key] === 'object') {
       next[key] = { ...src[key], ...patch[key] };
     }
@@ -220,7 +222,7 @@ export function columnsFromState(state) {
     x: hunter.x,
     y: Number.isFinite(Number(hunter.y)) ? Number(hunter.y) : DEFAULT_POS.y,
     z: hunter.z,
-    gold: state.gold | 0,
+    gold: Math.min(MAX_GOLD, Math.max(0, Math.floor(Number(state.gold) || 0))),
     last_seen: state.last_seen,
     imported_at: state.importedAt ? new Date(state.importedAt).toISOString() : null,
   };
@@ -307,11 +309,14 @@ function readEquipment(raw, crafted) {
   for (const slot of ARMOR_SLOTS) {
     const id = src[slot];
     const g = gearById(id);
-    if (g && g.type === 'armor' && g.slot === slot && crafted[id]) armor[slot] = id;
+    if (g && g.type === 'armor' && g.slot === slot) armor[slot] = id;
   }
+  // What is worn is how the hunter looks to everyone else, taken from the hunter's own save and live gear report.
+  // It need not be in this record's crafted list (gear made in the hunter's own game is not); ownership for
+  // trading still is.
   const weaponId = gear.weapon;
   const weaponGear = gearById(weaponId);
-  const weapon = weaponGear && weaponGear.type === 'weapon' && crafted[weaponId] ? weaponId : null;
+  const weapon = weaponGear && weaponGear.type === 'weapon' ? weaponId : null;
   const ammo = ARROW_TYPES.includes(gear.ammo) ? gear.ammo : null;
   const quiverLoad = normalizeLoad(gear.quiverLoad, ammo);
   return { armor, weapon, ammo, quiverLoad };

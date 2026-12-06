@@ -636,3 +636,29 @@ test('the open Exchange observes World 1 auth, disconnection and reconnect on th
   client.ws.push({ v: PROTOCOL, type: 'error', code: 'replaced' });
   assert.equal(changes.at(-1), false, 'a retired session was not mistaken for an authenticated one');
 });
+
+test('gold earned and spent is mirrored to World 1, kept while out of reach, and read into the join snapshot', async () => {
+  const view = stubView();
+  const client = new MmoClient({ character: { name: 'Ann' }, wallet: { kind: 'account' } }, view, {
+    url: 'ws://world.test', WebSocket: FakeSocket, token: 'ann-token', guest: false, fetch: okFetch(),
+  });
+  // Before World 1 has welcomed the hunter: nothing is sent, nothing is lost.
+  client.reportEarn(120);
+  client.reportSpend('gold', 'gold', 20);
+  assert.equal(client.unsentGold(), 100);
+  client.connect();
+  await new Promise((r) => setTimeout(r, 20));
+  client.flushSpend();
+  assert.equal(client.ws.sent.filter((f) => /inv_(earn|spend)/.test(f)).length, 0, 'not sent before the welcome');
+  client.ws.push({ v: 1, type: 'welcome', protocol: 1, tickHz: 15, resumeToken: 'r1', you: { id: 'u_ann', name: 'Ann', guest: false } });
+  client.ws.push({ v: 1, type: 'reward_snapshot', join: true, gold: 500, xp: {}, goods: {}, materials: {}, crafted: {} });
+  assert.equal(client.rewardSnapshot.pendingGold, 100, 'the snapshot is read with what is still to be sent');
+  client.flushSpend();
+  const frames = client.ws.sent.map((f) => parseFrame(f)).filter((m) => m.type === 'inv_earn' || m.type === 'inv_spend');
+  assert.deepEqual(frames.map((m) => [m.type, m.gold]), [['inv_spend', 20], ['inv_earn', 120]]);
+  assert.equal(client.unsentGold(), 0);
+  client.reportEarn(0);
+  client.reportEarn(-5);
+  assert.equal(client.unsentGold(), 0, 'nothing or less than nothing is never reported');
+  client.dispose();
+});

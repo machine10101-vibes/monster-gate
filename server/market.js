@@ -12,7 +12,9 @@ import { marketCodeOf } from './persistence/market.js';
  * at the Exchange outside Gilantre. Seller account ids never leave the server.
  */
 
-export const MARKET_TYPES = new Set(['market_search', 'market_list', 'market_buy', 'market_cancel', 'market_collect', 'market_mine', 'inv_spend']);
+export const MARKET_TYPES = new Set(['market_search', 'market_list', 'market_buy', 'market_cancel', 'market_collect', 'market_mine', 'inv_spend', 'inv_earn']);
+/** Mirrors from the hunter's own game: never answered, so the client sends and forgets. */
+const MIRRORS = { inv_spend: 'op_spend', inv_earn: 'op_earn' };
 const TRADES = new Set(['market_list', 'market_buy', 'market_cancel', 'market_collect']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID_RE = /^[a-z0-9_]{1,48}$/;
@@ -108,15 +110,16 @@ export class WorldMarket {
     try {
       if (!session.userId || session.guest) throw new MarketError('market_offline');
       if (!this.store) throw new MarketError('market_unavailable');
-      if (!this.allow(session, msg.type === 'inv_spend' ? 0.5 : 1)) throw new MarketError('market_busy');
+      const mirror = MIRRORS[msg.type];
+      if (!this.allow(session, mirror ? 0.5 : 1)) throw new MarketError('market_busy');
       if (TRADES.has(msg.type) && !this.near(session)) throw new MarketError('market_far');
-      const op = msg.type === 'inv_spend' ? 'op_spend' : msg.type.replace('market_', 'op_');
+      const op = mirror || msg.type.replace('market_', 'op_');
       const data = await this[op](session, msg);
-      if (msg.type !== 'inv_spend') this.reply(session, msg, true, data || {});
+      if (!mirror) this.reply(session, msg, true, data || {});
     } catch (err) {
       const code = err instanceof MarketError ? err.code : marketCodeOf(err) || 'market_unavailable';
       if (!(err instanceof MarketError) && !marketCodeOf(err)) console.warn('market', msg.type, err?.message || err);
-      if (msg.type !== 'inv_spend') this.reply(session, msg, false, {}, code);
+      if (!MIRRORS[msg.type]) this.reply(session, msg, false, {}, code);
     }
   }
 
@@ -212,9 +215,20 @@ export class WorldMarket {
       return out;
     };
     const gear = (Array.isArray(msg.gear) ? msg.gear : []).filter((g) => ID_RE.test(String(g))).slice(0, 30);
-    const spend = { userId: session.charId || session.userId, gold: int(msg.gold, 0, 1_000_000), goods: map(msg.goods), materials: map(msg.materials), gear };
+    const spend = { userId: session.charId || session.userId, gold: int(msg.gold, 0, Number.MAX_SAFE_INTEGER), goods: map(msg.goods), materials: map(msg.materials), gear };
     if (!spend.gold && !Object.keys(spend.goods).length && !Object.keys(spend.materials).length && !gear.length) return null;
     await this.serial(() => this.store.spend(spend));
+    return null;
+  }
+
+  /**
+   * Mirrors gold the hunter earned in their own game (quests, bounties, sales to merchants), so World 1's record
+   * holds the same purse as the hunter's own. A purse has no ceiling. Only ever raises what World 1 holds.
+   */
+  async op_earn(session, msg) {
+    const gold = int(msg.gold, 0, Number.MAX_SAFE_INTEGER);
+    if (!gold || !this.store.earn) return null;
+    await this.serial(() => this.store.earn({ userId: session.charId || session.userId, gold }));
     return null;
   }
 

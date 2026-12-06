@@ -109,7 +109,7 @@ test('import clamps inflated xp, gold, stacks, kills, skills and position', asyn
   const { db } = persist();
   const row = await db.importLocalSave(USER, {
     name: 'Cheater',
-    gold: 9e9,
+    gold: 1e20,
     xp: { strength: 1e15, mining: -40, fakeSkill: 99 },
     goods: { copper_ore: 1e12, not_an_item: 8 },
     materials: { budgescale: 1e9, nope: 3 },
@@ -126,7 +126,7 @@ test('import clamps inflated xp, gold, stacks, kills, skills and position', asyn
   });
 
   assert.equal(row.name, 'Cheater');
-  assert.equal(row.gold, MAX_GOLD);
+  assert.equal(row.gold, MAX_GOLD, 'a purse has no ceiling short of what a number holds exactly');
   assert.equal(row.state.xp.strength, xpForLevel(99));
   assert.equal(row.state.xp.fakeSkill, undefined);
   assert.equal(row.state.goods.copper_ore, MAX_STACK);
