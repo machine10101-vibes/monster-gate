@@ -1313,7 +1313,7 @@ GEAR.push(
     // Grandiose's other rare drop, a ring. It cannot be forged; only he drops it.
     id: 'grandiosering', type: 'armor', slot: 'ring', name: 'Ring of Grandiose', monster: 'grandiose', found: true, recipe: {},
     def: 2, reqDefense: 40, reqSpirit: 40,
-    bonus: { hp: 4, mana: 50, spell: 0.12, crit: 0.04 },
+    bonus: { hp: 40, mana: 50, spell: 0.12, crit: 0.04 },
     desc: 'A band of silver scale worked like waves, gripped by the claws of a tiny water dragon whose fins wrap the finger. Set in its jaws is an abyssal pearl with a storm turning inside it.',
   },
 );
@@ -1330,7 +1330,7 @@ GEAR.push(
     // Morrowgaunt's other rare drop, a ring. It cannot be forged; only the Barrow Stag drops it.
     id: 'morrowgauntring', type: 'armor', slot: 'ring', name: 'Barrowlight Ring', monster: 'morrowgaunt', found: true, recipe: {},
     def: 2, reqDefense: 45, reqSpirit: 40,
-    bonus: { hp: 6, mana: 40, spell: 0.1, crit: 0.06 },
+    bonus: { hp: 60, mana: 40, spell: 0.1, crit: 0.06 },
     desc: 'A band of cracked barrow bronze worked as two antler beams that meet over the finger, cradling a tiny grave lantern in which a coal of green spirit fire burns. It is always cold.',
   },
 );
@@ -1347,7 +1347,7 @@ GEAR.push(
     // Velthra's other rare drop, the bloom from her crown on a briar chain. Only she drops it.
     id: 'velthrabloom', type: 'armor', slot: 'neck', name: 'Bloom of the Briar Queen', monster: 'velthra', found: true, recipe: {},
     def: 3, reqDefense: 46, reqSpirit: 34,
-    bonus: { hp: 7, mana: 44, spell: 0.1, crit: 0.06 },
+    bonus: { hp: 70, mana: 44, spell: 0.1, crit: 0.06 },
     desc: 'A blood-red rose from Velthra\'s crown that will not wilt, its heart a bead of glowing amber sap, cupped in hooked blackthorns on a chain of twisted briar. It smells of iron and honey.',
   },
 );
@@ -1364,7 +1364,7 @@ GEAR.push(
     // Skyrend's other rare drop, the storm eye from its skull on a chain of copper. Only it drops it.
     id: 'skyrendeye', type: 'armor', slot: 'neck', name: 'Eye of the Tempest', monster: 'skyrend', found: true, recipe: {},
     def: 4, reqDefense: 47, reqSpirit: 35,
-    bonus: { hp: 8, mana: 46, spell: 0.11, crit: 0.07 },
+    bonus: { hp: 80, mana: 46, spell: 0.11, crit: 0.07 },
     desc: 'The storm-gold eye from Skyrend\'s skull, clouds turning slowly inside it, caged in copper quills on a chain of copper links between two small white feathers. Hold it to your ear and you can hear thunder.',
   },
 );
@@ -1381,7 +1381,7 @@ GEAR.push(
     // Quagmaw's other rare drop, a drowned lantern from her back on a cord of reed. Only she drops it.
     id: 'quagmawlantern', type: 'armor', slot: 'neck', name: 'Wisp-Lantern of the Mire', monster: 'quagmaw', found: true, recipe: {},
     def: 4, reqDefense: 48, reqSpirit: 36,
-    bonus: { hp: 8, mana: 48, spell: 0.11, crit: 0.07 },
+    bonus: { hp: 80, mana: 48, spell: 0.11, crit: 0.07 },
     desc: 'One of the drowned lanterns caught on Quagmaw\'s back, small enough to wear: a cage of rusted bog iron round a flame of will-o\'-wisp light that has never gone out, a gator tooth hanging under it, on a cord of plaited reed strung with teeth and beads of glowing gas.',
   },
 );
@@ -1398,7 +1398,7 @@ GEAR.push(
     // Grimthresh's other rare drop, the lantern from the cage of his chest. Only he drops it.
     id: 'grimthreshlantern', type: 'armor', slot: 'neck', name: 'Lantern of the Last Sheaf', monster: 'grimthresh', found: true, recipe: {},
     def: 4, reqDefense: 48, reqSpirit: 36,
-    bonus: { hp: 8, mana: 50, spell: 0.12, crit: 0.07 },
+    bonus: { hp: 80, mana: 50, spell: 0.12, crit: 0.07 },
     desc: 'A little carved gourd burning from inside, caged in woven wicker with straw bound round its waist, on a cord of braided harvest twine strung with grains of gold and two crow feathers. It was the first coal ever set in the Harvester\'s chest, and it is still warm.',
   },
 );
@@ -1406,7 +1406,7 @@ GEAR.push({
   // Volcanum's other rare drop, a necklace. It cannot be forged; only he drops it.
   id: 'volcanumheart', type: 'armor', slot: 'neck', name: 'Heart of Volcanum', monster: 'volcanum', found: true, recipe: {},
   def: 3, reqDefense: 45, reqSpirit: 30,
-  bonus: { hp: 6, mana: 40, spell: 0.1, crit: 0.05 },
+  bonus: { hp: 60, mana: 40, spell: 0.1, crit: 0.05 },
   desc: 'A heart of living fire inside a cracked obsidian shell, gripped by four talons beneath a horned skull and two small wings, on a chain of obsidian links and ember beads. It is still warm, and it beats.',
 });
 GEAR.push(
@@ -1422,7 +1422,7 @@ GEAR.push(
     // Bellwarden's other rare drop, a necklace. It cannot be forged; only Bellwarden drops it.
     id: 'bellwardenknell', type: 'armor', slot: 'neck', name: 'Knell of Bellwarden', monster: 'bellwarden', found: true, recipe: {},
     def: 3, reqDefense: 46, reqSpirit: 32,
-    bonus: { hp: 6, mana: 44, spell: 0.1, crit: 0.05 },
+    bonus: { hp: 60, mana: 44, spell: 0.1, crit: 0.05 },
     desc: 'A small bell of verdigris bronze with sea-green light burning inside it, hung from a barnacled ring with a starfish and a gull feather caught in it, on a chain of bronze links, tarred rope and beads of sea glass. It rings on its own when the tide turns.',
   },
 );
@@ -1439,7 +1439,7 @@ GEAR.push(
     // Varkarn's other rare drop, a cape. It cannot be forged; only he drops it.
     id: 'varkarncape', type: 'armor', slot: 'cape', name: 'Mantle of the Unbreakable', monster: 'varkarn', found: true, recipe: {},
     def: 5, reqDefense: 45,
-    bonus: { hp: 16, stamina: 20, melee: 0.08 },
+    bonus: { hp: 160, stamina: 20, melee: 0.08 },
     desc: 'Varkarn\'s back, worn on yours: rows of maroon chitin plate lapped down the spine, every one edged in old gold, under a deep ruff of mammoth fur. A seam of the living vein burns down the middle and horn spikes stand along the shoulders.',
   },
 );
@@ -1574,50 +1574,50 @@ export function starterLook(classId) {
 const set = (id, name, monster, tier, role, stats, bonus) => ({ id, name, monster, tier, role, hp: 0, mana: 0, stamina: 0, spell: 0, ranged: 0, crit: 0, ...stats, bonus });
 export const SETS = [
   ...METALS.map(metalSetDef),
-  set('budgeset', 'Budgescale Plate', BUDGE_ARMOR, 'metal', 'Warrior', { hp: 4 }, 'Full set: +4 max health (2 hearts).'),
+  set('budgeset', 'Budgescale Plate', BUDGE_ARMOR, 'metal', 'Warrior', { hp: 40 }, 'Full set: +40 max health.'),
   set('budgeleather', 'Budgehide Leathers', BUDGE_ARMOR, 'leather', 'Ranger', { stamina: 20, ranged: 0.06 }, 'Full set: +20 max stamina and +6% ranged damage.'),
   set('budgecloth', 'Emberweave Robes', BUDGE_ARMOR, 'cloth', 'Mage', { mana: 20, spell: 0.06 }, 'Full set: +20 max mana and +6% spell damage.'),
-  set('darksyceset', 'Duskscale Plate', DARK_ARMOR, 'metal', 'Warrior', { hp: 4, mana: 40 }, 'Full set: +4 max health (2 hearts) and +40 max mana.'),
+  set('darksyceset', 'Duskscale Plate', DARK_ARMOR, 'metal', 'Warrior', { hp: 40, mana: 40 }, 'Full set: +40 max health and +40 max mana.'),
   set('darkleather', 'Duskhide Leathers', DARK_ARMOR, 'leather', 'Ranger', { stamina: 40, crit: 0.08 }, 'Full set: +40 max stamina and +8% critical chance.'),
   set('darkcloth', 'Gloomweave Robes', DARK_ARMOR, 'cloth', 'Mage', { mana: 60, spell: 0.16 }, 'Full set: +60 max mana and +16% spell damage.'),
-  set('grandioseset', 'Tidescale Plate', 'grandiose', 'metal', 'Warrior', { hp: 10, stamina: 18 }, 'Full set: +10 max health (5 hearts) and +18 max stamina.'),
+  set('grandioseset', 'Tidescale Plate', 'grandiose', 'metal', 'Warrior', { hp: 100, stamina: 18 }, 'Full set: +100 max health and +18 max stamina.'),
   set('grandioseleather', 'Abyssal Leathers', 'grandiose', 'leather', 'Ranger', { stamina: 64, crit: 0.13 }, 'Full set: +64 max stamina and +13% critical chance.'),
   set('grandiosecloth', 'Deepweave Robes', 'grandiose', 'cloth', 'Mage', { mana: 96, spell: 0.24 }, 'Full set: +96 max mana and +24% spell damage.'),
-  set('varkarnset', 'Ironhide Plate', 'varkarn', 'metal', 'Warrior', { hp: 12, stamina: 20 }, 'Full set: +12 max health (6 hearts) and +20 max stamina.'),
+  set('varkarnset', 'Ironhide Plate', 'varkarn', 'metal', 'Warrior', { hp: 120, stamina: 20 }, 'Full set: +120 max health and +20 max stamina.'),
   set('varkarnleather', 'Tuskhide Leathers', 'varkarn', 'leather', 'Ranger', { stamina: 70, crit: 0.14 }, 'Full set: +70 max stamina and +14% critical chance.'),
   set('varkarncloth', 'Veinweave Robes', 'varkarn', 'cloth', 'Mage', { mana: 104, spell: 0.26 }, 'Full set: +104 max mana and +26% spell damage.'),
-  set('morrowgauntset', 'Barrowhorn Plate', 'morrowgaunt', 'metal', 'Warrior', { hp: 14, stamina: 22 }, 'Full set: +14 max health (7 hearts) and +22 max stamina.'),
+  set('morrowgauntset', 'Barrowhorn Plate', 'morrowgaunt', 'metal', 'Warrior', { hp: 140, stamina: 22 }, 'Full set: +140 max health and +22 max stamina.'),
   set('morrowgauntleather', 'Gloamhide Leathers', 'morrowgaunt', 'leather', 'Ranger', { stamina: 76, crit: 0.15 }, 'Full set: +76 max stamina and +15% critical chance.'),
   set('morrowgauntcloth', 'Shroudweave Robes', 'morrowgaunt', 'cloth', 'Mage', { mana: 112, spell: 0.28 }, 'Full set: +112 max mana and +28% spell damage.'),
-  set('bellwardenset', 'Tidetoll Plate', 'bellwarden', 'metal', 'Warrior', { hp: 12, stamina: 20 }, 'Full set: +12 max health (6 hearts) and +20 max stamina.'),
+  set('bellwardenset', 'Tidetoll Plate', 'bellwarden', 'metal', 'Warrior', { hp: 120, stamina: 20 }, 'Full set: +120 max health and +20 max stamina.'),
   set('bellwardenleather', 'Scuttlehide Leathers', 'bellwarden', 'leather', 'Ranger', { stamina: 70, crit: 0.14 }, 'Full set: +70 max stamina and +14% critical chance.'),
   set('bellwardencloth', 'Brinebell Robes', 'bellwarden', 'cloth', 'Mage', { mana: 104, spell: 0.26 }, 'Full set: +104 max mana and +26% spell damage.'),
-  set('velthraset', 'Briarheart Plate', 'velthra', 'metal', 'Warrior', { hp: 14, stamina: 24 }, 'Full set: +14 max health (7 hearts) and +24 max stamina.'),
+  set('velthraset', 'Briarheart Plate', 'velthra', 'metal', 'Warrior', { hp: 140, stamina: 24 }, 'Full set: +140 max health and +24 max stamina.'),
   set('velthraleather', 'Thornling Leathers', 'velthra', 'leather', 'Ranger', { stamina: 80, crit: 0.15 }, 'Full set: +80 max stamina and +15% critical chance.'),
   set('velthracloth', 'Bloomweave Robes', 'velthra', 'cloth', 'Mage', { mana: 116, spell: 0.28 }, 'Full set: +116 max mana and +28% spell damage.'),
-  set('skyrendset', 'Tempest Plate', 'skyrend', 'metal', 'Warrior', { hp: 15, stamina: 25 }, 'Full set: +15 max health (7.5 hearts) and +25 max stamina.'),
+  set('skyrendset', 'Tempest Plate', 'skyrend', 'metal', 'Warrior', { hp: 150, stamina: 25 }, 'Full set: +150 max health and +25 max stamina.'),
   set('skyrendleather', 'Stormfledge Leathers', 'skyrend', 'leather', 'Ranger', { stamina: 84, crit: 0.16 }, 'Full set: +84 max stamina and +16% critical chance.'),
   set('skyrendcloth', 'Stormweave Robes', 'skyrend', 'cloth', 'Mage', { mana: 121, spell: 0.3 }, 'Full set: +121 max mana and +30% spell damage.'),
-  set('quagmawset', 'Mirehide Plate', 'quagmaw', 'metal', 'Warrior', { hp: 16, stamina: 26 }, 'Full set: +16 max health (8 hearts) and +26 max stamina.'),
+  set('quagmawset', 'Mirehide Plate', 'quagmaw', 'metal', 'Warrior', { hp: 160, stamina: 26 }, 'Full set: +160 max health and +26 max stamina.'),
   set('quagmawleather', 'Bogling Leathers', 'quagmaw', 'leather', 'Ranger', { stamina: 87, crit: 0.17 }, 'Full set: +87 max stamina and +17% critical chance.'),
   set('quagmawcloth', 'Wispweave Robes', 'quagmaw', 'cloth', 'Mage', { mana: 126, spell: 0.31 }, 'Full set: +126 max mana and +31% spell damage.'),
-  set('grimthreshset', 'Wickerheart Plate', 'grimthresh', 'metal', 'Warrior', { hp: 16, stamina: 27 }, 'Full set: +16 max health (8 hearts) and +27 max stamina.'),
+  set('grimthreshset', 'Wickerheart Plate', 'grimthresh', 'metal', 'Warrior', { hp: 160, stamina: 27 }, 'Full set: +160 max health and +27 max stamina.'),
   set('grimthreshleather', 'Crowkeeper Leathers', 'grimthresh', 'leather', 'Ranger', { stamina: 90, crit: 0.17 }, 'Full set: +90 max stamina and +17% critical chance.'),
   set('grimthreshcloth', 'Harvestfire Robes', 'grimthresh', 'cloth', 'Mage', { mana: 130, spell: 0.32 }, 'Full set: +130 max mana and +32% spell damage.'),
-  set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 8, stamina: 16 }, 'Full set: +8 max health (4 hearts) and +16 max stamina.'),
+  set('volcanumset', 'Cinderscale Plate', VOLC, 'metal', 'Warrior', { hp: 80, stamina: 16 }, 'Full set: +80 max health and +16 max stamina.'),
   set('volcanumleather', 'Ashhide Leathers', VOLC, 'leather', 'Ranger', { stamina: 60, crit: 0.12 }, 'Full set: +60 max stamina and +12% critical chance.'),
   set('volcanumcloth', 'Magmaweave Robes', VOLC, 'cloth', 'Mage', { mana: 90, spell: 0.22 }, 'Full set: +90 max mana and +22% spell damage.'),
-  set('yetiset', 'Glacierplate', YETI_ARMOR, 'metal', 'Warrior', { hp: 4, stamina: 10 }, 'Full set: +4 max health (2 hearts) and +10 max stamina.'),
+  set('yetiset', 'Glacierplate', YETI_ARMOR, 'metal', 'Warrior', { hp: 40, stamina: 10 }, 'Full set: +40 max health and +10 max stamina.'),
   set('yetileather', 'Rimehide Leathers', YETI_ARMOR, 'leather', 'Ranger', { stamina: 30, ranged: 0.08 }, 'Full set: +30 max stamina and +8% ranged damage.'),
   set('yeticloth', 'Frostweave Robes', YETI_ARMOR, 'cloth', 'Mage', { mana: 36, spell: 0.1 }, 'Full set: +36 max mana and +10% spell damage.'),
   set('tigerleather', 'Tigerskin Leathers', TIGER, 'leather', 'Ranger', { stamina: 24, ranged: 0.07 }, 'Full set: +24 max stamina and +7% ranged damage.'),
   set('tigercloth', 'Stripeweave Robes', TIGER, 'cloth', 'Mage', { mana: 28, spell: 0.08 }, 'Full set: +28 max mana and +8% spell damage.'),
   set('raptorleather', 'Raptorhide Leathers', RAPTOR, 'leather', 'Ranger', { stamina: 22, crit: 0.05 }, 'Full set: +22 max stamina and +5% critical chance.'),
   set('raptorcloth', 'Mosaicweave Robes', RAPTOR, 'cloth', 'Mage', { mana: 26, spell: 0.07 }, 'Full set: +26 max mana and +7% spell damage.'),
-  set('pirateset', 'Buccaneer Plate', PIRATE, 'metal', 'Warrior', { hp: 4, stamina: 6 }, 'Full set: +4 max health (2 hearts) and +6 max stamina.'),
+  set('pirateset', 'Buccaneer Plate', PIRATE, 'metal', 'Warrior', { hp: 40, stamina: 6 }, 'Full set: +40 max health and +6 max stamina.'),
   set('piratecloth', 'Deadman Robes', CURSED, 'cloth', 'Mage', { mana: 32, spell: 0.09 }, 'Full set: +32 max mana and +9% spell damage.'),
-  set('demonset', 'Hellforged Plate', DEMON_K, 'metal', 'Warrior', { hp: 6, stamina: 10 }, 'Full set: +6 max health (3 hearts) and +10 max stamina.'),
-  set('holyset', 'Radiant Plate', HOLY_K, 'metal', 'Warrior', { hp: 6, mana: 20 }, 'Full set: +6 max health (3 hearts) and +20 max mana.'),
+  set('demonset', 'Hellforged Plate', DEMON_K, 'metal', 'Warrior', { hp: 60, stamina: 10 }, 'Full set: +60 max health and +10 max stamina.'),
+  set('holyset', 'Radiant Plate', HOLY_K, 'metal', 'Warrior', { hp: 60, mana: 20 }, 'Full set: +60 max health and +20 max mana.'),
 ];
 
 export const DEF_PER_POINT = 0.04;

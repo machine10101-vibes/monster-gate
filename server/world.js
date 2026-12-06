@@ -23,7 +23,7 @@ import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStr
 import { ITEMS } from '../src/data/items.js';
 import { healCap } from '../src/data/healing.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
-import { COMBAT_STATS, armorReduction, mitigatedDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
+import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides } from '../src/data/statOverrides.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
@@ -255,6 +255,7 @@ export class World {
     this._send = send;
     /** Dice for the ceiling-spike volleys (tests pass their own). */
     this.spikeRandom = opts.spikeRandom || Math.random;
+    this.nodeRandom = opts.nodeRandom || Math.random;
     this.combatLoot = opts.combatLoot || createCombatLoot({
       monsters: this.monsters,
       players: this.players,
@@ -1412,7 +1413,9 @@ export class World {
       });
       if (bonus) send(session.ws, 'reward_update', { kind: 'good', id: bonus, amount: 1, source: 'gather', node_id: node.id });
       node.ready = false;
-      node.respawnAt = this.now() + (node.respawn || 12) * 1000;
+      const wait = node.respawn || 12;
+      const longest = node.respawnMax > wait ? node.respawnMax : wait;
+      node.respawnAt = this.now() + (wait + (longest - wait) * this.nodeRandom()) * 1000;
       this.dirtyNodes.add(node.id);
     } finally {
       node.busy = false;
@@ -2069,7 +2072,9 @@ export class World {
     // Mana Shield: 30% less, inside the usual ceiling on damage reduction (Player.hurt).
     const barrier = t < (target.barrierUntil || 0) ? target.barrierDr || 0 : 0;
     const reduction = Math.min(0.72, armorReduction(target.combatArmor ?? target.armor, weapon) + barrier);
-    target.hp = Math.max(0, oldHp - mitigatedDamage(Math.max(1, damage || 2), levelForXp(target.defenseXp || 0), reduction));
+    // Every blow (ordinary, special, falling spike) grows with the monster's level (monsterHitDamage).
+    const blow = monsterHitDamage(Math.max(1, damage || 2), monster?.level);
+    target.hp = Math.max(0, oldHp - mitigatedDamage(blow, levelForXp(target.defenseXp || 0), reduction));
     target.lastMonsterHitAt = t;
     // Each blow earns the worn chance of each armor guard (claimGuard).
     if (target.liveVisual?.ench?.a?.length) {

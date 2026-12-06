@@ -103,9 +103,12 @@ export const STATS = {
   grimthresh: { name: 'Grimthresh, the Wicker Harvester', level: 440, hp: 6000, dmg: 19, speed: 2.5, aggro: 32, respawn: 120 },
 };
 
+/** Rocks whose wait is a range: World 1 picks from `respawn` to this many seconds each time one is mined (dragonite 3-5 min). */
+export const NODE_RESPAWN_MAX = Object.fromEntries(Object.values(ROCKS).filter((r) => r.respawnMax > r.respawn).map((r) => [r.id, r.respawnMax]));
+
 export const NODE_RESPAWN = {
   // Every ore waits as long as its rock says (src/data/metals.js): the higher the ore, the longer, the same on
-  // every screen. Copper 11 s up to dragonite 90 s.
+  // every screen. Copper 11 s up to dragonite 3-5 min (NODE_RESPAWN_MAX).
   tin: 11,
   ...Object.fromEntries(Object.values(ROCKS).map((r) => [r.id, r.respawn])),
   birch: 9, oak: 15, maple: 24,
@@ -374,6 +377,7 @@ function node(id, kind, type, x, z, y, zone, respawn) {
   return {
     id, kind, type, x, z, y: y ?? 2, zone,
     ready: true, respawn: respawn ?? NODE_RESPAWN[type] ?? 12, respawnAt: 0,
+    ...(NODE_RESPAWN_MAX[type] ? { respawnMax: NODE_RESPAWN_MAX[type] } : {}),
   };
 }
 

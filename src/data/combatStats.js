@@ -96,6 +96,24 @@ export function armoredDamage(damage, level) {
   return Math.max(1, Math.round(raw * (1 - monsterArmor(level))));
 }
 
+/**
+ * Monster blows grow with the monster's level. Their base damage was set when a hunter had 20 health and gained
+ * about half a point per level from gear and talents; now every Stamina level adds 10 (src/systems/progress.js).
+ * A blow is multiplied by how much more health a hunter of the monster's level carries now (capped at level 99,
+ * the highest a hunter reaches), so a fight takes about as many hits to lose as it did before.
+ */
+export function monsterDamageScale(level) {
+  const l = Math.min(99, Math.max(1, Number(level) || 1));
+  return (20 + 10 * (l - 1)) / (20 + (l - 1) / 2);
+}
+
+/** A monster's blow at its level, before the hunter's armor and Defense; at least 1. */
+export function monsterHitDamage(damage, level) {
+  const raw = Number(damage) || 0;
+  if (raw <= 0) return 0;
+  return Math.max(1, Math.round(raw * monsterDamageScale(level)));
+}
+
 /** Monster health with the toughness multiplier. */
 export function monsterHp(baseHp) {
   return Math.max(1, Math.round((Number(baseHp) || 1) * MONSTER_HP_MULT));

@@ -183,7 +183,7 @@ export function skillMods(game) {
   mods.stamina += pr.level('stamina') - 1;
   if (has('fortify')) {
     mods.dr += p.shielding ? 0.22 : 0.1;
-    mods.hp += 10;
+    mods.hp += 100;
   }
   if (has('bloodlust')) {
     mods.furyGain += 1;
@@ -191,7 +191,7 @@ export function skillMods(game) {
   }
   if (has('savage')) {
     mods.melee *= 1.2;
-    mods.hp += 8;
+    mods.hp += 80;
   }
   if (has('bond')) {
     mods.wolf = 1.4;
@@ -207,8 +207,8 @@ export function skillMods(game) {
   if (has('static')) mods.chain = 0.25;
   if (p.warcryT > 0) mods.melee *= 1.3;
   if (p.packT > 0) mods.melee *= 1.4;
-  if (has('brace')) mods.hp += 6;
-  if (has('thickhide')) mods.hp += 12;
+  if (has('brace')) mods.hp += 60;
+  if (has('thickhide')) mods.hp += 120;
   if (has('rampage')) mods.melee *= 1.1;
   if (has('alpha')) {
     mods.wolf = 1.8;
@@ -228,12 +228,12 @@ export function skillMods(game) {
   if (has('devotion')) {
     mods.spell *= 1.12;
     mods.mana += 8;
-    mods.hp += 4;
+    mods.hp += 40;
   }
   if (has('beacon')) mods.spell *= 1.08;
   if (has('zeal')) {
     mods.melee *= 1.16;
-    mods.hp += 6;
+    mods.hp += 60;
     if (heldItem(game)?.style === 'twohand') mods.melee *= 1.1;
   }
   if (has('reckoning')) {
@@ -242,14 +242,14 @@ export function skillMods(game) {
   }
   if (has('aegis')) {
     mods.dr += p.shielding ? 0.16 : 0.07;
-    mods.hp += 8;
+    mods.hp += 80;
     mods.blockDr += 0.05;
   }
-  if (has('sanctuary')) mods.hp += 6;
+  if (has('sanctuary')) mods.hp += 60;
   // Tier-six capstones (one of each pair).
   const low = p.maxHp > 0 ? p.hp / p.maxHp : 1;
   if (has('unbreakable')) {
-    mods.hp += 15;
+    mods.hp += 150;
     if (low < 0.35) mods.dr += 0.25;
   }
   if (has('berserker') && low < 0.5) {
@@ -257,7 +257,7 @@ export function skillMods(game) {
     mods.furyRegen += 4;
   }
   if (has('colossus')) {
-    mods.hp += 22;
+    mods.hp += 220;
     mods.dr += 0.06;
   }
   if (has('virulence')) {
@@ -279,7 +279,7 @@ export function skillMods(game) {
     mods.manaRegen = 1.6;
   }
   if (has('icebarrier')) {
-    mods.hp += 12;
+    mods.hp += 120;
     mods.dr += 0.1;
   }
   if (has('conductor')) mods.chain = Math.max(mods.chain, 0.5);
@@ -287,14 +287,14 @@ export function skillMods(game) {
   if (has('wrathoflight')) mods.spell *= 1.12;
   if (has('righteousfury')) {
     mods.melee *= 1.12;
-    mods.hp += 10;
+    mods.hp += 100;
   }
   if (has('bastion')) {
-    mods.hp += 12;
+    mods.hp += 120;
     mods.dr += 0.05;
   }
   const rank = (id) => pr.attrRank(id);
-  mods.hp += rank('vitality') * 4;
+  mods.hp += rank('vitality') * 40;
   mods.melee *= 1 + rank('might') * 0.06;
   mods.dr += rank('guard') * 0.03;
   mods.furyGain *= 1 + rank('wrath') * 0.1;
