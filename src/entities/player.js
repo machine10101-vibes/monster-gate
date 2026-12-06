@@ -17,6 +17,7 @@ import { skillPose, samplePose } from './skillPoses.js';
 import { gait, gaitRate } from './hunterGait.js';
 import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExtension, supportReach } from './hunterElbows.js';
 import { mitigatedDamage } from '../data/combatStats.js';
+import { scaleHeal } from '../data/healing.js';
 
 const R = 0.32;
 const TAU = Math.PI * 2;
@@ -399,7 +400,7 @@ export class Player {
       }
       if (g.progress.hasSkill('sanctuary')) {
         const before = this.hp;
-        this.heal(Math.max(1, Math.round(3 * (skillMods(g).spell || 1))));
+        this.heal(Math.max(1, Math.round(scaleHeal(3, this.maxHp) * (skillMods(g).spell || 1))));
         const got = Math.round(this.hp - before);
         if (got > 0) g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 2.3, this.pos.z), '+' + got, 'gold');
       }
@@ -441,7 +442,7 @@ export class Player {
     g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 1.9, this.pos.z), '-' + dmg, 'hurt');
     if (this.faithT > 0 && this.faithHeal > 0 && this.hp > 0) {
       const before = this.hp;
-      this.heal(this.faithHeal);
+      this.heal(scaleHeal(this.faithHeal, this.maxHp));
       const got = Math.round(this.hp - before);
       if (got > 0) g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 2.35, this.pos.z), '+' + got, 'gold');
     }
@@ -598,9 +599,9 @@ export class Player {
     if (this.state === 'gather') this.game.gather.cancel();
     if (good.drink) {
       // A potion is drunk from a bottle held in the free hand, like the hotbar potions.
-      this.useFx = { heal: good.heal, mana: 0 };
+      this.useFx = { heal: scaleHeal(good.heal, this.maxHp), mana: 0 };
       this.beginSip(good.id);
-    } else this.useFx = { heal: good.heal, mana: 0, eat: true };
+    } else this.useFx = { heal: scaleHeal(good.heal, this.maxHp), mana: 0, eat: true };
     this.setState('use', 0.6);
     return true;
   }
@@ -618,7 +619,8 @@ export class Player {
       return false;
     }
     if (item.kind === 'use') {
-      const heal = item.heal || 0;
+      // Health potions grow with the hunter's max health (src/data/healing.js); spirit potions do not.
+      const heal = scaleHeal(item.heal || 0, this.maxHp);
       const mana = item.mana || 0;
       if (item.count <= 0) {
         this.game.hud.toast('Out of potions', 1200);

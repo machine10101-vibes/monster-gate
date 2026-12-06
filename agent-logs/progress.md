@@ -2055,3 +2055,16 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Supabase: every migration in the repo is already applied; none needed. `admin` edge function deployed as version 15 (purchase log and subscriber list). A POST without credentials returns 401.
 - Not checked: the live site was not loaded in a browser from this container; the checks above are CI, the Pages and production-verification workflows, and the Render and Supabase status.
 - Older November branches and open PRs left alone.
+
+## 2026-12-06 UTC — Health after the Stamina update; stronger potions
+- User report: "I keep starting with 28 health even though my character has 468"; make everything health-related fit "10 health for every Stamina level"; potions give too little.
+- Cause (live data): the hunter's saved health was 28 (20 base + 8 gear: full health before the update). It is restored on entry as `min(max, saved)` and health never mends by itself, so every sign-in started at 28 of 468.
+- Changes:
+  - Entering the world (sign-in or Character Select) starts the hunter at full health. A newer copy of the hunt adopted mid-hunt still keeps its health. No save format change.
+  - `src/data/healing.js`: `scaleHeal(n, maxHp)`: a heal of n mends n per 100 max health, never less than n. Used by health potions, food, Lay on Hands, Faith Shield (cast heal and its per-blow mend), Holy Nova, Consecration, Divine Light heals of the paladin line through `holyHeal`, Sanctuary block heal, Regeneration/Eternity enchantments, pet bite heals, Bloodthirst, and the health heart pickup (whose float text now shows what it healed). Heals that are a share of damage dealt (Smite, leech, Avatar, Titan, phoenix, rare procs, Divine Ascension) already grow and are unchanged; Smite is no longer grown twice.
+  - Potions: Small 8→20, Medium 16→35, Large 28→50, Great 40→75 (per 100 max health). At 468 max: 94 / 164 / 234 / 351. Prices unchanged.
+  - Food and potion descriptions, bag text and item cards say the share; the bag shows the amount for the hunter's own max.
+  - A heal on another hunter: cap raised from a flat 60 to 60 or 60% of the healed hunter's max, on World 1 (`server/world.js`) and on the client; heals on another hunter are sized for that hunter's max.
+  - Other hunters' health bars: the 999 limit raised to 5000, matching World 1 and the save cap.
+- Verified (all run): `npm test` 1317/1317 (new `tests/health-scaling.test.js`; `tests/potions.test.js` updated to the new strengths); `npx vite build` ok; `cd server && npm test` 147/147; `node server/scripts/smoke.mjs` ok. Browser on local World 1 (attached): a hunter with Stamina 45 and saved health 28 entered at 460/460 (no gear on the test hunter); a mid-hunt restore kept 28; a Small potion took 100 → 192 and the HUD read "192 / 460". Unattached run: Small 92, Medium 161, Large 230, Great 345, Cooked sturgeon 166 at 460 max. No page errors. `npm run test:persistence` not run: no persistence code or save format changed.
+- Not changed: gear max-health bonuses (+4 to +16) and monster damage were not rescaled to the larger pool; left for the user to decide.

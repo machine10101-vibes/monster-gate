@@ -3,6 +3,7 @@ import { fireExplosion, holyBurst, iceBurst, lightningArc, toxinPuff, voidBurst,
 import { tickEnchantAura } from './enchantFx.js';
 import { actorDice, sparkDice } from '../engine/sparkDice.js';
 import { diceBox } from '../engine/diceBox.js';
+import { scaleHeal } from '../data/healing.js';
 
 /**
  * Enchantments in play: stat mods are read by skillMods (src/systems/skillcast.js). This module runs what happens on
@@ -62,7 +63,7 @@ export function tickEnchants(game, dt) {
     if (rt.regen >= 4) {
       rt.regen = 0;
       if (p.hp < p.maxHp) {
-        p.heal(s.mods.regen);
+        p.heal(scaleHeal(s.mods.regen, p.maxHp));
         regenFx(game);
         tell(game, { k: 'regen' });
       }
