@@ -29,9 +29,19 @@ test('logout finishes when the guild already refused the save (409), keeping the
   assert.match(signOut, /confirmed = true;/);
 });
 
-test('World 1 logout requires a server location acknowledgement before clearing the session', () => {
+test('World 1 logout confirms the location while World 1 is reachable', () => {
   const checkpoint = signOut.indexOf('await this.mmo?.saveLogoutPosition?.()');
   assert.ok(checkpoint > signOut.indexOf('this.roster.save();'));
   assert.ok(checkpoint < signOut.indexOf('schedulePush(session, this.roster.data'));
-  assert.match(signOut, /if \(!result\?\.ok\) \{[\s\S]*?throw new Error\('World 1 location save not confirmed'\)/);
+  assert.ok(signOut.indexOf('waitForWorld') < checkpoint, 'waits briefly for World 1 before confirming');
+  assert.match(signOut, /if \(!result\?\.ok && result\?\.code !== 'offline' && this\.mmo\?\.marketReady\) \{[\s\S]*?throw new Error\('World 1 location save not confirmed'\)/);
+});
+
+test('a lost World 1 link never blocks logout (World 1 keeps the last place it saw on disconnect)', () => {
+  assert.doesNotMatch(signOut, /Wait for it to reconnect, then retry logout/);
+  const online = signOut.slice(signOut.indexOf('if (online) {'), signOut.indexOf("if (session.kind === 'guest') confirmed = true;"));
+  assert.match(online, /if \(reachable\) \{/);
+  // Only the reachable branch may throw.
+  const unreachable = online.slice(online.lastIndexOf('}'));
+  assert.doesNotMatch(unreachable, /throw/);
 });

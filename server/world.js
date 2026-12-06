@@ -21,6 +21,7 @@ import { createPvpRuntime } from './pvp.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
+import { healCap } from '../src/data/healing.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides } from '../src/data/statOverrides.js';
@@ -167,7 +168,6 @@ function closeWith(ws, code, reason) {
 /** Healing another hunter: how far, how often and how much one cast may mend. */
 const HEAL_RANGE = 26;
 const HEAL_GAP_MS = 600;
-const HEAL_MAX = 60;
 const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'ring', 'book', 'quiver', 'cape'];
 
 /** A gear report cut down to catalog ids that fit their slots. */
@@ -881,7 +881,7 @@ export class World {
     if (session.pvpMatchId || target.pvpMatchId) {
       if (session.pvpMatchId !== target.pvpMatchId || session.pvpTeam !== target.pvpTeam) return;
     }
-    const amount = Math.max(1, Math.min(HEAL_MAX, Math.round(Number(msg.amount) || 0)));
+    const amount = Math.max(1, Math.min(healCap(target.maxHp), Math.round(Number(msg.amount) || 0)));
     session.healAt = now;
     send(target.ws, 'healed', { from_id: session.id, from_name: session.name, amount });
   }

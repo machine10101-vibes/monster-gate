@@ -59,7 +59,7 @@ export const ENCHANTS = [
   { id: 'thorns', name: 'Thorns', level: 14, target: A, fx: 'thorns', color: '#8ac040', guard: { chance: 0.25, type: 'thorns', power: 4 }, desc: 'When struck, 25% chance to drive thorns into the attacker.' },
   { id: 'warding', name: 'Warding', level: 18, target: A, fx: 'ward', color: '#d8e0ea', stats: { dr: 0.01 }, desc: '1% less damage taken.' },
   { id: 'swiftness', name: 'Swiftness', level: 22, target: A, fx: 'wind', color: '#c8fff0', stats: { speed: 0.02 }, desc: '+2% move speed.' },
-  { id: 'regeneration', name: 'Regeneration', level: 28, target: A, fx: 'regen', color: '#5af07a', regen: 1, desc: 'Mends 1 health every 4 seconds.' },
+  { id: 'regeneration', name: 'Regeneration', level: 28, target: A, fx: 'regen', color: '#5af07a', regen: 1, desc: 'Mends 1% of your health every 4 seconds (at least 1).' },
   { id: 'frostward', name: 'Frost Ward', level: 33, target: A, fx: 'frost', color: '#9fe0ff', guard: { chance: 0.2, type: 'chill', power: 0 }, desc: 'When struck, 20% chance to chill the attacker.' },
   { id: 'flamemantle', name: 'Flame Mantle', level: 38, target: A, fx: 'fire', color: '#ff7a2a', guard: { chance: 0.2, type: 'burn', power: 3 }, desc: 'When struck, 20% chance to set the attacker burning.' },
   { id: 'stoneskin', name: 'Stoneskin', level: 42, target: A, fx: 'stone', color: '#b0a090', stats: { dr: 0.01, hp: 2 }, desc: '1% less damage taken and +2 max health.' },
@@ -73,7 +73,7 @@ export const ENCHANTS = [
   { id: 'titan', name: 'Titan', level: 83, target: A, fx: 'titan', color: '#ffb060', stats: { hp: 4, stamina: 6 }, desc: '+4 max health and +6 max stamina.' },
   { id: 'phoenix', name: 'Phoenix', level: 88, target: A, fx: 'phoenix', color: '#ff8a1a', phoenix: 0.4, desc: `A killing blow leaves you at 40% health instead, in a burst of fire. Once every ${PHOENIX_COOLDOWN} seconds.` },
   { id: 'aegis', name: 'Aegis', level: 93, target: A, fx: 'aegis', color: '#ffe680', stats: { dr: 0.025 }, guard: { chance: 0.2, type: 'thorns', power: 10 }, desc: '2.5% less damage taken. When struck, 20% chance to strike back with holy force.' },
-  { id: 'eternity', name: 'Eternity', level: 97, target: A, fx: 'eternity', color: '#f0e8ff', stats: { hp: 4, mana: 12 }, regen: 1, desc: '+4 max health, +12 max spirit, and mends 1 health every 4 seconds.' },
+  { id: 'eternity', name: 'Eternity', level: 97, target: A, fx: 'eternity', color: '#f0e8ff', stats: { hp: 4, mana: 12 }, regen: 1, desc: '+4 max health, +12 max spirit, and mends 1% of your health every 4 seconds (at least 1).' },
 ];
 
 export const ENCHANT_BY_ID = Object.fromEntries(ENCHANTS.map((e) => [e.id, e]));

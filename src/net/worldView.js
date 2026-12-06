@@ -27,6 +27,7 @@ import { playRemoteFlourish, playRemoteSkillFx } from './remoteFx.js';
 import { blendAct, captureAct, cleanAct, WARP_JUMP } from './hunterAct.js';
 import { cleanTalents, cleanWornEnchants } from './hunterFx.js';
 import { sharePet } from '../systems/skillcast.js';
+import { MAX_HUNTER_HP } from '../data/healing.js';
 
 export const AUTH_SIGNIN_TITLE = 'Sign in to hunt online';
 export const AUTH_SIGNIN_MSG = 'Monster Gate is played online. Sign in to join World 1.';
@@ -279,8 +280,8 @@ export function normalizePlayer(raw, fallbackY = 3) {
     armor: cleanArmor(raw.armor),
     ench: cleanWornEnchants(raw.ench),
     zone: raw.zone != null ? String(raw.zone).slice(0, 32) : '',
-    hp: clampNum(raw.hp, 0, 999, 20),
-    maxHp: clampNum(raw.max_hp ?? raw.maxHp, 1, 999, 20),
+    hp: clampNum(raw.hp, 0, MAX_HUNTER_HP, 20),
+    maxHp: clampNum(raw.max_hp ?? raw.maxHp, 1, MAX_HUNTER_HP, 20),
   };
 }
 

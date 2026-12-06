@@ -1,5 +1,6 @@
 import { enchantMods } from '../data/enchanting.js';
 import { strengthMultiplier } from '../data/combatStats.js';
+import { healCap, scaleHeal } from '../data/healing.js';
 import { animatePet, buildPetModel, petStride } from '../world/petModels.js';
 import { sceneClock } from '../world/worldClock.js';
 import * as THREE from 'three';
@@ -1187,9 +1188,14 @@ function thunderclap(game) {
   return true;
 }
 
-function holyHeal(game, amount) {
+/**
+ * A holy heal on the caster. `amount` is sized per 100 max health (src/data/healing.js) unless `grow` is false:
+ * a heal that is a share of a blow dealt already grows with the hunter's power.
+ */
+function holyHeal(game, amount, grow = true) {
   const p = game.player;
-  const n = Math.round(scaleDmg(game, amount, 'spell') * (skillMods(game).healMul || 1));
+  const base = grow ? scaleHeal(amount, p.maxHp) : amount;
+  const n = Math.round(scaleDmg(game, base, 'spell') * (skillMods(game).healMul || 1));
   const before = p.hp;
   p.heal(n);
   const got = Math.max(0, Math.round(p.hp - before));
@@ -1205,7 +1211,9 @@ function twoHanding(game) {
 function healTargeted(game, amount) {
   const who = game.targeting?.healTarget();
   if (!who || !game.mmo?.healHunter) return false;
-  const n = scaleDmg(game, amount, 'spell');
+  // Sized for the hunter being healed, and held to what World 1 lets one heal mend.
+  const maxHp = who.maxHp || who.remote?.maxHp || 20;
+  const n = Math.min(healCap(maxHp), Math.round(scaleDmg(game, scaleHeal(amount, maxHp), 'spell') * (skillMods(game).healMul || 1)));
   if (!game.mmo.healHunter(who.id, n)) return false;
   game.hud.floatText(...game.screenOf(who.x, (who.y || 0) + 2.2, who.z), '+' + Math.round(n), 'gold');
   return true;
@@ -1938,7 +1946,7 @@ export function skillOnHit(game, proj, mon) {
   if (id === 'snipe') mon.afflict('mark', 6, game.progress.hasSkill('killshot') ? 0.7 : 0.4);
   if (id === 'smite') {
     const share = game.progress.hasSkill('beacon') ? 0.45 : 0.22;
-    holyHeal(game, Math.max(2, Math.round((proj.dmg || 8) * share)));
+    holyHeal(game, Math.max(2, Math.round((proj.dmg || 8) * share)), false);
   }
   if (id === 'hammerofwrath' && !mon.dead && mon.hp < mon.maxHp * 0.35) {
     game.strikeMonster(mon, scaleDmg(game, Math.round((proj.dmg || 18) * 1.2), 'spell'), 0, 0, 4, true, 'spell');
@@ -2403,7 +2411,7 @@ function tickWolf(game, w, dt) {
     biteFx(game, prey);
     if (mods.wolfHeal > 0 && !p.dead) {
       const before = p.hp;
-      p.heal(mods.wolfHeal);
+      p.heal(scaleHeal(mods.wolfHeal, p.maxHp));
       if (p.hp > before) game.hud.floatText(...game.screenOf(p.pos.x, p.pos.y + 1.8, p.pos.z), '+' + Math.round(p.hp - before), 'heal');
     }
     if (w.huntT > 0 && !p.dead) {
