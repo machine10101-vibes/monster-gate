@@ -75,7 +75,9 @@ function paladinGame(learned, extra = {}) {
     streak() {},
     slashArc() {},
     dome() {},
-    add() {},
+    // Skills wait a beat for the release (the bolt leaving the weapon, the blow landing): the stand-in clock is
+    // already past it, so what waits runs at once.
+    add(actor) { actor.update?.(0.1, { t: 9 }); },
     scorch() {},
   };
   const player = {

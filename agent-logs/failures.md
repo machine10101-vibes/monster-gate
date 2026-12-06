@@ -1105,3 +1105,44 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Root cause (first guess, wrong): the sideways sweep leaving the head off the line on a slow frame. A per-frame trace of the bolt showed otherwise: the harness had stood the monster on a slope 1.5 m below (or 1 m above) the caster, bolts fly level and stop on the ground, and the old bare-handed chest-height cast missed the same monster the same way. On level ground the staff Frost Bolt hit for 9.
 - Retry reason: harness now picks level ground between caster and monster. The muzzle was still tightened (bolt held within 0.25 m of the line and 0.95-1.45 m high, offset closed within 6 m, covered by a unit test) so a sweep caught on a slow frame cannot fly wide.
 - Outcome: see the progress log entry for this task
+
+## 2026-12-06 ranger rework: play-through stopped at Multi-Shot
+- Timestamp: 2026-12-06
+- Task: ranger class improvement run (bow cast animations, arrows leaving the bow)
+- Iteration: 1
+- Attempted approach: headless play-through casting every ranger skill at a monster, asserting Multi-Shot looses at least five arrows
+- Exact error: `AssertionError [ERR_ASSERTION]: budgebow multishot shots`
+- Root cause: harness, not the game. The script (copied from the mage run) kept only the first three recorded shots (`shots.slice(0, 3)`), so five could never be counted; the log line showed the fan had fired and damaged the monster.
+- Retry reason: record up to six shots and run again.
+- Outcome: play-through passed for longbow, shortbow and crossbow (see progress.md).
+
+## 2026-12-06 paladin rework: mg-paladin unit test broke on waited releases
+- Timestamp: 2026-12-06
+- Task: paladin class improvement run
+- Iteration: 1
+- Attempted approach: Smite, hammers, Avenger's Shield and the melee skills do their work in `atRelease` (on the animation's release beat) instead of on the press
+- Exact error: `TypeError: Cannot read properties of undefined (reading 'kind')` in `tests/mg-paladin.test.js` (`game.spawned.at(-1).kind`)
+- Root cause: the test's stand-in `vfx.add` did nothing, so the waiting actor never ran and nothing was spawned.
+- Retry reason: the stand-in now runs the actor once with a clock past the release.
+- Outcome: 1324/1324.
+
+## 2026-12-06 paladin rework: two play-through misses with the greatsword
+- Timestamp: 2026-12-06
+- Task: paladin class improvement run
+- Iteration: 2 and 3
+- Attempted approach: headless play-through casting all 17 skills at one monster, asserting every damaging skill damages it
+- Exact error: `AssertionError [ERR_ASSERTION]: coppergreatsword avengershield damaged the monster`, then on the next run `AssertionError [ERR_ASSERTION]: coppergreatsword divinestorm damaged the monster` (damage 0)
+- Root cause: not measured. The first miss came in the run during which the dev server was killed at the background shell's 30 minute limit. The second most likely came from the monster still being carried out of reach by the knockback of Lightbringer's Verdict cast just before; unconfirmed.
+- Retry reason: dev server restarted with a 2 hour limit; the harness now puts the monster back in place right before each cast and records the gap.
+- Outcome: play-through passed for both weapon setups; neither miss recurred.
+
+## 2026-12-06 paladin rework: remote timing check too strict for the headless frame rate
+- Timestamp: 2026-12-06
+- Task: paladin class improvement run
+- Iteration: 4
+- Attempted approach: other-player check asserting the looks-only bolt appears at least two frames after the cast starts
+- Exact error: `their bolt waits for the release` (frame 1 < 2)
+- Root cause: harness. At about 2 frames a second a 0.1 s release falls on the first frame after the press.
+- Retry reason: check relaxed to at least one frame.
+- Outcome: REMOTE OK.
+- Reflection (task end): three of this task's four failures, and the mage and ranger ones before it, were harness faults in the scratch play-through scripts (target position, recording limits, frame-rate assumptions). Proposal for the owner to approve: keep one checked-in class play-through script under `tools/` with the target re-placed on level ground before each cast, instead of rebuilding it per session.
