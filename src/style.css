@@ -6781,6 +6781,12 @@ body.touch .bag-grid .bag-cell canvas, body.touch .bag-grid.slots .bag-cell canv
 .en-name small { font-size: 12px; color: #a99f8c; }
 .en-swatch { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, var(--en) 45%, #000 120%); box-shadow: 0 0 8px var(--en); animation: en-pulse 1.8s ease-in-out infinite; }
 @keyframes en-pulse { 0%, 100% { box-shadow: 0 0 4px var(--en); } 50% { box-shadow: 0 0 12px var(--en); } }
+.en-essence { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.en-ess { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 10px; background: rgba(0, 0, 0, .35); border: 1px solid rgba(237, 200, 116, .25); font-size: 11px; color: #e8dcc0; }
+.en-ess i { width: 10px; height: 10px; transform: rotate(45deg); background: var(--en); box-shadow: 0 0 6px var(--en); }
+.en-ess b { color: #fff; }
+.en-ess.none { opacity: .5; }
+.en-dis { font-size: 12px; }
 @media (max-width: 760px) {
   .en .cf-main { grid-template-columns: minmax(0, 1fr); }
   .en-left, .en-teach { max-height: 34vh; }

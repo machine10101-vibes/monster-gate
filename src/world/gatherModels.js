@@ -3,6 +3,7 @@ import { bundle } from './models.js';
 import { METALS } from '../data/metals.js';
 import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
 import { arrowIdFor, headIdFor } from '../data/fletching.js';
+import { ESSENCE_GRADES } from '../data/enchanting.js';
 
 const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
 
@@ -1213,7 +1214,21 @@ const GOODS_MODELS = {
   arrow_shaft: () => arrowShaft('birch'),
   quiver: quiverModel,
   __debug_pouch: trophyPouch,
+  ...Object.fromEntries(ESSENCE_GRADES.map((e) => [e.id, () => essenceCrystal(e.hi, e.lo, e.grade)])),
 };
+
+/** An essence crystal: a double-pointed shard, taller and brighter with each grade. */
+function essenceCrystal(hi, lo, grade = 1) {
+  const h = 8 + grade * 2;
+  const M = new VoxelModel(12, h + 2, 12);
+  const mid = Math.floor(h / 2);
+  for (let y = 0; y < h; y++) {
+    const r = Math.max(0, Math.round(4 - (Math.abs(y - mid) * 4) / mid));
+    M.box(6 - r, y + 1, 6 - r, 7 + r, y + 2, 7 + r, (x, yy, z) => J(x + z > 12 || yy > mid + 1 ? hi : mix(hi, lo, 0.55), x, yy, z, 5, 0.06), true);
+  }
+  M.box(5, mid, 5, 8, mid + 2, 8, 0xffffff, true);
+  return [M, 0.06, 6, 0, 6];
+}
 
 function trophyPouch() {
   const M = new VoxelModel(16, 16, 14);

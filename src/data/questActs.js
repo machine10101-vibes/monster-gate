@@ -19,6 +19,7 @@ export const QUEST_ACTS = {
   light: 'light a fire from logs (detail: log id)',
   cook: 'cook a fish without burning it (detail: raw fish id)',
   enchant: 'enchant a piece of gear (detail: enchant id)',
+  disenchant: 'break a piece of gear down into essence (detail: gear id)',
   store: 'put something in a bank storage box',
   bounty: 'claim a finished guild bounty',
   sail: 'finish a voyage by ship (detail: destination)',
