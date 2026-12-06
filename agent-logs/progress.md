@@ -2047,3 +2047,11 @@ Two real browser clients against a local World 1 (Playwright, software rendering
   - `cd server && npm test`: 147/147. `node server/scripts/smoke.mjs`: ok.
   - `npm run test:persistence`: 41/41.
   - Local World 1 and headless Chromium (dev guest hunt, then a dev-token World 1 session): Game Menu shows Options, Catalog, Keybindings, Account & Wallet, Fullscreen, Character Select, Log Out; journal lists all five lines; three server orc scouts killed and "Smoke over Brookside" read 3 of 6. No page errors.
+
+## 2026-12-06 UTC — Published: PR 448
+- PR 448 (`ccr-81a4e261-p4hmfr` → `main`) merged as `1c6a028d`. CI passed before merge: test-and-build, verify, verify-xp-persistence.
+- GitHub Pages: "Build and publish" succeeded for `1c6a028d` (gh-pages commit `5730f3ff`). "World 1 production verification" for `1c6a028d` succeeded.
+- Render World 1 (`monster-gate-world-1`): deploy `dep-dcaa40ou01pc73ce7h50` for `1c6a028d` is live (started 23:45, live 23:47 UTC on 12-05).
+- Supabase: every migration in the repo is already applied; none needed. `admin` edge function deployed as version 15 (purchase log and subscriber list). A POST without credentials returns 401.
+- Not checked: the live site was not loaded in a browser from this container; the checks above are CI, the Pages and production-verification workflows, and the Render and Supabase status.
+- Older November branches and open PRs left alone.
