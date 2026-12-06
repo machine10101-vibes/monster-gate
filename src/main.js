@@ -144,6 +144,7 @@ import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
 import { INVENTORY_FULL } from './systems/stacks.js';
 import { ensureMembership } from './wallet/membership.js';
 import { captureReferralFromUrl } from './referral/capture.js';
+import { healCap, scaleHeal } from './data/healing.js';
 
 // Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
 captureReferralFromUrl();
@@ -767,7 +768,7 @@ class Game {
     this.cam.targetDist = 18;
     document.getElementById('title').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
-    const returning = this.restoreHunter();
+    const returning = this.restoreHunter(true);
     if (this.world.realm === 'cave') this.hud.banner(this.world.den.banner[0], this.world.den.banner[1], 3200);
     else if (returning) this.hud.banner('Welcome back', this.character.name, 3200);
     else {
@@ -1765,14 +1766,22 @@ class Game {
           this.mmo?.marketReady || isWorldOnline(typeof location !== 'undefined' ? location.search : '')
         );
         if (online) {
+          // Confirm the logout spot with World 1 while it is reachable. When the link is down (and does not come
+          // back within a few seconds), World 1 already kept the last place it saw this hunter when the link
+          // dropped, so logout goes on: a lost connection must never trap a hunter in the game.
           this.logoutPosePending = true;
-          const result = await this.mmo?.saveLogoutPosition?.();
-          if (!result?.ok) {
-            positionIssue = result?.code === 'logout_position_failed'
-              ? 'World 1 could not save your location. Your progress is still on this device. Retry Save & Log Out.'
-              : 'World 1 could not confirm your location. Wait for it to reconnect, then retry logout.';
-            throw new Error('World 1 location save not confirmed');
+          if (button) button.textContent = 'Saving location…';
+          const reachable = !!this.mmo && (this.mmo.marketReady || await this.mmo.waitForWorld?.(6000));
+          if (reachable) {
+            const result = await this.mmo?.saveLogoutPosition?.();
+            if (!result?.ok && result?.code !== 'offline' && this.mmo?.marketReady) {
+              positionIssue = result?.code === 'logout_position_failed'
+                ? 'World 1 could not save your location. Your progress is still on this device. Retry Save & Log Out.'
+                : 'World 1 did not confirm your location. Retry Save & Log Out.';
+              throw new Error('World 1 location save not confirmed');
+            }
           }
+          if (button) button.textContent = 'Saving progress…';
         }
         if (session.kind === 'guest') confirmed = true;
         else if (session.kind === 'email' && this.cloudConflict) {
@@ -2042,7 +2051,12 @@ class Game {
     }, false);
   }
 
-  restoreHunter() {
+  /**
+   * Puts the saved hunter back where they stood. `rested` (entering the world from camp or sign-in) starts them at
+   * full health: health does not mend on its own, and a save from before Stamina added health could hold a hunter
+   * at a fraction of their max for good.
+   */
+  restoreHunter(rested = false) {
     const h = this.progress.data.hunter;
     if (!h) return false;
     this.huntStep = Math.max(0, Math.min(6, h.rank | 0));
@@ -2064,7 +2078,8 @@ class Game {
     }
     this.syncVitals();
     const p = this.player;
-    if (h.hp > 0) p.hp = Math.min(p.maxHp, h.hp);
+    if (rested) p.hp = p.maxHp;
+    else if (h.hp > 0) p.hp = Math.min(p.maxHp, h.hp);
     p.mana = Math.min(p.maxMana, h.mana);
     p.stamina = Math.min(p.maxStamina, h.stamina);
     this.refreshHud(true);
@@ -2705,7 +2720,7 @@ class Game {
   onHealed(msg) {
     const p = this.player;
     if (!p || p.dead) return;
-    const n = Math.max(0, Math.min(60, Math.round(Number(msg?.amount) || 0)));
+    const n = Math.max(0, Math.min(healCap(p.maxHp), Math.round(Number(msg?.amount) || 0)));
     if (!n) return;
     const before = p.hp;
     p.heal(n);
@@ -4093,9 +4108,10 @@ class Game {
           }
         } else if (k.kind === 'heart') {
           k.done = true;
-          this.player.heal(4);
+          const before = this.player.hp;
+          this.player.heal(scaleHeal(4, this.player.maxHp));
           this.audio.potion();
-          this.hud.floatText(...this.screenOf(P.x, P.y + 2, P.z), '+2', 'heal');
+          this.hud.floatText(...this.screenOf(P.x, P.y + 2, P.z), '+' + Math.round(this.player.hp - before), 'heal');
           this.fx.burst(h.x, h.y, h.z, [0xff4a5c, 0xffffff], 5, 2, 0.07, 0.3);
         } else if (k.kind === 'gear') {
           const gg = gearById(k.gearId);
@@ -4385,7 +4401,7 @@ class Game {
     const trainLanded = () => {
       if (kind !== 'dot') this.gather?.trainCombat?.(2 + (Number(dmg) || 0) * 0.8);
       // Bloodthirst: a landed melee blow mends the hunter.
-      if (kind === 'melee' && this.progress?.hasSkill?.('bloodthirst') && this.player && !this.player.dead) this.player.heal(this.player.fury > 50 ? 2 : 1);
+      if (kind === 'melee' && this.progress?.hasSkill?.('bloodthirst') && this.player && !this.player.dead) this.player.heal(scaleHeal(this.player.fury > 50 ? 2 : 1, this.player.maxHp));
       // Avatar of Rage: every landed blow mends the hunter.
       if (kind !== 'dot' && this.player?.avatarT > 0 && !this.player.dead) this.player.heal(Math.max(1, Math.round((Number(dmg) || 0) * 0.12)));
     };

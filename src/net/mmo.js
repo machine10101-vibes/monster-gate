@@ -1297,6 +1297,25 @@ export class MmoClient {
 
   sendCombatPose() { this.view?.emitMove?.(); }
 
+  /**
+   * Resolves true once this hunter is signed in on World 1 again, or false after `ms`. Resolves false at once
+   * while the link is held and will not come back by itself (another device logged in, sign-in refused, closed).
+   */
+  waitForWorld(ms = 6000) {
+    if (this.marketReady) return Promise.resolve(true);
+    const stuck = () => this.closed || this.fatal || this.replacedHold || this.authHold;
+    if (stuck()) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const until = Date.now() + Math.max(0, ms);
+      const tick = () => {
+        if (this.marketReady) return resolve(true);
+        if (stuck() || Date.now() >= until) return resolve(false);
+        setTimeout(tick, 250);
+      };
+      setTimeout(tick, 250);
+    });
+  }
+
   async saveLogoutPosition() {
     if (!this.marketReady || !this.canSaveLogoutPosition) return { ok: false, code: 'offline' };
     const p = this.game?.player?.pos;

@@ -2076,6 +2076,45 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Not verified: two real browsers over the World 1 server watching each other; a real GPU frame rate and feel (the headless run is about 2 frames a second); weapons other than the two used (one-handed hammers and maces play the one-handed timeline).
 - Commit and deployment: committed and pushed to `ccr-80cef709-3xdis5` (see git log). Not merged to main, not deployed.
 
+## 2026-12-06 UTC — Published: PR 448
+- PR 448 (`ccr-81a4e261-p4hmfr` → `main`) merged as `1c6a028d`. CI passed before merge: test-and-build, verify, verify-xp-persistence.
+- GitHub Pages: "Build and publish" succeeded for `1c6a028d` (gh-pages commit `5730f3ff`). "World 1 production verification" for `1c6a028d` succeeded.
+- Render World 1 (`monster-gate-world-1`): deploy `dep-dcaa40ou01pc73ce7h50` for `1c6a028d` is live (started 23:45, live 23:47 UTC on 12-05).
+- Supabase: every migration in the repo is already applied; none needed. `admin` edge function deployed as version 15 (purchase log and subscriber list). A POST without credentials returns 401.
+- Not checked: the live site was not loaded in a browser from this container; the checks above are CI, the Pages and production-verification workflows, and the Render and Supabase status.
+- Older November branches and open PRs left alone.
+
+## 2026-12-06 UTC — Health after the Stamina update; stronger potions
+- User report: "I keep starting with 28 health even though my character has 468"; make everything health-related fit "10 health for every Stamina level"; potions give too little.
+- Cause (live data): the hunter's saved health was 28 (20 base + 8 gear: full health before the update). It is restored on entry as `min(max, saved)` and health never mends by itself, so every sign-in started at 28 of 468.
+- Changes:
+  - Entering the world (sign-in or Character Select) starts the hunter at full health. A newer copy of the hunt adopted mid-hunt still keeps its health. No save format change.
+  - `src/data/healing.js`: `scaleHeal(n, maxHp)`: a heal of n mends n per 100 max health, never less than n. Used by health potions, food, Lay on Hands, Faith Shield (cast heal and its per-blow mend), Holy Nova and Consecration (all through `holyHeal`), Sanctuary block heal, Regeneration/Eternity enchantments, pet bite heals, Bloodthirst, and the health heart pickup (whose float text now shows what it healed). Heals that are a share of damage dealt (Smite, leech, Avatar, Titan, phoenix, rare procs, Divine Ascension) already grow and are unchanged; Smite is no longer grown twice.
+  - Potions: Small 8→20, Medium 16→35, Large 28→50, Great 40→75 (per 100 max health). At 468 max: 94 / 164 / 234 / 351. Prices unchanged.
+  - Food and potion descriptions, bag text and item cards say the share; the bag shows the amount for the hunter's own max.
+  - A heal on another hunter: cap raised from a flat 60 to 60 or 60% of the healed hunter's max, on World 1 (`server/world.js`) and on the client; heals on another hunter are sized for that hunter's max.
+  - Other hunters' health bars: the 999 limit raised to 5000, matching World 1 and the save cap.
+- Verified (all run): `npm test` 1317/1317 (new `tests/health-scaling.test.js`; `tests/potions.test.js` updated to the new strengths); `npx vite build` ok; `cd server && npm test` 147/147; `node server/scripts/smoke.mjs` ok. Browser on local World 1 (attached): a hunter with Stamina 45 and saved health 28 entered at 460/460 (no gear on the test hunter); a mid-hunt restore kept 28; a Small potion took 100 → 192 and the HUD read "192 / 460". Unattached run: Small 92, Medium 161, Large 230, Great 345, Cooked sturgeon 166 at 460 max. No page errors. `npm run test:persistence` not run: no persistence code or save format changed.
+- Not changed: gear max-health bonuses (+4 to +16) and monster damage were not rescaled to the larger pool; left for the user to decide.
+
+## 2026-12-06 UTC — Mining: loot card back, rocks wait by ore level
+- User report: mined ore arrives but the loot card (3D item, name and amount on the left) does not show; a mined rock comes straight back; the wait should grow with the ore.
+- Cause: when the World 1 link was not ready (`g.mmo.marketReady` false), mining, woodcutting and fishing were settled on the hunter's own screen: the good was bagged with no loot card and World 1 never knew, so its next node update showed the rock ready again. The World 1 path itself already showed the card and held each rock for its time.
+- Changes:
+  - `src/systems/gather.js`: `gatherMode()`: World 1 settles every stroke; a signed-in hunt whose link is not ready gets "Reconnecting to World 1…" and nothing is granted; only the developer-only local hunt (`localHunt()`) gathers locally, and it now shows the loot card too.
+  - One ore wait table: World 1's `NODE_RESPAWN` reads each rock's `respawn` (`src/data/metals.js`), which now matches what World 1 used: copper 11 s, iron 16, coal 22, mithril 36, adamite 48, rune 50, titanium 60, platinum 70, dragonite 90.
+  - `tests/mining-world1.test.js`.
+- Verified (all run): `npm test` 1319/1319; `cd server && npm test` 147/147; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser on a local World 1, real swing at the Greyrock Pit: "Copper ore x 1" card shown, the rock down for 11.2 s; with the World 1 link closed mid-hunt: no ore, the rock stayed, "Reconnecting to World 1…" shown. No page errors.
+- Not known: why the user's World 1 link was not ready while mining; the new toast will show when it happens.
+
+## 2026-12-06 UTC — Logout works when the World 1 link is down
+- User report: the World 1 connection dropped and the game would not log out.
+- Cause: a signed-in logout on World 1 required World 1 to confirm the logout spot; with the link down (or held after another login, a refused sign-in, or a World 1 restart) that confirmation always failed and logout stayed blocked ("World 1 could not confirm your location. Wait for it to reconnect, then retry logout.").
+- Change: `mmo.waitForWorld(ms)` (`src/net/mmo.js`) waits up to 6 s for the link to come back, and gives up at once when it is held and cannot come back by itself. `signOut` (`src/main.js`) confirms the spot with World 1 whenever it is reachable, as before; when it is not, logout goes on (World 1 already saves the hunter's spot when a link closes: `drop()` → `persistPose`). A World 1 that is reachable but refuses or does not answer the save still asks for a retry. The account cloud save is unchanged.
+- Verified (all run): `npm test` 1323/1323 (new `tests/logout-offline.test.js`; `tests/logout-save-order.test.js` updated); `cd server && npm test` 147/147; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser on a local World 1, email-account session (cloud step held to its "guild refused" path): link held after another login → logged out at once; link dropped with World 1 gone → logged out after the 6 s wait; link up → World 1 confirmed the spot, logged out in 0.7 s. Same check on the old code with the link held: still signed in. No page errors.
+- `npm run test:persistence` not run: no save format or persistence code changed.
+- Not live: on branch `ccr-81a4e261-p4hmfr` with the health and mining fixes; merge and publish wait for the user.
+
 ## 2026-12-06 UTC — Merge and publish: ranger and paladin reworks
 - Asked by the user: "Merge and publish".
 - `ccr-80cef709-3xdis5` was current main plus the ranger (4fdcf441) and paladin (760dec85) commits; no conflicts.

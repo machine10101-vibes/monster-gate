@@ -1,5 +1,6 @@
 import { GEAR_DROPS, MATERIALS, MONSTERS, SLOT_LABEL, WEAPON_LABEL, gearById, gearSalePrice, setById } from '../data/catalog.js';
 import { GOODS } from '../data/gathering.js';
+import { healText } from '../data/healing.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { gearReqs } from '../data/gearReq.js';
 import { PROC_MONSTER, procLine } from '../data/rareProcs.js';
@@ -111,7 +112,7 @@ export function specTip(spec, name, n = 1, progress = null) {
   const info = spec?.kind === 'material' ? MATERIALS[spec.id] : spec?.kind === 'good' ? GOODS[spec.id] : null;
   const lines = [];
   if (spec?.kind === 'material') lines.push(line('Monster part'));
-  if (info?.heal) lines.push(line(`Restores ${info.heal} health`, 'good'));
+  if (info?.heal) lines.push(line(`Restores ${healText(info.heal)}`, 'good'));
   if (info?.desc) lines.push(line(`"${info.desc}"`, 'lore'));
   if (n > 1) lines.push(line(`You have ${n}`, 'dim'));
   if (info?.price) lines.push(line(`Sell Price: ${info.price} gold`));
