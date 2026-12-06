@@ -1281,9 +1281,9 @@ export class Player {
       if (ranged) want = clamp(k.two || 0, 0, 1);
       else if (SUPPORT_FAMILIES.has(fam) && (this.state !== 'attack' || this.attackItem?.kind === 'melee')) want = 1;
     }
-    // A skill keyed for two hands keeps the support hand on the staff through the cast.
+    // A skill keyed for two hands keeps the support hand on the staff or two-hander through the cast.
     const cast = this.castT > 0 && this.state !== 'roll' && this.state !== 'dead' && this.state !== 'stagger' && skillPose(this.castAnim, this.heldKind) ? this.castPose : null;
-    if (cast && fam === 'staff' && !this.shielding && !(this.stow?.w > 0.05)) want = clamp((cast.two || 0) * cast.w, 0, 1);
+    if (cast && (fam === 'staff' || fam === 'heavy' || fam === 'scythe') && !this.shielding && !(this.stow?.w > 0.05)) want = clamp((cast.two || 0) * cast.w, 0, 1);
     // A skill keyed for a bow or crossbow works the weapon itself: the bow arm comes onto the line, the string
     // hand draws and looses, the arrow sits nocked until the release (see the bow timelines in skillPoses.js).
     const shot = cast && cast.aim !== undefined && (fam === 'bow' || fam === 'crossbow') && !this.shielding && !this.sipping && !(this.stow?.w > 0.05) ? cast : null;

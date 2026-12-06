@@ -67,6 +67,8 @@ const STYLES = {
   stone: { c1: 0xd9c9a0, size: 0, trail: [0xd9c9a0, 0.12, 0.2], rate: 0 },
   holybolt: { core: 0xfffef6, c1: 0xffe08a, size: 2.3, trail: [0xffe9a0, 0.42, 0.34], sparks: HOLY, rate: 58, light: 0xffe08a, coreSize: 0.3 },
   smite: { core: 0xfffef6, c1: 0xffe08a, size: 2.3, trail: [0xffe9a0, 0.42, 0.34], sparks: HOLY, rate: 58, light: 0xffe08a, coreSize: 0.3 },
+  hammerofjustice: { c1: 0xffd98a, size: 1.9, trail: [0xffe9a0, 0.3, 0.3], sparks: HOLY, rate: 44, light: 0xffe08a, hammer: 1 },
+  hammerofwrath: { c1: 0xffb040, size: 2.6, trail: [0xffc860, 0.5, 0.42], sparks: [0xfffef6, 0xffe08a, 0xffb040, 0xff7a2a], rate: 70, light: 0xffb040, hammer: 1.45 },
   holyshield: { core: 0xfff6d0, c1: 0xffd98a, size: 2.5, trail: [0xffe9a0, 0.36, 0.32], sparks: HOLY, rate: 42, light: 0xffe08a, coreSize: 0.16, shield: true },
   avengershield: { core: 0xfff6d0, c1: 0xffd98a, size: 2.5, trail: [0xffe9a0, 0.36, 0.32], sparks: HOLY, rate: 42, light: 0xffe08a, coreSize: 0.16, shield: true },
 };
@@ -111,6 +113,22 @@ export function buildProjectileMesh(o) {
     bar.position.z = 0.05;
     bar2.position.z = 0.05;
     g.add(rim, face, boss, bar, bar2);
+    return g;
+  }
+  if (st.hammer) {
+    // A war hammer of light, tumbling end over end (tickProjectile turns `tumble`).
+    const tumble = new THREE.Group();
+    tumble.name = 'tumble';
+    const k = st.hammer;
+    const haft = new THREE.Mesh(new THREE.BoxGeometry(0.07 * k, 0.62 * k, 0.07 * k), new THREE.MeshBasicMaterial({ color: 0xffe08a }));
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.2 * k, 0.24 * k, 0.5 * k), new THREE.MeshBasicMaterial({ color: 0xfffef6 }));
+    head.position.y = 0.36 * k;
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.24 * k, 0.1 * k, 0.3 * k), new THREE.MeshBasicMaterial({ color: st.c1 }));
+    band.position.y = 0.36 * k;
+    const pommel = new THREE.Mesh(new THREE.BoxGeometry(0.11 * k, 0.09 * k, 0.11 * k), new THREE.MeshBasicMaterial({ color: st.c1 }));
+    pommel.position.y = -0.33 * k;
+    tumble.add(haft, head, band, pommel);
+    g.add(tumble);
     return g;
   }
   if (kind === 'crescent') {
@@ -161,6 +179,10 @@ export function tickProjectile(game, p, dt) {
   if (!st) return;
   const vfx = game.vfx;
   const m = p.mesh.position;
+  if (st.hammer) {
+    const tumble = p.mesh.getObjectByName('tumble');
+    if (tumble) tumble.rotation.x = p.age * 16;
+  }
   if (p.trail) p.trail.add(m.x, m.y, m.z);
   if (st.size) {
     const pulse = 1 + Math.sin(p.age * 30) * 0.08;
@@ -242,6 +264,18 @@ export function endProjectile(game, p, ground) {
     case 'avengershield':
     case 'holyshield':
       holyBurst(game, x, y, z, 1.35);
+      break;
+    case 'hammerofjustice':
+      // The gavel falls: a flat ring and a short column where it struck.
+      holyBurst(game, x, y, z, 1.2);
+      vfx.ring(x, y - 0.5, z, { color: 0xffe08a, r0: 0.2, r1: 1.6, life: 0.35, thick: 0.14, fill: 0.2 });
+      vfx.ring(x, y + 0.6, z, { color: 0xfffef6, r0: 0.9, r1: 0.3, life: 0.5, thick: 0.08, ease: 'lin' });
+      break;
+    case 'hammerofwrath':
+      holyBurst(game, x, y, z, 1.9);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0xffb040, r0: 0.2, r1: 2.4, life: 0.34, thick: 0.2 });
+      vfx.sparks(x, y, z, [0xfffef6, 0xffb040, 0xff7a2a], 18, 8, 0.08, 0.5, 8);
+      vfx.flash(x, y, z, 0xffb040, 3.4, 0.2);
       break;
     case 'stone':
       game.fx.dust(x, y, z, 4, 1, 0xb8b0a0);
@@ -648,6 +682,20 @@ export function spellMuzzle(p, ahead = 0.6, height = 1.2) {
   return muzzleAt(p, holdsFocus(p) ? focusPos(p) : null, ahead, height);
 }
 
+/** The point (or head) of whatever weapon is in the hunter's hand; the hand itself when it is empty. */
+export function weaponTip(p) {
+  if (!(p.heldKind && p.heldTipZ > 0 && p.model?.heldSlot)) return handPos(p);
+  p.obj.updateMatrixWorld(true);
+  tmpV.set(0, 0, p.heldTipZ * 0.94);
+  p.model.heldSlot.localToWorld(tmpV);
+  return { x: tmpV.x, y: tmpV.y, z: tmpV.z };
+}
+
+/** Where a paladin's bolt or thrown hammer leaves: off the weapon as it comes level, down the hunter's aim. */
+export function weaponMuzzle(p, ahead = 0.6, height = 1.25) {
+  return muzzleAt(p, p.heldKind && p.heldTipZ > 0 && p.model?.heldSlot ? weaponTip(p) : null, ahead, height);
+}
+
 /** Run a part of an effect a beat later, on the effects clock. */
 function later(game, delay, fn) {
   game.vfx.add({ update: (dt, self) => (self.t < delay ? true : (fn(), false)) });
@@ -739,6 +787,8 @@ const FLOURISH = {
   layhands: [0xffe08a, 'B'], smite: [0xfff2c0, 'R'], consecration: [0xffe08a, 'B'],
   crusader: [0xffd27a, 'R'], judgment: [0xfff2c0, 'B'], divinestorm: [0xffe08a, 'B'],
   faithshield: [0x9fd8ff, 'L'], avengershield: [0xffe08a, 'L'], divineprotection: [0xfff6c4, 'B'],
+  hammerofjustice: [0xffe08a, 'R'], hammerofwrath: [0xffb040, 'R'], holynova: [0xfff6c4, 'B'], retribution: [0xffb040, 'R'],
+  blessingofmight: [0xffc04a, 'R'], divineascension: [0xfffef6, 'B'], lightbringer: [0xfff2c0, 'R'], guardianoflight: [0xffe9a0, 'B'],
 };
 
 /** World position of a hand: the right grip, or the left wrist. */
@@ -1593,7 +1643,7 @@ export const SKILLFX = {
 
   smite(game, p) {
     const v = game.vfx;
-    const h = handPos(p);
+    const h = weaponTip(p);
     const f = p.facing;
     v.glow(h.x, h.y, h.z, 0xfffef6, 1.5, 0.12, { grow: 0.5 });
     v.glow(h.x, h.y, h.z, 0xffe08a, 2.6, 0.26, { grow: 0.6 });
@@ -1665,11 +1715,182 @@ export const SKILLFX = {
   avengershield(game, p) {
     const v = game.vfx;
     const f = p.facing;
-    const h = handPos(p);
+    const h = handWorld(p, 'L');
     v.glow(h.x, h.y, h.z, 0xffe08a, 2.2, 0.18, { grow: 0.5 });
     v.ring(h.x, h.y, h.z, { axis: f, color: 0xfff6c4, r0: 0.1, r1: 1.15, life: 0.22, thick: 0.22 });
     v.streak({ x: h.x, y: h.y, z: h.z }, { x: h.x + f.x * 10, y: h.y, z: h.z + f.z * 10 }, { color: 0xffe08a, width: 0.22, life: 0.2 });
     v.sparks(h.x, h.y, h.z, HOLY, 8, 4, 0.06, 0.35, 5);
+  },
+
+  /** A thrown hammer leaves the weapon: a flash on its head and rings down the line; `wrath` is the heavier throw. */
+  hammerthrow(game, p, wrath) {
+    const v = game.vfx;
+    const h = weaponTip(p);
+    const f = p.facing;
+    const col = wrath ? 0xffb040 : 0xffe08a;
+    v.glow(h.x, h.y, h.z, 0xfffef6, wrath ? 2.0 : 1.4, 0.12, { grow: 0.5 });
+    v.glow(h.x, h.y, h.z, col, wrath ? 3.4 : 2.4, 0.26, { grow: 0.6 });
+    for (let i = 0; i < (wrath ? 3 : 2); i++) v.ring(h.x + f.x * (0.4 + i * 0.5), h.y, h.z + f.z * (0.4 + i * 0.5), { axis: f, color: i ? col : 0xfffef6, r0: 0.1, r1: 0.7 + i * 0.3, life: 0.2 + i * 0.04, thick: 0.18, delay: i * 0.03 });
+    v.sparks(h.x, h.y, h.z, wrath ? [0xfffef6, 0xffb040, 0xff7a2a] : HOLY, wrath ? 16 : 10, 5, 0.07, 0.4, 4);
+    v.flash(h.x, h.y, h.z, col, wrath ? 3 : 2.2, 0.16);
+    if (wrath) {
+      v.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xffb040, r0: 0.3, r1: 2.2, life: 0.4, thick: 0.12, fill: 0.16 });
+      v.streak({ x: h.x, y: h.y, z: h.z }, { x: h.x + f.x * 12, y: h.y, z: h.z + f.z * 12 }, { color: 0xffc860, width: 0.26, life: 0.24 });
+    }
+  },
+
+  /** Light bursts out from the chest: a sphere of rings at heart height, rays along the ground, motes falling back. */
+  holynova(game, p, radius) {
+    const v = game.vfx;
+    const x = p.pos.x;
+    const y = p.pos.y;
+    const z = p.pos.z;
+    v.glow(x, y + 1.2, z, 0xffffff, 2.4, 0.16, { grow: 0.7 });
+    v.glow(x, y + 1.2, z, 0xffe08a, radius * 2.2, 0.45, { grow: 0.7, gain: 0.8 });
+    v.ring(x, y + 1.2, z, { color: 0xfffef6, r0: 0.2, r1: radius * 1.15, life: 0.36, thick: 0.2 });
+    v.ring(x, y + 1.2, z, { axis: 'cam', color: 0xfff2c0, r0: 0.2, r1: radius * 0.9, life: 0.4, thick: 0.14, delay: 0.04 });
+    v.ring(x, y + 0.12, z, { color: 0xffe08a, r0: 0.3, r1: radius * 1.1, life: 0.5, thick: 0.12, fill: 0.22, delay: 0.06 });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      v.streak({ x: x + Math.cos(a) * 0.4, y: y + 1.2, z: z + Math.sin(a) * 0.4 }, { x: x + Math.cos(a) * radius, y: y + 0.5, z: z + Math.sin(a) * radius }, { color: i % 2 ? 0xfffef6 : 0xffe08a, width: 0.1, life: 0.26 });
+    }
+    v.sparks(x, y + 1.2, z, HOLY, 26, 6, 0.08, 0.7, 2, 0.6, 1);
+    v.flash(x, y + 1.2, z, 0xfff6c4, 3, 0.2);
+  },
+
+  /** Thorns of light: a ring of upright blades snaps up around the paladin and circles while the aura lasts. */
+  retribution(game, p, dur) {
+    const v = game.vfx;
+    const h = weaponTip(p);
+    v.glow(h.x, h.y, h.z, 0xffb040, 2.4, 0.4, { grow: 0.5 });
+    v.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xffb040, r0: 0.3, r1: 2.2, life: 0.45, thick: 0.14, fill: 0.18 });
+    v.ring(p.pos.x, p.pos.y + 0.14, p.pos.z, { color: 0xfffef6, r0: 2.2, r1: 1.3, life: 0.4, thick: 0.08, ease: 'lin', delay: 0.2 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      const bx = p.pos.x + Math.cos(a) * 1.3;
+      const bz = p.pos.z + Math.sin(a) * 1.3;
+      later(game, 0.22 + i * 0.025, () => v.prism(bx, p.pos.y, bz, { w: 0.12, h: 1.5, segs: 3, color: 0xffb040, core: 0xfffef6, rise: 0.08, hold: 0.25, fall: 0.3, taper: 0.9, alpha: 0.6 }));
+    }
+    const t0 = game.time || 0;
+    v.add({
+      update: (dt, self) => {
+        if (self.t > dur || p.dead) return false;
+        const a = ((game.time || t0) - t0) * -2.6;
+        for (let i = 0; i < 4; i++) {
+          const aa = a + (i / 4) * TAU;
+          v.glowNow(p.pos.x + Math.cos(aa) * 1.3, p.pos.y + 0.9, p.pos.z + Math.sin(aa) * 1.3, i % 2 ? 0xffb040 : 0xff7a2a, 0.7, 0.9);
+        }
+        return true;
+      },
+    });
+  },
+
+  /** Strength comes down the raised weapon: a beam onto its point, a flare down the arm, a red-gold ring at the feet. */
+  blessingofmight(game, p) {
+    const v = game.vfx;
+    const x = p.pos.x;
+    const y = p.pos.y;
+    const z = p.pos.z;
+    v.ring(x, y + 0.1, z, { color: 0xffc04a, r0: 0.3, r1: 2.4, life: 0.5, thick: 0.14, fill: 0.2 });
+    v.glow(x, y + 1.4, z, 0xffd27a, 2.6, 0.5, { grow: 0.5 });
+    later(game, 0.16, () => {
+      const h = weaponTip(p);
+      v.streak({ x: h.x, y: h.y + 7, z: h.z }, { x: h.x, y: h.y, z: h.z }, { color: 0xfffef6, width: 0.16, life: 0.3 });
+      v.streak({ x: h.x, y: h.y + 7, z: h.z }, { x: h.x, y: h.y, z: h.z }, { color: 0xffa030, width: 0.4, life: 0.45 });
+      v.glow(h.x, h.y, h.z, 0xffffff, 1.8, 0.2, { grow: 0.6 });
+      v.glow(h.x, h.y, h.z, 0xffa030, 3.2, 0.5, { grow: 0.6 });
+      v.ring(h.x, h.y, h.z, { axis: 'cam', color: 0xffc04a, r0: 0.1, r1: 1.4, life: 0.3, thick: 0.16 });
+      v.sparks(h.x, h.y, h.z, [0xfffef6, 0xffc04a, 0xff7a2a], 18, 4, 0.07, 0.7, 3, 0.4, 1);
+    });
+    later(game, 0.6, () => {
+      v.ring(x, y + 0.9, z, { color: 0xffa030, r0: 1.6, r1: 0.3, life: 0.3, thick: 0.12, ease: 'lin' });
+      v.prism(x, y, z, { w: 0.8, h: 2.4, segs: 6, color: 0xffa030, core: 0xfff0c0, rise: 0.08, hold: 0.1, fall: 0.35, taper: 0.4, alpha: 0.3, flicker: true });
+    });
+  },
+
+  /** The ascension: a pillar from the sky, wings of light at the shoulders while the paladin hangs in it, a ring on landing. */
+  divineascension(game, p, radius) {
+    const v = game.vfx;
+    const x = p.pos.x;
+    const y = p.pos.y;
+    const z = p.pos.z;
+    const f = p.facing;
+    v.prism(x, y, z, { w: 1.5, h: 9, segs: 8, color: 0xffe08a, core: 0xfffef6, rise: 0.2, hold: 0.6, fall: 0.6, taper: 0.2, alpha: 0.4, flicker: true });
+    v.ring(x, y + 0.12, z, { color: 0xfffef6, r0: 0.3, r1: radius * 1.2, life: 0.6, thick: 0.16, fill: 0.25 });
+    v.ring(x, y + 1.6, z, { color: 0xfff2c0, r0: 0.3, r1: radius * 1.3, life: 0.5, thick: 0.18 });
+    v.glow(x, y + 2, z, 0xfff2c0, 5, 0.9, { grow: 0.7 });
+    v.flash(x, y + 2, z, 0xfff6c4, 3.6, 0.3);
+    // Wings: feathers of light fanned out behind each shoulder.
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        const out = 0.5 + i * 0.42;
+        const wx = x - f.x * 0.3 + f.z * side * out;
+        const wz = z - f.z * 0.3 - f.x * side * out;
+        later(game, 0.2 + i * 0.03, () => v.streak({ x: x - f.x * 0.25 + f.z * side * 0.2, y: y + 2.2, z: z - f.z * 0.25 - f.x * side * 0.2 }, { x: wx, y: y + 3.1 - i * i * 0.07, z: wz }, { color: i % 2 ? 0xfffef6 : 0xffe9a0, width: 0.24 - i * 0.03, life: 0.6 }));
+      }
+    }
+    for (let i = 0; i < v.n(20); i++) {
+      const a = R(0, TAU);
+      v.spark(x + Math.cos(a) * R(0.2, 1), y + R(0.2, 1), z + Math.sin(a) * R(0.2, 1), 0, R(3, 6), 0, i % 2 ? 0xfffef6 : 0xffe08a, 0.08, R(0.7, 1.1), -0.5, 0.6);
+    }
+    later(game, 0.95, () => {
+      v.ring(x, y + 0.12, z, { color: 0xffe08a, r0: 0.3, r1: radius, life: 0.45, thick: 0.14, fill: 0.2 });
+      v.sparks(x, y + 0.2, z, HOLY, 16, 4, 0.08, 0.6, 3, 1, 0.6);
+    });
+  },
+
+  /** The verdict: a blade of light as tall as a tower falls along the line and splits the ground under it. */
+  lightbringer(game, p, reach) {
+    const v = game.vfx;
+    const f = p.facing;
+    const y = p.pos.y;
+    v.slashArc(p.pos.x, y + 1.4, p.pos.z, yawOf(f), { radius: reach * 0.8, thick: 0.9, sweep: 1.3, color: 0xfff6c4, hot: 0xffffff, life: 0.32, sweepT: 0.12, tilt: 1.2, tail: 0.9 });
+    const ex = p.pos.x + f.x * reach;
+    const ez = p.pos.z + f.z * reach;
+    v.streak({ x: p.pos.x + f.x * 0.6, y: y + 7, z: p.pos.z + f.z * 0.6 }, { x: ex, y: game.world.heightAt(ex, ez) + 0.1, z: ez }, { color: 0xffffff, width: 0.5, life: 0.26 });
+    v.streak({ x: p.pos.x + f.x * 0.6, y: y + 7, z: p.pos.z + f.z * 0.6 }, { x: ex, y: game.world.heightAt(ex, ez) + 0.1, z: ez }, { color: 0xffe08a, width: 1.1, life: 0.4 });
+    for (let i = 1; i <= 7; i++) {
+      const d = (reach / 7) * i;
+      const px = p.pos.x + f.x * d;
+      const pz = p.pos.z + f.z * d;
+      const gy = game.world.heightAt(px, pz);
+      later(game, i * 0.03, () => v.prism(px, gy, pz, { w: 0.34 + i * 0.05, h: 1.6 + i * 0.32, segs: 4, color: 0xffe08a, core: 0xfffef6, rise: 0.08, hold: 0.1, fall: 0.34, flicker: true }));
+      v.glow(px, gy + 0.6, pz, 0xffe08a, 1.8, 0.26, { delay: i * 0.03, grow: 0.4 });
+      v.ring(px, gy + 0.1, pz, { color: i % 2 ? 0xfffef6 : 0xffe08a, r0: 0.1, r1: 1.0 + i * 0.12, life: 0.3, thick: 0.1, delay: i * 0.03 });
+    }
+    v.glow(p.pos.x + f.x * reach * 0.5, y + 1.4, p.pos.z + f.z * reach * 0.5, 0xfff2c0, 4.2, 0.5, { grow: 0.6 });
+    v.sparks(ex, y + 0.4, ez, HOLY, 24, 7, 0.08, 0.6, 6);
+    v.flash(p.pos.x + f.x * reach * 0.6, y + 1.2, p.pos.z + f.z * reach * 0.6, 0xfff6c4, 4, 0.22);
+  },
+
+  /** The guardian: a tall figure of light stands up behind the paladin and opens its wings over them for `dur`. */
+  guardianoflight(game, p, dur) {
+    const v = game.vfx;
+    const f = p.facing;
+    v.dome(() => p.pos, { radius: 1.9, color: 0xffe9a0, life: dur, lift: 1.1 });
+    v.ring(p.pos.x, p.pos.y + 0.12, p.pos.z, { color: 0xfffef6, r0: 0.3, r1: 2.8, life: 0.55, thick: 0.14, fill: 0.2 });
+    v.glow(p.pos.x, p.pos.y + 2.2, p.pos.z, 0xffe9a0, 3.6, 0.6, { grow: 0.6 });
+    later(game, 0.6, () => {
+      const bx = p.pos.x - f.x * 0.7;
+      const bz = p.pos.z - f.z * 0.7;
+      v.prism(bx, p.pos.y, bz, { w: 0.7, h: 4.2, segs: 6, color: 0xffe9a0, core: 0xfffef6, rise: 0.2, hold: 0.5, fall: 0.6, taper: 0.3, alpha: 0.42, flicker: true });
+      v.glow(bx, p.pos.y + 3.9, bz, 0xfffef6, 1.6, 0.9, { grow: 0.3 });
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 6; i++) {
+          const out = 0.5 + i * 0.5;
+          v.streak({ x: bx + f.z * side * 0.2, y: p.pos.y + 3.2, z: bz - f.x * side * 0.2 }, { x: bx + f.z * side * out + f.x * 0.5, y: p.pos.y + 3.9 - i * i * 0.1, z: bz - f.x * side * out + f.z * 0.5 }, { color: i % 2 ? 0xfffef6 : 0xffe9a0, width: 0.3 - i * 0.03, life: 0.9 });
+        }
+      }
+    });
+    const t0 = game.time || 0;
+    v.add({
+      update: (dt, self) => {
+        if (self.t > dur || p.dead) return false;
+        const a = ((game.time || t0) - t0) * 1.2;
+        for (const side of [-1, 1]) v.glowNow(p.pos.x - p.facing.x * 0.5 + p.facing.z * side * (1 + Math.sin(a) * 0.15), p.pos.y + 1.9 + Math.sin(a * 2) * 0.1, p.pos.z - p.facing.z * 0.5 - p.facing.x * side * (1 + Math.sin(a) * 0.15), 0xffe9a0, 1.1, 0.8);
+        return true;
+      },
+    });
   },
 
   divineprotection(game, p, dur) {

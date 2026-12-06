@@ -5,7 +5,7 @@ import { sceneClock } from '../world/worldClock.js';
 import * as THREE from 'three';
 import { SKILLS } from '../data/skills.js';
 import { PETS } from '../data/pets.js';
-import { SKILLFX, arrowMuzzle, atRelease, fireExplosion, focusPos, lightningArc, spellMuzzle, summonMeteor } from './skillfx.js';
+import { SKILLFX, arrowMuzzle, weaponMuzzle, atRelease, fireExplosion, focusPos, lightningArc, spellMuzzle, summonMeteor } from './skillfx.js';
 import { skillPose } from '../entities/skillPoses.js';
 import { actorEvents, clockEvents } from '../engine/sparkDice.js';
 import { diceBox } from '../engine/diceBox.js';
@@ -878,8 +878,8 @@ function packTactics(game, s) {
 }
 
 /**
- * The beat between the press and the string hand letting go (or the trigger breaking): the release keyed in the
- * skill's animation for what the hunter holds. The arrow waits for it, then leaves the bow itself.
+ * The beat between the press and the string hand letting go, the trigger breaking, the hammer leaving the hand or
+ * the great blow landing: the release keyed in the skill's animation for what the hunter holds.
  */
 function looseAt(p, id) {
   return skillPose(id, p.heldKind)?.release ?? 0.13;
@@ -1224,23 +1224,15 @@ function layHands(game, s) {
 function smite(game, s) {
   const p = game.player;
   p.playCast('smite', 0.36);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'holybolt',
-    skill: 'smite',
-    spell: true,
-    x: p.pos.x + f.x * 0.6,
-    y: p.pos.y + 1.25,
-    z: p.pos.z + f.z * 0.6,
-    vx: f.x * 18,
-    vz: f.z * 18,
-    dmg: s.power + (game.progress.hasSkill('wrathoflight') ? 6 : 0),
-    life: 1.15,
-    r: 0.42,
+  const dmg = s.power + (game.progress.hasSkill('wrathoflight') ? 6 : 0);
+  // The bolt leaves the weapon's point as it comes level at the foe.
+  atRelease(game, p, looseAt(p, 'smite'), () => {
+    const mz = weaponMuzzle(p, 0.6, 1.25);
+    game.spawnProjectile({ owner: 'player', kind: 'holybolt', skill: 'smite', spell: true, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 18, vz: mz.dz * 18, dmg, life: 1.15, r: 0.42 });
+    SKILLFX.smite(game, p);
+    game.audio.tone(680, 0.12, 'square', 0.08, 90);
   });
-  SKILLFX.smite(game, p);
-  game.audio.tone(680, 0.12, 'square', 0.08, 90);
+  game.audio.tone(420, 0.1, 'sine', 0.05, 240);
   return true;
 }
 
@@ -1284,10 +1276,13 @@ function crusader(game, s) {
   const heavy = twoHanding(game);
   const reckoning = game.progress.hasSkill('reckoning');
   const power = s.power + (heavy ? 6 : 0) + (reckoning ? 4 : 0);
-  const n = coneHit(game, s.reach + (heavy ? 0.35 : 0), s.dot, power, s.knock + (reckoning ? 3 : 0), null, 'melee');
-  SKILLFX.crusader(game, p, s.reach + (heavy ? 0.35 : 0), heavy);
-  game.audio.tone(180, 0.14, 'sawtooth', 0.1, -70);
-  if (n) game.shake(heavy ? 0.22 : 0.14);
+  // The cleave lands as the weapon crosses the body, not on the press.
+  atRelease(game, p, looseAt(p, 'crusader'), () => {
+    const n = coneHit(game, s.reach + (heavy ? 0.35 : 0), s.dot, power, s.knock + (reckoning ? 3 : 0), null, 'melee');
+    SKILLFX.crusader(game, p, s.reach + (heavy ? 0.35 : 0), heavy);
+    game.audio.tone(180, 0.14, 'sawtooth', 0.1, -70);
+    if (n) game.shake(heavy ? 0.22 : 0.14);
+  });
   return true;
 }
 
@@ -1298,10 +1293,14 @@ function judgment(game, s) {
   const reckoning = game.progress.hasSkill('reckoning');
   const power = s.power + (heavy ? 8 : 0) + (reckoning ? 4 : 0);
   const reach = s.reach + (heavy ? 0.4 : 0);
-  const n = coneHit(game, reach, s.dot, power, s.knock + (heavy ? 3 : 0), null, 'spell');
-  SKILLFX.judgment(game, p, reach, heavy);
-  game.audio.tone(240, 0.16, 'square', 0.1, -20);
-  if (n) game.shake(0.2);
+  // The blow lands when the leap does.
+  atRelease(game, p, looseAt(p, 'judgment'), () => {
+    const n = coneHit(game, reach, s.dot, power, s.knock + (heavy ? 3 : 0), null, 'spell');
+    SKILLFX.judgment(game, p, reach, heavy);
+    game.audio.tone(240, 0.16, 'square', 0.1, -20);
+    if (n) game.shake(0.2);
+  });
+  game.audio.tone(300, 0.14, 'sine', 0.05, 200);
   return true;
 }
 
@@ -1333,23 +1332,13 @@ function faithShield(game, s) {
 function avengerShield(game, s) {
   const p = game.player;
   p.playCast('bash', 0.32);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player',
-    kind: 'holyshield',
-    skill: 'avengershield',
-    spell: true,
-    x: p.pos.x + f.x * 0.7,
-    y: p.pos.y + 1.15,
-    z: p.pos.z + f.z * 0.7,
-    vx: f.x * 16,
-    vz: f.z * 16,
-    dmg: s.power,
-    life: 0.9,
-    r: 0.55,
+  // The shield leaves the arm at the end of the throw.
+  atRelease(game, p, looseAt(p, 'avengershield'), () => {
+    const f = p.facing;
+    game.spawnProjectile({ owner: 'player', kind: 'holyshield', skill: 'avengershield', spell: true, x: p.pos.x + f.x * 0.7, y: p.pos.y + 1.15, z: p.pos.z + f.z * 0.7, vx: f.x * 16, vz: f.z * 16, dmg: s.power, life: 0.9, r: 0.55 });
+    SKILLFX.avengershield(game, p);
+    game.audio.tone(220, 0.12, 'square', 0.09, -30);
   });
-  SKILLFX.avengershield(game, p);
-  game.audio.tone(220, 0.12, 'square', 0.09, -30);
   return true;
 }
 
@@ -1529,23 +1518,24 @@ function holyNova(game, s) {
   p.playCast('heal', 0.38);
   radiusHit(game, p.pos.x, p.pos.z, s.radius, s.power, 4, null, 'spell');
   holyHeal(game, s.heal);
-  SKILLFX.consecration(game, p, s.radius);
-  game.vfx.ring(p.pos.x, p.pos.y + 1, p.pos.z, { color: 0xfff2c0, r0: 0.3, r1: s.radius * 1.2, life: 0.4, thick: 0.16 });
+  SKILLFX.holynova(game, p, s.radius);
   game.audio.tone(560, 0.2, 'sine', 0.1, 60);
+  game.audio.tone(840, 0.16, 'sine', 0.06, 120);
   return true;
 }
 
 function hammerOfWrath(game, s) {
   const p = game.player;
   p.playCast('smite', 0.36);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player', kind: 'holybolt', skill: 'hammerofwrath', spell: true,
-    x: p.pos.x + f.x * 0.6, y: p.pos.y + 1.3, z: p.pos.z + f.z * 0.6,
-    vx: f.x * 20, vz: f.z * 20, dmg: s.power, life: 1.1, r: 0.5,
+  atRelease(game, p, looseAt(p, 'hammerofwrath'), () => {
+    const mz = weaponMuzzle(p, 0.6, 1.3);
+    game.spawnProjectile({ owner: 'player', kind: 'holybolt', skill: 'hammerofwrath', spell: true, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 20, vz: mz.dz * 20, dmg: s.power, life: 1.1, r: 0.5 });
+    SKILLFX.hammerthrow(game, p, true);
+    game.audio.tone(200, 0.16, 'square', 0.1, -40);
+    game.audio.tone(90, 0.18, 'sine', 0.09, -20);
   });
-  SKILLFX.smite(game, p);
-  game.audio.tone(200, 0.16, 'square', 0.1, -40);
+  // The wind-up: a rising hum as the arm goes back.
+  game.audio.tone(180, 0.2, 'sine', 0.05, 260);
   return true;
 }
 
@@ -1554,8 +1544,9 @@ function retribution(game, s) {
   p.playCast('guard', 0.36);
   p.retribT = s.dur;
   p.retribPower = s.power;
-  SKILLFX.divineprotection(game, p, s.dur);
+  SKILLFX.retribution(game, p, s.dur);
   game.audio.tone(330, 0.2, 'sine', 0.09, 20);
+  game.audio.tone(220, 0.24, 'sawtooth', 0.05, 60);
   return true;
 }
 
@@ -1669,23 +1660,21 @@ function blessingOfMight(game, s) {
   const p = game.player;
   p.playCast('cast', 0.34);
   p.mightT = s.dur;
-  game.vfx.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xffc04a, r0: 0.3, r1: 2.4, life: 0.5, thick: 0.14, fill: 0.2 });
-  game.vfx.glow(p.pos.x, p.pos.y + 1.4, p.pos.z, 0xffd27a, 2.6, 0.5, { grow: 0.5 });
+  SKILLFX.blessingofmight(game, p);
   game.audio.tone(440, 0.2, 'sine', 0.09, 60);
+  game.audio.tone(220, 0.3, 'sine', 0.07, 110);
   return true;
 }
 
 function hammerOfJustice(game, s) {
   const p = game.player;
   p.playCast('smite', 0.3);
-  const f = p.facing;
-  game.spawnProjectile({
-    owner: 'player', kind: 'holybolt', skill: 'hammerofjustice', spell: true, stun: s.stun,
-    x: p.pos.x + f.x * 0.6, y: p.pos.y + 1.3, z: p.pos.z + f.z * 0.6,
-    vx: f.x * 18, vz: f.z * 18, dmg: s.power, life: 1, r: 0.45,
+  atRelease(game, p, looseAt(p, 'hammerofjustice'), () => {
+    const mz = weaponMuzzle(p, 0.6, 1.3);
+    game.spawnProjectile({ owner: 'player', kind: 'holybolt', skill: 'hammerofjustice', spell: true, stun: s.stun, x: mz.x, y: mz.y, z: mz.z, vx: mz.dx * 18, vz: mz.dz * 18, dmg: s.power, life: 1, r: 0.45 });
+    SKILLFX.hammerthrow(game, p, false);
+    game.audio.tone(260, 0.14, 'square', 0.09, -40);
   });
-  SKILLFX.smite(game, p);
-  game.audio.tone(260, 0.14, 'square', 0.09, -40);
   return true;
 }
 
@@ -1868,9 +1857,7 @@ function divineAscension(game, s) {
   if (got > 0) game.hud.floatText(...game.screenOf(p.pos.x, p.pos.y + 2.2, p.pos.z), '+' + got, 'gold');
   radiusHit(game, p.pos.x, p.pos.z, s.radius, s.power, 5, null, 'spell');
   p.ascendT = s.dur;
-  SKILLFX.consecration(game, p, s.radius);
-  game.vfx.ring(p.pos.x, p.pos.y + 1, p.pos.z, { color: 0xfff2c0, r0: 0.3, r1: s.radius * 1.3, life: 0.5, thick: 0.18 });
-  game.vfx.glow(p.pos.x, p.pos.y + 2, p.pos.z, 0xfff2c0, 4, 0.6, { grow: 0.7 });
+  SKILLFX.divineascension(game, p, s.radius);
   game.audio.tone(620, 0.3, 'sine', 0.11, 80);
   return true;
 }
@@ -1878,23 +1865,27 @@ function divineAscension(game, s) {
 function lightbringer(game, s) {
   const p = game.player;
   p.playCast('smite', 0.42);
-  const f = p.facing;
-  let n = 0;
-  eachMonster(game, (mon) => {
-    const dx = mon.x - p.pos.x;
-    const dz = mon.z - p.pos.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist > s.reach + (mon.radius || 0.5)) return;
-    const dot = (dx * f.x + dz * f.z) / (dist || 1);
-    if (dist > 0.45 && dot < s.dot) return;
-    const low = mon.hp < mon.maxHp * 0.35;
-    game.strikeMonster(mon, scaleDmg(game, low ? s.power * 2 : s.power, 'spell'), f.x, f.z, s.knock, low, 'spell');
-    n++;
+  // The verdict falls at the end of the rising turn.
+  atRelease(game, p, looseAt(p, 'lightbringer'), () => {
+    const f = p.facing;
+    let n = 0;
+    eachMonster(game, (mon) => {
+      const dx = mon.x - p.pos.x;
+      const dz = mon.z - p.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > s.reach + (mon.radius || 0.5)) return;
+      const dot = (dx * f.x + dz * f.z) / (dist || 1);
+      if (dist > 0.45 && dot < s.dot) return;
+      const low = mon.hp < mon.maxHp * 0.35;
+      game.strikeMonster(mon, scaleDmg(game, low ? s.power * 2 : s.power, 'spell'), f.x, f.z, s.knock, low, 'spell');
+      n++;
+    });
+    SKILLFX.lightbringer(game, p, s.reach);
+    game.audio.tone(200, 0.24, 'square', 0.12, -30);
+    game.audio.tone(70, 0.3, 'sine', 0.1, -10);
+    game.shake(n ? 0.3 : 0.12);
   });
-  SKILLFX.judgment(game, p, s.reach, true);
-  game.vfx.glow(p.pos.x + f.x * 2, p.pos.y + 1.4, p.pos.z + f.z * 2, 0xfff2c0, 3.4, 0.5, { grow: 0.6 });
-  game.audio.tone(200, 0.24, 'square', 0.12, -30);
-  if (n) game.shake(0.28);
+  game.audio.tone(260, 0.28, 'sine', 0.06, 320);
   return true;
 }
 
@@ -1903,8 +1894,7 @@ function guardianOfLight(game, s) {
   p.playCast('guard', 0.42);
   p.guardianT = s.dur;
   p.guardianPower = s.power;
-  SKILLFX.divineprotection(game, p, s.dur);
-  game.vfx.glow(p.pos.x, p.pos.y + 2.2, p.pos.z, 0xffe9a0, 3.6, 0.6, { grow: 0.6 });
+  SKILLFX.guardianoflight(game, p, s.dur);
   game.audio.tone(300, 0.3, 'sine', 0.1, 30);
   return true;
 }

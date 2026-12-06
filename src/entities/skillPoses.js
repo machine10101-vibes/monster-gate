@@ -1,4 +1,5 @@
 import { SKILLS } from '../data/skills.js';
+import { isTwoHandedFamily, weaponFamily } from './weaponCombat.js';
 /**
  * Keyed body animations for class skills.
  *
@@ -101,6 +102,19 @@ function crossbowShot(dur, release, { up = {}, kick = 0.3, after = {} } = {}) {
 /** A bow skill for both weapons: the same shot drawn on a bow and squeezed off a crossbow. */
 function shot(dur, release, bow = {}, crossbow = {}) {
   return { ...bowShot(dur, release, bow), crossbow: crossbowShot(dur, release, crossbow) };
+}
+
+/** Paladin rest: everything a paladin timeline moves, put back; `P_REST2` keeps both hands on a two-hander. */
+const P_REST = { ...SETTLE, armRz: 0, armLz: 0, tilt: 0, hop: 0, lv: 0, wp: 0, wr: 0, two: 0 };
+const P_REST2 = { ...P_REST, two: 1 };
+
+/**
+ * A timeline with its two-hander version: `heavy` given outright, or the same keys with both hands on the hilt
+ * (`grip` false leaves the hands free where a skill throws the arms wide).
+ */
+function withHeavy(pose, heavy = null, grip = true) {
+  const made = heavy || { dur: pose.dur, keys: pose.keys.map(([t, k]) => [t, grip ? { ...k, two: 1 } : k]) };
+  return { ...pose, heavy: { release: pose.release, ...made } };
 }
 
 export const SKILL_POSES = {
@@ -674,87 +688,227 @@ export const SKILL_POSES = {
   },
 
   /* ------------------------------- paladin ------------------------------- */
-  layhands: {
+  /*
+   * The plain timeline is a one-handed weapon with the shield on the left arm; `heavy` is the same skill with a
+   * two-hander gripped in both hands. Bolts and thrown hammers leave the weapon at `release` seconds, and the
+   * great blows land then (skillcast.js waits the same beat).
+   */
+  // Lay on Hands: the weapon lowered point-down, the free hand lifted to the light.
+  layhands: withHeavy({
     dur: 1.0,
     keys: [
-      [0, { armR: -1.4, eR: 1.6, armL: -1.4, eL: 1.6, lean: 0.08, head: 0.15 }],
-      [0.2, { armR: -2.5, eR: 0.3, armRz: 0.35, armL: -2.5, eL: 0.3, armLz: -0.35, lean: -0.22, head: -0.42, crouch: 0.02 }],
-      [0.6, { armR: -1.5, eR: 0.3, armL: -1.5, eL: 0.3, lean: 0.14, head: 0.12, crouch: 0.08 }],
-      [1, SETTLE],
+      [0, { armR: -0.6, eR: 0.9, armL: -1.2, eL: 1.5, armLz: 0, lean: 0.1, head: 0.18, crouch: 0.06, lv: 0.6, wp: 0.6 }],
+      [0.22, { armR: -0.75, eR: 0.95, armL: -2.7, eL: 0.25, armLz: -0.2, lean: -0.2, head: -0.45, crouch: 0.02, lv: 1, wp: 0.8 }],
+      [0.6, { armL: -2.6, eL: 0.3, lean: -0.14, head: -0.36 }],
+      [1, P_REST],
     ],
-  },
-  smite: {
-    dur: 0.72,
-    keys: [
-      [0, { armR: -2.6, eR: 0.5, armL: -1.05, eL: 0.9, lean: -0.28, yaw: 0.18, head: -0.12 }],
-      [0.12, { armR: -0.55, eR: 0.1, armL: -0.55, eL: 0.6, lean: 0.34, yaw: -0.22, crouch: 0.1, legL: -0.5, legR: 0.4, head: 0.16 }],
-      [0.48, { armR: -0.6, eR: 0.15, lean: 0.28, yaw: -0.18, crouch: 0.08 }],
-      [1, SETTLE],
-    ],
-  },
-  consecration: {
+  }, {
+    // A two-hander is raised upright before the face, head bowed, then lifted with the light.
     dur: 1.0,
     keys: [
-      [0, { armR: -2.45, eR: 0.6, armL: -2.25, eL: 0.6, lean: -0.12, head: -0.1 }],
-      [0.18, { armR: -0.25, eR: 0.15, armL: -0.3, eL: 0.2, crouch: 0.32, legL: -0.9, legR: 0.85, lean: 0.42, head: 0.32 }],
-      [0.72, { armR: -0.25, eR: 0.15, armL: -0.3, eL: 0.2, crouch: 0.3, legL: -0.88, legR: 0.82, lean: 0.4, head: 0.3 }],
-      [1, SETTLE],
+      [0, { armR: -1.2, eR: 1.7, lean: 0.1, head: 0.24, crouch: 0.06, lv: 1, wp: -1.45, two: 1 }],
+      [0.22, { armR: -1.3, eR: 1.8, head: 0.3, lean: 0.12 }],
+      [0.45, { armR: -2.2, eR: 0.9, lean: -0.16, head: -0.4, crouch: 0.02 }],
+      [0.7, { armR: -2.1, eR: 1.0, lean: -0.12, head: -0.3 }],
+      [1, P_REST2],
     ],
-  },
-  crusader: {
+  }),
+  // Smite: light gathered on the raised weapon, then the point levelled at the foe.
+  smite: withHeavy({
     dur: 0.72,
+    release: 0.1,
     keys: [
-      [0, { armR: -2.85, eR: 0.5, armL: -2.4, eL: 0.6, yaw: 0.38, lean: -0.16 }],
-      [0.13, { armR: 0.25, eR: 0.12, armL: -0.15, eL: 0.2, yaw: -0.7, lean: 0.24, crouch: 0.06, legL: -0.5, legR: 0.35, head: 0.1 }],
-      [0.48, { armR: 0.15, eR: 0.2, yaw: -0.6, lean: 0.2, crouch: 0.05 }],
-      [1, SETTLE],
+      [0, { armR: -2.7, eR: 0.3, armL: -0.9, eL: 1.3, lean: -0.2, yaw: 0.3, head: -0.15, lv: 1, wp: -1.4, crouch: 0.02, legL: 0.1, legR: -0.1 }],
+      [0.14, { armR: -1.55, eR: 0.05, yaw: -0.3, lean: 0.22, legL: 0.4, legR: -0.4, crouch: 0.05, head: 0.05, wp: 0 }],
+      [0.26, { armR: -1.7, eR: 0.3, wp: -0.3, lean: 0.12 }],
+      [0.5, { armR: -1.4, eR: 0.4, wp: -0.2, lv: 0.8, yaw: -0.2 }],
+      [1, P_REST],
     ],
-  },
-  judgment: {
+  }),
+  // Consecration: the weapon raised, then driven point-down into the ground from one knee.
+  consecration: withHeavy({
+    dur: 1.0,
+    keys: [
+      [0, { armR: -2.45, eR: 0.6, armL: -1.2, eL: 1.3, lean: -0.12, head: -0.1, lv: 1, wp: -1.2, crouch: 0, legL: 0, legR: 0 }],
+      [0.18, { armR: -0.85, eR: 0.5, armL: -0.9, eL: 1.2, crouch: 0.32, legL: -0.9, legR: 0.85, lean: 0.36, head: 0.32, wp: 1.3 }],
+      [0.72, { armR: -0.85, eR: 0.5, crouch: 0.3, legL: -0.88, legR: 0.82, lean: 0.34, head: 0.3, wp: 1.3 }],
+      [1, P_REST],
+    ],
+  }),
+  // Crusader Strike: wound up behind the shield, a flat cleave across the body with the hips through it.
+  crusader: withHeavy({
+    dur: 0.72,
+    release: 0.1,
+    keys: [
+      [0, { armR: -2.6, eR: 0.9, armRz: 0.5, armL: -1.1, eL: 1.3, yaw: 0.7, lean: -0.1, legL: -0.3, legR: 0.3, crouch: 0.02, head: 0, wp: -0.3 }],
+      [0.14, { armR: -1.3, eR: 0.1, armRz: -0.5, armL: -0.6, eL: 1.0, yaw: -0.8, lean: 0.26, crouch: 0.08, legL: 0.5, legR: -0.5, head: 0.08, wp: 0.5 }],
+      [0.3, { armR: -0.9, eR: 0.3, armRz: -0.8, yaw: -0.95, lean: 0.22, wp: 0.6 }],
+      [0.55, { armR: -0.8, eR: 0.5, armRz: -0.4, yaw: -0.5, lean: 0.12, wp: 0.3 }],
+      [1, P_REST],
+    ],
+  }),
+  // Judgment: a leap, both feet off the ground, and the weapon brought straight down the line.
+  judgment: withHeavy({
     dur: 0.85,
+    release: 0.17,
     keys: [
-      [0, { hop: 0.42, armR: -2.95, eR: 0.35, armL: -2.95, eL: 0.35, lean: -0.26, legL: -0.4, legR: 0.3, head: -0.2 }],
-      [0.2, { hop: 0, armR: 0.3, eR: 0.1, armL: 0.25, eL: 0.12, lean: 0.56, crouch: 0.2, legL: -0.66, legR: 0.58, head: 0.3 }],
-      [0.55, { armR: 0.25, eR: 0.15, armL: 0.2, eL: 0.15, lean: 0.5, crouch: 0.18, legL: -0.62, legR: 0.55 }],
-      [1, SETTLE],
+      [0, { hop: 0.42, armR: -2.95, eR: 0.35, armL: -1.3, eL: 1.2, lean: -0.26, legL: -0.4, legR: 0.3, head: -0.2, crouch: 0, wp: -0.3 }],
+      [0.2, { hop: 0, armR: 0.2, eR: 0.1, armL: -0.7, eL: 1.1, lean: 0.56, crouch: 0.2, legL: -0.66, legR: 0.58, head: 0.3, wp: 0.5 }],
+      [0.55, { armR: 0.15, eR: 0.15, lean: 0.5, crouch: 0.18, legL: -0.62, legR: 0.55 }],
+      [1, P_REST],
     ],
-  },
-  divinestorm: {
+  }),
+  // Lightbringer's Verdict: coiled low, a rising turn, and the whole weight dropped through the weapon.
+  lightbringer: withHeavy({
+    dur: 1.15,
+    release: 0.3,
+    keys: [
+      [0, { armR: -1.0, eR: 1.2, armRz: 0.6, armL: -1.0, eL: 1.3, yaw: 0.9, lean: 0.1, crouch: 0.2, legL: -0.5, legR: 0.45, head: 0.1, hop: 0, wp: -0.2 }],
+      [0.14, { armR: -2.95, eR: 0.3, armRz: 0.2, yaw: 0.6, lean: -0.34, crouch: 0, hop: 0.5, legL: -0.5, legR: 0.2, head: -0.3, wp: -0.5 }],
+      [0.235, { armR: -3.0, eR: 0.25, hop: 0.55, lean: -0.36, yaw: 0.5 }],
+      [0.27, { armR: 0.2, eR: 0.05, armRz: -0.3, yaw: -0.7, lean: 0.62, crouch: 0.26, hop: 0, legL: 0.75, legR: -0.7, head: 0.3, wp: 0.6 }],
+      [0.6, { armR: 0.15, eR: 0.1, yaw: -0.6, lean: 0.54, crouch: 0.24 }],
+      [1, P_REST],
+    ],
+  }),
+  // Divine Storm: two full turns with the weapon out at arm's length.
+  divinestorm: withHeavy({
     dur: 0.8,
     keys: [
-      [0, { armR: -2.5, eR: 0.3, armRz: 0.5, armL: -1.6, eL: 0.4, armLz: -0.6, crouch: 0.1, spin: 0, head: -0.1 }],
-      [0.7, { armR: -2.45, eR: 0.3, armRz: 0.55, armL: -1.55, eL: 0.4, armLz: -0.65, crouch: 0.12, spin: TAU * 2 }],
-      [1, { ...SETTLE, spin: TAU * 2 }],
+      [0, { armR: -1.5, eR: 0.1, armRz: 1.0, armL: -1.2, eL: 1.0, armLz: -0.5, crouch: 0.1, spin: 0, lean: 0.1, head: -0.05 }],
+      [0.7, { armR: -1.5, eR: 0.1, armRz: 1.05, crouch: 0.12, spin: TAU * 2 }],
+      [1, { ...P_REST, spin: TAU * 2 }],
     ],
-  },
-  faithshield: {
+  }, {
+    // Both hands on the hilt, the blade held level and carried round by the body.
+    dur: 0.8,
+    keys: [
+      [0, { armR: -1.45, eR: 0.2, armRz: 0.3, crouch: 0.12, spin: 0, lean: 0.12, head: -0.05, lv: 1, wp: 0.05, wy: -0.5, two: 1 }],
+      [0.7, { armR: -1.45, eR: 0.2, crouch: 0.14, spin: TAU * 2, wy: -0.5 }],
+      [1, { ...P_REST2, spin: TAU * 2 }],
+    ],
+  }),
+  faithshield: withHeavy({
     dur: 0.85,
     keys: [
-      [0, { armL: -1.0, eL: 1.2, crouch: 0.05 }],
+      [0, { armL: -1.0, eL: 1.2, crouch: 0.05, armR: -0.8, eR: 0.8, lean: 0, yaw: 0 }],
       [0.16, { armL: -1.9, eL: 0.4, yaw: 0.42, lean: 0.14, crouch: 0.16, legL: -0.45, legR: 0.4, armR: -2.2, eR: 0.5, head: 0.08 }],
       [0.7, { armL: -1.85, eL: 0.45, yaw: 0.4, lean: 0.12, crouch: 0.15, armR: -2.1, eR: 0.5 }],
-      [1, SETTLE],
+      [1, P_REST],
     ],
-  },
+  }),
+  // Avenger's Shield: thrown off the shield arm either way; a two-hander stays in the other hand for the throw.
   avengershield: {
     dur: 0.7,
+    release: 0.1,
     keys: [
       [0, { armL: -1.0, eL: 1.9, armLz: 0.35, yaw: 0.72, lean: -0.05, crouch: 0.08 }],
       [0.14, { armL: -1.62, eL: 0.06, armLz: -0.3, yaw: -0.52, lean: 0.24, legL: -0.5, legR: 0.4 }],
       [0.45, { armL: -1.5, eL: 0.12, yaw: -0.42, lean: 0.18 }],
-      [1, SETTLE],
+      [1, { ...SETTLE, armLz: 0 }],
     ],
   },
-  divineprotection: {
+  // Hammer of Justice: a backhand whip from the off hip; the hammer leaves the weapon as it comes level.
+  hammerofjustice: withHeavy({
+    dur: 0.66,
+    release: 0.12,
+    keys: [
+      [0, { armR: -1.0, eR: 1.7, armRz: -0.7, yaw: 0.7, lean: 0.05, crouch: 0.08, armL: -0.9, eL: 1.4, legL: 0, legR: 0, lv: 0.5, wp: -0.4, wy: 1.2 }],
+      [0.18, { armR: -1.5, eR: 0.08, armRz: 0.3, yaw: -0.5, lean: 0.2, legL: 0.35, legR: -0.4, lv: 1, wp: 0, wy: 0 }],
+      [0.34, { armRz: 0.6, yaw: -0.62, lean: 0.14, wy: -0.5 }],
+      [0.6, { armR: -1.2, eR: 0.4, armRz: 0.3, yaw: -0.3, wy: -0.2, lv: 0.6 }],
+      [1, P_REST],
+    ],
+  }),
+  // Hammer of Wrath: cocked behind the head, a long step, and an overhand hurl with the back in it.
+  hammerofwrath: withHeavy({
+    dur: 0.9,
+    release: 0.2,
+    keys: [
+      [0, { armR: -2.6, eR: 1.9, yaw: 0.75, lean: -0.3, legL: -0.35, legR: 0.3, armL: -1.4, eL: 0.4, head: -0.1, crouch: 0.04, lv: 0, wp: -0.6 }],
+      [0.14, { armR: -3.0, eR: 1.6, yaw: 0.85, lean: -0.36, lv: 0 }],
+      [0.22, { armR: -1.35, eR: 0.05, yaw: -0.6, lean: 0.42, crouch: 0.12, legL: 0.55, legR: -0.6, armL: -0.3, eL: 0.8, head: 0.12, lv: 1, wp: 0.15 }],
+      [0.36, { armR: -0.6, eR: 0.1, yaw: -0.75, lean: 0.46, wp: 0.6 }],
+      [0.62, { armR: -0.7, eR: 0.3, yaw: -0.4, lean: 0.25, wp: 0.3, lv: 0.5 }],
+      [1, P_REST],
+    ],
+  }),
+  divineprotection: withHeavy({
     dur: 1.1,
     keys: [
       [0, { crouch: 0.1, armR: -1.2, eR: 1.6, armL: -1.2, eL: 1.6 }],
       [0.2, { crouch: 0.32, legL: -0.92, legR: 0.82, armR: -1.42, eR: 2.05, armRz: -0.25, armL: -1.42, eL: 2.05, armLz: 0.25, head: 0.28, lean: 0.2 }],
       [0.55, { crouch: 0.3, legL: -0.9, legR: 0.8, armR: -2.6, eR: 0.3, armL: -2.6, eL: 0.3, head: -0.3, lean: -0.12 }],
       [0.8, { crouch: 0.26, legL: -0.85, legR: 0.75, armR: -2.55, eR: 0.3, armL: -2.55, eL: 0.3, head: -0.28, lean: -0.1 }],
-      [1, SETTLE],
+      [1, P_REST],
     ],
-  },
+  }),
+  // Holy Nova: gathered at the chest, then thrown open with the feet leaving the ground.
+  holynova: withHeavy({
+    dur: 0.9,
+    keys: [
+      [0, { armR: -1.2, eR: 2.0, armRz: -0.3, armL: -1.2, eL: 2.0, armLz: 0.3, crouch: 0.2, lean: 0.3, head: 0.3, legL: -0.3, legR: 0.3, hop: 0 }],
+      [0.16, { armR: -1.6, eR: 0.2, armRz: 1.1, armL: -1.6, eL: 0.2, armLz: -1.1, crouch: 0, lean: -0.3, head: -0.4, hop: 0.22 }],
+      [0.5, { armR: -1.5, eR: 0.25, armRz: 1.0, armL: -1.5, eL: 0.25, armLz: -1.0, lean: -0.24, head: -0.3, hop: 0 }],
+      [1, P_REST],
+    ],
+  }),
+  // Retribution Aura: the weapon upright before the face in salute, then thrust at the sky.
+  retribution: withHeavy({
+    dur: 0.95,
+    keys: [
+      [0, { armR: -1.3, eR: 1.9, armL: -1.0, eL: 1.5, lean: 0.06, head: 0.16, lv: 1, wp: -1.5, crouch: 0.04, legL: 0, legR: 0 }],
+      [0.3, { armR: -1.35, eR: 1.95, head: 0.2 }],
+      [0.46, { armR: -2.9, eR: 0.1, lean: -0.14, head: -0.3, legL: -0.3, legR: 0.3 }],
+      [0.72, { armR: -2.85, eR: 0.15, lean: -0.1 }],
+      [1, P_REST],
+    ],
+  }),
+  // Blessing of Might: the weapon driven overhead, fist to the heart, then hauled down as the strength lands.
+  blessingofmight: withHeavy({
+    dur: 0.9,
+    keys: [
+      [0, { armR: -0.8, eR: 1.2, armL: -0.6, eL: 1.6, armLz: 0, crouch: 0.1, lean: 0.14, head: 0, hop: 0, lv: 0.5, wp: -0.8 }],
+      [0.2, { armR: -3.0, eR: 0.05, armL: -1.1, eL: 2.3, armLz: 0.3, crouch: 0, lean: -0.2, head: -0.35, hop: 0.1, lv: 1, wp: -1.5 }],
+      [0.55, { armR: -2.9, eR: 0.1, hop: 0, lean: -0.16 }],
+      [0.72, { armR: -1.6, eR: 1.8, armL: -1.2, eL: 2.2, crouch: 0.12, lean: 0.1, head: 0.1, wp: -1.3 }],
+      [1, P_REST],
+    ],
+  }),
+  // Divine Ascension: lifted off the ground with the arms thrown wide, held in the light, set down on one knee.
+  divineascension: withHeavy({
+    dur: 1.3,
+    keys: [
+      [0, { crouch: 0.3, lean: 0.3, head: 0.3, armR: -0.4, eR: 0.6, armRz: 0, armL: -0.4, eL: 0.6, armLz: 0, legL: -0.6, legR: 0.6, hop: 0 }],
+      [0.16, { crouch: 0, hop: 0.7, lean: -0.3, head: -0.5, armR: -1.2, eR: 0.15, armRz: 1.2, armL: -1.2, eL: 0.15, armLz: -1.2, legL: 0.2, legR: -0.1 }],
+      [0.6, { hop: 0.85, lean: -0.32, head: -0.52, armR: -1.5, armRz: 1.25, armL: -1.5, armLz: -1.25 }],
+      [0.76, { hop: 0, crouch: 0.26, lean: 0.2, head: 0.1, armR: -0.6, eR: 0.5, armRz: 0.3, armL: -0.6, eL: 0.5, armLz: -0.3, legL: -0.6, legR: 0.6 }],
+      [1, P_REST],
+    ],
+  }, null, false),
+  // Guardian of Light: down behind the shield with the weapon planted, then up as the wings open.
+  guardianoflight: withHeavy({
+    dur: 1.15,
+    keys: [
+      [0, { crouch: 0.1, armL: -1.2, eL: 1.2, armLz: 0, armR: -0.9, eR: 0.9, lv: 0.6, wp: 0.6, lean: 0.1, head: 0, legL: 0, legR: 0 }],
+      [0.2, { crouch: 0.36, legL: -0.95, legR: 0.85, armL: -1.6, eL: 0.9, armLz: 0.2, armR: -1.25, eR: 1.3, lean: 0.24, head: 0.34, lv: 1, wp: 0.95 }],
+      [0.5, { crouch: 0.34, head: 0.3, wp: 0.95, armR: -1.25, eR: 1.3 }],
+      [0.68, { crouch: 0.04, legL: -0.3, legR: 0.3, armL: -1.4, eL: 1.0, armR: -2.8, eR: 0.15, lean: -0.12, head: -0.25, wp: -1.5 }],
+      [0.82, { armR: -2.75 }],
+      [1, P_REST],
+    ],
+  }, {
+    // A two-hander is held upright before the bowed head on one knee, then lifted as the wings open.
+    dur: 1.15,
+    keys: [
+      [0, { crouch: 0.1, armR: -1.1, eR: 1.5, lv: 1, wp: -1.3, lean: 0.1, head: 0, legL: 0, legR: 0, two: 1 }],
+      [0.2, { crouch: 0.36, legL: -0.95, legR: 0.85, armR: -1.2, eR: 1.7, lean: 0.22, head: 0.36, wp: -1.5 }],
+      [0.5, { crouch: 0.34, head: 0.32, armR: -1.2, eR: 1.7 }],
+      [0.68, { crouch: 0.04, legL: -0.3, legR: 0.3, armR: -2.3, eR: 0.8, lean: -0.12, head: -0.25 }],
+      [0.82, { armR: -2.25 }],
+      [1, P_REST2],
+    ],
+  }),
 };
 
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -766,7 +920,8 @@ const smooth = (t) => t * t * (3 - 2 * t);
  */
 /**
  * The animation of a skill for what the hunter holds. A pose may carry a `staff` timeline for a two-handed
- * war staff, or a `crossbow` timeline for a shouldered crossbow; anything else plays the plain one.
+ * war staff, a `crossbow` timeline for a shouldered crossbow, or a `heavy` one for a two-handed sword, axe or
+ * hammer; anything else plays the plain one.
  */
 export function skillPose(id, heldKind) {
   const pose = SKILL_POSES[id];
@@ -774,6 +929,7 @@ export function skillPose(id, heldKind) {
   const held = String(heldKind || '');
   if (pose.staff && /staff/.test(held)) return pose.staff;
   if (pose.crossbow && /crossbow|gun/.test(held)) return pose.crossbow;
+  if (pose.heavy && held && isTwoHandedFamily(weaponFamily({ kind: 'melee' }, held)) && !/staff|bow|gun|spear|pike|lance|glaive/.test(held)) return pose.heavy;
   return pose;
 }
 
