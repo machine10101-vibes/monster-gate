@@ -2317,3 +2317,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Edits live on the existing balance document as `spawns: { remove, add }`. An empty edit is omitted, so older documents stay the same shape. World 1 applies them on its next balance read (within a minute): removed posts leave the live list, added posts join it, and a second read with the same edit does not duplicate them. Rift monsters are left alone. Solo roaming packs are unchanged; the tab says so.
 - Out-of-range coordinates are dropped rather than clamped to the world edge. Caps: 800 removals, 200 additions.
 - Verification: `npm test` 1405/1405; `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok. The guild-master screen was not opened in a browser (it needs a master login). No new table.
+## 2026-12-06 UTC — Published: PR #456 (legendary swords, bars in monster gear, essence enchanting, World 1 join fix)
+- User: "Merge and publish all updates".
+- Merged latest `main` (#455, Noreldin environment pass) into `ccr-80cef709-3xdis5` first; only the two agent logs conflicted (both sides kept). On the merged tree: `npm test` 1381/1381, `cd server && npm test` 153/153, `npm run test:persistence` 41/41 (after `npm ci --prefix server/persistence`), `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0.
+- PR #456 CI: test-and-build, verify, verify-xp-persistence passed (Supabase Preview skipped). Merged as `a4b76729`.
+- On `main` for `a4b76729`: build-and-publish (GitHub Pages) and verify succeeded. Supabase Preview failed with "Remote migration versions not found in local migrations directory." — the same failure as on the two previous `main` commits (`606afe11`, `dcbab07c`); this change has no migration.
+- Render World 1: auto-deploy did not start; triggered `dep-dcaqais0916s73d4ep2g` at 18:11:23 UTC. `/healthz` at 18:13:00 UTC: `ok: true`, `protocol: 1`, build `a4b76729f64d`.
+- No database migration and no edge function change.
+- Not checked: monstergate.online itself was not loaded from this container.
