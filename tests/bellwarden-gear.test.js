@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, corePieces, dropsOf, gearById, setById, weapons } from '../src/data/catalog.js';
+import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, corePieces, dropsOf, gearById, setById, weapons, barMetalFor } from '../src/data/catalog.js';
 import { RARE_PROCS } from '../src/data/rareProcs.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
 import { buildWeaponVoxels } from '../src/entities/weaponModels.js';
@@ -31,14 +31,17 @@ test('Bellwarden and the Shellscuttlers drop parts with models', () => {
   assert.equal(MONSTERS.find((m) => m.id === 'shellscuttler').level, 180);
 });
 
-test('a full weapon rack and three armour sets are forged from those parts alone', () => {
+test('a full weapon rack and three armour sets are forged from those parts and the bars for their level', () => {
   const types = new Set(weapons('bellwarden').map((g) => g.wtype));
   for (const t of WEAPON_ORDER.filter((w) => w !== 'twoaxe')) assert.ok(types.has(t), `a Bellwarden ${t}`);
   assert.ok(crafted.length >= 11 + 1 + 16 + 1);
   for (const g of crafted) {
     assert.ok(g.id.startsWith('bell'), g.id);
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);
-    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat), `${g.id} needs ${mat}`);
+    // Its own parts, and the metal bars every forged monster piece takes for its level.
+    const bar = barMetalFor(g.reqSmith).barId;
+    assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
+    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar, `${g.id} needs ${mat}`);
   }
   for (const id of SETS) {
     assert.ok(setById(id), id);

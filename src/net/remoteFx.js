@@ -271,7 +271,7 @@ export function playRemoteFlourish(game, remote, raw) {
   if (!fx || !game || !remote?.model) return false;
   if (fx.k === 'afflict') {
     const mon = (game.monsters || []).find((m) => m && String(m.serverId || '') === fx.m);
-    mon?.showAffliction?.(fx.a, fx.t, fx.v);
+    mon?.showAffliction?.(fx.a, fx.t, fx.s);
     return !!mon;
   }
   if (!game.vfx) return false;

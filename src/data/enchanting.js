@@ -85,9 +85,46 @@ export function learnGold(e) {
   return Math.round(15 + e.level * e.level * 4);
 }
 
-/** Gold for the reagents to bind an enchantment to one piece of gear. */
-export function applyGold(e) {
-  return Math.round(3 + e.level * 2 + e.level * e.level * 0.08);
+/**
+ * Essence: what an enchantment is bound with. It comes only from disenchanting weapons and armor
+ * (src/data/disenchant.js). Each type of essence is a grade, and a piece gives the grade that matches its level.
+ * An enchantment needs essence of its own grade, plus essence of the grade below from Enchanting 20 on; both
+ * amounts grow with the enchantment's level.
+ */
+export const ESSENCE_GRADES = [
+  { grade: 1, id: 'essence_faint', name: 'Faint Essence', from: 1, to: 19, color: '#cfd8ea', hi: 0xe8f0ff, lo: 0x8a9ab8, price: 3, desc: 'A pale wisp of magic drawn out of low-level gear. Binds enchantments up to Enchanting 19.' },
+  { grade: 2, id: 'essence_lesser', name: 'Lesser Essence', from: 20, to: 39, color: '#6ae07a', hi: 0x9effa8, lo: 0x2a8a3a, price: 8, desc: 'A green spark of magic drawn out of level 20 to 39 gear. Binds enchantments from Enchanting 20.' },
+  { grade: 3, id: 'essence_greater', name: 'Greater Essence', from: 40, to: 59, color: '#5aa8ff', hi: 0x9ad0ff, lo: 0x1a5ab0, price: 20, desc: 'A blue shard of magic drawn out of level 40 to 59 gear. Binds enchantments from Enchanting 40.' },
+  { grade: 4, id: 'essence_radiant', name: 'Radiant Essence', from: 60, to: 79, color: '#c06aff', hi: 0xe0b0ff, lo: 0x6a20b0, price: 45, desc: 'A violet crystal of magic drawn out of level 60 to 79 gear. Binds enchantments from Enchanting 60.' },
+  { grade: 5, id: 'essence_celestial', name: 'Celestial Essence', from: 80, to: 99, color: '#ffd24a', hi: 0xfff0a0, lo: 0xc08010, price: 100, desc: 'A golden star of magic drawn out of level 80 and higher gear. Binds the master enchantments from Enchanting 80.' },
+];
+
+export const ESSENCE_BY_ID = Object.fromEntries(ESSENCE_GRADES.map((g) => [g.id, g]));
+
+/** The essence grade for a level (an enchantment's, or a piece of gear's), 1 to 99. */
+export function essenceGrade(level) {
+  const lv = Math.max(1, Math.min(99, Math.floor(Number(level) || 1)));
+  return ESSENCE_GRADES.find((g) => lv >= g.from && lv <= g.to) || ESSENCE_GRADES[ESSENCE_GRADES.length - 1];
+}
+
+/**
+ * The essence binding an enchantment costs, highest grade first: [{ id, name, n }]. Its own grade rises one
+ * essence every 5 levels inside its band (1 to 4); the grade below starts at 4 (Enchanting 20) and keeps rising
+ * to 14 (Enchanting 99). Grade 1 enchantments need Faint Essence only, 1 at Enchanting 1 up to 5 at 19.
+ */
+export function essenceCost(e) {
+  if (!e) return [];
+  const g = essenceGrade(e.level);
+  const top = g.grade === 1 ? 1 + Math.floor(e.level / 4) : 1 + Math.floor((e.level - g.from) / 5);
+  const out = [{ id: g.id, name: g.name, n: top }];
+  const below = ESSENCE_GRADES[g.grade - 2];
+  if (below) out.push({ id: below.id, name: below.name, n: 2 + Math.floor(e.level / 8) });
+  return out;
+}
+
+/** "3 Lesser Essence, 6 Faint Essence". */
+export function essenceText(list) {
+  return list.map((c) => `${c.n} ${c.name}`).join(', ');
 }
 
 /** Enchanting experience for binding an enchantment once. */

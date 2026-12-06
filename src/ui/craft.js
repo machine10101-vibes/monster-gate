@@ -1,4 +1,5 @@
 import { GOODS } from '../data/gathering.js';
+import { MATERIALS } from '../data/catalog.js';
 import { renderThumb } from './catalog.js';
 
 /** Small DOM helpers shared by the crafting menus (Forge, Fletching, Smithy). */
@@ -37,12 +38,14 @@ export function tabRow(defs, active, onPick) {
 
 /** An ingredient or result chip: a 3D render, a name and a have/need count that turns red when short. */
 export function goodChip(id, { need = null, have = null, label = '' } = {}) {
+  // A recipe mixes bag goods (bars, logs) with monster parts; each draws its own model and name.
+  const part = !GOODS[id] && MATERIALS[id];
   const c = el('div', 'cf-chip');
-  c.title = GOODS[id]?.desc || '';
+  c.title = (part || GOODS[id])?.desc || '';
   const t = el('div', 'cf-chip-img');
-  t.appendChild(renderThumb({ kind: 'good', id }, 96));
+  t.appendChild(renderThumb({ kind: part ? 'material' : 'good', id }, 96));
   c.appendChild(t);
-  c.appendChild(el('b', null, esc(label || GOODS[id]?.name || id)));
+  c.appendChild(el('b', null, esc(label || (part || GOODS[id])?.name || id)));
   if (need !== null && have !== null) c.appendChild(el('em', have >= need ? 'ok' : 'short', `${have}/${need}`));
   else if (have !== null) c.appendChild(el('em', null, `x${have}`));
   return c;

@@ -1212,6 +1212,60 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Iteration 3 — attempted approach:** grep for leftover "+N health" text. **Exact error:** 13 talents (Fortify, Brace, Unbreakable, Savage, Thick Hide, Colossus, Ice Barrier, Devotion, Zeal, Righteous Fury, Aegis, Sanctuary, Bastion) and the Vitality talent still gave and said the old amounts. **Root cause:** their health is added in code (`src/systems/skillcast.js`), not in a `mods` field, so the data pass missed them. **Retry reason:** scaled those additions and descriptions ×10. **Outcome:** passed.
 - **Improvement proposed (needs approval to change rules):** run the suite as `node --test --test-timeout=60000 …` in `npm test`, so a test that waits on a frame fails instead of hanging the whole run.
 
+## 2026-12-06 UTC — "World 1 is not connected" on entering World 1 (user report)
+- Timestamp: 2026-12-06
+- Task: find why the hold card "World 1 is not connected" shows on entering World 1, and fix it for good.
+- Iteration: 1
+- Attempted approach: browser probe calling `enterWorldOneHunt` with a dev guest wallet relabelled as email and a bare `{accessToken}` session.
+- Exact error: the hunt never started (`started:false`, view `none` for the whole run).
+- Root cause: `enterWorld` needs a stored email session whose `userId` matches the wallet, and then a membership check against the cloud.
+- Retry reason: gave the probe a full stored session and answered the membership call locally.
+- Outcome: next failure below.
+- Iteration: 2
+- Attempted approach: stored session in `localStorage` before load, cloud calls answered locally with `{}`.
+- Exact error: `TypeError: Cannot read properties of null (reading 'chars')` (`g.roster` null; boot reported "no roster").
+- Root cause: the boot does not adopt that stored session on its own in this setup, so no roster was made.
+- Retry reason: called `g.applyWallet(session)` after boot.
+- Outcome: reproduced. Every entry showed "World 1 is not connected" between the hunt start and the client attaching (1.0 to 5.8 s), with World 1 up the whole time.
+- Iteration: 3
+- Attempted approach: the fix (client and view in the main bundle, hold treats an unstarted connection as joining and starts it), then `npm test`.
+- Exact error: `worldView does not open sockets; mmo.js stays inert without ?mmo=1`: "The input did not match the regular expression /import\('\.\/net\/worldView\.js'\)/".
+- Root cause: the test pinned the on-demand loading that the fix removes; what it protects (no socket without `?mmo=1`) is still asserted below it.
+- Retry reason: pinned the static imports and the absence of the on-demand ones instead.
+- Outcome: 1354/1354.
+- Root cause of the user's report: see the progress log of the same date.
+- Reflection (three similar harness failures this session: probes that could not enter the game): proposed improvement, needs approval before it becomes a rule or skill: keep one checked-in browser probe helper that signs in a test account against a local World 1, so each task does not rebuild it.
+
+## 2026-12-06 — Ten legendary two-hand swords, and metal bars in monster gear recipes
+- Timestamp: 2026-12-06
+- Task: "make me 10 legendary 2 hand swords made from parts from multiple boss monsters ... They should each have a proc effect. We also need to make it so all monster gear and weapons also take metal bars to make the level of metal bar should depend on the level of weapon or gear".
+- Iteration: 1
+- Attempted approach: the ten sculpts, their catalog entries and procs, and a bar added to every forged monster piece; then `npm test`.
+- Exact error: 1358 tests, 18 failed. Among them: `greatswords.test.js` "24 !== 34"; "rotbriar has a voxel 4.7 from the grip at z 3"; "wintereclipse has no trail"; `weapon-rig.test.js` "wintereclipse: support grip is in front of the chest"; boss gear rank tests ("grimgreatsword (108) against wintereclipse (112)"); parts-only recipe tests ("volcsword uses platinum_bar", "budgeblade: iron_bar drops from Green Budge Dragons").
+- Root cause: (a) a real bug: the game decides how a weapon is held from its held id (`weaponFamily`, `comboStyle`) and the new ids do not say "greatsword", so they were held one-handed; (b) a real sculpt fault: Rotbriar's rose guard reached into the right fist; (c) tests that pinned the old counts, the parts-only recipes and "the boss's own greatsword is the strongest two-hand sword".
+- Retry reason: fixed (a) with an explicit set of legendary ids in both functions and (b) by lifting the bloom clear of the grip; rewrote (c) to state the new rules (each piece takes its level's bar and otherwise only its own monster's parts; legendary swords are left out of the per-boss rank).
+- Outcome: 62/62 in the affected files.
+- Iteration: 2
+- Attempted approach: new `tests/legend-swords.test.js`.
+- Exact error: `SyntaxError: The requested module '../src/data/catalog.js' does not provide an export named 'METALS'`; then "a hit with a legendary sword in hand rolls its proc at its own chance: null !== 'ninegates'".
+- Root cause: mine, in the test: `METALS` lives in `src/data/metals.js`; and the stand-in game answered every unknown field with a truthy stub, so `game._rareProc` read as "a proc is already firing".
+- Retry reason: fixed the import and gave the stand-in `_rareProc: false`.
+- Outcome: 11/11; full suite 1369/1369.
+- Iteration: 3
+- Attempted approach: two signed-in browsers on a local World 1; Ann forges Cinderstorm at the forge.
+- Exact error: 0.7 s after pressing Forge: `{"crafted":false,"weapon":null,...,"rune_bar":10}`.
+- Root cause: forging takes 1.8 s per part in the recipe, and a legendary sword takes 40 to 56 parts: 72 to 101 s (the longest piece before was 27 s), with Gatefall, the best, the quickest at 38 s.
+- Retry reason: a legendary sword forges in a fixed 36 s (`LEGEND_FORGE_UNITS` in `src/ui/forge.js`); the probe now waits for it.
+- Outcome: forged in the browser; parts and bars spent; sword equipped.
+- Iteration: 4
+- Attempted approach: same run; Ann fires the proc beside Bea.
+- Exact error: toast on Ann's screen "Need protocol 1."; outbound frames `{"v":0,"type":"hunter_fx","k":"afflict","a":"stun","m":"chicken_7","t":0.6}` and `{"v":0,...,"a":"burn",...}`, each answered `{"type":"error","code":"protocol","message":"Need protocol 1."}`.
+- Root cause: older than this task. The message that tells other hunters what a hit left on a monster (burn, poison, slow, mark, stun) carried its strength in a field named `v`, and `encode` writes the protocol version under the same name first, so the strength replaced it. World 1 refused every such message: other hunters never saw those effects, and the sender got the error. No test sent one over a real socket.
+- Retry reason: the strength travels as `s` (`src/entities/monsters.js`, `src/net/hunterFx.js`, `src/net/remoteFx.js`); new World 1 test sends afflictions and a legendary proc between two sockets.
+- Outcome: ten procs fired, ten received by the second hunter, no rejected frame on either side.
+- Harness notes (not game faults): the forge window closes itself more than 5.2 m from the forge, so the probe stands the hunter at it; a 40 m jump is refused by World 1 ("That move was too far."), so the second hunter walks in 6 m hops; item thumbnails in the forge stay blank for a long time under the software renderer, for old gear as well as new (they draw at once when asked for directly).
+- Reflection (latest failures reviewed): this is the second task where a held-weapon id had to be taught to code that reads meaning from the id's spelling (iteration 1a). Proposed improvement, needs approval before it becomes a rule: classify held weapons from the catalog entry (`wtype`) in one place instead of from substrings of the id.
+
 ## 2026-12-06 UTC — Noreldin environment pass (user request)
 - **Task:** inspect every Noreldin tile; improve environment, assets and terrain detail; fix issues found.
 - **Iteration 1 — attempted approach:** stop turning furrow and brick tiles per cell by writing `const rot = grassy || grained ? 0 : …`. **Exact error:** `Brookside grass skips per-cell UV spin and dark speckle`: `The input did not match the regular expression /const rot = grassy \? 0/`. **Root cause:** an existing test reads that line of source. **Retry reason:** kept the wording the test reads (`grassy ? 0 : grained ? 0 : …`). **Outcome:** passed.

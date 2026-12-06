@@ -3,6 +3,7 @@ import { KNIGHT_LORE, GEAR_DROPS } from './knights.js';
 import { procLine } from './rareProcs.js';
 import { CAPE_GEAR } from './capes.js';
 import { METALS, metalArmorPieces, metalSetDef, metalWeapons } from './metals.js';
+import { LEGEND_SWORDS, LEGEND_GROUP } from './legendSwords.js';
 export { GEAR_DROPS };
 
 export const MATERIALS = {
@@ -1622,6 +1623,15 @@ export const SETS = [
 
 export const DEF_PER_POINT = 0.04;
 
+// The ten legendary greatswords (src/data/legendSwords.js): each forged from the parts of several bosses.
+GEAR.push(...LEGEND_SWORDS.map((s) => ({
+  id: s.id, type: 'weapon', wtype: 'twosword', name: s.name, monster: LEGEND_GROUP.id, legend: true, bosses: s.bosses, held: s.id,
+  reqLevel: s.reqLevel, reqAttack: s.reqAttack, reqSmith: s.reqSmith,
+  desc: s.desc, recipe: { ...s.recipe },
+  item: { id: s.id, icon: s.id, name: s.name, kind: 'melee', style: 'twohand', dmg: s.dmg, reach: s.reach, arc: 2.6, dur: s.dur, hit: s.hit, stam: s.stam, knock: s.knock, held: s.id, desc: s.blurb },
+  stats: [['Damage', s.dmg], ['Reach', s.reach.toFixed(1)], ['Style', 'Two-Handed'], ['Requires', `Attack ${s.reqAttack}, Strength ${s.reqLevel}`], ['Smithing', s.reqSmith]],
+})));
+
 export const gearById = (id) => GEAR.find((g) => g.id === id);
 export const monsterById = (id) => MONSTERS.find((m) => m.id === id);
 export const setById = (id) => SETS.find((x) => x.id === id);
@@ -1642,6 +1652,9 @@ export function monsterForgeGroups() {
     const as = armorPieces().filter((g) => g.monster === m.id && forgeable(g)).sort((a, b) => ARMOR_SLOTS.indexOf(a.slot) - ARMOR_SLOTS.indexOf(b.slot));
     if (ws.length + as.length) out.push({ monster: m, pieces: [...ws, ...as] });
   }
+  // The legendary greatswords are forged of several bosses, so they get a group of their own, last.
+  const legends = GEAR.filter((g) => g.legend).sort((a, b) => a.reqSmith - b.reqSmith);
+  if (legends.length) out.push({ monster: LEGEND_GROUP, legend: true, pieces: legends });
   return out;
 }
 
@@ -1650,9 +1663,9 @@ export function gearSalePrice(g) {
   return Math.max(10, 10 + 3 * Object.values(g.recipe || {}).reduce((a,n)=>a+(Number(n)||0),0) + 2 * (g.reqLevel || 0));
 }
 
-// Every rare drop says what it can call down on a hit (src/data/rareProcs.js).
-for (const drops of Object.values(GEAR_DROPS)) for (const d of drops) {
-  const g = GEAR.find((x) => x.id === d.id);
+// Every rare drop and every legendary sword says what it can call down on a hit (src/data/rareProcs.js).
+for (const id of [...Object.values(GEAR_DROPS).flatMap((drops) => drops.map((d) => d.id)), ...LEGEND_SWORDS.map((s) => s.id)]) {
+  const g = GEAR.find((x) => x.id === id);
   if (g) g.desc = `${g.desc}${procLine(g.id, g.type === 'weapon')}`;
 }
 
@@ -1687,4 +1700,34 @@ export const forgeable = (g) => !!g && !g.found && Object.keys(g.recipe || {}).l
       g.reqSmith = Math.min(99, Math.max(1, Math.round(base + (ranked.length > 1 ? (SMITH_SPREAD * i) / (ranked.length - 1) : 0))));
     });
   }
+}
+
+/**
+ * Monster gear takes metal as well as parts. The metal is the best one a smith of the piece's level can work:
+ * its Smithing level against each metal's, so a level 12 piece asks for copper bars and a level 97 piece for
+ * dragonite. A hunter who can forge a piece can therefore always smelt its bars.
+ */
+export const barMetalFor = (level) => [...METALS].reverse().find((m) => m.smith <= (Number(level) || 1)) || METALS[0];
+
+const BARS_BY_SLOT = { chest: 3, legs: 2, helm: 2, shield: 2 };
+const TWO_HANDED = new Set(['twohand', 'longbow', 'crossbow', 'staff']);
+const LIGHT_WEAPONS = new Set(['wand']);
+
+/** How many bars a piece of monster gear takes: more for a bigger piece. */
+export function monsterBarCount(g) {
+  if (g.legend) return LEGEND_SWORDS.find((s) => s.id === g.id)?.bars || 10;
+  if (g.type === 'weapon') return TWO_HANDED.has(g.item?.style) ? 3 : LIGHT_WEAPONS.has(g.wtype) ? 1 : 2;
+  return BARS_BY_SLOT[g.slot] || 1;
+}
+
+/** The bars a piece of monster gear takes, { bar id: count }; null for smithed gear and anything not forged. */
+export function monsterBars(g) {
+  if (!forgeable(g) || g.monster === 'smith') return null;
+  return { [barMetalFor(g.reqSmith).barId]: monsterBarCount(g) };
+}
+
+// Every forged monster piece gets its bars, after its parts. The few that already name a bar keep their own.
+for (const g of GEAR) {
+  const bars = monsterBars(g);
+  if (bars && !Object.keys(g.recipe).some((id) => /_bar$/.test(id))) g.recipe = { ...g.recipe, ...bars };
 }

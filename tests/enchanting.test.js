@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { LEVEL_SKILLS, SKILL_ORDER, xpForLevel } from '../src/data/gathering.js';
 import { GEAR } from '../src/data/catalog.js';
-import { ENCHANTS, ENCHANT_CAPS, applyGold, applyXp, armorGuards, enchantById, enchantMods, fitsGear, learnGold } from '../src/data/enchanting.js';
+import { ENCHANTS, ENCHANT_CAPS, ESSENCE_GRADES, applyXp, armorGuards, enchantById, enchantMods, essenceCost, essenceGrade, fitsGear, learnGold } from '../src/data/enchanting.js';
+import { disenchantRange, disenchantXp, gearLevel, rollDisenchant } from '../src/data/disenchant.js';
+import { GOODS } from '../src/data/gathering.js';
 import { ENCHANT_STYLES } from '../src/systems/enchantFx.js';
 import { Progress } from '../src/systems/progress.js';
 import { onEnchantHit, onEnchantHurt, phoenixRebirth, refreshEnchants } from '../src/systems/enchanting.js';
@@ -12,9 +14,9 @@ const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const weapon = GEAR.find((g) => g.type === 'weapon' && !g.starter);
 const chest = GEAR.find((g) => g.type === 'armor' && g.slot === 'chest');
 
-function hunter({ level = 1, gold = 0, crafted = {}, known = {}, enchants = {}, weaponId = null, armor = {} } = {}) {
+function hunter({ level = 1, gold = 0, crafted = {}, known = {}, enchants = {}, weaponId = null, armor = {}, goods = {} } = {}) {
   const p = new Progress();
-  p.loadRaw({ xp: { enchanting: xpForLevel(level) }, gold, crafted, enchantsKnown: known, enchants, weapon: weaponId, armor, materials: {}, goods: {} });
+  p.loadRaw({ xp: { enchanting: xpForLevel(level) }, gold, crafted, enchantsKnown: known, enchants, weapon: weaponId, armor, materials: {}, goods });
   return p;
 }
 
@@ -48,7 +50,8 @@ test('costs and experience climb with level', () => {
   const lo = enchantById('sharpness');
   const hi = enchantById('godslayer');
   assert.ok(learnGold(hi) > learnGold(lo));
-  assert.ok(applyGold(hi) > applyGold(lo));
+  const total = (e) => essenceCost(e).reduce((n, c) => n + c.n, 0);
+  assert.ok(total(hi) > total(lo));
   assert.ok(applyXp(hi) > applyXp(lo));
 });
 
@@ -64,8 +67,8 @@ test('the trainer teaches for gold only once the Enchanting level is reached', (
   assert.match(poor.learnEnchantBlock('godslayer'), /gold/);
 });
 
-test('binding an enchantment costs gold, pays XP, fits only its gear type and replaces the old one', () => {
-  const p = hunter({ level: 20, gold: 5000, crafted: { [weapon.id]: true, [chest.id]: true }, known: { vampiric: true, sharpness: true, vitality: true } });
+test('binding an enchantment costs essence, pays XP, fits only its gear type and replaces the old one', () => {
+  const p = hunter({ level: 20, gold: 5000, goods: { essence_faint: 40 }, crafted: { [weapon.id]: true, [chest.id]: true }, known: { vampiric: true, sharpness: true, vitality: true } });
   assert.match(p.enchantBlock(chest.id, 'vampiric'), /weapons/);
   assert.match(p.enchantBlock(weapon.id, 'ember'), /Learn/);
   const xp0 = p.xp('enchanting');
@@ -74,7 +77,8 @@ test('binding an enchantment costs gold, pays XP, fits only its gear type and re
   assert.ok(p.enchantGear(weapon.id, 'vampiric'));
   assert.equal(p.enchantOf(weapon.id).id, 'vampiric', 'the new enchantment replaces the old');
   assert.equal(p.xp('enchanting'), xp0 + applyXp(enchantById('sharpness')) + applyXp(enchantById('vampiric')));
-  assert.equal(p.gold, 5000 - applyGold(enchantById('sharpness')) - applyGold(enchantById('vampiric')));
+  assert.equal(p.gold, 5000, 'binding costs no gold');
+  assert.equal(p.good('essence_faint'), 40 - 1 - 5, 'Sharpness took 1 Faint Essence and Vampiric 5');
   assert.ok(p.enchantGear(chest.id, 'vitality'));
   // Saved and loaded again.
   const back = new Progress();
@@ -187,4 +191,88 @@ test('the game wires enchanting into the skill page, the trainer, combat and the
   assert.match(src('../src/net/mmo.js'), /onEnchantHurt\(this\.game, [\s\S]{0,120}\);\n\s*if \(player\.hp === 0 && !player\.dead && !phoenixRebirth\(this\.game\)\) player\.die\(\);/);
   assert.match(src('../src/entities/player.js'), /phoenixRebirth\(g\)/);
   assert.match(src('../src/systems/skillcast.js'), /enchantMods\(pr\.wornEnchants/);
+});
+
+test('essence comes in five grades, each a bag item, and enchantments need higher grades and more of the grade below as they climb', () => {
+  assert.deepEqual(ESSENCE_GRADES.map((g) => g.name), ['Faint Essence', 'Lesser Essence', 'Greater Essence', 'Radiant Essence', 'Celestial Essence']);
+  // The grades cover 1-99 with no gap.
+  for (let lv = 1; lv <= 99; lv++) assert.ok(ESSENCE_GRADES.some((g) => lv >= g.from && lv <= g.to), `level ${lv}`);
+  for (const g of ESSENCE_GRADES) assert.equal(GOODS[g.id]?.kind, 'essence', `${g.id} is a bag item`);
+  const cost = (lv) => essenceCost({ level: lv });
+  assert.deepEqual(cost(1), [{ id: 'essence_faint', name: 'Faint Essence', n: 1 }]);
+  assert.deepEqual(cost(20).map((c) => c.id), ['essence_lesser', 'essence_faint']);
+  assert.deepEqual(cost(99).map((c) => [c.id, c.n]), [['essence_celestial', 4], ['essence_radiant', 14]]);
+  // Over the levels the top grade never falls, and within a grade both amounts never fall.
+  let prev = cost(1);
+  for (let lv = 2; lv <= 99; lv++) {
+    const c = cost(lv);
+    const g0 = essenceGrade(lv - 1).grade;
+    const g1 = essenceGrade(lv).grade;
+    assert.ok(g1 >= g0);
+    if (g1 === g0) for (let i = 0; i < c.length; i++) assert.ok(c[i].n >= prev[i].n, `level ${lv}`);
+    if (c[1]) assert.ok(!prev[1] || c[1].n >= prev[1].n, `the grade below grows at ${lv}`);
+    prev = c;
+  }
+  // Every real enchantment has a cost.
+  for (const e of ENCHANTS) assert.ok(essenceCost(e)[0].n >= 1, e.id);
+});
+
+test('a piece of gear has a level from 1 to 99, and disenchanting gives a random amount of its grade and the grade below', () => {
+  for (const g of GEAR) {
+    const lv = gearLevel(g);
+    assert.ok(lv >= 1 && lv <= 99, `${g.id} ${lv}`);
+  }
+  assert.equal(gearLevel(GEAR.find((g) => g.starter)), 1, 'starter gear is level 1');
+  const forged = GEAR.find((g) => g.reqSmith >= 90);
+  assert.equal(gearLevel(forged), forged.reqSmith, 'a forged piece is the Smithing level it needs');
+
+  const low = disenchantRange(5);
+  assert.deepEqual(low.map((r) => r.id), ['essence_faint']);
+  const high = disenchantRange(95);
+  assert.deepEqual(high.map((r) => r.id), ['essence_celestial', 'essence_radiant']);
+  // The lowest and highest draws stay inside the range; the grade itself always gives at least one.
+  assert.deepEqual(rollDisenchant(95, () => 0), { essence_celestial: 1 });
+  const most = rollDisenchant(95, () => 0.99999);
+  assert.equal(most.essence_celestial, high[0].max);
+  assert.equal(most.essence_radiant, high[1].max);
+  // Random draws vary.
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) seen.add(JSON.stringify(rollDisenchant(50, rand)));
+  assert.ok(seen.size > 3, 'the amount is random');
+  assert.ok(disenchantXp(99) > disenchantXp(1));
+});
+
+test('disenchanting breaks a piece in the bag down into essence and Enchanting XP; worn, stored and starter tools stay', () => {
+  const piece = GEAR.find((g) => g.reqSmith >= 40 && g.reqSmith <= 49 && g.type === 'weapon');
+  const worn = GEAR.find((g) => g.type === 'armor' && g.slot === 'helm' && g !== piece);
+  const p = hunter({ level: 1, crafted: { [piece.id]: true, [worn.id]: true, knife: true }, enchants: { [piece.id]: 'sharpness' }, armor: { helm: worn.id } });
+  assert.match(p.disenchantBlock(worn.id), /Take it off/);
+  assert.ok(p.disenchantBlock('knife'), 'the carving knife stays');
+  assert.match(p.disenchantBlock('no-such-gear'), /Choose/);
+  const xp0 = p.xp('enchanting');
+  const res = p.disenchant(piece.id, () => 0.99999);
+  assert.ok(res);
+  assert.equal(p.crafted(piece.id), false, 'the piece is gone');
+  assert.equal(p.enchantOf(piece.id), null, 'and its enchantment with it');
+  const range = disenchantRange(gearLevel(piece));
+  assert.equal(range[0].id, 'essence_greater');
+  for (const r of range) assert.equal(p.good(r.id), r.max);
+  assert.deepEqual(res.gained, Object.fromEntries(range.map((r) => [r.id, r.max])));
+  assert.equal(p.xp('enchanting'), xp0 + disenchantXp(gearLevel(piece)));
+  assert.equal(p.disenchant(piece.id), null, 'it cannot be disenchanted twice');
+  // The essence keeps through a save.
+  const back = new Progress();
+  back.loadRaw(JSON.parse(JSON.stringify(p.data)));
+  assert.equal(back.good('essence_greater'), range[0].max);
+});
+
+test('the Enchanting window binds with essence and offers Disenchant, asking before it destroys a piece', () => {
+  const ui = src('../src/ui/enchanting.js');
+  assert.match(ui, /essencePouch\(pr\)/);
+  assert.match(ui, /costPills\(pr, ench\)/);
+  assert.match(ui, /game\.progress\.disenchant\(gear\.id\)/);
+  assert.match(ui, /Destroy \$\{gear\.name\} for essence/);
+  assert.doesNotMatch(ui, /applyGold/);
 });

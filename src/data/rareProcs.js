@@ -1,9 +1,13 @@
 import { GEAR_DROPS } from './knights.js';
+import { LEGEND_SWORDS } from './legendSwords.js';
 
 /**
  * Rare drops strike back with the monster they fell from. Every rare-drop item a hunter has in
  * hand or on (GEAR_DROPS) adds to the chance that a landed hit calls its monster's proc: a burst of
  * bonus damage, a lingering effect and a visual of its own (src/systems/rareProcs.js).
+ *
+ * The legendary greatswords (src/data/legendSwords.js) each carry a proc of their own in the same way, kept
+ * under the sword's id where a rare drop's is kept under its monster.
  */
 export const PROC_CHANCE = { weapon: 0.12, piece: 0.03, cap: 0.3 };
 
@@ -21,12 +25,17 @@ export const RARE_PROCS = {
   grandiose: { name: 'Maelstrom', bonus: 0.6, text: 'a whirlpool opens under the foe: bonus damage, a slow, and lightning leaps to another' },
   morrowgaunt: { name: 'Grave Toll', bonus: 0.65, text: 'grasping hands of grave-fire tear up round the foe: bonus damage, a slow and a burn, and a ghost stag tramples the next foe' },
   bellwarden: { name: 'Tidetoll', bonus: 0.6, text: 'the drowned bell tolls: bonus damage, a ring of sound that stuns the foe and throws back everything close' },
+  ...Object.fromEntries(LEGEND_SWORDS.map((s) => [s.id, { ...s.proc, ...(s.chance ? { chance: s.chance } : {}), legend: true }])),
 };
 
-/** Rare-drop item id -> the monster that drops it. */
-export const PROC_MONSTER = Object.fromEntries(
-  Object.entries(GEAR_DROPS).flatMap(([monster, drops]) => (RARE_PROCS[monster] ? drops.map((d) => [d.id, monster]) : [])),
-);
+/** Item id -> the proc it carries: the monster that drops a rare drop, a legendary sword's own id. */
+export const PROC_MONSTER = Object.fromEntries([
+  ...Object.entries(GEAR_DROPS).flatMap(([monster, drops]) => (RARE_PROCS[monster] ? drops.map((d) => [d.id, monster]) : [])),
+  ...LEGEND_SWORDS.map((s) => [s.id, s.id]),
+]);
+
+/** The chance a weapon's own proc fires on a hit: its proc's own, or the usual one. */
+const weaponChance = (key) => RARE_PROCS[key]?.chance || PROC_CHANCE.weapon;
 
 /** Chance per monster for a weapon id in hand and the armor/accessory ids worn. */
 export function procChances(weaponId, wornIds = []) {
@@ -35,7 +44,7 @@ export function procChances(weaponId, wornIds = []) {
     const mon = PROC_MONSTER[id];
     if (mon) out[mon] = Math.min(PROC_CHANCE.cap, (out[mon] || 0) + n);
   };
-  add(weaponId, PROC_CHANCE.weapon);
+  add(weaponId, weaponChance(PROC_MONSTER[weaponId]));
   for (const id of wornIds) add(id, PROC_CHANCE.piece);
   return out;
 }
@@ -44,6 +53,6 @@ export function procChances(weaponId, wornIds = []) {
 export function procLine(id, isWeapon) {
   const p = RARE_PROCS[PROC_MONSTER[id]];
   if (!p) return '';
-  const pct = Math.round((isWeapon ? PROC_CHANCE.weapon : PROC_CHANCE.piece) * 100);
+  const pct = Math.round((isWeapon ? weaponChance(PROC_MONSTER[id]) : PROC_CHANCE.piece) * 100);
   return ` On hit, ${pct}% chance of ${p.name}: ${p.text}.`;
 }

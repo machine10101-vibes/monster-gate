@@ -1,3 +1,5 @@
+import { LEGEND_SWORDS } from '../data/legendSwords.js';
+
 const PAL = {
   k: '#15120f', w: '#ffffff', l: '#e4e8ef', g: '#a4a9b4', G: '#646973', d: '#3a3e48',
   b: '#9a6334', B: '#5f3b1e', y: '#f4c542', Y: '#b88a1e', r: '#ff4d6a', R: '#b8203a',
@@ -1025,6 +1027,27 @@ ART.grimwand = recolor(ART.darkwand, GRIM_ICON);
 ART.grimshortbow = recolor(ART.darkshortbow, GRIM_ICON);
 ART.grimbow = recolor(ART.darkbow, GRIM_ICON);
 ART.grimcrossbow = recolor(ART.darkcrossbow, GRIM_ICON);
+// The legendary greatswords: one slab cleaver (back S, body B, channel C, edge E, guard U, grip W), drawn in
+// each sword's own colours (src/data/legendSwords.js).
+const CLEAVER_ICON = [
+  '..............SE',
+  '............SBBE',
+  '...........SBCBE',
+  '..........SBCBEE',
+  '.........SBCBEE.',
+  '........SBCBEE..',
+  '.......SBCBEE...',
+  '......SBCBEE....',
+  '..U..SBCBEE.....',
+  '..UU.SBBEE......',
+  '...UUUBEE.......',
+  '....UUUU........',
+  '...WW.UUU.......',
+  '..WW....U.......',
+  '.WW.............',
+  'UU..............',
+];
+for (const w of LEGEND_SWORDS) ART[w.id] = recolor(CLEAVER_ICON, w.icon);
 // The Wicker Harvester's own scythe: a great crescent of rusted iron, bright along the edge, coals in its spine.
 ART.grimthreshscythe = [
   '................',

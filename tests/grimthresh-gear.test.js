@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, SETS as ALL_SETS, corePieces, dropsOf, gearById, setById, weapons } from '../src/data/catalog.js';
+import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, SETS as ALL_SETS, corePieces, dropsOf, gearById, setById, weapons, barMetalFor } from '../src/data/catalog.js';
 import { RARE_PROCS, PROC_MONSTER } from '../src/data/rareProcs.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
 import { buildWeaponVoxels, buildNecklaceModel, buildShieldModel, buildBookModel, buildTrophies } from '../src/entities/weaponModels.js';
@@ -23,7 +23,7 @@ const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.d
 /** The Velthra piece each Grimthresh piece answers: the same slot or weapon type in the matching set. */
 const VELTH_SET = { grimthreshset: 'velthraset', grimthreshleather: 'velthraleather', grimthreshcloth: 'velthracloth' };
 const velthOf = (g) => (g.type === 'weapon'
-  ? GEAR.find((x) => x.monster === 'velthra' && x.type === 'weapon' && x.wtype === g.wtype && !x.found)
+  ? GEAR.find((x) => x.monster === 'velthra' && x.type === 'weapon' && !x.legend && x.wtype === g.wtype && !x.found)
   : GEAR.find((x) => x.monster === 'velthra' && x.set === VELTH_SET[g.set] && x.slot === g.slot));
 
 test('Grimthresh and the Strawlings drop parts with models', () => {
@@ -43,7 +43,7 @@ test('Grimthresh and the Strawlings drop parts with models', () => {
   for (const g of grim) assert.ok(!g.id.startsWith('grimbold'), g.id);
 });
 
-test('a full weapon rack and three armour sets are forged from those parts alone', () => {
+test('a full weapon rack and three armour sets are forged from those parts and the bars for their level', () => {
   const types = new Set(weapons('grimthresh').map((g) => g.wtype));
   for (const t of WEAPON_ORDER.filter((w) => w !== 'twoaxe')) assert.ok(types.has(t), `a Grimthresh ${t}`);
   assert.equal(forged.filter((g) => g.type === 'weapon' && g.wtype !== 'twohammer').length, 11, 'eleven weapons');
@@ -52,7 +52,10 @@ test('a full weapon rack and three armour sets are forged from those parts alone
   for (const g of forged) {
     assert.ok(g.id.startsWith('grim'), g.id);
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);
-    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat), `${g.id} needs ${mat}`);
+    // Its own parts, and the metal bars every forged monster piece takes for its level.
+    const bar = barMetalFor(g.reqSmith).barId;
+    assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
+    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar, `${g.id} needs ${mat}`);
   }
   for (const id of SETS) {
     assert.ok(setById(id), id);
@@ -92,7 +95,7 @@ test("Grimthresh weapons are Velthra's times 1.12 rounded up, his armour at leas
 
 test('Grimthresh weapons and armour outrank the forged gear of every other monster', () => {
   for (const g of forged.filter((x) => x.type === 'weapon')) {
-    const rivals = GEAR.filter((x) => x.type === 'weapon' && x.wtype === g.wtype && x.monster !== 'grimthresh' && !x.found && Object.keys(x.recipe || {}).length);
+    const rivals = GEAR.filter((x) => x.type === 'weapon' && !x.legend && x.wtype === g.wtype && x.monster !== 'grimthresh' && !x.found && Object.keys(x.recipe || {}).length);
     for (const r of rivals) assert.ok(g.item.dmg > r.item.dmg, `${g.id} (${g.item.dmg}) against ${r.id} (${r.item.dmg})`);
   }
   // Every armour piece outranks the forged piece in the same slot of the same kind (plate, leather or cloth) from any

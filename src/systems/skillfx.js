@@ -3,6 +3,7 @@ import { SKILLS } from '../data/skills.js';
 import { actorDice, actorEvents, clockEvents, sparkDice } from '../engine/sparkDice.js';
 import { diceBox } from '../engine/diceBox.js';
 import { worldSeconds } from '../world/worldClock.js';
+import { LEGEND_SWORDS } from '../data/legendSwords.js';
 
 const TAU = Math.PI * 2;
 // Every effect here rolls dice every World 1 screen agrees on (src/engine/sparkDice.js), never its own Math.random:
@@ -504,6 +505,7 @@ const SWING = {
   platinumgreatsword: { c: 0xfff0c0, h: 0xffd95a },
   runegreatsword: { c: 0x8fd8ff, h: 0xd8c8ff },
   dragonitegreatsword: { c: 0xff7a30, h: 0xffd166 },
+  ...Object.fromEntries(LEGEND_SWORDS.map((w) => [w.id, { c: w.col, h: w.hot }])),
   dual: { c: 0xd7f4ff, h: 0xffffff },
   axe: { c: 0xffe0b0, h: 0xffffff },
   hammer: { c: 0xffd9a0, h: 0xffffff },
