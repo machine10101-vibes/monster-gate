@@ -515,6 +515,7 @@ export class World {
         ox: land.x0,
         oz: land.z0,
         smooth: !!land.data.smooth || !!land.desert,
+        feather: true,
         outside: (x, z) => sampleLands(this.lands, land.x0 + x, land.z0 + z),
       });
       this.group.add(mesh);
@@ -756,7 +757,20 @@ export class World {
           float wobble = 0.10 * sin(uTime * 1.65 + p.x * 2.1 + p.y * 1.7);
           float grain = vn(p * 0.72 + vec2(uTime * 0.08, -uTime * 0.06));
           float d = vShore + wobble * 0.04 + (grain - 0.5) * 0.04;
-          float foam = smoothstep(0.48, 0.04, d) * (0.92 + 0.08 * sin(uTime * 1.9 + p.y * 2.6 + grain * 4.0));
+          // The surf used to be one solid white band, a block wide, round every coast. Now: a bright line
+          // right at the waterline, lace that breaks up as it thins away from the sand, and a swell line
+          // that rolls in and fades. All of it on a 1/8 wu grid so it stays pixel art.
+          vec2 pq = floor(p * 8.0) / 8.0;
+          float lace = vn(pq * 2.3 + vec2(uTime * 0.11, -uTime * 0.08)) * 0.6 + vn(pq * 5.1 - vec2(uTime * 0.09, uTime * 0.06)) * 0.4;
+          float band = smoothstep(0.48, 0.04, d) * (0.92 + 0.08 * sin(uTime * 1.9 + p.y * 2.6 + grain * 4.0));
+          float line = smoothstep(0.17, 0.05, d);
+          float wash = band * smoothstep(0.36, 0.58, lace + (0.34 - d) * 0.9);
+          float roll = smoothstep(0.86, 0.98, sin(d * 4.6 - uTime * 0.9 + grain * 3.0)) * smoothstep(1.5, 0.6, d) * smoothstep(0.5, 0.66, lace);
+          float foam = max(line, max(wash * 0.9, roll * 0.32));
+          // Shallows over pale sand: a soft glow of the bed just off the beach, and the odd glint on open water.
+          col = mix(col, uShallow * 1.12, smoothstep(1.3, 0.2, d) * 0.35 * (1.0 - foam));
+          float glint = smoothstep(0.9, 0.97, vn(pq * vec2(1.3, 3.1) + vec2(uTime * 0.22, uTime * 0.05))) * smoothstep(0.55, 0.75, vn(p * 0.21 - uTime * 0.02));
+          col += uSky * glint * 0.035;
           col = mix(col, uFoam, foam);
           col *= uLight;
           float alpha = mix(0.97, 1.0, depthK);

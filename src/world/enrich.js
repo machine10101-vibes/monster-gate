@@ -102,12 +102,12 @@ function rawKitFor(biome, m) {
       };
     case 'oasis':
       return {
-        trees: [...(D.cactus || []), ...(D.cactus || []), ...(D.scrub || []), ...(A.deadTrees || [])],
+        trees: [...(D.cactus || []), ...(D.cactus || []), ...(D.scrub || []), ...(D.deadTrees || [])],
         big: D.buttes?.length ? D.buttes : D.cactus || m.pines,
         under: [...(D.scrub || []), ...(D.scrub || [])],
         meadow: [...(D.scrub || []), ...(D.cactus || [])],
         tufts: D.scrub || m.tufts,
-        rocks: [...m.rocks, ...m.boulders, ...m.rocks],
+        rocks: [...(D.rocks || m.rocks), ...(D.boulders || m.boulders), ...(D.rocks || m.rocks)],
         timber: [...(V.ribs || []), ...(A.ribCage || []), ...(J.driftwood || [])],
         camp: D.tent?.length ? { tent: D.tent, crates: [...m.crate, ...m.barrel, ...(m.pots || [])] } : null,
       };

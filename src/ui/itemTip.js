@@ -16,8 +16,9 @@ let tipEl = null;
 const line = (text, cls = '', right = null) => ({ text, cls, right });
 const monsterName = (id) => MONSTERS.find((m) => m.id === id)?.name || null;
 
-/** rare (dropped whole), monster (forged from parts), metal, plain. */
+/** legend (forged of several bosses), rare (dropped whole), monster (forged from parts), metal, plain. */
 export function gearQuality(g) {
+  if (g.legend) return 'legend';
   if (PROC_MONSTER[g.id]) return 'rare';
   if (g.starter) return 'plain';
   if (g.monster && g.monster !== 'smith') return 'monster';
@@ -63,7 +64,8 @@ export function gearTipLines(g, progress = null) {
     out.push(line(`Drop: ${from || g.monster}`, 'src'));
     out.push(line(`Drop Chance: ${Math.round(drop.chance * 1000) / 10}%`, 'src'));
   }
-  if (Object.keys(g.recipe || {}).length) out.push(line(from ? `Forged from: ${from}` : 'Forged by a smith', 'src'));
+  if (g.bosses) out.push(line(`Forged from: ${g.bosses.map((id) => monsterName(id) || id).join(', ')}`, 'src'));
+  else if (Object.keys(g.recipe || {}).length) out.push(line(from ? `Forged from: ${from}` : 'Forged by a smith', 'src'));
   const price = gearSalePrice(g);
   if (price > 0) out.push(line(`Sell Price: ${price} gold`));
   return out;

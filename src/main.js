@@ -29,6 +29,11 @@ import { startStatOverrides } from './net/statLoad.js';
 import { RemoteHunter } from './entities/remote.js';
 import { Session } from './net/session.js';
 import { WorldHold } from './net/worldHold.js';
+// World 1 is the game: its view and socket client ship inside the main bundle. Loaded on demand
+// they were two more files a join had to wait for (and could fail to fetch after a new publish),
+// and until they arrived the hunt read as "World 1 is not connected".
+import * as worldViewMod from './net/worldView.js';
+import { attachMmo } from './net/mmo.js';
 import { acquireAutoAttackTarget, attachDebug, grantDebugTankLoot, parseCloudShadowFlag, parseMapLabelsFlag, parsePhotoFlag, setDebugAutoAttack, tickDebugAutoAttack, tickDebugTank } from './debug/flags.js';
 import { DEBUG_LOOT_ID, isUnsellableGood, markDebugGranted } from './debug/transient.js';
 import { oasisAreaName } from './world/desert.js';
@@ -1105,7 +1110,6 @@ class Game {
     }
     view.clearAuthLatch?.();
     this.hideWorldAuth();
-    const { attachMmo } = await import('./net/mmo.js');
     const next = remountMmoClient({ game: this, view, attach: attachMmo, search });
     if (!this.started) this.continueSignedInHunt();
     return next;
@@ -1289,9 +1293,18 @@ class Game {
     return this.returnToCharacterSelect();
   }
 
+  /**
+   * Gives the hunt its World 1 connection. One attempt runs at a time and it never rejects: a
+   * failure is logged and resolves null, and WorldHold asks again while the hunt is held.
+   */
   ensureOnlineClient() {
     if (this.onlineClientPending) return this.onlineClientPending;
-    const pending = this.mountOnlineClient().finally(() => {
+    const pending = this.mountOnlineClient().catch((err) => {
+      console.warn('world connection', err);
+      // Logged once to World 1 so it can be traced; the hold card is what tells the hunter.
+      sendClientNote('world-mount', { message: String(err?.message || err).slice(0, 300), stack: String(err?.stack || '').slice(0, 1500) });
+      return null;
+    }).finally(() => {
       if (this.onlineClientPending === pending) this.onlineClientPending = null;
     });
     this.onlineClientPending = pending;
@@ -1303,13 +1316,10 @@ class Game {
     if (this.worldViewReady) await this.worldViewReady;
     const search = typeof location !== 'undefined' ? location.search : '';
     if (!shouldMountOnline({ search })) return null;
-    const worldViewMod = await import('./net/worldView.js');
     let view = this.worldView;
     if (!view) view = await worldViewMod.init(this.scene, { game: this, search });
-    if (!this.mmo || this.mmo.closed) {
-      const { attachMmo } = await import('./net/mmo.js');
-      attachMmo(this, view, { search });
-    }
+    // Checked and attached in one step (nothing awaited between), so two callers cannot both attach.
+    if (!this.mmo || this.mmo.closed) attachMmo(this, view, { search });
     return view;
   }
 
@@ -6366,7 +6376,7 @@ async function startGame() {
     const wakeRaw = devTools ? q.get('mockwake') : null;
     const mockWake = !!(wakeRaw && wakeRaw !== '0' && wakeRaw !== 'false');
     if (q.get('mmo') === '1' && (shouldMountOnline({ search: liveSearch }) || mockOn || mockWake)) {
-      game.worldViewReady = import('./net/worldView.js').then(async (m) => {
+      game.worldViewReady = Promise.resolve(worldViewMod).then(async (m) => {
         const flags = m.parseMmoFlags(liveSearch);
         const view = await m.init(game.scene, {
           game,
@@ -6387,7 +6397,6 @@ async function startGame() {
           if (!ready || ready.flags.mock || ready.flags.mockwake) return;
           // The boot view is gone after a return to camp; ensureOnlineClient mounts the next one.
           if (ready.view !== game.worldView || game.mmo) return;
-          const { attachMmo } = await import('./net/mmo.js');
           attachMmo(game, ready.view, { search });
         } catch (err) {
           console.warn('world connection', err);

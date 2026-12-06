@@ -11,8 +11,9 @@ export function mountSmithy(body, game) {
   let activeCancel = null;
   const queueSmelt = (rec, all, acts, controls) => {
     if (activeCancel) return;
-    const count = all ? game.progress.smeltCan(rec.id) : Math.min(1, game.progress.smeltCan(rec.id));
+    const count = all ? game.progress.smeltCan(rec.id) : game.progress.smeltFits(rec.id, 1) && game.progress.smeltCan(rec.id) ? 1 : 0;
     if (!count) return;
+    let done = 0;
     activeCancel = startSmithingQueue({
       container: acts,
       label: `Smelting ${rec.name}`,
@@ -21,7 +22,9 @@ export function mountSmithy(body, game) {
       buttons: controls,
       processOne: () => {
         const before = game.progress.level('smithing');
-        const made = game.progress.smelt(rec.id, false);
+        // The rest of the batch, this bar included: a full bag can take the batch even when one bar alone would not fit.
+        const made = game.progress.smelt(rec.id, false, count - done);
+        if (made) done += 1;
         return made ? { made, before } : false;
       },
       onStep: (_done, _total, result) => pingSmith(game, rec, result.made, result.before),
@@ -102,8 +105,13 @@ export function mountSmithy(body, game) {
     flow.appendChild(goodChip(rec.out, { label: rec.name, have: pr.good(rec.out) }));
     info.appendChild(flow);
     const acts = el('div', 'cf-acts');
-    const one = button(locked ? `Need Smithing ${rec.level}` : can < 1 ? 'Need ore' : 'Smelt 1', { go: can >= 1, disabled: can < 1 });
-    const all = button(can > 1 ? `Smelt all (${can})` : 'Smelt all', { go: can > 1, disabled: can < 2 });
+    // One bar alone may not fit a full bag while a bigger batch does (its ore frees the slots the bars need).
+    const oneFits = can >= 1 && pr.smeltFits(rec.id, 1);
+    const noOre = pr.smeltHave(rec.id) < 1;
+    const oneLabel = locked ? `Need Smithing ${rec.level}` : noOre ? 'Need ore' : !oneFits ? 'Bag full' : 'Smelt 1';
+    const one = button(oneLabel, { go: oneFits, disabled: !oneFits });
+    const allOk = can > 1 || (can === 1 && !oneFits);
+    const all = button(allOk ? `Smelt all (${can})` : !locked && !noOre && can < 1 ? 'Bag full' : 'Smelt all', { go: allOk, disabled: !allOk });
     const controls = () => [one, all];
     one.onclick = () => queueSmelt(rec, false, acts, controls());
     all.onclick = () => queueSmelt(rec, true, acts, controls());

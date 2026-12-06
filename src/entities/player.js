@@ -18,6 +18,7 @@ import { gait, gaitRate } from './hunterGait.js';
 import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExtension, supportReach } from './hunterElbows.js';
 import { mitigatedDamage } from '../data/combatStats.js';
 import { scaleHeal } from '../data/healing.js';
+import { LEGEND_SWORDS } from '../data/legendSwords.js';
 
 const R = 0.32;
 const TAU = Math.PI * 2;
@@ -2277,7 +2278,7 @@ const LV_Q2 = new THREE.Quaternion();
 const LV_Q3 = new THREE.Quaternion();
 const LV_E = new THREE.Euler();
 
-const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade']);
+const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade', ...LEGEND_SWORDS.map((w) => w.id)]);
 
 const TRAIL_SPEC = {
   blade: { b: [0, 0, 0.35], t: [0, 0, 1.25], col: 0xfff2c0, hot: 0xffd27a },
@@ -2388,4 +2389,6 @@ const TRAIL_SPEC = {
   platinumgreatsword: { b: [0, 0, 0.22], t: [0, 0, 1.84], col: 0xfff0c0, hot: 0xffd95a },
   runegreatsword: { b: [0, 0, 0.22], t: [0, 0, 1.88], col: 0x8fd8ff, hot: 0xd8c8ff },
   dragonitegreatsword: { b: [0, 0, 0.22], t: [0, 0, 1.91], col: 0xff7a30, hot: 0xffd166 },
+  // The legendary greatswords: from the root of the blade to its point, in each sword's own colours.
+  ...Object.fromEntries(LEGEND_SWORDS.map((w) => [w.id, { b: [0, 0, 0.22], t: [w.tip[0], 0, w.tip[1]], col: w.col, hot: w.hot }])),
 };

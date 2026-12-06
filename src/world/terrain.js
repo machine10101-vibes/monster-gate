@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { fbm, hash2, smoothstep, lerp, clamp } from '../engine/voxel.js';
+import { fbm, hash2, smoothstep, lerp, clamp, valueNoise } from '../engine/voxel.js';
 import { TILE, tileUV } from '../engine/materials.js';
 import { STARTER } from './tiles.js';
 
@@ -343,12 +343,75 @@ export function sideTilesFor(tl, top, width, depth, x, z) {
 
 const CHUNK = 24;
 
+// Natural ground that can creep into its neighbour: snow drifts over the rim of a frozen pond as shingle
+// spills onto sand. Laid or worked ground (paths, cobbles, brick, flagstones, furrows) and lava keep the edge
+// they were given.
+const LOOSE_GROUND = new Set([
+  TILE.GRASS, TILE.FLOWER_GRASS, TILE.DIRT, TILE.SAND, TILE.GRAVEL, TILE.STONE, TILE.MOSS_STONE,
+  TILE.DARK_STONE, TILE.SNOW, TILE.FROST_GRASS, TILE.ICE, TILE.ASH, TILE.BASALT, TILE.CINDER,
+]);
+
+/**
+ * The lands are laid out on a coarse plan, so a shingle bank on a beach or a bare patch in a meadow came out
+ * as a rectangle with ruler-straight sides. This returns the ground as it is drawn: along every level border
+ * between two kinds of loose ground, runs of cells on the line take the other side's tile and colour, so the
+ * edge wanders a cell either way instead of following the plan.
+ *
+ * Only the look changes. The land's own `top` and `tint` are left as they were (they decide what grows and
+ * what can be walked or dug), and the choice hangs on the world position alone, so every player sees the
+ * same edge.
+ */
+export function featherGround(data, width, depth, ox = 0, oz = 0) {
+  const { H, zone } = data;
+  const src = data.top;
+  const srcTint = data.tint;
+  const top = src.slice();
+  const tint = srcTint.slice();
+  const loose = (i) => {
+    const zn = zone[i];
+    return LOOSE_GROUND.has(src[i]) && zn !== ZONE.WATER && zn !== ZONE.LAKE && zn !== ZONE.MINE && H[i] >= WATER_Y + 0.05;
+  };
+  const near = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let z = 0; z < depth; z++) {
+    for (let x = 0; x < width; x++) {
+      const i = z * width + x;
+      if (!loose(i)) continue;
+      // A slow noise decides which way the border leans at each spot: where it runs high the lower-numbered
+      // ground spills one cell over the line, where it runs low the other does, and in between the line holds.
+      // Only one side ever gives way at a place, so the edge wanders in lobes instead of breaking into a
+      // checkerboard of single cells.
+      const lean = valueNoise((x + ox) * 0.42, (z + oz) * 0.42, 977);
+      if (lean > 0.4 && lean < 0.6) continue;
+      const start = Math.floor(hash2(x + ox, z + oz, 978) * near.length);
+      for (let k = 0; k < near.length; k++) {
+        const [dx, dz] = near[(start + k) % near.length];
+        const nx = x + dx;
+        const nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= width || nz >= depth) continue;
+        const j = nz * width + nx;
+        if (src[j] === src[i] || !loose(j) || Math.abs(H[j] - H[i]) > 1.001) continue;
+        // Flowers in grass are the same ground: nothing to feather.
+        const grassPair = (src[i] === TILE.GRASS || src[i] === TILE.FLOWER_GRASS) && (src[j] === TILE.GRASS || src[j] === TILE.FLOWER_GRASS);
+        if (grassPair) continue;
+        if (lean >= 0.6 ? src[j] > src[i] : src[j] < src[i]) continue;
+        top[i] = src[j];
+        tint[i * 3] = srcTint[j * 3];
+        tint[i * 3 + 1] = srcTint[j * 3 + 1];
+        tint[i * 3 + 2] = srcTint[j * 3 + 2];
+        break;
+      }
+    }
+  }
+  return { top, tint };
+}
+
 export function buildTerrainMeshes(data, material, opt = {}) {
   const width = opt.width || W;
   const depth = opt.depth || W;
   const ox = opt.ox || 0;
   const oz = opt.oz || 0;
-  const { H, top, tint, zone } = data;
+  const { H, zone } = data;
+  const { top, tint } = opt.feather ? featherGround(data, width, depth, ox, oz) : data;
   const group = new THREE.Group();
   const smooth = !!opt.smooth || !!data.smooth;
   const hAt = (x, z) => {
@@ -426,7 +489,9 @@ export function buildTerrainMeshes(data, material, opt = {}) {
             [1, -1],
           ];
           const aos = grassy ? [1, 1, 1, 1] : corners.map(([sx, sz]) => aoAt(sx, sz));
-          const rot = grassy ? 0 : Math.floor(hash2(x, z, 13) * 4);
+          // Furrows and brick courses have a direction: turning them per cell made a basket-weave of every field.
+          const grained = tl === TILE.FARMLAND || tl === TILE.BRICK;
+          const rot = grassy ? 0 : grained ? 0 : Math.floor(hash2(x, z, 13) * 4);
           const baseUV = [
             [u0, vBot],
             [u0, vTop],
@@ -445,17 +510,19 @@ export function buildTerrainMeshes(data, material, opt = {}) {
             return top[tz * width + tx];
           };
           const inTile = (cx, cz) => cx >= 0 && cz >= 0 && cx < width && cz < depth;
-          const weldCorner = (vx, vz) => {
-            let y = h;
-            if (!skirtOk(tl)) return y;
+          // The welded height of cell (wx, wz)'s top at grid vertex (vx, vz).
+          const weldOf = (wx, wz, vx, vz) => {
+            const wh = hAt(wx, wz);
+            let y = wh;
+            if (!skirtOk(tileAt(wx, wz))) return y;
             for (const [cx, cz] of [[vx - 1, vz - 1], [vx - 1, vz], [vx, vz - 1], [vx, vz]]) {
-              if (cx === x && cz === z) continue;
+              if (cx === wx && cz === wz) continue;
               // Never weld across a tile border. Neighbour tiles have their
               // own mesh, so a shared T-junction showed fog 0xbfe0f4 as a
               // pale-blue triangle at 1920x1200 / Social (Brookside BL).
               if (!inTile(cx, cz)) continue;
               const nh = hAt(cx, cz);
-              const drop = h - nh;
+              const drop = wh - nh;
               // Cap at 1 wu even on water. Welding a 2–4 wu brook/lagoon drop
               // into a ramp leaves paper-thin sky spikes at grazing angles
               // (pass 40, x 60-90 y 690-750). Skirts close those walls.
@@ -469,6 +536,9 @@ export function buildTerrainMeshes(data, material, opt = {}) {
             }
             return y;
           };
+          const weldCorner = (vx, vz) => weldOf(x, z, vx, vz);
+          // Where the top of an in-tile neighbour cell really sits at a vertex (rolled, welded or flat).
+          const topAt = (wx, wz, vx, vz) => (smooth && !cliffCell(wx, wz) ? cornerH(vx, vz) : weldOf(wx, wz, vx, vz));
           if (!roll) {
             y00 = weldCorner(x, z);
             y01 = weldCorner(x, z + 1);
@@ -551,13 +621,63 @@ export function buildTerrainMeshes(data, material, opt = {}) {
               if (voidEdge) nh = -1.6;
               else if (!(nh < h - 0.02)) nh = h - 0.14;
             }
+            // On a staircase (cells at h+1, h, h-1 round one vertex) the middle step welds its corner down to
+            // the lowest step while the top step only welds to the middle one, so the two tops part at that
+            // corner and the sky showed through as a pale triangle. Measure the neighbour's real top along the
+            // shared edge and wall the gap down to it.
+            let gapFloor = nh;
+            let gap = false;
+            const nTop = [nh, nh];
+            if (!offTile && !roll) {
+              const ev = dx === 1 ? [[x + 1, z], [x + 1, z + 1]] : dx === -1 ? [[x, z], [x, z + 1]] : dz === 1 ? [[x, z + 1], [x + 1, z + 1]] : [[x, z], [x + 1, z]];
+              for (let k = 0; k < 2; k++) {
+                const ny = topAt(nCellX, nCellZ, ev[k][0], ev[k][1]);
+                nTop[k] = ny;
+                if (edgeY[di][k] > ny + 0.001) gap = true;
+                if (ny < gapFloor) gapFloor = ny;
+              }
+            }
             if (!offTile && nh >= h) continue;
             if (roll && !offTile && !cliffCell(nCellX, nCellZ)) continue;
             const nextWater = offTile || cliffCell(nCellX, nCellZ) || cliffCell(x, z);
             // Interior welded ramps stay skirt-less so the meadow reads smooth.
             // Tile-border cells still get a wall — those are the grazing
             // sky triangles at dist=36 / 1920x1200 (Brookside south edge).
-            if (!offTile && !border && !nextWater && edgeY[di][0] <= nh + 0.001 && edgeY[di][1] <= nh + 0.001) continue;
+            if (!offTile && !border && !nextWater && edgeY[di][0] <= nh + 0.001 && edgeY[di][1] <= nh + 0.001) {
+              if (gap) {
+                // A wedge that follows this cell's own welded edge, so the ramp still reads smooth.
+                const t = uvOf(sideTiles[0]);
+                const ia = dx === 1 || dz === -1 ? 1 : 0;
+                const ib = 1 - ia;
+                const wx0 = x + 0.5 + dx * 0.5;
+                const wz0 = z + 0.5 + dz * 0.5;
+                const wrx = dz * 0.5;
+                const wrz = -dx * 0.5;
+                const ta = edgeY[di][ia] + 0.01;
+                const tb2 = edgeY[di][ib] + 0.01;
+                const ba = Math.min(nTop[ia], edgeY[di][ia]) - 0.06;
+                const bb = Math.min(nTop[ib], edgeY[di][ib]) - 0.06;
+                const wc = [tr, tg, tb];
+                quad(
+                  [
+                    [wx0 - wrx + ox, ba, wz0 - wrz + oz],
+                    [wx0 + wrx + ox, bb, wz0 + wrz + oz],
+                    [wx0 + wrx + ox, tb2, wz0 + wrz + oz],
+                    [wx0 - wrx + ox, ta, wz0 - wrz + oz],
+                  ],
+                  [dx, 0, dz],
+                  [
+                    [t.u0, t.vBot],
+                    [t.u1, t.vBot],
+                    [t.u1, t.vTop],
+                    [t.u0, t.vTop],
+                  ],
+                  [wc, wc, wc, wc]
+                );
+              }
+              continue;
+            }
+            if (gap && gapFloor < nh) nh = gapFloor;
             const rx = dz;
             const rz = -dx;
             const mx = x + 0.5 + dx * (offTile ? (voidEdge ? 1.15 : 0.72) : 0.54);
@@ -594,12 +714,16 @@ export function buildTerrainMeshes(data, material, opt = {}) {
               const jb = 0.94 + hash2(x * 3 + dx, z * 3 + dz, 19 + seg) * 0.12;
               const cTop = [sr * lip * topShade * jb, sg * lip * topShade * jb, sb * lip * topShade * jb];
               const cBot = [sr * lip * bot * jb, sg * lip * bot * jb, sb * lip * bot * jb];
+              // The wall stands 0.04 outside the cell, so its top edge left a hair-wide slot beside the top face;
+              // from above the eye went down the slot into the hollow bank and the sky showed as a white line
+              // along every ledge. Lean the top course back onto the cell edge to close it.
+              const lean = seg === 0 && !offTile ? 0.04 : 0;
               quad(
                 [
                   [ax + ox, yb, az + oz],
                   [bx + ox, yb, bz + oz],
-                  [bx + ox, yt, bz + oz],
-                  [ax + ox, yt, az + oz],
+                  [bx + ox - dx * lean, yt, bz + oz - dz * lean],
+                  [ax + ox - dx * lean, yt, az + oz - dz * lean],
                 ],
                 [dx, 0, dz],
                 [

@@ -11,6 +11,7 @@ import { goodsVoxels } from '../world/gatherModels.js';
 import { GOODS, HEADS_PER_BAR, isFishGood } from '../data/gathering.js';
 import { headIdFor } from '../data/fletching.js';
 import { METALS, setBlurb } from '../data/metals.js';
+import { LEGEND_GROUP } from '../data/legendSwords.js';
 import { startSmithingQueue, smithingDurationMs } from './smithingQueue.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
 
@@ -609,6 +610,10 @@ export class Catalog {
         grid.appendChild(this.heading(this.forge || pr.seen(m.id) ? m.name : '???'));
         for (const g of list) grid.appendChild(this.gearCard(g));
       }
+      // The legendary greatswords, each forged of several bosses.
+      const legends = weapons(LEGEND_GROUP.id).sort((a, b) => a.reqSmith - b.reqSmith);
+      if (legends.length) grid.appendChild(this.heading(LEGEND_GROUP.name));
+      for (const g of legends) grid.appendChild(this.gearCard(g));
     } else {
       for (const set of SETS) {
         const pieces = armorPieces(set.id);
@@ -625,7 +630,7 @@ export class Catalog {
       }
     }
     root.appendChild(grid);
-    root.appendChild(el('p', 'cat-foot', 'Defeat monsters to discover them and collect parts. Bring parts to the Forge in Oakhollow to craft weapons and armor you can wear into the field.'));
+    root.appendChild(el('p', 'cat-foot', 'Defeat monsters to discover them and collect parts. Bring parts and metal bars to the Forge in Oakhollow to craft weapons and armor you can wear into the field.'));
     this.body.appendChild(root);
   }
 
@@ -887,13 +892,15 @@ export class Catalog {
       const m = monsterById(g.monster);
       info.innerHTML = !pr.smithKnown(g)
         ? `<h3>???</h3><p class="cat-muted">A piece you will learn to forge at Smithing ${g.reqSmith | 0}. Your Smithing is ${pr.level('smithing')}.</p>`
-        : `<h3>???</h3><p class="cat-muted">A weapon or armor piece forged from the parts of a monster you have not discovered yet.</p>`;
+        : g.bosses
+          ? `<h3>???</h3><p class="cat-muted">A legendary two-hand sword forged from the parts of ${g.bosses.length} bosses. You have met ${g.bosses.filter((id) => pr.seen(id)).length} of them.</p>`
+          : `<h3>???</h3><p class="cat-muted">A weapon or armor piece forged from the parts of a monster you have not discovered yet.</p>`;
       void m;
       return;
     }
     const smith = g.monster === 'smith';
     const metalName = g.metal ? `${g.metal} bars` : 'bars';
-    const m = smith ? { name: metalName } : g.starter ? { name: 'the Hunter Guild' } : monsterById(g.monster);
+    const m = smith ? { name: metalName } : g.starter ? { name: 'the Hunter Guild' } : g.bosses ? { name: g.bosses.map((id) => monsterById(id)?.name || id).join(', ') } : monsterById(g.monster);
     const set = g.set ? setById(g.set) : null;
     const stats =
       g.type === 'weapon'
@@ -910,7 +917,7 @@ export class Catalog {
       <div class="cat-stats">${stats}</div>`;
     if (g.found) info.appendChild(el('p', 'cat-muted', g.starter ? 'Issued by the Hunter Guild to new hunters of this class. It is not forged at the smithy.' : g.monster === 'orcscout' ? 'Orc Scouts drop this. It is not forged at the smithy.' : `${dropLine(g, m)}`));
     else {
-      info.appendChild(el('h4', null, 'Parts needed'));
+      info.appendChild(el('h4', null, g.monster === 'smith' ? 'Bars needed' : 'Parts and bars needed'));
       info.appendChild(this.recipeChips(g));
     }
     const actions = el('div', 'cat-actions');

@@ -3,7 +3,7 @@ import { COAL_ROCK, METALS, metalBarGood, metalOreGood, metalRock, metalSmelt, m
 import { SPECIAL_ORE_LIST, specialOreGood, specialRock } from './specialOres.js';
 import { defenseReduction, hitChance } from './combatStats.js';
 import { ARROW_IDS, HEAD_IDS, fletchingGoods, topArrowMetal } from './fletching.js';
-import { ENCHANTS, enchantUnlocks, topEnchant } from './enchanting.js';
+import { ENCHANTS, ESSENCE_GRADES, enchantUnlocks, topEnchant } from './enchanting.js';
 
 export const MAX_LEVEL = 99;
 
@@ -485,6 +485,7 @@ export const TREE_RARES = { bloodthorn: { id: 'bloodthorn_sap', chance: 0.08 } }
 export const TREE_LIST = Object.values(TREES).sort((a, b) => a.level - b.level || a.xp - b.xp);
 
 export const GOODS = {
+  ...Object.fromEntries(ESSENCE_GRADES.map((e) => [e.id, { id: e.id, name: e.name, desc: e.desc, price: e.price, kind: 'essence', grade: e.grade }])),
   copper_ore: { id: 'copper_ore', name: 'Copper ore', desc: 'Orange-veined ore from the Greyrock Pit.', price: 4, kind: 'ore' },
   ...Object.fromEntries(SPECIAL_ORE_LIST.map(specialOreGood).map((g) => [g.id, g])),
   shrimp: { id: 'shrimp', name: 'Shrimp', desc: 'Netted in Mirrormere. Eat to restore 2% of your health (at least 2), or cook it on a fire.', price: 3, heal: 2, kind: 'fish' },
@@ -576,6 +577,7 @@ export const GOODS_ORDER = [
   ...BAR_IDS,
   'feather', 'birch_shaft', 'oak_shaft', 'maple_shaft', ...HEAD_IDS, ...ARROW_IDS,
   ...FISH_GOODS, 'burnt_fish', 'bones', 'potion_medium', 'potion_large', 'potion_great', ...TREE_LIST.map((t) => t.log), 'bloodthorn_sap',
+  ...ESSENCE_GRADES.map((e) => e.id),
 ];
 
 /** Named smithy recipes. `ins` is [good, count] pairs. `n` is bars produced. `level` is Smithing. */

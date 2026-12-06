@@ -8,7 +8,7 @@ import { DEN_LANDINGS, isPortalLanding } from '../src/data/portals.js';
 import { planBudgeNest, onNestRing } from '../src/world/budgeNest.js';
 import { GATE } from '../src/world/terrain.js';
 import { throughGate } from '../src/world/cave.js';
-import { MONSTERS, DROPS, MATERIALS, MATERIAL_ORDER, GEAR, dropsOf } from '../src/data/catalog.js';
+import { MONSTERS, DROPS, MATERIALS, MATERIAL_ORDER, GEAR, dropsOf, barMetalFor } from '../src/data/catalog.js';
 import { monsterLevel, monsterHp } from '../src/data/combatStats.js';
 import { MONSTER_STATS } from '../src/entities/monsters.js';
 import { serverAnimState } from '../src/entities/serverAnim.js';
@@ -179,9 +179,9 @@ test('only the Giant drops the Giant Budge Horn, and every piece of Budge gear n
   assert.ok(budge.filter((g) => g.type === 'armor').length >= 5);
   for (const g of budge) {
     assert.equal(g.recipe.giantbudgehorn, 1, `${g.id} needs one Giant Budge Horn`);
-    // Everything else in the recipe is dropped by the Green Budge Dragons.
+    // Everything else in the recipe is dropped by the Green Budge Dragons, but for the bars a smith adds.
     for (const part of Object.keys(g.recipe)) {
-      if (part !== 'giantbudgehorn') assert.ok(DROPS.budgedragon.some((d) => d.id === part), `${g.id}: ${part} drops from Green Budge Dragons`);
+      if (part !== 'giantbudgehorn' && part !== barMetalFor(g.reqSmith).barId) assert.ok(DROPS.budgedragon.some((d) => d.id === part), `${g.id}: ${part} drops from Green Budge Dragons`);
     }
   }
 });

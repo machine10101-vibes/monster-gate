@@ -7,7 +7,8 @@ import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
 import { PORTAL_IDS } from '../data/portals.js';
-import { ENCHANT_BY_ID, applyGold, applyXp, enchantById, fitsGear, learnGold } from '../data/enchanting.js';
+import { ENCHANT_BY_ID, applyXp, enchantById, essenceCost, fitsGear, learnGold } from '../data/enchanting.js';
+import { disenchantXp, gearLevel, rollDisenchant } from '../data/disenchant.js';
 import { readJson, savesFrozen } from './saveio.js';
 import { huntSavePayload, stripDebugGrantedInPlace } from '../debug/transient.js';
 import { TRAINABLE, armorDefense, armorReduction, hunterLevel, normalizeFocus } from '../data/combatStats.js';
@@ -290,6 +291,8 @@ export class Progress {
 
   gearSeen(gear) {
     if (gear.monster === 'smith' || gear.starter) return true;
+    // A legendary sword is forged of several bosses: its recipe shows once the hunter has met them all.
+    if (gear.bosses) return gear.bosses.every((id) => this.seen(id));
     return this.seen(gear.monster);
   }
 
@@ -729,7 +732,7 @@ export class Progress {
     if (!this.knowsEnchant(id)) return 'Learn it from the Enchanting Trainer first.';
     if (!fitsGear(e, g)) return e.target === 'weapon' ? 'That enchantment is for weapons.' : 'That enchantment is for armor.';
     if (this.level('enchanting') < e.level) return `Needs Enchanting ${e.level}.`;
-    if (this.gold < applyGold(e)) return `Needs ${applyGold(e)} gold for reagents.`;
+    for (const c of essenceCost(e)) if (this.good(c.id) < c.n) return `Needs ${c.n} ${c.name} (you have ${this.good(c.id)}).`;
     return '';
   }
 
@@ -737,13 +740,46 @@ export class Progress {
   enchantGear(gearId, id) {
     if (this.enchantBlock(gearId, id)) return null;
     const e = enchantById(id);
-    this.data.gold = this.gold - applyGold(e);
-    this.onSpend?.('gold', 'gold', applyGold(e));
+    for (const c of essenceCost(e)) {
+      this.onSpend?.('good', c.id, c.n);
+      this.data.goods[c.id] = this.good(c.id) - c.n;
+      if (!this.data.goods[c.id]) delete this.data.goods[c.id];
+    }
     this.data.enchants = { ...this.data.enchants, [gearId]: id };
     const level = this.addXp('enchanting', applyXp(e));
     this.save();
     this.act('enchant', 1, id);
     return { level };
+  }
+
+  /** Why a piece cannot be disenchanted, or '' when it can. */
+  disenchantBlock(gearId) {
+    const g = gearById(gearId);
+    if (!g || !this.crafted(gearId) || this.storedGear(gearId)) return 'Choose gear from your bag.';
+    if (gearId === 'knife' || gearId.startsWith('__')) return 'That cannot be disenchanted.';
+    const granted = this.data.debugGranted;
+    if (granted?.items?.includes(gearId) || granted?.weapon === gearId) return 'That cannot be disenchanted.';
+    if (this.worn(gearId)) return 'Take it off first.';
+    return '';
+  }
+
+  /**
+   * Break a piece down into essence: the piece (and any enchantment on it) is gone, and a random amount of essence
+   * of its grade, and maybe of the grade below, goes into the bag. Returns { gained, xp, level } or null.
+   * `rand` (0..1) is for tests.
+   */
+  disenchant(gearId, rand = Math.random) {
+    if (this.disenchantBlock(gearId)) return null;
+    const lv = gearLevel(gearById(gearId));
+    const gained = rollDisenchant(lv, rand);
+    if (!this.releaseCrafted(gearId)) return null;
+    // Essence stacks past a full bag rather than being lost: the piece it came from has just left the bag.
+    for (const [id, n] of Object.entries(gained)) this.data.goods[id] = this.good(id) + n;
+    const xp = disenchantXp(lv);
+    const level = this.addXp('enchanting', xp);
+    this.save();
+    this.act('disenchant', 1, gearId);
+    return { gained, xp, level };
   }
 
   /** Enchantments on the weapon in hand and on the armor worn. */
@@ -905,38 +941,63 @@ export class Progress {
   }
 
   /** How many times a smelt recipe can run with the current bag. */
+  /** How many of a smelt the bag's ore and coal cover, before the Smithing level and bag room are counted. */
+  smeltHave(id) {
+    const rec = SMELTS[id];
+    if (!rec) return 0;
+    return rec.ins.reduce((n, [good, need]) => Math.min(n, Math.floor(this.good(good) / need)), 999);
+  }
+
+  /** True when smelting n of a recipe leaves a bag that fits (the ore it uses up frees its slots too). */
+  smeltFits(id, n) {
+    const rec = SMELTS[id];
+    if (!rec || n < 1) return false;
+    const goods = {};
+    for (const [good, need] of rec.ins) goods[good] = -need * n;
+    goods[rec.out] = (goods[rec.out] || 0) + rec.n * n;
+    return this.wouldFit({ goods });
+  }
+
+  /**
+   * The most of a smelt that can run now. Bars can need a new slot before the ore they come from empties
+   * its own, so a full bag may refuse one bar yet take a larger batch: every count is tried, not only the
+   * smallest.
+   */
   smeltCan(id) {
     const rec = SMELTS[id];
     if (!rec) return 0;
     if ((rec.level | 0) > this.level('smithing')) return 0;
-    const byIng = rec.ins.reduce((n, [good, need]) => Math.min(n, Math.floor(this.good(good) / need)), 999);
-    let n = 0;
-    while (n < byIng) {
-      const goods = {};
-      for (const [good, need] of rec.ins) goods[good] = -need * (n + 1);
-      goods[rec.out] = rec.n * (n + 1);
-      if (!this.wouldFit({ goods })) break;
-      n += 1;
-    }
-    return n;
+    const have = this.smeltHave(id);
+    for (let n = have; n >= 1; n--) if (this.smeltFits(id, n)) return n;
+    return 0;
   }
 
   smeltLocked(id) {
     const rec = SMELTS[id];
     if (!rec) return 'unknown';
     if ((rec.level | 0) > this.level('smithing')) return `smith:${rec.level}`;
-    if (this.smeltCan(id) < 1) return 'parts';
+    if (this.smeltHave(id) < 1) return 'parts';
+    if (this.smeltCan(id) < 1) return 'bag';
     return '';
   }
 
-  /** Run a named smelt. Pass `all` to drain the bag. */
-  smelt(id, all = false) {
+  /**
+   * Run a named smelt. Pass `all` to drain the bag. `batch` is how many bars a running batch still has to make,
+   * this one included: the step goes ahead when the whole rest of the batch fits, even if one bar alone would not.
+   */
+  smelt(id, all = false, batch = 0) {
     const rec = SMELTS[id];
-    const can = this.smeltCan(id);
-    const n = all ? can : Math.min(1, can);
-    if (!rec || n < 1) return 0;
+    if (!rec || (rec.level | 0) > this.level('smithing')) return 0;
+    let n = 0;
+    if (all) n = this.smeltCan(id);
+    else if (batch > 1) n = this.smeltHave(id) >= batch && this.smeltFits(id, batch) ? 1 : 0;
+    else n = this.smeltHave(id) >= 1 && this.smeltFits(id, 1) ? 1 : 0;
+    if (n < 1) return 0;
     for (const [good, need] of rec.ins) this.takeGood(good, need * n);
-    this.addGood(rec.out, rec.n * n);
+    // Room was checked above for the whole batch: the bars go in even while the ore still holds its slot
+    // (addGood would cap them to free room and lose the ore already used).
+    this.data.goods[rec.out] = this.good(rec.out) + rec.n * n;
+    this.save();
     if (rec.xp > 0) this.addXp('smithing', rec.xp * n);
     this.act('smelt', n * rec.n, id);
     return n * rec.n;

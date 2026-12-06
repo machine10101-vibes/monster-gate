@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FISHING_CHARTER as C } from '../data/fishingCharter.js';
+import { buildHouse } from './models.js';
 
 /** Windward Haven is tucked just behind Coldridge's eastern shore, on tile 19. */
 const mat = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true });
@@ -15,15 +16,9 @@ function box(group, x, y, z, w, h, d, material) {
   return mesh;
 }
 
-function hut(group, x, y, z, width, depth) {
-  box(group, x, y + 1.7, z, width, 3.4, depth, plank);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(width * 0.77, 2.6, 4), roof);
-  cap.position.set(x, y + 4.5, z);
-  cap.rotation.y = Math.PI / 4;
-  cap.castShadow = true;
-  group.add(cap);
-  box(group, x + width * 0.35, y + 1.25, z + depth * 0.5 + 0.03, 1.3, 2.5, 0.1, dark);
-}
+// Weathered slate for the cottage roofs, with the odd rust-brown tile.
+const SLATE = [0x52727a, 0x5f8188, 0x48666e, 0x6c9096, 0x7a5a44];
+const COTTAGE_WALLS = [0xa0784a, 0x8f6a40, 0xa88458, 0x96703f];
 
 export function makeFishingVessel(length = 12) {
   const group = new THREE.Group();
@@ -61,8 +56,9 @@ export function buildFishingVillage(world) {
   }
   const yard = [{ x: 648, z: -476 }, { x: 653, z: -502 }, { x: 664, z: -499 }, { x: 646, z: -488 }];
   for (const p of yard) {
-    const h = world.heightAt(p.x, p.z);
-    hut(group, p.x, h, p.z, 5.5, 5);
+    // Voxel cottages like every other village's. They were plain boxes under a flat four-sided cone.
+    const i = yard.indexOf(p);
+    world.putAt(buildHouse({ w: 5, d: 5, wh: 20, seed: 31 + i, roof: SLATE, wall: COTTAGE_WALLS[i % COTTAGE_WALLS.length], shutters: 0x2f5f6e, pitch: 1 }), p.x, p.z, 0, 1);
     world.box(p.x, p.z, 2.6, 2.3);
   }
   for (const p of [{ x: 698, z: -486 }, { x: 701, z: -469 }]) {

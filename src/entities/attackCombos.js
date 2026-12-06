@@ -46,6 +46,7 @@
  *   whirl   [from, to, dir] one full body turn (dir * 360 degrees) wound up over that span, so the
  *           weapon comes round into the target as the turn completes
  */
+import { LEGEND_SWORD_IDS } from '../data/legendSwords.js';
 
 const TAU = Math.PI * 2;
 
@@ -577,8 +578,11 @@ export function rangedStyle(item = {}, heldKind = item.held || '') {
 }
 
 /** Which combo set a melee weapon uses. */
+const LEGEND_HELD = new Set(LEGEND_SWORD_IDS);
+
 export function comboStyle(item = {}, heldKind = item.held || '') {
   const held = String(heldKind || item.held || item.id || '').toLowerCase();
+  if (LEGEND_HELD.has(held)) return 'greatsword';
   const style = String(item.style || '').toLowerCase();
   if (/scythe/.test(held)) return 'scythe';
   if (/spear|pike|lance/.test(held)) return 'spear';

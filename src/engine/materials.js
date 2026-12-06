@@ -192,6 +192,86 @@ export function cloudShadeAt(x, z, t, amt = 1) {
 }
 
 /**
+ * Ground detail, painted in world space so it never repeats from cell to cell and is the same for every
+ * player. The atlas gives each cell one 16 px tile; on its own a meadow, a beach or a snowfield is that one
+ * tile stamped across the whole land. This adds, on the same 1/16 wu texel grid as the atlas:
+ *  - a per-texel grain (blades of grass, grains of sand, snow sparkle),
+ *  - clumps a few texels wide and patches a few cells wide (tussocks, damp and dry ground, drifts),
+ *  - on grass a slow drift between lush and sun-dried green, on sand wind ripples, on snow blue hollows.
+ * Fine layers fade out as texels shrink below a pixel so a zoomed-out view does not shimmer.
+ */
+export const GROUND_DETAIL_GLSL = `
+float gdHash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float gdNoise(vec2 p){
+  vec2 i = floor(p); vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gdHash(i), gdHash(i + vec2(1.0, 0.0)), f.x), mix(gdHash(i + vec2(0.0, 1.0)), gdHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// A cell's top is one atlas tile however far it is tilted, so on the rolled slopes of the dunes and the oasis
+// cliffs a 16 px tile was smeared over a face many units tall. On steep tops (not walls, which are mapped by
+// height already) the tile is laid on by world position instead: across the slope and up it, one tile per unit.
+vec4 groundSample(sampler2D atlas, vec2 muv, vec3 wp){
+  vec3 fn = normalize(cross(dFdx(wp), dFdy(wp)));
+  float up = abs(fn.y);
+  if (up > 0.62 || up < 0.08) return texture2D(atlas, muv);
+  vec2 tu = vec2(muv.x * 16.0, (1.0 - muv.y) * 16.0);
+  vec2 cell = floor(tu);
+  vec2 c = vec2(abs(fn.x) > abs(fn.z) ? wp.z : wp.x, wp.y);
+  vec2 f = clamp(fract(c), 0.03, 0.97);
+  vec2 uv = vec2((cell.x + f.x) / 16.0, 1.0 - (cell.y + 1.0 - f.y) / 16.0);
+  return textureGrad(atlas, uv, dFdx(c) / 16.0, dFdy(c) / 16.0);
+}
+vec3 groundDetail(vec3 base, vec3 wp, vec2 muv){
+  vec2 tu = vec2(muv.x * 16.0, (1.0 - muv.y) * 16.0);
+  float ti = floor(tu.x) + floor(tu.y) * 16.0;
+  // Lava glows on its own; leave it alone.
+  if (tu.x >= 9.0 && tu.x < 12.0 && tu.y >= 2.0 && tu.y < 5.0) return base;
+  // Walls slide the pattern along their height so vertical faces are not streaked.
+  vec2 w = wp.xz + wp.y * vec2(0.37, 0.61);
+  vec2 tex = floor(w * 16.0 + 0.001);
+  float px = max(fwidth(w.x), fwidth(w.y)) * 16.0;
+  float fine = clamp(1.6 - px, 0.0, 1.0);
+  float mid = clamp(2.2 - px * 0.25, 0.0, 1.0);
+  float grain = gdHash(tex);
+  float clump = gdNoise(floor(w * 8.0) / 8.0 * 2.6 + 11.0);
+  float patchN = gdNoise(floor(w * 4.0) / 4.0 * 0.62 + 37.0);
+  float broad = gdNoise(w * 0.085 + 71.0) * 0.65 + gdNoise(w * 0.23 + 5.0) * 0.35;
+  bool grass = ti == 0.0 || ti == 1.0 || ti == 12.0 || ti == 16.0;
+  bool sand = ti == 8.0;
+  bool snow = ti == 6.0 || ti == 7.0;
+  vec3 c = base;
+  if (grass) {
+    // Lush in the hollows of the noise, sun-dried on its crests.
+    vec3 dry = c * vec3(1.13, 1.04, 0.72);
+    vec3 lush = c * vec3(0.80, 0.93, 0.88);
+    c = mix(c, dry, smoothstep(0.54, 0.78, broad) * 0.6);
+    c = mix(c, lush, smoothstep(0.46, 0.22, broad) * 0.65);
+    c *= 1.0 + (floor(patchN * 5.0) / 4.0 - 0.5) * 0.16 * mid;
+    c *= 1.0 + (floor(clump * 4.0) / 3.0 - 0.5) * 0.14 * fine;
+    // Blades: a scatter of dark roots and bright tips.
+    c *= 1.0 - step(0.83, grain) * 0.16 * fine;
+    c *= 1.0 + step(grain, 0.09) * 0.16 * fine;
+  } else if (sand) {
+    float rip = sin((w.x * 0.55 + w.y * 1.9) * 3.2 + gdNoise(w * 0.4) * 5.0);
+    c *= 1.0 + floor(rip * 1.5 + 0.5) * 0.035 * mid;
+    c *= 1.0 + (floor(patchN * 4.0) / 3.0 - 0.5) * 0.08 * mid;
+    c = mix(c, c * vec3(0.93, 0.90, 0.84), smoothstep(0.52, 0.25, broad) * 0.5);
+    c *= 1.0 - step(0.9, grain) * 0.10 * fine + step(grain, 0.05) * 0.07 * fine;
+  } else if (snow) {
+    c = mix(c, c * vec3(0.84, 0.90, 1.0), smoothstep(0.52, 0.22, broad) * 0.8);
+    c *= 1.0 + (floor(patchN * 4.0) / 3.0 - 0.5) * 0.08 * mid;
+    c *= 1.0 - step(0.9, grain) * 0.05 * fine;
+    c += step(grain, 0.025) * 0.10 * fine;
+  } else {
+    c *= 1.0 + (broad - 0.5) * 0.14;
+    c *= 1.0 + (floor(patchN * 4.0) / 3.0 - 0.5) * 0.09 * mid;
+    c *= 1.0 + (grain - 0.5) * 0.07 * fine;
+  }
+  return c;
+}
+`;
+
+/**
  * Cheap lava emissive on atlas UVs. LAVA is fill9 around tile 58 (cols 9-11, rows 2-4).
  * Cloud shadows darken the ground with a soft scrolling noise multiply (never a mesh
  * between the camera and the hunter).
@@ -200,6 +280,15 @@ export function patchTerrainGlow(material, key = 'terrainGlow') {
   if (!material) return material;
   material.onBeforeCompile = (shader) => {
     injectCloudShadows(shader);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${GROUND_DETAIL_GLSL}`)
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+diffuseColor *= groundSample(map, vMapUv, vCloudWorld);
+diffuseColor.rgb = groundDetail(diffuseColor.rgb, vCloudWorld, vMapUv);
+#endif`
+      );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
@@ -288,7 +377,13 @@ export function buildAtlas() {
     const t = n * 0.5 + clump * 0.5;
     const edge = Math.min(x, y, TILE_PX - 1 - x, TILE_PX - 1 - y);
     const w = Math.min(1, edge / 2);
-    return mix(0x64a444, mix(0x5a9a3e, 0x72b04a, t), 0.4 + 0.6 * w);
+    let c = mix(0x64a444, mix(0x5a9a3e, 0x72b04a, t), 0.4 + 0.6 * w);
+    // Blades: short upright strokes, dark at the root and lit at the tip, thinning toward the tile edge
+    // so cells still meet without a seam.
+    const blade = wrapNoise(x, y >> 1, s + 31);
+    if (w >= 1 && blade > 0.86) c = shade(c, y % 2 === 0 ? 1.1 : 0.88);
+    else if (w >= 1 && wrapNoise(x, y, s + 32) > 0.95) c = mix(c, 0x8cbc4c, 0.5);
+    return c;
   };
   fill(TILE.GRASS, (x, y) => grassFn(x, y, 11));
 
@@ -308,6 +403,9 @@ export function buildAtlas() {
     let c = pick(DIRT, n * 0.6 + wrapNoise(x >> 1, y >> 1, s + 2) * 0.4);
     if (wrapNoise(x, y, s + 7) > 0.94) c = 0xa28b72;
     if (wrapNoise(x, y, s + 8) > 0.95) c = 0x4f3523;
+    // Clods and the odd stone, each with a lit top and a shadow under it.
+    const clod = wrapNoise(x >> 1, y >> 1, s + 9) > 0.88;
+    if (clod) c = y % 2 === 0 ? shade(c, 1.14) : shade(c, 0.8);
     return c;
   };
   fill(TILE.DIRT, (x, y) => dirtFn(x, y, 21));
@@ -376,7 +474,13 @@ export function buildAtlas() {
   });
 
   const SNOW = [0xdce6f2, 0xd0dcec, 0xc4d4e6, 0xe8eef6];
-  fill(TILE.SNOW, (x, y) => pick(SNOW, wrapNoise(x, y, 81) * 0.5 + wrapNoise(x >> 1, y >> 1, 82) * 0.5));
+  fill(TILE.SNOW, (x, y) => {
+    let c = pick(SNOW, wrapNoise(x, y, 81) * 0.5 + wrapNoise(x >> 1, y >> 1, 82) * 0.5);
+    // Wind crust: faint blue hollows and the glitter of ice grains.
+    if (wrapNoise(x >> 2, y >> 1, 84) > 0.8) c = mix(c, 0xb4c8e0, 0.4);
+    if (wrapNoise(x, y, 85) > 0.965) c = 0xffffff;
+    return c;
+  });
   fill(TILE.SNOW_SIDE, (x, y) => {
     const depth = 3 + Math.floor(wrapNoise(x, 0, 83) * 4);
     if (y < depth) return pick(SNOW, wrapNoise(x, y, 81));
@@ -407,6 +511,9 @@ export function buildAtlas() {
     if (wrapNoise(x, y, 93) > 0.94) c = shade(c, 0.85);
     if (dune > 0.72) c = shade(c, 1.08);
     if (dune < 0.28) c = shade(c, 0.9);
+    // Coarse grains and flecks of shell.
+    if (wrapNoise(x, y, 94) > 0.965) c = 0xf6ecd0;
+    else if (wrapNoise(x, y, 95) > 0.97) c = 0xa88e5c;
     return c;
   });
 
@@ -419,8 +526,14 @@ export function buildAtlas() {
   });
 
   fill(TILE.GRAVEL, (x, y) => {
-    const n = wrapNoise(x >> 1, y, 111);
-    return pick([0x7d756b, 0x8d8579, 0x6c655d, 0x9a9184, 0x5f5953], n * 0.7 + wrapNoise(x, y, 112) * 0.3);
+    // Shingle: rounded pebbles two texels across, lit from above, with dark gaps between them.
+    const n = wrapNoise(x >> 1, y >> 1, 111);
+    let c = pick([0x7d756b, 0x8d8579, 0x6c655d, 0x9a9184, 0x5f5953, 0x8a7f70, 0xa39a8c], n * 0.75 + wrapNoise(x, y, 112) * 0.25);
+    const lit = wrapNoise(x, y, 114);
+    if (lit > 0.8) c = shade(c, 1.14);
+    else if (lit < 0.16) c = shade(c, 0.74);
+    if (wrapNoise(x >> 1, y >> 1, 113) > 0.9) c = mix(c, 0xc4b69c, 0.5);
+    return c;
   });
 
   fill(TILE.PATH, (x, y) => {

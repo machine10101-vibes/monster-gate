@@ -5,20 +5,41 @@
  * `level` is the Enchanting level the quest is written for. Learning an enchantment from the trainer happens once
  * per hunter, so no step waits on it: the quests ask for an Enchanting level (`skill`) and for bindings
  * (`act: 'enchant'`, which fires on every successful binding of any known enchantment, on any piece of gear, anywhere).
+ * The opening quest asks for one disenchanting (`act: 'disenchant'`), since every binding is paid for in essence.
  */
 export const ENCHANTING = [
   {
+    id: 'enchant-breaking-down', name: 'What Is Left Over', series: 'The Quiet Rune', kind: 'quest',
+    level: 1, size: 1, points: 1, skill: 'enchanting',
+    giver: 'Ysolde Runewright', giverNpc: 'otr_enchanter', requires: [],
+    blurb: 'Before Ysolde teaches a single binding she wants her student to break something down, so they know what a rune is made of.',
+    opening: 'Ysolde Runewright kept her stall on the cobbles south-west of the well, where the light was worst. Before she would talk about runes at all she asked what I owned that I did not need.',
+    steps: [
+      { id: 'essence-ask', kind: 'talk', npc: 'otr_enchanter', objective: 'Ask Ysolde Runewright what a rune is made of',
+        lines: ['Every piece of gear holds a little magic its maker never meant to put there. Break the piece down and the magic is what is left over. We call it essence.',
+          'Weak gear gives faint essence. Better gear gives better essence, and some of the grade below with it. A rune is bound with essence: small runes take a little faint, great ones take a great deal of the best.',
+          'Open your Enchanting window, choose a piece you will not miss and disenchant it. The piece is gone afterwards. Do not choose the one you are wearing.'],
+        journal: 'Ysolde says every piece of gear holds a little stray magic, called essence, and breaking the piece down is how you get it. Better gear gives a better grade. Runes are bound with essence, and the great ones take a great deal of the best. I am to disenchant a piece I will not miss.' },
+      { id: 'essence-break', kind: 'act', act: 'disenchant', count: 1, objective: 'Disenchant a piece of gear at the Enchanting window',
+        journal: 'The piece came apart into light and left a few glowing grains behind. I was not ready to feel sorry for a pair of boots, and I did.' },
+      { id: 'essence-back', kind: 'talk', npc: 'otr_enchanter', objective: 'Show the essence to Ysolde',
+        lines: ['Faint, and honest. That is enough for a first rune.',
+          'Remember it came from something. A rune is paid for, and now you know with what.'],
+        journal: 'Ysolde says faint essence is enough for a first rune, and that now I know what a rune is paid for with.' },
+    ],
+  },
+  {
     id: 'enchant-first-binding', name: 'Steel Remembers', series: 'The Quiet Rune', kind: 'quest',
     level: 1, size: 2, points: 2, skill: 'enchanting',
-    giver: 'Ysolde Runewright', giverNpc: 'otr_enchanter', requires: [],
+    giver: 'Ysolde Runewright', giverNpc: 'otr_enchanter', requires: ['enchant-breaking-down'],
     blurb: 'Ysolde Runewright teaches the first binding and then, unhelpfully, tells her student there are two more halves to it.',
     opening: 'Ysolde Runewright kept her stall on the cobbles south-west of the well, where the light was worst. She said good runes did not need it. She looked at my blade the way Bram looks at ore, and found it had not been taught anything yet.',
     steps: [
       { id: 'first-ask', kind: 'talk', npc: 'otr_enchanter', objective: 'Ask Ysolde Runewright about the first binding',
         lines: ['Steel remembers what you teach it. Yours has been taught nothing, so we begin with something it cannot get wrong.',
-          'I teach the patterns for gold, and each binding costs a little more for reagents. Bind one enchantment to a piece of your own gear. Sharpness will do. Then show the smith. He will hate it, and it is good for him.',
+          'I teach the patterns for gold, and each binding costs essence, more as the runes grow. Bind one enchantment to a piece of your own gear. Sharpness will do. Then show the smith. He will hate it, and it is good for him.',
           'I say this now so you cannot claim surprise later. A rune is cut, sung and paid for. I can teach you one of those. Possibly one and a half.'],
-        journal: 'Ysolde says steel remembers what it is taught. She teaches the patterns for gold, and each binding costs a little more for reagents. I am to bind one enchantment to my own gear and show Bram. She also said a rune is cut, sung and paid for, and that she teaches about one and a half of those.' },
+        journal: 'Ysolde says steel remembers what it is taught. She teaches the patterns for gold, and each binding costs essence, more as the runes grow. I am to bind one enchantment to my own gear and show Bram. She also said a rune is cut, sung and paid for, and that she teaches about one and a half of those.' },
       { id: 'first-bind', kind: 'act', act: 'enchant', count: 1, objective: 'Bind an enchantment to a piece of your gear',
         journal: 'The rune went on like breath on a cold window, and then it stayed. Nothing else happened. Ysolde says nothing else happening is the first sign it worked.' },
       { id: 'first-bram', kind: 'talk', npc: 'smith', objective: 'Show the enchanted gear to Bram',

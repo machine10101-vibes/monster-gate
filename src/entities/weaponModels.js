@@ -24,6 +24,7 @@ import { morrowWeapons, MORROW_THEME, gravelightVoxels } from './weaponsMorrow.j
 import { bellWeapons, BELL_THEME, bellwardenClawVoxels, bellwardenKnellVoxels } from './weaponsBell.js';
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
 import { metalGreatsword } from './greatswordsMetal.js';
+import { legendGreatswords, LEGEND_GREATSWORDS } from './greatswordsLegend.js';
 import { rexWeapons } from './weaponsRex.js';
 import { kingAxeVoxels } from './weaponsKing.js';
 import { volcanumWingVoxels, volcanumHeartVoxels } from './weaponsVolcanum.js';
@@ -66,6 +67,7 @@ const EDGE_HOLD = new Set([
   'rexblade', 'rexgreatsword',
   'ironsword', 'irongreatsword',
   ...METALS.flatMap((m) => [`${m.id}sword`, `${m.id}greatsword`]),
+  ...LEGEND_GREATSWORDS,
   ...JUNGLE_EDGE,
 ]);
 
@@ -1311,6 +1313,8 @@ const BUILDERS = {
   morrowgauntscythe: () => ({ ...gravelightVoxels(KIT), size: WEAPON_SIZE * 0.9 }),
   // Bellwarden's rare drop: a greatsword of its cutting claw, a bronze bell at the guard.
   bellwardenclaw: () => bellwardenClawVoxels(KIT),
+  // The ten legendary greatswords, each sculpted from the boss parts it is forged of.
+  ...legendGreatswords(KIT),
   ...monsterHandHammers(KIT),
   // Two-handed monster hammers: each one sculpted from its own monster.
   ...bossTwoHammers(KIT),

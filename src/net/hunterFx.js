@@ -63,7 +63,8 @@ export function cleanHunterFx(raw) {
     Object.assign(out, { p, q });
   } else if (k === 'afflict') {
     if (!AFFLICT_SET.has(raw.a) || !m) return null;
-    Object.assign(out, { a: raw.a, m, t: r2(num(raw.t, 0, 30)), v: r2(num(raw.v, 0, 5)) });
+    // Its strength goes as `s`: a field named `v` would overwrite the protocol version every message carries.
+    Object.assign(out, { a: raw.a, m, t: r2(num(raw.t, 0, 30)), s: r2(num(raw.s, 0, 5)) });
     if (!(out.t > 0)) return null;
   }
   return out;

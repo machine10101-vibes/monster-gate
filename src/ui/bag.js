@@ -485,7 +485,7 @@ function collect(game) {
       run = (paint) => { if (game.eatGood(id)) paint(); };
     } else if (g.burnt) {
       sub = `${g.desc} You have ${total}.`;
-    } else if (g.kind === 'bar' || g.kind === 'part' || g.kind === 'arrow') {
+    } else if (g.kind === 'bar' || g.kind === 'part' || g.kind === 'arrow' || g.kind === 'essence') {
       sub = `${g.desc} You have ${total}.`;
     } else if (g.kind === 'log') {
       const shaft = GOODS[SHAFT_FROM_LOG[id]];

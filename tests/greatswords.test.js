@@ -5,6 +5,7 @@ import { buildWeaponVoxels, WEAPON_SIZE } from '../src/entities/weaponModels.js'
 import { GEAR } from '../src/data/catalog.js';
 import { METALS } from '../src/data/metals.js';
 import { HILT } from '../src/entities/greatswordKit.js';
+import { LEGEND_BY_ID, LEGEND_SWORDS } from '../src/data/legendSwords.js';
 
 const src = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const GREATSWORDS = GEAR.filter((g) => g.wtype === 'twosword').map((g) => g.held);
@@ -28,8 +29,10 @@ function* voxels(kind) {
 }
 
 test('the catalog lists every two-handed sword this suite covers', () => {
-  assert.equal(GREATSWORDS.length, 24);
+  assert.equal(GREATSWORDS.length, 34);
   for (const m of METALS) assert.ok(GREATSWORDS.includes(`${m.id}greatsword`), `${m.id} greatsword`);
+  assert.equal(LEGEND_SWORDS.length, 10);
+  for (const w of LEGEND_SWORDS) assert.ok(GREATSWORDS.includes(w.id), `${w.id} is in the catalog`);
 });
 
 test('every two-handed sword is sculpted at weapon scale and no two share a silhouette', () => {
@@ -81,7 +84,18 @@ test('nothing but the grip passes through either fist', () => {
 test('each two-handed sword has its own swing trail and slash colour', () => {
   const player = src('src/entities/player.js');
   const fx = src('src/systems/skillfx.js');
+  // The legendary swords keep their trail and slash colours in their own list, which both tables read.
+  assert.match(player, /\.\.\.Object\.fromEntries\(LEGEND_SWORDS\.map\(\(w\) => \[w\.id, \{ b: \[0, 0, 0\.22\], t: \[w\.tip\[0\], 0, w\.tip\[1\]\], col: w\.col, hot: w\.hot \}\]\)\)/);
+  assert.match(fx, /\.\.\.Object\.fromEntries\(LEGEND_SWORDS\.map\(\(w\) => \[w\.id, \{ c: w\.col, h: w\.hot \}\]\)\)/);
   for (const kind of GREATSWORDS) {
+    const legend = LEGEND_BY_ID[kind];
+    if (legend) {
+      let top = -Infinity;
+      for (const v of voxels(kind)) top = Math.max(top, v.z + 1);
+      assert.ok(Math.abs(legend.tip[1] - top * WEAPON_SIZE) < 0.06, `${kind} trail ends at ${legend.tip[1]}m, blade at ${(top * WEAPON_SIZE).toFixed(2)}m`);
+      assert.ok(legend.col > 0 && legend.hot > 0, `${kind} has its colours`);
+      continue;
+    }
     const trail = new RegExp(`\\b${kind}: \\{ b: \\[[^\\]]+\\], t: \\[([^\\]]+)\\]`).exec(player);
     assert.ok(trail, `${kind} has no trail`);
     // The trail must end at the point of the blade it follows.
