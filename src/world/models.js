@@ -49,6 +49,25 @@ export function blob(m, cx, cy, cz, rx, ry, rz, color, seed, noise = 0.35, glow 
 /* Nature                                                              */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Foliage colour for one canopy voxel. Leaves gather in clumps of light and shade two and four voxels
+ * across (a per-voxel pick read as static, not as leaves), the crown is sunlit and a touch warmer on
+ * top and deep green underneath, and a few voxels glint or fall into shadow. `t` is 0 at the bottom of
+ * the canopy and 1 at its crown; `d` is how far out from the middle of its blob the voxel sits.
+ */
+export function leafColor(pal, x, y, z, seed, t, d = 0) {
+  const clump = hash3(x >> 1, y >> 1, z >> 1, seed + 5);
+  const bough = hash3(x >> 2, y >> 2, z >> 2, seed + 6);
+  const last = pal.length - 1;
+  const idx = clamp(Math.floor(t * last * 0.86 + (clump - 0.5) * 2.2 + (bough - 0.5) * 1.3 + d * 0.5), 0, last);
+  let c = shade(pal[idx], 0.68 + t * 0.44);
+  c = mix(c, 0xfff0a8, t * t * 0.1);
+  const h = hash3(x, y, z, seed + 7);
+  if (h > 0.93) c = shade(c, 1.15);
+  else if (h < 0.08) c = shade(c, 0.76);
+  return J(c, x, y, z, seed, 0.04);
+}
+
 const PINE_G = [0x1f6a43, 0x287a4a, 0x226040, 0x2f8a52];
 
 export function buildPine(seed, snow = false) {
@@ -86,6 +105,10 @@ export function buildPine(seed, snow = false) {
           let col = palette[Math.floor(hash3(x, ly, z, seed + 3) * palette.length)];
           col = mix(col, 0x3fa05a, t * 0.45);
           col = shade(col, ly % 2 === 0 ? 0.82 : 1.0);
+          // Bough tips catch the light, the heart of each tier is in its own shade.
+          if (d > r - 1.1) col = mix(shade(col, 1.12), 0x9ad06a, 0.12);
+          else if (d < r - 2.6) col = shade(col, 0.86);
+          if (hash3(x >> 1, ly, z >> 1, seed + 9) > 0.82) col = shade(col, 0.88);
           if (snow && (ly % 2 === 1 || t > 0.55) && d < r - 0.4) col = mix(col, 0xf2f8ff, 0.88);
           F.set(x, ly, z, J(col, x, ly, z, seed, 0.06));
         }
@@ -120,18 +143,16 @@ export function buildOak(seed, kind = 'green') {
   const palettes = {
     green: [0x2f8a3f, 0x3f9f47, 0x57b650, 0x76cc5c],
     blossom: [0xf49ac1, 0xffb7d3, 0xe87fb0, 0xffd3e4],
-    autumn: [0xd9722e, 0xe8932f, 0xc9552a, 0xf1b13d],
+    autumn: [0xa8662c, 0xc48432, 0xd69c3c, 0xe6b84e],
     teal: [0x2a8a6a, 0x38a07a, 0x4fb88a, 0x7bd9a6],
     birch: [0x8fb84a, 0xc6dc62, 0x6a9a38, 0xd2e878],
-    maple: [0xc42a28, 0xe24a22, 0xf07a30, 0xa81c24],
+    maple: [0x8e3526, 0xae4428, 0xc6602e, 0xd88438],
   };
   const pal = palettes[kind];
   const colorFn = (x, y, z, d) => {
     const t = clamp(y / 14, 0, 1);
-    const idx = clamp(Math.floor(t * 3.2 + (hash3(x, y, z, seed + 5) - 0.5) * 1.8 + (d || 0) * 0.5), 0, 3);
-    let c = pal[idx];
-    if (kind === 'blossom' && hash3(x, y, z, seed + 8) > 0.72) c = 0x4aa84a;
-    return J(shade(c, 0.78 + t * 0.3), x, y, z, seed, 0.05);
+    if (kind === 'blossom' && hash3(x >> 1, y, z >> 1, seed + 8) > 0.74) return J(shade(0x4aa84a, 0.74 + t * 0.3), x, y, z, seed, 0.05);
+    return leafColor(pal, x, y, z, seed, t, d || 0);
   };
   blob(F, 11, 7.5, 11, 7.5, 5, 7.5, colorFn, seed, 0.5);
   for (let i = 0; i < 5; i++) {
@@ -167,20 +188,19 @@ export function buildGiant(seed) {
     const a = (i / 4) * Math.PI * 2 + rng.range(0, 1);
     T.line(c + Math.cos(a) * R, 3, c + Math.sin(a) * R, c + Math.cos(a) * (R + 3.4), 0, c + Math.sin(a) * (R + 3.4), bark, 3);
   }
-  const F = new VoxelModel(22, 14, 22);
+  // The crown is the widest thing in the woods: at the old 0.5 wu voxels it was a heap of flat teal slabs
+  // from above. Same shape and reach at a third of a unit: fine enough to read as leaves, and still about
+  // half the triangles a 0.25 wu crown this size would cost.
+  const F = new VoxelModel(33, 21, 33);
   const pal = [0x1f7a58, 0x2a9068, 0x3fae7a, 0x66cf90];
-  const colorFn = (x, y, z, d) => {
-    const t = clamp(y / 10, 0, 1);
-    const idx = clamp(Math.floor(t * 3 + (hash3(x, y, z, seed + 5) - 0.5) * 1.6), 0, 3);
-    return J(shade(pal[idx], 0.8 + t * 0.25), x, y, z, seed, 0.05);
-  };
-  blob(F, 11, 6, 11, 9, 4.5, 9, colorFn, seed, 0.5);
-  blob(F, 6, 5, 8, 5.5, 4, 5.5, colorFn, seed + 1, 0.5);
-  blob(F, 16, 5, 14, 5.5, 4, 5.5, colorFn, seed + 2, 0.5);
-  blob(F, 11, 9, 11, 6, 3.4, 6, colorFn, seed + 3, 0.5);
+  const colorFn = (x, y, z, d) => leafColor(pal, x, y, z, seed, clamp(y / 16, 0, 1), d || 0);
+  blob(F, 16.5, 9, 16.5, 13.5, 6.75, 13.5, colorFn, seed, 0.5);
+  blob(F, 9, 7.5, 12, 8.25, 6, 8.25, colorFn, seed + 1, 0.5);
+  blob(F, 24, 7.5, 21, 8.25, 6, 8.25, colorFn, seed + 2, 0.5);
+  blob(F, 16.5, 13.5, 16.5, 9, 5.1, 9, colorFn, seed + 3, 0.5);
   return bundle([
     [T, 0.25, c, 0, c],
-    [F, 0.5, 11, -14, 11],
+    [F, 1 / 3, 16.5, -21, 16.5],
   ]);
 }
 
@@ -193,18 +213,22 @@ export function buildGrassTuft(seed, palette = 'green') {
     gold: [0x9aa83c, 0xe6cf55],
   };
   const [lo, hi] = pals[palette];
-  const n = rng.int(3, 4);
+  // A tussock: a ring of short blades round a few tall ones, some bent over, some gone to seed.
+  const n = rng.int(5, 6);
   for (let i = 0; i < n; i++) {
-    const bx = rng.int(1, 5);
-    const bz = rng.int(1, 5);
-    const h = rng.int(4, 8);
+    const outer = i >= 2;
+    const bx = outer ? rng.int(0, 6) : rng.int(2, 4);
+    const bz = outer ? rng.int(0, 6) : rng.int(2, 4);
+    const h = outer ? rng.int(2, 5) : rng.int(5, 8);
     const lx = rng.int(-1, 1);
     const lz = rng.int(-1, 1);
+    const tone = 0.88 + rng.next() * 0.24;
     for (let y = 0; y < h; y++) {
       const t = y / h;
       const lean = t > 0.55 ? 1 : 0;
-      M.set(bx + lx * lean, y, bz + lz * lean, J(mix(lo, hi, t), bx, y, bz, seed, 0.06));
+      M.set(bx + lx * lean, y, bz + lz * lean, J(shade(mix(lo, hi, t), tone), bx, y, bz, seed, 0.06));
     }
+    if (!outer && rng.chance(0.4)) M.set(bx + lx, h, bz + lz, palette === 'gold' ? 0xf4e08a : 0xd8d48a);
   }
   return bundle([[M, 0.1, 3.5, 0, 3.5]]);
 }
@@ -255,7 +279,7 @@ export function buildBush(seed, berry = false) {
     (x, y, z) => {
       const t = clamp(y / 8, 0, 1);
       if (berry && hash3(x, y, z, seed + 2) > 0.93) return 0xe03a52;
-      return J(shade(pal[Math.floor(clamp(t * 3 + hash3(x, y, z, seed) * 1.4, 0, 3))], 0.85 + t * 0.2), x, y, z, seed, 0.05);
+      return leafColor(pal, x, y, z, seed, t);
     },
     seed, 0.6
   );
@@ -303,7 +327,8 @@ export function buildBigMushroom(seed, kind = 'red') {
   return bundle([[M, 0.125, 12, 0, 12]]);
 }
 
-export function buildRock(seed, big = false) {
+/** `tone` 'sand' is desert sandstone: warm, banded and bare (no moss or lichen grows on it). */
+export function buildRock(seed, big = false, tone = 'grey') {
   const rng = new RNG(seed * 17 + 2);
   const M = new VoxelModel(16, 12, 16);
   const rx = rng.range(3.5, big ? 7 : 5);
@@ -313,9 +338,24 @@ export function buildRock(seed, big = false) {
     M, 8, ry * 0.8, 8, rx, ry, rz,
     (x, y, z) => {
       const top = y > ry * 1.4;
-      let c = J(mix(0x7d838a, 0x9aa0a6, hash3(x >> 1, y >> 1, z >> 1, seed)), x, y, z, seed, 0.08);
-      if (top && hash3(x, y, z, seed + 5) > 0.45) c = J(0x4e8f3c, x, y, z, seed, 0.1);
-      return c;
+      // Weathered stone: broad warm and cool faces, a bedding seam or two, a damp dark foot, lichen, and
+      // moss in tufts on the crown.
+      const face = hash3(x >> 2, y >> 1, z >> 2, seed + 1);
+      let c = mix(0x7d838a, 0x9aa0a6, hash3(x >> 1, y >> 1, z >> 1, seed));
+      c = mix(c, face > 0.5 ? 0x9c9484 : 0x74808c, Math.abs(face - 0.5) * 0.5);
+      c = shade(c, 0.8 + clamp(y / (ry * 1.6), 0, 1) * 0.28);
+      const seam = Math.floor(ry * 0.7 + hash3(x >> 2, 0, z >> 2, seed + 2) * 2);
+      if (y === seam && hash3(x, y, z, seed + 3) > 0.25) c = shade(c, 0.72);
+      if (tone === 'sand') {
+        const band = [0xc98a52, 0xd9a468, 0xb8733f, 0xe0b47c][(y + (face > 0.5 ? 1 : 0)) % 4];
+        c = shade(mix(band, 0xd8b56a, 0.35), 0.84 + clamp(y / (ry * 1.6), 0, 1) * 0.26);
+        if (y === seam && hash3(x, y, z, seed + 3) > 0.25) c = shade(c, 0.76);
+        return J(c, x, y, z, seed, 0.06);
+      }
+      const lichen = hash3(x >> 1, y, z >> 1, seed + 4);
+      if (!top && lichen > 0.9) c = mix(c, lichen > 0.95 ? 0xc8c27a : 0xd6dad2, 0.55);
+      if (top && hash3(x >> 1, y, z >> 1, seed + 5) > 0.4) c = mix(0x3f7f36, 0x5c9c44, hash3(x, y, z, seed + 6));
+      return J(c, x, y, z, seed, 0.06);
     },
     seed, 0.4
   );
