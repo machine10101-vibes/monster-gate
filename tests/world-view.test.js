@@ -524,9 +524,10 @@ test('worldView does not open sockets; mmo.js stays inert without ?mmo=1', () =>
   const main = src('../src/main.js');
   assert.match(main, /q\.get\('mmo'\) === '1'/);
   assert.match(main, /shouldMountOnline/);
-  assert.match(main, /import\('\.\/net\/worldView\.js'\)/);
-  assert.match(main, /import\('\.\/net\/mmo\.js'\)/);
-  assert.doesNotMatch(main, /from '\.\/net\/mmo\.js'/);
+  // World 1's view and client are part of the main bundle: a join never waits on (or fails to fetch) a separate file.
+  assert.match(main, /import \* as worldViewMod from '\.\/net\/worldView\.js';/);
+  assert.match(main, /import \{ attachMmo \} from '\.\/net\/mmo\.js';/);
+  assert.doesNotMatch(main, /import\('\.\/net\/(worldView|mmo)\.js'\)/);
   assert.match(src('../src/net/session.js'), /joinRoom/);
   assert.equal(WORLD_VIEW, 1);
   assert.equal(typeof worldView.init, 'function');

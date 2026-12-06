@@ -1211,3 +1211,27 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Iteration 2 — attempted approach:** full run after the data change. **Exact error:** `a worn cape counts for defense and bonus…` expected 10, actual 100; `a Necklace slot…` expected 6, actual 60. **Root cause:** the tests held the old ×1 bonuses. **Retry reason:** updated to 100 and 60. **Outcome:** passed.
 - **Iteration 3 — attempted approach:** grep for leftover "+N health" text. **Exact error:** 13 talents (Fortify, Brace, Unbreakable, Savage, Thick Hide, Colossus, Ice Barrier, Devotion, Zeal, Righteous Fury, Aegis, Sanctuary, Bastion) and the Vitality talent still gave and said the old amounts. **Root cause:** their health is added in code (`src/systems/skillcast.js`), not in a `mods` field, so the data pass missed them. **Retry reason:** scaled those additions and descriptions ×10. **Outcome:** passed.
 - **Improvement proposed (needs approval to change rules):** run the suite as `node --test --test-timeout=60000 …` in `npm test`, so a test that waits on a frame fails instead of hanging the whole run.
+
+## 2026-12-06 UTC — "World 1 is not connected" on entering World 1 (user report)
+- Timestamp: 2026-12-06
+- Task: find why the hold card "World 1 is not connected" shows on entering World 1, and fix it for good.
+- Iteration: 1
+- Attempted approach: browser probe calling `enterWorldOneHunt` with a dev guest wallet relabelled as email and a bare `{accessToken}` session.
+- Exact error: the hunt never started (`started:false`, view `none` for the whole run).
+- Root cause: `enterWorld` needs a stored email session whose `userId` matches the wallet, and then a membership check against the cloud.
+- Retry reason: gave the probe a full stored session and answered the membership call locally.
+- Outcome: next failure below.
+- Iteration: 2
+- Attempted approach: stored session in `localStorage` before load, cloud calls answered locally with `{}`.
+- Exact error: `TypeError: Cannot read properties of null (reading 'chars')` (`g.roster` null; boot reported "no roster").
+- Root cause: the boot does not adopt that stored session on its own in this setup, so no roster was made.
+- Retry reason: called `g.applyWallet(session)` after boot.
+- Outcome: reproduced. Every entry showed "World 1 is not connected" between the hunt start and the client attaching (1.0 to 5.8 s), with World 1 up the whole time.
+- Iteration: 3
+- Attempted approach: the fix (client and view in the main bundle, hold treats an unstarted connection as joining and starts it), then `npm test`.
+- Exact error: `worldView does not open sockets; mmo.js stays inert without ?mmo=1`: "The input did not match the regular expression /import\('\.\/net\/worldView\.js'\)/".
+- Root cause: the test pinned the on-demand loading that the fix removes; what it protects (no socket without `?mmo=1`) is still asserted below it.
+- Retry reason: pinned the static imports and the absence of the on-demand ones instead.
+- Outcome: 1354/1354.
+- Root cause of the user's report: see the progress log of the same date.
+- Reflection (three similar harness failures this session: probes that could not enter the game): proposed improvement, needs approval before it becomes a rule or skill: keep one checked-in browser probe helper that signs in a test account against a local World 1, so each task does not rebuild it.
