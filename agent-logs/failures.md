@@ -1188,3 +1188,19 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Root cause: harness: the script ran outside the repo (no local `node_modules`), and the guest start needs a roster character picked and `enterWorld` called, as the earlier probes do.
 - Retry reason: loaded the global Playwright with `createRequire` and copied the character-entry steps from `agent-logs/monster-dice-shots/probe-monster.mjs`.
 - Outcome: passed (see progress log).
+
+## 2026-12-06 UTC — Smithy will not smelt with ore in the bag (user report)
+- Timestamp: 2026-12-06
+- Task: "Even though I have ore the smith it's not letting me smith the bars the button is greyed out".
+- Iteration: 1
+- Attempted approach: loaded the saved character with ore (Machine: 35 copper ore, 118 iron ore, Smithing 15) into `Progress` and asked the smithy what it can smelt.
+- Exact error: `copper can 0 locked parts`, `iron can 0 locked parts`; bag 42/40; the smithy showed "Need ore" with both buttons disabled.
+- Root cause: `smeltCan` stopped at the first count that did not fit the bag. With a full bag one bar needs a new slot (100 bars fill five 20-stacks exactly) while the ore it came from still holds its own slot, so one bar never fits, though the whole batch does (the ore slots empty as the bars fill new ones). The label read "Need ore" for any count of 0. `smelt` also added bars through `addGood`, which caps to free room and would have used the ore and lost the bar.
+- Retry reason: n/a (fixed: see progress log).
+- Outcome: Machine can smelt 35 copper and 118 iron; the bag ends at 42.
+- Iteration: 2
+- Attempted approach: a test for a bag with no room at all for any smelt (19 copper ore, full bag), expecting `smeltCan` 0 and `smeltLocked` 'bag'.
+- Exact error: `expected: 0, actual: 19`.
+- Root cause: the test's premise: for one-ore-one-bar recipes the whole stack always fits, since bars take no more slots than the ore did. "Bag full" only matters for the single-bar button.
+- Retry reason: replaced with a check of the button labels and the batch call.
+- Outcome: passed. `tests/mg-smithing-queue.test.js` matched the old call text `smelt(rec.id, false)`; updated to the batch call.
