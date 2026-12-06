@@ -2299,3 +2299,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Previous and Next walk the current filter. Monsters can be sorted by level, health, damage, gold, or name. Gear can be filtered by kind and sorted by power or Smithing. Search waits a moment before redrawing.
 - A creature whose health is at least 2.5× or at most 0.4× the median of similar-level creatures is listed under Gaps. On the live catalog that is Tyrant Rex and Sand Spine Worm.
 - Verification: `npm test` 1384/1384; `npm run build` ok. The guild-master screen was not opened in a browser.
+
+## 2026-12-06 UTC — Gear tabs for weapons, armor, and trinkets
+- On the Gear section, All, Weapons, Armor, and Trinkets are tabs with counts. Rings, necklaces, capes, and spell books are trinkets. Shields, quivers, and worn plate stay under Armor.
+- The kind dropdown only lists kinds in the selected tab, and resets when the chosen kind is not in that tab.
+- Verification: balance, smithing, and stat-override tests passed. Full `npm test` had one flaky Grandiose arsenal miss (`used dive`) that passed on an immediate rerun. `npm run build` ok. The guild-master screen was not opened in a browser.

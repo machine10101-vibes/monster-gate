@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MONSTERS } from '../src/data/catalog.js';
-import { describeBalance } from '../src/admin/balanceAudit.js';
+import { describeBalance, gearGroup } from '../src/admin/balanceAudit.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -80,4 +80,12 @@ test('the balance sheet shows the dossier, the drop quantity, and the gaps list'
   assert.match(bal, /data-bal="step"/);
   assert.match(bal, /id="bal-sort"/);
   assert.match(bal, /setTimeout\(\(\) => drawSelection\(\), 80\)/);
+  assert.match(bal, /data-bal="gear-tab"/);
+  assert.match(bal, /Trinkets/);
+  assert.equal(gearGroup(GEAR.find((g) => g.type === 'weapon')), 'weapon');
+  assert.equal(gearGroup(GEAR.find((g) => g.slot === 'chest')), 'armor');
+  assert.equal(gearGroup(GEAR.find((g) => g.slot === 'ring')), 'trinket');
+  assert.equal(gearGroup(GEAR.find((g) => g.slot === 'neck')), 'trinket');
+  assert.equal(gearGroup(GEAR.find((g) => g.slot === 'cape')), 'trinket');
+  assert.equal(gearGroup(GEAR.find((g) => g.slot === 'shield')), 'armor');
 });

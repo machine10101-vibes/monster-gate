@@ -10,6 +10,16 @@ import { GOODS } from '../data/gathering.js';
 /** Not a creature. Forge and class kits use these as the gear's "monster". */
 const NOT_CREATURES = new Set(['smith', 'warrior', 'paladin', 'ranger', 'mage', 'starter', 'legend']);
 
+/** Rings, necklaces, capes, and spell books. Worn with armor, not part of a plate set. */
+export const TRINKET_SLOTS = new Set(['ring', 'neck', 'cape', 'book']);
+
+/** Which balance tab a piece belongs on: weapon, armor, or trinket. */
+export function gearGroup(piece) {
+  if (piece?.type === 'weapon') return 'weapon';
+  if (TRINKET_SLOTS.has(piece?.slot)) return 'trinket';
+  return 'armor';
+}
+
 /**
  * Drops that exist in code but not on the editable gear-drop table.
  * The balance sheet still has to show them.

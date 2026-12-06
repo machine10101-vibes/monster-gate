@@ -17,7 +17,7 @@
  */
 import { loadStats, saveStats } from './api.js';
 import { GEAR_BONUS_FIELDS, GEAR_FIELDS, GEAR_REQ_FIELDS, MONSTER_FIELDS, describeStatChanges, sanitizeStatOverrides, countStatOverrides, countStatDefaults } from '../../supabase/functions/_shared/statBounds.js';
-import { describeBalance } from './balanceAudit.js';
+import { describeBalance, gearGroup } from './balanceAudit.js';
 import { esc } from './view.js';
 
 const PAGE = 60;
@@ -71,7 +71,8 @@ function loadCatalog() {
         // The Smithing level to see and forge it: only pieces the forge makes have one.
         const forged = !g.found && Object.keys(g.recipe || {}).length > 0;
         if (forged) base.reqSmith = Number(g.reqSmith) || 1;
-        return { id: g.id, name: g.name, type: g.type === 'weapon' ? 'weapon' : 'armor', sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base, dossier: sheet.gear[g.id] };
+        const group = gearGroup(g);
+        return { id: g.id, name: g.name, type: group, sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base, dossier: sheet.gear[g.id] };
       });
       const names = new Map(cat.MONSTERS.map((m) => [m.id, m.name]));
       const monsterThumb = new Map(monsters.map((m) => [m.id, m.thumb]));
@@ -379,11 +380,15 @@ export async function mountBalance(stage, session) {
 
   function topHtml() {
     const tabs = SECTIONS.map(([id, label]) => `<button type="button" class="chip${ui.section === id ? ' on' : ''}" data-bal="section" data-v="${id}">${id === 'gaps' ? `Gaps (${cat.gaps.length})` : label}</button>`).join('');
-    const type = ui.section === 'gear'
-      ? `<select id="bal-type" aria-label="Gear type"><option value="all"${ui.type === 'all' ? ' selected' : ''}>All gear</option><option value="weapon"${ui.type === 'weapon' ? ' selected' : ''}>Weapons</option><option value="armor"${ui.type === 'armor' ? ' selected' : ''}>Armor</option></select>`
+    const gearTabs = ui.section === 'gear'
+      ? `<div class="bal-seg bal-gear-tabs" role="tablist" aria-label="Gear">${[['all', 'All'], ['weapon', 'Weapons'], ['armor', 'Armor'], ['trinket', 'Trinkets']].map(([id, label]) => {
+        const n = id === 'all' ? cat.gear.length : cat.gear.filter((g) => g.type === id).length;
+        return `<button type="button" class="chip${ui.type === id ? ' on' : ''}" role="tab" aria-selected="${ui.type === id ? 'true' : 'false'}" data-bal="gear-tab" data-v="${id}">${label} (${n})</button>`;
+      }).join('')}</div>`
       : '';
-    const kinds = ui.section === 'gear'
-      ? [...new Set(cat.gear.map((g) => g.sub).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+    const pool = ui.section === 'gear' ? cat.gear.filter((g) => ui.type === 'all' || g.type === ui.type) : [];
+    const kinds = pool.length
+      ? [...new Set(pool.map((g) => g.sub).filter(Boolean))].sort((a, b) => a.localeCompare(b))
       : [];
     const kind = kinds.length
       ? `<select id="bal-kind" aria-label="Gear kind"><option value="all"${ui.kind === 'all' ? ' selected' : ''}>All kinds</option>${kinds.map((k) => `<option value="${esc(k)}"${ui.kind === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>`
@@ -395,8 +400,8 @@ export async function mountBalance(stage, session) {
       ).map(([id, label]) => `<option value="${id}"${ui.sort === id ? ' selected' : ''}>${label}</option>`).join('')}</select>`
       : '';
     return `<div class="bal-seg">${tabs}</div>
+      ${gearTabs}
       <input id="bal-q" type="search" placeholder="Search name, part, habitat…" value="${esc(ui.q)}" autocomplete="off" spellcheck="false" aria-label="Search" />
-      ${type}
       ${kind}
       ${sort}
       <label class="bal-check"><input id="bal-changed" type="checkbox" ${ui.changedOnly ? 'checked' : ''} /> Changed only</label>
@@ -476,12 +481,6 @@ export async function mountBalance(stage, session) {
       drawSelection();
       return;
     }
-    if (el.id === 'bal-type') {
-      ui.type = el.value;
-      ui.shown = PAGE;
-      drawSelection();
-      return;
-    }
     if (!el.classList.contains('bal-in')) return;
     const { sec, id, f } = el.dataset;
     const base = Number(el.dataset.base);
@@ -545,7 +544,14 @@ export async function mountBalance(stage, session) {
         ui.pane = 'list';
       }
       draw();
-    } else     if (act === 'section') {
+    } else if (act === 'gear-tab') {
+      ui.type = btn.dataset.v;
+      const still = ui.type === 'all' || cat.gear.some((g) => g.type === ui.type && g.sub === ui.kind);
+      if (!still) ui.kind = 'all';
+      ui.shown = PAGE;
+      ui.pane = 'list';
+      draw();
+    } else if (act === 'section') {
       ui.section = btn.dataset.v;
       if (ui.section === 'monsters' && !['level', 'hp', 'dmg', 'gold', 'name'].includes(ui.sort)) ui.sort = 'level';
       if (ui.section === 'gear' && !['', 'name', 'power', 'smith'].includes(ui.sort)) ui.sort = '';

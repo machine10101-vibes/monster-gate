@@ -829,8 +829,9 @@ tr:hover { background:rgba(231,197,106,.055); }
 /* Balance tab: a list of cards with their 3D renders, an editor for the selected one, a save bar that stays in view. */
 .balance-root { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .bal-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; }
-.bal-seg { display: flex; gap: 6px; }
+.bal-seg { display: flex; gap: 6px; flex-wrap: wrap; }
 .bal-seg .chip { width: auto; flex: none; padding: 0 16px; min-height: 40px; }
+.bal-gear-tabs { flex-basis: 100%; }
 .bal-top input[type=search], .bal-top select { flex: 1 1 180px; min-width: 0; min-height: 40px; padding: 8px 10px; color: #f2f0ed; background: #131017; border: 1px solid rgba(124,114,102,.5); border-radius: 8px; }
 .bal-top select { flex: 0 1 140px; }
 .bal-check { color: #b5aea5; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; min-height: 40px; }
