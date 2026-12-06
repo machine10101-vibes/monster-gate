@@ -4,7 +4,9 @@ import { STORAGE_PAGE_SLOTS, STORAGE_TABS, STORAGE_TAB_NAME_MAX } from '../syste
 import { splitStacks, stackMaxOf } from '../systems/stacks.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { amountEntries, closeItemMenu, openItemMenu } from './itemMenu.js';
-import { bindItemTip, hideItemTip, specTip } from './itemTip.js';
+import { bindItemTip, hideItemTip, plainTip, specTip } from './itemTip.js';
+import { iconCanvas } from './icons.js';
+import { keptInBag } from '../systems/bagKit.js';
 
 const POTIONS = [
   { id: 'potion', name: 'Small Health Potion', held: 'potion' },
@@ -19,6 +21,9 @@ const TYPES = [
   ['gear', 'Gear'],
   ['potion', 'Potions'],
 ];
+/** The carried side also lists kit the box cannot take, so it shows everything the bag shows. */
+const BAG_TYPES = [...TYPES, ['kit', 'Kept']];
+const KEPT_NOTE = 'Stays in your bag. The storage box takes gathered goods, parts, gear and potions.';
 
 const THUMB = 64;
 /** The stack being dragged: { from: 'bag' | 'box', k, id, n, src? }. Read by every drop target. */
@@ -29,6 +34,7 @@ function isTouch() {
 }
 
 function thumbOf(s) {
+  if (s.k === 'kit') return s.icon ? { icon: s.icon } : { kind: 'held', id: s.held };
   if (s.k === 'good') return { kind: 'good', id: s.id };
   if (s.k === 'part') return { kind: 'material', id: s.id };
   if (s.k === 'potion') return { kind: 'held', id: s.id === 'manapotion' ? 'manapotion' : 'potion' };
@@ -37,10 +43,23 @@ function thumbOf(s) {
 }
 
 function labelOf(s) {
+  if (s.k === 'kit') return s.name;
   if (s.k === 'good') return GOODS[s.id]?.name || s.id;
   if (s.k === 'part') return MATERIALS[s.id]?.name || s.id;
   if (s.k === 'potion') return POTIONS.find((i) => i.id === s.id)?.name || s.id;
   return GEAR.find((g) => g.id === s.id)?.name || s.id;
+}
+
+/** A thumbnail canvas, or a menu icon for kit drawn as an icon (the Tome). */
+function thumbCanvas(spec, px) {
+  if (!spec.icon) return renderThumb(spec, px);
+  const c = document.createElement('canvas');
+  c.width = px;
+  c.height = px;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(iconCanvas(spec.icon), px / 6, px / 6, (px * 2) / 3, (px * 2) / 3);
+  return c;
 }
 
 /** What the hunter carries, one entry per visible stack (20 to a stack, arrows 99), with the item's whole count in `total`. */
@@ -58,6 +77,8 @@ function collect(game) {
     const total = game.items.find((i) => i.id === it.id)?.count | 0;
     if (total) stacks('potion', it.id, total);
   }
+  // Everything else the bag lists (weapons, tools, torches, stones, the Tome) stays in the bag.
+  for (const it of keptInBag(game)) out.push({ k: 'kit', id: it.id, n: it.n, total: it.n, name: it.name, held: it.held, icon: it.icon, kept: true });
   return out;
 }
 
@@ -126,14 +147,14 @@ export function mountStorage(body, game) {
   };
 
   /** One free-floating item: a render with its count in the corner, in an invisible fixed cell. */
-  function itemCell(spec, { n, name, extra, payload, primary, entries }) {
+  function itemCell(spec, { n, name, extra, payload, primary, entries, kept }) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'fl-cell';
-    const tip = () => specTip(spec, name, n, pr);
+    b.className = 'fl-cell' + (kept ? ' kept' : '');
+    const tip = () => (kept ? plainTip({ name, sub: KEPT_NOTE }) : specTip(spec, name, n, pr));
     bindItemTip(b, tip);
     b.setAttribute('aria-label', n > 1 ? `${name}, ${n}` : name);
-    const canvas = renderThumb(spec, THUMB);
+    const canvas = thumbCanvas(spec, THUMB);
     b.appendChild(canvas);
     if (n > 1) {
       const i = document.createElement('i');
@@ -158,7 +179,7 @@ export function mountStorage(body, game) {
         menu(r.left + r.width / 2, r.bottom - 6);
       } else primary();
     });
-    if (!touch) {
+    if (!touch && !kept) {
       b.draggable = true;
       b.addEventListener('dragstart', (e) => {
         closeItemMenu();
@@ -177,17 +198,17 @@ export function mountStorage(body, game) {
     return b;
   }
 
-  function typeChips(items, active, pick) {
+  function typeChips(items, active, pick, types = TYPES) {
     const row = document.createElement('div');
     row.className = 'fl-types';
-    for (const [id, label] of TYPES) {
+    for (const [id, label] of types) {
       const of = id === 'all' ? items : items.filter((s) => s.k === id);
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'fl-chip' + (id === active ? ' on' : '');
       b.title = `Show ${label.toLowerCase()}`;
       if (of[0]) {
-        const c = renderThumb(thumbOf(of[0]), THUMB);
+        const c = thumbCanvas(thumbOf(of[0]), THUMB);
         c.className = 'fl-chip-pic';
         b.appendChild(c);
       } else if (id === 'all') {
@@ -359,17 +380,29 @@ export function mountStorage(body, game) {
     lh.className = 'fl-title';
     lh.textContent = `Carried · ${pr.bagSlotsUsed()} slots`;
     left.appendChild(lh);
-    left.appendChild(typeChips(carried, bagType, (id) => { bagType = id; }));
+    left.appendChild(typeChips(carried, bagType, (id) => { bagType = id; }, BAG_TYPES));
     const bagGrid = document.createElement('div');
     bagGrid.className = 'fl-grid bag';
     const shownBag = carried.filter((s) => (bagType === 'all' || s.k === bagType) && matchesQuery(s, query));
     if (!shownBag.length) {
       const p = document.createElement('p');
       p.className = 'bag-empty';
-      p.textContent = carried.length ? 'Nothing here matches.' : 'You are carrying nothing to store.';
+      p.textContent = carried.length ? 'Nothing here matches.' : 'You are carrying nothing.';
       bagGrid.appendChild(p);
     }
     for (const it of shownBag) {
+      if (it.kept) {
+        const keep = () => game.hud.toast(`${it.name} stays in your bag`, 1600);
+        bagGrid.appendChild(itemCell(thumbOf(it), {
+          n: it.n,
+          name: it.name,
+          extra: 'Kept',
+          kept: true,
+          primary: keep,
+          entries: () => [{ verb: 'Stays in your bag', item: it.name, muted: true }],
+        }));
+        continue;
+      }
       bagGrid.appendChild(itemCell(thumbOf(it), {
         n: it.n,
         name: it.name,

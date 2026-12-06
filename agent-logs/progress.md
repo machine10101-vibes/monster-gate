@@ -2179,3 +2179,12 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Render World 1: deploy `dep-dcaeqr8u01pc73ct73ng`; `/healthz` returns `ok: true`, build `0f4432b1eb55`.
 - No database migration or edge function change in this PR.
 - Not checked: monstergate.online not loaded from this container (egress proxy refuses the host).
+
+## 2026-12-06 UTC — Storage vault shows everything the bag shows
+- User report: "items I see in my inventory that I don't see in my inventory when I open my storage vault".
+- Cause 1: the vault's Carried panel listed only what the box can take (goods, parts, gear, potions). The bag also shows hotbar kit (starter weapons, pickaxe, axe, hammer, bow, throwing stones, torches) and the Tools tab (Teleportation Tome, Carving knife, fishing pole, tinderbox, earned fishing tools). A browser comparison on a local World 1 found 15 bag items missing from the vault.
+- Cause 2: Holy Dust and Demon Ash (knight drops) were missing from `MATERIAL_ORDER`, so they showed in neither the bag nor the vault and could not be stored, although saves kept them.
+- Fix: `src/systems/bagKit.js` (new) holds the bag's kit lists (`carriedKit`, `bagTools`, `keptInBag`); `src/ui/bag.js` builds its Bag and Tools entries from it; `src/ui/storage.js` lists the kit in Carried, dimmed, tagged "Kept", under a new "Kept" filter, not draggable; a click says it stays in the bag. Holy Dust and Demon Ash added to `MATERIAL_ORDER`. Torches and stones stay unstorable: their counts refill each session and are not saved, so storing them would need a save format change (not made).
+- Verified (all run): `node --test --test-timeout=60000 tests/*.js server/tests/*.test.js` 1354/1354 (new `tests/vault-matches-bag.test.js` 5/5); `cd server && npm test` 152/152; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser on a local World 1: bag and vault both list 21 items, none only in one; Holy Dust deposited (3 → 2 carried, 1 in the box); a kept item is not draggable and toasts "Hunter Blade stays in your bag"; every thumbnail drew; no page errors.
+- Not verified by hand: movement, attack, evade, quest and village (UI-only change; covered by the test suite).
+- No database or save format change. Not live: on branch `ccr-81a4e261-p4hmfr`.

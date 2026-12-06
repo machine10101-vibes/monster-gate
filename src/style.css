@@ -6567,6 +6567,8 @@ html:has(#panel:not(.hidden)) #debug-badge {
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation;
 }
 .fl-cell.empty { cursor: default; }
+.fl-cell.kept { cursor: default; opacity: 0.55; }
+.fl-cell.kept .fl-tag { color: #c9c2b4; }
 .fl-cell canvas { width: 46px; height: 46px; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55)); }
 .fl-cell:not(.empty):hover { background: rgba(255, 255, 255, 0.08); }
 .fl-cell:focus-visible { outline: 2px solid #ffd23f; }
