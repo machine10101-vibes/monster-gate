@@ -2122,3 +2122,12 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Render World 1: deploy `dep-dcad6e8u01pc73cnn7cg` live at 03:16:43 UTC; `/healthz` returns `ok: true`, build `217be3ffbe04`.
 - No database migration and no edge function change.
 - Not checked: monstergate.online was not loaded from this container (the egress proxy refuses the host).
+
+## 2026-12-06 UTC — Gear and monster damage fit the larger health pools; dragonite 3-5 min
+- User request: "make dragonite 3-5 minutes and rescale gear and monsters".
+- Dragonite: a mined dragonite rock now waits 3 to 5 minutes on World 1, picked fresh each time (`respawn: 180`, `respawnMax: 300` in `src/data/specialOres.js`; World 1 `NODE_RESPAWN_MAX`, `nodeRandom`). Other ores unchanged.
+- Gear and talents: every flat max-health bonus ×10 (one old point of health counts as one Stamina level): armor pieces and necklaces, metal and monster set bonuses, capes, enchantments (cap 16 → 160), and every talent that adds health (in data and in `skillcast.js`). Descriptions updated; the old "(N hearts)" wording removed.
+- Monsters: every World 1 blow (ordinary, special, falling spike) is multiplied by `monsterDamageScale(level)` = (20 + 10·(L−1)) / (20 + (L−1)/2), L = monster level capped at 99, before armor and Defense (`src/data/combatStats.js`, `server/world.js` `hurtByMonster`). A fight takes about as many blows to lose as before the Stamina update: level 1 ×1 (slime still 2), level 3 ×1.9, level 15 ×5.9, level 45 ×10.9, level 99+ ×14.5. The bestiary's Attack shows the scaled blow. Admin monster overrides still apply (their levels feed the scale).
+- Not changed: PvP damage between hunters; the developer-only local hunt (client-side monster AI) still uses unscaled blows.
+- Verified (all run): `node --test --test-timeout=60000 tests/*.js server/tests/*.test.js` 1340/1340 plus new `server/tests/dragonite-wait.test.js` 1/1 (new `tests/balance-rescale.test.js`; world, cape and necklace tests updated); `cd server && npm test` 147/147; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser on a local World 1: Rimefur Mantle took a new hunter from 20 to 120 max health; a level-1 slime hit for 2, a level-3 boar for 6 (was 3), each confirmed by World 1's `monster_hit`. World 1 test: dragonite down 180 / 240 / 300 s for rolls 0 / 0.5 / 1. No page errors.
+- No database or save format change. Not live: on branch `ccr-81a4e261-p4hmfr`.

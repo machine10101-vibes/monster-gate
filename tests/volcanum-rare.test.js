@@ -60,7 +60,7 @@ test('a Necklace slot: worn for its bonus and defense, shown on the hunter onlin
   p.toggleWear('volcanumheart');
   assert.equal(p.worn('volcanumheart'), true);
   assert.equal(p.defense, before.def + 3);
-  assert.equal(p.bonusHp, before.hp + 6);
+  assert.equal(p.bonusHp, before.hp + 60);
   assert.equal(p.armorLook().neck, 'volcanumheart', 'the look names the necklace itself');
   // Too low a level: it cannot be put on.
   const q = new Progress();
