@@ -1,5 +1,5 @@
 import { VoxelModel, RNG, hash3, shade, mix, clamp } from '../engine/voxel.js';
-import { J, bundle, cyl, blob } from './models.js';
+import { J, bundle, cyl, blob, leafColor } from './models.js';
 
 /**
  * Voxel trees for the woodcutting types that had no model of their own.
@@ -81,8 +81,7 @@ function buildCanopy(s, seed, rng) {
   const pal = s.leaves;
   const colorFn = (x, y, z, d) => {
     const t = clamp(y / 12, 0, 1);
-    const idx = clamp(Math.floor(t * 3.2 + (hash3(x, y, z, seed + 5) - 0.5) * 1.8 + (d || 0) * 0.4), 0, 3);
-    return J(shade(pal[idx], 0.8 + t * 0.28), x, y, z, seed, 0.05);
+    return leafColor(pal, x, y, z, seed, t, d || 0);
   };
   const glow = s.glow;
   const leaf = (F, cx, cy, cz, rx, ry, rz, sd, noise = 0.5) => {
@@ -227,8 +226,7 @@ export function buildWorldheart(seed = 1) {
   const pal = [0x5a9a3a, 0x7ab44a, 0xa8cc5a, 0xe8d86a];
   const colorFn = (x, y, z) => {
     const t = clamp(y / 16, 0, 1);
-    const idx = clamp(Math.floor(t * 3.4 + (hash3(x, y, z, seed + 5) - 0.5) * 1.6), 0, 3);
-    return J(shade(pal[idx], 0.82 + t * 0.25), x, y, z, seed, 0.05);
+    return leafColor(pal, x, y, z, seed, t);
   };
   const motes = (x, y, z) => (hash3(x, y, z, seed + 31) < 0.07 ? 0xfff2b0 : null);
   const lobes = [[15, 9, 15, 12, 6, 12], [8, 7, 10, 7, 5, 7], [22, 7, 19, 7, 5, 7], [12, 8, 22, 7, 4.5, 6], [19, 8, 8, 6.5, 4.5, 7], [15, 14, 15, 8, 4, 8]];
