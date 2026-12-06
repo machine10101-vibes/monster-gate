@@ -905,38 +905,63 @@ export class Progress {
   }
 
   /** How many times a smelt recipe can run with the current bag. */
+  /** How many of a smelt the bag's ore and coal cover, before the Smithing level and bag room are counted. */
+  smeltHave(id) {
+    const rec = SMELTS[id];
+    if (!rec) return 0;
+    return rec.ins.reduce((n, [good, need]) => Math.min(n, Math.floor(this.good(good) / need)), 999);
+  }
+
+  /** True when smelting n of a recipe leaves a bag that fits (the ore it uses up frees its slots too). */
+  smeltFits(id, n) {
+    const rec = SMELTS[id];
+    if (!rec || n < 1) return false;
+    const goods = {};
+    for (const [good, need] of rec.ins) goods[good] = -need * n;
+    goods[rec.out] = (goods[rec.out] || 0) + rec.n * n;
+    return this.wouldFit({ goods });
+  }
+
+  /**
+   * The most of a smelt that can run now. Bars can need a new slot before the ore they come from empties
+   * its own, so a full bag may refuse one bar yet take a larger batch: every count is tried, not only the
+   * smallest.
+   */
   smeltCan(id) {
     const rec = SMELTS[id];
     if (!rec) return 0;
     if ((rec.level | 0) > this.level('smithing')) return 0;
-    const byIng = rec.ins.reduce((n, [good, need]) => Math.min(n, Math.floor(this.good(good) / need)), 999);
-    let n = 0;
-    while (n < byIng) {
-      const goods = {};
-      for (const [good, need] of rec.ins) goods[good] = -need * (n + 1);
-      goods[rec.out] = rec.n * (n + 1);
-      if (!this.wouldFit({ goods })) break;
-      n += 1;
-    }
-    return n;
+    const have = this.smeltHave(id);
+    for (let n = have; n >= 1; n--) if (this.smeltFits(id, n)) return n;
+    return 0;
   }
 
   smeltLocked(id) {
     const rec = SMELTS[id];
     if (!rec) return 'unknown';
     if ((rec.level | 0) > this.level('smithing')) return `smith:${rec.level}`;
-    if (this.smeltCan(id) < 1) return 'parts';
+    if (this.smeltHave(id) < 1) return 'parts';
+    if (this.smeltCan(id) < 1) return 'bag';
     return '';
   }
 
-  /** Run a named smelt. Pass `all` to drain the bag. */
-  smelt(id, all = false) {
+  /**
+   * Run a named smelt. Pass `all` to drain the bag. `batch` is how many bars a running batch still has to make,
+   * this one included: the step goes ahead when the whole rest of the batch fits, even if one bar alone would not.
+   */
+  smelt(id, all = false, batch = 0) {
     const rec = SMELTS[id];
-    const can = this.smeltCan(id);
-    const n = all ? can : Math.min(1, can);
-    if (!rec || n < 1) return 0;
+    if (!rec || (rec.level | 0) > this.level('smithing')) return 0;
+    let n = 0;
+    if (all) n = this.smeltCan(id);
+    else if (batch > 1) n = this.smeltHave(id) >= batch && this.smeltFits(id, batch) ? 1 : 0;
+    else n = this.smeltHave(id) >= 1 && this.smeltFits(id, 1) ? 1 : 0;
+    if (n < 1) return 0;
     for (const [good, need] of rec.ins) this.takeGood(good, need * n);
-    this.addGood(rec.out, rec.n * n);
+    // Room was checked above for the whole batch: the bars go in even while the ore still holds its slot
+    // (addGood would cap them to free room and lose the ore already used).
+    this.data.goods[rec.out] = this.good(rec.out) + rec.n * n;
+    this.save();
     if (rec.xp > 0) this.addXp('smithing', rec.xp * n);
     this.act('smelt', n * rec.n, id);
     return n * rec.n;

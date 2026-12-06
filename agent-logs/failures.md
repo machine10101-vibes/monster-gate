@@ -1189,6 +1189,22 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Retry reason: loaded the global Playwright with `createRequire` and copied the character-entry steps from `agent-logs/monster-dice-shots/probe-monster.mjs`.
 - Outcome: passed (see progress log).
 
+## 2026-12-06 UTC — Smithy will not smelt with ore in the bag (user report)
+- Timestamp: 2026-12-06
+- Task: "Even though I have ore the smith it's not letting me smith the bars the button is greyed out".
+- Iteration: 1
+- Attempted approach: loaded the saved character with ore (Machine: 35 copper ore, 118 iron ore, Smithing 15) into `Progress` and asked the smithy what it can smelt.
+- Exact error: `copper can 0 locked parts`, `iron can 0 locked parts`; bag 42/40; the smithy showed "Need ore" with both buttons disabled.
+- Root cause: `smeltCan` stopped at the first count that did not fit the bag. With a full bag one bar needs a new slot (100 bars fill five 20-stacks exactly) while the ore it came from still holds its own slot, so one bar never fits, though the whole batch does (the ore slots empty as the bars fill new ones). The label read "Need ore" for any count of 0. `smelt` also added bars through `addGood`, which caps to free room and would have used the ore and lost the bar.
+- Retry reason: n/a (fixed: see progress log).
+- Outcome: Machine can smelt 35 copper and 118 iron; the bag ends at 42.
+- Iteration: 2
+- Attempted approach: a test for a bag with no room at all for any smelt (19 copper ore, full bag), expecting `smeltCan` 0 and `smeltLocked` 'bag'.
+- Exact error: `expected: 0, actual: 19`.
+- Root cause: the test's premise: for one-ore-one-bar recipes the whole stack always fits, since bars take no more slots than the ore did. "Bag full" only matters for the single-bar button.
+- Retry reason: replaced with a check of the button labels and the batch call.
+- Outcome: passed. `tests/mg-smithing-queue.test.js` matched the old call text `smelt(rec.id, false)`; updated to the batch call.
+
 ## 2026-12-06 UTC — Gear and monster rescale, dragonite wait (user request)
 - **Task:** dragonite rocks wait 3-5 minutes; rescale gear health and monster damage to the larger health pools.
 - **Iteration 1 — attempted approach:** scale World 1 monster blows by level in `hurtByMonster`, ×10 gear/cape/enchant/talent health in data, then `npm test`. **Exact error:** the run never finished (moved to background after 600 s, still running at 20 min); `node --test --test-timeout=30000 server/tests/world.test.js` then showed `not ok 7 - server drives a monster after its client controller stalls and resolves one attack`, `not ok 34 - World 1 normal and boss strikes use the exact armor from the selected hunter`, `error: 'test timed out after 30000ms'`. **Root cause:** both tests held the old unscaled hit numbers (boar 4 → 16 hp left; armored 61 / 78); test 34 then awaited a `monster_hit` frame that never matched, and with no per-test timeout `npm test` hangs instead of failing. **Retry reason:** expected values now come from `monsterHitDamage`/`mitigatedDamage` (6 and 89 / 117), the hunter in test 34 has 1000 health, and full runs use `--test-timeout=60000`. **Outcome:** 1340/1340.
