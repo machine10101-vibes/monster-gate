@@ -2228,3 +2228,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 **Persistence:** no schema or save format change (recipes and gear ids are data; World 1 learns the new gear ids from the shared catalog). `npm run test:persistence` not run.
 **Deploy note:** not live; on branch `ccr-80cef709-3xdis5` with the two earlier unpublished commits. World 1 must be redeployed with it (no `[skip render]`): it shares the catalog (held weapon of each hunter) and the effect check. Until then an old World 1 drops the new procs and afflictions for other hunters, as it dropped afflictions before.
 **Changes existing players will notice:** monster gear they have parts for now also needs bars.
+**Commit:** `d2d3c6b3` on `ccr-80cef709-3xdis5`, pushed. Not merged, not deployed.
