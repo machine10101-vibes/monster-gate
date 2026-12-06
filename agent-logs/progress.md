@@ -2171,3 +2171,11 @@ Two real browser clients against a local World 1 (Playwright, software rendering
 - Not changed: PvP damage between hunters; the developer-only local hunt (client-side monster AI) still uses unscaled blows.
 - Verified (all run): `node --test --test-timeout=60000 tests/*.js server/tests/*.test.js` 1340/1340 plus new `server/tests/dragonite-wait.test.js` 1/1 (new `tests/balance-rescale.test.js`; world, cape and necklace tests updated); `cd server && npm test` 147/147; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser on a local World 1: Rimefur Mantle took a new hunter from 20 to 120 max health; a level-1 slime hit for 2, a level-3 boar for 6 (was 3), each confirmed by World 1's `monster_hit`. World 1 test: dragonite down 180 / 240 / 300 s for rolls 0 / 0.5 / 1. No page errors.
 - No database or save format change. Not live: on branch `ccr-81a4e261-p4hmfr`.
+
+## 2026-12-06 UTC — Published: PR 453 (gear health ×10, monster damage by level, dragonite 3-5 min)
+- Merged latest `main` (PRs 451 and 452) into `ccr-81a4e261-p4hmfr` first; only the agent logs conflicted (both sides kept). Their migrations (`keep_world1_awake`, `uncapped_gold_and_earn_mirror`) were already applied in Supabase. On the merged tree: `node --test --test-timeout=60000 tests/*.js server/tests/*.test.js` 1349/1349, `cd server && npm test` 152/152, `npx vite build` ok, `node server/scripts/smoke.mjs` ok.
+- PR 453 CI: test-and-build, verify and "Verify pull requests" passed; Supabase Preview skipped; verify-xp-persistence did not run (no persistence files changed). Merged as `0f4432b1`.
+- GitHub Pages: "Build and publish GitHub Pages" and "World 1 production verification" succeeded for `0f4432b1`.
+- Render World 1: deploy `dep-dcaeqr8u01pc73ct73ng`; `/healthz` returns `ok: true`, build `0f4432b1eb55`.
+- No database migration or edge function change in this PR.
+- Not checked: monstergate.online not loaded from this container (egress proxy refuses the host).
