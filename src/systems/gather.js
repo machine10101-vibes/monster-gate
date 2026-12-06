@@ -6,7 +6,7 @@ import { meshFrom } from '../entities/humanoid.js';
 import { toonMaterial } from '../engine/materials.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
 import { INVENTORY_FULL } from './stacks.js';
-import { isWorldOnline } from '../net/worldPlay.js';
+import { noteLoot } from '../ui/lootFeed.js';
 import { splitTraining } from '../data/combatStats.js';
 import { voiceAt } from '../net/hunterSound.js';
 import { clockEvents, sparkDice } from '../engine/sparkDice.js';
@@ -369,7 +369,6 @@ export class Gathering {
     const g = this.game;
     const rock = ROCKS[s.node.type];
     const n = s.node;
-    const online = g.mmo?.marketReady;
     if (!n.ready) {
       this.cancel();
       return;
@@ -378,16 +377,36 @@ export class Gathering {
     playGatherFx(g, 'mine', g.player, { node: n });
     g.shake(0.06);
     gatherSound(g.audio, 'mine');
-    // Every visible impact is one ore roll. World 1 rolls on the server; solo rolls locally.
-    if (online) {
+    // Every visible impact is one ore roll. World 1 rolls on the server; only the developer-only local hunt rolls here.
+    const mode = this.gatherMode();
+    if (mode === 'online') {
       this.gatherOnline(s);
       return;
     }
+    if (mode !== 'local') return;
     if (!oreStrikeSucceeds(rock.base, lvl)) {
       if (Math.random() < 0.35) g.hud.toast('You swing your pick at the rock.', 700);
       return;
     }
     this.mined(s, rock, n);
+  }
+
+  /**
+   * Who settles a stroke: 'online' (World 1 rolls it, grants it with its loot card, and holds the node down for its
+   * respawn time on every screen), 'local' (the developer-only local hunt), or 'wait' (a signed-in hunt whose World 1
+   * link is not ready). A hunt never grants a gathered good on its own screen: that gave the good with no loot card
+   * and left World 1's node full, so the next update put the rock or tree straight back.
+   */
+  gatherMode() {
+    const g = this.game;
+    if (g.mmo?.marketReady) return 'online';
+    if (g.localHunt?.()) return 'local';
+    const now = Date.now();
+    if (now - (this.waitToastAt || 0) > 2500) {
+      this.waitToastAt = now;
+      g.hud.toast('Reconnecting to World 1…', 1600);
+    }
+    return 'wait';
   }
 
   gatherOnline(s, catchId = null) {
@@ -445,6 +464,7 @@ export class Gathering {
     const added = this.bagGood(rock.ore, 1, n.x, n.y + 0.9, n.z);
     if (added) {
       if (g.bounties?.onGather(rock.ore, 1) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
+      noteLoot('good', rock.ore, added);
       g.hud.toast(`You manage to mine some ${n.type}.`, 1800);
       g.hud.floatText(...g.screenOf(P.x, P.y + 3.7, P.z), `+1 ${GOODS[rock.ore].name}`, 'gold');
     }
@@ -485,10 +505,12 @@ export class Gathering {
     playGatherFx(g, 'chop', g.player, { node: n });
     g.shake(0.05);
     gatherSound(g.audio, 'chop');
-    if (g.mmo?.marketReady) {
+    const mode = this.gatherMode();
+    if (mode === 'online') {
       if (Math.random() <= chopChance(tree, lvl)) this.gatherOnline(s);
       return;
     }
+    if (mode !== 'local') return;
     if (Math.random() > chopChance(tree, lvl)) {
       if (Math.random() < 0.35) g.hud.toast(`You swing your axe at the ${tree.name.toLowerCase()}.`, 700);
       return;
@@ -502,6 +524,7 @@ export class Gathering {
     const added = this.bagGood(tree.log, 1, n.x, n.y + 1.2, n.z);
     if (added) {
       if (g.bounties?.onGather(tree.log, 1) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
+      noteLoot('good', tree.log, added);
       g.hud.toast(`You get some ${GOODS[tree.log].name.toLowerCase()}.`, 1800);
       g.hud.floatText(...g.screenOf(P.x, P.y + 3.7, P.z), `+1 ${GOODS[tree.log].name}`, 'gold');
     }
@@ -1025,17 +1048,19 @@ export class Gathering {
 
   caught(s, sp, tx, tz) {
     const g = this.game;
-    if (g.mmo?.marketReady) {
+    const mode = this.gatherMode();
+    if (mode === 'online') {
       if (!sp.ready) { this.cancel(); return; }
       this.gatherOnline(s, s.fish?.id);
       return;
     }
-    if (isWorldOnline(globalThis.location?.search || '')) return;
+    if (mode !== 'local') return;
     const P = g.player.pos;
     const fish = s.fish;
     const added = this.bagGood(fish.id, 1, tx, sp.y + 0.3, tz);
     if (added) {
       g.applyJournal?.(g.journal?.onGather(fish.id, added));
+      noteLoot('good', fish.id, added);
       if (g.bounties?.onGather(fish.id, added) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
       g.hud.toast(fish.catchText, 1800);
       g.hud.floatText(...g.screenOf(P.x, P.y + 3.7, P.z), `+1 ${GOODS[fish.id].name}`, 'gold');

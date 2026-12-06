@@ -2068,3 +2068,13 @@ Two real browser clients against a local World 1 (Playwright, software rendering
   - Other hunters' health bars: the 999 limit raised to 5000, matching World 1 and the save cap.
 - Verified (all run): `npm test` 1317/1317 (new `tests/health-scaling.test.js`; `tests/potions.test.js` updated to the new strengths); `npx vite build` ok; `cd server && npm test` 147/147; `node server/scripts/smoke.mjs` ok. Browser on local World 1 (attached): a hunter with Stamina 45 and saved health 28 entered at 460/460 (no gear on the test hunter); a mid-hunt restore kept 28; a Small potion took 100 → 192 and the HUD read "192 / 460". Unattached run: Small 92, Medium 161, Large 230, Great 345, Cooked sturgeon 166 at 460 max. No page errors. `npm run test:persistence` not run: no persistence code or save format changed.
 - Not changed: gear max-health bonuses (+4 to +16) and monster damage were not rescaled to the larger pool; left for the user to decide.
+
+## 2026-12-06 UTC — Mining: loot card back, rocks wait by ore level
+- User report: mined ore arrives but the loot card (3D item, name and amount on the left) does not show; a mined rock comes straight back; the wait should grow with the ore.
+- Cause: when the World 1 link was not ready (`g.mmo.marketReady` false), mining, woodcutting and fishing were settled on the hunter's own screen: the good was bagged with no loot card and World 1 never knew, so its next node update showed the rock ready again. The World 1 path itself already showed the card and held each rock for its time.
+- Changes:
+  - `src/systems/gather.js`: `gatherMode()`: World 1 settles every stroke; a signed-in hunt whose link is not ready gets "Reconnecting to World 1…" and nothing is granted; only the developer-only local hunt (`localHunt()`) gathers locally, and it now shows the loot card too.
+  - One ore wait table: World 1's `NODE_RESPAWN` reads each rock's `respawn` (`src/data/metals.js`), which now matches what World 1 used: copper 11 s, iron 16, coal 22, mithril 36, adamite 48, rune 50, titanium 60, platinum 70, dragonite 90.
+  - `tests/mining-world1.test.js`.
+- Verified (all run): `npm test` 1319/1319; `cd server && npm test` 147/147; `npx vite build` ok; `node server/scripts/smoke.mjs` ok. Browser on a local World 1, real swing at the Greyrock Pit: "Copper ore x 1" card shown, the rock down for 11.2 s; with the World 1 link closed mid-hunt: no ore, the rock stayed, "Reconnecting to World 1…" shown. No page errors.
+- Not known: why the user's World 1 link was not ready while mining; the new toast will show when it happens.
