@@ -6,7 +6,7 @@
 import { loadStats, saveStats } from './api.js';
 import { cleanSpawns, describeStatChanges, sanitizeStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
 import { esc } from './view.js';
-import { chartLabels, loadSpawnChart } from './spawnChart.js';
+import { chartLabels, loadCasGround, loadSpawnChart, paintSpawnDetail } from './spawnChart.js';
 
 const PAGE = 80;
 
@@ -78,6 +78,19 @@ export function clampSpawnView(view) {
   };
 }
 
+/** One world unit is the same number of pixels across and down, matching the map panel. */
+export function squareSpawnView(view, panelW, panelH) {
+  const aspect = Math.max(panelW, 1) / Math.max(panelH, 1);
+  let w = view.w;
+  let h = view.h;
+  if (w / h > aspect) h = w / aspect;
+  else w = h * aspect;
+  let next = clampSpawnView({ cx: view.cx, cz: view.cz, w, h });
+  if (next.w < w - 0.01) next = clampSpawnView({ ...next, h: next.w / aspect });
+  else if (next.h < h - 0.01) next = clampSpawnView({ ...next, w: next.h * aspect });
+  return next;
+}
+
 /**
  * Zoom toward a world point. The point stays under the cursor.
  * A factor below 1 moves closer.
@@ -143,7 +156,7 @@ export async function mountSpawns(stage, session, stamp) {
   const savedKey = () => JSON.stringify(cleanSpawns(savedDoc.spawns));
   const ui = {
     q: '', zone: 'all', type: 'all', sel: '', shown: PAGE, saving: false, message: '', error: '',
-    place: null, addType: 'slime', addY: 3, view: null, skipMapClick: false,
+    place: null, addType: 'slime', addY: 3, view: null, skipMapClick: false, reading: false, sharp: false,
   };
 
   const dirty = () => savedKey() !== JSON.stringify(cleanSpawns(draft));
@@ -177,8 +190,12 @@ export async function mountSpawns(stage, session, stamp) {
     return rows.length ? rows : live();
   }
 
+  function gridStep(view) {
+    return view.w <= 40 ? 1 : spawnGridStep(view.w);
+  }
+
   function gridCss(view) {
-    const step = spawnGridStep(view.w);
+    const step = gridStep(view);
     const box = spawnViewBox(view);
     const ox = ((Math.ceil(box.minX / step) * step - box.minX) / view.w) * 100;
     const oy = ((Math.ceil(box.minZ / step) * step - box.minZ) / view.h) * 100;
@@ -188,8 +205,11 @@ export async function mountSpawns(stage, session, stamp) {
   }
 
   function viewCaption() {
-    const step = spawnGridStep(ui.view.w);
-    const land = ui.chart ? 'Land map · North is up' : 'Drawing the land…';
+    const step = gridStep(ui.view);
+    const land = ui.reading ? 'Reading this ground…'
+      : ui.sharp ? 'Close ground · North is up'
+        : ui.chart ? 'Land map · North is up'
+          : 'Drawing the land…';
     return `${land} · View ${Math.round(ui.view.w)} by ${Math.round(ui.view.h)} · grid every ${step}`;
   }
 
@@ -210,14 +230,99 @@ export async function mountSpawns(stage, session, stamp) {
     return `<div class="sp-map" data-sp="map" data-min-x="${box.minX}" data-max-x="${box.maxX}" data-min-z="${box.minZ}" data-max-z="${box.maxZ}" role="application" aria-label="Land map. North is up. Scroll to zoom in, drag to move, click empty ground to place a point."><canvas class="sp-chart" data-sp="chart"></canvas><div class="sp-grid" style="background:${gridCss(ui.view)}"></div>${dots}${mark}</div>`;
   }
 
+  function frameRect(map) {
+    const canvas = map?.querySelector?.('.sp-chart') || root.querySelector('.sp-chart');
+    return (canvas || map).getBoundingClientRect();
+  }
+
+  function drawLabels(ctx, w, h) {
+    if (!ui.view || ui.view.w < 700) return;
+    const box = spawnViewBox(ui.view);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    ctx.imageSmoothingEnabled = false;
+    ctx.font = `${Math.max(13, Math.round(15 * dpr))}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = Math.max(3, 4 * dpr);
+    ctx.strokeStyle = 'rgba(12, 10, 8, 0.88)';
+    ctx.fillStyle = '#f4efe4';
+    for (const label of chartLabels()) {
+      const px = ((label.x - box.minX) / ui.view.w) * w;
+      const py = ((label.z - box.minZ) / ui.view.h) * h;
+      if (px < 8 || py < 8 || px > w - 8 || py > h - 8) continue;
+      ctx.strokeText(label.name, px, py);
+      ctx.fillText(label.name, px, py);
+    }
+  }
+
+  let detailToken = 0;
+
+  function scheduleSharpen() {
+    const token = ++detailToken;
+    clearTimeout(ui.detailTimer);
+    ui.detailTimer = setTimeout(() => { void sharpen(token); }, 200);
+  }
+
+  async function sharpen(token) {
+    const canvas = root.querySelector('.sp-chart');
+    const chart = ui.chart;
+    if (!canvas || !chart || !ui.view || token !== detailToken) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 8 || ui.view.w / rect.width >= chart.scale) {
+      ui.sharp = false;
+      return;
+    }
+    const box = spawnViewBox(ui.view);
+    const long = 320;
+    const dw = ui.view.w >= ui.view.h ? long : Math.max(8, Math.round(long * (ui.view.w / ui.view.h)));
+    const dh = ui.view.h >= ui.view.w ? long : Math.max(8, Math.round(long * (ui.view.h / ui.view.w)));
+    ui.reading = true;
+    const read = root.querySelector('[data-sp="readout"]');
+    if (read && !gesture) read.textContent = viewCaption();
+    let casTiles = new Map();
+    try {
+      casTiles = await loadCasGround(box.minX, box.minZ, ui.view.w, ui.view.h);
+    } catch {
+      ui.reading = false;
+      return;
+    }
+    if (token !== detailToken || !canvas.isConnected || !ui.view) {
+      ui.reading = false;
+      return;
+    }
+    const pixels = paintSpawnDetail({
+      width: dw,
+      height: dh,
+      minX: box.minX,
+      minZ: box.minZ,
+      worldW: ui.view.w,
+      worldH: ui.view.h,
+      casTiles,
+    });
+    if (token !== detailToken || !canvas.isConnected) {
+      ui.reading = false;
+      return;
+    }
+    const layer = document.createElement('canvas');
+    layer.width = dw;
+    layer.height = dh;
+    layer.getContext('2d').putImageData(new ImageData(pixels, dw, dh), 0, 0);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = ui.view.w > 64;
+    ctx.drawImage(layer, 0, 0, canvas.width, canvas.height);
+    drawLabels(ctx, canvas.width, canvas.height);
+    ui.reading = false;
+    ui.sharp = true;
+    if (read && !gesture) read.textContent = viewCaption();
+  }
+
   function paintLand() {
     const canvas = root.querySelector('.sp-chart');
     const chart = ui.chart;
     if (!canvas || !chart?.canvas || !ui.view) return;
-    const rect = canvas.parentElement.getBoundingClientRect();
+    const rect = canvas.getBoundingClientRect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(1, Math.floor(rect.width * dpr));
-    const h = Math.max(1, Math.floor(rect.height * dpr));
+    const w = Math.max(1, Math.floor((rect.width || canvas.parentElement.clientWidth) * dpr));
+    const h = Math.max(1, Math.floor((rect.height || canvas.parentElement.clientHeight) * dpr));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -232,20 +337,20 @@ export async function mountSpawns(stage, session, stamp) {
     ctx.fillStyle = '#1d4e86';
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(chart.canvas, sx, sy, sw, sh, 0, 0, w, h);
-    if (ui.view.w < 700) return;
-    ctx.imageSmoothingEnabled = false;
-    ctx.font = `${Math.max(13, Math.round(15 * dpr))}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.lineWidth = Math.max(3, 4 * dpr);
-    ctx.strokeStyle = 'rgba(12, 10, 8, 0.88)';
-    ctx.fillStyle = '#f4efe4';
-    for (const label of chartLabels()) {
-      const px = ((label.x - box.minX) / ui.view.w) * w;
-      const py = ((label.z - box.minZ) / ui.view.h) * h;
-      if (px < 8 || py < 8 || px > w - 8 || py > h - 8) continue;
-      ctx.strokeText(label.name, px, py);
-      ctx.fillText(label.name, px, py);
-    }
+    drawLabels(ctx, w, h);
+    ui.sharp = false;
+    scheduleSharpen();
+  }
+
+  function matchPanel() {
+    const canvas = root.querySelector('.sp-chart');
+    if (!canvas || !ui.view) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 8 || rect.height < 8) return;
+    const next = squareSpawnView(ui.view, rect.width, rect.height);
+    if (Math.abs(next.w - ui.view.w) < 0.5 && Math.abs(next.h - ui.view.h) < 0.5) return;
+    ui.view = next;
+    positionMap();
   }
 
   function positionMap() {
@@ -285,7 +390,7 @@ export async function mountSpawns(stage, session, stamp) {
     const typeOpts = book.types.map((t) => `<option value="${esc(t.id)}"${ui.addType === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
     const form = `<form class="sp-form" data-sp="form">
       <h3>${place ? `New point at ${place.x}, ${place.z}` : 'New spawn point'}</h3>
-      <p class="empty">This is the land: Noreldin to the west, Casindora to the east, and the dens south of the sea. North is up. Scroll to zoom in, drag to move, then click to place. The cursor line is the exact point. World 1 places it within a minute. Solo hunts still fill regions as you walk.</p>
+      <p class="empty">This is the land: Noreldin to the west, Casindora to the east, and the dens south of the sea. North is up. Scroll to zoom in until the ground cells appear, drag to move, then click to place. The cursor line is the exact point, and one step on the map is one step in the world. World 1 places it within a minute. Solo hunts still fill regions as you walk.</p>
       <label>Monster <select id="sp-type">${typeOpts}</select></label>
       <label>X <input id="sp-x" type="number" step="0.1" value="${place ? place.x : ''}" /></label>
       <label>Z <input id="sp-z" type="number" step="0.1" value="${place ? place.z : ''}" /></label>
@@ -346,6 +451,7 @@ export async function mountSpawns(stage, session, stamp) {
       </div>
       <div class="bal-save mg-frame" id="sp-save">${saveHtml()}</div>`;
     paintLand();
+    requestAnimationFrame(() => { if (root.isConnected) matchPanel(); });
   }
 
   function readPlace() {
@@ -380,7 +486,7 @@ export async function mountSpawns(stage, session, stamp) {
         ui.skipMapClick = false;
         return;
       }
-      const rect = map.getBoundingClientRect();
+      const rect = frameRect(map);
       const u = (event.clientX - rect.left) / rect.width;
       const v = (event.clientY - rect.top) / rect.height;
       ui.place = pointInSpawnView(ui.view, u, v);
@@ -432,6 +538,7 @@ export async function mountSpawns(stage, session, stamp) {
       if (act === 'zfit') ui.view = fitSpawnView(frameRows(filtered()));
       else ui.view = zoomSpawnView(ui.view, act === 'zin' ? 1 / 1.4 : 1.4, ui.view.cx, ui.view.cz);
       positionMap();
+      if (act === 'zfit') requestAnimationFrame(() => { if (root.isConnected) matchPanel(); });
       return;
     } else if (act === 'save') {
       readPlace();
@@ -482,7 +589,7 @@ export async function mountSpawns(stage, session, stamp) {
     const map = event.target.closest('.sp-map');
     if (!map || !ui.view) return;
     event.preventDefault();
-    const rect = map.getBoundingClientRect();
+    const rect = frameRect(map);
     const u = (event.clientX - rect.left) / rect.width;
     const v = (event.clientY - rect.top) / rect.height;
     const at = pointInSpawnView(ui.view, u, v);
@@ -504,7 +611,7 @@ export async function mountSpawns(stage, session, stamp) {
     const map = root.querySelector('.sp-map');
     const read = root.querySelector('[data-sp="readout"]');
     if (map && read && ui.view) {
-      const rect = map.getBoundingClientRect();
+      const rect = frameRect(map);
       const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
       if (inside) {
         const u = (event.clientX - rect.left) / rect.width;
@@ -517,7 +624,7 @@ export async function mountSpawns(stage, session, stamp) {
     const dx = event.clientX - gesture.x;
     const dy = event.clientY - gesture.y;
     if (Math.hypot(dx, dy) > 4) gesture.moved = true;
-    const rect = gesture.map.getBoundingClientRect();
+    const rect = frameRect(gesture.map);
     const w = ui.view.w;
     const h = ui.view.h;
     ui.view = panSpawnView(
@@ -552,6 +659,7 @@ export async function mountSpawns(stage, session, stamp) {
       return;
     }
     paintLand();
+    requestAnimationFrame(() => { if (root.isConnected) matchPanel(); });
   };
   window.addEventListener('resize', onResize);
 

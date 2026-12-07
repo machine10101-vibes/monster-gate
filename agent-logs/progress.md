@@ -2399,3 +2399,12 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Zoom, pan, the grid, the cursor readout, and click-to-place stay. Choosing a point that is off the current view centers it. The balance document and World 1 are unchanged.
 - Critic note, not applied: the previous map tests checked zoom math and button labels, which let a blank panel ship. The new test checks that Oakhollow paints as land, open water stays blue, and the Deeps are drawn. No rule change.
 - Verification: `npm test` 1407/1407; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). The land picture itself was rendered from the chart painter.
+
+## 2026-12-07 UTC — Spawn map close ground
+- Zoomed in, the spawn map was a few stretched biome pixels, and a wide panel stretched north-south differently from east-west. The view now matches the panel, so one step across is one step down.
+- Once the view is closer than the continent chart, it repaints that ground. Casindora uses the real cells (roads, rivers, lava). The dens use their floor plans. Other land is sampled per pixel. Closer than 40 world units, the grid is every 1 unit. Clicks are read from the picture itself.
+- A view wider than 420 world units stays on the continent chart and does not build ground tiles.
+- Verification: `npm test` 1435/1435; `npm run build` ok. The guild-master screen was not opened in a browser. A close render of one Casindora tile shows the river and the roads.
+
+## 2026-12-07 UTC — Grandiose arsenal check on the spawn-map CI
+- World 1 verify failed once on `close attacks` in `tests/grandiose-ai.test.js`. His picks are random. The test now uses the first of three fights that shows the arsenal. Local runs passed three times.
