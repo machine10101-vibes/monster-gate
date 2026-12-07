@@ -1317,3 +1317,7 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Task:** hunter hammers at the anvil; smithing and smelting continue after the menu closes.
 - **Iteration 1 — attempted approach:** new station pose ticked from `step()` next to the burial. **Exact error:** `tests/bury.test.js` "the hunter kneels for the burial…" failed: the regex wanted `tickBuryGraves` right after `tickBuryPose`. **Root cause:** the test pinned the line order; `tickStationPose` now sits between. **Retry reason:** the order is intended. **Outcome:** test updated; 1420/1420.
 - Browser note (not a game failure): screenshots under the software renderer take ~5 s, so the 6-batch anvil run finished before later frames; state was read from both screens instead.
+
+## 2026-12-07 UTC — Metal bars as ingots
+- **Task:** more detailed, realistic metal bars.
+- **Iteration 1 — attempted approach:** test looked for the stamp's hollow two to three voxels either side of a computed centre. **Exact error:** `tests/ingots.test.js` "copper has a stamp" (actual false). **Root cause:** the probe cells fell on the stamp's raised mark, which fills those spots on even-ranked metals; test geometry, not the model. **Retry reason:** check the whole 10 x 4 stamp patch for a hollow and the top face either side. **Outcome:** passes for all nine metals.

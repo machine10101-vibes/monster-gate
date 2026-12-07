@@ -1197,7 +1197,7 @@ const GOODS_MODELS = {
   maple_logs: () => logStack('maple'),
   ...Object.fromEntries(Object.keys(WOOD).filter((k) => !['birch', 'oak', 'maple'].includes(k)).map((k) => [`${k}_logs`, () => logStack(k)])),
   bloodthorn_sap: () => potionBottle('bloodthorn_sap'),
-  ...Object.fromEntries(METALS.map((m) => [m.barId, () => tintBar(m.theme.plateHi, m.theme.plateLo)])),
+  ...Object.fromEntries(METALS.map((m) => [m.barId, () => ingot(m)])),
   ...Object.fromEntries(METALS.flatMap((m) => [
     [headIdFor(m.id), () => arrowHead(m.theme.plateHi)],
     [arrowIdFor(m.id), () => ironArrow(m.theme.plateHi)],
@@ -1233,11 +1233,74 @@ function trophyPouch() {
   return [M, 0.055, 8, 0, 7];
 }
 
-function tintBar(hi, lo) {
-  const M = new VoxelModel(22, 8, 8);
-  M.box(1, 2, 2, 20, 6, 6, (x, y, z) => J(y === 5 ? hi : y === 2 ? lo : mix(hi, lo, 0.45), x, y, z, 4, 0.05));
-  M.box(1, 3, 3, 20, 5, 5, mix(hi, lo, 0.35));
-  return [M, 0.05, 11, 0, 4];
+/**
+ * A cast ingot: a tapered block with bevelled edges, a poured top with shrink pits along its spine, sides darkening
+ * to the foot, bright rims where the light catches, and the smith's stamp sunk in the top. Rune bars carry glowing
+ * runes in the stamp; dragonite smoulders through cracks in its top.
+ */
+function ingot(metal) {
+  const t = metal.theme;
+  const hi = t.plateHi;
+  const lo = t.plateLo;
+  const mid = t.plate ?? mix(hi, lo, 0.5);
+  const L = 20;
+  const W = 6;
+  const H = 8;
+  const M = new VoxelModel(L * 2 + 2, H + 1, W * 2 + 2);
+  const seed = 40 + metal.id.length * 7;
+  const stamp = (x, z) => Math.abs(x + 0.5) <= 5 && Math.abs(z + 0.5) <= 2.2;
+  const mark = (x, z) => {
+    // The stamp's raised mark: a bar between two dots, the same on every bar of a metal, turned by its rank.
+    const k = METALS.indexOf(metal);
+    const xx = x + 0.5;
+    const zz = z + 0.5;
+    if (k % 2 === 0) return (Math.abs(zz) < 0.6 && Math.abs(xx) < 2.6) || (Math.abs(zz) < 0.6 && Math.abs(Math.abs(xx) - 4) < 0.6);
+    return (Math.abs(xx) < 0.6 && Math.abs(zz) < 1.6) || (Math.abs(zz) < 0.6 && Math.abs(Math.abs(xx) - 2.5) < 0.6);
+  };
+  for (let y = 0; y < H; y++) {
+    const f = y / (H - 1);
+    const hl = L - 0.5 - 3.5 * f;
+    const hw = W - 0.3 - 1.6 * f;
+    for (let z = -W; z < W; z++) {
+      for (let x = -L; x < L; x++) {
+        const dx = hl - Math.abs(x + 0.5);
+        const dz = hw - Math.abs(z + 0.5);
+        if (dx < 0 || dz < 0) continue;
+        const rim = y === H - 1 || y === 0;
+        if (dx + dz < (rim ? 1.6 : 0.9)) continue;
+        const top = y === H - 1;
+        if (top && stamp(x, z) && !mark(x, z)) continue;
+        let c;
+        if (top) {
+          // The poured face: bright, with a grain across it, shrink pits down its spine and bright rims.
+          const pit = Math.abs(z + 0.5) < 1.2 && hash3(x, y, z, seed) > 0.82;
+          c = pit ? shade(mid, 0.78) : mix(hi, mid, 0.18 + 0.18 * hash3(x >> 1, 0, z, seed + 1));
+          if (dx < 1.4 || dz < 1.4) c = mix(hi, 0xffffff, 0.22);
+          if (stamp(x, z)) c = mix(hi, 0xffffff, 0.35);
+        } else if (y === H - 2 && stamp(x, z)) {
+          c = shade(lo, 0.62);
+        } else {
+          // The sides: lit near the top, darkening toward the foot; the ends a shade darker than the long sides.
+          c = mix(lo, mid, 0.25 + 0.75 * f);
+          // A soft band of reflected light along the long sides.
+          if (y >= H - 4 && y <= H - 3 && dx > 3) c = mix(c, hi, 0.3);
+          if (dx < 1.1) c = shade(c, 0.86);
+          if (y === H - 2 && (dx < 1.2 || dz < 1.2)) c = mix(c, hi, 0.45);
+        }
+        let glow = false;
+        if (metal.id === 'rune' && top && stamp(x, z)) {
+          c = 0xd8c8ff;
+          glow = true;
+        }
+        if (metal.id === 'dragonite' && top && !stamp(x, z) && Math.abs(Math.sin(x * 0.7 + z * 1.3)) < 0.12 && hash3(x, 0, z, seed + 3) > 0.35) {
+          c = 0xff7a1a;
+          glow = true;
+        }
+        M.set(x + L + 1, y, z + W + 1, glow ? c : J(c, x, y, z, seed + 2, 0.035), glow);
+      }
+    }
+  }
+  return [M, 0.025, L + 1, 0, W + 1];
 }
 
 function arrowHead(metal = 0xb7c0c8) {

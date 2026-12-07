@@ -2350,3 +2350,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: `npm test` 1420/1420 (new `tests/station-work.test.js`); `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Browser, two signed-in hunters on a local World 1: anvil job of 6 arrowhead batches ran to the end with the forge menu closed (90 heads made); Bea saw Ann in `gather`/`smith` holding `smithhammer`; "Smelt all (30)" clicked in the smithy, menu closed, still smelting at 5/30 four seconds later; Bea saw `smelt`; walking off stopped it and the blade came back.
 - Not checked: a full weapon or armor piece forged through the menu button (the arrowhead path uses the same runner); no phone check.
 - Needs the World 1 build when published (new act values `smith`/`smelt` pass through the server's act cleaner).
+
+## 2026-12-07 UTC — Metal bars resculpted as cast ingots
+- User: "improve on our metal bar visual more detail and realisticness".
+- `ingot(metal)` in `src/world/gatherModels.js` replaces the plain box for all nine bars: a tapered, bevelled ingot (wide foot, narrower top, sloped ends) with a poured top face (grain and shrink pits), sides darkening to the foot with a band of reflected light, bright rims, and the smith's stamp sunk in the top with a raised mark. Rune bars glow in the stamp; dragonite smoulders through cracks. Same size as before (about 1 m long). Used everywhere bars are drawn: bag/menu thumbnails, the smithy and forge, carried and dropped goods.
+- Verification: `npm test` 1421/1421 (new `tests/ingots.test.js`); `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. All nine bars rendered in a browser page and reviewed.
+- Not checked: the bars were not viewed inside the bag/forge menus in the game (thumbnails come from the same model).
