@@ -39,10 +39,10 @@ test('the hunter kneels for the burial, every screen draws it, and moving or a h
   const bury = main.slice(main.indexOf('  buryBones(count = 1'), main.indexOf('  /** Stops a bone burial'));
   assert.match(bury, /p\.beginGather\('bury'/);
   assert.match(bury, /tickBuryPose\(\) \{[\s\S]*this\.cancelBury\(\)/, 'leaving the kneel stops the queue');
-  assert.match(main, /this\.tickBuryPose\(\);\s*tickBuryGraves\(dt\);/);
+  assert.match(main, /this\.tickBuryPose\(\);\s*this\.tickStationPose\(\);\s*tickBuryGraves\(dt\);/);
   const player = src('../src/entities/player.js');
   assert.match(player, /presentBody\(dt\) \{\s*this\.tickStow\(dt\);\s*tickBury\(this, dt\);/, 'drawn for the hunter and for other hunters alike');
   assert.match(player, /if \(a\.name === 'bury'\) \{/);
-  assert.match(src('../src/systems/gather.js'), /gAnim\?\.name === 'bury'\) this\.game\.cancelBury/);
+  assert.match(src('../src/systems/gather.js'), /pose === 'bury'[^\n]*this\.game\.cancelPoseJob/);
   assert.match(src('../src/entities/remote.js'), /dropBury\(this\.body\)/);
 });

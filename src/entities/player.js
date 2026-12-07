@@ -20,6 +20,7 @@ import { mitigatedDamage } from '../data/combatStats.js';
 import { scaleHeal } from '../data/healing.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { BURY_AT, buryStage, tickBury } from '../systems/buryFx.js';
+import { STRIKE_AT, tickStation } from '../systems/stationFx.js';
 
 const R = 0.32;
 const TAU = Math.PI * 2;
@@ -966,6 +967,7 @@ export class Player {
   presentBody(dt) {
     this.tickStow(dt);
     tickBury(this, dt);
+    tickStation(this, dt);
     this.pose(dt);
     if (this.game.started) this._modelReady = true;
     this.syncObj();
@@ -1735,7 +1737,52 @@ export class Player {
         if (!a || !this.gatherReady) break;
         const u = a.u;
         rate = 28;
-        if (a.name === 'bury') {
+        if (a.name === 'smith') {
+          // At the anvil: the left hand holds the work on the face, the right lifts the hammer high and brings it
+          // down on the strike, rings off it and lifts again (src/systems/stationFx.js times the sparks).
+          const v = this.stationPhase ?? 0;
+          rate = 26;
+          legL = 0.28;
+          legR = -0.28;
+          crouch = 0.07;
+          lean = 0.24;
+          headPitch = 0.32;
+          armL = -1.0;
+          armLz = 0.12;
+          if (v < 0.42) {
+            const k = ease(v / 0.42);
+            armR = lerp(-1.0, -2.55, k);
+            armRz = lerp(-0.05, -0.22, k);
+            lean = lerp(0.24, 0.08, k);
+            torsoYaw = lerp(0, 0.16, k);
+          } else if (v < STRIKE_AT) {
+            const k = clamp((v - 0.42) / (STRIKE_AT - 0.42), 0, 1);
+            armR = lerp(-2.55, -0.82, k * k);
+            armRz = lerp(-0.22, 0.04, k);
+            lean = lerp(0.08, 0.32, k);
+            torsoYaw = lerp(0.16, -0.06, k);
+          } else {
+            const k = ease((v - STRIKE_AT) / (1 - STRIKE_AT));
+            armR = lerp(-0.82, -1.0, k) - Math.sin(k * Math.PI) * 0.18;
+            armRz = lerp(0.04, -0.05, k);
+            lean = lerp(0.32, 0.24, k);
+            torsoYaw = lerp(-0.06, 0, k);
+          }
+        } else if (a.name === 'smelt') {
+          // At the forge: both hands on the bellows' handles, pressed down and drawn up again.
+          const v = this.stationPhase ?? 0;
+          const k = Math.sin(v * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5;
+          rate = 20;
+          legL = 0.32;
+          legR = -0.3;
+          crouch = 0.05 + 0.08 * k;
+          lean = 0.28 + 0.16 * k;
+          armR = lerp(-1.55, -0.95, k);
+          armL = lerp(-1.5, -0.9, k);
+          armRz = 0.08;
+          armLz = -0.08;
+          headPitch = 0.22;
+        } else if (a.name === 'bury') {
           // Down on one knee over the grave: three scoops of earth, the bone laid in with both hands, two sweeps
           // of the spoil back over it and two pats (src/systems/buryFx.js draws the hole, bone and mound).
           const v = this.buryU ?? u;

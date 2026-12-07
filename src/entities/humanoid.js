@@ -926,6 +926,17 @@ export function buildHeld(kind) {
     for (let z = 22; z < 26; z++) for (let x = -2; x <= 1; x++) for (let y = -2; y <= 1; y++) set(x, y, z, 0x3e4046);
     for (let z = 26; z < 31; z++) for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, z, z < 29 ? 0xff7a1a : 0xffcf4a, true);
     set(0, 0, 31, 0xfff1b0, true);
+  } else if (kind === 'smithhammer') {
+    // A smith's cross-peen hammer: a leather-wrapped ash handle and a dark steel head, its face worn bright.
+    for (let z = -2; z < 14; z++) for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, z, z < 5 ? J(0x5a3a22, x, y, z, 3, 0.1) : wood(x, y, z));
+    for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, -3, 0x3a2416);
+    for (let z = 13; z < 18; z++) for (let x = -4; x <= 5; x++) for (let y = -2; y <= 1; y++) {
+      const peen = x >= 3 && (z === 13 || z === 17);
+      if (peen) continue;
+      const face = x <= -4;
+      set(x, y, z, face ? J(0xd6dce4, x, y, z, 4, 0.04) : J(0x4a4e56, x, y, z, 5, 0.08));
+    }
+    for (let z = 14; z < 17; z++) for (let y = -2; y <= 1; y++) set(6, y, z, J(0x6a707a, 6, y, z, 6, 0.06));
   } else if (kind === 'stone') {
     for (let z = 2; z < 9; z++) for (let x = -3; x <= 2; x++) for (let y = -3; y <= 2; y++) if (Math.hypot(x + 0.5, y + 0.5, z - 5.5) < 3.8) set(x, y, z, J(0x8d939a, x, y, z, 7, 0.1));
   }

@@ -8,14 +8,15 @@ const STOCK = [...METALS.filter((m) => m.ore).map((m) => m.oreId), 'coal', ...ME
 
 /** Ore and coal become bars here. Each recipe wants a Smithing level. */
 export function mountSmithy(body, game) {
-  let activeCancel = null;
+  // The work runs on the hunter at the forge, not in this menu: closing the menu leaves it going (Game.runStationJob).
   const queueSmelt = (rec, all, acts, controls) => {
-    if (activeCancel) return;
+    if (game.stationJob) return;
     const count = all ? game.progress.smeltCan(rec.id) : game.progress.smeltFits(rec.id, 1) && game.progress.smeltCan(rec.id) ? 1 : 0;
     if (!count) return;
     let done = 0;
-    activeCancel = startSmithingQueue({
-      container: acts,
+    game.runStationJob({
+      kind: 'smelt',
+      spot: game._smithySpot,
       label: `Smelting ${rec.name}`,
       count,
       durationMs: smithingDurationMs(),
@@ -27,10 +28,11 @@ export function mountSmithy(body, game) {
         if (made) done += 1;
         return made ? { made, before } : false;
       },
-      onStep: (_done, _total, result) => pingSmith(game, rec, result.made, result.before),
-      onDone: (done) => {
-        activeCancel = null;
-        if (done) paint();
+      onStep: (_done, _total, result) => {
+        pingSmith(game, rec, result.made, result.before);
+      },
+      onDone: (n) => {
+        if (n && body.isConnected) paint();
       },
     });
   };
@@ -66,7 +68,7 @@ export function mountSmithy(body, game) {
       b.appendChild(el('small', 'cf-sub', locked ? `Smithing ${r.level}` : `${can} to smelt`));
       if (can) b.appendChild(el('span', 'cf-dot', String(can)));
       b.onclick = () => {
-        if (activeCancel) return;
+        if (game.stationJob) return;
         pick = r.id;
         game.audio?.select?.();
         paint();
@@ -124,8 +126,6 @@ export function mountSmithy(body, game) {
   };
   paint();
   return () => {
-    activeCancel?.();
-    activeCancel = null;
     stopView?.();
     stopView = null;
   };

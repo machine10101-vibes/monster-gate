@@ -4191,6 +4191,7 @@ class Game {
     this.audio.hurt();
     this.hitstop(0.15);
     this.cancelBury();
+    this.cancelStationJob();
     this.clearFaint();
     // Let the hunter be seen falling first, then fade the world behind the faint card.
     this.faintShowT = setTimeout(() => this.showFaint(), FAINT_FALL_MS);
@@ -5255,7 +5256,7 @@ class Game {
       return 0;
     }
     const p = this.player;
-    if (p.state !== 'idle' && p.state !== 'move') {
+    if (this.stationJob || (p.state !== 'idle' && p.state !== 'move')) {
       this.hud.toast('You cannot bury bones right now.', 1200);
       return 0;
     }
@@ -5330,6 +5331,88 @@ class Game {
     this.buryCancel = null;
     stop?.();
     this.endBuryPose();
+  }
+
+  /**
+   * Work at the anvil or the forge, one piece or bar per timed bar. The bar sits on the screen, not in the menu, so
+   * the work goes on when the menu is closed; the hunter stands at the station hammering (anvil) or working the
+   * bellows (forge), a gather pose every screen draws (src/systems/stationFx.js). Moving off, a hit, a roll or
+   * fainting stops it. `kind` is 'smith' or 'smelt'; the rest is what startSmithingQueue takes. False when refused.
+   */
+  runStationJob({ kind, spot, label, count, durationMs, buttons = [], processOne, onStep, onDone }) {
+    const p = this.player;
+    if (!p || p.dead || !count) return false;
+    if (this.stationJob || this.buryCancel) {
+      this.hud.toast(this.stationJob ? `You are already ${this.stationJob.kind === 'smelt' ? 'smelting' : 'smithing'}.` : 'You are burying bones.', 1400);
+      return false;
+    }
+    if (p.state !== 'idle' && p.state !== 'move') {
+      this.hud.toast('Finish what you are doing first.', 1200);
+      return false;
+    }
+    const face = spot ? Math.atan2(spot.x - p.pos.x, spot.z - p.pos.z) : p.yaw;
+    p.setHeld(kind === 'smith' ? 'smithhammer' : null);
+    p.beginGather(kind, p.pos.x, p.pos.z, face);
+    p.gatherGo = null;
+    p.gatherReady = true;
+    p.gAnim = { name: kind, u: 0 };
+    const job = { kind, spot, t0: Date.now(), stepMs: Math.max(1, durationMs), cancel: null };
+    this.stationJob = job;
+    job.cancel = startSmithingQueue({
+      container: this.actionHost(),
+      label,
+      count,
+      durationMs,
+      buttons,
+      processOne,
+      onStep: (done, total, result) => {
+        job.t0 = Date.now();
+        try { onStep?.(done, total, result); } catch { /* the menu that asked may be gone */ }
+      },
+      onDone: (done) => {
+        if (this.stationJob === job) this.stationJob = null;
+        this.endStationPose(kind);
+        try { onDone?.(done); } catch { /* the menu that asked may be gone */ }
+      },
+    });
+    return true;
+  }
+
+  /** Each frame of station work: the share of the current piece done (for World 1), or a stop if the pose broke. */
+  tickStationPose() {
+    const job = this.stationJob;
+    const p = this.player;
+    if (!job) return;
+    const away = !!p && !!job.spot && Math.hypot(p.pos.x - job.spot.x, p.pos.z - job.spot.z) > 5.2;
+    if (!p || p.dead || p.state !== 'gather' || p.gAnim?.name !== job.kind || away) {
+      this.cancelStationJob();
+      return;
+    }
+    p.gAnim.u = Math.min(0.999, (Date.now() - job.t0) / job.stepMs);
+  }
+
+  /** The hunter steps back from the station and takes their weapon back. */
+  endStationPose(kind) {
+    const p = this.player;
+    if (p?.gAnim?.name !== kind) return;
+    p.endGather();
+    p.setHeld(this.items?.[this.sel]?.held || null);
+  }
+
+  /** Stops work at the anvil or forge (the hunter walked off, was hit or fainted). */
+  cancelStationJob() {
+    const job = this.stationJob;
+    if (!job) return;
+    this.stationJob = null;
+    job.cancel?.();
+    this.endStationPose(job.kind);
+    this.hud.toast(job.kind === 'smelt' ? 'You stop smelting.' : 'You stop smithing.', 1200);
+  }
+
+  /** Any kneel or station pose that runs without a gather session (Gathering.cancel calls this). */
+  cancelPoseJob() {
+    if (this.buryCancel) this.cancelBury();
+    if (this.stationJob) this.cancelStationJob();
   }
 
   /** The on-screen home of timed action bars that run outside a menu (burying bones). */
@@ -6357,6 +6440,7 @@ class Game {
     this.updatePortals();
     updateGatherSites(this.world, dt, t, this);
     this.tickBuryPose();
+    this.tickStationPose();
     tickBuryGraves(dt);
     this.gather.update(dt);
     const near = this.ambient.npcs.some((n) => n.near) || this.waygateNear || this.portalNear || this.forgeNear || this.smithyNear || this.alchemyNear || this.marketNear || this.storageNear || this.colosseumNear || !!this.gather.near || this.gather.active || !!this.nearestBody(BODY_RANGE);

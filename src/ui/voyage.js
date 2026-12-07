@@ -142,6 +142,7 @@ export async function startVoyage(game, dest) {
   const count = el.querySelector('.voy-count');
   const skip = el.querySelector('.voy-skip');
   game.cancelBury?.();
+  game.cancelStationJob?.();
   game.hud.closePanel?.();
   game.player.invuln = Math.max(game.player.invuln || 0, seconds + 3);
   const began = Date.now();
