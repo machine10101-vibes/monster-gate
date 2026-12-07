@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GEAR } from '../src/data/catalog.js';
 import { isFletchedBow } from '../src/data/bowyer.js';
+import { forgeGridIndex } from '../src/ui/forge.js';
 
 const src = readFileSync(new URL('../src/ui/forge.js', import.meta.url), 'utf8');
 // Short and long bows are made at the Fletching menu; everything else forgeable is at the forge.
@@ -35,6 +36,23 @@ test('the forge has search, category, kind, source, monster, show and order filt
   for (const cls of ['cf-search', 'cf-kind', 'cf-source', 'cf-monster', 'cf-show', 'cf-sort']) assert.ok(new RegExp(`'(cf-filter )?${cls}'`).test(src), cls);
   assert.deepEqual(listOf('CATEGORIES'), ['all', 'armor', 'weapons', 'heads']);
   assert.deepEqual(listOf('SHOWS'), ['can', 'ready', 'new']);
+});
+
+test('arrow keys step through the forge grid and stop at the edges', () => {
+  assert.equal(forgeGridIndex(0, 10, 4, 'right'), 1);
+  assert.equal(forgeGridIndex(0, 10, 4, 'left'), 0);
+  assert.equal(forgeGridIndex(1, 10, 4, 'down'), 5);
+  assert.equal(forgeGridIndex(5, 10, 4, 'up'), 1);
+  assert.equal(forgeGridIndex(9, 10, 4, 'down'), 9);
+  assert.equal(forgeGridIndex(-1, 10, 4, 'down'), 0);
+  assert.equal(forgeGridIndex(0, 0, 4, 'right'), -1);
+});
+
+test('choosing a piece keeps the list scrolled, and filters can be cleared from the bar', () => {
+  assert.match(src, /scrollTop/);
+  assert.match(src, /el\('div', 'cf-kind'\)/);
+  assert.match(src, /button\('Clear'/);
+  assert.match(src, /cf-ready/);
 });
 
 test('bows are not in the forge: no short or long bow kind, and the list skips them', () => {
