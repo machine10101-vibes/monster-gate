@@ -15,10 +15,28 @@ import { button, el, esc, goodChip, reqPill } from './craft.js';
  * alike, whether or not the hunter has met the monster yet. Pieces above it stay hidden; a card at the end of the
  * list counts them and names the level of the next one.
  *
- * Filters: a search box; Category (all, armor, weapons, arrowheads); the kind of piece within it; the source (metal
- * bars, monster gear, one monster, or the legendary swords); Show (everything the hunter can make, only what they can
- * forge right now, or what they have not forged yet); and the order. The choices are kept while the game runs.
+ * Filters: a search box; Category (all, armor, weapons, arrowheads); kind chips once Armor or Weapons is chosen;
+ * the source (metal bars, monster gear, one monster, or the legendary swords); a Ready now chip plus Show (everything
+ * the hunter can make, only what they can forge right now, or what they have not forged yet); and the order. Arrow
+ * keys move through the cards. The choices are kept while the game runs, and the list stays scrolled when a card is
+ * chosen or more cards are shown.
  */
+
+/** Next card in the forge grid. `index` -1 means nothing is chosen yet, so the first arrow lands on the first card. */
+export function forgeGridIndex(index, count, cols, dir) {
+  if (count < 1) return -1;
+  if (index < 0) return 0;
+  const i = Math.min(count - 1, index | 0);
+  const c = Math.max(1, cols | 0);
+  let n = i;
+  if (dir === 'left') n = i - 1;
+  else if (dir === 'right') n = i + 1;
+  else if (dir === 'up') n = i - c;
+  else if (dir === 'down') n = i + c;
+  else return i;
+  if (n < 0 || n >= count) return i;
+  return n;
+}
 
 /** Forging time of a legendary sword, in the units other pieces count their parts and bars in (36 seconds). */
 const LEGEND_FORGE_UNITS = 20;
@@ -55,6 +73,8 @@ export function mountForge(body, game) {
   const st = (game._forgeView ||= { q: '', cat: 'all', kind: 'all', source: 'all', monster: 'all', show: 'can', sort: 'best', pick: null, limit: PAGE });
   let stopView = null;
   let cancelQueue = null;
+  // Card picks and "Show more" rebuild the panel. Keep the list scrolled unless the filters themselves changed.
+  let keepScroll = false;
 
   const stopAll = () => {
     stopView?.();
@@ -123,11 +143,27 @@ export function mountForge(body, game) {
 
   const refilter = (patch) => {
     Object.assign(st, patch, { limit: PAGE });
+    keepScroll = false;
     game.audio?.select?.();
     paint();
   };
 
+  const filtersDirty = () => !!(st.q.trim() || st.cat !== 'all' || st.kind !== 'all' || st.source !== 'all' || st.monster !== 'all' || st.show !== 'can' || st.sort !== 'best');
+  const clearFilters = () => refilter({ q: '', cat: 'all', kind: 'all', source: 'all', monster: 'all', show: 'can', sort: 'best' });
+
+  const revealSelected = (col) => {
+    const sel = col.querySelector('.cf-card.sel');
+    if (!sel) return;
+    const c = col.getBoundingClientRect();
+    const r = sel.getBoundingClientRect();
+    if (r.top < c.top) col.scrollTop -= c.top - r.top + 4;
+    else if (r.bottom > c.bottom) col.scrollTop += r.bottom - c.bottom + 4;
+  };
+
   const paint = () => {
+    const savedScroll = keepScroll ? (body.querySelector('.cf-listcol')?.scrollTop || 0) : 0;
+    const restoreScroll = keepScroll;
+    keepScroll = true;
     stopAll();
     body.innerHTML = '';
     const root = el('div', 'cf cf-forge');
@@ -156,7 +192,33 @@ export function mountForge(body, game) {
       b.onclick = () => refilter({ cat: id, kind: 'all' });
       chips.appendChild(b);
     }
+    const readyOn = st.show === 'ready';
+    const readyBtn = el('button', `cf-cat cf-ready${readyOn ? ' on' : ''}`, `Ready now${readyAll ? `<span class="cf-dot">${readyAll}</span>` : ''}`);
+    readyBtn.type = 'button';
+    readyBtn.title = readyOn ? 'Show everything you can make' : 'Show only what you can forge right now';
+    readyBtn.setAttribute('aria-pressed', readyOn ? 'true' : 'false');
+    readyBtn.onclick = () => refilter({ show: readyOn ? 'can' : 'ready' });
+    chips.appendChild(readyBtn);
     root.appendChild(chips);
+
+    // Kind is a row of chips once a category is chosen, so the hunter is not scrolling a long dropdown.
+    if (st.cat === 'armor' || st.cat === 'weapons') {
+      const kinds = st.cat === 'armor' ? ARMOR_TYPES : WEAPON_TYPES;
+      const row = el('div', 'cf-kind');
+      row.setAttribute('role', 'tablist');
+      row.setAttribute('aria-label', 'Kind');
+      const kindDefs = [['all', 'Every kind'], ...kinds.filter(([k]) => canAll.some((p) => p.kind === k))];
+      for (const [id, label] of kindDefs) {
+        const n = canAll.filter((p) => (id === 'all' ? p.cat === st.cat : p.kind === id) && status(p.g).cls === 'ready').length;
+        const b = el('button', `cf-cat${st.kind === id ? ' on' : ''}`, `${esc(label)}${n ? `<span class="cf-dot">${n}</span>` : ''}`);
+        b.type = 'button';
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', st.kind === id ? 'true' : 'false');
+        b.onclick = () => refilter({ kind: id });
+        row.appendChild(b);
+      }
+      root.appendChild(row);
+    }
 
     // The filter bar.
     const bar = el('div', 'cf-filters');
@@ -172,6 +234,7 @@ export function mountForge(body, game) {
       t = setTimeout(() => {
         st.q = input.value;
         st.limit = PAGE;
+        keepScroll = false;
         const pos = input.selectionStart;
         paint();
         const again = body.querySelector('.cf-search input');
@@ -181,10 +244,6 @@ export function mountForge(body, game) {
     };
     search.appendChild(input);
     bar.appendChild(search);
-    const kinds = st.cat === 'armor' ? ARMOR_TYPES : st.cat === 'weapons' ? WEAPON_TYPES : st.cat === 'heads' ? [] : [...ARMOR_TYPES, ...WEAPON_TYPES];
-    // Only kinds the hunter can make at least one of, so the list never comes up empty.
-    const kindDefs = [['all', 'Every kind'], ...kinds.filter(([k]) => canAll.some((p) => p.kind === k))];
-    if (st.cat !== 'heads') bar.appendChild(select('cf-kind', 'Kind', kindDefs, st.kind, (v) => refilter({ kind: v })));
     if (st.cat !== 'heads') bar.appendChild(select('cf-source', 'Source', SOURCES, st.source, (v) => refilter({ source: v, monster: 'all' })));
     if (st.source === 'monster' && st.cat !== 'heads') {
       const mons = [...new Set(canAll.filter((p) => p.source === 'monster').map((p) => p.g.monster))]
@@ -193,6 +252,7 @@ export function mountForge(body, game) {
     }
     bar.appendChild(select('cf-show', 'Show', SHOWS, st.show, (v) => refilter({ show: v })));
     bar.appendChild(select('cf-sort', 'Order', SORTS, st.sort, (v) => refilter({ sort: v })));
+    if (filtersDirty()) bar.appendChild(button('Clear', { cls: 'cf-clear', onClick: clearFilters }));
     root.appendChild(bar);
 
     const scope = PIECES.filter(inScope);
@@ -205,7 +265,17 @@ export function mountForge(body, game) {
 
     const main = el('div', 'cf-main');
     const left = el('div', 'cf-listcol');
-    left.appendChild(el('div', 'cf-count', list.length ? `${list.length} shown${list.length > st.limit ? ` · first ${st.limit}` : ''}` : ''));
+    const viewBits = [];
+    if (st.cat !== 'all') viewBits.push(CATEGORIES.find((c) => c[0] === st.cat)?.[1] || st.cat);
+    if (st.kind !== 'all') {
+      const kinds = [...ARMOR_TYPES, ...WEAPON_TYPES];
+      viewBits.push(kinds.find((k) => k[0] === st.kind)?.[1] || st.kind);
+    }
+    if (st.source !== 'all') viewBits.push(SOURCES.find((s) => s[0] === st.source)?.[1] || st.source);
+    if (st.monster !== 'all') viewBits.push(monsterById(st.monster)?.name || st.monster);
+    if (st.show !== 'can') viewBits.push(SHOWS.find((s) => s[0] === st.show)?.[1] || st.show);
+    const shown = list.length ? (list.length > st.limit ? `${st.limit} of ${list.length}` : `${list.length} shown`) : 'Nothing shown';
+    left.appendChild(el('div', 'cf-count', esc(viewBits.length ? `${viewBits.join(' · ')} · ${shown}` : shown)));
     const grid = el('div', 'cf-grid');
     for (const p of list.slice(0, st.limit)) {
       const g = p.g;
@@ -248,11 +318,29 @@ export function mountForge(body, game) {
     left.appendChild(grid);
     main.appendChild(left);
     if (pick) main.appendChild(pick.g.head ? headDetail(pick.g) : gearDetail(pick.g));
+    else if (scope.some(visible)) main.appendChild(filteredDetail());
     else main.appendChild(lockedDetail(Number.isFinite(next) ? next : 0));
     root.appendChild(main);
     body.appendChild(root);
+    if (restoreScroll) {
+      const col = body.querySelector('.cf-listcol');
+      if (col) {
+        col.scrollTop = savedScroll;
+        revealSelected(col);
+      }
+    }
     flushThumbs(240);
   };
+
+  /** The list is empty because of search or filters, not because Smithing is too low. */
+  function filteredDetail() {
+    const d = el('div', 'cf-detail');
+    const info = el('div', 'cf-info');
+    info.appendChild(el('h3', null, 'Nothing in this list'));
+    info.appendChild(el('p', 'cf-desc', 'Nothing here matches the search and filters. Clear them to see what you can make.'));
+    d.appendChild(info);
+    return d;
+  }
 
   /** Why the list is empty, and a way out. */
   function emptyNote(scope, next) {
@@ -261,7 +349,7 @@ export function mountForge(body, game) {
     d.appendChild(el('p', null, filtered
       ? (st.show === 'ready' ? 'Nothing here is ready to forge. Smelt bars or hunt for parts, or show everything you can make.' : 'Nothing matches the search and filters.')
       : Number.isFinite(next) ? `Nothing here opens until Smithing ${next}.` : 'Nothing to forge here.'));
-    d.appendChild(button('Clear filters', { onClick: () => refilter({ q: '', cat: 'all', kind: 'all', source: 'all', monster: 'all', show: 'can' }) }));
+    d.appendChild(button('Clear filters', { onClick: clearFilters }));
     return d;
   }
 
@@ -422,6 +510,32 @@ export function mountForge(body, game) {
     return d;
   }
 
+  const onForgeKey = (e) => {
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight' && e.code !== 'ArrowUp' && e.code !== 'ArrowDown') return;
+    const cards = [...body.querySelectorAll('.cf-grid .cf-card:not(.cf-more)')];
+    if (!cards.length) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const dir = e.code === 'ArrowLeft' ? 'left' : e.code === 'ArrowRight' ? 'right' : e.code === 'ArrowUp' ? 'up' : 'down';
+    let cols = 1;
+    if (cards.length > 1) {
+      const top = cards[0].offsetTop;
+      for (let i = 1; i < cards.length; i++) {
+        if (cards[i].offsetTop !== top) break;
+        cols++;
+      }
+    }
+    const i = cards.findIndex((c) => c.classList.contains('sel'));
+    const next = forgeGridIndex(i, cards.length, cols, dir);
+    if (next !== i && cards[next]) cards[next].click();
+  };
+  window.addEventListener('keydown', onForgeKey, true);
+
   paint();
-  return stopAll;
+  return () => {
+    window.removeEventListener('keydown', onForgeKey, true);
+    stopAll();
+  };
 }
