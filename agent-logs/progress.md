@@ -2393,3 +2393,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: `npm test` 1411/1411 (6 new in `tests/voyage.test.js`); `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Browser (Playwright, software renderer, local World 1, signed-in test hunter): Falenstine and return crossings ran from start to landing — landed at (2332, 484) Falenstine and (-183, 400) Pirate Shore, scene removed, HUD back, no server errors; screenshots reviewed at 5/30/50/80/93%.
 - Not checked: the charter was viewed as a scene only (both directions); its booked flow from the captain's dock was not walked in the browser. Not viewed at night or on a phone. No persistence change.
 - Commit pushed to `ccr-80cef709-3xdis5`. Not merged or published. Client-only: no World 1 deploy needed.
+
+## 2026-12-07 UTC — Spawn map shows the land
+- The Spawns tab was a dark panel with gold dots, so it did not read as a map. It now paints Noreldin, Casindora, and the three dens (Durnhal Deeps, Falenstine Sewers, Copperhold Deep Mine) in world coordinates. North is up, the same way as the game map: the top of the picture is low world z.
+- Zoom, pan, the grid, the cursor readout, and click-to-place stay. Choosing a point that is off the current view centers it. The balance document and World 1 are unchanged.
+- Critic note, not applied: the previous map tests checked zoom math and button labels, which let a blank panel ship. The new test checks that Oakhollow paints as land, open water stays blue, and the Deeps are drawn. No rule change.
+- Verification: `npm test` 1407/1407; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). The land picture itself was rendered from the chart painter.

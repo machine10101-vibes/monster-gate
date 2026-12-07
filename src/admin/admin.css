@@ -915,7 +915,7 @@ html.ledger body:has(.balance-root) { overflow: visible; }
   .bal-hero { gap: 12px; }
   .bal-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* Spawn map: World 1 posts. North is up (SVG y grows with world z, so the view is flipped in the stylesheet). */
+/* Spawn map: the land, north up (low world z at the top), with posts on top. */
 .spawns-root { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .sp-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; }
 .sp-top input, .sp-top select, .sp-form input, .sp-form select { min-height: 40px; padding: 8px 10px; color: #f2f0ed; background: #131017; border: 1px solid rgba(124,114,102,.5); border-radius: 8px; }
@@ -925,7 +925,8 @@ html.ledger body:has(.balance-root) { overflow: visible; }
 .sp-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
 .sp-tools .act { width: auto; min-height: 36px; padding: 6px 12px; }
 .sp-readout { color: #f0d48a; font-size: 13px; font-variant-numeric: tabular-nums; }
-.sp-map { position: relative; width: 100%; height: min(72vh, 720px); background: #12151a; border-radius: 10px; cursor: crosshair; overflow: hidden; touch-action: none; }
+.sp-map { position: relative; width: 100%; height: min(72vh, 720px); background: #1d4e86; border: 1px solid rgba(240,212,138,.45); border-radius: 10px; cursor: crosshair; overflow: hidden; touch-action: none; }
+.sp-chart { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .sp-grid { position: absolute; inset: 0; pointer-events: none; }
 .sp-dot { position: absolute; width: 16px; height: 16px; margin: 0; padding: 0; border-radius: 50%; border: 2px solid #1a1612; background: #f0d48a; transform: translate(-50%, -50%); }
 .sp-dot.added { background: #8fd6a4; }
