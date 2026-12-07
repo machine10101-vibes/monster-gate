@@ -2456,3 +2456,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - An empty filter used to say the piece was locked behind a Smithing level. It now says nothing matches, and to clear the filters.
 - Recipes, Smithing levels, and what can be forged are unchanged. The Smithy (ore into bars) is unchanged.
 - Verification: `npm test` 1452/1452; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser, on the dev server with a debug hunt standing on the Greyrock anvil: Armor chips showed every armor kind, the list stayed at scroll 240 when a card was picked, ArrowRight moved the selection from Dragonite Helm to Rune Shield, Ready now set Show to ready, and Clear returned to All.
+
+## 2026-12-07 UTC — Fishing stays on the spot and says what it is doing
+- A World 1 catch used to put the rod away. The hunter now stays and casts again once the swim has settled and come back.
+- The spot names the cast, the waiting float, the twitch, the haul, and an empty net or a slipped hook, instead of only "Move to stop". A nibble has a small plip, and a bite nudges the camera.
+- The prompt offers only fish this hunter can take, and names the net or reel they still need.
+- Verification: `npm test` 1453/1453; `npm run build` ok; smoke ok. A live fishing session was not driven in a browser.
