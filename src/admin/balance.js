@@ -17,7 +17,7 @@
  */
 import { loadStats, saveStats } from './api.js';
 import { GEAR_BONUS_FIELDS, GEAR_FIELDS, GEAR_REQ_FIELDS, MONSTER_FIELDS, describeStatChanges, sanitizeStatOverrides, countStatOverrides, countStatDefaults } from '../../supabase/functions/_shared/statBounds.js';
-import { describeBalance, gearGroup } from './balanceAudit.js';
+import { describeBalance, gearGroup, levelBand } from './balanceAudit.js';
 import { esc } from './view.js';
 
 const PAGE = 60;
@@ -96,7 +96,12 @@ function loadCatalog() {
           group(type).rows.push({ section: 'gearDrops', item: d.id, name: g?.name || d.id, kind: 'Gear', thumb: thumbOfGear(g || { id: d.id }), base: d.chance });
         }
       }
-      const drops = [...groups.values()].map((g) => ({ ...g, sub: `${g.rows.length} drop${g.rows.length === 1 ? '' : 's'}`, dossier: sheet.monsters[g.id] }));
+      const drops = [...groups.values()].map((g) => ({
+        ...g,
+        level: monsters.find((m) => m.id === g.id)?.base?.level,
+        sub: `${g.rows.length} drop${g.rows.length === 1 ? '' : 's'}`,
+        dossier: sheet.monsters[g.id],
+      }));
       return { monsters, gear, drops, gaps: sheet.gaps, thumbs };
     });
   }
@@ -118,7 +123,9 @@ export async function mountBalance(stage, session) {
     root.innerHTML = `<p class="empty">${esc(err.message || 'The balance could not be loaded.')}</p>`;
     return;
   }
-  const ui = { section: 'monsters', q: '', type: 'all', kind: 'all', sort: 'level', changedOnly: false, gapsOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '' };
+  const focusId = stage.dataset.balanceFocus || '';
+  delete stage.dataset.balanceFocus;
+  const ui = { section: 'monsters', q: '', type: 'all', kind: 'all', sort: 'level', band: 'all', changedOnly: false, gapsOnly: false, shown: PAGE, sel: {}, pane: 'list', saving: false, message: '', error: '' };
   let saved = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
   let log = server.log || [];
@@ -166,6 +173,11 @@ export async function mountBalance(stage, session) {
 
   /** A monster's level as the game will use it: the edit, else its custom default, else the built-in level. */
   const levelOf = (c) => Number(rowDraft('monsters', c.id).level ?? rowDefault('monsters', c.id).level ?? c.base.level) || 0;
+  const bandOf = (c) => {
+    if (ui.section === 'monsters') return levelBand(levelOf(c));
+    const monster = cat.monsters.find((m) => m.id === c.id);
+    return levelBand(monster ? levelOf(monster) : c.level);
+  };
   /** The card's subtitle: monsters show their current level, not the built-in one. */
   /** A forged piece's Smithing level as the game will use it, the same way. */
   const smithOf = (c) => Number(rowDraft('gear', c.id).reqSmith ?? rowDefault('gear', c.id).reqSmith ?? c.base.reqSmith) || 0;
@@ -186,6 +198,7 @@ export async function mountBalance(stage, session) {
     const list = (cat[ui.section] || []).filter((c) => {
       if (ui.section === 'gear' && ui.type !== 'all' && c.type !== ui.type) return false;
       if (ui.section === 'gear' && ui.kind !== 'all' && c.sub !== ui.kind) return false;
+      if ((ui.section === 'monsters' || ui.section === 'drops') && ui.band !== 'all' && bandOf(c) !== ui.band) return false;
       if (q && !blobOf(c).toLowerCase().includes(q)) return false;
       if (ui.changedOnly && !editsOf(c) && !defaultsOf(c)) return false;
       if (ui.gapsOnly && !c.dossier?.gaps?.length) return false;
@@ -349,7 +362,12 @@ export async function mountBalance(stage, session) {
     }
     const fields = ui.section === 'monsters' ? MONSTER_FIELDS : GEAR_FIELDS;
     const inputs = Object.entries(fields).filter(([, spec]) => !spec.req && !spec.bonus && !spec.smith).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
-    if (ui.section !== 'gear') return `${head}${dossierHtml(card)}<div class="bal-fields">${inputs}</div>`;
+    const goldMin = ui.section === 'monsters' ? Number(rowDraft('monsters', card.id).goldMin ?? rowDefault('monsters', card.id).goldMin ?? card.base.goldMin) : NaN;
+    const goldMax = ui.section === 'monsters' ? Number(rowDraft('monsters', card.id).goldMax ?? rowDefault('monsters', card.id).goldMax ?? card.base.goldMax) : NaN;
+    const goldWarn = Number.isFinite(goldMin) && Number.isFinite(goldMax) && goldMin > goldMax
+      ? '<p class="bal-warn">Gold min is above gold max. A save raises the max to the min.</p>'
+      : '';
+    if (ui.section !== 'gear') return `${head}${dossierHtml(card)}<div class="bal-fields">${inputs}</div>${goldWarn}`;
     const reqs = Object.entries(fields).filter(([, spec]) => spec.req).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
     const bonuses = Object.entries(fields).filter(([, spec]) => spec.bonus).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
     const smith = card.base.reqSmith != null
@@ -380,6 +398,12 @@ export async function mountBalance(stage, session) {
 
   function topHtml() {
     const tabs = SECTIONS.map(([id, label]) => `<button type="button" class="chip${ui.section === id ? ' on' : ''}" data-bal="section" data-v="${id}">${id === 'gaps' ? `Gaps (${cat.gaps.length})` : label}</button>`).join('');
+    const bandTabs = ui.section === 'monsters' || ui.section === 'drops'
+      ? `<div class="bal-seg bal-gear-tabs" role="tablist" aria-label="Level">${[['all', 'All levels'], ['1', '1–10'], ['11', '11–40'], ['41', '41–120'], ['121', '121+']].map(([id, label]) => {
+        const n = (cat[ui.section] || []).filter((c) => id === 'all' || bandOf(c) === id).length;
+        return `<button type="button" class="chip${ui.band === id ? ' on' : ''}" role="tab" aria-selected="${ui.band === id ? 'true' : 'false'}" data-bal="band" data-v="${id}">${label} (${n})</button>`;
+      }).join('')}</div>`
+      : '';
     const gearTabs = ui.section === 'gear'
       ? `<div class="bal-seg bal-gear-tabs" role="tablist" aria-label="Gear">${[['all', 'All'], ['weapon', 'Weapons'], ['armor', 'Armor'], ['trinket', 'Trinkets']].map(([id, label]) => {
         const n = id === 'all' ? cat.gear.length : cat.gear.filter((g) => g.type === id).length;
@@ -400,6 +424,7 @@ export async function mountBalance(stage, session) {
       ).map(([id, label]) => `<option value="${id}"${ui.sort === id ? ' selected' : ''}>${label}</option>`).join('')}</select>`
       : '';
     return `<div class="bal-seg">${tabs}</div>
+      ${bandTabs}
       ${gearTabs}
       <input id="bal-q" type="search" placeholder="Search name, part, habitat…" value="${esc(ui.q)}" autocomplete="off" spellcheck="false" aria-label="Search" />
       ${kind}
@@ -544,6 +569,11 @@ export async function mountBalance(stage, session) {
         ui.pane = 'list';
       }
       draw();
+    } else if (act === 'band') {
+      ui.band = btn.dataset.v;
+      ui.shown = PAGE;
+      ui.pane = 'list';
+      draw();
     } else if (act === 'gear-tab') {
       ui.type = btn.dataset.v;
       const still = ui.type === 'all' || cat.gear.some((g) => g.type === ui.type && g.sub === ui.kind);
@@ -640,5 +670,39 @@ export async function mountBalance(stage, session) {
     }
   });
 
+  root.addEventListener('bal-key', (event) => {
+    const key = event.detail;
+    if (key === 'Escape') {
+      if (ui.pane === 'detail') {
+        ui.pane = 'list';
+        root.className = `balance-root pane-${ui.pane}`;
+      }
+      return;
+    }
+    const dir = key === 'j' || key === 'J' || key === 'ArrowDown' ? 1 : key === 'k' || key === 'K' || key === 'ArrowUp' ? -1 : 0;
+    if (!dir || ui.section === 'gaps') return;
+    const list = cards();
+    if (!list.length) return;
+    const i = list.findIndex((c) => c.id === ui.sel[ui.section]);
+    const next = list[Math.max(0, Math.min(list.length - 1, (i < 0 ? 0 : i) + dir))];
+    if (!next || next.id === ui.sel[ui.section]) return;
+    ui.sel[ui.section] = next.id;
+    drawSelection();
+    root.querySelector('.bal-card.on')?.scrollIntoView?.({ block: 'nearest' });
+  });
+  root.addEventListener('bal-focus', (event) => focusMonster(event.detail));
+
+  function focusMonster(id) {
+    if (!id || !cat.monsters.some((m) => m.id === id)) return;
+    ui.section = 'monsters';
+    ui.band = 'all';
+    ui.q = '';
+    ui.sel.monsters = id;
+    ui.pane = 'detail';
+    ui.shown = PAGE;
+    draw();
+  }
+
   draw();
+  if (focusId) focusMonster(focusId);
 }

@@ -167,7 +167,11 @@ function ledgerTab(model, ui) {
         <em>${esc(ago(player.updatedAt, model.now))}</em>
       </button>`).join('')
     : '<p class="empty">No hunts have been written to the guild record yet.</p>';
+  const balanceCard = ui.canPromote
+    ? '<button type="button" class="card" data-tab="balance"><span>Balance</span><b>Sheet</b><small>Monsters, gear, drops</small></button>'
+    : '';
   return `${cards(model)}
+    ${balanceCard}
     ${subscriptionCards(ui.subscriptions)}
     <div class="split">
       ${sheet('Paths', 'Characters', barList(view.classes, 'n', 'data-class', ui.classId))}
@@ -308,16 +312,19 @@ function coffersTab(model, ui) {
 }
 
 function bestiaryTab(model, ui) {
-  const rows = model.view.creatures;
-  if (!rows.length) return sheet('Bestiary', 'Slain', '<p class="empty">No creatures have been slain in this slice.</p>');
+  const q = String(ui.query || '').trim().toLowerCase();
+  const rows = model.view.creatures.filter((row) => !q || `${row.name} ${row.id}`.toLowerCase().includes(q));
+  if (!model.view.creatures.length) return sheet('Bestiary', 'Slain', '<p class="empty">No creatures have been slain in this slice.</p>');
+  if (!rows.length) return sheet('Bestiary', 'Slain', '<p class="empty">No slain creature matches that search.</p>');
   const max = Math.max(...rows.map((row) => row.kills));
   const list = rows.map((row) => {
     const on = ui.creature === row.id ? ' on' : '';
-    return `<button type="button" class="beast${on}" data-creature="${esc(row.id)}" style="--p:${pct(row.kills, max)}%">
+    const open = ui.canPromote ? `<button type="button" class="chip" data-balance="${esc(row.id)}">Balance</button>` : '';
+    return `<div class="beast-row"><button type="button" class="beast${on}" data-creature="${esc(row.id)}" style="--p:${pct(row.kills, max)}%">
       <b>${esc(row.name)}</b>
       <span>${esc(formatCount(row.kills))} slain · ${esc(formatCount(row.hunters))} hunters</span>
       <i></i>
-    </button>`;
+    </button>${open}</div>`;
   }).join('');
   return sheet('Bestiary', 'Click a creature to keep only its hunters', `<div class="beasts">${list}</div>`);
 }

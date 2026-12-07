@@ -288,6 +288,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--mg-gold-hi)
 .paths .sheet h2 { color: var(--ink, var(--mg-gold-title)); }
 
 .bars, .beasts, .recents { display: flex; flex-direction: column; gap: 4px; }
+.beast-row { display: flex; gap: 8px; align-items: center; }
+.beast-row .beast { flex: 1; min-width: 0; }
+.beast-row .chip { width: auto; flex: none; }
 .bar, .beast, .recent {
   position: relative;
   display: grid;
@@ -868,6 +871,7 @@ tr:hover { background:rgba(231,197,106,.055); }
 .bal-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .bal-links .chip, .bal-drop .chip { width: auto; flex: none; min-height: 32px; padding: 0 10px; }
 .bal-gaps { margin: 0; padding-left: 18px; color: #f0b429; }
+.bal-warn { margin: 8px 0 0; color: #f0b429; }
 .bal-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
 .bal-field { display: grid; gap: 4px; }
 .bal-field label { color: #b5aea5; font-size: 13px; }

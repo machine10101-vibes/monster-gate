@@ -20,6 +20,15 @@ export function gearGroup(piece) {
   return 'armor';
 }
 
+/** Level band for the monster and drop tabs: 1 (1–10), 11 (11–40), 41 (41–120), 121 (121+). */
+export function levelBand(level) {
+  const n = Number(level) || 0;
+  if (n <= 10) return '1';
+  if (n <= 40) return '11';
+  if (n <= 120) return '41';
+  return '121';
+}
+
 /**
  * Drops that exist in code but not on the editable gear-drop table.
  * The balance sheet still has to show them.

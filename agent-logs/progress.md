@@ -2304,3 +2304,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - On the Gear section, All, Weapons, Armor, and Trinkets are tabs with counts. Rings, necklaces, capes, and spell books are trinkets. Shields, quivers, and worn plate stay under Armor.
 - The kind dropdown only lists kinds in the selected tab, and resets when the chosen kind is not in that tab.
 - Verification: balance, smithing, and stat-override tests passed. Full `npm test` had one flaky Grandiose arsenal miss (`used dive`) that passed on an immediate rerun. `npm run build` ok. The guild-master screen was not opened in a browser.
+
+## 2026-12-07 UTC — Balance bands, keys, and a path from the dashboard
+- Monsters and drops can be filtered by level band: 1–10, 11–40, 41–120, and 121+. Counts sit on the tabs.
+- While the Balance tab is open, j/k and the arrow keys move the balance list, / focuses the balance search, and Escape closes the open card. The ledger hunter list no longer steals those keys.
+- The ledger has a Balance card for a guild master. The bestiary search box filters slain creatures, and each row has a Balance button that opens that creature's card.
+- If gold min is above gold max, the card says a save will raise the max to the min.
+- Verification: `npm test` 1400/1400; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). No persistence change.

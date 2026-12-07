@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MONSTERS } from '../src/data/catalog.js';
-import { describeBalance, gearGroup } from '../src/admin/balanceAudit.js';
+import { describeBalance, gearGroup, levelBand } from '../src/admin/balanceAudit.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -82,6 +82,18 @@ test('the balance sheet shows the dossier, the drop quantity, and the gaps list'
   assert.match(bal, /setTimeout\(\(\) => drawSelection\(\), 80\)/);
   assert.match(bal, /data-bal="gear-tab"/);
   assert.match(bal, /Trinkets/);
+  assert.match(bal, /data-bal="band"/);
+  assert.match(bal, /Gold min is above gold max/);
+  assert.match(bal, /bal-focus/);
+  assert.match(src('../src/admin/main.js'), /bal-key/);
+  assert.match(src('../src/admin/view.js'), /data-balance=/);
+  assert.equal(levelBand(1), '1');
+  assert.equal(levelBand(10), '1');
+  assert.equal(levelBand(11), '11');
+  assert.equal(levelBand(40), '11');
+  assert.equal(levelBand(41), '41');
+  assert.equal(levelBand(120), '41');
+  assert.equal(levelBand(121), '121');
   assert.equal(gearGroup(GEAR.find((g) => g.type === 'weapon')), 'weapon');
   assert.equal(gearGroup(GEAR.find((g) => g.slot === 'chest')), 'armor');
   assert.equal(gearGroup(GEAR.find((g) => g.slot === 'ring')), 'trinket');
