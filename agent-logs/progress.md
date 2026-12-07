@@ -2494,3 +2494,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Pending at commit: the final two-client re-run. The first attempt ran alongside the test suite and Beta never got online (see failures.md). The re-run's result follows in the next entry.
 - Not checked: a real GPU or phone; the core-loop World 1 script was not re-run for this change.
 - Not published (no PR yet). World 1 needs no redeploy for this change.
+
+## 2026-12-07 UTC — Two-client check for the work poses (follow-up to 15594267)
+- Re-ran `craft3` on a freshly restarted local World 1 server, nothing else running. Beta stood 2.4 m from Alpha with 1 remote.
+  - carve-oak: Beta saw the pose with props held and weapon slot hidden after 4.7 s (software rendering lag), plus oak shavings (cut 2, heart 2). Released on both screens when the work stopped; Alpha's weapon slot came back.
+  - fletch-copper: seen after 3.7 s. Walking let the pose go on Beta (3.6 s) and standing brought it back on both (3.0 s). Released on stop.
+  - string-budgeshortbow: seen after 4.2 s with the bow held; released on stop.
+  - No page errors on either client. Beta's view: `agent-logs/craft-shots/beta-sees-alpha.png` (small at the default camera; pose detail is in `work-poses.png`).
+- The earlier failed attempts are in failures.md (CPU load; refused teleport on a stale local server).
