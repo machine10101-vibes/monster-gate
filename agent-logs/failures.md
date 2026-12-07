@@ -1311,3 +1311,7 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 ## 2026-12-07T01:04Z — Forge menu rework
 - Iteration 1. Approach: open the forge panel directly in the browser harness. Exact error: `page.selectOption: Timeout 30000ms exceeded ... element is not visible`. Root cause: the forge window closes when the hunter is not at the forge; the harness had not moved there. Retry: moved the hunter to the forge first. Outcome: pass.
 - Iteration 2. Approach: new tests by source pattern. Exact error: `error: 'cf-search'` and smithing-levels regex `/pr\.smithKnown\(g\)/` no longer matching. Root cause: class names are written as 'cf-filter cf-search'; the forge now calls smithKnown(p.g). Retry: widened both patterns. Outcome: 1401/1401.
+
+## 2026-12-07 UTC — Bows to Fletching
+- Iteration 1. Approach: new bow test assumed both metal and monster bows exist, and that bows carry `forgeXp`. Exact error: `AssertionError: 'metal and monster bows'` and `Cannot read properties of undefined (reading 'reqSmith')`. Root cause: every forgeable short/long bow is monster gear, and monster gear has no `forgeXp` (it paid no XP at all). Retry reason: fix the test's assumptions, and give bows Fletching XP via `bowXp`. Outcome: passed.
+- Iteration 2. Approach: browser harness clicked Make and waited 7 s. Exact error: `made: false, xp+ 0`. Root cause: the making timer is 1.8 s per recipe unit, and this bow has 7 units (12.6 s). Retry reason: wait 16 s. Outcome: crafted, +58 XP.

@@ -2,6 +2,7 @@ import { GEAR, SETS, SLOT_LABEL, WEAPON_LABEL, monsterById } from '../data/catal
 import { METALS } from '../data/metals.js';
 import { GOODS, HEADS_PER_BAR, xpForLevel } from '../data/gathering.js';
 import { headIdFor } from '../data/fletching.js';
+import { isFletchedBow } from '../data/bowyer.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
 import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
 import { smithingDurationMs, startSmithingQueue } from './smithingQueue.js';
@@ -23,7 +24,7 @@ import { button, el, esc, goodChip, reqPill } from './craft.js';
 const LEGEND_FORGE_UNITS = 20;
 const CATEGORIES = [['all', 'All'], ['armor', 'Armor'], ['weapons', 'Weapons'], ['heads', 'Arrowheads']];
 const ARMOR_TYPES = [['helm', 'Helms'], ['chest', 'Chest'], ['arms', 'Gloves'], ['legs', 'Legs'], ['boots', 'Boots'], ['shield', 'Shields'], ['book', 'Spell Books'], ['cape', 'Capes'], ['quiver', 'Quivers']];
-const WEAPON_TYPES = [['onesword', 'One-Hand Swords'], ['twosword', 'Two-Hand Swords'], ['dual', 'Dual Swords'], ['hammer', 'One-Hand Hammers'], ['twohammer', 'Two-Hand Hammers'], ['twoaxe', 'Two-Hand Axes'], ['spear', 'Spears'], ['staff', 'Staves'], ['wand', 'Wands'], ['shortbow', 'Short Bows'], ['longbow', 'Long Bows'], ['crossbow', 'Crossbows'], ['scythe', 'Scythes'], ['pickaxe', 'Pickaxes']];
+const WEAPON_TYPES = [['onesword', 'One-Hand Swords'], ['twosword', 'Two-Hand Swords'], ['dual', 'Dual Swords'], ['hammer', 'One-Hand Hammers'], ['twohammer', 'Two-Hand Hammers'], ['twoaxe', 'Two-Hand Axes'], ['spear', 'Spears'], ['staff', 'Staves'], ['wand', 'Wands'], ['crossbow', 'Crossbows'], ['scythe', 'Scythes'], ['pickaxe', 'Pickaxes']];
 const SOURCES = [['all', 'Any source'], ['metal', 'Metal bars'], ['monster', 'Monster Gear'], ['legend', 'Legendary']];
 const SHOWS = [['can', 'All I can make'], ['ready', 'Ready to forge'], ['new', 'Not forged yet']];
 const SORTS = [['best', 'Ready first'], ['level', 'Level: high to low'], ['levelUp', 'Level: low to high'], ['power', 'Damage / Defense'], ['name', 'Name']];
@@ -35,7 +36,8 @@ const forgeable = (g) => !g.found && Object.keys(g.recipe || {}).length > 0;
 function allPieces() {
   const out = [];
   for (const g of GEAR) {
-    if (!forgeable(g)) continue;
+    // Short and long bows are made at the Fletching menu (src/ui/fletching.js), not here.
+    if (!forgeable(g) || isFletchedBow(g)) continue;
     const source = g.legend ? 'legend' : g.monster === 'smith' ? 'metal' : 'monster';
     out.push({ g, cat: g.type === 'weapon' ? 'weapons' : 'armor', kind: g.type === 'weapon' ? g.wtype : g.slot, source, need: g.reqSmith | 0, power: g.type === 'weapon' ? Number(g.item?.dmg) || 0 : Number(g.def) || 0 });
   }

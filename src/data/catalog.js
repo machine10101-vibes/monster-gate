@@ -3,6 +3,7 @@ import { KNIGHT_LORE, GEAR_DROPS } from './knights.js';
 import { procLine } from './rareProcs.js';
 import { CAPE_GEAR } from './capes.js';
 import { METALS, metalArmorPieces, metalSetDef, metalWeapons } from './metals.js';
+import { isFletchedBow } from './bowyer.js';
 import { LEGEND_SWORDS, LEGEND_GROUP } from './legendSwords.js';
 export { GEAR_DROPS };
 
@@ -1700,6 +1701,12 @@ export const forgeable = (g) => !!g && !g.found && Object.keys(g.recipe || {}).l
       g.reqSmith = Math.min(99, Math.max(1, Math.round(base + (ranked.length > 1 ? (SMITH_SPREAD * i) / (ranked.length - 1) : 0))));
     });
   }
+}
+
+// Bows are made at the Fletching menu: their level row reads Fletching, not Smithing (src/data/bowyer.js).
+for (const g of GEAR) {
+  if (!isFletchedBow(g) || !Array.isArray(g.stats)) continue;
+  for (const row of g.stats) if (row[0] === 'Smithing') row[0] = 'Fletching';
 }
 
 /**

@@ -2331,3 +2331,19 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: full suite 1401/1401, server npm test 156/156, vite build ok, smoke ok. Browser (Playwright + swiftshader, Smithing 60): 209 pieces listed, 34 ready; monster source 156, monster+ready 8; quiver found by search; forged a piece from the list (crafted 2 -> 3, ready 34 -> 33); phone layout at 390x844; no page errors. Screenshots in agent-logs/forge-shots/.
 - Not verified: frame cost on a real phone; search under software rendering lags while thumbnails redraw (settles correctly).
 - Commit: see git log. Not deployed (client only).
+
+## 2026-12-07 UTC — Bows move to Fletching; new arrow models
+
+- Task: take bows out of the smithing (forge) menu, make them at the Fletching menu along with arrows, and greatly improve the arrow 3D render.
+- Short and long bows (26, all monster gear) are gone from the forge list and its Kind filter. Crossbows stay at the forge.
+- New `src/data/bowyer.js`: `isFletchedBow`, `craftSkillOf`, `craftSkillLabel`, `bowXp`. Progress `smithKnown` / `canCraft` / `craftLock` / `craft` use the Fletching level for bows (`fletch:N` lock) and pay Fletching XP (`10 + 2 x level` when a bow has no own figure). The `reqSmith` field name is kept, so admin overrides and saves are unchanged. No save-format change.
+- Fletching menu now has Arrows and Bows tabs. Bows tab: Kind / Source / Show filters, cards with level badges, an "N more · Next at Fletching X" card, a detail with the 3D viewer, recipe, XP, a timed Make button and Equip. The catalog says "Make at the Fletching menu" for bows.
+- Flying arrow (`src/systems/arrowMesh.js`): one merged mesh with vertex colours. It has a round shaft, cresting bands, a socketed leaf broadhead with honed edges, spine and barbs, three vanes (cock feather in the shot colour) and a split nock. In flight it pitches with its path, follows homing turns and spins about the shaft.
+- Bag/menu arrow (voxel, every metal): a longer, slimmer model with a grained shaft, cresting, a red cock feather and cream hens, a dark nock, and a metal-tinted barbed leaf head.
+- Verification: `node --test tests/*.js server/tests/*.test.js` gave 1411 pass, 0 fail (new tests/bow-fletching.test.js; forge-menu and smithing-levels updated). `cd server && npm test` gave 156 pass. `npx vite build` ok. `node server/scripts/smoke.mjs` ok.
+- Browser (local World 1):
+  - Fletching 60 showed 7 bows, 1 ready. Made the Scalebound Shortbow: crafted, +58 Fletching XP, Smithing XP unchanged.
+  - Forge Kind list has no short or long bows; a "bow" search shows only the 15 crossbows.
+  - Real arrow shots fly and aim (pitch and yaw) with no console errors.
+  - Screenshots checked: arrow shelf, arrow viewer, flight close-up.
+- Not published. Client only; no World 1 redeploy needed for this part.

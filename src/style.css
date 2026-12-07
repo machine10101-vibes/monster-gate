@@ -6970,3 +6970,7 @@ body.ios select {
   .cf-search { flex: 1 1 100%; }
   .cf-forge .cf-detail { position: static; }
 }
+
+/* Fletching: the Bows tab reuses the forge's list and detail; its detail stacks in the right column. */
+.cf-fletch .cf-main .cf-detail { display: block; }
+.cf-fletch .cf-tabs { margin: 8px 0; }
