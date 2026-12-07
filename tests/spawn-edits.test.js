@@ -4,9 +4,12 @@ import { readFileSync } from 'node:fs';
 import { cleanSpawns, countStatOverrides, describeStatChanges, sanitizeStatOverrides } from '../supabase/functions/_shared/statBounds.js';
 import { applySpawnEdits, createMonsters } from '../server/content.js';
 import {
-  SPAWN_VIEW_MIN, fitSpawnView, panSpawnView, pointInSpawnView, spawnGridStep, zoomSpawnView,
+  SPAWN_VIEW_MIN, fitSpawnView, panSpawnView, pointInSpawnView, spawnGridStep, squareSpawnView, zoomSpawnView,
 } from '../src/admin/spawns.js';
-import { blitChartTile, chartPixel, chartWorldBounds, createSpawnChartBuffer, paintChartDens } from '../src/admin/spawnChart.js';
+import {
+  CAS_DETAIL_MAX, blitChartTile, casTilesCovering, chartPixel, chartWorldBounds, createSpawnChartBuffer,
+  loadCasGround, paintChartDens, paintSpawnDetail,
+} from '../src/admin/spawnChart.js';
 import { originOf, TILES } from '../src/world/tiles.js';
 import { CAS_ORIGIN } from '../src/data/casindora.js';
 
@@ -97,6 +100,13 @@ test('the spawn map zooms toward the cursor and a click there is that ground', (
   assert.match(src, /North is up/);
   assert.match(src, /loadSpawnChart/);
   assert.match(src, /\(-dy \/ rect.height\) \* h/);
+  assert.match(src, /squareSpawnView/);
+  assert.match(src, /view\.w <= 40/);
+  assert.match(src, /loadCasGround/);
+  const wide = squareSpawnView({ cx: 10, cz: 20, w: 100, h: 100 }, 200, 100);
+  assert.equal(wide.cx, 10);
+  assert.equal(wide.cz, 20);
+  assert.ok(Math.abs(wide.w / wide.h - 2) < 0.001, 'a wide panel keeps world steps square');
 });
 
 test('the ledger rail opens Spawns for a guild master only', () => {
@@ -132,4 +142,34 @@ test('the spawn chart paints land, sea, and the dens', () => {
     }
   }
   assert.ok(cave > 8, 'the Durnhal Deeps are drawn on the chart');
+});
+
+test('a close spawn view paints real ground cells and keeps a wide view on the chart', async () => {
+  const tiles = casTilesCovering(CAS_ORIGIN.x + 7 * 144, CAS_ORIGIN.z + 7 * 144, 80, 80);
+  assert.ok(tiles.some((t) => t.cx === 7 && t.cz === 7));
+  const wide = await loadCasGround(0, 0, CAS_DETAIL_MAX + 1, 400);
+  assert.equal(wide.size, 0);
+  const T = 144;
+  const data = {
+    H: new Float32Array(T * T).fill(2),
+    tint: new Float32Array(T * T * 3).fill(0.2),
+    water: new Float32Array(T * T).fill(-99),
+    top: new Uint8Array(T * T),
+  };
+  data.tint[0] = 1;
+  data.tint[1] = 0;
+  data.tint[2] = 0;
+  const casTiles = new Map([['0,0', { x: CAS_ORIGIN.x, z: CAS_ORIGIN.z, data }]]);
+  const close = paintSpawnDetail({
+    width: 8, height: 8, minX: CAS_ORIGIN.x, minZ: CAS_ORIGIN.z, worldW: 4, worldH: 4, casTiles,
+  });
+  assert.ok(close[0] > 200 && close[1] < 40, 'the cell under the cursor keeps its ground colour');
+  const den = paintSpawnDetail({
+    width: 4, height: 4, minX: 800 + 119, minZ: 1300 + 213, worldW: 4, worldH: 4, casTiles: new Map(),
+  });
+  assert.ok(den[0] > 80 && den[2] < den[0], 'a den room is its floor, not empty sea');
+  const oak = paintSpawnDetail({
+    width: 2, height: 2, minX: 20, minZ: 20, worldW: 40, worldH: 40, casTiles: new Map(),
+  });
+  assert.ok(oak[1] > oak[2], 'Oakhollow is sampled per pixel when zoomed in');
 });
