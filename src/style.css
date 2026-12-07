@@ -7075,11 +7075,11 @@ body.ios select {
 .gf-row b { font-weight: 600; }
 .gf-lv { margin-left: auto; color: #9aa3ad; font-size: 12px; }
 .gf-ready {
-  position: absolute;
+  position: fixed;
   left: 50%;
-  top: 18%;
+  top: 14%;
   transform: translateX(-50%);
-  z-index: 40;
+  z-index: 80;
   width: min(420px, 92vw);
   padding: 14px;
   pointer-events: auto;
@@ -7090,3 +7090,8 @@ body.ios select {
 }
 .gf-ready b { font-family: var(--font-px); font-size: 10px; color: #e7c56a; }
 .gf-ready p { margin: 8px 0; }
+.gf-time { color: #e7c56a; }
+.gf-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 8px; }
+.gf-slot { padding: 6px 8px; border: 1px solid #3b3d44; border-radius: 4px; color: #9aa3ad; font-size: 13px; }
+.gf-slot.on { color: #e7c56a; border-color: #c6a15a; }
+.gf-ready .gf-actions { margin-bottom: 0; }

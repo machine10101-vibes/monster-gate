@@ -30,7 +30,30 @@ export function createGroupFinder(hooks) {
   const queue = new Map();
   /** @type {Map<string, { id: string, instance: string, members: Array<{id: string, role: string, queuedAt: number, instances: string[]}>, accepted: Set<string>, expiresAt: number }>} */
   const proposals = new Map();
+  /** userId (or session id) -> world time. Survives a reconnect on this process. */
+  const deserters = new Map();
   let seq = 0;
+
+  function deserterKey(session) {
+    return session?.userId || session?.id || '';
+  }
+
+  function deserterUntil(session) {
+    const key = deserterKey(session);
+    const until = Math.max(session?.finderDeserterUntil || 0, deserters.get(key) || 0);
+    if (!until || until <= now()) {
+      if (key) deserters.delete(key);
+      if (session) session.finderDeserterUntil = 0;
+      return 0;
+    }
+    return until;
+  }
+
+  function markDeserter(session, until) {
+    const key = deserterKey(session);
+    if (key) deserters.set(key, until);
+    if (session) session.finderDeserterUntil = until;
+  }
 
   function rowOf(id) {
     return queue.get(id) || null;
@@ -50,11 +73,11 @@ export function createGroupFinder(hooks) {
     });
   }
 
-  function requeue(member) {
-    if (!member || queue.has(member.id)) return;
+  function requeue(member, extra = {}) {
+    if (!member || queue.has(member.id)) return false;
     const session = live(member.id);
-    if (!session || session.gone || session.finderDeserterUntil > now()) return;
-    if (inParty(session) || session.pvpMatchId || session.riftRunId) return;
+    if (!session || session.gone || deserterUntil(session) > now()) return false;
+    if (inParty(session) || session.pvpMatchId || session.riftRunId || session.hp <= 0) return false;
     queue.set(member.id, {
       id: member.id,
       role: member.role,
@@ -63,7 +86,14 @@ export function createGroupFinder(hooks) {
     });
     session.finderQueued = true;
     session.finderProposalId = null;
-    tellQueue(member.id, 'queued');
+    tellQueue(member.id, 'queued', extra);
+    return true;
+  }
+
+  function refreshWaiting(skip = new Set()) {
+    for (const id of queue.keys()) {
+      if (!skip.has(id)) tellQueue(id, 'queued');
+    }
   }
 
   function dropQueued(id) {
@@ -74,16 +104,25 @@ export function createGroupFinder(hooks) {
     return row;
   }
 
-  function releaseProposal(proposal, { deserterIds = [], message = '' } = {}) {
+  function slotsFor(proposal, sessionId) {
+    return proposal.members.map((m) => ({
+      role: m.role,
+      accepted: proposal.accepted.has(m.id),
+      you: m.id === sessionId,
+    }));
+  }
+
+  function releaseProposal(proposal, { deserterIds = [], message = '', notice = '' } = {}) {
     if (!proposals.has(proposal.id)) return;
     proposals.delete(proposal.id);
     const until = now() + deserterMs;
+    const told = new Set();
     for (const member of proposal.members) {
       const session = live(member.id);
       if (session) session.finderProposalId = null;
       if (deserterIds.includes(member.id)) {
         if (session) {
-          session.finderDeserterUntil = until;
+          markDeserter(session, until);
           session.finderQueued = false;
           send(session, 'finder_queue', {
             status: 'deserter',
@@ -91,11 +130,13 @@ export function createGroupFinder(hooks) {
             message: message || 'You left the ready check. You can queue again in a few minutes.',
             counts: countsOf(queue),
           });
+          told.add(member.id);
         }
         continue;
       }
-      requeue(member);
+      if (requeue(member, { message: notice })) told.add(member.id);
     }
+    refreshWaiting(told);
   }
 
   function propose(match) {
@@ -118,7 +159,7 @@ export function createGroupFinder(hooks) {
     for (const member of proposal.members) {
       const session = live(member.id);
       if (!session) {
-        releaseProposal(proposal, { message: 'A hunter left before the instance was ready.' });
+        releaseProposal(proposal, { notice: 'A hunter left before the instance was ready. You are still in the queue.' });
         return;
       }
       session.finderProposalId = id;
@@ -131,8 +172,11 @@ export function createGroupFinder(hooks) {
         expires_at: proposal.expiresAt,
         accepted: 0,
         required: proposal.members.length,
+        you_accepted: false,
+        slots: slotsFor(proposal, member.id),
       });
     }
+    refreshWaiting();
   }
 
   function fill() {
@@ -146,24 +190,28 @@ export function createGroupFinder(hooks) {
 
   function enqueue(session, msg) {
     if (!session?.id || session.gone) throw new ProtocolError('finder', 'You are not in the world.');
-    if (session.guest || !session.userId) throw new ProtocolError('auth', 'Sign in to use the Group Finder.');
+    if (session.guest || !session.userId) throw new ProtocolError('finder_auth', 'Sign in to use the Group Finder.');
     const role = cleanFinderRole(msg?.role);
     if (!role) throw new ProtocolError('finder_role', 'Choose Tank, Healer, or Damage.');
     const instances = cleanFinderInstances(msg?.instances);
     if (!instances.length) throw new ProtocolError('finder_instance', 'Choose at least one instance.');
     if (session.finderProposalId) throw new ProtocolError('finder_state', 'An instance is ready. Accept or decline it first.');
     if (queue.has(session.id)) throw new ProtocolError('finder_state', 'You are already in the Group Finder.');
-    if ((session.finderDeserterUntil || 0) > now()) {
+    if (deserterUntil(session) > now()) {
       throw new ProtocolError('finder_deserter', 'You left a ready check. Wait a few minutes before queueing again.');
     }
+    if (session.hp <= 0) throw new ProtocolError('finder_state', 'Recover before queueing for an instance.');
     if (inParty(session)) throw new ProtocolError('finder_party', 'Leave your party before queueing. The finder builds the group.');
     if (session.pvpQueued || session.pvpMatchId || session.riftRunId) {
       throw new ProtocolError('finder_state', 'Leave your other queue before using the Group Finder.');
     }
     queue.set(session.id, { id: session.id, role, instances, queuedAt: now() });
     session.finderQueued = true;
-    tellQueue(session.id, 'queued');
     fill();
+    if (queue.has(session.id)) {
+      tellQueue(session.id, 'queued');
+      refreshWaiting(new Set([session.id]));
+    }
     return true;
   }
 
@@ -174,13 +222,22 @@ export function createGroupFinder(hooks) {
     }
     if (proposal.expiresAt <= now()) {
       const missed = proposal.members.filter((m) => !proposal.accepted.has(m.id)).map((m) => m.id);
-      releaseProposal(proposal, { deserterIds: missed, message: 'The ready check expired.' });
+      releaseProposal(proposal, {
+        deserterIds: missed,
+        message: 'The ready check expired.',
+        notice: 'The ready check expired. You are still in the queue.',
+      });
       throw new ProtocolError('finder_confirm', 'That ready check expired.');
+    }
+    if (proposal.accepted.has(session.id)) {
+      if (!accept) throw new ProtocolError('finder_confirm', 'You already accepted.');
+      return true;
     }
     if (!accept) {
       releaseProposal(proposal, {
         deserterIds: [session.id],
         message: 'You declined the instance.',
+        notice: 'A hunter declined. You are still in the queue.',
       });
       return false;
     }
@@ -192,13 +249,16 @@ export function createGroupFinder(hooks) {
           proposal_id: proposal.id,
           accepted: proposal.accepted.size,
           required: proposal.members.length,
+          you_accepted: proposal.accepted.has(member.id),
+          expires_at: proposal.expiresAt,
+          slots: slotsFor(proposal, member.id),
         });
       }
     }
     if (proposal.accepted.size !== proposal.members.length) return true;
     const sessions = proposal.members.map((m) => live(m.id));
     if (sessions.some((s) => !s || s.gone || s.finderProposalId !== proposal.id)) {
-      releaseProposal(proposal, { message: 'A hunter left before everyone accepted.' });
+      releaseProposal(proposal, { notice: 'A hunter left before everyone accepted. You are still in the queue.' });
       return false;
     }
     proposals.delete(proposal.id);
@@ -211,10 +271,8 @@ export function createGroupFinder(hooks) {
       for (const member of proposal.members) requeue(member);
       throw new ProtocolError('finder_party', err?.message || 'The party could not be formed.');
     }
+    const spot = landing ? { x: landing.x, z: landing.z } : null;
     sessions.forEach((s, index) => {
-      const spot = landing
-        ? { x: landing.x + (index % 2) * 1.4 - 0.7, z: landing.z + Math.floor(index / 2) * 1.2 }
-        : null;
       if (spot && place) place(s, inst, spot, index);
       const member = proposal.members[index];
       send(s, 'finder_enter', {
@@ -236,6 +294,7 @@ export function createGroupFinder(hooks) {
         releaseProposal(proposal, {
           deserterIds: [session.id],
           message: 'You left the ready check.',
+          notice: 'A hunter declined. You are still in the queue.',
         });
         return true;
       }
@@ -244,6 +303,7 @@ export function createGroupFinder(hooks) {
     dropQueued(session.id);
     session.finderQueued = false;
     send(session, 'finder_queue', { status: 'cancelled', message: 'You left the Group Finder.', counts: countsOf(queue) });
+    refreshWaiting();
     return true;
   }
 
@@ -253,7 +313,7 @@ export function createGroupFinder(hooks) {
     if (!session.finderProposalId) return;
     const proposal = proposals.get(session.finderProposalId);
     if (!proposal) return;
-    releaseProposal(proposal, { message: 'A hunter disconnected. The others are back in the queue.' });
+    releaseProposal(proposal, { notice: 'A hunter disconnected. You are still in the queue.' });
   }
 
   function tick() {
@@ -261,7 +321,11 @@ export function createGroupFinder(hooks) {
     for (const proposal of [...proposals.values()]) {
       if (proposal.expiresAt > t) continue;
       const missed = proposal.members.filter((m) => !proposal.accepted.has(m.id)).map((m) => m.id);
-      releaseProposal(proposal, { deserterIds: missed, message: 'The ready check expired.' });
+      releaseProposal(proposal, {
+        deserterIds: missed,
+        message: 'The ready check expired.',
+        notice: 'The ready check expired. You are still in the queue.',
+      });
     }
     fill();
   }

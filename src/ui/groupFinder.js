@@ -4,6 +4,7 @@
 
 import { FINDER_INSTANCES, FINDER_ROLE_LABEL } from '../data/groupFinder.js';
 import { enterCave } from '../world/cave.js';
+import { worldMs } from '../world/worldClock.js';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -16,6 +17,17 @@ function uiState(game) {
   if (!game.finderUi) game.finderUi = { role: 'dps', selected: new Set() };
   if (!(game.finderUi.selected instanceof Set)) game.finderUi.selected = new Set(game.finderUi.selected || []);
   return game.finderUi;
+}
+
+function waitLabel(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m > 0 ? `${m}m ${String(r).padStart(2, '0')}s` : `${s}s`;
+}
+
+function youAccepted(proposal) {
+  return !!(proposal?.youAccepted || proposal?.you_accepted);
 }
 
 export function mountGroupFinder(body, game) {
@@ -79,12 +91,17 @@ export function mountGroupFinder(body, game) {
     const status = el('p', 'gf-status');
     if (queued) {
       const counts = f.counts || {};
-      status.textContent = `In queue as ${FINDER_ROLE_LABEL[f.role] || f.role}. Tanks ${counts.tank || 0}, healers ${counts.healer || 0}, damage ${counts.dps || 0}.`;
+      const waited = f.queuedAt ? ` Time in queue ${waitLabel(worldMs() - f.queuedAt)}.` : '';
+      const listed = Array.isArray(f.instances) ? f.instances.length : ui.selected.size;
+      status.textContent = `In queue as ${FINDER_ROLE_LABEL[f.role] || f.role} for ${listed} instance${listed === 1 ? '' : 's'}.${waited} Tanks ${counts.tank || 0}, healers ${counts.healer || 0}, damage ${counts.dps || 0}.`;
     } else if (ready) {
-      status.textContent = `${f.proposal.name} is ready. Accept to enter.`;
+      const left = Math.max(0, Math.ceil(((f.proposal.expires_at || 0) - worldMs()) / 1000));
+      status.textContent = youAccepted(f.proposal)
+        ? `${f.proposal.name} is ready. Waiting for the others${left ? ` (${left}s)` : ''}.`
+        : `${f.proposal.name} is ready. Accept within ${left}s.`;
     } else if (deserter) {
-      const left = Math.max(1, Math.ceil((f.until - Date.now()) / 1000));
-      status.textContent = `${f.message || 'You left a ready check.'} ${left}s remain.`;
+      const left = Math.max(1, Math.ceil((f.until - worldMs()) / 1000));
+      status.textContent = `${f.message || 'You left a ready check.'} ${waitLabel(left * 1000)} remain.`;
     } else if (f.message) {
       status.textContent = f.message;
     } else {
@@ -94,13 +111,21 @@ export function mountGroupFinder(body, game) {
 
     const actions = el('div', 'gf-actions');
     if (queued || ready) {
-      const leave = el('button', 'mg-btn', queued ? 'Leave queue' : 'Decline');
-      leave.type = 'button';
-      leave.onclick = () => {
-        if (ready) game.mmo?.confirmFinder?.(f.proposal.proposal_id, false);
-        else game.mmo?.cancelFinder?.();
-      };
-      actions.appendChild(leave);
+      if (ready && !youAccepted(f.proposal)) {
+        const yes = el('button', 'mg-btn', 'Accept');
+        yes.type = 'button';
+        yes.onclick = () => acceptProposal(game, f.proposal);
+        actions.appendChild(yes);
+      }
+      if (!(ready && youAccepted(f.proposal))) {
+        const leave = el('button', 'mg-btn', queued ? 'Leave queue' : 'Decline');
+        leave.type = 'button';
+        leave.onclick = () => {
+          if (ready) declineProposal(game, f.proposal);
+          else game.mmo?.cancelFinder?.();
+        };
+        actions.appendChild(leave);
+      }
     } else {
       const go = el('button', 'mg-btn', 'Find Group');
       go.type = 'button';
@@ -120,13 +145,57 @@ export function mountGroupFinder(body, game) {
 
   game.finderPaint = paint;
   paint();
+  const timer = setInterval(() => {
+    const status = game.finder?.status;
+    if (status === 'queued' || status === 'ready' || status === 'deserter') paint();
+  }, 1000);
   return () => {
+    clearInterval(timer);
     if (game.finderPaint === paint) game.finderPaint = null;
   };
 }
 
+function acceptProposal(game, proposal) {
+  if (!proposal || youAccepted(proposal)) return;
+  if (!game.mmo?.confirmFinder) {
+    game.hud?.toast?.('Sign in on World 1 to use the Group Finder.', 2800);
+    return;
+  }
+  if (game.mmo.confirmFinder(proposal.proposal_id, true) === false) {
+    game.hud?.toast?.('World 1 is not connected yet.', 2200);
+    return;
+  }
+  proposal.youAccepted = true;
+  paintFinderReady(game);
+  game.finderPaint?.();
+}
+
+function declineProposal(game, proposal) {
+  if (!proposal || youAccepted(proposal)) return;
+  if (!game.mmo?.confirmFinder) {
+    game.hud?.toast?.('Sign in on World 1 to use the Group Finder.', 2800);
+    return;
+  }
+  game.mmo.confirmFinder(proposal.proposal_id, false);
+}
+
 function readyRoot() {
   return document.getElementById('finder-ready');
+}
+
+let readyTick = 0;
+
+function armReadyTick(game) {
+  clearInterval(readyTick);
+  readyTick = setInterval(() => {
+    if (!readyRoot() || !game.finder?.proposal) {
+      clearInterval(readyTick);
+      readyTick = 0;
+      return;
+    }
+    paintFinderReady(game);
+    if (game.finder?.status === 'ready') game.finderPaint?.();
+  }, 1000);
 }
 
 export function showFinderReady(game, msg) {
@@ -134,34 +203,58 @@ export function showFinderReady(game, msg) {
   if (!box) {
     box = el('div', 'gf-ready');
     box.id = 'finder-ready';
-    (document.getElementById('hud') || document.body).appendChild(box);
+    document.body.appendChild(box);
   }
   box.replaceChildren();
   box.appendChild(el('b', '', 'Instance ready'));
   box.appendChild(el('p', '', `${msg.name} · your role is ${FINDER_ROLE_LABEL[msg.role] || msg.role}`));
-  const count = el('p', 'gf-ready-count', `Accepted 0 / ${msg.required}`);
-  box.appendChild(count);
+  box.appendChild(el('p', 'gf-time', ''));
+  const slots = el('div', 'gf-slots');
+  for (const slot of msg.slots || []) {
+    slots.appendChild(el('div', 'gf-slot', ''));
+  }
+  box.appendChild(slots);
+  const wait = el('p', 'gf-wait', 'Waiting for the others.');
+  box.appendChild(wait);
   const row = el('div', 'gf-actions');
   const yes = el('button', 'mg-btn', 'Accept');
   yes.type = 'button';
-  yes.onclick = () => game.mmo?.confirmFinder?.(msg.proposal_id, true);
-  const no = el('button', 'mg-btn quiet', 'Decline');
+  yes.onclick = () => acceptProposal(game, game.finder?.proposal || msg);
+  const no = el('button', 'mg-btn', 'Decline');
   no.type = 'button';
-  no.onclick = () => game.mmo?.confirmFinder?.(msg.proposal_id, false);
+  no.onclick = () => declineProposal(game, game.finder?.proposal || msg);
   row.append(yes, no);
   box.appendChild(row);
   box.hidden = false;
+  paintFinderReady(game);
+  armReadyTick(game);
 }
 
 export function paintFinderReady(game) {
   const box = readyRoot();
   const msg = game.finder?.proposal;
   if (!box || !msg) return;
-  const count = box.querySelector('.gf-ready-count');
-  if (count) count.textContent = `Accepted ${msg.accepted || 0} / ${msg.required || 4}`;
+  const time = box.querySelector('.gf-time');
+  const left = Math.max(0, Math.ceil(((msg.expires_at || 0) - worldMs()) / 1000));
+  if (time) time.textContent = left > 0 ? `${left}s to accept` : 'Checking…';
+  const nodes = box.querySelectorAll('.gf-slot');
+  (msg.slots || []).forEach((slot, i) => {
+    const node = nodes[i];
+    if (!node) return;
+    node.classList.toggle('on', !!slot.accepted);
+    const label = FINDER_ROLE_LABEL[slot.role] || slot.role;
+    node.textContent = `${label}${slot.you ? ' (you)' : ''}${slot.accepted ? ' · accepted' : ''}`;
+  });
+  const accepted = youAccepted(msg);
+  const actions = box.querySelector('.gf-actions');
+  const wait = box.querySelector('.gf-wait');
+  if (actions) actions.hidden = accepted;
+  if (wait) wait.hidden = !accepted;
 }
 
 export function hideFinderReady() {
+  clearInterval(readyTick);
+  readyTick = 0;
   readyRoot()?.remove();
 }
 
@@ -175,12 +268,16 @@ export function applyFinderMessage(game, msg) {
     game.finder.queuedAt = msg.queued_at;
     game.finder.message = msg.message || '';
     game.finder.until = msg.until || 0;
+    if (msg.status === 'queued') {
+      const ui = uiState(game);
+      if (msg.role) ui.role = msg.role;
+      if (Array.isArray(msg.instances) && msg.instances.length) ui.selected = new Set(msg.instances);
+    }
     if (msg.status !== 'ready') {
       game.finder.proposal = null;
       hideFinderReady();
     }
-    if (msg.status === 'entered' && msg.name) game.hud?.toast?.(`${msg.name}. The group is set.`, 2800);
-    if (msg.message && msg.status !== 'queued') game.hud?.toast?.(msg.message, 3200);
+    if (msg.message) game.hud?.toast?.(msg.message, 3200);
   } else if (msg.type === 'finder_ready') {
     game.finder.status = 'ready';
     game.finder.proposal = msg;
@@ -189,6 +286,9 @@ export function applyFinderMessage(game, msg) {
     if (game.finder.proposal?.proposal_id === msg.proposal_id) {
       game.finder.proposal.accepted = msg.accepted;
       game.finder.proposal.required = msg.required;
+      if (Array.isArray(msg.slots)) game.finder.proposal.slots = msg.slots;
+      if (msg.you_accepted != null) game.finder.proposal.you_accepted = msg.you_accepted;
+      if (msg.expires_at) game.finder.proposal.expires_at = msg.expires_at;
     }
     paintFinderReady(game);
   } else if (msg.type === 'finder_enter') {
@@ -202,10 +302,15 @@ export function applyFinderMessage(game, msg) {
       if (Number.isFinite(msg.x) && Number.isFinite(msg.z)) {
         const y = den.heightAt?.(msg.x, msg.z) ?? game.player.pos.y;
         game.player.pos.set(msg.x, y, msg.z);
-        game.snapCamera?.();
       }
+      game.player.vel?.set(0, 0, 0);
+      game.player.knock?.set(0, 0, 0);
+      game.player.setState?.('idle');
+      game.player.syncObj?.();
+      game.snapCamera?.();
+    } else {
+      game.hud?.toast?.('Your group formed, but that instance could not be opened.', 3200);
     }
-    game.hud?.banner?.(msg.name || 'Instance', FINDER_ROLE_LABEL[msg.role] || '', 2600);
   }
   game.finderPaint?.();
 }

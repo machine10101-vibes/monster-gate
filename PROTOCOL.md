@@ -173,7 +173,7 @@ Server messages: `party_invite {invite_id,from,expires_at}` and `party_state {pa
 
 ### Group Finder
 
-The LFG menu queues a signed-in hunter as Tank, Healer, or Damage for one or more existing dens. The server holds them until it can fill one tank, one healer, and two damage dealers on a shared instance, then runs a 40-second ready check. Accepting forms the party (tank leads) and places everyone on that den's gate. Declining or missing the check locks that hunter out of the finder for 5 minutes and puts the others back in line. Frames are `finder_queue`, `finder_confirm`, `finder_cancel`, `finder_ready`, `finder_ready_update`, and `finder_enter`. See `server/PROTOCOL.md`.
+The LFG menu queues a signed-in hunter as Tank, Healer, or Damage for one or more existing dens. The server holds them until it can fill one tank, one healer, and two damage dealers on a shared instance. The hunter who has waited longest picks the den. A 40-second ready check then shows each role and who has accepted. Accepting locks that choice. When everyone accepts, the tank leads a party and everyone is placed on that den's gate. Declining or missing the check locks that hunter out of the finder for 5 minutes, including if they reconnect, and puts the others back in line. Frames are `finder_queue`, `finder_confirm`, `finder_cancel`, `finder_ready`, `finder_ready_update`, and `finder_enter`. See `server/PROTOCOL.md`.
 
 ### Private messages
 

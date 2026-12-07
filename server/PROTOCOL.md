@@ -368,13 +368,13 @@ Shared XP and loot (`loot_roll` / `loot_result`, 8% bonus per extra member in-zo
 
 ### Group Finder
 
-Signed-in hunters only. A queue entry is one role (`tank`, `healer`, or `dps`) and one or more instance ids from `src/data/groupFinder.js`. The queue fills a group of one tank, one healer, and two damage dealers who all listed the same instance. The longest-waiting tank picks the instance. Everyone then has 40 seconds to accept. Decline, cancel during the ready check, or a missed accept sets a 5-minute deserter on that hunter and returns the others to the queue with their original wait. Disconnect drops the hunter and returns the others with no deserter. When all four accept, the server forms a party (the tank is leader, loot `round_robin`) and places each hunter on that den's landing.
+Signed-in hunters only. A queue entry is one role (`tank`, `healer`, or `dps`) and one or more instance ids from `src/data/groupFinder.js`. The queue fills a group of one tank, one healer, and two damage dealers who all listed the same instance. The hunter who has waited longest picks the instance, and the tank leads. Everyone then has 40 seconds to accept. Once a hunter accepts, that choice sticks. Decline, cancel during the ready check, or a missed accept sets a 5-minute deserter on that hunter (kept for the process, including a reconnect) and returns the others to the queue with their original wait. Disconnect drops the hunter and returns the others with no deserter. When all four accept, the server forms a party (the tank is leader, loot `round_robin`) and places each hunter on that den's landing. A defeated hunter cannot queue.
 
 Client: `finder_queue {role, instances}`, `finder_confirm {proposal_id, accept}`, `finder_cancel`.
 
-Server: `finder_queue {status, role, instances, counts, queued_at, message?, until?}` (`status` is `queued`, `cancelled`, `deserter`, or `entered`), `finder_ready {proposal_id, instance, name, role, expires_at, accepted, required}`, `finder_ready_update {proposal_id, accepted, required}`, `finder_enter {instance, name, role, x, z}`.
+Server: `finder_queue {status, role, instances, counts, queued_at, message?, until?}` (`status` is `queued`, `cancelled`, `deserter`, or `entered`), `finder_ready {proposal_id, instance, name, role, expires_at, accepted, required, you_accepted, slots}`, `finder_ready_update {proposal_id, accepted, required, you_accepted, expires_at, slots}`, `finder_enter {instance, name, role, x, z}`. Each slot is `{role, accepted, you}` and does not name the other hunters.
 
-Errors use codes `finder`, `finder_role`, `finder_instance`, `finder_state`, `finder_deserter`, `finder_party`, and `finder_confirm`. Guests get `auth`.
+Errors use codes `finder`, `finder_role`, `finder_instance`, `finder_state`, `finder_deserter`, `finder_party`, `finder_confirm`, and `finder_auth` (a guest, or a hunter who is not signed in).
 
 ### error
 

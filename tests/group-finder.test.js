@@ -20,6 +20,19 @@ test('a group is one tank, one healer, and two damage dealers on a shared instan
   assert.equal(matchFinderGroup(entries.filter((e) => e.id !== 'h')), null);
 });
 
+test('the hunter who has waited longest picks the instance', () => {
+  const entries = [
+    { id: 'h', role: 'healer', instances: ['tide', 'budge'], queuedAt: 1 },
+    { id: 't', role: 'tank', instances: ['budge', 'tide'], queuedAt: 5 },
+    { id: 'a', role: 'dps', instances: ['budge', 'tide'], queuedAt: 6 },
+    { id: 'b', role: 'dps', instances: ['budge', 'tide'], queuedAt: 7 },
+  ];
+  const group = matchFinderGroup(entries);
+  assert.equal(group.instance, 'tide');
+  assert.equal(group.members[0].id, 't');
+  assert.ok(group.members.some((m) => m.id === 'h'));
+});
+
 test('the tank who has waited longest is seated first', () => {
   const entries = [
     { id: 'late', role: 'tank', instances: ['ice'], queuedAt: 50 },
