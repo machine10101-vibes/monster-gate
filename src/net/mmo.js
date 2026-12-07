@@ -245,6 +245,18 @@ export class MmoClient {
 
   queuePvp(mode) { if(this.sendPvp('pvp_queue',{mode})){this.pvpQueueMode=mode;this.updatePvpBoard(`Joining ${mode} queue…`);} }
 
+  queueFinder(role, instances) {
+    return this.sendPvp('finder_queue', { role, instances });
+  }
+
+  confirmFinder(proposalId, accept) {
+    return this.sendPvp('finder_confirm', { proposal_id: proposalId, accept: accept === true });
+  }
+
+  cancelFinder() {
+    return this.sendPvp('finder_cancel', {});
+  }
+
   confirmPvp(accept) {
     if (!this.pvpProposalId) return false;
     return this.sendPvp('pvp_confirm', { proposal_id: this.pvpProposalId, accept: !!accept });
@@ -545,6 +557,10 @@ export class MmoClient {
   onFrame(raw) {
     const msg = parseFrame(raw);
     if (!msg) return;
+    if (msg.type === 'finder_queue' || msg.type === 'finder_ready' || msg.type === 'finder_ready_update' || msg.type === 'finder_enter') {
+      this.game?.applyFinder?.(msg);
+      return;
+    }
     if (msg.type === 'pvp_queue') {
       if (msg.status === 'queued') this.pvpQueueMode = msg.mode;
       else if (msg.status === 'cancelled' || msg.status === 'matched') { this.pvpQueueMode = null; this.pvpProposalId = null; }
@@ -890,6 +906,7 @@ export class MmoClient {
       this.view?.removePlayer?.(msg.id);
     } else if (msg.type === TYPES.error) {
       if (String(msg.code || '').startsWith('pvp')) { this.pvpQueueMode = null; this.updatePvpBoard(msg.message || 'PvP action failed.'); toast(this.game,msg.message||'PvP action failed.'); return; }
+      if (String(msg.code || '').startsWith('finder')) { toast(this.game, msg.message || 'The Group Finder could not do that.'); return; }
       if (this.riftEnterPending && String(msg.code || '').startsWith('rift')) {
         this.riftEnterPending = false;
         if (this.game?.riftRun) this.game.riftRun.serverOwned = false;

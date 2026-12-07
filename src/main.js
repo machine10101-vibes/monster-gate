@@ -116,6 +116,7 @@ import { OASIS } from './world/desert.js';
 import { FALENSTINE } from './data/falenstine.js';
 import { MARKET } from './data/market.js';
 import { updateCaveTravel, tendCaveDragon, restoreOverworld, enterCave } from './world/cave.js';
+import { applyFinderMessage } from './ui/groupFinder.js';
 import { updateFalenstine } from './world/falenstineTravel.js';
 import { offerVoyage } from './ui/voyage.js';
 import { updateCeilingSpikes } from './world/volcanoSpikes.js';
@@ -4520,6 +4521,10 @@ class Game {
     this.hud.setArea(zone === 'cave' ? w.den.name : zone === 'rift' ? 'Waygate Rift' : zone);
     this.refreshHud?.();
     return true;
+  }
+
+  applyFinder(msg) {
+    applyFinderMessage(this, msg);
   }
 
   enterRiftFromServer(info) {

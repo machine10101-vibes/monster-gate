@@ -496,6 +496,12 @@ export function createSocialRuntime(world, opts = {}) {
     broadcastParty(party);
   }
 
+  function sealParty(memberIds) {
+    const party = parties.form(memberIds);
+    broadcastParty(party);
+    return party;
+  }
+
   function partyDecline(session, msg) { parties.decline(session, msg.invite_id || msg.id); }
 
   function partyLeave(session) {
@@ -575,6 +581,7 @@ export function createSocialRuntime(world, opts = {}) {
   return {
     persist,
     parties,
+    sealParty,
     blocked,
     ignored,
     names,

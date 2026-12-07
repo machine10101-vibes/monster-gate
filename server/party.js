@@ -173,6 +173,26 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
       return removeMember(party, session.id);
     },
 
+    /** Build a party from hunters the Group Finder already matched. The first id leads. */
+    form(memberIds) {
+      expire();
+      const ids = [...new Set((memberIds || []).filter(Boolean))];
+      if (ids.length < 2 || ids.length > max) throw new SocialError('full', `Party is full (${max}).`);
+      for (const id of ids) {
+        if (partyOf(id)) throw new SocialError('in_party', 'They are already in a party.');
+      }
+      const party = {
+        id: newId('pty_', ++seq),
+        leader: ids[0],
+        loot: 'round_robin',
+        loot_turn: 0,
+        members: ids.map((id) => ({ id, joinedAt: now() })),
+      };
+      parties.set(party.id, party);
+      for (const id of ids) byMember.set(id, party.id);
+      return party;
+    },
+
     /** Leave without error when the hunter is not in a party (disconnect). */
     leaveIfAny(session) {
       const party = partyOf(session.id);

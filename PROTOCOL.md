@@ -171,6 +171,10 @@ Client messages: `party_invite {id|name}`, `party_accept {invite_id}`, `party_de
 
 Server messages: `party_invite {invite_id,from,expires_at}` and `party_state {party}`. Parties contain at most four members; invitations expire after 60 seconds and require acceptance. The oldest remaining member becomes leader if the leader leaves. Loot mode is `round_robin` or `need_greed`. The current server stores and broadcasts the selected mode; actual drop assignment and need/greed roll resolution remain pending a server-authoritative loot-drop pipeline.
 
+### Group Finder
+
+The LFG menu queues a signed-in hunter as Tank, Healer, or Damage for one or more existing dens. The server holds them until it can fill one tank, one healer, and two damage dealers on a shared instance, then runs a 40-second ready check. Accepting forms the party (tank leads) and places everyone on that den's gate. Declining or missing the check locks that hunter out of the finder for 5 minutes and puts the others back in line. Frames are `finder_queue`, `finder_confirm`, `finder_cancel`, `finder_ready`, `finder_ready_update`, and `finder_enter`. See `server/PROTOCOL.md`.
+
 ### Private messages
 
 Client sends `whisper {to,text}`; the server echoes a `chat` frame with `channel: "whisper"` only to sender and recipient. Whisper text is limited to 120 characters and uses the chat rate limit. A `/w Hunter message` command never falls back to public chat when whispers are unavailable.

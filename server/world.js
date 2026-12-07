@@ -18,6 +18,7 @@ import { createSocialRuntime } from './social.js';
 import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
 import { createPvpRuntime } from './pvp.js';
+import { createGroupFinder } from './groupFinder.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
@@ -316,6 +317,22 @@ export class World {
       inviteTtl: opts.inviteTtl,
     });
     this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom });
+    this.finder = opts.finder || createGroupFinder({
+      now: () => this.now(),
+      send: (session, type, data) => send(session.ws, type, data),
+      live: (id) => this.players.get(id),
+      inParty: (session) => !!this.social.parties.partyOf(session.id),
+      formParty: (sessions) => this.social.sealParty(sessions.map((s) => s.id)),
+      place: (session, _inst, spot) => {
+        session.x = spot.x;
+        session.z = spot.z;
+        session.zone = 'cave';
+        session.move = 0;
+        session.anim = 0;
+        this.dirty.add(session.id);
+        this.sendSnapshot(session);
+      },
+    });
     this.market = new WorldMarket(this);
     this.trade = new WorldTrade(this);
     // Items dropped from bags: one list for the whole world (server/ground.js).
@@ -514,6 +531,9 @@ export class World {
       else if (msg.type === 'pvp_attack') this.pvp.attack(session, msg.target_id);
       else if (msg.type === 'pvp_roll') this.pvp.roll(session);
       else if (msg.type === 'pvp_leave') this.pvp.leave(session);
+      else if (msg.type === 'finder_queue') this.finder.enqueue(session, msg);
+      else if (msg.type === 'finder_confirm') this.finder.confirm(session, msg.proposal_id, msg.accept === true);
+      else if (msg.type === 'finder_cancel') this.finder.cancel(session);
       else if (msg.type === 'rift_enter') this.enterRift(session).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_chest_claim') this.claimRiftChest(session).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_leave') this.leaveRift(session);
@@ -1583,6 +1603,7 @@ export class World {
       this.dirty.delete(session.id);
       this.social.onLeave(session);
       this.pvp?.disconnect?.(session);
+      this.finder?.disconnect(session);
       for (const monster of this.monsters) if (monster.controllerId === session.id) monster.controllerId = null;
       if (session.riftRunId && session.riftReturnPose) {
         Object.assign(session, session.riftReturnPose);
@@ -2116,6 +2137,7 @@ export class World {
   tick() {
     const t = this.now();
     this.trade.tick();
+    this.finder?.tick();
     for (const p of [...this.players.values()]) {
       if (t - p.last > IDLE_MS) this.drop(p, true);
     }
