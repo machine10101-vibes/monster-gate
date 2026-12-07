@@ -2408,3 +2408,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 
 ## 2026-12-07 UTC — Grandiose arsenal check on the spawn-map CI
 - World 1 verify failed once on `close attacks` in `tests/grandiose-ai.test.js`. His picks are random. The test now uses the first of three fights that shows the arsenal. Local runs passed three times.
+
+## 2026-12-07 UTC — Ten hunt-feel passes on systems that already exist
+- Swings keep an early follow-up press. Holding attack continues the combo. A dodge can queue the next swing, including by holding attack through the roll.
+- A swing, evade, or block with no stamina says so. An empty melee swing kicks dust. Falling landings nudge the camera. Wading has a footstep.
+- Damage numbers stack. Health pulses under 28%. The camera shortens when a ridge would swallow it. Loot is taken from a little farther. The minimap marks the current visit or talk step. Toasts stay up for the time they were given (they had been cut to 1.5s).
+- Verification: `npm test` 1445/1445; `npm run build` ok; `node server/scripts/smoke.mjs` ok. No browser hunt was driven, so the feel of the camera and the combo was not watched in play.

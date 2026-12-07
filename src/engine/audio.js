@@ -196,6 +196,12 @@ export class Audio8 {
     if (!this.throttle('step', 210)) return;
     this.noise(0.05, 0.05, 500 + Math.random() * 300, 1.2);
   }
+  /** A softer footfall for wading. Walking in water used to make no sound at all. */
+  splash() {
+    if (!this.throttle('splash', 280)) return;
+    this.noise(0.07, 0.06, 900, 0.8);
+    this.tone(180, 0.05, 'sine', 0.04);
+  }
   coin() {
     this.tone(988, 0.07, 'square', 0.1);
     this.tone(1319, 0.14, 'square', 0.1, 0, 0.06);
