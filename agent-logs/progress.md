@@ -2399,3 +2399,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Zoom, pan, the grid, the cursor readout, and click-to-place stay. Choosing a point that is off the current view centers it. The balance document and World 1 are unchanged.
 - Critic note, not applied: the previous map tests checked zoom math and button labels, which let a blank panel ship. The new test checks that Oakhollow paints as land, open water stays blue, and the Deeps are drawn. No rule change.
 - Verification: `npm test` 1407/1407; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). The land picture itself was rendered from the chart painter.
+
+## 2026-12-07T05:48Z — Published PR #466 (world map zoom, boat crossings, bows at Fletching, forge list, Casindora gates)
+- The user asked to publish this branch "and the boat update". The boat update was branch ccr-80cef709-3xdis5 (commit 1ebaf7d5, "Boat crossings show the hunter sailing a ship, with a route progress bar"), never opened as a PR; merged into this branch.
+- Before merge, on the combined code: full suite 1434/1434, server 157/157, vite build ok, smoke ok, browser map-controls rerun with no page errors. CI on a73ca1b1: test-and-build, verify, verify-xp-persistence all success.
+- Merged as 3d4a2b24. GitHub Pages: "Build and publish GitHub Pages" success; gh-pages head 5c53a984 "Publish Monster Gate 3d4a2b2...". World 1 production verification workflow success.
+- World 1 (Render): deploy dep-dcb4gg8u01pc73f5scug triggered; /healthz reports build 3d4a2b244668, ok:true.
+- Not verified: the live site from this sandbox (monstergate.online is not reachable from here); boat crossing not replayed by me (verified in its own session).
