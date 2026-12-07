@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { cleanSpawns, countStatOverrides, describeStatChanges, sanitizeStatOverrides } from '../supabase/functions/_shared/statBounds.js';
 import { applySpawnEdits, createMonsters } from '../server/content.js';
+import {
+  SPAWN_VIEW_MIN, fitSpawnView, panSpawnView, pointInSpawnView, spawnGridStep, zoomSpawnView,
+} from '../src/admin/spawns.js';
 
 test('spawn edits keep only real posts, and an empty edit is left off the document', () => {
   const doc = sanitizeStatOverrides({
@@ -63,6 +66,30 @@ test('applying edits drops a built-in post and adds a custom one, and skips an u
   assert.equal(added?.customSpawn, true);
   assert.equal(added?.x, 70);
   assert.equal(next.some((m) => m.id === 'custom_nope'), false);
+});
+
+test('the spawn map zooms toward the cursor and a click there is that ground', () => {
+  const view = { cx: 100, cz: 50, w: 200, h: 100 };
+  const ax = 40;
+  const az = 80;
+  const u = (ax - (view.cx - view.w / 2)) / view.w;
+  const v = ((view.cz + view.h / 2) - az) / view.h;
+  assert.deepEqual(pointInSpawnView(view, u, v), { x: ax, z: az });
+  const closer = zoomSpawnView(view, 0.5, ax, az);
+  assert.equal(closer.w, 100);
+  assert.equal(closer.h, 50);
+  assert.deepEqual(pointInSpawnView(closer, u, v), { x: ax, z: az }, 'the ground under the cursor stays put');
+  const fitted = fitSpawnView([{ x: 0, z: 0 }, { x: 200, z: 100 }]);
+  assert.ok(fitted.w > 200 && fitted.h > 100);
+  assert.deepEqual(pointInSpawnView({ cx: 10, cz: 20, w: 40, h: 80 }, 0, 0), { x: -10, z: 60 });
+  assert.deepEqual(panSpawnView({ cx: 10, cz: 20, w: 40, h: 80 }, 5, -3), { cx: 15, cz: 17, w: 40, h: 80 });
+  assert.equal(zoomSpawnView({ cx: 0, cz: 0, w: 20, h: 20 }, 0.1, 0, 0).w, SPAWN_VIEW_MIN);
+  assert.equal(spawnGridStep(16), 2);
+  assert.equal(spawnGridStep(5000), 500);
+  const src = readFileSync(new URL('../src/admin/spawns.js', import.meta.url), 'utf8');
+  assert.match(src, /data-sp="zin"/);
+  assert.match(src, /Scroll to zoom in/);
+  assert.match(src, /addEventListener\('wheel'/);
 });
 
 test('the ledger rail opens Spawns for a guild master only', () => {
