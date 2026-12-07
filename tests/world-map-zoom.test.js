@@ -109,8 +109,9 @@ test('a map square is photographed, made from previews, or left to the painted s
 
 test('the zoomed map shows unbuilt Casindora as the world would, without touching the world', () => {
   const prev = src('../src/world/mapCasPreview.js');
-  // Same ground, water, rivers and dressing as a built tile.
-  assert.match(prev, /buildTerrainMeshes\(data, world\.mats\.terrain/);
+  // Same ground (blended into Falenstine at its border, as a built tile is), water, rivers and dressing as a built tile.
+  assert.match(prev, /blendIntoDrawn\(drawn, \(x, z\) => falenstineLandAt\(world, x, z\)\)/);
+  assert.match(prev, /buildTerrainMeshes\(drawnData\(drawn\), world\.mats\.terrain/);
   assert.match(prev, /buildTileWater\(data, cx, cz, world\.waterMat\)/);
   assert.match(prev, /dressCasTile\(world, \{ info, group \}, data, ctx, plan\)/);
   // ...but nothing that changes the world: no colliders, no lands, no choppable trees, no folk.

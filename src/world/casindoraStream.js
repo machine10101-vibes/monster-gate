@@ -5,6 +5,7 @@ import { buildTileWater, buildTileRivers, buildTileFalls, buildFarSea, tickCasin
 import { dressCasTile } from './casindoraDress.js';
 import { CAS_ORIGIN, CAS_TILE as T, CAS_COLS, CAS_ROWS, CAS_REGION, casindoraPlace, worldToCas } from '../data/casindora.js';
 import { CONTINENTS } from './continents.js';
+import { blendIntoDrawn, drawnData } from './landBlend.js';
 
 /**
  * Casindora beyond Falenstine's country is built around the hunter as they travel: the tiles within reach are made
@@ -267,10 +268,12 @@ export class CasindoraStream {
       detailBiome: null,
       cas: info,
     };
+    // Beside Falenstine's country (drawn at load), this tile's ground shades into the country's at the border.
+    blendIntoDrawn(land, (x, z) => falenstineLandAt(world, x, z));
     // 2. The terrain mesh, reading the next tile's ground at the edges where it is built.
     const group = new THREE.Group();
     group.name = `cas-${info.key}`;
-    const terrain = buildTerrainMeshes(data, world.mats.terrain, {
+    const terrain = buildTerrainMeshes(drawnData(land), world.mats.terrain, {
       ox: info.x0,
       oz: info.z0,
       smooth: data.smooth,
@@ -420,7 +423,7 @@ export class CasindoraStream {
   paintMap(tile) {
     const world = this.world;
     if (!world.paintLandCanvas) return;
-    const canvas = world.paintLandCanvas(tile.land.data);
+    const canvas = world.paintLandCanvas(drawnData(tile.land));
     if (world.tileCanvas) world.tileCanvas[tile.land.tileId] = canvas;
     (world.casMapTiles ||= new Map()).set(tile.land.tileId, { x0: tile.info.x0, z0: tile.info.z0 });
     const map = world.minimapCanvas;
@@ -436,4 +439,9 @@ export class CasindoraStream {
   where(x, z) {
     return worldToCas(x, z);
   }
+}
+
+/** Falenstine's country land with its corner at (x, z), if there is one: the lands Casindora tiles blend into. */
+export function falenstineLandAt(world, x, z) {
+  return world.lands?.find((l) => l.kind === 'falenstine' && l.x0 === x && l.z0 === z) || null;
 }
