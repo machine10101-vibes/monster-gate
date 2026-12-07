@@ -2311,3 +2311,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - The ledger has a Balance card for a guild master. The bestiary search box filters slain creatures, and each row has a Balance button that opens that creature's card.
 - If gold min is above gold max, the card says a save will raise the max to the min.
 - Verification: `npm test` 1400/1400; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). No persistence change.
+
+## 2026-12-07 UTC — Guild master can see, add, and remove World 1 spawn points
+- The ledger has a Spawns tab (rail and dashboard card) for a guild master. It lists every World 1 post and draws them on a map. Clicking empty ground chooses a spot; Add spawn point creates a `custom_` post; Delete removes a built-in post or an added one. The only post of a monster type asks before it is removed.
+- Edits live on the existing balance document as `spawns: { remove, add }`. An empty edit is omitted, so older documents stay the same shape. World 1 applies them on its next balance read (within a minute): removed posts leave the live list, added posts join it, and a second read with the same edit does not duplicate them. Rift monsters are left alone. Solo roaming packs are unchanged; the tab says so.
+- Out-of-range coordinates are dropped rather than clamped to the world edge. Caps: 800 removals, 200 additions.
+- Verification: `npm test` 1405/1405; `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok. The guild-master screen was not opened in a browser (it needs a master login). No new table.

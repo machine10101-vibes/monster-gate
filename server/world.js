@@ -2,7 +2,7 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { identify, originAllowed, parseOrigins } from './auth.js';
-import { rosterAppearance, gearAppearance, appearanceFromState, createMonsters, createNodes, createRiftMonster, gatherYield, persistStateFromSession, retuneMonster, spawnPoseFromRow, STATS, zoneAt } from './content.js';
+import { rosterAppearance, gearAppearance, appearanceFromState, createMonsters, createNodes, createRiftMonster, gatherYield, persistStateFromSession, retuneMonster, spawnCustom, spawnPoseFromRow, STATS, zoneAt } from './content.js';
 import { applyMove, createBucket, createLimiter } from './limits.js';
 import {
   AOI_FAR_HZ, AOI_NEAR, AOI_RADIUS, CLOSE_POLICY, CLOSE_TOO_LARGE,
@@ -25,6 +25,7 @@ import { healCap } from '../src/data/healing.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides } from '../src/data/statOverrides.js';
+import { cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
@@ -338,8 +339,31 @@ export class World {
     if (version === this.statVersion) return false;
     applyStatOverrides(row.data, { stats: STATS, version });
     for (const monster of this.monsters) retuneMonster(monster);
+    this.reconcileSpawns(cleanSpawns(row.data?.spawns));
     this.statVersion = version;
     return true;
+  }
+
+  /**
+   * Guild-master spawn edits (the balance document's `spawns`). Removed posts leave the live list; added posts
+   * join it. The next tick tells hunters who can see them. Rift monsters are not posts.
+   */
+  reconcileSpawns(edits) {
+    const key = JSON.stringify(edits || { remove: [], add: [] });
+    if (key === this.spawnKey) return;
+    this.spawnKey = key;
+    const drop = new Set(edits?.remove || []);
+    const addIds = new Set((edits?.add || []).map((row) => row.id));
+    for (let i = this.monsters.length - 1; i >= 0; i--) {
+      const monster = this.monsters[i];
+      if (monster.riftRunId || monster.rift) continue;
+      if (drop.has(monster.id) || (monster.customSpawn && !addIds.has(monster.id))) this.monsters.splice(i, 1);
+    }
+    for (const add of edits?.add || []) {
+      if (this.monsters.some((monster) => monster.id === add.id)) continue;
+      const made = spawnCustom(add);
+      if (made) this.monsters.push(made);
+    }
   }
 
   start() {
