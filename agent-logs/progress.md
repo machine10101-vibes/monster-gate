@@ -2322,3 +2322,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - The Spawns tab map scrolls to zoom toward the cursor, drags to pan, and has Zoom in, Zoom out, and Fit. The closest view is 16 world units across. A grid tightens as you zoom, and the line above the map shows the cursor's exact X and Z.
 - A click still sets the new point, and that point stays under the cursor while zooming. Filtering by zone, monster, or search frames those posts. Saving and the balance document are unchanged.
 - Verification: `npm test` 1406/1406; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login).
+
+## 2026-12-07 UTC — Spawn map shows the land
+- The Spawns tab was a dark panel with gold dots, so it did not read as a map. It now paints Noreldin, Casindora, and the three dens (Durnhal Deeps, Falenstine Sewers, Copperhold Deep Mine) in world coordinates. North is up, the same way as the game map: the top of the picture is low world z.
+- Zoom, pan, the grid, the cursor readout, and click-to-place stay. Choosing a point that is off the current view centers it. The balance document and World 1 are unchanged.
+- Critic note, not applied: the previous map tests checked zoom math and button labels, which let a blank panel ship. The new test checks that Oakhollow paints as land, open water stays blue, and the Deeps are drawn. No rule change.
+- Verification: `npm test` 1407/1407; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). The land picture itself was rendered from the chart painter.

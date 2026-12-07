@@ -6,6 +6,7 @@
 import { loadStats, saveStats } from './api.js';
 import { cleanSpawns, describeStatChanges, sanitizeStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
 import { esc } from './view.js';
+import { chartLabels, loadSpawnChart } from './spawnChart.js';
 
 const PAGE = 80;
 
@@ -96,11 +97,11 @@ export function panSpawnView(view, dx, dz) {
   return { ...view, cx: view.cx + dx, cz: view.cz + dz };
 }
 
-/** `u` and `v` are 0..1 across the map, from the left and from the top. North is up. */
+/** `u` and `v` are 0..1 across the map, from the left and from the top. North is up, so the top is the low world z. */
 export function pointInSpawnView(view, u, v) {
   return {
     x: r1(view.cx - view.w / 2 + u * view.w),
-    z: r1(view.cz + view.h / 2 - v * view.h),
+    z: r1(view.cz - view.h / 2 + v * view.h),
   };
 }
 
@@ -180,15 +181,16 @@ export async function mountSpawns(stage, session, stamp) {
     const step = spawnGridStep(view.w);
     const box = spawnViewBox(view);
     const ox = ((Math.ceil(box.minX / step) * step - box.minX) / view.w) * 100;
-    const oy = ((box.maxZ - Math.floor(box.maxZ / step) * step) / view.h) * 100;
+    const oy = ((Math.ceil(box.minZ / step) * step - box.minZ) / view.h) * 100;
     const sx = (step / view.w) * 100;
     const sy = (step / view.h) * 100;
-    return `linear-gradient(to right, rgba(240,212,138,.28) 1px, transparent 1px) ${ox}% 0 / ${sx}% 100%, linear-gradient(to bottom, rgba(240,212,138,.28) 1px, transparent 1px) 0 ${oy}% / 100% ${sy}%, #12151a`;
+    return `linear-gradient(to right, rgba(240,212,138,.35) 1px, transparent 1px) ${ox}% 0 / ${sx}% 100%, linear-gradient(to bottom, rgba(240,212,138,.35) 1px, transparent 1px) 0 ${oy}% / 100% ${sy}%`;
   }
 
   function viewCaption() {
     const step = spawnGridStep(ui.view.w);
-    return `View ${Math.round(ui.view.w)} by ${Math.round(ui.view.h)} · grid every ${step}`;
+    const land = ui.chart ? 'Land map · North is up' : 'Drawing the land…';
+    return `${land} · View ${Math.round(ui.view.w)} by ${Math.round(ui.view.h)} · grid every ${step}`;
   }
 
   function mapHtml(rows) {
@@ -196,7 +198,7 @@ export async function mountSpawns(stage, session, stamp) {
     const box = spawnViewBox(ui.view);
     const spot = (x, z) => {
       const left = ((x - box.minX) / ui.view.w) * 100;
-      const top = ((box.maxZ - z) / ui.view.h) * 100;
+      const top = ((z - box.minZ) / ui.view.h) * 100;
       return `left:${left}%;top:${top}%`;
     };
     const dots = rows.map((row) => {
@@ -205,7 +207,45 @@ export async function mountSpawns(stage, session, stamp) {
       return `<button type="button" class="sp-dot${on}${added}" style="${spot(row.x, row.z)}" data-sp="pick" data-id="${esc(row.id)}" data-x="${row.x}" data-z="${row.z}" title="${esc(row.name)} · ${esc(row.zone)} (${row.x}, ${row.z})" aria-label="${esc(row.name)} at ${row.x}, ${row.z}"></button>`;
     }).join('');
     const mark = ui.place ? `<span class="sp-place" style="${spot(ui.place.x, ui.place.z)}" data-x="${ui.place.x}" data-z="${ui.place.z}"></span>` : '';
-    return `<div class="sp-map" data-sp="map" data-min-x="${box.minX}" data-max-x="${box.maxX}" data-min-z="${box.minZ}" data-max-z="${box.maxZ}" role="application" aria-label="Spawn map. Scroll to zoom in, drag to move, click empty ground to place a point."><div class="sp-grid" style="background:${gridCss(ui.view)}"></div>${dots}${mark}</div>`;
+    return `<div class="sp-map" data-sp="map" data-min-x="${box.minX}" data-max-x="${box.maxX}" data-min-z="${box.minZ}" data-max-z="${box.maxZ}" role="application" aria-label="Land map. North is up. Scroll to zoom in, drag to move, click empty ground to place a point."><canvas class="sp-chart" data-sp="chart"></canvas><div class="sp-grid" style="background:${gridCss(ui.view)}"></div>${dots}${mark}</div>`;
+  }
+
+  function paintLand() {
+    const canvas = root.querySelector('.sp-chart');
+    const chart = ui.chart;
+    if (!canvas || !chart?.canvas || !ui.view) return;
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.floor(rect.width * dpr));
+    const h = Math.max(1, Math.floor(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const ctx = canvas.getContext('2d');
+    const box = spawnViewBox(ui.view);
+    const sx = (box.minX - chart.minX) / chart.scale;
+    const sy = (box.minZ - chart.minZ) / chart.scale;
+    const sw = ui.view.w / chart.scale;
+    const sh = ui.view.h / chart.scale;
+    ctx.imageSmoothingEnabled = sw >= w;
+    ctx.fillStyle = '#1d4e86';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(chart.canvas, sx, sy, sw, sh, 0, 0, w, h);
+    if (ui.view.w < 700) return;
+    ctx.imageSmoothingEnabled = false;
+    ctx.font = `${Math.max(13, Math.round(15 * dpr))}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = Math.max(3, 4 * dpr);
+    ctx.strokeStyle = 'rgba(12, 10, 8, 0.88)';
+    ctx.fillStyle = '#f4efe4';
+    for (const label of chartLabels()) {
+      const px = ((label.x - box.minX) / ui.view.w) * w;
+      const py = ((label.z - box.minZ) / ui.view.h) * h;
+      if (px < 8 || py < 8 || px > w - 8 || py > h - 8) continue;
+      ctx.strokeText(label.name, px, py);
+      ctx.fillText(label.name, px, py);
+    }
   }
 
   function positionMap() {
@@ -222,8 +262,9 @@ export async function mountSpawns(stage, session, stamp) {
       const x = Number(dot.dataset.x);
       const z = Number(dot.dataset.z);
       dot.style.left = `${((x - box.minX) / ui.view.w) * 100}%`;
-      dot.style.top = `${((box.maxZ - z) / ui.view.h) * 100}%`;
+      dot.style.top = `${((z - box.minZ) / ui.view.h) * 100}%`;
     }
+    paintLand();
     const read = root.querySelector('[data-sp="readout"]');
     if (read) read.textContent = viewCaption();
   }
@@ -244,7 +285,7 @@ export async function mountSpawns(stage, session, stamp) {
     const typeOpts = book.types.map((t) => `<option value="${esc(t.id)}"${ui.addType === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
     const form = `<form class="sp-form" data-sp="form">
       <h3>${place ? `New point at ${place.x}, ${place.z}` : 'New spawn point'}</h3>
-      <p class="empty">Scroll to zoom in until the grid shows the ground, drag to move the map, then click to place. The cursor line is the exact point. World 1 places it within a minute. Solo hunts still fill regions as you walk.</p>
+      <p class="empty">This is the land: Noreldin to the west, Casindora to the east, and the dens south of the sea. North is up. Scroll to zoom in, drag to move, then click to place. The cursor line is the exact point. World 1 places it within a minute. Solo hunts still fill regions as you walk.</p>
       <label>Monster <select id="sp-type">${typeOpts}</select></label>
       <label>X <input id="sp-x" type="number" step="0.1" value="${place ? place.x : ''}" /></label>
       <label>Z <input id="sp-z" type="number" step="0.1" value="${place ? place.z : ''}" /></label>
@@ -304,6 +345,7 @@ export async function mountSpawns(stage, session, stamp) {
         </div>
       </div>
       <div class="bal-save mg-frame" id="sp-save">${saveHtml()}</div>`;
+    paintLand();
   }
 
   function readPlace() {
@@ -352,6 +394,15 @@ export async function mountSpawns(stage, session, stamp) {
     if (act === 'pick') {
       ui.sel = btn.dataset.id;
       ui.place = null;
+      const row = live().find((item) => item.id === ui.sel);
+      if (row && ui.view) {
+        const box = spawnViewBox(ui.view);
+        const inside = row.x > box.minX && row.x < box.maxX && row.z > box.minZ && row.z < box.maxZ;
+        if (!inside) {
+          const w = Math.min(ui.view.w, 480);
+          ui.view = clampSpawnView({ cx: row.x, cz: row.z, w, h: w * (ui.view.h / ui.view.w) });
+        }
+      }
       draw();
     } else if (act === 'more') {
       ui.shown += PAGE;
@@ -472,7 +523,7 @@ export async function mountSpawns(stage, session, stamp) {
     ui.view = panSpawnView(
       { cx: gesture.cx, cz: gesture.cz, w, h },
       (-dx / rect.width) * w,
-      (dy / rect.height) * h,
+      (-dy / rect.height) * h,
     );
     positionMap();
   });
@@ -482,6 +533,27 @@ export async function mountSpawns(stage, session, stamp) {
     gesture = null;
   });
   root.addEventListener('pointercancel', () => { gesture = null; });
+
+  loadSpawnChart((chart) => {
+    if (!current() || !root.isConnected) return;
+    ui.chart = chart;
+    paintLand();
+    const read = root.querySelector('[data-sp="readout"]');
+    if (read) read.textContent = viewCaption();
+  }).catch((err) => {
+    if (!current() || !root.isConnected) return;
+    ui.error = err.message || 'The land map could not be drawn.';
+    const read = root.querySelector('[data-sp="readout"]');
+    if (read) read.textContent = ui.error;
+  });
+  const onResize = () => {
+    if (!root.isConnected) {
+      window.removeEventListener('resize', onResize);
+      return;
+    }
+    paintLand();
+  };
+  window.addEventListener('resize', onResize);
 
   draw({ refit: true });
 }
