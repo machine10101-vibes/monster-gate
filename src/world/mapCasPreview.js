@@ -5,6 +5,8 @@ import { dressCasTile } from './casindoraDress.js';
 import { casPlan } from './casindoraTerrain.js';
 import { casTileData } from './mapGround.js';
 import { CAS_ORIGIN, CAS_TILE as T } from '../data/casindora.js';
+import { blendIntoDrawn, drawnData } from './landBlend.js';
+import { falenstineLandAt } from './casindoraStream.js';
 
 /**
  * A Casindora tile the hunter has not been near yet, made only to be seen on the world map: the same ground mesh,
@@ -85,10 +87,13 @@ export function* buildCasPreview(world, cx, cz) {
   const data = yield* casTileData(world, cx, cz);
   if (!data) return null;
   const info = { cx, cz, key, x0: CAS_ORIGIN.x + cx * T, z0: CAS_ORIGIN.z + cz * T };
+  // Shaded into Falenstine's country at the border, as the streamed tile is.
+  const drawn = { x0: info.x0, z0: info.z0, data };
+  blendIntoDrawn(drawn, (x, z) => falenstineLandAt(world, x, z));
   const group = new THREE.Group();
   group.name = `map-preview-${key}`;
   group.add(
-    buildTerrainMeshes(data, world.mats.terrain, {
+    buildTerrainMeshes(drawnData(drawn), world.mats.terrain, {
       ox: info.x0,
       oz: info.z0,
       smooth: data.smooth,

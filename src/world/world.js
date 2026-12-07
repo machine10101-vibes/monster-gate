@@ -38,7 +38,8 @@ import { buildTree, buildWorldheart, tagTrees, NEW_TREE_TYPES } from './treeMode
 import { WorldTrees } from './woodland.js';
 import { plantWoodlands } from './woodlandPlant.js';
 import { CasindoraStream } from './casindoraStream.js';
-import { casFeatures, casMapRaster } from './casindoraTerrain.js';
+import { casFeatures, casMapRaster, codeAt as casCodeAt } from './casindoraTerrain.js';
+import { CAS_COLS, CAS_ORIGIN, CAS_ROWS, CAS_TILE } from '../data/casindora.js';
 import { VELTHRA_DEN } from '../data/velthraDen.js';
 import { QUAGMAW_DEN } from '../data/quagmawDen.js';
 import { BELLWARDEN_DEN } from '../data/bellwardenDen.js';
@@ -57,6 +58,7 @@ import { placeTeleportPortals } from './teleport.js';
 import { placeRuneGate } from './runeGate.js';
 import { FISH_SPOTS, WOOD_GROVES, buildGatherSites, registerCharterSpots } from './gatherSite.js';
 import { seedHash, spotSeed } from './ambientClock.js';
+import { blendLandBorders, drawnData } from './landBlend.js';
 
 /** Landscape detail chunk size, and how far from the hunter it draws per graphics quality. */
 export const DETAIL_CHUNK = 48;
@@ -505,6 +507,8 @@ export class World {
       // Falenstine, on Casindora's south coast: four more tiles in the open world.
       ...generateFalenstineLands(),
     ];
+    // Tile borders: each land's ground shades into its neighbour's, so the lands read as one country.
+    blendLandBorders(this.lands);
     const atlas = buildAtlas();
     this.atlas = atlas;
     this.mats = {
@@ -519,7 +523,7 @@ export class World {
     progress(0.12, 'Raising the mountains');
     await nextFrame();
     for (const land of this.lands) {
-      const mesh = buildTerrainMeshes(land.data, this.mats.terrain, {
+      const mesh = buildTerrainMeshes(drawnData(land), this.mats.terrain, {
         ox: land.x0,
         oz: land.z0,
         smooth: !!land.data.smooth || !!land.desert,
@@ -807,6 +811,11 @@ export class World {
       const cz = Math.floor(gz / W);
       const other = byCell.get(cx * 1000 + cz);
       if (other) return other.data.H[(gz - other.z0) * W + (gx - other.x0)];
+      // Past Falenstine's edge lies streamed Casindora ground: a sea tile there counts as deep water
+      // (as Falenstine's own coastline reads it), so no foam line runs down the border.
+      const lx = gx - CAS_ORIGIN.x;
+      const lz = gz - CAS_ORIGIN.z;
+      if (lx >= 0 && lz >= 0 && lx < CAS_COLS * CAS_TILE && lz < CAS_ROWS * CAS_TILE) return casCodeAt(Math.floor(lx / CAS_TILE), Math.floor(lz / CAS_TILE)) === 'S' ? -2.4 : 8;
       const t = tileAt(cx + STARTER.tx, cz + STARTER.tz);
       return t && !t.built && t.biome === 'sea' ? -2.4 : 8;
     };
@@ -1707,7 +1716,7 @@ export class World {
     let maxX = W;
     let maxZ = W;
     for (const land of this.lands) {
-      const c = this.paintLandCanvas(land.data);
+      const c = this.paintLandCanvas(drawnData(land));
       this.tileCanvas[land.tileId] = c;
       minX = Math.min(minX, land.x0);
       minZ = Math.min(minZ, land.z0);

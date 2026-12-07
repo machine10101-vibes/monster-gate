@@ -346,7 +346,7 @@ const CHUNK = 24;
 // Natural ground that can creep into its neighbour: snow drifts over the rim of a frozen pond as shingle
 // spills onto sand. Laid or worked ground (paths, cobbles, brick, flagstones, furrows) and lava keep the edge
 // they were given.
-const LOOSE_GROUND = new Set([
+export const LOOSE_GROUND = new Set([
   TILE.GRASS, TILE.FLOWER_GRASS, TILE.DIRT, TILE.SAND, TILE.GRAVEL, TILE.STONE, TILE.MOSS_STONE,
   TILE.DARK_STONE, TILE.SNOW, TILE.FROST_GRASS, TILE.ICE, TILE.ASH, TILE.BASALT, TILE.CINDER,
 ]);
