@@ -97,6 +97,9 @@ import { CLASSES, SKILLS, attrDef, weaponDef } from './data/skills.js';
 import { buildProjectileMesh, endProjectile, initProjectile, tickProjectile } from './systems/skillfx.js';
 import { rollRareProcs } from './systems/rareProcs.js';
 import { onEnchantHit, refreshEnchants, tickEnchants } from './systems/enchanting.js';
+import { DISENCHANT_MS, DISENCHANT_POSE_S, gearLevel } from './data/disenchant.js';
+import { ESSENCE_BY_ID, essenceGrade } from './data/enchanting.js';
+import { disenchantAnim, disenchantBurst, disenchantGradeOf } from './systems/disenchantFx.js';
 import { wornEnchantIds } from './net/hunterFx.js';
 import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
@@ -4191,6 +4194,7 @@ class Game {
     this.audio.hurt();
     this.hitstop(0.15);
     this.cancelBury();
+    this.cancelDisenchant();
     this.clearFaint();
     // Let the hunter be seen falling first, then fade the world behind the faint card.
     this.faintShowT = setTimeout(() => this.showFaint(), FAINT_FALL_MS);
@@ -5290,6 +5294,86 @@ class Game {
   cancelBury() {
     this.buryCancel?.();
     this.buryCancel = null;
+  }
+
+  /**
+   * Disenchants a piece of gear from the bag (right-click > Disenchant): the hunter kneels with it in their
+   * hands behind the same timed action bar the other skills use, its essence is drawn out in motes of its grade's
+   * colour, and when the bar fills it breaks apart into essence and Enchanting experience (Progress.disenchant).
+   * Moving, attacking, rolling or fainting stops it and keeps the piece. Returns true when it started.
+   */
+  disenchantPiece(gearId) {
+    const pr = this.progress;
+    const gear = gearById(gearId);
+    const p = this.player;
+    if (!gear || !pr || !p || p.dead) return false;
+    const block = pr.disenchantBlock(gearId);
+    if (block) {
+      this.hud.toast(block, 1800);
+      return false;
+    }
+    if (this.disenchanting) {
+      this.hud.toast('You are already disenchanting.', 1200);
+      return false;
+    }
+    const grade = essenceGrade(gearLevel(gear)).grade;
+    p.castAnim = disenchantAnim(grade);
+    p.castT = DISENCHANT_POSE_S;
+    p.castDur = DISENCHANT_POSE_S;
+    this.mmo?.sendCombatPose?.();
+    this.audio.select?.();
+    const run = { gearId, grade };
+    this.disenchanting = run;
+    run.cancel = startSmithingQueue({
+      container: this.actionHost(),
+      label: `Disenchanting ${gear.name}`,
+      count: 1,
+      durationMs: DISENCHANT_MS,
+      processOne: () => this.finishDisenchant(run),
+      onDone: () => {
+        if (this.disenchanting === run) this.disenchanting = null;
+      },
+    });
+    return true;
+  }
+
+  /** The bar filled: the piece breaks into essence. False (and the piece kept) when it no longer can. */
+  finishDisenchant(run) {
+    const gear = gearById(run.gearId);
+    const res = this.progress.disenchant(run.gearId);
+    if (!res) {
+      this.hud.toast(this.progress.disenchantBlock(run.gearId) || 'That cannot be disenchanted.', 2200);
+      this.endDisenchantPose();
+      return false;
+    }
+    disenchantBurst(this, this.player, run.grade);
+    this.mmo?.sendHunterFx?.({ k: 'disen', a: run.grade });
+    this.applyGear?.();
+    this.itemsChanged?.();
+    this.audio.quest?.();
+    const got = Object.entries(res.gained).map(([id, n]) => `${n} ${ESSENCE_BY_ID[id].name}`).join(' and ');
+    this.hud.toast(`${gear?.name || 'The piece'} is broken down into ${got || 'nothing but dust'}. +${res.xp} Enchanting XP`, 2600);
+    if (res.level) this.gather?.levelUp?.('enchanting', res.level);
+    return true;
+  }
+
+  /** Stops a disenchant under way (the hunter moved, fought or fainted). The piece is kept. */
+  cancelDisenchant(why = '') {
+    const run = this.disenchanting;
+    if (!run) return;
+    this.disenchanting = null;
+    run.cancel?.();
+    this.endDisenchantPose();
+    if (why) this.hud.toast(why, 1400);
+  }
+
+  /** The kneeling pose and its motes end at once. */
+  endDisenchantPose() {
+    const p = this.player;
+    if (p && disenchantGradeOf(p.castAnim)) {
+      p.castT = 0;
+      this.mmo?.sendCombatPose?.();
+    }
   }
 
   /** The on-screen home of timed action bars that run outside a menu (burying bones). */

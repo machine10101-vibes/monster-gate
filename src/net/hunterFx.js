@@ -1,6 +1,6 @@
 // One-off flourishes a hunter's own screen draws in the world, told to every other screen nearby so they draw the
 // same: an enchantment or rare-drop proc on a struck foe, an armor guard answering a blow, Regeneration's mending,
-// a Phoenix rebirth, the burst of a blow taken or blocked, the bare-handed bolt and fury, the status a hit leaves
+// a Phoenix rebirth, a piece breaking into essence when disenchanted, the burst of a blow taken or blocked, the bare-handed bolt and fury, the status a hit leaves
 // on a shared monster (burning, poisoned, slowed, marked, stunned), and a spell's lightning jumping to the next foe.
 //
 // The sender calls the same effect code it draws with and tells the world (mmo.sendHunterFx). The world server
@@ -11,7 +11,7 @@ import { ENCHANTS, ENCHANT_BY_ID } from '../data/enchanting.js';
 import { RARE_PROCS } from '../data/rareProcs.js';
 import { SKILLS } from '../data/skills.js';
 
-export const FX_KINDS = ['ench', 'rare', 'guard', 'regen', 'phoenix', 'hurt', 'bolt', 'fury', 'afflict', 'arc'];
+export const FX_KINDS = ['ench', 'rare', 'guard', 'regen', 'phoenix', 'hurt', 'bolt', 'fury', 'afflict', 'arc', 'disen'];
 const KIND_SET = new Set(FX_KINDS);
 const PROC_TYPES = new Set(ENCHANTS.map((e) => e.proc?.type).filter(Boolean));
 const GUARD_TYPES = new Set(ENCHANTS.map((e) => e.guard?.type).filter(Boolean));
@@ -61,6 +61,10 @@ export function cleanHunterFx(raw) {
     const q = point(raw.q);
     if (!p || !q || Math.hypot(p[0] - q[0], p[2] - q[2]) > 12) return null;
     Object.assign(out, { p, q });
+  } else if (k === 'disen') {
+    // A piece breaking into essence in the hunter's hands (src/systems/disenchantFx.js): its essence grade, 1 to 5.
+    if (!Number.isInteger(raw.a) || raw.a < 1 || raw.a > 5) return null;
+    out.a = raw.a;
   } else if (k === 'afflict') {
     if (!AFFLICT_SET.has(raw.a) || !m) return null;
     // Its strength goes as `s`: a field named `v` would overwrite the protocol version every message carries.

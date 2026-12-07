@@ -14,6 +14,7 @@ import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
 import { skillPose, samplePose } from './skillPoses.js';
+import { disenchantGradeOf, tickDisenchantFx } from '../systems/disenchantFx.js';
 import { gait, gaitRate } from './hunterGait.js';
 import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExtension, supportReach } from './hunterElbows.js';
 import { mitigatedDamage } from '../data/combatStats.js';
@@ -755,6 +756,10 @@ export class Player {
     this.comboT = Math.max(0, this.comboT - dt);
     this.stamDelay = Math.max(0, this.stamDelay - dt);
     this.castT = Math.max(0, this.castT - dt);
+    // Essence motes drawn out of a piece being disenchanted (the same code draws them on other screens).
+    tickDisenchantFx(g, this, dt);
+    // Walking off, swinging or rolling stops a disenchant and keeps the piece (Game.disenchantPiece).
+    if (g.disenchanting && g.player === this && this.castT > 0 && disenchantGradeOf(this.castAnim) && (this.dead || this.moveAmt > 0.3 || this.state === 'attack' || this.state === 'roll')) g.cancelDisenchant?.('Disenchanting stopped. The piece is kept.');
     this.bulwarkT = Math.max(0, this.bulwarkT - dt);
     this.ironT = Math.max(0, this.ironT - dt);
     if (this.ironT <= 0) this.ironHits = 0;

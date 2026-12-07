@@ -3456,6 +3456,12 @@ body.touch .how {
   background: linear-gradient(#5a3a28, #3a2418);
   border-color: #c48a4a;
 }
+.stash-ask-row button.bag-ask-confirm {
+  color: #fff0f0;
+  background: linear-gradient(#a03a3a, #6a1e1e);
+  border-color: #ff9a8a;
+}
+.stash-ask-row button:disabled { opacity: 0.55; cursor: not-allowed; }
 .bag-gold { margin: 0 0 8px; color: #ffe27a; font-family: var(--font-px); font-size: 11px; }
 .stash-help { margin: 0 0 10px; color: #c9c3b4; font-size: 13px; }
 .stash-cols {
