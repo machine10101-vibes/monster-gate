@@ -1545,6 +1545,7 @@ body.touch #top-right {
   width: 100%;
   height: 100%;
   pointer-events: none;
+  z-index: 2;
 }
 .playmap-player-pin {
   position: absolute;
@@ -1620,9 +1621,11 @@ body.touch #top-right {
 }
 .playmap-label {
   position: absolute;
-  transform: translate(-50%, -50%);
-  transform-origin: center;
-  scale: var(--map-marker-scale, 1);
+  /* Shrink about the map point (the box's top-left sits on it), not the box's
+     own middle, so a name stays beside its place however far the map zooms. */
+  --mk: var(--map-marker-scale, 1);
+  transform: scale(var(--mk)) translate(-50%, -50%);
+  transform-origin: 0 0;
   max-width: 12%;
   margin: 0;
   color: #fff8e8;
@@ -1637,14 +1640,14 @@ body.touch #top-right {
   pointer-events: none;
   z-index: 4;
 }
-.playmap-label.side-e { transform: translate(10px, -50%); text-align: left; }
-.playmap-label.side-w { transform: translate(calc(-100% - 10px), -50%); text-align: right; }
-.playmap-label.side-n { transform: translate(-50%, calc(-100% - 8px)); }
-.playmap-label.side-s { transform: translate(-50%, 10px); }
-.playmap-label.side-ne { transform: translate(8px, calc(-100% - 4px)); text-align: left; }
-.playmap-label.side-nw { transform: translate(calc(-100% - 8px), calc(-100% - 4px)); text-align: right; }
-.playmap-label.side-se { transform: translate(8px, 8px); text-align: left; }
-.playmap-label.side-sw { transform: translate(calc(-100% - 8px), 8px); text-align: right; }
+.playmap-label.side-e { transform: scale(var(--mk)) translate(10px, -50%); text-align: left; }
+.playmap-label.side-w { transform: scale(var(--mk)) translate(calc(-100% - 10px), -50%); text-align: right; }
+.playmap-label.side-n { transform: scale(var(--mk)) translate(-50%, calc(-100% - 8px)); }
+.playmap-label.side-s { transform: scale(var(--mk)) translate(-50%, 10px); }
+.playmap-label.side-ne { transform: scale(var(--mk)) translate(8px, calc(-100% - 4px)); text-align: left; }
+.playmap-label.side-nw { transform: scale(var(--mk)) translate(calc(-100% - 8px), calc(-100% - 4px)); text-align: right; }
+.playmap-label.side-se { transform: scale(var(--mk)) translate(8px, 8px); text-align: left; }
+.playmap-label.side-sw { transform: scale(var(--mk)) translate(calc(-100% - 8px), 8px); text-align: right; }
 .playmap-label.continent {
   max-width: 22%;
   color: rgba(255, 231, 160, 0.86);
@@ -6974,3 +6977,26 @@ body.ios select {
 /* Fletching: the Bows tab reuses the forge's list and detail; its detail stacks in the right column. */
 .cf-fletch .cf-main .cf-detail { display: block; }
 .cf-fletch .cf-tabs { margin: 8px 0; }
+
+/* World map close view (src/ui/mapDetail.js): squares of the world seen from above over the painted map. */
+.playmap-detail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+  border-radius: 4px;
+}
+.playmap-detail-sq {
+  position: absolute;
+  display: block;
+  image-rendering: auto;
+  animation: playmap-detail-in 0.35s ease-out;
+}
+.playmap-detail-sq.s40 { image-rendering: pixelated; z-index: 1; }
+@keyframes playmap-detail-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

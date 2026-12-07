@@ -2347,3 +2347,21 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Real arrow shots fly and aim (pitch and yaw) with no console errors.
   - Screenshots checked: arrow shelf, arrow viewer, flight close-up.
 - Not published. Client only; no World 1 redeploy needed for this part.
+
+## 2026-12-07T05:20Z — World map: zoom into the real world, names in their places, every map function checked
+- Task: let the player zoom the world map in until it shows the world tiles as they really are; check every place name sits on its place; make sure every world map function works.
+- Zoom: world map up to 48x (den/rift maps 10x). From about 1.5 screen px per world unit the map fades into real top-down photographs of the world (src/ui/mapDetail.js, src/world/mapPhoto.js): 160-unit squares first, 40-unit squares close in, nearest the middle first, made between frames while the map is open, cached (80). Photos are taken at noon with no sky, fog, hunters or monsters.
+- Casindora tiles nobody has walked to yet are built for the photo only (src/world/mapCasPreview.js: real terrain, water, rivers and dressing, about 0.4 s a tile, 12 kept), then thrown away; the live world is not touched. Open sea is painted (src/world/mapGround.js).
+- Names: labels keep their place at every zoom (scaled from their anchor, laid out again as the zoom changes); smaller names appear as you zoom in, including 24 new minor Casindora names. Corrected positions: Oakhollow, Monster Gate, Greyrock Pit, Tobin's Farm, Mirrormere, Darksycle Cave, the Oasis, Durnhal Hold, Sunwell, Falenstine's hamlet, farms, inn, shrine and castle, Noreldin farm marks. A test checks every Casindora name against the continent plan.
+- Also fixed: Falenstine tower roofs rendered black (a palette passed where a colour was expected); they are shingled now.
+- Late fix: at deep zoom the browser rounded each photo square to a whole map pixel before zooming, opening 48-px green strips between squares and shifting them up to ~2.7 world units. Squares are now laid out in screen pixels on a counter-scaled layer.
+- Verification: `node --test --test-timeout=60000 tests/*.js server/tests/*.test.js` 1421/1421 (new tests/world-map-zoom.test.js, 10 tests; mg-hud-layout updated). `cd server && npm test` 156/156. `npx vite build` ok. `node server/scripts/smoke.mjs` ok.
+- Browser (dev server + local World 1, Playwright + swiftshader), no page errors in any run:
+  - +/− buttons (1 -> 1.6 -> 1, minus disabled at 1, plus disabled at max), wheel zooms about the cursor, drag pans, double-click doubles and returns to 1 at max zoom.
+  - L hides and shows names; the player pin follows the hunter; 12 gate pins; closing the map stops the photo work; reopening starts at 1x.
+  - Phone (844x390): two-finger pinch to 6x and one-finger pan work.
+  - Darksycle Den map: max 10x, no photo layer, cave names shown.
+  - Close-up over Oakhollow: names on the town, pit and farm; photos move with drag; no seams at 48x.
+  - Screenshots: agent-logs/worldmap-zoom-shots/.
+- Not verified: a real phone or GPU (headless software rendering takes ~5 s per photo square; a real GPU should be far faster); river water looks pale from straight above (left as is). Core loop (move/attack/evade/quests/village) not re-played by hand this round; the only change outside the map is one guarded call in the render loop that runs only while the map is open.
+- Commit: see git log. Not deployed (client only).

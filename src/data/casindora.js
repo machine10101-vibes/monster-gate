@@ -288,14 +288,14 @@ export const GATE_SITE_IDS = ['briarheart', 'belfry', 'aerie', 'fen', 'sheaf'];
 
 /** Landmarks to letter on the world map: [name, u, v]. */
 export const CAS_MAP_MARKS = [
-  ['Durnhal Hold', 8.2, 3.45],
+  ['Durnhal Hold', 8.2, 3.53],
   ['Glasmere', 10.6, 3.36],
   ['Deepdelve', 9.25, 3.5],
   ['Cinderdeep', 6.0, 2.4],
   ['Redgorge', 15.0, 5.45],
   ['Frostvein', 16.5, 1.9],
   ['Copperbluff', 12.6, 6.53],
-  ['Sunwell', 14.3, 7.12],
+  ['Sunwell', 14.34, 7.16],
   ['Gullhaven', 17.8, 3.86],
   ['Temple of the Vine', 3.55, 3.62],
   ['Mirewatch', 4.92, 7.22],
@@ -309,6 +309,31 @@ export const CAS_MAP_MARKS = [
   ['Saltmere', 17.1, 6.7],
   ['Copperhold', 11.55, 5.865],
   ['Frostgaze', 15.13, 2.35],
+  // Smaller places: shown once the map is zoomed in far enough to give them room.
+  ['Ashfang Camp', 5.6, 2.15, 'minor'],
+  ['Emberjaw Camp', 7.1, 2.45, 'minor'],
+  ['Cindereye Camp', 7.3, 1.87, 'minor'],
+  ['Sandtusk Camp', 15.4, 6.85, 'minor'],
+  ['Oneye Mesa', 15.8, 6.15, 'minor'],
+  ['Highmead Crossing', 9.2, 4.44, 'minor'],
+  ['Rimewatch Tower', 14.72, 3.36, 'minor'],
+  ['Ashen Lookout', 6.3, 3.3, 'minor'],
+  ['Briarheart Clearing', 5.6, 4.25, 'minor'],
+  ['Wreckers Strand', 18.35, 4.15, 'minor'],
+  ['Thunderhold Shelf', 12.5, 3.2, 'minor'],
+  ['Quagmire Hollow', 5.7, 7.62, 'minor'],
+  ['Tithe Barn Field', 16.4, 4.75, 'minor'],
+  ['Durnhal Gate', 8.2, 3.3, 'minor'],
+  ['Mount Durnhal', 8.6, 2.2, 'minor'],
+  ['Skymere Tarn', 9.16, 2.12, 'minor'],
+  ['Aldwater Falls', 9.6, 2.7, 'minor'],
+  ['Ashen Caldera', 6.55, 1.6, 'minor'],
+  ['The Emerald Pool', 3.32, 5.32, 'minor'],
+  ['Frostmere', 15.12, 1.94, 'minor'],
+  ['Hollowmere', 13.42, 3.46, 'minor'],
+  ['Glasmere Landing', 10.95, 3.86, 'minor'],
+  ['Frostvein Camp', 16.1, 2.42, 'minor'],
+  ['Redgorge Mining Camp', 14.48, 5.86, 'minor'],
 ];
 
 /** Continent tile units to world coordinates and back. */

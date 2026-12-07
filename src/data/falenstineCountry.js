@@ -174,11 +174,11 @@ export function countryArea(lx, lz) {
 }
 
 /** Landmarks named on the world map: [name, city-local x, z]. */
+// Each sits on the place itself (the map lays the name out beside it), so it stays put at any zoom.
 export const FALENSTINE_MAP_MARKS = [
-  ['Saltwick', -66, 190],
-  ['Hollin Farm', 200, -112],
-  ['Marrow Farm', 308, -124],
-  ['The Weary Pilgrim', 172, -12],
-  ['Wayside Shrine', 131, -112],
-  ['Castle Falenstine', 130, 78],
+  ['Saltwick', HAMLET.well.x, HAMLET.well.z],
+  ...FARMS.map((f) => [f.name, f.house.x, f.house.z]),
+  [INN.inn.sign, INN.inn.x, INN.inn.z],
+  ['Wayside Shrine', SHRINE.x, SHRINE.z],
+  ['Castle Falenstine', 130, 75],
 ];

@@ -1,4 +1,5 @@
 import { mountTrainer } from './trainer.js';
+import { mountMapDetail } from './mapDetail.js';
 import { SKILL_SLOTS } from '../data/skillSlots.js';
 import { paintHunterPortrait, paintMonsterPortrait } from './hunterPortrait.js';
 import { MATERIALS } from '../data/catalog.js';
@@ -12,6 +13,7 @@ import { CAS_MAP_MARKS, casToWorld } from '../data/casindora.js';
 import { clamp } from '../engine/voxel.js';
 import { FARM, GATE, GUILD, LAKE, MINE, TOWN } from '../world/terrain.js';
 import { CAVE_MOUTH } from '../world/southford.js';
+import { OASIS } from '../world/desert.js';
 import { TILE_SIZE, TILES, originOf } from '../world/tiles.js';
 import { chartedAnchor, chartedWeight } from '../world/playmap.js';
 import { SKILLS } from '../data/skills.js';
@@ -57,7 +59,9 @@ export const POTION_SHOP = {
 
 const CITY_NAMES = new Set(['Oakhollow', 'Southford', 'Dawnspire', 'Hellspire', 'Gilantre']);
 const ITEM_HOTBAR_LOCK_KEY = 'mg-hotbar-items-locked';
+/** Instanced maps (dens, rifts) are small; the world map zooms far enough to see the world itself (mapDetail.js). */
 const PLAYMAP_MAX_ZOOM = 10;
+const WORLDMAP_MAX_ZOOM = 48;
 function readItemHotbarLocked() {
   try { return globalThis.localStorage?.getItem(ITEM_HOTBAR_LOCK_KEY) === '1'; }
   catch { return false; }
@@ -79,7 +83,7 @@ function isPartyRemote(r, partyOf) {
 }
 
 /** Area and city names for the map the player opens. */
-function landMapLabels(world) {
+export function landMapLabels(world) {
   const labels = [];
   let gilantre = null;
   for (const land of world.lands || []) {
@@ -104,6 +108,10 @@ function landMapLabels(world) {
     } else if (name === 'Hellspire' && world.demonKeep) {
       cx = world.demonKeep.x;
       cz = world.demonKeep.z;
+    } else if (name === 'Oasis') {
+      // The living water itself, on the corner the four desert tiles share.
+      cx = OASIS.x;
+      cz = OASIS.z;
     }
     const pin = chartedAnchor(cx, cz);
     if (!pin) continue;
@@ -122,13 +130,15 @@ function landMapLabels(world) {
   // Continent identity sits in the western sea beside Noreldin so it remains
   // readable without covering city and region names.
   labels.push({ name: 'Noreldin', x: -500, z: 40, continent: true, charted: true });
+  // Each mark sits on the place itself; the layout puts the name beside it,
+  // so it stays on its place at every zoom of the map.
   const marks = [
-    { name: 'Monster Gate', x: GATE.x, z: GATE.z - 14, landmark: true },
-    { name: 'Greyrock Pit', x: MINE.x + 4, z: MINE.z - 14, landmark: true },
-    { name: 'Oakhollow', x: TOWN.x - 10, z: TOWN.z + 18, city: true },
-    { name: "Tobin's Farm", x: FARM.x1 + 22, z: FARM.z1 + 16, landmark: true },
-    { name: 'Mirrormere', x: LAKE.x - 32, z: LAKE.z + 34, landmark: true },
-    { name: 'Darksycle Cave', x: CAVE_MOUTH.x + 2, z: CAVE_MOUTH.z - 24, landmark: true },
+    { name: 'Monster Gate', x: GATE.x, z: GATE.z, landmark: true },
+    { name: 'Greyrock Pit', x: MINE.x, z: MINE.z, landmark: true },
+    { name: 'Oakhollow', x: TOWN.x, z: TOWN.z, city: true },
+    { name: "Tobin's Farm", x: (FARM.x0 + FARM.x1) / 2, z: (FARM.z0 + FARM.z1) / 2, landmark: true },
+    { name: 'Mirrormere', x: LAKE.x, z: LAKE.z, landmark: true },
+    { name: 'Darksycle Cave', x: CAVE_MOUTH.x, z: CAVE_MOUTH.z, landmark: true },
   ];
   for (const mark of marks) {
     const pin = chartedAnchor(mark.x, mark.z) || { x: mark.x, z: mark.z };
@@ -144,9 +154,10 @@ function landMapLabels(world) {
   const casName = casToWorld(10, 0.55);
   labels.push({ name: 'Casindora', x: casName.x, z: casName.z, continent: true, charted: true });
   const CAS_CITIES = new Set(['Durnhal Hold', 'Sylvaranth', "Gor'Thrak"]);
-  for (const [name, u, v] of CAS_MAP_MARKS) {
+  for (const [name, u, v, kind] of CAS_MAP_MARKS) {
     const at = casToWorld(u, v);
-    labels.push({ name, x: at.x, z: at.z, city: CAS_CITIES.has(name), landmark: !CAS_CITIES.has(name), charted: true });
+    const city = CAS_CITIES.has(name);
+    labels.push({ name, x: at.x, z: at.z, city, landmark: !city && kind !== 'minor', charted: true });
   }
   const named = new Set(labels.map((l) => l.name));
   for (const tile of TILES) {
@@ -975,33 +986,55 @@ export class HUD {
         nx: ((label.x - ox) * mapScale / src.width) * 100,
         ny: ((label.z - oz) * mapScale / src.height) * 100,
       }));
-      const mapRect = fit.getBoundingClientRect();
-      const placed = layoutPlaymapLabels(pins, { mapW: mapRect.width || 720, mapH: mapRect.height || 560 });
+      const baseRect = fit.getBoundingClientRect();
+      const baseW = baseRect.width || 720;
+      const baseH = baseRect.height || 560;
       const leads = document.createElement('canvas');
       leads.className = 'playmap-leads';
       leads.width = 720;
       leads.height = Math.max(1, Math.round(720 * (src.height / src.width)));
-      const lctx = leads.getContext('2d');
-      lctx.strokeStyle = 'rgba(255, 248, 232, 0.55)';
-      lctx.lineWidth = 1.2;
-      for (const label of placed) {
-        if (!label.visible || !label.lead) continue;
-        lctx.beginPath();
-        lctx.moveTo(label.ax / 100 * leads.width, label.ay / 100 * leads.height);
-        lctx.lineTo(label.x / 100 * leads.width, label.y / 100 * leads.height);
-        lctx.stroke();
-      }
       fit.appendChild(leads);
-      for (const label of placed) {
-        if (!label.visible) continue;
-        const b = document.createElement('b');
-        b.className = 'playmap-label' + (label.kind === 'continent' ? ' continent' : label.city ? ' city' : label.kind === 'uncharted' ? ' uncharted' : label.kind === 'minor' ? ' minor' : ' landmark') + (label.side ? ' side-' + label.side : '');
-        b.textContent = label.name;
-        const atPin = !!label.side;
-        b.style.left = (atPin ? label.ax : label.x).toFixed(2) + '%';
-        b.style.top = (atPin ? label.ay : label.y).toFixed(2) + '%';
-        fit.appendChild(b);
-      }
+      let labelEls = [];
+      let labelScale = 0;
+      // Names are laid out for the map's size on screen, so zooming in frees
+      // room for the ones crowded out of the full view and every name sits
+      // beside its own place rather than where the full view nudged it.
+      const placeLabels = (scale) => {
+        labelScale = scale;
+        const placed = layoutPlaymapLabels(pins, { mapW: baseW * scale, mapH: baseH * scale });
+        const lctx = leads.getContext('2d');
+        lctx.clearRect(0, 0, leads.width, leads.height);
+        lctx.strokeStyle = 'rgba(255, 248, 232, 0.55)';
+        lctx.lineWidth = 1.2 / scale;
+        for (const label of placed) {
+          if (!label.visible || !label.lead) continue;
+          lctx.beginPath();
+          lctx.moveTo(label.ax / 100 * leads.width, label.ay / 100 * leads.height);
+          lctx.lineTo(label.x / 100 * leads.width, label.y / 100 * leads.height);
+          lctx.stroke();
+        }
+        for (const el of labelEls) el.remove();
+        labelEls = [];
+        for (const label of placed) {
+          if (!label.visible) continue;
+          const b = document.createElement('b');
+          b.className = 'playmap-label' + (label.kind === 'continent' ? ' continent' : label.city ? ' city' : label.kind === 'uncharted' ? ' uncharted' : label.kind === 'minor' ? ' minor' : ' landmark') + (label.side ? ' side-' + label.side : '');
+          b.textContent = label.name;
+          const atPin = !!label.side;
+          b.style.left = (atPin ? label.ax : label.x).toFixed(3) + '%';
+          b.style.top = (atPin ? label.ay : label.y).toFixed(3) + '%';
+          fit.appendChild(b);
+          labelEls.push(b);
+        }
+      };
+      placeLabels(1);
+      let labelTimer = 0;
+      const relayoutLabels = (scale) => {
+        // Only when the zoom has moved enough to change what fits.
+        if (Math.abs(Math.log(scale / labelScale)) < 0.18) return;
+        clearTimeout(labelTimer);
+        labelTimer = setTimeout(() => { if (fit.isConnected) placeLabels(view.scale); }, 90);
+      };
       const zoomControls = document.createElement('div');
       zoomControls.className = 'playmap-zoom-controls';
       zoomControls.setAttribute('aria-label', 'Map zoom controls');
@@ -1017,6 +1050,25 @@ export class HUD {
       frame.appendChild(zoomControls);
 
       const view = { scale: 1, x: 0, y: 0 };
+      const maxZoom = instanced ? PLAYMAP_MAX_ZOOM : WORLDMAP_MAX_ZOOM;
+      // Close in, the painted map gives way to the world itself seen from above.
+      const detail = instanced ? null : mountMapDetail({
+        game,
+        fit,
+        frame,
+        mapW: src.width / mapScale,
+        mapH: src.height / mapScale,
+        ox,
+        oz,
+        onFrame: () => {
+          // The hunter's pin follows them while the map is open.
+          const q = game.player?.pos;
+          if (!q) return;
+          playerPin.style.left = (((q.x - ox) * mapScale) / src.width * 100).toFixed(3) + '%';
+          playerPin.style.top = (((q.z - oz) * mapScale) / src.height * 100).toFixed(3) + '%';
+        },
+      });
+      this.cleanup = () => { clearTimeout(labelTimer); detail?.destroy(); };
       const pointers = new Map();
       let gestureCenter = null;
       let gestureDistance = 0;
@@ -1029,11 +1081,13 @@ export class HUD {
         fit.style.setProperty('--map-marker-scale', (1 / view.scale).toFixed(4));
         frame.classList.toggle('is-zoomed', view.scale > 1.001);
         zoomOut.disabled = view.scale <= 1.001;
-        zoomIn.disabled = view.scale >= PLAYMAP_MAX_ZOOM - 0.001;
+        zoomIn.disabled = view.scale >= maxZoom - 0.001;
+        relayoutLabels(view.scale);
+        detail?.update(view);
       };
       const zoomMap = (nextScale, clientX = null, clientY = null) => {
         const previous = view.scale;
-        const next = clamp(nextScale, 1, PLAYMAP_MAX_ZOOM);
+        const next = clamp(nextScale, 1, maxZoom);
         if (Math.abs(next - previous) < 0.0001) return;
         if (clientX != null && clientY != null) {
           const rect = frame.getBoundingClientRect();
@@ -1061,7 +1115,7 @@ export class HUD {
       }, { passive: false });
       frame.addEventListener('dblclick', (event) => {
         if (event.target.closest('.playmap-zoom-controls')) return;
-        zoomMap(view.scale >= 8 ? 1 : view.scale * 2, event.clientX, event.clientY);
+        zoomMap(view.scale >= maxZoom - 0.01 ? 1 : view.scale * 2, event.clientX, event.clientY);
       });
       frame.addEventListener('pointerdown', (event) => {
         if (event.target.closest('.playmap-zoom-controls')) return;
