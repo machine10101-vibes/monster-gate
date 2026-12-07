@@ -185,7 +185,7 @@ export function mountCarve(body, game) {
       all.textContent = n > 1 ? `Carve all (${n})` : 'Carve all';
       const queue = (count) => {
         if (activeCancel || count < 1) return;
-        activeCancel = startSmithingQueue({
+        activeCancel = game.workQueue('carve', id.replace(/_logs$/, ''), {
           container: col,
           label: `Carving ${GOODS[id].name.toLowerCase()} · ${(CARVING_DURATION_MS / 1000).toFixed(1)}s each`,
           count,

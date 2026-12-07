@@ -2471,3 +2471,26 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - On `main` for `fff55fec`: "Build and publish GitHub Pages" success (gh-pages `90faf01f`); World 1 production verification success. `main` then also got #470 (fishing, merged separately), published as gh-pages `38f406d9`.
 - World 1 (Render): redeployed because shared `src/net/hunterFx.js` gained the `disen` kind. The deploy built main's head `c0b96700` (#472 plus #470); deploy `dep-dcbf5f6tlv9c73epf89g` live; `/healthz` ok:true, build `c0b967000d7d`.
 - Not checked: monstergate.online itself was not loaded from this container, and the live server's relay of `disen` was not watched with two live clients.
+
+## 2026-12-07 UTC — Carving, fletching and stringing animations; arrowhead model
+- User: "We need to make a animation for carving and fletching as well. Then we need to improve the arrow head visual to match the new arrow visual".
+- Carving shafts, fletching arrows and stringing a bow now play a looping work pose while the bar runs:
+  - Carving: a knife in the right hand shaves a log stick held across the body, and shavings in the wood's colours fall.
+  - Fletching: an arrow of the chosen metal is held level, and a feather is laid along it with puffs of down.
+  - Stringing: the bow stands upright in front, and the right hand presses the top limb down until the string seats.
+- The weapon, offhand, shield and book are hidden while working and come back after. Walking, attacking, rolling or fainting lets the pose go, and standing still with the bar running brings it back.
+- World 1: the pose is the hunter's cast (`carve-oak`, `fletch-copper`, `string-<bow id>`) on the existing act sync, so every screen draws the same props. `applyAct` keeps a held work cast topped up and releases it when the hunter stops. No server or persistence change; `src/net/hunterAct.js` is shared, but the changed branch only runs on clients.
+- Fletching arrows now runs behind a timed bar too: bundles of up to 15 every 1.8 s ("Make 1" makes one). `Progress.fletchArrows` takes a number for "up to N".
+- Arrowhead goods model rebuilt as the arrow's socketed leaf broadhead: collar with binding ring and rivet, neck, honed leaf blade with raised spine, and solid swept barbs in the metal's own colours.
+- Files: `src/systems/craftWork.js` (new), `src/entities/skillPoses.js`, `src/entities/player.js`, `src/entities/remote.js`, `src/net/hunterAct.js`, `src/main.js`, `src/ui/smithy.js`, `src/ui/fletching.js`, `src/systems/progress.js`, `src/world/gatherModels.js`, `tests/craft-work.test.js` (new), `tests/fletching.test.js`.
+- Verification:
+  - Full suite `node --test tests/*.js server/tests/*.test.js` 1468/1468.
+  - `npx vite build` ok.
+  - `cd server && npm test` 157/157.
+  - `node server/scripts/smoke.mjs` ok.
+  - Browser, local World 1 (earlier in the task): real carving turned 3 oak logs into 45 oak_shaft; "Make all (20)" fletched 20 copper arrows behind "Fletching copper arrows · up to 15 each".
+  - Two-client check (earlier in the task, before the last string-pose tune): Beta saw all three poses with props and oak shavings, walking released the pose on both screens, cancelling restored the weapon slot. No page errors.
+  - Pose and arrowhead renders: `agent-logs/craft-shots/`.
+- Pending at commit: the final two-client re-run. The first attempt ran alongside the test suite and Beta never got online (see failures.md). The re-run's result follows in the next entry.
+- Not checked: a real GPU or phone; the core-loop World 1 script was not re-run for this change.
+- Not published (no PR yet). World 1 needs no redeploy for this change.
