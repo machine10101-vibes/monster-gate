@@ -4,6 +4,7 @@ import { METALS } from '../data/metals.js';
 import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
 import { arrowIdFor, headIdFor } from '../data/fletching.js';
 import { ESSENCE_GRADES } from '../data/enchanting.js';
+import { bottleHeight, paintPotion, potionStyle } from './potionModels.js';
 
 const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
 
@@ -497,22 +498,16 @@ function oreChunk(kind) {
   return [M, 0.045, 11, 0, 11];
 }
 
-/** A glass bottle of brew; the colour and height tell the health potions apart. */
-function potionBottle(brew, rise) {
-  const M = new VoxelModel(12, 16, 12);
-  const body = 5 + rise;
-  for (let y = 0; y < body; y++) {
-    for (let z = 0; z < 12; z++) {
-      for (let x = 0; x < 12; x++) {
-        const d = Math.hypot(x + 0.5 - 6, z + 0.5 - 6);
-        if (d > 3.6 - (y === 0 || y === body - 1 ? 0.8 : 0)) continue;
-        M.set(x, y, z, y > body - 3 ? J(0xe8f2f8, x, y, z, 91, 0.03) : J(brew, x, y, z, 92, 0.06), y <= body - 3);
-      }
-    }
-  }
-  for (let y = body; y < body + 3; y++) for (let z = 5; z < 7; z++) for (let x = 5; x < 7; x++) M.set(x, y, z, 0xdde8f0);
-  for (let z = 5; z < 7; z++) for (let x = 5; x < 7; x++) M.set(x, body + 3, z, 0x8a5a30);
-  return [M, 0.07, 6, 0, 6];
+/**
+ * A potion as a carried or dropped good (and its bag picture): the bottle from src/world/potionModels.js with its
+ * glass painted as pale, brew-tinted voxels, since goods are drawn as voxels only.
+ */
+function potionBottle(kind) {
+  const res = 2;
+  const half = 5 * res + 1;
+  const M = new VoxelModel(half * 2 + 1, Math.ceil(bottleHeight(potionStyle(kind)) * res) + 2, half * 2 + 1);
+  paintPotion((a, b, h, c, glow) => M.set(half + a, h, half - 1 - b, c, glow), kind, { res, glass: 'voxel' });
+  return [M, 0.035, half, 0, half];
 }
 
 /** Two crossed bones: what every monster leaves behind. */
@@ -1154,9 +1149,9 @@ const GOODS_MODELS = {
   ...Object.fromEntries(SPECIAL_ORE_LIST.map((ore) => [ore.ore, () => oreChunk(ore.id)])),
   coal: () => oreChunk('coal'),
   bones: bonesModel,
-  potion_medium: () => potionBottle(0xff8a2a, 1),
-  potion_large: () => potionBottle(0xd45cff, 2),
-  potion_great: () => potionBottle(0xffd23f, 3),
+  potion_medium: () => potionBottle('potion_medium'),
+  potion_large: () => potionBottle('potion_large'),
+  potion_great: () => potionBottle('potion_great'),
   shrimp: shrimpModel,
   trout: troutModel,
   pikeminnow: pikeMinnowModel,
@@ -1201,7 +1196,7 @@ const GOODS_MODELS = {
   oak_logs: () => logStack('oak'),
   maple_logs: () => logStack('maple'),
   ...Object.fromEntries(Object.keys(WOOD).filter((k) => !['birch', 'oak', 'maple'].includes(k)).map((k) => [`${k}_logs`, () => logStack(k)])),
-  bloodthorn_sap: () => potionBottle(0x9a1020, 1),
+  bloodthorn_sap: () => potionBottle('bloodthorn_sap'),
   ...Object.fromEntries(METALS.map((m) => [m.barId, () => tintBar(m.theme.plateHi, m.theme.plateLo)])),
   ...Object.fromEntries(METALS.flatMap((m) => [
     [headIdFor(m.id), () => arrowHead(m.theme.plateHi)],

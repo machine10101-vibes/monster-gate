@@ -10,7 +10,7 @@ export const ACT_STATES = ['idle', 'attack', 'roll', 'dead', 'stagger', 'use', '
 export const WARP_JUMP = 16;
 const STATE_SET = new Set(ACT_STATES);
 const KIND = /^[a-z0-9_-]{1,24}$/;
-const GATHER_ANIMS = new Set(['mine', 'chop', 'light', 'cook', 'net', 'cast', 'wait', 'bite']);
+const GATHER_ANIMS = new Set(['mine', 'chop', 'light', 'cook', 'net', 'cast', 'wait', 'bite', 'bury']);
 
 const num = (v, lo, hi, d = 0) => {
   const n = Number(v);

@@ -255,7 +255,12 @@ export class Gathering {
 
   cancel(silent = true) {
     const s = this.session;
-    if (!s) return;
+    if (!s) {
+      // Kneeling over a grave (Game.buryBones) is a gather pose without a gather session: moving, rolling or
+      // a hit stops the burial the same way.
+      if (this.game.player?.gAnim?.name === 'bury') this.game.cancelBury?.();
+      return;
+    }
     this.session = null;
     this.bobber.visible = false;
     this.line.visible = false;

@@ -5,6 +5,7 @@ import { lookOptions } from '../systems/roster.js';
 import { applyAct, WARP_JUMP } from '../net/hunterAct.js';
 import { dropRemoteFx, playRemoteSwingFx, remoteWeapon, tickRemoteFx } from '../net/remoteFx.js';
 import { dropRemoteGather, tickRemoteGather } from '../systems/gatherFx.js';
+import { dropBury } from '../systems/buryFx.js';
 import { WATER_Y } from '../world/terrain.js';
 import { cleanWornEnchants, wornEnchantDefs } from '../net/hunterFx.js';
 import { hunterVoice } from '../net/hunterSound.js';
@@ -430,6 +431,7 @@ export class RemoteHunter {
   dispose() {
     dropRemoteFx(this);
     dropRemoteGather(this);
+    dropBury(this.body);
     const b = this.body;
     this.game.scene.remove(b.obj);
     b.trail?.dispose?.();

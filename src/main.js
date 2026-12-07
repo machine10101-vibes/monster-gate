@@ -102,6 +102,7 @@ import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, sca
 import { PETS } from './data/pets.js';
 import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
+import { tickBuryGraves } from './systems/buryFx.js';
 import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
@@ -5253,6 +5254,22 @@ class Game {
       this.hud.toast('You are already burying bones.', 1200);
       return 0;
     }
+    const p = this.player;
+    if (p.state !== 'idle' && p.state !== 'move') {
+      this.hud.toast('You cannot bury bones right now.', 1200);
+      return 0;
+    }
+    if (this.world?.isWater?.(p.pos.x, p.pos.z) || p.wading) {
+      this.hud.toast('You need dry ground to bury bones.', 1400);
+      return 0;
+    }
+    // Down on one knee, hands free: the burial is a gather pose (src/systems/buryFx.js) every screen draws.
+    p.setHeld(null);
+    p.beginGather('bury', p.pos.x, p.pos.z, p.yaw);
+    p.gatherGo = null;
+    p.gatherReady = true;
+    p.gAnim = { name: 'bury', u: 0 };
+    this.buryAnim = { t0: Date.now(), stepMs: smithingDurationMs() };
     let buried = 0;
     this.buryCancel = startSmithingQueue({
       container: this.actionHost(),
@@ -5266,18 +5283,40 @@ class Game {
       },
       onDone: () => {
         this.buryCancel = null;
+        this.endBuryPose();
         if (buried > 1) this.hud.toast(`You buried ${buried} bones.`, 1400);
       },
     });
     return n;
   }
 
-  /** One bone goes into the ground: dirt, a pop, Spirit experience. False when it cannot. */
+  /** Each frame of a burial: where the hunter is in burying the current bone, for their pose and World 1. */
+  tickBuryPose() {
+    const b = this.buryAnim;
+    const p = this.player;
+    if (!b || !this.buryCancel) return;
+    // Anything that took the hunter out of the kneel (a gather, a hit, a roll, death) stops the burial.
+    if (!p || p.dead || p.state !== 'gather' || p.gAnim?.name !== 'bury') {
+      this.cancelBury();
+      return;
+    }
+    const step = Math.max(1, b.stepMs);
+    p.gAnim.u = Math.min(0.999, ((Date.now() - b.t0) % step) / step);
+  }
+
+  /** The hunter gets up from the grave and takes their weapon back. */
+  endBuryPose() {
+    this.buryAnim = null;
+    const p = this.player;
+    if (p?.gAnim?.name !== 'bury') return;
+    p.endGather();
+    p.setHeld(this.items?.[this.sel]?.held || null);
+  }
+
+  /** One bone goes into the ground (the grave, dirt and spirit are drawn by the burial pose): Spirit experience. */
   buryOneBone() {
     const bones = GOODS.bones;
     if (!bones || !this.player || this.player.dead || !this.progress.takeGood('bones', 1)) return false;
-    const P = this.player.pos;
-    this.fx.burst(P.x, P.y + 0.15, P.z, [0x7a5a3a, 0x9a7a4a, 0xeae0c8], 10, 1.6, 0.07, 0.5);
     this.audio.pop?.();
     this.gather.train('spirit', bones.bury, true);
     this.itemsChanged();
@@ -5285,10 +5324,12 @@ class Game {
     return true;
   }
 
-  /** Stops a bone burial that is under way (the hunter fainted). */
+  /** Stops a bone burial that is under way (the hunter moved, was hit or fainted). */
   cancelBury() {
-    this.buryCancel?.();
+    const stop = this.buryCancel;
     this.buryCancel = null;
+    stop?.();
+    this.endBuryPose();
   }
 
   /** The on-screen home of timed action bars that run outside a menu (burying bones). */
@@ -6315,6 +6356,8 @@ class Game {
     this.updateStorage();
     this.updatePortals();
     updateGatherSites(this.world, dt, t, this);
+    this.tickBuryPose();
+    tickBuryGraves(dt);
     this.gather.update(dt);
     const near = this.ambient.npcs.some((n) => n.near) || this.waygateNear || this.portalNear || this.forgeNear || this.smithyNear || this.alchemyNear || this.marketNear || this.storageNear || this.colosseumNear || !!this.gather.near || this.gather.active || !!this.nearestBody(BODY_RANGE);
     this.hud.setTalkVisible(near && this.input.touch);

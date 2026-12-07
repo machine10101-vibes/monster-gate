@@ -19,6 +19,7 @@ import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExten
 import { mitigatedDamage } from '../data/combatStats.js';
 import { scaleHeal } from '../data/healing.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
+import { BURY_AT, buryStage, tickBury } from '../systems/buryFx.js';
 
 const R = 0.32;
 const TAU = Math.PI * 2;
@@ -329,7 +330,7 @@ export class Player {
     while (slot.children.length) slot.remove(slot.children[0]);
     if (kind) {
       const g = buildHeld(kind);
-      g.traverse((o) => (o.castShadow = true));
+      g.traverse((o) => (o.castShadow = !o.userData.noShadow));
       // Measure in the model's own frame, before it joins the hand.
       gripBox.setFromObject(g);
       this.gripZ = supportGripZ(weaponFamily({ kind: 'melee' }, kind), gripBox);
@@ -964,6 +965,7 @@ export class Player {
   /** Draw and sheath, the body pose, the weapon trail, the hurt flush, the blink of a hunter just hit, the torch. */
   presentBody(dt) {
     this.tickStow(dt);
+    tickBury(this, dt);
     this.pose(dt);
     if (this.game.started) this._modelReady = true;
     this.syncObj();
@@ -1733,7 +1735,62 @@ export class Player {
         if (!a || !this.gatherReady) break;
         const u = a.u;
         rate = 28;
-        if (a.name === 'mine' || a.name === 'chop') {
+        if (a.name === 'bury') {
+          // Down on one knee over the grave: three scoops of earth, the bone laid in with both hands, two sweeps
+          // of the spoil back over it and two pats (src/systems/buryFx.js draws the hole, bone and mound).
+          const v = this.buryU ?? u;
+          const s = buryStage(v);
+          const kneel = ease(clamp(this.stateT / 0.35, 0, 1));
+          rate = 18;
+          crouch = 0.42 * kneel;
+          legL = 0.95 * kneel;
+          legR = -0.55 * kneel;
+          lean = 0.5 * kneel;
+          headPitch = 0.42 * kneel;
+          armL = -0.55;
+          armLz = 0.18;
+          armR = -0.7;
+          armRz = -0.1;
+          if (v >= 0.1 && v < 0.5) {
+            // Scoop: the right hand digs in and down, then throws the earth out to the side onto the heap.
+            const ph = ((v - 0.1) / 0.4) * BURY_AT.scoops.length;
+            const k = ph % 1;
+            const dig = k < 0.55 ? ease(k / 0.55) : 1 - ease((k - 0.55) / 0.45);
+            armR = lerp(-0.55, -1.15, dig);
+            armRz = lerp(-0.55, 0.05, dig);
+            torsoYaw = lerp(-0.18, 0.08, dig);
+            lean = 0.5 + 0.12 * dig;
+            armL = -0.75;
+          } else if (v >= 0.5 && v < 0.62) {
+            // Lay the bone in with both hands.
+            const k = Math.sin(((v - 0.5) / 0.12) * Math.PI);
+            armR = lerp(-0.8, -1.15, k);
+            armL = lerp(-0.7, -1.15, k);
+            armRz = 0.1;
+            armLz = -0.1;
+            lean = 0.5 + 0.2 * k;
+            headPitch = 0.42 + 0.15 * k;
+          } else if (v >= 0.62 && v < 0.86) {
+            // Sweep the heap back in: both arms gather inward across the hole.
+            const k = Math.sin(((v - 0.62) / 0.24) * Math.PI * BURY_AT.sweeps.length) * 0.5 + 0.5;
+            armR = -1.1;
+            armL = -1.05;
+            armRz = lerp(-0.6, 0.18, k);
+            armLz = lerp(0.6, -0.12, k);
+            torsoYaw = lerp(-0.12, 0.08, k);
+            lean = 0.62;
+          } else if (v >= 0.86) {
+            // Pat the mound down twice with the flat of both hands.
+            const k = Math.abs(Math.sin(((v - 0.86) / 0.14) * Math.PI * BURY_AT.pats.length));
+            armR = lerp(-1.15, -0.8, k);
+            armL = lerp(-1.1, -0.78, k);
+            armRz = 0.05;
+            armLz = -0.05;
+            lean = 0.58 - 0.06 * k * (1 - s.pat);
+          }
+          armR *= 0.6 + 0.4 * kneel;
+          armL *= 0.6 + 0.4 * kneel;
+        } else if (a.name === 'mine' || a.name === 'chop') {
           if (u < 0.5) {
             const p = ease(u / 0.5);
             armR = lerp(-0.7, -3.0, p);
