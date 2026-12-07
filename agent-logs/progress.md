@@ -2376,3 +2376,20 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - The Spawns tab map scrolls to zoom toward the cursor, drags to pan, and has Zoom in, Zoom out, and Fit. The closest view is 16 world units across. A grid tightens as you zoom, and the line above the map shows the cursor's exact X and Z.
 - A click still sets the new point, and that point stays under the cursor while zooming. Filtering by zone, monster, or search frames those posts. Saving and the balance document are unchanged.
 - Verification: `npm test` 1406/1406; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login).
+## 2026-12-06 UTC — Published: PR #456 (legendary swords, bars in monster gear, essence enchanting, World 1 join fix)
+- User: "Merge and publish all updates".
+- Merged latest `main` (#455, Noreldin environment pass) into `ccr-80cef709-3xdis5` first; only the two agent logs conflicted (both sides kept). On the merged tree: `npm test` 1381/1381, `cd server && npm test` 153/153, `npm run test:persistence` 41/41 (after `npm ci --prefix server/persistence`), `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0.
+- PR #456 CI: test-and-build, verify, verify-xp-persistence passed (Supabase Preview skipped). Merged as `a4b76729`.
+- On `main` for `a4b76729`: build-and-publish (GitHub Pages) and verify succeeded. Supabase Preview failed with "Remote migration versions not found in local migrations directory." — the same failure as on the two previous `main` commits (`606afe11`, `dcbab07c`); this change has no migration.
+- Render World 1: auto-deploy did not start; triggered `dep-dcaqais0916s73d4ep2g` at 18:11:23 UTC. `/healthz` at 18:13:00 UTC: `ok: true`, `protocol: 1`, build `a4b76729f64d`.
+- No database migration and no edge function change.
+- Not checked: monstergate.online itself was not loaded from this container.
+
+## 2026-12-07 UTC — Boat crossings show the hunter sailing, with a route progress bar
+- User: "make the boat transitioning much more detailed and realistic it should actually look like the player is sailing on the boat in game with a loading bar until they get to the new continent".
+- The crossing is now a 3D scene in the game's own renderer (`src/world/voyageStage.js`, numbers in `src/world/voyageTrack.js`): the royal galleon (or a fishing cutter for the charter) rides a moving swell with bow wave, wake, spray, gulls and dolphins; the hunter stands on deck in their own look and gear beside a captain and crew; the port left behind falls astern and the destination coast rises ahead. The camera circles the ship on the seaward side.
+- `src/ui/voyage.js`: route bar with a ship marker, from/to names, a stage line ("Casting off…", "…falls astern", "Under full sail…", "…in sight", "Coming alongside…"), percent and seconds to landfall, Skip button, fade to dark before landing. Galleon crossings last 28 s (were 10 s); the charter keeps World 1's 10 s. If the scene cannot be built the old flat overlay shows.
+- Unchanged: where the hunter lands, the charter's booking and fare, and what other players see (the hunter waits at the dock, then appears at the destination).
+- Verification: `npm test` 1411/1411 (6 new in `tests/voyage.test.js`); `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Browser (Playwright, software renderer, local World 1, signed-in test hunter): Falenstine and return crossings ran from start to landing — landed at (2332, 484) Falenstine and (-183, 400) Pirate Shore, scene removed, HUD back, no server errors; screenshots reviewed at 5/30/50/80/93%.
+- Not checked: the charter was viewed as a scene only (both directions); its booked flow from the captain's dock was not walked in the browser. Not viewed at night or on a phone. No persistence change.
+- Commit pushed to `ccr-80cef709-3xdis5`. Not merged or published. Client-only: no World 1 deploy needed.

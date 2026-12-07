@@ -6635,42 +6635,56 @@ body.touch .bag-grid, body.touch .bag-grid.slots { grid-template-columns: repeat
 body.touch .bag-grid .bag-cell, body.touch .bag-grid .bag-cell.empty { width: 56px; min-height: 56px; }
 body.touch .bag-grid .bag-cell canvas, body.touch .bag-grid.slots .bag-cell canvas { width: 44px; height: 44px; }
 
-/* The voyage: the royal galleon crossing the sea between the Pirate Shore and Falenstine. */
+/* The voyage: the game draws the ship at sea (src/world/voyageStage.js); this is the frame round it and the bar. */
 #voyage {
   position: absolute;
   inset: 0;
   z-index: 70;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  background: linear-gradient(#f6d9a0 0%, #f2b27a 30%, #7fb8d8 52%, #2c78a8 53%, #123d68 100%);
+  justify-content: space-between;
+  padding: calc(14px + var(--safe-t, 0px)) 12px calc(18px + var(--safe-b, 0px));
   overflow: hidden;
+  pointer-events: none;
   opacity: 1;
-  transition: opacity 0.7s ease;
-  animation: voy-in 0.6s ease-out both;
+  transition: opacity 0.55s ease;
+  animation: voy-in 0.5s ease-out both;
+  background: linear-gradient(rgba(4, 10, 20, 0.62) 0, rgba(4, 10, 20, 0) 22%, rgba(4, 10, 20, 0) 66%, rgba(4, 10, 20, 0.78) 100%);
 }
 #voyage.hidden { display: none; }
-#voyage.fade-out { opacity: 0; pointer-events: none; }
-#voyage .voy-sea { position: absolute; inset: 0; }
-#voyage .voy-sun { position: absolute; left: 68%; top: 22%; width: 90px; height: 90px; border-radius: 50%; background: #fff3c0; box-shadow: 0 0 80px 30px rgba(255, 226, 150, 0.6); }
-#voyage .voy-cloud { position: absolute; height: 22px; border-radius: 22px; background: rgba(255, 255, 255, 0.7); animation: voy-cloud 60s linear infinite; }
-#voyage .voy-cloud.c1 { top: 14%; left: -10%; width: 180px; }
-#voyage .voy-cloud.c2 { top: 28%; left: -30%; width: 260px; animation-duration: 90s; opacity: 0.6; }
-#voyage .voy-ship { position: absolute; left: 50%; top: 31%; width: min(46vw, 360px); transform: translateX(-50%); animation: voy-bob 3.2s ease-in-out infinite; filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.35)); }
-#voyage .voy-waves { position: absolute; left: -10%; right: -10%; height: 30%; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.16) 0 14px, transparent 14px 56px); animation: voy-waves 4s linear infinite; }
-#voyage .voy-waves.w1 { top: 53%; }
-#voyage .voy-waves.w2 { top: 64%; opacity: 0.7; animation-duration: 6s; animation-direction: reverse; }
-#voyage .voy-card { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 34vh; padding: 16px 22px; max-width: min(92vw, 460px); text-align: center; background: rgba(8, 14, 24, 0.72); border: 2px solid #e6b73c; border-radius: 8px; color: #f4efe4; }
-#voyage .voy-title { font-family: var(--font-px); font-size: clamp(14px, 3.4vw, 22px); color: #ffe27a; }
-#voyage .voy-sub { font-size: 14px; line-height: 1.4; color: #dfe8f2; }
-#voyage .voy-bar { width: min(300px, 70vw); height: 8px; overflow: hidden; border: 1px solid #8a6a2a; border-radius: 99px; background: rgba(0, 0, 0, 0.5); }
-#voyage .voy-bar i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #2c78a8, #ffe27a); transition: width 0.1s linear; }
-#voyage .voy-count { font-size: 13px; letter-spacing: 0.06em; color: #c5d4e4; }
-#voyage .voy-skip { pointer-events: auto; min-width: 150px; }
+#voyage.fade-out { opacity: 0; }
+/* No sea could be drawn: a plain one, so the bar is never over the place just left. */
+#voyage.flat { background: linear-gradient(#f6d9a0 0%, #f2b27a 30%, #7fb8d8 52%, #2c78a8 53%, #123d68 100%); }
+#voyage .voy-shade { position: absolute; inset: 0; background: #050a12; opacity: 0; transition: opacity 0.55s ease; }
+#voyage.dark .voy-shade { opacity: 1; }
+#voyage.fade-out .voy-shade { opacity: 1; }
+#voyage .voy-top { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(94vw, 620px); text-align: center; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6); }
+#voyage .voy-title { font-family: var(--font-px); font-size: clamp(14px, 3.2vw, 24px); color: #ffe27a; letter-spacing: 0.04em; }
+#voyage .voy-sub { font-size: 13px; line-height: 1.4; color: #dfe8f2; }
+#voyage .voy-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(94vw, 620px); padding: 12px 16px 12px; background: rgba(8, 14, 24, 0.78); border: 2px solid #e6b73c; border-radius: 8px; color: #f4efe4; pointer-events: auto; }
+#voyage .voy-phase { font-family: var(--font-px); font-size: clamp(10px, 2.2vw, 13px); color: #ffe9a8; letter-spacing: 0.04em; text-align: center; min-height: 1.2em; }
+#voyage .voy-route { display: flex; align-items: center; gap: 10px; width: 100%; }
+#voyage .voy-port { flex: 0 0 auto; max-width: 28%; font-size: 12px; font-weight: 700; color: #c5d4e4; text-align: center; line-height: 1.2; }
+#voyage .voy-bar { position: relative; flex: 1 1 auto; height: 12px; border: 1px solid #8a6a2a; border-radius: 99px; background: rgba(0, 0, 0, 0.55); }
+#voyage .voy-bar i { display: block; width: 0; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #2c78a8, #7fd0e8 70%, #ffe27a); transition: width 0.1s linear; }
+#voyage .voy-mark { position: absolute; left: 0; top: 50%; width: 30px; height: 22px; transform: translate(-50%, -78%); transition: left 0.1s linear; animation: voy-bob 2.4s ease-in-out infinite; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); }
+#voyage .voy-mark svg { display: block; width: 100%; height: 100%; }
+#voyage .voy-count { font-size: 12px; letter-spacing: 0.06em; color: #c5d4e4; }
+#voyage .voy-skip { min-width: 150px; font-size: 12px; opacity: 0.9; }
+#voyage .voy-skip[hidden] { display: none; }
 @keyframes voy-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes voy-bob { 0%, 100% { transform: translateX(-50%) translateY(0) rotate(-1.2deg); } 50% { transform: translateX(-50%) translateY(10px) rotate(1.2deg); } }
-@keyframes voy-waves { from { transform: translateX(0); } to { transform: translateX(-56px); } }
-@keyframes voy-cloud { from { transform: translateX(0); } to { transform: translateX(130vw); } }
+@keyframes voy-bob { 0%, 100% { transform: translate(-50%, -78%) rotate(-4deg); } 50% { transform: translate(-50%, -70%) rotate(4deg); } }
+/* At sea nothing of the hunt's own screen shows: only the ship, the sea and the bar. */
+body.voyaging #hud,
+body.voyaging #nameplates,
+body.voyaging #damage-layer,
+body.voyaging #banner,
+body.voyaging #hunter-frame,
+body.voyaging #party-frame,
+body.voyaging #world-chat,
+body.voyaging #build-id { display: none !important; }
+@media (prefers-reduced-motion: reduce) { #voyage .voy-mark { animation: none; } }
 
 /* ===== Crafting menus: Forge, Fletching, Smithy ===== */
 .cf { --cf-gold: var(--rs-gold, #edc874); --cf-bronze: var(--rs-bronze, #9a7232); --cf-bg0: var(--rs-stone-1, #15111a); --cf-bg1: var(--rs-stone-2, #1e1922); --cf-bg2: var(--rs-stone-3, #2a232d); --cf-ok: #7fe06a; --cf-bad: #ff7a6a; display: flex; flex-direction: column; gap: 12px; color: #efe6d4; }
@@ -6857,20 +6871,6 @@ body.ios input,
 body.ios textarea,
 body.ios select {
   font-size: max(16px, 1em);
-}
-
-/* The fishing cutter visibly crosses the water during the paid charter and return. */
-#voyage[data-dest^="fishing_"] .voy-ship {
-  animation: voy-charter-sail 10s ease-in-out forwards;
-}
-@keyframes voy-charter-sail {
-  0%   { left: 28%; top: 36%; transform: translateX(-50%) scale(0.78) rotate(-2deg); }
-  30%  { left: 44%; top: 31%; transform: translateX(-50%) scale(0.9) rotate(1deg); }
-  65%  { left: 61%; top: 32%; transform: translateX(-50%) scale(1.06) rotate(-1deg); }
-  100% { left: 78%; top: 35%; transform: translateX(-50%) scale(0.85) rotate(1deg); }
-}
-#voyage[data-dest="fishing_return"] .voy-ship {
-  animation-direction: reverse;
 }
 
 /* Class trainers and the Gilantre stable */
