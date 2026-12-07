@@ -271,7 +271,12 @@ export function onEnchantHit(game, m, dmg, kind, rand = Math.random) {
   if (game._enchProc || kind === 'dot' || !m) return null;
   const s = st(game);
   const p = game.player;
-  if (s.mods.leech > 0 && p && !p.dead && dmg > 0) p.heal(dmg * s.mods.leech);
+  if (s.mods.leech > 0 && p && !p.dead && dmg > 0) {
+    const before = p.hp;
+    p.heal(dmg * s.mods.leech);
+    const got = Math.round(p.hp - before);
+    if (got > 0 && p.pos) game.hud?.floatText?.(...game.screenOf(p.pos.x, p.pos.y + 1.9, p.pos.z), '+' + got, 'heal');
+  }
   const e = s.weapon;
   const proc = e?.proc;
   if (!proc || !PROC[proc.type] || m.dead || game._rareProc) return null;
@@ -367,17 +372,27 @@ export function onEnchantHurt(game, fromX, fromZ, rand = Math.random) {
   return fired;
 }
 
+/**
+ * Phoenix's look and cooldown after a rebirth. World 1 already restored health; the hunter's own screen
+ * (phoenixRebirth) restores it here when there is no world.
+ */
+export function honorPhoenix(game) {
+  const p = game.player;
+  if (!p) return;
+  game.phoenixCd = PHOENIX_COOLDOWN;
+  p.invuln = Math.max(p.invuln || 0, 2);
+  phoenixFx(game);
+  tell(game, { k: 'phoenix' });
+  game.hud?.banner?.('Phoenix', 'Reborn from the flames', 2000);
+}
+
 /** A killing blow: Phoenix (if worn and ready) leaves the hunter alive. Returns true when it did. */
 export function phoenixRebirth(game) {
   const s = st(game);
   const p = game.player;
   if (!p || !(s.phoenix > 0) || game.phoenixCd > 0) return false;
-  game.phoenixCd = PHOENIX_COOLDOWN;
   p.hp = Math.max(1, Math.round(p.maxHp * s.phoenix));
-  p.invuln = Math.max(p.invuln || 0, 2);
-  phoenixFx(game);
-  tell(game, { k: 'phoenix' });
-  game.hud?.banner?.('Phoenix', 'Reborn from the flames', 2000);
+  honorPhoenix(game);
   return true;
 }
 

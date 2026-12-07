@@ -1297,3 +1297,7 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Root cause: both test characters were named "Tester"; World 1 refuses a second live hunter with the same name. Harness issue.
 - Retry reason: renamed the characters (Alm, Elm) before attaching.
 - Outcome: both attached; each sees the other on the Falenstine quay (2332, 484), no teleport toasts.
+
+## 2026-12-07 UTC — Enchanting World 1 authority
+- **Task:** Enchanting must work online and feel worth binding.
+- **Iteration 1 — attempted approach:** raise Vitality from +10 to +25 max health. **Exact error:** `tests/balance-rescale.test.js` `vitality` `5 !== 0` (`e.stats.hp % 10`). **Root cause:** post-Stamina rescale, every enchantment health bonus must stay on a 10-point scale. **Retry reason:** set Vitality to +20. **Outcome:** suite green.

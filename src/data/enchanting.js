@@ -5,7 +5,7 @@
  * Every enchantment bound pays Enchanting experience. One enchantment per piece; a new one replaces the old.
  *
  * Effects (all small: they stack across a whole outfit and are capped in enchantMods / armorEnchantChances):
- *   stats   - { melee, ranged, spell } add to damage (0.03 = +3%), crit adds chance, hp/mana/stamina add points,
+ *   stats   - { melee, ranged, spell } add to damage (0.05 = +5%), crit adds chance, hp/mana/stamina add points,
  *             dr adds damage reduction, haste speeds skill recovery, speed adds to move speed.
  *   leech   - share of each landed hit's damage healed (weapon only).
  *   proc    - on a landed hit: { chance, type, power } (weapon only). power is bonus damage as a share of the hit.
@@ -29,11 +29,11 @@ const A = 'armor';
 /** Every enchantment, in the order the trainer teaches them. */
 export const ENCHANTS = [
   // ---------------------------------------------------------------- weapons
-  { id: 'sharpness', name: 'Sharpness', level: 1, target: W, fx: 'glint', color: '#e8f0ff', stats: { melee: 0.03, ranged: 0.03, spell: 0.03 }, desc: 'A whetted edge of light. +3% damage.' },
+  { id: 'sharpness', name: 'Sharpness', level: 1, target: W, fx: 'glint', color: '#e8f0ff', stats: { melee: 0.05, ranged: 0.05, spell: 0.05 }, desc: 'A whetted edge of light. +5% damage.' },
   { id: 'ember', name: 'Ember', level: 4, target: W, fx: 'fire', color: '#ff7a2a', proc: { chance: 0.08, type: 'burn', power: 0.15 }, desc: '8% chance on hit to set the foe burning.' },
   { id: 'frostbite', name: 'Frostbite', level: 8, target: W, fx: 'frost', color: '#9fe0ff', proc: { chance: 0.08, type: 'chill', power: 0.2 }, desc: '8% chance on hit to chill the foe, slowing it.' },
   { id: 'venom', name: 'Venom', level: 12, target: W, fx: 'poison', color: '#6ae04a', proc: { chance: 0.1, type: 'poison', power: 0.12 }, desc: '10% chance on hit to poison the foe. Green venom drips from the blade.' },
-  { id: 'vampiric', name: 'Vampiric', level: 16, target: W, fx: 'blood', color: '#d01828', leech: 0.04, proc: { chance: 0.06, type: 'drain', power: 0.3 }, desc: 'Every hit drinks 4% of its damage as health; 6% chance to drain the foe outright. Blood drips from the weapon.' },
+  { id: 'vampiric', name: 'Vampiric', level: 16, target: W, fx: 'blood', color: '#d01828', leech: 0.06, proc: { chance: 0.08, type: 'drain', power: 0.3 }, desc: 'Every hit drinks 6% of its damage as health; 8% chance to drain the foe outright. Blood drips from the weapon.' },
   { id: 'spark', name: 'Spark', level: 20, target: W, fx: 'lightning', color: '#ffe85a', proc: { chance: 0.1, type: 'shock', power: 0.35 }, desc: '10% chance on hit to shock the foe for bonus damage.' },
   { id: 'keen', name: 'Keen', level: 25, target: W, fx: 'goldglint', color: '#ffd24a', stats: { crit: 0.04 }, desc: '+4% critical chance.' },
   { id: 'thunderclap', name: 'Thunderclap', level: 30, target: W, fx: 'storm', color: '#a8b8ff', proc: { chance: 0.06, type: 'stun', power: 0.3 }, desc: '6% chance on hit to stun the foe with a thunderclap.' },
@@ -53,27 +53,27 @@ export const ENCHANTS = [
   { id: 'godslayer', name: 'Godslayer', level: 99, target: W, fx: 'godslayer', color: '#ffe680', leech: 0.05, stats: { melee: 0.1, ranged: 0.1, spell: 0.1, crit: 0.05 }, proc: { chance: 0.1, type: 'judgment', power: 1.2 }, desc: 'The master enchantment. +10% damage, +5% critical chance, every hit drinks 5%, and 10% chance on hit for divine judgment.' },
 
   // ---------------------------------------------------------------- armor
-  { id: 'vitality', name: 'Vitality', level: 2, target: A, fx: 'vital', color: '#7cf08a', stats: { hp: 10 }, desc: '+10 max health.' },
-  { id: 'spiritwell', name: 'Spirit Well', level: 6, target: A, fx: 'arcane', color: '#6fb8ff', stats: { mana: 6 }, desc: '+6 max spirit.' },
-  { id: 'fortitude', name: 'Fortitude', level: 10, target: A, fx: 'amber', color: '#f2c542', stats: { stamina: 5 }, desc: '+5 max stamina.' },
+  { id: 'vitality', name: 'Vitality', level: 2, target: A, fx: 'vital', color: '#7cf08a', stats: { hp: 20 }, desc: '+20 max health.' },
+  { id: 'spiritwell', name: 'Spirit Well', level: 6, target: A, fx: 'arcane', color: '#6fb8ff', stats: { mana: 10 }, desc: '+10 max spirit.' },
+  { id: 'fortitude', name: 'Fortitude', level: 10, target: A, fx: 'amber', color: '#f2c542', stats: { stamina: 8 }, desc: '+8 max stamina.' },
   { id: 'thorns', name: 'Thorns', level: 14, target: A, fx: 'thorns', color: '#8ac040', guard: { chance: 0.25, type: 'thorns', power: 4 }, desc: 'When struck, 25% chance to drive thorns into the attacker.' },
-  { id: 'warding', name: 'Warding', level: 18, target: A, fx: 'ward', color: '#d8e0ea', stats: { dr: 0.01 }, desc: '1% less damage taken.' },
-  { id: 'swiftness', name: 'Swiftness', level: 22, target: A, fx: 'wind', color: '#c8fff0', stats: { speed: 0.02 }, desc: '+2% move speed.' },
-  { id: 'regeneration', name: 'Regeneration', level: 28, target: A, fx: 'regen', color: '#5af07a', regen: 1, desc: 'Mends 1% of your health every 4 seconds (at least 1).' },
+  { id: 'warding', name: 'Warding', level: 18, target: A, fx: 'ward', color: '#d8e0ea', stats: { dr: 0.02 }, desc: '2% less damage taken.' },
+  { id: 'swiftness', name: 'Swiftness', level: 22, target: A, fx: 'wind', color: '#c8fff0', stats: { speed: 0.04 }, desc: '+4% move speed.' },
+  { id: 'regeneration', name: 'Regeneration', level: 28, target: A, fx: 'regen', color: '#5af07a', regen: 2, desc: 'Mends 2% of your health every 4 seconds (at least 2).' },
   { id: 'frostward', name: 'Frost Ward', level: 33, target: A, fx: 'frost', color: '#9fe0ff', guard: { chance: 0.2, type: 'chill', power: 0 }, desc: 'When struck, 20% chance to chill the attacker.' },
   { id: 'flamemantle', name: 'Flame Mantle', level: 38, target: A, fx: 'fire', color: '#ff7a2a', guard: { chance: 0.2, type: 'burn', power: 3 }, desc: 'When struck, 20% chance to set the attacker burning.' },
-  { id: 'stoneskin', name: 'Stoneskin', level: 42, target: A, fx: 'stone', color: '#b0a090', stats: { dr: 0.01, hp: 20 }, desc: '1% less damage taken and +20 max health.' },
+  { id: 'stoneskin', name: 'Stoneskin', level: 42, target: A, fx: 'stone', color: '#b0a090', stats: { dr: 0.02, hp: 40 }, desc: '2% less damage taken and +40 max health.' },
   { id: 'manashield', name: 'Mana Shield', level: 48, target: A, fx: 'arcane', color: '#6fb8ff', stats: { mana: 8 }, guard: { chance: 0.12, type: 'barrier', power: 0.3 }, desc: '+8 max spirit. When struck, 12% chance to raise a barrier: 30% less damage for 3 seconds.' },
   { id: 'celerity', name: 'Celerity', level: 53, target: A, fx: 'wind', color: '#c8fff0', stats: { haste: 0.03, speed: 0.01 }, desc: 'Skills recover 3% faster and +1% move speed.' },
-  { id: 'lifebloom', name: 'Lifebloom', level: 58, target: A, fx: 'bloom', color: '#ff9ad8', guard: { chance: 0.15, type: 'heal', power: 0.06 }, desc: 'When struck, 15% chance to bloom and mend 6% of your health.' },
+  { id: 'lifebloom', name: 'Lifebloom', level: 58, target: A, fx: 'bloom', color: '#ff9ad8', guard: { chance: 0.18, type: 'heal', power: 0.1 }, desc: 'When struck, 18% chance to bloom and mend 10% of your health.' },
   { id: 'guardian', name: 'Guardian', level: 63, target: A, fx: 'holy', color: '#fff2b0', stats: { dr: 0.02 }, desc: '2% less damage taken.' },
   { id: 'stormmantle', name: 'Storm Mantle', level: 68, target: A, fx: 'lightning', color: '#ffe85a', guard: { chance: 0.2, type: 'shock', power: 8 }, desc: 'When struck, 20% chance to lash the attacker with lightning.' },
-  { id: 'juggernaut', name: 'Juggernaut', level: 73, target: A, fx: 'stone', color: '#b0a090', stats: { hp: 30, dr: 0.015 }, desc: '+30 max health and 1.5% less damage taken.' },
+  { id: 'juggernaut', name: 'Juggernaut', level: 73, target: A, fx: 'stone', color: '#b0a090', stats: { hp: 60, dr: 0.02 }, desc: '+60 max health and 2% less damage taken.' },
   { id: 'phantom', name: 'Phantom', level: 78, target: A, fx: 'phantom', color: '#c0b8ff', stats: { speed: 0.02 }, guard: { chance: 0.1, type: 'phase', power: 1.5 }, desc: '+2% move speed. When struck, 10% chance to fade from the world for 1.5 seconds.' },
-  { id: 'titan', name: 'Titan', level: 83, target: A, fx: 'titan', color: '#ffb060', stats: { hp: 40, stamina: 6 }, desc: '+40 max health and +6 max stamina.' },
+  { id: 'titan', name: 'Titan', level: 83, target: A, fx: 'titan', color: '#ffb060', stats: { hp: 80, stamina: 8 }, desc: '+80 max health and +8 max stamina.' },
   { id: 'phoenix', name: 'Phoenix', level: 88, target: A, fx: 'phoenix', color: '#ff8a1a', phoenix: 0.4, desc: `A killing blow leaves you at 40% health instead, in a burst of fire. Once every ${PHOENIX_COOLDOWN} seconds.` },
   { id: 'aegis', name: 'Aegis', level: 93, target: A, fx: 'aegis', color: '#ffe680', stats: { dr: 0.025 }, guard: { chance: 0.2, type: 'thorns', power: 10 }, desc: '2.5% less damage taken. When struck, 20% chance to strike back with holy force.' },
-  { id: 'eternity', name: 'Eternity', level: 97, target: A, fx: 'eternity', color: '#f0e8ff', stats: { hp: 40, mana: 12 }, regen: 1, desc: '+40 max health, +12 max spirit, and mends 1% of your health every 4 seconds (at least 1).' },
+  { id: 'eternity', name: 'Eternity', level: 97, target: A, fx: 'eternity', color: '#f0e8ff', stats: { hp: 80, mana: 16 }, regen: 2, desc: '+80 max health, +16 max spirit, and mends 2% of your health every 4 seconds (at least 2).' },
 ];
 
 export const ENCHANT_BY_ID = Object.fromEntries(ENCHANTS.map((e) => [e.id, e]));
@@ -180,4 +180,20 @@ export function armorGuards(list) {
 /** One line for item cards: what the bound enchantment does. */
 export function enchantLine(e) {
   return e ? `Enchanted: ${e.name}. ${e.desc}` : '';
+}
+
+/**
+ * Enchantments a hunter's live gear report says they wear (World 1 ids: { w, a }).
+ * Same shape as Progress.wornEnchants.
+ */
+export function enchantsFromReport(ench) {
+  const w = ENCHANT_BY_ID[ench?.w];
+  const weapon = w?.target === W ? w : null;
+  const armor = Array.isArray(ench?.a) ? ench.a.map((id) => ENCHANT_BY_ID[id]).filter((e) => e?.target === A) : [];
+  return { weapon, armor, all: weapon ? [weapon, ...armor] : armor };
+}
+
+/** The strongest Phoenix share among worn armor, or 0. */
+export function phoenixShare(list) {
+  return (list || []).reduce((best, e) => Math.max(best, e?.phoenix || 0), 0);
 }

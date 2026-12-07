@@ -2311,3 +2311,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - The ledger has a Balance card for a guild master. The bestiary search box filters slain creatures, and each row has a Balance button that opens that creature's card.
 - If gold min is above gold max, the card says a save will raise the max to the min.
 - Verification: `npm test` 1400/1400; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). No persistence change.
+
+## 2026-12-07 UTC — Enchanting works on World 1 and early runes hit harder
+- World 1 now honours worn runes in combat, using the same gear_report Mana Shield already used. Phoenix restores health on a killing blow (once per 120 s, 2 s fade, `monster_hit.phoenix`), Warding lessens blows, Lifebloom mends, Regeneration's tick sticks, and a Vampiric weapon drinks a share of each landed hit. The hunter's screen no longer rebirths on top of a World 1 restore.
+- Early runes were first-pass small: Sharpness +5% (was +3%), Vitality +20 (was +10), Warding 2%, Vampiric 6% leech, Regeneration 2%, Swiftness 4%, and later armor hp/dr (Stoneskin, Juggernaut, Titan, Eternity) raised under the same 160 hp cap. The Enchanting window shows the worn outfit and sorts known runes first; a leech hit floats the health gained.
+- Verification: `npm test` 1407/1407; `cd server && npm test` 161/161 (new guard-authority cases for Warding, Phoenix, Lifebloom, Regeneration, Vampiric); `npm run build` ok; `node server/scripts/smoke.mjs` ok. Enchanting window not opened in a browser (needs a signed-in hunter with gear). Movement/attack/evade/quest/village not re-checked by hand; covered by the suite. No persistence schema change. Not merged.

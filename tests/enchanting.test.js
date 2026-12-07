@@ -3,12 +3,12 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { LEVEL_SKILLS, SKILL_ORDER, xpForLevel } from '../src/data/gathering.js';
 import { GEAR } from '../src/data/catalog.js';
-import { ENCHANTS, ENCHANT_CAPS, ESSENCE_GRADES, applyXp, armorGuards, enchantById, enchantMods, essenceCost, essenceGrade, fitsGear, learnGold } from '../src/data/enchanting.js';
+import { ENCHANTS, ENCHANT_CAPS, ESSENCE_GRADES, applyXp, armorGuards, enchantById, enchantMods, enchantsFromReport, essenceCost, essenceGrade, fitsGear, learnGold, phoenixShare } from '../src/data/enchanting.js';
 import { disenchantRange, disenchantXp, gearLevel, rollDisenchant } from '../src/data/disenchant.js';
 import { GOODS } from '../src/data/gathering.js';
 import { ENCHANT_STYLES } from '../src/systems/enchantFx.js';
 import { Progress } from '../src/systems/progress.js';
-import { onEnchantHit, onEnchantHurt, phoenixRebirth, refreshEnchants } from '../src/systems/enchanting.js';
+import { honorPhoenix, onEnchantHit, onEnchantHurt, phoenixRebirth, refreshEnchants } from '../src/systems/enchanting.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const weapon = GEAR.find((g) => g.type === 'weapon' && !g.starter);
@@ -140,7 +140,8 @@ test('a vampiric weapon heals on every landed hit and can drain on a proc', () =
   refreshEnchants(game);
   const before = game.player.hp;
   assert.equal(onEnchantHit(game, foe(), 50, 'melee', () => 0.99), null, 'no proc on a high roll');
-  assert.equal(game.player.hp, before + 50 * 0.04, 'leech heals 4% of the hit');
+  assert.equal(game.player.hp, before + 50 * 0.06, 'leech heals 6% of the hit');
+  assert.ok(game.calls.some((c) => c[0] === 'float' && c[1] === '+3'), 'the drink shows as a heal float');
   assert.equal(onEnchantHit(game, foe(), 50, 'melee', () => 0), 'drain');
   assert.ok(game.calls.some((c) => c[0] === 'strike' && c[2] === 'spell'), 'the drain lands bonus damage');
   assert.ok(game.calls.some((c) => c[0] === 'float' && c[1] === 'Vampiric'));
@@ -188,7 +189,7 @@ test('the game wires enchanting into the skill page, the trainer, combat and the
   assert.match(src('../src/main.js'), /tickEnchants\(this, dt\)/);
   assert.match(src('../src/entities/player.js'), /onEnchantHurt\(g, fromX, fromZ\)/);
   // On World 1 a monster's blow arrives as monster_hit and never passes Player.hurt: guards and Phoenix answer it there.
-  assert.match(src('../src/net/mmo.js'), /onEnchantHurt\(this\.game, [\s\S]{0,120}\);\n\s*if \(player\.hp === 0 && !player\.dead && !phoenixRebirth\(this\.game\)\) player\.die\(\);/);
+  assert.match(src('../src/net/mmo.js'), /onEnchantHurt\(this\.game, [\s\S]{0,160}\);\n\s*if \(msg\.phoenix\) honorPhoenix\(this\.game\);\n\s*else if \(player\.hp === 0 && !player\.dead && !phoenixRebirth\(this\.game\)\) player\.die\(\);/);
   assert.match(src('../src/entities/player.js'), /phoenixRebirth\(g\)/);
   assert.match(src('../src/systems/skillcast.js'), /enchantMods\(pr\.wornEnchants/);
 });
@@ -272,7 +273,36 @@ test('the Enchanting window binds with essence and offers Disenchant, asking bef
   const ui = src('../src/ui/enchanting.js');
   assert.match(ui, /essencePouch\(pr\)/);
   assert.match(ui, /costPills\(pr, ench\)/);
+  assert.match(ui, /wornSummary\(pr\)/);
   assert.match(ui, /game\.progress\.disenchant\(gear\.id\)/);
   assert.match(ui, /Destroy \$\{gear\.name\} for essence/);
   assert.doesNotMatch(ui, /applyGold/);
+});
+
+test('early runes are worth binding, and a gear report round-trips into the same worn list World 1 reads', () => {
+  const sharp = enchantById('sharpness');
+  assert.equal(sharp.stats.melee, 0.05);
+  assert.equal(enchantById('vitality').stats.hp, 20);
+  assert.equal(enchantById('warding').stats.dr, 0.02);
+  assert.equal(enchantById('vampiric').leech, 0.06);
+  const report = { w: 'vampiric', a: ['warding', 'phoenix', 'ember'] };
+  const worn = enchantsFromReport(report);
+  assert.equal(worn.weapon.id, 'vampiric');
+  assert.deepEqual(worn.armor.map((e) => e.id), ['warding', 'phoenix']);
+  assert.equal(phoenixShare(worn.armor), 0.4);
+  assert.equal(enchantMods(worn.all).leech, 0.06);
+  assert.equal(enchantMods(worn.all).dr, 0.02);
+  assert.deepEqual(enchantsFromReport(null), { weapon: null, armor: [], all: [] });
+});
+
+test('honorPhoenix plays the burst and starts the cooldown without changing health', () => {
+  const ph = hunter({ crafted: { [chest.id]: true }, enchants: { [chest.id]: 'phoenix' }, armor: { chest: chest.id } });
+  const game = fakeGame(ph);
+  refreshEnchants(game);
+  game.player.hp = 16;
+  honorPhoenix(game);
+  assert.equal(game.player.hp, 16);
+  assert.equal(game.phoenixCd, 120);
+  assert.equal(game.player.invuln, 2);
+  assert.ok(game.calls.some((c) => c[0] === 'banner' && c[1] === 'Phoenix'));
 });

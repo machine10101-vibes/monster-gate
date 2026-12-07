@@ -10,7 +10,7 @@
  */
 
 import * as worldView from './worldView.js';
-import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
+import { honorPhoenix, onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import { showServerRiftChest } from '../world/rift.js';
 import { showCeilingVolley } from '../world/volcanoSpikes.js';
 import { syncWorldClock } from '../world/worldClock.js';
@@ -707,8 +707,11 @@ export class MmoClient {
         }
         // Armour enchantments answer the blow (thorns, frost, mana shield...) and Phoenix may lift a fallen hunter,
         // as Player.hurt does off World 1; what they do to monsters goes through the world like any other strike.
+        // World 1 restores Phoenix on the blow itself (`phoenix: true`); the hunter's own screen only rebirths when
+        // the world left them at 0 (solo, or a world that has not learned the rune yet).
         if (Number(msg.damage) > 0 && player.hp > 0 && !player.dead) onEnchantHurt(this.game, by ? by.x : player.pos.x, by ? by.z : player.pos.z);
-        if (player.hp === 0 && !player.dead && !phoenixRebirth(this.game)) player.die();
+        if (msg.phoenix) honorPhoenix(this.game);
+        else if (player.hp === 0 && !player.dead && !phoenixRebirth(this.game)) player.die();
         const [sx, sy] = this.game.screenOf(player.pos.x, player.pos.y + 1.9, player.pos.z);
         this.game?.hud?.floatText?.(sx, sy, `-${msg.damage}`, 'hurt');
         this.game?.refreshHud?.();

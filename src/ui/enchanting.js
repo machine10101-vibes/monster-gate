@@ -1,5 +1,5 @@
 import { GEAR, gearById } from '../data/catalog.js';
-import { ENCHANTS, ENCHANT_TARGET, ESSENCE_GRADES, ESSENCE_BY_ID, applyXp, enchantById, essenceCost, essenceText, fitsGear, learnGold } from '../data/enchanting.js';
+import { ENCHANTS, ENCHANT_TARGET, ESSENCE_GRADES, ESSENCE_BY_ID, applyXp, enchantById, enchantMods, essenceCost, essenceText, fitsGear, learnGold } from '../data/enchanting.js';
 import { disenchantText, disenchantXp, gearLevel } from '../data/disenchant.js';
 import { ENCHANT_STYLES } from '../systems/enchantFx.js';
 import { flushThumbs, renderThumb, renderThumbNow } from './catalog.js';
@@ -208,6 +208,29 @@ function swatch(e) {
   return s;
 }
 
+/** What the hunter is wearing right now, and the outfit's summed mods. */
+function wornSummary(pr) {
+  const worn = pr.wornEnchants;
+  if (!worn.all.length) return 'No runes worn. Bind an enchantment, then equip the piece.';
+  const bits = [];
+  if (worn.weapon) bits.push(`Weapon: ${worn.weapon.name}`);
+  for (const e of worn.armor) bits.push(e.name);
+  const m = enchantMods(worn.all);
+  const extras = [];
+  const dmg = Math.max(m.melee || 0, m.ranged || 0, m.spell || 0);
+  if (dmg) extras.push(`+${Math.round(dmg * 100)}% damage`);
+  if (m.hp) extras.push(`+${m.hp} health`);
+  if (m.mana) extras.push(`+${m.mana} spirit`);
+  if (m.stamina) extras.push(`+${m.stamina} stamina`);
+  if (m.dr) extras.push(`${Math.round(m.dr * 1000) / 10}% less taken`);
+  if (m.leech) extras.push(`${Math.round(m.leech * 100)}% leech`);
+  if (m.regen) extras.push(`regen ${m.regen}`);
+  if (m.speed) extras.push(`+${Math.round(m.speed * 100)}% speed`);
+  if (m.haste) extras.push(`+${Math.round(m.haste * 100)}% haste`);
+  if (worn.armor.some((e) => e.phoenix)) extras.push('Phoenix');
+  return extras.length ? `${bits.join(' · ')} — ${extras.join(', ')}` : bits.join(' · ');
+}
+
 /* ------------------------------------------------------------------ the window */
 
 export function mountEnchanting(body, game) {
@@ -225,13 +248,20 @@ export function mountEnchanting(body, game) {
     const shown = owned.filter((g) => st.filter === 'all' || (st.filter === 'weapon' ? g.type === 'weapon' : g.type === 'armor'));
     if (!st.gear || !owned.some((g) => g.id === st.gear)) st.gear = (pr.data.weapon && owned.some((g) => g.id === pr.data.weapon) ? pr.data.weapon : owned[0]?.id) || null;
     const gear = gearById(st.gear);
-    const fits = gear ? ENCHANTS.filter((e) => fitsGear(e, gear)) : [];
+    const fits = gear
+      ? ENCHANTS.filter((e) => fitsGear(e, gear)).sort((a, b) => {
+        const ka = pr.knowsEnchant(a.id) ? 0 : 1;
+        const kb = pr.knowsEnchant(b.id) ? 0 : 1;
+        return ka - kb || a.level - b.level;
+      })
+      : [];
     const cur = gear ? pr.enchantOf(gear.id) : null;
     if (!st.ench || !fits.some((e) => e.id === st.ench)) st.ench = (fits.filter((e) => pr.knowsEnchant(e.id)).slice(-1)[0] || cur || fits[0])?.id || null;
     const ench = enchantById(st.ench);
 
     const root = el('div', 'cf en');
     root.appendChild(el('div', 'cf-head', `<div><b>Enchanting</b><span>Bind an enchantment to a weapon or a piece of armor with essence. Disenchant gear you do not need to get essence: the higher its level, the higher the grade. You know ${known.length} of ${ENCHANTS.length}; the Enchanting Trainer in Oakhollow teaches the rest. One enchantment per piece: a new one replaces the old.</span></div><div class="cf-lvl"><small>Enchanting</small><b>${lvl}</b></div>`));
+    root.appendChild(el('p', 'en-worn', esc(wornSummary(pr))));
     root.appendChild(essencePouch(pr));
     root.appendChild(tabRow([['all', 'All gear', `${owned.length}`], ['weapon', 'Weapons', ''], ['armor', 'Armor', '']], st.filter, (id) => { st.filter = id; game.audio?.select?.(); paint(); }));
 

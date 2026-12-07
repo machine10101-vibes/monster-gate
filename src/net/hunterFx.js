@@ -6,7 +6,7 @@
 // The sender calls the same effect code it draws with and tells the world (mmo.sendHunterFx). The world server
 // checks the message with cleanHunterFx (shared by both sides), limits how often, and passes it on to hunters
 // nearby. Each receiving screen replays the very same effect code on its stand-in game (src/net/remoteFx.js).
-// Looks only: nothing in here changes health, damage, loot or progress anywhere.
+// Looks, plus World 1 honouring worn guards (Mana Shield, Phantom, Lifebloom) and Regeneration's tick.
 import { ENCHANTS, ENCHANT_BY_ID } from '../data/enchanting.js';
 import { RARE_PROCS } from '../data/rareProcs.js';
 import { SKILLS } from '../data/skills.js';

@@ -499,7 +499,14 @@ hunter who walks up later sees what still lies there.
 - `sc: 1` while the hunter has a storage crate open: the lid stands open on every screen within 4.8 units.
 - `pe[10]`: the pet's stride (where its legs are in their cycle, radians 0..2π). Acts from older clients with ten
   elements still pass.
-- `hunter_fx` `{ k: 'guard', a: 'barrier'|'phase', ... }` also counts on World 1: the guard must be worn (gear_report
-  `ench`), follow a monster's blow within 1.5 s, and is limited by a credit that grows only by the worn chance on each
-  blow (at most 2 banked). Mana Shield then lowers the next 3 s of monster damage (up to 30%), Phase makes the
-  hunter untouchable by monsters for its time (at most 1.5 s).
+- `hunter_fx` `{ k: 'guard', a: 'barrier'|'phase'|'heal', ... }` also counts on World 1: the guard must be worn
+  (gear_report `ench`), follow a monster's blow within 1.5 s, and is limited by a credit that grows only by the worn
+  chance on each blow (at most 2 banked). Mana Shield then lowers the next 3 s of monster damage (up to 30%), Phase
+  makes the hunter untouchable by monsters for its time (at most 1.5 s), Lifebloom mends a share of max health.
+- `hunter_fx` `{ k: 'regen' }` mends World 1 health when worn armor has Regeneration (or Eternity), at most once
+  every 3.5 s, using the same scale as the hunter's own screen (2% of max health every 4 s, at least 2).
+- Worn Warding (and the rest of the outfit's `dr`) lessens `hurtByMonster` the same way it lessens `Player.hurt`.
+- A Vampiric (Bloodlust, Soul Reaper, Eclipse, Godslayer) weapon drinks a share of each landed `attack` as health.
+- Phoenix on a killing blow restores a share of max health on World 1 (once every 120 s) and the `monster_hit`
+  carries `phoenix: true` so the hunter's screen plays the burst instead of dying. The hunter is faded from the
+  next 2 s of monster blows.

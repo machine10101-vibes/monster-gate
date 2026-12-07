@@ -21,7 +21,7 @@ import { createPvpRuntime } from './pvp.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
-import { healCap } from '../src/data/healing.js';
+import { healCap, scaleHeal } from '../src/data/healing.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides } from '../src/data/statOverrides.js';
@@ -48,12 +48,16 @@ import { QUAGMAW_DEN } from '../src/data/quagmawDen.js';
 import { GRIMTHRESH_COOLDOWN, GRIMTHRESH_LUNGE, GRIMTHRESH_RAGE, GRIMTHRESH_SKILLS, GRIMTHRESH_STATES, grimthreshSkillHits, pickGrimthreshSkill } from '../src/data/grimthresh.js';
 import { GRIMTHRESH_DEN } from '../src/data/grimthreshDen.js';
 import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '../src/net/hunterFx.js';
-import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
+import { ENCHANT_BY_ID, PHOENIX_COOLDOWN, armorGuards, enchantMods, enchantsFromReport, phoenixShare } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
 import { CEILING_DENS, CEILING_SPIKES, ceilingCooldown, ceilingOf, inCeilingChamber, packVolley, rollVolley, spikeImpactAt, underSpike } from '../src/data/ceilingSpikes.js';
 
 /** An armor guard is claimed this soon after the blow that fired it (claimGuard), and no more are banked than this. */
 const GUARD_CLAIM_MS = 1500;
+/** Regeneration ticks every 4 s on the hunter's screen; World 1 honours a claim this soon after the last. */
+const REGEN_CLAIM_MS = 3500;
+/** Phoenix's fade after a rebirth, matching the hunter's own 2 s of invulnerability. */
+const PHOENIX_INVULN_MS = 2000;
 /** A dodge roll's invulnerable span (Player.tryRoll: invuln 0.38 s), the least time between rolls, and a stamina cap. */
 const ROLL_INVULN_MS = 380;
 const ROLL_GAP_MS = 420;
@@ -768,7 +772,7 @@ export class World {
     const known = gearAppearance(session.gear);
     const newer = unknownLooks(msg);
     const next = { armor: { ...known.armor, ...newer.armor }, held: newer.held ?? known.held, cls };
-    // The enchantments worn, so every screen draws the same aura round the weapon and the body. Looks only.
+    // The enchantments worn, so every screen draws the same aura, and World 1 honours their combat effects.
     const ench = cleanWornEnchants(msg.ench);
     if (ench) next.ench = ench;
     // Skills and talents held, so another screen plays this hunter's casts at the same size and length.
@@ -1059,8 +1063,8 @@ export class World {
 
   /**
    * A flourish the hunter's own screen drew in the world (an enchantment proc, a guard, a blow taken, a status left
-   * on a monster: src/net/hunterFx.js), told to everyone nearby so they draw it too. Looks only, and bounded: known
-   * kinds and ids, near the hunter, a few dozen a second at most.
+   * on a monster: src/net/hunterFx.js), told to everyone nearby so they draw it too. Bounded: known kinds and ids,
+   * near the hunter, a few dozen a second at most. Worn armor guards and Regeneration also count on World 1.
    */
   relayHunterFx(session, msg) {
     if (session.gone || this.players.get(session.id) !== session || !session.authed) return;
@@ -1071,6 +1075,7 @@ export class World {
     if (!session.fxBucket) session.fxBucket = createBucket(16, 32, this.now);
     if (!session.fxBucket.take()) return;
     if (fx.k === 'guard') this.claimGuard(session, fx);
+    else if (fx.k === 'regen') this.claimRegen(session);
     for (const observer of this.players.values()) {
       if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
       this._send(observer.ws, 'hunter_fx', { caster_id: session.id, ...fx });
@@ -1298,6 +1303,7 @@ export class World {
       ? { damage: Number(msg.damage), kind: String(msg.kind || 'melee'), skill: typeof msg.skill === 'string' ? msg.skill : null, crit: msg.crit === true }
       : null;
     const result = await this.combatLoot.attack(session, msg.monster_id, msg.combo, msg.attack_id, hit);
+    if (result?.damage > 0) this.claimLeech(session, result.damage);
     send(session.ws, 'combat_result', { request_id: String(msg.request_id || ''), ...result });
   }
 
@@ -1954,12 +1960,13 @@ export class World {
 
   /**
    * An armor guard the hunter's screen fired on a blow World 1 dealt (src/systems/enchanting.js onEnchantHurt): Mana
-   * Shield's barrier and Phantom's phase count here too, as they do off World 1. Only from armor enchantments the
-   * hunter wears (their gear_report), only just after a blow, and no more often than the worn chance allows: each
-   * blow earns the chance of a guard (12% Mana Shield, 10% Phantom), a guard spends one whole.
+   * Shield's barrier, Phantom's phase, and Lifebloom's mend count here too, as they do off World 1. Only from armor
+   * enchantments the hunter wears (their gear_report), only just after a blow, and no more often than the worn chance
+   * allows: each blow earns the chance of a guard (12% Mana Shield, 10% Phantom, 18% Lifebloom), a guard spends one
+   * whole.
    */
   claimGuard(session, fx) {
-    if (fx.a !== 'barrier' && fx.a !== 'phase') return false;
+    if (fx.a !== 'barrier' && fx.a !== 'phase' && fx.a !== 'heal') return false;
     const worn = session.liveVisual?.ench?.a || [];
     if (!worn.includes(fx.e)) return false;
     const g = armorGuards(worn.map((id) => ENCHANT_BY_ID[id]).filter(Boolean))[fx.a];
@@ -1971,8 +1978,45 @@ export class World {
     if (fx.a === 'barrier') {
       session.barrierUntil = t + 3000;
       session.barrierDr = Math.min(0.3, Number(g.power) || 0);
-    } else session.phaseUntil = t + Math.min(1.5, Number(g.power) || 0) * 1000;
+    } else if (fx.a === 'phase') session.phaseUntil = t + Math.min(1.5, Number(g.power) || 0) * 1000;
+    else this.mendSession(session, Math.max(1, Math.round((session.maxHp || 20) * (Number(g.power) || 0))));
     return true;
+  }
+
+  /** Regeneration's tick: the hunter's screen already mended; World 1 keeps that health through the next blow. */
+  claimRegen(session) {
+    const mods = enchantMods(enchantsFromReport(session.liveVisual?.ench).armor);
+    if (!(mods.regen > 0)) return false;
+    const t = this.now();
+    if (t - (session.regenAt || 0) < REGEN_CLAIM_MS) return false;
+    session.regenAt = t;
+    if (!(session.hp > 0)) return false;
+    this.mendSession(session, scaleHeal(mods.regen, session.maxHp || 20));
+    return true;
+  }
+
+  /** A vampiric (or bloodlust, soul-reaper...) weapon drinks a share of a landed World 1 hit. */
+  claimLeech(session, dealt) {
+    const leech = enchantsFromReport(session.liveVisual?.ench).weapon?.leech || 0;
+    if (!(leech > 0) || !(dealt > 0)) return 0;
+    return this.mendSession(session, Math.max(1, Math.round(dealt * leech)));
+  }
+
+  /** Raise a hunter's World 1 health (leech, regen, Lifebloom). Never past max, never from the dead. */
+  mendSession(session, amount) {
+    const max = Math.max(1, session.maxHp || 20);
+    const old = session.hp;
+    if (!(old > 0) || old >= max) return 0;
+    const n = Math.max(0, Math.round(Number(amount) || 0));
+    if (!(n > 0)) return 0;
+    session.hp = Math.min(max, old + n);
+    const got = session.hp - old;
+    if (got > 0) {
+      this.dirty.add(session.id);
+      this.social.onHp(session, old);
+      this.persistPose(session);
+    }
+    return got;
   }
 
   /**
@@ -2069,21 +2113,33 @@ export class World {
     if (t < (target.rollUntil || 0)) return;
     const oldHp = target.hp;
     const weapon = worldCombatItem(target);
-    // Mana Shield: 30% less, inside the usual ceiling on damage reduction (Player.hurt).
+    const worn = enchantsFromReport(target.liveVisual?.ench);
+    // Mana Shield and worn Warding (and the rest of the outfit's dr), inside the usual ceiling (Player.hurt).
     const barrier = t < (target.barrierUntil || 0) ? target.barrierDr || 0 : 0;
-    const reduction = Math.min(0.72, armorReduction(target.combatArmor ?? target.armor, weapon) + barrier);
+    const reduction = Math.min(0.72, armorReduction(target.combatArmor ?? target.armor, weapon) + barrier + (enchantMods(worn.all).dr || 0));
     // Every blow (ordinary, special, falling spike) grows with the monster's level (monsterHitDamage).
     const blow = monsterHitDamage(Math.max(1, damage || 2), monster?.level);
     target.hp = Math.max(0, oldHp - mitigatedDamage(blow, levelForXp(target.defenseXp || 0), reduction));
     target.lastMonsterHitAt = t;
     // Each blow earns the worn chance of each armor guard (claimGuard).
-    if (target.liveVisual?.ench?.a?.length) {
-      const guards = armorGuards(target.liveVisual.ench.a.map((id) => ENCHANT_BY_ID[id]).filter(Boolean));
+    if (worn.armor.length) {
+      const guards = armorGuards(worn.armor);
       const credit = (target.guardCredit ||= {});
-      for (const type of ['barrier', 'phase']) if (guards[type]) credit[type] = Math.min(GUARD_CREDIT_MAX, (credit[type] ?? 1) + guards[type].chance);
+      for (const type of ['barrier', 'phase', 'heal']) if (guards[type]) credit[type] = Math.min(GUARD_CREDIT_MAX, (credit[type] ?? 1) + guards[type].chance);
+    }
+    const taken = oldHp - target.hp;
+    // Phoenix: a killing blow leaves the hunter standing, once per cooldown, as on their own screen.
+    let phoenix = false;
+    const share = phoenixShare(worn.armor);
+    if (target.hp === 0 && share > 0 && t >= (target.phoenixUntil || 0)) {
+      const max = Math.max(1, target.maxHp || 20);
+      target.hp = Math.max(1, Math.round(max * share));
+      target.phoenixUntil = t + PHOENIX_COOLDOWN * 1000;
+      target.phaseUntil = Math.max(target.phaseUntil || 0, t + PHOENIX_INVULN_MS);
+      phoenix = true;
     }
     const knock = from ? { kx: Math.round(from.x * 100) / 100, kz: Math.round(from.z * 100) / 100, kn: from.knock } : {};
-    this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: oldHp - target.hp, hp: target.hp, ...knock });
+    this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: taken, hp: target.hp, ...(phoenix ? { phoenix: true } : {}), ...knock });
     this.dirty.add(target.id);
     this.social.onHp(target, oldHp);
     this.persistPose(target);
