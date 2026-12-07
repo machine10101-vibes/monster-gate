@@ -278,6 +278,30 @@ function monster(id, type, x, z, y, zone, extras = {}) {
   };
 }
 
+/** A guild-master spawn (the balance document's `spawns.add`). Unknown types are skipped. */
+export function spawnCustom(add) {
+  const stats = STATS[add?.type];
+  if (!stats || typeof add.id !== 'string') return null;
+  const made = monster(add.id, add.type, add.x, add.z, add.y, zoneAt(add.x, add.z));
+  made.customSpawn = true;
+  return made;
+}
+
+/**
+ * A list of posts minus `edits.remove`, plus `edits.add`.
+ * The live world splices its own array instead (server/world.js) so combat keeps the same list, and it leaves rift monsters alone.
+ */
+export function applySpawnEdits(list, edits) {
+  const drop = new Set(edits?.remove || []);
+  const next = (list || []).filter((m) => !drop.has(m.id));
+  for (const add of edits?.add || []) {
+    if (next.some((m) => m.id === add.id)) continue;
+    const made = spawnCustom(add);
+    if (made) next.push(made);
+  }
+  return next;
+}
+
 /**
  * Bring a live monster in line with the stats table after the guild master changed it (src/data/statOverrides.js).
  * Its health keeps the same share it had; a monster already dead stays dead and comes back with the new stats.

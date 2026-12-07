@@ -1297,3 +1297,7 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Root cause: both test characters were named "Tester"; World 1 refuses a second live hunter with the same name. Harness issue.
 - Retry reason: renamed the characters (Alm, Elm) before attaching.
 - Outcome: both attached; each sees the other on the Falenstine quay (2332, 484), no teleport toasts.
+
+## 2026-12-07 UTC — World 1 spawn points
+- **Task:** guild master sees spawn points and can add and delete them.
+- **Iteration 1 — attempted approach:** `clean()` on spawn coordinates, and a source match for `state.tab === 'spawns' && !state.canPromote`. **Exact error:** `custom_far` at x 9000 was kept as x 4500; the ledger match failed because the guard is `(state.tab === 'balance' || state.tab === 'spawns') && !state.canPromote`. **Root cause:** `clean()` clamps into range, and the test looked for a phrase the file does not contain. **Retry reason:** a coordinate past the world should be dropped, and the test should match the real guard. **Outcome:** both tests pass.

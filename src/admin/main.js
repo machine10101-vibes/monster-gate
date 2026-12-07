@@ -17,7 +17,7 @@ import { decorateAllFrames } from '../ui/theme.js';
 
 if (typeof document !== 'undefined') document.documentElement.classList.add('ledger');
 
-const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance'];
+const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance', 'spawns'];
 const WINDOWS = ['all', '1', '7', '30'];
 const state = {
   tab: 'ledger',
@@ -61,7 +61,15 @@ function paint() {
   const stage = $('stage');
   const drawer = $('drawer');
   const board = $('board');
-  if (stage && state.tab === 'balance' && state.canPromote) {
+  if (stage && state.tab === 'spawns' && state.canPromote) {
+    if (!stage.querySelector('.spawns-root')) {
+      const stamp = String(Date.now());
+      stage.dataset.spawns = stamp;
+      import('./spawns.js').then((m) => {
+        if (stage.dataset.spawns === stamp) m.mountSpawns(stage, session, stamp);
+      });
+    }
+  } else if (stage && state.tab === 'balance' && state.canPromote) {
     // The balance sheet draws itself and is never redrawn here, so an edit in progress survives live refreshes.
     const root = stage.querySelector('.balance-root');
     if (!root) {
@@ -74,6 +82,7 @@ function paint() {
       root.dispatchEvent(new CustomEvent('bal-focus', { detail: focus }));
     }
   } else if (stage) {
+    delete stage.dataset.spawns;
     const top = stage.scrollTop;
     stage.innerHTML = view ? stageHtml(view, state) : '<p class="empty">Opening the guild record…</p>';
     stage.scrollTop = top;
@@ -86,7 +95,7 @@ function paint() {
   $('who').textContent = session?.email
     ? (state.role === 'moderator' ? `${session.email} · moderator` : session.email)
     : '';
-  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance' };
+  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance', spawns: 'Spawns' };
   const pageTitle = $('page-title');
   if (pageTitle) pageTitle.textContent = pageTitles[state.tab] || 'Dashboard';
   document.querySelectorAll('#rail button').forEach((button) => {
@@ -124,6 +133,7 @@ async function refresh() {
     state.ledger = await loadLedger(session);
     state.role = state.ledger.role === 'moderator' ? 'moderator' : 'master';
     state.canPromote = state.role === 'master';
+    if ((state.tab === 'balance' || state.tab === 'spawns') && !state.canPromote) state.tab = 'ledger';
     if (state.canPromote) {
       state.passCodes = await loadPassCodes(session);
       try {
@@ -195,6 +205,7 @@ function onClick(event) {
   const button = event.target.closest('button, tr');
   if (!button) return;
   if (button.dataset.tab) state.tab = button.dataset.tab;
+  if ((state.tab === 'balance' || state.tab === 'spawns') && !state.canPromote) state.tab = 'ledger';
   if (button.dataset.window) state.window = button.dataset.window;
   if (button.dataset.class) {
     state.classId = state.classId === button.dataset.class ? '' : button.dataset.class;
@@ -335,7 +346,7 @@ function move(step) {
 }
 
 function onKey(event) {
-  const typing = event.target.closest('input, textarea');
+  const typing = event.target.closest('input, textarea, select');
   const balance = state.tab === 'balance' ? document.querySelector('.balance-root') : null;
   if (event.key === 'Escape') {
     if (balance) {
@@ -373,12 +384,12 @@ function onKey(event) {
   if (event.key === 'j' || event.key === 'J' || event.key === 'ArrowDown') {
     event.preventDefault();
     if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
-    else move(1);
+    else if (state.tab !== 'spawns') move(1);
   }
   if (event.key === 'k' || event.key === 'K' || event.key === 'ArrowUp') {
     event.preventDefault();
     if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
-    else move(-1);
+    else if (state.tab !== 'spawns') move(-1);
   }
 }
 

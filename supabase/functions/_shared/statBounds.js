@@ -59,6 +59,13 @@ export const GEAR_REQ_FIELDS = Object.entries(GEAR_FIELDS).filter(([, spec]) => 
 export const ID_RE = /^[a-z0-9_]{1,48}$/;
 const MAX_ENTRIES = 6000;
 
+/** A spawn coordinate. Out of range is dropped, not pushed to the world edge. */
+function spawnCoord(value, min, max) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < min || n > max) return null;
+  return Math.round(n * 10) / 10;
+}
+
 function clean(value, spec) {
   const n = Number(value);
   if (value === null || value === '' || !Number.isFinite(n)) return null;
@@ -102,6 +109,36 @@ function chances(raw) {
 }
 
 const SECTIONS = ['monsters', 'gear', 'drops', 'gearDrops'];
+const CUSTOM_SPAWN = /^custom_[a-z0-9_]{1,40}$/;
+
+/** Added and removed World 1 spawn points. Unknown shapes are dropped. A custom id cannot hide a built-in post. */
+export function cleanSpawns(raw) {
+  const remove = [];
+  const add = [];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { remove, add };
+  const seenR = new Set();
+  for (const id of Array.isArray(raw.remove) ? raw.remove : []) {
+    if (typeof id !== 'string' || !ID_RE.test(id) || id.startsWith('custom_') || seenR.has(id)) continue;
+    seenR.add(id);
+    remove.push(id);
+    if (remove.length >= 800) break;
+  }
+  const seenA = new Set();
+  for (const row of Array.isArray(raw.add) ? raw.add : []) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const id = typeof row.id === 'string' ? row.id : '';
+    const type = typeof row.type === 'string' ? row.type : '';
+    if (!CUSTOM_SPAWN.test(id) || !ID_RE.test(type) || seenA.has(id)) continue;
+    const x = spawnCoord(row.x, -800, 4500);
+    const z = spawnCoord(row.z, -800, 4500);
+    const y = spawnCoord(row.y ?? 3, 0, 40);
+    if (x == null || z == null || y == null) continue;
+    seenA.add(id);
+    add.push({ id, type, x, z, y });
+    if (add.length >= 200) break;
+  }
+  return { remove, add };
+}
 
 function layer(raw) {
   return {
@@ -117,6 +154,8 @@ const emptyLayer = () => ({ monsters: {}, gear: {}, drops: {}, gearDrops: {} });
 /** The clean document for anything a client or the ledger sends; unknown shapes become an empty override. */
 export function sanitizeStatOverrides(raw) {
   const doc = { ...layer(raw), defaults: layer(raw?.defaults) };
+  const spawns = cleanSpawns(raw?.spawns);
+  if (spawns.remove.length || spawns.add.length) doc.spawns = spawns;
   if (countStatOverrides(doc) + countLayer(doc.defaults) > MAX_ENTRIES) return { ...emptyLayer(), defaults: emptyLayer() };
   return doc;
 }
@@ -129,7 +168,7 @@ function countLayer(doc) {
 
 /** How many values the overrides change (not counting the guild master's defaults). */
 export function countStatOverrides(doc) {
-  return countLayer(doc);
+  return countLayer(doc) + (doc?.spawns?.remove?.length || 0) + (doc?.spawns?.add?.length || 0);
 }
 
 /** How many of the guild master's own defaults the document holds. */
@@ -167,5 +206,15 @@ export function describeStatChanges(before, after) {
   };
   walk('', before, after);
   walk('defaults.', before?.defaults, after?.defaults);
+  const a = cleanSpawns(before?.spawns);
+  const b = cleanSpawns(after?.spawns);
+  const aR = new Set(a.remove);
+  const bR = new Set(b.remove);
+  for (const id of b.remove) if (!aR.has(id)) lines.push(`spawns.remove ${id}`);
+  for (const id of a.remove) if (!bR.has(id)) lines.push(`spawns.restore ${id}`);
+  const aA = new Map(a.add.map((row) => [row.id, row]));
+  const bA = new Map(b.add.map((row) => [row.id, row]));
+  for (const [id, row] of bA) if (!aA.has(id)) lines.push(`spawns.add ${id} ${row.type} at ${row.x},${row.z}`);
+  for (const id of aA.keys()) if (!bA.has(id)) lines.push(`spawns.drop ${id}`);
   return lines.slice(0, 40);
 }
