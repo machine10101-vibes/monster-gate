@@ -1,4 +1,5 @@
 import { FALENSTINE } from './falenstine.js';
+import { gateSite } from './casindora.js';
 
 /**
  * The Drowned Fen: the lair of Quagmaw, the Mire Hydra, a sunken peat cavern under the salt marsh of Saltmarch
@@ -11,12 +12,14 @@ import { FALENSTINE } from './falenstine.js';
  * flooded hollows where packs of Boglings lie in the reeds. They open into a vast flooded cavern round a mire of
  * deeper black water, where will-o'-wisps drift under a roof of peat and root. Quagmaw lies in the mire.
  */
-const LX = -52;
-const LZ = -12;
+/** The gate stands out in Casindora's wilds (src/data/casindora.js, GATE_SITES), given here from Falenstine's corner. */
+const SITE = gateSite('fen');
+const LX = SITE.x - FALENSTINE.ox;
+const LZ = SITE.z - FALENSTINE.oz;
 
 export const QUAGMAW_DEN = {
   name: 'The Drowned Fen',
-  banner: ['Beneath Saltmarch Hollow', 'The Drowned Fen'],
+  banner: ['Beneath Quagmire Hollow', 'The Drowned Fen'],
   ox: 1750,
   oz: 1200,
   w: 90,
@@ -57,14 +60,16 @@ export const QUAGMAW_DEN = {
     [1791, 1266], [1800, 1266],
   ],
   /**
-   * The rune gate in a reedy glade of Saltmarch Hollow, the west tile of the Falenstine Marches' middle row, north
+   * The rune gate in a reedy glade of Quagmire Hollow, the west tile of the Falenstine Marches' middle row, north
    * of the city's west wall. It faces east, toward the city and the King's Road; a hunter lands in front of it, on
    * that side, when they leave the fen. A sunken mire of black water and reeds lies behind it.
    */
   outer: {
     local: { x: LX, z: LZ },
-    gate: { x: FALENSTINE.ox + LX, z: FALENSTINE.oz + LZ, yaw: Math.PI / 2 },
-    landing: { x: FALENSTINE.ox + LX + 3.4, z: FALENSTINE.oz + LZ },
+    /** The level ground the gate stands on. */
+    y: SITE.y,
+    gate: { x: SITE.x, z: SITE.z, yaw: Math.PI / 2 },
+    landing: { x: SITE.x + 3.4, z: SITE.z },
   },
   /** The hunter level the fen is meant for. */
   level: 95,

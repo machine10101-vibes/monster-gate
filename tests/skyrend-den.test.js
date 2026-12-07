@@ -11,6 +11,8 @@ import { inTideDen } from '../src/data/tideDen.js';
 import { inFishingCharter } from '../src/data/fishingCharter.js';
 import { inVarkarnDen } from '../src/data/varkarnDen.js';
 import { inVelthraDen } from '../src/data/velthraDen.js';
+import { gateSite } from '../src/data/casindora.js';
+import { casHeightAt } from '../src/world/casindoraTerrain.js';
 import { FALENSTINE } from '../src/data/falenstine.js';
 import { REGION, REGION_TILES, inRegion } from '../src/data/falenstineCountry.js';
 import { regionTerrain } from '../src/world/falenstineLand.js';
@@ -211,22 +213,13 @@ test('World 1: Skyrend winds up, strikes every hunter in the area, pounces, and 
 
 test('the gate stands on the open down of Highreach Downs and the jump is accepted both ways', () => {
   const g = V.outer.gate;
-  assert.ok(inRegion(g.x, g.z), 'inside the Falenstine Marches');
-  // Highreach Downs is the north-west tile of the Marches (REGION_TILES row 0, column 0).
-  assert.equal(REGION_TILES[0][0], 'Highreach Downs');
-  assert.ok(V.outer.local.x >= -144 && V.outer.local.x < 0 && V.outer.local.z >= -288 && V.outer.local.z < -144, 'on Highreach Downs');
-  assert.equal(g.x, FALENSTINE.ox + V.outer.local.x);
-  assert.equal(g.z, FALENSTINE.oz + V.outer.local.z);
-  // Open, flat, walkable ground: no trees, no water, and the land barely rises round it.
-  const T = regionTerrain();
-  const heights = [];
-  for (let dz = -6; dz <= 6; dz += 2)
-    for (let dx = -6; dx <= 6; dx += 2) {
-      const i = (V.outer.local.z + dz + REGION.offZ) * T.size + V.outer.local.x + dx + REGION.offX;
-      assert.ok(T.forest[i] < 0.28, `no forest at ${dx},${dz}`);
-      heights.push(T.H[i]);
-    }
-  assert.ok(Math.max(...heights) - Math.min(...heights) < 1.5, 'flat ground round the gate');
+  // The gate stands out in Casindora's wilds, on its own level pad high in the peaks.
+  const site = gateSite('aerie');
+  assert.equal(g.x, site.x);
+  assert.equal(g.z, site.z);
+  for (const [dx, dz] of [[0, 0], [-10, -10], [10, 10], [-10, 10], [10, -10]]) {
+    assert.ok(Math.abs(casHeightAt(site.pad.u * 144 + dx, site.pad.v * 144 + dz) - site.y) < 0.05, `level ground at ${dx},${dz}`);
+  }
   assert.ok(Math.hypot(V.outer.landing.x - g.x, V.outer.landing.z - g.z) < 4, 'the landing is just in front of the gate');
   assert.equal(throughGate(g, V.outer.landing), false, 'a hunter who lands there is not pulled straight back in');
   assert.equal(throughGate(g, { x: g.x - Math.sin(g.yaw) * 0.5, z: g.z - Math.cos(g.yaw) * 0.5 }), true, 'walking into it from the down enters');

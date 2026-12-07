@@ -7,7 +7,7 @@ import {
 } from './terrain.js';
 import { STARTER, TILES, originOf, tileAt } from './tiles.js';
 import { CASINDORA_TX0, continentById } from './continents.js';
-import { paintMapDecks, rasterPlaymap } from './playmap.js';
+import { framePlaymapCanvas, paintMapDecks, rasterPlaymap } from './playmap.js';
 import { openSouthPass, generateSouthford, dressSouthford, SOUTH_Z, CAVE_MOUTH } from './southford.js';
 import { openSouthfordDesert } from './desert.js';
 import { buildDesertModels } from './desertProps.js';
@@ -38,6 +38,12 @@ import { buildTree, buildWorldheart, tagTrees, NEW_TREE_TYPES } from './treeMode
 import { WorldTrees } from './woodland.js';
 import { plantWoodlands } from './woodlandPlant.js';
 import { CasindoraStream } from './casindoraStream.js';
+import { casFeatures, casMapRaster } from './casindoraTerrain.js';
+import { VELTHRA_DEN } from '../data/velthraDen.js';
+import { QUAGMAW_DEN } from '../data/quagmawDen.js';
+import { BELLWARDEN_DEN } from '../data/bellwardenDen.js';
+import { SKYREND_DEN } from '../data/skyrendDen.js';
+import { GRIMTHRESH_DEN } from '../data/grimthreshDen.js';
 import { buildArcticModels } from './arcticModels.js';
 import { buildVolcanicModels } from './volcanicModels.js';
 import { buildJungleModels } from './jungleModels.js';
@@ -151,6 +157,8 @@ export class World {
     if (d && x > d.x0 && x < d.x1 && z > d.z - d.hw && z < d.z + d.hw) return d.y;
     if (this.docks) for (const p of this.docks) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return p.y;
     const land = this.landAt(x, z);
+    // While a wilds gate is being dressed its Casindora tile is not loaded: its pad's level stands in for the ground.
+    if (!land && this.buildGroundY != null) return this.buildGroundY;
     if (land) {
       if (land.data.smooth) {
         const fx = clamp(x - land.x0, 0, W - 1.001);
@@ -1681,43 +1689,8 @@ export class World {
     const ctx = c.getContext('2d');
     const img = ctx.createImageData(W, W);
     for (let i = 0; i < W * W; i++) {
-      const t = data.top[i];
-      const h = data.H[i];
-      let r = 90;
-      let g = 150;
-      let b = 70;
-      if (h < WATER_Y) {
-        // Water by depth: pale in the shallows, the open sea's deep blue at the sea floor, so a coast's
-        // own water runs straight into the open-ocean tiles on the map with no square seam.
-        const k = smoothstep(0.1, -2.2, h);
-        [r, g, b] = [80 + (21 - 80) * k, 145 + (69 - 145) * k, 195 + (112 - 195) * k];
-      }
-      else if (t === TILE.SNOW) [r, g, b] = [168, 186, 210];
-      else if (t === TILE.ICE) [r, g, b] = [132, 176, 206];
-      else if (t === TILE.FROST_GRASS) [r, g, b] = [148, 186, 156];
-      else if (t === TILE.BASALT || t === TILE.OBSIDIAN) [r, g, b] = [52, 50, 58];
-      else if (t === TILE.ASH) [r, g, b] = [96, 94, 100];
-      else if (t === TILE.LAVA) [r, g, b] = [255, 110, 30];
-      else if (t === TILE.CINDER) [r, g, b] = [86, 52, 40];
-      else if (t === TILE.FLAGSTONE) [r, g, b] = [198, 170, 118];
-      else if (t === TILE.STONE || t === TILE.MOSS_STONE || t === TILE.DARK_STONE) [r, g, b] = [138, 124, 98];
-      else if (t === TILE.COBBLE) [r, g, b] = [204, 172, 118];
-      else if (t === TILE.PATH) [r, g, b] = [190, 160, 110];
-      else if (t === TILE.SAND) [r, g, b] = [225, 205, 150];
-      else if (t === TILE.GRAVEL) [r, g, b] = [168, 146, 108];
-      else if (t === TILE.DIRT) [r, g, b] = [150, 112, 78];
-      else if (t === TILE.FARMLAND) [r, g, b] = [200, 170, 70];
-      else {
-        const fo = data.forest[i];
-        [r, g, b] = [105 - fo * 28, 175 - fo * 30, 75 - fo * 8];
-      }
-      if (t === TILE.FLAGSTONE || t === TILE.COBBLE || t === TILE.PATH || t === TILE.GRAVEL) {
-        const k = 0.62;
-        r = r * (1 - k) + GRASS_MAP[0] * k;
-        g = g * (1 - k) + GRASS_MAP[1] * k;
-        b = b * (1 - k) + GRASS_MAP[2] * k;
-      }
-      const sh = 0.9 + clamp(h / 18, 0, 1) * 0.08;
+      const [r, g, b] = landMapRgb(data.top[i], data.H[i], data.forest[i]);
+      const sh = 1;
       img.data[i * 4] = r * sh;
       img.data[i * 4 + 1] = g * sh;
       img.data[i * 4 + 2] = b * sh;
@@ -1830,7 +1803,11 @@ export class World {
     const img = mctx.createImageData(map.width, map.height);
     img.data.set(rgba);
     mctx.putImageData(img, 0, 0);
-    if (cas) paintContinentOutline(mctx, cas, { x0: casX0, z0: casZ0, seaX0: norMaxX - 14, minX, minZ, maxZ, px, tile: W });
+    const outline = { x0: casX0, z0: casZ0, seaX0: norMaxX - 14, minX, minZ, maxZ, px, tile: W };
+    if (cas) {
+      paintContinentOutline(mctx, cas, outline);
+      framePlaymapCanvas(mctx, (outline.seaX0 - minX) * px);
+    }
     // Casindora's built tiles are not on Noreldin's grid, so the raster above leaves them blank: lay the sea and each
     // painted land canvas straight onto the map at its own corner.
     const casLands = this.lands.filter((l) => l.kind === 'falenstine');
@@ -1840,6 +1817,103 @@ export class World {
     this.minimapCanvas = map;
     this.minimapOrigin = { x: minX, z: minZ };
     this.minimapScale = px;
+    if (cas) this.paintCasindoraMap(cas, outline);
+  }
+
+  /**
+   * Casindora's real ground on the world map: the whole continent sampled from the terrain generator, with its
+   * rivers, lava and roads stroked on top, so the map is complete before a hunter has walked any of it. The work is
+   * spread over idle slices; tiles that have streamed in meanwhile (and Falenstine's country) are drawn back on top.
+   */
+  paintCasindoraMap(cas, outline) {
+    const casX0 = outline.x0;
+    const casZ0 = outline.z0;
+    if (typeof document === 'undefined' || this.casMapJob) return;
+    const it = casMapRaster(2);
+    const finish = (r) => {
+      const map = this.minimapCanvas;
+      if (!map) return;
+      const base = document.createElement('canvas');
+      base.width = r.w;
+      base.height = r.h;
+      const bctx = base.getContext('2d');
+      const img = bctx.createImageData(r.w, r.h);
+      for (let i = 0; i < r.w * r.h; i++) {
+        const [cr, cg, cb] = landMapRgb(r.top[i], r.water[i] > 0 ? -r.water[i] : Math.max(r.H[i], WATER_Y), r.forest[i]);
+        img.data[i * 4] = cr;
+        img.data[i * 4 + 1] = cg;
+        img.data[i * 4 + 2] = cb;
+        // Deep sea is left clear, so the open ocean under it carries on with no edge round the continent.
+        img.data[i * 4 + 3] = r.sea[i] ? 255 * (1 - smoothstep(0.5, 2.6, r.water[i])) : 255;
+      }
+      bctx.putImageData(img, 0, 0);
+      const o = this.minimapOrigin;
+      const px = this.minimapScale;
+      const ctx = map.getContext('2d');
+      paintContinentOutline(ctx, cas, { ...outline, seaOnly: true });
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(base, (casX0 - o.x) * px, (casZ0 - o.z) * px, r.w * r.step * px, r.h * r.step * px);
+      ctx.translate((casX0 - o.x) * px, (casZ0 - o.z) * px);
+      ctx.scale(px, px);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const plan = casFeatures();
+      const stroke = (lines, color, widthOf) => {
+        for (const ln of lines) {
+          const pts = ln.line?.pts;
+          if (!pts?.length) continue;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = widthOf(ln);
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+          ctx.stroke();
+        }
+      };
+      const mid = (a) => (Array.isArray(a) || ArrayBuffer.isView(a) ? a[Math.floor(a.length / 2)] : a) || 2;
+      stroke(plan.rivers, 'rgb(72,134,186)', (r2) => Math.max(2.2, mid(r2.width) * 2));
+      stroke(plan.lava, 'rgb(255,110,30)', (r2) => Math.max(2, mid(r2.width) * 2));
+      stroke(plan.roads, 'rgb(150,160,92)', (r2) => Math.max(2, r2.half * 1.6));
+      ctx.restore();
+      ctx.imageSmoothingEnabled = false;
+      // Falenstine's country, with its west, north and east edges feathered into the ground round it.
+      const fal = this.lands.filter((l2) => l2.kind === 'falenstine');
+      if (fal.length) {
+        const fx0 = Math.min(...fal.map((l) => l.x0));
+        const fz0 = Math.min(...fal.map((l) => l.z0));
+        const fw = Math.max(...fal.map((l) => l.x0)) + W - fx0;
+        const fh = Math.max(...fal.map((l) => l.z0)) + W - fz0;
+        const tmp = document.createElement('canvas');
+        tmp.width = fw;
+        tmp.height = fh;
+        const tctx = tmp.getContext('2d');
+        for (const l of fal) tctx.drawImage(this.tileCanvas[l.tileId], l.x0 - fx0, l.z0 - fz0);
+        tctx.globalCompositeOperation = 'destination-out';
+        const band = 36;
+        for (const [gx0, gy0, gx1, gy1, rx, ry, rw, rh] of [[0, 0, band, 0, 0, 0, band, fh], [fw, 0, fw - band, 0, fw - band, 0, band, fh], [0, 0, 0, band, 0, 0, fw, band]]) {
+          const grad = tctx.createLinearGradient(gx0, gy0, gx1, gy1);
+          grad.addColorStop(0, 'rgba(0,0,0,1)');
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          tctx.fillStyle = grad;
+          tctx.fillRect(rx, ry, rw, rh);
+        }
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(tmp, (fx0 - o.x) * px, (fz0 - o.z) * px, fw * px, fh * px);
+        ctx.imageSmoothingEnabled = false;
+      }
+      for (const [id, at] of this.casMapTiles || []) if (this.tileCanvas[id]) ctx.drawImage(this.tileCanvas[id], (at.x0 - o.x) * px, (at.z0 - o.z) * px, W * px, W * px);
+      framePlaymapCanvas(ctx, (outline.seaX0 - o.x) * px);
+      this.casMapDone = true;
+    };
+    const slice = () => {
+      const until = performance.now() + 7;
+      let r = it.next();
+      while (!r.done && performance.now() < until) r = it.next();
+      if (r.done) finish(r.value);
+      else this.casMapJob = setTimeout(slice, 16);
+    };
+    this.casMapJob = setTimeout(slice, 1500);
   }
 
   update(dt, t) {
@@ -1951,6 +2025,7 @@ export class World {
   placeBelfryGate() {
     if (!this.bellwardenDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
     const g = this.bellwardenDen.outerGate;
+    this.buildGroundY = BELLWARDEN_DEN.outer.y;
     placeRuneGate(this, { name: 'belfry-gate', x: g.x, z: g.z, yaw: g.yaw });
     // The wreck, keel to the sky, on the seaward side; loose timbers from it nearer the gate.
     const wreck = buildBelfryWreck(3);
@@ -1974,6 +2049,7 @@ export class World {
       this.circle(cx, cz, 0.7);
     }
     this.lightSpots.push({ x: g.x + Math.sin(g.yaw) * 2, y: this.heightAt(g.x, g.z) + 2.4, z: g.z + Math.cos(g.yaw) * 2, color: 0x7affd8 });
+    this.buildGroundY = null;
   }
 
   /**
@@ -1983,6 +2059,7 @@ export class World {
   placeBriarheartGate() {
     if (!this.velthraDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
     const g = this.velthraDen.outerGate;
+    this.buildGroundY = VELTHRA_DEN.outer.y;
     placeRuneGate(this, { name: 'briarheart-gate', x: g.x, z: g.z, yaw: g.yaw });
     // The ancient elm the hollow lies under, just behind the gate.
     const bx = g.x - Math.sin(g.yaw) * 9;
@@ -2000,6 +2077,7 @@ export class World {
       if (list?.length) this.putAt(list[i % list.length], cx, cz, a, 1.3 + (i % 2) * 0.3);
     }
     this.lightSpots.push({ x: g.x + Math.sin(g.yaw) * 2, y: this.heightAt(g.x, g.z) + 2.4, z: g.z + Math.cos(g.yaw) * 2, color: 0xff6a7a });
+    this.buildGroundY = null;
   }
 
   /**
@@ -2008,7 +2086,9 @@ export class World {
    */
   placeAerieGate() {
     if (!this.skyrendDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    this.buildGroundY = SKYREND_DEN.outer.y;
     placeAerieGate(this);
+    this.buildGroundY = null;
   }
 
   /**
@@ -2017,7 +2097,9 @@ export class World {
    */
   placeFenGate() {
     if (!this.quagmawDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    this.buildGroundY = QUAGMAW_DEN.outer.y;
     placeFenGate(this);
+    this.buildGroundY = null;
   }
 
   /**
@@ -2026,7 +2108,9 @@ export class World {
    */
   placeSheafGate() {
     if (!this.grimthreshDen || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    this.buildGroundY = GRIMTHRESH_DEN.outer.y;
     placeTitheBarn(this);
+    this.buildGroundY = null;
   }
 
   placeWaygate() {
@@ -2037,6 +2121,46 @@ export class World {
 export { smoothstep };
 
 const mapHexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+/** The world map's colour for one cell of land: its surface tile, height and tree cover. */
+export function landMapRgb(t, h, forest = 0) {
+    let r = 90;
+    let g = 150;
+    let b = 70;
+    if (h < WATER_Y) {
+      // Water by depth: pale in the shallows, the open sea's deep blue at the sea floor, so a coast's
+      // own water runs straight into the open-ocean tiles on the map with no square seam.
+      const k = smoothstep(0.1, -2.2, h);
+      [r, g, b] = [80 + (21 - 80) * k, 145 + (69 - 145) * k, 195 + (112 - 195) * k];
+    }
+    else if (t === TILE.SNOW) [r, g, b] = [168, 186, 210];
+    else if (t === TILE.ICE) [r, g, b] = [132, 176, 206];
+    else if (t === TILE.FROST_GRASS) [r, g, b] = [148, 186, 156];
+    else if (t === TILE.BASALT || t === TILE.OBSIDIAN) [r, g, b] = [52, 50, 58];
+    else if (t === TILE.ASH) [r, g, b] = [96, 94, 100];
+    else if (t === TILE.LAVA) [r, g, b] = [255, 110, 30];
+    else if (t === TILE.CINDER) [r, g, b] = [86, 52, 40];
+    else if (t === TILE.FLAGSTONE) [r, g, b] = [198, 170, 118];
+    else if (t === TILE.STONE || t === TILE.MOSS_STONE || t === TILE.DARK_STONE) [r, g, b] = [138, 124, 98];
+    else if (t === TILE.COBBLE) [r, g, b] = [204, 172, 118];
+    else if (t === TILE.PATH) [r, g, b] = [190, 160, 110];
+    else if (t === TILE.SAND) [r, g, b] = [225, 205, 150];
+    else if (t === TILE.GRAVEL) [r, g, b] = [168, 146, 108];
+    else if (t === TILE.DIRT) [r, g, b] = [150, 112, 78];
+    else if (t === TILE.FARMLAND) [r, g, b] = [200, 170, 70];
+    else {
+      const fo = forest;
+      [r, g, b] = [105 - fo * 28, 175 - fo * 30, 75 - fo * 8];
+    }
+    if (t === TILE.FLAGSTONE || t === TILE.COBBLE || t === TILE.PATH || t === TILE.GRAVEL) {
+      const k = 0.62;
+      r = r * (1 - k) + GRASS_MAP[0] * k;
+      g = g * (1 - k) + GRASS_MAP[1] * k;
+      b = b * (1 - k) + GRASS_MAP[2] * k;
+    }
+    const sh = 0.9 + clamp(h / 18, 0, 1) * 0.08;
+  return [r * sh, g * sh, b * sh];
+}
+
 const outlineHash = (x, z) => {
   const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
   return n - Math.floor(n);
@@ -2058,7 +2182,7 @@ function mapNoise(x, z) {
  * land tile in its biome colour, with a coastline smoothed between tiles and roughened by noise so it reads as land,
  * not a grid of squares. Built tiles are drawn over this afterwards from their real terrain.
  */
-export function paintContinentOutline(ctx, cont, { x0, z0, seaX0, minX, minZ, maxZ, px, tile }) {
+export function paintContinentOutline(ctx, cont, { x0, z0, seaX0, minX, minZ, maxZ, px, tile, seaOnly = false }) {
   const sea = [21, 69, 112];
   const deep = [16, 54, 92];
   const sx0 = Math.max(0, Math.round((seaX0 - minX) * px));
@@ -2068,7 +2192,7 @@ export function paintContinentOutline(ctx, cont, { x0, z0, seaX0, minX, minZ, ma
   const img = ctx.getImageData(sx0, 0, w, h);
   const d = img.data;
   const land = (tx, tz) => {
-    if (tx < 0 || tz < 0 || tx >= cont.cols || tz >= cont.rows) return 0;
+    if (seaOnly || tx < 0 || tz < 0 || tx >= cont.cols || tz >= cont.rows) return 0;
     return cont.at(tx, tz).biome === 'sea' ? 0 : 1;
   };
   const colors = new Map();

@@ -8,6 +8,7 @@ import { GOODS } from '../data/gathering.js';
 import { isUnsellableGood } from '../debug/transient.js';
 import { mountStats } from './stats.js';
 import { mountWorldMap } from './worldmap.js';
+import { CAS_MAP_MARKS, casToWorld } from '../data/casindora.js';
 import { clamp } from '../engine/voxel.js';
 import { FARM, GATE, GUILD, LAKE, MINE, TOWN } from '../world/terrain.js';
 import { CAVE_MOUTH } from '../world/southford.js';
@@ -138,6 +139,14 @@ function landMapLabels(world) {
     const V = FALENSTINE;
     labels.push({ name: 'Falenstine', x: V.ox + 140, z: V.oz + 150, city: true, charted: true });
     for (const [name, lx, lz] of FALENSTINE_MAP_MARKS) labels.push({ name, x: V.ox + lx, z: V.oz + lz, landmark: true, charted: true });
+  }
+  // Casindora: the continent's name in the sea north of it, and its holds, towns and landmarks.
+  const casName = casToWorld(10, 0.55);
+  labels.push({ name: 'Casindora', x: casName.x, z: casName.z, continent: true, charted: true });
+  const CAS_CITIES = new Set(['Durnhal Hold', 'Sylvaranth', "Gor'Thrak"]);
+  for (const [name, u, v] of CAS_MAP_MARKS) {
+    const at = casToWorld(u, v);
+    labels.push({ name, x: at.x, z: at.z, city: CAS_CITIES.has(name), landmark: !CAS_CITIES.has(name), charted: true });
   }
   const named = new Set(labels.map((l) => l.name));
   for (const tile of TILES) {

@@ -1,7 +1,8 @@
 import { FALENSTINE } from './falenstine.js';
+import { gateSite } from './casindora.js';
 
 /**
- * The Briarheart Hollow: the lair of Velthra, the Briar Queen, under the ancient elm in Elmstead Wood (the north
+ * The Briarheart Hollow: the lair of Velthra, the Briar Queen, under the ancient elm in the Oldroot Forest (the north
  * tile of the Falenstine Marches), reached through the monster gate in the clearing there. Shared by the client's
  * den builder and the World 1 server, which needs the region, the landing spots and the monster posts but cannot
  * import the world builder.
@@ -12,12 +13,14 @@ import { FALENSTINE } from './falenstine.js';
  * great roots like the vault of a cathedral, where a shaft of green-gold light falls through the trunk onto the
  * floor. Velthra waits before her throne of thorns at the far end.
  */
-const LX = 212;
-const LZ = -202;
+/** The gate stands out in Casindora's wilds (src/data/casindora.js, GATE_SITES), given here from Falenstine's corner. */
+const SITE = gateSite('briarheart');
+const LX = SITE.x - FALENSTINE.ox;
+const LZ = SITE.z - FALENSTINE.oz;
 
 export const VELTHRA_DEN = {
   name: 'The Briarheart Hollow',
-  banner: ['Beneath Elmstead Wood', 'The Briarheart Hollow'],
+  banner: ['Beneath the Oldroot Forest', 'The Briarheart Hollow'],
   ox: 1750,
   oz: 800,
   w: 90,
@@ -54,15 +57,17 @@ export const VELTHRA_DEN = {
     [1792, 866], [1798, 866],
   ],
   /**
-   * The rune gate in a clearing of Elmstead Wood, the north tile of the Falenstine Marches, under the ancient elm.
+   * The rune gate in a clearing of the Oldroot Forest, the north tile of the Falenstine Marches, under the ancient elm.
    * It faces west, toward the King's Road; a hunter lands in front of it, on that side, when they leave the hollow.
    */
   outer: {
     local: { x: LX, z: LZ },
-    gate: { x: FALENSTINE.ox + LX, z: FALENSTINE.oz + LZ, yaw: -Math.PI / 2 },
-    landing: { x: FALENSTINE.ox + LX - 3.4, z: FALENSTINE.oz + LZ },
+    /** The level ground the gate stands on. */
+    y: SITE.y,
+    gate: { x: SITE.x, z: SITE.z, yaw: -Math.PI / 2 },
+    landing: { x: SITE.x - 3.4, z: SITE.z },
     /** The ancient elm the hollow lies under, just behind the gate (world). */
-    elm: { x: FALENSTINE.ox + LX + 9, z: FALENSTINE.oz + LZ - 1 },
+    elm: { x: SITE.x + 9, z: SITE.z - 1 },
   },
   /** The hunter level the hollow is meant for. */
   level: 80,

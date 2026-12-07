@@ -32,7 +32,7 @@ test('Velthra and the Thornlings drop parts with models', () => {
   assert.equal(GEAR_DROPS.thornling, undefined, 'Thornlings drop no finished gear');
   const boss = MONSTERS.find((m) => m.id === 'velthra');
   assert.equal(boss.level, 380);
-  assert.ok(boss.habitat.includes('Elmstead Wood') && boss.desc.length > 200, 'lore and habitat');
+  assert.ok(boss.habitat.includes('Oldroot Forest') && boss.desc.length > 200, 'lore and habitat');
   assert.equal(MONSTERS.find((m) => m.id === 'thornling').level, 180);
 });
 

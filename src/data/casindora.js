@@ -116,6 +116,13 @@ export const PADS = [
   { id: 'rimewatch', name: 'Rimewatch Tower', u: 14.72, v: 3.36, hu: 0.05, hv: 0.05, level: 5.0, edge: 8, kind: 'snow' },
   { id: 'ember-watch', name: 'Ashen Lookout', u: 6.3, v: 3.3, hu: 0.05, hv: 0.05, level: 5.6, edge: 8, kind: 'ash' },
 
+  // Level ground round the Monster Gates that stand out in the wilds (see GATE_SITES below).
+  { id: 'gate-briarheart', name: 'Briarheart Clearing', u: 5.6, v: 4.25, hu: 0.13, hv: 0.13, level: 6.0, edge: 10, kind: 'grass' },
+  { id: 'gate-belfry', name: 'Wreckers Strand', u: 18.35, v: 4.15, hu: 0.13, hv: 0.13, level: 2.4, edge: 10, kind: 'sand' },
+  { id: 'gate-aerie', name: 'Thunderhold Shelf', u: 12.5, v: 3.2, hu: 0.13, hv: 0.13, level: 35.0, edge: 12, kind: 'stone' },
+  { id: 'gate-fen', name: 'Quagmire Hollow', u: 5.7, v: 7.62, hu: 0.13, hv: 0.13, level: 1.7, edge: 10, kind: 'grass' },
+  { id: 'gate-sheaf', name: 'Tithe Barn Field', u: 16.4, v: 4.75, hu: 0.13, hv: 0.13, level: 4.7, edge: 10, kind: 'grass' },
+
   // The settlements of Casindora (see SETTLEMENTS below for who lives in each). `town` names how a pad is dressed.
   // Dwarven outskirt towns round the foot of Mount Durnhal.
   { id: 'kragmor', name: 'Kragmor', town: 'dwarf', u: 8.7, v: 4.3, hu: 0.11, hv: 0.09, level: 4.8, edge: 10, kind: 'stone' },
@@ -221,6 +228,11 @@ export const ROADS = [
 
 /** Names for every part of the continent the HUD can show, nearest first. [name, u, v, radius in tiles]. */
 export const PLACES = [
+  ['Briarheart Clearing', 5.6, 4.25, 0.16],
+  ['Wreckers Strand', 18.35, 4.15, 0.16],
+  ['Thunderhold Shelf', 12.5, 3.2, 0.16],
+  ['Quagmire Hollow', 5.7, 7.62, 0.16],
+  ['Tithe Barn Field', 16.4, 4.75, 0.16],
   ['Durnhal Gate', 8.2, 3.3, 0.18],
   ['Durnhal Hold', 8.2, 3.53, 0.3],
   ['Mount Durnhal', 8.6, 2.2, 0.9],
@@ -262,6 +274,17 @@ export const PLACES = [
   ['Saltmere', 17.1, 6.7, 0.2],
   ['Copperhold', 11.55, 5.865, 0.22],
 ];
+
+/**
+ * The Monster Gates out in Casindora's wilds, each on its own level pad, spread across the continent: the world
+ * position of the gate and the height of the ground it stands on. (The Antlered Barrow's gate stays on Wyndmere
+ * Moor in the Falenstine Marches.)
+ */
+export function gateSite(id) {
+  const p = PADS.find((q) => q.id === 'gate-' + id);
+  return { x: CAS_ORIGIN.x + p.u * CAS_TILE, z: CAS_ORIGIN.z + p.v * CAS_TILE, y: p.level, pad: p };
+}
+export const GATE_SITE_IDS = ['briarheart', 'belfry', 'aerie', 'fen', 'sheaf'];
 
 /** Landmarks to letter on the world map: [name, u, v]. */
 export const CAS_MAP_MARKS = [

@@ -1,6 +1,6 @@
 /**
  * Quagmaw, the Mire Hydra: a three-headed bog hydra of peat, reed and moss-slick hide that lies in the drowned mire
- * under Saltmarch Hollow. One long neck ends in a snapping gator-maw, one in a bulging-eyed toad-mouth that spits,
+ * under Quagmire Hollow. One long neck ends in a snapping gator-maw, one in a bulging-eyed toad-mouth that spits,
  * one in a lantern-jawed eel head lit with marsh-gas light. Her colours, and her attacks, are shared by the solo
  * brain (src/entities/quagmawAI.js), the World 1 server (which runs her there and hurts every hunter in the area) and
  * the client's telegraphs, so all three agree on where each attack lands.

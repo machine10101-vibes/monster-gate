@@ -1297,3 +1297,13 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Root cause: both test characters were named "Tester"; World 1 refuses a second live hunter with the same name. Harness issue.
 - Retry reason: renamed the characters (Alm, Elm) before attaching.
 - Outcome: both attached; each sees the other on the Falenstine quay (2332, 484), no teleport toasts.
+
+## 2026-12-07T00:25Z — World map and Casindora gates
+- Task: world map square, finish Casindora on the map, spread the gates. Iteration 2.
+- Approach: quest text renamed by search and replace, with a place name containing an apostrophe ("Wreckers' Strand").
+- Exact error: `SyntaxError` from `node --check` in gateQuests.js, catalog.js and bellwardenDen.js (unescaped quote inside single-quoted strings).
+- Root cause: the replacement text was not escaped for the strings it went into.
+- Retry reason: renamed the place "Wreckers Strand". Outcome: files parse.
+- Approach: gate placement wrapped in arrow callbacks; gate coordinates derived through Falenstine's origin.
+- Exact error: three tests failed: two regexes expecting `this.placeSheafGate();` / `this.placeFenGate();`, one strict-equality on the gate x (floating-point round trip).
+- Root cause: wiring style, not behaviour. Retry reason: set the ground override inside each place method and take coordinates straight from the site. Outcome: 1397/1397.
