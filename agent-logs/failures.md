@@ -1301,3 +1301,7 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 ## 2026-12-07 UTC — World 1 spawn points
 - **Task:** guild master sees spawn points and can add and delete them.
 - **Iteration 1 — attempted approach:** `clean()` on spawn coordinates, and a source match for `state.tab === 'spawns' && !state.canPromote`. **Exact error:** `custom_far` at x 9000 was kept as x 4500; the ledger match failed because the guard is `(state.tab === 'balance' || state.tab === 'spawns') && !state.canPromote`. **Root cause:** `clean()` clamps into range, and the test looked for a phrase the file does not contain. **Retry reason:** a coordinate past the world should be dropped, and the test should match the real guard. **Outcome:** both tests pass.
+
+## 2026-12-07 UTC — Casindora instance entrance posts
+- **Task:** instance monster and mob spawning.
+- **Iteration 1 — attempted approach:** place a wraith in Shaft Bottom at turn 4, out 0.58. **Exact error:** `deepmine shaft is not on the landing` (distance to the spawn was 3.81, the test requires more than 4). **Root cause:** that angle pointed back toward the hunter's landing inside a room only 8 cells across. **Retry reason:** the posts should be in the chamber but not standing on the hunter. **Outcome:** the two Shaft Bottom posts sit on the east and west sides, clear of the landing, and the suite passes.

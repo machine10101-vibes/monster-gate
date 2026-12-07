@@ -52,6 +52,7 @@ import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '.
 import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
 import { CEILING_DENS, CEILING_SPIKES, ceilingCooldown, ceilingOf, inCeilingChamber, packVolley, rollVolley, spikeImpactAt, underSpike } from '../src/data/ceilingSpikes.js';
+import { casDenCell, casDenStep } from '../src/data/casindoraDens.js';
 
 /** An armor guard is claimed this soon after the blow that fired it (claimGuard), and no more are banked than this. */
 const GUARD_CLAIM_MS = 1500;
@@ -209,6 +210,23 @@ const REPLACED_MS = 6 * 60 * 60 * 1000;
 function worldCombatItem(player) {
   if (Object.hasOwn(player, 'combatWeapon')) return gearById(player.combatWeapon)?.item || ITEMS[0];
   return gearById(player.weapon)?.item || ITEMS.find(item => item.held === player.held) || ITEMS[0];
+}
+
+/**
+ * Move an instance monster onto open floor and stand it on that floor.
+ * A monster that does not live in a Casindora instance takes the step as given.
+ * Returns false when the step would enter a wall, a lake, lava or another den.
+ */
+function stepInstanceMonster(monster, x, z) {
+  const ok = casDenStep(monster.homeX ?? monster.x, monster.homeZ ?? monster.z, x, z);
+  if (ok === false) return false;
+  monster.x = x;
+  monster.z = z;
+  if (ok === true) {
+    const cell = casDenCell(x, z);
+    if (cell) monster.y = cell.floor;
+  }
+  return true;
 }
 
 function resumeToken() {
@@ -1022,6 +1040,8 @@ export class World {
     if (Math.hypot(x - monster.x, z - monster.z) > maxStep) return;
     if (Math.hypot(x - monster.homeX, z - monster.homeZ) > 36) return;
     if (monster.rift && (x < 1600 || x >= 1636 || z < 800 || z >= 836)) return;
+    // Casindora's instances: a controlled step still has to be open floor, not a wall, lake or lava.
+    if (casDenStep(monster.homeX, monster.homeZ, x, z) === false) return;
     if (Math.hypot(x - session.x, z - session.z) > (monster.aggro || 12) + 14) {
       if (monster.controllerId === session.id) monster.controllerId = null;
       return;
@@ -1030,7 +1050,8 @@ export class World {
     monster.controllerId = session.id;
     monster.lastMoveAt = t;
     monster.x = x;
-    monster.y = y;
+    const stood = casDenCell(x, z);
+    monster.y = stood ? stood.floor : y;
     monster.z = z;
     monster.yaw = ((yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     if (typeof msg.state === 'string' && /^[a-z][a-z0-9_]{0,23}$/.test(msg.state)) monster.state = msg.state;
@@ -1727,7 +1748,9 @@ export class World {
           const x = monster.x + dx / distance * step;
           const z = monster.z + dz / distance * step;
           if (swimmer ? inGrandiosePool(x, z) : Math.hypot(x - (monster.homeX ?? x), z - (monster.homeZ ?? z)) <= 36) {
-            monster.x = x; monster.z = z;
+            if (!stepInstanceMonster(monster, x, z)) {
+              if (!stepInstanceMonster(monster, x, monster.z)) stepInstanceMonster(monster, monster.x, z);
+            }
           }
         } else monster.state = 'idle';
       }

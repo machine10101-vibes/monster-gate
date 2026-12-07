@@ -75,6 +75,9 @@ export const CAS_DENS = {
     spawn: { x: 120, z: 230 },
     gate: { x: 120, z: 236.4 },
     posts: [
+      // The Gatehall is the first chamber under the Gate. The beetles nest there (the Deep Road quests).
+      ['tuskbeetle', 'gatehall', 1.15, 0.62], ['tuskbeetle', 'gatehall', 2.05, 0.58],
+      ['tuskbeetle', 'gatehall', 4.25, 0.62], ['tuskbeetle', 'gatehall', 5.15, 0.55],
       ['tuskbeetle', 'glowcap', 0.6, 0.55], ['tuskbeetle', 'glowcap', 3.6, 0.5],
       ['tuskbeetle', 'delvings', 0.4, 0.5], ['tuskbeetle', 'delvings', 3.4, 0.55],
       ['tuskbeetle', 'crystal', 1.0, 0.6], ['tuskbeetle', 'crystal', 4.2, 0.55],
@@ -122,7 +125,9 @@ export const CAS_DENS = {
     spawn: { x: 100, z: 183 },
     gate: { x: 100, z: 190.6 },
     posts: [
-      ['slime', 'hub', 0.8, 0.6], ['slime', 'westjunction', 0.5, 0.5], ['slime', 'eastjunction', 3.6, 0.5],
+      // The Overflow Hub is the contract chamber at the bottom of the Quay Stair.
+      ['slime', 'hub', 0.8, 0.6], ['voidslime', 'hub', 2.3, 0.55], ['wraith', 'hub', 4.1, 0.55],
+      ['slime', 'westjunction', 0.5, 0.5], ['slime', 'eastjunction', 3.6, 0.5],
       ['voidslime', 'westvault', 0.6, 0.6], ['voidslime', 'eastvault', 3.7, 0.6], ['slime', 'cistern', 0.6, 0.8],
       ['voidslime', 'cistern', 2.5, 0.8], ['wraith', 'cistern', 4.6, 0.8],
       ['voidslime', 'outfall', 0.8, 0.5], ['wraith', 'kingsdrain', 3.9, 0.5],
@@ -165,6 +170,8 @@ export const CAS_DENS = {
     spawn: { x: 86, z: 194 },
     gate: { x: 86, z: 202.6 },
     posts: [
+      // Shaft Bottom is where a hunter lands. Something is already on the floor.
+      ['voidslime', 'shaft', 0.2, 0.7], ['wraith', 'shaft', Math.PI - 0.2, 0.7],
       ['voidslime', 'copper', 0.4, 0.3], ['voidslime', 'iron', 3.4, 0.3], ['voidslime', 'coal', 1.6, 0.35],
       ['wraith', 'mithril', 0.2, 0.3], ['wraith', 'adamite', 3.3, 0.3], ['wraith', 'crossing', 0.8, 0.4],
       ['tuskbeetle', 'titanium', 0.9, 0.3], ['tuskbeetle', 'platinum', 2.6, 0.3], ['tuskbeetle', 'motherlode', 1.2, 0.25], ['tuskbeetle', 'motherlode', 2.0, 0.25],
@@ -290,6 +297,34 @@ export function planDen(den) {
 /** True for a world position inside the den's map. */
 export function inCasDen(den, x, z) {
   return x >= den.ox && z >= den.oz && x < den.ox + den.w && z < den.oz + den.d;
+}
+
+/**
+ * The instance cell under a world position, or null when (x, z) is not inside one.
+ * `open` is ground a hunter or a monster can stand on (walls, lake, lava and cistern pools are closed).
+ */
+export function casDenCell(x, z) {
+  for (const den of Object.values(CAS_DENS)) {
+    if (!inCasDen(den, x, z)) continue;
+    const P = planDen(den);
+    const lx = Math.floor(x - den.ox);
+    const lz = Math.floor(z - den.oz);
+    if (lx < 0 || lz < 0 || lx >= P.W || lz >= P.D) return { den, open: false, floor: 2 };
+    const i = lz * P.W + lx;
+    return { den, open: P.open[i] === 1, floor: P.floor[i] >= 0 ? P.floor[i] : 2 };
+  }
+  return null;
+}
+
+/**
+ * Whether a monster whose home is in a Casindora instance may stand at (x, z).
+ * Null when the home is not in an instance (overworld and the older dens keep their own rules).
+ */
+export function casDenStep(homeX, homeZ, x, z) {
+  const home = casDenCell(homeX, homeZ);
+  if (!home) return null;
+  const cell = casDenCell(x, z);
+  return !!(cell && cell.den.kind === home.den.kind && cell.open);
 }
 
 /** Floor height under a world position (what monsters and the server stand on). */
