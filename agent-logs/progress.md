@@ -2431,3 +2431,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - A swing, evade, or block with no stamina says so. An empty melee swing kicks dust. Falling landings nudge the camera. Wading has a footstep.
 - Damage numbers stack. Health pulses under 28%. The camera shortens when a ridge would swallow it. Loot is taken from a little farther. The minimap marks the current visit or talk step. Toasts stay up for the time they were given (they had been cut to 1.5s).
 - Verification: `npm test` 1445/1445; `npm run build` ok; `node server/scripts/smoke.mjs` ok. No browser hunt was driven, so the feel of the camera and the combo was not watched in play.
+
+## 2026-12-07 UTC — Published PR #469 (ground blends across tile borders)
+- User: "Publish".
+- Merged latest `main` (#467, spawn map sharpening) into `ccr-81a4e261-p4hmfr` first; only the two agent logs conflicted (both sides kept). On the merged tree: full suite 1440/1440, `npx vite build` ok, `cd server && npm test` 157/157, `node server/scripts/smoke.mjs` ok.
+- PR #469 CI: test-and-build, verify, World 1 production verification, Verify pull requests all success (Supabase Preview skipped). Merged as `84870374`.
+- On `main` for `84870374`: "Build and publish GitHub Pages" success, gh-pages head `3bb9ecd9` "Publish Monster Gate 84870374..."; World 1 production verification success.
+- World 1 (Render): not redeployed; this change is client-only. `/healthz` ok:true, build `3d4a2b244668` (the server from PR #466, unchanged).
+- Not checked: monstergate.online itself was not loaded from this container.
