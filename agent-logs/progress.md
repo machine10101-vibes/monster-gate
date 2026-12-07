@@ -2431,3 +2431,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - A swing, evade, or block with no stamina says so. An empty melee swing kicks dust. Falling landings nudge the camera. Wading has a footstep.
 - Damage numbers stack. Health pulses under 28%. The camera shortens when a ridge would swallow it. Loot is taken from a little farther. The minimap marks the current visit or talk step. Toasts stay up for the time they were given (they had been cut to 1.5s).
 - Verification: `npm test` 1445/1445; `npm run build` ok; `node server/scripts/smoke.mjs` ok. No browser hunt was driven, so the feel of the camera and the combo was not watched in play.
+
+## 2026-12-07 UTC — Forge menu is easier to move through
+- Choosing a piece, forging, or Show more rebuilt the whole panel and put the list back at the top. The list now stays where it was. A real filter or search change still starts at the top, and the chosen card is pulled into view if it would sit outside the list.
+- Armor and Weapons show their kinds as chips (Helms, Chest, swords, and the rest) instead of one long Kind menu. All still opens on search, source, show, and order. Ready now switches the list to what can be forged right now. Clear sits in the filter bar whenever a filter is not the default. Arrow keys move through the cards while the forge is open, and they do not also walk the hunter. The line under the filters names the view (Armor · 48 of 315).
+- An empty filter used to say the piece was locked behind a Smithing level. It now says nothing matches, and to clear the filters.
+- Recipes, Smithing levels, and what can be forged are unchanged. The Smithy (ore into bars) is unchanged.
+- Verification: `npm test` 1452/1452; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser, on the dev server with a debug hunt standing on the Greyrock anvil: Armor chips showed every armor kind, the list stayed at scroll 240 when a card was picked, ArrowRight moved the selection from Dragonite Helm to Rune Shield, Ready now set Show to ready, and Clear returned to All.

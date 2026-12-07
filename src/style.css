@@ -6947,6 +6947,10 @@ body.ios select {
 .cf-xp { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: #120e16; border: 1px solid #3a3140; overflow: hidden; }
 .cf-xp > i { display: block; height: 100%; background: linear-gradient(90deg, #c9862e, var(--cf-gold)); }
 .cf-cats { display: flex; gap: 6px; padding-right: 34px; flex-wrap: wrap; }
+.cf-kind { display: flex; flex-wrap: wrap; gap: 6px; }
+.cf-kind .cf-cat { flex: 0 1 auto; min-width: 0; padding: 6px 9px; font-size: 10px; }
+.cf-cats .cf-ready { flex: 0 1 auto; }
+.cf-filters .cf-clear { flex: 0 0 auto; align-self: flex-end; min-height: 34px; padding: 8px 12px; color: #e6dcc8; }
 .cf-cat { position: relative; flex: 1 1 0; min-width: 84px; padding: 8px 10px; border: 2px solid #4a3d3a; border-radius: 8px; background: linear-gradient(#2a2229, #1b161d); color: #e6dcc8; font-family: var(--font-px); font-size: 11px; letter-spacing: 1px; cursor: pointer; }
 .cf-cat:hover { border-color: var(--cf-bronze); }
 .cf-cat.on { border-color: var(--cf-gold); background: linear-gradient(#4a3a1c, #2c2312); color: #fff0c0; box-shadow: 0 0 10px rgba(237, 200, 116, .3); }
