@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MONSTERS } from '../src/data/catalog.js';
-import { describeBalance, gearGroup, levelBand } from '../src/admin/balanceAudit.js';
+import { describeBalance, gapKind, gearGroup, levelBand, summarizeBalance } from '../src/admin/balanceAudit.js';
+import { balanceHome } from '../src/admin/view.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -83,6 +84,14 @@ test('the balance sheet shows the dossier, the drop quantity, and the gaps list'
   assert.match(bal, /data-bal="gear-tab"/);
   assert.match(bal, /Trinkets/);
   assert.match(bal, /data-bal="band"/);
+  assert.match(bal, /data-bal="gap-kind"/);
+  assert.match(bal, /data-bal="all"/);
+  assert.match(bal, /data-bal="hole"/);
+  assert.match(bal, /Also in/);
+  assert.match(bal, /class="bal-preview"/);
+  assert.match(src('../src/admin/main.js'), /summarizeBalance/);
+  assert.match(src('../src/admin/main.js'), /mg-ledger-tab/);
+  assert.match(src('../src/admin/view.js'), /balanceHome/);
   assert.match(bal, /Gold min is above gold max/);
   assert.match(bal, /bal-focus/);
   assert.match(src('../src/admin/main.js'), /bal-key/);
@@ -100,4 +109,24 @@ test('the balance sheet shows the dossier, the drop quantity, and the gaps list'
   assert.equal(gearGroup(GEAR.find((g) => g.slot === 'neck')), 'trinket');
   assert.equal(gearGroup(GEAR.find((g) => g.slot === 'cape')), 'trinket');
   assert.equal(gearGroup(GEAR.find((g) => g.slot === 'shield')), 'armor');
+});
+
+test('holes are grouped, and the dashboard lists the ones to open first', () => {
+  assert.equal(gapKind('Health is 3× the median of 4 creatures from level 1 to 8.'), 'outlier');
+  assert.equal(gapKind('Gate Slime: No unique parts and no whole-gear drops. A kill still leaves bones.'), 'empty');
+  assert.equal(gapKind('Lost Beast: Has combat stats, but it is missing from the hunter catalog.'), 'broken');
+  const sheet = describeBalance({
+    slime: { name: 'Gate Slime', hp: 18, dmg: 2, speed: 1, aggro: 1, gold: [1, 2] },
+  });
+  const brief = summarizeBalance(sheet);
+  assert.equal(brief.total, sheet.gaps.length);
+  assert.ok(brief.counts.empty >= 1);
+  assert.ok(brief.top.length <= 6);
+  assert.ok(brief.top[0].kind === 'outlier' || brief.top[0].kind === 'broken' || brief.top[0].kind === 'empty');
+  const html = balanceHome(brief);
+  assert.match(html, /Open the balance sheet/);
+  assert.match(html, /data-balance=/);
+  assert.match(html, /data-bal-section=/);
+  assert.match(balanceHome(null), /Reading monsters/);
+  assert.match(balanceHome({ error: true }), /could not be read/);
 });

@@ -167,11 +167,8 @@ function ledgerTab(model, ui) {
         <em>${esc(ago(player.updatedAt, model.now))}</em>
       </button>`).join('')
     : '<p class="empty">No hunts have been written to the guild record yet.</p>';
-  const balanceCard = ui.canPromote
-    ? '<button type="button" class="card" data-tab="balance"><span>Balance</span><b>Sheet</b><small>Monsters, gear, drops</small></button>'
-    : '';
   return `${cards(model)}
-    ${balanceCard}
+    ${ui.canPromote ? balanceHome(ui.balanceBrief) : ''}
     ${subscriptionCards(ui.subscriptions)}
     <div class="split">
       ${sheet('Paths', 'Characters', barList(view.classes, 'n', 'data-class', ui.classId))}
@@ -183,6 +180,31 @@ function ledgerTab(model, ui) {
       ${sheet('Latest writing', 'Open a hunter', `<div class="recents">${rows}</div>`)}
     </div>
     ${staffSheet(model, ui)}`;
+}
+
+/** The dashboard's balance card: hole counts, and the first ones to open. */
+export function balanceHome(brief) {
+  if (!brief || brief.error) {
+    const note = brief?.error ? 'The catalog could not be read.' : 'Reading monsters, gear and drops…';
+    return `<button type="button" class="card" data-tab="balance"><span>Balance</span><b>Sheet</b><small>${esc(note)}</small></button>`;
+  }
+  const c = brief.counts || {};
+  const bits = [
+    c.outlier ? `${c.outlier} outlier${c.outlier === 1 ? '' : 's'}` : '',
+    c.broken ? `${c.broken} broken` : '',
+    c.empty ? `${c.empty} empty` : '',
+    c.other ? `${c.other} other` : '',
+  ].filter(Boolean).join(' · ');
+  const rows = (brief.top || []).map((g) => `<button type="button" class="recent" data-balance="${esc(g.id)}" data-bal-section="${esc(g.section)}">
+      <b>${esc(g.text.split(':')[0] || g.id)}</b>
+      <span>${esc(g.text)}</span>
+    </button>`).join('');
+  return `<section class="sheet mg-frame balance-home">
+    <header><span>Balance</span><h3>${esc(String(brief.total))} hole${brief.total === 1 ? '' : 's'}</h3></header>
+    <p class="empty">${esc(bits || 'Nothing is missing.')}</p>
+    <div class="recents">${rows || ''}</div>
+    <button type="button" class="act" data-tab="balance">Open the balance sheet</button>
+  </section>`;
 }
 
 function staffBadge(player) {

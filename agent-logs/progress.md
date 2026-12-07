@@ -2311,3 +2311,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - The ledger has a Balance card for a guild master. The bestiary search box filters slain creatures, and each row has a Balance button that opens that creature's card.
 - If gold min is above gold max, the card says a save will raise the max to the min.
 - Verification: `npm test` 1400/1400; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). No persistence change.
+
+## 2026-12-07 UTC — Dashboard shows balance holes; the sheet is faster to scan
+- The guild dashboard lists how many balance holes there are (outliers, broken links, empty drops) and the first six to open. Each row jumps to that monster, piece, or drop on the balance sheet. The catalog read happens after the ledger is already on screen.
+- The sheet remembers the last admin tab. Section tabs show unsaved rows. A search that hits another section offers a jump. Gaps split into outliers, broken, empty, and other. Show all skips paging. Next hole (n / p, and a button) walks the holes. The save bar shows the first unsaved line before the confirm. Drop tables sort by level.
+- Verification: `npm test` 1401/1401; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). No persistence change.

@@ -840,6 +840,9 @@ tr:hover { background:rgba(231,197,106,.055); }
 .bal-check { color: #b5aea5; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; min-height: 40px; }
 .bal-main { display: grid; grid-template-columns: minmax(250px, 340px) minmax(0, 1fr); gap: 12px; align-items: start; }
 .bal-list { display: grid; gap: 6px; max-height: 72vh; overflow-y: auto; padding-right: 2px; }
+.bal-preview { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mg-muted); font-size: 12px; }
+.bal-hits { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.balance-home .act { margin-top: 8px; }
 .bal-card { display: flex; gap: 10px; align-items: center; width: 100%; padding: 8px; text-align: left; color: inherit; background: #131017; border: 1px solid rgba(124,114,102,.35); border-radius: 10px; min-height: 64px; }
 .bal-card.on { border-color: #f0d48a; background: rgba(240,212,138,.08); }
 .bal-card-text { display: grid; min-width: 0; flex: 1; }

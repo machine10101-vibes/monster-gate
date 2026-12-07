@@ -272,3 +272,24 @@ export function describeBalance(defs = {}) {
   const dropUses = Object.fromEntries([...usedBy].map(([id, uses]) => [id, uses.map((u) => ({ id: u.id, name: u.name }))]));
   return { monsters, gear, dropNotes, dropUses, gaps, sets: SETS.length };
 }
+
+/** Which kind of hole a gap line is, so the sheet and the dashboard can group them. */
+export function gapKind(text) {
+  const t = String(text || '').toLowerCase();
+  if (t.includes('median')) return 'outlier';
+  if (t.includes('no unique parts') || t.includes('no recipe') || t.includes('nothing drops') || t.includes('no monster drops')) return 'empty';
+  if (t.includes('missing from') || t.includes('not a catalog') || t.includes('not a material') || t.includes('not a piece') || t.includes('not on that creature')) return 'broken';
+  return 'other';
+}
+
+/** Counts and the first holes a guild master should open, outliers and broken links first. */
+export function summarizeBalance(sheet) {
+  const counts = { outlier: 0, empty: 0, broken: 0, other: 0 };
+  for (const g of sheet?.gaps || []) counts[gapKind(g.text)] = (counts[gapKind(g.text)] || 0) + 1;
+  const rank = { outlier: 0, broken: 1, empty: 2, other: 3 };
+  const top = [...(sheet?.gaps || [])]
+    .sort((a, b) => rank[gapKind(a.text)] - rank[gapKind(b.text)] || a.text.localeCompare(b.text))
+    .slice(0, 6)
+    .map((g) => ({ section: g.section, id: g.id, text: g.text, kind: gapKind(g.text) }));
+  return { total: (sheet?.gaps || []).length, counts, top };
+}

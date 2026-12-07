@@ -43,6 +43,8 @@ const state = {
   newPassCode: '',
   passCodeBusy: false,
   balanceFocus: '',
+  balanceSection: '',
+  balanceBrief: null,
 };
 
 let session = null;
@@ -65,13 +67,19 @@ function paint() {
     // The balance sheet draws itself and is never redrawn here, so an edit in progress survives live refreshes.
     const root = stage.querySelector('.balance-root');
     if (!root) {
-      if (state.balanceFocus) stage.dataset.balanceFocus = state.balanceFocus;
+      if (state.balanceFocus) {
+        stage.dataset.balanceFocus = state.balanceFocus;
+        stage.dataset.balanceSection = state.balanceSection || 'monsters';
+      }
       state.balanceFocus = '';
+      state.balanceSection = '';
       import('./balance.js').then((m) => m.mountBalance(stage, session));
     } else if (state.balanceFocus) {
       const focus = state.balanceFocus;
+      const section = state.balanceSection || 'monsters';
       state.balanceFocus = '';
-      root.dispatchEvent(new CustomEvent('bal-focus', { detail: focus }));
+      state.balanceSection = '';
+      root.dispatchEvent(new CustomEvent('bal-focus', { detail: { id: focus, section } }));
     }
   } else if (stage) {
     const top = stage.scrollTop;
@@ -135,9 +143,11 @@ async function refresh() {
       }
     }
     state.error = '';
+    if (state.tab === 'balance' && !state.canPromote) state.tab = 'ledger';
     if (state.selected && !state.ledger.players.some((player) => player.id === state.selected)) {
       state.selected = '';
     }
+    if (state.canPromote && !state.balanceBrief) loadBalanceBrief();
   } catch (err) {
     state.error = err.message || 'The ledger could not be opened.';
     if (err.code === 'denied' || err.code === 'taken') {
@@ -153,6 +163,35 @@ async function refresh() {
     painting = false;
   }
   paint();
+}
+
+const TAB_KEY = 'mg-ledger-tab';
+
+function rememberTab() {
+  try { sessionStorage.setItem(TAB_KEY, state.tab); } catch { /* private mode */ }
+}
+
+function restoreTab() {
+  try {
+    const saved = sessionStorage.getItem(TAB_KEY);
+    if (TABS.includes(saved)) state.tab = saved;
+  } catch { /* private mode */ }
+}
+
+/** Hole counts for the dashboard. The catalog is large, so this runs after the ledger is already on screen. */
+async function loadBalanceBrief() {
+  if (state.balanceBrief) return;
+  try {
+    const [{ describeBalance, summarizeBalance }, mon] = await Promise.all([
+      import('./balanceAudit.js'),
+      import('../entities/monsters.js'),
+    ]);
+    state.balanceBrief = summarizeBalance(describeBalance(mon.DEFS || {}));
+  } catch (err) {
+    console.warn('balance brief', err);
+    state.balanceBrief = { error: true };
+  }
+  if (state.tab === 'ledger') paint();
 }
 
 function selectPlayer(id) {
@@ -194,7 +233,10 @@ function clearFilter(key) {
 function onClick(event) {
   const button = event.target.closest('button, tr');
   if (!button) return;
-  if (button.dataset.tab) state.tab = button.dataset.tab;
+  if (button.dataset.tab) {
+    state.tab = button.dataset.tab;
+    rememberTab();
+  }
   if (button.dataset.window) state.window = button.dataset.window;
   if (button.dataset.class) {
     state.classId = state.classId === button.dataset.class ? '' : button.dataset.class;
@@ -203,6 +245,8 @@ function onClick(event) {
   if (button.dataset.balance) {
     state.tab = 'balance';
     state.balanceFocus = button.dataset.balance;
+    state.balanceSection = button.dataset.balSection || 'monsters';
+    rememberTab();
   }
   if (button.dataset.creature) {
     state.creature = state.creature === button.dataset.creature ? '' : button.dataset.creature;
@@ -357,7 +401,13 @@ function onKey(event) {
   }
   if (event.key >= '1' && event.key <= '9') {
     state.tab = TABS[Number(event.key) - 1];
+    rememberTab();
     paint();
+    return;
+  }
+  if (balance && (event.key === 'n' || event.key === 'N' || event.key === 'p' || event.key === 'P')) {
+    event.preventDefault();
+    balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
     return;
   }
   if (event.key === 'f' || event.key === 'F') {
@@ -409,6 +459,7 @@ function arm() {
 }
 
 async function boot() {
+  restoreTab();
   $('back').href = gameHref();
   decorateAllFrames($('gate'));
   const seated = readAccount();
