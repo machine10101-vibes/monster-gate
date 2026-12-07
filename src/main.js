@@ -5849,6 +5849,11 @@ class Game {
   }
 
   positionCamera(dt) {
+    // At sea: the crossing stands the camera round the ship (src/world/voyageStage.js).
+    if (this.voyage?.stage) {
+      this.voyage.stage.frame(dt, this.camera, this.voyage.progress());
+      return;
+    }
     if (this.charSelect?.active) {
       this.charSelect.update(dt, this.time);
       return;

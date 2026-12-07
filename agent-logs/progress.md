@@ -2325,3 +2325,12 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Render World 1: auto-deploy did not start; triggered `dep-dcaqais0916s73d4ep2g` at 18:11:23 UTC. `/healthz` at 18:13:00 UTC: `ok: true`, `protocol: 1`, build `a4b76729f64d`.
 - No database migration and no edge function change.
 - Not checked: monstergate.online itself was not loaded from this container.
+
+## 2026-12-07 UTC — Boat crossings show the hunter sailing, with a route progress bar
+- User: "make the boat transitioning much more detailed and realistic it should actually look like the player is sailing on the boat in game with a loading bar until they get to the new continent".
+- The crossing is now a 3D scene in the game's own renderer (`src/world/voyageStage.js`, numbers in `src/world/voyageTrack.js`): the royal galleon (or a fishing cutter for the charter) rides a moving swell with bow wave, wake, spray, gulls and dolphins; the hunter stands on deck in their own look and gear beside a captain and crew; the port left behind falls astern and the destination coast rises ahead. The camera circles the ship on the seaward side.
+- `src/ui/voyage.js`: route bar with a ship marker, from/to names, a stage line ("Casting off…", "…falls astern", "Under full sail…", "…in sight", "Coming alongside…"), percent and seconds to landfall, Skip button, fade to dark before landing. Galleon crossings last 28 s (were 10 s); the charter keeps World 1's 10 s. If the scene cannot be built the old flat overlay shows.
+- Unchanged: where the hunter lands, the charter's booking and fare, and what other players see (the hunter waits at the dock, then appears at the destination).
+- Verification: `npm test` 1411/1411 (6 new in `tests/voyage.test.js`); `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Browser (Playwright, software renderer, local World 1, signed-in test hunter): Falenstine and return crossings ran from start to landing — landed at (2332, 484) Falenstine and (-183, 400) Pirate Shore, scene removed, HUD back, no server errors; screenshots reviewed at 5/30/50/80/93%.
+- Not checked: the charter was viewed as a scene only (both directions); its booked flow from the captain's dock was not walked in the browser. Not viewed at night or on a phone. No persistence change.
+- Commit pushed to `ccr-80cef709-3xdis5`. Not merged or published. Client-only: no World 1 deploy needed.
