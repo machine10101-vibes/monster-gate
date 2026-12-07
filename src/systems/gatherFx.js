@@ -250,6 +250,10 @@ export function gatherSound(audio, ev) {
     case 'land':
       audio.noise(0.18, 0.1, 900, 0.8);
       return true;
+    case 'nibble':
+      audio.tone(640, 0.04, 'sine', 0.05, 180);
+      audio.noise(0.05, 0.04, 1400, 0.6);
+      return true;
     case 'bite':
       audio.tone(880, 0.08, 'triangle', 0.1, 400);
       return true;
