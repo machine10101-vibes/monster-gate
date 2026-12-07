@@ -21,6 +21,7 @@
  */
 
 import { lookOptions, cleanName as rosterCleanName, nameProblem } from '../systems/roster.js';
+import { mountChatResize } from '../ui/chatResize.js';
 import { decorateFrame } from '../ui/theme.js';
 import { applyWeaponCursor } from '../ui/weaponCursor.js';
 import { playRemoteFlourish, playRemoteSkillFx } from './remoteFx.js';
@@ -1518,6 +1519,11 @@ export class WorldView {
       </div>`;
     hud.appendChild(chat);
     decorateFrame(chat.querySelector('.wc-body'));
+    const stopResize = mountChatResize(chat, {
+      store: typeof localStorage !== 'undefined' ? localStorage : null,
+      onSized: () => this.cullLog(),
+    });
+    this.unsubs.push(stopResize);
 
     this.ui = {
       status,
