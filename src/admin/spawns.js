@@ -27,6 +27,101 @@ function loadPosts() {
 const r1 = (n) => Math.round(Number(n) * 10) / 10;
 const newId = () => `custom_${Math.random().toString(36).slice(2, 10)}`;
 
+/** Closest the map will zoom: 16 world units across, so a click lands on the ground you are looking at. */
+export const SPAWN_VIEW_MIN = 16;
+
+/** A box around the posts, with enough padding that a single point is not a speck. */
+export function spawnBounds(rows) {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const row of rows) {
+    minX = Math.min(minX, row.x);
+    maxX = Math.max(maxX, row.x);
+    minZ = Math.min(minZ, row.z);
+    maxZ = Math.max(maxZ, row.z);
+  }
+  if (!Number.isFinite(minX)) return { minX: -40, maxX: 40, minZ: -40, maxZ: 40 };
+  const pad = 40;
+  if (maxX - minX < 80) {
+    const mid = (minX + maxX) / 2;
+    minX = mid - 40;
+    maxX = mid + 40;
+  }
+  if (maxZ - minZ < 80) {
+    const mid = (minZ + maxZ) / 2;
+    minZ = mid - 40;
+    maxZ = mid + 40;
+  }
+  return { minX: minX - pad, maxX: maxX + pad, minZ: minZ - pad, maxZ: maxZ + pad };
+}
+
+/** The view that frames these posts. `w` and `h` are the world width and depth on screen. */
+export function fitSpawnView(rows) {
+  const box = spawnBounds(rows);
+  return {
+    cx: (box.minX + box.maxX) / 2,
+    cz: (box.minZ + box.maxZ) / 2,
+    w: box.maxX - box.minX,
+    h: box.maxZ - box.minZ,
+  };
+}
+
+export function clampSpawnView(view) {
+  return {
+    cx: view.cx,
+    cz: view.cz,
+    w: Math.min(6400, Math.max(SPAWN_VIEW_MIN, view.w)),
+    h: Math.min(4000, Math.max(SPAWN_VIEW_MIN, view.h)),
+  };
+}
+
+/**
+ * Zoom toward a world point. The point stays under the cursor.
+ * A factor below 1 moves closer.
+ */
+export function zoomSpawnView(view, factor, ax, az) {
+  const kx = (ax - (view.cx - view.w / 2)) / view.w;
+  const kz = (az - (view.cz - view.h / 2)) / view.h;
+  const next = clampSpawnView({ cx: view.cx, cz: view.cz, w: view.w * factor, h: view.h * factor });
+  return {
+    ...next,
+    cx: ax - kx * next.w + next.w / 2,
+    cz: az - kz * next.h + next.h / 2,
+  };
+}
+
+export function panSpawnView(view, dx, dz) {
+  return { ...view, cx: view.cx + dx, cz: view.cz + dz };
+}
+
+/** `u` and `v` are 0..1 across the map, from the left and from the top. North is up. */
+export function pointInSpawnView(view, u, v) {
+  return {
+    x: r1(view.cx - view.w / 2 + u * view.w),
+    z: r1(view.cz + view.h / 2 - v * view.h),
+  };
+}
+
+export function spawnViewBox(view) {
+  return {
+    minX: view.cx - view.w / 2,
+    maxX: view.cx + view.w / 2,
+    minZ: view.cz - view.h / 2,
+    maxZ: view.cz + view.h / 2,
+  };
+}
+
+/** A grid step that puts about ten lines across the view. */
+export function spawnGridStep(width) {
+  const raw = Math.max(width, 1) / 10;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const n = raw / pow;
+  const nice = n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10;
+  return nice * pow;
+}
+
 export async function mountSpawns(stage, session, stamp) {
   const current = () => !stamp || stage.dataset.spawns === stamp;
   stage.innerHTML = '<div class="spawns-root"><p class="empty">Opening spawn points…</p></div>';
@@ -47,7 +142,7 @@ export async function mountSpawns(stage, session, stamp) {
   const savedKey = () => JSON.stringify(cleanSpawns(savedDoc.spawns));
   const ui = {
     q: '', zone: 'all', type: 'all', sel: '', shown: PAGE, saving: false, message: '', error: '',
-    place: null, addType: 'slime', addY: 3,
+    place: null, addType: 'slime', addY: 3, view: null, skipMapClick: false,
   };
 
   const dirty = () => savedKey() !== JSON.stringify(cleanSpawns(draft));
@@ -77,34 +172,60 @@ export async function mountSpawns(stage, session, stamp) {
     }).sort((a, b) => String(a.zone).localeCompare(String(b.zone)) || a.name.localeCompare(b.name) || a.x - b.x);
   }
 
-  function boundsOf(rows) {
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    for (const row of rows) {
-      minX = Math.min(minX, row.x); maxX = Math.max(maxX, row.x);
-      minZ = Math.min(minZ, row.z); maxZ = Math.max(maxZ, row.z);
-    }
-    const pad = 40;
-    if (maxX - minX < 80) { const mid = (minX + maxX) / 2; minX = mid - 40; maxX = mid + 40; }
-    if (maxZ - minZ < 80) { const mid = (minZ + maxZ) / 2; minZ = mid - 40; maxZ = mid + 40; }
-    return { minX: minX - pad, maxX: maxX + pad, minZ: minZ - pad, maxZ: maxZ + pad };
+  function frameRows(rows) {
+    return rows.length ? rows : live();
+  }
+
+  function gridCss(view) {
+    const step = spawnGridStep(view.w);
+    const box = spawnViewBox(view);
+    const ox = ((Math.ceil(box.minX / step) * step - box.minX) / view.w) * 100;
+    const oy = ((box.maxZ - Math.floor(box.maxZ / step) * step) / view.h) * 100;
+    const sx = (step / view.w) * 100;
+    const sy = (step / view.h) * 100;
+    return `linear-gradient(to right, rgba(240,212,138,.28) 1px, transparent 1px) ${ox}% 0 / ${sx}% 100%, linear-gradient(to bottom, rgba(240,212,138,.28) 1px, transparent 1px) 0 ${oy}% / 100% ${sy}%, #12151a`;
+  }
+
+  function viewCaption() {
+    const step = spawnGridStep(ui.view.w);
+    return `View ${Math.round(ui.view.w)} by ${Math.round(ui.view.h)} · grid every ${step}`;
   }
 
   function mapHtml(rows) {
-    const shown = rows.length ? rows : live();
-    if (!shown.length) return '<p class="empty">No spawn points.</p>';
-    const box = boundsOf(shown);
+    if (!frameRows(rows).length) return '<p class="empty">No spawn points.</p>';
+    const box = spawnViewBox(ui.view);
     const spot = (x, z) => {
-      const left = ((x - box.minX) / (box.maxX - box.minX)) * 100;
-      const top = ((box.maxZ - z) / (box.maxZ - box.minZ)) * 100;
+      const left = ((x - box.minX) / ui.view.w) * 100;
+      const top = ((box.maxZ - z) / ui.view.h) * 100;
       return `left:${left}%;top:${top}%`;
     };
     const dots = rows.map((row) => {
       const on = row.id === ui.sel ? ' on' : '';
       const added = row.kind === 'added' ? ' added' : '';
-      return `<button type="button" class="sp-dot${on}${added}" style="${spot(row.x, row.z)}" data-sp="pick" data-id="${esc(row.id)}" title="${esc(row.name)} · ${esc(row.zone)} (${row.x}, ${row.z})" aria-label="${esc(row.name)}"></button>`;
+      return `<button type="button" class="sp-dot${on}${added}" style="${spot(row.x, row.z)}" data-sp="pick" data-id="${esc(row.id)}" data-x="${row.x}" data-z="${row.z}" title="${esc(row.name)} · ${esc(row.zone)} (${row.x}, ${row.z})" aria-label="${esc(row.name)} at ${row.x}, ${row.z}"></button>`;
     }).join('');
-    const mark = ui.place ? `<span class="sp-place" style="${spot(ui.place.x, ui.place.z)}"></span>` : '';
-    return `<div class="sp-map" data-sp="map" data-min-x="${box.minX}" data-max-x="${box.maxX}" data-min-z="${box.minZ}" data-max-z="${box.maxZ}" role="img" aria-label="Spawn map. Click empty ground to choose a new point. Choose a zone when posts sit on top of each other.">${dots}${mark}</div>`;
+    const mark = ui.place ? `<span class="sp-place" style="${spot(ui.place.x, ui.place.z)}" data-x="${ui.place.x}" data-z="${ui.place.z}"></span>` : '';
+    return `<div class="sp-map" data-sp="map" data-min-x="${box.minX}" data-max-x="${box.maxX}" data-min-z="${box.minZ}" data-max-z="${box.maxZ}" role="application" aria-label="Spawn map. Scroll to zoom in, drag to move, click empty ground to place a point."><div class="sp-grid" style="background:${gridCss(ui.view)}"></div>${dots}${mark}</div>`;
+  }
+
+  function positionMap() {
+    const map = root.querySelector('.sp-map');
+    if (!map || !ui.view) return;
+    const box = spawnViewBox(ui.view);
+    map.dataset.minX = String(box.minX);
+    map.dataset.maxX = String(box.maxX);
+    map.dataset.minZ = String(box.minZ);
+    map.dataset.maxZ = String(box.maxZ);
+    const grid = map.querySelector('.sp-grid');
+    if (grid) grid.style.background = gridCss(ui.view);
+    for (const dot of map.querySelectorAll('.sp-dot, .sp-place')) {
+      const x = Number(dot.dataset.x);
+      const z = Number(dot.dataset.z);
+      dot.style.left = `${((x - box.minX) / ui.view.w) * 100}%`;
+      dot.style.top = `${((box.maxZ - z) / ui.view.h) * 100}%`;
+    }
+    const read = root.querySelector('[data-sp="readout"]');
+    if (read) read.textContent = viewCaption();
   }
 
   function listHtml(rows) {
@@ -123,7 +244,7 @@ export async function mountSpawns(stage, session, stamp) {
     const typeOpts = book.types.map((t) => `<option value="${esc(t.id)}"${ui.addType === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
     const form = `<form class="sp-form" data-sp="form">
       <h3>${place ? `New point at ${place.x}, ${place.z}` : 'New spawn point'}</h3>
-      <p class="empty">Click the map to choose the ground, then add the monster. World 1 places it within a minute. Solo hunts still fill regions as you walk.</p>
+      <p class="empty">Scroll to zoom in until the grid shows the ground, drag to move the map, then click to place. The cursor line is the exact point. World 1 places it within a minute. Solo hunts still fill regions as you walk.</p>
       <label>Monster <select id="sp-type">${typeOpts}</select></label>
       <label>X <input id="sp-x" type="number" step="0.1" value="${place ? place.x : ''}" /></label>
       <label>Z <input id="sp-z" type="number" step="0.1" value="${place ? place.z : ''}" /></label>
@@ -156,8 +277,9 @@ export async function mountSpawns(stage, session, stamp) {
       <span class="bal-msg ${ui.error ? 'bad' : ''}" role="status">${esc(ui.error || ui.message)}</span>`;
   }
 
-  function draw() {
+  function draw(opts = {}) {
     const rows = filtered();
+    if (opts.refit || !ui.view) ui.view = fitSpawnView(frameRows(rows));
     if (ui.sel && !live().some((row) => row.id === ui.sel)) ui.sel = rows[0]?.id || '';
     const zones = [...new Set(book.posts.map((post) => post.zone).concat(draft.add.map((row) => book.zoneAt(row.x, row.z))).filter(Boolean))].sort();
     root.innerHTML = `<div class="sp-top mg-frame">
@@ -167,7 +289,15 @@ export async function mountSpawns(stage, session, stamp) {
         <span class="bal-count">${live().length} points</span>
       </div>
       <div class="sp-main">
-        <div class="sp-map-wrap mg-frame">${mapHtml(rows)}</div>
+        <div class="sp-map-wrap mg-frame">
+          <div class="sp-tools">
+            <button type="button" class="act" data-sp="zin">Zoom in</button>
+            <button type="button" class="act" data-sp="zout">Zoom out</button>
+            <button type="button" class="act quiet" data-sp="zfit">Fit</button>
+            <span class="sp-readout" data-sp="readout">${esc(viewCaption())}</span>
+          </div>
+          ${mapHtml(rows)}
+        </div>
         <div class="sp-side">
           <div class="sp-list">${listHtml(rows)}</div>
           <div class="mg-frame sp-panel">${detailHtml()}${removedHtml()}</div>
@@ -190,28 +320,28 @@ export async function mountSpawns(stage, session, stamp) {
     const caret = event.target.selectionStart;
     ui.q = event.target.value;
     ui.shown = PAGE;
-    draw();
+    draw({ refit: true });
     const next = root.querySelector('#sp-q');
     next?.focus();
     if (caret != null) next?.setSelectionRange(caret, caret);
   });
   root.addEventListener('change', (event) => {
     const el = event.target;
-    if (el.id === 'sp-zone') { ui.zone = el.value; ui.shown = PAGE; draw(); }
-    if (el.id === 'sp-filter-type') { ui.type = el.value; ui.shown = PAGE; draw(); }
+    if (el.id === 'sp-zone') { ui.zone = el.value; ui.shown = PAGE; draw({ refit: true }); }
+    if (el.id === 'sp-filter-type') { ui.type = el.value; ui.shown = PAGE; draw({ refit: true }); }
   });
 
   root.addEventListener('click', async (event) => {
     const map = event.target.closest('.sp-map');
-    if (map && event.target === map) {
+    if (map && !event.target.closest('.sp-dot')) {
+      if (ui.skipMapClick) {
+        ui.skipMapClick = false;
+        return;
+      }
       const rect = map.getBoundingClientRect();
-      const minX = Number(map.dataset.minX);
-      const maxX = Number(map.dataset.maxX);
-      const minZ = Number(map.dataset.minZ);
-      const maxZ = Number(map.dataset.maxZ);
-      const x = minX + ((event.clientX - rect.left) / rect.width) * (maxX - minX);
-      const z = maxZ - ((event.clientY - rect.top) / rect.height) * (maxZ - minZ);
-      ui.place = { x: r1(x), z: r1(z) };
+      const u = (event.clientX - rect.left) / rect.width;
+      const v = (event.clientY - rect.top) / rect.height;
+      ui.place = pointInSpawnView(ui.view, u, v);
       ui.sel = '';
       draw();
       return;
@@ -247,6 +377,11 @@ export async function mountSpawns(stage, session, stamp) {
       ui.message = '';
       ui.error = '';
       draw();
+    } else if (act === 'zin' || act === 'zout' || act === 'zfit') {
+      if (act === 'zfit') ui.view = fitSpawnView(frameRows(filtered()));
+      else ui.view = zoomSpawnView(ui.view, act === 'zin' ? 1 / 1.4 : 1.4, ui.view.cx, ui.view.cz);
+      positionMap();
+      return;
     } else if (act === 'save') {
       readPlace();
       const nextDoc = sanitizeStatOverrides({ ...savedDoc, spawns: draft });
@@ -292,5 +427,61 @@ export async function mountSpawns(stage, session, stamp) {
     draw();
   });
 
-  draw();
+  root.addEventListener('wheel', (event) => {
+    const map = event.target.closest('.sp-map');
+    if (!map || !ui.view) return;
+    event.preventDefault();
+    const rect = map.getBoundingClientRect();
+    const u = (event.clientX - rect.left) / rect.width;
+    const v = (event.clientY - rect.top) / rect.height;
+    const at = pointInSpawnView(ui.view, u, v);
+    ui.view = zoomSpawnView(ui.view, event.deltaY > 0 ? 1.18 : 1 / 1.18, at.x, at.z);
+    positionMap();
+  }, { passive: false });
+
+  let gesture = null;
+  root.addEventListener('pointerdown', (event) => {
+    const map = event.target.closest('.sp-map');
+    if (!map || event.button !== 0 || event.target.closest('.sp-dot')) return;
+    gesture = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      cx: ui.view.cx, cz: ui.view.cz, moved: false, map,
+    };
+    map.setPointerCapture(event.pointerId);
+  });
+  root.addEventListener('pointermove', (event) => {
+    const map = root.querySelector('.sp-map');
+    const read = root.querySelector('[data-sp="readout"]');
+    if (map && read && ui.view) {
+      const rect = map.getBoundingClientRect();
+      const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (inside) {
+        const u = (event.clientX - rect.left) / rect.width;
+        const v = (event.clientY - rect.top) / rect.height;
+        const p = pointInSpawnView(ui.view, u, v);
+        read.textContent = `Cursor ${p.x}, ${p.z} · ${viewCaption()}`;
+      } else if (!gesture) read.textContent = viewCaption();
+    }
+    if (!gesture || event.pointerId !== gesture.id) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (Math.hypot(dx, dy) > 4) gesture.moved = true;
+    const rect = gesture.map.getBoundingClientRect();
+    const w = ui.view.w;
+    const h = ui.view.h;
+    ui.view = panSpawnView(
+      { cx: gesture.cx, cz: gesture.cz, w, h },
+      (-dx / rect.width) * w,
+      (dy / rect.height) * h,
+    );
+    positionMap();
+  });
+  root.addEventListener('pointerup', (event) => {
+    if (!gesture || event.pointerId !== gesture.id) return;
+    if (gesture.moved) ui.skipMapClick = true;
+    gesture = null;
+  });
+  root.addEventListener('pointercancel', () => { gesture = null; });
+
+  draw({ refit: true });
 }
