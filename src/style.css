@@ -6939,3 +6939,34 @@ body.ios select {
 #charselect .cs-name-block .cs-name-status:empty { min-height: 0; }
 #charselect .cs-name-block .cs-name-status.ok { color: #8fdc8f; }
 #charselect .cs-name-block .cs-name-status.bad { color: #ffb4b4; }
+/* ===== Forge: one filtered list of everything the hunter can make ===== */
+.cf-forge-head span em { font-style: normal; color: #b9f5a8; }
+.cf-xp { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: #120e16; border: 1px solid #3a3140; overflow: hidden; }
+.cf-xp > i { display: block; height: 100%; background: linear-gradient(90deg, #c9862e, var(--cf-gold)); }
+.cf-cats { display: flex; gap: 6px; padding-right: 34px; flex-wrap: wrap; }
+.cf-cat { position: relative; flex: 1 1 0; min-width: 84px; padding: 8px 10px; border: 2px solid #4a3d3a; border-radius: 8px; background: linear-gradient(#2a2229, #1b161d); color: #e6dcc8; font-family: var(--font-px); font-size: 11px; letter-spacing: 1px; cursor: pointer; }
+.cf-cat:hover { border-color: var(--cf-bronze); }
+.cf-cat.on { border-color: var(--cf-gold); background: linear-gradient(#4a3a1c, #2c2312); color: #fff0c0; box-shadow: 0 0 10px rgba(237, 200, 116, .3); }
+.cf-cat .cf-dot { top: -8px; right: -6px; font-family: inherit; font-size: 10px; }
+.cf-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 8px; border: 1px solid #3a3140; border-radius: 8px; background: rgba(12, 9, 16, .55); }
+.cf-filter { display: flex; flex-direction: column; gap: 3px; flex: 1 1 130px; min-width: 0; }
+.cf-filter small { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #a99f8c; }
+.cf-filter select, .cf-filter input { width: 100%; min-height: 34px; padding: 6px 8px; border: 2px solid #4a4150; border-radius: 7px; background: #17121b; color: #f0e6d2; font: inherit; font-size: 13px; }
+.cf-filter select:focus, .cf-filter input:focus { outline: none; border-color: var(--cf-gold); }
+.cf-search { flex: 2 1 200px; }
+.cf-listcol { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-height: 58vh; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+.cf-count { font-size: 12px; color: #a99f8c; min-height: 14px; }
+.cf-forge .cf-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.cf-forge .cf-card b { font-size: 13px; text-align: center; }
+.cf-forge .cf-card small { font-size: 11px; text-align: center; }
+.cf-card-lvl { position: absolute; top: 4px; left: 4px; min-width: 22px; padding: 1px 5px; border-radius: 9px; background: rgba(0, 0, 0, .65); border: 1px solid var(--cf-bronze); font-size: 11px; font-weight: 700; color: var(--cf-gold); }
+.cf-showmore { grid-column: 1 / -1; }
+.cf-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 12px; border: 1px dashed #4a4150; border-radius: 8px; color: #cfc6b4; font-size: 14px; }
+.cf-empty p { margin: 0; }
+.cf-forge .cf-detail { position: sticky; top: 0; }
+@media (max-width: 760px) {
+  .cf-listcol { max-height: 40vh; }
+  .cf-filter { flex: 1 1 45%; }
+  .cf-search { flex: 1 1 100%; }
+  .cf-forge .cf-detail { position: static; }
+}

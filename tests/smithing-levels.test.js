@@ -92,7 +92,7 @@ test('the guild master can set any forge piece\'s Smithing level, and clearing i
 
 test('the forge and the catalog hide what Smithing cannot make yet, and the ledger edits the level', () => {
   const forge = src('../src/ui/forge.js');
-  assert.match(forge, /pr\.smithKnown\(g\)/);
+  assert.match(forge, /pr\.smithKnown\((p\.)?g\)/);
   assert.match(forge, /Next at Smithing/);
   const catalog = src('../src/ui/catalog.js');
   assert.match(catalog, /pr\.smithKnown\(g\)/);

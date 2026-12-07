@@ -1307,3 +1307,7 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Approach: gate placement wrapped in arrow callbacks; gate coordinates derived through Falenstine's origin.
 - Exact error: three tests failed: two regexes expecting `this.placeSheafGate();` / `this.placeFenGate();`, one strict-equality on the gate x (floating-point round trip).
 - Root cause: wiring style, not behaviour. Retry reason: set the ground override inside each place method and take coordinates straight from the site. Outcome: 1397/1397.
+
+## 2026-12-07T01:04Z — Forge menu rework
+- Iteration 1. Approach: open the forge panel directly in the browser harness. Exact error: `page.selectOption: Timeout 30000ms exceeded ... element is not visible`. Root cause: the forge window closes when the hunter is not at the forge; the harness had not moved there. Retry: moved the hunter to the forge first. Outcome: pass.
+- Iteration 2. Approach: new tests by source pattern. Exact error: `error: 'cf-search'` and smithing-levels regex `/pr\.smithKnown\(g\)/` no longer matching. Root cause: class names are written as 'cf-filter cf-search'; the forge now calls smithKnown(p.g). Retry: widened both patterns. Outcome: 1401/1401.
