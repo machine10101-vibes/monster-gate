@@ -1545,6 +1545,7 @@ body.touch #top-right {
   width: 100%;
   height: 100%;
   pointer-events: none;
+  z-index: 2;
 }
 .playmap-player-pin {
   position: absolute;
@@ -1620,9 +1621,11 @@ body.touch #top-right {
 }
 .playmap-label {
   position: absolute;
-  transform: translate(-50%, -50%);
-  transform-origin: center;
-  scale: var(--map-marker-scale, 1);
+  /* Shrink about the map point (the box's top-left sits on it), not the box's
+     own middle, so a name stays beside its place however far the map zooms. */
+  --mk: var(--map-marker-scale, 1);
+  transform: scale(var(--mk)) translate(-50%, -50%);
+  transform-origin: 0 0;
   max-width: 12%;
   margin: 0;
   color: #fff8e8;
@@ -1637,14 +1640,14 @@ body.touch #top-right {
   pointer-events: none;
   z-index: 4;
 }
-.playmap-label.side-e { transform: translate(10px, -50%); text-align: left; }
-.playmap-label.side-w { transform: translate(calc(-100% - 10px), -50%); text-align: right; }
-.playmap-label.side-n { transform: translate(-50%, calc(-100% - 8px)); }
-.playmap-label.side-s { transform: translate(-50%, 10px); }
-.playmap-label.side-ne { transform: translate(8px, calc(-100% - 4px)); text-align: left; }
-.playmap-label.side-nw { transform: translate(calc(-100% - 8px), calc(-100% - 4px)); text-align: right; }
-.playmap-label.side-se { transform: translate(8px, 8px); text-align: left; }
-.playmap-label.side-sw { transform: translate(calc(-100% - 8px), 8px); text-align: right; }
+.playmap-label.side-e { transform: scale(var(--mk)) translate(10px, -50%); text-align: left; }
+.playmap-label.side-w { transform: scale(var(--mk)) translate(calc(-100% - 10px), -50%); text-align: right; }
+.playmap-label.side-n { transform: scale(var(--mk)) translate(-50%, calc(-100% - 8px)); }
+.playmap-label.side-s { transform: scale(var(--mk)) translate(-50%, 10px); }
+.playmap-label.side-ne { transform: scale(var(--mk)) translate(8px, calc(-100% - 4px)); text-align: left; }
+.playmap-label.side-nw { transform: scale(var(--mk)) translate(calc(-100% - 8px), calc(-100% - 4px)); text-align: right; }
+.playmap-label.side-se { transform: scale(var(--mk)) translate(8px, 8px); text-align: left; }
+.playmap-label.side-sw { transform: scale(var(--mk)) translate(calc(-100% - 8px), 8px); text-align: right; }
 .playmap-label.continent {
   max-width: 22%;
   color: rgba(255, 231, 160, 0.86);
@@ -6632,42 +6635,56 @@ body.touch .bag-grid, body.touch .bag-grid.slots { grid-template-columns: repeat
 body.touch .bag-grid .bag-cell, body.touch .bag-grid .bag-cell.empty { width: 56px; min-height: 56px; }
 body.touch .bag-grid .bag-cell canvas, body.touch .bag-grid.slots .bag-cell canvas { width: 44px; height: 44px; }
 
-/* The voyage: the royal galleon crossing the sea between the Pirate Shore and Falenstine. */
+/* The voyage: the game draws the ship at sea (src/world/voyageStage.js); this is the frame round it and the bar. */
 #voyage {
   position: absolute;
   inset: 0;
   z-index: 70;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  background: linear-gradient(#f6d9a0 0%, #f2b27a 30%, #7fb8d8 52%, #2c78a8 53%, #123d68 100%);
+  justify-content: space-between;
+  padding: calc(14px + var(--safe-t, 0px)) 12px calc(18px + var(--safe-b, 0px));
   overflow: hidden;
+  pointer-events: none;
   opacity: 1;
-  transition: opacity 0.7s ease;
-  animation: voy-in 0.6s ease-out both;
+  transition: opacity 0.55s ease;
+  animation: voy-in 0.5s ease-out both;
+  background: linear-gradient(rgba(4, 10, 20, 0.62) 0, rgba(4, 10, 20, 0) 22%, rgba(4, 10, 20, 0) 66%, rgba(4, 10, 20, 0.78) 100%);
 }
 #voyage.hidden { display: none; }
-#voyage.fade-out { opacity: 0; pointer-events: none; }
-#voyage .voy-sea { position: absolute; inset: 0; }
-#voyage .voy-sun { position: absolute; left: 68%; top: 22%; width: 90px; height: 90px; border-radius: 50%; background: #fff3c0; box-shadow: 0 0 80px 30px rgba(255, 226, 150, 0.6); }
-#voyage .voy-cloud { position: absolute; height: 22px; border-radius: 22px; background: rgba(255, 255, 255, 0.7); animation: voy-cloud 60s linear infinite; }
-#voyage .voy-cloud.c1 { top: 14%; left: -10%; width: 180px; }
-#voyage .voy-cloud.c2 { top: 28%; left: -30%; width: 260px; animation-duration: 90s; opacity: 0.6; }
-#voyage .voy-ship { position: absolute; left: 50%; top: 31%; width: min(46vw, 360px); transform: translateX(-50%); animation: voy-bob 3.2s ease-in-out infinite; filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.35)); }
-#voyage .voy-waves { position: absolute; left: -10%; right: -10%; height: 30%; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.16) 0 14px, transparent 14px 56px); animation: voy-waves 4s linear infinite; }
-#voyage .voy-waves.w1 { top: 53%; }
-#voyage .voy-waves.w2 { top: 64%; opacity: 0.7; animation-duration: 6s; animation-direction: reverse; }
-#voyage .voy-card { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 34vh; padding: 16px 22px; max-width: min(92vw, 460px); text-align: center; background: rgba(8, 14, 24, 0.72); border: 2px solid #e6b73c; border-radius: 8px; color: #f4efe4; }
-#voyage .voy-title { font-family: var(--font-px); font-size: clamp(14px, 3.4vw, 22px); color: #ffe27a; }
-#voyage .voy-sub { font-size: 14px; line-height: 1.4; color: #dfe8f2; }
-#voyage .voy-bar { width: min(300px, 70vw); height: 8px; overflow: hidden; border: 1px solid #8a6a2a; border-radius: 99px; background: rgba(0, 0, 0, 0.5); }
-#voyage .voy-bar i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #2c78a8, #ffe27a); transition: width 0.1s linear; }
-#voyage .voy-count { font-size: 13px; letter-spacing: 0.06em; color: #c5d4e4; }
-#voyage .voy-skip { pointer-events: auto; min-width: 150px; }
+#voyage.fade-out { opacity: 0; }
+/* No sea could be drawn: a plain one, so the bar is never over the place just left. */
+#voyage.flat { background: linear-gradient(#f6d9a0 0%, #f2b27a 30%, #7fb8d8 52%, #2c78a8 53%, #123d68 100%); }
+#voyage .voy-shade { position: absolute; inset: 0; background: #050a12; opacity: 0; transition: opacity 0.55s ease; }
+#voyage.dark .voy-shade { opacity: 1; }
+#voyage.fade-out .voy-shade { opacity: 1; }
+#voyage .voy-top { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(94vw, 620px); text-align: center; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6); }
+#voyage .voy-title { font-family: var(--font-px); font-size: clamp(14px, 3.2vw, 24px); color: #ffe27a; letter-spacing: 0.04em; }
+#voyage .voy-sub { font-size: 13px; line-height: 1.4; color: #dfe8f2; }
+#voyage .voy-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(94vw, 620px); padding: 12px 16px 12px; background: rgba(8, 14, 24, 0.78); border: 2px solid #e6b73c; border-radius: 8px; color: #f4efe4; pointer-events: auto; }
+#voyage .voy-phase { font-family: var(--font-px); font-size: clamp(10px, 2.2vw, 13px); color: #ffe9a8; letter-spacing: 0.04em; text-align: center; min-height: 1.2em; }
+#voyage .voy-route { display: flex; align-items: center; gap: 10px; width: 100%; }
+#voyage .voy-port { flex: 0 0 auto; max-width: 28%; font-size: 12px; font-weight: 700; color: #c5d4e4; text-align: center; line-height: 1.2; }
+#voyage .voy-bar { position: relative; flex: 1 1 auto; height: 12px; border: 1px solid #8a6a2a; border-radius: 99px; background: rgba(0, 0, 0, 0.55); }
+#voyage .voy-bar i { display: block; width: 0; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #2c78a8, #7fd0e8 70%, #ffe27a); transition: width 0.1s linear; }
+#voyage .voy-mark { position: absolute; left: 0; top: 50%; width: 30px; height: 22px; transform: translate(-50%, -78%); transition: left 0.1s linear; animation: voy-bob 2.4s ease-in-out infinite; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); }
+#voyage .voy-mark svg { display: block; width: 100%; height: 100%; }
+#voyage .voy-count { font-size: 12px; letter-spacing: 0.06em; color: #c5d4e4; }
+#voyage .voy-skip { min-width: 150px; font-size: 12px; opacity: 0.9; }
+#voyage .voy-skip[hidden] { display: none; }
 @keyframes voy-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes voy-bob { 0%, 100% { transform: translateX(-50%) translateY(0) rotate(-1.2deg); } 50% { transform: translateX(-50%) translateY(10px) rotate(1.2deg); } }
-@keyframes voy-waves { from { transform: translateX(0); } to { transform: translateX(-56px); } }
-@keyframes voy-cloud { from { transform: translateX(0); } to { transform: translateX(130vw); } }
+@keyframes voy-bob { 0%, 100% { transform: translate(-50%, -78%) rotate(-4deg); } 50% { transform: translate(-50%, -70%) rotate(4deg); } }
+/* At sea nothing of the hunt's own screen shows: only the ship, the sea and the bar. */
+body.voyaging #hud,
+body.voyaging #nameplates,
+body.voyaging #damage-layer,
+body.voyaging #banner,
+body.voyaging #hunter-frame,
+body.voyaging #party-frame,
+body.voyaging #world-chat,
+body.voyaging #build-id { display: none !important; }
+@media (prefers-reduced-motion: reduce) { #voyage .voy-mark { animation: none; } }
 
 /* ===== Crafting menus: Forge, Fletching, Smithy ===== */
 .cf { --cf-gold: var(--rs-gold, #edc874); --cf-bronze: var(--rs-bronze, #9a7232); --cf-bg0: var(--rs-stone-1, #15111a); --cf-bg1: var(--rs-stone-2, #1e1922); --cf-bg2: var(--rs-stone-3, #2a232d); --cf-ok: #7fe06a; --cf-bad: #ff7a6a; display: flex; flex-direction: column; gap: 12px; color: #efe6d4; }
@@ -6856,20 +6873,6 @@ body.ios select {
   font-size: max(16px, 1em);
 }
 
-/* The fishing cutter visibly crosses the water during the paid charter and return. */
-#voyage[data-dest^="fishing_"] .voy-ship {
-  animation: voy-charter-sail 10s ease-in-out forwards;
-}
-@keyframes voy-charter-sail {
-  0%   { left: 28%; top: 36%; transform: translateX(-50%) scale(0.78) rotate(-2deg); }
-  30%  { left: 44%; top: 31%; transform: translateX(-50%) scale(0.9) rotate(1deg); }
-  65%  { left: 61%; top: 32%; transform: translateX(-50%) scale(1.06) rotate(-1deg); }
-  100% { left: 78%; top: 35%; transform: translateX(-50%) scale(0.85) rotate(1deg); }
-}
-#voyage[data-dest="fishing_return"] .voy-ship {
-  animation-direction: reverse;
-}
-
 /* Class trainers and the Gilantre stable */
 .trn-intro{margin:0 0 10px;padding:10px 12px;border:2px solid var(--mg-gold);border-radius:6px;background:linear-gradient(90deg,rgba(231,197,106,.14),rgba(11,21,36,.5));color:#f4ead2;font-size:13px;line-height:1.4}
 .trn-intro b{display:block;color:var(--mg-gold-title);font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
@@ -6939,3 +6942,61 @@ body.ios select {
 #charselect .cs-name-block .cs-name-status:empty { min-height: 0; }
 #charselect .cs-name-block .cs-name-status.ok { color: #8fdc8f; }
 #charselect .cs-name-block .cs-name-status.bad { color: #ffb4b4; }
+/* ===== Forge: one filtered list of everything the hunter can make ===== */
+.cf-forge-head span em { font-style: normal; color: #b9f5a8; }
+.cf-xp { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: #120e16; border: 1px solid #3a3140; overflow: hidden; }
+.cf-xp > i { display: block; height: 100%; background: linear-gradient(90deg, #c9862e, var(--cf-gold)); }
+.cf-cats { display: flex; gap: 6px; padding-right: 34px; flex-wrap: wrap; }
+.cf-cat { position: relative; flex: 1 1 0; min-width: 84px; padding: 8px 10px; border: 2px solid #4a3d3a; border-radius: 8px; background: linear-gradient(#2a2229, #1b161d); color: #e6dcc8; font-family: var(--font-px); font-size: 11px; letter-spacing: 1px; cursor: pointer; }
+.cf-cat:hover { border-color: var(--cf-bronze); }
+.cf-cat.on { border-color: var(--cf-gold); background: linear-gradient(#4a3a1c, #2c2312); color: #fff0c0; box-shadow: 0 0 10px rgba(237, 200, 116, .3); }
+.cf-cat .cf-dot { top: -8px; right: -6px; font-family: inherit; font-size: 10px; }
+.cf-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 8px; border: 1px solid #3a3140; border-radius: 8px; background: rgba(12, 9, 16, .55); }
+.cf-filter { display: flex; flex-direction: column; gap: 3px; flex: 1 1 130px; min-width: 0; }
+.cf-filter small { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #a99f8c; }
+.cf-filter select, .cf-filter input { width: 100%; min-height: 34px; padding: 6px 8px; border: 2px solid #4a4150; border-radius: 7px; background: #17121b; color: #f0e6d2; font: inherit; font-size: 13px; }
+.cf-filter select:focus, .cf-filter input:focus { outline: none; border-color: var(--cf-gold); }
+.cf-search { flex: 2 1 200px; }
+.cf-listcol { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-height: 58vh; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+.cf-count { font-size: 12px; color: #a99f8c; min-height: 14px; }
+.cf-forge .cf-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.cf-forge .cf-card b { font-size: 13px; text-align: center; }
+.cf-forge .cf-card small { font-size: 11px; text-align: center; }
+.cf-card-lvl { position: absolute; top: 4px; left: 4px; min-width: 22px; padding: 1px 5px; border-radius: 9px; background: rgba(0, 0, 0, .65); border: 1px solid var(--cf-bronze); font-size: 11px; font-weight: 700; color: var(--cf-gold); }
+.cf-showmore { grid-column: 1 / -1; }
+.cf-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 12px; border: 1px dashed #4a4150; border-radius: 8px; color: #cfc6b4; font-size: 14px; }
+.cf-empty p { margin: 0; }
+.cf-forge .cf-detail { position: sticky; top: 0; }
+@media (max-width: 760px) {
+  .cf-listcol { max-height: 40vh; }
+  .cf-filter { flex: 1 1 45%; }
+  .cf-search { flex: 1 1 100%; }
+  .cf-forge .cf-detail { position: static; }
+}
+
+/* Fletching: the Bows tab reuses the forge's list and detail; its detail stacks in the right column. */
+.cf-fletch .cf-main .cf-detail { display: block; }
+.cf-fletch .cf-tabs { margin: 8px 0; }
+
+/* World map close view (src/ui/mapDetail.js): squares of the world seen from above over the painted map. */
+.playmap-detail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+  border-radius: 4px;
+}
+.playmap-detail-sq {
+  position: absolute;
+  display: block;
+  image-rendering: auto;
+  animation: playmap-detail-in 0.35s ease-out;
+}
+.playmap-detail-sq.s40 { image-rendering: pixelated; z-index: 1; }
+@keyframes playmap-detail-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

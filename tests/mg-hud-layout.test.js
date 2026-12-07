@@ -324,12 +324,20 @@ test('map place names stay compact at every zoom and fit the actual mobile map',
   const style = src('../src/style.css');
   const hud = src('../src/ui/hud.js');
   const base = style.match(/\.playmap-label \{([^}]+)\}/)?.[1] || '';
-  assert.match(base, /scale: var\(--map-marker-scale, 1\)/);
+  // Names shrink about their map point (the box's top-left), so they stay beside their place at every zoom.
+  assert.match(base, /--mk: var\(--map-marker-scale, 1\)/);
+  assert.match(base, /transform: scale\(var\(--mk\)\) translate\(-50%, -50%\)/);
+  assert.match(base, /transform-origin: 0 0/);
+  for (const side of ['e', 'w', 'n', 's', 'ne', 'nw', 'se', 'sw']) {
+    assert.match(style, new RegExp(`\\.playmap-label\\.side-${side} \\{ transform: scale\\(var\\(--mk\\)\\) translate`), side);
+  }
   assert.match(base, /font-size: 10px/);
   assert.match(style, /\.playmap-label\.city \{[^}]*font-size: 11px/);
   assert.match(style, /\.playmap-label\.uncharted \{[^}]*font-size: 8px/);
-  assert.match(hud, /const mapRect = fit\.getBoundingClientRect\(\)/);
-  assert.match(hud, /layoutPlaymapLabels\(pins, \{ mapW: mapRect\.width \|\| 720, mapH: mapRect\.height \|\| 560 \}\)/);
+  assert.match(hud, /const baseRect = fit\.getBoundingClientRect\(\)/);
+  // Laid out again for the zoomed map's size, so zooming in makes room for more names.
+  assert.match(hud, /layoutPlaymapLabels\(pins, \{ mapW: baseW \* scale, mapH: baseH \* scale \}\)/);
+  assert.match(hud, /relayoutLabels\(view\.scale\)/);
   const placed = layoutPlaymapLabels([
     { name: 'Monster Gate', nx: 50, ny: 55, landmark: true },
     { name: 'Greyrock Pit', nx: 52, ny: 58, landmark: true },

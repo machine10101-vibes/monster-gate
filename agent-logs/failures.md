@@ -1298,6 +1298,38 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Retry reason: renamed the characters (Alm, Elm) before attaching.
 - Outcome: both attached; each sees the other on the Falenstine quay (2332, 484), no teleport toasts.
 
+## 2026-12-07T00:25Z — World map and Casindora gates
+- Task: world map square, finish Casindora on the map, spread the gates. Iteration 2.
+- Approach: quest text renamed by search and replace, with a place name containing an apostrophe ("Wreckers' Strand").
+- Exact error: `SyntaxError` from `node --check` in gateQuests.js, catalog.js and bellwardenDen.js (unescaped quote inside single-quoted strings).
+- Root cause: the replacement text was not escaped for the strings it went into.
+- Retry reason: renamed the place "Wreckers Strand". Outcome: files parse.
+- Approach: gate placement wrapped in arrow callbacks; gate coordinates derived through Falenstine's origin.
+- Exact error: three tests failed: two regexes expecting `this.placeSheafGate();` / `this.placeFenGate();`, one strict-equality on the gate x (floating-point round trip).
+- Root cause: wiring style, not behaviour. Retry reason: set the ground override inside each place method and take coordinates straight from the site. Outcome: 1397/1397.
+
+## 2026-12-07T01:04Z — Forge menu rework
+- Iteration 1. Approach: open the forge panel directly in the browser harness. Exact error: `page.selectOption: Timeout 30000ms exceeded ... element is not visible`. Root cause: the forge window closes when the hunter is not at the forge; the harness had not moved there. Retry: moved the hunter to the forge first. Outcome: pass.
+- Iteration 2. Approach: new tests by source pattern. Exact error: `error: 'cf-search'` and smithing-levels regex `/pr\.smithKnown\(g\)/` no longer matching. Root cause: class names are written as 'cf-filter cf-search'; the forge now calls smithKnown(p.g). Retry: widened both patterns. Outcome: 1401/1401.
+
+## 2026-12-07 UTC — Bows to Fletching
+- Iteration 1. Approach: new bow test assumed both metal and monster bows exist, and that bows carry `forgeXp`. Exact error: `AssertionError: 'metal and monster bows'` and `Cannot read properties of undefined (reading 'reqSmith')`. Root cause: every forgeable short/long bow is monster gear, and monster gear has no `forgeXp` (it paid no XP at all). Retry reason: fix the test's assumptions, and give bows Fletching XP via `bowXp`. Outcome: passed.
+- Iteration 2. Approach: browser harness clicked Make and waited 7 s. Exact error: `made: false, xp+ 0`. Root cause: the making timer is 1.8 s per recipe unit, and this bow has 7 units (12.6 s). Retry reason: wait 16 s. Outcome: crafted, +58 XP.
+
+## 2026-12-07T05:20Z — World map zoom
+- Iteration 1. Approach: map labels sized with the CSS `scale` property. Exact error (observed in browser): labels drifted off their places when zoomed. Root cause: `scale` pivots on the label's own centre after the translate. Retry: transform-origin 0 0 and the scale inside the transform; labels laid out again per zoom. Outcome: labels stay on their anchors.
+- Iteration 2. Approach: first label audit run. Exact error: `exit 143` (timeout) and a stale node process left running. Root cause: software WebGL starves the page; the audit waited too long per view. Retry: killed the process, shorter waits per view. Outcome: audit completed.
+- Iteration 3. Approach: Casindora previews from the streaming plan. Exact error: previews came back null (`stream.plan` was null before Casindora streamed in). Root cause: the plan is only built once a hunter is on Casindora. Retry: fall back to `casPlan()`. Outcome: previews built.
+- Iteration 4. Approach: tests by source pattern. Exact errors: mg-hud-layout regex expecting the old `scale:` CSS; new test failed because Durnhal Gate and other PLACES entries had no map name. Root cause: test pinned old CSS; real missing names. Retry: updated the pattern; added the missing names. Outcome: 1421/1421.
+- Iteration 5. Approach: photo squares placed by percent inside the zoomed map. Exact error (screenshot at 48x): a flat green 47-px strip between photo squares that were seamless as images. Root cause: the browser rounds each square to a whole unscaled pixel before the 48x zoom. Retry: lay squares out in screen pixels on a counter-scaled layer. Outcome: seamless; drag keeps squares aligned.
+- Iteration 6 (harness). Approach: resize the page back after the phone check. Exact error: `Browser.setWindowBounds: To resize minimized/maximized/fullscreen window, restore it to normal state first`. Root cause: harness limitation. Retry: ran the den check in its own browser. Outcome: pass.
+- Reflection: three of these were test or harness issues in browser checks, not game bugs. Proposal (needs approval): add to AGENTS.md "for UI that is zoomed or scaled, take a screenshot at the maximum zoom, not only at 1x", since the seam was only visible there.
 ## 2026-12-07 UTC — World 1 spawn points
 - **Task:** guild master sees spawn points and can add and delete them.
 - **Iteration 1 — attempted approach:** `clean()` on spawn coordinates, and a source match for `state.tab === 'spawns' && !state.canPromote`. **Exact error:** `custom_far` at x 9000 was kept as x 4500; the ledger match failed because the guard is `(state.tab === 'balance' || state.tab === 'spawns') && !state.canPromote`. **Root cause:** `clean()` clamps into range, and the test looked for a phrase the file does not contain. **Retry reason:** a coordinate past the world should be dropped, and the test should match the real guard. **Outcome:** both tests pass.
+
+## 2026-12-07 UTC — Sailing scene for boat crossings
+- **Task:** boat crossings shown as the hunter sailing a ship, with a progress bar.
+- **Iteration 1 — attempted approach:** camera keyframes swinging round the stern to the port side. **Exact error:** `tests/voyage.test.js` "starboard at 113: 175.43", and `+ -0 / - 0` from a strictEqual on a signed zero. **Root cause:** keyframes passed 170 degrees; the zero check compared `-0` with `0`. **Retry reason:** the far port is drawn on one side only, so the camera must stay to starboard. **Outcome:** keyframes kept between 38 and 170 degrees; zero compared by absolute value; tests pass.
+- **Iteration 2 — attempted approach:** close deck shot at 19 m mid-crossing, 44–58 m elsewhere. **Exact error:** none thrown; browser screenshots at 50% and 84% showed the camera inside the galleon's rigging. **Root cause:** the masts stand far taller than the hull is long, so a camera that near sits among the shrouds. **Retry reason:** pull the camera back and off the stern line. **Outcome:** all shots 58–88 m; whole ship in frame at 5/30/50/80/93%.
+- **Iteration 3 — attempted approach:** the village's `makeFishingVessel` as the charter boat. **Exact error:** none thrown; the screenshot showed a flat slab with a single plane sail and gulls as large as the cabin. **Root cause:** that model is a background prop, too plain for a close camera; gulls were not scaled with the smaller scene. **Retry reason:** build a voxel cutter for the crossing and scale the gulls. **Outcome:** cutter with hull strakes, wheelhouse, gaff sail, jib and deck gear; looks right at 50% and 95%.

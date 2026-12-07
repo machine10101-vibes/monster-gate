@@ -422,6 +422,7 @@ export class CasindoraStream {
     if (!world.paintLandCanvas) return;
     const canvas = world.paintLandCanvas(tile.land.data);
     if (world.tileCanvas) world.tileCanvas[tile.land.tileId] = canvas;
+    (world.casMapTiles ||= new Map()).set(tile.land.tileId, { x0: tile.info.x0, z0: tile.info.z0 });
     const map = world.minimapCanvas;
     const o = world.minimapOrigin;
     const px = world.minimapScale;

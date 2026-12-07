@@ -1,8 +1,9 @@
 import { FALENSTINE } from './falenstine.js';
+import { gateSite } from './casindora.js';
 
 /**
  * The Last Sheaf: the lair of Grimthresh, the Wicker Harvester, in the cellars and granary under a burned tithe barn
- * in Hollin Fields (the middle-row tile east of the King's Road in the Falenstine Marches), reached through the
+ * in the eastern meadows (the middle-row tile east of the King's Road in the Falenstine Marches), reached through the
  * monster gate standing in the barn's burned doorway. Shared by the client's den builder and the World 1 server,
  * which needs the region, the landing spots and the monster posts but cannot import the world builder.
  *
@@ -14,8 +15,10 @@ import { FALENSTINE } from './falenstine.js';
  *
  * The map sits at x 1900..1990 and z 1200..1380, clear of every other den.
  */
-const LX = 258;
-const LZ = -90;
+/** The gate stands out in Casindora's wilds (src/data/casindora.js, GATE_SITES), given here from Falenstine's corner. */
+const SITE = gateSite('sheaf');
+const LX = SITE.x - FALENSTINE.ox;
+const LZ = SITE.z - FALENSTINE.oz;
 
 export const GRIMTHRESH_DEN = {
   name: 'The Last Sheaf',
@@ -54,14 +57,16 @@ export const GRIMTHRESH_DEN = {
     [1943, 1270], [1948, 1269],
   ],
   /**
-   * The rune gate in Hollin Fields, the middle-row tile east of the King's Road in the Falenstine Marches: it stands
+   * The rune gate in the eastern meadows, the middle-row tile east of the King's Road in the Falenstine Marches: it stands
    * in the burned doorway of the old tithe barn, north of the Farm Road between Hollin Farm and Marrow Farm, facing
    * south toward the road. A hunter lands in front of it, on the lane side, when they leave the cellars.
    */
   outer: {
     local: { x: LX, z: LZ },
-    gate: { x: FALENSTINE.ox + LX, z: FALENSTINE.oz + LZ, yaw: 0 },
-    landing: { x: FALENSTINE.ox + LX, z: FALENSTINE.oz + LZ + 3.4 },
+    /** The level ground the gate stands on. */
+    y: SITE.y,
+    gate: { x: SITE.x, z: SITE.z, yaw: 0 },
+    landing: { x: SITE.x, z: SITE.z + 3.4 },
   },
   /** The hunter level the cellars are meant for. */
   level: 100,

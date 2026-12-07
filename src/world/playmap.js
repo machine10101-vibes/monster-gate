@@ -364,9 +364,18 @@ function compass(data, w, h, cx, cy, r) {
   }
 }
 
-function applyFrame(data, w, h) {
+/** Frame a finished map canvas from column `fromX` east: for parts painted after the raster (Casindora). */
+export function framePlaymapCanvas(ctx, fromX = 0) {
+  const w = ctx.canvas.width;
+  const h = ctx.canvas.height;
+  const img = ctx.getImageData(0, 0, w, h);
+  applyFrame(img.data, w, h, Math.max(0, Math.floor(fromX)));
+  ctx.putImageData(img, 0, 0);
+}
+
+function applyFrame(data, w, h, fromX = 0) {
   for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
+    for (let x = fromX; x < w; x++) {
       const raw = Math.min(x, y, w - 1 - x, h - 1 - y);
       const warp = (Math.sin(x * 0.09 + y * 0.061) + Math.sin(x * 0.033 - y * 0.047)) * 7.5;
       const d = raw < 14 ? raw : raw + warp;
@@ -417,8 +426,11 @@ export function rasterPlaymap({ width, height, minX, minZ, scale = 1, tileCanvas
       if (!rgb && cache.size && openSeaAt(wx, wz)) {
         // With real terrain, every unbuilt tile is open sea right up to the land, and its blue
         // runs into the coast water the land painted itself, so no square seam shows.
-        rgb = mix3(parchment(wx, wz), seaBeside(wx, wz, cache), outerRimFade(wx, wz, 1));
+        rgb = seaBeside(wx, wz, cache);
       }
+      // Past the edge of Noreldin's grid the sea simply carries on: no parchment rim, which drew a square round
+      // the continent now that the map runs on east to Casindora.
+      if (!rgb && cache.size) rgb = oceanColor(wx, wz, 1);
       if (!rgb) {
         rgb = parchment(wx, wz);
         const ow = oceanWeight(wx, wz);

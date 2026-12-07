@@ -1,6 +1,7 @@
 import { DROPS, GEAR, GEAR_DROPS, MONSTERS } from './catalog.js';
 import { refreshMonsterLevels } from './combatStats.js';
 import { sanitizeStatOverrides, countStatOverrides, effectiveStatLayer, GEAR_BONUS_FIELDS, GEAR_REQ_FIELDS } from '../../supabase/functions/_shared/statBounds.js';
+import { craftSkillLabel } from './bowyer.js';
 import { reqText } from './gearReq.js';
 
 /**
@@ -45,7 +46,7 @@ function syncGearStats(g) {
     if (g.item.kind !== 'ranged') set('Reach', Number(g.item.reach).toFixed(1));
   }
   if (g.type === 'armor') set('Defense', g.def);
-  if (g.reqSmith) set('Smithing', g.reqSmith);
+  if (g.reqSmith) set(craftSkillLabel(g), g.reqSmith);
   const needs = reqText(g);
   if (needs) {
     if (!set('Requires', needs)) next.push(['Requires', needs]);

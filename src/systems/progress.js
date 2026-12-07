@@ -3,6 +3,7 @@ import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById } fro
 import { CLASSES, SKILLS, TIER_POINTS, attrDef, weaponDef } from '../data/skills.js';
 import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, talentSpent, tierOpen } from '../data/talents.js';
 import { PETS, normalizePets } from '../data/pets.js';
+import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
@@ -286,7 +287,7 @@ export class Progress {
   smithKnown(gear) {
     if (!gear || gear.found || !Object.keys(gear.recipe || {}).length) return true;
     if (this.crafted(gear.id)) return true;
-    return this.level('smithing') >= (gear.reqSmith | 0);
+    return this.level(craftSkillOf(gear)) >= (gear.reqSmith | 0);
   }
 
   gearSeen(gear) {
@@ -316,7 +317,7 @@ export class Progress {
   }
 
   canCraft(gear) {
-    if ((gear.reqSmith | 0) > this.level('smithing')) return false;
+    if ((gear.reqSmith | 0) > this.level(craftSkillOf(gear))) return false;
     return this.recipeReady(gear) && this.wouldFitCraft(gear);
   }
 
@@ -324,7 +325,8 @@ export class Progress {
     if (!gear || gear.found) return 'found';
     if (this.crafted(gear.id)) return 'crafted';
     const need = gear.reqSmith | 0;
-    if (need && this.level('smithing') < need) return `smith:${need}`;
+    // A bow is made by fletching: its level reads 'fletch:N'.
+    if (need && this.level(craftSkillOf(gear)) < need) return `${isFletchedBow(gear) ? 'fletch' : 'smith'}:${need}`;
     if (!this.recipeReady(gear)) return 'parts';
     if (!this.wouldFitCraft(gear)) return 'full';
     return '';
@@ -366,9 +368,10 @@ export class Progress {
       } else if (g.type === 'weapon') this.data.weapon = id;
       this.enforceShieldRule();
     }
-    if (g.forgeXp > 0) this.addXp('smithing', g.forgeXp);
+    const madeXp = isFletchedBow(g) ? bowXp(g) : g.forgeXp;
+    if (madeXp > 0) this.addXp(craftSkillOf(g), madeXp);
     this.save();
-    this.act('forge', 1, id);
+    this.act(isFletchedBow(g) ? 'bow' : 'forge', 1, id);
     if (g.slot === 'quiver') {
       if (!this.data.ammo && this.good('iron_arrow') > 0) this.data.ammo = 'iron_arrow';
       this.refillQuiver();

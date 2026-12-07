@@ -10,6 +10,8 @@ import { inBudgeNest } from '../src/data/budgeNest.js';
 import { inTideDen } from '../src/data/tideDen.js';
 import { inFishingCharter } from '../src/data/fishingCharter.js';
 import { inVarkarnDen } from '../src/data/varkarnDen.js';
+import { gateSite } from '../src/data/casindora.js';
+import { casHeightAt } from '../src/world/casindoraTerrain.js';
 import { FALENSTINE } from '../src/data/falenstine.js';
 import { MONSTERS, DROPS, MATERIALS, dropsOf } from '../src/data/catalog.js';
 import { monsterLevel } from '../src/data/combatStats.js';
@@ -173,9 +175,13 @@ test('World 1: Bellwarden winds up, strikes every hunter in the area, lunges, an
 
 test('the gate stands on Greywatch Strand and the jump is accepted both ways', () => {
   const g = V.outer.gate;
-  const lx = g.x - FALENSTINE.ox;
-  const lz = g.z - FALENSTINE.oz;
-  assert.ok(lx >= 288 && lx <= 432 && lz >= 0 && lz <= 144, `on Greywatch Strand (city-local ${lx}, ${lz})`);
+  // The gate stands out in Casindora's wilds, on its own level pad.
+  const site = gateSite('belfry');
+  assert.equal(g.x, site.x);
+  assert.equal(g.z, site.z);
+  for (const [dx, dz] of [[0, 0], [-10, -10], [10, 10], [-10, 10], [10, -10]]) {
+    assert.ok(Math.abs(casHeightAt(site.pad.u * 144 + dx, site.pad.v * 144 + dz) - site.y) < 0.05, `level ground at ${dx},${dz}`);
+  }
   assert.ok(Math.hypot(V.outer.landing.x - g.x, V.outer.landing.z - g.z) < 4, 'the landing is just in front of the gate');
   assert.equal(throughGate(g, V.outer.landing), false, 'a hunter who lands there is not pulled straight back in');
   assert.equal(throughGate(g, { x: g.x - Math.sin(g.yaw) * 0.5, z: g.z - Math.cos(g.yaw) * 0.5 }), true, 'walking into it enters');

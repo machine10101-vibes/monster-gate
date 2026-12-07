@@ -1107,6 +1107,45 @@ export function farGrid(cx, cz, step = 8) {
   return { n, step, H, code };
 }
 
+/**
+ * The whole continent sampled every `step` cells for the world map, a few rows at a time. Yields nothing useful
+ * between slices and returns { w, h, step, top, H, forest, water }: the surface tile, the height, the tree cover and
+ * the water depth (0 on dry land) of each sample. Roads and rivers are left out; the map strokes them from the plan.
+ */
+export function* casMapRaster(step = 2, rowsPerSlice = 6) {
+  casPlan();
+  const w = Math.floor(W_TOTAL / step);
+  const h = Math.floor(H_TOTAL / step);
+  const n = w * h;
+  const out = { w, h, step, top: new Uint8Array(n), H: new Float32Array(n), forest: new Float32Array(n), water: new Float32Array(n), sea: new Uint8Array(n) };
+  const none = { road: null, river: null, lava: null };
+  let prev = null;
+  for (let z = 0; z < h; z++) {
+    const row = new Float32Array(w);
+    const Z = z * step + step / 2;
+    for (let x = 0; x < w; x++) {
+      const X = x * step + step / 2;
+      const g = groundAt(X, Z);
+      const c = composeCell(X, Z, g, none, {});
+      row[x] = c.h;
+      const slope = Math.max(x ? Math.abs(c.h - row[x - 1]) : 0, prev ? Math.abs(c.h - prev[x]) : 0) / step;
+      const s = surface(g.code, g, c, slope, X, Z);
+      const i = z * w + x;
+      out.top[i] = s.tile;
+      out.H[i] = c.h;
+      out.forest[i] = s.forest;
+      if (c.lake && c.h < c.lake.level) out.water[i] = c.lake.level - c.h;
+      else if (c.h < WATER_SURFACE) {
+        out.water[i] = WATER_SURFACE - c.h;
+        out.sea[i] = 1;
+      }
+    }
+    prev = row;
+    if (z % rowsPerSlice === rowsPerSlice - 1) yield z;
+  }
+  return out;
+}
+
 /** Rivers, falls, bridges and lakes, for the water builder and the dressing. */
 export const casFeatures = () => casPlan();
 export { nearestOn, profileAt };

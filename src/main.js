@@ -5849,6 +5849,11 @@ class Game {
   }
 
   positionCamera(dt) {
+    // At sea: the crossing stands the camera round the ship (src/world/voyageStage.js).
+    if (this.voyage?.stage) {
+      this.voyage.stage.frame(dt, this.camera, this.voyage.progress());
+      return;
+    }
     if (this.charSelect?.active) {
       this.charSelect.update(dt, this.time);
       return;
@@ -6146,6 +6151,9 @@ class Game {
         }
         if (this.world.parked?.length) this.world.revealAround(x, z, this.quality?.id === 'low' ? 10 : 18);
       }
+      // The world map's close view photographs one square of the world per frame, into a corner of this canvas the
+      // render below then covers. A photo borrows the noon sky; put this frame's own back before rendering it.
+      if (this.mapDetailStep?.()) this.sky.update(0, cloudClock(), this.camera.position.clone().lerp(this.cam.look, 0.5), this.camera);
       this.renderer.render(this.scene, this.camera);
       // A successfully rendered title or character screen proves the boot worked.
       // Do not treat a normal logout or refresh there as a crash next launch.

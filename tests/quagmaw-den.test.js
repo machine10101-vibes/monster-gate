@@ -11,6 +11,8 @@ import { inTideDen } from '../src/data/tideDen.js';
 import { inFishingCharter } from '../src/data/fishingCharter.js';
 import { inVarkarnDen } from '../src/data/varkarnDen.js';
 import { inVelthraDen } from '../src/data/velthraDen.js';
+import { gateSite } from '../src/data/casindora.js';
+import { casHeightAt } from '../src/world/casindoraTerrain.js';
 import { FALENSTINE } from '../src/data/falenstine.js';
 import { REGION, REGION_TILES } from '../src/data/falenstineCountry.js';
 import { MONSTERS, DROPS, MATERIALS, dropsOf } from '../src/data/catalog.js';
@@ -217,10 +219,13 @@ test('World 1: Quagmaw winds up, strikes every hunter in the area, surges, and h
 
 test('the gate stands among the reeds of Saltmarch Hollow and the jump is accepted both ways', () => {
   const g = V.outer.gate;
-  const tile = REGION.size / 4;
-  const col = Math.floor((g.x - (FALENSTINE.ox - REGION.offX)) / tile);
-  const row = Math.floor((g.z - (FALENSTINE.oz - REGION.offZ)) / tile);
-  assert.equal(REGION_TILES[row][col], 'Saltmarch Hollow');
+  // The gate stands out in Casindora's wilds, on its own level pad.
+  const site = gateSite('fen');
+  assert.equal(g.x, site.x);
+  assert.equal(g.z, site.z);
+  for (const [dx, dz] of [[0, 0], [-10, -10], [10, 10], [-10, 10], [10, -10]]) {
+    assert.ok(Math.abs(casHeightAt(site.pad.u * 144 + dx, site.pad.v * 144 + dz) - site.y) < 0.05, `level ground at ${dx},${dz}`);
+  }
   assert.ok(Math.hypot(V.outer.landing.x - g.x, V.outer.landing.z - g.z) < 4, 'the landing is just in front of the gate');
   assert.equal(throughGate(g, V.outer.landing), false, 'a hunter who lands there is not pulled straight back in');
   assert.equal(throughGate(g, { x: g.x - Math.sin(g.yaw) * 0.5, z: g.z - Math.cos(g.yaw) * 0.5 }), true, 'walking into it from the glade enters');
@@ -239,7 +244,7 @@ test('Quagmaw and the Boglings drop what the Mirehide gear is made of, and she h
     for (const d of dropsOf(type)) assert.ok(MATERIALS[d.id] || d.id === 'bones' || d.id === 'gold', d.id);
   }
   const boss = MONSTERS.find((m) => m.id === 'quagmaw');
-  assert.ok(boss.habitat.includes('Saltmarch Hollow') && boss.desc.length > 300 && boss.lore.length > 400, 'desc, habitat and lore');
+  assert.ok(boss.habitat.includes('Quagmire Hollow') && boss.desc.length > 300 && boss.lore.length > 400, 'desc, habitat and lore');
 });
 
 test('the quest line sends a hunter who has beaten Varkarn down into the fen', () => {

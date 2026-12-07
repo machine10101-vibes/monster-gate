@@ -1877,7 +1877,7 @@ function buildLongacre(world, land) {
       { x0: X(farm.lane.x0 - 1.4), z0: Z(Math.min(farm.lane.z0, farm.lane.z1)), x1: X(farm.lane.x0 + 1.4), z1: Z(Math.max(farm.lane.z0, farm.lane.z1)) },
     ];
     world.npcSpots[farm.id] = { x: hx + 1.2, z: hz + farm.house.d * 0.55 + 1.4 };
-    world.farmMarks.push({ name: farm.name, x: hx, z: hz - 4 });
+    world.farmMarks.push({ name: farm.name, x: hx, z: hz });
     world.farms.push({
       id: farm.id,
       name: farm.name,

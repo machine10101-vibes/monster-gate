@@ -1205,7 +1205,7 @@ const GOODS_MODELS = {
   ...Object.fromEntries(METALS.map((m) => [m.barId, () => tintBar(m.theme.plateHi, m.theme.plateLo)])),
   ...Object.fromEntries(METALS.flatMap((m) => [
     [headIdFor(m.id), () => arrowHead(m.theme.plateHi)],
-    [arrowIdFor(m.id), () => ironArrow(m.theme.plateHi)],
+    [arrowIdFor(m.id), () => ironArrow(m.theme.plateHi, m.theme.plateLo)],
   ])),
   feather,
   birch_shaft: () => arrowShaft('birch'),
@@ -1274,16 +1274,60 @@ function feather() {
   return [M, 0.055, 9, 0, 3];
 }
 
-function ironArrow(metal = 0xd7dee6) {
-  const M = new VoxelModel(26, 8, 8);
-  M.box(4, 3, 3, 20, 5, 5, (x, y, z) => J(0xc9a36a, x, y, z, 7, 0.04));
-  for (let x = 18; x <= 24; x++) {
-    const w = Math.max(0, 24 - x);
-    for (let y = 4 - w; y <= 4 + w; y++) M.set(x, y, 4, metal);
+/**
+ * A fletched arrow, nock to point along x: a two-voxel shaft with wood grain and painted cresting, three swept
+ * feather vanes (a red cock feather standing up, two cream hen feathers either side), a dark split nock, and a
+ * socketed leaf broadhead of the arrow's metal with honed edges, a raised spine and two barbs.
+ */
+function ironArrow(metal = 0xd7dee6, metalLo = null) {
+  const lo = metalLo ?? shade(metal, 0.62);
+  const hi = mix(metal, 0xffffff, 0.5);
+  const M = new VoxelModel(66, 12, 10);
+  const cy = 5;
+  const cz = 4;
+  // Shaft: a long two-voxel dowel with a lighter top face and a darker grain line now and then.
+  M.box(5, cy, cz, 52, cy + 2, cz + 2, (x, y, z) => J(x % 9 === 4 ? 0xa97c46 : y === cy + 1 ? 0xd9b37c : 0xc29256, x, y, z, 7, 0.05));
+  // Cresting: red, black, red rings just ahead of the feathers.
+  M.box(20, cy - 1, cz - 1, 21, cy + 3, cz + 3, 0xc8321e);
+  M.box(21, cy - 1, cz - 1, 22, cy + 3, cz + 3, 0x24160c);
+  M.box(22, cy - 1, cz - 1, 23, cy + 3, cz + 3, 0xc8321e);
+  // Nock: a dark cap with a slot cut for the string.
+  M.box(2, cy - 1, cz - 1, 5, cy + 3, cz + 3, 0x2a2a30);
+  M.carve(2, cy, cz, 4, cy + 2, cz + 2);
+  M.box(4, cy, cz, 5, cy + 2, cz + 2, 0x3a3a42);
+  // Three vanes: the red cock feather straight up, two cream hens down either side, low and swept.
+  const vaneH = (x) => (x < 6 ? 0 : x <= 7 ? x - 4 : x <= 13 ? 3 : Math.max(0, 17 - x));
+  for (let x = 6; x <= 16; x++) {
+    const h = vaneH(x);
+    if (!h) continue;
+    for (let k = 1; k <= h; k++) M.set(x, cy + 1 + k, cz, k === h ? 0xff7656 : J(0xd23c26, x, k, cz, 3, 0.06));
+    for (const side of [-1, 1]) {
+      for (let k = 1; k <= h; k++) {
+        const z = side < 0 ? cz - k : cz + 1 + k;
+        const y = cy - Math.ceil(k / 2) + 1;
+        M.set(x, y, z, k === h ? 0xfffaf0 : J(0xe9dfc4, x, y, z, 4, 0.05));
+      }
+    }
   }
-  M.box(2, 2, 3, 5, 6, 5, 0xf4efe4);
-  M.set(1, 4, 4, 0xe24a22);
-  return [M, 0.045, 13, 0, 4];
+  // Socket: a short collar of dark metal where the head is set on the shaft.
+  M.box(52, cy - 1, cz - 1, 54, cy + 3, cz + 3, (x, y, z) => J(lo, x, y, z, 5, 0.05));
+  M.box(54, cy, cz, 55, cy + 2, cz + 2, lo);
+  // The head: a flat leaf standing up, two voxels thick, bright along its honed edges and point.
+  const half = [1, 2, 3, 3, 3, 2, 2, 1, 1, 0];
+  for (let i = 0; i < half.length; i++) {
+    const x = 55 + i;
+    const w = half[i];
+    for (let y = cy - w; y < cy + 2 + w; y++) {
+      const edge = y === cy - w || y === cy + 1 + w || i >= half.length - 2;
+      M.box(x, y, cz, x + 1, y + 1, cz + 2, edge && i >= 2 ? hi : y === cy || y === cy + 1 ? mix(metal, hi, 0.25) : J(metal, x, y, cz, 5, 0.04));
+    }
+  }
+  // Barbs swept back from the blade's shoulders, past the socket.
+  for (const [y, dy] of [[cy - 3, -1], [cy + 4, 1]]) {
+    M.box(54, y, cz, 56, y + 1, cz + 2, lo);
+    M.box(53, y + dy, cz, 54, y + dy + 1, cz + 2, lo);
+  }
+  return [M, 0.025, 33, 0, 5];
 }
 
 function quiverModel() {

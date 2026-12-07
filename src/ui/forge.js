@@ -1,42 +1,58 @@
-import { SETS, SLOT_LABEL, WEAPON_LABEL, armorPieces, monsterForgeGroups, weapons } from '../data/catalog.js';
+import { GEAR, SETS, SLOT_LABEL, WEAPON_LABEL, monsterById } from '../data/catalog.js';
 import { METALS } from '../data/metals.js';
-import { GOODS, HEADS_PER_BAR } from '../data/gathering.js';
+import { GOODS, HEADS_PER_BAR, xpForLevel } from '../data/gathering.js';
 import { headIdFor } from '../data/fletching.js';
+import { isFletchedBow } from '../data/bowyer.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
 import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
 import { smithingDurationMs, startSmithingQueue } from './smithingQueue.js';
-import { button, el, esc, goodChip, reqPill, tabRow } from './craft.js';
+import { button, el, esc, goodChip, reqPill } from './craft.js';
 
 /**
- * The blacksmith's forge. Two tabs, Armor and Weapons. Each shows an icon for every kind of piece; pick one and
- * every metal's version is laid out as a 3D-rendered card. Pick a card to turn it in the viewer, read what it
- * needs and forge it. Arrowheads sit under Weapons. A third tab, Monster Gear, lists the weapons and armor forged
- * from monster parts, one icon per monster; a monster's gear stays hidden until the hunter has met it.
+ * The blacksmith's forge: one list of everything the hunter's Smithing can make, with filters on top and the chosen
+ * piece on the right. Every piece has its own Smithing level (`reqSmith`, which the guild master can change in the
+ * admin Balance tool): every piece at or below the hunter's level shows and can be forged, metal and monster gear
+ * alike, whether or not the hunter has met the monster yet. Pieces above it stay hidden; a card at the end of the
+ * list counts them and names the level of the next one.
  *
- * Only what the hunter's Smithing level can make is shown: every piece has its own level (`reqSmith`, which the
- * guild master can change in the admin Balance tool), and more pieces appear as Smithing rises. A count of what is
- * still to come, and the level of the next one, sits at the end of each list.
+ * Filters: a search box; Category (all, armor, weapons, arrowheads); the kind of piece within it; the source (metal
+ * bars, monster gear, one monster, or the legendary swords); Show (everything the hunter can make, only what they can
+ * forge right now, or what they have not forged yet); and the order. The choices are kept while the game runs.
  */
 
 /** Forging time of a legendary sword, in the units other pieces count their parts and bars in (36 seconds). */
 const LEGEND_FORGE_UNITS = 20;
-const ARMOR_TYPES = [['helm', 'Helms'], ['chest', 'Chest'], ['arms', 'Gloves'], ['legs', 'Legs'], ['boots', 'Boots'], ['shield', 'Shields']];
-const WEAPON_TYPES = [['onesword', 'One-Hand Swords'], ['twosword', 'Two-Hand Swords'], ['hammer', 'One-Hand Hammers'], ['twohammer', 'Two-Hand Hammers'], ['spear', 'Spears'], ['pickaxe', 'Pickaxes'], ['heads', 'Arrowheads']];
-const metalIndex = (id) => METALS.findIndex((m) => m.id === id);
+const CATEGORIES = [['all', 'All'], ['armor', 'Armor'], ['weapons', 'Weapons'], ['heads', 'Arrowheads']];
+const ARMOR_TYPES = [['helm', 'Helms'], ['chest', 'Chest'], ['arms', 'Gloves'], ['legs', 'Legs'], ['boots', 'Boots'], ['shield', 'Shields'], ['book', 'Spell Books'], ['cape', 'Capes'], ['quiver', 'Quivers']];
+const WEAPON_TYPES = [['onesword', 'One-Hand Swords'], ['twosword', 'Two-Hand Swords'], ['dual', 'Dual Swords'], ['hammer', 'One-Hand Hammers'], ['twohammer', 'Two-Hand Hammers'], ['twoaxe', 'Two-Hand Axes'], ['spear', 'Spears'], ['staff', 'Staves'], ['wand', 'Wands'], ['crossbow', 'Crossbows'], ['scythe', 'Scythes'], ['pickaxe', 'Pickaxes']];
+const SOURCES = [['all', 'Any source'], ['metal', 'Metal bars'], ['monster', 'Monster Gear'], ['legend', 'Legendary']];
+const SHOWS = [['can', 'All I can make'], ['ready', 'Ready to forge'], ['new', 'Not forged yet']];
+const SORTS = [['best', 'Ready first'], ['level', 'Level: high to low'], ['levelUp', 'Level: low to high'], ['power', 'Damage / Defense'], ['name', 'Name']];
+/** How many cards to draw at a time; more come with "Show more". */
+const PAGE = 48;
+const forgeable = (g) => !g.found && Object.keys(g.recipe || {}).length > 0;
 
-const MONSTER_GROUPS = monsterForgeGroups();
-
-/** Every smithable piece of one kind, one per metal, weakest metal first (or one monster's gear). */
-function piecesOf(tab, type) {
-  if (tab === 'monster') return MONSTER_GROUPS.find((x) => x.monster.id === type)?.pieces || [];
-  if (type === 'heads') return METALS.map((m) => ({ id: `head:${m.id}`, head: true, metal: m, name: `${m.name} arrowheads` }));
-  if (tab === 'armor') return METALS.map((m) => armorPieces(m.setId).find((g) => g.slot === type)).filter(Boolean);
-  return weapons('smith').filter((g) => g.wtype === type).sort((a, b) => metalIndex(a.metal) - metalIndex(b.metal));
+/** Every forgeable piece, plus each metal's arrowheads, with what the filters need to know about it. */
+function allPieces() {
+  const out = [];
+  for (const g of GEAR) {
+    // Short and long bows are made at the Fletching menu (src/ui/fletching.js), not here.
+    if (!forgeable(g) || isFletchedBow(g)) continue;
+    const source = g.legend ? 'legend' : g.monster === 'smith' ? 'metal' : 'monster';
+    out.push({ g, cat: g.type === 'weapon' ? 'weapons' : 'armor', kind: g.type === 'weapon' ? g.wtype : g.slot, source, need: g.reqSmith | 0, power: g.type === 'weapon' ? Number(g.item?.dmg) || 0 : Number(g.def) || 0 });
+  }
+  for (const m of METALS) out.push({ g: { id: `head:${m.id}`, head: true, metal: m, name: `${m.name} arrowheads` }, cat: 'heads', kind: 'heads', source: 'metal', need: m.smith | 0, power: 0 });
+  return out;
 }
+
+const kindLabel = (g) => (g.head ? 'Arrowheads' : g.type === 'weapon' ? WEAPON_LABEL[g.wtype] || g.wtype : SLOT_LABEL[g.slot] || g.slot);
+const sourceLabel = (p) => (p.g.head ? 'Metal bars' : p.source === 'legend' ? 'Legendary' : p.source === 'metal' ? `${p.g.metal ? METALS.find((m) => m.id === p.g.metal)?.name || 'Metal' : SETS.find((s) => s.id === p.g.set)?.name || 'Metal'}` : monsterById(p.g.monster)?.name || 'Monster');
 
 export function mountForge(body, game) {
   const pr = game.progress;
-  const st = { tab: 'armor', type: { armor: 'helm', weapons: 'onesword', monster: MONSTER_GROUPS[0]?.monster.id }, pick: {} };
+  const PIECES = allPieces();
+  // Filter choices last while the game runs, so reopening the forge comes back to the same list.
+  const st = (game._forgeView ||= { q: '', cat: 'all', kind: 'all', source: 'all', monster: 'all', show: 'can', sort: 'best', pick: null, limit: PAGE });
   let stopView = null;
   let cancelQueue = null;
 
@@ -55,7 +71,6 @@ export function mountForge(body, game) {
     }
     if (pr.worn(g.id)) return { cls: 'worn', label: 'Equipped' };
     if (pr.crafted(g.id)) return { cls: 'done', label: 'Forged' };
-    if (!pr.gearSeen(g)) return { cls: 'locked', label: 'Undiscovered' };
     const lock = pr.craftLock(g);
     if (!lock) return { cls: 'ready', label: 'Ready to forge' };
     if (lock.startsWith('smith:')) return { cls: 'locked', label: `Smithing ${lock.slice(6)}` };
@@ -63,127 +78,192 @@ export function mountForge(body, game) {
   };
 
   /** Whether the hunter's Smithing lets them see a piece (or a metal's arrowheads) at all. */
-  const visible = (g) => (g.head ? pr.level('smithing') >= g.metal.smith : pr.smithKnown(g));
-  const needOf = (g) => (g.head ? g.metal.smith : g.reqSmith | 0);
-  const shown = (tab, type) => piecesOf(tab, type).filter(visible);
-  /** The lowest Smithing level among the pieces still hidden, or 0 when none are. */
-  const nextLevel = (tab, type) => piecesOf(tab, type).filter((g) => !visible(g)).reduce((lo, g) => Math.min(lo || 999, needOf(g)), 0);
-
+  const visible = (p) => (p.g.head ? pr.level('smithing') >= p.need : pr.smithKnown(p.g));
   const specOf = (g) => (g.head ? { kind: 'good', id: headIdFor(g.metal.id) } : { kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id });
 
-  /** The icon for a kind of piece: the best metal the hunter can already forge. */
-  const iconFor = (tab, type) => {
-    const list = shown(tab, type);
-    return list[list.length - 1] || piecesOf(tab, type)[0];
+  /** Category, kind, source and monster: what the list is about, before Show and search narrow it. */
+  const inScope = (p) => (st.cat === 'all' || p.cat === st.cat)
+    && (st.kind === 'all' || p.kind === st.kind)
+    && (st.source === 'all' || p.source === st.source)
+    && (st.source !== 'monster' || st.monster === 'all' || p.g.monster === st.monster);
+  const matches = (p) => {
+    if (st.show === 'ready' && status(p.g).cls !== 'ready') return false;
+    if (st.show === 'new' && !p.g.head && pr.crafted(p.g.id)) return false;
+    const q = st.q.trim().toLowerCase();
+    if (!q) return true;
+    return `${p.g.name} ${kindLabel(p.g)} ${sourceLabel(p)}`.toLowerCase().includes(q);
+  };
+  const order = (a, b) => {
+    if (st.sort === 'name') return a.g.name.localeCompare(b.g.name);
+    if (st.sort === 'power') return b.power - a.power || b.need - a.need;
+    if (st.sort === 'levelUp') return a.need - b.need || a.power - b.power;
+    if (st.sort === 'best') {
+      // What can be forged now first, then what is still to forge, then what is already made; best piece first in each.
+      const rank = (p) => { const c = status(p.g).cls; return c === 'ready' ? 0 : c === 'done' || c === 'worn' ? 2 : 1; };
+      return rank(a) - rank(b) || b.need - a.need || b.power - a.power;
+    }
+    return b.need - a.need || b.power - a.power;
   };
 
-  const readyCount = (tab, type) => shown(tab, type).filter((g) => status(g).cls === 'ready').length;
+  const select = (cls, label, defs, value, onPick) => {
+    const wrap = el('label', `cf-filter ${cls}`);
+    wrap.appendChild(el('small', null, esc(label)));
+    const sel = document.createElement('select');
+    for (const [id, text] of defs) {
+      const o = document.createElement('option');
+      o.value = id;
+      o.textContent = text;
+      if (id === value) o.selected = true;
+      sel.appendChild(o);
+    }
+    sel.onchange = () => onPick(sel.value);
+    wrap.appendChild(sel);
+    return wrap;
+  };
+
+  const refilter = (patch) => {
+    Object.assign(st, patch, { limit: PAGE });
+    game.audio?.select?.();
+    paint();
+  };
 
   const paint = () => {
     stopAll();
     body.innerHTML = '';
     const root = el('div', 'cf cf-forge');
     const lvl = pr.level('smithing');
-    root.appendChild(el('div', 'cf-head', `<div><b>Bram the Blacksmith</b><span>${st.tab === 'monster' ? 'Monster parts and metal bars become weapons and armor. Pick a monster, then a piece. Hunt a monster to learn its recipes.' : 'Bars from the Smithy become armor, weapons and arrowheads. Pick a kind of piece, then a metal.'}</span></div><div class="cf-lvl"><small>Smithing</small><b>${lvl}</b></div>`));
+    const xp = pr.xp('smithing');
+    const lo = xpForLevel(lvl);
+    const hi = xpForLevel(lvl + 1);
+    const pct = hi > lo ? Math.max(0, Math.min(100, ((xp - lo) / (hi - lo)) * 100)) : 100;
+    const canAll = PIECES.filter(visible);
+    const readyAll = canAll.filter((p) => status(p.g).cls === 'ready').length;
+    const hiddenAll = PIECES.filter((p) => !visible(p));
+    const nextAll = hiddenAll.reduce((m, p) => Math.min(m, p.need), Infinity);
+    const nextCount = hiddenAll.filter((p) => p.need === nextAll).length;
+    root.appendChild(el('div', 'cf-head cf-forge-head', `<div><b>Bram the Blacksmith</b><span>${canAll.length} pieces you can make · <em class="cf-ready-n">${readyAll} ready to forge now</em>${Number.isFinite(nextAll) ? ` · ${nextCount} more at Smithing ${nextAll}` : ''}</span></div>`
+      + `<div class="cf-lvl"><small>Smithing</small><b>${lvl}</b><i class="cf-xp" title="${Math.floor(xp - lo)} / ${Math.floor(hi - lo)} XP to level ${lvl + 1}"><i style="width:${pct.toFixed(1)}%"></i></i></div>`));
 
-    // Counts cover only what the hunter can see: a piece above their Smithing is not counted until it appears.
-    const armorAll = METALS.flatMap((m) => armorPieces(m.setId)).filter((g) => ARMOR_TYPES.some(([t]) => t === g.slot) && visible(g));
-    const weaponAll = weapons('smith').filter(visible);
-    const monsterAll = MONSTER_GROUPS.flatMap((x) => x.pieces).filter(visible);
-    const done = (list) => list.filter((g) => pr.crafted(g.id)).length;
-    root.appendChild(tabRow(
-      [['armor', 'Armor', `${done(armorAll)}/${armorAll.length} forged`], ['weapons', 'Weapons', `${done(weaponAll)}/${weaponAll.length} forged`], ['monster', 'Monster Gear', `${done(monsterAll)}/${monsterAll.length} forged`]],
-      st.tab,
-      (id) => {
-        st.tab = id;
-        game.audio?.select?.();
-        paint();
-      },
-    ));
-
-    const types = st.tab === 'armor' ? ARMOR_TYPES : st.tab === 'weapons' ? WEAPON_TYPES : MONSTER_GROUPS.map((x) => [x.monster.id, x.legend || pr.seen(x.monster.id) ? x.monster.name : '???']);
-    const strip = el('div', 'cf-types');
-    for (const [id, label] of types) {
-      const on = st.type[st.tab] === id;
-      const ready = readyCount(st.tab, id);
-      // A kind with nothing the hunter can make yet shows dark, with the level that opens it.
-      const none = !shown(st.tab, id).length;
-      const b = el('button', `cf-type${on ? ' on' : ''}${ready ? ' ready' : ''}${none ? ' locked' : ''}`);
+    // Category chips: one tap, with how many of each the hunter can forge right now.
+    const chips = el('div', 'cf-cats');
+    chips.setAttribute('role', 'tablist');
+    for (const [id, label] of CATEGORIES) {
+      const n = canAll.filter((p) => (id === 'all' || p.cat === id) && status(p.g).cls === 'ready').length;
+      const b = el('button', `cf-cat${st.cat === id ? ' on' : ''}`, `${esc(label)}${n ? `<span class="cf-dot">${n}</span>` : ''}`);
       b.type = 'button';
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      const img = el('div', 'cf-type-img');
-      // The legendary group is no monster: it shows its first sword.
-      const legend = st.tab === 'monster' && MONSTER_GROUPS.find((x) => x.monster.id === id)?.legend;
-      img.appendChild(legend ? renderThumb(specOf(piecesOf('monster', id)[0]), 96, none) : st.tab === 'monster' ? renderThumb({ kind: 'monster', id }, 96, !pr.seen(id)) : renderThumb(specOf(iconFor(st.tab, id)), 96, none));
-      b.appendChild(img);
-      b.appendChild(el('b', null, esc(label)));
-      if (none && nextLevel(st.tab, id)) b.appendChild(el('small', 'cf-type-lock', `Smithing ${nextLevel(st.tab, id)}`));
-      if (ready) b.appendChild(el('span', 'cf-dot', String(ready)));
-      b.onclick = () => {
-        st.type[st.tab] = id;
-        game.audio?.select?.();
-        paint();
-      };
-      strip.appendChild(b);
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', st.cat === id ? 'true' : 'false');
+      b.onclick = () => refilter({ cat: id, kind: 'all' });
+      chips.appendChild(b);
     }
-    root.appendChild(strip);
+    root.appendChild(chips);
 
-    const list = shown(st.tab, st.type[st.tab]);
-    const hiddenCount = piecesOf(st.tab, st.type[st.tab]).length - list.length;
-    const next = nextLevel(st.tab, st.type[st.tab]);
-    const key = `${st.tab}:${st.type[st.tab]}`;
-    let pick = list.find((g) => g.id === st.pick[key]);
-    if (!pick) pick = list.find((g) => status(g).cls === 'ready') || list.find((g) => !['locked'].includes(status(g).cls)) || list[0];
-    st.pick[key] = pick?.id;
+    // The filter bar.
+    const bar = el('div', 'cf-filters');
+    const search = el('label', 'cf-filter cf-search');
+    search.appendChild(el('small', null, 'Search'));
+    const input = document.createElement('input');
+    input.type = 'search';
+    input.placeholder = 'Name, kind or monster';
+    input.value = st.q;
+    let t = 0;
+    input.oninput = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        st.q = input.value;
+        st.limit = PAGE;
+        const pos = input.selectionStart;
+        paint();
+        const again = body.querySelector('.cf-search input');
+        again?.focus();
+        again?.setSelectionRange?.(pos, pos);
+      }, 160);
+    };
+    search.appendChild(input);
+    bar.appendChild(search);
+    const kinds = st.cat === 'armor' ? ARMOR_TYPES : st.cat === 'weapons' ? WEAPON_TYPES : st.cat === 'heads' ? [] : [...ARMOR_TYPES, ...WEAPON_TYPES];
+    // Only kinds the hunter can make at least one of, so the list never comes up empty.
+    const kindDefs = [['all', 'Every kind'], ...kinds.filter(([k]) => canAll.some((p) => p.kind === k))];
+    if (st.cat !== 'heads') bar.appendChild(select('cf-kind', 'Kind', kindDefs, st.kind, (v) => refilter({ kind: v })));
+    if (st.cat !== 'heads') bar.appendChild(select('cf-source', 'Source', SOURCES, st.source, (v) => refilter({ source: v, monster: 'all' })));
+    if (st.source === 'monster' && st.cat !== 'heads') {
+      const mons = [...new Set(canAll.filter((p) => p.source === 'monster').map((p) => p.g.monster))]
+        .map((id) => [id, monsterById(id)?.name || id]).sort((a, b) => a[1].localeCompare(b[1]));
+      bar.appendChild(select('cf-monster', 'Monster', [['all', 'Every monster'], ...mons], st.monster, (v) => refilter({ monster: v })));
+    }
+    bar.appendChild(select('cf-show', 'Show', SHOWS, st.show, (v) => refilter({ show: v })));
+    bar.appendChild(select('cf-sort', 'Order', SORTS, st.sort, (v) => refilter({ sort: v })));
+    root.appendChild(bar);
+
+    const scope = PIECES.filter(inScope);
+    const list = scope.filter((p) => visible(p) && matches(p)).sort(order);
+    const hidden = scope.filter((p) => !visible(p));
+    const next = hidden.reduce((m, p) => Math.min(m, p.need), Infinity);
+    let pick = list.find((p) => p.g.id === st.pick);
+    if (!pick) pick = list.find((p) => status(p.g).cls === 'ready') || list[0];
+    st.pick = pick?.g.id || null;
 
     const main = el('div', 'cf-main');
+    const left = el('div', 'cf-listcol');
+    left.appendChild(el('div', 'cf-count', list.length ? `${list.length} shown${list.length > st.limit ? ` · first ${st.limit}` : ''}` : ''));
     const grid = el('div', 'cf-grid');
-    for (const g of list) {
+    for (const p of list.slice(0, st.limit)) {
+      const g = p.g;
       const s = status(g);
-      const card = el('button', `cf-card ${s.cls}${g.id === pick?.id ? ' sel' : ''}`);
+      const card = el('button', `cf-card ${s.cls}${g.id === pick?.g.id ? ' sel' : ''}`);
       card.type = 'button';
+      card.title = g.name;
       const img = el('div', 'cf-card-img');
-      const hidden = !g.head && !pr.gearSeen(g);
-      img.appendChild(renderThumb(specOf(g), 96, hidden));
+      img.appendChild(renderThumb(specOf(g), 96));
       card.appendChild(img);
-      if (hidden) {
-        card.appendChild(el('b', null, '???'));
-        card.appendChild(el('small', null, esc(g.type === 'weapon' ? WEAPON_LABEL[g.wtype] : SLOT_LABEL[g.slot])));
-        card.appendChild(el('span', 'cf-state', esc(s.label)));
-        card.onclick = () => {
-          st.pick[key] = g.id;
-          game.audio?.select?.();
-          paint();
-        };
-        grid.appendChild(card);
-        continue;
-      }
-      card.appendChild(el('b', null, esc(g.head ? g.metal.name : g.name.replace(/ (Sword|Hammer|Spear|Helm|Platebody|Gauntlets|Platelegs|Boots|Shield|Greatsword|Warhammer|Maul)$/i, (m) => ` ${m.trim()}`))));
-      card.appendChild(el('small', null, g.head ? `${HEADS_PER_BAR} per bar` : g.type === 'weapon' ? `Damage ${g.item.dmg}` : `Defense +${g.def}`));
+      card.appendChild(el('span', 'cf-card-lvl', String(p.need || 1)));
+      card.appendChild(el('b', null, esc(g.head ? g.metal.name : g.name)));
+      card.appendChild(el('small', null, g.head ? `${HEADS_PER_BAR} per bar` : g.type === 'weapon' ? `${esc(kindLabel(g))} · Dmg ${g.item.dmg}` : `${esc(kindLabel(g))} · Def +${g.def}`));
       card.appendChild(el('span', 'cf-state', esc(s.label)));
       card.onclick = () => {
-        st.pick[key] = g.id;
+        st.pick = g.id;
         game.audio?.select?.();
         paint();
       };
       grid.appendChild(card);
     }
-    // What is still to come: how many more pieces, and the Smithing level of the next one. Nothing about them shows.
-    if (hiddenCount > 0) {
+    if (list.length > st.limit) {
+      const more = button(`Show ${Math.min(PAGE, list.length - st.limit)} more`, { cls: 'cf-showmore' });
+      more.onclick = () => {
+        st.limit += PAGE;
+        paint();
+      };
+      grid.appendChild(more);
+    }
+    // What is still to come in this part of the forge: how many more pieces, and the level of the next one.
+    if (hidden.length && !st.q.trim()) {
       const more = el('div', 'cf-card locked cf-more');
       more.appendChild(el('div', 'cf-card-img cf-more-img', '?'));
-      more.appendChild(el('b', null, `${hiddenCount} more`));
+      more.appendChild(el('b', null, `${hidden.length} more`));
       more.appendChild(el('small', null, `Next at Smithing ${next}`));
       more.appendChild(el('span', 'cf-state', 'Raise your Smithing'));
       grid.appendChild(more);
     }
-    main.appendChild(grid);
-    if (pick) main.appendChild(pick.head ? headDetail(pick) : !pr.gearSeen(pick) ? unknownDetail(pick) : gearDetail(pick));
-    else main.appendChild(lockedDetail(next));
+    if (!list.length) left.appendChild(emptyNote(scope, next));
+    left.appendChild(grid);
+    main.appendChild(left);
+    if (pick) main.appendChild(pick.g.head ? headDetail(pick.g) : gearDetail(pick.g));
+    else main.appendChild(lockedDetail(Number.isFinite(next) ? next : 0));
     root.appendChild(main);
     body.appendChild(root);
     flushThumbs(240);
   };
+
+  /** Why the list is empty, and a way out. */
+  function emptyNote(scope, next) {
+    const d = el('div', 'cf-empty');
+    const filtered = scope.some(visible);
+    d.appendChild(el('p', null, filtered
+      ? (st.show === 'ready' ? 'Nothing here is ready to forge. Smelt bars or hunt for parts, or show everything you can make.' : 'Nothing matches the search and filters.')
+      : Number.isFinite(next) ? `Nothing here opens until Smithing ${next}.` : 'Nothing to forge here.'));
+    d.appendChild(button('Clear filters', { onClick: () => refilter({ q: '', cat: 'all', kind: 'all', source: 'all', monster: 'all', show: 'can' }) }));
+    return d;
+  }
 
   const spark = () => {
     const f = game._forgeSpot || game.world.forge;
@@ -232,7 +312,9 @@ export function mountForge(body, game) {
     const set = SETS.find((s) => s.id === g.set);
     info.appendChild(el('h3', null, esc(g.name)));
     const tags = el('div', 'cf-tags');
-    tags.appendChild(el('span', 'cf-pill', esc(g.type === 'weapon' ? WEAPON_LABEL[g.wtype] : SLOT_LABEL[g.slot])));
+    tags.appendChild(el('span', 'cf-pill', esc(kindLabel(g))));
+    const src = PIECES.find((p) => p.g === g);
+    if (src) tags.appendChild(el('span', 'cf-pill', esc(sourceLabel(src))));
     if (g.reqSmith) tags.appendChild(reqPill(`Smithing ${g.reqSmith}`, lvl >= g.reqSmith));
     for (const r of gearReqs(g)) tags.appendChild(reqPill(`${r.label} ${r.level}`, (Number(pr.level(r.stat)) || 1) >= r.level));
     info.appendChild(tags);
@@ -296,18 +378,6 @@ export function mountForge(body, game) {
     info.appendChild(el('p', 'cf-desc', level
       ? `Your Smithing is ${pr.level('smithing')}. The first of these opens at Smithing ${level}. Smelt bars and forge what you can to raise it.`
       : 'Nothing to forge here.'));
-    d.appendChild(info);
-    return d;
-  }
-
-  /** A piece from a monster the hunter has not met: only its kind shows until then. */
-  function unknownDetail(g) {
-    const d = el('div', 'cf-detail');
-    const info = el('div', 'cf-info');
-    info.appendChild(el('h3', null, '???'));
-    info.appendChild(el('p', 'cf-desc', g.bosses
-      ? `A legendary two-hand sword forged from the parts of ${g.bosses.length} bosses. You have met ${g.bosses.filter((id) => pr.seen(id)).length} of them. Hunt them all to learn the recipe.`
-      : `A ${esc((g.type === 'weapon' ? WEAPON_LABEL[g.wtype] : SLOT_LABEL[g.slot]).toLowerCase())} forged from the parts of a monster you have not discovered yet. Hunt it to learn the recipe.`));
     d.appendChild(info);
     return d;
   }
