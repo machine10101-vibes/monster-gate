@@ -2405,3 +2405,6 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Once the view is closer than the continent chart, it repaints that ground. Casindora uses the real cells (roads, rivers, lava). The dens use their floor plans. Other land is sampled per pixel. Closer than 40 world units, the grid is every 1 unit. Clicks are read from the picture itself.
 - A view wider than 420 world units stays on the continent chart and does not build ground tiles.
 - Verification: `npm test` 1435/1435; `npm run build` ok. The guild-master screen was not opened in a browser. A close render of one Casindora tile shows the river and the roads.
+
+## 2026-12-07 UTC — Grandiose arsenal check on the spawn-map CI
+- World 1 verify failed once on `close attacks` in `tests/grandiose-ai.test.js`. His picks are random. The test now uses the first of three fights that shows the arsenal. Local runs passed three times.
