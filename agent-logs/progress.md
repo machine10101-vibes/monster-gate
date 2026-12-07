@@ -2463,3 +2463,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - The prompt offers only fish this hunter can take, and names the net or reel they still need.
 - Verification: `npm test` 1453/1453; `npm run build` ok; smoke ok. A live fishing session was not driven in a browser.
 - The live site was still the old client: a World 1 catch called `cancel()` and put the rod away. That stay-on-spot change had not been merged. A bite while the spot is down now waits for it to come back instead of stopping.
+
+## 2026-12-07 UTC — Published PR #472 (disenchant gear from the bag)
+- User: "Publish".
+- Merged latest `main` (#471, forge list) into `ccr-81a4e261-p4hmfr` first; only `agent-logs/progress.md` conflicted (both sides kept). On the merged tree: full suite 1458/1458, `npx vite build` ok, `cd server && npm test` 157/157, `node server/scripts/smoke.mjs` ok.
+- PR #472 CI: test-and-build, verify, verify-xp-persistence, Verify pull requests, Character XP save reliability, World 1 production verification all success (Supabase Preview skipped). Squash-merged as `fff55fec`.
+- On `main` for `fff55fec`: "Build and publish GitHub Pages" success (gh-pages `90faf01f`); World 1 production verification success. `main` then also got #470 (fishing, merged separately), published as gh-pages `38f406d9`.
+- World 1 (Render): redeployed because shared `src/net/hunterFx.js` gained the `disen` kind. The deploy built main's head `c0b96700` (#472 plus #470); deploy `dep-dcbf5f6tlv9c73epf89g` live; `/healthz` ok:true, build `c0b967000d7d`.
+- Not checked: monstergate.online itself was not loaded from this container, and the live server's relay of `disen` was not watched with two live clients.
