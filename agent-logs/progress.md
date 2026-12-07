@@ -2250,7 +2250,6 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - **Not verified:** `npm run test:shaders` was not run; the shader was exercised by the capture runs only (SwiftShader, no compile errors logged). No phone or iPad was tried. Attack, evade, quest progress and village interactions were not played by hand; the change touches drawing only, and the captures moved a hunter through every tile. The last terrain edit (wedge colour) was not re-captured.
 - **Commit / deploy:** on branch `ccr-d039e19a-ie5asf`; not merged, not live. No database or server change.
 
-
 ## 2026-12-06 UTC — Published: PR 453 (gear health ×10, monster damage by level, dragonite 3-5 min)
 - Merged latest `main` (PRs 451 and 452) into `ccr-81a4e261-p4hmfr` first; only the agent logs conflicted (both sides kept). Their migrations (`keep_world1_awake`, `uncapped_gold_and_earn_mirror`) were already applied in Supabase. On the merged tree: `node --test --test-timeout=60000 tests/*.js server/tests/*.test.js` 1349/1349, `cd server && npm test` 152/152, `npx vite build` ok, `node server/scripts/smoke.mjs` ok.
 - PR 453 CI: test-and-build, verify and "Verify pull requests" passed; Supabase Preview skipped; verify-xp-persistence did not run (no persistence files changed). Merged as `0f4432b1`.
@@ -2287,3 +2286,28 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - New: server/tests/casindora-travel.test.js (fails without the fix, passes with it).
 - Verification: full suite 1397/1397, server npm test 156/156, vite build ok, smoke ok; two-browser local World 1 check shows Alm and Elm drawn to each other on the Falenstine quay with no "too far" toasts.
 - Commit: see git log. Not deployed (awaiting user's go-ahead to merge and publish, incl. World 1 Render deploy).
+
+## 2026-12-06 UTC — Admin balance sheet shows the full catalog
+- Balance tab now lists every catalog monster (including ones with no drop table), every combat creature missing from the catalog, and a dossier on each monster, drop, and piece of gear: habitat, style, combat numbers, part quantities and rates, recipes, sets, and where a part is used.
+- A Gaps list names the holes. Class kits and legend swords are not treated as missing monsters. The one-time Orc Scout Blade (40%) is shown even though it is not on the editable gear-drop table.
+- Holes still in the data, now visible: Gate Slime, Void Slime, Thorn Boar, Gate Wraith, and Orc Scout have no unique parts. Holy Dust, Demon Ash, and the four Oasis Croc parts drop but no recipe uses them.
+- Verification: `npm test` 1384/1384; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). No persistence change.
+
+## 2026-12-06 UTC — Balance sheet is faster to scan
+- List cards show health, damage, gold, and part count (or damage/defense for gear) so a page can be read without opening each card.
+- Each dossier links to the drop table, the gear made from that creature, and the creature a piece comes from. A drop row links to the recipes that use it, and shows the expected count per kill.
+- Previous and Next walk the current filter. Monsters can be sorted by level, health, damage, gold, or name. Gear can be filtered by kind and sorted by power or Smithing. Search waits a moment before redrawing.
+- A creature whose health is at least 2.5× or at most 0.4× the median of similar-level creatures is listed under Gaps. On the live catalog that is Tyrant Rex and Sand Spine Worm.
+- Verification: `npm test` 1384/1384; `npm run build` ok. The guild-master screen was not opened in a browser.
+
+## 2026-12-06 UTC — Gear tabs for weapons, armor, and trinkets
+- On the Gear section, All, Weapons, Armor, and Trinkets are tabs with counts. Rings, necklaces, capes, and spell books are trinkets. Shields, quivers, and worn plate stay under Armor.
+- The kind dropdown only lists kinds in the selected tab, and resets when the chosen kind is not in that tab.
+- Verification: balance, smithing, and stat-override tests passed. Full `npm test` had one flaky Grandiose arsenal miss (`used dive`) that passed on an immediate rerun. `npm run build` ok. The guild-master screen was not opened in a browser.
+
+## 2026-12-07 UTC — Balance bands, keys, and a path from the dashboard
+- Monsters and drops can be filtered by level band: 1–10, 11–40, 41–120, and 121+. Counts sit on the tabs.
+- While the Balance tab is open, j/k and the arrow keys move the balance list, / focuses the balance search, and Escape closes the open card. The ledger hunter list no longer steals those keys.
+- The ledger has a Balance card for a guild master. The bestiary search box filters slain creatures, and each row has a Balance button that opens that creature's card.
+- If gold min is above gold max, the card says a save will raise the max to the min.
+- Verification: `npm test` 1400/1400; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). No persistence change.
