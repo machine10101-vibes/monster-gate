@@ -3,6 +3,7 @@ import { Player } from './player.js';
 import { comboStep } from './attackCombos.js';
 import { lookOptions } from '../systems/roster.js';
 import { applyAct, WARP_JUMP } from '../net/hunterAct.js';
+import { tickDisenchantFx } from '../systems/disenchantFx.js';
 import { dropRemoteFx, playRemoteSwingFx, remoteWeapon, tickRemoteFx } from '../net/remoteFx.js';
 import { dropRemoteGather, tickRemoteGather } from '../systems/gatherFx.js';
 import { WATER_Y } from '../world/terrain.js';
@@ -411,6 +412,8 @@ export class RemoteHunter {
       }
     } else this.swingDone = false;
     if (b.chillT > 0) b.chillFx(dt);
+    // A piece being disenchanted: the motes their own screen draws (src/systems/disenchantFx.js).
+    tickDisenchantFx(b.game, b, dt);
     b.wadeFx(dt);
     b.stride(dt);
     b.dressHands();

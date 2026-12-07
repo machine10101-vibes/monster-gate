@@ -7,6 +7,11 @@ import { ESSENCE_GRADES, essenceGrade } from './enchanting.js';
  * amount. Essence is what enchantments are bound with (essenceCost in src/data/enchanting.js).
  */
 
+/** How long disenchanting one piece takes: the action bar (ms) and the kneeling animation (s), which runs on a
+ * little past the bar so the hands are thrown open as the piece breaks (src/systems/disenchantFx.js). */
+export const DISENCHANT_MS = 3000;
+export const DISENCHANT_POSE_S = 3.6;
+
 const wearReq = (g) => Math.max(g.reqAttack | 0, g.reqLevel | 0, g.reqDefense | 0, g.reqAgility | 0, g.reqSpirit | 0);
 
 /** The highest Smithing level any forgeable piece from each monster needs, for its drops that are not forged. */
