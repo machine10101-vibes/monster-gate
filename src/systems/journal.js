@@ -242,6 +242,22 @@ export class Journal {
     return { text: board.text, n: board.n, total: board.total, questId: null };
   }
 
+  /** The step the tracker is showing, so the minimap can point at it. */
+  focusStep() {
+    const pinned = this.trackedQuest();
+    const ordered = pinned
+      ? [questById(pinned), ...QUESTS.filter((q) => q.id !== pinned)]
+      : QUESTS;
+    for (const q of ordered) {
+      if (!q) continue;
+      const st = this.row(q.id);
+      if (!st?.started || st.done) continue;
+      const step = q.steps[st.step];
+      if (step) return step;
+    }
+    return null;
+  }
+
   scriptFor(npcId) {
     for (const q of QUESTS) {
       if (this.status(q.id) !== 'active') continue;

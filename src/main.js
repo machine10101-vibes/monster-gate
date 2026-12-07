@@ -106,6 +106,7 @@ import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { questSpots } from './data/questPlaces.js';
+import { LOOT_MAGNET, PICKUP_REACH, cameraClearDist, objectiveMark } from './systems/huntFeel.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
 import { ZONE, GATE, GUILD, MINE, TOWN } from './world/terrain.js';
 import { OASIS } from './world/desert.js';
@@ -4069,13 +4070,13 @@ class Game {
       const d = Math.hypot(dx, dz);
       const magnetAfter = k.magnetAfter != null ? k.magnetAfter : 0.6;
       const pickupAfter = k.pickupAfter != null ? k.pickupAfter : 0.5;
-      if (k.age > magnetAfter && d < 3.2) {
-        const pull = (1 - d / 3.2) * 12 + 3;
+      if (k.age > magnetAfter && d < LOOT_MAGNET) {
+        const pull = (1 - d / LOOT_MAGNET) * 12 + 3;
         h.x += (dx / (d || 1)) * pull * dt;
         h.z += (dz / (d || 1)) * pull * dt;
         h.y += (P.y + 0.9 - h.y) * Math.min(1, dt * 6);
       }
-      if (k.age > pickupAfter && d < 0.8) {
+      if (k.age > pickupAfter && d < PICKUP_REACH) {
         if (k.kind === 'lootbag') {
           k.done = true;
           if (k.value) this.addGold(k.value);
@@ -5880,7 +5881,8 @@ class Game {
     const pitch = c.pitch + this.forestAmt * 0.36 + (inTown ? 0.14 : 0);
     const cp = Math.cos(pitch);
     const sp = Math.sin(pitch);
-    const dist = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0));
+    const wanted = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0));
+    const dist = cameraClearDist(c.look, c.yaw, pitch, wanted, (x, z) => this.world.heightAt(x, z));
     const cx = c.look.x + Math.sin(c.yaw) * cp * dist;
     const cz = c.look.z + Math.cos(c.yaw) * cp * dist;
     let cy = c.look.y + sp * dist;
@@ -6322,7 +6324,10 @@ class Game {
     const near = this.ambient.npcs.some((n) => n.near) || this.waygateNear || this.portalNear || this.forgeNear || this.smithyNear || this.alchemyNear || this.marketNear || this.storageNear || this.colosseumNear || !!this.gather.near || this.gather.active || !!this.nearestBody(BODY_RANGE);
     this.hud.setTalkVisible(near && this.input.touch);
     this.hud.layoutInteractPlates();
-    this.hud.drawMinimap(this.world, P.pos.x, P.pos.z, P.yaw, this.monsters.filter((m) => !m.dead), this.ambient.npcs, t, this.remotes.values(), this.social);
+    const step = this.journal?.focusStep?.();
+    const spots = step?.kind === 'visit' ? questSpots(this.world) : null;
+    const mark = objectiveMark(step, { place: (id) => spots?.[id], npcs: this.ambient?.npcs });
+    this.hud.drawMinimap(this.world, P.pos.x, P.pos.z, P.yaw, this.monsters.filter((m) => !m.dead), this.ambient.npcs, t, this.remotes.values(), this.social, mark);
   }
 }
 

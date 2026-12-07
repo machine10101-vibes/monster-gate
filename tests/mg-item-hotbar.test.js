@@ -24,9 +24,12 @@ test('inventory exposes carried items as hotbar assignment choices', () => {
   assert.match(main, /assignHotbarItem\(slot, item, sourceSlot\)/);
 });
 
-test('toast notifications are capped at 1.5 seconds', () => {
+test('toast notifications stay up for the time they were given', () => {
+  const feel = readFileSync(new URL('../src/systems/huntFeel.js', import.meta.url), 'utf8');
   assert.match(hud, /toast\(msg, ms = 1500\)/);
-  assert.match(hud, /Math\.min\(1500/);
+  assert.match(hud, /toastHold\(ms\)/);
+  assert.match(feel, /Math\.min\(12000/);
+  assert.doesNotMatch(hud, /Math\.min\(1500/);
 });
 
 test('equipped gear is drawn immediately in the selected hotbar slot', () => {

@@ -11,6 +11,7 @@ import { mountStats } from './stats.js';
 import { mountWorldMap } from './worldmap.js';
 import { CAS_MAP_MARKS, casToWorld } from '../data/casindora.js';
 import { clamp } from '../engine/voxel.js';
+import { edgeBearing, lowHealth, placeFloat, toastHold } from '../systems/huntFeel.js';
 import { FARM, GATE, GUILD, LAKE, MINE, TOWN } from '../world/terrain.js';
 import { CAVE_MOUTH } from '../world/southford.js';
 import { OASIS } from '../world/desert.js';
@@ -506,6 +507,7 @@ export class HUD {
       const meter = frame.querySelector('.' + kind);
       const current = Math.max(0, Math.round(value));
       const label = current + ' / ' + max;
+      if (kind === 'health') meter.classList.toggle('low', lowHealth(value, max));
       if (meter.dataset.value === label) continue;
       meter.dataset.value = label;
       meter.style.setProperty('--meter-fill', clamp(value / (max || 1), 0, 1) * 100 + '%');
@@ -582,8 +584,7 @@ export class HUD {
     this.el.toast.textContent = msg;
     this.el.toast.classList.add('show');
     clearTimeout(this.toastT);
-    const duration = Math.min(1500, Math.max(0, Number(ms) || 1500));
-    this.toastT = setTimeout(() => this.el.toast.classList.remove('show'), Math.max(0, duration - 150));
+    this.toastT = setTimeout(() => this.el.toast.classList.remove('show'), toastHold(ms));
   }
 
   banner(sub, main, ms = 3200) {
@@ -601,11 +602,14 @@ export class HUD {
   }
 
   floatText(x, y, text, cls = '') {
+    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    const placed = placeFloat(x, y, this.floatRecent, now);
+    this.floatRecent = placed.recent;
     const d = document.createElement('div');
     d.className = 'dmg ' + cls;
     d.textContent = text;
-    d.style.left = x + 'px';
-    d.style.top = y + 'px';
+    d.style.left = placed.x + 'px';
+    d.style.top = placed.y + 'px';
     d.style.transform = 'translate(-50%,-50%)';
     this.el.damage.appendChild(d);
     setTimeout(() => d.remove(), 950);
@@ -783,7 +787,7 @@ export class HUD {
     }
   }
 
-  drawMinimap(world, px, pz, yaw, monsters, npcs, time, remotes = null, partyOf = null) {
+  drawMinimap(world, px, pz, yaw, monsters, npcs, time, remotes = null, partyOf = null, mark = null) {
     const ctx = this.mctx;
     const cv = this.el.minimap;
     const N = 44;
@@ -887,6 +891,17 @@ export class HUD {
       ctx.fillStyle = '#ff4d4d';
     }
     paintMinimapArrow(ctx, toX(px), toZ(pz), yaw);
+    if (mark && Number.isFinite(mark.x) && Number.isFinite(mark.z)) {
+      const bear = edgeBearing(px, pz, mark.x, mark.z, N);
+      if (bear && bear.dist > (mark.r || 8)) {
+        const mx = toX(bear.x);
+        const mz = toZ(bear.z);
+        ctx.fillStyle = '#6a4a10';
+        ctx.fillRect(mx - 3, mz - 3, 6, 6);
+        ctx.fillStyle = '#ffd23f';
+        ctx.fillRect(mx - 2, mz - 2, 4, 4);
+      }
+    }
     const g = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.width * 0.35, cv.width / 2, cv.height / 2, cv.width * 0.72);
     g.addColorStop(0, 'rgba(0,0,0,0)');
     g.addColorStop(1, 'rgba(0,0,0,0.45)');
