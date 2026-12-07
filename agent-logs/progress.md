@@ -2365,3 +2365,14 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Screenshots: agent-logs/worldmap-zoom-shots/.
 - Not verified: a real phone or GPU (headless software rendering takes ~5 s per photo square; a real GPU should be far faster); river water looks pale from straight above (left as is). Core loop (move/attack/evade/quests/village) not re-played by hand this round; the only change outside the map is one guarded call in the render loop that runs only while the map is open.
 - Commit: see git log. Not deployed (client only).
+
+## 2026-12-07 UTC — Guild master can see, add, and remove World 1 spawn points
+- The ledger has a Spawns tab (rail and dashboard card) for a guild master. It lists every World 1 post and draws them on a map. Clicking empty ground chooses a spot; Add spawn point creates a `custom_` post; Delete removes a built-in post or an added one. The only post of a monster type asks before it is removed.
+- Edits live on the existing balance document as `spawns: { remove, add }`. An empty edit is omitted, so older documents stay the same shape. World 1 applies them on its next balance read (within a minute): removed posts leave the live list, added posts join it, and a second read with the same edit does not duplicate them. Rift monsters are left alone. Solo roaming packs are unchanged; the tab says so.
+- Out-of-range coordinates are dropped rather than clamped to the world edge. Caps: 800 removals, 200 additions.
+- Verification: `npm test` 1405/1405; `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok. The guild-master screen was not opened in a browser (it needs a master login). No new table.
+
+## 2026-12-07 UTC — Spawn map zooms
+- The Spawns tab map scrolls to zoom toward the cursor, drags to pan, and has Zoom in, Zoom out, and Fit. The closest view is 16 world units across. A grid tightens as you zoom, and the line above the map shows the cursor's exact X and Z.
+- A click still sets the new point, and that point stays under the cursor while zooming. Filtering by zone, monster, or search frames those posts. Saving and the balance document are unchanged.
+- Verification: `npm test` 1406/1406; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login).

@@ -104,7 +104,7 @@ test('the game loads the balance in the browser and the ledger edits it', () => 
   assert.match(load, /rest\/v1\/stat_overrides\?id=eq\.1&select=data,version/);
   assert.match(load, /applyStatOverrides\(row\.data, \{ defs: DEFS, version \}\)/);
   const ledger = src('../src/admin/main.js');
-  assert.match(ledger, /TABS = \[.*'balance'\]/);
+  assert.match(ledger, /TABS = \[.*'balance'/);
   assert.match(ledger, /import\('\.\/balance\.js'\)\.then\(\(m\) => m\.mountBalance\(stage, session\)\)/);
   const fn = src('../supabase/functions/admin/index.ts');
   assert.match(fn, /if \(body\.op === "stats_get" \|\| body\.op === "stats_save"\) \{\s*const user = await seatStaff\(admin, body\);[\s\S]*?user\.role !== "master"/);
