@@ -42,6 +42,7 @@ const state = {
   subscriptionsError: '',
   newPassCode: '',
   passCodeBusy: false,
+  balanceFocus: '',
 };
 
 let session = null;
@@ -62,7 +63,16 @@ function paint() {
   const board = $('board');
   if (stage && state.tab === 'balance' && state.canPromote) {
     // The balance sheet draws itself and is never redrawn here, so an edit in progress survives live refreshes.
-    if (!stage.querySelector('.balance-root')) import('./balance.js').then((m) => m.mountBalance(stage, session));
+    const root = stage.querySelector('.balance-root');
+    if (!root) {
+      if (state.balanceFocus) stage.dataset.balanceFocus = state.balanceFocus;
+      state.balanceFocus = '';
+      import('./balance.js').then((m) => m.mountBalance(stage, session));
+    } else if (state.balanceFocus) {
+      const focus = state.balanceFocus;
+      state.balanceFocus = '';
+      root.dispatchEvent(new CustomEvent('bal-focus', { detail: focus }));
+    }
   } else if (stage) {
     const top = stage.scrollTop;
     stage.innerHTML = view ? stageHtml(view, state) : '<p class="empty">Opening the guild record…</p>';
@@ -189,6 +199,10 @@ function onClick(event) {
   if (button.dataset.class) {
     state.classId = state.classId === button.dataset.class ? '' : button.dataset.class;
     state.tab = 'hunters';
+  }
+  if (button.dataset.balance) {
+    state.tab = 'balance';
+    state.balanceFocus = button.dataset.balance;
   }
   if (button.dataset.creature) {
     state.creature = state.creature === button.dataset.creature ? '' : button.dataset.creature;
@@ -322,7 +336,13 @@ function move(step) {
 
 function onKey(event) {
   const typing = event.target.closest('input, textarea');
+  const balance = state.tab === 'balance' ? document.querySelector('.balance-root') : null;
   if (event.key === 'Escape') {
+    if (balance) {
+      if (typing) typing.blur();
+      else balance.dispatchEvent(new CustomEvent('bal-key', { detail: 'Escape' }));
+      return;
+    }
     if (state.selected) state.selected = '';
     else if (typing) typing.blur();
     paint();
@@ -331,7 +351,8 @@ function onKey(event) {
   if (typing) return;
   if (event.key === '/') {
     event.preventDefault();
-    $('q').focus();
+    if (balance) document.getElementById('bal-q')?.focus();
+    else $('q').focus();
     return;
   }
   if (event.key >= '1' && event.key <= '9') {
@@ -351,11 +372,13 @@ function onKey(event) {
   }
   if (event.key === 'j' || event.key === 'J' || event.key === 'ArrowDown') {
     event.preventDefault();
-    move(1);
+    if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
+    else move(1);
   }
   if (event.key === 'k' || event.key === 'K' || event.key === 'ArrowUp') {
     event.preventDefault();
-    move(-1);
+    if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
+    else move(-1);
   }
 }
 
