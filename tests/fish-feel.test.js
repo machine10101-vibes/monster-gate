@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fishingStatus, nextCast, spotLine, staysOnSpot } from '../src/systems/fishFeel.js';
+
+const gatherSrc = readFileSync(new URL('../src/systems/gather.js', import.meta.url), 'utf8');
 
 const fish = {
   shrimp: { name: 'Shrimp', level: 1, tool: 'net', toolName: 'small net' },
@@ -43,4 +46,6 @@ test('a catch keeps the hunter on a fishing spot until the swim is ready again',
   assert.equal(state.phase, 'cast');
   const stuck = nextCast({ phase: 'settle', sawDown: false, settleT: 2.4 }, 0.2, true);
   assert.equal(stuck.phase, 'cast');
+  assert.match(gatherSrc, /if \(!sp\.ready\) \{\s*if \(staysOnSpot\(s\.kind\)\) this\.settleSpot\(s\);\s*else this\.cancel\(\);/);
+  assert.match(gatherSrc, /if \(staysOnSpot\(s\.kind\)\) this\.settleSpot\(s\);\s*else this\.cancel\(\);/);
 });

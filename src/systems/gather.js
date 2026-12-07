@@ -1079,7 +1079,7 @@ export class Gathering {
         s.struck = true;
         this.caught(s, sp, bx, bz);
       }
-      if (s.u >= 1) {
+      if (s.u >= 1 && s.phase === 'bite') {
         s.struck = false;
         s.phase = 'cast';
         s.u = 0;
@@ -1106,7 +1106,12 @@ export class Gathering {
     const g = this.game;
     const mode = this.gatherMode();
     if (mode === 'online') {
-      if (!sp.ready) { this.cancel(); return; }
+      // The spot is down after a catch. Stay for the next one instead of putting the rod away.
+      if (!sp.ready) {
+        if (staysOnSpot(s.kind)) this.settleSpot(s);
+        else this.cancel();
+        return;
+      }
       this.gatherOnline(s, s.fish?.id);
       return;
     }

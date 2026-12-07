@@ -2462,3 +2462,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - The spot names the cast, the waiting float, the twitch, the haul, and an empty net or a slipped hook, instead of only "Move to stop". A nibble has a small plip, and a bite nudges the camera.
 - The prompt offers only fish this hunter can take, and names the net or reel they still need.
 - Verification: `npm test` 1453/1453; `npm run build` ok; smoke ok. A live fishing session was not driven in a browser.
+- The live site was still the old client: a World 1 catch called `cancel()` and put the rod away. That stay-on-spot change had not been merged. A bite while the spot is down now waits for it to come back instead of stopping.
