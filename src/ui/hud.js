@@ -265,6 +265,13 @@ function appSize() {
   return { w: app.clientWidth || 0, h: app.clientHeight || 0 };
 }
 
+/** How long a toast stays up. Callers pass the time a line needs; it is no longer cut off at 1.5s. */
+export function toastHoldMs(ms) {
+  const asked = Number(ms);
+  const duration = Number.isFinite(asked) ? asked : 1500;
+  return Math.min(8000, Math.max(700, duration));
+}
+
 export class HUD {
   constructor() {
     const $ = (id) => document.getElementById(id);
@@ -486,6 +493,7 @@ export class HUD {
       const meter = frame.querySelector('.' + kind);
       const current = Math.max(0, Math.round(value));
       const label = current + ' / ' + max;
+      if (kind === 'health') meter.classList.toggle('low', max > 0 && value / max <= 0.25);
       if (meter.dataset.value === label) continue;
       meter.dataset.value = label;
       meter.style.setProperty('--meter-fill', clamp(value / (max || 1), 0, 1) * 100 + '%');
@@ -536,6 +544,8 @@ export class HUD {
     this.el.stamina.style.width = (clamp(v / max, 0, 1) * 100).toFixed(1) + '%';
     this.el.stamina.parentElement.setAttribute('aria-valuenow', String(Math.round(v)));
     this.el.stamina.parentElement.setAttribute('aria-valuemax', String(max));
+    // A roll costs more than a swing. The bar changes colour when a roll will not come out.
+    this.el.stamina.parentElement.classList.toggle('low', v < 18);
   }
 
   setQuest(text, n, total) {
@@ -562,7 +572,7 @@ export class HUD {
     this.el.toast.textContent = msg;
     this.el.toast.classList.add('show');
     clearTimeout(this.toastT);
-    const duration = Math.min(1500, Math.max(0, Number(ms) || 1500));
+    const duration = toastHoldMs(ms);
     this.toastT = setTimeout(() => this.el.toast.classList.remove('show'), Math.max(0, duration - 150));
   }
 

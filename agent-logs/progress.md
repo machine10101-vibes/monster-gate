@@ -2317,3 +2317,14 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Edits live on the existing balance document as `spawns: { remove, add }`. An empty edit is omitted, so older documents stay the same shape. World 1 applies them on its next balance read (within a minute): removed posts leave the live list, added posts join it, and a second read with the same edit does not duplicate them. Rift monsters are left alone. Solo roaming packs are unchanged; the tab says so.
 - Out-of-range coordinates are dropped rather than clamped to the world edge. Caps: 800 removals, 200 additions.
 - Verification: `npm test` 1405/1405; `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok. The guild-master screen was not opened in a browser (it needs a master login). No new table.
+- Release: squash-merged as 4eca531a (#461). Pages build `4eca531` is on monstergate.online. World 1 deploy `dep-dcb1uuvlk1mc73c1178g` is live on that commit. Admin edge function version 16 accepts spawn edits.
+
+## 2026-12-07 UTC — Ten combat and pickup improvements
+- Toasts keep the time they ask for (up to 8s). Cave, rift, enchant and found-gear lines were cut off at 1.5s.
+- A dodge now slips blows for the whole 0.42s roll, on the hunter and on World 1. The last 0.04s used to be open.
+- A swing or roll with no stamina says "Out of breath." Holding the button does not stack the line.
+- Health pulses when it is at or under a quarter. The stamina bar turns amber when a roll will not come out.
+- Coins show how much they were. Walking onto a pickup collects it from a step away (1.15), not only from on top of it.
+- A selected monster past attack range reads "Too far".
+- A finisher no longer drops the combo after 0.3s. The next hit has at least 0.42s.
+- Verification: `npm test` 1410/1410; `npm run build` ok. The roll-dodge server test is inside that suite. Browser play of the ten changes was not opened (no signed-in session in this run).

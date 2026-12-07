@@ -21,9 +21,10 @@ test('a monster blow passes through a hunter mid-roll, and lands once the roll i
     srv.world.hurtByMonster(monster, ann, 6, clock + 400);
     assert.ok(ann.hp < 100, 'after the roll the blow lands');
     // The same roll reported again (later in it) does not start a new one.
+    const held = ann.rollUntil;
     clock += 300;
     srv.world.noteRoll(ann, { s: 'roll', t: 0.1 }, { s: 'roll', t: 0.4 });
-    assert.ok(ann.rollUntil <= clock, 'no new invulnerable span from the same roll');
+    assert.equal(ann.rollUntil, held, 'no new invulnerable span from the same roll');
     // Rolling without pause: no more than the budget slips blows.
     let granted = 0;
     for (let i = 0; i < 8; i++) {

@@ -55,8 +55,8 @@ import { CEILING_DENS, CEILING_SPIKES, ceilingCooldown, ceilingOf, inCeilingCham
 
 /** An armor guard is claimed this soon after the blow that fired it (claimGuard), and no more are banked than this. */
 const GUARD_CLAIM_MS = 1500;
-/** A dodge roll's invulnerable span (Player.tryRoll: invuln 0.38 s), the least time between rolls, and a stamina cap. */
-const ROLL_INVULN_MS = 380;
+/** A dodge roll's invulnerable span (Player.tryRoll: the whole 0.42 s roll), the least time between rolls, and a stamina cap. */
+const ROLL_INVULN_MS = 420;
 const ROLL_GAP_MS = 420;
 const ROLL_BUDGET = 5;
 const ROLL_BUDGET_MS = 4000;

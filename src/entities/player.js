@@ -651,14 +651,20 @@ export class Player {
       }
     }
     if (this.game.mmo?.pvpMatchId && (item.kind === 'melee' || item.kind === 'ranged')) {
-      if (this.stamina < 3) return false;
+      if (this.stamina < 3) {
+        this.noteBreath();
+        return false;
+      }
       if (item.kind === 'ranged' && !item.proj && !item.spell && !this.game.progress.drawArrow()) return false;
       const range = item.kind === 'ranged' ? 13 : 4.5;
       if (!this.game.mmo.pvpAttackNearest(range)) return false;
       this.beginAttack(item, item.kind === 'melee' && this.comboT > 0 ? (this.combo + 1) % 3 : 0, true);
       return true;
     }
-    if (this.stamina < 3) return false;
+    if (this.stamina < 3) {
+      this.noteBreath();
+      return false;
+    }
     this.beginAttack(item, this.comboT > 0 ? (this.combo + 1) % 3 : 0, false);
     return true;
   }
@@ -701,9 +707,21 @@ export class Player {
     return false;
   }
 
+  /** A swing or roll that stamina refused. Held attacks must not stack the line. */
+  noteBreath() {
+    const t = this.game?.time || 0;
+    if (this.breathAt != null && t - this.breathAt < 1.1) return;
+    this.breathAt = t;
+    this.game?.hud?.toast?.('Out of breath.', 1100);
+  }
+
   tryRoll(dir) {
     if (this.state === 'gather' && !this.dead) this.game.gather.cancel();
-    if (this.dead || this.state === 'roll' || this.state === 'stagger' || this.stamina < 18) return false;
+    if (this.dead || this.state === 'roll' || this.state === 'stagger') return false;
+    if (this.stamina < 18) {
+      this.noteBreath();
+      return false;
+    }
     if (this.game.mmo?.pvpMatchId && !this.game.mmo.sendPvp('pvp_roll')) return false;
     this.spend(22);
     this.game.gather.train('agility', 6);
@@ -711,7 +729,8 @@ export class Player {
     this.rollDir.copy(dir.lengthSq() > 0.01 ? dir.clone().normalize() : this.facing);
     this.yaw = Math.atan2(this.rollDir.x, this.rollDir.z);
     this.setState('roll', 0.42);
-    this.invuln = 0.38;
+    // The whole roll slips blows. The last frames used to be open (0.38 s inside a 0.42 s roll).
+    this.invuln = 0.42;
     this.rollPuff = 0;
     this.game.audio.evade();
     this.game.fx.dust(this.pos.x, this.pos.y, this.pos.z, 7, 1.8);
@@ -800,7 +819,8 @@ export class Player {
         }
         const chain = this.bufferedAttack && this.attackHit && step && t >= step.cancel;
         if (chain || this.stateT >= this.stateDur) {
-          this.comboT = step ? step.window : 0.45;
+          // Finishers used to close the chain after 0.3 s. Keep at least a short beat to start the next hit.
+          this.comboT = Math.max(0.42, step ? step.window : 0.45);
           const next = this.bufferedAttack;
           this.bufferedAttack = null;
           this.setState('idle');

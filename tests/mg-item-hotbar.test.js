@@ -24,9 +24,10 @@ test('inventory exposes carried items as hotbar assignment choices', () => {
   assert.match(main, /assignHotbarItem\(slot, item, sourceSlot\)/);
 });
 
-test('toast notifications are capped at 1.5 seconds', () => {
+test('toast notifications keep the time they were given, up to 8 seconds', () => {
   assert.match(hud, /toast\(msg, ms = 1500\)/);
-  assert.match(hud, /Math\.min\(1500/);
+  assert.match(hud, /export function toastHoldMs/);
+  assert.match(hud, /Math\.min\(8000, Math\.max\(700, duration\)\)/);
 });
 
 test('equipped gear is drawn immediately in the selected hotbar slot', () => {

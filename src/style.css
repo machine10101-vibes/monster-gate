@@ -378,6 +378,9 @@ body.touch .pet-btn { height: 32px; padding: 0 10px 0 6px; }
   background: linear-gradient(#9dff9a 0 30%, #38d65a 30% 70%, #1f9a3e 70%);
   transition: width 0.08s linear;
 }
+#stamina.low i {
+  background: linear-gradient(#ffe08a 0 30%, #e0a040 30% 70%, #a86a18 70%);
+}
 #stamina u {
   position: absolute;
   inset: 0;

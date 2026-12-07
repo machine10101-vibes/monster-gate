@@ -4075,7 +4075,7 @@ class Game {
         h.z += (dz / (d || 1)) * pull * dt;
         h.y += (P.y + 0.9 - h.y) * Math.min(1, dt * 6);
       }
-      if (k.age > pickupAfter && d < 0.8) {
+      if (k.age > pickupAfter && d < 1.15) {
         if (k.kind === 'lootbag') {
           k.done = true;
           if (k.value) this.addGold(k.value);
@@ -4170,6 +4170,7 @@ class Game {
           k.done = true;
           this.addGold(k.value);
           this.audio.coin();
+          if (k.value) this.hud.floatText(...this.screenOf(P.x, P.y + 2, P.z), '+' + k.value, 'gold');
           this.fx.burst(h.x, h.y, h.z, [0xffd23f, 0xffffff], 5, 2, 0.07, 0.3);
         }
       } else if (k.age > (k.kind === 'gear' || k.kind === 'stack' || k.kind === 'lootbag' ? 180 : 40)) k.done = true;

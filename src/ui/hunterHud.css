@@ -83,6 +83,13 @@ body.mmo-view #hud #top-left {
   width: var(--meter-fill, 0%);
   background: linear-gradient(#bc4d3f, #791e1d);
 }
+.hunter-meter.health.low i {
+  background: linear-gradient(#ff6a62, #9a1818);
+  animation: hp-low 0.7s ease-in-out infinite;
+}
+@keyframes hp-low {
+  50% { filter: brightness(1.45); }
+}
 .hunter-meter.spirit i { background: linear-gradient(#3d92be, #214879); }
 .hunter-meter.fury i { background: linear-gradient(#c27c35, #8a3918); }
 .hunter-meter b { white-space: nowrap; font-variant-numeric: tabular-nums; }

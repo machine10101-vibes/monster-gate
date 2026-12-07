@@ -1,4 +1,5 @@
 import { paintHunterPortrait, paintMonsterPortrait } from './hunterPortrait.js';
+import { AUTO_AIM_RANGE } from '../systems/targeting.js';
 
 /**
  * The target frame: the portrait and health bar of whatever the hunter has clicked, just to the right of the
@@ -124,6 +125,12 @@ export function mountTargetFrame(game) {
       layout(true);
     } else layout();
     if (!shown || shown.ref !== t.ref) paintIdentity(t);
+    if (t.kind === 'monster') {
+      const P = game.player?.pos;
+      const far = P && Math.hypot((t.ref.x || 0) - P.x, (t.ref.z || 0) - P.z) > AUTO_AIM_RANGE;
+      const sub = `Lv ${t.ref.level ?? 1}${far ? ' · Too far' : ''}`;
+      if (subEl.textContent !== sub) subEl.textContent = sub;
+    }
     paintMeter(t);
   };
 
