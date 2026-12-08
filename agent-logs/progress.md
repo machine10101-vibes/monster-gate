@@ -1,5 +1,19 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Colosseum team fights
+
+The sixth pass is live as #481.
+
+- A promoted party leader can keep a 2v2 or 3v3 queue. The queue was checking the first hunter who joined the party, so it cancelled as soon as someone else was leading.
+- A defeated fighter can leave, and a disconnect can drop one fighter, without forfeiting a teammate who is still standing. That hunter returns to where they queued. A later disconnect does not resume them inside the arena.
+- The match ends when nobody from a team is still in it. A hunter who already walked out is not counted as still fighting.
+- A hunter who disconnected still receives the win or the loss when the match ends.
+- A later result updates their record and does not move them again.
+- Attack nearest reaches as far as the equipped bow. A Colosseum shot spends an arrow only after the arena accepts a target.
+- A living hunter who leaves still forfeits the team.
+- Verification: `npm test` 1515/1515, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published. The unpublished second pass (#476) and Group Finder (#474) were left as they are.
+
 ## 2026-12-08 UTC — Mechanics still open after the fifth pass
 
 The fifth pass is live as #480.

@@ -580,7 +580,9 @@ export class World {
       userId: session.userId,
       id: session.id,
       at: this.now(),
-      pose: session.riftReturnPose ? { ...playerView(session), ...session.riftReturnPose } : playerView(session),
+      pose: session.pvpReturnPose
+      ? { ...playerView(session), ...session.pvpReturnPose, hp: session.pvpReturnHp ?? session.hp }
+      : session.riftReturnPose ? { ...playerView(session), ...session.riftReturnPose } : playerView(session),
     });
     return token;
   }

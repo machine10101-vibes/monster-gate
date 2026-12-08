@@ -250,12 +250,14 @@ export class MmoClient {
     return this.sendPvp('pvp_confirm', { proposal_id: this.pvpProposalId, accept: !!accept });
   }
 
-  pvpAttackNearest(maxRange = 4.5) {
+  pvpAttackNearest(maxRange) {
     if(!this.pvpMatchId||!this.game?.player)return false;
+    const held = this.game.items?.[this.game.sel];
+    const reach = maxRange ?? (held?.kind === 'ranged' ? 13 : 4.5);
     const p=this.game.player.pos;
     const target=[...this.nearby.values()].filter(row=>row.zone===`colosseum:${this.pvpMatchId}`&&row.pvp_team!==this.pvpTeam&&!row.pvp_dead)
       .map(row=>({...row,distance:Math.hypot(row.x-p.x,row.z-p.z)})).sort((a,b)=>a.distance-b.distance)[0];
-    if(!target||target.distance>maxRange){this.updatePvpBoard('Move within striking distance of an opponent.');return false;}
+    if(!target||target.distance>reach){this.updatePvpBoard('Move within striking distance of an opponent.');return false;}
     return this.sendPvp('pvp_attack',{target_id:target.id});
   }
 
@@ -604,14 +606,16 @@ export class MmoClient {
       return;
     }
     if (msg.type === 'pvp_match_end') {
-      this.game?.leavePvpArenaFromServer?.(msg);
+      const wasIn = !!this.pvpMatchId;
+      if (wasIn) this.game?.leavePvpArenaFromServer?.(msg);
       this.pvpMatchId = null;
       this.pvpTeam = null;
       this.pvpMode = null;
       this.pvpQueueMode = null;
       if (this.you) { this.you.pvp_rating = msg.rating ?? this.you.pvp_rating; this.you.pvp_wins = msg.wins ?? this.you.pvp_wins; this.you.pvp_losses = msg.losses ?? this.you.pvp_losses; }
       this.game?.syncPvpRank?.();
-      this.updatePvpBoard(msg.won?'Victory — returned to your previous location.':'Match complete — returned to your previous location.');
+      if (!wasIn && msg.reason !== 'left') toast(this.game, msg.won ? 'Victory!' : 'Defeat.', 2600);
+      this.updatePvpBoard(msg.reason === 'left' && wasIn ? 'You left the Colosseum. Your team is still fighting.' : msg.won ? 'Victory — returned to your previous location.' : 'Match complete — returned to your previous location.');
       return;
     }
     if (msg.type === 'party_state') {

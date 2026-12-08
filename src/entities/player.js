@@ -702,9 +702,9 @@ export class Player {
     }
     if (this.game.mmo?.pvpMatchId && (item.kind === 'melee' || item.kind === 'ranged')) {
       if (this.stamina < 3) return this.tellNeed('attack') && false;
-      if (item.kind === 'ranged' && !item.proj && !item.spell && !this.game.progress.drawArrow()) return false;
       const range = item.kind === 'ranged' ? 13 : 4.5;
       if (!this.game.mmo.pvpAttackNearest(range)) return false;
+      if (item.kind === 'ranged' && !item.proj && !item.spell && !this.game.progress.drawArrow()) return false;
       this.beginAttack(item, item.kind === 'melee' && this.comboT > 0 ? (this.combo + 1) % 3 : 0, true);
       return true;
     }
