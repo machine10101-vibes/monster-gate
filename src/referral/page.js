@@ -13,13 +13,16 @@ import { TOKENS, tokenLogoImg } from '../ui/tokenLogos.js';
 import { referralLink, normalizeCode } from './capture.js';
 import { customReferralCodeProblem as codeProblem, REFERRAL_CODE_MAX } from '../../supabase/functions/_shared/referrals.js';
 
-const CHAINS = ['klv', 'cro', 'sol'];
+const CHAINS = ['klv', 'cro', 'sol', 'dash'];
 const WALLET_HINT = {
   klv: 'Klever Wallet extension or app',
   cro: 'MetaMask, Crypto.com Onchain or any Cronos (EVM) wallet',
   sol: 'Phantom, Solflare or any Solana wallet',
+  dash: 'DashPay (copy your receive address)',
 };
-const ADDRESS_HINT = { klv: 'klv1…', cro: '0x…', sol: 'Solana address' };
+const ADDRESS_HINT = { klv: 'klv1…', cro: '0x…', sol: 'Solana address', dash: 'X… (DashPay receive address)' };
+/** DashPay cannot connect to a web page: a DASH payout address is pasted in. */
+const CONNECTABLE = (chain) => chain !== 'dash';
 
 function el(tag, className, text) {
   const n = document.createElement(tag);
@@ -263,6 +266,7 @@ export function mountReferralPage(body, game) {
     };
     const connect = button(current ? 'Change' : 'Connect wallet');
     connect.title = `Connect ${WALLET_HINT[chain]}`;
+    if (!CONNECTABLE(chain)) connect.style.display = 'none';
     connect.onclick = async () => {
       if (busy) return;
       err.textContent = '';

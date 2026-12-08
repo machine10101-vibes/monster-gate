@@ -5,7 +5,8 @@ import { GEAR, WEAPON_LABEL, monsterById } from '../data/catalog.js';
 import { bowXp, isFletchedBow } from '../data/bowyer.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
 import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
-import { smithingDurationMs, startSmithingQueue } from './smithingQueue.js';
+import { smithingDurationMs } from './smithingQueue.js';
+import { ARROWS_PER_STEP, FLETCH_STEP_MS } from '../systems/craftWork.js';
 import { button, el, esc, goodChip, reqPill, tabRow } from './craft.js';
 
 const BOW_KINDS = [['all', 'Every bow'], ['shortbow', 'Short Bows'], ['longbow', 'Long Bows']];
@@ -154,10 +155,12 @@ export function mountFletching(body, game) {
 
     const acts = el('div', 'cf-acts');
     const note = locked ? `Need Fletching ${arrowLevel(metal)}` : cap < 1 ? (heads < 1 ? 'Need arrowheads (Bram\'s forge)' : shafts < 1 ? 'Need shafts (carving knife)' : 'Need feathers') : '';
-    acts.append(
-      button(note || 'Make 1', { go: !note, disabled: !!note, onClick: () => make(metal, wood, false) }),
-      button(cap > 1 ? `Make all (${cap})` : 'Make all', { go: !note && cap > 1, disabled: !!note || cap < 2, onClick: () => make(metal, wood, true) }),
+    const btns = [];
+    btns.push(
+      button(note || 'Make 1', { go: !note, disabled: !!note, onClick: () => make(metal, wood, false, acts, btns) }),
+      button(cap > 1 ? `Make all (${cap})` : 'Make all', { go: !note && cap > 1, disabled: !!note || cap < 2, onClick: () => make(metal, wood, true, acts, btns) }),
     );
+    acts.append(...btns);
     info.appendChild(acts);
     d.appendChild(info);
     root.appendChild(d);
@@ -292,7 +295,7 @@ export function mountFletching(body, game) {
         if (game.player?.dead || cancelQueue) return;
         const before = pr.level('fletching');
         const units = Object.values(g.recipe).reduce((n, a) => n + (a | 0), 0);
-        cancelQueue = startSmithingQueue({
+        cancelQueue = game.workQueue('string', g.id, {
           container: acts,
           label: `Stringing ${g.name}`,
           count: 1,
@@ -332,21 +335,45 @@ export function mountFletching(body, game) {
     return d;
   }
 
-  const make = (metal, shaftId, all) => {
-    const before = game.progress.level('fletching');
-    const n = game.progress.fletchArrows(metal.id, shaftId, all);
-    if (!n) {
+  /**
+   * Fletch arrows behind the timed bar, the hunter working an arrow in their hands meanwhile (Game.workQueue): one
+   * arrow for Make 1, or bundles of up to ARROWS_PER_STEP each FLETCH_STEP_MS for Make all.
+   */
+  const make = (metal, shaftId, all, acts, buttons) => {
+    if (game.player?.dead || cancelQueue) return;
+    const cap = Math.min(game.progress.good(headIdFor(metal.id)), game.progress.good(shaftId), game.progress.good('feather'));
+    const per = all ? ARROWS_PER_STEP : 1;
+    const steps = all ? Math.ceil(cap / per) : Math.min(1, cap);
+    if (steps < 1 || game.progress.level('fletching') < arrowLevel(metal)) {
       game.hud.toast('Fletching needs an arrowhead, a shaft and a feather, and the Fletching level for that metal.', 2600);
       paint();
       return;
     }
-    game.audio.quest();
-    const load = game.progress.data.quiverLoad;
-    const pocket = load?.id === arrowIdFor(metal.id) ? load.n : 0;
-    game.hud.toast(pocket ? `Made ${n} ${metal.name.toLowerCase()} arrows · ${pocket} in the quiver` : `Made ${n} ${metal.name.toLowerCase()} arrows`, 1800);
-    const after = game.progress.level('fletching');
-    if (after > before) game.gather?.levelUp?.('fletching', after);
-    paint();
+    const before = game.progress.level('fletching');
+    let made = 0;
+    const name = metal.name.toLowerCase();
+    cancelQueue = game.workQueue('fletch', metal.id, {
+      container: acts,
+      label: `Fletching ${name} arrows${all ? ` · up to ${per} each` : ''}`,
+      count: steps,
+      durationMs: FLETCH_STEP_MS,
+      buttons,
+      processOne: () => game.progress.fletchArrows(metal.id, shaftId, per) || false,
+      onStep: (_done, _total, n) => {
+        made += n;
+        game.audio.quest();
+        const load = game.progress.data.quiverLoad;
+        const pocket = load?.id === arrowIdFor(metal.id) ? load.n : 0;
+        game.hud.toast(pocket ? `Made ${made} ${name} arrows · ${pocket} in the quiver` : `Made ${made} ${name} arrows`, 1800);
+      },
+      onDone: () => {
+        cancelQueue = null;
+        if (!made) game.hud.toast('Fletching needs an arrowhead, a shaft and a feather, and the Fletching level for that metal.', 2600);
+        const after = game.progress.level('fletching');
+        if (after > before) game.gather?.levelUp?.('fletching', after);
+        paint();
+      },
+    });
   };
 
   paint();

@@ -4,6 +4,7 @@ import { METALS } from '../data/metals.js';
 import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
 import { arrowIdFor, headIdFor } from '../data/fletching.js';
 import { ESSENCE_GRADES } from '../data/enchanting.js';
+import { bottleHeight, paintPotion, potionStyle } from './potionModels.js';
 
 const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
 
@@ -497,22 +498,16 @@ function oreChunk(kind) {
   return [M, 0.045, 11, 0, 11];
 }
 
-/** A glass bottle of brew; the colour and height tell the health potions apart. */
-function potionBottle(brew, rise) {
-  const M = new VoxelModel(12, 16, 12);
-  const body = 5 + rise;
-  for (let y = 0; y < body; y++) {
-    for (let z = 0; z < 12; z++) {
-      for (let x = 0; x < 12; x++) {
-        const d = Math.hypot(x + 0.5 - 6, z + 0.5 - 6);
-        if (d > 3.6 - (y === 0 || y === body - 1 ? 0.8 : 0)) continue;
-        M.set(x, y, z, y > body - 3 ? J(0xe8f2f8, x, y, z, 91, 0.03) : J(brew, x, y, z, 92, 0.06), y <= body - 3);
-      }
-    }
-  }
-  for (let y = body; y < body + 3; y++) for (let z = 5; z < 7; z++) for (let x = 5; x < 7; x++) M.set(x, y, z, 0xdde8f0);
-  for (let z = 5; z < 7; z++) for (let x = 5; x < 7; x++) M.set(x, body + 3, z, 0x8a5a30);
-  return [M, 0.07, 6, 0, 6];
+/**
+ * A potion as a carried or dropped good (and its bag picture): the bottle from src/world/potionModels.js with its
+ * glass painted as pale, brew-tinted voxels, since goods are drawn as voxels only.
+ */
+function potionBottle(kind) {
+  const res = 2;
+  const half = 5 * res + 1;
+  const M = new VoxelModel(half * 2 + 1, Math.ceil(bottleHeight(potionStyle(kind)) * res) + 2, half * 2 + 1);
+  paintPotion((a, b, h, c, glow) => M.set(half + a, h, half - 1 - b, c, glow), kind, { res, glass: 'voxel' });
+  return [M, 0.035, half, 0, half];
 }
 
 /** Two crossed bones: what every monster leaves behind. */
@@ -1154,9 +1149,9 @@ const GOODS_MODELS = {
   ...Object.fromEntries(SPECIAL_ORE_LIST.map((ore) => [ore.ore, () => oreChunk(ore.id)])),
   coal: () => oreChunk('coal'),
   bones: bonesModel,
-  potion_medium: () => potionBottle(0xff8a2a, 1),
-  potion_large: () => potionBottle(0xd45cff, 2),
-  potion_great: () => potionBottle(0xffd23f, 3),
+  potion_medium: () => potionBottle('potion_medium'),
+  potion_large: () => potionBottle('potion_large'),
+  potion_great: () => potionBottle('potion_great'),
   shrimp: shrimpModel,
   trout: troutModel,
   pikeminnow: pikeMinnowModel,
@@ -1201,10 +1196,10 @@ const GOODS_MODELS = {
   oak_logs: () => logStack('oak'),
   maple_logs: () => logStack('maple'),
   ...Object.fromEntries(Object.keys(WOOD).filter((k) => !['birch', 'oak', 'maple'].includes(k)).map((k) => [`${k}_logs`, () => logStack(k)])),
-  bloodthorn_sap: () => potionBottle(0x9a1020, 1),
-  ...Object.fromEntries(METALS.map((m) => [m.barId, () => tintBar(m.theme.plateHi, m.theme.plateLo)])),
+  bloodthorn_sap: () => potionBottle('bloodthorn_sap'),
+  ...Object.fromEntries(METALS.map((m) => [m.barId, () => ingot(m)])),
   ...Object.fromEntries(METALS.flatMap((m) => [
-    [headIdFor(m.id), () => arrowHead(m.theme.plateHi)],
+    [headIdFor(m.id), () => arrowHead(m.theme.plateHi, m.theme.plateLo)],
     [arrowIdFor(m.id), () => ironArrow(m.theme.plateHi, m.theme.plateLo)],
   ])),
   feather,
@@ -1238,21 +1233,122 @@ function trophyPouch() {
   return [M, 0.055, 8, 0, 7];
 }
 
-function tintBar(hi, lo) {
-  const M = new VoxelModel(22, 8, 8);
-  M.box(1, 2, 2, 20, 6, 6, (x, y, z) => J(y === 5 ? hi : y === 2 ? lo : mix(hi, lo, 0.45), x, y, z, 4, 0.05));
-  M.box(1, 3, 3, 20, 5, 5, mix(hi, lo, 0.35));
-  return [M, 0.05, 11, 0, 4];
+/**
+ * A cast ingot: a tapered block with bevelled edges, a poured top with shrink pits along its spine, sides darkening
+ * to the foot, bright rims where the light catches, and the smith's stamp sunk in the top. Rune bars carry glowing
+ * runes in the stamp; dragonite smoulders through cracks in its top.
+ */
+function ingot(metal) {
+  const t = metal.theme;
+  const hi = t.plateHi;
+  const lo = t.plateLo;
+  const mid = t.plate ?? mix(hi, lo, 0.5);
+  const L = 20;
+  const W = 6;
+  const H = 8;
+  const M = new VoxelModel(L * 2 + 2, H + 1, W * 2 + 2);
+  const seed = 40 + metal.id.length * 7;
+  const stamp = (x, z) => Math.abs(x + 0.5) <= 5 && Math.abs(z + 0.5) <= 2.2;
+  const mark = (x, z) => {
+    // The stamp's raised mark: a bar between two dots, the same on every bar of a metal, turned by its rank.
+    const k = METALS.indexOf(metal);
+    const xx = x + 0.5;
+    const zz = z + 0.5;
+    if (k % 2 === 0) return (Math.abs(zz) < 0.6 && Math.abs(xx) < 2.6) || (Math.abs(zz) < 0.6 && Math.abs(Math.abs(xx) - 4) < 0.6);
+    return (Math.abs(xx) < 0.6 && Math.abs(zz) < 1.6) || (Math.abs(zz) < 0.6 && Math.abs(Math.abs(xx) - 2.5) < 0.6);
+  };
+  for (let y = 0; y < H; y++) {
+    const f = y / (H - 1);
+    const hl = L - 0.5 - 3.5 * f;
+    const hw = W - 0.3 - 1.6 * f;
+    for (let z = -W; z < W; z++) {
+      for (let x = -L; x < L; x++) {
+        const dx = hl - Math.abs(x + 0.5);
+        const dz = hw - Math.abs(z + 0.5);
+        if (dx < 0 || dz < 0) continue;
+        const rim = y === H - 1 || y === 0;
+        if (dx + dz < (rim ? 1.6 : 0.9)) continue;
+        const top = y === H - 1;
+        if (top && stamp(x, z) && !mark(x, z)) continue;
+        let c;
+        if (top) {
+          // The poured face: bright, with a grain across it, shrink pits down its spine and bright rims.
+          const pit = Math.abs(z + 0.5) < 1.2 && hash3(x, y, z, seed) > 0.82;
+          c = pit ? shade(mid, 0.78) : mix(hi, mid, 0.18 + 0.18 * hash3(x >> 1, 0, z, seed + 1));
+          if (dx < 1.4 || dz < 1.4) c = mix(hi, 0xffffff, 0.22);
+          if (stamp(x, z)) c = mix(hi, 0xffffff, 0.35);
+        } else if (y === H - 2 && stamp(x, z)) {
+          c = shade(lo, 0.62);
+        } else {
+          // The sides: lit near the top, darkening toward the foot; the ends a shade darker than the long sides.
+          c = mix(lo, mid, 0.25 + 0.75 * f);
+          // A soft band of reflected light along the long sides.
+          if (y >= H - 4 && y <= H - 3 && dx > 3) c = mix(c, hi, 0.3);
+          if (dx < 1.1) c = shade(c, 0.86);
+          if (y === H - 2 && (dx < 1.2 || dz < 1.2)) c = mix(c, hi, 0.45);
+        }
+        let glow = false;
+        if (metal.id === 'rune' && top && stamp(x, z)) {
+          c = 0xd8c8ff;
+          glow = true;
+        }
+        if (metal.id === 'dragonite' && top && !stamp(x, z) && Math.abs(Math.sin(x * 0.7 + z * 1.3)) < 0.12 && hash3(x, 0, z, seed + 3) > 0.35) {
+          c = 0xff7a1a;
+          glow = true;
+        }
+        M.set(x + L + 1, y, z + W + 1, glow ? c : J(c, x, y, z, seed + 2, 0.035), glow);
+      }
+    }
+  }
+  return [M, 0.025, L + 1, 0, W + 1];
 }
 
-function arrowHead(metal = 0xb7c0c8) {
-  const M = new VoxelModel(14, 8, 8);
-  for (let x = 2; x <= 11; x++) {
-    const w = x < 8 ? 1 : Math.max(0, 11 - x);
-    for (let y = 3 - w; y <= 4 + w; y++) M.set(x, y, 4, J(metal, x, y, 4, 5, 0.04));
+/**
+ * An arrowhead, socket to point along x, matching the head on a fletched arrow (ironArrow below and the flying arrow
+ * in src/systems/arrowMesh.js): a hollow socket collar with a bright binding ring, a short neck, a flat leaf
+ * broadhead with honed bright edges and point, a raised spine down the middle, and two barbs swept back from the
+ * blade's shoulders past the socket.
+ */
+function arrowHead(metal = 0xb7c0c8, metalLo = null) {
+  const lo = metalLo ?? shade(metal, 0.62);
+  const hi = mix(metal, 0xffffff, 0.5);
+  const M = new VoxelModel(36, 22, 8);
+  const cy = 10;
+  const cz = 3;
+  // Socket: a square collar of darker metal, hollow at the back where the shaft goes in.
+  M.box(2, cy - 2, cz - 1, 11, cy + 4, cz + 3, (x, y, z) => J(y === cy + 3 ? mix(lo, metal, 0.4) : lo, x, y, z, 5, 0.05));
+  M.carve(2, cy - 1, cz, 4, cy + 3, cz + 2);
+  M.box(3, cy - 1, cz, 4, cy + 3, cz + 2, 0x16171a);
+  // A bright binding ring and a rivet through the collar.
+  M.box(8, cy - 2, cz - 1, 10, cy + 4, cz + 3, (x, y, z) => J(mix(metal, hi, 0.3), x, y, z, 4, 0.04));
+  M.set(5, cy + 3, cz + 1, hi);
+  // The neck narrows from the socket into the blade.
+  M.box(11, cy - 1, cz, 13, cy + 3, cz + 2, lo);
+  // The blade: a leaf, widest a third of the way along, two voxels thick; honed edges and the point catch the light.
+  const half = [3, 4, 5, 6, 7, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0];
+  const x0 = 13;
+  for (let i = 0; i < half.length; i++) {
+    const x = x0 + i;
+    const w = half[i];
+    const tip = i >= half.length - 3;
+    for (let y = cy - w; y < cy + 2 + w; y++) {
+      const out = Math.min(y - (cy - w), cy + 1 + w - y);
+      const c = tip || out === 0 ? hi : out === 1 ? mix(metal, hi, 0.28) : J(metal, x, y, cz, 5, 0.04);
+      M.box(x, y, cz, x + 1, y + 1, cz + 2, c);
+    }
+    // The raised spine: one voxel proud on either face, down the middle of the blade.
+    if (i < half.length - 2) for (const z of [cz - 1, cz + 2]) M.box(x, cy, z, x + 1, cy + 2, z + 1, i < 2 ? lo : mix(metal, hi, 0.35));
   }
-  M.box(1, 3, 3, 3, 5, 5, 0x6a4328);
-  return [M, 0.06, 7, 0, 4];
+  // Barbs: from the blade's shoulders, swept back past the socket.
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 5; k++) {
+      const x = x0 + 1 - k;
+      // Two voxels deep, so each step of the sweep shares a face with the last and the barb reads as one spur.
+      const y = s < 0 ? cy - 4 - Math.ceil(k * 0.6) : cy + 4 + Math.ceil(k * 0.6);
+      M.box(x, y, cz, x + 1, y + 2, cz + 2, (bx, by) => (k === 4 || by === (s < 0 ? y : y + 1) ? mix(lo, hi, 0.45) : lo));
+    }
+  }
+  return [M, 0.034, 18, 0, 4];
 }
 
 function arrowShaft(kind = 'birch') {

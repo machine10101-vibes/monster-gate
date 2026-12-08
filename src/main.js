@@ -101,11 +101,13 @@ import { onEnchantHit, refreshEnchants, tickEnchants } from './systems/enchantin
 import { DISENCHANT_MS, DISENCHANT_POSE_S, gearLevel } from './data/disenchant.js';
 import { ESSENCE_BY_ID, essenceGrade } from './data/enchanting.js';
 import { disenchantAnim, disenchantBurst, disenchantGradeOf } from './systems/disenchantFx.js';
+import { isWorkAnim, workAnim } from './systems/craftWork.js';
 import { wornEnchantIds } from './net/hunterFx.js';
 import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
 import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
+import { tickBuryGraves } from './systems/buryFx.js';
 import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
@@ -4217,7 +4219,9 @@ class Game {
     this.audio.hurt();
     this.hitstop(0.15);
     this.cancelBury();
+    this.cancelStationJob();
     this.cancelDisenchant();
+    this.stopWork();
     this.clearFaint();
     // Let the hunter be seen falling first, then fade the world behind the faint card.
     this.faintShowT = setTimeout(() => this.showFaint(), FAINT_FALL_MS);
@@ -5308,6 +5312,22 @@ class Game {
       this.hud.toast('You are already burying bones.', 1200);
       return 0;
     }
+    const p = this.player;
+    if (this.stationJob || this.work || (p.state !== 'idle' && p.state !== 'move')) {
+      this.hud.toast('You cannot bury bones right now.', 1200);
+      return 0;
+    }
+    if (this.world?.isWater?.(p.pos.x, p.pos.z) || p.wading) {
+      this.hud.toast('You need dry ground to bury bones.', 1400);
+      return 0;
+    }
+    // Down on one knee, hands free: the burial is a gather pose (src/systems/buryFx.js) every screen draws.
+    p.setHeld(null);
+    p.beginGather('bury', p.pos.x, p.pos.z, p.yaw);
+    p.gatherGo = null;
+    p.gatherReady = true;
+    p.gAnim = { name: 'bury', u: 0 };
+    this.buryAnim = { t0: Date.now(), stepMs: smithingDurationMs() };
     let buried = 0;
     this.buryCancel = startSmithingQueue({
       container: this.actionHost(),
@@ -5321,18 +5341,40 @@ class Game {
       },
       onDone: () => {
         this.buryCancel = null;
+        this.endBuryPose();
         if (buried > 1) this.hud.toast(`You buried ${buried} bones.`, 1400);
       },
     });
     return n;
   }
 
-  /** One bone goes into the ground: dirt, a pop, Spirit experience. False when it cannot. */
+  /** Each frame of a burial: where the hunter is in burying the current bone, for their pose and World 1. */
+  tickBuryPose() {
+    const b = this.buryAnim;
+    const p = this.player;
+    if (!b || !this.buryCancel) return;
+    // Anything that took the hunter out of the kneel (a gather, a hit, a roll, death) stops the burial.
+    if (!p || p.dead || p.state !== 'gather' || p.gAnim?.name !== 'bury') {
+      this.cancelBury();
+      return;
+    }
+    const step = Math.max(1, b.stepMs);
+    p.gAnim.u = Math.min(0.999, ((Date.now() - b.t0) % step) / step);
+  }
+
+  /** The hunter gets up from the grave and takes their weapon back. */
+  endBuryPose() {
+    this.buryAnim = null;
+    const p = this.player;
+    if (p?.gAnim?.name !== 'bury') return;
+    p.endGather();
+    p.setHeld(this.items?.[this.sel]?.held || null);
+  }
+
+  /** One bone goes into the ground (the grave, dirt and spirit are drawn by the burial pose): Spirit experience. */
   buryOneBone() {
     const bones = GOODS.bones;
     if (!bones || !this.player || this.player.dead || !this.progress.takeGood('bones', 1)) return false;
-    const P = this.player.pos;
-    this.fx.burst(P.x, P.y + 0.15, P.z, [0x7a5a3a, 0x9a7a4a, 0xeae0c8], 10, 1.6, 0.07, 0.5);
     this.audio.pop?.();
     this.gather.train('spirit', bones.bury, true);
     this.itemsChanged();
@@ -5340,10 +5382,98 @@ class Game {
     return true;
   }
 
-  /** Stops a bone burial that is under way (the hunter fainted). */
+  /** Stops a bone burial that is under way (the hunter moved, was hit or fainted). */
   cancelBury() {
-    this.buryCancel?.();
+    const stop = this.buryCancel;
     this.buryCancel = null;
+    stop?.();
+    this.endBuryPose();
+  }
+
+  /**
+   * Work at the anvil or the forge, one piece or bar per timed bar. The bar sits on the screen, not in the menu, so
+   * the work goes on when the menu is closed; the hunter stands at the station hammering (anvil) or working the
+   * bellows (forge), a gather pose every screen draws (src/systems/stationFx.js). Moving off, a hit, a roll or
+   * fainting stops it. `kind` is 'smith' or 'smelt'; the rest is what startSmithingQueue takes. False when refused.
+   */
+  runStationJob({ kind, spot, label, count, durationMs, buttons = [], processOne, onStep, onDone }) {
+    const p = this.player;
+    if (!p || p.dead || !count) return false;
+    if (this.stationJob || this.buryCancel) {
+      this.hud.toast(this.stationJob ? `You are already ${this.stationJob.kind === 'smelt' ? 'smelting' : 'smithing'}.` : 'You are burying bones.', 1400);
+      return false;
+    }
+    if (this.work) {
+      this.hud.toast('Finish the work in your hands first.', 1400);
+      return false;
+    }
+    if (p.state !== 'idle' && p.state !== 'move') {
+      this.hud.toast('Finish what you are doing first.', 1200);
+      return false;
+    }
+    const face = spot ? Math.atan2(spot.x - p.pos.x, spot.z - p.pos.z) : p.yaw;
+    p.setHeld(kind === 'smith' ? 'smithhammer' : null);
+    p.beginGather(kind, p.pos.x, p.pos.z, face);
+    p.gatherGo = null;
+    p.gatherReady = true;
+    p.gAnim = { name: kind, u: 0 };
+    const job = { kind, spot, t0: Date.now(), stepMs: Math.max(1, durationMs), cancel: null };
+    this.stationJob = job;
+    job.cancel = startSmithingQueue({
+      container: this.actionHost(),
+      label,
+      count,
+      durationMs,
+      buttons,
+      processOne,
+      onStep: (done, total, result) => {
+        job.t0 = Date.now();
+        try { onStep?.(done, total, result); } catch { /* the menu that asked may be gone */ }
+      },
+      onDone: (done) => {
+        if (this.stationJob === job) this.stationJob = null;
+        this.endStationPose(kind);
+        try { onDone?.(done); } catch { /* the menu that asked may be gone */ }
+      },
+    });
+    return true;
+  }
+
+  /** Each frame of station work: the share of the current piece done (for World 1), or a stop if the pose broke. */
+  tickStationPose() {
+    const job = this.stationJob;
+    const p = this.player;
+    if (!job) return;
+    const away = !!p && !!job.spot && Math.hypot(p.pos.x - job.spot.x, p.pos.z - job.spot.z) > 5.2;
+    if (!p || p.dead || p.state !== 'gather' || p.gAnim?.name !== job.kind || away) {
+      this.cancelStationJob();
+      return;
+    }
+    p.gAnim.u = Math.min(0.999, (Date.now() - job.t0) / job.stepMs);
+  }
+
+  /** The hunter steps back from the station and takes their weapon back. */
+  endStationPose(kind) {
+    const p = this.player;
+    if (p?.gAnim?.name !== kind) return;
+    p.endGather();
+    p.setHeld(this.items?.[this.sel]?.held || null);
+  }
+
+  /** Stops work at the anvil or forge (the hunter walked off, was hit or fainted). */
+  cancelStationJob() {
+    const job = this.stationJob;
+    if (!job) return;
+    this.stationJob = null;
+    job.cancel?.();
+    this.endStationPose(job.kind);
+    this.hud.toast(job.kind === 'smelt' ? 'You stop smelting.' : 'You stop smithing.', 1200);
+  }
+
+  /** Any kneel or station pose that runs without a gather session (Gathering.cancel calls this). */
+  cancelPoseJob() {
+    if (this.buryCancel) this.cancelBury();
+    if (this.stationJob) this.cancelStationJob();
   }
 
   /**
@@ -5424,6 +5554,53 @@ class Game {
       p.castT = 0;
       this.mmo?.sendCombatPose?.();
     }
+  }
+
+  /**
+   * Crafting in the hunter's hands (carving, fletching, stringing a bow): the work's looping pose and props
+   * (src/systems/craftWork.js), kept going by Player.keepWork while `this.work` is set. Other screens see it with
+   * the hunter's act.
+   */
+  startWork(base, what = '') {
+    const anim = workAnim(base, what);
+    this.work = { anim };
+    this.player?.keepWork?.(this);
+    return anim;
+  }
+
+  /** The work stopped (its bar filled, it was cancelled or the window closed): the pose eases out. */
+  stopWork(anim = '') {
+    if (!this.work || (anim && this.work.anim !== anim)) return;
+    this.work = null;
+    const p = this.player;
+    if (p && isWorkAnim(p.castAnim) && p.castT > 0.3) {
+      p.castT = 0.3;
+      this.mmo?.sendCombatPose?.();
+    }
+  }
+
+  /**
+   * A timed bar (startSmithingQueue) with the hunter working at it in the world. Same options; returns the cancel,
+   * which also ends the pose.
+   */
+  workQueue(base, what, opts) {
+    // One job at a time: not while hammering, smelting or burying (runStationJob, buryBones).
+    if (this.stationJob || this.buryCancel) {
+      this.hud.toast(this.stationJob ? 'Finish the work at the station first.' : 'You are burying bones.', 1400);
+      return null;
+    }
+    const anim = this.startWork(base, what);
+    const cancel = startSmithingQueue({
+      ...opts,
+      onDone: (done) => {
+        this.stopWork(anim);
+        opts.onDone?.(done);
+      },
+    });
+    return () => {
+      cancel();
+      this.stopWork(anim);
+    };
   }
 
   /** The on-screen home of timed action bars that run outside a menu (burying bones). */
@@ -6466,6 +6643,9 @@ class Game {
     this.updateStorage();
     this.updatePortals();
     updateGatherSites(this.world, dt, t, this);
+    this.tickBuryPose();
+    this.tickStationPose();
+    tickBuryGraves(dt);
     this.gather.update(dt);
     const near = this.ambient.npcs.some((n) => n.near) || this.waygateNear || this.portalNear || this.forgeNear || this.smithyNear || this.alchemyNear || this.marketNear || this.storageNear || this.colosseumNear || !!this.gather.near || this.gather.active || !!this.nearestBody(BODY_RANGE);
     this.hud.setTalkVisible(near && this.input.touch);

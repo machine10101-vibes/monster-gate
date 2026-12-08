@@ -1061,7 +1061,10 @@ export class Progress {
     return n * SHAFTS_PER_LOG;
   }
 
-  /** One matching arrowhead, one shaft and one feather become one arrow. The quiver tops itself up. */
+  /**
+   * One matching arrowhead, one shaft and one feather become one arrow. `all`: true for as many as the bag allows, a
+   * number for up to that many, false for one. The quiver tops itself up.
+   */
   fletchArrows(metalId, shaftId, all = false) {
     const metal = METALS.find((m) => m.id === metalId);
     if (!metal || !SHAFT_IDS.includes(shaftId) || this.level('fletching') < arrowLevel(metal)) return 0;
@@ -1069,7 +1072,7 @@ export class Progress {
     const arrow = arrowIdFor(metalId);
     const cap = Math.min(this.good(head), this.good(shaftId), this.good('feather'));
     let n = 0;
-    const want = all ? cap : Math.min(1, cap);
+    const want = all === true ? cap : Math.min(Math.max(1, Math.floor(Number(all) || 1)), cap);
     while (n < want) {
       const goods = {
         [head]: -(n + 1),

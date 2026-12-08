@@ -5,7 +5,7 @@ import { headIdFor } from '../data/fletching.js';
 import { isFletchedBow } from '../data/bowyer.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
 import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
-import { smithingDurationMs, startSmithingQueue } from './smithingQueue.js';
+import { smithingDurationMs } from './smithingQueue.js';
 import { button, el, esc, goodChip, reqPill } from './craft.js';
 
 /**
@@ -72,15 +72,12 @@ export function mountForge(body, game) {
   // Filter choices last while the game runs, so reopening the forge comes back to the same list.
   const st = (game._forgeView ||= { q: '', cat: 'all', kind: 'all', source: 'all', monster: 'all', show: 'can', sort: 'best', pick: null, limit: PAGE });
   let stopView = null;
-  let cancelQueue = null;
   // Card picks and "Show more" rebuild the panel. Keep the list scrolled unless the filters themselves changed.
   let keepScroll = false;
 
   const stopAll = () => {
     stopView?.();
     stopView = null;
-    cancelQueue?.();
-    cancelQueue = null;
   };
 
   const status = (g) => {
@@ -358,11 +355,13 @@ export function mountForge(body, game) {
     if (f) game.fx.burst(f.x + 0.4, f.y + 1.1, f.z, [0xff8a1e, 0xffd27a, 0xffffff], 16, 3.5, 0.09, 0.8, 6, 2);
   };
 
+  // The work runs on the hunter at the anvil, not in this menu: closing the menu leaves it going (Game.runStationJob).
   const runQueue = (container, label, count, units, buttons, processOne, onDone) => {
     if (game.player?.dead) return;
-    if (cancelQueue || !count) return;
-    cancelQueue = startSmithingQueue({
-      container,
+    if (game.stationJob || !count) return;
+    game.runStationJob({
+      kind: 'smith',
+      spot: game._forgeSpot || game.world.forge,
       label,
       count,
       durationMs: smithingDurationMs(units),
@@ -370,7 +369,6 @@ export function mountForge(body, game) {
       processOne,
       onStep: spark,
       onDone: (done) => {
-        cancelQueue = null;
         if (done) onDone?.(done);
         else {
           game.hud.toast('Forging could not finish. Check bars, Smithing level and bag space.', 3200);
@@ -427,7 +425,7 @@ export function mountForge(body, game) {
       const lock = pr.craftLock(g);
       const b = button(lock ? s.label : `Forge ${g.name}`, { go: !lock, disabled: !!lock });
       b.onclick = () => {
-        if (cancelQueue) return;
+        if (game.stationJob) return;
         const before = pr.level('smithing');
         // A legendary sword takes a whole hoard of parts: its forging is long, but not counted out part by part.
         const bars = g.legend ? LEGEND_FORGE_UNITS : Object.values(g.recipe).reduce((n, a) => n + (a | 0), 0);
@@ -492,7 +490,7 @@ export function mountForge(body, game) {
     info.appendChild(rec);
     const acts = el('div', 'cf-acts');
     const make = (all) => {
-      if (cancelQueue) return;
+      if (game.stationJob) return;
       const count = all ? bars : Math.min(1, bars);
       runQueue(acts, `Forging ${h.metal.name.toLowerCase()} arrowheads`, count, 1, [...acts.querySelectorAll('button')], () => pr.forgeHeads(h.metal.id, false), (done) => {
         game.audio.quest();

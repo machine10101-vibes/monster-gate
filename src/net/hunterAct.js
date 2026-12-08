@@ -10,13 +10,15 @@ export const ACT_STATES = ['idle', 'attack', 'roll', 'dead', 'stagger', 'use', '
 export const WARP_JUMP = 16;
 const STATE_SET = new Set(ACT_STATES);
 const KIND = /^[a-z0-9_-]{1,24}$/;
-const GATHER_ANIMS = new Set(['mine', 'chop', 'light', 'cook', 'net', 'cast', 'wait', 'bite']);
+const GATHER_ANIMS = new Set(['mine', 'chop', 'light', 'cook', 'net', 'cast', 'wait', 'bite', 'bury', 'smith', 'smelt']);
 
 const num = (v, lo, hi, d = 0) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
 };
 const r2 = (v) => Math.round(v * 100) / 100;
+/** Casts that last as long as work in the hands does (Game.startWork, Game.disenchantPiece). */
+const HELD_CAST = /^(carve|fletch|string|disenchant)/;
 const kind = (v) => (typeof v === 'string' && KIND.test(v) ? v : null);
 
 /**
@@ -218,6 +220,14 @@ export function applyAct(p, act, hooks = {}) {
     p.castAnim = act.ca;
     p.castT = act.ct;
     p.castDur = act.cd || act.ct;
+  } else if (HELD_CAST.test(p.castAnim || '') && p.castT > 0) {
+    // Work held in the hands (crafting, disenchanting) follows the hunter's own screen: topped up while it runs,
+    // and let go as soon as they stop, instead of playing out the rest of the cast.
+    if (!act.ca) p.castT = Math.min(p.castT, 0.3);
+    else if (act.ca === p.castAnim && Math.abs(act.ct - p.castT) > 0.4) {
+      p.castT = act.ct;
+      p.castDur = act.cd || p.castDur;
+    }
   }
   if (act.lp) {
     p.leapArm = !!act.lp[0];

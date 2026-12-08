@@ -150,38 +150,38 @@ const ART = {
   ],
   potion: [
     '................',
-    '.......bb.......',
-    '.......bb.......',
-    '......lggl......',
-    '.......gg.......',
-    '......rrrr......',
-    '.....rrwrrr.....',
-    '....rrwrrrrR....',
-    '....rrrrrrrR....',
-    '....rrrrrrRR....',
-    '.....rrrrRR.....',
-    '......RRRR......',
-    '................',
-    '................',
-    '................',
+    '.......BB.......',
+    '......BbbB......',
+    '......bbbb......',
+    '.....LlllLL.....',
+    '......atta......',
+    '......ufFI......',
+    '.....uffffI.....',
+    '....uwrrrrRI....',
+    '...iwrrrwrrRI...',
+    '...iwrrrrrrRI...',
+    '...irrrrrrRRI...',
+    '...IrrrrrRRKI...',
+    '....IRRRRKKI....',
+    '.....IIIIII.....',
     '................',
   ],
   manapotion: [
-    '................',
-    '.......bb.......',
-    '.......bb.......',
-    '......lggl......',
-    '.......gg.......',
-    '......cccc......',
-    '.....ccwccc.....',
-    '....ccwccccC....',
-    '....cccccccC....',
-    '....ccccccCC....',
-    '.....ccccCC.....',
-    '......CCCC......',
-    '................',
-    '................',
-    '................',
+    '.......BB.......',
+    '......jBBj......',
+    '......jjjj......',
+    '.....LlllLL.....',
+    '......ufFI......',
+    '......ufFI......',
+    '.....iwccCI.....',
+    '.....iwccCI.....',
+    '....iwcccccI....',
+    '....iwccwcCI....',
+    '...iwcccccCCI...',
+    '...iwcccccCCI...',
+    '...IccccccCJI...',
+    '....ICCCCJJI....',
+    '.....IIIIII.....',
     '................',
   ],
   torch: [
@@ -1477,15 +1477,61 @@ ART.firemaking = draw((p, line) => {
   p(9, 7, 'O');
 });
 
-/** The larger health potions share the small bottle's shape in their own colours: orange, pink, then gold with a sparkle. */
-function tintRows(rows, map, sparks = []) {
-  const out = rows.map((row) => [...row].map((ch) => map[ch] || ch));
-  for (const [x, y, ch] of sparks) out[y][x] = ch;
-  return out.map((r) => r.join(''));
-}
-ART.potion_medium = tintRows(ART.potion, { r: 'o', R: 'O' });
-ART.potion_large = tintRows(ART.potion, { r: 'q', R: 'p' }, [[3, 6, 'w']]);
-ART.potion_great = tintRows(ART.potion, { r: 'y', R: 'Y', w: 'h' }, [[3, 5, 'w'], [12, 7, 'w'], [11, 4, 'h']]);
+/** The larger health potions each have their own bottle, matching the 3D ones (src/world/potionModels.js). */
+ART.potion_medium = [
+  '................',
+  '.......BB.......',
+  '......BbbB......',
+  '.....LlllLL.....',
+  '......KKKK......',
+  '......ufFI......',
+  '....uuffffII....',
+  '...uwoooooOOI...',
+  '..iwooowoooOOI..',
+  '..iwooooooooOI..',
+  '..iwoooooooOOI..',
+  '..IoooooooOOWI..',
+  '...IOOOOOOWWI...',
+  '....IIIIIIII....',
+  '................',
+  '................',
+];
+ART.potion_large = [
+  '.......BB.......',
+  '......BbbB......',
+  '.....LlllLL.....',
+  '......atta......',
+  '......ufFI......',
+  '....iuffffFI....',
+  '...iuffffffFI...',
+  '...iwppppppPI...',
+  '...iwppwpppPI...',
+  '...iwttttttPI...',
+  '...iwtPPPPtPI...',
+  '...iwttttttPI...',
+  '...ipppppPPnI...',
+  '...IPPPPPPnnI...',
+  '...IIIIIIIIII...',
+  '................',
+];
+ART.potion_great = [
+  '..h....KK.......',
+  '......KbbK......',
+  '.....LlllLL.....',
+  '.....NhHhHN.....',
+  '......ufFI......',
+  '....uuffffIIw...',
+  '...uwyyyyyyYI...',
+  '..iwyyhyyyyyYI..',
+  '..iwyyNccNyyYI..',
+  '..iwyyNcuNyyYI..',
+  '..iwyyyNNyyyYI..',
+  '..IyyyyyyyYYNI..',
+  '...IYYYYYYNNI...',
+  '....IIIIIIII....',
+  '................',
+  '................',
+];
 
 export function iconCanvas(name) {
   if (!cache[name]) cache[name] = make(ART[name] || ART.empty);

@@ -250,7 +250,13 @@ export class Gathering {
 
   cancel(silent = true) {
     const s = this.session;
-    if (!s) return;
+    if (!s) {
+      // Kneeling over a grave (Game.buryBones) and working at the anvil or forge (Game.runStationJob) are gather
+      // poses without a gather session: moving, rolling or a hit stops them the same way.
+      const pose = this.game.player?.gAnim?.name;
+      if (pose === 'bury' || pose === 'smith' || pose === 'smelt') this.game.cancelPoseJob?.();
+      return;
+    }
     this.session = null;
     this.bobber.visible = false;
     this.line.visible = false;

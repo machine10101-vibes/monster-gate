@@ -13,7 +13,8 @@ import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWea
 import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
-import { skillPose, samplePose } from './skillPoses.js';
+import { skillPose, samplePose, sampleCycle } from './skillPoses.js';
+import { WORK_HOLD_S, WORK_REFRESH_S, aimWork, isWorkAnim, tickWorkFx } from '../systems/craftWork.js';
 import { disenchantGradeOf, tickDisenchantFx } from '../systems/disenchantFx.js';
 import { gait, gaitRate } from './hunterGait.js';
 import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExtension, supportReach } from './hunterElbows.js';
@@ -21,6 +22,8 @@ import { mitigatedDamage } from '../data/combatStats.js';
 import { scaleHeal } from '../data/healing.js';
 import { chainAttack, landPunch, staminaDeny, swingBufferReady } from '../systems/huntFeel.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
+import { BURY_AT, buryStage, tickBury } from '../systems/buryFx.js';
+import { STRIKE_AT, tickStation } from '../systems/stationFx.js';
 
 const R = 0.32;
 const TAU = Math.PI * 2;
@@ -301,9 +304,32 @@ export class Player {
       if (this.state === 'attack' && this.heldKind !== weapon) this.showHeld(weapon);
       return;
     }
-    if (this.shielding) return;
+    // Hands busy at crafting: the weapon stays put (out of sight) until the work ends.
+    if (this.shielding || (this.castT > 0 && isWorkAnim(this.castAnim))) return;
     this.idleArm += dt;
     if (this.idleArm >= 5 && this.heldKind && !this.stow) this.beginStow();
+  }
+
+  /** Tops up the crafting pose while Game.work runs; walking, fighting or rolling lets it fade until the hunter stops. */
+  keepWork(g) {
+    const anim = g.work.anim;
+    const busy = this.dead || this.moveAmt > 0.3 || this.state === 'attack' || this.state === 'roll' || this.state === 'stagger' || this.state === 'use';
+    const mine = this.castAnim === anim;
+    if (busy) {
+      if (mine && this.castT > 0.3) {
+        this.castT = 0.3;
+        g.mmo?.sendCombatPose?.();
+      }
+      return;
+    }
+    // Another cast (a skill) keeps the body until it ends.
+    if (!mine && this.castT > 0) return;
+    if (mine && this.castT > WORK_REFRESH_S) return;
+    this.castAnim = anim;
+    this.castT = WORK_HOLD_S;
+    this.castDur = WORK_HOLD_S;
+    this.idleArm = 0;
+    g.mmo?.sendCombatPose?.();
   }
 
   /** The hand carries the equipped weapon back to the hip or the back. */
@@ -332,7 +358,7 @@ export class Player {
     while (slot.children.length) slot.remove(slot.children[0]);
     if (kind) {
       const g = buildHeld(kind);
-      g.traverse((o) => (o.castShadow = true));
+      g.traverse((o) => (o.castShadow = !o.userData.noShadow));
       // Measure in the model's own frame, before it joins the hand.
       gripBox.setFromObject(g);
       this.gripZ = supportGripZ(weaponFamily({ kind: 'melee' }, kind), gripBox);
@@ -676,9 +702,9 @@ export class Player {
     }
     if (this.game.mmo?.pvpMatchId && (item.kind === 'melee' || item.kind === 'ranged')) {
       if (this.stamina < 3) return this.tellNeed('attack') && false;
-      if (item.kind === 'ranged' && !item.proj && !item.spell && !this.game.progress.drawArrow()) return false;
       const range = item.kind === 'ranged' ? 13 : 4.5;
       if (!this.game.mmo.pvpAttackNearest(range)) return false;
+      if (item.kind === 'ranged' && !item.proj && !item.spell && !this.game.progress.drawArrow()) return false;
       this.beginAttack(item, item.kind === 'melee' && this.comboT > 0 ? (this.combo + 1) % 3 : 0, true);
       return true;
     }
@@ -759,6 +785,10 @@ export class Player {
     this.castT = Math.max(0, this.castT - dt);
     // Essence motes drawn out of a piece being disenchanted (the same code draws them on other screens).
     tickDisenchantFx(g, this, dt);
+    // Carving, fletching and stringing: the local hunter keeps the work's pose going while its bar runs and lets it
+    // go while walking or fighting; tickWorkFx (on every screen) holds the props and throws the shavings.
+    if (g.player === this && g.work) this.keepWork(g);
+    tickWorkFx(g, this, dt);
     // Walking off, swinging or rolling stops a disenchant and keeps the piece (Game.disenchantPiece).
     if (g.disenchanting && g.player === this && this.castT > 0 && disenchantGradeOf(this.castAnim) && (this.dead || this.moveAmt > 0.3 || this.state === 'attack' || this.state === 'roll')) g.cancelDisenchant?.('Disenchanting stopped. The piece is kept.');
     this.bulwarkT = Math.max(0, this.bulwarkT - dt);
@@ -1013,7 +1043,11 @@ export class Player {
   /** Draw and sheath, the body pose, the weapon trail, the hurt flush, the blink of a hunter just hit, the torch. */
   presentBody(dt) {
     this.tickStow(dt);
+    tickBury(this, dt);
+    tickStation(this, dt);
     this.pose(dt);
+    // Crafting props follow the body as just posed (src/systems/craftWork.js).
+    if (this._workHeld) aimWork(this);
     if (this.game.started) this._modelReady = true;
     this.syncObj();
     this.updateTrail(dt);
@@ -1787,7 +1821,107 @@ export class Player {
         if (!a || !this.gatherReady) break;
         const u = a.u;
         rate = 28;
-        if (a.name === 'mine' || a.name === 'chop') {
+        if (a.name === 'smith') {
+          // At the anvil: the left hand holds the work on the face, the right lifts the hammer high and brings it
+          // down on the strike, rings off it and lifts again (src/systems/stationFx.js times the sparks).
+          const v = this.stationPhase ?? 0;
+          rate = 26;
+          legL = 0.28;
+          legR = -0.28;
+          crouch = 0.07;
+          lean = 0.24;
+          headPitch = 0.32;
+          armL = -1.0;
+          armLz = 0.12;
+          if (v < 0.42) {
+            const k = ease(v / 0.42);
+            armR = lerp(-1.0, -2.55, k);
+            armRz = lerp(-0.05, -0.22, k);
+            lean = lerp(0.24, 0.08, k);
+            torsoYaw = lerp(0, 0.16, k);
+          } else if (v < STRIKE_AT) {
+            const k = clamp((v - 0.42) / (STRIKE_AT - 0.42), 0, 1);
+            armR = lerp(-2.55, -0.82, k * k);
+            armRz = lerp(-0.22, 0.04, k);
+            lean = lerp(0.08, 0.32, k);
+            torsoYaw = lerp(0.16, -0.06, k);
+          } else {
+            const k = ease((v - STRIKE_AT) / (1 - STRIKE_AT));
+            armR = lerp(-0.82, -1.0, k) - Math.sin(k * Math.PI) * 0.18;
+            armRz = lerp(0.04, -0.05, k);
+            lean = lerp(0.32, 0.24, k);
+            torsoYaw = lerp(-0.06, 0, k);
+          }
+        } else if (a.name === 'smelt') {
+          // At the forge: both hands on the bellows' handles, pressed down and drawn up again.
+          const v = this.stationPhase ?? 0;
+          const k = Math.sin(v * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5;
+          rate = 20;
+          legL = 0.32;
+          legR = -0.3;
+          crouch = 0.05 + 0.08 * k;
+          lean = 0.28 + 0.16 * k;
+          armR = lerp(-1.55, -0.95, k);
+          armL = lerp(-1.5, -0.9, k);
+          armRz = 0.08;
+          armLz = -0.08;
+          headPitch = 0.22;
+        } else if (a.name === 'bury') {
+          // Down on one knee over the grave: three scoops of earth, the bone laid in with both hands, two sweeps
+          // of the spoil back over it and two pats (src/systems/buryFx.js draws the hole, bone and mound).
+          const v = this.buryU ?? u;
+          const s = buryStage(v);
+          const kneel = ease(clamp(this.stateT / 0.35, 0, 1));
+          rate = 18;
+          crouch = 0.42 * kneel;
+          legL = 0.95 * kneel;
+          legR = -0.55 * kneel;
+          lean = 0.5 * kneel;
+          headPitch = 0.42 * kneel;
+          armL = -0.55;
+          armLz = 0.18;
+          armR = -0.7;
+          armRz = -0.1;
+          if (v >= 0.1 && v < 0.5) {
+            // Scoop: the right hand digs in and down, then throws the earth out to the side onto the heap.
+            const ph = ((v - 0.1) / 0.4) * BURY_AT.scoops.length;
+            const k = ph % 1;
+            const dig = k < 0.55 ? ease(k / 0.55) : 1 - ease((k - 0.55) / 0.45);
+            armR = lerp(-0.55, -1.15, dig);
+            armRz = lerp(-0.55, 0.05, dig);
+            torsoYaw = lerp(-0.18, 0.08, dig);
+            lean = 0.5 + 0.12 * dig;
+            armL = -0.75;
+          } else if (v >= 0.5 && v < 0.62) {
+            // Lay the bone in with both hands.
+            const k = Math.sin(((v - 0.5) / 0.12) * Math.PI);
+            armR = lerp(-0.8, -1.15, k);
+            armL = lerp(-0.7, -1.15, k);
+            armRz = 0.1;
+            armLz = -0.1;
+            lean = 0.5 + 0.2 * k;
+            headPitch = 0.42 + 0.15 * k;
+          } else if (v >= 0.62 && v < 0.86) {
+            // Sweep the heap back in: both arms gather inward across the hole.
+            const k = Math.sin(((v - 0.62) / 0.24) * Math.PI * BURY_AT.sweeps.length) * 0.5 + 0.5;
+            armR = -1.1;
+            armL = -1.05;
+            armRz = lerp(-0.6, 0.18, k);
+            armLz = lerp(0.6, -0.12, k);
+            torsoYaw = lerp(-0.12, 0.08, k);
+            lean = 0.62;
+          } else if (v >= 0.86) {
+            // Pat the mound down twice with the flat of both hands.
+            const k = Math.abs(Math.sin(((v - 0.86) / 0.14) * Math.PI * BURY_AT.pats.length));
+            armR = lerp(-1.15, -0.8, k);
+            armL = lerp(-1.1, -0.78, k);
+            armRz = 0.05;
+            armLz = -0.05;
+            lean = 0.58 - 0.06 * k * (1 - s.pat);
+          }
+          armR *= 0.6 + 0.4 * kneel;
+          armL *= 0.6 + 0.4 * kneel;
+        } else if (a.name === 'mine' || a.name === 'chop') {
           if (u < 0.5) {
             const p = ease(u / 0.5);
             armR = lerp(-0.7, -3.0, p);
@@ -1914,7 +2048,9 @@ export class Player {
       lean = rising ? 0.45 : 0.15;
       torsoYaw = 0;
     } else if (this.castT > 0 && skillPose(this.castAnim, this.heldKind)) {
-      const { v, w } = samplePose(skillPose(this.castAnim, this.heldKind), clamp(1 - this.castT / (this.castDur || 1), 0, 1));
+      const keyedPose = skillPose(this.castAnim, this.heldKind);
+      // Crafting loops its stroke for as long as the work runs (src/systems/craftWork.js).
+      const { v, w } = keyedPose.cycle ? sampleCycle(keyedPose, this._workT || 0, this.castT) : samplePose(keyedPose, clamp(1 - this.castT / (this.castDur || 1), 0, 1));
       // Walking keeps the legs; the upper body still plays the skill.
       const legW = w * (1 - Math.min(1, mv * 1.5));
       const mix = (cur, key, k) => (key === undefined ? cur : lerp(cur, key, k));
