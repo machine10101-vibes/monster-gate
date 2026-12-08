@@ -5,6 +5,7 @@
 - Only conflict: `agent-logs/progress.md` (kept queue log + main's #499 notes). `src/main.js` auto-merged.
 - Kept main's behavior for everything outside the queue UI. Did not edit `server/`, `PROTOCOL.md`, or `src/net/mmo.js` (those match main).
 - Diff vs main is still only queue UI + logs.
+- Verification after merge: `npm test` **1649/1649**.
 
 ## 2026-12-08 UTC — Queue PR: idle copy FINAL; ignore full after queue_status
 
