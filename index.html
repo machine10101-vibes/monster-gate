@@ -34,11 +34,11 @@
         if (gameHash || gameQuery) location.replace('/play/' + search + hash);
       })();
     </script>
-    <script type="module" crossorigin src="/assets/index-i1ZsQW9u.js"></script>
+    <script type="module" crossorigin src="/assets/index-C9NMKdY4.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/preload-helper-Bkb9Po6q.js">
     <link rel="modulepreload" crossorigin href="/assets/capture-BpSYZZvf.js">
     <link rel="stylesheet" crossorigin href="/assets/preload-helper-DPVRlMjo.css">
-    <link rel="stylesheet" crossorigin href="/assets/index-D1171WQm.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-hKdjVYSs.css">
   </head>
   <body class="site">
     <header class="hero" id="hero">
@@ -48,13 +48,16 @@
         </picture>
         <canvas id="hero-canvas" class="hero-canvas" hidden aria-hidden="true"></canvas>
         <div class="hero-vignette" aria-hidden="true"></div>
+        <a id="hero-gate-link" class="hero-gate-link" href="/play/?signin=1" aria-label="Enter the Monster Gate and open login">
+          <span class="gate-enter-copy"><b>ENTER THE GATE</b><small>Open login</small></span>
+        </a>
       </div>
       <div class="hero-copy">
         <p class="badge">OPEN BETA · JANUARY 1, 2027</p>
         <h1>Monsters are coming through the Gate.</h1>
         <p class="tagline">A 3D pixel monster-hunting adventure, played online in your browser.</p>
         <div class="hero-actions">
-          <a class="btn play" id="btn-play-hero" href="/play/">Play Monster Gate</a>
+          <a class="btn play" id="btn-play-hero" href="/play/?signin=1">Enter Monster Gate</a>
           <a class="btn ghost" href="#waitlist">Join the waitlist</a>
         </div>
         <p class="play-note">Plays in your browser. No download.</p>
@@ -239,3 +242,4 @@
     </footer>
   </body>
 </html>
+
