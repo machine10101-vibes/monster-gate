@@ -323,6 +323,26 @@ export function readDashTransfer(tx, txid, receiver = PAY_CHAINS.dash.receiver) 
   return { amounts, payer: DASH_ADDRESS.test(payer) ? payer : '', txMillis, hash: txid };
 }
 
+/**
+ * Blockchair's view of one Dash transaction: is it InstantSend-locked (or mined), and when was it first seen?
+ * Insight's `txlock` misses today's InstantSend locks, so this is how a payment is accepted within seconds.
+ * Returns null when the answer does not describe `txid`.
+ */
+export function readBlockchairDashLock(json, txid) {
+  const entry = json?.data?.[txid];
+  const tx = entry?.transaction;
+  if (!tx || String(tx.hash || '').toLowerCase() !== txid) return null;
+  const mined = Number(tx.block_id) >= 0;
+  const seen = Date.parse(String(tx.time || '').replace(' ', 'T') + 'Z');
+  return { locked: tx.is_instant_lock === true || mined, millis: Number.isFinite(seen) && seen > 0 ? seen : null };
+}
+
+/** Mark an Insight transaction as settled from a Blockchair lock (see readBlockchairDashLock). */
+export function withDashLock(tx, lock) {
+  if (!tx || !lock?.locked) return tx;
+  return { ...tx, txlock: true, ...(lock.millis ? { time: Math.floor(lock.millis / 1000) } : {}) };
+}
+
 /** Does a Dash transfer pay this DASH quote? One output must send exactly the quoted amount inside the window. */
 export function dashTransferPaysQuote(transfer, quote, now = Date.now()) {
   if (!transfer || transfer.error || transfer.pending) return { ok: false, reason: transfer?.error || 'pending' };

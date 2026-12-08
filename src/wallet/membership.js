@@ -700,8 +700,8 @@ function openPayWindow(session, game, status, product) {
       if (settled || !quote || pollInFlight) return;
       pollInFlight = true;
       pollCount += 1;
-      checkNow.disabled = true;
-      checkNow.textContent = 'Checking KleverScan…';
+      // The label stays as it is while checking, so the button row does not change width every few seconds.
+      checkNow.setAttribute('aria-busy', 'true');
       try {
         const result = await post(currentSession, { op: 'watch', quoteId: quote.quoteId, txHash: paymentHash || undefined });
         currentSession = result.session;
@@ -728,6 +728,7 @@ function openPayWindow(session, game, status, product) {
         setWatch('Still watching for your payment', 'Klever mainnet is taking a moment to respond. We’ll retry automatically.', true);
       } finally {
         pollInFlight = false;
+        checkNow.removeAttribute('aria-busy');
         // The player switched to CRO or SOL while this KLV check was in flight: leave that view alone.
         if (payChain !== 'klv') return;
         checkNow.disabled = false;
@@ -925,8 +926,7 @@ function openPayWindow(session, game, status, product) {
       if (settled || pollInFlight || !watchingChain()) return;
       pollInFlight = true;
       pollCount += 1;
-      checkNow.disabled = true;
-      checkNow.textContent = `Checking ${ui.name}…`;
+      checkNow.setAttribute('aria-busy', 'true');
       let again = true;
       const watchedQuote = quote;
       try {
@@ -988,6 +988,7 @@ function openPayWindow(session, game, status, product) {
         }
       } finally {
         pollInFlight = false;
+        checkNow.removeAttribute('aria-busy');
         if (checkNow.textContent !== 'Payment confirmed') {
           checkNow.disabled = !watchingChain();
           checkNow.textContent = 'Check for payment now';

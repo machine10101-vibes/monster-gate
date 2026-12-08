@@ -3,7 +3,7 @@ import { withSupabase } from "@supabase/server";
 import { bech32 } from "bech32";
 import { PAY_CHAINS, chainFor, normalizePayer, normalizeTxId, quoteAtomic, decimalUnits, paymentMemo, utf8Hex,
  parseCryptoComTicker, parseCoinbaseSpot, readCronosTransfer, readSolanaTransfer, transferPaysQuote,
- dashQuoteAtomic, dashPaymentUri, parseKrakenTicker, readDashTransfer, dashTransferPaysQuote } from "../_shared/payChains.js";
+ dashQuoteAtomic, dashPaymentUri, parseKrakenTicker, readDashTransfer, readBlockchairDashLock, withDashLock, dashTransferPaysQuote } from "../_shared/payChains.js";
 import { normalizeReferralCode, makeReferralCode, summarizeReferrals, customReferralCodeProblem } from "../_shared/referrals.js";
 import { cleanHunterName, hunterNameProblem, ownedCharacterIds } from "../_shared/hunterNames.js";
 const RECEIVER="klv1mhrz0thhdsu4rznyfa27c9jr8hwtnf9f4sf8ef2kajgkup4sdhyqfs0wtv";
@@ -475,12 +475,16 @@ async function watchDashPayment(db:Admin,id:string,quoteId:string,rawHash:string
  for(const tx of candidates){
   const txid=String(tx?.txid||"").toLowerCase();
   if(!/^[0-9a-f]{64}$/.test(txid))continue;
-  const transfer=readDashTransfer(tx,txid,c.receiver);
+  let transfer=readDashTransfer(tx,txid,c.receiver);
   if(transfer.error){if(hash)lastReason=transfer.error;continue}
   if(transfer.pending){
-   // An unlocked, unconfirmed transfer of exactly this amount: say it was seen and keep watching.
-   if(hash||(tx.vout||[]).some((o:any)=>o?.scriptPubKey?.addresses?.[0]===c.receiver&&String(o?.value)===decimalUnits(q.amount_atomic,8,8)))pending=true;
-   continue;
+   // Unconfirmed and not marked locked by Insight. For the transaction named, or one paying exactly this amount,
+   // ask Blockchair whether Dash has InstantSend-locked it, which happens within seconds of sending.
+   const exact=hash||(tx.vout||[]).some((o:any)=>o?.scriptPubKey?.addresses?.[0]===c.receiver&&String(o?.value)===decimalUnits(q.amount_atomic,8,8));
+   if(!exact)continue;
+   const lock=await dashInstantLock(txid);
+   if(lock?.locked)transfer=readDashTransfer(withDashLock(tx,lock),txid,c.receiver);
+   if(transfer.pending||transfer.error){pending=true;continue}
   }
   const verdict=dashTransferPaysQuote(transfer,q);
   if(!verdict.ok){if(hash)lastReason=verdict.reason;continue}
@@ -490,6 +494,16 @@ async function watchDashPayment(db:Admin,id:string,quoteId:string,rawHash:string
  }
  if(hash&&lastReason)return out({error:lastReason},400);
  return out({ok:false,found:pending,pending:true,checkedAt:new Date().toISOString()});
+}
+const DASH_LOCK_URL=Deno.env.get("DASH_LOCK_URL")||"https://api.blockchair.com/dash/dashboards/transaction/";
+/** Has Dash InstantSend-locked this transaction? null when Blockchair cannot answer (the block confirmation still counts). */
+async function dashInstantLock(txid:string):Promise<{locked:boolean,millis:number|null}|null>{
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
+ try{
+  const r=await fetch(DASH_LOCK_URL+txid,{signal:ctl.signal,headers:{accept:"application/json"}});
+  if(!r.ok)return null;
+  return readBlockchairDashLock(await r.json(),txid);
+ }catch{return null}finally{clearTimeout(timer)}
 }
 /** How long after a DASH quote expires the vault is still searched without a transaction id. */
 const LATE_SEARCH_MS=30*60_000;
