@@ -1,7 +1,7 @@
 # Task handoff template
 
 - Task ID / branch: Help & Support UI / `cursor/help-support-1dc7`
-- Iteration (1–6): 5
+- Iteration (1–6): 6
 - Designer spec and acceptance criteria:
   - Wire in-app Help & Support and `/support-admin` to live #488 API (migration `20261208130000`, support function v1 on `xkytkzspqyqjpjsuscbb`).
   - Publishable key only; no service-role key. Players see only their own tickets.
@@ -13,7 +13,7 @@
   - MG Social draft subject placeholder live now, pending Brandon OK.
   - Brandon: support is in-app Help & Support only. No "Can't sign in?" link, no support email constant, no support address on the login screen. Login keeps Forgot password? only.
   - Help line "Staff will never ask for your password." stays behind `SUPPORT_PASSWORD_SAFETY_LINE_ENABLED` until Brandon approves.
-  - Brandon-approved (Dec 8): account help and how-to-report-a-bug lines live on Help & Support. No landing FAQ exists to update.
+  - Brandon-approved (Dec 8): account help and FAQ Q "How do I report a bug?" with the in-game Help & Support answer. No landing FAQ existed; no "no bug-report feature" line in the client.
   - Tests with mocked responses; do not touch real DB rows; do not create accounts.
   - Open PR, do not merge. Alongside queue PR #500.
 - Implementer changes and commit:

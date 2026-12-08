@@ -1,5 +1,12 @@
 # Development loop progress
 
+## 2026-12-08 UTC — FAQ: How do I report a bug?
+
+- PR #501. Do not merge.
+- No landing FAQ and no player-facing "no bug-report feature" line existed. Help now shows Q `How do I report a bug?` with answer `Report it in the game: open Help & Support and pick 'Bug or glitch'.`
+- Test asserts client UI sources do not claim there is no bug-report path.
+- Verification: `npm test` **1640/1640**, `npm run build` ok, smoke ok. Not merged.
+
 ## 2026-12-08 UTC — Brandon-approved account and bug help lines
 
 - PR #501 / `cursor/help-support-1dc7`. Do not merge.

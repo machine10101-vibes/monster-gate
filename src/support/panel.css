@@ -7,6 +7,8 @@
 .mg-support-status { color: #cfe; }
 .mg-support-status.err { color: #ffb4b4; }
 .mg-support-note { color: #aab; font-size: 12px; }
+.mg-support-faq { display: grid; gap: 2px; }
+.mg-support-q { color: #cfe; font-size: 13px; margin: 8px 0 0; }
 .mg-support-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .mg-support-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .mg-support-row {

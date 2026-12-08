@@ -14,6 +14,7 @@ import {
   isPlayerCreateCategory,
   playerCategoryLabel,
   playerVisibleMessages,
+  supportFaqItems,
   supportHelpLines,
 } from '../src/content/support.js';
 import {
@@ -130,14 +131,19 @@ test('Brandon-approved Help & Support copy is used verbatim', () => {
     SUPPORT_COPY.accountHelp,
     "Forgot your password? Use 'Forgot password?' on the sign-in screen to reset it.",
   );
+  assert.equal(SUPPORT_COPY.reportBugQuestion, 'How do I report a bug?');
   assert.equal(
     SUPPORT_COPY.reportBug,
     "Report it in the game: open Help & Support and pick 'Bug or glitch'.",
   );
-  assert.deepEqual(supportHelpLines(), [SUPPORT_COPY.accountHelp, SUPPORT_COPY.reportBug]);
+  assert.deepEqual(supportHelpLines(), [SUPPORT_COPY.accountHelp]);
+  assert.deepEqual(supportFaqItems(), [
+    { q: 'How do I report a bug?', a: SUPPORT_COPY.reportBug },
+  ]);
   const panel = src('../src/support/panel.js');
   assert.match(panel, /PLAYER_TOPICS/);
   assert.match(panel, /supportHelpLines/);
+  assert.match(panel, /supportFaqItems/);
   assert.match(panel, /appendHelpLines/);
   assert.doesNotMatch(panel, /for \(const id of CATEGORIES\)/);
   assert.match(src('../src/ui/hud.js'), /SUPPORT_COPY\.title/);
@@ -146,6 +152,26 @@ test('Brandon-approved Help & Support copy is used verbatim', () => {
   assert.doesNotMatch(src('../index.html'), /id="faq"|class="faq"|FAQ/i);
   assert.doesNotMatch(src('../index.html'), /Forgot your password\?/);
   assert.doesNotMatch(src('../index.html'), /Report it in the game/);
+});
+
+test('client never says the game has no bug-report feature', () => {
+  const stale = /no in-game.{0,40}bug report|no bug-report path|has no bug-report feature|no bug report path|cannot report a bug|can't report a bug|game has no bug[- ]report/i;
+  for (const rel of [
+    '../index.html',
+    '../src/content/support.js',
+    '../src/support/panel.js',
+    '../src/support/adminPage.js',
+    '../src/ui/hud.js',
+    '../src/ui/options.js',
+    '../src/main.js',
+  ]) {
+    assert.doesNotMatch(src(rel), stale, rel);
+  }
+  assert.equal(SUPPORT_COPY.reportBugQuestion, 'How do I report a bug?');
+  assert.equal(
+    SUPPORT_COPY.reportBug,
+    "Report it in the game: open Help & Support and pick 'Bug or glitch'.",
+  );
 });
 
 test('subject placeholder uses MG Social draft pending Brandon OK', () => {

@@ -12,6 +12,7 @@ import {
   isPlayerCreateCategory,
   playerCategoryLabel,
   playerVisibleMessages,
+  supportFaqItems,
   supportHelpLines,
 } from '../content/support.js';
 import { clientInfoFromGame, supportRequest, validateCreatePayload, validateTicketDraft } from './api.js';
@@ -109,6 +110,11 @@ export function mountSupportPanel(body, game, deps = {}) {
   function appendHelpLines(parent) {
     for (const line of supportHelpLines()) {
       parent.appendChild(el('p', 'mg-support-note', line));
+    }
+    for (const item of supportFaqItems()) {
+      const wrap = el('div', 'mg-support-faq');
+      wrap.append(el('p', 'mg-support-q', item.q), el('p', 'mg-support-note', item.a));
+      parent.appendChild(wrap);
     }
     const safety = helpPasswordSafetyLine();
     if (safety) parent.appendChild(el('p', 'mg-support-note', safety));
