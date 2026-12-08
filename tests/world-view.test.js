@@ -693,6 +693,7 @@ test('world mode pill stays Online once the signed-in socket is live', () => {
   assert.equal(worldModeLabel(STATUS.connecting), 'Connecting');
   assert.equal(worldModeLabel(STATUS.waking), 'Waking');
   assert.equal(worldModeLabel(STATUS.reconnecting), 'Reconnecting');
+  assert.equal(worldModeLabel(STATUS.queued), 'In line');
   assert.equal(worldModeLabel(STATUS.error, true), 'Sign in');
   assert.equal(worldModeLabel(STATUS.offline), 'Offline');
 

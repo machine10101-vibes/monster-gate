@@ -1,5 +1,18 @@
 # Development loop progress
 
+## 2026-12-08 UTC — World 1 join-queue screen (client UI for #498)
+
+Client-only companion to MG Servers PR #498. Does **not** edit `server/`, `PROTOCOL.md`, or `src/net/mmo.js`. Branch `cursor/world-queue-1dc7`. Do not merge until #498 is ready to land with it.
+
+- Turns the Gate-is-full card into a live queue: place in line, ETA minutes (dropped when `etaMinutes` is null), auto-updating status from pushed `queue_status`, Leave queue (`mmo.leaveQueue` → `queue_leave`), Play solo, Gate Pass footnote + 2-minute hold footnote.
+- `queue_admitted`: Brandon's admit line, `Audio8.gateOpen()` + tab title "The Gate is open!".
+- `idle_warning` overlay (any input dismisses). `idle_kick` + Rejoin.
+- If `queue_status` has arrived, ignore transitional `zone_full` (no flicker). Older servers without #498 still get the backoff retry card.
+- Second tab: BroadcastChannel first-claim-wins, "You're waiting in another tab".
+- `pass_expired` opens Gate Pass (`ensureMembership`) instead of the queue.
+- Copy in `src/content/worldFull.js` is FINAL (Brandon 4:20 / 4:35 AM PT). `WORLD_FULL_DRAFT = false`.
+- Verification: `npm test` 1621/1621, `npm run build` ok, `node server/scripts/smoke.mjs` ok (move + chat). Core loop unchanged. Not merged, not published.
+
 ## 2026-12-08 UTC — slot_limit copy mentions $3 extra slot
 
 - MG Social draft `slot_limit` is now: "All your character slots are full. Buy an extra slot for $3, or delete a character to make room." Still marked pending Brandon's approval.

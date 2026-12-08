@@ -1,0 +1,33 @@
+# Task handoff template
+
+- Task ID / branch: world-queue / `cursor/world-queue-1dc7`
+- Iteration (1–6): 1
+- Designer spec and acceptance criteria:
+  - World 1 cap is MG Servers' `WORLD_MAX_PLAYERS` (default 40). Client does not set it.
+  - Client UI on #498 events: `queue_status {position, etaMinutes|null}`, `queue_admitted`, `idle_warning {inSeconds}`, `idle_kick`; client sends `queue_leave` via `mmo.leaveQueue()` when that method exists.
+  - Do not edit `PROTOCOL.md`, `server/`, or `src/net/mmo.js`.
+  - Brandon-approved FINAL copy (not draft): title/body/position/leave queue/footnotes/admit/idle_warning/idle_kick+Rejoin/2-minute hold.
+  - Keep zone_full retry/backoff as fallback when the server has no queue yet.
+  - If both `queue_status` and `zone_full` arrive, show the queue and ignore `full` (no flicker).
+  - Sound + tab-title cue on admit. Play solo. Gate Pass footnote. Other-tab notice. Open PR, do not merge. Depends on #498.
+- Implementer changes and commit:
+  - `src/content/worldFull.js` FINAL copy
+  - `src/net/worldQueue.js` helpers + tab lock
+  - `src/net/worldHold.js` queue / admit / idle_kick cards; Leave queue; ignore full after queue_status
+  - `src/net/worldView.js` `STATUS.queued`, swallow zone_full while queued
+  - `src/engine/audio.js` `gateOpen()`
+  - `src/main.js` `onWorldMessage`, Play solo leaves the server queue
+  - `src/style.css` queue / idle overlay
+  - `tests/world-queue.test.js` plus updates to world-full / world-view / mg-no-guest-entry
+- Tester commands, results and evidence:
+  - `npm test` 1621/1621 pass
+  - `npm run build` ok
+  - `node server/scripts/smoke.mjs` ok (move + chat)
+  - Browser not used: no live World 1 queue server on this branch (depends on unmerged #498)
+- Failures and retry reason:
+  - Iteration 1 tests: Leave queue counted `leaveQueue` twice because `leaveQueue()` called `leave()` which sent again; Game.leaveHeldHunt also sent. Fixed by sending once from WorldHold.leaveQueue then `leaveHeldHunt`, and not sending from `leaveHeldHunt`.
+  - `/PR #498/` did not match `(#498)` in the file header. Header now says `PR #498`.
+- Critic proposal (optional): After this task, keep protocol constants in #498's `worldProtocol.js` / `mmo.js` and UI copy in `src/content/` so client and server PRs can land together without duplicating the wire.
+- Risk classification: Client UI only. Fallback preserves today's Gate-is-full retry. Merge together with #498.
+- Human approval / decision: Open PR, do not merge.
+- Deployment status: Not published.

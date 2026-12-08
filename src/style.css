@@ -5678,14 +5678,18 @@ body.touch #world-chat .wc-log {
   animation: ww-spin 0.8s linear infinite;
 }
 #world-hold[data-kind="down"] .wh-spin { display: none; }
-#world-hold[data-kind="full"] .wh-spin { animation-duration: 1.2s; }
+#world-hold[data-kind="full"] .wh-spin,
+#world-hold[data-kind="queue"] .wh-spin { animation-duration: 1.2s; }
+#world-hold[data-kind="admitted"] .wh-spin { animation-duration: 0.7s; }
+#world-hold[data-kind="idlekick"] .wh-spin { display: none; }
 #world-hold .wh-status {
   margin: 0 0 12px;
   font-size: 13px;
   color: #ffd23f;
 }
 #world-hold .wh-tip,
-#world-hold .wh-foot {
+#world-hold .wh-foot,
+#world-hold .wh-hold {
   margin: 8px auto 0;
   max-width: 34em;
   font-size: 12px;
@@ -5693,6 +5697,7 @@ body.touch #world-chat .wc-log {
   color: #9aa3b2;
 }
 #world-hold .wh-foot { color: #c5ccd8; }
+#world-hold .wh-hold { color: #9aa3b2; }
 #world-hold .start {
   display: block;
   width: min(280px, 80vw);
@@ -5702,7 +5707,26 @@ body.touch #world-chat .wc-log {
 #world-hold .start[hidden],
 #world-hold .wh-status[hidden],
 #world-hold .wh-tip[hidden],
-#world-hold .wh-foot[hidden] { display: none; }
+#world-hold .wh-foot[hidden],
+#world-hold .wh-hold[hidden] { display: none; }
+
+#world-idle-warn {
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: calc(10vh + var(--safe-t));
+  background: rgba(8, 10, 16, 0.45);
+  pointer-events: none;
+}
+#world-idle-warn .wh-card {
+  width: min(420px, 88vw);
+  padding: 22px 24px 18px;
+  text-align: center;
+  pointer-events: auto;
+}
 @media (max-height: 420px) {
   #world-hold { padding-top: calc(3vh + var(--safe-t)); }
   #world-hold .wh-card { padding: 10px 16px 8px; }

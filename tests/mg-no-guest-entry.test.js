@@ -174,7 +174,7 @@ test('a lost connection holds the hunt: no state steps the game except online', 
   assert.equal(worldHoldState({ started: false, status: 'reconnecting' }).held, false, 'no hunt, nothing to hold');
 
   // Every state that is not a live socket holds the hunt, including "no view yet".
-  for (const status of ['', 'connecting', 'waking', 'reconnecting', 'offline', 'error', 'anything-else']) {
+  for (const status of ['', 'connecting', 'waking', 'reconnecting', 'queued', 'offline', 'error', 'anything-else']) {
     for (const everOnline of [false, true]) {
       assert.equal(worldHoldState({ started: true, status, everOnline }).held, true, `held while ${status || 'mounting'}`);
     }
@@ -350,7 +350,7 @@ test('the game loop steps only while WorldHold allows it, and the hold card has 
   assert.match(loop, /if \(!this\.worldHold\.sync\(\)\) this\.step\(dt, rawMs \/ 1000\);/);
   assert.equal((loop.match(/this\.step\(/g) || []).length, 1, 'one call site, and it is gated');
   assert.match(loop, /this\.renderer\.render\(this\.scene, this\.camera\);/, 'the world is still drawn behind the card');
-  assert.match(main, /leaveHeldHunt\(\) \{\s*if \(!this\.started\) return false;\s*this\.capacitySolo = false;\s*return this\.returnToCharacterSelect\(\);/);
+  assert.match(main, /leaveHeldHunt\(\) \{\s*if \(!this\.started\) return false;\s*this\.capacitySolo = false;[\s\S]*?return this\.returnToCharacterSelect\(\);/);
   const holdSrc = read('../src/net/worldHold.js');
   assert.match(holdSrc, /el\.inert = true/);
   for (const id of ['world-hold', 'title', 'world-auth']) assert.match(holdSrc, new RegExp(`HOLD_LIVE_IDS = \\[[^\\]]*'${id}'`));

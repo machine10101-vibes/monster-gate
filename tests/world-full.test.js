@@ -61,16 +61,21 @@ function stubView() {
   };
 }
 
-test('World 1 full copy is a draft pending Brandon, with the approved-to-edit strings', () => {
-  assert.equal(WORLD_FULL_DRAFT, true);
-  assert.equal(WORLD_FULL_APPROVED_BY, '');
+test('World 1 queue copy is Brandon-approved final, not a draft', () => {
+  assert.equal(WORLD_FULL_DRAFT, false);
+  assert.equal(WORLD_FULL_APPROVED_BY, 'Brandon');
   assert.equal(WORLD_FULL.title, 'The Gate is full');
-  assert.equal(WORLD_FULL.body, 'World 1 is at capacity right now. Hang tight, a spot opens the moment another hunter steps out.');
-  assert.equal(WORLD_FULL.status, 'Checking for an open spot... (retries automatically)');
-  assert.equal(WORLD_FULL.retry, 'Try again');
-  assert.equal(WORLD_FULL.footnote, 'Your Gate Pass runs to its expiry date either way. Waiting doesn\'t use extra time.');
-  assert.equal(WORLD_FULL.tip, 'Off-peak hours usually have open spots.');
-  assert.match(src('../src/content/worldFull.js'), /pending Brandon's approval/);
+  assert.equal(WORLD_FULL.body, "You're in line. You'll be let in automatically as soon as a hunter steps out.");
+  assert.equal(WORLD_FULL.position, "You're #{position} in line.");
+  assert.equal(WORLD_FULL.positionEta, "You're #{position} in line. About {minutes} min to go.");
+  assert.equal(WORLD_FULL.leaveQueue, 'Leave queue');
+  assert.equal(WORLD_FULL.footnote, 'Keep this tab open to hold your place. Your Gate Pass runs to its expiry date either way. Waiting doesn\'t use extra time.');
+  assert.equal(WORLD_FULL.holdFootnote, 'If you get disconnected, we hold your spot for 2 minutes.');
+  assert.equal(WORLD_FULL.admit, 'The Gate is open. Entering World 1...');
+  assert.equal(WORLD_FULL.idleKickBtn, 'Rejoin');
+  assert.equal(WORLD_FULL.playSolo, 'Play solo for now');
+  assert.match(src('../src/content/worldFull.js'), /FINAL/);
+  assert.doesNotMatch(src('../src/content/worldFull.js'), /DRAFT — pending/);
 });
 
 test('zone_full at join holds the hunt on the full card, not a generic down card', () => {
@@ -183,11 +188,14 @@ test('in-game zone_full stays a live-socket toast and is still a wire error', ()
 test('the hold card paints Brandon\'s copy and a Play solo control from the content file', () => {
   const holdSrc = src('../src/net/worldHold.js');
   assert.match(holdSrc, /WORLD_FULL\.retry/);
-  assert.match(holdSrc, /WORLD_FULL\.status/);
+  assert.match(holdSrc, /WORLD_FULL\.fallbackStatus/);
   assert.match(holdSrc, /WORLD_FULL\.footnote/);
+  assert.match(holdSrc, /WORLD_FULL\.holdFootnote/);
+  assert.match(holdSrc, /WORLD_FULL\.leaveQueue/);
   assert.match(holdSrc, /WORLD_FULL\.playSolo/);
   assert.match(holdSrc, /class="start quiet wh-solo"/);
   assert.match(holdSrc, /class="wh-status"/);
   assert.match(src('../src/style.css'), /#world-hold\[data-kind="full"\]/);
+  assert.match(src('../src/style.css'), /#world-hold\[data-kind="queue"\]/);
   assert.match(src('../src/main.js'), /if \(this\.capacitySolo\) return null/);
 });

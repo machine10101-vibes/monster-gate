@@ -117,6 +117,7 @@ export const STATUS = {
   waking: 'waking',
   online: 'online',
   reconnecting: 'reconnecting',
+  queued: 'queued',
   error: 'error',
 };
 
@@ -126,6 +127,7 @@ export function worldModeLabel(status, auth = false) {
   if (status === STATUS.connecting) return 'Connecting';
   if (status === STATUS.waking) return 'Waking';
   if (status === STATUS.reconnecting) return 'Reconnecting';
+  if (status === STATUS.queued) return 'In line';
   if (status === STATUS.error && auth) return 'Sign in';
   return 'Offline';
 }
@@ -852,7 +854,10 @@ export class WorldView {
     if (wire) {
       if (wire === 'teleport') this.snapToWorldSpawn();
       // In-game zone_full (already welcomed) stays a toast on a live socket.
-      // Join-time zone_full must paint so the World 1 is full card can show.
+      // Join-time zone_full must paint so the World 1 is full card can show —
+      // unless queue_status already arrived, in which case ignore full (no flicker).
+      const queued = this.status === STATUS.queued || !!this.game?.worldHold?.queueUi?.queueSeen;
+      if (wire === 'zone_full' && queued) return;
       const swallow = this.status === STATUS.online
         || (wire !== 'zone_full' && (this.status === STATUS.connecting || this.status === STATUS.reconnecting));
       if (swallow) return;
@@ -862,7 +867,7 @@ export class WorldView {
       return;
     }
     if (this.authReject && incoming === STATUS.online) this.clearAuthLatch();
-    if (incoming === STATUS.connecting || incoming === STATUS.online) this.spawnSnapped = false;
+    if (incoming === STATUS.connecting || incoming === STATUS.online || incoming === STATUS.queued) this.spawnSnapped = false;
     this.status = incoming;
     if (this.status === STATUS.waking) {
       this.wakeDetail = extra && typeof extra === 'object' ? extra : {};
@@ -881,6 +886,11 @@ export class WorldView {
     this.syncWakeOverlay();
     this.syncNamePrompt();
     this.syncAuthPanel();
+  }
+
+  /** Frames the UI owns (queue_status / queue_admitted / idle_*). #498's mmo.js calls this. */
+  onWorldMessage(type, payload) {
+    try { this.game?.worldHold?.handleWorldMessage?.(type, payload); } catch { /* hold paints next frame */ }
   }
 
   latchAuthReject(extra) {
@@ -1605,7 +1615,7 @@ export class WorldView {
     if (modePill) {
       const label = worldModeLabel(st, this.authReject || this.errorCode() === 'auth');
       const connected = st === STATUS.online;
-      const pending = st === STATUS.connecting || st === STATUS.waking || st === STATUS.reconnecting;
+      const pending = st === STATUS.connecting || st === STATUS.waking || st === STATUS.reconnecting || st === STATUS.queued;
       modePill.hidden = false;
       modePill.dataset.mode = connected ? 'online' : (pending ? st : 'offline');
       modePill.dataset.connectionState = st;

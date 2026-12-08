@@ -1370,9 +1370,30 @@ class Game {
   playSoloWhileFull() {
     if (!this.started) return false;
     this.capacitySolo = true;
+    try { this.mmo?.leaveQueue?.(); } catch { /* no queue client */ }
     try { this.mmo?.dispose?.('offline'); } catch { /* already down */ }
     this.mmo = null;
     return true;
+  }
+
+  /**
+   * World 1 frames the UI owns (queue_status, queue_admitted, idle_warning, idle_kick).
+   * #498's mmo.js calls this; worldHold also subscribes via mmo.on when present.
+   */
+  onWorldMessage(type, payload) {
+    if (type === 'error' && payload?.code === 'pass_expired') {
+      this.showGatePassFromQueue();
+    }
+    try { this.worldHold?.handleWorldMessage?.(type, payload); } catch { /* hold paints next frame */ }
+  }
+
+  showGatePassFromQueue() {
+    const account = readAccount();
+    if (!account) {
+      this.openSocialSignIn();
+      return;
+    }
+    void ensureMembership(account, this).catch(() => this.openSocialSignIn());
   }
 
   /**

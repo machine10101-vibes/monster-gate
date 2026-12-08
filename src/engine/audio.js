@@ -231,6 +231,12 @@ export class Audio8 {
   portal() {
     this.tone(90, 0.8, 'sawtooth', 0.05, 40);
   }
+  /** Tab-away cue when the join queue admits this hunter. */
+  gateOpen() {
+    this.tone(523, 0.12, 'sine', 0.12, 0);
+    this.tone(784, 0.16, 'sine', 0.12, 0, 0.08);
+    this.tone(1046, 0.22, 'triangle', 0.1, 0, 0.16);
+  }
 }
 
 /**
