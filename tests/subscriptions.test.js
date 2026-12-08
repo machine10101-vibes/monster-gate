@@ -128,7 +128,7 @@ test('every purchase in KLV, CRO or SOL is logged with its dollar price, buyer a
   assert.equal(s.usdSlots, 3);
   assert.equal(s.usdGatePass, 53);
   assert.equal(s.buysMonth, 2);
-  assert.deepEqual(Object.fromEntries(Object.entries(s.chains).map(([id, c]) => [id, [c.symbol, c.payments, c.usd]])), { klv: ['KLV', 1, 5], cro: ['CRO', 1, 3], sol: ['SOL', 1, 48] });
+  assert.deepEqual(Object.fromEntries(Object.entries(s.chains).map(([id, c]) => [id, [c.symbol, c.payments, c.usd]])), { klv: ['KLV', 1, 5], cro: ['CRO', 1, 3], sol: ['SOL', 1, 48], dash: ['DASH', 0, 0] });
   assert.equal(s.chains.cro.total, '31.28');
   assert.equal(s.chains.sol.total, '0.35');
   const [first, second, third] = s.purchases;
