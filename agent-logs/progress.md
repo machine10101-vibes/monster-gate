@@ -2967,3 +2967,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Failures this task:
   - The first full run hung on the new server test because it shared node objects between tests. Fixed by copying the nodes per test.
   - The first hatchet model was half the size of the old axe and read as a sliver. Enlarged.
+- Published 2026-12-08:
+  - PR #504 squash-merged as 732aff2f, after CI passed (test-and-build, verify, verify-xp-persistence).
+  - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on 732aff2f.
+  - World 1 Render deploy dep-dcc0tk61egvs73f7moj0 was triggered; healthz reports build 732aff2fb48f.
