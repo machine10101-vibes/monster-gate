@@ -1,5 +1,16 @@
 # Verification failures
 
+## 2026-12-08 UTC — MG-UI-54 password reset, iteration 1
+
+- Timestamp: 2026-12-08T09:55Z
+- Task: MG-UI-54 password reset
+- Iteration: 1
+- Attempted approach: source-match `id="account-forgot"` against all of `src/main.js`
+- Exact error: `The input did not match the regular expression /id="account-forgot"/` and node:assert printed the entire main.js
+- Root cause: the forgot-password control lives in `index.html`; main.js only uses `getElementById('account-forgot')`
+- Retry reason: assert on `index.html` and `getElementById('account-forgot')` instead
+- Outcome: `tests/password-reset.test.js` passed; full `npm test` 1538/1538
+
 ## 2026-12-08 UTC — mechanics pass 5
 
 - Timestamp: 2026-12-08T08:40Z
