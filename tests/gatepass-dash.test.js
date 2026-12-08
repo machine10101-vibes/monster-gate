@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
   PAY_CHAINS, DASH_ADDRESS, dashQuoteAtomic, pickDashTag, dashPaymentUri, dashToDuffs, decimalUnits,
   normalizePayer, normalizeTxId, parseCoinbaseSpot, parseKrakenTicker, readDashTransfer, dashTransferPaysQuote,
+  readBlockchairDashLock, withDashLock,
 } from '../supabase/functions/_shared/payChains.js';
 import { DASH_VAULT, checkDashQuote, cleanDashTxid } from '../src/wallet/dashPay.js';
 
@@ -182,4 +183,52 @@ test('the Gate Pass window pays DASH from DashPay: link on a phone, QR code on a
   assert.match(logos, /dash: Object\.freeze\(\{ id: 'dash', symbol: 'DASH', name: 'Dash', file: 'dash-logo\.png' \}\)/);
   const page = src('../src/referral/page.js');
   assert.match(page, /const CHAINS = \['klv', 'cro', 'sol', 'dash'\];/);
+});
+
+// The first real DashPay payment (a character slot, 2026-12-08): Insight saw it at once but never marked it
+// locked, while Blockchair reported the InstantSend lock. These are the two answers, trimmed to the fields read.
+const REAL_TXID = 'b01c075086e3ec28da3f7b0775c11f65e2e72271eda28dd7b86c4337ceb138f8';
+const realInsightTx = () => ({
+  txid: REAL_TXID,
+  vin: [{ addr: 'Xqcx6amWbo8VDmeNDQNyxAkNniVVhNnsqA', valueSat: 100321574, value: 1.00321574 }],
+  vout: [
+    { value: '0.10057747', n: 0, scriptPubKey: { addresses: ['XngU8J2RAvixmeNkdFcDLJ9SjPPkR9W9mB'], type: 'pubkeyhash' } },
+    { value: '0.90263600', n: 1, scriptPubKey: { addresses: ['XjAANgbyE8aNiNsdghiiQ2C5oTcJJcgBBk'], type: 'pubkeyhash' } },
+  ],
+  blockheight: -1, confirmations: 0, time: 1796726210, txlock: false,
+});
+const realBlockchair = { data: { [REAL_TXID]: { transaction: {
+  block_id: -1, hash: REAL_TXID, time: '2026-12-08 10:32:57', is_instant_lock: true, output_total: 100321347,
+} } } };
+
+test('an InstantSend-locked DashPay payment is accepted at once even though Insight does not mark it locked', () => {
+  const quote = { chain: 'dash', amount_atomic: '10057747', created_at: '2026-12-08T10:32:34.976Z', expires_at: '2026-12-08T10:42:34.739Z' };
+  const now = Date.parse('2026-12-08T10:33:10Z');
+  const insight = readDashTransfer(realInsightTx(), REAL_TXID);
+  assert.deepEqual(insight, { pending: true }, 'Insight alone leaves it waiting for a block');
+  const lock = readBlockchairDashLock(realBlockchair, REAL_TXID);
+  assert.deepEqual(lock, { locked: true, millis: Date.parse('2026-12-08T10:32:57Z') });
+  const transfer = readDashTransfer(withDashLock(realInsightTx(), lock), REAL_TXID);
+  assert.equal(transfer.txMillis, Date.parse('2026-12-08T10:32:57Z'), 'the time is when Dash first saw it, not when Insight was asked');
+  assert.deepEqual(dashTransferPaysQuote(transfer, quote, now), { ok: true, amount: 10057747n });
+
+  // Not locked yet, a different transaction, or no answer: nothing changes and the block confirmation still counts.
+  const unlocked = { data: { [REAL_TXID]: { transaction: { ...realBlockchair.data[REAL_TXID].transaction, is_instant_lock: false } } } };
+  assert.equal(readBlockchairDashLock(unlocked, REAL_TXID).locked, false);
+  assert.deepEqual(readDashTransfer(withDashLock(realInsightTx(), readBlockchairDashLock(unlocked, REAL_TXID)), REAL_TXID), { pending: true });
+  assert.equal(readBlockchairDashLock(realBlockchair, 'f'.repeat(64)), null);
+  assert.equal(readBlockchairDashLock({ data: [] }, REAL_TXID), null);
+  const mined = { data: { [REAL_TXID]: { transaction: { ...realBlockchair.data[REAL_TXID].transaction, is_instant_lock: false, block_id: 2585253 } } } };
+  assert.equal(readBlockchairDashLock(mined, REAL_TXID).locked, true);
+
+  const fn = src('../supabase/functions/membership/index.ts');
+  assert.match(fn, /const lock=await dashInstantLock\(txid\);/);
+  assert.match(fn, /if\(lock\?\.locked\)transfer=readDashTransfer\(withDashLock\(tx,lock\),txid,c\.receiver\);/);
+});
+
+test('the payment buttons keep their labels while the window checks, so the row does not slide on a phone', () => {
+  const gate = src('../src/wallet/membership.js');
+  assert.doesNotMatch(gate, /checkNow\.textContent = `Checking/);
+  assert.doesNotMatch(gate, /checkNow\.textContent = 'Checking/);
+  assert.equal((gate.match(/checkNow\.setAttribute\('aria-busy', 'true'\)/g) || []).length, 2);
 });

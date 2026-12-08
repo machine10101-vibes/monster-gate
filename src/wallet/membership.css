@@ -774,3 +774,7 @@ img.mg-gatepass-paylogo { background:#fff; padding:2px; box-sizing:border-box; }
  .mg-gatepass-dashqr { align-self:center; }
 }
 .mg-token-badge-dash { background:radial-gradient(circle at 35% 30%,#1ea3ff,#0071c2); }
+/* A check in progress shows on the button without changing its label or size. */
+.mg-gatepass-check[aria-busy="true"] { cursor: progress; animation: mg-gatepass-checking 1.2s ease-in-out infinite; }
+@keyframes mg-gatepass-checking { 50% { filter: brightness(1.25); } }
+@media (prefers-reduced-motion: reduce) { .mg-gatepass-check[aria-busy="true"] { animation: none; } }
