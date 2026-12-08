@@ -2483,3 +2483,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - When a tank, a healer, and two damage dealers match, each of them gets a ready check. A role that has readied shows a check. The group is not moved until all four are ready. Then all four are placed on that den's entrance, the same spot a hunter stands when they walk in.
 - Three readies leave the group where it is. The fourth places all four on the Budge Nest entrance (1232, 920) in the server test.
 - Verification: group-finder tests 10/10; `npm test` 1475/1475; `npm run build` ok; smoke ok. Browser after the countdown line said "to ready": the ready check showed Ready, a check on the healer, and "30s to ready", then the hunter was standing at The Budge Nest entrance (1232, 920). Screenshots `/opt/cursor/artifacts/group-finder-ready-check-2.png` and `/opt/cursor/artifacts/group-finder-entrance-2.png`.
+
+## 2026-12-08 UTC — Group Finder lives in Friends
+- The side LFG button is gone. Friends (P) has a Group Finder tab next to Friends and PvP team. The ready check still pops on its own when a group is found.
+- Verification: `npm test` 1475/1475; `npm run build` ok; smoke ok. Browser: the right-hand menu has no LFG button. Friends opens with tabs Friends, Group Finder, and PvP team. Group Finder lists all 15 dens. No page errors. Screenshot `/opt/cursor/artifacts/group-finder-in-friends.png`.

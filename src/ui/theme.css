@@ -1588,7 +1588,7 @@ body.weapon-cursor-on #social-menu {
 
 /* Friends panel + party HUD ------------------------------------------- */
 .mg-social { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-.mg-social-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.mg-social-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .mg-social-tabs .mg-btn { min-width: 0; }
 .mg-social-tabs .active { border-color: var(--mg-gold-bright); color: var(--mg-gold-bright); }
 .mg-social-note {

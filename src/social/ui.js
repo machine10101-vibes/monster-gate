@@ -1,3 +1,4 @@
+import { mountGroupFinder } from '../ui/groupFinder.js';
 import { lookFrom } from '../entities/remote.js';
 import { paintHunterPortrait } from '../ui/hunterPortrait.js';
 import { decorateFrame } from '../ui/theme.js';
@@ -34,11 +35,17 @@ export function mountFriends(body, game) {
   const social = game?.social;
   const root = el('div', 'mg-social');
   body.appendChild(root);
-  let tab = game?.socialTeamTab ? 'team' : 'friends';
+  let tab = game?.socialFinderTab ? 'finder' : game?.socialTeamTab ? 'team' : 'friends';
   let friendQuery = '';
-  if (game) game.socialTeamTab = false;
+  let stopFinder = null;
+  if (game) {
+    game.socialTeamTab = false;
+    game.socialFinderTab = false;
+  }
 
   const paint = () => {
+    stopFinder?.();
+    stopFinder = null;
     // The MMO socket may already be authenticated while the social adapter is
     // waiting for its welcome event. Reconcile the actual live client before
     // showing a misleading Join World 1 prompt.
@@ -51,7 +58,35 @@ export function mountFriends(body, game) {
       }
     }
     const snap = social?.snapshot?.() || { mode: 'offline', friends: [], pendingIn: [], pendingOut: [], party: null };
-    root.innerHTML = '';
+    root.replaceChildren();
+    const title = document.getElementById('panel-title');
+    if (title) title.textContent = tab === 'finder' ? 'Group Finder' : tab === 'team' ? 'PvP team' : 'Friends';
+
+    const tabs = el('div', 'mg-social-tabs');
+    for (const [id, label] of [['friends', 'Friends'], ['finder', 'Group Finder'], ['team', 'PvP team']]) {
+      const button = el('button', `mg-btn${tab === id ? ' active' : ' quiet'}`, label);
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(tab === id));
+      button.onclick = () => { tab = id; paint(); };
+      tabs.appendChild(button);
+    }
+    root.appendChild(tabs);
+    if (tab === 'finder') {
+      stopFinder?.();
+      const host = el('div', 'mg-finder-host');
+      root.appendChild(host);
+      stopFinder = mountGroupFinder(host, game);
+      return;
+    }
+    if (tab === 'team') {
+      if (!social || snap.mode === 'offline' || !snap.online) {
+        root.appendChild(el('p', 'mg-social-note', 'Sign in on World 1 to manage a PvP team.'));
+        return;
+      }
+      paintTeam(root, game, social, snap, paint);
+      return;
+    }
+
     if (!social || snap.mode === 'offline' || !snap.online) {
       const guest = game?.wallet?.kind === 'guest' || !game?.wallet?.address;
       const prompt = socialOfflinePrompt({ guest, signedIn: !guest });
@@ -68,20 +103,6 @@ export function mountFriends(body, game) {
     }
     if (snap.mode === 'mmo' && !snap.caps.friends && !snap.caps.party) {
       root.appendChild(el('p', 'mg-social-note', 'The world server has not opened friends or parties yet. The journal is ready; MG Servers still needs the protocol in <code>PROTOCOL.md</code>.'));
-    }
-
-    const tabs = el('div', 'mg-social-tabs');
-    for (const [id, label] of [['friends', 'Friends'], ['team', 'PvP team']]) {
-      const button = el('button', `mg-btn${tab === id ? ' active' : ' quiet'}`, label);
-      button.type = 'button';
-      button.setAttribute('aria-pressed', String(tab === id));
-      button.onclick = () => { tab = id; paint(); };
-      tabs.appendChild(button);
-    }
-    root.appendChild(tabs);
-    if (tab === 'team') {
-      paintTeam(root, game, social, snap, paint);
-      return;
     }
 
     const add = el('form', 'mg-social-add');
@@ -173,7 +194,10 @@ export function mountFriends(body, game) {
 
   paint();
   const off = social?.subscribe?.(() => paint());
-  return () => off?.();
+  return () => {
+    stopFinder?.();
+    off?.();
+  };
 }
 
 function presenceLabel(p) {

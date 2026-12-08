@@ -35,7 +35,6 @@ import { mountTrade } from './trade.js';
 import { mountJournal } from './journal.js';
 import { decorateAllFrames, decorateFrame } from './theme.js';
 import { mountFriends } from '../social/ui.js';
-import { mountGroupFinder } from './groupFinder.js';
 import { mountExchange } from './exchange.js';
 import { FALENSTINE } from '../data/falenstine.js';
 import { FALENSTINE_MAP_MARKS } from '../data/falenstineCountry.js';
@@ -915,6 +914,10 @@ export class HUD {
   }
 
   openPanel(name, game, options = {}) {
+    if (name === 'finder') {
+      if (game) game.socialFinderTab = true;
+      name = 'friends';
+    }
     if (name === 'world' && !canCreateWorld(game.staffRole)) {
       this.toast('World Creator is for moderators.', 1800);
       return;
@@ -924,7 +927,7 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options' || name === 'finder';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options' || name === 'friends';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
     card?.classList.toggle('game-menu', name === 'settings');
@@ -1316,9 +1319,6 @@ export class HUD {
     } else if (name === 'friends') {
       title.textContent = 'Friends';
       this.cleanup = mountFriends(body, game);
-    } else if (name === 'finder') {
-      title.textContent = 'Group Finder';
-      this.cleanup = mountGroupFinder(body, game);
     } else if (name === 'stats') {
       title.textContent = 'Hunter Stats';
       this.cleanup = mountStats(body, game, game.statsFocus);

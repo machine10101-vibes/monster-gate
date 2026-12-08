@@ -51,7 +51,9 @@ test('every listed instance has a gate the server already accepts', () => {
     assert.equal(landings.has(inst.landing), true, inst.id);
   }
   const html = src('../index.html');
-  const hud = src('../src/ui/hud.js');
-  assert.match(html, /data-panel="finder"/);
-  assert.match(hud, /mountGroupFinder/);
+  const friends = src('../src/social/ui.js');
+  assert.doesNotMatch(html, /data-panel="finder"/);
+  assert.match(html, /data-panel="friends"/);
+  assert.match(friends, /Group Finder/);
+  assert.match(friends, /mountGroupFinder/);
 });

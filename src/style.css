@@ -7041,12 +7041,6 @@ body.ios select {
   to { opacity: 1; }
 }
 
-#menu-col .mbtn[data-panel="finder"] {
-  font-family: var(--font-px);
-  font-size: 7px;
-  letter-spacing: 0.4px;
-  color: #e7c56a;
-}
 .gf-lead, .gf-status { margin: 0 0 10px; font-size: 14px; line-height: 1.4; color: #d5dbe3; }
 .gf-roles, .gf-bar, .gf-actions { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; }
 .gf-role, .gf-mini {
