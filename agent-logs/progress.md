@@ -2846,3 +2846,14 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `npm run build` ok.
   - `node server/scripts/smoke.mjs` ok.
   - Browser check: running at commit time.
+- Fix found in the browser check: Pip stands within talk range of Lira, and F always opened the first NPC listed (Lira). `tryTalk` now picks the nearest NPC in range (`nearestTalkNpc`), commit 5c2ad166.
+- Browser (Playwright, a new guest hunter on the dev server):
+  - The bag Tools tab started as ["tome"], and all four kit quests (including Mira's net) were active.
+  - Lighting birch logs toasted "You need a tinderbox. Old Tobin at the Oakhollow farm has a spare." Opening carving toasted "...Dalla at the Oakhollow market has one for you." and opened no panel.
+  - Beside Pip, F opened Pip's quest lines. With 5 feathers the hold step completed, and talking to him finished the quest: Tools became ["tome","fishrod"], and the Tools tab showed 2.
+  - The crate stands at (66.6, 89.6) at half size, on the goods side of the red-and-white stall beside the south road, and pressing F beside it offers storage.
+  - Quest marks show on Pip and Dalla.
+  - 0 page errors.
+  - `npm test` 1598/1598 after the fix.
+- Not checked in the browser: Dalla's and Old Tobin's quests and Mira's net. Those are covered by `tests/starter-kit.test.js`.
+- Not published: changes are only on `ccr-d039e19a-ie5asf`. World 1 needs a redeploy for the pole check on rod catches.
