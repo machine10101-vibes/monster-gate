@@ -157,7 +157,7 @@ test('smithing: smelt bars then forge a full set and weapons per tier', () => {
     assert.notEqual(one.held, two.held);
     const pieces = armorPieces(m.setId).filter((g) => SLOTS.includes(g.slot));
     assert.equal(pieces.length, 6);
-    assert.equal(weapons('smith').filter((g) => g.metal === m.id).length, 6, 'sword, greatsword, spear, two hammers and a pickaxe');
+    assert.equal(weapons('smith').filter((g) => g.metal === m.id).length, 7, 'sword, greatsword, spear, two hammers, a pickaxe and a hatchet');
   }
   const ids = GEAR.map((g) => g.id);
   assert.equal(ids.length, new Set(ids).size);

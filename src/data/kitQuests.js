@@ -1,6 +1,7 @@
 /**
- * The Hunter's Kit: a new hunter starts with only the Teleportation Tome. Three folk in Oakhollow hand over
- * the first tools for a small favour each. The small net comes from Mira's first fishing quest
+ * The Hunter's Kit: a new hunter starts with only the Teleportation Tome. Folk in Oakhollow hand over the first
+ * tools for a small favour each: Bram the blacksmith forges a copper pickaxe (mining) and a copper hatchet
+ * (woodcutting), Dalla gives a carving knife, Pip a fishing pole and Old Tobin a tinderbox. The small net comes from Mira's first fishing quest
  * ("A Net from Oak Hallow", src/data/skillQuests/fishing.js).
  *
  * A `toolReward` on a step is granted when that step completes (src/systems/journal.js).
@@ -9,8 +10,54 @@ export const KIT_SERIES = "The Hunter's Kit";
 
 export const KIT_QUESTS = [
   {
+    id: 'kit-pickaxe', name: 'A Pick from the Forge', series: KIT_SERIES, kind: 'quest',
+    points: 1, giver: 'Bram', giverNpc: 'smith', requires: [], level: 1, size: 1,
+    reward: { gear: 'copperpickaxe' },
+    blurb: 'Bram has a copper pickaxe cooling by the anvil. He wants to know the new hunter has seen the pit before he hands it over.',
+    opening: 'Bram turned a copper pick head over in his tongs and dunked it in the trough. "Nobody mines with their fingernails. Go and look at the pit first, then this is yours."',
+    steps: [
+      { id: 'bram-pick-ask', kind: 'talk', npc: 'smith', objective: 'Ask Bram the blacksmith about a pickaxe',
+        lines: [
+          'A pick? I have one cooling right here. Copper, nothing fancy, but it will open any copper rock in Greyrock.',
+          'Walk down into Greyrock Pit behind the forge and see where the orange rocks are. Then come back and it is yours.',
+        ],
+        journal: 'Bram has a copper pickaxe for me. First he wants me to walk down into Greyrock Pit and see the rocks.' },
+      { id: 'bram-pick-pit', kind: 'visit', spot: 'pit', objective: 'Walk down into Greyrock Pit',
+        journal: 'Greyrock Pit: grey walls with orange copper showing in the rock. Bram\'s pick will be waiting.' },
+      { id: 'bram-pick-give', kind: 'talk', npc: 'smith', objective: 'Tell Bram you have seen the pit',
+        lines: [
+          'Good. Here, your copper pickaxe. Keep it in your bag and you can mine.',
+          'When your Smithing is up, forge a better one. Each metal swings faster than the last.',
+        ],
+        journal: 'Bram gave me a copper pickaxe. With it in my bag I can mine copper in Greyrock Pit.' },
+    ],
+  },
+  {
+    id: 'kit-hatchet', name: "Bram's Copper Hatchet", series: KIT_SERIES, kind: 'quest',
+    points: 1, giver: 'Bram', giverNpc: 'smith', requires: [], level: 1, size: 1,
+    reward: { gear: 'copperhatchet' },
+    blurb: 'Bram will forge a copper hatchet for a hunter who clears the slimes eating his charcoal.',
+    opening: 'Bram pointed his hammer at a slime trail running across his charcoal heap. "Get rid of those and I will put an edge on a hatchet for you."',
+    steps: [
+      { id: 'bram-hatchet-ask', kind: 'talk', npc: 'smith', objective: 'Ask Bram the blacksmith about a hatchet',
+        lines: [
+          'A hatchet? I can forge one. But slimes keep crawling into my charcoal and there is no fire without charcoal.',
+          'Put down two of them around Oakhollow and the hatchet is yours.',
+        ],
+        journal: 'Bram will forge me a copper hatchet once two slimes around Oakhollow are gone.' },
+      { id: 'bram-hatchet-slimes', kind: 'kill', types: ['slime', 'voidslime'], count: 2, objective: 'Slay 2 slimes around Oakhollow',
+        lines: ['One slime fewer near the charcoal.', 'Two. Bram will want to hear it.'] },
+      { id: 'bram-hatchet-give', kind: 'talk', npc: 'smith', objective: 'Tell Bram the slimes are gone',
+        lines: [
+          'Clean charcoal. Here, your copper hatchet. Keep it in your bag and you can chop.',
+          'The birch grove west of town is a good start. Better metals fell trees faster.',
+        ],
+        journal: 'Bram gave me a copper hatchet. With it in my bag I can chop trees.' },
+    ],
+  },
+  {
     id: 'kit-knife', name: 'A Knife for the Road', series: KIT_SERIES, kind: 'quest',
-    points: 1, giver: 'Dalla', giverNpc: 'dalla', requires: [], level: 1, size: 1,
+    points: 1, giver: 'Dalla', giverNpc: 'dalla', requires: ['kit-hatchet'], level: 1, size: 1,
     blurb: 'Dalla keeps a carving knife under her counter for any new hunter who can bring in timber.',
     opening: 'Dalla tapped a worn carving knife against the edge of her stall. "Every hunter here carves their own arrow shafts. This one is for whoever shows me they can fell a tree."',
     steps: [
@@ -75,6 +122,9 @@ export const KIT_QUESTS = [
     ],
   },
 ].map((q) => ({ ...q, line: 'kit' }));
+
+/** The quests that hand out a starting gathering tool as gear (kept in the bag), by gear id. */
+export const KIT_GEAR_QUEST = { copperpickaxe: 'kit-pickaxe', copperhatchet: 'kit-hatchet' };
 
 /** The quests that hand out a starting tool, by tool. The small net is Mira's first fishing quest. */
 export const KIT_TOOL_QUEST = { knife: 'kit-knife', fishrod: 'kit-pole', tinderbox: 'kit-tinderbox', fishnet: 'fish-first-net' };

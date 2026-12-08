@@ -11,17 +11,20 @@ import { blankState, sanitizeState } from '../server/persistence/schema.js';
 
 const src = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-function hunter({ journal = null, xp = {}, kills = {}, goods = {} } = {}) {
+function hunter({ journal = null, xp = {}, kills = {}, goods = {}, crafted = {}, stored = [] } = {}) {
   return {
-    data: { journal, xp, kills, goods: { ...goods } },
+    data: { journal, xp, kills, goods: { ...goods }, crafted: { ...crafted } },
     saves: 0,
     save() { this.saves++; },
     good(id) { return this.data.goods[id] || 0; },
     takeGood(id, n) { this.data.goods[id] = this.good(id) - n; return true; },
+    crafted(id) { return !!this.data.crafted[id]; },
+    level() { return 1; },
+    storedGear(id) { return stored.includes(id); },
   };
 }
 
-const gameOf = (journal) => ({ items: [], progress: {}, journal });
+const gameOf = (journal) => ({ items: [], progress: journal.progress, journal });
 
 test('a new hunter starts with only the Teleportation Tome', () => {
   const j = new Journal(hunter());
@@ -32,14 +35,34 @@ test('a new hunter starts with only the Teleportation Tome', () => {
 
 test("each Hunter's Kit quest is open from the start in Oakhollow and hands over its tool", () => {
   const j = new Journal(hunter());
-  const giver = { 'kit-knife': 'dalla', 'kit-pole': 'child', 'kit-tinderbox': 'farmer' };
-  for (const q of KIT_QUESTS) {
+  const giver = { 'kit-pickaxe': 'smith', 'kit-hatchet': 'smith', 'kit-knife': 'dalla', 'kit-pole': 'child', 'kit-tinderbox': 'farmer' };
+  assert.equal(j.status('kit-knife'), 'locked', 'the knife quest chops birch, so it waits for the hatchet');
+  for (const q of KIT_QUESTS.filter((x) => x.id !== 'kit-knife')) {
     assert.equal(j.status(q.id), 'active', `${q.id} starts by itself`);
     assert.equal(q.giverNpc, giver[q.id]);
     assert.equal(j.offerFor(q.giverNpc), null, 'already started, so the giver shows the talk step');
-    assert.equal(j.scriptFor(q.giverNpc)?.questId, q.id);
+    // Bram holds two: the pickaxe first, then the hatchet once the pickaxe talk is done.
+    if (q.id !== 'kit-hatchet') assert.equal(j.scriptFor(q.giverNpc)?.questId, q.id);
   }
   assert.equal(j.status('fish-first-net'), 'active', "Mira's net quest is open from the start too");
+
+  // Bram: talk, see Greyrock Pit, talk -> copper pickaxe. Talk, two slimes, talk -> copper hatchet.
+  j.finishTalk('kit-pickaxe');
+  assert.equal(j.row('kit-pickaxe').step, 1);
+  assert.equal(j.scriptFor('smith')?.questId, 'kit-hatchet', 'while the pit visit is pending, Bram talks about the hatchet');
+  j.pulse({ x: 300, z: 300 }, { pit: { x: 300, z: 300, r: 14 } });
+  assert.equal(j.row('kit-pickaxe').step, 2, 'walking into Greyrock Pit counts');
+  const pick = j.finishTalk('kit-pickaxe');
+  assert.equal(pick.complete, true);
+  assert.equal(pick.gear, 'copperpickaxe', 'the quest reward is the copper pickaxe');
+  j.finishTalk('kit-hatchet');
+  j.onKill('slime');
+  j.onKill('slime');
+  const hatchet = j.finishTalk('kit-hatchet');
+  assert.equal(hatchet.gear, 'copperhatchet');
+  assert.equal(j.status('kit-knife'), 'active', 'with the hatchet quest done, Dalla offers the knife');
+  j.progress.data.crafted.copperpickaxe = true;
+  j.progress.data.crafted.copperhatchet = true;
 
   // Dalla: talk, chop three birch logs, talk -> carving knife.
   assert.equal(j.finishTalk('kit-knife').ok, true);
@@ -73,7 +96,7 @@ test("each Hunter's Kit quest is open from the start in Oakhollow and hands over
 
   // Mira: the first talk of her fishing quest hands over the small net.
   assert.equal(j.finishTalk('fish-first-net').tool, 'fishnet');
-  assert.deepEqual(bagTools(gameOf(j)).map((t) => t.id), ['tome', 'knife', 'fishrod', 'fishnet', 'tinderbox']);
+  assert.deepEqual(bagTools(gameOf(j)).map((t) => t.id), ['tome', 'knife', 'copperpickaxe', 'copperhatchet', 'fishrod', 'fishnet', 'tinderbox']);
 
   const again = new Journal(j.progress);
   for (const id of ['knife', 'fishrod', 'fishnet', 'tinderbox']) assert.equal(again.hasTool(id), true, `${id} is saved`);
@@ -88,7 +111,13 @@ test('hunters who played before the rule keep every starting tool, and their kit
     const j = new Journal(before);
     for (const id of [...KIT_TOOLS, 'fishnet']) assert.equal(j.hasTool(id), true, `${id} kept`);
     for (const q of KIT_QUESTS) assert.equal(j.status(q.id), 'done');
+    assert.ok(before.crafted('copperpickaxe') && before.crafted('copperhatchet'), 'they keep mining and chopping');
   }
+  // A hunter who already forged an iron pickaxe gets no copper one, only the hatchet they lacked.
+  const smith = hunter({ journal: { quests: {} }, xp: { mining: 900 }, crafted: { ironpickaxe: true } });
+  new Journal(smith);
+  assert.equal(smith.crafted('copperpickaxe'), false);
+  assert.equal(smith.crafted('copperhatchet'), true);
   // Once applied, a later load never hands out tools again.
   const fresh = new Journal(hunter());
   fresh.progress.data.xp = { fishing: 500 };
@@ -125,4 +154,36 @@ test('the storage crate is drawn at half size, and Oakhollow\'s stands outside t
   assert.ok(OAK_CRATE.z > 87.5 && OAK_CRATE.z < 92, 'on the goods side of the stalls');
   assert.ok(OAK_CRATE.x > 64 && OAK_CRATE.x < 70, 'in front of the stalls, beside the south road');
   assert.ok(Math.hypot(OAK_CRATE.x - 72, OAK_CRATE.z - 76) > 12, 'outside the town square');
+});
+
+test('mining needs a pickaxe and chopping a hatchet, carried in the Tools tab', async () => {
+  const { bestPickaxe, bestHatchet, NEED_PICKAXE, NEED_HATCHET } = await import('../src/systems/gather.js');
+  const { bagSlotsFrom } = await import('../src/systems/stacks.js');
+  const { isToolGear, gearById } = await import('../src/data/catalog.js');
+  assert.equal(bestPickaxe(hunter()), null);
+  assert.equal(bestHatchet(hunter()), null);
+  assert.match(NEED_PICKAXE, /Bram/);
+  assert.match(NEED_HATCHET, /Bram/);
+  const pr = hunter({ crafted: { copperpickaxe: true, mithrilhatchet: true, ironhatchet: true } });
+  assert.equal(bestPickaxe(pr).id, 'copperpickaxe');
+  assert.equal(bestHatchet(pr).id, 'mithrilhatchet', 'the best metal carried is used');
+  assert.equal(bestPickaxe(hunter({ crafted: { copperpickaxe: true }, stored: ['copperpickaxe'] })), null, 'a pick left in storage is not carried');
+  // Tools are kept apart from the rest of the inventory: no bag slot, and the storage box does not take them.
+  assert.ok(isToolGear(gearById('runehatchet')) && isToolGear(gearById('copperpickaxe')));
+  assert.ok(!isToolGear(gearById('coppersword')));
+  assert.equal(bagSlotsFrom({ crafted: { copperpickaxe: true, copperhatchet: true } }), 0);
+  assert.equal(bagSlotsFrom({ crafted: { copperpickaxe: true, coppersword: true } }), 1);
+  const bag = src('../src/ui/bag.js');
+  assert.match(bag, /!isToolGear\(g\)\)\.map/, 'the Gear tab leaves the tools out');
+  assert.match(src('../src/ui/storage.js'), /isToolGear\(g\)\) continue/);
+  const gather = src('../src/systems/gather.js');
+  assert.match(gather, /if \(!bestPickaxe\(pr\)\) \{\s*g\.hud\.toast\(NEED_PICKAXE/);
+  assert.match(gather, /if \(!bestHatchet\(pr\)\) \{\s*g\.hud\.toast\(NEED_HATCHET/);
+  assert.match(src('../server/world.js'), /toolKind && !ownsToolKind\(saved\?\.state\?\.crafted, toolKind\)/);
+});
+
+test('a quest pickaxe or hatchet is carried, never put in hand as the weapon, and a full bag cannot refuse it', () => {
+  const progress = src('../src/systems/progress.js');
+  assert.match(progress, /g\.wtype !== 'pickaxe' && g\.wtype !== 'hatchet'\) this\.data\.weapon = id/);
+  assert.match(progress, /if \(!isToolGear\(g\) && !this\.fitsBag/);
 });

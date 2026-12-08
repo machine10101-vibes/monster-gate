@@ -1,4 +1,4 @@
-import { GEAR, MATERIAL_ORDER, MATERIALS } from '../data/catalog.js';
+import { GEAR, MATERIAL_ORDER, MATERIALS, isToolGear } from '../data/catalog.js';
 import { GOODS, GOODS_ORDER } from '../data/gathering.js';
 import { STORAGE_PAGE_SLOTS, STORAGE_TABS, STORAGE_TAB_NAME_MAX } from '../systems/progress.js';
 import { splitStacks, stackMaxOf } from '../systems/stacks.js';
@@ -70,7 +70,7 @@ function collect(game) {
   for (const id of GOODS_ORDER) if (pr.good(id)) stacks('good', id, pr.good(id));
   for (const id of MATERIAL_ORDER) if (pr.count(id)) stacks('part', id, pr.count(id));
   for (const g of GEAR) {
-    if (!pr.crafted(g.id) || pr.storedGear(g.id)) continue;
+    if (!pr.crafted(g.id) || pr.storedGear(g.id) || isToolGear(g)) continue;
     out.push({ k: 'gear', id: g.id, n: 1, total: 1, name: g.name, worn: pr.worn(g.id) });
   }
   for (const it of POTIONS) {

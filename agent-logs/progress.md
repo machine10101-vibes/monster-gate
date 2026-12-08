@@ -2906,3 +2906,49 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `npm test` 1598/1598 after the fix.
 - Not checked in the browser: Dalla's and Old Tobin's quests and Mira's net. Those are covered by `tests/starter-kit.test.js`.
 - Not published: changes are only on `ccr-d039e19a-ie5asf`. World 1 needs a redeploy for the pole check on rod catches.
+
+## 2026-12-08 — Hotbar holds only real items; pickaxe and hatchet required; copper tool quests; hatchets in every metal; Tools tab
+
+- Requests (user, mid-publish):
+  - "hot bar should only be linked to real items": cut the starter pickaxe, axe, hammer, bow, stones, torch, twin blades, crossbow, wand and field tome from a new hunter's hotbar.
+  - Mining needs a pickaxe and woodcutting a hatchet in the inventory. Add a quest for a copper pickaxe and one for a copper hatchet. Add a hatchet for every smithable metal.
+  - The knife, pickaxe, hatchet and tinderbox belong in the bag's Tools tab, kept apart from the rest of the inventory.
+- Hotbar (commit 4603ac16):
+  - `startingHotbar()` in `src/data/items.js` empties the slots of the unowned starter tools (`UNOWNED_STARTER`), keeping 14 slots so saved layouts still load.
+  - `restoreItemHotbar` restores an old saved starter-tool slot as empty, never as a copy of another item.
+  - What is left: slot 0 holds the hunter's weapon (the plain blade until one is worn), plus the counted potion stacks.
+- Hatchets: a `hatchet` kind in `src/data/metals.js` WEAPON_KINDS gives every metal a forged hatchet, copper through dragonite.
+  - Same Smithing level as that metal's pickaxe.
+  - `hatchetPower` speeds chopping the way pickaxes speed mining.
+  - New 3D model `metalHatchet`, with a forge tab "Hatchets", WEAPON_LABEL and the cursor kind.
+- Tool requirement:
+  - Client: `src/systems/gather.js` `bestPickaxe` and `bestHatchet` (owned and not in storage). Without one, mining or chopping is refused with a toast pointing to Bram, and the node label reads "Needs a pickaxe" or "Needs a hatchet".
+  - World 1: `server/world.js` gather refuses mine and chop unless the World 1 record or the roster save holds a pickaxe or hatchet of any metal.
+- Quests, from Bram the blacksmith in Oakhollow (`src/data/kitQuests.js`):
+  - `kit-pickaxe`: talk, visit Greyrock Pit, talk; rewards the copper pickaxe.
+  - `kit-hatchet`: talk, slay 2 slimes, talk; rewards the copper hatchet.
+  - Dalla's knife quest now requires `kit-hatchet`, because it chops birch.
+- Tools tab:
+  - `isToolGear` (catalog) marks every pickaxe and hatchet. They are listed in Tools (`bagTools`, after the knife), not in Gear.
+  - They take no bag slot (`bagSlotsFrom`, shared with World 1), the storage box refuses them, and a full bag never turns one away.
+  - A quest tool is never auto-equipped as the weapon.
+- Existing hunters: the one-time kit migration also gives a copper pickaxe and hatchet to hunters who own none of that kind, so they keep mining and chopping.
+- Verification:
+  - `node --test tests/*.js server/tests/*.test.js` 1624/1624.
+  - `npm run test:persistence` 41/41.
+  - New `server/tests/gather-tools.test.js` 3/3: World 1 refuses without a tool, any metal from the save works, and a hatchet does not open a rock.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+- Browser (Playwright, new guest hunter):
+  - Hotbar: blade, potion and spirit philter only.
+  - Move, attack and roll all work.
+  - Mining and chopping are refused with the Bram toasts.
+  - Bram's two quests completed: the pickaxe and hatchet are owned, the weapon is not replaced, and bag slots used = 0.
+  - Mining then starts.
+  - The Tools tab shows the Tome, the Copper Pickaxe and the Copper Hatchet; Gear shows 0.
+  - Hatchet thumbnails checked for copper, mithril and dragonite.
+  - 0 page errors.
+- Test helper: `startWorld` gives test hunters copper tools unless `gatherTools: false`, since the old gather tests mine and chop.
+- Failures this task:
+  - The first full run hung on the new server test because it shared node objects between tests. Fixed by copying the nodes per test.
+  - The first hatchet model was half the size of the old axe and read as a sliver. Enlarged.

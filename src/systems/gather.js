@@ -1,4 +1,4 @@
-import { METALS, pickaxePower } from '../data/metals.js';
+import { METALS, hatchetPower, pickaxePower } from '../data/metals.js';
 import * as THREE from 'three';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, burnChance, burnXp, burntGoodId, chopChance, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, oreStrikeSucceeds, pickFish, treeByLog } from '../data/gathering.js';
 import { buildCampfire, goodsVoxels, poseFishingCatch } from '../world/gatherModels.js';
@@ -14,15 +14,29 @@ import { worldSeconds } from '../world/worldClock.js';
 import { FishingLine, LIGHT_AT, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip } from './gatherFx.js';
 import { fishingStatus, nextCast, spotLine, staysOnSpot } from './fishFeel.js';
 
-/** The best smithed pickaxe the hunter owns, or null for the plain pick everyone starts with. */
-export function bestPickaxe(pr) {
+/** The best smithed tool of a kind ('pickaxe' or 'hatchet') the hunter carries: owned and not left in storage. */
+function bestTool(pr, kind, power) {
   if (!pr?.crafted) return null;
   for (let i = METALS.length - 1; i >= 0; i--) {
     const m = METALS[i];
-    if (pr.crafted(`${m.id}pickaxe`)) return { metal: m, held: `${m.id}pickaxe`, power: pickaxePower(m) };
+    const id = `${m.id}${kind}`;
+    if (pr.crafted(id) && !pr.storedGear?.(id)) return { metal: m, id, held: id, power: power(m) };
   }
   return null;
 }
+
+/** The best pickaxe the hunter carries, or null: mining needs one (Bram in Oakhollow gives the first). */
+export function bestPickaxe(pr) {
+  return bestTool(pr, 'pickaxe', pickaxePower);
+}
+
+/** The best hatchet the hunter carries, or null: woodcutting needs one (Bram in Oakhollow gives the first). */
+export function bestHatchet(pr) {
+  return bestTool(pr, 'hatchet', hatchetPower);
+}
+
+export const NEED_PICKAXE = 'You need a pickaxe to mine. Bram the blacksmith in Oakhollow will give you your first one.';
+export const NEED_HATCHET = 'You need a hatchet to chop trees. Bram the blacksmith in Oakhollow will give you your first one.';
 
 const TOOL_HELD = { mine: 'pick', net: 'fishnet', rod: 'fishrod', chop: 'axe', light: 'tinder' };
 
@@ -165,11 +179,13 @@ export class Gathering {
     if (t.kind === 'mine') {
       const r = ROCKS[t.node.type];
       const ok = pr.level('mining') >= r.level;
+      if (!bestPickaxe(pr)) return `${r.name}<small>Needs a pickaxe</small>`;
       return `${r.name}<small>${ok ? `F · mine ${t.node.type}` : `Needs Mining Lv ${r.level}`}</small>`;
     }
     if (t.kind === 'chop') {
       const tree = TREES[t.node.type];
       const ok = pr.level('woodcutting') >= tree.level;
+      if (!bestHatchet(pr)) return `${tree.name} tree<small>Needs a hatchet</small>`;
       return `${tree.name} tree<small>${ok ? 'F · chop' : `Needs Woodcutting Lv ${tree.level}`}</small>`;
     }
     const line = spotLine(t.node.catches, pr.level('fishing'), (id) => FISH[id], (fish) => this.canUseFishingTool(fish));
@@ -207,11 +223,19 @@ export class Gathering {
         g.hud.toast(`You need Mining level ${rock.level} to mine ${t.node.type}.`, 2000);
         return false;
       }
+      if (!bestPickaxe(pr)) {
+        g.hud.toast(NEED_PICKAXE, 2800);
+        return false;
+      }
       spec = { kind: 'mine', node: t.node, go: { x: t.node.standX, z: t.node.standZ }, face: Math.atan2(t.node.x - t.node.standX, t.node.z - t.node.standZ) };
     } else if (t.kind === 'chop') {
       const tree = TREES[t.node.type];
       if (pr.level('woodcutting') < tree.level) {
         g.hud.toast(`You need Woodcutting level ${tree.level} to chop ${tree.name.toLowerCase()}.`, 2200);
+        return false;
+      }
+      if (!bestHatchet(pr)) {
+        g.hud.toast(NEED_HATCHET, 2800);
         return false;
       }
       spec = { kind: 'chop', node: t.node, tree, go: { x: t.node.standX, z: t.node.standZ }, face: Math.atan2(t.node.x - t.node.standX, t.node.z - t.node.standZ) };
@@ -236,7 +260,7 @@ export class Gathering {
       }
       spec = { kind: t.kind, node: s, fish, go: { x: s.standX, z: s.standZ }, face: Math.atan2(s.x - s.standX, s.z - s.standZ) };
     }
-    spec.tool = spec.kind === 'mine' ? (bestPickaxe(pr)?.held || TOOL_HELD.mine) : spec.fish ? this.fishingTool(spec.fish) : TOOL_HELD[spec.kind];
+    spec.tool = spec.kind === 'mine' ? (bestPickaxe(pr)?.held || TOOL_HELD.mine) : spec.kind === 'chop' ? (bestHatchet(pr)?.held || TOOL_HELD.chop) : spec.fish ? this.fishingTool(spec.fish) : TOOL_HELD[spec.kind];
     spec.ready = false;
     spec.u = 0;
     spec.prevU = 0;
@@ -295,7 +319,7 @@ export class Gathering {
 
     if (this.near && !this.session && this.near.kind === 'chop' && !this.woodHinted) {
       this.woodHinted = true;
-      g.hud.toast('Whispering Wood — press F to chop. Light the logs from your inventory.', 3200);
+      g.hud.toast(bestHatchet(g.progress) ? 'Whispering Wood — press F to chop. Light the logs from your inventory.' : NEED_HATCHET, 3200);
     }
 
     if (this.near && !this.session) {
@@ -504,7 +528,7 @@ export class Gathering {
 
   /* ------------------------------- woodcutting ------------------------------ */
   runChop(s, dt, lvl) {
-    const dur = chopSwingTime(lvl);
+    const dur = chopSwingTime(lvl) / (bestHatchet(this.game.progress)?.power || 1);
     s.prevU = s.u;
     s.u += dt / dur;
     if (s.prevU < STRIKE_AT && s.u >= STRIKE_AT) this.chopStrike(s, lvl);

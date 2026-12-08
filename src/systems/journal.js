@@ -2,6 +2,7 @@ import { QUESTS, QUEST_MARK_OFFER, QUEST_MARK_STEP, questById, questGiverNpc } f
 
 import { KIT_TOOLS, QUEST_TOOLS } from '../data/gathering.js';
 import { KIT_QUESTS } from '../data/kitQuests.js';
+import { METALS } from '../data/metals.js';
 
 const ACTIVITY_CAP = 32;
 
@@ -90,6 +91,12 @@ export class Journal {
     if (this.state.kit !== 2) {
       if (hadPlayed(had, this.progress.data)) {
         for (const id of [...KIT_TOOLS, 'fishnet']) this.state.ownedTools[id] = true;
+        // They mined and chopped with the old starter pick and axe: hand over the copper pickaxe and hatchet in their
+        // place unless they already own one of that kind (Tools tab, no bag slot).
+        const crafted = this.progress.data.crafted || (this.progress.data.crafted = {});
+        for (const [gear, kind] of [['copperpickaxe', 'pickaxe'], ['copperhatchet', 'hatchet']]) {
+          if (!METALS.some((m) => crafted[`${m.id}${kind}`])) crafted[gear] = true;
+        }
         for (const q of KIT_QUESTS) {
           const row = this.state.quests[q.id];
           if (!row?.done) this.state.quests[q.id] = { ...blankQuest(), started: true, done: true, step: q.steps.length };

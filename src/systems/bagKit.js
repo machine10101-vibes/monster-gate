@@ -1,4 +1,5 @@
-import { GEAR } from '../data/catalog.js';
+import { GEAR, isToolGear } from '../data/catalog.js';
+import { METALS } from '../data/metals.js';
 import { QUEST_TOOLS, TOOLS } from '../data/gathering.js';
 
 /** Potions are the only carried kit the storage box takes (their counts are saved). */
@@ -19,13 +20,28 @@ export function carriedKit(items) {
   return out;
 }
 
+/** Every pickaxe and hatchet the hunter owns and has not left in storage, best metal first within each kind. */
+export function ownedToolGear(pr) {
+  const out = [];
+  if (!pr?.crafted) return out;
+  for (const kind of ['pickaxe', 'hatchet']) {
+    for (let i = METALS.length - 1; i >= 0; i--) {
+      const g = GEAR.find((x) => x.id === `${METALS[i].id}${kind}`);
+      if (g && isToolGear(g) && pr.crafted(g.id) && !pr.storedGear?.(g.id)) out.push(g);
+    }
+  }
+  return out;
+}
+
 /**
- * The bag's Tools tab, in order: the Teleportation Tome (every hunter starts with it), then the carving knife,
- * fishing pole, nets, reels and tinderbox once a quest has handed them over. The pickaxe is on the hotbar.
+ * The bag's Tools tab, kept apart from the rest of the inventory, in order: the Teleportation Tome (every hunter
+ * starts with it), the carving knife, the pickaxes and hatchets owned, then the fishing pole, nets, reels and
+ * tinderbox once a quest has handed them over.
  */
 export function bagTools(game) {
   const list = [{ id: 'tome', name: 'Teleportation Tome', icon: 'warp' }];
   if (game.journal?.hasTool?.('knife')) list.push({ id: 'knife', name: 'Carving knife', held: 'knife' });
+  for (const g of ownedToolGear(game.progress)) list.push({ id: g.id, name: g.name, held: g.id, gear: g });
   for (const t of TOOLS) {
     if (t.id === 'pickaxe') continue;
     if (QUEST_TOOLS.includes(t.id) && !game.journal?.hasTool?.(t.id)) continue;
