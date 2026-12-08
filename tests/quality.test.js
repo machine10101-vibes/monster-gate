@@ -36,13 +36,15 @@ test('a saved Medium or High choice is the one the next launch uses', () => {
   assert.equal(high.quality.density, 1);
 });
 
-test('a boot that died restarts on Low without forgetting that Low is one of three presets', () => {
+test('a reload after a failed boot stays on High until the player picks another preset', () => {
   const boot = chooseBootQuality({ saved: qualityById('high'), safeBoot: true, killed: true });
-  assert.equal(boot.quality.id, 'low');
-  assert.equal(boot.quality.label, 'Low');
-  assert.equal(boot.recovered, true);
-  assert.equal(boot.light, true);
-  assert.equal(boot.quality.shadows, false);
+  assert.equal(boot.quality.id, 'high');
+  assert.equal(boot.quality.label, 'High');
+  assert.equal(boot.recovered, false);
+  assert.equal(boot.light, false);
+  assert.equal(boot.quality.shadows, true);
+  assert.equal(chooseBootQuality({ safeBoot: true, killed: true }).quality.id, 'high');
+  assert.doesNotMatch(src('src/main.js'), /adaptResolution/);
 });
 
 test('a desktop with no saved choice starts on High', () => {

@@ -25,8 +25,8 @@ export function readSavedQuality(storage) {
 }
 
 /**
- * A boot that already died reloads once on the small setting.
- * Normal boots use High unless the hunter has explicitly selected another preset.
+ * Optional tighter budgets. Boot never applies the heavy cut on its own.
+ * High stays on until the player picks another preset in Settings.
  */
 export function survivalBudget(q, heavy, size = {}) {
   const w = Math.max(size.screenW || 0, size.innerW || 1);
@@ -52,12 +52,10 @@ export function defaultQuality() {
   return { ...qualityById('high') };
 }
 
-export function chooseBootQuality({ saved = null, safeBoot = false, killed = false, desktop = false, cores = 4, size } = {}) {
-  if (killed) {
-    return { quality: survivalBudget(QUALITIES[0], true, size), recovered: true, light: true };
-  }
-  if (saved) {
-    return { quality: { ...saved }, recovered: false, light: !!(safeBoot && saved.id === 'low') };
-  }
-  return { quality: defaultQuality({ desktop, cores }), recovered: false, light: false };
+export function chooseBootQuality({ saved = null, safeBoot = false, killed = false, desktop = false, cores = 4 } = {}) {
+  // A crashed or refreshed tab used to drop to Low by itself. Keep the player's
+  // preset, or High when they have not chosen one. `killed` is ignored on purpose.
+  void killed;
+  const quality = saved ? { ...saved } : defaultQuality({ desktop, cores });
+  return { quality, recovered: false, light: !!(safeBoot && quality.id === 'low') };
 }

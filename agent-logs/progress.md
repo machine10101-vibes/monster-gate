@@ -1,5 +1,12 @@
 # Development loop progress
 
+## 2026-12-08 UTC — High graphics stays on
+
+- A crashed or refreshed boot no longer drops the preset to Low. The next launch uses the player's saved choice, or High when they have not chosen one.
+- Frame time no longer shrinks the render scale. Settings is the only switch.
+- A deliberate Low or Medium choice is still saved and used on the next launch.
+- Verified: `npm test` 1622/1622, `npm run build`, `node server/scripts/smoke.mjs`. Not published.
+
 ## 2026-12-08 UTC — Hold merge #499: resume-name spoofing
 
 - Security review: hello ignored `slot_limit` / `name_taken` / `name_invalid` when a resume token was present (`if (!slot)`), then set `session.name` from client `hello.name`. A reconnect could appear as Admin or another player's name.
