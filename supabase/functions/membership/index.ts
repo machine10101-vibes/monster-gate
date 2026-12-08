@@ -486,11 +486,18 @@ async function watchDashPayment(db:Admin,id:string,quoteId:string,rawHash:string
    if(lock?.locked)transfer=readDashTransfer(withDashLock(tx,lock),txid,c.receiver);
    if(transfer.pending||transfer.error){pending=true;continue}
   }
-  const verdict=dashTransferPaysQuote(transfer,q);
+  let target=q,verdict=dashTransferPaysQuote(transfer,q);
+  if(!verdict.ok&&hash){
+   // A pasted transaction id may pay an earlier quote of this account (the window made a new one after the
+   // payment was sent): match it to an unused quote for the same product with exactly that amount.
+   const {data:others}=await db.from("membership_quotes").select("*").eq("user_id",id).eq("chain","dash").eq("product",q.product)
+    .is("used_at",null).gt("created_at",new Date(Date.now()-7*864e5).toISOString()).in("amount_atomic",transfer.amounts.map(String));
+   for(const other of others||[]){const v=dashTransferPaysQuote(transfer,other);if(v.ok){target=other;verdict=v;break}}
+  }
   if(!verdict.ok){if(hash)lastReason=verdict.reason;continue}
   const {data:used}=await db.from("membership_payments").select("user_id").eq("tx_hash",txid).maybeSingle();
   if(used){if(used.user_id===id){const prior=await alreadyRecorded(db,id,txid);if(prior)return prior}continue}
-  return activatePayment(db,id,q,null as any,txid,{amount:verdict.amount},"dash",c.receiver);
+  return activatePayment(db,id,target,null as any,txid,{amount:verdict.amount},"dash",c.receiver);
  }
  if(hash&&lastReason)return out({error:lastReason},400);
  return out({ok:false,found:pending,pending:true,checkedAt:new Date().toISOString()});

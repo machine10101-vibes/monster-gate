@@ -752,7 +752,7 @@ img.mg-gatepass-paylogo { background:#fff; padding:2px; box-sizing:border-box; }
 .mg-gatepass-dashqr { flex:none; display:grid; place-items:center; width:132px; height:132px; border-radius:8px; background:#fff; overflow:hidden; }
 .mg-gatepass-dashqr-img { display:block; width:124px; height:124px; image-rendering:pixelated; }
 .mg-gatepass-dashqr-wait { padding:8px; color:#333; font-size:10px; text-align:center; }
-.mg-gatepass-dash.phone .mg-gatepass-dashqr { display:none; }
+.mg-gatepass-dash.mg-gatepass-dash-phone .mg-gatepass-dashqr { display:none; }
 .mg-gatepass-dashsteps { flex:1; min-width:0; display:flex; flex-direction:column; gap:7px; }
 .mg-gatepass-dashhow { margin:0; color:#dfe9f2; font-size:11px; line-height:1.45; }
 .mg-gatepass-dashrow { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
@@ -764,7 +764,7 @@ img.mg-gatepass-paylogo { background:#fff; padding:2px; box-sizing:border-box; }
 .mg-gatepass-dashopen { display:block; padding:9px 12px; border-radius:9px; background:linear-gradient(145deg,#1ea3ff,#0071c2); color:#fff;
  font-size:12px; font-weight:800; text-align:center; text-decoration:none; letter-spacing:.3px; box-shadow:0 6px 16px rgba(0,113,194,.3); }
 .mg-gatepass-dashopen:hover { filter:brightness(1.08); }
-.mg-gatepass-dash:not(.phone) .mg-gatepass-dashopen { padding:6px 10px; font-size:11px; background:rgba(0,141,228,.25); box-shadow:none; }
+.mg-gatepass-dash:not(.mg-gatepass-dash-phone) .mg-gatepass-dashopen { padding:6px 10px; font-size:11px; background:rgba(0,141,228,.25); box-shadow:none; }
 .mg-gatepass-dashtxtoggle { align-self:flex-start; padding:0; border:0; background:transparent; color:#9fcff2; font:inherit; font-size:10px;
  text-decoration:underline; cursor:pointer; }
 .mg-gatepass-dashtx[hidden] { display:none !important; }
@@ -778,3 +778,10 @@ img.mg-gatepass-paylogo { background:#fff; padding:2px; box-sizing:border-box; }
 .mg-gatepass-check[aria-busy="true"] { cursor: progress; animation: mg-gatepass-checking 1.2s ease-in-out infinite; }
 @keyframes mg-gatepass-checking { 50% { filter: brightness(1.25); } }
 @media (prefers-reduced-motion: reduce) { .mg-gatepass-check[aria-busy="true"] { animation: none; } }
+/* The watch message changes while a payment is checked; two lines are always kept so the card does not jump. */
+.mg-gatepass-watchtext { min-height: calc(2lh); }
+@supports not (min-height: 1lh) { .mg-gatepass-watchtext { min-height: 2.5em; } }
+/* On a phone the Open DashPay button in the action row opens the wallet with the vault and amount filled in,
+   so the panel only explains the exact amount and offers the transaction id. */
+.mg-gatepass-dash.mg-gatepass-dash-phone .mg-gatepass-dashrow,
+.mg-gatepass-dash.mg-gatepass-dash-phone .mg-gatepass-dashopen { display: none; }
