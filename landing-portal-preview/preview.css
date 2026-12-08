@@ -1,0 +1,84 @@
+/* Standalone tester preview: title card + Play + pass-code. No game, no sockets. */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #070308;
+  color: #fff;
+  font-family: 'Trebuchet MS', Arial, sans-serif;
+}
+
+#title {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 50%, rgba(8, 10, 16, 0.2) 45%, rgba(5, 6, 10, 0.85) 100%);
+  text-align: center;
+  overflow: hidden;
+}
+
+.title-inner {
+  position: relative;
+  z-index: 1;
+  width: min(440px, 92%);
+  padding: 24px 20px;
+  background: #0b1524;
+  border: 1px solid rgba(210, 167, 86, 0.45);
+  border-radius: 10px;
+}
+
+.title-inner small {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #ffd23f;
+}
+
+h1 {
+  margin: 10px 0 18px;
+  font-size: clamp(22px, 5.4vw, 42px);
+  letter-spacing: 3px;
+}
+
+h1 em {
+  font-style: normal;
+  color: #c27bff;
+}
+
+#btn-play,
+#btn-start,
+.mg-gatepass-redeem {
+  display: block;
+  width: min(320px, 86vw);
+  min-height: 48px;
+  margin: 0 auto 10px;
+  border: 0;
+  border-radius: 6px;
+  background: #d2a756;
+  color: #1a1208;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mg-gatepass-code-input {
+  display: block;
+  width: min(320px, 86vw);
+  min-height: 44px;
+  margin: 0 auto 10px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid rgba(210, 167, 86, 0.55);
+  border-radius: 6px;
+  background: #10141c;
+  color: #fff;
+  text-align: center;
+}
+
+.preview-note {
+  margin: 12px 0 0;
+  color: #9aa3b8;
+  font-size: 12px;
+}
