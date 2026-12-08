@@ -6,7 +6,7 @@
 - Idle-kick: no queue footnote; `WORLD_IDLE_KICK_TITLE = 'You stepped away'` behind `WORLD_IDLE_KICK_TITLE_DRAFT = true` (no title while draft). Body is still Brandon's idle_kick line + Rejoin.
 - P3: spinner honors `prefers-reduced-motion`; focus moves into the queue dialog on open.
 - Kept earlier copy fixes (no "Still there?" heading; other-tab once).
-- Verification: `npm test` + `npm run build`. Not merged (needs #498 + Beta 2 sign-off).
+- Verification: `npm test` **1653/1653**, `npm run build` ok. Not merged (needs #498 + Beta 2 sign-off).
 
 ## 2026-12-08 UTC — Queue PR #500: MG Social copy review
 
