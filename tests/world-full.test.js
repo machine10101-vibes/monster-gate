@@ -68,7 +68,7 @@ test('World 1 full copy is a draft pending Brandon, with the approved-to-edit st
   assert.equal(WORLD_FULL.body, 'World 1 is at capacity right now. Hang tight, a spot opens the moment another hunter steps out.');
   assert.equal(WORLD_FULL.status, 'Checking for an open spot... (retries automatically)');
   assert.equal(WORLD_FULL.retry, 'Try again');
-  assert.equal(WORLD_FULL.footnote, 'Your Gate Pass time is safe. It keeps counting from your expiry date, not from when you get in.');
+  assert.equal(WORLD_FULL.footnote, 'Your Gate Pass runs to its expiry date either way. Waiting doesn\'t use extra time.');
   assert.equal(WORLD_FULL.tip, 'Off-peak hours usually have open spots.');
   assert.match(src('../src/content/worldFull.js'), /pending Brandon's approval/);
 });

@@ -12,7 +12,7 @@ export const WORLD_FULL = {
   body: 'World 1 is at capacity right now. Hang tight, a spot opens the moment another hunter steps out.',
   status: 'Checking for an open spot... (retries automatically)',
   retry: 'Try again',
-  footnote: 'Your Gate Pass time is safe. It keeps counting from your expiry date, not from when you get in.',
+  footnote: 'Your Gate Pass runs to its expiry date either way. Waiting doesn\'t use extra time.',
   tip: 'Off-peak hours usually have open spots.',
   /** Quiet extra action. Clear this string to hide the button. */
   playSolo: 'Play solo for now',
