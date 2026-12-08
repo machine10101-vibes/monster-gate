@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createContext, runInContext } from 'node:vm';
 import { publicBase, resolveBuildId, resolveMmoUrl, stampIndexHtml } from '../vite.config.js';
 
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+
+test('Pages does not publish /landing-portal-preview/ under the production domain', () => {
+  assert.doesNotMatch(src('../vite.config.js'), /landing-portal-preview/);
+  assert.match(src('../.github/workflows/publish-pages.yml'), /test ! -e "\$publish_dir\/landing-portal-preview"/);
+  assert.equal(existsSync(new URL('../landing-portal-preview', import.meta.url)), false);
+});
 
 test('Pages CNAME is the custom domain and the Vite base defaults to /', () => {
   assert.equal(src('../public/CNAME').trim(), 'monstergate.online');

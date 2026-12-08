@@ -394,9 +394,6 @@ test('landing load and portal click never construct a WebSocket', async () => {
     src('../src/landing/portal.js'),
     src('../src/landing/portalPrefs.js'),
     src('../src/landing/portal.css'),
-    src('../landing-portal-preview/preview.js'),
-    src('../landing-portal-preview/index.html'),
-    src('../landing-portal-preview/standalone.html'),
   ].join('\n');
   assert.doesNotMatch(landing, /new WebSocket|new this\.Socket/);
   assert.doesNotMatch(landing, /from ['"].*mmo(\.js)?['"]/);
@@ -418,6 +415,7 @@ test('phone fold: portal overlays the title and never sits in the column above P
 test('interactive portal source stays a small separate chunk', () => {
   const gz = gzipSync(src('../src/landing/portal.js'));
   assert.ok(gz.length < PORTAL_CHUNK_BUDGET_GZIP, `gzip ${gz.length} >= ${PORTAL_CHUNK_BUDGET_GZIP}`);
-  assert.match(src('../vite.config.js'), /landing-portal-preview\/index\.html/);
+  assert.doesNotMatch(src('../vite.config.js'), /landing-portal-preview/);
+  assert.match(src('../.github/workflows/publish-pages.yml'), /test ! -e "\$publish_dir\/landing-portal-preview"/);
 });
 
