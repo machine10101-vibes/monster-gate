@@ -53,7 +53,6 @@ import { placeSmithy } from './smithy.js';
 import { buildTrainerCamps } from './trainerCamps.js';
 import { clearGateGrounds, markGateDressing } from './gateClearing.js';
 import { buildKeepModels } from './keeps.js';
-import { placeWaygate as buildWaygateSite } from './waygate.js';
 import { placeTeleportPortals } from './teleport.js';
 import { placeRuneGate } from './runeGate.js';
 import { FISH_SPOTS, WOOD_GROVES, buildGatherSites, registerCharterSpots } from './gatherSite.js';
@@ -561,7 +560,6 @@ export class World {
     await nextFrame();
     this.scatterCover();
     this.scatterBiomeDetail();
-    this.placeWaygate();
     placeTeleportPortals(this);
     dressSouthford(this);
     dressRing(this);
@@ -2122,9 +2120,6 @@ export class World {
     this.buildGroundY = null;
   }
 
-  placeWaygate() {
-    buildWaygateSite(this);
-  }
 }
 
 export { smoothstep };

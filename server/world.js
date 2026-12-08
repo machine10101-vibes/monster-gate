@@ -169,6 +169,12 @@ function closeWith(ws, code, reason) {
 /** Healing another hunter: how far, how often and how much one cast may mend. */
 const HEAL_RANGE = 26;
 const HEAL_GAP_MS = 600;
+
+/** The open world. A den, the Rift, and the Colosseum are their own places. */
+function inOpenWorld(session) {
+  const zone = String(session?.zone || '').toLowerCase();
+  return zone !== 'rift' && zone !== 'cave' && !zone.startsWith('colosseum');
+}
 const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'ring', 'book', 'quiver', 'cape'];
 
 /** A gear report cut down to catalog ids that fit their slots. */
@@ -1134,10 +1140,10 @@ export class World {
     }
     if (session.riftRunId) return;
     if (this.now() - (session.riftClearAt || 0) < RIFT_COOLDOWN_MS) {
-      throw new ProtocolError('rift_cooldown', 'The Waygate is still recovering. Try again in a few minutes.');
+      throw new ProtocolError('rift_cooldown', 'The Rift is still recovering. Try again in a few minutes.');
     }
-    if (session.zone === 'rift' || Math.hypot(session.x - 80, session.z - 98) > 10) {
-      throw new ProtocolError('rift', 'Stand beside the Waygate to enter the Rift.');
+    if (!inOpenWorld(session)) {
+      throw new ProtocolError('rift', 'Leave this place before you open a Rift.');
     }
     const party = this.social.parties.partyOf(session.id);
     const key = party?.id || session.id;
@@ -1149,9 +1155,8 @@ export class World {
       if (party && party.leader !== session.id) throw new ProtocolError('rift', 'Only the party leader can open a new Rift.');
       const ready = party
         ? party.members.map((member) => this.players.get(member.id)).filter((member) =>
-          member && member.userId && !member.guest && !member.riftRunId
-          && this.now() - (member.riftClearAt || 0) >= RIFT_COOLDOWN_MS
-          && Math.hypot(member.x - 80, member.z - 98) <= 10)
+          member && member.userId && !member.guest && !member.riftRunId && inOpenWorld(member)
+          && this.now() - (member.riftClearAt || 0) >= RIFT_COOLDOWN_MS)
         : [session];
       run = {
         id: randomBytes(16).toString('hex'),
@@ -1169,9 +1174,8 @@ export class World {
     }
     const joiners = party && run.wave === 0
       ? party.members.map((member) => this.players.get(member.id)).filter((member) =>
-        member && member.userId && !member.guest && !member.riftRunId
-          && this.now() - (member.riftClearAt || 0) >= RIFT_COOLDOWN_MS
-          && Math.hypot(member.x - 80, member.z - 98) <= 10)
+        member && member.userId && !member.guest && !member.riftRunId && inOpenWorld(member)
+          && this.now() - (member.riftClearAt || 0) >= RIFT_COOLDOWN_MS)
       : [session];
     for (const member of joiners.length ? joiners : [session]) this.joinRift(member, run);
     if (run.wave === 0) this.spawnRiftWave(run, 1);

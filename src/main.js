@@ -2081,8 +2081,8 @@ class Game {
     this.huntStep = Math.max(0, Math.min(6, h.rank | 0));
     if (h.quest?.text) this.quest = { text: h.quest.text, n: h.quest.n, total: h.quest.total };
     if (h.realm === 'cave' && this.world.cave) enterCave(this, this.world.denAt(h.x, h.z) || this.world.cave);
-    else if (h.realm === 'rift' && this.world.waygate) {
-      const o = this.world.rift?.outside || this.world.waygate;
+    else if (h.realm === 'rift' && this.world.rift) {
+      const o = this.world.rift.outside;
       const y = this.world.heightAt(o.x, o.z);
       this.player.pos.set(o.x, y, o.z);
       this.player.syncObj();

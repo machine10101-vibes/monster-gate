@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Oakhollow waygate portal removed
+
+- The stone waygate south of Oakhollow is no longer built. The meadow has no arch, no map mark, and no press-F plate.
+- A rift is opened from Friends. The server no longer requires standing on that meadow. A party in the open world comes along. A den, the Rift, and the Colosseum still refuse it.
+- Town teleport arches stay. Those are travel, not the old grouping portal.
+- Verification: `npm test` 1470/1470, `npm run build` ok, `node server/scripts/smoke.mjs` ok. A dev-server guest opened Friends, pressed Enter a rift, and the realm became `rift`. The meadow at the old site has no arch (`world.waygate` is unset).
+- Not published.
+
 ## 2026-12-08 UTC — Ten mechanics that were incomplete
 
 - Colosseum ready checks now expire on the world tick. An ignored offer no longer locks both fighters in the queue.

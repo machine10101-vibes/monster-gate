@@ -47,9 +47,10 @@ function makeWorld({ x = 80, z = 98 } = {}) {
 
 test('Rift entry is server-validated and all waves are server-owned', async () => {
   const f = makeWorld();
+  f.session.zone = 'cave';
+  await assert.rejects(() => f.world.enterRift(f.session), /Leave this place/);
+  f.session.zone = 'Oakhollow';
   f.session.x = 500;
-  await assert.rejects(() => f.world.enterRift(f.session), /Stand beside/);
-  f.session.x = 80;
   await f.world.enterRift(f.session);
   const run = [...f.world.riftRuns.values()][0];
   assert.equal(run.wave, 1);
