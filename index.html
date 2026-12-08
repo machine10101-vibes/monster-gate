@@ -5,7 +5,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="mg-build" content="732aff2" />
+    <meta name="mg-build" content="ddaac3c" />
     <style>html,body{background:#070308}</style>
     <script>
       (function () {
@@ -95,9 +95,10 @@
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <script type="module" crossorigin src="/assets/index-BH-dvsVl.js"></script>
+    <script type="module" crossorigin src="/assets/index-rQQCiPkc.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-4tVxZq34.js">
-    <link rel="modulepreload" crossorigin href="/assets/account-B6Op4cTe.js">
+    <link rel="modulepreload" crossorigin href="/assets/preload-helper-BzputcT5.js">
+    <link rel="modulepreload" crossorigin href="/assets/account-H3VYTXgc.js">
     <link rel="modulepreload" crossorigin href="/assets/casindoraDens-Cw96Ii2K.js">
     <link rel="modulepreload" crossorigin href="/assets/iceDen-D46BRGBD.js">
     <link rel="modulepreload" crossorigin href="/assets/portals-BSrLz_iI.js">
@@ -105,18 +106,20 @@
     <link rel="modulepreload" crossorigin href="/assets/ambientClock-D3QMzN7E.js">
     <link rel="modulepreload" crossorigin href="/assets/catalog-DX9rkpuJ.js">
     <link rel="modulepreload" crossorigin href="/assets/gathering-vuUzGrRN.js">
-    <link rel="modulepreload" crossorigin href="/assets/monsters-hyzHNbep.js">
+    <link rel="modulepreload" crossorigin href="/assets/monsters-DBr0lWaA.js">
     <link rel="modulepreload" crossorigin href="/assets/falenstineCountry-Bdi-7dGm.js">
     <link rel="modulepreload" crossorigin href="/assets/continents-Cf4MIMUN.js">
     <link rel="modulepreload" crossorigin href="/assets/casindoraTerrain-CMGENMxm.js">
     <link rel="modulepreload" crossorigin href="/assets/pvpLog-Bx-y5ZFV.js">
     <link rel="modulepreload" crossorigin href="/assets/statBounds-DmJ2PQuA.js">
-    <link rel="modulepreload" crossorigin href="/assets/catalog-q_tbK0n0.js">
-    <link rel="modulepreload" crossorigin href="/assets/cloud-CBoQQMTJ.js">
+    <link rel="modulepreload" crossorigin href="/assets/catalog-CxaaJ__D.js">
+    <link rel="modulepreload" crossorigin href="/assets/cloud-PUppxW8D.js">
     <link rel="modulepreload" crossorigin href="/assets/rotationRecovery-DT2VgjmL.js">
-    <link rel="modulepreload" crossorigin href="/assets/passwordReset-BaWVvLgs.js">
+    <link rel="modulepreload" crossorigin href="/assets/passwordReset-Ddtfd_kh.js">
     <link rel="modulepreload" crossorigin href="/assets/pendingSave-CMHKCVZE.js">
+    <link rel="modulepreload" crossorigin href="/assets/boot-cnye0pEn.js">
     <link rel="stylesheet" crossorigin href="/assets/account-CPVsboqn.css">
+    <link rel="stylesheet" crossorigin href="/assets/boot-UVV_uIef.css">
     <link rel="stylesheet" crossorigin href="/assets/index-B8Gnm97S.css">
   </head>
   <body>
@@ -312,9 +315,39 @@
       </div>
 
       <div id="title" class="hidden">
+        <div id="landing-portal" class="landing-portal is-poster">
+          <button type="button" id="landing-portal-hit" aria-label="Monster Gate portal">
+            <picture class="landing-portal-poster">
+              <source type="image/avif" srcset="./brand/portal-poster.avif" />
+              <source type="image/webp" srcset="./brand/portal-poster.webp" />
+              <img src="./brand/portal-poster.webp" width="480" height="480" alt="" decoding="async" draggable="false" aria-hidden="true" />
+            </picture>
+            <canvas id="landing-portal-canvas" class="landing-portal-canvas" width="320" height="320" hidden aria-hidden="true"></canvas>
+            <svg class="landing-portal-fallback" viewBox="0 0 100 100" hidden aria-hidden="true">
+              <defs>
+                <radialGradient id="mg-portal-glow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ff2a1a" stop-opacity="0.35" />
+                  <stop offset="70%" stop-color="#d2a756" stop-opacity="0.2" />
+                  <stop offset="100%" stop-color="#000" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <circle cx="50" cy="50" r="46" fill="url(#mg-portal-glow)" />
+              <circle cx="50" cy="50" r="38" fill="none" stroke="#2a2228" stroke-width="8" />
+              <circle cx="50" cy="50" r="42" fill="none" stroke="#d2a756" stroke-width="1.6" />
+              <circle cx="50" cy="50" r="32" fill="none" stroke="#ff5030" stroke-width="1.2" opacity="0.8" />
+            </svg>
+          </button>
+        </div>
         <div class="title-inner mg-frame">
           <small>A 3D pixel monster hunting adventure</small>
           <h1>MONSTER <em>GATE</em></h1>
+          <p class="landing-headline">Monsters are coming through the Gate.</p>
+          <p class="landing-cap">up to 40 hunters at once</p>
+          <button id="btn-play" class="start" type="button">Play</button>
+          <nav id="landing-legal" class="landing-legal" hidden>
+            <a href="/privacy" hidden>Privacy</a>
+            <a href="/terms" hidden>Terms</a>
+          </nav>
           <p id="build-stale" class="hidden" role="status">New version available, it'll load in a few minutes</p>
           <p id="wallet-status" class="wallet-status" aria-live="polite">Sign in to hunt on World 1. Your progress is saved to your account.</p>
           <div id="account-choices" class="account-choices">
