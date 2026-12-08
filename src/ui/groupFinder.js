@@ -42,7 +42,7 @@ export function mountGroupFinder(body, game) {
     const deserter = f.status === 'deserter' && (f.until || 0) > Date.now();
     root.replaceChildren();
 
-    root.appendChild(el('p', 'gf-lead', 'Queue for an instance. A group is one tank, one healer, and two damage dealers. Everyone who accepts is put in a party and taken to the instance.'));
+    root.appendChild(el('p', 'gf-lead', 'Queue for an instance. A group is one tank, one healer, and two damage dealers. When one is found, everyone gets a ready check. All four must ready up, and then the group is taken to the entrance.'));
 
     const roles = el('div', 'gf-roles');
     for (const role of ['tank', 'healer', 'dps']) {
@@ -98,7 +98,7 @@ export function mountGroupFinder(body, game) {
       const left = Math.max(0, Math.ceil(((f.proposal.expires_at || 0) - worldMs()) / 1000));
       status.textContent = youAccepted(f.proposal)
         ? `${f.proposal.name} is ready. Waiting for the others${left ? ` (${left}s)` : ''}.`
-        : `${f.proposal.name} is ready. Accept within ${left}s.`;
+        : `${f.proposal.name} is ready. Mark ready within ${left}s.`;
     } else if (deserter) {
       const left = Math.max(1, Math.ceil((f.until - worldMs()) / 1000));
       status.textContent = `${f.message || 'You left a ready check.'} ${waitLabel(left * 1000)} remain.`;
@@ -112,7 +112,7 @@ export function mountGroupFinder(body, game) {
     const actions = el('div', 'gf-actions');
     if (queued || ready) {
       if (ready && !youAccepted(f.proposal)) {
-        const yes = el('button', 'mg-btn', 'Accept');
+        const yes = el('button', 'mg-btn', 'Ready');
         yes.type = 'button';
         yes.onclick = () => acceptProposal(game, f.proposal);
         actions.appendChild(yes);
@@ -166,6 +166,9 @@ function acceptProposal(game, proposal) {
     return;
   }
   proposal.youAccepted = true;
+  if (Array.isArray(proposal.slots)) {
+    proposal.slots = proposal.slots.map((slot) => (slot.you ? { ...slot, accepted: true } : slot));
+  }
   paintFinderReady(game);
   game.finderPaint?.();
 }
@@ -206,8 +209,9 @@ export function showFinderReady(game, msg) {
     document.body.appendChild(box);
   }
   box.replaceChildren();
-  box.appendChild(el('b', '', 'Instance ready'));
+  box.appendChild(el('b', '', 'Ready check'));
   box.appendChild(el('p', '', `${msg.name} · your role is ${FINDER_ROLE_LABEL[msg.role] || msg.role}`));
+  box.appendChild(el('p', '', 'All four must ready up. The group is taken to the entrance.'));
   box.appendChild(el('p', 'gf-time', ''));
   const slots = el('div', 'gf-slots');
   for (const slot of msg.slots || []) {
@@ -217,7 +221,7 @@ export function showFinderReady(game, msg) {
   const wait = el('p', 'gf-wait', 'Waiting for the others.');
   box.appendChild(wait);
   const row = el('div', 'gf-actions');
-  const yes = el('button', 'mg-btn', 'Accept');
+  const yes = el('button', 'mg-btn', 'Ready');
   yes.type = 'button';
   yes.onclick = () => acceptProposal(game, game.finder?.proposal || msg);
   const no = el('button', 'mg-btn', 'Decline');
@@ -236,14 +240,14 @@ export function paintFinderReady(game) {
   if (!box || !msg) return;
   const time = box.querySelector('.gf-time');
   const left = Math.max(0, Math.ceil(((msg.expires_at || 0) - worldMs()) / 1000));
-  if (time) time.textContent = left > 0 ? `${left}s to accept` : 'Checking…';
+  if (time) time.textContent = left > 0 ? `${left}s to ready` : 'Checking…';
   const nodes = box.querySelectorAll('.gf-slot');
   (msg.slots || []).forEach((slot, i) => {
     const node = nodes[i];
     if (!node) return;
     node.classList.toggle('on', !!slot.accepted);
     const label = FINDER_ROLE_LABEL[slot.role] || slot.role;
-    node.textContent = `${label}${slot.you ? ' (you)' : ''}${slot.accepted ? ' · accepted' : ''}`;
+    node.textContent = `${slot.accepted ? '✓ ' : ''}${label}${slot.you ? ' (you)' : ''}`;
   });
   const accepted = youAccepted(msg);
   const actions = box.querySelector('.gf-actions');

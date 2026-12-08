@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { DEN_LANDINGS } from '../../src/data/portals.js';
 import { createGroupFinder } from '../groupFinder.js';
 
 function harness() {
@@ -53,6 +54,36 @@ test('four roles get a ready check, and accepting forms the party and enters the
   const slots = last(h.sent, 'tank', 'finder_ready').data.slots;
   assert.deepEqual(slots.map((s) => s.role), ['tank', 'healer', 'dps', 'dps']);
   assert.equal(slots.filter((s) => s.you).length, 1);
+});
+
+test('every hunter gets the ready check, and the group moves to the entrance only when all four are ready', () => {
+  const h = harness();
+  h.join('tank', 'tank');
+  h.join('heal', 'healer');
+  h.join('d1', 'dps');
+  h.join('d2', 'dps');
+  const ready = last(h.sent, 'tank', 'finder_ready');
+  for (const id of ['tank', 'heal', 'd1', 'd2']) {
+    assert.equal(last(h.sent, id, 'finder_ready').data.proposal_id, ready.data.proposal_id);
+  }
+  for (const id of ['tank', 'heal', 'd1']) {
+    h.finder.confirm(h.people.get(id), ready.data.proposal_id, true);
+  }
+  assert.equal(h.placed.length, 0);
+  assert.equal(h.parties.length, 0);
+  h.finder.confirm(h.people.get('d2'), ready.data.proposal_id, true);
+  const gate = DEN_LANDINGS.find((d) => d.id === 'budge-in');
+  assert.equal(h.parties.length, 1);
+  assert.equal(h.placed.length, 4);
+  for (const spot of h.placed) {
+    assert.equal(spot.x, gate.x);
+    assert.equal(spot.z, gate.z);
+  }
+  for (const id of ['tank', 'heal', 'd1', 'd2']) {
+    const enter = last(h.sent, id, 'finder_enter');
+    assert.equal(enter.data.x, gate.x);
+    assert.equal(enter.data.z, gate.z);
+  }
 });
 
 test('declining the ready check deserters that hunter and returns the others to the queue', () => {
