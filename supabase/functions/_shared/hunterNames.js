@@ -5,6 +5,7 @@
  */
 export const HUNTER_NAME_MIN = 2;
 export const HUNTER_NAME_MAX = 14;
+export const RESERVED_HUNTER_NAMES = ['admin', 'support', 'gm', 'moderator'];
 const NAME_RE = /^[A-Za-z][A-Za-z' -]*$/;
 
 export function cleanHunterName(raw) {
@@ -16,6 +17,7 @@ export function hunterNameProblem(raw) {
   if (name.length < HUNTER_NAME_MIN) return 'Names need at least 2 letters.';
   if (name.length > HUNTER_NAME_MAX) return 'Names can be 14 characters at most.';
   if (!NAME_RE.test(name)) return 'Use letters, spaces, hyphens and apostrophes only.';
+  if (RESERVED_HUNTER_NAMES.includes(name.toLowerCase())) return 'That name is reserved.';
   return '';
 }
 
