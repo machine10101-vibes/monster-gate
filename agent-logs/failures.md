@@ -1466,3 +1466,10 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Iteration 2 — attempted approach:** same probe with the game's stylesheets. **Exact error:** none thrown; the card moved 10px up and down between polls. **Root cause:** the watch message switched between one and two lines in a vertically centred card. **Retry reason:** keep two lines of height for the message. **Outcome:** every box kept one position across polls.
 - **Iteration 3 — attempted approach:** paste the transaction id to claim the first payment. **Exact error:** none run; by reading the code, the id is checked only against the window's current quote, and the window had made a new quote (0.10032681) after its 45-minute memory, so the earlier payment (0.10057747) could not be claimed. **Root cause:** `watchDashPayment` matched a pasted id only to `quoteId`. **Retry reason:** with a pasted id, also match an unused quote of the same account and product with exactly that amount, inside that quote's own window. **Outcome:** code and tests done; deploy needs the user's approval.
 - **Reflection:** this is the fourth miss from testing a page part in isolation (stubbed explorer, no lock state, no global CSS). Proposal (needs approval): browser probes of any game window load `src/style.css` and `src/ui/theme.css`, the same as the game.
+
+## 2026-12-08 — membership deploy from a stale tree (DASH phone fixes, iteration 1)
+- Approach: deployed the `membership` edge function (v23) from the local tree at 83de3dc8.
+- Error: none was reported. A byte compare against origin/main showed that `index.ts` lacked #487's `cors.js` and `dbTimeout.js` imports, so v23 rolled back #487's changes.
+- Root cause: #487 merged 44 s after #497, and the deploy used the working tree instead of a fresh origin/main.
+- Retry: redeployed v24 from origin/main; all 7 files byte-match.
+- Outcome: fixed. Improvement: always fetch and deploy edge functions from `git show origin/main:` and list the shared imports with grep before deploying.

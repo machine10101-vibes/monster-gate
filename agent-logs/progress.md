@@ -2845,3 +2845,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `server/pvp.js`: main's #484 rates fighters from match "sheets", so a dropped hunter still gets rated. `pvp.log` now rides those sheets: the live session or the match roster snapshot. A kill also updates the roster entry, so it survives a later disconnect.
   - `agent-logs/progress.md`: kept both sides.
 - On the merged tree: `npm test` 1549/1549, `npm run test:persistence` 41/41, `cd server && npm test` 189/189, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+
+## 2026-12-08 — DASH phone fixes merged, published and deployed
+- PR #497 squash-merged as 83de3dc8. "Build and publish GitHub Pages" and "World 1 production verification" passed. gh-pages a17288f5 contains `mg-gatepass-dash-phone`.
+- Membership edge function v23 was deployed from the #497 tree. That was a regression: #487 (b869b008, merged right after) had changed `membership/index.ts` to add `cors.js` and `dbTimeout.js`, so v23 rolled back its DB timeouts and preflight caching.
+- Redeployed as v24 from origin/main 6eab852c, 7 files, verify_jwt false. get_edge_function was byte-compared with `git show origin/main:...`: all 7 files match. A POST without an apikey returns 401, which is expected.
+- Pending: the player pastes txid b01c0750…38f8 under "Paid already?" to claim the first DASH payment. DashPay opening from the `dash:` link on a real phone has not been checked.
