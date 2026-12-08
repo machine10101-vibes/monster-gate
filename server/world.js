@@ -169,6 +169,19 @@ function closeWith(ws, code, reason) {
 /** Healing another hunter: how far, how often and how much one cast may mend. */
 const HEAL_RANGE = 26;
 const HEAL_GAP_MS = 600;
+const INSPECT_RANGE = 20;
+
+/** A den, the Rift, or a Colosseum match only concerns hunters who are actually in it. */
+function inMonsterArea(monster, player) {
+  const mz = String(monster?.zone || '');
+  const pz = String(player?.zone || '');
+  const isolated = (zone) => {
+    const name = zone.toLowerCase();
+    return name === 'cave' || name === 'rift' || name.startsWith('colosseum');
+  };
+  if (isolated(mz) || isolated(pz)) return mz === pz;
+  return true;
+}
 const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'ring', 'book', 'quiver', 'cape'];
 
 /** A gear report cut down to catalog ids that fit their slots. */
@@ -890,7 +903,8 @@ export class World {
     if (this.now() - (session.inspectAt || 0) < 700) return;
     session.inspectAt = this.now();
     const target = this.players.get(String(msg.target_id || ''));
-    if (!target || target.gone || target.guest) {
+    if (!target || target.gone || target.guest
+      || Math.hypot((target.x || 0) - (session.x || 0), (target.z || 0) - (session.z || 0)) > INSPECT_RANGE) {
       send(session.ws, 'inspect_result', { ok: false, message: 'That hunter is not around.' });
       return;
     }
@@ -909,6 +923,7 @@ export class World {
     if (!session.authed || session.gone) return;
     const target = this.players.get(String(msg.target_id || ''));
     if (!target || target.gone || target.id === session.id || target.guest) return;
+    if (session.hp <= 0 || target.hp <= 0) return;
     const now = this.now();
     if (now - (session.healAt || 0) < HEAL_GAP_MS) return;
     if (Math.hypot((target.x || 0) - (session.x || 0), (target.z || 0) - (session.z || 0)) > HEAL_RANGE) return;
@@ -1007,10 +1022,10 @@ export class World {
   }
 
   moveMonster(session, msg) {
-    if (session.gone || this.players.get(session.id) !== session || !session.userId || session.guest) return;
+    if (session.gone || this.players.get(session.id) !== session || !session.userId || session.guest || session.hp <= 0) return;
     const t = this.now();
     const monster = this.monsters.find((entry) => entry.id === String(msg.id || ''));
-    if (!monster || monster.dead || monster.hp <= 0 || !inAoi(session, monster, (monster.aggro || 12) + 14)) return;
+    if (!monster || monster.dead || monster.hp <= 0 || !inMonsterArea(monster, session) || !inAoi(session, monster, (monster.aggro || 12) + 14)) return;
     const controller = this.players.get(monster.controllerId);
     if (controller && controller !== session && inAoi(controller, monster, (monster.aggro || 12) + 14)
         && t - (monster.lastMoveAt || 0) < 1200) return;
@@ -1102,11 +1117,11 @@ export class World {
   }
 
   monsterStatus(session, msg) {
-    if (session.gone || this.players.get(session.id) !== session || !session.userId || session.guest) return;
+    if (session.gone || this.players.get(session.id) !== session || !session.userId || session.guest || session.hp <= 0) return;
     const limiter = session.limiter;
     if (!(limiter.allowCombat ? limiter.allowCombat() : limiter.allowMove())) return;
     const monster = this.monsters.find((m) => m.id === String(msg.monster_id || ''));
-    if (!monster || monster.dead || monster.hp <= 0) return;
+    if (!monster || monster.dead || monster.hp <= 0 || !inMonsterArea(monster, session)) return;
     if (Math.hypot(monster.x - session.x, monster.z - session.z) > 34) return;
     const t = this.now();
     const time = Number(msg.time);
@@ -1133,6 +1148,7 @@ export class World {
       throw new ProtocolError('auth', 'Sign in to enter the Rift.');
     }
     if (session.riftRunId) return;
+    if (session.hp <= 0 || session.pvpMatchId) throw new ProtocolError('rift', 'You cannot enter the Rift right now.');
     if (this.now() - (session.riftClearAt || 0) < RIFT_COOLDOWN_MS) {
       throw new ProtocolError('rift_cooldown', 'The Waygate is still recovering. Try again in a few minutes.');
     }
@@ -1149,7 +1165,7 @@ export class World {
       if (party && party.leader !== session.id) throw new ProtocolError('rift', 'Only the party leader can open a new Rift.');
       const ready = party
         ? party.members.map((member) => this.players.get(member.id)).filter((member) =>
-          member && member.userId && !member.guest && !member.riftRunId
+          member && member.userId && !member.guest && !member.riftRunId && !(member.hp <= 0) && !member.pvpMatchId
           && this.now() - (member.riftClearAt || 0) >= RIFT_COOLDOWN_MS
           && Math.hypot(member.x - 80, member.z - 98) <= 10)
         : [session];
@@ -1169,7 +1185,7 @@ export class World {
     }
     const joiners = party && run.wave === 0
       ? party.members.map((member) => this.players.get(member.id)).filter((member) =>
-        member && member.userId && !member.guest && !member.riftRunId
+        member && member.userId && !member.guest && !member.riftRunId && !(member.hp <= 0) && !member.pvpMatchId
           && this.now() - (member.riftClearAt || 0) >= RIFT_COOLDOWN_MS
           && Math.hypot(member.x - 80, member.z - 98) <= 10)
       : [session];
@@ -1221,11 +1237,14 @@ export class World {
   tickRiftRuns(now) {
     for (const [key, run] of this.riftRuns) {
       if (now >= run.expiresAt) {
-        for (const id of run.participants) {
-          const player = this.players.get(id);
-          if (player) this._send(player.ws, 'rift_expired', { run_id: run.id });
-        }
+        const ids = [...run.participants];
         this.riftRuns.delete(key);
+        for (const id of ids) {
+          const player = this.players.get(id);
+          if (!player) continue;
+          if (player.riftRunId === run.id) this.leaveRift(player);
+          this._send(player.ws, 'rift_expired', { run_id: run.id });
+        }
         for (let i = this.monsters.length - 1; i >= 0; i--) {
           if (this.monsters[i].riftRunId === run.id) this.monsters.splice(i, 1);
         }
@@ -1634,7 +1653,7 @@ export class World {
     for (const monster of this.monsters) {
       if (monster.dead || monster.hp <= 0) continue;
       const controller = this.players.get(monster.controllerId);
-      if (controller && !controller.gone && inAoi(controller, monster, (monster.aggro || 12) + 14)
+      if (controller && !controller.gone && controller.hp > 0 && inMonsterArea(monster, controller) && inAoi(controller, monster, (monster.aggro || 12) + 14)
         && t - (monster.lastMoveAt || 0) < 1200) {
         monster.lastAiAt = t;
         continue;
@@ -1650,7 +1669,7 @@ export class World {
         continue;
       }
       const target = [...this.players.values()]
-        .filter((player) => !player.gone && player.hp > 0 && inAoi(player, monster, monster.aggro || 12))
+        .filter((player) => !player.gone && player.hp > 0 && inMonsterArea(monster, player) && inAoi(player, monster, monster.aggro || 12))
         .sort((a, b) => Math.hypot(a.x - monster.x, a.z - monster.z) - Math.hypot(b.x - monster.x, b.z - monster.z))[0];
       const previous = { x: monster.x, z: monster.z, state: monster.state, hp: monster.hp };
       const dx = target ? target.x - monster.x : (monster.homeX ?? monster.x) - monster.x;
@@ -1884,7 +1903,7 @@ export class World {
     if (!pools.length) return;
     monster.mireAt ||= new Map();
     for (const p of this.players.values()) {
-      if (p.gone || p.hp <= 0) continue;
+      if (p.gone || p.hp <= 0 || !inMonsterArea(monster, p)) continue;
       if (Math.abs((p.y ?? monster.y) - monster.y) > 4 || !inQuagmawPool(pools, p.x, p.z)) continue;
       if (t < (monster.mireAt.get(p.id) || 0)) continue;
       monster.mireAt.set(p.id, t + QUAGMAW_MIRE.tick * 1000);
@@ -2020,7 +2039,7 @@ export class World {
         if (t < sp.hitAt) continue;
         S.falling.splice(S.falling.indexOf(sp), 1);
         for (const p of this.players.values()) {
-          if (p.gone || p.hp <= 0 || !inAoi(p, monster, C.reach + 10)) continue;
+          if (p.gone || p.hp <= 0 || !inMonsterArea(monster, p) || !inAoi(p, monster, C.reach + 10)) continue;
           if (!underSpike(sp, p.x, p.y, p.z, den.floor)) continue;
           this.hurtByMonster(monster, p, C.dmg, t, { x: sp.x, z: sp.z, knock: C.knock });
         }
@@ -2029,7 +2048,7 @@ export class World {
       const hunters = [];
       if (alive) {
         for (const p of this.players.values()) {
-          if (p.gone || p.hp <= 0 || !inAoi(p, monster, C.reach)) continue;
+          if (p.gone || p.hp <= 0 || !inMonsterArea(monster, p) || !inAoi(p, monster, C.reach)) continue;
           if (!inCeilingChamber(kind, p.x, p.z)) continue;
           // Where they are heading: their run over the last quarter second or so.
           const prev = S.seen.get(p.id);
@@ -2088,6 +2107,7 @@ export class World {
    * point and a strength) knocks the hunter back from it on their own screen, as a falling spike does.
    */
   hurtByMonster(monster, target, damage, t, from = null) {
+    if (!inMonsterArea(monster, target)) return;
     // Phantom: faded from the world, as invulnerable as on the hunter's own screen.
     if (t < (target.phaseUntil || 0)) return;
     // Mid-roll: the blow passes through, as everyone saw it do.

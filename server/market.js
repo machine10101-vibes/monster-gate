@@ -112,6 +112,7 @@ export class WorldMarket {
       if (!this.store) throw new MarketError('market_unavailable');
       const mirror = MIRRORS[msg.type];
       if (!this.allow(session, mirror ? 0.5 : 1)) throw new MarketError('market_busy');
+      if (TRADES.has(msg.type) && session.hp <= 0) throw new MarketError('market_dead');
       if (TRADES.has(msg.type) && !this.near(session)) throw new MarketError('market_far');
       const op = mirror || msg.type.replace('market_', 'op_');
       const data = await this[op](session, msg);

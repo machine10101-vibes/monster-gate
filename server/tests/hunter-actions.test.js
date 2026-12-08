@@ -60,6 +60,41 @@ test('a heal on a nearby hunter reaches them, capped and rate limited, and never
   }
 });
 
+test('inspect only reaches a hunter standing nearby', async () => {
+  const { srv, a, b, aMsgs, idB } = await two();
+  try {
+    const bea = srv.world.players.get(idB);
+    bea.x += 80;
+    a.send(encode('inspect', { target_id: idB }));
+    await waitUntil(() => aMsgs.some((m) => m.type === 'inspect_result'));
+    assert.equal(aMsgs.find((m) => m.type === 'inspect_result').ok, false);
+    a.close();
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a defeated hunter cannot heal, and cannot be healed', async () => {
+  const { srv, a, b, bMsgs, idA, idB } = await two();
+  try {
+    const ann = srv.world.players.get(idA);
+    ann.hp = 0;
+    a.send(encode('heal_target', { target_id: idB, amount: 20 }));
+    await new Promise((r) => setTimeout(r, 250));
+    assert.equal(bMsgs.filter((m) => m.type === 'healed').length, 0);
+    ann.hp = 40;
+    srv.world.players.get(idB).hp = 0;
+    a.send(encode('heal_target', { target_id: idB, amount: 20 }));
+    await new Promise((r) => setTimeout(r, 250));
+    assert.equal(bMsgs.filter((m) => m.type === 'healed').length, 0);
+    a.close();
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});
+
 test('a gear report dresses the hunter for everyone at once, and a class skill cast is shown', async () => {
   const { srv, a, b, aMsgs, idB } = await two();
   try {

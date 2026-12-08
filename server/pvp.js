@@ -255,7 +255,9 @@ export function createPvpRuntime(world, opts = {}) {
     if (!MODES.has(mode)) throw new ProtocolError('pvp_mode', 'Choose 1v1, 2v2, or 3v3.');
     if (!session.userId || session.guest) throw new ProtocolError('auth', 'Sign in to enter the Colosseum.');
     if (session.pvpMatchId || session.riftRunId || session.pvpQueued) throw new ProtocolError('pvp_state', 'You are already queued or in an activity.');
+    if (session.hp <= 0) throw new ProtocolError('pvp_state', 'Recover before you queue for the Colosseum.');
     const members = teamFor(mode, session);
+    if (members.some((p) => p.hp <= 0)) throw new ProtocolError('pvp_team', 'A defeated teammate cannot enter the Colosseum.');
     if (members.some(p => p.pvpQueued || p.pvpMatchId || p.riftRunId)) throw new ProtocolError('pvp_team', 'A teammate is already queued or in an activity.');
     if (members.some(p => p.zone.startsWith('colosseum'))) throw new ProtocolError('pvp_state', 'You are already in the Colosseum.');
     const group = members.map(p => p.id);

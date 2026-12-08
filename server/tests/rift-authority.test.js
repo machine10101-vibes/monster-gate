@@ -29,6 +29,7 @@ function makeWorld({ x = 80, z = 98 } = {}) {
           xp: {}, goods: {}, materials: {}, crafted: {}, riftClearAt: session.riftClearAt || 0,
         },
       }),
+      saveCharacter: async () => ({}),
       grantOnce: async (reward) => {
         if (grantIds.has(reward.rewardId)) return { granted: false };
         grantIds.add(reward.rewardId);
@@ -94,6 +95,53 @@ test('Rift chest claims distribute gold and each item once through reward persis
   f.session.x = 80;
   f.session.z = 98;
   await assert.rejects(() => f.world.enterRift(f.session), /still recovering/);
+});
+
+test('an expired Rift returns the hunter to the Waygate', async () => {
+  const f = makeWorld();
+  await f.world.enterRift(f.session);
+  const run = [...f.world.riftRuns.values()][0];
+  assert.equal(f.session.zone, 'rift');
+  f.world.tickRiftRuns(run.expiresAt);
+  assert.equal(f.session.zone, 'Oakhollow');
+  assert.equal(f.session.x, 80);
+  assert.equal(f.session.z, 98);
+  assert.equal(f.session.riftRunId, null);
+  assert.equal(f.world.riftRuns.size, 0);
+  assert.ok(!f.world.monsters.some((m) => m.riftRunId === run.id));
+  assert.ok(f.frames.some((frame) => frame.type === 'rift_expired'));
+});
+
+test('a defeated hunter cannot open the Rift', async () => {
+  const f = makeWorld();
+  f.session.hp = 0;
+  await assert.rejects(() => f.world.enterRift(f.session), /cannot enter the Rift/);
+  assert.equal(f.world.riftRuns.size, 0);
+});
+
+test('a den monster does not strike or obey a hunter standing outside it', () => {
+  const f = makeWorld();
+  const boss = f.world.monsters.find((m) => m.zone === 'cave' && m.type === 'velthra');
+  f.session.x = boss.x;
+  f.session.z = boss.z;
+  f.session.hp = 40;
+  f.session.limiter = { allowCombat: () => true, allowMove: () => true };
+  f.world.hurtByMonster(boss, f.session, 20, f.world.now());
+  assert.equal(f.session.hp, 40, 'the strike stays inside the den');
+  f.world.monsterStatus(f.session, { monster_id: boss.id, kind: 'stun', time: 2 });
+  assert.equal(boss.stunUntil || 0, 0, 'a stun cannot cross the den seam');
+  const before = boss.x;
+  f.world.moveMonster(f.session, { id: boss.id, x: boss.x + 0.2, y: boss.y, z: boss.z, yaw: 0 });
+  assert.equal(boss.x, before, 'a hunter outside the den cannot steer the boss');
+  f.session.zone = 'cave';
+  f.session.hp = 0;
+  f.world.monsterStatus(f.session, { monster_id: boss.id, kind: 'stun', time: 2 });
+  f.world.moveMonster(f.session, { id: boss.id, x: boss.x + 0.2, y: boss.y, z: boss.z, yaw: 0 });
+  assert.equal(boss.stunUntil || 0, 0);
+  assert.equal(boss.x, before, 'a defeated hunter cannot steer the boss');
+  f.session.hp = 40;
+  f.world.monsterStatus(f.session, { monster_id: boss.id, kind: 'stun', time: 2 });
+  assert.ok(boss.stunUntil > f.world.now());
 });
 
 test('server validates monster movement bounds and assigns one movement controller', async () => {

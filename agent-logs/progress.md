@@ -1,5 +1,16 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Ten more mechanics that were incomplete
+
+- A Rift that times out now returns every hunter to the Waygate on the server, and still tells their screen the run ended.
+- A defeated hunter, or one already in the Colosseum, cannot open a Rift or be pulled into one. A defeated hunter cannot queue for the Colosseum.
+- A defeated hunter cannot cast a heal, and a heal cannot land on a defeated hunter.
+- Den strikes, ceiling spikes, and Quagmaw's bog only hurt hunters who are in that den. A stun, a slow, and steering a monster stop at the den seam and stop while the hunter is defeated.
+- Inspect only works on a hunter standing nearby. Listing, buying, cancelling, and collecting on the Exchange stop while defeated. Browsing still works.
+- The earlier ten (Colosseum ready checks, party XP and gold, defeated attack/loot/gather/pickup/trade) shipped in #475.
+- Verification: `npm test` 1477/1477, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published. This branch is not merged.
+
 ## 2026-12-08 UTC — Ten mechanics that were incomplete
 
 - Colosseum ready checks now expire on the world tick. An ignored offer no longer locks both fighters in the queue.

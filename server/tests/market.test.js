@@ -35,6 +35,21 @@ async function market() {
 const AT = { x: MARKET.plaza.x, z: MARKET.plaza.z };
 const FAR = { x: 72, z: 72 };
 
+test('a defeated hunter cannot trade on the Exchange', async () => {
+  const m = await market();
+  try {
+    m.place(ANN, AT);
+    const ann = m.srv.world.byUser.get(ANN);
+    ann.hp = 0;
+    const listed = await m.ask(m.a, m.am, 'market_list', { kind: 'good', itemId: 'copper_ore', qty: 1, price: 10 });
+    assert.deepEqual([listed.ok, listed.code], [false, 'market_dead']);
+    const browsed = await m.ask(m.a, m.am, 'market_search', { q: 'copper', category: 'good' });
+    assert.equal(browsed.ok, true, 'browsing still works while defeated');
+  } finally {
+    await m.close();
+  }
+});
+
 test('the Exchange trades only at the plaza, browses anywhere, and sells a listing exactly once', async () => {
   const m = await market();
   m.place(ANN, FAR);

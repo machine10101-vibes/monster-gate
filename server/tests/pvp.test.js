@@ -49,6 +49,20 @@ test('an unanswered Colosseum ready check expires on the world tick', async () =
   });
 });
 
+test('a defeated hunter cannot queue for the Colosseum', async () => {
+  await withWorld(async (srv, connect) => {
+    const a = await connect();
+    const frames = collect(a);
+    const wa = await hello(a, 'ann', { name: 'Ann' });
+    const pa = srv.world.players.get(wa.you.id);
+    pa.hp = 0;
+    a.send(JSON.stringify({ v: 1, type: 'pvp_queue', mode: '1v1' }));
+    await waitUntil(() => frames.some((m) => m.type === 'error'));
+    assert.match(frames.find((m) => m.type === 'error').message, /Recover before you queue/);
+    assert.ok(!pa.pvpQueued);
+  });
+});
+
 test('Colosseum pairs solo hunters, applies server damage, and restores their return poses', async () => {
   let roll = 0;
   await withWorld(async (srv, connect) => {

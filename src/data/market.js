@@ -151,6 +151,7 @@ export const MARKET_ERRORS = {
   market_gold: 'Not enough World 1 gold for that.',
   market_have_gear: 'You already own that piece.',
   market_full: 'You cannot carry any more of that item.',
+  market_dead: 'You cannot trade on the Exchange while defeated.',
   market_far: 'Visit the Gilantre Exchange, outside the city\'s east gate, to trade.',
   market_offline: 'The Exchange trades on World 1. Sign in and go online to buy and sell.',
   market_busy: 'The Exchange is busy. Try again in a moment.',
