@@ -1,5 +1,12 @@
 # Development loop progress
 
+## 2026-12-08 UTC — MG Social draft copy on #494
+
+- `slot_limit`, `name_taken`, and `name_invalid` in `src/content/characterCreate.js` now use MG Social's draft, marked as a draft pending Brandon's approval.
+- Inline name-rule strings stay `[placeholder]`.
+- Tests lock the three draft sentences and drop the `[placeholder]` check on those keys.
+- Not merged. CI to follow.
+
 ## 2026-12-08 UTC — Character create name UI (#491 companion)
 
 Client-only companion to Dev #2 PR #491 (`create_character` RPC, service_role only). This branch does not edit `server/` or #491.

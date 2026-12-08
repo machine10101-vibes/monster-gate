@@ -1,11 +1,14 @@
 /**
  * Character creation copy.
  *
- * Placeholder strings until MG Social finalizes them. Swap these values;
- * do not scatter hunter-name sentences through the UI.
+ * Do not scatter hunter-name sentences through the UI; swap values here.
+ *
+ * slot_limit, name_taken and name_invalid are MG Social's draft pending
+ * Brandon's approval. Inline rule strings stay [placeholder] until Social
+ * writes those too.
  */
 export const CHARACTER_CREATE_COPY_DRAFT = true;
-export const CHARACTER_CREATE_COPY_SOURCE = 'MG Social (pending)';
+export const CHARACTER_CREATE_COPY_SOURCE = "MG Social (draft, pending Brandon's approval)";
 
 export const HUNTER_NAME_MIN = 2;
 export const HUNTER_NAME_MAX = 14;
@@ -20,9 +23,10 @@ export const CHARACTER_CREATE_COPY = {
   duplicate: '[placeholder] You already have a character with that name.',
   needClass: '[placeholder] Choose a class before creating your character.',
   slotLimitLocal: '[placeholder] Every character slot on this account is in use.',
-  slot_limit: '[placeholder] This account has no free hunter slots. Free one, or unlock another slot, then try again.',
-  name_taken: '[placeholder] That hunter name is already taken. Pick another.',
-  name_invalid: '[placeholder] That name cannot be used. Try letters, spaces, hyphens or apostrophes, 2 to 14 characters.',
+  // MG Social draft pending Brandon's approval.
+  slot_limit: 'All your character slots are full. Delete a character to make room for a new one.',
+  name_taken: "That name's already taken. Try another one.",
+  name_invalid: 'Names need 2 to 14 letters. Spaces, apostrophes and hyphens are fine, and a few names are reserved.',
 };
 
 export function hunterNameIssue(raw) {

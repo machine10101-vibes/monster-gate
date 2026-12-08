@@ -18,9 +18,25 @@ import { worldHoldState } from '../src/net/worldHold.js';
 
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
-test('character create copy is placeholder until MG Social finalizes it', () => {
+test('MG Social server error copy is a draft pending Brandon\'s approval', () => {
   assert.equal(CHARACTER_CREATE_COPY_DRAFT, true);
-  for (const key of ['tooShort', 'tooLong', 'charset', 'reserved', 'slot_limit', 'name_taken', 'name_invalid']) {
+  assert.equal(
+    CHARACTER_CREATE_COPY.slot_limit,
+    'All your character slots are full. Delete a character to make room for a new one.',
+  );
+  assert.equal(CHARACTER_CREATE_COPY.name_taken, "That name's already taken. Try another one.");
+  assert.equal(
+    CHARACTER_CREATE_COPY.name_invalid,
+    'Names need 2 to 14 letters. Spaces, apostrophes and hyphens are fine, and a few names are reserved.',
+  );
+  for (const key of ['slot_limit', 'name_taken', 'name_invalid']) {
+    assert.doesNotMatch(CHARACTER_CREATE_COPY[key], /\[placeholder\]/);
+  }
+  assert.match(src('../src/content/characterCreate.js'), /draft pending Brandon's approval/);
+});
+
+test('client-side name-rule copy is still placeholder until MG Social finalizes it', () => {
+  for (const key of ['tooShort', 'tooLong', 'charset', 'reserved']) {
     assert.match(CHARACTER_CREATE_COPY[key], /\[placeholder\]/);
   }
 });
