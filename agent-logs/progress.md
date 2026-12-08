@@ -3001,3 +3001,22 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `npm run build` ok
   - Persistence not run (no save/auth/server change)
 - Next: CI green, squash-merge #503 to main, confirm GitHub Pages, live-check, then stop.
+
+## 2026-12-08 UTC — HARD STOP #500; landing portal ring + remove preview + Pages HTTPS
+
+- Owner: no further commits or pushes to `cursor/world-queue-1dc7` (PR #500). Leave at current head.
+- #500 head confirmed unchanged: `1be144260d41121d3853b022f585ce96443b1a99` (`origin/cursor/world-queue-1dc7` and `gh pr view 500` `headRefOid`).
+- Continue only three landing-page items. Do not merge.
+
+### 1. Portal ring missing on live (`cursor/portal-ring-fix-1dc7`)
+- Root cause: not a 404/MIME/base-path/env drop. Live `#title` starts `.hidden` (`display:none`) during hunt boot. Canvas `getBoundingClientRect` is 0×0 → previously `Math.max(1, round(0*dpr))` wrote a 1×1 bitmap stretched over the poster, covering the CSS mask ring. Preview `/landing-portal-preview/` shows `#title` immediately so the ring painted. Lazy chunk `portal-*.js` and posters return 200 on live.
+- Fix: wait for `#title` to leave `.hidden` before loading the canvas chunk (`whenLandingTitleReady`); `sizeCanvas` refuses boxes under 8px (`ready: false`) and retries.
+- Verification: `node --test tests/landing-portal.test.js` 15/15; `npm test` 1651/1651; `env -u VITE_BASE npm run build` ok. Persistence/smoke not run (no save/auth/server change).
+- Do not merge. No production-domain preview (item 2). Testers: check out the branch and `npm run dev`.
+
+### 2. Remove public `/landing-portal-preview/` (`cursor/remove-portal-preview-1dc7`)
+- Separate branch off `origin/main`. Vite rollup currently emits `dist/landing-portal-preview/` which Pages copies. Remove the extra HTML input so it is not published under monstergate.online.
+
+### 3. Pages HTTPS (report only; no settings change)
+- `gh api repos/machine10101-vibes/monster-gate/pages`: `cname=monstergate.online`, `https_enforced=false`, `https_certificate.state=approved`, `protected_domain_state=null`, `build_type=legacy`, `source.branch=gh-pages`, `source.path=/`, `html_url=http://monstergate.online/`.
+- Repo `public/CNAME` is `monstergate.online`. No file PR needed. Fix is enabling Enforce HTTPS in Pages settings (owner).

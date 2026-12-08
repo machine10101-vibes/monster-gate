@@ -219,13 +219,18 @@ function pointerFromEvent(el, event) {
   return { nx: x * 2 - 1, ny: y * 2 - 1 };
 }
 
-function sizeCanvas(canvas, dpr) {
-  const box = canvas.getBoundingClientRect?.() || { width: canvas.clientWidth || 320, height: canvas.clientHeight || 320 };
-  const w = Math.max(1, Math.round(box.width * dpr));
-  const h = Math.max(1, Math.round(box.height * dpr));
+export function sizeCanvas(canvas, dpr) {
+  const box = canvas.getBoundingClientRect?.();
+  const cssW = Number(box?.width) || Number(canvas?.clientWidth) || 0;
+  const cssH = Number(box?.height) || Number(canvas?.clientHeight) || 0;
+  // `#title.hidden` is display:none; a 0×0 (or 1×1) bitmap stretched over the
+  // poster covers the CSS ring. Wait for a real layout box.
+  if (cssW < 8 || cssH < 8) return { w: 0, h: 0, ready: false };
+  const w = Math.max(1, Math.round(cssW * dpr));
+  const h = Math.max(1, Math.round(cssH * dpr));
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
-  return { w, h };
+  return { w, h, ready: true };
 }
 
 /**
@@ -315,8 +320,12 @@ export function mountLandingPortal(root = typeof document !== 'undefined' ? docu
     }
     stepPortalState(state, dt, pointer);
     const dpr = portalDpr({ coarse, matchMedia, devicePixelRatio: deps.devicePixelRatio });
-    const { w, h } = sizeCanvas(canvas, dpr);
-    drawPortalFrame(ctx, w, h, state);
+    const sized = sizeCanvas(canvas, dpr);
+    if (!sized.ready) {
+      if (shouldRun() && !dropped) raf = rafFn(frame);
+      return;
+    }
+    drawPortalFrame(ctx, sized.w, sized.h, state);
     if (shouldRun() && !dropped) raf = rafFn(frame);
   }
 
@@ -339,8 +348,8 @@ export function mountLandingPortal(root = typeof document !== 'undefined' ? docu
     if (ctx) {
       stepPortalState(state, 0, pointer);
       const dpr = portalDpr({ coarse, matchMedia, devicePixelRatio: deps.devicePixelRatio });
-      const { w, h } = sizeCanvas(canvas, dpr);
-      drawPortalFrame(ctx, w, h, state);
+      const sized = sizeCanvas(canvas, dpr);
+      if (sized.ready) drawPortalFrame(ctx, sized.w, sized.h, state);
     }
     const cta = (deps.cta && deps.cta()) || landingCta(root);
     focusLandingCta(cta, {
@@ -395,8 +404,8 @@ export function mountLandingPortal(root = typeof document !== 'undefined' ? docu
 
   if (ctx && !reduced) {
     const dpr = portalDpr({ coarse, matchMedia, devicePixelRatio: deps.devicePixelRatio });
-    const { w, h } = sizeCanvas(canvas, dpr);
-    drawPortalFrame(ctx, w, h, state);
+    const sized = sizeCanvas(canvas, dpr);
+    if (sized.ready) drawPortalFrame(ctx, sized.w, sized.h, state);
     kick();
   }
 

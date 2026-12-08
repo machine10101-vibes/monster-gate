@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { test } from 'node:test';
-import { bootLandingPortal } from '../src/landing/boot.js';
+import { bootLandingPortal, landingTitleReady } from '../src/landing/boot.js';
 import {
   PHONE_FOLDS,
   PORTAL_CHUNK_BUDGET_GZIP,
@@ -26,6 +26,7 @@ import {
   portalDpr,
   portalParticleCount,
   prefersReducedMotion,
+  sizeCanvas,
   stepPortalState,
 } from '../src/landing/portal.js';
 
@@ -135,7 +136,7 @@ function fakeRoot({ reduced = false, canvasCtx = fakeCtx() } = {}) {
       return null;
     },
   };
-  return { root, portal, hit, canvas, fallback, poster, play, create, start, reduced };
+  return { root, portal, hit, canvas, fallback, poster, play, create, start, reduced, title };
 }
 
 test('DPR and particle caps drop on mobile', () => {
@@ -284,6 +285,53 @@ test('slow first frames drop below the FPS floor', () => {
   assert.equal(mounted.usingPoster, true);
   assert.equal(live.canvas.hidden, true);
   assert.equal(live.poster.hidden, false);
+});
+
+test('a hidden title is not ready; a 0×0 canvas is not sized', () => {
+  const title = el('title', { className: 'hidden' });
+  assert.equal(landingTitleReady(title), false);
+  title.classList.remove('hidden');
+  assert.equal(landingTitleReady(title), true);
+  assert.deepEqual(sizeCanvas({ getBoundingClientRect: () => ({ width: 0, height: 0 }) }, 1), {
+    w: 0,
+    h: 0,
+    ready: false,
+  });
+  const canvas = { width: 16, height: 16, getBoundingClientRect: () => ({ width: 320, height: 320 }) };
+  assert.equal(sizeCanvas(canvas, 1).ready, true);
+  assert.equal(canvas.width, 320);
+});
+
+test('live title stays poster until #title is shown, then loads the drawer', async () => {
+  const host = fakeRoot();
+  host.title.classList.add('hidden');
+  let observerCb = null;
+  class FakeMO {
+    constructor(cb) { observerCb = cb; }
+    observe() {}
+    disconnect() { observerCb = null; }
+  }
+  let loaded = false;
+  const boot = bootLandingPortal(host.root, {
+    reducedMotion: false,
+    MutationObserver: FakeMO,
+    matchMedia: () => ({ matches: false }),
+    raf: () => 0,
+    caf: () => {},
+    loadRuntime: async () => {
+      loaded = true;
+      return { mountLandingPortal };
+    },
+  });
+  await Promise.resolve();
+  assert.equal(loaded, false);
+  assert.equal(host.canvas.hidden, true);
+  host.title.classList.remove('hidden');
+  observerCb();
+  const mounted = await boot.pending;
+  assert.equal(loaded, true);
+  assert.equal(mounted.usingCanvas, true);
+  assert.equal(host.canvas.hidden, false);
 });
 
 test('boot paints the poster first and lazy-loads the drawer after idle', async () => {
