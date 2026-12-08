@@ -2502,3 +2502,21 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - string-budgeshortbow: seen after 4.2 s with the bow held; released on stop.
   - No page errors on either client. Beta's view: `agent-logs/craft-shots/beta-sees-alpha.png` (small at the default camera; pose detail is in `work-poses.png`).
 - The earlier failed attempts are in failures.md (CPU load; refused teleport on a stale local server).
+
+## 2026-12-08 UTC — Budge Dragons rebuilt at double voxel resolution
+- User: "We need to improve the visuals of the budge dragons and the giant budge dragon using the improved voxel resolution like we have for the rest of the monsters visual upgrades".
+- New `src/entities/budgeModel.js`: the Budge Dragon sculpted with 0.027 m voxels (was 0.054) on the same skeleton. Part groups, pivots and sizes in metres are unchanged, so the brain and animations in `monsters.js` are untouched. `creatures.js` now calls it; the old block model is removed.
+- Look: smooth body, neck and limbs; diamond scales with dark seams and a lit tip; belly scutes; a darker saddle along the back; a dragon head with brow ridges, slit-pupil eyes, nostrils, fangs outside the lower jaw, ringed swept horns and ear frills; swept back fins; knee and heel claws; wings with arm and finger bones, veins and a scalloped trailing edge; a leaf tail fin.
+- Three kinds share the body:
+  - Green Budge Dragon: as above.
+  - Giant Budge Dragon: longer horns and a second pair, cheek spikes, chin beard, taller and partly broken back fins, moss on what faces the sky, glowing veins, tattered wings and ear frills, a barbed tail fin.
+  - Lava Budge Dragon (it shared the old model, so it is upgraded too): mostly dark crust with glowing cracks, ember belly seams, glowing horn tips and wing veins.
+- Cost: about 52k triangles per dragon, any kind (greedy-meshed). The old count was not measured. Geometry is built once per kind (about 200–350 ms on first use in Node) and shared by every dragon of that kind; each dragon keeps its own material for the hit flash.
+- Client-only and looks-only: every World 1 player builds the same model. No server, stats or persistence change; World 1 needs no redeploy.
+- Files: `src/entities/budgeModel.js` (new), `src/entities/creatures.js`, `tests/budge-model.test.js` (new).
+- Verification:
+  - Full suite `node --test tests/*.js server/tests/*.test.js` 1472/1472; `npx vite build` ok; `cd server && npm test` 157/157; `node server/scripts/smoke.mjs` ok.
+  - Renders of all three kinds from four angles: `agent-logs/budge-shots/`.
+  - Browser, local World 1: walked to the server's own Green Budge Dragon near Oakhollow. Over 26 samples it went through chase, windup, bite, recover and idle with jaw, wings, legs and tail all moving (26 distinct poses), no page errors. `in-game.png` shows it mid hit-flash.
+- Not checked: the Giant and Lava dragons in their dens in the live game (seen only in the standalone renders; they use the same parts and animation code); the death animation in-game; frame rate on a real GPU or phone.
+- Not published (no PR yet).
