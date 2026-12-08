@@ -80,7 +80,7 @@ export function mountPvp(body, game) {
     const toNext = nextFloor ? `${fmt(nextFloor - rec.rating)} to rank ${RANK_LETTERS[rank + 1]}` : 'Highest rank';
     const lo = RANK_FLOORS[rank];
     const pct = nextFloor ? Math.max(0, Math.min(100, ((rec.rating - lo) / (nextFloor - lo)) * 100)) : 100;
-    arena.innerHTML = `<span>Arena Rating</span><b>${fmt(rec.rating)}</b><i class="pvp-bar"><em style="width:${pct.toFixed(1)}%"></em></i><small>${toNext}</small>`;
+    arena.innerHTML = `<span>Hunter Rating</span><b>${fmt(rec.rating)}</b><i class="pvp-bar"><em style="width:${pct.toFixed(1)}%"></em></i><small>${toNext}</small>`;
     root.appendChild(arena);
 
     // One card per bracket.
@@ -99,7 +99,7 @@ export function mountPvp(body, game) {
       card.innerHTML = `
         <div class="pvp-banner"><b>${mode}</b></div>
         <div class="pvp-team-main">
-          <div class="pvp-team-top"><b>${esc(def.title)}</b><span>Team Rating <em>${team.ready ? fmt(rec.rating) : '–'}</em></span></div>
+          <div class="pvp-team-top"><b>${esc(def.title)}</b><span>${mode === '1v1' ? 'Rating' : 'Team Rating'} <em>${fmt(stats.rating)}</em></span></div>
           <div class="pvp-roster">${team.ready ? team.names.map((n) => `<i>${esc(n)}</i>`).join('') : ''}<small>${esc(team.note)}</small></div>
           <div class="pvp-week">
             <span class="pvp-week-label">This Week</span>

@@ -2721,3 +2721,25 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `server/pvp.js`: main's #484 rates fighters from match "sheets", so a dropped hunter still gets rated. `pvp.log` now rides those sheets: the live session or the match roster snapshot. A kill also updates the roster entry, so it survives a later disconnect.
   - `agent-logs/progress.md`: kept both sides.
 - On the merged tree: `npm test` 1549/1549, `npm run test:persistence` 41/41, `cd server && npm test` 189/189, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- Published: PR 496.
+  - CI passed (test-and-build, verify, verify-xp-persistence; Supabase Preview skipped).
+  - Squash-merged as `4c465aee`.
+  - GitHub Pages "Build and publish GitHub Pages" and "World 1 production verification" succeeded.
+  - World 1 (Render `monster-gate-world-1`) was redeployed by hand through the Render API, because the PR changes the server; `/healthz` reports build `4c465aeefa20`, ok: true.
+
+## 2026-12-08 UTC — Separate rating for each Colosseum bracket
+- User request: "add separate ratings for each bracket".
+- What changed:
+  - `pvp.log.brackets[mode].rating`: each bracket starts at 1000 and is bounded 100–3000.
+  - At match end, `server/pvp.js` runs the same Elo (K = 32) a second time using only the teams' ratings in that bracket, and moves only that bracket's rating.
+  - The hunter rating, and the rank letter it sets, are unchanged.
+  - The bracket rating does not reset weekly.
+  - Bad or forged saved values are clamped, or fall back to 1000.
+- PvP tab:
+  - Each card shows its own Rating (1v1) or Team Rating (2v2 / 3v3), even when no full party is formed.
+  - The header bar is now labelled Hunter Rating.
+- Verification:
+  - `npm test` 1550/1550: new bracket-rating unit test; the server Colosseum test checks that the winner's 1v1 rating rises, the loser's falls, and 2v2 stays at 1000.
+  - `npm run test:persistence` 41/41.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
