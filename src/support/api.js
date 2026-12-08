@@ -9,8 +9,8 @@
 import { BUILD_ID } from '../ui/buildId.js';
 import { refreshAccountSession } from '../wallet/account.js';
 import { loadCloudConfig } from '../wallet/cloud.js';
-import { BODY_MAX, pickClientInfo, SUBJECT_MAX } from '../../supabase/functions/_shared/support.js';
-import { friendlySupportMessage, SUPPORT_COPY } from '../content/support.js';
+import { BODY_MAX, BODY_MIN, pickClientInfo, SUBJECT_MAX, SUBJECT_MIN } from '../../supabase/functions/_shared/support.js';
+import { friendlySupportMessage, isPlayerCreateCategory, SUPPORT_COPY } from '../content/support.js';
 
 export const PLAYER_OPS = Object.freeze(['create', 'list', 'get', 'reply', 'close']);
 export const STAFF_OPS = Object.freeze([
@@ -68,11 +68,16 @@ export function clientInfoFromGame(game) {
 export function validateTicketDraft(subject, body) {
   const sub = String(subject || '').trim();
   const text = String(body || '').trim();
-  if (!sub) return supportFail('invalid', SUPPORT_COPY.invalid);
+  if (sub.length < SUBJECT_MIN) return supportFail('invalid', SUPPORT_COPY.invalid);
   if (sub.length > SUBJECT_MAX) return supportFail('invalid', SUPPORT_COPY.subjectTooLong);
-  if (!text) return supportFail('invalid', SUPPORT_COPY.invalid);
+  if (text.length < BODY_MIN) return supportFail('invalid', SUPPORT_COPY.invalid);
   if (text.length > BODY_MAX) return supportFail('too_large', SUPPORT_COPY.bodyTooLong);
   return null;
+}
+
+export function validateCreatePayload({ category, subject, body } = {}) {
+  if (!isPlayerCreateCategory(category)) return supportFail('invalid', SUPPORT_COPY.invalid);
+  return validateTicketDraft(subject, body);
 }
 
 /**
@@ -83,6 +88,14 @@ export async function supportRequest(session, body, deps = {}) {
   const op = body?.op;
   if (op === 'create_report_ticket' || !isSupportOp(op)) {
     throw supportFail('unknown_op', SUPPORT_COPY.unknownOp);
+  }
+  if (op === 'create') {
+    const problem = validateCreatePayload(body);
+    if (problem) throw problem;
+  }
+  if (op === 'reply') {
+    const problem = validateTicketDraft('reply', body?.body);
+    if (problem) throw problem;
   }
   const load = deps.loadCloudConfig || loadCloudConfig;
   const fetchFn = deps.fetch || globalThis.fetch;

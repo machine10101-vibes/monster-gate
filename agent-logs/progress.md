@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Support create mapping, length limits, hidden login-help
+
+- PR #501 / `cursor/help-support-1dc7`. Do not merge. Do not change the DB.
+- Live API create categories only: Account and login → `account`; Gate Pass and payments → `gate_pass` (never `payment`); Bug or glitch → `bug`; Report a player → `report_player`; Something else → `other`. `validateCreatePayload` + `supportRequest` reject `payment`/`feedback`/empty before fetch.
+- Subject 1–120 and message 1–4000: form `minLength`/`maxLength` from shared constants; `validateTicketDraft` / `validateCreatePayload` before send; empty/whitespace fail.
+- "Can't sign in?" login link and Help line "Staff will never ask for your password." stay behind `SUPPORT_LOGIN_HELP_ENABLED = false`. Support email is empty / not decided. `index.html` and built `dist/index.html` do not contain those strings.
+- Verification: `npm test` **1638/1638**, `npm run build` ok, `node server/scripts/smoke.mjs` ok (move + chat). Not merged.
+
 ## 2026-12-08 UTC — Brandon-approved Help & Support copy
 
 - PR #501 / `cursor/help-support-1dc7`. Do not merge. Do not change the DB.

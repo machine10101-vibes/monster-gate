@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BODY_MAX, CATEGORIES, SUBJECT_MAX } from '../supabase/functions/_shared/support.js';
+import { BODY_MAX, BODY_MIN, CATEGORIES, SUBJECT_MAX, SUBJECT_MIN } from '../supabase/functions/_shared/support.js';
 import {
   CATEGORY_LABELS,
   PLAYER_TOPICS,
   SUPPORT_COPY,
+  SUPPORT_DRAFT_COPY,
+  SUPPORT_LOGIN_HELP_ENABLED,
+  categoryForPlayerTopic,
   friendlySupportMessage,
+  helpPasswordSafetyLine,
+  isPlayerCreateCategory,
   playerCategoryLabel,
   playerVisibleMessages,
 } from '../src/content/support.js';
@@ -19,8 +24,10 @@ import {
   supportFail,
   supportFunctionUrl,
   supportRequest,
+  validateCreatePayload,
   validateTicketDraft,
 } from '../src/support/api.js';
+import { cantSignInLinkSpec } from '../src/support/loginHelp.js';
 import {
   dedicatedSupportAdminHref,
   isSupportAdminPath,
@@ -99,6 +106,15 @@ test('Brandon-approved Help & Support copy is used verbatim', () => {
     'other',
   ]);
   for (const row of PLAYER_TOPICS) assert.ok(CATEGORIES.includes(row.value));
+  assert.equal(categoryForPlayerTopic('Account and login'), 'account');
+  assert.equal(categoryForPlayerTopic('Gate Pass and payments'), 'gate_pass');
+  assert.notEqual(categoryForPlayerTopic('Gate Pass and payments'), 'payment');
+  assert.equal(categoryForPlayerTopic('Bug or glitch'), 'bug');
+  assert.equal(categoryForPlayerTopic('Report a player'), 'report_player');
+  assert.equal(categoryForPlayerTopic('Something else'), 'other');
+  assert.equal(isPlayerCreateCategory('payment'), false);
+  assert.equal(isPlayerCreateCategory('feedback'), false);
+  assert.equal(isPlayerCreateCategory('gate_pass'), true);
   assert.equal(playerCategoryLabel('gate_pass'), 'Gate Pass and payments');
   assert.equal(playerCategoryLabel('payment'), CATEGORY_LABELS.payment);
   assert.equal(SUPPORT_COPY.bodyHint, 'What happened? Include where you were and what you were doing.');
@@ -229,10 +245,71 @@ test('get and reply stay on player ops; staff_get is a separate staff op', async
 });
 
 test('draft validation stops over-long messages before a network call', () => {
+  assert.equal(SUBJECT_MIN, 1);
+  assert.equal(BODY_MIN, 1);
+  assert.equal(SUBJECT_MAX, 120);
+  assert.equal(BODY_MAX, 4000);
   assert.equal(validateTicketDraft('ok', 'hello'), null);
+  assert.equal(validateTicketDraft('x', 'y'), null);
+  assert.equal(validateTicketDraft('x'.repeat(SUBJECT_MAX), 'y'), null);
+  assert.equal(validateTicketDraft('ok', 'x'.repeat(BODY_MAX)), null);
+  assert.equal(validateTicketDraft('', 'hello').code, 'invalid');
+  assert.equal(validateTicketDraft('   ', 'hello').code, 'invalid');
+  assert.equal(validateTicketDraft('ok', '').code, 'invalid');
+  assert.equal(validateTicketDraft('ok', '   ').code, 'invalid');
   assert.equal(validateTicketDraft('x'.repeat(SUBJECT_MAX + 1), 'hello').code, 'invalid');
   assert.equal(validateTicketDraft('ok', 'x'.repeat(BODY_MAX + 1)).code, 'too_large');
   assert.match(validateTicketDraft('ok', 'x'.repeat(BODY_MAX + 1)).message, /4,000 characters/);
+  assert.equal(validateCreatePayload({ category: 'bug', subject: 'Hi', body: 'Body' }), null);
+  assert.equal(validateCreatePayload({ category: 'payment', subject: 'Hi', body: 'Body' }).code, 'invalid');
+  assert.equal(validateCreatePayload({ category: 'gate_pass', subject: 'Hi', body: 'Body' }), null);
+  const panel = src('../src/support/panel.js');
+  assert.match(panel, /sub\.minLength = SUBJECT_MIN/);
+  assert.match(panel, /sub\.maxLength = SUBJECT_MAX/);
+  assert.match(panel, /area\.minLength = BODY_MIN/);
+  assert.match(panel, /area\.maxLength = BODY_MAX/);
+  assert.match(panel, /validateCreatePayload/);
+});
+
+test('create never sends payment or any category the live API would reject', async () => {
+  const deps = harness(async () => jsonRes(200, { ok: true, ticketId: 't1' }));
+  await assert.rejects(
+    () => supportRequest(SESSION, { op: 'create', category: 'payment', subject: 'Hi', body: 'Paid?' }, deps),
+    (err) => err.code === 'invalid',
+  );
+  await assert.rejects(
+    () => supportRequest(SESSION, { op: 'create', category: 'feedback', subject: 'Hi', body: 'Idea' }, deps),
+    (err) => err.code === 'invalid',
+  );
+  await assert.rejects(
+    () => supportRequest(SESSION, { op: 'create', category: 'bug', subject: '', body: 'Body' }, deps),
+    (err) => err.code === 'invalid',
+  );
+  await assert.rejects(
+    () => supportRequest(SESSION, { op: 'create', category: 'bug', subject: 'Hi', body: '' }, deps),
+    (err) => err.code === 'invalid',
+  );
+  assert.equal(deps.calls.length, 0);
+  await supportRequest(SESSION, { op: 'create', category: 'gate_pass', subject: 'Hi', body: 'Pass question' }, deps);
+  assert.equal(JSON.parse(deps.calls[0].opts.body).category, 'gate_pass');
+});
+
+test('Can\'t sign in? and the password-safety line stay behind the disabled flag', () => {
+  assert.equal(SUPPORT_LOGIN_HELP_ENABLED, false);
+  assert.equal(SUPPORT_DRAFT_COPY.supportEmail, '');
+  assert.equal(helpPasswordSafetyLine(), '');
+  assert.equal(helpPasswordSafetyLine(true), SUPPORT_DRAFT_COPY.staffNeverPassword);
+  assert.equal(SUPPORT_DRAFT_COPY.cantSignIn, "Can't sign in?");
+  assert.equal(SUPPORT_DRAFT_COPY.staffNeverPassword, 'Staff will never ask for your password.');
+  assert.equal(cantSignInLinkSpec(), null);
+  assert.equal(cantSignInLinkSpec({ enabled: true, email: '' }), null);
+  const spec = cantSignInLinkSpec({ enabled: true, email: 'support@example.com' });
+  assert.equal(spec.text, "Can't sign in?");
+  assert.equal(spec.href, 'mailto:support@example.com');
+  assert.doesNotMatch(src('../index.html'), /Can't sign in\?/);
+  assert.doesNotMatch(src('../index.html'), /Staff will never ask for your password/);
+  assert.match(src('../src/main.js'), /mountCantSignInLink/);
+  assert.match(src('../src/support/panel.js'), /helpPasswordSafetyLine/);
 });
 
 test('client_info keeps the known #488 shape', () => {

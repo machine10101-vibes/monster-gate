@@ -120,10 +120,9 @@ export function friendlySupportMessage(code, fallback = '') {
 }
 
 /**
- * Player-facing topic picker. Values are #488 `support_tickets.category` CHECKs.
- * "Gate Pass and payments" has no combined server value; it maps to `gate_pass`.
- * Server also has `payment` and `feedback` (staff filters / World 1 reports); those
- * are not separate player choices. Do not change the DB.
+ * Player-facing topic picker. The live API rejects any other `category`.
+ * "Gate Pass and payments" is always `gate_pass`, never `payment`.
+ * `payment` and `feedback` stay on the server for staff / World 1 reports.
  */
 export const PLAYER_TOPICS = Object.freeze([
   { value: 'account', label: 'Account and login' },
@@ -137,6 +136,37 @@ export function playerCategoryLabel(id) {
   const topic = PLAYER_TOPICS.find((row) => row.value === id);
   if (topic) return topic.label;
   return CATEGORY_LABELS[id] || id;
+}
+
+export function categoryForPlayerTopic(label) {
+  return PLAYER_TOPICS.find((row) => row.label === label)?.value || '';
+}
+
+export function isPlayerCreateCategory(value) {
+  return PLAYER_TOPICS.some((row) => row.value === value);
+}
+
+/**
+ * Off until Brandon approves copy and a support email is chosen.
+ * Do not show "Can't sign in?" or the password-safety line while this is false.
+ */
+export const SUPPORT_LOGIN_HELP_ENABLED = false;
+
+export const SUPPORT_DRAFT_COPY = Object.freeze({
+  cantSignIn: "Can't sign in?",
+  staffNeverPassword: 'Staff will never ask for your password.',
+  supportEmail: '',
+});
+
+export function loginSupportHelpEnabled({
+  enabled = SUPPORT_LOGIN_HELP_ENABLED,
+  email = SUPPORT_DRAFT_COPY.supportEmail,
+} = {}) {
+  return !!enabled && !!String(email || '').trim();
+}
+
+export function helpPasswordSafetyLine(enabled = SUPPORT_LOGIN_HELP_ENABLED) {
+  return enabled ? SUPPORT_DRAFT_COPY.staffNeverPassword : '';
 }
 
 /** is_staff only marks who wrote. There is no internal-notes column. */

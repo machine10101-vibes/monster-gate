@@ -3,14 +3,17 @@
  */
 
 import './panel.css';
+import { BODY_MAX, BODY_MIN, SUBJECT_MAX, SUBJECT_MIN } from '../../supabase/functions/_shared/support.js';
 import {
   PLAYER_TOPICS,
   STATUS_LABELS,
   SUPPORT_COPY,
+  helpPasswordSafetyLine,
+  isPlayerCreateCategory,
   playerCategoryLabel,
   playerVisibleMessages,
 } from '../content/support.js';
-import { clientInfoFromGame, supportRequest, validateTicketDraft } from './api.js';
+import { clientInfoFromGame, supportRequest, validateCreatePayload, validateTicketDraft } from './api.js';
 
 const SEEN_KEY = (userId) => `mg-support-seen:${userId || ''}`;
 
@@ -107,6 +110,8 @@ export function mountSupportPanel(body, game, deps = {}) {
       el('h3', 'mg-title', SUPPORT_COPY.title),
       el('p', '', SUPPORT_COPY.intro),
     );
+    const safety = helpPasswordSafetyLine();
+    if (safety) intro.appendChild(el('p', 'mg-support-note', safety));
     const actions = el('div', 'mg-support-actions');
     const neu = button(SUPPORT_COPY.newTicket);
     neu.onclick = () => { view = 'compose'; setNotice(''); paint(); };
@@ -149,13 +154,15 @@ export function mountSupportPanel(body, game, deps = {}) {
     const subLab = el('label', '', SUPPORT_COPY.subjectLabel);
     const sub = el('input');
     sub.type = 'text';
-    sub.maxLength = 120;
+    sub.minLength = SUBJECT_MIN;
+    sub.maxLength = SUBJECT_MAX;
     sub.required = true;
     sub.placeholder = SUPPORT_COPY.subjectHint;
     subLab.appendChild(sub);
     const bodyLab = el('label', '', SUPPORT_COPY.bodyLabel);
     const area = el('textarea');
-    area.maxLength = 4000;
+    area.minLength = BODY_MIN;
+    area.maxLength = BODY_MAX;
     area.required = true;
     area.placeholder = SUPPORT_COPY.bodyHint;
     bodyLab.appendChild(area);
@@ -168,7 +175,12 @@ export function mountSupportPanel(body, game, deps = {}) {
     send.onclick = async (ev) => {
       ev.preventDefault();
       if (busy) return;
-      const problem = validateTicketDraft(sub.value, area.value);
+      const category = isPlayerCreateCategory(cat.value) ? cat.value : '';
+      const problem = validateCreatePayload({
+        category,
+        subject: sub.value,
+        body: area.value,
+      });
       if (problem) {
         err.textContent = problem.message;
         return;
@@ -179,7 +191,7 @@ export function mountSupportPanel(body, game, deps = {}) {
       try {
         await call({
           op: 'create',
-          category: cat.value,
+          category,
           subject: sub.value.trim(),
           body: area.value.trim(),
           clientInfo: clientInfoFromGame(game),
@@ -230,7 +242,9 @@ export function mountSupportPanel(body, game, deps = {}) {
     }
     const form = el('form', 'mg-support-form');
     const area = el('textarea');
-    area.maxLength = 4000;
+    area.minLength = BODY_MIN;
+    area.maxLength = BODY_MAX;
+    area.required = true;
     area.placeholder = SUPPORT_COPY.bodyHint;
     const err = el('p', 'mg-support-status err');
     const actions = el('div', 'mg-support-actions');
