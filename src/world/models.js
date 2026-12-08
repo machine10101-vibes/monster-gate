@@ -1,4 +1,5 @@
 import { VoxelModel, RNG, hash3, jitter, mix, shade, hex, clamp, lerp } from '../engine/voxel.js';
+import { shelfPotionCell } from './potionModels.js';
 
 export const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
 
@@ -958,13 +959,7 @@ export function buildStall(seed, awning = [0xc8402f, 0xf2ead3], goods = 'apple')
     for (let z = 19; z < 24; z++) {
       const k = Math.floor((x - 6) / 4);
       if (goods === 'potion') {
-        if (x % 4 === 1) {
-          const col = [0xff4d6a, 0x4ec8ff, 0x7d5cff, 0x5dffa0][k % 4];
-          M.set(x, 12, z, 0xdde8f0);
-          M.set(x, 13, z, col, true);
-          M.set(x, 14, z, col, true);
-          if (z === 21) M.set(x, 15, z, 0xc8b48a);
-        }
+        shelfPotionCell(M, x, z, 6, 19, 12);
       } else if (goods === 'apple') M.set(x, 12, z, J(k % 2 ? 0xdc3a3a : 0xf0a030, x, 12, z, seed, 0.1));
       else if (goods === 'pumpkin') M.set(x, 12, z, J(k % 2 ? 0xe8821e : 0x6aa84a, x, 12, z, seed, 0.1));
       else if (goods === 'timber') {

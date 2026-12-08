@@ -7,6 +7,7 @@ import { DARK } from '../data/darksycle.js';
 import { REAL, carryArmor, carryChest, realArm, realLeg, realTorso } from './hunterReal.js';
 import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
 import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
+import { bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
 
@@ -878,7 +879,27 @@ function cloneHeld(src) {
 
 /** Held bottle kinds: the hotbar potions and the larger health potions (named for their goods). */
 export const POTION_HELD = new Set(['potion', 'manapotion', 'potion_medium', 'potion_large', 'potion_great']);
-const POTION_BREW = { manapotion: 0x4ec8ff, potion: 0xff4a6a, potion_medium: 0xff8a2a, potion_large: 0xd45cff, potion_great: 0xffd23f };
+
+/**
+ * A potion in the hand: the bottle from src/world/potionModels.js at half-voxel detail, standing along the hand's
+ * +z from just above the grip, inside a see-through glass shell.
+ */
+function buildHeldPotion(kind, mat) {
+  const res = 2;
+  const foot = 3 * res;
+  const st = potionStyle(kind);
+  const half = 5 * res + 1;
+  const M = new VoxelModel(half * 2 + 1, half * 2 + 1, foot + Math.ceil(bottleHeight(st) * res) + 2);
+  paintPotion((a, b, h, c, glow) => M.set(half + a, half + b, foot + h, c, glow), kind, { res, glass: 'shell' });
+  const g = meshFrom(M, half, half, 0, mat, S / res);
+  const glass = potionGlass(kind, S);
+  const stand = new THREE.Group();
+  stand.rotation.x = Math.PI / 2;
+  stand.position.z = (foot / res) * S;
+  stand.add(glass);
+  g.add(stand);
+  return g;
+}
 
 export function buildHeld(kind) {
   if (heldCache[kind]) return cloneHeld(heldCache[kind]);
@@ -887,6 +908,11 @@ export function buildHeld(kind) {
   if (themed) {
     const g = meshGear(themed, mat);
     if (themed.bowString) addBowString(g, themed.bowString);
+    heldCache[kind] = g;
+    return cloneHeld(g);
+  }
+  if (POTION_HELD.has(kind)) {
+    const g = buildHeldPotion(kind, mat);
     heldCache[kind] = g;
     return cloneHeld(g);
   }
@@ -900,11 +926,17 @@ export function buildHeld(kind) {
     for (let z = 22; z < 26; z++) for (let x = -2; x <= 1; x++) for (let y = -2; y <= 1; y++) set(x, y, z, 0x3e4046);
     for (let z = 26; z < 31; z++) for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, z, z < 29 ? 0xff7a1a : 0xffcf4a, true);
     set(0, 0, 31, 0xfff1b0, true);
-  } else if (POTION_HELD.has(kind)) {
-    const brew = POTION_BREW[kind] || 0xff4a6a;
-    for (let z = 4; z < 10; z++) for (let x = -3; x <= 2; x++) for (let y = -3; y <= 2; y++) set(x, y, z, (z >= 8) ? 0xffffff : brew, z < 8);
-    for (let z = 10; z < 14; z++) for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, z, 0xdde8f0);
-    for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, 14, 0x8a5a30);
+  } else if (kind === 'smithhammer') {
+    // A smith's cross-peen hammer: a leather-wrapped ash handle and a dark steel head, its face worn bright.
+    for (let z = -2; z < 14; z++) for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, z, z < 5 ? J(0x5a3a22, x, y, z, 3, 0.1) : wood(x, y, z));
+    for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, -3, 0x3a2416);
+    for (let z = 13; z < 18; z++) for (let x = -4; x <= 5; x++) for (let y = -2; y <= 1; y++) {
+      const peen = x >= 3 && (z === 13 || z === 17);
+      if (peen) continue;
+      const face = x <= -4;
+      set(x, y, z, face ? J(0xd6dce4, x, y, z, 4, 0.04) : J(0x4a4e56, x, y, z, 5, 0.08));
+    }
+    for (let z = 14; z < 17; z++) for (let y = -2; y <= 1; y++) set(6, y, z, J(0x6a707a, 6, y, z, 6, 0.06));
   } else if (kind === 'stone') {
     for (let z = 2; z < 9; z++) for (let x = -3; x <= 2; x++) for (let y = -3; y <= 2; y++) if (Math.hypot(x + 0.5, y + 0.5, z - 5.5) < 3.8) set(x, y, z, J(0x8d939a, x, y, z, 7, 0.1));
   }
