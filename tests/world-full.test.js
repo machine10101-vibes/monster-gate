@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { WORLD_FULL, WORLD_FULL_APPROVED_BY, WORLD_FULL_DRAFT } from '../src/content/worldFull.js';
+import { WORLD_FULL, WORLD_FULL_APPROVED_BY, WORLD_FULL_DRAFT, WORLD_FULL_IDLE_DRAFT } from '../src/content/worldFull.js';
 import {
   FULL_BACKOFF_MS,
   WorldHold,
@@ -73,10 +73,17 @@ test('World 1 queue copy is Brandon-approved final, not a draft', () => {
   assert.equal(WORLD_FULL.holdFootnote, 'If you get disconnected, we hold your spot for 2 minutes.');
   assert.equal(WORLD_FULL.admit, 'The Gate is open. Entering World 1...');
   assert.equal(WORLD_FULL.idleHere, "I'm here");
-  assert.equal(WORLD_FULL.idleKickBtn, 'Rejoin');
   assert.equal(WORLD_FULL.playSolo, 'Play solo for now');
   assert.match(src('../src/content/worldFull.js'), /FINAL/);
-  assert.doesNotMatch(src('../src/content/worldFull.js'), /DRAFT — pending/);
+});
+
+test('idle warning, idle kick + Rejoin, and the 2-minute hold footnote are still draft', () => {
+  assert.equal(WORLD_FULL_IDLE_DRAFT, true);
+  assert.equal(WORLD_FULL.idleWarning, "Still there, hunter? You'll be sent back to the Gate in {seconds} seconds unless you move or tap anything.");
+  assert.equal(WORLD_FULL.idleKick, 'You were away too long, so we sent you back to the Gate to free up a spot for another hunter. Rejoin any time.');
+  assert.equal(WORLD_FULL.idleKickBtn, 'Rejoin');
+  assert.equal(WORLD_FULL.holdFootnote, 'If you get disconnected, we hold your spot for 2 minutes.');
+  assert.match(src('../src/content/worldFull.js'), /idle_warning, idle_kick \+ Rejoin, and the 2-minute hold footnote: DRAFT/);
 });
 
 test('zone_full at join holds the hunt on the full card, not a generic down card', () => {

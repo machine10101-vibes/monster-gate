@@ -1,5 +1,9 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Queue PR: idle + 2-minute hold copy marked DRAFT
+
+On #500, queue title/body/position/Leave queue/Gate Pass footnote/admit stay FINAL (Brandon 4:20 AM PT). idle_warning, idle_kick + Rejoin, and "If you get disconnected, we hold your spot for 2 minutes." are now `WORLD_FULL_IDLE_DRAFT = true` pending Brandon. PR still meant to merge together with #498. Not merged.
+
 ## 2026-12-08 UTC — Queue PR: I'm here / type active
 
 Follow-up on #500: idle warning now has Brandon/MG Social **I'm here** (sends `{v:1,type:'active'}` on the open socket, plus a non-still move when #498 `sendMove` exists). Accepts `idle_warning.secondsLeft` as well as `inSeconds`, and `etaSec` as well as `etaMinutes`. Copy stays FINAL (Brandon already approved); PROTOCOL.md / server / mmo.js still untouched. Not merged.
