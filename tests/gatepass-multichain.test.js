@@ -194,15 +194,16 @@ test('the guild ledger keeps KLV totals KLV-only and adds CRO and SOL, and group
   assert.deepEqual(owed.map((g) => [g.referrer, g.symbol, g.amount, g.usd, g.address, g.rewardIds.join()]), [['Brakka', 'CRO', '1.50', 0.5, CRO_PAYER, 'r1,r2']]);
 });
 
-test('the Gate Pass window has KLV, CRO and SOL logo buttons under "Pay with" that switch the payment option', () => {
+test('the Gate Pass window has KLV, CRO, SOL and DASH logo buttons under "Pay with" that switch the payment option', () => {
   const gate = src('../src/wallet/membership.js');
   assert.match(gate, /node\('span', 'mg-gatepass-sectionlabel', 'Pay with'\)/);
-  assert.match(gate, /for \(const id of \['klv', 'cro', 'sol'\]\)/);
+  assert.match(gate, /for \(const id of \['klv', 'cro', 'sol', 'dash'\]\)/);
   assert.match(gate, /tokenLogoImg\(id, 34, 'mg-gatepass-paylogo'\)/);
   assert.match(gate, /button\.addEventListener\('click', \(\) => switchChain\(id\)\)/);
-  assert.match(gate, /paymentPanel\.append\([^)]*footnote, payWith\)/, 'Pay with sits at the bottom of the Gate Pass');
-  assert.match(gate, /post\(currentSession, \{ op: 'quote', product, chain, plan: requestedPlanId, payerAddress: chainWallets\[chain\] \}\)/);
-  assert.match(gate, /post\(currentSession, \{ op: 'watch', chain, txHash: paymentHash \}\)/);
+  assert.match(gate, /paymentPanel\.append\([^)]*footnote, payWith, dashPanel\)/, 'Pay with sits at the bottom of the Gate Pass (the DASH panel is ordered above it in CSS)');
+  assert.match(src('../src/wallet/membership.css'), /\.mg-gatepass-payment-panel > \.mg-gatepass-paywith \{ order:1; \}/);
+  assert.match(gate, /post\(currentSession, \{ op: 'quote', product, chain, plan: requestedPlanId, \.\.\.\(needsWallet\(chain\) \? \{ payerAddress: chainWallets\[chain\] \} : \{\}\) \}\)/);
+  assert.match(gate, /: \{ op: 'watch', chain, txHash: paymentHash \};/);
   const pay = src('../src/wallet/chainPay.js');
   assert.match(pay, /CRO_VAULT = '0x68a42935ee376ef1442581fdd23a021055966cca'/);
   assert.match(pay, /SOL_VAULT = '6dmC3FVKFiqFjJNmo5oSHwBdKtk7Jbr46B7rFaB63hkM'/);
@@ -211,6 +212,7 @@ test('the Gate Pass window has KLV, CRO and SOL logo buttons under "Pay with" th
   const logos = src('../src/ui/tokenLogos.js');
   assert.match(logos, /cro-logo\.png/);
   assert.match(logos, /sol-logo\.png/);
+  assert.match(logos, /dash-logo\.png/);
 });
 
 test('Settings opens the referral page, which shows the link, referrals, totals and payout wallets', () => {

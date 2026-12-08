@@ -6,8 +6,16 @@
 - Unknown emails and Auth rate limits share one message. 60s send cooldown plus a per-email localStorage cap. Real per-address limit remains the Supabase Auth email rate limit.
 - Dedicated GitHub Pages route: `reset-password/index.html` at `/reset-password/`. A bare `/reset-password` path keeps hash tokens and moves to the trailing-slash page.
 - Recovery session (PASSWORD_RECOVERY / hash tokens), new password 8–72 characters, `updateUser`, sign out other sessions, return to sign-in with a success notice. Expired links can request a new email.
-- Verification: `npm test` 1538/1538, `npm run build` ok, `node server/scripts/smoke.mjs` ok. No live email click-through (Redirect URL not added).
-- Not published. Auth change. Do not merge until Brandon approves dashboard steps. Project `xkytkzspqyqjpjsuscbb` only; `wyvhnchwxzviztthoagi` untouched.
+- Verification: `npm test` 1538/1538, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- Redirect URL `https://monstergate.online/reset-password` added on project `xkytkzspqyqjpjsuscbb`. Publishing. `wyvhnchwxzviztthoagi` untouched.
+
+## 2026-12-08 UTC — MG-SEC-11 character create RPC (data side)
+
+- Branch `mg-dev2/char-create-rpc`. Not merged. Migration not applied. Production not touched (`xkytkzspqyqjpjsuscbb` / never `wyvhnchwxzviztthoagi`).
+- Migration `20261208100000_create_character_rpc.sql`: `create_character` / `list_characters` SECURITY DEFINER, execute `service_role` only. Slot cap = free `character_slots.base` (default 1) + paid slots from `character_slots.purchased` and `membership_payments.product = 'slot'`. Names: trim, 2–14 (live client/table, not the ticket's 3–16), charset as roster, reserved admin/support/gm/moderator. Per-account advisory lock. Duplicate `lower(name)` groups are reported in `character_name_duplicate_report`; rows are not deleted.
+- `server/` unchanged (World 1 still inserts). Cutover for MG Servers is in `docs/character-api.md`.
+- Client/edge `nameProblem` now rejects reserved names. Tests: `npm test` 1534/1534, `npm run build` ok, `npm run test:persistence` 41/41 after installing `server/persistence` deps. Smoke not re-run (no movement/combat/village change).
+- Duplicate names in production were not queried (no production access). After Brandon applies the migration, `select * from public.character_name_duplicate_report`. The unique index `characters_name_lower_idx` already exists from 20261115074234, so live duplicates are unlikely.
 
 ## 2026-12-08 UTC — Colosseum team fights
 
@@ -2612,6 +2620,27 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 ## 2026-12-07 UTC — Desktop chat resizes from the corner
 - On a desktop layout the chat has a grip on the top-right corner. Dragging it right or up makes the box wider and the log taller; dragging back shrinks it, not past the usual 200×112 log. The size is kept in `mg-chat-size`. Phones (`body.touch`) keep the fixed chat.
 - Verification: `npm test` 1465/1465; `node --test tests/chat-resize.test.js` 4/4 after the grip styling; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser, debug hunt at Oakhollow with the chat open: the log started at 320×112 showing 4 lines, a drag of the corner made it 489×283 showing 8 lines, the cursor was nesw-resize, and `localStorage` saved `{"w":489,"h":283}`. No page errors. Screenshot `/opt/cursor/artifacts/chat-resize.png`.
+## 2026-12-08 UTC — Published PR #482 (crafting work animations, arrowhead, Budge Dragons)
+- PR #482 squash-merged to main as `f049dbba`, after merging main (`dbfe067c`, #473–#481) into the branch as `177f7aa1`.
+- Before merge, on the merged tree: full suite 1510/1510; `npx vite build` ok; `cd server && npm test` 186/186; `node server/scripts/smoke.mjs` ok. PR checks: test-and-build, verify, verify-xp-persistence success; Supabase Preview skipped.
+- On main `f049dbba`: build-and-publish success, verify success. gh-pages is `431130b6` ("Publish Monster Gate f049dbba").
+- Supabase Preview fails on main with "Remote migration versions not found in local migrations directory". It failed the same way on `dbfe067c` and `8c7203b0`, before this merge; this PR has no migration. Not fixed here.
+- World 1 not redeployed: the live deploy is `dbfe067c` and nothing under `server/` changed since. `src/net/hunterAct.js` is imported by the server only for `cleanAct`, which did not change.
+- Not checked: the live site in a browser after publish.
+## 2026-12-08 UTC — DASH payments from DashPay
+- DASH is a fourth "Pay with" option (Dash logo) beside KLV, CRO and SOL, for the Gate Pass and for character slots. Vault: `XngU8J2RAvixmeNkdFcDLJ9SjPPkR9W9mB` (given by the user; base58 checksum and Dash mainnet version byte 0x4c checked).
+- How it works: DashPay cannot connect to a web page or attach a memo, so each DASH quote asks for an amount no other DASH quote of the last 30 minutes holds: the price rounded up to 0.00001 DASH plus a 1–999 duff tag (overpay under one cent). `create_dash_quote()` picks the tag under an advisory lock. On a phone, Buy opens DashPay with a `dash:` link holding the vault and exact amount; on a computer a QR code of the same link is shown. The window then asks the server every 5 s; the server reads the vault's latest transactions from Insight and activates the quote when one output pays exactly the quoted amount, InstantSend-locked or confirmed, inside the quote window. The player can also paste a transaction id. Reopening the window resumes the watch for 45 minutes.
+- Prices: Coinbase DASH-USD, Kraken DASHUSD as the fallback.
+- Referral page: a DASH payout address can be entered (DashPay cannot connect). Admin ledger: DASH totals and logo; referral payouts read `payout_dash_address`.
+- Files: `supabase/functions/_shared/payChains.js`, `supabase/functions/membership/index.ts`, `supabase/functions/admin/index.ts`, `supabase/migrations/20261208100156_gate_pass_dash.sql` (new), `src/wallet/dashPay.js` (new), `src/wallet/membership.js`, `src/wallet/membership.css`, `src/ui/tokenLogos.js`, `src/admin/view.js`, `src/referral/page.js`, `public/brand/dash-logo.png` (user's logo, 256×256), `tests/gatepass-dash.test.js` (new), `tests/gatepass-multichain.test.js`, `tests/subscriptions.test.js`.
+- Verification:
+  - `npm test` 1519/1519; `npx vite build` ok; `cd server && npm test` 186/186; `node server/scripts/smoke.mjs` ok. Edge functions bundle with esbuild (no Deno in this container).
+  - Live API shapes read through the database's `pg_net`: Insight `/txs?address=` for the vault, `/status`, Coinbase, Kraken; the test fixture is the real vault transaction.
+  - Browser, stubbed membership service: desktop 1280×860 and iPhone 13. DASH chip switches the window; estimate 0.167085 DASH; Buy fetched quote 0.16709123 DASH with no payer wallet sent; QR shown on desktop (decoded with jsQR to `dash:XngU8J2RAvixmeNkdFcDLJ9SjPPkR9W9mB?amount=0.16709123`), hidden on the phone with an "Open DashPay" button; the window polled `watch` by itself and activated; reopening resumed the watch; no page errors, no horizontal overflow.
+  - Database (approved by the user): migration applied as `20261208100156 gate_pass_dash`. In a rolled-back transaction, two `create_dash_quote` calls gave different amounts (16709952, 16709472) and `activate_membership_payment` accepted a DASH payment with no payer; afterwards 0 DASH quotes and 0 DASH payments remained.
+- Deployed (user said "Deploy everything"): edge function `membership` v19 and `admin` v17 (verify_jwt false). Every deployed file was compared with the repo and matched byte for byte.
+- Released: PR #489 squash-merged as `11c1ecf4`. Checks test-and-build and verify passed; Supabase Preview was skipped. After the merge, "Build and publish GitHub Pages" and "World 1 production verification" both passed. gh-pages `127108b4` contains `brand/dash-logo.png` and the vault address in its bundles. World 1 (Render) was not redeployed: this change has no server code, and the live deploy is already on the latest server commit (#484).
+- Not checked: a real DASH payment end to end; DashPay's handling of the `dash:` link on a real phone; monstergate.online itself (this container cannot reach it).
 ## 2026-12-07 UTC — Detailed potion bottles; bone burying animation on every screen
 - User: "Improve the visual of the potions add more detail and make look more realistic. Also we need to make the bone burying animation".
 - Potions (`src/world/potionModels.js`): each potion has its own bottle — round red flask, tall blue teardrop (wax-sealed), wide orange flask, square purple apothecary bottle with a paper label, gilded gold flask with collar, set gem and wax seal. Liquid is shaded dark to bright with a lit surface and bubbles; corks, cords and a glass highlight. In the hand the bottle sits inside a see-through glass shell; as a carried/dropped good its glass is painted as tinted voxels. New bag icons for all five; market potion shelves show little corked bottles. Same models on every screen (built by the shared code).
@@ -2644,3 +2673,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - One job at a time across the two systems: `workQueue` refuses during station work or burial; `runStationJob` and `buryBones` refuse while `game.work` runs. Pinned in `tests/station-work.test.js`.
 - Verification on the merged tree: `npm test` 1521/1521, `cd server && npm test` 186/186, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0.
 - Browser, two clients on local World 1: anvil job 20 batches ran with the menu closed (7/20 → 15/20 → done, 300 arrowheads), Bea saw `smith` with `smithhammer`; smelting reached 6/30 with the menu closed, Bea saw `smelt`; walking off stopped it. No socket errors.
+
+## 2026-12-08 UTC — DASH fixes: instant confirmation and a steady button row
+- The first real DashPay payment (character slot, 0.10057747 DASH, tx `b01c0750…38f8`) stayed on "Payment seen — confirming": Insight never marks today's InstantSend locks. The membership function now asks Blockchair (`api.blockchair.com/dash/dashboards/transaction/<txid>`, env `DASH_LOCK_URL`) when Insight shows an unconfirmed transfer of exactly the quoted amount, and accepts it once Blockchair reports `is_instant_lock` (or a block). The quote window is measured from Blockchair's first-seen time. If Blockchair cannot answer, the first block confirmation still activates it.
+- The check button no longer swaps its label to "Checking Dash…" on every poll; on a phone that made the DashPay button row slide sideways every 5 seconds.
+- Files: `supabase/functions/_shared/payChains.js` (`readBlockchairDashLock`, `withDashLock`), `supabase/functions/membership/index.ts`, `src/wallet/membership.js`, `src/wallet/membership.css`, `tests/gatepass-dash.test.js` (2 new tests built from the real Insight and Blockchair answers for that transaction).
+- Verification: `npm test` 1537/1537; `npm run build` ok; server tests 189/189; `node server/scripts/smoke.mjs` ok; phone probe (iPhone 13, 390 px, stubbed service): across 3 polls every button and panel kept one size and position.
+- Not done: the membership function is not deployed and the client is not published (both need the user's approval). Not checked: a live accept through Blockchair; the slot paid in tx `b01c0750…` is not credited yet (its window stopped polling at 10:33:38 UTC).

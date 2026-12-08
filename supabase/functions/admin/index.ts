@@ -166,7 +166,7 @@ async function referralPayouts(admin: Admin, rows: Record<string, unknown>[]) {
   const names = new Map<string, string>();
   if (ids.length) {
     const [codes, chars] = await Promise.all([
-      admin.from("referral_codes").select("user_id, payout_klv_address, payout_cro_address, payout_sol_address").in("user_id", ids),
+      admin.from("referral_codes").select("user_id, payout_klv_address, payout_cro_address, payout_sol_address, payout_dash_address").in("user_id", ids),
       admin.from("characters").select("user_id, name").in("user_id", ids),
     ]);
     for (const c of codes.data || []) wallets.set(String(c.user_id), c);
