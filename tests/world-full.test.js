@@ -72,6 +72,7 @@ test('World 1 queue copy is Brandon-approved final, not a draft', () => {
   assert.equal(WORLD_FULL.footnote, 'Keep this tab open to hold your place. Your Gate Pass runs to its expiry date either way. Waiting doesn\'t use extra time.');
   assert.equal(WORLD_FULL.holdFootnote, 'If you get disconnected, we hold your spot for 2 minutes.');
   assert.equal(WORLD_FULL.admit, 'The Gate is open. Entering World 1...');
+  assert.equal(WORLD_FULL.idleHere, "I'm here");
   assert.equal(WORLD_FULL.idleKickBtn, 'Rejoin');
   assert.equal(WORLD_FULL.playSolo, 'Play solo for now');
   assert.match(src('../src/content/worldFull.js'), /FINAL/);

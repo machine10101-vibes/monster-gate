@@ -17,6 +17,7 @@ import {
   idleWarningCopy,
   queueDocumentTitle,
   queuePositionCopy,
+  sendIdleHere,
   shouldPreferQueueOverFull,
 } from '../src/net/worldQueue.js';
 import { STATUS, WorldView } from '../src/net/worldView.js';
@@ -88,6 +89,13 @@ test('queue_status / queue_admitted / idle_* drive the hold without polling', ()
 
   const warn = applyQueueEvent(emptyQueueUi(), QUEUE_EVENTS.idleWarning, { inSeconds: 60 });
   assert.equal(warn.idleSeconds, 60);
+  const warnLeft = applyQueueEvent(emptyQueueUi(), QUEUE_EVENTS.idleWarning, { secondsLeft: 45 });
+  assert.equal(warnLeft.idleSeconds, 45);
+  const viaSec = applyQueueEvent(emptyQueueUi(), QUEUE_EVENTS.status, { position: 2, etaSec: 120 });
+  assert.equal(viaSec.etaMinutes, 2);
+  assert.equal(queuePositionCopy(viaSec.position, viaSec.etaMinutes), "You're #2 in line. About 2 min to go.");
+  const noEta = applyQueueEvent(emptyQueueUi(), QUEUE_EVENTS.status, { position: 6, etaSec: null });
+  assert.equal(queuePositionCopy(noEta.position, noEta.etaMinutes), "You're #6 in line.");
   const kick = applyQueueEvent(warn, QUEUE_EVENTS.idleKick, { reason: 'idle' });
   assert.equal(kick.idleKicked, true);
   const kicked = worldHoldState({ started: true, status: 'online', idleKicked: true });
@@ -159,6 +167,33 @@ test('a live queue does not use the zone_full retry timer', () => {
   t += 60_000;
   hold.sync();
   assert.equal(retried, 0, 'server pushes queue_status; the client must not poll');
+});
+
+test('I\'m here sends type active on the open socket and clears the idle banner', () => {
+  const sent = [];
+  const moves = [];
+  const mmo = {
+    ws: { readyState: 1, send(data) { sent.push(JSON.parse(data)); } },
+    sendMove(pose) { moves.push(pose); return true; },
+  };
+  assert.equal(sendIdleHere(mmo, { pose: { x: 1, z: 2, move: 1 } }), true);
+  assert.equal(sent[0].type, 'active');
+  assert.equal(sent[0].v, 1);
+  assert.equal(moves[0].move, 1);
+
+  const hold = new WorldHold({
+    started: true,
+    player: { pos: { x: 10, y: 3, z: 12 }, yaw: 0 },
+    mmo,
+    wallet: { kind: 'email' },
+    worldView: { status: 'online', errorCode: () => '', errorMessage: () => '' },
+  }, { now: () => 1 });
+  hold.queueUi.idleSeconds = 60;
+  hold.sayHere();
+  assert.equal(hold.queueUi.idleSeconds, 0);
+  assert.ok(sent.some((m) => m.type === 'active'));
+  assert.match(src('../src/net/worldHold.js'), /wh-here/);
+  assert.equal(WORLD_FULL.idleHere, "I'm here");
 });
 
 test('queue_admitted plays a sound and sets the tab-title cue', () => {

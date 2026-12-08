@@ -1,5 +1,9 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Queue PR: I'm here / type active
+
+Follow-up on #500: idle warning now has Brandon/MG Social **I'm here** (sends `{v:1,type:'active'}` on the open socket, plus a non-still move when #498 `sendMove` exists). Accepts `idle_warning.secondsLeft` as well as `inSeconds`, and `etaSec` as well as `etaMinutes`. Copy stays FINAL (Brandon already approved); PROTOCOL.md / server / mmo.js still untouched. Not merged.
+
 ## 2026-12-08 UTC — World 1 join-queue screen (client UI for #498)
 
 Client-only companion to MG Servers PR #498. Does **not** edit `server/`, `PROTOCOL.md`, or `src/net/mmo.js`. Branch `cursor/world-queue-1dc7`. Do not merge until #498 is ready to land with it.

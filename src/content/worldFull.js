@@ -25,6 +25,7 @@ export const WORLD_FULL = {
   tabAdmit: 'The Gate is open!',
   otherTab: "You're waiting in another tab",
   idleWarning: "Still there, hunter? You'll be sent back to the Gate in {seconds} seconds unless you move or tap anything.",
+  idleHere: "I'm here",
   idleKick: 'You were away too long, so we sent you back to the Gate to free up a spot for another hunter. Rejoin any time.',
   idleKickBtn: 'Rejoin',
   /** Quiet extra action. Clear this string to hide the button. */

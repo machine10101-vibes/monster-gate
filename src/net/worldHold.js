@@ -23,6 +23,7 @@ import {
   idleWarningCopy,
   queueDocumentTitle,
   queuePositionCopy,
+  sendIdleHere,
   shouldPreferQueueOverFull,
 } from './worldQueue.js';
 
@@ -535,6 +536,7 @@ export class WorldHold {
     this.ensureIdleWarning();
     if (!this.idleUi) return;
     this.idleUi.msg.textContent = idleWarningCopy(seconds);
+    if (this.idleUi.here) this.idleUi.here.textContent = WORLD_FULL.idleHere;
     this.idleUi.root.hidden = false;
   }
 
@@ -548,10 +550,17 @@ export class WorldHold {
         <small>World 1</small>
         <p class="wh-title">Still there?</p>
         <p class="wh-msg"></p>
+        <button type="button" class="start wh-here">${WORLD_FULL.idleHere}</button>
         <p class="wh-foot">${WORLD_FULL.holdFootnote}</p>
       </div>`;
     (document.getElementById('app') || document.body).appendChild(root);
-    this.idleUi = { root, msg: root.querySelector('.wh-msg') };
+    const here = root.querySelector('.wh-here');
+    here.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.sayHere();
+    });
+    this.idleUi = { root, msg: root.querySelector('.wh-msg'), here };
   }
 
   hideIdleWarning() {
@@ -562,17 +571,20 @@ export class WorldHold {
   armIdleDismiss() {
     this.clearIdleDismiss();
     if (typeof window === 'undefined') return;
-    const dismiss = () => this.dismissIdleWarning();
-    const opts = { capture: true, passive: true };
+    const dismiss = (e) => {
+      if (e?.target && this.idleUi?.here && (e.target === this.idleUi.here || this.idleUi.here.contains(e.target))) {
+        return;
+      }
+      this.sayHere();
+    };
+    const opts = { capture: true };
     window.addEventListener('keydown', dismiss, opts);
     window.addEventListener('pointerdown', dismiss, opts);
     window.addEventListener('touchstart', dismiss, opts);
-    window.addEventListener('wheel', dismiss, opts);
     this.idleUnsubs = [
       () => window.removeEventListener('keydown', dismiss, opts),
       () => window.removeEventListener('pointerdown', dismiss, opts),
       () => window.removeEventListener('touchstart', dismiss, opts),
-      () => window.removeEventListener('wheel', dismiss, opts),
     ];
   }
 
@@ -583,12 +595,25 @@ export class WorldHold {
     this.idleUnsubs = [];
   }
 
+  sayHere() {
+    const g = this.game;
+    const p = g?.player;
+    const pose = p?.pos
+      ? {
+        x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw || 0,
+        anim: 0, move: 1, held: p.held, sheath: p.sheath,
+        look: p.look, armor: p.armor, hp: p.hp, max_hp: p.maxHp || p.max_hp,
+        zone: g.worldView?.zone || p.zone,
+      }
+      : null;
+    sendIdleHere(g?.mmo, { pose });
+    this.dismissIdleWarning();
+  }
+
   dismissIdleWarning() {
     this.queueUi = { ...this.queueUi, idleSeconds: 0 };
     this.hideIdleWarning();
     this.clearIdleDismiss();
-    // Meaningful input (a move that is not standing still) is what #498 counts.
-    // Any tap here is enough to hide the banner; the next real move clears idle.
   }
 
   rejoinAfterIdle() {

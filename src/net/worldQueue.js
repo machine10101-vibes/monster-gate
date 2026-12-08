@@ -17,6 +17,8 @@ export const QUEUE_EVENTS = {
 
 export const QUEUE_TAB_CHANNEL = 'mg-world-queue';
 export const GATE_TITLE_BASE = 'Monster Gate';
+/** Activity signal from the queue-screen spec. #498 also treats a non-still move as idle input. */
+export const IDLE_ACTIVE_TYPE = 'active';
 
 export function emptyQueueUi() {
   return {
@@ -35,6 +37,39 @@ export function fillCopy(template, vars = {}) {
   return String(template || '').replace(/\{(\w+)\}/g, (_, key) => (
     vars[key] == null ? '' : String(vars[key])
   ));
+}
+
+/** #498 sends etaMinutes; older notes used etaSec. Missing/null drops the minutes clause. */
+export function etaMinutesFrom(payload = {}) {
+  if (payload.etaMinutes != null && payload.etaMinutes !== '') {
+    const n = Number(payload.etaMinutes);
+    return Number.isFinite(n) ? n : null;
+  }
+  if (payload.etaSec != null && payload.etaSec !== '') {
+    const n = Number(payload.etaSec);
+    return Number.isFinite(n) ? n / 60 : null;
+  }
+  return null;
+}
+
+/**
+ * Tell World 1 this hunter is still here. Sends `{type:'active'}` on the open
+ * socket (without the social RPC wrapper). Also forwards a non-still move when
+ * #498's sendMove is present, because standing still does not clear idle.
+ */
+export function sendIdleHere(mmo, { pose } = {}) {
+  let sent = false;
+  const ws = mmo?.ws;
+  if (ws && ws.readyState === 1 && typeof ws.send === 'function') {
+    try {
+      ws.send(JSON.stringify({ v: 1, type: IDLE_ACTIVE_TYPE }));
+      sent = true;
+    } catch { /* socket closed */ }
+  }
+  if (typeof mmo?.sendMove === 'function' && pose && Number(pose.move) > 0) {
+    try { if (mmo.sendMove(pose)) sent = true; } catch { /* */ }
+  }
+  return sent;
 }
 
 /**
@@ -82,9 +117,7 @@ export function applyQueueEvent(state, type, payload = {}) {
     next.idleKicked = false;
     const pos = Number(payload.position);
     next.position = Number.isFinite(pos) && pos > 0 ? Math.floor(pos) : next.position;
-    next.etaMinutes = payload.etaMinutes == null || payload.etaMinutes === ''
-      ? null
-      : Number(payload.etaMinutes);
+    next.etaMinutes = etaMinutesFrom(payload);
     if (payload.otherTab) next.otherTab = true;
     return next;
   }

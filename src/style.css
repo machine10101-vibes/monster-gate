@@ -5727,6 +5727,12 @@ body.touch #world-chat .wc-log {
   text-align: center;
   pointer-events: auto;
 }
+#world-idle-warn .wh-here {
+  display: block;
+  width: min(280px, 80vw);
+  margin: 0 auto 8px;
+  animation: none;
+}
 @media (max-height: 420px) {
   #world-hold { padding-top: calc(3vh + var(--safe-t)); }
   #world-hold .wh-card { padding: 10px 16px 8px; }
