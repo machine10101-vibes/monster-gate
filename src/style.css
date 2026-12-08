@@ -2077,6 +2077,13 @@ h1 em {
   text-decoration: underline;
   cursor: pointer;
 }
+#title .account-forgot {
+  display: inline-block;
+  margin: -2px 0 10px;
+  min-height: 32px;
+  padding: 4px 0;
+  text-align: left;
+}
 .wallet-help {
   max-width: 480px;
   margin: 14px auto 0;
@@ -5783,6 +5790,7 @@ html:has(#panel:not(.hidden)) #debug-badge {
 #title .wallet-status,
 #title .account-panel .wg-label,
 #title .account-panel .account-hint,
+#title .account-panel .account-forgot,
 #title .wallet-help,
 #title .wallet-help p,
 #title .wallet-unlinked,

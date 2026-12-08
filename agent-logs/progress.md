@@ -1,5 +1,14 @@
 # Development loop progress
 
+## 2026-12-08 UTC — MG-UI-54 password reset
+
+- Sign-in has a Forgot password? link. It asks for email and calls `resetPasswordForEmail` with redirect `https://monstergate.online/reset-password`.
+- Unknown emails and Auth rate limits share one message. 60s send cooldown plus a per-email localStorage cap. Real per-address limit remains the Supabase Auth email rate limit.
+- Dedicated GitHub Pages route: `reset-password/index.html` at `/reset-password/`. A bare `/reset-password` path keeps hash tokens and moves to the trailing-slash page.
+- Recovery session (PASSWORD_RECOVERY / hash tokens), new password 8–72 characters, `updateUser`, sign out other sessions, return to sign-in with a success notice. Expired links can request a new email.
+- Verification: `npm test` 1538/1538, `npm run build` ok, `node server/scripts/smoke.mjs` ok. No live email click-through (Redirect URL not added).
+- Not published. Auth change. Do not merge until Brandon approves dashboard steps. Project `xkytkzspqyqjpjsuscbb` only; `wyvhnchwxzviztthoagi` untouched.
+
 ## 2026-12-08 UTC — Colosseum team fights
 
 The sixth pass is live as #481.
