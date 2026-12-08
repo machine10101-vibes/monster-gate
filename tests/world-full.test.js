@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { WORLD_FULL, WORLD_FULL_APPROVED_BY, WORLD_FULL_DRAFT, WORLD_FULL_IDLE_DRAFT } from '../src/content/worldFull.js';
+import {
+  WORLD_FULL,
+  WORLD_FULL_APPROVED_BY,
+  WORLD_FULL_DRAFT,
+  WORLD_FULL_IDLE_DRAFT,
+  WORLD_IDLE_KICK_TITLE,
+  WORLD_IDLE_KICK_TITLE_DRAFT,
+  idleKickTitle,
+} from '../src/content/worldFull.js';
 import {
   FULL_BACKOFF_MS,
   WorldHold,
@@ -84,6 +92,13 @@ test('idle warning, idle kick + Rejoin, and the 2-minute hold footnote are Brand
   assert.equal(WORLD_FULL.idleKickBtn, 'Rejoin');
   assert.equal(WORLD_FULL.holdFootnote, 'If you get disconnected, we hold your spot for 2 minutes.');
   assert.doesNotMatch(src('../src/content/worldFull.js'), /DRAFT — pending Brandon/);
+});
+
+test('idle-kick title is draft: stored as You stepped away, rendered only when the flag is off', () => {
+  assert.equal(WORLD_IDLE_KICK_TITLE, 'You stepped away');
+  assert.equal(WORLD_IDLE_KICK_TITLE_DRAFT, true);
+  assert.equal(idleKickTitle(), '');
+  assert.equal(idleKickTitle(false), 'You stepped away');
 });
 
 test('zone_full at join holds the hunt on the full card, not a generic down card', () => {

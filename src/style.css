@@ -2302,6 +2302,12 @@ body.touch .how {
   body.touch.hunting:not(.tablet) #rotate-overlay {
     display: flex;
   }
+  /* Queue / hold / idle screens must stay usable on upright phones. */
+  body.touch.hunting.world-held #rotate-overlay,
+  body.touch.hunting:has(#world-hold) #rotate-overlay,
+  body.touch.hunting:has(#world-idle-warn) #rotate-overlay {
+    display: none;
+  }
   body.touch #title .title-inner {
     width: min(440px, 100%);
     padding: calc(32px + var(--safe-t)) 20px calc(36px + var(--safe-b));
@@ -5639,7 +5645,7 @@ body.touch #world-chat .wc-log {
 #world-hold {
   position: absolute;
   inset: 0;
-  z-index: 30;
+  z-index: 55;
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -5662,6 +5668,8 @@ body.touch #world-chat .wc-log {
   font-size: 18px;
   color: #e8fbff;
 }
+#world-hold .wh-title:empty,
+#world-hold .wh-title[hidden] { display: none; }
 #world-hold .wh-msg {
   margin: 0 0 14px;
   font-size: 15px;
@@ -5682,6 +5690,9 @@ body.touch #world-chat .wc-log {
 #world-hold[data-kind="queue"] .wh-spin { animation-duration: 1.2s; }
 #world-hold[data-kind="admitted"] .wh-spin { animation-duration: 0.7s; }
 #world-hold[data-kind="idlekick"] .wh-spin { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #world-hold .wh-spin { animation: none; }
+}
 #world-hold .wh-status {
   margin: 0 0 12px;
   font-size: 13px;
@@ -5713,7 +5724,7 @@ body.touch #world-chat .wc-log {
 #world-idle-warn {
   position: absolute;
   inset: 0;
-  z-index: 32;
+  z-index: 56;
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -5740,6 +5751,29 @@ body.touch #world-chat .wc-log {
   #world-hold .wh-msg { margin: 0 0 8px; font-size: 13px; }
   #world-hold .wh-spin { width: 16px; height: 16px; margin-bottom: 8px; }
   #world-hold .start { min-height: 36px; margin-bottom: 6px; }
+}
+
+/* Upright phones (360x640, 390x844): queue, admit, other-tab, idle-kick, idle-warning. */
+@media (orientation: portrait) and (max-width: 430px) {
+  #world-hold,
+  #world-idle-warn {
+    overflow: auto;
+    padding: calc(12px + var(--safe-t)) 12px calc(16px + var(--safe-b));
+    align-items: flex-start;
+  }
+  #world-hold .wh-card,
+  #world-idle-warn .wh-card {
+    width: min(420px, 100%);
+    padding: 16px 16px 14px;
+  }
+  #world-hold .wh-title { margin: 8px 0 10px; font-size: 16px; }
+  #world-hold .wh-msg,
+  #world-idle-warn .wh-msg { font-size: 14px; line-height: 1.4; }
+  #world-hold .start,
+  #world-idle-warn .wh-here {
+    width: min(280px, 100%);
+    min-height: 44px;
+  }
 }
 
 #debug-badge {

@@ -8,6 +8,16 @@
 export const WORLD_FULL_DRAFT = false;
 export const WORLD_FULL_APPROVED_BY = 'Brandon';
 export const WORLD_FULL_IDLE_DRAFT = false;
+/** Idle-kick heading. Draft until Brandon approves; render no title while this is true. */
+export const WORLD_IDLE_KICK_TITLE = 'You stepped away';
+export const WORLD_IDLE_KICK_TITLE_DRAFT = true;
+
+export function idleKickTitle(
+  draft = WORLD_IDLE_KICK_TITLE_DRAFT,
+  title = WORLD_IDLE_KICK_TITLE,
+) {
+  return draft ? '' : title;
+}
 
 export const WORLD_FULL = {
   title: 'The Gate is full',

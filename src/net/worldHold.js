@@ -13,7 +13,7 @@
  * frame from Game.loop.
  */
 
-import { WORLD_FULL } from '../content/worldFull.js';
+import { idleKickTitle, WORLD_FULL } from '../content/worldFull.js';
 import {
   QUEUE_EVENTS,
   admitDocumentTitle,
@@ -87,7 +87,7 @@ export function worldHoldState({
       held: true,
       kind: 'idlekick',
       card: true,
-      title: WORLD_FULL.title,
+      title: idleKickTitle(),
       message: WORLD_FULL.idleKick,
       retry: true,
     };
@@ -225,6 +225,7 @@ export class WorldHold {
     this.idleUnsubs = [];
     this.savedTitle = '';
     this.admitCued = false;
+    this.focusedKind = '';
   }
 
   /** Call once a frame. Returns true while the hunt must not step. */
@@ -436,15 +437,16 @@ export class WorldHold {
     const lined = full || queue || admitted || idleKick;
     if (this.ui.title.textContent !== state.title) this.ui.title.textContent = state.title;
     if (this.ui.msg.textContent !== state.message) this.ui.msg.textContent = state.message;
+    this.ui.title.hidden = !state.title;
     this.ui.retry.textContent = idleKick
       ? WORLD_FULL.idleKickBtn
       : (full ? WORLD_FULL.retry : HOLD_RETRY_BTN);
     this.ui.retry.hidden = !state.retry;
     this.ui.leave.textContent = queue ? WORLD_FULL.leaveQueue : (WORLD_FULL.leave || HOLD_LEAVE_BTN);
-    this.ui.leave.hidden = admitted;
+    this.ui.leave.hidden = admitted || idleKick;
     this.ui.status.hidden = !(full || queue);
-    this.ui.foot.hidden = !lined || admitted;
-    this.ui.hold.hidden = !lined || admitted;
+    this.ui.foot.hidden = !lined || admitted || idleKick;
+    this.ui.hold.hidden = !lined || admitted || idleKick;
     this.ui.tip.hidden = true;
     this.ui.solo.hidden = admitted || idleKick || !WORLD_FULL.playSolo;
     if (full) {
@@ -459,11 +461,23 @@ export class WorldHold {
       this.ui.foot.textContent = WORLD_FULL.footnote;
       this.ui.hold.textContent = WORLD_FULL.holdFootnote;
       this.ui.solo.textContent = WORLD_FULL.playSolo || '';
-    } else if (idleKick) {
-      this.ui.foot.textContent = WORLD_FULL.footnote;
-      this.ui.hold.textContent = WORLD_FULL.holdFootnote;
     }
+    const kindChanged = this.ui.root.dataset.kind !== state.kind;
     this.ui.root.dataset.kind = state.kind;
+    if (kindChanged || !this.focusedKind) {
+      this.focusedKind = state.kind;
+      this.focusHoldCard();
+    }
+  }
+
+  focusHoldCard() {
+    if (typeof document === 'undefined' || !this.ui?.root) return;
+    const active = document.activeElement;
+    if (active && this.ui.root.contains(active)) return;
+    const target = (!this.ui.retry.hidden && this.ui.retry)
+      || (!this.ui.leave.hidden && this.ui.leave)
+      || this.ui.root;
+    try { target.focus({ preventScroll: true }); } catch { /* */ }
   }
 
   ensureCard() {
@@ -473,6 +487,7 @@ export class WorldHold {
     root.setAttribute('role', 'alertdialog');
     root.setAttribute('aria-live', 'assertive');
     root.setAttribute('aria-label', 'World 1 connection');
+    root.setAttribute('tabindex', '-1');
     root.innerHTML = `
       <div class="wh-card mg-frame">
         <small>World 1</small>
@@ -523,6 +538,7 @@ export class WorldHold {
   hideCard() {
     this.ui?.root?.remove();
     this.ui = null;
+    this.focusedKind = '';
   }
 
   paintIdleWarning() {
@@ -559,6 +575,7 @@ export class WorldHold {
       this.sayHere();
     });
     this.idleUi = { root, msg: root.querySelector('.wh-msg'), here };
+    try { here.focus({ preventScroll: true }); } catch { /* */ }
   }
 
   hideIdleWarning() {

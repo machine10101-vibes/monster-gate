@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Queue PR #500: Beta 2 visual P2s
+
+- Hide `Rotate your device` while queue/hold/idle UI is shown (`world-held`, `#world-hold`, `#world-idle-warn`); raise those cards above z 50. Compact portrait styles for 360x640 and 390x844.
+- Idle-kick: no queue footnote; `WORLD_IDLE_KICK_TITLE = 'You stepped away'` behind `WORLD_IDLE_KICK_TITLE_DRAFT = true` (no title while draft). Body is still Brandon's idle_kick line + Rejoin.
+- P3: spinner honors `prefers-reduced-motion`; focus moves into the queue dialog on open.
+- Kept earlier copy fixes (no "Still there?" heading; other-tab once).
+- Verification: `npm test` + `npm run build`. Not merged (needs #498 + Beta 2 sign-off).
+
 ## 2026-12-08 UTC — Queue PR #500: MG Social copy review
 
 - Idle overlay no longer has hardcoded "Still there?". Only Brandon's `WORLD_FULL.idleWarning` ("Still there, hunter?...") shows.

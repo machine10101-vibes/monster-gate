@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { WORLD_FULL, WORLD_FULL_DRAFT, WORLD_FULL_IDLE_DRAFT } from '../src/content/worldFull.js';
+import {
+  WORLD_FULL,
+  WORLD_FULL_DRAFT,
+  WORLD_FULL_IDLE_DRAFT,
+  WORLD_IDLE_KICK_TITLE,
+  WORLD_IDLE_KICK_TITLE_DRAFT,
+  idleKickTitle,
+} from '../src/content/worldFull.js';
 import {
   FULL_BACKOFF_MS,
   WorldHold,
@@ -103,6 +110,11 @@ test('queue_status / queue_admitted / idle_* drive the hold without polling', ()
   assert.equal(kicked.kind, 'idlekick');
   assert.equal(kicked.message, WORLD_FULL.idleKick);
   assert.equal(kicked.retry, true);
+  assert.equal(WORLD_IDLE_KICK_TITLE_DRAFT, true);
+  assert.equal(WORLD_IDLE_KICK_TITLE, 'You stepped away');
+  assert.equal(idleKickTitle(), '');
+  assert.equal(kicked.title, '', 'draft idle-kick title is not shown');
+  assert.notEqual(kicked.title, WORLD_FULL.title);
 });
 
 test('Leave queue calls mmo.leaveQueue when the #498 client is present', () => {
@@ -269,6 +281,38 @@ test('view ignores zone_full once it is already queued (no flicker)', () => {
   assert.equal(view.status, STATUS.queued, 'transitional zone_full must not replace the queue screen');
   view.setStatus('error', { code: 'full', message: 'The Gate is full' });
   assert.equal(view.status, STATUS.queued, 'transitional full must not replace the queue screen');
+});
+
+test('idle-kick screen drops the queue footnote and does not reuse The Gate is full', () => {
+  const holdSrc = src('../src/net/worldHold.js');
+  assert.match(holdSrc, /idleKickTitle\(\)/);
+  assert.match(holdSrc, /this\.ui\.foot\.hidden = !lined \|\| admitted \|\| idleKick/);
+  assert.match(holdSrc, /this\.ui\.hold\.hidden = !lined \|\| admitted \|\| idleKick/);
+  assert.match(holdSrc, /this\.ui\.leave\.hidden = admitted \|\| idleKick/);
+  assert.doesNotMatch(holdSrc, /else if \(idleKick\) \{/);
+  assert.doesNotMatch(holdSrc, /kind: 'idlekick'[\s\S]{0,120}WORLD_FULL\.title/);
+});
+
+test('upright phones skip Rotate your device while the queue or idle UI is up', () => {
+  const css = src('../src/style.css');
+  assert.match(css, /body\.touch\.hunting\.world-held #rotate-overlay/);
+  assert.match(css, /:has\(#world-hold\) #rotate-overlay/);
+  assert.match(css, /:has\(#world-idle-warn\) #rotate-overlay/);
+  assert.match(css, /#world-hold \{[\s\S]{0,80}z-index: 55/);
+  assert.match(css, /#world-idle-warn \{[\s\S]{0,80}z-index: 56/);
+  assert.match(css, /@media \(orientation: portrait\) and \(max-width: 430px\)/);
+  assert.match(css, /360x640/);
+  assert.match(css, /390x844/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*#world-hold \.wh-spin \{ animation: none; \}/);
+});
+
+test('queue dialog takes focus on open; idle overlay has no Still there\? heading', () => {
+  const holdSrc = src('../src/net/worldHold.js');
+  assert.match(holdSrc, /focusHoldCard/);
+  assert.match(holdSrc, /tabindex/);
+  assert.match(holdSrc, /preventScroll: true/);
+  assert.doesNotMatch(holdSrc, />Still there\?</);
+  assert.match(holdSrc, /queueStatusCopy/);
 });
 
 test('this PR is client UI only: it listens for #498 events instead of inventing a protocol', () => {
