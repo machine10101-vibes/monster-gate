@@ -2589,3 +2589,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 ## 2026-12-07 UTC — Desktop chat resizes from the corner
 - On a desktop layout the chat has a grip on the top-right corner. Dragging it right or up makes the box wider and the log taller; dragging back shrinks it, not past the usual 200×112 log. The size is kept in `mg-chat-size`. Phones (`body.touch`) keep the fixed chat.
 - Verification: `npm test` 1465/1465; `node --test tests/chat-resize.test.js` 4/4 after the grip styling; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser, debug hunt at Oakhollow with the chat open: the log started at 320×112 showing 4 lines, a drag of the corner made it 489×283 showing 8 lines, the cursor was nesw-resize, and `localStorage` saved `{"w":489,"h":283}`. No page errors. Screenshot `/opt/cursor/artifacts/chat-resize.png`.
+## 2026-12-08 UTC — Published PR #482 (crafting work animations, arrowhead, Budge Dragons)
+- PR #482 squash-merged to main as `f049dbba`, after merging main (`dbfe067c`, #473–#481) into the branch as `177f7aa1`.
+- Before merge, on the merged tree: full suite 1510/1510; `npx vite build` ok; `cd server && npm test` 186/186; `node server/scripts/smoke.mjs` ok. PR checks: test-and-build, verify, verify-xp-persistence success; Supabase Preview skipped.
+- On main `f049dbba`: build-and-publish success, verify success. gh-pages is `431130b6` ("Publish Monster Gate f049dbba").
+- Supabase Preview fails on main with "Remote migration versions not found in local migrations directory". It failed the same way on `dbfe067c` and `8c7203b0`, before this merge; this PR has no migration. Not fixed here.
+- World 1 not redeployed: the live deploy is `dbfe067c` and nothing under `server/` changed since. `src/net/hunterAct.js` is imported by the server only for `cleanAct`, which did not change.
+- Not checked: the live site in a browser after publish.
