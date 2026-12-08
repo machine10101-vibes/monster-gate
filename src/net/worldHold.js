@@ -61,7 +61,8 @@ export function worldHoldState({
   if (!started || local || status === 'online') return { held: false, kind: 'none', card: false, title: '', message: '', retry: false };
   // These states already put their own window on screen; the hunt is still held behind it.
   if (authReject || code === 'auth') return { held: true, kind: 'auth', card: false, title: '', message: '', retry: false };
-  if (code === 'name_taken') return { held: true, kind: 'name', card: false, title: '', message: '', retry: false };
+  if (code === 'name_taken' || code === 'name_invalid') return { held: true, kind: 'name', card: false, title: '', message: '', retry: false };
+  if (code === 'slot_limit') return { held: true, kind: 'slots', card: true, title: 'No hunter slots', message: String(message || '').trim(), retry: false };
   if (code === 'zone_full') {
     return {
       held: true,

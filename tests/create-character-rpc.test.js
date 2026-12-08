@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { characterRecordId, characterKey } from '../server/persistence/ids.js';
 import { hunterNameProblem, RESERVED_HUNTER_NAMES as edgeReserved } from '../supabase/functions/_shared/hunterNames.js';
+import { CHARACTER_CREATE_COPY } from '../src/content/characterCreate.js';
 import { nameProblem as rosterNameProblem, RESERVED_HUNTER_NAMES as rosterReserved } from '../src/systems/roster.js';
 
 const sql = readFileSync(new URL('../supabase/migrations/20261208100000_create_character_rpc.sql', import.meta.url), 'utf8');
@@ -60,7 +61,7 @@ test('names match the client: trim, 2-14, charset, reserved admin\/support\/gm\/
   assert.match(sql, /character_name_clean\(p_name\)/);
   for (const name of ['admin', 'ADMIN', 'Support', 'gm', 'Moderator']) {
     assert.equal(hunterNameProblem(name), 'That name is reserved.', name);
-    assert.equal(rosterNameProblem(name), 'That name is reserved.', name);
+    assert.equal(rosterNameProblem(name), CHARACTER_CREATE_COPY.reserved, name);
   }
   assert.equal(hunterNameProblem('Bram'), '');
   assert.equal(hunterNameProblem('Al'), '');

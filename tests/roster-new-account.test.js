@@ -59,5 +59,5 @@ test('a hunter made on the create screen starts as the class the player chose', 
     assert.equal(r.hunt(c.id).skills.classId, classId);
     assert.equal(r.summary(c.id).className, label);
   }
-  assert.throws(() => r.create({ name: 'Ed', look: {}, classId: null }), /Choose a path/);
+  assert.throws(() => r.create({ name: 'Ed', look: {}, classId: null }), /Choose a class/);
 });

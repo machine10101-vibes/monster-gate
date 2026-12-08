@@ -21,6 +21,7 @@
  */
 
 import { lookOptions, cleanName as rosterCleanName, nameProblem } from '../systems/roster.js';
+import { CHARACTER_CREATE_COPY, characterCreateServerMessage } from '../content/characterCreate.js';
 import { mountChatResize } from '../ui/chatResize.js';
 import { decorateFrame } from '../ui/theme.js';
 import { applyWeaponCursor } from '../ui/weaponCursor.js';
@@ -936,6 +937,8 @@ export class WorldView {
   }
 
   errorMessage() {
+    const mapped = characterCreateServerMessage(this.errorCode());
+    if (mapped) return mapped;
     const d = this.detail;
     if (d && typeof d === 'object') return String(d.message || '');
     return typeof d === 'string' ? d : '';
@@ -1111,23 +1114,35 @@ export class WorldView {
       <form class="wn-card mg-frame">
         <small>World 1</small>
         <h2>Name taken</h2>
-        <p class="wn-msg">That hunter name is taken. Pick another.</p>
+        <p class="wn-msg">${CHARACTER_CREATE_COPY.name_taken}</p>
         <label class="wg-label" for="world-name-input">Hunter name</label>
         <input id="world-name-input" class="wn-in" type="text" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" />
         <p class="wn-err" role="alert"></p>
-        <button type="submit" class="start wn-go">Use this name</button>
+        <button type="submit" class="start wn-go" disabled>Use this name</button>
       </form>`;
     (document.getElementById('app') || document.body).appendChild(root);
     decorateFrame(root.querySelector('.wn-card'));
     const input = root.querySelector('.wn-in');
     const err = root.querySelector('.wn-err');
     const msg = root.querySelector('.wn-msg');
+    const go = root.querySelector('.wn-go');
+    const sync = () => {
+      const problem = nameProblem(input.value, this.game?.roster, this.game?.character?.id);
+      err.textContent = problem;
+      if (go) go.disabled = !!problem;
+      input.setAttribute('aria-invalid', problem ? 'true' : 'false');
+    };
+    input.addEventListener('input', sync);
     root.querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
       const problem = this.submitHunterName(input.value);
-      if (problem) err.textContent = problem;
+      if (problem) {
+        err.textContent = problem;
+        if (go) go.disabled = true;
+        return;
+      }
     });
-    this.nameUi = { root, input, err, msg };
+    this.nameUi = { root, input, err, msg, go, sync };
     this.unsubs.push(() => this.hideNamePrompt());
   }
 
@@ -1135,9 +1150,9 @@ export class WorldView {
     if (!this.nameUi) return;
     const current = this.game?.character?.name || this.game?.net?.name || '';
     const custom = this.errorMessage();
-    this.nameUi.msg.textContent = custom || 'That hunter name is taken. Pick another.';
+    this.nameUi.msg.textContent = custom || CHARACTER_CREATE_COPY.name_taken;
     if (!this.nameUi.input.value) this.nameUi.input.value = current;
-    this.nameUi.err.textContent = '';
+    this.nameUi.sync?.();
     const focus = () => {
       this.nameUi?.input?.focus?.();
       this.nameUi?.input?.select?.();
@@ -1253,7 +1268,7 @@ export class WorldView {
     const problem = nameProblem(name, this.game?.roster, this.game?.character?.id);
     if (problem) return problem;
     const taken = String(this.game?.character?.name || this.game?.net?.name || '').toLowerCase();
-    if (name.toLowerCase() === taken) return 'That hunter name is taken. Pick another.';
+    if (name.toLowerCase() === taken) return CHARACTER_CREATE_COPY.name_taken;
     this.applyHunterName(name);
     this.nameTakenOpen = false;
     this.hideNamePrompt();

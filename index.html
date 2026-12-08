@@ -395,7 +395,7 @@
           <div class="cs-name-block mg-frame">
             <label class="cs-label" for="cs-name-input">Name</label>
             <div class="cs-name-row">
-              <input id="cs-name-input" class="cs-input" type="text" maxlength="14" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="Choose a name" />
+              <input id="cs-name-input" class="cs-input" type="text" maxlength="14" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="Choose a name" aria-describedby="cs-form-error" />
               <button id="cs-name-roll" class="cs-roll" type="button" title="Suggest a name" aria-label="Suggest a name"></button>
             </div>
             <p id="cs-form-error" class="cs-error" role="alert"></p>
@@ -403,7 +403,7 @@
           </div>
           <div class="cs-form-foot">
             <button id="cs-form-cancel" class="cs-btn quiet" type="button">Cancel</button>
-            <button id="cs-form-submit" class="cs-btn primary" type="submit">Create Hunter</button>
+            <button id="cs-form-submit" class="cs-btn primary" type="submit" disabled>Create Hunter</button>
           </div>
         </form>
 
