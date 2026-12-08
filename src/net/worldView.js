@@ -1797,7 +1797,7 @@ async function attachMock(view, game, extra = {}) {
 export async function init(scene, opts = {}) {
   const search = opts.search ?? (typeof location !== 'undefined' ? location.search : '');
   const flags = parseMmoFlags(search);
-  const wantMock = opts.mock === true || flags.mockFeed || flags.mockwake;
+  const wantMock = opts.mock === true || (opts.mock !== false && (flags.mockFeed || flags.mockwake));
   const game = resolveGame(scene, opts);
   if (instance) {
     if (wantMock) await attachMock(instance, game, { search, mockwake: flags.mockwake, wakeMs: opts.wakeMs });

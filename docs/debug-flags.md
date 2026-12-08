@@ -1,6 +1,6 @@
 # Tester debug flags
 
-Session-only tools for layout and combat checks. **Inert unless the URL has `?debug=1`.** A yellow **DEBUG** badge shows while they are on. The hunter save in localStorage is not written or overwritten for that session.
+Session-only tools for layout and combat checks. **`?debug=1`, `&tp=` and `&unlock=1` work only on the local vite dev server (`import.meta.env.DEV`) or a preview build with `VITE_ALLOW_DEBUG=1`.** The gh-pages production build ignores them silently and never writes debug unlocks into the hunter save. A yellow **DEBUG** badge shows while they are on. `?photo=1` is camera-only and works in every build, including production.
 
 ## Flags
 
@@ -34,7 +34,7 @@ https://monstergate.online/?mockwallet=klv1fpwjz234gy8aaae3gx0e8q9f52vymzzn3z5q0
 
 The old GitHub Pages URL `https://machine10101-vibes.github.io/monster-gate/` redirects here after the custom domain is set.
 
-Without `debug=1`, `tp` and `unlock` do nothing.
+Without `debug=1`, `tp` and `unlock` do nothing. Production also ignores `debug=1` itself (no teleport, no unlock grant, no save freeze). Set `VITE_ALLOW_DEBUG=1` only on preview builds — never in `.github/workflows/publish-pages.yml`.
 
 **World view:** if the URL also has `?mmo=1`, debug is fully inert — no unlocks, teleports, gear grants, Spawn monster, F9, or DEBUG badge. The console warns that debug is disabled for world-view sessions. World 1 rejects debug messages with error code `debug`. Use debug on a visit without `mmo=1`.
 

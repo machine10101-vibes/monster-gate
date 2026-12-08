@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Debug lockdown: photo stays, debug/tp preview-only
+
+- `?photo=1` still turns on camera-only photo mode in production, preview, and local DEV.
+- `?debug=1`, `&unlock=1` and `&tp=` work only when `import.meta.env.DEV` or `VITE_ALLOW_DEBUG=1`. The gh-pages workflow does not set that flag.
+- Production ignores those params silently: no teleport, no unlock grant, no save freeze, no debug badge. localStorage debug keys do nothing.
+- Mock crowd / mockwake stay behind the same gate. `worldView.init({ mock: false })` wins over a production URL that still has `?mock=1`.
+- Verification: `npm test` 1532/1532, `npm run build` ok. Not merged, not published.
+
 ## 2026-12-08 UTC — Open beta readiness audit (MG Developer #1)
 
 - Wrote `docs/open-beta-readiness.md` from `main` at `f049dbba`. Inventory of combat, spawns, balance, skills, gear, crafting, gathering, enchanting, quests, economy, XP, PvP, map, UI, audio, login/picker, client saves, multiplayer visuals, performance, disconnect, bug-report, a11y, crash log, terms/privacy.
