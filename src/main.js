@@ -356,6 +356,7 @@ class Game {
     this.time = 0;
     this.hitstopT = 0;
     this.worldHold = new WorldHold(this);
+    this.capacitySolo = false;
     this.punchAmt = 0;
     this.slowT = 0;
     this.slowK = 1;
@@ -1358,7 +1359,20 @@ class Game {
   /** Leave a hunt that is held because World 1 is not connected. Saves the hunter as held and opens the camp. */
   leaveHeldHunt() {
     if (!this.started) return false;
+    this.capacitySolo = false;
     return this.returnToCharacterSelect();
+  }
+
+  /**
+   * World 1 refused the join at capacity. Keep the signed-in hunt on this device (not a guest
+   * session) until the hunter leaves camp or World 1 has a seat again.
+   */
+  playSoloWhileFull() {
+    if (!this.started) return false;
+    this.capacitySolo = true;
+    try { this.mmo?.dispose?.('offline'); } catch { /* already down */ }
+    this.mmo = null;
+    return true;
   }
 
   /**
@@ -1366,6 +1380,7 @@ class Game {
    * failure is logged and resolves null, and WorldHold asks again while the hunt is held.
    */
   ensureOnlineClient() {
+    if (this.capacitySolo) return null;
     if (this.onlineClientPending) return this.onlineClientPending;
     const pending = this.mountOnlineClient().catch((err) => {
       console.warn('world connection', err);

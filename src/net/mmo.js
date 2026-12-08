@@ -953,10 +953,10 @@ export class MmoClient {
         return;
       }
       if (msg.code === 'zone_full' && !this.you) {
+        // Join-time cap: hold the hunt behind the World 1 is full card. Do not toast — the card is the UI.
         this.fatal = true;
         this.fatalReason = 'zone_full';
-        toast(this.game, msg.message || 'That town is full.');
-        this.dispose('offline', msg.message);
+        this.dispose('error', { code: 'zone_full', message: msg.message || 'World 1 is at capacity right now.' });
         return;
       }
       if (this.you && this.ws && this.ws.readyState === 1) {
@@ -1530,6 +1530,10 @@ export class MmoClient {
       return;
     }
     this.maybeClearAuthRejection();
+    if (this.fatalReason === 'zone_full') {
+      this.fatal = false;
+      this.fatalReason = null;
+    }
     if (this.fatal) return;
     this.closed = false;
     this.attempt = 0;
