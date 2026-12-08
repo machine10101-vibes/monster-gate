@@ -10,6 +10,8 @@ import {
 import { summarizeSubscriptions, groupReferralPayouts } from "../_shared/subscriptions.js";
 import { countStatOverrides, describeStatChanges, sanitizeStatOverrides } from "../_shared/statBounds.js";
 import { applyAccountEdit, capWorldState, describeHuntEdit, sanitizeHuntEdit, worldRecordId } from "../_shared/adminEdit.js";
+import { CORS_HEADERS } from "../_shared/cors.js";
+import { isDbTimeout, timedAdmin, withDbTimeout } from "../_shared/dbTimeout.js";
 
 const MAX_BODY = 262144;
 const ADMIN_EMAIL = "monstergateonline@gmail.com";
@@ -36,9 +38,9 @@ async function accountUser(accessToken: unknown): Promise<{ id: string; email: s
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_ANON_KEY");
   if (!url || !key) return json({ error: "The ledger could not be opened." }, 503);
-  const res = await fetch(`${url}/auth/v1/user`, {
+  const res = await withDbTimeout(fetch(`${url}/auth/v1/user`, {
     headers: { authorization: `Bearer ${accessToken}`, apikey: key },
-  });
+  }));
   if (!res.ok) return json({ error: "Sign in again." }, 401);
   const user = await res.json().catch(() => null) as { id?: string; email?: string } | null;
   const id = typeof user?.id === "string" ? user.id : "";
@@ -375,13 +377,10 @@ export default {
   fetch: withSupabase({
     auth: ["publishable"],
     cors: {
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-        "Access-Control-Allow-Methods": "POST, OPTIONS",
-      },
+      headers: CORS_HEADERS,
     },
   }, async (req, ctx) => {
+    try {
     if (req.method !== "POST") return json({ error: "Send a POST." }, 405);
     let body: Record<string, unknown>;
     try {
@@ -395,7 +394,7 @@ export default {
     } catch {
       return json({ error: "The request was not understood." }, 400);
     }
-    const admin = ctx.supabaseAdmin as unknown as Admin;
+    const admin = timedAdmin(ctx.supabaseAdmin as unknown as Admin) as Admin;
     if (body.op === "overview") {
       const user = await seatStaff(admin, body);
       if (user instanceof Response) return user;
@@ -445,5 +444,9 @@ export default {
       return changeStaff(admin, userId, body.op === "promote" ? "moderator" : "");
     }
     return json({ error: "The request was not understood." }, 400);
+    } catch (err) {
+      if (isDbTimeout(err)) return json({ error: "The ledger could not be opened." }, 503);
+      throw err;
+    }
   }),
 };
