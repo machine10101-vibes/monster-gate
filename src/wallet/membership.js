@@ -5,6 +5,7 @@ import { linkKleverWallet } from './link.js';
 import { klvLogoImg } from '../ui/klvLogo.js';
 import { TOKENS, tokenLogoImg } from '../ui/tokenLogos.js';
 import { connectCronosWallet, connectSolanaWallet, sendCronosPayment, sendSolanaPayment } from './chainPay.js';
+import { checkDashQuote, cleanDashTxid, dashOnPhone, dashQrImage } from './dashPay.js';
 import { clearPendingReferral, normalizeCode, pendingReferralCode } from '../referral/capture.js';
 
 /** How each payment token is described in the Gate Pass window. */
@@ -12,7 +13,10 @@ const CHAIN_UI = {
   klv: { symbol: 'KLV', name: 'Klever', wallet: 'Klever Wallet', source: 'Swopus live pool · KLV/USDT' },
   cro: { symbol: 'CRO', name: 'Cronos', wallet: 'your Cronos wallet', source: 'Crypto.com · CRO/USD' },
   sol: { symbol: 'SOL', name: 'Solana', wallet: 'your Solana wallet', source: 'Crypto.com · SOL/USD' },
+  dash: { symbol: 'DASH', name: 'Dash', wallet: 'DashPay', source: 'Coinbase · DASH/USD' },
 };
+/** DASH is paid from DashPay with a payment link: no wallet connects to the page. */
+const needsWallet = (chain) => chain !== 'dash';
 const PAY_CHAIN_KEY = 'mg-gatepass-chain';
 const PENDING_KEY = 'mg-gatepass-pending';
 
@@ -27,20 +31,28 @@ function readPayChain() {
 function storePayChain(chain) {
   try { localStorage.setItem(PAY_CHAIN_KEY, chain); } catch { /* private mode */ }
 }
-/** A CRO/SOL payment sent but not yet confirmed, so reopening the Gate Pass picks the check back up. */
+/**
+ * A CRO/SOL payment sent but not yet confirmed, so reopening the Gate Pass picks the check back up. For DASH it is
+ * the quote being paid from DashPay (the server finds the payment by its exact amount), kept for 45 minutes.
+ */
 function readPending(session, product = 'gatepass') {
   try {
     const value = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
-    if (!value || value.account !== (session?.userId || '') || !['cro', 'sol'].includes(value.chain)) return null;
+    if (!value || value.account !== (session?.userId || '') || !['cro', 'sol', 'dash'].includes(value.chain)) return null;
     if ((value.product || 'gatepass') !== product) return null;
+    if (value.chain === 'dash') {
+      if (!(Date.now() - Number(value.at) < 45 * 60_000) || !value.quote?.quoteId) return null;
+      try { checkDashQuote(value.quote); } catch { return null; }
+      return value;
+    }
     if (!(Date.now() - Number(value.at) < 7 * 86_400_000)) return null;
     return typeof value.txHash === 'string' && value.txHash ? value : null;
   } catch {
     return null;
   }
 }
-function rememberPending(session, chain, txHash, product = 'gatepass') {
-  try { localStorage.setItem(PENDING_KEY, JSON.stringify({ account: session?.userId || '', chain, txHash, product, at: Date.now() })); } catch { /* ignore */ }
+function rememberPending(session, chain, txHash, product = 'gatepass', quote = null) {
+  try { localStorage.setItem(PENDING_KEY, JSON.stringify({ account: session?.userId || '', chain, txHash, product, quote, at: Date.now() })); } catch { /* ignore */ }
 }
 function forgetPending() {
   try { localStorage.removeItem(PENDING_KEY); } catch { /* ignore */ }
@@ -274,10 +286,18 @@ function openPayWindow(session, game, status, product) {
     const chainRates = {};
     const chainWallets = { cro: '', sol: '' };
     let chainQuoteLoading = false;
+    /** DASH: the player opened DashPay (or showed the QR code) for the current quote, so the vault is watched. */
+    let dashWatching = false;
     const pendingPayment = readPending(currentSession, product);
     if (pendingPayment) {
       payChain = pendingPayment.chain;
-      paymentHash = pendingPayment.txHash;
+      if (pendingPayment.chain === 'dash') {
+        quote = pendingPayment.quote;
+        selectedPlanId = isSlot ? 'slot' : ({ 30: 'monthly', 180: 'six-month', 365: 'annual' }[pendingPayment.quote.durationDays] || selectedPlanId);
+        dashWatching = true;
+      } else {
+        paymentHash = pendingPayment.txHash;
+      }
     }
     const plans = isSlot ? [
       { id: 'slot', days: 0, total: 3, title: '1 character slot', rate: '$3.00' },
@@ -442,12 +462,18 @@ function openPayWindow(session, game, status, product) {
       button.setAttribute('aria-label', `${plan.title}, ${plan.rate}, ${plan.total.toFixed(2)} dollars total`);
       button.addEventListener('click', () => {
         if (selectedPlanId === plan.id || settled || paymentInFlight) return;
-        if (payChain !== 'klv' && paymentHash) return;
+        if (payChain !== 'klv' && (paymentHash || dashWatching)) return;
         selectedPlanId = plan.id;
         renderPlans();
+        const hadQuote = !!quote;
         quote = null;
         if (payChain !== 'klv') {
           showChainEstimate();
+          if (payChain === 'dash') {
+            showDashPanel(null);
+            if (hadQuote) loadChainQuote();
+            return;
+          }
           if (chainWallets[payChain]) loadChainQuote();
           return;
         }
@@ -487,6 +513,100 @@ function openPayWindow(session, game, status, product) {
     watchCopy.append(watchTitle, watchText);
     watch.append(watchIcon, watchCopy);
 
+    // DASH: pay from DashPay with a payment link (phone) or its QR code (computer). Shown once a quote is ready.
+    const dashPanel = node('div', 'mg-gatepass-dash');
+    dashPanel.hidden = true;
+    const dashQr = node('div', 'mg-gatepass-dashqr');
+    const dashSteps = node('div', 'mg-gatepass-dashsteps');
+    const dashHow = node('p', 'mg-gatepass-dashhow', '');
+    const dashAddrRow = node('div', 'mg-gatepass-dashrow');
+    const dashAddr = node('code', 'mg-gatepass-dashaddr', '');
+    const copyAddr = node('button', 'mg-gatepass-dashcopy', 'Copy address');
+    copyAddr.type = 'button';
+    const copyAmount = node('button', 'mg-gatepass-dashcopy', 'Copy amount');
+    copyAmount.type = 'button';
+    dashAddrRow.append(dashAddr, copyAddr, copyAmount);
+    const openDash = node('a', 'mg-gatepass-dashopen', 'Open DashPay');
+    openDash.rel = 'noopener';
+    const dashTxToggle = node('button', 'mg-gatepass-dashtxtoggle', 'Paid already? Enter the transaction id');
+    dashTxToggle.type = 'button';
+    const dashTxRow = node('div', 'mg-gatepass-code-row mg-gatepass-dashtx');
+    dashTxRow.hidden = true;
+    const dashTxInput = node('input', 'mg-gatepass-code-input');
+    dashTxInput.type = 'text';
+    dashTxInput.placeholder = '64-character transaction id';
+    dashTxInput.autocomplete = 'off';
+    dashTxInput.spellcheck = false;
+    dashTxInput.setAttribute('aria-label', 'DashPay transaction id');
+    const dashTxCheck = node('button', 'mg-gatepass-redeem', 'Check');
+    dashTxCheck.type = 'button';
+    dashTxRow.append(dashTxInput, dashTxCheck);
+    dashSteps.append(dashHow, dashAddrRow, openDash, dashTxToggle, dashTxRow);
+    dashPanel.append(dashQr, dashSteps);
+    const copyText = async (button, text, label) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = 'Copied';
+      } catch {
+        button.textContent = 'Copy failed';
+      }
+      setTimeout(() => { button.textContent = label; }, 1400);
+    };
+    copyAddr.addEventListener('click', () => quote && copyText(copyAddr, quote.receiverAddress, 'Copy address'));
+    copyAmount.addEventListener('click', () => quote && copyText(copyAmount, quote.amount, 'Copy amount'));
+    dashTxToggle.addEventListener('click', () => {
+      dashTxRow.hidden = !dashTxRow.hidden;
+      if (!dashTxRow.hidden) dashTxInput.focus({ preventScroll: true });
+    });
+    let dashTxid = '';
+    const submitDashTx = () => {
+      const txid = cleanDashTxid(dashTxInput.value);
+      if (!txid) {
+        setWatch('That is not a transaction id', 'Copy the 64-character transaction id from the payment in DashPay.', true);
+        return;
+      }
+      dashTxid = txid;
+      startDashWatch();
+      if (pollTimer) clearTimeout(pollTimer);
+      checkChainPayment();
+    };
+    dashTxCheck.addEventListener('click', submitDashTx);
+    dashTxInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        submitDashTx();
+      }
+    });
+    let dashQrFor = '';
+    /** Show the payment details for a DASH quote, or hide them (null). */
+    const showDashPanel = (q) => {
+      if (!q) {
+        dashPanel.hidden = true;
+        dashQr.replaceChildren();
+        dashQrFor = '';
+        return;
+      }
+      const uri = checkDashQuote(q);
+      dashPanel.hidden = false;
+      openDash.href = uri;
+      openDash.textContent = dashOnPhone() ? 'Open DashPay' : 'Open in a Dash wallet';
+      dashAddr.textContent = q.receiverAddress;
+      dashAddr.title = q.receiverAddress;
+      const phone = dashOnPhone();
+      dashPanel.classList.toggle('phone', phone);
+      dashHow.textContent = phone
+        ? `Tap Open DashPay and send exactly ${q.amount} DASH. Keep the amount as it is: the exact amount is how your payment is recognised.`
+        : `Scan the code with DashPay on your phone and send exactly ${q.amount} DASH. Keep the amount as it is: the exact amount is how your payment is recognised.`;
+      if (dashQrFor !== uri) {
+        dashQrFor = uri;
+        dashQr.replaceChildren(node('span', 'mg-gatepass-dashqr-wait', 'Loading QR…'));
+        dashQrImage(uri).then((img) => {
+          if (dashQrFor !== uri) return;
+          dashQr.replaceChildren(img || node('span', 'mg-gatepass-dashqr-wait', 'QR unavailable. Send to the address below.'));
+        });
+      }
+    };
+
     const actions = node('div', 'mg-gatepass-actions');
     const payNow = node('button', 'mg-gatepass-pay', BUY);
     payNow.type = 'button';
@@ -507,7 +627,7 @@ function openPayWindow(session, game, status, product) {
     payWithRow.setAttribute('role', 'radiogroup');
     payWithRow.setAttribute('aria-label', 'Payment token');
     const chainButtons = new Map();
-    for (const id of ['klv', 'cro', 'sol']) {
+    for (const id of ['klv', 'cro', 'sol', 'dash']) {
       const token = TOKENS[id];
       const button = node('button', `mg-gatepass-paychip mg-gatepass-paychip-${id}`);
       button.type = 'button';
@@ -732,9 +852,14 @@ function openPayWindow(session, game, status, product) {
     const loadChainQuote = async () => {
       const chain = payChain;
       const ui = CHAIN_UI[chain];
-      if (settled || chainQuoteLoading || !chainWallets[chain]) return;
+      if (settled || chainQuoteLoading || (needsWallet(chain) && !chainWallets[chain])) return;
       if (pollTimer) clearTimeout(pollTimer);
       quote = null;
+      if (chain === 'dash') {
+        dashWatching = false;
+        dashTxid = '';
+        showDashPanel(null);
+      }
       chainQuoteLoading = true;
       payNow.disabled = true;
       payNow.textContent = `Preparing ${ui.symbol} quote…`;
@@ -743,7 +868,7 @@ function openPayWindow(session, game, status, product) {
       setWatch((isSlot ? 'Preparing your character slot' : 'Preparing your Gate Pass'), `Getting a fresh ${ui.symbol}/USD quote before you send anything.`);
       const requestedPlanId = selectedPlanId;
       try {
-        const result = await post(currentSession, { op: 'quote', product, chain, plan: requestedPlanId, payerAddress: chainWallets[chain] });
+        const result = await post(currentSession, { op: 'quote', product, chain, plan: requestedPlanId, ...(needsWallet(chain) ? { payerAddress: chainWallets[chain] } : {}) });
         currentSession = result.session;
         if (payChain !== chain) return;
         if (requestedPlanId !== selectedPlanId) {
@@ -756,6 +881,18 @@ function openPayWindow(session, game, status, product) {
         quoteExpiry.textContent = `${quote.priceSource || 'Crypto.com'} · Quote valid until ${dateLabel(quote.expiresAt)}`;
         amount.textContent = `${quote.amount} ${ui.symbol}`;
         amountLabel.textContent = `Exact ${ui.symbol} amount · $${Number(quote.usdAmount).toFixed(2)} total`;
+        if (chain === 'dash') {
+          showDashPanel(quote);
+          // The QR code and the address are on screen, so a payment can start at any moment: watch for it now.
+          rememberPending(currentSession, 'dash', '', product, quote);
+          startDashWatch();
+          payNow.disabled = false;
+          payNow.textContent = dashOnPhone() ? 'Open DashPay' : 'I’ve sent it in DashPay';
+          payNow.title = dashOnPhone() ? 'Open DashPay with the exact amount filled in.' : 'Check the Dash network for your payment.';
+          setWatch('Send DASH from DashPay', `Send exactly ${quote.amount} DASH to the Monster Gate vault. This window activates your ${isSlot ? 'slot' : 'Gate Pass'} by itself once Dash sees the payment, usually within seconds.`);
+          scheduleChainPoll(5000);
+          return;
+        }
         payNow.disabled = false;
         payNow.textContent = BUY;
         payNow.title = `Approve the exact quoted ${ui.symbol} amount in ${ui.wallet}.`;
@@ -771,30 +908,52 @@ function openPayWindow(session, game, status, product) {
         refresh.disabled = false;
       }
     };
+    const startDashWatch = () => {
+      dashWatching = true;
+      checkNow.disabled = false;
+    };
+    /** Is there a payment this window is watching for on the current chain? */
+    const watchingChain = () => (payChain === 'dash' ? dashWatching && !!quote : !!paymentHash);
     const scheduleChainPoll = (delay) => {
-      if (settled || !paymentHash) return;
+      if (settled || !watchingChain()) return;
       if (pollTimer) clearTimeout(pollTimer);
       pollTimer = setTimeout(checkPayment, delay);
     };
     const checkChainPayment = async () => {
       const chain = payChain;
       const ui = CHAIN_UI[chain];
-      if (settled || pollInFlight || !paymentHash) return;
+      if (settled || pollInFlight || !watchingChain()) return;
       pollInFlight = true;
       pollCount += 1;
       checkNow.disabled = true;
       checkNow.textContent = `Checking ${ui.name}…`;
       let again = true;
+      const watchedQuote = quote;
       try {
-        const result = await post(currentSession, { op: 'watch', chain, txHash: paymentHash });
+        const body = chain === 'dash'
+          ? { op: 'watch', chain, quoteId: watchedQuote.quoteId, ...(dashTxid ? { txHash: dashTxid } : {}) }
+          : { op: 'watch', chain, txHash: paymentHash };
+        const result = await post(currentSession, body);
         currentSession = result.session;
-        if (payChain !== chain) { again = false; return; }
+        if (payChain !== chain || (chain === 'dash' && quote !== watchedQuote)) { again = false; return; }
         if (activatedText(result.data)) {
           again = false;
           forgetPending();
           setWatch(ACTIVATED, activatedText(result.data));
           checkNow.textContent = 'Payment confirmed';
           setTimeout(() => finish(settledValue(result.data)), 900);
+          return;
+        }
+        if (chain === 'dash') {
+          setWatch(
+            result.data?.found ? 'Payment seen — confirming' : 'Waiting for your DASH payment',
+            result.data?.found
+              ? 'Dash has your payment and is locking it in. This usually takes a few seconds.'
+              : `Send exactly ${watchedQuote.amount} DASH from DashPay. We check the Dash network every few seconds and activate your ${isSlot ? 'slot' : 'Gate Pass'} as soon as it arrives.`,
+          );
+          if (Date.parse(watchedQuote.expiresAt) < Date.now() && !result.data?.found && !dashTxid) {
+            setWatch('Quote expired', `If you already sent DASH for this quote, keep this window open or enter the transaction id below. Otherwise select Refresh quote for a new amount.`, true);
+          }
           return;
         }
         setWatch(
@@ -804,10 +963,21 @@ function openPayWindow(session, game, status, product) {
             : 'Waiting for the network to confirm your transfer. You can leave this open while we keep watching.',
         );
       } catch (error) {
-        if (payChain !== chain) { again = false; return; }
+        if (payChain !== chain || (chain === 'dash' && quote !== watchedQuote)) { again = false; return; }
         const message = error.message || '';
         if (/taking a moment|took too long|could not be reached|temporarily/i.test(message)) {
           setWatch('Still watching for your payment', `${ui.name} is taking a moment to respond. We’ll retry automatically.`, true);
+        } else if (chain === 'dash') {
+          again = false;
+          if (dashTxid) {
+            // A wrong transaction id: drop it and keep watching the vault for the quote itself.
+            dashTxid = '';
+            again = !/expired|already been used|could not be found/i.test(message);
+          } else {
+            dashWatching = false;
+            forgetPending();
+          }
+          setWatch('Payment could not be matched', message || 'No DASH payment for this quote was found.', true);
         } else {
           again = false;
           forgetPending();
@@ -819,15 +989,33 @@ function openPayWindow(session, game, status, product) {
       } finally {
         pollInFlight = false;
         if (checkNow.textContent !== 'Payment confirmed') {
-          checkNow.disabled = !paymentHash;
+          checkNow.disabled = !watchingChain();
           checkNow.textContent = 'Check for payment now';
         }
         if (again) scheduleChainPoll(pollCount > 24 ? 15000 : 5000);
       }
     };
+    const payWithDash = async () => {
+      if (!quote || quote.chain !== 'dash') {
+        await loadChainQuote();
+        return;
+      }
+      startDashWatch();
+      rememberPending(currentSession, 'dash', '', product, quote);
+      if (dashOnPhone()) {
+        // Opens DashPay with the vault and the exact amount filled in. This page keeps watching when they return.
+        window.location.href = checkDashQuote(quote);
+        setWatch('Approve the payment in DashPay', `Check that DashPay shows ${quote.amount} DASH, send it, then come back here. Your ${isSlot ? 'slot' : 'Gate Pass'} activates by itself.`);
+        scheduleChainPoll(4000);
+        return;
+      }
+      if (pollTimer) clearTimeout(pollTimer);
+      checkChainPayment();
+    };
     const payWithChain = async () => {
       const chain = payChain;
       const ui = CHAIN_UI[chain];
+      if (chain === 'dash') return payWithDash();
       paymentInFlight = true;
       payNow.disabled = true;
       refresh.disabled = true;
@@ -874,6 +1062,7 @@ function openPayWindow(session, game, status, product) {
         button.setAttribute('aria-checked', String(on));
       });
       card.dataset.chain = payChain;
+      if (payChain !== 'dash') showDashPanel(null);
       headLogo.replaceChildren(payChain === 'klv' ? klvLogoImg(22, 'mg-gatepass-klv') : tokenLogoImg(payChain, 22, 'mg-gatepass-klv'));
       amountLogo.replaceChildren(payChain === 'klv' ? klvLogoImg(30, 'mg-gatepass-klv lg') : tokenLogoImg(payChain, 30, 'mg-gatepass-klv lg'));
       amount.textContent = `— ${ui.symbol}`;
@@ -899,6 +1088,33 @@ function openPayWindow(session, game, status, product) {
       if (payChain === 'klv') return startKlv();
       const ui = CHAIN_UI[payChain];
       loadChainRate();
+      if (payChain === 'dash') {
+        const resumed = !quote ? readPending(currentSession, product) : null;
+        if (resumed?.chain === 'dash') {
+          quote = resumed.quote;
+          dashWatching = true;
+        }
+        if (quote?.chain === 'dash' && dashWatching) {
+          renderPlans();
+          showDashPanel(quote);
+          amount.textContent = `${quote.amount} DASH`;
+          amountLabel.textContent = `Exact DASH amount · $${Number(quote.usdAmount).toFixed(2)} total`;
+          payNow.disabled = false;
+          payNow.textContent = dashOnPhone() ? 'Open DashPay' : 'I’ve sent it in DashPay';
+          checkNow.disabled = false;
+          refresh.disabled = false;
+          setWatch('Checking for your DASH payment', `Looking for the ${quote.amount} DASH payment for this quote on the Dash network.`);
+          checkChainPayment();
+          return;
+        }
+        payNow.disabled = false;
+        payNow.textContent = BUY;
+        payNow.title = `See the live DASH estimate above, then select ${BUY} for the exact amount to send from DashPay.`;
+        checkNow.disabled = true;
+        refresh.disabled = false;
+        setWatch('Ready to pay in DASH', `Your live DASH amount is shown above. Select ${BUY} to get the exact amount, then send it from DashPay.`);
+        return;
+      }
       if (paymentHash) {
         payNow.disabled = true;
         payNow.textContent = 'Payment sent';
@@ -922,6 +1138,8 @@ function openPayWindow(session, game, status, product) {
       storePayChain(id);
       quote = null;
       paymentHash = '';
+      dashWatching = false;
+      dashTxid = '';
       pollCount = 0;
       estimatedKlvAmount = '';
       startChain();
@@ -990,13 +1208,18 @@ function openPayWindow(session, game, status, product) {
       checkPayment();
     });
     refresh.addEventListener('click', () => {
+      if (payChain === 'dash') {
+        if (dashWatching && quote && !window.confirm(`Only get a new amount if you have NOT sent ${quote.amount} DASH yet. A payment of the old amount sent after this may not be recognised.`)) return;
+        return quote ? loadChainQuote() : loadChainRate();
+      }
       if (payChain !== 'klv') return chainWallets[payChain] ? loadChainQuote() : loadChainRate();
       return status.walletAddress ? loadQuote() : loadRate();
     });
     close.addEventListener('click', () => finish(false));
     overlay.addEventListener('click', (event) => { if (event.target === overlay) finish(false); });
 
-    paymentPanel.append(priceGrid, tokenLine, amountLabel, amountRow, watch, actions, footnote, payWith);
+    // The DASH panel goes last so the panel's nth-child column rules keep their places; CSS order shows it under the amount.
+    paymentPanel.append(priceGrid, tokenLine, amountLabel, amountRow, watch, actions, footnote, payWith, dashPanel);
     card.append(close, head, title, intro, ...(isSlot ? [] : [codePanel, referPanel]), paymentPanel);
     if (isSlot) priceGrid.classList.add('single');
     overlay.append(card);

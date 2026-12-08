@@ -2,7 +2,8 @@ import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { bech32 } from "bech32";
 import { PAY_CHAINS, chainFor, normalizePayer, normalizeTxId, quoteAtomic, decimalUnits, paymentMemo, utf8Hex,
- parseCryptoComTicker, parseCoinbaseSpot, readCronosTransfer, readSolanaTransfer, transferPaysQuote } from "../_shared/payChains.js";
+ parseCryptoComTicker, parseCoinbaseSpot, readCronosTransfer, readSolanaTransfer, transferPaysQuote,
+ dashQuoteAtomic, dashPaymentUri, parseKrakenTicker, readDashTransfer, dashTransferPaysQuote } from "../_shared/payChains.js";
 import { normalizeReferralCode, makeReferralCode, summarizeReferrals, customReferralCodeProblem } from "../_shared/referrals.js";
 import { cleanHunterName, hunterNameProblem, ownedCharacterIds } from "../_shared/hunterNames.js";
 const RECEIVER="klv1mhrz0thhdsu4rznyfa27c9jr8hwtnf9f4sf8ef2kajgkup4sdhyqfs0wtv";
@@ -335,6 +336,14 @@ async function rpc(url:string,method:string,params:unknown[],timeout=10000):Prom
 async function chainPrice(chain:string):Promise<any|null>{
  const cached=chainPriceCache[chain];
  if(cached&&Date.now()-cached.at<10000)return cached;
+ if(chain==="dash"){
+  // Crypto.com has no DASH/USD book: Coinbase first, Kraken as the fallback.
+  let d=parseCoinbaseSpot(await getJson("https://api.coinbase.com/v2/prices/DASH-USD/spot"));
+  if(d)d={...d,source:"Coinbase"};
+  if(!d)d=parseKrakenTicker(await getJson("https://api.kraken.com/0/public/Ticker?pair=DASHUSD"),"DASHUSD");
+  if(!d){console.error("Gate Pass price feed failed",{chain});return null}
+  return chainPriceCache[chain]={...d,at:Date.now()};
+ }
  const instrument=chain==="cro"?"CRO_USD":"SOL_USD";
  let p=parseCryptoComTicker(await getJson("https://api.crypto.com/exchange/v1/public/get-tickers?instrument_name="+instrument),instrument);
  // Coinbase is a fallback for SOL only: its CRO book is thin and can sit far from the Crypto.com market.
@@ -349,6 +358,7 @@ async function chainRate(chain:string):Promise<Response>{
 }
 async function chainQuote(db:Admin,id:string,chain:string,b:any):Promise<Response>{
  const c=(PAY_CHAINS as any)[chain];
+ if(chain==="dash")return dashQuote(db,id,b);
  const payer=normalizePayer(chain,b.payerAddress);
  if(!payer)return out({error:`Connect your ${c.name} wallet before requesting a ${c.symbol} quote.`},409);
  const product=b.product==="slot"?"slot":"gatepass";
@@ -395,6 +405,94 @@ async function watchChainPayment(db:Admin,id:string,chain:string,rawHash:string)
  if(!verdict.ok)return out({error:verdict.reason},400);
  return activatePayment(db,id,q,q.payer_address,hash,transfer,chain,c.receiver);
 }
+// ---------------------------------------------------------------------------------------------------
+// DASH from the DashPay mobile wallet. DashPay cannot attach a memo or share its address, so a quote is matched
+// by its exact amount (see create_dash_quote in the gate_pass_dash migration and payChains.js).
+const DASH_INSIGHT=Deno.env.get("DASH_INSIGHT_URL")||"https://insight.dash.org/insight-api";
+async function dashQuote(db:Admin,id:string,b:any):Promise<Response>{
+ const c=PAY_CHAINS.dash;
+ const product=b.product==="slot"?"slot":"gatepass";
+ const plan=product==="slot"?SLOT_PLAN:PLANS[String(b.plan||"monthly")];if(!plan)return out({error:"Choose a valid membership term."},400);
+ if(product==="slot"){const refused=await slotRefusal(db,id);if(refused)return refused}
+ const p=await chainPrice("dash");if(!p)return out({error:"The live DASH price feed is temporarily unavailable. Please refresh your quote."},503);
+ const base=dashQuoteAtomic(plan.usd,p.price,1)-1n,expires=new Date(Date.now()+600000).toISOString();
+ const {data,error}=await db.rpc("create_dash_quote",{p_user_id:id,p_product:product,p_usd_price:p.price,p_usd_amount:plan.usd,
+  p_duration_days:plan.days,p_base_atomic:base.toString(),p_source_time:p.sourceTime,p_expires_at:expires});
+ if(error){console.error("DASH quote failed",error.message);return out({error:"Could not prepare a membership quote."},503)}
+ if(!data?.id)return out({error:"Many DASH payments are being made right now. Please try again in a minute."},503);
+ const atomic=BigInt(data.amount_atomic);
+ return out({quoteId:data.id,product,chain:"dash",symbol:c.symbol,usdPrice:p.price,usdAmount:plan.usd,durationDays:plan.days,
+  amount:decimalUnits(atomic,c.decimals,8),amountAtomic:atomic.toString(),decimals:c.decimals,expiresAt:expires,
+  sourceTime:p.sourceTime,priceSource:p.source,receiverAddress:c.receiver,paymentUri:dashPaymentUri(c.receiver,atomic)});
+}
+/** GET an Insight path. {json} on 200, {missing:true} on 404 (not seen yet), {failed:true} when unreachable. */
+async function dashGet(path:string):Promise<{json?:any,missing?:boolean,failed?:boolean}>{
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),10000);
+ try{
+  const r=await fetch(DASH_INSIGHT+path,{signal:ctl.signal,headers:{accept:"application/json","cache-control":"no-cache"}});
+  if(r.status===404)return{missing:true};
+  if(!r.ok)return{failed:true};
+  return{json:await r.json()};
+ }catch{return{failed:true}}finally{clearTimeout(timer)}
+}
+/**
+ * Watch for a DASH quote's payment. With a transaction id, that one transaction is checked; without one, the
+ * vault's latest transactions are searched for an output of exactly the quoted amount.
+ */
+async function watchDashPayment(db:Admin,id:string,quoteId:string,rawHash:string):Promise<Response>{
+ const c=PAY_CHAINS.dash;
+ if(!UUID.test(quoteId))return out({error:"Refresh your DASH quote to continue."},400);
+ const {data:q,error:qe}=await db.from("membership_quotes").select("*").eq("id",quoteId).eq("user_id",id).eq("chain","dash").maybeSingle();
+ if(qe)return out({error:"Could not read your membership quote."},503);
+ if(!q)return out({error:"This quote could not be found. Refresh your quote."},404);
+ if(q.used_at){
+  const {data:paid}=await db.from("membership_payments").select("tx_hash").eq("quote_id",q.id).maybeSingle();
+  const prior=paid?.tx_hash?await alreadyRecorded(db,id,paid.tx_hash):null;
+  return prior||out({error:"This quote has already been used."},409);
+ }
+ const hash=rawHash?normalizeTxId("dash",rawHash):"";
+ if(rawHash&&!hash)return out({error:"Enter the 64-character transaction id from DashPay."},400);
+ let candidates:any[]=[];
+ if(hash){
+  const prior=await alreadyRecorded(db,id,hash);if(prior)return prior;
+  const r=await dashGet("/tx/"+hash);
+  if(r.failed)return out({error:"The Dash network is taking a moment to respond. We’ll retry automatically."},503);
+  if(r.missing)return out({ok:false,found:false,pending:true,checkedAt:new Date().toISOString()});
+  candidates=[r.json];
+ }else{
+  if(Date.parse(q.expires_at)+LATE_SEARCH_MS<Date.now())return out({error:"This DASH quote has expired. If you already paid, enter the transaction id from DashPay."},410);
+  for(const page of [0,1]){
+   const r=await dashGet(`/txs?address=${c.receiver}&pageNum=${page}`);
+   if(r.failed){if(page===0)return out({error:"The Dash network is taking a moment to respond. We’ll retry automatically."},503);break}
+   const txs=Array.isArray(r.json?.txs)?r.json.txs:[];
+   candidates.push(...txs);
+   // Newest first: stop once a page reaches back before the quote was made.
+   const oldest=Math.min(...txs.map((t:any)=>Number(t?.time)||Infinity));
+   if(!txs.length||oldest*1000<Date.parse(q.created_at)-120000)break;
+  }
+ }
+ let pending=false,lastReason="";
+ for(const tx of candidates){
+  const txid=String(tx?.txid||"").toLowerCase();
+  if(!/^[0-9a-f]{64}$/.test(txid))continue;
+  const transfer=readDashTransfer(tx,txid,c.receiver);
+  if(transfer.error){if(hash)lastReason=transfer.error;continue}
+  if(transfer.pending){
+   // An unlocked, unconfirmed transfer of exactly this amount: say it was seen and keep watching.
+   if(hash||(tx.vout||[]).some((o:any)=>o?.scriptPubKey?.addresses?.[0]===c.receiver&&String(o?.value)===decimalUnits(q.amount_atomic,8,8)))pending=true;
+   continue;
+  }
+  const verdict=dashTransferPaysQuote(transfer,q);
+  if(!verdict.ok){if(hash)lastReason=verdict.reason;continue}
+  const {data:used}=await db.from("membership_payments").select("user_id").eq("tx_hash",txid).maybeSingle();
+  if(used){if(used.user_id===id){const prior=await alreadyRecorded(db,id,txid);if(prior)return prior}continue}
+  return activatePayment(db,id,q,null as any,txid,{amount:verdict.amount},"dash",c.receiver);
+ }
+ if(hash&&lastReason)return out({error:lastReason},400);
+ return out({ok:false,found:pending,pending:true,checkedAt:new Date().toISOString()});
+}
+/** How long after a DASH quote expires the vault is still searched without a transaction id. */
+const LATE_SEARCH_MS=30*60_000;
 async function solanaBlockhash():Promise<Response>{
  const r=await rpc(SOLANA_RPC,"getLatestBlockhash",[{commitment:"confirmed"}]);
  const value=r.result?.value;
@@ -438,7 +536,7 @@ async function referralPage(db:Admin,id:string):Promise<Response>{
   memberships=ms.data||[];
  }
  const summary=summarizeReferrals({referrals,names,memberships,rewards:rewards.data||[]} as any);
- return out({code:row.code,payout:{klv:row.payout_klv_address||null,cro:row.payout_cro_address||null,sol:row.payout_sol_address||null},
+ return out({code:row.code,payout:{klv:row.payout_klv_address||null,cro:row.payout_cro_address||null,sol:row.payout_sol_address||null,dash:row.payout_dash_address||null},
   linkedKlever:linked instanceof Response?null:(linked||null),...summary});
 }
 async function claimReferral(db:Admin,id:string,raw:any):Promise<Response>{
@@ -484,7 +582,7 @@ async function setReferralPayout(db:Admin,id:string,b:any):Promise<Response>{
  const row=await referralCodeFor(db,id);
  if(!row)return out({error:"Your referral profile could not be loaded."},503);
  const patch:Record<string,string|null>={};
- for(const chain of ["klv","cro","sol"]){
+ for(const chain of ["klv","cro","sol","dash"]){
   if(!(chain in (b.payout||{})))continue;
   const raw=b.payout[chain];
   if(raw===null||raw===""){patch[`payout_${chain}_address`]=null;continue}
@@ -493,9 +591,9 @@ async function setReferralPayout(db:Admin,id:string,b:any):Promise<Response>{
   patch[`payout_${chain}_address`]=address;
  }
  if(!Object.keys(patch).length)return out({error:"Nothing to update."},400);
- const {data,error}=await db.from("referral_codes").update({...patch,updated_at:new Date().toISOString()}).eq("user_id",id).select("payout_klv_address, payout_cro_address, payout_sol_address").single();
+ const {data,error}=await db.from("referral_codes").update({...patch,updated_at:new Date().toISOString()}).eq("user_id",id).select("payout_klv_address, payout_cro_address, payout_sol_address, payout_dash_address").single();
  if(error||!data)return out({error:"Your payout wallet could not be saved."},503);
- return out({ok:true,payout:{klv:data.payout_klv_address||null,cro:data.payout_cro_address||null,sol:data.payout_sol_address||null}});
+ return out({ok:true,payout:{klv:data.payout_klv_address||null,cro:data.payout_cro_address||null,sol:data.payout_sol_address||null,dash:data.payout_dash_address||null}});
 }
 
 const PLANS:any={"monthly":{days:30,usd:5},"six-month":{days:180,usd:27},"annual":{days:365,usd:48}};
@@ -514,9 +612,10 @@ async function slotRefusal(db:Admin,id:string):Promise<Response|null>{
 async function handle(db:Admin,id:string,b:any){
  const chain=String(b.chain||"klv").toLowerCase();
  if(chain!=="klv"){
-  if(!chainFor(chain))return out({error:"Choose KLV, CRO or SOL."},400);
+  if(!chainFor(chain))return out({error:"Choose KLV, CRO, SOL or DASH."},400);
   if(b.op==="rate")return chainRate(chain);
   if(b.op==="quote")return chainQuote(db,id,chain,b);
+  if(chain==="dash"&&(b.op==="watch"||b.op==="verify"))return watchDashPayment(db,id,String(b.quoteId||""),String(b.txHash||""));
   if(b.op==="watch"||b.op==="verify")return watchChainPayment(db,id,chain,String(b.txHash||""));
   if(b.op==="blockhash"&&chain==="sol")return solanaBlockhash();
  }

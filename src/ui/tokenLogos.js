@@ -1,7 +1,7 @@
 /**
  * Payment token logos for the Gate Pass "Pay with" buttons and the referral page.
  *
- * KLV uses the real KleverScan logo (public/brand/klv-logo.png). CRO and SOL load the official token logos
+ * KLV uses the real KleverScan logo (public/brand/klv-logo.png). DASH loads public/brand/dash-logo.png. CRO and SOL load the official token logos
  * from public/brand/cro-logo.png and public/brand/sol-logo.png — drop the files from the Cronos and Solana
  * brand kits there. Until a file is present the button shows a plain token badge instead of a broken image.
  */
@@ -12,6 +12,7 @@ export const TOKENS = Object.freeze({
   klv: Object.freeze({ id: 'klv', symbol: 'KLV', name: 'Klever', file: 'klv-logo.png' }),
   cro: Object.freeze({ id: 'cro', symbol: 'CRO', name: 'Cronos', file: 'cro-logo.png' }),
   sol: Object.freeze({ id: 'sol', symbol: 'SOL', name: 'Solana', file: 'sol-logo.png' }),
+  dash: Object.freeze({ id: 'dash', symbol: 'DASH', name: 'Dash', file: 'dash-logo.png' }),
 });
 
 function brandBase() {
