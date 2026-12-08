@@ -148,7 +148,6 @@ import {
   dedicatedSupportAdminHref,
   shouldRedirectBareSupportAdminPath,
 } from './support/routes.js';
-import { mountCantSignInLink } from './support/loginHelp.js';
 import { adminHref, isAdminAccount } from './admin/gate.js';
 import { clearSession, inKleverHandoff, isMobile, launchKleverApp, markPrompt, promptIsCooling, shortAddress, showWalletHelp } from './wallet/klever.js';
 import { completeKleverHandoff, loginWithKlever, pollKleverHandoff, startKleverHandoff } from './wallet/link.js';
@@ -2281,7 +2280,6 @@ class Game {
     document.getElementById('btn-account-create')?.addEventListener('click', () => this.openAccount('create'));
     document.getElementById('btn-account-signin')?.addEventListener('click', () => this.openAccount('signin'));
     document.getElementById('account-forgot')?.addEventListener('click', () => this.openAccount('reset'));
-    mountCantSignInLink();
     document.getElementById('account-cancel')?.addEventListener('click', () => {
       if (document.getElementById('account-panel')?.dataset.mode === 'reset') {
         this.openAccount('signin');

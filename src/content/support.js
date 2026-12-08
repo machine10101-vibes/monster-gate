@@ -148,32 +148,16 @@ export function isPlayerCreateCategory(value) {
 }
 
 /**
- * Off until Brandon approves the login-help copy.
- * Do not show "Can't sign in?" or the password-safety line while this is false.
+ * Off until Brandon approves the Help screen password-safety line.
+ * Support is in-app only: no login-screen email link, no support address.
  */
-export const SUPPORT_LOGIN_HELP_ENABLED = false;
-
-/** Single address for login-help copy. Change here if Brandon picks another. */
-export const SUPPORT_EMAIL = 'monstergateonline@gmail.com';
+export const SUPPORT_PASSWORD_SAFETY_LINE_ENABLED = false;
 
 export const SUPPORT_DRAFT_COPY = Object.freeze({
-  cantSignIn: "Can't sign in?",
   staffNeverPassword: 'Staff will never ask for your password.',
 });
 
-export function cantSignInHelpMessage(email = SUPPORT_EMAIL) {
-  const address = String(email || '').trim();
-  return `Try 'Forgot password?' first. Still stuck? Email us at ${address} from the address on your account, and we'll help you get back in.`;
-}
-
-export function loginSupportHelpEnabled({
-  enabled = SUPPORT_LOGIN_HELP_ENABLED,
-  email = SUPPORT_EMAIL,
-} = {}) {
-  return !!enabled && !!String(email || '').trim();
-}
-
-export function helpPasswordSafetyLine(enabled = SUPPORT_LOGIN_HELP_ENABLED) {
+export function helpPasswordSafetyLine(enabled = SUPPORT_PASSWORD_SAFETY_LINE_ENABLED) {
   return enabled ? SUPPORT_DRAFT_COPY.staffNeverPassword : '';
 }
 

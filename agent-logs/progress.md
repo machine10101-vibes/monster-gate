@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Brandon: support is in-app only
+
+- PR #501 / `cursor/help-support-1dc7`. Do not merge.
+- Removed `Can't sign in?`, `SUPPORT_EMAIL`, `src/support/loginHelp.js`, and the login-screen mailto path. Login keeps only Forgot password?
+- Help line `Staff will never ask for your password.` stays behind `SUPPORT_PASSWORD_SAFETY_LINE_ENABLED = false`.
+- Subject placeholder stays: `Short summary, like 'Can't equip sword'.` (pending Brandon OK).
+- Verification: `npm test` **1639/1639**, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not merged.
+
 ## 2026-12-08 UTC — MG Social draft support copy (pending Brandon)
 
 - PR #501 / `cursor/help-support-1dc7`. Do not merge.

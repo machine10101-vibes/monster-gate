@@ -1,7 +1,7 @@
 # Task handoff template
 
 - Task ID / branch: Help & Support UI / `cursor/help-support-1dc7`
-- Iteration (1–6): 3
+- Iteration (1–6): 4
 - Designer spec and acceptance criteria:
   - Wire in-app Help & Support and `/support-admin` to live #488 API (migration `20261208130000`, support function v1 on `xkytkzspqyqjpjsuscbb`).
   - Publishable key only; no service-role key. Players see only their own tickets.
@@ -11,22 +11,23 @@
   - Exact live-API topic map: account, gate_pass (never payment), bug, report_player, other.
   - Subject 1–120, message 1–4000, maxlength plus pre-send validation and tests.
   - MG Social draft subject placeholder live now, pending Brandon OK.
-  - "Can't sign in?" (opens the MG Social login-help body) and "Staff will never ask for your password." stay behind disabled flag until Brandon approves. Email in `SUPPORT_EMAIL` only.
+  - Brandon: support is in-app Help & Support only. No "Can't sign in?" link, no support email constant, no support address on the login screen. Login keeps Forgot password? only.
+  - Help line "Staff will never ask for your password." stays behind `SUPPORT_PASSWORD_SAFETY_LINE_ENABLED` until Brandon approves.
   - Tests with mocked responses; do not touch real DB rows; do not create accounts.
   - Open PR, do not merge. Alongside queue PR #500.
 - Implementer changes and commit:
   - `src/support/api.js` live POST to `/functions/v1/support`; `validateCreatePayload` rejects non-player categories and over/under-length drafts before fetch.
-  - `src/support/panel.js` Game Menu panel; `src/content/support.js` copy, topic map, `SUPPORT_LOGIN_HELP_ENABLED=false`, `SUPPORT_EMAIL`.
-  - `src/support/loginHelp.js` prepared "Can't sign in?" mount (no-op while flag off); click reveals drafted help body.
+  - `src/support/panel.js` Game Menu panel; `src/content/support.js` copy, topic map, password-safety line flagged off.
+  - Removed `src/support/loginHelp.js` and `SUPPORT_EMAIL`.
   - `support-admin/index.html` + `src/support/adminPage.js` staff desk.
   - Vite extra input; bare `/support-admin` redirect like reset-password.
 - Tester commands, results and evidence:
   - `npm test` 1639/1639 pass (includes `tests/help-support.test.js` mocked fetch)
-  - `npm run build` ok (`dist/support-admin/index.html` emitted; `dist/index.html` has no flagged login-help copy)
+  - `npm run build` ok
   - `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz)
   - No live ticket created; no support_staff row written
 - Failures and retry reason: none this iteration
-- Critic proposal (optional): keep staff membership as an API probe (`staff_list`) so a leaked email list cannot open the desk. For unapproved copy, assert `index.html` (not only content files) so player-facing strings cannot ship in the landing DOM. Keep the support address in one constant so copy and mailto stay in sync.
+- Critic proposal (optional): keep staff membership as an API probe (`staff_list`) so a leaked email list cannot open the desk. Assert support client files have no mailto / support address so Brandon's in-app-only rule cannot regress.
 - Risk classification: Player support / staff PII (emails on the desk). Human approval required. Do not merge until reviewed.
 - Human approval / decision: pending
 - Deployment status: not published. PR against main only. Do not merge with the queue PR.

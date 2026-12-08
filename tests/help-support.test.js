@@ -7,9 +7,7 @@ import {
   PLAYER_TOPICS,
   SUPPORT_COPY,
   SUPPORT_DRAFT_COPY,
-  SUPPORT_EMAIL,
-  SUPPORT_LOGIN_HELP_ENABLED,
-  cantSignInHelpMessage,
+  SUPPORT_PASSWORD_SAFETY_LINE_ENABLED,
   categoryForPlayerTopic,
   friendlySupportMessage,
   helpPasswordSafetyLine,
@@ -29,7 +27,6 @@ import {
   validateCreatePayload,
   validateTicketDraft,
 } from '../src/support/api.js';
-import { cantSignInLinkSpec } from '../src/support/loginHelp.js';
 import {
   dedicatedSupportAdminHref,
   isSupportAdminPath,
@@ -302,42 +299,31 @@ test('create never sends payment or any category the live API would reject', asy
   assert.equal(JSON.parse(deps.calls[0].opts.body).category, 'gate_pass');
 });
 
-test('Can\'t sign in? and the password-safety line stay behind the disabled flag', () => {
-  assert.equal(SUPPORT_LOGIN_HELP_ENABLED, false);
-  assert.equal(SUPPORT_EMAIL, 'monstergateonline@gmail.com');
+test('support is in-app only; password-safety line stays behind the disabled flag', () => {
+  assert.equal(existsSync(new URL('../src/support/loginHelp.js', import.meta.url)), false);
+  assert.equal(SUPPORT_PASSWORD_SAFETY_LINE_ENABLED, false);
   assert.equal(helpPasswordSafetyLine(), '');
   assert.equal(helpPasswordSafetyLine(true), 'Staff will never ask for your password.');
-  assert.equal(SUPPORT_DRAFT_COPY.cantSignIn, "Can't sign in?");
   assert.equal(SUPPORT_DRAFT_COPY.staffNeverPassword, 'Staff will never ask for your password.');
-  assert.equal(
-    cantSignInHelpMessage(),
-    "Try 'Forgot password?' first. Still stuck? Email us at monstergateonline@gmail.com from the address on your account, and we'll help you get back in.",
-  );
-  assert.equal(
-    cantSignInHelpMessage('help@example.com'),
-    "Try 'Forgot password?' first. Still stuck? Email us at help@example.com from the address on your account, and we'll help you get back in.",
-  );
-  assert.equal(cantSignInLinkSpec(), null);
-  assert.equal(cantSignInLinkSpec({ enabled: true, email: '' }), null);
-  const spec = cantSignInLinkSpec({ enabled: true });
-  assert.equal(spec.text, "Can't sign in?");
-  assert.equal(spec.email, SUPPORT_EMAIL);
-  assert.equal(spec.href, `mailto:${SUPPORT_EMAIL}`);
-  assert.equal(spec.body, cantSignInHelpMessage());
-  const other = cantSignInLinkSpec({ enabled: true, email: 'support@example.com' });
-  assert.equal(other.href, 'mailto:support@example.com');
-  assert.equal(other.body, cantSignInHelpMessage('support@example.com'));
-  const landing = src('../index.html');
-  assert.doesNotMatch(landing, /Can't sign in\?/);
-  assert.doesNotMatch(landing, /Staff will never ask for your password/);
-  assert.doesNotMatch(landing, /Try 'Forgot password\?' first/);
-  assert.doesNotMatch(landing, /monstergateonline@gmail\.com/);
-  assert.match(src('../src/main.js'), /mountCantSignInLink/);
+  assert.equal(SUPPORT_COPY.subjectHint, "Short summary, like 'Can't equip sword'.");
+  const supportFiles = [
+    '../src/content/support.js',
+    '../src/support/panel.js',
+    '../src/support/api.js',
+    '../src/support/adminPage.js',
+    '../src/main.js',
+    '../index.html',
+  ].map(src).join('\n');
+  assert.doesNotMatch(supportFiles, /Can't sign in\?/);
+  assert.doesNotMatch(supportFiles, /Try 'Forgot password\?' first/);
+  assert.doesNotMatch(supportFiles, /SUPPORT_EMAIL/);
+  assert.doesNotMatch(supportFiles, /mountCantSignInLink|loginHelp/);
+  assert.doesNotMatch(src('../src/content/support.js'), /mailto:|@gmail\.com/i);
+  assert.doesNotMatch(src('../src/support/panel.js'), /mailto:|@gmail\.com/i);
+  assert.match(src('../index.html'), /id="account-forgot"/);
+  assert.match(src('../index.html'), /Forgot password\?/);
+  assert.doesNotMatch(src('../index.html'), /Staff will never ask for your password/);
   assert.match(src('../src/support/panel.js'), /helpPasswordSafetyLine/);
-  const helpSrc = src('../src/support/loginHelp.js');
-  assert.match(helpSrc, /SUPPORT_EMAIL/);
-  assert.match(helpSrc, /cantSignInHelpMessage/);
-  assert.doesNotMatch(helpSrc, /monstergateonline@gmail\.com/);
 });
 
 test('client_info keeps the known #488 shape', () => {
