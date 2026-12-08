@@ -123,6 +123,25 @@ test('overworld combat remains valid across tile labels while isolated realms st
   await assert.rejects(() => g.engine.attack(g.a, 'm1'), /another area/);
 });
 
+test('two Rift runs do not share a monster, its kill, or its body', async () => {
+  const f = fixture();
+  f.monster.zone = 'rift';
+  f.monster.riftRunId = 'run-a';
+  f.a.zone = 'rift';
+  f.a.riftRunId = 'run-b';
+  f.b.zone = 'rift';
+  f.b.riftRunId = 'run-b';
+  await assert.rejects(() => f.engine.attack(f.a, 'm1'), /another area/);
+
+  f.a.riftRunId = 'run-a';
+  await f.engine.attack(f.a, 'm1');
+  const gold = f.grants.filter((g) => g.kind === 'gold');
+  assert.deepEqual(gold.map((g) => g.userId), ['ua']);
+  const corpse = f.messages.find((m) => m.type === 'corpse');
+  await assert.rejects(() => f.engine.lootCorpse(f.b, corpse.corpse_id, 'all'), /another place/);
+  assert.equal((await f.engine.lootCorpse(f.a, corpse.corpse_id, 'all')).ok, true);
+});
+
 test('an arena match does not share its monster or its kill with the ground outside', async () => {
   const outside = fixture();
   outside.monster.zone = 'colosseum:m1';

@@ -2,7 +2,7 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { identify, originAllowed, parseOrigins } from './auth.js';
-import { rosterAppearance, gearAppearance, appearanceFromState, createMonsters, createNodes, createRiftMonster, gatherYield, persistStateFromSession, retuneMonster, spawnCustom, spawnPoseFromRow, STATS, zoneAt } from './content.js';
+import { activityPlace, rosterAppearance, gearAppearance, appearanceFromState, createMonsters, createNodes, createRiftMonster, gatherYield, persistStateFromSession, retuneMonster, spawnCustom, spawnPoseFromRow, STATS, zoneAt } from './content.js';
 import { applyMove, createBucket, createLimiter } from './limits.js';
 import {
   AOI_FAR_HZ, AOI_NEAR, AOI_RADIUS, CLOSE_POLICY, CLOSE_TOO_LARGE,
@@ -808,7 +808,7 @@ export class World {
 
   /** The hunter's own report of what they wear, kept so another hunter can inspect it. Ids are checked against the catalog. */
   gearReport(session, msg) {
-    if (!session.authed || session.gone) return;
+    if (!session.authed || session.gone || session.hp <= 0) return;
     if (this.now() - (session.gearAt || 0) < 400) return;
     session.gearAt = this.now();
     session.gear = cleanGear(msg);
@@ -895,6 +895,7 @@ export class World {
     const burn = Math.min(600, Math.max(1, Number(tree.burn) || 30));
     this.fires.push({
       id: `fire${++this.fireSeq}`, owner: session.id, tree: tree.id, x, y, z, zone: session.zone,
+      riftRunId: session.zone === 'rift' ? (session.riftRunId || null) : null,
       rot: Number.isFinite(rot) ? ((rot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) : 0,
       lit: now, until: now + burn * 1000,
     });
@@ -1416,7 +1417,7 @@ export class World {
       zone: session.zone,
     };
     for (const other of this.players.values()) {
-      if (channel === 'zone' && other.zone !== session.zone) continue;
+      if (channel === 'zone' && activityPlace(other) !== activityPlace(session)) continue;
       if (this.social.hidesChat(other, session)) continue;
       send(other.ws, TYPES.chat, frame);
     }

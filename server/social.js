@@ -563,7 +563,7 @@ export function createSocialRuntime(world, opts = {}) {
     const target = resolveWhisperTarget(msg);
     if (target.id === session.id) throw new SocialError('self', 'That hunter is you.');
     if (isBlocked(session.userId, target.userId)) throw new SocialError('blocked', 'Blocked.');
-    if (isIgnoredBy(target.userId, session.userId)) throw new SocialError('ignored', 'They are ignoring invites.');
+    if (isIgnoredBy(target.userId, session.userId)) throw new SocialError('ignored', 'They are ignoring whispers.');
     const frame = {
       id: `c_${++world.chatSeq}`,
       channel: 'whisper',

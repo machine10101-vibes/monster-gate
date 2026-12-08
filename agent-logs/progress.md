@@ -1,5 +1,20 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Twenty more mechanics, fifth pass
+
+The previous twenty are live as #479.
+
+- Two Rift runs no longer share sight, strikes, kill gold, bodies, ground stacks, or campfires. Each run keeps its own id.
+- A body in a den, the Rift, or an arena cannot be looted from outside that place.
+- Zone chat stays in one den and in one Rift run. The world channel is unchanged.
+- A whisper to a hunter who is ignoring you says they are ignoring whispers.
+- A fainted hunter no longer changes the gear other hunters see.
+- On their own screen, a fainted hunter no longer catalogs a monster, opens the crate, forge, anvil, Colosseum board, market, exchange, or alchemy bench, buys a potion, moves crate stacks, claims a bounty, retaliates, or orders the wolf.
+- A shared kill counts for the hunter who landed it and for their party. A bystander and a fainted hunter do not take the quest or the bounty. The body still appears.
+- Smithing, forging, and fletching bars stop when the hunter faints, and the piece is not finished.
+- Verification: `npm test` 1495/1495, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published.
+
 ## 2026-12-08 UTC — Twenty more mechanics that were incomplete
 
 - An arena match (`colosseum:…`) no longer shares its monsters, kill gold, or loot with a hunter standing on the ground outside.
