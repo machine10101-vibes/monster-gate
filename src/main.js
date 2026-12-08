@@ -4965,12 +4965,28 @@ class Game {
     return false;
   }
 
+  /** The NPC in talk range closest to the hunter (two can stand in range at once, as Pip and Lira do). */
+  nearestTalkNpc() {
+    const p = this.player?.pos;
+    let best = null;
+    let bd = Infinity;
+    for (const n of this.ambient?.npcs || []) {
+      if (!n.near || !p) continue;
+      const d = Math.hypot(p.x - n.x, p.z - n.z);
+      if (d < bd) {
+        bd = d;
+        best = n;
+      }
+    }
+    return best;
+  }
+
   tryTalk() {
     if (this.player?.dead) return;
     const w = this.world.waygate;
     const p = this.player.pos;
     const wd = w ? Math.hypot(p.x - w.x, p.z - w.z) : 99;
-    const npcNear = this.ambient.npcs.find((n) => n.near);
+    const npcNear = this.nearestTalkNpc();
     const nd = npcNear ? Math.hypot(p.x - npcNear.x, p.z - npcNear.z) : 99;
     if (this.world.realm === 'colosseum' && (this.mmo?.pvpMatchId || this.mmo?.pvpProposalId)) {
       this.mmo.showPvpPanel();
@@ -5060,7 +5076,7 @@ class Game {
       this.audio.select();
       return;
     }
-    const near = this.ambient.npcs.find((n) => n.near);
+    const near = npcNear;
     if (!near) return;
     let script = this.journal.scriptFor(near.def.id);
     if (!script) {
