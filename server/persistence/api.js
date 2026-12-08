@@ -32,7 +32,10 @@ export function createPersistence(options = {}) {
       if (!current) throw new PersistenceError('not_found', 'Character not found.');
       const gold = Number(current.state?.gold) || 0;
       if (gold < debitGold) throw new PersistenceError('insufficient_gold', 'You need more World 1 gold for the charter.');
-      const next = sanitizeState(mergeState(current.state || {}, withSeen(debitGold ? { ...patch, gold: gold - debitGold } : patch)));
+      const { name: _ignoreName, ...rest } = patch && typeof patch === 'object' ? patch : {};
+      void _ignoreName;
+      const payload = debitGold ? { ...rest, gold: gold - debitGold } : rest;
+      const next = sanitizeState(mergeState(current.state || {}, withSeen(payload)));
       try {
         const saved = await adapter.save(id, next, { expectedVersion: current.version, importedAt });
         versions.set(id, Math.max(versions.get(id) || 0, saved.version));
@@ -75,6 +78,15 @@ export function createPersistence(options = {}) {
 
     async loadCharacter(userId) {
       return remember(await adapter.load(userId));
+    },
+
+    async listCharacters(userId) {
+      const id = requireUserId(userId);
+      if (typeof adapter.list === 'function') {
+        return (await adapter.list(id)).map(remember);
+      }
+      const row = await adapter.load(id);
+      return row ? [remember(row)] : [];
     },
 
     /**

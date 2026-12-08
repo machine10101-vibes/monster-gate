@@ -8,26 +8,23 @@ the migration is applied. Call `create_character` with the **account** UUID and
 only spawn a hunter the function returns.
 
 Production project: `xkytkzspqyqjpjsuscbb`. Do not apply this migration without
-Brandon's approval. Do not deploy it from this PR.
+Brandon's approval. Do not deploy World 1 from the data PR.
 
-## Why World 1 was not changed in this PR
+## World 1 cutover (MG-SEC-11)
 
-`server/` (World 1) creates rows today:
+World 1 (`server/`) lists with `list_characters` and creates with
+`create_character`. `p_user` is always `ident.userId` (the Supabase auth user).
+Never pass the hashed `characterRecordId(...)` as `p_user`. The adapter no
+longer inserts into `public.characters`. Saves and updates of existing rows are
+unchanged (`update` by `user_id`).
 
-```625:630:server/world.js
-        if (!account) row = await this.persist.createCharacter(ident.userId, ident.name, { look: hello.look });
-        else if (charId === ident.userId) row = account;
-        else {
-          await this.persist.flush?.(charId);
-          row = await this.persist.loadCharacter(charId);
-          if (!row) row = await this.persist.createCharacter(charId, ident.name, { look: hello.look });
+Hello maps RPC error codes onto protocol frames the client already handles:
+
+```json
+{ "v": 1, "type": "error", "code": "slot_limit", "message": "This account already holds as many hunters as it can." }
+{ "v": 1, "type": "error", "code": "name_taken", "message": "That hunter name is already taken." }
+{ "v": 1, "type": "error", "code": "name_invalid", "message": "That hunter name is not allowed." }
 ```
-
-That insert is service-role and skips slot checks. MG Servers owns `server/`, so
-this PR does **not** edit it. Authenticated clients already cannot insert
-(`revoke` + no INSERT policy on `public.characters`). Tightening service-role
-INSERT would break live World 1, so grants stay as they are until World 1 calls
-the RPC.
 
 The browser roster (`src/systems/roster.js`) still creates local hunters and
 syncs them through `hunter_accounts`. That path is unchanged. The hole this RPC
@@ -173,9 +170,9 @@ const { data } = await db.rpc('list_characters', { p_user: ident.userId });
 const rows = data?.ok ? data.characters : [];
 ```
 
-Until World 1 ships that change, live creates still go through
-`persist.createCharacter` → `insert into characters`. The RPC is ready; it does
-not take effect in combat until MG Servers calls it.
+World 1 now ships that change: `persist.createCharacter` calls `create_character`,
+and `persist.listCharacters` calls `list_characters`. There is no remaining
+`insert into characters` on the World 1 adapter.
 
 ## Production steps (Brandon must approve)
 

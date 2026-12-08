@@ -7,9 +7,11 @@ import {
   friendCap,
   hunterNotFound,
   invalid,
+  nameInvalid,
   nameTaken,
   notFound,
   selfFriend,
+  slotLimit,
   unavailable,
 } from '../errors.js';
 import {
@@ -22,8 +24,7 @@ import {
   parseTarget,
 } from '../friends.js';
 import { requireUserId } from '../ids.js';
-import { requireName } from '../names.js';
-import { blankState, characterView, columnsFromState, sanitizeState } from '../schema.js';
+import { characterView, columnsFromState, sanitizeState } from '../schema.js';
 
 const ACCEPT_URL = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i;
 const LOCAL_URL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
@@ -68,30 +69,22 @@ export function createSupabaseAdapter({ url, serviceRoleKey, client } = {}) {
       return data ? characterView(data) : null;
     },
 
+    async list(userId) {
+      const id = requireUserId(userId);
+      const { data, error } = await db.rpc('list_characters', { p_user: id });
+      if (error) throw wrap(error, { userId: id });
+      if (data?.ok === false) throw mapCreateRpcError(data?.error, { userId: id });
+      return (data?.characters || []).map(characterView);
+    },
+
     async create(userId, name, extra = {}) {
       const id = requireUserId(userId);
-      const clean = requireName(name);
-      const state = sanitizeState({ ...blankState(clean, extra.look), ...extra.state, name: clean });
-      const cols = columnsFromState(state);
-      const { data, error } = await db
-        .from('characters')
-        .insert({
-          user_id: id,
-          name: cols.name,
-          zone: cols.zone,
-          x: cols.x,
-          y: cols.y,
-          z: cols.z,
-          gold: cols.gold,
-          last_seen: cols.last_seen,
-          imported_at: cols.imported_at,
-          version: 1,
-          state,
-        })
-        .select('*')
-        .single();
-      if (error) throw wrap(error, { name: clean, userId: id });
-      return characterView(data);
+      const args = createCharacterArgs(id, name, extra);
+      const { data, error } = await db.rpc('create_character', args);
+      if (error) throw wrap(error, { name: args.p_name, userId: id });
+      if (data?.ok === false) throw mapCreateRpcError(data?.error, { name: args.p_name, userId: id });
+      if (!data?.character) throw unavailable('Could not create this hunter.', { userId: id });
+      return characterView(data.character);
     },
 
     async save(userId, state, { expectedVersion, importedAt } = {}) {
@@ -100,11 +93,11 @@ export function createSupabaseAdapter({ url, serviceRoleKey, client } = {}) {
       if (!current) throw notFound(id);
       if (expectedVersion != null && current.version !== expectedVersion) throw conflict(current);
 
-      const nextState = sanitizeState({ ...current.state, ...state, name: state.name || current.name });
+      const keptName = current.name;
+      const nextState = sanitizeState({ ...current.state, ...state, name: keptName });
       if (importedAt) nextState.importedAt = Date.parse(importedAt) || Date.now();
       const cols = columnsFromState(nextState);
       const patch = {
-        name: cols.name,
         zone: cols.zone,
         x: cols.x,
         y: cols.y,
@@ -121,7 +114,7 @@ export function createSupabaseAdapter({ url, serviceRoleKey, client } = {}) {
       let query = db.from('characters').update(patch).eq('user_id', id);
       if (expectedVersion != null) query = query.eq('version', expectedVersion);
       const { data, error } = await query.select('*').maybeSingle();
-      if (error) throw wrap(error, { name: cols.name, userId: id });
+      if (error) throw wrap(error, { name: keptName, userId: id });
       if (!data) {
         const latest = await this.load(id);
         if (!latest) throw notFound(id);
@@ -356,6 +349,36 @@ async function deletePair(db, row) {
     .eq('requester_id', row.requesterId)
     .eq('target_id', row.targetId);
   if (error) throw wrap(error, { table: 'friendships' });
+}
+
+const KNOWN_CLASSES = new Set(['warrior', 'ranger', 'mage', 'paladin']);
+
+function createCharacterArgs(userId, name, extra = {}) {
+  const hunter = extra.state?.hunter && typeof extra.state.hunter === 'object' ? extra.state.hunter : {};
+  const cls = extra.class || extra.classId || extra.state?.skills?.classId || extra.look?.cls || null;
+  const args = {
+    p_user: userId,
+    p_name: name == null ? '' : String(name),
+  };
+  if (cls && KNOWN_CLASSES.has(String(cls).toLowerCase())) args.p_class = String(cls).toLowerCase();
+  if (extra.look && typeof extra.look === 'object') args.p_look = extra.look;
+  const zone = extra.zone || hunter.realm;
+  if (zone === 'cave' || zone === 'over') args.p_zone = zone;
+  const x = extra.x ?? hunter.x;
+  const y = extra.y ?? hunter.y;
+  const z = extra.z ?? hunter.z;
+  if (Number.isFinite(Number(x))) args.p_x = Number(x);
+  if (Number.isFinite(Number(y))) args.p_y = Number(y);
+  if (Number.isFinite(Number(z))) args.p_z = Number(z);
+  if (extra.state && typeof extra.state === 'object') args.p_state = extra.state;
+  return args;
+}
+
+function mapCreateRpcError(code, extra = {}) {
+  if (code === 'name_taken') return nameTaken(extra.name);
+  if (code === 'slot_limit') return slotLimit(extra);
+  if (code === 'name_invalid') return nameInvalid(undefined, extra);
+  return unavailable('Could not create this hunter.', extra);
 }
 
 function createRemoteClient(url, serviceRoleKey) {

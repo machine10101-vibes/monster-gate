@@ -107,12 +107,14 @@ test('docs tell World 1 to call the RPC with the account id and not to insert', 
   assert.match(docs, /Brandon must approve/);
   assert.match(docs, /Never pass the\s+hashed/);
   assert.match(docs, /only spawn a hunter the function returns/);
-  assert.match(docs, /this PR does \*\*not\*\* edit it/);
   assert.match(docs, /20261208100000_create_character_rpc\.sql/);
 });
 
-test('World 1 still inserts directly in this PR (MG Servers owns server\/)', () => {
+test('World 1 creates through the RPC with the account id, never a hashed id or a table insert', () => {
+  assert.match(world, /persist\.listCharacters\(ident\.userId\)/);
   assert.match(world, /persist\.createCharacter\(ident\.userId, ident\.name/);
-  assert.match(world, /persist\.createCharacter\(charId, ident\.name/);
-  assert.match(adapter, /\.from\('characters'\)\s*\.insert\(/);
+  assert.doesNotMatch(world, /persist\.createCharacter\(charId/);
+  assert.match(adapter, /rpc\('create_character'/);
+  assert.match(adapter, /rpc\('list_characters'/);
+  assert.doesNotMatch(adapter, /\.from\('characters'\)[\s\S]{0,120}\.insert\(/);
 });

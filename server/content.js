@@ -202,7 +202,7 @@ export function spawnPoseFromRow(row, hello = {}) {
   const yaw = Number.isFinite(hunter.yaw) ? hunter.yaw : 0;
   const realm = hunter.realm === 'cave' ? 'cave' : 'over';
   return {
-    name: hello.name || row?.name || state.name || 'Hunter',
+    name: row?.name || state.name || hello.name || 'Hunter',
     x,
     y,
     z,
@@ -285,7 +285,7 @@ function savedLook(look) {
 export function persistStateFromSession(session) {
   const realm = realmOf(session.zone);
   return {
-    name: session.name,
+    // Name is immutable after create: adapters keep the stored column and ignore session.name.
     // The class kit is display only and comes from the roster: it is never written into the saved look.
     look: savedLook(session.look),
     armor: session.armor && typeof session.armor === 'object' ? session.armor : {},
