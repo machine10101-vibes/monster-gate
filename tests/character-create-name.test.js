@@ -22,7 +22,7 @@ test('MG Social server error copy is a draft pending Brandon\'s approval', () =>
   assert.equal(CHARACTER_CREATE_COPY_DRAFT, true);
   assert.equal(
     CHARACTER_CREATE_COPY.slot_limit,
-    'All your character slots are full. Delete a character to make room for a new one.',
+    'All your character slots are full. Buy an extra slot for $3, or delete a character to make room.',
   );
   assert.equal(CHARACTER_CREATE_COPY.name_taken, "That name's already taken. Try another one.");
   assert.equal(

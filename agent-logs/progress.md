@@ -1,5 +1,10 @@
 # Development loop progress
 
+## 2026-12-08 UTC — slot_limit copy mentions $3 extra slot
+
+- MG Social draft `slot_limit` is now: "All your character slots are full. Buy an extra slot for $3, or delete a character to make room." Still marked pending Brandon's approval.
+- Tests updated. Not merged.
+
 ## 2026-12-08 UTC — MG Social draft copy on #494
 
 - `slot_limit`, `name_taken`, and `name_invalid` in `src/content/characterCreate.js` now use MG Social's draft, marked as a draft pending Brandon's approval.
