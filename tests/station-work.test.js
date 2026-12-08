@@ -51,3 +51,13 @@ test('smithing and smelting run on the hunter, not in the menu, so closing the m
   assert.match(player, /\} else if \(a\.name === 'smelt'\) \{/);
   assert.match(src('../src/entities/humanoid.js'), /kind === 'smithhammer'/);
 });
+
+test('one job at a time: hand crafting, station work and burial refuse each other', () => {
+  const main = src('../src/main.js');
+  const wq = main.slice(main.indexOf('  workQueue(base, what, opts) {'), main.indexOf('const anim = this.startWork(base, what);'));
+  assert.match(wq, /if \(this\.stationJob \|\| this\.buryCancel\)[\s\S]*return null;/);
+  const job = main.slice(main.indexOf('  runStationJob({'), main.indexOf('p.beginGather(kind'));
+  assert.match(job, /if \(this\.work\) \{[\s\S]*return false;/);
+  const bury = main.slice(main.indexOf('  buryBones(count = 1'), main.indexOf('You need dry ground'));
+  assert.match(bury, /this\.stationJob \|\| this\.work \|\|/);
+});

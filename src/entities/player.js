@@ -13,7 +13,8 @@ import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWea
 import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
-import { skillPose, samplePose } from './skillPoses.js';
+import { skillPose, samplePose, sampleCycle } from './skillPoses.js';
+import { WORK_HOLD_S, WORK_REFRESH_S, aimWork, isWorkAnim, tickWorkFx } from '../systems/craftWork.js';
 import { disenchantGradeOf, tickDisenchantFx } from '../systems/disenchantFx.js';
 import { gait, gaitRate } from './hunterGait.js';
 import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExtension, supportReach } from './hunterElbows.js';
@@ -303,9 +304,32 @@ export class Player {
       if (this.state === 'attack' && this.heldKind !== weapon) this.showHeld(weapon);
       return;
     }
-    if (this.shielding) return;
+    // Hands busy at crafting: the weapon stays put (out of sight) until the work ends.
+    if (this.shielding || (this.castT > 0 && isWorkAnim(this.castAnim))) return;
     this.idleArm += dt;
     if (this.idleArm >= 5 && this.heldKind && !this.stow) this.beginStow();
+  }
+
+  /** Tops up the crafting pose while Game.work runs; walking, fighting or rolling lets it fade until the hunter stops. */
+  keepWork(g) {
+    const anim = g.work.anim;
+    const busy = this.dead || this.moveAmt > 0.3 || this.state === 'attack' || this.state === 'roll' || this.state === 'stagger' || this.state === 'use';
+    const mine = this.castAnim === anim;
+    if (busy) {
+      if (mine && this.castT > 0.3) {
+        this.castT = 0.3;
+        g.mmo?.sendCombatPose?.();
+      }
+      return;
+    }
+    // Another cast (a skill) keeps the body until it ends.
+    if (!mine && this.castT > 0) return;
+    if (mine && this.castT > WORK_REFRESH_S) return;
+    this.castAnim = anim;
+    this.castT = WORK_HOLD_S;
+    this.castDur = WORK_HOLD_S;
+    this.idleArm = 0;
+    g.mmo?.sendCombatPose?.();
   }
 
   /** The hand carries the equipped weapon back to the hip or the back. */
@@ -761,6 +785,10 @@ export class Player {
     this.castT = Math.max(0, this.castT - dt);
     // Essence motes drawn out of a piece being disenchanted (the same code draws them on other screens).
     tickDisenchantFx(g, this, dt);
+    // Carving, fletching and stringing: the local hunter keeps the work's pose going while its bar runs and lets it
+    // go while walking or fighting; tickWorkFx (on every screen) holds the props and throws the shavings.
+    if (g.player === this && g.work) this.keepWork(g);
+    tickWorkFx(g, this, dt);
     // Walking off, swinging or rolling stops a disenchant and keeps the piece (Game.disenchantPiece).
     if (g.disenchanting && g.player === this && this.castT > 0 && disenchantGradeOf(this.castAnim) && (this.dead || this.moveAmt > 0.3 || this.state === 'attack' || this.state === 'roll')) g.cancelDisenchant?.('Disenchanting stopped. The piece is kept.');
     this.bulwarkT = Math.max(0, this.bulwarkT - dt);
@@ -1018,6 +1046,8 @@ export class Player {
     tickBury(this, dt);
     tickStation(this, dt);
     this.pose(dt);
+    // Crafting props follow the body as just posed (src/systems/craftWork.js).
+    if (this._workHeld) aimWork(this);
     if (this.game.started) this._modelReady = true;
     this.syncObj();
     this.updateTrail(dt);
@@ -2018,7 +2048,9 @@ export class Player {
       lean = rising ? 0.45 : 0.15;
       torsoYaw = 0;
     } else if (this.castT > 0 && skillPose(this.castAnim, this.heldKind)) {
-      const { v, w } = samplePose(skillPose(this.castAnim, this.heldKind), clamp(1 - this.castT / (this.castDur || 1), 0, 1));
+      const keyedPose = skillPose(this.castAnim, this.heldKind);
+      // Crafting loops its stroke for as long as the work runs (src/systems/craftWork.js).
+      const { v, w } = keyedPose.cycle ? sampleCycle(keyedPose, this._workT || 0, this.castT) : samplePose(keyedPose, clamp(1 - this.castT / (this.castDur || 1), 0, 1));
       // Walking keeps the legs; the upper body still plays the skill.
       const legW = w * (1 - Math.min(1, mv * 1.5));
       const mix = (cur, key, k) => (key === undefined ? cur : lerp(cur, key, k));

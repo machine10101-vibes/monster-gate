@@ -1199,7 +1199,7 @@ const GOODS_MODELS = {
   bloodthorn_sap: () => potionBottle('bloodthorn_sap'),
   ...Object.fromEntries(METALS.map((m) => [m.barId, () => ingot(m)])),
   ...Object.fromEntries(METALS.flatMap((m) => [
-    [headIdFor(m.id), () => arrowHead(m.theme.plateHi)],
+    [headIdFor(m.id), () => arrowHead(m.theme.plateHi, m.theme.plateLo)],
     [arrowIdFor(m.id), () => ironArrow(m.theme.plateHi, m.theme.plateLo)],
   ])),
   feather,
@@ -1303,14 +1303,52 @@ function ingot(metal) {
   return [M, 0.025, L + 1, 0, W + 1];
 }
 
-function arrowHead(metal = 0xb7c0c8) {
-  const M = new VoxelModel(14, 8, 8);
-  for (let x = 2; x <= 11; x++) {
-    const w = x < 8 ? 1 : Math.max(0, 11 - x);
-    for (let y = 3 - w; y <= 4 + w; y++) M.set(x, y, 4, J(metal, x, y, 4, 5, 0.04));
+/**
+ * An arrowhead, socket to point along x, matching the head on a fletched arrow (ironArrow below and the flying arrow
+ * in src/systems/arrowMesh.js): a hollow socket collar with a bright binding ring, a short neck, a flat leaf
+ * broadhead with honed bright edges and point, a raised spine down the middle, and two barbs swept back from the
+ * blade's shoulders past the socket.
+ */
+function arrowHead(metal = 0xb7c0c8, metalLo = null) {
+  const lo = metalLo ?? shade(metal, 0.62);
+  const hi = mix(metal, 0xffffff, 0.5);
+  const M = new VoxelModel(36, 22, 8);
+  const cy = 10;
+  const cz = 3;
+  // Socket: a square collar of darker metal, hollow at the back where the shaft goes in.
+  M.box(2, cy - 2, cz - 1, 11, cy + 4, cz + 3, (x, y, z) => J(y === cy + 3 ? mix(lo, metal, 0.4) : lo, x, y, z, 5, 0.05));
+  M.carve(2, cy - 1, cz, 4, cy + 3, cz + 2);
+  M.box(3, cy - 1, cz, 4, cy + 3, cz + 2, 0x16171a);
+  // A bright binding ring and a rivet through the collar.
+  M.box(8, cy - 2, cz - 1, 10, cy + 4, cz + 3, (x, y, z) => J(mix(metal, hi, 0.3), x, y, z, 4, 0.04));
+  M.set(5, cy + 3, cz + 1, hi);
+  // The neck narrows from the socket into the blade.
+  M.box(11, cy - 1, cz, 13, cy + 3, cz + 2, lo);
+  // The blade: a leaf, widest a third of the way along, two voxels thick; honed edges and the point catch the light.
+  const half = [3, 4, 5, 6, 7, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0];
+  const x0 = 13;
+  for (let i = 0; i < half.length; i++) {
+    const x = x0 + i;
+    const w = half[i];
+    const tip = i >= half.length - 3;
+    for (let y = cy - w; y < cy + 2 + w; y++) {
+      const out = Math.min(y - (cy - w), cy + 1 + w - y);
+      const c = tip || out === 0 ? hi : out === 1 ? mix(metal, hi, 0.28) : J(metal, x, y, cz, 5, 0.04);
+      M.box(x, y, cz, x + 1, y + 1, cz + 2, c);
+    }
+    // The raised spine: one voxel proud on either face, down the middle of the blade.
+    if (i < half.length - 2) for (const z of [cz - 1, cz + 2]) M.box(x, cy, z, x + 1, cy + 2, z + 1, i < 2 ? lo : mix(metal, hi, 0.35));
   }
-  M.box(1, 3, 3, 3, 5, 5, 0x6a4328);
-  return [M, 0.06, 7, 0, 4];
+  // Barbs: from the blade's shoulders, swept back past the socket.
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 5; k++) {
+      const x = x0 + 1 - k;
+      // Two voxels deep, so each step of the sweep shares a face with the last and the barb reads as one spur.
+      const y = s < 0 ? cy - 4 - Math.ceil(k * 0.6) : cy + 4 + Math.ceil(k * 0.6);
+      M.box(x, y, cz, x + 1, y + 2, cz + 2, (bx, by) => (k === 4 || by === (s < 0 ? y : y + 1) ? mix(lo, hi, 0.45) : lo));
+    }
+  }
+  return [M, 0.034, 18, 0, 4];
 }
 
 function arrowShaft(kind = 'birch') {
