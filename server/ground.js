@@ -93,6 +93,7 @@ export class WorldGround {
       fx: Math.round(session.x * 100) / 100,
       fz: Math.round(session.z * 100) / 100,
       zone: session.zone,
+      riftRunId: session.zone === 'rift' ? (session.riftRunId || null) : null,
       owner,
       ownerRecord: session.guest || !session.userId ? null : String(session.charId || session.userId),
       byName: String(session.name || '').slice(0, 24),

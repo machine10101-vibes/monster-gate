@@ -1,5 +1,16 @@
 # Verification failures
 
+## 2026-12-08 UTC — mechanics pass 5
+
+- Timestamp: 2026-12-08T08:40Z
+- Task: twenty more mechanics, full `npm test`
+- Iteration: 1
+- Attempted approach: credit a shared kill only for the striker and their party, and cancel every smithing bar from one import
+- Exact error: `tests/combat-stats.test.js` and `tests/bones-spirit.test.js` failed on source text. The loot branch sat 825 characters after `onMonsterKilled`, past the 700-character window. The smithing import no longer matched `smithingDurationMs, startSmithingQueue` alone. The World 1 loot sentence had been shortened out of `src/main.js`.
+- Root cause: those tests lock the solo-loot branch and the smithing import. The new credit check and the cancel import moved that text.
+- Retry reason: keep the credit check, put the solo-loot branch back inside the window, restore the World 1 sentence, and expect `cancelSmithingQueues` on the import.
+- Outcome: `npm test` 1495/1495.
+
 ## 2026-12-08 UTC — mechanics pass 3
 
 - Timestamp: 2026-12-08T07:50Z

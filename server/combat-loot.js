@@ -20,11 +20,12 @@ export function areaIsolated(zone) {
 const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
 
 function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)); }
-function orderedMembers(party, players, zone) {
+function orderedMembers(party, players, zone, runId = null) {
   return (party?.members || [])
     .slice().sort((a, b) => a.joinedAt - b.joinedAt)
     .map((m) => players.get(m.id)).filter((p) => p && p.userId && !p.guest && !p.gone && !(p.hp <= 0)
-      && (!areaIsolated(zone) && !areaIsolated(p.zone) || p.zone === zone));
+      && (!areaIsolated(zone) && !areaIsolated(p.zone) || p.zone === zone)
+      && (String(zone) !== 'rift' || p.riftRunId === runId));
 }
 
 /**
@@ -66,7 +67,7 @@ export function createCombatLoot({
   function partyFor(player) { return parties?.partyOf?.(player.id) || null; }
   function recipients(player) {
     const party = partyFor(player);
-    const all = orderedMembers(party, players, player.zone)
+    const all = orderedMembers(party, players, player.zone, player.riftRunId)
       .filter((member) => distance(member, player) <= 40);
     return all.length ? all : (player?.gone || player?.hp <= 0 ? [] : [player]);
   }
@@ -80,6 +81,7 @@ export function createCombatLoot({
       const player = players.get(playerId);
       if (!player?.userId || amount <= best) continue;
       if ((areaIsolated(player.zone) || areaIsolated(monster.zone)) && player.zone !== monster.zone) continue;
+      if (monster.zone === 'rift' && player.riftRunId !== monster.riftRunId) continue;
       winner = player;
       best = amount;
     }
@@ -144,7 +146,7 @@ export function createCombatLoot({
   function openCorpse(monster, owners, party, items) {
     const corpse = {
       id: randomUUID(), monsterId: monster.id, type: monster.type, name: monster.name || monster.type,
-      zone: monster.zone, x: monster.x, y: monster.y, z: monster.z, partyId: party?.id || null,
+      zone: monster.zone, riftRunId: monster.riftRunId || null, x: monster.x, y: monster.y, z: monster.z, partyId: party?.id || null,
       owners: [...new Set(owners.map((o) => o.id))], items, expiresAt: now() + CORPSE_TTL_MS,
     };
     corpses.set(corpse.id, corpse);
@@ -161,7 +163,7 @@ export function createCombatLoot({
   function startRoll(corpse, item, rewardId) {
     const party = corpse.partyId ? parties?.get?.(corpse.partyId) : null;
     if (!party) return false;
-    const members = orderedMembers(party, players, corpse.zone).filter((m) => distance(m, corpse) <= 40);
+    const members = orderedMembers(party, players, corpse.zone, corpse.riftRunId).filter((m) => distance(m, corpse) <= 40);
     if (members.length < 2) return false;
     const roll = {
       id: randomUUID(), rewardId, item: { kind: item.kind, id: item.id, amount: item.amount }, partyId: party.id,
@@ -324,6 +326,9 @@ export function createCombatLoot({
       if ((playerIsolated || monsterIsolated) && monster.zone !== player.zone) {
         throw new Error('Monster is in another area.');
       }
+      if (monster.zone === 'rift' && player.riftRunId !== monster.riftRunId) {
+        throw new Error('Monster is in another area.');
+      }
       if (hit && hit.damage != null) return applyClientHit(player, monster, hit, attackId);
       if (distance(player, monster) > (Number(rangeFor(player)) || ATTACK_RANGE)) {
         throw new Error('Monster is out of range.');
@@ -377,6 +382,8 @@ export function createCombatLoot({
       if (player.hp <= 0) throw new Error('You cannot loot while defeated.');
       const corpse = corpses.get(String(corpseId));
       if (!corpse || now() >= corpse.expiresAt) throw new Error('That body has nothing left to loot.');
+      if (areaIsolated(corpse.zone) && corpse.zone !== player.zone) throw new Error('That body is in another place.');
+      if (corpse.zone === 'rift' && corpse.riftRunId !== player.riftRunId) throw new Error('That body is in another place.');
       if (!corpse.owners.includes(player.id)) throw new Error('This loot is not yours.');
       if (distance(player, corpse) > CORPSE_LOOT_RANGE) throw new Error('Move closer to loot the body.');
       const wanted = which === 'all' ? corpse.items.map((it) => it.i) : [Math.floor(Number(which))];

@@ -71,7 +71,7 @@ import {
   worldWsUrl,
 } from './net/worldPlay.js';
 import { BUILD_ID } from './ui/buildId.js';
-import { smithingDurationMs, startSmithingQueue } from './ui/smithingQueue.js';
+import { cancelSmithingQueues, smithingDurationMs, startSmithingQueue } from './ui/smithingQueue.js';
 import { mountLoading } from './ui/boot.js';
 import {
   armContextLost,
@@ -87,6 +87,7 @@ import { BAG_SLOTS, Progress, goldAmount } from './systems/progress.js';
 import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
 import { GROUND, groundPhase, groundToss } from './data/groundItems.js';
 import { Journal } from './systems/journal.js';
+import { killCreditsHunter } from './systems/killCredit.js';
 import { Bounties } from './systems/bounties.js';
 import { Roster, lookOptions } from './systems/roster.js';
 import { cloudClock, sceneClock, worldHour, worldSeconds } from './world/worldClock.js';
@@ -3097,6 +3098,10 @@ class Game {
 
   checkDiscoveries(dt) {
     this.discoverT -= dt;
+    if (this.player?.dead) {
+      this.discoverT = 0.5;
+      return;
+    }
     if (this.discoverT > 0) return;
     this.discoverT = 0.5;
     const P = this.player.pos;
@@ -3133,6 +3138,7 @@ class Game {
   }
 
   claimBounty(index) {
+    if (this.player?.dead) return false;
     const r = this.bounties?.claim(index);
     if (!r) return false;
     if (!r.ok) {
@@ -3376,11 +3382,15 @@ class Game {
   onMonsterKilled(m, { serverAuthoritative = false } = {}) {
     // A monster killed by the Tyrant Rex (or any other monster) gives the hunter nothing.
     if (m.slainBy) return;
+    const partyIds = (this.mmo?.party?.members || []).map((member) => member.id);
+    if (!killCreditsHunter({ selfId: this.mmo?.you?.id, partyMemberIds: partyIds, attackerId: m.lastAttackerId, dead: !!this.player?.dead, serverKill: !!serverAuthoritative })) {
+      if (serverAuthoritative) this.attachServerCorpse(m);
+      return;
+    }
     this.kills++;
-    // A monster the World 1 server runs pays its drops from the server (see onServerCorpse). Every other
-    // monster (a chicken, a local roamer, and all of solo play) rolls its loot here, with the same tables.
-    // Either way the loot waits on the body until the hunter takes it.
+    // Solo and local monsters roll loot here. A World 1 monster pays from the server.
     if (!serverAuthoritative) {
+      // A monster the World 1 server runs pays its drops from the server. This branch is every other monster.
       const loot = [];
       if (m.type === 'orcscout') {
         if (Math.random() < 0.72) loot.push({ kind: 'gold', id: 'gold', amount: Math.round(m.def.gold[0] + Math.random() * (m.def.gold[1] - m.def.gold[0])) });
@@ -4190,6 +4200,7 @@ class Game {
   }
 
   onPlayerDeath() {
+    cancelSmithingQueues();
     this.hud.hurtFlash();
     this.audio.hurt();
     this.hitstop(0.15);
@@ -4365,6 +4376,7 @@ class Game {
    */
   /** A companion order from the pet bar: 'aggressive', 'defensive' or 'skill' (the pet's own attack). */
   petCommand(what) {
+    if (this.player?.dead) return false;
     if (what === 'skill') return petSkill(this);
     if (!setPetMode(this, what)) return false;
     this.hud.toast(what === 'aggressive' ? 'Wolf: Aggressive. It attacks hostile monsters near you.' : 'Wolf: Defensive. It attacks only what strikes you.', 1600);
@@ -4376,6 +4388,7 @@ class Game {
    * kind 'chill' is slowed instead. Used by Retaliation, Retribution Aura and Ice Barrier.
    */
   retaliate(fromX, fromZ, dmg, kind = 'melee') {
+    if (this.player?.dead) return false;
     let best = null;
     let bd = 4;
     for (const m of this.monsters) {
@@ -5128,6 +5141,7 @@ class Game {
   }
 
   buyPotion(id) {
+    if (this.player?.dead) return false;
     const offer = POTION_SHOP[id];
     if (offer?.good) return this.buyPotionGood(id, offer);
     const it = this.baseItems.find((i) => i.id === id);
@@ -5165,6 +5179,7 @@ class Game {
   }
 
   openAlchemy() {
+    if (this.player?.dead) return;
     this.hud.openPanel('alchemy', this);
     this.hud.panelId = 'alchemy';
     this.audio.select();
@@ -5396,6 +5411,7 @@ class Game {
 
   /** A larger health potion goes into the bag (assign it to a hotbar slot from there). */
   buyPotionGood(id, offer) {
+    if (this.player?.dead) return false;
     const g = GOODS[id];
     if (!g) return false;
     if (this.progress.good(id) >= offer.max) {
@@ -5430,6 +5446,7 @@ class Game {
   /* ------------------------------ Gilantre Exchange ------------------------------ */
 
   openExchange() {
+    if (this.player?.dead) return;
     this.hud.openPanel('exchange', this);
     this.hud.panelId = 'exchange';
     this.audio.select();
@@ -5480,6 +5497,7 @@ class Game {
   }
 
   openMarket(name = 'Dalla') {
+    if (this.player?.dead) return;
     this.marketName = name;
     this.hud.openPanel('market', this);
     this.hud.panelId = 'market';
@@ -5538,6 +5556,7 @@ class Game {
   }
 
   clickColosseumBoard() {
+    if (this.player?.dead) return false;
     const b = this.world.colosseumBoard;
     const aim = this.input.aim;
     if (!b?.group || !this.started || !aim.has || this.input.touch) return false;
@@ -5553,6 +5572,7 @@ class Game {
   }
 
   openStorage() {
+    if (this.player?.dead) return;
     this.hud.openPanel('storage', this);
     this.hud.panelId = 'storage';
     this.audio.select();
@@ -5597,6 +5617,7 @@ class Game {
   }
 
   clickStorage() {
+    if (this.player?.dead) return false;
     const c = this.activeCrate();
     const aim = this.input.aim;
     if (!c || !this.started || !aim.has || this.input.touch) return false;
@@ -5609,6 +5630,7 @@ class Game {
   }
 
   storeInCrate(k, id, n, page = 0) {
+    if (this.player?.dead) return false;
     n = n | 0;
     if (n < 1) return false;
     const pr = this.progress;
@@ -5661,6 +5683,7 @@ class Game {
   }
 
   takeFromCrate(index, n) {
+    if (this.player?.dead) return false;
     const pr = this.progress;
     const s = pr.data.storage[index];
     if (!s) return false;
@@ -5708,6 +5731,7 @@ class Game {
 
   /** The forge: ore into bars. */
   openSmithy() {
+    if (this.player?.dead) return;
     this.hud.openPanel('smithy', this);
     this.hud.panelId = 'smithy';
     this.audio.select();
@@ -5783,6 +5807,7 @@ class Game {
 
   /** Left click on a forge or an anvil. */
   clickSmithy() {
+    if (this.player?.dead) return false;
     const aim = this.input.aim;
     if (!this.started || !aim.has || this.input.touch) return false;
     return this.useStation(this.pickStation());
@@ -5790,7 +5815,7 @@ class Game {
 
   /** Right click on a forge or an anvil. */
   rightClickStation(x, y) {
-    if (!this.started || !this.player || !this.camera) return false;
+    if (!this.started || !this.player || this.player.dead || !this.camera) return false;
     const rect = this.renderer.domElement.getBoundingClientRect();
     this._stationNdc ||= new THREE.Vector2();
     this._stationNdc.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
@@ -5806,6 +5831,7 @@ class Game {
 
   /** An anvil: bars and monster parts into weapons and armor. */
   openForge() {
+    if (this.player?.dead) return;
     this.hud.openPanel('forge', this);
     this.hud.panelId = 'forge';
     this.audio.select();

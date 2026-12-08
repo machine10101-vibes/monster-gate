@@ -244,6 +244,36 @@ function standingHunter(session, realm) {
   };
 }
 
+const DEN_PLACES = [
+  ['volcano', inVolcanoDen],
+  ['ice', inIceDen],
+  ['budge', inBudgeNest],
+  ['varkarn', inVarkarnDen],
+  ['morrow', inMorrowDen],
+  ['bellwarden', inBellwardenDen],
+  ['velthra', inVelthraDen],
+  ['skyrend', inSkyrendDen],
+  ['quagmaw', inQuagmawDen],
+  ['grimthresh', inGrimthreshDen],
+  ['tide', inTideDen],
+];
+
+/** The place a hunter, a fire, or a stack is standing in. Dens and Rift runs do not share one name. */
+export function activityPlace(entity) {
+  const zone = String(entity?.zone || '');
+  if (zone === 'rift') return `rift:${entity.riftRunId || ''}`;
+  if (zone.startsWith('colosseum')) return zone;
+  if (zone === 'cave') {
+    const x = entity.x;
+    const z = entity.z;
+    if (inFishingCharter(x, z)) return 'charter';
+    for (const [name, inside] of DEN_PLACES) if (inside(x, z)) return name;
+    for (const [name, den] of Object.entries(CAS_DENS)) if (inCasDen(den, x, z)) return `cas:${name}`;
+    return 'cave';
+  }
+  return zone;
+}
+
 function savedLook(look) {
   if (!look || typeof look !== 'object') return look;
   const { cls, ...rest } = look;
