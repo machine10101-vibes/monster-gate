@@ -358,3 +358,13 @@ test('a defeated hunter cannot attack or loot, and a downed party member takes n
   await assert.rejects(() => fresh.engine.attack(fresh.a, 'm1'), /defeated/);
   assert.equal(fresh.monster.hp, 20);
 });
+
+test('a defeated hunter cannot need or greed', async () => {
+  const f = fixture();
+  await f.engine.attack(f.a, 'm1');
+  await takeAll(f, f.b);
+  const roll = f.messages.find((m) => m.type === 'loot_roll');
+  f.a.hp = 0;
+  await assert.rejects(() => f.engine.choose(f.a, roll.roll_id, 'need'), /roll for loot while defeated/);
+  assert.equal(f.messages.some((m) => m.type === 'loot_roll_progress'), false);
+});

@@ -85,6 +85,7 @@ test('wood and fish gathering stays server-owned for two nearby players', async 
   assert.equal(second.find((m) => m.request_id === 'wood2').ok, false);
   assert.equal(tree.ready, false);
   const fish = srv.world.byNode.get('fish_lake_0');
+  await srv.persist.saveCharacter(BEA, { journal: { ownedTools: { fishnet: true } } }, { immediate: true });
   Object.assign(srv.world.players.get(wb.you.id), { x: fish.x, z: fish.z });
   b.send(encode('gather', { node_id: fish.id, catch_id: 'shrimp', request_id: 'fish1' }));
   await waitUntil(() => second.some((m) => m.type === 'gather_result' && m.request_id === 'fish1'));

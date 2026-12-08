@@ -481,6 +481,8 @@ export function createSocialRuntime(world, opts = {}) {
 
   function partyInvite(session, msg) {
     const target = resolvePartyTarget(msg);
+    if (session.hp <= 0) throw new SocialError('defeated', 'You cannot party while defeated.');
+    if (target.hp <= 0) throw new SocialError('defeated', 'That hunter is defeated.');
     if (isBlocked(session.userId, target.userId)) throw new SocialError('blocked', 'Blocked.');
     if (isIgnoredBy(target.userId, session.userId)) throw new SocialError('ignored', 'They are ignoring invites.');
     const rec = parties.invite(session, target);
@@ -492,7 +494,12 @@ export function createSocialRuntime(world, opts = {}) {
   }
 
   function partyAccept(session, msg) {
-    const party = parties.accept(session, msg.invite_id || msg.id);
+    if (session.hp <= 0) throw new SocialError('defeated', 'You cannot party while defeated.');
+    const inviteId = msg.invite_id || msg.id;
+    const pending = parties.invites.get(String(inviteId || ''));
+    const host = pending ? sessionById(pending.from) : null;
+    if (host?.hp <= 0) throw new SocialError('defeated', 'That hunter is defeated.');
+    const party = parties.accept(session, inviteId);
     broadcastParty(party);
   }
 

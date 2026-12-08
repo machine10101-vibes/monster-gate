@@ -22,6 +22,7 @@ import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
 import { healCap } from '../src/data/healing.js';
+import { isPortalLanding } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides } from '../src/data/statOverrides.js';
@@ -174,6 +175,18 @@ const HEAL_GAP_MS = 600;
 function inOpenWorld(session) {
   const zone = String(session?.zone || '').toLowerCase();
   return zone !== 'rift' && zone !== 'cave' && !zone.startsWith('colosseum');
+}
+
+/** A den, the Rift, or the arena does not share its nodes with the ground outside. */
+function sameActivityArea(a, b) {
+  const left = String(a || '');
+  const right = String(b || '');
+  const isolated = (zone) => {
+    const name = zone.toLowerCase();
+    return name === 'cave' || name === 'rift' || name.startsWith('colosseum');
+  };
+  if (isolated(left) || isolated(right)) return left === right;
+  return true;
 }
 const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'ring', 'book', 'quiver', 'cape'];
 
@@ -815,7 +828,7 @@ export class World {
    * can be cut short or missed; this lets every screen play the whole swing at its real speed.
    */
   relaySwing(session, msg) {
-    if (session.gone || this.players.get(session.id) !== session || session.pvpDead) return;
+    if (session.gone || this.players.get(session.id) !== session || session.pvpDead || session.hp <= 0) return;
     const now = this.now();
     if (now - (session.swingAt || 0) < 60) return;
     session.swingAt = now;
@@ -856,7 +869,7 @@ export class World {
    * by later, sees the same fire. Looks only (cooking is the hunter's own); checked for place, wood and number.
    */
   lightFire(session, msg) {
-    if (session.gone || this.players.get(session.id) !== session) return;
+    if (session.gone || this.players.get(session.id) !== session || session.hp <= 0) return;
     const tree = TREES[msg.tree];
     const x = Number(msg.x);
     const y = Number(msg.y);
@@ -893,6 +906,10 @@ export class World {
   /** Another hunter's equipment (never their stats), for the inspect window. */
   inspect(session, msg) {
     if (!session.authed || session.gone) return;
+    if (session.hp <= 0) {
+      send(session.ws, 'inspect_result', { ok: false, message: 'You cannot look that over while defeated.' });
+      return;
+    }
     if (this.now() - (session.inspectAt || 0) < 700) return;
     session.inspectAt = this.now();
     const target = this.players.get(String(msg.target_id || ''));
@@ -981,8 +998,15 @@ export class World {
     const prevAct = session.act;
     Object.assign(session, result.pose);
     this.noteRoll(session, prevAct, session.act);
-    if (!session.pvpMatchId && next.hp != null
-      && !(this.now() - (session.lastMonsterHitAt || 0) < 1200 && next.hp > session.hp)) session.hp = next.hp;
+    // A fainted hunter stays down. The only raise the server accepts is standing up at a
+    // portal or the Oakhollow return, which is how the client respawns. Potions still raise
+    // a living hunter, and a fresh monster hit still cannot be overwritten upward.
+    const reported = next.hp;
+    const rising = reported != null && reported > (session.hp ?? 0);
+    const freshHit = this.now() - (session.lastMonsterHitAt || 0) < 1200 && rising;
+    const defeated = (session.hp ?? 1) <= 0;
+    const stoodUp = defeated && rising && isPortalLanding(result.pose.x, result.pose.z);
+    if (!session.pvpMatchId && reported != null && !freshHit && !(defeated && rising && !stoodUp)) session.hp = reported;
     if (next.maxHp != null) session.maxHp = next.maxHp;
     if (session.pvpMatchId) session.zone = prevZone;
     else if (!next.zone || next.zone === 'Oakhollow' || next.zone === prevZone) {
@@ -1057,6 +1081,7 @@ export class World {
    */
   /** Cosmetic relay only. Monster damage and health remain authoritative. */
   relaySkillCast(session, msg) {
+    if (session.hp <= 0) return;
     const id = typeof msg.skill === 'string' ? msg.skill : '';
     const skill = SKILLS[id];
     // Looks only: the cast is shown to others, never applied. The saved roster's skill list can be stale, so a
@@ -1263,8 +1288,9 @@ export class World {
     if (session.zone !== 'rift' || Math.hypot(session.x - run.chest.x, session.z - run.chest.z) > 5) {
       throw new ProtocolError('rift', 'Move closer to the Rift chest.');
     }
+    if (session.hp <= 0) throw new ProtocolError('rift', 'You cannot open the chest while defeated.');
     const members = run.participants.map((id) => this.players.get(id))
-      .filter((member) => member?.userId && member.riftRunId === run.id && member.zone === 'rift');
+      .filter((member) => member?.userId && member.riftRunId === run.id && member.zone === 'rift' && !(member.hp <= 0));
     if (!members.length) throw new ProtocolError('rift', 'No eligible hunters are present.');
     run.claimed = true;
     const goods = riftChestGoods(run.partySize).map((item) => ({
@@ -1357,7 +1383,11 @@ export class World {
     const party=this.social.parties.partyOf(session.id);
     if(!party){send(session.ws,errorFrame('not_in_party','You are not in a party.'));return;}
     const frame={id:`c_${++this.chatSeq}`,channel:'party',from:{id:session.id,name:session.name},text,at:this.now()};
-    for(const member of party.members){const target=this.players.get(member.id);if(target)send(target.ws,TYPES.chat,frame);}
+    for (const member of party.members) {
+      const target = this.players.get(member.id);
+      // A block hides this hunter's lines, including party lines, from the hunter who blocked them.
+      if (target && (target.id === session.id || !this.social.hidesChat(target, session))) send(target.ws, TYPES.chat, frame);
+    }
   }
 
   chat(session, msg) {
@@ -1395,6 +1425,7 @@ export class World {
       throw new ProtocolError('charter', 'Book a charter and wait until you arrive to fish here.');
     }
     if (!node.ready || node.busy) throw new ProtocolError('gather', 'That node is not ready.');
+    if (!sameActivityArea(session.zone, node.zone)) throw new ProtocolError('gather', 'That spot is not in this place.');
     // Grove trees are placed after terrain and path rejection on the client;
     // the server's fixed grove anchors can differ by several metres.
     if (!inAoi(session, node, node.kind === 'chop' ? 15 : 8)) throw new ProtocolError('gather', 'Too far from that node.');
@@ -1420,6 +1451,14 @@ export class World {
         // A hunter's own screen can be ahead of the account save until their next save reaches it, so say which
         // level was seen and let the client save and try again.
         throw new ProtocolError('gather', `Requires ${reward.skill} level ${requirement} (your saved level is ${level}).`);
+      }
+      if (reward.skill === 'fishing') {
+        const fish = FISH[reward.id];
+        const tool = fish?.requiredTool || (fish?.tool === 'net' ? 'fishnet' : null);
+        const owned = tool && (saved?.state?.journal?.ownedTools?.[tool] === true || await this.rosterOwnsTool(session, tool));
+        if (tool && !owned) {
+          throw new ProtocolError('gather', `You need ${fish.toolName || 'that fishing tool'} before you can catch that.`);
+        }
       }
       if (node.kind === 'mine' && !oreStrikeSucceeds(ROCKS[node.type]?.base || 0, level)) {
         send(session.ws, 'gather_result', {
@@ -1516,6 +1555,21 @@ export class World {
     } catch (err) {
       console.warn('roster skill xp', err?.message || err);
       return 0;
+    }
+  }
+
+  /** True when the selected character's Tide Ledger already holds this fishing tool. */
+  async rosterOwnsTool(session, tool) {
+    const adapter = this.persist?.adapter;
+    if (!adapter?.loadRoster || !session.userId || !tool) return false;
+    try {
+      const roster = await adapter.loadRoster(session.userId);
+      const name = String(session.name || '').toLowerCase();
+      const selected = roster?.chars?.find((char) => String(char?.name || '').toLowerCase() === name);
+      return selected?.hunt?.journal?.ownedTools?.[tool] === true;
+    } catch (err) {
+      console.warn('roster fishing tool', err?.message || err);
+      return false;
     }
   }
 

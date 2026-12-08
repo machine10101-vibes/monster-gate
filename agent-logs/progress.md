@@ -1,5 +1,15 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Ten more mechanics that were incomplete
+
+- A defeated hunter stays at 0 health until they stand up on a portal or the Oakhollow return. A living hunter can still be healed. A fresh monster hit still cannot be overwritten upward.
+- Party chat follows a block. The hunter who blocked someone does not see that person's party lines. Everyone else in the party still does.
+- A defeated hunter cannot Need or Greed, open a Rift chest, invite or accept a party, swing, cast, light a campfire, or inspect. A downed partner is left out of the chest.
+- World 1 fishing now requires the Tide Ledger tool the catch asks for. A plain pole still works. A net catch needs the small net. Tuna needs the ocean reel, from the character save or the account roster.
+- A gather node in a den, the Rift, or the Colosseum cannot be worked from outside that place.
+- Verification: `npm test` 1478/1478, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published.
+
 ## 2026-12-08 UTC — Oakhollow waygate portal removed
 
 - The stone waygate south of Oakhollow is no longer built. The meadow has no arch, no map mark, and no press-F plate.

@@ -351,6 +351,7 @@ export function createCombatLoot({
       const livePlayer = player?.id ? players.get(player.id) : null;
       if (!livePlayer?.userId || livePlayer !== player) throw new Error('Authenticated hunter required.');
       player = livePlayer;
+      if (player.hp <= 0) throw new Error('You cannot roll for loot while defeated.');
       const roll = rolls.get(String(rollId));
       if (!roll || now() >= roll.expiresAt) throw new Error('Loot roll expired.');
       if (!['need', 'greed', 'pass'].includes(choice)) throw new Error('Invalid loot choice.');
