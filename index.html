@@ -2,518 +2,240 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <meta http-equiv="Pragma" content="no-cache" />
-    <meta http-equiv="Expires" content="0" />
-    <meta name="mg-build" content="ad74986" />
-    <style>html,body{background:#070308}</style>
-    <script>
-      (function () {
-        // Mobile back gestures can restore an entire obsolete document from
-        // the browser's back/forward cache without executing startup scripts.
-        // Reload restored title/login documents, but never interrupt a hunt.
-        if (typeof window.addEventListener === 'function') {
-          window.addEventListener('pageshow', function (event) {
-            if (!event.persisted) return;
-            // The global hunt marker can survive a return to login in a restored
-            // document. The body class reflects the screen the player is actually on.
-            if (document.body && document.body.classList.contains('hunting')) return;
-            location.reload();
-          });
-        }
-        var meta = document.querySelector('meta[name="mg-build"]');
-        var mine = meta && meta.getAttribute('content');
-        // Split so Vite's meta stamp cannot rewrite this into `mine === '<sha>'`
-        // and return before version.json is fetched (MG-SYS-10).
-        if (!mine || mine === 'dev' || mine === '__MG_' + 'BUILD__') return;
-        function notice() {
-          var show = function () {
-            var el = document.getElementById('build-stale');
-            if (el) el.classList.remove('hidden');
-          };
-          if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show);
-          else show();
-        }
-        function go(build) {
-          if (mine === build) return;
-          var u = new URL(location.href);
-          // Fastly ignores ?t= and ?mgb=, so a second replace can land on the
-          // same stale index. One shot only; then a title-screen notice (MG-SYS-11).
-          if (u.searchParams.has('mgb')) {
-            notice();
-            return;
-          }
-          u.searchParams.set('mgb', build);
-          location.replace(u.toString());
-        }
-        function force(build) {
-          var u = new URL(location.href);
-          if (u.searchParams.has('mgb')) {
-            location.reload();
-            return;
-          }
-          go(build);
-        }
-        window.__mgApplyBuildReload = go;
-        window.__mgForceBuildReload = force;
-        fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
-          return r.ok ? r.json() : null;
-        }).then(function (v) {
-          if (!v || !v.build || v.build === mine) return;
-          var hunting = !!(window.__mgHuntStarted || (document.body && document.body.classList.contains('hunting')));
-          if (hunting) {
-            window.__mgPendingBuild = v.build;
-            if (typeof window.__mgOfferBuildReload === 'function') window.__mgOfferBuildReload(v.build);
-            return;
-          }
-          go(v.build);
-        }).catch(function () {});
-      })();
-    </script>
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content"
-    />
-    <meta name="theme-color" content="#14060a" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Monster Gate" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <link rel="manifest" href="./manifest.webmanifest?v=3" />
-    <meta name="description" content="Monster Gate — a 3D pixel monster hunting adventure." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#070308" />
+    <meta name="description" content="Monster Gate — a 3D pixel monster-hunting adventure, played online in your browser." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://monstergate.online/" />
     <meta property="og:title" content="Monster Gate" />
-    <meta property="og:description" content="A 3D pixel monster hunting adventure." />
+    <meta property="og:description" content="Monsters are coming through the Gate. A 3D pixel monster-hunting adventure, played online in your browser." />
     <meta property="og:image" content="https://monstergate.online/brand/og-image.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Monster Gate" />
-    <meta name="twitter:description" content="A 3D pixel monster hunting adventure." />
+    <meta name="twitter:description" content="Monsters are coming through the Gate." />
     <meta name="twitter:image" content="https://monstergate.online/brand/og-image.jpg" />
     <title>Monster Gate</title>
     <link rel="icon" href="./favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <script type="module" crossorigin src="/assets/index-C_vAbKxy.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-4tVxZq34.js">
-    <link rel="modulepreload" crossorigin href="/assets/account-Cv3UCLhq.js">
-    <link rel="modulepreload" crossorigin href="/assets/casindoraDens-Cw96Ii2K.js">
-    <link rel="modulepreload" crossorigin href="/assets/iceDen-D46BRGBD.js">
-    <link rel="modulepreload" crossorigin href="/assets/portals-BSrLz_iI.js">
-    <link rel="modulepreload" crossorigin href="/assets/tiles-DSJxZJl1.js">
-    <link rel="modulepreload" crossorigin href="/assets/ambientClock-D3QMzN7E.js">
-    <link rel="modulepreload" crossorigin href="/assets/catalog-DX9rkpuJ.js">
-    <link rel="modulepreload" crossorigin href="/assets/gathering-vuUzGrRN.js">
-    <link rel="modulepreload" crossorigin href="/assets/monsters-BJMIyIg-.js">
-    <link rel="modulepreload" crossorigin href="/assets/falenstineCountry-Bdi-7dGm.js">
-    <link rel="modulepreload" crossorigin href="/assets/continents-Cf4MIMUN.js">
-    <link rel="modulepreload" crossorigin href="/assets/casindoraTerrain-CMGENMxm.js">
-    <link rel="modulepreload" crossorigin href="/assets/pvpLog-Bx-y5ZFV.js">
-    <link rel="modulepreload" crossorigin href="/assets/statBounds-DmJ2PQuA.js">
-    <link rel="modulepreload" crossorigin href="/assets/catalog-DTsFI01q.js">
-    <link rel="modulepreload" crossorigin href="/assets/cloud-VBY7CeuO.js">
-    <link rel="modulepreload" crossorigin href="/assets/rotationRecovery-DT2VgjmL.js">
-    <link rel="modulepreload" crossorigin href="/assets/passwordReset-CD_yTQ6R.js">
-    <link rel="modulepreload" crossorigin href="/assets/pendingSave-CMHKCVZE.js">
-    <link rel="stylesheet" crossorigin href="/assets/account-CPVsboqn.css">
-    <link rel="stylesheet" crossorigin href="/assets/index-DyIaiDXf.css">
+    <link rel="preload" as="image" href="./site/hellspire.jpg" />
+    <style>html,body{background:#070308;margin:0}</style>
+    <script>
+      (function () {
+        var path = location.pathname || '/';
+        if (path !== '/' && path !== '' && path !== '/index.html') return;
+        var hash = location.hash || '';
+        var search = location.search || '';
+        var gameHash = /access_token|refresh_token|provider_token|type=recovery|type=signup|type=magiclink|type=invite|type=email|mgimport=/.test(hash);
+        var keys = ['code','signin','world','debug','photo','mockwake','mocksocial','mmo','reset','token','error','error_code','error_description','mgb'];
+        var params = new URLSearchParams(search.charAt(0) === '?' ? search.slice(1) : search);
+        var gameQuery = false;
+        for (var i = 0; i < keys.length; i++) if (params.has(keys[i])) { gameQuery = true; break; }
+        if (gameHash || gameQuery) location.replace('/play/' + search + hash);
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-i1ZsQW9u.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/preload-helper-Bkb9Po6q.js">
+    <link rel="modulepreload" crossorigin href="/assets/capture-BpSYZZvf.js">
+    <link rel="stylesheet" crossorigin href="/assets/preload-helper-DPVRlMjo.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-D1171WQm.css">
   </head>
-  <body>
-    <div id="app">
-      <div id="build-id" class="build-id" aria-hidden="true"></div>
-      <canvas id="game"></canvas>
-
-      <div id="hud" class="hidden">
-        <div id="top-left">
-          <section id="hunter-frame" aria-label="Hunter status">
-            <div class="hunter-portrait" id="hunter-portrait" aria-hidden="true"><span></span></div>
-            <div class="hunter-vitals">
-              <div class="hunter-caption"><b id="hunter-name">Hunter</b><span id="rank"></span></div>
-              <div class="hunter-meter health" role="meter" aria-label="Health"><i></i><span>Health</span><b></b></div>
-              <div class="hunter-meter spirit" role="meter" aria-label="Spirit"><i></i><span>Spirit</span><b></b></div>
-              <div class="hunter-meter fury" role="meter" aria-label="Fury"><i></i><span>Fury</span><b></b></div>
-            </div>
-          </section>
-          <div id="party-dock"></div>
-          <div id="quest">
-            <button type="button" id="quest-toggle" class="q-head" aria-expanded="false" aria-controls="q-track">
-              <span class="q-title">Quest</span>
-              <span class="q-arrow" aria-hidden="true">▾</span>
-            </button>
-            <div id="q-track" class="q-track">
-              <div class="q-body"><span id="q-text">Slay 5 Gate monsters</span> <b id="q-count">0/5</b></div>
-              <div class="q-bar"><i id="q-fill"></i></div>
-              <div class="q-gold"><span class="coin"></span><b id="gold">0</b></div>
-            </div>
-          </div>
+  <body class="site">
+    <header class="hero" id="hero">
+      <div class="hero-stage is-poster" id="hero-stage">
+        <picture class="hero-poster">
+          <img src="./site/hellspire.jpg" width="1280" height="720" alt="" decoding="async" fetchpriority="high" />
+        </picture>
+        <canvas id="hero-canvas" class="hero-canvas" hidden aria-hidden="true"></canvas>
+        <div class="hero-vignette" aria-hidden="true"></div>
+      </div>
+      <div class="hero-copy">
+        <p class="badge">OPEN BETA · JANUARY 1, 2027</p>
+        <h1>Monsters are coming through the Gate.</h1>
+        <p class="tagline">A 3D pixel monster-hunting adventure, played online in your browser.</p>
+        <div class="hero-actions">
+          <a class="btn play" id="btn-play-hero" href="/play/">Play Monster Gate</a>
+          <a class="btn ghost" href="#waitlist">Join the waitlist</a>
         </div>
+        <p class="play-note">Plays in your browser. No download.</p>
+      </div>
+    </header>
 
-        <div id="hud-corner-right">
-          <div id="top-right">
-            <div class="hud-status-row">
-              <div id="world-status-slot"></div>
-              <div id="world-mode-pill" class="world-mode-pill" data-mode="offline" role="status" aria-label="Not connected to online play"></div>
-              <div class="hud-minis">
-                <button id="btn-fs" class="mini" aria-label="Fullscreen" title="Fullscreen"></button>
-                <button id="btn-snd" class="mini" aria-label="Sound" title="Sound"></button>
-              </div>
-            </div>
-          </div>
-          <div id="minimap-wrap">
-            <canvas id="minimap" width="150" height="150"></canvas>
-            <div id="area-label">Oakhollow</div>
-          </div>
+    <section class="band countdown" id="countdown" aria-label="Open beta countdown">
+      <div class="band-inner">
+        <h2>Open beta · January 1, 2027</h2>
+        <div class="timer" role="timer">
+          <div><b id="cd-days">0</b><span>Days</span></div>
+          <div><b id="cd-hours">00</b><span>Hours</span></div>
+          <div><b id="cd-minutes">00</b><span>Minutes</span></div>
+          <div><b id="cd-seconds">00</b><span>Seconds</span></div>
         </div>
-        <nav id="menu-col" class="menu-col" aria-label="Game menus">
-          <button class="mbtn" data-panel="bag" title="Inventory"><i class="ico bag"></i><kbd>B</kbd></button>
-          <button class="mbtn" data-panel="gear" title="Character — equipped"><i class="ico gear"></i><kbd>E</kbd></button>
-          <button class="mbtn" data-panel="stats" title="Hunter stats"><i class="ico stats"></i></button>
-          <button class="mbtn" data-panel="spellbook" title="Skill and spell book"><i class="ico tome"></i><kbd>G</kbd></button>
-          <button class="mbtn" data-panel="catalog"><i class="ico book"></i><kbd>C</kbd></button>
-          <button class="mbtn" data-panel="quest"><i class="ico quest"></i><kbd>Q</kbd></button>
-          <button class="mbtn" data-panel="map"><i class="ico map"></i><kbd>M</kbd></button>
-          <button class="mbtn" data-panel="friends" title="Friends and party"><i class="ico friends"></i><kbd>P</kbd></button>
-          <button class="mbtn" data-action="rotate"><i class="ico rot"></i><kbd>R</kbd></button>
-          <button class="mbtn" data-panel="settings" title="Settings"><i class="ico cog"></i><kbd>T</kbd></button>
-        </nav>
+        <p id="cd-under">The Gate opens January 1.</p>
+      </div>
+    </section>
 
-        <div id="center-bottom">
-          <div id="bar-wrap">
-            <div id="pet-bar" role="toolbar" aria-label="Companion commands" hidden>
-              <span class="pet-name">Wolf</span>
-              <button type="button" class="pet-btn" data-pet="aggressive" title="Aggressive: attacks hostile monsters within your reach"><i class="pet-ico agg"></i><b>Aggressive</b></button>
-              <button type="button" class="pet-btn" data-pet="defensive" title="Defensive: attacks only what strikes you"><i class="pet-ico def"></i><b>Defensive</b></button>
-              <button type="button" class="pet-btn pet-skill" data-pet="skill" title="Pounce: the wolf leaps on its foe and stuns it"><i class="pet-ico pounce"></i><b>Pounce</b><em></em></button>
-            </div>
-            <div id="stamina" role="meter" aria-label="Stamina"><i id="stamina-fill"></i><u></u></div>
-            <div id="hotbar"></div>
-          </div>
-          <div id="cast-buttons" aria-label="Skill buttons">
-            <button type="button" class="cast" data-slot="0"><canvas width="16" height="16"></canvas><b>1</b><small>Z</small></button>
-            <button type="button" class="cast" data-slot="1"><canvas width="16" height="16"></canvas><b>2</b><small>X</small></button>
-            <button type="button" class="cast" data-slot="2"><canvas width="16" height="16"></canvas><b>3</b><small>V</small></button>
-            <button type="button" class="cast" data-slot="3"><canvas width="16" height="16"></canvas><b>4</b><small>U</small></button>
-            <button type="button" class="cast" data-slot="4"><canvas width="16" height="16"></canvas><b>5</b><small>I</small></button>
-          </div>
-        </div>
-
-        <div id="touch-controls">
-          <div id="stick"><i id="stick-knob"></i></div>
-          <div id="touch-btns">
-            <button id="tb-attack" class="tbtn big" data-act="attack"><i class="ico blade"></i></button>
-            <button id="tb-evade" class="tbtn" data-act="evade"><i class="ico dash"></i></button>
-            <button id="tb-shield" class="tbtn" data-act="shield"><i class="ico shield"></i></button>
-            <button id="tb-bolt" class="tbtn" data-act="bolt" aria-label="Skill 1"><i class="ico bolt"></i><b class="tb-num">1</b></button>
-            <button id="tb-fury" class="tbtn" data-act="fury" aria-label="Skill 3"><i class="ico fury"></i><b class="tb-num">3</b></button>
-            <button id="tb-skill" class="tbtn" data-act="skill" aria-label="Skill 2"><b class="tb-num">2</b></button>
-            <button id="tb-skill4" class="tbtn" data-act="skill4" aria-label="Skill 4"><b class="tb-num">4</b></button>
-            <button id="tb-skill5" class="tbtn" data-act="skill5" aria-label="Skill 5"><b class="tb-num">5</b></button>
-            <button id="tb-talk" class="tbtn talk hidden" data-act="talk"><i class="ico talk"></i></button>
-          </div>
+    <section class="band" id="trailer">
+      <div class="band-inner">
+        <h2>Trailer</h2>
+        <div class="trailer-slot" aria-label="Trailer placeholder">
+          <img src="./site/hellspire.jpg" width="1280" height="720" alt="Dark stone gate with a skull and fire braziers" />
+          <span class="trailer-label">Trailer — coming on the launch build</span>
         </div>
       </div>
+    </section>
 
-      <div id="nameplates"></div>
-      <div id="damage-layer"></div>
-      <div id="vignette"></div>
-      <div id="hurt-flash"></div>
-      <div id="toast"></div>
-      <button id="build-reload" class="hidden" type="button">New version available, reload?</button>
-      <div id="banner"><span id="banner-sub">Village</span><b id="banner-main">Oakhollow</b></div>
-      <div id="dialog" class="mg-frame hidden"><b id="dlg-name"></b><p id="dlg-text"></p><div id="dlg-choices" class="hidden"></div><small>Tap or press F to continue</small></div>
+    <section class="band alt" id="world">
+      <div class="band-inner split">
+        <div>
+          <h2>A whole world past the Gate</h2>
+          <p>Start in the village of Oakhollow. Roam forests, beaches, snowfields and lava fortresses, from Brookside and the Lagoon to Snowfall, Pirate Shore, Hellspire and Dawnspire.</p>
+        </div>
+        <figure class="shot">
+          <img src="./site/worldmap.jpg" width="1280" height="720" alt="World map seen from above in Oakhollow" />
+        </figure>
+      </div>
+    </section>
 
-      <div id="panel" class="hidden">
-        <div class="panel-card mg-frame">
-          <button id="panel-close" type="button" aria-label="Close">x</button>
-          <h2 id="panel-title"></h2>
-          <div id="panel-body"></div>
+    <section class="band" id="monsters">
+      <div class="band-inner split">
+        <figure class="shot">
+          <img src="./site/hellspire.jpg" width="1280" height="720" alt="Hellspire gate, dark stone with fire braziers" />
+        </figure>
+        <div>
+          <h2>Hunt what comes through</h2>
+          <p>From Gate Slimes to dragons, yetis and demon knights. Bring them down and take their parts.</p>
         </div>
       </div>
+    </section>
 
-      <div id="faint" class="hidden" role="alertdialog" aria-live="assertive" aria-labelledby="faint-title">
-        <div class="faint-card">
-          <svg class="faint-skull" viewBox="0 0 64 64" aria-hidden="true">
-            <g class="faint-bones">
-              <g transform="rotate(40 32 44)"><rect x="6" y="41" width="52" height="6" rx="3"/><circle cx="7" cy="40" r="4.2"/><circle cx="7" cy="48" r="4.2"/><circle cx="57" cy="40" r="4.2"/><circle cx="57" cy="48" r="4.2"/></g>
-              <g transform="rotate(-40 32 44)"><rect x="6" y="41" width="52" height="6" rx="3"/><circle cx="7" cy="40" r="4.2"/><circle cx="7" cy="48" r="4.2"/><circle cx="57" cy="40" r="4.2"/><circle cx="57" cy="48" r="4.2"/></g>
-            </g>
-            <g class="faint-head">
-              <ellipse cx="32" cy="25" rx="17" ry="16"/>
-              <rect x="21" y="32" width="22" height="13" rx="4"/>
-            </g>
-            <g class="faint-holes">
-              <ellipse cx="25" cy="27" rx="4.6" ry="5.2"/>
-              <ellipse cx="39" cy="27" rx="4.6" ry="5.2"/>
-              <path d="M32 31l-3 6h6z"/>
-              <rect x="25" y="40" width="2" height="5"/><rect x="29" y="40" width="2" height="5"/><rect x="33" y="40" width="2" height="5"/><rect x="37" y="40" width="2" height="5"/>
-            </g>
-          </svg>
-          <b id="faint-title">You fainted</b>
-          <span class="faint-msg">The guild healers will carry you back to <em class="faint-where">Oakhollow</em> in <strong class="faint-count">10</strong></span>
-          <div class="faint-bar" aria-hidden="true"><i></i></div>
-          <button type="button" class="faint-skip cat-btn go">Return now</button>
+    <section class="band alt" id="combat">
+      <div class="band-inner split">
+        <div>
+          <h2>Warrior, Ranger or Mage</h2>
+          <p>Pick your class and build a skill tree. Strike, block, roll out of the way, and cast with Spirit Bolt and Fury.</p>
+        </div>
+        <figure class="shot">
+          <img src="./site/oakhollow.jpg" width="1280" height="720" alt="Oakhollow village square from above" />
+        </figure>
+      </div>
+    </section>
+
+    <section class="band" id="crafting">
+      <div class="band-inner split">
+        <div>
+          <h2>Gather it. Forge it. Wear it.</h2>
+          <p>Mine ore, chop wood and fish. Smelt bars, then forge weapons and armor at the forge in Oakhollow, including gear made from monster parts.</p>
+        </div>
+        <figure class="shot placeholder" aria-label="Crafting screenshot">
+          <figcaption>Reshoot on the launch build (the forge in Oakhollow).</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="band alt" id="multiplayer">
+      <div class="band-inner split">
+        <div>
+          <h2>Hunt together on World 1</h2>
+          <p>Play online with other hunters. Add friends, form a party, and fight in the Gilantre Colosseum: 1v1, 2v2 or 3v3.</p>
+        </div>
+        <figure class="shot placeholder" aria-label="Multiplayer screenshot">
+          <figcaption>Reshoot a two-player shot on the launch build.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="band" id="gallery">
+      <div class="band-inner">
+        <h2>From the world</h2>
+        <div class="gallery">
+          <figure class="shot">
+            <img src="./site/oakhollow.jpg" width="1280" height="720" alt="Oakhollow village square from above, cloud shadows" />
+          </figure>
+          <figure class="shot">
+            <img src="./site/lagoon-wide.jpg" width="1280" height="720" alt="Lagoon with a small island" />
+          </figure>
+          <figure class="shot">
+            <img src="./site/lagoon-beach.jpg" width="1280" height="720" alt="Lagoon beach and island" />
+          </figure>
+          <figure class="shot">
+            <img src="./site/snowfall.jpg" width="1280" height="720" alt="Snowy pines, igloo, snowman" />
+          </figure>
+          <figure class="shot">
+            <img src="./site/worldmap.jpg" width="1280" height="720" alt="World map seen from above in Oakhollow" />
+          </figure>
+          <figure class="shot">
+            <img src="./site/hellspire.jpg" width="1280" height="720" alt="Hellspire gate" />
+          </figure>
         </div>
       </div>
+    </section>
 
-      <div id="loading" role="status" aria-live="polite">
-        <div class="load-runes" aria-hidden="true">
-          <span>ᚠ</span><span>ᚱ</span><span>ᛟ</span><span>ᚦ</span>
-        </div>
-        <div id="load-embers" class="load-embers" aria-hidden="true"></div>
-        <div class="load-shell">
-          <div class="load-stage">
-            <div class="load-glow" aria-hidden="true"></div>
-            <img
-              class="load-poster"
-              src="./brand/loading-poster.jpg?v=5c1c7f140a3c"
-              width="672"
-              height="448"
-              alt=""
-            />
-            <video
-              id="load-video"
-              muted
-              autoplay
-              playsinline
-              preload="auto"
-              poster="./brand/loading-poster.jpg?v=5c1c7f140a3c"
-              width="672"
-              height="448"
-            >
-              <source src="./brand/loading.mp4?v=5c1c7f140a3c" type="video/mp4" />
-            </video>
-            <canvas id="load-key" class="load-key" width="672" height="448" aria-hidden="true"></canvas>
-            <canvas id="load-freeze" class="load-freeze" width="672" height="448" aria-hidden="true"></canvas>
-          </div>
-          <div class="load-meter">
-            <div class="load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <b class="load-cap" aria-hidden="true"></b>
-              <i id="load-fill"></i>
-              <span id="load-text">opening the gate</span>
-              <b class="load-cap load-cap-end" aria-hidden="true"></b>
-            </div>
-            <p id="load-tip">A Monster Gate opened in the northern forest.</p>
-          </div>
-        </div>
-        <div id="gl-fail" class="gl-fail hidden" hidden role="alert">
-          <div class="gl-fail-card mg-frame">
-            <p class="gl-fail-title">Your browser couldn't start 3D graphics</p>
-            <ul>
-              <li>Turn on hardware acceleration in your browser settings.</li>
-              <li>Update the browser, or try Chrome, Edge, or Safari.</li>
-              <li>Close other heavy tabs and try again.</li>
-            </ul>
-            <p id="gl-fail-status" class="gl-fail-status" hidden></p>
-            <button id="gl-fail-retry" class="start" type="button">Retry</button>
-            <p id="gl-fail-build" class="gl-fail-build" aria-hidden="true"></p>
-          </div>
-        </div>
-      </div>
-
-      <div id="title" class="hidden">
-        <div id="landing-portal" class="landing-portal is-poster">
-          <button type="button" id="landing-portal-hit" aria-label="Monster Gate portal">
-            <picture class="landing-portal-poster">
-              <source type="image/avif" srcset="./brand/portal-poster.avif" />
-              <source type="image/webp" srcset="./brand/portal-poster.webp" />
-              <img src="./brand/portal-poster.webp" width="480" height="480" alt="" decoding="async" draggable="false" aria-hidden="true" />
-            </picture>
-            <canvas id="landing-portal-canvas" class="landing-portal-canvas" width="320" height="320" hidden aria-hidden="true"></canvas>
-            <svg class="landing-portal-fallback" viewBox="0 0 100 100" hidden aria-hidden="true">
-              <defs>
-                <radialGradient id="mg-portal-glow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stop-color="#ff2a1a" stop-opacity="0.35" />
-                  <stop offset="70%" stop-color="#d2a756" stop-opacity="0.2" />
-                  <stop offset="100%" stop-color="#000" stop-opacity="0" />
-                </radialGradient>
-              </defs>
-              <circle cx="50" cy="50" r="46" fill="url(#mg-portal-glow)" />
-              <circle cx="50" cy="50" r="38" fill="none" stroke="#2a2228" stroke-width="8" />
-              <circle cx="50" cy="50" r="42" fill="none" stroke="#d2a756" stroke-width="1.6" />
-              <circle cx="50" cy="50" r="32" fill="none" stroke="#ff5030" stroke-width="1.2" opacity="0.8" />
-            </svg>
-          </button>
-        </div>
-        <div class="title-inner mg-frame">
-          <small>A 3D pixel monster hunting adventure</small>
-          <h1>MONSTER <em>GATE</em></h1>
-          <p class="landing-headline">Monsters are coming through the Gate.</p>
-          <p class="landing-cap">up to 40 hunters at once</p>
-          <button id="btn-play" class="start" type="button">Play</button>
-          <nav id="landing-legal" class="landing-legal" hidden>
-            <a href="/privacy" hidden>Privacy</a>
-            <a href="/terms" hidden>Terms</a>
-          </nav>
-          <p id="build-stale" class="hidden" role="status">New version available, it'll load in a few minutes</p>
-          <p id="wallet-status" class="wallet-status" aria-live="polite">Sign in to hunt on World 1. Your progress is saved to your account.</p>
-          <div id="account-choices" class="account-choices">
-            <button id="btn-account-create" class="start" type="button">Create an account</button>
-            <button id="btn-account-signin" class="start" type="button">Sign in with email</button>
-            <button id="btn-wallet" class="start" type="button">Log in with Klever</button>
-          </div>
-          <div id="world-picker" class="world-picker hidden" hidden>
-            <p class="world-picker-kicker">World 1</p>
-            <p class="world-picker-title">Choose a world</p>
-            <button id="pick-world1" class="start world-pick" type="button" aria-pressed="false">
-              <b>World 1 — Online</b>
-              <small id="pick-world1-status">Checking…</small>
-            </button>
-          </div>
-          <form id="account-panel" class="account-panel mg-frame hidden" novalidate>
-            <label class="wg-label" for="account-email">Email</label>
-            <input id="account-email" class="account-input" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" required />
-            <label class="wg-label" id="account-password-label" for="account-password">Password</label>
-            <input id="account-password" class="account-input" name="password" type="password" autocomplete="new-password" maxlength="72" required />
-            <button id="account-forgot" class="wallet-link account-forgot hidden" type="button">Forgot password?</button>
-            <p id="account-pass-hint" class="account-hint">Use 8 to 72 characters. The password stays with the account, not in the hunt save.</p>
-            <p id="account-reset-hint" class="account-hint hidden">Enter the email for your account. If it has an account, a reset link will be sent.</p>
-            <label class="wg-label" id="account-confirm-label" for="account-confirm">Confirm password</label>
-            <input id="account-confirm" class="account-input" name="confirm" type="password" autocomplete="new-password" maxlength="72" />
-            <p id="account-error" class="account-error" role="alert"></p>
-            <button id="account-retry" class="start quiet hidden" type="button">Retry</button>
-            <button id="account-submit" class="start quiet" type="submit">Create account</button>
-            <button id="account-cancel" class="wallet-link" type="button">Back</button>
-          </form>
-          <button id="btn-start" class="start hidden" type="button">Begin the hunt</button>
-          <button id="btn-wallet-switch" class="wallet-link hidden" type="button">Sign out</button>
-          <div id="wallet-unlinked" class="wallet-unlinked mg-frame hidden" role="alert">
-            <p id="wallet-unlinked-text">This Klever wallet isn't linked yet. Your email account and progress are safe — sign in with email, then link the wallet in Account settings.</p>
-            <button id="wallet-unlinked-email" class="start quiet" type="button">Sign in with email</button>
-          </div>
-          <div id="wallet-help" class="wallet-help hidden"></div>
-          <div class="how">
-            <span><kbd>WASD</kbd> Move</span>
-            <span><kbd>Click</kbd> Attack</span>
-            <span><kbd>Shift</kbd> Shield</span>
-            <span><kbd>Space</kbd> / <kbd>R-Click</kbd> Evade</span>
-            <span><kbd>Z</kbd> Spirit Bolt</span>
-            <span><kbd>V</kbd> Fury</span>
-            <span><kbd>1-8</kbd> Items</span>
-            <span><kbd>F</kbd> Talk</span>
-          </div>
-          <p class="touch-only">Sign in, pick a hunter upright, then turn sideways. Stick moves, buttons fight, drag looks.</p>
-        </div>
-      </div>
-
-      <div id="charselect" class="hidden" aria-label="Character selection">
-        <div id="cs-stage" class="cs-stage"></div>
-        <div class="cs-vignette"></div>
-        <div id="cs-plates" class="cs-plates"></div>
-        <div id="cs-rotate" class="cs-rotate hidden">
-          <button id="cs-rot-left" type="button" aria-label="Turn left"></button>
-          <button id="cs-rot-right" type="button" aria-label="Turn right"></button>
-        </div>
-
-        <header class="cs-top">
-          <b class="cs-brand">MONSTER <em>GATE</em></b>
-          <span id="cs-account" class="cs-account"></span>
-        </header>
-
-        <aside id="cs-panel" class="cs-panel mg-frame">
-          <div class="cs-panel-head"><b>CHARACTERS</b><button id="cs-panel-minimize" type="button" aria-label="Minimize character list" aria-expanded="true">−</button></div>
-          <div id="cs-sync-error" class="cs-sync-error" role="alert" hidden>
-            <b>YOUR CHARACTERS ARE SAFE</b>
-            <p>We couldn't load this account's saved character list. No character will be created or deleted until your account sync succeeds.</p>
-            <button id="cs-sync-retry" class="cs-btn" type="button">Retry account sync</button>
-          </div>
-          <div class="cs-search">
-            <input id="cs-search" type="search" placeholder="Search" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" />
-          </div>
-          <div id="cs-list" class="cs-list" role="listbox" aria-label="Characters"></div>
-          <p id="cs-slots" class="cs-slots hidden" aria-live="polite"></p>
-          <div class="cs-foot">
-            <button id="cs-create" class="cs-btn" type="button">Create Character</button>
-            <button id="cs-delete" class="cs-icon" type="button" title="Delete character" aria-label="Delete character"></button>
-            <button id="cs-restore" class="cs-icon" type="button" title="Restore a deleted character" aria-label="Restore a deleted character"></button>
-          </div>
-        </aside>
-
-        <form id="cs-form" class="cs-form hidden" data-tab="class" novalidate>
-          <h2 class="cs-form-title"><span>Create Hunter</span><button id="cs-form-minimize" class="cs-form-minimize" type="button" aria-label="Minimize character creation" aria-expanded="true">−</button></h2>
-          <div class="cs-tabs" role="tablist" aria-label="Character options">
-            <button id="cs-tab-class" class="cs-tab on" type="button" role="tab" data-tab="class" aria-selected="true">Class</button>
-            <button id="cs-tab-look" class="cs-tab" type="button" role="tab" data-tab="look" aria-selected="false">Look</button>
-          </div>
-          <section class="cs-sec cs-sec-class mg-frame" data-sec="class" aria-labelledby="cs-tab-class">
-            <div class="cs-label">Class</div>
-            <div id="cs-classes" class="cs-classes"></div>
-            <div id="cs-class-blurb" class="cs-blurb"></div>
-            <div id="cs-class-detail" class="cs-class-detail"></div>
-          </section>
-          <section class="cs-sec cs-sec-look mg-frame" data-sec="look" aria-labelledby="cs-tab-look">
-            <div class="cs-label">Appearance</div>
-            <div id="cs-looks" class="cs-looks"></div>
-          </section>
-          <div class="cs-name-block mg-frame">
-            <label class="cs-label" for="cs-name-input">Name</label>
-            <div class="cs-name-row">
-              <input id="cs-name-input" class="cs-input" type="text" maxlength="14" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="Choose a name" aria-describedby="cs-form-error" />
-              <button id="cs-name-roll" class="cs-roll" type="button" title="Suggest a name" aria-label="Suggest a name"></button>
-            </div>
-            <p id="cs-form-error" class="cs-error" role="alert"></p>
-            <p id="cs-name-status" class="cs-name-status" aria-live="polite"></p>
-          </div>
-          <div class="cs-form-foot">
-            <button id="cs-form-cancel" class="cs-btn quiet" type="button">Cancel</button>
-            <button id="cs-form-submit" class="cs-btn primary" type="submit" disabled>Create Hunter</button>
-          </div>
+    <section class="band alt" id="waitlist">
+      <div class="band-inner">
+        <h2>Be there when the Gate opens</h2>
+        <p>Join the waitlist for open beta news and your 10-day free pass code.</p>
+        <form id="waitlist-form" class="waitlist-form" novalidate>
+          <label class="sr-only" for="waitlist-email">Your email</label>
+          <input id="waitlist-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="Your email" required />
+          <button type="submit">Join the waitlist</button>
         </form>
-
-        <button id="cs-back" class="cs-btn cs-back" type="button">Back</button>
-        <div id="cs-enter-wrap" class="cs-enter">
-          <div id="cs-name" class="cs-name"></div>
-          <div id="cs-sub" class="cs-sub"></div>
-          <small id="cs-save" class="cs-save"></small>
-          <button id="cs-wallet-connect" class="cs-btn cs-wallet-connect hidden" type="button">Connect Klever Wallet</button>
-          <small id="cs-wallet-status" class="cs-wallet-status" role="status"></small>
-          <div class="cs-enter-actions">
-            <button id="cs-choose-world" class="cs-btn big" type="button">Choose world</button>
-          </div>
-        </div>
-        <div id="cs-worlds" class="cs-worlds hidden" hidden role="dialog" aria-modal="true" aria-label="Choose a world">
-          <div class="cs-worlds-box mg-frame">
-            <p class="cs-worlds-title">Choose a world</p>
-            <div id="cs-world-list" class="cs-world-list">
-              <button id="cs-world-1" class="cs-btn big cs-world" type="button">
-                <b>World 1</b>
-                <small id="cs-world-1-status">Checking…</small>
-              </button>
-            </div>
-            <button id="cs-worlds-back" class="cs-btn quiet" type="button">Back</button>
-          </div>
-        </div>
-        <div id="cs-toggle" class="cs-toggle">
-          <span>CHARACTER LIST</span>
-          <button id="cs-list-toggle" type="button" aria-pressed="true" aria-label="Show or hide the character list"></button>
-        </div>
-
-        <div id="cs-confirm" class="cs-confirm hidden" role="alertdialog" aria-modal="true">
-          <div class="cs-confirm-box mg-frame">
-            <p id="cs-confirm-text"></p>
-            <div class="cs-confirm-actions">
-              <button id="cs-confirm-no" class="cs-btn quiet" type="button">Keep</button>
-              <button id="cs-confirm-yes" class="cs-btn" type="button">Delete</button>
-            </div>
-          </div>
-        </div>
+        <p id="waitlist-msg" role="status"></p>
+        <p class="small">We'll only email you about Monster Gate. <a href="/privacy" hidden>See our Privacy page.</a></p>
       </div>
+    </section>
 
-      <div id="world-auth" class="world-auth hidden" hidden>
-        <div class="wa-card mg-frame">
-          <small>World 1</small>
-          <p class="wa-title">Sign in to hunt online</p>
-          <p class="wa-msg">Monster Gate is played online. Sign in to join World 1.</p>
-          <button type="button" class="start" id="world-auth-signin">Sign in</button>
-          <button type="button" class="start quiet" id="world-auth-leave">Leave hunt</button>
-        </div>
+    <section class="band" id="pass">
+      <div class="band-inner">
+        <h2>Try it with a 10-day free pass code</h2>
+        <p>A free 10-day Gate Pass code unlocks access. After that, the existing subscription continues.</p>
+        <p class="small">In the game, open the Gate Pass window, choose "Have a 10-day free pass code?", and enter your code. Each code works once.</p>
       </div>
+    </section>
 
-      <div id="rotate-overlay">
-        <div class="phone"></div>
-        <b>Rotate your device</b>
-        <span>Turn sideways and the game fills the screen.</span>
+    <section class="band play-band" id="play">
+      <div class="band-inner">
+        <a class="btn play" id="btn-play" href="/play/">Play Monster Gate</a>
+        <p class="play-note">Plays in your browser. No download.</p>
       </div>
-    </div>
+    </section>
+
+    <section class="band alt faq" id="faq">
+      <div class="band-inner">
+        <h2>FAQ</h2>
+        <details>
+          <summary>Is Monster Gate free?</summary>
+          <p>A free 10-day Gate Pass code unlocks access. After that, the existing subscription continues.</p>
+        </details>
+        <details>
+          <summary>What do I need to play?</summary>
+          <p>A web browser on a computer or phone. Nothing to download. On a phone, turn it sideways.</p>
+        </details>
+        <details>
+          <summary>When is the open beta?</summary>
+          <p>January 1, 2027.</p>
+        </details>
+        <details>
+          <summary>How do I get a pass code?</summary>
+          <p>Join the waitlist on this page. We'll email your 10-day free pass code before the Gate opens.</p>
+        </details>
+        <details>
+          <summary>Does my progress carry over?</summary>
+          <p>Your progress is saved to your account when you sign in.</p>
+        </details>
+        <details>
+          <summary>How do I report a bug?</summary>
+          <p>Report it in the game: open Help &amp; Support and pick 'Bug or glitch'.</p>
+        </details>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <nav aria-label="Footer">
+        <a href="/privacy" hidden>Privacy</a>
+        <a href="/terms" hidden>Terms</a>
+        <a href="https://x.com/monstergatemmo">X @monstergatemmo</a>
+      </nav>
+      <p>© 2026–2027 Monster Gate</p>
+    </footer>
   </body>
 </html>
