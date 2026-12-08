@@ -2621,3 +2621,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - One job at a time across the two systems: `workQueue` refuses during station work or burial; `runStationJob` and `buryBones` refuse while `game.work` runs. Pinned in `tests/station-work.test.js`.
 - Verification on the merged tree: `npm test` 1521/1521, `cd server && npm test` 186/186, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0.
 - Browser, two clients on local World 1: anvil job 20 batches ran with the menu closed (7/20 → 15/20 → done, 300 arrowheads), Bea saw `smith` with `smithhammer`; smelting reached 6/30 with the menu closed, Bea saw `smelt`; walking off stopped it. No socket errors.
+
+## 2026-12-08 UTC — PR #483 published
+- PR #483 CI: test-and-build, verify, verify-xp-persistence all success (Supabase Preview skipped). Squash-merged as `a3889439`.
+- Main after merge also holds #484 (Colosseum team) and #489 (DASH payments), merged by others after #483. Main post-merge runs on `a3889439` and `11c1ecf4`: build-and-publish success, verify success; Supabase Preview failure (pre-existing migration-history mismatch, unrelated).
+- Render World 1 deploy `dep-dcbu4qmq1p3s73bslo3g` (manual trigger, built main HEAD `11c1ecf4`, which includes #483): live 10:58 UTC. `/healthz` reports `"ok":true,"build":"11c1ecf4ded2"`.
+- Not checked: monstergate.online itself in a browser from this container.
