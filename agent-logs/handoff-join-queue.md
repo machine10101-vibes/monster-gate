@@ -1,12 +1,12 @@
 # Task handoff template
 
-- Task ID / branch: World 1 join queue + support_staff / `mg-servers/join-queue` (PR #498)
-- Iteration (1–6): 4 (iter 3: hello caps; iter 4: rebase onto main, support_staff lookup)
-- Designer spec and acceptance criteria: FIFO join queue; hello.caps; no idle-kick without idle cap; MAX_CONN_PER_IP; `isStaff` from `public.support_staff` via service-role client, cache ~60s, fail closed; no `STAFF_USER_IDS`
-- Implementer changes and commit: rebase onto main; `createStaffLookup`; persist adapter `isSupportStaff`; docs/env/render drop `STAFF_USER_IDS`
-- Tester commands, results and evidence: `npm test` 1637/1637; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `npm run ci:server` ok
-- Failures and retry reason: iter 3 supabase mock `this` in arrow maybeSingle. Logged in `agent-logs/failures.md`.
+- Task ID / branch: World 1 join queue / `mg-servers/join-queue` (PR #498)
+- Iteration (1–6): 5 (rebase onto main after #499)
+- Designer spec and acceptance criteria: FIFO join queue; hello.caps; idle kick caps; support_staff lookup; #499 create/list RPCs + resume-name; queued hunters not created until admit
+- Implementer changes and commit: rebased onto `6eab852c`; `admit()` holds list/create/`protocolCreateError`/stored name; tests for queued create deferral and queued resume
+- Tester commands, results and evidence: `npm test` 1651/1651; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `npm run ci:server` ok
+- Failures and retry reason: queued-resume create count included Ann. Logged in `agent-logs/failures.md`.
 - Critic proposal (optional): none this pass
-- Risk classification: server join path, staff skip, healthz; uses existing service-role client; no schema/auth secret changes
-- Human approval / decision: pending. Do not merge.
+- Risk classification: server join path; uses existing service-role client; no schema/auth secret changes
+- Human approval / decision: Brandon will merge #498 with #500. Do not merge from this agent.
 - Deployment status: not deployed

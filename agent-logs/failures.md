@@ -1,5 +1,16 @@
 # Verification failures
 
+## 2026-12-08 UTC — join queue, iteration 4 (rebase #499)
+
+- Timestamp: 2026-12-08T13:10Z
+- Task: rebase #498 onto main after #499; queued resume
+- Iteration: 4
+- Attempted approach: count createCharacter from Bea's first join through Ann's join and Bea's queued resume, and expect the count to stay at 1
+- Exact error: `resume must not create while queued` `2 !== 1`
+- Root cause: Ann's admitted hello creates Ann. The assertion compared against Bea's create count, not the count after Ann.
+- Retry reason: snapshot creates after Ann is admitted, then assert the queued resume does not increment it.
+- Outcome: join-queue + character-rpc tests 21/21 after asserting create counts after Ann is admitted
+
 ## 2026-12-08 UTC — join queue, iteration 3 (support_staff)
 
 - Timestamp: 2026-12-08T12:50Z

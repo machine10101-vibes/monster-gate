@@ -41,6 +41,13 @@ Client-only companion to Dev #2 PR #491 (`create_character` RPC, service_role on
 
 Critic (this task's test miss): tests that lock player-facing copy should import `CHARACTER_CREATE_COPY` (or assert the constant key) instead of grepping a source file for the sentence, so MG Social can swap placeholders without a red suite.
 
+## 2026-12-08 UTC — Rebase #498 onto main after #499
+
+- Rebased `mg-servers/join-queue` onto `6eab852c` (character create/list RPCs + resume-name fix).
+- `hello` still identify → caps/staff → queue or `admit`. `admit` holds #499 list/create (`protocolCreateError` closes even with resume; stored name on resume). Queued hunters are not created until admission.
+- Tests: queued first hello does not `createCharacter`; queued resume keeps stored name and does not create.
+- Verification: `npm test` 1651/1651, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `npm run ci:server` ok. Not merged.
+
 ## 2026-12-08 UTC — Join queue staff lookup on #498
 
 - Rebased `mg-servers/join-queue` onto latest `main` (`efd3e0b8`, includes #488 / `support_staff`).

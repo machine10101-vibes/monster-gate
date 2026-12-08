@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { WebSocket } from 'ws';
 import { encode } from '../protocol.js';
 import { ANN, BEA, CAL, collect, hello, once, open, startWorld, waitUntil } from './lib/helpers.js';
+import { openPersistence } from '../store.js';
 
 const DAN = '44444444-4444-4444-8444-444444444444';
 
@@ -422,6 +423,80 @@ test('IDLE_KICK_LEGACY_MS kicks old clients without idle_warning', async () => {
     assert.ok(!aMsgs.some((m) => m.type === 'idle_warning' || m.type === 'idle_kick'));
     await admitted;
     assert.ok(srv.world.byUser.get(BEA));
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});
+
+test('queued hunters do not create a character until admitted', async () => {
+  const persist = await openPersistence({ memory: true });
+  let creates = 0;
+  const origCreate = persist.createCharacter.bind(persist);
+  persist.createCharacter = async (...args) => {
+    creates += 1;
+    return origCreate(...args);
+  };
+  const srv = await startWorld({ maxPlayers: 1, persist });
+  try {
+    const a = await open(srv.url);
+    const b = await open(srv.url);
+    await hello(a, 'ann', { name: 'Ann' });
+    const afterAnn = creates;
+    assert.ok(afterAnn >= 1);
+    await helloAndWait(b, 'bea', 'queue_status', { name: 'Bea' });
+    assert.equal(creates, afterAnn, 'Bea must not be created while queued');
+    assert.equal((await persist.listCharacters(BEA)).length, 0);
+    const welcome = once(b, 'welcome');
+    a.close();
+    const joined = await welcome;
+    assert.equal(joined.you.name, 'Bea');
+    assert.ok(creates > afterAnn);
+    assert.equal((await persist.listCharacters(BEA)).length, 1);
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a queued resume keeps the stored hunter name and does not create', async () => {
+  const persist = await openPersistence({ memory: true });
+  let creates = 0;
+  const origCreate = persist.createCharacter.bind(persist);
+  persist.createCharacter = async (...args) => {
+    creates += 1;
+    return origCreate(...args);
+  };
+  const srv = await startWorld({ maxPlayers: 1, persist });
+  try {
+    const first = await open(srv.url);
+    const welcome = await hello(first, 'bea', { name: 'Bea' });
+    first.close();
+    await waitUntil(() => !srv.world.byUser.has(BEA));
+    assert.equal((await persist.listCharacters(BEA)).length, 1);
+
+    const a = await open(srv.url);
+    await hello(a, 'ann', { name: 'Ann' });
+    const afterAnn = creates;
+    const b = await open(srv.url);
+    const status = await helloAndWait(b, 'bea', 'queue_status', {
+      name: 'Zed',
+      resume: welcome.resumeToken,
+    });
+    assert.equal(status.position, 1);
+    assert.equal(creates, afterAnn, 'resume must not create while queued');
+    assert.equal((await persist.listCharacters(BEA))[0].name, 'Bea');
+
+    const admitted = once(b, 'queue_admitted');
+    const again = once(b, 'welcome');
+    a.close();
+    await admitted;
+    const joined = await again;
+    assert.equal(joined.resumed, true);
+    assert.equal(joined.you.name, 'Bea');
+    assert.equal(srv.world.byUser.get(BEA).name, 'Bea');
+    assert.equal(creates, afterAnn, 'resume must load the stored row, not create');
+    assert.equal((await persist.listCharacters(BEA)).length, 1);
     b.close();
   } finally {
     await srv.close();
