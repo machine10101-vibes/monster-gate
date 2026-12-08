@@ -1138,16 +1138,21 @@ function blendEcotonePair(a, b, orientation, band = 28, transitionTop = TILE.DIR
       }
       ad.forest[ia] = lerp(sharedForest, ad.forest[ia], surfaceBlend);
       bd.forest[ib] = lerp(sharedForest, bd.forest[ib], surfaceBlend);
-      // A mottled mineral/soil transition avoids a perfectly straight material seam.
+      // A mottled mineral/soil transition avoids a perfectly straight material seam: how deep it
+      // reaches into each side wanders along the edge, so its outer line is ragged too.
       // Roads, water, mountain faces and cultivated ground remain untouched.
-      const fade = alongFade * (1 - smoothstep(2, band, depth));
+      const reachA = band * (0.25 + 1.3 * clamp((fbm(along * 0.07, 1.7, 9111, 3) - 0.5) * 3 + 0.5, 0, 1));
+      const reachB = band * (0.25 + 1.3 * clamp((fbm(along * 0.07, 5.3, 9113, 3) - 0.5) * 3 + 0.5, 0, 1));
+      const fadeA = alongFade * (1 - smoothstep(2, reachA, depth));
+      const fadeB = alongFade * (1 - smoothstep(2, reachB, depth));
+      const fade = Math.max(fadeA, fadeB);
       if (fade > 0.02) {
         const wxA = a.x0 + (orientation === 'ew' ? W - 1 - depth : along);
         const wzA = a.z0 + (orientation === 'ew' ? along : W - 1 - depth);
         const wxB = b.x0 + (orientation === 'ew' ? depth : along);
         const wzB = b.z0 + (orientation === 'ew' ? along : depth);
-        if (!protectedCell(ad, ia) && hash2(wxA, wzA, 9107) < fade * 0.78) ad.top[ia] = transitionTop;
-        if (!protectedCell(bd, ib) && hash2(wxB, wzB, 9107) < fade * 0.78) bd.top[ib] = transitionTop;
+        if (!protectedCell(ad, ia) && hash2(wxA, wzA, 9107) < fadeA * 0.78) ad.top[ia] = transitionTop;
+        if (!protectedCell(bd, ib) && hash2(wxB, wzB, 9107) < fadeB * 0.78) bd.top[ib] = transitionTop;
       }
     }
   }
@@ -1877,7 +1882,7 @@ function buildLongacre(world, land) {
       { x0: X(farm.lane.x0 - 1.4), z0: Z(Math.min(farm.lane.z0, farm.lane.z1)), x1: X(farm.lane.x0 + 1.4), z1: Z(Math.max(farm.lane.z0, farm.lane.z1)) },
     ];
     world.npcSpots[farm.id] = { x: hx + 1.2, z: hz + farm.house.d * 0.55 + 1.4 };
-    world.farmMarks.push({ name: farm.name, x: hx, z: hz - 4 });
+    world.farmMarks.push({ name: farm.name, x: hx, z: hz });
     world.farms.push({
       id: farm.id,
       name: farm.name,

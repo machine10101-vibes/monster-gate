@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCombatLoot } from '../combat-loot.js';
+import { splitGold, splitXp } from '../../src/social/rewards.js';
 
 function fixture(mode = 'round_robin') {
   let time = 10_000;
@@ -70,16 +71,21 @@ test('server attack owns damage, kill, XP, gold, respawn and rejects forged rang
   assert.deepEqual(hit, { monster_id: 'm1', damage: 20, hp: 0, killed: true, hit_id: 1 });
   assert.ok(f.messages.some((m) => m.type === 'monster_state' && m.damage === 20 && m.hit_id === 1 && m.attacker_id === 'a'));
   assert.equal(f.monster.dead, true);
-  // Each member's kill XP is split between Strength, Attack and Defense (all three by default)
-  // and still adds up to the monster's XP.
+  // Each living member's share is then split between Strength, Attack and Defense.
+  // The party total is the shared-XP split, not a full solo reward for every hunter.
+  const soloXp = Math.max(1, Math.round((f.monster.level || 1) * 12));
+  const soloGold = Math.max(1, Math.round((f.monster.level || 1) * 3));
+  const xpSplit = splitXp(soloXp, 2, { killerIndex: 0 });
+  const goldSplit = splitGold(soloGold, 2, { killerIndex: 0 });
   const xpGrants = f.grants.filter((g) => g.kind === 'xp');
   assert.equal(xpGrants.length, 6);
-  for (const user of ['ua', 'ub']) {
+  for (const [user, share] of [['ua', xpSplit.shares[0]], ['ub', xpSplit.shares[1]]]) {
     const mine = xpGrants.filter((g) => g.userId === user);
     assert.deepEqual(mine.map((g) => g.id).sort(), ['attack', 'defense', 'strength']);
-    assert.equal(mine.reduce((n, g) => n + g.amount, 0), Math.max(1, Math.round((f.monster.level || 1) * 12)));
+    assert.equal(mine.reduce((n, g) => n + g.amount, 0), share);
   }
-  assert.equal(f.grants.filter((g) => g.kind === 'gold').length, 2);
+  const goldGrants = f.grants.filter((g) => g.kind === 'gold');
+  assert.deepEqual(goldGrants.map((g) => g.amount).sort((a, b) => a - b), [...goldSplit.shares].sort((a, b) => a - b));
   assert.equal(f.messages.filter((m) => m.type === 'reward_update' && m.kind === 'xp').length, 6);
   assert.equal(f.messages.filter((m) => m.type === 'reward_update' && m.kind === 'gold').length, 2);
   await assert.rejects(() => f.engine.attack(f.a, 'm1'), /not alive/);
@@ -115,6 +121,41 @@ test('overworld combat remains valid across tile labels while isolated realms st
   const g = fixture();
   g.a.zone = 'cave';
   await assert.rejects(() => g.engine.attack(g.a, 'm1'), /another area/);
+});
+
+test('two Rift runs do not share a monster, its kill, or its body', async () => {
+  const f = fixture();
+  f.monster.zone = 'rift';
+  f.monster.riftRunId = 'run-a';
+  f.a.zone = 'rift';
+  f.a.riftRunId = 'run-b';
+  f.b.zone = 'rift';
+  f.b.riftRunId = 'run-b';
+  await assert.rejects(() => f.engine.attack(f.a, 'm1'), /another area/);
+
+  f.a.riftRunId = 'run-a';
+  await f.engine.attack(f.a, 'm1');
+  const gold = f.grants.filter((g) => g.kind === 'gold');
+  assert.deepEqual(gold.map((g) => g.userId), ['ua']);
+  const corpse = f.messages.find((m) => m.type === 'corpse');
+  await assert.rejects(() => f.engine.lootCorpse(f.b, corpse.corpse_id, 'all'), /another place/);
+  assert.equal((await f.engine.lootCorpse(f.a, corpse.corpse_id, 'all')).ok, true);
+});
+
+test('an arena match does not share its monster or its kill with the ground outside', async () => {
+  const outside = fixture();
+  outside.monster.zone = 'colosseum:m1';
+  outside.a.zone = 'Oakhollow';
+  await assert.rejects(() => outside.engine.attack(outside.a, 'm1'), /another area/);
+
+  const inside = fixture();
+  inside.monster.zone = 'colosseum:m1';
+  inside.a.zone = 'colosseum:m1';
+  inside.b.zone = 'Oakhollow';
+  await inside.engine.attack(inside.a, 'm1');
+  const gold = inside.grants.filter((g) => g.kind === 'gold');
+  assert.equal(gold.length, 1);
+  assert.equal(gold[0].userId, 'ua');
 });
 
 test('party loot always opens a roll box and awards the winning roller once', async () => {
@@ -198,7 +239,9 @@ test('Rift chest items use the same per-item round robin and durable replay prot
     await f.engine.choose(winner, roll.roll_id, 'greed');
     await f.engine.choose(loser, roll.roll_id, 'pass');
   }
-  assert.equal(f.grants.filter((g) => g.kind === 'gold').length, 2);
+  const chestGold = f.grants.filter((g) => g.kind === 'gold');
+  assert.equal(chestGold.length, 2);
+  assert.equal(chestGold.reduce((n, g) => n + g.amount, 0), 38, 'chest gold is split, not paid in full to each hunter');
   assert.equal(f.grants.find((g) => g.id === 'copper_ore').userId, 'ua');
   assert.equal(f.grants.find((g) => g.id === 'birch_logs').userId, 'ub');
   const before = f.grants.length;
@@ -331,4 +374,32 @@ test('in a party every member can loot the body but each item goes to a roll', a
     await f.engine.choose(f.b, roll.roll_id, 'need');
     assert.equal(f.grants.find((g) => g.kind === 'good').userId, 'ub');
   }
+});
+
+test('a defeated hunter cannot attack or loot, and a downed party member takes no share', async () => {
+  const down = fixture();
+  down.b.hp = 0;
+  await down.engine.attack(down.a, 'm1');
+  const soloXp = Math.max(1, Math.round((down.monster.level || 1) * 12));
+  const xp = down.grants.filter((g) => g.kind === 'xp');
+  assert.ok(xp.every((g) => g.userId === 'ua'));
+  assert.equal(xp.reduce((n, g) => n + g.amount, 0), soloXp);
+  assert.equal(down.grants.filter((g) => g.kind === 'gold').length, 1);
+  const corpse = down.messages.find((m) => m.type === 'corpse');
+  down.a.hp = 0;
+  await assert.rejects(() => down.engine.lootCorpse(down.a, corpse.corpse_id, 'all'), /defeated/);
+  const fresh = fixture();
+  fresh.a.hp = 0;
+  await assert.rejects(() => fresh.engine.attack(fresh.a, 'm1'), /defeated/);
+  assert.equal(fresh.monster.hp, 20);
+});
+
+test('a defeated hunter cannot need or greed', async () => {
+  const f = fixture();
+  await f.engine.attack(f.a, 'm1');
+  await takeAll(f, f.b);
+  const roll = f.messages.find((m) => m.type === 'loot_roll');
+  f.a.hp = 0;
+  await assert.rejects(() => f.engine.choose(f.a, roll.roll_id, 'need'), /roll for loot while defeated/);
+  assert.equal(f.messages.some((m) => m.type === 'loot_roll_progress'), false);
 });

@@ -1,5 +1,71 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Mechanics still open after the fifth pass
+
+The fifth pass is live as #480.
+
+- A heal, an inspect, a trade, and a stun stay inside one Rift run.
+- A fainted hunter cannot accept a Colosseum ready check, so the arena does not stand them up at full health.
+- On their own screen, a fainted hunter cannot change class, learn or train a skill, raise an attribute or a weapon, respec, equip a skill, wear gear, tame or call a pet, open a body, take its loot, drop a stack, finish a quest conversation, attune a portal, use the hotbar, or open the carving bench.
+- Smithing, forging, fletching, smelting, and carving do not start. Enchanting does not bind, teach, or break down a piece.
+- Verification: `npm test` 1499/1499, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published. The unpublished second pass (#476) and Group Finder (#474) were left as they are.
+
+## 2026-12-08 UTC — Twenty more mechanics, fifth pass
+
+The previous twenty are live as #479.
+
+- Two Rift runs no longer share sight, strikes, kill gold, bodies, ground stacks, or campfires. Each run keeps its own id.
+- A body in a den, the Rift, or an arena cannot be looted from outside that place.
+- Zone chat stays in one den and in one Rift run. The world channel is unchanged.
+- A whisper to a hunter who is ignoring you says they are ignoring whispers.
+- A fainted hunter no longer changes the gear other hunters see.
+- On their own screen, a fainted hunter no longer catalogs a monster, opens the crate, forge, anvil, Colosseum board, market, exchange, or alchemy bench, buys a potion, moves crate stacks, claims a bounty, retaliates, or orders the wolf.
+- A shared kill counts for the hunter who landed it and for their party. A bystander and a fainted hunter do not take the quest or the bounty. The body still appears.
+- Smithing, forging, and fletching bars stop when the hunter faints, and the piece is not finished.
+- Verification: `npm test` 1495/1495, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published.
+
+## 2026-12-08 UTC — Twenty more mechanics that were incomplete
+
+- An arena match (`colosseum:…`) no longer shares its monsters, kill gold, or loot with a hunter standing on the ground outside.
+- Hunters standing together can trade across an overworld tile name. A den, the Rift, and an arena still cannot. Accepting a trade with a fainted hunter is refused.
+- A heal and an inspect stop at a den, the Rift, or an arena.
+- A world tree cannot be felled from inside a den, the Rift, or the arena.
+- A fainted dodge no longer banks invulnerability. A fainted hunter no longer shows a level-up, a cooked fish, or a combat flourish, and cannot bank an armor guard.
+- A fainted leader cannot kick, promote, or change party loot.
+- On the hunter's own screen, a fainted hunter is not healed, cannot talk, use a portal, or sell, and their strikes stop. Damage already ticking on a monster still lands. Quest visits do not complete while they are down.
+- Logging out while fainted saves them standing, with health, at Oakhollow (or the charter dock). Signing in on an old save that still has 0 health does the same.
+- Verification: `npm test` 1488/1488, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published. The previous ten are live as #478.
+
+## 2026-12-08 UTC — Ten more mechanics that were incomplete
+
+- A defeated hunter stays at 0 health until they stand up on a portal or the Oakhollow return. A living hunter can still be healed. A fresh monster hit still cannot be overwritten upward.
+- Party chat follows a block. The hunter who blocked someone does not see that person's party lines. Everyone else in the party still does.
+- A defeated hunter cannot Need or Greed, open a Rift chest, invite or accept a party, swing, cast, light a campfire, or inspect. A downed partner is left out of the chest.
+- World 1 fishing now requires the Tide Ledger tool the catch asks for. A plain pole still works. A net catch needs the small net. Tuna needs the ocean reel, from the character save or the account roster.
+- A gather node in a den, the Rift, or the Colosseum cannot be worked from outside that place.
+- Verification: `npm test` 1478/1478, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published.
+
+## 2026-12-08 UTC — Oakhollow waygate portal removed
+
+- The stone waygate south of Oakhollow is no longer built. The meadow has no arch, no map mark, and no press-F plate.
+- A rift is opened from Friends. The server no longer requires standing on that meadow. A party in the open world comes along. A den, the Rift, and the Colosseum still refuse it.
+- Town teleport arches stay. Those are travel, not the old grouping portal.
+- Verification: `npm test` 1470/1470, `npm run build` ok, `node server/scripts/smoke.mjs` ok. A dev-server guest opened Friends, pressed Enter a rift, and the realm became `rift`. The meadow at the old site has no arch (`world.waygate` is unset).
+- Not published.
+
+## 2026-12-08 UTC — Ten mechanics that were incomplete
+
+- Colosseum ready checks now expire on the world tick. An ignored offer no longer locks both fighters in the queue.
+- A party kill splits XP with the 8% group bonus and splits gold with no bonus. The killer gets the remainder. A downed hunter is left out.
+- A Rift chest's gold is split across the hunters still standing. It is no longer paid in full to each of them.
+- A defeated hunter cannot attack, loot a body, gather, pick up a ground stack, or open a trade. Fainting also ends a trade already open.
+- Verification: `npm test` 1470/1470, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published. This branch is not merged.
+
 ## 2026-11-26 — Player-data protection
 
 - Director audit: recent Enforcer reset exposed a high-priority data-integrity bug. The cloud roster still held the account save, but an older World 1 snapshot could overwrite equipment/progression.
@@ -2311,12 +2377,71 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - The ledger has a Balance card for a guild master. The bestiary search box filters slain creatures, and each row has a Balance button that opens that creature's card.
 - If gold min is above gold max, the card says a save will raise the max to the min.
 - Verification: `npm test` 1400/1400; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). No persistence change.
+## 2026-12-06 UTC — Published: PR 458 (Casindora travel and instances, party invite, vault, camp)
+- PR 458 CI: test-and-build and verify passed; Supabase Preview skipped. Merged as `6a359f3a`.
+- GitHub Pages: "Build and publish GitHub Pages" and "World 1 production verification" succeeded for `6a359f3a`.
+- Render World 1: no automatic deploy started within ~1 minute, so it was triggered by API (`dep-dcav9lp7lnhs73d01qkg`); `/healthz` returns `ok: true`, build `6a359f3acafb`.
+
+## 2026-12-07T00:25Z — World map: no square round Noreldin, Casindora drawn in full, wilds gates spread out
+- Square round Noreldin: the map's gold frame and compass were painted before Casindora's sea was laid over the east part, so the frame survived only round Noreldin, and the sea faded to parchment at the edge of Noreldin's grid. The sea now carries on past the grid (src/world/playmap.js) and the frame is drawn round the whole map after Casindora is painted (framePlaymapCanvas).
+- Casindora looked unfinished: only rough biome blobs were drawn until a tile had been walked. The whole continent is now sampled from the terrain generator in idle slices (casMapRaster, World.paintCasindoraMap), with rivers, lava and roads stroked on top, Falenstine's country feathered in, and the continent's name, holds, towns and landmarks lettered (src/ui/hud.js).
+- Monster Gates: five of the six gates round Falenstine moved onto new level pads across Casindora (src/data/casindora.js gateSite): Briarheart to the western forest, the Sunken Belfry to the east coast south of Gullhaven, the Thunderhold Aerie to the peaks east of Glasmere, the Drowned Fen to the south-west marsh, the Last Sheaf to the far eastern meadows. The Antlered Barrow (lowest level) stays on Wyndmere Moor. Quest text, den banners and bestiary habitats name the new places; the old yards and Tithe Lane are removed. World 1 reads the same data for its landings.
+- Verification: full suite 1397/1397 (ten den/gear tests updated to the new sites), server npm test passed, vite build ok, smoke ok. Browser (dev server, Playwright + swiftshader): map before/after in agent-logs/worldmap-shots/; each of the five gates visited, ground height equals the gate's base, no page errors.
+- Not verified: walking the full road route to each gate by hand, entering each den from its new gate in the browser (landing acceptance is covered by tests), frame rate, a real phone.
+- Commit: see git log. Not deployed (World 1 needs a redeploy with it: gate landings moved).
+
+## 2026-12-07T01:04Z — Forge (smithing) menu: one filtered list; everything within Smithing shows and can be forged
+- Found: (1) monster gear showed as "???" and could not be forged until the hunter had met the monster, even with the Smithing level; (2) the Leather Quiver (Smithing 15) is forgeable but was in no tab; (3) 25 monster icons in a side-scrolling strip and three tabs made it slow to find anything.
+- Changed (src/ui/forge.js, src/style.css): one list of every forgeable piece plus arrowheads. Category chips (All / Armor / Weapons / Arrowheads, with how many are ready to forge); filters for search, kind (every armor slot and weapon kind, only kinds the hunter can make), source (metal, monster gear, legendary) with a monster picker, show (all I can make / ready to forge / not forged yet) and order (ready first by default, level, damage/defense, name). Cards show their Smithing level, kind and stat; 48 at a time with "Show more". Header shows Smithing XP to the next level, how many pieces are ready, and how many open at the next level. Filters are kept while the game runs. The monster-met gate is gone from the forge: every piece at or below the hunter's Smithing shows and forges.
+- Tests: new tests/forge-menu.test.js; tests/smithing-levels.test.js pattern updated.
+- Verification: full suite 1401/1401, server npm test 156/156, vite build ok, smoke ok. Browser (Playwright + swiftshader, Smithing 60): 209 pieces listed, 34 ready; monster source 156, monster+ready 8; quiver found by search; forged a piece from the list (crafted 2 -> 3, ready 34 -> 33); phone layout at 390x844; no page errors. Screenshots in agent-logs/forge-shots/.
+- Not verified: frame cost on a real phone; search under software rendering lags while thumbnails redraw (settles correctly).
+- Commit: see git log. Not deployed (client only).
+
+## 2026-12-07 UTC — Bows move to Fletching; new arrow models
+
+- Task: take bows out of the smithing (forge) menu, make them at the Fletching menu along with arrows, and greatly improve the arrow 3D render.
+- Short and long bows (26, all monster gear) are gone from the forge list and its Kind filter. Crossbows stay at the forge.
+- New `src/data/bowyer.js`: `isFletchedBow`, `craftSkillOf`, `craftSkillLabel`, `bowXp`. Progress `smithKnown` / `canCraft` / `craftLock` / `craft` use the Fletching level for bows (`fletch:N` lock) and pay Fletching XP (`10 + 2 x level` when a bow has no own figure). The `reqSmith` field name is kept, so admin overrides and saves are unchanged. No save-format change.
+- Fletching menu now has Arrows and Bows tabs. Bows tab: Kind / Source / Show filters, cards with level badges, an "N more · Next at Fletching X" card, a detail with the 3D viewer, recipe, XP, a timed Make button and Equip. The catalog says "Make at the Fletching menu" for bows.
+- Flying arrow (`src/systems/arrowMesh.js`): one merged mesh with vertex colours. It has a round shaft, cresting bands, a socketed leaf broadhead with honed edges, spine and barbs, three vanes (cock feather in the shot colour) and a split nock. In flight it pitches with its path, follows homing turns and spins about the shaft.
+- Bag/menu arrow (voxel, every metal): a longer, slimmer model with a grained shaft, cresting, a red cock feather and cream hens, a dark nock, and a metal-tinted barbed leaf head.
+- Verification: `node --test tests/*.js server/tests/*.test.js` gave 1411 pass, 0 fail (new tests/bow-fletching.test.js; forge-menu and smithing-levels updated). `cd server && npm test` gave 156 pass. `npx vite build` ok. `node server/scripts/smoke.mjs` ok.
+- Browser (local World 1):
+  - Fletching 60 showed 7 bows, 1 ready. Made the Scalebound Shortbow: crafted, +58 Fletching XP, Smithing XP unchanged.
+  - Forge Kind list has no short or long bows; a "bow" search shows only the 15 crossbows.
+  - Real arrow shots fly and aim (pitch and yaw) with no console errors.
+  - Screenshots checked: arrow shelf, arrow viewer, flight close-up.
+- Not published. Client only; no World 1 redeploy needed for this part.
+
+## 2026-12-07T05:20Z — World map: zoom into the real world, names in their places, every map function checked
+- Task: let the player zoom the world map in until it shows the world tiles as they really are; check every place name sits on its place; make sure every world map function works.
+- Zoom: world map up to 48x (den/rift maps 10x). From about 1.5 screen px per world unit the map fades into real top-down photographs of the world (src/ui/mapDetail.js, src/world/mapPhoto.js): 160-unit squares first, 40-unit squares close in, nearest the middle first, made between frames while the map is open, cached (80). Photos are taken at noon with no sky, fog, hunters or monsters.
+- Casindora tiles nobody has walked to yet are built for the photo only (src/world/mapCasPreview.js: real terrain, water, rivers and dressing, about 0.4 s a tile, 12 kept), then thrown away; the live world is not touched. Open sea is painted (src/world/mapGround.js).
+- Names: labels keep their place at every zoom (scaled from their anchor, laid out again as the zoom changes); smaller names appear as you zoom in, including 24 new minor Casindora names. Corrected positions: Oakhollow, Monster Gate, Greyrock Pit, Tobin's Farm, Mirrormere, Darksycle Cave, the Oasis, Durnhal Hold, Sunwell, Falenstine's hamlet, farms, inn, shrine and castle, Noreldin farm marks. A test checks every Casindora name against the continent plan.
+- Also fixed: Falenstine tower roofs rendered black (a palette passed where a colour was expected); they are shingled now.
+- Late fix: at deep zoom the browser rounded each photo square to a whole map pixel before zooming, opening 48-px green strips between squares and shifting them up to ~2.7 world units. Squares are now laid out in screen pixels on a counter-scaled layer.
+- Verification: `node --test --test-timeout=60000 tests/*.js server/tests/*.test.js` 1421/1421 (new tests/world-map-zoom.test.js, 10 tests; mg-hud-layout updated). `cd server && npm test` 156/156. `npx vite build` ok. `node server/scripts/smoke.mjs` ok.
+- Browser (dev server + local World 1, Playwright + swiftshader), no page errors in any run:
+  - +/− buttons (1 -> 1.6 -> 1, minus disabled at 1, plus disabled at max), wheel zooms about the cursor, drag pans, double-click doubles and returns to 1 at max zoom.
+  - L hides and shows names; the player pin follows the hunter; 12 gate pins; closing the map stops the photo work; reopening starts at 1x.
+  - Phone (844x390): two-finger pinch to 6x and one-finger pan work.
+  - Darksycle Den map: max 10x, no photo layer, cave names shown.
+  - Close-up over Oakhollow: names on the town, pit and farm; photos move with drag; no seams at 48x.
+  - Screenshots: agent-logs/worldmap-zoom-shots/.
+- Not verified: a real phone or GPU (headless software rendering takes ~5 s per photo square; a real GPU should be far faster); river water looks pale from straight above (left as is). Core loop (move/attack/evade/quests/village) not re-played by hand this round; the only change outside the map is one guarded call in the render loop that runs only while the map is open.
+- Commit: see git log. Not deployed (client only).
 
 ## 2026-12-07 UTC — Guild master can see, add, and remove World 1 spawn points
 - The ledger has a Spawns tab (rail and dashboard card) for a guild master. It lists every World 1 post and draws them on a map. Clicking empty ground chooses a spot; Add spawn point creates a `custom_` post; Delete removes a built-in post or an added one. The only post of a monster type asks before it is removed.
 - Edits live on the existing balance document as `spawns: { remove, add }`. An empty edit is omitted, so older documents stay the same shape. World 1 applies them on its next balance read (within a minute): removed posts leave the live list, added posts join it, and a second read with the same edit does not duplicate them. Rift monsters are left alone. Solo roaming packs are unchanged; the tab says so.
 - Out-of-range coordinates are dropped rather than clamped to the world edge. Caps: 800 removals, 200 additions.
 - Verification: `npm test` 1405/1405; `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok. The guild-master screen was not opened in a browser (it needs a master login). No new table.
+
+## 2026-12-07 UTC — Spawn map zooms
+- The Spawns tab map scrolls to zoom toward the cursor, drags to pan, and has Zoom in, Zoom out, and Fit. The closest view is 16 world units across. A grid tightens as you zoom, and the line above the map shows the cursor's exact X and Z.
+- A click still sets the new point, and that point stays under the cursor while zooming. Filtering by zone, monster, or search frames those posts. Saving and the balance document are unchanged.
+- Verification: `npm test` 1406/1406; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login).
 ## 2026-12-06 UTC — Published: PR #456 (legendary swords, bars in monster gear, essence enchanting, World 1 join fix)
 - User: "Merge and publish all updates".
 - Merged latest `main` (#455, Noreldin environment pass) into `ccr-80cef709-3xdis5` first; only the two agent logs conflicted (both sides kept). On the merged tree: `npm test` 1381/1381, `cd server && npm test` 153/153, `npm run test:persistence` 41/41 (after `npm ci --prefix server/persistence`), `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0.
@@ -2335,6 +2460,79 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Not checked: the charter was viewed as a scene only (both directions); its booked flow from the captain's dock was not walked in the browser. Not viewed at night or on a phone. No persistence change.
 - Commit pushed to `ccr-80cef709-3xdis5`. Not merged or published. Client-only: no World 1 deploy needed.
 
+## 2026-12-07 UTC — Spawn map shows the land
+- The Spawns tab was a dark panel with gold dots, so it did not read as a map. It now paints Noreldin, Casindora, and the three dens (Durnhal Deeps, Falenstine Sewers, Copperhold Deep Mine) in world coordinates. North is up, the same way as the game map: the top of the picture is low world z.
+- Zoom, pan, the grid, the cursor readout, and click-to-place stay. Choosing a point that is off the current view centers it. The balance document and World 1 are unchanged.
+- Critic note, not applied: the previous map tests checked zoom math and button labels, which let a blank panel ship. The new test checks that Oakhollow paints as land, open water stays blue, and the Deeps are drawn. No rule change.
+- Verification: `npm test` 1407/1407; `npm run build` ok. The guild-master screen was not opened in a browser (it needs a master login). The land picture itself was rendered from the chart painter.
+
+## 2026-12-07T05:48Z — Published PR #466 (world map zoom, boat crossings, bows at Fletching, forge list, Casindora gates)
+- The user asked to publish this branch "and the boat update". The boat update was branch ccr-80cef709-3xdis5 (commit 1ebaf7d5, "Boat crossings show the hunter sailing a ship, with a route progress bar"), never opened as a PR; merged into this branch.
+- Before merge, on the combined code: full suite 1434/1434, server 157/157, vite build ok, smoke ok, browser map-controls rerun with no page errors. CI on a73ca1b1: test-and-build, verify, verify-xp-persistence all success.
+- Merged as 3d4a2b24. GitHub Pages: "Build and publish GitHub Pages" success; gh-pages head 5c53a984 "Publish Monster Gate 3d4a2b2...". World 1 production verification workflow success.
+- World 1 (Render): deploy dep-dcb4gg8u01pc73f5scug triggered; /healthz reports build 3d4a2b244668, ok:true.
+- Not verified: the live site from this sandbox (monstergate.online is not reachable from here); boat crossing not replayed by me (verified in its own session).
+
+## 2026-12-07T08:12Z — Ground blends across tile borders on both continents (world and map)
+- User: "Use the world map to go over both continents and blend all of the environment better you can still see how there are square color differences".
+- Noreldin and Falenstine: new `src/world/landBlend.js`. Each land keeps its own data. A drawn copy (`land.look`) blends ground across every tile border: the same ground shades into the other side's colour over 48 cells; different loose ground (grass, snow, sand, ash...) meets on a line that wanders up to 34 cells either side, with a scatter across it. Terrain meshes and map paint use the copy. Casindora tiles streamed in later blend one-sided into Falenstine. The choice depends only on world position, so every player sees the same thing.
+- Casindora generator (`casindoraTerrain.js`): the surface biome is now picked from the existing height mix by patchy noise, so biomes meet in a ragged band instead of on near-straight lines, and Casindora fades to meadow within 56 cells of Falenstine (its dirt used to stop on a line there). Heights are unchanged, so coasts, water, paths and fishing spots stay put.
+- Falenstine coast water: a thin white foam line ran down the sea at Falenstine's west edge, because cells past its edge on Casindora counted as dry land. They now read the Casindora tile type (sea or land). This line was already there before this task.
+- `ring.js` desert-to-woodland ecotone: the straight dirt band's depth now wanders along the border.
+- Verification: full suite `node --test tests/*.js server/tests/*.test.js` 1439/1439 (5 new in `tests/land-blend.test.js`; `world-map-zoom` source check updated for the blended preview); `npx vite build` ok; `cd server && npm test` 157/157; `node server/scripts/smoke.mjs` ok. Browser (local World 1, software renderer): full map dumped before and after, 3D map photos before and after at the Falenstine west edge, the south Falenstine sea, and the volcano/snow border; core keys (move W, attack J, evade Space, menus, key rebinding) work with no page errors. Water build time is unchanged (3.6 s before, 3.2 s after in this browser).
+- Screenshots: `agent-logs/blend-shots/`.
+- Not done (pre-existing): tree density still changes at some tile lines (trees are placed per tile); pale-blue lines along two Casindora tile edges north of Falenstine (x 2304 and z -432), present before this change; Falenstine's east coast is a straight cut; the Dawnspire plaza and Hellspire square are built features. Quest progress was not replayed in the browser; quest tests pass in the suite.
+- Client-only: no World 1 server deploy needed. Not yet published.
+## 2026-12-07 UTC — Spawn map close ground
+- Zoomed in, the spawn map was a few stretched biome pixels, and a wide panel stretched north-south differently from east-west. The view now matches the panel, so one step across is one step down.
+- Once the view is closer than the continent chart, it repaints that ground. Casindora uses the real cells (roads, rivers, lava). The dens use their floor plans. Other land is sampled per pixel. Closer than 40 world units, the grid is every 1 unit. Clicks are read from the picture itself.
+- A view wider than 420 world units stays on the continent chart and does not build ground tiles.
+- Verification: `npm test` 1435/1435; `npm run build` ok. The guild-master screen was not opened in a browser. A close render of one Casindora tile shows the river and the roads.
+
+## 2026-12-07 UTC — Grandiose arsenal check on the spawn-map CI
+- World 1 verify failed once on `close attacks` in `tests/grandiose-ai.test.js`. His picks are random. The test now uses the first of three fights that shows the arsenal. Local runs passed three times.
+
+## 2026-12-07 UTC — Ten hunt-feel passes on systems that already exist
+- Swings keep an early follow-up press. Holding attack continues the combo. A dodge can queue the next swing, including by holding attack through the roll.
+- A swing, evade, or block with no stamina says so. An empty melee swing kicks dust. Falling landings nudge the camera. Wading has a footstep.
+- Damage numbers stack. Health pulses under 28%. The camera shortens when a ridge would swallow it. Loot is taken from a little farther. The minimap marks the current visit or talk step. Toasts stay up for the time they were given (they had been cut to 1.5s).
+- Verification: `npm test` 1445/1445; `npm run build` ok; `node server/scripts/smoke.mjs` ok. No browser hunt was driven, so the feel of the camera and the combo was not watched in play.
+
+## 2026-12-07 UTC — Published PR #469 (ground blends across tile borders)
+- User: "Publish".
+- Merged latest `main` (#467, spawn map sharpening) into `ccr-81a4e261-p4hmfr` first; only the two agent logs conflicted (both sides kept). On the merged tree: full suite 1440/1440, `npx vite build` ok, `cd server && npm test` 157/157, `node server/scripts/smoke.mjs` ok.
+- PR #469 CI: test-and-build, verify, World 1 production verification, Verify pull requests all success (Supabase Preview skipped). Merged as `84870374`.
+- On `main` for `84870374`: "Build and publish GitHub Pages" success, gh-pages head `3bb9ecd9` "Publish Monster Gate 84870374..."; World 1 production verification success.
+- World 1 (Render): not redeployed; this change is client-only. `/healthz` ok:true, build `3d4a2b244668` (the server from PR #466, unchanged).
+- Not checked: monstergate.online itself was not loaded from this container.
+
+## 2026-12-07 UTC — Disenchant gear from the bag (cast, bar, World 1 effects)
+- User: no way to disenchant gear; right-click gear should offer Disenchant, which destroys it for essence by gear quality and gives Enchanting XP that grows with gear level. Then: it needs an animation and a loading bar like the other skills.
+- Bag right-click menu on a gear piece: Equip/Unequip, Disenchant, Drop. The first Disenchant click turns into a red "Destroy <name>" confirm and shows the gear level, the essence it can give and the XP. Worn pieces show "Disenchant (take it off first)", disabled.
+- Disenchanting runs behind the same timed action bar as smithing and burying bones ("Disenchanting <name> · 0/1", 3 s). The hunter kneels with cupped hands; motes in the essence grade's colours spiral into the hands; when the bar fills the piece breaks in a flash, ring and burst of those colours, then a toast lists the essence and XP. Moving, attacking, rolling or fainting stops it and keeps the piece.
+- Rules unchanged: quality is gear level (`gearLevel`), grade Faint 1–19, Lesser 20–39, Greater 40–59, Radiant 60–79, Celestial 80+; XP `round(4 + level*1.2)`; `Progress.disenchant` grants both.
+- World 1: the pose rides the existing hunter act sync (`castAnim` disenchant1..5); the break burst is a new `hunter_fx` kind `disen` (shared `src/net/hunterFx.js`, so the World 1 server needs a redeploy for it to relay). No persistence or DB change.
+- Files: `src/systems/disenchantFx.js` (new), `src/data/disenchant.js`, `src/entities/skillPoses.js`, `src/entities/player.js`, `src/entities/remote.js`, `src/net/hunterFx.js`, `src/net/remoteFx.js`, `src/main.js`, `src/ui/bag.js`, `src/style.css`, `tests/disenchant-cast.test.js` (new).
+- Verification: full suite `node --test tests/*.js server/tests/*.test.js` 1456/1456; `npx vite build` ok; `cd server && npm test` 157/157; `node server/scripts/smoke.mjs` ok. Browser, two hunters on local World 1: Alpha's menu ["Equip","Disenchant","Drop"], confirm text "Level 49 gear ... 1-2 Greater Essence and 0-3 Lesser Essence, and 63 Enchanting XP"; bar 47% at 1.4 s and 97% at 2.9 s; after it the scythe was gone, Alpha had Greater 1 and Lesser 1 and 63 Enchanting XP; Beta saw Alpha in `disenchant3` and received the `disen` burst (ring and blue sparks in the screenshot); walking during a second disenchant stopped it and kept the piece; no page errors on either. Core loop on World 1: move, attack, evade, menus, quests and talking to Mira all ok. Screenshots in `agent-logs/disenchant-shots/`.
+- Not checked: a real GPU or phone; the kneel pose is small from the default camera height.
+- Commit and push: see git log on `ccr-81a4e261-p4hmfr`. Not published (no PR yet).
+## 2026-12-07 UTC — Forge menu is easier to move through
+- Choosing a piece, forging, or Show more rebuilt the whole panel and put the list back at the top. The list now stays where it was. A real filter or search change still starts at the top, and the chosen card is pulled into view if it would sit outside the list.
+- Armor and Weapons show their kinds as chips (Helms, Chest, swords, and the rest) instead of one long Kind menu. All still opens on search, source, show, and order. Ready now switches the list to what can be forged right now. Clear sits in the filter bar whenever a filter is not the default. Arrow keys move through the cards while the forge is open, and they do not also walk the hunter. The line under the filters names the view (Armor · 48 of 315).
+- An empty filter used to say the piece was locked behind a Smithing level. It now says nothing matches, and to clear the filters.
+- Recipes, Smithing levels, and what can be forged are unchanged. The Smithy (ore into bars) is unchanged.
+- Verification: `npm test` 1452/1452; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser, on the dev server with a debug hunt standing on the Greyrock anvil: Armor chips showed every armor kind, the list stayed at scroll 240 when a card was picked, ArrowRight moved the selection from Dragonite Helm to Rune Shield, Ready now set Show to ready, and Clear returned to All.
+
+## 2026-12-07 UTC — Fishing stays on the spot and says what it is doing
+- A World 1 catch used to put the rod away. The hunter now stays and casts again once the swim has settled and come back.
+- The spot names the cast, the waiting float, the twitch, the haul, and an empty net or a slipped hook, instead of only "Move to stop". A nibble has a small plip, and a bite nudges the camera.
+- The prompt offers only fish this hunter can take, and names the net or reel they still need.
+- Verification: `npm test` 1453/1453; `npm run build` ok; smoke ok. A live fishing session was not driven in a browser.
+- The live site was still the old client: a World 1 catch called `cancel()` and put the rod away. That stay-on-spot change had not been merged. A bite while the spot is down now waits for it to come back instead of stopping.
+
+## 2026-12-07 UTC — Desktop chat resizes from the corner
+- On a desktop layout the chat has a grip on the top-right corner. Dragging it right or up makes the box wider and the log taller; dragging back shrinks it, not past the usual 200×112 log. The size is kept in `mg-chat-size`. Phones (`body.touch`) keep the fixed chat.
+- Verification: `npm test` 1465/1465; `node --test tests/chat-resize.test.js` 4/4 after the grip styling; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser, debug hunt at Oakhollow with the chat open: the log started at 320×112 showing 4 lines, a drag of the corner made it 489×283 showing 8 lines, the cursor was nesw-resize, and `localStorage` saved `{"w":489,"h":283}`. No page errors. Screenshot `/opt/cursor/artifacts/chat-resize.png`.
 ## 2026-12-07 UTC — Detailed potion bottles; bone burying animation on every screen
 - User: "Improve the visual of the potions add more detail and make look more realistic. Also we need to make the bone burying animation".
 - Potions (`src/world/potionModels.js`): each potion has its own bottle — round red flask, tall blue teardrop (wax-sealed), wide orange flask, square purple apothecary bottle with a paper label, gilded gold flask with collar, set gem and wax seal. Liquid is shaded dark to bright with a lit surface and bubbles; corks, cords and a glass highlight. In the hand the bottle sits inside a see-through glass shell; as a carried/dropped good its glass is painted as tinted voxels. New bag icons for all five; market potion shelves show little corked bottles. Same models on every screen (built by the shared code).
@@ -2356,3 +2554,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - `ingot(metal)` in `src/world/gatherModels.js` replaces the plain box for all nine bars: a tapered, bevelled ingot (wide foot, narrower top, sloped ends) with a poured top face (grain and shrink pits), sides darkening to the foot with a band of reflected light, bright rims, and the smith's stamp sunk in the top with a raised mark. Rune bars glow in the stamp; dragonite smoulders through cracks. Same size as before (about 1 m long). Used everywhere bars are drawn: bag/menu thumbnails, the smithy and forge, carried and dropped goods.
 - Verification: `npm test` 1421/1421 (new `tests/ingots.test.js`); `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. All nine bars rendered in a browser page and reviewed.
 - Not checked: the bars were not viewed inside the bag/forge menus in the game (thumbnails come from the same model).
+
+## 2026-12-08 UTC — Publishing: merge of latest main into the branch
+- User: "Publish".
+- Merged `origin/main` (`dbfe067c`, 30 commits incl. the forge list rework #471, disenchant #472, fainted-hunter rules #478–#481) into `ccr-80cef709-3xdis5`. Conflicts: agent logs (both kept); `src/main.js` (`onPlayerDeath` keeps both `cancelStationJob` and `cancelDisenchant`); `src/ui/forge.js` and `src/ui/smithy.js` (main's new forge list kept, its queue routed through `Game.runStationJob`, with main's fainted-hunter guard). `tests/…` "crafting and enchanting do not start while defeated" now pins `game.player?.dead || game.stationJob` in the smithy.
+- On the merged tree: `npm test` 1509/1509, `cd server && npm test` 186/186, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0. Browser re-run (two hunters, local World 1): anvil job continued with the forge menu closed and Bea saw `smith` with the hammer; smelting continued at 7/30 with the menu closed and Bea saw `smelt`; walking off stopped it.

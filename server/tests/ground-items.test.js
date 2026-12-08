@@ -35,6 +35,23 @@ const stateOf = async (srv, h) => (await srv.persist.loadCharacter(h.record())).
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const give = (srv, h, kind, id, amount, tag) => srv.persist.grantOnce({ rewardId: `test:${tag}:${h.id}`, userId: h.record(), kind, id, amount });
 
+test('a defeated hunter cannot pick a stack up', async () => {
+  const { srv, ann } = await hunters();
+  try {
+    await give(srv, ann, 'good', 'bones', 2, 'down');
+    const r = await ann.ask('ground_drop', { kind: 'good', item: 'bones', qty: 1 });
+    assert.equal(r.ok, true);
+    ann.session.hp = 0;
+    const got = await ann.ask('ground_take', { ground_id: r.ground_id });
+    assert.equal(got.ok, false);
+    assert.equal(got.code, 'ground_dead');
+    assert.equal(srv.world.ground.items.has(r.ground_id), true);
+    ann.ws.close();
+  } finally {
+    await srv.close();
+  }
+});
+
 test('a stack dropped from the bag leaves the record, lies on every screen nearby, and one other hunter takes it', async () => {
   const { srv, ann, bea } = await hunters();
   try {

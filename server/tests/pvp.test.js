@@ -27,6 +27,28 @@ function collect(ws) {
   return frames;
 }
 
+test('an unanswered Colosseum ready check expires on the world tick', async () => {
+  await withWorld(async (srv, connect) => {
+    const a = await connect(), b = await connect();
+    const aFrames = collect(a), bFrames = collect(b);
+    const wa = await hello(a, 'ann', { name: 'Ann' });
+    const wb = await hello(b, 'bea', { name: 'Bea' });
+    a.send(JSON.stringify({ v: 1, type: 'pvp_queue', mode: '1v1' }));
+    b.send(JSON.stringify({ v: 1, type: 'pvp_queue', mode: '1v1' }));
+    await waitUntil(() => aFrames.some(m => m.type === 'pvp_match_found') && bFrames.some(m => m.type === 'pvp_match_found'));
+    const proposal = srv.world.pvp.proposals.values().next().value;
+    proposal.expiresAt = 0;
+    srv.world.tick();
+    await waitUntil(() => aFrames.some(m => m.type === 'pvp_queue' && m.status === 'cancelled')
+      && bFrames.some(m => m.type === 'pvp_queue' && m.status === 'cancelled'));
+    const pa = srv.world.players.get(wa.you.id);
+    const pb = srv.world.players.get(wb.you.id);
+    assert.equal(pa.pvpProposalId, null);
+    assert.equal(pb.pvpQueued, null);
+    assert.equal(srv.world.pvp.proposals.size, 0);
+  });
+});
+
 test('Colosseum pairs solo hunters, applies server damage, and restores their return poses', async () => {
   let roll = 0;
   await withWorld(async (srv, connect) => {

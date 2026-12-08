@@ -187,6 +187,7 @@ export function createPvpRuntime(world, opts = {}) {
       releaseProposal(proposal, 'A fighter declined the match. Queue again when ready.');
       return false;
     }
+    if (session.hp <= 0) throw new ProtocolError('pvp_confirm', 'Recover before you accept the match.');
     proposal.accepted.add(session.id);
     const accepted = proposal.accepted.size;
     for (const id of proposal.players) {
@@ -196,7 +197,7 @@ export function createPvpRuntime(world, opts = {}) {
     if (accepted !== proposal.players.length) return true;
     const valid = proposal.teams.every((group) => {
       const members = group.map((id) => live(world, id));
-      if (members.some((p) => !p || p.pvpQueued !== proposal.mode || p.pvpProposalId !== proposal.id || p.pvpMatchId || p.riftRunId)) return false;
+      if (members.some((p) => !p || p.hp <= 0 || p.pvpQueued !== proposal.mode || p.pvpProposalId !== proposal.id || p.pvpMatchId || p.riftRunId)) return false;
       try {
         const current = teamFor(proposal.mode, members[0]);
         return current.length === group.length && current.every((p) => group.includes(p.id));

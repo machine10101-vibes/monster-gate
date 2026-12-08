@@ -1,7 +1,8 @@
 import { FALENSTINE } from './falenstine.js';
+import { gateSite } from './casindora.js';
 
 /**
- * The Thunderhold Aerie: the lair of Skyrend, the Tempest Gryphon, inside the chalk cliffs under Highreach Downs
+ * The Thunderhold Aerie: the lair of Skyrend, the Tempest Gryphon, inside the chalk cliffs under Thunderhold Shelf
  * (the north-west tile of the Falenstine Marches), reached through the monster gate on the open down there. Shared
  * by the client's den builder and the World 1 server, which needs the region, the landing spots and the monster
  * posts but cannot import the world builder.
@@ -12,14 +13,16 @@ import { FALENSTINE } from './falenstine.js';
  * open-roofed nest arena under a churning storm sky, ringed with chalk spires. Skyrend waits before its great nest
  * at the far end.
  */
-const LX = -46;
-const LZ = -214;
+/** The gate stands out in Casindora's wilds (src/data/casindora.js, GATE_SITES), given here from Falenstine's corner. */
+const SITE = gateSite('aerie');
+const LX = SITE.x - FALENSTINE.ox;
+const LZ = SITE.z - FALENSTINE.oz;
 const OX = 1600;
 const OZ = 1200;
 
 export const SKYREND_DEN = {
   name: 'The Thunderhold Aerie',
-  banner: ['Beneath Highreach Downs', 'The Thunderhold Aerie'],
+  banner: ['Beneath Thunderhold Shelf', 'The Thunderhold Aerie'],
   ox: OX,
   oz: OZ,
   w: 90,
@@ -56,16 +59,18 @@ export const SKYREND_DEN = {
     [OX + 43, OZ + 72], [OX + 48, OZ + 72],
   ],
   /**
-   * The rune gate on the open down of Highreach Downs, the north-west tile of the Falenstine Marches, beside a
+   * The rune gate on the open down of Thunderhold Shelf, the north-west tile of the Falenstine Marches, beside a
    * lightning-split dead oak. It faces east, down the slope; a hunter lands in front of it, on that side, when they
    * leave the aerie.
    */
   outer: {
     local: { x: LX, z: LZ },
-    gate: { x: FALENSTINE.ox + LX, z: FALENSTINE.oz + LZ, yaw: Math.PI / 2 },
-    landing: { x: FALENSTINE.ox + LX + 3.4, z: FALENSTINE.oz + LZ },
+    /** The level ground the gate stands on. */
+    y: SITE.y,
+    gate: { x: SITE.x, z: SITE.z, yaw: Math.PI / 2 },
+    landing: { x: SITE.x + 3.4, z: SITE.z },
     /** The lightning-split oak just behind the gate (world). */
-    oak: { x: FALENSTINE.ox + LX - 8, z: FALENSTINE.oz + LZ + 3 },
+    oak: { x: SITE.x - 8, z: SITE.z + 3 },
   },
   /** The hunter level the aerie is meant for. */
   level: 90,

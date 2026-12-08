@@ -1144,7 +1144,33 @@ function crossbow(T, style, after = null) {
   if (style === 'dark') for (let z = 24; z < 56; z += 4) c.set(-1, 3, z, T.glow, true);
   else if (budge) for (let z = 26; z < 56; z += 6) c.set(-1, 3, z, T.glow, true);
   if (after) after(c);
-  return c.done();
+  // Half-size samples preserve the original world scale and authored decorations.
+  const fine = ctx();
+  const motif = ((T.guardHi ^ T.blade) >>> 0) % 5;
+  c.each((x,y,z,color,lit) => {
+    const top = !c.has(x,y+1,z);
+    for(let i=0;i<2;i++) for(let j=0;j<2;j++) for(let k=0;k<2;k++){
+      const X=2*x+i,Y=2*y+j,Z=2*z+k;
+      let tint=color;
+      if(!lit){
+        const grain=Math.sin(X*4+Y*2+Z*.12+Math.sin(Z*.23));
+        const rim=top && j && !c.has(x+(i?1:-1),y,z);
+        tint=shade(color,(rim?1.13:1)+grain*.042);
+        // Paired engraved borders, with a repeating enamel diamond.
+        if(Math.abs(X+.5)===3.5 && z>=16 && z<55 && y<=1 && y>=-1 &&
+           !c.has(x+(i?1:-1),y,z)){
+          const pitch=10+2*motif;
+          const d=Math.abs(Z%pitch-pitch/2)+Math.abs(Y);
+          if(Y===-2 || Y===3 || d===2) tint=T.guardHi ?? color;
+          else if(d<2) tint=T.glow ?? T.edge ?? color;
+        }
+      }
+      fine.set(X,Y,Z,tint,lit);
+    }
+  });
+  const model=fine.done();
+  model.size=WEAPON_SIZE/2;
+  return model;
 }
 
 function carvingKnife() {

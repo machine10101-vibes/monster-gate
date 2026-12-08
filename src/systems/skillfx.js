@@ -4,6 +4,7 @@ import { actorDice, actorEvents, clockEvents, sparkDice } from '../engine/sparkD
 import { diceBox } from '../engine/diceBox.js';
 import { worldSeconds } from '../world/worldClock.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
+import { aimArrow, buildArrowMesh } from './arrowMesh.js';
 
 const TAU = Math.PI * 2;
 // Every effect here rolls dice every World 1 screen agrees on (src/engine/sparkDice.js), never its own Math.random:
@@ -82,23 +83,7 @@ export function buildProjectileMesh(o) {
   const st = STYLES[o.skill] || STYLES[o.kind] || STYLES.arrow;
   const g = new THREE.Group();
   const kind = o.kind;
-  if (st.arrow) {
-    const a = st.arrow;
-    const th = a.thick || 1;
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.05 * th, 0.05 * th, 0.62), new THREE.MeshBasicMaterial({ color: 0xc89a5c }));
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.1 * th, 0.1 * th, 0.15), new THREE.MeshBasicMaterial({ color: a.tip }));
-    tip.position.z = 0.37;
-    const tip2 = new THREE.Mesh(new THREE.BoxGeometry(0.05 * th, 0.05 * th, 0.08), new THREE.MeshBasicMaterial({ color: a.tip }));
-    tip2.position.z = 0.45;
-    g.add(shaft, tip, tip2);
-    for (let i = 0; i < 2; i++) {
-      const f = new THREE.Mesh(new THREE.BoxGeometry(0.16 * th, 0.015, 0.16), new THREE.MeshBasicMaterial({ color: a.fletch }));
-      f.position.z = -0.27;
-      f.rotation.z = i * Math.PI * 0.5;
-      g.add(f);
-    }
-    return g;
-  }
+  if (st.arrow) return buildArrowMesh(st.arrow);
   if (kind === 'stone') {
     g.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), new THREE.MeshBasicMaterial({ color: 0xa9a9b2 })));
     return g;
@@ -180,6 +165,8 @@ export function tickProjectile(game, p, dt) {
   if (!st) return;
   const vfx = game.vfx;
   const m = p.mesh.position;
+  // An arrow noses along its flight path, dipping as it falls, and turns about its shaft.
+  if (st.arrow && p.mesh.rotation.order === 'YXZ') aimArrow(p.mesh, p.vx, p.vy, p.vz, p.age);
   if (st.hammer) {
     const tumble = p.mesh.getObjectByName('tumble');
     if (tumble) tumble.rotation.x = p.age * 16;

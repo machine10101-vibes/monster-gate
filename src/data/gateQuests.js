@@ -91,30 +91,30 @@ export const GATE_QUESTS = [
     giver: 'Mira',
     requires: ['ironhide'],
     minLevel: 85,
-    blurb: 'A black gate has risen on Greywatch Strand, where the East Road ends above the sea, and a bell rings under the shore at low tide.',
+    blurb: 'A black gate has risen on Wreckers Strand on the east coast of Casindora, south of Gullhaven, and a bell rings under the shore at low tide.',
     opening:
-      'Fishermen of the Falenstine coast will not put out from Greywatch Strand. At every low tide a bell tolls under their feet, and their lanterns, helmets and jars walk off down the beach on crab legs.',
+      'Fishermen of the east coast will not put out from Wreckers Strand. At every low tide a bell tolls under their feet, and their lanterns, helmets and jars walk off down the beach on crab legs.',
     steps: [
       {
         id: 'belfry-ask',
         kind: 'talk',
         npc: 'guild',
-        objective: 'Speak with Mira about the gate on Greywatch Strand',
+        objective: 'Speak with Mira about the gate on Wreckers Strand',
         lines: [
-          'A Monster Gate has come up on Greywatch Strand, at the end of the East Road past Falenstine. Under the shore there is a sea cave, and in it a church the sea took three hundred years ago, bell tower and all.',
+          'A Monster Gate has come up on Wreckers Strand, on the east coast of Casindora south of Gullhaven. Under the shore there is a sea cave, and in it a church the sea took three hundred years ago, bell tower and all.',
           'The tower did not stay put. Something crawled into it. A hermit crab the size of a chapel, wearing the belfry for a shell. The coast people call it the Bellwarden.',
           'Its bell still rings. When it tolls, the sound comes off it in rings you can see, and they throw a grown hunter off their feet. It slams with one great claw, cuts with the other, rides the tide at you and spits brine and barnacles. Hurt it badly and the windows light up and the floor starts to blow.',
           'The little ones, the Shellscuttlers, live in whatever the sea brings down: lanterns, old diving helmets, jars. They pinch and they spit. Mind the line on the ground.',
         ],
         journal:
-          'Mira says a Monster Gate has risen on Greywatch Strand, the east coast of the Falenstine Marches. Under it is a sea cave with a drowned church, and in the church Bellwarden, a giant hermit crab that has taken the church\'s bell tower for its shell.',
+          'Mira says a Monster Gate has risen on Wreckers Strand, on the east coast of Casindora south of Gullhaven. Under it is a sea cave with a drowned church, and in the church Bellwarden, a giant hermit crab that has taken the church\'s bell tower for its shell.',
       },
       {
         id: 'belfry-descend',
         kind: 'visit',
         spot: 'sunkenbelfry',
         radius: 32,
-        objective: 'Walk through the gate on Greywatch Strand and reach the drowned church of the Sunken Belfry',
+        objective: 'Walk through the gate on Wreckers Strand and reach the drowned church of the Sunken Belfry',
         journal:
           'The gate let me down into a tunnel of wet black rock that the tide still washes. Kelp, tide pools, the ribs of wrecked boats. It opened into a flooded church: pews half under the water, broken arches, and light coming in through an arch in the sea wall.',
       },
@@ -147,7 +147,7 @@ export const GATE_QUESTS = [
           'Take its plate, its claws and the bell bronze to the forge. Tidetoll gear rings when it strikes. You will hear it.',
         ],
         journal:
-          'Mira wrote my name on the board beside the Greywatch gate. The forge can work Bellwarden\'s plate, claws and bell bronze into Bellwarden weapons and armour.',
+          'Mira wrote my name on the board beside the Wreckers Strand gate. The forge can work Bellwarden\'s plate, claws and bell bronze into Bellwarden weapons and armour.',
       },
     ],
   },
@@ -164,30 +164,30 @@ export const GATE_QUESTS = [
     giver: 'Mira',
     requires: ['ironhide'],
     minLevel: 80,
-    blurb: 'Woodcutters in Elmstead Wood have stopped coming home, and a black gate stands under the oldest elm in the Marches.',
+    blurb: 'Woodcutters in the Oldroot Forest have stopped coming home, and a black gate stands under the oldest elm in Casindora.',
     opening:
-      'The charcoal burners of Elmstead Wood have abandoned their camps. The last of them came into Falenstine with thorns in his boots and pollen in his hair, saying the wood had started to hunt.',
+      'The charcoal burners of the Oldroot Forest have abandoned their camps. The last of them came into Falenstine with thorns in his boots and pollen in his hair, saying the wood had started to hunt.',
     steps: [
       {
         id: 'briarheart-ask',
         kind: 'talk',
         npc: 'guild',
-        objective: 'Speak with Mira about the gate in Elmstead Wood',
+        objective: 'Speak with Mira about the gate in the Oldroot Forest',
         lines: [
-          'A Monster Gate has opened in a clearing of Elmstead Wood, north of Falenstine, right under the great elm the foresters never dared to fell. Brambles have grown round it overnight, thick as a man\'s arm.',
+          'A Monster Gate has opened in a clearing of the Oldroot Forest in western Casindora, off the Greenway north-east of Elandor, right under the great elm the foresters never dared to fell. Brambles have grown round it overnight, thick as a man\'s arm.',
           'The foresters have a story about that elm. A queen of the mantis kind went to ground among its roots when the world was young, and the tree grew through her. Bark for armour, briars for sinew, flowers for a crown. Velthra, they call her. The Briar Queen.',
           'She is quick for her size. She cuts with both scythes faster than you can count, drives one through you from a distance you will not believe, brings thorns up out of the ground and breathes pollen that leaves you choking and slow. When her wings open, she is about to leap.',
           'Wound her and her flowers turn the colour of blood. Then she does not stop. Bring back her scythes and her blooms. The forge has never worked living wood like hers.',
         ],
         journal:
-          'Mira says a Monster Gate has opened under the ancient elm in Elmstead Wood, the north of the Falenstine Marches. Beneath it lies Velthra, the Briar Queen, a mantis queen grown through by the elm and its brambles.',
+          'Mira says a Monster Gate has opened under the ancient elm in the Oldroot Forest, in western Casindora near Elandor. Beneath it lies Velthra, the Briar Queen, a mantis queen grown through by the elm and its brambles.',
       },
       {
         id: 'briarheart-descend',
         kind: 'visit',
         spot: 'briarhearthollow',
         radius: 32,
-        objective: 'Walk through the gate in Elmstead Wood and reach the great hollow under the elm',
+        objective: 'Walk through the gate in the Oldroot Forest and reach the great hollow under the elm',
         journal:
           'The gate let me out in a tunnel of roots under briar arches, lit by pools of glowing sap and giant fungi, with fireflies everywhere. It opened into a hollow inside the elm\'s root bowl, tall as a cathedral, with a shaft of green-gold light falling through the trunk onto a throne of thorns.',
       },
@@ -215,12 +215,12 @@ export const GATE_QUESTS = [
         npc: 'guild',
         objective: 'Return to Mira',
         lines: [
-          'The charcoal burners are going back into Elmstead Wood. They say the brambles round the gate have dropped their flowers.',
+          'The charcoal burners are going back into the Oldroot Forest. They say the brambles round the gate have dropped their flowers.',
           'The elm will grow her back. That is what it does. But the wood is quiet again, and now we know she can be cut down.',
           'Take her scythes, bark and blooms to the forge. Briarqueen gear is living wood, and it will want to keep growing.',
         ],
         journal:
-          'Mira wrote my name on the board beside the Elmstead gate. Velthra will grow back under the elm. The forge can work her scythes, bark and blooms into Briarqueen weapons and armour.',
+          'Mira wrote my name on the board beside the Oldroot gate. Velthra will grow back under the elm. The forge can work her scythes, bark and blooms into Briarqueen weapons and armour.',
       },
     ],
   },
@@ -237,30 +237,30 @@ export const GATE_QUESTS = [
     giver: 'Mira',
     requires: ['ironhide'],
     minLevel: 90,
-    blurb: 'Lightning keeps falling on the same oak on Highreach Downs, and the shepherds say it falls out of a clear sky.',
+    blurb: 'Lightning keeps falling on the same oak on Thunderhold Shelf, and the shepherds say it falls out of a clear sky.',
     opening:
-      'The drovers on Highreach Downs have brought their flocks down early. One of them came into Falenstine with his crook burnt black at the tip, swearing the thunder over the downs had a voice, and that it screamed like a hawk.',
+      'The drovers on Thunderhold Shelf have brought their flocks down early. One of them came into Falenstine with his crook burnt black at the tip, swearing the thunder over the downs had a voice, and that it screamed like a hawk.',
     steps: [
       {
         id: 'thunderhold-ask',
         kind: 'talk',
         npc: 'guild',
-        objective: 'Speak with Mira about the gate on Highreach Downs',
+        objective: 'Speak with Mira about the gate on Thunderhold Shelf',
         lines: [
-          'A Monster Gate has opened on Highreach Downs, in the far north-west of the Marches, beside the oak the lightning split in two. Nothing grows in the ring of scorched turf round it, and the air there tastes of copper.',
+          'A Monster Gate has opened on Thunderhold Shelf, high in the peaks east of Glasmere above the highland road, beside the oak the lightning split in two. Nothing grows in the ring of scorched turf round it, and the air there tastes of copper.',
           'The downs folk have a name for what lives under that chalk. Skyrend, the Tempest Gryphon. Half eagle, half lion, big as a barn, with a crest that holds the storm like a lantern holds a flame. They say it was born in a thunderhead and came down to roost.',
           'It rakes with both forefeet and lashes with its tail. It bounds across a field in one leap and lands where you stood. It beats its wings and the wind throws you off your feet, and it calls the lightning down on ground it has marked. Watch for the marks. Watch its crest.',
           'Wound it and the storm wakes over the whole aerie. Then the sky itself strikes at you. Bring back its talons, plumes and storm eyes. The forge has never had feathers that hold a charge.',
         ],
         journal:
-          'Mira says a Monster Gate has opened beside the lightning-split oak on Highreach Downs, the far north-west of the Falenstine Marches. Beneath it roosts Skyrend, the Tempest Gryphon, a storm-born gryphon that calls down the lightning.',
+          'Mira says a Monster Gate has opened beside the lightning-split oak on Thunderhold Shelf, high in the peaks east of Glasmere. Beneath it roosts Skyrend, the Tempest Gryphon, a storm-born gryphon that calls down the lightning.',
       },
       {
         id: 'thunderhold-descend',
         kind: 'visit',
         spot: 'thunderholdaerie',
         radius: 32,
-        objective: 'Walk through the gate on Highreach Downs and reach the storm-wracked eyrie',
+        objective: 'Walk through the gate on Thunderhold Shelf and reach the storm-wracked eyrie',
         journal:
           'The gate let me out on a winding chalk path under wind-holed arches, past copper rods humming with static and rain that never stopped. It climbed to a cliff-top eyrie open to the sky, ringed by stone spires that the lightning keeps striking, with a nest of broken spars and bones at its heart.',
       },
@@ -288,12 +288,12 @@ export const GATE_QUESTS = [
         npc: 'guild',
         objective: 'Return to Mira',
         lines: [
-          'The drovers are taking their flocks back up onto Highreach Downs. They say the sky over the split oak has gone clear and quiet.',
+          'The drovers are taking their flocks back up onto Thunderhold Shelf. They say the sky over the split oak has gone clear and quiet.',
           'A storm does not die. It blows itself out and gathers again. Skyrend will roost there again. But now the downs know it can be brought to earth.',
           'Take its talons, hide and plumes to the forge. Tempest gear holds the storm, and it will spark when you strike.',
         ],
         journal:
-          'Mira wrote my name on the board beside the Highreach gate. Skyrend will return to its aerie with the next storm. The forge can work its talons, hide and plumes into Tempest weapons and armour.',
+          'Mira wrote my name on the board beside the Thunderhold gate. Skyrend will return to its aerie with the next storm. The forge can work its talons, hide and plumes into Tempest weapons and armour.',
       },
     ],
   },
@@ -310,30 +310,30 @@ export const GATE_QUESTS = [
     giver: 'Mira',
     requires: ['ironhide'],
     minLevel: 95,
-    blurb: 'Will-o\'-wisps burn over the salt marsh at Saltmarch Hollow, and a black gate has risen among the reeds.',
+    blurb: 'Will-o\'-wisps burn over the salt marsh at Quagmire Hollow, and a black gate has risen among the reeds.',
     opening:
-      'The eel-fishers of Saltmarch Hollow have pulled their boats up and will not go out. One came into Falenstine soaked to the chest, with a drowned lantern in his hand that would not go out, saying the mere had three heads now.',
+      'The eel-fishers of Quagmire Hollow have pulled their boats up and will not go out. One came into Falenstine soaked to the chest, with a drowned lantern in his hand that would not go out, saying the mere had three heads now.',
     steps: [
       {
         id: 'drownedfen-ask',
         kind: 'talk',
         npc: 'guild',
-        objective: 'Speak with Mira about the gate in Saltmarch Hollow',
+        objective: 'Speak with Mira about the gate in Quagmire Hollow',
         lines: [
-          'A Monster Gate has opened in the salt marsh at Saltmarch Hollow, west of Falenstine, among the reed beds and the mire pools where the old village drowned. The fishers say the water round it glows at night.',
+          'A Monster Gate has opened in the salt marsh at Quagmire Hollow, in the Mirewater marsh south-west of Falenstine beside the Westway, among the reed beds and the mire pools where the old village drowned. The fishers say the water round it glows at night.',
           'The marsh folk used to set a lantern adrift on the mere every midwinter, to keep something in the deep water. Then the sea came over the dyke and the lanterns stopped. It came up through the drowned graveyard looking for them, and ate everything down there. Quagmaw, they call her. The Mire Hydra.',
           'Three heads, each its own beast. The gator bites, the toad spits bog that burns and clings, and the eel breathes marsh gas that will leave you wading. Her necks reach further than you think, and when she sinks into the mire, move: she comes up under you.',
           'Hurt her badly and the peat grows her a new head, and the gas in her gills catches fire. Bring back her hide, her teeth and those lanterns. The forge has never had anything like them.',
         ],
         journal:
-          'Mira says a Monster Gate has opened in the salt marsh at Saltmarch Hollow, west of Falenstine. Beneath it, in the drowned village, lies Quagmaw, the Mire Hydra, a three-headed water-worm that ate the lanterns the marsh folk used to pay it.',
+          'Mira says a Monster Gate has opened in the salt marsh at Quagmire Hollow, in the Mirewater marsh south-west of Falenstine beside the Westway. Beneath it, in the drowned village, lies Quagmaw, the Mire Hydra, a three-headed water-worm that ate the lanterns the marsh folk used to pay it.',
       },
       {
         id: 'drownedfen-descend',
         kind: 'visit',
         spot: 'drownedfen',
         radius: 34,
-        objective: 'Go through the Saltmarch Hollow gate to the heart of the Drowned Fen',
+        objective: 'Go through the Quagmire Hollow gate to the heart of the Drowned Fen',
         journal:
           'The gate let me out on rotting boardwalks over black water, under gnarled bog-oak roots, with drowned lantern posts still burning and wisps drifting over the reeds. The boardwalk wound down to a vast flooded cavern round a mire that bubbled with green light.',
       },
@@ -361,12 +361,12 @@ export const GATE_QUESTS = [
         npc: 'guild',
         objective: 'Return to Mira',
         lines: [
-          'The eel-fishers are putting their boats back out at Saltmarch Hollow. They say the wisps have gone out over the mere.',
+          'The eel-fishers are putting their boats back out at Quagmire Hollow. They say the wisps have gone out over the mere.',
           'The peat will grow her heads back, given time. But the marsh folk are talking about setting a lantern adrift again this midwinter, just in case.',
           'Take her hide, her teeth and those drowned lanterns to the forge. Mirehide gear never quite dries, and the lanterns in it never go out.',
         ],
         journal:
-          'Mira wrote my name on the board beside the Saltmarch gate. Quagmaw will grow back in the mire. The forge can work her hide, teeth and drowned lanterns into Mirehide weapons and armour.',
+          'Mira wrote my name on the board beside the Quagmire gate. Quagmaw will grow back in the mire. The forge can work her hide, teeth and drowned lanterns into Mirehide weapons and armour.',
       },
     ],
   },
@@ -383,24 +383,24 @@ export const GATE_QUESTS = [
     giver: 'Mira',
     requires: ['ironhide'],
     minLevel: 100,
-    blurb: 'Crows have been gathering over the burned tithe barn in Hollin Fields, and a black gate stands in its doorway.',
+    blurb: 'Crows have been gathering over the burned tithe barn in the eastern meadows, and a black gate stands in its doorway.',
     opening:
-      'The farmers of Hollin Fields will not cut their last row of barley. Something walks the stubble at night with a scythe, and every morning another scarecrow is gone from its post.',
+      'The farmers of the eastern meadows will not cut their last row of barley. Something walks the stubble at night with a scythe, and every morning another scarecrow is gone from its post.',
     steps: [
       {
         id: 'lastsheaf-ask',
         kind: 'talk',
         npc: 'guild',
-        objective: 'Speak with Mira about the gate in Hollin Fields',
+        objective: 'Speak with Mira about the gate in the eastern meadows',
         lines: [
-          'A Monster Gate has opened in Hollin Fields, east of the King\'s Road, right in the doorway of the old tithe barn that burned. The farmers walk the long way round it, and you can see why: the crows will not leave it.',
+          'A Monster Gate has opened in the far eastern meadows of Casindora, south of the Coldbrook, right in the doorway of the old tithe barn that burned. The farmers walk the long way round it, and you can see why: the crows will not leave it.',
           'Hollin had a harvest custom. The last sheaf of the year was woven into a figure, dressed in a coat and hat and stood in the tithe barn to guard the grain. Every year a new one, woven on the old one\'s bones.',
           'The year the harvest rotted, nobody came to weave it. It went out to bring the harvest in itself. Grimthresh, the farmers call it now. The Wicker Harvester.',
           'It is slow, but its reach is enormous. It reaps all the way round itself, brings its fist down hard enough to split the floor, swings a burning flail, sends its crows down at you in a line and throws bales of burning straw. Watch the ground: grain comes up through it in a ring and holds your feet.',
           'Hurt it and the fire in its ribs roars. Then it reaps faster and faster. Bring back its wicker and its iron. The forge could use a fire that never goes out.',
         ],
         journal:
-          'Mira says a Monster Gate has opened in the doorway of the burned tithe barn in Hollin Fields, east of the King\'s Road. Under it walks Grimthresh, the Wicker Harvester: the harvest figure the farmers stopped weaving, gone out to reap on its own.',
+          'Mira says a Monster Gate has opened in the doorway of the burned tithe barn in the far eastern meadows of Casindora. Under it walks Grimthresh, the Wicker Harvester: the harvest figure the farmers stopped weaving, gone out to reap on its own.',
       },
       {
         id: 'lastsheaf-descend',
@@ -435,12 +435,12 @@ export const GATE_QUESTS = [
         npc: 'guild',
         objective: 'Return to Mira',
         lines: [
-          'The farmers in Hollin Fields cut their last row this morning. They say the crows have gone quiet.',
+          'The farmers in the eastern meadows cut their last row this morning. They say the crows have gone quiet.',
           'They will weave a new sheaf this year, I think. They will not forget again. And it will be back, one way or another: a harvest always comes round.',
           'Take its wicker, iron and embers to the forge. Wickerheart gear burns warm, and the coal in it never quite goes out.',
         ],
         journal:
-          'Mira wrote my name on the board beside the Hollin Fields gate. The Wicker Harvester will rise again with the next harvest. The forge can weave and work its wicker, iron and embers into Wickerheart weapons and armour.',
+          'Mira wrote my name on the board beside the Tithe Barn gate. The Wicker Harvester will rise again with the next harvest. The forge can weave and work its wicker, iron and embers into Wickerheart weapons and armour.',
       },
     ],
   },

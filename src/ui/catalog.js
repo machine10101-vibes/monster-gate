@@ -10,6 +10,7 @@ import { buildRingModel } from '../entities/ringModels.js';
 import { goodsVoxels } from '../world/gatherModels.js';
 import { GOODS, HEADS_PER_BAR, isFishGood } from '../data/gathering.js';
 import { headIdFor } from '../data/fletching.js';
+import { craftSkillLabel, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
 import { METALS, setBlurb } from '../data/metals.js';
 import { LEGEND_GROUP } from '../data/legendSwords.js';
 import { startSmithingQueue, smithingDurationMs } from './smithingQueue.js';
@@ -666,7 +667,7 @@ export class Catalog {
       badge = 'Craftable';
       cls += ' ready';
     }
-    const sub = !smithOk ? `Smithing ${g.reqSmith}` : !known ? 'Undiscovered' : g.type === 'weapon' ? `${WEAPON_LABEL[g.wtype]}  -  Dmg ${g.item.dmg}` : `${SLOT_LABEL[g.slot]}  -  Def ${g.def}`;
+    const sub = !smithOk ? `${craftSkillLabel(g)} ${g.reqSmith}` : !known ? 'Undiscovered' : g.type === 'weapon' ? `${WEAPON_LABEL[g.wtype]}  -  Dmg ${g.item.dmg}` : `${SLOT_LABEL[g.slot]}  -  Def ${g.def}`;
     const spec = { kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id };
     const card = this.card(getStage().thumb(spec, !known), known ? g.name : '???', sub, cls, badge);
     card.onclick = () => this.goto({ type: 'gear', id: g.id });
@@ -808,7 +809,7 @@ export class Catalog {
   }
 
   queueSmithing(container, label, count, units, buttons, processOne, onDone) {
-    if (this.smithingCancel || !count) return;
+    if (this.game.player?.dead || this.smithingCancel || !count) return;
     const controls = [...this.body.querySelectorAll('.smith-acts button, .cat-actions button')];
     this.smithingCancel = startSmithingQueue({
       container,
@@ -891,7 +892,7 @@ export class Catalog {
     if (!known) {
       const m = monsterById(g.monster);
       info.innerHTML = !pr.smithKnown(g)
-        ? `<h3>???</h3><p class="cat-muted">A piece you will learn to forge at Smithing ${g.reqSmith | 0}. Your Smithing is ${pr.level('smithing')}.</p>`
+        ? `<h3>???</h3><p class="cat-muted">A piece you will learn to ${isFletchedBow(g) ? 'fletch' : 'forge'} at ${craftSkillLabel(g)} ${g.reqSmith | 0}. Your ${craftSkillLabel(g)} is ${pr.level(craftSkillOf(g))}.</p>`
         : g.bosses
           ? `<h3>???</h3><p class="cat-muted">A legendary two-hand sword forged from the parts of ${g.bosses.length} bosses. You have met ${g.bosses.filter((id) => pr.seen(id)).length} of them.</p>`
           : `<h3>???</h3><p class="cat-muted">A weapon or armor piece forged from the parts of a monster you have not discovered yet.</p>`;
@@ -909,7 +910,7 @@ export class Catalog {
     const kindTag = g.type === 'weapon' ? WEAPON_LABEL[g.wtype] : `${set ? TIER_LABEL[set.tier] + ' ' : ''}${SLOT_LABEL[g.slot]}`;
     const reqTag = [
       ...gearReqs(g).map((r) => `<span>${r.label} ${r.level}</span>`),
-      g.reqSmith ? `<span>Smithing ${g.reqSmith}</span>` : '',
+      g.reqSmith ? `<span>${craftSkillLabel(g)} ${g.reqSmith}</span>` : '',
     ].join('');
     info.innerHTML = `<h3>${esc(g.name)}</h3>
       <div class="cat-tags"><span>${kindTag}</span><span>From ${esc(m.name)}</span>${reqTag}</div>
@@ -927,8 +928,12 @@ export class Catalog {
         return;
       }
       const lock = pr.craftLock(g);
-      const can = this.forge && !lock;
-      const label = !this.forge
+      // Bows are made at the Fletching menu in the Skill Tree, not at the forge.
+      const bow = isFletchedBow(g);
+      const can = this.forge && !lock && !bow;
+      const label = bow
+        ? 'Make at the Fletching menu'
+        : !this.forge
         ? 'Forge at the smithy'
         : lock.startsWith('smith:')
           ? `Need Smithing ${lock.slice(6)}`

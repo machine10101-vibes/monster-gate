@@ -64,6 +64,7 @@ function archShape() {
   return new THREE.ShapeGeometry(shape, 12);
 }
 
+/** The old grouping arch south of Oakhollow. The world no longer places it. Town portals build their own arches. */
 export function placeWaygate(world) {
   const { x, z } = WAYGATE;
   let y = 0;

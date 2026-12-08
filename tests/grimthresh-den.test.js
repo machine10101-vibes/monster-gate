@@ -15,6 +15,8 @@ import { inMorrowDen } from '../src/data/morrowgauntDen.js';
 import { inBellwardenDen } from '../src/data/bellwardenDen.js';
 import { inIceDen } from '../src/data/iceDen.js';
 import { inVolcanoDen } from '../src/data/volcanoDen.js';
+import { gateSite } from '../src/data/casindora.js';
+import { casHeightAt } from '../src/world/casindoraTerrain.js';
 import { FALENSTINE } from '../src/data/falenstine.js';
 import { REGION, REGION_TILES, YARDS } from '../src/data/falenstineCountry.js';
 import { MONSTERS, DROPS, MATERIALS, dropsOf } from '../src/data/catalog.js';
@@ -202,17 +204,13 @@ test('World 1: Grimthresh winds up, strikes every hunter in the area, lunges wit
 
 test('the gate stands in the burned tithe barn in Hollin Fields and the jump is accepted both ways', () => {
   const g = V.outer.gate;
-  assert.ok(g.x >= FALENSTINE.ox - REGION.offX && g.x < FALENSTINE.ox - REGION.offX + REGION.size, 'inside the Falenstine Marches');
-  const tile = REGION.size / REGION.cols;
-  const col = Math.floor((g.x - FALENSTINE.ox + REGION.offX) / tile);
-  const row = Math.floor((g.z - FALENSTINE.oz + REGION.offZ) / tile);
-  assert.equal(REGION_TILES[row][col], 'Hollin Fields');
-  assert.equal(V.outer.local.x + FALENSTINE.ox, g.x);
-  assert.equal(V.outer.local.z + FALENSTINE.oz, g.z);
-  const yard = YARDS.find((y) => y.id === 'sheaf');
-  assert.ok(yard, 'a yard is cleared round the barn');
-  const [x0, z0, x1, z1] = yard.rect;
-  assert.ok(V.outer.local.x > x0 && V.outer.local.x < x1 && V.outer.local.z > z0 && V.outer.local.z < z1, 'the gate stands in its yard');
+  // The gate stands out in Casindora's wilds, on its own level pad.
+  const site = gateSite('sheaf');
+  assert.equal(g.x, site.x);
+  assert.equal(g.z, site.z);
+  for (const [dx, dz] of [[0, 0], [-10, -10], [10, 10], [-10, 10], [10, -10]]) {
+    assert.ok(Math.abs(casHeightAt(site.pad.u * 144 + dx, site.pad.v * 144 + dz) - site.y) < 0.05, `level ground at ${dx},${dz}`);
+  }
   assert.ok(Math.hypot(V.outer.landing.x - g.x, V.outer.landing.z - g.z) < 4, 'the landing is just in front of the gate');
   assert.equal(throughGate(g, V.outer.landing), false, 'a hunter who lands there is not pulled straight back in');
   assert.equal(throughGate(g, { x: g.x - Math.sin(g.yaw) * 0.5, z: g.z - Math.cos(g.yaw) * 0.5 }), true, 'walking into it from the lane enters');
@@ -249,5 +247,5 @@ test('the quest line sends a hunter who has beaten Varkarn down under the tithe 
   assert.match(src('../src/data/questPlaces.js'), /\['lastsheaf', GRIMTHRESH_DEN, /);
   assert.ok(QUESTS.indexOf(q) > QUESTS.findIndex((x) => x.id === 'ironhide'));
   const boss = MONSTERS.find((m) => m.id === 'grimthresh');
-  assert.ok(boss.habitat.includes('Hollin Fields') && boss.desc.length > 200 && boss.lore.length > 300, 'lore, desc and habitat');
+  assert.ok(boss.habitat.includes('eastern meadows') && boss.desc.length > 200 && boss.lore.length > 300, 'lore, desc and habitat');
 });

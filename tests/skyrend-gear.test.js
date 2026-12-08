@@ -36,7 +36,7 @@ test('Skyrend and the Stormfledglings drop parts with models', () => {
   assert.equal(GEAR_DROPS.stormfledgling, undefined, 'Stormfledglings drop no finished gear');
   const boss = MONSTERS.find((m) => m.id === 'skyrend');
   assert.equal(boss.level, 400);
-  assert.ok(boss.habitat.includes('Highreach Downs') && boss.desc.length > 200, 'desc and habitat');
+  assert.ok(boss.habitat.includes('Thunderhold Shelf') && boss.desc.length > 200, 'desc and habitat');
   assert.ok(boss.lore && boss.lore.length > 400, 'a lore paragraph');
   assert.equal(MONSTERS.find((m) => m.id === 'stormfledgling').level, 190);
 });

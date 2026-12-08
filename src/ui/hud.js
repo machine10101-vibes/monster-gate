@@ -1,4 +1,5 @@
 import { mountTrainer } from './trainer.js';
+import { mountMapDetail } from './mapDetail.js';
 import { SKILL_SLOTS } from '../data/skillSlots.js';
 import { paintHunterPortrait, paintMonsterPortrait } from './hunterPortrait.js';
 import { MATERIALS } from '../data/catalog.js';
@@ -8,9 +9,12 @@ import { GOODS } from '../data/gathering.js';
 import { isUnsellableGood } from '../debug/transient.js';
 import { mountStats } from './stats.js';
 import { mountWorldMap } from './worldmap.js';
+import { CAS_MAP_MARKS, casToWorld } from '../data/casindora.js';
 import { clamp } from '../engine/voxel.js';
+import { edgeBearing, lowHealth, placeFloat, toastHold } from '../systems/huntFeel.js';
 import { FARM, GATE, GUILD, LAKE, MINE, TOWN } from '../world/terrain.js';
 import { CAVE_MOUTH } from '../world/southford.js';
+import { OASIS } from '../world/desert.js';
 import { TILE_SIZE, TILES, originOf } from '../world/tiles.js';
 import { chartedAnchor, chartedWeight } from '../world/playmap.js';
 import { SKILLS } from '../data/skills.js';
@@ -56,7 +60,9 @@ export const POTION_SHOP = {
 
 const CITY_NAMES = new Set(['Oakhollow', 'Southford', 'Dawnspire', 'Hellspire', 'Gilantre']);
 const ITEM_HOTBAR_LOCK_KEY = 'mg-hotbar-items-locked';
+/** Instanced maps (dens, rifts) are small; the world map zooms far enough to see the world itself (mapDetail.js). */
 const PLAYMAP_MAX_ZOOM = 10;
+const WORLDMAP_MAX_ZOOM = 48;
 function readItemHotbarLocked() {
   try { return globalThis.localStorage?.getItem(ITEM_HOTBAR_LOCK_KEY) === '1'; }
   catch { return false; }
@@ -78,7 +84,7 @@ function isPartyRemote(r, partyOf) {
 }
 
 /** Area and city names for the map the player opens. */
-function landMapLabels(world) {
+export function landMapLabels(world) {
   const labels = [];
   let gilantre = null;
   for (const land of world.lands || []) {
@@ -103,6 +109,10 @@ function landMapLabels(world) {
     } else if (name === 'Hellspire' && world.demonKeep) {
       cx = world.demonKeep.x;
       cz = world.demonKeep.z;
+    } else if (name === 'Oasis') {
+      // The living water itself, on the corner the four desert tiles share.
+      cx = OASIS.x;
+      cz = OASIS.z;
     }
     const pin = chartedAnchor(cx, cz);
     if (!pin) continue;
@@ -121,13 +131,15 @@ function landMapLabels(world) {
   // Continent identity sits in the western sea beside Noreldin so it remains
   // readable without covering city and region names.
   labels.push({ name: 'Noreldin', x: -500, z: 40, continent: true, charted: true });
+  // Each mark sits on the place itself; the layout puts the name beside it,
+  // so it stays on its place at every zoom of the map.
   const marks = [
-    { name: 'Monster Gate', x: GATE.x, z: GATE.z - 14, landmark: true },
-    { name: 'Greyrock Pit', x: MINE.x + 4, z: MINE.z - 14, landmark: true },
-    { name: 'Oakhollow', x: TOWN.x - 10, z: TOWN.z + 18, city: true },
-    { name: "Tobin's Farm", x: FARM.x1 + 22, z: FARM.z1 + 16, landmark: true },
-    { name: 'Mirrormere', x: LAKE.x - 32, z: LAKE.z + 34, landmark: true },
-    { name: 'Darksycle Cave', x: CAVE_MOUTH.x + 2, z: CAVE_MOUTH.z - 24, landmark: true },
+    { name: 'Monster Gate', x: GATE.x, z: GATE.z, landmark: true },
+    { name: 'Greyrock Pit', x: MINE.x, z: MINE.z, landmark: true },
+    { name: 'Oakhollow', x: TOWN.x, z: TOWN.z, city: true },
+    { name: "Tobin's Farm", x: (FARM.x0 + FARM.x1) / 2, z: (FARM.z0 + FARM.z1) / 2, landmark: true },
+    { name: 'Mirrormere', x: LAKE.x, z: LAKE.z, landmark: true },
+    { name: 'Darksycle Cave', x: CAVE_MOUTH.x, z: CAVE_MOUTH.z, landmark: true },
   ];
   for (const mark of marks) {
     const pin = chartedAnchor(mark.x, mark.z) || { x: mark.x, z: mark.z };
@@ -138,6 +150,15 @@ function landMapLabels(world) {
     const V = FALENSTINE;
     labels.push({ name: 'Falenstine', x: V.ox + 140, z: V.oz + 150, city: true, charted: true });
     for (const [name, lx, lz] of FALENSTINE_MAP_MARKS) labels.push({ name, x: V.ox + lx, z: V.oz + lz, landmark: true, charted: true });
+  }
+  // Casindora: the continent's name in the sea north of it, and its holds, towns and landmarks.
+  const casName = casToWorld(10, 0.55);
+  labels.push({ name: 'Casindora', x: casName.x, z: casName.z, continent: true, charted: true });
+  const CAS_CITIES = new Set(['Durnhal Hold', 'Sylvaranth', "Gor'Thrak"]);
+  for (const [name, u, v, kind] of CAS_MAP_MARKS) {
+    const at = casToWorld(u, v);
+    const city = CAS_CITIES.has(name);
+    labels.push({ name, x: at.x, z: at.z, city, landmark: !city && kind !== 'minor', charted: true });
   }
   const named = new Set(labels.map((l) => l.name));
   for (const tile of TILES) {
@@ -486,6 +507,7 @@ export class HUD {
       const meter = frame.querySelector('.' + kind);
       const current = Math.max(0, Math.round(value));
       const label = current + ' / ' + max;
+      if (kind === 'health') meter.classList.toggle('low', lowHealth(value, max));
       if (meter.dataset.value === label) continue;
       meter.dataset.value = label;
       meter.style.setProperty('--meter-fill', clamp(value / (max || 1), 0, 1) * 100 + '%');
@@ -562,8 +584,7 @@ export class HUD {
     this.el.toast.textContent = msg;
     this.el.toast.classList.add('show');
     clearTimeout(this.toastT);
-    const duration = Math.min(1500, Math.max(0, Number(ms) || 1500));
-    this.toastT = setTimeout(() => this.el.toast.classList.remove('show'), Math.max(0, duration - 150));
+    this.toastT = setTimeout(() => this.el.toast.classList.remove('show'), toastHold(ms));
   }
 
   banner(sub, main, ms = 3200) {
@@ -581,11 +602,14 @@ export class HUD {
   }
 
   floatText(x, y, text, cls = '') {
+    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    const placed = placeFloat(x, y, this.floatRecent, now);
+    this.floatRecent = placed.recent;
     const d = document.createElement('div');
     d.className = 'dmg ' + cls;
     d.textContent = text;
-    d.style.left = x + 'px';
-    d.style.top = y + 'px';
+    d.style.left = placed.x + 'px';
+    d.style.top = placed.y + 'px';
     d.style.transform = 'translate(-50%,-50%)';
     this.el.damage.appendChild(d);
     setTimeout(() => d.remove(), 950);
@@ -763,7 +787,7 @@ export class HUD {
     }
   }
 
-  drawMinimap(world, px, pz, yaw, monsters, npcs, time, remotes = null, partyOf = null) {
+  drawMinimap(world, px, pz, yaw, monsters, npcs, time, remotes = null, partyOf = null, mark = null) {
     const ctx = this.mctx;
     const cv = this.el.minimap;
     const N = 44;
@@ -867,6 +891,17 @@ export class HUD {
       ctx.fillStyle = '#ff4d4d';
     }
     paintMinimapArrow(ctx, toX(px), toZ(pz), yaw);
+    if (mark && Number.isFinite(mark.x) && Number.isFinite(mark.z)) {
+      const bear = edgeBearing(px, pz, mark.x, mark.z, N);
+      if (bear && bear.dist > (mark.r || 8)) {
+        const mx = toX(bear.x);
+        const mz = toZ(bear.z);
+        ctx.fillStyle = '#6a4a10';
+        ctx.fillRect(mx - 3, mz - 3, 6, 6);
+        ctx.fillStyle = '#ffd23f';
+        ctx.fillRect(mx - 2, mz - 2, 4, 4);
+      }
+    }
     const g = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.width * 0.35, cv.width / 2, cv.height / 2, cv.width * 0.72);
     g.addColorStop(0, 'rgba(0,0,0,0)');
     g.addColorStop(1, 'rgba(0,0,0,0.45)');
@@ -966,33 +1001,55 @@ export class HUD {
         nx: ((label.x - ox) * mapScale / src.width) * 100,
         ny: ((label.z - oz) * mapScale / src.height) * 100,
       }));
-      const mapRect = fit.getBoundingClientRect();
-      const placed = layoutPlaymapLabels(pins, { mapW: mapRect.width || 720, mapH: mapRect.height || 560 });
+      const baseRect = fit.getBoundingClientRect();
+      const baseW = baseRect.width || 720;
+      const baseH = baseRect.height || 560;
       const leads = document.createElement('canvas');
       leads.className = 'playmap-leads';
       leads.width = 720;
       leads.height = Math.max(1, Math.round(720 * (src.height / src.width)));
-      const lctx = leads.getContext('2d');
-      lctx.strokeStyle = 'rgba(255, 248, 232, 0.55)';
-      lctx.lineWidth = 1.2;
-      for (const label of placed) {
-        if (!label.visible || !label.lead) continue;
-        lctx.beginPath();
-        lctx.moveTo(label.ax / 100 * leads.width, label.ay / 100 * leads.height);
-        lctx.lineTo(label.x / 100 * leads.width, label.y / 100 * leads.height);
-        lctx.stroke();
-      }
       fit.appendChild(leads);
-      for (const label of placed) {
-        if (!label.visible) continue;
-        const b = document.createElement('b');
-        b.className = 'playmap-label' + (label.kind === 'continent' ? ' continent' : label.city ? ' city' : label.kind === 'uncharted' ? ' uncharted' : label.kind === 'minor' ? ' minor' : ' landmark') + (label.side ? ' side-' + label.side : '');
-        b.textContent = label.name;
-        const atPin = !!label.side;
-        b.style.left = (atPin ? label.ax : label.x).toFixed(2) + '%';
-        b.style.top = (atPin ? label.ay : label.y).toFixed(2) + '%';
-        fit.appendChild(b);
-      }
+      let labelEls = [];
+      let labelScale = 0;
+      // Names are laid out for the map's size on screen, so zooming in frees
+      // room for the ones crowded out of the full view and every name sits
+      // beside its own place rather than where the full view nudged it.
+      const placeLabels = (scale) => {
+        labelScale = scale;
+        const placed = layoutPlaymapLabels(pins, { mapW: baseW * scale, mapH: baseH * scale });
+        const lctx = leads.getContext('2d');
+        lctx.clearRect(0, 0, leads.width, leads.height);
+        lctx.strokeStyle = 'rgba(255, 248, 232, 0.55)';
+        lctx.lineWidth = 1.2 / scale;
+        for (const label of placed) {
+          if (!label.visible || !label.lead) continue;
+          lctx.beginPath();
+          lctx.moveTo(label.ax / 100 * leads.width, label.ay / 100 * leads.height);
+          lctx.lineTo(label.x / 100 * leads.width, label.y / 100 * leads.height);
+          lctx.stroke();
+        }
+        for (const el of labelEls) el.remove();
+        labelEls = [];
+        for (const label of placed) {
+          if (!label.visible) continue;
+          const b = document.createElement('b');
+          b.className = 'playmap-label' + (label.kind === 'continent' ? ' continent' : label.city ? ' city' : label.kind === 'uncharted' ? ' uncharted' : label.kind === 'minor' ? ' minor' : ' landmark') + (label.side ? ' side-' + label.side : '');
+          b.textContent = label.name;
+          const atPin = !!label.side;
+          b.style.left = (atPin ? label.ax : label.x).toFixed(3) + '%';
+          b.style.top = (atPin ? label.ay : label.y).toFixed(3) + '%';
+          fit.appendChild(b);
+          labelEls.push(b);
+        }
+      };
+      placeLabels(1);
+      let labelTimer = 0;
+      const relayoutLabels = (scale) => {
+        // Only when the zoom has moved enough to change what fits.
+        if (Math.abs(Math.log(scale / labelScale)) < 0.18) return;
+        clearTimeout(labelTimer);
+        labelTimer = setTimeout(() => { if (fit.isConnected) placeLabels(view.scale); }, 90);
+      };
       const zoomControls = document.createElement('div');
       zoomControls.className = 'playmap-zoom-controls';
       zoomControls.setAttribute('aria-label', 'Map zoom controls');
@@ -1008,6 +1065,25 @@ export class HUD {
       frame.appendChild(zoomControls);
 
       const view = { scale: 1, x: 0, y: 0 };
+      const maxZoom = instanced ? PLAYMAP_MAX_ZOOM : WORLDMAP_MAX_ZOOM;
+      // Close in, the painted map gives way to the world itself seen from above.
+      const detail = instanced ? null : mountMapDetail({
+        game,
+        fit,
+        frame,
+        mapW: src.width / mapScale,
+        mapH: src.height / mapScale,
+        ox,
+        oz,
+        onFrame: () => {
+          // The hunter's pin follows them while the map is open.
+          const q = game.player?.pos;
+          if (!q) return;
+          playerPin.style.left = (((q.x - ox) * mapScale) / src.width * 100).toFixed(3) + '%';
+          playerPin.style.top = (((q.z - oz) * mapScale) / src.height * 100).toFixed(3) + '%';
+        },
+      });
+      this.cleanup = () => { clearTimeout(labelTimer); detail?.destroy(); };
       const pointers = new Map();
       let gestureCenter = null;
       let gestureDistance = 0;
@@ -1020,11 +1096,13 @@ export class HUD {
         fit.style.setProperty('--map-marker-scale', (1 / view.scale).toFixed(4));
         frame.classList.toggle('is-zoomed', view.scale > 1.001);
         zoomOut.disabled = view.scale <= 1.001;
-        zoomIn.disabled = view.scale >= PLAYMAP_MAX_ZOOM - 0.001;
+        zoomIn.disabled = view.scale >= maxZoom - 0.001;
+        relayoutLabels(view.scale);
+        detail?.update(view);
       };
       const zoomMap = (nextScale, clientX = null, clientY = null) => {
         const previous = view.scale;
-        const next = clamp(nextScale, 1, PLAYMAP_MAX_ZOOM);
+        const next = clamp(nextScale, 1, maxZoom);
         if (Math.abs(next - previous) < 0.0001) return;
         if (clientX != null && clientY != null) {
           const rect = frame.getBoundingClientRect();
@@ -1052,7 +1130,7 @@ export class HUD {
       }, { passive: false });
       frame.addEventListener('dblclick', (event) => {
         if (event.target.closest('.playmap-zoom-controls')) return;
-        zoomMap(view.scale >= 8 ? 1 : view.scale * 2, event.clientX, event.clientY);
+        zoomMap(view.scale >= maxZoom - 0.01 ? 1 : view.scale * 2, event.clientX, event.clientY);
       });
       frame.addEventListener('pointerdown', (event) => {
         if (event.target.closest('.playmap-zoom-controls')) return;
@@ -1193,7 +1271,7 @@ export class HUD {
         ? '<p style="margin:10px 0 0;font-size:13px;color:#aab">The Darksycle Den, under the bluff in Southford. Walk back down the tunnel to return to the vale. Green pulse: you.</p>'
         : inRift
           ? '<p style="margin:10px 0 0;font-size:13px;color:#aab">A waygate tear. Clear the waves, open the chest in the middle, then walk south to leave. Green pulse: you.</p>'
-          : '<p class="playmap-hint" style="margin:10px 0 0;font-size:13px;color:#aab">Wheel or pinch to zoom; drag to move. Green pulse: you. Gold names are towns and cities. Gold square: Hunter Guild. Red pulse: Monster Gate. Cyan: the Waygate. Blue square: a teleportation portal. Ember: the smithy. L hides names.</p>');
+          : '<p class="playmap-hint" style="margin:10px 0 0;font-size:13px;color:#aab">Wheel or pinch to zoom; drag to move. Green pulse: you. Gold names are towns and cities. Gold square: Hunter Guild. Red pulse: Monster Gate. Blue square: a teleportation portal. Ember: the smithy. L hides names.</p>');
     } else if (name === 'quest') {
       title.textContent = '';
       this.cleanup = mountJournal(body, game);

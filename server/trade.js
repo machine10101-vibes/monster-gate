@@ -66,6 +66,23 @@ export class WorldTrade {
     return Math.hypot((Number(a.x) || 0) - (Number(b.x) || 0), (Number(a.z) || 0) - (Number(b.z) || 0));
   }
 
+  /**
+   * Open country is one ground, so a tile name (Oakhollow beside Brookside) is not a wall.
+   * A den, the Rift, and an arena match only trade with someone in that same place.
+   */
+  sharesPlace(a, b) {
+    const isolated = (zone) => {
+      const name = String(zone || '').toLowerCase();
+      return name === 'cave' || name === 'rift' || name.startsWith('colosseum');
+    };
+    if (isolated(a?.zone) || isolated(b?.zone)) {
+      if (a?.zone !== b?.zone) return false;
+      if (String(a?.zone) === 'rift') return !!a.riftRunId && a.riftRunId === b.riftRunId;
+      return true;
+    }
+    return true;
+  }
+
   busy(session) {
     return !!session.tradeId || session.pvpMatchId || [...this.requests.values()].some((r) => r.from === session || r.to === session);
   }
@@ -99,7 +116,8 @@ export class WorldTrade {
     const target = this.world.players.get(String(msg.target_id || ''));
     if (!target || target.gone || target.guest || !target.authed) return this.error(session, 'trade_gone');
     if (target === session) return this.error(session, 'trade_self');
-    if (this.distance(session, target) > TRADE.reach || session.zone !== target.zone) return this.error(session, 'trade_far');
+    if (session.hp <= 0 || target.hp <= 0) return this.error(session, 'trade_dead');
+    if (this.distance(session, target) > TRADE.reach || !this.sharesPlace(session, target)) return this.error(session, 'trade_far');
     if (this.busy(session) || this.busy(target)) return this.error(session, 'trade_busy');
     const expiresAt = this.world.now() + TRADE.requestMs;
     this.requests.set(target.id, { from: session, to: target, expiresAt });
@@ -117,7 +135,12 @@ export class WorldTrade {
       this.world.sendTo(from, 'trade_cancel', { reason: 'trade_declined' });
       return;
     }
-    if (this.distance(from, session) > TRADE.reach || from.zone !== session.zone) {
+    if (session.hp <= 0 || from.hp <= 0) {
+      this.error(session, 'trade_dead');
+      this.world.sendTo(from, 'trade_cancel', { reason: 'trade_dead' });
+      return;
+    }
+    if (this.distance(from, session) > TRADE.reach || !this.sharesPlace(from, session)) {
       this.error(session, 'trade_far');
       this.world.sendTo(from, 'trade_cancel', { reason: 'trade_far' });
       return;
@@ -290,7 +313,8 @@ export class WorldTrade {
     for (const t of [...this.trades.values()]) {
       if (t.busy) continue;
       if (t.a.gone || t.b.gone) this.end(t, 'trade_left');
-      else if (this.distance(t.a, t.b) > TRADE.stay || t.a.zone !== t.b.zone) this.end(t, 'trade_away');
+      else if (t.a.hp <= 0 || t.b.hp <= 0) this.end(t, 'trade_dead');
+      else if (this.distance(t.a, t.b) > TRADE.stay || !this.sharesPlace(t.a, t.b)) this.end(t, 'trade_away');
       else if (t.a.pvpMatchId || t.b.pvpMatchId) this.end(t, 'trade_busy');
     }
   }

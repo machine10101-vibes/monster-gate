@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { checkClientHit, BUDGET_WINDOW_MS } from './damageCheck.js';
 import { normalizeFocus, splitWhole } from '../src/data/combatStats.js';
+import { splitGold, splitXp } from '../src/social/rewards.js';
 
 const MAX_DAMAGE = 250;
 const ATTACK_RANGE = 6;
@@ -10,16 +11,21 @@ const ROLL_TTL_MS = 20_000;
 export const CORPSE_TTL_MS = 300_000;
 export const CORPSE_LOOT_RANGE = 8;
 const LOOT_MODES = new Set(['round_robin', 'need_greed']);
-const ISOLATED_AREAS = new Set(['cave', 'rift', 'colosseum']);
+/** A den, the Rift, or an arena match does not share its monsters with the ground outside. */
+export function areaIsolated(zone) {
+  const name = String(zone || '').toLowerCase();
+  return name === 'cave' || name === 'rift' || name.startsWith('colosseum');
+}
 /** Monsters that keep their attack through a hit (solo: Monster.takeHit heavy types). */
 const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
 
 function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)); }
-function orderedMembers(party, players, zone) {
+function orderedMembers(party, players, zone, runId = null) {
   return (party?.members || [])
     .slice().sort((a, b) => a.joinedAt - b.joinedAt)
-    .map((m) => players.get(m.id)).filter((p) => p && p.userId && !p.guest
-      && (!ISOLATED_AREAS.has(String(zone).toLowerCase()) && !ISOLATED_AREAS.has(String(p.zone).toLowerCase()) || p.zone === zone));
+    .map((m) => players.get(m.id)).filter((p) => p && p.userId && !p.guest && !p.gone && !(p.hp <= 0)
+      && (!areaIsolated(zone) && !areaIsolated(p.zone) || p.zone === zone)
+      && (String(zone) !== 'rift' || p.riftRunId === runId));
 }
 
 /**
@@ -61,9 +67,9 @@ export function createCombatLoot({
   function partyFor(player) { return parties?.partyOf?.(player.id) || null; }
   function recipients(player) {
     const party = partyFor(player);
-    const all = orderedMembers(party, players, player.zone)
+    const all = orderedMembers(party, players, player.zone, player.riftRunId)
       .filter((member) => distance(member, player) <= 40);
-    return all.length ? all : [player];
+    return all.length ? all : (player?.gone || player?.hp <= 0 ? [] : [player]);
   }
 
   function contributionWinner(monster, fallback) {
@@ -74,8 +80,8 @@ export function createCombatLoot({
     for (const [playerId, amount] of contributions) {
       const player = players.get(playerId);
       if (!player?.userId || amount <= best) continue;
-      if ((ISOLATED_AREAS.has(String(player.zone).toLowerCase()) || ISOLATED_AREAS.has(String(monster.zone).toLowerCase()))
-          && player.zone !== monster.zone) continue;
+      if ((areaIsolated(player.zone) || areaIsolated(monster.zone)) && player.zone !== monster.zone) continue;
+      if (monster.zone === 'rift' && player.riftRunId !== monster.riftRunId) continue;
       winner = player;
       best = amount;
     }
@@ -140,7 +146,7 @@ export function createCombatLoot({
   function openCorpse(monster, owners, party, items) {
     const corpse = {
       id: randomUUID(), monsterId: monster.id, type: monster.type, name: monster.name || monster.type,
-      zone: monster.zone, x: monster.x, y: monster.y, z: monster.z, partyId: party?.id || null,
+      zone: monster.zone, riftRunId: monster.riftRunId || null, x: monster.x, y: monster.y, z: monster.z, partyId: party?.id || null,
       owners: [...new Set(owners.map((o) => o.id))], items, expiresAt: now() + CORPSE_TTL_MS,
     };
     corpses.set(corpse.id, corpse);
@@ -157,7 +163,7 @@ export function createCombatLoot({
   function startRoll(corpse, item, rewardId) {
     const party = corpse.partyId ? parties?.get?.(corpse.partyId) : null;
     if (!party) return false;
-    const members = orderedMembers(party, players, corpse.zone).filter((m) => distance(m, corpse) <= 40);
+    const members = orderedMembers(party, players, corpse.zone, corpse.riftRunId).filter((m) => distance(m, corpse) <= 40);
     if (members.length < 2) return false;
     const roll = {
       id: randomUUID(), rewardId, item: { kind: item.kind, id: item.id, amount: item.amount }, partyId: party.id,
@@ -187,24 +193,32 @@ export function createCombatLoot({
     return members;
   }
 
-  async function payKillRewards(monster, members) {
+  async function payKillRewards(monster, members, killer) {
+    const living = (members || []).filter((member) => member?.userId && !member.gone && !(member.hp <= 0));
+    if (!living.length) return;
     const deathId = monster.deathId;
-    const xp = xpFor(monster);
-    const gold = goldFor(monster);
-    for (const member of members) {
-      if (!member.userId) continue;
+    let killerIndex = living.findIndex((member) => member.id === killer?.id);
+    if (killerIndex < 0) killerIndex = 0;
+    const xpShares = splitXp(xpFor(monster), living.length, { killerIndex }).shares;
+    const goldShares = splitGold(goldFor(monster), living.length, { killerIndex }).shares;
+    for (let i = 0; i < living.length; i++) {
+      const member = living[i];
       const prefix = 'kill:' + monster.id + ':' + deathId;
-      try {
-        await grantKillXp(member, prefix + ':xp:' + recordOf(member), xp);
-      } catch (err) {
-        console.warn('kill XP grant failed', monster.type, err?.message || err);
+      if (xpShares[i] > 0) {
+        try {
+          await grantKillXp(member, prefix + ':xp:' + recordOf(member), xpShares[i]);
+        } catch (err) {
+          console.warn('kill XP grant failed', monster.type, err?.message || err);
+        }
       }
-      try {
-        const rewardId = prefix + ':gold:' + recordOf(member);
-        const result = await grant({ rewardId, kind: 'gold', id: 'gold', amount: gold }, recordOf(member));
-        if (result?.granted) broadcast({ type: 'reward_update', kind: 'gold', id: 'gold', amount: gold }, [member]);
-      } catch (err) {
-        console.warn('kill gold grant failed', monster.type, err?.message || err);
+      if (goldShares[i] > 0) {
+        try {
+          const rewardId = prefix + ':gold:' + recordOf(member);
+          const result = await grant({ rewardId, kind: 'gold', id: 'gold', amount: goldShares[i] }, recordOf(member));
+          if (result?.granted) broadcast({ type: 'reward_update', kind: 'gold', id: 'gold', amount: goldShares[i] }, [member]);
+        } catch (err) {
+          console.warn('kill gold grant failed', monster.type, err?.message || err);
+        }
       }
     }
   }
@@ -291,7 +305,7 @@ export function createCombatLoot({
     broadcast({ type: 'monster_state', id: monster.id, hp, alive: !killed,
       ...(killed ? { respawn_at: monster.respawnAt } : {}),
       damage: dealt, crit, hit_id: hitId, attacker_id: player.id });
-    if (killed) await payKillRewards(monster, members);
+    if (killed) await payKillRewards(monster, members, player);
     return { monster_id: monster.id, damage: dealt, hp, killed, hit_id: hitId, ...(critKnown ? { crit } : {}) };
   }
 
@@ -300,15 +314,19 @@ export function createCombatLoot({
       const livePlayer = player?.id ? players.get(player.id) : null;
       if (!livePlayer?.userId || livePlayer !== player) throw new Error('Authenticated hunter required.');
       player = livePlayer;
+      if (player.hp <= 0) throw new Error('You are defeated.');
       const monster = monsters.find((m) => m.id === String(monsterId));
       if (!monster || monster.dead || monster.hp <= 0) throw new Error('Monster is not alive.');
       // Overworld zone labels describe the tile where an entity spawned. A
       // roaming monster and hunter can cross a tile seam while still adjacent.
       // Keep isolated instances (cave/Rift/Colosseum) separated, then validate
       // actual world-space distance for overworld combat.
-      const playerIsolated = ISOLATED_AREAS.has(String(player.zone || '').toLowerCase());
-      const monsterIsolated = ISOLATED_AREAS.has(String(monster.zone || '').toLowerCase());
+      const playerIsolated = areaIsolated(player.zone);
+      const monsterIsolated = areaIsolated(monster.zone);
       if ((playerIsolated || monsterIsolated) && monster.zone !== player.zone) {
+        throw new Error('Monster is in another area.');
+      }
+      if (monster.zone === 'rift' && player.riftRunId !== monster.riftRunId) {
         throw new Error('Monster is in another area.');
       }
       if (hit && hit.damage != null) return applyClientHit(player, monster, hit, attackId);
@@ -341,6 +359,7 @@ export function createCombatLoot({
       const livePlayer = player?.id ? players.get(player.id) : null;
       if (!livePlayer?.userId || livePlayer !== player) throw new Error('Authenticated hunter required.');
       player = livePlayer;
+      if (player.hp <= 0) throw new Error('You cannot roll for loot while defeated.');
       const roll = rolls.get(String(rollId));
       if (!roll || now() >= roll.expiresAt) throw new Error('Loot roll expired.');
       if (!['need', 'greed', 'pass'].includes(choice)) throw new Error('Invalid loot choice.');
@@ -360,8 +379,11 @@ export function createCombatLoot({
       const livePlayer = player?.id ? players.get(player.id) : null;
       if (!livePlayer?.userId || livePlayer !== player) throw new Error('Authenticated hunter required.');
       player = livePlayer;
+      if (player.hp <= 0) throw new Error('You cannot loot while defeated.');
       const corpse = corpses.get(String(corpseId));
       if (!corpse || now() >= corpse.expiresAt) throw new Error('That body has nothing left to loot.');
+      if (areaIsolated(corpse.zone) && corpse.zone !== player.zone) throw new Error('That body is in another place.');
+      if (corpse.zone === 'rift' && corpse.riftRunId !== player.riftRunId) throw new Error('That body is in another place.');
       if (!corpse.owners.includes(player.id)) throw new Error('This loot is not yours.');
       if (distance(player, corpse) > CORPSE_LOOT_RANGE) throw new Error('Move closer to loot the body.');
       const wanted = which === 'all' ? corpse.items.map((it) => it.i) : [Math.floor(Number(which))];
@@ -415,7 +437,7 @@ export function createCombatLoot({
       }
     },
     async distribute(items, members, partyId, rewardPrefix) {
-      const eligible = (members || []).filter((member) => member?.userId && players.get(member.id) === member);
+      const eligible = (members || []).filter((member) => member?.userId && !member.gone && !(member.hp <= 0) && players.get(member.id) === member);
       if (!eligible.length) throw new Error('No eligible hunters for this reward.');
       const party = partyId ? parties?.get?.(partyId) : null;
       const mode = LOOT_MODES.has(party?.loot) ? party.loot : 'round_robin';
@@ -426,10 +448,13 @@ export function createCombatLoot({
           amount: Math.max(1, Math.min(99, Math.floor(raw.amount || 1))),
         };
         if (item.kind === 'gold') {
-          for (const member of eligible) {
+          const shares = splitGold(item.amount, eligible.length, { killerIndex: 0 }).shares;
+          for (let i = 0; i < eligible.length; i++) {
+            if (shares[i] < 1) continue;
+            const member = eligible[i];
             const rewardId = `${rewardPrefix}:gold:${recordOf(member)}`;
-            const result = await grant({ rewardId, kind: 'gold', id: 'gold', amount: item.amount }, recordOf(member));
-            if (result?.granted) broadcast({ type: 'reward_update', kind: 'gold', id: 'gold', amount: item.amount }, [member]);
+            const result = await grant({ rewardId, kind: 'gold', id: 'gold', amount: shares[i] }, recordOf(member));
+            if (result?.granted) broadcast({ type: 'reward_update', kind: 'gold', id: 'gold', amount: shares[i] }, [member]);
           }
           continue;
         }

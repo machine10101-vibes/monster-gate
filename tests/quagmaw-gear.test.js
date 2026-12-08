@@ -37,7 +37,7 @@ test('Quagmaw and the Boglings drop parts with models', () => {
   assert.equal(GEAR_DROPS.bogling, undefined, 'Boglings drop no finished gear');
   const boss = MONSTERS.find((m) => m.id === 'quagmaw');
   assert.equal(boss.level, 420);
-  assert.ok(boss.habitat.includes('Saltmarch Hollow') && boss.desc.length > 200 && boss.lore.length > 200, 'lore and habitat');
+  assert.ok(boss.habitat.includes('Quagmire Hollow') && boss.desc.length > 200 && boss.lore.length > 200, 'lore and habitat');
   assert.equal(MONSTERS.find((m) => m.id === 'bogling').level, 200);
 });
 

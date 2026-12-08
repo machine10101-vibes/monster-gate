@@ -9,6 +9,7 @@ import { BAG_HOLD_MS, bagHoldChoices } from '../systems/bagDrop.js';
 import { splitStacks, stackMaxOf } from '../systems/stacks.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { bindItemTip, gearTip, hideItemTip, plainTip, tipCard } from './itemTip.js';
+import { disenchantText, disenchantXp, gearLevel } from '../data/disenchant.js';
 
 const tipOf = (it, game) => (it.gear ? gearTip(it.gear, game.progress) : plainTip(it));
 
@@ -205,6 +206,27 @@ export function mountBag(body, game, options = {}) {
   return () => closeBagAsk();
 }
 
+/**
+ * Right-click > Disenchant on a piece of gear: it asks once (the piece is destroyed), then the hunter kneels and
+ * breaks it down behind the action bar (Game.disenchantPiece). Worn gear shows the button greyed with the reason.
+ */
+function disenchantAction(g, game) {
+  const pr = game.progress;
+  if (!pr?.disenchantBlock || typeof game.disenchantPiece !== 'function') return null;
+  const block = pr.disenchantBlock(g.id);
+  if (block && block !== 'Take it off first.') return null;
+  const lv = gearLevel(g);
+  return {
+    label: 'Disenchant',
+    disabled: block || '',
+    confirm: `Destroy ${g.name}`,
+    confirmHint: `Level ${lv} gear. Disenchanting destroys it${pr.enchantOf?.(g.id) ? ' and its enchantment' : ''} for ${disenchantText(lv)}, and ${disenchantXp(lv)} Enchanting XP.`,
+    run: () => {
+      if (game.disenchantPiece(g.id)) game.hud.closePanel?.();
+    },
+  };
+}
+
 function bindBagHold(button, { onSelect, onMenu }) {
   let timer = 0;
   let suppress = false;
@@ -280,7 +302,22 @@ function openBagMenu(anchor, item, game, paint, immediate = false) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = act.label;
+    if (act.disabled) {
+      b.disabled = true;
+      b.title = act.disabled;
+      b.textContent = `${act.label} (${act.disabled.replace(/\.$/, '').toLowerCase()})`;
+    }
+    let asked = false;
     b.onclick = () => {
+      if (act.disabled) return;
+      // A destructive choice asks once: the button turns into the confirm, and the hint says what it gives.
+      if (act.confirm && !asked) {
+        asked = true;
+        b.textContent = act.confirm;
+        b.classList.add('bag-ask-confirm');
+        if (act.confirmHint) hint.textContent = act.confirmHint;
+        return;
+      }
       closeBagAsk();
       act.run(paint);
     };
@@ -535,12 +572,17 @@ function collect(game) {
       stats: sheet.rows,
       setNote: sheet.note,
       canvas: () => renderThumb({ kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id }, 96),
-      action: worn ? 'Unequip' : 'Equip',
       drop: { k: 'gear', id: g.id, n: 1, name: g.name },
-      run: (paint) => {
-        game.wearPiece(g.id);
-        paint();
-      },
+      actions: [
+        {
+          label: worn ? 'Unequip' : 'Equip',
+          run: (paint) => {
+            game.wearPiece(g.id);
+            paint();
+          },
+        },
+        disenchantAction(g, game),
+      ].filter(Boolean),
     };
   });
 

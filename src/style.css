@@ -1545,6 +1545,7 @@ body.touch #top-right {
   width: 100%;
   height: 100%;
   pointer-events: none;
+  z-index: 2;
 }
 .playmap-player-pin {
   position: absolute;
@@ -1620,9 +1621,11 @@ body.touch #top-right {
 }
 .playmap-label {
   position: absolute;
-  transform: translate(-50%, -50%);
-  transform-origin: center;
-  scale: var(--map-marker-scale, 1);
+  /* Shrink about the map point (the box's top-left sits on it), not the box's
+     own middle, so a name stays beside its place however far the map zooms. */
+  --mk: var(--map-marker-scale, 1);
+  transform: scale(var(--mk)) translate(-50%, -50%);
+  transform-origin: 0 0;
   max-width: 12%;
   margin: 0;
   color: #fff8e8;
@@ -1637,14 +1640,14 @@ body.touch #top-right {
   pointer-events: none;
   z-index: 4;
 }
-.playmap-label.side-e { transform: translate(10px, -50%); text-align: left; }
-.playmap-label.side-w { transform: translate(calc(-100% - 10px), -50%); text-align: right; }
-.playmap-label.side-n { transform: translate(-50%, calc(-100% - 8px)); }
-.playmap-label.side-s { transform: translate(-50%, 10px); }
-.playmap-label.side-ne { transform: translate(8px, calc(-100% - 4px)); text-align: left; }
-.playmap-label.side-nw { transform: translate(calc(-100% - 8px), calc(-100% - 4px)); text-align: right; }
-.playmap-label.side-se { transform: translate(8px, 8px); text-align: left; }
-.playmap-label.side-sw { transform: translate(calc(-100% - 8px), 8px); text-align: right; }
+.playmap-label.side-e { transform: scale(var(--mk)) translate(10px, -50%); text-align: left; }
+.playmap-label.side-w { transform: scale(var(--mk)) translate(calc(-100% - 10px), -50%); text-align: right; }
+.playmap-label.side-n { transform: scale(var(--mk)) translate(-50%, calc(-100% - 8px)); }
+.playmap-label.side-s { transform: scale(var(--mk)) translate(-50%, 10px); }
+.playmap-label.side-ne { transform: scale(var(--mk)) translate(8px, calc(-100% - 4px)); text-align: left; }
+.playmap-label.side-nw { transform: scale(var(--mk)) translate(calc(-100% - 8px), calc(-100% - 4px)); text-align: right; }
+.playmap-label.side-se { transform: scale(var(--mk)) translate(8px, 8px); text-align: left; }
+.playmap-label.side-sw { transform: scale(var(--mk)) translate(calc(-100% - 8px), 8px); text-align: right; }
 .playmap-label.continent {
   max-width: 22%;
   color: rgba(255, 231, 160, 0.86);
@@ -3453,6 +3456,12 @@ body.touch .how {
   background: linear-gradient(#5a3a28, #3a2418);
   border-color: #c48a4a;
 }
+.stash-ask-row button.bag-ask-confirm {
+  color: #fff0f0;
+  background: linear-gradient(#a03a3a, #6a1e1e);
+  border-color: #ff9a8a;
+}
+.stash-ask-row button:disabled { opacity: 0.55; cursor: not-allowed; }
 .bag-gold { margin: 0 0 8px; color: #ffe27a; font-family: var(--font-px); font-size: 11px; }
 .stash-help { margin: 0 0 10px; color: #c9c3b4; font-size: 13px; }
 .stash-cols {
@@ -5325,12 +5334,42 @@ body.touch #dialog { z-index: 74; }
 #world-chat .wc-body {
   display: flex;
   flex-direction: column;
+  position: relative;
   min-height: 0;
   background: var(--panel);
   border: 2px solid var(--panel-edge);
   border-radius: 4px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   overflow: hidden;
+}
+#world-chat .wc-resize { display: none; }
+body.touch #world-chat .wc-resize { display: none; }
+body:not(.touch) #world-chat .wc-resize {
+  display: block;
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 4;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0 3px 0 8px;
+  background: linear-gradient(225deg, rgba(231, 197, 106, 0.95) 0 10px, transparent 10px);
+  cursor: nesw-resize;
+  touch-action: none;
+}
+body:not(.touch) #world-chat .wc-resize::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 9px;
+  height: 9px;
+  border-top: 2px solid #fff4d2;
+  border-right: 2px solid #fff4d2;
+  pointer-events: none;
 }
 #world-chat.collapsed .wc-body { display: none; }
 #world-chat .wc-tabs {
@@ -6939,3 +6978,65 @@ body.ios select {
 #charselect .cs-name-block .cs-name-status:empty { min-height: 0; }
 #charselect .cs-name-block .cs-name-status.ok { color: #8fdc8f; }
 #charselect .cs-name-block .cs-name-status.bad { color: #ffb4b4; }
+/* ===== Forge: one filtered list of everything the hunter can make ===== */
+.cf-forge-head span em { font-style: normal; color: #b9f5a8; }
+.cf-xp { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: #120e16; border: 1px solid #3a3140; overflow: hidden; }
+.cf-xp > i { display: block; height: 100%; background: linear-gradient(90deg, #c9862e, var(--cf-gold)); }
+.cf-cats { display: flex; gap: 6px; padding-right: 34px; flex-wrap: wrap; }
+.cf-kind { display: flex; flex-wrap: wrap; gap: 6px; }
+.cf-kind .cf-cat { flex: 0 1 auto; min-width: 0; padding: 6px 9px; font-size: 10px; }
+.cf-cats .cf-ready { flex: 0 1 auto; }
+.cf-filters .cf-clear { flex: 0 0 auto; align-self: flex-end; min-height: 34px; padding: 8px 12px; color: #e6dcc8; }
+.cf-cat { position: relative; flex: 1 1 0; min-width: 84px; padding: 8px 10px; border: 2px solid #4a3d3a; border-radius: 8px; background: linear-gradient(#2a2229, #1b161d); color: #e6dcc8; font-family: var(--font-px); font-size: 11px; letter-spacing: 1px; cursor: pointer; }
+.cf-cat:hover { border-color: var(--cf-bronze); }
+.cf-cat.on { border-color: var(--cf-gold); background: linear-gradient(#4a3a1c, #2c2312); color: #fff0c0; box-shadow: 0 0 10px rgba(237, 200, 116, .3); }
+.cf-cat .cf-dot { top: -8px; right: -6px; font-family: inherit; font-size: 10px; }
+.cf-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 8px; border: 1px solid #3a3140; border-radius: 8px; background: rgba(12, 9, 16, .55); }
+.cf-filter { display: flex; flex-direction: column; gap: 3px; flex: 1 1 130px; min-width: 0; }
+.cf-filter small { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #a99f8c; }
+.cf-filter select, .cf-filter input { width: 100%; min-height: 34px; padding: 6px 8px; border: 2px solid #4a4150; border-radius: 7px; background: #17121b; color: #f0e6d2; font: inherit; font-size: 13px; }
+.cf-filter select:focus, .cf-filter input:focus { outline: none; border-color: var(--cf-gold); }
+.cf-search { flex: 2 1 200px; }
+.cf-listcol { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-height: 58vh; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+.cf-count { font-size: 12px; color: #a99f8c; min-height: 14px; }
+.cf-forge .cf-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.cf-forge .cf-card b { font-size: 13px; text-align: center; }
+.cf-forge .cf-card small { font-size: 11px; text-align: center; }
+.cf-card-lvl { position: absolute; top: 4px; left: 4px; min-width: 22px; padding: 1px 5px; border-radius: 9px; background: rgba(0, 0, 0, .65); border: 1px solid var(--cf-bronze); font-size: 11px; font-weight: 700; color: var(--cf-gold); }
+.cf-showmore { grid-column: 1 / -1; }
+.cf-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 12px; border: 1px dashed #4a4150; border-radius: 8px; color: #cfc6b4; font-size: 14px; }
+.cf-empty p { margin: 0; }
+.cf-forge .cf-detail { position: sticky; top: 0; }
+@media (max-width: 760px) {
+  .cf-listcol { max-height: 40vh; }
+  .cf-filter { flex: 1 1 45%; }
+  .cf-search { flex: 1 1 100%; }
+  .cf-forge .cf-detail { position: static; }
+}
+
+/* Fletching: the Bows tab reuses the forge's list and detail; its detail stacks in the right column. */
+.cf-fletch .cf-main .cf-detail { display: block; }
+.cf-fletch .cf-tabs { margin: 8px 0; }
+
+/* World map close view (src/ui/mapDetail.js): squares of the world seen from above over the painted map. */
+.playmap-detail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+  border-radius: 4px;
+}
+.playmap-detail-sq {
+  position: absolute;
+  display: block;
+  image-rendering: auto;
+  animation: playmap-detail-in 0.35s ease-out;
+}
+.playmap-detail-sq.s40 { image-rendering: pixelated; z-index: 1; }
+@keyframes playmap-detail-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

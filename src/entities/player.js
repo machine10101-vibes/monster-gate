@@ -14,10 +14,12 @@ import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
 import { skillPose, samplePose } from './skillPoses.js';
+import { disenchantGradeOf, tickDisenchantFx } from '../systems/disenchantFx.js';
 import { gait, gaitRate } from './hunterGait.js';
 import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExtension, supportReach } from './hunterElbows.js';
 import { mitigatedDamage } from '../data/combatStats.js';
 import { scaleHeal } from '../data/healing.js';
+import { chainAttack, landPunch, staminaDeny, swingBufferReady } from '../systems/huntFeel.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { BURY_AT, buryStage, tickBury } from '../systems/buryFx.js';
 import { STRIKE_AT, tickStation } from '../systems/stationFx.js';
@@ -115,6 +117,7 @@ export class Player {
     this.attackStep = null;
     this.attackHitFrac = 0.5;
     this.bufferedAttack = null;
+    this.rollAttack = null;
     this.atkPose = {};
     this.cycle = 0;
     this.moveAmt = 0;
@@ -373,6 +376,7 @@ export class Player {
   }
 
   heal(n) {
+    if (this.dead || !(n > 0)) return;
     this.hp = Math.min(this.maxHp, this.hp + n);
   }
 
@@ -518,6 +522,7 @@ export class Player {
   }
 
   setState(s, dur = 0) {
+    if (this.state === 'roll' && s !== 'roll') this.rollAttack = null;
     const leavingDrink = this.sipping && !(s === 'use' && this.state !== 'use');
     if (leavingDrink) this.endSip();
     if (leavingDrink || (this.state === 'use' && s !== 'use')) this.potionDone = false;
@@ -609,9 +614,28 @@ export class Player {
     return true;
   }
 
+  /** A refused swing, dodge or block says why, and not again for a couple of seconds. */
+  tellNeed(kind) {
+    const msg = staminaDeny(kind, this.stamina);
+    if (!msg) return false;
+    const now = this.game?.time || 0;
+    if (this.needTold === kind && now - (this.needToldAt || 0) < 2.2) return true;
+    this.needTold = kind;
+    this.needToldAt = now;
+    this.game?.hud?.toast?.(msg, 1100);
+    return true;
+  }
+
   tryAttack(item) {
     if (this.state === 'gather') this.game.gather.cancel();
-    if (this.dead || this.state === 'roll' || this.state === 'stagger') return false;
+    if (this.dead || this.state === 'stagger') return false;
+    if (this.state === 'roll') {
+      if (item?.kind === 'melee') {
+        this.rollAttack = item;
+        return true;
+      }
+      return false;
+    }
     if (this.state === 'attack') return this.bufferAttack(item);
     // A drink plays in the free hand. Swinging still uses the weapon already selected.
     if (this.state === 'use' && !(this.sipping && item.kind !== 'use' && item.kind !== 'light' && item.kind !== 'none')) {
@@ -653,14 +677,14 @@ export class Player {
       }
     }
     if (this.game.mmo?.pvpMatchId && (item.kind === 'melee' || item.kind === 'ranged')) {
-      if (this.stamina < 3) return false;
+      if (this.stamina < 3) return this.tellNeed('attack') && false;
       if (item.kind === 'ranged' && !item.proj && !item.spell && !this.game.progress.drawArrow()) return false;
       const range = item.kind === 'ranged' ? 13 : 4.5;
       if (!this.game.mmo.pvpAttackNearest(range)) return false;
       this.beginAttack(item, item.kind === 'melee' && this.comboT > 0 ? (this.combo + 1) % 3 : 0, true);
       return true;
     }
-    if (this.stamina < 3) return false;
+    if (this.stamina < 3) return this.tellNeed('attack') && false;
     this.beginAttack(item, this.comboT > 0 ? (this.combo + 1) % 3 : 0, false);
     return true;
   }
@@ -698,14 +722,15 @@ export class Player {
   bufferAttack(item) {
     const cur = this.attackItem;
     if (!cur || cur.kind !== 'melee' || item.kind !== 'melee') return false;
-    if (this.stateT / Math.max(1e-4, this.stateDur) < this.attackHitFrac * 0.6) return false;
+    if (!swingBufferReady(this.stateT, this.stateDur)) return false;
     this.bufferedAttack = item;
-    return false;
+    return true;
   }
 
   tryRoll(dir) {
     if (this.state === 'gather' && !this.dead) this.game.gather.cancel();
-    if (this.dead || this.state === 'roll' || this.state === 'stagger' || this.stamina < 18) return false;
+    if (this.dead || this.state === 'roll' || this.state === 'stagger') return false;
+    if (this.stamina < 18) return this.tellNeed('evade') && false;
     if (this.game.mmo?.pvpMatchId && !this.game.mmo.sendPvp('pvp_roll')) return false;
     this.spend(22);
     this.game.gather.train('agility', 6);
@@ -734,6 +759,10 @@ export class Player {
     this.comboT = Math.max(0, this.comboT - dt);
     this.stamDelay = Math.max(0, this.stamDelay - dt);
     this.castT = Math.max(0, this.castT - dt);
+    // Essence motes drawn out of a piece being disenchanted (the same code draws them on other screens).
+    tickDisenchantFx(g, this, dt);
+    // Walking off, swinging or rolling stops a disenchant and keeps the piece (Game.disenchantPiece).
+    if (g.disenchanting && g.player === this && this.castT > 0 && disenchantGradeOf(this.castAnim) && (this.dead || this.moveAmt > 0.3 || this.state === 'attack' || this.state === 'roll')) g.cancelDisenchant?.('Disenchanting stopped. The piece is kept.');
     this.bulwarkT = Math.max(0, this.bulwarkT - dt);
     this.ironT = Math.max(0, this.ironT - dt);
     if (this.ironT <= 0) this.ironHits = 0;
@@ -766,7 +795,9 @@ export class Player {
     if (!this.dead && !g.uiBlocking) want.addScaledVector(right, inp.moveX).addScaledVector(fwd, -inp.moveY);
     const inputMag = Math.min(1, want.length());
 
-    const wantShield = inp.shieldHeld && !this.dead && (this.state === 'idle' || this.state === 'shield') && this.stamina > 4 && !g.uiBlocking;
+    const canGuard = !this.dead && (this.state === 'idle' || this.state === 'shield') && !g.uiBlocking;
+    if (inp.shieldHeld && canGuard && this.stamina <= 4) this.tellNeed('block');
+    const wantShield = inp.shieldHeld && canGuard && this.stamina > 4;
     this.shielding = wantShield;
     if (wantShield && this.state === 'idle') this.state = 'idle';
     this.dressHands();
@@ -780,7 +811,15 @@ export class Player {
         const t = this.stateT / this.stateDur;
         speed = 9.5 * agi * (1 - t * 0.55);
         moveDir.copy(this.rollDir);
-        if (this.stateT >= this.stateDur) this.setState('idle');
+        if (this.stateT >= this.stateDur) {
+          const held = inp.attackHeld ? g.items?.[g.sel] : null;
+          const next = this.rollAttack || (held?.kind === 'melee' ? held : null);
+          this.setState('idle');
+          if (next?.kind === 'melee') {
+            this.game.faceForAction?.();
+            this.tryAttack(next);
+          }
+        }
         break;
       }
       case 'attack': {
@@ -800,10 +839,17 @@ export class Player {
           moveDir.copy(want).normalize();
           speed = inputMag * (t > hitT ? 1.6 : 1.1);
         }
-        const chain = this.bufferedAttack && this.attackHit && step && t >= step.cancel;
-        if (chain || this.stateT >= this.stateDur) {
+        const next = chainAttack({
+          buffered: this.bufferedAttack,
+          held: inp.attackHeld,
+          item: it,
+          hit: this.attackHit,
+          t,
+          cancel: step?.cancel,
+          blocked: g.uiBlocking,
+        });
+        if (next || this.stateT >= this.stateDur) {
           this.comboT = step ? step.window : 0.45;
-          const next = this.bufferedAttack;
           this.bufferedAttack = null;
           this.setState('idle');
           if (next) {
@@ -945,9 +991,12 @@ export class Player {
     const foot = Math.floor(this.cycle / Math.PI);
     if (foot !== this.footIdx) {
       this.footIdx = foot;
-      if (moving && (this.state === 'idle' || this.state === 'use' || this.state === 'gather') && this.speed > 1.2 && !this.wading) {
-        g.audio.step();
-        if (this.speed > 3) g.fx.dust(this.pos.x - Math.sin(this.yaw) * 0.1, this.pos.y, this.pos.z - Math.cos(this.yaw) * 0.1, 2, 0.7);
+      if (moving && (this.state === 'idle' || this.state === 'use' || this.state === 'gather') && this.speed > 1.2) {
+        if (this.wading) g.audio.splash?.();
+        else {
+          g.audio.step();
+          if (this.speed > 3) g.fx.dust(this.pos.x - Math.sin(this.yaw) * 0.1, this.pos.y, this.pos.z - Math.cos(this.yaw) * 0.1, 2, 0.7);
+        }
       }
     }
     // Skid dust on a hard stop, puffed on World 1's clock (FX.dust throws the same dust at the same spot everywhere).
@@ -1027,6 +1076,8 @@ export class Player {
           this.leapLand = true;
         }
         if (this.vy < -4.5) this.landT = clamp(-this.vy * 0.012, 0.04, 0.16);
+        const landed = landPunch(this.vy);
+        if (landed) this.game.punch?.(landed);
         if (this.vy < -7) {
           this.game.fx.burst(this.pos.x, target + 0.1, this.pos.z, [0xd9c9a0, 0x9bd06a], 8, 2, 0.1, 0.4);
         }
@@ -1072,6 +1123,9 @@ export class Player {
         g.fx.shockwave(sx, this.pos.y, sz, 0xd9c9a0, 1.6);
         g.shake(0.2);
         g.punch(0.2);
+      }
+      if (!hits) {
+        g.fx?.dust?.(this.pos.x + f.x * reach * 0.65, this.pos.y + 0.15, this.pos.z + f.z * reach * 0.65, 4, 1.1);
       }
       if (hits) {
         g.hitstop(0.05 + Math.min(0.06, hits * 0.02) + (this.combo === 2 ? 0.04 : 0));

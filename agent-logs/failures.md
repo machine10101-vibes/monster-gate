@@ -1,5 +1,27 @@
 # Verification failures
 
+## 2026-12-08 UTC — mechanics pass 5
+
+- Timestamp: 2026-12-08T08:40Z
+- Task: twenty more mechanics, full `npm test`
+- Iteration: 1
+- Attempted approach: credit a shared kill only for the striker and their party, and cancel every smithing bar from one import
+- Exact error: `tests/combat-stats.test.js` and `tests/bones-spirit.test.js` failed on source text. The loot branch sat 825 characters after `onMonsterKilled`, past the 700-character window. The smithing import no longer matched `smithingDurationMs, startSmithingQueue` alone. The World 1 loot sentence had been shortened out of `src/main.js`.
+- Root cause: those tests lock the solo-loot branch and the smithing import. The new credit check and the cancel import moved that text.
+- Retry reason: keep the credit check, put the solo-loot branch back inside the window, restore the World 1 sentence, and expect `cancelSmithingQueues` on the import.
+- Outcome: `npm test` 1495/1495.
+
+## 2026-12-08 UTC — mechanics pass 3
+
+- Timestamp: 2026-12-08T07:50Z
+- Task: a plain fishing pole still catches trout on World 1
+- Iteration: 1
+- Attempted approach: gather `fish_lake_2` as a new hunter with no Tide Ledger tool
+- Exact error: `assert.equal(reward_id, 'trout')` received `undefined` (`server/tests/mechanics-pass-3.test.js`)
+- Root cause: trout requires fishing level 3. The gather reply was a level refusal, not a missing pole. The pole itself is not a ledger tool.
+- Retry reason: save fishing XP for level 3, then gather, and assert the reward id.
+- Outcome: the corrected test passed. The level gate stayed. The pole stayed free.
+
 ## 2026-11-26
 
 - **World 1 reconnect audit, test corrections (resolved):** Initial reconnect and periodic-save assertions expected a first move of 5–7 units to be accepted in full. `applyMove` correctly clamps the first 0.1-second move to about 3.1 units; tests now use a valid 2-unit move. Initial queue retry kept a permanent `name_taken` write, causing an existing test's `close()` to fail. The queue now retains only transient failures and discards permanent validation/conflict failures. Focused World 1 and persistence suites passed after these corrections.
@@ -1298,6 +1320,32 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - Retry reason: renamed the characters (Alm, Elm) before attaching.
 - Outcome: both attached; each sees the other on the Falenstine quay (2332, 484), no teleport toasts.
 
+## 2026-12-07T00:25Z — World map and Casindora gates
+- Task: world map square, finish Casindora on the map, spread the gates. Iteration 2.
+- Approach: quest text renamed by search and replace, with a place name containing an apostrophe ("Wreckers' Strand").
+- Exact error: `SyntaxError` from `node --check` in gateQuests.js, catalog.js and bellwardenDen.js (unescaped quote inside single-quoted strings).
+- Root cause: the replacement text was not escaped for the strings it went into.
+- Retry reason: renamed the place "Wreckers Strand". Outcome: files parse.
+- Approach: gate placement wrapped in arrow callbacks; gate coordinates derived through Falenstine's origin.
+- Exact error: three tests failed: two regexes expecting `this.placeSheafGate();` / `this.placeFenGate();`, one strict-equality on the gate x (floating-point round trip).
+- Root cause: wiring style, not behaviour. Retry reason: set the ground override inside each place method and take coordinates straight from the site. Outcome: 1397/1397.
+
+## 2026-12-07T01:04Z — Forge menu rework
+- Iteration 1. Approach: open the forge panel directly in the browser harness. Exact error: `page.selectOption: Timeout 30000ms exceeded ... element is not visible`. Root cause: the forge window closes when the hunter is not at the forge; the harness had not moved there. Retry: moved the hunter to the forge first. Outcome: pass.
+- Iteration 2. Approach: new tests by source pattern. Exact error: `error: 'cf-search'` and smithing-levels regex `/pr\.smithKnown\(g\)/` no longer matching. Root cause: class names are written as 'cf-filter cf-search'; the forge now calls smithKnown(p.g). Retry: widened both patterns. Outcome: 1401/1401.
+
+## 2026-12-07 UTC — Bows to Fletching
+- Iteration 1. Approach: new bow test assumed both metal and monster bows exist, and that bows carry `forgeXp`. Exact error: `AssertionError: 'metal and monster bows'` and `Cannot read properties of undefined (reading 'reqSmith')`. Root cause: every forgeable short/long bow is monster gear, and monster gear has no `forgeXp` (it paid no XP at all). Retry reason: fix the test's assumptions, and give bows Fletching XP via `bowXp`. Outcome: passed.
+- Iteration 2. Approach: browser harness clicked Make and waited 7 s. Exact error: `made: false, xp+ 0`. Root cause: the making timer is 1.8 s per recipe unit, and this bow has 7 units (12.6 s). Retry reason: wait 16 s. Outcome: crafted, +58 XP.
+
+## 2026-12-07T05:20Z — World map zoom
+- Iteration 1. Approach: map labels sized with the CSS `scale` property. Exact error (observed in browser): labels drifted off their places when zoomed. Root cause: `scale` pivots on the label's own centre after the translate. Retry: transform-origin 0 0 and the scale inside the transform; labels laid out again per zoom. Outcome: labels stay on their anchors.
+- Iteration 2. Approach: first label audit run. Exact error: `exit 143` (timeout) and a stale node process left running. Root cause: software WebGL starves the page; the audit waited too long per view. Retry: killed the process, shorter waits per view. Outcome: audit completed.
+- Iteration 3. Approach: Casindora previews from the streaming plan. Exact error: previews came back null (`stream.plan` was null before Casindora streamed in). Root cause: the plan is only built once a hunter is on Casindora. Retry: fall back to `casPlan()`. Outcome: previews built.
+- Iteration 4. Approach: tests by source pattern. Exact errors: mg-hud-layout regex expecting the old `scale:` CSS; new test failed because Durnhal Gate and other PLACES entries had no map name. Root cause: test pinned old CSS; real missing names. Retry: updated the pattern; added the missing names. Outcome: 1421/1421.
+- Iteration 5. Approach: photo squares placed by percent inside the zoomed map. Exact error (screenshot at 48x): a flat green 47-px strip between photo squares that were seamless as images. Root cause: the browser rounds each square to a whole unscaled pixel before the 48x zoom. Retry: lay squares out in screen pixels on a counter-scaled layer. Outcome: seamless; drag keeps squares aligned.
+- Iteration 6 (harness). Approach: resize the page back after the phone check. Exact error: `Browser.setWindowBounds: To resize minimized/maximized/fullscreen window, restore it to normal state first`. Root cause: harness limitation. Retry: ran the den check in its own browser. Outcome: pass.
+- Reflection: three of these were test or harness issues in browser checks, not game bugs. Proposal (needs approval): add to AGENTS.md "for UI that is zoomed or scaled, take a screenshot at the maximum zoom, not only at 1x", since the seam was only visible there.
 ## 2026-12-07 UTC — World 1 spawn points
 - **Task:** guild master sees spawn points and can add and delete them.
 - **Iteration 1 — attempted approach:** `clean()` on spawn coordinates, and a source match for `state.tab === 'spawns' && !state.canPromote`. **Exact error:** `custom_far` at x 9000 was kept as x 4500; the ledger match failed because the guard is `(state.tab === 'balance' || state.tab === 'spawns') && !state.canPromote`. **Root cause:** `clean()` clamps into range, and the test looked for a phrase the file does not contain. **Retry reason:** a coordinate past the world should be dropped, and the test should match the real guard. **Outcome:** both tests pass.
@@ -1308,6 +1356,24 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Iteration 2 — attempted approach:** close deck shot at 19 m mid-crossing, 44–58 m elsewhere. **Exact error:** none thrown; browser screenshots at 50% and 84% showed the camera inside the galleon's rigging. **Root cause:** the masts stand far taller than the hull is long, so a camera that near sits among the shrouds. **Retry reason:** pull the camera back and off the stern line. **Outcome:** all shots 58–88 m; whole ship in frame at 5/30/50/80/93%.
 - **Iteration 3 — attempted approach:** the village's `makeFishingVessel` as the charter boat. **Exact error:** none thrown; the screenshot showed a flat slab with a single plane sail and gulls as large as the cabin. **Root cause:** that model is a background prop, too plain for a close camera; gulls were not scaled with the smaller scene. **Retry reason:** build a voxel cutter for the crossing and scale the gulls. **Outcome:** cutter with hull strakes, wheelhouse, gaff sail, jib and deck gear; looks right at 50% and 95%.
 
+## 2026-12-07T08:12Z — Blend ground across tile borders
+- **Iteration 1 — attempted approach:** photos with a 480-pixel canvas. **Exact error:** `captureMapPhoto` returned false. **Root cause:** the WebGL canvas was 660x418, smaller than the photo. **Retry reason:** use the smaller of 400 and the canvas size. **Outcome:** photos taken.
+- **Iteration 2 — attempted approach:** browser checks against local servers. **Exact error:** `net::ERR_CONNECTION_REFUSED` on localhost:5199. **Root cause:** vite and the local World 1 server had stopped between turns. **Retry reason:** restart both with nohup. **Outcome:** checks ran.
+- **Iteration 3 — attempted approach:** Falenstine coast water reading the real Casindora height per cell. **Exact error:** none; water build went from 3.6 s to 4.1 s. **Root cause:** per-point Casindora height sampling is slow. **Retry reason:** use the Casindora tile type (sea or land), as Falenstine's own coastline does. **Outcome:** foam line gone, no added time.
+- **Iteration 4 — attempted approach:** new `land-blend` tests comparing border tints to 1e-5. **Exact error:** `border cells match at z 0: 0.7499514818191528,... vs 0.7500485181808472,...` and a float32 `0.6` mismatch. **Root cause:** border cells sit half a cell from the line, so the sides differ by about 1e-4; data is float32. **Retry reason:** compare to 1e-3 and use `Math.fround`. **Outcome:** 5/5 pass.
+- **Iteration 5 — attempted approach:** full suite after wiring the preview through the blend. **Exact error:** `The input did not match the regular expression /buildTerrainMeshes\(data, world\.mats\.terrain/`. **Root cause:** the source-pattern test pinned the old call. **Retry reason:** the preview now draws the blended copy on purpose. **Outcome:** test updated; 1439/1439.
+- **Iteration 6 (harness) — attempted approach:** old `coreloop.cjs`. **Exact error:** `page.waitForFunction: Timeout 120000ms exceeded`. **Root cause:** it opens the solo entry, which no longer exists now that World 1 is online-only. **Retry reason:** same key checks through the World 1 opener. **Outcome:** pass, no page errors.
+- Reflection: three similar failures across recent tasks came from test or harness assumptions, not game bugs (source-pattern tests pinning exact calls; harness scripts on removed paths). Proposal (needs approval, not applied): source-pattern tests should check behaviour (for example, that the preview draws the same ground as a streamed tile) rather than the exact call text.
+## 2026-12-07 UTC — Spawn map accuracy CI
+- **Task:** sharpen the spawn map when zoomed in. **Iteration 1 — attempted approach:** land-chart and close-ground changes only. **Exact error:** World 1 verify failed `tests/grandiose-ai.test.js:66` `close attacks` expected true, got false. **Root cause:** Grandiose's attack choice uses Math.random, so one 120s fight can miss bite and slam. Local runs of the same test passed. **Retry reason:** the check has to survive one unlucky fight without changing his behaviour. **Outcome:** the test accepts the first of three fights that shows the arsenal, a close attack, and a hit.
+
+## 2026-12-07 UTC — Disenchant from the bag, with a cast and a bar
+- **Task:** right-click gear > Disenchant; a timed bar and a disenchant animation that other hunters on World 1 see.
+- **Iteration 1 (harness) — attempted approach:** two-client check through `w1open3` (`?debug=1&server=ws://localhost:8090`, guest/solo buttons). **Exact error:** `B net {"mmo":false,"view":false}`, `B sees A []`; server log "(0 hunters)". **Root cause:** that opener never signed in and entered World 1; it reached a hunt with no World 1 client. **Retry reason:** use the flow that worked before (`applyWallet` then `enterWorldOneHunt`). **Outcome:** clients reached "connecting" only (next entry).
+- **Iteration 2 (harness) — attempted approach:** sign in with `dev:<uid>:<name>` tokens against the local server. **Exact error:** worldView status `error`; Playwright `<div id="world-hold" ... data-kind="joining"> intercepts pointer events`. **Root cause:** the local server had been started without `ALLOW_DEV_TOKENS=1`, so it refused the dev tokens. **Retry reason:** restart it with dev tokens allowed and wait for status `online` with no hold card. **Outcome:** both hunters online; Beta saw Alpha's `disenchant3` pose and received the `disen` burst.
+- **Iteration 3 (harness) — attempted approach:** read the bar 1.3 s after confirming. **Exact error:** `"bar":null,"hostKids":0` while the cast was still on. **Root cause:** not a game bug: two software-rendered screenshots before that read took past the 3 s bar (wall clock), while game time lagged. A 250 ms timeline showed the bar at 47% (1.4 s) and 97% (2.9 s), then gone once the piece broke. **Retry reason:** measure with a timeline, not after screenshots. **Outcome:** pass.
+- **Iteration 4 (harness) — attempted approach:** core-loop script village line. **Exact error:** `village npcs 0`. **Root cause:** the script read `g.npcs`; villagers live in `g.ambient.npcs` with `x`/`z`. **Retry reason:** read the right list, step beside the nearest villager and talk. **Outcome:** 136 villagers; talking to Mira opened her dialog.
+- Reflection: this is the fourth harness failure in a row that came from a stale browser opener or local server set-up rather than the game. Proposal (needs approval, not applied): keep one checked-in `scripts/w1-two-clients` helper that starts the local World 1 server with `ALLOW_DEV_TOKENS=1`, signs two hunters in and waits for `online`, so each task does not rebuild it.
 ## 2026-12-07 UTC — Potion bottles and bone burying animation
 - **Task:** more detailed potions; a bone burying animation other players see.
 - **Iteration 1 — attempted approach:** shelf potions imported into `src/world/models.js` by matching an import line that file does not have; burial bar duration passed through a local variable. **Exact error:** `mg-gilantre.test.js` "shelfPotionCell is not defined"; `bones-spirit.test.js` expected `durationMs: smithingDurationMs()` inline. **Root cause:** the import anchor was taken from `exchange.js`; the test pins the call. **Retry reason:** add the import after the real first line; pass `smithingDurationMs()` inline. **Outcome:** 1417/1417.
