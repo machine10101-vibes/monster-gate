@@ -150,6 +150,7 @@ import { completeKleverHandoff, loginWithKlever, pollKleverHandoff, startKleverH
 import { UNLINKED_CODE, UNLINKED_HINT } from '../supabase/functions/_shared/linkAuth.js';
 import { installMockWallet } from './wallet/mock.js';
 import { clearCloudToken, flushCloud, logoutCloudFinished, resetRefusedSave, SAVE_REFUSED_MSG, SAVE_REGRESSED_MSG, schedulePush, syncHunt } from './wallet/cloud.js';
+import { writePendingSave } from './wallet/pendingSave.js';
 import { clamp, lerp } from './engine/voxel.js';
 import { monsterAudible, shakeFalloff } from './engine/shakeFalloff.js';
 import { noteLoot } from './ui/lootFeed.js';
@@ -355,6 +356,7 @@ class Game {
     this.time = 0;
     this.hitstopT = 0;
     this.worldHold = new WorldHold(this);
+    this.capacitySolo = false;
     this.punchAmt = 0;
     this.slowT = 0;
     this.slowK = 1;
@@ -872,6 +874,7 @@ class Game {
     this.cloudState = 'on';
     this.cloudReachable = true;
     this.cloudSavedAt = Number(result.savedAt) || Date.now();
+    this.cloudRevision = Number(result.revision) || this.cloudRevision || 0;
     if (result.progress && this.roster?.mergeFrom) {
       const outcome = this.roster.mergeFrom(result.progress);
       const activeReplaced = !!(this.character && outcome.replacedIds?.includes(this.character.id));
@@ -939,7 +942,7 @@ class Game {
   }
 
   /** Change-driven account saves, at most once per CLOUD_PUSH_MIN_MS. Logout / hide pass force. */
-  scheduleAccountSave({ force = false } = {}) {
+  scheduleAccountSave({ force = false, keepalive = false } = {}) {
     if (!this.wallet || this.wallet.kind === 'guest' || !this.roster) return;
     if (this.cloudSyncing || this.cloudConflict || this.cloudState !== 'on') return;
     const session = this.wallet;
@@ -949,7 +952,7 @@ class Game {
       if (!this.cloudPushTimer) {
         this.cloudPushTimer = setTimeout(() => {
           this.cloudPushTimer = 0;
-          this.scheduleAccountSave({ force: true });
+          this.scheduleAccountSave({ force: true, keepalive });
         }, wait);
       }
       return;
@@ -960,7 +963,27 @@ class Game {
     }
     this.lastCloudPushAt = now;
     schedulePush(session, this.roster.data, (result) => this.onPushed(result, session));
-    flushCloud();
+    flushCloud({ keepalive: keepalive === true });
+  }
+
+  /**
+   * Tab hide / close: write the hunt locally first (tagged with the last accepted
+   * cloud revision/savedAt), then try a keepalive upload. The local copy is not
+   * trusted on the next login unless that cloud base is unchanged.
+   */
+  checkpointTabClose() {
+    if (this.started) this.captureHunter();
+    this.roster?.save();
+    if (this.wallet?.kind === 'email' && this.roster) {
+      writePendingSave(this.wallet, this.roster.data, {
+        base: {
+          revision: this.cloudRevision || this.roster.revision || 0,
+          savedAt: this.cloudSavedAt || 0,
+        },
+        buildId: BUILD_ID,
+      });
+    }
+    this.scheduleAccountSave({ force: true, keepalive: true });
   }
 
   startAutosave() {
@@ -1130,6 +1153,7 @@ class Game {
     if (this.cloudState === 'on') {
       this.cloudReachable = true;
       this.cloudSavedAt = this.roster?.savedAt || Date.now();
+      this.cloudRevision = Number(this.roster?.revision) || 0;
       this.bindCloudPush();
     } else if (this.cloudState === 'error') this.startAutosave();
     this.paintCloudStatus();
@@ -1335,7 +1359,20 @@ class Game {
   /** Leave a hunt that is held because World 1 is not connected. Saves the hunter as held and opens the camp. */
   leaveHeldHunt() {
     if (!this.started) return false;
+    this.capacitySolo = false;
     return this.returnToCharacterSelect();
+  }
+
+  /**
+   * World 1 refused the join at capacity. Keep the signed-in hunt on this device (not a guest
+   * session) until the hunter leaves camp or World 1 has a seat again.
+   */
+  playSoloWhileFull() {
+    if (!this.started) return false;
+    this.capacitySolo = true;
+    try { this.mmo?.dispose?.('offline'); } catch { /* already down */ }
+    this.mmo = null;
+    return true;
   }
 
   /**
@@ -1343,6 +1380,7 @@ class Game {
    * failure is logged and resolves null, and WorldHold asks again while the hunt is held.
    */
   ensureOnlineClient() {
+    if (this.capacitySolo) return null;
     if (this.onlineClientPending) return this.onlineClientPending;
     const pending = this.mountOnlineClient().catch((err) => {
       console.warn('world connection', err);
@@ -2274,11 +2312,7 @@ class Game {
     });
     document.addEventListener('visibilitychange', () => {
       this.last = performance.now();
-      if (document.hidden) {
-        this.captureHunter();
-        this.roster?.save();
-        this.scheduleAccountSave({ force: true });
-      }
+      if (document.hidden) this.checkpointTabClose();
     });
     window.addEventListener('online', () => {
       this.autosaveCloud();
@@ -2291,9 +2325,7 @@ class Game {
       this.paintCloudStatus();
     });
     window.addEventListener('pagehide', () => {
-      this.captureHunter();
-      this.roster?.save();
-      this.scheduleAccountSave({ force: true });
+      this.checkpointTabClose();
     });
     document.addEventListener('pointerdown', () => this.audio.unlock(), { once: true });
   }

@@ -1,0 +1,15 @@
+- Task ID / branch: world-full / `cursor/world-full-1dc7`
+- Iteration: 1/6
+- Designer spec and acceptance criteria:
+  - When World 1 refuses a join at capacity (`zone_full`, ~100-player cap), show a friendly screen.
+  - Copy in a content file so MG Social can replace it. Draft pending Brandon: title The Gate is full; body/status/Try again/footnote/tip as specified.
+  - Queue-or-retry with backoff; option to play solo (signed-in hunt, not guest).
+- Implementer changes: `src/content/worldFull.js`, `src/net/worldHold.js`, `src/net/mmo.js` (join-time dispose + retry clears zone_full), `src/net/worldView.js` (do not swallow join-time zone_full), `src/main.js` (`playSoloWhileFull`), CSS, `tests/world-full.test.js`.
+- Tester commands, results and evidence:
+  - `npm test` 1533/1533
+  - `npm run build` ok
+- Failures and retry reason: none yet
+- Critic proposal (optional): none
+- Risk classification: client World 1 receive-side hold UI; small mmo.js receive-side change
+- Human approval / decision: copy is draft pending Brandon. Do not merge or publish.
+- Deployment status: not deployed.

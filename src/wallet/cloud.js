@@ -365,13 +365,13 @@ export function schedulePush(session, data, onDone) {
   if (!timer && !inFlight) timer = setTimeout(flushCloud, 150);
 }
 
-export function flushCloud() {
+export function flushCloud({ keepalive = false } = {}) {
   if (inFlight) return inFlight;
   clearTimeout(timer); timer = 0;
   const job = pending;
   if (!job) return Promise.resolve();
   pending = null;
-  inFlight = Promise.resolve().then(() => pushHunt(job.session, job.data, false)).then(result => {
+  inFlight = Promise.resolve().then(() => pushHunt(job.session, job.data, keepalive === true)).then(result => {
     if (!result || result.error || result.conflict || !result.revision) {
       if (result?.conflict || result?.taken) failStreak = 0;
       else failStreak += 1;
@@ -390,6 +390,9 @@ export function flushCloud() {
     } else {
       failStreak = 0;
       acknowledge(job);
+      import('./pendingSave.js').then(({ clearPendingIfAccepted }) => {
+        clearPendingIfAccepted(job.session, job.data);
+      }).catch(() => {});
       job.onDone?.(result);
     }
   }).catch(err => {

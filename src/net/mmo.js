@@ -15,6 +15,7 @@ import { showServerRiftChest } from '../world/rift.js';
 import { showCeilingVolley } from '../world/volcanoSpikes.js';
 import { syncWorldClock } from '../world/worldClock.js';
 import { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl } from './worldProtocol.js';
+import { characterCreateServerMessage } from '../content/characterCreate.js';
 
 export { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
 
@@ -911,12 +912,12 @@ export class MmoClient {
         this.setStatus('offline', message);
         return;
       }
-      if (msg.code === 'name_taken') {
+      if (msg.code === 'name_taken' || msg.code === 'name_invalid' || msg.code === 'slot_limit') {
         this.fatal = true;
-        this.fatalReason = 'name_taken';
-        const message = msg.message || 'That hunter name is already taken.';
+        this.fatalReason = msg.code;
+        const message = characterCreateServerMessage(msg.code) || msg.message || characterCreateServerMessage('name_invalid');
         toast(this.game, message);
-        this.dispose('error', { code: 'name_taken', message });
+        this.dispose('error', { code: msg.code, message });
         return;
       }
       if (msg.code === 'auth') {
@@ -953,10 +954,10 @@ export class MmoClient {
         return;
       }
       if (msg.code === 'zone_full' && !this.you) {
+        // Join-time cap: hold the hunt behind the World 1 is full card. Do not toast — the card is the UI.
         this.fatal = true;
         this.fatalReason = 'zone_full';
-        toast(this.game, msg.message || 'That town is full.');
-        this.dispose('offline', msg.message);
+        this.dispose('error', { code: 'zone_full', message: msg.message || 'World 1 is at capacity right now.' });
         return;
       }
       if (this.you && this.ws && this.ws.readyState === 1) {
@@ -1530,6 +1531,10 @@ export class MmoClient {
       return;
     }
     this.maybeClearAuthRejection();
+    if (this.fatalReason === 'zone_full') {
+      this.fatal = false;
+      this.fatalReason = null;
+    }
     if (this.fatal) return;
     this.closed = false;
     this.attempt = 0;

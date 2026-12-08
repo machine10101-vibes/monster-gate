@@ -1,5 +1,16 @@
 # Verification failures
 
+## 2026-12-08 UTC — character create name UI
+
+- Timestamp: 2026-12-08T10:33Z
+- Task: client-side hunter name validation and create_character error mapping (#491 companion)
+- Iteration: 1
+- Attempted approach: moved the class-required sentence into `CHARACTER_CREATE_COPY.needClass` in `src/content/characterCreate.js`
+- Exact error: `tests/mg-character-creation-settings.test.js` — `The input did not match the regular expression /Choose a class before creating your character/` against `src/ui/charselect.js`
+- Root cause: that test greps the UI source for the player-facing sentence. The sentence now lives in the content file.
+- Retry reason: assert `CHARACTER_CREATE_COPY.needClass` in charselect instead of the literal copy.
+- Outcome: `npm test` 1539/1539.
+
 ## 2026-12-08 UTC — In-app support merge of #487, iteration 1
 
 - Timestamp: 2026-12-08T12:05Z

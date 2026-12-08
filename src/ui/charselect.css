@@ -530,6 +530,23 @@
   :root #charselect form.cs-form .cs-form-foot { background: #0b0a11; }
 }
 
+/* Phones: keep the name error readable above the thumb-sized Create button. */
+@media (max-width: 640px), (max-aspect-ratio: 5/6) {
+  :root #charselect .cs-name-block .cs-error,
+  :root #charselect .cs-name-block .cs-name-status {
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  :root #charselect .cs-name-block .cs-input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  :root #charselect .cs-form-foot {
+    padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  }
+  :root #charselect .cs-form-foot .cs-btn { min-height: 44px; }
+}
+
 /* Character slots: "1 / 2 character slots" under the list, and the buy-a-slot state of Create Character. */
 :root #charselect .cs-slots { margin: 0; padding: 7px 12px 0; color: #cdbf9f; font-size: 11px; line-height: 1.3; text-align: center; border-top: 1px solid var(--cs-line); }
 :root #charselect .cs-slots.hidden { display: none; }

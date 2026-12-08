@@ -9,7 +9,7 @@ const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 
 test('new characters require an explicit class choice and save that class to their own hunt', () => {
   assert.match(charselect, /classId: null/);
-  assert.match(charselect, /Choose a class before creating your character/);
+  assert.match(charselect, /CHARACTER_CREATE_COPY\.needClass/);
   assert.match(charselect, /aria-pressed/);
   assert.match(roster, /p\.setClass\(classId\)/);
 });
