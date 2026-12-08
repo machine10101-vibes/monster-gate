@@ -12,6 +12,7 @@ import { voiceAt } from '../net/hunterSound.js';
 import { clockEvents, sparkDice } from '../engine/sparkDice.js';
 import { worldSeconds } from '../world/worldClock.js';
 import { FishingLine, LIGHT_AT, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip } from './gatherFx.js';
+import { fishingStatus, nextCast, spotLine, staysOnSpot } from './fishFeel.js';
 
 /** The best smithed pickaxe the hunter owns, or null for the plain pick everyone starts with. */
 export function bestPickaxe(pr) {
@@ -171,18 +172,12 @@ export class Gathering {
       const ok = pr.level('woodcutting') >= tree.level;
       return `${tree.name} tree<small>${ok ? 'F · chop' : `Needs Woodcutting Lv ${tree.level}`}</small>`;
     }
-    const need = this.spotLevel(t.node);
-    const ok = pr.level('fishing') >= need;
-    return `${t.node.title}<small>${ok ? `F · ${this.spotVerb(t.node)}` : `Needs Fishing Lv ${need}`}</small>`;
+    const line = spotLine(t.node.catches, pr.level('fishing'), (id) => FISH[id], (fish) => this.canUseFishingTool(fish));
+    return `${t.node.title}<small>${line.text}</small>`;
   }
 
   spotLevel(node) {
     return Math.min(...node.catches.map((id) => FISH[id].level));
-  }
-
-  spotVerb(node) {
-    const names = node.catches.map((id) => FISH[id].name.toLowerCase());
-    return names.length === 1 ? `catch ${names[0]}` : `fish for ${names.join(' or ')}`;
   }
 
   fishingTool(fish) {
@@ -311,7 +306,20 @@ export class Gathering {
         what = `Cooking ${s.fish.name.toLowerCase()}`;
         if (s.ready) note = `${Math.round(burnChance(s.fish, g.progress.level('cooking')) * 100)}% chance to burn · move to stop`;
         else note = 'Walking to the fire…';
-      } else what = s.node.site === 'ice' ? 'Ice fishing' : s.kind === 'net' ? `Netting ${s.fish.name.toLowerCase()}` : `Fishing for ${s.fish.name.toLowerCase()}`;
+      } else {
+        const st = fishingStatus({
+          kind: s.kind,
+          phase: s.phase,
+          name: s.fish?.name,
+          waitQ: s.wait > 0 ? s.t / s.wait : 0,
+          slip: s.slip,
+          site: s.node.site,
+          netU: s.u,
+          liftAt: NET_LIFT_AT,
+        });
+        what = st.what;
+        if (s.ready) note = st.note;
+      }
       g.hud.plate('gather', `${what}<small>${note}</small>`);
       g.hud.placePlate('gather', sx, sy, vis, { dist: Math.hypot(g.player.pos.x - s.node.x, g.player.pos.z - s.node.z) });
     } else g.hud.removePlate('gather');
@@ -420,10 +428,15 @@ export class Gathering {
       s.serverPending = false;
       if (result?.ok) {
         // The flourish and the prize flying home come with World 1's 'gathered' word, on every screen at once (onGathered).
-        if (this.session === s) this.cancel();
+        // A rock or a tree is gone. A fishing spot comes back, so the hunter stays and casts again.
+        if (this.session === s) {
+          if (staysOnSpot(s.kind)) this.settleSpot(s);
+          else this.cancel();
+        }
       }
       else if (result?.miss) {
-        if (Math.random() < 0.35) g.hud.toast('Your pickaxe did not uncover ore.', 700);
+        if (staysOnSpot(s.kind)) s.slip = 'Nothing takes it';
+        else if (Math.random() < 0.35) g.hud.toast('Your pickaxe did not uncover ore.', 700);
       } else if (/^Requires .* \(your saved level is \d+\)/.test(result?.message || '') && this.localLevelMeets(n, catchId) && (s.syncTries = (s.syncTries || 0) + 1) <= 2) {
         // The hunter's screen is ahead of the saved account: save now, then the next try is judged on the new level.
         g.hud.toast('Saving your progress to World 1…', 1800);
@@ -928,10 +941,24 @@ export class Gathering {
   runNet(s, dt, lvl) {
     const g = this.game;
     const p = g.player;
+    const sp = s.node;
+    if (s.phase === 'settle') {
+      const next = nextCast(s, dt, sp.ready);
+      s.phase = next.phase;
+      s.sawDown = next.sawDown;
+      s.settleT = next.settleT;
+      if (s.phase === 'settle') {
+        p.gAnim = { name: 'wait', u: 0, dip: 0 };
+        this.hideLine();
+        return;
+      }
+      s.u = 0;
+      s.prevU = 0;
+      s.slip = '';
+    }
     const dur = fishTickTime(lvl) * 0.95;
     s.prevU = s.u;
     s.u += dt / dur;
-    const sp = s.node;
     const wy = sp.y;
     const f = p.facing;
     const tx = p.pos.x + f.x * 1.55;
@@ -945,14 +972,27 @@ export class Gathering {
       s.fish = pickFish(this.usableFish(sp, lvl), lvl) || s.fish;
       const tool = this.fishingTool(s.fish);
       if (s.tool !== tool) { s.tool = tool; p.setHeld(tool); }
-      if (Math.random() <= fishChance(s.fish, lvl)) this.caught(s, sp, tx, tz);
-      else if (Math.random() < 0.5) g.hud.toast('The net comes up empty.', 700);
+      if (Math.random() <= fishChance(s.fish, lvl)) {
+        s.slip = '';
+        this.caught(s, sp, tx, tz);
+      } else s.slip = 'The net comes up empty';
     }
     if (s.u >= 1) {
       s.u -= 1;
       s.prevU = 0;
     }
     p.gAnim = { name: 'net', u: s.u };
+    this.hideLine();
+  }
+
+  /** A fishing spot was just taken. Stay put until it is ready for another cast. */
+  settleSpot(s) {
+    s.phase = 'settle';
+    s.sawDown = s.node?.ready === false;
+    s.settleT = 0;
+    s.u = 0;
+    s.t = 0;
+    s.slip = '';
     this.hideLine();
   }
 
@@ -975,6 +1015,19 @@ export class Gathering {
     const bx = sp.x;
     const bz = sp.z;
     const wy = sp.y;
+    if (s.phase === 'settle') {
+      const next = nextCast(s, dt, sp.ready);
+      s.phase = next.phase;
+      s.sawDown = next.sawDown;
+      s.settleT = next.settleT;
+      if (s.phase === 'settle') {
+        p.gAnim = { name: 'wait', u: 0, dip: 0 };
+        this.hideLine();
+        return;
+      }
+      s.u = 0;
+      s.slip = '';
+    }
     if (s.phase === 'cast') {
       s.u += dt / 1.05;
       p.gAnim = { name: 'cast', u: Math.min(1, s.u) };
@@ -994,6 +1047,7 @@ export class Gathering {
       if (q > NIBBLE_AT && !s.nibbled) {
         s.nibbled = true;
         playGatherFx(g, 'nibble', p, { at: [bx, wy, bz] });
+        gatherSound(g.audio, 'nibble');
       }
       p.gAnim = { name: 'wait', u: q, dip };
       this.drawLine(s, bx, bz);
@@ -1005,17 +1059,19 @@ export class Gathering {
           s.phase = 'bite';
           s.t = 0;
           s.u = 0;
+          s.slip = '';
           playGatherFx(g, 'bite', p, { at: [bx, wy, bz] });
           gatherSound(g.audio, 'bite');
+          g.punch?.(0.1);
         } else {
           s.t = 0;
           s.wait = fishTickTime(lvl) * rand(0.8, 1.3);
           s.nibbled = false;
-          if (Math.random() < 0.5) g.hud.toast('Something nibbles, but gets away.', 800);
+          s.slip = 'It slips the hook';
         }
       }
     } else if (s.phase === 'bite') {
-      s.u += dt / 0.8;
+      s.u += dt / 1.05;
       const u = Math.min(1, s.u);
       p.gAnim = { name: 'bite', u };
       this.drawLine(s, bx, bz);
@@ -1023,7 +1079,7 @@ export class Gathering {
         s.struck = true;
         this.caught(s, sp, bx, bz);
       }
-      if (s.u >= 1) {
+      if (s.u >= 1 && s.phase === 'bite') {
         s.struck = false;
         s.phase = 'cast';
         s.u = 0;
@@ -1050,7 +1106,12 @@ export class Gathering {
     const g = this.game;
     const mode = this.gatherMode();
     if (mode === 'online') {
-      if (!sp.ready) { this.cancel(); return; }
+      // The spot is down after a catch. Stay for the next one instead of putting the rod away.
+      if (!sp.ready) {
+        if (staysOnSpot(s.kind)) this.settleSpot(s);
+        else this.cancel();
+        return;
+      }
       this.gatherOnline(s, s.fish?.id);
       return;
     }

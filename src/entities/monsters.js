@@ -300,7 +300,7 @@ export class Monster {
     if (!(left > 0) || now + left <= (sent[kind] || 0) + 0.25) return;
     sent[kind] = now + left;
     const v = kind === 'slow' ? this.slowMul : kind === 'mark' ? this.markAmp : 0;
-    this.game?.mmo?.sendHunterFx?.({ k: 'afflict', a: kind, m: String(this.serverId), t: Math.round(left * 100) / 100, v: Math.round((v || 0) * 100) / 100 });
+    this.game?.mmo?.sendHunterFx?.({ k: 'afflict', a: kind, m: String(this.serverId), t: Math.round(left * 100) / 100, s: Math.round((v || 0) * 100) / 100 });
   }
 
   /** An affliction another hunter's hit left on this monster: the same look, never the damage (that is theirs). */
@@ -575,6 +575,7 @@ export class Monster {
       }
       this.playServerHitFx(state.attacker_id);
     }
+    if (state.attacker_id) this.lastAttackerId = state.attacker_id;
     if (this.hp <= 0 && !this.dead) this.die();
     else if (this.hp > 0 && this.dead) {
       this.dead = false;

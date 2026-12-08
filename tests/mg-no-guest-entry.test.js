@@ -27,7 +27,11 @@ import {
   HOLD_LOST_MSG,
   HOLD_LOST_TITLE,
   HOLD_WAKE_TITLE,
+  HOLD_MOUNT_LIMIT_MS,
+  HOLD_MOUNT_RETRY_MS,
+  HOLD_STUCK_MSG,
   WorldHold,
+  hasWorldClient,
   holdStateOf,
   worldHoldState,
 } from '../src/net/worldHold.js';
@@ -246,6 +250,98 @@ test('WorldHold follows the socket: held from the drop until World 1 answers, th
   game.leaveHeldHunt = () => { left += 1; };
   hold.leave();
   assert.equal(left, 1);
+});
+
+test('a hunt whose World 1 connection has not started yet reads as joining, never "not connected"', () => {
+  // The view starts as "offline" with no detail until a client reports to it. Entering World 1 is
+  // not World 1 being down: that state used to put "World 1 is not connected" up on every entry.
+  for (const status of ['', 'offline']) {
+    const s = worldHoldState({ started: true, status, client: false });
+    assert.deepEqual([s.held, s.kind, s.title, s.retry], [true, 'joining', HOLD_JOIN_TITLE, false], `status "${status}"`);
+  }
+  // With a client, "offline" is the client's own word (it stopped trying) and stays "not connected".
+  assert.equal(worldHoldState({ started: true, status: 'offline', client: true }).title, HOLD_DOWN_TITLE);
+  // A reason always wins, client or not: signed out, another device, a full town.
+  const why = worldHoldState({ started: true, status: 'offline', client: false, message: 'Sign in to hunt online.' });
+  assert.equal(why.title, HOLD_DOWN_TITLE);
+  assert.match(why.message, /^Sign in to hunt online\. /);
+  // If the connection still cannot be started, the card says so and offers Reconnect.
+  const stuck = worldHoldState({ started: true, status: 'offline', client: false, stalled: true });
+  assert.deepEqual([stuck.kind, stuck.title, stuck.retry], ['down', HOLD_DOWN_TITLE, true]);
+  assert.ok(stuck.message.startsWith(HOLD_STUCK_MSG));
+
+  assert.equal(hasWorldClient({ mmo: null, worldView: { transport: null } }), false);
+  assert.equal(hasWorldClient({ mmo: {}, worldView: null }), true);
+  assert.equal(hasWorldClient({ mmo: null, worldView: { transport: {} } }), true, 'a dev mock feed counts');
+  const noClient = { started: true, wallet: { kind: 'email' }, mmo: null, worldView: { status: 'offline', errorCode: () => '', errorMessage: () => '' } };
+  assert.equal(holdStateOf(noClient, { search: '?mmo=1' }).kind, 'joining');
+  assert.equal(holdStateOf(noClient, { search: '?mmo=1', stalled: true }).kind, 'down');
+  // The client's guest refusal now carries its reason, so it never reads as an unexplained "not connected".
+  assert.match(read('../src/net/mmo.js'), /setStatus\?\.\(\{ status: 'offline', detail: 'Sign in to hunt online\.' \}\)/);
+});
+
+test('a held hunt with no World 1 connection starts one itself, keeps asking, and Reconnect starts it too', async () => {
+  let t = 1000;
+  let asks = 0;
+  let fails = true;
+  const view = { status: 'offline', transport: null, authReject: false, errorCode: () => '', errorMessage: () => '' };
+  const game = {
+    started: true,
+    wallet: { kind: 'email' },
+    mmo: null,
+    worldView: view,
+    ensureOnlineClient() {
+      asks += 1;
+      if (fails) return Promise.reject(new Error('chunk gone'));
+      game.mmo = { closed: false };
+      view.status = 'connecting';
+      return Promise.resolve(view);
+    },
+  };
+  const hold = new WorldHold(game, { now: () => t });
+  assert.equal(hold.sync(), true);
+  assert.equal(asks, 1, 'the first held frame asks for the connection');
+  assert.equal(hold.state.kind, 'joining');
+  for (let i = 0; i < 30; i += 1) { t += 16; hold.sync(); }
+  assert.equal(asks, 1, 'not once a frame');
+  t += HOLD_MOUNT_RETRY_MS;
+  hold.sync();
+  assert.equal(asks, 2, 'it asks again while there is still no connection');
+  await Promise.resolve();
+
+  // Still nothing after the limit: the card says so, with Reconnect, and the hold keeps trying.
+  t += HOLD_MOUNT_LIMIT_MS;
+  hold.sync();
+  assert.equal(hold.state.kind, 'down');
+  assert.ok(hold.state.message.startsWith(HOLD_STUCK_MSG));
+  assert.equal(hold.state.retry, true);
+  const before = asks;
+  hold.reconnect();
+  assert.equal(asks, before + 1, 'Reconnect now starts the connection when there is none to retry');
+  hold.sync();
+  assert.equal(hold.state.kind, 'joining', 'and the card goes back to joining while it comes up');
+
+  // Once the connection exists the hold stops asking and follows it.
+  fails = false;
+  t += HOLD_MOUNT_RETRY_MS;
+  hold.sync();
+  const settled = asks;
+  for (let i = 0; i < 200; i += 1) { t += 16; hold.sync(); }
+  assert.equal(asks, settled);
+  assert.equal(hold.state.kind, 'joining');
+  let retried = 0;
+  view.requestReconnect = () => { retried += 1; };
+  hold.reconnect();
+  assert.equal(retried, 1, 'with a connection, Reconnect retries it as before');
+  view.status = 'online';
+  assert.equal(hold.sync(), false);
+});
+
+test('the game mounts its World 1 connection without a second fetch and without failing silently', () => {
+  const mount = main.slice(main.indexOf('  ensureOnlineClient() {'), main.indexOf('  async enterWorldOneHunt(char) {'));
+  assert.match(mount, /this\.mountOnlineClient\(\)\.catch\(/, 'a failed mount resolves null instead of rejecting unseen');
+  assert.match(mount, /if \(!this\.mmo \|\| this\.mmo\.closed\) attachMmo\(this, view, \{ search \}\);/);
+  assert.doesNotMatch(mount, /await import\(/);
 });
 
 test('the game loop steps only while WorldHold allows it, and the hold card has a way out', () => {

@@ -58,11 +58,20 @@ test('his swim ring stays in the pool on every side he can reach', () => {
 });
 
 test('he uses his whole arsenal, stays in the water and hurts the hunter', () => {
-  const { states, hits, escapes } = simulate(120);
-  assert.ok(escapes < 20, `rarely steps out of the water (${escapes})`);
-  for (const s of ['surge', 'jetwind', 'geowind', 'wavewind', 'breathwind', 'breath', 'dive', 'under', 'breach', 'spoutwind']) {
-    assert.ok(states.has(s), `used ${s}`);
+  // His picks are random. One 120s fight can miss a close attack; three fights still have to show the arsenal.
+  const moves = ['surge', 'jetwind', 'geowind', 'wavewind', 'breathwind', 'breath', 'dive', 'under', 'breach', 'spoutwind'];
+  let states;
+  let hits;
+  let escapes;
+  for (let n = 0; n < 3; n++) {
+    ({ states, hits, escapes } = simulate(120));
+    const close = states.has('bitewind') || states.has('slamwind');
+    const arsenal = moves.every((s) => states.has(s));
+    const hurt = hits.some((h) => h[0] === 'hurt');
+    if (close && arsenal && hurt && escapes < 20) break;
   }
+  assert.ok(escapes < 20, `rarely steps out of the water (${escapes})`);
+  for (const s of moves) assert.ok(states.has(s), `used ${s}`);
   assert.ok(states.has('bitewind') || states.has('slamwind'), 'close attacks');
   assert.ok(hits.some((h) => h[0] === 'hurt'), 'landed hits');
 });

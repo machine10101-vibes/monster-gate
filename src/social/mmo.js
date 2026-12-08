@@ -192,7 +192,8 @@ export class MmoSocial {
         id: String(msg.from?.id || ''),
         name: cleanHunterName(msg.from?.name) || 'Hunter',
       },
-      expires_at: Number(msg.expires_at) || (Date.now() + 60_000),
+      // The server's clock may differ from this device's: never trust it past the minute an invite lasts.
+      expires_at: Math.min(Number(msg.expires_at) || Infinity, Date.now() + 60_000),
       kind: 'party',
     };
     this.state.invites = [...this.state.invites.filter((i) => i.from.id !== invite.from.id), invite];
@@ -201,7 +202,17 @@ export class MmoSocial {
 
   applyParty(party) {
     this.state.party = party && typeof party === 'object' ? party : null;
+    // Once in a party, no invite is still waiting on an answer.
+    if (this.state.party && this.state.invites.length) this.state.invites = [];
     this.emit('party_state');
+  }
+
+  /** The invite was answered (or the server says it is gone): take it off the screen. */
+  dropInvite(inviteId) {
+    const keep = this.state.invites.filter((i) => i.invite_id !== String(inviteId || ''));
+    if (keep.length === this.state.invites.length) return;
+    this.state.invites = keep;
+    this.emit('invite_answered');
   }
 
   snapshot() {
@@ -240,6 +251,16 @@ export class MmoSocial {
   }
 
   async act(name, a, b) {
+    if (name === 'party_accept' || name === 'party_decline') {
+      // Answered either way: the card goes now, whatever the server then says.
+      const res = await this.send(name, a, b);
+      this.dropInvite(a);
+      return res;
+    }
+    return this.send(name, a, b);
+  }
+
+  async send(name, a, b) {
     if (this.guest && guestNeedsAuth(name)) {
       return { ok: false, code: ERRORS.auth, message: errorMessage(ERRORS.auth) };
     }

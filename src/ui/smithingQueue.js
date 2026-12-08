@@ -10,6 +10,13 @@ export function smithingDurationMs(units = 1) {
  * Run one operation at a time and keep a compact progress indicator in the UI.
  * The operation is only committed when its timer completes, never up front.
  */
+const liveQueues = new Set();
+
+/** Fainting stops every bar that is still running, and does not finish the piece. */
+export function cancelSmithingQueues() {
+  for (const cancel of [...liveQueues]) cancel();
+}
+
 export function startSmithingQueue({
   container,
   label,
@@ -46,6 +53,7 @@ export function startSmithingQueue({
   let startedAt = Date.now();
   let interval = 0;
   let stopped = false;
+  let cancel = () => {};
 
   const paint = (fraction = 0) => {
     const pct = Math.max(0, Math.min(1, fraction));
@@ -57,6 +65,7 @@ export function startSmithingQueue({
   const finish = () => {
     if (stopped) return;
     stopped = true;
+    liveQueues.delete(cancel);
     if (interval) clearInterval(interval);
     wrap.remove();
     controls.forEach((button) => { button.disabled = false; });
@@ -81,11 +90,14 @@ export function startSmithingQueue({
     else paint(0);
   }, 40);
 
-  return () => {
+  cancel = () => {
     if (stopped) return;
     stopped = true;
+    liveQueues.delete(cancel);
     if (interval) clearInterval(interval);
     wrap.remove();
     controls.forEach((button) => { button.disabled = false; });
   };
+  liveQueues.add(cancel);
+  return cancel;
 }

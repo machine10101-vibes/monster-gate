@@ -2,8 +2,10 @@ import { SHORE_LANDING } from '../data/falenstine.js';
 import { FISHING_CHARTER } from '../data/fishingCharter.js';
 import { isWorldOnline } from '../net/worldPlay.js';
 import { enterCave, leaveCave } from '../world/cave.js';
+import { VoyageStage } from '../world/voyageStage.js';
+import { planOf, voyagePhase } from '../world/voyageTrack.js';
 
-/** How long the crossing takes, in seconds. The hunter can skip it. */
+/** How long the charter's crossing takes, in seconds: World 1 holds the hunter for as long (server/world.js). */
 export const VOYAGE_SECONDS = FISHING_CHARTER.crossingSeconds;
 
 const ROUTES = {
@@ -35,12 +37,8 @@ const ROUTES = {
 
 export const routeOf = (dest) => ROUTES[dest] || null;
 
-const SHIP_SVG = `<svg class="voy-ship" viewBox="0 0 220 150" aria-hidden="true" shape-rendering="crispEdges">
-  <g class="voy-hull"><path d="M10 96h200l-18 30H34z" fill="#1f3a5f"/><path d="M14 100h192l-4 7H18z" fill="#e6b73c"/><path d="M34 126h158l-6 8H42z" fill="#13233a"/></g>
-  <g class="voy-masts"><rect x="108" y="14" width="4" height="84" fill="#5a3b22"/><rect x="62" y="30" width="4" height="68" fill="#5a3b22"/><rect x="158" y="38" width="4" height="60" fill="#5a3b22"/></g>
-  <g class="voy-sails"><path d="M112 20h46v44h-46z" fill="#f4efe4"/><path d="M112 66h46v26h-46z" fill="#ece4d2"/><path d="M66 34h38v38H66z" fill="#f4efe4"/><path d="M66 74h38v20H66z" fill="#ece4d2"/><path d="M162 42h34v34h-34z" fill="#f4efe4"/><path d="M122 36h26v14h-26z" fill="#e6b73c"/></g>
-  <rect x="108" y="6" width="22" height="9" fill="#b02a2a"/>
-</svg>`;
+/** The little ship that rides the progress bar. */
+const MARK_SVG = `<svg viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 10h20l-3 5H4z" fill="#1f3a5f"/><path d="M2 10h18v1H2z" fill="#e6b73c"/><rect x="10" y="1" width="1" height="9" fill="#5a3b22"/><path d="M11 2h7v6h-7z" fill="#f4efe4"/><path d="M4 4h5v4H4z" fill="#ece4d2"/></svg>`;
 
 /** The captain's offer: a dialog with Sail now / Not yet. */
 export function offerVoyage(game, npc) {
@@ -66,24 +64,35 @@ function overlay() {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-live', 'polite');
   el.innerHTML = `
-    <div class="voy-sea">
-      <div class="voy-sun"></div>
-      <div class="voy-cloud c1"></div><div class="voy-cloud c2"></div>
-      ${SHIP_SVG}
-      <div class="voy-waves w1"></div><div class="voy-waves w2"></div>
-    </div>
-    <div class="voy-card">
+    <div class="voy-shade"></div>
+    <div class="voy-top">
       <b class="voy-title"></b>
       <span class="voy-sub"></span>
-      <div class="voy-bar" aria-hidden="true"><i></i></div>
+    </div>
+    <div class="voy-card">
+      <span class="voy-phase"></span>
+      <div class="voy-route">
+        <span class="voy-port voy-from"></span>
+        <div class="voy-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i><em class="voy-mark">${MARK_SVG}</em></div>
+        <span class="voy-port voy-to"></span>
+      </div>
       <span class="voy-count"></span>
-      <button type="button" class="voy-skip cat-btn go">Arrive now</button>
+      <button type="button" class="voy-skip cat-btn">Skip the crossing</button>
     </div>`;
   (document.getElementById('app') || document.body).appendChild(el);
   return el;
 }
 
-/** Set sail: the card comes up, the hunter cannot move, and at the end they step ashore. */
+/** How long a crossing lasts: World 1 times the charter; the galleon's is the plan's own. */
+export const voyageSeconds = (dest) => (String(dest).startsWith('fishing_') ? VOYAGE_SECONDS : planOf(dest)?.seconds || VOYAGE_SECONDS);
+
+/** Seconds the screen takes to go dark before the hunter steps ashore, and to clear after. */
+const LANDFALL_FADE = 0.55;
+
+/**
+ * Set sail: the game shows the ship at sea with the hunter on deck (src/world/voyageStage.js) under a bar that
+ * fills as the crossing goes; the hunter cannot move, and at the end they step ashore.
+ */
 export async function startVoyage(game, dest) {
   const route = routeOf(dest);
   if (!route || game.voyage || game.charterBooking || !game.player || game.player.dead) return false;
@@ -119,36 +128,69 @@ export async function startVoyage(game, dest) {
       game.charterBooking = false;
     }
   }
+  const plan = planOf(dest);
+  const seconds = voyageSeconds(dest);
   const el = overlay();
   el.querySelector('.voy-title').textContent = route.title;
   el.querySelector('.voy-sub').textContent = route.sub;
-  const fill = el.querySelector('.voy-bar i');
+  el.querySelector('.voy-from').textContent = plan?.fromName || '';
+  el.querySelector('.voy-to').textContent = plan?.toName || route.place;
+  const bar = el.querySelector('.voy-bar');
+  const fill = bar.querySelector('i');
+  const mark = bar.querySelector('.voy-mark');
+  const phase = el.querySelector('.voy-phase');
   const count = el.querySelector('.voy-count');
   const skip = el.querySelector('.voy-skip');
   game.cancelBury?.();
-  game.player.invuln = Math.max(game.player.invuln || 0, VOYAGE_SECONDS + 3);
-  const end = Date.now() + VOYAGE_SECONDS * 1000;
-  const voyage = { dest, timer: 0, done: false };
+  game.hud.closePanel?.();
+  game.player.invuln = Math.max(game.player.invuln || 0, seconds + 3);
+  const began = Date.now();
+  const end = began + seconds * 1000;
+  const voyage = { dest, timer: 0, done: false, landing: false, stage: null, seconds, progress: () => Math.max(0, Math.min(1, (Date.now() - began) / (seconds * 1000))) };
+  // The ship at sea. If it cannot be built the crossing still runs, as the bar over a plain sea.
+  try {
+    voyage.stage = new VoyageStage(game, dest, seconds);
+  } catch (err) {
+    console.warn('MG voyage scene skipped', err);
+    voyage.stage = null;
+  }
   game.voyage = voyage;
-  el.classList.remove('hidden');
-  el.classList.remove('fade-out');
+  el.classList.remove('hidden', 'fade-out', 'dark');
+  el.classList.toggle('flat', !voyage.stage);
   el.dataset.dest = dest;
+  document.body.classList.add('voyaging');
   game.audio.portal?.();
-  const finish = () => {
+  const land = () => {
     if (voyage.done) return;
     voyage.done = true;
     clearInterval(voyage.timer);
+    voyage.stage?.dispose();
+    voyage.stage = null;
     arrive(game, dest);
     game.voyage = null;
+    document.body.classList.remove('voyaging');
     el.classList.add('fade-out');
     setTimeout(() => {
       if (!game.voyage) el.classList.add('hidden');
-    }, 700);
+    }, LANDFALL_FADE * 1000 + 150);
+  };
+  // The screen goes dark over the ship, the hunter steps ashore behind it, and it clears on the new shore.
+  const finish = () => {
+    if (voyage.landing || voyage.done) return;
+    voyage.landing = true;
+    skip.hidden = true;
+    el.classList.add('dark');
+    setTimeout(land, LANDFALL_FADE * 1000);
   };
   const tick = () => {
     const left = Math.max(0, end - Date.now());
-    fill.style.width = `${(1 - left / (VOYAGE_SECONDS * 1000)) * 100}%`;
-    count.textContent = left > 0 ? `Arriving in ${Math.ceil(left / 1000)}` : 'Landfall';
+    const u = voyage.progress();
+    const pct = Math.round(u * 100);
+    fill.style.width = `${u * 100}%`;
+    mark.style.left = `${u * 100}%`;
+    bar.setAttribute('aria-valuenow', String(pct));
+    phase.textContent = voyagePhase(u, plan).label;
+    count.textContent = left > 0 ? `${pct}% · landfall in ${Math.ceil(left / 1000)}s` : 'Landfall';
     if (left <= 0) finish();
   };
   skip.hidden = dest.startsWith('fishing_');

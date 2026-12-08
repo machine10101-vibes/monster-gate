@@ -574,7 +574,9 @@ export function layoutPlaymapLabels(labels, opts = {}) {
     };
   };
   const clusters = list.filter((it) => it.kind === 'city' || CLUSTER.has(it.name));
-  const nearCluster = (it) => clusters.some((c) => Math.hypot(it.ax - c.ax, it.ay - c.ay) < 9);
+  // About 9% of a normal-sized map; a zoomed-in map has room for the small names beside a city.
+  const clusterR = 9 * Math.min(1, 900 / mapW);
+  const nearCluster = (it) => clusters.some((c) => Math.hypot(it.ax - c.ax, it.ay - c.ay) < clusterR);
   for (const it of list) {
     if ((it.kind === 'minor' || it.kind === 'uncharted') && nearCluster(it) && !CLUSTER.has(it.name)) {
       it.visible = false;

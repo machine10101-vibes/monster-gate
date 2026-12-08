@@ -521,3 +521,72 @@ test('party state carries positions and display-only Spirit', async (t) => {
   assert.equal(typeof ann.x, 'number');
   assert.equal(typeof ann.z, 'number');
 });
+
+test('a block hides party chat from the hunter who blocked them', async (t) => {
+  const srv = await start(t);
+  const a = await join(srv, 'ann', 'Ann');
+  const b = await join(srv, 'bea', 'Bea');
+  a.ws.send(encode('party_invite', { name: 'Bea' }));
+  await waitUntil(() => latest(b.msgs, 'party_invite'));
+  b.ws.send(encode('party_accept', { invite_id: latest(b.msgs, 'party_invite').invite_id }));
+  await waitUntil(() => latest(a.msgs, 'party_state')?.party?.members?.length === 2);
+  b.ws.send(encode('block', { user_id: ANN }));
+  await waitUntil(() => latest(b.msgs, 'friend_list')?.blocked?.some((r) => r.user_id === ANN));
+  const before = b.msgs.filter((m) => m.type === 'chat' && m.channel === 'party').length;
+  a.ws.send(encode('chat', { channel: 'party', text: 'Still with me?' }));
+  await waitUntil(() => a.msgs.some((m) => m.type === 'chat' && m.channel === 'party' && m.text === 'Still with me?'));
+  assert.equal(b.msgs.filter((m) => m.type === 'chat' && m.channel === 'party').length, before);
+});
+
+test('a defeated hunter cannot invite or accept a party', async (t) => {
+  const srv = await start(t);
+  const a = await join(srv, 'ann', 'Ann');
+  const b = await join(srv, 'bea', 'Bea');
+  const ann = srv.world.players.get(a.welcome.you.id);
+  const bea = srv.world.players.get(b.welcome.you.id);
+  ann.hp = 0;
+  a.ws.send(encode('party_invite', { name: 'Bea', request_id: 'down-invite' }));
+  await waitUntil(() => a.msgs.some((m) => m.request_id === 'down-invite'));
+  const invite = a.msgs.find((m) => m.request_id === 'down-invite');
+  assert.equal(invite.ok, false);
+  assert.equal(invite.code, 'defeated');
+  ann.hp = 20;
+  bea.hp = 0;
+  a.ws.send(encode('party_invite', { name: 'Bea', request_id: 'down-target' }));
+  await waitUntil(() => a.msgs.some((m) => m.request_id === 'down-target'));
+  assert.equal(a.msgs.find((m) => m.request_id === 'down-target').ok, false);
+  bea.hp = 20;
+  a.ws.send(encode('party_invite', { name: 'Bea', request_id: 'up-invite' }));
+  await waitUntil(() => latest(b.msgs, 'party_invite'));
+  ann.hp = 0;
+  b.ws.send(encode('party_accept', { invite_id: latest(b.msgs, 'party_invite').invite_id, request_id: 'down-host' }));
+  await waitUntil(() => b.msgs.some((m) => m.request_id === 'down-host'));
+  assert.equal(b.msgs.find((m) => m.request_id === 'down-host').ok, false);
+  assert.equal(srv.world.social.parties.partyOf(ann.id), null);
+  assert.equal(srv.world.social.parties.partyOf(bea.id), null);
+});
+
+test('a defeated leader cannot kick, promote, or change the loot', async (t) => {
+  const srv = await start(t);
+  const a = await join(srv, 'ann', 'Ann');
+  const b = await join(srv, 'bea', 'Bea');
+  a.ws.send(encode('party_invite', { name: 'Bea' }));
+  await waitUntil(() => latest(b.msgs, 'party_invite'));
+  b.ws.send(encode('party_accept', { invite_id: latest(b.msgs, 'party_invite').invite_id }));
+  await waitUntil(() => latest(a.msgs, 'party_state')?.party?.members?.length === 2);
+  const ann = srv.world.players.get(a.welcome.you.id);
+  ann.hp = 0;
+  a.ws.send(encode('party_kick', { id: b.welcome.you.id, request_id: 'down-kick' }));
+  a.ws.send(encode('party_promote', { id: b.welcome.you.id, request_id: 'down-promote' }));
+  a.ws.send(encode('party_loot', { loot: 'need_greed', request_id: 'down-loot' }));
+  await waitUntil(() => ['down-kick', 'down-promote', 'down-loot'].every((id) => a.msgs.some((m) => m.request_id === id)));
+  for (const id of ['down-kick', 'down-promote', 'down-loot']) {
+    const row = a.msgs.find((m) => m.request_id === id);
+    assert.equal(row.ok, false, id);
+    assert.equal(row.code, 'defeated');
+  }
+  const party = srv.world.social.parties.partyOf(ann.id);
+  assert.equal(party.leader, ann.id);
+  assert.equal(party.members.length, 2);
+  assert.equal(party.loot, 'round_robin');
+});

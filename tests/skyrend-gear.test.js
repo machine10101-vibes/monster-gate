@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, corePieces, dropsOf, gearById, setById, weapons } from '../src/data/catalog.js';
+import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, corePieces, dropsOf, gearById, setById, weapons, barMetalFor } from '../src/data/catalog.js';
 import { RARE_PROCS, PROC_MONSTER } from '../src/data/rareProcs.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
 import { buildWeaponVoxels, buildNecklaceModel, buildShieldModel, buildBookModel, buildTrophies } from '../src/entities/weaponModels.js';
@@ -36,19 +36,22 @@ test('Skyrend and the Stormfledglings drop parts with models', () => {
   assert.equal(GEAR_DROPS.stormfledgling, undefined, 'Stormfledglings drop no finished gear');
   const boss = MONSTERS.find((m) => m.id === 'skyrend');
   assert.equal(boss.level, 400);
-  assert.ok(boss.habitat.includes('Highreach Downs') && boss.desc.length > 200, 'desc and habitat');
+  assert.ok(boss.habitat.includes('Thunderhold Shelf') && boss.desc.length > 200, 'desc and habitat');
   assert.ok(boss.lore && boss.lore.length > 400, 'a lore paragraph');
   assert.equal(MONSTERS.find((m) => m.id === 'stormfledgling').level, 190);
 });
 
-test('a full weapon rack and three armour sets are forged from those parts alone', () => {
+test('a full weapon rack and three armour sets are forged from those parts and the bars for their level', () => {
   const types = new Set(weapons('skyrend').map((g) => g.wtype));
   for (const t of WEAPON_ORDER.filter((w) => w !== 'twoaxe')) assert.ok(types.has(t), `a Skyrend ${t}`);
   assert.ok(forged.length >= 11 + 1 + 16 + 1);
   for (const g of forged) {
     assert.ok(g.id.startsWith('skyr'), g.id);
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);
-    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat), `${g.id} needs ${mat}`);
+    // Its own parts, and the metal bars every forged monster piece takes for its level.
+    const bar = barMetalFor(g.reqSmith).barId;
+    assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
+    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar, `${g.id} needs ${mat}`);
   }
   for (const id of SETS) {
     assert.ok(setById(id), id);
@@ -84,7 +87,7 @@ test("every Skyrend weapon and armour piece is Velthra's times 1.04, rounded up,
 
 test('Skyrend gear outranks every other forged monster gear but the round-2 monsters above it', () => {
   for (const g of forged.filter((x) => x.type === 'weapon')) {
-    const rivals = GEAR.filter((x) => x.type === 'weapon' && x.wtype === g.wtype && x.monster !== 'skyrend' && !ABOVE.has(x.monster) && !x.found && Object.keys(x.recipe || {}).length);
+    const rivals = GEAR.filter((x) => x.type === 'weapon' && !x.legend && x.wtype === g.wtype && x.monster !== 'skyrend' && !ABOVE.has(x.monster) && !x.found && Object.keys(x.recipe || {}).length);
     for (const r of rivals) assert.ok(g.item.dmg > r.item.dmg, `${g.id} (${g.item.dmg}) against ${r.id} (${r.item.dmg})`);
   }
   for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield']) {

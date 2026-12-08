@@ -10,7 +10,7 @@ const STOCK = [...METALS.filter((m) => m.ore).map((m) => m.oreId), 'coal', ...ME
 export function mountSmithy(body, game) {
   let activeCancel = null;
   const queueSmelt = (rec, all, acts, controls) => {
-    if (activeCancel) return;
+    if (game.player?.dead || activeCancel) return;
     const count = all ? game.progress.smeltCan(rec.id) : game.progress.smeltFits(rec.id, 1) && game.progress.smeltCan(rec.id) ? 1 : 0;
     if (!count) return;
     let done = 0;
@@ -184,7 +184,7 @@ export function mountCarve(body, game) {
       all.className = 'cat-btn go';
       all.textContent = n > 1 ? `Carve all (${n})` : 'Carve all';
       const queue = (count) => {
-        if (activeCancel || count < 1) return;
+        if (game.player?.dead || activeCancel || count < 1) return;
         activeCancel = startSmithingQueue({
           container: col,
           label: `Carving ${GOODS[id].name.toLowerCase()} · ${(CARVING_DURATION_MS / 1000).toFixed(1)}s each`,

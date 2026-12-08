@@ -47,6 +47,11 @@ function windowSide(m, x, y, z, w, h, frame = TIMBER) {
 }
 
 /** A pitched roof over [x0,x1) x [z0,z1), ridge along x, starting at height y0 with `rise` layers. */
+/** A cone roof's colour: shingle rows from a roof palette (`cone` takes one colour or a function, not a palette). */
+function shingles(palette) {
+  return (x, y, z) => J(shade(palette[(Math.floor(x / 2) + Math.floor(z / 2) + y) % palette.length], 0.9 + (y % 2) * 0.1), x, y, z, 5, 0.04);
+}
+
 function gableRoof(m, x0, x1, z0, z1, y0, rise, palette, over = 1) {
   const zc = (z0 + z1) / 2;
   const half = (z1 - z0) / 2 + over;
@@ -190,7 +195,7 @@ export function buildHall(spec) {
     crenels(m, x0 - 1, x1 + 1, H + 2, z0 - 1, z1 + 1, 0xaea99c);
     for (const [cx, cz] of [[x0, z0], [x1 - 1, z0], [x0, z1 - 1], [x1 - 1, z1 - 1]]) {
       cyl(m, cx + 0.5, cz + 0.5, H, H + 14, 3.2, (x, y, z) => stoneAt(x, y, z));
-      cone(m, cx + 0.5, cz + 0.5, H + 14, 8, 3.8, 0.8, ROOFS.red);
+      cone(m, cx + 0.5, cz + 0.5, H + 14, 8, 3.8, 0.8, shingles(ROOFS.red));
     }
   } else if (style.wall === 'open') {
     for (let z = z0 - 1; z < z1 + 1; z++) for (let x = x0 - 1; x < x1 + 1; x++) m.set(x, H + ((z - z0) >> 3), z, style.awning[Math.floor((x - x0) / 3) % 2]);
@@ -261,7 +266,7 @@ function cathedralTower(m, x0, z1, W, H, D) {
   const cz = z1 - 8;
   cyl(m, cx + 0.5, cz + 0.5, 0, H + 28, 6, (x, y, z) => stoneAt(x, y, z));
   ringV(m, cx + 0.5, cz + 0.5, H + 28, H + 30, 6, 7.4, 0xaea99c);
-  cone(m, cx + 0.5, cz + 0.5, H + 30, 24, 6.4, 0.6, SLATE);
+  cone(m, cx + 0.5, cz + 0.5, H + 30, 24, 6.4, 0.6, shingles(SLATE));
   m.box(cx, H + 54, cz, cx + 1, H + 62, cz + 1, GOLD);
   for (const y of [H - 4, H + 10, H + 20]) {
     for (const [dx, dz] of [[0, 6], [6, 0], [-6, 0], [0, -6]]) {
@@ -345,7 +350,7 @@ export function buildTower(r = 3.2, h = 14, roof = 'blue', banner = true) {
       m.box(wx, Math.floor(y), wz, wx + 1 + (dz === 0 ? 0 : 1), Math.floor(y) + 5, wz + 1 + (dx === 0 ? 0 : 1), WIN, 2);
     }
   }
-  cone(m, cx, cx, H + 7, 22, R + 1.4, 0.6, ROOFS[roof] || ROOFS.blue);
+  cone(m, cx, cx, H + 7, 22, R + 1.4, 0.6, shingles(ROOFS[roof] || ROOFS.blue));
   if (banner) {
     m.box(Math.floor(cx), H + 28, Math.floor(cx), Math.floor(cx) + 1, H + 42, Math.floor(cx) + 1, 0x6a5a48);
     m.box(Math.floor(cx) + 1, H + 34, Math.floor(cx), Math.floor(cx) + 9, H + 41, Math.floor(cx) + 1, 0xb02a2a);
@@ -363,7 +368,7 @@ export function buildGatehouse(width = 20, h = 12) {
   for (const tx of [4, Wv + 4 - tw]) {
     m.box(tx, 0, 4, tx + tw, H + 8, 4 + 32, (x, y, z) => stoneAt(x, y, z));
     crenels(m, tx, tx + tw, H + 8, 4, 4 + 32, 0xaea99c);
-    cone(m, tx + tw / 2, 20, H + 10, 18, 11, 1, ROOFS.blue);
+    cone(m, tx + tw / 2, 20, H + 10, 18, 11, 1, shingles(ROOFS.blue));
   }
   const gx0 = 4 + tw;
   const gx1 = Wv + 4 - tw;
@@ -410,7 +415,7 @@ export function buildHarborArm(lighthouse = false) {
     cone(m, tcx, tcz, H + Math.round(18 / SC) + 8, 7, 3.6, 0.5, 0x2a3a8a);
   } else {
     ringV(m, tcx, tcz, H + Math.round(14 / SC), H + Math.round(14 / SC) + 2, 5, 7.4, 0x8a857a);
-    cone(m, tcx, tcz, H + Math.round(14 / SC) + 2, 16, 7.2, 0.6, ROOFS.blue);
+    cone(m, tcx, tcz, H + Math.round(14 / SC) + 2, 16, 7.2, 0.6, shingles(ROOFS.blue));
     m.box(Math.floor(tcx), H + Math.round(14 / SC) + 17, Math.floor(tcz), Math.floor(tcx) + 1, H + Math.round(14 / SC) + 27, Math.floor(tcz) + 1, 0x6a5a48);
     m.box(Math.floor(tcx) + 1, H + Math.round(14 / SC) + 20, Math.floor(tcz), Math.floor(tcx) + 8, H + Math.round(14 / SC) + 26, Math.floor(tcz) + 1, 0xb02a2a);
   }
@@ -471,7 +476,7 @@ export function buildKeep() {
   for (const [cx, cz] of [[o + 2, o + 2], [o + Wv - 2, o + 2], [o + 2, o + Dv - 2], [o + Wv - 2, o + Dv - 2]]) {
     cyl(m, cx, cz, 0, H + Math.round(10 / SC), 8.5, (x, y, z) => stone(x, y, z));
     ringV(m, cx, cz, H + Math.round(10 / SC), H + Math.round(10 / SC) + 3, 7, 10, 0xb8b3a6);
-    cone(m, cx, cz, H + Math.round(10 / SC) + 3, 22, 10, 0.8, ROOFS.blue);
+    cone(m, cx, cz, H + Math.round(10 / SC) + 3, 22, 10, 0.8, shingles(ROOFS.blue));
     m.box(Math.floor(cx), H + Math.round(10 / SC) + 25, Math.floor(cz), Math.floor(cx) + 1, H + Math.round(10 / SC) + 38, Math.floor(cz) + 1, 0x6a5a48);
     m.box(Math.floor(cx) + 1, H + Math.round(10 / SC) + 30, Math.floor(cz), Math.floor(cx) + 9, H + Math.round(10 / SC) + 37, Math.floor(cz) + 1, 0x1f3a5f);
     for (let k = 0; k < 4; k++) {
@@ -483,7 +488,7 @@ export function buildKeep() {
   const mz = o + Dv / 2 - 4;
   cyl(m, mx, mz, H, H + Math.round(14 / SC), 14, (x, y, z) => stone(x, y, z));
   ringV(m, mx, mz, H + Math.round(14 / SC), H + Math.round(14 / SC) + 3, 12, 16, 0xb8b3a6);
-  cone(m, mx, mz, H + Math.round(14 / SC) + 3, 34, 16, 1, ROOFS.blue);
+  cone(m, mx, mz, H + Math.round(14 / SC) + 3, 34, 16, 1, shingles(ROOFS.blue));
   m.box(Math.floor(mx), H + Math.round(14 / SC) + 36, Math.floor(mz), Math.floor(mx) + 1, H + Math.round(14 / SC) + 56, Math.floor(mz) + 1, 0x6a5a48);
   m.box(Math.floor(mx) + 1, H + Math.round(14 / SC) + 42, Math.floor(mz), Math.floor(mx) + 14, H + Math.round(14 / SC) + 55, Math.floor(mz) + 1, 0x1f3a5f);
   m.box(Math.floor(mx) + 4, H + Math.round(14 / SC) + 46, Math.floor(mz), Math.floor(mx) + 11, H + Math.round(14 / SC) + 52, Math.floor(mz) + 1, GOLD);

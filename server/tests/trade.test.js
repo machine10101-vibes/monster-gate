@@ -145,6 +145,25 @@ test('if the swap cannot finish nothing changes hands', async () => {
   }
 });
 
+test('a defeated hunter cannot open a trade, and fainting ends one', async () => {
+  const t = await pair();
+  try {
+    const ann = t.srv.world.players.get(t.idA);
+    ann.hp = 0;
+    t.a.send(encode('trade_request', { target_id: t.idB }));
+    await waitUntil(() => t.am.some((m) => m.type === 'trade_error' && m.code === 'trade_dead'));
+    ann.hp = 20;
+    const id = await openTrade(t);
+    ann.hp = 0;
+    t.srv.world.tick();
+    await waitUntil(() => t.am.some((m) => m.type === 'trade_cancel' && m.reason === 'trade_dead')
+      && t.bm.some((m) => m.type === 'trade_cancel' && m.reason === 'trade_dead'));
+    assert.equal(t.srv.world.trade.trades.has(id), false);
+  } finally {
+    await t.close();
+  }
+});
+
 test('a purse has no ceiling: gold past the old 1,000,000 limit trades in full', async () => {
   const t = await pair({ annState: { gold: 3_000_000, goods: {}, materials: {}, crafted: { knife: true } },
     beaState: { gold: 900_000, goods: {}, materials: {}, crafted: { knife: true } } });

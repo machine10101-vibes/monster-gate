@@ -3,11 +3,13 @@ import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById } fro
 import { CLASSES, SKILLS, TIER_POINTS, attrDef, weaponDef } from '../data/skills.js';
 import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, talentSpent, tierOpen } from '../data/talents.js';
 import { PETS, normalizePets } from '../data/pets.js';
+import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
 import { PORTAL_IDS } from '../data/portals.js';
-import { ENCHANT_BY_ID, applyGold, applyXp, enchantById, fitsGear, learnGold } from '../data/enchanting.js';
+import { ENCHANT_BY_ID, applyXp, enchantById, essenceCost, fitsGear, learnGold } from '../data/enchanting.js';
+import { disenchantXp, gearLevel, rollDisenchant } from '../data/disenchant.js';
 import { readJson, savesFrozen } from './saveio.js';
 import { huntSavePayload, stripDebugGrantedInPlace } from '../debug/transient.js';
 import { TRAINABLE, armorDefense, armorReduction, hunterLevel, normalizeFocus } from '../data/combatStats.js';
@@ -285,11 +287,13 @@ export class Progress {
   smithKnown(gear) {
     if (!gear || gear.found || !Object.keys(gear.recipe || {}).length) return true;
     if (this.crafted(gear.id)) return true;
-    return this.level('smithing') >= (gear.reqSmith | 0);
+    return this.level(craftSkillOf(gear)) >= (gear.reqSmith | 0);
   }
 
   gearSeen(gear) {
     if (gear.monster === 'smith' || gear.starter) return true;
+    // A legendary sword is forged of several bosses: its recipe shows once the hunter has met them all.
+    if (gear.bosses) return gear.bosses.every((id) => this.seen(id));
     return this.seen(gear.monster);
   }
 
@@ -313,7 +317,7 @@ export class Progress {
   }
 
   canCraft(gear) {
-    if ((gear.reqSmith | 0) > this.level('smithing')) return false;
+    if ((gear.reqSmith | 0) > this.level(craftSkillOf(gear))) return false;
     return this.recipeReady(gear) && this.wouldFitCraft(gear);
   }
 
@@ -321,7 +325,8 @@ export class Progress {
     if (!gear || gear.found) return 'found';
     if (this.crafted(gear.id)) return 'crafted';
     const need = gear.reqSmith | 0;
-    if (need && this.level('smithing') < need) return `smith:${need}`;
+    // A bow is made by fletching: its level reads 'fletch:N'.
+    if (need && this.level(craftSkillOf(gear)) < need) return `${isFletchedBow(gear) ? 'fletch' : 'smith'}:${need}`;
     if (!this.recipeReady(gear)) return 'parts';
     if (!this.wouldFitCraft(gear)) return 'full';
     return '';
@@ -363,9 +368,10 @@ export class Progress {
       } else if (g.type === 'weapon') this.data.weapon = id;
       this.enforceShieldRule();
     }
-    if (g.forgeXp > 0) this.addXp('smithing', g.forgeXp);
+    const madeXp = isFletchedBow(g) ? bowXp(g) : g.forgeXp;
+    if (madeXp > 0) this.addXp(craftSkillOf(g), madeXp);
     this.save();
-    this.act('forge', 1, id);
+    this.act(isFletchedBow(g) ? 'bow' : 'forge', 1, id);
     if (g.slot === 'quiver') {
       if (!this.data.ammo && this.good('iron_arrow') > 0) this.data.ammo = 'iron_arrow';
       this.refillQuiver();
@@ -729,7 +735,7 @@ export class Progress {
     if (!this.knowsEnchant(id)) return 'Learn it from the Enchanting Trainer first.';
     if (!fitsGear(e, g)) return e.target === 'weapon' ? 'That enchantment is for weapons.' : 'That enchantment is for armor.';
     if (this.level('enchanting') < e.level) return `Needs Enchanting ${e.level}.`;
-    if (this.gold < applyGold(e)) return `Needs ${applyGold(e)} gold for reagents.`;
+    for (const c of essenceCost(e)) if (this.good(c.id) < c.n) return `Needs ${c.n} ${c.name} (you have ${this.good(c.id)}).`;
     return '';
   }
 
@@ -737,13 +743,46 @@ export class Progress {
   enchantGear(gearId, id) {
     if (this.enchantBlock(gearId, id)) return null;
     const e = enchantById(id);
-    this.data.gold = this.gold - applyGold(e);
-    this.onSpend?.('gold', 'gold', applyGold(e));
+    for (const c of essenceCost(e)) {
+      this.onSpend?.('good', c.id, c.n);
+      this.data.goods[c.id] = this.good(c.id) - c.n;
+      if (!this.data.goods[c.id]) delete this.data.goods[c.id];
+    }
     this.data.enchants = { ...this.data.enchants, [gearId]: id };
     const level = this.addXp('enchanting', applyXp(e));
     this.save();
     this.act('enchant', 1, id);
     return { level };
+  }
+
+  /** Why a piece cannot be disenchanted, or '' when it can. */
+  disenchantBlock(gearId) {
+    const g = gearById(gearId);
+    if (!g || !this.crafted(gearId) || this.storedGear(gearId)) return 'Choose gear from your bag.';
+    if (gearId === 'knife' || gearId.startsWith('__')) return 'That cannot be disenchanted.';
+    const granted = this.data.debugGranted;
+    if (granted?.items?.includes(gearId) || granted?.weapon === gearId) return 'That cannot be disenchanted.';
+    if (this.worn(gearId)) return 'Take it off first.';
+    return '';
+  }
+
+  /**
+   * Break a piece down into essence: the piece (and any enchantment on it) is gone, and a random amount of essence
+   * of its grade, and maybe of the grade below, goes into the bag. Returns { gained, xp, level } or null.
+   * `rand` (0..1) is for tests.
+   */
+  disenchant(gearId, rand = Math.random) {
+    if (this.disenchantBlock(gearId)) return null;
+    const lv = gearLevel(gearById(gearId));
+    const gained = rollDisenchant(lv, rand);
+    if (!this.releaseCrafted(gearId)) return null;
+    // Essence stacks past a full bag rather than being lost: the piece it came from has just left the bag.
+    for (const [id, n] of Object.entries(gained)) this.data.goods[id] = this.good(id) + n;
+    const xp = disenchantXp(lv);
+    const level = this.addXp('enchanting', xp);
+    this.save();
+    this.act('disenchant', 1, gearId);
+    return { gained, xp, level };
   }
 
   /** Enchantments on the weapon in hand and on the armor worn. */

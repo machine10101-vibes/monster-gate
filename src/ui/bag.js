@@ -1,13 +1,15 @@
 import { GEAR, MATERIAL_ORDER, MATERIALS, SLOT_LABEL, setById } from '../data/catalog.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { iconCanvas } from './icons.js';
-import { FISH, FISHING_QUEST_TOOLS, GOODS, GOODS_ORDER, SHAFT_FROM_LOG, SHAFTS_PER_LOG, TOOLS, burnChance } from '../data/gathering.js';
+import { FISH, GOODS, GOODS_ORDER, SHAFT_FROM_LOG, SHAFTS_PER_LOG, burnChance } from '../data/gathering.js';
+import { bagTools, carriedKit } from '../systems/bagKit.js';
 import { BAG_SLOTS } from '../systems/progress.js';
 import { scaleHeal } from '../data/healing.js';
 import { BAG_HOLD_MS, bagHoldChoices } from '../systems/bagDrop.js';
 import { splitStacks, stackMaxOf } from '../systems/stacks.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { bindItemTip, gearTip, hideItemTip, plainTip, tipCard } from './itemTip.js';
+import { disenchantText, disenchantXp, gearLevel } from '../data/disenchant.js';
 
 const tipOf = (it, game) => (it.gear ? gearTip(it.gear, game.progress) : plainTip(it));
 
@@ -204,6 +206,27 @@ export function mountBag(body, game, options = {}) {
   return () => closeBagAsk();
 }
 
+/**
+ * Right-click > Disenchant on a piece of gear: it asks once (the piece is destroyed), then the hunter kneels and
+ * breaks it down behind the action bar (Game.disenchantPiece). Worn gear shows the button greyed with the reason.
+ */
+function disenchantAction(g, game) {
+  const pr = game.progress;
+  if (!pr?.disenchantBlock || typeof game.disenchantPiece !== 'function') return null;
+  const block = pr.disenchantBlock(g.id);
+  if (block && block !== 'Take it off first.') return null;
+  const lv = gearLevel(g);
+  return {
+    label: 'Disenchant',
+    disabled: block || '',
+    confirm: `Destroy ${g.name}`,
+    confirmHint: `Level ${lv} gear. Disenchanting destroys it${pr.enchantOf?.(g.id) ? ' and its enchantment' : ''} for ${disenchantText(lv)}, and ${disenchantXp(lv)} Enchanting XP.`,
+    run: () => {
+      if (game.disenchantPiece(g.id)) game.hud.closePanel?.();
+    },
+  };
+}
+
 function bindBagHold(button, { onSelect, onMenu }) {
   let timer = 0;
   let suppress = false;
@@ -279,7 +302,22 @@ function openBagMenu(anchor, item, game, paint, immediate = false) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = act.label;
+    if (act.disabled) {
+      b.disabled = true;
+      b.title = act.disabled;
+      b.textContent = `${act.label} (${act.disabled.replace(/\.$/, '').toLowerCase()})`;
+    }
+    let asked = false;
     b.onclick = () => {
+      if (act.disabled) return;
+      // A destructive choice asks once: the button turns into the confirm, and the hint says what it gives.
+      if (act.confirm && !asked) {
+        asked = true;
+        b.textContent = act.confirm;
+        b.classList.add('bag-ask-confirm');
+        if (act.confirmHint) hint.textContent = act.confirmHint;
+        return;
+      }
       closeBagAsk();
       act.run(paint);
     };
@@ -390,10 +428,8 @@ function emptyText(tab) {
 }
 
 function collect(game) {
-  const forged = new Set(GEAR.map((g) => g.id));
   const carried = [];
-  (game.baseItems || game.items).forEach((it, i) => {
-    if (!it || it.id === 'empty' || !it.held || forged.has(it.id)) return;
+  carriedKit(game.baseItems || game.items).forEach(({ item: it, index: i }) => {
     const count = it.count !== undefined ? `Carried ${it.count}` : i === game.sel ? 'In hand' : 'On the hotbar';
     const held = heldStats(it);
     carried.push({
@@ -415,38 +451,41 @@ function collect(game) {
     });
   });
 
-  const tools = [{
-    key: 'tome',
-    name: 'Teleportation Tome',
-    sub: 'Opens a path back to Oakhollow.',
-    canvas: () => {
-      const c = document.createElement('canvas');
-      c.width = 96;
-      c.height = 96;
-      const ctx = c.getContext('2d');
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(iconCanvas('warp'), 16, 16, 64, 64);
-      return c;
+  const TOOL_INFO = {
+    tome: { sub: 'Opens a path back to Oakhollow.', action: 'Open', run: () => game.openTome() },
+    knife: {
+      sub: 'Shaves a log into 15 shafts of that wood. A feather and an arrowhead fletch each shaft in the Fletching menu.',
+      action: 'Carve',
+      run: () => game.openCarve(),
     },
-    action: 'Open',
-    run: () => game.openTome(),
-  }].concat(game.progress.crafted('knife') ? [{
-    key: 'tkife',
-    name: 'Carving knife',
-    sub: 'Shaves a log into 15 shafts of that wood. A feather and an arrowhead fletch each shaft in the Fletching menu.',
-    canvas: () => renderThumb({ kind: 'held', id: 'knife' }, 96),
-    action: 'Carve',
-    run: () => game.openCarve(),
-  }] : []).concat(TOOLS.filter(({ id }) => id !== 'pickaxe' && (!FISHING_QUEST_TOOLS.includes(id) || game.journal?.hasTool(id))).map((t) => ({
-    key: 't' + t.id,
-    name: t.name,
-    sub: t.id === 'tinderbox' ? 'Light a log from Gathered.' : t.desc,
-    canvas: () => renderThumb({ kind: 'held', id: t.held }, 96),
-    action: t.id === 'tinderbox' ? 'Light logs' : null,
-    run: () => {
-      if (game.lightLog()) game.hud.closePanel();
-    },
-  })));
+  };
+  const tools = bagTools(game).map((t) => {
+    const info = TOOL_INFO[t.id] || {
+      sub: t.id === 'tinderbox' ? 'Light a log from Gathered.' : t.tool.desc,
+      action: t.id === 'tinderbox' ? 'Light logs' : null,
+      run: () => {
+        if (game.lightLog()) game.hud.closePanel();
+      },
+    };
+    return {
+      key: t.id === 'tome' ? 'tome' : t.id === 'knife' ? 'tkife' : 't' + t.id,
+      name: t.name,
+      sub: info.sub,
+      canvas: t.icon
+        ? () => {
+          const c = document.createElement('canvas');
+          c.width = 96;
+          c.height = 96;
+          const ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(iconCanvas(t.icon), 16, 16, 64, 64);
+          return c;
+        }
+        : () => renderThumb({ kind: 'held', id: t.held }, 96),
+      action: info.action,
+      run: info.run,
+    };
+  });
 
   const goods = [];
   const seenGoods = new Set();
@@ -483,7 +522,7 @@ function collect(game) {
       run = (paint) => { if (game.eatGood(id)) paint(); };
     } else if (g.burnt) {
       sub = `${g.desc} You have ${total}.`;
-    } else if (g.kind === 'bar' || g.kind === 'part' || g.kind === 'arrow') {
+    } else if (g.kind === 'bar' || g.kind === 'part' || g.kind === 'arrow' || g.kind === 'essence') {
       sub = `${g.desc} You have ${total}.`;
     } else if (g.kind === 'log') {
       const shaft = GOODS[SHAFT_FROM_LOG[id]];
@@ -533,12 +572,17 @@ function collect(game) {
       stats: sheet.rows,
       setNote: sheet.note,
       canvas: () => renderThumb({ kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id }, 96),
-      action: worn ? 'Unequip' : 'Equip',
       drop: { k: 'gear', id: g.id, n: 1, name: g.name },
-      run: (paint) => {
-        game.wearPiece(g.id);
-        paint();
-      },
+      actions: [
+        {
+          label: worn ? 'Unequip' : 'Equip',
+          run: (paint) => {
+            game.wearPiece(g.id);
+            paint();
+          },
+        },
+        disenchantAction(g, game),
+      ].filter(Boolean),
     };
   });
 

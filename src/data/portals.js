@@ -10,6 +10,7 @@ import { QUAGMAW_DEN } from './quagmawDen.js';
 import { GRIMTHRESH_DEN } from './grimthreshDen.js';
 import { TIDE_DEN } from './tideDen.js';
 import { FALENSTINE_LANDINGS, SHORE_LANDING } from './falenstine.js';
+import { CAS_DENS } from './casindoraDens.js';
 
 /** Destinations the Teleportation Tome can open. The town is always known. */
 
@@ -127,6 +128,11 @@ export const DEN_LANDINGS = [
   // The royal galleon: the Pirate Shore pier, Falenstine's quay, and the castle doors and stairs.
   { id: 'ship-out', x: SHORE_LANDING.x, z: SHORE_LANDING.z },
   ...FALENSTINE_LANDINGS,
+  // Casindora's instances: the Durnhal Deeps, the Falenstine Sewers and the Deep Mine.
+  ...Object.values(CAS_DENS).flatMap((d) => [
+    { id: `${d.kind}-in`, x: d.ox + d.spawn.x, z: d.oz + d.spawn.z },
+    { id: `${d.kind}-out`, x: d.outer.landing.x, z: d.outer.landing.z },
+  ]),
 ];
 
 /** True when a pose is standing on a tome destination (town return or a portal arch) or at a den gate. */

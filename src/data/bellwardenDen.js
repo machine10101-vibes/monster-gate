@@ -1,5 +1,7 @@
+import { gateSite } from './casindora.js';
+
 /**
- * The Sunken Belfry: the sea cave under Greywatch Strand where Bellwarden, the Drowned Belfry, has made its lair,
+ * The Sunken Belfry: the sea cave under Wreckers Strand where Bellwarden, the Drowned Belfry, has made its lair,
  * reached through the monster gate at the end of the East Road. Shared by the client's den builder and the World 1
  * server, which needs the region, the landing spots and the monster posts but cannot import the world builder.
  *
@@ -9,9 +11,11 @@
  * pews half under the shallow water, and a sea-arch at the far end that lets in shafts of light. Bellwarden waits
  * in the nave, its tower shell where the church's own belfry should be.
  */
+const SITE = gateSite('belfry');
+
 export const BELLWARDEN_DEN = {
   name: 'The Sunken Belfry',
-  banner: ['Beneath Greywatch Strand', 'The Sunken Belfry'],
+  banner: ['Beneath Wreckers Strand', 'The Sunken Belfry'],
   ox: 1900,
   oz: 800,
   w: 90,
@@ -53,13 +57,14 @@ export const BELLWARDEN_DEN = {
     [1941, 869], [1949, 869],
   ],
   /**
-   * The rune gate on Greywatch Strand, the east-coast tile of the Falenstine Marches: in the clearing where the
+   * The rune gate on Wreckers Strand, the east-coast tile of the Falenstine Marches: in the clearing where the
    * East Road ends above the shore, facing down the road. A hunter lands in front of it, on the road side, when
    * they leave the belfry. City-local (404, 42): Falenstine's origin is (2160, 288).
    */
   outer: {
-    gate: { x: 2564, z: 330, yaw: 0 },
-    landing: { x: 2564, z: 333.4 },
+    y: SITE.y,
+    gate: { x: SITE.x, z: SITE.z, yaw: 0 },
+    landing: { x: SITE.x, z: SITE.z + 3.4 },
   },
   /** The hunter level the belfry is meant for. */
   level: 85,

@@ -502,6 +502,37 @@ function biomeMix(X, Z) {
 const regionDist = (X, Z) => Math.hypot(Math.max(RX0 - X, 0, X - (RX1 - 1)), Math.max(RZ0 - Z, 0, Z - (RZ1 - 1)));
 const regionH = (X, Z) => regionHeight(clamp(Math.floor(X), RX0, RX1 - 1) - CITY_DX, clamp(Math.floor(Z), RZ0, RZ1 - 1) - CITY_DZ);
 
+/** How far into Casindora the ground fades to Falenstine's meadow (cells), so its dirt and rock do not stop on a line. */
+const MEADOW_FADE = 56;
+
+/**
+ * The biome whose surface (ground tiles, tint, tree cover) is drawn at (X, Z). Where the mix holds two or more
+ * land biomes it picks one by a patchy noise against their shares, so biomes meet in a ragged mottled band
+ * rather than switching on one line; near Falenstine's country its meadow ('M') takes over. Heights still
+ * come from the smooth mix, so only the look changes.
+ */
+function surfaceCode(list, land, X, Z, n2, n3) {
+  if (list[0][0] === 'S' && (list.length < 2 || land <= 0.5)) return list[0][0];
+  const rd = regionDist(X, Z);
+  const meadow = rd < MEADOW_FADE ? 1 - smoothstep(0, MEADOW_FADE, rd + (n2 - 0.5) * 36) : 0;
+  let solo = null;
+  let count = 0;
+  for (const [c] of list) if (c !== 'S') { solo = c; count++; }
+  if (count < 2 && meadow <= 0) return solo;
+  const parts = [];
+  let sum = 0;
+  for (const [c, w] of list) if (c !== 'S') { parts.push([c, w]); sum += w; }
+  parts.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const r = clamp(0.5 + (n2 - 0.5) * 1.4 + (n3 - 0.5) * 1.6 + (hash2(X, Z, 113) - 0.5) * 0.12, 0, 0.9999);
+  if (r < meadow) return 'M';
+  let acc = meadow;
+  for (const [c, w] of parts) {
+    acc += (w / sum) * (1 - meadow);
+    if (r < acc) return c;
+  }
+  return parts[parts.length - 1][0];
+}
+
 /**
  * The ground at (X, Z) before roads and rivers: biomes, coast, lakes, canyons and pads. Returns
  * { h, code, land, cliff, lake, frozen, canyon, pad, coast }.
@@ -509,10 +540,10 @@ const regionH = (X, Z) => regionHeight(clamp(Math.floor(X), RX0, RX1 - 1) - CITY
 export function groundAt(X, Z, opt = {}) {
   if (!plan && !opt.raw) casPlanLite();
   const { list, land } = biomeMix(X, Z);
-  const code = list[0][0] === 'S' && list.length > 1 && land > 0.5 ? list[1][0] : list[0][0];
   const n1 = fbm(X * 0.0055, Z * 0.0055, 11, 4);
   const n2 = fbm(X * 0.016, Z * 0.016, 23, 3);
   const n3 = fbm(X * 0.06, Z * 0.06, 31, 2);
+  const code = surfaceCode(list, land, X, Z, n2, n3);
   const rg = 1 - Math.abs(fbm(X * 0.0085, Z * 0.0085, 41, 4) * 2 - 1);
   let h = 0;
   let wsum = 0;
@@ -1105,6 +1136,45 @@ export function farGrid(cx, cz, step = 8) {
     }
   }
   return { n, step, H, code };
+}
+
+/**
+ * The whole continent sampled every `step` cells for the world map, a few rows at a time. Yields nothing useful
+ * between slices and returns { w, h, step, top, H, forest, water }: the surface tile, the height, the tree cover and
+ * the water depth (0 on dry land) of each sample. Roads and rivers are left out; the map strokes them from the plan.
+ */
+export function* casMapRaster(step = 2, rowsPerSlice = 6) {
+  casPlan();
+  const w = Math.floor(W_TOTAL / step);
+  const h = Math.floor(H_TOTAL / step);
+  const n = w * h;
+  const out = { w, h, step, top: new Uint8Array(n), H: new Float32Array(n), forest: new Float32Array(n), water: new Float32Array(n), sea: new Uint8Array(n) };
+  const none = { road: null, river: null, lava: null };
+  let prev = null;
+  for (let z = 0; z < h; z++) {
+    const row = new Float32Array(w);
+    const Z = z * step + step / 2;
+    for (let x = 0; x < w; x++) {
+      const X = x * step + step / 2;
+      const g = groundAt(X, Z);
+      const c = composeCell(X, Z, g, none, {});
+      row[x] = c.h;
+      const slope = Math.max(x ? Math.abs(c.h - row[x - 1]) : 0, prev ? Math.abs(c.h - prev[x]) : 0) / step;
+      const s = surface(g.code, g, c, slope, X, Z);
+      const i = z * w + x;
+      out.top[i] = s.tile;
+      out.H[i] = c.h;
+      out.forest[i] = s.forest;
+      if (c.lake && c.h < c.lake.level) out.water[i] = c.lake.level - c.h;
+      else if (c.h < WATER_SURFACE) {
+        out.water[i] = WATER_SURFACE - c.h;
+        out.sea[i] = 1;
+      }
+    }
+    prev = row;
+    if (z % rowsPerSlice === rowsPerSlice - 1) yield z;
+  }
+  return out;
 }
 
 /** Rivers, falls, bridges and lakes, for the water builder and the dressing. */

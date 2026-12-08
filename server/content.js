@@ -11,6 +11,7 @@ import { cleanZone, cleanLook } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
 import { FISHING_CHARTER, CHARTER_FISH_SPOTS, inFishingCharter } from '../src/data/fishingCharter.js';
+import { TOWN_RETURN } from '../src/data/portals.js';
 import { SPECIAL_ORE_SITES } from '../src/data/specialOres.js';
 import { monsterHp } from '../src/data/combatStats.js';
 import { VOLCANO_DEN, inVolcanoDen } from '../src/data/volcanoDen.js';
@@ -218,6 +219,61 @@ export function spawnPoseFromRow(row, hello = {}) {
   };
 }
 
+/** A fainted hunter is written standing, with health, at Oakhollow or the charter dock. */
+function standingHunter(session, realm) {
+  if ((session.hp ?? 1) > 0) {
+    return {
+      x: session.x,
+      y: session.y,
+      z: session.z,
+      yaw: session.yaw,
+      hp: session.hp,
+      realm,
+      charter: session.charterActive === true,
+    };
+  }
+  const dock = session.charterActive === true;
+  return {
+    x: dock ? FISHING_CHARTER.return.x : TOWN_RETURN.x,
+    y: dock ? FISHING_CHARTER.shoreY : (session.y ?? 3.2),
+    z: dock ? FISHING_CHARTER.return.z : TOWN_RETURN.z,
+    yaw: session.yaw,
+    hp: session.maxHp || 20,
+    realm: 'over',
+    charter: false,
+  };
+}
+
+const DEN_PLACES = [
+  ['volcano', inVolcanoDen],
+  ['ice', inIceDen],
+  ['budge', inBudgeNest],
+  ['varkarn', inVarkarnDen],
+  ['morrow', inMorrowDen],
+  ['bellwarden', inBellwardenDen],
+  ['velthra', inVelthraDen],
+  ['skyrend', inSkyrendDen],
+  ['quagmaw', inQuagmawDen],
+  ['grimthresh', inGrimthreshDen],
+  ['tide', inTideDen],
+];
+
+/** The place a hunter, a fire, or a stack is standing in. Dens and Rift runs do not share one name. */
+export function activityPlace(entity) {
+  const zone = String(entity?.zone || '');
+  if (zone === 'rift') return `rift:${entity.riftRunId || ''}`;
+  if (zone.startsWith('colosseum')) return zone;
+  if (zone === 'cave') {
+    const x = entity.x;
+    const z = entity.z;
+    if (inFishingCharter(x, z)) return 'charter';
+    for (const [name, inside] of DEN_PLACES) if (inside(x, z)) return name;
+    for (const [name, den] of Object.entries(CAS_DENS)) if (inCasDen(den, x, z)) return `cas:${name}`;
+    return 'cave';
+  }
+  return zone;
+}
+
 function savedLook(look) {
   if (!look || typeof look !== 'object') return look;
   const { cls, ...rest } = look;
@@ -238,15 +294,7 @@ export function persistStateFromSession(session) {
       wins: session.pvpWins || 0,
       losses: session.pvpLosses || 0,
     },
-    hunter: {
-      x: session.x,
-      y: session.y,
-      z: session.z,
-      yaw: session.yaw,
-      hp: session.hp,
-      realm,
-      charter: session.charterActive === true,
-    },
+    hunter: standingHunter(session, realm),
   };
 }
 
@@ -276,6 +324,30 @@ function monster(id, type, x, z, y, zone, extras = {}) {
     homeY: y ?? 3.2,
     ...(extras.pen ? { pen: extras.pen } : {}),
   };
+}
+
+/** A guild-master spawn (the balance document's `spawns.add`). Unknown types are skipped. */
+export function spawnCustom(add) {
+  const stats = STATS[add?.type];
+  if (!stats || typeof add.id !== 'string') return null;
+  const made = monster(add.id, add.type, add.x, add.z, add.y, zoneAt(add.x, add.z));
+  made.customSpawn = true;
+  return made;
+}
+
+/**
+ * A list of posts minus `edits.remove`, plus `edits.add`.
+ * The live world splices its own array instead (server/world.js) so combat keeps the same list, and it leaves rift monsters alone.
+ */
+export function applySpawnEdits(list, edits) {
+  const drop = new Set(edits?.remove || []);
+  const next = (list || []).filter((m) => !drop.has(m.id));
+  for (const add of edits?.add || []) {
+    if (next.some((m) => m.id === add.id)) continue;
+    const made = spawnCustom(add);
+    if (made) next.push(made);
+  }
+  return next;
 }
 
 /**

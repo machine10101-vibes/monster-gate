@@ -1,5 +1,6 @@
 import { GEAR, gearById } from '../data/catalog.js';
-import { ENCHANTS, ENCHANT_TARGET, applyGold, applyXp, enchantById, fitsGear, learnGold } from '../data/enchanting.js';
+import { ENCHANTS, ENCHANT_TARGET, ESSENCE_GRADES, ESSENCE_BY_ID, applyXp, enchantById, essenceCost, essenceText, fitsGear, learnGold } from '../data/enchanting.js';
+import { disenchantText, disenchantXp, gearLevel } from '../data/disenchant.js';
 import { ENCHANT_STYLES } from '../systems/enchantFx.js';
 import { flushThumbs, renderThumb, renderThumbNow } from './catalog.js';
 import { button, el, esc, reqPill, tabRow } from './craft.js';
@@ -7,7 +8,8 @@ import { button, el, esc, reqPill, tabRow } from './craft.js';
 /**
  * The Enchanting window (opened from the Enchanting tile on the Stats page) and the Enchanting Trainer's panel.
  * The window lists the gear in the bag and on the hunter; pick a piece, pick a known enchantment that fits it, and
- * bind it for a reagent fee. The preview plays the enchantment's look over the piece.
+ * bind it with essence. Essence comes from disenchanting gear here (the piece is gone). The preview plays the
+ * enchantment's look over the piece.
  */
 
 const css = (hex) => '#' + (hex >>> 0).toString(16).padStart(6, '0');
@@ -178,6 +180,27 @@ export function enchantPreview(cv, gear, enchant) {
   return () => cancelAnimationFrame(raf);
 }
 
+/** The hunter's essence, one chip per grade. */
+function essencePouch(pr) {
+  const row = el('div', 'en-essence');
+  for (const g of ESSENCE_GRADES) {
+    const chip = el('span', `en-ess${pr.good(g.id) ? '' : ' none'}`, `<i style="--en:${g.color}"></i>${esc(g.name.replace(' Essence', ''))} <b>${pr.good(g.id)}</b>`);
+    chip.title = g.desc;
+    chip.dataset.essence = g.id;
+    row.appendChild(chip);
+  }
+  return row;
+}
+
+/** One pill per essence an enchantment costs, green when the hunter has enough. */
+function costPills(pr, e) {
+  return essenceCost(e).map((c) => {
+    const pill = reqPill(`${c.n} ${c.name}`, pr.good(c.id) >= c.n);
+    pill.style.setProperty('--en', ESSENCE_BY_ID[c.id].color);
+    return pill;
+  });
+}
+
 /** A small round swatch in an enchantment's colour. */
 function swatch(e) {
   const s = el('span', 'en-swatch');
@@ -188,7 +211,7 @@ function swatch(e) {
 /* ------------------------------------------------------------------ the window */
 
 export function mountEnchanting(body, game) {
-  const st = { filter: 'all', gear: null, ench: null };
+  const st = { filter: 'all', gear: null, ench: null, confirm: null };
   let stopPreview = null;
 
   const paint = () => {
@@ -208,7 +231,8 @@ export function mountEnchanting(body, game) {
     const ench = enchantById(st.ench);
 
     const root = el('div', 'cf en');
-    root.appendChild(el('div', 'cf-head', `<div><b>Enchanting</b><span>Bind an enchantment to a weapon or a piece of armor. You know ${known.length} of ${ENCHANTS.length}; the Enchanting Trainer in Oakhollow teaches the rest. One enchantment per piece: a new one replaces the old.</span></div><div class="cf-lvl"><small>Enchanting</small><b>${lvl}</b></div>`));
+    root.appendChild(el('div', 'cf-head', `<div><b>Enchanting</b><span>Bind an enchantment to a weapon or a piece of armor with essence. Disenchant gear you do not need to get essence: the higher its level, the higher the grade. You know ${known.length} of ${ENCHANTS.length}; the Enchanting Trainer in Oakhollow teaches the rest. One enchantment per piece: a new one replaces the old.</span></div><div class="cf-lvl"><small>Enchanting</small><b>${lvl}</b></div>`));
+    root.appendChild(essencePouch(pr));
     root.appendChild(tabRow([['all', 'All gear', `${owned.length}`], ['weapon', 'Weapons', ''], ['armor', 'Armor', '']], st.filter, (id) => { st.filter = id; game.audio?.select?.(); paint(); }));
 
     const main = el('div', 'cf-main');
@@ -252,7 +276,7 @@ export function mountEnchanting(body, game) {
         const tags = el('div', 'cf-tags');
         tags.appendChild(reqPill(`Enchanting ${ench.level}`, lvl >= ench.level));
         tags.appendChild(reqPill(pr.knowsEnchant(ench.id) ? 'Learned' : 'Not learned', pr.knowsEnchant(ench.id)));
-        tags.appendChild(reqPill(`${applyGold(ench)} gold`, pr.gold >= applyGold(ench)));
+        for (const pill of costPills(pr, ench)) tags.appendChild(pill);
         tags.appendChild(el('span', 'cf-pill', `${applyXp(ench)} XP`));
         info.appendChild(el('h4', null, esc(ench.name)));
         info.appendChild(el('p', 'cf-desc', esc(ench.desc)));
@@ -266,15 +290,27 @@ export function mountEnchanting(body, game) {
         row.type = 'button';
         row.dataset.ench = e.id;
         row.appendChild(swatch(e));
-        row.appendChild(el('span', 'en-name', `<b>${esc(e.name)}</b><small>${knows ? `${applyGold(e)} gold · ${applyXp(e)} XP` : lvl >= e.level ? 'Learn from the trainer' : `Enchanting ${e.level}`}</small>`));
+        row.appendChild(el('span', 'en-name', `<b>${esc(e.name)}</b><small>${knows ? `${esc(essenceText(essenceCost(e)))} · ${applyXp(e)} XP` : lvl >= e.level ? 'Learn from the trainer' : `Enchanting ${e.level}`}</small>`));
         row.onclick = () => { st.ench = e.id; game.audio?.select?.(); paint(); };
         list.appendChild(row);
       }
       info.appendChild(list);
       const why = ench ? pr.enchantBlock(gear.id, ench.id) : 'Choose an enchantment.';
       const same = cur && ench && cur.id === ench.id;
+      // Disenchanting: the piece is broken down into essence. It cannot be undone, so it asks twice.
+      const glv = gearLevel(gear);
+      info.appendChild(el('h4', null, 'Disenchant'));
+      info.appendChild(el('p', 'cf-desc en-dis', `Level ${glv} gear. Breaking it down gives ${esc(disenchantText(glv))}, and ${disenchantXp(glv)} Enchanting XP. The piece${cur ? ' and its enchantment' : ''} will be gone.`));
+      const block = pr.disenchantBlock(gear.id);
+      const asking = st.confirm === gear.id && !block;
+      // One action bar (it sticks to the bottom of the panel): bind, and disenchant beside it.
       const acts = el('div', 'cf-acts');
-      acts.appendChild(button(why || (same ? `Re-enchant (${applyGold(ench)} gold)` : cur ? `Replace ${cur.name} (${applyGold(ench)} gold)` : `Enchant (${applyGold(ench)} gold)`), { go: !why, disabled: !!why, onClick: () => apply(gear, ench) }));
+      if (!asking) acts.appendChild(button(why || (same ? 'Re-enchant' : cur ? `Replace ${cur.name}` : 'Enchant'), { go: !why, disabled: !!why, onClick: () => apply(gear, ench) }));
+      acts.appendChild(button(block || (asking ? `Destroy ${gear.name} for essence` : 'Disenchant'), { go: asking, disabled: !!block, onClick: () => {
+        if (!asking) { st.confirm = gear.id; game.audio?.select?.(); paint(); return; }
+        disenchant(gear);
+      } }));
+      if (asking) acts.appendChild(button('Keep it', { onClick: () => { st.confirm = null; paint(); } }));
       info.appendChild(acts);
       d.appendChild(info);
     } else {
@@ -286,15 +322,41 @@ export function mountEnchanting(body, game) {
     flushThumbs(240);
   };
 
+  const disenchant = (gear) => {
+    if (game.player?.dead) {
+      game.hud.toast('You cannot disenchant while defeated.', 1400);
+      return;
+    }
+    st.confirm = null;
+    const res = game.progress.disenchant(gear.id);
+    if (!res) {
+      game.hud.toast(game.progress.disenchantBlock(gear.id) || 'That cannot be disenchanted.', 2200);
+      paint();
+      return;
+    }
+    st.gear = null;
+    game.applyGear?.();
+    game.itemsChanged?.();
+    game.audio?.quest?.();
+    const got = Object.entries(res.gained).map(([id, n]) => `${n} ${ESSENCE_BY_ID[id].name}`).join(' and ');
+    game.hud.toast(`${gear.name} is broken down into ${got || 'nothing but dust'}. +${res.xp} Enchanting XP`, 2600);
+    if (res.level) game.gather?.levelUp?.('enchanting', res.level);
+    paint();
+  };
+
   const apply = (gear, ench) => {
+    if (game.player?.dead) {
+      game.hud.toast('You cannot enchant while defeated.', 1400);
+      return;
+    }
     const res = game.progress.enchantGear(gear.id, ench.id);
     if (!res) {
       game.hud.toast(game.progress.enchantBlock(gear.id, ench.id) || 'That cannot be enchanted.', 2200);
       paint();
       return;
     }
-    game.syncGoldFromProgress?.();
     game.applyGear?.();
+    game.itemsChanged?.();
     game.audio?.quest?.();
     game.hud.toast(`${gear.name} is enchanted with ${ench.name}. +${applyXp(ench)} Enchanting XP`, 2200);
     if (res.level) game.gather?.levelUp?.('enchanting', res.level);
@@ -361,7 +423,7 @@ export function mountEnchantTrainer(body, game, opts = {}) {
     tags.appendChild(reqPill(`Enchanting ${sel.level}`, lvl >= sel.level));
     tags.appendChild(reqPill(`${learnGold(sel)} gold to learn`, pr.gold >= learnGold(sel) || pr.knowsEnchant(sel.id)));
     tags.appendChild(el('span', 'cf-pill', `${ENCHANT_TARGET[sel.target]}`));
-    tags.appendChild(el('span', 'cf-pill', `Bind: ${applyGold(sel)} gold · ${applyXp(sel)} XP`));
+    tags.appendChild(el('span', 'cf-pill', `Bind: ${esc(essenceText(essenceCost(sel)))} · ${applyXp(sel)} XP`));
     info.appendChild(tags);
     const why = pr.learnEnchantBlock(sel.id);
     const acts = el('div', 'cf-acts');
@@ -375,6 +437,10 @@ export function mountEnchantTrainer(body, game, opts = {}) {
   };
 
   const learn = (e) => {
+    if (game.player?.dead) {
+      game.hud.toast('You cannot train while defeated.', 1400);
+      return;
+    }
     if (!game.progress.learnEnchant(e.id)) {
       game.hud.toast(game.progress.learnEnchantBlock(e.id) || 'Not yet.', 1800);
       return;

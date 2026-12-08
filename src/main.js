@@ -29,6 +29,11 @@ import { startStatOverrides } from './net/statLoad.js';
 import { RemoteHunter } from './entities/remote.js';
 import { Session } from './net/session.js';
 import { WorldHold } from './net/worldHold.js';
+// World 1 is the game: its view and socket client ship inside the main bundle. Loaded on demand
+// they were two more files a join had to wait for (and could fail to fetch after a new publish),
+// and until they arrived the hunt read as "World 1 is not connected".
+import * as worldViewMod from './net/worldView.js';
+import { attachMmo } from './net/mmo.js';
 import { acquireAutoAttackTarget, attachDebug, grantDebugTankLoot, parseCloudShadowFlag, parseMapLabelsFlag, parsePhotoFlag, setDebugAutoAttack, tickDebugAutoAttack, tickDebugTank } from './debug/flags.js';
 import { DEBUG_LOOT_ID, isUnsellableGood, markDebugGranted } from './debug/transient.js';
 import { oasisAreaName } from './world/desert.js';
@@ -66,7 +71,7 @@ import {
   worldWsUrl,
 } from './net/worldPlay.js';
 import { BUILD_ID } from './ui/buildId.js';
-import { smithingDurationMs, startSmithingQueue } from './ui/smithingQueue.js';
+import { cancelSmithingQueues, smithingDurationMs, startSmithingQueue } from './ui/smithingQueue.js';
 import { mountLoading } from './ui/boot.js';
 import {
   armContextLost,
@@ -82,6 +87,7 @@ import { BAG_SLOTS, Progress, goldAmount } from './systems/progress.js';
 import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
 import { GROUND, groundPhase, groundToss } from './data/groundItems.js';
 import { Journal } from './systems/journal.js';
+import { killCreditsHunter } from './systems/killCredit.js';
 import { Bounties } from './systems/bounties.js';
 import { Roster, lookOptions } from './systems/roster.js';
 import { cloudClock, sceneClock, worldHour, worldSeconds } from './world/worldClock.js';
@@ -92,6 +98,9 @@ import { CLASSES, SKILLS, attrDef, weaponDef } from './data/skills.js';
 import { buildProjectileMesh, endProjectile, initProjectile, tickProjectile } from './systems/skillfx.js';
 import { rollRareProcs } from './systems/rareProcs.js';
 import { onEnchantHit, refreshEnchants, tickEnchants } from './systems/enchanting.js';
+import { DISENCHANT_MS, DISENCHANT_POSE_S, gearLevel } from './data/disenchant.js';
+import { ESSENCE_BY_ID, essenceGrade } from './data/enchanting.js';
+import { disenchantAnim, disenchantBurst, disenchantGradeOf } from './systems/disenchantFx.js';
 import { wornEnchantIds } from './net/hunterFx.js';
 import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
@@ -101,6 +110,7 @@ import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { questSpots } from './data/questPlaces.js';
+import { LOOT_MAGNET, PICKUP_REACH, cameraClearDist, objectiveMark } from './systems/huntFeel.js';
 import { reqText, unmetReqs } from './data/gearReq.js';
 import { ZONE, GATE, GUILD, MINE, TOWN } from './world/terrain.js';
 import { OASIS } from './world/desert.js';
@@ -1105,7 +1115,6 @@ class Game {
     }
     view.clearAuthLatch?.();
     this.hideWorldAuth();
-    const { attachMmo } = await import('./net/mmo.js');
     const next = remountMmoClient({ game: this, view, attach: attachMmo, search });
     if (!this.started) this.continueSignedInHunt();
     return next;
@@ -1289,9 +1298,18 @@ class Game {
     return this.returnToCharacterSelect();
   }
 
+  /**
+   * Gives the hunt its World 1 connection. One attempt runs at a time and it never rejects: a
+   * failure is logged and resolves null, and WorldHold asks again while the hunt is held.
+   */
   ensureOnlineClient() {
     if (this.onlineClientPending) return this.onlineClientPending;
-    const pending = this.mountOnlineClient().finally(() => {
+    const pending = this.mountOnlineClient().catch((err) => {
+      console.warn('world connection', err);
+      // Logged once to World 1 so it can be traced; the hold card is what tells the hunter.
+      sendClientNote('world-mount', { message: String(err?.message || err).slice(0, 300), stack: String(err?.stack || '').slice(0, 1500) });
+      return null;
+    }).finally(() => {
       if (this.onlineClientPending === pending) this.onlineClientPending = null;
     });
     this.onlineClientPending = pending;
@@ -1303,13 +1321,10 @@ class Game {
     if (this.worldViewReady) await this.worldViewReady;
     const search = typeof location !== 'undefined' ? location.search : '';
     if (!shouldMountOnline({ search })) return null;
-    const worldViewMod = await import('./net/worldView.js');
     let view = this.worldView;
     if (!view) view = await worldViewMod.init(this.scene, { game: this, search });
-    if (!this.mmo || this.mmo.closed) {
-      const { attachMmo } = await import('./net/mmo.js');
-      attachMmo(this, view, { search });
-    }
+    // Checked and attached in one step (nothing awaited between), so two callers cannot both attach.
+    if (!this.mmo || this.mmo.closed) attachMmo(this, view, { search });
     return view;
   }
 
@@ -2067,8 +2082,8 @@ class Game {
     this.huntStep = Math.max(0, Math.min(6, h.rank | 0));
     if (h.quest?.text) this.quest = { text: h.quest.text, n: h.quest.n, total: h.quest.total };
     if (h.realm === 'cave' && this.world.cave) enterCave(this, this.world.denAt(h.x, h.z) || this.world.cave);
-    else if (h.realm === 'rift' && this.world.waygate) {
-      const o = this.world.rift?.outside || this.world.waygate;
+    else if (h.realm === 'rift' && this.world.rift) {
+      const o = this.world.rift.outside;
       const y = this.world.heightAt(o.x, o.z);
       this.player.pos.set(o.x, y, o.z);
       this.player.syncObj();
@@ -2765,6 +2780,7 @@ class Game {
 
   /** Hotbar taps select gear. Potions and philters are drunk on the tap. */
   onHotbar(i) {
+    if (this.player?.dead) return;
     const it = this.items[i];
     if (!it) return;
     if (it.bagRef) {
@@ -2966,6 +2982,7 @@ class Game {
   }
 
   chooseClass(id) {
+    if (this.player?.dead) return false;
     const cur = this.progress.classId;
     if (!CLASSES[id] || cur === id) return false;
     const cost = cur ? 25 : 0;
@@ -2982,6 +2999,7 @@ class Game {
   }
 
   learnSkill(id) {
+    if (this.player?.dead) return false;
     if (!this.progress.learn(id)) return false;
     this.applyGear();
     const skill = SKILLS[id];
@@ -2991,6 +3009,7 @@ class Game {
 
   /** A class trainer teaches a skill for gold. */
   trainSkill(id) {
+    if (this.player?.dead) return false;
     const why = this.progress.trainBlock(id);
     if (why) {
       this.hud.toast(why, 1500);
@@ -3006,6 +3025,7 @@ class Game {
   }
 
   raiseAttr(id) {
+    if (this.player?.dead) return false;
     if (!this.progress.raiseAttr(id)) return false;
     this.applyGear();
     const def = attrDef(this.progress.classId, id);
@@ -3014,6 +3034,7 @@ class Game {
   }
 
   raiseWeapon(id) {
+    if (this.player?.dead) return false;
     if (!this.progress.raiseWeapon(id)) return false;
     this.applyGear();
     const def = weaponDef(this.progress.classId, id);
@@ -3022,6 +3043,7 @@ class Game {
   }
 
   wearPiece(id) {
+    if (this.player?.dead) return false;
     const g = gearById(id);
     if (!g || !this.progress.crafted(id)) return false;
     if (this.progress.storedGear(id)) {
@@ -3050,6 +3072,7 @@ class Game {
   }
 
   equipSkill(slot, id) {
+    if (this.player?.dead) return false;
     if (this.hud?.hotbarLocked) {
       this.hud.toast('Skill buttons are locked in Settings.', 1400);
       return false;
@@ -3060,6 +3083,7 @@ class Game {
   }
 
   respecSkills() {
+    if (this.player?.dead) return false;
     if (!this.progress.classId) return false;
     const learned = Object.keys(this.progress.data.skills.learned).length;
     const attrs = this.progress.data.skills.attrs || {};
@@ -3083,6 +3107,10 @@ class Game {
 
   checkDiscoveries(dt) {
     this.discoverT -= dt;
+    if (this.player?.dead) {
+      this.discoverT = 0.5;
+      return;
+    }
     if (this.discoverT > 0) return;
     this.discoverT = 0.5;
     const P = this.player.pos;
@@ -3119,6 +3147,7 @@ class Game {
   }
 
   claimBounty(index) {
+    if (this.player?.dead) return false;
     const r = this.bounties?.claim(index);
     if (!r) return false;
     if (!r.ok) {
@@ -3362,11 +3391,15 @@ class Game {
   onMonsterKilled(m, { serverAuthoritative = false } = {}) {
     // A monster killed by the Tyrant Rex (or any other monster) gives the hunter nothing.
     if (m.slainBy) return;
+    const partyIds = (this.mmo?.party?.members || []).map((member) => member.id);
+    if (!killCreditsHunter({ selfId: this.mmo?.you?.id, partyMemberIds: partyIds, attackerId: m.lastAttackerId, dead: !!this.player?.dead, serverKill: !!serverAuthoritative })) {
+      if (serverAuthoritative) this.attachServerCorpse(m);
+      return;
+    }
     this.kills++;
-    // A monster the World 1 server runs pays its drops from the server (see onServerCorpse). Every other
-    // monster (a chicken, a local roamer, and all of solo play) rolls its loot here, with the same tables.
-    // Either way the loot waits on the body until the hunter takes it.
+    // Solo and local monsters roll loot here. A World 1 monster pays from the server.
     if (!serverAuthoritative) {
+      // A monster the World 1 server runs pays its drops from the server. This branch is every other monster.
       const loot = [];
       if (m.type === 'orcscout') {
         if (Math.random() < 0.72) loot.push({ kind: 'gold', id: 'gold', amount: Math.round(m.def.gold[0] + Math.random() * (m.def.gold[1] - m.def.gold[0])) });
@@ -3510,6 +3543,7 @@ class Game {
   }
 
   rightClickBody(x, y) {
+    if (this.player?.dead) return false;
     const c = this.pickBody(x, y);
     if (!c) return false;
     this.openBody(c);
@@ -3517,6 +3551,7 @@ class Game {
   }
 
   openBody(c) {
+    if (this.player?.dead) return;
     const P = this.player?.pos;
     if (!c?.loot?.items?.length || !P) return;
     if (Math.hypot(P.x - c.x, P.z - c.z) > BODY_RANGE) {
@@ -3533,7 +3568,7 @@ class Game {
 
   /** Takes one item (by its index on the body) or everything. On World 1 the server decides: a solo hunter gets it, a party rolls. */
   takeFromBody(c, which) {
-    if (!c?.loot) return;
+    if (this.player?.dead || !c?.loot) return;
     if (c.loot.server) {
       this.mmo?.lootCorpse?.(c.loot.corpseId, which);
       return;
@@ -3778,7 +3813,7 @@ class Game {
 
   /** Toss a bag stack in front of the hunter. Returns false if it could not leave the bag. */
   dropBagItem(spec) {
-    if (!spec || !this.player || !this.started) return false;
+    if (!spec || !this.player || this.player.dead || !this.started) return false;
     if (this.mmo?.groundReady) return this.dropToWorld(spec);
     const n = Math.max(1, spec.n | 0);
     const P = this.player.pos;
@@ -3823,6 +3858,7 @@ class Game {
    * nearby when World 1 tells of it (onGroundItem). If World 1 says no, it comes back.
    */
   dropToWorld(spec) {
+    if (this.player?.dead) return false;
     const n = Math.max(1, spec.n | 0);
     let label = spec.name || 'Item';
     let kind = null;
@@ -4059,13 +4095,13 @@ class Game {
       const d = Math.hypot(dx, dz);
       const magnetAfter = k.magnetAfter != null ? k.magnetAfter : 0.6;
       const pickupAfter = k.pickupAfter != null ? k.pickupAfter : 0.5;
-      if (k.age > magnetAfter && d < 3.2) {
-        const pull = (1 - d / 3.2) * 12 + 3;
+      if (k.age > magnetAfter && d < LOOT_MAGNET) {
+        const pull = (1 - d / LOOT_MAGNET) * 12 + 3;
         h.x += (dx / (d || 1)) * pull * dt;
         h.z += (dz / (d || 1)) * pull * dt;
         h.y += (P.y + 0.9 - h.y) * Math.min(1, dt * 6);
       }
-      if (k.age > pickupAfter && d < 0.8) {
+      if (k.age > pickupAfter && d < PICKUP_REACH) {
         if (k.kind === 'lootbag') {
           k.done = true;
           if (k.value) this.addGold(k.value);
@@ -4176,10 +4212,12 @@ class Game {
   }
 
   onPlayerDeath() {
+    cancelSmithingQueues();
     this.hud.hurtFlash();
     this.audio.hurt();
     this.hitstop(0.15);
     this.cancelBury();
+    this.cancelDisenchant();
     this.clearFaint();
     // Let the hunter be seen falling first, then fade the world behind the faint card.
     this.faintShowT = setTimeout(() => this.showFaint(), FAINT_FALL_MS);
@@ -4350,6 +4388,7 @@ class Game {
    */
   /** A companion order from the pet bar: 'aggressive', 'defensive' or 'skill' (the pet's own attack). */
   petCommand(what) {
+    if (this.player?.dead) return false;
     if (what === 'skill') return petSkill(this);
     if (!setPetMode(this, what)) return false;
     this.hud.toast(what === 'aggressive' ? 'Wolf: Aggressive. It attacks hostile monsters near you.' : 'Wolf: Defensive. It attacks only what strikes you.', 1600);
@@ -4361,6 +4400,7 @@ class Game {
    * kind 'chill' is slowed instead. Used by Retaliation, Retribution Aura and Ice Barrier.
    */
   retaliate(fromX, fromZ, dmg, kind = 'melee') {
+    if (this.player?.dead) return false;
     let best = null;
     let bd = 4;
     for (const m of this.monsters) {
@@ -4388,6 +4428,7 @@ class Game {
 
   strikeMonster(m, dmg, dx, dz, knock, crit = false, kind = 'melee') {
     if (!m || m.dead) return false;
+    if (this.player?.dead && kind !== 'dot') return false;
     this.targeting?.autoAcquire(m);
     // Attack decides whether a weapon hit lands; skills, spells and damage over time always land.
     const weapon = kind === 'melee' || kind === 'ranged';
@@ -4738,7 +4779,7 @@ class Game {
   }
 
   attunePortal(site) {
-    if (!site) return;
+    if (this.player?.dead || !site) return;
     const fresh = this.progress.rememberPortal(site.id);
     this.audio.portal();
     this.fx.burst(site.x, site.y + 1.6, site.z, [0xd6f3ff, 0xffffff, 0x6fd6ff], 14, 2.2, 0.08, 0.45);
@@ -4799,6 +4840,7 @@ class Game {
   }
 
   clickPortal() {
+    if (this.player?.dead) return false;
     const aim = this.input.aim;
     if (!this.started || !aim.has || this.input.touch) return false;
     const P = this.player.pos;
@@ -4813,6 +4855,7 @@ class Game {
   }
 
   tryTalk() {
+    if (this.player?.dead) return;
     const w = this.world.waygate;
     const p = this.player.pos;
     const wd = w ? Math.hypot(p.x - w.x, p.z - w.z) : 99;
@@ -5008,6 +5051,7 @@ class Game {
   }
 
   finishQuestTalk(choiceId) {
+    if (this.player?.dead) return;
     const s = this.talkScript;
     const result = s ? this.journal.finishTalk(s.questId, choiceId) : { ok: false };
     if (result.blocked) {
@@ -5073,6 +5117,7 @@ class Game {
 
   /** The stable master tames a pet for gold. */
   tamePet(id) {
+    if (this.player?.dead) return false;
     const why = this.progress.tameBlock(id);
     if (why) {
       this.hud.toast(why, 1500);
@@ -5087,6 +5132,7 @@ class Game {
   }
 
   setActivePet(id) {
+    if (this.player?.dead) return false;
     if (!this.progress.setActivePet(id)) return false;
     swapActivePet(this);
     this.hud.toast(`${PETS[id].name} will answer Call Pet.`, 1400);
@@ -5110,6 +5156,7 @@ class Game {
   }
 
   buyPotion(id) {
+    if (this.player?.dead) return false;
     const offer = POTION_SHOP[id];
     if (offer?.good) return this.buyPotionGood(id, offer);
     const it = this.baseItems.find((i) => i.id === id);
@@ -5147,6 +5194,7 @@ class Game {
   }
 
   openAlchemy() {
+    if (this.player?.dead) return;
     this.hud.openPanel('alchemy', this);
     this.hud.panelId = 'alchemy';
     this.audio.select();
@@ -5179,6 +5227,7 @@ class Game {
   }
 
   sellGood(id, n = 1) {
+    if (this.player?.dead) return false;
     const g = GOODS[id];
     if (!g || isUnsellableGood(g) || !Number.isSafeInteger(n) || n < 1 || !(g.price > 0)) return false;
     if (!this.progress.takeGood(id, n)) return false;
@@ -5191,6 +5240,7 @@ class Game {
   }
 
   sellGear(id) {
+    if (this.player?.dead) return false;
     const g = gearById(id);
     const pr = this.progress;
     if (!g || id === 'knife' || id.startsWith('__') || pr.data.debugGranted?.items?.includes(id) || pr.data.debugGranted?.weapon === id || !pr.crafted(id) || pr.storedGear(id) || pr.worn(id)) return false;
@@ -5203,6 +5253,7 @@ class Game {
   }
 
   sellPart(id, n = 1) {
+    if (this.player?.dead) return false;
     if (!MATERIALS[id] || !Number.isSafeInteger(n) || n < 1 || !this.progress.takePart(id, n)) return false;
     this.addGold(n * 5);
     this.audio.coin();
@@ -5210,6 +5261,7 @@ class Game {
   }
 
   sellAllGoods() {
+    if (this.player?.dead) return false;
     let gold = 0;
     for (const g of Object.values(GOODS)) {
       if (isUnsellableGood(g) || !(g.price > 0)) continue;
@@ -5281,6 +5333,86 @@ class Game {
     this.buryCancel = null;
   }
 
+  /**
+   * Disenchants a piece of gear from the bag (right-click > Disenchant): the hunter kneels with it in their
+   * hands behind the same timed action bar the other skills use, its essence is drawn out in motes of its grade's
+   * colour, and when the bar fills it breaks apart into essence and Enchanting experience (Progress.disenchant).
+   * Moving, attacking, rolling or fainting stops it and keeps the piece. Returns true when it started.
+   */
+  disenchantPiece(gearId) {
+    const pr = this.progress;
+    const gear = gearById(gearId);
+    const p = this.player;
+    if (!gear || !pr || !p || p.dead) return false;
+    const block = pr.disenchantBlock(gearId);
+    if (block) {
+      this.hud.toast(block, 1800);
+      return false;
+    }
+    if (this.disenchanting) {
+      this.hud.toast('You are already disenchanting.', 1200);
+      return false;
+    }
+    const grade = essenceGrade(gearLevel(gear)).grade;
+    p.castAnim = disenchantAnim(grade);
+    p.castT = DISENCHANT_POSE_S;
+    p.castDur = DISENCHANT_POSE_S;
+    this.mmo?.sendCombatPose?.();
+    this.audio.select?.();
+    const run = { gearId, grade };
+    this.disenchanting = run;
+    run.cancel = startSmithingQueue({
+      container: this.actionHost(),
+      label: `Disenchanting ${gear.name}`,
+      count: 1,
+      durationMs: DISENCHANT_MS,
+      processOne: () => this.finishDisenchant(run),
+      onDone: () => {
+        if (this.disenchanting === run) this.disenchanting = null;
+      },
+    });
+    return true;
+  }
+
+  /** The bar filled: the piece breaks into essence. False (and the piece kept) when it no longer can. */
+  finishDisenchant(run) {
+    const gear = gearById(run.gearId);
+    const res = this.progress.disenchant(run.gearId);
+    if (!res) {
+      this.hud.toast(this.progress.disenchantBlock(run.gearId) || 'That cannot be disenchanted.', 2200);
+      this.endDisenchantPose();
+      return false;
+    }
+    disenchantBurst(this, this.player, run.grade);
+    this.mmo?.sendHunterFx?.({ k: 'disen', a: run.grade });
+    this.applyGear?.();
+    this.itemsChanged?.();
+    this.audio.quest?.();
+    const got = Object.entries(res.gained).map(([id, n]) => `${n} ${ESSENCE_BY_ID[id].name}`).join(' and ');
+    this.hud.toast(`${gear?.name || 'The piece'} is broken down into ${got || 'nothing but dust'}. +${res.xp} Enchanting XP`, 2600);
+    if (res.level) this.gather?.levelUp?.('enchanting', res.level);
+    return true;
+  }
+
+  /** Stops a disenchant under way (the hunter moved, fought or fainted). The piece is kept. */
+  cancelDisenchant(why = '') {
+    const run = this.disenchanting;
+    if (!run) return;
+    this.disenchanting = null;
+    run.cancel?.();
+    this.endDisenchantPose();
+    if (why) this.hud.toast(why, 1400);
+  }
+
+  /** The kneeling pose and its motes end at once. */
+  endDisenchantPose() {
+    const p = this.player;
+    if (p && disenchantGradeOf(p.castAnim)) {
+      p.castT = 0;
+      this.mmo?.sendCombatPose?.();
+    }
+  }
+
   /** The on-screen home of timed action bars that run outside a menu (burying bones). */
   actionHost() {
     let el = document.getElementById('action-progress');
@@ -5294,6 +5426,7 @@ class Game {
 
   /** A larger health potion goes into the bag (assign it to a hotbar slot from there). */
   buyPotionGood(id, offer) {
+    if (this.player?.dead) return false;
     const g = GOODS[id];
     if (!g) return false;
     if (this.progress.good(id) >= offer.max) {
@@ -5328,6 +5461,7 @@ class Game {
   /* ------------------------------ Gilantre Exchange ------------------------------ */
 
   openExchange() {
+    if (this.player?.dead) return;
     this.hud.openPanel('exchange', this);
     this.hud.panelId = 'exchange';
     this.audio.select();
@@ -5378,6 +5512,7 @@ class Game {
   }
 
   openMarket(name = 'Dalla') {
+    if (this.player?.dead) return;
     this.marketName = name;
     this.hud.openPanel('market', this);
     this.hud.panelId = 'market';
@@ -5436,6 +5571,7 @@ class Game {
   }
 
   clickColosseumBoard() {
+    if (this.player?.dead) return false;
     const b = this.world.colosseumBoard;
     const aim = this.input.aim;
     if (!b?.group || !this.started || !aim.has || this.input.touch) return false;
@@ -5451,6 +5587,7 @@ class Game {
   }
 
   openStorage() {
+    if (this.player?.dead) return;
     this.hud.openPanel('storage', this);
     this.hud.panelId = 'storage';
     this.audio.select();
@@ -5495,6 +5632,7 @@ class Game {
   }
 
   clickStorage() {
+    if (this.player?.dead) return false;
     const c = this.activeCrate();
     const aim = this.input.aim;
     if (!c || !this.started || !aim.has || this.input.touch) return false;
@@ -5507,6 +5645,7 @@ class Game {
   }
 
   storeInCrate(k, id, n, page = 0) {
+    if (this.player?.dead) return false;
     n = n | 0;
     if (n < 1) return false;
     const pr = this.progress;
@@ -5559,6 +5698,7 @@ class Game {
   }
 
   takeFromCrate(index, n) {
+    if (this.player?.dead) return false;
     const pr = this.progress;
     const s = pr.data.storage[index];
     if (!s) return false;
@@ -5606,6 +5746,7 @@ class Game {
 
   /** The forge: ore into bars. */
   openSmithy() {
+    if (this.player?.dead) return;
     this.hud.openPanel('smithy', this);
     this.hud.panelId = 'smithy';
     this.audio.select();
@@ -5681,6 +5822,7 @@ class Game {
 
   /** Left click on a forge or an anvil. */
   clickSmithy() {
+    if (this.player?.dead) return false;
     const aim = this.input.aim;
     if (!this.started || !aim.has || this.input.touch) return false;
     return this.useStation(this.pickStation());
@@ -5688,7 +5830,7 @@ class Game {
 
   /** Right click on a forge or an anvil. */
   rightClickStation(x, y) {
-    if (!this.started || !this.player || !this.camera) return false;
+    if (!this.started || !this.player || this.player.dead || !this.camera) return false;
     const rect = this.renderer.domElement.getBoundingClientRect();
     this._stationNdc ||= new THREE.Vector2();
     this._stationNdc.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
@@ -5697,6 +5839,7 @@ class Game {
   }
 
   openCarve() {
+    if (this.player?.dead) return;
     this.hud.openPanel('carve', this);
     this.hud.panelId = 'carve';
     this.audio.select();
@@ -5704,6 +5847,7 @@ class Game {
 
   /** An anvil: bars and monster parts into weapons and armor. */
   openForge() {
+    if (this.player?.dead) return;
     this.hud.openPanel('forge', this);
     this.hud.panelId = 'forge';
     this.audio.select();
@@ -5839,6 +5983,11 @@ class Game {
   }
 
   positionCamera(dt) {
+    // At sea: the crossing stands the camera round the ship (src/world/voyageStage.js).
+    if (this.voyage?.stage) {
+      this.voyage.stage.frame(dt, this.camera, this.voyage.progress());
+      return;
+    }
     if (this.charSelect?.active) {
       this.charSelect.update(dt, this.time);
       return;
@@ -5865,7 +6014,8 @@ class Game {
     const pitch = c.pitch + this.forestAmt * 0.36 + (inTown ? 0.14 : 0);
     const cp = Math.cos(pitch);
     const sp = Math.sin(pitch);
-    const dist = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0));
+    const wanted = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0));
+    const dist = cameraClearDist(c.look, c.yaw, pitch, wanted, (x, z) => this.world.heightAt(x, z));
     const cx = c.look.x + Math.sin(c.yaw) * cp * dist;
     const cz = c.look.z + Math.cos(c.yaw) * cp * dist;
     let cy = c.look.y + sp * dist;
@@ -6136,6 +6286,9 @@ class Game {
         }
         if (this.world.parked?.length) this.world.revealAround(x, z, this.quality?.id === 'low' ? 10 : 18);
       }
+      // The world map's close view photographs one square of the world per frame, into a corner of this canvas the
+      // render below then covers. A photo borrows the noon sky; put this frame's own back before rendering it.
+      if (this.mapDetailStep?.()) this.sky.update(0, cloudClock(), this.camera.position.clone().lerp(this.cam.look, 0.5), this.camera);
       this.renderer.render(this.scene, this.camera);
       // A successfully rendered title or character screen proves the boot worked.
       // Do not treat a normal logout or refresh there as a crash next launch.
@@ -6219,7 +6372,7 @@ class Game {
         this.journalT = 0.45;
         // A quest reward that did not fit in the bag is delivered as soon as there is room.
         for (const id of this.journal.owedGear()) this.deliverQuestGear(id);
-        this.applyJournal(this.journal.pulse(this.player.pos, questSpots(this.world)));
+        if (!this.player?.dead) this.applyJournal(this.journal.pulse(this.player.pos, questSpots(this.world), this.player));
       }
     }
     if (this.started) this.spawner.update(dt);
@@ -6304,7 +6457,10 @@ class Game {
     const near = this.ambient.npcs.some((n) => n.near) || this.waygateNear || this.portalNear || this.forgeNear || this.smithyNear || this.alchemyNear || this.marketNear || this.storageNear || this.colosseumNear || !!this.gather.near || this.gather.active || !!this.nearestBody(BODY_RANGE);
     this.hud.setTalkVisible(near && this.input.touch);
     this.hud.layoutInteractPlates();
-    this.hud.drawMinimap(this.world, P.pos.x, P.pos.z, P.yaw, this.monsters.filter((m) => !m.dead), this.ambient.npcs, t, this.remotes.values(), this.social);
+    const step = this.journal?.focusStep?.();
+    const spots = step?.kind === 'visit' ? questSpots(this.world) : null;
+    const mark = objectiveMark(step, { place: (id) => spots?.[id], npcs: this.ambient?.npcs });
+    this.hud.drawMinimap(this.world, P.pos.x, P.pos.z, P.yaw, this.monsters.filter((m) => !m.dead), this.ambient.npcs, t, this.remotes.values(), this.social, mark);
   }
 }
 
@@ -6366,7 +6522,7 @@ async function startGame() {
     const wakeRaw = devTools ? q.get('mockwake') : null;
     const mockWake = !!(wakeRaw && wakeRaw !== '0' && wakeRaw !== 'false');
     if (q.get('mmo') === '1' && (shouldMountOnline({ search: liveSearch }) || mockOn || mockWake)) {
-      game.worldViewReady = import('./net/worldView.js').then(async (m) => {
+      game.worldViewReady = Promise.resolve(worldViewMod).then(async (m) => {
         const flags = m.parseMmoFlags(liveSearch);
         const view = await m.init(game.scene, {
           game,
@@ -6387,7 +6543,6 @@ async function startGame() {
           if (!ready || ready.flags.mock || ready.flags.mockwake) return;
           // The boot view is gone after a return to camp; ensureOnlineClient mounts the next one.
           if (ready.view !== game.worldView || game.mmo) return;
-          const { attachMmo } = await import('./net/mmo.js');
           attachMmo(game, ready.view, { search });
         } catch (err) {
           console.warn('world connection', err);

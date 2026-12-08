@@ -41,7 +41,7 @@ test('bones are a bag item that trains Spirit when buried', () => {
 
 test('burying bones runs on the same timed action bar as smithing, one bone per bar', () => {
   const main = src('../src/main.js');
-  assert.match(main, /import \{ smithingDurationMs, startSmithingQueue \} from '\.\/ui\/smithingQueue\.js';/);
+  assert.match(main, /import \{ cancelSmithingQueues, smithingDurationMs, startSmithingQueue \} from '\.\/ui\/smithingQueue\.js';/);
   const bury = main.slice(main.indexOf('  buryBones(count = 1'), main.indexOf('  /** Stops a bone burial'));
   assert.match(bury, /startSmithingQueue\(\{[\s\S]*label: 'Burying bones'[\s\S]*durationMs: smithingDurationMs\(\)[\s\S]*processOne: \(\) => this\.buryOneBone\(\)/);
   assert.match(bury, /takeGood\('bones', 1\)/, 'a bone leaves the bag only when its bar fills');

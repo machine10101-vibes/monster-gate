@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, corePieces, dropsOf, gearById, setById, weapons } from '../src/data/catalog.js';
+import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, corePieces, dropsOf, gearById, setById, weapons, barMetalFor } from '../src/data/catalog.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
 
 /** Gear cut from Varkarn the Unbreakable and its Tusk Beetle guards: forged from their parts, never dropped whole. */
@@ -37,7 +37,7 @@ test('Varkarn and the Tusk Beetles drop parts with models, and no finished gear'
   assert.equal(MONSTERS.find((m) => m.id === 'tuskbeetle').level, 160);
 });
 
-test('a full weapon rack and three armour sets are forged from those parts alone', () => {
+test('a full weapon rack and three armour sets are forged from those parts and the bars for their level', () => {
   const types = new Set(weapons('varkarn').map((g) => g.wtype));
   for (const t of WEAPON_ORDER.filter((w) => w !== 'twoaxe')) assert.ok(types.has(t), `a Varkarn ${t}`);
   assert.ok(vark.length >= 11 + 1 + 16 + 1);
@@ -46,7 +46,10 @@ test('a full weapon rack and three armour sets are forged from those parts alone
     assert.ok(g.id.startsWith('vark'), g.id);
     if (rare.has(g.id)) continue;
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);
-    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat), `${g.id} needs ${mat}`);
+    // Its own parts, and the metal bars every forged monster piece takes for its level.
+    const bar = barMetalFor(g.reqSmith).barId;
+    assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
+    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar, `${g.id} needs ${mat}`);
   }
   for (const id of SETS) {
     assert.ok(setById(id), id);
@@ -61,7 +64,7 @@ test('Varkarn gear outranks the gear of every other den boss', () => {
   // Bosses that come after Varkarn (a higher monster level) are meant to outrank it in turn.
   const later = new Set(MONSTERS.filter((m) => m.level > 340).map((m) => m.id));
   for (const g of vark.filter((x) => x.type === 'weapon')) {
-    const rivals = GEAR.filter((x) => x.type === 'weapon' && x.wtype === g.wtype && x.monster !== 'varkarn' && x.monster !== 'velthra' && !later.has(x.monster) && !x.found && Object.keys(x.recipe || {}).length);
+    const rivals = GEAR.filter((x) => x.type === 'weapon' && !x.legend && x.wtype === g.wtype && x.monster !== 'varkarn' && x.monster !== 'velthra' && !later.has(x.monster) && !x.found && Object.keys(x.recipe || {}).length);
     for (const r of rivals) assert.ok(g.item.dmg >= r.item.dmg, `${g.id} (${g.item.dmg}) against ${r.id} (${r.item.dmg})`);
   }
 });

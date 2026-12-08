@@ -49,8 +49,6 @@ export const ROADS = [
   { id: 'inn', name: 'Inn Lane', half: 1.8, cobble: 0, pts: [[130, -6], [146, -8], [156, 0]] },
   // Up from the end of the Farm Road, round Marrow Farm and its pond, to the barrow on Wyndmere Moor.
   { id: 'barrow', name: 'Barrow Track', half: 1.8, cobble: 0, pts: [[304, -86], [350, -84], [370, -110], [372, -150], [362, -200]] },
-  // Off the Farm Road between Hollin and Marrow, up to the burned tithe barn and the Monster Gate in its doorway.
-  { id: 'sheaf', name: 'Tithe Lane', half: 1.6, cobble: 0, pts: [[262, -71], [260, -80], [258, -85]] },
 ];
 
 /** Ponds: [x, z, radius]. */
@@ -83,10 +81,6 @@ export const YARDS = [
   { id: 'gate-e', rect: [248, 88, 310, 116] },
   // The clearing on Wyndmere Moor round the Monster Gate to the Antlered Barrow.
   { id: 'barrow', rect: [338, -232, 382, -196] },
-  // The windswept clearing on Highreach Downs round the Monster Gate to the Thunderhold Aerie.
-  { id: 'aerie', rect: [-62, -232, -30, -198] },
-  // The yard of the burned tithe barn in Hollin Fields, round the Monster Gate to the Last Sheaf.
-  { id: 'sheaf', rect: [246, -110, 272, -80] },
 ];
 
 /** Orchards: oak rows, [x0, z0, x1, z1], spacing in units. */
@@ -180,11 +174,11 @@ export function countryArea(lx, lz) {
 }
 
 /** Landmarks named on the world map: [name, city-local x, z]. */
+// Each sits on the place itself (the map lays the name out beside it), so it stays put at any zoom.
 export const FALENSTINE_MAP_MARKS = [
-  ['Saltwick', -66, 190],
-  ['Hollin Farm', 200, -112],
-  ['Marrow Farm', 308, -124],
-  ['The Weary Pilgrim', 172, -12],
-  ['Wayside Shrine', 131, -112],
-  ['Castle Falenstine', 130, 78],
+  ['Saltwick', HAMLET.well.x, HAMLET.well.z],
+  ...FARMS.map((f) => [f.name, f.house.x, f.house.z]),
+  [INN.inn.sign, INN.inn.x, INN.inn.z],
+  ['Wayside Shrine', SHRINE.x, SHRINE.z],
+  ['Castle Falenstine', 130, 75],
 ];

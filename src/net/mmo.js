@@ -1574,7 +1574,7 @@ export function attachMmo(game, view, opts = {}) {
   if (!flags.enabled) return null;
   const target = view || game?.worldView || worldView;
   if (isGuestSession(game, opts)) {
-    target?.setStatus?.('offline');
+    target?.setStatus?.({ status: 'offline', detail: 'Sign in to hunt online.' });
     toast(game, 'Sign in to hunt online.');
     return null;
   }

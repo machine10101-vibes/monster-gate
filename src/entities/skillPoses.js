@@ -911,6 +911,24 @@ export const SKILL_POSES = {
   }),
 };
 
+/**
+ * Disenchanting (src/systems/disenchantFx.js): the hunter goes down on one knee with the piece cupped in both
+ * hands, bows over it while its magic is drawn out, then throws the hands up and open as it breaks apart. One
+ * timeline for every essence grade; the grade rides in the name (disenchant1 to disenchant5) for the motes' colour.
+ */
+SKILL_POSES.disenchant = {
+  dur: 3,
+  keys: [
+    [0, { crouch: 0.05, armR: -0.5, armL: -0.5, eR: 0.6, eL: 0.6, lean: 0.05, head: 0.1, legL: 0, legR: 0 }],
+    [0.1, { crouch: 0.36, legL: -0.95, legR: 0.85, armR: -1.05, armL: -1.05, armRz: -0.32, armLz: 0.32, eR: 1.35, eL: 1.35, lean: 0.28, head: 0.5 }],
+    [0.45, { crouch: 0.38, armR: -1.15, armL: -1.15, eR: 1.25, eL: 1.25, lean: 0.32, head: 0.55, tilt: 0.04 }],
+    [0.75, { crouch: 0.36, armR: -1.3, armL: -1.3, eR: 1.05, eL: 1.05, lean: 0.24, head: 0.42, tilt: -0.04 }],
+    [0.86, { crouch: 0.18, legL: -0.45, legR: 0.4, armR: -2.4, armL: -2.4, armRz: 0.35, armLz: -0.35, eR: 0.3, eL: 0.3, lean: -0.12, head: -0.3, tilt: 0 }],
+    [1, SETTLE],
+  ],
+};
+for (let g = 1; g <= 5; g++) SKILL_POSES[`disenchant${g}`] = SKILL_POSES.disenchant;
+
 const smooth = (t) => t * t * (3 - 2 * t);
 
 /**

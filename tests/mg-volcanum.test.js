@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { DROPS, GEAR, MATERIALS, MONSTERS, SETS, gearById } from '../src/data/catalog.js';
+import { DROPS, GEAR, MATERIALS, MONSTERS, SETS, gearById, barMetalFor } from '../src/data/catalog.js';
 import { K_LAVA, VOLCANIC_SPECS, volcanicFeature } from '../src/world/volcanic.js';
 import { buildVolcanumDragon } from '../src/entities/volcanum.js';
 import { MONSTER_STATS } from '../src/entities/monsters.js';
@@ -32,7 +32,7 @@ test('Volcanum drops forge a full weapon and armor set above dusk', () => {
   assert.ok(gear.length >= 20, `expected a full set, got ${gear.length}`);
   for (const g of gear) {
     assert.ok(g.recipe, g.id);
-    for (const part of Object.keys(g.recipe)) assert.ok(ids.has(part), `${g.id} uses ${part}`);
+    for (const part of Object.keys(g.recipe)) assert.ok(ids.has(part) || part === barMetalFor(g.reqSmith).barId, `${g.id} uses ${part}`);
   }
   for (const id of HELD) {
     const g = gearById(id);

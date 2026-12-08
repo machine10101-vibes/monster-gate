@@ -22,6 +22,11 @@ export const HOLD_LEAVE_BTN = 'Leave hunt';
 export const HOLD_LIVE_IDS = ['world-hold', 'title', 'charselect', 'world-auth', 'world-name', 'world-wake', 'loading', 'gl-fail', 'rotate-overlay'];
 /** A healthy join takes well under this, so the card does not flash on every entry. */
 export const HOLD_CARD_DELAY_MS = 1200;
+export const HOLD_STUCK_MSG = 'The game could not start its World 1 connection.';
+/** While a hunt has no World 1 connection of its own yet, the hold asks for one this often… */
+export const HOLD_MOUNT_RETRY_MS = 1500;
+/** …and after this long without one it says so, with a Reconnect button, instead of "Joining". */
+export const HOLD_MOUNT_LIMIT_MS = 10000;
 
 /**
  * @param started     a hunter is in the world
@@ -31,6 +36,8 @@ export const HOLD_CARD_DELAY_MS = 1200;
  * @param code        worldView error code ('auth', 'name_taken', ...)
  * @param message     server / client detail text for an offline or error state
  * @param everOnline  this hunt has been connected at least once
+ * @param client      the hunt has its World 1 connection (false while the game is still starting it)
+ * @param stalled     the game has gone HOLD_MOUNT_LIMIT_MS without being able to start one
  */
 export function worldHoldState({
   started = false,
@@ -40,13 +47,20 @@ export function worldHoldState({
   code = '',
   message = '',
   everOnline = false,
+  client = true,
+  stalled = false,
 } = {}) {
   if (!started || local || status === 'online') return { held: false, kind: 'none', card: false, title: '', message: '', retry: false };
   // These states already put their own window on screen; the hunt is still held behind it.
   if (authReject || code === 'auth') return { held: true, kind: 'auth', card: false, title: '', message: '', retry: false };
   if (code === 'name_taken') return { held: true, kind: 'name', card: false, title: '', message: '', retry: false };
   if (status === 'waking') return { held: true, kind: 'waking', card: false, title: '', message: '', retry: false };
-  if (!status || status === 'connecting') {
+  const detail = String(message || '').trim();
+  // A hunt with no connection of its own yet has not tried World 1 at all: its view still reads
+  // "offline" only because nothing has reported to it. That is joining, never "not connected".
+  const unstarted = !client && !detail && (!status || status === 'offline');
+  if (unstarted && stalled) return { held: true, kind: 'down', card: true, title: HOLD_DOWN_TITLE, message: `${HOLD_STUCK_MSG} ${HOLD_DOWN_MSG}`, retry: true };
+  if (unstarted || !status || status === 'connecting') {
     return { held: true, kind: 'joining', card: true, title: everOnline ? HOLD_LOST_TITLE : HOLD_JOIN_TITLE, message: everOnline ? HOLD_LOST_MSG : HOLD_JOIN_MSG, retry: false };
   }
   if (status === 'reconnecting') {
@@ -54,12 +68,16 @@ export function worldHoldState({
       ? { held: true, kind: 'reconnecting', card: true, title: HOLD_LOST_TITLE, message: HOLD_LOST_MSG, retry: true }
       : { held: true, kind: 'reconnecting', card: true, title: HOLD_WAKE_TITLE, message: HOLD_WAKE_MSG, retry: true };
   }
-  const detail = String(message || '').trim();
   return { held: true, kind: 'down', card: true, title: HOLD_DOWN_TITLE, message: detail ? `${detail} ${HOLD_DOWN_MSG}` : HOLD_DOWN_MSG, retry: true };
 }
 
+/** True when the hunt has something driving its World 1 status: the socket client (or a dev mock feed). */
+export function hasWorldClient(game) {
+  return !!(game?.mmo || game?.worldView?.transport);
+}
+
 /** Reads the live game into worldHoldState(). `search` decides whether a dev guest hunt is local. */
-export function holdStateOf(game, { search = '', everOnline = false } = {}) {
+export function holdStateOf(game, { search = '', everOnline = false, stalled = false } = {}) {
   const view = game?.worldView;
   const online = /(?:^|[?&])mmo=1(?:&|$)/.test(String(search || ''));
   return worldHoldState({
@@ -70,6 +88,8 @@ export function holdStateOf(game, { search = '', everOnline = false } = {}) {
     code: view?.errorCode?.() || '',
     message: view?.errorMessage?.() || '',
     everOnline,
+    client: hasWorldClient(game),
+    stalled,
   });
 }
 
@@ -82,6 +102,9 @@ export class WorldHold {
     this.everOnline = false;
     this.state = worldHoldState();
     this.ui = null;
+    /** When this hunt was first seen without a World 1 connection of its own (0 = it has one). */
+    this.mountSince = 0;
+    this.mountAskedAt = 0;
   }
 
   /** Call once a frame. Returns true while the hunt must not step. */
@@ -90,8 +113,14 @@ export class WorldHold {
     if (!g?.started) this.everOnline = false;
     else if (g.worldView?.status === 'online') this.everOnline = true;
     const search = typeof location !== 'undefined' ? location.search : '';
-    const state = holdStateOf(g, { search, everOnline: this.everOnline });
+    const client = hasWorldClient(g);
+    if (!g?.started || client) this.mountSince = 0;
+    else if (!this.mountSince) this.mountSince = this.now();
+    const stalled = !!this.mountSince && this.now() - this.mountSince >= HOLD_MOUNT_LIMIT_MS;
+    const state = holdStateOf(g, { search, everOnline: this.everOnline, stalled });
     this.state = state;
+    // A held hunt must always have a connection trying to reach World 1; never wait for a click.
+    if (state.held && !client) this.mount();
     // The rule above decides the hold. A fault while painting it must not release the hunt.
     try {
       if (state.held && !this.held) this.begin();
@@ -183,8 +212,28 @@ export class WorldHold {
     this.ui = null;
   }
 
+  /** Asks the game for this hunt's World 1 connection. Safe every frame: it is spaced out here and the game shares one attempt. */
+  mount(force = false) {
+    const g = this.game;
+    const now = this.now();
+    if (!force && this.mountAskedAt && now - this.mountAskedAt < HOLD_MOUNT_RETRY_MS) return;
+    this.mountAskedAt = now;
+    try {
+      const pending = g?.ensureOnlineClient?.();
+      if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+    } catch (err) {
+      g?.reportFault?.(err);
+    }
+  }
+
   reconnect() {
     const g = this.game;
+    if (!hasWorldClient(g)) {
+      // Nothing to reconnect yet: start the connection, and show "Joining" again while it comes up.
+      this.mountSince = this.now();
+      this.mount(true);
+      return;
+    }
     if (g?.worldView?.requestReconnect) g.worldView.requestReconnect();
     else g?.mmo?.retry?.();
   }

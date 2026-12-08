@@ -11,6 +11,7 @@ import { castSkillVisual, clearSkillWorld, posePet, updateSkillWorld } from '../
 import { SKILLFX, keepBuffAuras, lightningArc, meleeSwing } from '../systems/skillfx.js';
 import { ENCHANT_BY_ID } from '../data/enchanting.js';
 import { enchantProcFx, fireGuard, phoenixFx, regenFx } from '../systems/enchanting.js';
+import { disenchantBurst } from '../systems/disenchantFx.js';
 import { tickEnchantAura } from '../systems/enchantFx.js';
 import { fireRareProc } from '../systems/rareProcs.js';
 import { BUFFS } from './hunterAct.js';
@@ -271,7 +272,7 @@ export function playRemoteFlourish(game, remote, raw) {
   if (!fx || !game || !remote?.model) return false;
   if (fx.k === 'afflict') {
     const mon = (game.monsters || []).find((m) => m && String(m.serverId || '') === fx.m);
-    mon?.showAffliction?.(fx.a, fx.t, fx.v);
+    mon?.showAffliction?.(fx.a, fx.t, fx.s);
     return !!mon;
   }
   if (!game.vfx) return false;
@@ -294,6 +295,9 @@ export function playRemoteFlourish(game, remote, raw) {
       case 'phoenix':
         phoenixFx(g);
         return true;
+      case 'disen':
+        // Drawn at their own figure's hands, where its motes were drawn in (src/systems/disenchantFx.js).
+        return disenchantBurst(g, remote.body?.pos ? remote.body : p, fx.a);
       case 'hurt':
         remote.body?.hurtFx?.(fx.p[0], fx.p[2], !!fx.b);
         // Player.hurt's ring of a blow caught on the shield, or the cry of one taken.

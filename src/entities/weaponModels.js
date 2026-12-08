@@ -24,6 +24,7 @@ import { morrowWeapons, MORROW_THEME, gravelightVoxels } from './weaponsMorrow.j
 import { bellWeapons, BELL_THEME, bellwardenClawVoxels, bellwardenKnellVoxels } from './weaponsBell.js';
 import { metalHandHammer, monsterHandHammers } from './handHammers.js';
 import { metalGreatsword } from './greatswordsMetal.js';
+import { legendGreatswords, LEGEND_GREATSWORDS } from './greatswordsLegend.js';
 import { rexWeapons } from './weaponsRex.js';
 import { kingAxeVoxels } from './weaponsKing.js';
 import { volcanumWingVoxels, volcanumHeartVoxels } from './weaponsVolcanum.js';
@@ -66,6 +67,7 @@ const EDGE_HOLD = new Set([
   'rexblade', 'rexgreatsword',
   'ironsword', 'irongreatsword',
   ...METALS.flatMap((m) => [`${m.id}sword`, `${m.id}greatsword`]),
+  ...LEGEND_GREATSWORDS,
   ...JUNGLE_EDGE,
 ]);
 
@@ -1142,7 +1144,33 @@ function crossbow(T, style, after = null) {
   if (style === 'dark') for (let z = 24; z < 56; z += 4) c.set(-1, 3, z, T.glow, true);
   else if (budge) for (let z = 26; z < 56; z += 6) c.set(-1, 3, z, T.glow, true);
   if (after) after(c);
-  return c.done();
+  // Half-size samples preserve the original world scale and authored decorations.
+  const fine = ctx();
+  const motif = ((T.guardHi ^ T.blade) >>> 0) % 5;
+  c.each((x,y,z,color,lit) => {
+    const top = !c.has(x,y+1,z);
+    for(let i=0;i<2;i++) for(let j=0;j<2;j++) for(let k=0;k<2;k++){
+      const X=2*x+i,Y=2*y+j,Z=2*z+k;
+      let tint=color;
+      if(!lit){
+        const grain=Math.sin(X*4+Y*2+Z*.12+Math.sin(Z*.23));
+        const rim=top && j && !c.has(x+(i?1:-1),y,z);
+        tint=shade(color,(rim?1.13:1)+grain*.042);
+        // Paired engraved borders, with a repeating enamel diamond.
+        if(Math.abs(X+.5)===3.5 && z>=16 && z<55 && y<=1 && y>=-1 &&
+           !c.has(x+(i?1:-1),y,z)){
+          const pitch=10+2*motif;
+          const d=Math.abs(Z%pitch-pitch/2)+Math.abs(Y);
+          if(Y===-2 || Y===3 || d===2) tint=T.guardHi ?? color;
+          else if(d<2) tint=T.glow ?? T.edge ?? color;
+        }
+      }
+      fine.set(X,Y,Z,tint,lit);
+    }
+  });
+  const model=fine.done();
+  model.size=WEAPON_SIZE/2;
+  return model;
 }
 
 function carvingKnife() {
@@ -1311,6 +1339,8 @@ const BUILDERS = {
   morrowgauntscythe: () => ({ ...gravelightVoxels(KIT), size: WEAPON_SIZE * 0.9 }),
   // Bellwarden's rare drop: a greatsword of its cutting claw, a bronze bell at the guard.
   bellwardenclaw: () => bellwardenClawVoxels(KIT),
+  // The ten legendary greatswords, each sculpted from the boss parts it is forged of.
+  ...legendGreatswords(KIT),
   ...monsterHandHammers(KIT),
   // Two-handed monster hammers: each one sculpted from its own monster.
   ...bossTwoHammers(KIT),

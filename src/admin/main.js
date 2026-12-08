@@ -17,7 +17,7 @@ import { decorateAllFrames } from '../ui/theme.js';
 
 if (typeof document !== 'undefined') document.documentElement.classList.add('ledger');
 
-const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance'];
+const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance', 'spawns'];
 const WINDOWS = ['all', '1', '7', '30'];
 const state = {
   tab: 'ledger',
@@ -42,6 +42,7 @@ const state = {
   subscriptionsError: '',
   newPassCode: '',
   passCodeBusy: false,
+  balanceFocus: '',
 };
 
 let session = null;
@@ -60,10 +61,28 @@ function paint() {
   const stage = $('stage');
   const drawer = $('drawer');
   const board = $('board');
-  if (stage && state.tab === 'balance' && state.canPromote) {
+  if (stage && state.tab === 'spawns' && state.canPromote) {
+    if (!stage.querySelector('.spawns-root')) {
+      const stamp = String(Date.now());
+      stage.dataset.spawns = stamp;
+      import('./spawns.js').then((m) => {
+        if (stage.dataset.spawns === stamp) m.mountSpawns(stage, session, stamp);
+      });
+    }
+  } else if (stage && state.tab === 'balance' && state.canPromote) {
     // The balance sheet draws itself and is never redrawn here, so an edit in progress survives live refreshes.
-    if (!stage.querySelector('.balance-root')) import('./balance.js').then((m) => m.mountBalance(stage, session));
+    const root = stage.querySelector('.balance-root');
+    if (!root) {
+      if (state.balanceFocus) stage.dataset.balanceFocus = state.balanceFocus;
+      state.balanceFocus = '';
+      import('./balance.js').then((m) => m.mountBalance(stage, session));
+    } else if (state.balanceFocus) {
+      const focus = state.balanceFocus;
+      state.balanceFocus = '';
+      root.dispatchEvent(new CustomEvent('bal-focus', { detail: focus }));
+    }
   } else if (stage) {
+    delete stage.dataset.spawns;
     const top = stage.scrollTop;
     stage.innerHTML = view ? stageHtml(view, state) : '<p class="empty">Opening the guild record…</p>';
     stage.scrollTop = top;
@@ -76,7 +95,7 @@ function paint() {
   $('who').textContent = session?.email
     ? (state.role === 'moderator' ? `${session.email} · moderator` : session.email)
     : '';
-  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance' };
+  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance', spawns: 'Spawns' };
   const pageTitle = $('page-title');
   if (pageTitle) pageTitle.textContent = pageTitles[state.tab] || 'Dashboard';
   document.querySelectorAll('#rail button').forEach((button) => {
@@ -114,6 +133,7 @@ async function refresh() {
     state.ledger = await loadLedger(session);
     state.role = state.ledger.role === 'moderator' ? 'moderator' : 'master';
     state.canPromote = state.role === 'master';
+    if ((state.tab === 'balance' || state.tab === 'spawns') && !state.canPromote) state.tab = 'ledger';
     if (state.canPromote) {
       state.passCodes = await loadPassCodes(session);
       try {
@@ -185,10 +205,15 @@ function onClick(event) {
   const button = event.target.closest('button, tr');
   if (!button) return;
   if (button.dataset.tab) state.tab = button.dataset.tab;
+  if ((state.tab === 'balance' || state.tab === 'spawns') && !state.canPromote) state.tab = 'ledger';
   if (button.dataset.window) state.window = button.dataset.window;
   if (button.dataset.class) {
     state.classId = state.classId === button.dataset.class ? '' : button.dataset.class;
     state.tab = 'hunters';
+  }
+  if (button.dataset.balance) {
+    state.tab = 'balance';
+    state.balanceFocus = button.dataset.balance;
   }
   if (button.dataset.creature) {
     state.creature = state.creature === button.dataset.creature ? '' : button.dataset.creature;
@@ -321,8 +346,14 @@ function move(step) {
 }
 
 function onKey(event) {
-  const typing = event.target.closest('input, textarea');
+  const typing = event.target.closest('input, textarea, select');
+  const balance = state.tab === 'balance' ? document.querySelector('.balance-root') : null;
   if (event.key === 'Escape') {
+    if (balance) {
+      if (typing) typing.blur();
+      else balance.dispatchEvent(new CustomEvent('bal-key', { detail: 'Escape' }));
+      return;
+    }
     if (state.selected) state.selected = '';
     else if (typing) typing.blur();
     paint();
@@ -331,7 +362,8 @@ function onKey(event) {
   if (typing) return;
   if (event.key === '/') {
     event.preventDefault();
-    $('q').focus();
+    if (balance) document.getElementById('bal-q')?.focus();
+    else $('q').focus();
     return;
   }
   if (event.key >= '1' && event.key <= '9') {
@@ -351,11 +383,13 @@ function onKey(event) {
   }
   if (event.key === 'j' || event.key === 'J' || event.key === 'ArrowDown') {
     event.preventDefault();
-    move(1);
+    if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
+    else if (state.tab !== 'spawns') move(1);
   }
   if (event.key === 'k' || event.key === 'K' || event.key === 'ArrowUp') {
     event.preventDefault();
-    move(-1);
+    if (balance) balance.dispatchEvent(new CustomEvent('bal-key', { detail: event.key }));
+    else if (state.tab !== 'spawns') move(-1);
   }
 }
 
