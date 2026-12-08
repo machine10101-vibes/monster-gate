@@ -45,6 +45,7 @@ import { onWorldPlayClick, paintWorldModePill, paintWorldPlayButton } from '../n
 import { QUALITIES } from '../engine/quality.js';
 import { canCreateWorld } from '../admin/gate.js';
 import { renderGameMenu, renderOptions } from './options.js';
+import { SUPPORT_COPY } from '../content/support.js';
 import { keyLabel } from '../engine/keybinds.js';
 import { paintMonsterGateMarker, visibleMonsterGates } from './gateMarkers.js';
 
@@ -1451,7 +1452,7 @@ export class HUD {
       document.getElementById('wg-leave').onclick = () => game.net.leave();
       game.refreshWaygate();
     } else if (name === 'support') {
-      title.textContent = 'Help & Support';
+      title.textContent = SUPPORT_COPY.title;
       this.el.panel.querySelector('.panel-card')?.classList.add('wide');
       const back = document.createElement('button');
       back.type = 'button';
@@ -1463,7 +1464,7 @@ export class HUD {
       body.appendChild(holder);
       import('../support/panel.js')
         .then(({ mountSupportPanel }) => mountSupportPanel(holder, game))
-        .catch(() => { holder.textContent = 'Help & Support could not be loaded. Check your connection and try again.'; });
+        .catch(() => { holder.textContent = SUPPORT_COPY.unavailable; });
     } else if (name === 'referral') {
       title.textContent = 'Refer & Earn';
       this.el.panel.querySelector('.panel-card')?.classList.add('wide');

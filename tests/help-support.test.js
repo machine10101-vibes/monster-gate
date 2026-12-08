@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BODY_MAX, SUBJECT_MAX } from '../supabase/functions/_shared/support.js';
-import { friendlySupportMessage, SUPPORT_COPY } from '../src/content/support.js';
+import { BODY_MAX, CATEGORIES, SUBJECT_MAX } from '../supabase/functions/_shared/support.js';
+import {
+  CATEGORY_LABELS,
+  PLAYER_TOPICS,
+  SUPPORT_COPY,
+  friendlySupportMessage,
+  playerCategoryLabel,
+  playerVisibleMessages,
+} from '../src/content/support.js';
 import {
   PLAYER_OPS,
   STAFF_OPS,
@@ -69,6 +76,64 @@ test('friendly copy names the live limits from #488', () => {
   assert.equal(friendlySupportMessage('forbidden'), SUPPORT_COPY.forbidden);
   assert.equal(BODY_MAX, 4000);
   assert.equal(SUBJECT_MAX, 120);
+});
+
+test('Brandon-approved Help & Support copy is used verbatim', () => {
+  assert.equal(SUPPORT_COPY.title, 'Help & Support');
+  assert.equal(
+    SUPPORT_COPY.intro,
+    'Stuck, found a bug, or having trouble with your account? Tell us what happened and a staff member will get back to you here in the game.',
+  );
+  assert.deepEqual(PLAYER_TOPICS.map((row) => row.label), [
+    'Account and login',
+    'Gate Pass and payments',
+    'Bug or glitch',
+    'Report a player',
+    'Something else',
+  ]);
+  assert.deepEqual(PLAYER_TOPICS.map((row) => row.value), [
+    'account',
+    'gate_pass',
+    'bug',
+    'report_player',
+    'other',
+  ]);
+  for (const row of PLAYER_TOPICS) assert.ok(CATEGORIES.includes(row.value));
+  assert.equal(playerCategoryLabel('gate_pass'), 'Gate Pass and payments');
+  assert.equal(playerCategoryLabel('payment'), CATEGORY_LABELS.payment);
+  assert.equal(SUPPORT_COPY.bodyHint, 'What happened? Include where you were and what you were doing.');
+  assert.equal(SUPPORT_COPY.send, 'Send to support');
+  assert.equal(SUPPORT_COPY.sent, 'Got it. Your request is in, and you\'ll see staff replies right here.');
+  assert.equal(SUPPORT_COPY.unavailable, 'That didn\'t go through. Check your connection and try again.');
+  assert.equal(SUPPORT_COPY.timeout, SUPPORT_COPY.unavailable);
+  assert.equal(friendlySupportMessage('unavailable'), SUPPORT_COPY.unavailable);
+  assert.equal(friendlySupportMessage('timeout'), SUPPORT_COPY.unavailable);
+  assert.equal(friendlySupportMessage('nope'), SUPPORT_COPY.unavailable);
+  assert.equal(SUPPORT_COPY.empty, 'No requests yet. If something goes wrong, we\'re here.');
+  const panel = src('../src/support/panel.js');
+  assert.match(panel, /PLAYER_TOPICS/);
+  assert.doesNotMatch(panel, /for \(const id of CATEGORIES\)/);
+  assert.match(src('../src/ui/hud.js'), /SUPPORT_COPY\.title/);
+  assert.match(src('../src/ui/hud.js'), /SUPPORT_COPY\.unavailable/);
+});
+
+test('every staff message is a player-visible reply; is_staff is not an internal note', () => {
+  const rows = [
+    { id: '1', body: 'I fell in the lake', isStaff: false },
+    { id: '2', body: 'Hang tight, looking now', is_staff: true },
+    { id: '3', body: 'Fixed on our side', isStaff: true },
+  ];
+  const visible = playerVisibleMessages(rows);
+  assert.equal(visible.length, 3);
+  assert.equal(visible[1].isStaff, true);
+  assert.equal(visible[2].isStaff, true);
+  assert.equal(visible[1].body, 'Hang tight, looking now');
+  const panel = src('../src/support/panel.js');
+  const admin = src('../src/support/adminPage.js');
+  assert.match(panel, /playerVisibleMessages/);
+  assert.match(admin, /playerVisibleMessages/);
+  assert.doesNotMatch(panel + admin, /internal.?note/i);
+  assert.doesNotMatch(src('../src/content/support.js'), /filter\(\s*\(msg\)\s*=>\s*!msg\.isStaff/);
 });
 
 test('the live client posts to functions/v1/support with the publishable key and user JWT', async () => {

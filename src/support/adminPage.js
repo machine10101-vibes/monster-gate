@@ -22,6 +22,7 @@ import {
   PRIORITY_LABELS,
   STAFF_STATUS_LABELS,
   SUPPORT_COPY,
+  playerVisibleMessages,
 } from '../content/support.js';
 import { probeSupportStaff, supportRequest } from './api.js';
 
@@ -169,7 +170,7 @@ export async function bootSupportAdminPage({
   async function openTicket(ticketId) {
     const data = await call({ op: 'staff_get', ticketId });
     current = data.ticket;
-    messages = Array.isArray(data.messages) ? data.messages : [];
+    messages = playerVisibleMessages(data.messages);
     extras = {
       playerEmail: data.playerEmail || current?.playerEmail || '',
       hunterName: data.hunterName || current?.hunterName || '',
@@ -290,7 +291,7 @@ export async function bootSupportAdminPage({
     stage.appendChild(facts);
 
     const thread = el('div', 'sa-thread');
-    for (const msg of messages) {
+    for (const msg of playerVisibleMessages(messages)) {
       const card = el('article', msg.isStaff ? 'sa-msg staff' : 'sa-msg');
       const who = el('header');
       who.append(

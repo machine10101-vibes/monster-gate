@@ -1,5 +1,14 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Brandon-approved Help & Support copy
+
+- PR #501 / `cursor/help-support-1dc7`. Do not merge. Do not change the DB.
+- Player-facing copy is verbatim: title, intro, five topics, placeholder, Send to support, sent confirmation, generic connection error, empty list.
+- Topic map onto #488 categories: Account and login → `account`; Gate Pass and payments → `gate_pass` (no combined value; `payment` stays a staff/World-1 category); Bug or glitch → `bug`; Report a player → `report_player`; Something else → `other`. Unused picker values: `payment`, `feedback`.
+- Rate-limit copy unchanged (5/day, 3 open, 30/hr, 4,000 chars, 16 KB).
+- `support_messages` has no internal-notes column. `is_staff` / `isStaff` only marks who wrote; every staff row is shown as a reply.
+- Verification: `npm test` **1636/1636**, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not merged.
+
 ## 2026-12-08 UTC — Help & Support UI on live #488 API
 
 - Separate PR (do not merge). Branch `cursor/help-support-1dc7`. Alongside queue PR #500. #488 is live (migration `20261208130000`, support function v1).

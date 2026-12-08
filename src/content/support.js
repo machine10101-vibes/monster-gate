@@ -4,11 +4,11 @@
 
 export const SUPPORT_COPY = {
   title: 'Help & Support',
-  intro: 'Send a message to the guild. We read every ticket.',
+  intro: 'Stuck, found a bug, or having trouble with your account? Tell us what happened and a staff member will get back to you here in the game.',
   signIn: 'Sign in to your game account to open Help & Support.',
-  empty: 'You have no tickets yet.',
+  empty: 'No requests yet. If something goes wrong, we\'re here.',
   newTicket: 'New ticket',
-  send: 'Send',
+  send: 'Send to support',
   sending: 'Sending…',
   reply: 'Reply',
   close: 'Close ticket',
@@ -18,7 +18,7 @@ export const SUPPORT_COPY = {
   subjectLabel: 'Subject',
   subjectHint: 'Short summary (up to 120 characters)',
   bodyLabel: 'Message',
-  bodyHint: 'What happened? (up to 4,000 characters)',
+  bodyHint: 'What happened? Include where you were and what you were doing.',
   categoryLabel: 'Topic',
   rateLimited: 'You can open 5 tickets a day. Try again tomorrow.',
   tooManyOpen: 'You can have 3 open tickets at a time. Close one, or wait for a reply.',
@@ -31,11 +31,11 @@ export const SUPPORT_COPY = {
   notFound: 'That ticket could not be found.',
   unauthorized: 'Sign in to your game account again.',
   forbidden: 'This desk is for support staff.',
-  unavailable: 'Support is temporarily unavailable. Try again in a moment.',
+  unavailable: 'That didn\'t go through. Check your connection and try again.',
   invalid: 'Check the subject and message, then try again.',
   unknownOp: 'That request could not be accepted.',
-  timeout: 'Support took too long to respond. Try again.',
-  sent: 'Ticket sent.',
+  timeout: 'That didn\'t go through. Check your connection and try again.',
+  sent: 'Got it. Your request is in, and you\'ll see staff replies right here.',
   replied: 'Reply sent.',
   ticketClosed: 'Ticket closed.',
   you: 'You',
@@ -112,8 +112,41 @@ export function friendlySupportMessage(code, fallback = '') {
     case 'unknown_op':
       return SUPPORT_COPY.unknownOp;
     case 'unavailable':
+    case 'timeout':
       return SUPPORT_COPY.unavailable;
     default:
-      return fallback || SUPPORT_COPY.unavailable;
+      return SUPPORT_COPY.unavailable;
   }
+}
+
+/**
+ * Player-facing topic picker. Values are #488 `support_tickets.category` CHECKs.
+ * "Gate Pass and payments" has no combined server value; it maps to `gate_pass`.
+ * Server also has `payment` and `feedback` (staff filters / World 1 reports); those
+ * are not separate player choices. Do not change the DB.
+ */
+export const PLAYER_TOPICS = Object.freeze([
+  { value: 'account', label: 'Account and login' },
+  { value: 'gate_pass', label: 'Gate Pass and payments' },
+  { value: 'bug', label: 'Bug or glitch' },
+  { value: 'report_player', label: 'Report a player' },
+  { value: 'other', label: 'Something else' },
+]);
+
+export function playerCategoryLabel(id) {
+  const topic = PLAYER_TOPICS.find((row) => row.value === id);
+  if (topic) return topic.label;
+  return CATEGORY_LABELS[id] || id;
+}
+
+/** is_staff only marks who wrote. There is no internal-notes column. */
+export function messageIsStaff(msg) {
+  return !!(msg && (msg.isStaff ?? msg.is_staff));
+}
+
+export function playerVisibleMessages(messages) {
+  return (Array.isArray(messages) ? messages : []).map((msg) => ({
+    ...msg,
+    isStaff: messageIsStaff(msg),
+  }));
 }

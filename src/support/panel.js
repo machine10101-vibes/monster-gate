@@ -3,11 +3,12 @@
  */
 
 import './panel.css';
-import { CATEGORIES } from '../../supabase/functions/_shared/support.js';
 import {
-  CATEGORY_LABELS,
+  PLAYER_TOPICS,
   STATUS_LABELS,
   SUPPORT_COPY,
+  playerCategoryLabel,
+  playerVisibleMessages,
 } from '../content/support.js';
 import { clientInfoFromGame, supportRequest, validateTicketDraft } from './api.js';
 
@@ -121,8 +122,8 @@ export function mountSupportPanel(body, game, deps = {}) {
     const list = el('ul', 'mg-support-list');
     for (const ticket of tickets) {
       const row = el('button', 'mg-support-row');
-      row.appendChild(el('b', '', ticket.subject || CATEGORY_LABELS[ticket.category] || ticket.category));
-      const meta = `${STATUS_LABELS[ticket.status] || ticket.status} · ${CATEGORY_LABELS[ticket.category] || ticket.category} · ${when(ticket.updatedAt)}`;
+      row.appendChild(el('b', '', ticket.subject || playerCategoryLabel(ticket.category)));
+      const meta = `${STATUS_LABELS[ticket.status] || ticket.status} · ${playerCategoryLabel(ticket.category)} · ${when(ticket.updatedAt)}`;
       row.appendChild(el('small', '', meta));
       if (isUnread(ticket, seen)) row.appendChild(el('span', 'mg-support-unread', SUPPORT_COPY.unread));
       row.onclick = () => openTicket(ticket.id);
@@ -138,10 +139,10 @@ export function mountSupportPanel(body, game, deps = {}) {
     form.appendChild(el('h3', 'mg-title', SUPPORT_COPY.newTicket));
     const catLab = el('label', '', SUPPORT_COPY.categoryLabel);
     const cat = el('select');
-    for (const id of CATEGORIES) {
+    for (const topic of PLAYER_TOPICS) {
       const opt = document.createElement('option');
-      opt.value = id;
-      opt.textContent = CATEGORY_LABELS[id] || id;
+      opt.value = topic.value;
+      opt.textContent = topic.label;
       cat.appendChild(opt);
     }
     catLab.appendChild(cat);
@@ -203,7 +204,7 @@ export function mountSupportPanel(body, game, deps = {}) {
     const head = el('section', 'mg-frame');
     head.append(
       el('h3', 'mg-title', current.subject || SUPPORT_COPY.title),
-      el('p', 'mg-support-meta', `${STATUS_LABELS[current.status] || current.status} · ${CATEGORY_LABELS[current.category] || current.category}`),
+      el('p', 'mg-support-meta', `${STATUS_LABELS[current.status] || current.status} · ${playerCategoryLabel(current.category)}`),
     );
     const back = button(SUPPORT_COPY.back, 'mg-btn ghost');
     back.onclick = () => { view = 'list'; current = null; setNotice(''); paint(); };
@@ -211,7 +212,7 @@ export function mountSupportPanel(body, game, deps = {}) {
     root.appendChild(head);
     if (notice) root.appendChild(el('p', noticeErr ? 'mg-support-status err' : 'mg-support-status', notice));
     const thread = el('div', 'mg-support-thread');
-    for (const msg of messages) {
+    for (const msg of playerVisibleMessages(messages)) {
       const card = el('article', msg.isStaff ? 'mg-support-msg staff' : 'mg-support-msg');
       const who = el('header');
       who.append(
@@ -296,7 +297,7 @@ export function mountSupportPanel(body, game, deps = {}) {
     try {
       const data = await call({ op: 'get', ticketId });
       current = data.ticket;
-      messages = Array.isArray(data.messages) ? data.messages : [];
+      messages = playerVisibleMessages(data.messages);
       const latest = messages.reduce((acc, msg) => {
         const t = Date.parse(msg.createdAt) || 0;
         return t > acc ? t : acc;
