@@ -140,6 +140,10 @@ Zone-scoped patch, ~10 Hz, only for hunters in the same `zone`. `remove` is ids 
 | --- | --- |
 | `protocol` | bad JSON, wrong `v`, missing `hello` |
 | `auth` | token explicitly rejected (still falls back to guest unless `hello` is malformed) |
+| `persist` | character load / create failed |
+| `name_taken` | `{ "v": 1, "type": "error", "code": "name_taken", "message": "That hunter name is already taken." }` Name already used by another account. Socket closed. |
+| `slot_limit` | `{ "v": 1, "type": "error", "code": "slot_limit", "message": "This account already holds as many hunters as it can." }` Account is at its free + paid World 1 slot cap. Socket closed. |
+| `name_invalid` | `{ "v": 1, "type": "error", "code": "name_invalid", "message": "That hunter name is not allowed." }` Name fails 2–14 letters plus apostrophe / space / hyphen, or is reserved (`admin`, `support`, `gm`, `moderator`). Socket closed. |
 | `rate` | move or chat too fast |
 | `teleport` | move jumped further than the speed clamp allows |
 | `chat` | empty / invalid channel |

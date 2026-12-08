@@ -12,8 +12,8 @@ import {
   playerPatch, playerView, quantizedPlayer, readChat, readGather, readHello, readMove, visualOf,
   ProtocolError,
 } from './protocol.js';
-import { PersistErrorCodes } from './persistence/index.js';
-import { characterRecordId } from './persistence/ids.js';
+import { protocolCreateError } from './persistence/index.js';
+import { characterKey } from './persistence/ids.js';
 import { createSocialRuntime } from './social.js';
 import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
@@ -586,6 +586,7 @@ export class World {
       token,
       userId: session.userId,
       id: session.id,
+      charId: session.charId || session.userId,
       at: this.now(),
       pose: session.pvpReturnPose
       ? { ...playerView(session), ...session.pvpReturnPose, hp: session.pvpReturnHp ?? session.hp }
@@ -633,25 +634,34 @@ export class World {
       try {
         // A replacement socket must observe the last accepted pose, even when
         // the previous socket's disconnect write was still in flight.
-        // One record per character per account: the account's first character keeps the account's own record, every
-        // other character of the account has a record of its own (see characterRecordId).
+        // MG-SEC-11: list then create with the account UUID (never a hashed record id).
         await this.persist.flush?.(ident.userId);
-        const account = await this.persist.loadCharacter(ident.userId);
-        charId = characterRecordId(ident.userId, ident.name, account?.name);
-        if (!account) row = await this.persist.createCharacter(ident.userId, ident.name, { look: hello.look });
-        else if (charId === ident.userId) row = account;
-        else {
+        const listed = await this.persist.listCharacters(ident.userId);
+        const storedName = slot?.pose?.name;
+        const match = listed.find((c) => {
+          if (slot?.charId && c.userId === slot.charId) return true;
+          return characterKey(c.name) === characterKey(storedName || ident.name);
+        });
+        if (match) {
+          charId = match.userId;
           await this.persist.flush?.(charId);
-          row = await this.persist.loadCharacter(charId);
-          if (!row) row = await this.persist.createCharacter(charId, ident.name, { look: hello.look });
+          row = await this.persist.loadCharacter(charId) || match;
+        } else if (!slot) {
+          row = await this.persist.createCharacter(ident.userId, ident.name, {
+            look: hello.look,
+            class: hello.look?.cls || null,
+          });
+          charId = row.userId;
         }
+        // Resume never creates from hello.name: load the resume slot / listed row instead.
       } catch (err) {
+        const mapped = protocolCreateError(err);
+        if (mapped) {
+          send(session.ws, errorFrame(mapped.code, mapped.message));
+          session.ws.close();
+          return;
+        }
         if (!slot) {
-          if (err?.code === PersistErrorCodes.NAME_TAKEN) {
-            send(session.ws, errorFrame('name_taken', err.message));
-            session.ws.close();
-            return;
-          }
           send(session.ws, errorFrame('persist', err.message || 'Could not load your hunter.'));
           session.ws.close();
           return;
@@ -686,7 +696,7 @@ export class World {
     const appear = appearanceFromState(row?.state);
     const gear = row ? appear : { look: pose.look, armor: pose.armor || {}, weapon: pose.weapon ?? null, held: pose.held || 'blade' };
     Object.assign(session, {
-      name: ident.name || pose.name,
+      name: (slot ? (row?.name || slot.pose?.name) : (row?.name || ident.name)) || pose.name,
       x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw,
       move: pose.move ?? 0, anim: pose.anim ?? 0,
       held: gear.held || 'blade',

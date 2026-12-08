@@ -302,7 +302,7 @@ export class MmoClient {
 
   /**
    * Clear an auth rejection so a later sign-in can join without reloading.
-   * Does not clear a name_taken or zone_full rejection.
+   * Does not clear a name_taken, name_invalid, slot_limit, or zone_full rejection.
    */
   resetAuth() {
     if (this.fatalReason && this.fatalReason !== 'auth') return;
@@ -913,6 +913,7 @@ export class MmoClient {
         return;
       }
       if (msg.code === 'name_taken' || msg.code === 'name_invalid' || msg.code === 'slot_limit') {
+        // Hello create/list RPC: `{ type: 'error', code: 'slot_limit'|'name_taken'|'name_invalid', message }`.
         this.fatal = true;
         this.fatalReason = msg.code;
         const message = characterCreateServerMessage(msg.code) || msg.message || characterCreateServerMessage('name_invalid');

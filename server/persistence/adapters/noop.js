@@ -15,6 +15,10 @@ export function createNoopAdapter() {
       requireUserId(userId);
       return null;
     },
+    async list(userId) {
+      requireUserId(userId);
+      return [];
+    },
     async create(userId, name, extra = {}) {
       const id = requireUserId(userId);
       const clean = requireName(name);
