@@ -1,5 +1,14 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Brandon-approved account and bug help lines
+
+- PR #501 / `cursor/help-support-1dc7`. Do not merge.
+- Live on Help & Support (signed-out and ticket list), verbatim:
+  - `Forgot your password? Use 'Forgot password?' on the sign-in screen to reset it.`
+  - `Report it in the game: open Help & Support and pick 'Bug or glitch'.`
+- No landing FAQ exists on this client (title screen / no `src/landing/content.js`), so the lines were not added there. No email / mailto.
+- Verification: `npm test` **1639/1639**, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not merged.
+
 ## 2026-12-08 UTC — Brandon: support is in-app only
 
 - PR #501 / `cursor/help-support-1dc7`. Do not merge.

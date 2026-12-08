@@ -12,6 +12,7 @@ import {
   isPlayerCreateCategory,
   playerCategoryLabel,
   playerVisibleMessages,
+  supportHelpLines,
 } from '../content/support.js';
 import { clientInfoFromGame, supportRequest, validateCreatePayload, validateTicketDraft } from './api.js';
 
@@ -91,6 +92,7 @@ export function mountSupportPanel(body, game, deps = {}) {
         el('h3', 'mg-title', SUPPORT_COPY.title),
         el('p', 'mg-support-status', SUPPORT_COPY.signIn),
       );
+      appendHelpLines(root);
       return;
     }
     if (view === 'compose') {
@@ -104,14 +106,21 @@ export function mountSupportPanel(body, game, deps = {}) {
     paintList();
   };
 
+  function appendHelpLines(parent) {
+    for (const line of supportHelpLines()) {
+      parent.appendChild(el('p', 'mg-support-note', line));
+    }
+    const safety = helpPasswordSafetyLine();
+    if (safety) parent.appendChild(el('p', 'mg-support-note', safety));
+  }
+
   function paintList() {
     const intro = el('section', 'mg-frame');
     intro.append(
       el('h3', 'mg-title', SUPPORT_COPY.title),
       el('p', '', SUPPORT_COPY.intro),
     );
-    const safety = helpPasswordSafetyLine();
-    if (safety) intro.appendChild(el('p', 'mg-support-note', safety));
+    appendHelpLines(intro);
     const actions = el('div', 'mg-support-actions');
     const neu = button(SUPPORT_COPY.newTicket);
     neu.onclick = () => { view = 'compose'; setNotice(''); paint(); };

@@ -5,6 +5,8 @@
 export const SUPPORT_COPY = {
   title: 'Help & Support',
   intro: 'Stuck, found a bug, or having trouble with your account? Tell us what happened and a staff member will get back to you here in the game.',
+  accountHelp: "Forgot your password? Use 'Forgot password?' on the sign-in screen to reset it.",
+  reportBug: "Report it in the game: open Help & Support and pick 'Bug or glitch'.",
   signIn: 'Sign in to your game account to open Help & Support.',
   empty: 'No requests yet. If something goes wrong, we\'re here.',
   newTicket: 'New ticket',
@@ -159,6 +161,11 @@ export const SUPPORT_DRAFT_COPY = Object.freeze({
 
 export function helpPasswordSafetyLine(enabled = SUPPORT_PASSWORD_SAFETY_LINE_ENABLED) {
   return enabled ? SUPPORT_DRAFT_COPY.staffNeverPassword : '';
+}
+
+/** Brandon-approved Help screen lines (Dec 8 2026). In-app only; no email. */
+export function supportHelpLines() {
+  return [SUPPORT_COPY.accountHelp, SUPPORT_COPY.reportBug];
 }
 
 /** is_staff only marks who wrote. There is no internal-notes column. */

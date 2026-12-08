@@ -14,6 +14,7 @@ import {
   isPlayerCreateCategory,
   playerCategoryLabel,
   playerVisibleMessages,
+  supportHelpLines,
 } from '../src/content/support.js';
 import {
   PLAYER_OPS,
@@ -125,11 +126,26 @@ test('Brandon-approved Help & Support copy is used verbatim', () => {
   assert.equal(friendlySupportMessage('timeout'), SUPPORT_COPY.unavailable);
   assert.equal(friendlySupportMessage('nope'), SUPPORT_COPY.unavailable);
   assert.equal(SUPPORT_COPY.empty, 'No requests yet. If something goes wrong, we\'re here.');
+  assert.equal(
+    SUPPORT_COPY.accountHelp,
+    "Forgot your password? Use 'Forgot password?' on the sign-in screen to reset it.",
+  );
+  assert.equal(
+    SUPPORT_COPY.reportBug,
+    "Report it in the game: open Help & Support and pick 'Bug or glitch'.",
+  );
+  assert.deepEqual(supportHelpLines(), [SUPPORT_COPY.accountHelp, SUPPORT_COPY.reportBug]);
   const panel = src('../src/support/panel.js');
   assert.match(panel, /PLAYER_TOPICS/);
+  assert.match(panel, /supportHelpLines/);
+  assert.match(panel, /appendHelpLines/);
   assert.doesNotMatch(panel, /for \(const id of CATEGORIES\)/);
   assert.match(src('../src/ui/hud.js'), /SUPPORT_COPY\.title/);
   assert.match(src('../src/ui/hud.js'), /SUPPORT_COPY\.unavailable/);
+  assert.equal(existsSync(new URL('../src/landing/content.js', import.meta.url)), false);
+  assert.doesNotMatch(src('../index.html'), /id="faq"|class="faq"|FAQ/i);
+  assert.doesNotMatch(src('../index.html'), /Forgot your password\?/);
+  assert.doesNotMatch(src('../index.html'), /Report it in the game/);
 });
 
 test('subject placeholder uses MG Social draft pending Brandon OK', () => {
