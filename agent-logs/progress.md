@@ -3001,3 +3001,16 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `npm run build` ok
   - Persistence not run (no save/auth/server change)
 - Next: CI green, squash-merge #503 to main, confirm GitHub Pages, live-check, then stop.
+
+## 2026-12-08 UTC — UI polish (do not merge); #503 Play already live
+
+- Queue item 1: do not push to #503. It is merged (`ddaac3c`). Live has Play, headline, and 40-hunters copy. Leftover `/play` SPA fallback remains #505. #500 frozen at `1be144260d41121d3853b022f585ce96443b1a99`.
+- Branch `cursor/ui-polish-1dc7` off `origin/main` (`ddaac3cf`), client-only:
+  - MG-UI-78: reduced-motion skip fade-to-black; keep still poster; unhide title under the splash before dismiss.
+  - MG-UI-80: reset-password `box-sizing: border-box`, max-width 100%, tighter padding at ≤430px so 360/390 fit.
+  - MG-UI-79: hide `#nameplates` while `#title` is shown.
+  - MG-UI-82: `#account-cancel` min 44×44.
+  - MG-UI-83: `text-wrap: balance` and `&nbsp;` before "adventure".
+  - MG-UI-77: hint `1-0 Items` to match hotbar keys 1–9 and 0.
+- Guardrails: no saves, inventory, storage keys, auth logic, Gate Pass, `server/`, `mmo.js`, savebridge, or Supabase.
+- Verification: `npm test` 1655/1655; `env -u VITE_BASE npm run build` ok. Do not merge.

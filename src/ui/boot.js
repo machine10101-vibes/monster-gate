@@ -276,8 +276,12 @@ export function mountLoading(root = globalThis.document, opts = {}) {
       const delay = wait(startedAt, now ?? Date.now());
       if (delay > 0) await new Promise((r) => setTimeout(r, delay));
       await this.waitForVideo();
-      el.classList.add('fading');
-      if (fadeMs > 0) await new Promise((r) => setTimeout(r, fadeMs));
+      // Reduced motion: do not fade the splash to an empty black frame.
+      // Title (or the still poster) should already be underneath.
+      if (!reduced) {
+        el.classList.add('fading');
+        if (fadeMs > 0) await new Promise((r) => setTimeout(r, fadeMs));
+      }
       el.classList.add('hidden');
       el.setAttribute('aria-hidden', 'true');
       try { video?.pause?.(); } catch { /* ignore */ }

@@ -135,6 +135,20 @@ test('loading screen mounts, tracks progress, and dismisses', async () => {
   assert.equal(doc.map.loading.classList.contains('hidden'), true);
 });
 
+test('MG-UI-78 reduced motion keeps the poster and skips the fade-to-black', async () => {
+  const doc = fakeDoc();
+  const ui = mountLoading(doc, { reduced: true, fadeMs: 400, now: 1000, setInterval: () => 0, clearInterval: () => {} });
+  assert.equal(doc.map.loading.classList.contains('reduced'), true);
+  assert.equal(doc.map['load-video'].paused, true);
+  assert.equal(emberCount({ reduced: true }), 0);
+  await ui.dismiss({ now: 4000, wait: () => 0 });
+  assert.equal(doc.map.loading.classList.contains('fading'), false, 'no empty black fade');
+  assert.equal(doc.map.loading.classList.contains('hidden'), true);
+  const theme = src('src/ui/theme.css');
+  assert.match(theme, /#loading\.reduced \.load-poster \{ opacity: 1; \}/);
+  assert.match(src('src/main.js'), /if \(!this\.started && !this\.charSelect\.active\) \{[\s\S]*loadingScreen\.dismiss/);
+});
+
 test('every normal launch shows the splash even when stale seen markers exist', async () => {
   const values = new Map([
     ['mg-load-seen', '1'],

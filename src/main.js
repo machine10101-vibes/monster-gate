@@ -739,6 +739,12 @@ class Game {
     this.hideBrokenMeshes();
     progress(1, 'Ready');
 
+    // Put the title under the splash before dismiss so reduced-motion (no fade)
+    // never flashes a black frame. Loading stays z-index 30 over title 25.
+    if (!this.started && !this.charSelect.active) {
+      document.getElementById('title')?.classList.remove('hidden');
+    }
+
     if (loadingScreen) await loadingScreen.dismiss();
     else document.getElementById('loading')?.classList.add('hidden');
 

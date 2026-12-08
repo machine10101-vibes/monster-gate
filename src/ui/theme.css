@@ -682,14 +682,16 @@ h1 em,
 
 @media (prefers-reduced-motion: reduce) {
   #load-video { display: none; }
-  .load-key { display: block; }
+  .load-freeze { display: none; }
   .load-ember,
   .load-glow,
   #loading.held .load-glow { animation: none !important; }
   #loading { transition: none; }
 }
-#loading.reduced #load-video { display: none; }
+#loading.reduced #load-video,
+#loading.reduced .load-freeze { display: none; }
 #loading.reduced .load-embers { display: none; }
+#loading.reduced .load-poster { opacity: 1; }
 #loading.gl-failed .load-shell,
 #loading.gl-failed .load-embers,
 #loading.gl-failed .load-runes {
@@ -848,7 +850,9 @@ body.touch #dialog {
 }
 html.windows-open #nameplates,
 #app:has(#panel:not(.hidden)) #nameplates,
-#app:has(#dialog:not(.hidden)) #nameplates {
+#app:has(#dialog:not(.hidden)) #nameplates,
+html:has(#title:not(.hidden)) #nameplates,
+#app:has(#title:not(.hidden)) #nameplates {
   visibility: hidden;
 }
 html.dialog-open #quest,

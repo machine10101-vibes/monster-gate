@@ -1003,6 +1003,9 @@ body.touch #top-right {
 #nameplates {
   z-index: 4;
 }
+html:has(#title:not(.hidden)) #nameplates {
+  visibility: hidden;
+}
 #damage-layer {
   z-index: 5;
 }
@@ -1867,6 +1870,7 @@ h1 em {
   font-size: clamp(7px, 1.4vw, 10px);
   letter-spacing: 2px;
   color: #ffd23f;
+  text-wrap: balance;
 }
 .wallet-status {
   max-width: 460px;
@@ -2076,6 +2080,15 @@ h1 em {
   font-size: 14px;
   text-decoration: underline;
   cursor: pointer;
+}
+#account-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 12px 16px;
+  box-sizing: border-box;
 }
 #title .account-forgot {
   display: inline-block;
