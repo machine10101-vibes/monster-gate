@@ -1,5 +1,15 @@
 # Development loop progress
 
+## 2026-12-08 UTC — MG Social draft support copy (pending Brandon)
+
+- PR #501 / `cursor/help-support-1dc7`. Do not merge.
+- Live now (pending Brandon OK): subject placeholder `Short summary, like 'Can't equip sword'.`
+- Flagged off (`SUPPORT_LOGIN_HELP_ENABLED = false`):
+  - Login "Can't sign in?" opens: `Try 'Forgot password?' first. Still stuck? Email us at monstergateonline@gmail.com from the address on your account, and we'll help you get back in.`
+  - Help line: `Staff will never ask for your password.`
+- Email lives in one constant: `SUPPORT_EMAIL = 'monstergateonline@gmail.com'`.
+- Verification: `npm test` **1639/1639**, `npm run build` ok, `node server/scripts/smoke.mjs` ok. `dist/index.html` has no flagged strings. Not merged.
+
 ## 2026-12-08 UTC — Support create mapping, length limits, hidden login-help
 
 - PR #501 / `cursor/help-support-1dc7`. Do not merge. Do not change the DB.

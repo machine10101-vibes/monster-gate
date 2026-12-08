@@ -7,7 +7,9 @@ import {
   PLAYER_TOPICS,
   SUPPORT_COPY,
   SUPPORT_DRAFT_COPY,
+  SUPPORT_EMAIL,
   SUPPORT_LOGIN_HELP_ENABLED,
+  cantSignInHelpMessage,
   categoryForPlayerTopic,
   friendlySupportMessage,
   helpPasswordSafetyLine,
@@ -131,6 +133,12 @@ test('Brandon-approved Help & Support copy is used verbatim', () => {
   assert.doesNotMatch(panel, /for \(const id of CATEGORIES\)/);
   assert.match(src('../src/ui/hud.js'), /SUPPORT_COPY\.title/);
   assert.match(src('../src/ui/hud.js'), /SUPPORT_COPY\.unavailable/);
+});
+
+test('subject placeholder uses MG Social draft pending Brandon OK', () => {
+  assert.equal(SUPPORT_COPY.subjectHint, "Short summary, like 'Can't equip sword'.");
+  assert.match(src('../src/support/panel.js'), /SUPPORT_COPY\.subjectHint/);
+  assert.doesNotMatch(src('../src/support/panel.js'), /Short summary \(up to 120 characters\)/);
 });
 
 test('every staff message is a player-visible reply; is_staff is not an internal note', () => {
@@ -296,20 +304,40 @@ test('create never sends payment or any category the live API would reject', asy
 
 test('Can\'t sign in? and the password-safety line stay behind the disabled flag', () => {
   assert.equal(SUPPORT_LOGIN_HELP_ENABLED, false);
-  assert.equal(SUPPORT_DRAFT_COPY.supportEmail, '');
+  assert.equal(SUPPORT_EMAIL, 'monstergateonline@gmail.com');
   assert.equal(helpPasswordSafetyLine(), '');
-  assert.equal(helpPasswordSafetyLine(true), SUPPORT_DRAFT_COPY.staffNeverPassword);
+  assert.equal(helpPasswordSafetyLine(true), 'Staff will never ask for your password.');
   assert.equal(SUPPORT_DRAFT_COPY.cantSignIn, "Can't sign in?");
   assert.equal(SUPPORT_DRAFT_COPY.staffNeverPassword, 'Staff will never ask for your password.');
+  assert.equal(
+    cantSignInHelpMessage(),
+    "Try 'Forgot password?' first. Still stuck? Email us at monstergateonline@gmail.com from the address on your account, and we'll help you get back in.",
+  );
+  assert.equal(
+    cantSignInHelpMessage('help@example.com'),
+    "Try 'Forgot password?' first. Still stuck? Email us at help@example.com from the address on your account, and we'll help you get back in.",
+  );
   assert.equal(cantSignInLinkSpec(), null);
   assert.equal(cantSignInLinkSpec({ enabled: true, email: '' }), null);
-  const spec = cantSignInLinkSpec({ enabled: true, email: 'support@example.com' });
+  const spec = cantSignInLinkSpec({ enabled: true });
   assert.equal(spec.text, "Can't sign in?");
-  assert.equal(spec.href, 'mailto:support@example.com');
-  assert.doesNotMatch(src('../index.html'), /Can't sign in\?/);
-  assert.doesNotMatch(src('../index.html'), /Staff will never ask for your password/);
+  assert.equal(spec.email, SUPPORT_EMAIL);
+  assert.equal(spec.href, `mailto:${SUPPORT_EMAIL}`);
+  assert.equal(spec.body, cantSignInHelpMessage());
+  const other = cantSignInLinkSpec({ enabled: true, email: 'support@example.com' });
+  assert.equal(other.href, 'mailto:support@example.com');
+  assert.equal(other.body, cantSignInHelpMessage('support@example.com'));
+  const landing = src('../index.html');
+  assert.doesNotMatch(landing, /Can't sign in\?/);
+  assert.doesNotMatch(landing, /Staff will never ask for your password/);
+  assert.doesNotMatch(landing, /Try 'Forgot password\?' first/);
+  assert.doesNotMatch(landing, /monstergateonline@gmail\.com/);
   assert.match(src('../src/main.js'), /mountCantSignInLink/);
   assert.match(src('../src/support/panel.js'), /helpPasswordSafetyLine/);
+  const helpSrc = src('../src/support/loginHelp.js');
+  assert.match(helpSrc, /SUPPORT_EMAIL/);
+  assert.match(helpSrc, /cantSignInHelpMessage/);
+  assert.doesNotMatch(helpSrc, /monstergateonline@gmail\.com/);
 });
 
 test('client_info keeps the known #488 shape', () => {

@@ -16,7 +16,8 @@ export const SUPPORT_COPY = {
   loading: 'Loading your tickets…',
   loadAdmin: 'Opening the support desk…',
   subjectLabel: 'Subject',
-  subjectHint: 'Short summary (up to 120 characters)',
+  // MG Social draft; live as placeholder pending Brandon's OK.
+  subjectHint: "Short summary, like 'Can't equip sword'.",
   bodyLabel: 'Message',
   bodyHint: 'What happened? Include where you were and what you were doing.',
   categoryLabel: 'Topic',
@@ -147,20 +148,27 @@ export function isPlayerCreateCategory(value) {
 }
 
 /**
- * Off until Brandon approves copy and a support email is chosen.
+ * Off until Brandon approves the login-help copy.
  * Do not show "Can't sign in?" or the password-safety line while this is false.
  */
 export const SUPPORT_LOGIN_HELP_ENABLED = false;
 
+/** Single address for login-help copy. Change here if Brandon picks another. */
+export const SUPPORT_EMAIL = 'monstergateonline@gmail.com';
+
 export const SUPPORT_DRAFT_COPY = Object.freeze({
   cantSignIn: "Can't sign in?",
   staffNeverPassword: 'Staff will never ask for your password.',
-  supportEmail: '',
 });
+
+export function cantSignInHelpMessage(email = SUPPORT_EMAIL) {
+  const address = String(email || '').trim();
+  return `Try 'Forgot password?' first. Still stuck? Email us at ${address} from the address on your account, and we'll help you get back in.`;
+}
 
 export function loginSupportHelpEnabled({
   enabled = SUPPORT_LOGIN_HELP_ENABLED,
-  email = SUPPORT_DRAFT_COPY.supportEmail,
+  email = SUPPORT_EMAIL,
 } = {}) {
   return !!enabled && !!String(email || '').trim();
 }
