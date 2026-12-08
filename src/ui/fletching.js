@@ -292,7 +292,7 @@ export function mountFletching(body, game) {
       const lock = pr.craftLock(g);
       const b = button(lock ? bowStatus(pr, g).label : `Make ${g.name}`, { go: !lock, disabled: !!lock });
       b.onclick = () => {
-        if (cancelQueue) return;
+        if (game.player?.dead || cancelQueue) return;
         const before = pr.level('fletching');
         const units = Object.values(g.recipe).reduce((n, a) => n + (a | 0), 0);
         cancelQueue = game.workQueue('string', g.id, {
@@ -340,7 +340,7 @@ export function mountFletching(body, game) {
    * arrow for Make 1, or bundles of up to ARROWS_PER_STEP each FLETCH_STEP_MS for Make all.
    */
   const make = (metal, shaftId, all, acts, buttons) => {
-    if (cancelQueue) return;
+    if (game.player?.dead || cancelQueue) return;
     const cap = Math.min(game.progress.good(headIdFor(metal.id)), game.progress.good(shaftId), game.progress.good('feather'));
     const per = all ? ARROWS_PER_STEP : 1;
     const steps = all ? Math.ceil(cap / per) : Math.min(1, cap);

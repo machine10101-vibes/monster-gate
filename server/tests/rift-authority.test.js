@@ -47,9 +47,10 @@ function makeWorld({ x = 80, z = 98 } = {}) {
 
 test('Rift entry is server-validated and all waves are server-owned', async () => {
   const f = makeWorld();
+  f.session.zone = 'cave';
+  await assert.rejects(() => f.world.enterRift(f.session), /Leave this place/);
+  f.session.zone = 'Oakhollow';
   f.session.x = 500;
-  await assert.rejects(() => f.world.enterRift(f.session), /Stand beside/);
-  f.session.x = 80;
   await f.world.enterRift(f.session);
   const run = [...f.world.riftRuns.values()][0];
   assert.equal(run.wave, 1);
@@ -94,6 +95,30 @@ test('Rift chest claims distribute gold and each item once through reward persis
   f.session.x = 80;
   f.session.z = 98;
   await assert.rejects(() => f.world.enterRift(f.session), /still recovering/);
+});
+
+test('a defeated hunter cannot claim a Rift chest, and a downed partner is left out', async () => {
+  const f = makeWorld();
+  await f.world.enterRift(f.session);
+  const run = [...f.world.riftRuns.values()][0];
+  run.completed = true;
+  run.chest = { x: 1617.5, z: 817.5 };
+  f.session.x = run.chest.x;
+  f.session.z = run.chest.z;
+  f.session.hp = 0;
+  await assert.rejects(() => f.world.claimRiftChest(f.session), /defeated/);
+  assert.equal(run.claimed, false);
+  f.session.hp = 20;
+  const down = {
+    id: 'hunter-2', userId: 'user-2', name: 'Down', guest: false,
+    x: run.chest.x, y: 3, z: run.chest.z, zone: 'rift', hp: 0,
+    riftRunId: run.id, ws: { readyState: 1, send() {} }, gone: false,
+  };
+  f.world.players.set(down.id, down);
+  run.participants.push(down.id);
+  await f.world.claimRiftChest(f.session);
+  assert.equal(f.grants.filter((g) => g.userId === 'user-2').length, 0);
+  assert.equal(f.grants.filter((g) => g.kind === 'gold' && g.userId === 'user-1').length, 1);
 });
 
 test('server validates monster movement bounds and assigns one movement controller', async () => {

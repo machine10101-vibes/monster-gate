@@ -1,5 +1,71 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Mechanics still open after the fifth pass
+
+The fifth pass is live as #480.
+
+- A heal, an inspect, a trade, and a stun stay inside one Rift run.
+- A fainted hunter cannot accept a Colosseum ready check, so the arena does not stand them up at full health.
+- On their own screen, a fainted hunter cannot change class, learn or train a skill, raise an attribute or a weapon, respec, equip a skill, wear gear, tame or call a pet, open a body, take its loot, drop a stack, finish a quest conversation, attune a portal, use the hotbar, or open the carving bench.
+- Smithing, forging, fletching, smelting, and carving do not start. Enchanting does not bind, teach, or break down a piece.
+- Verification: `npm test` 1499/1499, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published. The unpublished second pass (#476) and Group Finder (#474) were left as they are.
+
+## 2026-12-08 UTC — Twenty more mechanics, fifth pass
+
+The previous twenty are live as #479.
+
+- Two Rift runs no longer share sight, strikes, kill gold, bodies, ground stacks, or campfires. Each run keeps its own id.
+- A body in a den, the Rift, or an arena cannot be looted from outside that place.
+- Zone chat stays in one den and in one Rift run. The world channel is unchanged.
+- A whisper to a hunter who is ignoring you says they are ignoring whispers.
+- A fainted hunter no longer changes the gear other hunters see.
+- On their own screen, a fainted hunter no longer catalogs a monster, opens the crate, forge, anvil, Colosseum board, market, exchange, or alchemy bench, buys a potion, moves crate stacks, claims a bounty, retaliates, or orders the wolf.
+- A shared kill counts for the hunter who landed it and for their party. A bystander and a fainted hunter do not take the quest or the bounty. The body still appears.
+- Smithing, forging, and fletching bars stop when the hunter faints, and the piece is not finished.
+- Verification: `npm test` 1495/1495, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published.
+
+## 2026-12-08 UTC — Twenty more mechanics that were incomplete
+
+- An arena match (`colosseum:…`) no longer shares its monsters, kill gold, or loot with a hunter standing on the ground outside.
+- Hunters standing together can trade across an overworld tile name. A den, the Rift, and an arena still cannot. Accepting a trade with a fainted hunter is refused.
+- A heal and an inspect stop at a den, the Rift, or an arena.
+- A world tree cannot be felled from inside a den, the Rift, or the arena.
+- A fainted dodge no longer banks invulnerability. A fainted hunter no longer shows a level-up, a cooked fish, or a combat flourish, and cannot bank an armor guard.
+- A fainted leader cannot kick, promote, or change party loot.
+- On the hunter's own screen, a fainted hunter is not healed, cannot talk, use a portal, or sell, and their strikes stop. Damage already ticking on a monster still lands. Quest visits do not complete while they are down.
+- Logging out while fainted saves them standing, with health, at Oakhollow (or the charter dock). Signing in on an old save that still has 0 health does the same.
+- Verification: `npm test` 1488/1488, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published. The previous ten are live as #478.
+
+## 2026-12-08 UTC — Ten more mechanics that were incomplete
+
+- A defeated hunter stays at 0 health until they stand up on a portal or the Oakhollow return. A living hunter can still be healed. A fresh monster hit still cannot be overwritten upward.
+- Party chat follows a block. The hunter who blocked someone does not see that person's party lines. Everyone else in the party still does.
+- A defeated hunter cannot Need or Greed, open a Rift chest, invite or accept a party, swing, cast, light a campfire, or inspect. A downed partner is left out of the chest.
+- World 1 fishing now requires the Tide Ledger tool the catch asks for. A plain pole still works. A net catch needs the small net. Tuna needs the ocean reel, from the character save or the account roster.
+- A gather node in a den, the Rift, or the Colosseum cannot be worked from outside that place.
+- Verification: `npm test` 1478/1478, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published.
+
+## 2026-12-08 UTC — Oakhollow waygate portal removed
+
+- The stone waygate south of Oakhollow is no longer built. The meadow has no arch, no map mark, and no press-F plate.
+- A rift is opened from Friends. The server no longer requires standing on that meadow. A party in the open world comes along. A den, the Rift, and the Colosseum still refuse it.
+- Town teleport arches stay. Those are travel, not the old grouping portal.
+- Verification: `npm test` 1470/1470, `npm run build` ok, `node server/scripts/smoke.mjs` ok. A dev-server guest opened Friends, pressed Enter a rift, and the realm became `rift`. The meadow at the old site has no arch (`world.waygate` is unset).
+- Not published.
+
+## 2026-12-08 UTC — Ten mechanics that were incomplete
+
+- Colosseum ready checks now expire on the world tick. An ignored offer no longer locks both fighters in the queue.
+- A party kill splits XP with the 8% group bonus and splits gold with no bonus. The killer gets the remainder. A downed hunter is left out.
+- A Rift chest's gold is split across the hunters still standing. It is no longer paid in full to each of them.
+- A defeated hunter cannot attack, loot a body, gather, pick up a ground stack, or open a trade. Fainting also ends a trade already open.
+- Verification: `npm test` 1470/1470, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published. This branch is not merged.
+
 ## 2026-11-26 — Player-data protection
 
 - Director audit: recent Enforcer reset exposed a high-priority data-integrity bug. The cloud roster still held the account save, but an older World 1 snapshot could overwrite equipment/progression.
@@ -2520,3 +2586,6 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser, local World 1: walked to the server's own Green Budge Dragon near Oakhollow. Over 26 samples it went through chase, windup, bite, recover and idle with jaw, wings, legs and tail all moving (26 distinct poses), no page errors. `in-game.png` shows it mid hit-flash.
 - Not checked: the Giant and Lava dragons in their dens in the live game (seen only in the standalone renders; they use the same parts and animation code); the death animation in-game; frame rate on a real GPU or phone.
 - Not published (no PR yet).
+## 2026-12-07 UTC — Desktop chat resizes from the corner
+- On a desktop layout the chat has a grip on the top-right corner. Dragging it right or up makes the box wider and the log taller; dragging back shrinks it, not past the usual 200×112 log. The size is kept in `mg-chat-size`. Phones (`body.touch`) keep the fixed chat.
+- Verification: `npm test` 1465/1465; `node --test tests/chat-resize.test.js` 4/4 after the grip styling; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser, debug hunt at Oakhollow with the chat open: the log started at 320×112 showing 4 lines, a drag of the corner made it 489×283 showing 8 lines, the cursor was nesw-resize, and `localStorage` saved `{"w":489,"h":283}`. No page errors. Screenshot `/opt/cursor/artifacts/chat-resize.png`.

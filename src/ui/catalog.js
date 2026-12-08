@@ -809,7 +809,7 @@ export class Catalog {
   }
 
   queueSmithing(container, label, count, units, buttons, processOne, onDone) {
-    if (this.smithingCancel || !count) return;
+    if (this.game.player?.dead || this.smithingCancel || !count) return;
     const controls = [...this.body.querySelectorAll('.smith-acts button, .cat-actions button')];
     this.smithingCancel = startSmithingQueue({
       container,

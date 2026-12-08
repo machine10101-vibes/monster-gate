@@ -398,6 +398,7 @@ export class Player {
   }
 
   heal(n) {
+    if (this.dead || !(n > 0)) return;
     this.hp = Math.min(this.maxHp, this.hp + n);
   }
 

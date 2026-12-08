@@ -575,6 +575,7 @@ export class Monster {
       }
       this.playServerHitFx(state.attacker_id);
     }
+    if (state.attacker_id) this.lastAttackerId = state.attacker_id;
     if (this.hp <= 0 && !this.dead) this.die();
     else if (this.hp > 0 && this.dead) {
       this.dead = false;

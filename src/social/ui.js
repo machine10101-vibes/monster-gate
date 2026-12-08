@@ -52,6 +52,15 @@ export function mountFriends(body, game) {
     }
     const snap = social?.snapshot?.() || { mode: 'offline', friends: [], pendingIn: [], pendingOut: [], party: null };
     root.innerHTML = '';
+    const rift = el('div', 'mg-social-rift');
+    rift.appendChild(el('div', 'mg-social-h', 'Rift'));
+    const enter = el('button', 'mg-btn', 'Enter a rift');
+    enter.type = 'button';
+    enter.id = 'mg-rift-enter';
+    enter.addEventListener('click', () => game?.enterRiftFromGate?.());
+    rift.appendChild(enter);
+    rift.appendChild(el('p', 'mg-social-note', 'A short instanced hunt. Your party comes with you.'));
+    root.appendChild(rift);
     if (!social || snap.mode === 'offline' || !snap.online) {
       const guest = game?.wallet?.kind === 'guest' || !game?.wallet?.address;
       const prompt = socialOfflinePrompt({ guest, signedIn: !guest });

@@ -453,6 +453,8 @@ export function inAoi(observer, other, radius = AOI_RADIUS) {
   const caveB = other.zone === 'cave';
   if (caveA !== caveB) return false;
   if ((observer.zone === 'rift') !== (other.zone === 'rift')) return false;
+  // Every Rift run stands on the same coordinates. Sight, ground, and fires stay inside the run.
+  if (observer.zone === 'rift' && other.zone === 'rift' && (!observer.riftRunId || observer.riftRunId !== other.riftRunId)) return false;
   const dx = (other.x ?? 0) - (observer.x ?? 0);
   const dz = (other.z ?? 0) - (observer.z ?? 0);
   return Math.hypot(dx, dz) <= radius;
