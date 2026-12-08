@@ -5,17 +5,12 @@ import { ARROW_TYPES, GOODS, QUIVER_MAX } from '../data/gathering.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { gearReqs, reqShort, reqText, unmetReqs } from '../data/gearReq.js';
 import { bindItemTip, gearTip } from './itemTip.js';
+import { characterTabs } from './charTabs.js';
 
 const LEFT = ['helm', 'neck', 'cape', 'chest', 'arms'];
 const RIGHT = ['legs', 'boots', 'ring', 'quiver'];
 const BOTTOM = ['weapon', 'shield', 'book', 'ammo'];
 const TIER_COLOR = { metal: '#aab4c4', leather: '#c88a4a', cloth: '#b98aff' };
-const TABS = [
-  ['gear', 'Character'],
-  ['bag', 'Inventory'],
-  ['stats', 'Stats'],
-  ['skills', 'Talent Tree'],
-];
 
 const slotLabel = (slot) => (slot === 'weapon' ? 'Weapon' : SLOT_LABEL[slot]);
 
@@ -123,17 +118,7 @@ export function mountGear(body, game) {
     pop.className = 'cg-pop hidden';
     main.appendChild(stage);
 
-    const tabs = document.createElement('div');
-    tabs.className = 'cg-tabs';
-    for (const [id, label] of TABS) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'cg-tab' + (id === 'gear' ? ' on' : '');
-      b.textContent = label;
-      if (id !== 'gear') b.onclick = () => game.hud.openPanel(id, game);
-      tabs.appendChild(b);
-    }
-    main.appendChild(tabs);
+    main.appendChild(characterTabs(game, 'gear'));
 
     root.append(main, infoPanel(wornWeapon, held), pop);
     body.appendChild(root);

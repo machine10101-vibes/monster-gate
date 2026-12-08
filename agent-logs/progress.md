@@ -2540,3 +2540,30 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - GitHub Pages: "Build and publish GitHub Pages" and "World 1 production verification" succeeded for `dcbab07c`.
 - Render World 1 still reports build `0f4432b1eb55` on `/healthz` (ok: true); the change is client-only, so the game server needs no redeploy.
 - No database migration and no edge function change. monstergate.online was not loaded from this container (the egress proxy refuses the host).
+
+## 2026-12-08 UTC — Character screen: Skills, PvP and ranger Pet tabs
+- User request: add the PvP and Skills tabs to the character menu and a Pet tab for rangers, no Reputation tab yet. Use the game's own UI theme with the layout of the WoW-style PvP frame from the screenshot. The PvP tab is where hunters see their PvP teams and arena ranking.
+- Tab row (`src/ui/charTabs.js`, used by Character, PvP and Pet): Character · Inventory · Stats · Talent Tree · Skills (the Skill & Spell Book) · PvP · Pet (rangers only). No Reputation tab.
+- PvP tab (`src/ui/pvp.js`):
+  - Header: portrait, name, class, Hunter Rank letter, and a Today / Yesterday / Lifetime table of Kills, Wins and Losses.
+  - Arena Rating, with a bar showing how far it is to the next rank letter.
+  - One card for each bracket (1v1 / 2v2 / 3v3). Each card has a coloured banner, the team (the hunter alone, or the current party when it is exactly the bracket's size), Team Rating, This Week's Games, Win – Loss and Win Rate, and the lifetime record.
+  - Footer link: "Manage your teams in Friends".
+- Pet tab (`src/ui/pet.js`):
+  - Active pet portrait, status (out with time left, or resting) and stat bars.
+  - The pet's special with its cooldown and a Use button.
+  - Aggressive / Defensive stance buttons, which also work while the pet is resting (new `petMode()` getter).
+  - The tamed roster, with Make active. Taming stays at the stable.
+- World 1 data:
+  - The server only kept one rating and a lifetime W/L. It now also keeps `pvp.log` (`src/data/pvpLog.js`): lifetime arena kills, today's and yesterday's kills / wins / losses, and each bracket's lifetime and this-week record. Days are UTC; weeks are ISO, starting Monday 00:00 UTC.
+  - `pvp.log` is recorded in `server/pvp.js`, sanitized in the persistence schema (bounded, and reset on import), saved with the rating, and sent in `welcome.you.pvp_log` and in `pvp_match_end`.
+  - The rating is still one per hunter, shown on each bracket card. There are no per-bracket ratings.
+  - The game server needs a redeploy before the kill and weekly counts are recorded live; until then the tab shows zeros for them.
+- Pet stance toast names the active pet instead of always "Wolf".
+- Verification:
+  - `npm test` 1503/1503 (includes the new `tests/pvp-tab.test.js` and the extended `server/tests/pvp.test.js`).
+  - `npm run test:persistence` 41/41.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+  - Browser (Playwright on the dev server, guest hunter with a sample record set client-side): the gear tabs read Character*/…/Skills/PvP; the PvP tab showed the record table, rating 1,238 with "62 to rank C", and the three cards with correct weekly numbers; no page errors.
+- Pet tab browser check: pending at commit time (see the next entry).

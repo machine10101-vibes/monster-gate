@@ -4391,7 +4391,8 @@ class Game {
     if (this.player?.dead) return false;
     if (what === 'skill') return petSkill(this);
     if (!setPetMode(this, what)) return false;
-    this.hud.toast(what === 'aggressive' ? 'Wolf: Aggressive. It attacks hostile monsters near you.' : 'Wolf: Defensive. It attacks only what strikes you.', 1600);
+    const who = PETS[this.progress?.activePet]?.name || 'Pet';
+    this.hud.toast(what === 'aggressive' ? `${who}: Aggressive. It attacks hostile monsters near you.` : `${who}: Defensive. It attacks only what strikes you.`, 1600);
     return true;
   }
 
@@ -5091,6 +5092,18 @@ class Game {
     return Number(this.mmo?.you?.pvp_rating ?? this.progress?.data?.pvp?.rating ?? DEFAULT_PVP_RATING) || DEFAULT_PVP_RATING;
   }
 
+  /** The Colosseum record for the PvP tab: live from World 1 when connected, else the last one saved. */
+  get pvpRecord() {
+    const you = this.mmo?.you;
+    const saved = this.progress?.data?.pvp || {};
+    return {
+      rating: this.pvpRating,
+      wins: Number(you?.pvp_wins ?? saved.wins) || 0,
+      losses: Number(you?.pvp_losses ?? saved.losses) || 0,
+      log: you?.pvp_log || saved.log || null,
+    };
+  }
+
   /** Hunter rank: a letter from the PvP rating, and only that. */
   get rank() {
     return rankIndex(this.pvpRating);
@@ -5104,7 +5117,7 @@ class Game {
   syncPvpRank() {
     const you = this.mmo?.you;
     if (you && you.pvp_rating != null && this.progress?.data) {
-      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0 };
+      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0, log: you.pvp_log || this.progress.data.pvp?.log || null };
     }
     this.hud?.setRank?.(this.rankLetter);
   }
