@@ -58,6 +58,9 @@ jobs:
           find "$publish_dir" -mindepth 1 -maxdepth 1 ! -name .git ! -name CNAME ! -name .nojekyll -exec rm -rf {} +
           cp -a dist/. "$publish_dir"/
 
+          # Tester previews must not publish under the production domain.
+          test ! -e "$publish_dir/landing-portal-preview"
+
           test -f "$publish_dir/CNAME"
           test "$(tr -d '\r\n' < "$publish_dir/CNAME")" = "monstergate.online"
           test -f "$publish_dir/.nojekyll"
