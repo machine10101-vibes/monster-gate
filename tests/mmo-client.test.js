@@ -100,6 +100,7 @@ test('MmoClient maps server frames onto worldView and sends move/chat', async ()
   assert.equal(hello.type, 'hello');
   assert.equal(hello.token, 'ann-token');
   assert.equal(hello.name, 'Ann');
+  assert.deepEqual(hello.caps, ['queue', 'idle']);
 
   client.ws.push({
     v: 1, type: 'welcome', protocol: 1, tickHz: 15,

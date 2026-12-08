@@ -47,6 +47,8 @@ Or run `npm run smoke` from this folder (uses mocked auth, two scripted clients)
 | `QUEUE_GRACE_MS` | no (120000) | How long a queued hunter's place is held after disconnect. |
 | `IDLE_KICK_MS` | no (900000) | Kick in-world hunters with no meaningful input after this many ms. Warning ~60 s before. |
 | `STAFF_USER_IDS` | no (empty) | Comma-separated auth uuids. Staff skip the queue and do not occupy a cap slot. |
+| `MAX_CONN_PER_IP` | no (4) | Live sockets per client IP, including queued and pre-hello. `0` disables. |
+| `IDLE_KICK_LEGACY_MS` | no (0) | Idle kick for clients that do not advertise `hello.caps` `idle`. `0` disables. |
 
 Apply PR #60 persistence migrations in this order (characters, then friendships, then the accept/request RPCs):
 

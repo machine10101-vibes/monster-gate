@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  createJoinQueue, isStaff, isMeaningfulInput, parseStaffUserIds, parseWorldMaxPlayers,
-  DEFAULT_WORLD_MAX_PLAYERS, DEFAULT_QUEUE_GRACE_MS, DEFAULT_IDLE_KICK_MS,
+  createJoinQueue, createConnTracker, isStaff, isMeaningfulInput, parseStaffUserIds, parseWorldMaxPlayers,
+  parseIdleKickLegacyMs, parseMaxConnPerIp, DEFAULT_WORLD_MAX_PLAYERS, DEFAULT_QUEUE_GRACE_MS, DEFAULT_IDLE_KICK_MS,
+  DEFAULT_MAX_CONN_PER_IP, DEFAULT_IDLE_KICK_LEGACY_MS,
 } from '../queue.js';
 
 const ANN = '11111111-1111-4111-8111-111111111111';
@@ -24,6 +25,9 @@ test('WORLD_MAX_PLAYERS defaults to 40 and can change without code edits', () =>
   assert.equal(parseWorldMaxPlayers({}, 2), 2);
   assert.equal(DEFAULT_QUEUE_GRACE_MS, 120_000);
   assert.equal(DEFAULT_IDLE_KICK_MS, 15 * 60_000);
+  assert.equal(parseIdleKickLegacyMs({}), DEFAULT_IDLE_KICK_LEGACY_MS);
+  assert.equal(parseIdleKickLegacyMs({ IDLE_KICK_LEGACY_MS: '0' }), 0);
+  assert.equal(parseIdleKickLegacyMs({ IDLE_KICK_LEGACY_MS: '1800000' }), 1_800_000);
 });
 
 test('isStaff reads STAFF_USER_IDS and ignores junk', () => {
@@ -66,8 +70,9 @@ test('disconnect grace resumes the same position; expiry drops the place', () =>
   q.enqueue(b, {}, ident(BEA));
   q.enqueue(c, {}, ident(CAL));
   q.markDisconnected(a, t);
-  assert.equal(q.peekConnected().userId, BEA);
+  assert.equal(q.takeHeadIfReady(), null);
   assert.equal(q.positionOf(ANN), 1);
+  assert.equal(q.peekConnected().userId, BEA);
 
   t += 50;
   const resume = session(ANN);
@@ -148,4 +153,30 @@ test('standing still is not meaningful input; a walk or chat is', () => {
   assert.equal(isMeaningfulInput({ type: 'move', x: 72, z: 72, move: 0, anim: 0 }, p), false);
   assert.equal(isMeaningfulInput({ type: 'move', x: 74, z: 72, move: 0.4, anim: 0 }, p), true);
   assert.equal(isMeaningfulInput({ type: 'chat', text: 'hi' }, p), true);
+});
+
+test('legacy clients are not idle-kicked unless IDLE_KICK_LEGACY_MS is set', () => {
+  const q = createJoinQueue({ idleKickMs: 100, idleKickLegacyMs: 0, idleWarningMs: 50 });
+  const old = { authed: true, caps: { queue: false, idle: false }, lastInput: 0, helloAt: 0 };
+  assert.equal(q.idleAction(old, 1_000), null);
+  const modern = { authed: true, caps: { queue: true, idle: true }, lastInput: 0, helloAt: 0 };
+  assert.equal(q.idleAction(modern, 60), 'warn');
+  assert.equal(q.idleAction(modern, 150), 'kick');
+  const fallback = createJoinQueue({ idleKickMs: 100, idleKickLegacyMs: 500, idleWarningMs: 50 });
+  assert.equal(fallback.idleAction(old, 400), null);
+  assert.equal(fallback.idleAction(old, 500), 'kick');
+});
+
+test('MAX_CONN_PER_IP defaults to 4 and counts live sockets', () => {
+  assert.equal(parseMaxConnPerIp({}), DEFAULT_MAX_CONN_PER_IP);
+  assert.equal(DEFAULT_IDLE_KICK_LEGACY_MS, 0);
+  const tracker = createConnTracker({ maxPerIp: 2 });
+  const a = { ip: '10.0.0.1' }, b = { ip: '10.0.0.1' }, c = { ip: '10.0.0.1' };
+  assert.equal(tracker.allowed('10.0.0.1'), true);
+  tracker.add(a);
+  tracker.add(b);
+  assert.equal(tracker.allowed('10.0.0.1'), false);
+  tracker.remove(a);
+  assert.equal(tracker.allowed('10.0.0.1'), true);
+  void c;
 });

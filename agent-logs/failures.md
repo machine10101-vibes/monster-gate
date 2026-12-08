@@ -11,6 +11,17 @@
 - Retry reason: assert `CHARACTER_CREATE_COPY.needClass` in charselect instead of the literal copy.
 - Outcome: `npm test` 1539/1539.
 
+## 2026-12-08 UTC — join queue, iteration 2 (security review)
+
+- Timestamp: 2026-12-08T12:40Z
+- Task: #498 backward compat, per-IP cap, idle caps
+- Iteration: 2
+- Attempted approach: integration test collected IP-cap error after `open()` resolved; unit test added a third socket then removed the first
+- Exact error: `waitUntil timeout` on `error` `rate`; conn-tracker `false !== true`
+- Root cause: the refuse frame is sent on accept, before the test attached `collect`. After add(a)+add(b)+add(c) then remove(a), two sockets remain so the cap of 2 still blocks.
+- Retry reason: collect on the WebSocket before it opens; do not add past the cap in the unit test
+- Outcome: queue tests 24/24 after collecting the refuse frame on socket create and not adding past the cap in the tracker unit test
+
 ## 2026-12-08 UTC — join queue, iteration 1
 
 - Timestamp: 2026-12-08T12:30Z

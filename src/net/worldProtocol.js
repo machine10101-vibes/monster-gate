@@ -6,6 +6,7 @@
 
 export const PROTOCOL = 1;
 export const TICK_HZ = 15;
+export const HELLO_CAPS = ['queue', 'idle'];
 
 export const TYPES = {
   hello: 'hello',

@@ -14,10 +14,10 @@ import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import { showServerRiftChest } from '../world/rift.js';
 import { showCeilingVolley } from '../world/volcanoSpikes.js';
 import { syncWorldClock } from '../world/worldClock.js';
-import { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl } from './worldProtocol.js';
+import { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resolveWorldUrl } from './worldProtocol.js';
 import { characterCreateServerMessage } from '../content/characterCreate.js';
 
-export { PROTOCOL, TYPES, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
+export { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
 
 /** Min gap between move frames. 84 ms keeps a combat burst at or under MOVE_PER_SEC (12). */
 export const COMBAT_MOVE_GAP_MS = 84;
@@ -533,6 +533,7 @@ export class MmoClient {
         token,
         name: localName(this.game),
         look: localLook(this.game),
+        caps: HELLO_CAPS,
       };
       if (this.resumeToken) payload.resume = this.resumeToken;
       ws.send(encode(TYPES.hello, payload));

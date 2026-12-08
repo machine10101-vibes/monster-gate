@@ -11,6 +11,8 @@
 export const DEFAULT_WORLD_MAX_PLAYERS = 40;
 export const DEFAULT_QUEUE_GRACE_MS = 120_000;
 export const DEFAULT_IDLE_KICK_MS = 15 * 60_000;
+export const DEFAULT_IDLE_KICK_LEGACY_MS = 0;
+export const DEFAULT_MAX_CONN_PER_IP = 4;
 export const IDLE_WARNING_LEAD_MS = 60_000;
 export const QUEUE_STATUS_THROTTLE_MS = 5_000;
 export const ETA_OPEN_SAMPLES = 9;
@@ -38,6 +40,59 @@ export function parseQueueGraceMs(env = process.env, override) {
 export function parseIdleKickMs(env = process.env, override) {
   if (override != null && Number.isFinite(Number(override))) return Math.max(0, Math.floor(Number(override)));
   return parseEnvInt(env?.IDLE_KICK_MS, DEFAULT_IDLE_KICK_MS);
+}
+
+export function parseIdleKickLegacyMs(env = process.env, override) {
+  if (override != null && Number.isFinite(Number(override))) return Math.max(0, Math.floor(Number(override)));
+  return parseEnvInt(env?.IDLE_KICK_LEGACY_MS, DEFAULT_IDLE_KICK_LEGACY_MS);
+}
+
+export function parseMaxConnPerIp(env = process.env, override) {
+  if (override != null && Number.isFinite(Number(override))) return Math.max(0, Math.floor(Number(override)));
+  return parseEnvInt(env?.MAX_CONN_PER_IP, DEFAULT_MAX_CONN_PER_IP);
+}
+
+export function normalizeIp(raw) {
+  let ip = String(raw || '').trim().toLowerCase();
+  if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+  if (ip === '::1') ip = '127.0.0.1';
+  return ip;
+}
+
+export function clientIp(req) {
+  const xf = req?.headers?.['x-forwarded-for'];
+  if (typeof xf === 'string' && xf.trim()) return normalizeIp(xf.split(',')[0]);
+  return normalizeIp(req?.socket?.remoteAddress || req?.connection?.remoteAddress || '');
+}
+
+/** Live sockets (in-world, queued, and pre-hello) counted toward MAX_CONN_PER_IP. */
+export function createConnTracker({ maxPerIp = DEFAULT_MAX_CONN_PER_IP } = {}) {
+  const byIp = new Map();
+  function count(ip) {
+    return byIp.get(normalizeIp(ip))?.size || 0;
+  }
+  function add(session) {
+    const ip = normalizeIp(session?.ip);
+    if (!ip) return;
+    let set = byIp.get(ip);
+    if (!set) {
+      set = new Set();
+      byIp.set(ip, set);
+    }
+    set.add(session);
+  }
+  function remove(session) {
+    const ip = normalizeIp(session?.ip);
+    const set = byIp.get(ip);
+    if (!set) return;
+    set.delete(session);
+    if (!set.size) byIp.delete(ip);
+  }
+  function allowed(ip) {
+    if (maxPerIp <= 0) return true;
+    return count(ip) < maxPerIp;
+  }
+  return { maxPerIp, count, add, remove, allowed };
 }
 
 export function parseStaffUserIds(raw) {
@@ -87,6 +142,7 @@ export function createJoinQueue(opts = {}) {
   const maxPlayers = parseWorldMaxPlayers(env, opts.maxPlayers);
   const graceMs = parseQueueGraceMs(env, opts.graceMs);
   const idleKickMs = parseIdleKickMs(env, opts.idleKickMs);
+  const idleKickLegacyMs = parseIdleKickLegacyMs(env, opts.idleKickLegacyMs);
   const idleWarningMs = opts.idleWarningMs != null
     ? Math.max(0, Math.floor(Number(opts.idleWarningMs)))
     : (idleKickMs > IDLE_WARNING_LEAD_MS ? idleKickMs - IDLE_WARNING_LEAD_MS : 0);
@@ -203,6 +259,7 @@ export function createJoinQueue(opts = {}) {
     };
     session.queued = true;
     session.userId = userId;
+    if (hello?.caps) session.caps = hello.caps;
     waiting.push(row);
     byUser.set(userId, row);
     return row;
@@ -216,6 +273,7 @@ export function createJoinQueue(opts = {}) {
     row.disconnectedAt = 0;
     session.queued = true;
     session.userId = row.userId;
+    if (hello?.caps) session.caps = hello.caps;
     return previous && previous !== session ? previous : null;
   }
 
@@ -257,9 +315,16 @@ export function createJoinQueue(opts = {}) {
     return null;
   }
 
+  /** Admit only the head, and only if they are connected. A grace hold keeps the place. */
+  function takeHeadIfReady() {
+    const row = waiting[0];
+    if (!row) return null;
+    if (row.disconnectedAt || !row.session || row.session.gone) return null;
+    return remove(row);
+  }
+
   function takeNextConnected() {
-    const row = peekConnected();
-    return row ? remove(row) : null;
+    return takeHeadIfReady();
   }
 
   function reserve(userId) {
@@ -273,12 +338,18 @@ export function createJoinQueue(opts = {}) {
     pending.delete(String(userId || '').toLowerCase());
   }
 
+  function kickMsFor(session) {
+    return session?.caps?.idle ? idleKickMs : idleKickLegacyMs;
+  }
+
   function idleAction(session, at = now()) {
     if (!session || session.gone || session.queued || !session.authed) return null;
+    const kickMs = kickMsFor(session);
+    if (!kickMs) return null;
     const last = session.lastInput ?? session.helloAt ?? at;
     const idle = at - last;
-    if (idleKickMs > 0 && idle >= idleKickMs) return 'kick';
-    if (idleWarningMs > 0 && idle >= idleWarningMs && !session.idleWarned) return 'warn';
+    if (idle >= kickMs) return 'kick';
+    if (session.caps?.idle && idleWarningMs > 0 && idle >= idleWarningMs && !session.idleWarned) return 'warn';
     return null;
   }
 
@@ -294,7 +365,9 @@ export function createJoinQueue(opts = {}) {
     maxPlayers,
     graceMs,
     idleKickMs,
+    idleKickLegacyMs,
     idleWarningMs,
+    kickMsFor,
     statusThrottleMs,
     get size() { return waiting.length; },
     isStaff: staff,
@@ -309,6 +382,7 @@ export function createJoinQueue(opts = {}) {
     markDisconnected,
     expire,
     peekConnected,
+    takeHeadIfReady,
     takeNextConnected,
     reserve,
     release,

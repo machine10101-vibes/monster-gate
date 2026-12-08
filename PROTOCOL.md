@@ -48,8 +48,10 @@ Used on `snapshot`, `delta.upsert`, and as the body of `move`:
 First message. The server closes the socket if it does not arrive within 5 seconds.
 
 ```json
-{ "v": 1, "type": "hello", "token": "<supabase access_token, optional>", "name": "Hunter", "look": {}, "armor": {} }
+{ "v": 1, "type": "hello", "token": "<supabase access_token, optional>", "name": "Hunter", "look": {}, "armor": {}, "caps": ["queue", "idle"] }
 ```
+
+`caps` advertises client support. Current `src/net/mmo.js` sends `["queue","idle"]`. Unknown values are ignored. Clients that omit `queue` still get the join-time `error` `zone_full` while World 1 is at cap, so the existing Gate-is-full retry card can show. Clients that omit `idle` are not sent `idle_warning` / `idle_kick` (`IDLE_KICK_LEGACY_MS`, default **0** = disabled). See [server/PROTOCOL.md](server/PROTOCOL.md).
 
 When `SUPABASE_URL` is set with `SUPABASE_ANON_KEY` (or JWKS at `/auth/v1/.well-known/jwks.json`), a valid `token` becomes that user's hunter. Anything else, including a missing token, is a **guest**.
 

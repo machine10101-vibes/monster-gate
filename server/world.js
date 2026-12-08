@@ -34,7 +34,7 @@ import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN
 import { WorldTrade } from './trade.js';
 import { WorldMarket } from './market.js';
 import { WorldGround } from './ground.js';
-import { createJoinQueue, isMeaningfulInput } from './queue.js';
+import { createJoinQueue, createConnTracker, clientIp, isMeaningfulInput, parseMaxConnPerIp } from './queue.js';
 import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE_STATES, giantSkillHits, pickGiantSkill } from '../src/data/giantBudge.js';
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
 import { VARKARN_COOLDOWN, VARKARN_RAGE, VARKARN_REGROW, VARKARN_SKILLS, VARKARN_STATES, varkarnSkillHits, pickVarkarnSkill } from '../src/data/varkarn.js';
@@ -354,11 +354,15 @@ export class World {
       maxPlayers: opts.maxPlayers,
       graceMs: opts.queueGraceMs,
       idleKickMs: opts.idleKickMs,
+      idleKickLegacyMs: opts.idleKickLegacyMs,
       idleWarningMs: opts.idleWarningMs,
       statusThrottleMs: opts.queueStatusThrottleMs,
       onStatus: (session, payload) => {
         if (session?.ws) send(session.ws, TYPES.queue_status, payload);
       },
+    });
+    this.conns = opts.conns || createConnTracker({
+      maxPerIp: parseMaxConnPerIp(this.env, opts.maxConnPerIp),
     });
   }
 
@@ -454,16 +458,25 @@ export class World {
     send(session.ws, errorFrame('zone_full', `${name} is full (${cap} hunters). Try another town or try again later.`));
   }
 
-  accept(ws) {
+  accept(ws, req) {
+    const ip = clientIp(req);
+    if (!this.conns.allowed(ip)) {
+      send(ws, errorFrame('rate', 'Too many connections from this network.'));
+      closeWith(ws, CLOSE_POLICY, 'Too many connections');
+      return;
+    }
     const session = {
       ws,
+      ip,
       id: '',
       helloAt: this.now(),
       last: this.now(),
       limiter: createLimiter(this.now),
       preAuth: createBucket(PRE_AUTH_PER_SEC, PRE_AUTH_BURST, this.now),
       authed: false,
+      caps: { queue: false, idle: false },
     };
+    this.conns.add(session);
     ws.on('message', (data) => {
       void this.onMessage(session, data);
     });
@@ -506,6 +519,7 @@ export class World {
       if (session.queued) {
         if (msg.type === TYPES.ping) send(session.ws, TYPES.pong, { t: msg.t ?? this.now(), world_ms: this.now() });
         else if (msg.type === TYPES.queue_leave || msg.type === TYPES.leave) this.leaveJoinQueue(session);
+        // Anything else is dropped. Floods still hit the pre-auth bucket and close the socket.
         return;
       }
       if (!session.authed) {
@@ -627,6 +641,7 @@ export class World {
     }
     if (session.helloTimer) clearTimeout(session.helloTimer);
     if (session.gone || session.ws.readyState !== WebSocket.OPEN) return;
+    session.caps = hello.caps || { queue: false, idle: false };
 
     const existing = this.byUser.get(ident.userId);
     // A device that was logged out by a newer login reconnects on its own with its old resume token (older game
@@ -650,10 +665,25 @@ export class World {
       if (previous && previous !== session) {
         previous.queued = false;
         previous.gone = true;
+        this.conns.remove(previous);
         send(previous.ws, errorFrame('replaced', 'Your hunter signed in from another tab or device.'));
         closeWith(previous.ws, CLOSE_POLICY, 'Replaced');
       }
+      const staffResume = this.joinQueue.isStaff(ident.userId);
+      if (staffResume || this.joinQueue.hasRoom(this.players)) {
+        this.joinQueue.remove(queued);
+        if (!staffResume) this.joinQueue.reserve(ident.userId);
+        if (session.caps.queue) send(session.ws, TYPES.queue_admitted, {});
+        try {
+          await this.admit(session, hello, ident);
+        } finally {
+          this.joinQueue.release(ident.userId);
+        }
+        this.joinQueue.flushStatuses();
+        return;
+      }
       this.joinQueue.pushStatus(queued, true);
+      this.warnLegacyQueue(session);
       return;
     }
 
@@ -661,6 +691,7 @@ export class World {
     if (!staff && !this.joinQueue.hasRoom(this.players)) {
       const row = this.joinQueue.enqueue(session, hello, ident);
       this.joinQueue.pushStatus(row, true);
+      this.warnLegacyQueue(session);
       return;
     }
 
@@ -818,6 +849,17 @@ export class World {
     await this.social.onJoin(session);
   }
 
+  /**
+   * Transitional: clients that do not advertise `caps: ['queue']` still get the join-time
+   * `error` `zone_full` the live Gate-is-full / retry card already understands.
+   * TODO: remove warnLegacyQueue once that client is live everywhere.
+   */
+  warnLegacyQueue(session) {
+    if (session?.caps?.queue) return;
+    const cap = this.joinQueue.maxPlayers;
+    send(session.ws, errorFrame('zone_full', `World 1 is full (${cap} hunters).`));
+  }
+
   leaveJoinQueue(session) {
     const row = this.joinQueue.leave(session.userId);
     session.queued = false;
@@ -837,7 +879,7 @@ export class World {
         this._admitAgain = false;
         this.joinQueue.expire(this.now());
         while (this.joinQueue.hasRoom(this.players)) {
-          const row = this.joinQueue.takeNextConnected();
+          const row = this.joinQueue.takeHeadIfReady();
           if (!row?.session) break;
           const session = row.session;
           const ident = row.ident;
@@ -1767,6 +1809,7 @@ export class World {
 
   drop(session, closeSocket = false) {
     if (session.gone) return;
+    this.conns.remove(session);
     if (session.queued) {
       session.gone = true;
       if (session.helloTimer) clearTimeout(session.helloTimer);
@@ -2337,10 +2380,11 @@ export class World {
       const idle = this.joinQueue.idleAction(p, t);
       if (idle === 'warn') {
         p.idleWarned = true;
-        const remainMs = Math.max(0, this.joinQueue.idleKickMs - (t - (p.lastInput ?? p.helloAt ?? t)));
+        const kickMs = this.joinQueue.kickMsFor(p);
+        const remainMs = Math.max(0, kickMs - (t - (p.lastInput ?? p.helloAt ?? t)));
         send(p.ws, TYPES.idle_warning, { inSeconds: Math.max(1, Math.round(remainMs / 1000)) });
       } else if (idle === 'kick') {
-        send(p.ws, TYPES.idle_kick, { reason: 'idle' });
+        if (p.caps?.idle) send(p.ws, TYPES.idle_kick, { reason: 'idle' });
         this.drop(p, true);
       }
     }
@@ -2512,8 +2556,10 @@ export async function createWorldServer(options = {}) {
     maxPlayers: options.maxPlayers,
     queueGraceMs: options.queueGraceMs,
     idleKickMs: options.idleKickMs,
+    idleKickLegacyMs: options.idleKickLegacyMs,
     idleWarningMs: options.idleWarningMs,
     queueStatusThrottleMs: options.queueStatusThrottleMs,
+    maxConnPerIp: options.maxConnPerIp,
   });
   const allowed = options.allowedOrigins || parseOrigins(world.env);
   const server = http.createServer((req, res) => {
@@ -2564,7 +2610,7 @@ export async function createWorldServer(options = {}) {
     maxPayload: MAX_PAYLOAD,
     verifyClient: (info) => originAllowed(info.origin, allowed),
   });
-  wss.on('connection', (ws) => world.accept(ws));
+  wss.on('connection', (ws, req) => world.accept(ws, req));
   const port = Number(options.port ?? process.env.PORT ?? 8080);
   await listen(server, Number.isFinite(port) ? port : 8080);
   world.start();

@@ -41,6 +41,13 @@ Client-only companion to Dev #2 PR #491 (`create_character` RPC, service_role on
 
 Critic (this task's test miss): tests that lock player-facing copy should import `CHARACTER_CREATE_COPY` (or assert the constant key) instead of grepping a source file for the sentence, so MG Social can swap placeholders without a red suite.
 
+## 2026-12-08 UTC — Join queue security follow-up on #498
+
+- Old clients (no `hello.caps`) get join-time `error` `zone_full` while queued so the Gate-is-full retry card still shows. One spot per account, including grace. TODO in PROTOCOL.md to drop this once the queue screen is live.
+- Current `mmo.js` sends `caps: ['queue','idle']`. Idle kick / `idle_warning` only for `idle` caps. Clients without `idle` are not kicked unless `IDLE_KICK_LEGACY_MS` is set (default 0 = disabled); even then they are not sent `idle_warning`.
+- `MAX_CONN_PER_IP` default 4 counts queued and pre-hello sockets. Queued sockets only accept ping/leave; floods close but keep the grace place.
+- Verification: `npm test` 1631/1631, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `npm run ci:server` ok. Not merged.
+
 ## 2026-12-08 UTC — World 1 join queue (MG Servers)
 
 - Branch `mg-servers/join-queue`. Not merged. Cap is `WORLD_MAX_PLAYERS` (default 40). Overflow is a server-owned FIFO queue in `server/queue.js`, not a refuse.

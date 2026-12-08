@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { WebSocket } from 'ws';
 import { encode } from '../protocol.js';
 import { ANN, BEA, CAL, collect, hello, once, open, startWorld, waitUntil } from './lib/helpers.js';
 
@@ -7,7 +8,8 @@ const DAN = '44444444-4444-4444-8444-444444444444';
 
 async function helloAndWait(ws, token, type, extra = {}) {
   const pending = once(ws, type, extra.timeoutMs || 3000);
-  ws.send(encode('hello', { token, name: extra.name, resume: extra.resume }));
+  const caps = extra.caps === undefined ? ['queue', 'idle'] : extra.caps;
+  ws.send(encode('hello', { token, name: extra.name, resume: extra.resume, caps }));
   return pending;
 }
 
@@ -225,13 +227,178 @@ test('idle hunters get a warning then an idle_kick that frees a slot', async () 
     const b = await open(srv.url);
     const aMsgs = [];
     collect(a, aMsgs);
-    await hello(a, 'ann', { name: 'Ann' });
+    await hello(a, 'ann', { name: 'Ann', caps: ['queue', 'idle'] });
     await helloAndWait(b, 'bea', 'queue_status', { name: 'Bea' });
     const admitted = once(b, 'queue_admitted', 4000);
     t += 90;
     await waitUntil(() => aMsgs.some((m) => m.type === 'idle_warning'), 2000);
     t += 130;
     await waitUntil(() => aMsgs.some((m) => m.type === 'idle_kick'), 2000);
+    await admitted;
+    assert.ok(srv.world.byUser.get(BEA));
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});
+
+test('old clients get zone_full while queued and retry the same spot', async () => {
+  const srv = await startWorld({ maxPlayers: 1, queueGraceMs: 5_000 });
+  try {
+    const a = await open(srv.url);
+    const b = await open(srv.url);
+    const bMsgs = [];
+    collect(b, bMsgs);
+    await hello(a, 'ann', { name: 'Ann' });
+    b.send(encode('hello', { token: 'bea', name: 'Bea' }));
+    await waitUntil(() => bMsgs.some((m) => m.type === 'error' && m.code === 'zone_full'));
+    assert.match(bMsgs.find((m) => m.code === 'zone_full').message, /World 1 is full/i);
+    assert.ok(!bMsgs.some((m) => m.type === 'welcome'));
+    assert.equal(srv.world.joinQueue.size, 1);
+    assert.equal(srv.world.joinQueue.positionOf(BEA), 1);
+    b.close();
+    await waitUntil(() => srv.world.joinQueue.entry(BEA)?.disconnectedAt > 0);
+
+    const b2 = await open(srv.url);
+    const b2Msgs = [];
+    collect(b2, b2Msgs);
+    b2.send(encode('hello', { token: 'bea', name: 'Bea' }));
+    await waitUntil(() => b2Msgs.some((m) => m.type === 'error' && m.code === 'zone_full'));
+    assert.equal(srv.world.joinQueue.size, 1);
+    assert.equal(srv.world.joinQueue.positionOf(BEA), 1);
+
+    const welcome = once(b2, 'welcome');
+    a.close();
+    const joined = await welcome;
+    assert.equal(joined.you.name, 'Bea');
+    b2.close();
+  } finally {
+    await srv.close();
+  }
+});
+
+test('grace hold is one per account across a second device', async () => {
+  const srv = await startWorld({ maxPlayers: 1, queueGraceMs: 5_000 });
+  try {
+    const a = await open(srv.url);
+    const b = await open(srv.url);
+    const c = await open(srv.url);
+    await hello(a, 'ann', { name: 'Ann' });
+    await helloAndWait(b, 'bea', 'queue_status', { name: 'Bea' });
+    await helloAndWait(c, 'cal', 'queue_status', { name: 'Cal' });
+    b.close();
+    await waitUntil(() => srv.world.joinQueue.entry(BEA)?.disconnectedAt > 0);
+    const b2 = await open(srv.url);
+    const b3 = await open(srv.url);
+    const first = helloAndWait(b2, 'bea', 'queue_status', { name: 'Bea' });
+    b3.send(encode('hello', { token: 'bea', name: 'Bea', caps: ['queue', 'idle'] }));
+    await first;
+    await waitUntil(() => srv.world.joinQueue.size === 2);
+    assert.equal(srv.world.joinQueue.positionOf(BEA), 1);
+    assert.equal(srv.world.joinQueue.positionOf(CAL), 2);
+    a.close();
+    b2.close();
+    b3.close();
+    c.close();
+  } finally {
+    await srv.close();
+  }
+});
+
+test('MAX_CONN_PER_IP includes queued connections', async () => {
+  const srv = await startWorld({ maxPlayers: 1, maxConnPerIp: 2 });
+  try {
+    const a = await open(srv.url);
+    const b = await open(srv.url);
+    await hello(a, 'ann', { name: 'Ann' });
+    await helloAndWait(b, 'bea', 'queue_status', { name: 'Bea' });
+    const c = new WebSocket(srv.url);
+    const cMsgs = [];
+    collect(c, cMsgs);
+    await waitUntil(() => cMsgs.some((m) => m.type === 'error' && m.code === 'rate') || c.readyState === 3);
+    const refused = cMsgs.find((m) => m.type === 'error' && m.code === 'rate');
+    if (refused) assert.match(refused.message, /too many connections/i);
+    else assert.equal(c.readyState, 3);
+    assert.equal(srv.world.joinQueue.size, 1);
+    a.close();
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});
+
+test('queued floods close the socket but keep the account place', async () => {
+  const srv = await startWorld({ maxPlayers: 1, queueGraceMs: 5_000 });
+  try {
+    const a = await open(srv.url);
+    const b = await open(srv.url);
+    await hello(a, 'ann', { name: 'Ann' });
+    await helloAndWait(b, 'bea', 'queue_status', { name: 'Bea' });
+    b.send(encode('move', { x: 72, z: 72 }));
+    b.send(encode('chat', { channel: 'world', text: 'hi' }));
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(b.readyState, 1, 'a stray action is dropped, not kicked');
+    assert.equal(srv.world.joinQueue.size, 1);
+    for (let i = 0; i < 20; i++) b.send(encode('chat', { channel: 'world', text: 'flood' }));
+    await waitUntil(() => b.readyState !== 1);
+    assert.equal(srv.world.joinQueue.size, 1);
+    assert.ok(srv.world.joinQueue.entry(BEA)?.disconnectedAt);
+    a.close();
+  } finally {
+    await srv.close();
+  }
+});
+
+test('clients without idle caps are not idle-kicked', async () => {
+  let t = Date.now();
+  const srv = await startWorld({
+    maxPlayers: 2,
+    tickMs: 20,
+    now: () => t,
+    idleKickMs: 200,
+    idleWarningMs: 80,
+    idleKickLegacyMs: 0,
+  });
+  try {
+    const a = await open(srv.url);
+    const aMsgs = [];
+    collect(a, aMsgs);
+    await hello(a, 'ann', { name: 'Ann', caps: [] });
+    t += 400;
+    await new Promise((r) => setTimeout(r, 50));
+    assert.ok(!aMsgs.some((m) => m.type === 'idle_warning' || m.type === 'idle_kick'));
+    assert.ok(srv.world.byUser.get(ANN));
+    a.close();
+  } finally {
+    await srv.close();
+  }
+});
+
+test('IDLE_KICK_LEGACY_MS kicks old clients without idle_warning', async () => {
+  let t = Date.now();
+  const srv = await startWorld({
+    maxPlayers: 1,
+    tickMs: 20,
+    now: () => t,
+    idleKickMs: 200,
+    idleWarningMs: 80,
+    idleKickLegacyMs: 200,
+  });
+  try {
+    const a = await open(srv.url);
+    const b = await open(srv.url);
+    const aMsgs = [];
+    collect(a, aMsgs);
+    await hello(a, 'ann', { name: 'Ann', caps: [] });
+    await helloAndWait(b, 'bea', 'queue_status', { name: 'Bea' });
+    const admitted = once(b, 'queue_admitted', 4000);
+    t += 90;
+    await new Promise((r) => setTimeout(r, 50));
+    assert.ok(!aMsgs.some((m) => m.type === 'idle_warning' || m.type === 'idle_kick'));
+    assert.ok(srv.world.byUser.get(ANN));
+    t += 130;
+    await waitUntil(() => !srv.world.byUser.get(ANN), 2000);
+    assert.ok(!aMsgs.some((m) => m.type === 'idle_warning' || m.type === 'idle_kick'));
     await admitted;
     assert.ok(srv.world.byUser.get(BEA));
     b.close();
