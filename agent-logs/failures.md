@@ -1,5 +1,16 @@
 # Verification failures
 
+## 2026-12-08 UTC — mechanics pass 3
+
+- Timestamp: 2026-12-08T07:50Z
+- Task: a plain fishing pole still catches trout on World 1
+- Iteration: 1
+- Attempted approach: gather `fish_lake_2` as a new hunter with no Tide Ledger tool
+- Exact error: `assert.equal(reward_id, 'trout')` received `undefined` (`server/tests/mechanics-pass-3.test.js`)
+- Root cause: trout requires fishing level 3. The gather reply was a level refusal, not a missing pole. The pole itself is not a ledger tool.
+- Retry reason: save fishing XP for level 3, then gather, and assert the reward id.
+- Outcome: the corrected test passed. The level gate stayed. The pole stayed free.
+
 ## 2026-11-26
 
 - **World 1 reconnect audit, test corrections (resolved):** Initial reconnect and periodic-save assertions expected a first move of 5–7 units to be accepted in full. `applyMove` correctly clamps the first 0.1-second move to about 3.1 units; tests now use a valid 2-unit move. Initial queue retry kept a permanent `name_taken` write, causing an existing test's `close()` to fail. The queue now retains only transient failures and discards permanent validation/conflict failures. Focused World 1 and persistence suites passed after these corrections.

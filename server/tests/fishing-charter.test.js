@@ -30,7 +30,11 @@ test('World 1 charges the Windward fare once, resumes offshore, grants catches, 
   assert.equal((await request(ws, 'charter_book', 'not_at_docks')).ok, false);
   Object.assign(session, C.captain);
   assert.equal((await request(ws, 'charter_book', 'no_gold')).ok, false);
-  await srv.persist.saveCharacter(ANN, { gold: 110, xp: { fishing: xpForLevel(72) } }, { immediate: true });
+  await srv.persist.saveCharacter(ANN, {
+    gold: 110,
+    xp: { fishing: xpForLevel(72) },
+    journal: { ownedTools: { ocean_reel: true } },
+  }, { immediate: true });
   assert.equal((await request(ws, 'charter_book', 'first_fare')).ok, true);
   assert.equal((await request(ws, 'charter_book', 'second_fare')).ok, false);
   const squid = CHARTER_FISH_SPOTS.find((spot) => spot.catches.includes('giant_squid'));
