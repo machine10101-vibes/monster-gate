@@ -126,7 +126,8 @@ test('a final save right after autosave is applied (MG-SYS-13/14 keepalive / zon
   assert.equal(final.row.revision, 6);
   const main = src('../src/main.js');
   assert.match(main, /const wait = force \? 0 : Math\.max\(0, CLOUD_PUSH_MIN_MS/);
-  assert.match(main, /addEventListener\('pagehide'[\s\S]{0,180}scheduleAccountSave\(\{ force: true \}\)/);
+  assert.match(main, /addEventListener\('pagehide'[\s\S]{0,180}this\.checkpointTabClose\(\)/);
+  assert.match(main, /scheduleAccountSave\(\{ force: true, keepalive: true \}\)/);
 });
 
 test('pg_cron schedules a daily prune, with a notice to run the function by hand if it cannot', () => {

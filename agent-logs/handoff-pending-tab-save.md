@@ -1,0 +1,16 @@
+- Task ID / branch: pending tab-close save / cursor/pending-tab-save-1dc7
+- Iteration (1–6): 1
+- Designer spec and acceptance criteria:
+  - Tag the pending local save with the cloud save version/savedAt it was based on, plus its own timestamp (and build id).
+  - At next login, if the cloud save is newer than or different from that base, discard the local copy and never upload it.
+  - If uploading, use the same save path as a normal save. Do not invent expectedRevision/If-Match. Note that a server-side reject-if-newer check belongs to Dev #2.
+  - Expire pending copies after 24 hours.
+  - Tests: newer cloud save means discard; same base means upload once; expired means discard.
+  - #487 no longer rate-limits normal account saves; do not special-case save_rate_limited.
+- Implementer changes: `src/wallet/pendingSave.js`, tab-close checkpoint in `src/main.js`, login gate in `src/wallet/account.js`, keepalive flush in `src/wallet/cloud.js`, tests in `tests/pending-tab-save.test.js`.
+- Tester commands, results and evidence: `npm test` 1532/1532; `npm run build` ok.
+- Failures and retry reason: none
+- Critic proposal (optional): none
+- Risk classification: player persistence (tab-close / login save). Human approval required before merge.
+- Human approval / decision: pending
+- Deployment status: not published

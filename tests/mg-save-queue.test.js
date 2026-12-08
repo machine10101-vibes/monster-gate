@@ -158,7 +158,7 @@ test('signed-in hunts checkpoint every 30 seconds and flush as soon as the brows
   assert.match(main, /const CLOUD_AUTOSAVE_MS = 30000;/);
   assert.match(main, /const CLOUD_PUSH_MIN_MS = 30000;/);
   assert.match(main, /const DEVICE_CHECK_MS = 60000;/);
-  assert.match(main, /scheduleAccountSave\(\{ force = false \} = \{\}\)/);
+  assert.match(main, /scheduleAccountSave\(\{ force = false, keepalive = false \} = \{\}\)/);
   assert.match(main, /this\.autosaveTimer = setInterval\(\(\) => \{\n\s*this\.autosaveCloud\(\);/);
   assert.match(cloud, /window\.addEventListener\('online', \(\) => \{ flushCloud\(\); \}\)/);
 });
