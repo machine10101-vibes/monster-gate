@@ -1,5 +1,19 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Colosseum team fights
+
+The sixth pass is live as #481.
+
+- A promoted party leader can keep a 2v2 or 3v3 queue. The queue was checking the first hunter who joined the party, so it cancelled as soon as someone else was leading.
+- A defeated fighter can leave, and a disconnect can drop one fighter, without forfeiting a teammate who is still standing. That hunter returns to where they queued. A later disconnect does not resume them inside the arena.
+- The match ends when nobody from a team is still in it. A hunter who already walked out is not counted as still fighting.
+- A hunter who disconnected still receives the win or the loss when the match ends.
+- A later result updates their record and does not move them again.
+- Attack nearest reaches as far as the equipped bow. A Colosseum shot spends an arrow only after the arena accepts a target.
+- A living hunter who leaves still forfeits the team.
+- Verification: `npm test` 1515/1515, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published. The unpublished second pass (#476) and Group Finder (#474) were left as they are.
+
 ## 2026-12-08 UTC — Mechanics still open after the fifth pass
 
 The fifth pass is live as #480.
@@ -2608,3 +2622,35 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser, stubbed membership service: desktop 1280×860 and iPhone 13. DASH chip switches the window; estimate 0.167085 DASH; Buy fetched quote 0.16709123 DASH with no payer wallet sent; QR shown on desktop (decoded with jsQR to `dash:XngU8J2RAvixmeNkdFcDLJ9SjPPkR9W9mB?amount=0.16709123`), hidden on the phone with an "Open DashPay" button; the window polled `watch` by itself and activated; reopening resumed the watch; no page errors, no horizontal overflow.
   - Database (approved by the user): migration applied as `20261208100156 gate_pass_dash`. In a rolled-back transaction, two `create_dash_quote` calls gave different amounts (16709952, 16709472) and `activate_membership_payment` accepted a DASH payment with no payer; afterwards 0 DASH quotes and 0 DASH payments remained.
 - Not done: the `membership` and `admin` edge functions are NOT deployed (the deploy needs the user's approval), and the client is not published (no PR yet). Until the membership function is deployed, selecting DASH on the live site would get "Choose KLV, CRO or SOL." from the server. Not checked: a real DASH payment end to end; DashPay's handling of the `dash:` link on a real phone.
+## 2026-12-07 UTC — Detailed potion bottles; bone burying animation on every screen
+- User: "Improve the visual of the potions add more detail and make look more realistic. Also we need to make the bone burying animation".
+- Potions (`src/world/potionModels.js`): each potion has its own bottle — round red flask, tall blue teardrop (wax-sealed), wide orange flask, square purple apothecary bottle with a paper label, gilded gold flask with collar, set gem and wax seal. Liquid is shaded dark to bright with a lit surface and bubbles; corks, cords and a glass highlight. In the hand the bottle sits inside a see-through glass shell; as a carried/dropped good its glass is painted as tinted voxels. New bag icons for all five; market potion shelves show little corked bottles. Same models on every screen (built by the shared code).
+- Burying bones (`src/systems/buryFx.js`): the hunter puts the weapon away, kneels, scoops a hole in three handfuls (earth flies onto a heap), lays the bone in, sweeps the earth back, pats the mound, and a pale spirit rises; a fresh grave stays a few seconds and settles. One bone per 1.8 s bar as before. It is a gather pose (`'bury'`) passed through World 1's act, so other hunters see the same kneel, hole, bone, mound, dirt and sounds. Moving, rolling, a hit, fainting or starting a gather stops the burial; burying needs dry ground and a free hunter.
+- Verification: `npm test` 1417/1417 (new `tests/bury.test.js`, `tests/potion-models.test.js`); `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Browser, two signed-in hunters on a local World 1: Ann buried bones, Bea's screen showed Ann's body in `gather`/`bury` with the grave site and the grave left after each bone; walking off stopped it and Bea saw Ann idle within a second; Bea saw Ann's great potion in hand. Potion models and icons rendered in a browser page.
+- Not checked: market stall shelves were not viewed in a browser; no phone check.
+- Commit pushed to `ccr-80cef709-3xdis5`. Not merged or published. Client-only (the server reads the act cleaner from `src/net/hunterAct.js`; the new `'bury'` value needs the World 1 build to pass it on, so World 1 must be redeployed when published).
+
+## 2026-12-07 UTC — Hammering at the anvil; smithing and smelting keep going with the menu closed
+- User: "make a animation for smithing where the player uses the anvil … the loading bar for smithing weapons and armor stays and continues the task even if the player leaves the menu same with the smelting of bars".
+- `Game.runStationJob` (src/main.js) runs anvil and forge work on the hunter instead of inside the menu: the bar sits on the screen (the same spot as the burial bar) and keeps going when the menu is closed or switched. The forge menu (weapons, armor, monster gear, arrowheads) and the smithy (smelting) use it; one job at a time, and re-opening the menu cannot start a second.
+- At the anvil the hunter takes a smith's hammer (new held model `smithhammer`), holds the work with the left hand and strikes every 0.66 s with sparks and a ring of metal; at the forge they work the bellows and the fire flares (src/systems/stationFx.js). Both are gather poses passed through World 1's act, so other hunters see them. Moving, a roll, a hit, fainting, sailing or going more than 5.2 m from the station stops the job (toast "You stop smithing/smelting"); the weapon goes back in hand.
+- Verification: `npm test` 1420/1420 (new `tests/station-work.test.js`); `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. Browser, two signed-in hunters on a local World 1: anvil job of 6 arrowhead batches ran to the end with the forge menu closed (90 heads made); Bea saw Ann in `gather`/`smith` holding `smithhammer`; "Smelt all (30)" clicked in the smithy, menu closed, still smelting at 5/30 four seconds later; Bea saw `smelt`; walking off stopped it and the blade came back.
+- Not checked: a full weapon or armor piece forged through the menu button (the arrowhead path uses the same runner); no phone check.
+- Needs the World 1 build when published (new act values `smith`/`smelt` pass through the server's act cleaner).
+
+## 2026-12-07 UTC — Metal bars resculpted as cast ingots
+- User: "improve on our metal bar visual more detail and realisticness".
+- `ingot(metal)` in `src/world/gatherModels.js` replaces the plain box for all nine bars: a tapered, bevelled ingot (wide foot, narrower top, sloped ends) with a poured top face (grain and shrink pits), sides darkening to the foot with a band of reflected light, bright rims, and the smith's stamp sunk in the top with a raised mark. Rune bars glow in the stamp; dragonite smoulders through cracks. Same size as before (about 1 m long). Used everywhere bars are drawn: bag/menu thumbnails, the smithy and forge, carried and dropped goods.
+- Verification: `npm test` 1421/1421 (new `tests/ingots.test.js`); `cd server && npm test` 157/157; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0. All nine bars rendered in a browser page and reviewed.
+- Not checked: the bars were not viewed inside the bag/forge menus in the game (thumbnails come from the same model).
+
+## 2026-12-08 UTC — Publishing: merge of latest main into the branch
+- User: "Publish".
+- Merged `origin/main` (`dbfe067c`, 30 commits incl. the forge list rework #471, disenchant #472, fainted-hunter rules #478–#481) into `ccr-80cef709-3xdis5`. Conflicts: agent logs (both kept); `src/main.js` (`onPlayerDeath` keeps both `cancelStationJob` and `cancelDisenchant`); `src/ui/forge.js` and `src/ui/smithy.js` (main's new forge list kept, its queue routed through `Game.runStationJob`, with main's fainted-hunter guard). `tests/…` "crafting and enchanting do not start while defeated" now pins `game.player?.dead || game.stationJob` in the smithy.
+- On the merged tree: `npm test` 1509/1509, `cd server && npm test` 186/186, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0. Browser re-run (two hunters, local World 1): anvil job continued with the forge menu closed and Bea saw `smith` with the hammer; smelting continued at 7/30 with the menu closed and Bea saw `smelt`; walking off stopped it.
+
+## 2026-12-08 UTC — Publish PR #483: second merge of main
+- Main moved (#482: carve/fletch/string work poses via `Game.startWork`/`workQueue`, Budge Dragons). Merged; only conflict was `agent-logs/failures.md` (kept both sides).
+- One job at a time across the two systems: `workQueue` refuses during station work or burial; `runStationJob` and `buryBones` refuse while `game.work` runs. Pinned in `tests/station-work.test.js`.
+- Verification on the merged tree: `npm test` 1521/1521, `cd server && npm test` 186/186, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0.
+- Browser, two clients on local World 1: anvil job 20 batches ran with the menu closed (7/20 → 15/20 → done, 300 arrowheads), Bea saw `smith` with `smithhammer`; smelting reached 6/30 with the menu closed, Bea saw `smelt`; walking off stopped it. No socket errors.

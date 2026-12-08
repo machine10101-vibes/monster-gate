@@ -27,7 +27,7 @@ test('crafting and enchanting do not start while defeated', () => {
   assert.match(catalog, /queueSmithing\(container, label, count, units, buttons, processOne, onDone\) \{\s*if \(this\.game\.player\?\.dead/);
   assert.match(forge, /const runQueue = \(container, label, count, units, buttons, processOne, onDone\) => \{\s*if \(game\.player\?\.dead\) return;/);
   assert.match(fletch, /if \(game\.player\?\.dead \|\| cancelQueue\) return;/);
-  assert.match(smith, /if \(game\.player\?\.dead \|\| activeCancel\) return;/);
+  assert.match(smith, /if \(game\.player\?\.dead \|\| game\.stationJob\) return;/);
   assert.match(enchant, /You cannot enchant while defeated/);
   assert.match(enchant, /You cannot disenchant while defeated/);
   assert.match(enchant, /game\.progress\.disenchant\(gear\.id\)/);

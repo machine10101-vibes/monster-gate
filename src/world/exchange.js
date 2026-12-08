@@ -1,6 +1,7 @@
 import { VoxelModel, hash2, clamp } from '../engine/voxel.js';
 import { W } from './terrain.js';
 import { J, bundle } from './models.js';
+import { shelfPotionCell } from './potionModels.js';
 import { MARKET } from '../data/market.js';
 
 /**
@@ -210,13 +211,7 @@ const GOODS = {
     if ((x + z * 2) % 3 === 0) M.set(x, 13, z, J(c, x, 13, z, seed, 0.12));
   },
   potion(M, x, z, k) {
-    if (x % 4 === 1) {
-      const col = [0xff4d6a, 0x4ec8ff, 0x7d5cff, 0x5dffa0][k % 4];
-      M.set(x, 12, z, 0xdde8f0);
-      M.set(x, 13, z, col, true);
-      M.set(x, 14, z, col, true);
-      if (z === 21) M.set(x, 15, z, 0xc8b48a);
-    } else M.set(x, 12, z, 0x6a4328);
+    if (!shelfPotionCell(M, x, z, 6, 19, 12)) M.set(x, 12, z, 0x6a4328);
   },
   bows(M, x, z, k, seed) {
     M.set(x, 12, z, J(0x5a3a24, x, 12, z, seed, 0.06));
