@@ -77,13 +77,13 @@ test('World 1 queue copy is Brandon-approved final, not a draft', () => {
   assert.match(src('../src/content/worldFull.js'), /FINAL/);
 });
 
-test('idle warning, idle kick + Rejoin, and the 2-minute hold footnote are still draft', () => {
-  assert.equal(WORLD_FULL_IDLE_DRAFT, true);
+test('idle warning, idle kick + Rejoin, and the 2-minute hold footnote are Brandon-final', () => {
+  assert.equal(WORLD_FULL_IDLE_DRAFT, false);
   assert.equal(WORLD_FULL.idleWarning, "Still there, hunter? You'll be sent back to the Gate in {seconds} seconds unless you move or tap anything.");
   assert.equal(WORLD_FULL.idleKick, 'You were away too long, so we sent you back to the Gate to free up a spot for another hunter. Rejoin any time.');
   assert.equal(WORLD_FULL.idleKickBtn, 'Rejoin');
   assert.equal(WORLD_FULL.holdFootnote, 'If you get disconnected, we hold your spot for 2 minutes.');
-  assert.match(src('../src/content/worldFull.js'), /idle_warning, idle_kick \+ Rejoin, and the 2-minute hold footnote: DRAFT/);
+  assert.doesNotMatch(src('../src/content/worldFull.js'), /DRAFT — pending Brandon/);
 });
 
 test('zone_full at join holds the hunt on the full card, not a generic down card', () => {

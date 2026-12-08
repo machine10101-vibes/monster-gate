@@ -851,13 +851,15 @@ export class WorldView {
       return;
     }
     const wire = isWorldWireError(status, extra) || isWorldWireError(status, detail);
+    // #498 may still send zone_full / full to waiting players. Once queue_status
+    // has arrived, keep the queue screen and ignore that full (no flicker).
+    const queued = this.status === STATUS.queued || !!this.game?.worldHold?.queueUi?.queueSeen;
+    const fullCode = String((extra && extra.code) || (detail && detail.code) || wire || '').toLowerCase();
+    if (queued && (fullCode === 'zone_full' || fullCode === 'full' || wire === 'zone_full')) return;
     if (wire) {
       if (wire === 'teleport') this.snapToWorldSpawn();
       // In-game zone_full (already welcomed) stays a toast on a live socket.
-      // Join-time zone_full must paint so the World 1 is full card can show —
-      // unless queue_status already arrived, in which case ignore full (no flicker).
-      const queued = this.status === STATUS.queued || !!this.game?.worldHold?.queueUi?.queueSeen;
-      if (wire === 'zone_full' && queued) return;
+      // Join-time zone_full must paint so the World 1 is full card can show.
       const swallow = this.status === STATUS.online
         || (wire !== 'zone_full' && (this.status === STATUS.connecting || this.status === STATUS.reconnecting));
       if (swallow) return;

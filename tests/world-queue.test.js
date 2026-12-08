@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { WORLD_FULL, WORLD_FULL_DRAFT } from '../src/content/worldFull.js';
+import { WORLD_FULL, WORLD_FULL_DRAFT, WORLD_FULL_IDLE_DRAFT } from '../src/content/worldFull.js';
 import {
   FULL_BACKOFF_MS,
   WorldHold,
@@ -253,10 +253,13 @@ test('view ignores zone_full once it is already queued (no flicker)', () => {
   assert.equal(view.status, STATUS.queued);
   view.setStatus('error', { code: 'zone_full', message: 'World 1 is full (40 hunters).' });
   assert.equal(view.status, STATUS.queued, 'transitional zone_full must not replace the queue screen');
+  view.setStatus('error', { code: 'full', message: 'The Gate is full' });
+  assert.equal(view.status, STATUS.queued, 'transitional full must not replace the queue screen');
 });
 
 test('this PR is client UI only: it listens for #498 events instead of inventing a protocol', () => {
   assert.equal(WORLD_FULL_DRAFT, false);
+  assert.equal(WORLD_FULL_IDLE_DRAFT, false);
   assert.match(src('../src/net/worldQueue.js'), /PR #498/);
   assert.match(src('../src/net/worldQueue.js'), /queue_status/);
   assert.match(src('../src/net/worldHold.js'), /mmo\?\.leaveQueue/);

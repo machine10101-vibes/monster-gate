@@ -1,5 +1,9 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Queue PR: idle copy FINAL; ignore full after queue_status
+
+Brandon approved idle_warning, idle_kick + Rejoin, and the 2-minute hold footnote (4:35 AM PT). `WORLD_FULL_IDLE_DRAFT = false`. If `queue_status` has arrived, `zone_full` / `full` is ignored so the queue card does not flicker (#498 still sends the old full to waiting players). Not merged.
+
 ## 2026-12-08 UTC — Queue PR: idle + 2-minute hold copy marked DRAFT
 
 On #500, queue title/body/position/Leave queue/Gate Pass footnote/admit stay FINAL (Brandon 4:20 AM PT). idle_warning, idle_kick + Rejoin, and "If you get disconnected, we hold your spot for 2 minutes." are now `WORLD_FULL_IDLE_DRAFT = true` pending Brandon. PR still meant to merge together with #498. Not merged.
