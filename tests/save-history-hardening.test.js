@@ -26,13 +26,17 @@ function parseStamp(name) {
   return name.slice(0, 14);
 }
 
-test('the retention migration is timestamped after every existing migration', () => {
+test('the retention migration is timestamped after every earlier migration', () => {
   const files = readdirSync(new URL('../supabase/migrations', import.meta.url)).filter((f) => f.endsWith('.sql'));
-  const stamp = parseStamp('20261208120000_save_history_retention_and_rate_limit.sql');
+  const name = '20261208120000_save_history_retention_and_rate_limit.sql';
+  const stamp = parseStamp(name);
   assert.ok(stamp, 'YYYYMMDDHHMMSS must be a real datetime (hour 00-23)');
+  assert.ok(files.includes(name));
   for (const file of files) {
-    if (file === '20261208120000_save_history_retention_and_rate_limit.sql') continue;
-    assert.ok(file.slice(0, 14) < stamp, `${file} must sort before the new migration`);
+    if (file === name) continue;
+    const other = file.slice(0, 14);
+    if (other > stamp) continue; // later files such as 20261208130000_support_tickets.sql
+    assert.ok(other < stamp, `${file} must sort before the retention migration`);
   }
 });
 

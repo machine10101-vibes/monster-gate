@@ -1,5 +1,16 @@
 # Verification failures
 
+## 2026-12-08 UTC — In-app support merge of #487, iteration 1
+
+- Timestamp: 2026-12-08T12:05Z
+- Task: merge origin/main into mg-dev2/in-app-support after #487
+- Iteration: 1
+- Attempted approach: merge main, keep both progress-log entries, keep 20261208130000_support_tickets.sql, run `npm test`
+- Exact error: `tests/save-history-hardening.test.js` "the retention migration is timestamped after every existing migration" — `20261208130000_support_tickets.sql must sort before the new migration`
+- Root cause: #487's test required 20261208120000 to be the last migration. Support tickets was renamed to 20261208130000 specifically to sort after it.
+- Retry reason: allow later-timestamped migrations in the retention test; do not rename support tickets.
+- Outcome: `npm test` 1592/1592 after allowing later migrations in the retention test
+
 ## 2026-12-08 UTC — MG-UI-54 password reset, iteration 1
 
 - Timestamp: 2026-12-08T09:55Z
