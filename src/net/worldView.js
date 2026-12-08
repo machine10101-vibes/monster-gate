@@ -850,13 +850,11 @@ export class WorldView {
     const wire = isWorldWireError(status, extra) || isWorldWireError(status, detail);
     if (wire) {
       if (wire === 'teleport') this.snapToWorldSpawn();
-      if (
-        this.status === STATUS.online
-        || this.status === STATUS.connecting
-        || this.status === STATUS.reconnecting
-      ) {
-        return;
-      }
+      // In-game zone_full (already welcomed) stays a toast on a live socket.
+      // Join-time zone_full must paint so the World 1 is full card can show.
+      const swallow = this.status === STATUS.online
+        || (wire !== 'zone_full' && (this.status === STATUS.connecting || this.status === STATUS.reconnecting));
+      if (swallow) return;
     }
     if (this.authReject && incoming !== STATUS.online) {
       this.syncAuthPanel();

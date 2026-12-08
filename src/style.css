@@ -5678,13 +5678,31 @@ body.touch #world-chat .wc-log {
   animation: ww-spin 0.8s linear infinite;
 }
 #world-hold[data-kind="down"] .wh-spin { display: none; }
+#world-hold[data-kind="full"] .wh-spin { animation-duration: 1.2s; }
+#world-hold .wh-status {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #ffd23f;
+}
+#world-hold .wh-tip,
+#world-hold .wh-foot {
+  margin: 8px auto 0;
+  max-width: 34em;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #9aa3b2;
+}
+#world-hold .wh-foot { color: #c5ccd8; }
 #world-hold .start {
   display: block;
   width: min(280px, 80vw);
   margin: 0 auto 8px;
   animation: none;
 }
-#world-hold .start[hidden] { display: none; }
+#world-hold .start[hidden],
+#world-hold .wh-status[hidden],
+#world-hold .wh-tip[hidden],
+#world-hold .wh-foot[hidden] { display: none; }
 @media (max-height: 420px) {
   #world-hold { padding-top: calc(3vh + var(--safe-t)); }
   #world-hold .wh-card { padding: 10px 16px 8px; }

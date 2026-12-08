@@ -4,9 +4,15 @@
  * device, so while this hold is up the game does not step (no kills, loot, XP, gathering or
  * crafting) and the HUD cannot be used. The hold lifts by itself when the socket is back.
  *
+ * Exception: when World 1 refuses the join at capacity (`zone_full`), the hunter can wait in a
+ * queue (auto-retry with backoff) or choose Play solo. Play solo is an explicit capacity escape,
+ * not a guest session — the signed-in hunt and account save keep going.
+ *
  * worldHoldState() is the rule (pure, tested). WorldHold paints the card and is driven once a
  * frame from Game.loop.
  */
+
+import { WORLD_FULL } from '../content/worldFull.js';
 
 export const HOLD_JOIN_TITLE = 'Joining World 1…';
 export const HOLD_WAKE_TITLE = 'Waking World 1…';
@@ -18,6 +24,8 @@ export const HOLD_LOST_MSG = 'Reconnecting to World 1. Your hunt is held until y
 export const HOLD_DOWN_MSG = 'Your hunt is held until World 1 is back: nothing is gained or lost while you wait.';
 export const HOLD_RETRY_BTN = 'Reconnect now';
 export const HOLD_LEAVE_BTN = 'Leave hunt';
+/** Auto-retry waits while World 1 is at the player cap. */
+export const FULL_BACKOFF_MS = [4000, 8000, 15000, 30000, 60000];
 /** Screens that keep working on a held hunt: sign-in, the hunter camp and World 1's own windows. */
 export const HOLD_LIVE_IDS = ['world-hold', 'title', 'charselect', 'world-auth', 'world-name', 'world-wake', 'loading', 'gl-fail', 'rotate-overlay'];
 /** A healthy join takes well under this, so the card does not flash on every entry. */
@@ -30,10 +38,10 @@ export const HOLD_MOUNT_LIMIT_MS = 10000;
 
 /**
  * @param started     a hunter is in the world
- * @param local       developer-only local hunt (vite dev server); never held
+ * @param local       developer-only local hunt, or an explicit Play-solo-while-full hunt
  * @param status      worldView status, or '' while the view is still mounting
  * @param authReject  World 1 refused the sign-in: the sign-in panel is on screen
- * @param code        worldView error code ('auth', 'name_taken', ...)
+ * @param code        worldView error code ('auth', 'name_taken', 'zone_full', ...)
  * @param message     server / client detail text for an offline or error state
  * @param everOnline  this hunt has been connected at least once
  * @param client      the hunt has its World 1 connection (false while the game is still starting it)
@@ -54,6 +62,16 @@ export function worldHoldState({
   // These states already put their own window on screen; the hunt is still held behind it.
   if (authReject || code === 'auth') return { held: true, kind: 'auth', card: false, title: '', message: '', retry: false };
   if (code === 'name_taken') return { held: true, kind: 'name', card: false, title: '', message: '', retry: false };
+  if (code === 'zone_full') {
+    return {
+      held: true,
+      kind: 'full',
+      card: true,
+      title: WORLD_FULL.title,
+      message: WORLD_FULL.body,
+      retry: true,
+    };
+  }
   if (status === 'waking') return { held: true, kind: 'waking', card: false, title: '', message: '', retry: false };
   const detail = String(message || '').trim();
   // A hunt with no connection of its own yet has not tried World 1 at all: its view still reads
@@ -71,6 +89,11 @@ export function worldHoldState({
   return { held: true, kind: 'down', card: true, title: HOLD_DOWN_TITLE, message: detail ? `${detail} ${HOLD_DOWN_MSG}` : HOLD_DOWN_MSG, retry: true };
 }
 
+export function fullRetryWait(attempt, table = FULL_BACKOFF_MS) {
+  const n = Math.max(0, Math.floor(Number(attempt) || 0));
+  return table[Math.min(n, table.length - 1)];
+}
+
 /** True when the hunt has something driving its World 1 status: the socket client (or a dev mock feed). */
 export function hasWorldClient(game) {
   return !!(game?.mmo || game?.worldView?.transport);
@@ -82,10 +105,10 @@ export function holdStateOf(game, { search = '', everOnline = false, stalled = f
   const online = /(?:^|[?&])mmo=1(?:&|$)/.test(String(search || ''));
   return worldHoldState({
     started: !!game?.started,
-    local: game?.wallet?.kind === 'guest' && !online,
+    local: !!game?.capacitySolo || (game?.wallet?.kind === 'guest' && !online),
     status: view?.status || '',
     authReject: !!view?.authReject,
-    code: view?.errorCode?.() || '',
+    code: view?.errorCode?.() || game?.mmo?.fatalReason || '',
     message: view?.errorMessage?.() || '',
     everOnline,
     client: hasWorldClient(game),
@@ -105,6 +128,8 @@ export class WorldHold {
     /** When this hunt was first seen without a World 1 connection of its own (0 = it has one). */
     this.mountSince = 0;
     this.mountAskedAt = 0;
+    this.fullAttempt = 0;
+    this.fullNextAt = 0;
   }
 
   /** Call once a frame. Returns true while the hunt must not step. */
@@ -119,8 +144,10 @@ export class WorldHold {
     const stalled = !!this.mountSince && this.now() - this.mountSince >= HOLD_MOUNT_LIMIT_MS;
     const state = holdStateOf(g, { search, everOnline: this.everOnline, stalled });
     this.state = state;
+    if (state.kind === 'full') this.tickFullQueue();
+    else this.resetFullQueue();
     // A held hunt must always have a connection trying to reach World 1; never wait for a click.
-    if (state.held && !client) this.mount();
+    if (state.held && !client && state.kind !== 'full') this.mount();
     // The rule above decides the hold. A fault while painting it must not release the hunt.
     try {
       if (state.held && !this.held) this.begin();
@@ -130,6 +157,26 @@ export class WorldHold {
       g?.reportFault?.(err);
     }
     return state.held;
+  }
+
+  resetFullQueue() {
+    this.fullAttempt = 0;
+    this.fullNextAt = 0;
+  }
+
+  tickFullQueue() {
+    const now = this.now();
+    if (!this.fullNextAt) {
+      this.fullNextAt = now + fullRetryWait(0);
+      return;
+    }
+    if (now >= this.fullNextAt) this.retryFull();
+  }
+
+  retryFull() {
+    this.fullAttempt += 1;
+    this.fullNextAt = this.now() + fullRetryWait(this.fullAttempt);
+    this.reconnect();
   }
 
   begin() {
@@ -155,6 +202,7 @@ export class WorldHold {
   end() {
     this.held = false;
     this.heldAt = 0;
+    this.resetFullQueue();
     if (typeof document === 'undefined') return;
     document.body?.classList.remove('world-held');
     for (const el of this.inerted || []) el.inert = false;
@@ -171,9 +219,22 @@ export class WorldHold {
     }
     this.ensureCard();
     if (!this.ui) return;
+    const full = state.kind === 'full';
     if (this.ui.title.textContent !== state.title) this.ui.title.textContent = state.title;
     if (this.ui.msg.textContent !== state.message) this.ui.msg.textContent = state.message;
+    this.ui.retry.textContent = full ? WORLD_FULL.retry : HOLD_RETRY_BTN;
     this.ui.retry.hidden = !state.retry;
+    this.ui.leave.textContent = full ? (WORLD_FULL.leave || HOLD_LEAVE_BTN) : HOLD_LEAVE_BTN;
+    this.ui.status.hidden = !full;
+    this.ui.foot.hidden = !full;
+    this.ui.tip.hidden = !full || !WORLD_FULL.tip;
+    this.ui.solo.hidden = !full || !WORLD_FULL.playSolo;
+    if (full) {
+      this.ui.status.textContent = WORLD_FULL.status;
+      this.ui.foot.textContent = WORLD_FULL.footnote;
+      this.ui.tip.textContent = WORLD_FULL.tip || '';
+      this.ui.solo.textContent = WORLD_FULL.playSolo || '';
+    }
     this.ui.root.dataset.kind = state.kind;
   }
 
@@ -190,21 +251,41 @@ export class WorldHold {
         <p class="wh-title"></p>
         <div class="wh-spin" aria-hidden="true"></div>
         <p class="wh-msg"></p>
+        <p class="wh-status" hidden></p>
         <button type="button" class="start wh-retry">${HOLD_RETRY_BTN}</button>
+        <button type="button" class="start quiet wh-solo" hidden></button>
         <button type="button" class="start quiet wh-leave">${HOLD_LEAVE_BTN}</button>
+        <p class="wh-tip" hidden></p>
+        <p class="wh-foot" hidden></p>
       </div>`;
     (document.getElementById('app') || document.body).appendChild(root);
     const retry = root.querySelector('.wh-retry');
+    const solo = root.querySelector('.wh-solo');
     const leave = root.querySelector('.wh-leave');
     retry.addEventListener('click', (e) => {
       e.preventDefault();
-      this.reconnect();
+      if (this.state?.kind === 'full') this.retryFull();
+      else this.reconnect();
+    });
+    solo.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.playSolo();
     });
     leave.addEventListener('click', (e) => {
       e.preventDefault();
       this.leave();
     });
-    this.ui = { root, title: root.querySelector('.wh-title'), msg: root.querySelector('.wh-msg'), retry, leave };
+    this.ui = {
+      root,
+      title: root.querySelector('.wh-title'),
+      msg: root.querySelector('.wh-msg'),
+      status: root.querySelector('.wh-status'),
+      tip: root.querySelector('.wh-tip'),
+      foot: root.querySelector('.wh-foot'),
+      retry,
+      solo,
+      leave,
+    };
   }
 
   hideCard() {
@@ -236,6 +317,11 @@ export class WorldHold {
     }
     if (g?.worldView?.requestReconnect) g.worldView.requestReconnect();
     else g?.mmo?.retry?.();
+  }
+
+  /** Capacity escape: keep the signed-in hunt on this device until World 1 has a seat. */
+  playSolo() {
+    this.game?.playSoloWhileFull?.();
   }
 
   /** The way out of a held hunt: the hunter is saved as held and the hunter camp comes back. */

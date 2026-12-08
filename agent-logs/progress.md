@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-08 UTC — World 1 is full screen
+
+- Join-time `zone_full` paints `error`/`zone_full` instead of a toast + offline dispose, so the hold card can show.
+- Copy lives in `src/content/worldFull.js` (draft pending Brandon). Title "The Gate is full", auto-retry status, Try again, Gate Pass footnote ("Your Gate Pass runs to its expiry date either way. Waiting doesn't use extra time."), off-peak tip, optional Play solo.
+- Auto-retry backoff 4s → 8s → 15s → 30s → 60s. Play solo keeps the signed-in account (not a guest).
+- In-game `zone_full` (already welcomed) stays a live-socket toast.
+- Verification: `npm test` 1533/1533, `npm run build` ok. Copy is draft pending Brandon. Not merged, not published.
+
 ## 2026-12-08 UTC — Pending tab-close save (rewind / cheat gate)
 
 Tab close writes a tagged local copy first, then a keepalive upload. The copy is not trusted.
