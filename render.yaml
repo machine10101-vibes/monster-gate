@@ -23,8 +23,6 @@ services:
         value: "120000"
       - key: IDLE_KICK_MS
         value: "900000"
-      - key: STAFF_USER_IDS
-        value: ""
       - key: MAX_CONN_PER_IP
         value: "4"
       - key: IDLE_KICK_LEGACY_MS

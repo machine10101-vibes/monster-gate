@@ -254,3 +254,23 @@ test('supabase adapter keeps other DB failures as unavailable', async () => {
     (err) => err instanceof PersistenceError && err.code === PersistErrorCodes.UNAVAILABLE,
   );
 });
+
+test('supabase adapter looks up support_staff by user_id', async () => {
+  const tables = [];
+  const adapter = createSupabaseAdapter({
+    client: {
+      from(table) {
+        tables.push(table);
+        const q = {
+          select() { return q; },
+          eq(_col, id) { q.id = id; return q; },
+          maybeSingle: async () => ({ data: q.id === USER ? { user_id: USER } : null, error: null }),
+        };
+        return q;
+      },
+    },
+  });
+  assert.equal(await adapter.isSupportStaff(USER), true);
+  assert.equal(await adapter.isSupportStaff(USER_B), false);
+  assert.deepEqual(tables, ['support_staff', 'support_staff']);
+});

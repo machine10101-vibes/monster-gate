@@ -134,7 +134,7 @@ test('a queued hunter who reconnects inside the grace window keeps their place',
 test('staff skip the queue and do not occupy a cap slot', async () => {
   const srv = await startWorld({
     maxPlayers: 1,
-    env: { STAFF_USER_IDS: CAL },
+    isStaff: async (id) => id === CAL,
   });
   try {
     const a = await open(srv.url);
@@ -153,6 +153,27 @@ test('staff skip the queue and do not occupy a cap slot', async () => {
     assert.equal(health.queue, 1);
     a.close();
     staff.close();
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});
+
+test('a failed support_staff lookup does not skip the queue', async () => {
+  const srv = await startWorld({
+    maxPlayers: 1,
+    isStaff: async () => { throw new Error('unavailable'); },
+  });
+  try {
+    const a = await open(srv.url);
+    const b = await open(srv.url);
+    await hello(a, 'ann', { name: 'Ann' });
+    const status = await helloAndWait(b, 'cal', 'queue_status', { name: 'Cal' });
+    assert.equal(status.position, 1);
+    assert.equal(srv.world.players.size, 1);
+    assert.equal(srv.world.joinQueue.size, 1);
+    assert.equal(srv.world.byUser.get(CAL), undefined);
+    a.close();
     b.close();
   } finally {
     await srv.close();

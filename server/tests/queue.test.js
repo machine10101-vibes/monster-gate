@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  createJoinQueue, createConnTracker, isStaff, isMeaningfulInput, parseStaffUserIds, parseWorldMaxPlayers,
+  createJoinQueue, createConnTracker, createStaffLookup, isMeaningfulInput, parseWorldMaxPlayers,
   parseIdleKickLegacyMs, parseMaxConnPerIp, DEFAULT_WORLD_MAX_PLAYERS, DEFAULT_QUEUE_GRACE_MS, DEFAULT_IDLE_KICK_MS,
-  DEFAULT_MAX_CONN_PER_IP, DEFAULT_IDLE_KICK_LEGACY_MS,
+  DEFAULT_MAX_CONN_PER_IP, DEFAULT_IDLE_KICK_LEGACY_MS, STAFF_CACHE_MS,
 } from '../queue.js';
 
 const ANN = '11111111-1111-4111-8111-111111111111';
@@ -30,13 +30,35 @@ test('WORLD_MAX_PLAYERS defaults to 40 and can change without code edits', () =>
   assert.equal(parseIdleKickLegacyMs({ IDLE_KICK_LEGACY_MS: '1800000' }), 1_800_000);
 });
 
-test('isStaff reads STAFF_USER_IDS and ignores junk', () => {
-  const env = { STAFF_USER_IDS: `${CAL}, not-a-uuid, ${ANN.toUpperCase()}` };
-  assert.equal(isStaff(CAL, env), true);
-  assert.equal(isStaff(ANN, env), true);
-  assert.equal(isStaff(BEA, env), false);
-  assert.equal(isStaff('', env), false);
-  assert.deepEqual([...parseStaffUserIds('')], []);
+test('support_staff lookup is cached and fails closed', async () => {
+  let t = 1000;
+  let hits = 0;
+  const staff = new Set([CAL]);
+  const lookup = async (id) => {
+    hits += 1;
+    if (id === BEA) throw new Error('db down');
+    return staff.has(id);
+  };
+  const gate = createStaffLookup({ lookup, now: () => t, ttlMs: 60_000 });
+  assert.equal(STAFF_CACHE_MS, 60_000);
+  assert.equal(await gate.isStaff('not-a-uuid'), false);
+  assert.equal(hits, 0);
+  assert.equal(await gate.isStaff(CAL), true);
+  assert.equal(await gate.isStaff(CAL.toUpperCase()), true);
+  assert.equal(hits, 1);
+  assert.equal(gate.peek(CAL), true);
+  assert.equal(await gate.isStaff(ANN), false);
+  assert.equal(hits, 2);
+  assert.equal(await gate.isStaff(BEA), false);
+  assert.equal(hits, 3);
+  assert.equal(gate.peek(BEA), false);
+  t += 59_000;
+  assert.equal(await gate.isStaff(CAL), true);
+  assert.equal(hits, 3);
+  t += 2_000;
+  assert.equal(gate.peek(CAL), false);
+  assert.equal(await gate.isStaff(CAL), true);
+  assert.equal(hits, 4);
 });
 
 test('FIFO order, one spot per account, and reconnect does not jump', () => {
@@ -93,12 +115,12 @@ test('staff skip the cap and occupied count', () => {
   players.set('u_ann', { id: 'u_ann', userId: ANN, authed: true });
   const q = createJoinQueue({
     maxPlayers: 1,
-    env: { STAFF_USER_IDS: CAL },
+    isStaff: (id) => id === CAL,
   });
   assert.equal(q.isStaff(CAL), true);
   assert.equal(q.occupied(players), 1);
   assert.equal(q.hasRoom(players), false);
-  players.set('u_cal', { id: 'u_cal', userId: CAL, authed: true });
+  players.set('u_cal', { id: 'u_cal', userId: CAL, authed: true, staff: true });
   assert.equal(q.occupied(players), 1);
   assert.equal(q.hasRoom(players), false);
 });

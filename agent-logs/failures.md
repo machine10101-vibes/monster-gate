@@ -1,5 +1,16 @@
 # Verification failures
 
+## 2026-12-08 UTC — join queue, iteration 3 (support_staff)
+
+- Timestamp: 2026-12-08T12:50Z
+- Task: #498 switch isStaff to public.support_staff
+- Iteration: 3
+- Attempted approach: mock supabase client with `maybeSingle` as an arrow function using `this.id` set in `eq`
+- Exact error: `false !== true` in `supabase adapter looks up support_staff by user_id`
+- Root cause: the arrow `maybeSingle` closed over the client `this`, not the query object, so `this.id` was undefined.
+- Retry reason: keep the query on a local `q` object.
+- Outcome: focused tests 39/39 after keeping the query on a local `q` object
+
 ## 2026-12-08 UTC — character create name UI
 
 - Timestamp: 2026-12-08T10:33Z

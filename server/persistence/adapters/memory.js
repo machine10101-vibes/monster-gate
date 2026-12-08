@@ -322,6 +322,11 @@ export function createMemoryAdapter() {
       writes += 1;
       return { ok: true, userId: id, otherUserId: other };
     },
+
+    async isSupportStaff(userId) {
+      requireUserId(userId);
+      return false;
+    },
   };
 
   function resolveHunter(toUserIdOrName) {

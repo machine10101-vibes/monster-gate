@@ -3,9 +3,7 @@
  * branches can rebase without fighting a large hello() diff.
  *
  * Cap is WORLD_MAX_PLAYERS (default 40 on a Render Starter instance).
- * Staff skip the queue and do not occupy a cap slot.
- *
- * TODO: switch isStaff() to a `support_staff` Supabase table (arrives with PR #488).
+ * Staff skip the queue and do not occupy a cap slot (`public.support_staff`).
  */
 
 export const DEFAULT_WORLD_MAX_PLAYERS = 40;
@@ -16,6 +14,7 @@ export const DEFAULT_MAX_CONN_PER_IP = 4;
 export const IDLE_WARNING_LEAD_MS = 60_000;
 export const QUEUE_STATUS_THROTTLE_MS = 5_000;
 export const ETA_OPEN_SAMPLES = 9;
+export const STAFF_CACHE_MS = 60_000;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const IDLE_IGNORE = new Set(['ping', 'pong', 'hello', 'queue_leave', 'queue_status']);
@@ -95,26 +94,64 @@ export function createConnTracker({ maxPerIp = DEFAULT_MAX_CONN_PER_IP } = {}) {
   return { maxPerIp, count, add, remove, allowed };
 }
 
-export function parseStaffUserIds(raw) {
-  const ids = new Set();
-  for (const part of String(raw || '').split(',')) {
-    const id = part.trim().toLowerCase();
-    if (UUID_RE.test(id)) ids.add(id);
-  }
-  return ids;
+function staffUserId(userId) {
+  const id = String(userId || '').trim().toLowerCase();
+  return UUID_RE.test(id) ? id : '';
 }
 
 /**
  * Staff/support accounts skip the join queue and do not count against WORLD_MAX_PLAYERS.
- * For now this is an env allowlist (`STAFF_USER_IDS`, comma-separated uuids).
- * TODO: replace the allowlist with a lookup against public.support_staff
- * (the table arrives with PR #488). Keep this function as the single gate.
+ * Live worlds look up `public.support_staff` through the persistence adapter
+ * (Supabase service-role client). Results are cached ~60s. Lookup errors fail
+ * closed (not staff). `peek` is the sync gate occupied()/hasRoom() use after a
+ * hello has already resolved `isStaff`.
  */
-export function isStaff(userId, env = process.env, allowlist) {
-  const id = String(userId || '').trim().toLowerCase();
-  if (!UUID_RE.test(id)) return false;
-  const ids = allowlist || parseStaffUserIds(env?.STAFF_USER_IDS);
-  return ids.has(id);
+export function createStaffLookup(opts = {}) {
+  const now = opts.now || (() => Date.now());
+  const ttlMs = opts.ttlMs != null ? Math.max(0, Math.floor(Number(opts.ttlMs))) : STAFF_CACHE_MS;
+  const lookup = typeof opts.lookup === 'function' ? opts.lookup : null;
+  const cache = new Map();
+  const inflight = new Map();
+
+  function peek(userId) {
+    const id = staffUserId(userId);
+    if (!id) return false;
+    const hit = cache.get(id);
+    if (!hit) return false;
+    if (ttlMs && now() - hit.at >= ttlMs) {
+      cache.delete(id);
+      return false;
+    }
+    return hit.staff;
+  }
+
+  async function query(id) {
+    if (!lookup) {
+      cache.set(id, { staff: false, at: now() });
+      return false;
+    }
+    try {
+      const staff = !!(await lookup(id));
+      cache.set(id, { staff, at: now() });
+      return staff;
+    } catch {
+      cache.set(id, { staff: false, at: now() });
+      return false;
+    }
+  }
+
+  async function isStaff(userId) {
+    const id = staffUserId(userId);
+    if (!id) return false;
+    const hit = cache.get(id);
+    if (hit && (!ttlMs || now() - hit.at < ttlMs)) return hit.staff;
+    if (inflight.has(id)) return inflight.get(id);
+    const pending = query(id).finally(() => inflight.delete(id));
+    inflight.set(id, pending);
+    return pending;
+  }
+
+  return { isStaff, peek, cache, ttlMs };
 }
 
 /** Heartbeats do not count; standing still does not count. */
@@ -135,10 +172,7 @@ export function isMeaningfulInput(msg, session) {
 export function createJoinQueue(opts = {}) {
   const env = opts.env || process.env;
   const now = opts.now || (() => Date.now());
-  const staffIds = opts.staffIds || parseStaffUserIds(env?.STAFF_USER_IDS);
-  const staffFn = typeof opts.isStaff === 'function'
-    ? opts.isStaff
-    : (userId) => isStaff(userId, env, staffIds);
+  const staffFn = typeof opts.isStaff === 'function' ? opts.isStaff : () => false;
   const maxPlayers = parseWorldMaxPlayers(env, opts.maxPlayers);
   const graceMs = parseQueueGraceMs(env, opts.graceMs);
   const idleKickMs = parseIdleKickMs(env, opts.idleKickMs);
@@ -165,7 +199,7 @@ export function createJoinQueue(opts = {}) {
     let n = pending.size;
     if (players) {
       for (const p of players.values()) {
-        if (!p || p.gone || p.queued) continue;
+        if (!p || p.gone || p.queued || p.staff) continue;
         if (staff(p.userId)) continue;
         n += 1;
       }

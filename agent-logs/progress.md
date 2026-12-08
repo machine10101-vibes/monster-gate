@@ -41,6 +41,12 @@ Client-only companion to Dev #2 PR #491 (`create_character` RPC, service_role on
 
 Critic (this task's test miss): tests that lock player-facing copy should import `CHARACTER_CREATE_COPY` (or assert the constant key) instead of grepping a source file for the sentence, so MG Social can swap placeholders without a red suite.
 
+## 2026-12-08 UTC — Join queue staff lookup on #498
+
+- Rebased `mg-servers/join-queue` onto latest `main` (`efd3e0b8`, includes #488 / `support_staff`).
+- `isStaff(userId)` looks up `public.support_staff` through `persist.isSupportStaff` (Supabase service-role client). Cached ~60s. Errors fail closed (not staff). `STAFF_USER_IDS` env allowlist removed.
+- Verification: `npm test` 1637/1637, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `npm run ci:server` ok. Not merged.
+
 ## 2026-12-08 UTC — Join queue security follow-up on #498
 
 - Old clients (no `hello.caps`) get join-time `error` `zone_full` while queued so the Gate-is-full retry card still shows. One spot per account, including grace. TODO in PROTOCOL.md to drop this once the queue screen is live.

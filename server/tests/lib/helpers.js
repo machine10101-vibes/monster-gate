@@ -51,6 +51,9 @@ export async function startWorld(extra = {}) {
     idleWarningMs: extra.idleWarningMs,
     queueStatusThrottleMs: extra.queueStatusThrottleMs,
     maxConnPerIp: extra.maxConnPerIp ?? 0,
+    isStaff: extra.isStaff,
+    staffLookup: extra.staffLookup,
+    staffCacheMs: extra.staffCacheMs,
   });
   srv.url = `ws://127.0.0.1:${srv.port}`;
   return srv;

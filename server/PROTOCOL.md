@@ -11,7 +11,7 @@ JSON WebSocket messages for the authoritative World 1 server (`server/`) and the
 | **AOI** | same realm (over / cave) and within **96** world units. Pose broadcasts never go past this radius. |
 | **Deltas** | only changed, quantized fields (`x,z` to 0.1). Clients must merge patches onto the last known player. |
 | **Zone cap** | `ZONE_CAP` (default **150**) hunters per place name. Further joins get `error` `zone_full`. `0` means no cap. |
-| **World cap** | `WORLD_MAX_PLAYERS` (default **40**) concurrent hunters on this process. Further joins are queued, not refused. `0` means no cap. Staff (`STAFF_USER_IDS`) skip the queue and do not occupy a cap slot. |
+| **World cap** | `WORLD_MAX_PLAYERS` (default **40**) concurrent hunters on this process. Further joins are queued, not refused. `0` means no cap. Rows in `public.support_staff` skip the queue and do not occupy a cap slot. |
 | **Auth** | required. A verified Supabase access token on `hello`. Guests are rejected and stay offline / solo. |
 | **Appearance** | `armor`, `held` (from saved `weapon`), and `look` are taken from the character row. Client values are ignored. `debug` / `unlock` flags are rejected (`error` `debug`). |
 
@@ -67,7 +67,7 @@ If a queued hunter disconnects, their place is held for `QUEUE_GRACE_MS` (defaul
 
 `hello` may advertise `caps: ["queue", "idle"]`. Unknown caps are ignored. Current `src/net/mmo.js` always sends both.
 
-Staff/support accounts listed in `STAFF_USER_IDS` (comma-separated auth uuids, empty by default) skip the queue and do not count against the cap. `isStaff(userId)` is the single gate; TODO: switch it to a `support_staff` Supabase table (arrives with PR #488).
+Staff/support accounts in `public.support_staff` skip the queue and do not count against the cap. World 1 looks the row up on `hello` through the existing Supabase service-role client (`persist.isSupportStaff` → `support_staff.user_id`). Results are cached about **60 seconds**. A lookup error fails closed: the hunter is treated as not staff. `isStaff(userId)` remains the single gate.
 
 In-world hunters who advertise `idle` and send no meaningful input (heartbeats and standing-still `move` frames do not count) for `IDLE_KICK_MS` (default **15 minutes**) are kicked after an `idle_warning` about **60 seconds** before, so a cap slot can free. Clients that do not advertise `idle` are not idle-kicked (`IDLE_KICK_LEGACY_MS`, default **0** = disabled).
 
@@ -501,7 +501,7 @@ Storage: apply `supabase/migrations/20261127124717_gilantre_exchange.sql` then `
 | Idle kick | `IDLE_KICK_MS` default 900000 (15 min) of no meaningful input; `idle_warning` ~60 s before. Requires `hello.caps` to include `idle`. |
 | Legacy idle | `IDLE_KICK_LEGACY_MS` default 0 (disabled) for clients that do not advertise `idle` |
 | Per-IP sockets | `MAX_CONN_PER_IP` default 4, including queued and pre-hello sockets. `0` disables. |
-| Staff | `STAFF_USER_IDS` comma-separated uuids; skip the queue and do not occupy a cap slot |
+| Staff | `public.support_staff` via the service-role client; cached ~60 s; lookup errors are not staff |
 | Frame | max 8 KiB; larger frames close the socket with 1009 |
 | Pre-auth | 2 messages / s, burst 5, before a successful `hello`; excess is `error` `rate` and close 1008 |
 | Move | 12 messages / s; 16 u/s clamp; 40 u teleport reject (unchanged after auth) |

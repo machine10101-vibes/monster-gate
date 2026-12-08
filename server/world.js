@@ -34,7 +34,7 @@ import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN
 import { WorldTrade } from './trade.js';
 import { WorldMarket } from './market.js';
 import { WorldGround } from './ground.js';
-import { createJoinQueue, createConnTracker, clientIp, isMeaningfulInput, parseMaxConnPerIp } from './queue.js';
+import { createJoinQueue, createConnTracker, createStaffLookup, clientIp, isMeaningfulInput, parseMaxConnPerIp } from './queue.js';
 import { GIANT_BUDGE_COOLDOWN, GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS, GIANT_BUDGE_STATES, giantSkillHits, pickGiantSkill } from '../src/data/giantBudge.js';
 import { BUDGE_NEST } from '../src/data/budgeNest.js';
 import { VARKARN_COOLDOWN, VARKARN_RAGE, VARKARN_REGROW, VARKARN_SKILLS, VARKARN_STATES, varkarnSkillHits, pickVarkarnSkill } from '../src/data/varkarn.js';
@@ -348,6 +348,13 @@ export class World {
     this.trade = new WorldTrade(this);
     // Items dropped from bags: one list for the whole world (server/ground.js).
     this.ground = new WorldGround(this);
+    this.staffLookup = opts.staffLookup || createStaffLookup({
+      now: this.now,
+      ttlMs: opts.staffCacheMs,
+      lookup: typeof opts.isStaff === 'function'
+        ? opts.isStaff
+        : (userId) => this.persist?.isSupportStaff?.(userId),
+    });
     this.joinQueue = opts.joinQueue || createJoinQueue({
       env: this.env,
       now: this.now,
@@ -357,6 +364,7 @@ export class World {
       idleKickLegacyMs: opts.idleKickLegacyMs,
       idleWarningMs: opts.idleWarningMs,
       statusThrottleMs: opts.queueStatusThrottleMs,
+      isStaff: (userId) => this.staffLookup.peek(userId),
       onStatus: (session, payload) => {
         if (session?.ws) send(session.ws, TYPES.queue_status, payload);
       },
@@ -474,6 +482,7 @@ export class World {
       limiter: createLimiter(this.now),
       preAuth: createBucket(PRE_AUTH_PER_SEC, PRE_AUTH_BURST, this.now),
       authed: false,
+      staff: false,
       caps: { queue: false, idle: false },
     };
     this.conns.add(session);
@@ -642,6 +651,8 @@ export class World {
     if (session.helloTimer) clearTimeout(session.helloTimer);
     if (session.gone || session.ws.readyState !== WebSocket.OPEN) return;
     session.caps = hello.caps || { queue: false, idle: false };
+    const staff = await this.staffLookup.isStaff(ident.userId);
+    session.staff = staff;
 
     const existing = this.byUser.get(ident.userId);
     // A device that was logged out by a newer login reconnects on its own with its old resume token (older game
@@ -669,10 +680,9 @@ export class World {
         send(previous.ws, errorFrame('replaced', 'Your hunter signed in from another tab or device.'));
         closeWith(previous.ws, CLOSE_POLICY, 'Replaced');
       }
-      const staffResume = this.joinQueue.isStaff(ident.userId);
-      if (staffResume || this.joinQueue.hasRoom(this.players)) {
+      if (staff || this.joinQueue.hasRoom(this.players)) {
         this.joinQueue.remove(queued);
-        if (!staffResume) this.joinQueue.reserve(ident.userId);
+        if (!staff) this.joinQueue.reserve(ident.userId);
         if (session.caps.queue) send(session.ws, TYPES.queue_admitted, {});
         try {
           await this.admit(session, hello, ident);
@@ -687,7 +697,6 @@ export class World {
       return;
     }
 
-    const staff = this.joinQueue.isStaff(ident.userId);
     if (!staff && !this.joinQueue.hasRoom(this.players)) {
       const row = this.joinQueue.enqueue(session, hello, ident);
       this.joinQueue.pushStatus(row, true);
@@ -884,7 +893,7 @@ export class World {
           const session = row.session;
           const ident = row.ident;
           if (session.gone || session.ws.readyState !== WebSocket.OPEN) continue;
-          if (!this.joinQueue.isStaff(ident.userId)) this.joinQueue.reserve(ident.userId);
+          if (!session.staff) this.joinQueue.reserve(ident.userId);
           session.queued = false;
           send(session.ws, TYPES.queue_admitted, {});
           try {
@@ -1825,7 +1834,7 @@ export class World {
     session.gone = true;
     if (session.helloTimer) clearTimeout(session.helloTimer);
     if (session.authed && session.id) {
-      const occupiedSlot = this.players.get(session.id) === session && !this.joinQueue.isStaff(session.userId);
+      const occupiedSlot = this.players.get(session.id) === session && !session.staff;
       this.players.delete(session.id);
       if (this.byUser.get(session.userId) === session) this.byUser.delete(session.userId);
       this.dirty.delete(session.id);
@@ -2560,6 +2569,9 @@ export async function createWorldServer(options = {}) {
     idleWarningMs: options.idleWarningMs,
     queueStatusThrottleMs: options.queueStatusThrottleMs,
     maxConnPerIp: options.maxConnPerIp,
+    isStaff: options.isStaff,
+    staffLookup: options.staffLookup,
+    staffCacheMs: options.staffCacheMs,
   });
   const allowed = options.allowedOrigins || parseOrigins(world.env);
   const server = http.createServer((req, res) => {
