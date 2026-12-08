@@ -6069,7 +6069,12 @@ html:has(#panel:not(.hidden)) #debug-badge {
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
 }
 .cs-roll:hover::before { background-color: #fff; }
-#charselect .cs-name-block .cs-error { min-height: 1.1em; margin: 4px 0 0; font-size: 13px; }
+#charselect .cs-name-block .cs-error { min-height: 1.1em; margin: 4px 0 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+#charselect .cs-form-foot .cs-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
 
 #charselect .cs-form-foot {
   position: static;

@@ -1,5 +1,19 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Character create name UI (#491 companion)
+
+Client-only companion to Dev #2 PR #491 (`create_character` RPC, service_role only). This branch does not edit `server/` or #491.
+
+- Character create validates the hunter name before submit: 2–14 characters, `^[A-Za-z][A-Za-z' -]*$`, reserved whole names `admin` / `support` / `gm` / `moderator` (case-insensitive). Inline error in `#cs-form-error`; Create Hunter stays disabled while invalid.
+- Friendly messages for `slot_limit`, `name_taken`, and `name_invalid` live in `src/content/characterCreate.js` as `[placeholder]` copy for MG Social.
+- The browser still does not insert into `public.characters`. Local `roster.create` writes the account cloud save only. World 1 still inserts through `server/persistence/adapters/supabase.js` (`persist.createCharacter`). Flagged, not removed, until MG Servers wires the RPC.
+- Phone: 16px name field, 44px submit, wrapping error, safe-area footer. Fixture screenshot at 390×844.
+- Pending tab-close save (already on #493, `cursor/pending-tab-save-1dc7`): `writePendingSave` payload is `{ data, at, buildId, baseRevision, baseSavedAt }`. Confirmed on that branch; not mixed into this PR.
+- Verification: `npm test` 1539/1539, `npm run build` ok. Smoke not re-run (no movement / attack / evade / village change).
+- Not published. Please do not merge yet.
+
+Critic (this task's test miss): tests that lock player-facing copy should import `CHARACTER_CREATE_COPY` (or assert the constant key) instead of grepping a source file for the sentence, so MG Social can swap placeholders without a red suite.
+
 ## 2026-12-08 UTC — World 1 is full screen
 
 - Join-time `zone_full` paints `error`/`zone_full` instead of a toast + offline dispose, so the hold card can show.
