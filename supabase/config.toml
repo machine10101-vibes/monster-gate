@@ -465,3 +465,11 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/membership/deno.json"
 entrypoint = "./functions/membership/index.ts"
+
+[functions.support]
+enabled = true
+# The browser sends the publishable key as the bearer, same as membership.
+# The player's access token is in the body (and Authorization), and writes go through SQL.
+verify_jwt = false
+import_map = "./functions/support/deno.json"
+entrypoint = "./functions/support/index.ts"
