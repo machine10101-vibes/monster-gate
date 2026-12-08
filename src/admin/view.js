@@ -367,7 +367,7 @@ const BRAND = (() => {
   const base = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
   return `${base.endsWith('/') ? base : `${base}/`}brand/`;
 })();
-const TOKEN_LOGOS = { KLV: KLV_LOGO, CRO: `${BRAND}cro-logo.png`, SOL: `${BRAND}sol-logo.png` };
+const TOKEN_LOGOS = { KLV: KLV_LOGO, CRO: `${BRAND}cro-logo.png`, SOL: `${BRAND}sol-logo.png`, DASH: `${BRAND}dash-logo.png` };
 const tokenImg = (symbol, cls = 'klv-logo xs') => (TOKEN_LOGOS[symbol]
   ? `<img class="${cls}" src="${TOKEN_LOGOS[symbol]}" alt="${esc(symbol)}" width="28" height="28" decoding="async" />`
   : '');
@@ -395,7 +395,7 @@ function moneyCard(label, amount, hint) {
   </button>`;
 }
 
-/** Subscription tracker cards: Gate Passes active and ended, all sales in dollars, and each token (KLV, CRO, SOL). */
+/** Subscription tracker cards: Gate Passes active and ended, all sales in dollars, and each token (KLV, CRO, SOL, DASH). */
 export function subscriptionCards(sub) {
   if (!sub) return '';
   const tokens = Object.values(sub.chains || {}).map(tokenCard).join('');
@@ -422,7 +422,7 @@ export function purchaseLogHtml(sub) {
     <div class="table-wrap"><table class="hunters purchase-table"><thead><tr>
       <th>When</th><th>Bought</th><th>Paid</th><th>Account</th><th>Transaction</th>
     </tr></thead><tbody>${rows || '<tr><td colspan="5" class="empty">No purchases yet.</td></tr>'}</tbody></table></div>
-    <p class="empty">Gate Pass terms and character slots paid in KLV, CRO or SOL, verified on-chain. The dollar price is the one quoted at checkout. Open a transaction to see it on the token's explorer.</p>
+    <p class="empty">Gate Pass terms and character slots paid in KLV, CRO, SOL or DASH, verified on-chain. The dollar price is the one quoted at checkout. Open a transaction to see it on the token's explorer.</p>
   </section>`;
 }
 
@@ -478,7 +478,7 @@ export function subscriptionsHtml(ui) {
     ${referralPayoutsHtml(sub.referralPayouts)}`;
 }
 
-/** Totals for every payment token (KLV, CRO, SOL). */
+/** Totals for every payment token (KLV, CRO, SOL, DASH). */
 function tokenTotalsHtml(sub) {
   if (!sub.chains) return '';
   const rows = Object.values(sub.chains).map((c) => `<div><dt>${tokenImg(c.symbol)}${esc(c.symbol)}</dt><dd>${esc(c.total)} ${esc(c.symbol)} total (${esc(usd(c.usd))}) · ${esc(c.month)} this month (${esc(usd(c.usdMonth))}) · ${esc(plural(c.payments, 'payment'))}</dd></div>`).join('');

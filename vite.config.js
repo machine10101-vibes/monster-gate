@@ -114,7 +114,11 @@ export default defineConfig({
     target: 'es2020',
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
-      input: [resolve(rootDir, 'index.html'), resolve(rootDir, 'admin.html')],
+      input: [
+        resolve(rootDir, 'index.html'),
+        resolve(rootDir, 'admin.html'),
+        resolve(rootDir, 'reset-password/index.html'),
+      ],
     },
   },
   server: { port: 5173 },

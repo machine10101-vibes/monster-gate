@@ -1,5 +1,6 @@
 /**
- * Gate Pass payment chains: KLV (Klever), CRO (Cronos EVM) and SOL (Solana).
+ * Gate Pass payment chains: KLV (Klever), CRO (Cronos EVM), SOL (Solana) and DASH (Dash, paid from the DashPay
+ * mobile wallet).
  *
  * Pure helpers shared by the membership edge function and the tests. Nothing here touches the network:
  * the edge function fetches prices and transactions and hands the JSON to these functions to read.
@@ -7,6 +8,11 @@
  * CRO and SOL payments carry the quote id on-chain ("MG-GATEPASS:<quote uuid>") — in the EVM transaction's
  * data field on Cronos and in a Memo instruction on Solana. The server only accepts a transfer whose memo
  * names a quote of the signed-in account, so a payment can never be claimed by another account.
+ *
+ * DASH has no memo a phone wallet can fill in, so each DASH quote gets an amount no other open quote has: the
+ * price rounded up to 0.00001 DASH plus a 1–999 duff tag. A transfer pays a quote when one of its outputs sends
+ * exactly that amount to the vault inside the quote window. The server only ever matches a transfer against the
+ * signed-in account's own quotes, and never hands out an amount another open quote already holds.
  */
 export const PAY_CHAINS = Object.freeze({
   klv: Object.freeze({
@@ -24,6 +30,11 @@ export const PAY_CHAINS = Object.freeze({
     receiver: '6dmC3FVKFiqFjJNmo5oSHwBdKtk7Jbr46B7rFaB63hkM',
     explorer: 'https://solscan.io/tx/',
   }),
+  dash: Object.freeze({
+    id: 'dash', symbol: 'DASH', name: 'Dash', decimals: 8,
+    receiver: 'XngU8J2RAvixmeNkdFcDLJ9SjPPkR9W9mB',
+    explorer: 'https://insight.dash.org/insight/tx/',
+  }),
 });
 
 export const MEMO_PREFIX = 'MG-GATEPASS:';
@@ -40,6 +51,11 @@ export const EVM_ADDRESS = /^0x[0-9a-f]{40}$/;
 export const EVM_HASH = /^0x[0-9a-f]{64}$/;
 export const SOL_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 export const SOL_SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
+/** Dash mainnet pay-to-pubkey-hash (X…) and pay-to-script-hash (7…) addresses. */
+export const DASH_ADDRESS = /^[X7][1-9A-HJ-NP-Za-km-z]{33}$/;
+export const DASH_TXID = /^[0-9a-f]{64}$/;
+/** DASH quote amounts are rounded up to 1000 duffs (0.00001 DASH); the last three digits are the quote's tag. */
+export const DASH_TAG_STEP = 1000n;
 
 export function chainFor(id) {
   return PAY_CHAINS[String(id || 'klv').toLowerCase()] || null;
@@ -54,6 +70,7 @@ export function normalizePayer(chain, address) {
   }
   if (chain === 'sol') return SOL_ADDRESS.test(text) ? text : '';
   if (chain === 'klv') return /^klv1[02-9ac-hj-np-z]{58}$/.test(text) ? text : '';
+  if (chain === 'dash') return DASH_ADDRESS.test(text) ? text : '';
   return '';
 }
 
@@ -66,6 +83,7 @@ export function normalizeTxId(chain, value) {
     return EVM_HASH.test(withPrefix) ? withPrefix : '';
   }
   if (chain === 'sol') return SOL_SIGNATURE.test(text) ? text : '';
+  if (chain === 'dash') return DASH_TXID.test(text.toLowerCase()) ? text.toLowerCase() : '';
   const lower = text.toLowerCase();
   return /^[0-9a-f]{64}$/.test(lower) ? lower : '';
 }
@@ -157,7 +175,53 @@ export function parseCryptoComTicker(json, instrument, now = Date.now()) {
   return { price, sourceTime: new Date(Number.isFinite(at) ? at : now).toISOString(), source: 'Crypto.com' };
 }
 
-/** Coinbase spot price → { price } (fallback source for SOL). */
+/**
+ * DASH amount for a USD total: rounded UP to 0.00001 DASH, plus `tag` duffs (1–999) so that no two open quotes
+ * ask for the same amount. Always at least the plan price.
+ */
+export function dashQuoteAtomic(usd, price, tag) {
+  const t = BigInt(tag);
+  if (t < 1n || t >= DASH_TAG_STEP) throw new Error('invalid dash tag');
+  const u = Number(usd);
+  const p = Number(price);
+  if (!Number.isFinite(u) || !Number.isFinite(p) || u <= 0 || p <= 0) throw new Error('invalid quote inputs');
+  const steps = BigInt(Math.ceil((u / p) * 1e5));
+  if (steps <= 0n) throw new Error('invalid quote amount');
+  return steps * DASH_TAG_STEP + t;
+}
+
+/** Pick a 1–999 duff tag whose amount no open quote holds. `taken` is a Set of amount strings; '' if all are taken. */
+export function pickDashTag(usd, price, taken, random = Math.random) {
+  const start = 1 + Math.floor(random() * 999);
+  for (let i = 0; i < 999; i++) {
+    const tag = ((start - 1 + i) % 999) + 1;
+    if (!taken.has(dashQuoteAtomic(usd, price, tag).toString())) return tag;
+  }
+  return 0;
+}
+
+/** A DASH payment link for DashPay and other Dash wallets (BIP21 style): dash:<address>?amount=<DASH>. */
+export function dashPaymentUri(address, atomic) {
+  return `dash:${address}?amount=${decimalUnits(atomic, 8, 8)}`;
+}
+
+/** "0.12345678" (DASH, as Insight prints vout values) → duffs as BigInt; null when it is not a plain amount. */
+export function dashToDuffs(value) {
+  const text = typeof value === 'number' ? value.toFixed(8) : String(value ?? '').trim();
+  const match = /^(\d{1,12})(?:\.(\d{1,8}))?$/.exec(text);
+  if (!match) return null;
+  return BigInt(match[1]) * 100_000_000n + BigInt((match[2] || '').padEnd(8, '0'));
+}
+
+/** Kraken public ticker → { price } (fallback source for DASH). */
+export function parseKrakenTicker(json, pair, now = Date.now()) {
+  const row = json?.result?.[pair];
+  const price = Number(row?.c?.[0]);
+  if (!Array.isArray(json?.error) || json.error.length || !Number.isFinite(price) || price <= 0) return null;
+  return { price, sourceTime: new Date(now).toISOString(), source: 'Kraken' };
+}
+
+/** Coinbase spot price → { price } (fallback source for SOL, first source for DASH). */
 export function parseCoinbaseSpot(json, now = Date.now()) {
   const price = Number(json?.data?.amount);
   if (!Number.isFinite(price) || price <= 0) return null;
@@ -233,6 +297,62 @@ export function readSolanaTransfer(result, signature, receiver = PAY_CHAINS.sol.
   const txMillis = Number(result.blockTime) * 1000;
   if (!Number.isFinite(txMillis) || txMillis <= 0) return { pending: true };
   return { payer, amount, quoteId, txMillis, hash: signature };
+}
+
+/**
+ * Read a Dash transaction from the Insight API (insight.dash.org/insight-api/tx/<txid>, or one entry of
+ * /txs?address=). Returns { pending: true } until it is InstantSend-locked or mined, { error } when it never pays
+ * the vault, or { amounts, payer, txMillis, hash } where amounts are the duff values of each output to the vault.
+ */
+export function readDashTransfer(tx, txid, receiver = PAY_CHAINS.dash.receiver) {
+  if (!tx) return { pending: true };
+  if (String(tx.txid || '').toLowerCase() !== txid) return { error: 'The transaction id does not match.' };
+  const amounts = [];
+  for (const out of Array.isArray(tx.vout) ? tx.vout : []) {
+    const to = out?.scriptPubKey?.addresses;
+    if (!Array.isArray(to) || to.length !== 1 || to[0] !== receiver) continue;
+    const duffs = dashToDuffs(out.value);
+    if (duffs && duffs > 0n) amounts.push(duffs);
+  }
+  if (!amounts.length) return { error: 'This transaction did not send DASH to the Monster Gate vault.' };
+  const settled = tx.txlock === true || Number(tx.confirmations) >= 1;
+  if (!settled) return { pending: true };
+  const txMillis = Number(tx.time || tx.blocktime) * 1000;
+  if (!Number.isFinite(txMillis) || txMillis <= 0) return { pending: true };
+  const payer = String(tx.vin?.[0]?.addr || '');
+  return { amounts, payer: DASH_ADDRESS.test(payer) ? payer : '', txMillis, hash: txid };
+}
+
+/**
+ * Blockchair's view of one Dash transaction: is it InstantSend-locked (or mined), and when was it first seen?
+ * Insight's `txlock` misses today's InstantSend locks, so this is how a payment is accepted within seconds.
+ * Returns null when the answer does not describe `txid`.
+ */
+export function readBlockchairDashLock(json, txid) {
+  const entry = json?.data?.[txid];
+  const tx = entry?.transaction;
+  if (!tx || String(tx.hash || '').toLowerCase() !== txid) return null;
+  const mined = Number(tx.block_id) >= 0;
+  const seen = Date.parse(String(tx.time || '').replace(' ', 'T') + 'Z');
+  return { locked: tx.is_instant_lock === true || mined, millis: Number.isFinite(seen) && seen > 0 ? seen : null };
+}
+
+/** Mark an Insight transaction as settled from a Blockchair lock (see readBlockchairDashLock). */
+export function withDashLock(tx, lock) {
+  if (!tx || !lock?.locked) return tx;
+  return { ...tx, txlock: true, ...(lock.millis ? { time: Math.floor(lock.millis / 1000) } : {}) };
+}
+
+/** Does a Dash transfer pay this DASH quote? One output must send exactly the quoted amount inside the window. */
+export function dashTransferPaysQuote(transfer, quote, now = Date.now()) {
+  if (!transfer || transfer.error || transfer.pending) return { ok: false, reason: transfer?.error || 'pending' };
+  if (!quote || quote.chain !== 'dash') return { ok: false, reason: 'This payment reference does not belong to your account.' };
+  const want = toBig(quote.amount_atomic);
+  if (want <= 0n || !transfer.amounts.some((a) => a === want)) {
+    return { ok: false, reason: 'This transaction does not send the exact DASH amount of your quote.' };
+  }
+  if (!inWindow(transfer.txMillis, quote, now)) return { ok: false, reason: 'The payment was sent outside the quote window. Contact support with the transaction id.' };
+  return { ok: true, amount: want };
 }
 
 /**

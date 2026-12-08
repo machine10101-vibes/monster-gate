@@ -9,6 +9,7 @@
 import { OVERWORLD_POSTS } from './overworld-posts.js';
 import { cleanZone, cleanLook } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
+import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
 import { FISHING_CHARTER, CHARTER_FISH_SPOTS, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TOWN_RETURN } from '../src/data/portals.js';
@@ -293,6 +294,7 @@ export function persistStateFromSession(session) {
       rating: session.pvpRating || 1000,
       wins: session.pvpWins || 0,
       losses: session.pvpLosses || 0,
+      log: normalizePvpLog(session.pvpLog),
     },
     hunter: standingHunter(session, realm),
   };

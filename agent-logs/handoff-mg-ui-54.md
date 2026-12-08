@@ -1,0 +1,21 @@
+# Task handoff template
+
+- Task ID / branch: MG-UI-54 / `mg-dev2/password-reset`
+- Iteration (1–6): 1
+- Designer spec and acceptance criteria:
+  - Forgot password on the email sign-in screen; one generic sent message; 60s cooldown plus per-email localStorage cap.
+  - Reset URL constant `https://monstergate.online/reset-password`, served as `reset-password/index.html` on GitHub Pages.
+  - Recovery session / PASSWORD_RECOVERY, new password matching 8–72 sign-up rules, updateUser, sign out other sessions, return to sign-in with success copy.
+  - Expired links can request a new email. No production Auth settings changed. Project `xkytkzspqyqjpjsuscbb` only.
+- Implementer changes and commit: password reset client flow, dedicated Pages route, tests. Commit on this branch after verification.
+- Tester commands, results and evidence:
+  - `npm test` 1538/1538 pass
+  - `npm run build` ok (`dist/reset-password/index.html` emitted)
+  - `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz)
+  - Vite preview: `/reset-password/` 200 reset page; bare `/reset-password` is redirected by the game to the trailing-slash route so hash tokens are kept
+  - No browser click-through of the live email link (needs Brandon's Redirect URL approval)
+- Failures and retry reason: first source assertion matched all of `src/main.js` and dumped the file; switched to `getElementById('account-forgot')`.
+- Critic proposal (optional): source tests that read `src/main.js` should match a unique call (`getElementById('…')`) rather than a bare `id="…"` string, so a failure does not print the whole hunt bundle.
+- Risk classification: Auth / player accounts. Human approval required. Do not merge. Do not change production Supabase settings from this session.
+- Human approval / decision: pending. Brandon must add the Redirect URL and review email template / rate limit / Site URL (see PR).
+- Deployment status: not published. PR against main only.

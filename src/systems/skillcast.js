@@ -43,6 +43,12 @@ export function petStatus(game) {
   return { mode: st.petMode, life: st.wolf.life, skillCd: Math.max(0, st.petCd), skillMax: cd, skillName: pet.pounce.name, kind: pet.id, petName: pet.name };
 }
 
+/** The companion's stance (kept while no pet is out, so the Pet tab can show and change it). */
+export function petMode(game) {
+  const m = world(game).petMode;
+  return PET_MODES.includes(m) ? m : 'aggressive';
+}
+
 export function setPetMode(game, mode) {
   if (!PET_MODES.includes(mode)) return false;
   const st = world(game);
