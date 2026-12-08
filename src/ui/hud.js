@@ -25,6 +25,8 @@ import { mountBag } from './bag.js';
 import { mountStorage } from './storage.js';
 import { flushThumbs, renderThumb, renderThumbNow } from './catalog.js';
 import { mountSpellbook } from './spellbook.js';
+import { mountPvp } from './pvp.js';
+import { mountPet } from './pet.js';
 import { mountPortalList, mountTeleport } from './teleport.js';
 import { mountCarve, mountSmithy } from './smithy.js';
 import { mountFletching } from './fletching.js';
@@ -923,7 +925,7 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
     card?.classList.toggle('game-menu', name === 'settings');
@@ -1347,6 +1349,12 @@ export class HUD {
       const t = options.trainer || game.trainerOpen || {};
       title.textContent = t.stable ? 'Trainer & Stable' : 'Class Trainer';
       this.cleanup = mountTrainer(body, game, t);
+    } else if (name === 'pvp') {
+      title.textContent = 'PvP · Arena Standing';
+      this.cleanup = mountPvp(body, game);
+    } else if (name === 'pet') {
+      title.textContent = 'Pet';
+      this.cleanup = mountPet(body, game);
     } else if (name === 'skills') {
       title.textContent = 'Talent Tree';
       this.cleanup = mountSkillTree(body, game);

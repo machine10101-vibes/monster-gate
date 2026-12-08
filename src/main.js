@@ -136,6 +136,14 @@ import {
   SESSION_TAKEN,
   signInAccount,
 } from './wallet/account.js';
+import {
+  PASSWORD_UPDATED,
+  consumePasswordResetNotice,
+  dedicatedResetPasswordHref,
+  passwordResetCooldownRemaining,
+  requestPasswordReset,
+  shouldRedirectBareResetPasswordPath,
+} from './wallet/passwordReset.js';
 import { adminHref, isAdminAccount } from './admin/gate.js';
 import { clearSession, inKleverHandoff, isMobile, launchKleverApp, markPrompt, promptIsCooling, shortAddress, showWalletHelp } from './wallet/klever.js';
 import { completeKleverHandoff, loginWithKlever, pollKleverHandoff, startKleverHandoff } from './wallet/link.js';
@@ -160,6 +168,7 @@ import { healCap, scaleHeal } from './data/healing.js';
 
 // Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
 captureReferralFromUrl();
+if (shouldRedirectBareResetPasswordPath()) location.replace(dedicatedResetPasswordHref());
 
 /** How long the hunter is seen falling before the faint card, and how long it counts down home. */
 const FAINT_FALL_MS = 1600;
@@ -701,8 +710,22 @@ class Game {
     // drop returning players straight into the character/world flow.
     clearSession();
     this.refreshWalletUi();
+    const resetNotice = consumePasswordResetNotice();
+    const resetOk = typeof location !== 'undefined' && new URLSearchParams(location.search).get('reset') === 'ok';
     const taken = consumeTakenNotice();
-    if (taken && !this.wallet) {
+    if ((resetNotice || resetOk) && !this.wallet) {
+      this.openAccount('signin');
+      const status = document.getElementById('wallet-status');
+      if (status) status.textContent = resetNotice || PASSWORD_UPDATED;
+      if (resetOk && typeof history !== 'undefined') {
+        try {
+          const next = new URL(location.href);
+          next.searchParams.delete('reset');
+          const search = next.searchParams.toString();
+          history.replaceState(null, '', `${next.pathname}${search ? `?${search}` : ''}${next.hash}`);
+        } catch { /* keep ?reset=ok */ }
+      }
+    } else if (taken && !this.wallet) {
       const status = document.getElementById('wallet-status');
       if (status) status.textContent = taken;
     }
@@ -1695,6 +1718,39 @@ class Game {
     );
   }
 
+  stopResetCooldownTick() {
+    if (this._resetCooldownTimer) {
+      clearInterval(this._resetCooldownTimer);
+      this._resetCooldownTimer = null;
+    }
+  }
+
+  syncResetCooldown() {
+    const submit = document.getElementById('account-submit');
+    const panel = document.getElementById('account-panel');
+    if (!submit || panel?.dataset.mode !== 'reset') {
+      this.stopResetCooldownTick();
+      return;
+    }
+    const remaining = passwordResetCooldownRemaining();
+    if (remaining <= 0) {
+      submit.disabled = !!this.walletBusy;
+      submit.textContent = 'Send reset link';
+      this.stopResetCooldownTick();
+      return;
+    }
+    submit.disabled = true;
+    submit.textContent = `Send reset link (${Math.ceil(remaining / 1000)}s)`;
+  }
+
+  startResetCooldownTick() {
+    this.stopResetCooldownTick();
+    this.syncResetCooldown();
+    if (document.getElementById('account-panel')?.dataset.mode !== 'reset') return;
+    if (passwordResetCooldownRemaining() <= 0) return;
+    this._resetCooldownTimer = setInterval(() => this.syncResetCooldown(), 250);
+  }
+
   openAccount(mode) {
     const panel = document.getElementById('account-panel');
     const status = document.getElementById('wallet-status');
@@ -1702,6 +1758,7 @@ class Game {
     const confirmLabel = document.getElementById('account-confirm-label');
     const submit = document.getElementById('account-submit');
     const password = document.getElementById('account-password');
+    const passwordLabel = document.getElementById('account-password-label');
     const error = document.getElementById('account-error');
     if (!panel) return;
     this.hideWalletUnlinked();
@@ -1709,19 +1766,33 @@ class Game {
     this.hideWorldAuth();
     panel.dataset.mode = mode;
     panel.classList.remove('hidden');
-    confirm?.classList.toggle('hidden', mode !== 'create');
-    confirmLabel?.classList.toggle('hidden', mode !== 'create');
-    if (submit) submit.textContent = mode === 'create' ? 'Create account' : 'Sign in';
-    if (password) password.setAttribute('autocomplete', mode === 'create' ? 'new-password' : 'current-password');
-    document.getElementById('account-pass-hint')?.classList.toggle('hidden', mode !== 'create');
+    const isCreate = mode === 'create';
+    const isReset = mode === 'reset';
+    confirm?.classList.toggle('hidden', !isCreate);
+    confirmLabel?.classList.toggle('hidden', !isCreate);
+    password?.classList.toggle('hidden', isReset);
+    passwordLabel?.classList.toggle('hidden', isReset);
+    password?.toggleAttribute('required', !isReset);
+    document.getElementById('account-forgot')?.classList.toggle('hidden', mode !== 'signin');
+    document.getElementById('account-pass-hint')?.classList.toggle('hidden', !isCreate);
+    document.getElementById('account-reset-hint')?.classList.toggle('hidden', !isReset);
+    if (submit) {
+      submit.textContent = isCreate ? 'Create account' : isReset ? 'Send reset link' : 'Sign in';
+      submit.disabled = false;
+    }
+    if (password) password.setAttribute('autocomplete', isCreate || isReset ? 'new-password' : 'current-password');
     document.getElementById('account-retry')?.classList.add('hidden');
     if (error) error.textContent = '';
     if (status) {
-      status.textContent = mode === 'create'
+      status.textContent = isCreate
         ? 'Choose an email and a password of 8 to 72 characters. This account signs in on any device.'
-        : 'Sign in with the email and password for your account.';
+        : isReset
+          ? 'Enter the email for your account to receive a reset link.'
+          : 'Sign in with the email and password for your account.';
     }
     this.refreshWalletUi();
+    if (isReset) this.startResetCooldownTick();
+    else this.stopResetCooldownTick();
     document.getElementById('account-email')?.focus();
   }
 
@@ -1732,6 +1803,7 @@ class Game {
     const error = document.getElementById('account-error');
     if (error) error.textContent = '';
     document.getElementById('account-retry')?.classList.add('hidden');
+    this.stopResetCooldownTick();
     this.hideWalletUnlinked();
   }
 
@@ -1749,6 +1821,20 @@ class Game {
     if (submit) submit.disabled = true;
     if (error) error.textContent = '';
     document.getElementById('account-retry')?.classList.add('hidden');
+    if (mode === 'reset') {
+      try {
+        const result = await requestPasswordReset(email);
+        if (error) error.textContent = result.message;
+        this.startResetCooldownTick();
+      } catch (err) {
+        if (error) error.textContent = err.message || 'Enter the email address for this account.';
+      } finally {
+        this.walletBusy = false;
+        this.syncResetCooldown();
+        if (submit && passwordResetCooldownRemaining() <= 0) submit.disabled = false;
+      }
+      return;
+    }
     try {
       const session = mode === 'create'
         ? await createAccount(email, password, confirm)
@@ -2150,7 +2236,12 @@ class Game {
     }
     document.getElementById('btn-account-create')?.addEventListener('click', () => this.openAccount('create'));
     document.getElementById('btn-account-signin')?.addEventListener('click', () => this.openAccount('signin'));
+    document.getElementById('account-forgot')?.addEventListener('click', () => this.openAccount('reset'));
     document.getElementById('account-cancel')?.addEventListener('click', () => {
+      if (document.getElementById('account-panel')?.dataset.mode === 'reset') {
+        this.openAccount('signin');
+        return;
+      }
       this.closeAccount();
       this.refreshWalletUi();
       if (this.charSelect?.active) document.getElementById('title')?.classList.add('hidden');
@@ -4410,7 +4501,8 @@ class Game {
     if (this.player?.dead) return false;
     if (what === 'skill') return petSkill(this);
     if (!setPetMode(this, what)) return false;
-    this.hud.toast(what === 'aggressive' ? 'Wolf: Aggressive. It attacks hostile monsters near you.' : 'Wolf: Defensive. It attacks only what strikes you.', 1600);
+    const who = PETS[this.progress?.activePet]?.name || 'Pet';
+    this.hud.toast(what === 'aggressive' ? `${who}: Aggressive. It attacks hostile monsters near you.` : `${who}: Defensive. It attacks only what strikes you.`, 1600);
     return true;
   }
 
@@ -5110,6 +5202,18 @@ class Game {
     return Number(this.mmo?.you?.pvp_rating ?? this.progress?.data?.pvp?.rating ?? DEFAULT_PVP_RATING) || DEFAULT_PVP_RATING;
   }
 
+  /** The Colosseum record for the PvP tab: live from World 1 when connected, else the last one saved. */
+  get pvpRecord() {
+    const you = this.mmo?.you;
+    const saved = this.progress?.data?.pvp || {};
+    return {
+      rating: this.pvpRating,
+      wins: Number(you?.pvp_wins ?? saved.wins) || 0,
+      losses: Number(you?.pvp_losses ?? saved.losses) || 0,
+      log: you?.pvp_log || saved.log || null,
+    };
+  }
+
   /** Hunter rank: a letter from the PvP rating, and only that. */
   get rank() {
     return rankIndex(this.pvpRating);
@@ -5123,7 +5227,7 @@ class Game {
   syncPvpRank() {
     const you = this.mmo?.you;
     if (you && you.pvp_rating != null && this.progress?.data) {
-      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0 };
+      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0, log: you.pvp_log || this.progress.data.pvp?.log || null };
     }
     this.hud?.setRank?.(this.rankLetter);
   }

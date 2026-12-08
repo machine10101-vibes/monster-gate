@@ -3,6 +3,7 @@ import { ProtocolError } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { ITEMS } from '../src/data/items.js';
 import { levelForXp } from '../src/data/gathering.js';
+import { normalizePvpLog, recordPvpKill, recordPvpResult } from '../src/data/pvpLog.js';
 import { armorReduction, hitChance, hunterLevel, mitigatedDamage, strengthMultiplier } from '../src/data/combatStats.js';
 
 const MODES = new Set(['1v1', '2v2', '3v3']);
@@ -81,7 +82,7 @@ export function createPvpRuntime(world, opts = {}) {
   };
   const sheetOf = (match, id) => {
     const p = live(world, id);
-    if (p) return { session: p, userId: p.userId, charId: p.charId || p.userId, rating: Number(p.pvpRating) || DEFAULT_RATING, wins: Number(p.pvpWins) || 0, losses: Number(p.pvpLosses) || 0 };
+    if (p) return { session: p, userId: p.userId, charId: p.charId || p.userId, rating: Number(p.pvpRating) || DEFAULT_RATING, wins: Number(p.pvpWins) || 0, losses: Number(p.pvpLosses) || 0, log: p.pvpLog };
     return match.roster?.get(id) || null;
   };
   const applyRating = (match, winner) => {
@@ -100,17 +101,19 @@ export function createPvpRuntime(world, opts = {}) {
         const rating = Math.max(100, Math.min(3000, sheet.rating + (team === 0 ? deltaA : -deltaA)));
         const wins = sheet.wins + (team === winner ? 1 : 0);
         const losses = sheet.losses + (team === winner ? 0 : 1);
+        const log = recordPvpResult(sheet.log, match.mode, team === winner, now());
         if (sheet.session) {
           sheet.session.pvpRating = rating;
           sheet.session.pvpWins = wins;
           sheet.session.pvpLosses = losses;
+          sheet.session.pvpLog = log;
           world.dirty.add(sheet.session.id);
         }
         // Save the result now, without ever writing the temporary arena pose.
         // The return transition subsequently commits the safe pose as well.
         if (world.persist && sheet.userId) {
           void world.persist.saveCharacter(sheet.charId || sheet.userId, {
-            pvp: { rating, wins, losses },
+            pvp: { rating, wins, losses, log },
           }, { immediate: true }).catch(err => console.warn('pvp rating save', err?.message || err));
         }
       }
@@ -155,7 +158,7 @@ export function createPvpRuntime(world, opts = {}) {
       world.sendSnapshot(p);
       world.social.onZone(p, previousZone);
       world.persistPose(p, true);
-      send(p, 'pvp_match_end', { match_id: match.id, winner, won: winner === team, reason: match.reason || 'complete', return_pose: pose, hp: p.hp, max_hp: p.maxHp || 20, rating: p.pvpRating || DEFAULT_RATING, wins: p.pvpWins || 0, losses: p.pvpLosses || 0 });
+      send(p, 'pvp_match_end', { match_id: match.id, winner, won: winner === team, reason: match.reason || 'complete', return_pose: pose, hp: p.hp, max_hp: p.maxHp || 20, rating: p.pvpRating || DEFAULT_RATING, wins: p.pvpWins || 0, losses: p.pvpLosses || 0, log: normalizePvpLog(p.pvpLog) });
     }
   };
   const begin = (mode, a, b) => {
@@ -166,7 +169,7 @@ export function createPvpRuntime(world, opts = {}) {
       for (let index = 0; index < match.teams[team].length; index++) {
         const p = live(world, match.teams[team][index]);
         if (!p) continue;
-        match.roster.set(p.id, { userId: p.userId, charId: p.charId || p.userId, rating: Number(p.pvpRating) || DEFAULT_RATING, wins: Number(p.pvpWins) || 0, losses: Number(p.pvpLosses) || 0 });
+        match.roster.set(p.id, { userId: p.userId, charId: p.charId || p.userId, rating: Number(p.pvpRating) || DEFAULT_RATING, wins: Number(p.pvpWins) || 0, losses: Number(p.pvpLosses) || 0, log: p.pvpLog });
         p.pvpReturnPose = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, zone: p.zone };
         p.pvpReturnHp = p.hp;
         p.pvpMatchId = id;
@@ -335,7 +338,12 @@ export function createPvpRuntime(world, opts = {}) {
     const damage = random() < chance ? Math.min(target.hp, arenaStrike(item, session, target)) : 0;
     target.hp = Math.max(0, target.hp - damage);
     if (damage) target.anim = target.hp ? 4 : 3;
-    if (!target.hp) target.pvpDead = true;
+    if (!target.hp) {
+      target.pvpDead = true;
+      session.pvpLog = recordPvpKill(session.pvpLog, t);
+      const entry = match.roster?.get(session.id);
+      if (entry) entry.log = session.pvpLog; // a fighter who drops out later keeps the kill
+    }
     world.dirty.add(target.id);
     const frame = { match_id: match.id, attacker: session.id, target: target.id, damage, hp: target.hp, max_hp: target.maxHp || 20, defeated: target.pvpDead };
     for (const id of match.players) { const p = live(world, id); if (p) send(p, 'pvp_hit', frame); }

@@ -98,11 +98,14 @@ export function cleanName(raw) {
   return String(raw ?? '').replace(/\s+/g, ' ').trim();
 }
 
+export const RESERVED_HUNTER_NAMES = ['admin', 'support', 'gm', 'moderator'];
+
 export function nameProblem(raw, roster = null, ignoreId = null) {
   const name = cleanName(raw);
   if (name.length < 2) return 'Names need at least 2 letters.';
   if (name.length > 14) return 'Names can be 14 characters at most.';
   if (!/^[A-Za-z][A-Za-z' -]*$/.test(name)) return 'Use letters, spaces, hyphens and apostrophes only.';
+  if (RESERVED_HUNTER_NAMES.includes(name.toLowerCase())) return 'That name is reserved.';
   if (roster?.chars.some((c) => c.id !== ignoreId && c.name.toLowerCase() === name.toLowerCase())) {
     return 'You already have a character with that name.';
   }
