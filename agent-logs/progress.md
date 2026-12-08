@@ -3020,6 +3020,6 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `npm run build` ok. `node server/scripts/smoke.mjs` ok.
   - Persistence not run (no save, auth or server change).
   - Browser (Chromium, software GL): all seven scenes screenshotted at 1440x900; Gate, Classes, Bosses and Beta at 390x844. Click-through of every scene, chip and action, arrow keys, Enter -> login card, Play -> account panel, reload stays on login, Back to the tour: 0 page errors.
-- Failures this task (also in failures.md): none that needed a retry of approach; staging fixes were iterations on screenshots (camera inside a tree, crops and a villager in front of figures, Colosseum hidden until its group is shown, phone caption overflowing).
+- Failures this task: none that needed a retry of approach; staging fixes were iterations on screenshots (camera inside a tree, crops and a villager in front of figures, Colosseum hidden until its group is shown, phone caption overflowing).
 - Not checked: frame rate on real hardware (software GL here runs 1.5-4.5 fps, the same order as the title flyover), and landscape phones.
 - Not published. Pushed to `ccr-d039e19a-ie5asf` only.
