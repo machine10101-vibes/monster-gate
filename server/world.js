@@ -22,6 +22,7 @@ import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
+import { METALS } from '../src/data/metals.js';
 import { healCap } from '../src/data/healing.js';
 import { isPortalLanding, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
@@ -134,6 +135,11 @@ export function fireView(f, now) {
 /** Longest stun and slow a hunter's skill may put on a shared monster (seconds). */
 export const MAX_STUN_S = 2.5;
 export const MAX_SLOW_S = 6;
+
+/** Whether a crafted-gear map holds a pickaxe or hatchet ('pickaxe' | 'hatchet') of any smithable metal. */
+function ownsToolKind(crafted, kind) {
+  return !!crafted && typeof crafted === 'object' && METALS.some((m) => crafted[`${m.id}${kind}`] === true);
+}
 
 /** The saved hunter's learned skills of their own class, for the hit check. */
 function learnedSkills(skills) {
@@ -1487,9 +1493,15 @@ export class World {
         // level was seen and let the client save and try again.
         throw new ProtocolError('gather', `Requires ${reward.skill} level ${requirement} (your saved level is ${level}).`);
       }
+      // Mining needs a pickaxe and woodcutting a hatchet in the hunter's Tools tab (Bram in Oakhollow gives the first).
+      const toolKind = node.kind === 'mine' ? 'pickaxe' : node.kind === 'chop' ? 'hatchet' : null;
+      if (toolKind && !ownsToolKind(saved?.state?.crafted, toolKind) && !(await this.rosterOwnsToolKind(session, toolKind))) {
+        throw new ProtocolError('gather', `You need a ${toolKind} before you can ${node.kind === 'mine' ? 'mine' : 'chop'} that. Bram the blacksmith in Oakhollow has one for you.`);
+      }
       if (reward.skill === 'fishing') {
         const fish = FISH[reward.id];
-        const tool = fish?.requiredTool || (fish?.tool === 'net' ? 'fishnet' : null);
+        // Every catch needs its tool: the small net and the fishing pole come from the Oakhollow quests.
+        const tool = fish?.requiredTool || (fish?.tool === 'net' ? 'fishnet' : fish?.tool === 'rod' ? 'fishrod' : null);
         const owned = tool && (saved?.state?.journal?.ownedTools?.[tool] === true || await this.rosterOwnsTool(session, tool));
         if (tool && !owned) {
           throw new ProtocolError('gather', `You need ${fish.toolName || 'that fishing tool'} before you can catch that.`);
@@ -1594,7 +1606,22 @@ export class World {
     }
   }
 
-  /** True when the selected character's Tide Ledger already holds this fishing tool. */
+  /** True when the selected character's own save holds a pickaxe or hatchet ('pickaxe' | 'hatchet') of any metal. */
+  async rosterOwnsToolKind(session, kind) {
+    const adapter = this.persist?.adapter;
+    if (!adapter?.loadRoster || !session.userId || !kind) return false;
+    try {
+      const roster = await adapter.loadRoster(session.userId);
+      const name = String(session.name || '').toLowerCase();
+      const selected = roster?.chars?.find((char) => String(char?.name || '').toLowerCase() === name);
+      return ownsToolKind(selected?.hunt?.crafted, kind);
+    } catch (err) {
+      console.warn('roster gathering tool', err?.message || err);
+      return false;
+    }
+  }
+
+  /** True when the selected character's journal already holds this quest tool (fishing pole, nets, reels). */
   async rosterOwnsTool(session, tool) {
     const adapter = this.persist?.adapter;
     if (!adapter?.loadRoster || !session.userId || !tool) return false;

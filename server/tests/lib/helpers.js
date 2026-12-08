@@ -22,6 +22,15 @@ export async function verifyToken(token) {
 
 export async function startWorld(extra = {}) {
   const persist = extra.persist || await openPersistence({ memory: true });
+  // Mining and chopping need a pickaxe and a hatchet. Test hunters carry the copper ones unless a test turns that off.
+  if (extra.gatherTools !== false) {
+    const load = persist.loadCharacter.bind(persist);
+    persist.loadCharacter = async (...args) => {
+      const row = await load(...args);
+      if (row?.state) row.state.crafted = { copperpickaxe: true, copperhatchet: true, ...(row.state.crafted || {}) };
+      return row;
+    };
+  }
   const srv = await createWorldServer({
     port: 0,
     persist,

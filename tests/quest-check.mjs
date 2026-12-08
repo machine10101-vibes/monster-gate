@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { GOODS, SKILL_ORDER, TOOLS } from '../src/data/gathering.js';
+import { GOODS, SKILL_ORDER, TOOLS, QUEST_TOOLS } from '../src/data/gathering.js';
 import { GEAR } from '../src/data/catalog.js';
 import { QUEST_ACTS } from '../src/data/questActs.js';
 import { isQuestPlace } from '../src/data/questPlaces.js';
@@ -14,7 +14,7 @@ import { STATS } from '../server/content.js';
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-export const QUEST_LINES = ['story', 'class', 'skill', 'gate'];
+export const QUEST_LINES = ['kit', 'story', 'class', 'skill', 'gate'];
 export const CLASS_IDS = ['warrior', 'ranger', 'mage', 'paladin'];
 export const GATHER_SKILLS = ['mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'enchanting'];
 
@@ -137,7 +137,7 @@ export function checkQuest(q, known = null) {
       if (!QUEST_ACTS[s.act]) sb(`no act ${s.act}`);
       if (s.count != null && !(s.count >= 1 && s.count <= 200)) sb('act count must be 1-200');
     } else sb('unknown step kind');
-    if (s.toolReward && !TOOLS.some((tool) => tool.id === s.toolReward)) sb(`unknown tool reward ${s.toolReward}`);
+    if (s.toolReward && !QUEST_TOOLS.includes(s.toolReward)) sb(`unknown tool reward ${s.toolReward}`);
   });
   return out;
 }

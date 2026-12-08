@@ -2845,3 +2845,125 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `server/pvp.js`: main's #484 rates fighters from match "sheets", so a dropped hunter still gets rated. `pvp.log` now rides those sheets: the live session or the match roster snapshot. A kill also updates the roster entry, so it survives a later disconnect.
   - `agent-logs/progress.md`: kept both sides.
 - On the merged tree: `npm test` 1549/1549, `npm run test:persistence` 41/41, `cd server && npm test` 189/189, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- Published: PR 496.
+  - CI passed (test-and-build, verify, verify-xp-persistence; Supabase Preview skipped).
+  - Squash-merged as `4c465aee`.
+  - GitHub Pages "Build and publish GitHub Pages" and "World 1 production verification" succeeded.
+  - World 1 (Render `monster-gate-world-1`) was redeployed by hand through the Render API, because the PR changes the server; `/healthz` reports build `4c465aeefa20`, ok: true.
+
+## 2026-12-08 UTC — Separate rating for each Colosseum bracket
+- User request: "add separate ratings for each bracket".
+- What changed:
+  - `pvp.log.brackets[mode].rating`: each bracket starts at 1000 and is bounded 100–3000.
+  - At match end, `server/pvp.js` runs the same Elo (K = 32) a second time using only the teams' ratings in that bracket, and moves only that bracket's rating.
+  - The hunter rating, and the rank letter it sets, are unchanged.
+  - The bracket rating does not reset weekly.
+  - Bad or forged saved values are clamped, or fall back to 1000.
+- PvP tab:
+  - Each card shows its own Rating (1v1) or Team Rating (2v2 / 3v3), even when no full party is formed.
+  - The header bar is now labelled Hunter Rating.
+- Verification:
+  - `npm test` 1550/1550: new bracket-rating unit test; the server Colosseum test checks that the winner's 1v1 rating rises, the loser's falls, and 2v2 stays at 1000.
+  - `npm run test:persistence` 41/41.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+- Browser (guest hunter, sample record with ±15/−14 bracket deltas): cards read 1v1 Rating 1,001, 2v2 Team Rating 1,030, 3v3 Team Rating 986 — matching the sample; 0 page errors. Not published yet (branch only).
+
+## 2026-12-08 UTC — Starting kit from Oakhollow quests; storage crate half size and moved
+- User request:
+  - Hunters start with only their Teleportation Tome. They earn the carving knife, fishing pole, small net and tinderbox from quests available in Oakhollow.
+  - The storage crate is drawn about half size.
+  - Oakhollow's crate moves in front of the vendor tents, outside the town.
+- Quests (`src/data/kitQuests.js`, new journal line "The Hunter's Kit"):
+  - Dalla (market): chop 3 birch logs → carving knife.
+  - Pip (square): collect 5 feathers from the hens → fishing pole.
+  - Old Tobin (farm): slay 3 slimes → tinderbox.
+  - The small net stays with Mira's existing first fishing quest ("A Net from Oak Hallow"). Its first talk hands it over.
+  - All four quests are open from the start and start by themselves, like the other first quests.
+- Tool rules:
+  - New `KIT_TOOLS` and `QUEST_TOOLS` (`src/data/gathering.js`); the journal's `ownedTools` keeps them.
+  - The bag's Tools tab lists only the Tome until the quests are done.
+  - The pole is needed for rod fishing, on the client and on World 1 (`server/world.js` now refuses a rod catch without `fishrod`).
+  - The tinderbox is needed to light logs.
+  - The knife is needed to open carving and to carve shafts (`progress.hasKit`).
+  - Each refusal names the Oakhollow NPC who has the tool.
+- Existing hunters:
+  - The first load after this change counts a hunter as an existing player if they have a finished quest, a quest tool, any skill XP or any kill.
+  - Those hunters keep all four tools, and their kit quests are marked done.
+  - New hunters start with only the Tome.
+  - The journal's `kit: 2` marker stops it running again; it is also kept by the World 1 save schema.
+- Storage crate:
+  - `CRATE_SCALE = 0.5` for Oakhollow's crate and the Falenstine Vault crate. Collision, light and nameplate are scaled to match.
+  - Oakhollow's crate moved from the square (67.4, 74.2) to (66.6, 89.6): south of the market stalls, on their goods side (away from the town), beside the south road. The debug `tp crate` spot follows.
+- Skill quest lines keep their rule of opening at the start with no outside requirement (`tests/quest-integrity.test.js`). Their tool steps point to the kit giver instead, so I did not gate them on the kit quests.
+- Tests updated for the intended changes:
+  - Trout now needs the pole on World 1.
+  - Old Tobin and Pip show quest marks for a new hunter.
+  - The Tools tab test and the debug crate spot follow the new rules.
+  - Carving needs the knife.
+  - The quest checker accepts the `kit` line and kit tools.
+- New `tests/starter-kit.test.js` plays each quest through to its tool, checks the existing-hunter migration, the World 1 save schema and the crate size and position.
+- Verification:
+  - `npm test` 1598/1598.
+  - `npm run test:persistence` 41/41.
+  - `cd server && npm test` 189/189.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+  - Browser check: running at commit time.
+- Fix found in the browser check: Pip stands within talk range of Lira, and F always opened the first NPC listed (Lira). `tryTalk` now picks the nearest NPC in range (`nearestTalkNpc`), commit 5c2ad166.
+- Browser (Playwright, a new guest hunter on the dev server):
+  - The bag Tools tab started as ["tome"], and all four kit quests (including Mira's net) were active.
+  - Lighting birch logs toasted "You need a tinderbox. Old Tobin at the Oakhollow farm has a spare." Opening carving toasted "...Dalla at the Oakhollow market has one for you." and opened no panel.
+  - Beside Pip, F opened Pip's quest lines. With 5 feathers the hold step completed, and talking to him finished the quest: Tools became ["tome","fishrod"], and the Tools tab showed 2.
+  - The crate stands at (66.6, 89.6) at half size, on the goods side of the red-and-white stall beside the south road, and pressing F beside it offers storage.
+  - Quest marks show on Pip and Dalla.
+  - 0 page errors.
+  - `npm test` 1598/1598 after the fix.
+- Not checked in the browser: Dalla's and Old Tobin's quests and Mira's net. Those are covered by `tests/starter-kit.test.js`.
+- Not published: changes are only on `ccr-d039e19a-ie5asf`. World 1 needs a redeploy for the pole check on rod catches.
+
+## 2026-12-08 — Hotbar holds only real items; pickaxe and hatchet required; copper tool quests; hatchets in every metal; Tools tab
+
+- Requests (user, mid-publish):
+  - "hot bar should only be linked to real items": cut the starter pickaxe, axe, hammer, bow, stones, torch, twin blades, crossbow, wand and field tome from a new hunter's hotbar.
+  - Mining needs a pickaxe and woodcutting a hatchet in the inventory. Add a quest for a copper pickaxe and one for a copper hatchet. Add a hatchet for every smithable metal.
+  - The knife, pickaxe, hatchet and tinderbox belong in the bag's Tools tab, kept apart from the rest of the inventory.
+- Hotbar (commit 4603ac16):
+  - `startingHotbar()` in `src/data/items.js` empties the slots of the unowned starter tools (`UNOWNED_STARTER`), keeping 14 slots so saved layouts still load.
+  - `restoreItemHotbar` restores an old saved starter-tool slot as empty, never as a copy of another item.
+  - What is left: slot 0 holds the hunter's weapon (the plain blade until one is worn), plus the counted potion stacks.
+- Hatchets: a `hatchet` kind in `src/data/metals.js` WEAPON_KINDS gives every metal a forged hatchet, copper through dragonite.
+  - Same Smithing level as that metal's pickaxe.
+  - `hatchetPower` speeds chopping the way pickaxes speed mining.
+  - New 3D model `metalHatchet`, with a forge tab "Hatchets", WEAPON_LABEL and the cursor kind.
+- Tool requirement:
+  - Client: `src/systems/gather.js` `bestPickaxe` and `bestHatchet` (owned and not in storage). Without one, mining or chopping is refused with a toast pointing to Bram, and the node label reads "Needs a pickaxe" or "Needs a hatchet".
+  - World 1: `server/world.js` gather refuses mine and chop unless the World 1 record or the roster save holds a pickaxe or hatchet of any metal.
+- Quests, from Bram the blacksmith in Oakhollow (`src/data/kitQuests.js`):
+  - `kit-pickaxe`: talk, visit Greyrock Pit, talk; rewards the copper pickaxe.
+  - `kit-hatchet`: talk, slay 2 slimes, talk; rewards the copper hatchet.
+  - Dalla's knife quest now requires `kit-hatchet`, because it chops birch.
+- Tools tab:
+  - `isToolGear` (catalog) marks every pickaxe and hatchet. They are listed in Tools (`bagTools`, after the knife), not in Gear.
+  - They take no bag slot (`bagSlotsFrom`, shared with World 1), the storage box refuses them, and a full bag never turns one away.
+  - A quest tool is never auto-equipped as the weapon.
+- Existing hunters: the one-time kit migration also gives a copper pickaxe and hatchet to hunters who own none of that kind, so they keep mining and chopping.
+- Verification:
+  - `node --test tests/*.js server/tests/*.test.js` 1624/1624.
+  - `npm run test:persistence` 41/41.
+  - New `server/tests/gather-tools.test.js` 3/3: World 1 refuses without a tool, any metal from the save works, and a hatchet does not open a rock.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+- Browser (Playwright, new guest hunter):
+  - Hotbar: blade, potion and spirit philter only.
+  - Move, attack and roll all work.
+  - Mining and chopping are refused with the Bram toasts.
+  - Bram's two quests completed: the pickaxe and hatchet are owned, the weapon is not replaced, and bag slots used = 0.
+  - Mining then starts.
+  - The Tools tab shows the Tome, the Copper Pickaxe and the Copper Hatchet; Gear shows 0.
+  - Hatchet thumbnails checked for copper, mithril and dragonite.
+  - 0 page errors.
+- Test helper: `startWorld` gives test hunters copper tools unless `gatherTools: false`, since the old gather tests mine and chop.
+- Failures this task:
+  - The first full run hung on the new server test because it shared node objects between tests. Fixed by copying the nodes per test.
+  - The first hatchet model was half the size of the old axe and read as a sliver. Enlarged.

@@ -612,6 +612,10 @@ export const SHAFT_LOGS = Object.keys(SHAFT_FROM_LOG);
 export const SHAFT_IDS = Object.values(SHAFT_FROM_LOG);
 
 export const FISHING_QUEST_TOOLS = ['fishnet', 'large_net', 'lobster_pot', 'crab_pot', 'large_reel', 'ocean_reel'];
+/** Starting tools a new hunter earns from the Oakhollow kit quests (src/data/kitQuests.js). */
+export const KIT_TOOLS = ['knife', 'fishrod', 'tinderbox'];
+/** Every tool a quest hands out and the journal keeps as owned. */
+export const QUEST_TOOLS = [...FISHING_QUEST_TOOLS, ...KIT_TOOLS];
 
 export const TOOLS = [
   { id: 'pickaxe', held: 'pick', name: 'Iron Pickaxe', desc: 'Mining starter tool. Better pickaxes shorten the time between ore-chance strikes.' },

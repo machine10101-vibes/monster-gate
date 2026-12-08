@@ -1,6 +1,6 @@
 /** View-layer bag stacks. Saves and the server still store one total per item. */
 
-import { gearById } from '../data/catalog.js';
+import { gearById, isToolGear } from '../data/catalog.js';
 import { ARROW_IDS } from '../data/fletching.js';
 
 export const MAX_STACK = 20;
@@ -50,7 +50,8 @@ export function bagSlotsFrom({ goods = {}, materials = {}, crafted = {}, storedG
   for (const id of Object.keys(goods)) n += stackSlots(goods[id], stackMaxOf(id));
   for (const id of Object.keys(materials)) n += stackSlots(materials[id]);
   for (const id of Object.keys(crafted)) {
-    if (!crafted[id] || stored.has(id) || !gearById(id)) continue;
+    // Pickaxes and hatchets sit in the Tools tab, apart from the bag: they take no slot.
+    if (!crafted[id] || stored.has(id) || !gearById(id) || isToolGear(gearById(id))) continue;
     n += 1;
   }
   return n;
