@@ -3,11 +3,11 @@
 ## 2026-12-08 UTC — Open-beta save hardening (PR only)
 
 - Production audit (project `xkytkzspqyqjpjsuscbb` only): 375 MB of 500 MB used; 359 MB is `hunter_account_save_history` (22,423 refused copies, 475 checkpoints, 200 recent). Device-session checks every 4s plus CORS preflight were on pace for ~640k edge calls/month vs a 500k quota.
-- Migration `20261208120000_save_history_retention_and_rate_limit.sql`: keep 20 refused copies/account from the last 7 days, existing 50 recent + 30-day checkpoints; prune on insert; `prune_hunter_save_history()` for service_role; daily pg_cron with a hand-run notice if the extension is missing; one refused insert/account/minute; 10s save rate limit (`save_rate_limited`). Talent-rework guard unchanged. No one-time DELETE/VACUUM in the migration.
-- Manual cleanup (owner approval): `supabase/manual/2026-12-08_prune_save_history.sql`. Expected ~340–350 MB freed after VACUUM FULL.
-- Edge functions: `Access-Control-Max-Age: 86400`, ~10s DB/Auth timeouts, clean 429 for `save_rate_limited`.
+- Migration `20261208120000_save_history_retention_and_rate_limit.sql`: keep 20 refused copies/account from the last 7 days, existing 50 recent + 30-day checkpoints; prune on insert; `prune_hunter_save_history()` for service_role; daily pg_cron with a hand-run notice if the extension is missing; one refused insert/account/minute; at most one **recent history copy** per ~10s. Account saves are never rate-limited (World 1 zone-change/disconnect and keepalive tab-close must land). Talent-rework guard unchanged. No one-time DELETE/VACUUM in the migration.
+- Manual prune SQL: `supabase/manual/2026-12-08_prune_save_history.sql`. **Owner already ran step 1 (DELETE + VACUUM FULL) on Dec 8.** Remaining production steps: apply the migration, then deploy functions.
+- Edge functions: `Access-Control-Max-Age: 86400`, ~10s DB/Auth timeouts.
 - Client: device-session check 4s → 60s, plus focus and visibilitychange.
-- Verification: `npm test` 1537/1537, `npm run test:persistence` 41/41, `node --test supabase/functions/hunter/huntMerge.test.js` 7/7, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not applied, not deployed, not merged.
+- Verification: `npm test` 1540/1540, `npm run test:persistence` 41/41, hunter merge 7/7, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not applied, not deployed, not merged.
 - Risk: persistence / schema / edge functions. Human gate required. Do not touch project `wyvhnchwxzviztthoagi`.
 
 ## 2026-12-08 UTC — Colosseum team fights

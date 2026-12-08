@@ -17,7 +17,6 @@ let failStreak = 0;
 export const CLOUD_RETRY_MS = 2000;
 export const CLOUD_RETRY_CAP_MS = 30000;
 export const ACCOUNT_PROGRESS_REGRESSED = 'account_progress_regressed';
-export const SAVE_RATE_LIMITED = 'save_rate_limited';
 export const SAVE_REFUSED_MSG = 'The account save was refused. Your hunt is still on this device.';
 export const SAVE_REGRESSED_MSG = 'This hunt was not saved to the account because it would lose progress already stored. Your hunt is still on this device.';
 
@@ -108,7 +107,6 @@ export function resetRefusedSave(session) {
 export function logoutCloudFinished(result) {
   if (!result || result.superseded) return false;
   if (result.conflict || result.protected || result.code === ACCOUNT_PROGRESS_REGRESSED || result.refused) return true;
-  if (result.rateLimited || result.code === SAVE_RATE_LIMITED) return true;
   if (result.taken) return false;
   return !!(result.revision && !result.error);
 }
@@ -374,12 +372,6 @@ export function flushCloud() {
   if (!job) return Promise.resolve();
   pending = null;
   inFlight = Promise.resolve().then(() => pushHunt(job.session, job.data, false)).then(result => {
-    if (result?.rateLimited || result?.code === SAVE_RATE_LIMITED) {
-      failStreak = 0;
-      acknowledge(job);
-      job.onDone?.({ ...result, rateLimited: true, code: SAVE_RATE_LIMITED });
-      return;
-    }
     if (!result || result.error || result.conflict || !result.revision) {
       if (result?.conflict || result?.taken) failStreak = 0;
       else failStreak += 1;

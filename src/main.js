@@ -820,11 +820,6 @@ class Game {
       this.dropExpiredAccount();
       return;
     }
-    if (result.rateLimited || result.code === 'save_rate_limited') {
-      this.cloudReachable = true;
-      this.paintCloudStatus();
-      return;
-    }
     if (result.conflict) {
       const regressed = result.protected || result.code === 'account_progress_regressed';
       this.cloudReachable = !regressed;

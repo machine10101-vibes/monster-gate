@@ -159,8 +159,6 @@ async function accountSave(admin: Admin, body: Record<string, unknown>): Promise
   const result = data as {
     ok?: boolean;
     protected?: boolean;
-    rateLimited?: boolean;
-    code?: string;
     revision?: number | string;
     savedAt?: number | string;
     progress?: unknown;
@@ -168,16 +166,6 @@ async function accountSave(admin: Admin, body: Record<string, unknown>): Promise
   const savedAt = Number(result.savedAt) || Number(merged.savedAt) || 0;
   const revision = Number(result.revision) || 0;
   if (!result.ok) {
-    if (result.rateLimited === true || result.code === "save_rate_limited") {
-      return json({
-        error: "This hunt was saved moments ago. Try again in a few seconds.",
-        code: "save_rate_limited",
-        rateLimited: true,
-        progress: result.progress ?? stored ?? null,
-        revision,
-        savedAt,
-      }, 429);
-    }
     const protectedSave = result.protected === true;
     return json({
       error: protectedSave

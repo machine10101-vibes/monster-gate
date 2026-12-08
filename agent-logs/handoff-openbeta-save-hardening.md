@@ -6,9 +6,9 @@
   - Do not change the talent-rework save guard. Do not put one-time DELETE/VACUUM in the migration.
   - CORS Max-Age 86400, ~10s DB timeouts, client device-session 60s + focus/visibility.
   - No production writes, no merge, no deploy.
-- Implementer changes: migration `20261208120000_save_history_retention_and_rate_limit.sql`, manual prune SQL, CORS Max-Age + 10s DB timeout on hunter/membership/wallet/signup/admin, client device-session 60s + focus/visibility, 429 `save_rate_limited`.
+- Implementer changes: migration `20261208120000_save_history_retention_and_rate_limit.sql`, manual prune SQL, CORS Max-Age + 10s DB timeout on hunter/membership/wallet/signup/admin, client device-session 60s + focus/visibility. Design change: never refuse an account save; throttle only history copies (`recent` ≤1 per ~10s, refused ≤1 per minute). `save_rate_limited` / 429 removed.
 - Tester commands, results and evidence:
-  - `npm test` 1537/1537
+  - `npm test` 1540/1540
   - `npm run test:persistence` 41/41
   - `node --test supabase/functions/hunter/huntMerge.test.js` 7/7
   - `npm run build` ok

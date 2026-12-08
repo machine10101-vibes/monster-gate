@@ -51,18 +51,78 @@ test('history retention caps refused copies at 20 per account and 7 days, and ke
   assert.match(sql, /perform public\.prune_hunter_save_history\(old\.user_id\)/);
 });
 
+function functionBody(sql, name) {
+  const start = sql.indexOf(`create or replace function public.${name}`);
+  assert.ok(start >= 0, name);
+  const end = sql.indexOf('$function$;', start);
+  return sql.slice(start, end);
+}
+
 test('refused-save logging is throttled to one stored copy per account per minute', () => {
   const sql = src(MIGRATION);
   assert.match(sql, /snapshot_kind = 'rejected'/);
   assert.match(sql, /clock_timestamp\(\) - interval '1 minute'/);
 });
 
-test('account saves faster than 10s are refused with save_rate_limited', () => {
+test('history copies throttle recent rows to one per ~10s; the hunt write is never refused', () => {
   const sql = src(MIGRATION);
-  assert.match(sql, /interval '10 seconds'/);
-  assert.match(sql, /'code', 'save_rate_limited'/);
-  assert.match(sql, /'rateLimited', true/);
-  assert.match(sql, /CLOUD_AUTOSAVE_MS \/ CLOUD_PUSH_MIN_MS = 30s/);
+  const archive = functionBody(sql, 'archive_account_hunt_before_update');
+  const save = functionBody(sql, 'save_account_hunt');
+  assert.match(archive, /snapshot_kind = 'recent'/);
+  assert.match(archive, /clock_timestamp\(\) - interval '10 seconds'/);
+  assert.match(archive, /store := false/);
+  assert.match(archive, /kind := 'checkpoint'/);
+  assert.doesNotMatch(save, /save_rate_limited/);
+  assert.doesNotMatch(save, /rateLimited/);
+  assert.doesNotMatch(save, /updated_at > clock_timestamp\(\) - interval '10 seconds'/);
+  assert.match(save, /if public\.account_progress_regressed\(row\.progress, p_progress\)/);
+  assert.match(save, /update public\.hunter_accounts/);
+});
+
+/** Mirrors save_account_hunt after this change: a passing save always writes. */
+function applyAccountHunt(row, incoming, now) {
+  if (incoming.savedAt < row.savedAt) return { ok: false, row, reason: 'stale' };
+  if (incoming.regressed) return { ok: false, row, reason: 'protected' };
+  return {
+    ok: true,
+    row: {
+      ...row,
+      savedAt: incoming.savedAt,
+      gold: incoming.gold,
+      revision: row.revision + 1,
+      updatedAt: now,
+    },
+  };
+}
+
+test('two saves 1s apart are both applied', () => {
+  const first = applyAccountHunt(
+    { savedAt: 1000, gold: 1, revision: 1, updatedAt: 0 },
+    { savedAt: 5000, gold: 10 },
+    10_000,
+  );
+  assert.equal(first.ok, true);
+  const second = applyAccountHunt(first.row, { savedAt: 5001, gold: 11 }, 11_000);
+  assert.equal(second.ok, true);
+  assert.equal(second.row.gold, 11);
+  assert.equal(second.row.revision, 3);
+  assert.equal(second.row.updatedAt - first.row.updatedAt, 1000);
+});
+
+test('a final save right after autosave is applied (MG-SYS-13/14 keepalive / zone change)', () => {
+  const autosave = applyAccountHunt(
+    { savedAt: 1, gold: 20, revision: 4, updatedAt: 0 },
+    { savedAt: 30_000, gold: 21 },
+    30_000,
+  );
+  const final = applyAccountHunt(autosave.row, { savedAt: 30_050, gold: 22 }, 30_050);
+  assert.equal(autosave.ok, true);
+  assert.equal(final.ok, true);
+  assert.equal(final.row.gold, 22);
+  assert.equal(final.row.revision, 6);
+  const main = src('../src/main.js');
+  assert.match(main, /const wait = force \? 0 : Math\.max\(0, CLOUD_PUSH_MIN_MS/);
+  assert.match(main, /addEventListener\('pagehide'[\s\S]{0,180}scheduleAccountSave\(\{ force: true \}\)/);
 });
 
 test('pg_cron schedules a daily prune, with a notice to run the function by hand if it cannot', () => {
@@ -114,8 +174,8 @@ test('edge functions cache CORS preflight for a day and bound DB calls at 10s', 
     assert.match(text, /withDbTimeout|timedAdmin/, file);
     assert.match(text, /isDbTimeout/, file);
   }
-  assert.match(src('../supabase/functions/hunter/index.ts'), /save_rate_limited/);
-  assert.match(src('../supabase/functions/hunter/index.ts'), /429/);
+  assert.doesNotMatch(src('../supabase/functions/hunter/index.ts'), /save_rate_limited/);
+  assert.doesNotMatch(src('../supabase/functions/hunter/index.ts'), /429/);
 });
 
 test('withDbTimeout rejects hung work and lets a fast call through', async () => {
