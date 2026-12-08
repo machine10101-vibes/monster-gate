@@ -7,6 +7,10 @@ import { J } from './models.js';
  */
 
 const SIZE = 0.0625;
+/** The crate is drawn at half the voxel model's size, in Oakhollow and at the Falenstine Vault alike. */
+export const CRATE_SCALE = 0.5;
+/** Where Oakhollow's crate stands: outside town, in front of the market stalls on the south road (their goods side). */
+export const OAK_CRATE = { x: 66.6, z: 89.6 };
 const SX = 46;
 const SY = 34;
 const SZ = 34;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dayKey, normalizePvpLog, pvpView, recordPvpKill, recordPvpResult, weekKey } from '../src/data/pvpLog.js';
+import { BRACKET_RATING, bracketRating, dayKey, normalizePvpLog, pvpView, recordPvpKill, recordPvpResult, weekKey } from '../src/data/pvpLog.js';
 import { characterTabList } from '../src/ui/charTabs.js';
 import { blankState, sanitizeState } from '../server/persistence/schema.js';
 
@@ -23,8 +23,8 @@ test('results and kills fill today, roll into yesterday, and reset weekly per br
   let v = pvpView(log, MON);
   assert.deepEqual(v.today, { kills: 1, wins: 1, losses: 1 });
   assert.deepEqual(v.yesterday, { kills: 0, wins: 0, losses: 0 });
-  assert.deepEqual(v.brackets['2v2'], { wins: 1, losses: 1, weekWins: 1, weekLosses: 1 });
-  assert.deepEqual(v.brackets['1v1'], { wins: 0, losses: 0, weekWins: 0, weekLosses: 0 });
+  assert.deepEqual(v.brackets['2v2'], { rating: 1000, wins: 1, losses: 1, weekWins: 1, weekLosses: 1 });
+  assert.deepEqual(v.brackets['1v1'], { rating: 1000, wins: 0, losses: 0, weekWins: 0, weekLosses: 0 });
 
   v = pvpView(log, MON + DAY);
   assert.deepEqual(v.today, { kills: 0, wins: 0, losses: 0 }, 'a new day starts at zero');
@@ -36,10 +36,22 @@ test('results and kills fill today, roll into yesterday, and reset weekly per br
   assert.equal(pvpView(log, MON + 3 * DAY).yesterday.wins, 0, 'stale days read as zero');
 
   const nextWeek = pvpView(log, MON + 7 * DAY).brackets['2v2'];
-  assert.deepEqual(nextWeek, { wins: 2, losses: 1, weekWins: 0, weekLosses: 0 }, 'this week resets, lifetime stays');
+  assert.deepEqual(nextWeek, { rating: 1000, wins: 2, losses: 1, weekWins: 0, weekLosses: 0 }, 'this week resets, lifetime stays');
   log = recordPvpResult(log, '2v2', false, MON + 7 * DAY);
-  assert.deepEqual(pvpView(log, MON + 7 * DAY).brackets['2v2'], { wins: 2, losses: 2, weekWins: 0, weekLosses: 1 });
+  assert.deepEqual(pvpView(log, MON + 7 * DAY).brackets['2v2'], { rating: 1000, wins: 2, losses: 2, weekWins: 0, weekLosses: 1 });
   assert.equal(log.kills, 1);
+});
+
+test('each bracket keeps its own rating, bounded like the hunter rating', () => {
+  let log = recordPvpResult(null, '2v2', true, MON, 16);
+  log = recordPvpResult(log, '3v3', false, MON, -12);
+  assert.equal(bracketRating(log, '1v1'), BRACKET_RATING, 'an unplayed bracket starts at 1000');
+  assert.equal(bracketRating(log, '2v2'), 1016);
+  assert.equal(bracketRating(log, '3v3'), 988);
+  assert.equal(pvpView(log, MON + 14 * DAY).brackets['2v2'].rating, 1016, 'the rating does not reset with the week');
+  assert.equal(bracketRating(recordPvpResult(null, '1v1', true, MON, 99999), '1v1'), 3000);
+  assert.equal(bracketRating({ brackets: { '1v1': { rating: -50 } } }, '1v1'), 100);
+  assert.equal(bracketRating({ brackets: { '1v1': { rating: 'x' } } }, '1v1'), BRACKET_RATING);
 });
 
 test('saved records are bounded and cannot be forged through import', () => {

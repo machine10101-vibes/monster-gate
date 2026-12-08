@@ -3,7 +3,7 @@ import { ProtocolError } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { ITEMS } from '../src/data/items.js';
 import { levelForXp } from '../src/data/gathering.js';
-import { normalizePvpLog, recordPvpKill, recordPvpResult } from '../src/data/pvpLog.js';
+import { bracketRating, normalizePvpLog, recordPvpKill, recordPvpResult } from '../src/data/pvpLog.js';
 import { armorReduction, hitChance, hunterLevel, mitigatedDamage, strengthMultiplier } from '../src/data/combatStats.js';
 
 const MODES = new Set(['1v1', '2v2', '3v3']);
@@ -94,6 +94,13 @@ export function createPvpRuntime(world, opts = {}) {
     });
     const expectedA = 1 / (1 + (10 ** ((teamRatings[1] - teamRatings[0]) / 400)));
     const deltaA = Math.round(RATING_K * ((winner === 0 ? 1 : 0) - expectedA));
+    // Each bracket keeps its own rating too: the same Elo, worked out from the teams' ratings in this bracket only.
+    const bracketTeams = match.teams.map((team) => {
+      const sheets = team.map((id) => sheetOf(match, id)).filter(Boolean);
+      return sheets.length ? sheets.reduce((sum, p) => sum + bracketRating(p.log, match.mode), 0) / sheets.length : DEFAULT_RATING;
+    });
+    const bracketExpectedA = 1 / (1 + (10 ** ((bracketTeams[1] - bracketTeams[0]) / 400)));
+    const bracketDeltaA = Math.round(RATING_K * ((winner === 0 ? 1 : 0) - bracketExpectedA));
     for (let team = 0; team < 2; team++) {
       for (const id of match.teams[team]) {
         const sheet = sheetOf(match, id);
@@ -101,7 +108,7 @@ export function createPvpRuntime(world, opts = {}) {
         const rating = Math.max(100, Math.min(3000, sheet.rating + (team === 0 ? deltaA : -deltaA)));
         const wins = sheet.wins + (team === winner ? 1 : 0);
         const losses = sheet.losses + (team === winner ? 0 : 1);
-        const log = recordPvpResult(sheet.log, match.mode, team === winner, now());
+        const log = recordPvpResult(sheet.log, match.mode, team === winner, now(), team === 0 ? bracketDeltaA : -bracketDeltaA);
         if (sheet.session) {
           sheet.session.pvpRating = rating;
           sheet.session.pvpWins = wins;

@@ -18,7 +18,7 @@ function el(tag, className, html) {
   return n;
 }
 
-const LINES = [['all', 'All quests'], ['story', 'The story'], ['skill', 'Skill lines'], ['class', 'Class line'], ['gate', 'The Barrow Gates']];
+const LINES = [['all', 'All quests'], ['kit', "The Hunter's Kit"], ['story', 'The story'], ['skill', 'Skill lines'], ['class', 'Class line'], ['gate', 'The Barrow Gates']];
 
 /** "Level 24" for a story or class quest, "Mining 20" for a skill quest. */
 function levelText(q) {

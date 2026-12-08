@@ -41,6 +41,7 @@ import { exchangeAreaName } from './world/exchange.js';
 import { attachSocial } from './social/index.js';
 import { createAmbient } from './entities/ambient.js';
 import { HUD, ITEMS, POTION_SHOP } from './ui/hud.js';
+import { UNOWNED_STARTER, startingHotbar } from './data/items.js';
 import {
   campSearch,
   consumeWorldAuth,
@@ -375,7 +376,7 @@ class Game {
     // The Gate hunt ladder: how many hunts are done (0-6). It is not Hunter rank, which is PvP-only (pvpRank).
     this.huntStep = 0;
     this.quest = { text: 'Slay 5 Gate monsters', n: 0, total: 5 };
-    this.baseItems = ITEMS.map((i) => ({ ...i }));
+    this.baseItems = startingHotbar();
     this.items = this.baseItems.slice();
     this.progress = new Progress();
     // Mirror what this hunter uses, sells or drops onto World 1, so the Exchange never sells what is gone.
@@ -828,7 +829,7 @@ class Game {
     this.journal?.rebind();
     this.bounties?.rebind();
     this.gold = this.progress.gold;
-    this.baseItems = ITEMS.map((i) => ({ ...i }));
+    this.baseItems = startingHotbar();
     this.items = this.baseItems.slice();
     for (const it of this.items) if (it.kind === 'use' && this.progress.hasStock(it.id)) it.count = this.progress.stock(it.id);
     this.applyGear(true);
@@ -2952,6 +2953,8 @@ class Game {
     const restored = saved.map((ref, i) => {
       if (!ref || typeof ref.id !== 'string') return defaults[i];
       if (ref.equipped) return defaults.find(it => it._equippedWeapon) || defaults[i];
+      // A starter tool saved on an old layout is not owned: its slot stays empty, never another item's copy.
+      if (!ref.bagRef && UNOWNED_STARTER.has(ref.id)) return { ...ITEMS[7] };
       const base = defaults.find(it => it.id === ref.id);
       if (base && !ref.bagRef) return base;
       if (!ref.bagRef && ref.id === 'blade') return { ...ITEMS[0] };
@@ -5000,12 +5003,28 @@ class Game {
     return false;
   }
 
+  /** The NPC in talk range closest to the hunter (two can stand in range at once, as Pip and Lira do). */
+  nearestTalkNpc() {
+    const p = this.player?.pos;
+    let best = null;
+    let bd = Infinity;
+    for (const n of this.ambient?.npcs || []) {
+      if (!n.near || !p) continue;
+      const d = Math.hypot(p.x - n.x, p.z - n.z);
+      if (d < bd) {
+        bd = d;
+        best = n;
+      }
+    }
+    return best;
+  }
+
   tryTalk() {
     if (this.player?.dead) return;
     const w = this.world.waygate;
     const p = this.player.pos;
     const wd = w ? Math.hypot(p.x - w.x, p.z - w.z) : 99;
-    const npcNear = this.ambient.npcs.find((n) => n.near);
+    const npcNear = this.nearestTalkNpc();
     const nd = npcNear ? Math.hypot(p.x - npcNear.x, p.z - npcNear.z) : 99;
     if (this.world.realm === 'colosseum' && (this.mmo?.pvpMatchId || this.mmo?.pvpProposalId)) {
       this.mmo.showPvpPanel();
@@ -5095,7 +5114,7 @@ class Game {
       this.audio.select();
       return;
     }
-    const near = this.ambient.npcs.find((n) => n.near);
+    const near = npcNear;
     if (!near) return;
     let script = this.journal.scriptFor(near.def.id);
     if (!script) {
@@ -5925,7 +5944,7 @@ class Game {
     const c = this.activeCrate();
     if (c) {
       c.open = true;
-      this.fx.burst(c.x, c.y + 1.2, c.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
+      this.fx.burst(c.x, c.y + 0.7, c.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
     }
   }
 
@@ -5940,7 +5959,7 @@ class Game {
       this.hud.toast('Storage Crate — press F, or click it, to store items', 2600);
     }
     if (this.storageNear) {
-      const [sx, sy, vis] = this.screenOf(c.x, c.y + 2.2, c.z, true);
+      const [sx, sy, vis] = this.screenOf(c.x, c.y + 1.4, c.z, true);
       this.hud.plate('storage', 'Storage Crate<small>F · store items</small>');
       this.hud.placePlate('storage', sx, sy, vis, { dist: d });
     } else this.hud.removePlate('storage');
@@ -5956,7 +5975,7 @@ class Game {
         if (r.act?.sc && Math.hypot(r.x - crate.x, r.z - crate.z) < 4.8) open = true;
       }
       // Another hunter lifting the lid: the same puff of dust as when this hunter opens it (openStorage).
-      if (open && !crate.open && !mine) this.fx.burst(crate.x, crate.y + 1.2, crate.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
+      if (open && !crate.open && !mine) this.fx.burst(crate.x, crate.y + 0.7, crate.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
       crate.open = open;
     }
     if (showing && d > 4.8) this.hud.closePanel();
@@ -6171,6 +6190,10 @@ class Game {
 
   openCarve() {
     if (this.player?.dead) return;
+    if (!this.journal?.hasTool?.('knife')) {
+      this.hud.toast('You need a carving knife. Dalla at the Oakhollow market has one for you.', 2600);
+      return;
+    }
     this.hud.openPanel('carve', this);
     this.hud.panelId = 'carve';
     this.audio.select();

@@ -1,4 +1,4 @@
-import { GEAR, MATERIAL_ORDER, MATERIALS, SLOT_LABEL, setById } from '../data/catalog.js';
+import { GEAR, MATERIAL_ORDER, MATERIALS, SLOT_LABEL, isToolGear, setById } from '../data/catalog.js';
 import { STYLE_LABEL } from '../data/skills.js';
 import { iconCanvas } from './icons.js';
 import { FISH, GOODS, GOODS_ORDER, SHAFT_FROM_LOG, SHAFTS_PER_LOG, burnChance } from '../data/gathering.js';
@@ -453,6 +453,11 @@ function collect(game) {
 
   const TOOL_INFO = {
     tome: { sub: 'Opens a path back to Oakhollow.', action: 'Open', run: () => game.openTome() },
+    ...Object.fromEntries(bagTools(game).filter((t) => t.gear).map((t) => [t.id, {
+      sub: `${t.gear.wtype === 'pickaxe' ? 'Mining' : 'Woodcutting'} tool. ${t.gear.item?.desc || t.gear.desc || ''}`.trim(),
+      action: null,
+      run: null,
+    }])),
     knife: {
       sub: 'Shaves a log into 15 shafts of that wood. A feather and an arrowhead fletch each shaft in the Fletching menu.',
       action: 'Carve',
@@ -481,7 +486,7 @@ function collect(game) {
           ctx.drawImage(iconCanvas(t.icon), 16, 16, 64, 64);
           return c;
         }
-        : () => renderThumb({ kind: 'held', id: t.held }, 96),
+        : t.gear ? () => renderThumb({ kind: 'weapon', id: t.id }, 96) : () => renderThumb({ kind: 'held', id: t.held }, 96),
       action: info.action,
       run: info.run,
     };
@@ -558,7 +563,7 @@ function collect(game) {
     });
   }
 
-  const gear = GEAR.filter((g) => game.progress.crafted(g.id) && !game.progress.storedGear(g.id)).map((g) => {
+  const gear = GEAR.filter((g) => game.progress.crafted(g.id) && !game.progress.storedGear(g.id) && !isToolGear(g)).map((g) => {
     const worn = game.progress.worn(g.id);
     const sheet = pieceStats(g, game.progress);
     return {
