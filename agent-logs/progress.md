@@ -1,5 +1,24 @@
 # Development loop progress
 
+## 2026-12-08 UTC — D23 tester extras (poster, fold, no socket)
+
+- Branch `cursor/landing-portal-1dc7` / PR #503. Do not merge.
+- Poster-first still (WebP 9 KB + AVIF 6 KB + CSS glow). Interactive drawer is a separate Vite chunk (`portal-*.js` **3.35 KB gzip**, budget 50 KB) loaded after idle/load.
+- Poster fallback: prefers-reduced-motion, missing canvas, low-end (≤2 cores / ≤2 GB / save-data), first-frame FPS below 24.
+- Phone 360×640 and 390×844: portal is an absolute overlay around the card. Play (`#btn-start`) and pass-code (`.mg-gatepass-code-input`) stay above the fold; measured on the tester preview.
+- Pause still uses hidden tab + IntersectionObserver + `#title.hidden`.
+- Landing load and portal click construct no WebSocket. Production preview: 0 sockets on `/` and `/landing-portal-preview/` including portal click. Only Play (`start()` → `ensureOnlineClient`) opens World 1. Vite HMR on `npm run dev` is not World 1.
+- Tester preview: `/landing-portal-preview/` (interactive) and `/landing-portal-preview/standalone.html` (fold-only, no JS).
+- Verification: `npm test` **1634/1634**, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not merged.
+
+## 2026-12-08 UTC — D23 landing portal (do not merge)
+
+- Branch `cursor/landing-portal-1dc7`. Title-screen hero gets a giant canvas Monster Gate portal (swirl, runes, particles) with an SVG fallback.
+- Hover/touch parallax + ripples; click/Enter/Space plays a short open burst then focuses the existing Play / Gate Pass / sign-in CTA. CTA destinations unchanged.
+- Caps DPR and particle count on coarse/mobile pointers; pauses when the tab is hidden, the portal is offscreen, or `#title` is hidden. `prefers-reduced-motion` is a static glow, no particles.
+- Zero save/inventory/auth/Gate Pass/storage writes. No `server/`, `mmo.js`, `PROTOCOL.md`, or Supabase changes. Aria-label only new text: "Monster Gate portal".
+- Verification: `npm test` 1628/1628, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not merged.
+
 ## 2026-12-08 UTC — Hold merge #499: resume-name spoofing
 
 - Security review: hello ignored `slot_limit` / `name_taken` / `name_invalid` when a resume token was present (`if (!slot)`), then set `session.name` from client `hello.name`. A reconnect could appear as Admin or another player's name.
@@ -2971,3 +2990,18 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - PR #504 squash-merged as 732aff2f, after CI passed (test-and-build, verify, verify-xp-persistence).
   - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on 732aff2f.
   - World 1 Render deploy dep-dcc0tk61egvs73f7moj0 was triggered; healthz reports build 732aff2fb48f.
+
+## 2026-12-08 UTC — Ship landing portal (#503); stop after Pages
+- Owner Brandon: get the landing page live, then stop. Dropped the rest of the queue.
+- #500 (`cursor/world-queue-1dc7`) left as-is on origin `d2f2020c`. Not merged. No ui-polish, launch-blocker PRs, D08/D09.
+- #503 (`cursor/landing-portal-1dc7`) merged `origin/main` `732aff2f` (#504), then landing copy:
+  - Headline: "Monsters are coming through the Gate."
+  - Capacity line: "up to 40 hunters at once" (no "40 spots")
+  - Play (`#btn-play` button) calls `openAccount('signin')`. Never `href="/play"`.
+  - `/privacy` and `/terms` stay `hidden`.
+  - Portal activate prefers Play. 10-day passcode, Gate Pass, accounts, saves, inventory, storage keys, auth logic, `server/`, `mmo.js`, and Supabase untouched.
+- Verification:
+  - `npm test` 1649/1649
+  - `npm run build` ok
+  - Persistence not run (no save/auth/server change)
+- Next: CI green, squash-merge #503 to main, confirm GitHub Pages, live-check, then stop.

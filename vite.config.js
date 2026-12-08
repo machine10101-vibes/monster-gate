@@ -118,6 +118,7 @@ export default defineConfig({
         resolve(rootDir, 'index.html'),
         resolve(rootDir, 'admin.html'),
         resolve(rootDir, 'reset-password/index.html'),
+        resolve(rootDir, 'landing-portal-preview/index.html'),
       ],
     },
   },
