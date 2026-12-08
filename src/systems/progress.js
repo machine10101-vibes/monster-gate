@@ -1030,6 +1030,11 @@ export class Progress {
     return n * HEADS_PER_BAR;
   }
 
+  /** A starting tool the hunter has earned (the Hunter's Kit quests): knife, fishrod or tinderbox. */
+  hasKit(id) {
+    return this.data.journal?.ownedTools?.[id] === true;
+  }
+
   craftKnife() {
     if (this.crafted('knife') || this.good('iron_bar') < 1) return false;
     if (!this.wouldFit({ goods: { iron_bar: -1 } })) return false;
@@ -1039,10 +1044,10 @@ export class Progress {
     return true;
   }
 
-  /** One log becomes fifteen shafts of that wood. The carving knife is part of the starting kit. */
+  /** One log becomes fifteen shafts of that wood. The carving knife comes from Dalla's kit quest. */
   carveShafts(logId, all = false) {
     const shaftId = SHAFT_FROM_LOG[logId];
-    if (!this.crafted('knife') || !shaftId) return 0;
+    if (!this.hasKit('knife') || !shaftId) return 0;
     let n = 0;
     const cap = all ? this.good(logId) : Math.min(1, this.good(logId));
     while (n < cap) {

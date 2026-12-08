@@ -186,7 +186,7 @@ export class Gathering {
 
   canUseFishingTool(fish) {
     const tool = this.fishingTool(fish);
-    return tool === 'fishrod' || this.game.journal?.hasTool(tool) === true;
+    return this.game.journal?.hasTool(tool) === true;
   }
 
   usableFish(node, level) {
@@ -226,8 +226,11 @@ export class Gathering {
       const fish = pickFish(this.usableFish(s, pr.level('fishing')), pr.level('fishing'));
       if (!fish) {
         const available = s.catches.map((id) => FISH[id]).find((entry) => entry.level <= pr.level('fishing'));
-        g.hud.toast(available && this.fishingTool(available) === 'fishnet'
+        const want = available && this.fishingTool(available);
+        g.hud.toast(want === 'fishnet'
           ? 'Ask Mira in Oak Hallow for your first small net.'
+          : want === 'fishrod'
+          ? 'You need a fishing pole. Pip in the Oakhollow square has a spare.'
           : `You need a ${available?.toolName || 'fishing tool'}. Follow the Tide Ledger to unlock it.`, 2500);
         return false;
       }
@@ -574,6 +577,10 @@ export class Gathering {
     const p = g.player;
     if (p.dead || this.session) return false;
     if (['roll', 'stagger', 'attack', 'use', 'dead'].includes(p.state)) return false;
+    if (!g.journal?.hasTool?.('tinderbox')) {
+      g.hud.toast('You need a tinderbox. Old Tobin at the Oakhollow farm has a spare.', 2600);
+      return false;
+    }
     const lvl = g.progress.level('firemaking');
     let tree = id ? treeByLog(id) : null;
     if (!id) {

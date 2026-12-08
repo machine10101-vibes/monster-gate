@@ -170,6 +170,8 @@ test('carving a log splits XP evenly between Woodcutting and Fletching', () => {
     crafted: { knife: true },
     xp: { woodcutting: 0, fletching: 0 },
   });
+  assert.equal(p.carveShafts('birch_logs', false), 0, "no carving before Dalla's knife");
+  p.data.journal = { ownedTools: { knife: true } };
   assert.equal(p.carveShafts('birch_logs', false), 15);
   assert.equal(p.good('birch_logs'), 1);
   assert.equal(p.good('birch_shaft'), 15);

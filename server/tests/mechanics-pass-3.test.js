@@ -89,7 +89,7 @@ test('World 1 fishing requires the Tide Ledger tool, and a den node stays in its
   await srv.close();
 });
 
-test('a plain fishing pole still catches trout', async () => {
+test('trout needs the fishing pole from Pip, and the pole catches it', async () => {
   const srv = await startWorld({ monsters: [] });
   const ws = await open(srv.url);
   try {
@@ -100,6 +100,10 @@ test('a plain fishing pole still catches trout', async () => {
     const trout = srv.world.byNode.get('fish_lake_2');
     Object.assign(session, { x: trout.x, z: trout.z, y: trout.y, zone: trout.zone, hp: 20 });
     await srv.persist.saveCharacter(BEA, { xp: { fishing: xpForLevel(3) } }, { immediate: true });
+    ws.send(encode('gather', { node_id: trout.id, catch_id: 'trout', request_id: 'no-pole' }));
+    await waitUntil(() => messages.some((m) => m.request_id === 'no-pole' || (m.type === 'error' && /fishing pole/i.test(m.message || ''))));
+    assert.ok(!messages.some((m) => m.request_id === 'no-pole' && m.reward_id === 'trout'), 'no pole, no trout');
+    await srv.persist.saveCharacter(BEA, { journal: { ownedTools: { fishrod: true } } }, { immediate: true });
     ws.send(encode('gather', { node_id: trout.id, catch_id: 'trout', request_id: 'trout' }));
     await waitUntil(() => messages.some((m) => m.request_id === 'trout'));
     const reply = messages.find((m) => m.request_id === 'trout');

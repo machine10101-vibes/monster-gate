@@ -1479,7 +1479,8 @@ export class World {
       }
       if (reward.skill === 'fishing') {
         const fish = FISH[reward.id];
-        const tool = fish?.requiredTool || (fish?.tool === 'net' ? 'fishnet' : null);
+        // Every catch needs its tool: the small net and the fishing pole come from the Oakhollow quests.
+        const tool = fish?.requiredTool || (fish?.tool === 'net' ? 'fishnet' : fish?.tool === 'rod' ? 'fishrod' : null);
         const owned = tool && (saved?.state?.journal?.ownedTools?.[tool] === true || await this.rosterOwnsTool(session, tool));
         if (tool && !owned) {
           throw new ProtocolError('gather', `You need ${fish.toolName || 'that fishing tool'} before you can catch that.`);
@@ -1584,7 +1585,7 @@ export class World {
     }
   }
 
-  /** True when the selected character's Tide Ledger already holds this fishing tool. */
+  /** True when the selected character's journal already holds this quest tool (fishing pole, nets, reels). */
   async rosterOwnsTool(session, tool) {
     const adapter = this.persist?.adapter;
     if (!adapter?.loadRoster || !session.userId || !tool) return false;

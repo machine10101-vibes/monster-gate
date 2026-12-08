@@ -2804,3 +2804,45 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `npm run build` ok.
   - `node server/scripts/smoke.mjs` ok.
 - Browser (guest hunter, sample record with ±15/−14 bracket deltas): cards read 1v1 Rating 1,001, 2v2 Team Rating 1,030, 3v3 Team Rating 986 — matching the sample; 0 page errors. Not published yet (branch only).
+
+## 2026-12-08 UTC — Starting kit from Oakhollow quests; storage crate half size and moved
+- User request:
+  - Hunters start with only their Teleportation Tome. They earn the carving knife, fishing pole, small net and tinderbox from quests available in Oakhollow.
+  - The storage crate is drawn about half size.
+  - Oakhollow's crate moves in front of the vendor tents, outside the town.
+- Quests (`src/data/kitQuests.js`, new journal line "The Hunter's Kit"):
+  - Dalla (market): chop 3 birch logs → carving knife.
+  - Pip (square): collect 5 feathers from the hens → fishing pole.
+  - Old Tobin (farm): slay 3 slimes → tinderbox.
+  - The small net stays with Mira's existing first fishing quest ("A Net from Oak Hallow"). Its first talk hands it over.
+  - All four quests are open from the start and start by themselves, like the other first quests.
+- Tool rules:
+  - New `KIT_TOOLS` and `QUEST_TOOLS` (`src/data/gathering.js`); the journal's `ownedTools` keeps them.
+  - The bag's Tools tab lists only the Tome until the quests are done.
+  - The pole is needed for rod fishing, on the client and on World 1 (`server/world.js` now refuses a rod catch without `fishrod`).
+  - The tinderbox is needed to light logs.
+  - The knife is needed to open carving and to carve shafts (`progress.hasKit`).
+  - Each refusal names the Oakhollow NPC who has the tool.
+- Existing hunters:
+  - The first load after this change counts a hunter as an existing player if they have a finished quest, a quest tool, any skill XP or any kill.
+  - Those hunters keep all four tools, and their kit quests are marked done.
+  - New hunters start with only the Tome.
+  - The journal's `kit: 2` marker stops it running again; it is also kept by the World 1 save schema.
+- Storage crate:
+  - `CRATE_SCALE = 0.5` for Oakhollow's crate and the Falenstine Vault crate. Collision, light and nameplate are scaled to match.
+  - Oakhollow's crate moved from the square (67.4, 74.2) to (66.6, 89.6): south of the market stalls, on their goods side (away from the town), beside the south road. The debug `tp crate` spot follows.
+- Skill quest lines keep their rule of opening at the start with no outside requirement (`tests/quest-integrity.test.js`). Their tool steps point to the kit giver instead, so I did not gate them on the kit quests.
+- Tests updated for the intended changes:
+  - Trout now needs the pole on World 1.
+  - Old Tobin and Pip show quest marks for a new hunter.
+  - The Tools tab test and the debug crate spot follow the new rules.
+  - Carving needs the knife.
+  - The quest checker accepts the `kit` line and kit tools.
+- New `tests/starter-kit.test.js` plays each quest through to its tool, checks the existing-hunter migration, the World 1 save schema and the crate size and position.
+- Verification:
+  - `npm test` 1598/1598.
+  - `npm run test:persistence` 41/41.
+  - `cd server && npm test` 189/189.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+  - Browser check: running at commit time.

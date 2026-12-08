@@ -5890,7 +5890,7 @@ class Game {
     const c = this.activeCrate();
     if (c) {
       c.open = true;
-      this.fx.burst(c.x, c.y + 1.2, c.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
+      this.fx.burst(c.x, c.y + 0.7, c.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
     }
   }
 
@@ -5905,7 +5905,7 @@ class Game {
       this.hud.toast('Storage Crate — press F, or click it, to store items', 2600);
     }
     if (this.storageNear) {
-      const [sx, sy, vis] = this.screenOf(c.x, c.y + 2.2, c.z, true);
+      const [sx, sy, vis] = this.screenOf(c.x, c.y + 1.4, c.z, true);
       this.hud.plate('storage', 'Storage Crate<small>F · store items</small>');
       this.hud.placePlate('storage', sx, sy, vis, { dist: d });
     } else this.hud.removePlate('storage');
@@ -5921,7 +5921,7 @@ class Game {
         if (r.act?.sc && Math.hypot(r.x - crate.x, r.z - crate.z) < 4.8) open = true;
       }
       // Another hunter lifting the lid: the same puff of dust as when this hunter opens it (openStorage).
-      if (open && !crate.open && !mine) this.fx.burst(crate.x, crate.y + 1.2, crate.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
+      if (open && !crate.open && !mine) this.fx.burst(crate.x, crate.y + 0.7, crate.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
       crate.open = open;
     }
     if (showing && d > 4.8) this.hud.closePanel();
@@ -6136,6 +6136,10 @@ class Game {
 
   openCarve() {
     if (this.player?.dead) return;
+    if (!this.journal?.hasTool?.('knife')) {
+      this.hud.toast('You need a carving knife. Dalla at the Oakhollow market has one for you.', 2600);
+      return;
+    }
     this.hud.openPanel('carve', this);
     this.hud.panelId = 'carve';
     this.audio.select();

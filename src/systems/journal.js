@@ -1,11 +1,24 @@
 import { QUESTS, QUEST_MARK_OFFER, QUEST_MARK_STEP, questById, questGiverNpc } from '../data/quests.js';
 
-import { FISHING_QUEST_TOOLS } from '../data/gathering.js';
+import { KIT_TOOLS, QUEST_TOOLS } from '../data/gathering.js';
+import { KIT_QUESTS } from '../data/kitQuests.js';
 
 const ACTIVITY_CAP = 32;
 
 function blankQuest() {
   return { started: false, done: false, step: 0, n: 0, pages: [], unseen: false, choice: null };
+}
+
+/**
+ * True for a hunter who had already played when the starting-kit rule arrived: a saved journal with a finished
+ * quest or a tool, any skill XP, or any kill. A hunter made after it has none of these on the first load.
+ */
+function hadPlayed(had, data) {
+  if (!had || typeof had !== 'object') return false;
+  if (Object.values(had.quests || {}).some((row) => row?.done)) return true;
+  if (had.ownedTools && Object.values(had.ownedTools).some((v) => v === true)) return true;
+  if (Object.values(data?.xp || {}).some((n) => Number(n) > 0)) return true;
+  return Object.values(data?.kills || {}).some((n) => Number(n) > 0);
 }
 
 function normalize(raw) {
@@ -39,7 +52,9 @@ function normalize(raw) {
     challengeNew: Math.max(0, src.challengeNew | 0),
     tracked: typeof src.tracked === 'string' ? src.tracked : null,
     // Gear a finished quest promised that has not reached the bag yet (for example, a full bag).
-    ownedTools: src.ownedTools && typeof src.ownedTools === 'object' ? Object.fromEntries(FISHING_QUEST_TOOLS.filter((id) => src.ownedTools[id] === true).map((id) => [id, true])) : {},
+    ownedTools: src.ownedTools && typeof src.ownedTools === 'object' ? Object.fromEntries(QUEST_TOOLS.filter((id) => src.ownedTools[id] === true).map((id) => [id, true])) : {},
+    // 2 once the starting-kit rules have been applied to this hunter (see rebind).
+    kit: src.kit === 2 ? 2 : 0,
     owedGear: Array.isArray(src.owedGear) ? [...new Set(src.owedGear.filter((id) => typeof id === 'string'))].slice(0, 8) : [],
   };
 }
@@ -69,6 +84,20 @@ export class Journal {
       this.state.ownedTools.fishnet = true;
       dirty = true;
     }
+    // New hunters start with only the Teleportation Tome and earn the knife, pole, net and tinderbox from the
+    // Hunter's Kit quests. Hunters who played before that rule keep every starting tool, once, and their kit
+    // quests are marked done so the journal does not send them for tools they already hold.
+    if (this.state.kit !== 2) {
+      if (hadPlayed(had, this.progress.data)) {
+        for (const id of [...KIT_TOOLS, 'fishnet']) this.state.ownedTools[id] = true;
+        for (const q of KIT_QUESTS) {
+          const row = this.state.quests[q.id];
+          if (!row?.done) this.state.quests[q.id] = { ...blankQuest(), started: true, done: true, step: q.steps.length };
+        }
+      }
+      this.state.kit = 2;
+      dirty = true;
+    }
     if (!this.state.quests.restless?.started) {
       this.start('restless', false);
       dirty = true;
@@ -76,7 +105,7 @@ export class Journal {
     for (const q of QUESTS) {
       const row = this.state.quests[q.id];
       for (const step of q.steps?.slice(0, row?.step || 0) || []) {
-        if (FISHING_QUEST_TOOLS.includes(step.toolReward)) this.state.ownedTools[step.toolReward] = true;
+        if (QUEST_TOOLS.includes(step.toolReward)) this.state.ownedTools[step.toolReward] = true;
       }
       if (this.status(q.id) === 'available' && this.start(q.id, false)) dirty = true;
     }
@@ -134,13 +163,13 @@ export class Journal {
     return true;
   }
 
-  /** Persistent fishing-tool entitlement. Older hunters are migrated in rebind(). */
+  /** A tool a quest handed out (starting kit or fishing). Older hunters are migrated in rebind(). */
   hasTool(id) {
-    return FISHING_QUEST_TOOLS.includes(id) && this.state.ownedTools[id] === true;
+    return QUEST_TOOLS.includes(id) && this.state.ownedTools[id] === true;
   }
 
   grantTool(id) {
-    if (!FISHING_QUEST_TOOLS.includes(id) || this.hasTool(id)) return false;
+    if (!QUEST_TOOLS.includes(id) || this.hasTool(id)) return false;
     this.state.ownedTools[id] = true;
     this.persist(false);
     return true;

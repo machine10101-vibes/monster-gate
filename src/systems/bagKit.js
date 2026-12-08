@@ -1,5 +1,5 @@
 import { GEAR } from '../data/catalog.js';
-import { FISHING_QUEST_TOOLS, TOOLS } from '../data/gathering.js';
+import { QUEST_TOOLS, TOOLS } from '../data/gathering.js';
 
 /** Potions are the only carried kit the storage box takes (their counts are saved). */
 export const STORABLE_HELD = new Set(['potion', 'manapotion']);
@@ -20,15 +20,15 @@ export function carriedKit(items) {
 }
 
 /**
- * The bag's Tools tab, in order: the Teleportation Tome, the Carving knife once crafted,
- * then every tool but the pickaxe (which is on the hotbar), fishing quest tools once earned.
+ * The bag's Tools tab, in order: the Teleportation Tome (every hunter starts with it), then the carving knife,
+ * fishing pole, nets, reels and tinderbox once a quest has handed them over. The pickaxe is on the hotbar.
  */
 export function bagTools(game) {
   const list = [{ id: 'tome', name: 'Teleportation Tome', icon: 'warp' }];
-  if (game.progress?.crafted?.('knife')) list.push({ id: 'knife', name: 'Carving knife', held: 'knife' });
+  if (game.journal?.hasTool?.('knife')) list.push({ id: 'knife', name: 'Carving knife', held: 'knife' });
   for (const t of TOOLS) {
     if (t.id === 'pickaxe') continue;
-    if (FISHING_QUEST_TOOLS.includes(t.id) && !game.journal?.hasTool?.(t.id)) continue;
+    if (QUEST_TOOLS.includes(t.id) && !game.journal?.hasTool?.(t.id)) continue;
     list.push({ id: t.id, name: t.name, held: t.held, tool: t });
   }
   return list;

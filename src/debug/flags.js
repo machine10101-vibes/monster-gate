@@ -66,7 +66,7 @@ function paramsOf(search) {
 }
 
 /** Village stand-ins. Live world x/z plus dx/dz so we never spawn inside the prop. */
-const CRATE_STAND = { x: 68.8, z: 73.2, dx: 1.4, dz: -1.0 };
+const CRATE_STAND = { x: 67.8, z: 89.6, dx: 1.2, dz: 0 };
 const PLAZA_STAND = { x: 74.1, z: 84.0 };
 const LIRA_STAND = { x: 72.2, z: 85.0, dx: 1.0, dz: 1.2 };
 const DALLA_STAND = { x: 77.0, z: 85.6, dx: 0, dz: 1.4 };

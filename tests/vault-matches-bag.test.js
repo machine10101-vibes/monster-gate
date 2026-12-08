@@ -30,13 +30,14 @@ test('Holy Dust can be stored in the vault and survives a save on both sides', (
 });
 
 function fakeGame({ knife = true, tools = [] } = {}) {
+  const owned = knife ? ['knife', ...tools] : tools;
   const items = ITEMS.map((it) => ({ ...it }));
   const blade = GEAR.find((g) => g.type === 'weapon');
   if (blade?.item) items.push({ ...blade.item, id: blade.id });
   return {
     items,
     progress: { crafted: (id) => (id === 'knife' ? knife : false) },
-    journal: { hasTool: (id) => tools.includes(id) },
+    journal: { hasTool: (id) => owned.includes(id) },
   };
 }
 
@@ -58,15 +59,14 @@ test('the vault lists every bag item it cannot take, and never the ones it can',
   assert.equal(kept.find((k) => k.id === 'torch').n, ITEMS.find((i) => i.id === 'torch').count);
 });
 
-test('bag Tools tab: Tome first, knife once crafted, no pickaxe, fishing quest tools once earned', () => {
-  const plain = bagTools(fakeGame({ knife: false })).map((t) => t.id);
-  assert.equal(plain[0], 'tome');
-  assert.ok(!plain.includes('knife'));
-  assert.ok(!plain.includes('pickaxe'));
-  assert.ok(!plain.includes('fishnet'));
-  assert.ok(plain.includes('fishrod') && plain.includes('tinderbox'));
-  const earned = bagTools(fakeGame({ tools: ['fishnet'] })).map((t) => t.id);
-  assert.ok(earned.includes('knife') && earned.includes('fishnet'));
+test("bag Tools tab: a new hunter holds only the Tome; the Hunter's Kit quests add the knife, pole, net and tinderbox", () => {
+  const fresh = bagTools(fakeGame({ knife: false })).map((t) => t.id);
+  assert.deepEqual(fresh, ['tome'], 'only the Teleportation Tome at the start');
+  const kit = bagTools(fakeGame({ knife: true, tools: ['fishrod', 'fishnet', 'tinderbox'] })).map((t) => t.id);
+  assert.equal(kit[0], 'tome');
+  for (const id of ['knife', 'fishrod', 'fishnet', 'tinderbox']) assert.ok(kit.includes(id), `${id} once earned`);
+  assert.ok(!kit.includes('pickaxe'));
+  assert.ok(!kit.includes('large_net'), 'later fishing tools still wait for their own quests');
 });
 
 test('the bag and the vault read the same kit lists', () => {
