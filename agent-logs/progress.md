@@ -1,11 +1,17 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Queue PR #500: MG Social copy review
+
+- Idle overlay no longer has hardcoded "Still there?". Only Brandon's `WORLD_FULL.idleWarning` ("Still there, hunter?...") shows.
+- Other-tab copy is the card body only; status is empty so it is not shown twice.
+- Verification: `npm test` **1649/1649**, `npm run build` ok. Not merged (needs #498 + Beta 1/2 sign-off).
+
 ## 2026-12-08 UTC — Queue PR #500: merge main (#499, #504)
 
 - Only conflict: `agent-logs/progress.md` (kept queue log + main's #499 notes). `src/main.js` auto-merged.
 - Kept main's behavior for everything outside the queue UI. Did not edit `server/`, `PROTOCOL.md`, or `src/net/mmo.js` (those match main).
 - Diff vs main is still only queue UI + logs.
-- Verification after merge: `npm test` **1649/1649**.
+- Verification after merge: `npm test` **1649/1649**, `npm run build` ok.
 
 ## 2026-12-08 UTC — Queue PR: idle copy FINAL; ignore full after queue_status
 

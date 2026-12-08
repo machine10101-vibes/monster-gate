@@ -22,7 +22,7 @@ import {
   emptyQueueUi,
   idleWarningCopy,
   queueDocumentTitle,
-  queuePositionCopy,
+  queueStatusCopy,
   sendIdleHere,
   shouldPreferQueueOverFull,
 } from './worldQueue.js';
@@ -453,10 +453,9 @@ export class WorldHold {
       this.ui.hold.textContent = WORLD_FULL.holdFootnote;
       this.ui.solo.textContent = WORLD_FULL.playSolo || '';
     } else if (queue) {
-      const pos = queuePositionCopy(this.queueUi.position, this.queueUi.etaMinutes);
-      this.ui.status.textContent = this.queueUi.otherTab
-        ? WORLD_FULL.otherTab
-        : (pos || WORLD_FULL.waiting);
+      const status = queueStatusCopy(this.queueUi);
+      this.ui.status.textContent = status;
+      this.ui.status.hidden = !status;
       this.ui.foot.textContent = WORLD_FULL.footnote;
       this.ui.hold.textContent = WORLD_FULL.holdFootnote;
       this.ui.solo.textContent = WORLD_FULL.playSolo || '';
@@ -548,7 +547,6 @@ export class WorldHold {
     root.innerHTML = `
       <div class="wh-card mg-frame">
         <small>World 1</small>
-        <p class="wh-title">Still there?</p>
         <p class="wh-msg"></p>
         <button type="button" class="start wh-here">${WORLD_FULL.idleHere}</button>
         <p class="wh-foot">${WORLD_FULL.holdFootnote}</p>

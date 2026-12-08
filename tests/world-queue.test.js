@@ -17,6 +17,7 @@ import {
   idleWarningCopy,
   queueDocumentTitle,
   queuePositionCopy,
+  queueStatusCopy,
   sendIdleHere,
   shouldPreferQueueOverFull,
 } from '../src/net/worldQueue.js';
@@ -232,6 +233,19 @@ test('another tab claim yields with Brandon\'s other-tab copy', () => {
     queue: { position: 1, etaMinutes: null },
   });
   assert.equal(other.message, WORLD_FULL.otherTab);
+  assert.equal(
+    queueStatusCopy({ otherTab: true, position: 1, etaMinutes: null }),
+    '',
+    'other-tab copy is the body only, not the status line',
+  );
+  assert.equal(
+    queueStatusCopy({ otherTab: false, position: 2, etaMinutes: 8 }),
+    "You're #2 in line. About 8 min to go.",
+  );
+  const holdSrc = src('../src/net/worldHold.js');
+  assert.doesNotMatch(holdSrc, />Still there\?</);
+  assert.match(holdSrc, /idleWarningCopy/);
+  assert.match(holdSrc, /queueStatusCopy/);
 });
 
 test('pass_expired is an auth hold so the Gate Pass window can open, not the queue', () => {

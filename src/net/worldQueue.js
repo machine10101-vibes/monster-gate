@@ -89,6 +89,12 @@ export function idleWarningCopy(seconds, copy = WORLD_FULL) {
   return fillCopy(copy.idleWarning, { seconds: n });
 }
 
+/** Status under the body. Empty when the other-tab line is already the body (show it once). */
+export function queueStatusCopy(ui, copy = WORLD_FULL) {
+  if (ui?.otherTab) return '';
+  return queuePositionCopy(ui?.position, ui?.etaMinutes, copy) || copy.waiting;
+}
+
 export function queueDocumentTitle(position, base = GATE_TITLE_BASE) {
   const n = Math.floor(Number(position));
   if (!Number.isFinite(n) || n < 1) return `${WORLD_FULL.title} · ${base}`;
