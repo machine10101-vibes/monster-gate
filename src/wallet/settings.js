@@ -2,6 +2,7 @@ import { decorateFrame } from '../ui/theme.js';
 import { shortAddress } from './klever.js';
 import { isMockWallet, mockAddress } from './mock.js';
 import { linkKleverWallet, linkedWalletStatus, unlinkKleverWallet } from './link.js';
+import { gatePassAccountCopy } from './gatePassCopy.js';
 
 function el(tag, className, text) {
   const n = document.createElement(tag);
@@ -12,12 +13,14 @@ function el(tag, className, text) {
 
 export function gatePassStatusText(status, now = Date.now()) {
   if (!status) return 'Checking subscription…';
-  const expires = Date.parse(status.expiresAt);
-  if (status.active && Number.isFinite(expires) && expires > now) {
-    const days = Math.ceil((expires - now) / 86_400_000);
-    return `Active Gate Pass · ${days} ${days === 1 ? 'day' : 'days'} remaining · expires ${new Date(expires).toLocaleDateString()}`;
+  const copy = gatePassAccountCopy(status, now);
+  if (copy.kind === 'active') {
+    return `Active Gate Pass · ${copy.daysLine}`;
   }
-  return 'No active Gate Pass.';
+  if (copy.kind === 'expired') {
+    return `Gate Pass expired ${new Date(status.expiresAt).toLocaleDateString()}. Redeem a code or subscribe to extend.`;
+  }
+  return 'No Gate Pass on this account. Redeem a 10-day code or subscribe.';
 }
 
 export function mountWalletSettings(body, game) {
@@ -44,7 +47,7 @@ export function mountWalletSettings(body, game) {
   const pass = el('section', 'mg-profile-pass');
   const passTitle = el('h3', 'mg-title', 'Gate Pass');
   const passStatus = el('p', 'wallet-link-copy', 'Checking subscription…');
-  const passAction = el('button', 'mg-btn', 'Get 30-day access');
+  const passAction = el('button', 'mg-btn', 'Extend pass');
   passAction.type = 'button';
   pass.append(passTitle, passStatus, passAction);
   card.append(title, copy, who, err, actions, confirm, pass);
@@ -57,7 +60,8 @@ export function mountWalletSettings(body, game) {
 
   const paint = () => {
     passStatus.textContent = membershipError || gatePassStatusText(membership);
-    passAction.hidden = !!membership?.active;
+    passAction.hidden = false;
+    passAction.textContent = membership?.active ? 'Extend pass' : 'Get Gate Pass';
     err.textContent = '';
     confirm.classList.add('hidden');
     actions.replaceChildren();
@@ -110,8 +114,8 @@ export function mountWalletSettings(body, game) {
     passAction.disabled = true;
     passStatus.textContent = 'Preparing secure checkout…';
     try {
-      const { ensureMembership, membershipStatus } = await import('./membership.js');
-      await ensureMembership(game.wallet, game);
+      const { extendMembership, membershipStatus } = await import('./membership.js');
+      await extendMembership(game.wallet, game);
       membership = await membershipStatus(game.wallet);
       membershipError = '';
     } catch (e) {

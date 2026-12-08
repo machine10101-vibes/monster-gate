@@ -1,5 +1,15 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Prelaunch landing + Gate Pass extend
+
+- `PRELAUNCH_GATE` in `src/prelaunch.js`. Site root boots `src/boot.js`, which lazy-loads the landing chunk or `src/main.js`.
+- Landing hero reuses `createRuneGateVisual` (in-game rune gate, plasma, smoke) with particles, optional bloom, parallax, and a static poster for reduced-motion / low-end.
+- Gate Pass overlay always shows status + expiry, keeps the 10-day code box open, and offers Extend/Buy even when a pass is active. Redeem/purchase re-read `{ op: 'status' }`. Expired and never-had accounts still reach that overlay after login; World 1 is what refuses the join.
+- Server stacking (MG Developer #2 confirmed): `greatest(expires_at, now()) + interval` on redeem and paid plans.
+- GitHub Pages routing: landing is `/` via `boot.js`. No `404.html` SPA fallback. Extra paths (`/reset-password`, later `/privacy`, `/terms`, `/support-admin`) use MG Dev #2 PR #486's folder/`index.html` Vite extra-input pattern. This PR does not add or overwrite that fallback; `index.html` hunks (OG/boot vs Forgot password) do not overlap.
+- Verification: `npm test` 1539/1539 plus new routing pin; `npm run build` ok (boot + landing chunks split from main). Screenshots: `/opt/cursor/artifacts/landing_hero.png`, `gate_pass_active.png`, `gate_pass_expired.png`.
+- Not merged or published.
+
 ## 2026-12-08 UTC — Colosseum team fights
 
 The sixth pass is live as #481.

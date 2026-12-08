@@ -11,8 +11,9 @@ test('settings renders active account membership and days remaining', () => {
   assert.match(message, /Active Gate Pass · 10 days remaining/);
   assert.match(message, /expires/);
   assert.match(gatePassStatusText({ active: true, expiresAt: new Date(now + 1).toISOString() }, now), /1 day remaining/);
-  assert.equal(gatePassStatusText({ active: false, expiresAt: expiry }, now), 'No active Gate Pass.');
-  assert.equal(gatePassStatusText({ active: true, expiresAt: new Date(now - 1).toISOString() }, now), 'No active Gate Pass.');
+  assert.match(gatePassStatusText({ active: false, expiresAt: expiry }, now), /Gate Pass expired/);
+  assert.match(gatePassStatusText({ active: true, expiresAt: new Date(now - 1).toISOString() }, now), /Gate Pass expired/);
+  assert.match(gatePassStatusText({ active: false }, now), /No Gate Pass on this account/);
 });
 
 test('settings paints membership responses and does not require a linked wallet for access', () => {
@@ -20,4 +21,7 @@ test('settings paints membership responses and does not require a linked wallet 
   assert.match(source, /passStatus\.textContent = membershipError \|\| gatePassStatusText\(membership\)/);
   assert.match(source, /membership = status;[\s\S]*?paint\(\)/);
   assert.doesNotMatch(source, /if \(busy \|\| !address\) return/);
+  assert.match(source, /passAction\.hidden = false/);
+  assert.match(source, /extendMembership/);
+  assert.match(source, /membership\?\.active \? 'Extend pass' : 'Get Gate Pass'/);
 });

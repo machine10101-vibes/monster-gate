@@ -198,10 +198,11 @@ function openingShape() {
 
 const SMOKE_N = 90;
 
-function smokeSystem() {
-  const pos = new Float32Array(SMOKE_N * 3);
-  const seed = new Float32Array(SMOKE_N);
-  for (let i = 0; i < SMOKE_N; i++) seed[i] = hash3(i, 7, 3, 31);
+function smokeSystem(count = SMOKE_N) {
+  const n = Math.max(12, count | 0);
+  const pos = new Float32Array(n * 3);
+  const seed = new Float32Array(n);
+  for (let i = 0; i < n; i++) seed[i] = hash3(i, 7, 3, 31);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const mat = new THREE.PointsMaterial({
@@ -213,13 +214,13 @@ function smokeSystem() {
     blending: THREE.AdditiveBlending,
     sizeAttenuation: true,
   });
-  return { points: new THREE.Points(geo, mat), pos, seed, geo };
+  return { points: new THREE.Points(geo, mat), pos, seed, geo, n };
 }
 
 function updateSmoke(sys, t) {
-  const { pos, seed, geo } = sys;
+  const { pos, seed, geo, n } = sys;
   const hw = INNER * S * 0.9;
-  for (let i = 0; i < SMOKE_N; i++) {
+  for (let i = 0; i < n; i++) {
     const life = (t * (0.22 + seed[i] * 0.2) + seed[i]) % 1;
     const wob = Math.sin(t * 1.3 + i * 1.7) * 0.25 * life;
     pos[i * 3] = (seed[i] * 2 - 1) * hw * (0.5 + life * 0.7) + wob;
@@ -230,27 +231,23 @@ function updateSmoke(sys, t) {
 }
 
 /**
- * Place a rune gate on the ground. `yaw` turns the opening (local +z).
- * Returns the site with a `tick(t)` the world calls every frame.
+ * Rune gate mesh + plasma + rings + smoke. Used by the world and the landing hero.
+ * Does not touch collision or the world graph.
  */
-export function placeRuneGate(world, spec) {
+export function createRuneGateVisual({
+  name = 'rune-gate',
+  glow = 1,
+  shadows = true,
+  smokeCount = SMOKE_N,
+} = {}) {
   const built = buildRuneGate();
-  let y = 0;
-  if (spec.y != null) y = spec.y;
-  else {
-    for (let dz = -3.6; dz <= 3.6; dz += 0.6) {
-      for (let dx = -1.6; dx <= 1.6; dx += 0.4) y = Math.max(y, world.heightAt(spec.x + dx, spec.z + dz));
-    }
-  }
   const group = new THREE.Group();
-  group.name = spec.name || 'rune-gate';
-  group.position.set(spec.x, y, spec.z);
-  group.rotation.y = spec.yaw || 0;
+  group.name = name;
 
   if (built.solid) {
     const solid = new THREE.Mesh(built.solid, toonMaterial({ vertexColors: true }));
-    solid.castShadow = true;
-    solid.receiveShadow = true;
+    solid.castShadow = shadows;
+    solid.receiveShadow = shadows;
     group.add(solid);
   }
   if (built.glow) {
@@ -274,12 +271,9 @@ export function placeRuneGate(world, spec) {
     group.add(mesh);
     return mat;
   };
-  // A dark backdrop behind the plasma, drawn from the front only so the back still shows the swirl.
   const backdrop = new THREE.Mesh(openingShape(), new THREE.MeshBasicMaterial({ color: 0x0a0305 }));
   backdrop.position.set(0, 0, -0.5);
   group.add(backdrop);
-  // Two counter-turning layers give the plasma depth.
-  const glow = spec.glow ?? 1;
   const plasmaMats = [makeLayer(1, 1.0 * glow, 0), makeLayer(-1, 0.55 * glow, 0.04)];
 
   const ringGeo = new THREE.PlaneGeometry(4.2, 4.2);
@@ -299,18 +293,54 @@ export function placeRuneGate(world, spec) {
     group.add(ring);
   });
 
-  const smoke = smokeSystem();
+  const smoke = smokeSystem(smokeCount);
   smoke.points.position.set(0, 0, 0.4);
   smoke.points.renderOrder = 5;
   group.add(smoke.points);
 
-  const light = new THREE.PointLight(0xff3a1a, 2.4, 12, 1.5);
+  const light = new THREE.PointLight(0xff3a1a, 2.4, 18, 1.5);
   light.position.set(0, 1.8, 1.2);
   group.add(light);
 
-  (spec.parent || world.group).add(group);
+  return {
+    group,
+    light,
+    tick(t) {
+      for (const m of plasmaMats) m.uniforms.uTime.value = t;
+      for (const mat of ringMats) mat.uniforms.uTime.value = t;
+      updateSmoke(smoke, t);
+      light.intensity = 1.8 + 0.8 * Math.sin(t * 3.1) * Math.sin(t * 1.7);
+    },
+    dispose() {
+      group.traverse((obj) => {
+        obj.geometry?.dispose?.();
+        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose?.());
+        else obj.material?.dispose?.();
+      });
+    },
+  };
+}
 
-  // Pillar bases block walking; the gap between them is the opening.
+/**
+ * Place a rune gate on the ground. `yaw` turns the opening (local +z).
+ * Returns the site with a `tick(t)` the world calls every frame.
+ */
+export function placeRuneGate(world, spec) {
+  let y = 0;
+  if (spec.y != null) y = spec.y;
+  else {
+    for (let dz = -3.6; dz <= 3.6; dz += 0.6) {
+      for (let dx = -1.6; dx <= 1.6; dx += 0.4) y = Math.max(y, world.heightAt(spec.x + dx, spec.z + dz));
+    }
+  }
+  const visual = createRuneGateVisual({
+    name: spec.name || 'rune-gate',
+    glow: spec.glow ?? 1,
+  });
+  visual.group.position.set(spec.x, y, spec.z);
+  visual.group.rotation.y = spec.yaw || 0;
+  (spec.parent || world.group).add(visual.group);
+
   const yaw = spec.yaw || 0;
   if (spec.collide !== false) {
     for (const lx of [-3.3, 3.3]) {
@@ -321,16 +351,10 @@ export function placeRuneGate(world, spec) {
   const site = {
     ...spec,
     y,
-    group,
-    // Stable map ownership survives distance-based scene streaming detaching the mesh.
+    group: visual.group,
     mapParent: spec.parent || world.group,
-    light,
-    tick(t) {
-      for (const m of plasmaMats) m.uniforms.uTime.value = t;
-      for (const mat of ringMats) mat.uniforms.uTime.value = t;
-      updateSmoke(smoke, t);
-      light.intensity = 1.8 + 0.8 * Math.sin(t * 3.1) * Math.sin(t * 1.7);
-    },
+    light: visual.light,
+    tick: visual.tick,
   };
   if (!world.runeGates) world.runeGates = [];
   world.runeGates.push(site);
