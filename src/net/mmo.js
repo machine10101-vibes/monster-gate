@@ -612,7 +612,7 @@ export class MmoClient {
       this.pvpTeam = null;
       this.pvpMode = null;
       this.pvpQueueMode = null;
-      if (this.you) { this.you.pvp_rating = msg.rating ?? this.you.pvp_rating; this.you.pvp_wins = msg.wins ?? this.you.pvp_wins; this.you.pvp_losses = msg.losses ?? this.you.pvp_losses; }
+      if (this.you) { this.you.pvp_rating = msg.rating ?? this.you.pvp_rating; this.you.pvp_wins = msg.wins ?? this.you.pvp_wins; this.you.pvp_losses = msg.losses ?? this.you.pvp_losses; if (msg.log) this.you.pvp_log = msg.log; }
       this.game?.syncPvpRank?.();
       if (!wasIn && msg.reason !== 'left') toast(this.game, msg.won ? 'Victory!' : 'Defeat.', 2600);
       this.updatePvpBoard(msg.reason === 'left' && wasIn ? 'You left the Colosseum. Your team is still fighting.' : msg.won ? 'Victory — returned to your previous location.' : 'Match complete — returned to your previous location.');

@@ -310,9 +310,11 @@
           <form id="account-panel" class="account-panel mg-frame hidden" novalidate>
             <label class="wg-label" for="account-email">Email</label>
             <input id="account-email" class="account-input" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" required />
-            <label class="wg-label" for="account-password">Password</label>
+            <label class="wg-label" id="account-password-label" for="account-password">Password</label>
             <input id="account-password" class="account-input" name="password" type="password" autocomplete="new-password" maxlength="72" required />
+            <button id="account-forgot" class="wallet-link account-forgot hidden" type="button">Forgot password?</button>
             <p id="account-pass-hint" class="account-hint">Use 8 to 72 characters. The password stays with the account, not in the hunt save.</p>
+            <p id="account-reset-hint" class="account-hint hidden">Enter the email for your account. If it has an account, a reset link will be sent.</p>
             <label class="wg-label" id="account-confirm-label" for="account-confirm">Confirm password</label>
             <input id="account-confirm" class="account-input" name="confirm" type="password" autocomplete="new-password" maxlength="72" />
             <p id="account-error" class="account-error" role="alert"></p>

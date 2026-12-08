@@ -1,5 +1,14 @@
 # Development loop progress
 
+## 2026-12-08 UTC — MG-UI-54 password reset
+
+- Sign-in has a Forgot password? link. It asks for email and calls `resetPasswordForEmail` with redirect `https://monstergate.online/reset-password`.
+- Unknown emails and Auth rate limits share one message. 60s send cooldown plus a per-email localStorage cap. Real per-address limit remains the Supabase Auth email rate limit.
+- Dedicated GitHub Pages route: `reset-password/index.html` at `/reset-password/`. A bare `/reset-password` path keeps hash tokens and moves to the trailing-slash page.
+- Recovery session (PASSWORD_RECOVERY / hash tokens), new password 8–72 characters, `updateUser`, sign out other sessions, return to sign-in with a success notice. Expired links can request a new email.
+- Verification: `npm test` 1538/1538, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- Redirect URL `https://monstergate.online/reset-password` added on project `xkytkzspqyqjpjsuscbb`. Publishing. `wyvhnchwxzviztthoagi` untouched.
+
 ## 2026-12-08 UTC — MG-SEC-11 character create RPC (data side)
 
 - Branch `mg-dev2/char-create-rpc`. Not merged. Migration not applied. Production not touched (`xkytkzspqyqjpjsuscbb` / never `wyvhnchwxzviztthoagi`).
@@ -2611,6 +2620,49 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 ## 2026-12-07 UTC — Desktop chat resizes from the corner
 - On a desktop layout the chat has a grip on the top-right corner. Dragging it right or up makes the box wider and the log taller; dragging back shrinks it, not past the usual 200×112 log. The size is kept in `mg-chat-size`. Phones (`body.touch`) keep the fixed chat.
 - Verification: `npm test` 1465/1465; `node --test tests/chat-resize.test.js` 4/4 after the grip styling; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser, debug hunt at Oakhollow with the chat open: the log started at 320×112 showing 4 lines, a drag of the corner made it 489×283 showing 8 lines, the cursor was nesw-resize, and `localStorage` saved `{"w":489,"h":283}`. No page errors. Screenshot `/opt/cursor/artifacts/chat-resize.png`.
+## 2026-12-06 UTC — Published: PR 455 (Noreldin environment pass)
+- User request: "Merge and publish".
+- Merged latest `main` (PR 454, smithy) into `ccr-d039e19a-ie5asf` first; no conflicts. On the merged tree: `npm test` 1362/1362, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- PR 455 CI passed (test-and-build, verify; Supabase Preview skipped) and was squash-merged as `dcbab07c`.
+- GitHub Pages: "Build and publish GitHub Pages" and "World 1 production verification" succeeded for `dcbab07c`.
+- Render World 1 still reports build `0f4432b1eb55` on `/healthz` (ok: true); the change is client-only, so the game server needs no redeploy.
+- No database migration and no edge function change. monstergate.online was not loaded from this container (the egress proxy refuses the host).
+
+## 2026-12-08 UTC — Character screen: Skills, PvP and ranger Pet tabs
+- User request: add the PvP and Skills tabs to the character menu and a Pet tab for rangers, no Reputation tab yet. Use the game's own UI theme with the layout of the WoW-style PvP frame from the screenshot. The PvP tab is where hunters see their PvP teams and arena ranking.
+- Tab row (`src/ui/charTabs.js`, used by Character, PvP and Pet): Character · Inventory · Stats · Talent Tree · Skills (the Skill & Spell Book) · PvP · Pet (rangers only). No Reputation tab.
+- PvP tab (`src/ui/pvp.js`):
+  - Header: portrait, name, class, Hunter Rank letter, and a Today / Yesterday / Lifetime table of Kills, Wins and Losses.
+  - Arena Rating, with a bar showing how far it is to the next rank letter.
+  - One card for each bracket (1v1 / 2v2 / 3v3). Each card has a coloured banner, the team (the hunter alone, or the current party when it is exactly the bracket's size), Team Rating, This Week's Games, Win – Loss and Win Rate, and the lifetime record.
+  - Footer link: "Manage your teams in Friends".
+- Pet tab (`src/ui/pet.js`):
+  - Active pet portrait, status (out with time left, or resting) and stat bars.
+  - The pet's special with its cooldown and a Use button.
+  - Aggressive / Defensive stance buttons, which also work while the pet is resting (new `petMode()` getter).
+  - The tamed roster, with Make active. Taming stays at the stable.
+- World 1 data:
+  - The server only kept one rating and a lifetime W/L. It now also keeps `pvp.log` (`src/data/pvpLog.js`): lifetime arena kills, today's and yesterday's kills / wins / losses, and each bracket's lifetime and this-week record. Days are UTC; weeks are ISO, starting Monday 00:00 UTC.
+  - `pvp.log` is recorded in `server/pvp.js`, sanitized in the persistence schema (bounded, and reset on import), saved with the rating, and sent in `welcome.you.pvp_log` and in `pvp_match_end`.
+  - The rating is still one per hunter, shown on each bracket card. There are no per-bracket ratings.
+  - The game server needs a redeploy before the kill and weekly counts are recorded live; until then the tab shows zeros for them.
+- Pet stance toast names the active pet instead of always "Wolf".
+- Verification:
+  - `npm test` 1503/1503 (includes the new `tests/pvp-tab.test.js` and the extended `server/tests/pvp.test.js`).
+  - `npm run test:persistence` 41/41.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+  - Browser (Playwright on the dev server, guest hunter with a sample record set client-side): the gear tabs read Character*/…/Skills/PvP; the PvP tab showed the record table, rating 1,238 with "62 to rank C", and the three cards with correct weekly numbers; no page errors.
+- Pet tab browser check: pending at commit time (see the next entry).
+- Pet tab browser check (after commit 301d32f5), with the guest hunter set to ranger and owning Wolf and Boar:
+  - Tab row: Character/Inventory/Stats/Talent Tree/Skills/PvP/Pet.
+  - The Pet tab showed Grey Wolf "Resting · use Call Pet", Pounce "Needs your pet out", and the roster Wolf Active / Boar Make active / Cheetah locked.
+  - Clicking Defensive lit it.
+  - The Skills tab opened "Skill & Spell Book".
+  - With the class set to warrior, the row had no Pet tab.
+  - 0 page errors.
+- Screenshots: `agent-logs/char-tabs-shots/`.
+- Not checked: a live World 1 match updating the tab (covered by the server test), a phone layout, and a pet that is out.
 ## 2026-12-08 UTC — Published PR #482 (crafting work animations, arrowhead, Budge Dragons)
 - PR #482 squash-merged to main as `f049dbba`, after merging main (`dbfe067c`, #473–#481) into the branch as `177f7aa1`.
 - Before merge, on the merged tree: full suite 1510/1510; `npx vite build` ok; `cd server && npm test` 186/186; `node server/scripts/smoke.mjs` ok. PR checks: test-and-build, verify, verify-xp-persistence success; Supabase Preview skipped.
@@ -2678,3 +2730,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Server: a pasted DASH transaction id now also pays an unused quote of the same account and product with exactly that amount (inside that quote's window), so a payment made before the window made a new quote can be claimed.
 - Verification: `npm test` 1547/1547; `npm run build` ok; `node server/scripts/smoke.mjs` ok; phone probe (Pixel 7, game stylesheets loaded, stubbed service): panel 368px wide, card, panel and watch box kept one position across 3 polls; the action row's Open DashPay navigated to `dash:XngU8J2RAvixmeNkdFcDLJ9SjPPkR9W9mB?amount=0.10057747` from the tap; panel button and copy row hidden, transaction id link shown.
 - Not checked: DashPay opening from that link on a real phone.
+- Not done: the membership function is not deployed and the client is not published (both need the user's approval). Not checked: a live accept through Blockchair; the slot paid in tx `b01c0750…` is not credited yet (its window stopped polling at 10:33:38 UTC).
+
+## 2026-12-08 UTC — Publish: character Skills / PvP / Pet tabs
+- User request: "Publish".
+- Merged latest `main` (up to #495) into `ccr-d039e19a-ie5asf`. Two conflicts:
+  - `server/pvp.js`: main's #484 rates fighters from match "sheets", so a dropped hunter still gets rated. `pvp.log` now rides those sheets: the live session or the match roster snapshot. A kill also updates the roster entry, so it survives a later disconnect.
+  - `agent-logs/progress.md`: kept both sides.
+- On the merged tree: `npm test` 1549/1549, `npm run test:persistence` 41/41, `cd server && npm test` 189/189, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
