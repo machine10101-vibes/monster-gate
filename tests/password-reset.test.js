@@ -18,6 +18,7 @@ import {
   requestPasswordReset,
   shouldRedirectBareResetPasswordPath,
   signInAfterResetHref,
+  stripAuthCallback,
   updateRecoveredPassword,
 } from '../src/wallet/passwordReset.js';
 
@@ -71,7 +72,7 @@ test('new passwords follow the same 8 to 72 character rule as sign-up', () => {
 test('resetPasswordForEmail posts recover with the exact redirect URL', async () => {
   const calls = [];
   const fetchFn = async (url, opts) => {
-    calls.push({ url: String(url), body: opts?.body, method: opts?.method });
+    calls.push({ url: String(url), body: opts?.body, method: opts?.method, headers: opts?.headers });
     return { ok: true, status: 200, json: async () => ({}) };
   };
   const result = await requestPasswordReset('Hunter@Example.com', {
@@ -87,6 +88,9 @@ test('resetPasswordForEmail posts recover with the exact redirect URL', async ()
   assert.match(calls[0].url, /\/auth\/v1\/recover\?/);
   assert.match(calls[0].url, /redirect_to=https%3A%2F%2Fmonstergate\.online%2Freset-password$/);
   assert.equal(JSON.parse(calls[0].body).email, 'hunter@example.com');
+  assert.equal(calls[0].headers.apikey, CFG.key);
+  assert.match(calls[0].headers.authorization, /^Bearer sb_publishable_test$/);
+  assert.doesNotMatch(CFG.key, /service_role/i);
 });
 
 test('unknown emails and rate limits share the generic sent message', async () => {
@@ -155,15 +159,17 @@ test('an invalid email is the only client-side difference; the network is not ca
 });
 
 test('a downed account service still says the service could not be reached', async () => {
+  const storage = memoryStorage();
   await assert.rejects(
     () => requestPasswordReset('a@example.com', {
       now: 1,
-      storage: memoryStorage(),
+      storage,
       loadConfig,
       fetchFn: async () => { throw new Error('offline'); },
     }),
     { message: CLOUD_UNAVAILABLE },
   );
+  assert.equal(passwordResetCooldownRemaining(1, storage), 0);
 });
 
 test('parseAuthCallback reads recovery hash tokens and expired-link errors', () => {
@@ -173,12 +179,29 @@ test('parseAuthCallback reads recovery hash tokens and expired-link errors', () 
   });
   assert.equal(recovery.kind, 'recovery');
   assert.equal(recovery.accessToken, 'tok');
+  const fromQuery = parseAuthCallback({
+    hash: '',
+    search: '?access_token=tok2&refresh_token=ref2&type=recovery',
+  });
+  assert.equal(fromQuery.kind, 'recovery');
+  assert.equal(fromQuery.accessToken, 'tok2');
+  const otpToken = parseAuthCallback({
+    hash: '',
+    search: '?token=otp-token&type=recovery',
+  });
+  assert.equal(otpToken.kind, 'otp');
+  assert.equal(otpToken.token, 'otp-token');
   const expired = parseAuthCallback({
     hash: '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired',
     search: '',
   });
   assert.equal(expired.kind, 'error');
   assert.match(expired.errorDescription, /invalid or has expired/i);
+  const strippedHash = parseAuthCallback({
+    hash: '',
+    search: '?type=recovery',
+  });
+  assert.equal(strippedHash.kind, 'error');
   const empty = parseAuthCallback({ hash: '', search: '' });
   assert.equal(empty.kind, 'none');
 });
@@ -207,6 +230,53 @@ test('a recovery hash establishes a PASSWORD_RECOVERY session', async () => {
   assert.equal(expired.ok, false);
   assert.equal(expired.expired, true);
   assert.equal(expired.message, RESET_LINK_INVALID);
+});
+
+test('query OTP tokens verify, then the secret is stripped from the address bar', async () => {
+  const bodies = [];
+  const cleaned = [];
+  const fetchFn = async (url, opts) => {
+    if (String(url).endsWith('/auth/v1/verify') && opts?.method === 'POST') {
+      bodies.push(JSON.parse(opts.body));
+      return {
+        ok: true,
+        json: async () => ({
+          access_token: 'verified',
+          refresh_token: 'ref',
+          user: { id: '11111111-1111-4111-8111-111111111111' },
+        }),
+      };
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+  const supabase = createSupabaseAuth(CFG, fetchFn);
+  const result = await establishRecoverySession(supabase, {
+    pathname: '/reset-password/',
+    hash: '',
+    search: '?token_hash=otp-hash&type=recovery&ref=keep',
+  }, { replaceHistory(url) { cleaned.push(url); } });
+  assert.equal(result.ok, true);
+  assert.equal(bodies[0].token_hash, 'otp-hash');
+  assert.equal(cleaned[0], '/reset-password/?ref=keep');
+  assert.equal(stripAuthCallback({
+    pathname: '/reset-password/',
+    search: '?token_hash=secret&type=recovery&ref=abc',
+    hash: '#access_token=tok',
+  }), '/reset-password/?ref=abc');
+});
+
+test('a downed account service during recovery keeps the tokens for retry', async () => {
+  const cleaned = [];
+  const supabase = createSupabaseAuth(CFG, async () => { throw new Error('offline'); });
+  const result = await establishRecoverySession(supabase, {
+    pathname: '/reset-password/',
+    hash: '#access_token=tok&type=recovery',
+    search: '',
+  }, { replaceHistory(url) { cleaned.push(url); } });
+  assert.equal(result.ok, false);
+  assert.equal(result.expired, false);
+  assert.equal(result.message, CLOUD_UNAVAILABLE);
+  assert.equal(cleaned.length, 0);
 });
 
 test('updateUser saves the password then signs out other sessions', async () => {

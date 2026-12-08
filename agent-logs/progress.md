@@ -3001,3 +3001,14 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `npm run build` ok
   - Persistence not run (no save/auth/server change)
 - Next: CI green, squash-merge #503 to main, confirm GitHub Pages, live-check, then stop.
+
+## 2026-12-08 UTC — Open-beta (b) password reset flow
+- Fresh branch `cursor/password-reset-1dc7` off `main` (`ddaac3cf`). After #500 and #505. Do not merge.
+- Traced signed-out Forgot password? → `requestPasswordReset` → `https://monstergate.online/reset-password` (Auth allowlist, GitHub Pages 301s to `/reset-password/`) → dedicated page → `/?reset=ok` sign-in.
+- Fixes (publishable key only, no real accounts, no save/schema changes):
+  - Recovery tokens accepted from the query as well as the hash (301 / mailers that drop fragments).
+  - `token` + `type=recovery` OTP verify; `type=recovery` with no token is treated as an expired link.
+  - Auth secrets stripped from the address bar after they are consumed; `?ref=` kept.
+  - Network errors on send do not start the 60s cooldown; recovery network errors keep tokens for retry and show the unreachable copy instead of "expired".
+- Live probe with publishable key: `POST /auth/v1/recover` for a non-existent email returned 200 `{}`. `/reset-password` 301 → `/reset-password/` 200.
+- Verification: `npm test` **1651/1651**. Persistence not run (no save change).
