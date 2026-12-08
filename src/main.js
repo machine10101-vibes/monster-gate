@@ -34,7 +34,7 @@ import { WorldHold } from './net/worldHold.js';
 // and until they arrived the hunt read as "World 1 is not connected".
 import * as worldViewMod from './net/worldView.js';
 import { attachMmo } from './net/mmo.js';
-import { acquireAutoAttackTarget, attachDebug, grantDebugTankLoot, parseCloudShadowFlag, parseMapLabelsFlag, parsePhotoFlag, setDebugAutoAttack, tickDebugAutoAttack, tickDebugTank } from './debug/flags.js';
+import { acquireAutoAttackTarget, attachDebug, debugToolsAllowed, grantDebugTankLoot, parseCloudShadowFlag, parseMapLabelsFlag, parsePhotoFlag, setDebugAutoAttack, tickDebugAutoAttack, tickDebugTank } from './debug/flags.js';
 import { DEBUG_LOOT_ID, isUnsellableGood, markDebugGranted } from './debug/transient.js';
 import { oasisAreaName } from './world/desert.js';
 import { exchangeAreaName } from './world/exchange.js';
@@ -6792,29 +6792,31 @@ async function startGame() {
   startStatOverrides();
   try {
     installMockWallet();
-    // Debug tools and the mock crowd drive a hunt without World 1, so they exist under the vite
-    // dev server only. A production build ignores ?debug=1, ?mock=1 and ?mockwake=.
-    const devTools = devLocalHuntAllowed();
-    if (devTools) attachDebug(game);
+    // Debug unlocks, teleports, and the mock crowd: vite dev server, or a preview
+    // build with VITE_ALLOW_DEBUG=1. Production ignores ?debug=1, ?tp=, ?unlock=,
+    // ?mock=1 and ?mockwake=. ?photo=1 still works.
+    const debugTools = debugToolsAllowed();
+    if (debugTools) attachDebug(game);
     game.setPhotoMode(parsePhotoFlag(location.search));
     game.hud?.setMapLabels(parseMapLabelsFlag(location.search));
-    // Friends and parties always ride the World 1 socket. Only a dev-server local hunt reads the URL.
-    attachSocial(game, devTools ? undefined : onlineSearch(location.search));
+    // Friends and parties always ride the World 1 socket. Only a debug-allowed hunt reads the URL.
+    attachSocial(game, debugTools ? undefined : onlineSearch(location.search));
     const q = new URLSearchParams(location.search);
     const liveSearch = location.search;
-    const mockOn = devTools && q.get('mock') === '1';
-    const wakeRaw = devTools ? q.get('mockwake') : null;
+    const mockOn = debugTools && q.get('mock') === '1';
+    const wakeRaw = debugTools ? q.get('mockwake') : null;
     const mockWake = !!(wakeRaw && wakeRaw !== '0' && wakeRaw !== 'false');
     if (q.get('mmo') === '1' && (shouldMountOnline({ search: liveSearch }) || mockOn || mockWake)) {
       game.worldViewReady = Promise.resolve(worldViewMod).then(async (m) => {
         const flags = m.parseMmoFlags(liveSearch);
+        const mock = !!(debugTools && (flags.mockFeed || flags.mockwake));
         const view = await m.init(game.scene, {
           game,
-          mock: flags.mockFeed || flags.mockwake,
+          mock,
           search: liveSearch,
-          wakeMs: flags.wakeSeconds ? flags.wakeSeconds * 1000 : undefined,
+          wakeMs: mock && flags.wakeSeconds ? flags.wakeSeconds * 1000 : undefined,
         });
-        return { view, flags };
+        return { view, flags, mock };
       }).catch((err) => {
         console.warn('world view', err);
         return null;
@@ -6824,7 +6826,7 @@ async function startGame() {
         if (game.mmo || mockOn || mockWake || !shouldMountOnline({ search })) return;
         try {
           const ready = await game.worldViewReady;
-          if (!ready || ready.flags.mock || ready.flags.mockwake) return;
+          if (!ready || ready.mock) return;
           // The boot view is gone after a return to camp; ensureOnlineClient mounts the next one.
           if (ready.view !== game.worldView || game.mmo) return;
           attachMmo(game, ready.view, { search });
