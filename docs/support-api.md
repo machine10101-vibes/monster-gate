@@ -260,7 +260,7 @@ Pin is Supabase CLI **2.122.1**. Manual workflow: `.github/workflows/deploy-supp
 supabase functions deploy support --project-ref xkytkzspqyqjpjsuscbb
 ```
 
-Do not deploy until `20261208120000_support_tickets.sql` has been applied.
+Do not deploy until `20261208130000_support_tickets.sql` has been applied.
 
 Then insert the support admin:
 

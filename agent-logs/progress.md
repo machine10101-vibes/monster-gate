@@ -4,13 +4,14 @@
 
 Backend-only Help & Support for the UI developer to adapt. Branch `mg-dev2/in-app-support`. Not applied, not deployed, not merged.
 
-- Migration `20261208120000_support_tickets.sql`: `support_staff`, `support_tickets` (including `source` and `reported_user_id`), `support_messages`, RLS (players select own rows; writes are SECURITY DEFINER / service_role), `is_support_staff(uid)`, rate limits (5 tickets / 24 h, 3 open, 30 messages / hour), size caps (body 4000 chars, client_info / p_context 16 KB, chat-lines truncated to 20 × 300).
+- Migration `20261208130000_support_tickets.sql`: `support_staff`, `support_tickets` (including `source` and `reported_user_id`), `support_messages`, RLS (players select own rows; writes are SECURITY DEFINER / service_role), `is_support_staff(uid)`, rate limits (5 tickets / 24 h, 3 open, 30 messages / hour), size caps (body 4000 chars, client_info / p_context 16 KB, chat-lines truncated to 20 × 300).
 - `create_report_ticket` for World 1 player/chat reports on the same queue.
 - Edge function `support` with player ops (create, list, get, reply, close) and staff ops (staff_list, staff_get, staff_reply, staff_set_status, staff_set_priority). CORS/JWT match membership.
 - Manual deploy workflow pins Supabase CLI 2.122.1 and targets only `xkytkzspqyqjpjsuscbb`.
 - Adapter doc: `docs/support-api.md`.
 - Verification: `npm test` 1535/1535, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No in-game UI in this PR.
 - Production still needs Brandon's approval, in order: apply the migration, deploy the function, insert `support_staff` for methisisyou@mail.grokbot.com.
+- Renamed the migration to `20261208130000_support_tickets.sql` so it does not collide with PR #487's `20261208120000_save_history_retention_and_rate_limit`.
 
 ## 2026-12-08 UTC — Colosseum team fights
 

@@ -21,7 +21,7 @@ import {
 } from '../supabase/functions/_shared/support.js';
 
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const sql = src('../supabase/migrations/20261208120000_support_tickets.sql');
+const sql = src('../supabase/migrations/20261208130000_support_tickets.sql');
 const fn = src('../supabase/functions/support/index.ts');
 const docs = src('../docs/support-api.md');
 const workflow = src('../.github/workflows/deploy-support.yml');
@@ -81,7 +81,9 @@ test('the support migration is later than every existing migration and has the r
   const names = readdirSync(new URL('../supabase/migrations', import.meta.url))
     .filter((name) => name.endsWith('.sql'))
     .sort();
-  assert.equal(names.at(-1), '20261208120000_support_tickets.sql');
+  assert.equal(names.at(-1), '20261208130000_support_tickets.sql');
+  assert.ok(names.at(-1) > '20261208120000_save_history_retention_and_rate_limit.sql');
+  assert.ok(!names.includes('20261208120000_support_tickets.sql'));
   assert.match(sql, /create table public\.support_staff/);
   assert.match(sql, /role in \('agent', 'admin'\)/);
   assert.match(sql, /create table public\.support_tickets/);

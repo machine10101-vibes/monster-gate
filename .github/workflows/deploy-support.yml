@@ -1,5 +1,5 @@
 # Deploy the Help & Support edge function to Monster Gate production.
-# Manual only. Apply supabase/migrations/20261208120000_support_tickets.sql first.
+# Manual only. Apply supabase/migrations/20261208130000_support_tickets.sql first.
 # Project: xkytkzspqyqjpjsuscbb. Do not point this workflow at any other project.
 name: Deploy support function
 
