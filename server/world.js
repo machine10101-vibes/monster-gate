@@ -22,7 +22,7 @@ import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
 import { healCap } from '../src/data/healing.js';
-import { isPortalLanding } from '../src/data/portals.js';
+import { isPortalLanding, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides } from '../src/data/statOverrides.js';
@@ -694,6 +694,16 @@ export class World {
     const token = this.rememberResume(session);
 
     session.maxHp = session.maxHp ?? 20;
+    // A hunter who closed the game while fainted used to load at 0 health in the field and could not stand up.
+    if (!slot && (session.hp ?? 20) <= 0) {
+      const dock = session.charterActive;
+      session.x = dock ? CHARTER.return.x : TOWN_RETURN.x;
+      session.z = dock ? CHARTER.return.z : TOWN_RETURN.z;
+      session.y = dock ? CHARTER.shoreY : (session.y || 3.2);
+      session.hp = session.maxHp || 20;
+      session.zone = dock ? CHARTER.village : 'Oakhollow';
+      session.charterActive = false;
+    }
     send(session.ws, TYPES.welcome, {
       protocol: PROTOCOL,
       tickHz: TICK_HZ,
@@ -848,7 +858,7 @@ export class World {
    * hunter. Looks only: levels and cooking stay with the hunter's own save.
    */
   relayGatherFx(session, msg) {
-    if (session.gone || this.players.get(session.id) !== session) return;
+    if (session.gone || this.players.get(session.id) !== session || session.hp <= 0) return;
     const k = msg.k === 'lvl' || msg.k === 'cook' ? msg.k : null;
     const id = typeof msg.id === 'string' ? msg.id : '';
     if (!k || (k === 'lvl' ? !LEVEL_SKILLS[id] : !GOODS[id])) return;
@@ -913,7 +923,7 @@ export class World {
     if (this.now() - (session.inspectAt || 0) < 700) return;
     session.inspectAt = this.now();
     const target = this.players.get(String(msg.target_id || ''));
-    if (!target || target.gone || target.guest) {
+    if (!target || target.gone || target.guest || !sameActivityArea(session.zone, target.zone)) {
       send(session.ws, 'inspect_result', { ok: false, message: 'That hunter is not around.' });
       return;
     }
@@ -935,6 +945,7 @@ export class World {
     const now = this.now();
     if (now - (session.healAt || 0) < HEAL_GAP_MS) return;
     if (Math.hypot((target.x || 0) - (session.x || 0), (target.z || 0) - (session.z || 0)) > HEAL_RANGE) return;
+    if (!sameActivityArea(session.zone, target.zone)) return;
     if (session.pvpMatchId || target.pvpMatchId) {
       if (session.pvpMatchId !== target.pvpMatchId || session.pvpTeam !== target.pvpTeam) return;
     }
@@ -1118,7 +1129,7 @@ export class World {
    * kinds and ids, near the hunter, a few dozen a second at most.
    */
   relayHunterFx(session, msg) {
-    if (session.gone || this.players.get(session.id) !== session || !session.authed) return;
+    if (session.gone || this.players.get(session.id) !== session || !session.authed || session.hp <= 0) return;
     const fx = cleanHunterFx(msg);
     if (!fx) return;
     const at = hunterFxPoint(fx);
@@ -1515,6 +1526,7 @@ export class World {
   worldTreeNode(session, id) {
     const m = WORLD_TREE_ID.exec(id);
     if (!m || !TREES[m[1]]) return null;
+    if (!inOpenWorld(session)) throw new ProtocolError('gather', 'You cannot fell a tree from here.');
     if (this.dynamicNodes >= MAX_WORLD_TREE_NODES) throw new ProtocolError('gather', 'The woods are busy. Try again shortly.');
     const n = {
       id, kind: 'chop', type: m[1], x: Number(m[2]), z: Number(m[3]), y: 2, zone: session.zone,
@@ -2126,6 +2138,7 @@ export class World {
    * stamina allows no more.
    */
   noteRoll(session, prev, act) {
+    if (session.hp <= 0) return;
     if (act?.s !== 'roll') return;
     const t = Math.min(0.42, Math.max(0, Number(act.t) || 0));
     const fresh = prev?.s !== 'roll' || t + 0.05 < (Number(prev.t) || 0);

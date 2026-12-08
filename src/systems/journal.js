@@ -402,7 +402,8 @@ export class Journal {
   }
 
   /** Visits and items already in the bag. Safe to call every few seconds. */
-  pulse(pos, spots) {
+  pulse(pos, spots, hunter = null) {
+    if (hunter?.dead) return [];
     const events = [];
     this.pulseN = (this.pulseN || 0) + 1;
     if (this.pulseN % 12 === 0) events.push(...this.openAvailable());

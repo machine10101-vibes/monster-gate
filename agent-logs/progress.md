@@ -1,5 +1,18 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Twenty more mechanics that were incomplete
+
+- An arena match (`colosseum:…`) no longer shares its monsters, kill gold, or loot with a hunter standing on the ground outside.
+- Hunters standing together can trade across an overworld tile name. A den, the Rift, and an arena still cannot. Accepting a trade with a fainted hunter is refused.
+- A heal and an inspect stop at a den, the Rift, or an arena.
+- A world tree cannot be felled from inside a den, the Rift, or the arena.
+- A fainted dodge no longer banks invulnerability. A fainted hunter no longer shows a level-up, a cooked fish, or a combat flourish, and cannot bank an armor guard.
+- A fainted leader cannot kick, promote, or change party loot.
+- On the hunter's own screen, a fainted hunter is not healed, cannot talk, use a portal, or sell, and their strikes stop. Damage already ticking on a monster still lands. Quest visits do not complete while they are down.
+- Logging out while fainted saves them standing, with health, at Oakhollow (or the charter dock). Signing in on an old save that still has 0 health does the same.
+- Verification: `npm test` 1488/1488, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published. The previous ten are live as #478.
+
 ## 2026-12-08 UTC — Ten more mechanics that were incomplete
 
 - A defeated hunter stays at 0 health until they stand up on a portal or the Oakhollow return. A living hunter can still be healed. A fresh monster hit still cannot be overwritten upward.

@@ -565,3 +565,28 @@ test('a defeated hunter cannot invite or accept a party', async (t) => {
   assert.equal(srv.world.social.parties.partyOf(ann.id), null);
   assert.equal(srv.world.social.parties.partyOf(bea.id), null);
 });
+
+test('a defeated leader cannot kick, promote, or change the loot', async (t) => {
+  const srv = await start(t);
+  const a = await join(srv, 'ann', 'Ann');
+  const b = await join(srv, 'bea', 'Bea');
+  a.ws.send(encode('party_invite', { name: 'Bea' }));
+  await waitUntil(() => latest(b.msgs, 'party_invite'));
+  b.ws.send(encode('party_accept', { invite_id: latest(b.msgs, 'party_invite').invite_id }));
+  await waitUntil(() => latest(a.msgs, 'party_state')?.party?.members?.length === 2);
+  const ann = srv.world.players.get(a.welcome.you.id);
+  ann.hp = 0;
+  a.ws.send(encode('party_kick', { id: b.welcome.you.id, request_id: 'down-kick' }));
+  a.ws.send(encode('party_promote', { id: b.welcome.you.id, request_id: 'down-promote' }));
+  a.ws.send(encode('party_loot', { loot: 'need_greed', request_id: 'down-loot' }));
+  await waitUntil(() => ['down-kick', 'down-promote', 'down-loot'].every((id) => a.msgs.some((m) => m.request_id === id)));
+  for (const id of ['down-kick', 'down-promote', 'down-loot']) {
+    const row = a.msgs.find((m) => m.request_id === id);
+    assert.equal(row.ok, false, id);
+    assert.equal(row.code, 'defeated');
+  }
+  const party = srv.world.social.parties.partyOf(ann.id);
+  assert.equal(party.leader, ann.id);
+  assert.equal(party.members.length, 2);
+  assert.equal(party.loot, 'round_robin');
+});
