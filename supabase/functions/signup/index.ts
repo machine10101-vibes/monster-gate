@@ -1,5 +1,7 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
+import { CORS_HEADERS } from "../_shared/cors.js";
+import { isDbTimeout, withDbTimeout } from "../_shared/dbTimeout.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -11,13 +13,10 @@ export default {
   fetch: withSupabase({
     auth: ["publishable"],
     cors: {
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-        "Access-Control-Allow-Methods": "POST, OPTIONS",
-      },
+      headers: CORS_HEADERS,
     },
   }, async (req) => {
+    try {
     if (req.method !== "POST") return json({ error: "Send a POST." }, 405);
     let body: { email?: unknown; password?: unknown };
     try {
@@ -36,7 +35,7 @@ export default {
     const url = Deno.env.get("SUPABASE_URL");
     const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) return json({ error: "The account service could not be reached." }, 503);
-    const res = await fetch(`${url}/auth/v1/admin/users`, {
+    const res = await withDbTimeout(fetch(`${url}/auth/v1/admin/users`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -44,7 +43,7 @@ export default {
         authorization: `Bearer ${key}`,
       },
       body: JSON.stringify({ email, password, email_confirm: true }),
-    });
+    }));
     if (res.ok) return json({ ok: true });
     const err = await res.json().catch(() => ({})) as { msg?: string; message?: string; error_code?: string };
     const msg = `${err.msg || ""} ${err.message || ""} ${err.error_code || ""}`.toLowerCase();
@@ -52,5 +51,9 @@ export default {
       return json({ error: "That email already has an account. Sign in instead." }, 409);
     }
     return json({ error: "The account could not be created." }, 503);
+    } catch (err) {
+      if (isDbTimeout(err)) return json({ error: "The account service could not be reached." }, 503);
+      throw err;
+    }
   }),
 };

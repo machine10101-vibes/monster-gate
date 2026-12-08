@@ -1,0 +1,16 @@
+- Task ID / branch: debug-lockdown / `cursor/debug-lockdown-1dc7`
+- Iteration: 1/6
+- Designer spec and acceptance criteria:
+  - `?photo=1` works in every build, including production.
+  - `?debug=1` unlocks and `?tp=` teleport only in local DEV (`import.meta.env.DEV`) or preview (`VITE_ALLOW_DEBUG=1`).
+  - Production ignores them silently and never writes debug unlocks into the save.
+  - Tests cover photo/debug/tp in both modes. gh-pages workflow does not set `VITE_ALLOW_DEBUG`.
+- Implementer changes: `src/debug/flags.js` (`debugToolsAllowed`), `src/main.js`, `src/net/worldView.js` (`mock: false` wins), `docs/debug-flags.md`, `tests/debug-lockdown.test.js` plus existing flag tests.
+- Tester commands, results and evidence:
+  - `npm test` 1532/1532
+  - `npm run build` ok
+- Failures and retry reason: none
+- Critic proposal (optional): none
+- Risk classification: client debug flags only — no persistence schema
+- Human approval / decision: not requested; PR only. Do not merge or publish.
+- Deployment status: not deployed.

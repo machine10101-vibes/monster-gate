@@ -1,5 +1,16 @@
 # Verification failures
 
+## 2026-12-08 UTC — In-app support merge of #487, iteration 1
+
+- Timestamp: 2026-12-08T12:05Z
+- Task: merge origin/main into mg-dev2/in-app-support after #487
+- Iteration: 1
+- Attempted approach: merge main, keep both progress-log entries, keep 20261208130000_support_tickets.sql, run `npm test`
+- Exact error: `tests/save-history-hardening.test.js` "the retention migration is timestamped after every existing migration" — `20261208130000_support_tickets.sql must sort before the new migration`
+- Root cause: #487's test required 20261208120000 to be the last migration. Support tickets was renamed to 20261208130000 specifically to sort after it.
+- Retry reason: allow later-timestamped migrations in the retention test; do not rename support tickets.
+- Outcome: `npm test` 1592/1592 after allowing later migrations in the retention test
+
 ## 2026-12-08 UTC — MG-UI-54 password reset, iteration 1
 
 - Timestamp: 2026-12-08T09:55Z
@@ -1437,3 +1448,10 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Iteration 3 (harness) — attempted approach:** reran the phone probe right after editing membership.css. **Exact error:** `page.waitForSelector: Timeout 30000ms exceeded` for `.mg-gatepass-paychip-dash`. **Root cause:** vite reloaded the edited module (same as the earlier DASH entry). **Retry reason:** run again. **Outcome:** passed.
 - **Iteration 4 — attempted approach:** deploy the fixed `membership` function through a subagent. **Exact error:** "Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Destructive or Unwanted Actions]". **Root cause:** a new production deploy needs the user's own approval. **Retry reason:** none; asked the user. **Outcome:** not deployed yet.
 - **Reflection (3 similar failures):** three times a production check was replaced by a stub, the earlier deploy and now a real lock state. Proposal (needs approval): for any payment chain, record one real explorer response for a real transaction as a test fixture before release, and have the release checklist run one live read of the explorer against a known recent transaction.
+
+## 2026-12-08 UTC — DASH: panel one word wide and spinning on a phone; stranded first payment
+- **Task:** the user's screen recording showed the DashPay instructions "going up and down"; the first slot payment was still not credited.
+- **Iteration 1 — attempted approach (shipped in #489/#495):** the DASH panel took the class `phone` on phones. **Exact error:** none thrown; on Android the panel was 50px wide, framed in white and rotating (rotate 0 → -90deg every 2.2 s). **Root cause:** `src/style.css` has a global `.phone` rule for the rotate-your-device icon (width 50px, border, `animation: rot`). The earlier phone probes loaded only membership.css, so they never saw it. **Retry reason:** use `mg-gatepass-dash-phone`; probe with style.css and theme.css loaded. **Outcome:** panel full width, still.
+- **Iteration 2 — attempted approach:** same probe with the game's stylesheets. **Exact error:** none thrown; the card moved 10px up and down between polls. **Root cause:** the watch message switched between one and two lines in a vertically centred card. **Retry reason:** keep two lines of height for the message. **Outcome:** every box kept one position across polls.
+- **Iteration 3 — attempted approach:** paste the transaction id to claim the first payment. **Exact error:** none run; by reading the code, the id is checked only against the window's current quote, and the window had made a new quote (0.10032681) after its 45-minute memory, so the earlier payment (0.10057747) could not be claimed. **Root cause:** `watchDashPayment` matched a pasted id only to `quoteId`. **Retry reason:** with a pasted id, also match an unused quote of the same account and product with exactly that amount, inside that quote's own window. **Outcome:** code and tests done; deploy needs the user's approval.
+- **Reflection:** this is the fourth miss from testing a page part in isolation (stubbed explorer, no lock state, no global CSS). Proposal (needs approval): browser probes of any game window load `src/style.css` and `src/ui/theme.css`, the same as the game.
