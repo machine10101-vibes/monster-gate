@@ -143,7 +143,10 @@ export class WorldGround {
     const now = w.now();
     if (!item || now >= item.expiresAt) return this.reply(session, msg, false, { code: 'ground_gone', message: 'That is gone.' });
     if (item.taking) return this.reply(session, msg, false, { code: 'ground_taking', message: 'Someone is already picking that up.' });
-    if (!inAoi(session, item, GROUND.serverTakeRange) || session.pvpDead) {
+    if (session.pvpDead || session.hp <= 0) {
+      return this.reply(session, msg, false, { code: 'ground_dead', message: 'You cannot pick that up while defeated.' });
+    }
+    if (!inAoi(session, item, GROUND.serverTakeRange)) {
       return this.reply(session, msg, false, { code: 'ground_far', message: 'Move closer to pick that up.' });
     }
     const owner = this.ownerKey(session) === item.owner;

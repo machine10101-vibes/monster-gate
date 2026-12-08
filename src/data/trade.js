@@ -87,6 +87,7 @@ export function offerText(offer) {
 }
 
 export const TRADE_ERRORS = {
+  trade_dead: 'You cannot trade while defeated.',
   trade_far: 'Move closer to that hunter to trade.',
   trade_busy: 'That hunter is already trading or in a match.',
   trade_self: 'You cannot trade with yourself.',

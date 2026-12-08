@@ -1383,6 +1383,7 @@ export class World {
    * without granting its reward.
    */
   async gather(session, msg) {
+    if (session.hp <= 0) throw new ProtocolError('gather', 'You cannot gather while defeated.');
     const { id } = readGather(msg);
     const node = this.byNode.get(id) || this.worldTreeNode(session, id);
     if (!node) throw new ProtocolError('gather', 'No such node.');
@@ -2116,6 +2117,8 @@ export class World {
   tick() {
     const t = this.now();
     this.trade.tick();
+    // Colosseum ready checks expire here. Without it, an ignored offer locks every fighter in that proposal.
+    this.pvp?.tick();
     for (const p of [...this.players.values()]) {
       if (t - p.last > IDLE_MS) this.drop(p, true);
     }

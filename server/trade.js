@@ -99,6 +99,7 @@ export class WorldTrade {
     const target = this.world.players.get(String(msg.target_id || ''));
     if (!target || target.gone || target.guest || !target.authed) return this.error(session, 'trade_gone');
     if (target === session) return this.error(session, 'trade_self');
+    if (session.hp <= 0 || target.hp <= 0) return this.error(session, 'trade_dead');
     if (this.distance(session, target) > TRADE.reach || session.zone !== target.zone) return this.error(session, 'trade_far');
     if (this.busy(session) || this.busy(target)) return this.error(session, 'trade_busy');
     const expiresAt = this.world.now() + TRADE.requestMs;
@@ -290,6 +291,7 @@ export class WorldTrade {
     for (const t of [...this.trades.values()]) {
       if (t.busy) continue;
       if (t.a.gone || t.b.gone) this.end(t, 'trade_left');
+      else if (t.a.hp <= 0 || t.b.hp <= 0) this.end(t, 'trade_dead');
       else if (this.distance(t.a, t.b) > TRADE.stay || t.a.zone !== t.b.zone) this.end(t, 'trade_away');
       else if (t.a.pvpMatchId || t.b.pvpMatchId) this.end(t, 'trade_busy');
     }
