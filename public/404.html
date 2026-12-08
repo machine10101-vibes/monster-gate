@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Monster Gate</title>
+    <script>
+      (function () {
+        var path = String(location.pathname || '').replace(/\/+$/, '');
+        location.replace(path === '/play' ? '/?signin=1' : '/');
+      })();
+    </script>
+  </head>
+  <body>
+    <p><a id="mg-fallback" href="/">Return to Monster Gate</a></p>
+    <script>
+      (function () {
+        var path = String(location.pathname || '').replace(/\/+$/, '');
+        var a = document.getElementById('mg-fallback');
+        if (a && path === '/play') a.setAttribute('href', '/?signin=1');
+      })();
+    </script>
+  </body>
+</html>

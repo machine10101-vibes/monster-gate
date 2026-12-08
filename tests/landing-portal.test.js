@@ -345,6 +345,7 @@ test('landing load and portal click never construct a WebSocket', async () => {
     src('../src/landing/boot.js'),
     src('../src/landing/portal.js'),
     src('../src/landing/portalPrefs.js'),
+    src('../src/landing/playRoute.js'),
     src('../src/landing/portal.css'),
     src('../landing-portal-preview/preview.js'),
     src('../landing-portal-preview/index.html'),

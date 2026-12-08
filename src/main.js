@@ -169,6 +169,7 @@ import { captureReferralFromUrl } from './referral/capture.js';
 import { healCap, scaleHeal } from './data/healing.js';
 import './landing/portal.css';
 import { bootLandingPortal } from './landing/boot.js';
+import { consumeLandingSignIn, shouldOpenSignInOnBoot } from './landing/playRoute.js';
 
 // Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
 captureReferralFromUrl();
@@ -731,6 +732,9 @@ class Game {
           history.replaceState(null, '', `${next.pathname}${search ? `?${search}` : ''}${next.hash}`);
         } catch { /* keep ?reset=ok */ }
       }
+    } else if (shouldOpenSignInOnBoot() && !this.wallet) {
+      this.openAccount('signin');
+      consumeLandingSignIn();
     } else if (taken && !this.wallet) {
       const status = document.getElementById('wallet-status');
       if (status) status.textContent = taken;

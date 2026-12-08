@@ -1,5 +1,14 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Landing Play opens sign-in; /play GitHub Pages fallback
+
+- Branch `cursor/landing-play-fix-1dc7`, off `main` (`ddaac3cf`). Separate from #500.
+- Play stays a button that calls `openAccount('signin')`. No `href="/play"`.
+- Headline and capacity copy unchanged: "Monsters are coming through the Gate." / "up to 40 hunters at once". Privacy and Terms stay hidden.
+- Old `/play` links: `public/play/index.html` (GitHub Pages 200) and `public/404.html` redirect to `/?signin=1`. Boot opens the existing sign-in panel.
+- Did not edit saves, auth logic, Gate Pass, storage keys, `server/`, `mmo.js`, or Supabase.
+- Verification: `npm test` **1652/1652**, `npm run build` ok (`dist/404.html` and `dist/play/index.html` present). Not merged.
+
 ## 2026-12-08 UTC — D23 tester extras (poster, fold, no socket)
 
 - Branch `cursor/landing-portal-1dc7` / PR #503. Do not merge.
