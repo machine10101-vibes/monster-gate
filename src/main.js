@@ -34,7 +34,7 @@ import { WorldHold } from './net/worldHold.js';
 // and until they arrived the hunt read as "World 1 is not connected".
 import * as worldViewMod from './net/worldView.js';
 import { attachMmo } from './net/mmo.js';
-import { acquireAutoAttackTarget, attachDebug, grantDebugTankLoot, parseCloudShadowFlag, parseMapLabelsFlag, parsePhotoFlag, setDebugAutoAttack, tickDebugAutoAttack, tickDebugTank } from './debug/flags.js';
+import { acquireAutoAttackTarget, attachDebug, debugToolsAllowed, grantDebugTankLoot, parseCloudShadowFlag, parseMapLabelsFlag, parsePhotoFlag, setDebugAutoAttack, tickDebugAutoAttack, tickDebugTank } from './debug/flags.js';
 import { DEBUG_LOOT_ID, isUnsellableGood, markDebugGranted } from './debug/transient.js';
 import { oasisAreaName } from './world/desert.js';
 import { exchangeAreaName } from './world/exchange.js';
@@ -136,6 +136,14 @@ import {
   SESSION_TAKEN,
   signInAccount,
 } from './wallet/account.js';
+import {
+  PASSWORD_UPDATED,
+  consumePasswordResetNotice,
+  dedicatedResetPasswordHref,
+  passwordResetCooldownRemaining,
+  requestPasswordReset,
+  shouldRedirectBareResetPasswordPath,
+} from './wallet/passwordReset.js';
 import { adminHref, isAdminAccount } from './admin/gate.js';
 import { clearSession, inKleverHandoff, isMobile, launchKleverApp, markPrompt, promptIsCooling, shortAddress, showWalletHelp } from './wallet/klever.js';
 import { completeKleverHandoff, loginWithKlever, pollKleverHandoff, startKleverHandoff } from './wallet/link.js';
@@ -160,6 +168,7 @@ import { healCap, scaleHeal } from './data/healing.js';
 
 // Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
 captureReferralFromUrl();
+if (shouldRedirectBareResetPasswordPath()) location.replace(dedicatedResetPasswordHref());
 
 /** How long the hunter is seen falling before the faint card, and how long it counts down home. */
 const FAINT_FALL_MS = 1600;
@@ -169,7 +178,7 @@ const FAINT_FALL_MAX_MS = 4000;
 const FAINT_COUNTDOWN_S = 10;
 const CLOUD_AUTOSAVE_MS = 30000;
 const CLOUD_PUSH_MIN_MS = 30000;
-const DEVICE_CHECK_MS = 4000;
+const DEVICE_CHECK_MS = 60000;
 /** Bodies stay this long, up to this many at once, and can be looted from this close. */
 const BODY_TTL_MS = 300000;
 const MAX_BODIES = 20;
@@ -701,8 +710,22 @@ class Game {
     // drop returning players straight into the character/world flow.
     clearSession();
     this.refreshWalletUi();
+    const resetNotice = consumePasswordResetNotice();
+    const resetOk = typeof location !== 'undefined' && new URLSearchParams(location.search).get('reset') === 'ok';
     const taken = consumeTakenNotice();
-    if (taken && !this.wallet) {
+    if ((resetNotice || resetOk) && !this.wallet) {
+      this.openAccount('signin');
+      const status = document.getElementById('wallet-status');
+      if (status) status.textContent = resetNotice || PASSWORD_UPDATED;
+      if (resetOk && typeof history !== 'undefined') {
+        try {
+          const next = new URL(location.href);
+          next.searchParams.delete('reset');
+          const search = next.searchParams.toString();
+          history.replaceState(null, '', `${next.pathname}${search ? `?${search}` : ''}${next.hash}`);
+        } catch { /* keep ?reset=ok */ }
+      }
+    } else if (taken && !this.wallet) {
       const status = document.getElementById('wallet-status');
       if (status) status.textContent = taken;
     }
@@ -962,11 +985,26 @@ class Game {
     this.deviceTimer = setInterval(() => {
       this.watchDevice();
     }, DEVICE_CHECK_MS);
+    this.onDeviceFocus = () => this.watchDevice();
+    this.onDeviceVisible = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') this.watchDevice();
+    };
+    if (typeof window !== 'undefined') window.addEventListener('focus', this.onDeviceFocus);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onDeviceVisible);
+    this.watchDevice();
   }
 
   stopDeviceWatch() {
     if (this.deviceTimer) clearInterval(this.deviceTimer);
     this.deviceTimer = 0;
+    if (this.onDeviceFocus && typeof window !== 'undefined') {
+      window.removeEventListener('focus', this.onDeviceFocus);
+    }
+    if (this.onDeviceVisible && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onDeviceVisible);
+    }
+    this.onDeviceFocus = null;
+    this.onDeviceVisible = null;
   }
 
   async watchDevice() {
@@ -1680,6 +1718,39 @@ class Game {
     );
   }
 
+  stopResetCooldownTick() {
+    if (this._resetCooldownTimer) {
+      clearInterval(this._resetCooldownTimer);
+      this._resetCooldownTimer = null;
+    }
+  }
+
+  syncResetCooldown() {
+    const submit = document.getElementById('account-submit');
+    const panel = document.getElementById('account-panel');
+    if (!submit || panel?.dataset.mode !== 'reset') {
+      this.stopResetCooldownTick();
+      return;
+    }
+    const remaining = passwordResetCooldownRemaining();
+    if (remaining <= 0) {
+      submit.disabled = !!this.walletBusy;
+      submit.textContent = 'Send reset link';
+      this.stopResetCooldownTick();
+      return;
+    }
+    submit.disabled = true;
+    submit.textContent = `Send reset link (${Math.ceil(remaining / 1000)}s)`;
+  }
+
+  startResetCooldownTick() {
+    this.stopResetCooldownTick();
+    this.syncResetCooldown();
+    if (document.getElementById('account-panel')?.dataset.mode !== 'reset') return;
+    if (passwordResetCooldownRemaining() <= 0) return;
+    this._resetCooldownTimer = setInterval(() => this.syncResetCooldown(), 250);
+  }
+
   openAccount(mode) {
     const panel = document.getElementById('account-panel');
     const status = document.getElementById('wallet-status');
@@ -1687,6 +1758,7 @@ class Game {
     const confirmLabel = document.getElementById('account-confirm-label');
     const submit = document.getElementById('account-submit');
     const password = document.getElementById('account-password');
+    const passwordLabel = document.getElementById('account-password-label');
     const error = document.getElementById('account-error');
     if (!panel) return;
     this.hideWalletUnlinked();
@@ -1694,19 +1766,33 @@ class Game {
     this.hideWorldAuth();
     panel.dataset.mode = mode;
     panel.classList.remove('hidden');
-    confirm?.classList.toggle('hidden', mode !== 'create');
-    confirmLabel?.classList.toggle('hidden', mode !== 'create');
-    if (submit) submit.textContent = mode === 'create' ? 'Create account' : 'Sign in';
-    if (password) password.setAttribute('autocomplete', mode === 'create' ? 'new-password' : 'current-password');
-    document.getElementById('account-pass-hint')?.classList.toggle('hidden', mode !== 'create');
+    const isCreate = mode === 'create';
+    const isReset = mode === 'reset';
+    confirm?.classList.toggle('hidden', !isCreate);
+    confirmLabel?.classList.toggle('hidden', !isCreate);
+    password?.classList.toggle('hidden', isReset);
+    passwordLabel?.classList.toggle('hidden', isReset);
+    password?.toggleAttribute('required', !isReset);
+    document.getElementById('account-forgot')?.classList.toggle('hidden', mode !== 'signin');
+    document.getElementById('account-pass-hint')?.classList.toggle('hidden', !isCreate);
+    document.getElementById('account-reset-hint')?.classList.toggle('hidden', !isReset);
+    if (submit) {
+      submit.textContent = isCreate ? 'Create account' : isReset ? 'Send reset link' : 'Sign in';
+      submit.disabled = false;
+    }
+    if (password) password.setAttribute('autocomplete', isCreate || isReset ? 'new-password' : 'current-password');
     document.getElementById('account-retry')?.classList.add('hidden');
     if (error) error.textContent = '';
     if (status) {
-      status.textContent = mode === 'create'
+      status.textContent = isCreate
         ? 'Choose an email and a password of 8 to 72 characters. This account signs in on any device.'
-        : 'Sign in with the email and password for your account.';
+        : isReset
+          ? 'Enter the email for your account to receive a reset link.'
+          : 'Sign in with the email and password for your account.';
     }
     this.refreshWalletUi();
+    if (isReset) this.startResetCooldownTick();
+    else this.stopResetCooldownTick();
     document.getElementById('account-email')?.focus();
   }
 
@@ -1717,6 +1803,7 @@ class Game {
     const error = document.getElementById('account-error');
     if (error) error.textContent = '';
     document.getElementById('account-retry')?.classList.add('hidden');
+    this.stopResetCooldownTick();
     this.hideWalletUnlinked();
   }
 
@@ -1734,6 +1821,20 @@ class Game {
     if (submit) submit.disabled = true;
     if (error) error.textContent = '';
     document.getElementById('account-retry')?.classList.add('hidden');
+    if (mode === 'reset') {
+      try {
+        const result = await requestPasswordReset(email);
+        if (error) error.textContent = result.message;
+        this.startResetCooldownTick();
+      } catch (err) {
+        if (error) error.textContent = err.message || 'Enter the email address for this account.';
+      } finally {
+        this.walletBusy = false;
+        this.syncResetCooldown();
+        if (submit && passwordResetCooldownRemaining() <= 0) submit.disabled = false;
+      }
+      return;
+    }
     try {
       const session = mode === 'create'
         ? await createAccount(email, password, confirm)
@@ -2135,7 +2236,12 @@ class Game {
     }
     document.getElementById('btn-account-create')?.addEventListener('click', () => this.openAccount('create'));
     document.getElementById('btn-account-signin')?.addEventListener('click', () => this.openAccount('signin'));
+    document.getElementById('account-forgot')?.addEventListener('click', () => this.openAccount('reset'));
     document.getElementById('account-cancel')?.addEventListener('click', () => {
+      if (document.getElementById('account-panel')?.dataset.mode === 'reset') {
+        this.openAccount('signin');
+        return;
+      }
       this.closeAccount();
       this.refreshWalletUi();
       if (this.charSelect?.active) document.getElementById('title')?.classList.add('hidden');
@@ -6701,29 +6807,31 @@ async function startGame() {
   startStatOverrides();
   try {
     installMockWallet();
-    // Debug tools and the mock crowd drive a hunt without World 1, so they exist under the vite
-    // dev server only. A production build ignores ?debug=1, ?mock=1 and ?mockwake=.
-    const devTools = devLocalHuntAllowed();
-    if (devTools) attachDebug(game);
+    // Debug unlocks, teleports, and the mock crowd: vite dev server, or a preview
+    // build with VITE_ALLOW_DEBUG=1. Production ignores ?debug=1, ?tp=, ?unlock=,
+    // ?mock=1 and ?mockwake=. ?photo=1 still works.
+    const debugTools = debugToolsAllowed();
+    if (debugTools) attachDebug(game);
     game.setPhotoMode(parsePhotoFlag(location.search));
     game.hud?.setMapLabels(parseMapLabelsFlag(location.search));
-    // Friends and parties always ride the World 1 socket. Only a dev-server local hunt reads the URL.
-    attachSocial(game, devTools ? undefined : onlineSearch(location.search));
+    // Friends and parties always ride the World 1 socket. Only a debug-allowed hunt reads the URL.
+    attachSocial(game, debugTools ? undefined : onlineSearch(location.search));
     const q = new URLSearchParams(location.search);
     const liveSearch = location.search;
-    const mockOn = devTools && q.get('mock') === '1';
-    const wakeRaw = devTools ? q.get('mockwake') : null;
+    const mockOn = debugTools && q.get('mock') === '1';
+    const wakeRaw = debugTools ? q.get('mockwake') : null;
     const mockWake = !!(wakeRaw && wakeRaw !== '0' && wakeRaw !== 'false');
     if (q.get('mmo') === '1' && (shouldMountOnline({ search: liveSearch }) || mockOn || mockWake)) {
       game.worldViewReady = Promise.resolve(worldViewMod).then(async (m) => {
         const flags = m.parseMmoFlags(liveSearch);
+        const mock = !!(debugTools && (flags.mockFeed || flags.mockwake));
         const view = await m.init(game.scene, {
           game,
-          mock: flags.mockFeed || flags.mockwake,
+          mock,
           search: liveSearch,
-          wakeMs: flags.wakeSeconds ? flags.wakeSeconds * 1000 : undefined,
+          wakeMs: mock && flags.wakeSeconds ? flags.wakeSeconds * 1000 : undefined,
         });
-        return { view, flags };
+        return { view, flags, mock };
       }).catch((err) => {
         console.warn('world view', err);
         return null;
@@ -6733,7 +6841,7 @@ async function startGame() {
         if (game.mmo || mockOn || mockWake || !shouldMountOnline({ search })) return;
         try {
           const ready = await game.worldViewReady;
-          if (!ready || ready.flags.mock || ready.flags.mockwake) return;
+          if (!ready || ready.mock) return;
           // The boot view is gone after a return to camp; ensureOnlineClient mounts the next one.
           if (ready.view !== game.worldView || game.mmo) return;
           attachMmo(game, ready.view, { search });

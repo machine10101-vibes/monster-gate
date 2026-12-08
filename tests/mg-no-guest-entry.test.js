@@ -105,10 +105,10 @@ test('production path: playAsGuest refuses, and start / enterWorld refuse a gues
   assert.equal(worldEntryRoute({ guest: true, dev: false, configured: true, hasToken: true }), 'signin');
   assert.equal(worldEntryRoute({ guest: true, dev: true }), 'local');
 
-  // Debug tools and the mock crowd would run a hunt without World 1: dev server only.
-  assert.match(main, /const devTools = devLocalHuntAllowed\(\);\s*if \(devTools\) attachDebug\(game\);/);
-  assert.match(main, /const mockOn = devTools && q\.get\('mock'\) === '1';/);
-  assert.match(main, /const wakeRaw = devTools \? q\.get\('mockwake'\) : null;/);
+  // Debug tools and the mock crowd: vite dev server or VITE_ALLOW_DEBUG preview only.
+  assert.match(main, /const debugTools = debugToolsAllowed\(\);\s*if \(debugTools\) attachDebug\(game\);/);
+  assert.match(main, /const mockOn = debugTools && q\.get\('mock'\) === '1';/);
+  assert.match(main, /const wakeRaw = debugTools \? q\.get\('mockwake'\) : null;/);
 });
 
 test("a remembered 'offline' world mode goes online", () => {

@@ -1,5 +1,46 @@
 # Development loop progress
 
+## 2026-12-08 UTC — In-app support backend (no UI)
+
+Backend-only Help & Support for the UI developer to adapt. Branch `mg-dev2/in-app-support`. Not applied, not deployed.
+
+- Migration `20261208130000_support_tickets.sql`: `support_staff`, `support_tickets` (including `source` and `reported_user_id`), `support_messages`, RLS (players select own rows; writes are SECURITY DEFINER / service_role), `is_support_staff(uid)`, rate limits (5 tickets / 24 h, 3 open, 30 messages / hour), size caps (body 4000 chars, client_info / p_context 16 KB, chat-lines truncated to 20 × 300).
+- `create_report_ticket` for World 1 player/chat reports on the same queue.
+- Edge function `support` with player ops (create, list, get, reply, close) and staff ops (staff_list, staff_get, staff_reply, staff_set_status, staff_set_priority). CORS/JWT match membership.
+- Manual deploy workflow pins Supabase CLI 2.122.1 and targets only `xkytkzspqyqjpjsuscbb`.
+- Adapter doc: `docs/support-api.md`.
+- Verification: `npm test` 1535/1535, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No in-game UI in this PR.
+- Production still needs Brandon's approval, in order: apply the migration, deploy the function, insert `support_staff` for methisisyou@mail.grokbot.com.
+- Renamed the migration to `20261208130000_support_tickets.sql` so it does not collide with PR #487's `20261208120000_save_history_retention_and_rate_limit`.
+- Merged current `origin/main` into this branch after #486, #489, #491, and #495. Kept main's DASH membership payments and both progress-log entries. Post-merge verification: `npm test` 1570/1570, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not applied, not deployed.
+- Merged `origin/main` again after #487 (`b869b008`). Kept both progress-log entries and main's save-history migration at `20261208120000`. Support stays at `20261208130000_support_tickets.sql`.
+- #487's save-history test required 20261208120000 to be last; updated it to allow later migrations so support tickets can coexist. Post-merge verification: `npm test` 1592/1592, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+
+## 2026-12-08 UTC — Debug lockdown: photo stays, debug/tp preview-only
+
+- `?photo=1` still turns on camera-only photo mode in production, preview, and local DEV.
+- `?debug=1`, `&unlock=1` and `&tp=` work only when `import.meta.env.DEV` or `VITE_ALLOW_DEBUG=1`. The gh-pages workflow does not set that flag.
+- Production ignores those params silently: no teleport, no unlock grant, no save freeze, no debug badge. localStorage debug keys do nothing.
+- Mock crowd / mockwake stay behind the same gate. `worldView.init({ mock: false })` wins over a production URL that still has `?mock=1`.
+- Verification: `npm test` 1532/1532, `npm run build` ok. Not merged, not published.
+
+## 2026-12-08 UTC — Open beta readiness audit (MG Developer #1)
+
+- Wrote `docs/open-beta-readiness.md` from `main` at `f049dbba`. Inventory of combat, spawns, balance, skills, gear, crafting, gathering, enchanting, quests, economy, XP, PvP, map, UI, audio, login/picker, client saves, multiplayer visuals, performance, disconnect, bug-report, a11y, crash log, terms/privacy.
+- Verification on that commit: `npm test -- --test-force-exit` 1510/1510, `npm run build` ok (1.09 s). Server smoke and browser core loop not run (recorded as gaps).
+- Client P0: World 1 still keeps roaming slimes/boars/wraiths/Budge Dragons (`cullLocalOnlineMobs` + sticky `_culledWorld`); 409 saves treated as regression by timestamp; logout clears the refused local hunt without a confirm; `flushCloud` never uses fetch keepalive.
+- Client P1: HP bars off-view, hit FX beyond 45 u, MG-SYS-13/14, MG-UI-53, High-quality default, no ToS/privacy/bug-report, no first-run overlay.
+- Next: prelaunch landing + `PRELAUNCH_GATE` (reuse Gate Pass `{ op: 'redeem' }`), then P0 cull and save PRs. No merge, no publish.
+
+## 2026-12-08 UTC — MG-UI-54 password reset
+
+- Sign-in has a Forgot password? link. It asks for email and calls `resetPasswordForEmail` with redirect `https://monstergate.online/reset-password`.
+- Unknown emails and Auth rate limits share one message. 60s send cooldown plus a per-email localStorage cap. Real per-address limit remains the Supabase Auth email rate limit.
+- Dedicated GitHub Pages route: `reset-password/index.html` at `/reset-password/`. A bare `/reset-password` path keeps hash tokens and moves to the trailing-slash page.
+- Recovery session (PASSWORD_RECOVERY / hash tokens), new password 8–72 characters, `updateUser`, sign out other sessions, return to sign-in with a success notice. Expired links can request a new email.
+- Verification: `npm test` 1538/1538, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- Redirect URL `https://monstergate.online/reset-password` added on project `xkytkzspqyqjpjsuscbb`. Publishing. `wyvhnchwxzviztthoagi` untouched.
+
 ## 2026-12-08 UTC — MG-SEC-11 character create RPC (data side)
 
 - Branch `mg-dev2/char-create-rpc`. Not merged. Migration not applied. Production not touched (`xkytkzspqyqjpjsuscbb` / never `wyvhnchwxzviztthoagi`).
@@ -7,6 +48,17 @@
 - `server/` unchanged (World 1 still inserts). Cutover for MG Servers is in `docs/character-api.md`.
 - Client/edge `nameProblem` now rejects reserved names. Tests: `npm test` 1534/1534, `npm run build` ok, `npm run test:persistence` 41/41 after installing `server/persistence` deps. Smoke not re-run (no movement/combat/village change).
 - Duplicate names in production were not queried (no production access). After Brandon applies the migration, `select * from public.character_name_duplicate_report`. The unique index `characters_name_lower_idx` already exists from 20261115074234, so live duplicates are unlikely.
+
+## 2026-12-08 UTC — Open-beta save hardening (PR only)
+
+- Production audit (project `xkytkzspqyqjpjsuscbb` only): 375 MB of 500 MB used; 359 MB is `hunter_account_save_history` (22,423 refused copies, 475 checkpoints, 200 recent). Device-session checks every 4s plus CORS preflight were on pace for ~640k edge calls/month vs a 500k quota.
+- Migration `20261208120000_save_history_retention_and_rate_limit.sql`: keep 20 refused copies/account from the last 7 days, existing 50 recent + 30-day checkpoints; prune on insert; `prune_hunter_save_history()` for service_role; daily pg_cron with a hand-run notice if the extension is missing; one refused insert/account/minute; at most one **recent history copy** per ~10s. Account saves are never rate-limited (World 1 zone-change/disconnect and keepalive tab-close must land). Talent-rework guard unchanged. No one-time DELETE/VACUUM in the migration.
+- Manual prune SQL: `supabase/manual/2026-12-08_prune_save_history.sql`. **Owner already ran step 1 (DELETE + VACUUM FULL) on Dec 8.** Migration is already applied in production. Remaining owner step: deploy the changed edge functions after this PR merges.
+- Merged current `origin/main` (`b6f9622e`, includes DASH payments #489/#495, password reset #486, character-create RPC #491, character tabs #496) into `mg-dev2/openbeta-save-hardening`. Only conflict was this file; both sides kept. DASH membership code kept; this PR only layers CORS Max-Age and 10s DB timeouts on top. Migration `20261208120000` unchanged (already applied).
+- Edge functions changed vs main: `hunter`, `membership`, `wallet`, `signup`, `admin` (plus `_shared/cors.js` and `_shared/dbTimeout.js`).
+- Client: device-session check 4s → 60s, plus focus and visibilitychange.
+- Verification after the merge: `npm test` 1575/1575, `npm run test:persistence` 41/41, hunter merge 7/7, `npm run build` ok. Not applied, not deployed, not merged. Remaining: push, wait for CI, confirm GitHub mergeable.
+- Risk: persistence / schema / edge functions. Human gate required. Do not touch project `wyvhnchwxzviztthoagi`.
 
 ## 2026-12-08 UTC — Colosseum team fights
 
@@ -2713,6 +2765,14 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - The check button no longer swaps its label to "Checking Dash…" on every poll; on a phone that made the DashPay button row slide sideways every 5 seconds.
 - Files: `supabase/functions/_shared/payChains.js` (`readBlockchairDashLock`, `withDashLock`), `supabase/functions/membership/index.ts`, `src/wallet/membership.js`, `src/wallet/membership.css`, `tests/gatepass-dash.test.js` (2 new tests built from the real Insight and Blockchair answers for that transaction).
 - Verification: `npm test` 1537/1537; `npm run build` ok; server tests 189/189; `node server/scripts/smoke.mjs` ok; phone probe (iPhone 13, 390 px, stubbed service): across 3 polls every button and panel kept one size and position.
+- Released (user: "Yes deploy"): `membership` edge function v20 (verify_jwt false); PR #495 squash-merged as `e49a7f65`; Pages published (gh-pages `3694616b`), World 1 production verification passed. v20's `_shared/hunterNames.js` was the pre-#491 copy (no reserved-name check); at the user's request `membership` was redeployed as v21 from main, and every deployed file now matches main byte for byte. Not checked: a live accept through Blockchair; the slot paid in tx `b01c0750…` is not credited yet (its window stopped polling at 10:33:38 UTC).
+
+## 2026-12-08 UTC — DASH on a phone: one Open DashPay button, no spinning panel; pasted ids claim earlier quotes
+- The user's recording (Android) showed the DashPay panel one word wide and rotating: it had the class `phone`, which `src/style.css` styles as the spinning rotate-your-device icon. Renamed to `mg-gatepass-dash-phone`. The watch message keeps two lines so the card no longer bounces between polls.
+- At the user's request, on a phone the panel's own Open DashPay button and the copy address/amount row are hidden; the action row's Open DashPay opens the wallet. The panel keeps the exact-amount text and "Paid already? Enter the transaction id".
+- Server: a pasted DASH transaction id now also pays an unused quote of the same account and product with exactly that amount (inside that quote's window), so a payment made before the window made a new quote can be claimed.
+- Verification: `npm test` 1547/1547; `npm run build` ok; `node server/scripts/smoke.mjs` ok; phone probe (Pixel 7, game stylesheets loaded, stubbed service): panel 368px wide, card, panel and watch box kept one position across 3 polls; the action row's Open DashPay navigated to `dash:XngU8J2RAvixmeNkdFcDLJ9SjPPkR9W9mB?amount=0.10057747` from the tap; panel button and copy row hidden, transaction id link shown.
+- Not checked: DashPay opening from that link on a real phone.
 - Not done: the membership function is not deployed and the client is not published (both need the user's approval). Not checked: a live accept through Blockchair; the slot paid in tx `b01c0750…` is not credited yet (its window stopped polling at 10:33:38 UTC).
 
 ## 2026-12-08 UTC — Publish: character Skills / PvP / Pet tabs

@@ -13,8 +13,8 @@ const BOOK_KEY = 'monster-gate-accounts-v1';
 const SESSION_KEY = 'monster-gate-account-session';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MIN_PASSWORD = 8;
-const MAX_PASSWORD = 72;
+export const MIN_PASSWORD = 8;
+export const MAX_PASSWORD = 72;
 const HASH_ITERS = 210_000;
 const MIN_ITERS = 100_000;
 const MAX_ITERS = 600_000;
@@ -39,7 +39,7 @@ export function accountAddress(userId) {
   return `acct:${userId}`;
 }
 
-function checkEmail(email) {
+export function checkEmail(email) {
   const normalized = normalizeEmail(email);
   if (!EMAIL_RE.test(normalized) || normalized.length > 254) {
     throw fail('invalid', 'Enter the email address for this account.');
@@ -47,7 +47,7 @@ function checkEmail(email) {
   return normalized;
 }
 
-function checkPassword(password) {
+export function checkPassword(password) {
   const value = String(password ?? '');
   if (value.length < MIN_PASSWORD || value.length > MAX_PASSWORD) {
     throw fail('invalid', 'Use a password of at least 8 characters.');

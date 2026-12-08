@@ -593,9 +593,9 @@ function openPayWindow(session, game, status, product) {
       dashAddr.textContent = q.receiverAddress;
       dashAddr.title = q.receiverAddress;
       const phone = dashOnPhone();
-      dashPanel.classList.toggle('phone', phone);
+      dashPanel.classList.toggle('mg-gatepass-dash-phone', phone);
       dashHow.textContent = phone
-        ? `Tap Open DashPay and send exactly ${q.amount} DASH. Keep the amount as it is: the exact amount is how your payment is recognised.`
+        ? `Tap Open DashPay below and send exactly ${q.amount} DASH. Keep the amount as it is: the exact amount is how your payment is recognised.`
         : `Scan the code with DashPay on your phone and send exactly ${q.amount} DASH. Keep the amount as it is: the exact amount is how your payment is recognised.`;
       if (dashQrFor !== uri) {
         dashQrFor = uri;
