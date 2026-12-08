@@ -249,9 +249,9 @@ test('Play opens the existing sign-in screen and never links to /play', () => {
   assert.match(html, /id="btn-play"[^>]*type="button"/);
   assert.doesNotMatch(html, /href=["']\/play["']/);
   assert.match(main, /getElementById\('btn-play'\)\?\.addEventListener\('click', \(\) => this\.openAccount\('signin'\)\)/);
-  assert.match(html, /id="landing-legal"[^>]*\bhidden\b/);
-  assert.match(html, /href="\/privacy"[^>]*\bhidden\b/);
-  assert.match(html, /href="\/terms"[^>]*\bhidden\b/);
+  assert.doesNotMatch(html, /href=["']\/privacy["']/);
+  assert.doesNotMatch(html, /href=["']\/terms["']/);
+  assert.doesNotMatch(html, /id="landing-legal"/);
   const host = fakeRoot();
   assert.equal(landingCta(host.root).id, 'btn-play');
 });

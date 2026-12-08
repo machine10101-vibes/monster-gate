@@ -1,5 +1,12 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Hide /privacy and /terms until real pages exist
+
+- Branch `cursor/legal-links-hide-1dc7` off `main`. Separate from #500 and #505.
+- Removed the hidden landing `<a href="/privacy">` and `<a href="/terms">` so nothing links to a GitHub Pages 404.
+- Tests lock player-facing HTML/JS/CSS to have no those hrefs.
+- Verification: `npm test` **1650/1650**. Not merged.
+
 ## 2026-12-08 UTC — D23 tester extras (poster, fold, no socket)
 
 - Branch `cursor/landing-portal-1dc7` / PR #503. Do not merge.
