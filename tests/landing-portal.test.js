@@ -215,7 +215,7 @@ test('a burst and pointer step never throw on the 2d drawer', () => {
 });
 
 test('markup and client sources stay off save, auth, inventory, and three.js', () => {
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const js = src('../src/landing/portal.js');
   const boot = src('../src/landing/boot.js');
   const prefs = src('../src/landing/portalPrefs.js');
@@ -242,7 +242,7 @@ test('markup and client sources stay off save, auth, inventory, and three.js', (
 });
 
 test('Play opens the existing sign-in screen and never links to /play', () => {
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const main = src('../src/main.js');
   assert.match(html, /class="landing-headline">Monsters are coming through the Gate\.</);
   assert.match(html, /class="landing-cap">up to 40 hunters at once</);

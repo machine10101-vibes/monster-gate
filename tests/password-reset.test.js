@@ -40,10 +40,10 @@ function loadConfig() {
 
 test('the production reset URL is a single exact GitHub Pages path', () => {
   assert.equal(PASSWORD_RESET_REDIRECT_URL, 'https://monstergate.online/reset-password');
-  assert.equal(signInAfterResetHref(), '/?reset=ok');
+  assert.equal(signInAfterResetHref(), '/play/?reset=ok');
   const vite = src('../vite.config.js');
   const page = src('../reset-password/index.html');
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const main = src('../src/main.js');
   const reset = src('../src/wallet/passwordReset.js');
   assert.match(vite, /reset-password\/index\.html/);
@@ -65,7 +65,7 @@ test('new passwords follow the same 8 to 72 character rule as sign-up', () => {
   assert.equal(MIN_PASSWORD, 8);
   assert.equal(MAX_PASSWORD, 72);
   assert.match(src('../reset-password/index.html'), /Use 8 to 72 characters/);
-  assert.match(src('../index.html'), /id="account-pass-hint"[^>]*>Use 8 to 72 characters/);
+  assert.match(src('../play/index.html'), /id="account-pass-hint"[^>]*>Use 8 to 72 characters/);
 });
 
 test('resetPasswordForEmail posts recover with the exact redirect URL', async () => {
@@ -263,6 +263,6 @@ test('the reset page is labelled, keyboard-submittable, and has a way back to si
   assert.match(page, /aria-live="polite"/);
   assert.match(css, /min-height:\s*48px/);
   assert.match(css, /focus-visible/);
-  assert.match(src('../index.html'), /id="account-forgot"/);
+  assert.match(src('../play/index.html'), /id="account-forgot"/);
   assert.match(src('../src/main.js'), /getElementById\('account-forgot'\)/);
 });

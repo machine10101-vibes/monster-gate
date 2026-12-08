@@ -81,7 +81,7 @@ test('the guild master is sent to the ledger before a hunt can start', () => {
   assert.match(src('../src/admin/view.js'), /Make moderator/);
   assert.ok(adminMain.indexOf("import '../ui/theme.css'") < adminMain.indexOf("import './admin.css'"));
   assert.equal(adminHref(), '/admin.html');
-  assert.equal(gameHref(), '/');
+  assert.equal(gameHref(), '/play/');
   assert.equal(isAdminAccount({ kind: 'email', email: 'monstergateonline@gmail.com' }), true);
   assert.equal(isAdminAccount({ kind: 'email', email: 'bram@hunt.test' }), false);
   assert.equal(isAdminAccount({ kind: 'guest', email: 'monstergateonline@gmail.com' }), false);

@@ -1,5 +1,14 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Standalone landing at /; game at /play/
+
+- Owner order (Brandon via MG Chief): the live site root must be a whole separate landing page, not a portal ring on the game title screen. Branch `cursor/standalone-landing-1dc7` off `main` (`ad74986a`). Do not touch #500 / `cursor/world-queue-1dc7` (still `1be14426`), `server/`, `mmo.js`, Supabase, saves, inventory, storage keys, auth, or Gate Pass logic.
+- Vite multi-page: `index.html` = landing (`src/site/boot.js` ~7 KB gzip 3 KB). `play/index.html` = existing game (`src/main.js`). `version.json` stays at site root. Asset paths from `/play/` use `../brand/` and `/version.json`.
+- Landing: approved copy (headline A, countdown 12:00 AM PT Jan 1 2027 = `2027-01-01T08:00:00.000Z`), hero three.js portal with poster fallback (`public/site/hellspire.jpg` + reduced-motion / low-end), waitlist client stub with TODO, Play → `/play/`. No game bundle, no WebSocket. Privacy/Terms remain `hidden`. No support email.
+- Root deep links (`#access_token`, `type=recovery`, `?code=`, debug/photo/world/mmo, `#mgimport=`) forward to `/play/` preserving query+hash. `?ref=` stays on `/` and stamps the existing `mg-referral-code` key. `/reset-password/` unchanged (`PASSWORD_RESET_REDIRECT_URL` still `https://monstergate.online/reset-password`). `gameHref()` is `/play/`. Manifest `start_url` is `/play/`.
+- Saves: `ANON_KEY` / `META_KEY` unchanged; same origin so `/` and `/play/` share localStorage. Verified by unit test.
+- Verification: `npm test` **1661/1661**, `env -u VITE_BASE npm run build` ok (`dist/index.html` 11 KB landing, `dist/play/index.html` game, `dist/version.json` present). Owner pre-approved merge; Pages deploy follows.
+
 ## 2026-12-08 UTC — D23 tester extras (poster, fold, no socket)
 
 - Branch `cursor/landing-portal-1dc7` / PR #503. Do not merge.

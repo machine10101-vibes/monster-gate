@@ -37,7 +37,7 @@ import {
 } from '../src/net/worldHold.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const html = read('../index.html');
+const html = read('../play/index.html');
 const main = read('../src/main.js');
 const camp = read('../src/ui/charselect.js');
 const hud = read('../src/ui/hud.js');

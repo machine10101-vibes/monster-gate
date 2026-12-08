@@ -84,7 +84,7 @@ test('the create screen validates inline, disables submit, and does not insert i
   const cs = src('../src/ui/charselect.js');
   const roster = src('../src/systems/roster.js');
   const mmo = src('../src/net/mmo.js');
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const css = src('../src/style.css') + src('../src/ui/charselect.css');
   assert.match(cs, /syncCreateButton\(\)/);
   assert.match(cs, /submit\.disabled = !!problem \|\| !!remoteBad \|\| this\.creating/);

@@ -118,6 +118,7 @@ export default defineConfig({
       // monstergate.online. Do not add tester preview pages here.
       input: [
         resolve(rootDir, 'index.html'),
+        resolve(rootDir, 'play/index.html'),
         resolve(rootDir, 'admin.html'),
         resolve(rootDir, 'reset-password/index.html'),
       ],

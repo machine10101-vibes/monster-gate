@@ -26,7 +26,7 @@ import {
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 test('MG-UI-12: one right-edge menu column and a collapsed quest dropdown', () => {
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const theme = src('../src/ui/theme.css');
   assert.match(html, /id="menu-col"/);
   assert.doesNotMatch(html, /id="menu-col-left"/);
@@ -193,7 +193,7 @@ test('MG-UI-16 expanded quest stays in frame at 844x390 and 1280x800', () => {
 test('desktop minimap sits top-right and combat hints sit bottom-right between skills and menus', () => {
   const style = src('../src/style.css');
   const theme = src('../src/ui/theme.css');
-  assert.match(src('../index.html'), /id="hud-corner-right"[\s\S]*id="minimap-wrap"/);
+  assert.match(src('../play/index.html'), /id="hud-corner-right"[\s\S]*id="minimap-wrap"/);
   assert.match(style, /#hints \{[\s\S]*left: calc\(50% \+ 370px \* var\(--ui, 1\) \+ 14px\)/);
   assert.match(style, /#hints \{[\s\S]*right: calc\(var\(--menu-col-w, 44px\) \+ 20px \+ var\(--safe-r\)\)/);
   assert.match(style, /#hints \{[\s\S]*bottom: calc\(12px \+ var\(--safe-b\)\)/);

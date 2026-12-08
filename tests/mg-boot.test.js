@@ -283,7 +283,7 @@ test('luma key punches near-black and keeps logo faces and grout', () => {
 });
 
 test('index.html loading markup has the clip, no extra title, bar below', () => {
-  const html = src('index.html');
+  const html = src('play/index.html');
   const loading = html.slice(html.indexOf('id="loading"'), html.indexOf('id="title"'));
   assert.match(loading, /id="load-video"/);
   assert.match(loading, /id="load-key"/);
@@ -304,12 +304,12 @@ test('index.html loading markup has the clip, no extra title, bar below', () => 
 });
 
 test('favicon, manifest, and social meta point at the brand drop', () => {
-  const html = src('index.html');
+  const html = src('play/index.html');
   const manifest = JSON.parse(src('public/manifest.webmanifest'));
   const main = src('src/main.js');
   const theme = src('src/ui/theme.css');
 
-  assert.match(html, /rel="icon" href="\.\/favicon\.ico"/);
+  assert.match(html, /rel="icon" href="\.\.\/favicon\.ico"/);
   assert.match(html, /favicon-32\.png/);
   assert.match(html, /favicon-16\.png/);
   assert.match(html, /apple-touch-icon\.png/);
@@ -387,11 +387,11 @@ test('favicon, manifest, and social meta point at the brand drop', () => {
 });
 
 test('loading video is served with a content-versioned poster and streams before its full download', () => {
-  const html = src('index.html');
+  const html = src('play/index.html');
   const video = readFileSync(file('public/brand/loading.mp4'));
   const cacheKey = createHash('sha256').update(video).digest('hex').slice(0, 12);
-  assert.ok(html.includes(`./brand/loading.mp4?v=${cacheKey}`), 'video URL must change when the clip changes');
-  assert.equal(html.split(`./brand/loading-poster.jpg?v=${cacheKey}`).length - 1, 2, 'fallback and video share the poster version');
+  assert.ok(html.includes(`../brand/loading.mp4?v=${cacheKey}`), 'video URL must change when the clip changes');
+  assert.equal(html.split(`../brand/loading-poster.jpg?v=${cacheKey}`).length - 1, 2, 'fallback and video share the poster version');
   const moov = video.indexOf('moov');
   const mdat = video.indexOf('mdat');
   assert.ok(moov > 0 && mdat > moov, 'MP4 metadata precedes the video payload');

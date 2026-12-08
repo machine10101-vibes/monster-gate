@@ -159,7 +159,7 @@ test('MG-UI-40: fallback panel shows the HUD build tag', () => {
   showGlFailPanel(doc, { probe: () => ({ ok: false }) });
   assert.equal(doc.build.textContent, BUILD_ID);
   assert.equal(doc.pageBuild.textContent, BUILD_ID);
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   assert.match(html, /id="gl-fail-build"/);
   assert.match(src('../src/ui/glFail.js'), /BUILD_ID/);
   assert.match(src('../src/ui/theme.css'), /gl-fail-build/);
@@ -301,7 +301,7 @@ test('context lost waits ~5s and is cancelled if WebGL restores', () => {
 });
 
 test('loading markup, Retry, and Game boot all wire the WebGL fallback', () => {
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const main = src('../src/main.js');
   const boot = src('../src/ui/boot.js');
   assert.match(html, /Your browser couldn't start 3D graphics/);

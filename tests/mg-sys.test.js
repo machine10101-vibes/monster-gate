@@ -98,7 +98,7 @@ test('huntMerge still folds two rosters', () => {
 });
 
 test('MG-UI title: account sign-in, password hint, cover fit, no float', () => {
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const css = src('../src/style.css');
   const main = src('../src/main.js');
   assert.doesNotMatch(html, /btn-guest|Play as Guest/i);
