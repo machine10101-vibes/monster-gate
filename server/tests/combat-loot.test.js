@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCombatLoot } from '../combat-loot.js';
+import { splitGold, splitXp } from '../../src/social/rewards.js';
 
 function fixture(mode = 'round_robin') {
   let time = 10_000;
@@ -70,16 +71,21 @@ test('server attack owns damage, kill, XP, gold, respawn and rejects forged rang
   assert.deepEqual(hit, { monster_id: 'm1', damage: 20, hp: 0, killed: true, hit_id: 1 });
   assert.ok(f.messages.some((m) => m.type === 'monster_state' && m.damage === 20 && m.hit_id === 1 && m.attacker_id === 'a'));
   assert.equal(f.monster.dead, true);
-  // Each member's kill XP is split between Strength, Attack and Defense (all three by default)
-  // and still adds up to the monster's XP.
+  // Each living member's share is then split between Strength, Attack and Defense.
+  // The party total is the shared-XP split, not a full solo reward for every hunter.
+  const soloXp = Math.max(1, Math.round((f.monster.level || 1) * 12));
+  const soloGold = Math.max(1, Math.round((f.monster.level || 1) * 3));
+  const xpSplit = splitXp(soloXp, 2, { killerIndex: 0 });
+  const goldSplit = splitGold(soloGold, 2, { killerIndex: 0 });
   const xpGrants = f.grants.filter((g) => g.kind === 'xp');
   assert.equal(xpGrants.length, 6);
-  for (const user of ['ua', 'ub']) {
+  for (const [user, share] of [['ua', xpSplit.shares[0]], ['ub', xpSplit.shares[1]]]) {
     const mine = xpGrants.filter((g) => g.userId === user);
     assert.deepEqual(mine.map((g) => g.id).sort(), ['attack', 'defense', 'strength']);
-    assert.equal(mine.reduce((n, g) => n + g.amount, 0), Math.max(1, Math.round((f.monster.level || 1) * 12)));
+    assert.equal(mine.reduce((n, g) => n + g.amount, 0), share);
   }
-  assert.equal(f.grants.filter((g) => g.kind === 'gold').length, 2);
+  const goldGrants = f.grants.filter((g) => g.kind === 'gold');
+  assert.deepEqual(goldGrants.map((g) => g.amount).sort((a, b) => a - b), [...goldSplit.shares].sort((a, b) => a - b));
   assert.equal(f.messages.filter((m) => m.type === 'reward_update' && m.kind === 'xp').length, 6);
   assert.equal(f.messages.filter((m) => m.type === 'reward_update' && m.kind === 'gold').length, 2);
   await assert.rejects(() => f.engine.attack(f.a, 'm1'), /not alive/);
@@ -198,7 +204,9 @@ test('Rift chest items use the same per-item round robin and durable replay prot
     await f.engine.choose(winner, roll.roll_id, 'greed');
     await f.engine.choose(loser, roll.roll_id, 'pass');
   }
-  assert.equal(f.grants.filter((g) => g.kind === 'gold').length, 2);
+  const chestGold = f.grants.filter((g) => g.kind === 'gold');
+  assert.equal(chestGold.length, 2);
+  assert.equal(chestGold.reduce((n, g) => n + g.amount, 0), 38, 'chest gold is split, not paid in full to each hunter');
   assert.equal(f.grants.find((g) => g.id === 'copper_ore').userId, 'ua');
   assert.equal(f.grants.find((g) => g.id === 'birch_logs').userId, 'ub');
   const before = f.grants.length;
@@ -331,4 +339,22 @@ test('in a party every member can loot the body but each item goes to a roll', a
     await f.engine.choose(f.b, roll.roll_id, 'need');
     assert.equal(f.grants.find((g) => g.kind === 'good').userId, 'ub');
   }
+});
+
+test('a defeated hunter cannot attack or loot, and a downed party member takes no share', async () => {
+  const down = fixture();
+  down.b.hp = 0;
+  await down.engine.attack(down.a, 'm1');
+  const soloXp = Math.max(1, Math.round((down.monster.level || 1) * 12));
+  const xp = down.grants.filter((g) => g.kind === 'xp');
+  assert.ok(xp.every((g) => g.userId === 'ua'));
+  assert.equal(xp.reduce((n, g) => n + g.amount, 0), soloXp);
+  assert.equal(down.grants.filter((g) => g.kind === 'gold').length, 1);
+  const corpse = down.messages.find((m) => m.type === 'corpse');
+  down.a.hp = 0;
+  await assert.rejects(() => down.engine.lootCorpse(down.a, corpse.corpse_id, 'all'), /defeated/);
+  const fresh = fixture();
+  fresh.a.hp = 0;
+  await assert.rejects(() => fresh.engine.attack(fresh.a, 'm1'), /defeated/);
+  assert.equal(fresh.monster.hp, 20);
 });

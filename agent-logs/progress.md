@@ -1,5 +1,14 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Ten mechanics that were incomplete
+
+- Colosseum ready checks now expire on the world tick. An ignored offer no longer locks both fighters in the queue.
+- A party kill splits XP with the 8% group bonus and splits gold with no bonus. The killer gets the remainder. A downed hunter is left out.
+- A Rift chest's gold is split across the hunters still standing. It is no longer paid in full to each of them.
+- A defeated hunter cannot attack, loot a body, gather, pick up a ground stack, or open a trade. Fainting also ends a trade already open.
+- Verification: `npm test` 1470/1470, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published. This branch is not merged.
+
 ## 2026-11-26 — Player-data protection
 
 - Director audit: recent Enforcer reset exposed a high-priority data-integrity bug. The cloud roster still held the account save, but an older World 1 snapshot could overwrite equipment/progression.
