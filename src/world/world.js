@@ -48,7 +48,7 @@ import { GRIMTHRESH_DEN } from '../data/grimthreshDen.js';
 import { buildArcticModels } from './arcticModels.js';
 import { buildVolcanicModels } from './volcanicModels.js';
 import { buildJungleModels } from './jungleModels.js';
-import { buildStorageCrate as makeStorageCrate } from './storageCrate.js';
+import { CRATE_SCALE, OAK_CRATE, buildStorageCrate as makeStorageCrate } from './storageCrate.js';
 import { placeSmithy } from './smithy.js';
 import { buildTrainerCamps } from './trainerCamps.js';
 import { clearGateGrounds, markGateDressing } from './gateClearing.js';
@@ -1123,13 +1123,13 @@ export class World {
 
   buildStorageCrate() {
     const kit = makeStorageCrate(7);
-    const x = 67.4;
-    const z = 74.2;
+    const { x, z } = OAK_CRATE;
     const y = this.heightAt(x, z);
     const g = new THREE.Group();
     g.name = 'storage-crate';
     g.position.set(x, y, z);
     g.rotation.y = Math.PI / 2;
+    g.scale.setScalar(CRATE_SCALE);
     const add = (parts, parent) => {
       for (const p of parts) {
         const mat = p.kind === 'solid' ? this.mats.solid : p.kind === 'glow' ? this.mats.glow : this.mats.window;
@@ -1149,9 +1149,9 @@ export class World {
     add(kit.flag, flag);
     lid.add(flag);
     this.group.add(g);
-    this.box(x, z, 1.15, 1.35);
-    this.occupy(x, z, 1.6);
-    this.lightSpots.push({ x: x + 1.15, y: y + 1.15, z, color: 0xffc866 });
+    this.box(x, z, 1.15 * CRATE_SCALE, 1.35 * CRATE_SCALE);
+    this.occupy(x, z, 1.6 * CRATE_SCALE);
+    this.lightSpots.push({ x: x + 1.15 * CRATE_SCALE, y: y + 1.15 * CRATE_SCALE, z, color: 0xffc866 });
     this.storage = { x, y, z, group: g, lid, flag, open: false };
   }
 

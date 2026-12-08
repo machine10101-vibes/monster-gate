@@ -12,7 +12,7 @@ import { normalizePvpLog } from '../../src/data/pvpLog.js';
 import { ARMOR_SLOTS, GEAR, MATERIALS, MONSTERS, gearById } from '../../src/data/catalog.js';
 import {
   ARROW_TYPES,
-  FISHING_QUEST_TOOLS,
+  QUEST_TOOLS,
   GOODS,
   MAX_LEVEL,
   QUIVER_MAX,
@@ -454,8 +454,10 @@ function normalizeJournal(raw, importMode = false) {
     quests,
     activity,
     challengeNew: clampInt(src.challengeNew, 0, 99, 0),
-    ownedTools: Object.fromEntries(FISHING_QUEST_TOOLS
+    ownedTools: Object.fromEntries(QUEST_TOOLS
       .filter((id) => src.ownedTools?.[id] === true).map((id) => [id, true])),
+    // The starting-kit rule has been applied to this hunter (src/systems/journal.js).
+    ...(src.kit === 2 ? { kit: 2 } : {}),
   };
 }
 

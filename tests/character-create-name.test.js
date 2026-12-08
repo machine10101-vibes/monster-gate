@@ -100,5 +100,5 @@ test('the create screen validates inline, disables submit, and does not insert i
   assert.match(mmo, /msg\.code === 'name_taken' \|\| msg\.code === 'name_invalid' \|\| msg\.code === 'slot_limit'/);
   assert.doesNotMatch(cs + roster, /from\(['"]characters['"]\)/);
   assert.doesNotMatch(cs + roster, /\.insert\(/);
-  assert.match(src('../server/persistence/adapters/supabase.js'), /\.from\('characters'\)[\s\S]{0,80}\.insert\(/);
+  assert.doesNotMatch(src('../server/persistence/adapters/supabase.js'), /\.from\('characters'\)[\s\S]{0,120}\.insert\(/);
 });

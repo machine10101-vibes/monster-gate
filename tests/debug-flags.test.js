@@ -750,16 +750,16 @@ test("Dalla skips session debug pouch in sellGood and the market listing", () =>
 
 test('tp crate plaza lira dalla stand next to the props and do not write saves', () => {
   const mira = { x: 70.6, z: 70.5 };
-  const crateProp = { x: 67.4, z: 74.2 };
+  const crateProp = { x: 66.6, z: 89.6 };
   const alchemy = { x: 71.2, z: 83.8 };
   const market = { x: 77, z: 84.2 };
 
   const crate = resolveSpot('crate');
   assert.ok(Math.hypot(crate.x - crateProp.x, crate.z - crateProp.z) < 2.2, 'stand next to the crate');
-  assert.ok(Math.hypot(crate.x - mira.x, crate.z - mira.z) < 16, "Mira's nameplate stays in view");
+  assert.ok(Math.hypot(crate.x - market.x, crate.z - market.z) < 12, 'the crate stands in front of the market stalls');
   const liveCrate = resolveSpot('crate', { storage: crateProp });
-  assert.equal(liveCrate.x, crateProp.x + 1.4);
-  assert.equal(liveCrate.z, crateProp.z - 1.0);
+  assert.equal(liveCrate.x, crateProp.x + 1.2);
+  assert.equal(liveCrate.z, crateProp.z);
 
   const plaza = resolveSpot('plaza');
   assert.ok(Math.hypot(plaza.x - alchemy.x, plaza.z - alchemy.z) < 4.2);

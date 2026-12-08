@@ -3,7 +3,7 @@ import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { buildTerrainMeshes, ZONE, WATER_Y } from './terrain.js';
 import { noise } from './volcanoDen.js';
-import { buildStorageCrate as makeStorageCrate } from './storageCrate.js';
+import { CRATE_SCALE, buildStorageCrate as makeStorageCrate } from './storageCrate.js';
 import { buildFalenstineModels, buildFloorShell } from './falenstineModels.js';
 import { SMITHY_SIZE, placeSmithy } from './smithy.js';
 import {
@@ -75,6 +75,7 @@ function crateAt(world, group, x, y, z, rot) {
   g.name = 'falenstine-storage-crate';
   g.position.set(x, y, z);
   g.rotation.y = rot;
+  g.scale.setScalar(CRATE_SCALE);
   const add = (parts, parent) => {
     for (const p of parts) {
       const mat = p.kind === 'glow' ? world.mats.glow : p.kind === 'window' ? world.mats.window : world.mats.solid;
