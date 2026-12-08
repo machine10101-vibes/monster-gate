@@ -7040,3 +7040,83 @@ body.ios select {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Character screen: PvP tab (arena standing) and the ranger's Pet tab */
+/* ------------------------------------------------------------------ */
+.pvp, .petp { display: flex; flex-direction: column; gap: 10px; }
+.pvp-head { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; background: linear-gradient(#23272e, #15181c); border: 2px solid #3a3f4a; border-radius: 6px; }
+.pvp-portrait { width: 64px; height: 64px; display: grid; place-items: center; overflow: hidden; background: #0f1115; border: 2px solid #8a7340; border-radius: 50%; font-family: var(--font-px); font-size: 16px; color: #ffe7a0; }
+.pvp-portrait canvas, .pvp-portrait img { width: 100%; height: 100%; object-fit: cover; }
+.pvp-who { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pvp-who b { font-family: var(--font-px); font-size: 13px; color: #ffe7a0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pvp-who span { font-size: 12px; color: #c9c3b4; }
+.pvp-letter { display: inline-block; min-width: 18px; padding: 1px 5px; font-style: normal; font-family: var(--font-px); font-size: 10px; text-align: center; color: #10140c; background: #ffd23f; border-radius: 3px; }
+.pvp-record { border-collapse: collapse; font-size: 12px; }
+.pvp-record th, .pvp-record td { padding: 3px 9px; text-align: right; }
+.pvp-record thead th { font-family: var(--font-px); font-size: 8px; letter-spacing: 0.06em; text-transform: uppercase; color: #ffe7a0; border-bottom: 1px solid rgba(255, 210, 63, 0.3); }
+.pvp-record tbody th { text-align: left; font-weight: 600; color: #9ab; }
+.pvp-record td { color: #fff; font-variant-numeric: tabular-nums; }
+.pvp-arena { display: grid; grid-template-columns: auto auto minmax(80px, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; background: linear-gradient(#1d2026, #13151a); border: 1px solid #2f333c; border-radius: 6px; }
+.pvp-arena span { font-family: var(--font-px); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #ffe7a0; }
+.pvp-arena b { font-family: var(--font-px); font-size: 16px; color: #fff; text-shadow: 2px 2px 0 #000; }
+.pvp-arena small { font-size: 11px; color: #aeb6c8; }
+.pvp-bar { display: block; height: 8px; background: #0f1115; border: 1px solid #3a3f4a; border-radius: 4px; overflow: hidden; }
+.pvp-bar em { display: block; height: 100%; background: linear-gradient(90deg, #8a7340, #ffd23f); }
+.pvp-teams { display: flex; flex-direction: column; gap: 8px; }
+.pvp-team { display: grid; grid-template-columns: 58px minmax(0, 1fr); background: linear-gradient(#23272e, #15181c); border: 2px solid #3a3f4a; border-radius: 6px; overflow: hidden; }
+.pvp-team.empty { opacity: 0.8; }
+.pvp-banner { display: grid; place-items: center; background: linear-gradient(180deg, var(--banner), color-mix(in srgb, var(--banner) 45%, #000)); border-right: 2px solid #8a7340; clip-path: polygon(0 0, 100% 0, 100% 88%, 50% 100%, 0 88%); }
+.pvp-banner b { font-family: var(--font-px); font-size: 11px; color: #fff; text-shadow: 1px 1px 0 #000; }
+.pvp-team-main { display: flex; flex-direction: column; gap: 5px; padding: 8px 12px; min-width: 0; }
+.pvp-team-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.pvp-team-top b { font-size: 13px; color: #ffe7a0; }
+.pvp-team-top span { font-size: 11px; color: #c9c3b4; }
+.pvp-team-top em { font-style: normal; font-family: var(--font-px); font-size: 11px; color: #fff; }
+.pvp-roster { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.pvp-roster i { font-style: normal; font-size: 11px; padding: 1px 6px; color: #e8ecf2; background: #1b1e24; border: 1px solid #3b3f4a; border-radius: 3px; }
+.pvp-roster small { font-size: 11px; color: #9ab; }
+.pvp-week { display: grid; grid-template-columns: auto repeat(3, 1fr); gap: 10px; align-items: end; padding-top: 5px; border-top: 1px solid #2f333c; }
+.pvp-week-label { font-family: var(--font-px); font-size: 8px; letter-spacing: 0.06em; text-transform: uppercase; color: #ffe7a0; }
+.pvp-week span { display: flex; flex-direction: column; gap: 1px; }
+.pvp-week small { font-size: 10px; color: #9ab; }
+.pvp-week b { font-size: 13px; color: #fff; font-variant-numeric: tabular-nums; }
+.pvp-season { font-size: 11px; color: #aeb6c8; }
+.pvp-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pvp-foot small { font-size: 11px; color: #9ab; }
+.pvp-link { padding: 0; font-size: 12px; color: #ffd23f; background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.pvp-link:hover { color: #fff1b8; }
+.petp-main { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; padding: 10px 12px; background: linear-gradient(#23272e, #15181c); border: 2px solid #3a3f4a; border-radius: 6px; }
+.petp-img { width: 100%; aspect-ratio: 1; object-fit: contain; background: radial-gradient(#2a2f37, #0f1115 70%); border: 2px solid #8a7340; border-radius: 6px; }
+.petp-info { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.petp-name { font-family: var(--font-px); font-size: 13px; color: #ffe7a0; }
+.petp-status { font-size: 12px; color: #9ab; }
+.petp-status.out { color: #7ee08f; }
+.petp-desc { font-size: 12px; color: #c9c3b4; margin-bottom: 4px; }
+.petp-skill { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; margin-top: 6px; padding: 6px 8px; background: #13151a; border: 1px solid #2f333c; border-radius: 6px; }
+.petp-skill span, .petp-stance > span { font-family: var(--font-px); font-size: 8px; letter-spacing: 0.06em; text-transform: uppercase; color: #ffe7a0; }
+.petp-skill b { font-size: 12px; color: #fff; }
+.petp-skill small { font-size: 11px; color: #9ab; }
+.petp-stance { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.petp-stance .petp-mode { border-radius: 6px; }
+.petp-roster-head { font-family: var(--font-px); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #ffe7a0; padding-bottom: 4px; border-bottom: 1px solid rgba(255, 210, 63, 0.3); }
+.petp-roster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.petp-slot { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; text-align: left; color: #e8ecf2; background: linear-gradient(#23272e, #15181c); border: 2px solid #343842; border-radius: 6px; cursor: pointer; }
+.petp-slot b { font-size: 12px; }
+.petp-slot small { font-size: 11px; color: #9ab; }
+.petp-slot.active { border-color: #8a7340; box-shadow: 0 0 0 1px #8a7340; cursor: default; }
+.petp-slot.active small { color: #ffe7a0; }
+.petp-slot.locked { opacity: 0.55; cursor: not-allowed; }
+.petp-note { margin: 0; font-size: 11px; color: #9ab; }
+@media (max-width: 640px) {
+  .pvp-head { grid-template-columns: 48px minmax(0, 1fr); }
+  .pvp-portrait { width: 48px; height: 48px; }
+  .pvp-record { grid-column: 1 / -1; width: 100%; }
+  .pvp-arena { grid-template-columns: auto auto 1fr; }
+  .pvp-arena small { grid-column: 1 / -1; }
+  .pvp-week { grid-template-columns: repeat(3, 1fr); }
+  .pvp-week-label { grid-column: 1 / -1; }
+  .petp-main { grid-template-columns: 1fr; }
+  .petp-img { width: 140px; justify-self: center; }
+  .petp-roster { grid-template-columns: 1fr; }
+}

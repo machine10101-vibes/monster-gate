@@ -141,6 +141,13 @@ test('Colosseum pairs solo hunters, applies server damage, and restores their re
     const saved = await srv.world.persist.loadCharacter(pb.userId);
     assert.equal(saved.state.pvp.wins, 1);
     assert.equal(saved.state.pvp.rating, pb.pvpRating);
+    // The PvP tab's record: today's result and this week's 1v1 tally travel with the rating.
+    assert.equal(saved.state.pvp.log.today.wins, 1);
+    assert.equal(saved.state.pvp.log.brackets['1v1'].wins, 1);
+    assert.equal(saved.state.pvp.log.brackets['1v1'].weekWins, 1);
+    assert.equal(pa.pvpLog.brackets['1v1'].weekLosses, 1);
+    const endA = aFrames.find(m => m.type === 'pvp_match_end');
+    assert.equal(endA.log.brackets['1v1'].losses, 1, 'the match end frame carries the record for the PvP tab');
   }, { combatRandom: () => roll });
 });
 
