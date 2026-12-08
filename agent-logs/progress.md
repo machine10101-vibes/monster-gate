@@ -1,5 +1,12 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Queue PR #500: Brandon approved remaining copy
+
+- `WORLD_IDLE_KICK_TITLE_DRAFT = false`; idle-kick title is **You stepped away**.
+- Final, no draft flags: "I'm here", "You're in line. Updating your place…", "The Gate is open!", "In line", "Checking for an open spot... (retries automatically)" + "Try again".
+- Copy/flags only. Did not edit `server/`, `PROTOCOL.md`, or `src/net/mmo.js`.
+- Verification: `npm test` **1653/1653**, `npm run build` ok. Not merged.
+
 ## 2026-12-08 UTC — Queue PR #500: Beta 2 visual P2s
 
 - Hide `Rotate your device` while queue/hold/idle UI is shown (`world-held`, `#world-hold`, `#world-idle-warn`); raise those cards above z 50. Compact portrait styles for 360x640 and 390x844.

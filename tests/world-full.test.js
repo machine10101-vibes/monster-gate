@@ -18,7 +18,7 @@ import {
   worldHoldState,
 } from '../src/net/worldHold.js';
 import { MmoClient } from '../src/net/mmo.js';
-import { STATUS, WorldView, isWorldWireError } from '../src/net/worldView.js';
+import { STATUS, WorldView, isWorldWireError, worldModeLabel } from '../src/net/worldView.js';
 
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
@@ -81,6 +81,11 @@ test('World 1 queue copy is Brandon-approved final, not a draft', () => {
   assert.equal(WORLD_FULL.holdFootnote, 'If you get disconnected, we hold your spot for 2 minutes.');
   assert.equal(WORLD_FULL.admit, 'The Gate is open. Entering World 1...');
   assert.equal(WORLD_FULL.idleHere, "I'm here");
+  assert.equal(WORLD_FULL.waiting, "You're in line. Updating your place…");
+  assert.equal(WORLD_FULL.tabAdmit, 'The Gate is open!');
+  assert.equal(WORLD_FULL.fallbackStatus, 'Checking for an open spot... (retries automatically)');
+  assert.equal(WORLD_FULL.retry, 'Try again');
+  assert.equal(worldModeLabel(STATUS.queued), 'In line');
   assert.equal(WORLD_FULL.playSolo, 'Play solo for now');
   assert.match(src('../src/content/worldFull.js'), /FINAL/);
 });
@@ -94,11 +99,10 @@ test('idle warning, idle kick + Rejoin, and the 2-minute hold footnote are Brand
   assert.doesNotMatch(src('../src/content/worldFull.js'), /DRAFT — pending Brandon/);
 });
 
-test('idle-kick title is draft: stored as You stepped away, rendered only when the flag is off', () => {
+test('idle-kick title You stepped away is Brandon-final and shown', () => {
   assert.equal(WORLD_IDLE_KICK_TITLE, 'You stepped away');
-  assert.equal(WORLD_IDLE_KICK_TITLE_DRAFT, true);
-  assert.equal(idleKickTitle(), '');
-  assert.equal(idleKickTitle(false), 'You stepped away');
+  assert.equal(WORLD_IDLE_KICK_TITLE_DRAFT, false);
+  assert.equal(idleKickTitle(), 'You stepped away');
 });
 
 test('zone_full at join holds the hunt on the full card, not a generic down card', () => {

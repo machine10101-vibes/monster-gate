@@ -2,15 +2,16 @@
  * World 1 capacity / join-queue screen. MG Social owns this copy.
  *
  * FINAL — Brandon approved 2026-12-08 (queue copy 4:20 AM PT; idle_warning,
- * idle_kick + Rejoin, and the 2-minute hold footnote 4:35 AM PT).
+ * idle_kick + Rejoin, and the 2-minute hold footnote 4:35 AM PT; idle-kick
+ * title and remaining queue strings later the same day).
  */
 
 export const WORLD_FULL_DRAFT = false;
 export const WORLD_FULL_APPROVED_BY = 'Brandon';
 export const WORLD_FULL_IDLE_DRAFT = false;
-/** Idle-kick heading. Draft until Brandon approves; render no title while this is true. */
+/** Idle-kick heading. Brandon-approved; keep false so the title is shown. */
 export const WORLD_IDLE_KICK_TITLE = 'You stepped away';
-export const WORLD_IDLE_KICK_TITLE_DRAFT = true;
+export const WORLD_IDLE_KICK_TITLE_DRAFT = false;
 
 export function idleKickTitle(
   draft = WORLD_IDLE_KICK_TITLE_DRAFT,

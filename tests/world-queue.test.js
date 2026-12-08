@@ -110,10 +110,10 @@ test('queue_status / queue_admitted / idle_* drive the hold without polling', ()
   assert.equal(kicked.kind, 'idlekick');
   assert.equal(kicked.message, WORLD_FULL.idleKick);
   assert.equal(kicked.retry, true);
-  assert.equal(WORLD_IDLE_KICK_TITLE_DRAFT, true);
+  assert.equal(WORLD_IDLE_KICK_TITLE_DRAFT, false);
   assert.equal(WORLD_IDLE_KICK_TITLE, 'You stepped away');
-  assert.equal(idleKickTitle(), '');
-  assert.equal(kicked.title, '', 'draft idle-kick title is not shown');
+  assert.equal(idleKickTitle(), 'You stepped away');
+  assert.equal(kicked.title, WORLD_IDLE_KICK_TITLE);
   assert.notEqual(kicked.title, WORLD_FULL.title);
 });
 
@@ -318,6 +318,7 @@ test('queue dialog takes focus on open; idle overlay has no Still there\? headin
 test('this PR is client UI only: it listens for #498 events instead of inventing a protocol', () => {
   assert.equal(WORLD_FULL_DRAFT, false);
   assert.equal(WORLD_FULL_IDLE_DRAFT, false);
+  assert.equal(WORLD_IDLE_KICK_TITLE_DRAFT, false);
   assert.match(src('../src/net/worldQueue.js'), /PR #498/);
   assert.match(src('../src/net/worldQueue.js'), /queue_status/);
   assert.match(src('../src/net/worldHold.js'), /mmo\?\.leaveQueue/);
