@@ -3005,3 +3005,21 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `npm run build` ok
   - Persistence not run (no save/auth/server change)
 - Next: CI green, squash-merge #503 to main, confirm GitHub Pages, live-check, then stop.
+
+## 2026-12-08 UTC — Beta tour: an interactive 3D landing page ahead of the login card
+- Owner ask: make the landing page an exciting, interactive 3D showcase announcing "beta coming soon"; it leads to the login page, which stays as it is.
+- Built (`src/landing/showcase.js`, `showcaseScenes.js`, `showcase.css`, `#showcase` markup, hooks in `src/main.js`):
+  - The tour is the first page after loading. "Enter the Gate" closes it and shows the existing login card (`#title`, unchanged). The login card has a "Back to the tour" button.
+  - Seven scenes staged in the live world with the game's own models: the Gate (click looses monsters), Classes (four class chips, click casts real skills), Bosses (four bosses with a party, click provokes), Skills (mine / chop / fish, click upgrades the tool metal), Gear (six armour sets, click cycles legendary weapons), Colosseum (1v1 / 2v2 / 3v3), Beta ("Beta is coming soon", fireworks, big Enter button).
+  - Drag to orbit, wheel / arrows / swipe / rail to change scene, auto-advance every 16 s when untouched (off under reduced motion).
+  - Display only: `RemoteHunter` figures and `puppet` monsters. No sign-in, save, socket, damage or loot. Server untouched.
+  - Skipped for `#login`, `?tour=0`, sign-in / recovery links, and after entering once in the same tab. `?scene=N` jumps to a scene.
+  - The camera picks a bearing with no tree or building in the way (`clearYaw`), and stands further back on phones held upright.
+- Verification:
+  - `node --test tests/*.js server/tests/*.test.js`: 1655 pass, 0 fail (new `tests/landing-showcase.test.js`, 6 tests).
+  - `npm run build` ok. `node server/scripts/smoke.mjs` ok.
+  - Persistence not run (no save, auth or server change).
+  - Browser (Chromium, software GL): all seven scenes screenshotted at 1440x900; Gate, Classes, Bosses and Beta at 390x844. Click-through of every scene, chip and action, arrow keys, Enter -> login card, Play -> account panel, reload stays on login, Back to the tour: 0 page errors.
+- Failures this task (also in failures.md): none that needed a retry of approach; staging fixes were iterations on screenshots (camera inside a tree, crops and a villager in front of figures, Colosseum hidden until its group is shown, phone caption overflowing).
+- Not checked: frame rate on real hardware (software GL here runs 1.5-4.5 fps, the same order as the title flyover), and landscape phones.
+- Not published. Pushed to `ccr-d039e19a-ie5asf` only.

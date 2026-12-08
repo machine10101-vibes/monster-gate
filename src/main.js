@@ -169,6 +169,8 @@ import { captureReferralFromUrl } from './referral/capture.js';
 import { healCap, scaleHeal } from './data/healing.js';
 import './landing/portal.css';
 import { bootLandingPortal } from './landing/boot.js';
+import './landing/showcase.css';
+import { Showcase } from './landing/showcase.js';
 
 // Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
 captureReferralFromUrl();
@@ -759,8 +761,12 @@ class Game {
     }
     consumeWorldAuth();
     if (shouldForceWorldPick() && !this.started) this.showWorldPicker({ force: true });
+    this.showcase = new Showcase(this);
     if (this.started) document.getElementById('title')?.classList.add('hidden');
-    else if (!this.charSelect.active) document.getElementById('title').classList.remove('hidden');
+    else if (!this.charSelect.active) {
+      // The beta tour is the first page; its "Enter the Gate" button shows the login card.
+      if (!(Showcase.wanted() && this.world?.realm === 'over' && this.showcase.open())) document.getElementById('title').classList.remove('hidden');
+    }
     this.last = performance.now();
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
@@ -6345,8 +6351,13 @@ class Game {
       this.voyage.stage.frame(dt, this.camera, this.voyage.progress());
       return;
     }
+    if (this.showcase?.active && (this.started || this.charSelect?.active || this.world?.realm !== 'over')) this.showcase.close(false);
     if (this.charSelect?.active) {
       this.charSelect.update(dt, this.time);
+      return;
+    }
+    if (this.showcase?.active) {
+      this.showcase.frame(dt);
       return;
     }
     if (!this.started && this.world && this.world.realm === 'over') {
