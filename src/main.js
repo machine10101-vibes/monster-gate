@@ -144,6 +144,10 @@ import {
   requestPasswordReset,
   shouldRedirectBareResetPasswordPath,
 } from './wallet/passwordReset.js';
+import {
+  dedicatedSupportAdminHref,
+  shouldRedirectBareSupportAdminPath,
+} from './support/routes.js';
 import { adminHref, isAdminAccount } from './admin/gate.js';
 import { clearSession, inKleverHandoff, isMobile, launchKleverApp, markPrompt, promptIsCooling, shortAddress, showWalletHelp } from './wallet/klever.js';
 import { completeKleverHandoff, loginWithKlever, pollKleverHandoff, startKleverHandoff } from './wallet/link.js';
@@ -170,6 +174,7 @@ import { healCap, scaleHeal } from './data/healing.js';
 // Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
 captureReferralFromUrl();
 if (shouldRedirectBareResetPasswordPath()) location.replace(dedicatedResetPasswordHref());
+if (shouldRedirectBareSupportAdminPath()) location.replace(dedicatedSupportAdminHref());
 
 /** How long the hunter is seen falling before the faint card, and how long it counts down home. */
 const FAINT_FALL_MS = 1600;

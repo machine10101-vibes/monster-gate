@@ -925,7 +925,7 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options' || name === 'support';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
     card?.classList.toggle('game-menu', name === 'settings');
@@ -1450,6 +1450,20 @@ export class HUD {
       };
       document.getElementById('wg-leave').onclick = () => game.net.leave();
       game.refreshWaygate();
+    } else if (name === 'support') {
+      title.textContent = 'Help & Support';
+      this.el.panel.querySelector('.panel-card')?.classList.add('wide');
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'set-jump set-back';
+      back.innerHTML = '<b>← Game Menu</b>';
+      back.onclick = () => this.openPanel('settings', game);
+      body.appendChild(back);
+      const holder = document.createElement('div');
+      body.appendChild(holder);
+      import('../support/panel.js')
+        .then(({ mountSupportPanel }) => mountSupportPanel(holder, game))
+        .catch(() => { holder.textContent = 'Help & Support could not be loaded. Check your connection and try again.'; });
     } else if (name === 'referral') {
       title.textContent = 'Refer & Earn';
       this.el.panel.querySelector('.panel-card')?.classList.add('wide');

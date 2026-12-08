@@ -1,5 +1,14 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Help & Support UI on live #488 API
+
+- Separate PR (do not merge). Branch `cursor/help-support-1dc7`. Alongside queue PR #500. #488 is live (migration `20261208130000`, support function v1).
+- Game Menu → Help & Support posts to `functions/v1/support` with the publishable key + hunter JWT. Players only see their own tickets (`list`/`get`/`create`/`reply`/`close`).
+- `/support-admin` (Pages `support-admin/index.html`) gates on `staff_list` 403 from the API, not a client email list. Staff reply / status / priority.
+- Never calls `create_report_ticket`. No service-role key. No mock adapter. Friendly copy for 5/day, 3 open, 30 messages/hour, 4,000 characters, 16 KB context.
+- Tests mock fetch only; no real DB rows, no accounts created.
+- Verification: `npm test` 1634/1634, `npm run build` ok (`dist/support-admin/index.html` emitted), `node server/scripts/smoke.mjs` ok (move + chat). Core loop unchanged. Not merged, not published.
+
 ## 2026-12-08 UTC — Hold merge #499: resume-name spoofing
 
 - Security review: hello ignored `slot_limit` / `name_taken` / `name_invalid` when a resume token was present (`if (!slot)`), then set `session.name` from client `hello.name`. A reconnect could appear as Admin or another player's name.

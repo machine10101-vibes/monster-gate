@@ -55,6 +55,7 @@ export function renderGameMenu(hud, game, body) {
   top.append(
     button('Options', { id: 'gm-options', className: 'gm-btn', onClick: () => open('options') }),
     button('Catalog', { id: 'gm-catalog', className: 'gm-btn', onClick: () => open('catalog') }),
+    button('Help & Support', { id: 'gm-support', className: 'gm-btn', onClick: () => open('support') }),
   );
   if (game.wallet?.kind === 'email') {
     // Email accounts have a referral link: 5% of every Gate Pass a referred hunter buys.

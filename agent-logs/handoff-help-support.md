@@ -1,0 +1,27 @@
+# Task handoff template
+
+- Task ID / branch: Help & Support UI / `cursor/help-support-1dc7`
+- Iteration (1–6): 1
+- Designer spec and acceptance criteria:
+  - Wire in-app Help & Support and `/support-admin` to live #488 API (migration `20261208130000`, support function v1 on `xkytkzspqyqjpjsuscbb`).
+  - Publishable key only; no service-role key. Players see only their own tickets.
+  - Friendly messages for 5 tickets/day, 3 open at once, 30 messages/hour, 4,000 characters/message, 16 KB context.
+  - `/support-admin` gates on `support_staff` via API `staff_list` (403 forbidden), not a client-only check.
+  - Never call `create_report_ticket` from the client.
+  - Tests with mocked responses; do not touch real DB rows; do not create accounts.
+  - Open PR, do not merge. Alongside queue PR #500.
+- Implementer changes and commit:
+  - `src/support/api.js` live POST to `/functions/v1/support`.
+  - `src/support/panel.js` Game Menu panel; `src/content/support.js` copy.
+  - `support-admin/index.html` + `src/support/adminPage.js` staff desk.
+  - Vite extra input; bare `/support-admin` redirect like reset-password.
+- Tester commands, results and evidence:
+  - `npm test` 1634/1634 pass (includes `tests/help-support.test.js` mocked fetch)
+  - `npm run build` ok (`dist/support-admin/index.html` emitted)
+  - `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz)
+  - No live ticket created; no support_staff row written
+- Failures and retry reason: none this iteration
+- Critic proposal (optional): keep staff membership as an API probe (`staff_list`) so a leaked email list cannot open the desk
+- Risk classification: Player support / staff PII (emails on the desk). Human approval required. Do not merge until reviewed.
+- Human approval / decision: pending
+- Deployment status: not published. PR against main only. Do not merge with the queue PR.
