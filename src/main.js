@@ -166,10 +166,13 @@ import { INVENTORY_FULL } from './systems/stacks.js';
 import { ensureMembership } from './wallet/membership.js';
 import { captureReferralFromUrl } from './referral/capture.js';
 import { healCap, scaleHeal } from './data/healing.js';
+import './landing/portal.css';
+import { mountLandingPortal } from './landing/portal.js';
 
 // Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
 captureReferralFromUrl();
 if (shouldRedirectBareResetPasswordPath()) location.replace(dedicatedResetPasswordHref());
+mountLandingPortal();
 
 /** How long the hunter is seen falling before the faint card, and how long it counts down home. */
 const FAINT_FALL_MS = 1600;

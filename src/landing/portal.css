@@ -1,0 +1,68 @@
+/* Title-screen Monster Gate portal. Size is reserved in CSS so the card does not shift. */
+
+#title {
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+#landing-portal {
+  position: relative;
+  inset: auto;
+  z-index: 0;
+  flex: 0 0 auto;
+  width: min(58vmin, 480px);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+#landing-portal-hit {
+  pointer-events: auto;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#landing-portal-hit:focus-visible {
+  outline: 2px solid #edc874;
+  outline-offset: 4px;
+}
+
+.landing-portal-canvas,
+.landing-portal-fallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.landing-portal-fallback[hidden],
+.landing-portal-canvas[hidden] {
+  display: none !important;
+}
+
+#title .title-inner {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 700px) {
+  #landing-portal {
+    width: min(72vmin, 420px);
+  }
+}
+
+@media (max-height: 500px) {
+  #landing-portal {
+    width: min(34vmin, 200px);
+  }
+}

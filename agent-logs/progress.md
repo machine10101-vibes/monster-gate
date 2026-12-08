@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-08 UTC — D23 landing portal (do not merge)
+
+- Branch `cursor/landing-portal-1dc7`. Title-screen hero gets a giant canvas Monster Gate portal (swirl, runes, particles) with an SVG fallback.
+- Hover/touch parallax + ripples; click/Enter/Space plays a short open burst then focuses the existing Play / Gate Pass / sign-in CTA. CTA destinations unchanged.
+- Caps DPR and particle count on coarse/mobile pointers; pauses when the tab is hidden, the portal is offscreen, or `#title` is hidden. `prefers-reduced-motion` is a static glow, no particles.
+- Zero save/inventory/auth/Gate Pass/storage writes. No `server/`, `mmo.js`, `PROTOCOL.md`, or Supabase changes. Aria-label only new text: "Monster Gate portal".
+- Verification: `npm test` 1628/1628, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not merged.
+
 ## 2026-12-08 UTC — Hold merge #499: resume-name spoofing
 
 - Security review: hello ignored `slot_limit` / `name_taken` / `name_invalid` when a resume token was present (`if (!slot)`), then set `session.name` from client `hello.name`. A reconnect could appear as Admin or another player's name.
