@@ -1,35 +1,31 @@
-/* Title-screen Monster Gate portal. Size is reserved in CSS so the card does not shift. */
-
-#title {
-  flex-direction: column;
-  justify-content: flex-start;
-  align-items: center;
-  overflow-x: hidden;
-  overflow-y: auto;
-}
+/* Title-screen Monster Gate portal.
+   Overlay only: never consume in-flow height above Play / pass-code. */
 
 #landing-portal {
-  position: relative;
-  inset: auto;
+  position: absolute;
+  inset: 0;
   z-index: 0;
-  flex: 0 0 auto;
-  width: min(58vmin, 480px);
-  aspect-ratio: 1 / 1;
   display: grid;
   place-items: center;
   pointer-events: none;
+  width: auto;
+  height: auto;
+  aspect-ratio: auto;
 }
 
 #landing-portal-hit {
+  position: relative;
   pointer-events: auto;
-  width: 100%;
-  height: 100%;
+  width: min(92vmin, 720px);
+  aspect-ratio: 1 / 1;
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
   appearance: none;
   -webkit-tap-highlight-color: transparent;
+  -webkit-mask-image: radial-gradient(closest-side, transparent 52%, #000 54%, #000 76%, transparent 78%);
+  mask-image: radial-gradient(closest-side, transparent 52%, #000 54%, #000 76%, transparent 78%);
 }
 
 #landing-portal-hit:focus-visible {
@@ -37,32 +33,88 @@
   outline-offset: 4px;
 }
 
+.landing-portal-poster,
 .landing-portal-canvas,
 .landing-portal-fallback {
   display: block;
   width: 100%;
   height: 100%;
+  pointer-events: none;
+}
+
+.landing-portal-poster {
+  position: absolute;
+  inset: 0;
+  filter:
+    drop-shadow(0 0 16px rgba(255, 42, 26, 0.42))
+    drop-shadow(0 0 40px rgba(210, 167, 86, 0.28));
+}
+
+.landing-portal-poster img,
+.landing-portal-poster source {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+#landing-portal.is-poster:not(.is-live) .landing-portal-poster {
+  animation: landing-portal-glow 4.2s ease-in-out infinite;
+}
+
+@keyframes landing-portal-glow {
+  0%,
+  100% {
+    filter:
+      drop-shadow(0 0 12px rgba(255, 42, 26, 0.38))
+      drop-shadow(0 0 28px rgba(210, 167, 86, 0.22));
+  }
+  50% {
+    filter:
+      drop-shadow(0 0 26px rgba(255, 42, 26, 0.72))
+      drop-shadow(0 0 52px rgba(210, 167, 86, 0.4));
+  }
+}
+
+.landing-portal-canvas {
+  position: relative;
+  z-index: 1;
 }
 
 .landing-portal-fallback[hidden],
-.landing-portal-canvas[hidden] {
+.landing-portal-canvas[hidden],
+.landing-portal-poster[hidden] {
   display: none !important;
 }
 
 #title .title-inner {
   position: relative;
   z-index: 1;
-  flex: 0 0 auto;
 }
 
-@media (max-width: 700px) {
+/* Phone fold (360x640, 390x844): ring around the card, never a column above it. */
+@media (max-width: 430px), (max-height: 860px) {
   #landing-portal {
-    width: min(72vmin, 420px);
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    aspect-ratio: auto;
+  }
+
+  #landing-portal-hit {
+    width: min(128vw, 34rem);
   }
 }
 
 @media (max-height: 500px) {
-  #landing-portal {
-    width: min(34vmin, 200px);
+  #landing-portal-hit {
+    width: min(58vmin, 240px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #landing-portal.is-poster .landing-portal-poster {
+    animation: none;
   }
 }

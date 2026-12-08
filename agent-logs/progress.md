@@ -1,5 +1,16 @@
 # Development loop progress
 
+## 2026-12-08 UTC — D23 tester extras (poster, fold, no socket)
+
+- Branch `cursor/landing-portal-1dc7` / PR #503. Do not merge.
+- Poster-first still (WebP 9 KB + AVIF 6 KB + CSS glow). Interactive drawer is a separate Vite chunk (`portal-*.js` **3.35 KB gzip**, budget 50 KB) loaded after idle/load.
+- Poster fallback: prefers-reduced-motion, missing canvas, low-end (≤2 cores / ≤2 GB / save-data), first-frame FPS below 24.
+- Phone 360×640 and 390×844: portal is an absolute overlay around the card. Play (`#btn-start`) and pass-code (`.mg-gatepass-code-input`) stay above the fold; measured on the tester preview.
+- Pause still uses hidden tab + IntersectionObserver + `#title.hidden`.
+- Landing load and portal click construct no WebSocket. Production preview: 0 sockets on `/` and `/landing-portal-preview/` including portal click. Only Play (`start()` → `ensureOnlineClient`) opens World 1. Vite HMR on `npm run dev` is not World 1.
+- Tester preview: `/landing-portal-preview/` (interactive) and `/landing-portal-preview/standalone.html` (fold-only, no JS).
+- Verification: `npm test` **1634/1634**, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not merged.
+
 ## 2026-12-08 UTC — D23 landing portal (do not merge)
 
 - Branch `cursor/landing-portal-1dc7`. Title-screen hero gets a giant canvas Monster Gate portal (swirl, runes, particles) with an SVG fallback.

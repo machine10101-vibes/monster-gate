@@ -289,9 +289,14 @@
       </div>
 
       <div id="title" class="hidden">
-        <div id="landing-portal" class="landing-portal">
+        <div id="landing-portal" class="landing-portal is-poster">
           <button type="button" id="landing-portal-hit" aria-label="Monster Gate portal">
-            <canvas id="landing-portal-canvas" class="landing-portal-canvas" width="320" height="320" aria-hidden="true"></canvas>
+            <picture class="landing-portal-poster">
+              <source type="image/avif" srcset="./brand/portal-poster.avif" />
+              <source type="image/webp" srcset="./brand/portal-poster.webp" />
+              <img src="./brand/portal-poster.webp" width="480" height="480" alt="" decoding="async" draggable="false" aria-hidden="true" />
+            </picture>
+            <canvas id="landing-portal-canvas" class="landing-portal-canvas" width="320" height="320" hidden aria-hidden="true"></canvas>
             <svg class="landing-portal-fallback" viewBox="0 0 100 100" hidden aria-hidden="true">
               <defs>
                 <radialGradient id="mg-portal-glow" cx="50%" cy="50%" r="50%">

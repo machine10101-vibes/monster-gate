@@ -1,29 +1,35 @@
 /**
- * Title-screen Monster Gate portal. Canvas 2D with an SVG fallback.
- * Visual only: no account, hunt, or storage writes.
+ * Title-screen Monster Gate portal. Canvas 2D with a still poster fallback.
+ * Visual only: no account, hunt, storage writes, or World 1 sockets.
  */
+
+import {
+  isCoarsePointer,
+  isLowEndDevice,
+  portalFps,
+  prefersReducedMotion,
+  shouldDropForFps,
+  shouldUsePoster,
+  PORTAL_FPS_PROBE_FRAMES,
+  PORTAL_MIN_FPS,
+} from './portalPrefs.js';
+
+export {
+  isCoarsePointer,
+  isLowEndDevice,
+  portalFps,
+  prefersReducedMotion,
+  shouldDropForFps,
+  shouldUsePoster,
+  PORTAL_FPS_PROBE_FRAMES,
+  PORTAL_MIN_FPS,
+};
 
 export const LANDING_PORTAL_ARIA = 'Monster Gate portal';
 export const PORTAL_DPR_DESKTOP = 1.75;
 export const PORTAL_DPR_MOBILE = 1.25;
 export const PORTAL_PARTICLES_DESKTOP = 64;
 export const PORTAL_PARTICLES_MOBILE = 22;
-
-export function prefersReducedMotion(matchMediaFn = globalThis.matchMedia) {
-  try {
-    return !!matchMediaFn?.('(prefers-reduced-motion: reduce)')?.matches;
-  } catch {
-    return false;
-  }
-}
-
-export function isCoarsePointer(matchMediaFn = globalThis.matchMedia) {
-  try {
-    return !!matchMediaFn?.('(pointer: coarse), (max-width: 700px)')?.matches;
-  } catch {
-    return false;
-  }
-}
 
 export function portalDpr(opts = {}) {
   const coarse = opts.coarse ?? isCoarsePointer(opts.matchMedia);
@@ -223,28 +229,55 @@ function sizeCanvas(canvas, dpr) {
 /**
  * Mount the portal into #landing-portal. Tests inject matchMedia, raf, and CTA focus.
  */
+function paintPoster(host, canvas, poster, fallback) {
+  host.classList.add('is-poster', 'is-static');
+  host.classList.remove('is-live');
+  if (canvas) canvas.hidden = true;
+  if (poster) poster.hidden = false;
+  if (fallback) fallback.hidden = !!poster;
+}
+
+function paintLive(host, canvas, poster, fallback) {
+  host.classList.add('is-live', 'is-poster');
+  host.classList.remove('is-static');
+  if (canvas) canvas.hidden = false;
+  if (poster) poster.hidden = false;
+  if (fallback) fallback.hidden = true;
+}
+
 export function mountLandingPortal(root = typeof document !== 'undefined' ? document : null, deps = {}) {
   const host = root?.getElementById?.('landing-portal') || root?.querySelector?.('#landing-portal');
   if (!host) return null;
 
   const hit = host.querySelector('#landing-portal-hit') || host;
   const canvas = host.querySelector('#landing-portal-canvas');
+  const poster = host.querySelector('.landing-portal-poster');
   const fallback = host.querySelector('.landing-portal-fallback');
   const matchMedia = deps.matchMedia || globalThis.matchMedia;
   const reduced = deps.reducedMotion ?? prefersReducedMotion(matchMedia);
   const coarse = deps.coarse ?? isCoarsePointer(matchMedia);
+  const lowEnd = deps.lowEnd ?? isLowEndDevice(deps.navigator);
   const state = createPortalState({ coarse, matchMedia });
   const pointer = { nx: 0, ny: 0, over: false, ripple: false };
   const spies = deps.forbiddenCalls;
   const title = root.getElementById?.('title') || host.closest?.('#title');
+  const probeTimes = [];
+  let dropped = false;
 
   hit.setAttribute?.('aria-label', LANDING_PORTAL_ARIA);
   hit.setAttribute?.('type', hit.tagName === 'BUTTON' ? 'button' : hit.getAttribute?.('type') || 'button');
 
-  const ctx = !reduced && canvas?.getContext?.('2d');
-  host.classList.toggle('is-static', reduced || !ctx);
-  if (canvas) canvas.hidden = !ctx;
-  if (fallback) fallback.hidden = !!ctx;
+  let ctx = null;
+  try {
+    ctx = !reduced && !lowEnd && canvas?.getContext?.('2d');
+  } catch {
+    ctx = null;
+  }
+  if (shouldUsePoster({ reducedMotion: reduced, lowEnd, canvasOk: !!ctx, matchMedia, navigator: deps.navigator })) {
+    ctx = null;
+  }
+  if (ctx) paintLive(host, canvas, poster, fallback);
+  else paintPoster(host, canvas, poster, fallback);
 
   let intersecting = true;
   let raf = 0;
@@ -259,17 +292,30 @@ export function mountLandingPortal(root = typeof document !== 'undefined' ? docu
     return !!ctx && !reduced && intersecting && !titleHidden() && !pageHidden();
   }
 
+  function dropToPoster() {
+    dropped = true;
+    stop();
+    ctx = null;
+    paintPoster(host, canvas, poster, fallback);
+    deps.onSlow?.();
+  }
+
   function frame(now) {
     raf = 0;
-    if (!shouldRun()) return;
+    if (!shouldRun() || dropped) return;
     const t = now || 0;
+    if (last) probeTimes.push(t);
     const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016;
     last = t;
+    if (probeTimes.length >= PORTAL_FPS_PROBE_FRAMES && shouldDropForFps(portalFps(probeTimes))) {
+      dropToPoster();
+      return;
+    }
     stepPortalState(state, dt, pointer);
     const dpr = portalDpr({ coarse, matchMedia, devicePixelRatio: deps.devicePixelRatio });
     const { w, h } = sizeCanvas(canvas, dpr);
     drawPortalFrame(ctx, w, h, state);
-    if (shouldRun()) raf = rafFn(frame);
+    if (shouldRun() && !dropped) raf = rafFn(frame);
   }
 
   function kick() {
@@ -355,14 +401,16 @@ export function mountLandingPortal(root = typeof document !== 'undefined' ? docu
   return {
     host,
     reducedMotion: reduced || !ctx,
-    usingCanvas: !!ctx,
+    usingCanvas: !!ctx && !dropped,
+    usingPoster: !ctx || dropped,
     state,
     activate,
-        destroy() {
-          stop();
-          io?.disconnect?.();
-          mo?.disconnect?.();
-          if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', vis);
+    dropToPoster,
+    destroy() {
+      stop();
+      io?.disconnect?.();
+      mo?.disconnect?.();
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', vis);
       hit.removeEventListener?.('click', activate);
       hit.removeEventListener?.('keydown', onKey);
     },

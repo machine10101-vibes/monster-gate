@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#070d16" />
+    <meta name="robots" content="noindex" />
+    <title>Monster Gate — landing portal preview</title>
+    <link rel="stylesheet" href="./preview.css" />
+    <link rel="stylesheet" href="../src/landing/portal.css" />
+  </head>
+  <body>
+    <div id="title">
+      <div id="landing-portal" class="landing-portal is-poster">
+        <button type="button" id="landing-portal-hit" aria-label="Monster Gate portal">
+            <picture class="landing-portal-poster">
+              <source type="image/avif" srcset="./portal-poster.avif" />
+              <source type="image/webp" srcset="./portal-poster.webp" />
+              <img src="./portal-poster.webp" width="480" height="480" alt="" decoding="async" draggable="false" aria-hidden="true" />
+            </picture>
+          <canvas id="landing-portal-canvas" class="landing-portal-canvas" width="320" height="320" hidden aria-hidden="true"></canvas>
+          <svg class="landing-portal-fallback" viewBox="0 0 100 100" hidden aria-hidden="true">
+            <defs>
+              <radialGradient id="mg-portal-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ff2a1a" stop-opacity="0.35" />
+                <stop offset="70%" stop-color="#d2a756" stop-opacity="0.2" />
+                <stop offset="100%" stop-color="#000" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <circle cx="50" cy="50" r="46" fill="url(#mg-portal-glow)" />
+            <circle cx="50" cy="50" r="38" fill="none" stroke="#2a2228" stroke-width="8" />
+            <circle cx="50" cy="50" r="42" fill="none" stroke="#d2a756" stroke-width="1.6" />
+            <circle cx="50" cy="50" r="32" fill="none" stroke="#ff5030" stroke-width="1.2" opacity="0.8" />
+          </svg>
+        </button>
+      </div>
+      <div class="title-inner mg-frame">
+        <small>A 3D pixel monster hunting adventure</small>
+        <h1>MONSTER <em>GATE</em></h1>
+        <button id="btn-start" class="start" type="button">Begin the hunt</button>
+        <input
+          class="mg-gatepass-code-input"
+          type="text"
+          maxlength="23"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="MG-XXXX-XXXX-XXXX-XXXX"
+          aria-label="10-day free pass code"
+        />
+        <p class="preview-note">Tester preview. Resize to 360×640 and 390×844 — Play and the pass-code stay above the fold. No World 1 socket.</p>
+      </div>
+    </div>
+    <script type="module" src="./preview.js"></script>
+  </body>
+</html>
