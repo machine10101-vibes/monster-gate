@@ -13,6 +13,8 @@ import {
   takenBody,
   writeAccountSession,
 } from "../_shared/accountSession.js";
+import { CORS_HEADERS } from "../_shared/cors.js";
+import { isDbTimeout, timedAdmin, withDbTimeout } from "../_shared/dbTimeout.js";
 
 const MAX_BODY = 300_000;
 const MAX_PROGRESS = 262144;
@@ -48,9 +50,9 @@ async function accountUser(accessToken: unknown): Promise<{ id: string; email: s
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_ANON_KEY");
   if (!url || !key) return json({ error: "The guild record could not be opened." }, 503);
-  const res = await fetch(`${url}/auth/v1/user`, {
+  const res = await withDbTimeout(fetch(`${url}/auth/v1/user`, {
     headers: { authorization: `Bearer ${accessToken}`, apikey: key },
-  });
+  }));
   if (!res.ok) return json({ error: "Sign in again." }, 401);
   const user = await res.json().catch(() => null) as { id?: string; email?: string } | null;
   const id = typeof user?.id === "string" ? user.id : "";
@@ -154,10 +156,28 @@ async function accountSave(admin: Admin, body: Record<string, unknown>): Promise
     p_progress: merged,
   });
   if (error || !data || typeof data !== "object") return json({ error: "The guild record could not be saved." }, 503);
-  const result = data as { ok?: boolean; protected?: boolean; revision?: number | string; savedAt?: number | string; progress?: unknown };
+  const result = data as {
+    ok?: boolean;
+    protected?: boolean;
+    rateLimited?: boolean;
+    code?: string;
+    revision?: number | string;
+    savedAt?: number | string;
+    progress?: unknown;
+  };
   const savedAt = Number(result.savedAt) || Number(merged.savedAt) || 0;
   const revision = Number(result.revision) || 0;
   if (!result.ok) {
+    if (result.rateLimited === true || result.code === "save_rate_limited") {
+      return json({
+        error: "This hunt was saved moments ago. Try again in a few seconds.",
+        code: "save_rate_limited",
+        rateLimited: true,
+        progress: result.progress ?? stored ?? null,
+        revision,
+        savedAt,
+      }, 429);
+    }
     const protectedSave = result.protected === true;
     return json({
       error: protectedSave
@@ -181,30 +201,31 @@ export default {
   fetch: withSupabase({
     auth: ["publishable"],
     cors: {
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-        "Access-Control-Allow-Methods": "POST, OPTIONS",
-      },
+      headers: CORS_HEADERS,
     },
   }, async (req, ctx) => {
-    if (req.method !== "POST") return json({ error: "Send a POST." }, 405);
-    let body: Record<string, unknown>;
     try {
-      const text = await req.text();
-      if (text.length > MAX_BODY) return json({ error: "That hunt is too large to store." }, 413);
-      const parsed = JSON.parse(text);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "The request was not understood." }, 400);
-      body = parsed as Record<string, unknown>;
-    } catch {
+      if (req.method !== "POST") return json({ error: "Send a POST." }, 405);
+      let body: Record<string, unknown>;
+      try {
+        const text = await req.text();
+        if (text.length > MAX_BODY) return json({ error: "That hunt is too large to store." }, 413);
+        const parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "The request was not understood." }, 400);
+        body = parsed as Record<string, unknown>;
+      } catch {
+        return json({ error: "The request was not understood." }, 400);
+      }
+      if (isRetiredHunterOp(body.op)) return retiredHunter();
+      const admin = timedAdmin(ctx.supabaseAdmin as unknown as Admin) as Admin;
+      if (body.op === "account-claim") return accountClaim(admin, body);
+      if (body.op === "account-check") return accountCheck(admin, body);
+      if (body.op === "account-load") return accountLoad(admin, body);
+      if (body.op === "account-save") return accountSave(admin, body);
       return json({ error: "The request was not understood." }, 400);
+    } catch (err) {
+      if (isDbTimeout(err)) return json({ error: "The guild record could not be opened." }, 503);
+      throw err;
     }
-    if (isRetiredHunterOp(body.op)) return retiredHunter();
-    const admin = ctx.supabaseAdmin as unknown as Admin;
-    if (body.op === "account-claim") return accountClaim(admin, body);
-    if (body.op === "account-check") return accountCheck(admin, body);
-    if (body.op === "account-load") return accountLoad(admin, body);
-    if (body.op === "account-save") return accountSave(admin, body);
-    return json({ error: "The request was not understood." }, 400);
   }),
 };

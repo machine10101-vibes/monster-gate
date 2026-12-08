@@ -5,6 +5,8 @@ import { PAY_CHAINS, chainFor, normalizePayer, normalizeTxId, quoteAtomic, decim
  parseCryptoComTicker, parseCoinbaseSpot, readCronosTransfer, readSolanaTransfer, transferPaysQuote } from "../_shared/payChains.js";
 import { normalizeReferralCode, makeReferralCode, summarizeReferrals, customReferralCodeProblem } from "../_shared/referrals.js";
 import { cleanHunterName, hunterNameProblem, ownedCharacterIds } from "../_shared/hunterNames.js";
+import { CORS_HEADERS } from "../_shared/cors.js";
+import { isDbTimeout, timedAdmin, withDbTimeout } from "../_shared/dbTimeout.js";
 const RECEIVER="klv1mhrz0thhdsu4rznyfa27c9jr8hwtnf9f4sf8ef2kajgkup4sdhyqfs0wtv";
 const SWOPUS_API="https://api4.swopus.com";
 const KLV_ASSET="KLV";
@@ -19,7 +21,7 @@ async function userFor(token:any):Promise<any>{
  if(typeof token!=="string"||token.length<20||token.length>8192)return out({error:"Sign in with your game account first."},401);
  const url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||Deno.env.get("SUPABASE_ANON_KEY");
  if(!url||!key)return out({error:"Membership service unavailable."},503);
- const r=await fetch(url+"/auth/v1/user",{headers:{authorization:"Bearer "+token,apikey:key}});
+ const r=await withDbTimeout(fetch(url+"/auth/v1/user",{headers:{authorization:"Bearer "+token,apikey:key}}));
  if(!r.ok)return out({error:"Your game sign-in expired. Sign in again."},401);
  const u=await r.json();return UUID.test(u?.id||"")?{id:u.id}:out({error:"Invalid game session."},401);
 }
@@ -553,7 +555,8 @@ async function handle(db:Admin,id:string,b:any){
  return activatePayment(db,id,q,a,hash,payment)}
  return out({error:"Unknown membership operation."},400)
 }
-export default {fetch:withSupabase({auth:["publishable"],cors:{headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"}}},async(req,ctx)=>{
+export default {fetch:withSupabase({auth:["publishable"],cors:{headers:CORS_HEADERS}},async(req,ctx)=>{
  if(req.method!=="POST")return out({error:"Send a POST."},405);let b:any;try{const s=await req.text();if(s.length>12000)return out({error:"Request too large."},413);b=JSON.parse(s)}catch{return out({error:"Invalid request."},400)}
- const u=await userFor(b?.accessToken);if(u instanceof Response)return u;return handle(ctx.supabaseAdmin as unknown as Admin,u.id,b)
+ try{const u=await userFor(b?.accessToken);if(u instanceof Response)return u;return await handle(timedAdmin(ctx.supabaseAdmin as unknown as Admin) as Admin,u.id,b)}
+ catch(e){if(isDbTimeout(e))return out({error:"Membership service unavailable."},503);throw e}
 })};

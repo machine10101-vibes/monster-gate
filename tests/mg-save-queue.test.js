@@ -30,8 +30,8 @@ globalThis.fetch = async (url, init = {}) => {
 };
 
 const {
-  ACCOUNT_PROGRESS_REGRESSED, huntGuardPrint, resetRefusedSave, saveStillRefused,
-  schedulePush, flushCloud,
+  ACCOUNT_PROGRESS_REGRESSED, huntGuardPrint, logoutCloudFinished, resetRefusedSave,
+  SAVE_RATE_LIMITED, saveStillRefused, schedulePush, flushCloud,
 } = await import('../src/wallet/cloud.js');
 
 const session = { kind: 'email', userId: '00000000-0000-4000-8000-000000000001', accessToken: 'test-access', expiresAt: new Date(Date.now() + 3600e3).toISOString() };
@@ -157,7 +157,33 @@ test('signed-in hunts checkpoint every 30 seconds and flush as soon as the brows
   const cloud = readFileSync(new URL('../src/wallet/cloud.js', import.meta.url), 'utf8');
   assert.match(main, /const CLOUD_AUTOSAVE_MS = 30000;/);
   assert.match(main, /const CLOUD_PUSH_MIN_MS = 30000;/);
+  assert.match(main, /const DEVICE_CHECK_MS = 60000;/);
   assert.match(main, /scheduleAccountSave\(\{ force = false \} = \{\}\)/);
   assert.match(main, /this\.autosaveTimer = setInterval\(\(\) => \{\n\s*this\.autosaveCloud\(\);/);
   assert.match(cloud, /window\.addEventListener\('online', \(\) => \{ flushCloud\(\); \}\)/);
+});
+
+test('a 429 save_rate_limited response is tolerated, acknowledged, and not retried in a loop', async () => {
+  resetRefusedSave(session);
+  calls.length = 0;
+  script = [{
+    status: 429,
+    json: {
+      error: 'This hunt was saved moments ago. Try again in a few seconds.',
+      code: SAVE_RATE_LIMITED,
+      rateLimited: true,
+      revision: 8,
+      savedAt: 7000,
+    },
+  }];
+  const results = [];
+  schedulePush(session, { chars: [{ id: 'a', gold: 2 }], savedAt: 8000 }, (r) => results.push(r));
+  await until(() => results.length >= 1);
+  await wait(400);
+  assert.equal(calls.length, 1, 'rate-limited saves are not retried immediately');
+  assert.equal(results[0].rateLimited, true);
+  assert.equal(results[0].code, SAVE_RATE_LIMITED);
+  assert.equal(results[0].error, undefined);
+  assert.equal(localStorage.getItem(OUTBOX), null, 'the outbox is cleared; the next 30s cadence sends a fresh copy');
+  assert.equal(logoutCloudFinished(results[0]), true);
 });

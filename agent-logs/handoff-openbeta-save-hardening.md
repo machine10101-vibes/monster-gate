@@ -1,0 +1,20 @@
+- Task ID / branch: openbeta-save-hardening / `mg-dev2/openbeta-save-hardening`
+- Iteration: 1/6
+- Designer spec and acceptance criteria:
+  - Bound `hunter_account_save_history` (20 refused / account, 7 days, plus existing recent/checkpoint caps) on insert, with `prune_hunter_save_history()` and optional pg_cron.
+  - Throttle refused copies to one per account per minute; rate-limit account saves at 10s (client cadence is 30s).
+  - Do not change the talent-rework save guard. Do not put one-time DELETE/VACUUM in the migration.
+  - CORS Max-Age 86400, ~10s DB timeouts, client device-session 60s + focus/visibility.
+  - No production writes, no merge, no deploy.
+- Implementer changes: migration `20261208120000_save_history_retention_and_rate_limit.sql`, manual prune SQL, CORS Max-Age + 10s DB timeout on hunter/membership/wallet/signup/admin, client device-session 60s + focus/visibility, 429 `save_rate_limited`.
+- Tester commands, results and evidence:
+  - `npm test` 1537/1537
+  - `npm run test:persistence` 41/41
+  - `node --test supabase/functions/hunter/huntMerge.test.js` 7/7
+  - `npm run build` ok
+  - `node server/scripts/smoke.mjs` ok
+- Failures and retry reason: first hardening test treated "VACUUM FULL" in a migration comment as a statement; assertion now ignores `--` comments.
+- Critic proposal (optional): none — not three similar failures.
+- Risk classification: player persistence / database schema / edge functions — human approval required
+- Human approval / decision: not requested; PR only. Do not merge, apply, or deploy from this session.
+- Deployment status: not deployed. Production steps are in the PR: manual prune + VACUUM FULL, then migration, then functions.

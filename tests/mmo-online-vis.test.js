@@ -5,7 +5,7 @@ import { LOCAL_ONLY_ONLINE, tickServerSpawn, worldCombatLive } from '../src/enti
 import { serverAnimState } from '../src/entities/serverAnim.js';
 import { remoteAttackU } from '../src/entities/remote.js';
 import { DAMAGE_TEXT_RANGE } from '../src/entities/monsters.js';
-import { ACCOUNT_PROGRESS_REGRESSED, logoutCloudFinished, SAVE_REFUSED_MSG, SAVE_REGRESSED_MSG, cloudRetryDelay } from '../src/wallet/cloud.js';
+import { ACCOUNT_PROGRESS_REGRESSED, logoutCloudFinished, SAVE_RATE_LIMITED, SAVE_REFUSED_MSG, SAVE_REGRESSED_MSG, cloudRetryDelay } from '../src/wallet/cloud.js';
 
 const monSrc = readFileSync(new URL('../src/entities/monsters.js', import.meta.url), 'utf8');
 const mmoSrc = readFileSync(new URL('../src/net/mmo.js', import.meta.url), 'utf8');
@@ -75,6 +75,7 @@ test('remote hunters synthesize an attack clock and play a skill body pose', () 
 test('409 save refusal finishes logout and is not retried', () => {
   assert.equal(logoutCloudFinished({ conflict: true }), true);
   assert.equal(logoutCloudFinished({ protected: true, code: ACCOUNT_PROGRESS_REGRESSED }), true);
+  assert.equal(logoutCloudFinished({ rateLimited: true, code: SAVE_RATE_LIMITED }), true);
   assert.equal(logoutCloudFinished({ error: true }), false);
   assert.match(SAVE_REFUSED_MSG, /refused/);
   assert.match(SAVE_REGRESSED_MSG, /lose progress/);
@@ -88,6 +89,7 @@ test('409 save refusal finishes logout and is not retried', () => {
 test('account saves are change-driven at 30s, with a forced push on hide and logout', () => {
   assert.match(mainSrc, /const CLOUD_AUTOSAVE_MS = 30000;/);
   assert.match(mainSrc, /const CLOUD_PUSH_MIN_MS = 30000;/);
+  assert.match(mainSrc, /const DEVICE_CHECK_MS = 60000;/);
   assert.match(mainSrc, /if \(document\.hidden\) \{[\s\S]{0,180}scheduleAccountSave\(\{ force: true \}\)/);
   assert.match(mainSrc, /addEventListener\('pagehide'[\s\S]{0,180}scheduleAccountSave\(\{ force: true \}\)/);
   const signOut = mainSrc.slice(mainSrc.indexOf('async signOut(repromptKlever)'), mainSrc.indexOf('\n  async ', mainSrc.indexOf('async signOut(repromptKlever)') + 10));

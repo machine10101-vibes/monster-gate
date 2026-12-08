@@ -169,7 +169,7 @@ const FAINT_FALL_MAX_MS = 4000;
 const FAINT_COUNTDOWN_S = 10;
 const CLOUD_AUTOSAVE_MS = 30000;
 const CLOUD_PUSH_MIN_MS = 30000;
-const DEVICE_CHECK_MS = 4000;
+const DEVICE_CHECK_MS = 60000;
 /** Bodies stay this long, up to this many at once, and can be looted from this close. */
 const BODY_TTL_MS = 300000;
 const MAX_BODIES = 20;
@@ -820,6 +820,11 @@ class Game {
       this.dropExpiredAccount();
       return;
     }
+    if (result.rateLimited || result.code === 'save_rate_limited') {
+      this.cloudReachable = true;
+      this.paintCloudStatus();
+      return;
+    }
     if (result.conflict) {
       const regressed = result.protected || result.code === 'account_progress_regressed';
       this.cloudReachable = !regressed;
@@ -962,11 +967,26 @@ class Game {
     this.deviceTimer = setInterval(() => {
       this.watchDevice();
     }, DEVICE_CHECK_MS);
+    this.onDeviceFocus = () => this.watchDevice();
+    this.onDeviceVisible = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') this.watchDevice();
+    };
+    if (typeof window !== 'undefined') window.addEventListener('focus', this.onDeviceFocus);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onDeviceVisible);
+    this.watchDevice();
   }
 
   stopDeviceWatch() {
     if (this.deviceTimer) clearInterval(this.deviceTimer);
     this.deviceTimer = 0;
+    if (this.onDeviceFocus && typeof window !== 'undefined') {
+      window.removeEventListener('focus', this.onDeviceFocus);
+    }
+    if (this.onDeviceVisible && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onDeviceVisible);
+    }
+    this.onDeviceFocus = null;
+    this.onDeviceVisible = null;
   }
 
   async watchDevice() {
