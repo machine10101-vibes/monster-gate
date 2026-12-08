@@ -89,6 +89,7 @@ function el(id, extras = {}) {
 }
 
 function fakeRoot({ reduced = false, canvasCtx = fakeCtx() } = {}) {
+  const play = el('btn-play', { tag: 'button' });
   const create = el('btn-account-create', { tag: 'button' });
   const start = el('btn-start', { tag: 'button', className: 'hidden' });
   const canvas = el('landing-portal-canvas', {
@@ -110,11 +111,12 @@ function fakeRoot({ reduced = false, canvasCtx = fakeCtx() } = {}) {
     if (sel === '.landing-portal-poster') return poster;
     return hit.querySelector(sel);
   };
-  const title = el('title', { children: [portal, create, start] });
+  const title = el('title', { children: [portal, play, create, start] });
   const map = {
     'landing-portal': portal,
     'landing-portal-hit': hit,
     'landing-portal-canvas': canvas,
+    'btn-play': play,
     'btn-account-create': create,
     'btn-start': start,
     title,
@@ -123,6 +125,7 @@ function fakeRoot({ reduced = false, canvasCtx = fakeCtx() } = {}) {
     getElementById: (id) => map[id] || null,
     querySelector: (sel) => {
       if (sel === '#landing-portal') return portal;
+      if (sel === '#btn-play') return play;
       if (sel === '#btn-start') return start;
       if (sel === '#btn-account-create') return create;
       if (sel === '#btn-account-signin') return null;
@@ -132,7 +135,7 @@ function fakeRoot({ reduced = false, canvasCtx = fakeCtx() } = {}) {
       return null;
     },
   };
-  return { root, portal, hit, canvas, fallback, poster, create, start, reduced };
+  return { root, portal, hit, canvas, fallback, poster, play, create, start, reduced };
 }
 
 test('DPR and particle caps drop on mobile', () => {
@@ -191,12 +194,13 @@ test('activating the portal focuses the existing CTA and never calls save, inven
   });
   mounted.activate();
   assert.deepEqual(calls, ['scroll', 'focus']);
-  assert.equal(host.create.focused, true);
-  assert.equal(host.create.scrolled, true);
+  assert.equal(host.play.focused, true);
+  assert.equal(host.play.scrolled, true);
+  host.play.classList.add('hidden');
   host.start.classList.remove('hidden');
-  const play = landingCta(host.root);
-  assert.equal(play.id, 'btn-start');
-  focusLandingCta(play, { reduced: true });
+  const startCta = landingCta(host.root);
+  assert.equal(startCta.id, 'btn-start');
+  focusLandingCta(startCta, { reduced: true });
   assert.equal(host.start.focused, true);
 });
 
@@ -234,6 +238,22 @@ test('markup and client sources stay off save, auth, inventory, and three.js', (
   assert.doesNotMatch(js + boot, /createAccount\(|signInAccount\(|ensureMembership\(|membershipRequest\(/);
   assert.doesNotMatch(js + boot, /supabase/i);
   assert.doesNotMatch(js + css, />Play<|>Gate Pass</);
+});
+
+test('Play opens the existing sign-in screen and never links to /play', () => {
+  const html = src('../index.html');
+  const main = src('../src/main.js');
+  assert.match(html, /class="landing-headline">Monsters are coming through the Gate\.</);
+  assert.match(html, /class="landing-cap">up to 40 hunters at once</);
+  assert.doesNotMatch(html, /40 spots/);
+  assert.match(html, /id="btn-play"[^>]*type="button"/);
+  assert.doesNotMatch(html, /href=["']\/play["']/);
+  assert.match(main, /getElementById\('btn-play'\)\?\.addEventListener\('click', \(\) => this\.openAccount\('signin'\)\)/);
+  assert.match(html, /id="landing-legal"[^>]*\bhidden\b/);
+  assert.match(html, /href="\/privacy"[^>]*\bhidden\b/);
+  assert.match(html, /href="\/terms"[^>]*\bhidden\b/);
+  const host = fakeRoot();
+  assert.equal(landingCta(host.root).id, 'btn-play');
 });
 
 test('poster wins for reduced motion, missing canvas, and low-end devices', () => {

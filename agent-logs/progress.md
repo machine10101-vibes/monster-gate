@@ -2986,3 +2986,18 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Failures this task:
   - The first full run hung on the new server test because it shared node objects between tests. Fixed by copying the nodes per test.
   - The first hatchet model was half the size of the old axe and read as a sliver. Enlarged.
+
+## 2026-12-08 UTC — Ship landing portal (#503); stop after Pages
+- Owner Brandon: get the landing page live, then stop. Dropped the rest of the queue.
+- #500 (`cursor/world-queue-1dc7`) left as-is on origin `d2f2020c`. Not merged. No ui-polish, launch-blocker PRs, D08/D09.
+- #503 (`cursor/landing-portal-1dc7`) merged `origin/main` `732aff2f` (#504), then landing copy:
+  - Headline: "Monsters are coming through the Gate."
+  - Capacity line: "up to 40 hunters at once" (no "40 spots")
+  - Play (`#btn-play` button) calls `openAccount('signin')`. Never `href="/play"`.
+  - `/privacy` and `/terms` stay `hidden`.
+  - Portal activate prefers Play. 10-day passcode, Gate Pass, accounts, saves, inventory, storage keys, auth logic, `server/`, `mmo.js`, and Supabase untouched.
+- Verification:
+  - `npm test` 1649/1649
+  - `npm run build` ok
+  - Persistence not run (no save/auth/server change)
+- Next: CI green, squash-merge #503 to main, confirm GitHub Pages, live-check, then stop.

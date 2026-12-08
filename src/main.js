@@ -1693,6 +1693,7 @@ class Game {
     const status = document.getElementById('wallet-status');
     const sign = document.getElementById('btn-wallet');
     const start = document.getElementById('btn-start');
+    const play = document.getElementById('btn-play');
     const swap = document.getElementById('btn-wallet-switch');
     const help = document.getElementById('wallet-help');
     if (!status || !sign || !start || !swap) return;
@@ -1711,6 +1712,7 @@ class Game {
       picker.classList.add('hidden');
     }
     sign.classList.toggle('hidden', signed || forming || unlinkedOpen);
+    play?.classList.toggle('hidden', signed || forming || unlinkedOpen || picking);
     start.classList.add('hidden');
     start.textContent = 'Begin the hunt';
     swap.classList.toggle('hidden', !signed);
@@ -2264,6 +2266,7 @@ class Game {
       }
       this.start();
     });
+    document.getElementById('btn-play')?.addEventListener('click', () => this.openAccount('signin'));
     sign.addEventListener('click', () => this.onWallet());
     document.getElementById('pick-world1')?.addEventListener('click', () => this.pickWorldOnline());
     document.getElementById('world-auth-signin')?.addEventListener('click', () => this.onWorldAuthSignIn());

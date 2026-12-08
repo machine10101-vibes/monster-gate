@@ -51,9 +51,11 @@ function visibleButton(el) {
   return el;
 }
 
-/** Existing Play / Gate Pass / sign-in CTAs. Never changes where they lead. */
+/** Existing Play / Gate Pass / sign-in CTAs. Play is a button, never a /play link. */
 export function landingCta(root = typeof document !== 'undefined' ? document : null) {
   if (!root?.querySelector) return null;
+  const play = visibleButton(root.querySelector('#btn-play'));
+  if (play) return play;
   const start = visibleButton(root.querySelector('#btn-start'));
   if (start) return start;
   const pass = visibleButton(root.querySelector('.mg-gatepass .start, .mg-gatepass button.start, #mg-gatepass-pay'));

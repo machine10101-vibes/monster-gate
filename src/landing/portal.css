@@ -92,6 +92,36 @@
   z-index: 1;
 }
 
+.landing-headline {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: #f3e6c8;
+}
+
+.landing-cap {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: #c9cfdf;
+}
+
+#title #btn-play {
+  display: block;
+  width: min(320px, 86vw);
+  min-height: 48px;
+  margin: 0 auto 16px;
+  animation: none;
+}
+
+#title #btn-play.hidden {
+  display: none;
+}
+
+.landing-legal[hidden],
+.landing-legal a[hidden] {
+  display: none !important;
+}
+
 /* Phone fold (360x640, 390x844): ring around the card, never a column above it. */
 @media (max-width: 430px), (max-height: 860px) {
   #landing-portal {
