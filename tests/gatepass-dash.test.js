@@ -163,7 +163,7 @@ test('the edge function quotes DASH through create_dash_quote and finds payments
   assert.match(fn, /eq\("user_id",id\)\.eq\("chain","dash"\)/, 'only the signed-in account’s own DASH quote is matched');
   assert.match(fn, /`\/txs\?address=\$\{c\.receiver\}&pageNum=\$\{page\}`/);
   assert.match(fn, /dashTransferPaysQuote\(transfer,q\)/);
-  assert.match(fn, /activatePayment\(db,id,q,null as any,txid,\{amount:verdict\.amount\},"dash",c\.receiver\)/);
+  assert.match(fn, /activatePayment\(db,id,target,null as any,txid,\{amount:verdict\.amount\},"dash",c\.receiver\)/);
   assert.match(fn, /dash:row\.payout_dash_address\|\|null/);
   assert.match(fn, /for\(const chain of \["klv","cro","sol","dash"\]\)/);
   const admin = src('../supabase/functions/admin/index.ts');
@@ -231,4 +231,35 @@ test('the payment buttons keep their labels while the window checks, so the row 
   assert.doesNotMatch(gate, /checkNow\.textContent = `Checking/);
   assert.doesNotMatch(gate, /checkNow\.textContent = 'Checking/);
   assert.equal((gate.match(/checkNow\.setAttribute\('aria-busy', 'true'\)/g) || []).length, 2);
+});
+
+test('a pasted DASH transaction id can pay an earlier unused quote of the same account and product', () => {
+  // The first real payment: the window was reopened after its 45-minute memory, made a new quote, and the
+  // pasted transaction id (which pays the earlier quote's amount) was checked only against the new one.
+  const fn = src('../supabase/functions/membership/index.ts');
+  assert.match(fn, /if\(!verdict\.ok&&hash\)\{/);
+  assert.match(fn, /\.eq\("user_id",id\)\.eq\("chain","dash"\)\.eq\("product",q\.product\)\s*\.is\("used_at",null\)/);
+  assert.match(fn, /\.in\("amount_atomic",transfer\.amounts\.map\(String\)\)/);
+  assert.match(fn, /return activatePayment\(db,id,target,null as any,txid,\{amount:verdict\.amount\},"dash",c\.receiver\);/);
+  // Each candidate still needs the exact amount inside its own quote window.
+  const earlier = { chain: 'dash', amount_atomic: '10057747', created_at: '2026-12-08T10:32:34.976Z', expires_at: '2026-12-08T10:42:34.739Z' };
+  const later = { chain: 'dash', amount_atomic: '10032681', created_at: '2026-12-08T11:35:55.936Z', expires_at: '2026-12-08T11:45:55.875Z' };
+  const mined = readDashTransfer({ ...realInsightTx(), confirmations: 23, time: 1796726298, blockheight: 2585253 }, REAL_TXID);
+  const now = Date.parse('2026-12-08T11:50:00Z');
+  assert.equal(dashTransferPaysQuote(mined, later, now).ok, false);
+  assert.deepEqual(dashTransferPaysQuote(mined, earlier, now), { ok: true, amount: 10057747n });
+});
+
+test('the DASH panel never uses the game-wide .phone class (the rotate-your-phone icon: 50px wide and spinning)', () => {
+  // Live on a phone the panel took the global `.phone` rule from style.css and spun, one word wide.
+  const gate = src('../src/wallet/membership.js');
+  const css = src('../src/wallet/membership.css');
+  assert.doesNotMatch(gate, /classList\.toggle\('phone'/);
+  assert.doesNotMatch(css, /\.phone\b/);
+  assert.match(gate, /dashPanel\.classList\.toggle\('mg-gatepass-dash-phone', phone\)/);
+  assert.match(src('../src/style.css'), /\.phone \{\s*width: 50px;[\s\S]*?animation: rot /, 'the global rule this avoids');
+  assert.match(css, /\.mg-gatepass-watchtext \{ min-height: calc\(2lh\); \}/, 'the watch message keeps two lines so the card does not bounce');
+  // On a phone the action row's Open DashPay is the only way to open the wallet: no second button, no copy row.
+  assert.match(css, /\.mg-gatepass-dash\.mg-gatepass-dash-phone \.mg-gatepass-dashrow,\s*\.mg-gatepass-dash\.mg-gatepass-dash-phone \.mg-gatepass-dashopen \{ display: none; \}/);
+  assert.match(gate, /Tap Open DashPay below and send exactly/);
 });
