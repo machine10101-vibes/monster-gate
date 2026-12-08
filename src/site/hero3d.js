@@ -54,19 +54,164 @@ function makeRing() {
     new THREE.TorusGeometry(RING_RADIUS - 0.22, 0.02, 10, 80),
     new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.85 }),
   );
+  const portalMaterial = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform float uTime;
+      void main() {
+        vec2 p = vUv - .5;
+        p.x *= .94;
+        float r = length(p) * 2.0;
+        float a = atan(p.y, p.x);
+        float spiral = sin(a * 7.0 - r * 18.0 + uTime * 2.7);
+        float spiral2 = sin(a * -4.0 - r * 13.0 - uTime * 1.8);
+        float rings = sin(r * 38.0 - uTime * 3.5);
+        float edge = smoothstep(1.0, .52, r);
+        float core = smoothstep(.65, .02, r);
+        vec3 violet = vec3(.45, .035, .72);
+        vec3 ember = vec3(1.0, .12, .025);
+        vec3 gold = vec3(1.0, .66, .18);
+        vec3 color = mix(violet, ember, spiral * .5 + .5);
+        color += gold * max(0.0, spiral2) * .48;
+        color += vec3(1.0, .52, .24) * max(0.0, rings) * .12;
+        color += vec3(.25, .08, .45) * core;
+        float alpha = edge * (.58 + spiral * .12 + spiral2 * .1);
+        gl_FragColor = vec4(color, alpha);
+      }
+    `,
+  });
   const disc = new THREE.Mesh(
-    new THREE.CircleGeometry(RING_RADIUS - 0.28, 48),
+    new THREE.CircleGeometry(RING_RADIUS - 0.28, 96),
+    portalMaterial,
+  );
+  disc.userData.portalMaterial = portalMaterial;
+  const halo = new THREE.Mesh(
+    new THREE.TorusGeometry(RING_RADIUS - 0.12, 0.055, 14, 128),
     new THREE.MeshBasicMaterial({
-      color: 0xff2a12,
+      color: 0xff7a28,
       transparent: true,
-      opacity: 0.18,
-      side: THREE.DoubleSide,
+      opacity: .62,
       blending: THREE.AdditiveBlending,
-      depthWrite: false,
     }),
   );
-  group.add(outer, gold, inner, disc);
+  group.add(outer, gold, inner, disc, halo);
+  group.userData.portalMaterial = portalMaterial;
   return group;
+}
+
+function makeStoneGate() {
+  const gate = new THREE.Group();
+  gate.position.z = -0.18;
+  const stoneGeo = new THREE.BoxGeometry(.48, .62, .48, 2, 2, 2);
+  const stoneMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0x302a34, roughness: .93, metalness: .06 }),
+    new THREE.MeshStandardMaterial({ color: 0x443a46, roughness: .88, metalness: .08 }),
+    new THREE.MeshStandardMaterial({ color: 0x272229, roughness: .98, metalness: .02 }),
+  ];
+  const trimMaterial = new THREE.MeshStandardMaterial({
+    color: 0x6a536e,
+    emissive: 0x3b0d46,
+    emissiveIntensity: .48,
+    roughness: .68,
+  });
+
+  const block = (x, y, rotation, index, scale = 1) => {
+    const mesh = new THREE.Mesh(stoneGeo, stoneMaterials[index % stoneMaterials.length]);
+    mesh.position.set(x, y, 0);
+    mesh.rotation.z = rotation;
+    mesh.rotation.x = ((index % 3) - 1) * .028;
+    mesh.scale.set(scale * (1 + (index % 2) * .08), scale * (1 - (index % 3) * .035), 1);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    gate.add(mesh);
+    return mesh;
+  };
+
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 7; i++) {
+      block(side * 1.72, -1.45 + i * .5, side * .025 * (i % 2 ? 1 : -1), i + (side > 0 ? 2 : 0), 1.06);
+    }
+  }
+  for (let i = 0; i <= 12; i++) {
+    const a = i / 12 * Math.PI;
+    block(Math.cos(a) * 1.72, .92 + Math.sin(a) * 1.64, a - Math.PI / 2, i + 1, 1.08);
+  }
+
+  const innerTrimGeo = new THREE.TorusGeometry(1.56, .055, 8, 96, Math.PI);
+  const trim = new THREE.Mesh(innerTrimGeo, trimMaterial);
+  trim.position.y = .91;
+  trim.rotation.z = 0;
+  gate.add(trim);
+  for (const side of [-1, 1]) {
+    const trimPost = new THREE.Mesh(new THREE.BoxGeometry(.1, 2.85, .08), trimMaterial);
+    trimPost.position.set(side * 1.56, -.5, .03);
+    gate.add(trimPost);
+  }
+
+  const runeGeo = new THREE.OctahedronGeometry(.09, 0);
+  const runeMat = new THREE.MeshBasicMaterial({ color: 0xd989ff });
+  for (let i = 0; i < 9; i++) {
+    const a = .18 + i / 8 * (Math.PI - .36);
+    const rune = new THREE.Mesh(runeGeo, runeMat);
+    rune.position.set(Math.cos(a) * 1.79, .92 + Math.sin(a) * 1.7, .27);
+    rune.rotation.z = a;
+    rune.scale.set(.52, 1.28, .35);
+    gate.add(rune);
+  }
+
+  const hornMat = new THREE.MeshStandardMaterial({ color: 0x171219, roughness: .72, metalness: .18 });
+  for (const side of [-1, 1]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(.2, 1.08, 7), hornMat);
+    horn.position.set(side * 1.25, 2.56, -.02);
+    horn.rotation.z = side * -.7;
+    gate.add(horn);
+    const claw = new THREE.Mesh(new THREE.ConeGeometry(.14, .72, 6), hornMat);
+    claw.position.set(side * 1.86, .52, .05);
+    claw.rotation.z = side * -1.25;
+    gate.add(claw);
+  }
+
+  const brazierMat = new THREE.MeshStandardMaterial({ color: 0x251b1a, metalness: .78, roughness: .35 });
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0xff6a18 });
+  for (const side of [-1, 1]) {
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.24, .14, .18, 10), brazierMat);
+    bowl.position.set(side * 2.18, -.55, .08);
+    gate.add(bowl);
+    const flame = new THREE.Mesh(new THREE.OctahedronGeometry(.18, 1), flameMat);
+    flame.position.set(side * 2.18, -.3, .08);
+    flame.scale.y = 1.7;
+    flame.userData.flame = true;
+    flame.userData.phase = side;
+    gate.add(flame);
+    const light = new THREE.PointLight(0xff4a12, 4.5, 4);
+    light.position.copy(flame.position);
+    gate.add(light);
+  }
+
+  const footingGeo = new THREE.DodecahedronGeometry(.42, 0);
+  for (let i = 0; i < 9; i++) {
+    const foot = new THREE.Mesh(footingGeo, stoneMaterials[(i + 1) % 3]);
+    foot.position.set((i - 4) * .47, -1.82 + Math.sin(i * 1.7) * .07, -.08 + (i % 2) * .12);
+    foot.scale.set(1.2, .52 + (i % 3) * .08, .9);
+    foot.rotation.set(i * .11, i * .2, (i % 2 ? 1 : -1) * .08);
+    gate.add(foot);
+  }
+
+  gate.userData.stoneGeo = stoneGeo;
+  gate.userData.stoneMaterials = stoneMaterials;
+  return gate;
 }
 
 function makeBeasts() {
@@ -129,6 +274,8 @@ export function mountHero3d(canvas, opts = {}) {
 
   const ring = makeRing();
   scene.add(ring);
+  const stoneGate = makeStoneGate();
+  scene.add(stoneGate);
 
   const count = particleCount(!!opts.coarse);
   const swarm = fillSwarm(count);
@@ -204,6 +351,14 @@ export function mountHero3d(canvas, opts = {}) {
     camera.position.y = 0.08 + pointer.y * -0.28;
     camera.lookAt(0, 0, 0);
     ember.intensity = 16 + Math.sin(t * 2.4) * 4;
+    if (ring.userData.portalMaterial) ring.userData.portalMaterial.uniforms.uTime.value = t;
+    stoneGate.rotation.y = pointer.x * .055;
+    stoneGate.rotation.x = -pointer.y * .025;
+    stoneGate.traverse((obj) => {
+      if (!obj.userData?.flame) return;
+      obj.scale.y = 1.55 + Math.sin(t * 5.1 + obj.userData.phase) * .22;
+      obj.rotation.y = t * 1.8 * obj.userData.phase;
+    });
 
     for (let i = 0; i < count; i++) {
       const seed = swarm.seeds[i];
@@ -243,6 +398,10 @@ export function mountHero3d(canvas, opts = {}) {
       obj.geometry?.dispose?.();
       obj.material?.dispose?.();
     });
+    stoneGate.traverse((obj) => {
+      obj.geometry?.dispose?.();
+      obj.material?.dispose?.();
+    });
     for (const beast of beasts) {
       beast.geometry?.dispose?.();
       beast.material?.dispose?.();
@@ -252,3 +411,4 @@ export function mountHero3d(canvas, opts = {}) {
 
   return { ok: true, stop, renderer };
 }
+

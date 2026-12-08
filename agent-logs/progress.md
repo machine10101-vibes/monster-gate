@@ -3028,3 +3028,20 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 ### 3. Pages HTTPS (report only; no settings change)
 - `cname=monstergate.online`, `https_enforced=false`, `https_certificate.state=approved`, `protected_domain_state=null`, `build_type=legacy`, `source={branch:gh-pages,path:/}`.
 - Repo `public/CNAME` is `monstergate.online`. Fix is enabling Enforce HTTPS in Pages settings (owner).
+
+## 2026-12-08 — Interactive beta landing page
+
+- Rebased onto the current standalone landing architecture merged in #511. The site root remains the lightweight beta page and the game remains at `/play/`.
+- Upgraded the live three.js hero from a bare portal ring to a giant detailed Monster Gate: segmented stone pillars and arch, glowing runes, horned crown, claws, rubble footing, animated braziers, layered metal trim, and a shader-driven swirling inner portal.
+- The gate keeps the existing pointer, touch, and device-tilt parallax. Mobile still uses the lower particle and pixel-density budgets, and reduced-motion / low-end devices retain the poster fallback.
+- Added a large keyboard- and touch-accessible hit area directly over the inner portal with `ENTER THE GATE` copy.
+- Clicking the inner portal or the hero CTA opens `/play/?signin=1`. The game consumes that one-shot route after loading and opens the existing email sign-in form directly. Signed-in hunters continue through the existing account/character flow.
+- Kept the countdown, approved beta copy, gallery, waitlist, auth deep-link forwarding, save keys, World 1 connection ownership, and game bundle separation unchanged.
+- Verification:
+  - `npm run build` — pass.
+  - `node --test tests/standalone-landing.test.js tests/landing-portal.test.js` — pass, 24/24.
+  - `node server/scripts/smoke.mjs` — pass.
+  - `npm test` — attempted. The isolated checkout cannot materialize required binary brand assets through the available GitHub text connector, so unrelated full-suite tests remain for production CI.
+  - Desktop/mobile screenshot pass — attempted. The installed Chromium payload is missing and the Playwright browser CDN is blocked.
+- Deployment status: pending commit and production workflows.
+

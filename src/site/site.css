@@ -42,6 +42,81 @@ body.site {
   background: #050206;
 }
 
+.hero-gate-link {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 43%;
+  width: clamp(220px, 33vmin, 430px);
+  aspect-ratio: .78;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border-radius: 49% 49% 10% 10%;
+  color: #fff5dd;
+  text-decoration: none;
+  outline: 0;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.hero-gate-link::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: inherit;
+  background: radial-gradient(ellipse, rgba(255, 135, 44, .13), rgba(119, 22, 157, .08) 48%, transparent 72%);
+  box-shadow: 0 0 46px rgba(255, 65, 23, .2);
+  transition: transform .28s ease, filter .28s ease, box-shadow .28s ease;
+}
+
+.gate-enter-copy {
+  position: relative;
+  top: 9%;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  align-items: center;
+  padding: 12px 15px 10px;
+  border: 1px solid rgba(237, 200, 116, .56);
+  border-radius: 3px;
+  background: rgba(13, 4, 14, .48);
+  backdrop-filter: blur(7px);
+  text-align: center;
+  text-shadow: 0 2px 6px #000, 0 0 14px rgba(255, 69, 28, .7);
+  box-shadow: 0 0 28px rgba(255, 50, 22, .2);
+  transition: transform .25s ease, background .25s ease;
+}
+
+.gate-enter-copy b {
+  font-family: "Press Start 2P", "Courier New", monospace;
+  font-size: clamp(.55rem, 1.2vw, .82rem);
+  letter-spacing: .08em;
+}
+
+.gate-enter-copy small {
+  color: #e5c99a;
+  font-size: .82rem;
+  letter-spacing: .06em;
+}
+
+.hero-gate-link:hover::before,
+.hero-gate-link:focus-visible::before {
+  transform: scale(1.09);
+  filter: brightness(1.45);
+  box-shadow: 0 0 80px rgba(255, 62, 22, .46), 0 0 120px rgba(174, 48, 255, .2);
+}
+
+.hero-gate-link:hover .gate-enter-copy,
+.hero-gate-link:focus-visible .gate-enter-copy {
+  transform: scale(1.07);
+  background: rgba(34, 8, 35, .68);
+}
+
+.hero-gate-link:focus-visible {
+  box-shadow: 0 0 0 3px #fff2c8;
+}
+
 .hero-poster,
 .hero-canvas {
   position: absolute;
@@ -70,7 +145,7 @@ body.site {
   z-index: 1;
   padding: clamp(16px, 4vw, 48px);
   padding-bottom: max(28px, env(safe-area-inset-bottom));
-  max-width: 920px;
+  max-width: 650px;
 }
 
 .badge {
@@ -367,4 +442,15 @@ body.site {
 
 @media (max-width: 420px) {
   .hero-actions .btn { width: 100%; }
+  .hero-gate-link {
+    top: 39%;
+    width: min(74vw, 330px);
+  }
+  .hero-copy {
+    padding-top: 58vh;
+  }
+  .gate-enter-copy {
+    top: 5%;
+  }
 }
+

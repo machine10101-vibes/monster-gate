@@ -105,5 +105,6 @@ export const COPY = {
   },
 };
 
-export const PLAY_HREF = '/play/';
+export const PLAY_HREF = '/play/?signin=1';
 export const HERO_POSTER = '/site/hellspire.jpg';
+

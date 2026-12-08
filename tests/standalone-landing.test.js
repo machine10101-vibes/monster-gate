@@ -25,8 +25,8 @@ test('root is a standalone landing page; the game lives at /play/', () => {
   assert.doesNotMatch(landing, /src\/main\.js/);
   assert.doesNotMatch(landing, /id="btn-account-signin"/);
   assert.match(landing, /src="\/src\/site\/boot\.js"/);
-  assert.match(landing, /href="\/play\/"/);
-  assert.match(landing, />Play Monster Gate</);
+  assert.match(landing, /id="hero-gate-link"[^>]*href="\/play\/\?signin=1"/);
+  assert.match(landing, />Enter Monster Gate</);
   assert.match(landing, /Monsters are coming through the Gate\./);
   assert.match(landing, /A 3D pixel monster-hunting adventure, played online in your browser\./);
   assert.match(landing, /OPEN BETA · JANUARY 1, 2027/);
@@ -38,7 +38,7 @@ test('root is a standalone landing page; the game lives at /play/', () => {
 
 test('approved copy, countdown, and Play target', () => {
   assert.equal(COPY.headline, 'Monsters are coming through the Gate.');
-  assert.equal(PLAY_HREF, '/play/');
+  assert.equal(PLAY_HREF, '/play/?signin=1');
   assert.equal(GATE_OPENS_ISO, '2027-01-01T08:00:00.000Z');
   assert.equal(GATE_OPENS_MS, Date.parse('2027-01-01T08:00:00.000Z'));
   const landing = src('../index.html');
@@ -90,6 +90,20 @@ test('landing never loads the game bundle, sockets, or hunt saves', () => {
   assert.match(wait, /TODO\(waitlist-backend\)/);
 });
 
+test('the giant interactive gate opens the real sign-in form', () => {
+  const landing = src('../index.html');
+  const hero = src('../src/site/hero3d.js');
+  const game = src('../src/main.js');
+  assert.match(landing, /id="hero-gate-link"/);
+  assert.match(landing, /ENTER THE GATE/);
+  assert.match(hero, /function makeStoneGate\(\)/);
+  assert.match(hero, /ShaderMaterial/);
+  assert.match(hero, /portalMaterial\.uniforms\.uTime\.value = t/);
+  assert.match(game, /params\.has\('signin'\)/);
+  assert.match(game, /this\.openAccount\('signin'\)/);
+  assert.match(game, /params\.delete\('signin'\)/);
+});
+
 test('waitlist adapter is client-only and validates email', async () => {
   assert.equal(isValidEmail('hunter@example.com'), true);
   assert.equal(isValidEmail('nope'), false);
@@ -120,6 +134,7 @@ test('reduced-motion landing stays on the poster and still exposes Play', () => 
   assert.match(boot, /prefersReducedMotion/);
   assert.match(landing, /id="hero-stage"/);
   assert.match(landing, /class="hero-stage is-poster"/);
-  assert.match(landing, /id="btn-play-hero"[^>]*href="\/play\/"/);
+  assert.match(landing, /id="btn-play-hero"[^>]*href="\/play\/\?signin=1"/);
   assert.match(src('../src/site/hero3d.js'), /from 'three'/);
 });
+

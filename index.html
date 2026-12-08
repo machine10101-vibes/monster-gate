@@ -43,13 +43,16 @@
         </picture>
         <canvas id="hero-canvas" class="hero-canvas" hidden aria-hidden="true"></canvas>
         <div class="hero-vignette" aria-hidden="true"></div>
+        <a id="hero-gate-link" class="hero-gate-link" href="/play/?signin=1" aria-label="Enter the Monster Gate and open login">
+          <span class="gate-enter-copy"><b>ENTER THE GATE</b><small>Open login</small></span>
+        </a>
       </div>
       <div class="hero-copy">
         <p class="badge">OPEN BETA · JANUARY 1, 2027</p>
         <h1>Monsters are coming through the Gate.</h1>
         <p class="tagline">A 3D pixel monster-hunting adventure, played online in your browser.</p>
         <div class="hero-actions">
-          <a class="btn play" id="btn-play-hero" href="/play/">Play Monster Gate</a>
+          <a class="btn play" id="btn-play-hero" href="/play/?signin=1">Enter Monster Gate</a>
           <a class="btn ghost" href="#waitlist">Join the waitlist</a>
         </div>
         <p class="play-note">Plays in your browser. No download.</p>
@@ -235,3 +238,4 @@
     <script type="module" src="/src/site/boot.js"></script>
   </body>
 </html>
+

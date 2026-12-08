@@ -760,7 +760,17 @@ class Game {
     consumeWorldAuth();
     if (shouldForceWorldPick() && !this.started) this.showWorldPicker({ force: true });
     if (this.started) document.getElementById('title')?.classList.add('hidden');
-    else if (!this.charSelect.active) document.getElementById('title').classList.remove('hidden');
+    else if (!this.charSelect.active) {
+      document.getElementById('title').classList.remove('hidden');
+      const params = new URLSearchParams(location.search);
+      if (params.has('signin')) {
+        this.openAccount('signin');
+        params.delete('signin');
+        const search = params.toString();
+        try { history.replaceState({}, '', `${location.pathname}${search ? `?${search}` : ''}${location.hash}`); }
+        catch { /* the sign-in panel is already open */ }
+      }
+    }
     this.last = performance.now();
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
@@ -6936,3 +6946,4 @@ if (!sendingToLedger && !glDeadAtBoot) {
 }
 
 export { lerp, GUILD };
+
