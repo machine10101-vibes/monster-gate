@@ -188,6 +188,13 @@ function sameActivityArea(a, b) {
   if (isolated(left) || isolated(right)) return left === right;
   return true;
 }
+
+/** Two hunters in the Rift share a place only when they are in the same run. */
+function sameRiftRun(a, b) {
+  const rift = (entity) => String(entity?.zone || '') === 'rift';
+  if (!rift(a) && !rift(b)) return true;
+  return rift(a) && rift(b) && !!a.riftRunId && a.riftRunId === b.riftRunId;
+}
 const GEAR_SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'neck', 'ring', 'book', 'quiver', 'cape'];
 
 /** A gear report cut down to catalog ids that fit their slots. */
@@ -924,7 +931,7 @@ export class World {
     if (this.now() - (session.inspectAt || 0) < 700) return;
     session.inspectAt = this.now();
     const target = this.players.get(String(msg.target_id || ''));
-    if (!target || target.gone || target.guest || !sameActivityArea(session.zone, target.zone)) {
+    if (!target || target.gone || target.guest || !sameActivityArea(session.zone, target.zone) || !sameRiftRun(session, target)) {
       send(session.ws, 'inspect_result', { ok: false, message: 'That hunter is not around.' });
       return;
     }
@@ -946,7 +953,7 @@ export class World {
     const now = this.now();
     if (now - (session.healAt || 0) < HEAL_GAP_MS) return;
     if (Math.hypot((target.x || 0) - (session.x || 0), (target.z || 0) - (session.z || 0)) > HEAL_RANGE) return;
-    if (!sameActivityArea(session.zone, target.zone)) return;
+    if (!sameActivityArea(session.zone, target.zone) || !sameRiftRun(session, target)) return;
     if (session.pvpMatchId || target.pvpMatchId) {
       if (session.pvpMatchId !== target.pvpMatchId || session.pvpTeam !== target.pvpTeam) return;
     }
@@ -1150,6 +1157,8 @@ export class World {
     if (!(limiter.allowCombat ? limiter.allowCombat() : limiter.allowMove())) return;
     const monster = this.monsters.find((m) => m.id === String(msg.monster_id || ''));
     if (!monster || monster.dead || monster.hp <= 0) return;
+    if (String(monster.zone) === 'rift' && session.riftRunId !== monster.riftRunId) return;
+    if (String(session.zone) === 'rift' && session.riftRunId !== monster.riftRunId) return;
     if (Math.hypot(monster.x - session.x, monster.z - session.z) > 34) return;
     const t = this.now();
     const time = Number(msg.time);

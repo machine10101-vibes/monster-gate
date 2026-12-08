@@ -75,7 +75,11 @@ export class WorldTrade {
       const name = String(zone || '').toLowerCase();
       return name === 'cave' || name === 'rift' || name.startsWith('colosseum');
     };
-    if (isolated(a?.zone) || isolated(b?.zone)) return a?.zone === b?.zone;
+    if (isolated(a?.zone) || isolated(b?.zone)) {
+      if (a?.zone !== b?.zone) return false;
+      if (String(a?.zone) === 'rift') return !!a.riftRunId && a.riftRunId === b.riftRunId;
+      return true;
+    }
     return true;
   }
 
