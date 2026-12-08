@@ -2530,6 +2530,62 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: `npm test` 1453/1453; `npm run build` ok; smoke ok. A live fishing session was not driven in a browser.
 - The live site was still the old client: a World 1 catch called `cancel()` and put the rod away. That stay-on-spot change had not been merged. A bite while the spot is down now waits for it to come back instead of stopping.
 
+## 2026-12-07 UTC — Published PR #472 (disenchant gear from the bag)
+- User: "Publish".
+- Merged latest `main` (#471, forge list) into `ccr-81a4e261-p4hmfr` first; only `agent-logs/progress.md` conflicted (both sides kept). On the merged tree: full suite 1458/1458, `npx vite build` ok, `cd server && npm test` 157/157, `node server/scripts/smoke.mjs` ok.
+- PR #472 CI: test-and-build, verify, verify-xp-persistence, Verify pull requests, Character XP save reliability, World 1 production verification all success (Supabase Preview skipped). Squash-merged as `fff55fec`.
+- On `main` for `fff55fec`: "Build and publish GitHub Pages" success (gh-pages `90faf01f`); World 1 production verification success. `main` then also got #470 (fishing, merged separately), published as gh-pages `38f406d9`.
+- World 1 (Render): redeployed because shared `src/net/hunterFx.js` gained the `disen` kind. The deploy built main's head `c0b96700` (#472 plus #470); deploy `dep-dcbf5f6tlv9c73epf89g` live; `/healthz` ok:true, build `c0b967000d7d`.
+- Not checked: monstergate.online itself was not loaded from this container, and the live server's relay of `disen` was not watched with two live clients.
+
+## 2026-12-07 UTC — Carving, fletching and stringing animations; arrowhead model
+- User: "We need to make a animation for carving and fletching as well. Then we need to improve the arrow head visual to match the new arrow visual".
+- Carving shafts, fletching arrows and stringing a bow now play a looping work pose while the bar runs:
+  - Carving: a knife in the right hand shaves a log stick held across the body, and shavings in the wood's colours fall.
+  - Fletching: an arrow of the chosen metal is held level, and a feather is laid along it with puffs of down.
+  - Stringing: the bow stands upright in front, and the right hand presses the top limb down until the string seats.
+- The weapon, offhand, shield and book are hidden while working and come back after. Walking, attacking, rolling or fainting lets the pose go, and standing still with the bar running brings it back.
+- World 1: the pose is the hunter's cast (`carve-oak`, `fletch-copper`, `string-<bow id>`) on the existing act sync, so every screen draws the same props. `applyAct` keeps a held work cast topped up and releases it when the hunter stops. No server or persistence change; `src/net/hunterAct.js` is shared, but the changed branch only runs on clients.
+- Fletching arrows now runs behind a timed bar too: bundles of up to 15 every 1.8 s ("Make 1" makes one). `Progress.fletchArrows` takes a number for "up to N".
+- Arrowhead goods model rebuilt as the arrow's socketed leaf broadhead: collar with binding ring and rivet, neck, honed leaf blade with raised spine, and solid swept barbs in the metal's own colours.
+- Files: `src/systems/craftWork.js` (new), `src/entities/skillPoses.js`, `src/entities/player.js`, `src/entities/remote.js`, `src/net/hunterAct.js`, `src/main.js`, `src/ui/smithy.js`, `src/ui/fletching.js`, `src/systems/progress.js`, `src/world/gatherModels.js`, `tests/craft-work.test.js` (new), `tests/fletching.test.js`.
+- Verification:
+  - Full suite `node --test tests/*.js server/tests/*.test.js` 1468/1468.
+  - `npx vite build` ok.
+  - `cd server && npm test` 157/157.
+  - `node server/scripts/smoke.mjs` ok.
+  - Browser, local World 1 (earlier in the task): real carving turned 3 oak logs into 45 oak_shaft; "Make all (20)" fletched 20 copper arrows behind "Fletching copper arrows · up to 15 each".
+  - Two-client check (earlier in the task, before the last string-pose tune): Beta saw all three poses with props and oak shavings, walking released the pose on both screens, cancelling restored the weapon slot. No page errors.
+  - Pose and arrowhead renders: `agent-logs/craft-shots/`.
+- Pending at commit: the final two-client re-run. The first attempt ran alongside the test suite and Beta never got online (see failures.md). The re-run's result follows in the next entry.
+- Not checked: a real GPU or phone; the core-loop World 1 script was not re-run for this change.
+- Not published (no PR yet). World 1 needs no redeploy for this change.
+
+## 2026-12-07 UTC — Two-client check for the work poses (follow-up to 15594267)
+- Re-ran `craft3` on a freshly restarted local World 1 server, nothing else running. Beta stood 2.4 m from Alpha with 1 remote.
+  - carve-oak: Beta saw the pose with props held and weapon slot hidden after 4.7 s (software rendering lag), plus oak shavings (cut 2, heart 2). Released on both screens when the work stopped; Alpha's weapon slot came back.
+  - fletch-copper: seen after 3.7 s. Walking let the pose go on Beta (3.6 s) and standing brought it back on both (3.0 s). Released on stop.
+  - string-budgeshortbow: seen after 4.2 s with the bow held; released on stop.
+  - No page errors on either client. Beta's view: `agent-logs/craft-shots/beta-sees-alpha.png` (small at the default camera; pose detail is in `work-poses.png`).
+- The earlier failed attempts are in failures.md (CPU load; refused teleport on a stale local server).
+
+## 2026-12-08 UTC — Budge Dragons rebuilt at double voxel resolution
+- User: "We need to improve the visuals of the budge dragons and the giant budge dragon using the improved voxel resolution like we have for the rest of the monsters visual upgrades".
+- New `src/entities/budgeModel.js`: the Budge Dragon sculpted with 0.027 m voxels (was 0.054) on the same skeleton. Part groups, pivots and sizes in metres are unchanged, so the brain and animations in `monsters.js` are untouched. `creatures.js` now calls it; the old block model is removed.
+- Look: smooth body, neck and limbs; diamond scales with dark seams and a lit tip; belly scutes; a darker saddle along the back; a dragon head with brow ridges, slit-pupil eyes, nostrils, fangs outside the lower jaw, ringed swept horns and ear frills; swept back fins; knee and heel claws; wings with arm and finger bones, veins and a scalloped trailing edge; a leaf tail fin.
+- Three kinds share the body:
+  - Green Budge Dragon: as above.
+  - Giant Budge Dragon: longer horns and a second pair, cheek spikes, chin beard, taller and partly broken back fins, moss on what faces the sky, glowing veins, tattered wings and ear frills, a barbed tail fin.
+  - Lava Budge Dragon (it shared the old model, so it is upgraded too): mostly dark crust with glowing cracks, ember belly seams, glowing horn tips and wing veins.
+- Cost: about 52k triangles per dragon, any kind (greedy-meshed). The old count was not measured. Geometry is built once per kind (about 200–350 ms on first use in Node) and shared by every dragon of that kind; each dragon keeps its own material for the hit flash.
+- Client-only and looks-only: every World 1 player builds the same model. No server, stats or persistence change; World 1 needs no redeploy.
+- Files: `src/entities/budgeModel.js` (new), `src/entities/creatures.js`, `tests/budge-model.test.js` (new).
+- Verification:
+  - Full suite `node --test tests/*.js server/tests/*.test.js` 1472/1472; `npx vite build` ok; `cd server && npm test` 157/157; `node server/scripts/smoke.mjs` ok.
+  - Renders of all three kinds from four angles: `agent-logs/budge-shots/`.
+  - Browser, local World 1: walked to the server's own Green Budge Dragon near Oakhollow. Over 26 samples it went through chase, windup, bite, recover and idle with jaw, wings, legs and tail all moving (26 distinct poses), no page errors. `in-game.png` shows it mid hit-flash.
+- Not checked: the Giant and Lava dragons in their dens in the live game (seen only in the standalone renders; they use the same parts and animation code); the death animation in-game; frame rate on a real GPU or phone.
+- Not published (no PR yet).
 ## 2026-12-07 UTC — Desktop chat resizes from the corner
 - On a desktop layout the chat has a grip on the top-right corner. Dragging it right or up makes the box wider and the log taller; dragging back shrinks it, not past the usual 200×112 log. The size is kept in `mg-chat-size`. Phones (`body.touch`) keep the fixed chat.
 - Verification: `npm test` 1465/1465; `node --test tests/chat-resize.test.js` 4/4 after the grip styling; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser, debug hunt at Oakhollow with the chat open: the log started at 320×112 showing 4 lines, a drag of the corner made it 489×283 showing 8 lines, the cursor was nesw-resize, and `localStorage` saved `{"w":489,"h":283}`. No page errors. Screenshot `/opt/cursor/artifacts/chat-resize.png`.

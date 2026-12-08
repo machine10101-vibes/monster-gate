@@ -101,6 +101,7 @@ import { onEnchantHit, refreshEnchants, tickEnchants } from './systems/enchantin
 import { DISENCHANT_MS, DISENCHANT_POSE_S, gearLevel } from './data/disenchant.js';
 import { ESSENCE_BY_ID, essenceGrade } from './data/enchanting.js';
 import { disenchantAnim, disenchantBurst, disenchantGradeOf } from './systems/disenchantFx.js';
+import { isWorkAnim, workAnim } from './systems/craftWork.js';
 import { wornEnchantIds } from './net/hunterFx.js';
 import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
@@ -4218,6 +4219,7 @@ class Game {
     this.hitstop(0.15);
     this.cancelBury();
     this.cancelDisenchant();
+    this.stopWork();
     this.clearFaint();
     // Let the hunter be seen falling first, then fade the world behind the faint card.
     this.faintShowT = setTimeout(() => this.showFaint(), FAINT_FALL_MS);
@@ -5411,6 +5413,48 @@ class Game {
       p.castT = 0;
       this.mmo?.sendCombatPose?.();
     }
+  }
+
+  /**
+   * Crafting in the hunter's hands (carving, fletching, stringing a bow): the work's looping pose and props
+   * (src/systems/craftWork.js), kept going by Player.keepWork while `this.work` is set. Other screens see it with
+   * the hunter's act.
+   */
+  startWork(base, what = '') {
+    const anim = workAnim(base, what);
+    this.work = { anim };
+    this.player?.keepWork?.(this);
+    return anim;
+  }
+
+  /** The work stopped (its bar filled, it was cancelled or the window closed): the pose eases out. */
+  stopWork(anim = '') {
+    if (!this.work || (anim && this.work.anim !== anim)) return;
+    this.work = null;
+    const p = this.player;
+    if (p && isWorkAnim(p.castAnim) && p.castT > 0.3) {
+      p.castT = 0.3;
+      this.mmo?.sendCombatPose?.();
+    }
+  }
+
+  /**
+   * A timed bar (startSmithingQueue) with the hunter working at it in the world. Same options; returns the cancel,
+   * which also ends the pose.
+   */
+  workQueue(base, what, opts) {
+    const anim = this.startWork(base, what);
+    const cancel = startSmithingQueue({
+      ...opts,
+      onDone: (done) => {
+        this.stopWork(anim);
+        opts.onDone?.(done);
+      },
+    });
+    return () => {
+      cancel();
+      this.stopWork(anim);
+    };
   }
 
   /** The on-screen home of timed action bars that run outside a menu (burying bones). */

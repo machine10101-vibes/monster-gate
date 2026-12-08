@@ -929,6 +929,52 @@ SKILL_POSES.disenchant = {
 };
 for (let g = 1; g <= 5; g++) SKILL_POSES[`disenchant${g}`] = SKILL_POSES.disenchant;
 
+/**
+ * Crafting at the hunter's own hands (src/systems/craftWork.js). These loop for as long as the work runs: `cycle` is
+ * one stroke in seconds, and its first and last keys match so the stroke repeats without a seam. The weight eases in
+ * when the work starts and out when it stops (sampleCycle below), not over each stroke.
+ *
+ * carve:  a little crouched and bent over a log stick held low in the left hand; the right hand draws the knife down
+ *         along it, away from the body, and comes back for the next shaving.
+ * fletch: both hands up at the chest, head bowed over an arrow; the left turns the shaft while the right lays a
+ *         feather along it and presses it home.
+ * string: weight on the back foot with the bow's lower limb braced, the left hand low on the grip; the right hand bends
+ *         the top limb down, slips the string loop into its nock and lets the bow spring back.
+ */
+const CARVE_BASE = { crouch: 0.05, legL: -0.18, legR: 0.14, lean: 0.15, head: 0.5, headYaw: -0.1, yaw: 0.1, tilt: 0, armL: -1.0, eL: 0.9, armLz: 0.35, armR: -0.8, eR: 1.4, armRz: -0.4 };
+SKILL_POSES.carve = {
+  cycle: 0.9,
+  keys: [
+    [0, CARVE_BASE],
+    [0.18, { armR: -0.72, eR: 1.55, armRz: -0.44, yaw: 0.13 }],
+    [0.42, { armR: -1.1, eR: 0.7, armRz: -0.3, yaw: 0.04, lean: 0.18, head: 0.55 }],
+    [0.55, { armR: -1.12, eR: 0.66, armRz: -0.28 }],
+    [1, CARVE_BASE],
+  ],
+};
+const FLETCH_BASE = { crouch: 0.04, legL: -0.16, legR: 0.14, lean: 0.12, head: 0.45, headYaw: 0, yaw: 0, tilt: 0, armL: -1.15, eL: 1.2, armLz: 0.48, armR: -1.15, eR: 1.25, armRz: -0.5 };
+SKILL_POSES.fletch = {
+  cycle: 1.4,
+  keys: [
+    [0, FLETCH_BASE],
+    [0.25, { armR: -1.22, eR: 1.1, armRz: -0.38, armLz: 0.44, tilt: 0.03 }],
+    [0.5, { armR: -1.1, eR: 1.4, armRz: -0.56, armL: -1.2, armLz: 0.52, head: 0.52, tilt: -0.03 }],
+    [0.7, { armR: -1.12, eR: 1.32, armRz: -0.52, armL: -1.15 }],
+    [1, FLETCH_BASE],
+  ],
+};
+const STRING_BASE = { crouch: 0.08, legL: -0.34, legR: 0.24, lean: 0.14, head: 0.4, headYaw: 0, yaw: -0.12, tilt: 0.02, armL: -0.8, eL: 0.35, armLz: 0.32, armR: -1.3, eR: 0.5, armRz: -0.4 };
+SKILL_POSES.string = {
+  cycle: 1.6,
+  keys: [
+    [0, STRING_BASE],
+    [0.4, { crouch: 0.18, lean: 0.28, armR: -1.02, eR: 0.95, armRz: -0.42, head: 0.5, tilt: 0.05 }],
+    [0.52, { crouch: 0.18, lean: 0.28, armR: -1.0, eR: 1.0, armRz: -0.42, head: 0.5 }],
+    [0.62, { crouch: 0.06, lean: 0.12, armR: -1.42, eR: 0.42, head: 0.35, tilt: 0.01 }],
+    [1, STRING_BASE],
+  ],
+};
+
 const smooth = (t) => t * t * (3 - 2 * t);
 
 /**
@@ -942,7 +988,9 @@ const smooth = (t) => t * t * (3 - 2 * t);
  * hammer; anything else plays the plain one.
  */
 export function skillPose(id, heldKind) {
-  const pose = SKILL_POSES[id];
+  // A crafting pose carries what is being worked after a dash (carve-oak, fletch-iron, string-oakshortbow).
+  const dash = typeof id === 'string' ? id.indexOf('-') : -1;
+  const pose = SKILL_POSES[id] || (dash > 0 && SKILL_POSES[id.slice(0, dash)]?.cycle ? SKILL_POSES[id.slice(0, dash)] : null);
   if (!pose) return null;
   const held = String(heldKind || '');
   if (pose.staff && /staff/.test(held)) return pose.staff;
@@ -953,6 +1001,17 @@ export function skillPose(id, heldKind) {
 
 // Skills that borrow another skill's look (see src/data/skills.js) borrow its body animation too.
 for (const sk of Object.values(SKILLS)) if (sk.look && !SKILL_POSES[sk.id] && SKILL_POSES[sk.look[0]]) SKILL_POSES[sk.id] = SKILL_POSES[sk.look[0]];
+
+/**
+ * Sample a looping crafting pose: `t` seconds into the work, `hold` seconds of it left. The stroke repeats every
+ * pose.cycle; the weight eases in over the first quarter second and out over the last.
+ */
+export function sampleCycle(pose, t, hold) {
+  const u = ((t % pose.cycle) + pose.cycle) % pose.cycle / pose.cycle;
+  const { v } = samplePose(pose, u);
+  const w = smooth(Math.min(1, Math.max(0, t / 0.25))) * smooth(Math.min(1, Math.max(0, hold / 0.3)));
+  return { v, w, u };
+}
 
 export function samplePose(pose, u) {
   const keys = pose.keys;
