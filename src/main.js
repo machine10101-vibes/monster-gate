@@ -4403,6 +4403,7 @@ class Game {
 
   strikeMonster(m, dmg, dx, dz, knock, crit = false, kind = 'melee') {
     if (!m || m.dead) return false;
+    if (this.player?.dead && kind !== 'dot') return false;
     this.targeting?.autoAcquire(m);
     // Attack decides whether a weapon hit lands; skills, spells and damage over time always land.
     const weapon = kind === 'melee' || kind === 'ranged';
@@ -4814,6 +4815,7 @@ class Game {
   }
 
   clickPortal() {
+    if (this.player?.dead) return false;
     const aim = this.input.aim;
     if (!this.started || !aim.has || this.input.touch) return false;
     const P = this.player.pos;
@@ -4828,6 +4830,7 @@ class Game {
   }
 
   tryTalk() {
+    if (this.player?.dead) return;
     const w = this.world.waygate;
     const p = this.player.pos;
     const wd = w ? Math.hypot(p.x - w.x, p.z - w.z) : 99;
@@ -5194,6 +5197,7 @@ class Game {
   }
 
   sellGood(id, n = 1) {
+    if (this.player?.dead) return false;
     const g = GOODS[id];
     if (!g || isUnsellableGood(g) || !Number.isSafeInteger(n) || n < 1 || !(g.price > 0)) return false;
     if (!this.progress.takeGood(id, n)) return false;
@@ -5206,6 +5210,7 @@ class Game {
   }
 
   sellGear(id) {
+    if (this.player?.dead) return false;
     const g = gearById(id);
     const pr = this.progress;
     if (!g || id === 'knife' || id.startsWith('__') || pr.data.debugGranted?.items?.includes(id) || pr.data.debugGranted?.weapon === id || !pr.crafted(id) || pr.storedGear(id) || pr.worn(id)) return false;
@@ -5218,6 +5223,7 @@ class Game {
   }
 
   sellPart(id, n = 1) {
+    if (this.player?.dead) return false;
     if (!MATERIALS[id] || !Number.isSafeInteger(n) || n < 1 || !this.progress.takePart(id, n)) return false;
     this.addGold(n * 5);
     this.audio.coin();
@@ -5225,6 +5231,7 @@ class Game {
   }
 
   sellAllGoods() {
+    if (this.player?.dead) return false;
     let gold = 0;
     for (const g of Object.values(GOODS)) {
       if (isUnsellableGood(g) || !(g.price > 0)) continue;
@@ -6323,7 +6330,7 @@ class Game {
         this.journalT = 0.45;
         // A quest reward that did not fit in the bag is delivered as soon as there is room.
         for (const id of this.journal.owedGear()) this.deliverQuestGear(id);
-        this.applyJournal(this.journal.pulse(this.player.pos, questSpots(this.world)));
+        if (!this.player?.dead) this.applyJournal(this.journal.pulse(this.player.pos, questSpots(this.world), this.player));
       }
     }
     if (this.started) this.spawner.update(dt);

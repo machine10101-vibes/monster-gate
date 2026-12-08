@@ -11,6 +11,7 @@ import { cleanZone, cleanLook } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
 import { FISHING_CHARTER, CHARTER_FISH_SPOTS, inFishingCharter } from '../src/data/fishingCharter.js';
+import { TOWN_RETURN } from '../src/data/portals.js';
 import { SPECIAL_ORE_SITES } from '../src/data/specialOres.js';
 import { monsterHp } from '../src/data/combatStats.js';
 import { VOLCANO_DEN, inVolcanoDen } from '../src/data/volcanoDen.js';
@@ -218,6 +219,31 @@ export function spawnPoseFromRow(row, hello = {}) {
   };
 }
 
+/** A fainted hunter is written standing, with health, at Oakhollow or the charter dock. */
+function standingHunter(session, realm) {
+  if ((session.hp ?? 1) > 0) {
+    return {
+      x: session.x,
+      y: session.y,
+      z: session.z,
+      yaw: session.yaw,
+      hp: session.hp,
+      realm,
+      charter: session.charterActive === true,
+    };
+  }
+  const dock = session.charterActive === true;
+  return {
+    x: dock ? FISHING_CHARTER.return.x : TOWN_RETURN.x,
+    y: dock ? FISHING_CHARTER.shoreY : (session.y ?? 3.2),
+    z: dock ? FISHING_CHARTER.return.z : TOWN_RETURN.z,
+    yaw: session.yaw,
+    hp: session.maxHp || 20,
+    realm: 'over',
+    charter: false,
+  };
+}
+
 function savedLook(look) {
   if (!look || typeof look !== 'object') return look;
   const { cls, ...rest } = look;
@@ -238,15 +264,7 @@ export function persistStateFromSession(session) {
       wins: session.pvpWins || 0,
       losses: session.pvpLosses || 0,
     },
-    hunter: {
-      x: session.x,
-      y: session.y,
-      z: session.z,
-      yaw: session.yaw,
-      hp: session.hp,
-      realm,
-      charter: session.charterActive === true,
-    },
+    hunter: standingHunter(session, realm),
   };
 }
 

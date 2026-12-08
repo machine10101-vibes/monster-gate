@@ -11,7 +11,11 @@ const ROLL_TTL_MS = 20_000;
 export const CORPSE_TTL_MS = 300_000;
 export const CORPSE_LOOT_RANGE = 8;
 const LOOT_MODES = new Set(['round_robin', 'need_greed']);
-const ISOLATED_AREAS = new Set(['cave', 'rift', 'colosseum']);
+/** A den, the Rift, or an arena match does not share its monsters with the ground outside. */
+export function areaIsolated(zone) {
+  const name = String(zone || '').toLowerCase();
+  return name === 'cave' || name === 'rift' || name.startsWith('colosseum');
+}
 /** Monsters that keep their attack through a hit (solo: Monster.takeHit heavy types). */
 const HEAVY = new Set(['budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', 'trex', 'sandworm']);
 
@@ -20,7 +24,7 @@ function orderedMembers(party, players, zone) {
   return (party?.members || [])
     .slice().sort((a, b) => a.joinedAt - b.joinedAt)
     .map((m) => players.get(m.id)).filter((p) => p && p.userId && !p.guest && !p.gone && !(p.hp <= 0)
-      && (!ISOLATED_AREAS.has(String(zone).toLowerCase()) && !ISOLATED_AREAS.has(String(p.zone).toLowerCase()) || p.zone === zone));
+      && (!areaIsolated(zone) && !areaIsolated(p.zone) || p.zone === zone));
 }
 
 /**
@@ -75,8 +79,7 @@ export function createCombatLoot({
     for (const [playerId, amount] of contributions) {
       const player = players.get(playerId);
       if (!player?.userId || amount <= best) continue;
-      if ((ISOLATED_AREAS.has(String(player.zone).toLowerCase()) || ISOLATED_AREAS.has(String(monster.zone).toLowerCase()))
-          && player.zone !== monster.zone) continue;
+      if ((areaIsolated(player.zone) || areaIsolated(monster.zone)) && player.zone !== monster.zone) continue;
       winner = player;
       best = amount;
     }
@@ -316,8 +319,8 @@ export function createCombatLoot({
       // roaming monster and hunter can cross a tile seam while still adjacent.
       // Keep isolated instances (cave/Rift/Colosseum) separated, then validate
       // actual world-space distance for overworld combat.
-      const playerIsolated = ISOLATED_AREAS.has(String(player.zone || '').toLowerCase());
-      const monsterIsolated = ISOLATED_AREAS.has(String(monster.zone || '').toLowerCase());
+      const playerIsolated = areaIsolated(player.zone);
+      const monsterIsolated = areaIsolated(monster.zone);
       if ((playerIsolated || monsterIsolated) && monster.zone !== player.zone) {
         throw new Error('Monster is in another area.');
       }

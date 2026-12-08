@@ -511,6 +511,7 @@ export function createSocialRuntime(world, opts = {}) {
   }
 
   function partyKick(session, msg) {
+    if (session.hp <= 0) throw new SocialError('defeated', 'You cannot change the party while defeated.');
     const targetId = typeof msg.id === 'string' && msg.id ? msg.id : resolvePartyTarget(msg).id;
     const live = sessionById(targetId);
     const result = parties.kick(session, targetId);
@@ -518,12 +519,14 @@ export function createSocialRuntime(world, opts = {}) {
   }
 
   function partyPromote(session, msg) {
+    if (session.hp <= 0) throw new SocialError('defeated', 'You cannot change the party while defeated.');
     const targetId = typeof msg.id === 'string' && msg.id ? msg.id : resolvePartyTarget(msg).id;
     const party = parties.promote(session, targetId);
     broadcastParty(party);
   }
 
   function partyLoot(session,msg) {
+    if (session.hp <= 0) throw new SocialError('defeated', 'You cannot change the party while defeated.');
     const party=parties.partyOf(session.id);
     if(!party)throw new SocialError('not_in_party','You are not in a party.');
     if(party.leader!==session.id)throw new SocialError('not_leader','Only the leader can change loot mode.');

@@ -123,6 +123,22 @@ test('overworld combat remains valid across tile labels while isolated realms st
   await assert.rejects(() => g.engine.attack(g.a, 'm1'), /another area/);
 });
 
+test('an arena match does not share its monster or its kill with the ground outside', async () => {
+  const outside = fixture();
+  outside.monster.zone = 'colosseum:m1';
+  outside.a.zone = 'Oakhollow';
+  await assert.rejects(() => outside.engine.attack(outside.a, 'm1'), /another area/);
+
+  const inside = fixture();
+  inside.monster.zone = 'colosseum:m1';
+  inside.a.zone = 'colosseum:m1';
+  inside.b.zone = 'Oakhollow';
+  await inside.engine.attack(inside.a, 'm1');
+  const gold = inside.grants.filter((g) => g.kind === 'gold');
+  assert.equal(gold.length, 1);
+  assert.equal(gold[0].userId, 'ua');
+});
+
 test('party loot always opens a roll box and awards the winning roller once', async () => {
   const f = fixture();
   await f.engine.attack(f.a, 'm1');
