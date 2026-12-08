@@ -1,5 +1,20 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Pending tab-close save (rewind / cheat gate)
+
+Tab close writes a tagged local copy first, then a keepalive upload. The copy is not trusted.
+
+- Tagged with the last accepted cloud `revision` + `savedAt`, its own timestamp, and the build id.
+- Next login: if the cloud record's revision/savedAt differs from that base (another device, or a World 1 logout save), discard and load the cloud hunt. Never upload the local copy.
+- Same base: upload once through `pushEmailHunt` (the normal account-save path). Clear only after that save is accepted.
+- Expired after 24 hours: discard.
+- hunter `account-save` has no expected-revision condition. The client does not invent one. A server-side reject-if-newer check belongs to Dev #2 (#487).
+- #487 no longer rate-limits account saves themselves; this path does not special-case `save_rate_limited`.
+- Tests: `tests/pending-tab-save.test.js` (newer cloud discard, same base upload once, expired discard).
+- World 1 full footnote copy lives on #492, not this branch.
+- Verification: `npm test` 1532/1532, `npm run build` ok. Persistence path only; smoke script not required for this client save gate.
+- Not published.
+
 ## 2026-12-08 UTC — In-app support backend (no UI)
 
 Backend-only Help & Support for the UI developer to adapt. Branch `mg-dev2/in-app-support`. Not applied, not deployed.
