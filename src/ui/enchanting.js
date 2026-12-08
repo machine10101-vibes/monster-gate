@@ -323,6 +323,10 @@ export function mountEnchanting(body, game) {
   };
 
   const disenchant = (gear) => {
+    if (game.player?.dead) {
+      game.hud.toast('You cannot disenchant while defeated.', 1400);
+      return;
+    }
     st.confirm = null;
     const res = game.progress.disenchant(gear.id);
     if (!res) {
@@ -341,6 +345,10 @@ export function mountEnchanting(body, game) {
   };
 
   const apply = (gear, ench) => {
+    if (game.player?.dead) {
+      game.hud.toast('You cannot enchant while defeated.', 1400);
+      return;
+    }
     const res = game.progress.enchantGear(gear.id, ench.id);
     if (!res) {
       game.hud.toast(game.progress.enchantBlock(gear.id, ench.id) || 'That cannot be enchanted.', 2200);
@@ -429,6 +437,10 @@ export function mountEnchantTrainer(body, game, opts = {}) {
   };
 
   const learn = (e) => {
+    if (game.player?.dead) {
+      game.hud.toast('You cannot train while defeated.', 1400);
+      return;
+    }
     if (!game.progress.learnEnchant(e.id)) {
       game.hud.toast(game.progress.learnEnchantBlock(e.id) || 'Not yet.', 1800);
       return;

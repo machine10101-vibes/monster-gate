@@ -359,6 +359,7 @@ export function mountForge(body, game) {
   };
 
   const runQueue = (container, label, count, units, buttons, processOne, onDone) => {
+    if (game.player?.dead) return;
     if (cancelQueue || !count) return;
     cancelQueue = startSmithingQueue({
       container,

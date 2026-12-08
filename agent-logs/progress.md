@@ -1,5 +1,16 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Mechanics still open after the fifth pass
+
+The fifth pass is live as #480.
+
+- A heal, an inspect, a trade, and a stun stay inside one Rift run.
+- A fainted hunter cannot accept a Colosseum ready check, so the arena does not stand them up at full health.
+- On their own screen, a fainted hunter cannot change class, learn or train a skill, raise an attribute or a weapon, respec, equip a skill, wear gear, tame or call a pet, open a body, take its loot, drop a stack, finish a quest conversation, attune a portal, use the hotbar, or open the carving bench.
+- Smithing, forging, fletching, smelting, and carving do not start. Enchanting does not bind, teach, or break down a piece.
+- Verification: `npm test` 1499/1499, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published. The unpublished second pass (#476) and Group Finder (#474) were left as they are.
+
 ## 2026-12-08 UTC — Twenty more mechanics, fifth pass
 
 The previous twenty are live as #479.

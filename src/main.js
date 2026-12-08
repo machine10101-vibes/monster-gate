@@ -2780,6 +2780,7 @@ class Game {
 
   /** Hotbar taps select gear. Potions and philters are drunk on the tap. */
   onHotbar(i) {
+    if (this.player?.dead) return;
     const it = this.items[i];
     if (!it) return;
     if (it.bagRef) {
@@ -2981,6 +2982,7 @@ class Game {
   }
 
   chooseClass(id) {
+    if (this.player?.dead) return false;
     const cur = this.progress.classId;
     if (!CLASSES[id] || cur === id) return false;
     const cost = cur ? 25 : 0;
@@ -2997,6 +2999,7 @@ class Game {
   }
 
   learnSkill(id) {
+    if (this.player?.dead) return false;
     if (!this.progress.learn(id)) return false;
     this.applyGear();
     const skill = SKILLS[id];
@@ -3006,6 +3009,7 @@ class Game {
 
   /** A class trainer teaches a skill for gold. */
   trainSkill(id) {
+    if (this.player?.dead) return false;
     const why = this.progress.trainBlock(id);
     if (why) {
       this.hud.toast(why, 1500);
@@ -3021,6 +3025,7 @@ class Game {
   }
 
   raiseAttr(id) {
+    if (this.player?.dead) return false;
     if (!this.progress.raiseAttr(id)) return false;
     this.applyGear();
     const def = attrDef(this.progress.classId, id);
@@ -3029,6 +3034,7 @@ class Game {
   }
 
   raiseWeapon(id) {
+    if (this.player?.dead) return false;
     if (!this.progress.raiseWeapon(id)) return false;
     this.applyGear();
     const def = weaponDef(this.progress.classId, id);
@@ -3037,6 +3043,7 @@ class Game {
   }
 
   wearPiece(id) {
+    if (this.player?.dead) return false;
     const g = gearById(id);
     if (!g || !this.progress.crafted(id)) return false;
     if (this.progress.storedGear(id)) {
@@ -3065,6 +3072,7 @@ class Game {
   }
 
   equipSkill(slot, id) {
+    if (this.player?.dead) return false;
     if (this.hud?.hotbarLocked) {
       this.hud.toast('Skill buttons are locked in Settings.', 1400);
       return false;
@@ -3075,6 +3083,7 @@ class Game {
   }
 
   respecSkills() {
+    if (this.player?.dead) return false;
     if (!this.progress.classId) return false;
     const learned = Object.keys(this.progress.data.skills.learned).length;
     const attrs = this.progress.data.skills.attrs || {};
@@ -3534,6 +3543,7 @@ class Game {
   }
 
   rightClickBody(x, y) {
+    if (this.player?.dead) return false;
     const c = this.pickBody(x, y);
     if (!c) return false;
     this.openBody(c);
@@ -3541,6 +3551,7 @@ class Game {
   }
 
   openBody(c) {
+    if (this.player?.dead) return;
     const P = this.player?.pos;
     if (!c?.loot?.items?.length || !P) return;
     if (Math.hypot(P.x - c.x, P.z - c.z) > BODY_RANGE) {
@@ -3557,7 +3568,7 @@ class Game {
 
   /** Takes one item (by its index on the body) or everything. On World 1 the server decides: a solo hunter gets it, a party rolls. */
   takeFromBody(c, which) {
-    if (!c?.loot) return;
+    if (this.player?.dead || !c?.loot) return;
     if (c.loot.server) {
       this.mmo?.lootCorpse?.(c.loot.corpseId, which);
       return;
@@ -3802,7 +3813,7 @@ class Game {
 
   /** Toss a bag stack in front of the hunter. Returns false if it could not leave the bag. */
   dropBagItem(spec) {
-    if (!spec || !this.player || !this.started) return false;
+    if (!spec || !this.player || this.player.dead || !this.started) return false;
     if (this.mmo?.groundReady) return this.dropToWorld(spec);
     const n = Math.max(1, spec.n | 0);
     const P = this.player.pos;
@@ -3847,6 +3858,7 @@ class Game {
    * nearby when World 1 tells of it (onGroundItem). If World 1 says no, it comes back.
    */
   dropToWorld(spec) {
+    if (this.player?.dead) return false;
     const n = Math.max(1, spec.n | 0);
     let label = spec.name || 'Item';
     let kind = null;
@@ -4767,7 +4779,7 @@ class Game {
   }
 
   attunePortal(site) {
-    if (!site) return;
+    if (this.player?.dead || !site) return;
     const fresh = this.progress.rememberPortal(site.id);
     this.audio.portal();
     this.fx.burst(site.x, site.y + 1.6, site.z, [0xd6f3ff, 0xffffff, 0x6fd6ff], 14, 2.2, 0.08, 0.45);
@@ -5039,6 +5051,7 @@ class Game {
   }
 
   finishQuestTalk(choiceId) {
+    if (this.player?.dead) return;
     const s = this.talkScript;
     const result = s ? this.journal.finishTalk(s.questId, choiceId) : { ok: false };
     if (result.blocked) {
@@ -5104,6 +5117,7 @@ class Game {
 
   /** The stable master tames a pet for gold. */
   tamePet(id) {
+    if (this.player?.dead) return false;
     const why = this.progress.tameBlock(id);
     if (why) {
       this.hud.toast(why, 1500);
@@ -5118,6 +5132,7 @@ class Game {
   }
 
   setActivePet(id) {
+    if (this.player?.dead) return false;
     if (!this.progress.setActivePet(id)) return false;
     swapActivePet(this);
     this.hud.toast(`${PETS[id].name} will answer Call Pet.`, 1400);
@@ -5824,6 +5839,7 @@ class Game {
   }
 
   openCarve() {
+    if (this.player?.dead) return;
     this.hud.openPanel('carve', this);
     this.hud.panelId = 'carve';
     this.audio.select();

@@ -289,7 +289,7 @@ export function mountFletching(body, game) {
       const lock = pr.craftLock(g);
       const b = button(lock ? bowStatus(pr, g).label : `Make ${g.name}`, { go: !lock, disabled: !!lock });
       b.onclick = () => {
-        if (cancelQueue) return;
+        if (game.player?.dead || cancelQueue) return;
         const before = pr.level('fletching');
         const units = Object.values(g.recipe).reduce((n, a) => n + (a | 0), 0);
         cancelQueue = startSmithingQueue({
