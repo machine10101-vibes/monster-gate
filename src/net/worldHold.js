@@ -490,7 +490,7 @@ export class WorldHold {
     root.setAttribute('tabindex', '-1');
     root.innerHTML = `
       <div class="wh-card mg-frame">
-        <small>World 1</small>
+        <small>${WORLD_FULL.label}</small>
         <p class="wh-title"></p>
         <div class="wh-spin" aria-hidden="true"></div>
         <p class="wh-msg"></p>
@@ -562,7 +562,7 @@ export class WorldHold {
     root.setAttribute('role', 'alert');
     root.innerHTML = `
       <div class="wh-card mg-frame">
-        <small>World 1</small>
+        <small>${WORLD_FULL.label}</small>
         <p class="wh-msg"></p>
         <button type="button" class="start wh-here">${WORLD_FULL.idleHere}</button>
         <p class="wh-foot">${WORLD_FULL.holdFootnote}</p>

@@ -4,8 +4,9 @@
  * FINAL — Brandon approved ALL pending #500 copy (2026-12-08). Queue copy
  * 4:20 AM PT; idle_warning, idle_kick + Rejoin, and the 2-minute hold
  * footnote 4:35 AM PT; idle-kick title You stepped away plus I'm here,
- * In line, The Gate is open!, You're in line. Updating your place…, and
- * Checking for an open spot... (retries automatically) with Try again.
+ * In line, The Gate is open!, You're in line. Updating your place…,
+ * Checking for an open spot... (retries automatically) with Try again,
+ * and the World 1 label.
  */
 
 export const WORLD_FULL_DRAFT = false;
@@ -23,6 +24,8 @@ export function idleKickTitle(
 }
 
 export const WORLD_FULL = {
+  /** Card kicker on the queue / idle / kick screens. */
+  label: 'World 1',
   title: 'The Gate is full',
   body: "You're in line. You'll be let in automatically as soon as a hunter steps out.",
   /** Use when etaMinutes is missing or null. `{position}` is 1-based. */

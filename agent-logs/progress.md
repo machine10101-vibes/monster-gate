@@ -1,5 +1,11 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Queue PR #500: World 1 label is final
+
+- `WORLD_FULL.label` is **World 1** (queue/idle card kicker). Wording unchanged. No draft flag.
+- Copy/flags only. Did not edit `server/`, `PROTOCOL.md`, or `src/net/mmo.js`.
+- Verification: `npm test` **1653/1653**, `npm run build` ok. Not merged.
+
 ## 2026-12-08 UTC — Queue PR #500: Brandon approved ALL pending copy
 
 - Replaces the earlier idle-kick-only correction. All remaining #500 strings are FINAL.

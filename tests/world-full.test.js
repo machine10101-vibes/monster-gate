@@ -72,6 +72,7 @@ function stubView() {
 test('World 1 queue copy is Brandon-approved final, not a draft', () => {
   assert.equal(WORLD_FULL_DRAFT, false);
   assert.equal(WORLD_FULL_APPROVED_BY, 'Brandon');
+  assert.equal(WORLD_FULL.label, 'World 1');
   assert.equal(WORLD_FULL.title, 'The Gate is full');
   assert.equal(WORLD_FULL.body, "You're in line. You'll be let in automatically as soon as a hunter steps out.");
   assert.equal(WORLD_FULL.position, "You're #{position} in line.");
@@ -215,6 +216,7 @@ test('in-game zone_full stays a live-socket toast and is still a wire error', ()
 
 test('the hold card paints Brandon\'s copy and a Play solo control from the content file', () => {
   const holdSrc = src('../src/net/worldHold.js');
+  assert.match(holdSrc, /WORLD_FULL\.label/);
   assert.match(holdSrc, /WORLD_FULL\.retry/);
   assert.match(holdSrc, /WORLD_FULL\.fallbackStatus/);
   assert.match(holdSrc, /WORLD_FULL\.footnote/);

@@ -113,6 +113,7 @@ test('queue_status / queue_admitted / idle_* drive the hold without polling', ()
   assert.equal(WORLD_IDLE_KICK_TITLE_DRAFT, false);
   assert.equal(WORLD_IDLE_KICK_TITLE, 'You stepped away');
   assert.equal(idleKickTitle(), 'You stepped away');
+  assert.equal(WORLD_FULL.label, 'World 1');
   assert.equal(WORLD_FULL.inLine, 'In line');
   assert.equal(WORLD_FULL.idleHere, "I'm here");
   assert.equal(WORLD_FULL.waiting, "You're in line. Updating your place…");
