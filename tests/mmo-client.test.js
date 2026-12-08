@@ -437,19 +437,24 @@ test('a view that throws on waking does not crash the client', async () => {
   client.dispose();
 });
 
-test('name_taken is a fatal distinct error on the view', async () => {
+async function connectClient(token = 'bea') {
   const toasts = [];
   const view = stubView();
   const game = { hud: { toast: (t) => toasts.push(t) }, wallet: { kind: 'account' } };
   const client = new MmoClient(game, view, {
     url: 'ws://world.test',
     WebSocket: FakeSocket,
-    token: 'bea',
+    token,
     guest: false,
     fetch: okFetch(),
   });
   client.connect();
   await new Promise((r) => setTimeout(r, 20));
+  return { client, view, toasts };
+}
+
+test('name_taken is a fatal distinct error on the view', async () => {
+  const { client, view, toasts } = await connectClient();
   client.ws.push({ v: 1, type: 'error', code: 'name_taken', message: 'That hunter name is already taken.' });
   assert.equal(client.fatal, true);
   assert.equal(client.closed, true);
@@ -457,6 +462,40 @@ test('name_taken is a fatal distinct error on the view', async () => {
   assert.ok(err);
   assert.match(err.message, /already taken/i);
   assert.ok(toasts.some((t) => /already taken/i.test(t)));
+});
+
+test('slot_limit is a fatal distinct error on the view', async () => {
+  const { client, view, toasts } = await connectClient();
+  client.ws.push({
+    v: 1,
+    type: 'error',
+    code: 'slot_limit',
+    message: 'This account already holds as many hunters as it can.',
+  });
+  assert.equal(client.fatal, true);
+  assert.equal(client.fatalReason, 'slot_limit');
+  assert.equal(client.closed, true);
+  const err = view.statuses.find((s) => s.status === 'error' && s.code === 'slot_limit');
+  assert.ok(err);
+  assert.match(err.message, /slot/i);
+  assert.ok(toasts.length);
+});
+
+test('name_invalid is a fatal distinct error on the view', async () => {
+  const { client, view, toasts } = await connectClient();
+  client.ws.push({
+    v: 1,
+    type: 'error',
+    code: 'name_invalid',
+    message: 'That hunter name is not allowed.',
+  });
+  assert.equal(client.fatal, true);
+  assert.equal(client.fatalReason, 'name_invalid');
+  assert.equal(client.closed, true);
+  const err = view.statuses.find((s) => s.status === 'error' && s.code === 'name_invalid');
+  assert.ok(err);
+  assert.match(err.message, /2 to 14|not allowed/i);
+  assert.ok(toasts.length);
 });
 
 

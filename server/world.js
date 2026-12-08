@@ -12,8 +12,8 @@ import {
   playerPatch, playerView, quantizedPlayer, readChat, readGather, readHello, readMove, visualOf,
   ProtocolError,
 } from './protocol.js';
-import { PersistErrorCodes } from './persistence/index.js';
-import { characterRecordId } from './persistence/ids.js';
+import { protocolCreateError } from './persistence/index.js';
+import { characterKey } from './persistence/ids.js';
 import { createSocialRuntime } from './social.js';
 import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
@@ -627,22 +627,26 @@ export class World {
       try {
         // A replacement socket must observe the last accepted pose, even when
         // the previous socket's disconnect write was still in flight.
-        // One record per character per account: the account's first character keeps the account's own record, every
-        // other character of the account has a record of its own (see characterRecordId).
+        // MG-SEC-11: list then create with the account UUID (never a hashed record id).
         await this.persist.flush?.(ident.userId);
-        const account = await this.persist.loadCharacter(ident.userId);
-        charId = characterRecordId(ident.userId, ident.name, account?.name);
-        if (!account) row = await this.persist.createCharacter(ident.userId, ident.name, { look: hello.look });
-        else if (charId === ident.userId) row = account;
-        else {
+        const listed = await this.persist.listCharacters(ident.userId);
+        const match = listed.find((c) => characterKey(c.name) === characterKey(ident.name));
+        if (match) {
+          charId = match.userId;
           await this.persist.flush?.(charId);
-          row = await this.persist.loadCharacter(charId);
-          if (!row) row = await this.persist.createCharacter(charId, ident.name, { look: hello.look });
+          row = await this.persist.loadCharacter(charId) || match;
+        } else {
+          row = await this.persist.createCharacter(ident.userId, ident.name, {
+            look: hello.look,
+            class: hello.look?.cls || null,
+          });
+          charId = row.userId;
         }
       } catch (err) {
         if (!slot) {
-          if (err?.code === PersistErrorCodes.NAME_TAKEN) {
-            send(session.ws, errorFrame('name_taken', err.message));
+          const mapped = protocolCreateError(err);
+          if (mapped) {
+            send(session.ws, errorFrame(mapped.code, mapped.message));
             session.ws.close();
             return;
           }

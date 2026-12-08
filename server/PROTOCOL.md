@@ -40,7 +40,7 @@ worldView.setStatus('waking', { secondsLeft, elapsedMs })
 6. If the view has `onRetry(cb)`, the client registers it (once) and starts a fresh wake check when it fires (`secondsLeft` back to 60, `elapsedMs` back to 0).
 7. As soon as `/healthz` returns ok, call `setStatus('connecting')` (or `reconnecting` on a later attempt) and then open the socket. After `welcome`, call `setStatus('online', { online })`. `'online'` is what closes the wake screen.
 
-A `name_taken` error (duplicate hunter name) is fatal. The client calls `setStatus('error', { code: 'name_taken', message })` and does not reconnect.
+A `name_taken`, `name_invalid`, or `slot_limit` error on hello is fatal. The client calls `setStatus('error', { code, message })` and does not reconnect. Copy for those codes lives in `src/content/characterCreate.js`; World 1 still sends a protocol `message` so other clients can show it.
 
 `GET /healthz` sends CORS headers so the live client origins can read the response: `https://monstergate.online`, `http://monstergate.online` (until HTTPS is enforced), `https://www.monstergate.online`, and `https://machine10101-vibes.github.io` (the old Pages URL, which 301s to the custom domain). The WebSocket origin check uses the same list (`ALLOWED_ORIGINS`).
 
@@ -378,7 +378,9 @@ Shared XP and loot (`loot_roll` / `loot_result`, 8% bonus per extra member in-zo
 | `debug` | a `debug` or `unlock` flag was sent. The socket is closed if this arrives before welcome. |
 | `auth` | missing / invalid token; guests are rejected |
 | `persist` | character load / create failed |
-| `name_taken` | the hunter name is already used by another account. Message: "That hunter name is already taken." The socket is closed. |
+| `name_taken` | the hunter name is already used by another account. `{ "v": 1, "type": "error", "code": "name_taken", "message": "That hunter name is already taken." }` The socket is closed. |
+| `slot_limit` | this account already holds as many World 1 hunters as its free + paid slots allow. `{ "v": 1, "type": "error", "code": "slot_limit", "message": "This account already holds as many hunters as it can." }` The socket is closed. |
+| `name_invalid` | the hunter name fails 2–14 letters plus apostrophe / space / hyphen, or is reserved (`admin`, `support`, `gm`, `moderator`), or the class is unknown. `{ "v": 1, "type": "error", "code": "name_invalid", "message": "That hunter name is not allowed." }` The socket is closed. |
 | `rate` | move, chat, or a social action too fast; or too many messages before a successful `hello` (socket then closes with 1008) |
 | `teleport` | move jumped further than 40 units |
 | `chat` | empty / invalid channel |

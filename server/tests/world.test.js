@@ -672,7 +672,42 @@ test('a taken hunter name is rejected with name_taken', async () => {
   b.send(encode('hello', { token: 'bea', name: 'Ann' }));
   await waitUntil(() => msgs.some((m) => m.type === 'error' && m.code === 'name_taken'));
   const err = msgs.find((m) => m.code === 'name_taken');
+  assert.equal(err.type, 'error');
   assert.match(err.message, /already taken/i);
+  await closed;
+  await srv.close();
+});
+
+test('a full account is rejected with slot_limit', async () => {
+  const { openPersistence } = await import('../store.js');
+  const persist = await openPersistence({ memory: true });
+  await persist.createCharacter(ANN, 'Ann');
+  persist.adapter.slotLimit = 1;
+  const srv = await startWorld({ persist });
+  const ws = await open(srv.url);
+  const msgs = [];
+  collect(ws, msgs);
+  const closed = new Promise((resolve) => ws.once('close', resolve));
+  ws.send(encode('hello', { token: 'ann', name: 'Bea' }));
+  await waitUntil(() => msgs.some((m) => m.type === 'error' && m.code === 'slot_limit'));
+  const err = msgs.find((m) => m.code === 'slot_limit');
+  assert.equal(err.type, 'error');
+  assert.match(err.message, /as many hunters as it can/i);
+  await closed;
+  await srv.close();
+});
+
+test('a reserved hunter name is rejected with name_invalid', async () => {
+  const srv = await startWorld();
+  const ws = await open(srv.url);
+  const msgs = [];
+  collect(ws, msgs);
+  const closed = new Promise((resolve) => ws.once('close', resolve));
+  ws.send(encode('hello', { token: 'ann', name: 'admin' }));
+  await waitUntil(() => msgs.some((m) => m.type === 'error' && m.code === 'name_invalid'));
+  const err = msgs.find((m) => m.code === 'name_invalid');
+  assert.equal(err.type, 'error');
+  assert.match(err.message, /reserved|not allowed/i);
   await closed;
   await srv.close();
 });

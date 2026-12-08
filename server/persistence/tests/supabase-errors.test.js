@@ -77,6 +77,8 @@ const blankRow = {
 
 test('index re-exports PersistErrorCodes including NAME_TAKEN and friends codes', () => {
   assert.equal(PublicCodes.NAME_TAKEN, 'name_taken');
+  assert.equal(PublicCodes.SLOT_LIMIT, 'slot_limit');
+  assert.equal(PublicCodes.NAME_INVALID, 'name_invalid');
   assert.equal(PublicCodes.CONFLICT, 'conflict');
   assert.equal(PublicCodes.FRIEND_CAP, 'friend_cap');
   assert.equal(PublicCodes.ALREADY_FRIENDS, 'already_friends');
@@ -101,22 +103,16 @@ test('mapSupabaseError: 23505 on the name index is name_taken, not unavailable',
   assert.equal(down.code, PersistErrorCodes.UNAVAILABLE);
 });
 
-test('supabase adapter create maps duplicate name 23505 to name_taken', async () => {
+test('supabase adapter create maps RPC name_taken', async () => {
   const adapter = createSupabaseAdapter({
-    client: fakeClient({
-      insert: () => ({ data: null, error: NAME_23505 }),
-      select: () => ({ data: null, error: null }),
-    }),
-  });
-  await assert.rejects(() => adapter.create(USER, 'Dara'), isNameTaken);
-});
-
-test('supabase adapter create maps a bare 23505 to name_taken', async () => {
-  const adapter = createSupabaseAdapter({
-    client: fakeClient({
-      insert: () => ({ data: null, error: BARE_23505 }),
-      select: () => ({ data: null, error: null }),
-    }),
+    client: {
+      async rpc() {
+        return { data: { ok: false, error: 'name_taken' }, error: null };
+      },
+      from() {
+        throw new Error('create must not touch the characters table');
+      },
+    },
   });
   await assert.rejects(() => adapter.create(USER, 'Dara'), isNameTaken);
 });
@@ -242,10 +238,11 @@ test('supabase adapter requestFriend maps rpc already_friends', async () => {
 
 test('supabase adapter keeps other DB failures as unavailable', async () => {
   const adapter = createSupabaseAdapter({
-    client: fakeClient({
-      insert: () => ({ data: null, error: { code: '08006', message: 'connection failed' } }),
-      select: () => ({ data: null, error: null }),
-    }),
+    client: {
+      async rpc() {
+        return { data: null, error: { code: '08006', message: 'connection failed' } };
+      },
+    },
   });
   await assert.rejects(
     () => adapter.create(USER, 'Dara'),

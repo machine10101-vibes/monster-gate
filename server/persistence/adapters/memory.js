@@ -1,4 +1,4 @@
-import { alreadyImported, conflict, invalid, nameTaken, notFound } from '../errors.js';
+import { alreadyImported, conflict, invalid, nameTaken, notFound, slotLimit } from '../errors.js';
 import {
   FRIEND_STATUS,
   assertCanAccept,
@@ -14,7 +14,7 @@ import {
   pairKey,
   parseTarget,
 } from '../friends.js';
-import { requireUserId } from '../ids.js';
+import { characterKey, characterRecordId, requireUserId } from '../ids.js';
 import { requireName } from '../names.js';
 import { blankState, characterView, columnsFromState, sanitizeState } from '../schema.js';
 import { createMemoryMarket } from '../market.js';
@@ -108,22 +108,50 @@ export function createMemoryAdapter() {
       return writes;
     },
 
+    /** Tests may set a finite slot cap. Unset = no cap (in-memory tests create freely). */
+    slotLimit: null,
+
     async load(userId) {
       const id = requireUserId(userId);
       const row = rowOf(id);
       return row ? characterView(row) : null;
     },
 
+    async list(accountId) {
+      const id = requireUserId(accountId);
+      const primary = rowOf(id);
+      const out = [];
+      if (primary) out.push(characterView(primary));
+      const primaryName = primary?.name;
+      if (!primaryName) return out;
+      for (const [uid, row] of byUser) {
+        if (uid === id) continue;
+        if (characterKey(row.name) === characterKey(primaryName)) continue;
+        if (uid === characterRecordId(id, row.name, primaryName)) out.push(characterView(row));
+      }
+      return out;
+    },
+
     async create(userId, name, extra = {}) {
-      const id = requireUserId(userId);
-      if (rowOf(id)) throw invalid('This account already has a character.');
+      const account = requireUserId(userId);
       const clean = requireName(name);
+      const primary = rowOf(account);
+      const recordId = characterRecordId(account, clean, primary?.name);
+      const existing = rowOf(recordId);
+      if (existing) return characterView(existing);
+      if (primary && characterKey(primary.name) === characterKey(clean)) return characterView(primary);
       if (names.has(clean.toLowerCase())) throw nameTaken(clean);
+      if (Number.isFinite(this.slotLimit)) {
+        const owned = await this.list(account);
+        if (owned.length >= this.slotLimit) throw slotLimit({ userId: account });
+      }
       const now = new Date().toISOString();
       const state = sanitizeState({ ...blankState(clean, extra.look), ...extra.state, name: clean });
+      const cls = extra.class || extra.classId;
+      if (cls) state.skills = { ...(state.skills || {}), classId: cls };
       const cols = columnsFromState(state);
-      return put(id, {
-        user_id: id,
+      return put(recordId, {
+        user_id: recordId,
         name: cols.name,
         zone: cols.zone,
         x: cols.x,

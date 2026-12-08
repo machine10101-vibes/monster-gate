@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-08 UTC — MG-SEC-11 World 1 character RPC (MG Servers)
+
+- Branch `mg-servers/character-rpc` off latest `main` (no prior remote work on that name). PR against main; not merged. Production not touched. `ALLOW_DEV_TOKENS` not set.
+- World 1 hello lists with `list_characters` and creates with `create_character` using the account UUID only. The Supabase adapter no longer inserts into `public.characters`. Saves/updates of existing rows are unchanged.
+- Protocol hello errors: `{ type: 'error', code: 'slot_limit'|'name_taken'|'name_invalid', message }`. Client hooks in `src/net/mmo.js` were already on main from #494; kept and covered by tests.
+- Verification: `npm test` 1616/1616, `npm run test:persistence` 48/48, `npm run ci:server` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz).
+- Risk: player persistence / security. Human approval before merge. Do not deploy until Brandon confirms the RPC is live.
+
 ## 2026-12-08 UTC — slot_limit copy mentions $3 extra slot
 
 - MG Social draft `slot_limit` is now: "All your character slots are full. Buy an extra slot for $3, or delete a character to make room." Still marked pending Brandon's approval.

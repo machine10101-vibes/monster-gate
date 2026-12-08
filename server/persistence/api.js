@@ -77,6 +77,15 @@ export function createPersistence(options = {}) {
       return remember(await adapter.load(userId));
     },
 
+    async listCharacters(userId) {
+      const id = requireUserId(userId);
+      if (typeof adapter.list === 'function') {
+        return (await adapter.list(id)).map(remember);
+      }
+      const row = await adapter.load(id);
+      return row ? [remember(row)] : [];
+    },
+
     /**
      * Add to a character's goods and XP (each amount is added to what is saved, never written over it) and save
      * at once. `delta` is { goods: { id: n }, xp: { skill: n } }.
