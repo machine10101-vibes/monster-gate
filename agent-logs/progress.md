@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-08 UTC — MG-SEC-11 character create RPC (data side)
+
+- Branch `mg-dev2/char-create-rpc`. Not merged. Migration not applied. Production not touched (`xkytkzspqyqjpjsuscbb` / never `wyvhnchwxzviztthoagi`).
+- Migration `20261208100000_create_character_rpc.sql`: `create_character` / `list_characters` SECURITY DEFINER, execute `service_role` only. Slot cap = free `character_slots.base` (default 1) + paid slots from `character_slots.purchased` and `membership_payments.product = 'slot'`. Names: trim, 2–14 (live client/table, not the ticket's 3–16), charset as roster, reserved admin/support/gm/moderator. Per-account advisory lock. Duplicate `lower(name)` groups are reported in `character_name_duplicate_report`; rows are not deleted.
+- `server/` unchanged (World 1 still inserts). Cutover for MG Servers is in `docs/character-api.md`.
+- Client/edge `nameProblem` now rejects reserved names. Tests: `npm test` 1534/1534, `npm run build` ok, `npm run test:persistence` 41/41 after installing `server/persistence` deps. Smoke not re-run (no movement/combat/village change).
+- Duplicate names in production were not queried (no production access). After Brandon applies the migration, `select * from public.character_name_duplicate_report`. The unique index `characters_name_lower_idx` already exists from 20261115074234, so live duplicates are unlikely.
+
 ## 2026-12-08 UTC — Colosseum team fights
 
 The sixth pass is live as #481.
