@@ -2743,3 +2743,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `npm run test:persistence` 41/41.
   - `npm run build` ok.
   - `node server/scripts/smoke.mjs` ok.
+- Browser (guest hunter, sample record with ±15/−14 bracket deltas): cards read 1v1 Rating 1,001, 2v2 Team Rating 1,030, 3v3 Team Rating 986 — matching the sample; 0 page errors. Not published yet (branch only).
