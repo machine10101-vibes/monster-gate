@@ -79,6 +79,11 @@ export const TYPES = {
   party_loot: 'party_loot',
   party_state: 'party_state',
   whisper: 'whisper',
+  queue_status: 'queue_status',
+  queue_admitted: 'queue_admitted',
+  queue_leave: 'queue_leave',
+  idle_warning: 'idle_warning',
+  idle_kick: 'idle_kick',
 };
 
 export class ProtocolError extends Error {

@@ -41,6 +41,15 @@ Client-only companion to Dev #2 PR #491 (`create_character` RPC, service_role on
 
 Critic (this task's test miss): tests that lock player-facing copy should import `CHARACTER_CREATE_COPY` (or assert the constant key) instead of grepping a source file for the sentence, so MG Social can swap placeholders without a red suite.
 
+## 2026-12-08 UTC — World 1 join queue (MG Servers)
+
+- Branch `mg-servers/join-queue`. Not merged. Cap is `WORLD_MAX_PLAYERS` (default 40). Overflow is a server-owned FIFO queue in `server/queue.js`, not a refuse.
+- Auth + Gate Pass are checked on `hello` before queueing. One spot per account. Disconnect grace `QUEUE_GRACE_MS` (default 120s). Staff via `isStaff(userId)` / `STAFF_USER_IDS` (TODO: `support_staff` with PR #488). Idle kick `IDLE_KICK_MS` (default 15 min) with `idle_warning` ~60s before.
+- Protocol: `queue_status {position, etaMinutes|null}`, `queue_admitted`, `queue_leave`, `idle_warning`, `idle_kick`. `src/net/mmo.js` emits those for the UI branch; no queue screen here.
+- `/healthz` adds `queue` and `maxPlayers`.
+- Verification: `npm test` 1623/1623, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `npm run ci:server` ok.
+- Not published. Do not merge until MG Developer #1's queue screen is ready if that is a gate.
+
 ## 2026-12-08 UTC — World 1 is full screen
 
 - Join-time `zone_full` paints `error`/`zone_full` instead of a toast + offline dispose, so the hold card can show.

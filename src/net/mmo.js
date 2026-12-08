@@ -180,7 +180,35 @@ export class MmoClient {
     this.party = null;
     this.pendingPartyInvite = null;
     this.pvpBoard = null;
+    this.queue = null;
+    this.listeners = new Map();
     this.mountPvpBoard();
+  }
+
+  /** Subscribe to a World 1 frame the UI owns (queue_status, queue_admitted, idle_warning, idle_kick). */
+  on(type, handler) {
+    if (typeof handler !== 'function') return () => {};
+    const set = this.listeners.get(type) || new Set();
+    set.add(handler);
+    this.listeners.set(type, set);
+    return () => set.delete(handler);
+  }
+
+  emit(type, payload) {
+    try { this.view?.onWorldMessage?.(type, payload); } catch { /* view may not handle this yet */ }
+    try { this.game?.onWorldMessage?.(type, payload); } catch { /* game may not handle this yet */ }
+    for (const fn of this.listeners.get(type) || []) {
+      try { fn(payload); } catch { /* subscriber */ }
+    }
+    for (const fn of this.listeners.get('*') || []) {
+      try { fn(type, payload); } catch { /* subscriber */ }
+    }
+  }
+
+  leaveQueue() {
+    if (!this.ws || this.ws.readyState !== 1) return false;
+    this.ws.send(encode(TYPES.queue_leave, {}));
+    return true;
   }
 
   mountPvpBoard() {
@@ -548,6 +576,27 @@ export class MmoClient {
   onFrame(raw) {
     const msg = parseFrame(raw);
     if (!msg) return;
+    if (msg.type === TYPES.queue_status) {
+      this.queue = { position: Number(msg.position) || 0, etaMinutes: msg.etaMinutes == null ? null : Number(msg.etaMinutes) };
+      this.startPing();
+      this.setStatus('queued', this.queue);
+      this.emit(TYPES.queue_status, this.queue);
+      return;
+    }
+    if (msg.type === TYPES.queue_admitted) {
+      this.queue = null;
+      this.emit(TYPES.queue_admitted, msg);
+      this.setStatus('connecting');
+      return;
+    }
+    if (msg.type === TYPES.idle_warning) {
+      this.emit(TYPES.idle_warning, msg);
+      return;
+    }
+    if (msg.type === TYPES.idle_kick) {
+      this.emit(TYPES.idle_kick, msg);
+      return;
+    }
     if (msg.type === 'pvp_queue') {
       if (msg.status === 'queued') this.pvpQueueMode = msg.mode;
       else if (msg.status === 'cancelled' || msg.status === 'matched') { this.pvpQueueMode = null; this.pvpProposalId = null; }
@@ -847,6 +896,7 @@ export class MmoClient {
       syncWorldClock(msg.world_ms);
       this.authRetried = false;
       this.attempt = 0;
+      this.queue = null;
       this.you = msg.you || null;
       // A new session: World 1 tells the ground items in view afresh.
       this.game?.clearGroundItems?.();

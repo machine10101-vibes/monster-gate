@@ -19,6 +19,11 @@ export const TYPES = {
   pong: 'pong',
   error: 'error',
   gather: 'gather',
+  queue_status: 'queue_status',
+  queue_admitted: 'queue_admitted',
+  queue_leave: 'queue_leave',
+  idle_warning: 'idle_warning',
+  idle_kick: 'idle_kick',
 };
 
 export function encode(type, extra = {}) {

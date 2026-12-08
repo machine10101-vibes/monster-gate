@@ -137,6 +137,34 @@ test('MmoClient maps server frames onto worldView and sends move/chat', async ()
   assert.ok(view.statuses.some((s) => s === 'offline' || s?.status === 'offline'));
 });
 
+test('MmoClient emits join-queue and idle-kick events for the UI and can leave the queue', async () => {
+  const view = stubView();
+  const game = { character: { name: 'Ann' }, wallet: { kind: 'account' } };
+  const client = new MmoClient(game, view, {
+    url: 'ws://world.test', WebSocket: FakeSocket, token: 'ann-token', guest: false, fetch: okFetch(),
+  });
+  const events = [];
+  client.on('queue_status', (payload) => events.push(['queue_status', payload]));
+  client.on('queue_admitted', () => events.push(['queue_admitted']));
+  client.on('idle_warning', (payload) => events.push(['idle_warning', payload]));
+  client.on('idle_kick', (payload) => events.push(['idle_kick', payload]));
+  client.connect();
+  await new Promise((r) => setTimeout(r, 20));
+  client.ws.push({ v: 1, type: 'queue_status', position: 2, etaMinutes: 8 });
+  assert.deepEqual(client.queue, { position: 2, etaMinutes: 8 });
+  assert.ok(view.statuses.some((s) => s.status === 'queued' && s.position === 2));
+  assert.equal(client.leaveQueue(), true);
+  assert.equal(parseFrame(client.ws.sent.at(-1)).type, 'queue_leave');
+  client.ws.push({ v: 1, type: 'queue_admitted' });
+  client.ws.push({ v: 1, type: 'idle_warning', inSeconds: 60 });
+  client.ws.push({ v: 1, type: 'idle_kick', reason: 'idle' });
+  assert.equal(events[0][0], 'queue_status');
+  assert.equal(events[1][0], 'queue_admitted');
+  assert.equal(events[2][0], 'idle_warning');
+  assert.equal(events[3][0], 'idle_kick');
+  client.dispose();
+});
+
 test('sendMove includes combo, attack_u, and block so nearby hunters can play the swing', async () => {
   const view = stubView();
   const client = new MmoClient({ character: { name: 'Ann' }, wallet: { kind: 'account' } }, view, {

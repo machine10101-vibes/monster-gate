@@ -88,6 +88,14 @@ Client is leaving. The server also treats a socket close the same way.
 
 A hunter with no frames for 30 s is disconnected.
 
+### queue_leave
+
+Leave the World 1 join queue (server-owned FIFO when `WORLD_MAX_PLAYERS` is full). See [server/PROTOCOL.md](server/PROTOCOL.md).
+
+```json
+{ "v": 1, "type": "queue_leave" }
+```
+
 ## Server → client
 
 ### welcome
@@ -128,6 +136,17 @@ Zone-scoped patch, ~10 Hz, only for hunters in the same `zone`. `remove` is ids 
 
 ```json
 { "v": 1, "type": "pong", "t": 1731500000000 }
+```
+
+### queue_status / queue_admitted / idle_warning / idle_kick
+
+World 1 join-queue and AFK-kick frames. Full shapes live in [server/PROTOCOL.md](server/PROTOCOL.md).
+
+```json
+{ "v": 1, "type": "queue_status", "position": 3, "etaMinutes": 12 }
+{ "v": 1, "type": "queue_admitted" }
+{ "v": 1, "type": "idle_warning", "inSeconds": 60 }
+{ "v": 1, "type": "idle_kick", "reason": "idle" }
 ```
 
 ### error

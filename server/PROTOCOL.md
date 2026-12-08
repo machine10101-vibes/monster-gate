@@ -11,6 +11,7 @@ JSON WebSocket messages for the authoritative World 1 server (`server/`) and the
 | **AOI** | same realm (over / cave) and within **96** world units. Pose broadcasts never go past this radius. |
 | **Deltas** | only changed, quantized fields (`x,z` to 0.1). Clients must merge patches onto the last known player. |
 | **Zone cap** | `ZONE_CAP` (default **150**) hunters per place name. Further joins get `error` `zone_full`. `0` means no cap. |
+| **World cap** | `WORLD_MAX_PLAYERS` (default **40**) concurrent hunters on this process. Further joins are queued, not refused. `0` means no cap. Staff (`STAFF_USER_IDS`) skip the queue and do not occupy a cap slot. |
 | **Auth** | required. A verified Supabase access token on `hello`. Guests are rejected and stay offline / solo. |
 | **Appearance** | `armor`, `held` (from saved `weapon`), and `look` are taken from the character row. Client values are ignored. `debug` / `unlock` flags are rejected (`error` `debug`). |
 
@@ -55,6 +56,56 @@ Guests never get a welcome. The client shows its sign-in window with *"Sign in t
 Local smoke tests may set `ALLOW_DEV_TOKENS=1` and use `dev:<user-uuid>` or `dev:<user-uuid>:Name`. Do not enable this in production.
 
 `userId` is an `auth.users` UUID. One hunter per account for now (the `characters` row is keyed on `user_id`; a slot can be added later without changing this handshake).
+
+Session validity and Gate Pass / membership expiry are checked on `hello` **before** a hunter is queued. An expired or missing membership is `error` `auth` immediately; they never wait in line.
+
+## Join queue
+
+When the world is at `WORLD_MAX_PLAYERS`, an authenticated hunter is placed in a server-owned FIFO queue instead of being refused. One spot per account: a second tab or reconnect reuses that spot and cannot jump ahead or hold two places.
+
+If a queued hunter disconnects, their place is held for `QUEUE_GRACE_MS` (default **120000**). Reconnecting inside that window resumes the same position. After it, the place is dropped and everyone behind moves up. A slot opening (logout, disconnect, idle kick) admits the first **connected** hunter in line automatically.
+
+Staff/support accounts listed in `STAFF_USER_IDS` (comma-separated auth uuids, empty by default) skip the queue and do not count against the cap. `isStaff(userId)` is the single gate; TODO: switch it to a `support_staff` Supabase table (arrives with PR #488).
+
+In-world hunters who send no meaningful input (heartbeats and standing-still `move` frames do not count) for `IDLE_KICK_MS` (default **15 minutes**) are kicked after an `idle_warning` about **60 seconds** before, so a cap slot can free.
+
+The server pushes queue state. Clients must not poll.
+
+### queue_status (server → client)
+
+Pushed when a hunter is queued and whenever their place or estimate changes, at most about once per 5 seconds per client (the first status is immediate). `position` is 1-based. `etaMinutes` is a rolling average of recent slot-open intervals, or `null` when the server cannot estimate yet.
+
+```json
+{ "v": 1, "type": "queue_status", "position": 3, "etaMinutes": 12 }
+{ "v": 1, "type": "queue_status", "position": 1, "etaMinutes": null }
+```
+
+`src/net/mmo.js` emits `queue_status` for UI subscribers and calls `setStatus('queued', { position, etaMinutes })`. It does not draw a queue screen.
+
+### queue_admitted (server → client)
+
+Sent when it is this hunter's turn, immediately before `welcome`.
+
+```json
+{ "v": 1, "type": "queue_admitted" }
+```
+
+### queue_leave (client → server)
+
+Leave the join queue. The socket is then closed. Place is not held.
+
+```json
+{ "v": 1, "type": "queue_leave" }
+```
+
+### idle_warning / idle_kick (server → client)
+
+```json
+{ "v": 1, "type": "idle_warning", "inSeconds": 60 }
+{ "v": 1, "type": "idle_kick", "reason": "idle" }
+```
+
+`GET /healthz` includes `players` (hunters in the world), `queue` (waiting places, including grace holds), and `maxPlayers`. No account ids or names.
 
 ## Reconnect / session resume
 
@@ -435,6 +486,10 @@ Storage: apply `supabase/migrations/20261127124717_gilantre_exchange.sql` then `
 | Tick | 15 Hz near (≤ 32 units); ~4 Hz in the 32–96 ring |
 | AOI | 96 world units, same realm; pose broadcasts do not leave this radius |
 | Zone cap | `ZONE_CAP` default 150 per place name; `0` disables the cap |
+| World cap | `WORLD_MAX_PLAYERS` default 40 concurrent hunters; `0` disables the cap. Overflow is a FIFO join queue. |
+| Queue grace | `QUEUE_GRACE_MS` default 120000; reconnecting inside the window keeps the same place |
+| Idle kick | `IDLE_KICK_MS` default 900000 (15 min) of no meaningful input; `idle_warning` ~60 s before |
+| Staff | `STAFF_USER_IDS` comma-separated uuids; skip the queue and do not occupy a cap slot |
 | Frame | max 8 KiB; larger frames close the socket with 1009 |
 | Pre-auth | 2 messages / s, burst 5, before a successful `hello`; excess is `error` `rate` and close 1008 |
 | Move | 12 messages / s; 16 u/s clamp; 40 u teleport reject (unchanged after auth) |

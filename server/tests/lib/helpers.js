@@ -28,6 +28,7 @@ export async function startWorld(extra = {}) {
     tickMs: extra.tickMs ?? 25,
     memory: true,
     verifyToken: extra.verifyToken || verifyToken,
+    verifyMembership: extra.verifyMembership,
     aoi: extra.aoi,
     aoiNear: extra.aoiNear,
     farHz: extra.farHz,
@@ -43,6 +44,11 @@ export async function startWorld(extra = {}) {
     friendsCap: extra.friendsCap,
     partyMax: extra.partyMax,
     inviteTtl: extra.inviteTtl,
+    maxPlayers: extra.maxPlayers,
+    queueGraceMs: extra.queueGraceMs,
+    idleKickMs: extra.idleKickMs,
+    idleWarningMs: extra.idleWarningMs,
+    queueStatusThrottleMs: extra.queueStatusThrottleMs,
   });
   srv.url = `ws://127.0.0.1:${srv.port}`;
   return srv;

@@ -11,6 +11,17 @@
 - Retry reason: assert `CHARACTER_CREATE_COPY.needClass` in charselect instead of the literal copy.
 - Outcome: `npm test` 1539/1539.
 
+## 2026-12-08 UTC — join queue, iteration 1
+
+- Timestamp: 2026-12-08T12:30Z
+- Task: World 1 player cap + join queue
+- Iteration: 1
+- Attempted approach: integration test passed `verifyMembership` through `startWorld`; unit test throttled queue_status with `now()` starting at 0
+- Exact error: `timeout waiting for error` (expired membership was not refused); throttle test `2 !== 1` sent frames
+- Root cause: `startWorld` did not forward `verifyMembership`, so identify used `verifyActiveMembership` which returns true without `SUPABASE_URL`. `lastStatusAt: 0` was treated as unset in the throttle guard.
+- Retry reason: pass `verifyMembership` from helpers; store `lastStatusAt` as null until the first push
+- Outcome: `server/tests/queue.test.js` and `server/tests/join-queue.test.js` 17/17 pass after the helper and throttle fixes
+
 ## 2026-12-08 UTC — In-app support merge of #487, iteration 1
 
 - Timestamp: 2026-12-08T12:05Z
