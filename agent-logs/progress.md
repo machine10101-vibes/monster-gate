@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Open beta readiness audit (MG Developer #1)
+
+- Wrote `docs/open-beta-readiness.md` from `main` at `f049dbba`. Inventory of combat, spawns, balance, skills, gear, crafting, gathering, enchanting, quests, economy, XP, PvP, map, UI, audio, login/picker, client saves, multiplayer visuals, performance, disconnect, bug-report, a11y, crash log, terms/privacy.
+- Verification on that commit: `npm test -- --test-force-exit` 1510/1510, `npm run build` ok (1.09 s). Server smoke and browser core loop not run (recorded as gaps).
+- Client P0: World 1 still keeps roaming slimes/boars/wraiths/Budge Dragons (`cullLocalOnlineMobs` + sticky `_culledWorld`); 409 saves treated as regression by timestamp; logout clears the refused local hunt without a confirm; `flushCloud` never uses fetch keepalive.
+- Client P1: HP bars off-view, hit FX beyond 45 u, MG-SYS-13/14, MG-UI-53, High-quality default, no ToS/privacy/bug-report, no first-run overlay.
+- Next: prelaunch landing + `PRELAUNCH_GATE` (reuse Gate Pass `{ op: 'redeem' }`), then P0 cull and save PRs. No merge, no publish.
+
 ## 2026-12-08 UTC — MG-UI-54 password reset
 
 - Sign-in has a Forgot password? link. It asks for email and calls `resetPasswordForEmail` with redirect `https://monstergate.online/reset-password`.
