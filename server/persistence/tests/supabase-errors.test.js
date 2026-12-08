@@ -117,19 +117,24 @@ test('supabase adapter create maps RPC name_taken', async () => {
   await assert.rejects(() => adapter.create(USER, 'Dara'), isNameTaken);
 });
 
-test('supabase adapter rename maps name 23505 to name_taken', async () => {
+test('supabase adapter save never writes a client-chosen name', async () => {
   const other = { ...blankRow, user_id: USER_B, name: 'Eden', state: { ...blankRow.state, name: 'Eden' } };
+  let patch;
   const adapter = createSupabaseAdapter({
     client: fakeClient({
       insert: () => ({ data: other, error: null }),
       select: () => ({ data: other, error: null }),
-      update: () => ({ data: null, error: NAME_23505 }),
+      update: (row) => {
+        patch = row;
+        return { data: { ...other, ...row, name: other.name }, error: null };
+      },
     }),
   });
-  await assert.rejects(
-    () => adapter.save(USER_B, { ...other.state, name: 'Dara' }, { expectedVersion: 1 }),
-    isNameTaken,
-  );
+  const saved = await adapter.save(USER_B, { ...other.state, name: 'Dara', gold: 9 }, { expectedVersion: 1 });
+  assert.equal(patch.name, undefined);
+  assert.equal(saved.name, 'Eden');
+  assert.notEqual(patch.state?.name, 'Dara');
+  assert.equal(patch.state?.name, 'Eden');
 });
 
 const FRIEND_23505 = {

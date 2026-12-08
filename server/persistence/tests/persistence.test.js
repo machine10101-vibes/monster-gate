@@ -188,18 +188,34 @@ test('unique names and missing rows', async () => {
   await assert.rejects(() => adapter.create(USER_B, 'Dara'), isNameTaken);
 
   await db.createCharacter(USER_B, 'Eden');
-  await assert.rejects(
-    () => adapter.save(USER_B, { name: 'Dara' }, { expectedVersion: 1 }),
-    isNameTaken,
-  );
-  await assert.rejects(
-    () => db.saveCharacter(USER_B, { name: 'Dara' }, { immediate: true }),
-    isNameTaken,
-  );
+  const afterTaken = await adapter.save(USER_B, { name: 'Dara', gold: 4 }, { expectedVersion: 1 });
+  assert.equal(afterTaken.name, 'Eden');
+  assert.equal(afterTaken.gold, 4);
+  const afterApi = await db.saveCharacter(USER_B, { name: 'Dara', gold: 7 }, { immediate: true });
+  assert.equal(afterApi.name, 'Eden');
+  assert.equal(afterApi.gold, 7);
 
   await assert.rejects(() => db.createCharacter('not-a-uuid', 'Eden'), (err) => err.code === PersistErrorCodes.INVALID);
   const still = await db.loadCharacter(USER_B);
   assert.equal(still.name, 'Eden');
+  await db.close();
+});
+
+test('save never writes a client-chosen name', async () => {
+  const { db, adapter } = persist();
+  await db.createCharacter(USER, 'Arden');
+  const saved = await adapter.save(USER, { name: 'Admin', gold: 9 }, { expectedVersion: 1 });
+  assert.equal(saved.name, 'Arden');
+  assert.equal(saved.gold, 9);
+  const row = await db.loadCharacter(USER);
+  assert.equal(row.name, 'Arden');
+  await db.saveCharacter(USER, { name: 'Bea', gold: 11 }, { immediate: true });
+  assert.equal((await db.loadCharacter(USER)).name, 'Arden');
+  assert.equal((await db.loadCharacter(USER)).gold, 11);
+  await db.saveCharacter(USER, { name: 'Admin', gold: 13 }, { immediate: true });
+  const locked = await db.loadCharacter(USER);
+  assert.equal(locked.name, 'Arden');
+  assert.equal(locked.gold, 13);
   await db.close();
 });
 

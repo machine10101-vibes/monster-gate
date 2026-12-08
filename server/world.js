@@ -580,6 +580,7 @@ export class World {
       token,
       userId: session.userId,
       id: session.id,
+      charId: session.charId || session.userId,
       at: this.now(),
       pose: session.pvpReturnPose
       ? { ...playerView(session), ...session.pvpReturnPose, hp: session.pvpReturnHp ?? session.hp }
@@ -630,26 +631,31 @@ export class World {
         // MG-SEC-11: list then create with the account UUID (never a hashed record id).
         await this.persist.flush?.(ident.userId);
         const listed = await this.persist.listCharacters(ident.userId);
-        const match = listed.find((c) => characterKey(c.name) === characterKey(ident.name));
+        const storedName = slot?.pose?.name;
+        const match = listed.find((c) => {
+          if (slot?.charId && c.userId === slot.charId) return true;
+          return characterKey(c.name) === characterKey(storedName || ident.name);
+        });
         if (match) {
           charId = match.userId;
           await this.persist.flush?.(charId);
           row = await this.persist.loadCharacter(charId) || match;
-        } else {
+        } else if (!slot) {
           row = await this.persist.createCharacter(ident.userId, ident.name, {
             look: hello.look,
             class: hello.look?.cls || null,
           });
           charId = row.userId;
         }
+        // Resume never creates from hello.name: load the resume slot / listed row instead.
       } catch (err) {
+        const mapped = protocolCreateError(err);
+        if (mapped) {
+          send(session.ws, errorFrame(mapped.code, mapped.message));
+          session.ws.close();
+          return;
+        }
         if (!slot) {
-          const mapped = protocolCreateError(err);
-          if (mapped) {
-            send(session.ws, errorFrame(mapped.code, mapped.message));
-            session.ws.close();
-            return;
-          }
           send(session.ws, errorFrame('persist', err.message || 'Could not load your hunter.'));
           session.ws.close();
           return;
@@ -684,7 +690,7 @@ export class World {
     const appear = appearanceFromState(row?.state);
     const gear = row ? appear : { look: pose.look, armor: pose.armor || {}, weapon: pose.weapon ?? null, held: pose.held || 'blade' };
     Object.assign(session, {
-      name: ident.name || pose.name,
+      name: (slot ? (row?.name || slot.pose?.name) : (row?.name || ident.name)) || pose.name,
       x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw,
       move: pose.move ?? 0, anim: pose.anim ?? 0,
       held: gear.held || 'blade',

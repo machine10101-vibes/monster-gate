@@ -17,6 +17,15 @@ test('World 1 hello lists then creates with the account UUID, never a hashed id 
   assert.doesNotMatch(adapterSrc, /\.from\('characters'\)[\s\S]{0,160}\.insert\(/);
 });
 
+test('hello create errors are not skipped for a resume token, and resume never uses hello.name', () => {
+  assert.doesNotMatch(worldSrc, /if \(!slot\) \{\s*const mapped = protocolCreateError/);
+  assert.match(worldSrc, /const mapped = protocolCreateError\(err\);\s*if \(mapped\)/);
+  assert.match(worldSrc, /else if \(!slot\) \{/);
+  assert.match(worldSrc, /slot \? \(row\?\.name \|\| slot\.pose\?\.name\)/);
+  assert.match(adapterSrc, /const keptName = current\.name/);
+  assert.doesNotMatch(adapterSrc, /const patch = \{\s*name: cols\.name/);
+});
+
 test('protocol documents slot_limit, name_taken and name_invalid hello errors', () => {
   assert.match(protocolSrc, /"code": "slot_limit"/);
   assert.match(protocolSrc, /"code": "name_taken"/);

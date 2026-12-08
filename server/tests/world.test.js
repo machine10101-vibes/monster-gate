@@ -712,6 +712,105 @@ test('a reserved hunter name is rejected with name_invalid', async () => {
   await srv.close();
 });
 
+test('resume with a reserved name keeps the stored hunter name', async () => {
+  const srv = await startWorld();
+  const a = await open(srv.url);
+  const welcome = await hello(a, 'ann', { name: 'Ann' });
+  a.close();
+  await waitUntil(() => !srv.world.byUser.has(ANN));
+  const b = await open(srv.url);
+  const msgs = [];
+  collect(b, msgs);
+  b.send(encode('hello', { token: 'ann', name: 'Admin', resume: welcome.resumeToken }));
+  await waitUntil(() => msgs.some((m) => m.type === 'welcome'));
+  const resumed = msgs.find((m) => m.type === 'welcome');
+  assert.equal(resumed.resumed, true);
+  assert.equal(resumed.you.name, 'Ann');
+  assert.equal(srv.world.byUser.get(ANN).name, 'Ann');
+  assert.ok(!msgs.some((m) => m.type === 'error'));
+  b.close();
+  await srv.close();
+});
+
+test('resume with another player\'s taken name keeps the stored hunter name', async () => {
+  const srv = await startWorld();
+  const a = await open(srv.url);
+  const welcome = await hello(a, 'ann', { name: 'Ann' });
+  const bea = await open(srv.url);
+  await hello(bea, 'bea', { name: 'Bea' });
+  a.close();
+  await waitUntil(() => !srv.world.byUser.has(ANN));
+  const b = await open(srv.url);
+  const msgs = [];
+  collect(b, msgs);
+  b.send(encode('hello', { token: 'ann', name: 'Bea', resume: welcome.resumeToken }));
+  await waitUntil(() => msgs.some((m) => m.type === 'welcome'));
+  const resumed = msgs.find((m) => m.type === 'welcome');
+  assert.equal(resumed.resumed, true);
+  assert.equal(resumed.you.name, 'Ann');
+  assert.equal(srv.world.byUser.get(ANN).name, 'Ann');
+  assert.equal(srv.world.byUser.get(BEA).name, 'Bea');
+  assert.ok(!msgs.some((m) => m.type === 'error' && m.code === 'name_taken'));
+  b.close();
+  bea.close();
+  await srv.close();
+});
+
+test('resume keeps the stored hunter name, not hello.name', async () => {
+  const srv = await startWorld();
+  const a = await open(srv.url);
+  const welcome = await hello(a, 'ann', { name: 'Ann' });
+  a.close();
+  await waitUntil(() => !srv.world.byUser.has(ANN));
+  const b = await open(srv.url);
+  const resumed = await hello(b, 'ann', { name: 'Zed', resume: welcome.resumeToken });
+  assert.equal(resumed.resumed, true);
+  assert.equal(resumed.you.name, 'Ann');
+  assert.equal(srv.world.byUser.get(ANN).name, 'Ann');
+  const listed = await srv.persist.listCharacters(ANN);
+  assert.equal(listed.length, 1);
+  assert.equal(listed[0].name, 'Ann');
+  b.close();
+  await srv.close();
+});
+
+test('create errors still close the socket when a resume token is present', async () => {
+  const srv = await startWorld();
+  const a = await open(srv.url);
+  const welcome = await hello(a, 'ann', { name: 'Ann' });
+  a.close();
+  await waitUntil(() => !srv.world.byUser.has(ANN));
+  srv.persist.listCharacters = async () => {
+    const err = new Error('That hunter name is already taken.');
+    err.code = 'name_taken';
+    throw err;
+  };
+  const b = await open(srv.url);
+  const msgs = [];
+  collect(b, msgs);
+  const closed = new Promise((resolve) => b.once('close', resolve));
+  b.send(encode('hello', { token: 'ann', name: 'Ann', resume: welcome.resumeToken }));
+  await waitUntil(() => msgs.some((m) => m.type === 'error' && m.code === 'name_taken'));
+  const err = msgs.find((m) => m.code === 'name_taken');
+  assert.equal(err.type, 'error');
+  await closed;
+  b.close();
+  await srv.close();
+});
+
+test('save never writes a client-chosen hunter name from the session', async () => {
+  const srv = await startWorld();
+  const ws = await open(srv.url);
+  await hello(ws, 'ann', { name: 'Ann' });
+  const session = srv.world.byUser.get(ANN);
+  session.name = 'Admin';
+  await srv.world.saveAll();
+  const row = await srv.persist.loadCharacter(ANN);
+  assert.equal(row.name, 'Ann');
+  ws.close();
+  await srv.close();
+});
+
 test('pre-auth messages are rate-limited and then close with 1008', async () => {
   const srv = await startWorld();
   const ws = await open(srv.url);

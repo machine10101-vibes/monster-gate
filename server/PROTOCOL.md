@@ -60,6 +60,8 @@ Local smoke tests may set `ALLOW_DEV_TOKENS=1` and use `dev:<user-uuid>` or `dev
 
 `welcome` includes `resumeToken`. On a dropped socket the client reconnects with backoff and sends the same token on `hello` as `resume` (or `resumeToken`). If the token is still valid (60 s after disconnect, same account) the server restores the hunter id and last pose and sets `resumed: true`. A second connection for the same account kicks the older socket.
 
+A resume token does not skip `slot_limit`, `name_taken`, or `name_invalid`: those still send the error frame and close the socket. On resume the hunter's display name is the stored character name (resume slot or `list_characters` row), never `hello.name`. Character names are immutable after create; saves do not write `session.name` onto `characters.name`.
+
 ## Player
 
 Used on `snapshot`, `delta.upsert`, and as the body of `move`:
@@ -378,9 +380,9 @@ Shared XP and loot (`loot_roll` / `loot_result`, 8% bonus per extra member in-zo
 | `debug` | a `debug` or `unlock` flag was sent. The socket is closed if this arrives before welcome. |
 | `auth` | missing / invalid token; guests are rejected |
 | `persist` | character load / create failed |
-| `name_taken` | the hunter name is already used by another account. `{ "v": 1, "type": "error", "code": "name_taken", "message": "That hunter name is already taken." }` The socket is closed. |
-| `slot_limit` | this account already holds as many World 1 hunters as its free + paid slots allow. `{ "v": 1, "type": "error", "code": "slot_limit", "message": "This account already holds as many hunters as it can." }` The socket is closed. |
-| `name_invalid` | the hunter name fails 2–14 letters plus apostrophe / space / hyphen, or is reserved (`admin`, `support`, `gm`, `moderator`), or the class is unknown. `{ "v": 1, "type": "error", "code": "name_invalid", "message": "That hunter name is not allowed." }` The socket is closed. |
+| `name_taken` | the hunter name is already used by another account. `{ "v": 1, "type": "error", "code": "name_taken", "message": "That hunter name is already taken." }` The socket is closed, including when a resume token is present. |
+| `slot_limit` | this account already holds as many World 1 hunters as its free + paid slots allow. `{ "v": 1, "type": "error", "code": "slot_limit", "message": "This account already holds as many hunters as it can." }` The socket is closed, including when a resume token is present. |
+| `name_invalid` | the hunter name fails 2–14 letters plus apostrophe / space / hyphen, or is reserved (`admin`, `support`, `gm`, `moderator`), or the class is unknown. `{ "v": 1, "type": "error", "code": "name_invalid", "message": "That hunter name is not allowed." }` The socket is closed, including when a resume token is present. |
 | `rate` | move, chat, or a social action too fast; or too many messages before a successful `hello` (socket then closes with 1008) |
 | `teleport` | move jumped further than 40 units |
 | `chat` | empty / invalid channel |

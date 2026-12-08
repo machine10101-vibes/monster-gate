@@ -93,11 +93,11 @@ export function createSupabaseAdapter({ url, serviceRoleKey, client } = {}) {
       if (!current) throw notFound(id);
       if (expectedVersion != null && current.version !== expectedVersion) throw conflict(current);
 
-      const nextState = sanitizeState({ ...current.state, ...state, name: state.name || current.name });
+      const keptName = current.name;
+      const nextState = sanitizeState({ ...current.state, ...state, name: keptName });
       if (importedAt) nextState.importedAt = Date.parse(importedAt) || Date.now();
       const cols = columnsFromState(nextState);
       const patch = {
-        name: cols.name,
         zone: cols.zone,
         x: cols.x,
         y: cols.y,
@@ -114,7 +114,7 @@ export function createSupabaseAdapter({ url, serviceRoleKey, client } = {}) {
       let query = db.from('characters').update(patch).eq('user_id', id);
       if (expectedVersion != null) query = query.eq('version', expectedVersion);
       const { data, error } = await query.select('*').maybeSingle();
-      if (error) throw wrap(error, { name: cols.name, userId: id });
+      if (error) throw wrap(error, { name: keptName, userId: id });
       if (!data) {
         const latest = await this.load(id);
         if (!latest) throw notFound(id);

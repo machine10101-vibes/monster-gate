@@ -1,5 +1,12 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Hold merge #499: resume-name spoofing
+
+- Security review: hello ignored `slot_limit` / `name_taken` / `name_invalid` when a resume token was present (`if (!slot)`), then set `session.name` from client `hello.name`. A reconnect could appear as Admin or another player's name.
+- Fix: always emit those create errors and close, even with a resume token. Resume loads the slot / `list_characters` row and never creates from `hello.name`. Display name is `row.name` or `slot.pose.name`, never `hello.name`. Saves omit `session.name`; adapters keep the stored `characters.name` (immutable after create).
+- Tests: resume + reserved name, resume + taken name, resume keeps stored name, create errors still close with resume, save never writes a client-chosen name.
+- Verification: `npm test` 1622/1622, `npm run test:persistence` 49/49, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not merged until CI is green.
+
 ## 2026-12-08 UTC — MG-SEC-11 World 1 character RPC (MG Servers)
 
 - Branch `mg-servers/character-rpc` off latest `main` (no prior remote work on that name). PR against main; not merged. Production not touched. `ALLOW_DEV_TOKENS` not set.

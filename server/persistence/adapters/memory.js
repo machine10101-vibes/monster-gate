@@ -172,17 +172,14 @@ export function createMemoryAdapter() {
       const row = rowOf(id);
       if (!row) throw notFound(id);
       if (expectedVersion != null && row.version !== expectedVersion) throw conflict(characterView(row));
-      const nextState = sanitizeState({ ...row.state, ...state, name: state.name || row.name });
+      const keptName = row.name;
+      const nextState = sanitizeState({ ...row.state, ...state, name: keptName });
       if (importedAt) nextState.importedAt = Date.parse(importedAt) || Date.now();
-      if (nextState.name.toLowerCase() !== row.name.toLowerCase()) {
-        const owner = names.get(nextState.name.toLowerCase());
-        if (owner && owner !== id) throw nameTaken(nextState.name);
-      }
       const cols = columnsFromState(nextState);
       const now = new Date().toISOString();
       return put(id, {
         ...row,
-        name: cols.name,
+        name: keptName,
         zone: cols.zone,
         x: cols.x,
         y: cols.y,
