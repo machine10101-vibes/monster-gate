@@ -82,10 +82,11 @@ test('World 1 queue copy is Brandon-approved final, not a draft', () => {
   assert.equal(WORLD_FULL.admit, 'The Gate is open. Entering World 1...');
   assert.equal(WORLD_FULL.idleHere, "I'm here");
   assert.equal(WORLD_FULL.waiting, "You're in line. Updating your place…");
+  assert.equal(WORLD_FULL.inLine, 'In line');
   assert.equal(WORLD_FULL.tabAdmit, 'The Gate is open!');
   assert.equal(WORLD_FULL.fallbackStatus, 'Checking for an open spot... (retries automatically)');
   assert.equal(WORLD_FULL.retry, 'Try again');
-  assert.equal(worldModeLabel(STATUS.queued), 'In line');
+  assert.equal(worldModeLabel(STATUS.queued), WORLD_FULL.inLine);
   assert.equal(WORLD_FULL.playSolo, 'Play solo for now');
   assert.match(src('../src/content/worldFull.js'), /FINAL/);
 });

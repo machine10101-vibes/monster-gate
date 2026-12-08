@@ -1,9 +1,11 @@
 /**
  * World 1 capacity / join-queue screen. MG Social owns this copy.
  *
- * FINAL — Brandon approved 2026-12-08 (queue copy 4:20 AM PT; idle_warning,
- * idle_kick + Rejoin, and the 2-minute hold footnote 4:35 AM PT; idle-kick
- * title and remaining queue strings later the same day).
+ * FINAL — Brandon approved ALL pending #500 copy (2026-12-08). Queue copy
+ * 4:20 AM PT; idle_warning, idle_kick + Rejoin, and the 2-minute hold
+ * footnote 4:35 AM PT; idle-kick title You stepped away plus I'm here,
+ * In line, The Gate is open!, You're in line. Updating your place…, and
+ * Checking for an open spot... (retries automatically) with Try again.
  */
 
 export const WORLD_FULL_DRAFT = false;
@@ -34,6 +36,8 @@ export const WORLD_FULL = {
   footnote: 'Keep this tab open to hold your place. Your Gate Pass runs to its expiry date either way. Waiting doesn\'t use extra time.',
   holdFootnote: 'If you get disconnected, we hold your spot for 2 minutes.',
   admit: 'The Gate is open. Entering World 1...',
+  /** HUD pill while queued. */
+  inLine: 'In line',
   tabAdmit: 'The Gate is open!',
   otherTab: "You're waiting in another tab",
   idleWarning: "Still there, hunter? You'll be sent back to the Gate in {seconds} seconds unless you move or tap anything.",

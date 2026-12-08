@@ -22,6 +22,7 @@
 
 import { lookOptions, cleanName as rosterCleanName, nameProblem } from '../systems/roster.js';
 import { CHARACTER_CREATE_COPY, characterCreateServerMessage } from '../content/characterCreate.js';
+import { WORLD_FULL } from '../content/worldFull.js';
 import { mountChatResize } from '../ui/chatResize.js';
 import { decorateFrame } from '../ui/theme.js';
 import { applyWeaponCursor } from '../ui/weaponCursor.js';
@@ -127,7 +128,7 @@ export function worldModeLabel(status, auth = false) {
   if (status === STATUS.connecting) return 'Connecting';
   if (status === STATUS.waking) return 'Waking';
   if (status === STATUS.reconnecting) return 'Reconnecting';
-  if (status === STATUS.queued) return 'In line';
+  if (status === STATUS.queued) return WORLD_FULL.inLine;
   if (status === STATUS.error && auth) return 'Sign in';
   return 'Offline';
 }

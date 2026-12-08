@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Queue PR #500: Brandon approved ALL pending copy
+
+- Replaces the earlier idle-kick-only correction. All remaining #500 strings are FINAL.
+- `WORLD_IDLE_KICK_TITLE_DRAFT = false`; idle-kick title is **You stepped away**.
+- Wording unchanged. `WORLD_FULL.inLine` is **In line** (HUD pill). Also final: **I'm here**, **The Gate is open!**, **You're in line. Updating your place…**, **Checking for an open spot... (retries automatically)** + **Try again**.
+- Copy/flags only. Did not edit `server/`, `PROTOCOL.md`, or `src/net/mmo.js`.
+- Verification: `npm test` **1653/1653**, `npm run build` ok. Not merged.
+
 ## 2026-12-08 UTC — Queue PR #500: Brandon approved remaining copy
 
 - `WORLD_IDLE_KICK_TITLE_DRAFT = false`; idle-kick title is **You stepped away**.

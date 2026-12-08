@@ -113,6 +113,12 @@ test('queue_status / queue_admitted / idle_* drive the hold without polling', ()
   assert.equal(WORLD_IDLE_KICK_TITLE_DRAFT, false);
   assert.equal(WORLD_IDLE_KICK_TITLE, 'You stepped away');
   assert.equal(idleKickTitle(), 'You stepped away');
+  assert.equal(WORLD_FULL.inLine, 'In line');
+  assert.equal(WORLD_FULL.idleHere, "I'm here");
+  assert.equal(WORLD_FULL.waiting, "You're in line. Updating your place…");
+  assert.equal(WORLD_FULL.tabAdmit, 'The Gate is open!');
+  assert.equal(WORLD_FULL.fallbackStatus, 'Checking for an open spot... (retries automatically)');
+  assert.equal(WORLD_FULL.retry, 'Try again');
   assert.equal(kicked.title, WORLD_IDLE_KICK_TITLE);
   assert.notEqual(kicked.title, WORLD_FULL.title);
 });
