@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const charselect = readFileSync(new URL('../src/ui/charselect.js', import.meta.url), 'utf8');
 const camp = readFileSync(new URL('../src/world/camp.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../play/index.html', import.meta.url), 'utf8');
 
 test('mobile character creation exposes a working centered minimize control', () => {
   assert.match(html, /id="cs-form-minimize"/);

@@ -92,7 +92,7 @@ test('parseCloudJson ignores junk and service-role keys', () => {
 test('account copy, Retry, and Vite bake stay wired', () => {
   const account = src('../src/wallet/account.js');
   const main = src('../src/main.js');
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const vite = src('../vite.config.js');
   assert.match(account, /CLOUD_UNAVAILABLE/);
   assert.equal(CLOUD_UNAVAILABLE, "Couldn't reach the account service. Check your connection and try again.");

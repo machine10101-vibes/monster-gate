@@ -2152,7 +2152,7 @@ class Game {
   }
 
   syncPublishedBuild() {
-    const href = new URL('version.json', location.href);
+    const href = new URL('version.json', new URL(import.meta.env.BASE_URL || '/', location.origin));
     href.searchParams.set('t', String(Date.now()));
     fetch(href.toString(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       const remote = String(v?.build || '').trim();

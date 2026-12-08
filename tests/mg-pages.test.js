@@ -46,7 +46,7 @@ test('gh-pages build stamps origin/main, not the deploy-branch SHA', () => {
 });
 
 test('Pages index.html cache-busts the build tag via version.json', () => {
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const vite = src('../vite.config.js');
   const main = src('../src/main.js');
   assert.match(html, /Cache-Control" content="no-cache, no-store, must-revalidate"/);
@@ -82,7 +82,7 @@ test('Pages index.html cache-busts the build tag via version.json', () => {
 
 test('MG-SYS-10: stamping index.html leaves the version.json guard and fetch intact', async () => {
   const stamp = 'deadbee';
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const naive = html.replaceAll('__MG_BUILD__', stamp);
   assert.doesNotMatch(naive, /mine === 'deadbee'/);
   assert.match(naive, /'__MG_' \+ 'BUILD__'/);
@@ -125,7 +125,7 @@ test('MG-SYS-10: stamping index.html leaves the version.json guard and fetch int
 
 test('MG-SYS-11: a stale ?mgb= does not replace again; title shows a wait notice', async () => {
   const stamp = 'oldsha1';
-  const html = stampIndexHtml(src('../index.html'), stamp);
+  const html = stampIndexHtml(src('../play/index.html'), stamp);
   const boot = html.match(/<script>\s*(\(function \(\) \{[\s\S]*?\}\)\(\);)/)?.[1];
   assert.ok(boot, 'inline boot script');
 
@@ -174,7 +174,7 @@ test('MG-SYS-11: a stale ?mgb= does not replace again; title shows a wait notice
 
 test('MG-SYS-11: first mismatch without ?mgb= still does one cache-bust replace', async () => {
   const stamp = 'oldsha1';
-  const html = stampIndexHtml(src('../index.html'), stamp);
+  const html = stampIndexHtml(src('../play/index.html'), stamp);
   const boot = html.match(/<script>\s*(\(function \(\) \{[\s\S]*?\}\)\(\);)/)?.[1];
   let replaced = null;
   const sandbox = {
@@ -202,4 +202,17 @@ test('MG-SYS-11: first mismatch without ?mgb= still does one cache-bust replace'
   runInContext(boot, ctx);
   ctx.__mgApplyBuildReload('newsha2');
   assert.match(String(replaced), /[?&]mgb=newsha2/);
+});
+
+test('Pages publishes a root landing and a /play/ game entry', () => {
+  const vite = src('../vite.config.js');
+  const landing = src('../index.html');
+  const game = src('../play/index.html');
+  const pages = src('../.github/workflows/publish-pages.yml');
+  assert.match(vite, /resolve\(rootDir, 'play\/index\.html'\)/);
+  assert.match(pages, /test -f "\$publish_dir\/play\/index\.html"/);
+  assert.match(pages, /test -f "\$publish_dir\/version\.json"/);
+  assert.doesNotMatch(landing, /id="game"/);
+  assert.match(game, /id="game"/);
+  assert.match(game, /fetch\('\/version\.json\?t='/);
 });

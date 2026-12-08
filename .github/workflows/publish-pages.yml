@@ -61,6 +61,12 @@ jobs:
           # Tester previews must not publish under the production domain.
           test ! -e "$publish_dir/landing-portal-preview"
 
+          test -f "$publish_dir/index.html"
+          test -f "$publish_dir/play/index.html"
+          test -f "$publish_dir/version.json"
+          ! grep -q 'id="game"' "$publish_dir/index.html"
+          grep -q 'id="game"' "$publish_dir/play/index.html"
+
           test -f "$publish_dir/CNAME"
           test "$(tr -d '\r\n' < "$publish_dir/CNAME")" = "monstergate.online"
           test -f "$publish_dir/.nojekyll"

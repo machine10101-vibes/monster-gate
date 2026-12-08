@@ -1,8 +1,8 @@
 {
   "name": "Monster Gate",
   "short_name": "Monster Gate",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/play/",
+  "scope": "/",
   "display": "fullscreen",
   "orientation": "any",
   "background_color": "#070308",
