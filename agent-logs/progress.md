@@ -2567,3 +2567,12 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `node server/scripts/smoke.mjs` ok.
   - Browser (Playwright on the dev server, guest hunter with a sample record set client-side): the gear tabs read Character*/…/Skills/PvP; the PvP tab showed the record table, rating 1,238 with "62 to rank C", and the three cards with correct weekly numbers; no page errors.
 - Pet tab browser check: pending at commit time (see the next entry).
+- Pet tab browser check (after commit 301d32f5), with the guest hunter set to ranger and owning Wolf and Boar:
+  - Tab row: Character/Inventory/Stats/Talent Tree/Skills/PvP/Pet.
+  - The Pet tab showed Grey Wolf "Resting · use Call Pet", Pounce "Needs your pet out", and the roster Wolf Active / Boar Make active / Cheetah locked.
+  - Clicking Defensive lit it.
+  - The Skills tab opened "Skill & Spell Book".
+  - With the class set to warrior, the row had no Pet tab.
+  - 0 page errors.
+- Screenshots: `agent-logs/char-tabs-shots/`.
+- Not checked: a live World 1 match updating the tab (covered by the server test), a phone layout, and a pet that is out.
