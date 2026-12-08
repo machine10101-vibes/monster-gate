@@ -15,3 +15,16 @@ export const ITEMS = [
   { id: 'wand', icon: 'wand', name: 'Ash Wand', kind: 'ranged', style: 'wand', spell: true, proj: 'bolt', dmg: 8, dur: 0.34, stam: 4, held: 'wand', desc: 'A quick focus for spells.' },
   { id: 'tome', icon: 'tome', name: 'Field Tome', kind: 'ranged', style: 'tome', spell: true, proj: 'bolt', dmg: 10, dur: 0.56, stam: 5, held: 'tome', desc: 'A traveling spell book.' },
 ];
+
+/**
+ * Starter tools no hunter actually owns: nothing in a save says they were ever earned, so the hotbar
+ * leaves their slots empty. A hotbar slot is only linked to a real item: the equipped weapon (slot 0,
+ * the plain Hunter Blade until one is worn), counted potions, or gear and goods pinned from the bag.
+ */
+export const UNOWNED_STARTER = new Set(['pick', 'axe', 'hammer', 'bow', 'stone', 'torch', 'dual', 'crossbow', 'wand', 'tome']);
+
+/** The hotbar a hunter starts from: same length as ITEMS (saved layouts stay valid), unowned tools emptied. */
+export function startingHotbar() {
+  const empty = ITEMS.find((i) => i.id === 'empty');
+  return ITEMS.map((i) => ({ ...(UNOWNED_STARTER.has(i.id) ? empty : i) }));
+}

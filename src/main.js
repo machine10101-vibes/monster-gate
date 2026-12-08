@@ -41,6 +41,7 @@ import { exchangeAreaName } from './world/exchange.js';
 import { attachSocial } from './social/index.js';
 import { createAmbient } from './entities/ambient.js';
 import { HUD, ITEMS, POTION_SHOP } from './ui/hud.js';
+import { UNOWNED_STARTER, startingHotbar } from './data/items.js';
 import {
   campSearch,
   consumeWorldAuth,
@@ -372,7 +373,7 @@ class Game {
     // The Gate hunt ladder: how many hunts are done (0-6). It is not Hunter rank, which is PvP-only (pvpRank).
     this.huntStep = 0;
     this.quest = { text: 'Slay 5 Gate monsters', n: 0, total: 5 };
-    this.baseItems = ITEMS.map((i) => ({ ...i }));
+    this.baseItems = startingHotbar();
     this.items = this.baseItems.slice();
     this.progress = new Progress();
     // Mirror what this hunter uses, sells or drops onto World 1, so the Exchange never sells what is gone.
@@ -825,7 +826,7 @@ class Game {
     this.journal?.rebind();
     this.bounties?.rebind();
     this.gold = this.progress.gold;
-    this.baseItems = ITEMS.map((i) => ({ ...i }));
+    this.baseItems = startingHotbar();
     this.items = this.baseItems.slice();
     for (const it of this.items) if (it.kind === 'use' && this.progress.hasStock(it.id)) it.count = this.progress.stock(it.id);
     this.applyGear(true);
@@ -2949,6 +2950,8 @@ class Game {
     const restored = saved.map((ref, i) => {
       if (!ref || typeof ref.id !== 'string') return defaults[i];
       if (ref.equipped) return defaults.find(it => it._equippedWeapon) || defaults[i];
+      // A starter tool saved on an old layout is not owned: its slot stays empty, never another item's copy.
+      if (!ref.bagRef && UNOWNED_STARTER.has(ref.id)) return { ...ITEMS[7] };
       const base = defaults.find(it => it.id === ref.id);
       if (base && !ref.bagRef) return base;
       if (!ref.bagRef && ref.id === 'blade') return { ...ITEMS[0] };
