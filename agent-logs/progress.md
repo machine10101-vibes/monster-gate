@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-09 UTC — High graphics stays on
+
+- A crashed or refreshed boot no longer drops the preset to Low. The next launch uses the player's saved choice, or High when they have not chosen one.
+- Frame time no longer shrinks the render scale. Settings is the only switch. The landing tour still forces High.
+- A deliberate Low or Medium choice is still saved and used on the next launch.
+- Merged current main, which had brought the frame-time scale drop back for non-tour play. That drop is removed again.
+- Verified after the merge: `npm test` 1734/1734, `npm run build`, `node server/scripts/smoke.mjs`. Publishing.
+
 ## 2026-12-09 UTC — Published the build number only in the Game Menu (#542)
 
 - Owner approved "Merge and publish". PR #542 squash-merged to `main` as `cd7536ea` after `test-and-build`, `verify` and `verify-xp-persistence` passed (branch updated with `main` first; the log conflicts kept both sides).
