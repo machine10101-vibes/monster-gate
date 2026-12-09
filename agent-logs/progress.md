@@ -3513,3 +3513,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - bar at 8 → 15% while downloading;
     - then "Shaping the land" … "Painting the final touches" 85%, "Waking the villagers" 95%, ready at 52 s;
     - no 100% before ready, never backwards, and the intro clip request was aborted.
+- Published:
+  - PR #549 (stuck loader, old landing removed) merged as e7aadb9a; Pages run succeeded.
+  - PR #550 (bar keeps moving) merged as 72afc3dc; Pages run succeeded, and gh-pages 1714ec5e contains the new play/index.html.
+  - No server code changed, so World 1 was not redeployed.
+  - monstergate.online itself cannot be reached from the container, so the live domain was not loaded here.
