@@ -3434,3 +3434,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - #338 and #314: drafts.
   - #510, #506, #505, #502, #501, #476, #474, #462, #460, #459: conflicts in game code with newer work on main (src/main.js, server/world.js, index.html, admin, hud). Some may already be covered: #502 by the landing High-quality work, #505 by #537.
   - #251, #144, #131, #110, #108, #107, #104, #101, #100, #60, #21: Nov PRs whose conflicts span much of the codebase; most of their features are already in main in newer form.
+- 2026-12-09 deploy after triage: Pages published from main 522a0f1 (#545, #546); World 1 production verification passed. Render had not auto-deployed the merges, so a deploy of 522a0f1 was triggered by API (dep-dccm9quq1p3s738lqtpg); it went live at 14:27 UTC with #463's server/world.js change.
