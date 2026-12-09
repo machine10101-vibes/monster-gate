@@ -3499,3 +3499,17 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - Pixel 7 forced failure: stuck loader with both buttons, no poster (screenshot checked).
     - Pixel 7 normal run: the screenshot timed out at 30 s while the tour rendered in swiftshader (a known container limit), so the phone's live tour was not confirmed here.
   - Full `npm test` after the test updates: 1735/1735.
+
+## 2026-12-09 UTC — Landing loader bar keeps moving (follow-up to PR #549)
+- Owner: "The landing page loading bar is still not progressing". Cause in failures.md.
+- Changes:
+  - play/index.html: in the tour frame, the intro clip's source is removed and its download aborted.
+  - src/main.js: in the tour frame the loading screen is skipped (no wait for the clip); the frame posts 0.08 when the code arrives; progress messages carry the phase text; world build is capped at 0.9.
+  - src/site/tour.js: a creeping fill that never goes backwards; the phase text is shown; the watchdog is 120 s for the first word and 90 s after.
+  - src/site/site.css: a compositor shine on the bar; a shorter width transition.
+- Verification:
+  - `npm test` 1737/1737 (after the mg-boot assertion update; the 3 landing/boot files 56/56 after the CSS tweak); `cd server && npm test` 206/206; `npm run build` ok; smoke ok; quest-check exit 0.
+  - Throttled Chromium probe (4 Mbit/s, 150 ms latency) on dist:
+    - bar at 8 → 15% while downloading;
+    - then "Shaping the land" … "Painting the final touches" 85%, "Waking the villagers" 95%, ready at 52 s;
+    - no 100% before ready, never backwards, and the intro clip request was aborted.

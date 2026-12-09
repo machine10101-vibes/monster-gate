@@ -6,8 +6,13 @@
  */
 
 export const TOUR_SRC = '/play/?embed=tour';
-/** No word from the frame (progress or ready) for this long counts as a stall. */
-export const TOUR_STALL_MS = 60000;
+/** Before the frame's first word the game code is still downloading: a slow phone network gets this long. */
+export const TOUR_FIRST_WORD_MS = 120000;
+/** After that, no word from the frame (progress or ready) for this long counts as a stall. */
+export const TOUR_STALL_MS = 90000;
+/** Between the game's own milestones the bar creeps on by itself, never past the next milestone's reach. */
+export const TOUR_CREEP_AHEAD = 0.14;
+export const TOUR_CREEP_MS = 200;
 /** Reloads of the frame before the loader offers its buttons. */
 export const TOUR_RETRIES = 2;
 
@@ -21,7 +26,9 @@ export function mountTour(root, {
   onLive,
   onStuck,
   stallMs = TOUR_STALL_MS,
+  firstWordMs = TOUR_FIRST_WORD_MS,
   retries = TOUR_RETRIES,
+  creepMs = TOUR_CREEP_MS,
 } = {}) {
   const hero = root?.getElementById?.('hero');
   const stage = root?.getElementById?.('hero-stage');
@@ -46,14 +53,31 @@ export function mountTour(root, {
   const title = loader.querySelector('b');
   const note = loader.querySelector('small');
   const actions = loader.querySelector('.hero-tour-actions');
-  const setFill = (p) => { if (fill) fill.style.width = `${Math.round(Math.max(0.04, Math.min(1, p)) * 100)}%`; };
-  setFill(0.04);
+  // `reported` is the game's own progress (it only moves forward); `shown` creeps toward a little past it, so the
+  // bar never sits still while the game downloads or builds a big piece of the world.
+  let reported = 0.04;
+  let shown = 0.04;
+  let heard = false;
+  let creep = null;
+  const paint = () => { if (fill) fill.style.width = `${(Math.max(0.04, Math.min(1, shown)) * 100).toFixed(1)}%`; };
+  const setFill = (p) => {
+    reported = Math.max(reported, Math.min(1, p));
+    shown = Math.max(shown, reported);
+    paint();
+  };
+  const resetFill = () => { reported = 0.04; shown = 0.04; paint(); };
+  const tick = () => {
+    if (live) return;
+    const cap = Math.min(0.97, reported + TOUR_CREEP_AHEAD);
+    if (shown < cap) { shown += (cap - shown) * 0.025; paint(); }
+  };
+  paint();
   hero.classList.add('tour-loading');
   root.documentElement?.classList?.add('tour-pending');
 
   const arm = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => fail(), stallMs);
+    timer = setTimeout(() => fail(), heard ? stallMs : firstWordMs);
   };
 
   const dropFrame = () => {
@@ -64,6 +88,7 @@ export function mountTour(root, {
 
   const showStuck = () => {
     clearTimeout(timer);
+    clearInterval(creep);
     dropFrame();
     hero.classList.add('tour-stuck');
     if (title) title.textContent = 'The Gate is not opening';
@@ -80,7 +105,10 @@ export function mountTour(root, {
     if (title) title.textContent = 'Opening the Gate';
     if (note) note.textContent = attempt ? 'Retrying the 3D tour' : 'Loading the 3D tour';
     if (actions) actions.hidden = true;
-    setFill(0.04);
+    heard = false;
+    resetFill();
+    clearInterval(creep);
+    creep = setInterval(tick, creepMs);
     frame = root.createElement('iframe');
     frame.id = 'hero-tour';
     frame.className = 'hero-tour';
@@ -107,13 +135,17 @@ export function mountTour(root, {
     const type = e.data?.type;
     if (type === 'mg-tour-ready') {
       clearTimeout(timer);
+      clearInterval(creep);
       live = true;
+      setFill(1);
       frame.classList.add('is-ready');
       hero.classList.add('has-tour');
       hero.classList.remove('tour-loading');
       onLive?.();
     } else if (type === 'mg-tour-progress') {
+      heard = true;
       setFill(Number(e.data.p) || 0);
+      if (note && typeof e.data.t === 'string' && e.data.t) note.textContent = e.data.t.slice(0, 60);
       if (!live) arm();
     } else if (type === 'mg-tour-failed') {
       fail();
@@ -143,6 +175,7 @@ export function mountTour(root, {
   const stop = () => {
     stopped = true;
     clearTimeout(timer);
+    clearInterval(creep);
     io?.disconnect?.();
     win.removeEventListener('message', onMessage);
   };

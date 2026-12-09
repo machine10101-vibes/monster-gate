@@ -549,7 +549,13 @@ html.tour-pending .hero.has-tour .hero-loadgate { opacity: 0; }
 }
 .hero-tour-load b { font: 400 clamp(0.8rem, 2.6vw, 1.1rem) 'Press Start 2P', monospace; letter-spacing: 0.12em; text-transform: uppercase; }
 .hero-tour-load i { display: block; width: 100%; height: 12px; border: 2px solid #3a2a22; background: rgba(7, 3, 8, 0.8); box-shadow: 0 0 0 2px #000; }
-.hero-tour-load u { display: block; height: 100%; width: 4%; background: linear-gradient(180deg, #ff6a55, #b01a1a); box-shadow: 0 0 12px #ff3b3b; transition: width 0.4s ease; }
+.hero-tour-load u { display: block; height: 100%; width: 4%; background: linear-gradient(180deg, #ff6a55, #b01a1a); box-shadow: 0 0 12px #ff3b3b; transition: width 0.15s linear; }
+/* A shine sweeps the bar on the compositor, so it visibly moves even while the game builds the world on the page's thread. */
+.hero-tour-load i { overflow: hidden; }
+.hero-tour-load u { position: relative; overflow: hidden; }
+.hero-tour-load u::after { content: ''; position: absolute; inset: 0; width: 60px; background: linear-gradient(90deg, transparent, rgba(255, 236, 200, 0.55), transparent); animation: tour-shine 1.3s linear infinite; will-change: transform; }
+@keyframes tour-shine { from { transform: translateX(-60px); } to { transform: translateX(340px); } }
+@media (prefers-reduced-motion: reduce) { .hero-tour-load u::after { animation-duration: 3s; } }
 .hero-tour-load small { font-size: 0.7rem; letter-spacing: 0.1em; opacity: 0.85; }
 .hero:not(.tour-loading) .hero-tour-load { opacity: 0; }
 .hero.tour-stuck .hero-tour-load { pointer-events: auto; }
