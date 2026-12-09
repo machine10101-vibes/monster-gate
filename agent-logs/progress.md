@@ -3218,3 +3218,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Pending owner approval:
   - Apply the slot migration first, because the database rejects 5.00 slot quotes until then.
   - Then deploy `membership`, then merge to publish the site.
+
+## 2026-12-09 — $5 character slots and dragon icon: live
+
+- Migration `slot_price_5` applied to production (slot quotes may be $3.00 or $5.00, so older open $3 quotes still settle).
+- `membership` edge function deployed as v27 from origin/main fb74e3be (verify_jwt false). All 7 deployed files byte-match `git show origin/main:` (index.ts, deno.json, payChains, referrals, hunterNames, cors, dbTimeout).
+- PR #528 merged (fb74e3be). The checks test-and-build, verify, verify-xp-persistence, World 1 production verification, and Build and publish GitHub Pages all passed. gh-pages 10906a04 publishes fb74e3be, and its index.html uses `favicon.ico?v=dragon1`.
+- Supabase Preview check failed. It also failed on the previous 3 main commits, so the failure is pre-existing and unrelated.
+- Not verified: a real $5 slot quote or payment, and the new icon in a live browser. monstergate.online cannot be reached from this container because the proxy refuses it.
