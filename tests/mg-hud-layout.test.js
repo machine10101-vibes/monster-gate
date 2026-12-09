@@ -69,7 +69,6 @@ test('MG-UI-52 phone landscape packs the menu into two columns that fit 390px', 
   const theme = src('../src/ui/theme.css');
   assert.match(theme, /flex-wrap:\s*wrap-reverse/);
   assert.match(theme, /--menu-cols:\s*2/);
-  assert.match(theme, /\.build-id \{[\s\S]*top:\s*calc\(8px \+ var\(--safe-t\) \+ 78px\)/);
 });
 
 test('HUD rects do not collide at 844x390, 390x844, 1280x800, 1920x1080', () => {

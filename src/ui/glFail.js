@@ -192,15 +192,6 @@ function paintPanel(panel, opts = {}, doc = null) {
     if (!btn.textContent || btn.textContent === GL_FAIL_TRYING) btn.textContent = opts.retryLabel || GL_FAIL_RETRY;
     btn.disabled = false;
   }
-  const build = String(opts.buildId || BUILD_ID || 'dev');
-  const buildEl = q(panel, doc, '.gl-fail-build', '#gl-fail-build');
-  if (buildEl) {
-    buildEl.textContent = build;
-    buildEl.hidden = false;
-  }
-  const pageBuild = doc?.getElementById?.('build-id')
-    || (typeof document !== 'undefined' ? document.getElementById?.('build-id') : null);
-  if (pageBuild && !pageBuild.textContent) pageBuild.textContent = build;
   const status = q(panel, doc, '.gl-fail-status', '#gl-fail-status');
   if (status && !opts.keepStatus) {
     status.textContent = '';
@@ -320,22 +311,16 @@ function ensurePanel(doc, loading, opts = {}) {
   btn.type = 'button';
   btn.className = 'start';
   btn.textContent = opts.retryLabel || GL_FAIL_RETRY;
-  const build = make('p');
-  build.id = 'gl-fail-build';
-  build.className = 'gl-fail-build';
-  build.textContent = String(opts.buildId ?? BUILD_ID ?? 'dev');
   card.appendChild(heading);
   card.appendChild(list);
   card.appendChild(status);
   card.appendChild(btn);
-  card.appendChild(build);
   panel.appendChild(card);
   panel.querySelector = (sel) => {
     if (sel === '.gl-fail-title' || sel === 'h1') return heading;
     if (sel === 'ul') return list;
     if (sel === '#gl-fail-retry' || sel === 'button') return btn;
     if (sel === '.gl-fail-status' || sel === '#gl-fail-status') return status;
-    if (sel === '.gl-fail-build' || sel === '#gl-fail-build') return build;
     return null;
   };
   (loading || doc.body || doc.documentElement)?.appendChild?.(panel);

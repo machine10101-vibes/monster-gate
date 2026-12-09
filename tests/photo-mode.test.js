@@ -30,7 +30,6 @@ test('H toggles photo mode and the HUD chrome hides', () => {
   assert.match(input, /\.actionFor\(e\.code\)/);
   assert.match(theme, /body\.photo-mode #hud/);
   assert.match(theme, /body\.photo-mode #nameplates/);
-  assert.match(theme, /body\.photo-mode #build-id/);
   assert.match(theme, /body\.photo-mode #banner/);
   assert.match(src('src/engine/fx.js'), /this\.photoMode \? 0/);
   assert.match(html, /data-panel="stats"/);
