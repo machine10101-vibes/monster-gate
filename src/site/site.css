@@ -1,0 +1,718 @@
+:root {
+  --bg: #070308;
+  --ink: #f4e6c8;
+  --muted: #cbb89a;
+  --gold: #d2a756;
+  --ember: #ff3a1a;
+  --card: rgba(18, 8, 12, 0.72);
+  --line: rgba(210, 167, 86, 0.35);
+}
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Pixelify Sans", "Trebuchet MS", sans-serif;
+}
+
+body.site {
+  min-height: 100dvh;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.hero {
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  align-items: end;
+  overflow: hidden;
+}
+
+.hero-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #050206;
+}
+
+.hero-gate-link {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 43%;
+  width: clamp(220px, 33vmin, 430px);
+  aspect-ratio: .78;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border-radius: 49% 49% 10% 10%;
+  color: #fff5dd;
+  text-decoration: none;
+  outline: 0;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.hero-gate-link::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: inherit;
+  background: radial-gradient(ellipse, rgba(255, 135, 44, .13), rgba(119, 22, 157, .08) 48%, transparent 72%);
+  box-shadow: 0 0 46px rgba(255, 65, 23, .2);
+  transition: transform .28s ease, filter .28s ease, box-shadow .28s ease;
+}
+
+.gate-enter-copy {
+  position: relative;
+  top: 9%;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  align-items: center;
+  padding: 12px 15px 10px;
+  border: 1px solid rgba(237, 200, 116, .56);
+  border-radius: 3px;
+  background: rgba(13, 4, 14, .48);
+  backdrop-filter: blur(7px);
+  text-align: center;
+  text-shadow: 0 2px 6px #000, 0 0 14px rgba(255, 69, 28, .7);
+  box-shadow: 0 0 28px rgba(255, 50, 22, .2);
+  transition: transform .25s ease, background .25s ease;
+}
+
+.gate-enter-copy b {
+  font-family: "Press Start 2P", "Courier New", monospace;
+  font-size: clamp(.55rem, 1.2vw, .82rem);
+  letter-spacing: .08em;
+}
+
+.gate-enter-copy small {
+  color: #e5c99a;
+  font-size: .82rem;
+  letter-spacing: .06em;
+}
+
+.hero-gate-link:hover::before,
+.hero-gate-link:focus-visible::before {
+  transform: scale(1.09);
+  filter: brightness(1.45);
+  box-shadow: 0 0 80px rgba(255, 62, 22, .46), 0 0 120px rgba(174, 48, 255, .2);
+}
+
+.hero-gate-link:hover .gate-enter-copy,
+.hero-gate-link:focus-visible .gate-enter-copy {
+  transform: scale(1.07);
+  background: rgba(34, 8, 35, .68);
+}
+
+.hero-gate-link:focus-visible {
+  box-shadow: 0 0 0 3px #fff2c8;
+}
+
+.hero-poster,
+.hero-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hero-stage.is-live .hero-poster { opacity: 0.22; }
+.hero-stage.is-poster .hero-poster { opacity: 1; }
+.hero-stage.is-poster .hero-canvas { display: none; }
+
+.hero-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 40%, transparent 18%, rgba(7, 3, 8, 0.55) 58%, #070308 92%),
+    linear-gradient(180deg, rgba(7, 3, 8, 0.2), rgba(7, 3, 8, 0.92));
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 1;
+  padding: clamp(16px, 4vw, 48px);
+  padding-bottom: max(28px, env(safe-area-inset-bottom));
+  max-width: 650px;
+}
+
+.badge {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  color: var(--gold);
+  letter-spacing: 0.12em;
+  font-size: 0.72rem;
+  background: rgba(7, 3, 8, 0.55);
+}
+
+.hero-copy h1 {
+  margin: 0 0 12px;
+  font-family: "Press Start 2P", "Courier New", monospace;
+  font-size: clamp(1.05rem, 4.6vw, 2.35rem);
+  line-height: 1.45;
+  text-wrap: balance;
+  text-shadow: 0 0 24px rgba(255, 58, 26, 0.45);
+}
+
+.tagline {
+  margin: 0 0 22px;
+  color: var(--muted);
+  font-size: clamp(1rem, 2.4vw, 1.25rem);
+  max-width: 36rem;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 12px 22px;
+  border: 1px solid var(--gold);
+  color: #14060a;
+  background: linear-gradient(#edc874, #d2a756);
+  text-decoration: none;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 0 24px rgba(210, 167, 86, 0.35);
+}
+
+.btn.ghost {
+  color: var(--ink);
+  background: rgba(7, 3, 8, 0.6);
+  box-shadow: none;
+}
+
+.btn.play {
+  font-size: 1.05rem;
+  min-width: min(100%, 240px);
+}
+
+.play-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.band {
+  padding: clamp(36px, 7vw, 88px) clamp(16px, 5vw, 48px);
+  border-top: 1px solid rgba(210, 167, 86, 0.14);
+}
+
+.band-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.band h2 {
+  margin: 0 0 14px;
+  font-family: "Press Start 2P", "Courier New", monospace;
+  font-size: clamp(0.85rem, 2.4vw, 1.15rem);
+  line-height: 1.5;
+  color: var(--gold);
+}
+
+.band p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.12rem;
+  max-width: 42rem;
+  line-height: 1.55;
+}
+
+.band.alt { background: rgba(20, 8, 12, 0.55); }
+
+.split {
+  display: grid;
+  gap: 22px;
+}
+
+@media (min-width: 860px) {
+  .split {
+    grid-template-columns: 1.1fr 0.9fr;
+    align-items: center;
+  }
+}
+
+.shot {
+  margin: 0;
+  border: 1px solid var(--line);
+  background: #11070a;
+  overflow: hidden;
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.shot figcaption {
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.placeholder {
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  background:
+    linear-gradient(135deg, rgba(210, 167, 86, 0.08), transparent 40%),
+    #11070a;
+}
+
+.countdown {
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 58, 26, 0.16), transparent 55%), #090406;
+}
+
+.timer {
+  display: flex;
+  justify-content: center;
+  gap: clamp(10px, 3vw, 28px);
+  margin: 22px 0 12px;
+  flex-wrap: wrap;
+}
+
+.timer b {
+  display: block;
+  font-family: "Press Start 2P", "Courier New", monospace;
+  font-size: clamp(1.3rem, 5vw, 2.4rem);
+  color: var(--ink);
+}
+
+.timer span {
+  display: block;
+  margin-top: 8px;
+  color: var(--gold);
+  letter-spacing: 0.12em;
+  font-size: 0.75rem;
+}
+
+.trailer-slot {
+  position: relative;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  background: #11070a;
+}
+
+.trailer-slot img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  filter: saturate(0.9);
+}
+
+.trailer-label {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 6px 10px;
+  background: rgba(7, 3, 8, 0.72);
+  border: 1px solid var(--line);
+  color: var(--gold);
+  font-size: 0.85rem;
+}
+
+.gallery {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 700px) {
+  .gallery { grid-template-columns: 1fr 1fr; }
+}
+
+@media (min-width: 1100px) {
+  .gallery { grid-template-columns: 1fr 1fr 1fr; }
+}
+
+.small {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.play-band {
+  text-align: center;
+}
+
+.play-band .btn.play {
+  font-size: 1.2rem;
+  min-width: min(100%, 320px);
+}
+
+.faq details {
+  border-top: 1px solid rgba(210, 167, 86, 0.18);
+  padding: 14px 0;
+}
+
+.faq summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.faq details p {
+  margin: 10px 0 0;
+}
+
+.site-footer {
+  padding: 28px 16px 48px;
+  text-align: center;
+  color: var(--muted);
+  border-top: 1px solid rgba(210, 167, 86, 0.14);
+}
+
+.site-footer nav {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.site-footer a {
+  color: var(--gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-stage.is-poster .hero-poster { filter: none; }
+}
+
+@media (max-width: 420px) {
+  .hero-actions .btn { width: 100%; }
+  .hero-gate-link {
+    top: 39%;
+    width: min(74vw, 330px);
+  }
+  .hero-copy {
+    padding-top: 58vh;
+  }
+  .gate-enter-copy {
+    top: 5%;
+  }
+}
+
+
+/* The 3D tour (src/site/tour.js): a frame of the game fills the hero once it is ready. */
+.hero-tour {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s ease;
+  background: #050206;
+}
+.hero-tour.is-ready { opacity: 1; pointer-events: auto; }
+/* The tour brings its own title, beta seal and Enter button; the hero's copy stays for search and readers. */
+.hero.has-tour .hero-vignette,
+.hero.has-tour .hero-gate-link { display: none; }
+.hero.has-tour .hero-copy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* While the tour loads the hero is dark: the still poster and its copy are never shown first. */
+html.tour-pending .hero-poster,
+html.tour-pending .hero-vignette,
+html.tour-pending .hero-gate-link,
+.hero.has-tour .hero-poster { visibility: hidden; }
+html.tour-pending .hero-copy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+html.tour-pending .hero-tour-load { top: 82%; padding: 14px 18px; background: rgba(7, 3, 8, 0.7); box-shadow: 0 0 0 2px #000, 0 0 30px rgba(0, 0, 0, 0.8); }
+
+/*
+ * The giant Gate behind the loader (index.html .hero-loadgate): a render of the game's own Gate, straight on,
+ * with nothing but black around it. The Gate itself holds still. A red light behind it pulses: as it rises the
+ * Gate's outline shows against it and the shadow over the stone lifts, so the Gate is seen at the light's peak
+ * and lost in the dark between. The whirlpool in the opening (the game's rift shader, rendered flat) turns all
+ * the time, two layers against each other as in the game, and is lit with the rest.
+ */
+.hero-loadgate { display: none; }
+html.tour-pending .hero-loadgate {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #000;
+  transition: opacity 0.8s ease;
+}
+html.tour-pending .hero.has-tour .hero-loadgate { opacity: 0; }
+.hero-loadgate-art {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: min(96vh, 128vw);
+  width: min(96dvh, 128vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  isolation: isolate;
+}
+.hero-loadgate-art > * { position: absolute; }
+.hero-loadgate-stone { inset: 0; display: block; width: 100%; height: 100%; }
+/* The light behind the Gate. */
+.hero-loadgate-light {
+  left: 50%;
+  top: 48%;
+  width: 150%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(255, 70, 40, 0.95), rgba(230, 32, 20, 0.7) 34%, rgba(150, 10, 10, 0.28) 58%, transparent 74%);
+  opacity: 0;
+  animation: lg-light 3.4s ease-in-out infinite;
+}
+/* Darkness over the stone (shaped by the Gate image), lifted as the light peaks. */
+.hero-loadgate-shade {
+  inset: 0;
+  background: #000;
+  -webkit-mask: url('/site/gate-shade.png') center / 100% 100% no-repeat;
+  mask: url('/site/gate-shade.png') center / 100% 100% no-repeat;
+  animation: lg-shade 3.4s ease-in-out infinite;
+}
+/* The whirlpool: only inside the arch opening. */
+.hero-loadgate-rift {
+  inset: 0;
+  overflow: hidden;
+  -webkit-mask: url('/site/gate-opening.png') center / 100% 100% no-repeat;
+  mask: url('/site/gate-opening.png') center / 100% 100% no-repeat;
+  opacity: 0;
+  animation: lg-light 3.4s ease-in-out infinite;
+}
+.hero-loadgate-swirl {
+  position: absolute;
+  left: 49.785%;
+  top: 55.763%;
+  width: 84.611%;
+  height: auto;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  animation: lg-spin 7s linear infinite reverse;
+}
+.hero-loadgate-swirl.back {
+  opacity: 0.55;
+  mix-blend-mode: screen;
+  animation: lg-spin 9s linear infinite;
+}
+@keyframes lg-light { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes lg-shade { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
+@keyframes lg-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-loadgate-light, .hero-loadgate-rift { animation: none; opacity: 0.8; }
+  .hero-loadgate-shade { animation: none; opacity: 0.3; }
+  .hero-loadgate-swirl, .hero-loadgate-swirl.back { animation: none; }
+}
+
+.hero-tour-load {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 14%;
+  transform: translate(-50%, -50%);
+  width: min(78vw, 340px);
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  text-align: center;
+  color: #fff5dd;
+  text-shadow: 0 2px 0 #000;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+.hero-tour-load b { font: 400 clamp(0.8rem, 2.6vw, 1.1rem) 'Press Start 2P', monospace; letter-spacing: 0.12em; text-transform: uppercase; }
+.hero-tour-load i { display: block; width: 100%; height: 12px; border: 2px solid #3a2a22; background: rgba(7, 3, 8, 0.8); box-shadow: 0 0 0 2px #000; }
+.hero-tour-load u { display: block; height: 100%; width: 4%; background: linear-gradient(180deg, #ff6a55, #b01a1a); box-shadow: 0 0 12px #ff3b3b; transition: width 0.4s ease; }
+.hero-tour-load small { font-size: 0.7rem; letter-spacing: 0.1em; opacity: 0.85; }
+.hero:not(.tour-loading) .hero-tour-load { opacity: 0; }
+
+/* Cryptocurrency we accept: one coin flashes at a time (CSS only), with the full list below. */
+.crypto { text-align: center; }
+.crypto p, .play-band p { margin-inline: auto; }
+.crypto .band-inner { display: grid; justify-items: center; }
+.crypto-note { margin: 6px 0 0; font-size: 0.92rem; }
+.crypto-note a { color: var(--gold); text-decoration: none; border-bottom: 1px dotted var(--line); }
+.crypto-note a:hover { color: var(--ink); }
+.coin-stage {
+  position: relative;
+  width: 168px;
+  height: 196px;
+  margin: 18px auto 6px;
+}
+.coin-stage .coin {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  opacity: 0;
+  transform: scale(0.82);
+  animation: coin-flash 8s ease-in-out infinite;
+}
+.coin-stage .coin img {
+  width: 144px;
+  height: 144px;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 18px rgba(255, 58, 26, 0.45)) drop-shadow(0 0 4px rgba(210, 167, 86, 0.6));
+}
+.coin-stage .coin-klv img { border-radius: 26px; }
+.coin-stage figcaption {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+.coin-stage .coin-cro { animation-delay: -6s; }
+.coin-stage .coin-sol { animation-delay: -4s; }
+.coin-stage .coin-dash { animation-delay: -2s; }
+@keyframes coin-flash {
+  0% { opacity: 0; transform: scale(0.82); }
+  5% { opacity: 1; transform: scale(1.04); }
+  10% { transform: scale(1); }
+  22% { opacity: 1; transform: scale(1); }
+  25% { opacity: 0; transform: scale(0.9); }
+  100% { opacity: 0; transform: scale(0.9); }
+}
+.coin-row {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 26px;
+}
+.coin-row li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+.coin-row img { width: 40px; height: 40px; border-radius: 50%; }
+.coin-row .coin-klv img { border-radius: 9px; }
+.coin-row b { color: var(--gold); font-weight: 600; letter-spacing: 0.06em; }
+@media (prefers-reduced-motion: reduce) {
+  .coin-stage { display: none; }
+}
+
+/*
+ * The launch offers, over the tour (the tour frame takes every touch, so the sections below it cannot be reached by
+ * swiping on a phone): the free Gate Pass and the coins we take. No box behind them: plain text with a dark edge
+ * so it reads over the scene, and all four logos under "Crypto integrated".
+ */
+.hero-promo {
+  position: absolute;
+  z-index: 6;
+  display: grid;
+  gap: 6px;
+  max-width: calc(100vw - 20px);
+  pointer-events: none;
+}
+html.tour-pending .hero:not(.has-tour) .hero-promo { visibility: hidden; }
+.hero-promo a {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  padding: 0;
+  color: var(--ink);
+  text-decoration: none;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  text-shadow: 0 1px 0 #000, 0 0 4px #000, 0 0 9px #000, 0 0 18px rgba(0, 0, 0, 0.9);
+}
+.hero-promo a:hover b, .hero-promo a:focus-visible b { color: #fff2c8; }
+.hero-promo b {
+  white-space: nowrap;
+  font-family: 'Press Start 2P', monospace;
+  font-weight: normal;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
+  color: var(--gold);
+}
+.promo-pass span { color: var(--ink); }
+.promo-coins { display: inline-flex; gap: 7px; }
+.promo-coins img {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  filter: drop-shadow(0 1px 2px #000) drop-shadow(0 0 4px rgba(0, 0, 0, 0.8));
+}
+.promo-coins img[alt="Klever"] { border-radius: 6px; }
+/*
+ * A phone: "Crypto integrated" and its logos in the top right corner, beside the title, Enter and Beta rows (which
+ * stack down the left); the free Gate Pass under the Beta row.
+ */
+.hero-promo { top: 16px; left: 12px; right: 12px; width: auto; display: block; height: 0; }
+.hero-promo .promo-pass { position: absolute; top: 100px; left: 0; }
+.hero-promo .promo-crypto { position: absolute; top: 0; right: 0; justify-items: end; gap: 6px; }
+.hero-promo b { font-size: 0.48rem; }
+.promo-pass span { font-size: 0.66rem; }
+/* Narrow phones: the title leaves about 90px, so the words stack, right-aligned. */
+@media (max-width: 379px) {
+  .hero-promo .promo-crypto b { font-size: 0.42rem; white-space: normal; max-width: 6.6rem; text-align: right; }
+  .hero-promo .promo-coins { gap: 5px; }
+  .hero-promo .promo-coins img { width: 19px; height: 19px; }
+}
+/* A tablet: a strip under the title row. */
+@media (min-width: 521px) {
+  .hero-promo { top: 104px; left: 16px; right: auto; height: auto; display: grid; grid-auto-flow: column; justify-content: start; gap: 28px; }
+  .hero-promo .promo-pass, .hero-promo .promo-crypto { position: static; justify-items: start; gap: 3px; }
+  .hero-promo b { font-size: 0.55rem; }
+  .promo-pass span { font-size: 0.74rem; }
+  .promo-coins img { width: 26px; height: 26px; }
+}
+/* A desktop narrower than 1400px: a strip just under the title (the top bar has no room between title and buttons). */
+@media (min-width: 1100px) {
+  .hero-promo { top: 66px; }
+}
+/* A wide screen: centred in the top bar, between the title and the buttons. */
+@media (min-width: 1400px) {
+  .hero-promo { top: 14px; left: calc(50% - 26px); right: auto; transform: translateX(-50%); gap: 18px; }
+}

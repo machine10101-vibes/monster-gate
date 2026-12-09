@@ -4,9 +4,16 @@ import { CLASSES } from '../data/skills.js';
 import { SKILL_ORDER } from '../data/gathering.js';
 import { CLASS_STARTER_ARMOR, CLASS_STARTER_WEAPON } from '../data/catalog.js';
 import { dropKey, readJson as readStored, writeJson } from './saveio.js';
+import {
+  CHARACTER_CREATE_COPY,
+  hunterNameMessage,
+  RESERVED_HUNTER_NAMES,
+} from '../content/characterCreate.js';
+
+export { RESERVED_HUNTER_NAMES };
 
 export const MAX_CHARACTERS = 8;
-/** Character slots: 1 free, up to 4 more bought at $3 each (accounts keep any characters they already had). */
+/** Character slots: 1 free, up to 4 more bought at $5 each (accounts keep any characters they already had). */
 export const FREE_SLOTS = 1;
 export const MAX_SLOTS = 5;
 
@@ -99,12 +106,11 @@ export function cleanName(raw) {
 }
 
 export function nameProblem(raw, roster = null, ignoreId = null) {
+  const ruled = hunterNameMessage(raw);
+  if (ruled) return ruled;
   const name = cleanName(raw);
-  if (name.length < 2) return 'Names need at least 2 letters.';
-  if (name.length > 14) return 'Names can be 14 characters at most.';
-  if (!/^[A-Za-z][A-Za-z' -]*$/.test(name)) return 'Use letters, spaces, hyphens and apostrophes only.';
   if (roster?.chars.some((c) => c.id !== ignoreId && c.name.toLowerCase() === name.toLowerCase())) {
-    return 'You already have a character with that name.';
+    return CHARACTER_CREATE_COPY.duplicate;
   }
   return '';
 }
@@ -286,8 +292,8 @@ export class Roster {
   create({ name, look, classId }) {
     const problem = nameProblem(name, this);
     if (problem) throw new Error(problem);
-    if (this.full) throw new Error(`Every character slot on this account is in use (${this.limit}).`);
-    if (!CLASSES[classId]) throw new Error('Choose a path for this hunter.');
+    if (this.full) throw new Error(CHARACTER_CREATE_COPY.slotLimitLocal);
+    if (!CLASSES[classId]) throw new Error(CHARACTER_CREATE_COPY.needClass);
     const now = Date.now();
     const c = { id: newId(), name: cleanName(name), look: cleanLook(look), createdAt: now, playedAt: 0 };
     const p = new Progress();

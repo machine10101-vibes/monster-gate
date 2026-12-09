@@ -88,8 +88,9 @@ test('409 save refusal finishes logout and is not retried', () => {
 test('account saves are change-driven at 30s, with a forced push on hide and logout', () => {
   assert.match(mainSrc, /const CLOUD_AUTOSAVE_MS = 30000;/);
   assert.match(mainSrc, /const CLOUD_PUSH_MIN_MS = 30000;/);
-  assert.match(mainSrc, /if \(document\.hidden\) \{[\s\S]{0,180}scheduleAccountSave\(\{ force: true \}\)/);
-  assert.match(mainSrc, /addEventListener\('pagehide'[\s\S]{0,180}scheduleAccountSave\(\{ force: true \}\)/);
+  assert.match(mainSrc, /const DEVICE_CHECK_MS = 60000;/);
+  assert.match(mainSrc, /if \(document\.hidden\) this\.checkpointTabClose\(\)/);
+  assert.match(mainSrc, /addEventListener\('pagehide'[\s\S]{0,180}this\.checkpointTabClose\(\)/);
   const signOut = mainSrc.slice(mainSrc.indexOf('async signOut(repromptKlever)'), mainSrc.indexOf('\n  async ', mainSrc.indexOf('async signOut(repromptKlever)') + 10));
   assert.match(signOut, /schedulePush\(session, this\.roster\.data/);
 });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, test } from 'node:test';
 import {
-  DEBUG_ALIASES, DEBUG_AUTO_CADENCE, DEBUG_LOOT_ID, DEBUG_LOOT_SIT, DEBUG_SPOTS, DEBUG_ONLINE_CODE, DEBUG_STARTER_DMG, DEBUG_TANK_CADENCE, DEBUG_TANK_HP_CAP, DEBUG_TANK_HP_MUL, LAGOON_CAM, OASIS_CAM, PIRATE_CAM, PIRATE_SHORE, PIRATE_SHIP, acquireAutoAttackTarget, applyDebugTank, attachDebug, canonicalSpot, debugOnlineBlocked, debugOnlineReject, debugSpawnSpot, debugSpotKeys, debugTankHp, debugTankHpLabel, debugTankKillBudget, ensureDebugStarterWeapon, grantDebugTankLoot, grantDebugUnlock, monsterIsHostile, oasisHudName, parseCloudShadowFlag, parseDebugFlags, parsePhotoFlag, pickDebugMonsterType, resolveSpot, setDebugAutoAttack, shaderCompileSpots, spawnDebugMonster, teleportDebug, tickDebugAutoAttack, tickDebugTank,
+  DEBUG_ALIASES, DEBUG_AUTO_CADENCE, DEBUG_LOOT_ID, DEBUG_LOOT_SIT, DEBUG_SPOTS, DEBUG_ONLINE_CODE, DEBUG_STARTER_DMG, DEBUG_TANK_CADENCE, DEBUG_TANK_HP_CAP, DEBUG_TANK_HP_MUL, LAGOON_CAM, OASIS_CAM, PIRATE_CAM, PIRATE_SHORE, PIRATE_SHIP, acquireAutoAttackTarget, applyDebugTank, attachDebug, canonicalSpot, debugOnlineBlocked, debugOnlineReject, debugSpawnSpot, debugSpotKeys, debugTankHp, debugTankHpLabel, debugTankKillBudget, ensureDebugStarterWeapon, grantDebugTankLoot, grantDebugUnlock, monsterIsHostile, oasisHudName, parseCloudShadowFlag, parseDebugFlags, parsePhotoFlag, pickDebugMonsterType, resolveSpot, setDebugAutoAttack, shaderCompileSpots,   spawnDebugMonster, teleportDebug, tickDebugAutoAttack, tickDebugTank,
 } from '../src/debug/flags.js';
 import { DEBUG_LOOT_ID as TRANSIENT_LOOT_ID, DEBUG_STARTER_ID, huntSavePayload, isUnsellableGood, stripDebugGrantedInPlace } from '../src/debug/transient.js';
 import { GOODS } from '../src/data/gathering.js';
@@ -13,6 +13,7 @@ import { JUNGLE_SPECS } from '../src/world/jungle.js';
 import { PORTALS } from '../src/data/portals.js';
 
 const mem = new Map();
+const DEV = { DEV: true };
 
 function installStorage() {
   const ls = {
@@ -31,7 +32,7 @@ test('debug flags are inert without ?debug=1', () => {
   assert.deepEqual(parseDebugFlags(''), { enabled: false, tp: '', unlock: false, blocked: false });
   assert.deepEqual(parseDebugFlags('?tp=oakhollow&unlock=1'), { enabled: false, tp: '', unlock: false, blocked: false });
   assert.equal(parseDebugFlags('?debug=true').enabled, false);
-  const on = parseDebugFlags('?debug=1&tp=Hellspire&unlock=1');
+  const on = parseDebugFlags('?debug=1&tp=Hellspire&unlock=1', DEV);
   assert.equal(on.enabled, true);
   assert.equal(on.tp, 'Hellspire');
   assert.equal(on.unlock, true);
@@ -46,9 +47,9 @@ test('debug flags are inert without ?debug=1', () => {
 
 test('debug combined with mmo=1 changes nothing', () => {
   freezeSaves(false);
-  const flags = parseDebugFlags('?debug=1&mmo=1&unlock=1&tp=hellspire');
+  const flags = parseDebugFlags('?debug=1&mmo=1&unlock=1&tp=hellspire', DEV);
   assert.deepEqual(flags, { enabled: false, tp: '', unlock: false, blocked: true });
-  assert.deepEqual(parseDebugFlags('?mmo=1&debug=1&tp=oakhollow'), { enabled: false, tp: '', unlock: false, blocked: true });
+  assert.deepEqual(parseDebugFlags('?mmo=1&debug=1&tp=oakhollow', DEV), { enabled: false, tp: '', unlock: false, blocked: true });
 
   const warns = [];
   const orig = console.warn;
@@ -61,7 +62,7 @@ test('debug combined with mmo=1 changes nothing', () => {
     start() { this.started = true; },
   };
   try {
-    const r = attachDebug(game, '?mmo=1&debug=1&unlock=1&tp=oakhollow');
+    const r = attachDebug(game, '?mmo=1&debug=1&unlock=1&tp=oakhollow', DEV);
     assert.equal(r, null);
     assert.equal(savesFrozen(), false);
     assert.equal(game.progress.sessionOnly, false);
@@ -169,7 +170,7 @@ test('every built tile has a debug tp key', () => {
   assert.equal(parseCloudShadowFlag('?cloudshadow=strong'), false);
   assert.equal(parseCloudShadowFlag('?debug=1'), false);
   assert.equal(parseCloudShadowFlag('?debug=1&cloudshadow=1'), false);
-  assert.equal(parseCloudShadowFlag('?debug=1&cloudshadow=strong'), true);
+  assert.equal(parseCloudShadowFlag('?debug=1&cloudshadow=strong', undefined, DEV), true);
   assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /this\.debug && this\.sky\?\.cloudShadowStrong/);
   assert.doesNotMatch(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /rememberHunter\([^)]*hour/);
   assert.equal(parseCloudShadowFlag('?debug=1&cloudshadow=strong&mmo=1'), false);
@@ -214,7 +215,7 @@ test('debug monster spawn is inert without ?debug=1 and picks a zone mob with th
   assert.equal(pickDebugMonsterType({ zone: 'Oakhollow', player: { pos: { x: 72, z: 73 } }, world: { landAt: () => ({ kind: 'oakhollow' }) } }), 'slime');
   assert.equal(pickDebugMonsterType({ zone: 'Oasis', player: { pos: { x: 0, z: 400 } }, world: { landAt: () => ({ kind: 'greenbowl' }) } }), 'scorpion');
   assert.equal(pickDebugMonsterType({ zone: 'Endless Field', player: { pos: { x: 0, z: 0 } }, world: { landAt: () => ({ kind: 'warfield' }) } }), 'keepwarden');
-  assert.equal(parseDebugFlags('?debug=1').enabled, true);
+  assert.equal(parseDebugFlags('?debug=1', DEV).enabled, true);
   const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/options.js', import.meta.url), 'utf8');
   assert.match(hud, /game\.debug && !game\.mmo && !game\.worldView/);
   assert.match(hud, /Spawn monster/);
@@ -749,16 +750,16 @@ test("Dalla skips session debug pouch in sellGood and the market listing", () =>
 
 test('tp crate plaza lira dalla stand next to the props and do not write saves', () => {
   const mira = { x: 70.6, z: 70.5 };
-  const crateProp = { x: 67.4, z: 74.2 };
+  const crateProp = { x: 66.6, z: 89.6 };
   const alchemy = { x: 71.2, z: 83.8 };
   const market = { x: 77, z: 84.2 };
 
   const crate = resolveSpot('crate');
   assert.ok(Math.hypot(crate.x - crateProp.x, crate.z - crateProp.z) < 2.2, 'stand next to the crate');
-  assert.ok(Math.hypot(crate.x - mira.x, crate.z - mira.z) < 16, "Mira's nameplate stays in view");
+  assert.ok(Math.hypot(crate.x - market.x, crate.z - market.z) < 12, 'the crate stands in front of the market stalls');
   const liveCrate = resolveSpot('crate', { storage: crateProp });
-  assert.equal(liveCrate.x, crateProp.x + 1.4);
-  assert.equal(liveCrate.z, crateProp.z - 1.0);
+  assert.equal(liveCrate.x, crateProp.x + 1.2);
+  assert.equal(liveCrate.z, crateProp.z);
 
   const plaza = resolveSpot('plaza');
   assert.ok(Math.hypot(plaza.x - alchemy.x, plaza.z - alchemy.z) < 4.2);
@@ -795,13 +796,13 @@ test('tp crate plaza lira dalla stand next to the props and do not write saves',
   assert.equal(teleportDebug(view, 'plaza'), null);
   assert.equal(view.player.pos.moved, undefined);
   assert.equal(parseDebugFlags('?tp=crate').tp, '');
-  assert.equal(parseDebugFlags('?debug=1&mmo=1&tp=crate').tp, '');
+  assert.equal(parseDebugFlags('?debug=1&mmo=1&tp=crate', DEV).tp, '');
   freezeSaves(false);
   const warns = [];
   const orig = console.warn;
   console.warn = (...a) => warns.push(a.map(String).join(' '));
   try {
-    assert.equal(attachDebug({ worldView: {}, progress: { sessionOnly: false } }, '?debug=1&tp=crate'), null);
+    assert.equal(attachDebug({ worldView: {}, progress: { sessionOnly: false } }, '?debug=1&tp=crate', DEV), null);
     assert.equal(savesFrozen(), false);
     assert.ok(warns.some((w) => /world-view|mmo=1/i.test(w)));
   } finally {

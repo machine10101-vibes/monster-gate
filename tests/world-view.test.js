@@ -9,6 +9,7 @@ import {
 } from '../src/net/worldView.js';
 import { HUNTERS, MockWorld } from '../src/net/worldMock.js';
 import { MmoClient, attachMmo, parseMmoClientFlags, readAccessToken } from '../src/net/mmo.js';
+import { CHARACTER_CREATE_COPY } from '../src/content/characterCreate.js';
 
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
@@ -575,8 +576,8 @@ test('name_taken error is final, prompts for another hunter name, and does not r
   view.requestReconnect();
   assert.equal(view.status, STATUS.error);
   assert.equal(feed.status, STATUS.error);
-  assert.equal(view.submitHunterName('Test'), 'That hunter name is taken. Pick another.');
-  assert.equal(view.submitHunterName('x'), 'Names need at least 2 letters.');
+  assert.equal(view.submitHunterName('Test'), CHARACTER_CREATE_COPY.name_taken);
+  assert.equal(view.submitHunterName('x'), CHARACTER_CREATE_COPY.tooShort);
   assert.equal(view.submitHunterName('Rowan Two'), '');
   assert.equal(game.character.name, 'Rowan Two');
   assert.equal(game.net.name, 'Rowan Two');

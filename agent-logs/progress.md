@@ -1,5 +1,209 @@
 # Development loop progress
 
+## 2026-12-09 UTC — Logs, fish and ore: one per bag slot, 99 in the vault
+
+- Chopped logs, fish (raw, cooked and burnt) and mined ore, including coal, take one bag slot each. Arrows stay at 99. Bars, shafts, feathers, bones, potions and monster parts stay at 20 in the bag.
+- The storage vault already stacked every gathered good to 99. Depositing these resources still merges them up to 99 per vault slot. Withdrawing stops at free bag slots, one resource each.
+- Verification: `npm test` **1702/1702**, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move + chat, `/healthz`). Not checked in a signed-in browser session. Not deployed.
+- Critic: the latest failures are test greps that miss copy after it moves to another file. No third repeat of that on this task, so no rule change.
+
+## 2026-12-09 UTC — Published "Enter the Gate" → title card (#537)
+
+- Owner approved "Publish". PR #537 squash-merged to `main` as `789cec2f` after `test-and-build`, `verify` and `verify-xp-persistence` passed.
+- "Build and publish GitHub Pages" and "World 1 production verification" both succeeded; gh-pages `version.json` reads `{"build":"789cec2"}` and the published `index.html` has `id="hero-gate-link" … href="/play/"`. No `server/` change, so no Render deploy.
+- Not checked: the live site fetched directly (this container's network returns nothing for monstergate.online) and real phones.
+
+## 2026-12-09 UTC — "Enter the Gate" opens the title card, not the login
+
+- Owner request: "Enter the Gate" was taking visitors straight to the login; it should open the Play / Create an account window, and Play should then open the login.
+- Landing (`index.html`): the hero "ENTER THE GATE" link (caption now "Play or create an account"), "Enter Monster Gate", and the "Enter the Gate" shown after creating an account now go to `/play/` (the title card). Only "Already have an account? Sign in" still uses `/play/?signin=1`. `src/site/copy.js`: `PLAY_HREF = '/play/'`, new `SIGNIN_HREF = '/play/?signin=1'`, used by `src/site/signup.js` for the Sign in link. The landing tour's Enter button (`src/landing/showcase.js`, embedded) now goes to `/play/`. Play on the title card already opens the sign-in form; unchanged.
+- Verification: `npm test` **1701/1701** (landing tests updated for the new targets). `npm run build` ok. `node server/scripts/smoke.mjs` ok. Headless Chromium: clicked the hero link on `/` → `/play/` shows the title card with Play and Create an account and no login form; clicking Play opens the email/password sign-in panel; the tour's Enter button inside the landing frame goes to `/play/`. No page errors.
+- Not checked: real phones.
+
+## 2026-12-09 UTC — Published the Gate brood resculpt (#533)
+
+- Owner approved "Merge and publish". PR #533 squash-merged to `main` as `27b64618` after `test-and-build` and `verify` passed.
+- "Build and publish GitHub Pages" and "World 1 production verification" both succeeded for `27b64618`; gh-pages `version.json` reads `{"build":"27b6461"}`. No `server/` change, so no Render deploy.
+- Not checked: fetching the live `https://monstergate.online/version.json` from this container returned nothing (network policy), so the live site's build was confirmed through gh-pages only.
+
+## 2026-12-09 UTC — Gate Slime, Void Slime, Thorn Boar and Gate Wraith resculpted
+
+- Owner request: bring the visuals of the slimes, the Gate Wraith and the Thorn Boar up to the other monsters. Branch `claude/gate-brood-sculpt-1796810014` off `main` (`4c99e120`). Client models only: no `server/`, no stats, hit circles, AI, saves or drops changed, so every player in World 1 sees the same new monsters.
+- New `src/entities/gateBrood.js` (sculptKit, as for the yetis and the Orc Scout); the old box models are removed from `creatures.js`. Each is painted in the units its animation was written for, so `monsters.js` poses them unchanged: slimes and wraith are one `body`; the boar keeps `body`, `head`, four `legs`, `tail` at the same pivots.
+  - Gate Slime: pooled lobed foot, wet glint, bubbles, round eyes, open mouth with a fang, leaf sprout with a bud.
+  - Void Slime: darker body with a turning swirl, lit stars, burning slit eyes, toothed grin, seven Gate crystals with lit tips.
+  - Thorn Boar: barrel, shoulder hump and haunch under a swept coat, mane, two rows of hooked thorns plus shoulder and flank thorns, a briar round the neck, long snout with disc and nostrils, great and small tusks, lit red eyes under a brow, pink-lined ears, separate front and hind legs with cloven hooves, tasselled tail.
+  - Gate Wraith: folded shroud with a jagged hem running into nine trailing ribbons, ragged mantle with pale hem, deep hood with a drooping peak and trimmed rim, lit slit eyes with a cold flame, gold-chained Gate shard clasp, lit runes down the front and a Gate mark on the back, open sleeves, bone forearms with broken shackles and chains, clawed hands, lit motes at the tail.
+- Cost: triangles 2,396 → 19,432 (Gate Slime), 2,398 → 18,756 (Void Slime), 6,864 → 42,880 (boar), 3,786 → 34,796 (wraith); the Orc Scout is about 46,000. Each is carved once (0.15–0.3 s in headless Chromium) and every spawn is a clone sharing geometry with its own material (the boar's leg pairs share too), so a pack costs one sculpt.
+- Verification: `npm test` **1701/1701** (6 new in `tests/gate-brood-model.test.js`: parts and pivots, size and footing, triangle budget, lit parts, shared geometry, wiring). `npm run build` ok. `node server/scripts/smoke.mjs` ok. Browser (headless Chromium, `/play/?scene=0` tour): spawned two Gate Slimes, a Void Slime, two boars and two wraiths, ran 40 frames idle, struck each, killed each and ran the death animations through dispose with no page or console errors; screenshots checked. Before/after sheet rendered from a temporary art page (deleted, not committed).
+- Not checked: a signed-in World 1 session and real phones (frame rate with a full meadow of the heavier models). Not merged or deployed at the time of this entry.
+
+## 2026-12-08 UTC — Standalone landing at /; game at /play/
+
+- Owner order (Brandon via MG Chief): the live site root must be a whole separate landing page, not a portal ring on the game title screen. Branch `cursor/standalone-landing-1dc7` off `main` (`ad74986a`). Do not touch #500 / `cursor/world-queue-1dc7` (still `1be14426`), `server/`, `mmo.js`, Supabase, saves, inventory, storage keys, auth, or Gate Pass logic.
+- Vite multi-page: `index.html` = landing (`src/site/boot.js` ~7 KB gzip 3 KB). `play/index.html` = existing game (`src/main.js`). `version.json` stays at site root. Asset paths from `/play/` use `../brand/` and `/version.json`.
+- Landing: approved copy (headline A, countdown 12:00 AM PT Jan 1 2027 = `2027-01-01T08:00:00.000Z`), hero three.js portal with poster fallback (`public/site/hellspire.jpg` + reduced-motion / low-end), waitlist client stub with TODO, Play → `/play/`. No game bundle, no WebSocket. Privacy/Terms remain `hidden`. No support email.
+- Root deep links (`#access_token`, `type=recovery`, `?code=`, debug/photo/world/mmo, `#mgimport=`) forward to `/play/` preserving query+hash. `?ref=` stays on `/` and stamps the existing `mg-referral-code` key. `/reset-password/` unchanged (`PASSWORD_RESET_REDIRECT_URL` still `https://monstergate.online/reset-password`). `gameHref()` is `/play/`. Manifest `start_url` is `/play/`.
+- Saves: `ANON_KEY` / `META_KEY` unchanged; same origin so `/` and `/play/` share localStorage. Verified by unit test.
+- Verification: `npm test` **1661/1661**, `env -u VITE_BASE npm run build` ok (`dist/index.html` 11 KB landing, `dist/play/index.html` game, `dist/version.json` present). Owner pre-approved merge; Pages deploy follows.
+
+## 2026-12-08 UTC — D23 tester extras (poster, fold, no socket)
+
+- Branch `cursor/landing-portal-1dc7` / PR #503. Do not merge.
+- Poster-first still (WebP 9 KB + AVIF 6 KB + CSS glow). Interactive drawer is a separate Vite chunk (`portal-*.js` **3.35 KB gzip**, budget 50 KB) loaded after idle/load.
+- Poster fallback: prefers-reduced-motion, missing canvas, low-end (≤2 cores / ≤2 GB / save-data), first-frame FPS below 24.
+- Phone 360×640 and 390×844: portal is an absolute overlay around the card. Play (`#btn-start`) and pass-code (`.mg-gatepass-code-input`) stay above the fold; measured on the tester preview.
+- Pause still uses hidden tab + IntersectionObserver + `#title.hidden`.
+- Landing load and portal click construct no WebSocket. Production preview: 0 sockets on `/` and `/landing-portal-preview/` including portal click. Only Play (`start()` → `ensureOnlineClient`) opens World 1. Vite HMR on `npm run dev` is not World 1.
+- Tester preview: `/landing-portal-preview/` (interactive) and `/landing-portal-preview/standalone.html` (fold-only, no JS).
+- Verification: `npm test` **1634/1634**, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not merged.
+
+## 2026-12-08 UTC — D23 landing portal (do not merge)
+
+- Branch `cursor/landing-portal-1dc7`. Title-screen hero gets a giant canvas Monster Gate portal (swirl, runes, particles) with an SVG fallback.
+- Hover/touch parallax + ripples; click/Enter/Space plays a short open burst then focuses the existing Play / Gate Pass / sign-in CTA. CTA destinations unchanged.
+- Caps DPR and particle count on coarse/mobile pointers; pauses when the tab is hidden, the portal is offscreen, or `#title` is hidden. `prefers-reduced-motion` is a static glow, no particles.
+- Zero save/inventory/auth/Gate Pass/storage writes. No `server/`, `mmo.js`, `PROTOCOL.md`, or Supabase changes. Aria-label only new text: "Monster Gate portal".
+- Verification: `npm test` 1628/1628, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not merged.
+
+## 2026-12-08 UTC — Hold merge #499: resume-name spoofing
+
+- Security review: hello ignored `slot_limit` / `name_taken` / `name_invalid` when a resume token was present (`if (!slot)`), then set `session.name` from client `hello.name`. A reconnect could appear as Admin or another player's name.
+- Fix: always emit those create errors and close, even with a resume token. Resume loads the slot / `list_characters` row and never creates from `hello.name`. Display name is `row.name` or `slot.pose.name`, never `hello.name`. Saves omit `session.name`; adapters keep the stored `characters.name` (immutable after create).
+- Tests: resume + reserved name, resume + taken name, resume keeps stored name, create errors still close with resume, save never writes a client-chosen name.
+- Verification: `npm test` 1622/1622, `npm run test:persistence` 49/49, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not merged until CI is green.
+
+## 2026-12-08 UTC — MG-SEC-11 World 1 character RPC (MG Servers)
+
+- Branch `mg-servers/character-rpc` off latest `main` (no prior remote work on that name). PR against main; not merged. Production not touched. `ALLOW_DEV_TOKENS` not set.
+- World 1 hello lists with `list_characters` and creates with `create_character` using the account UUID only. The Supabase adapter no longer inserts into `public.characters`. Saves/updates of existing rows are unchanged.
+- Protocol hello errors: `{ type: 'error', code: 'slot_limit'|'name_taken'|'name_invalid', message }`. Client hooks in `src/net/mmo.js` were already on main from #494; kept and covered by tests.
+- Verification: `npm test` 1616/1616, `npm run test:persistence` 48/48, `npm run ci:server` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz).
+- Risk: player persistence / security. Human approval before merge. Do not deploy until Brandon confirms the RPC is live.
+
+## 2026-12-08 UTC — slot_limit copy mentions $3 extra slot
+
+- MG Social draft `slot_limit` is now: "All your character slots are full. Buy an extra slot for $3, or delete a character to make room." Still marked pending Brandon's approval.
+- Tests updated. Not merged.
+
+## 2026-12-08 UTC — MG Social draft copy on #494
+
+- `slot_limit`, `name_taken`, and `name_invalid` in `src/content/characterCreate.js` now use MG Social's draft, marked as a draft pending Brandon's approval.
+- Inline name-rule strings stay `[placeholder]`.
+- Tests lock the three draft sentences and drop the `[placeholder]` check on those keys.
+- Not merged. CI to follow.
+
+## 2026-12-08 UTC — Character create name UI (#491 companion)
+
+Client-only companion to Dev #2 PR #491 (`create_character` RPC, service_role only). This branch does not edit `server/` or #491.
+
+- Character create validates the hunter name before submit: 2–14 characters, `^[A-Za-z][A-Za-z' -]*$`, reserved whole names `admin` / `support` / `gm` / `moderator` (case-insensitive). Inline error in `#cs-form-error`; Create Hunter stays disabled while invalid.
+- Friendly messages for `slot_limit`, `name_taken`, and `name_invalid` live in `src/content/characterCreate.js` as `[placeholder]` copy for MG Social.
+- The browser still does not insert into `public.characters`. Local `roster.create` writes the account cloud save only. World 1 still inserts through `server/persistence/adapters/supabase.js` (`persist.createCharacter`). Flagged, not removed, until MG Servers wires the RPC.
+- Phone: 16px name field, 44px submit, wrapping error, safe-area footer. Fixture screenshot at 390×844.
+- Pending tab-close save (already on #493, `cursor/pending-tab-save-1dc7`): `writePendingSave` payload is `{ data, at, buildId, baseRevision, baseSavedAt }`. Confirmed on that branch; not mixed into this PR.
+- Verification: `npm test` 1539/1539, `npm run build` ok. Smoke not re-run (no movement / attack / evade / village change).
+- Not published. Please do not merge yet.
+
+Critic (this task's test miss): tests that lock player-facing copy should import `CHARACTER_CREATE_COPY` (or assert the constant key) instead of grepping a source file for the sentence, so MG Social can swap placeholders without a red suite.
+
+## 2026-12-08 UTC — World 1 is full screen
+
+- Join-time `zone_full` paints `error`/`zone_full` instead of a toast + offline dispose, so the hold card can show.
+- Copy lives in `src/content/worldFull.js` (draft pending Brandon). Title "The Gate is full", auto-retry status, Try again, Gate Pass footnote ("Your Gate Pass runs to its expiry date either way. Waiting doesn't use extra time."), off-peak tip, optional Play solo.
+- Auto-retry backoff 4s → 8s → 15s → 30s → 60s. Play solo keeps the signed-in account (not a guest).
+- In-game `zone_full` (already welcomed) stays a live-socket toast.
+- Verification: `npm test` 1533/1533, `npm run build` ok. Copy is draft pending Brandon. Not merged, not published.
+
+## 2026-12-08 UTC — Pending tab-close save (rewind / cheat gate)
+
+Tab close writes a tagged local copy first, then a keepalive upload. The copy is not trusted.
+
+- Tagged with the last accepted cloud `revision` + `savedAt`, its own timestamp, and the build id.
+- Next login: if the cloud record's revision/savedAt differs from that base (another device, or a World 1 logout save), discard and load the cloud hunt. Never upload the local copy.
+- Same base: upload once through `pushEmailHunt` (the normal account-save path). Clear only after that save is accepted.
+- Expired after 24 hours: discard.
+- hunter `account-save` has no expected-revision condition. The client does not invent one. A server-side reject-if-newer check belongs to Dev #2 (#487).
+- #487 no longer rate-limits account saves themselves; this path does not special-case `save_rate_limited`.
+- Tests: `tests/pending-tab-save.test.js` (newer cloud discard, same base upload once, expired discard).
+- World 1 full footnote copy lives on #492, not this branch.
+- Verification: `npm test` 1532/1532, `npm run build` ok. Persistence path only; smoke script not required for this client save gate.
+- Not published.
+
+## 2026-12-08 UTC — In-app support backend (no UI)
+
+Backend-only Help & Support for the UI developer to adapt. Branch `mg-dev2/in-app-support`. Not applied, not deployed.
+
+- Migration `20261208130000_support_tickets.sql`: `support_staff`, `support_tickets` (including `source` and `reported_user_id`), `support_messages`, RLS (players select own rows; writes are SECURITY DEFINER / service_role), `is_support_staff(uid)`, rate limits (5 tickets / 24 h, 3 open, 30 messages / hour), size caps (body 4000 chars, client_info / p_context 16 KB, chat-lines truncated to 20 × 300).
+- `create_report_ticket` for World 1 player/chat reports on the same queue.
+- Edge function `support` with player ops (create, list, get, reply, close) and staff ops (staff_list, staff_get, staff_reply, staff_set_status, staff_set_priority). CORS/JWT match membership.
+- Manual deploy workflow pins Supabase CLI 2.122.1 and targets only `xkytkzspqyqjpjsuscbb`.
+- Adapter doc: `docs/support-api.md`.
+- Verification: `npm test` 1535/1535, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No in-game UI in this PR.
+- Production still needs Brandon's approval, in order: apply the migration, deploy the function, insert `support_staff` for methisisyou@mail.grokbot.com.
+- Renamed the migration to `20261208130000_support_tickets.sql` so it does not collide with PR #487's `20261208120000_save_history_retention_and_rate_limit`.
+- Merged current `origin/main` into this branch after #486, #489, #491, and #495. Kept main's DASH membership payments and both progress-log entries. Post-merge verification: `npm test` 1570/1570, `npm run build` ok, `node server/scripts/smoke.mjs` ok. Not applied, not deployed.
+- Merged `origin/main` again after #487 (`b869b008`). Kept both progress-log entries and main's save-history migration at `20261208120000`. Support stays at `20261208130000_support_tickets.sql`.
+- #487's save-history test required 20261208120000 to be last; updated it to allow later migrations so support tickets can coexist. Post-merge verification: `npm test` 1592/1592, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+
+## 2026-12-08 UTC — Debug lockdown: photo stays, debug/tp preview-only
+
+- `?photo=1` still turns on camera-only photo mode in production, preview, and local DEV.
+- `?debug=1`, `&unlock=1` and `&tp=` work only when `import.meta.env.DEV` or `VITE_ALLOW_DEBUG=1`. The gh-pages workflow does not set that flag.
+- Production ignores those params silently: no teleport, no unlock grant, no save freeze, no debug badge. localStorage debug keys do nothing.
+- Mock crowd / mockwake stay behind the same gate. `worldView.init({ mock: false })` wins over a production URL that still has `?mock=1`.
+- Verification: `npm test` 1532/1532, `npm run build` ok. Not merged, not published.
+
+## 2026-12-08 UTC — Open beta readiness audit (MG Developer #1)
+
+- Wrote `docs/open-beta-readiness.md` from `main` at `f049dbba`. Inventory of combat, spawns, balance, skills, gear, crafting, gathering, enchanting, quests, economy, XP, PvP, map, UI, audio, login/picker, client saves, multiplayer visuals, performance, disconnect, bug-report, a11y, crash log, terms/privacy.
+- Verification on that commit: `npm test -- --test-force-exit` 1510/1510, `npm run build` ok (1.09 s). Server smoke and browser core loop not run (recorded as gaps).
+- Client P0: World 1 still keeps roaming slimes/boars/wraiths/Budge Dragons (`cullLocalOnlineMobs` + sticky `_culledWorld`); 409 saves treated as regression by timestamp; logout clears the refused local hunt without a confirm; `flushCloud` never uses fetch keepalive.
+- Client P1: HP bars off-view, hit FX beyond 45 u, MG-SYS-13/14, MG-UI-53, High-quality default, no ToS/privacy/bug-report, no first-run overlay.
+- Next: prelaunch landing + `PRELAUNCH_GATE` (reuse Gate Pass `{ op: 'redeem' }`), then P0 cull and save PRs. No merge, no publish.
+
+## 2026-12-08 UTC — MG-UI-54 password reset
+
+- Sign-in has a Forgot password? link. It asks for email and calls `resetPasswordForEmail` with redirect `https://monstergate.online/reset-password`.
+- Unknown emails and Auth rate limits share one message. 60s send cooldown plus a per-email localStorage cap. Real per-address limit remains the Supabase Auth email rate limit.
+- Dedicated GitHub Pages route: `reset-password/index.html` at `/reset-password/`. A bare `/reset-password` path keeps hash tokens and moves to the trailing-slash page.
+- Recovery session (PASSWORD_RECOVERY / hash tokens), new password 8–72 characters, `updateUser`, sign out other sessions, return to sign-in with a success notice. Expired links can request a new email.
+- Verification: `npm test` 1538/1538, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- Redirect URL `https://monstergate.online/reset-password` added on project `xkytkzspqyqjpjsuscbb`. Publishing. `wyvhnchwxzviztthoagi` untouched.
+
+## 2026-12-08 UTC — MG-SEC-11 character create RPC (data side)
+
+- Branch `mg-dev2/char-create-rpc`. Not merged. Migration not applied. Production not touched (`xkytkzspqyqjpjsuscbb` / never `wyvhnchwxzviztthoagi`).
+- Migration `20261208100000_create_character_rpc.sql`: `create_character` / `list_characters` SECURITY DEFINER, execute `service_role` only. Slot cap = free `character_slots.base` (default 1) + paid slots from `character_slots.purchased` and `membership_payments.product = 'slot'`. Names: trim, 2–14 (live client/table, not the ticket's 3–16), charset as roster, reserved admin/support/gm/moderator. Per-account advisory lock. Duplicate `lower(name)` groups are reported in `character_name_duplicate_report`; rows are not deleted.
+- `server/` unchanged (World 1 still inserts). Cutover for MG Servers is in `docs/character-api.md`.
+- Client/edge `nameProblem` now rejects reserved names. Tests: `npm test` 1534/1534, `npm run build` ok, `npm run test:persistence` 41/41 after installing `server/persistence` deps. Smoke not re-run (no movement/combat/village change).
+- Duplicate names in production were not queried (no production access). After Brandon applies the migration, `select * from public.character_name_duplicate_report`. The unique index `characters_name_lower_idx` already exists from 20261115074234, so live duplicates are unlikely.
+
+## 2026-12-08 UTC — Open-beta save hardening (PR only)
+
+- Production audit (project `xkytkzspqyqjpjsuscbb` only): 375 MB of 500 MB used; 359 MB is `hunter_account_save_history` (22,423 refused copies, 475 checkpoints, 200 recent). Device-session checks every 4s plus CORS preflight were on pace for ~640k edge calls/month vs a 500k quota.
+- Migration `20261208120000_save_history_retention_and_rate_limit.sql`: keep 20 refused copies/account from the last 7 days, existing 50 recent + 30-day checkpoints; prune on insert; `prune_hunter_save_history()` for service_role; daily pg_cron with a hand-run notice if the extension is missing; one refused insert/account/minute; at most one **recent history copy** per ~10s. Account saves are never rate-limited (World 1 zone-change/disconnect and keepalive tab-close must land). Talent-rework guard unchanged. No one-time DELETE/VACUUM in the migration.
+- Manual prune SQL: `supabase/manual/2026-12-08_prune_save_history.sql`. **Owner already ran step 1 (DELETE + VACUUM FULL) on Dec 8.** Migration is already applied in production. Remaining owner step: deploy the changed edge functions after this PR merges.
+- Merged current `origin/main` (`b6f9622e`, includes DASH payments #489/#495, password reset #486, character-create RPC #491, character tabs #496) into `mg-dev2/openbeta-save-hardening`. Only conflict was this file; both sides kept. DASH membership code kept; this PR only layers CORS Max-Age and 10s DB timeouts on top. Migration `20261208120000` unchanged (already applied).
+- Edge functions changed vs main: `hunter`, `membership`, `wallet`, `signup`, `admin` (plus `_shared/cors.js` and `_shared/dbTimeout.js`).
+- Client: device-session check 4s → 60s, plus focus and visibilitychange.
+- Verification after the merge: `npm test` 1575/1575, `npm run test:persistence` 41/41, hunter merge 7/7, `npm run build` ok. Not applied, not deployed, not merged. Remaining: push, wait for CI, confirm GitHub mergeable.
+- Risk: persistence / schema / edge functions. Human gate required. Do not touch project `wyvhnchwxzviztthoagi`.
+
+## 2026-12-08 UTC — Colosseum team fights
+
+The sixth pass is live as #481.
+
+- A promoted party leader can keep a 2v2 or 3v3 queue. The queue was checking the first hunter who joined the party, so it cancelled as soon as someone else was leading.
+- A defeated fighter can leave, and a disconnect can drop one fighter, without forfeiting a teammate who is still standing. That hunter returns to where they queued. A later disconnect does not resume them inside the arena.
+- The match ends when nobody from a team is still in it. A hunter who already walked out is not counted as still fighting.
+- A hunter who disconnected still receives the win or the loss when the match ends.
+- A later result updates their record and does not move them again.
+- Attack nearest reaches as far as the equipped bow. A Colosseum shot spends an arrow only after the arena accepts a target.
+- A living hunter who leaves still forfeits the team.
+- Verification: `npm test` 1515/1515, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move and chat, /healthz). No new screen, so no screenshot.
+- Not published. The unpublished second pass (#476) and Group Finder (#474) were left as they are.
+
 ## 2026-12-08 UTC — Mechanics still open after the fifth pass
 
 The fifth pass is live as #480.
@@ -2589,6 +2793,70 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 ## 2026-12-07 UTC — Desktop chat resizes from the corner
 - On a desktop layout the chat has a grip on the top-right corner. Dragging it right or up makes the box wider and the log taller; dragging back shrinks it, not past the usual 200×112 log. The size is kept in `mg-chat-size`. Phones (`body.touch`) keep the fixed chat.
 - Verification: `npm test` 1465/1465; `node --test tests/chat-resize.test.js` 4/4 after the grip styling; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser, debug hunt at Oakhollow with the chat open: the log started at 320×112 showing 4 lines, a drag of the corner made it 489×283 showing 8 lines, the cursor was nesw-resize, and `localStorage` saved `{"w":489,"h":283}`. No page errors. Screenshot `/opt/cursor/artifacts/chat-resize.png`.
+## 2026-12-06 UTC — Published: PR 455 (Noreldin environment pass)
+- User request: "Merge and publish".
+- Merged latest `main` (PR 454, smithy) into `ccr-d039e19a-ie5asf` first; no conflicts. On the merged tree: `npm test` 1362/1362, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- PR 455 CI passed (test-and-build, verify; Supabase Preview skipped) and was squash-merged as `dcbab07c`.
+- GitHub Pages: "Build and publish GitHub Pages" and "World 1 production verification" succeeded for `dcbab07c`.
+- Render World 1 still reports build `0f4432b1eb55` on `/healthz` (ok: true); the change is client-only, so the game server needs no redeploy.
+- No database migration and no edge function change. monstergate.online was not loaded from this container (the egress proxy refuses the host).
+
+## 2026-12-08 UTC — Character screen: Skills, PvP and ranger Pet tabs
+- User request: add the PvP and Skills tabs to the character menu and a Pet tab for rangers, no Reputation tab yet. Use the game's own UI theme with the layout of the WoW-style PvP frame from the screenshot. The PvP tab is where hunters see their PvP teams and arena ranking.
+- Tab row (`src/ui/charTabs.js`, used by Character, PvP and Pet): Character · Inventory · Stats · Talent Tree · Skills (the Skill & Spell Book) · PvP · Pet (rangers only). No Reputation tab.
+- PvP tab (`src/ui/pvp.js`):
+  - Header: portrait, name, class, Hunter Rank letter, and a Today / Yesterday / Lifetime table of Kills, Wins and Losses.
+  - Arena Rating, with a bar showing how far it is to the next rank letter.
+  - One card for each bracket (1v1 / 2v2 / 3v3). Each card has a coloured banner, the team (the hunter alone, or the current party when it is exactly the bracket's size), Team Rating, This Week's Games, Win – Loss and Win Rate, and the lifetime record.
+  - Footer link: "Manage your teams in Friends".
+- Pet tab (`src/ui/pet.js`):
+  - Active pet portrait, status (out with time left, or resting) and stat bars.
+  - The pet's special with its cooldown and a Use button.
+  - Aggressive / Defensive stance buttons, which also work while the pet is resting (new `petMode()` getter).
+  - The tamed roster, with Make active. Taming stays at the stable.
+- World 1 data:
+  - The server only kept one rating and a lifetime W/L. It now also keeps `pvp.log` (`src/data/pvpLog.js`): lifetime arena kills, today's and yesterday's kills / wins / losses, and each bracket's lifetime and this-week record. Days are UTC; weeks are ISO, starting Monday 00:00 UTC.
+  - `pvp.log` is recorded in `server/pvp.js`, sanitized in the persistence schema (bounded, and reset on import), saved with the rating, and sent in `welcome.you.pvp_log` and in `pvp_match_end`.
+  - The rating is still one per hunter, shown on each bracket card. There are no per-bracket ratings.
+  - The game server needs a redeploy before the kill and weekly counts are recorded live; until then the tab shows zeros for them.
+- Pet stance toast names the active pet instead of always "Wolf".
+- Verification:
+  - `npm test` 1503/1503 (includes the new `tests/pvp-tab.test.js` and the extended `server/tests/pvp.test.js`).
+  - `npm run test:persistence` 41/41.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+  - Browser (Playwright on the dev server, guest hunter with a sample record set client-side): the gear tabs read Character*/…/Skills/PvP; the PvP tab showed the record table, rating 1,238 with "62 to rank C", and the three cards with correct weekly numbers; no page errors.
+- Pet tab browser check: pending at commit time (see the next entry).
+- Pet tab browser check (after commit 301d32f5), with the guest hunter set to ranger and owning Wolf and Boar:
+  - Tab row: Character/Inventory/Stats/Talent Tree/Skills/PvP/Pet.
+  - The Pet tab showed Grey Wolf "Resting · use Call Pet", Pounce "Needs your pet out", and the roster Wolf Active / Boar Make active / Cheetah locked.
+  - Clicking Defensive lit it.
+  - The Skills tab opened "Skill & Spell Book".
+  - With the class set to warrior, the row had no Pet tab.
+  - 0 page errors.
+- Screenshots: `agent-logs/char-tabs-shots/`.
+- Not checked: a live World 1 match updating the tab (covered by the server test), a phone layout, and a pet that is out.
+## 2026-12-08 UTC — Published PR #482 (crafting work animations, arrowhead, Budge Dragons)
+- PR #482 squash-merged to main as `f049dbba`, after merging main (`dbfe067c`, #473–#481) into the branch as `177f7aa1`.
+- Before merge, on the merged tree: full suite 1510/1510; `npx vite build` ok; `cd server && npm test` 186/186; `node server/scripts/smoke.mjs` ok. PR checks: test-and-build, verify, verify-xp-persistence success; Supabase Preview skipped.
+- On main `f049dbba`: build-and-publish success, verify success. gh-pages is `431130b6` ("Publish Monster Gate f049dbba").
+- Supabase Preview fails on main with "Remote migration versions not found in local migrations directory". It failed the same way on `dbfe067c` and `8c7203b0`, before this merge; this PR has no migration. Not fixed here.
+- World 1 not redeployed: the live deploy is `dbfe067c` and nothing under `server/` changed since. `src/net/hunterAct.js` is imported by the server only for `cleanAct`, which did not change.
+- Not checked: the live site in a browser after publish.
+## 2026-12-08 UTC — DASH payments from DashPay
+- DASH is a fourth "Pay with" option (Dash logo) beside KLV, CRO and SOL, for the Gate Pass and for character slots. Vault: `XngU8J2RAvixmeNkdFcDLJ9SjPPkR9W9mB` (given by the user; base58 checksum and Dash mainnet version byte 0x4c checked).
+- How it works: DashPay cannot connect to a web page or attach a memo, so each DASH quote asks for an amount no other DASH quote of the last 30 minutes holds: the price rounded up to 0.00001 DASH plus a 1–999 duff tag (overpay under one cent). `create_dash_quote()` picks the tag under an advisory lock. On a phone, Buy opens DashPay with a `dash:` link holding the vault and exact amount; on a computer a QR code of the same link is shown. The window then asks the server every 5 s; the server reads the vault's latest transactions from Insight and activates the quote when one output pays exactly the quoted amount, InstantSend-locked or confirmed, inside the quote window. The player can also paste a transaction id. Reopening the window resumes the watch for 45 minutes.
+- Prices: Coinbase DASH-USD, Kraken DASHUSD as the fallback.
+- Referral page: a DASH payout address can be entered (DashPay cannot connect). Admin ledger: DASH totals and logo; referral payouts read `payout_dash_address`.
+- Files: `supabase/functions/_shared/payChains.js`, `supabase/functions/membership/index.ts`, `supabase/functions/admin/index.ts`, `supabase/migrations/20261208100156_gate_pass_dash.sql` (new), `src/wallet/dashPay.js` (new), `src/wallet/membership.js`, `src/wallet/membership.css`, `src/ui/tokenLogos.js`, `src/admin/view.js`, `src/referral/page.js`, `public/brand/dash-logo.png` (user's logo, 256×256), `tests/gatepass-dash.test.js` (new), `tests/gatepass-multichain.test.js`, `tests/subscriptions.test.js`.
+- Verification:
+  - `npm test` 1519/1519; `npx vite build` ok; `cd server && npm test` 186/186; `node server/scripts/smoke.mjs` ok. Edge functions bundle with esbuild (no Deno in this container).
+  - Live API shapes read through the database's `pg_net`: Insight `/txs?address=` for the vault, `/status`, Coinbase, Kraken; the test fixture is the real vault transaction.
+  - Browser, stubbed membership service: desktop 1280×860 and iPhone 13. DASH chip switches the window; estimate 0.167085 DASH; Buy fetched quote 0.16709123 DASH with no payer wallet sent; QR shown on desktop (decoded with jsQR to `dash:XngU8J2RAvixmeNkdFcDLJ9SjPPkR9W9mB?amount=0.16709123`), hidden on the phone with an "Open DashPay" button; the window polled `watch` by itself and activated; reopening resumed the watch; no page errors, no horizontal overflow.
+  - Database (approved by the user): migration applied as `20261208100156 gate_pass_dash`. In a rolled-back transaction, two `create_dash_quote` calls gave different amounts (16709952, 16709472) and `activate_membership_payment` accepted a DASH payment with no payer; afterwards 0 DASH quotes and 0 DASH payments remained.
+- Deployed (user said "Deploy everything"): edge function `membership` v19 and `admin` v17 (verify_jwt false). Every deployed file was compared with the repo and matched byte for byte.
+- Released: PR #489 squash-merged as `11c1ecf4`. Checks test-and-build and verify passed; Supabase Preview was skipped. After the merge, "Build and publish GitHub Pages" and "World 1 production verification" both passed. gh-pages `127108b4` contains `brand/dash-logo.png` and the vault address in its bundles. World 1 (Render) was not redeployed: this change has no server code, and the live deploy is already on the latest server commit (#484).
+- Not checked: a real DASH payment end to end; DashPay's handling of the `dash:` link on a real phone; monstergate.online itself (this container cannot reach it).
 ## 2026-12-07 UTC — Detailed potion bottles; bone burying animation on every screen
 - User: "Improve the visual of the potions add more detail and make look more realistic. Also we need to make the bone burying animation".
 - Potions (`src/world/potionModels.js`): each potion has its own bottle — round red flask, tall blue teardrop (wax-sealed), wide orange flask, square purple apothecary bottle with a paper label, gilded gold flask with collar, set gem and wax seal. Liquid is shaded dark to bright with a lit surface and bubbles; corks, cords and a glass highlight. In the hand the bottle sits inside a see-through glass shell; as a carried/dropped good its glass is painted as tinted voxels. New bag icons for all five; market potion shelves show little corked bottles. Same models on every screen (built by the shared code).
@@ -2627,3 +2895,450 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Main after merge also holds #484 (Colosseum team) and #489 (DASH payments), merged by others after #483. Main post-merge runs on `a3889439` and `11c1ecf4`: build-and-publish success, verify success; Supabase Preview failure (pre-existing migration-history mismatch, unrelated).
 - Render World 1 deploy `dep-dcbu4qmq1p3s73bslo3g` (manual trigger, built main HEAD `11c1ecf4`, which includes #483): live 10:58 UTC. `/healthz` reports `"ok":true,"build":"11c1ecf4ded2"`.
 - Not checked: monstergate.online itself in a browser from this container.
+## 2026-12-08 UTC — DASH fixes: instant confirmation and a steady button row
+- The first real DashPay payment (character slot, 0.10057747 DASH, tx `b01c0750…38f8`) stayed on "Payment seen — confirming": Insight never marks today's InstantSend locks. The membership function now asks Blockchair (`api.blockchair.com/dash/dashboards/transaction/<txid>`, env `DASH_LOCK_URL`) when Insight shows an unconfirmed transfer of exactly the quoted amount, and accepts it once Blockchair reports `is_instant_lock` (or a block). The quote window is measured from Blockchair's first-seen time. If Blockchair cannot answer, the first block confirmation still activates it.
+- The check button no longer swaps its label to "Checking Dash…" on every poll; on a phone that made the DashPay button row slide sideways every 5 seconds.
+- Files: `supabase/functions/_shared/payChains.js` (`readBlockchairDashLock`, `withDashLock`), `supabase/functions/membership/index.ts`, `src/wallet/membership.js`, `src/wallet/membership.css`, `tests/gatepass-dash.test.js` (2 new tests built from the real Insight and Blockchair answers for that transaction).
+- Verification: `npm test` 1537/1537; `npm run build` ok; server tests 189/189; `node server/scripts/smoke.mjs` ok; phone probe (iPhone 13, 390 px, stubbed service): across 3 polls every button and panel kept one size and position.
+- Released (user: "Yes deploy"): `membership` edge function v20 (verify_jwt false); PR #495 squash-merged as `e49a7f65`; Pages published (gh-pages `3694616b`), World 1 production verification passed. v20's `_shared/hunterNames.js` was the pre-#491 copy (no reserved-name check); at the user's request `membership` was redeployed as v21 from main, and every deployed file now matches main byte for byte. Not checked: a live accept through Blockchair; the slot paid in tx `b01c0750…` is not credited yet (its window stopped polling at 10:33:38 UTC).
+
+## 2026-12-08 UTC — DASH on a phone: one Open DashPay button, no spinning panel; pasted ids claim earlier quotes
+- The user's recording (Android) showed the DashPay panel one word wide and rotating: it had the class `phone`, which `src/style.css` styles as the spinning rotate-your-device icon. Renamed to `mg-gatepass-dash-phone`. The watch message keeps two lines so the card no longer bounces between polls.
+- At the user's request, on a phone the panel's own Open DashPay button and the copy address/amount row are hidden; the action row's Open DashPay opens the wallet. The panel keeps the exact-amount text and "Paid already? Enter the transaction id".
+- Server: a pasted DASH transaction id now also pays an unused quote of the same account and product with exactly that amount (inside that quote's window), so a payment made before the window made a new quote can be claimed.
+- Verification: `npm test` 1547/1547; `npm run build` ok; `node server/scripts/smoke.mjs` ok; phone probe (Pixel 7, game stylesheets loaded, stubbed service): panel 368px wide, card, panel and watch box kept one position across 3 polls; the action row's Open DashPay navigated to `dash:XngU8J2RAvixmeNkdFcDLJ9SjPPkR9W9mB?amount=0.10057747` from the tap; panel button and copy row hidden, transaction id link shown.
+- Not checked: DashPay opening from that link on a real phone.
+- Not done: the membership function is not deployed and the client is not published (both need the user's approval). Not checked: a live accept through Blockchair; the slot paid in tx `b01c0750…` is not credited yet (its window stopped polling at 10:33:38 UTC).
+
+## 2026-12-08 UTC — Publish: character Skills / PvP / Pet tabs
+- User request: "Publish".
+- Merged latest `main` (up to #495) into `ccr-d039e19a-ie5asf`. Two conflicts:
+  - `server/pvp.js`: main's #484 rates fighters from match "sheets", so a dropped hunter still gets rated. `pvp.log` now rides those sheets: the live session or the match roster snapshot. A kill also updates the roster entry, so it survives a later disconnect.
+  - `agent-logs/progress.md`: kept both sides.
+- On the merged tree: `npm test` 1549/1549, `npm run test:persistence` 41/41, `cd server && npm test` 189/189, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+- Published: PR 496.
+  - CI passed (test-and-build, verify, verify-xp-persistence; Supabase Preview skipped).
+  - Squash-merged as `4c465aee`.
+  - GitHub Pages "Build and publish GitHub Pages" and "World 1 production verification" succeeded.
+  - World 1 (Render `monster-gate-world-1`) was redeployed by hand through the Render API, because the PR changes the server; `/healthz` reports build `4c465aeefa20`, ok: true.
+
+## 2026-12-08 UTC — Separate rating for each Colosseum bracket
+- User request: "add separate ratings for each bracket".
+- What changed:
+  - `pvp.log.brackets[mode].rating`: each bracket starts at 1000 and is bounded 100–3000.
+  - At match end, `server/pvp.js` runs the same Elo (K = 32) a second time using only the teams' ratings in that bracket, and moves only that bracket's rating.
+  - The hunter rating, and the rank letter it sets, are unchanged.
+  - The bracket rating does not reset weekly.
+  - Bad or forged saved values are clamped, or fall back to 1000.
+- PvP tab:
+  - Each card shows its own Rating (1v1) or Team Rating (2v2 / 3v3), even when no full party is formed.
+  - The header bar is now labelled Hunter Rating.
+- Verification:
+  - `npm test` 1550/1550: new bracket-rating unit test; the server Colosseum test checks that the winner's 1v1 rating rises, the loser's falls, and 2v2 stays at 1000.
+  - `npm run test:persistence` 41/41.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+- Browser (guest hunter, sample record with ±15/−14 bracket deltas): cards read 1v1 Rating 1,001, 2v2 Team Rating 1,030, 3v3 Team Rating 986 — matching the sample; 0 page errors. Not published yet (branch only).
+
+## 2026-12-08 UTC — Starting kit from Oakhollow quests; storage crate half size and moved
+- User request:
+  - Hunters start with only their Teleportation Tome. They earn the carving knife, fishing pole, small net and tinderbox from quests available in Oakhollow.
+  - The storage crate is drawn about half size.
+  - Oakhollow's crate moves in front of the vendor tents, outside the town.
+- Quests (`src/data/kitQuests.js`, new journal line "The Hunter's Kit"):
+  - Dalla (market): chop 3 birch logs → carving knife.
+  - Pip (square): collect 5 feathers from the hens → fishing pole.
+  - Old Tobin (farm): slay 3 slimes → tinderbox.
+  - The small net stays with Mira's existing first fishing quest ("A Net from Oak Hallow"). Its first talk hands it over.
+  - All four quests are open from the start and start by themselves, like the other first quests.
+- Tool rules:
+  - New `KIT_TOOLS` and `QUEST_TOOLS` (`src/data/gathering.js`); the journal's `ownedTools` keeps them.
+  - The bag's Tools tab lists only the Tome until the quests are done.
+  - The pole is needed for rod fishing, on the client and on World 1 (`server/world.js` now refuses a rod catch without `fishrod`).
+  - The tinderbox is needed to light logs.
+  - The knife is needed to open carving and to carve shafts (`progress.hasKit`).
+  - Each refusal names the Oakhollow NPC who has the tool.
+- Existing hunters:
+  - The first load after this change counts a hunter as an existing player if they have a finished quest, a quest tool, any skill XP or any kill.
+  - Those hunters keep all four tools, and their kit quests are marked done.
+  - New hunters start with only the Tome.
+  - The journal's `kit: 2` marker stops it running again; it is also kept by the World 1 save schema.
+- Storage crate:
+  - `CRATE_SCALE = 0.5` for Oakhollow's crate and the Falenstine Vault crate. Collision, light and nameplate are scaled to match.
+  - Oakhollow's crate moved from the square (67.4, 74.2) to (66.6, 89.6): south of the market stalls, on their goods side (away from the town), beside the south road. The debug `tp crate` spot follows.
+- Skill quest lines keep their rule of opening at the start with no outside requirement (`tests/quest-integrity.test.js`). Their tool steps point to the kit giver instead, so I did not gate them on the kit quests.
+- Tests updated for the intended changes:
+  - Trout now needs the pole on World 1.
+  - Old Tobin and Pip show quest marks for a new hunter.
+  - The Tools tab test and the debug crate spot follow the new rules.
+  - Carving needs the knife.
+  - The quest checker accepts the `kit` line and kit tools.
+- New `tests/starter-kit.test.js` plays each quest through to its tool, checks the existing-hunter migration, the World 1 save schema and the crate size and position.
+- Verification:
+  - `npm test` 1598/1598.
+  - `npm run test:persistence` 41/41.
+  - `cd server && npm test` 189/189.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+  - Browser check: running at commit time.
+- Fix found in the browser check: Pip stands within talk range of Lira, and F always opened the first NPC listed (Lira). `tryTalk` now picks the nearest NPC in range (`nearestTalkNpc`), commit 5c2ad166.
+- Browser (Playwright, a new guest hunter on the dev server):
+  - The bag Tools tab started as ["tome"], and all four kit quests (including Mira's net) were active.
+  - Lighting birch logs toasted "You need a tinderbox. Old Tobin at the Oakhollow farm has a spare." Opening carving toasted "...Dalla at the Oakhollow market has one for you." and opened no panel.
+  - Beside Pip, F opened Pip's quest lines. With 5 feathers the hold step completed, and talking to him finished the quest: Tools became ["tome","fishrod"], and the Tools tab showed 2.
+  - The crate stands at (66.6, 89.6) at half size, on the goods side of the red-and-white stall beside the south road, and pressing F beside it offers storage.
+  - Quest marks show on Pip and Dalla.
+  - 0 page errors.
+  - `npm test` 1598/1598 after the fix.
+- Not checked in the browser: Dalla's and Old Tobin's quests and Mira's net. Those are covered by `tests/starter-kit.test.js`.
+- Not published: changes are only on `ccr-d039e19a-ie5asf`. World 1 needs a redeploy for the pole check on rod catches.
+
+## 2026-12-08 — Hotbar holds only real items; pickaxe and hatchet required; copper tool quests; hatchets in every metal; Tools tab
+
+- Requests (user, mid-publish):
+  - "hot bar should only be linked to real items": cut the starter pickaxe, axe, hammer, bow, stones, torch, twin blades, crossbow, wand and field tome from a new hunter's hotbar.
+  - Mining needs a pickaxe and woodcutting a hatchet in the inventory. Add a quest for a copper pickaxe and one for a copper hatchet. Add a hatchet for every smithable metal.
+  - The knife, pickaxe, hatchet and tinderbox belong in the bag's Tools tab, kept apart from the rest of the inventory.
+- Hotbar (commit 4603ac16):
+  - `startingHotbar()` in `src/data/items.js` empties the slots of the unowned starter tools (`UNOWNED_STARTER`), keeping 14 slots so saved layouts still load.
+  - `restoreItemHotbar` restores an old saved starter-tool slot as empty, never as a copy of another item.
+  - What is left: slot 0 holds the hunter's weapon (the plain blade until one is worn), plus the counted potion stacks.
+- Hatchets: a `hatchet` kind in `src/data/metals.js` WEAPON_KINDS gives every metal a forged hatchet, copper through dragonite.
+  - Same Smithing level as that metal's pickaxe.
+  - `hatchetPower` speeds chopping the way pickaxes speed mining.
+  - New 3D model `metalHatchet`, with a forge tab "Hatchets", WEAPON_LABEL and the cursor kind.
+- Tool requirement:
+  - Client: `src/systems/gather.js` `bestPickaxe` and `bestHatchet` (owned and not in storage). Without one, mining or chopping is refused with a toast pointing to Bram, and the node label reads "Needs a pickaxe" or "Needs a hatchet".
+  - World 1: `server/world.js` gather refuses mine and chop unless the World 1 record or the roster save holds a pickaxe or hatchet of any metal.
+- Quests, from Bram the blacksmith in Oakhollow (`src/data/kitQuests.js`):
+  - `kit-pickaxe`: talk, visit Greyrock Pit, talk; rewards the copper pickaxe.
+  - `kit-hatchet`: talk, slay 2 slimes, talk; rewards the copper hatchet.
+  - Dalla's knife quest now requires `kit-hatchet`, because it chops birch.
+- Tools tab:
+  - `isToolGear` (catalog) marks every pickaxe and hatchet. They are listed in Tools (`bagTools`, after the knife), not in Gear.
+  - They take no bag slot (`bagSlotsFrom`, shared with World 1), the storage box refuses them, and a full bag never turns one away.
+  - A quest tool is never auto-equipped as the weapon.
+- Existing hunters: the one-time kit migration also gives a copper pickaxe and hatchet to hunters who own none of that kind, so they keep mining and chopping.
+- Verification:
+  - `node --test tests/*.js server/tests/*.test.js` 1624/1624.
+  - `npm run test:persistence` 41/41.
+  - New `server/tests/gather-tools.test.js` 3/3: World 1 refuses without a tool, any metal from the save works, and a hatchet does not open a rock.
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok.
+- Browser (Playwright, new guest hunter):
+  - Hotbar: blade, potion and spirit philter only.
+  - Move, attack and roll all work.
+  - Mining and chopping are refused with the Bram toasts.
+  - Bram's two quests completed: the pickaxe and hatchet are owned, the weapon is not replaced, and bag slots used = 0.
+  - Mining then starts.
+  - The Tools tab shows the Tome, the Copper Pickaxe and the Copper Hatchet; Gear shows 0.
+  - Hatchet thumbnails checked for copper, mithril and dragonite.
+  - 0 page errors.
+- Test helper: `startWorld` gives test hunters copper tools unless `gatherTools: false`, since the old gather tests mine and chop.
+- Failures this task:
+  - The first full run hung on the new server test because it shared node objects between tests. Fixed by copying the nodes per test.
+  - The first hatchet model was half the size of the old axe and read as a sliver. Enlarged.
+- Published 2026-12-08:
+  - PR #504 squash-merged as 732aff2f, after CI passed (test-and-build, verify, verify-xp-persistence).
+  - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on 732aff2f.
+  - World 1 Render deploy dep-dcc0tk61egvs73f7moj0 was triggered; healthz reports build 732aff2fb48f.
+
+## 2026-12-08 UTC — Ship landing portal (#503); stop after Pages
+- Owner Brandon: get the landing page live, then stop. Dropped the rest of the queue.
+- #500 (`cursor/world-queue-1dc7`) left as-is on origin `d2f2020c`. Not merged. No ui-polish, launch-blocker PRs, D08/D09.
+- #503 (`cursor/landing-portal-1dc7`) merged `origin/main` `732aff2f` (#504), then landing copy:
+  - Headline: "Monsters are coming through the Gate."
+  - Capacity line: "up to 40 hunters at once" (no "40 spots")
+  - Play (`#btn-play` button) calls `openAccount('signin')`. Never `href="/play"`.
+  - `/privacy` and `/terms` stay `hidden`.
+  - Portal activate prefers Play. 10-day passcode, Gate Pass, accounts, saves, inventory, storage keys, auth logic, `server/`, `mmo.js`, and Supabase untouched.
+- Verification:
+  - `npm test` 1649/1649
+  - `npm run build` ok
+  - Persistence not run (no save/auth/server change)
+- Next: CI green, squash-merge #503 to main, confirm GitHub Pages, live-check, then stop.
+
+## 2026-12-08 UTC — Beta tour: an interactive 3D landing page ahead of the login card
+- Owner ask: make the landing page an exciting, interactive 3D showcase announcing "beta coming soon"; it leads to the login page, which stays as it is.
+- Built (`src/landing/showcase.js`, `showcaseScenes.js`, `showcase.css`, `#showcase` markup, hooks in `src/main.js`):
+  - The tour is the first page after loading. "Enter the Gate" closes it and shows the existing login card (`#title`, unchanged). The login card has a "Back to the tour" button.
+  - Seven scenes staged in the live world with the game's own models: the Gate (click looses monsters), Classes (four class chips, click casts real skills), Bosses (four bosses with a party, click provokes), Skills (mine / chop / fish, click upgrades the tool metal), Gear (six armour sets, click cycles legendary weapons), Colosseum (1v1 / 2v2 / 3v3), Beta ("Beta is coming soon", fireworks, big Enter button).
+  - Drag to orbit, wheel / arrows / swipe / rail to change scene, auto-advance every 16 s when untouched (off under reduced motion).
+  - Display only: `RemoteHunter` figures and `puppet` monsters. No sign-in, save, socket, damage or loot. Server untouched.
+  - Skipped for `#login`, `?tour=0`, sign-in / recovery links, and after entering once in the same tab. `?scene=N` jumps to a scene.
+  - The camera picks a bearing with no tree or building in the way (`clearYaw`), and stands further back on phones held upright.
+- Verification:
+  - `node --test tests/*.js server/tests/*.test.js`: 1655 pass, 0 fail (new `tests/landing-showcase.test.js`, 6 tests).
+  - `npm run build` ok. `node server/scripts/smoke.mjs` ok.
+  - Persistence not run (no save, auth or server change).
+  - Browser (Chromium, software GL): all seven scenes screenshotted at 1440x900; Gate, Classes, Bosses and Beta at 390x844. Click-through of every scene, chip and action, arrow keys, Enter -> login card, Play -> account panel, reload stays on login, Back to the tour: 0 page errors.
+- Failures this task: none that needed a retry of approach; staging fixes were iterations on screenshots (camera inside a tree, crops and a villager in front of figures, Colosseum hidden until its group is shown, phone caption overflowing).
+- Not checked: frame rate on real hardware (software GL here runs 1.5-4.5 fps, the same order as the title flyover), and landscape phones.
+- Not published. Pushed to `ccr-d039e19a-ie5asf` only.
+
+## 2026-12-08 UTC — HARD STOP #500; landing portal ring + remove preview + Pages HTTPS
+
+- Owner: no further commits or pushes to `cursor/world-queue-1dc7` (PR #500). Leave at current head.
+- #500 head confirmed unchanged: `1be144260d41121d3853b022f585ce96443b1a99`.
+- Portal ring (#508) and remove preview (#509) authorized to merge; do not merge #500, #505, #510.
+
+### 1. Portal ring (#508, merged `beb71c5a`)
+- Root cause: live `#title` starts `.hidden` during hunt boot; canvas sized 1×1 and stretched over the CSS ring. Preview showed `#title` immediately.
+- Fix: wait for `#title` to leave `.hidden`; `sizeCanvas` refuses boxes under 8px.
+
+### 2. Remove public `/landing-portal-preview/` (`cursor/remove-portal-preview-1dc7`)
+- Root cause: Vite extra HTML input emitted `dist/landing-portal-preview/`; Pages copied all of `dist/`.
+- Change: drop the extra rollup input, delete the preview folder, fail the Pages job if that path is present.
+
+### 3. Pages HTTPS (report only; no settings change)
+- `cname=monstergate.online`, `https_enforced=false`, `https_certificate.state=approved`, `protected_domain_state=null`, `build_type=legacy`, `source={branch:gh-pages,path:/}`.
+- Repo `public/CNAME` is `monstergate.online`. Fix is enabling Enforce HTTPS in Pages settings (owner).
+
+## 2026-12-08 — Interactive beta landing page
+
+- Rebased onto the current standalone landing architecture merged in #511. The site root remains the lightweight beta page and the game remains at `/play/`.
+- Upgraded the live three.js hero from a bare portal ring to a giant detailed Monster Gate: segmented stone pillars and arch, glowing runes, horned crown, claws, rubble footing, animated braziers, layered metal trim, and a shader-driven swirling inner portal.
+- The gate keeps the existing pointer, touch, and device-tilt parallax. Mobile still uses the lower particle and pixel-density budgets, and reduced-motion / low-end devices retain the poster fallback.
+- Added a large keyboard- and touch-accessible hit area directly over the inner portal with `ENTER THE GATE` copy.
+- Clicking the inner portal or the hero CTA opens `/play/?signin=1`. The game consumes that one-shot route after loading and opens the existing email sign-in form directly. Signed-in hunters continue through the existing account/character flow.
+- Kept the countdown, approved beta copy, gallery, waitlist, auth deep-link forwarding, save keys, World 1 connection ownership, and game bundle separation unchanged.
+- Verification:
+  - `npm run build` — pass.
+  - `node --test tests/standalone-landing.test.js tests/landing-portal.test.js` — pass, 24/24.
+  - `node server/scripts/smoke.mjs` — pass.
+  - `npm test` — attempted. The isolated checkout cannot materialize required binary brand assets through the available GitHub text connector, so unrelated full-suite tests remain for production CI.
+  - Desktop/mobile screenshot pass — attempted. The installed Chromium payload is missing and the Playwright browser CDN is blocked.
+- Deployment status: pending commit and production workflows.
+
+
+## 2026-12-09 UTC — Beta tour becomes the landing hero (rebased onto the standalone landing, #511)
+- Owner chose: the 3D tour is the landing. Main had meanwhile split the site: `/` standalone landing (never loads the game bundle or sockets), game at `/play/`.
+- Design: `/` frames the tour as a lazy iframe of `/play/?embed=tour` (`src/site/tour.js`, started from `src/site/boot.js` after page load/idle). The landing document itself still loads no game code and opens no socket.
+  - Frame stays invisible until it posts `mg-tour-ready`; then the giant 2D/3D gate behind it stops and the hero copy becomes screen-reader/SEO-only. If it fails or is not ready in 70 s, it is removed and the poster + gate remain exactly as before.
+  - Not offered to reduced-motion, low-end, data-saver or 2G visitors (they keep the poster and gate).
+  - Off screen (IntersectionObserver) the frame is told to stop drawing (`embedPaused`).
+  - In the frame: no `clearSession`, no rotation recovery (a landing visitor is not signed out of anything), page wheel scrolls the page, vertical touch drags scroll the page, "Enter the Gate" navigates the top window to `/play/?signin=1` (the existing sign-in form).
+  - `/play/` itself goes straight to login as on main; the tour only opens there with `?tour=1` / `?scene=N` for review. Removed the in-game "Back to the tour" button and the session "seen" flag.
+- Merge: root `index.html` = main's landing; tour markup moved to `play/index.html`; `src/main.js` keeps main's `?signin=1` handling.
+- Verification:
+  - Full suite 1670 pass, 0 fail (tour tests rewritten for the new design); `npm run build` ok (dist has landing at `/` and game at `/play/`); `node server/scripts/smoke.mjs` ok. Persistence not run (no save/auth/server change).
+  - Browser (Chromium, software GL, vite dev): `/` at 1440x900 and 390x844: frame appears after load, becomes ready, tour visible, Enter -> `/play/?signin=1`; `/play/?signin=1` direct: sign-in panel open, no tour; 0 page errors. Seven scenes were checked earlier at desktop size.
+  - Bug found and fixed in review: a CSS cleanup matched the wrong selector and cut the tour's styles; restored.
+- Not checked: real-GPU frame rate; the iframe on a real phone; Safari/Firefox.
+- Published 2026-12-09 (earlier note, added on a new branch because the first branch could not be reset):
+  - PR #512 squash-merged as 9435141c after CI passed (test-and-build, verify, verify-xp-persistence).
+  - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on 9435141c; gh-pages `version.json` reports build 9435141.
+  - No server code changed, so no Render deploy.
+
+## 2026-12-09 UTC — Follow-up: the owner did not see the new landing page after publish
+- Report: monstergate.online did not show the tour after #512.
+- Checked: gh-pages was at 9435141 (deployed). A local production build served with `vite preview` shows the tour on `/` (frame appears, becomes ready, Enter -> `/play/?signin=1`), so the code works. Could not load the live domain from this sandbox (proxy blocks it).
+- Likely causes (not confirmed on the live site): (1) the tour was only started after the old giant gate had loaded and the page went idle, then stayed invisible until the whole game finished loading, with nothing on screen saying it was coming, so a visitor saw the old gate; (2) GitHub Pages serves the old root page from its CDN for up to ~10 minutes after a deploy (a hard refresh fixes it).
+- Fix: the tour frame now starts at once, the old gate no longer loads while the tour does, and the poster shows an "Opening the Gate" loader fed by the game's real load progress. The old gate is brought up only if the tour fails or does not become ready within 100 s. Reduced-motion, low-end and data-saver visitors still get the poster and gate.
+- Verification: 1670 tests pass, build ok; production build in Chromium: loader visible at 3 s with progress, tour ready and loader gone, 0 page errors.
+- Not checked: the live domain, real-GPU speed, real phones.
+
+## 2026-12-09 UTC — Tour polish: real movement, accurate clicks, class skills, glow; no old hero before the tour
+- Owner asks: "make the player movements more real the interaction or accurate and the graphics better"; "Use actual class skills in the attacks"; "It still shows the old landing page for a second loading before the new one pops up we do not want that".
+- Movement (`src/landing/showcase.js`): tour hunters now run in, swing three-hit strings, step round their foe, roll or raise a shield when a monster rears back, stagger and get knocked back when struck; bow and staff keep range and keep moving. Monsters turn, chase, wind up, lunge and recover; bosses turn on the party and their told attacks land on the turn. Arena bouts are fought to a winner, then restart. All figures are still display-only puppets (no AI, damage, saves or sockets from the game).
+- Class skills: every fighter's rotation casts its own class's real skills (ids checked against `src/data/skills.js` by a test) with the game's cast pose and effect, the skill's name over the hunter, and an area hit sized from the skill's data.
+- Interaction: a press acts on the figure under the pointer (picked by its projected size) or the ground point under it; hovering a figure names it and what a click does. Damage numbers and health bars are pinned over figures. The rail no longer scrolls the parent landing page.
+- Graphics: optional bloom pass for the tour only (`src/landing/showcasePost.js`, loaded on demand, off on phones/low quality/reduced motion, `?glow=0` turns it off); camera shake on heavy blows; scene arrival settles in; the hunt camera follows the fight; arena camera moved inside the pillar ring (a pillar cap used to cross the view).
+- Landing first paint: an inline script in `index.html` marks the page `tour-pending` before anything is drawn where the tour will run, so the poster and old hero copy are not painted first; a dark hero with the "Opening the Gate" loader shows instead. The mark is lifted if the tour is not coming (poster path, tour failure, or script never loading: 8 s timer).
+- Verification: `node --test tests/*.js server/tests/*.test.js` 1674 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Chromium (software GL): all 7 scenes ran 12–14 simulated seconds with 0 errors (monsters slain, arena bout won, boss enraged); hover on a monster showed its label and a click cast "Warrior: Whirlwind" at it; landing at 0.7 s had the poster hidden, copy collapsed and loader shown, then the tour became ready and Enter went to `/play/?signin=1`.
+- Not checked: a click on open ground moving the hero (the test point was off screen), real-GPU frame rate with the glow pass, real phones, Safari/Firefox, the live domain. `npm run test:persistence` not run (persistence untouched).
+- Status: committed and pushed to the polish branch; not published (no PR) until the owner asks.
+
+## 2026-12-09 UTC — Tour monsters use their own skills (e.g. the Darksycle Dragon takes flight)
+- Owner asks: "Make sure in the tour the monsters are using their skills as well like for example the dark circle dragon should fly up at some point".
+- Before: tour bosses played a scripted list of poses with one generic shockwave, and the Darksycle list held a breath it does not have; its flight was the third move (~14 s in, the scene auto-advances at 16 s), with no air attacks or dive. Small monsters only lunged.
+- Change: every tour monster now runs its own game AI (chase, telegraphs, attacks, the dragons' flight with air attacks and dive, Volcanum's lava breath, the Yeti King's rakes/breath/leap slam, the Giant Budge Dragon's gust and sweep, tiger stalk and swipes, bites and charges). A one-line hook in the puppet branch of `Monster.update` (`if (this.drive?.(dt)) return;`) lets the tour run it; the monster stays a puppet outside that call, so `net/mmo.js` still never syncs it. While the AI runs it sees a guarded game: its quarry is a stand-in for a tour fighter whose `hurt` is the tour's own hit (rolls dodge, shields block), no `net`/`mmo`/`remotes`, its projectiles are spawned `cosmetic` with no damage and the tour lands them on the fighter in their path, camera shake and floating words go to the tour. If a monster's AI throws, the tour falls back to its old puppet brain for that monster.
+- Also: dragons take flight 2.5–4 s after the boss appears; Provoke makes the boss act now (every other press sends a dragon up); a boss below half tour health enters its real frenzy; the boss camera follows the fight and sits a little further back; the white hit flash is rate-limited (four hunters kept the bosses white); Gate monsters have more health so they fight back before falling.
+- Verification: `node --test tests/*.js server/tests/*.test.js` 1675 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Chromium (software GL), fast-forwarded 12–20 s per boss, 0 errors: Darksycle slash/sickle/gloom + ascend/air/descend (airborne at 4–5.4 s, hover 5.2), Volcanum breath/slash/tail + flight (hover 6.6), Yeti King roar/rakes/breath/leap slam, Giant Budge gust/sweep; hunt scene tiger stalk/swipes and orc bites. Real time: one Provoke press and the dragon was in the air; screenshot shows it airborne.
+- Not checked: real-GPU frame rate with the monsters' full effects, real phones, the live domain.
+- Status: committed and pushed to `claude/tour-monster-skills-1796780879`; not published (no PR) until the owner asks.
+
+## 2026-12-09 UTC — Loading screen: the game's own Gate pulsing red on black; tour camera no longer goes dark
+- Owner asks: "At the opening the gate loading bar for the landing screen I want a giant monster gate in the background with a light glow pulse"; "Use the actual in game Monster gate for the loading side of the landing screen"; "I want the gate facing straightforward and everything else behind it black with it pulsing red so it's only visible when the pulse happens"; "the landing page keeps going black for a second and then coming back ... fix this".
+- Loading screen: `public/site/gate-loading.webp` (30 KB) is a render of the in-game Oakhollow Gate model (`world.gatePortal`), alone and straight on, cut onto black. `index.html` shows it only while the tour is pending; `site.css` fades it from nothing to full and back every 3.4 s under a red multiply wash with a red glow, so between pulses the screen is black. Loader sits below the rift. (Two earlier tries in this task, a drawn SVG gate and a scenic render, were replaced at the owner's direction.)
+- Going black: not reproduced on the live site (not reachable from here). Checked the glow pass for all-black frames: 74 real-time frames of the boss scene, 0 black. Found a real cause instead: since #514/#515 the camera follows fights and can pass through a tree's foliage, from inside which the whole view is dark (seen when a test camera was placed in the trees by the Gate). Fix: `dodgeYaw`/`viewClear` in `src/landing/showcase.js` swing the view aside whenever a tree, rock or building is on the camera's line to the scene. Whether this was the only cause of what the owner saw is unconfirmed.
+- Verification: `node --test tests/*.js server/tests/*.test.js` 1677 pass, 0 fail; `npm run build` ok (image and markup in dist); `node server/scripts/smoke.mjs` ok. Chromium: loading screen captured at pulse peak, middle and trough on desktop and phone (black at the trough, Gate red at the peak); scenes 1–3 simulated 14 s with 0 errors after the camera change.
+- Not checked: the live domain, real devices, whether the blackouts are gone for the owner.
+- Status: committed and pushed; not published (no PR) until the owner asks.
+
+## 2026-12-09 UTC — Loading-screen Gate: finer build, much more detail, 2000 px
+- Owner ask: "We need to make the gate visuals and details much better and higher resolution then publish".
+- Before: the loading image was a 760 px capture of the in-game Gate scaled up to 960 px (soft, blocky rift).
+- Change: `buildRuneGate(detail)` in `src/world/runeGate.js`. Detail 1 (the default, what every placed Gate uses) is unchanged: its geometry fingerprint (sha1 of positions, colours, normals) is identical before and after. A higher detail builds the same Gate from voxels that many times finer: round arch, voussoir joints, mortar joints cut into the ashlar, chipped stone, chamfered pillar ribs, bevelled gold, a faceted ruby in a gold bezel, gems on the pillar bases, rune strokes on every voussoir and along the plinth, finer portal rings. `public/site/gate-loading.webp` is now a 2000 x 2000 render (141 KB) of the detail-4 Gate (17x the geometry), alone, straight on, on black, with a soft glow added to the lit parts. The red wash over it is lighter (0.72 -> 0.55) so the gold and stone read. No placed Gate asks for the fine build, so in-game cost is unchanged.
+- How the image was made (not in the repo): a throwaway page placed one detail-4 Gate in an empty black three.js scene, 2400 px canvas, 16 degree lens straight on; cropped, glow added and scaled to 2000 px with PIL.
+- Verification: `node --test tests/*.js server/tests/*.test.js` 1678 pass, 0 fail; `npm run build` ok (141 KB image in dist); `node server/scripts/smoke.mjs` ok. Chromium: loading screen captured at pulse peak and trough on desktop and phone (Gate sharp and red at the peak, black at the trough).
+- Not checked: the live domain, real devices, download time of the larger image on slow phones.
+
+## 2026-12-09 UTC — Landing waitlist replaced by real account creation; welcome email; game-style form
+- Owner asks: "What do we need to make the waiting list email sign up work?"; "Could we not make the waiting list like the regular account creation and the email sent would just say welcome to the beta ... create your account today and be ready for launch?"; "Yes go ahead and publish"; "The UI needs to match the games ui".
+- Before: the landing waitlist form validated the email and discarded it (client-only stub). No waitlist table or function existed on Supabase (checked the live project).
+- Landing: "Create your account today" form (email + password) calls the existing `signup` edge function, the same one the game uses, so signups are real game accounts. Success shows "Your account is ready" and an "Enter the Gate" button to `/play/?signin=1`; an existing email gets "already has an account"; "Already have an account? Sign in" link. Hero button and FAQ now say create your account; the FAQ no longer promises an emailed pass code. `src/site/waitlist.js` replaced by `src/site/signup.js`.
+- Look: `src/site/gameui.css` gives the form the game's sign-in panel (gold-cornered frame, socket inputs, pixel labels, stone plate button, red rune button), artwork copied from `src/ui/glass.css` and scoped to `.join-card` (the game theme files restyle html/body, so they are not loaded on the landing).
+- Welcome email: `supabase/functions/_shared/welcomeEmail.js`; `signup` sends it through Resend after the account is made, only when the `RESEND_API_KEY` secret exists (optional `WELCOME_FROM`, default `Monster Gate <welcome@monstergate.online>`). Without the key nothing is sent; a failed send never fails signup. Deployed to Supabase as `signup` v5 (see failures.md: v4 had a placeholder file for ~35 s).
+- Owner to do: Resend account, verify monstergate.online in Resend (DNS records), add `RESEND_API_KEY` as a Supabase edge function secret.
+- Verification: `node --test tests/*.js server/tests/*.test.js` 1681 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Chromium (desktop + phone): short password shows the game-style error; a valid submit posts `{email, password}` to `/functions/v1/signup` (mocked) and shows the success card; 0 page errors. Live `signup` v5 answers invalid input with 400 (no account made).
+- Not checked: a real account created end to end from the landing on the live site (not reachable here); a welcome email actually delivered (no Resend key yet). `npm run test:persistence` not run (no save/persistence code touched).
+
+## 2026-12-09 UTC — Free 10-day Gate Pass for every new account, switching on January 1
+- Owner ask: "Make sure supabase is sending the welcome email with the 10 day gate pass that works and activates the 1st of January".
+- Design: no code to type. `supabase/migrations/20261209120000_welcome_passes.sql` adds `welcome_passes` (one row per account), `grant_welcome_pass(user)` (pass starts at launch, 2027-01-01 08:00 UTC = 12:00 AM PT like the site countdown, or at once after launch), `activate_welcome_passes()` (adds 10 days to `memberships.expires_at`, the field the game already reads, same as a redeemed pass code) and a pg_cron job `activate-welcome-passes` every 10 minutes (no-op before launch). Table and functions are service-role only.
+- `signup` (Supabase v6) grants the pass right after it creates the account, then sends the welcome email (subject "Welcome to Monster Gate: your 10-day Gate Pass") describing it. Applies to accounts made in the game too. Landing copy, success message and FAQ mention the pass.
+- Why not the existing MG- pass codes: a code redeemed before launch would start the 10 days at once, and changing redemption needs a hand redeploy of the 47 KB `membership` function. An account-bound pass cannot be shared or lost.
+- Live checks: migration dry-run in a rolled-back transaction (pending before launch, membership untouched, second grant no-op, after launch exactly +10 days once); migration applied; RLS on, anon/authenticated cannot read the table or call the functions; cron job active. End to end on live: one test account `mg-welcome-check-…@example.com` created through the live `signup`, its pass row read back (starts 2027-01-01 08:00 UTC, not active, no membership), then the test user deleted.
+- Also: `tests/support-api.test.js` required the support migration to be the newest file; now checks it runs after the save-history migration (its actual intent).
+- Verification: `node --test tests/*.js server/tests/*.test.js` 1682 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+- Not done / owner to do: emails are only sent once `RESEND_API_KEY` is set as a Supabase function secret (Resend account + monstergate.online DNS verification). Accounts created before this change have no welcome pass.
+
+## 2026-12-09 UTC — Published: landing account signup (#517) and free 10-day Gate Pass (#518)
+- #517 squash-merged as cb927617, #518 as 40d78e9a, each after `test-and-build` and `verify` passed. For #518: "Build and publish GitHub Pages" success, "World 1 production verification" success; gh-pages `version.json` reads build 40d78e9 and its `index.html` carries the new account form and pass wording.
+- Supabase: `signup` v6 deployed (grants the pass, sends the welcome email when `RESEND_API_KEY` exists); `welcome_passes` migration applied with cron job `activate-welcome-passes`. No server change, so no Render deploy.
+
+## 2026-12-09 UTC — Loading Gate: still Gate, red light pulsing behind it, turning whirlpool
+- Owner ask: "the monster gate is not supposed to pulse they're supposed to be a red light behind it that pulses that way the gate becomes visible when the light peaks it's pulse also the gate Whirlpool needs to be swirling". Also: no welcome-pass backfill for older accounts (only new signups), so nothing changed there.
+- Layers in `.hero-loadgate-art` (nothing on the Gate itself animates): `.hero-loadgate-light` (red radial glow behind, `lg-light` 0 to 1 to 0 over 3.4 s); `img.hero-loadgate-stone` (the detail-4 Gate re-rendered with a transparent background); `.hero-loadgate-shade` (black, masked by `gate-shade.png`, the Gate silhouette slightly grown, `lg-shade` 1 to 0.15 to 1), so the stone is black at the trough and lit at the peak; `.hero-loadgate-rift` (masked by `gate-opening.png`, the arch opening as seen past the stone) holding two whirlpool layers rendered from the game's rift shader, spinning continuously (7 s reverse and 9 s forward). Reduced motion: still frame, half lit, no spin.
+- Whirlpool frames: the rift shader copied into the render page with its fade-out threshold removed and its angle terms made seamless; the in-game shader is unchanged.
+- Verification: `node --test tests/*.js server/tests/*.test.js` 1682 pass, 0 fail; `npm run build` ok (mask URLs resolve to /site/…; Pages builds with base /); `node server/scripts/smoke.mjs` ok. Chromium desktop 1440x900 and phone 390x844: computed opacities at 0 ms light 0 / shade 1 / rift 0, at 1700 ms light 1 / shade 0.15 / rift 1; swirl rotation advances between samples; screenshots show the Gate lit from behind with a red halo at the peak and dark between, whirlpool only inside the arch.
+- Not checked: real devices and the live domain.
+
+## 2026-12-09 UTC — Published: loading Gate with red light behind and turning whirlpool (#520)
+- Owner: "Yes merge and publish". #520 squash-merged as 6295eab3 after `test-and-build` and `verify` passed. "Build and publish GitHub Pages" success, "World 1 production verification" success; gh-pages `version.json` reads build 6295eab and its `index.html` carries the new light and whirlpool layers. No server change, so no Render deploy.
+
+## 2026-12-09 UTC — Login card, first tour scene, crypto on the landing, back button
+- Owner asks: login page UI off and not quite centered; remove "Log in with Klever" and "Sign in with email" (Play goes to the same place); the first landing scene shows the Gate mostly blocked by trees (use a different viewpoint); advertise that we accept crypto and flash the coin logos one at a time; Back from the login screen showed the login page's loading screen instead of the landing's.
+- Login: `play/index.html` loses `#btn-account-signin` and `#btn-wallet`; the title is now Play + "Create an account" (Play opens the sign-in form). `src/main.js` no longer binds them (`refreshWalletUi` no longer needs the Klever button); the Klever sign-in code and Account-settings wallet linking are untouched. Measured with Chromium: Play was 7 px off centre on a phone (320 px button in a 307 px column); card ran off the bottom of a 1440x900 screen with a narrow left-aligned form and dead gaps. New `src/ui/loginCard.css` (loaded last): panel 340 px, one column, empty hint/error rows take no room, Forgot password right-aligned, Play capped to the card, and while the form is open the controls row and small logo give the card height; every control centred on x=720 / 195.
+- First scene: camera moved from the south through the woods (dist 22, lift 2.2, yaw 0.3) to the south-east, higher and further back (dist 28, lift 5.5, yaw 0.8, phone 1.22x), checked in screenshots at 1440x900 and 390x844 (whole Gate and whirlpool visible, guards in front).
+- Crypto: new band "We accept cryptocurrency" (CSS-only flash: KLV, CRO, SOL, DASH one at a time on an 8 s loop, plus a full list; the list alone under reduced motion) and a hero line linking to it. Coins are the ones the Gate Pass really takes (payChains.js); logos are 192 px webp copies of the game's own `public/brand/*-logo.png`.
+- Back button: root cause (not reproducible in headless Chromium, which has no back/forward cache): landing restored from the bfcache brings its tour frame back, and the game page's own `pageshow` handler reloads itself, flashing the game's loading screen in the hero. Fix: the landing reloads itself on a persisted `pageshow` (its own Opening the Gate loader shows, as on a first visit), and the game page's reload is skipped inside the tour frame. Checked by dispatching `pageshow` with persisted true/false (reloads only when true). A real phone/browser back swipe was not tried.
+- Verification: `node --test tests/*.js server/tests/*.test.js` 1686 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Tests updated for the removed buttons and added for the scene camera, back handler, crypto band and login card.
+- Not checked: real devices, the live domain, the bfcache path in a real browser.
+
+## 2026-12-09 UTC — Published: login card, first scene, crypto band, back fix (#522)
+- Owner: "Merge and publish". #522 squash-merged as 1e2d47f1 after `test-and-build`, `verify` and `verify-xp-persistence` passed. "Build and publish GitHub Pages" success, "World 1 production verification" success; gh-pages `version.json` reads build 1e2d47f; its landing `index.html` has the "We accept cryptocurrency" band and its `play/index.html` has no Klever or email sign-in buttons. No server change, so no Render deploy.
+
+## 2026-12-09 UTC — Launch offers visible on phones
+- Owner: "I don't see the crypto advertisement or the free 10-day pass notice on the mobile display".
+- Root cause: both lived in sections far below the hero (the crypto band 6,420 px down a 7,686 px page), and on a phone the 3D tour fills the hero and takes every touch, so a visitor cannot swipe the page down to them; the hero copy that mentioned them is hidden once the tour runs.
+- Fix: a `.hero-promo` panel over the tour (above its frame and loader): "Free 10-day Gate Pass with every new account" (links to the sign-up form) and "We accept crypto" with the KLV, CRO, SOL and DASH logos flashing one at a time (links to the crypto section). Phone: a strip under the title, Enter and Beta rows (360 and 390 px wide checked); tablet: a strip under the title row; wide screen (1100 px up): centred in the top bar. Hidden only while the tour is still loading, so the loading Gate stays clean. Reduced motion: the first logo, still.
+- Verification: `node --test tests/*.js server/tests/*.test.js` 1687 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Chromium with the live tour at 390x844, 360x640 and 768x1024: panel on screen, clear of the brand, Enter and Beta, over the tour. The 1440 wide placement was seen only over the fallback hero (the tour was still loading in that run).
+- Not checked: real devices; the wide-screen placement over the live tour.
+
+## 2026-12-09 UTC — Published #524; unboxed offers with all four logos; phone info panel is a drop-down
+- #524 (launch offers over the tour) squash-merged as 8fb0e657 after `test-and-build` and `verify` passed; "Build and publish GitHub Pages" and "World 1 production verification" success; gh-pages `version.json` build 8fb0e65 and its `index.html` carries `hero-promo`. #523 (the #522 publish note) merged earlier as d1e48b76. No server change, so no Render deploy.
+- Owner: "We don't need a box and a background behind the we accept crypto and the free 10-day pass notification. Instead of we accept crypto integrated and show all four logos below it. Also on mobile let's make the information section above the tabs a drop-down option so mobile can have a bigger viewpoint".
+- Offers: no box, border or background any more; plain text with a dark edge so it reads over the scene. "We accept crypto" now has all four logos (KLV, CRO, SOL, DASH) in a row under it, still (the flashing one-at-a-time version stays in the crypto section lower on the page).
+- Drop-down: on a phone layout (width up to 760 px, or portrait) the tour's caption shuts by default to its kicker and a two-line title (96 px tall instead of 270-290 px at 390x844 and 360x640); a chevron in its corner opens everything under the title (text, chips, action button, note) and shuts it again. Wide screens never fold. `src/landing/showcase.js` (`setFold`), `showcase.css`, `play/index.html` (`#sc-fold`, `#sc-body`).
+- Verification: `node --test tests/*.js server/tests/*.test.js` 1688 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Chromium with the live tour at 390x844, 360x640 and 768x1024: starts folded, click opens (270/286/194 px) and shuts, offers readable and clear of the brand and Enter and Beta.
+- Not checked: real devices; the wide-screen placement of the offers over the live tour; the drop-down on a phone held sideways (it uses the sideways layout's own rules and was not changed).
+## 2026-12-09 — Welcome email from the owner's Gmail (no DNS)
+- Owner chose Gmail over Resend and DNS. The Gmail connected to Claude is monstergateonline@gmail.com.
+- `_shared/welcomeEmail.js`: new `mailer` option for `sendWelcomeEmail`, which wins over Resend, plus `gmailFrom()`.
+- `signup`: when the `GMAIL_USER` and `GMAIL_APP_PASSWORD` function secrets are set, it sends through smtp.gmail.com:465 (nodemailer, 8–10 s timeouts); otherwise behaviour is unchanged. It logs `welcome email sent|skipped|failed`.
+- The email still carries the 10-day Gate Pass line ("switches on by itself … January 1, 2027 at 12:00 AM Pacific, and runs for 10 days").
+- Verified:
+  - `npm run build` ok; `npm test` 1688/1688, including a new test for the Gmail path and the pass text in both text and html.
+  - Preview of the exact email sent through the Gmail connector to the owner's inbox.
+- Not done:
+  - The owner must create a Google app password for monstergateonline@gmail.com (needs 2-Step Verification), then add the `GMAIL_USER` and `GMAIL_APP_PASSWORD` Supabase function secrets.
+  - Merge and `signup` deploy await approval.
+  - Live SMTP send from Supabase not yet tested; no Deno available here to type-check index.ts.
+
+## 2026-12-09 — Welcome email confirmed; character slot $5; dragon browser icon
+- Welcome email: the owner signed up on the live site and got the email (in spam). The edge log shows `welcome email sent`, and the new account's welcome pass starts 2027-01-01 08:00 UTC.
+- Slot price $3 → $5:
+  - `SLOT_PLAN` in membership.
+  - Pay window option (total 5, "$5.00").
+  - Character select button and text, the slots-full message, admin "sold ($5 each)", docs and comments.
+  - Migration `20261209140000_slot_price_5.sql` lets slot quotes be 3.00 or 5.00; old quotes stay valid. Gate Pass prices are unchanged.
+- Browser icon: the owner's new logo is cropped to the dragon head inside the gate, at all sizes:
+  - favicon.ico (16/32/48), favicon-16/32, apple-touch-icon 180, manifest icon-192/512.
+  - Links are cache-busted with `?v=dragon1` on index, play, admin and reset-password, and the manifest is now v=4.
+- Verified: `npm test` 1691/1691; `npm run build` ok and dist has the new icons; `node server/scripts/smoke.mjs` ok.
+- Pending owner approval:
+  - Apply the slot migration first, because the database rejects 5.00 slot quotes until then.
+  - Then deploy `membership`, then merge to publish the site.
+
+## 2026-12-09 — Landing tour always at full High quality
+
+- Cause: the landing hero's 3D tour (/play/?embed=tour) could draw at lower quality in four ways:
+  - adaptResolution dropped the render scale to as low as 55% whenever frames averaged over 24 ms.
+  - A lower preset saved in the game, or the crash-recovery Low budget, carried over into the tour.
+  - Touch devices skipped the glow and some actors (`lite`).
+- Fix: when embedded, the Game uses defaultQuality() (High: dpr 2, 3072 shadows, full density), with lightBoot off (antialias, high-performance GPU) and no adaptive resolution. Showcase.lite is false inside the frame. The game's own /play page is unchanged.
+- Verification: npm run build passed; npm test passed 1692/1692; node server/scripts/smoke.mjs passed. Added a test in tests/quality.test.js.
+- Browser check: built dist; landing page at 2x device scale with a saved Low preset; swiftshader, which renders slowly. The tour frame's canvas stayed 2560 px wide for 1280 CSS px (full dpr 2, no adaptive drop) for 40+ s after the tour opened. One local 404 for a resource the static server does not host.
+- Not deployed yet: the branch ccr-81a4e261-p4hmfr needs a PR merged to main to publish.
+## 2026-12-09 UTC — Published: unboxed offers, four logos, phone drop-down (#525)
+- Owner: "Merge and publish live". #525 squash-merged as 698c0683 after `test-and-build` and `verify` passed. "Build and publish GitHub Pages" success, "World 1 production verification" success; gh-pages `version.json` reads build 698c068; its `play/index.html` has the `sc-fold` drop-down and its landing `index.html` the unboxed `promo-coins`. No server change, so no Render deploy.
+
+## 2026-12-09 UTC — Ravenous Snow Yeti sculpted to the Yeti King's standard
+- Owner: "We need to improve the visuals of the ravenous snow yeti just like we did for the snow yeti King". Branch `claude/snow-yeti-sculpt-1796806991`.
+- `src/entities/yetiKing.js` now sculpts both yetis on the one skeleton. The King is unchanged apart from cleaner straps on his back (mantle fur no longer grows through them). The Snow Yeti is the wild form: the same layered icicle-tipped fur, roaring face, lit eyes, tusks and ice claws, with thin worn straps knotted on a bone toggle, a shorter torn loincloth, a shaggy crest and a few shards of ice. No crown, no axe.
+- `src/entities/yeti.js` is now a thin wrapper; the old speckled painters and `yetiDetail.js` are removed. Parts and joint positions are the same, so `yetiAI.js` poses it as before. This is a shared client model, so every player sees the same yeti.
+- Cost: Snow Yeti 137,432 triangles (was 183,260), drawn at 1.15 voxels per rig unit, so its voxels on screen are smaller than before. Each kind is carved once (about 0.5 s for the Snow Yeti, 0.75 s for the King in node) and cloned after that (about 1 ms), sharing geometry (`userData.sharedGeo`); each yeti owns its material. Before, every spawn re-carved the model, four at a time on the peak.
+- Verification: `node --test tests/*.js server/tests/*.test.js` 1694 pass, 0 fail before merging main; after merging main (56129254) 1693 pass, 1 fail, and the one failure (`tests/weapon-rig.test.js`, budgegreatsword grip) failed the same way on main itself (see `failures.md`); it was fixed on main by #530 (c6c78ffb) and this branch was brought up to date with it. `npm run build` ok, `node server/scripts/smoke.mjs` ok. Rendered front, back, side, three-quarter and open-jaw views in Chromium and compared them with the old model and the King. In the live tour (`/play/?scene=0`, the real `Monster` class and game lighting) spawned three Snow Yetis, disposed a fourth, no page or console errors.
+- Not checked: a fight on the Yeti Peak in a signed-in World 1 session, and real devices.
+- Also carries the #525 publish note from PR #526, so that PR is no longer needed.
+## 2026-12-09 UTC — Greatsword carry rebuilt: low at the sword-hand side, both fists on the hilt
+- Owner: "fix the new great sword handling style the sword should be held to the left side of the Hunter angled down almost as if dragging it from the weight and the grip needs to look correct". Branch `claude/greatsword-carry-1796808002` off main (43bb9f59).
+- State found on main: the four greatsword commits (6c802847..43bb9f59) left both fists inside the torso at the belt with the sword floating at the hip, and `tests/weapon-rig.test.js` red (`budgegreatsword: main grip is in front of the chest`), so `verify` was failing on main.
+- New carry (`trailGreatsword` in `src/entities/hunterArms.js`, replacing the greatsword branch of `guardLongWeapon` and the wrist-only solve):
+  - Both fists meet on the hilt in front of the belt, pommel toward the far hip, as low as the two short arms reach with elbows bent. The torso turns 0.9 rad toward the sword (`GREATSWORD_STANCE_YAW`), head kept on the way ahead, so in the hunter's own frame the blade runs back along the sword-hand side. That is the hunter's left, and the left of the screen from behind.
+  - The blade stands on its cutting edge and falls as steeply as keeps its whole edge 0.07 above the ground, from a per-sword edge profile (`bladeProfile`, measured once when the sword is taken in hand), so long and curved blades (Gloomreaver) drag without sinking in.
+  - Each fist is turned so the hilt runs through it: free roll about the forearm, up to 0.7 rad of wrist bend, solved together with the arm reach. The second hand is solved onto the hilt after the sword arm.
+  - The pose eases in over about 0.2 s after a draw or a swing; attacks, casts, rolls and the other long-weapon guards are unchanged.
+- Same `Player` code draws other hunters (`RemoteHunter`), so everyone sees the same carry.
+- `tests/weapon-rig.test.js`: greatswords are now checked for the trailing carry instead of the forward guard (fists in front of the belt and outside the body, second hand within 0.02 of its grip, hilt through both fists, blade back, down, on the sword side and on its edge, lowest point 0 to 0.3 above the ground, torso turned), for all 34 greatswords.
+- Verification: `node --test tests/*.js server/tests/*.test.js` 1691 pass, 0 fail (the red test on main is green again); `npm run build` ok; `node server/scripts/smoke.mjs` ok. Swept all 34 greatswords on both body builds (bare and iron chest) in node: second-hand gap 0.000, no fist inside the torso, lowest point 0.03 to 0.17 above the ground. Rendered standing, running, mid-swing and after-swing poses in Chromium from behind, front and both sides. Ran the landing tour's warrior (Volcanum's Greatsword, real engine) through idle, moving and attacking with no page errors.
+- Not checked: a signed-in World 1 session and real devices; how the carry reads on steep slopes (the point is kept off flat ground only).
+
+## 2026-12-09 UTC — Published: greatsword carry (#530) and Snow Yeti sculpt (#529)
+- Owner: "Merge and publish". #530 squash-merged as c6c78ffb after `test-and-build` and `verify` passed. The Snow Yeti branch was then brought up to date with main (the greatsword test is green again), its checks passed, and #529 was squash-merged as 8ec24011.
+- "Build and publish GitHub Pages" success and "World 1 production verification" success on 8ec24011; gh-pages `version.json` reads build 8ec2401. No server/ change, so no Render deploy.
+- PR #526 (the #525 publish note) was closed: its note already went in with #529.
+- Not confirmed by the owner: the new greatsword carry and the Snow Yeti on real devices or in a signed-in World 1 session.
+
+## 2026-12-09 — Landing: black flashes, "Crypto integrated", crypto top right on phones
+
+- Owner asks: "The landing page is flashing black again and we didn't change the text from we accept crypto to crypto integrated then we need to move that crypto integrated and the logos to the top right of the page on mobile".
+- Black flashes, likely cause, not reproduced: PR #531 turned the tour's glow pass on for phones and tablets in the landing frame. The pass uses an EffectComposer with 4x multisampled full-screen half-float targets plus bloom mip chains. On a phone that costs enough GPU memory to lose the WebGL context, and while the context is lost the loop draws nothing (black) until the browser restores it. Fix: `Showcase.loadPost` skips the glow on touch devices again. Everything else from #531 stays: High preset, no adaptive resolution, antialiasing, the full cast. Neither the black flashes nor the fix was checked on a real phone (none here).
+- Text: "We accept crypto" is now "Crypto integrated" in the hero offer and the hero note, and the crypto section heading "We accept cryptocurrency" is now "Crypto integrated".
+- Phones (up to 520px): "Crypto integrated" and the four logos sit in the top right corner beside the title, Enter and Beta rows; the free Gate Pass offer sits under the Beta row. Under 380px wide, "Crypto integrated" goes on two lines so it clears the title. Tablets are unchanged. Desktop 1100–1399px: the offers moved to a strip just under the title, because the centred top-bar row ran into "Beta coming soon" (the new text is one character longer, and it was already tight). From 1400px: centred in the top bar, shifted 26px left with an 18px gap.
+- Verification: npm test 1701/1701; npm run build ok; node server/scripts/smoke.mjs ok. Chromium screenshots (agent-logs/landing-crypto-shots/): iPhone 13, iPhone SE, desktop 1280 and 1440. No overlaps.
+
+## 2026-12-09 — Browser icon: dragon under new file names
+
+- Owner: "The monstergate.online browser icon is still the old monster gate image we need to use the new one provided".
+- Found: the published icons (favicon.ico, favicon-16/32.png, apple-touch-icon.png, manifest icons) already were the dragon from #528 (byte-identical on gh-pages), so what the owner sees is a cached icon. Browsers keep favicons in their own store for days, and a `?v=` change does not always evict one.
+- Fix: the dragon icons (regenerated from the owner's logo, same head crop) now live under new file names, `public/brand/dragon/` (favicon.ico 16/32/48, favicon-16/32/48.png, apple-touch-icon.png, icon-192/512.png). index.html, play/index.html, admin.html, reset-password/index.html and the manifest point at them, and the manifest link is `?v=5`. The old root paths hold the same images for browsers that probe /favicon.ico. Test updated in tests/mg-boot.test.js.
+- Verification: npm test 1701/1701; npm run build ok (dist has brand/dragon/*, pages link them); smoke ok.
+- Not checked: the live domain in a real browser (blocked from this container). A browser that already cached the old icon under the old name still shows it until its favicon cache clears, so the first look may need a different browser or a private window.
+
+## 2026-12-09 — Link preview card: the new MONSTERGATE logo
+
+- Owner (with a screenshot of a monstergate.online link card on X): "It's still shows the old icon". The card is the Open Graph / Twitter image, `brand/og-image.jpg`, which still held the old ".online" logo. It is separate from the browser tab icon fixed in #528 and #535.
+- Fix: `public/brand/og-monstergate.jpg` (1200x630, the owner's MONSTERGATE logo on black, fitted whole). index.html and play/index.html point og:image and twitter:image at it (new file name, so X and other crawlers fetch it again) and add og:image width, height and alt. `og-image.jpg` carries the same image for anything still linking it.
+- Verification: npm test 1701/1701; npm run build ok (dist has the file); smoke ok.
+- Not checked: the live link card. X, Facebook and similar sites keep their own saved copy of a page's preview for days, so a link already posted may keep the old card; a fresh post of the link, or a refresh through the platform's own tool, picks up the new one. Not checked from here (live domain blocked).
+
+## 2026-12-09 — Admin Traffic tab: visits, new and returning visitors, sources
+
+- Owner: "We need to make it so the admin dashboard shows all web activity visits new visits revisits all of this analytical data should be displayed on the admin dashboard".
+- Tracking (new): `src/site/visit.js` sends one beacon per page load from the landing page, the game page (/play/, but not the landing's embedded tour frame) and the password reset page. A random visitor id kept in localStorage tells new from returning visitors. A session id kept in sessionStorage ends after 30 idle minutes, which separates visits from page views. It sends the path, the referrer, the utm_source/ref tag, the language and the screen width. It never throws or delays the page, and skips automated browsers (navigator.webdriver).
+- Edge function `track` (new, verify_jwt false, publishable key): `_shared/visits.js` cleans the beacon, reads device/browser/system from the user agent, drops bots and link-preview fetchers, and keeps only the referrer's host. It inserts into `site_visits` with the service role. No IP address and no account id are stored.
+- Migration `20261209160000_site_visits.sql` adds:
+  - the table `site_visits`, with RLS on and no client grants;
+  - `site_analytics(p_days)`, which only service_role can execute. It returns: totals (page views, visits, unique, new, returning, return visits, bounces, active in the last 5 minutes, all-time visitors); new and returning visitors per UTC day; the top 10 pages, referrers, campaigns, devices, browsers, systems and languages; and the latest 50 page loads.
+- Admin: a new `analytics` op in the admin function (guild master only). The "Traffic" tab, with a Traffic card on the Dashboard, shows:
+  - a 1/7/30/90-day selector and seven KPI tiles;
+  - a stacked bar chart of new visitors (orange #e76624) over returning visitors (blue #338ced), with a legend, hover tooltips and a table view. The colours were checked with the dataviz validator on the #0e0d0f surface;
+  - top lists and a recent visits table.
+  It refreshes every minute while open.
+- Verification:
+  - npm test 1714/1714; npm run build ok; node server/scripts/smoke.mjs ok.
+  - Chromium screenshots of the tab with sample data at 1280 and 390 wide: agent-logs/traffic-shots/. Fixed a date label overlap, the chart width, and the phone table, which now scrolls sideways.
+- Not done yet: the migration and the `track` function are not deployed to Supabase, and the admin function is not redeployed (all to be done at publish). The SQL was not run against the database. A dry run inside a rolled-back block was attempted twice, and both times the approval was cut off by a session restart. There is no traffic data until it is deployed; earlier visits were never recorded.

@@ -30,8 +30,8 @@ globalThis.fetch = async (url, init = {}) => {
 };
 
 const {
-  ACCOUNT_PROGRESS_REGRESSED, huntGuardPrint, resetRefusedSave, saveStillRefused,
-  schedulePush, flushCloud,
+  ACCOUNT_PROGRESS_REGRESSED, huntGuardPrint, logoutCloudFinished, resetRefusedSave,
+  saveStillRefused, schedulePush, flushCloud,
 } = await import('../src/wallet/cloud.js');
 
 const session = { kind: 'email', userId: '00000000-0000-4000-8000-000000000001', accessToken: 'test-access', expiresAt: new Date(Date.now() + 3600e3).toISOString() };
@@ -157,7 +157,45 @@ test('signed-in hunts checkpoint every 30 seconds and flush as soon as the brows
   const cloud = readFileSync(new URL('../src/wallet/cloud.js', import.meta.url), 'utf8');
   assert.match(main, /const CLOUD_AUTOSAVE_MS = 30000;/);
   assert.match(main, /const CLOUD_PUSH_MIN_MS = 30000;/);
-  assert.match(main, /scheduleAccountSave\(\{ force = false \} = \{\}\)/);
+  assert.match(main, /const DEVICE_CHECK_MS = 60000;/);
+  assert.match(main, /scheduleAccountSave\(\{ force = false, keepalive = false \} = \{\}\)/);
   assert.match(main, /this\.autosaveTimer = setInterval\(\(\) => \{\n\s*this\.autosaveCloud\(\);/);
   assert.match(cloud, /window\.addEventListener\('online', \(\) => \{ flushCloud\(\); \}\)/);
+});
+
+test('two successful saves 1s apart are both applied', async () => {
+  calls.length = 0;
+  script = [
+    { status: 200, json: { revision: 2, savedAt: 1000, progress: { chars: [{ id: 'a', gold: 1 }] } } },
+    { status: 200, json: { revision: 3, savedAt: 2000, progress: { chars: [{ id: 'a', gold: 2 }] } } },
+  ];
+  const results = [];
+  schedulePush(session, { chars: [{ id: 'a', gold: 1 }], savedAt: 1000 }, (r) => results.push(r));
+  await until(() => results.length >= 1);
+  assert.equal(results[0].revision, 2);
+  assert.equal(results[0].error, undefined);
+  await wait(1000);
+  schedulePush(session, { chars: [{ id: 'a', gold: 2 }], savedAt: 2000 }, (r) => results.push(r));
+  await until(() => results.length >= 2);
+  assert.equal(calls.length, 2);
+  assert.equal(results[1].revision, 3);
+  assert.equal(results[1].error, undefined);
+  assert.equal(logoutCloudFinished(results[1]), true);
+});
+
+test('a final save right after an autosave is still applied', async () => {
+  calls.length = 0;
+  script = [
+    { status: 200, json: { revision: 8, savedAt: 30000 } },
+    { status: 200, json: { revision: 9, savedAt: 30050 } },
+  ];
+  const results = [];
+  schedulePush(session, { chars: [{ id: 'a', gold: 20 }], savedAt: 30000 }, (r) => results.push(r));
+  await until(() => results.length >= 1);
+  schedulePush(session, { chars: [{ id: 'a', gold: 21 }], savedAt: 30050 }, (r) => results.push(r));
+  await until(() => results.length >= 2);
+  assert.equal(calls.length, 2, 'the keepalive/final save is sent even immediately after autosave');
+  assert.equal(results[0].revision, 8);
+  assert.equal(results[1].revision, 9);
+  assert.equal(results.every((r) => !r.error && r.revision), true);
 });

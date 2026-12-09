@@ -402,7 +402,7 @@ test('paintWorldPlayButton and the Online/Offline pill follow the same state', (
 });
 
 test('character camp offers World 1 and nothing else', () => {
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const camp = src('../src/ui/charselect.js');
   const main = src('../src/main.js');
   assert.match(html, /id="cs-choose-world"[^>]*>Choose world/);
@@ -443,7 +443,7 @@ test('signing in from World 1 stays on World 1', () => {
 });
 
 test('title, menu, HUD pill, Vite MG_WORLD_URL, picker, and Switch world stay wired', () => {
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const main = src('../src/main.js');
   const hud = (src('../src/ui/hud.js') + src('../src/ui/options.js'));
   const view = src('../src/net/worldView.js');
@@ -609,7 +609,7 @@ test('resolveMmoUrl prefers MG_WORLD_URL and stays empty for Pages', () => {
 
 test('character activation opens the world menu, which lists World 1 only', () => {
   const camp = src('../src/ui/charselect.js');
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   assert.match(camp, /enter\(\) \{\s*this\.chooseWorld\(\);/);
   assert.match(html, /id="cs-worlds"[\s\S]*id="cs-world-1"/);
   const menu = html.slice(html.indexOf('id="cs-worlds"'), html.indexOf('id="cs-toggle"'));

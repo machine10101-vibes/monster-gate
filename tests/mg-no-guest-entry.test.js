@@ -37,7 +37,7 @@ import {
 } from '../src/net/worldHold.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const html = read('../index.html');
+const html = read('../play/index.html');
 const main = read('../src/main.js');
 const camp = read('../src/ui/charselect.js');
 const hud = read('../src/ui/hud.js');
@@ -59,11 +59,11 @@ test('the page offers no guest or solo entry anywhere', () => {
     assert.doesNotMatch(html, new RegExp(id), `index.html must not carry #${id}`);
   }
   assert.doesNotMatch(html, /Play as Guest|Solo — Offline|Play solo|Play offline|Guests stay solo|Guest or sign in/i);
-  // What is left on the title: the three ways to sign in.
+  // What is left under Play on the title: creating an account (Play itself opens the sign-in form).
   const choices = html.slice(html.indexOf('id="account-choices"'), html.indexOf('id="world-picker"'));
   assert.deepEqual(
     [...choices.matchAll(/<button id="([^"]+)"/g)].map((m) => m[1]),
-    ['btn-account-create', 'btn-account-signin', 'btn-wallet'],
+    ['btn-account-create'],
   );
   // One world in each world list.
   const picker = html.slice(html.indexOf('id="world-picker"'), html.indexOf('id="account-panel"'));
@@ -105,10 +105,10 @@ test('production path: playAsGuest refuses, and start / enterWorld refuse a gues
   assert.equal(worldEntryRoute({ guest: true, dev: false, configured: true, hasToken: true }), 'signin');
   assert.equal(worldEntryRoute({ guest: true, dev: true }), 'local');
 
-  // Debug tools and the mock crowd would run a hunt without World 1: dev server only.
-  assert.match(main, /const devTools = devLocalHuntAllowed\(\);\s*if \(devTools\) attachDebug\(game\);/);
-  assert.match(main, /const mockOn = devTools && q\.get\('mock'\) === '1';/);
-  assert.match(main, /const wakeRaw = devTools \? q\.get\('mockwake'\) : null;/);
+  // Debug tools and the mock crowd: vite dev server or VITE_ALLOW_DEBUG preview only.
+  assert.match(main, /const debugTools = debugToolsAllowed\(\);\s*if \(debugTools\) attachDebug\(game\);/);
+  assert.match(main, /const mockOn = debugTools && q\.get\('mock'\) === '1';/);
+  assert.match(main, /const wakeRaw = debugTools \? q\.get\('mockwake'\) : null;/);
 });
 
 test("a remembered 'offline' world mode goes online", () => {
@@ -350,7 +350,7 @@ test('the game loop steps only while WorldHold allows it, and the hold card has 
   assert.match(loop, /if \(!this\.worldHold\.sync\(\)\) this\.step\(dt, rawMs \/ 1000\);/);
   assert.equal((loop.match(/this\.step\(/g) || []).length, 1, 'one call site, and it is gated');
   assert.match(loop, /this\.renderer\.render\(this\.scene, this\.camera\);/, 'the world is still drawn behind the card');
-  assert.match(main, /leaveHeldHunt\(\) \{\s*if \(!this\.started\) return false;\s*return this\.returnToCharacterSelect\(\);/);
+  assert.match(main, /leaveHeldHunt\(\) \{\s*if \(!this\.started\) return false;\s*this\.capacitySolo = false;\s*return this\.returnToCharacterSelect\(\);/);
   const holdSrc = read('../src/net/worldHold.js');
   assert.match(holdSrc, /el\.inert = true/);
   for (const id of ['world-hold', 'title', 'world-auth']) assert.match(holdSrc, new RegExp(`HOLD_LIVE_IDS = \\[[^\\]]*'${id}'`));

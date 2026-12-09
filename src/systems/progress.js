@@ -1,5 +1,5 @@
 import { emptySkillSlots, SKILL_SLOTS } from '../data/skillSlots.js';
-import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById } from '../data/catalog.js';
+import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById, isToolGear } from '../data/catalog.js';
 import { CLASSES, SKILLS, TIER_POINTS, attrDef, weaponDef } from '../data/skills.js';
 import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, talentSpent, tierOpen } from '../data/talents.js';
 import { PETS, normalizePets } from '../data/pets.js';
@@ -341,10 +341,12 @@ export class Progress {
   grantFound(id) {
     const g = gearById(id);
     if (!g || this.crafted(id)) return false;
-    if (!this.fitsBag(this.bagSlotsUsed() + 1)) return false;
+    // A pickaxe or hatchet goes to the Tools tab, which takes no bag slot, so a full bag never turns one away.
+    if (!isToolGear(g) && !this.fitsBag(this.bagSlotsUsed() + 1)) return false;
     this.data.crafted[id] = true;
     if (this.meetsReq(g)) {
-      if (g.type === 'weapon' && !this.data.weapon) this.data.weapon = id;
+      // A pickaxe or hatchet is a gathering tool first: it is carried, never put in hand as the hunter's weapon by itself.
+      if (g.type === 'weapon' && !this.data.weapon && g.wtype !== 'pickaxe' && g.wtype !== 'hatchet') this.data.weapon = id;
       if (g.type === 'armor' && !this.data.armor[g.slot] && !(g.slot === 'shield' && this.weaponBlocksShield())) this.data.armor[g.slot] = id;
       this.enforceShieldRule();
     }
@@ -1030,6 +1032,11 @@ export class Progress {
     return n * HEADS_PER_BAR;
   }
 
+  /** A starting tool the hunter has earned (the Hunter's Kit quests): knife, fishrod or tinderbox. */
+  hasKit(id) {
+    return this.data.journal?.ownedTools?.[id] === true;
+  }
+
   craftKnife() {
     if (this.crafted('knife') || this.good('iron_bar') < 1) return false;
     if (!this.wouldFit({ goods: { iron_bar: -1 } })) return false;
@@ -1039,10 +1046,10 @@ export class Progress {
     return true;
   }
 
-  /** One log becomes fifteen shafts of that wood. The carving knife is part of the starting kit. */
+  /** One log becomes fifteen shafts of that wood. The carving knife comes from Dalla's kit quest. */
   carveShafts(logId, all = false) {
     const shaftId = SHAFT_FROM_LOG[logId];
-    if (!this.crafted('knife') || !shaftId) return 0;
+    if (!this.hasKit('knife') || !shaftId) return 0;
     let n = 0;
     const cap = all ? this.good(logId) : Math.min(1, this.good(logId));
     while (n < cap) {
@@ -1237,7 +1244,8 @@ export class Progress {
     const [start, end] = this.storageRange(page);
     const slots = this.data.storage.slice(start, end);
     if (k === 'gear') {
-      if (this.storedGear(id)) return false;
+      // Tools stay in the Tools tab; the storage box does not take them.
+      if (this.storedGear(id) || isToolGear(gearById(id))) return false;
       return slots.some((s) => !s);
     }
     let remaining = n;

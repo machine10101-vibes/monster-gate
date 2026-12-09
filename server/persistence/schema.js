@@ -1,4 +1,5 @@
 import { inFishingCharter } from '../../src/data/fishingCharter.js';
+import { normalizePvpLog } from '../../src/data/pvpLog.js';
 /**
  * Character state for the world server.
  *
@@ -11,7 +12,7 @@ import { inFishingCharter } from '../../src/data/fishingCharter.js';
 import { ARMOR_SLOTS, GEAR, MATERIALS, MONSTERS, gearById } from '../../src/data/catalog.js';
 import {
   ARROW_TYPES,
-  FISHING_QUEST_TOOLS,
+  QUEST_TOOLS,
   GOODS,
   MAX_LEVEL,
   QUIVER_MAX,
@@ -83,7 +84,7 @@ export function blankState(name = 'Hunter', look = DEFAULT_LOOK) {
     seen: {},
     kills: {},
     crafted: { knife: true },
-    pvp: { rating: 1000, wins: 0, losses: 0 },
+    pvp: { rating: 1000, wins: 0, losses: 0, log: normalizePvpLog(null) },
     portals: [],
     journal: { quests: {}, activity: [], challengeNew: 0 },
     hunter: {
@@ -173,10 +174,12 @@ export function sanitizeState(raw, { importMode = false } = {}) {
     seen: normalizeSeen(hunt.seen, kills),
     kills,
     crafted,
-  pvp: importMode ? { rating: 1000, wins: 0, losses: 0 } : {
+  pvp: importMode ? { rating: 1000, wins: 0, losses: 0, log: normalizePvpLog(null) } : {
     rating: clampInt(hunt.pvp?.rating, 100, 3000, 1000),
     wins: clampInt(hunt.pvp?.wins, 0, 100000, 0),
     losses: clampInt(hunt.pvp?.losses, 0, 100000, 0),
+    // Colosseum kills, today / yesterday and each bracket's weekly record (src/data/pvpLog.js).
+    log: normalizePvpLog(hunt.pvp?.log),
   },
   portals: normalizePortals(hunt.portals),
     journal,
@@ -451,8 +454,10 @@ function normalizeJournal(raw, importMode = false) {
     quests,
     activity,
     challengeNew: clampInt(src.challengeNew, 0, 99, 0),
-    ownedTools: Object.fromEntries(FISHING_QUEST_TOOLS
+    ownedTools: Object.fromEntries(QUEST_TOOLS
       .filter((id) => src.ownedTools?.[id] === true).map((id) => [id, true])),
+    // The starting-kit rule has been applied to this hunter (src/systems/journal.js).
+    ...(src.kit === 2 ? { kit: 2 } : {}),
   };
 }
 

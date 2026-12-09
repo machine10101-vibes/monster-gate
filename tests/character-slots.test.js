@@ -68,13 +68,25 @@ test('slot sales are counted apart from Gate Pass members', () => {
 
 test('the membership function quotes and settles character slots', () => {
   const fn = readFileSync(new URL('../supabase/functions/membership/index.ts', import.meta.url), 'utf8');
-  assert.match(fn, /const SLOT_PLAN=\{days:0,usd:3\}/);
+  assert.match(fn, /const SLOT_PLAN=\{days:0,usd:5\}/);
   assert.match(fn, /character_slots_for/);
   assert.match(fn, /if\(b\.op==="slots"\)/);
   // KLV transfers are matched to quotes of the same product only, so a slot payment never settles a Gate Pass.
   assert.match(fn, /\.eq\("product",q\.product\|\|"gatepass"\)/);
   assert.match(fn, /insert\(\{user_id:id,chain,product,payer_address/);
   assert.match(fn, /insert\(\{user_id:id,chain:"klv",product,klever_address/);
+});
+
+test('a character slot costs $5 everywhere it is shown, and the database accepts 5.00 slot quotes', () => {
+  const price = readFileSync(new URL('../supabase/migrations/20261209140000_slot_price_5.sql', import.meta.url), 'utf8');
+  assert.match(price, /product = 'slot' and duration_days = 0 and usd_amount in \(3\.00, 5\.00\)/);
+  assert.match(price, /duration_days = 30 and usd_amount = 5\.00/, 'Gate Pass prices are unchanged');
+  for (const file of ['../src/ui/charselect.js', '../src/wallet/membership.js', '../src/content/characterCreate.js', '../src/admin/view.js']) {
+    const text = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.doesNotMatch(text, /\$3\b/, `${file} still shows $3`);
+    assert.match(text, /\$5/, `${file} shows $5`);
+  }
+  assert.match(readFileSync(new URL('../src/wallet/membership.js', import.meta.url), 'utf8'), /\{ id: 'slot', days: 0, total: 5, title: '1 character slot', rate: '\$5\.00' \}/);
 });
 
 test('the migration prices a slot at $3 and keeps existing characters', () => {

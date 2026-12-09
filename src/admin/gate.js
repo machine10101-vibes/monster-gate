@@ -32,5 +32,5 @@ export function adminHref() {
 }
 
 export function gameHref() {
-  return basePath();
+  return `${basePath()}play/`;
 }

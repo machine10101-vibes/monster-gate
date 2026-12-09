@@ -164,3 +164,9 @@ export async function loadHunter(session, userId) {
 export async function editHunter(session, userId, charId, edit, revision) {
   return postAdminData(session, { op: 'hunter_edit', userId, charId, edit, revision });
 }
+
+/** Web traffic for the Traffic tab: totals, per-day new/returning, top lists, recent visits. */
+export async function loadAnalytics(session, days = 30) {
+  const result = await postAdminData(session, { op: 'analytics', days });
+  return result.analytics && typeof result.analytics === 'object' ? result.analytics : null;
+}

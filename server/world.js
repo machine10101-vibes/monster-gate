@@ -12,15 +12,17 @@ import {
   playerPatch, playerView, quantizedPlayer, readChat, readGather, readHello, readMove, visualOf,
   ProtocolError,
 } from './protocol.js';
-import { PersistErrorCodes } from './persistence/index.js';
-import { characterRecordId } from './persistence/ids.js';
+import { protocolCreateError } from './persistence/index.js';
+import { characterKey } from './persistence/ids.js';
 import { createSocialRuntime } from './social.js';
 import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
 import { createPvpRuntime } from './pvp.js';
+import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
+import { METALS } from '../src/data/metals.js';
 import { healCap } from '../src/data/healing.js';
 import { isPortalLanding, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
@@ -133,6 +135,11 @@ export function fireView(f, now) {
 /** Longest stun and slow a hunter's skill may put on a shared monster (seconds). */
 export const MAX_STUN_S = 2.5;
 export const MAX_SLOW_S = 6;
+
+/** Whether a crafted-gear map holds a pickaxe or hatchet ('pickaxe' | 'hatchet') of any smithable metal. */
+function ownsToolKind(crafted, kind) {
+  return !!crafted && typeof crafted === 'object' && METALS.some((m) => crafted[`${m.id}${kind}`] === true);
+}
 
 /** The saved hunter's learned skills of their own class, for the hit check. */
 function learnedSkills(skills) {
@@ -579,8 +586,11 @@ export class World {
       token,
       userId: session.userId,
       id: session.id,
+      charId: session.charId || session.userId,
       at: this.now(),
-      pose: session.riftReturnPose ? { ...playerView(session), ...session.riftReturnPose } : playerView(session),
+      pose: session.pvpReturnPose
+      ? { ...playerView(session), ...session.pvpReturnPose, hp: session.pvpReturnHp ?? session.hp }
+      : session.riftReturnPose ? { ...playerView(session), ...session.riftReturnPose } : playerView(session),
     });
     return token;
   }
@@ -624,25 +634,34 @@ export class World {
       try {
         // A replacement socket must observe the last accepted pose, even when
         // the previous socket's disconnect write was still in flight.
-        // One record per character per account: the account's first character keeps the account's own record, every
-        // other character of the account has a record of its own (see characterRecordId).
+        // MG-SEC-11: list then create with the account UUID (never a hashed record id).
         await this.persist.flush?.(ident.userId);
-        const account = await this.persist.loadCharacter(ident.userId);
-        charId = characterRecordId(ident.userId, ident.name, account?.name);
-        if (!account) row = await this.persist.createCharacter(ident.userId, ident.name, { look: hello.look });
-        else if (charId === ident.userId) row = account;
-        else {
+        const listed = await this.persist.listCharacters(ident.userId);
+        const storedName = slot?.pose?.name;
+        const match = listed.find((c) => {
+          if (slot?.charId && c.userId === slot.charId) return true;
+          return characterKey(c.name) === characterKey(storedName || ident.name);
+        });
+        if (match) {
+          charId = match.userId;
           await this.persist.flush?.(charId);
-          row = await this.persist.loadCharacter(charId);
-          if (!row) row = await this.persist.createCharacter(charId, ident.name, { look: hello.look });
+          row = await this.persist.loadCharacter(charId) || match;
+        } else if (!slot) {
+          row = await this.persist.createCharacter(ident.userId, ident.name, {
+            look: hello.look,
+            class: hello.look?.cls || null,
+          });
+          charId = row.userId;
         }
+        // Resume never creates from hello.name: load the resume slot / listed row instead.
       } catch (err) {
+        const mapped = protocolCreateError(err);
+        if (mapped) {
+          send(session.ws, errorFrame(mapped.code, mapped.message));
+          session.ws.close();
+          return;
+        }
         if (!slot) {
-          if (err?.code === PersistErrorCodes.NAME_TAKEN) {
-            send(session.ws, errorFrame('name_taken', err.message));
-            session.ws.close();
-            return;
-          }
           send(session.ws, errorFrame('persist', err.message || 'Could not load your hunter.'));
           session.ws.close();
           return;
@@ -677,7 +696,7 @@ export class World {
     const appear = appearanceFromState(row?.state);
     const gear = row ? appear : { look: pose.look, armor: pose.armor || {}, weapon: pose.weapon ?? null, held: pose.held || 'blade' };
     Object.assign(session, {
-      name: ident.name || pose.name,
+      name: (slot ? (row?.name || slot.pose?.name) : (row?.name || ident.name)) || pose.name,
       x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw,
       move: pose.move ?? 0, anim: pose.anim ?? 0,
       held: gear.held || 'blade',
@@ -691,6 +710,7 @@ export class World {
       pvpRating: Number(row?.state?.pvp?.rating) || 1000,
       pvpWins: Number(row?.state?.pvp?.wins) || 0,
       pvpLosses: Number(row?.state?.pvp?.losses) || 0,
+      pvpLog: normalizePvpLog(row?.state?.pvp?.log),
       riftClearAt: Number(row?.state?.riftClearAt) || 0,
       movedAt: 0,
     });
@@ -721,7 +741,7 @@ export class World {
       resumeToken: token,
       resumed: !!slot,
       you: { id: session.id, name: session.name, guest: false, user_id: ident.userId,
-        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses },
+        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog },
       pose: { x: session.x, y: session.y, z: session.z, yaw: session.yaw, zone: session.zone },
       features: ident.guest ? ['party'] : this.social.features,
       logout_position: true,
@@ -1473,9 +1493,15 @@ export class World {
         // level was seen and let the client save and try again.
         throw new ProtocolError('gather', `Requires ${reward.skill} level ${requirement} (your saved level is ${level}).`);
       }
+      // Mining needs a pickaxe and woodcutting a hatchet in the hunter's Tools tab (Bram in Oakhollow gives the first).
+      const toolKind = node.kind === 'mine' ? 'pickaxe' : node.kind === 'chop' ? 'hatchet' : null;
+      if (toolKind && !ownsToolKind(saved?.state?.crafted, toolKind) && !(await this.rosterOwnsToolKind(session, toolKind))) {
+        throw new ProtocolError('gather', `You need a ${toolKind} before you can ${node.kind === 'mine' ? 'mine' : 'chop'} that. Bram the blacksmith in Oakhollow has one for you.`);
+      }
       if (reward.skill === 'fishing') {
         const fish = FISH[reward.id];
-        const tool = fish?.requiredTool || (fish?.tool === 'net' ? 'fishnet' : null);
+        // Every catch needs its tool: the small net and the fishing pole come from the Oakhollow quests.
+        const tool = fish?.requiredTool || (fish?.tool === 'net' ? 'fishnet' : fish?.tool === 'rod' ? 'fishrod' : null);
         const owned = tool && (saved?.state?.journal?.ownedTools?.[tool] === true || await this.rosterOwnsTool(session, tool));
         if (tool && !owned) {
           throw new ProtocolError('gather', `You need ${fish.toolName || 'that fishing tool'} before you can catch that.`);
@@ -1580,7 +1606,22 @@ export class World {
     }
   }
 
-  /** True when the selected character's Tide Ledger already holds this fishing tool. */
+  /** True when the selected character's own save holds a pickaxe or hatchet ('pickaxe' | 'hatchet') of any metal. */
+  async rosterOwnsToolKind(session, kind) {
+    const adapter = this.persist?.adapter;
+    if (!adapter?.loadRoster || !session.userId || !kind) return false;
+    try {
+      const roster = await adapter.loadRoster(session.userId);
+      const name = String(session.name || '').toLowerCase();
+      const selected = roster?.chars?.find((char) => String(char?.name || '').toLowerCase() === name);
+      return ownsToolKind(selected?.hunt?.crafted, kind);
+    } catch (err) {
+      console.warn('roster gathering tool', err?.message || err);
+      return false;
+    }
+  }
+
+  /** True when the selected character's journal already holds this quest tool (fishing pole, nets, reels). */
   async rosterOwnsTool(session, tool) {
     const adapter = this.persist?.adapter;
     if (!adapter?.loadRoster || !session.userId || !tool) return false;

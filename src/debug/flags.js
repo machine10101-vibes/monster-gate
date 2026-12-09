@@ -1,7 +1,9 @@
 /**
- * Tester debug tools. Inert unless the page is opened with ?debug=1,
- * and always inert when ?mmo=1 is also present. Never writes the hunter save.
- * See docs/debug-flags.md.
+ * Tester debug tools. `?debug=1`, `&tp=` and `&unlock=1` work only on the vite
+ * dev server (`import.meta.env.DEV`) or a preview build with VITE_ALLOW_DEBUG=1.
+ * Production (gh-pages) ignores them silently and never writes unlocks into the
+ * hunter save. `?photo=1` is HUD-only and works in every build.
+ * Always inert when ?mmo=1 is also present. See docs/debug-flags.md.
  */
 
 import { GEAR, MONSTERS, monsterById } from '../data/catalog.js';
@@ -64,7 +66,7 @@ function paramsOf(search) {
 }
 
 /** Village stand-ins. Live world x/z plus dx/dz so we never spawn inside the prop. */
-const CRATE_STAND = { x: 68.8, z: 73.2, dx: 1.4, dz: -1.0 };
+const CRATE_STAND = { x: 67.8, z: 89.6, dx: 1.2, dz: 0 };
 const PLAZA_STAND = { x: 74.1, z: 84.0 };
 const LIRA_STAND = { x: 72.2, z: 85.0, dx: 1.0, dz: 1.2 };
 const DALLA_STAND = { x: 77.0, z: 85.6, dx: 0, dz: 1.4 };
@@ -200,17 +202,39 @@ export const DEBUG_ALIASES = { ...DEBUG_ALIAS_EXPLICIT };
   Object.assign(DEBUG_ALIASES, DEBUG_ALIAS_EXPLICIT);
 }
 
-export function parseDebugFlags(search = '') {
+function envOf(env) {
+  return env ?? (typeof import.meta !== 'undefined' ? import.meta.env : undefined);
+}
+
+function flagOn(value) {
+  return value === true || value === '1' || value === 'true';
+}
+
+/**
+ * Debug unlocks and teleports: local `npm run dev`, or a preview build that
+ * sets VITE_ALLOW_DEBUG. Off for the gh-pages production build.
+ */
+export function debugToolsAllowed(env) {
+  const src = envOf(env);
+  if (!src) return false;
+  if (src.DEV === true) return true;
+  return flagOn(src.VITE_ALLOW_DEBUG);
+}
+
+export function parseDebugFlags(search = '', env) {
   const q = paramsOf(search);
   const mmo = q.get('mmo') === '1';
   const wanted = q.get('debug') === '1';
+  if (!debugToolsAllowed(env)) {
+    return { enabled: false, tp: '', unlock: false, blocked: false };
+  }
   const enabled = wanted && !mmo;
   const tp = enabled ? String(q.get('tp') || '').trim() : '';
   const unlock = enabled && q.get('unlock') === '1';
   return { enabled, tp, unlock, blocked: wanted && mmo };
 }
 
-/** Photo mode is HUD-only. Independent of debug, and it does not change combat or MMO. */
+/** Photo mode is HUD-only. Independent of debug, and it does not change combat or MMO. Works in production. */
 export function parsePhotoFlag(search = '') {
   return paramsOf(search).get('photo') === '1';
 }
@@ -220,8 +244,9 @@ export function parseMapLabelsFlag(search = '') {
   return paramsOf(search).get('maplabels') !== '0';
 }
 
-/** `?debug=1&cloudshadow=strong` deepens blob contrast. Inert with `mmo=1` or an online session. */
-export function parseCloudShadowFlag(search = '', game) {
+/** `?debug=1&cloudshadow=strong` deepens blob contrast. Inert in production, with `mmo=1`, or an online session. */
+export function parseCloudShadowFlag(search = '', game, env) {
+  if (!debugToolsAllowed(env)) return false;
   const q = paramsOf(search);
   if (q.get('mmo') === '1') return false;
   if (game?.mmo || game?.worldView) return false;
@@ -823,9 +848,9 @@ function applySession(game, flags) {
  * Mount debug tools. No-ops unless ?debug=1.
  * Freezes hunter/roster writes for the rest of the session.
  */
-export function attachDebug(game, search) {
+export function attachDebug(game, search, env) {
   const src = search ?? (typeof location !== 'undefined' ? location.search : '');
-  const flags = parseDebugFlags(src);
+  const flags = parseDebugFlags(src, env);
   if (game?.mmo || game?.worldView) {
     if (flags.enabled || flags.blocked) {
       console.warn('[Monster Gate] Debug flags (?debug=1, &tp=, &unlock=1, spawn, F9) are ignored while ?mmo=1 or world-view is present, so the world-view session is not teleported, unlocked, spawned, or badged. World 1 rejects debug messages with error code debug.');

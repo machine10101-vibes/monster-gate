@@ -18,6 +18,7 @@ import { shortAddress } from '../wallet/klever.js';
 import { readAccount } from '../wallet/account.js';
 import { linkKleverWallet, linkedWalletStatus } from '../wallet/link.js';
 import { buyCharacterSlot, characterSlots, hunterNameRequest } from '../wallet/membership.js';
+import { CHARACTER_CREATE_COPY, characterCreateServerMessage, nameServiceErrorMessage } from '../content/characterCreate.js';
 
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const $ = (id) => document.getElementById(id);
@@ -289,19 +290,19 @@ export class CharacterSelect {
     const canBuy = full && !!this.slots?.canBuy;
     const create = $('cs-create');
     create.disabled = (full && !canBuy) || !canEdit || !!this.buyingSlot;
-    create.textContent = canBuy ? 'Unlock Slot · $3' : (full && this.slots ? 'All Slots Used' : 'Create Character');
+    create.textContent = canBuy ? 'Unlock Slot · $5' : (full && this.slots ? 'All Slots Used' : 'Create Character');
     create.classList.toggle('buy-slot', canBuy);
     $('cs-delete').disabled = !c || !canEdit;
     $('cs-restore').disabled = !this.roster.canRestore() || !canEdit;
     create.title = !canEdit
       ? 'Account sync is unavailable. Retry account sync before changing characters.'
       : canBuy
-        ? `Every slot is in use. Buy one more character slot for $3 (KLV, CRO or SOL), up to ${MAX_SLOTS}.`
+        ? `Every slot is in use. Buy one more character slot for $5 (KLV, CRO or SOL), up to ${MAX_SLOTS}.`
         : (full ? `This account holds ${this.roster.limit} characters.` : '');
     const count = $('cs-slots');
     if (count) {
       count.classList.toggle('hidden', !this.slots);
-      if (this.slots) count.textContent = `${this.roster.chars.length} / ${this.roster.limit} character slots${this.slots.canBuy ? ` · more for $3, up to ${MAX_SLOTS}` : ''}`;
+      if (this.slots) count.textContent = `${this.roster.chars.length} / ${this.roster.limit} character slots${this.slots.canBuy ? ` · more for $5, up to ${MAX_SLOTS}` : ''}`;
     }
     $('cs-rotate').classList.toggle('hidden', !c && listMode);
     for (const [id, p] of this.plates) p.classList.toggle('selected', id === this.selectedId || id === 'preview');
@@ -570,6 +571,7 @@ export class CharacterSelect {
     clearTimeout(this.nameTimer);
     this.nameTicket = (this.nameTicket || 0) + 1;
     this.nameStatus('');
+    this.syncCreateButton();
     $('cs-form-cancel').textContent = this.roster.chars.length ? 'Cancel' : 'Back';
     this.stage.setPreview(this.draft.look, {}, 'blade');
     const host = $('cs-plates');
@@ -789,8 +791,21 @@ export class CharacterSelect {
     const name = cleanName(input.value);
     const plate = this.plates.get('preview');
     if (plate) plate.querySelector('b').textContent = name || 'New Hunter';
-    $('cs-form-error').textContent = '';
+    const problem = nameProblem(input.value, this.roster);
+    $('cs-form-error').textContent = problem;
+    this.syncCreateButton();
     this.queueNameCheck(name);
+  }
+
+  /** Disable Create Hunter until the name passes the same rules as create_character. */
+  syncCreateButton() {
+    const submit = $('cs-form-submit');
+    if (!submit) return;
+    const problem = nameProblem($('cs-name-input')?.value, this.roster);
+    const remoteBad = $('cs-name-status')?.classList.contains('bad');
+    submit.disabled = !!problem || !!remoteBad || this.creating;
+    const input = $('cs-name-input');
+    if (input) input.setAttribute('aria-invalid', problem || remoteBad ? 'true' : 'false');
   }
 
   /** Signed-in accounts: World 1 names are unique, so the name is looked up shortly after the player stops typing. */
@@ -812,6 +827,7 @@ export class CharacterSelect {
     const session = this.nameSession();
     if (!session || !name || nameProblem(name, this.roster)) {
       this.nameStatus('');
+      this.syncCreateButton();
       return;
     }
     this.nameStatus('Checking name…', 'busy');
@@ -820,9 +836,13 @@ export class CharacterSelect {
         const result = await hunterNameRequest(session, name, 'name-check');
         if (ticket !== this.nameTicket) return;
         if (result.available) this.nameStatus(`${name} is available.`, 'ok');
-        else this.nameStatus(result.error || 'That name is already taken in World 1.', 'bad');
+        else this.nameStatus(nameServiceErrorMessage(result), 'bad');
+        this.syncCreateButton();
       } catch {
-        if (ticket === this.nameTicket) this.nameStatus('');
+        if (ticket === this.nameTicket) {
+          this.nameStatus('');
+          this.syncCreateButton();
+        }
       }
     }, 300);
   }
@@ -834,8 +854,9 @@ export class CharacterSelect {
     try {
       const result = await hunterNameRequest(session, name, 'name-reserve');
       if (result.available) return true;
-      $('cs-form-error').textContent = result.error || 'That name is already taken in World 1.';
+      $('cs-form-error').textContent = nameServiceErrorMessage(result);
       this.nameStatus('');
+      this.syncCreateButton();
       return false;
     } catch {
       // The service is unreachable: World 1 still refuses a duplicate name when the hunter enters.
@@ -851,7 +872,7 @@ export class CharacterSelect {
       return;
     }
     if (!this.draft?.classId || !CLASSES[this.draft.classId]) {
-      $('cs-form-error').textContent = 'Choose a class before creating your character.';
+      $('cs-form-error').textContent = CHARACTER_CREATE_COPY.needClass;
       this.setTab('class');
       $('cs-classes')?.querySelector('.cs-class')?.focus();
       return;
@@ -860,12 +881,12 @@ export class CharacterSelect {
     const problem = nameProblem(name, this.roster);
     if (problem) {
       $('cs-form-error').textContent = problem;
+      this.syncCreateButton();
       $('cs-name-input').focus();
       return;
     }
     this.creating = true;
-    const submit = $('cs-form')?.querySelector('button[type="submit"]');
-    if (submit) submit.disabled = true;
+    this.syncCreateButton();
     try {
       if (this.nameSession()) this.nameStatus('Checking name…', 'busy');
       if (!(await this.reserveName(cleanName(name)))) {
@@ -884,10 +905,12 @@ export class CharacterSelect {
       this.refresh(c.id);
       this.note(`${c.name} joins the guild.`);
     } catch (err) {
-      $('cs-form-error').textContent = err.message || 'That character could not be made.';
+      $('cs-form-error').textContent = characterCreateServerMessage(err.code)
+        || err.message
+        || CHARACTER_CREATE_COPY.name_invalid;
     } finally {
       this.creating = false;
-      if (submit) submit.disabled = false;
+      this.syncCreateButton();
     }
   }
 

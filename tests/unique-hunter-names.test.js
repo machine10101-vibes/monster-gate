@@ -19,7 +19,7 @@ test('the name service knows which World 1 records belong to the asking account'
 });
 
 test('name rules match World 1', () => {
-  for (const n of ['A', 'Bram', 'Bram9', 'x'.repeat(15), "Lady  Ash", '-Ash']) {
+  for (const n of ['A', 'Bram', 'Bram9', 'x'.repeat(15), "Lady  Ash", '-Ash', 'admin', 'GM']) {
     assert.equal(hunterNameProblem(n), serverNameProblem(n), n);
   }
   assert.equal(cleanHunterName('  Lady   Ash '), 'Lady Ash');
@@ -40,5 +40,5 @@ test('World 1 names are unique, checked live and reserved when a hunter is made'
   assert.match(cs, /await this\.reserveName\(cleanName\(name\)\)/);
   assert.match(cs, /hunterNameRequest\(session, c\.name, 'name-release'\)/);
   assert.match(cs, /is available\./);
-  assert.match(src('../index.html'), /id="cs-name-status"/);
+  assert.match(src('../play/index.html'), /id="cs-name-status"/);
 });

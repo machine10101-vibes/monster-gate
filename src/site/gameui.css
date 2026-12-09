@@ -1,0 +1,119 @@
+/*
+ * The landing's account form in the game's own UI: the same framed panel,
+ * socketed inputs, pixel labels and plate buttons as the sign-in panel at
+ * /play/. The artwork is copied from src/ui/glass.css (the game's current
+ * skin) and scoped to .join-card, because the game's theme files also style
+ * the whole page and would break the landing's scrolling.
+ */
+.join-card {
+  --jg-frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect x='4.6' y='4.6' width='38.8' height='38.8' rx='10' fill='none' stroke='%23000' stroke-opacity='.55' stroke-width='3.2'/%3E%3Crect x='4.6' y='4.6' width='38.8' height='38.8' rx='10' fill='none' stroke='%23edc874' stroke-opacity='.5' stroke-width='1.3'/%3E%3Cpath d='M9.5 16V12.5a3 3 0 0 1 3-3H16' fill='none' stroke='%23edc874' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M38.5 16V12.5a3 3 0 0 0-3-3H32' fill='none' stroke='%23edc874' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M9.5 32v3.5a3 3 0 0 0 3 3H16' fill='none' stroke='%23edc874' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M38.5 32v3.5a3 3 0 0 1-3 3H32' fill='none' stroke='%23edc874' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --jg-plate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%233a3149' stop-opacity='0.96'/%3E%3Cstop offset='1' stop-color='%2316131e' stop-opacity='0.97'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='.5' y='.5' width='23' height='23' rx='5.5' fill='%23000' fill-opacity='.5'/%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='4.6' fill='url(%23g)' stroke='%23edc874' stroke-opacity='0.5'/%3E%3Cpath d='M5 2.8h14' stroke='%23fff' stroke-opacity='0.14' stroke-linecap='round'/%3E%3C/svg%3E");
+  --jg-rune: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ff7a3d' stop-opacity='1'/%3E%3Cstop offset='0.52' stop-color='%23d4301f' stop-opacity='1'/%3E%3Cstop offset='1' stop-color='%238c1218' stop-opacity='1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='.5' y='.5' width='23' height='23' rx='5.5' fill='%23000' fill-opacity='.5'/%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='4.6' fill='url(%23g)' stroke='%23ffd9a0' stroke-opacity='0.95'/%3E%3Cpath d='M5 2.8h14' stroke='%23fff' stroke-opacity='0.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --jg-socket: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='4.6' fill='%2306050a' fill-opacity='.72' stroke='%23edc874' stroke-opacity='.3'/%3E%3Cpath d='M4 3.2h16' stroke='%23000' stroke-opacity='.6' stroke-linecap='round' stroke-width='1.4'/%3E%3C/svg%3E");
+  box-sizing: border-box;
+  width: min(400px, 100%);
+  margin: 20px 0 12px;
+  padding: 12px 14px 10px;
+  color: #ddd3c4;
+  font-family: "Trebuchet MS", Arial, sans-serif;
+  font-size: 16px;
+  text-align: left;
+  background:
+    radial-gradient(120% 55% at 50% 0%, rgba(237, 200, 116, 0.07), transparent 62%),
+    linear-gradient(180deg, rgba(22, 19, 33, 0.93), rgba(8, 7, 14, 0.96));
+  border: 12px solid transparent;
+  border-image: var(--jg-frame) 16 / 12px / 3px stretch;
+  border-radius: 10px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.7), 0 0 34px rgba(255, 120, 50, 0.06);
+}
+.join-card *,
+.join-card *::before,
+.join-card *::after { box-sizing: border-box; }
+.join-card .wg-label {
+  display: block;
+  margin: 12px 0 4px;
+  font-family: 'Press Start 2P', ui-monospace, monospace;
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.join-card .wg-label:first-child { margin-top: 0; }
+.join-card .account-input {
+  display: block;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 2px 6px;
+  min-height: 44px;
+  font: inherit;
+  font-size: 16px;
+  color: #f1e8d8;
+  background: none;
+  border: 6px solid transparent;
+  border-image: var(--jg-socket) 6 fill / 6px stretch;
+  border-radius: 0;
+}
+.join-card .account-input:focus {
+  outline: none;
+  filter: drop-shadow(0 0 6px rgba(237, 200, 116, 0.55));
+}
+.join-card .account-hint {
+  margin: -4px 0 10px;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.join-card .account-error {
+  min-height: 1.3em;
+  margin: 0 0 8px;
+  color: #ffb4b4;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.join-card .account-error[data-state="ok"] { color: #c6efc2; }
+.join-card .account-error[data-state="busy"] { color: #ddd3c4; }
+.join-card .start {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin: 4px 0 0;
+  padding: 14px 12px;
+  font-family: 'Press Start 2P', ui-monospace, monospace;
+  font-size: clamp(10px, 1.6vw, 13px);
+  letter-spacing: 0.5px;
+  color: #f7e3b0;
+  text-align: center;
+  text-decoration: none;
+  text-shadow: 0 1px 0 #000;
+  background: none;
+  border: 6px solid transparent;
+  border-image: var(--jg-plate) 6 fill / 6px stretch;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+  transition: filter 0.12s, transform 0.08s;
+}
+.join-card .start.rune {
+  border-image-source: var(--jg-rune);
+  color: #f1e8d8;
+  text-shadow: 0 1px 0 #2a0408, 0 0 8px rgba(255, 120, 100, 0.45);
+}
+.join-card .start:hover:not(:disabled),
+.join-card .start:focus-visible {
+  filter: brightness(1.18) drop-shadow(0 0 7px rgba(237, 200, 116, 0.45));
+  outline: none;
+}
+.join-card .start:active:not(:disabled) { transform: translateY(1px); filter: brightness(0.92); }
+.join-card .start:disabled { filter: grayscale(0.7) brightness(0.7); cursor: progress; }
+.join-card .wallet-link {
+  display: block;
+  width: max-content;
+  margin: 12px auto 2px;
+  padding: 4px 6px;
+  color: #f7e3b0;
+  font-size: 14px;
+  text-decoration: underline;
+}
+.join-card .wallet-link:focus-visible { outline: 2px solid #edc874; outline-offset: 2px; }
+.join-card [hidden] { display: none !important; }

@@ -98,7 +98,7 @@ test('MG-UI-25 DEBUG sits under open Menu and Settings panels', () => {
 
 test('MG-UI-26 short-landscape title keeps its sign-in buttons clear', () => {
   const theme = src('src/ui/theme.css');
-  const html = src('index.html');
+  const html = src('play/index.html');
   assert.match(theme, /@media \(max-height: 500px\) \{[\s\S]*#title \.wallet-status \{[\s\S]*display:\s*none/);
   assert.match(theme, /@media \(max-height: 500px\) \{[\s\S]*body\.touch #title \.start \{[\s\S]*min-height:\s*30px/);
   assert.match(html, /class="touch-only"/);
@@ -138,7 +138,7 @@ test('MG-UI-24 inventory close is 44px and handles click plus pointer/touch', ()
   const theme = src('src/ui/theme.css');
   const style = src('src/style.css');
   const hud = src('src/ui/hud.js');
-  const html = src('index.html');
+  const html = src('play/index.html');
   assert.match(html, /id="panel-close"[^>]*type="button"/);
   assert.match(theme, /#panel-close \{[\s\S]*min-width:\s*44px/);
   assert.match(theme, /#panel-close \{[\s\S]*min-height:\s*44px/);
@@ -158,7 +158,7 @@ test('MG-UI-MENU-3 title and character select use the journal gold', () => {
 });
 
 test('MG-UI-MMO-4 online counter shares a row with fullscreen and sound', () => {
-  const html = src('index.html');
+  const html = src('play/index.html');
   assert.match(html, /class="hud-status-row"/);
   assert.match(html, /id="world-status-slot"/);
   assert.match(html, /id="world-mode-pill"/);
@@ -172,7 +172,7 @@ test('MG-UI-MMO-5 live Online chip hides; the right-side mode pill stays', () =>
   assert.match(view, /this\.ui\.status\.hidden = st === STATUS\.online \|\| !canRetry/);
   assert.match(theme, /#world-status\[data-state="online"\]/);
   assert.match(theme, /#world-status-slot:has\(#world-status\[data-state="online"\]\)/);
-  assert.match(src('index.html'), /id="world-mode-pill"/);
+  assert.match(src('play/index.html'), /id="world-mode-pill"/);
   assert.doesNotMatch(theme, /#world-mode-pill\[data-mode="online"\][\s\S]{0,80}display:\s*none/);
 });
 
@@ -186,7 +186,7 @@ test('MG-UI-11 oasis landing is labeled Oasis and the water bed tint varies', ()
 });
 
 test('menu buttons sit in one right-edge column', () => {
-  const html = src('index.html');
+  const html = src('play/index.html');
   const theme = src('src/ui/theme.css');
   assert.match(html, /id="menu-col"/);
   assert.match(html, /id="hud-corner-right"/);
@@ -259,7 +259,7 @@ test('MG-UI-19 an open window hides the NPC dialogue', () => {
 test('build id is shown in Settings', () => {
   assert.match((src('src/ui/hud.js') + src('src/ui/options.js')), /set-build/);
   assert.match(src('src/ui/buildId.js'), /VITE_BUILD_ID/);
-  assert.match(src('index.html'), /id="build-id"/);
+  assert.match(src('play/index.html'), /id="build-id"/);
   assert.match(src('vite.config.js'), /VITE_BUILD_ID/);
 });
 

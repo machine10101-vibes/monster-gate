@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 test('menu buttons sit in one right-edge column, not left/right rails', () => {
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const theme = src('../src/ui/theme.css');
   assert.match(html, /id="menu-col"/);
   assert.match(html, /id="hud-corner-right"/);

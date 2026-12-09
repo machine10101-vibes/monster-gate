@@ -48,12 +48,12 @@ export function allowedReturn(raw) {
   try {
     const url = new URL(String(raw || ''), HOME_ORIGIN);
     if (url.protocol === 'https:' && url.hostname === 'monstergate.online') {
-      return `${HOME_ORIGIN}/`;
+      return `${HOME_ORIGIN}/play/`;
     }
   } catch {
     /* fall through */
   }
-  return `${HOME_ORIGIN}/`;
+  return `${HOME_ORIGIN}/play/`;
 }
 
 export function parseImportHash(hash) {

@@ -13,8 +13,8 @@ const BOOK_KEY = 'monster-gate-accounts-v1';
 const SESSION_KEY = 'monster-gate-account-session';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MIN_PASSWORD = 8;
-const MAX_PASSWORD = 72;
+export const MIN_PASSWORD = 8;
+export const MAX_PASSWORD = 72;
 const HASH_ITERS = 210_000;
 const MIN_ITERS = 100_000;
 const MAX_ITERS = 600_000;
@@ -39,7 +39,7 @@ export function accountAddress(userId) {
   return `acct:${userId}`;
 }
 
-function checkEmail(email) {
+export function checkEmail(email) {
   const normalized = normalizeEmail(email);
   if (!EMAIL_RE.test(normalized) || normalized.length > 254) {
     throw fail('invalid', 'Enter the email address for this account.');
@@ -47,7 +47,7 @@ function checkEmail(email) {
   return normalized;
 }
 
-function checkPassword(password) {
+export function checkPassword(password) {
   const value = String(password ?? '');
   if (value.length < MIN_PASSWORD || value.length > MAX_PASSWORD) {
     throw fail('invalid', 'Use a password of at least 8 characters.');
@@ -516,11 +516,47 @@ export async function syncEmailHunt(session, progress, gate = { open: true }) {
     ? {
       progress: res.json.progress,
       revision: Number(res.json.revision) || 0,
-      savedAt: Number(res.json.savedAt) || 0,
+      savedAt: Number(res.json.savedAt) || Number(res.json.progress?.savedAt) || 0,
     }
     : null;
   const { reconcileHunt } = await import('./cloud.js');
+  const { takePendingOnLoad, clearPendingSave } = await import('./pendingSave.js');
   const staff = readStaffRole(res.json?.staff);
+  const pendingAct = takePendingOnLoad(session, remote);
+  if (pendingAct.action === 'discard') {
+    if (remote?.progress && typeof progress.loadRaw === 'function') {
+      progress.loadRaw(remote.progress);
+      progress.revision = remote.revision || 0;
+      progress.save?.(false);
+      return { state: 'on', replaced: true, staff, pending: 'discarded' };
+    }
+    return { state: 'on', replaced: false, staff, pending: 'discarded' };
+  }
+  if (pendingAct.action === 'upload' && pendingAct.pending?.data) {
+    if (typeof progress.loadRaw === 'function') {
+      progress.loadRaw(pendingAct.pending.data);
+      progress.revision = remote?.revision || 0;
+      progress.save?.(false);
+    }
+    if (!gate.open) return { state: 'on', replaced: false, abandoned: true, staff };
+    const pushed = await pushEmailHunt(session, pendingAct.pending.data);
+    if (pushed?.abandoned) return { state: 'on', replaced: false, abandoned: true, staff };
+    if (pushed?.conflict && pushed.progress) {
+      clearPendingSave(session);
+      if (typeof progress.loadRaw === 'function') {
+        progress.loadRaw(pushed.progress);
+        progress.revision = pushed.revision || 0;
+        progress.save?.(false);
+      }
+      return { state: 'on', replaced: true, staff, pending: 'conflict' };
+    }
+    if (pushed?.error || !pushed?.revision) {
+      return { state: 'error', replaced: false, staff, pending: 'kept' };
+    }
+    clearPendingSave(session);
+    if (progress) progress.revision = pushed.revision || progress.revision || 0;
+    return { state: 'on', replaced: false, staff, pending: 'uploaded' };
+  }
   const result = await reconcileHunt(progress, remote, () => {
     if (!gate.open) return Promise.resolve({ abandoned: true });
     return pushEmailHunt(session, progress.data);
