@@ -48,6 +48,7 @@ body.mg-showcase #hud, body.mg-showcase #build-id, body.mg-showcase #nameplates 
   grid-area: cap; align-self: center; padding: 1.1rem 1.2rem 1rem; background: rgba(16, 10, 10, 0.84); border: 2px solid #3a2a22;
   box-shadow: 0 0 0 2px #000, 0 12px 40px rgba(0, 0, 0, 0.55); backdrop-filter: blur(3px); max-height: 100%; overflow: auto;
 }
+.sc-fold { display: none; }
 .sc-caption.in { animation: sc-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .sc-kicker { margin: 0 0 0.6rem; font-size: 0.62rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--rs-gold, #edc874); }
 .sc-caption h2 { margin: 0 0 0.65rem; font-size: clamp(1.05rem, 2.3vw, 1.7rem); line-height: 1.3; color: #fff; text-shadow: 0 2px 0 #000; }
@@ -144,6 +145,21 @@ body.mg-showcase #hud, body.mg-showcase #build-id, body.mg-showcase #nameplates 
   .sc-float { font-size: 0.7rem; }
   .sc-float.crit { font-size: 0.9rem; }
   .sc-hp.boss i { left: -50px; width: 100px; }
+  /* The drop-down: a chevron in the caption's corner opens and shuts everything under the title. */
+  .sc-caption { position: relative; }
+  .sc-fold {
+    display: block; position: absolute; top: 0; right: 0; width: 2.9rem; height: 2.9rem; padding: 0; background: none; border: 0; color: #fff; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sc-fold::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 0.5rem; height: 0.5rem; margin: -0.42rem 0 0 -0.25rem;
+    border-right: 3px solid var(--rs-gold, #edc874); border-bottom: 3px solid var(--rs-gold, #edc874); transform: rotate(45deg); transition: transform 0.2s;
+  }
+  .sc-fold[aria-expanded="true"]::before { transform: rotate(-135deg); margin-top: -0.1rem; }
+  .sc-kicker, .sc-caption h2 { padding-right: 2.2rem; }
+  .sc-caption.folded { padding-bottom: 0.55rem; }
+  .sc-caption.folded .sc-body { display: none; }
+  .sc-caption.folded h2 { margin-bottom: 0; font-size: 0.85rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 }
 /* Phones on their side: little height, so the caption sheds what it can. */
 @media (max-height: 480px) and (orientation: landscape) {

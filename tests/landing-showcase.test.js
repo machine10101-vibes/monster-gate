@@ -247,18 +247,38 @@ test('the landing says it accepts crypto and flashes each coin\'s logo in turn',
   assert.match(siteCss, /prefers-reduced-motion: reduce\) \{\s*\.coin-stage \{ display: none; \}/);
 });
 
-test('both launch offers sit over the tour, where a phone can see them (the tour takes every touch)', () => {
+test('both launch offers sit over the tour, unboxed, where a phone can see them (the tour takes every touch)', () => {
   const page = read('index.html');
   const siteCss = read('src/site/site.css');
   assert.match(page, /<aside class="hero-promo" aria-label="Launch offers">\s*<a class="promo-pass" href="#join"><b>Free 10-day Gate Pass<\/b><span>with every new account<\/span><\/a>\s*<a class="promo-crypto" href="#crypto"><b>We accept crypto<\/b>/);
-  for (const id of ['klv', 'cro', 'sol', 'dash']) assert.match(page, new RegExp(`<i class="pc pc-${id}"><img src="\\./site/coin-${id}\\.webp"`));
+  // All four logos sit under "We accept crypto", still (the section below is where they flash).
+  const coins = page.match(/<span class="promo-coins">([\s\S]*?)<\/span>/)[1];
+  for (const [id, name] of [['klv', 'Klever'], ['cro', 'Cronos'], ['sol', 'Solana'], ['dash', 'Dash']]) assert.match(coins, new RegExp(`<img src="\\./site/coin-${id}\\.webp"[^>]*alt="${name}"`));
   assert.ok(page.indexOf('class="hero-promo"') > page.indexOf('id="hero-gate-link"') && page.indexOf('class="hero-promo"') < page.indexOf('class="hero-copy"'));
   // Above the tour frame (z-index 3) and its loader; hidden only while the tour is still loading.
   assert.match(siteCss, /\.hero-promo \{\s*position: absolute;\s*z-index: 6;/);
   assert.match(siteCss, /html\.tour-pending \.hero:not\(\.has-tour\) \.hero-promo \{ visibility: hidden; \}/);
+  // No box, no background: plain text with a dark edge.
+  const link = siteCss.match(/\.hero-promo a \{([^}]*)\}/)[1];
+  assert.doesNotMatch(link, /background|border|box-shadow/);
+  assert.match(link, /text-shadow:/);
   // A phone gets a strip under the title rows; a wide screen centres it in the top bar.
-  assert.match(siteCss, /\.hero-promo \{ top: 116px; left: 10px; right: 10px;/);
+  assert.match(siteCss, /\.hero-promo \{ top: 116px; left: 12px; right: 12px;/);
   assert.match(siteCss, /@media \(min-width: 1100px\) \{\s*\.hero-promo \{ top: 14px; left: 50%;/);
-  // One coin at a time, in the same order as the section below.
-  assert.match(siteCss, /\.promo-coins \.pc-cro \{ animation-delay: -6s; \}[\s\S]*?\.pc-sol \{ animation-delay: -4s; \}[\s\S]*?\.pc-dash \{ animation-delay: -2s; \}/);
+});
+
+test('on a phone the tour\'s information panel is a drop-down, shut by default, so the world keeps the screen', () => {
+  const sc = read('src/landing/showcase.js');
+  const scCss = read('src/landing/showcase.css');
+  assert.match(html, /<button id="sc-fold" class="sc-fold" type="button" aria-expanded="true" aria-controls="sc-body"/);
+  // Everything under the title is in the body that folds; the kicker and title stay as the bar.
+  assert.match(html, /<h2 id="sc-title"><\/h2>\s*<div id="sc-body" class="sc-body">\s*<p id="sc-text"[\s\S]*?<p id="sc-note"[^>]*><\/p>\s*<\/div>\s*<\/section>/);
+  assert.match(sc, /PHONE_QUERY = '\(max-width: 760px\), \(orientation: portrait\)'/);
+  assert.match(sc, /setFold\(!!globalThis\.matchMedia\?\.\(PHONE_QUERY\)\?\.matches\)/);
+  assert.match(sc, /cap\.classList\.toggle\('folded', shut\)[\s\S]*?aria-expanded', String\(!shut\)/);
+  // The toggle exists only in the phone layout; wide screens never fold.
+  assert.match(scCss, /\n\.sc-fold \{ display: none; \}/);
+  const phone = scCss.slice(scCss.indexOf('@media (max-width: 760px), (orientation: portrait)'), scCss.indexOf('/* Phones on their side'));
+  assert.match(phone, /\.sc-fold \{\s*display: block;/);
+  assert.match(phone, /\.sc-caption\.folded \.sc-body \{ display: none; \}/);
 });

@@ -385,16 +385,19 @@
           <button id="sc-enter" class="sc-enter" type="button">Enter the Gate</button>
         </header>
         <section id="sc-caption" class="sc-caption mg-frame" aria-live="polite">
+          <button id="sc-fold" class="sc-fold" type="button" aria-expanded="true" aria-controls="sc-body" aria-label="Hide details"></button>
           <p id="sc-kicker" class="sc-kicker"></p>
           <h2 id="sc-title"></h2>
-          <p id="sc-text" class="sc-text"></p>
-          <ul id="sc-points" class="sc-points"></ul>
-          <div id="sc-chips" class="sc-chips"></div>
-          <div class="sc-actions">
-            <button id="sc-act" class="sc-act" type="button"><i aria-hidden="true"></i><span id="sc-act-label"></span></button>
-            <button id="sc-enter-2" class="sc-enter sc-enter-big" type="button">Enter the Gate</button>
+          <div id="sc-body" class="sc-body">
+            <p id="sc-text" class="sc-text"></p>
+            <ul id="sc-points" class="sc-points"></ul>
+            <div id="sc-chips" class="sc-chips"></div>
+            <div class="sc-actions">
+              <button id="sc-act" class="sc-act" type="button"><i aria-hidden="true"></i><span id="sc-act-label"></span></button>
+              <button id="sc-enter-2" class="sc-enter sc-enter-big" type="button">Enter the Gate</button>
+            </div>
+            <p id="sc-note" class="sc-note" aria-live="polite"></p>
           </div>
-          <p id="sc-note" class="sc-note" aria-live="polite"></p>
         </section>
         <nav class="sc-nav" aria-label="Tour scenes">
           <button id="sc-prev" class="sc-arrow" type="button" aria-label="Previous scene">&#9664;</button>
