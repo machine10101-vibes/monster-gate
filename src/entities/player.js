@@ -12,7 +12,7 @@ import { actorEvents } from '../engine/sparkDice.js';
 import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
-import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
+import { comboStyle, comboStep, sampleStep, stepLunge } from './attackCombos.js';
 import { skillPose, samplePose, sampleCycle } from './skillPoses.js';
 import { WORK_HOLD_S, WORK_REFRESH_S, aimWork, isWorkAnim, tickWorkFx } from '../systems/craftWork.js';
 import { disenchantGradeOf, tickDisenchantFx } from '../systems/disenchantFx.js';
@@ -1393,7 +1393,8 @@ export class Player {
     } else {
       if (free && this.state === 'idle' && SUPPORT_FAMILIES.has(fam)) {
         const sway = Math.sin(this.cycle) * this.moveAmt * 0.018;
-        guardLongWeapon(m, fam, this.gripZ ?? -0.18, gripRoll(this.heldKind), sway);
+        const guard = fam === 'heavy' && comboStyle({}, this.heldKind) === 'greatsword' ? 'greatsword' : fam;
+        guardLongWeapon(m, guard, this.gripZ ?? -0.18, gripRoll(this.heldKind), sway);
       } else {
         if ((shot || (free && ranged)) && fam === 'crossbow') {
           braceCrossbow(m, this.levelPitch, aimW);

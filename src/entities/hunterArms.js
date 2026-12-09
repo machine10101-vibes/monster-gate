@@ -124,7 +124,13 @@ export function guardLongWeapon(model, family, gripZ, roll, sway) {
   let x = 0.14;
   let y = 0.39;
   let z = torsoBounds.max.z + 0.13;
-  if (family === 'crossbow') {
+  if (family === 'greatsword') {
+    // Keep the hilt ahead of the torso and guide the blade down past the right hip.
+    x = 0.28;
+    y = 0.34;
+    z = torsoBounds.max.z + 0.19;
+    GRIP_TARGET.set(0.48, -0.37, -0.80);
+  } else if (family === 'crossbow') {
     x = 0.19;
     y = 0.34;
     z = torsoBounds.max.z + 0.06;
