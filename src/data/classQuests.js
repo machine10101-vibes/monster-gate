@@ -3,6 +3,14 @@ import { WARRIOR_LATE } from './classLate/warrior.js';
 import { RANGER_LATE } from './classLate/ranger.js';
 import { MAGE_LATE } from './classLate/mage.js';
 import { PALADIN_LATE } from './classLate/paladin.js';
+import { WARRIOR_FAR, RANGER_FAR, MAGE_FAR, PALADIN_FAR } from './classLate/farRoads.js';
+
+/** Puts one far-road quest into a class line, immediately before the great hunt it leads to. */
+const withFar = (late, far, beforeId) => {
+  const i = late.findIndex((q) => q.id === beforeId);
+  if (i < 0) throw new Error(`class line has no ${beforeId}`);
+  return [...late.slice(0, i), far, ...late.slice(i)];
+};
 
 /**
  * Class quest lines: one chain per class, from the Oakhollow trainer (oakTrainerQuests.js)
@@ -1131,8 +1139,8 @@ export const CLASS_QUEST_SERIES = {
 };
 
 export const CLASS_QUESTS = [
-  ...OAK_WARRIOR, ...WARRIOR, ...WARRIOR_LATE,
-  ...OAK_RANGER, ...RANGER, ...RANGER_LATE,
-  ...OAK_MAGE, ...MAGE, ...MAGE_LATE,
-  ...OAK_PALADIN, ...PALADIN, ...PALADIN_LATE,
+  ...OAK_WARRIOR, ...WARRIOR, ...withFar(WARRIOR_LATE, WARRIOR_FAR, 'warrior-unbreakable'),
+  ...OAK_RANGER, ...RANGER, ...withFar(RANGER_LATE, RANGER_FAR, 'ranger-tyrant'),
+  ...OAK_MAGE, ...MAGE, ...withFar(MAGE_LATE, MAGE_FAR, 'mage-working'),
+  ...OAK_PALADIN, ...PALADIN, ...withFar(PALADIN_LATE, PALADIN_FAR, 'paladin-relief'),
 ].map((q) => ({ ...q, line: 'class' }));

@@ -232,7 +232,7 @@ export const RANGER_LATE = [
   },
   {
     id: 'ranger-tyrant', name: 'The Tyrant of Southmead', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 3, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-long-patience'], minLevel: 74, level: 78, size: 3,
+    points: 3, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-unwalked'], minLevel: 74, level: 78, size: 3,
     blurb: 'Something in Southmead leaves a footprint a hunter can lie down in. Sela wants it tracked properly, from the first sign to the last.',
     opening: 'I came home slower than I left, which Sela noticed before I was through the stable door. She said good, because the next track is one a child could follow and only a ranger should.',
     steps: [
