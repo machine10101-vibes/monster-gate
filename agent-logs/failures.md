@@ -1538,3 +1538,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: `not ok - back carry and wrist grips stay aligned across the weapon catalog`; `budgegreatsword: main grip is in front of the chest` (`tests/weapon-rig.test.js:104`). 1693 pass, 1 fail.
 - Root cause: already on `main`. The same test fails in a clean checkout of `origin/main` at 56129254 ("Align both greatsword fists to the hilt through wrist IK"), whose own `verify` check on GitHub is red. That commit touches `src/entities/hunterArms.js` and `src/entities/player.js`; the yeti change touches neither. Before the merge the yeti branch ran 1694 pass, 0 fail.
 - Retry reason / outcome: none; the greatsword work belongs to another session and was left alone. The yeti PR's test check stays red until main is fixed.
+
+## 2026-12-09 UTC — Deploy traffic functions workflow: no Supabase access token
+- Task: publish the admin Traffic tab. Iteration: 1.
+- Attempted approach: deploy the admin function from repo files with a new GitHub workflow (`supabase functions deploy`), to avoid retyping 80 KB of files into the MCP deploy tool.
+- Exact error: "Access token not provided. Supply an access token by running `supabase login` or setting the SUPABASE_ACCESS_TOKEN environment variable." (run 48303287772).
+- Root cause: the repository has no `SUPABASE_ACCESS_TOKEN` secret; the existing deploy-support workflow has the same gap.
+- Retry reason / outcome: moved the traffic op into its own small `traffic` function (about 5 KB with its shared files), deployed with the MCP tool and read back; the admin function was left as deployed (v20) and its repo copy matches it again.
+- Improvement to propose: add the SUPABASE_ACCESS_TOKEN secret so functions deploy from the repo, not from hand-copied file bodies.
