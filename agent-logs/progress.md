@@ -3292,3 +3292,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Fix: the dragon icons (regenerated from the owner's logo, same head crop) now live under new file names, `public/brand/dragon/` (favicon.ico 16/32/48, favicon-16/32/48.png, apple-touch-icon.png, icon-192/512.png). index.html, play/index.html, admin.html, reset-password/index.html and the manifest point at them, and the manifest link is `?v=5`. The old root paths hold the same images for browsers that probe /favicon.ico. Test updated in tests/mg-boot.test.js.
 - Verification: npm test 1701/1701; npm run build ok (dist has brand/dragon/*, pages link them); smoke ok.
 - Not checked: the live domain in a real browser (blocked from this container). A browser that already cached the old icon under the old name still shows it until its favicon cache clears, so the first look may need a different browser or a private window.
+
+## 2026-12-09 — Link preview card: the new MONSTERGATE logo
+
+- Owner (with a screenshot of a monstergate.online link card on X): "It's still shows the old icon". The card is the Open Graph / Twitter image, `brand/og-image.jpg`, which still held the old ".online" logo. It is separate from the browser tab icon fixed in #528 and #535.
+- Fix: `public/brand/og-monstergate.jpg` (1200x630, the owner's MONSTERGATE logo on black, fitted whole). index.html and play/index.html point og:image and twitter:image at it (new file name, so X and other crawlers fetch it again) and add og:image width, height and alt. `og-image.jpg` carries the same image for anything still linking it.
+- Verification: npm test 1701/1701; npm run build ok (dist has the file); smoke ok.
+- Not checked: the live link card. X, Facebook and similar sites keep their own saved copy of a page's preview for days, so a link already posted may keep the old card; a fresh post of the link, or a refresh through the platform's own tool, picks up the new one. Not checked from here (live domain blocked).
