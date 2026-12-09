@@ -47,8 +47,8 @@ Migration `20261205200000_gate_pass_multichain_referrals.sql`:
 
 ## Character slots
 
-- Every account holds **1 character for free**. Up to **4 more slots** can be bought at **$3 each** (5 characters at most), in KLV, CRO or SOL through the same pay window as the Gate Pass.
+- Every account holds **1 character for free**. Up to **4 more slots** can be bought at **$5 each** (5 characters at most), in KLV, CRO or SOL through the same pay window as the Gate Pass.
 - Accounts that already had more than one character when slots launched keep them all for free (`character_slots.base`); they can buy slots on top up to 5.
-- A slot quote is a `membership_quotes` row with `product = 'slot'`, `duration_days = 0`, `usd_amount = 3.00`. Activation (`activate_membership_payment`) adds one to `character_slots.purchased` instead of extending the membership, records the payment with `product = 'slot'`, and books the referrer's 5% exactly like a Gate Pass payment.
-- `membership` op `slots` returns `{ limit, base, purchased, max, canBuy }`; character select uses it to show "n / limit character slots" and turns Create Character into **Unlock Slot · $3** when every slot is in use.
+- A slot quote is a `membership_quotes` row with `product = 'slot'`, `duration_days = 0`, `usd_amount = 5.00` (3.00 before December 9, 2026). Activation (`activate_membership_payment`) adds one to `character_slots.purchased` instead of extending the membership, records the payment with `product = 'slot'`, and books the referrer's 5% exactly like a Gate Pass payment.
+- `membership` op `slots` returns `{ limit, base, purchased, max, canBuy }`; character select uses it to show "n / limit character slots" and turns Create Character into **Unlock Slot · $5** when every slot is in use.
 - The limit is enforced when creating or restoring a character in the game. The account save itself does not reject extra characters yet.

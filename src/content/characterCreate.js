@@ -24,7 +24,7 @@ export const CHARACTER_CREATE_COPY = {
   needClass: '[placeholder] Choose a class before creating your character.',
   slotLimitLocal: '[placeholder] Every character slot on this account is in use.',
   // MG Social draft pending Brandon's approval.
-  slot_limit: 'All your character slots are full. Buy an extra slot for $3, or delete a character to make room.',
+  slot_limit: 'All your character slots are full. Buy an extra slot for $5, or delete a character to make room.',
   name_taken: "That name's already taken. Try another one.",
   name_invalid: 'Names need 2 to 14 letters. Spaces, apostrophes and hyphens are fine, and a few names are reserved.',
 };
