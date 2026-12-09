@@ -3107,3 +3107,5 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Status: committed and pushed to the polish branch; not published (no PR) until the owner asks.
 
 - Published 2026-12-09 (tour polish): PR #514 squash-merged as d60546ea after CI passed (test-and-build, verify, verify-xp-persistence). "Build and publish GitHub Pages" and "World 1 production verification" both succeeded; gh-pages `version.json` reports build d60546e. No server code changed, so no Render deploy. Live domain not reachable from the sandbox, so not viewed there.
+
+- Published 2026-12-09 (tour monster skills): PR #515 squash-merged as 46771085 after CI passed (test-and-build, verify; verify-xp-persistence did not run because its path filter does not match these files). "Build and publish GitHub Pages" and "World 1 production verification" both succeeded; gh-pages `version.json` reports build 4677108. No server code changed, so no Render deploy. Live domain not reachable from the sandbox, so not viewed there.
