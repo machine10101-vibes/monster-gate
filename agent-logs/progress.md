@@ -3218,3 +3218,12 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Pending owner approval:
   - Apply the slot migration first, because the database rejects 5.00 slot quotes until then.
   - Then deploy `membership`, then merge to publish the site.
+
+## 2026-12-09 — Landing tour always at full High quality
+
+- Cause: the landing hero's 3D tour (/play/?embed=tour) could draw at lower quality in four ways:
+  - adaptResolution dropped the render scale to as low as 55% whenever frames averaged over 24 ms.
+  - A lower preset saved in the game, or the crash-recovery Low budget, carried over into the tour.
+  - Touch devices skipped the glow and some actors (`lite`).
+- Fix: when embedded, the Game uses defaultQuality() (High: dpr 2, 3072 shadows, full density), with lightBoot off (antialias, high-performance GPU) and no adaptive resolution. Showcase.lite is false inside the frame. The game's own /play page is unchanged.
+- Verification: npm run build passed; npm test passed 1692/1692; node server/scripts/smoke.mjs passed. Added a test in tests/quality.test.js.
