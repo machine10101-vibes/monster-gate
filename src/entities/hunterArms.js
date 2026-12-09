@@ -141,10 +141,10 @@ export function guardLongWeapon(model, family, gripZ, roll, sway) {
   let y = 0.39;
   let z = torsoBounds.max.z + 0.13;
   if (family === 'greatsword') {
-    // Keep the hilt ahead of the torso and guide the blade down past the right hip.
-    x = 0.10;
-    y = 0.39;
-    z = torsoBounds.max.z + 0.10;
+    // Carry the hilt low beside the right hip.
+    x = Math.max(0.23, torsoBounds.max.x);
+    y = 0.25;
+    z = torsoBounds.max.z - 0.04;
     GRIP_TARGET.set(0.64, -0.33, -0.69);
   } else if (family === 'crossbow') {
     x = 0.19;
@@ -173,9 +173,18 @@ export function guardLongWeapon(model, family, gripZ, roll, sway) {
   }
   GRIP_TARGET.set(x, y + sway, z);
   if (family === 'greatsword') {
+    const { armL, elbowL, offhand } = model;
+    const supportZ = gripZ < 0 ? gripZ : -0.17;
+    // Keep the left elbow almost extended while preserving contact with the grip.
+    SUPPORT_TARGET.copy(offhand.position).multiplyScalar(-1);
+    SUPPORT_TARGET.z += supportZ;
+    SUPPORT_TARGET.applyQuaternion(SHAFT_ROT);
+    GUIDE_POINT.copy(GRIP_TARGET).add(SUPPORT_TARGET);
+    limitReach(GUIDE_POINT, armL.position, (Math.abs(elbowL.position.y) + offhand.parent.position.length()) * 0.98);
+    GRIP_TARGET.copy(GUIDE_POINT).sub(SUPPORT_TARGET);
     seatGreatswordFist(upper, armR, elbowR, hand, GRIP_TARGET, 1);
     mountWeaponRotation(upper, hand, heldSlot);
-    heldSlot.localToWorld(SUPPORT_TARGET.set(0, 0, gripZ < 0 ? gripZ : -0.17));
+    heldSlot.localToWorld(SUPPORT_TARGET.set(0, 0, supportZ));
     upper.worldToLocal(SUPPORT_TARGET);
     seatGreatswordFist(upper, model.armL, model.elbowL, model.offhand, SUPPORT_TARGET, -1);
     return;
