@@ -19,7 +19,23 @@
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="preload" as="image" href="./site/hellspire.jpg" />
-    <style>html,body{background:#070308;margin:0}</style>
+    <style>html,body{background:#070308;margin:0}html.tour-pending .hero-poster,html.tour-pending .hero-copy,html.tour-pending .hero-vignette,html.tour-pending .hero-gate-link{visibility:hidden}</style>
+    <script>
+      // The hero is the 3D tour: where it will run, the still poster and its copy are never painted first.
+      // (src/site/boot.js lifts this again if the tour cannot run; the timer covers a script that never loads.)
+      (function () {
+        try {
+          var c = navigator.connection || {};
+          var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (calm || c.saveData || /(^|-)2g$/.test(String(c.effectiveType || ''))) return;
+          var el = document.documentElement;
+          el.classList.add('tour-pending');
+          setTimeout(function () {
+            if (!document.querySelector('.hero.tour-loading, .hero.has-tour')) el.classList.remove('tour-pending');
+          }, 8000);
+        } catch (e) { /* the poster shows */ }
+      })();
+    </script>
     <script>
       (function () {
         var path = location.pathname || '/';

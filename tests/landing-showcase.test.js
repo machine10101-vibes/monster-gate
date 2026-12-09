@@ -79,3 +79,50 @@ test('scene jumps and wrapping', () => {
   assert.equal(wrapIndex(-1, 7), 6);
   assert.equal(wrapIndex(7, 7), 0);
 });
+
+test('fighters attack with their own class skills, and every tour skill is a real one of that class', async () => {
+  const { CLASSES, SKILLS } = await import('../src/data/skills.js');
+  const kit = tour.match(/const CLASS_KIT = \{[\s\S]*?\n\};/)[0];
+  for (const cls of Object.keys(CLASSES)) {
+    const own = new Set([...CLASSES[cls].trainer.map((s) => s.id), ...Object.values(CLASSES[cls].paths || {}).flatMap((p) => JSON.stringify(p).match(/"id":"([a-z]+)"/g) || []).map((m) => m.slice(6, -1))]);
+    const line = kit.match(new RegExp(`${cls}: \\{[^\\n]*skills: \\[([^\\]]*)\\]`));
+    assert.ok(line, cls);
+    const ids = line[1].split(',').map((s) => s.trim().replace(/'/g, ''));
+    assert.ok(ids.length >= 4, cls);
+    for (const id of ids) {
+      assert.ok(SKILLS[id], `${cls} ${id} exists`);
+      assert.ok(own.has(id), `${id} belongs to ${cls}`);
+    }
+  }
+  // The rotation casts them unprompted, through the game's own cast pose and effect.
+  assert.match(tour, /if \(!f\.cast && f\.skillCd <= 0\) f\.cast = \{ id: this\.nextSkill\(a\), T \}/);
+  assert.match(tour, /a\.h\.playSkill\(id, yaw\)/);
+  assert.match(tour, /playRemoteSkillFx\(this\.game, a\.h, id\)/);
+});
+
+test('a press acts on what is under it, and the tour never scrolls the landing page', () => {
+  assert.match(tour, /if \(tap && e\.type === 'pointerup'\) this\.tap\(e\.clientX, e\.clientY\)/);
+  assert.match(tour, /const a = this\.pick\(cx, cy\)/);
+  assert.match(tour, /groundAt\(cx, cy\)/);
+  assert.doesNotMatch(tour, /scrollIntoView/);
+});
+
+test('the glow pass is the tour\'s alone, optional, and not for phones', () => {
+  assert.match(main, /if \(this\.showcase\?\.active && this\.showcase\.post\) this\.showcase\.post\.render\(\);\s+else this\.renderer\.render\(this\.scene, this\.camera\);/);
+  assert.match(tour, /if \(this\.post \|\| this\.lite \|\| this\.reduced/);
+  assert.match(tour, /import\('\.\/showcasePost\.js'\)/);
+});
+
+test('the old hero is never painted before the tour: it stays hidden while the tour loads', () => {
+  const page = read('index.html');
+  const site = read('src/site/tour.js');
+  const boot = read('src/site/boot.js');
+  const siteCss = read('src/site/site.css');
+  assert.ok(page.indexOf("el.classList.add('tour-pending')") > 0 && page.indexOf("el.classList.add('tour-pending')") < page.indexOf('</head>'));
+  assert.match(page, /html\.tour-pending \.hero-poster,html\.tour-pending \.hero-copy[^}]*\{visibility:hidden\}/);
+  assert.match(siteCss, /html\.tour-pending \.hero-poster,[\s\S]*?\.hero\.has-tour \.hero-poster \{ visibility: hidden; \}/);
+  // Lifted whenever the tour is not coming, so the poster and copy still serve everyone else.
+  assert.match(site, /hero\.classList\.remove\('has-tour', 'tour-loading'\);\s+clearPending\(root\);/);
+  assert.ok((boot.match(/clearPending\(root\)/g) || []).length >= 3);
+  assert.match(page, /classList\.remove\('tour-pending'\)/);
+});

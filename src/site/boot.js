@@ -11,7 +11,7 @@ import { captureReferralFromUrl } from '../referral/capture.js';
 import { mountCountdown } from './countdown.js';
 import { forwardRootToPlay } from './forward.js';
 import { mountWaitlist } from './waitlist.js';
-import { canShowTour, mountTour } from './tour.js';
+import { canShowTour, clearPending, mountTour } from './tour.js';
 
 function paintPoster(stage) {
   if (!stage) return;
@@ -37,17 +37,21 @@ export async function bootLanding(root = typeof document !== 'undefined' ? docum
 
   const stage = root?.getElementById?.('hero-stage');
   const canvas = root?.getElementById?.('hero-canvas');
-  if (!stage) return { forwarded: false, usingPoster: true };
+  if (!stage) {
+    clearPending(root);
+    return { forwarded: false, usingPoster: true };
+  }
 
   const matchMedia = deps.matchMedia || globalThis.matchMedia;
   const reduced = deps.reducedMotion ?? prefersReducedMotion(matchMedia);
   const lowEnd = deps.lowEnd ?? isLowEndDevice(deps.navigator);
   if (shouldUsePoster({ reducedMotion: reduced, lowEnd, canvasOk: !!canvas, matchMedia, navigator: deps.navigator })) {
+    clearPending(root);
     paintPoster(stage);
     return { forwarded: false, usingPoster: true };
   }
 
-  // The 3D tour is the hero: start it at once, with a loader over the poster, and bring up the giant gate only
+  // The 3D tour is the hero: start it at once, with a loader on a dark hero, and bring up the giant gate only
   // if the tour cannot run. (One world draws at a time.)
   const win = deps.window || (typeof window !== 'undefined' ? window : null);
   if (deps.tour !== false && win && canShowTour({ reducedMotion: reduced, lowEnd, navigator: deps.navigator })) {
@@ -60,6 +64,8 @@ export async function bootLanding(root = typeof document !== 'undefined' ? docum
   return startGate();
 
   async function startGate() {
+    // No tour after all: the poster and the hero's copy may show.
+    clearPending(root);
     try {
       const { mountHero3d } = await import('./hero3d.js');
       const coarse = !!(deps.matchMedia || globalThis.matchMedia)?.('(pointer: coarse), (max-width: 700px)')?.matches;
