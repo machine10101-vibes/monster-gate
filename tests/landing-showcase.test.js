@@ -93,7 +93,7 @@ test('the tour is the only hero: a failed or stalled frame is reloaded, then the
   const { mountTour } = await import('../src/site/tour.js');
   const page = fakeTourPage();
   let stuck = 0;
-  const tour = mountTour(page.root, { win: page.win, stallMs: 20, retries: 2, onStuck: () => { stuck += 1; } });
+  const tour = mountTour(page.root, { win: page.win, stallMs: 20, firstWordMs: 20, creepMs: 5, retries: 2, onStuck: () => { stuck += 1; } });
   assert.ok(tour);
   assert.ok(page.root.documentElement.classList.contains('tour-pending'));
   assert.equal(page.frames().length, 1);
@@ -120,6 +120,37 @@ test('the tour is the only hero: a failed or stalled frame is reloaded, then the
   const site = read('src/site/tour.js');
   assert.match(site, /href="\/play\/">Enter the Gate</);
   assert.doesNotMatch(site, /canShowTour|clearPending|onGone/);
+});
+
+test('the tour loader keeps moving between the game\'s milestones, never backwards, and shows its phase', async () => {
+  const { mountTour } = await import('../src/site/tour.js');
+  const page = fakeTourPage();
+  const tour = mountTour(page.root, { win: page.win, creepMs: 5 });
+  const loader = page.stage.children.find((c) => c.className === 'hero-tour-load');
+  const fill = loader.querySelector('u');
+  const width = () => parseFloat(fill.style.width);
+  assert.equal(width(), 4);
+  await new Promise((r) => setTimeout(r, 120)); // still downloading: no word from the frame yet
+  assert.ok(width() > 4.5 && width() < 18.1, `creeps while downloading: ${width()}`);
+  page.say('mg-tour-progress', { p: 0.5, t: 'Raising the mountains' });
+  assert.equal(width(), 50);
+  assert.equal(loader.querySelector('small').textContent, 'Raising the mountains');
+  page.say('mg-tour-progress', { p: 0.3 });
+  assert.equal(width(), 50, 'never backwards');
+  await new Promise((r) => setTimeout(r, 120));
+  assert.ok(width() > 50 && width() <= 64, `creeps toward, not past, the next milestone: ${width()}`);
+  page.say('mg-tour-ready');
+  assert.equal(width(), 100);
+  tour.stop();
+});
+
+test('the tour frame skips the unseen intro clip and reports as soon as the game code arrives', () => {
+  assert.match(main, /mountLoading\(document, \{ skip: rotationReload \|\| inTourFrame \}\)/);
+  assert.match(main, /if \(inTourFrame\) \{\s+try \{ window\.parent\.postMessage\(\{ type: 'mg-tour-progress', p: 0\.08/);
+  assert.match(main, /postMessage\(\{ type: 'mg-tour-progress', p, t \}/);
+  const at = html.indexOf('id="load-video"');
+  const drop = html.indexOf("if (src) src.remove();");
+  assert.ok(at > 0 && drop > at, 'the clip is dropped right after the video is parsed');
 });
 
 test('inside the tour frame the game never leaves for the admin ledger and reports a failed start', () => {

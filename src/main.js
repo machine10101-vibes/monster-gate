@@ -199,6 +199,10 @@ function tellTourFailed() {
   if (!inTourFrame) return;
   try { window.parent.postMessage({ type: 'mg-tour-failed' }, location.origin); } catch { /* standalone */ }
 }
+/** The landing draws the tour's loader: the game code has arrived. */
+if (inTourFrame) {
+  try { window.parent.postMessage({ type: 'mg-tour-progress', p: 0.08, t: 'Waking the world' }, location.origin); } catch { /* standalone */ }
+}
 const sendingToLedger = typeof location !== 'undefined' && !inTourFrame && isAdminAccount(readAccount());
 if (sendingToLedger) location.replace(adminHref());
 let rotationReload = false;
@@ -210,7 +214,7 @@ try {
     );
 } catch { /* unavailable storage means show the normal launch splash */ }
 const loadingScreen = !sendingToLedger && typeof document !== 'undefined'
-  ? mountLoading(document, { skip: rotationReload })
+  ? mountLoading(document, { skip: rotationReload || inTourFrame })
   : null;
 /** Paint the WebGL fallback before Game/save-bridge so a hung hop cannot hide it. */
 const glDeadAtBoot = !sendingToLedger && typeof document !== 'undefined' && showGlFailIfNeeded({
@@ -664,7 +668,7 @@ class Game {
     const progress = (p, t) => {
       // On the landing page's frame the parent draws the loader.
       if (embedTour) {
-        try { window.parent.postMessage({ type: 'mg-tour-progress', p }, location.origin); } catch { /* standalone */ }
+        try { window.parent.postMessage({ type: 'mg-tour-progress', p, t }, location.origin); } catch { /* standalone */ }
       }
       if (loadingScreen) loadingScreen.setProgress(p, t);
       else {
@@ -678,7 +682,8 @@ class Game {
     progress(0.06, 'Preparing the world');
     await new Promise((resolve) => requestAnimationFrame(resolve));
     this.world = new World(this.quality);
-    await this.world.build(progress);
+    // The world's own steps fill the bar to 90%; waking the villagers and the first frame finish it (never back down).
+    await this.world.build((p, t) => progress(Math.min(0.9, p), t));
     this.scene.add(this.world.group);
     for (const den of this.world.dens) this.scene.add(den.group);
     if (this.world.rift) this.scene.add(this.world.rift.group);
