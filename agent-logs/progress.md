@@ -3466,3 +3466,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - #338 and #314: drafts.
   - #510, #506, #505, #502, #501, #476, #474, #462, #460, #459: conflicts in game code with newer work on main (src/main.js, server/world.js, index.html, admin, hud). Some may already be covered: #502 by the landing High-quality work, #505 by #537.
   - #251, #144, #131, #110, #108, #107, #104, #101, #100, #60, #21: Nov PRs whose conflicts span much of the codebase; most of their features are already in main in newer form.
+
+## 2026-12-09 UTC — Publish: admin resource spawn points + Deepwell ore (PR #547)
+- Owner: "Merge and publish".
+- Merged `origin/main` (20 commits) into the branch. Only the agent logs conflicted, and both sides were kept. On the merged code: `npm test` 1734/1734, `cd server && npm test` 206/206, build ok, smoke ok, quest-check exit 0.
+- PR #547 was merged into main as e4cb4f1a. GitHub checks on it: `verify` and `build-and-publish` passed. `Supabase Preview` failed with "Remote migration versions not found in local migrations directory"; it fails the same way on the earlier main commits 522a0f1c, 9f5e83a3 and cd7536ea, so it was already failing and is not from this change.
+- Supabase `admin` edge function redeployed as version 21 (verify_jwt false, as before), from the repo files at e4cb4f1a, through the Supabase connector. Before the deploy, the live version 20 matched the repo except for the new resource code in `_shared/statBounds.js` and one comment in `_shared/subscriptions.js`. After the deploy, all 9 live files were downloaded and compared byte-for-byte with the repo: all match. The function answers its preflight (204) and turns away a request with no key (MISSING_CREDENTIALS), so it boots.
+- World 1: deploy dep-dccmgiom7kps739c7lbg was triggered for e4cb4f1a (see the next line for /healthz).
