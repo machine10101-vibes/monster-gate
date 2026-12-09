@@ -6,18 +6,39 @@ import { meshGear } from './humanoid.js';
 import { buildWeaponVoxels } from './weaponModels.js';
 
 /**
- * The Ravenous Snow Yeti King, sculpted to the frost-giant reference: a
- * hulking ape of layered, icicle-tipped fur, a roaring face with burning blue
- * eyes and tusks, crossed leather straps, a fur belt over a ragged hide
- * loincloth, and claws of pale ice. He wears a crown of ice shards and
- * carries his frozen battle axe in his right fist.
+ * The yetis of the peak, sculpted to the frost-giant reference: a hulking ape
+ * of layered, icicle-tipped fur, a roaring face with burning blue eyes and
+ * tusks, crossed leather straps, a fur belt over a ragged hide loincloth, and
+ * claws of pale ice.
  *
- * Painted in the Snow Yeti's rig units (0.04) on the Snow Yeti's skeleton, so
- * yetiAI.js poses him exactly as it poses a Snow Yeti; only the detail is finer.
+ * The Ravenous Snow Yeti is the wild one: thin worn straps knotted on a bone
+ * toggle, a short torn loincloth, a shaggy crest and only a few shards of ice
+ * breaking through the coat. The King is the same beast grown old in the ice:
+ * studded bandolier with a rune-lit buckle, glacier shards down his shoulders,
+ * spine and limbs, a crown of ice and his frozen battle axe in his right fist.
+ *
+ * Both are painted in the yeti rig's units (0.04) on one skeleton, so yetiAI.js
+ * poses them alike; only the detail differs.
  */
 const U = 0.04;
-const kit = sculptKit(1.35, U);
-const { K, put, newModel, blob, tube, curve, spike } = kit;
+/** Voxels per rig unit. The King stands 3.2 tall to the Snow Yeti's 2, so he is drawn on the finer grid. */
+const DENSITY = { king: 1.35, snow: 1.15 };
+
+// The painters below sculpt whichever yeti `sculpting()` last chose.
+let KING = true;
+let kit;
+let K;
+let put;
+let newModel;
+let blob;
+let tube;
+let curve;
+let spike;
+function sculpting(king) {
+  KING = king;
+  kit = sculptKit(king ? DENSITY.king : DENSITY.snow, U);
+  ({ K, put, newModel, blob, tube, curve, spike } = kit);
+}
 
 const P = {
   white: 0xf4f9ff,
@@ -126,7 +147,9 @@ function paintTorso() {
   furBlob(T, TX, ty(29), TZ - 6.5, 14, 8, 7.5, 206, 0.96);
   furBlob(T, TX, ty(36), TZ + 1, 6.6, 3.8, 6.2, 207, 0.95);
 
-  // The crossed bandolier: two leather straps hugging the chest and the back, studded down the middle.
+  // The crossed bandolier: two leather straps hugging the chest and the back. The King's are broad and
+  // studded down the middle; the wild yeti's are thin and worn.
+  const W = KING ? 2.1 : 1.5;
   const A = [[TX - 15, ty(33)], [TX + 12, ty(3)]];
   const B = [[TX + 15, ty(33)], [TX - 12, ty(3)]];
   for (let y = Math.floor(ty(1) * K); y < ty(35) * K; y++)
@@ -140,9 +163,9 @@ function paintTorso() {
           along = t;
         }
       }
-      if (best > 2.1) continue;
-      const edge = best > 1.5;
-      const stud = best < 0.5 && Math.floor(along * 22) % 2 === 0;
+      if (best > W) continue;
+      const edge = best > W - 0.6;
+      const stud = KING && best < 0.5 && Math.floor(along * 22) % 2 === 0;
       const fz = frontZ(T, x, y);
       if (fz >= 0) {
         put(T, x, y, fz + 1, leatherC(x, y, fz + 1, edge ? 2 : 0));
@@ -154,22 +177,28 @@ function paintTorso() {
         put(T, x, y, bz - 2, leatherC(x, y, bz - 2, edge ? 0 : 1));
       }
     }
-  // An ice-rimed buckle where they cross.
   const by = Math.floor(ty(14.4) * K);
   const bx = Math.floor(TX * K);
   const bz = frontZ(T, bx, by) + 1;
-  for (let dy = -3; dy <= 3; dy++)
-    for (let dx = -3; dx <= 3; dx++) {
-      const m = Math.abs(dx) + Math.abs(dy);
-      if (m > 4) continue;
-      put(T, bx + dx, by + dy, bz, m > 2 ? J(P.iceDeep, dx, dy, 1, 43) : lit(P.eye));
-      if (m <= 2) put(T, bx + dx, by + dy, bz + 1, lit(m ? P.eye : P.eyeHi));
-    }
+  if (KING) {
+    // An ice-rimed buckle where they cross.
+    for (let dy = -3; dy <= 3; dy++)
+      for (let dx = -3; dx <= 3; dx++) {
+        const m = Math.abs(dx) + Math.abs(dy);
+        if (m > 4) continue;
+        put(T, bx + dx, by + dy, bz, m > 2 ? J(P.iceDeep, dx, dy, 1, 43) : lit(P.eye));
+        if (m <= 2) put(T, bx + dx, by + dy, bz + 1, lit(m ? P.eye : P.eyeHi));
+      }
+  } else {
+    // Knotted over a toggle of old bone.
+    tube(T, [[TX - 3.4, ty(15.4), bz / K + 1.2], [TX + 3.4, ty(13.4), bz / K + 1.2]], 1.15, 1.15, (t, x, y, z) => fangC(Math.abs(t - 0.5) > 0.36 ? 0 : 1, x, y, z));
+    for (const s of [-1, 1]) blob(T, TX + s * 0.2, ty(14.4), bz / K + 1.3, 1.5, 2.1, 1, (x, y, z) => leatherC(x, y, z, 2), 44, 0);
+  }
 
   // The coat. The chest and belly keep a short pelt so the straps show; the flanks, back and shoulders shag out.
-  const onStrap = (p) => p[2] > TZ + 2 && Math.min(segDist(p[0], p[1], A[0], A[1])[0], segDist(p[0], p[1], B[0], B[1])[0]) < 3.6;
+  const onStrap = (p) => p[2] > TZ + 2 && Math.min(segDist(p[0], p[1], A[0], A[1])[0], segDist(p[0], p[1], B[0], B[1])[0]) < W + 1.5;
   const sides = (d, p) => !(d[2] > 0.5 && Math.abs(d[0]) < 0.62) && !(d[2] < -0.75 && onStrapBack(p));
-  const onStrapBack = (p) => Math.min(segDist(p[0], p[1], A[0], A[1])[0], segDist(p[0], p[1], B[0], B[1])[0]) < 2.6;
+  const onStrapBack = (p) => Math.min(segDist(p[0], p[1], A[0], A[1])[0], segDist(p[0], p[1], B[0], B[1])[0]) < W + 0.5;
   const front = (d, p) => d[2] > 0.5 && Math.abs(d[0]) < 0.62 && !onStrap(p);
   coat(T, [TX, ty(10), TZ + 0.6], [15.4, 8.5, 11.4], 211, { n: 110, len: [3.5, 6.5], keep: sides });
   coat(T, [TX, ty(21), TZ + 1], [19.5, 10.5, 13.5], 212, { n: 150, len: [4, 7.5], rad: [1.7, 2.5], keep: sides });
@@ -177,21 +206,27 @@ function paintTorso() {
   coat(T, [TX, ty(21), TZ + 1], [19.5, 10.5, 13.5], 214, { n: 150, len: [1.8, 3.4], keep: front, ice: 0.2 });
   coat(T, [TX, ty(1), TZ], [12.5, 7, 9.5], 215, { n: 60, len: [3, 5], keep: (d) => d[1] > -0.3 });
   // Mantle: the shoulders and the hump of the back bristle upward.
-  coat(T, [TX, ty(31), TZ - 1.2], [22, 6.4, 11], 216, { n: 120, len: [4, 8], rad: [1.7, 2.5], dir: bristle, keep: (d) => d[1] > -0.1 && !(d[2] > 0.6 && Math.abs(d[0]) < 0.3), ice: 0.2 });
+  coat(T, [TX, ty(31), TZ - 1.2], [22, 6.4, 11], 216, { n: 120, len: [4, 8], rad: [1.7, 2.5], dir: bristle, keep: (d, p) => d[1] > -0.1 && !(d[2] > 0.6 && Math.abs(d[0]) < 0.3) && !(d[2] < -0.2 && onStrapBack(p)), ice: 0.2 });
   coat(T, [TX, ty(31), TZ - 1.2], [22, 6.4, 11], 217, { n: 70, len: [3, 6], keep: (d) => d[1] <= -0.1 && Math.abs(d[0]) > 0.45 });
-  coat(T, [TX, ty(29), TZ - 6.5], [14, 8, 7.5], 218, { n: 70, len: [4, 7.5], rad: [1.7, 2.5], dir: bristle, keep: (d) => d[2] < 0.1, ice: 0.22 });
+  coat(T, [TX, ty(29), TZ - 6.5], [14, 8, 7.5], 218, { n: 70, len: [4, 7.5], rad: [1.7, 2.5], dir: bristle, keep: (d, p) => d[2] < 0.1 && !onStrapBack(p), ice: 0.22 });
   coat(T, [TX, ty(36), TZ + 1], [6.6, 3.8, 6.2], 219, { n: 40, len: [3, 5.5], keep: (d) => d[2] < 0.4 || Math.abs(d[0]) > 0.6 });
 
-  // Glacier shards break through the shoulders and run down the spine.
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 4; k++) spike(T, TX + s * (12.5 + k * 3.2), ty(34 + (k % 2) * 1.4), TZ - 3 + k * 1.3, s * (0.45 + k * 0.14), 1, -0.3 + k * 0.08, 9 + ((k * 5) % 4) * 1.8, 2.5, iceC);
-    spike(T, TX + s * 21, ty(31), TZ - 2, s * 1, 0.45, -0.15, 8, 2.2, iceC);
-    spike(T, TX + s * 19, ty(27), TZ - 8, s * 0.8, 0.5, -0.8, 7, 2, iceC);
+  if (KING) {
+    // Glacier shards break through the shoulders and run down the spine.
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 4; k++) spike(T, TX + s * (12.5 + k * 3.2), ty(34 + (k % 2) * 1.4), TZ - 3 + k * 1.3, s * (0.45 + k * 0.14), 1, -0.3 + k * 0.08, 9 + ((k * 5) % 4) * 1.8, 2.5, iceC);
+      spike(T, TX + s * 21, ty(31), TZ - 2, s * 1, 0.45, -0.15, 8, 2.2, iceC);
+      spike(T, TX + s * 19, ty(27), TZ - 8, s * 0.8, 0.5, -0.8, 7, 2, iceC);
+    }
+    for (let k = 0; k < 6; k++) spike(T, TX + (k % 2 ? 1.6 : -1.6), ty(35 - k * 5.4), TZ - 11 - Math.sin((k / 5) * Math.PI) * 3, (k % 2 ? 0.2 : -0.2), 0.75, -1, 8.5 - k * 0.7, 2.3, iceC);
+  } else {
+    // A younger coat: a pair of short shards on each shoulder and a low ridge between the shoulder blades.
+    for (const s of [-1, 1]) for (let k = 0; k < 2; k++) spike(T, TX + s * (14 + k * 4.6), ty(34 + k * 0.8), TZ - 2.4 + k * 1.2, s * (0.5 + k * 0.2), 1, -0.3, 6.4 - k * 1.2, 2.1, iceC);
+    for (let k = 0; k < 3; k++) spike(T, TX + (k % 2 ? 1.4 : -1.4), ty(34 - k * 5.6), TZ - 11.4 - k * 0.9, (k % 2 ? 0.2 : -0.2), 0.75, -1, 6 - k * 0.8, 2, iceC);
   }
-  for (let k = 0; k < 6; k++) spike(T, TX + (k % 2 ? 1.6 : -1.6), ty(35 - k * 5.4), TZ - 11 - Math.sin((k / 5) * Math.PI) * 3, (k % 2 ? 0.2 : -0.2), 0.75, -1, 8.5 - k * 0.7, 2.3, iceC);
   // Icicles hang where frost has crusted on the straps.
   for (const seg of [A, B])
-    for (const t of [0.14, 0.34, 0.66, 0.86]) {
+    for (const t of KING ? [0.14, 0.34, 0.66, 0.86] : [0.3, 0.72]) {
       const x = seg[0][0] + (seg[1][0] - seg[0][0]) * t;
       const y = seg[0][1] + (seg[1][1] - seg[0][1]) * t;
       const fz = frontZ(T, Math.floor(x * K), Math.floor(y * K));
@@ -222,6 +257,7 @@ function paintSkirt() {
     spike(M, x, 28.5, z, Math.cos(a) * 0.9, 0.5, Math.sin(a) * 0.9, 2.4 + hash3(i, 3, 1, 253) * 2, 1.1, tuftC(0.8), 0.8);
   }
   // The loincloth: a ragged hide apron stitched in chevrons, longer in front than behind.
+  const rag = KING ? 2.4 : 5;
   const flap = (z, yTop, yBot, wTop, wBot, sign) => {
     for (let y = Math.floor(yBot * K); y <= yTop * K; y++) {
       const uy = (y + 0.5) / K;
@@ -230,11 +266,11 @@ function paintSkirt() {
         const dx = Math.abs((x + 0.5) / K - CX);
         // Torn hem and frayed sides.
         if (dx > half - hash3(x >> 1, y >> 1, 3, 72) * 0.9) continue;
-        if (uy < yBot + 2.4 && hash3(x >> 1, 1, 2, 73) * 2.4 > uy - yBot) continue;
+        if (uy < yBot + rag && hash3(x >> 1, 1, 2, 73) * rag > uy - yBot) continue;
         const edge = dx > half - 1.3;
         const v1 = Math.abs(dx - (uy - yBot - 3) * 0.5);
         const v2 = Math.abs(dx - (uy - yBot - 10) * 0.5);
-        const stitch = (v1 < 0.42 && uy > yBot + 3) || (v2 < 0.42 && uy > yBot + 10);
+        const stitch = KING && ((v1 < 0.42 && uy > yBot + 3) || (v2 < 0.42 && uy > yBot + 10));
         const zv = Math.round(z * K);
         const c = stitch ? leatherC(x, y, zv, 2) : edge ? shade(leatherC(x, y, zv), 0.78) : J(hash3(x >> 1, y >> 2, 5, 51) < 0.5 ? P.hide : shade(P.hide, 0.84), x, y, zv, 52, 0.05);
         put(M, x, y, zv, c);
@@ -242,10 +278,17 @@ function paintSkirt() {
       }
     }
   };
-  flap(CZ + RZ + 2.4, 25, 1, 9.6, 1.4, 1);
-  flap(CZ - RZ - 2.4, 25, 9, 8.4, 3, -1);
+  if (KING) {
+    flap(CZ + RZ + 2.4, 25, 1, 9.6, 1.4, 1);
+    flap(CZ - RZ - 2.4, 25, 9, 8.4, 3, -1);
+  } else {
+    // Shorter and squarer, the hem torn to ribbons.
+    flap(CZ + RZ + 2.4, 25, 6, 8.6, 4.4, 1);
+    flap(CZ - RZ - 2.4, 25, 12, 7.6, 4, -1);
+  }
   // Icicles frozen to the belt across the front.
-  for (const [ox, len] of [[-8.5, 7], [-5, 5], [-1.6, 6.5], [2.2, 4.5], [5.4, 7.5], [8.8, 5.5]]) spike(M, CX + ox, 24.5, CZ + RZ + 3.4, ox * 0.02, -1, 0.12, len, 1.3, iceC);
+  const belt = KING ? [[-8.5, 7], [-5, 5], [-1.6, 6.5], [2.2, 4.5], [5.4, 7.5], [8.8, 5.5]] : [[-7.4, 4.5], [-1.2, 3.6], [6.2, 5]];
+  for (const [ox, len] of belt) spike(M, CX + ox, 24.5, CZ + RZ + 3.4, ox * 0.02, -1, 0.12, len, 1.3, iceC);
   return M;
 }
 
@@ -271,7 +314,7 @@ function paintHead() {
     blob(H, HX + s * 4.9, 20.1, HZ + 10.4, 2, 1.15, 1.1, (x, y, z, dx, dy) => lit(Math.hypot(dx, dy) < 0.55 ? P.eyeHi : P.eye), 308, 0);
   }
   // The brow: one heavy ridge, dipping to a scowl between the eyes.
-  tube(H, [[HX - 9, 24.4, HZ + 8], [HX - 4.4, 22.9, HZ + 10.6], [HX, 21.4, HZ + 11.2], [HX + 4.4, 22.9, HZ + 10.6], [HX + 9, 24.4, HZ + 8]], 1.9, 1.9, (t, x, y, z) => furC(x, y, z, 0.62));
+  tube(H, [[HX - 9, 24.4, HZ + 8], [HX - 4.4, 22.9, HZ + 10.6], [HX, 21.4, HZ + 11.2], [HX + 4.4, 22.9, HZ + 10.6], [HX + 9, 24.4, HZ + 8]], 1.9, 1.9, (t, x, y, z) => furC(x, y, z, KING ? 0.62 : 0.74));
   for (const s of [-1, 1]) for (let k = 0; k < 4; k++) spike(H, HX + s * (2.4 + k * 2.1), 23 + k * 0.5, HZ + 10.6 - k * 0.5, s * 0.5, 0.8, 0.35, 2.6 + k * 0.5, 1.1, tuftC(0.75));
 
   // Mouth roof.
@@ -288,13 +331,24 @@ function paintHead() {
 
   // Mane: bristling up and back over the skull, hanging in points round the cheeks and jaw line.
   const face = (d) => d[2] > 0.42 && d[1] > -0.5 && d[1] < 0.5 && Math.abs(d[0]) < 0.8;
-  coat(H, [HX, 20, HZ], [12.4, 11, 11.6], 311, { n: 150, len: [3.5, 7], rad: [1.7, 2.5], dir: bristle, keep: (d) => d[1] > 0.05 && d[1] < 0.62 && !face(d), ice: 0.16 });
+  // The King's crown sits on a bare scalp; the wild yeti is shaggy to the top of its skull.
+  const top = KING ? 0.62 : 2;
+  coat(H, [HX, 20, HZ], [12.4, 11, 11.6], 311, { n: 150, len: [3.5, 7], rad: [1.7, 2.5], dir: bristle, keep: (d) => d[1] > 0.05 && d[1] < top && !face(d), ice: 0.16 });
   coat(H, [HX, 20, HZ], [12.4, 11, 11.6], 312, { n: 130, len: [3.5, 7], rad: [1.7, 2.5], dir: (d) => [d[0] * 0.8, d[1] * 0.2 - 0.6, d[2] * 0.8 - 0.25], keep: (d) => d[1] <= 0.05 && !face(d) && d[2] < 0.55 });
   for (const s of [-1, 1]) coat(H, [HX + s * 9.4, 14.6, HZ + 2], [4.4, 5.6, 6], 313 + s, { n: 34, len: [4, 8], dir: (d) => [s * 0.5, -0.9, d[2] * 0.35 + 0.1], keep: (d) => d[0] * s > -0.2, ice: 0.25 });
-  // The crest behind the crown stands in tall frozen spikes.
-  for (let k = 0; k < 7; k++) {
-    const a = -Math.PI * 0.5 + (k - 3) * 0.36;
-    spike(H, HX + Math.cos(a) * 8.6, 26.5, HZ + Math.sin(a) * 8.2 - 1, Math.cos(a) * 0.5, 0.85, -0.75, 6.5 + (k % 3) * 2, 1.9, k % 2 ? iceC : tuftC(0.9));
+  if (KING) {
+    // The crest behind the crown stands in tall frozen spikes.
+    for (let k = 0; k < 7; k++) {
+      const a = -Math.PI * 0.5 + (k - 3) * 0.36;
+      spike(H, HX + Math.cos(a) * 8.6, 26.5, HZ + Math.sin(a) * 8.2 - 1, Math.cos(a) * 0.5, 0.85, -0.75, 6.5 + (k % 3) * 2, 1.9, k % 2 ? iceC : tuftC(0.9));
+    }
+  } else {
+    // A ragged crest of frozen fur from the brow back over the skull.
+    for (let k = 0; k < 6; k++) {
+      const z = HZ + 6 - k * 3;
+      const y = 20 + 10.6 * Math.sqrt(Math.max(0, 1 - ((z - HZ) / 11.6) ** 2));
+      spike(H, HX + (k % 2 ? 1.5 : -1.5), y - 1.4, z, (k % 2 ? 0.25 : -0.25), 1, -0.55 - k * 0.08, 5 + (k % 3) * 1.6, 2, k === 2 || k === 4 ? iceC : tuftC(0.9));
+    }
   }
   return H;
 }
@@ -400,9 +454,15 @@ function paintArm(side) {
   coat(A, [CX, 25, CZ + 0.5], [10.2, 10.5, 9.8], 423, { n: 150, len: [4, 8], rad: [1.7, 2.5], ice: 0.16 });
   coat(A, [CX, 10, CZ + 1], [9.6, 5.6, 8.2], 424, { n: 50, len: [2, 4], keep: (d) => d[1] > 0.15 && d[2] < 0.6 });
   // Shards on the shoulder, a fan of them at the elbow, and a ridge down the forearm.
-  for (let k = 0; k < 3; k++) spike(A, CX - 4 + k * 4, 59.5, CZ - 1 + (k % 2) * 2.4, (k - 1) * 0.35 + side * 0.25, 1, -0.25, 6.5 + k * 1.3, 2.2, iceC);
-  for (let k = 0; k < 3; k++) spike(A, CX + (k - 1) * 3.6, 35 + (k === 1 ? 1 : 0), CZ - 6.6, (k - 1) * 0.35, 0.15, -1, k === 1 ? 10 : 6.5, 2.1, iceC);
-  for (let k = 0; k < 3; k++) spike(A, CX + side * 8.4, 30 - k * 5.4, CZ - 2, side * 1, 0.35, -0.5, 6.4 - k, 1.8, iceC);
+  if (KING) {
+    for (let k = 0; k < 3; k++) spike(A, CX - 4 + k * 4, 59.5, CZ - 1 + (k % 2) * 2.4, (k - 1) * 0.35 + side * 0.25, 1, -0.25, 6.5 + k * 1.3, 2.2, iceC);
+    for (let k = 0; k < 3; k++) spike(A, CX + (k - 1) * 3.6, 35 + (k === 1 ? 1 : 0), CZ - 6.6, (k - 1) * 0.35, 0.15, -1, k === 1 ? 10 : 6.5, 2.1, iceC);
+    for (let k = 0; k < 3; k++) spike(A, CX + side * 8.4, 30 - k * 5.4, CZ - 2, side * 1, 0.35, -0.5, 6.4 - k, 1.8, iceC);
+  } else {
+    // The wild yeti carries only a shard on the shoulder and a spur at the elbow.
+    spike(A, CX + side * 2, 59.5, CZ - 0.4, side * 0.4, 1, -0.25, 5.6, 2, iceC);
+    spike(A, CX, 35.6, CZ - 6.6, 0, 0.15, -1, 6.4, 2, iceC);
+  }
   return A;
 }
 
@@ -430,14 +490,25 @@ function paintLeg(side) {
   coat(L, [CX, 6, CZ + 1.5], [8, 3.6, 8], 523, { n: 60, len: [3, 5.5], dir: (d) => [d[0] * 0.9, -0.55, d[2] * 0.9 + 0.2], keep: (d) => d[1] > -0.3 });
   coat(L, [CX, 3.7, CZ + 5], [9, 3.8, 9.8], 524, { n: 40, len: [2, 3.6], dir: (d) => [d[0] * 0.8, 0.1, d[2] * 0.6 + 0.6], keep: (d) => d[1] > 0.25 });
   // Knee and shin shards.
-  for (let k = 0; k < 3; k++) spike(L, CX - 3 + k * 3, 21, CZ + 7, (k - 1) * 0.3, 0.3, 1, 5.5 + (k === 1 ? 2.5 : 0), 1.9, iceC);
-  spike(L, CX + side * 7, 16, CZ - 1, side * 1, 0.4, -0.3, 5.5, 1.7, iceC);
+  if (KING) {
+    for (let k = 0; k < 3; k++) spike(L, CX - 3 + k * 3, 21, CZ + 7, (k - 1) * 0.3, 0.3, 1, 5.5 + (k === 1 ? 2.5 : 0), 1.9, iceC);
+    spike(L, CX + side * 7, 16, CZ - 1, side * 1, 0.4, -0.3, 5.5, 1.7, iceC);
+  } else spike(L, CX, 21, CZ + 7, 0, 0.3, 1, 5, 1.9, iceC);
   return L;
 }
 
 /* --------------------------------- rig -------------------------------- */
-export function buildYetiKingModel() {
-  const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
+const TEMPLATES = {};
+
+/**
+ * Sculpting a yeti takes a few hundred milliseconds, and the peak spawns them four at a time, so each
+ * kind is carved and meshed once. Every yeti after that is a clone sharing the geometry.
+ */
+function template(king) {
+  const key = king ? 'king' : 'snow';
+  if (TEMPLATES[key]) return TEMPLATES[key];
+  sculpting(king);
+  const mat = toonMaterial({ vertexColors: true });
   const root = new THREE.Group();
 
   const hip = new THREE.Group();
@@ -456,10 +527,13 @@ export function buildYetiKingModel() {
   headG.add(jawG);
   upper.add(headG);
 
-  const crown = kit.meshFrom(paintCrown(), 18, 0, 18, mat);
-  crown.position.set(0, 19.6 * U, -0.6 * U);
-  crown.rotation.x = -0.1;
-  headG.add(crown);
+  let crown = null;
+  if (king) {
+    crown = kit.meshFrom(paintCrown(), 18, 0, 18, mat);
+    crown.position.set(0, 19.6 * U, -0.6 * U);
+    crown.rotation.x = -0.1;
+    headG.add(crown);
+  }
 
   const cloth = new THREE.Group();
   cloth.position.y = 3 * U;
@@ -501,7 +575,6 @@ export function buildYetiKingModel() {
     head: headG,
     jaw: jawG,
     cloth,
-    crown,
     armL: armL.shoulder,
     armR: armR.shoulder,
     elbowL: armL.elbow,
@@ -512,9 +585,11 @@ export function buildYetiKingModel() {
     kneeR: legR.knee,
   };
 
-  // His battle axe, gripped in the right fist: haft forward and tipped up, rolled a quarter turn so the
+  if (crown) parts.crown = crown;
+
+  // The King's battle axe, gripped in the right fist: haft forward and tipped up, rolled a quarter turn so the
   // bits stand in the swing (the model lies flat, like a sword). It is the same axe a hunter can win from him.
-  const axe = buildWeaponVoxels('yetikingaxe');
+  const axe = king ? buildWeaponVoxels('yetikingaxe') : null;
   if (axe) {
     const AXE = 0.026;
     const g = meshGear(axe, mat, AXE);
@@ -528,8 +603,31 @@ export function buildYetiKingModel() {
     parts.axe = grip;
   }
 
+  for (const [name, part] of Object.entries(parts)) part.name = name;
   root.traverse((o) => {
-    if (o.isMesh) o.frustumCulled = true;
+    if (o.isMesh) {
+      o.frustumCulled = true;
+      o.userData.sharedGeo = true;
+    }
+  });
+  TEMPLATES[key] = { root, mat };
+  return TEMPLATES[key];
+}
+
+function build(king) {
+  const src = template(king);
+  // Each yeti owns its material, so one flashing white when struck does not light the rest.
+  const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
+  const root = src.root.clone(true);
+  const parts = {};
+  root.traverse((o) => {
+    if (o.isMesh && o.material === src.mat) o.material = mat;
+    if (o.name) parts[o.name] = o;
   });
   return { root, mat, parts };
 }
+
+/** The Ravenous Snow Yeti: `{ root, mat, parts }` on the yeti skeleton. */
+export const buildSnowYetiModel = () => build(false);
+/** The Ravenous Snow Yeti King: the same skeleton, with `parts.crown` and `parts.axe` besides. */
+export const buildYetiKingModel = () => build(true);

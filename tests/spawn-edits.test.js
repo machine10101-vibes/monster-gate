@@ -114,7 +114,7 @@ test('the ledger rail opens Spawns for a guild master only', () => {
   const main = readFileSync(new URL('../src/admin/main.js', import.meta.url), 'utf8');
   assert.match(html, /data-tab="spawns"/);
   assert.match(main, /import\('\.\/spawns\.js'\)/);
-  assert.match(main, /state\.tab === 'spawns'\) && !state\.canPromote/);
+  assert.match(main, /\['balance', 'spawns', 'traffic'\]\.includes\(state\.tab\) && !state\.canPromote/);
 });
 
 test('the spawn chart paints land, sea, and the dens', () => {

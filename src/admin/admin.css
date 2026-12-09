@@ -1121,3 +1121,85 @@ select.ed-in { appearance: auto; }
   }
   .purchase-table td > *, .subscriber-table td > * { grid-column: 2; display: block; min-width: 0; }
 }
+
+/* Traffic tab */
+.traffic-root { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+html.ledger body:has(.traffic-root) { overflow: visible; }
+.traffic-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.traffic-top .seg-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.traffic-top .seg, .tr-legend .seg { min-height: 36px; cursor: pointer; }
+.traffic-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.traffic-tile { cursor: default; text-align: left; }
+.traffic-tile:hover { transform: none; }
+.tr-legend { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 8px; color: #d9d3cb; font-size: 12px; }
+.tr-legend span, .tr-tip span { display: inline-flex; align-items: center; gap: 6px; }
+.tr-legend i, .tr-tip i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.tr-legend .seg { margin-left: auto; }
+.tr-plot { position: relative; min-width: 0; }
+.tr-chart { display: block; width: 100%; height: auto; }
+.traffic-root .table-wrap { overflow-x: auto; }
+.traffic-root .traffic-table { min-width: 520px; }
+.traffic-root .traffic-table th, .traffic-root .traffic-table td { white-space: nowrap; word-break: normal; overflow-wrap: normal; }
+.tr-chart .tr-grid { stroke: rgba(124,114,102,.22); stroke-width: 1; }
+.tr-chart .tr-axis { fill: #8e877d; font: 10px var(--font-body); }
+.tr-chart .tr-hit { cursor: crosshair; }
+.tr-chart .tr-hit:hover { fill: rgba(231,197,106,.06); }
+.tr-tip { position: absolute; z-index: 3; pointer-events: none; display: grid; gap: 3px; min-width: 150px; padding: 8px 10px; color: #f2f0ed; font-size: 12px; background: #0e0d0f; border: 1px solid rgba(124,114,102,.5); border-radius: 8px; box-shadow: 0 8px 20px rgba(0,0,0,.4); }
+.tr-tip[hidden] { display: none; }
+.tr-tip b { color: #f0d48a; font-weight: 600; }
+.tr-tip em { margin-left: auto; font-style: normal; font-variant-numeric: tabular-nums; padding-left: 12px; }
+.traffic-lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.traffic-table td code { color: #b5aea5; font-size: 12px; }
+.tr-tag { font-style: normal; font-size: 11px; border-radius: 999px; padding: 1px 7px; margin-left: 4px; white-space: nowrap; }
+.tr-tag.new { color: #f6b089; border: 1px solid rgba(231,102,36,.5); }
+.tr-tag.back { color: #9cc8f5; border: 1px solid rgba(51,140,237,.5); }
+@media (max-width: 600px) {
+  .traffic-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tr-chart { min-height: 180px; }
+}
+
+/* Spawn Points: the game's own World Map (rules copied from src/style.css's
+   .playmap block so the admin map zooms and labels exactly as players see it). */
+.sp-modes { display: flex; gap: 6px; }
+.sp-gm-slot { position: relative; }
+.sp-gm { position: relative; width: 100%; height: min(72vh, 720px); display: flex; background: #101418; border: 1px solid rgba(240,212,138,.45); border-radius: 10px; overflow: hidden; }
+.sp-gm-wait { margin: auto; display: grid; gap: 10px; width: min(420px, 86%); text-align: center; color: #b5aea5; }
+.sp-gm-wait p { margin: 0; color: #f0d48a; font-weight: 700; }
+.sp-gm-bar { height: 10px; border-radius: 5px; background: rgba(255,255,255,.08); overflow: hidden; }
+.sp-gm-bar i { display: block; height: 100%; background: #f0d48a; transition: width .2s; }
+.gm-map.playmap { position: relative; flex: 1 1 auto; min-height: 0; min-width: 0; container-type: size; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; cursor: crosshair; user-select: none; overscroll-behavior: contain; }
+.gm-map.playmap.is-zoomed:active { cursor: grabbing; }
+.gm-map .playmap-fit { position: relative; --mw: var(--map-w, 1); --mh: var(--map-h, 1); width: min(100cqw, calc(100cqh * (var(--mw) / var(--mh)))); height: min(100cqh, calc(100cqw * (var(--mh) / var(--mw)))); max-width: 100%; max-height: 100%; flex: 0 0 auto; transform-origin: center center; will-change: transform; }
+.gm-map .bigmap { width: 100%; height: 100%; display: block; object-fit: contain; border-radius: 4px; border: 2px solid #4a4d56; background: #101418; }
+.gm-map .playmap-zoom-controls { position: absolute; right: 10px; bottom: 10px; z-index: 20; display: flex; gap: 5px; }
+.gm-map .playmap-zoom-controls button { width: 40px; height: 40px; min-width: 40px; padding: 0; border: 2px solid #8f6228; border-radius: 6px; background: rgba(19,22,25,.92); color: #ffe7a0; font: 700 25px/1 var(--font-body); box-shadow: 0 2px 8px rgba(0,0,0,.55); }
+.gm-map .playmap-zoom-controls button:disabled { opacity: .42; }
+.gm-map .playmap-leads { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.gm-map .playmap-label { position: absolute; --mk: var(--map-marker-scale, 1); transform: scale(var(--mk)) translate(-50%, -50%); transform-origin: 0 0; max-width: 12%; margin: 0; color: #fff8e8; font-family: var(--font-body); font-weight: 600; font-size: 10px; line-height: 1.1; text-align: center; text-wrap: balance; text-shadow: 0 1px 2px #000, 0 0 3px #000; pointer-events: none; z-index: 4; }
+.gm-map .playmap-label.side-e { transform: scale(var(--mk)) translate(10px, -50%); text-align: left; }
+.gm-map .playmap-label.side-w { transform: scale(var(--mk)) translate(calc(-100% - 10px), -50%); text-align: right; }
+.gm-map .playmap-label.side-n { transform: scale(var(--mk)) translate(-50%, calc(-100% - 8px)); }
+.gm-map .playmap-label.side-s { transform: scale(var(--mk)) translate(-50%, 10px); }
+.gm-map .playmap-label.side-ne { transform: scale(var(--mk)) translate(8px, calc(-100% - 4px)); text-align: left; }
+.gm-map .playmap-label.side-nw { transform: scale(var(--mk)) translate(calc(-100% - 8px), calc(-100% - 4px)); text-align: right; }
+.gm-map .playmap-label.side-se { transform: scale(var(--mk)) translate(8px, 8px); text-align: left; }
+.gm-map .playmap-label.side-sw { transform: scale(var(--mk)) translate(calc(-100% - 8px), 8px); text-align: right; }
+.gm-map .playmap-label.continent { max-width: 22%; color: rgba(255,231,160,.86); font-size: 16px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; text-shadow: 0 2px 3px #06131d, 0 0 7px rgba(10,25,35,.9); z-index: 3; }
+.gm-map .playmap-label.city { color: #ffe7a0; font-size: 11px; }
+.gm-map .playmap-label.minor { font-size: 9px; font-weight: 500; }
+.gm-map .playmap-label.uncharted { font-size: 8px; font-style: italic; font-weight: 700; color: #7a4a18; text-shadow: 0 0 4px #f6ead0, 0 0 7px #efe0c4, 0 0 2px #2a1c0c; }
+.gm-map .playmap-detail { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; pointer-events: none; z-index: 1; border-radius: 4px; }
+.gm-map .playmap-detail-sq { position: absolute; display: block; animation: gm-detail-in .35s ease-out; }
+.gm-map .playmap-detail-sq.s40 { image-rendering: pixelated; z-index: 1; }
+@keyframes gm-detail-in { from { opacity: 0; } to { opacity: 1; } }
+.gm-pins { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.gm-pin { position: absolute; width: 12px; height: 12px; min-width: 0; margin: 0; padding: 0; border-radius: 50%; border: 2px solid #1a1612; background: #f0d48a; transform: translate(-50%, -50%) scale(var(--map-marker-scale, 1)); pointer-events: auto; cursor: pointer; }
+.gm-pin.mon { background: #f0a868; }
+.gm-pin.res-ore { background: #b9c2cc; border-radius: 2px; }
+.gm-pin.res-tree { background: #6fbf6a; }
+.gm-pin.res-fish { background: #6ab8f0; }
+.gm-pin.added { box-shadow: 0 0 0 2px #8fd6a4; }
+.gm-pin.on { width: 18px; height: 18px; border-color: #fff2c4; z-index: 2; box-shadow: 0 0 0 3px rgba(240,212,138,.6); }
+.gm-place { position: absolute; width: 22px; height: 22px; transform: translate(-50%, -50%) scale(var(--map-marker-scale, 1)); pointer-events: none; z-index: 6;
+  background: linear-gradient(#ffb4b4, #ffb4b4) center / 2px 100% no-repeat, linear-gradient(#ffb4b4, #ffb4b4) center / 100% 2px no-repeat; }
+@media (max-width: 760px) { .sp-gm { height: 56vh; } }

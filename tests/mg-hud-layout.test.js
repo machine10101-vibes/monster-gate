@@ -26,7 +26,7 @@ import {
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 test('MG-UI-12: one right-edge menu column and a collapsed quest dropdown', () => {
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const theme = src('../src/ui/theme.css');
   assert.match(html, /id="menu-col"/);
   assert.doesNotMatch(html, /id="menu-col-left"/);
@@ -69,7 +69,6 @@ test('MG-UI-52 phone landscape packs the menu into two columns that fit 390px', 
   const theme = src('../src/ui/theme.css');
   assert.match(theme, /flex-wrap:\s*wrap-reverse/);
   assert.match(theme, /--menu-cols:\s*2/);
-  assert.match(theme, /\.build-id \{[\s\S]*top:\s*calc\(8px \+ var\(--safe-t\) \+ 78px\)/);
 });
 
 test('HUD rects do not collide at 844x390, 390x844, 1280x800, 1920x1080', () => {
@@ -193,7 +192,7 @@ test('MG-UI-16 expanded quest stays in frame at 844x390 and 1280x800', () => {
 test('desktop minimap sits top-right and combat hints sit bottom-right between skills and menus', () => {
   const style = src('../src/style.css');
   const theme = src('../src/ui/theme.css');
-  assert.match(src('../index.html'), /id="hud-corner-right"[\s\S]*id="minimap-wrap"/);
+  assert.match(src('../play/index.html'), /id="hud-corner-right"[\s\S]*id="minimap-wrap"/);
   assert.match(style, /#hints \{[\s\S]*left: calc\(50% \+ 370px \* var\(--ui, 1\) \+ 14px\)/);
   assert.match(style, /#hints \{[\s\S]*right: calc\(var\(--menu-col-w, 44px\) \+ 20px \+ var\(--safe-r\)\)/);
   assert.match(style, /#hints \{[\s\S]*bottom: calc\(12px \+ var\(--safe-b\)\)/);
@@ -245,7 +244,8 @@ test('MG-UI-50 map labels nudge apart instead of stacking on one pin', () => {
   const oak = placed.find((p) => p.name === 'Oakhollow');
   assert.ok(Math.hypot(gate.x - pit.x, gate.y - pit.y) > 3);
   assert.ok(Math.abs(gate.y - oak.y) > 2);
-  const hud = src('../src/ui/hud.js');
+  // The map's place names were moved to mapLabels.js so the admin map shares them.
+  const hud = src('../src/ui/hud.js') + src('../src/ui/mapLabels.js');
   const style = src('../src/style.css');
   assert.match(hud, /layoutPlaymapLabels/);
   assert.match(hud, /playmap-leads/);

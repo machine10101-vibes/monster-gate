@@ -30,7 +30,9 @@ test('Mira shows a gold ! for the offering talk, then a green ! to continue', ()
   assert.equal(j.status('restless'), 'active');
   assert.equal(j.markFor('guild'), QUEST_MARK_OFFER);
   assert.equal(j.markFor('smith'), QUEST_MARK_OFFER, 'Bram opens the mining and smithing lines');
-  assert.equal(j.markFor('farmer'), '', 'nobody marks a quest that is still locked');
+  assert.equal(j.markFor('farmer'), QUEST_MARK_OFFER, "Old Tobin offers the Hunter's Kit tinderbox quest");
+  assert.equal(j.markFor('child'), QUEST_MARK_OFFER, "Pip offers the Hunter's Kit fishing pole quest");
+  assert.equal(j.markFor('lyra'), '', 'nobody marks a quest that is still locked');
 
   const first = j.finishTalk('restless', 'lore');
   assert.equal(first.ok, true);
@@ -39,7 +41,7 @@ test('Mira shows a gold ! for the offering talk, then a green ! to continue', ()
   const visit = j.pulse({ x: 0, z: 0 }, { gate: { x: 0, z: 0 } });
   assert.ok(visit.some((e) => e.advance || e.complete));
   assert.equal(j.markFor('guild'), QUEST_MARK_STEP);
-  assert.equal(j.markFor('farmer'), '');
+  assert.equal(j.markFor('lyra'), '');
 });
 
 test('an available quest still paints a gold ! on its giver', () => {

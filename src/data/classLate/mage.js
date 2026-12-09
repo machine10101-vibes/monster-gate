@@ -135,7 +135,7 @@ export const MAGE_LATE = [
   },
   {
     id: 'mage-runes', name: 'The Runecarver\'s Thumbs', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
-    points: 3, giver: 'Maelis Vey', giverNpc: 'ftr_mage', requires: ['mage-exam'], minLevel: 51, level: 55, size: 3,
+    points: 3, giver: 'Maelis Vey', giverNpc: 'ftr_mage', requires: ['mage-side-drains'], minLevel: 51, level: 55, size: 3,
     blurb: 'The dwarves of Durnhal do not cast. They carve, and they pay for every rune. Maelis sends you to the one who still knows the price.',
     opening: 'Maelis says the School reads about runes and Durnhal cuts them, and only one of those is knowledge. She gave me a name, Dvalin Runecarver, and a warning that dwarves do not teach. They let you watch, and charge for it.',
     steps: [
@@ -220,7 +220,7 @@ export const MAGE_LATE = [
   },
   {
     id: 'mage-working', name: 'Calling In the Loan', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
-    points: 3, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-moonglass'], minLevel: 74, level: 78, size: 3,
+    points: 3, giver: 'Ilvaine Corso', giverNpc: 'gtr_mage', requires: ['mage-three-heats'], minLevel: 74, level: 78, size: 3,
     blurb: 'Volcanum burns with more borrowed fire than any creature in Noreldin. Ilvaine proposes a great working: go and collect.',
     opening: 'I came home with a dwarf\'s slate, an elf\'s message and an orc\'s opinion. Ilvaine listened to all of it without touching her candle. Then she said every school has a masterwork, and it was time I attempted mine.',
     steps: [

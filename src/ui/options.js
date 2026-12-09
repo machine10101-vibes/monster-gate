@@ -238,13 +238,10 @@ const PAGES = [
       const who = !game.wallet || kind === 'guest' ? 'Guest (saved on this device only)' : game.wallet.email || shortAddress(game.wallet.address || '');
       const cloud = el('b', '', game.cloudStatusText?.() || '');
       cloud.id = 'set-cloud';
-      const build = el('b', '', BUILD_ID);
-      build.id = 'set-build';
       const rows = [
         { label: 'Signed in as', control: el('b', 'opt-value', who) },
         { label: 'Account save', control: cloud },
         { label: 'Import old saves', note: 'Bring in hunters saved by an older version of the game.', control: button('Open', { id: 'set-import-old', onClick: () => game.importOldSaves?.() }) },
-        { label: 'Build', control: build },
       ];
       if (!game.wallet || kind === 'guest') {
         rows.splice(1, 0, { label: 'Sign in', note: 'Sign in with email to keep your hunters on your account.', control: button('Sign in', { id: 'set-sign-in', onClick: () => game.openSocialSignIn?.() }) });

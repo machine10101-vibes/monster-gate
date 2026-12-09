@@ -9,10 +9,10 @@ import { SpringSet, smooth01 } from '../engine/motion.js';
 import { skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
 import { actorEvents } from '../engine/sparkDice.js';
-import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, CROSSBOW_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
+import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, CROSSBOW_STANCE_YAW, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
-import { comboStep, sampleStep, stepLunge } from './attackCombos.js';
+import { comboStyle, comboStep, sampleStep, stepLunge } from './attackCombos.js';
 import { skillPose, samplePose, sampleCycle } from './skillPoses.js';
 import { WORK_HOLD_S, WORK_REFRESH_S, aimWork, isWorkAnim, tickWorkFx } from '../systems/craftWork.js';
 import { disenchantGradeOf, tickDisenchantFx } from '../systems/disenchantFx.js';
@@ -363,6 +363,7 @@ export class Player {
       gripBox.setFromObject(g);
       this.gripZ = supportGripZ(weaponFamily({ kind: 'melee' }, kind), gripBox);
       this.heldTipZ = gripBox.max.z;
+      this.heldProfile = comboStyle({}, kind) === 'greatsword' ? bladeProfile(g, gripBox.max.z) : null;
       slot.add(g);
     }
     this.bowStr = kind ? slot.getObjectByName('bowString') || null : null;
@@ -1391,7 +1392,14 @@ export class Player {
       const extension = k ? clamp((-k.aR - 0.65) / 0.93, 0, 1) : 0;
       braceSpear(m, this.levelPitch + (k ? 0 : 0.27), extension, this.ikW);
     } else {
-      if (free && this.state === 'idle' && SUPPORT_FAMILIES.has(fam)) {
+      // A greatsword at rest trails low at the sword-hand side; every other long weapon comes to a guard.
+      const trailing = free && this.state === 'idle' && fam === 'heavy' && comboStyle({}, this.heldKind) === 'greatsword';
+      this.trailW = trailing ? Math.min(1, (this.trailW || 0) + dt * 4.5) : 0;
+      if (trailing) {
+        const sway = Math.sin(this.cycle) * this.moveAmt * 0.014;
+        this.levelWeapon();
+        trailGreatsword(m, this.gripZ ?? -0.18, this.heldTipZ || 1.4, this.heldProfile, m.hipY, sway, ease(this.trailW), this.ikW);
+      } else if (free && this.state === 'idle' && SUPPORT_FAMILIES.has(fam)) {
         const sway = Math.sin(this.cycle) * this.moveAmt * 0.018;
         guardLongWeapon(m, fam, this.gripZ ?? -0.18, gripRoll(this.heldKind), sway);
       } else {
@@ -1410,7 +1418,7 @@ export class Player {
           }
         }
       }
-      if (this.ikW > 0.01) this.placeSupportHand(this.ikW);
+      if (!trailing && this.ikW > 0.01) this.placeSupportHand(this.ikW);
     }
     if (drawW > 0.01) this.placeDrawHand(bowK, bowStep, drawW);
     this.updateBowRig(shot || (ranged ? k : null), bowStep, drawW);
@@ -2257,6 +2265,13 @@ export class Player {
     if (heldFamily === 'spear' && (this.state === 'idle' || this.state === 'move' || this.state === 'attack') && !this.shielding) {
       // Turn side-on so the shaft can point forward while passing outside the ribs.
       torsoYaw = SPEAR_STANCE_YAW + torsoYaw * (this.attackStep?.fx?.thrust && this.state === 'attack' ? 0.2 : 0.55);
+    }
+    // Trailing a greatsword, the torso turns toward it so the far hand can reach the hilt.
+    if (this.trailW > 0 && this.state === 'idle') {
+      const turn = GREATSWORD_STANCE_YAW * ease(this.trailW);
+      torsoYaw += turn;
+      // The eyes stay on the way ahead.
+      headYaw -= turn * 0.45;
     }
     if (heldFamily === 'crossbow' && rangedAim && this.attackStep) {
       torsoYaw = torsoYaw * 0.2 + CROSSBOW_STANCE_YAW * this.atkPose.aim;

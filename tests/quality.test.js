@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { QUALITIES, QUALITY_CHOICE_KEY, chooseBootQuality, qualityById, readSavedQuality } from '../src/engine/quality.js';
+import { QUALITIES, QUALITY_CHOICE_KEY, chooseBootQuality, defaultQuality, qualityById, readSavedQuality } from '../src/engine/quality.js';
 
 const src = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
 
@@ -70,4 +70,20 @@ test('a working login screen clears the boot failure marker before gameplay', ()
 
 test('explicit Low choice is preserved', () => {
   assert.equal(chooseBootQuality({ saved: qualityById('low'), safeBoot: true }).quality.id, 'low');
+});
+
+test('landing tour always renders at full High quality', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const tour = readFileSync(new URL('../src/landing/showcase.js', import.meta.url), 'utf8');
+  // The embedded tour ignores saved presets and stays on High. Gameplay never drops resolution on its own.
+  assert.match(main, /this\.showcaseHigh = Showcase\.embedded\(\);/);
+  assert.match(main, /this\.quality = this\.showcaseHigh \? defaultQuality\(\) : bootQuality\.quality;/);
+  assert.match(main, /this\.lightBoot = this\.showcaseHigh \? false : bootQuality\.light;/);
+  assert.doesNotMatch(main, /adaptResolution/);
+  // The full cast on every device inside the landing frame; the glow stays off on touch devices (black flashes).
+  assert.match(tour, /loadPost\(\) \{\n    if \(this\.post \|\| this\.lite \|\| this\.game\.input\?\.touch \|\|/);
+  assert.match(tour, /get lite\(\) \{[\s\S]{0,240}if \(Showcase\.embedded\(\)\) return false;/);
+  const high = defaultQuality();
+  assert.equal(high.id, 'high');
+  assert.equal(high.dpr, 2);
 });

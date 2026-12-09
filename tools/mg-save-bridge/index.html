@@ -28,9 +28,9 @@
       function allowedReturn(raw) {
         try {
           const url = new URL(String(raw || ''), HOME);
-          if (url.protocol === 'https:' && url.hostname === 'monstergate.online') return HOME + '/';
+          if (url.protocol === 'https:' && url.hostname === 'monstergate.online') return HOME + '/play/';
         } catch (e) { /* ignore */ }
-        return HOME + '/';
+        return HOME + '/play/';
       }
 
       function collect() {

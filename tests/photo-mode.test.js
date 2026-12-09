@@ -25,12 +25,11 @@ test('photo=1 is independent of debug and does not touch MMO or saves', () => {
 test('H toggles photo mode and the HUD chrome hides', () => {
   const input = src('src/engine/input.js');
   const theme = src('src/ui/theme.css');
-  const html = src('index.html');
+  const html = src('play/index.html');
   assert.equal(new KeyMap().actionFor('KeyH'), 'photo');
   assert.match(input, /\.actionFor\(e\.code\)/);
   assert.match(theme, /body\.photo-mode #hud/);
   assert.match(theme, /body\.photo-mode #nameplates/);
-  assert.match(theme, /body\.photo-mode #build-id/);
   assert.match(theme, /body\.photo-mode #banner/);
   assert.match(src('src/engine/fx.js'), /this\.photoMode \? 0/);
   assert.match(html, /data-panel="stats"/);

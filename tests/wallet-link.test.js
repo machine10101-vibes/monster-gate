@@ -291,11 +291,12 @@ test('?mockwallet is session-only and never a signup path', () => {
   const named = parseMockWallet('?mockwallet=klv1fpwjz234gy8aaae3gx0e8q9f52vymzzn3z5q0s5h60pvktzx0n0qwvtux5');
   assert.equal(named.address, 'klv1fpwjz234gy8aaae3gx0e8q9f52vymzzn3z5q0s5h60pvktzx0n0qwvtux5');
   assert.equal(parseMockWallet(''), null);
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const main = src('../src/main.js');
   const hunter = src('../supabase/functions/hunter/index.ts');
   const walletFn = src('../supabase/functions/wallet/index.ts');
-  assert.match(html, /Log in with Klever/);
+  // The title no longer offers a Klever login button (Play opens the email sign-in); the wallet is linked in Account settings.
+  assert.doesNotMatch(html, /Log in with Klever/);
   assert.match(html, /id="wallet-unlinked"/);
   assert.match(html, /This Klever wallet isn't linked yet\. Your email account and progress are safe/);
   assert.match(main, /UNLINKED_HINT/);

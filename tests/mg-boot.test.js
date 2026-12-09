@@ -283,7 +283,7 @@ test('luma key punches near-black and keeps logo faces and grout', () => {
 });
 
 test('index.html loading markup has the clip, no extra title, bar below', () => {
-  const html = src('index.html');
+  const html = src('play/index.html');
   const loading = html.slice(html.indexOf('id="loading"'), html.indexOf('id="title"'));
   assert.match(loading, /id="load-video"/);
   assert.match(loading, /id="load-key"/);
@@ -304,17 +304,18 @@ test('index.html loading markup has the clip, no extra title, bar below', () => 
 });
 
 test('favicon, manifest, and social meta point at the brand drop', () => {
-  const html = src('index.html');
+  const html = src('play/index.html');
   const manifest = JSON.parse(src('public/manifest.webmanifest'));
   const main = src('src/main.js');
   const theme = src('src/ui/theme.css');
 
-  assert.match(html, /rel="icon" href="\.\/favicon\.ico"/);
+  assert.match(html, /rel="icon" href="\.\.\/brand\/dragon\/favicon\.ico"/);
   assert.match(html, /favicon-32\.png/);
   assert.match(html, /favicon-16\.png/);
   assert.match(html, /apple-touch-icon\.png/);
   assert.match(html, /manifest\.webmanifest/);
-  assert.match(html, /https:\/\/monstergate\.online\/brand\/og-image\.jpg/);
+  assert.match(html, /https:\/\/monstergate\.online\/brand\/og-monstergate\.jpg/);
+  assert.match(html, /og:image:width" content="1200"/);
   assert.match(html, /twitter:card" content="summary_large_image"/);
   assert.match(html, /theme-color" content="#14060a"/);
   assert.doesNotMatch(html, /icon\.svg/);
@@ -375,6 +376,7 @@ test('favicon, manifest, and social meta point at the brand drop', () => {
     'public/brand/loading.mp4',
     'public/brand/loading-poster.jpg',
     'public/brand/og-image.jpg',
+    'public/brand/og-monstergate.jpg',
     'public/brand/icon-192.png',
     'public/brand/icon-512.png',
     'public/favicon.ico',
@@ -387,12 +389,34 @@ test('favicon, manifest, and social meta point at the brand drop', () => {
 });
 
 test('loading video is served with a content-versioned poster and streams before its full download', () => {
-  const html = src('index.html');
+  const html = src('play/index.html');
   const video = readFileSync(file('public/brand/loading.mp4'));
   const cacheKey = createHash('sha256').update(video).digest('hex').slice(0, 12);
-  assert.ok(html.includes(`./brand/loading.mp4?v=${cacheKey}`), 'video URL must change when the clip changes');
-  assert.equal(html.split(`./brand/loading-poster.jpg?v=${cacheKey}`).length - 1, 2, 'fallback and video share the poster version');
+  assert.ok(html.includes(`../brand/loading.mp4?v=${cacheKey}`), 'video URL must change when the clip changes');
+  assert.equal(html.split(`../brand/loading-poster.jpg?v=${cacheKey}`).length - 1, 2, 'fallback and video share the poster version');
   const moov = video.indexOf('moov');
   const mdat = video.indexOf('mdat');
   assert.ok(moov > 0 && mdat > moov, 'MP4 metadata precedes the video payload');
+});
+
+test('every page asks for the dragon browser icon under a new file name, so browsers drop the old cached one', () => {
+  for (const page of ['index.html', 'play/index.html', 'admin.html', 'reset-password/index.html']) {
+    const html = src(page);
+    const links = html.match(/<link rel="(?:icon|apple-touch-icon)"[^>]*>/g) || [];
+    assert.ok(links.length > 0, `${page} has an icon`);
+    for (const link of links) assert.match(link, /href="(?:\.\.?\/)brand\/dragon\/[\w-]+\.(?:ico|png)"/, `${page}: ${link}`);
+  }
+  const manifest = JSON.parse(src('public/manifest.webmanifest'));
+  for (const icon of manifest.icons) assert.match(icon.src, /^brand\/dragon\/icon-\d+\.png$/);
+  const png = (file) => readFileSync(new URL(`../${file}`, import.meta.url));
+  for (const [file, size] of [['public/brand/dragon/favicon-16.png', 16], ['public/brand/dragon/favicon-32.png', 32], ['public/brand/dragon/favicon-48.png', 48], ['public/brand/dragon/apple-touch-icon.png', 180], ['public/brand/dragon/icon-192.png', 192], ['public/brand/dragon/icon-512.png', 512], ['public/favicon-32.png', 32], ['public/apple-touch-icon.png', 180]]) {
+    const b = png(file);
+    assert.equal(b.readUInt32BE(16), size, `${file} width`);
+    assert.equal(b.readUInt32BE(20), size, `${file} height`);
+  }
+  // The icons at the old root paths (still fetched by browsers that probe /favicon.ico) are the same dragon.
+  for (const f of ['favicon-16.png', 'favicon-32.png', 'apple-touch-icon.png']) {
+    assert.ok(png(`public/${f}`).equals(png(`public/brand/dragon/${f}`)), f);
+  }
+  assert.ok(existsSync(file('public/brand/dragon/favicon.ico')));
 });

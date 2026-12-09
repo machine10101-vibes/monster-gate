@@ -2,7 +2,7 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { identify, originAllowed, parseOrigins } from './auth.js';
-import { activityPlace, rosterAppearance, gearAppearance, appearanceFromState, createMonsters, createNodes, createRiftMonster, gatherYield, persistStateFromSession, retuneMonster, spawnCustom, spawnPoseFromRow, STATS, zoneAt } from './content.js';
+import { activityPlace, rosterAppearance, gearAppearance, appearanceFromState, applyResourceEdits, createMonsters, createNodes, createRiftMonster, gatherYield, persistStateFromSession, retuneMonster, spawnCustom, spawnPoseFromRow, STATS, zoneAt } from './content.js';
 import { applyMove, createBucket, createLimiter } from './limits.js';
 import {
   AOI_FAR_HZ, AOI_NEAR, AOI_RADIUS, CLOSE_POLICY, CLOSE_TOO_LARGE,
@@ -22,12 +22,13 @@ import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
 import { ITEMS } from '../src/data/items.js';
+import { METALS } from '../src/data/metals.js';
 import { healCap } from '../src/data/healing.js';
 import { isPortalLanding, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides } from '../src/data/statOverrides.js';
-import { cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
+import { cleanResources, cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
@@ -54,6 +55,7 @@ import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '.
 import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
 import { CEILING_DENS, CEILING_SPIKES, ceilingCooldown, ceilingOf, inCeilingChamber, packVolley, rollVolley, spikeImpactAt, underSpike } from '../src/data/ceilingSpikes.js';
+import { casDenCell, casDenStep } from '../src/data/casindoraDens.js';
 
 /** An armor guard is claimed this soon after the blow that fired it (claimGuard), and no more are banked than this. */
 const GUARD_CLAIM_MS = 1500;
@@ -134,6 +136,11 @@ export function fireView(f, now) {
 /** Longest stun and slow a hunter's skill may put on a shared monster (seconds). */
 export const MAX_STUN_S = 2.5;
 export const MAX_SLOW_S = 6;
+
+/** Whether a crafted-gear map holds a pickaxe or hatchet ('pickaxe' | 'hatchet') of any smithable metal. */
+function ownsToolKind(crafted, kind) {
+  return !!crafted && typeof crafted === 'object' && METALS.some((m) => crafted[`${m.id}${kind}`] === true);
+}
 
 /** The saved hunter's learned skills of their own class, for the hit check. */
 function learnedSkills(skills) {
@@ -238,6 +245,23 @@ function worldCombatItem(player) {
   return gearById(player.weapon)?.item || ITEMS.find(item => item.held === player.held) || ITEMS[0];
 }
 
+/**
+ * Move an instance monster onto open floor and stand it on that floor.
+ * A monster that does not live in a Casindora instance takes the step as given.
+ * Returns false when the step would enter a wall, a lake, lava or another den.
+ */
+function stepInstanceMonster(monster, x, z) {
+  const ok = casDenStep(monster.homeX ?? monster.x, monster.homeZ ?? monster.z, x, z);
+  if (ok === false) return false;
+  monster.x = x;
+  monster.z = z;
+  if (ok === true) {
+    const cell = casDenCell(x, z);
+    if (cell) monster.y = cell.floor;
+  }
+  return true;
+}
+
 function resumeToken() {
   return randomBytes(18).toString('base64url');
 }
@@ -278,6 +302,10 @@ export class World {
     this.monsters = opts.monsters || createMonsters();
     this.nodes = opts.nodes || createNodes();
     this.byNode = new Map(this.nodes.map((n) => [n.id, n]));
+    /** The built-in gathering nodes, kept so a node the guild master takes away can come back (reconcileResources). */
+    this.baseNodes = this.nodes.slice();
+    /** The balance document's `resources` as last applied; sent to every hunter on arrival and on each change. */
+    this.resourceEdits = { remove: [], add: [] };
     this.pendingSaves = new Set();
     this.riftRuns = new Map();
     this._send = send;
@@ -367,6 +395,7 @@ export class World {
     applyStatOverrides(row.data, { stats: STATS, version });
     for (const monster of this.monsters) retuneMonster(monster);
     this.reconcileSpawns(cleanSpawns(row.data?.spawns));
+    this.reconcileResources(cleanResources(row.data?.resources));
     this.statVersion = version;
     return true;
   }
@@ -391,6 +420,27 @@ export class World {
       const made = spawnCustom(add);
       if (made) this.monsters.push(made);
     }
+  }
+
+  /**
+   * Guild-master gathering edits (the balance document's `resources`): built-in rocks, trees and fishing spots taken
+   * away, and new ones added. Nodes that stay keep their state (a depleted rock stays depleted); world trees felled
+   * right now stay. Every hunter is told the edits, so every screen draws the same rocks, trees and spots.
+   */
+  reconcileResources(edits) {
+    const clean = { remove: [...(edits?.remove || [])], add: (edits?.add || []).map((row) => ({ ...row })) };
+    const key = JSON.stringify(clean);
+    if (key === this.resourceKey) return false;
+    this.resourceKey = key;
+    const next = applyResourceEdits(this.baseNodes, clean).map((n) => this.byNode.get(n.id) || n);
+    const dynamic = this.nodes.filter((n) => n.dynamic);
+    this.nodes = [...next, ...dynamic];
+    this.byNode = new Map(this.nodes.map((n) => [n.id, n]));
+    // Only what World 1 could make is passed on, so a screen never draws a point the server will not let anyone use.
+    const made = new Set(next.filter((n) => n.custom).map((n) => n.id));
+    this.resourceEdits = { remove: clean.remove, add: clean.add.filter((row) => made.has(row.id)) };
+    for (const p of this.players.values()) if (p.ws) this._send(p.ws, 'resources', this.resourceEdits);
+    return true;
   }
 
   start() {
@@ -741,6 +791,7 @@ export class World {
       logout_position: true,
       market_dual_prices: true,
       world_ms: this.now(),
+      resources: this.resourceEdits,
     });
     this.sendSnapshot(session);
     if (row?.state) {
@@ -1085,6 +1136,8 @@ export class World {
     if (Math.hypot(x - monster.x, z - monster.z) > maxStep) return;
     if (Math.hypot(x - monster.homeX, z - monster.homeZ) > 36) return;
     if (monster.rift && (x < 1600 || x >= 1636 || z < 800 || z >= 836)) return;
+    // Casindora's instances: a controlled step still has to be open floor, not a wall, lake or lava.
+    if (casDenStep(monster.homeX, monster.homeZ, x, z) === false) return;
     if (Math.hypot(x - session.x, z - session.z) > (monster.aggro || 12) + 14) {
       if (monster.controllerId === session.id) monster.controllerId = null;
       return;
@@ -1093,7 +1146,8 @@ export class World {
     monster.controllerId = session.id;
     monster.lastMoveAt = t;
     monster.x = x;
-    monster.y = y;
+    const stood = casDenCell(x, z);
+    monster.y = stood ? stood.floor : y;
     monster.z = z;
     monster.yaw = ((yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     if (typeof msg.state === 'string' && /^[a-z][a-z0-9_]{0,23}$/.test(msg.state)) monster.state = msg.state;
@@ -1487,9 +1541,15 @@ export class World {
         // level was seen and let the client save and try again.
         throw new ProtocolError('gather', `Requires ${reward.skill} level ${requirement} (your saved level is ${level}).`);
       }
+      // Mining needs a pickaxe and woodcutting a hatchet in the hunter's Tools tab (Bram in Oakhollow gives the first).
+      const toolKind = node.kind === 'mine' ? 'pickaxe' : node.kind === 'chop' ? 'hatchet' : null;
+      if (toolKind && !ownsToolKind(saved?.state?.crafted, toolKind) && !(await this.rosterOwnsToolKind(session, toolKind))) {
+        throw new ProtocolError('gather', `You need a ${toolKind} before you can ${node.kind === 'mine' ? 'mine' : 'chop'} that. Bram the blacksmith in Oakhollow has one for you.`);
+      }
       if (reward.skill === 'fishing') {
         const fish = FISH[reward.id];
-        const tool = fish?.requiredTool || (fish?.tool === 'net' ? 'fishnet' : null);
+        // Every catch needs its tool: the small net and the fishing pole come from the Oakhollow quests.
+        const tool = fish?.requiredTool || (fish?.tool === 'net' ? 'fishnet' : fish?.tool === 'rod' ? 'fishrod' : null);
         const owned = tool && (saved?.state?.journal?.ownedTools?.[tool] === true || await this.rosterOwnsTool(session, tool));
         if (tool && !owned) {
           throw new ProtocolError('gather', `You need ${fish.toolName || 'that fishing tool'} before you can catch that.`);
@@ -1594,7 +1654,22 @@ export class World {
     }
   }
 
-  /** True when the selected character's Tide Ledger already holds this fishing tool. */
+  /** True when the selected character's own save holds a pickaxe or hatchet ('pickaxe' | 'hatchet') of any metal. */
+  async rosterOwnsToolKind(session, kind) {
+    const adapter = this.persist?.adapter;
+    if (!adapter?.loadRoster || !session.userId || !kind) return false;
+    try {
+      const roster = await adapter.loadRoster(session.userId);
+      const name = String(session.name || '').toLowerCase();
+      const selected = roster?.chars?.find((char) => String(char?.name || '').toLowerCase() === name);
+      return ownsToolKind(selected?.hunt?.crafted, kind);
+    } catch (err) {
+      console.warn('roster gathering tool', err?.message || err);
+      return false;
+    }
+  }
+
+  /** True when the selected character's journal already holds this quest tool (fishing pole, nets, reels). */
   async rosterOwnsTool(session, tool) {
     const adapter = this.persist?.adapter;
     if (!adapter?.loadRoster || !session.userId || !tool) return false;
@@ -1822,7 +1897,9 @@ export class World {
           const x = monster.x + dx / distance * step;
           const z = monster.z + dz / distance * step;
           if (swimmer ? inGrandiosePool(x, z) : Math.hypot(x - (monster.homeX ?? x), z - (monster.homeZ ?? z)) <= 36) {
-            monster.x = x; monster.z = z;
+            if (!stepInstanceMonster(monster, x, z)) {
+              if (!stepInstanceMonster(monster, x, monster.z)) stepInstanceMonster(monster, monster.x, z);
+            }
           }
         } else monster.state = 'idle';
       }

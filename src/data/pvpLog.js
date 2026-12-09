@@ -1,11 +1,14 @@
 /**
  * The Colosseum record behind the character screen's PvP tab. World 1 keeps it with the hunter's rating:
- * lifetime arena kills, today's and yesterday's kills / wins / losses, and each bracket's lifetime and
+ * lifetime arena kills, today's and yesterday's kills / wins / losses, and each bracket's own rating, lifetime and
  * this-week record. Days and weeks are UTC so every player sees the same reset.
  */
 export const PVP_BRACKETS = ['1v1', '2v2', '3v3'];
 
 const DAY_MS = 86_400_000;
+/** Every bracket's own rating starts here and stays inside the same bounds as the hunter rating. */
+export const BRACKET_RATING = 1000;
+const ratingOf = (n) => (Number.isFinite(Number(n)) && n !== null && n !== '' ? Math.max(100, Math.min(3000, Math.round(Number(n)))) : BRACKET_RATING);
 const CAP = 100_000;
 
 const int = (n) => Math.max(0, Math.min(CAP, Math.round(Number(n) || 0)));
@@ -37,7 +40,7 @@ export function normalizePvpLog(raw) {
   const brackets = {};
   for (const mode of PVP_BRACKETS) {
     const b = src.brackets?.[mode] || {};
-    brackets[mode] = { wins: int(b.wins), losses: int(b.losses), week: weekStr(b.week), weekWins: int(b.weekWins), weekLosses: int(b.weekLosses) };
+    brackets[mode] = { rating: ratingOf(b.rating), wins: int(b.wins), losses: int(b.losses), week: weekStr(b.week), weekWins: int(b.weekWins), weekLosses: int(b.weekLosses) };
   }
   return {
     kills: int(src.kills),
@@ -70,8 +73,13 @@ export function recordPvpKill(raw, ms) {
   return log;
 }
 
-/** One rated match finished in `mode`. */
-export function recordPvpResult(raw, mode, won, ms) {
+/** A bracket's own rating in a saved record. */
+export function bracketRating(raw, mode) {
+  return normalizePvpLog(raw).brackets[mode]?.rating ?? BRACKET_RATING;
+}
+
+/** One rated match finished in `mode`; `delta` moves that bracket's own rating. */
+export function recordPvpResult(raw, mode, won, ms, delta = 0) {
   const log = normalizePvpLog(raw);
   const day = rollDay(log, ms);
   day[won ? 'wins' : 'losses'] = int(day[won ? 'wins' : 'losses'] + 1);
@@ -79,6 +87,7 @@ export function recordPvpResult(raw, mode, won, ms) {
   if (b) {
     const week = weekKey(ms);
     if (b.week !== week) Object.assign(b, { week, weekWins: 0, weekLosses: 0 });
+    b.rating = ratingOf(b.rating + (Number(delta) || 0));
     if (won) { b.wins = int(b.wins + 1); b.weekWins = int(b.weekWins + 1); } else { b.losses = int(b.losses + 1); b.weekLosses = int(b.weekLosses + 1); }
   }
   return log;
@@ -95,7 +104,7 @@ export function pvpView(raw, ms) {
   for (const mode of PVP_BRACKETS) {
     const b = log.brackets[mode];
     const current = b.week === week;
-    brackets[mode] = { wins: b.wins, losses: b.losses, weekWins: current ? b.weekWins : 0, weekLosses: current ? b.weekLosses : 0 };
+    brackets[mode] = { rating: b.rating, wins: b.wins, losses: b.losses, weekWins: current ? b.weekWins : 0, weekLosses: current ? b.weekLosses : 0 };
   }
   return { kills: log.kills, today: pick(today), yesterday: pick(yesterday), brackets };
 }

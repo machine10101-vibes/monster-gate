@@ -9,6 +9,7 @@ import './ui/glass.css';
 import './ui/charselect.css';
 import './ui/hunterHud.css';
 import './ui/options.css';
+import './ui/loginCard.css';
 import { SKILL_SLOTS } from './data/skillSlots.js';
 import * as THREE from 'three';
 import { World, DETAIL_RADIUS } from './world/world.js';
@@ -17,7 +18,7 @@ import { Snowfall } from './world/snowfall.js';
 import { Ashfall } from './world/ashfall.js';
 import { FX } from './engine/fx.js';
 import { clockEvents } from './engine/sparkDice.js';
-import { QUALITIES, QUALITY_CHOICE_KEY, chooseBootQuality, qualityById, readSavedQuality } from './engine/quality.js';
+import { QUALITIES, QUALITY_CHOICE_KEY, chooseBootQuality, defaultQuality, qualityById, readSavedQuality } from './engine/quality.js';
 import { VFX } from './engine/vfx.js';
 import { Audio8 } from './engine/audio.js';
 import { Input } from './engine/input.js';
@@ -41,6 +42,7 @@ import { exchangeAreaName } from './world/exchange.js';
 import { attachSocial } from './social/index.js';
 import { createAmbient } from './entities/ambient.js';
 import { HUD, ITEMS, POTION_SHOP } from './ui/hud.js';
+import { UNOWNED_STARTER, startingHotbar } from './data/items.js';
 import {
   campSearch,
   consumeWorldAuth,
@@ -109,7 +111,7 @@ import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
 import { tickBuryGraves } from './systems/buryFx.js';
 import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
-import { updateGatherSites } from './world/gatherSite.js';
+import { applyResourcePoints, updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { questSpots } from './data/questPlaces.js';
 import { LOOT_MAGNET, PICKUP_REACH, cameraClearDist, objectiveMark } from './systems/huntFeel.js';
@@ -166,10 +168,16 @@ import { INVENTORY_FULL } from './systems/stacks.js';
 import { ensureMembership } from './wallet/membership.js';
 import { captureReferralFromUrl } from './referral/capture.js';
 import { healCap, scaleHeal } from './data/healing.js';
+import './landing/portal.css';
+import { bootLandingPortal } from './landing/boot.js';
+import './landing/showcase.css';
+import { Showcase } from './landing/showcase.js';
+import { trackVisit } from './site/visit.js';
 
 // Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
 captureReferralFromUrl();
 if (shouldRedirectBareResetPasswordPath()) location.replace(dedicatedResetPasswordHref());
+bootLandingPortal();
 
 /** How long the hunter is seen falling before the faint card, and how long it counts down home. */
 const FAINT_FALL_MS = 1600;
@@ -333,9 +341,12 @@ class Game {
       killed,
       size: graphicsSize(),
     });
-    this.heavyBoot = bootQuality.light;
-    this.lightBoot = bootQuality.light;
-    this.quality = bootQuality.quality;
+    // The landing page's 3D tour is the site's showcase: it always draws at full High quality.
+    // Gameplay stays on the player's preset, or High, and never drops the picture on its own.
+    this.showcaseHigh = Showcase.embedded();
+    this.heavyBoot = this.showcaseHigh ? false : bootQuality.light;
+    this.lightBoot = this.showcaseHigh ? false : bootQuality.light;
+    this.quality = this.showcaseHigh ? defaultQuality() : bootQuality.quality;
     this.bootFrames = 0;
     this.hud = new HUD();
     this.audio = new Audio8();
@@ -349,8 +360,6 @@ class Game {
     this.targetFrame = mountTargetFrame(this);
     this.input.onPrimary = (x, y) => { if (this.started && !this.uiBlocking) this.targeting.clickSelect(x, y); };
     this.hud.layoutHud();
-    const buildEl = document.getElementById('build-id');
-    if (buildEl) buildEl.textContent = BUILD_ID;
     this.syncPublishedBuild();
     this.time = 0;
     this.hitstopT = 0;
@@ -371,7 +380,7 @@ class Game {
     // The Gate hunt ladder: how many hunts are done (0-6). It is not Hunter rank, which is PvP-only (pvpRank).
     this.huntStep = 0;
     this.quest = { text: 'Slay 5 Gate monsters', n: 0, total: 5 };
-    this.baseItems = ITEMS.map((i) => ({ ...i }));
+    this.baseItems = startingHotbar();
     this.items = this.baseItems.slice();
     this.progress = new Progress();
     // Mirror what this hunter uses, sells or drops onto World 1, so the Exchange never sells what is gone.
@@ -644,7 +653,12 @@ class Game {
   async load() {
     const fill = document.getElementById('load-fill');
     const text = document.getElementById('load-text');
+    const embedTour = Showcase.embedded();
     const progress = (p, t) => {
+      // On the landing page's frame the parent draws the loader.
+      if (embedTour) {
+        try { window.parent.postMessage({ type: 'mg-tour-progress', p }, location.origin); } catch { /* standalone */ }
+      }
       if (loadingScreen) loadingScreen.setProgress(p, t);
       else {
         if (fill) fill.style.width = Math.round(p * 100) + '%';
@@ -706,7 +720,8 @@ class Game {
     // Every fresh page boot returns to the login gate. Do not silently restore
     // a saved email session here: that skips the required login step and can
     // drop returning players straight into the character/world flow.
-    clearSession();
+    // (Not in the landing page's frame: a visitor there has not asked to sign out of anything.)
+    if (!Showcase.embedded()) clearSession();
     this.refreshWalletUi();
     const resetNotice = consumePasswordResetNotice();
     const resetOk = typeof location !== 'undefined' && new URLSearchParams(location.search).get('reset') === 'ok';
@@ -737,7 +752,7 @@ class Game {
     // Klever can recreate its Android WebView during a physical rotation. Only
     // restore a hunt when Enter World was tapped moments earlier and the
     // orientation actually changed; ordinary launches still stop at login.
-    const rotationRecovery = consumeRotationRecovery(
+    const rotationRecovery = Showcase.embedded() ? null : consumeRotationRecovery(
       localStorage,
       screenOrientation(window.innerWidth, window.innerHeight),
     );
@@ -751,8 +766,25 @@ class Game {
     }
     consumeWorldAuth();
     if (shouldForceWorldPick() && !this.started) this.showWorldPicker({ force: true });
+    this.showcase = new Showcase(this);
     if (this.started) document.getElementById('title')?.classList.add('hidden');
-    else if (!this.charSelect.active) document.getElementById('title').classList.remove('hidden');
+    else if (!this.charSelect.active) {
+      // The beta tour greets a plain visit; "Enter the Gate" lands on the title card (Play, Create an account); Play opens the login.
+      // A ?signin=1 link (the landing's "Already have an account? Sign in") skips straight to the sign-in form.
+      const params = new URLSearchParams(location.search);
+      const wantsSignin = params.has('signin');
+      if (!(Showcase.wanted() && this.world?.realm === 'over' && this.showcase.open())) document.getElementById('title').classList.remove('hidden');
+      if (Showcase.embedded() && !this.showcase.active) {
+        try { window.parent.postMessage({ type: 'mg-tour-failed' }, location.origin); } catch { /* standalone */ }
+      }
+      if (wantsSignin) {
+        this.openAccount('signin');
+        params.delete('signin');
+        const search = params.toString();
+        try { history.replaceState({}, '', `${location.pathname}${search ? `?${search}` : ''}${location.hash}`); }
+        catch { /* the sign-in panel is already open */ }
+      }
+    }
     this.last = performance.now();
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
@@ -821,7 +853,7 @@ class Game {
     this.journal?.rebind();
     this.bounties?.rebind();
     this.gold = this.progress.gold;
-    this.baseItems = ITEMS.map((i) => ({ ...i }));
+    this.baseItems = startingHotbar();
     this.items = this.baseItems.slice();
     for (const it of this.items) if (it.kind === 'use' && this.progress.hasStock(it.id)) it.count = this.progress.stock(it.id);
     this.applyGear(true);
@@ -1683,11 +1715,11 @@ class Game {
 
   refreshWalletUi() {
     const status = document.getElementById('wallet-status');
-    const sign = document.getElementById('btn-wallet');
     const start = document.getElementById('btn-start');
+    const play = document.getElementById('btn-play');
     const swap = document.getElementById('btn-wallet-switch');
     const help = document.getElementById('wallet-help');
-    if (!status || !sign || !start || !swap) return;
+    if (!status || !start || !swap) return;
     const choices = document.getElementById('account-choices');
     const panel = document.getElementById('account-panel');
     const forming = !!panel && !panel.classList.contains('hidden');
@@ -1702,14 +1734,13 @@ class Game {
       picker.hidden = true;
       picker.classList.add('hidden');
     }
-    sign.classList.toggle('hidden', signed || forming || unlinkedOpen);
+    play?.classList.toggle('hidden', signed || forming || unlinkedOpen || picking);
     start.classList.add('hidden');
     start.textContent = 'Begin the hunt';
     swap.classList.toggle('hidden', !signed);
     if (!signed) {
       help?.classList.add('hidden');
       if (!forming) {
-        sign.textContent = 'Log in with Klever';
         if (!unlinkedOpen) {
           status.textContent = 'Sign in to hunt on World 1. Your progress is saved to your account.';
         }
@@ -2142,7 +2173,7 @@ class Game {
   }
 
   syncPublishedBuild() {
-    const href = new URL('version.json', location.href);
+    const href = new URL('version.json', new URL(import.meta.env.BASE_URL || '/', location.origin));
     href.searchParams.set('t', String(Date.now()));
     fetch(href.toString(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       const remote = String(v?.build || '').trim();
@@ -2247,7 +2278,6 @@ class Game {
 
   bindUI() {
     const start = document.getElementById('btn-start');
-    const sign = document.getElementById('btn-wallet');
     const swap = document.getElementById('btn-wallet-switch');
     start.addEventListener('click', () => {
       if (this.cloudState === 'error' && this.wallet && !this.started) {
@@ -2256,7 +2286,7 @@ class Game {
       }
       this.start();
     });
-    sign.addEventListener('click', () => this.onWallet());
+    document.getElementById('btn-play')?.addEventListener('click', () => this.openAccount('signin'));
     document.getElementById('pick-world1')?.addEventListener('click', () => this.pickWorldOnline());
     document.getElementById('world-auth-signin')?.addEventListener('click', () => this.onWorldAuthSignIn());
     document.getElementById('world-auth-leave')?.addEventListener('click', () => this.onWorldAuthLeave());
@@ -2269,7 +2299,6 @@ class Game {
       if (window.__mgPendingBuild) this.offerBuildReload(window.__mgPendingBuild);
     }
     document.getElementById('btn-account-create')?.addEventListener('click', () => this.openAccount('create'));
-    document.getElementById('btn-account-signin')?.addEventListener('click', () => this.openAccount('signin'));
     document.getElementById('account-forgot')?.addEventListener('click', () => this.openAccount('reset'));
     document.getElementById('account-cancel')?.addEventListener('click', () => {
       if (document.getElementById('account-panel')?.dataset.mode === 'reset') {
@@ -2929,6 +2958,8 @@ class Game {
     const restored = saved.map((ref, i) => {
       if (!ref || typeof ref.id !== 'string') return defaults[i];
       if (ref.equipped) return defaults.find(it => it._equippedWeapon) || defaults[i];
+      // A starter tool saved on an old layout is not owned: its slot stays empty, never another item's copy.
+      if (!ref.bagRef && UNOWNED_STARTER.has(ref.id)) return { ...ITEMS[7] };
       const base = defaults.find(it => it.id === ref.id);
       if (base && !ref.bagRef) return base;
       if (!ref.bagRef && ref.id === 'blade') return { ...ITEMS[0] };
@@ -4977,12 +5008,28 @@ class Game {
     return false;
   }
 
+  /** The NPC in talk range closest to the hunter (two can stand in range at once, as Pip and Lira do). */
+  nearestTalkNpc() {
+    const p = this.player?.pos;
+    let best = null;
+    let bd = Infinity;
+    for (const n of this.ambient?.npcs || []) {
+      if (!n.near || !p) continue;
+      const d = Math.hypot(p.x - n.x, p.z - n.z);
+      if (d < bd) {
+        bd = d;
+        best = n;
+      }
+    }
+    return best;
+  }
+
   tryTalk() {
     if (this.player?.dead) return;
     const w = this.world.waygate;
     const p = this.player.pos;
     const wd = w ? Math.hypot(p.x - w.x, p.z - w.z) : 99;
-    const npcNear = this.ambient.npcs.find((n) => n.near);
+    const npcNear = this.nearestTalkNpc();
     const nd = npcNear ? Math.hypot(p.x - npcNear.x, p.z - npcNear.z) : 99;
     if (this.world.realm === 'colosseum' && (this.mmo?.pvpMatchId || this.mmo?.pvpProposalId)) {
       this.mmo.showPvpPanel();
@@ -5072,7 +5119,7 @@ class Game {
       this.audio.select();
       return;
     }
-    const near = this.ambient.npcs.find((n) => n.near);
+    const near = npcNear;
     if (!near) return;
     let script = this.journal.scriptFor(near.def.id);
     if (!script) {
@@ -5721,6 +5768,18 @@ class Game {
     };
   }
 
+  /**
+   * The guild master's gathering points from World 1 (rocks, trees and fishing spots added or taken away): drawn the
+   * same on every screen, then squared with World 1's node states. Kept, so a world built later still gets them.
+   */
+  applyResourceEdits(edits) {
+    if (!edits || typeof edits !== 'object') return;
+    this.resourceEdits = { remove: Array.isArray(edits.remove) ? edits.remove : [], add: Array.isArray(edits.add) ? edits.add : [] };
+    if (!this.world) return;
+    applyResourcePoints(this.world, this.resourceEdits);
+    this.mmo?.syncAuthoritativeNodes?.();
+  }
+
   /** The on-screen home of timed action bars that run outside a menu (burying bones). */
   actionHost() {
     let el = document.getElementById('action-progress');
@@ -5902,7 +5961,7 @@ class Game {
     const c = this.activeCrate();
     if (c) {
       c.open = true;
-      this.fx.burst(c.x, c.y + 1.2, c.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
+      this.fx.burst(c.x, c.y + 0.7, c.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
     }
   }
 
@@ -5917,7 +5976,7 @@ class Game {
       this.hud.toast('Storage Crate — press F, or click it, to store items', 2600);
     }
     if (this.storageNear) {
-      const [sx, sy, vis] = this.screenOf(c.x, c.y + 2.2, c.z, true);
+      const [sx, sy, vis] = this.screenOf(c.x, c.y + 1.4, c.z, true);
       this.hud.plate('storage', 'Storage Crate<small>F · store items</small>');
       this.hud.placePlate('storage', sx, sy, vis, { dist: d });
     } else this.hud.removePlate('storage');
@@ -5933,7 +5992,7 @@ class Game {
         if (r.act?.sc && Math.hypot(r.x - crate.x, r.z - crate.z) < 4.8) open = true;
       }
       // Another hunter lifting the lid: the same puff of dust as when this hunter opens it (openStorage).
-      if (open && !crate.open && !mine) this.fx.burst(crate.x, crate.y + 1.2, crate.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
+      if (open && !crate.open && !mine) this.fx.burst(crate.x, crate.y + 0.7, crate.z, [0x3f7d79, 0xe6b73c, 0xfff3c4], 12, 1.6, 0.07, 0.7, 2, 1.4);
       crate.open = open;
     }
     if (showing && d > 4.8) this.hud.closePanel();
@@ -6148,6 +6207,10 @@ class Game {
 
   openCarve() {
     if (this.player?.dead) return;
+    if (!this.journal?.hasTool?.('knife')) {
+      this.hud.toast('You need a carving knife. Dalla at the Oakhollow market has one for you.', 2600);
+      return;
+    }
     this.hud.openPanel('carve', this);
     this.hud.panelId = 'carve';
     this.audio.select();
@@ -6296,8 +6359,13 @@ class Game {
       this.voyage.stage.frame(dt, this.camera, this.voyage.progress());
       return;
     }
+    if (this.showcase?.active && (this.started || this.charSelect?.active || this.world?.realm !== 'over')) this.showcase.close(false);
     if (this.charSelect?.active) {
       this.charSelect.update(dt, this.time);
+      return;
+    }
+    if (this.showcase?.active) {
+      this.showcase.frame(dt);
       return;
     }
     if (!this.started && this.world && this.world.realm === 'over') {
@@ -6545,7 +6613,7 @@ class Game {
 
   loop(now) {
     requestAnimationFrame(this.loop);
-    if (this.walletBusy || this.renderer?.getContext()?.isContextLost?.()) {
+    if (this.walletBusy || this.embedPaused || this.renderer?.getContext()?.isContextLost?.()) {
       this.last = now;
       return;
     }
@@ -6596,7 +6664,9 @@ class Game {
       // The world map's close view photographs one square of the world per frame, into a corner of this canvas the
       // render below then covers. A photo borrows the noon sky; put this frame's own back before rendering it.
       if (this.mapDetailStep?.()) this.sky.update(0, cloudClock(), this.camera.position.clone().lerp(this.cam.look, 0.5), this.camera);
-      this.renderer.render(this.scene, this.camera);
+      // The landing tour may draw through its own glow pass.
+      if (this.showcase?.active && this.showcase.post) this.showcase.post.render();
+      else this.renderer.render(this.scene, this.camera);
       // A successfully rendered title or character screen proves the boot worked.
       // Do not treat a normal logout or refresh there as a crash next launch.
       if (this.bootFrames >= 0) {
@@ -6790,6 +6860,8 @@ function showBootGlFail() {
 }
 
 async function startGame() {
+  // One traffic beacon per load; the landing's tour frame is part of the landing page, not a visit.
+  if (!Showcase.embedded()) void trackVisit();
   if (isAdminAccount(readAccount())) {
     location.replace(adminHref());
     return;
@@ -6886,3 +6958,4 @@ if (!sendingToLedger && !glDeadAtBoot) {
 }
 
 export { lerp, GUILD };
+
