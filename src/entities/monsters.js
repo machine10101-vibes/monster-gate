@@ -10,7 +10,8 @@ import { WOLF_SCALE, ALPHA_SCALE, WOLF_PACKS, WOLF_PACK_SIZE } from './wolfAI.js
 import { NORTH_FOREST_KINDS } from '../world/northForest.js';
 import { REGIONS, landsNear, nextRegionType, inLands, REGION_MIN_FROM_PLAYER, REGION_NPC_CLEAR, REGION_CULL } from './regionMobs.js';
 import { OASIS } from '../world/desert.js';
-import { buildSlime, buildBoar, buildWraith, buildBudgeDragon, buildLavaBudgeDragon, buildGiantBudgeDragon, buildFowl } from './creatures.js';
+import { buildBudgeDragon, buildLavaBudgeDragon, buildGiantBudgeDragon, buildFowl } from './creatures.js';
+import { buildSlime, buildBoar, buildWraith } from './gateBrood.js';
 import { giantBudgeThink, giantBudgeState } from './giantBudgeAI.js';
 import { GIANT_BUDGE_STATES } from '../data/giantBudge.js';
 import { varkarnState } from './varkarnAI.js';
