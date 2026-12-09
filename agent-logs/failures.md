@@ -1559,3 +1559,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 ## 2026-12-07 UTC — Casindora instance entrance posts
 - **Task:** instance monster and mob spawning.
 - **Iteration 1 — attempted approach:** place a wraith in Shaft Bottom at turn 4, out 0.58. **Exact error:** `deepmine shaft is not on the landing` (distance to the spawn was 3.81, the test requires more than 4). **Root cause:** that angle pointed back toward the hunter's landing inside a room only 8 cells across. **Retry reason:** the posts should be in the chamber but not standing on the hunter. **Outcome:** the two Shaft Bottom posts sit on the east and west sides, clear of the landing, and the suite passes.
+
+- **Timestamp:** 2026-12-09 UTC
+- **Task:** Landing black square flashes (recurring)
+- **Iteration:** 1
+- **Attempted approach:** earlier PR #534 turned the glow off on phones on the theory of a lost WebGL context, without reproducing the flash.
+- **Exact error:** owner still saw black square flashes after #534.
+- **Root cause:** NaN pixels (GLSL pow of a slightly negative base in the trail and dome shaders) spread by the bloom's blur levels into black squares; not a context loss.
+- **Retry reason:** reproduced by planting NaN pixels in the tour (whole frame black without the fix); clamped all pow bases, added a clean pass before the bloom and a lint test.
+- **Outcome:** fixed and verified in this container; owner device not checked.
+- **Lesson:** do not ship a guessed rendering fix; reproduce it (plant the suspected bad input) before and after.
