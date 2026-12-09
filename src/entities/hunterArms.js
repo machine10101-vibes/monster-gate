@@ -18,10 +18,10 @@ export function armGripOffset(socket) {
 }
 
 /** Bend the elbow to reach the target, then aim the shoulder along that reach. */
-export function solveArm(arm, elbow, socket, target, weight, elbowSide = 0) {
+export function solveArm(arm, elbow, socket, target, weight, elbowSide = 0, wristOnly = false) {
   if (target.lengthSq() < 1e-8) return;
   const upper = Math.abs(elbow.position.y);
-  const grip = armGripOffset(socket);
+  const grip = wristOnly ? socket.parent.position : armGripOffset(socket);
   const reach = Math.hypot(grip.y, grip.z);
   const lengthSq = grip.lengthSq();
   const distance = target.length();
@@ -121,6 +121,19 @@ export function supportWeapon(model, gripZ, weight) {
   solveArm(armL, elbowL, offhand, SUPPORT_TARGET, weight, -1);
 }
 
+const GRIP_WRIST_TARGET = new THREE.Vector3();
+const GRIP_WRIST_ROT = new THREE.Quaternion();
+
+/** Solve the wrist pivot to keep the fist centered and aligned with the hilt. */
+function seatGreatswordFist(upper, arm, elbow, socket, target, side) {
+  const wrist = socket.parent;
+  GRIP_WRIST_TARGET.copy(socket.position).applyQuaternion(SHAFT_ROT);
+  GRIP_WRIST_TARGET.copy(target).sub(GRIP_WRIST_TARGET).sub(arm.position);
+  solveArm(arm, elbow, socket, GRIP_WRIST_TARGET, 1, side, true);
+  upper.getWorldQuaternion(GRIP_WRIST_ROT).multiply(SHAFT_ROT);
+  wrist.quaternion.copy(elbow.getWorldQuaternion(HAND_ROT).invert().multiply(GRIP_WRIST_ROT));
+}
+
 /** Middle guard with the right fist ahead of the chest and room for the left elbow. */
 export function guardLongWeapon(model, family, gripZ, roll, sway) {
   const { armR, elbowR, hand, upper, heldSlot, torsoBounds } = model;
@@ -158,10 +171,18 @@ export function guardLongWeapon(model, family, gripZ, roll, sway) {
     SHAFT_ROT.setFromUnitVectors(LOCAL_FORWARD, GRIP_TARGET)
       .multiply(HAND_ROT.setFromAxisAngle(LOCAL_FORWARD, roll));
   }
-  GRIP_TARGET.set(x, y + sway, z).sub(armR.position);
+  GRIP_TARGET.set(x, y + sway, z);
+  if (family === 'greatsword') {
+    seatGreatswordFist(upper, armR, elbowR, hand, GRIP_TARGET, 1);
+    mountWeaponRotation(upper, hand, heldSlot);
+    heldSlot.localToWorld(SUPPORT_TARGET.set(0, 0, gripZ < 0 ? gripZ : -0.17));
+    upper.worldToLocal(SUPPORT_TARGET);
+    seatGreatswordFist(upper, model.armL, model.elbowL, model.offhand, SUPPORT_TARGET, -1);
+    return;
+  }
+  GRIP_TARGET.sub(armR.position);
   solveArm(armR, elbowR, hand, GRIP_TARGET, 1, 1);
   mountWeaponRotation(upper, hand, heldSlot);
-  if (family === 'greatsword') supportWeapon(model, -0.17, 1);
 }
 
 export const SUPPORT_FAMILIES = new Set(['heavy', 'spear', 'scythe', 'crossbow', 'staff']);
