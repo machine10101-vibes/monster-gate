@@ -1391,9 +1391,11 @@ export class Player {
       const extension = k ? clamp((-k.aR - 0.65) / 0.93, 0, 1) : 0;
       braceSpear(m, this.levelPitch + (k ? 0 : 0.27), extension, this.ikW);
     } else {
+      let supportPinned = false;
       if (free && this.state === 'idle' && SUPPORT_FAMILIES.has(fam)) {
         const sway = Math.sin(this.cycle) * this.moveAmt * 0.018;
         const guard = fam === 'heavy' && comboStyle({}, this.heldKind) === 'greatsword' ? 'greatsword' : fam;
+        supportPinned = guard === 'greatsword';
         guardLongWeapon(m, guard, this.gripZ ?? -0.18, gripRoll(this.heldKind), sway);
       } else {
         if ((shot || (free && ranged)) && fam === 'crossbow') {
@@ -1411,7 +1413,7 @@ export class Player {
           }
         }
       }
-      if (this.ikW > 0.01) this.placeSupportHand(this.ikW);
+      if (!supportPinned && this.ikW > 0.01) this.placeSupportHand(this.ikW);
     }
     if (drawW > 0.01) this.placeDrawHand(bowK, bowStep, drawW);
     this.updateBowRig(shot || (ranged ? k : null), bowStep, drawW);

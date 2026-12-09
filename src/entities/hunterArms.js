@@ -53,6 +53,9 @@ export function solveArm(arm, elbow, socket, target, weight, elbowSide = 0) {
 
 const GRIP_TARGET = new THREE.Vector3();
 const LOCAL_FORWARD = new THREE.Vector3(0, 0, 1);
+const BLADE_EDGE = new THREE.Vector3();
+const BLADE_FACE = new THREE.Vector3();
+const BLADE_BASIS = new THREE.Matrix4();
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
 const SHAFT_ROT = new THREE.Quaternion();
 const BODY_ROT = new THREE.Quaternion();
@@ -126,10 +129,10 @@ export function guardLongWeapon(model, family, gripZ, roll, sway) {
   let z = torsoBounds.max.z + 0.13;
   if (family === 'greatsword') {
     // Keep the hilt ahead of the torso and guide the blade down past the right hip.
-    x = 0.28;
-    y = 0.34;
-    z = torsoBounds.max.z + 0.19;
-    GRIP_TARGET.set(0.48, -0.37, -0.80);
+    x = 0.10;
+    y = 0.39;
+    z = torsoBounds.max.z + 0.10;
+    GRIP_TARGET.set(0.64, -0.33, -0.69);
   } else if (family === 'crossbow') {
     x = 0.19;
     y = 0.34;
@@ -145,11 +148,20 @@ export function guardLongWeapon(model, family, gripZ, roll, sway) {
   } else {
     GRIP_TARGET.set(-0.82, 0.51, 0.24);
   }
-  SHAFT_ROT.setFromUnitVectors(LOCAL_FORWARD, GRIP_TARGET.normalize())
-    .multiply(HAND_ROT.setFromAxisAngle(LOCAL_FORWARD, roll));
+  GRIP_TARGET.normalize();
+  if (family === 'greatsword') {
+    // The blade spans local X. Set its edge outward in the torso frame.
+    BLADE_EDGE.copy(ARM_X).projectOnPlane(GRIP_TARGET).normalize();
+    BLADE_FACE.crossVectors(GRIP_TARGET, BLADE_EDGE);
+    SHAFT_ROT.setFromRotationMatrix(BLADE_BASIS.makeBasis(BLADE_EDGE, BLADE_FACE, GRIP_TARGET));
+  } else {
+    SHAFT_ROT.setFromUnitVectors(LOCAL_FORWARD, GRIP_TARGET)
+      .multiply(HAND_ROT.setFromAxisAngle(LOCAL_FORWARD, roll));
+  }
   GRIP_TARGET.set(x, y + sway, z).sub(armR.position);
   solveArm(armR, elbowR, hand, GRIP_TARGET, 1, 1);
   mountWeaponRotation(upper, hand, heldSlot);
+  if (family === 'greatsword') supportWeapon(model, -0.17, 1);
 }
 
 export const SUPPORT_FAMILIES = new Set(['heavy', 'spear', 'scythe', 'crossbow', 'staff']);
