@@ -91,7 +91,8 @@ test('mining: one ore node per tier except steel, plus coal', () => {
 });
 
 test('nodes sit in zones that match the difficulty curve', () => {
-  const gather = src('../src/world/gatherSite.js');
+  // The Greyrock and zone seams live in gatherSite.js; the Deepwell seams in their shared data file.
+  const gather = src('../src/world/gatherSite.js') + src('../src/data/deepwellOres.js');
   assert.match(gather, /type: 'copper'/);
   assert.match(gather, /type: 'iron'/);
   assert.doesNotMatch(gather, /type: 'tin'/);

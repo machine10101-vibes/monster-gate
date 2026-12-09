@@ -3342,3 +3342,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - npm test 1714/1714; npm run build ok; node server/scripts/smoke.mjs ok.
   - Chromium screenshots of the tab with sample data at 1280 and 390 wide: agent-logs/traffic-shots/. Fixed a date label overlap, the chart width, and the phone table, which now scrolls sideways.
 - Not done yet: the migration and the `track` function are not deployed to Supabase, and the admin function is not redeployed (all to be done at publish). The SQL was not run against the database. A dry run inside a rolled-back block was attempted twice, and both times the approval was cut off by a session restart. There is no traffic data until it is deployed; earlier visits were never recorded.
+
+## 2026-12-09 UTC — Deepwell (Oasis mining pit): one more iron, coal and mithril seam
+- Deepwell seams moved to one shared list, `src/data/deepwellOres.js`, read by the game (`src/world/gatherSite.js`) and the World 1 server (`server/content.js`), so ids and places cannot drift. Added `ore_iron_48`, `ore_coal_49`, `ore_mithril_50` at the end; existing ids 40–47 unchanged.
+- Tests: new `tests/deepwell-ores.test.js` (counts, on the pit floor, off the ramp, ≥2.2 m apart, server = game); `server/tests/world.test.js` lists the three new ids; `tests/mg-metals.test.js` reads the shared file too.
+- Verification: `npm test` 1718/1718, `cd server && npm test` 202/202, `npm run build` ok, smoke ok, quest-check exit 0. Browser, two clients on a local World 1 at `/play/`: both draw the same 11 rocks; the server streams all 11 Deepwell nodes ready, including the three new ones.
+- Deploy: World 1 must be redeployed for the server to track the three new rocks.

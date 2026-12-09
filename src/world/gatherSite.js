@@ -3,6 +3,7 @@ import { DOCK, LAKE, MINE, TOWN, WATER_Y, ZONE } from './terrain.js';
 import { FISH } from '../data/gathering.js';
 import { CHARTER_FISH_SPOTS, FISHING_CHARTER } from '../data/fishingCharter.js';
 import { SPECIAL_ORE_SITES } from '../data/specialOres.js';
+import { DEEPWELL_ORE_BASE, DEEPWELL_SPOTS } from '../data/deepwellOres.js';
 import { CAS_FISH_SPOTS } from '../data/casindoraFishing.js';
 import { SAND_MINE } from './desert.js';
 import { originOf, TILES } from './tiles.js';
@@ -24,18 +25,6 @@ export const ROCK_SPOTS = [
   { type: 'copper', dx: 4.5, dz: -1.7 },
   { type: 'iron', dx: -0.8, dz: 4.4 },
   { type: 'iron', dx: 2.5, dz: 4.1 },
-];
-
-/** Deepwell pit floor, world offsets from SAND_MINE. */
-export const DEEPWELL_SPOTS = [
-  { type: 'iron', dx: -6.2, dz: 3.1 },
-  { type: 'iron', dx: -4.1, dz: 4.4 },
-  { type: 'coal', dx: 5.4, dz: -4.2 },
-  { type: 'coal', dx: 7.1, dz: -2.3 },
-  { type: 'mithril', dx: -1.8, dz: -8.2 },
-  { type: 'mithril', dx: 0.4, dz: -9.4 },
-  { type: 'adamite', dx: 9.1, dz: 4.8 },
-  { type: 'adamite', dx: 11.2, dz: 6.1 },
 ];
 
 /** Higher-tier seams on later tiles, local tile coords. */
@@ -463,7 +452,7 @@ function buildDeepwellMine(world) {
   const nodes = world.rockNodes || [];
   const { x: cx, z: cz } = SAND_MINE;
   DEEPWELL_SPOTS.forEach((spot, i) => {
-    nodes.push(addRock(world, spot.type, cx + spot.dx, cz + spot.dz, 40 + i, cx, cz));
+    nodes.push(addRock(world, spot.type, cx + spot.dx, cz + spot.dz, DEEPWELL_ORE_BASE + i, cx, cz));
   });
   world.rockNodes = nodes;
 }

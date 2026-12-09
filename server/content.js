@@ -14,6 +14,7 @@ import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
 import { FISHING_CHARTER, CHARTER_FISH_SPOTS, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TOWN_RETURN } from '../src/data/portals.js';
 import { SPECIAL_ORE_SITES } from '../src/data/specialOres.js';
+import { DEEPWELL_CENTER, DEEPWELL_ORE_BASE, DEEPWELL_SPOTS } from '../src/data/deepwellOres.js';
 import { monsterHp } from '../src/data/combatStats.js';
 import { VOLCANO_DEN, inVolcanoDen } from '../src/data/volcanoDen.js';
 import { ICE_DEN, inIceDen } from '../src/data/iceDen.js';
@@ -469,13 +470,8 @@ function mineRocks() {
   ));
   // Keep every visible mine server-authoritative. IDs use the same stable
   // global indices as addRock() in src/world/gatherSite.js.
-  const deepwell = [
-    { type: 'iron', dx: -6.2, dz: 3.1 }, { type: 'iron', dx: -4.1, dz: 4.4 },
-    { type: 'coal', dx: 5.4, dz: -4.2 }, { type: 'coal', dx: 7.1, dz: -2.3 },
-    { type: 'mithril', dx: -1.8, dz: -8.2 }, { type: 'mithril', dx: 0.4, dz: -9.4 },
-    { type: 'adamite', dx: 9.1, dz: 4.8 }, { type: 'adamite', dx: 11.2, dz: 6.1 },
-  ].map((spot, i) => node(
-    `ore_${spot.type}_${40 + i}`, 'mine', spot.type, -74 + spot.dx, 514 + spot.dz,
+  const deepwell = DEEPWELL_SPOTS.map((spot, i) => node(
+    `ore_${spot.type}_${DEEPWELL_ORE_BASE + i}`, 'mine', spot.type, DEEPWELL_CENTER.x + spot.dx, DEEPWELL_CENTER.z + spot.dz,
     1.2, 'Deepwell', NODE_RESPAWN[spot.type],
   ));
   const specialOrigins = {
