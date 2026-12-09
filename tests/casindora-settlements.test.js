@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { CAS_TILE as T, CAS_ORIGIN, PADS, ROADS } from '../src/data/casindora.js';
-import { CAS_DENS, SEWER_STAIR, planDen, inCasDen, casDenFloor, denPosts, deepMineOres, ORES_PER_GALLERY } from '../src/data/casindoraDens.js';
+import { CAS_DENS, SEWER_STAIR, planDen, inCasDen, casDenFloor, casDenCell, casDenStep, denPosts, deepMineOres, ORES_PER_GALLERY } from '../src/data/casindoraDens.js';
 import { FALENSTINE } from '../src/data/falenstine.js';
 import { VOLCANO_DEN } from '../src/data/volcanoDen.js';
 import { ICE_DEN } from '../src/data/iceDen.js';
@@ -151,9 +151,40 @@ test('the instances have monsters on open floor, the same ones in solo play and 
     const served = list.filter((m) => m.id.startsWith(`${d.kind}_`));
     assert.equal(served.length, posts.length, `World 1 runs ${d.kind}'s monsters`);
     for (const m of served) assert.equal(m.y, casDenFloor(d, m.x, m.z));
+    const spawnX = d.ox + d.spawn.x;
+    const spawnZ = d.oz + d.spawn.z;
+    d.posts.forEach((spec, i) => {
+      const p = posts[i];
+      const P = planDen(d);
+      const room = P.room[Math.floor(p.z - d.oz) * P.W + Math.floor(p.x - d.ox)];
+      assert.equal(room ? d.rooms[room - 1].id : null, spec[1], `${d.kind} ${spec[0]} stands in ${spec[1]}`);
+      assert.ok(Math.hypot(p.x - spawnX, p.z - spawnZ) > 4, `${d.kind} ${spec[1]} is not on the landing`);
+    });
   }
+  const hall = denPosts(CAS_DENS.deeps).filter((_, i) => CAS_DENS.deeps.posts[i][1] === 'gatehall');
+  assert.ok(hall.filter((p) => p.type === 'tuskbeetle').length >= 4, 'the Gatehall has tusk beetles');
+  const hub = CAS_DENS.sewers.posts.filter((p) => p[1] === 'hub').map((p) => p[0]);
+  assert.ok(hub.includes('voidslime') && hub.includes('wraith') && hub.includes('slime'), 'the Overflow Hub has slimes and a wraith');
+  const shaft = CAS_DENS.mine.posts.filter((p) => p[1] === 'shaft');
+  assert.ok(shaft.length >= 2, 'Shaft Bottom has monsters');
   const builder = src('../src/world/casindoraDens.js');
   assert.match(builder, /posts: denPosts\(def\)/, 'solo play stocks the same posts');
+});
+
+test('instance monsters stay on open floor: a step into lava or a wall is refused', () => {
+  const dragon = createMonsters().find((m) => m.id.startsWith('deeps_lavabudgedragon_'));
+  assert.ok(dragon);
+  const home = casDenCell(dragon.homeX, dragon.homeZ);
+  assert.equal(home.open, true);
+  assert.equal(home.den.kind, 'deeps');
+  const magma = CAS_DENS.deeps.rooms.find((r) => r.id === 'magma');
+  const lavaX = CAS_DENS.deeps.ox + magma.x;
+  const lavaZ = CAS_DENS.deeps.oz + magma.z;
+  assert.equal(casDenStep(dragon.homeX, dragon.homeZ, lavaX, lavaZ), false, 'the magma rift lake is not a stand');
+  assert.equal(casDenStep(dragon.homeX, dragon.homeZ, dragon.x, dragon.z), true);
+  assert.equal(casDenStep(72, 72, 80, 80), null, 'an overworld monster is not an instance monster');
+  const sewer = createMonsters().find((m) => m.id.startsWith('sewers_'));
+  assert.equal(casDenStep(sewer.homeX, sewer.homeZ, dragon.x, dragon.z), false, 'a sewer monster cannot step into the Deeps');
 });
 
 test('the Deep Mine holds every ore there is, mirrored on World 1 with the same ids', () => {

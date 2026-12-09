@@ -1555,3 +1555,7 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the repository has no `SUPABASE_ACCESS_TOKEN` secret; the existing deploy-support workflow has the same gap.
 - Retry reason / outcome: moved the traffic op into its own small `traffic` function (about 5 KB with its shared files), deployed with the MCP tool and read back; the admin function was left as deployed (v20) and its repo copy matches it again.
 - Improvement to propose: add the SUPABASE_ACCESS_TOKEN secret so functions deploy from the repo, not from hand-copied file bodies.
+
+## 2026-12-07 UTC — Casindora instance entrance posts
+- **Task:** instance monster and mob spawning.
+- **Iteration 1 — attempted approach:** place a wraith in Shaft Bottom at turn 4, out 0.58. **Exact error:** `deepmine shaft is not on the landing` (distance to the spawn was 3.81, the test requires more than 4). **Root cause:** that angle pointed back toward the hunter's landing inside a room only 8 cells across. **Retry reason:** the posts should be in the chamber but not standing on the hunter. **Outcome:** the two Shaft Bottom posts sit on the east and west sides, clear of the landing, and the suite passes.
