@@ -1,97 +1,187 @@
 /**
  * The landing hero's 3D tour: the game's own world, shown in a frame of /play/?embed=tour.
  * The landing page itself still never loads the game bundle or opens a socket; the frame is a separate
- * document that starts after the page has loaded and is dropped if it cannot run, leaving the poster and
- * the giant gate as they were.
+ * document. The tour is the only hero: there is no fallback poster page. If the frame fails or stalls it is
+ * reloaded, and after that the Gate loader offers "Try again" and "Enter the Gate" (/play/).
  */
 
 export const TOUR_SRC = '/play/?embed=tour';
-export const TOUR_TIMEOUT_MS = 100000;
-
-/** Whether this visitor should be handed the heavy frame at all. */
-export function canShowTour({ reducedMotion = false, lowEnd = false, navigator: nav = globalThis.navigator } = {}) {
-  if (reducedMotion || lowEnd) return false;
-  const c = nav?.connection;
-  if (c?.saveData) return false;
-  if (/(^|-)2g$/.test(String(c?.effectiveType || ''))) return false;
-  return true;
-}
+/** Before the frame's first word the game code is still downloading: a slow phone network gets this long. */
+export const TOUR_FIRST_WORD_MS = 120000;
+/** After that, no word from the frame (progress or ready) for this long counts as a stall. */
+export const TOUR_STALL_MS = 90000;
+/** Between the game's own milestones the bar creeps on by itself, never past the next milestone's reach. */
+export const TOUR_CREEP_AHEAD = 0.14;
+export const TOUR_CREEP_MS = 200;
+/** Reloads of the frame before the loader offers its buttons. */
+export const TOUR_RETRIES = 2;
 
 /**
- * Frame the tour in the hero. Returns { frame, stop } or null when there is nothing to mount on.
- * The frame stays invisible until it says it is ready; meanwhile the hero is dark with an "Opening the Gate"
- * loader, fed by the game's own load progress. The old poster and its copy are not shown first.
+ * Frame the tour in the hero. Returns { frame, stop, retry } or null when there is nothing to mount on.
+ * The frame stays invisible until it says it is ready; meanwhile the hero shows the giant Gate with an
+ * "Opening the Gate" loader, fed by the game's own load progress.
  */
-export function mountTour(root, { win = globalThis.window, onLive, onGone, timeoutMs = TOUR_TIMEOUT_MS } = {}) {
+export function mountTour(root, {
+  win = globalThis.window,
+  onLive,
+  onStuck,
+  stallMs = TOUR_STALL_MS,
+  firstWordMs = TOUR_FIRST_WORD_MS,
+  retries = TOUR_RETRIES,
+  creepMs = TOUR_CREEP_MS,
+} = {}) {
   const hero = root?.getElementById?.('hero');
   const stage = root?.getElementById?.('hero-stage');
   if (!hero || !stage || !win) return null;
 
-  const frame = root.createElement('iframe');
-  frame.id = 'hero-tour';
-  frame.className = 'hero-tour';
-  frame.title = 'Monster Gate: an interactive 3D tour of the game';
-  frame.setAttribute('allow', 'fullscreen');
-  frame.setAttribute('loading', 'eager');
-  let done = false;
+  let frame = null;
   let timer = null;
   let io = null;
+  let attempt = 0;
+  let live = false;
+  let stopped = false;
 
   const loader = root.createElement('div');
   loader.className = 'hero-tour-load';
   loader.setAttribute('role', 'status');
-  loader.innerHTML = '<b>Opening the Gate</b><i><u></u></i><small>Loading the 3D tour</small>';
+  loader.innerHTML = '<b>Opening the Gate</b><i><u></u></i><small>Loading the 3D tour</small>'
+    + '<span class="hero-tour-actions" hidden>'
+    + '<button type="button" class="btn play hero-tour-retry">Try again</button>'
+    + '<a class="btn ghost hero-tour-enter" href="/play/">Enter the Gate</a>'
+    + '</span>';
   const fill = loader.querySelector('u');
-  const setFill = (p) => { if (fill) fill.style.width = `${Math.round(Math.max(0.04, Math.min(1, p)) * 100)}%`; };
-  setFill(0.04);
+  const title = loader.querySelector('b');
+  const note = loader.querySelector('small');
+  const actions = loader.querySelector('.hero-tour-actions');
+  // `reported` is the game's own progress (it only moves forward); `shown` creeps toward a little past it, so the
+  // bar never sits still while the game downloads or builds a big piece of the world.
+  let reported = 0.04;
+  let shown = 0.04;
+  let heard = false;
+  let creep = null;
+  const paint = () => { if (fill) fill.style.width = `${(Math.max(0.04, Math.min(1, shown)) * 100).toFixed(1)}%`; };
+  const setFill = (p) => {
+    reported = Math.max(reported, Math.min(1, p));
+    shown = Math.max(shown, reported);
+    paint();
+  };
+  const resetFill = () => { reported = 0.04; shown = 0.04; paint(); };
+  const tick = () => {
+    if (live) return;
+    const cap = Math.min(0.97, reported + TOUR_CREEP_AHEAD);
+    if (shown < cap) { shown += (cap - shown) * 0.025; paint(); }
+  };
+  paint();
   hero.classList.add('tour-loading');
   root.documentElement?.classList?.add('tour-pending');
 
-  const gone = () => {
-    if (done) return;
-    done = true;
+  const arm = () => {
     clearTimeout(timer);
-    io?.disconnect?.();
-    win.removeEventListener('message', onMessage);
-    frame.remove();
-    loader.remove();
-    hero.classList.remove('has-tour', 'tour-loading');
-    clearPending(root);
-    onGone?.();
+    timer = setTimeout(() => fail(), heard ? stallMs : firstWordMs);
   };
+
+  const dropFrame = () => {
+    if (!frame) return;
+    frame.remove();
+    frame = null;
+  };
+
+  const showStuck = () => {
+    clearTimeout(timer);
+    clearInterval(creep);
+    dropFrame();
+    hero.classList.add('tour-stuck');
+    if (title) title.textContent = 'The Gate is not opening';
+    if (note) note.textContent = 'The 3D tour could not load here.';
+    if (actions) actions.hidden = false;
+    onStuck?.();
+  };
+
+  const start = () => {
+    dropFrame();
+    live = false;
+    hero.classList.remove('tour-stuck', 'has-tour');
+    hero.classList.add('tour-loading');
+    if (title) title.textContent = 'Opening the Gate';
+    if (note) note.textContent = attempt ? 'Retrying the 3D tour' : 'Loading the 3D tour';
+    if (actions) actions.hidden = true;
+    heard = false;
+    resetFill();
+    clearInterval(creep);
+    creep = setInterval(tick, creepMs);
+    frame = root.createElement('iframe');
+    frame.id = 'hero-tour';
+    frame.className = 'hero-tour';
+    frame.title = 'Monster Gate: an interactive 3D tour of the game';
+    frame.setAttribute('allow', 'fullscreen');
+    frame.setAttribute('loading', 'eager');
+    frame.src = attempt ? `${TOUR_SRC}&try=${attempt}` : TOUR_SRC;
+    stage.insertBefore(frame, loader.parentNode === stage ? loader : null);
+    arm();
+  };
+
+  function fail() {
+    if (stopped || live) return;
+    if (attempt < retries) {
+      attempt += 1;
+      start();
+    } else {
+      showStuck();
+    }
+  }
+
   const onMessage = (e) => {
-    if (e.origin !== win.location.origin || e.source !== frame.contentWindow) return;
-    if (e.data?.type === 'mg-tour-ready') {
+    if (!frame || e.origin !== win.location.origin || e.source !== frame.contentWindow) return;
+    const type = e.data?.type;
+    if (type === 'mg-tour-ready') {
       clearTimeout(timer);
+      clearInterval(creep);
+      live = true;
+      setFill(1);
       frame.classList.add('is-ready');
       hero.classList.add('has-tour');
       hero.classList.remove('tour-loading');
-      setTimeout(() => loader.remove(), 900);
       onLive?.();
-    } else if (e.data?.type === 'mg-tour-progress') setFill(Number(e.data.p) || 0);
-    else if (e.data?.type === 'mg-tour-failed') gone();
+    } else if (type === 'mg-tour-progress') {
+      heard = true;
+      setFill(Number(e.data.p) || 0);
+      if (note && typeof e.data.t === 'string' && e.data.t) note.textContent = e.data.t.slice(0, 60);
+      if (!live) arm();
+    } else if (type === 'mg-tour-failed') {
+      fail();
+    }
   };
   win.addEventListener('message', onMessage);
-  timer = setTimeout(gone, timeoutMs);
+
+  loader.querySelector('.hero-tour-retry')?.addEventListener('click', () => {
+    attempt = 0;
+    start();
+  });
 
   // Off screen, the world stops drawing.
   if ('IntersectionObserver' in win) {
     io = new win.IntersectionObserver((entries) => {
       const visible = entries.some((en) => en.isIntersecting);
       try {
-        frame.contentWindow?.postMessage({ type: 'mg-tour-visible', visible }, win.location.origin);
+        frame?.contentWindow?.postMessage({ type: 'mg-tour-visible', visible }, win.location.origin);
       } catch { /* not loaded yet */ }
     }, { threshold: 0.05 });
     io.observe(hero);
   }
 
-  frame.src = TOUR_SRC;
-  stage.appendChild(frame);
   stage.appendChild(loader);
-  return { frame, stop: gone };
-}
+  start();
 
-/** Let the poster and the hero's copy show again: the tour is not coming (see the inline script in index.html). */
-export function clearPending(root) {
-  root?.documentElement?.classList?.remove('tour-pending');
+  const stop = () => {
+    stopped = true;
+    clearTimeout(timer);
+    clearInterval(creep);
+    io?.disconnect?.();
+    win.removeEventListener('message', onMessage);
+  };
+  return {
+    get frame() { return frame; },
+    stop,
+    retry: () => { attempt = 0; start(); },
+  };
 }

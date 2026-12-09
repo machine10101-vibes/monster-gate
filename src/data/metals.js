@@ -4,6 +4,7 @@
  */
 
 import { SPECIAL_ORE_LIST } from './specialOres.js';
+import { PRECIOUS_LIST } from './preciousMetals.js';
 
 export const METAL_ORDER = ['copper', 'iron', 'steel', 'mithril', 'adamite', 'titanium', 'platinum', 'rune', 'dragonite'];
 
@@ -490,10 +491,13 @@ export function miningUnlocks() {
   }
   rows.push([COAL_ROCK.level, 'Coal']);
   for (const ore of SPECIAL_ORE_LIST) rows.push([ore.level, `${ore.name} ore`]);
+  for (const p of PRECIOUS_LIST) rows.push([p.level, `${p.name} deposits`]);
   rows.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
   return rows;
 }
 
 export function smithingUnlocks() {
-  return METALS.map((m) => [m.smith, `${m.name} bars`]);
+  const rows = METALS.map((m) => [m.smith, `${m.name} bars`]);
+  for (const p of PRECIOUS_LIST) rows.push([p.smith, `${p.name} bars and ${p.id === 'gold' ? '+3' : '+1 and +2'} upgrades`]);
+  return rows.sort((a, b) => a[0] - b[0]);
 }

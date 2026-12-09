@@ -1441,6 +1441,9 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Iteration 4 (harness) — attempted approach:** spawn the three dragons beside the hunter on local World 1. **Exact error:** `Alpha final {"ws":false,"status":"reconnecting","hold":true}`; dragons stayed `idle`. **Root cause:** the local World 1 server had stopped, so the world was held. **Retry reason:** restart the server. **Outcome:** online, next entry.
 - **Iteration 5 (harness) — attempted approach:** same spawn, online. **Exact error:** none thrown; the dragons were not on screen and their pose values froze after the first frames. **Root cause:** World 1 drops monsters the server did not spawn. Not a game bug. **Retry reason:** walk to the server's own Green Budge Dragon instead. **Outcome:** it chased, wound up, bit and recovered with the new model; no page errors.
 
+## 2026-12-08 UTC — Publish: second merge of main (PR #483)
+- **Task:** merge main (#482 crafting work poses, Budge Dragons) into the branch before merging PR #483.
+- **Iteration 1 (harness) — attempted approach:** re-ran the two-client anvil probe with a 6-batch job. **Exact error:** none thrown; the first read showed `"job":false,"heads":90` (job already done). **Root cause:** the scene is heavier after the double-resolution dragons, so software-renderer screenshots took longer than the 10.8 s job; an instrumented `cancelStationJob` showed no cancel. **Retry reason:** lengthen the job to 20 batches. **Outcome:** passed (7/20, 11/20, 15/20 with the menu closed; Bea saw `smith` + `smithhammer`).
 ## 2026-12-08 UTC — DASH payments from DashPay
 - **Task:** add DASH (paid from the DashPay mobile wallet) as a Gate Pass and character slot payment option beside KLV, CRO and SOL.
 - **Iteration 1 (environment) — attempted approach:** read the Dash Insight, Coinbase, Crypto.com and Kraken APIs from this container and through a web-fetch agent. **Exact error:** empty curl output; web-fetch `getaddrinfo ENOTFOUND` for every host. **Root cause:** this cloud environment's network allowlist has none of those hosts. **Retry reason:** the user approved reading them through the database's `pg_net` (`net.http_get`), which runs from Supabase like the edge function. **Outcome:** real responses: Insight vout values are DASH strings ("0.10000000") with `txlock`; Coinbase DASH-USD and Kraken DASHUSD work; Crypto.com has no DASH_USD ("Invalid instrument_name").
@@ -1539,6 +1542,16 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: already on `main`. The same test fails in a clean checkout of `origin/main` at 56129254 ("Align both greatsword fists to the hilt through wrist IK"), whose own `verify` check on GitHub is red. That commit touches `src/entities/hunterArms.js` and `src/entities/player.js`; the yeti change touches neither. Before the merge the yeti branch ran 1694 pass, 0 fail.
 - Retry reason / outcome: none; the greatsword work belongs to another session and was left alone. The yeti PR's test check stays red until main is fixed.
 
+## 2026-12-09 UTC — Deepwell: three more ore seams
+- **Iteration 1 — attempted approach:** moved the Deepwell spot list out of `gatherSite.js` into `src/data/deepwellOres.js`. **Exact error:** `not ok 904 - nodes sit in zones that match the difficulty curve` — `The input did not match the regular expression /type: 'coal'/`. **Root cause:** `tests/mg-metals.test.js` reads `gatherSite.js` source text for the ore types. **Retry reason:** point the test at both files. **Outcome:** passed.
+- **Iteration 2 (harness) — attempted approach:** browser probe opening `/?server=…`. **Exact error:** `page.waitForFunction: Timeout 300000ms exceeded`. **Root cause:** main now serves the landing page at `/`; the game lives at `/play/`. **Retry reason:** open `/play/?server=…`. **Outcome:** passed.
+- **Iteration 3 (harness) — attempted approach:** set the hunter's position straight into the pit. **Exact error:** none thrown; the server's node list held no Deepwell nodes. **Root cause:** the server keeps the hunter where it last accepted a move and sends nodes only near them. **Retry reason:** walk in 4 m steps. **Outcome:** all 11 Deepwell nodes streamed.
+
+## 2026-12-09 UTC — Admin resource spawn points + game map
+- **Iteration 1 — attempted approach:** moved the World Map place names from `src/ui/hud.js` to `src/ui/mapLabels.js` so the dashboard can share them. **Exact error:** `not ok 844 - MG-UI-50 map labels nudge apart…` (`/holyKeep/` not matched) and `not ok 1669 - the Oasis name sits on its pool`. **Root cause:** those tests read hud.js source text. **Retry reason:** point them at mapLabels.js. **Outcome:** passed.
+- **Iteration 2 (harness) — attempted approach:** browser probe mounting the Spawn Points tab in a bare page. **Exact error:** `page.waitForSelector: Timeout 120000ms exceeded … resolved to hidden <div class="playmap gm-map">`. **Root cause:** without the dashboard's shell markup the map column was 40 px wide; inside the real `.shell/.main-column/.board/.stage` markup it is 636 px. **Retry reason:** use the real markup. **Outcome:** map visible.
+- **Iteration 3 — attempted approach:** typing X then Z for a fishing spot. **Exact error:** form read "New fishing spot at 56.6, 0". **Root cause:** the change on X redrew the form while Z was still empty, and `Number('')` is 0. **Retry reason:** treat an empty box as missing, wait for both numbers, keep focus across redraws, move the map to the typed point. **Outcome:** "Water at 0.4 … bank at 57.4, 99.9".
+- **Iteration 4 (harness) — attempted approach:** two-client probe adding a `yew` tree. **Exact error:** server node `res_yew1` missing. **Root cause:** there is no `yew` tree type; the sanitizer and server drop unknown types, as designed, and the dashboard offers only real ones. **Retry reason:** use `maple`. **Outcome:** both clients drew it.
 ## 2026-12-09 UTC — Build number only in the Game Menu, iteration 1
 
 - Task: remove the build number from every screen except the Game Menu.
@@ -1559,6 +1572,34 @@ Improvement proposal: add a repository snapshot materialization command to the t
 ## 2026-12-07 UTC — Casindora instance entrance posts
 - **Task:** instance monster and mob spawning.
 - **Iteration 1 — attempted approach:** place a wraith in Shaft Bottom at turn 4, out 0.58. **Exact error:** `deepmine shaft is not on the landing` (distance to the spawn was 3.81, the test requires more than 4). **Root cause:** that angle pointed back toward the hunter's landing inside a room only 8 cells across. **Retry reason:** the posts should be in the chamber but not standing on the hunter. **Outcome:** the two Shaft Bottom posts sit on the east and west sides, clear of the landing, and the suite passes.
+
+## 2026-12-09 UTC — Silver and gold: older tests assumed every rock is placed
+- Task: silver and gold deposits and upgrades. Iteration: 1.
+- Attempted approach: add `silver` and `gold` to `ROCKS`, so mining, gather yields and rock models read them like any other ore.
+- Exact errors (full suite, 1727 pass / 3 fail):
+  - `tests/casindora-settlements.test.js:190`: "4 silver", expected 4, got 0.
+  - `tests/forge-menu.test.js:35`: the CATEGORIES list did not match.
+  - `tests/mining-world1.test.js:9`: "silver has a wait".
+- Root cause: those tests treat every entry in `ROCKS` as a placed rock with its own respawn time. Silver and gold deposits are never placed; World 1 turns a regrown rock into one, and the deposit keeps that rock's time. The forge test pins the category list, which now has Upgrade.
+- Retry reason: the tests' assumption no longer holds, but what they check still matters. Placed rocks are filtered with `!r.precious`. A new assertion checks that silver and gold have no time of their own, and the forge list now includes 'upgrade'.
+- Outcome: the three files pass (20/20); full suite 1730/1730.
+
+## 2026-12-09 UTC — Landing stuck on "Opening the Gate", then the old landing
+- Task: the landing loading screen seems stuck; remove the old landing. Iteration: 1.
+- Attempted approach: load the live site from the container to reproduce. Exact error: monstergate.online is not reachable from the container (proxy), so the published gh-pages build was served locally instead.
+- Exact error (reproduced): with an admin account remembered on the device, the tour frame `/play/?embed=tour` navigated to admin.html (`location.replace(adminHref())` at the top of src/main.js and again in startGame). The frame never sent mg-tour-ready or mg-tour-failed, so the landing's loader sat for TOUR_TIMEOUT_MS (100 s) and then fell back to the old poster/crystal hero.
+- Root cause: (1) the admin ledger redirect also ran inside the landing's tour frame; (2) load errors (`game.load().catch`) and WebGL failures never told the landing page; (3) the landing still had fallbacks to the old hero: the 100 s timeout, reduced motion, low-end devices (Brave can report few cores), saveData/2g, and the inline 8 s timer that lifted `tour-pending`.
+- Retry reason / outcome: fixed all three. The frame never redirects to the ledger and reports any failed start. The old hero (poster, crystal backdrop hero3d.js, gate link, visible copy) is removed. A failed or stalled tour is reloaded twice, then the Gate loader shows Try again / Enter the Gate.
+- Iteration 2 note: Pixel 7 probe `page.screenshot: Timeout 30000ms exceeded` while the tour rendered under swiftshader. Root cause: software WebGL in the container, not the page. Outcome: the desktop and admin runs confirm the live tour; the phone's failure path was confirmed.
+
+## 2026-12-09 UTC — Landing loader bar "still not progressing" after PR #549
+- Task: landing loading bar not progressing. Iteration: 2.
+- Exact observation (throttled 4 Mbit/s Chromium probe on the PR #549 build): the bar sat at 4% for ~15 s while the frame downloaded ~6 MB of game code plus the 1.8 MB intro clip it never shows. It then jumped in big steps with 5–10 s gaps, reached 100% about 8 s before the tour went live, and dropped back to 95%.
+- Root cause: (1) progress was only posted from Game.load(); (2) the tour frame still loaded and waited on the game's own intro clip; (3) the landing shares the frame's thread, so nothing on it moved while the world was being built; (4) world.build reports 1.0, then load() reports 0.95. Also, PR #549's 60 s stall watchdog could restart a slow phone mid-download.
+- Retry reason / outcome:
+  - The frame skips and aborts the intro clip, posts 0.08 as soon as the game code arrives, and sends each phase's text. World build is capped at 90%.
+  - On the landing, the bar creeps between milestones, never goes backwards, and has a compositor shine.
+  - The watchdog allows 120 s before the frame's first word and 90 s between later words.
 
 - **Timestamp:** 2026-12-09 UTC
 - **Task:** Landing black square flashes (recurring)

@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-09 UTC — High graphics stays on
+
+- A crashed or refreshed boot no longer drops the preset to Low. The next launch uses the player's saved choice, or High when they have not chosen one.
+- Frame time no longer shrinks the render scale. Settings is the only switch. The landing tour still forces High.
+- A deliberate Low or Medium choice is still saved and used on the next launch.
+- Merged current main, which had brought the frame-time scale drop back for non-tour play. That drop is removed again.
+- Verified after the merge: `npm test` 1734/1734, `npm run build`, `node server/scripts/smoke.mjs`. Publishing.
+
 ## 2026-12-09 UTC — Published the build number only in the Game Menu (#542)
 
 - Owner approved "Merge and publish". PR #542 squash-merged to `main` as `cd7536ea` after `test-and-build`, `verify` and `verify-xp-persistence` passed (branch updated with `main` first; the log conflicts kept both sides).
@@ -2927,6 +2935,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification on the merged tree: `npm test` 1521/1521, `cd server && npm test` 186/186, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0.
 - Browser, two clients on local World 1: anvil job 20 batches ran with the menu closed (7/20 → 15/20 → done, 300 arrowheads), Bea saw `smith` with `smithhammer`; smelting reached 6/30 with the menu closed, Bea saw `smelt`; walking off stopped it. No socket errors.
 
+## 2026-12-08 UTC — PR #483 published
+- PR #483 CI: test-and-build, verify, verify-xp-persistence all success (Supabase Preview skipped). Squash-merged as `a3889439`.
+- Main after merge also holds #484 (Colosseum team) and #489 (DASH payments), merged by others after #483. Main post-merge runs on `a3889439` and `11c1ecf4`: build-and-publish success, verify success; Supabase Preview failure (pre-existing migration-history mismatch, unrelated).
+- Render World 1 deploy `dep-dcbu4qmq1p3s73bslo3g` (manual trigger, built main HEAD `11c1ecf4`, which includes #483): live 10:58 UTC. `/healthz` reports `"ok":true,"build":"11c1ecf4ded2"`.
+- Not checked: monstergate.online itself in a browser from this container.
 ## 2026-12-08 UTC — DASH fixes: instant confirmation and a steady button row
 - The first real DashPay payment (character slot, 0.10057747 DASH, tx `b01c0750…38f8`) stayed on "Payment seen — confirming": Insight never marks today's InstantSend locks. The membership function now asks Blockchair (`api.blockchair.com/dash/dashboards/transaction/<txid>`, env `DASH_LOCK_URL`) when Insight shows an unconfirmed transfer of exactly the quoted amount, and accepts it once Blockchair reports `is_instant_lock` (or a block). The quote window is measured from Blockchair's first-seen time. If Blockchair cannot answer, the first block confirmation still activates it.
 - The check button no longer swaps its label to "Checking Dash…" on every poll; on a phone that made the DashPay button row slide sideways every 5 seconds.
@@ -3375,6 +3388,33 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Chromium screenshots of the tab with sample data at 1280 and 390 wide: agent-logs/traffic-shots/. Fixed a date label overlap, the chart width, and the phone table, which now scrolls sideways.
 - Not done yet: the migration and the `track` function are not deployed to Supabase, and the admin function is not redeployed (all to be done at publish). The SQL was not run against the database. A dry run inside a rolled-back block was attempted twice, and both times the approval was cut off by a session restart. There is no traffic data until it is deployed; earlier visits were never recorded.
 
+## 2026-12-09 UTC — Deepwell (Oasis mining pit): one more iron, coal and mithril seam
+- Deepwell seams moved to one shared list, `src/data/deepwellOres.js`, read by the game (`src/world/gatherSite.js`) and the World 1 server (`server/content.js`), so ids and places cannot drift. Added `ore_iron_48`, `ore_coal_49`, `ore_mithril_50` at the end; existing ids 40–47 unchanged.
+- Tests: new `tests/deepwell-ores.test.js` (counts, on the pit floor, off the ramp, ≥2.2 m apart, server = game); `server/tests/world.test.js` lists the three new ids; `tests/mg-metals.test.js` reads the shared file too.
+- Verification: `npm test` 1718/1718, `cd server && npm test` 202/202, `npm run build` ok, smoke ok, quest-check exit 0. Browser, two clients on a local World 1 at `/play/`: both draw the same 11 rocks; the server streams all 11 Deepwell nodes ready, including the three new ones.
+- Deploy: World 1 must be redeployed for the server to track the three new rocks.
+
+## 2026-12-09 UTC — Admin Spawn Points: resource points (ore, trees, fishing) placed on the game's own World Map
+- Owner: admin should add resource spawn points the same way as monster spawn points, on a map that works like the in-game World Map (zoom down to the real ground). Chosen: the dashboard builds the game world in the background; resources = ore rocks, trees and fishing spots.
+- Balance document: a new `resources` section (`remove`: built-in node ids; `add`: `res_…` rows, kind ore/tree/fish, fish rows carry tool, catches, water height and the bank to stand on). It is sanitized and described by `_shared/statBounds.js` (`cleanResources`).
+- World 1 (`server/world.js`, `server/content.js`): `reconcileResources` rebuilds the node list from the built-in nodes plus the edits once a minute, keeps each node's state, tells every hunter (`resources` message) and includes the edits in the welcome.
+- Game (`src/world/gatherSite.js` `applyResourcePoints`, `src/net/mmo.js`, `src/main.js`): hides removed nodes and their colliders, and builds added rocks, trees (the world's own tree models) and fishing spots with World 1's ids.
+- Dashboard:
+  - `src/admin/gameMap.js` builds the world offscreen, then mounts the same World Map: labels from `src/ui/mapLabels.js`, which was moved out of hud.js; close-up photos from `mapDetail`; wheel/drag/button zoom; pins; click to place.
+  - `src/admin/spawns.js` adds a Monsters/Resources switch, resource add/remove/undo, and "Go to selected". Typed coordinates move the map there. For fishing it finds the water and a bank automatically (`src/admin/resourcePlace.js`, `casWaterAt`).
+  - It warns when the admin service drops the resource section.
+  - The old flat chart stays as a fallback if the world cannot be built.
+- Verification:
+  - `npm test` 1727/1727; `cd server && npm test` 205/205; `npm run build` ok; smoke ok; quest-check exit 0.
+  - After the last spawns.js fix, the affected client tests (39/39) and the server resource test (3/3) were rerun and the build passed.
+  - Browser, dashboard Spawn Points tab with a mocked admin service:
+    - the world map was ready in about 37 s, with 392 monster pins and 35 place names;
+    - zooming to the Oasis pit showed 16 close-up photos of the real ground;
+    - a click placed a mithril rock; the save's confirm listed `resources.add … ore mithril` and the saved document carried it;
+    - a fishing spot at Mirrormere found its bank, and so did one on a Casindora lake;
+    - an old admin service that drops resources shows the warning.
+  - Browser, two players on a local World 1: after a balance change both drew the same new mithril rock, maple and fishing spot and hid the removed birch (screenshots match). World 1 treats the rock as a real node (it refused level-1 mining: "Requires mining level 45"). Undoing the change restored the birch for both.
+- Commit: 0b5ec4fc on ccr-80cef709-3xdis5, pushed. Deploy: not deployed. Saving resource points needs the Supabase `admin` edge function redeployed with the new `statBounds.js` (the deployed one strips unknown sections). World 1 must be redeployed to apply them. Both need the owner's go-ahead.
 ## 2026-12-09 UTC — Published: admin Traffic tab (#539) and the traffic function
 
 - Owner: "Merge and publish".
@@ -3434,6 +3474,83 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - #338 and #314: drafts.
   - #510, #506, #505, #502, #501, #476, #474, #462, #460, #459: conflicts in game code with newer work on main (src/main.js, server/world.js, index.html, admin, hud). Some may already be covered: #502 by the landing High-quality work, #505 by #537.
   - #251, #144, #131, #110, #108, #107, #104, #101, #100, #60, #21: Nov PRs whose conflicts span much of the codebase; most of their features are already in main in newer form.
+
+## 2026-12-09 UTC — Silver and gold: deposits, bars and gear upgrades
+- Owner's request: two new metals. Every ore rock above copper has a 2% chance to grow back as a silver deposit and a 1% chance to grow back as a gold deposit. Silver and gold hold value and trade, and upgrade weapons and armor. Both are in the smithy and the forge.
+- Owner's choices:
+  - Silver needs Mining 20, gold Mining 40.
+  - Upgrades go to +3. +1 and +2 cost silver, +3 costs gold.
+  - Each weapon step adds 0.5% crit. Each armor step adds 1% evade.
+  - Upgrades only for now: no new forge recipes.
+- Data: new `src/data/preciousMetals.js`, wired into the rock, goods, bag order and smelting tables and the mining/smithing unlock lists.
+  - Silver ore sells for 60, its bar for 100. Gold ore sells for 150, its bar for 250.
+  - Smelting takes one ore per bar, at Smithing 20 for silver and 40 for gold.
+  - The Exchange already accepts every good, so the new ores and bars can be traded.
+- World 1 (server/world.js `tick`): when a mined rock above copper respawns, the server rolls once (`rollDepositType`). That covers iron, mithril, adamite, titanium, platinum, rune and dragonite. Coal and copper never turn.
+  - A deposit keeps its rock's respawn time. Once mined, it re-rolls from the rock's own ore.
+  - Nodes now carry `home`, the rock's own ore (server/content.js, server/protocol.js `nodeView`).
+  - The client redraws the rock when `type` changes (`retypeRock` in src/world/gatherSite.js, called from src/net/mmo.js), so every player sees the same deposit.
+- Upgrades:
+  - Save data: `data.upgrades` in progress.js, cleaned on load. An upgrade is lost if its piece leaves the bag.
+  - Effect: `gearBonus` gets the weapon's crit and `evade` from the armor worn.
+  - Forge: a new **Upgrade** tab, and an Upgrade button on owned pieces.
+  - Bag: names show "+N", and stats show the crit or evade bonus.
+- Evade:
+  - On World 1, `hurtByMonster` reads the upgrades from the account save the same way it reads the worn armor. An evaded blow sends `monster_hit` with `evaded: true` and `damage: 0`, and the client shows "Evaded".
+  - Off World 1, `Player.hurt` rolls it.
+  - PvP does not evade.
+- Tests:
+  - New: `tests/precious-metals.test.js` (6) and `server/tests/precious-deposits.test.js` (2).
+  - Updated: three older tests that assumed every rock is placed in the world, and the forge category list.
+- Verification:
+  - `npm test` (tests + server tests): 1727 passed and 3 failed on the first run; after the test updates, 1730/1730 (see failures.md).
+  - `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+  - After merging main (admin resource spawn points): silver and gold cannot be placed from the admin map, and admin-placed ores above copper can still turn. Full suite 1743/1743, build ok, smoke ok.
+  - Persistence was not run: no persistence or schema change, since upgrades ride in the existing roster hunt blob.
+- Browser check (Chromium, swiftshader, local guest hunt):
+  - Two iron rocks were turned into gold and silver deposits; the gold rock shows gold crystals, and the label reads "Silver deposit".
+  - The forge Upgrade tab listed an iron sword and platebody. Upgrading the sword to +3 spent 3 silver bars and 1 gold bar and shows "+1.5% crit".
+  - The smithy lists the silver and gold ores and bars. No page errors.
+- Server changed (server/world.js, content.js, protocol.js), so World 1 needs a Render deploy after merge.
+
+## 2026-12-09 UTC — Publish: admin resource spawn points + Deepwell ore (PR #547)
+- Owner: "Merge and publish".
+- Merged `origin/main` (20 commits) into the branch. Only the agent logs conflicted, and both sides were kept. On the merged code: `npm test` 1734/1734, `cd server && npm test` 206/206, build ok, smoke ok, quest-check exit 0.
+- PR #547 was merged into main as e4cb4f1a. GitHub checks on it: `verify` and `build-and-publish` passed. `Supabase Preview` failed with "Remote migration versions not found in local migrations directory"; it fails the same way on the earlier main commits 522a0f1c, 9f5e83a3 and cd7536ea, so it was already failing and is not from this change.
+- Supabase `admin` edge function redeployed as version 21 (verify_jwt false, as before), from the repo files at e4cb4f1a, through the Supabase connector. Before the deploy, the live version 20 matched the repo except for the new resource code in `_shared/statBounds.js` and one comment in `_shared/subscriptions.js`. After the deploy, all 9 live files were downloaded and compared byte-for-byte with the repo: all match. The function answers its preflight (204) and turns away a request with no key (MISSING_CREDENTIALS), so it boots.
+- World 1: deploy dep-dccmgiom7kps739c7lbg for e4cb4f1a is live: /healthz {"ok":true,"build":"e4cb4f1ac6da"}. This also puts the three new Deepwell rocks (ore_iron_48, ore_coal_49, ore_mithril_50) on World 1.
+
+## 2026-12-09 UTC — Landing: stuck loader fixed, old landing removed
+- Owner: "The landing page loading screen seems to be stuck… fix it then merge if need be and publish it", then "there should only be the new landing as an option" (with a photo of the old hero).
+- Cause: on a device that remembers an admin sign-in, the tour frame was sent to the admin ledger, so the landing waited 100 s and then showed the old hero. Details in failures.md.
+- Changes:
+  - src/main.js: inside the tour frame (`Showcase.embedded()`), skip the ledger redirect. Post `mg-tour-failed` on a load error, a WebGL failure and a dead GL at boot.
+  - src/site/tour.js: no timeout fallback. A stall (60 s without progress or ready) or a failure reloads the frame, at most twice. After that, the Gate loader shows "The Gate is not opening" with Try again and Enter the Gate (/play/). `canShowTour` and `clearPending` are removed.
+  - src/site/boot.js: every visitor gets the tour; the poster, startGate and hero3d paths are removed. src/site/hero3d.js deleted.
+  - index.html: `<html class="tour-pending">` from the first byte; the inline 8 s timer is removed; the poster, canvas, vignette and gate link markup are removed. The hero copy is kept for search engines and screen readers only.
+- Verification:
+  - `npm test` (full run 1734/1735 before the admin-gate test update; the 3 affected files 38/38 after); `cd server && npm test` 206/206; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+  - Chromium on the built dist:
+    - desktop: tour live by 25 s, no poster;
+    - admin session seeded: the frame stays on /play/?embed=tour and the tour goes live (before the fix it went to admin.html);
+    - forced failure (/play/ posts mg-tour-failed): try=1 and try=2 reloads, then the stuck loader with both buttons, no poster.
+    - Pixel 7 forced failure: stuck loader with both buttons, no poster (screenshot checked).
+    - Pixel 7 normal run: the screenshot timed out at 30 s while the tour rendered in swiftshader (a known container limit), so the phone's live tour was not confirmed here.
+  - Full `npm test` after the test updates: 1735/1735.
+
+## 2026-12-09 UTC — Landing loader bar keeps moving (follow-up to PR #549)
+- Owner: "The landing page loading bar is still not progressing". Cause in failures.md.
+- Changes:
+  - play/index.html: in the tour frame, the intro clip's source is removed and its download aborted.
+  - src/main.js: in the tour frame the loading screen is skipped (no wait for the clip); the frame posts 0.08 when the code arrives; progress messages carry the phase text; world build is capped at 0.9.
+  - src/site/tour.js: a creeping fill that never goes backwards; the phase text is shown; the watchdog is 120 s for the first word and 90 s after.
+  - src/site/site.css: a compositor shine on the bar; a shorter width transition.
+- Verification:
+  - `npm test` 1737/1737 (after the mg-boot assertion update; the 3 landing/boot files 56/56 after the CSS tweak); `cd server && npm test` 206/206; `npm run build` ok; smoke ok; quest-check exit 0.
+  - Throttled Chromium probe (4 Mbit/s, 150 ms latency) on dist:
+    - bar at 8 → 15% while downloading;
+    - then "Shaping the land" … "Painting the final touches" 85%, "Waking the villagers" 95%, ready at 52 s;
+    - no 100% before ready, never backwards, and the intro clip request was aborted.
 
 ## 2026-12-09 — Landing: black square flashes, root cause and permanent fix
 

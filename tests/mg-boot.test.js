@@ -332,7 +332,7 @@ test('favicon, manifest, and social meta point at the brand drop', () => {
   assert.match(main, /signedInWorldContinue\([\s\S]*?enterOnlineWorld\(\)/, 'World 1 sign-in keeps the hunter on World 1');
   assert.match(main, /mountLoading/);
   assert.match(main, /isRotationRecoveryPending/);
-  assert.match(main, /mountLoading\(document, \{ skip: rotationReload \}\)/);
+  assert.match(main, /mountLoading\(document, \{ skip: rotationReload \|\| inTourFrame \}\)/);
   assert.doesNotMatch(main, /await loadingScreen\.waitForVideo\(\)/, 'WebGL and world generation must start while the intro is playing');
   assert.match(main, /progress\(1, 'Ready'\);[\s\S]*if \(loadingScreen\) await loadingScreen\.dismiss\(\)/, 'the intro is awaited only after the world reports ready');
   assert.match(src('src/ui/boot.js'), /await this\.waitForVideo\(\)/, 'dismiss keeps the final intro frame visible until the world is ready');
