@@ -1,5 +1,11 @@
 # Development loop progress
 
+## 2026-12-09 UTC — Published one-per-slot resources (#540)
+
+- Owner approved "Merge and publish". PR #540 squash-merged to `main` as `f87be420` after `test-and-build` and `verify` passed.
+- "Build and publish GitHub Pages" and "World 1 production verification" both succeeded for `f87be420`; gh-pages `version.json` reads `{"build":"f87be42"}`. No `server/` change, so no Render deploy.
+- Not checked: fetching the live `https://monstergate.online/version.json` from this container.
+
 ## 2026-12-09 UTC — Logs, fish and ore: one per bag slot, 99 in the vault
 
 - Chopped logs, fish (raw, cooked and burnt) and mined ore, including coal, take one bag slot each. Arrows stay at 99. Bars, shafts, feathers, bones, potions and monster parts stay at 20 in the bag.
