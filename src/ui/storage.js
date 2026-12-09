@@ -62,7 +62,7 @@ function thumbCanvas(spec, px) {
   return c;
 }
 
-/** What the hunter carries, one entry per visible stack (20 to a stack, arrows 99), with the item's whole count in `total`. */
+/** What the hunter carries, one entry per visible stack (logs, fish and ore one each; other goods 20; arrows 99), with the item's whole count in `total`. */
 function collect(game) {
   const pr = game.progress;
   const out = [];

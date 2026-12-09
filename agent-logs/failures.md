@@ -1547,3 +1547,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: `tests/mg-hud-layout.test.js` checked the removed tag's phone-landscape position; my grep only looked at the updated files' neighbours.
 - Retry reason: the assertion tests a removed element, not behaviour that should remain. Removed that one line.
 - Outcome: full suite 1701/1701.
+
+## 2026-12-09 UTC — Deploy traffic functions workflow: no Supabase access token
+- Task: publish the admin Traffic tab. Iteration: 1.
+- Attempted approach: deploy the admin function from repo files with a new GitHub workflow (`supabase functions deploy`), to avoid retyping 80 KB of files into the MCP deploy tool.
+- Exact error: "Access token not provided. Supply an access token by running `supabase login` or setting the SUPABASE_ACCESS_TOKEN environment variable." (run 48303287772).
+- Root cause: the repository has no `SUPABASE_ACCESS_TOKEN` secret; the existing deploy-support workflow has the same gap.
+- Retry reason / outcome: moved the traffic op into its own small `traffic` function (about 5 KB with its shared files), deployed with the MCP tool and read back; the admin function was left as deployed (v20) and its repo copy matches it again.
+- Improvement to propose: add the SUPABASE_ACCESS_TOKEN secret so functions deploy from the repo, not from hand-copied file bodies.

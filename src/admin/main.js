@@ -17,7 +17,7 @@ import { decorateAllFrames } from '../ui/theme.js';
 
 if (typeof document !== 'undefined') document.documentElement.classList.add('ledger');
 
-const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance', 'spawns'];
+const TABS = ['ledger', 'hunters', 'coffers', 'bestiary', 'paths', 'passes', 'accounts', 'subscriptions', 'balance', 'spawns', 'traffic'];
 const WINDOWS = ['all', '1', '7', '30'];
 const state = {
   tab: 'ledger',
@@ -61,7 +61,16 @@ function paint() {
   const stage = $('stage');
   const drawer = $('drawer');
   const board = $('board');
-  if (stage && state.tab === 'spawns' && state.canPromote) {
+  if (stage && state.tab === 'traffic' && state.canPromote) {
+    // Draws itself and refreshes every minute while open, so the ledger's 30-second redraw leaves it alone.
+    if (!stage.querySelector('.traffic-root')) {
+      const stamp = String(Date.now());
+      stage.dataset.traffic = stamp;
+      import('./traffic.js').then((m) => {
+        if (stage.dataset.traffic === stamp && state.tab === 'traffic') m.mountTraffic(stage, session);
+      });
+    }
+  } else if (stage && state.tab === 'spawns' && state.canPromote) {
     if (!stage.querySelector('.spawns-root')) {
       const stamp = String(Date.now());
       stage.dataset.spawns = stamp;
@@ -83,6 +92,7 @@ function paint() {
     }
   } else if (stage) {
     delete stage.dataset.spawns;
+    delete stage.dataset.traffic;
     const top = stage.scrollTop;
     stage.innerHTML = view ? stageHtml(view, state) : '<p class="empty">Opening the guild record…</p>';
     stage.scrollTop = top;
@@ -95,7 +105,7 @@ function paint() {
   $('who').textContent = session?.email
     ? (state.role === 'moderator' ? `${session.email} · moderator` : session.email)
     : '';
-  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance', spawns: 'Spawns' };
+  const pageTitles = { ledger: 'Dashboard', hunters: 'Hunters', accounts: 'Accounts', coffers: 'Coffers', bestiary: 'Bestiary', paths: 'Paths', passes: 'Free passes', subscriptions: 'Subscriptions', balance: 'Balance', spawns: 'Spawns', traffic: 'Traffic' };
   const pageTitle = $('page-title');
   if (pageTitle) pageTitle.textContent = pageTitles[state.tab] || 'Dashboard';
   document.querySelectorAll('#rail button').forEach((button) => {
@@ -133,7 +143,7 @@ async function refresh() {
     state.ledger = await loadLedger(session);
     state.role = state.ledger.role === 'moderator' ? 'moderator' : 'master';
     state.canPromote = state.role === 'master';
-    if ((state.tab === 'balance' || state.tab === 'spawns') && !state.canPromote) state.tab = 'ledger';
+    if (['balance', 'spawns', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
     if (state.canPromote) {
       state.passCodes = await loadPassCodes(session);
       try {
@@ -205,7 +215,7 @@ function onClick(event) {
   const button = event.target.closest('button, tr');
   if (!button) return;
   if (button.dataset.tab) state.tab = button.dataset.tab;
-  if ((state.tab === 'balance' || state.tab === 'spawns') && !state.canPromote) state.tab = 'ledger';
+  if (['balance', 'spawns', 'traffic'].includes(state.tab) && !state.canPromote) state.tab = 'ledger';
   if (button.dataset.window) state.window = button.dataset.window;
   if (button.dataset.class) {
     state.classId = state.classId === button.dataset.class ? '' : button.dataset.class;

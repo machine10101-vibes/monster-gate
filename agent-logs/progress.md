@@ -8,6 +8,19 @@
 - Verification: `npm test` **1701/1701** (tests updated: Game Menu is the only place, no corner tag, no build on the WebGL card or Account page). `npm run build` ok. `node server/scripts/smoke.mjs` ok. Headless Chromium on `/play/`: the build text appears nowhere on the title screen, `#build-id` is gone, the Game Menu shows "Playing as guest · <build>", Options → Account has no build, and `/play/?nogl=1` shows the WebGL card with no build. No page errors.
 - Not checked: in a signed-in World 1 session and on real phones.
 
+## 2026-12-09 UTC — Published one-per-slot resources (#540)
+
+- Owner approved "Merge and publish". PR #540 squash-merged to `main` as `f87be420` after `test-and-build` and `verify` passed.
+- "Build and publish GitHub Pages" and "World 1 production verification" both succeeded for `f87be420`; gh-pages `version.json` reads `{"build":"f87be42"}`. No `server/` change, so no Render deploy.
+- Not checked: fetching the live `https://monstergate.online/version.json` from this container.
+
+## 2026-12-09 UTC — Logs, fish and ore: one per bag slot, 99 in the vault
+
+- Chopped logs, fish (raw, cooked and burnt) and mined ore, including coal, take one bag slot each. Arrows stay at 99. Bars, shafts, feathers, bones, potions and monster parts stay at 20 in the bag.
+- The storage vault already stacked every gathered good to 99. Depositing these resources still merges them up to 99 per vault slot. Withdrawing stops at free bag slots, one resource each.
+- Verification: `npm test` **1702/1702**, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move + chat, `/healthz`). Not checked in a signed-in browser session. Not deployed.
+- Critic: the latest failures are test greps that miss copy after it moves to another file. No third repeat of that on this task, so no rule change.
+
 ## 2026-12-09 UTC — Published "Enter the Gate" → title card (#537)
 
 - Owner approved "Publish". PR #537 squash-merged to `main` as `789cec2f` after `test-and-build`, `verify` and `verify-xp-persistence` passed.
@@ -3320,3 +3333,41 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Fix: `public/brand/og-monstergate.jpg` (1200x630, the owner's MONSTERGATE logo on black, fitted whole). index.html and play/index.html point og:image and twitter:image at it (new file name, so X and other crawlers fetch it again) and add og:image width, height and alt. `og-image.jpg` carries the same image for anything still linking it.
 - Verification: npm test 1701/1701; npm run build ok (dist has the file); smoke ok.
 - Not checked: the live link card. X, Facebook and similar sites keep their own saved copy of a page's preview for days, so a link already posted may keep the old card; a fresh post of the link, or a refresh through the platform's own tool, picks up the new one. Not checked from here (live domain blocked).
+
+## 2026-12-09 — Admin Traffic tab: visits, new and returning visitors, sources
+
+- Owner: "We need to make it so the admin dashboard shows all web activity visits new visits revisits all of this analytical data should be displayed on the admin dashboard".
+- Tracking (new): `src/site/visit.js` sends one beacon per page load from the landing page, the game page (/play/, but not the landing's embedded tour frame) and the password reset page. A random visitor id kept in localStorage tells new from returning visitors. A session id kept in sessionStorage ends after 30 idle minutes, which separates visits from page views. It sends the path, the referrer, the utm_source/ref tag, the language and the screen width. It never throws or delays the page, and skips automated browsers (navigator.webdriver).
+- Edge function `track` (new, verify_jwt false, publishable key): `_shared/visits.js` cleans the beacon, reads device/browser/system from the user agent, drops bots and link-preview fetchers, and keeps only the referrer's host. It inserts into `site_visits` with the service role. No IP address and no account id are stored.
+- Migration `20261209160000_site_visits.sql` adds:
+  - the table `site_visits`, with RLS on and no client grants;
+  - `site_analytics(p_days)`, which only service_role can execute. It returns: totals (page views, visits, unique, new, returning, return visits, bounces, active in the last 5 minutes, all-time visitors); new and returning visitors per UTC day; the top 10 pages, referrers, campaigns, devices, browsers, systems and languages; and the latest 50 page loads.
+- Admin: a new `analytics` op in the admin function (guild master only). The "Traffic" tab, with a Traffic card on the Dashboard, shows:
+  - a 1/7/30/90-day selector and seven KPI tiles;
+  - a stacked bar chart of new visitors (orange #e76624) over returning visitors (blue #338ced), with a legend, hover tooltips and a table view. The colours were checked with the dataviz validator on the #0e0d0f surface;
+  - top lists and a recent visits table.
+  It refreshes every minute while open.
+- Verification:
+  - npm test 1714/1714; npm run build ok; node server/scripts/smoke.mjs ok.
+  - Chromium screenshots of the tab with sample data at 1280 and 390 wide: agent-logs/traffic-shots/. Fixed a date label overlap, the chart width, and the phone table, which now scrolls sideways.
+- Not done yet: the migration and the `track` function are not deployed to Supabase, and the admin function is not redeployed (all to be done at publish). The SQL was not run against the database. A dry run inside a rolled-back block was attempted twice, and both times the approval was cut off by a session restart. There is no traffic data until it is deployed; earlier visits were never recorded.
+
+## 2026-12-09 UTC — Published: admin Traffic tab (#539) and the traffic function
+
+- Owner: "Merge and publish".
+- Database: the `site_visits` migration was first run against production inside a rolled-back block, which gave the expected totals. It was then applied (`site_visits` table and `site_analytics()`). Checked with the public key: reading the table gives "permission denied", and so does calling `site_analytics`.
+- `track` edge function v1 deployed (verify_jwt false). Live checks:
+  - no key: 401;
+  - bad ids: 204, nothing saved;
+  - a bot (no browser user agent): 204, nothing saved;
+  - the table still has 0 rows.
+- #539 squash-merged as 1c3a45c6 after test-and-build, verify and the XP save check passed. "Build and publish GitHub Pages" and "World 1 production verification" passed.
+- The admin function was NOT redeployed:
+  - The new "Deploy traffic functions" workflow failed because the repository has no `SUPABASE_ACCESS_TOKEN` secret ("Access token not provided"). See failures.md.
+  - Retyping the admin function's 80 KB of files into the deploy tool by hand is how `signup` went down earlier (failures.md 2026-12-09).
+  - So the Traffic data moved to its own small function, `traffic`, deployed as v1. It uses the same guild-master check and one-device seat as admin, and only the `analytics` op. The deployed files were read back from Supabase.
+  - Live checks: no access token gives 401 "Sign in again."; a bad token gives 401; any other op gives 400.
+  - The `analytics` op was removed from admin/index.ts, so the repo matches the deployed admin (v20). `src/admin/api.js` sends the Traffic call to `traffic`.
+  - The workflow now deploys `track` and `traffic`, and will only work once that secret is added.
+- Verification: npm test 1715/1715; npm run build ok; smoke ok.
+- Not checked: the Traffic tab signed in as the guild master on the live site (no account here; the live domain is blocked from this container); a real browser visit landing in `site_visits`.
