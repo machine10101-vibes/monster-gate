@@ -3284,3 +3284,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Text: "We accept crypto" is now "Crypto integrated" in the hero offer and the hero note, and the crypto section heading "We accept cryptocurrency" is now "Crypto integrated".
 - Phones (up to 520px): "Crypto integrated" and the four logos sit in the top right corner beside the title, Enter and Beta rows; the free Gate Pass offer sits under the Beta row. Under 380px wide, "Crypto integrated" goes on two lines so it clears the title. Tablets are unchanged. Desktop 1100–1399px: the offers moved to a strip just under the title, because the centred top-bar row ran into "Beta coming soon" (the new text is one character longer, and it was already tight). From 1400px: centred in the top bar, shifted 26px left with an 18px gap.
 - Verification: npm test 1701/1701; npm run build ok; node server/scripts/smoke.mjs ok. Chromium screenshots (agent-logs/landing-crypto-shots/): iPhone 13, iPhone SE, desktop 1280 and 1440. No overlaps.
+
+## 2026-12-09 — Browser icon under new file names: published
+
+- PR #535 squash-merged to main as 7b09e6b3 after test-and-build and verify passed (1701/1701 tests, build ok, smoke ok).
+- "Build and publish GitHub Pages" succeeded; gh-pages carries "Publish Monster Gate 7b09e6b3", has the 7 files in brand/dragon/, and its index.html links them.
+- Not checked: the live domain in a real browser (blocked from this container).
