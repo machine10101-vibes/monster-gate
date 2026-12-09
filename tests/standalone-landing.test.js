@@ -33,7 +33,8 @@ test('root is a standalone landing page; the game lives at /play/', () => {
   assert.match(landing, /OPEN BETA · JANUARY 1, 2027/);
   assert.match(game, /id="game"/);
   assert.match(game, /src="\/src\/main\.js"/);
-  assert.match(game, /id="btn-account-signin"/);
+  assert.doesNotMatch(game, /id="btn-account-signin"|id="btn-wallet"/);
+  assert.match(game, /id="btn-play"/);
   assert.match(game, /fetch\('\/version\.json\?t='/);
 });
 

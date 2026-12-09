@@ -62,10 +62,6 @@ export function landingCta(root = typeof document !== 'undefined' ? document : n
   if (pass) return pass;
   const create = visibleButton(root.querySelector('#btn-account-create'));
   if (create) return create;
-  const signin = visibleButton(root.querySelector('#btn-account-signin'));
-  if (signin) return signin;
-  const wallet = visibleButton(root.querySelector('#btn-wallet'));
-  if (wallet) return wallet;
   return visibleButton(root.querySelector('#account-choices .start'));
 }
 

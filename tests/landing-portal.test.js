@@ -129,8 +129,6 @@ function fakeRoot({ reduced = false, canvasCtx = fakeCtx() } = {}) {
       if (sel === '#btn-play') return play;
       if (sel === '#btn-start') return start;
       if (sel === '#btn-account-create') return create;
-      if (sel === '#btn-account-signin') return null;
-      if (sel === '#btn-wallet') return null;
       if (sel === '#account-choices .start') return create;
       if (sel.includes('mg-gatepass')) return null;
       return null;

@@ -201,3 +201,48 @@ test('the loading art comes from a finer build of the same Gate; the placed Gate
   assert.match(src, /const built = buildRuneGate\(spec\.detail\);/);
   assert.doesNotMatch(readFileSync(new URL('../src/world/world.js', import.meta.url), 'utf8'), /placeRuneGate\([^)]*detail/);
 });
+
+test('the first scene shows the whole Gate from open ground, not through the trees before it', () => {
+  const gate = SCENES[0];
+  assert.equal(gate.id, 'gate');
+  // Stood well back and up (the old view sat 22 m out and 2 m up, looking from the south through the woods)
+  // so the arch, the rift and its guards all fit; the phone stands further back still.
+  assert.ok(gate.cam.dist >= 26 && gate.cam.lift >= 4.5, JSON.stringify(gate.cam));
+  assert.ok(gate.cam.narrow > 1, 'a narrow screen stands further back');
+  assert.ok(gate.cam.yaw > 0.5 && gate.cam.yaw < 1.1, 'seen from the south-east, where the ground is open');
+  // The swing of the slow sway stays inside that open arc.
+  assert.ok(gate.cam.yaw - gate.cam.sway > 0.5 && gate.cam.yaw + gate.cam.sway < 1.2);
+});
+
+test('back from the game restarts the landing, so its own loader shows (never the game\'s loading screen)', () => {
+  const boot = read('src/site/boot.js');
+  assert.match(boot, /addEventListener\?\.\('pageshow', \(event\) => \{\s*if \(event\?\.persisted\)/);
+  // The tour frame inside a restored landing page must not reload itself and flash the game's loading screen.
+  assert.match(html, /addEventListener\('pageshow'[\s\S]*?embed=tour[\s\S]*?window\.parent !== window\) return;[\s\S]*?location\.reload\(\)/);
+  assert.ok(html.indexOf('embed=tour') < html.indexOf('location.reload()'));
+});
+
+test('the landing says it accepts crypto and flashes each coin\'s logo in turn', async () => {
+  const page = read('index.html');
+  const siteCss = read('src/site/site.css');
+  const { existsSync, statSync } = await import('node:fs');
+  // The coins the Gate Pass really takes (supabase/functions/_shared/payChains.js).
+  const chains = read('supabase/functions/_shared/payChains.js');
+  const coins = [['klv', 'Klever', 'KLV'], ['cro', 'Cronos', 'CRO'], ['sol', 'Solana', 'SOL'], ['dash', 'Dash', 'DASH']];
+  for (const [id, name, sym] of coins) {
+    assert.match(chains, new RegExp(`id: '${id}', symbol: '${sym}', name: '${name}'`));
+    assert.match(page, new RegExp(`<figure class="coin coin-${id}"><img src="\\./site/coin-${id}\\.webp"[^>]*><figcaption>${sym}</figcaption>`));
+    assert.match(page, new RegExp(`<li class="coin-${id}"><img src="\\./site/coin-${id}\\.webp"[^>]*><span>${name} <b>${sym}</b></span></li>`));
+    const file = new URL(`../public/site/coin-${id}.webp`, import.meta.url);
+    assert.ok(existsSync(file) && statSync(file).size < 20000, `coin-${id}.webp`);
+  }
+  assert.match(page, /<h2 id="crypto-title">We accept cryptocurrency<\/h2>/);
+  assert.match(page, /<a href="#crypto">We accept crypto: KLV · CRO · SOL · DASH<\/a>/);
+  assert.ok(page.indexOf('id="crypto"') > page.indexOf('id="pass"') && page.indexOf('id="crypto"') < page.indexOf('id="play"'));
+  // One at a time: the same 8 s loop, each coin starting 2 s after the one before, each lit for a quarter of it.
+  assert.match(siteCss, /\.coin-stage \.coin \{[\s\S]*?animation: coin-flash 8s ease-in-out infinite;/);
+  assert.match(siteCss, /\.coin-cro \{ animation-delay: -6s; \}[\s\S]*?\.coin-sol \{ animation-delay: -4s; \}[\s\S]*?\.coin-dash \{ animation-delay: -2s; \}/);
+  assert.match(siteCss, /@keyframes coin-flash \{[\s\S]*?22% \{ opacity: 1;[\s\S]*?25% \{ opacity: 0;[\s\S]*?100% \{ opacity: 0;/);
+  // Reduced motion: no flashing, the full list stays.
+  assert.match(siteCss, /prefers-reduced-motion: reduce\) \{\s*\.coin-stage \{ display: none; \}/);
+});

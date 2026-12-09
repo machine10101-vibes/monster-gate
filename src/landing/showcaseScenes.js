@@ -12,7 +12,9 @@ export const SCENES = [
     text: 'A red rift stands north of Oakhollow, and everything on the far side wants out. Hunters hold the line.',
     points: ['One shared online world', 'Up to 40 hunters at once', 'Plays in your browser, phone or desktop'],
     action: 'Open the Gate',
-    cam: { clear: 1, spread: 0.45, narrow: 1.3, x: 72, z: 40, yaw: 0.3, pitch: 0.24, dist: 22, lift: 2.2, sway: 0.3 }, hour: 19.4,
+    // From the south-east, a little higher and well back, so the whole Gate stands clear of the trees that crowd
+    // the road in front of it (the old view looked straight through them from the south).
+    cam: { narrow: 1.22, x: 72, z: 35, yaw: 0.8, pitch: 0.3, dist: 28, lift: 5.5, sway: 0.16 }, hour: 19.4,
   },
   {
     id: 'hunt', rail: 'Classes', kicker: 'Four ways to fight',
