@@ -409,6 +409,13 @@ export class Player {
   hurt(dmg, fromX, fromZ, knock = 4) {
     if (this.dead || this.invuln > 0 || this.state === 'roll') return false;
     const g = this.game;
+    // Silver and gold upgrades on the armor worn: 1% a step that the blow misses outright (World 1 rolls its own).
+    const evade = g.progress?.gearBonus?.evade || 0;
+    if (evade > 0 && Math.random() < evade) {
+      this.invuln = 0.2;
+      g.hud?.floatText?.(...g.screenOf(this.pos.x, this.pos.y + 1.9, this.pos.z), 'Evaded', 'gold');
+      return false;
+    }
     const dx = this.pos.x - fromX;
     const dz = this.pos.z - fromZ;
     const d = Math.hypot(dx, dz) || 1;

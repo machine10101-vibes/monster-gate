@@ -3475,6 +3475,44 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - #510, #506, #505, #502, #501, #476, #474, #462, #460, #459: conflicts in game code with newer work on main (src/main.js, server/world.js, index.html, admin, hud). Some may already be covered: #502 by the landing High-quality work, #505 by #537.
   - #251, #144, #131, #110, #108, #107, #104, #101, #100, #60, #21: Nov PRs whose conflicts span much of the codebase; most of their features are already in main in newer form.
 
+## 2026-12-09 UTC — Silver and gold: deposits, bars and gear upgrades
+- Owner's request: two new metals. Every ore rock above copper has a 2% chance to grow back as a silver deposit and a 1% chance to grow back as a gold deposit. Silver and gold hold value and trade, and upgrade weapons and armor. Both are in the smithy and the forge.
+- Owner's choices:
+  - Silver needs Mining 20, gold Mining 40.
+  - Upgrades go to +3. +1 and +2 cost silver, +3 costs gold.
+  - Each weapon step adds 0.5% crit. Each armor step adds 1% evade.
+  - Upgrades only for now: no new forge recipes.
+- Data: new `src/data/preciousMetals.js`, wired into the rock, goods, bag order and smelting tables and the mining/smithing unlock lists.
+  - Silver ore sells for 60, its bar for 100. Gold ore sells for 150, its bar for 250.
+  - Smelting takes one ore per bar, at Smithing 20 for silver and 40 for gold.
+  - The Exchange already accepts every good, so the new ores and bars can be traded.
+- World 1 (server/world.js `tick`): when a mined rock above copper respawns, the server rolls once (`rollDepositType`). That covers iron, mithril, adamite, titanium, platinum, rune and dragonite. Coal and copper never turn.
+  - A deposit keeps its rock's respawn time. Once mined, it re-rolls from the rock's own ore.
+  - Nodes now carry `home`, the rock's own ore (server/content.js, server/protocol.js `nodeView`).
+  - The client redraws the rock when `type` changes (`retypeRock` in src/world/gatherSite.js, called from src/net/mmo.js), so every player sees the same deposit.
+- Upgrades:
+  - Save data: `data.upgrades` in progress.js, cleaned on load. An upgrade is lost if its piece leaves the bag.
+  - Effect: `gearBonus` gets the weapon's crit and `evade` from the armor worn.
+  - Forge: a new **Upgrade** tab, and an Upgrade button on owned pieces.
+  - Bag: names show "+N", and stats show the crit or evade bonus.
+- Evade:
+  - On World 1, `hurtByMonster` reads the upgrades from the account save the same way it reads the worn armor. An evaded blow sends `monster_hit` with `evaded: true` and `damage: 0`, and the client shows "Evaded".
+  - Off World 1, `Player.hurt` rolls it.
+  - PvP does not evade.
+- Tests:
+  - New: `tests/precious-metals.test.js` (6) and `server/tests/precious-deposits.test.js` (2).
+  - Updated: three older tests that assumed every rock is placed in the world, and the forge category list.
+- Verification:
+  - `npm test` (tests + server tests): 1727 passed and 3 failed on the first run; after the test updates, 1730/1730 (see failures.md).
+  - `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+  - After merging main (admin resource spawn points): silver and gold cannot be placed from the admin map, and admin-placed ores above copper can still turn. Full suite 1743/1743, build ok, smoke ok.
+  - Persistence was not run: no persistence or schema change, since upgrades ride in the existing roster hunt blob.
+- Browser check (Chromium, swiftshader, local guest hunt):
+  - Two iron rocks were turned into gold and silver deposits; the gold rock shows gold crystals, and the label reads "Silver deposit".
+  - The forge Upgrade tab listed an iron sword and platebody. Upgrading the sword to +3 spent 3 silver bars and 1 gold bar and shows "+1.5% crit".
+  - The smithy lists the silver and gold ores and bars. No page errors.
+- Server changed (server/world.js, content.js, protocol.js), so World 1 needs a Render deploy after merge.
+
 ## 2026-12-09 UTC — Publish: admin resource spawn points + Deepwell ore (PR #547)
 - Owner: "Merge and publish".
 - Merged `origin/main` (20 commits) into the branch. Only the agent logs conflicted, and both sides were kept. On the merged code: `npm test` 1734/1734, `cd server && npm test` 206/206, build ok, smoke ok, quest-check exit 0.

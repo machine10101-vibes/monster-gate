@@ -14,7 +14,8 @@ const title = (id) => id.charAt(0).toUpperCase() + id.slice(1).replace(/_/g, ' '
 
 /** Every ore that can be mined, by Mining level. */
 export function oreChoices() {
-  return Object.entries(ROCKS).filter(([, r]) => r.ore).sort((a, b) => (a[1].level || 0) - (b[1].level || 0)).map(([id, r]) => ({ id, name: `${r.name || title(id)} (Mining ${r.level || 1})` }));
+  // Silver and gold deposits only grow from a mined rock above copper, so they are not offered here.
+  return Object.entries(ROCKS).filter(([, r]) => r.ore && !r.precious).sort((a, b) => (a[1].level || 0) - (b[1].level || 0)).map(([id, r]) => ({ id, name: `${r.name || title(id)} (Mining ${r.level || 1})` }));
 }
 
 /** Every tree that can be cut, by Woodcutting level. */

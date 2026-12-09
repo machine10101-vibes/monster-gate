@@ -113,7 +113,7 @@ export const NODE_RESPAWN = {
   // Every ore waits as long as its rock says (src/data/metals.js): the higher the ore, the longer, the same on
   // every screen. Copper 11 s up to dragonite 3-5 min (NODE_RESPAWN_MAX).
   tin: 11,
-  ...Object.fromEntries(Object.values(ROCKS).map((r) => [r.id, r.respawn])),
+  ...Object.fromEntries(Object.values(ROCKS).filter((r) => r.respawn).map((r) => [r.id, r.respawn])),
   birch: 9, oak: 15, maple: 24,
   // Every other tree type respawns on its own timer (TREES[type].respawn); see treeRespawn below.
   shrimp: 8, trout: 8, pikeminnow: 10, salmon: 10, pike: 12, tuna: 15,
@@ -453,6 +453,8 @@ function node(id, kind, type, x, z, y, zone, respawn) {
     id, kind, type, x, z, y: y ?? 2, zone,
     ready: true, respawn: respawn ?? NODE_RESPAWN[type] ?? 12, respawnAt: 0,
     ...(NODE_RESPAWN_MAX[type] ? { respawnMax: NODE_RESPAWN_MAX[type] } : {}),
+    // A rock's own ore. Its `type` can turn to silver or gold when it grows back (server/world.js tick).
+    ...(kind === 'mine' ? { home: type } : {}),
   };
 }
 
@@ -582,7 +584,8 @@ export function resourceNode(row) {
   if (!row || typeof row.id !== 'string' || !row.id.startsWith('res_')) return null;
   const zone = zoneAt(row.x, row.z);
   if (row.kind === 'ore') {
-    if (!ROCKS[row.type]?.ore) return null;
+    // Silver and gold deposits are never placed: World 1 grows them from a mined rock above copper.
+    if (!ROCKS[row.type]?.ore || ROCKS[row.type].precious) return null;
     return { ...node(row.id, 'mine', row.type, row.x, row.z, row.y ?? 2, zone, NODE_RESPAWN[row.type]), custom: true };
   }
   if (row.kind === 'tree') {

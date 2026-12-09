@@ -519,7 +519,7 @@ export class Gathering {
     this.showGot('mine', n, g.player, added ? rock.ore : null);
     g.shake(0.14);
     n.ready = false;
-    n.respawnT = rock.respawn;
+    n.respawnT = rock.respawn || ROCKS[n.home]?.respawn || 12;
     n.full.visible = false;
     n.dead.visible = true;
     g.bagDirty = true;

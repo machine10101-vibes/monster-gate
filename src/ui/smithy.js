@@ -1,10 +1,11 @@
 import { GOODS, SHAFT_FROM_LOG, SHAFT_IDS, SHAFT_LOGS, SHAFTS_PER_LOG, SMELTS } from '../data/gathering.js';
 import { METALS } from '../data/metals.js';
+import { PRECIOUS_LIST } from '../data/preciousMetals.js';
 import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
 import { smithingDurationMs, startSmithingQueue } from './smithingQueue.js';
 import { button, el, esc, goodChip, reqPill } from './craft.js';
 
-const STOCK = [...METALS.filter((m) => m.ore).map((m) => m.oreId), 'coal', ...METALS.map((m) => m.barId)];
+const STOCK = [...METALS.filter((m) => m.ore).map((m) => m.oreId), 'coal', ...PRECIOUS_LIST.map((p) => p.ore), ...METALS.map((m) => m.barId), ...PRECIOUS_LIST.map((p) => p.bar)];
 
 /** Ore and coal become bars here. Each recipe wants a Smithing level. */
 export function mountSmithy(body, game) {
@@ -48,7 +49,7 @@ export function mountSmithy(body, game) {
     if (!pick || !SMELTS[pick]) pick = (recs.find((r) => pr.smeltCan(r.id) > 0) || recs.find((r) => pr.level('smithing') >= r.level) || recs[0]).id;
     const rec = SMELTS[pick];
     const root = el('div', 'cf cf-smelt');
-    root.appendChild(el('div', 'cf-head', `<div><b>The Smithy</b><span>Pick a metal to smelt its ore into bars. Steel is iron ore plus coal. Each metal opens at its own Smithing level.</span></div><div class="cf-lvl"><small>Smithing</small><b>${lvl}</b></div>`));
+    root.appendChild(el('div', 'cf-head', `<div><b>The Smithy</b><span>Pick a metal to smelt its ore into bars. Steel is iron ore plus coal; silver and gold bars upgrade weapons and armor at the forge. Each metal opens at its own Smithing level.</span></div><div class="cf-lvl"><small>Smithing</small><b>${lvl}</b></div>`));
 
     const stock = el('div', 'cf-stock');
     for (const id of STOCK) stock.appendChild(goodChip(id, { have: pr.good(id) }));

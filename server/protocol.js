@@ -350,6 +350,8 @@ export function nodeView(n) {
     zone: n.zone,
     ready: !!n.ready,
     respawnAt: n.respawnAt || 0,
+    // An ore rock's own ore: `type` is silver or gold while it is a precious deposit.
+    ...(n.home ? { home: n.home } : {}),
   };
 }
 
