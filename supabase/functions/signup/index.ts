@@ -2,7 +2,7 @@ import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { CORS_HEADERS } from "../_shared/cors.js";
 import { isDbTimeout, withDbTimeout } from "../_shared/dbTimeout.js";
-import { sendWelcomeEmail } from "../_shared/welcomeEmail.js";
+import { grantWelcomePass, sendWelcomeEmail } from "../_shared/welcomeEmail.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -46,9 +46,14 @@ export default {
       body: JSON.stringify({ email, password, email_confirm: true }),
     }));
     if (res.ok) {
+      const user = await res.json().catch(() => ({})) as { id?: string };
+      // The free 10-day Gate Pass: attached now, switched on at launch by the database.
+      const pass = await grantWelcomePass(user.id, { url, serviceKey: key });
+      if (!pass) console.warn("welcome pass was not granted");
       const send = sendWelcomeEmail(email, {
         apiKey: Deno.env.get("RESEND_API_KEY"),
         from: Deno.env.get("WELCOME_FROM") || undefined,
+        pass,
       }).then((result) => {
         if (result === "failed") console.warn("welcome email was not sent");
       });

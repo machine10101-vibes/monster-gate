@@ -77,12 +77,12 @@ test('subject and body length rules match the SQL caps', () => {
   assert.equal(clampLimit(-3), 1);
 });
 
-test('the support migration is later than every existing migration and has the required tables', () => {
+test('the support migration runs after the save-history migration and has the required tables', () => {
   const names = readdirSync(new URL('../supabase/migrations', import.meta.url))
     .filter((name) => name.endsWith('.sql'))
     .sort();
-  assert.equal(names.at(-1), '20261208130000_support_tickets.sql');
-  assert.ok(names.at(-1) > '20261208120000_save_history_retention_and_rate_limit.sql');
+  assert.ok(names.includes('20261208130000_support_tickets.sql'));
+  assert.ok(names.indexOf('20261208130000_support_tickets.sql') > names.indexOf('20261208120000_save_history_retention_and_rate_limit.sql'));
   assert.ok(!names.includes('20261208120000_support_tickets.sql'));
   assert.match(sql, /create table public\.support_staff/);
   assert.match(sql, /role in \('agent', 'admin'\)/);

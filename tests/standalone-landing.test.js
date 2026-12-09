@@ -10,7 +10,7 @@ import {
   shouldForwardRootToPlay,
 } from '../src/site/forward.js';
 import { createAccount, isValidEmail, mountSignup } from '../src/site/signup.js';
-import { sendWelcomeEmail, welcomeHtml, welcomeText, WELCOME_SUBJECT } from '../supabase/functions/_shared/welcomeEmail.js';
+import { grantWelcomePass, passLine, sendWelcomeEmail, welcomeHtml, welcomeText, WELCOME_SUBJECT } from '../supabase/functions/_shared/welcomeEmail.js';
 
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
@@ -45,7 +45,7 @@ test('approved copy, countdown, and Play target', () => {
   const landing = src('../index.html');
   assert.doesNotMatch(landing, /up to 40 hunters at once/);
   assert.match(landing, /<h2>Create your account today<\/h2>/);
-  assert.match(landing, /Be ready for launch\. Make your hunter account now and step through the Gate on January 1, 2027\./);
+  assert.match(landing, /Be ready for launch\. Make your hunter account now and get a free 10-day Gate Pass that switches on when the Gate opens on January 1, 2027\./);
   assert.match(landing, /href="#join">Create your account</);
   assert.doesNotMatch(landing, /waitlist/i);
   assert.match(landing, /© 2026–2027 Monster Gate/);
@@ -216,4 +216,39 @@ test('landing account form wears the game\'s sign-in panel', () => {
     assert.equal(a, b, ours);
   }
   assert.doesNotMatch(css, /^(html|body)\b/m);
+});
+
+test('every new account gets a free 10-day Gate Pass that switches on at launch', async () => {
+  const sql = src('../supabase/migrations/20261209120000_welcome_passes.sql');
+  assert.match(sql, /timestamptz '2027-01-01 08:00:00\+00'/);
+  assert.match(sql, /v_starts timestamptz := greatest\(now\(\), public\.welcome_pass_launch\(\)\)/);
+  assert.match(sql, /expires_at = greatest\(public\.memberships\.expires_at, now\(\)\) \+ interval '10 days'/);
+  assert.match(sql, /on conflict \(user_id\) do nothing/);
+  assert.match(sql, /revoke all on function public\.grant_welcome_pass\(uuid\) from public, anon, authenticated;/);
+  assert.match(sql, /revoke all on public\.welcome_passes from anon, authenticated;/);
+  assert.match(sql, /'activate-welcome-passes',\s*'\*\/10 \* \* \* \*'/);
+  const fn = src('../supabase/functions/signup/index.ts');
+  assert.ok(fn.indexOf('grantWelcomePass(user.id') > fn.indexOf('if (res.ok) {'));
+  assert.ok(fn.indexOf('grantWelcomePass(user.id') < fn.indexOf('sendWelcomeEmail(email'));
+
+  let call = null;
+  const fetchFn = async (url, init) => { call = { url, body: JSON.parse(init.body), auth: init.headers.authorization }; return { ok: true, json: async () => ({ ok: true, active: false, starts_at: '2027-01-01T08:00:00+00:00', expires_at: null }) }; };
+  const pass = await grantWelcomePass('u-1', { url: 'https://p.supabase.co', serviceKey: 'svc', fetchFn });
+  assert.equal(call.url, 'https://p.supabase.co/rest/v1/rpc/grant_welcome_pass');
+  assert.deepEqual(call.body, { p_user_id: 'u-1' });
+  assert.equal(pass.active, false);
+  assert.equal(await grantWelcomePass('', { url: 'x', serviceKey: 'y', fetchFn }), null);
+  assert.equal(await grantWelcomePass('u', { url: 'x', serviceKey: 'y', fetchFn: async () => ({ ok: false }) }), null);
+  assert.equal(await grantWelcomePass('u', { url: 'x', serviceKey: 'y', fetchFn: async () => { throw new Error('down'); } }), null);
+
+  assert.match(passLine(pass), /switches on by itself when the Gate opens on January 1, 2027/);
+  assert.match(passLine({ ok: true, active: true, expires_at: '2027-02-10T20:00:00Z' }), /active now, until February 10, 2027/);
+  assert.equal(passLine(null), '');
+  assert.match(welcomeText(pass), /free 10-day Gate Pass/);
+  assert.doesNotMatch(welcomeText(null), /Gate Pass/);
+  assert.match(welcomeHtml(pass), /FREE 10-DAY GATE PASS/);
+  assert.match(WELCOME_SUBJECT, /10-day Gate Pass/);
+  let sent = null;
+  await sendWelcomeEmail('a@b.co', { apiKey: 'k', pass, fetchFn: async (u, init) => { sent = JSON.parse(init.body); return { ok: true }; } });
+  assert.match(sent.text, /free 10-day Gate Pass is already on your account/);
 });
