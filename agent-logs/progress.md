@@ -3552,6 +3552,14 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - then "Shaping the land" … "Painting the final touches" 85%, "Waking the villagers" 95%, ready at 52 s;
     - no 100% before ready, never backwards, and the intro clip request was aborted.
 
+## 2026-12-09 UTC — Publish: silver and gold (PR #548)
+- Owner: "Merge and publish".
+- Main had moved again (landing fixes #549 and #550), so it was merged into the branch. Only the agent logs conflicted, and both sides were kept. On the merged code: full suite 1746/1746, build ok, smoke ok. CI `test-and-build` and `verify` passed.
+- PR #548 was squash-merged into main as 38eeb5ed.
+- Site: "Build and publish GitHub Pages" succeeded, and gh-pages version.json reads build 38eeb5e. "World 1 production verification" passed, including the persistence tests.
+- World 1 server: Render deploy dep-dccnnnsipgvc73etcmsg on 38eeb5ed went live at 16:05 UTC.
+- Not checked in production: no live player has yet mined a silver or gold deposit or evaded a blow with upgraded armor. The deposit roll and evade are covered by server tests only.
+
 ## 2026-12-09 — Landing: black square flashes, root cause and permanent fix
 
 - Owner: "I'm getting black square flashes on the landing page again ... figure out why this is happening and permanently fix it".
