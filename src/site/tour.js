@@ -6,7 +6,7 @@
  */
 
 export const TOUR_SRC = '/play/?embed=tour';
-export const TOUR_TIMEOUT_MS = 70000;
+export const TOUR_TIMEOUT_MS = 100000;
 
 /** Whether this visitor should be handed the heavy frame at all. */
 export function canShowTour({ reducedMotion = false, lowEnd = false, navigator: nav = globalThis.navigator } = {}) {
@@ -19,7 +19,8 @@ export function canShowTour({ reducedMotion = false, lowEnd = false, navigator: 
 
 /**
  * Frame the tour in the hero. Returns { frame, stop } or null when there is nothing to mount on.
- * The frame stays invisible until it says it is ready, so the poster shows through while it loads.
+ * The frame stays invisible until it says it is ready; meanwhile the poster shows with an "Opening the Gate"
+ * loader, fed by the game's own load progress, so a visitor sees the new page is on its way.
  */
 export function mountTour(root, { win = globalThis.window, onLive, onGone, timeoutMs = TOUR_TIMEOUT_MS } = {}) {
   const hero = root?.getElementById?.('hero');
@@ -36,6 +37,15 @@ export function mountTour(root, { win = globalThis.window, onLive, onGone, timeo
   let timer = null;
   let io = null;
 
+  const loader = root.createElement('div');
+  loader.className = 'hero-tour-load';
+  loader.setAttribute('role', 'status');
+  loader.innerHTML = '<b>Opening the Gate</b><i><u></u></i><small>Loading the 3D tour</small>';
+  const fill = loader.querySelector('u');
+  const setFill = (p) => { if (fill) fill.style.width = `${Math.round(Math.max(0.04, Math.min(1, p)) * 100)}%`; };
+  setFill(0.04);
+  hero.classList.add('tour-loading');
+
   const gone = () => {
     if (done) return;
     done = true;
@@ -43,7 +53,8 @@ export function mountTour(root, { win = globalThis.window, onLive, onGone, timeo
     io?.disconnect?.();
     win.removeEventListener('message', onMessage);
     frame.remove();
-    hero.classList.remove('has-tour');
+    loader.remove();
+    hero.classList.remove('has-tour', 'tour-loading');
     onGone?.();
   };
   const onMessage = (e) => {
@@ -52,8 +63,11 @@ export function mountTour(root, { win = globalThis.window, onLive, onGone, timeo
       clearTimeout(timer);
       frame.classList.add('is-ready');
       hero.classList.add('has-tour');
+      hero.classList.remove('tour-loading');
+      setTimeout(() => loader.remove(), 900);
       onLive?.();
-    } else if (e.data?.type === 'mg-tour-failed') gone();
+    } else if (e.data?.type === 'mg-tour-progress') setFill(Number(e.data.p) || 0);
+    else if (e.data?.type === 'mg-tour-failed') gone();
   };
   win.addEventListener('message', onMessage);
   timer = setTimeout(gone, timeoutMs);
@@ -71,5 +85,6 @@ export function mountTour(root, { win = globalThis.window, onLive, onGone, timeo
 
   frame.src = TOUR_SRC;
   stage.appendChild(frame);
+  stage.appendChild(loader);
   return { frame, stop: gone };
 }

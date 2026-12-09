@@ -3082,3 +3082,15 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Browser (Chromium, software GL, vite dev): `/` at 1440x900 and 390x844: frame appears after load, becomes ready, tour visible, Enter -> `/play/?signin=1`; `/play/?signin=1` direct: sign-in panel open, no tour; 0 page errors. Seven scenes were checked earlier at desktop size.
   - Bug found and fixed in review: a CSS cleanup matched the wrong selector and cut the tour's styles; restored.
 - Not checked: real-GPU frame rate; the iframe on a real phone; Safari/Firefox.
+- Published 2026-12-09 (earlier note, added on a new branch because the first branch could not be reset):
+  - PR #512 squash-merged as 9435141c after CI passed (test-and-build, verify, verify-xp-persistence).
+  - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on 9435141c; gh-pages `version.json` reports build 9435141.
+  - No server code changed, so no Render deploy.
+
+## 2026-12-09 UTC — Follow-up: the owner did not see the new landing page after publish
+- Report: monstergate.online did not show the tour after #512.
+- Checked: gh-pages was at 9435141 (deployed). A local production build served with `vite preview` shows the tour on `/` (frame appears, becomes ready, Enter -> `/play/?signin=1`), so the code works. Could not load the live domain from this sandbox (proxy blocks it).
+- Likely causes (not confirmed on the live site): (1) the tour was only started after the old giant gate had loaded and the page went idle, then stayed invisible until the whole game finished loading, with nothing on screen saying it was coming, so a visitor saw the old gate; (2) GitHub Pages serves the old root page from its CDN for up to ~10 minutes after a deploy (a hard refresh fixes it).
+- Fix: the tour frame now starts at once, the old gate no longer loads while the tour does, and the poster shows an "Opening the Gate" loader fed by the game's real load progress. The old gate is brought up only if the tour fails or does not become ready within 100 s. Reduced-motion, low-end and data-saver visitors still get the poster and gate.
+- Verification: 1670 tests pass, build ok; production build in Chromium: loader visible at 3 s with progress, tour ready and loader gone, 0 page errors.
+- Not checked: the live domain, real-GPU speed, real phones.

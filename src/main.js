@@ -654,7 +654,12 @@ class Game {
   async load() {
     const fill = document.getElementById('load-fill');
     const text = document.getElementById('load-text');
+    const embedTour = Showcase.embedded();
     const progress = (p, t) => {
+      // On the landing page's frame the parent draws the loader.
+      if (embedTour) {
+        try { window.parent.postMessage({ type: 'mg-tour-progress', p }, location.origin); } catch { /* standalone */ }
+      }
       if (loadingScreen) loadingScreen.setProgress(p, t);
       else {
         if (fill) fill.style.width = Math.round(p * 100) + '%';

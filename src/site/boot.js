@@ -21,24 +21,6 @@ function paintPoster(stage) {
   if (canvas) canvas.hidden = true;
 }
 
-/**
- * Once the page has settled, frame the 3D tour over the hero. When it reports ready the giant gate behind it
- * is stopped (one world drawing at a time); if it never does, the gate stays.
- */
-function startTour(root, deps, hero) {
-  const win = deps.window || (typeof window !== 'undefined' ? window : null);
-  if (deps.tour === false || !win) return;
-  const reduced = deps.reducedMotion ?? prefersReducedMotion(deps.matchMedia || globalThis.matchMedia);
-  const lowEnd = deps.lowEnd ?? isLowEndDevice(deps.navigator);
-  if (!canShowTour({ reducedMotion: reduced, lowEnd, navigator: deps.navigator })) return;
-  const go = () => {
-    mountTour(root, { win, onLive: () => hero?.stop?.() });
-  };
-  const later = () => (win.requestIdleCallback ? win.requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 1500));
-  if (root.readyState === 'complete') later();
-  else win.addEventListener('load', later, { once: true });
-}
-
 export async function bootLanding(root = typeof document !== 'undefined' ? document : null, deps = {}) {
   if (forwardRootToPlay(deps.location || (typeof location !== 'undefined' ? location : null))) {
     return { forwarded: true };
@@ -65,27 +47,40 @@ export async function bootLanding(root = typeof document !== 'undefined' ? docum
     return { forwarded: false, usingPoster: true };
   }
 
-  try {
-    const { mountHero3d } = await import('./hero3d.js');
-    const coarse = !!(deps.matchMedia || globalThis.matchMedia)?.('(pointer: coarse), (max-width: 700px)')?.matches;
-    if (canvas) canvas.hidden = false;
-    const hero = mountHero3d(canvas, {
-      coarse,
-      target: deps.window || (typeof window !== 'undefined' ? window : null),
-      widthFn: () => stage.clientWidth,
-      heightFn: () => stage.clientHeight,
-    });
-    if (!hero?.ok) {
+  // The 3D tour is the hero: start it at once, with a loader over the poster, and bring up the giant gate only
+  // if the tour cannot run. (One world draws at a time.)
+  const win = deps.window || (typeof window !== 'undefined' ? window : null);
+  if (deps.tour !== false && win && canShowTour({ reducedMotion: reduced, lowEnd, navigator: deps.navigator })) {
+    const tour = mountTour(root, { win, onGone: () => { void startGate(); } });
+    if (tour) {
+      paintPoster(stage);
+      return { forwarded: false, usingPoster: true, tour: true };
+    }
+  }
+  return startGate();
+
+  async function startGate() {
+    try {
+      const { mountHero3d } = await import('./hero3d.js');
+      const coarse = !!(deps.matchMedia || globalThis.matchMedia)?.('(pointer: coarse), (max-width: 700px)')?.matches;
+      if (canvas) canvas.hidden = false;
+      const hero = mountHero3d(canvas, {
+        coarse,
+        target: deps.window || (typeof window !== 'undefined' ? window : null),
+        widthFn: () => stage.clientWidth,
+        heightFn: () => stage.clientHeight,
+      });
+      if (!hero?.ok) {
+        paintPoster(stage);
+        return { forwarded: false, usingPoster: true };
+      }
+      stage.classList.add('is-live');
+      stage.classList.remove('is-poster');
+      return { forwarded: false, usingPoster: false, stop: hero.stop };
+    } catch {
       paintPoster(stage);
       return { forwarded: false, usingPoster: true };
     }
-    stage.classList.add('is-live');
-    stage.classList.remove('is-poster');
-    startTour(root, deps, hero);
-    return { forwarded: false, usingPoster: false, stop: hero.stop };
-  } catch {
-    paintPoster(stage);
-    return { forwarded: false, usingPoster: true };
   }
 }
 
