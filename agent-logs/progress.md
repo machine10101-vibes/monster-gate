@@ -3551,3 +3551,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - bar at 8 → 15% while downloading;
     - then "Shaping the land" … "Painting the final touches" 85%, "Waking the villagers" 95%, ready at 52 s;
     - no 100% before ready, never backwards, and the intro clip request was aborted.
+
+## 2026-12-09 — Landing: black square flashes, root cause and permanent fix
+
+- Owner: "I'm getting black square flashes on the landing page again ... figure out why this is happening and permanently fix it".
+- The earlier fix (#534) was a guess, never reproduced: it turned the glow off on phones on the theory of a lost WebGL context. The squares continued.
+- Root cause, reproduced: the tour's glow (UnrealBloomPass) blurs the picture over smaller and smaller levels. A single NaN or infinite pixel from any shader spreads through those levels: on a GPU it shows as black squares (one per blur level), and in Chromium/SwiftShader here it turned the whole frame black. Proof (scratch script): a 0.01-unit quad writing NaN made 518,400 of 518,400 pixels black without the fix; with the fix only the quad's own ~25 pixels were dark and the tour drew normally.
+- Where the NaN came from: GLSL pow() of a slightly negative number is NaN on real GPUs. The spell/weapon trail strip (`1.0 - abs(vS)`, vS can interpolate a hair past 1) and the shield dome fresnel (`1.0 - abs(dot(...))`, a hair past 1) both did this, with additive blending, in the tour's fight scenes. SwiftShader interpolates exactly, so the 90 s screencast and the float-target scan here showed no flash.
+- Fix: (1) every GLSL pow() base is now clamped (vfx strip and dome, vfx edge, voyage sea, Quagmaw den sparks, Budge Nest sea, sky); (2) `showcasePost.js` adds a clean pass between the scene and the bloom that turns any NaN/infinite/negative pixel black on its own and caps brightness at 32, so no future shader can make squares; (3) `tests/glow-nan-guard.test.js` fails on any new unguarded GLSL pow() and checks the clean pass sits before the bloom.
+- Verification: npm test 1725/1725; npm run build ok; node server/scripts/smoke.mjs ok; the NaN proof before/after above. `npm run test:shaders` could not run (no puppeteer-core / Chrome in this container); the edited sky and the clean pass compiled and drew in the tour during the proof run.
+- Not checked: the owner's own device. The cause is device-independent (any GPU with the glow on), so desktop browsers were the ones affected; phones already had the glow off.

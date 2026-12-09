@@ -404,7 +404,7 @@ export function buildBudgeNest(world) {
         vec3 shade = vec3(0.62, 0.7, 0.84);
         vec3 bright = vec3(0.98, 0.99, 1.0);
         vec3 col = mix(shade, bright, lit);
-        col += vec3(1.0, 0.92, 0.78) * pow(lit, 6.0) * 0.12;
+        col += vec3(1.0, 0.92, 0.78) * pow(max(lit, 0.0), 6.0) * 0.12;
         // Fade toward the sky colour far away so the sea meets the horizon.
         float far = smoothstep(120.0, 320.0, length(vW.xz - vec2(${(OX + W / 2).toFixed(1)}, ${(OZ + D / 2).toFixed(1)})));
         col = mix(col, vec3(0.78, 0.86, 0.96), far);
