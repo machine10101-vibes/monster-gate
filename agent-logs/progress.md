@@ -1,5 +1,15 @@
 # Development loop progress
 
+## 2026-12-09 UTC — Far Milestones and class roads across both continents
+
+- Task: review class quests and general quests so the hunt stays interactive and leads players across Noreldin and Casindora.
+- Finding: the ten acts already cross both continents and the dens. Thirty-four lived-in places (farm towns, river banks, Southford, the Elderwood, the ash camps, the dwarf skirt, the western elves, the east coast, the ice and the mesa) were never a journal pin. From level 30 the four class lines repeated the same desert, ice, sewer and Durnhal corridor.
+- Added `src/data/roadQuests.js`, series **The Far Milestones** (8 general quests, levels 8–68, chained off `mark`). Mira pins those blank places in walking order. Four of the quests ask the hunter to choose. The ten acts are unchanged (still 100 quests). The closing of the Gate does not require this line.
+- Added one quest per class at level 72 in `src/data/classLate/farRoads.js`, inserted before each class's great hunt: **The Far Posts** (warrior), **The Unwalked Edge** (ranger), **Three Heats** (mage), **The Far Watches** (paladin). Each walks Noreldin and Casindora and ends on a choice. Each class chain is now 18 quests.
+- Verification: `npm test` **1715/1715**. `npm run build` ok. `node server/scripts/smoke.mjs` ok (two clients, move + chat, `/healthz`).
+- Not checked: walking the new roads in the 3D client. The journal simulation in `tests/quest-integrity.test.js` starts, steps and completes every new quest for all four classes. Not deployed.
+- Critic: no new failure pattern. No rule change.
+
 ## 2026-12-09 UTC — Published "Enter the Gate" → title card (#537)
 
 - Owner approved "Publish". PR #537 squash-merged to `main` as `789cec2f` after `test-and-build`, `verify` and `verify-xp-persistence` passed.

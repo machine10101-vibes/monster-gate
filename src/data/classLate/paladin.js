@@ -229,7 +229,7 @@ export const PALADIN_LATE = [
   },
   {
     id: 'paladin-relief', name: 'Stood Down', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 3, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-bones'], minLevel: 74, level: 78, size: 3,
+    points: 3, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-far-watches'], minLevel: 74, level: 78, size: 3,
     blurb: 'Dawnspire was a garrison once. Nobody ever stood it down. Ser Aldous has kept the order for that in a drawer his whole life, waiting for someone fit to deliver it.',
     opening: 'I came home as the Moonwell told me to. Ser Aldous was not at his post. He was sitting on the step with his boots off, which I had never seen, holding a page so old it had gone the colour of tea.',
     steps: [

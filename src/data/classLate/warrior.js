@@ -236,7 +236,7 @@ export const WARRIOR_LATE = [
   },
   {
     id: 'warrior-unbreakable', name: 'The Unbreakable', series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
-    points: 3, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-two-axes'], minLevel: 74, level: 78, size: 3,
+    points: 3, giver: 'Brannoc Ironvow', giverNpc: 'gtr_warrior', requires: ['warrior-far-posts'], minLevel: 74, level: 78, size: 3,
     blurb: 'Under the dunes west of the Oasis there is a black gate, and behind it something in better armour than yours.',
     opening: 'I came home with dwarf rivets in my strap and a cyclops\'s good opinion. Brannoc looked me over and said I had started to think nothing could move me. He knows a thing that will cure that.',
     steps: [
