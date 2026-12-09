@@ -3106,11 +3106,6 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Not checked: a click on open ground moving the hero (the test point was off screen), real-GPU frame rate with the glow pass, real phones, Safari/Firefox, the live domain. `npm run test:persistence` not run (persistence untouched).
 - Status: committed and pushed to the polish branch; not published (no PR) until the owner asks.
 
-<<<<<<< HEAD
-- Published 2026-12-09 (tour polish): PR #514 squash-merged as d60546ea after CI passed (test-and-build, verify, verify-xp-persistence). "Build and publish GitHub Pages" and "World 1 production verification" both succeeded; gh-pages `version.json` reports build d60546e. No server code changed, so no Render deploy. Live domain not reachable from the sandbox, so not viewed there.
-
-- Published 2026-12-09 (tour monster skills): PR #515 squash-merged as 46771085 after CI passed (test-and-build, verify; verify-xp-persistence did not run because its path filter does not match these files). "Build and publish GitHub Pages" and "World 1 production verification" both succeeded; gh-pages `version.json` reports build 4677108. No server code changed, so no Render deploy. Live domain not reachable from the sandbox, so not viewed there.
-=======
 ## 2026-12-09 UTC — Tour monsters use their own skills (e.g. the Darksycle Dragon takes flight)
 - Owner asks: "Make sure in the tour the monsters are using their skills as well like for example the dark circle dragon should fly up at some point".
 - Before: tour bosses played a scripted list of poses with one generic shockwave, and the Darksycle list held a breath it does not have; its flight was the third move (~14 s in, the scene auto-advances at 16 s), with no air attacks or dive. Small monsters only lunged.
@@ -3135,7 +3130,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - How the image was made (not in the repo): a throwaway page placed one detail-4 Gate in an empty black three.js scene, 2400 px canvas, 16 degree lens straight on; cropped, glow added and scaled to 2000 px with PIL.
 - Verification: `node --test tests/*.js server/tests/*.test.js` 1678 pass, 0 fail; `npm run build` ok (141 KB image in dist); `node server/scripts/smoke.mjs` ok. Chromium: loading screen captured at pulse peak and trough on desktop and phone (Gate sharp and red at the peak, black at the trough).
 - Not checked: the live domain, real devices, download time of the larger image on slow phones.
->>>>>>> origin/main
+
+## 2026-12-09 UTC — Published: tour polish (#514) and tour monster skills (#515)
+- Published 2026-12-09 (tour polish): PR #514 squash-merged as d60546ea after CI passed (test-and-build, verify, verify-xp-persistence). "Build and publish GitHub Pages" and "World 1 production verification" both succeeded; gh-pages `version.json` reports build d60546e. No server code changed, so no Render deploy. Live domain not reachable from the sandbox, so not viewed there.
+
+- Published 2026-12-09 (tour monster skills): PR #515 squash-merged as 46771085 after CI passed (test-and-build, verify; verify-xp-persistence did not run because its path filter does not match these files). "Build and publish GitHub Pages" and "World 1 production verification" both succeeded; gh-pages `version.json` reports build 4677108. No server code changed, so no Render deploy. Live domain not reachable from the sandbox, so not viewed there.
 
 ## 2026-12-09 UTC — Published: high-detail loading-screen Gate (#516)
 - PR #516 squash-merged as e9a19ab4 after `test-and-build` and `verify` passed.
