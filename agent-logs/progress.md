@@ -3343,3 +3343,23 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - npm test 1714/1714; npm run build ok; node server/scripts/smoke.mjs ok.
   - Chromium screenshots of the tab with sample data at 1280 and 390 wide: agent-logs/traffic-shots/. Fixed a date label overlap, the chart width, and the phone table, which now scrolls sideways.
 - Not done yet: the migration and the `track` function are not deployed to Supabase, and the admin function is not redeployed (all to be done at publish). The SQL was not run against the database. A dry run inside a rolled-back block was attempted twice, and both times the approval was cut off by a session restart. There is no traffic data until it is deployed; earlier visits were never recorded.
+
+## 2026-12-09 UTC — Published: admin Traffic tab (#539) and the traffic function
+
+- Owner: "Merge and publish".
+- Database: the `site_visits` migration was first run against production inside a rolled-back block, which gave the expected totals. It was then applied (`site_visits` table and `site_analytics()`). Checked with the public key: reading the table gives "permission denied", and so does calling `site_analytics`.
+- `track` edge function v1 deployed (verify_jwt false). Live checks:
+  - no key: 401;
+  - bad ids: 204, nothing saved;
+  - a bot (no browser user agent): 204, nothing saved;
+  - the table still has 0 rows.
+- #539 squash-merged as 1c3a45c6 after test-and-build, verify and the XP save check passed. "Build and publish GitHub Pages" and "World 1 production verification" passed.
+- The admin function was NOT redeployed:
+  - The new "Deploy traffic functions" workflow failed because the repository has no `SUPABASE_ACCESS_TOKEN` secret ("Access token not provided"). See failures.md.
+  - Retyping the admin function's 80 KB of files into the deploy tool by hand is how `signup` went down earlier (failures.md 2026-12-09).
+  - So the Traffic data moved to its own small function, `traffic`, deployed as v1. It uses the same guild-master check and one-device seat as admin, and only the `analytics` op. The deployed files were read back from Supabase.
+  - Live checks: no access token gives 401 "Sign in again."; a bad token gives 401; any other op gives 400.
+  - The `analytics` op was removed from admin/index.ts, so the repo matches the deployed admin (v20). `src/admin/api.js` sends the Traffic call to `traffic`.
+  - The workflow now deploys `track` and `traffic`, and will only work once that secret is added.
+- Verification: npm test 1715/1715; npm run build ok; smoke ok.
+- Not checked: the Traffic tab signed in as the guild master on the live site (no account here; the live domain is blocked from this container); a real browser visit landing in `site_visits`.

@@ -178,9 +178,12 @@ test('wiring: beacon on landing, game (not the tour frame) and reset page; admin
   assert.match(src('../src/site/boot.js'), /trackVisit\(/);
   assert.match(src('../src/main.js'), /if \(!Showcase\.embedded\(\)\) void trackVisit\(\)/);
   assert.match(src('../src/wallet/resetPasswordPage.js'), /void trackVisit\(\)/);
-  const admin = src('../supabase/functions/admin/index.ts');
-  assert.match(admin, /body\.op === "analytics"/);
-  assert.match(admin, /rpc\("site_analytics"/);
+  const traffic = src('../supabase/functions/traffic/index.ts');
+  assert.match(traffic, /body\.op !== "analytics"/);
+  assert.match(traffic, /rpc\("site_analytics"/);
+  assert.match(traffic, /user\.role !== "master"/);
+  assert.match(src('../src/admin/api.js'), /op: 'analytics', days \}, 'traffic'\)/);
+  assert.match(src('../supabase/config.toml'), /\[functions\.traffic\]\nenabled = true\n#[^\n]*\nverify_jwt = false/);
   assert.match(src('../supabase/config.toml'), /\[functions\.track\]\nenabled = true\n#[^\n]*\nverify_jwt = false/);
   const sql = src('../supabase/migrations/20261209160000_site_visits.sql');
   assert.match(sql, /enable row level security/);
@@ -189,4 +192,10 @@ test('wiring: beacon on landing, game (not the tour frame) and reset page; admin
   const main = src('../src/admin/main.js');
   assert.match(main, /'traffic'\]/);
   assert.match(src('../admin.html'), /data-tab="traffic"/);
+});
+
+test('admin api: only the Traffic call goes to the traffic function', () => {
+  const api = src('../src/admin/api.js');
+  assert.equal((api.match(/functions\/v1\/admin`/g) || []).length, 1, 'postAdmin still calls admin');
+  assert.match(api, /async function postAdminData\(session, body, fn = 'admin'\)/);
 });
