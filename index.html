@@ -19,7 +19,8 @@
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="preload" as="image" href="./site/hellspire.jpg" />
-    <style>html,body{background:#070308;margin:0}html.tour-pending .hero-poster,html.tour-pending .hero-copy,html.tour-pending .hero-vignette,html.tour-pending .hero-gate-link{visibility:hidden}</style>
+    <link rel="preload" as="image" href="./site/gate-loading.webp" />
+    <style>html,body{background:#070308;margin:0}html.tour-pending .hero-poster,html.tour-pending .hero-copy,html.tour-pending .hero-vignette,html.tour-pending .hero-gate-link{visibility:hidden}.hero-loadgate{display:none}</style>
     <script>
       // The hero is the 3D tour: where it will run, the still poster and its copy are never painted first.
       // (src/site/boot.js lifts this again if the tour cannot run; the timer covers a script that never loads.)
@@ -58,6 +59,13 @@
           <img src="./site/hellspire.jpg" width="1280" height="720" alt="" decoding="async" fetchpriority="high" />
         </picture>
         <canvas id="hero-canvas" class="hero-canvas" hidden aria-hidden="true"></canvas>
+        <!-- Shown only while the 3D tour loads (html.tour-pending): the game's own Gate, giant and straight on, on black; it shows only as its red light pulses. -->
+        <div class="hero-loadgate" aria-hidden="true">
+          <div class="hero-loadgate-art">
+            <img src="./site/gate-loading.webp" width="960" height="960" alt="" decoding="async" fetchpriority="high" />
+            <i class="hero-loadgate-glow"></i>
+          </div>
+        </div>
         <div class="hero-vignette" aria-hidden="true"></div>
         <a id="hero-gate-link" class="hero-gate-link" href="/play/?signin=1" aria-label="Enter the Monster Gate and open login">
           <span class="gate-enter-copy"><b>ENTER THE GATE</b><small>Open login</small></span>

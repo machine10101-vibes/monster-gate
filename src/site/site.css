@@ -498,7 +498,59 @@ html.tour-pending .hero-copy {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-html.tour-pending .hero-tour-load { top: 46%; }
+html.tour-pending .hero-tour-load { top: 82%; padding: 14px 18px; background: rgba(7, 3, 8, 0.7); box-shadow: 0 0 0 2px #000, 0 0 30px rgba(0, 0, 0, 0.8); }
+
+/*
+ * The giant Gate behind the loader (index.html .hero-loadgate): a render of the game's own Gate, straight on,
+ * with nothing but black around it. It is lit only by its own red pulse: between pulses the screen is black.
+ */
+.hero-loadgate { display: none; }
+html.tour-pending .hero-loadgate {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #000;
+  transition: opacity 0.8s ease;
+}
+html.tour-pending .hero.has-tour .hero-loadgate { opacity: 0; }
+.hero-loadgate-art {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: min(96vh, 128vw);
+  width: min(96dvh, 128vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  animation: lg-pulse 3.4s ease-in-out infinite;
+}
+.hero-loadgate-art img { display: block; width: 100%; height: 100%; }
+/* The pulse is red: the Gate's own colours are steeped in it, and its light spills a little past the stone. */
+.hero-loadgate-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #ff2412;
+  mix-blend-mode: multiply;
+  opacity: 0.72;
+}
+.hero-loadgate-glow {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: 124%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(255, 60, 36, 0.6), rgba(200, 20, 16, 0.24) 46%, transparent 72%);
+  mix-blend-mode: screen;
+}
+@keyframes lg-pulse { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-loadgate-art { animation: none; opacity: 0.8; }
+}
 
 .hero-tour-load {
   position: absolute;

@@ -142,3 +142,28 @@ test('tour monsters fight with their own AI, for show only', () => {
   assert.doesNotMatch(tour.match(/darksycle: \{[^\n]*/)[0], /breath/);
   assert.match(tour, /if \(FLYERS\.has\(a\.m\.type\)\) a\.m\.skyCd = rnd\(2\.5, 4\)/);
 });
+
+test('the tour camera never looks through a tree or a wall', () => {
+  // From inside foliage the whole view goes dark: the view swings aside instead.
+  assert.match(tour, /this\.user\.yaw \+ this\.dodgeYaw\(c, c\.yaw \+ sway \+ this\.user\.yaw, pitch, step\)/);
+  assert.match(tour, /if \(!w\.free\(ox \+ Math\.sin\(yaw\) \* ch \* r, oz \+ Math\.cos\(yaw\) \* ch \* r, 0\.9\)\) return false;/);
+});
+
+test('while the tour loads, the game\'s own Gate shows on black only as its red light pulses', async () => {
+  const page = read('index.html');
+  const siteCss = read('src/site/site.css');
+  const { statSync } = await import('node:fs');
+  assert.match(page, /class="hero-loadgate" aria-hidden="true">\s*<div class="hero-loadgate-art">\s*<img src="\.\/site\/gate-loading\.webp"/);
+  assert.match(page, /<i class="hero-loadgate-glow"><\/i>/);
+  const size = statSync(new URL('../public/site/gate-loading.webp', import.meta.url)).size;
+  assert.ok(size > 10000 && size < 150000, `gate image is ${size} bytes`);
+  // Hidden unless the tour is pending, from first paint and in the stylesheet.
+  assert.match(page, /\.hero-loadgate\{display:none\}/);
+  assert.match(siteCss, /\.hero-loadgate \{ display: none; \}\s*html\.tour-pending \.hero-loadgate \{\s*display: block;/);
+  // Black between pulses: the Gate itself fades from nothing and back, under a red wash.
+  assert.match(siteCss, /html\.tour-pending \.hero-loadgate \{[\s\S]*?background: #000;/);
+  assert.match(siteCss, /\.hero-loadgate-art \{[\s\S]*?opacity: 0;\s*animation: lg-pulse 3\.4s ease-in-out infinite;/);
+  assert.match(siteCss, /@keyframes lg-pulse \{ 0%, 100% \{ opacity: 0; \} 50% \{ opacity: 1; \} \}/);
+  assert.match(siteCss, /background: #ff2412;\s*mix-blend-mode: multiply;/);
+  assert.match(siteCss, /html\.tour-pending \.hero\.has-tour \.hero-loadgate \{ opacity: 0; \}/);
+});
