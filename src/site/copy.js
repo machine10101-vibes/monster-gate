@@ -50,12 +50,12 @@ export const COPY = {
 
   join: {
     heading: 'Create your account today',
-    sub: 'Be ready for launch. Make your hunter account now and step through the Gate on January 1, 2027.',
+    sub: 'Be ready for launch. Make your hunter account now and get a free 10-day Gate Pass that switches on when the Gate opens on January 1, 2027.',
     email: 'Your email',
     password: 'Password (8+ characters)',
     button: 'Create account',
     working: 'Creating your account…',
-    confirm: 'Your account is ready. Sign in with it on launch day.',
+    confirm: 'Your account is ready, with a free 10-day Gate Pass that starts on launch day.',
     enter: 'Enter the Gate',
     errors: {
       'invalid-email': 'Please enter a valid email.',
@@ -90,7 +90,7 @@ export const COPY = {
     },
     {
       q: 'How do I get ready for launch?',
-      a: 'Create your account on this page now. On launch day, sign in with it and step through the Gate.',
+      a: 'Create your account on this page now. It comes with a free 10-day Gate Pass that switches on by itself when the Gate opens on January 1, 2027.',
     },
     {
       q: 'Does my progress carry over?',
