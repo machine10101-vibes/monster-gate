@@ -3398,3 +3398,26 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Gatehall now has four tusk beetles. The Overflow Hub has a slime, a void slime and a wraith. Shaft Bottom has a void slime and a wraith, off the landing. Every post still lands in the room it was written for, on open floor, and World 1 creates the same list.
 - On World 1 an instance monster can only step onto open floor of its own den. A chase into a wall, the underlake, the cistern pools or the magma rift stops at the shore, and the monster's height follows that floor. A hunter's monster-move into a closed cell is refused. Overworld packs are unchanged; the 135 Casindora overworld posts already sit on dry ground at the height they were given.
 - Verification: `npm test` 1407/1407; `cd server && npm test` 158/158; `npm run build` ok; `node server/scripts/smoke.mjs` ok. The dens were not walked in a browser.
+
+## 2026-12-09 UTC — Open PR triage: merged the safe ones
+
+- Owner: "Merge all and deploy", then "Triage them and merge what's safe".
+- 100 open PRs:
+  - 69 target old feature branches, not main (Nov 7–18 stacked branches), so merging them would not reach the game. Left open.
+  - 31 target main. Each was trial-merged into current main.
+- Merged together (one merge commit each, so the originals show as merged):
+  - #542, build number only in the Game Menu (merged cleanly);
+  - #105, tiger shark sculpt (merged cleanly; only its model function and a new test);
+  - #543, quest roads across both continents (conflicted in progress.md only);
+  - #507, password reset fix (conflicted in progress.md only);
+  - #463, Casindora instance entrances and mobs on the floor, a server change (conflicted in the log files only).
+  Log conflicts were resolved by keeping both sides.
+- Verification on the combined branch:
+  - npm test 1722/1722; npm run build ok; node server/scripts/smoke.mjs ok; npm run test:persistence 49/49.
+  - Chromium: /play/, / and /reset-password/ load with no page errors. The swiftshader screenshot timed out, so the text was read instead.
+- Not merged, and why:
+  - #498 World 1 join queue: merges cleanly, but caps World 1 at 40 players and 4 connections per network, and its client screen #500 conflicts with main. This is the owner's call.
+  - #375 save fixes: persistence, which needs owner approval, and it conflicts.
+  - #338 and #314: drafts.
+  - #510, #506, #505, #502, #501, #476, #474, #462, #460, #459: conflicts in game code with newer work on main (src/main.js, server/world.js, index.html, admin, hud). Some may already be covered: #502 by the landing High-quality work, #505 by #537.
+  - #251, #144, #131, #110, #108, #107, #104, #101, #100, #60, #21: Nov PRs whose conflicts span much of the codebase; most of their features are already in main in newer form.
