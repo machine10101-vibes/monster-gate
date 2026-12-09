@@ -111,7 +111,7 @@ import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
 import { tickBuryGraves } from './systems/buryFx.js';
 import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
-import { updateGatherSites } from './world/gatherSite.js';
+import { applyResourcePoints, updateGatherSites } from './world/gatherSite.js';
 import { MONSTERS, MATERIALS, GEAR_DROPS, gearById, gearSalePrice } from './data/catalog.js';
 import { questSpots } from './data/questPlaces.js';
 import { LOOT_MAGNET, PICKUP_REACH, cameraClearDist, objectiveMark } from './systems/huntFeel.js';
@@ -5789,6 +5789,18 @@ class Game {
       cancel();
       this.stopWork(anim);
     };
+  }
+
+  /**
+   * The guild master's gathering points from World 1 (rocks, trees and fishing spots added or taken away): drawn the
+   * same on every screen, then squared with World 1's node states. Kept, so a world built later still gets them.
+   */
+  applyResourceEdits(edits) {
+    if (!edits || typeof edits !== 'object') return;
+    this.resourceEdits = { remove: Array.isArray(edits.remove) ? edits.remove : [], add: Array.isArray(edits.add) ? edits.add : [] };
+    if (!this.world) return;
+    applyResourcePoints(this.world, this.resourceEdits);
+    this.mmo?.syncAuthoritativeNodes?.();
   }
 
   /** The on-screen home of timed action bars that run outside a menu (burying bones). */

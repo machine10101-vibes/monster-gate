@@ -54,7 +54,7 @@ test('Oakhollow’s names sit on the places themselves', () => {
 });
 
 test('the Oasis name sits on its pool', () => {
-  const hud = src('../src/ui/hud.js');
+  const hud = src('../src/ui/mapLabels.js');
   assert.match(hud, /name === 'Oasis'\) \{[^}]*cx = OASIS\.x;[^}]*cz = OASIS\.z;/);
   assert.ok(Number.isFinite(OASIS.x) && Number.isFinite(OASIS.z));
 });

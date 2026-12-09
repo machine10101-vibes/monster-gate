@@ -574,6 +574,51 @@ function fishSpots() {
   return [...lake, ...river, ...ice, ...sea, ...charter, ...casindora];
 }
 
+/**
+ * A guild-master gathering point (the balance document's `resources.add`) as a World 1 node, or null when its type
+ * is not a real ore, tree or fish for that tool. Ids start `res_`, so they never meet a built-in node.
+ */
+export function resourceNode(row) {
+  if (!row || typeof row.id !== 'string' || !row.id.startsWith('res_')) return null;
+  const zone = zoneAt(row.x, row.z);
+  if (row.kind === 'ore') {
+    if (!ROCKS[row.type]?.ore) return null;
+    return { ...node(row.id, 'mine', row.type, row.x, row.z, row.y ?? 2, zone, NODE_RESPAWN[row.type]), custom: true };
+  }
+  if (row.kind === 'tree') {
+    if (!TREES[row.type]?.log) return null;
+    return { ...node(row.id, 'chop', row.type, row.x, row.z, row.y ?? 3, zone, NODE_RESPAWN[row.type] ?? TREES[row.type].respawn), custom: true };
+  }
+  if (row.kind === 'fish') {
+    const tool = row.tool === 'net' ? 'net' : row.tool === 'rod' ? 'rod' : '';
+    const catches = (row.catches || []).filter((id) => FISH[id]?.tool === tool);
+    if (!tool || !catches.length) return null;
+    const spot = node(row.id, tool, catches[0], row.x, row.z, row.y ?? 0.35, zone, NODE_RESPAWN[catches[0]] ?? 15);
+    spot.catches = catches;
+    spot.custom = true;
+    return spot;
+  }
+  return null;
+}
+
+/**
+ * The built-in gathering nodes minus `edits.remove`, plus `edits.add` (each made by resourceNode). World 1 rebuilds
+ * its list from this on every balance change (server/world.js reconcileResources).
+ */
+export function applyResourceEdits(base, edits) {
+  const drop = new Set(edits?.remove || []);
+  const out = (base || []).filter((n) => !drop.has(n.id));
+  const ids = new Set(out.map((n) => n.id));
+  for (const row of edits?.add || []) {
+    if (ids.has(row.id)) continue;
+    const made = resourceNode(row);
+    if (!made) continue;
+    ids.add(made.id);
+    out.push(made);
+  }
+  return out;
+}
+
 export function createNodes() {
   return [...mineRocks(), ...groveTrees(), ...fishSpots()];
 }

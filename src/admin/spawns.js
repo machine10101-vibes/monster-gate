@@ -4,7 +4,8 @@
  * and World 1 applies them on its next balance read. Solo play still fills regions as the hunter walks.
  */
 import { loadStats, saveStats } from './api.js';
-import { cleanSpawns, describeStatChanges, sanitizeStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
+import { cleanResources, cleanSpawns, describeStatChanges, sanitizeStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
+import { FISH_PRESETS, RESOURCE_KIND_NAMES, fishPreset, fishSiteAt, loadCasWater, oreChoices, presetForWater, treeChoices } from './resourcePlace.js';
 import { esc } from './view.js';
 import { chartLabels, loadCasGround, loadSpawnChart, paintSpawnDetail } from './spawnChart.js';
 
@@ -19,14 +20,24 @@ function loadPosts() {
         id: m.id, type: m.type, name: m.name || types.find((t) => t.id === m.type)?.name || m.type,
         x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10, y: Math.round((m.y ?? 3) * 10) / 10, zone: m.zone || '',
       }));
-      return { posts, types, zoneAt: srv.zoneAt };
+      // Gathering points World 1 keeps: ore rocks, grove trees and fishing spots (not the world's scenery trees).
+      const nodes = srv.createNodes().map((n) => ({
+        id: n.id, kind: n.kind === 'mine' ? 'ore' : n.kind === 'chop' ? 'tree' : 'fish', type: n.type, tool: n.kind === 'net' || n.kind === 'rod' ? n.kind : '',
+        catches: n.catches || (n.kind === 'net' || n.kind === 'rod' ? [n.type] : []),
+        x: Math.round(n.x * 10) / 10, z: Math.round(n.z * 10) / 10, zone: n.zone || '',
+      }));
+      return { posts, types, nodes, zoneAt: srv.zoneAt };
     });
   }
   return postsPromise;
 }
 
 const r1 = (n) => Math.round(Number(n) * 10) / 10;
+/** A typed number, or NaN for an empty box (Number('') is 0, which would put a point on the axis). */
+const typed = (v) => (v == null || String(v).trim() === '' ? NaN : r1(v));
 const newId = () => `custom_${Math.random().toString(36).slice(2, 10)}`;
+const newResId = () => `res_${Math.random().toString(36).slice(2, 10)}`;
+const title = (id) => String(id || '').charAt(0).toUpperCase() + String(id || '').slice(1).replace(/_/g, ' ');
 
 /** Closest the map will zoom: 16 world units across, so a click lands on the ground you are looking at. */
 export const SPAWN_VIEW_MIN = 16;
@@ -153,17 +164,35 @@ export async function mountSpawns(stage, session, stamp) {
   const savedDoc = sanitizeStatOverrides(server.overrides);
   let version = Number(server.version) || 0;
   let draft = { remove: [...(savedDoc.spawns?.remove || [])], add: (savedDoc.spawns?.add || []).map((row) => ({ ...row })) };
-  const savedKey = () => JSON.stringify(cleanSpawns(savedDoc.spawns));
+  const resDraftOf = (doc) => ({ remove: [...(doc.resources?.remove || [])], add: (doc.resources?.add || []).map((row) => ({ ...row, ...(row.catches ? { catches: [...row.catches] } : {}) })) });
+  let resDraft = resDraftOf(savedDoc);
+  const savedKey = () => JSON.stringify(cleanSpawns(savedDoc.spawns)) + JSON.stringify(cleanResources(savedDoc.resources));
+  const ores = oreChoices();
+  const trees = treeChoices();
   const ui = {
     q: '', zone: 'all', type: 'all', sel: '', shown: PAGE, saving: false, message: '', error: '',
     place: null, addType: 'slime', addY: 3, view: null, skipMapClick: false, reading: false, sharp: false,
+    mode: 'monsters', resKind: 'ore', oreType: 'iron', treeType: 'oak', fishKey: FISH_PRESETS[0].key, fishSite: null,
+    game: null, gm: null, gmWrap: null, gmStatus: 'Building the game world for the map…', gmFailed: false, cursor: null,
   };
 
-  const dirty = () => savedKey() !== JSON.stringify(cleanSpawns(draft));
-  const removed = () => new Set(draft.remove);
+  const dirty = () => savedKey() !== JSON.stringify(cleanSpawns(draft)) + JSON.stringify(cleanResources(resDraft));
+  const removed = () => new Set(ui.mode === 'resources' ? resDraft.remove : draft.remove);
   const nameOf = (type) => book.types.find((t) => t.id === type)?.name || type;
+  const resName = (row) => row.kind === 'fish'
+    ? `${row.tool === 'net' ? 'Net' : 'Pole'} fishing spot · ${(row.catches || [row.type]).map(title).join(', ')}`
+    : `${title(row.type)} ${row.kind === 'ore' ? 'rock' : 'tree'}`;
+
+  function liveResources() {
+    const gone = new Set(resDraft.remove);
+    const rows = [];
+    for (const n of book.nodes) if (!gone.has(n.id)) rows.push({ ...n, name: resName(n), built: 'built' });
+    for (const add of resDraft.add) rows.push({ ...add, name: resName(add), zone: book.zoneAt(add.x, add.z), kind2: 'added' });
+    return rows.map((row) => ({ ...row, kind: row.kind2 === 'added' ? 'added' : 'built', res: row.kind2 === 'added' ? row.kind : row.kind }));
+  }
 
   function live() {
+    if (ui.mode === 'resources') return liveResources();
     const gone = removed();
     const rows = [];
     for (const post of book.posts) {
@@ -180,7 +209,9 @@ export async function mountSpawns(stage, session, stamp) {
     const q = ui.q.trim().toLowerCase();
     return live().filter((row) => {
       if (ui.zone !== 'all' && row.zone !== ui.zone) return false;
-      if (ui.type !== 'all' && row.type !== ui.type) return false;
+      if (ui.type !== 'all') {
+        if (ui.type.startsWith('kind:') ? row.res !== ui.type.slice(5) : row.type !== ui.type) return false;
+      }
       if (q && !`${row.name} ${row.type} ${row.id} ${row.zone}`.toLowerCase().includes(q)) return false;
       return true;
     }).sort((a, b) => String(a.zone).localeCompare(String(b.zone)) || a.name.localeCompare(b.name) || a.x - b.x);
@@ -383,7 +414,46 @@ export async function mountSpawns(stage, session, stamp) {
     return `${body || '<p class="empty">Nothing matches.</p>'}${more}<p class="bal-count">${Math.min(ui.shown, rows.length)} of ${rows.length}</p>`;
   }
 
+  function resourceFormHtml() {
+    const place = ui.place;
+    const kindOpts = Object.entries(RESOURCE_KIND_NAMES).map(([k, name]) => `<option value="${k}"${ui.resKind === k ? ' selected' : ''}>${esc(name)}</option>`).join('');
+    let typeField = '';
+    if (ui.resKind === 'ore') typeField = `<label>Ore <select id="sp-res-type">${ores.map((o) => `<option value="${esc(o.id)}"${ui.oreType === o.id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>`;
+    else if (ui.resKind === 'tree') typeField = `<label>Tree <select id="sp-res-type">${trees.map((t) => `<option value="${esc(t.id)}"${ui.treeType === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>`;
+    else typeField = `<label>Water and catch <select id="sp-res-fish">${FISH_PRESETS.map((f) => `<option value="${esc(f.key)}"${ui.fishKey === f.key ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>`;
+    const site = ui.resKind === 'fish' && place ? ui.fishSite : null;
+    const fishNote = ui.resKind !== 'fish' ? ''
+      : !place ? '<p class="empty">Click open water on the map. The bank a hunter fishes from is found beside it.</p>'
+        : site ? `<p class="empty">Water at ${site.y} (${esc(site.water)}). Hunters stand on the bank at ${site.standX}, ${site.standZ}.</p>`
+          : '<p class="bal-msg bad">No open water with a bank within reach here. Pick a spot in the water, near its edge.</p>';
+    return `<form class="sp-form" data-sp="form">
+      <h3>${place ? `New ${esc(RESOURCE_KIND_NAMES[ui.resKind].toLowerCase())} at ${place.x}, ${place.z}` : 'New resource point'}</h3>
+      <p class="empty">Ore rocks and trees go on open ground; fishing spots go on water. Zoom in until you see the ground itself, then click where it should be. World 1 adds it within a minute, and every hunter sees it and can gather from it.</p>
+      <label>Kind <select id="sp-res-kind">${kindOpts}</select></label>
+      ${typeField}
+      <label>X <input id="sp-x" type="number" step="0.1" value="${place ? place.x : ''}" /></label>
+      <label>Z <input id="sp-z" type="number" step="0.1" value="${place ? place.z : ''}" /></label>
+      ${fishNote}
+      <button type="submit" class="act">Add ${esc(RESOURCE_KIND_NAMES[ui.resKind].toLowerCase())}</button>
+    </form>`;
+  }
+
+  function resourceDetailHtml() {
+    const row = live().find((item) => item.id === ui.sel);
+    if (!row) return resourceFormHtml();
+    const gone = resDraft.remove.includes(row.id);
+    const acts = row.kind === 'added'
+      ? `<button type="button" class="act warn" data-sp="res-drop" data-id="${esc(row.id)}">Delete this point</button>`
+      : `<button type="button" class="act warn" data-sp="res-remove" data-id="${esc(row.id)}">Delete this point</button>`;
+    return `<div class="sp-detail">
+      <h3>${esc(row.name)}</h3>
+      <p>${esc(row.id)} · ${esc(row.zone || 'no zone')} · ${row.x}, ${row.z}${row.kind === 'added' ? ' · added by the guild' : ' · built in'}</p>
+      ${gone ? '' : acts}
+    </div>${resourceFormHtml()}`;
+  }
+
   function detailHtml() {
+    if (ui.mode === 'resources') return resourceDetailHtml();
     const row = live().find((item) => item.id === ui.sel);
     const place = ui.place;
     const zones = [...new Set(live().map((item) => item.zone).filter(Boolean))].sort();
@@ -410,6 +480,11 @@ export async function mountSpawns(stage, session, stamp) {
   }
 
   function removedHtml() {
+    if (ui.mode === 'resources') {
+      const gone = book.nodes.filter((n) => resDraft.remove.includes(n.id));
+      if (!gone.length) return '';
+      return `<div class="sp-removed"><h4>Removed (${gone.length})</h4>${gone.map((n) => `<button type="button" class="chip" data-sp="res-undo" data-id="${esc(n.id)}">Undo ${esc(resName(n))}</button>`).join('')}</div>`;
+    }
     const rows = book.posts.filter((post) => removed().has(post.id));
     if (!rows.length) return '';
     return `<div class="sp-removed"><h4>Removed (${rows.length})</h4>${rows.map((post) => `<button type="button" class="chip" data-sp="undo" data-id="${esc(post.id)}">Undo ${esc(post.name)}</button>`).join('')}</div>`;
@@ -427,22 +502,34 @@ export async function mountSpawns(stage, session, stamp) {
     const rows = filtered();
     if (opts.refit || !ui.view) ui.view = fitSpawnView(frameRows(rows));
     if (ui.sel && !live().some((row) => row.id === ui.sel)) ui.sel = rows[0]?.id || '';
-    const zones = [...new Set(book.posts.map((post) => post.zone).concat(draft.add.map((row) => book.zoneAt(row.x, row.z))).filter(Boolean))].sort();
+    const res = ui.mode === 'resources';
+    const zones = [...new Set(live().map((row) => row.zone).filter(Boolean))].sort();
+    const typeOpts = res
+      ? [['kind:ore', 'All ore rocks'], ['kind:tree', 'All trees'], ['kind:fish', 'All fishing spots'],
+        ...[...new Set(live().map((row) => row.type))].sort().map((t) => [t, title(t)])]
+      : book.types.map((t) => [t.id, t.name]);
+    const useGame = !ui.gmFailed;
+    const focusId = root.contains(document.activeElement) ? document.activeElement.id : '';
+    queueMicrotask(() => { if (focusId && !root.contains(document.activeElement)) root.querySelector(`#${focusId}`)?.focus(); });
     root.innerHTML = `<div class="sp-top mg-frame">
+        <div class="sp-modes" role="tablist" aria-label="What to place">
+          <button type="button" role="tab" class="chip${res ? '' : ' on'}" aria-selected="${res ? 'false' : 'true'}" data-sp="mode" data-mode="monsters">Monsters</button>
+          <button type="button" role="tab" class="chip${res ? ' on' : ''}" aria-selected="${res ? 'true' : 'false'}" data-sp="mode" data-mode="resources">Resources</button>
+        </div>
         <input id="sp-q" type="search" placeholder="Search name, zone, id…" value="${esc(ui.q)}" aria-label="Search spawn points" />
         <select id="sp-zone" aria-label="Zone"><option value="all"${ui.zone === 'all' ? ' selected' : ''}>All zones</option>${zones.map((z) => `<option value="${esc(z)}"${ui.zone === z ? ' selected' : ''}>${esc(z)}</option>`).join('')}</select>
-        <select id="sp-filter-type" aria-label="Monster"><option value="all"${ui.type === 'all' ? ' selected' : ''}>All monsters</option>${book.types.map((t) => `<option value="${esc(t.id)}"${ui.type === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
+        <select id="sp-filter-type" aria-label="${res ? 'Resource' : 'Monster'}"><option value="all"${ui.type === 'all' ? ' selected' : ''}>${res ? 'All resources' : 'All monsters'}</option>${typeOpts.map(([id, name]) => `<option value="${esc(id)}"${ui.type === id ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select>
         <span class="bal-count">${live().length} points</span>
       </div>
       <div class="sp-main">
         <div class="sp-map-wrap mg-frame">
           <div class="sp-tools">
-            <button type="button" class="act" data-sp="zin">Zoom in</button>
+            ${useGame ? `<button type="button" class="act quiet" data-sp="gfocus">Go to selected</button>` : `<button type="button" class="act" data-sp="zin">Zoom in</button>
             <button type="button" class="act" data-sp="zout">Zoom out</button>
-            <button type="button" class="act quiet" data-sp="zfit">Fit</button>
-            <span class="sp-readout" data-sp="readout">${esc(viewCaption())}</span>
+            <button type="button" class="act quiet" data-sp="zfit">Fit</button>`}
+            <span class="sp-readout" data-sp="readout">${esc(useGame ? gameCaption() : viewCaption())}</span>
           </div>
-          ${mapHtml(rows)}
+          ${useGame ? '<div class="sp-gm-slot" data-sp="gm-slot"></div>' : mapHtml(rows)}
         </div>
         <div class="sp-side">
           <div class="sp-list">${listHtml(rows)}</div>
@@ -450,15 +537,111 @@ export async function mountSpawns(stage, session, stamp) {
         </div>
       </div>
       <div class="bal-save mg-frame" id="sp-save">${saveHtml()}</div>`;
-    paintLand();
-    requestAnimationFrame(() => { if (root.isConnected) matchPanel(); });
+    if (useGame) {
+      const slot = root.querySelector('[data-sp="gm-slot"]');
+      if (!ui.gmWrap) {
+        ui.gmWrap = document.createElement('div');
+        ui.gmWrap.className = 'sp-gm';
+      }
+      if (!ui.gm) ui.gmWrap.innerHTML = `<div class="sp-gm-wait"><p>${esc(ui.gmStatus)}</p><div class="sp-gm-bar"><i style="width:${Math.round((ui.gmProgress || 0) * 100)}%"></i></div><small>The map is the game's own world, built here the way the game builds it. It takes about as long as the game's loading screen, once per visit.</small></div>`;
+      slot.appendChild(ui.gmWrap);
+      ui.gm?.refresh();
+    } else {
+      paintLand();
+      requestAnimationFrame(() => { if (root.isConnected) matchPanel(); });
+    }
+  }
+
+  function gameCaption() {
+    const at = ui.cursor ? `Cursor ${ui.cursor.x}, ${ui.cursor.z} · ` : '';
+    return ui.gm ? `${at}The game's world map · North is up · Scroll to zoom in to the ground itself, drag to move, click to place`
+      : ui.gmStatus;
+  }
+
+  /** The map pins: every point in the current list, coloured by what it is. */
+  function gmPins() {
+    return filtered().map((row) => ({
+      id: row.id, x: row.x, z: row.z,
+      cls: `${row.kind === 'added' ? 'added ' : ''}${ui.mode === 'resources' ? `res-${row.res}` : 'mon'}`,
+      title: `${row.name} · ${row.zone || 'no zone'} (${row.x}, ${row.z})`,
+    }));
+  }
+
+  async function startGameMap() {
+    let game;
+    try {
+      const { loadGameMap, mountGameMap } = await import('./gameMap.js');
+      game = await loadGameMap((p, text) => {
+        ui.gmProgress = p;
+        ui.gmStatus = `Building the game world for the map: ${text || ''} ${Math.round(p * 100)}%`;
+        if (!ui.gm && ui.gmWrap?.isConnected) {
+          const bar = ui.gmWrap.querySelector('.sp-gm-bar i');
+          const msg = ui.gmWrap.querySelector('p');
+          if (bar) bar.style.width = `${Math.round(p * 100)}%`;
+          if (msg) msg.textContent = ui.gmStatus;
+        }
+      });
+      if (!current() || !root.isConnected) return;
+      ui.game = game;
+      ui.gmWrap.innerHTML = '';
+      ui.gm = await mountGameMap(ui.gmWrap, game, {
+        pins: gmPins,
+        selected: () => ui.sel,
+        place: () => ui.place,
+        onPick: (id) => {
+          ui.sel = id;
+          ui.place = null;
+          draw();
+        },
+        onPlace: (at) => {
+          ui.place = at;
+          ui.sel = '';
+          ui.fishSite = null;
+          draw();
+          void updateFishSite();
+        },
+        onCursor: (at) => {
+          ui.cursor = at;
+          const read = root.querySelector('[data-sp="readout"]');
+          if (read) read.textContent = gameCaption();
+        },
+      });
+      ui.gmStatus = '';
+      draw();
+    } catch (err) {
+      console.warn('spawn map', err);
+      if (!current() || !root.isConnected) return;
+      // No WebGL here (or the build failed): the painted land map instead.
+      ui.gmFailed = true;
+      ui.message = `The game map could not be built here (${err?.message || err}); showing the land map instead.`;
+      draw({ refit: true });
+    }
+  }
+
+  /** Where a fishing spot at the chosen point would have its water and bank (needs the built world). */
+  async function updateFishSite() {
+    if (ui.mode !== 'resources' || ui.resKind !== 'fish' || !ui.place) return;
+    const at = ui.place;
+    const cas = await loadCasWater().catch(() => null);
+    if (ui.place !== at) return;
+    ui.fishSite = fishSiteAt(ui.game?.world, at.x, at.z, cas);
+    if (ui.fishSite) {
+      const preset = fishPreset(ui.fishKey);
+      // The catch follows the water it was put in, unless it already fits.
+      if (!preset || (ui.fishSite.water !== 'water' && preset.water !== ui.fishSite.water)) ui.fishKey = presetForWater(ui.fishSite.water).key;
+    }
+    draw();
   }
 
   function readPlace() {
-    const x = r1(root.querySelector('#sp-x')?.value);
-    const z = r1(root.querySelector('#sp-z')?.value);
-    const y = r1(root.querySelector('#sp-y')?.value);
+    const x = typed(root.querySelector('#sp-x')?.value);
+    const z = typed(root.querySelector('#sp-z')?.value);
+    const y = typed(root.querySelector('#sp-y')?.value);
     ui.addType = root.querySelector('#sp-type')?.value || ui.addType;
+    const resType = root.querySelector('#sp-res-type')?.value;
+    if (resType && ui.resKind === 'ore') ui.oreType = resType;
+    if (resType && ui.resKind === 'tree') ui.treeType = resType;
+    ui.fishKey = root.querySelector('#sp-res-fish')?.value || ui.fishKey;
     if (Number.isFinite(y)) ui.addY = y;
     if (Number.isFinite(x) && Number.isFinite(z)) ui.place = { x, z };
   }
@@ -477,6 +660,15 @@ export async function mountSpawns(stage, session, stamp) {
     const el = event.target;
     if (el.id === 'sp-zone') { ui.zone = el.value; ui.shown = PAGE; draw({ refit: true }); }
     if (el.id === 'sp-filter-type') { ui.type = el.value; ui.shown = PAGE; draw({ refit: true }); }
+    if (el.id === 'sp-res-kind') { readPlace(); ui.resKind = el.value; ui.fishSite = null; draw(); void updateFishSite(); }
+    if (el.id === 'sp-res-type' || el.id === 'sp-res-fish') readPlace();
+    if ((el.id === 'sp-x' || el.id === 'sp-z') && ui.mode === 'resources') {
+      // Wait for both numbers: redrawing after X alone would wipe the Z still being typed.
+      if (!Number.isFinite(typed(root.querySelector('#sp-x')?.value)) || !Number.isFinite(typed(root.querySelector('#sp-z')?.value))) return;
+      readPlace(); ui.fishSite = null; draw(); void updateFishSite();
+      // Show the typed point on the map, close enough to see the ground there.
+      if (ui.place) ui.gm?.focus(ui.place.x, ui.place.z, 120);
+    }
   });
 
   root.addEventListener('click', async (event) => {
@@ -491,12 +683,51 @@ export async function mountSpawns(stage, session, stamp) {
       const v = (event.clientY - rect.top) / rect.height;
       ui.place = pointInSpawnView(ui.view, u, v);
       ui.sel = '';
+      ui.fishSite = null;
       draw();
+      void updateFishSite();
       return;
     }
     const btn = event.target.closest('[data-sp]');
     if (!btn) return;
     const act = btn.dataset.sp;
+    if (act === 'mode') {
+      const mode = btn.dataset.mode === 'resources' ? 'resources' : 'monsters';
+      if (mode === ui.mode) return;
+      ui.mode = mode;
+      ui.sel = '';
+      ui.type = 'all';
+      ui.zone = 'all';
+      ui.shown = PAGE;
+      ui.fishSite = null;
+      draw({ refit: true });
+      void updateFishSite();
+      return;
+    }
+    if (act === 'gfocus') {
+      const row = live().find((item) => item.id === ui.sel) || ui.place;
+      if (row && ui.gm) ui.gm.focus(row.x, row.z, 120);
+      return;
+    }
+    if (act === 'res-remove') {
+      const id = btn.dataset.id;
+      if (!resDraft.remove.includes(id)) resDraft.remove.push(id);
+      ui.sel = '';
+      ui.message = 'Removed. Save to take it off World 1.';
+      draw();
+      return;
+    }
+    if (act === 'res-undo') {
+      resDraft.remove = resDraft.remove.filter((id) => id !== btn.dataset.id);
+      draw();
+      return;
+    }
+    if (act === 'res-drop') {
+      resDraft.add = resDraft.add.filter((row) => row.id !== btn.dataset.id);
+      ui.sel = '';
+      draw();
+      return;
+    }
     if (act === 'pick') {
       ui.sel = btn.dataset.id;
       ui.place = null;
@@ -531,6 +762,7 @@ export async function mountSpawns(stage, session, stamp) {
       draw();
     } else if (act === 'discard') {
       draft = { remove: [...(savedDoc.spawns?.remove || [])], add: (savedDoc.spawns?.add || []).map((row) => ({ ...row })) };
+      resDraft = resDraftOf(savedDoc);
       ui.message = '';
       ui.error = '';
       draw();
@@ -542,7 +774,7 @@ export async function mountSpawns(stage, session, stamp) {
       return;
     } else if (act === 'save') {
       readPlace();
-      const nextDoc = sanitizeStatOverrides({ ...savedDoc, spawns: draft });
+      const nextDoc = sanitizeStatOverrides({ ...savedDoc, spawns: draft, resources: resDraft });
       const lines = describeStatChanges(savedDoc, nextDoc);
       if (!lines.length || ui.saving) return;
       if (!confirm(`Save spawn changes to World 1?\n\n${lines.slice(0, 8).join('\n')}`)) return;
@@ -552,10 +784,19 @@ export async function mountSpawns(stage, session, stamp) {
       try {
         const result = await saveStats(session, nextDoc, version);
         const fresh = sanitizeStatOverrides(result.overrides);
+        const wanted = JSON.stringify(cleanResources(nextDoc.resources));
         savedDoc.spawns = fresh.spawns;
+        savedDoc.resources = fresh.resources;
         version = Number(result.version) || version;
         draft = { remove: [...(fresh.spawns?.remove || [])], add: (fresh.spawns?.add || []).map((row) => ({ ...row })) };
-        ui.message = `Saved as version ${version}. World 1 picks it up within a minute.`;
+        const kept = JSON.stringify(cleanResources(fresh.resources)) === wanted;
+        if (!kept) {
+          // An admin service older than this page drops the resource section: say so rather than lose it quietly.
+          ui.error = 'Saved, but the admin service did not keep the resource points: it needs updating before they can be saved. Your resource changes are still here, unsaved.';
+        } else {
+          resDraft = resDraftOf(fresh);
+          ui.message = `Saved as version ${version}. World 1 picks it up within a minute.`;
+        }
       } catch (err) {
         ui.error = err.message || 'Spawn points could not be saved.';
       }
@@ -573,6 +814,31 @@ export async function mountSpawns(stage, session, stamp) {
     const z = ui.place?.z;
     if (!Number.isFinite(x) || !Number.isFinite(z)) {
       ui.error = 'Click the map or type X and Z.';
+      draw();
+      return;
+    }
+    if (ui.mode === 'resources') {
+      const id = newResId();
+      let row;
+      if (ui.resKind === 'fish') {
+        const site = ui.fishSite;
+        const preset = fishPreset(ui.fishKey);
+        if (!site || !preset) {
+          ui.error = 'A fishing spot needs open water with a bank beside it. Click the water near its edge.';
+          draw();
+          return;
+        }
+        row = { id, kind: 'fish', type: preset.catches[0], tool: preset.tool, catches: [...preset.catches], x, z, ...site };
+        delete row.water;
+      } else {
+        row = { id, kind: ui.resKind, type: ui.resKind === 'ore' ? ui.oreType : ui.treeType, x, z };
+      }
+      resDraft.add.push(row);
+      ui.sel = id;
+      ui.place = null;
+      ui.fishSite = null;
+      ui.error = '';
+      ui.message = 'Point added. Save to put it on World 1.';
       draw();
       return;
     }
@@ -664,4 +930,5 @@ export async function mountSpawns(stage, session, stamp) {
   window.addEventListener('resize', onResize);
 
   draw({ refit: true });
+  void startGameMap();
 }

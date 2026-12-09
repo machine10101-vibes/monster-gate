@@ -245,7 +245,8 @@ test('MG-UI-50 map labels nudge apart instead of stacking on one pin', () => {
   const oak = placed.find((p) => p.name === 'Oakhollow');
   assert.ok(Math.hypot(gate.x - pit.x, gate.y - pit.y) > 3);
   assert.ok(Math.abs(gate.y - oak.y) > 2);
-  const hud = src('../src/ui/hud.js');
+  // The map's place names were moved to mapLabels.js so the admin map shares them.
+  const hud = src('../src/ui/hud.js') + src('../src/ui/mapLabels.js');
   const style = src('../src/style.css');
   assert.match(hud, /layoutPlaymapLabels/);
   assert.match(hud, /playmap-leads/);

@@ -3348,3 +3348,25 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Tests: new `tests/deepwell-ores.test.js` (counts, on the pit floor, off the ramp, ≥2.2 m apart, server = game); `server/tests/world.test.js` lists the three new ids; `tests/mg-metals.test.js` reads the shared file too.
 - Verification: `npm test` 1718/1718, `cd server && npm test` 202/202, `npm run build` ok, smoke ok, quest-check exit 0. Browser, two clients on a local World 1 at `/play/`: both draw the same 11 rocks; the server streams all 11 Deepwell nodes ready, including the three new ones.
 - Deploy: World 1 must be redeployed for the server to track the three new rocks.
+
+## 2026-12-09 UTC — Admin Spawn Points: resource points (ore, trees, fishing) placed on the game's own World Map
+- Owner: admin should add resource spawn points the same way as monster spawn points, on a map that works like the in-game World Map (zoom down to the real ground). Chosen: the dashboard builds the game world in the background; resources = ore rocks, trees and fishing spots.
+- Balance document: a new `resources` section (`remove`: built-in node ids; `add`: `res_…` rows, kind ore/tree/fish, fish rows carry tool, catches, water height and the bank to stand on). It is sanitized and described by `_shared/statBounds.js` (`cleanResources`).
+- World 1 (`server/world.js`, `server/content.js`): `reconcileResources` rebuilds the node list from the built-in nodes plus the edits once a minute, keeps each node's state, tells every hunter (`resources` message) and includes the edits in the welcome.
+- Game (`src/world/gatherSite.js` `applyResourcePoints`, `src/net/mmo.js`, `src/main.js`): hides removed nodes and their colliders, and builds added rocks, trees (the world's own tree models) and fishing spots with World 1's ids.
+- Dashboard:
+  - `src/admin/gameMap.js` builds the world offscreen, then mounts the same World Map: labels from `src/ui/mapLabels.js`, which was moved out of hud.js; close-up photos from `mapDetail`; wheel/drag/button zoom; pins; click to place.
+  - `src/admin/spawns.js` adds a Monsters/Resources switch, resource add/remove/undo, and "Go to selected". Typed coordinates move the map there. For fishing it finds the water and a bank automatically (`src/admin/resourcePlace.js`, `casWaterAt`).
+  - It warns when the admin service drops the resource section.
+  - The old flat chart stays as a fallback if the world cannot be built.
+- Verification:
+  - `npm test` 1727/1727; `cd server && npm test` 205/205; `npm run build` ok; smoke ok; quest-check exit 0.
+  - After the last spawns.js fix, the affected client tests (39/39) and the server resource test (3/3) were rerun and the build passed.
+  - Browser, dashboard Spawn Points tab with a mocked admin service:
+    - the world map was ready in about 37 s, with 392 monster pins and 35 place names;
+    - zooming to the Oasis pit showed 16 close-up photos of the real ground;
+    - a click placed a mithril rock; the save's confirm listed `resources.add … ore mithril` and the saved document carried it;
+    - a fishing spot at Mirrormere found its bank, and so did one on a Casindora lake;
+    - an old admin service that drops resources shows the warning.
+  - Browser, two players on a local World 1: after a balance change both drew the same new mithril rock, maple and fishing spot and hid the removed birch (screenshots match). World 1 treats the rock as a real node (it refused level-1 mining: "Requires mining level 45"). Undoing the change restored the birch for both.
+- Deploy: not deployed. Saving resource points needs the Supabase `admin` edge function redeployed with the new `statBounds.js` (the deployed one strips unknown sections). World 1 must be redeployed to apply them. Both need the owner's go-ahead.

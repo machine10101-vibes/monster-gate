@@ -813,6 +813,10 @@ export class MmoClient {
       this.game?.gather?.onGathered?.(msg, this.hunterFigure(msg.caster_id));
       return;
     }
+    if (msg.type === 'resources') {
+      this.game?.applyResourceEdits?.(msg);
+      return;
+    }
     if (msg.type === 'gather_fx') {
       const who = this.hunterFigure(msg.caster_id);
       if (who && who !== this.game?.player) this.game?.gather?.onGatherFx?.(msg, who);
@@ -858,6 +862,8 @@ export class MmoClient {
       this.startPing();
       if (this.game?.riftRun?.serverOwned && msg.pose?.zone !== 'rift') this.game.leaveRiftFromServer?.();
       this.syncAuthoritativeMonsters();
+      // The guild master's added and removed rocks, trees and fishing spots (server/world.js reconcileResources).
+      if (msg.resources) this.game?.applyResourceEdits?.(msg.resources);
       if (msg.resumeToken) this.resumeToken = msg.resumeToken;
       this.setStatus('online', { online: msg.online });
       this.view?.applySavedPose?.(msg.pose);
