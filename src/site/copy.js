@@ -12,7 +12,7 @@ export const COPY = {
   badge: 'OPEN BETA · JANUARY 1, 2027',
   headline: 'Monsters are coming through the Gate.',
   tagline: 'A 3D pixel monster-hunting adventure, played online in your browser.',
-  heroWaitlist: 'Join the waitlist',
+  heroJoin: 'Create your account',
   playLabel: 'Play Monster Gate',
   playNote: 'Plays in your browser. No download.',
 
@@ -48,14 +48,21 @@ export const COPY = {
     open: 'The Gate is open.',
   },
 
-  waitlist: {
-    heading: 'Be there when the Gate opens',
-    // [CONFIRM] waitlist members get a 10-day code, emailed before launch.
-    sub: 'Join the waitlist for open beta news and your 10-day free pass code.',
-    placeholder: 'Your email',
-    button: 'Join the waitlist',
-    confirm: "You're on the list. We'll email you before the Gate opens.",
-    error: 'Please enter a valid email.',
+  join: {
+    heading: 'Create your account today',
+    sub: 'Be ready for launch. Make your hunter account now and get a free 10-day Gate Pass that switches on when the Gate opens on January 1, 2027.',
+    email: 'Your email',
+    password: 'Password (8+ characters)',
+    button: 'Create account',
+    working: 'Creating your account…',
+    confirm: 'Your account is ready, with a free 10-day Gate Pass that starts on launch day.',
+    enter: 'Enter the Gate',
+    errors: {
+      'invalid-email': 'Please enter a valid email.',
+      'short-password': 'Use a password of at least 8 characters.',
+      exists: 'That email already has an account. Sign in instead.',
+      unavailable: 'The account could not be created right now. Please try again.',
+    },
     // [CONFIRM] privacy wording. Link stays hidden until /privacy exists.
     small: "We'll only email you about Monster Gate.",
     privacy: 'See our Privacy page.',
@@ -82,8 +89,8 @@ export const COPY = {
       a: 'January 1, 2027.',
     },
     {
-      q: 'How do I get a pass code?',
-      a: "Join the waitlist on this page. We'll email your 10-day free pass code before the Gate opens.",
+      q: 'How do I get ready for launch?',
+      a: 'Create your account on this page now. It comes with a free 10-day Gate Pass that switches on by itself when the Gate opens on January 1, 2027.',
     },
     {
       q: 'Does my progress carry over?',

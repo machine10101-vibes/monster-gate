@@ -2,6 +2,7 @@ import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { CORS_HEADERS } from "../_shared/cors.js";
 import { isDbTimeout, withDbTimeout } from "../_shared/dbTimeout.js";
+import { grantWelcomePass, sendWelcomeEmail } from "../_shared/welcomeEmail.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -44,7 +45,24 @@ export default {
       },
       body: JSON.stringify({ email, password, email_confirm: true }),
     }));
-    if (res.ok) return json({ ok: true });
+    if (res.ok) {
+      const user = await res.json().catch(() => ({})) as { id?: string };
+      // The free 10-day Gate Pass: attached now, switched on at launch by the database.
+      const pass = await grantWelcomePass(user.id, { url, serviceKey: key });
+      if (!pass) console.warn("welcome pass was not granted");
+      const send = sendWelcomeEmail(email, {
+        apiKey: Deno.env.get("RESEND_API_KEY"),
+        from: Deno.env.get("WELCOME_FROM") || undefined,
+        pass,
+      }).then((result) => {
+        if (result === "failed") console.warn("welcome email was not sent");
+      });
+      // Reply now; the runtime keeps the send alive after the response where it can.
+      const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+      if (runtime?.waitUntil) runtime.waitUntil(send);
+      else await send;
+      return json({ ok: true });
+    }
     const err = await res.json().catch(() => ({})) as { msg?: string; message?: string; error_code?: string };
     const msg = `${err.msg || ""} ${err.message || ""} ${err.error_code || ""}`.toLowerCase();
     if (res.status === 422 || msg.includes("already") || msg.includes("exists")) {
