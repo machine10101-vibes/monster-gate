@@ -3505,6 +3505,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification:
   - `npm test` (tests + server tests): 1727 passed and 3 failed on the first run; after the test updates, 1730/1730 (see failures.md).
   - `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+  - After merging main (admin resource spawn points): silver and gold cannot be placed from the admin map, and admin-placed ores above copper can still turn. Full suite 1743/1743, build ok, smoke ok.
   - Persistence was not run: no persistence or schema change, since upgrades ride in the existing roster hunt blob.
 - Browser check (Chromium, swiftshader, local guest hunt):
   - Two iron rocks were turned into gold and silver deposits; the gold rock shows gold crystals, and the label reads "Silver deposit".

@@ -584,7 +584,8 @@ export function resourceNode(row) {
   if (!row || typeof row.id !== 'string' || !row.id.startsWith('res_')) return null;
   const zone = zoneAt(row.x, row.z);
   if (row.kind === 'ore') {
-    if (!ROCKS[row.type]?.ore) return null;
+    // Silver and gold deposits are never placed: World 1 grows them from a mined rock above copper.
+    if (!ROCKS[row.type]?.ore || ROCKS[row.type].precious) return null;
     return { ...node(row.id, 'mine', row.type, row.x, row.z, row.y ?? 2, zone, NODE_RESPAWN[row.type]), custom: true };
   }
   if (row.kind === 'tree') {

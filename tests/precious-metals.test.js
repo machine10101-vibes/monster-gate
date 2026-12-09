@@ -161,3 +161,15 @@ test('the forge has an Upgrade tab and the smithy and bag know the new metals', 
   const bag = src('../src/ui/bag.js');
   assert.match(bag, /upgradedName\(g\.name/);
 });
+
+test('silver and gold deposits cannot be placed from the admin map; ores above copper placed there can still turn', async () => {
+  const { resourceNode } = await import('../server/content.js');
+  const { oreChoices } = await import('../src/admin/resourcePlace.js');
+  assert.equal(resourceNode({ id: 'res_s', kind: 'ore', type: 'silver', x: 1, z: 1 }), null);
+  assert.equal(resourceNode({ id: 'res_g', kind: 'ore', type: 'gold', x: 1, z: 1 }), null);
+  const iron = resourceNode({ id: 'res_i', kind: 'ore', type: 'iron', x: 1, z: 1 });
+  assert.equal(iron.home, 'iron');
+  const ids = oreChoices().map((o) => o.id);
+  assert.ok(ids.includes('iron'));
+  assert.ok(!ids.includes('silver') && !ids.includes('gold'));
+});
