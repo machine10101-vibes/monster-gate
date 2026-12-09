@@ -1,5 +1,11 @@
 # Development loop progress
 
+## 2026-12-09 UTC — Published the build number only in the Game Menu (#542)
+
+- Owner approved "Merge and publish". PR #542 squash-merged to `main` as `cd7536ea` after `test-and-build`, `verify` and `verify-xp-persistence` passed (branch updated with `main` first; the log conflicts kept both sides).
+- "Build and publish GitHub Pages" and "World 1 production verification" both succeeded; gh-pages `version.json` reads `{"build":"cd7536e"}`. No `server/` change, so no Render deploy.
+- Not checked: the live site fetched directly (this container's network returns nothing for monstergate.online) and real phones.
+
 ## 2026-12-09 UTC — Build number only in the Game Menu
 
 - Owner request: remove the game build number from every screen; keep it only where it shows in the Game Menu window ("Playing as … · <build>").
