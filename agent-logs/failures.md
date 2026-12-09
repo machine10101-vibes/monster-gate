@@ -1531,3 +1531,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the chained command did not stop on the merge conflict (the merge's exit code was swallowed by the `| tail` pipe).
 - Retry: removed the three marker lines (both sides were wanted) and committed the fix. Outcome: fixed in the next commit; main was never affected.
 - Improvement: run the merge on its own and check its exit status before appending or committing.
+
+## 2026-12-09 UTC — Full test run fails after merging main: greatsword grip test (not from the yeti change)
+- Task: Ravenous Snow Yeti sculpt; iteration 1 of verification.
+- Attempted: `node --test tests/*.js server/tests/*.test.js` on `claude/snow-yeti-sculpt-1796806991` after merging `origin/main` (56129254).
+- Exact error: `not ok - back carry and wrist grips stay aligned across the weapon catalog`; `budgegreatsword: main grip is in front of the chest` (`tests/weapon-rig.test.js:104`). 1693 pass, 1 fail.
+- Root cause: already on `main`. The same test fails in a clean checkout of `origin/main` at 56129254 ("Align both greatsword fists to the hilt through wrist IK"), whose own `verify` check on GitHub is red. That commit touches `src/entities/hunterArms.js` and `src/entities/player.js`; the yeti change touches neither. Before the merge the yeti branch ran 1694 pass, 0 fail.
+- Retry reason / outcome: none; the greatsword work belongs to another session and was left alone. The yeti PR's test check stays red until main is fixed.
