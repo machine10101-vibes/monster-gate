@@ -3183,3 +3183,14 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Fix: a `.hero-promo` panel over the tour (above its frame and loader): "Free 10-day Gate Pass with every new account" (links to the sign-up form) and "We accept crypto" with the KLV, CRO, SOL and DASH logos flashing one at a time (links to the crypto section). Phone: a strip under the title, Enter and Beta rows (360 and 390 px wide checked); tablet: a strip under the title row; wide screen (1100 px up): centred in the top bar. Hidden only while the tour is still loading, so the loading Gate stays clean. Reduced motion: the first logo, still.
 - Verification: `node --test tests/*.js server/tests/*.test.js` 1687 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Chromium with the live tour at 390x844, 360x640 and 768x1024: panel on screen, clear of the brand, Enter and Beta, over the tour. The 1440 wide placement was seen only over the fallback hero (the tour was still loading in that run).
 - Not checked: real devices; the wide-screen placement over the live tour.
+
+## 2026-12-09 — Check: welcome email and the January 1 10-day Gate Pass
+- `signup` v6 matches main. The site's landing (`src/site/signup.js`) and the in-game account form (`src/wallet/account.js`) both call it.
+- Live DB: `grant_welcome_pass`, `activate_welcome_passes` and `welcome_pass_launch` (2027-01-01 08:00 UTC = 12:00 AM PT) exist, and cron `activate-welcome-passes` runs every 10 min and is active.
+- Rolled-back probe on the live DB:
+  - A grant today returns active=false with starts_at 2027-01-01 08:00 UTC, and no membership is created before launch.
+  - At start the pass activates once for exactly 10 days; a second run does nothing.
+  - On an account with 5 paid days it stacks to 15.
+  - Nothing was kept: 0 welcome_passes rows and 0 probe users afterwards.
+- Accounts: 7 exist, the newest from 2026-12-08 13:15 UTC, before #518. None has a welcome pass and none has signed up since.
+- Email: NOT going out yet. The DNS records Resend needs to verify monstergate.online (`resend._domainkey`, and the `send.` MX/TXT) return NXDOMAIN, so the default sender `welcome@monstergate.online` cannot send. Whether `RESEND_API_KEY` is set could not be checked from here. Owner to do: create the Resend domain, add its DNS records in Squarespace, and set the `RESEND_API_KEY` function secret.
