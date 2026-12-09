@@ -3369,4 +3369,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - a fishing spot at Mirrormere found its bank, and so did one on a Casindora lake;
     - an old admin service that drops resources shows the warning.
   - Browser, two players on a local World 1: after a balance change both drew the same new mithril rock, maple and fishing spot and hid the removed birch (screenshots match). World 1 treats the rock as a real node (it refused level-1 mining: "Requires mining level 45"). Undoing the change restored the birch for both.
-- Deploy: not deployed. Saving resource points needs the Supabase `admin` edge function redeployed with the new `statBounds.js` (the deployed one strips unknown sections). World 1 must be redeployed to apply them. Both need the owner's go-ahead.
+- Commit: 0b5ec4fc on ccr-80cef709-3xdis5, pushed. Deploy: not deployed. Saving resource points needs the Supabase `admin` edge function redeployed with the new `statBounds.js` (the deployed one strips unknown sections). World 1 must be redeployed to apply them. Both need the owner's go-ahead.
