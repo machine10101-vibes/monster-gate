@@ -1515,3 +1515,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: unknown for certain. The tour was not reproducible as broken on a local production build; likely a slow first load with no visible sign of the tour (old gate shown meanwhile) and/or Pages CDN caching of the old root page.
 - Retry reason / outcome: tour now starts immediately with a visible loader and replaces the old gate; verified locally only.
 - Also: a CSS cleanup matched the wrong `.title-tour` selector and cut the tour's styles; found by screenshot and restored (earlier same day).
+
+## 2026-12-09 — Live `signup` edge function deployed with a placeholder file (~35 s outage)
+- Task: welcome email on new accounts (landing account form). Iteration: 1.
+- Attempted approach: deploy `signup` to Supabase with its shared files passed inline to the deploy tool.
+- Exact error: `functions/_shared/welcomeEmail.js` was sent with the literal content `PLACEHOLDER` (version 4), so the function's import of `sendWelcomeEmail` could not resolve and account creation was down.
+- Root cause: the deploy call was written by hand and a file body was left as a placeholder instead of the file's text.
+- Retry reason / outcome: redeployed at once with the real file (version 5), about 35 s later; read the deployed files back from Supabase and checked them against the repo; probed the live function with invalid input (no account made) and got the expected 400 answers. Any account signup in that window would have failed with an error and could be retried; none confirmed.
+- Improvement to propose: deploy edge functions from the repo files (build the file list from disk and check that no file body is shorter than its source) rather than typing file bodies into the deploy call.

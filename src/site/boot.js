@@ -6,11 +6,12 @@ import '@fontsource/press-start-2p/400.css';
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/600.css';
 import './site.css';
+import './gameui.css';
 import { isLowEndDevice, prefersReducedMotion, shouldUsePoster } from '../landing/portalPrefs.js';
 import { captureReferralFromUrl } from '../referral/capture.js';
 import { mountCountdown } from './countdown.js';
 import { forwardRootToPlay } from './forward.js';
-import { mountWaitlist } from './waitlist.js';
+import { mountSignup } from './signup.js';
 import { canShowTour, clearPending, mountTour } from './tour.js';
 
 function paintPoster(stage) {
@@ -33,7 +34,7 @@ export async function bootLanding(root = typeof document !== 'undefined' ? docum
   }
 
   mountCountdown(root, { nowFn: deps.nowFn });
-  mountWaitlist(root, { submit: deps.submitWaitlist });
+  mountSignup(root, { submit: deps.createAccount });
 
   const stage = root?.getElementById?.('hero-stage');
   const canvas = root?.getElementById?.('hero-canvas');
