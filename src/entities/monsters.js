@@ -896,6 +896,8 @@ export class Monster {
       return;
     }
     if (this.puppet) {
+      // The landing tour can run a puppet's own attacks here, for show only (src/landing/showcase.js, drive).
+      if (this.drive?.(dt)) return;
       this.spawnT = Math.max(0, this.spawnT - dt);
       this.t += dt;
       this.flash = Math.max(0, this.flash - dt);
