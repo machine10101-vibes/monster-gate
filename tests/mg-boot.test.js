@@ -309,7 +309,7 @@ test('favicon, manifest, and social meta point at the brand drop', () => {
   const main = src('src/main.js');
   const theme = src('src/ui/theme.css');
 
-  assert.match(html, /rel="icon" href="\.\.\/favicon\.ico"/);
+  assert.match(html, /rel="icon" href="\.\.\/favicon\.ico(?:\?v=[\w-]+)?"/);
   assert.match(html, /favicon-32\.png/);
   assert.match(html, /favicon-16\.png/);
   assert.match(html, /apple-touch-icon\.png/);
@@ -395,4 +395,21 @@ test('loading video is served with a content-versioned poster and streams before
   const moov = video.indexOf('moov');
   const mdat = video.indexOf('mdat');
   assert.ok(moov > 0 && mdat > moov, 'MP4 metadata precedes the video payload');
+});
+
+test('every page asks for the dragon browser icon, cache-busted so browsers drop the old one', () => {
+  for (const page of ['index.html', 'play/index.html', 'admin.html', 'reset-password/index.html']) {
+    const html = src(page);
+    const links = html.match(/<link rel="(?:icon|apple-touch-icon)"[^>]*>/g) || [];
+    assert.ok(links.length > 0, `${page} has an icon`);
+    for (const link of links) assert.match(link, /\?v=dragon1"/, `${page}: ${link}`);
+  }
+  const manifest = JSON.parse(src('public/manifest.webmanifest'));
+  for (const icon of manifest.icons) assert.match(icon.src, /\?v=dragon1$/);
+  const png = (file) => readFileSync(new URL(`../${file}`, import.meta.url));
+  for (const [file, size] of [['public/favicon-16.png', 16], ['public/favicon-32.png', 32], ['public/apple-touch-icon.png', 180], ['public/brand/icon-192.png', 192], ['public/brand/icon-512.png', 512]]) {
+    const b = png(file);
+    assert.equal(b.readUInt32BE(16), size, `${file} width`);
+    assert.equal(b.readUInt32BE(20), size, `${file} height`);
+  }
 });

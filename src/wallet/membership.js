@@ -212,7 +212,7 @@ export async function ensureMembership(session, game) {
 }
 
 /**
- * Buy one extra character slot ($3) with KLV, CRO or SOL in the same pay window as the Gate Pass.
+ * Buy one extra character slot ($5) with KLV, CRO or SOL in the same pay window as the Gate Pass.
  * Resolves to the account's new slot record ({ limit, purchased, canBuy, ... }) or false if closed.
  */
 export async function buyCharacterSlot(session, game) {
@@ -300,7 +300,7 @@ function openPayWindow(session, game, status, product) {
       }
     }
     const plans = isSlot ? [
-      { id: 'slot', days: 0, total: 3, title: '1 character slot', rate: '$3.00' },
+      { id: 'slot', days: 0, total: 5, title: '1 character slot', rate: '$5.00' },
     ] : [
       { id: 'monthly', days: 30, total: 5, title: '30 days', rate: '$5.00 / month' },
       { id: 'six-month', days: 180, total: 27, title: '6 months', rate: '$4.50 / month' },
@@ -328,7 +328,7 @@ function openPayWindow(session, game, status, product) {
     const title = node('h2', 'mg-gatepass-title', isSlot ? 'Character Slot' : 'The Gate Pass');
     title.id = 'mg-gatepass-title';
     const intro = node('p', 'mg-gatepass-lede', isSlot
-      ? 'Unlock room for one more hunter on this account. $3 per slot, up to 5 characters.'
+      ? 'Unlock room for one more hunter on this account. $5 per slot, up to 5 characters.'
       : 'Your key to the world beyond the Gate. Choose your access term or redeem a free 10-day pass code.');
     // The free pass code box stays folded away until a player opens it.
     const codePanel = node('section', 'mg-gatepass-code-panel');

@@ -13,7 +13,7 @@ import {
 export { RESERVED_HUNTER_NAMES };
 
 export const MAX_CHARACTERS = 8;
-/** Character slots: 1 free, up to 4 more bought at $3 each (accounts keep any characters they already had). */
+/** Character slots: 1 free, up to 4 more bought at $5 each (accounts keep any characters they already had). */
 export const FREE_SLOTS = 1;
 export const MAX_SLOTS = 5;
 

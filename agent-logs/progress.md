@@ -3203,3 +3203,18 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - The owner must create a Google app password for monstergateonline@gmail.com (needs 2-Step Verification), then add the `GMAIL_USER` and `GMAIL_APP_PASSWORD` Supabase function secrets.
   - Merge and `signup` deploy await approval.
   - Live SMTP send from Supabase not yet tested; no Deno available here to type-check index.ts.
+
+## 2026-12-09 — Welcome email confirmed; character slot $5; dragon browser icon
+- Welcome email: the owner signed up on the live site and got the email (in spam). The edge log shows `welcome email sent`, and the new account's welcome pass starts 2027-01-01 08:00 UTC.
+- Slot price $3 → $5:
+  - `SLOT_PLAN` in membership.
+  - Pay window option (total 5, "$5.00").
+  - Character select button and text, the slots-full message, admin "sold ($5 each)", docs and comments.
+  - Migration `20261209140000_slot_price_5.sql` lets slot quotes be 3.00 or 5.00; old quotes stay valid. Gate Pass prices are unchanged.
+- Browser icon: the owner's new logo is cropped to the dragon head inside the gate, at all sizes:
+  - favicon.ico (16/32/48), favicon-16/32, apple-touch-icon 180, manifest icon-192/512.
+  - Links are cache-busted with `?v=dragon1` on index, play, admin and reset-password, and the manifest is now v=4.
+- Verified: `npm test` 1691/1691; `npm run build` ok and dist has the new icons; `node server/scripts/smoke.mjs` ok.
+- Pending owner approval:
+  - Apply the slot migration first, because the database rejects 5.00 slot quotes until then.
+  - Then deploy `membership`, then merge to publish the site.

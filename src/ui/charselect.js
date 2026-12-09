@@ -290,19 +290,19 @@ export class CharacterSelect {
     const canBuy = full && !!this.slots?.canBuy;
     const create = $('cs-create');
     create.disabled = (full && !canBuy) || !canEdit || !!this.buyingSlot;
-    create.textContent = canBuy ? 'Unlock Slot · $3' : (full && this.slots ? 'All Slots Used' : 'Create Character');
+    create.textContent = canBuy ? 'Unlock Slot · $5' : (full && this.slots ? 'All Slots Used' : 'Create Character');
     create.classList.toggle('buy-slot', canBuy);
     $('cs-delete').disabled = !c || !canEdit;
     $('cs-restore').disabled = !this.roster.canRestore() || !canEdit;
     create.title = !canEdit
       ? 'Account sync is unavailable. Retry account sync before changing characters.'
       : canBuy
-        ? `Every slot is in use. Buy one more character slot for $3 (KLV, CRO or SOL), up to ${MAX_SLOTS}.`
+        ? `Every slot is in use. Buy one more character slot for $5 (KLV, CRO or SOL), up to ${MAX_SLOTS}.`
         : (full ? `This account holds ${this.roster.limit} characters.` : '');
     const count = $('cs-slots');
     if (count) {
       count.classList.toggle('hidden', !this.slots);
-      if (this.slots) count.textContent = `${this.roster.chars.length} / ${this.roster.limit} character slots${this.slots.canBuy ? ` · more for $3, up to ${MAX_SLOTS}` : ''}`;
+      if (this.slots) count.textContent = `${this.roster.chars.length} / ${this.roster.limit} character slots${this.slots.canBuy ? ` · more for $5, up to ${MAX_SLOTS}` : ''}`;
     }
     $('cs-rotate').classList.toggle('hidden', !c && listMode);
     for (const [id, p] of this.plates) p.classList.toggle('selected', id === this.selectedId || id === 'preview');

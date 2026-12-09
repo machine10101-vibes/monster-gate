@@ -8,7 +8,7 @@
  * - KLV amounts are stored in atomic units (1 KLV = 1,000,000), summed as BigInt so a large total stays exact.
  * - Payments can also be in CRO (18 decimals) or SOL (9 decimals). The KLV fields count KLV only; `chains`
  *   carries the total and this-month figure for every token.
- * - A payment's `product` is 'gatepass' or 'slot' (a $3 character slot). Token totals count both; only Gate
+ * - A payment's `product` is 'gatepass' or 'slot' (a $5 character slot). Token totals count both; only Gate
  *   Pass payments make an account a paid member. `slots` counts character slot sales.
  * - Every purchase is also listed one by one (`purchases`) with its dollar price from its quote, and every account
  *   that has or had a Gate Pass or bought anything is listed in `subscribers`. Dollar figures add all three tokens.
