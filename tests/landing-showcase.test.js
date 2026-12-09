@@ -246,3 +246,19 @@ test('the landing says it accepts crypto and flashes each coin\'s logo in turn',
   // Reduced motion: no flashing, the full list stays.
   assert.match(siteCss, /prefers-reduced-motion: reduce\) \{\s*\.coin-stage \{ display: none; \}/);
 });
+
+test('both launch offers sit over the tour, where a phone can see them (the tour takes every touch)', () => {
+  const page = read('index.html');
+  const siteCss = read('src/site/site.css');
+  assert.match(page, /<aside class="hero-promo" aria-label="Launch offers">\s*<a class="promo-pass" href="#join"><b>Free 10-day Gate Pass<\/b><span>with every new account<\/span><\/a>\s*<a class="promo-crypto" href="#crypto"><b>We accept crypto<\/b>/);
+  for (const id of ['klv', 'cro', 'sol', 'dash']) assert.match(page, new RegExp(`<i class="pc pc-${id}"><img src="\\./site/coin-${id}\\.webp"`));
+  assert.ok(page.indexOf('class="hero-promo"') > page.indexOf('id="hero-gate-link"') && page.indexOf('class="hero-promo"') < page.indexOf('class="hero-copy"'));
+  // Above the tour frame (z-index 3) and its loader; hidden only while the tour is still loading.
+  assert.match(siteCss, /\.hero-promo \{\s*position: absolute;\s*z-index: 6;/);
+  assert.match(siteCss, /html\.tour-pending \.hero:not\(\.has-tour\) \.hero-promo \{ visibility: hidden; \}/);
+  // A phone gets a strip under the title rows; a wide screen centres it in the top bar.
+  assert.match(siteCss, /\.hero-promo \{ top: 116px; left: 10px; right: 10px;/);
+  assert.match(siteCss, /@media \(min-width: 1100px\) \{\s*\.hero-promo \{ top: 14px; left: 50%;/);
+  // One coin at a time, in the same order as the section below.
+  assert.match(siteCss, /\.promo-coins \.pc-cro \{ animation-delay: -6s; \}[\s\S]*?\.pc-sol \{ animation-delay: -4s; \}[\s\S]*?\.pc-dash \{ animation-delay: -2s; \}/);
+});
