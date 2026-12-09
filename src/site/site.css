@@ -482,3 +482,26 @@ body.site {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* While the tour loads: the poster with a loader, so the new page is visibly on its way. */
+.hero-tour-load {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 14%;
+  transform: translate(-50%, -50%);
+  width: min(78vw, 340px);
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  text-align: center;
+  color: #fff5dd;
+  text-shadow: 0 2px 0 #000;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+.hero-tour-load b { font: 400 clamp(0.8rem, 2.6vw, 1.1rem) 'Press Start 2P', monospace; letter-spacing: 0.12em; text-transform: uppercase; }
+.hero-tour-load i { display: block; width: 100%; height: 12px; border: 2px solid #3a2a22; background: rgba(7, 3, 8, 0.8); box-shadow: 0 0 0 2px #000; }
+.hero-tour-load u { display: block; height: 100%; width: 4%; background: linear-gradient(180deg, #ff6a55, #b01a1a); box-shadow: 0 0 12px #ff3b3b; transition: width 0.4s ease; }
+.hero-tour-load small { font-size: 0.7rem; letter-spacing: 0.1em; opacity: 0.85; }
+.hero:not(.tour-loading) .hero-tour-load { opacity: 0; }

@@ -1507,3 +1507,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Retry reason: Publishing the overlay would have replaced the newer page architecture.
 - Outcome: Discarded the obsolete overlay, rebased onto #511, upgraded `src/site/hero3d.js`, and kept the standalone root / `/play/` split intact.
 
+
+## 2026-12-09 — Beta tour published but not visible to the owner
+- Task: make the 3D tour the landing hero (#512). Iteration: 1 of this follow-up.
+- Attempted approach: frame `/play/?embed=tour` after page load/idle, only once the old 3D gate had mounted; frame invisible until the game finished loading.
+- Exact error: none; owner report "it's not showing the new landing page".
+- Root cause: unknown for certain. The tour was not reproducible as broken on a local production build; likely a slow first load with no visible sign of the tour (old gate shown meanwhile) and/or Pages CDN caching of the old root page.
+- Retry reason / outcome: tour now starts immediately with a visible loader and replaces the old gate; verified locally only.
+- Also: a CSS cleanup matched the wrong `.title-tour` selector and cut the tour's styles; found by screenshot and restored (earlier same day).
