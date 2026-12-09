@@ -2,15 +2,22 @@
 
 import { gearById, isToolGear } from '../data/catalog.js';
 import { ARROW_IDS } from '../data/fletching.js';
+import { GOODS } from '../data/gathering.js';
 
 export const MAX_STACK = 20;
 /** Arrows pack tighter: 99 to a bag slot, the same as the quiver holds. */
 export const ARROW_STACK = 99;
+/** Chopped logs, fish and mined ore take a bag slot each. The vault still holds 99. */
+export const RESOURCE_STACK = 1;
 const ARROW_SET = new Set(ARROW_IDS);
+const RESOURCE_KINDS = new Set(['log', 'fish', 'ore']);
 
 /** How many of an item share one bag slot. */
 export function stackMaxOf(id) {
-  return ARROW_SET.has(id) ? ARROW_STACK : MAX_STACK;
+  if (ARROW_SET.has(id)) return ARROW_STACK;
+  const kind = GOODS[id]?.kind;
+  if (kind && RESOURCE_KINDS.has(kind)) return RESOURCE_STACK;
+  return MAX_STACK;
 }
 export const STORAGE_MAX_STACK = 99;
 export const BAG_SLOTS = 40;
@@ -57,7 +64,7 @@ export function bagSlotsFrom({ goods = {}, materials = {}, crafted = {}, storedG
   return n;
 }
 
-/** Gathered goods and parts use 99 per crate slot; carried supplies retain 20. */
+/** Gathered goods and parts use 99 per vault slot, including logs, fish and ore. Potions stay at 20. */
 export function storageStackMax(kind) {
   return kind === 'good' || kind === 'part' ? STORAGE_MAX_STACK : MAX_STACK;
 }
