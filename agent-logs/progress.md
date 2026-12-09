@@ -1,5 +1,11 @@
 # Development loop progress
 
+## 2026-12-09 UTC — Published "Enter the Gate" → title card (#537)
+
+- Owner approved "Publish". PR #537 squash-merged to `main` as `789cec2f` after `test-and-build`, `verify` and `verify-xp-persistence` passed.
+- "Build and publish GitHub Pages" and "World 1 production verification" both succeeded; gh-pages `version.json` reads `{"build":"789cec2"}` and the published `index.html` has `id="hero-gate-link" … href="/play/"`. No `server/` change, so no Render deploy.
+- Not checked: the live site fetched directly (this container's network returns nothing for monstergate.online) and real phones.
+
 ## 2026-12-09 UTC — "Enter the Gate" opens the title card, not the login
 
 - Owner request: "Enter the Gate" was taking visitors straight to the login; it should open the Play / Create an account window, and Play should then open the login.
