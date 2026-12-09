@@ -332,8 +332,7 @@ class Game {
     this.canvas = document.getElementById('game');
     const killed = bootWasKilled();
     markBoot();
-    // Use the same preset before character selection and throughout gameplay.
-    // A failed WebGL boot retains the one-launch recovery budget.
+    // High until the player picks another preset. A reload does not drop to Low.
     this.safeBoot = isIOS() || isTablet() || !isDesktopGraphics() || killed;
     const savedQuality = readSavedQuality(typeof localStorage !== 'undefined' ? localStorage : null);
     const bootQuality = chooseBootQuality({
@@ -342,8 +341,8 @@ class Game {
       killed,
       size: graphicsSize(),
     });
-    // The landing page's 3D tour is the site's showcase: it always draws at full High quality, never a saved
-    // lower preset, the crash-recovery budget or an automatic resolution drop (see adaptResolution).
+    // The landing page's 3D tour is the site's showcase: it always draws at full High quality.
+    // Gameplay stays on the player's preset, or High, and never drops the picture on its own.
     this.showcaseHigh = Showcase.embedded();
     this.heavyBoot = this.showcaseHigh ? false : bootQuality.light;
     this.lightBoot = this.showcaseHigh ? false : bootQuality.light;
@@ -411,9 +410,6 @@ class Game {
     this.zone = -1;
     this.forestAmt = 0;
     this.resScale = 1;
-    this.frameAvg = 16;
-    this.frameAcc = 0;
-    this.frameCnt = 0;
     this.talkNpc = null;
     this.remotes = new Map();
     this.net = new Session(this);
@@ -2687,23 +2683,6 @@ class Game {
     const ui = Math.max(1, Math.min(1.5, h / 820));
     document.documentElement.style.setProperty('--ui', ui.toFixed(3));
     this.hud?.layoutHud?.();
-  }
-
-  adaptResolution(rawMs) {
-    if (this.showcaseHigh) return;
-    this.frameAcc += rawMs;
-    this.frameCnt++;
-    if (this.frameCnt < 45) return;
-    const avg = this.frameAcc / this.frameCnt;
-    this.frameAcc = 0;
-    this.frameCnt = 0;
-    let s = this.resScale;
-    if (avg > 24 && s > 0.55) s = Math.max(0.55, s - 0.15);
-    else if (avg < 12.5 && s < 1) s = Math.min(1, s + 0.1);
-    if (s !== this.resScale) {
-      this.resScale = s;
-      this.resize();
-    }
   }
 
   /* ------------------------------ helpers ------------------------------ */
@@ -6643,7 +6622,6 @@ class Game {
       this.last = now;
       if (!(raw >= 0)) return;
       const rawMs = Math.min(raw, 250);
-      this.adaptResolution(rawMs);
       let dt = Math.min(rawMs / 1000, 0.05);
       if (this.hitstopT > 0) {
         this.hitstopT -= dt;
