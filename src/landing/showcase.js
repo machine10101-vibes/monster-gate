@@ -124,7 +124,8 @@ export class Showcase {
   }
 
   get lite() {
-    // On the landing page the tour always runs at full quality, glow included, on every device.
+    // On the landing page the tour always runs at full quality on every device (the glow is the one exception on
+    // phones and tablets: see loadPost).
     if (Showcase.embedded()) return false;
     return !!(this.game.input?.touch || this.game.quality?.id === 'low');
   }
@@ -155,9 +156,13 @@ export class Showcase {
     return true;
   }
 
-  /** Glow on the Gate, spells and torches: loaded after the tour is on screen, and not on phones. */
+  /**
+   * Glow on the Gate, spells and torches: loaded after the tour is on screen. Never on phones or tablets, even on
+   * the landing page: its multisampled full-screen buffers cost a phone's GPU enough to lose the WebGL context,
+   * which shows as the tour flashing black until the GPU comes back.
+   */
   loadPost() {
-    if (this.post || this.lite || this.reduced || new URLSearchParams(globalThis.location?.search || '').get('glow') === '0') return;
+    if (this.post || this.lite || this.game.input?.touch || this.reduced || new URLSearchParams(globalThis.location?.search || '').get('glow') === '0') return;
     import('./showcasePost.js')
       .then(({ createTourPost }) => {
         if (this.active && !this.post) this.post = createTourPost(this.game);

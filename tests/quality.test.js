@@ -78,8 +78,9 @@ test('landing tour always renders at full High quality', () => {
   assert.match(main, /this\.quality = this\.showcaseHigh \? defaultQuality\(\) : bootQuality\.quality;/);
   assert.match(main, /this\.lightBoot = this\.showcaseHigh \? false : bootQuality\.light;/);
   assert.match(main, /adaptResolution\(rawMs\) \{\n    if \(this\.showcaseHigh\) return;/);
-  // Glow and the full cast on every device inside the landing frame.
-  assert.match(tour, /get lite\(\) \{[\s\S]{0,140}if \(Showcase\.embedded\(\)\) return false;/);
+  // The full cast on every device inside the landing frame; the glow stays off on touch devices (black flashes).
+  assert.match(tour, /loadPost\(\) \{\n    if \(this\.post \|\| this\.lite \|\| this\.game\.input\?\.touch \|\|/);
+  assert.match(tour, /get lite\(\) \{[\s\S]{0,240}if \(Showcase\.embedded\(\)\) return false;/);
   const high = defaultQuality();
   assert.equal(high.id, 'high');
   assert.equal(high.dpr, 2);

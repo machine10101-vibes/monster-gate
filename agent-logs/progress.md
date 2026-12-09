@@ -3276,3 +3276,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - "Build and publish GitHub Pages" success and "World 1 production verification" success on 8ec24011; gh-pages `version.json` reads build 8ec2401. No server/ change, so no Render deploy.
 - PR #526 (the #525 publish note) was closed: its note already went in with #529.
 - Not confirmed by the owner: the new greatsword carry and the Snow Yeti on real devices or in a signed-in World 1 session.
+
+## 2026-12-09 — Landing: black flashes, "Crypto integrated", crypto top right on phones
+
+- Owner asks: "The landing page is flashing black again and we didn't change the text from we accept crypto to crypto integrated then we need to move that crypto integrated and the logos to the top right of the page on mobile".
+- Black flashes, likely cause, not reproduced: PR #531 turned the tour's glow pass on for phones and tablets in the landing frame. The pass uses an EffectComposer with 4x multisampled full-screen half-float targets plus bloom mip chains. On a phone that costs enough GPU memory to lose the WebGL context, and while the context is lost the loop draws nothing (black) until the browser restores it. Fix: `Showcase.loadPost` skips the glow on touch devices again. Everything else from #531 stays: High preset, no adaptive resolution, antialiasing, the full cast. Neither the black flashes nor the fix was checked on a real phone (none here).
+- Text: "We accept crypto" is now "Crypto integrated" in the hero offer and the hero note, and the crypto section heading "We accept cryptocurrency" is now "Crypto integrated".
+- Phones (up to 520px): "Crypto integrated" and the four logos sit in the top right corner beside the title, Enter and Beta rows; the free Gate Pass offer sits under the Beta row. Under 380px wide, "Crypto integrated" goes on two lines so it clears the title. Tablets are unchanged. Desktop 1100–1399px: the offers moved to a strip just under the title, because the centred top-bar row ran into "Beta coming soon" (the new text is one character longer, and it was already tight). From 1400px: centred in the top bar, shifted 26px left with an 18px gap.
+- Verification: npm test 1701/1701; npm run build ok; node server/scripts/smoke.mjs ok. Chromium screenshots (agent-logs/landing-crypto-shots/): iPhone 13, iPhone SE, desktop 1280 and 1440. No overlaps.
