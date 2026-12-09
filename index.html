@@ -59,11 +59,17 @@
           <img src="./site/hellspire.jpg" width="1280" height="720" alt="" decoding="async" fetchpriority="high" />
         </picture>
         <canvas id="hero-canvas" class="hero-canvas" hidden aria-hidden="true"></canvas>
-        <!-- Shown only while the 3D tour loads (html.tour-pending): the game's own Gate, giant and straight on, on black; it shows only as its red light pulses. -->
+        <!-- Shown only while the 3D tour loads (html.tour-pending): the game's own Gate, giant and straight on, on black.
+             The Gate holds still; a red light behind it pulses and lights it at the peak, and its whirlpool turns. -->
         <div class="hero-loadgate" aria-hidden="true">
           <div class="hero-loadgate-art">
-            <img src="./site/gate-loading.webp" width="2000" height="2000" alt="" decoding="async" fetchpriority="high" />
-            <i class="hero-loadgate-glow"></i>
+            <i class="hero-loadgate-light"></i>
+            <img class="hero-loadgate-stone" src="./site/gate-loading.webp" width="2000" height="2000" alt="" decoding="async" fetchpriority="high" />
+            <i class="hero-loadgate-shade"></i>
+            <div class="hero-loadgate-rift">
+              <img class="hero-loadgate-swirl" src="./site/gate-rift-1.webp" width="1024" height="1024" alt="" decoding="async" />
+              <img class="hero-loadgate-swirl back" src="./site/gate-rift-2.webp" width="1024" height="1024" alt="" decoding="async" />
+            </div>
           </div>
         </div>
         <div class="hero-vignette" aria-hidden="true"></div>
