@@ -3150,3 +3150,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Also: `tests/support-api.test.js` required the support migration to be the newest file; now checks it runs after the save-history migration (its actual intent).
 - Verification: `node --test tests/*.js server/tests/*.test.js` 1682 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
 - Not done / owner to do: emails are only sent once `RESEND_API_KEY` is set as a Supabase function secret (Resend account + monstergate.online DNS verification). Accounts created before this change have no welcome pass.
+
+## 2026-12-09 UTC — Published: landing account signup (#517) and free 10-day Gate Pass (#518)
+- #517 squash-merged as cb927617, #518 as 40d78e9a, each after `test-and-build` and `verify` passed. For #518: "Build and publish GitHub Pages" success, "World 1 production verification" success; gh-pages `version.json` reads build 40d78e9 and its `index.html` carries the new account form and pass wording.
+- Supabase: `signup` v6 deployed (grants the pass, sends the welcome email when `RESEND_API_KEY` exists); `welcome_passes` migration applied with cron job `activate-welcome-passes`. No server change, so no Render deploy.
