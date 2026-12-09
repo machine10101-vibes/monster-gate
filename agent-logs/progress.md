@@ -1,5 +1,11 @@
 # Development loop progress
 
+## 2026-12-09 UTC — Published the Gate brood resculpt (#533)
+
+- Owner approved "Merge and publish". PR #533 squash-merged to `main` as `27b64618` after `test-and-build` and `verify` passed.
+- "Build and publish GitHub Pages" and "World 1 production verification" both succeeded for `27b64618`; gh-pages `version.json` reads `{"build":"27b6461"}`. No `server/` change, so no Render deploy.
+- Not checked: fetching the live `https://monstergate.online/version.json` from this container returned nothing (network policy), so the live site's build was confirmed through gh-pages only.
+
 ## 2026-12-09 UTC — Gate Slime, Void Slime, Thorn Boar and Gate Wraith resculpted
 
 - Owner request: bring the visuals of the slimes, the Gate Wraith and the Thorn Boar up to the other monsters. Branch `claude/gate-brood-sculpt-1796810014` off `main` (`4c99e120`). Client models only: no `server/`, no stats, hit circles, AI, saves or drops changed, so every player in World 1 sees the same new monsters.
