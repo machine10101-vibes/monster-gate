@@ -483,7 +483,23 @@ body.site {
   white-space: nowrap;
 }
 
-/* While the tour loads: the poster with a loader, so the new page is visibly on its way. */
+/* While the tour loads the hero is dark: the still poster and its copy are never shown first. */
+html.tour-pending .hero-poster,
+html.tour-pending .hero-vignette,
+html.tour-pending .hero-gate-link,
+.hero.has-tour .hero-poster { visibility: hidden; }
+html.tour-pending .hero-copy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+html.tour-pending .hero-tour-load { top: 46%; }
+
 .hero-tour-load {
   position: absolute;
   z-index: 5;

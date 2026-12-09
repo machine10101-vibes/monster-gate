@@ -19,8 +19,8 @@ export function canShowTour({ reducedMotion = false, lowEnd = false, navigator: 
 
 /**
  * Frame the tour in the hero. Returns { frame, stop } or null when there is nothing to mount on.
- * The frame stays invisible until it says it is ready; meanwhile the poster shows with an "Opening the Gate"
- * loader, fed by the game's own load progress, so a visitor sees the new page is on its way.
+ * The frame stays invisible until it says it is ready; meanwhile the hero is dark with an "Opening the Gate"
+ * loader, fed by the game's own load progress. The old poster and its copy are not shown first.
  */
 export function mountTour(root, { win = globalThis.window, onLive, onGone, timeoutMs = TOUR_TIMEOUT_MS } = {}) {
   const hero = root?.getElementById?.('hero');
@@ -45,6 +45,7 @@ export function mountTour(root, { win = globalThis.window, onLive, onGone, timeo
   const setFill = (p) => { if (fill) fill.style.width = `${Math.round(Math.max(0.04, Math.min(1, p)) * 100)}%`; };
   setFill(0.04);
   hero.classList.add('tour-loading');
+  root.documentElement?.classList?.add('tour-pending');
 
   const gone = () => {
     if (done) return;
@@ -55,6 +56,7 @@ export function mountTour(root, { win = globalThis.window, onLive, onGone, timeo
     frame.remove();
     loader.remove();
     hero.classList.remove('has-tour', 'tour-loading');
+    clearPending(root);
     onGone?.();
   };
   const onMessage = (e) => {
@@ -87,4 +89,9 @@ export function mountTour(root, { win = globalThis.window, onLive, onGone, timeo
   stage.appendChild(frame);
   stage.appendChild(loader);
   return { frame, stop: gone };
+}
+
+/** Let the poster and the hero's copy show again: the tour is not coming (see the inline script in index.html). */
+export function clearPending(root) {
+  root?.documentElement?.classList?.remove('tour-pending');
 }

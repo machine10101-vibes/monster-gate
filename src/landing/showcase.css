@@ -91,6 +91,27 @@ body.mg-showcase #hud, body.mg-showcase #build-id, body.mg-showcase #nameplates 
 .sc-marker span { position: absolute; left: 24px; top: -11px; white-space: nowrap; font-size: 0.62rem; padding: 0.28rem 0.5rem; background: rgba(16, 10, 10, 0.86); border: 1px solid #ff6a55; color: #fff; }
 
 
+.sc-marker.hot i { border-color: #ffe9a8; box-shadow: 0 0 14px #edc874, inset 0 0 8px #edc874; }
+.sc-marker.hot span { border-color: #edc874; }
+
+/* Damage numbers, skill names and health bars, pinned over the figures in the world. */
+.sc-floats { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.sc-float { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-size: 0.82rem; font-weight: 400; color: #fff; text-shadow: 0 2px 0 #000, 0 0 6px rgba(0, 0, 0, 0.9); animation: sc-rise 1s ease-out forwards; }
+.sc-float.crit { font-size: 1.1rem; color: #ffd35a; }
+.sc-float.hurt { color: #ff6a55; }
+.sc-float.soft { font-size: 0.6rem; color: #cfe6ff; }
+.sc-float.gold { font-size: 0.66rem; color: #edc874; }
+.sc-float.warn { font-size: 0.72rem; color: #ff3b3b; }
+.sc-float.skill { font-size: 0.6rem; color: #fff2c0; padding: 0.2rem 0.4rem; background: rgba(16, 10, 10, 0.78); border: 1px solid #edc874; text-shadow: none; animation-duration: 1.25s; }
+.sc-hp { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.sc-hp i { position: absolute; left: -24px; top: -4px; width: 48px; height: 6px; background: rgba(10, 6, 6, 0.85); border: 1px solid #000; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28); }
+.sc-hp u { display: block; height: 100%; width: 100%; background: #e23b3b; transition: width 0.18s; }
+.sc-hp.ally u { background: #5fd36a; }
+.sc-hp.foe u { background: #ff8a3b; }
+.sc-hp.boss i { left: -70px; width: 140px; height: 8px; }
+.sc-hp.boss span { position: absolute; left: -110px; width: 220px; top: -22px; text-align: center; font-size: 0.58rem; color: #fff; text-shadow: 0 2px 0 #000; white-space: nowrap; }
+@keyframes sc-rise { 0% { opacity: 0; transform: translate(-50%, -20%) scale(0.7); } 15% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -260%) scale(1); } }
+
 .showcase :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 @keyframes sc-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.7); } }
@@ -120,6 +141,9 @@ body.mg-showcase #hud, body.mg-showcase #build-id, body.mg-showcase #nameplates 
   .sc-nav { justify-self: stretch; }
   .sc-rail { flex: 1; }
   .sc-marker span { display: none; }
+  .sc-float { font-size: 0.7rem; }
+  .sc-float.crit { font-size: 0.9rem; }
+  .sc-hp.boss i { left: -50px; width: 100px; }
 }
 /* Phones on their side: little height, so the caption sheds what it can. */
 @media (max-height: 480px) and (orientation: landscape) {
