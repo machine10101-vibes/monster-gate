@@ -126,3 +126,19 @@ test('the old hero is never painted before the tour: it stays hidden while the t
   assert.ok((boot.match(/clearPending\(root\)/g) || []).length >= 3);
   assert.match(page, /classList\.remove\('tour-pending'\)/);
 });
+
+test('tour monsters fight with their own AI, for show only', () => {
+  const mon = read('src/entities/monsters.js');
+  // The hook sits inside the puppet branch: only a puppet the tour drives runs its AI there.
+  assert.match(mon, /if \(this\.puppet\) \{\s+\/\/[^\n]*\n\s+if \(this\.drive\?\.\(dt\)\) return;/);
+  assert.match(tour, /m\.drive = \(dt\) => this\.runAI\(a, dt\)/);
+  // While the AI runs the monster is briefly not a puppet, and always a puppet again afterwards.
+  assert.match(tour, /m\.puppet = false;\s+try \{\s+m\.update\(dt\);[\s\S]*?\} finally \{\s+m\.puppet = true;\s+m\.game = real;/);
+  // What the AI sees: a stand-in quarry, no network or World 1 link, shots that are drawn only.
+  const guard = tour.match(/guardGame\(a\) \{[\s\S]*?\n  \}/)[0];
+  for (const k of ['player:', 'net: null', 'remotes: null', 'mmo: null', 'spawnProjectile:']) assert.ok(guard.includes(k), k);
+  assert.match(tour, /spawnProjectile\(\{ \.\.\.o, owner: 'enemy', cosmetic: true, homing: 0, dmg: 0 \}\)/);
+  // The Darksycle Dragon's tour moves are its own (it has no breath), and dragons take flight early.
+  assert.doesNotMatch(tour.match(/darksycle: \{[^\n]*/)[0], /breath/);
+  assert.match(tour, /if \(FLYERS\.has\(a\.m\.type\)\) a\.m\.skyCd = rnd\(2\.5, 4\)/);
+});

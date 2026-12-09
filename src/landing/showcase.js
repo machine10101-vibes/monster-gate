@@ -43,12 +43,15 @@ const CLASS_KIT = {
 const GATE_BROOD = ['slime', 'voidslime', 'boar', 'wraith', 'timberwolf', 'orcscout', 'budgedragon', 'tiger', 'raptor', 'gloamhound', 'snowyeti'];
 
 const BOSSES = {
-  darksycle: { type: 'darksycledragon', name: 'Darksycle Dragon', back: 11, moves: [['windup', 'slash'], ['windup', 'breath'], ['ascend'], ['windup', 'sickle']] },
+  darksycle: { type: 'darksycledragon', name: 'Darksycle Dragon', back: 11, moves: [['windup', 'slash'], ['ascend'], ['windup', 'sickle'], ['windup', 'gloom']] },
   volcanum: { type: 'volcanum', name: 'Volcanum', back: 13, moves: [['windup', 'breath'], ['windup', 'slash'], ['ascend'], ['windup', 'tail']] },
   yeti: { type: 'yetiking', name: 'Ravenous Snow Yeti King', back: 9, moves: [['roar'], ['rakewind'], ['slamwind'], ['breathwind']] },
   budge: { type: 'giantbudgedragon', name: 'Giant Budge Dragon', back: 11, moves: [['slamwind'], ['sweepwind'], ['gustwind']] },
 };
-/** The follow-up a wind-up state turns into, so a told attack plays through. */
+/** Bosses that take to the air. */
+const FLYERS = new Set(['darksycledragon', 'volcanum']);
+const AIR_STATES = new Set(['ascend', 'air', 'descend']);
+/** The follow-up a wind-up state turns into, so a told attack plays through (only if a monster's own AI fails). */
 const FOLLOW = { windup: 'recover', rakewind: 'rake1', slamwind: 'slam', breathwind: 'breath', sweepwind: 'sweep', gustwind: 'gust', ascend: 'air', air: 'descend', descend: 'idle', roar: 'idle', rake1: 'recover', slam: 'recover', breath: 'recover', sweep: 'recover', gust: 'recover', recover: 'idle' };
 const FOLLOW_AT = { windup: 1.1, rakewind: 0.7, slamwind: 0.9, breathwind: 0.9, sweepwind: 0.9, gustwind: 0.9, ascend: 1.6, air: 3.2, descend: 1.4, roar: 1.8, rake1: 0.6, slam: 0.8, breath: 1.6, sweep: 0.9, gust: 1.2, recover: 0.7 };
 
@@ -73,6 +76,8 @@ const RUN = 5.4;
 const STRAFE = 3.6;
 const ROLL = { len: 3.4, d: 0.42 };
 const MELEE = new Set(['warrior', 'paladin']);
+/** How the game's floating-text kinds read in the tour's own layer. */
+const FLOAT_CLS = { crit: 'warn', gold: 'gold', heal: 'soft', miss: 'soft' };
 const WIND_STATES = new Set(['windup', 'rakewind', 'slamwind', 'breathwind', 'sweepwind', 'gustwind']);
 const HUNT_FOES = ['budgedragon', 'tiger', 'orcscout', 'timberwolf', 'raptor', 'boar'];
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -540,9 +545,10 @@ export class Showcase {
         kind: 'monster', m, t: 0, walk: null, hp, maxHp: hp, barT: 0, name: m.name || type,
         // The beast's own state: see tickBeast.
         b: { cd: rnd(1.2, 2.6), phase: null, pt: 0, reach: 1.5, turn: 5, speed: Math.min(3.4, (m.def?.speed || 2.6)) },
-        target: null, fights: false, boss: false, leash: null,
+        target: null, fights: false, boss: false, leash: null, driven: true, aiOff: false,
       };
       this.monsters.push(a);
+      m.drive = (dt) => this.runAI(a, dt);
       return a;
     } catch (err) {
       console.warn('MG showcase monster skipped', type, err);
@@ -862,46 +868,54 @@ export class Showcase {
 
   /* ---- hits ---- */
 
-  /** A blow lands (if its target is still there, in reach, and not rolling through it). */
+  /** A blow lands (if its target is still there, in reach, and not rolling through it). True if it did. */
   hit(from, T, dmg, { crit = false, reach = 3 } = {}) {
-    if (!T || T.gone || T.dead || from.gone || (from.kind === 'hunter' && from.dead)) return;
+    if (!T || T.gone || T.dead || from.gone || (from.kind === 'hunter' && from.dead)) return false;
     const p = this.posOf(from);
     const q = this.posOf(T);
     const dx = q.x - p.x;
     const dz = q.z - p.z;
     const d = Math.hypot(dx, dz) || 1;
-    if (d - this.radOf(T) > reach) return;
+    if (d - this.radOf(T) > reach) return false;
     const n = Math.max(1, Math.round(dmg));
     const g = this.game;
     if (T.kind === 'monster') {
       const m = T.m;
-      m.flashDir = { x: dx / d, z: dz / d };
-      m.lastServerHitId = null;
-      try {
-        m.playServerHitFx(null);
-      } catch { /* a model mid-build */ }
+      // The white hit flash at most a few times a second: four hunters at once would otherwise keep a boss white.
+      if (this.clock - (T.flashAt ?? -9) > (T.boss ? 0.7 : 0.3)) {
+        T.flashAt = this.clock;
+        m.flashDir = { x: dx / d, z: dz / d };
+        m.lastServerHitId = null;
+        try {
+          m.playServerHitFx(null);
+        } catch { /* a model mid-build */ }
+      }
       T.hp -= n;
       T.barT = 5;
       this.float(m.x, this.headOf(T), m.z, String(n), crit ? 'crit' : '');
       if (T.boss) {
         if (crit) this.shake = Math.max(this.shake, 0.18);
+        // Below half health a boss flies into its own frenzy, as in a real fight; it never falls on the tour.
+        if (T.hp <= T.maxHp * 0.5 && !m.enraged && T.driven && !T.aiOff) this.guarded(T, () => m.enrage());
         if (T.hp <= T.maxHp * 0.12) {
-          T.hp = T.maxHp;
-          this.float(m.x, this.headOf(T) + 1, m.z, 'Enraged!', 'warn');
-          g.fx?.shockwave?.(m.x, m.y + 0.2, m.z, 0xff3b3b, 7);
+          T.hp = T.maxHp * 0.6;
+          if (!T.driven || T.aiOff) {
+            this.float(m.x, this.headOf(T) + 1, m.z, 'Enraged!', 'warn');
+            g.fx?.shockwave?.(m.x, m.y + 0.2, m.z, 0xff3b3b, 7);
+          }
         }
       } else if (T.hp <= 0) this.slay(T);
-      return;
+      return true;
     }
     // A hunter is struck: unless they are mid-roll, or have a shield up.
     if (T.f.roll) {
       this.float(T.x, this.headOf(T), T.z, 'Dodged', 'soft');
-      return;
+      return false;
     }
     if (T.f.block > 0) {
       this.float(T.x, this.headOf(T), T.z, 'Blocked', 'soft');
       g.vfx?.sparks?.(T.x, this.ground(T.x, T.z) + 1.2, T.z, [0xffffff, 0xffd67a], 8, 2, 0.06, 0.3, 1);
-      return;
+      return false;
     }
     T.hp -= n;
     T.barT = 5;
@@ -917,6 +931,7 @@ export class Showcase {
       T.f.deadT = 0;
       this.float(T.x, this.headOf(T) + 0.5, T.z, 'Defeated', 'warn');
     } else if (!T.mortal) T.hp = Math.max(22, T.hp);
+    return true;
   }
 
   slay(a) {
@@ -961,6 +976,8 @@ export class Showcase {
         return;
       }
     }
+    // From here on a monster's own AI moves it (see drive), unless it could not run.
+    if (a.driven && !a.aiOff) return;
     if (a.boss) {
       this.tickBoss(a, dt);
       return;
@@ -1083,7 +1100,18 @@ export class Showcase {
   provoke(a) {
     const st = this.sceneState;
     const def = BOSSES[st.bossId];
-    if (!def || !a || a.chain) return false;
+    if (!def || !a) return false;
+    if (a.driven && !a.aiOff) {
+      // The boss's own AI picks the attack; a provoke only makes it act now, and every other one (for a dragon)
+      // sends it into the air.
+      const m = a.m;
+      if (AIR_STATES.has(m.state) || /wind|windup|breath/.test(m.state)) return false;
+      st.move++;
+      m.cd = 0;
+      if (FLYERS.has(m.type) && st.move % 2) m.skyCd = 0;
+      return true;
+    }
+    if (a.chain) return false;
     const [state, atk] = def.moves[st.move % def.moves.length];
     st.move++;
     st.bossT = rnd(4.5, 6.5);
@@ -1110,6 +1138,149 @@ export class Showcase {
       if (h.dead || h.gone) continue;
       if (Math.hypot(h.x - m.x, h.z - m.z) - this.radOf(a) < 6.2 * scale) this.hit(a, h, rnd(18, 30), { reach: 99 });
     }
+  }
+
+  /* ---- the monsters' own AI ---- */
+
+  /**
+   * Runs a tour monster's own AI for this frame: its real chase, telegraphs and attacks (a dragon's sickles,
+   * gloom orbs, flight and dive, Volcanum's breath, the Yeti King's rakes and hurls). Called from the puppet
+   * branch of Monster.update. The monster stays a puppet everywhere else, and while its AI runs it sees the game
+   * through guardGame: its quarry is a stand-in for a tour fighter, its shots are drawn for show and land through
+   * the tour's own hit, and nothing reaches a player, a save or a server. False lets the plain puppet run.
+   */
+  runAI(a, dt) {
+    if (!this.active || a.gone || a.aiOff || a.walk || !a.fights) return false;
+    const T = a.target && !a.target.gone && !a.target.dead ? a.target : (a.target = this.nearestFoe(a));
+    if (!T) return false;
+    const m = a.m;
+    const P = a.stand || (a.stand = this.standIn(a));
+    P.bind(T, dt);
+    const real = m.game;
+    m.game = a.guard || (a.guard = this.guardGame(a));
+    m.puppet = false;
+    try {
+      m.update(dt);
+    } catch (err) {
+      a.aiOff = true;
+      console.warn('MG showcase monster AI off', m.type, err);
+    } finally {
+      m.puppet = true;
+      m.game = real;
+    }
+    // A telegraph going up is the tell every fighter reads: they roll clear or raise a shield.
+    if (m.teleSlot && m.teleSlot !== a.tele) this.warn(a, 0.5, a.boss ? 9 : 4.5);
+    a.tele = m.teleSlot;
+    return !a.aiOff;
+  }
+
+  /** Run `fn` on a tour monster while it sees the guarded game (for the game's own methods that act through it). */
+  guarded(a, fn) {
+    const m = a.m;
+    const real = m.game;
+    m.game = a.guard || (a.guard = this.guardGame(a));
+    try {
+      fn();
+    } catch (err) {
+      console.warn('MG showcase', err);
+    } finally {
+      m.game = real;
+    }
+  }
+
+  /** The tour fighter a monster's AI hunts, in the shape the AI reads a hunter in. Its hurt is the tour's hit. */
+  standIn(a) {
+    const tour = this;
+    const vec = () => ({ x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } });
+    const P = {
+      pos: vec(), vel: vec(), knock: vec(), x: 0, z: 0, dead: false, invuln: 0, chillT: 0, T: null, game: null,
+      hurt: (dmg) => this.hit(a, P.T, Number(dmg) || 6, { reach: 99 }),
+      chill() {},
+      push() {},
+      bind(T, dt) {
+        const px = P.pos.x;
+        const pz = P.pos.z;
+        const fresh = P.T !== T;
+        P.T = T;
+        P.pos.x = P.x = T.x;
+        P.pos.z = P.z = T.z;
+        P.pos.y = T.y != null ? T.y : tour.ground(T.x, T.z);
+        P.vel.x = fresh || !(dt > 0) ? 0 : (T.x - px) / dt;
+        P.vel.z = fresh || !(dt > 0) ? 0 : (T.z - pz) / dt;
+        P.dead = !!T.dead;
+        P.invuln = T.f?.roll ? 1 : 0;
+      },
+    };
+    return P;
+  }
+
+  /**
+   * The game as a tour monster's AI sees it: the same world, effects and camera, but its quarry is the stand-in,
+   * there is no network or World 1 link (so it runs here, not on a server), its projectiles are for show,
+   * its camera shake is the tour's, and its floating words come up in the tour's own layer.
+   */
+  guardGame(a) {
+    const game = this.game;
+    const tour = this;
+    const hud = new Proxy(game.hud || {}, {
+      get: (t, k) => (k === 'floatText' ? (sx, sy, text, cls) => tour.floatScreen(sx, sy, text, cls) : Reflect.get(t, k)),
+    });
+    const over = {
+      player: a.stand || (a.stand = this.standIn(a)),
+      net: null,
+      remotes: null,
+      mmo: null,
+      hud,
+      spawnProjectile: (o) => tour.enemyShot(a, o),
+      shake: (k) => { tour.shake = Math.max(tour.shake, Math.min(0.7, (Number(k) || 0) * 1.3)); },
+      punch: () => {},
+    };
+    const g = new Proxy(game, {
+      get: (t, k) => (Object.prototype.hasOwnProperty.call(over, k) ? over[k] : Reflect.get(t, k)),
+    });
+    over.player.game = g;
+    return g;
+  }
+
+  /**
+   * A monster's shot: drawn as the game draws it, but for show (it hurts no one by itself); the tour lands it on
+   * the first fighter in its path, when it gets there.
+   */
+  enemyShot(a, o) {
+    try {
+      this.game.spawnProjectile({ ...o, owner: 'enemy', cosmetic: true, homing: 0, dmg: 0 });
+    } catch (err) {
+      console.warn('MG showcase shot', err);
+    }
+    const vx = Number(o.vx) || 0;
+    const vz = Number(o.vz) || 0;
+    const v2 = vx * vx + vz * vz;
+    if (!(v2 > 0)) return;
+    const life = Number(o.life) || 2;
+    let best = null;
+    let bt = Infinity;
+    for (const h of this.hunters) {
+      if (h.dead || h.gone) continue;
+      const t = ((h.x - o.x) * vx + (h.z - o.z) * vz) / v2;
+      if (t < 0 || t > life || t >= bt) continue;
+      if (Math.hypot(o.x + vx * t - h.x, o.z + vz * t - h.z) < (Number(o.r) || 0.5) + 0.6) {
+        bt = t;
+        best = h;
+      }
+    }
+    if (best) this.after(bt, () => this.hit(a, best, Number(o.dmg) || 8, { reach: 99 }));
+  }
+
+  /** A word from the game (a monster's "Takes flight!") at a point of the screen, in the tour's layer. */
+  floatScreen(sx, sy, text, cls = '') {
+    if (!this.layer || this.layer.childElementCount > 40 || !Number.isFinite(sx) || !Number.isFinite(sy)) return;
+    const d = this.doc.createElement('b');
+    d.className = `sc-float ${FLOAT_CLS[cls] || 'gold'}`;
+    d.textContent = String(text);
+    d.style.left = `${sx.toFixed(0)}px`;
+    d.style.top = `${sy.toFixed(0)}px`;
+    this.layer.appendChild(d);
+    setTimeout(() => d.remove(), 1000);
   }
 
   /* ------------------------------------------------------------------ */
@@ -1224,6 +1395,8 @@ export class Showcase {
       a.fights = true;
       a.name = def.name;
       a.barT = 1e9;
+      // A dragon takes to the air within the first few seconds of the scene (its own AI decides when exactly).
+      if (FLYERS.has(a.m.type)) a.m.skyCd = rnd(2.5, 4);
       for (const h of st.party || []) h.target = a;
       this.game.fx?.ring?.(a.m.x, a.m.y + 0.2, a.m.z, 0xff3b3b, 26, 6, 0.12, 0.7);
     }
@@ -1493,7 +1666,7 @@ export class Showcase {
     st.loosed++;
     const x = GATE.x + (Math.random() - 0.5) * 1.6;
     const z = GATE.z + 2.6;
-    const a = this.addMonster(type, x, z, 0, type === 'snowyeti' ? 220 : 85);
+    const a = this.addMonster(type, x, z, 0, type === 'snowyeti' ? 320 : 170);
     if (!a) return;
     const y = a.m.y;
     g.fx?.burst?.(x, y + 1, z, [0xc27bff, 0xff3b3b, 0xffffff], 22, 4.2, 0.12, 0.7);
@@ -1710,6 +1883,21 @@ export class Showcase {
         const mz = f ? (h.z + f.z) / 2 : h.z;
         this.target.x = lerp(this.target.x, clamp(mx, base.x - 4, base.x + 4), Math.min(1, dt * 2));
         this.target.z = lerp(this.target.z, clamp(mz, base.z - 4, base.z + 4), Math.min(1, dt * 2));
+      }
+    } else if (s.id === 'boss') {
+      // A boss fights on the move (a dragon circles and flies): keep it and its party in frame.
+      const b = st.boss && !st.boss.gone ? st.boss.m : null;
+      if (b && this.target && st.party?.length) {
+        const base = this.sceneCam(s);
+        let sx = b.x * 2;
+        let sz = b.z * 2;
+        for (const h of st.party) {
+          sx += h.x;
+          sz += h.z;
+        }
+        const n = st.party.length + 2;
+        this.target.x = lerp(this.target.x, clamp(sx / n, base.x - 7, base.x + 7), Math.min(1, dt * 1.5));
+        this.target.z = lerp(this.target.z, clamp(sz / n, base.z - 7, base.z + 7), Math.min(1, dt * 1.5));
       }
     } else if (s.id === 'gather') {
       const a = st.worker;

@@ -30,7 +30,7 @@ export const SCENES = [
     points: ['Party up with friends', 'Boss dens with their own mechanics', 'Rare drops, capes and legendary weapons'],
     chips: [['darksycle', 'Darksycle'], ['volcanum', 'Volcanum'], ['yeti', 'Yeti King'], ['budge', 'Giant Budge']],
     action: 'Provoke the boss',
-    cam: { clear: 1, x: 90, z: 116, yaw: 0.45, pitch: 0.5, dist: 23, lift: 2.6, sway: 0.25 }, hour: 18.6,
+    cam: { clear: 1, x: 90, z: 116, yaw: 0.45, pitch: 0.55, dist: 27, lift: 3.4, sway: 0.25 }, hour: 18.6,
   },
   {
     id: 'gather', rail: 'Skills', kicker: 'A living economy',
