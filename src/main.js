@@ -18,7 +18,7 @@ import { Snowfall } from './world/snowfall.js';
 import { Ashfall } from './world/ashfall.js';
 import { FX } from './engine/fx.js';
 import { clockEvents } from './engine/sparkDice.js';
-import { QUALITIES, QUALITY_CHOICE_KEY, chooseBootQuality, qualityById, readSavedQuality } from './engine/quality.js';
+import { QUALITIES, QUALITY_CHOICE_KEY, chooseBootQuality, defaultQuality, qualityById, readSavedQuality } from './engine/quality.js';
 import { VFX } from './engine/vfx.js';
 import { Audio8 } from './engine/audio.js';
 import { Input } from './engine/input.js';
@@ -341,9 +341,12 @@ class Game {
       killed,
       size: graphicsSize(),
     });
-    this.heavyBoot = bootQuality.light;
-    this.lightBoot = bootQuality.light;
-    this.quality = bootQuality.quality;
+    // The landing page's 3D tour is the site's showcase: it always draws at full High quality, never a saved
+    // lower preset, the crash-recovery budget or an automatic resolution drop (see adaptResolution).
+    this.showcaseHigh = Showcase.embedded();
+    this.heavyBoot = this.showcaseHigh ? false : bootQuality.light;
+    this.lightBoot = this.showcaseHigh ? false : bootQuality.light;
+    this.quality = this.showcaseHigh ? defaultQuality() : bootQuality.quality;
     this.bootFrames = 0;
     this.hud = new HUD();
     this.audio = new Audio8();
@@ -2688,6 +2691,7 @@ class Game {
   }
 
   adaptResolution(rawMs) {
+    if (this.showcaseHigh) return;
     this.frameAcc += rawMs;
     this.frameCnt++;
     if (this.frameCnt < 45) return;

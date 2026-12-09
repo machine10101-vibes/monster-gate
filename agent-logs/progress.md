@@ -3219,6 +3219,16 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Apply the slot migration first, because the database rejects 5.00 slot quotes until then.
   - Then deploy `membership`, then merge to publish the site.
 
+## 2026-12-09 — Landing tour always at full High quality
+
+- Cause: the landing hero's 3D tour (/play/?embed=tour) could draw at lower quality in four ways:
+  - adaptResolution dropped the render scale to as low as 55% whenever frames averaged over 24 ms.
+  - A lower preset saved in the game, or the crash-recovery Low budget, carried over into the tour.
+  - Touch devices skipped the glow and some actors (`lite`).
+- Fix: when embedded, the Game uses defaultQuality() (High: dpr 2, 3072 shadows, full density), with lightBoot off (antialias, high-performance GPU) and no adaptive resolution. Showcase.lite is false inside the frame. The game's own /play page is unchanged.
+- Verification: npm run build passed; npm test passed 1692/1692; node server/scripts/smoke.mjs passed. Added a test in tests/quality.test.js.
+- Browser check: built dist; landing page at 2x device scale with a saved Low preset; swiftshader, which renders slowly. The tour frame's canvas stayed 2560 px wide for 1280 CSS px (full dpr 2, no adaptive drop) for 40+ s after the tour opened. One local 404 for a resource the static server does not host.
+- Not deployed yet: the branch ccr-81a4e261-p4hmfr needs a PR merged to main to publish.
 ## 2026-12-09 UTC — Published: unboxed offers, four logos, phone drop-down (#525)
 - Owner: "Merge and publish live". #525 squash-merged as 698c0683 after `test-and-build` and `verify` passed. "Build and publish GitHub Pages" success, "World 1 production verification" success; gh-pages `version.json` reads build 698c068; its `play/index.html` has the `sc-fold` drop-down and its landing `index.html` the unboxed `promo-coins`. No server change, so no Render deploy.
 
