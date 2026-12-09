@@ -434,26 +434,8 @@ body.site {
   background: #050206;
 }
 .hero-tour.is-ready { opacity: 1; pointer-events: auto; }
-/* The tour brings its own title, beta seal and Enter button; the hero's copy stays for search and readers. */
-.hero.has-tour .hero-vignette,
-.hero.has-tour .hero-gate-link { display: none; }
-.hero.has-tour .hero-copy {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-/* While the tour loads the hero is dark: the still poster and its copy are never shown first. */
-html.tour-pending .hero-poster,
-html.tour-pending .hero-vignette,
-html.tour-pending .hero-gate-link,
-.hero.has-tour .hero-poster { visibility: hidden; }
-html.tour-pending .hero-copy {
+/* The tour brings its own title, beta seal and Enter button; the hero's copy stays for search and readers only. */
+.hero-copy {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -570,6 +552,11 @@ html.tour-pending .hero.has-tour .hero-loadgate { opacity: 0; }
 .hero-tour-load u { display: block; height: 100%; width: 4%; background: linear-gradient(180deg, #ff6a55, #b01a1a); box-shadow: 0 0 12px #ff3b3b; transition: width 0.4s ease; }
 .hero-tour-load small { font-size: 0.7rem; letter-spacing: 0.1em; opacity: 0.85; }
 .hero:not(.tour-loading) .hero-tour-load { opacity: 0; }
+.hero.tour-stuck .hero-tour-load { pointer-events: auto; }
+.hero.tour-stuck .hero-tour-load i { display: none; }
+.hero-tour-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.hero-tour-actions[hidden] { display: none; }
+.hero-tour-actions .btn { font: 400 0.7rem 'Press Start 2P', monospace; letter-spacing: 0.06em; padding: 12px 16px; min-width: 0; margin: 0; }
 
 /* Cryptocurrency we accept: one coin flashes at a time (CSS only), with the full list below. */
 .crypto { text-align: center; }
