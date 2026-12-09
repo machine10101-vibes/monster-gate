@@ -18,10 +18,10 @@ export function armGripOffset(socket) {
 }
 
 /** Bend the elbow to reach the target, then aim the shoulder along that reach. */
-export function solveArm(arm, elbow, socket, target, weight, elbowSide = 0, wristOnly = false) {
+export function solveArm(arm, elbow, socket, target, weight, elbowSide = 0) {
   if (target.lengthSq() < 1e-8) return;
   const upper = Math.abs(elbow.position.y);
-  const grip = wristOnly ? socket.parent.position : armGripOffset(socket);
+  const grip = armGripOffset(socket);
   const reach = Math.hypot(grip.y, grip.z);
   const lengthSq = grip.lengthSq();
   const distance = target.length();
@@ -53,9 +53,6 @@ export function solveArm(arm, elbow, socket, target, weight, elbowSide = 0, wris
 
 const GRIP_TARGET = new THREE.Vector3();
 const LOCAL_FORWARD = new THREE.Vector3(0, 0, 1);
-const BLADE_EDGE = new THREE.Vector3();
-const BLADE_FACE = new THREE.Vector3();
-const BLADE_BASIS = new THREE.Matrix4();
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
 const SHAFT_ROT = new THREE.Quaternion();
 const BODY_ROT = new THREE.Quaternion();
@@ -121,32 +118,13 @@ export function supportWeapon(model, gripZ, weight) {
   solveArm(armL, elbowL, offhand, SUPPORT_TARGET, weight, -1);
 }
 
-const GRIP_WRIST_TARGET = new THREE.Vector3();
-const GRIP_WRIST_ROT = new THREE.Quaternion();
-
-/** Solve the wrist pivot to keep the fist centered and aligned with the hilt. */
-function seatGreatswordFist(upper, arm, elbow, socket, target, side) {
-  const wrist = socket.parent;
-  GRIP_WRIST_TARGET.copy(socket.position).applyQuaternion(SHAFT_ROT);
-  GRIP_WRIST_TARGET.copy(target).sub(GRIP_WRIST_TARGET).sub(arm.position);
-  solveArm(arm, elbow, socket, GRIP_WRIST_TARGET, 1, side, true);
-  upper.getWorldQuaternion(GRIP_WRIST_ROT).multiply(SHAFT_ROT);
-  wrist.quaternion.copy(elbow.getWorldQuaternion(HAND_ROT).invert().multiply(GRIP_WRIST_ROT));
-}
-
 /** Middle guard with the right fist ahead of the chest and room for the left elbow. */
 export function guardLongWeapon(model, family, gripZ, roll, sway) {
   const { armR, elbowR, hand, upper, heldSlot, torsoBounds } = model;
   let x = 0.14;
   let y = 0.39;
   let z = torsoBounds.max.z + 0.13;
-  if (family === 'greatsword') {
-    // Carry the hilt low beside the right hip.
-    x = Math.max(0.23, torsoBounds.max.x);
-    y = 0.25;
-    z = torsoBounds.max.z - 0.04;
-    GRIP_TARGET.set(0.64, -0.33, -0.69);
-  } else if (family === 'crossbow') {
+  if (family === 'crossbow') {
     x = 0.19;
     y = 0.34;
     z = torsoBounds.max.z + 0.06;
@@ -161,37 +139,174 @@ export function guardLongWeapon(model, family, gripZ, roll, sway) {
   } else {
     GRIP_TARGET.set(-0.82, 0.51, 0.24);
   }
-  GRIP_TARGET.normalize();
-  if (family === 'greatsword') {
-    // The blade spans local X. Set its edge outward in the torso frame.
-    BLADE_EDGE.copy(ARM_X).projectOnPlane(GRIP_TARGET).normalize();
-    BLADE_FACE.crossVectors(GRIP_TARGET, BLADE_EDGE);
-    SHAFT_ROT.setFromRotationMatrix(BLADE_BASIS.makeBasis(BLADE_EDGE, BLADE_FACE, GRIP_TARGET));
-  } else {
-    SHAFT_ROT.setFromUnitVectors(LOCAL_FORWARD, GRIP_TARGET)
-      .multiply(HAND_ROT.setFromAxisAngle(LOCAL_FORWARD, roll));
-  }
-  GRIP_TARGET.set(x, y + sway, z);
-  if (family === 'greatsword') {
-    const { armL, elbowL, offhand } = model;
-    const supportZ = gripZ < 0 ? gripZ : -0.17;
-    // Keep the left elbow almost extended while preserving contact with the grip.
-    SUPPORT_TARGET.copy(offhand.position).multiplyScalar(-1);
-    SUPPORT_TARGET.z += supportZ;
-    SUPPORT_TARGET.applyQuaternion(SHAFT_ROT);
-    GUIDE_POINT.copy(GRIP_TARGET).add(SUPPORT_TARGET);
-    limitReach(GUIDE_POINT, armL.position, (Math.abs(elbowL.position.y) + offhand.parent.position.length()) * 0.98);
-    GRIP_TARGET.copy(GUIDE_POINT).sub(SUPPORT_TARGET);
-    seatGreatswordFist(upper, armR, elbowR, hand, GRIP_TARGET, 1);
-    mountWeaponRotation(upper, hand, heldSlot);
-    heldSlot.localToWorld(SUPPORT_TARGET.set(0, 0, supportZ));
-    upper.worldToLocal(SUPPORT_TARGET);
-    seatGreatswordFist(upper, model.armL, model.elbowL, model.offhand, SUPPORT_TARGET, -1);
-    return;
-  }
-  GRIP_TARGET.sub(armR.position);
+  SHAFT_ROT.setFromUnitVectors(LOCAL_FORWARD, GRIP_TARGET.normalize())
+    .multiply(HAND_ROT.setFromAxisAngle(LOCAL_FORWARD, roll));
+  GRIP_TARGET.set(x, y + sway, z).sub(armR.position);
   solveArm(armR, elbowR, hand, GRIP_TARGET, 1, 1);
   mountWeaponRotation(upper, hand, heldSlot);
+}
+
+/** How far the torso turns toward the sword side while a greatsword trails. */
+export const GREATSWORD_STANCE_YAW = 0.9;
+/** The wrist bends this far off square to the forearm; any more is taken up where the hilt sits in the fist. */
+const WRIST_BEND = 0.7;
+/** The edge of a trailing greatsword rides this far above the ground. */
+const TRAIL_CLEARANCE = 0.07;
+const PROFILE_BINS = 10;
+const PROFILE_POINT = new THREE.Vector3();
+
+/**
+ * How far a held blade reaches toward its cutting edge (the model's +X) along its length: pairs of
+ * [distance from the grip, reach], measured in the model's own frame before it joins the hand. A
+ * trailing greatsword stands on that edge, so this is what has to clear the ground.
+ */
+export function bladeProfile(object, tipZ) {
+  const profile = new Float32Array(PROFILE_BINS * 2);
+  if (!(tipZ > 0)) return profile;
+  object.updateMatrixWorld(true);
+  object.traverse((o) => {
+    const at = o.isMesh && o.geometry?.attributes?.position;
+    if (!at) return;
+    for (let i = 0; i < at.count; i++) {
+      PROFILE_POINT.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld);
+      if (PROFILE_POINT.z <= 0) continue;
+      const bin = Math.min(PROFILE_BINS - 1, Math.floor((PROFILE_POINT.z / tipZ) * PROFILE_BINS));
+      profile[bin * 2] = Math.max(profile[bin * 2], PROFILE_POINT.z);
+      profile[bin * 2 + 1] = Math.max(profile[bin * 2 + 1], PROFILE_POINT.x);
+    }
+  });
+  return profile;
+}
+
+/** The steepest fall, as the sine of the angle below level, that keeps the whole edge off the ground. */
+function trailDrop(profile, tipZ, height) {
+  const clears = (drop) => {
+    const level = Math.sqrt(1 - drop * drop);
+    if (!profile) return height - tipZ * drop >= TRAIL_CLEARANCE;
+    for (let i = 0; i < profile.length; i += 2) {
+      if (height - profile[i] * drop - profile[i + 1] * level < TRAIL_CLEARANCE) return false;
+    }
+    return true;
+  };
+  let low = 0.22;
+  let high = 0.8;
+  if (clears(high)) return high;
+  for (let pass = 0; pass < 7; pass++) {
+    const mid = (low + high) / 2;
+    if (clears(mid)) low = mid;
+    else high = mid;
+  }
+  return low;
+}
+
+const TRAIL_DIR = new THREE.Vector3();
+const TRAIL_EDGE = new THREE.Vector3();
+const TRAIL_FACE = new THREE.Vector3();
+const TRAIL_BASIS = new THREE.Matrix4();
+const TRAIL_GRIP = new THREE.Vector3();
+const TRAIL_ARM = new THREE.Quaternion();
+const TRAIL_WRIST = new THREE.Quaternion();
+const TRAIL_SLOT = new THREE.Quaternion();
+const DOWN = new THREE.Vector3(0, -1, 0);
+const FIST_POINT = new THREE.Vector3();
+const FIST_FOREARM = new THREE.Vector3();
+const FIST_AXIS = new THREE.Vector3();
+const FIST_SQUARE = new THREE.Vector3();
+const FIST_WANT = new THREE.Vector3();
+const FIST_BODY = new THREE.Quaternion();
+const FIST_ELBOW = new THREE.Quaternion();
+const FIST_TURN = new THREE.Quaternion();
+
+/**
+ * Turn the fist so the hilt runs through it. `axis` is the hilt in the torso's frame. The fist is free
+ * to roll about the forearm, as a forearm does, and bends at the wrist up to WRIST_BEND.
+ */
+function turnFist(upper, elbow, socket, axis) {
+  const wrist = socket.parent;
+  upper.getWorldQuaternion(FIST_BODY).invert();
+  elbow.getWorldQuaternion(FIST_ELBOW).premultiply(FIST_BODY);
+  FIST_FOREARM.set(0, -1, 0).applyQuaternion(FIST_ELBOW);
+  FIST_AXIS.set(0, 0, 1).applyQuaternion(FIST_ELBOW);
+  // A closed fist grips the same either way round, so take the nearer turn.
+  FIST_SQUARE.copy(axis).projectOnPlane(FIST_FOREARM);
+  if (FIST_SQUARE.lengthSq() < 1e-6) FIST_SQUARE.copy(FIST_AXIS);
+  FIST_SQUARE.normalize();
+  const way = FIST_SQUARE.dot(FIST_AXIS) < 0 ? -1 : 1;
+  FIST_SQUARE.multiplyScalar(way);
+  const bend = clamp(Math.asin(clamp(axis.dot(FIST_FOREARM) * way, -1, 1)), -WRIST_BEND, WRIST_BEND);
+  FIST_WANT.copy(FIST_SQUARE).multiplyScalar(Math.cos(bend)).addScaledVector(FIST_FOREARM, Math.sin(bend));
+  FIST_TURN.setFromUnitVectors(FIST_AXIS, FIST_WANT);
+  wrist.quaternion.copy(FIST_ELBOW).invert().multiply(FIST_TURN).multiply(FIST_ELBOW);
+}
+
+/** Bring a fist onto `point` of the hilt (torso frame) and close it round the hilt's axis. */
+function seatFist(upper, arm, elbow, socket, point, axis, side) {
+  // Turning the wrist moves the fist, so reach and turn until both hold.
+  for (let pass = 0; pass < 3; pass++) {
+    solveArm(arm, elbow, socket, FIST_POINT.copy(point).sub(arm.position), 1, side);
+    turnFist(upper, elbow, socket, axis);
+  }
+  solveArm(arm, elbow, socket, FIST_POINT.copy(point).sub(arm.position), 1, side);
+}
+
+/**
+ * Carry a drawn greatsword low at the sword-hand side: both fists on the hilt at the belt, the blade
+ * angled down and back on its edge with the point just off the ground, as if its weight were dragging
+ * behind the hunter. The sword hand holds nearer the guard with the elbow drawn back; the other hand
+ * holds the pommel end. `tipZ` is the blade's length from the grip and `profile` its bladeProfile,
+ * `hipHeight` the height of the torso's origin above the feet. `weight` eases the sword arm and the blade in from the keyed pose;
+ * `supportWeight` is how firmly the second hand is on the hilt.
+ */
+export function trailGreatsword(model, gripZ, tipZ, profile, hipHeight, sway, weight, supportWeight) {
+  if (weight < 0.005) return;
+  const { armR, elbowR, hand, armL, elbowL, offhand, upper, heldSlot, torsoBounds } = model;
+  const wristR = hand.parent;
+  // The second grip lies toward the pommel. Arms are short, so both fists meet in front of the belt and
+  // the hilt lies across it, pommel toward the far hip, as low as the two arms reach with elbows bent.
+  const second = gripZ < 0 ? gripZ : -0.17;
+  const front = torsoBounds.max.z + 0.09;
+  SUPPORT_TARGET.set(-0.07, 0.2 + sway, front);
+  limitReach(SUPPORT_TARGET, armL.position, (Math.abs(elbowL.position.y) + armGripOffset(offhand).length()) * 0.94);
+  // Steep enough that the edge comes down to the ground, whatever the blade's length and curve.
+  // The hilt's own fall from the second grip to the sword hand is small, so one pass settles it.
+  let drop = 0.45;
+  for (let pass = 0; pass < 2; pass++) drop = trailDrop(profile, tipZ, hipHeight + SUPPORT_TARGET.y + second * drop);
+  const level = Math.sqrt(1 - drop * drop);
+  // Across the belt and out past the hip. The torso is turned toward the sword (GREATSWORD_STANCE_YAW),
+  // so in the hunter's own frame this runs back along the sword-hand side.
+  TRAIL_DIR.set(0.97 * level, -drop, -0.24 * level).normalize();
+  // The blade is broad across its own X; stand it on its cutting edge.
+  TRAIL_EDGE.copy(DOWN).projectOnPlane(TRAIL_DIR).normalize();
+  TRAIL_FACE.crossVectors(TRAIL_DIR, TRAIL_EDGE);
+  SHAFT_ROT.setFromRotationMatrix(TRAIL_BASIS.makeBasis(TRAIL_EDGE, TRAIL_FACE, TRAIL_DIR));
+  GRIP_TARGET.copy(SUPPORT_TARGET).addScaledVector(TRAIL_DIR, -second);
+  GUIDE_POINT.copy(GRIP_TARGET);
+  limitReach(GUIDE_POINT, armR.position, (Math.abs(elbowR.position.y) + armGripOffset(hand).length()) * 0.94);
+  GUIDE_POINT.z = Math.max(GUIDE_POINT.z, torsoBounds.max.z + 0.05);
+  GRIP_TARGET.copy(GUIDE_POINT);
+
+  // Remember the keyed pose, solve the carry in full, then ease between them.
+  TRAIL_ARM.copy(armR.quaternion);
+  TRAIL_WRIST.copy(wristR.quaternion);
+  TRAIL_SLOT.copy(heldSlot.quaternion);
+  const elbowFrom = elbowR.rotation.x;
+  seatFist(upper, armR, elbowR, hand, GRIP_TARGET, TRAIL_DIR, 1);
+  mountWeaponRotation(upper, hand, heldSlot);
+  if (weight < 0.995) {
+    armR.quaternion.copy(TRAIL_ARM.slerp(armR.quaternion, weight));
+    wristR.quaternion.copy(TRAIL_WRIST.slerp(wristR.quaternion, weight));
+    elbowR.rotation.x = lerp(elbowFrom, elbowR.rotation.x, weight);
+    heldSlot.quaternion.copy(TRAIL_SLOT.slerp(heldSlot.quaternion, weight));
+  }
+  if (supportWeight < 0.01) return;
+  // The second hand follows the hilt wherever the sword arm has it.
+  heldSlot.updateWorldMatrix(true, false);
+  heldSlot.localToWorld(TRAIL_GRIP.set(0, 0, second));
+  upper.worldToLocal(TRAIL_GRIP);
+  TRAIL_DIR.set(0, 0, 1).applyQuaternion(heldSlot.getWorldQuaternion(TRAIL_SLOT))
+    .applyQuaternion(upper.getWorldQuaternion(BODY_ROT).invert());
+  if (supportWeight > 0.99) seatFist(upper, armL, elbowL, offhand, TRAIL_GRIP, TRAIL_DIR, -1);
+  else solveArm(armL, elbowL, offhand, TRAIL_GRIP.sub(armL.position), supportWeight, -1);
 }
 
 export const SUPPORT_FAMILIES = new Set(['heavy', 'spear', 'scythe', 'crossbow', 'staff']);
