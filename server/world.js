@@ -2,7 +2,7 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { identify, originAllowed, parseOrigins } from './auth.js';
-import { activityPlace, rosterAppearance, gearAppearance, appearanceFromState, createMonsters, createNodes, createRiftMonster, gatherYield, persistStateFromSession, retuneMonster, spawnCustom, spawnPoseFromRow, STATS, zoneAt } from './content.js';
+import { activityPlace, rosterAppearance, gearAppearance, appearanceFromState, applyResourceEdits, createMonsters, createNodes, createRiftMonster, gatherYield, persistStateFromSession, retuneMonster, spawnCustom, spawnPoseFromRow, STATS, zoneAt } from './content.js';
 import { applyMove, createBucket, createLimiter } from './limits.js';
 import {
   AOI_FAR_HZ, AOI_NEAR, AOI_RADIUS, CLOSE_POLICY, CLOSE_TOO_LARGE,
@@ -28,7 +28,7 @@ import { isPortalLanding, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
 import { applyStatOverrides } from '../src/data/statOverrides.js';
-import { cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
+import { cleanResources, cleanSpawns } from '../supabase/functions/_shared/statBounds.js';
 import { attackContactInterval, rollMeleeDamage } from '../src/entities/combatMath.js';
 import { riftChestGold, riftChestGoods, riftScale, riftWaveSpawns, RIFT_COOLDOWN_MS, RIFT_WAVES } from '../src/data/rift.js';
 
@@ -302,6 +302,10 @@ export class World {
     this.monsters = opts.monsters || createMonsters();
     this.nodes = opts.nodes || createNodes();
     this.byNode = new Map(this.nodes.map((n) => [n.id, n]));
+    /** The built-in gathering nodes, kept so a node the guild master takes away can come back (reconcileResources). */
+    this.baseNodes = this.nodes.slice();
+    /** The balance document's `resources` as last applied; sent to every hunter on arrival and on each change. */
+    this.resourceEdits = { remove: [], add: [] };
     this.pendingSaves = new Set();
     this.riftRuns = new Map();
     this._send = send;
@@ -391,6 +395,7 @@ export class World {
     applyStatOverrides(row.data, { stats: STATS, version });
     for (const monster of this.monsters) retuneMonster(monster);
     this.reconcileSpawns(cleanSpawns(row.data?.spawns));
+    this.reconcileResources(cleanResources(row.data?.resources));
     this.statVersion = version;
     return true;
   }
@@ -415,6 +420,27 @@ export class World {
       const made = spawnCustom(add);
       if (made) this.monsters.push(made);
     }
+  }
+
+  /**
+   * Guild-master gathering edits (the balance document's `resources`): built-in rocks, trees and fishing spots taken
+   * away, and new ones added. Nodes that stay keep their state (a depleted rock stays depleted); world trees felled
+   * right now stay. Every hunter is told the edits, so every screen draws the same rocks, trees and spots.
+   */
+  reconcileResources(edits) {
+    const clean = { remove: [...(edits?.remove || [])], add: (edits?.add || []).map((row) => ({ ...row })) };
+    const key = JSON.stringify(clean);
+    if (key === this.resourceKey) return false;
+    this.resourceKey = key;
+    const next = applyResourceEdits(this.baseNodes, clean).map((n) => this.byNode.get(n.id) || n);
+    const dynamic = this.nodes.filter((n) => n.dynamic);
+    this.nodes = [...next, ...dynamic];
+    this.byNode = new Map(this.nodes.map((n) => [n.id, n]));
+    // Only what World 1 could make is passed on, so a screen never draws a point the server will not let anyone use.
+    const made = new Set(next.filter((n) => n.custom).map((n) => n.id));
+    this.resourceEdits = { remove: clean.remove, add: clean.add.filter((row) => made.has(row.id)) };
+    for (const p of this.players.values()) if (p.ws) this._send(p.ws, 'resources', this.resourceEdits);
+    return true;
   }
 
   start() {
@@ -765,6 +791,7 @@ export class World {
       logout_position: true,
       market_dual_prices: true,
       world_ms: this.now(),
+      resources: this.resourceEdits,
     });
     this.sendSnapshot(session);
     if (row?.state) {
