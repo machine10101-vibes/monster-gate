@@ -24,6 +24,9 @@ const angDiff = (a, b) => {
   return d;
 };
 
+/** The layout where the caption is a sheet under the world (see showcase.css). */
+const PHONE_QUERY = '(max-width: 760px), (orientation: portrait)';
+
 /** Seconds a scene holds before the tour moves on by itself, and how long a visitor's touch pauses that. */
 export const AUTO_ADVANCE_S = 16;
 export const IDLE_RESUME_S = 24;
@@ -283,6 +286,18 @@ export class Showcase {
 
     // A sideways swipe on the caption turns the page on a phone.
     const cap = this.el('sc-caption');
+    // On a phone the caption is a drop-down: shut, it is one line and the world keeps the screen.
+    const fold = this.el('sc-fold');
+    const setFold = (shut) => {
+      cap.classList.toggle('folded', shut);
+      fold.setAttribute('aria-expanded', String(!shut));
+      fold.setAttribute('aria-label', shut ? 'Show details' : 'Hide details');
+    };
+    setFold(!!globalThis.matchMedia?.(PHONE_QUERY)?.matches);
+    fold.addEventListener('click', () => {
+      this.touched();
+      setFold(!cap.classList.contains('folded'));
+    });
     let sw = null;
     cap.addEventListener('touchstart', (e) => { sw = e.touches[0] ? { x: e.touches[0].clientX } : null; }, { passive: true });
     cap.addEventListener('touchend', (e) => {
