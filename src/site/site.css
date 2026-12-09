@@ -535,7 +535,7 @@ html.tour-pending .hero.has-tour .hero-loadgate { opacity: 0; }
   inset: 0;
   background: #ff2412;
   mix-blend-mode: multiply;
-  opacity: 0.72;
+  opacity: 0.55;
 }
 .hero-loadgate-glow {
   position: absolute;

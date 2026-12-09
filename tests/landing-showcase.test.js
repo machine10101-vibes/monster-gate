@@ -156,7 +156,8 @@ test('while the tour loads, the game\'s own Gate shows on black only as its red 
   assert.match(page, /class="hero-loadgate" aria-hidden="true">\s*<div class="hero-loadgate-art">\s*<img src="\.\/site\/gate-loading\.webp"/);
   assert.match(page, /<i class="hero-loadgate-glow"><\/i>/);
   const size = statSync(new URL('../public/site/gate-loading.webp', import.meta.url)).size;
-  assert.ok(size > 10000 && size < 150000, `gate image is ${size} bytes`);
+  assert.ok(size > 60000 && size < 200000, `gate image is ${size} bytes`);
+  assert.match(page, /gate-loading\.webp" width="2000" height="2000"/);
   // Hidden unless the tour is pending, from first paint and in the stylesheet.
   assert.match(page, /\.hero-loadgate\{display:none\}/);
   assert.match(siteCss, /\.hero-loadgate \{ display: none; \}\s*html\.tour-pending \.hero-loadgate \{\s*display: block;/);
@@ -166,4 +167,23 @@ test('while the tour loads, the game\'s own Gate shows on black only as its red 
   assert.match(siteCss, /@keyframes lg-pulse \{ 0%, 100% \{ opacity: 0; \} 50% \{ opacity: 1; \} \}/);
   assert.match(siteCss, /background: #ff2412;\s*mix-blend-mode: multiply;/);
   assert.match(siteCss, /html\.tour-pending \.hero\.has-tour \.hero-loadgate \{ opacity: 0; \}/);
+});
+
+test('the loading art comes from a finer build of the same Gate; the placed Gate is unchanged', async () => {
+  const { buildRuneGate } = await import('../src/world/runeGate.js');
+  const count = (built) => built.solid.attributes.position.count;
+  const placed = buildRuneGate();
+  assert.equal(count(placed), 26400);
+  assert.equal(placed.glow.attributes.position.count, 1136);
+  assert.equal(count(buildRuneGate(1)), 26400);
+  const fine = buildRuneGate(2);
+  assert.ok(count(fine) > count(placed) * 3, 'finer voxels, more carved detail');
+  placed.solid.computeBoundingBox();
+  fine.solid.computeBoundingBox();
+  for (const axis of ['x', 'y', 'z']) {
+    assert.ok(Math.abs(placed.solid.boundingBox.max[axis] - fine.solid.boundingBox.max[axis]) < 0.25, `same size on ${axis}`);
+  }
+  const src = readFileSync(new URL('../src/world/runeGate.js', import.meta.url), 'utf8');
+  assert.match(src, /const built = buildRuneGate\(spec\.detail\);/);
+  assert.doesNotMatch(readFileSync(new URL('../src/world/world.js', import.meta.url), 'utf8'), /placeRuneGate\([^)]*detail/);
 });
