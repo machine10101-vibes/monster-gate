@@ -645,7 +645,7 @@ html.tour-pending .hero.has-tour .hero-loadgate { opacity: 0; }
 /*
  * The launch offers, over the tour (the tour frame takes every touch, so the sections below it cannot be reached by
  * swiping on a phone): the free Gate Pass and the coins we take. No box behind them: plain text with a dark edge
- * so it reads over the scene, and all four logos under "We accept crypto".
+ * so it reads over the scene, and all four logos under "Crypto integrated".
  */
 .hero-promo {
   position: absolute;
@@ -685,18 +685,34 @@ html.tour-pending .hero:not(.has-tour) .hero-promo { visibility: hidden; }
   filter: drop-shadow(0 1px 2px #000) drop-shadow(0 0 4px rgba(0, 0, 0, 0.8));
 }
 .promo-coins img[alt="Klever"] { border-radius: 6px; }
-/* A phone: a strip under the title, Enter and Beta rows (they fill the top corner, so there is no room beside them). */
-.hero-promo { top: 116px; left: 12px; right: 12px; width: auto; grid-auto-flow: column; justify-content: space-between; gap: 12px; }
+/*
+ * A phone: "Crypto integrated" and its logos in the top right corner, beside the title, Enter and Beta rows (which
+ * stack down the left); the free Gate Pass under the Beta row.
+ */
+.hero-promo { top: 16px; left: 12px; right: 12px; width: auto; display: block; height: 0; }
+.hero-promo .promo-pass { position: absolute; top: 100px; left: 0; }
+.hero-promo .promo-crypto { position: absolute; top: 0; right: 0; justify-items: end; gap: 6px; }
 .hero-promo b { font-size: 0.48rem; }
 .promo-pass span { font-size: 0.66rem; }
+/* Narrow phones: the title leaves about 90px, so the words stack, right-aligned. */
+@media (max-width: 379px) {
+  .hero-promo .promo-crypto b { font-size: 0.42rem; white-space: normal; max-width: 6.6rem; text-align: right; }
+  .hero-promo .promo-coins { gap: 5px; }
+  .hero-promo .promo-coins img { width: 19px; height: 19px; }
+}
 /* A tablet: a strip under the title row. */
 @media (min-width: 521px) {
-  .hero-promo { top: 104px; left: 16px; right: auto; justify-content: start; gap: 28px; }
+  .hero-promo { top: 104px; left: 16px; right: auto; height: auto; display: grid; grid-auto-flow: column; justify-content: start; gap: 28px; }
+  .hero-promo .promo-pass, .hero-promo .promo-crypto { position: static; justify-items: start; gap: 3px; }
   .hero-promo b { font-size: 0.55rem; }
   .promo-pass span { font-size: 0.74rem; }
   .promo-coins img { width: 26px; height: 26px; }
 }
-/* A wide screen: centred in the top bar, between the title and the buttons. */
+/* A desktop narrower than 1400px: a strip just under the title (the top bar has no room between title and buttons). */
 @media (min-width: 1100px) {
-  .hero-promo { top: 14px; left: 50%; right: auto; transform: translateX(-50%); }
+  .hero-promo { top: 66px; }
+}
+/* A wide screen: centred in the top bar, between the title and the buttons. */
+@media (min-width: 1400px) {
+  .hero-promo { top: 14px; left: calc(50% - 26px); right: auto; transform: translateX(-50%); gap: 18px; }
 }

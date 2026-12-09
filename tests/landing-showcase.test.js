@@ -109,7 +109,7 @@ test('a press acts on what is under it, and the tour never scrolls the landing p
 
 test('the glow pass is the tour\'s alone, optional, and not for phones', () => {
   assert.match(main, /if \(this\.showcase\?\.active && this\.showcase\.post\) this\.showcase\.post\.render\(\);\s+else this\.renderer\.render\(this\.scene, this\.camera\);/);
-  assert.match(tour, /if \(this\.post \|\| this\.lite \|\| this\.reduced/);
+  assert.match(tour, /if \(this\.post \|\| this\.lite \|\| this\.game\.input\?\.touch \|\| this\.reduced/);
   assert.match(tour, /import\('\.\/showcasePost\.js'\)/);
 });
 
@@ -236,8 +236,8 @@ test('the landing says it accepts crypto and flashes each coin\'s logo in turn',
     const file = new URL(`../public/site/coin-${id}.webp`, import.meta.url);
     assert.ok(existsSync(file) && statSync(file).size < 20000, `coin-${id}.webp`);
   }
-  assert.match(page, /<h2 id="crypto-title">We accept cryptocurrency<\/h2>/);
-  assert.match(page, /<a href="#crypto">We accept crypto: KLV · CRO · SOL · DASH<\/a>/);
+  assert.match(page, /<h2 id="crypto-title">Crypto integrated<\/h2>/);
+  assert.match(page, /<a href="#crypto">Crypto integrated: KLV · CRO · SOL · DASH<\/a>/);
   assert.ok(page.indexOf('id="crypto"') > page.indexOf('id="pass"') && page.indexOf('id="crypto"') < page.indexOf('id="play"'));
   // One at a time: the same 8 s loop, each coin starting 2 s after the one before, each lit for a quarter of it.
   assert.match(siteCss, /\.coin-stage \.coin \{[\s\S]*?animation: coin-flash 8s ease-in-out infinite;/);
@@ -250,8 +250,8 @@ test('the landing says it accepts crypto and flashes each coin\'s logo in turn',
 test('both launch offers sit over the tour, unboxed, where a phone can see them (the tour takes every touch)', () => {
   const page = read('index.html');
   const siteCss = read('src/site/site.css');
-  assert.match(page, /<aside class="hero-promo" aria-label="Launch offers">\s*<a class="promo-pass" href="#join"><b>Free 10-day Gate Pass<\/b><span>with every new account<\/span><\/a>\s*<a class="promo-crypto" href="#crypto"><b>We accept crypto<\/b>/);
-  // All four logos sit under "We accept crypto", still (the section below is where they flash).
+  assert.match(page, /<aside class="hero-promo" aria-label="Launch offers">\s*<a class="promo-pass" href="#join"><b>Free 10-day Gate Pass<\/b><span>with every new account<\/span><\/a>\s*<a class="promo-crypto" href="#crypto"><b>Crypto integrated<\/b>/);
+  // All four logos sit under "Crypto integrated", still (the section below is where they flash).
   const coins = page.match(/<span class="promo-coins">([\s\S]*?)<\/span>/)[1];
   for (const [id, name] of [['klv', 'Klever'], ['cro', 'Cronos'], ['sol', 'Solana'], ['dash', 'Dash']]) assert.match(coins, new RegExp(`<img src="\\./site/coin-${id}\\.webp"[^>]*alt="${name}"`));
   assert.ok(page.indexOf('class="hero-promo"') > page.indexOf('id="hero-gate-link"') && page.indexOf('class="hero-promo"') < page.indexOf('class="hero-copy"'));
@@ -262,9 +262,12 @@ test('both launch offers sit over the tour, unboxed, where a phone can see them 
   const link = siteCss.match(/\.hero-promo a \{([^}]*)\}/)[1];
   assert.doesNotMatch(link, /background|border|box-shadow/);
   assert.match(link, /text-shadow:/);
-  // A phone gets a strip under the title rows; a wide screen centres it in the top bar.
-  assert.match(siteCss, /\.hero-promo \{ top: 116px; left: 12px; right: 12px;/);
-  assert.match(siteCss, /@media \(min-width: 1100px\) \{\s*\.hero-promo \{ top: 14px; left: 50%;/);
+  // A phone: crypto and its logos in the top right corner, the free pass under the Beta row; a wide screen centres
+  // both in the top bar.
+  assert.match(siteCss, /\.hero-promo \{ top: 16px; left: 12px; right: 12px;/);
+  assert.match(siteCss, /\.hero-promo \.promo-crypto \{ position: absolute; top: 0; right: 0; justify-items: end;/);
+  assert.match(siteCss, /\.hero-promo \.promo-pass \{ position: absolute; top: 100px; left: 0; \}/);
+  assert.match(siteCss, /@media \(min-width: 1400px\) \{\s*\.hero-promo \{ top: 14px; left: calc\(50% - 26px\);/);
 });
 
 test('on a phone the tour\'s information panel is a drop-down, shut by default, so the world keeps the screen', () => {

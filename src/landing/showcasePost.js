@@ -1,8 +1,8 @@
 /**
  * The landing tour's glow: the brightest things on screen (the Gate, spell effects, torches, fireworks) bleed a
  * little light, as a camera would see them. Only the tour draws through this; the game itself renders directly.
- * Loaded on demand. On the landing page's frame it runs on every device; in the game's own page, not on phones
- * or the low quality tier.
+ * Loaded on demand, and never on phones or tablets (its full-screen buffers can cost them the WebGL context) or
+ * the low quality tier.
  */
 import { Vector2 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
