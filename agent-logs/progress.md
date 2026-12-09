@@ -1,5 +1,17 @@
 # Development loop progress
 
+## 2026-12-09 UTC — Gate Slime, Void Slime, Thorn Boar and Gate Wraith resculpted
+
+- Owner request: bring the visuals of the slimes, the Gate Wraith and the Thorn Boar up to the other monsters. Branch `claude/gate-brood-sculpt-1796810014` off `main` (`4c99e120`). Client models only: no `server/`, no stats, hit circles, AI, saves or drops changed, so every player in World 1 sees the same new monsters.
+- New `src/entities/gateBrood.js` (sculptKit, as for the yetis and the Orc Scout); the old box models are removed from `creatures.js`. Each is painted in the units its animation was written for, so `monsters.js` poses them unchanged: slimes and wraith are one `body`; the boar keeps `body`, `head`, four `legs`, `tail` at the same pivots.
+  - Gate Slime: pooled lobed foot, wet glint, bubbles, round eyes, open mouth with a fang, leaf sprout with a bud.
+  - Void Slime: darker body with a turning swirl, lit stars, burning slit eyes, toothed grin, seven Gate crystals with lit tips.
+  - Thorn Boar: barrel, shoulder hump and haunch under a swept coat, mane, two rows of hooked thorns plus shoulder and flank thorns, a briar round the neck, long snout with disc and nostrils, great and small tusks, lit red eyes under a brow, pink-lined ears, separate front and hind legs with cloven hooves, tasselled tail.
+  - Gate Wraith: folded shroud with a jagged hem running into nine trailing ribbons, ragged mantle with pale hem, deep hood with a drooping peak and trimmed rim, lit slit eyes with a cold flame, gold-chained Gate shard clasp, lit runes down the front and a Gate mark on the back, open sleeves, bone forearms with broken shackles and chains, clawed hands, lit motes at the tail.
+- Cost: triangles 2,396 → 19,432 (Gate Slime), 2,398 → 18,756 (Void Slime), 6,864 → 42,880 (boar), 3,786 → 34,796 (wraith); the Orc Scout is about 46,000. Each is carved once (0.15–0.3 s in headless Chromium) and every spawn is a clone sharing geometry with its own material (the boar's leg pairs share too), so a pack costs one sculpt.
+- Verification: `npm test` **1701/1701** (6 new in `tests/gate-brood-model.test.js`: parts and pivots, size and footing, triangle budget, lit parts, shared geometry, wiring). `npm run build` ok. `node server/scripts/smoke.mjs` ok. Browser (headless Chromium, `/play/?scene=0` tour): spawned two Gate Slimes, a Void Slime, two boars and two wraiths, ran 40 frames idle, struck each, killed each and ran the death animations through dispose with no page or console errors; screenshots checked. Before/after sheet rendered from a temporary art page (deleted, not committed).
+- Not checked: a signed-in World 1 session and real phones (frame rate with a full meadow of the heavier models). Not merged or deployed at the time of this entry.
+
 ## 2026-12-08 UTC — Standalone landing at /; game at /play/
 
 - Owner order (Brandon via MG Chief): the live site root must be a whole separate landing page, not a portal ring on the game title screen. Branch `cursor/standalone-landing-1dc7` off `main` (`ad74986a`). Do not touch #500 / `cursor/world-queue-1dc7` (still `1be14426`), `server/`, `mmo.js`, Supabase, saves, inventory, storage keys, auth, or Gate Pass logic.
@@ -3219,6 +3231,16 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Apply the slot migration first, because the database rejects 5.00 slot quotes until then.
   - Then deploy `membership`, then merge to publish the site.
 
+## 2026-12-09 — Landing tour always at full High quality
+
+- Cause: the landing hero's 3D tour (/play/?embed=tour) could draw at lower quality in four ways:
+  - adaptResolution dropped the render scale to as low as 55% whenever frames averaged over 24 ms.
+  - A lower preset saved in the game, or the crash-recovery Low budget, carried over into the tour.
+  - Touch devices skipped the glow and some actors (`lite`).
+- Fix: when embedded, the Game uses defaultQuality() (High: dpr 2, 3072 shadows, full density), with lightBoot off (antialias, high-performance GPU) and no adaptive resolution. Showcase.lite is false inside the frame. The game's own /play page is unchanged.
+- Verification: npm run build passed; npm test passed 1692/1692; node server/scripts/smoke.mjs passed. Added a test in tests/quality.test.js.
+- Browser check: built dist; landing page at 2x device scale with a saved Low preset; swiftshader, which renders slowly. The tour frame's canvas stayed 2560 px wide for 1280 CSS px (full dpr 2, no adaptive drop) for 40+ s after the tour opened. One local 404 for a resource the static server does not host.
+- Not deployed yet: the branch ccr-81a4e261-p4hmfr needs a PR merged to main to publish.
 ## 2026-12-09 UTC — Published: unboxed offers, four logos, phone drop-down (#525)
 - Owner: "Merge and publish live". #525 squash-merged as 698c0683 after `test-and-build` and `verify` passed. "Build and publish GitHub Pages" success, "World 1 production verification" success; gh-pages `version.json` reads build 698c068; its `play/index.html` has the `sc-fold` drop-down and its landing `index.html` the unboxed `promo-coins`. No server change, so no Render deploy.
 

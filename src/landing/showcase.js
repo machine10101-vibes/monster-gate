@@ -124,6 +124,8 @@ export class Showcase {
   }
 
   get lite() {
+    // On the landing page the tour always runs at full quality, glow included, on every device.
+    if (Showcase.embedded()) return false;
     return !!(this.game.input?.touch || this.game.quality?.id === 'low');
   }
 
