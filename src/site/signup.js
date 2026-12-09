@@ -1,5 +1,5 @@
 import { readCloudConfig } from '../wallet/cloud.js';
-import { COPY, PLAY_HREF } from './copy.js';
+import { COPY, PLAY_HREF, SIGNIN_HREF } from './copy.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -79,6 +79,6 @@ export function mountSignup(root = typeof document !== 'undefined' ? document : 
     const ok = root.getElementById('join-ok');
     if (ok) ok.textContent = COPY.join.confirm;
   }
-  if (signin) signin.href = PLAY_HREF;
+  if (signin) signin.href = SIGNIN_HREF;
   return form;
 }

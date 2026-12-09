@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ANON_KEY } from '../src/systems/progress.js';
 import { META_KEY } from '../src/systems/roster.js';
-import { COPY, GATE_OPENS_ISO, GATE_OPENS_MS, PLAY_HREF } from '../src/site/copy.js';
+import { COPY, GATE_OPENS_ISO, GATE_OPENS_MS, PLAY_HREF, SIGNIN_HREF } from '../src/site/copy.js';
 import { remainingParts } from '../src/site/countdown.js';
 import {
   playHrefFromRoot,
@@ -26,7 +26,9 @@ test('root is a standalone landing page; the game lives at /play/', () => {
   assert.doesNotMatch(landing, /src\/main\.js/);
   assert.doesNotMatch(landing, /id="btn-account-signin"/);
   assert.match(landing, /src="\/src\/site\/boot\.js"/);
-  assert.match(landing, /id="hero-gate-link"[^>]*href="\/play\/\?signin=1"/);
+  assert.match(landing, /id="hero-gate-link"[^>]*href="\/play\/"/);
+  assert.match(landing, /id="join-signin" href="\/play\/\?signin=1"/);
+  assert.doesNotMatch(landing.replace(/<a class="wallet-link" id="join-signin"[^>]*>/, ''), /signin=1/, 'only the Sign in link skips the title card');
   assert.match(landing, />Enter Monster Gate</);
   assert.match(landing, /Monsters are coming through the Gate\./);
   assert.match(landing, /A 3D pixel monster-hunting adventure, played online in your browser\./);
@@ -40,7 +42,8 @@ test('root is a standalone landing page; the game lives at /play/', () => {
 
 test('approved copy, countdown, and Play target', () => {
   assert.equal(COPY.headline, 'Monsters are coming through the Gate.');
-  assert.equal(PLAY_HREF, '/play/?signin=1');
+  assert.equal(PLAY_HREF, '/play/');
+  assert.equal(SIGNIN_HREF, '/play/?signin=1');
   assert.equal(GATE_OPENS_ISO, '2027-01-01T08:00:00.000Z');
   assert.equal(GATE_OPENS_MS, Date.parse('2027-01-01T08:00:00.000Z'));
   const landing = src('../index.html');
@@ -138,7 +141,7 @@ test('landing account form shows success and the way in', async () => {
   const root = { getElementById: (id) => nodes[id] };
   let answer = { ok: false, error: 'exists' };
   mountSignup(root, { submit: async () => answer });
-  assert.equal(link.href, '/play/?signin=1');
+  assert.equal(link.href, '/play/');
   await onSubmit({ preventDefault() {} });
   assert.equal(nodes['join-msg'].dataset.state, 'error');
   assert.match(nodes['join-msg'].textContent, /already has an account/);
@@ -222,7 +225,7 @@ test('reduced-motion landing stays on the poster and still exposes Play', () => 
   assert.match(boot, /prefersReducedMotion/);
   assert.match(landing, /id="hero-stage"/);
   assert.match(landing, /class="hero-stage is-poster"/);
-  assert.match(landing, /id="btn-play-hero"[^>]*href="\/play\/\?signin=1"/);
+  assert.match(landing, /id="btn-play-hero"[^>]*href="\/play\/"/);
   assert.match(src('../src/site/hero3d.js'), /from 'three'/);
 });
 

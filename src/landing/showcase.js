@@ -4,7 +4,7 @@
  * game's own renderer: display-only hunters (RemoteHunter, as the voyage cutscene uses them) and puppet monsters
  * (Monster with `puppet`, which animates but runs no AI, deals no damage and earns nothing).
  *
- * It never signs in, saves, or opens a World 1 socket. "Enter the Gate" closes it and shows the login card.
+ * It never signs in, saves, or opens a World 1 socket. "Enter the Gate" closes it and shows the title card (Play, then the login).
  */
 import { RemoteHunter } from '../entities/remote.js';
 import { Monster } from '../entities/monsters.js';
@@ -189,11 +189,11 @@ export class Showcase {
 
   enterLogin() {
     if (this.embedded) {
-      // On the landing page the tour is the hero: Enter leaves for the game's sign-in form.
+      // On the landing page the tour is the hero: Enter leaves for the game's title card (Play opens the login).
       try {
-        window.top.location.assign('/play/?signin=1');
+        window.top.location.assign('/play/');
       } catch {
-        window.location.assign('/play/?signin=1');
+        window.location.assign('/play/');
       }
       return;
     }

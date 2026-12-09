@@ -22,13 +22,14 @@ test('the tour announces the beta and ends on it', () => {
   }
 });
 
-test('the tour is the landing hero, framed from /; the game page goes straight to login', () => {
+test('the tour is the landing hero, framed from /; Enter goes to the title card, where Play opens the login', () => {
   assert.ok(html.indexOf('id="showcase"') > html.indexOf('id="title"'));
   assert.ok(html.indexOf('id="showcase"') < html.indexOf('id="charselect"'));
   assert.match(html, /id="sc-enter"[^>]*type="button">Enter the Gate</);
   assert.match(html, /id="btn-play" class="start" type="button">Play</);
   assert.match(css, /body\.mg-showcase #title \{ display: none !important; \}/);
-  assert.match(tour, /window\.top\.location\.assign\('\/play\/\?signin=1'\)/);
+  assert.match(tour, /window\.top\.location\.assign\('\/play\/'\)/);
+  assert.doesNotMatch(tour, /signin=1/);
   assert.match(main, /Showcase\.wanted\(\) && this\.world\?\.realm === 'over' && this\.showcase\.open\(\)\)\) document\.getElementById\('title'\)\.classList\.remove\('hidden'\)/);
   assert.match(main, /if \(!Showcase\.embedded\(\)\) clearSession\(\)/);
 });
