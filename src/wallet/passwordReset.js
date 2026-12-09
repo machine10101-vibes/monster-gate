@@ -1,7 +1,9 @@
 /**
  * Password reset for email accounts (Supabase Auth).
- * The production redirect URL is a single constant: GitHub Pages serves
- * reset-password/index.html at /reset-password without a wildcard.
+ * The production redirect URL is a single constant matching the Auth allowlist:
+ * GitHub Pages 301s /reset-password to /reset-password/ (the static page).
+ * Hash tokens stay in the browser; query tokens are also accepted in case a
+ * mailer or the 301 drops the fragment.
  */
 
 import { gameHref } from '../admin/gate.js';
@@ -11,6 +13,22 @@ export const PASSWORD_RESET_REDIRECT_URL = 'https://monstergate.online/reset-pas
 export const PASSWORD_RESET_SENT = 'If an account exists for that email, a reset link is on its way.';
 export const PASSWORD_UPDATED = 'Your password was updated. Sign in with your new password.';
 export const RESET_LINK_INVALID = 'This reset link has expired or is not valid. Request a new one below.';
+/** Query/hash keys GoTrue may leave on the reset URL. Strip after they are consumed. */
+export const AUTH_CALLBACK_KEYS = [
+  'access_token',
+  'refresh_token',
+  'expires_in',
+  'expires_at',
+  'token_type',
+  'type',
+  'token_hash',
+  'token',
+  'code',
+  'error',
+  'error_code',
+  'error_description',
+  'error_link',
+];
 /** Client-side pause after a send. The real per-address limit is Supabase Auth's email rate limit. */
 export const PASSWORD_RESET_COOLDOWN_MS = 60_000;
 export const PASSWORD_RESET_EMAIL_CAP = 3;
@@ -169,12 +187,15 @@ export function createSupabaseAuth(cfg, fetchFn = fetch) {
       }
     },
 
-    async verifyOtp({ type, token_hash } = {}) {
+    async verifyOtp({ type, token_hash, token } = {}) {
       try {
+        const body = { type };
+        if (token_hash) body.token_hash = token_hash;
+        if (token) body.token = token;
         const res = await fetchFn(`${cfg.url}/auth/v1/verify`, {
           method: 'POST',
           headers: headers(),
-          body: JSON.stringify({ type, token_hash }),
+          body: JSON.stringify(body),
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) return { data: { session: null }, error: { status: res.status, message: json.msg || json.error || 'Invalid link', json } };
@@ -243,7 +264,9 @@ export async function getSupabaseAuth(opts = {}) {
 
 /**
  * Parse the recovery callback GoTrue leaves on the reset page.
- * Implicit flow uses the hash; PKCE uses ?code=; some templates use token_hash.
+ * Implicit flow uses the hash; some mailers put the same keys on the query
+ * (GitHub Pages 301 / clients that drop fragments). PKCE uses ?code=;
+ * templates may use token_hash or token.
  */
 export function parseAuthCallback(loc = typeof location !== 'undefined' ? location : { hash: '', search: '' }) {
   const hash = new URLSearchParams(String(loc.hash || '').replace(/^#/, ''));
@@ -261,30 +284,53 @@ export function parseAuthCallback(loc = typeof location !== 'undefined' ? locati
       errorDescription: decoded,
     };
   }
-  const accessToken = hash.get('access_token') || '';
-  const refreshToken = hash.get('refresh_token') || '';
+  const accessToken = pick('access_token');
+  const refreshToken = pick('refresh_token');
   const type = pick('type');
   if (accessToken && (!type || type === 'recovery' || type === 'magiclink' || type === 'signup')) {
     return { kind: 'recovery', accessToken, refreshToken, type: type || 'recovery' };
   }
   const tokenHash = pick('token_hash');
-  if (tokenHash && (type === 'recovery' || type === 'email')) {
-    return { kind: 'otp', tokenHash, type };
+  const token = pick('token');
+  if (tokenHash && (type === 'recovery' || type === 'email' || !type)) {
+    return { kind: 'otp', tokenHash, token: '', type: type || 'recovery' };
+  }
+  if (token && (type === 'recovery' || type === 'email')) {
+    return { kind: 'otp', tokenHash: '', token, type };
   }
   const code = pick('code');
   if (code) return { kind: 'pkce', code };
+  // A recovery link whose hash was stripped still carries type=recovery.
+  if (type === 'recovery') {
+    return {
+      kind: 'error',
+      error: 'access_denied',
+      errorCode: 'otp_expired',
+      errorDescription: 'Email link is invalid or has expired',
+    };
+  }
   return { kind: 'none' };
+}
+
+/** Path + leftover query after GoTrue keys are consumed. Keeps ?ref= and similar. */
+export function stripAuthCallback(loc = { pathname: '/reset-password/', search: '', hash: '' }) {
+  const path = String(loc.pathname || '/reset-password/');
+  const query = new URLSearchParams(String(loc.search || '').replace(/^\?/, ''));
+  for (const key of AUTH_CALLBACK_KEYS) query.delete(key);
+  const search = query.toString();
+  return `${path}${search ? `?${search}` : ''}`;
 }
 
 export async function establishRecoverySession(supabase, loc, { replaceHistory } = {}) {
   const parsed = parseAuthCallback(loc);
   const strip = () => {
+    const clean = stripAuthCallback(loc);
     if (typeof replaceHistory === 'function') {
-      replaceHistory();
+      replaceHistory(clean);
       return;
     }
     if (typeof history !== 'undefined' && loc && typeof loc.pathname === 'string') {
-      try { history.replaceState(null, '', `${loc.pathname}${loc.search || ''}`); } catch { /* ignore */ }
+      try { history.replaceState(null, '', clean); } catch { /* ignore */ }
     }
   };
 
@@ -297,6 +343,7 @@ export async function establishRecoverySession(supabase, loc, { replaceHistory }
       access_token: parsed.accessToken,
       refresh_token: parsed.refreshToken,
     });
+    if (error?.network) return { ok: false, expired: false, message: CLOUD_UNAVAILABLE };
     strip();
     if (error || !data?.session) return { ok: false, expired: true, message: RESET_LINK_INVALID };
     return { ok: true, session: data.session };
@@ -305,7 +352,9 @@ export async function establishRecoverySession(supabase, loc, { replaceHistory }
     const { data, error } = await supabase.auth.verifyOtp({
       type: parsed.type,
       token_hash: parsed.tokenHash,
+      token: parsed.token,
     });
+    if (error?.network) return { ok: false, expired: false, message: CLOUD_UNAVAILABLE };
     strip();
     if (error || !data?.session) return { ok: false, expired: true, message: RESET_LINK_INVALID };
     return { ok: true, session: data.session };
@@ -330,9 +379,6 @@ export async function requestPasswordReset(email, opts = {}) {
     return { message: PASSWORD_RESET_SENT, cooldownMs: PASSWORD_RESET_COOLDOWN_MS, skipped: true };
   }
 
-  beginCooldown(storage, now);
-  recordEmailAttempt(storage, normalized, now);
-
   const cfg = await cloudConfig(opts.loadConfig);
   if (!cfg?.url || !cfg?.key) throw fail('unavailable', CLOUD_UNAVAILABLE);
 
@@ -341,6 +387,9 @@ export async function requestPasswordReset(email, opts = {}) {
     redirectTo: PASSWORD_RESET_REDIRECT_URL,
   });
   if (error?.network) throw fail('unavailable', CLOUD_UNAVAILABLE);
+  // Only pause after the account service answered. A downed link must be retryable.
+  beginCooldown(storage, now);
+  recordEmailAttempt(storage, normalized, now);
   // Success, unknown email, and rate limits all share one message.
   return { message: PASSWORD_RESET_SENT, cooldownMs: PASSWORD_RESET_COOLDOWN_MS, skipped: false };
 }

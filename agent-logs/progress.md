@@ -3381,3 +3381,14 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - The workflow now deploys `track` and `traffic`, and will only work once that secret is added.
 - Verification: npm test 1715/1715; npm run build ok; smoke ok.
 - Not checked: the Traffic tab signed in as the guild master on the live site (no account here; the live domain is blocked from this container); a real browser visit landing in `site_visits`.
+
+## 2026-12-08 UTC — Open-beta (b) password reset flow
+- Fresh branch `cursor/password-reset-1dc7` off `main` (`ddaac3cf`). After #500 and #505. Do not merge.
+- Traced signed-out Forgot password? → `requestPasswordReset` → `https://monstergate.online/reset-password` (Auth allowlist, GitHub Pages 301s to `/reset-password/`) → dedicated page → `/?reset=ok` sign-in.
+- Fixes (publishable key only, no real accounts, no save/schema changes):
+  - Recovery tokens accepted from the query as well as the hash (301 / mailers that drop fragments).
+  - `token` + `type=recovery` OTP verify; `type=recovery` with no token is treated as an expired link.
+  - Auth secrets stripped from the address bar after they are consumed; `?ref=` kept.
+  - Network errors on send do not start the 60s cooldown; recovery network errors keep tokens for retry and show the unreachable copy instead of "expired".
+- Live probe with publishable key: `POST /auth/v1/recover` for a non-existent email returned 200 `{}`. `/reset-password` 301 → `/reset-password/` 200.
+- Verification: `npm test` **1651/1651**. Persistence not run (no save change).

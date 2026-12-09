@@ -119,7 +119,10 @@ export async function bootResetPasswordPage({
   });
 
   if (!established.ok) {
-    showRequest(established.expired ? RESET_LINK_INVALID : '');
+    const message = established.expired
+      ? RESET_LINK_INVALID
+      : (established.message || '');
+    showRequest(message);
     return { mode: established.expired ? 'expired' : 'request', recoveryEvent };
   }
 
