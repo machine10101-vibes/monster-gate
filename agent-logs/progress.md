@@ -3161,3 +3161,6 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Whirlpool frames: the rift shader copied into the render page with its fade-out threshold removed and its angle terms made seamless; the in-game shader is unchanged.
 - Verification: `node --test tests/*.js server/tests/*.test.js` 1682 pass, 0 fail; `npm run build` ok (mask URLs resolve to /site/…; Pages builds with base /); `node server/scripts/smoke.mjs` ok. Chromium desktop 1440x900 and phone 390x844: computed opacities at 0 ms light 0 / shade 1 / rift 0, at 1700 ms light 1 / shade 0.15 / rift 1; swirl rotation advances between samples; screenshots show the Gate lit from behind with a red halo at the peak and dark between, whirlpool only inside the arch.
 - Not checked: real devices and the live domain.
+
+## 2026-12-09 UTC — Published: loading Gate with red light behind and turning whirlpool (#520)
+- Owner: "Yes merge and publish". #520 squash-merged as 6295eab3 after `test-and-build` and `verify` passed. "Build and publish GitHub Pages" success, "World 1 production verification" success; gh-pages `version.json` reads build 6295eab and its `index.html` carries the new light and whirlpool layers. No server change, so no Render deploy.
