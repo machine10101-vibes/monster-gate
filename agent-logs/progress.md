@@ -3227,3 +3227,5 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Touch devices skipped the glow and some actors (`lite`).
 - Fix: when embedded, the Game uses defaultQuality() (High: dpr 2, 3072 shadows, full density), with lightBoot off (antialias, high-performance GPU) and no adaptive resolution. Showcase.lite is false inside the frame. The game's own /play page is unchanged.
 - Verification: npm run build passed; npm test passed 1692/1692; node server/scripts/smoke.mjs passed. Added a test in tests/quality.test.js.
+- Browser check: built dist; landing page at 2x device scale with a saved Low preset; swiftshader, which renders slowly. The tour frame's canvas stayed 2560 px wide for 1280 CSS px (full dpr 2, no adaptive drop) for 40+ s after the tour opened. One local 404 for a resource the static server does not host.
+- Not deployed yet: the branch ccr-81a4e261-p4hmfr needs a PR merged to main to publish.
