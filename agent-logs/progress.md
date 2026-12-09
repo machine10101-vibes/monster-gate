@@ -3176,3 +3176,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 
 ## 2026-12-09 UTC — Published: login card, first scene, crypto band, back fix (#522)
 - Owner: "Merge and publish". #522 squash-merged as 1e2d47f1 after `test-and-build`, `verify` and `verify-xp-persistence` passed. "Build and publish GitHub Pages" success, "World 1 production verification" success; gh-pages `version.json` reads build 1e2d47f; its landing `index.html` has the "We accept cryptocurrency" band and its `play/index.html` has no Klever or email sign-in buttons. No server change, so no Render deploy.
+
+## 2026-12-09 UTC — Launch offers visible on phones
+- Owner: "I don't see the crypto advertisement or the free 10-day pass notice on the mobile display".
+- Root cause: both lived in sections far below the hero (the crypto band 6,420 px down a 7,686 px page), and on a phone the 3D tour fills the hero and takes every touch, so a visitor cannot swipe the page down to them; the hero copy that mentioned them is hidden once the tour runs.
+- Fix: a `.hero-promo` panel over the tour (above its frame and loader): "Free 10-day Gate Pass with every new account" (links to the sign-up form) and "We accept crypto" with the KLV, CRO, SOL and DASH logos flashing one at a time (links to the crypto section). Phone: a strip under the title, Enter and Beta rows (360 and 390 px wide checked); tablet: a strip under the title row; wide screen (1100 px up): centred in the top bar. Hidden only while the tour is still loading, so the loading Gate stays clean. Reduced motion: the first logo, still.
+- Verification: `node --test tests/*.js server/tests/*.test.js` 1687 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Chromium with the live tour at 390x844, 360x640 and 768x1024: panel on screen, clear of the brand, Enter and Beta, over the tour. The 1440 wide placement was seen only over the fallback hero (the tour was still loading in that run).
+- Not checked: real devices; the wide-screen placement over the live tour.
