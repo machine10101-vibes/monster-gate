@@ -3276,3 +3276,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - "Build and publish GitHub Pages" success and "World 1 production verification" success on 8ec24011; gh-pages `version.json` reads build 8ec2401. No server/ change, so no Render deploy.
 - PR #526 (the #525 publish note) was closed: its note already went in with #529.
 - Not confirmed by the owner: the new greatsword carry and the Snow Yeti on real devices or in a signed-in World 1 session.
+
+## 2026-12-09 — Landing: crypto text, phone layout and no phone glow: published
+
+- PR #534 squash-merged to main as a86539a1 after test-and-build and verify passed (1701/1701 tests, build ok, smoke ok).
+- "Build and publish GitHub Pages" succeeded; gh-pages carries "Publish Monster Gate a86539a1" and its index.html has "Crypto integrated" in all 3 places.
+- Not checked: the live monstergate.online page on a real phone (blocked from this container); whether the black flashes are gone for the owner. Visitors may need a hard refresh.
