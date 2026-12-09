@@ -256,10 +256,15 @@ test('MG-UI-19 an open window hides the NPC dialogue', () => {
   assert.match(theme, /#panel \{[\s\S]*z-index:\s*50/);
 });
 
-test('build id is shown in Settings', () => {
-  assert.match((src('src/ui/hud.js') + src('src/ui/options.js')), /set-build/);
+test('the build id shows only in the game menu window', () => {
+  const options = src('src/ui/options.js');
+  const menu = options.slice(options.indexOf('export function renderGameMenu'), options.indexOf('/* Controls used on the Options pages'));
+  assert.match(menu, /el\('span', 'gm-build', BUILD_ID\)/);
+  assert.equal((options.match(/BUILD_ID\)/g) || []).length, 1, 'no Build row on the Account page');
+  assert.doesNotMatch(src('play/index.html'), /id="build-id"|gl-fail-build/, 'no corner tag and none on the WebGL error card');
+  assert.doesNotMatch(src('src/main.js'), /getElementById\('build-id'\)/);
+  assert.doesNotMatch(src('src/ui/glFail.js'), /gl-fail-build|'build-id'/);
   assert.match(src('src/ui/buildId.js'), /VITE_BUILD_ID/);
-  assert.match(src('play/index.html'), /id="build-id"/);
   assert.match(src('vite.config.js'), /VITE_BUILD_ID/);
 });
 

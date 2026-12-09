@@ -1538,3 +1538,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: `not ok - back carry and wrist grips stay aligned across the weapon catalog`; `budgegreatsword: main grip is in front of the chest` (`tests/weapon-rig.test.js:104`). 1693 pass, 1 fail.
 - Root cause: already on `main`. The same test fails in a clean checkout of `origin/main` at 56129254 ("Align both greatsword fists to the hilt through wrist IK"), whose own `verify` check on GitHub is red. That commit touches `src/entities/hunterArms.js` and `src/entities/player.js`; the yeti change touches neither. Before the merge the yeti branch ran 1694 pass, 0 fail.
 - Retry reason / outcome: none; the greatsword work belongs to another session and was left alone. The yeti PR's test check stays red until main is fixed.
+
+## 2026-12-09 UTC — Build number only in the Game Menu, iteration 1
+
+- Task: remove the build number from every screen except the Game Menu.
+- Attempted approach: removed `#build-id`, `#gl-fail-build` and the Account "Build" row, updated the tests found by `grep build-id`.
+- Exact error: `not ok 827 - MG-UI-52 phone landscape packs the menu into two columns that fit 390px` — `The input did not match the regular expression /\.build-id \{[\s\S]*top:\s*calc\(8px \+ var\(--safe-t\) \+ 78px\)/`.
+- Root cause: `tests/mg-hud-layout.test.js` checked the removed tag's phone-landscape position; my grep only looked at the updated files' neighbours.
+- Retry reason: the assertion tests a removed element, not behaviour that should remain. Removed that one line.
+- Outcome: full suite 1701/1701.
