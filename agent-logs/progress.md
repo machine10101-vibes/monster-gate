@@ -2995,6 +2995,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Failures this task:
   - The first full run hung on the new server test because it shared node objects between tests. Fixed by copying the nodes per test.
   - The first hatchet model was half the size of the old axe and read as a sliver. Enlarged.
+- Published 2026-12-08:
+  - PR #504 squash-merged as 732aff2f, after CI passed (test-and-build, verify, verify-xp-persistence).
+  - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on 732aff2f.
+  - World 1 Render deploy dep-dcc0tk61egvs73f7moj0 was triggered; healthz reports build 732aff2fb48f.
 
 ## 2026-12-08 UTC — Ship landing portal (#503); stop after Pages
 - Owner Brandon: get the landing page live, then stop. Dropped the rest of the queue.
@@ -3010,6 +3014,24 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `npm run build` ok
   - Persistence not run (no save/auth/server change)
 - Next: CI green, squash-merge #503 to main, confirm GitHub Pages, live-check, then stop.
+
+## 2026-12-08 UTC — Beta tour: an interactive 3D landing page ahead of the login card
+- Owner ask: make the landing page an exciting, interactive 3D showcase announcing "beta coming soon"; it leads to the login page, which stays as it is.
+- Built (`src/landing/showcase.js`, `showcaseScenes.js`, `showcase.css`, `#showcase` markup, hooks in `src/main.js`):
+  - The tour is the first page after loading. "Enter the Gate" closes it and shows the existing login card (`#title`, unchanged). The login card has a "Back to the tour" button.
+  - Seven scenes staged in the live world with the game's own models: the Gate (click looses monsters), Classes (four class chips, click casts real skills), Bosses (four bosses with a party, click provokes), Skills (mine / chop / fish, click upgrades the tool metal), Gear (six armour sets, click cycles legendary weapons), Colosseum (1v1 / 2v2 / 3v3), Beta ("Beta is coming soon", fireworks, big Enter button).
+  - Drag to orbit, wheel / arrows / swipe / rail to change scene, auto-advance every 16 s when untouched (off under reduced motion).
+  - Display only: `RemoteHunter` figures and `puppet` monsters. No sign-in, save, socket, damage or loot. Server untouched.
+  - Skipped for `#login`, `?tour=0`, sign-in / recovery links, and after entering once in the same tab. `?scene=N` jumps to a scene.
+  - The camera picks a bearing with no tree or building in the way (`clearYaw`), and stands further back on phones held upright.
+- Verification:
+  - `node --test tests/*.js server/tests/*.test.js`: 1655 pass, 0 fail (new `tests/landing-showcase.test.js`, 6 tests).
+  - `npm run build` ok. `node server/scripts/smoke.mjs` ok.
+  - Persistence not run (no save, auth or server change).
+  - Browser (Chromium, software GL): all seven scenes screenshotted at 1440x900; Gate, Classes, Bosses and Beta at 390x844. Click-through of every scene, chip and action, arrow keys, Enter -> login card, Play -> account panel, reload stays on login, Back to the tour: 0 page errors.
+- Failures this task: none that needed a retry of approach; staging fixes were iterations on screenshots (camera inside a tree, crops and a villager in front of figures, Colosseum hidden until its group is shown, phone caption overflowing).
+- Not checked: frame rate on real hardware (software GL here runs 1.5-4.5 fps, the same order as the title flyover), and landscape phones.
+- Not published. Pushed to `ccr-d039e19a-ie5asf` only.
 
 ## 2026-12-08 UTC — HARD STOP #500; landing portal ring + remove preview + Pages HTTPS
 
@@ -3045,3 +3067,18 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Desktop/mobile screenshot pass — attempted. The installed Chromium payload is missing and the Playwright browser CDN is blocked.
 - Deployment status: pending commit and production workflows.
 
+
+## 2026-12-09 UTC — Beta tour becomes the landing hero (rebased onto the standalone landing, #511)
+- Owner chose: the 3D tour is the landing. Main had meanwhile split the site: `/` standalone landing (never loads the game bundle or sockets), game at `/play/`.
+- Design: `/` frames the tour as a lazy iframe of `/play/?embed=tour` (`src/site/tour.js`, started from `src/site/boot.js` after page load/idle). The landing document itself still loads no game code and opens no socket.
+  - Frame stays invisible until it posts `mg-tour-ready`; then the giant 2D/3D gate behind it stops and the hero copy becomes screen-reader/SEO-only. If it fails or is not ready in 70 s, it is removed and the poster + gate remain exactly as before.
+  - Not offered to reduced-motion, low-end, data-saver or 2G visitors (they keep the poster and gate).
+  - Off screen (IntersectionObserver) the frame is told to stop drawing (`embedPaused`).
+  - In the frame: no `clearSession`, no rotation recovery (a landing visitor is not signed out of anything), page wheel scrolls the page, vertical touch drags scroll the page, "Enter the Gate" navigates the top window to `/play/?signin=1` (the existing sign-in form).
+  - `/play/` itself goes straight to login as on main; the tour only opens there with `?tour=1` / `?scene=N` for review. Removed the in-game "Back to the tour" button and the session "seen" flag.
+- Merge: root `index.html` = main's landing; tour markup moved to `play/index.html`; `src/main.js` keeps main's `?signin=1` handling.
+- Verification:
+  - Full suite 1670 pass, 0 fail (tour tests rewritten for the new design); `npm run build` ok (dist has landing at `/` and game at `/play/`); `node server/scripts/smoke.mjs` ok. Persistence not run (no save/auth/server change).
+  - Browser (Chromium, software GL, vite dev): `/` at 1440x900 and 390x844: frame appears after load, becomes ready, tour visible, Enter -> `/play/?signin=1`; `/play/?signin=1` direct: sign-in panel open, no tour; 0 page errors. Seven scenes were checked earlier at desktop size.
+  - Bug found and fixed in review: a CSS cleanup matched the wrong selector and cut the tour's styles; restored.
+- Not checked: real-GPU frame rate; the iframe on a real phone; Safari/Firefox.

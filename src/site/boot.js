@@ -11,6 +11,7 @@ import { captureReferralFromUrl } from '../referral/capture.js';
 import { mountCountdown } from './countdown.js';
 import { forwardRootToPlay } from './forward.js';
 import { mountWaitlist } from './waitlist.js';
+import { canShowTour, mountTour } from './tour.js';
 
 function paintPoster(stage) {
   if (!stage) return;
@@ -18,6 +19,24 @@ function paintPoster(stage) {
   stage.classList.remove('is-live');
   const canvas = stage.querySelector('#hero-canvas');
   if (canvas) canvas.hidden = true;
+}
+
+/**
+ * Once the page has settled, frame the 3D tour over the hero. When it reports ready the giant gate behind it
+ * is stopped (one world drawing at a time); if it never does, the gate stays.
+ */
+function startTour(root, deps, hero) {
+  const win = deps.window || (typeof window !== 'undefined' ? window : null);
+  if (deps.tour === false || !win) return;
+  const reduced = deps.reducedMotion ?? prefersReducedMotion(deps.matchMedia || globalThis.matchMedia);
+  const lowEnd = deps.lowEnd ?? isLowEndDevice(deps.navigator);
+  if (!canShowTour({ reducedMotion: reduced, lowEnd, navigator: deps.navigator })) return;
+  const go = () => {
+    mountTour(root, { win, onLive: () => hero?.stop?.() });
+  };
+  const later = () => (win.requestIdleCallback ? win.requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 1500));
+  if (root.readyState === 'complete') later();
+  else win.addEventListener('load', later, { once: true });
 }
 
 export async function bootLanding(root = typeof document !== 'undefined' ? document : null, deps = {}) {
@@ -62,6 +81,7 @@ export async function bootLanding(root = typeof document !== 'undefined' ? docum
     }
     stage.classList.add('is-live');
     stage.classList.remove('is-poster');
+    startTour(root, deps, hero);
     return { forwarded: false, usingPoster: false, stop: hero.stop };
   } catch {
     paintPoster(stage);

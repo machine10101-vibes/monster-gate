@@ -169,6 +169,8 @@ import { captureReferralFromUrl } from './referral/capture.js';
 import { healCap, scaleHeal } from './data/healing.js';
 import './landing/portal.css';
 import { bootLandingPortal } from './landing/boot.js';
+import './landing/showcase.css';
+import { Showcase } from './landing/showcase.js';
 
 // Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
 captureReferralFromUrl();
@@ -714,7 +716,8 @@ class Game {
     // Every fresh page boot returns to the login gate. Do not silently restore
     // a saved email session here: that skips the required login step and can
     // drop returning players straight into the character/world flow.
-    clearSession();
+    // (Not in the landing page's frame: a visitor there has not asked to sign out of anything.)
+    if (!Showcase.embedded()) clearSession();
     this.refreshWalletUi();
     const resetNotice = consumePasswordResetNotice();
     const resetOk = typeof location !== 'undefined' && new URLSearchParams(location.search).get('reset') === 'ok';
@@ -745,7 +748,7 @@ class Game {
     // Klever can recreate its Android WebView during a physical rotation. Only
     // restore a hunt when Enter World was tapped moments earlier and the
     // orientation actually changed; ordinary launches still stop at login.
-    const rotationRecovery = consumeRotationRecovery(
+    const rotationRecovery = Showcase.embedded() ? null : consumeRotationRecovery(
       localStorage,
       screenOrientation(window.innerWidth, window.innerHeight),
     );
@@ -759,11 +762,18 @@ class Game {
     }
     consumeWorldAuth();
     if (shouldForceWorldPick() && !this.started) this.showWorldPicker({ force: true });
+    this.showcase = new Showcase(this);
     if (this.started) document.getElementById('title')?.classList.add('hidden');
     else if (!this.charSelect.active) {
-      document.getElementById('title').classList.remove('hidden');
+      // The beta tour greets a plain visit; "Enter the Gate" shows the login card.
+      // A ?signin=1 link (the landing's Enter button) skips straight to the sign-in form.
       const params = new URLSearchParams(location.search);
-      if (params.has('signin')) {
+      const wantsSignin = params.has('signin');
+      if (!(Showcase.wanted() && this.world?.realm === 'over' && this.showcase.open())) document.getElementById('title').classList.remove('hidden');
+      if (Showcase.embedded() && !this.showcase.active) {
+        try { window.parent.postMessage({ type: 'mg-tour-failed' }, location.origin); } catch { /* standalone */ }
+      }
+      if (wantsSignin) {
         this.openAccount('signin');
         params.delete('signin');
         const search = params.toString();
@@ -6355,8 +6365,13 @@ class Game {
       this.voyage.stage.frame(dt, this.camera, this.voyage.progress());
       return;
     }
+    if (this.showcase?.active && (this.started || this.charSelect?.active || this.world?.realm !== 'over')) this.showcase.close(false);
     if (this.charSelect?.active) {
       this.charSelect.update(dt, this.time);
+      return;
+    }
+    if (this.showcase?.active) {
+      this.showcase.frame(dt);
       return;
     }
     if (!this.started && this.world && this.world.realm === 'over') {
@@ -6604,7 +6619,7 @@ class Game {
 
   loop(now) {
     requestAnimationFrame(this.loop);
-    if (this.walletBusy || this.renderer?.getContext()?.isContextLost?.()) {
+    if (this.walletBusy || this.embedPaused || this.renderer?.getContext()?.isContextLost?.()) {
       this.last = now;
       return;
     }

@@ -454,3 +454,31 @@ body.site {
   }
 }
 
+
+/* The 3D tour (src/site/tour.js): a frame of the game fills the hero once it is ready. */
+.hero-tour {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s ease;
+  background: #050206;
+}
+.hero-tour.is-ready { opacity: 1; pointer-events: auto; }
+/* The tour brings its own title, beta seal and Enter button; the hero's copy stays for search and readers. */
+.hero.has-tour .hero-vignette,
+.hero.has-tour .hero-gate-link { display: none; }
+.hero.has-tour .hero-copy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
