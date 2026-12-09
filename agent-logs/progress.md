@@ -3284,3 +3284,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Text: "We accept crypto" is now "Crypto integrated" in the hero offer and the hero note, and the crypto section heading "We accept cryptocurrency" is now "Crypto integrated".
 - Phones (up to 520px): "Crypto integrated" and the four logos sit in the top right corner beside the title, Enter and Beta rows; the free Gate Pass offer sits under the Beta row. Under 380px wide, "Crypto integrated" goes on two lines so it clears the title. Tablets are unchanged. Desktop 1100–1399px: the offers moved to a strip just under the title, because the centred top-bar row ran into "Beta coming soon" (the new text is one character longer, and it was already tight). From 1400px: centred in the top bar, shifted 26px left with an 18px gap.
 - Verification: npm test 1701/1701; npm run build ok; node server/scripts/smoke.mjs ok. Chromium screenshots (agent-logs/landing-crypto-shots/): iPhone 13, iPhone SE, desktop 1280 and 1440. No overlaps.
+
+## 2026-12-09 — Browser icon: dragon under new file names
+
+- Owner: "The monstergate.online browser icon is still the old monster gate image we need to use the new one provided".
+- Found: the published icons (favicon.ico, favicon-16/32.png, apple-touch-icon.png, manifest icons) already were the dragon from #528 (byte-identical on gh-pages), so what the owner sees is a cached icon. Browsers keep favicons in their own store for days, and a `?v=` change does not always evict one.
+- Fix: the dragon icons (regenerated from the owner's logo, same head crop) now live under new file names, `public/brand/dragon/` (favicon.ico 16/32/48, favicon-16/32/48.png, apple-touch-icon.png, icon-192/512.png). index.html, play/index.html, admin.html, reset-password/index.html and the manifest point at them, and the manifest link is `?v=5`. The old root paths hold the same images for browsers that probe /favicon.ico. Test updated in tests/mg-boot.test.js.
+- Verification: npm test 1701/1701; npm run build ok (dist has brand/dragon/*, pages link them); smoke ok.
+- Not checked: the live domain in a real browser (blocked from this container). A browser that already cached the old icon under the old name still shows it until its favicon cache clears, so the first look may need a different browser or a private window.
