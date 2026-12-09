@@ -473,6 +473,13 @@ verify_jwt = false
 import_map = "./functions/track/deno.json"
 entrypoint = "./functions/track/index.ts"
 
+[functions.traffic]
+enabled = true
+# Admin Traffic tab data. Publishable key as bearer; the guild master's access token is in the body.
+verify_jwt = false
+import_map = "./functions/traffic/deno.json"
+entrypoint = "./functions/traffic/index.ts"
+
 [functions.support]
 enabled = true
 # The browser sends the publishable key as the bearer, same as membership.

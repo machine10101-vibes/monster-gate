@@ -443,15 +443,6 @@ export default {
       if (!userId) return json({ error: "That hunter is not on the record." }, 400);
       return changeStaff(admin, userId, body.op === "promote" ? "moderator" : "");
     }
-    if (body.op === "analytics") {
-      const user = await seatStaff(admin, body);
-      if (user instanceof Response) return user;
-      if (user.role !== "master") return json({ error: "Only the guild master can see site traffic." }, 403);
-      const days = Math.max(1, Math.min(365, Math.round(Number(body.days) || 30)));
-      const { data, error } = await admin.rpc("site_analytics", { p_days: days });
-      if (error) return json({ error: "Site traffic could not be loaded." }, 503);
-      return json({ analytics: data, sessionId: user.sessionId });
-    }
     return json({ error: "The request was not understood." }, 400);
     } catch (err) {
       if (isDbTimeout(err)) return json({ error: "The ledger could not be opened." }, 503);

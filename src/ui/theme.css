@@ -774,14 +774,6 @@ h1 em,
 #gl-fail .gl-fail-status[hidden] {
   display: none;
 }
-#gl-fail .gl-fail-build {
-  margin: 12px 0 0;
-  font-family: var(--font-px);
-  font-size: 8px;
-  letter-spacing: 0.5px;
-  color: rgba(243, 226, 176, 0.55);
-  text-shadow: 0 1px 0 #000;
-}
 
 /* dialog / toast / faint ------------------------------------------------ */
 #dialog {
@@ -946,31 +938,7 @@ body.touch #top-left:has(#quest.open) {
   padding: 0 6px 6px;
 }
 
-.build-id {
-  position: absolute;
-  right: calc(8px + var(--safe-r));
-  bottom: calc(4px + var(--safe-b));
-  z-index: 35;
-  font-family: var(--font-px);
-  font-size: 11px;
-  letter-spacing: 0.4px;
-  color: rgba(243, 226, 176, 0.95);
-  pointer-events: none;
-  text-shadow: 0 1px 0 #000;
-  background: rgba(8, 10, 16, 0.72);
-  padding: 3px 7px;
-  border-radius: 8px;
-}
-@media (max-height: 500px) {
-  .build-id {
-    right: calc(var(--menu-col-w, 66px) + 12px + var(--safe-r));
-    bottom: auto;
-    top: calc(8px + var(--safe-t) + 78px);
-  }
-}
 body.photo-mode #hud,
-body.photo-mode #build-id,
-body.photo-mode .build-id,
 body.photo-mode #debug-badge,
 body.photo-mode #nameplates,
 body.photo-mode #damage-layer,

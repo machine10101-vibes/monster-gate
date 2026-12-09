@@ -1,11 +1,48 @@
 # Development loop progress
 
+## 2026-12-09 UTC — Published the build number only in the Game Menu (#542)
+
+- Owner approved "Merge and publish". PR #542 squash-merged to `main` as `cd7536ea` after `test-and-build`, `verify` and `verify-xp-persistence` passed (branch updated with `main` first; the log conflicts kept both sides).
+- "Build and publish GitHub Pages" and "World 1 production verification" both succeeded; gh-pages `version.json` reads `{"build":"cd7536e"}`. No `server/` change, so no Render deploy.
+- Not checked: the live site fetched directly (this container's network returns nothing for monstergate.online) and real phones.
+
+## 2026-12-09 UTC — Build number only in the Game Menu
+
+- Owner request: remove the game build number from every screen; keep it only where it shows in the Game Menu window ("Playing as … · <build>").
+- Removed: the corner build tag on every screen (`#build-id` in `play/index.html`, its fill in `src/main.js`, its CSS in `theme.css`, `style.css`, `showcase.css`); the build line on the WebGL error card (`#gl-fail-build` and its fill in `src/ui/glFail.js`, CSS); the "Build" row on Options → Account (`src/ui/options.js`). Kept: `gm-build` in `renderGameMenu`. `BUILD_ID` is still used for the new-version check and save metadata, unchanged.
+- Failure (iteration 1): full `npm test` had 1 fail, `tests/mg-hud-layout.test.js` MG-UI-52 still asserted the phone-landscape position of `.build-id`. Root cause: a test of the removed tag I had not found by grepping `build-id` (it matched the CSS class pattern only). Removed that assertion; re-run green.
+- Verification: `npm test` **1701/1701** (tests updated: Game Menu is the only place, no corner tag, no build on the WebGL card or Account page). `npm run build` ok. `node server/scripts/smoke.mjs` ok. Headless Chromium on `/play/`: the build text appears nowhere on the title screen, `#build-id` is gone, the Game Menu shows "Playing as guest · <build>", Options → Account has no build, and `/play/?nogl=1` shows the WebGL card with no build. No page errors.
+- Not checked: in a signed-in World 1 session and on real phones.
+
+## 2026-12-09 UTC — Published one-per-slot resources (#540)
+
+- Owner approved "Merge and publish". PR #540 squash-merged to `main` as `f87be420` after `test-and-build` and `verify` passed.
+- "Build and publish GitHub Pages" and "World 1 production verification" both succeeded for `f87be420`; gh-pages `version.json` reads `{"build":"f87be42"}`. No `server/` change, so no Render deploy.
+- Not checked: fetching the live `https://monstergate.online/version.json` from this container.
+
 ## 2026-12-09 UTC — Logs, fish and ore: one per bag slot, 99 in the vault
 
 - Chopped logs, fish (raw, cooked and burnt) and mined ore, including coal, take one bag slot each. Arrows stay at 99. Bars, shafts, feathers, bones, potions and monster parts stay at 20 in the bag.
 - The storage vault already stacked every gathered good to 99. Depositing these resources still merges them up to 99 per vault slot. Withdrawing stops at free bag slots, one resource each.
 - Verification: `npm test` **1702/1702**, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move + chat, `/healthz`). Not checked in a signed-in browser session. Not deployed.
 - Critic: the latest failures are test greps that miss copy after it moves to another file. No third repeat of that on this task, so no rule change.
+
+## 2026-12-09 UTC — Under the maps, and a mid-level class detour
+
+- Continued the quest lines on `cursor/continent-quest-roads-15cf`.
+- Far Milestones now goes under the charts: the Durnhal side halls (Deep Road, Echo Hall, Fungal Chasm, Glowcap Grotto, Underlake), the Falenstine drains past the quay stair, the Copperhold galleries down to the Motherlode, then back up at Southmead and Cinderfall. Four quests, levels 74–92, with choices. The line is 12 quests.
+- Each class gets a level 50 detour before Durnhal: Two Flanks (warrior), The Side Halls (ranger), The Drains the Exam Skipped (mage), Two Flocks (paladin). Each walks both continents and asks a choice. Class chains are 19 quests.
+- Verification: `npm test` **1715/1715**. `npm run build` ok. `node server/scripts/smoke.mjs` ok. Journal simulation completes the new quests for all four classes. Not walked in the 3D client. Not deployed.
+
+## 2026-12-09 UTC — Far Milestones and class roads across both continents
+
+- Task: review class quests and general quests so the hunt stays interactive and leads players across Noreldin and Casindora.
+- Finding: the ten acts already cross both continents and the dens. Thirty-four lived-in places (farm towns, river banks, Southford, the Elderwood, the ash camps, the dwarf skirt, the western elves, the east coast, the ice and the mesa) were never a journal pin. From level 30 the four class lines repeated the same desert, ice, sewer and Durnhal corridor.
+- Added `src/data/roadQuests.js`, series **The Far Milestones** (8 general quests, levels 8–68, chained off `mark`). Mira pins those blank places in walking order. Four of the quests ask the hunter to choose. The ten acts are unchanged (still 100 quests). The closing of the Gate does not require this line.
+- Added one quest per class at level 72 in `src/data/classLate/farRoads.js`, inserted before each class's great hunt: **The Far Posts** (warrior), **The Unwalked Edge** (ranger), **Three Heats** (mage), **The Far Watches** (paladin). Each walks Noreldin and Casindora and ends on a choice. Each class chain is now 18 quests.
+- Verification: `npm test` **1715/1715**. `npm run build` ok. `node server/scripts/smoke.mjs` ok (two clients, move + chat, `/healthz`).
+- Not checked: walking the new roads in the 3D client. The journal simulation in `tests/quest-integrity.test.js` starts, steps and completes every new quest for all four classes. Not deployed.
+- Critic: no new failure pattern. No rule change.
 
 ## 2026-12-09 UTC — Published "Enter the Gate" → title card (#537)
 
@@ -3370,3 +3407,62 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - an old admin service that drops resources shows the warning.
   - Browser, two players on a local World 1: after a balance change both drew the same new mithril rock, maple and fishing spot and hid the removed birch (screenshots match). World 1 treats the rock as a real node (it refused level-1 mining: "Requires mining level 45"). Undoing the change restored the birch for both.
 - Commit: 0b5ec4fc on ccr-80cef709-3xdis5, pushed. Deploy: not deployed. Saving resource points needs the Supabase `admin` edge function redeployed with the new `statBounds.js` (the deployed one strips unknown sections). World 1 must be redeployed to apply them. Both need the owner's go-ahead.
+## 2026-12-09 UTC — Published: admin Traffic tab (#539) and the traffic function
+
+- Owner: "Merge and publish".
+- Database: the `site_visits` migration was first run against production inside a rolled-back block, which gave the expected totals. It was then applied (`site_visits` table and `site_analytics()`). Checked with the public key: reading the table gives "permission denied", and so does calling `site_analytics`.
+- `track` edge function v1 deployed (verify_jwt false). Live checks:
+  - no key: 401;
+  - bad ids: 204, nothing saved;
+  - a bot (no browser user agent): 204, nothing saved;
+  - the table still has 0 rows.
+- #539 squash-merged as 1c3a45c6 after test-and-build, verify and the XP save check passed. "Build and publish GitHub Pages" and "World 1 production verification" passed.
+- The admin function was NOT redeployed:
+  - The new "Deploy traffic functions" workflow failed because the repository has no `SUPABASE_ACCESS_TOKEN` secret ("Access token not provided"). See failures.md.
+  - Retyping the admin function's 80 KB of files into the deploy tool by hand is how `signup` went down earlier (failures.md 2026-12-09).
+  - So the Traffic data moved to its own small function, `traffic`, deployed as v1. It uses the same guild-master check and one-device seat as admin, and only the `analytics` op. The deployed files were read back from Supabase.
+  - Live checks: no access token gives 401 "Sign in again."; a bad token gives 401; any other op gives 400.
+  - The `analytics` op was removed from admin/index.ts, so the repo matches the deployed admin (v20). `src/admin/api.js` sends the Traffic call to `traffic`.
+  - The workflow now deploys `track` and `traffic`, and will only work once that secret is added.
+- Verification: npm test 1715/1715; npm run build ok; smoke ok.
+- Not checked: the Traffic tab signed in as the guild master on the live site (no account here; the live domain is blocked from this container); a real browser visit landing in `site_visits`.
+
+## 2026-12-08 UTC — Open-beta (b) password reset flow
+- Fresh branch `cursor/password-reset-1dc7` off `main` (`ddaac3cf`). After #500 and #505. Do not merge.
+- Traced signed-out Forgot password? → `requestPasswordReset` → `https://monstergate.online/reset-password` (Auth allowlist, GitHub Pages 301s to `/reset-password/`) → dedicated page → `/?reset=ok` sign-in.
+- Fixes (publishable key only, no real accounts, no save/schema changes):
+  - Recovery tokens accepted from the query as well as the hash (301 / mailers that drop fragments).
+  - `token` + `type=recovery` OTP verify; `type=recovery` with no token is treated as an expired link.
+  - Auth secrets stripped from the address bar after they are consumed; `?ref=` kept.
+  - Network errors on send do not start the 60s cooldown; recovery network errors keep tokens for retry and show the unreachable copy instead of "expired".
+- Live probe with publishable key: `POST /auth/v1/recover` for a non-existent email returned 200 `{}`. `/reset-password` 301 → `/reset-password/` 200.
+- Verification: `npm test` **1651/1651**. Persistence not run (no save change).
+
+## 2026-12-07 UTC — Casindora instance monsters
+- The Durnhal Deeps, Falenstine Sewers and Copperhold Deep Mine already shared one post list between solo play and World 1, and every post stood on open floor. The first chamber of each was empty: the Gatehall, the Quay Stair's Overflow Hub (one slime only), and Shaft Bottom. Those are the rooms the quests send a hunter into.
+- Gatehall now has four tusk beetles. The Overflow Hub has a slime, a void slime and a wraith. Shaft Bottom has a void slime and a wraith, off the landing. Every post still lands in the room it was written for, on open floor, and World 1 creates the same list.
+- On World 1 an instance monster can only step onto open floor of its own den. A chase into a wall, the underlake, the cistern pools or the magma rift stops at the shore, and the monster's height follows that floor. A hunter's monster-move into a closed cell is refused. Overworld packs are unchanged; the 135 Casindora overworld posts already sit on dry ground at the height they were given.
+- Verification: `npm test` 1407/1407; `cd server && npm test` 158/158; `npm run build` ok; `node server/scripts/smoke.mjs` ok. The dens were not walked in a browser.
+
+## 2026-12-09 UTC — Open PR triage: merged the safe ones
+
+- Owner: "Merge all and deploy", then "Triage them and merge what's safe".
+- 100 open PRs:
+  - 69 target old feature branches, not main (Nov 7–18 stacked branches), so merging them would not reach the game. Left open.
+  - 31 target main. Each was trial-merged into current main.
+- Merged together (one merge commit each, so the originals show as merged):
+  - #542, build number only in the Game Menu (merged cleanly);
+  - #105, tiger shark sculpt (merged cleanly; only its model function and a new test);
+  - #543, quest roads across both continents (conflicted in progress.md only);
+  - #507, password reset fix (conflicted in progress.md only);
+  - #463, Casindora instance entrances and mobs on the floor, a server change (conflicted in the log files only).
+  Log conflicts were resolved by keeping both sides.
+- Verification on the combined branch:
+  - npm test 1722/1722; npm run build ok; node server/scripts/smoke.mjs ok; npm run test:persistence 49/49.
+  - Chromium: /play/, / and /reset-password/ load with no page errors. The swiftshader screenshot timed out, so the text was read instead.
+- Not merged, and why:
+  - #498 World 1 join queue: merges cleanly, but caps World 1 at 40 players and 4 connections per network, and its client screen #500 conflicts with main. This is the owner's call.
+  - #375 save fixes: persistence, which needs owner approval, and it conflicts.
+  - #338 and #314: drafts.
+  - #510, #506, #505, #502, #501, #476, #474, #462, #460, #459: conflicts in game code with newer work on main (src/main.js, server/world.js, index.html, admin, hud). Some may already be covered: #502 by the landing High-quality work, #505 by #537.
+  - #251, #144, #131, #110, #108, #107, #104, #101, #100, #60, #21: Nov PRs whose conflicts span much of the codebase; most of their features are already in main in newer form.

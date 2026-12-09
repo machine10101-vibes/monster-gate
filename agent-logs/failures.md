@@ -1552,3 +1552,23 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - **Iteration 2 (harness) — attempted approach:** browser probe mounting the Spawn Points tab in a bare page. **Exact error:** `page.waitForSelector: Timeout 120000ms exceeded … resolved to hidden <div class="playmap gm-map">`. **Root cause:** without the dashboard's shell markup the map column was 40 px wide; inside the real `.shell/.main-column/.board/.stage` markup it is 636 px. **Retry reason:** use the real markup. **Outcome:** map visible.
 - **Iteration 3 — attempted approach:** typing X then Z for a fishing spot. **Exact error:** form read "New fishing spot at 56.6, 0". **Root cause:** the change on X redrew the form while Z was still empty, and `Number('')` is 0. **Retry reason:** treat an empty box as missing, wait for both numbers, keep focus across redraws, move the map to the typed point. **Outcome:** "Water at 0.4 … bank at 57.4, 99.9".
 - **Iteration 4 (harness) — attempted approach:** two-client probe adding a `yew` tree. **Exact error:** server node `res_yew1` missing. **Root cause:** there is no `yew` tree type; the sanitizer and server drop unknown types, as designed, and the dashboard offers only real ones. **Retry reason:** use `maple`. **Outcome:** both clients drew it.
+## 2026-12-09 UTC — Build number only in the Game Menu, iteration 1
+
+- Task: remove the build number from every screen except the Game Menu.
+- Attempted approach: removed `#build-id`, `#gl-fail-build` and the Account "Build" row, updated the tests found by `grep build-id`.
+- Exact error: `not ok 827 - MG-UI-52 phone landscape packs the menu into two columns that fit 390px` — `The input did not match the regular expression /\.build-id \{[\s\S]*top:\s*calc\(8px \+ var\(--safe-t\) \+ 78px\)/`.
+- Root cause: `tests/mg-hud-layout.test.js` checked the removed tag's phone-landscape position; my grep only looked at the updated files' neighbours.
+- Retry reason: the assertion tests a removed element, not behaviour that should remain. Removed that one line.
+- Outcome: full suite 1701/1701.
+
+## 2026-12-09 UTC — Deploy traffic functions workflow: no Supabase access token
+- Task: publish the admin Traffic tab. Iteration: 1.
+- Attempted approach: deploy the admin function from repo files with a new GitHub workflow (`supabase functions deploy`), to avoid retyping 80 KB of files into the MCP deploy tool.
+- Exact error: "Access token not provided. Supply an access token by running `supabase login` or setting the SUPABASE_ACCESS_TOKEN environment variable." (run 48303287772).
+- Root cause: the repository has no `SUPABASE_ACCESS_TOKEN` secret; the existing deploy-support workflow has the same gap.
+- Retry reason / outcome: moved the traffic op into its own small `traffic` function (about 5 KB with its shared files), deployed with the MCP tool and read back; the admin function was left as deployed (v20) and its repo copy matches it again.
+- Improvement to propose: add the SUPABASE_ACCESS_TOKEN secret so functions deploy from the repo, not from hand-copied file bodies.
+
+## 2026-12-07 UTC — Casindora instance entrance posts
+- **Task:** instance monster and mob spawning.
+- **Iteration 1 — attempted approach:** place a wraith in Shaft Bottom at turn 4, out 0.58. **Exact error:** `deepmine shaft is not on the landing` (distance to the spawn was 3.81, the test requires more than 4). **Root cause:** that angle pointed back toward the hunter's landing inside a room only 8 cells across. **Retry reason:** the posts should be in the chamber but not standing on the hunter. **Outcome:** the two Shaft Bottom posts sit on the east and west sides, clear of the landing, and the suite passes.
