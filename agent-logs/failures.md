@@ -1559,3 +1559,14 @@ Improvement proposal: add a repository snapshot materialization command to the t
 ## 2026-12-07 UTC — Casindora instance entrance posts
 - **Task:** instance monster and mob spawning.
 - **Iteration 1 — attempted approach:** place a wraith in Shaft Bottom at turn 4, out 0.58. **Exact error:** `deepmine shaft is not on the landing` (distance to the spawn was 3.81, the test requires more than 4). **Root cause:** that angle pointed back toward the hunter's landing inside a room only 8 cells across. **Retry reason:** the posts should be in the chamber but not standing on the hunter. **Outcome:** the two Shaft Bottom posts sit on the east and west sides, clear of the landing, and the suite passes.
+
+## 2026-12-09 UTC — Silver and gold: older tests assumed every rock is placed
+- Task: silver and gold deposits and upgrades. Iteration: 1.
+- Attempted approach: add `silver` and `gold` to `ROCKS`, so mining, gather yields and rock models read them like any other ore.
+- Exact errors (full suite, 1727 pass / 3 fail):
+  - `tests/casindora-settlements.test.js:190`: "4 silver", expected 4, got 0.
+  - `tests/forge-menu.test.js:35`: the CATEGORIES list did not match.
+  - `tests/mining-world1.test.js:9`: "silver has a wait".
+- Root cause: those tests treat every entry in `ROCKS` as a placed rock with its own respawn time. Silver and gold deposits are never placed; World 1 turns a regrown rock into one, and the deposit keeps that rock's time. The forge test pins the category list, which now has Upgrade.
+- Retry reason: the tests' assumption no longer holds, but what they check still matters. Placed rocks are filtered with `!r.precious`. A new assertion checks that silver and gold have no time of their own, and the forge list now includes 'upgrade'.
+- Outcome: the three files pass (20/20); full suite 1730/1730.

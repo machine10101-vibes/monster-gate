@@ -24,6 +24,7 @@ import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStr
 import { ITEMS } from '../src/data/items.js';
 import { METALS } from '../src/data/metals.js';
 import { healCap } from '../src/data/healing.js';
+import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
 import { isPortalLanding, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { COMBAT_STATS, armorReduction, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
@@ -308,6 +309,10 @@ export class World {
     /** Dice for the ceiling-spike volleys (tests pass their own). */
     this.spikeRandom = opts.spikeRandom || Math.random;
     this.nodeRandom = opts.nodeRandom || Math.random;
+    // The roll that turns a regrown ore rock into a silver or gold deposit (src/data/preciousMetals.js).
+    this.depositRandom = opts.depositRandom || Math.random;
+    // The roll for a monster's blow missing a hunter whose armor carries silver or gold upgrades.
+    this.evadeRandom = opts.evadeRandom || Math.random;
     this.combatLoot = opts.combatLoot || createCombatLoot({
       monsters: this.monsters,
       players: this.players,
@@ -826,6 +831,8 @@ export class World {
         const loadout = cleanGear(hunt);
         session.combatWeapon = loadout.weapon;
         session.combatArmor = loadout.armor;
+        // Silver and gold upgrades from the account save: each step on worn armor is 1% to evade a monster's blow.
+        session.combatUpgrades = normalizeUpgrades(hunt?.upgrades);
         // The saved World 1 record follows the hunter's own save: what they wear and how they look. A live gear
         // report (gearReport) is newer than the account save, so once one has come it wins.
         if (!session.gear) {
@@ -2237,6 +2244,12 @@ export class World {
     if (t < (target.phaseUntil || 0)) return;
     // Mid-roll: the blow passes through, as everyone saw it do.
     if (t < (target.rollUntil || 0)) return;
+    // Upgraded armor: 1% for each silver or gold step on the pieces worn that the blow misses outright.
+    const evade = evadeFromUpgrades(Object.values(target.combatArmor ?? target.armor ?? {}), target.combatUpgrades, gearById);
+    if (evade > 0 && this.evadeRandom() < evade) {
+      this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: 0, hp: target.hp, evaded: true });
+      return;
+    }
     const oldHp = target.hp;
     const weapon = worldCombatItem(target);
     // Mana Shield: 30% less, inside the usual ceiling on damage reduction (Player.hurt).
@@ -2269,6 +2282,10 @@ export class World {
     }
     for (const n of this.nodes) {
       if (!n.ready && n.respawnAt && t >= n.respawnAt) {
+        // An ore rock above copper grows back as a silver deposit 2 times in 100 and a gold one 1 time in 100;
+        // a silver or gold deposit, once mined, grows back by the same roll from its own ore. One roll here, so
+        // every hunter on World 1 sees the same rock.
+        if (n.kind === 'mine' && n.home) n.type = rollDepositType(n.home, this.depositRandom());
         n.ready = true;
         n.respawnAt = 0;
         n.readyAt = t;

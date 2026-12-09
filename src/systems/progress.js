@@ -7,6 +7,7 @@ import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { METALS, aliasGearId, aliasGoodId } from '../data/metals.js';
+import { MAX_UPGRADE, UPGRADES, critFromUpgrade, evadeFromUpgrades, normalizeUpgrades, upgradeLevel, upgradeable } from '../data/preciousMetals.js';
 import { PORTAL_IDS } from '../data/portals.js';
 import { ENCHANT_BY_ID, applyXp, enchantById, essenceCost, fitsGear, learnGold } from '../data/enchanting.js';
 import { disenchantXp, gearLevel, rollDisenchant } from '../data/disenchant.js';
@@ -85,6 +86,7 @@ const blank = () => ({
   quiverLoad: { id: null, n: 0 },
   enchants: {},
   enchantsKnown: {},
+  upgrades: {},
 });
 
 /** Discoveries, harvested parts, crafted gear and what is worn. Persisted for one Klever address. */
@@ -148,6 +150,7 @@ export class Progress {
     this.data.quiverLoad = normalizeLoad(this.data.quiverLoad);
     this.data.enchantsKnown = normalizeEnchantsKnown(this.data.enchantsKnown);
     this.data.enchants = normalizeEnchants(this.data.enchants);
+    this.data.upgrades = normalizeUpgrades(this.data.upgrades);
     releaseStoredGear(this.data);
     stripDebugGrantedInPlace(this.data);
   }
@@ -439,6 +442,8 @@ export class Progress {
     delete this.data.crafted[id];
     // The enchantment was bound to that piece and leaves with it.
     if (this.data.enchants) delete this.data.enchants[id];
+    // So is a silver or gold upgrade.
+    if (this.data.upgrades) delete this.data.upgrades[id];
     this.save();
     return true;
   }
@@ -487,7 +492,54 @@ export class Progress {
     // Worn pieces and the weapon in hand both count, so a bonus set on a weapon in the balance tool applies.
     const pieces = [...this.wornPieces, gearById(this.data.weapon)].filter(Boolean);
     for (const g of pieces) if (g.bonus) for (const k of Object.keys(g.bonus)) b[k] = (b[k] || 0) + (Number(g.bonus[k]) || 0);
+    // Silver and gold upgrades: +0.5% crit for each step on the weapon in hand, +1% evade for each step on the armor worn.
+    b.crit += critFromUpgrade(this.data.weapon, this.data.upgrades);
+    b.evade = evadeFromUpgrades(Object.values(this.data.armor || {}), this.data.upgrades, gearById);
     return b;
+  }
+
+  /* ------------------------------ upgrades ------------------------------- */
+
+  /** A piece's silver or gold upgrade, 0..3. */
+  upgradeOf(gearId) {
+    return upgradeLevel(this.data.upgrades?.[gearId]);
+  }
+
+  /** What the next upgrade of a piece costs and needs, or null when it is at +3 or cannot be upgraded. */
+  nextUpgrade(gearId) {
+    if (!upgradeable(gearById(gearId))) return null;
+    const now = this.upgradeOf(gearId);
+    return now >= MAX_UPGRADE ? null : UPGRADES[now + 1];
+  }
+
+  /** Why a piece cannot be upgraded now, or '' when it can. */
+  upgradeBlock(gearId) {
+    const g = gearById(gearId);
+    if (!g || !this.crafted(gearId) || this.storedGear(gearId)) return 'Choose gear from your bag.';
+    if (!upgradeable(g)) return 'Only weapons and armor take an upgrade.';
+    const step = this.nextUpgrade(gearId);
+    if (!step) return `Already at +${MAX_UPGRADE}.`;
+    if (this.level('smithing') < step.smith) return `Needs Smithing ${step.smith}.`;
+    const name = GOODS[step.bar]?.name?.toLowerCase() || step.bar;
+    if (this.good(step.bar) < step.bars) return `Needs ${step.bars} ${name}${step.bars > 1 ? 's' : ''} (you have ${this.good(step.bar)}).`;
+    return '';
+  }
+
+  /**
+   * Upgrade a piece one step: +1 and +2 spend silver bars, +3 a gold bar. Returns { upgrade, level } (the new
+   * Smithing level on a level up, else 0) or null.
+   */
+  upgradeGear(gearId) {
+    if (this.upgradeBlock(gearId)) return null;
+    const step = this.nextUpgrade(gearId);
+    this.onSpend?.('good', step.bar, step.bars);
+    this.data.goods[step.bar] = this.good(step.bar) - step.bars;
+    if (!this.data.goods[step.bar]) delete this.data.goods[step.bar];
+    this.data.upgrades = { ...this.data.upgrades, [gearId]: step.level };
+    const level = this.addXp('smithing', step.xp);
+    this.save();
+    this.act('upgrade', 1, gearId);
+    return { upgrade: step.level, level };
   }
 
   /** Health from gear, plus 10 for every Stamina level above 1. */

@@ -34,7 +34,7 @@ test('a piece shows and can be forged once Smithing reaches its level, whether o
 
 test('the forge has search, category, kind, source, monster, show and order filters', () => {
   for (const cls of ['cf-search', 'cf-kind', 'cf-source', 'cf-monster', 'cf-show', 'cf-sort']) assert.ok(new RegExp(`'(cf-filter )?${cls}'`).test(src), cls);
-  assert.deepEqual(listOf('CATEGORIES'), ['all', 'armor', 'weapons', 'heads']);
+  assert.deepEqual(listOf('CATEGORIES'), ['all', 'armor', 'weapons', 'heads', 'upgrade']);
   assert.deepEqual(listOf('SHOWS'), ['can', 'ready', 'new']);
 });
 

@@ -10,6 +10,7 @@ import { splitStacks, stackMaxOf } from '../systems/stacks.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { bindItemTip, gearTip, hideItemTip, plainTip, tipCard } from './itemTip.js';
 import { disenchantText, disenchantXp, gearLevel } from '../data/disenchant.js';
+import { UPGRADE_CRIT, UPGRADE_EVADE, upgradedName } from '../data/preciousMetals.js';
 
 const tipOf = (it, game) => (it.gear ? gearTip(it.gear, game.progress) : plainTip(it));
 
@@ -394,11 +395,18 @@ function openBagMenu(anchor, item, game, paint, immediate = false) {
 }
 
 function pieceStats(g, progress) {
-  if (g.type === 'weapon') return { rows: g.stats.map(([k, v]) => [k, String(v)]), note: null };
+  // A silver or gold upgrade shows with what it adds.
+  const up = progress.upgradeOf?.(g.id) || 0;
+  if (g.type === 'weapon') {
+    const rows = g.stats.map(([k, v]) => [k, String(v)]);
+    if (up) rows.push(['Upgrade', `+${up} (+${(up * UPGRADE_CRIT * 100).toFixed(1)}% crit)`]);
+    return { rows, note: null };
+  }
   const rows = [
     ['Slot', SLOT_LABEL[g.slot] || g.slot],
     ['Defense', '+' + (g.def || 0)],
   ];
+  if (up) rows.push(['Upgrade', `+${up} (+${Math.round(up * UPGRADE_EVADE * 100)}% evade)`]);
   const set = g.set ? setById(g.set) : null;
   if (!set) return { rows, note: null };
   rows.push(['Set', set.name]);
@@ -570,7 +578,7 @@ function collect(game) {
       key: 'w' + g.id,
       gear: g,
       item: g.type === 'weapon' ? { ...g.item } : null,
-      name: g.name,
+      name: upgradedName(g.name, game.progress.upgradeOf?.(g.id)),
       sub: worn ? 'Equipped.' : 'In the bag.',
       badge: worn ? 'Worn' : null,
       worn,

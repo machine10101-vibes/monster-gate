@@ -113,6 +113,27 @@ function partsToGroup(world, parts, castShadow = true) {
   return g;
 }
 
+/**
+ * Redraws an ore rock as another ore, keeping its place, turn and shape: World 1 says when a rock above copper has
+ * grown back as a silver or gold deposit, and when it goes back to its own ore.
+ */
+export function retypeRock(world, node, type) {
+  if (!node?.root || !type || node.type === type) return false;
+  const seed = node.seed ?? 3;
+  const shadow = node.shadow !== false;
+  const full = partsToGroup(world, buildOreRock(type, seed, false), shadow);
+  const dead = partsToGroup(world, buildOreRock(type, seed, true), shadow);
+  full.visible = node.full ? node.full.visible : node.ready !== false;
+  dead.visible = node.dead ? node.dead.visible : node.ready === false;
+  if (node.full) node.root.remove(node.full);
+  if (node.dead) node.root.remove(node.dead);
+  node.root.add(full, dead);
+  node.full = full;
+  node.dead = dead;
+  node.type = type;
+  return true;
+}
+
 function ground(world, x, z) {
   return world.heightAt(x, z);
 }
@@ -132,6 +153,9 @@ function addRock(world, type, x, z, i, cx, cz) {
     id: `${type}${i}`,
     serverId: `ore_${type}_${i}`,
     type,
+    // The rock's own ore and shape: World 1 can turn it into a silver or gold deposit for a while (retypeRock).
+    home: type,
+    seed: 3 + i * 2,
     x,
     z,
     y: gy,
@@ -510,6 +534,7 @@ function buildZoneMines(world) {
 }
 
 export function buildGatherSites(world) {
+  world.retypeRock = (node, type) => retypeRock(world, node, type);
   buildMine(world);
   buildDeepwellMine(world);
   buildZoneMines(world);
