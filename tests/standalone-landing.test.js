@@ -10,7 +10,7 @@ import {
   shouldForwardRootToPlay,
 } from '../src/site/forward.js';
 import { createAccount, isValidEmail, mountSignup } from '../src/site/signup.js';
-import { grantWelcomePass, passLine, sendWelcomeEmail, welcomeHtml, welcomeText, WELCOME_SUBJECT } from '../supabase/functions/_shared/welcomeEmail.js';
+import { gmailFrom, grantWelcomePass, passLine, sendWelcomeEmail, welcomeHtml, welcomeText, WELCOME_SUBJECT } from '../supabase/functions/_shared/welcomeEmail.js';
 
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
@@ -170,6 +170,33 @@ test('new accounts get a welcome email once a Resend key is set', async () => {
   assert.match(welcomeHtml(), /https:\/\/monstergate\.online/);
   assert.equal(await sendWelcomeEmail('a@b.co', { apiKey: 'k', fetchFn: async () => ({ ok: false }) }), 'failed');
   assert.equal(await sendWelcomeEmail('a@b.co', { apiKey: 'k', fetchFn: async () => { throw new Error('down'); } }), 'failed');
+});
+
+test('the welcome email with its January 1 Gate Pass goes out from the owner Gmail when its app password is set', async () => {
+  const fn = src('../supabase/functions/signup/index.ts');
+  assert.match(fn, /Deno\.env\.get\("GMAIL_USER"\)/);
+  assert.match(fn, /Deno\.env\.get\("GMAIL_APP_PASSWORD"\)/);
+  assert.match(fn, /host: "smtp\.gmail\.com",\s*port: 465,\s*secure: true/);
+  assert.match(fn, /mailer: gmail/);
+  assert.match(src('../supabase/functions/signup/deno.json'), /"nodemailer": "npm:nodemailer@/);
+  const pass = { ok: true, active: false, starts_at: '2027-01-01T08:00:00+00:00', expires_at: null };
+  let mail = null;
+  let fetched = false;
+  const fetchFn = async () => { fetched = true; return { ok: true }; };
+  const mailer = async (m) => { mail = m; };
+  const from = gmailFrom(' owner@example.com ');
+  assert.equal(from, 'Monster Gate <owner@example.com>');
+  assert.equal(await sendWelcomeEmail('new@hunter.gg', { apiKey: 're_key', from, pass, mailer, fetchFn }), 'sent');
+  assert.equal(fetched, false, 'Gmail wins over Resend');
+  assert.equal(mail.to, 'new@hunter.gg');
+  assert.equal(mail.from, from);
+  assert.equal(mail.subject, WELCOME_SUBJECT);
+  for (const body of [mail.text, mail.html]) {
+    assert.match(body, /free 10-day Gate Pass/);
+    assert.match(body, /January 1, 2027 at 12:00 AM Pacific/);
+  }
+  assert.equal(await sendWelcomeEmail('new@hunter.gg', { pass, mailer: async () => { throw new Error('535 auth'); } }), 'failed');
+  assert.equal(await sendWelcomeEmail('', { mailer }), 'skipped');
 });
 
 test('save keys are unchanged across / and /play/ on the same origin', () => {

@@ -3191,3 +3191,15 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Drop-down: on a phone layout (width up to 760 px, or portrait) the tour's caption shuts by default to its kicker and a two-line title (96 px tall instead of 270-290 px at 390x844 and 360x640); a chevron in its corner opens everything under the title (text, chips, action button, note) and shuts it again. Wide screens never fold. `src/landing/showcase.js` (`setFold`), `showcase.css`, `play/index.html` (`#sc-fold`, `#sc-body`).
 - Verification: `node --test tests/*.js server/tests/*.test.js` 1688 pass, 0 fail; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Chromium with the live tour at 390x844, 360x640 and 768x1024: starts folded, click opens (270/286/194 px) and shuts, offers readable and clear of the brand and Enter and Beta.
 - Not checked: real devices; the wide-screen placement of the offers over the live tour; the drop-down on a phone held sideways (it uses the sideways layout's own rules and was not changed).
+## 2026-12-09 — Welcome email from the owner's Gmail (no DNS)
+- Owner chose Gmail over Resend and DNS. The Gmail connected to Claude is monstergateonline@gmail.com.
+- `_shared/welcomeEmail.js`: new `mailer` option for `sendWelcomeEmail`, which wins over Resend, plus `gmailFrom()`.
+- `signup`: when the `GMAIL_USER` and `GMAIL_APP_PASSWORD` function secrets are set, it sends through smtp.gmail.com:465 (nodemailer, 8–10 s timeouts); otherwise behaviour is unchanged. It logs `welcome email sent|skipped|failed`.
+- The email still carries the 10-day Gate Pass line ("switches on by itself … January 1, 2027 at 12:00 AM Pacific, and runs for 10 days").
+- Verified:
+  - `npm run build` ok; `npm test` 1688/1688, including a new test for the Gmail path and the pass text in both text and html.
+  - Preview of the exact email sent through the Gmail connector to the owner's inbox.
+- Not done:
+  - The owner must create a Google app password for monstergateonline@gmail.com (needs 2-Step Verification), then add the `GMAIL_USER` and `GMAIL_APP_PASSWORD` Supabase function secrets.
+  - Merge and `signup` deploy await approval.
+  - Live SMTP send from Supabase not yet tested; no Deno available here to type-check index.ts.

@@ -2,9 +2,28 @@ import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { CORS_HEADERS } from "../_shared/cors.js";
 import { isDbTimeout, withDbTimeout } from "../_shared/dbTimeout.js";
-import { grantWelcomePass, sendWelcomeEmail } from "../_shared/welcomeEmail.js";
+import { gmailFrom, grantWelcomePass, sendWelcomeEmail } from "../_shared/welcomeEmail.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type Mail = { from: string; to: string; subject: string; text: string; html: string };
+
+/** Sends one message from the owner's Gmail over SMTP (port 465), with a Google app password. */
+function gmailMailer(user: string, appPassword: string) {
+  return async (mail: Mail) => {
+    const { default: nodemailer } = await import("nodemailer");
+    const transport = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: { user, pass: appPassword.replace(/\s+/g, "") },
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
+    });
+    await transport.sendMail(mail);
+  };
+}
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status });
@@ -50,12 +69,17 @@ export default {
       // The free 10-day Gate Pass: attached now, switched on at launch by the database.
       const pass = await grantWelcomePass(user.id, { url, serviceKey: key });
       if (!pass) console.warn("welcome pass was not granted");
+      // Sent from the owner's Gmail when its app password is set, else through Resend when its key is set.
+      const gmailUser = (Deno.env.get("GMAIL_USER") || "").trim();
+      const gmailPassword = Deno.env.get("GMAIL_APP_PASSWORD") || "";
+      const gmail = gmailUser && gmailPassword ? gmailMailer(gmailUser, gmailPassword) : null;
       const send = sendWelcomeEmail(email, {
         apiKey: Deno.env.get("RESEND_API_KEY"),
-        from: Deno.env.get("WELCOME_FROM") || undefined,
+        from: gmail ? gmailFrom(gmailUser) : (Deno.env.get("WELCOME_FROM") || undefined),
         pass,
+        mailer: gmail,
       }).then((result) => {
-        if (result === "failed") console.warn("welcome email was not sent");
+        console.info("welcome email", result);
       });
       // Reply now; the runtime keeps the send alive after the response where it can.
       const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;

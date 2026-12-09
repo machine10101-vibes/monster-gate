@@ -1,7 +1,8 @@
 /**
  * Welcome email for a new account, with its free 10-day Gate Pass (see
- * grant_welcome_pass in the welcome_passes migration), sent through Resend when RESEND_API_KEY is
- * set as a function secret. Without the key nothing is sent. A failed send
+ * grant_welcome_pass in the welcome_passes migration). Sent from the owner's Gmail when the GMAIL_USER and
+ * GMAIL_APP_PASSWORD function secrets are set, else through Resend when RESEND_API_KEY is set.
+ * Without either nothing is sent. A failed send
  * never fails the signup: each address is mailed once, when its account is made.
  */
 
@@ -60,9 +61,27 @@ ${passRow}
 </table></td></tr></table></body></html>`;
 }
 
-/** Returns 'sent' | 'skipped' | 'failed'. Never throws. */
-export async function sendWelcomeEmail(email, { apiKey, from = WELCOME_FROM_DEFAULT, pass = null, fetchFn = fetch, timeoutMs = 5000 } = {}) {
-  if (!apiKey || !email) return 'skipped';
+/** The sender name and address for mail sent through the owner's Gmail: "Monster Gate <their address>". */
+export function gmailFrom(user) {
+  return `Monster Gate <${String(user || '').trim()}>`;
+}
+
+/**
+ * Returns 'sent' | 'skipped' | 'failed'. Never throws.
+ * With `mailer` (a function that sends one message, e.g. through Gmail SMTP) the email goes through it;
+ * otherwise through Resend when `apiKey` is set; otherwise nothing is sent.
+ */
+export async function sendWelcomeEmail(email, { apiKey, from = WELCOME_FROM_DEFAULT, pass = null, fetchFn = fetch, timeoutMs = 5000, mailer = null } = {}) {
+  if (!email) return 'skipped';
+  if (mailer) {
+    try {
+      await mailer({ from, to: email, subject: WELCOME_SUBJECT, text: welcomeText(pass), html: welcomeHtml(pass) });
+      return 'sent';
+    } catch {
+      return 'failed';
+    }
+  }
+  if (!apiKey) return 'skipped';
   try {
     const res = await fetchFn('https://api.resend.com/emails', {
       method: 'POST',
