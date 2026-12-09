@@ -3242,3 +3242,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - `tests/weapon-rig.test.js`: greatswords are now checked for the trailing carry instead of the forward guard (fists in front of the belt and outside the body, second hand within 0.02 of its grip, hilt through both fists, blade back, down, on the sword side and on its edge, lowest point 0 to 0.3 above the ground, torso turned), for all 34 greatswords.
 - Verification: `node --test tests/*.js server/tests/*.test.js` 1691 pass, 0 fail (the red test on main is green again); `npm run build` ok; `node server/scripts/smoke.mjs` ok. Swept all 34 greatswords on both body builds (bare and iron chest) in node: second-hand gap 0.000, no fist inside the torso, lowest point 0.03 to 0.17 above the ground. Rendered standing, running, mid-swing and after-swing poses in Chromium from behind, front and both sides. Ran the landing tour's warrior (Volcanum's Greatsword, real engine) through idle, moving and attacking with no page errors.
 - Not checked: a signed-in World 1 session and real devices; how the carry reads on steep slopes (the point is kept off flat ground only).
+
+## 2026-12-09 — Landing tour full quality: published
+
+- PR #531 squash-merged to main as 4c99e120 after test-and-build, verify and verify-xp-persistence passed on the merged result (1692/1692 tests, build ok).
+- "Build and publish GitHub Pages" succeeded; gh-pages carries "Publish Monster Gate 4c99e120".
+- Not checked: the live monstergate.online page in a browser (blocked from this container). Visitors may need a hard refresh to pick up the new bundle.
