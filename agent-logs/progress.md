@@ -3392,3 +3392,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Network errors on send do not start the 60s cooldown; recovery network errors keep tokens for retry and show the unreachable copy instead of "expired".
 - Live probe with publishable key: `POST /auth/v1/recover` for a non-existent email returned 200 `{}`. `/reset-password` 301 → `/reset-password/` 200.
 - Verification: `npm test` **1651/1651**. Persistence not run (no save change).
+
+## 2026-12-07 UTC — Casindora instance monsters
+- The Durnhal Deeps, Falenstine Sewers and Copperhold Deep Mine already shared one post list between solo play and World 1, and every post stood on open floor. The first chamber of each was empty: the Gatehall, the Quay Stair's Overflow Hub (one slime only), and Shaft Bottom. Those are the rooms the quests send a hunter into.
+- Gatehall now has four tusk beetles. The Overflow Hub has a slime, a void slime and a wraith. Shaft Bottom has a void slime and a wraith, off the landing. Every post still lands in the room it was written for, on open floor, and World 1 creates the same list.
+- On World 1 an instance monster can only step onto open floor of its own den. A chase into a wall, the underlake, the cistern pools or the magma rift stops at the shore, and the monster's height follows that floor. A hunter's monster-move into a closed cell is refused. Overworld packs are unchanged; the 135 Casindora overworld posts already sit on dry ground at the height they were given.
+- Verification: `npm test` 1407/1407; `cd server && npm test` 158/158; `npm run build` ok; `node server/scripts/smoke.mjs` ok. The dens were not walked in a browser.
