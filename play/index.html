@@ -5,7 +5,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="mg-build" content="f5c0a78" />
+    <meta name="mg-build" content="1e2d47f" />
     <style>html,body{background:#070308}</style>
     <script>
       (function () {
@@ -15,6 +15,9 @@
         if (typeof window.addEventListener === 'function') {
           window.addEventListener('pageshow', function (event) {
             if (!event.persisted) return;
+            // The landing's tour frame is restored with the landing page, which reloads itself
+            // (so the visitor sees the landing's own loader, not this page's loading screen).
+            if (/[?&]embed=tour(&|$)/.test(location.search) && window.parent !== window) return;
             // The global hunt marker can survive a return to login in a restored
             // document. The body class reflects the screen the player is actually on.
             if (document.body && document.body.classList.contains('hunting')) return;
@@ -95,7 +98,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="../favicon-16.png" />
     <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
-    <script type="module" crossorigin src="/assets/index-DOZ_G3jI.js"></script>
+    <script type="module" crossorigin src="/assets/index-CIOZERtm.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-4tVxZq34.js">
     <link rel="modulepreload" crossorigin href="/assets/preload-helper-Bkb9Po6q.js">
     <link rel="modulepreload" crossorigin href="/assets/three.core-C118NHcZ.js">
@@ -110,18 +113,18 @@
     <link rel="modulepreload" crossorigin href="/assets/portals-BSrLz_iI.js">
     <link rel="modulepreload" crossorigin href="/assets/catalog-DX9rkpuJ.js">
     <link rel="modulepreload" crossorigin href="/assets/gathering-vuUzGrRN.js">
-    <link rel="modulepreload" crossorigin href="/assets/monsters-BKGrOwRm.js">
+    <link rel="modulepreload" crossorigin href="/assets/monsters-CPdoeuLz.js">
     <link rel="modulepreload" crossorigin href="/assets/pvpLog-Bx-y5ZFV.js">
     <link rel="modulepreload" crossorigin href="/assets/statBounds-DmJ2PQuA.js">
-    <link rel="modulepreload" crossorigin href="/assets/catalog-DNfPyJPp.js">
-    <link rel="modulepreload" crossorigin href="/assets/cloud-jv8hJcwG.js">
+    <link rel="modulepreload" crossorigin href="/assets/catalog-CoWhecIH.js">
+    <link rel="modulepreload" crossorigin href="/assets/cloud-DuGehVIy.js">
     <link rel="modulepreload" crossorigin href="/assets/rotationRecovery-DT2VgjmL.js">
-    <link rel="modulepreload" crossorigin href="/assets/account-Bb1wH3xP.js">
+    <link rel="modulepreload" crossorigin href="/assets/account-CP9Oq0sc.js">
     <link rel="modulepreload" crossorigin href="/assets/capture-BpSYZZvf.js">
-    <link rel="modulepreload" crossorigin href="/assets/passwordReset-k_3S462V.js">
+    <link rel="modulepreload" crossorigin href="/assets/passwordReset-DL8QQLgy.js">
     <link rel="modulepreload" crossorigin href="/assets/pendingSave-CMHKCVZE.js">
     <link rel="stylesheet" crossorigin href="/assets/preload-helper-DPVRlMjo.css">
-    <link rel="stylesheet" crossorigin href="/assets/index-D3Hh4PHM.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-CAmJ7Bcg.css">
     <link rel="stylesheet" crossorigin href="/assets/glass-BAvuaooO.css">
   </head>
   <body>
@@ -354,8 +357,6 @@
           <p id="wallet-status" class="wallet-status" aria-live="polite">Sign in to hunt on World 1. Your progress is saved to your account.</p>
           <div id="account-choices" class="account-choices">
             <button id="btn-account-create" class="start" type="button">Create an account</button>
-            <button id="btn-account-signin" class="start" type="button">Sign in with email</button>
-            <button id="btn-wallet" class="start" type="button">Log in with Klever</button>
           </div>
           <div id="world-picker" class="world-picker hidden" hidden>
             <p class="world-picker-kicker">World 1</p>
