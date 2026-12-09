@@ -644,7 +644,8 @@ html.tour-pending .hero.has-tour .hero-loadgate { opacity: 0; }
 
 /*
  * The launch offers, over the tour (the tour frame takes every touch, so the sections below it cannot be reached by
- * swiping on a phone): the free Gate Pass and the coins we take, one logo flashing at a time.
+ * swiping on a phone): the free Gate Pass and the coins we take. No box behind them: plain text with a dark edge
+ * so it reads over the scene, and all four logos under "We accept crypto".
  */
 .hero-promo {
   position: absolute;
@@ -652,78 +653,50 @@ html.tour-pending .hero.has-tour .hero-loadgate { opacity: 0; }
   display: grid;
   gap: 6px;
   max-width: calc(100vw - 20px);
+  pointer-events: none;
 }
 html.tour-pending .hero:not(.has-tour) .hero-promo { visibility: hidden; }
 .hero-promo a {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 9px;
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  padding: 0;
   color: var(--ink);
   text-decoration: none;
-  background: rgba(7, 3, 8, 0.82);
-  border: 1px solid var(--gold);
-  box-shadow: 0 0 0 2px #000, 0 0 16px rgba(210, 167, 86, 0.25);
+  pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
+  text-shadow: 0 1px 0 #000, 0 0 4px #000, 0 0 9px #000, 0 0 18px rgba(0, 0, 0, 0.9);
 }
-.hero-promo a:hover, .hero-promo a:focus-visible { background: rgba(34, 8, 35, 0.9); }
+.hero-promo a:hover b, .hero-promo a:focus-visible b { color: #fff2c8; }
 .hero-promo b {
   white-space: nowrap;
   font-family: 'Press Start 2P', monospace;
   font-weight: normal;
-  font-size: 0.5rem;
-  line-height: 1.5;
   letter-spacing: 0.05em;
+  line-height: 1.5;
   color: var(--gold);
 }
-.promo-pass { flex-direction: column; align-items: flex-start !important; gap: 2px !important; }
-.promo-pass span { font-size: 0.68rem; color: var(--ink); }
-.promo-coins { position: relative; display: inline-block; width: 64px; height: 24px; flex: none; }
-.promo-coins .pc {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  opacity: 0;
-  animation: pc-flash 8s ease-in-out infinite;
+.promo-pass span { color: var(--ink); }
+.promo-coins { display: inline-flex; gap: 7px; }
+.promo-coins img {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  filter: drop-shadow(0 1px 2px #000) drop-shadow(0 0 4px rgba(0, 0, 0, 0.8));
 }
-.promo-coins img { width: 24px; height: 24px; border-radius: 50%; flex: none; }
-.promo-coins .pc-klv img { border-radius: 6px; }
-.promo-coins em { font-style: normal; font-family: 'Press Start 2P', monospace; font-size: 0.5rem; color: var(--gold); }
-.promo-coins .pc-cro { animation-delay: -6s; }
-.promo-coins .pc-sol { animation-delay: -4s; }
-.promo-coins .pc-dash { animation-delay: -2s; }
-@keyframes pc-flash {
-  0% { opacity: 0; }
-  4% { opacity: 1; }
-  22% { opacity: 1; }
-  25% { opacity: 0; }
-  100% { opacity: 0; }
-}
+.promo-coins img[alt="Klever"] { border-radius: 6px; }
 /* A phone: a strip under the title, Enter and Beta rows (they fill the top corner, so there is no room beside them). */
-.hero-promo { top: 116px; left: 10px; right: 10px; width: auto; grid-auto-flow: column; grid-template-columns: 1.22fr 1fr; gap: 6px; }
-.hero-promo a { padding: 5px 7px; min-width: 0; }
+.hero-promo { top: 116px; left: 12px; right: 12px; width: auto; grid-auto-flow: column; justify-content: space-between; gap: 12px; }
 .hero-promo b { font-size: 0.48rem; }
 .promo-pass span { font-size: 0.66rem; }
-.promo-crypto { flex-direction: column; align-items: flex-start !important; gap: 3px !important; }
-.promo-coins { height: 22px; }
-.promo-coins img { width: 22px; height: 22px; }
 /* A tablet: a strip under the title row. */
 @media (min-width: 521px) {
-  .hero-promo { top: 104px; left: 16px; right: auto; grid-template-columns: none; }
-  .hero-promo a { padding: 6px 9px; }
-  .hero-promo b { font-size: 0.5rem; }
-  .promo-pass span { font-size: 0.68rem; }
-  .promo-crypto { flex-direction: row; align-items: center !important; gap: 8px !important; }
-  .promo-coins { height: 24px; }
-  .promo-coins img { width: 24px; height: 24px; }
+  .hero-promo { top: 104px; left: 16px; right: auto; justify-content: start; gap: 28px; }
+  .hero-promo b { font-size: 0.55rem; }
+  .promo-pass span { font-size: 0.74rem; }
+  .promo-coins img { width: 26px; height: 26px; }
 }
 /* A wide screen: centred in the top bar, between the title and the buttons. */
 @media (min-width: 1100px) {
   .hero-promo { top: 14px; left: 50%; right: auto; transform: translateX(-50%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .promo-coins .pc { animation: none; }
-  .promo-coins .pc-klv { opacity: 1; }
 }
