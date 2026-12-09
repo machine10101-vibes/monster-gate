@@ -9,6 +9,7 @@ import './ui/glass.css';
 import './ui/charselect.css';
 import './ui/hunterHud.css';
 import './ui/options.css';
+import './ui/loginCard.css';
 import { SKILL_SLOTS } from './data/skillSlots.js';
 import * as THREE from 'three';
 import { World, DETAIL_RADIUS } from './world/world.js';
@@ -1716,12 +1717,11 @@ class Game {
 
   refreshWalletUi() {
     const status = document.getElementById('wallet-status');
-    const sign = document.getElementById('btn-wallet');
     const start = document.getElementById('btn-start');
     const play = document.getElementById('btn-play');
     const swap = document.getElementById('btn-wallet-switch');
     const help = document.getElementById('wallet-help');
-    if (!status || !sign || !start || !swap) return;
+    if (!status || !start || !swap) return;
     const choices = document.getElementById('account-choices');
     const panel = document.getElementById('account-panel');
     const forming = !!panel && !panel.classList.contains('hidden');
@@ -1736,7 +1736,6 @@ class Game {
       picker.hidden = true;
       picker.classList.add('hidden');
     }
-    sign.classList.toggle('hidden', signed || forming || unlinkedOpen);
     play?.classList.toggle('hidden', signed || forming || unlinkedOpen || picking);
     start.classList.add('hidden');
     start.textContent = 'Begin the hunt';
@@ -1744,7 +1743,6 @@ class Game {
     if (!signed) {
       help?.classList.add('hidden');
       if (!forming) {
-        sign.textContent = 'Log in with Klever';
         if (!unlinkedOpen) {
           status.textContent = 'Sign in to hunt on World 1. Your progress is saved to your account.';
         }
@@ -2282,7 +2280,6 @@ class Game {
 
   bindUI() {
     const start = document.getElementById('btn-start');
-    const sign = document.getElementById('btn-wallet');
     const swap = document.getElementById('btn-wallet-switch');
     start.addEventListener('click', () => {
       if (this.cloudState === 'error' && this.wallet && !this.started) {
@@ -2292,7 +2289,6 @@ class Game {
       this.start();
     });
     document.getElementById('btn-play')?.addEventListener('click', () => this.openAccount('signin'));
-    sign.addEventListener('click', () => this.onWallet());
     document.getElementById('pick-world1')?.addEventListener('click', () => this.pickWorldOnline());
     document.getElementById('world-auth-signin')?.addEventListener('click', () => this.onWorldAuthSignIn());
     document.getElementById('world-auth-leave')?.addEventListener('click', () => this.onWorldAuthLeave());
@@ -2305,7 +2301,6 @@ class Game {
       if (window.__mgPendingBuild) this.offerBuildReload(window.__mgPendingBuild);
     }
     document.getElementById('btn-account-create')?.addEventListener('click', () => this.openAccount('create'));
-    document.getElementById('btn-account-signin')?.addEventListener('click', () => this.openAccount('signin'));
     document.getElementById('account-forgot')?.addEventListener('click', () => this.openAccount('reset'));
     document.getElementById('account-cancel')?.addEventListener('click', () => {
       if (document.getElementById('account-panel')?.dataset.mode === 'reset') {

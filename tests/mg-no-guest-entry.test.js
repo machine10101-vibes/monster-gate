@@ -59,11 +59,11 @@ test('the page offers no guest or solo entry anywhere', () => {
     assert.doesNotMatch(html, new RegExp(id), `index.html must not carry #${id}`);
   }
   assert.doesNotMatch(html, /Play as Guest|Solo — Offline|Play solo|Play offline|Guests stay solo|Guest or sign in/i);
-  // What is left on the title: the three ways to sign in.
+  // What is left under Play on the title: creating an account (Play itself opens the sign-in form).
   const choices = html.slice(html.indexOf('id="account-choices"'), html.indexOf('id="world-picker"'));
   assert.deepEqual(
     [...choices.matchAll(/<button id="([^"]+)"/g)].map((m) => m[1]),
-    ['btn-account-create', 'btn-account-signin', 'btn-wallet'],
+    ['btn-account-create'],
   );
   // One world in each world list.
   const picker = html.slice(html.indexOf('id="world-picker"'), html.indexOf('id="account-panel"'));

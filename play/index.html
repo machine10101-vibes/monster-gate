@@ -15,6 +15,9 @@
         if (typeof window.addEventListener === 'function') {
           window.addEventListener('pageshow', function (event) {
             if (!event.persisted) return;
+            // The landing's tour frame is restored with the landing page, which reloads itself
+            // (so the visitor sees the landing's own loader, not this page's loading screen).
+            if (/[?&]embed=tour(&|$)/.test(location.search) && window.parent !== window) return;
             // The global hunt marker can survive a return to login in a restored
             // document. The body class reflects the screen the player is actually on.
             if (document.body && document.body.classList.contains('hunting')) return;
@@ -326,8 +329,6 @@
           <p id="wallet-status" class="wallet-status" aria-live="polite">Sign in to hunt on World 1. Your progress is saved to your account.</p>
           <div id="account-choices" class="account-choices">
             <button id="btn-account-create" class="start" type="button">Create an account</button>
-            <button id="btn-account-signin" class="start" type="button">Sign in with email</button>
-            <button id="btn-wallet" class="start" type="button">Log in with Klever</button>
           </div>
           <div id="world-picker" class="world-picker hidden" hidden>
             <p class="world-picker-kicker">World 1</p>

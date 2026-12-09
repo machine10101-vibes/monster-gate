@@ -570,3 +570,74 @@ html.tour-pending .hero.has-tour .hero-loadgate { opacity: 0; }
 .hero-tour-load u { display: block; height: 100%; width: 4%; background: linear-gradient(180deg, #ff6a55, #b01a1a); box-shadow: 0 0 12px #ff3b3b; transition: width 0.4s ease; }
 .hero-tour-load small { font-size: 0.7rem; letter-spacing: 0.1em; opacity: 0.85; }
 .hero:not(.tour-loading) .hero-tour-load { opacity: 0; }
+
+/* Cryptocurrency we accept: one coin flashes at a time (CSS only), with the full list below. */
+.crypto { text-align: center; }
+.crypto p, .play-band p { margin-inline: auto; }
+.crypto .band-inner { display: grid; justify-items: center; }
+.crypto-note { margin: 6px 0 0; font-size: 0.92rem; }
+.crypto-note a { color: var(--gold); text-decoration: none; border-bottom: 1px dotted var(--line); }
+.crypto-note a:hover { color: var(--ink); }
+.coin-stage {
+  position: relative;
+  width: 168px;
+  height: 196px;
+  margin: 18px auto 6px;
+}
+.coin-stage .coin {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  opacity: 0;
+  transform: scale(0.82);
+  animation: coin-flash 8s ease-in-out infinite;
+}
+.coin-stage .coin img {
+  width: 144px;
+  height: 144px;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 18px rgba(255, 58, 26, 0.45)) drop-shadow(0 0 4px rgba(210, 167, 86, 0.6));
+}
+.coin-stage .coin-klv img { border-radius: 26px; }
+.coin-stage figcaption {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+.coin-stage .coin-cro { animation-delay: -6s; }
+.coin-stage .coin-sol { animation-delay: -4s; }
+.coin-stage .coin-dash { animation-delay: -2s; }
+@keyframes coin-flash {
+  0% { opacity: 0; transform: scale(0.82); }
+  5% { opacity: 1; transform: scale(1.04); }
+  10% { transform: scale(1); }
+  22% { opacity: 1; transform: scale(1); }
+  25% { opacity: 0; transform: scale(0.9); }
+  100% { opacity: 0; transform: scale(0.9); }
+}
+.coin-row {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 26px;
+}
+.coin-row li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+.coin-row img { width: 40px; height: 40px; border-radius: 50%; }
+.coin-row .coin-klv img { border-radius: 9px; }
+.coin-row b { color: var(--gold); font-weight: 600; letter-spacing: 0.06em; }
+@media (prefers-reduced-motion: reduce) {
+  .coin-stage { display: none; }
+}

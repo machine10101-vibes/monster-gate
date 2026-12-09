@@ -104,7 +104,8 @@ test('MG-UI title: account sign-in, password hint, cover fit, no float', () => {
   assert.doesNotMatch(html, /btn-guest|Play as Guest/i);
   assert.doesNotMatch(html, /id="btn-world1"/);
   assert.doesNotMatch(html, /id="world-guest-note"/);
-  assert.match(html, /id="btn-account-signin" class="start"/);
+  assert.doesNotMatch(html, /id="btn-account-signin"|id="btn-wallet"|Log in with Klever/);
+  assert.match(html, /id="btn-play" class="start"/);
   assert.match(html, /id="account-pass-hint"[^>]*>Use 8 to 72 characters/);
   assert.match(css, /#game \{[\s\S]*object-fit: cover/);
   assert.match(css, /#title \.account-choices \.start \{[\s\S]*animation: none/);
@@ -118,4 +119,22 @@ test('dusk weapons besides the hammer still gate on Strength', () => {
     assert.ok(gearById(id).reqLevel >= 16, id);
   }
   assert.ok(GEAR.some((g) => g.id === 'darkhammer' && g.reqLevel === 20));
+});
+
+test('MG-UI title: Play opens the sign-in card; no separate email or Klever login buttons; the card is one centred column', () => {
+  const html = src('../play/index.html');
+  const main = src('../src/main.js');
+  const card = src('../src/ui/loginCard.css');
+  // Play goes straight to the sign-in form, so the old duplicates are gone and nothing in the client reaches for them.
+  assert.match(main, /getElementById\('btn-play'\)\?\.addEventListener\('click', \(\) => this\.openAccount\('signin'\)\)/);
+  assert.doesNotMatch(main, /btn-account-signin|getElementById\('btn-wallet'\)\n|Log in with Klever/);
+  assert.doesNotMatch(html, /Log in with Klever|id="btn-wallet"|id="btn-account-signin"/);
+  // The card's layer loads after every other UI layer, so it wins the cascade.
+  const imports = [...main.matchAll(/^import '\.\/ui\/([a-zA-Z]+)\.css';/gm)].map((m) => m[1]);
+  assert.equal(imports.at(-1), 'loginCard');
+  assert.match(card, /#title \.account-panel \{[\s\S]*?display: flex;[\s\S]*?flex-direction: column;[\s\S]*?width: min\(100%, 340px\);[\s\S]*?margin: 0 auto;/);
+  assert.match(card, /\.account-error:empty \{\s*display: none;/);
+  assert.match(card, /\.account-forgot \{\s*align-self: flex-end;/);
+  // While the form is open the extras go, so the card fits a 900 px-tall screen.
+  assert.match(card, /:has\(\.account-panel:not\(\.hidden\)\) \.how,[\s\S]*?display: none;/);
 });

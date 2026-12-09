@@ -33,6 +33,14 @@ export async function bootLanding(root = typeof document !== 'undefined' ? docum
     /* private mode */
   }
 
+  // Back from the game (or any page) can restore this whole page from the browser's back/forward cache, tour
+  // frame included. The frame would then reload the game's own loading screen inside the hero, so start the
+  // landing over instead: the visitor sees the landing's own "Opening the Gate" loader, as on a first visit.
+  const pageWin = deps.window || (typeof window !== 'undefined' ? window : null);
+  pageWin?.addEventListener?.('pageshow', (event) => {
+    if (event?.persisted) (deps.reload || (() => pageWin.location.reload()))();
+  });
+
   mountCountdown(root, { nowFn: deps.nowFn });
   mountSignup(root, { submit: deps.createAccount });
 

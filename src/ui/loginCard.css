@@ -1,0 +1,120 @@
+/*
+ * Login / create-account card on the title screen: one centred column.
+ * Loaded after the theme, skin and glass layers so it wins over them. The earlier layers left the
+ * form a narrow left-aligned block with dead gaps (empty hint and error lines) and let the card run
+ * off the bottom of the screen; here the card is centred, every row is the same width, empty rows
+ * take no room, and the logo gives up height while the form is open.
+ */
+
+:root #title .title-inner {
+  align-items: center;
+  text-align: center;
+}
+
+/* While the form is open the card is the form: drop the extras and shrink the logo to fit. */
+:root #title .title-inner:has(.account-panel:not(.hidden)) {
+  justify-content: center;
+  padding-bottom: 16px;
+}
+:root #title .title-inner:has(.account-panel:not(.hidden)) small {
+  line-height: 1.6;
+}
+:root #title .title-inner:has(.account-panel:not(.hidden)) .how,
+:root #title .title-inner:has(.account-panel:not(.hidden)) .touch-only,
+:root #title .title-inner:has(.account-panel:not(.hidden)) .landing-cap {
+  display: none;
+}
+:root #title .title-inner:has(.account-panel:not(.hidden)) h1 {
+  width: min(340px, 100%, 30dvh);
+  margin-bottom: 0;
+}
+:root #title .title-inner:has(.account-panel:not(.hidden)) .landing-headline {
+  margin: 8px 0 4px;
+}
+:root #title .title-inner:has(.account-panel:not(.hidden)) .wallet-status {
+  min-height: 0;
+  margin: 0 auto 12px;
+}
+
+:root #title .account-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: min(100%, 340px);
+  max-width: none;
+  margin: 0 auto;
+  padding: 18px 20px 14px;
+  text-align: left;
+}
+:root #title .account-panel.hidden {
+  display: none;
+}
+:root #title .account-panel .wg-label {
+  margin: 0;
+  line-height: 1.2;
+}
+:root #title .account-panel .account-input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 6px;
+}
+:root #title .account-panel .account-hint {
+  margin: 0 0 4px;
+  text-align: left;
+}
+:root #title .account-panel .account-error {
+  min-height: 0;
+  margin: 0;
+  text-align: center;
+}
+:root #title .account-panel .account-error:empty {
+  display: none;
+}
+:root #title .account-panel .account-forgot {
+  align-self: flex-end;
+  margin: -2px 0 4px;
+}
+:root #title .account-panel .start {
+  width: 100%;
+  margin: 6px 0 0;
+}
+:root #title .account-panel #account-cancel {
+  align-self: center;
+  margin: 8px 0 0;
+}
+
+/* The buttons under Play (Create an account) match the card's width. */
+:root #title .account-choices {
+  align-self: center;
+  width: 100%;
+}
+:root #title .account-choices .start {
+  width: min(340px, 100%);
+}
+
+/* A short landscape phone: the form alone, no logo. */
+@media (max-height: 500px) {
+  :root #title .title-inner:has(.account-panel:not(.hidden)) h1,
+  :root #title .title-inner:has(.account-panel:not(.hidden)) small,
+  :root #title .title-inner:has(.account-panel:not(.hidden)) .landing-headline,
+  :root #title .title-inner:has(.account-panel:not(.hidden)) .wallet-status {
+    display: none;
+  }
+  :root #title .title-inner:has(.account-panel:not(.hidden)) {
+    overflow: auto;
+  }
+  :root #title .account-panel {
+    padding: 10px 14px 8px;
+  }
+}
+
+/* Play is as wide as the buttons under it and never wider than the card (it ran 7 px off centre on a phone). */
+:root #title #btn-play {
+  box-sizing: border-box;
+  width: min(340px, 100%);
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
