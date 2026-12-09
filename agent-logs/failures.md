@@ -1523,3 +1523,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: the deploy call was written by hand and a file body was left as a placeholder instead of the file's text.
 - Retry reason / outcome: redeployed at once with the real file (version 5), about 35 s later; read the deployed files back from Supabase and checked them against the repo; probed the live function with invalid input (no account made) and got the expected 400 answers. Any account signup in that window would have failed with an error and could be retried; none confirmed.
 - Improvement to propose: deploy edge functions from the repo files (build the file list from disk and check that no file body is shorter than its source) rather than typing file bodies into the deploy call.
+
+## 2026-12-09 UTC — Publish note committed with merge-conflict markers
+- Task: log publish of #520; iteration 1.
+- Attempted: `git merge --no-edit origin/main` into `claude/publish-note-515`, then append and `git commit -a` in the same command.
+- Exact error: `CONFLICT (content): Merge conflict in agent-logs/progress.md`; `git commit -a` still committed the file with `<<<<<<<`/`=======`/`>>>>>>>` lines (cba0e0d4) and it was pushed.
+- Root cause: the chained command did not stop on the merge conflict (the merge's exit code was swallowed by the `| tail` pipe).
+- Retry: removed the three marker lines (both sides were wanted) and committed the fix. Outcome: fixed in the next commit; main was never affected.
+- Improvement: run the merge on its own and check its exit status before appending or committing.
