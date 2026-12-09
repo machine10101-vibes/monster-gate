@@ -3203,3 +3203,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - The owner must create a Google app password for monstergateonline@gmail.com (needs 2-Step Verification), then add the `GMAIL_USER` and `GMAIL_APP_PASSWORD` Supabase function secrets.
   - Merge and `signup` deploy await approval.
   - Live SMTP send from Supabase not yet tested; no Deno available here to type-check index.ts.
+
+## 2026-12-09 — Gmail welcome email live
+- PR #527 squash-merged as 0cd57a36 (checks test-and-build and verify passed).
+- Owner set the `GMAIL_USER` and `GMAIL_APP_PASSWORD` Supabase function secrets.
+- `signup` deployed as v9 (verify_jwt false) with 5 files from origin/main: signup/index.ts, signup/deno.json, _shared/cors.js, _shared/dbTimeout.js, _shared/welcomeEmail.js. get_edge_function shows the same contents.
+- Not yet verified: a real Gmail send from Supabase. My test signup (a +mgtest alias of the owner's address) was refused by the auto-mode classifier because it creates a live account. The owner will sign up once; then check the edge logs for `welcome email sent|failed` and the Gmail Sent folder.
