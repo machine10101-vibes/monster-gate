@@ -3218,3 +3218,15 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Pending owner approval:
   - Apply the slot migration first, because the database rejects 5.00 slot quotes until then.
   - Then deploy `membership`, then merge to publish the site.
+
+## 2026-12-09 UTC — Published: unboxed offers, four logos, phone drop-down (#525)
+- Owner: "Merge and publish live". #525 squash-merged as 698c0683 after `test-and-build` and `verify` passed. "Build and publish GitHub Pages" success, "World 1 production verification" success; gh-pages `version.json` reads build 698c068; its `play/index.html` has the `sc-fold` drop-down and its landing `index.html` the unboxed `promo-coins`. No server change, so no Render deploy.
+
+## 2026-12-09 UTC — Ravenous Snow Yeti sculpted to the Yeti King's standard
+- Owner: "We need to improve the visuals of the ravenous snow yeti just like we did for the snow yeti King". Branch `claude/snow-yeti-sculpt-1796806991`.
+- `src/entities/yetiKing.js` now sculpts both yetis on the one skeleton. The King is unchanged apart from cleaner straps on his back (mantle fur no longer grows through them). The Snow Yeti is the wild form: the same layered icicle-tipped fur, roaring face, lit eyes, tusks and ice claws, with thin worn straps knotted on a bone toggle, a shorter torn loincloth, a shaggy crest and a few shards of ice. No crown, no axe.
+- `src/entities/yeti.js` is now a thin wrapper; the old speckled painters and `yetiDetail.js` are removed. Parts and joint positions are the same, so `yetiAI.js` poses it as before. This is a shared client model, so every player sees the same yeti.
+- Cost: Snow Yeti 137,432 triangles (was 183,260), drawn at 1.15 voxels per rig unit, so its voxels on screen are smaller than before. Each kind is carved once (about 0.5 s for the Snow Yeti, 0.75 s for the King in node) and cloned after that (about 1 ms), sharing geometry (`userData.sharedGeo`); each yeti owns its material. Before, every spawn re-carved the model, four at a time on the peak.
+- Verification: `node --test tests/*.js server/tests/*.test.js` (see the commit's PR for the final count), `npm run build` ok, `node server/scripts/smoke.mjs` ok. Rendered front, back, side, three-quarter and open-jaw views in Chromium and compared them with the old model and the King. In the live tour (`/play/?scene=0`, the real `Monster` class and game lighting) spawned three Snow Yetis, disposed a fourth, no page or console errors.
+- Not checked: a fight on the Yeti Peak in a signed-in World 1 session, and real devices.
+- Also carries the #525 publish note from PR #526, so that PR is no longer needed.
