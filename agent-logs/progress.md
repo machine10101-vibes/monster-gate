@@ -3292,3 +3292,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Fix: the dragon icons (regenerated from the owner's logo, same head crop) now live under new file names, `public/brand/dragon/` (favicon.ico 16/32/48, favicon-16/32/48.png, apple-touch-icon.png, icon-192/512.png). index.html, play/index.html, admin.html, reset-password/index.html and the manifest point at them, and the manifest link is `?v=5`. The old root paths hold the same images for browsers that probe /favicon.ico. Test updated in tests/mg-boot.test.js.
 - Verification: npm test 1701/1701; npm run build ok (dist has brand/dragon/*, pages link them); smoke ok.
 - Not checked: the live domain in a real browser (blocked from this container). A browser that already cached the old icon under the old name still shows it until its favicon cache clears, so the first look may need a different browser or a private window.
+
+## 2026-12-09 — Link preview card with the new logo: published
+
+- PR #536 squash-merged to main as 92b4605d after test-and-build and verify passed (1701/1701 tests, build ok, smoke ok).
+- "Build and publish GitHub Pages" succeeded; gh-pages carries "Publish Monster Gate 92b4605d", has brand/og-monstergate.jpg, and its index.html points og:image at it.
+- Not checked: the live link card on X or elsewhere (blocked from this container; those sites also keep their own saved copy of a preview).
