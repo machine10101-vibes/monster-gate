@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-09 UTC — High graphics stays on
+
+- A crashed or refreshed boot no longer drops the preset to Low. The next launch uses the player's saved choice, or High when they have not chosen one.
+- Frame time no longer shrinks the render scale. Settings is the only switch. The landing tour still forces High.
+- A deliberate Low or Medium choice is still saved and used on the next launch.
+- Merged current main, which had brought the frame-time scale drop back for non-tour play. That drop is removed again.
+- Verified after the merge: `npm test` 1734/1734, `npm run build`, `node server/scripts/smoke.mjs`. Publishing.
+
 ## 2026-12-09 UTC — Published the build number only in the Game Menu (#542)
 
 - Owner approved "Merge and publish". PR #542 squash-merged to `main` as `cd7536ea` after `test-and-build`, `verify` and `verify-xp-persistence` passed (branch updated with `main` first; the log conflicts kept both sides).
@@ -2927,6 +2935,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification on the merged tree: `npm test` 1521/1521, `cd server && npm test` 186/186, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `node tests/quest-check.mjs` exit 0.
 - Browser, two clients on local World 1: anvil job 20 batches ran with the menu closed (7/20 → 15/20 → done, 300 arrowheads), Bea saw `smith` with `smithhammer`; smelting reached 6/30 with the menu closed, Bea saw `smelt`; walking off stopped it. No socket errors.
 
+## 2026-12-08 UTC — PR #483 published
+- PR #483 CI: test-and-build, verify, verify-xp-persistence all success (Supabase Preview skipped). Squash-merged as `a3889439`.
+- Main after merge also holds #484 (Colosseum team) and #489 (DASH payments), merged by others after #483. Main post-merge runs on `a3889439` and `11c1ecf4`: build-and-publish success, verify success; Supabase Preview failure (pre-existing migration-history mismatch, unrelated).
+- Render World 1 deploy `dep-dcbu4qmq1p3s73bslo3g` (manual trigger, built main HEAD `11c1ecf4`, which includes #483): live 10:58 UTC. `/healthz` reports `"ok":true,"build":"11c1ecf4ded2"`.
+- Not checked: monstergate.online itself in a browser from this container.
 ## 2026-12-08 UTC — DASH fixes: instant confirmation and a steady button row
 - The first real DashPay payment (character slot, 0.10057747 DASH, tx `b01c0750…38f8`) stayed on "Payment seen — confirming": Insight never marks today's InstantSend locks. The membership function now asks Blockchair (`api.blockchair.com/dash/dashboards/transaction/<txid>`, env `DASH_LOCK_URL`) when Insight shows an unconfirmed transfer of exactly the quoted amount, and accepts it once Blockchair reports `is_instant_lock` (or a block). The quote window is measured from Blockchair's first-seen time. If Blockchair cannot answer, the first block confirmation still activates it.
 - The check button no longer swaps its label to "Checking Dash…" on every poll; on a phone that made the DashPay button row slide sideways every 5 seconds.
@@ -3375,6 +3388,33 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Chromium screenshots of the tab with sample data at 1280 and 390 wide: agent-logs/traffic-shots/. Fixed a date label overlap, the chart width, and the phone table, which now scrolls sideways.
 - Not done yet: the migration and the `track` function are not deployed to Supabase, and the admin function is not redeployed (all to be done at publish). The SQL was not run against the database. A dry run inside a rolled-back block was attempted twice, and both times the approval was cut off by a session restart. There is no traffic data until it is deployed; earlier visits were never recorded.
 
+## 2026-12-09 UTC — Deepwell (Oasis mining pit): one more iron, coal and mithril seam
+- Deepwell seams moved to one shared list, `src/data/deepwellOres.js`, read by the game (`src/world/gatherSite.js`) and the World 1 server (`server/content.js`), so ids and places cannot drift. Added `ore_iron_48`, `ore_coal_49`, `ore_mithril_50` at the end; existing ids 40–47 unchanged.
+- Tests: new `tests/deepwell-ores.test.js` (counts, on the pit floor, off the ramp, ≥2.2 m apart, server = game); `server/tests/world.test.js` lists the three new ids; `tests/mg-metals.test.js` reads the shared file too.
+- Verification: `npm test` 1718/1718, `cd server && npm test` 202/202, `npm run build` ok, smoke ok, quest-check exit 0. Browser, two clients on a local World 1 at `/play/`: both draw the same 11 rocks; the server streams all 11 Deepwell nodes ready, including the three new ones.
+- Deploy: World 1 must be redeployed for the server to track the three new rocks.
+
+## 2026-12-09 UTC — Admin Spawn Points: resource points (ore, trees, fishing) placed on the game's own World Map
+- Owner: admin should add resource spawn points the same way as monster spawn points, on a map that works like the in-game World Map (zoom down to the real ground). Chosen: the dashboard builds the game world in the background; resources = ore rocks, trees and fishing spots.
+- Balance document: a new `resources` section (`remove`: built-in node ids; `add`: `res_…` rows, kind ore/tree/fish, fish rows carry tool, catches, water height and the bank to stand on). It is sanitized and described by `_shared/statBounds.js` (`cleanResources`).
+- World 1 (`server/world.js`, `server/content.js`): `reconcileResources` rebuilds the node list from the built-in nodes plus the edits once a minute, keeps each node's state, tells every hunter (`resources` message) and includes the edits in the welcome.
+- Game (`src/world/gatherSite.js` `applyResourcePoints`, `src/net/mmo.js`, `src/main.js`): hides removed nodes and their colliders, and builds added rocks, trees (the world's own tree models) and fishing spots with World 1's ids.
+- Dashboard:
+  - `src/admin/gameMap.js` builds the world offscreen, then mounts the same World Map: labels from `src/ui/mapLabels.js`, which was moved out of hud.js; close-up photos from `mapDetail`; wheel/drag/button zoom; pins; click to place.
+  - `src/admin/spawns.js` adds a Monsters/Resources switch, resource add/remove/undo, and "Go to selected". Typed coordinates move the map there. For fishing it finds the water and a bank automatically (`src/admin/resourcePlace.js`, `casWaterAt`).
+  - It warns when the admin service drops the resource section.
+  - The old flat chart stays as a fallback if the world cannot be built.
+- Verification:
+  - `npm test` 1727/1727; `cd server && npm test` 205/205; `npm run build` ok; smoke ok; quest-check exit 0.
+  - After the last spawns.js fix, the affected client tests (39/39) and the server resource test (3/3) were rerun and the build passed.
+  - Browser, dashboard Spawn Points tab with a mocked admin service:
+    - the world map was ready in about 37 s, with 392 monster pins and 35 place names;
+    - zooming to the Oasis pit showed 16 close-up photos of the real ground;
+    - a click placed a mithril rock; the save's confirm listed `resources.add … ore mithril` and the saved document carried it;
+    - a fishing spot at Mirrormere found its bank, and so did one on a Casindora lake;
+    - an old admin service that drops resources shows the warning.
+  - Browser, two players on a local World 1: after a balance change both drew the same new mithril rock, maple and fishing spot and hid the removed birch (screenshots match). World 1 treats the rock as a real node (it refused level-1 mining: "Requires mining level 45"). Undoing the change restored the birch for both.
+- Commit: 0b5ec4fc on ccr-80cef709-3xdis5, pushed. Deploy: not deployed. Saving resource points needs the Supabase `admin` edge function redeployed with the new `statBounds.js` (the deployed one strips unknown sections). World 1 must be redeployed to apply them. Both need the owner's go-ahead.
 ## 2026-12-09 UTC — Published: admin Traffic tab (#539) and the traffic function
 
 - Owner: "Merge and publish".

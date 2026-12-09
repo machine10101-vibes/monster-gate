@@ -3,6 +3,7 @@ import { DOCK, LAKE, MINE, TOWN, WATER_Y, ZONE } from './terrain.js';
 import { FISH } from '../data/gathering.js';
 import { CHARTER_FISH_SPOTS, FISHING_CHARTER } from '../data/fishingCharter.js';
 import { SPECIAL_ORE_SITES } from '../data/specialOres.js';
+import { DEEPWELL_ORE_BASE, DEEPWELL_SPOTS } from '../data/deepwellOres.js';
 import { CAS_FISH_SPOTS } from '../data/casindoraFishing.js';
 import { SAND_MINE } from './desert.js';
 import { originOf, TILES } from './tiles.js';
@@ -24,18 +25,6 @@ export const ROCK_SPOTS = [
   { type: 'copper', dx: 4.5, dz: -1.7 },
   { type: 'iron', dx: -0.8, dz: 4.4 },
   { type: 'iron', dx: 2.5, dz: 4.1 },
-];
-
-/** Deepwell pit floor, world offsets from SAND_MINE. */
-export const DEEPWELL_SPOTS = [
-  { type: 'iron', dx: -6.2, dz: 3.1 },
-  { type: 'iron', dx: -4.1, dz: 4.4 },
-  { type: 'coal', dx: 5.4, dz: -4.2 },
-  { type: 'coal', dx: 7.1, dz: -2.3 },
-  { type: 'mithril', dx: -1.8, dz: -8.2 },
-  { type: 'mithril', dx: 0.4, dz: -9.4 },
-  { type: 'adamite', dx: 9.1, dz: 4.8 },
-  { type: 'adamite', dx: 11.2, dz: 6.1 },
 ];
 
 /** Higher-tier seams on later tiles, local tile coords. */
@@ -138,7 +127,7 @@ function ground(world, x, z) {
   return world.heightAt(x, z);
 }
 
-function addRock(world, type, x, z, i, cx, cz) {
+function addRock(world, type, x, z, i, cx, cz, serverId = `ore_${type}_${i}`) {
   const gy = ground(world, x, z);
   const full = partsToGroup(world, buildOreRock(type, 3 + i * 2, false));
   const dead = partsToGroup(world, buildOreRock(type, 3 + i * 2, true));
@@ -151,7 +140,7 @@ function addRock(world, type, x, z, i, cx, cz) {
   const inward = Math.atan2(cz - z, cx - x);
   const node = {
     id: `${type}${i}`,
-    serverId: `ore_${type}_${i}`,
+    serverId,
     type,
     // The rock's own ore and shape: World 1 can turn it into a silver or gold deposit for a while (retypeRock).
     home: type,
@@ -487,7 +476,7 @@ function buildDeepwellMine(world) {
   const nodes = world.rockNodes || [];
   const { x: cx, z: cz } = SAND_MINE;
   DEEPWELL_SPOTS.forEach((spot, i) => {
-    nodes.push(addRock(world, spot.type, cx + spot.dx, cz + spot.dz, 40 + i, cx, cz));
+    nodes.push(addRock(world, spot.type, cx + spot.dx, cz + spot.dz, DEEPWELL_ORE_BASE + i, cx, cz));
   });
   world.rockNodes = nodes;
 }
@@ -672,3 +661,158 @@ export function updateGatherSites(world, dt, t, game, T = worldSeconds()) {
     }
   }
 }
+
+/* ------------------------- guild-master gathering points ------------------------- */
+
+/**
+ * The balance document's `resources` on this screen: built-in rocks, trees and fishing spots the guild master took
+ * away are hidden (and no longer block the way), and the ones added are built where World 1 put them. World 1 sends
+ * the same edits to every hunter (server/world.js reconcileResources), so every screen draws the same points; their
+ * ids are World 1's, so depletion and regrowth follow World 1 like any other node. Calling it again with new edits
+ * puts back what is no longer removed and drops what is no longer added.
+ */
+export function applyResourcePoints(world, edits) {
+  if (!world?.group) return;
+  const st = (world.resourcePoints ||= { hidden: new Map(), custom: new Map() });
+  const remove = new Set(edits?.remove || []);
+  for (const [id, h] of st.hidden) {
+    if (remove.has(id)) continue;
+    setShown(h.node, true);
+    for (const c of h.colliders) world.addCollider(c);
+    (world[h.list] ||= []).push(h.node);
+    st.hidden.delete(id);
+  }
+  for (const list of NODE_LISTS) {
+    const arr = world[list] || [];
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const n = arr[i];
+      if (n.custom || !remove.has(n.serverId) || st.hidden.has(n.serverId)) continue;
+      arr.splice(i, 1);
+      setShown(n, false);
+      st.hidden.set(n.serverId, { node: n, list, colliders: takeColliders(world, n) });
+    }
+  }
+  const want = new Map((edits?.add || []).map((row) => [row.id, row]));
+  for (const [id, c] of st.custom) {
+    if (want.has(id) && JSON.stringify(want.get(id)) === c.key) continue;
+    dropCustom(world, c);
+    st.custom.delete(id);
+  }
+  for (const row of want.values()) {
+    if (st.custom.has(row.id)) continue;
+    const made = buildResourcePoint(world, row);
+    if (made) st.custom.set(row.id, { ...made, key: JSON.stringify(row) });
+  }
+}
+
+const NODE_LISTS = ['rockNodes', 'treeNodes', 'fishSpots'];
+
+function setShown(n, on) {
+  if (n.root) n.root.visible = on;
+  if (n.mesh) n.mesh.visible = on;
+}
+
+/** The collision circles standing on a node's spot, taken out of the world (returned to put back). */
+function takeColliders(world, n) {
+  const out = [];
+  for (const [k, list] of world.buckets) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const c = list[i];
+      if (c.type !== 'c' || Math.abs(c.x - n.x) > 1e-6 || Math.abs(c.z - n.z) > 1e-6) continue;
+      list.splice(i, 1);
+      if (!out.includes(c)) out.push(c);
+    }
+    if (!list.length) world.buckets.delete(k);
+  }
+  return out;
+}
+
+const idSeed = (id) => {
+  let h = 7;
+  for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
+};
+
+/** Where a hunter stands to work a point: open, walkable ground a step away, on the most level side. */
+function standFor(world, x, z, dist) {
+  const h = ground(world, x, z);
+  let best = null;
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    const sx = x + Math.cos(a) * dist;
+    const sz = z + Math.sin(a) * dist;
+    if (world.playable && !world.playable(sx, sz)) continue;
+    const dh = Math.abs(ground(world, sx, sz) - h);
+    if (!best || dh < best.dh) best = { x: sx, z: sz, dh };
+  }
+  return best || { x: x + dist, z };
+}
+
+/** A tree of a woodcutting type, as the world draws it: [parts, scale]. */
+function treeModel(world, type, seed) {
+  const m = world.models || {};
+  const pick = (list) => (Array.isArray(list) && list.length ? list[seed % list.length] : null);
+  const named = { pine: m.pines, oak: m.oaks, birch: m.blossoms, maple: m.autumn, redwood: m.giants, palm: m.palms, mangrove: m.mangrove };
+  const parts = pick(m.woodland?.[type]) || pick(named[type]) || (type === 'worldheart' ? m.worldheart : null);
+  if (parts) return [parts, type === 'worldheart' ? 1 : 1.1];
+  return [buildOak(seed + 3, type === 'oak' ? 'green' : type), 0.68];
+}
+
+/** Builds one added point on this screen, or null when it cannot be drawn (World 1 will not have it either). */
+function buildResourcePoint(world, row) {
+  const seed = idSeed(row.id);
+  if (row.kind === 'ore') {
+    const stand = standFor(world, row.x, row.z, 1.45);
+    // addRock faces its stand point towards (cx, cz): put that a step past the chosen side.
+    const node = addRock(world, row.type, row.x, row.z, seed % 9973, stand.x * 2 - row.x, stand.z * 2 - row.z, row.id);
+    node.id = row.id;
+    node.custom = true;
+    (world.rockNodes ||= []).push(node);
+    return { node, list: 'rockNodes' };
+  }
+  if (row.kind === 'tree') {
+    const h = ground(world, row.x, row.z);
+    const [parts, scale] = treeModel(world, row.type, seed);
+    const full = partsToGroup(world, parts);
+    const stump = partsToGroup(world, buildWoodStump(row.type, seed % 97 + 3));
+    stump.visible = false;
+    const root = new THREE.Group();
+    root.position.set(row.x, h, row.z);
+    root.rotation.y = hashAngle(seed % 997);
+    root.scale.setScalar(scale);
+    root.add(full, stump);
+    world.group.add(root);
+    world.circle(row.x, row.z, 0.48);
+    const stand = standFor(world, row.x, row.z, 1.6);
+    const node = {
+      id: row.id, serverId: row.id, type: row.type, x: row.x, z: row.z, y: h,
+      standX: stand.x, standZ: stand.z, root, full, dead: stump, baseScale: scale,
+      ready: true, respawnT: 0, pop: 0, custom: true,
+    };
+    (world.treeNodes ||= []).push(node);
+    return { node, list: 'treeNodes' };
+  }
+  if (row.kind === 'fish') {
+    if (!world.fishGeo) return null;
+    const before = (world.fishSpots ||= []).length;
+    const spot = addFishSpot(world, {
+      kind: row.tool, site: 'res', look: row.tool, title: row.tool === 'net' ? 'Net fishing spot' : 'Pole fishing spot',
+      catches: [...row.catches], x: row.x, z: row.z, standX: row.standX, standZ: row.standZ, standY: row.standY,
+      serverId: row.id, reach: 3, run: 0.9, from: 0,
+    }, row.y ?? WATER_Y);
+    if (!spot || world.fishSpots.length === before) return null;
+    spot.custom = true;
+    return { node: spot, list: 'fishSpots' };
+  }
+  return null;
+}
+
+function dropCustom(world, c) {
+  const n = c.node;
+  (n.root || n.mesh)?.parent?.remove(n.root || n.mesh);
+  takeColliders(world, n);
+  const arr = world[c.list] || [];
+  const i = arr.indexOf(n);
+  if (i >= 0) arr.splice(i, 1);
+}
+
