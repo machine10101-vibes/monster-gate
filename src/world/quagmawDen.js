@@ -845,7 +845,7 @@ export function buildQuagmawDen(world) {
       void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; vCol = color; vA = aLife; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `
       varying vec3 vCol; varying float vA;
-      void main(){ vec2 c = gl_PointCoord - 0.5; float d = length(c); if (d > 0.5) discard; float core = smoothstep(0.18, 0.0, d); float a = vA * (pow(1.0 - d * 2.0, 2.0) * 0.7 + core * 0.6); gl_FragColor = vec4((vCol + core * 0.5) * a, a); }`,
+      void main(){ vec2 c = gl_PointCoord - 0.5; float d = length(c); if (d > 0.5) discard; float core = smoothstep(0.18, 0.0, d); float a = vA * (pow(max(1.0 - d * 2.0, 0.0), 2.0) * 0.7 + core * 0.6); gl_FragColor = vec4((vCol + core * 0.5) * a, a); }`,
   });
   const bits = new THREE.Points(geo, bitMat);
   bits.frustumCulled = false;

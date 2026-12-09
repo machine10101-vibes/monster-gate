@@ -1600,3 +1600,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
   - The frame skips and aborts the intro clip, posts 0.08 as soon as the game code arrives, and sends each phase's text. World build is capped at 90%.
   - On the landing, the bar creeps between milestones, never goes backwards, and has a compositor shine.
   - The watchdog allows 120 s before the frame's first word and 90 s between later words.
+
+- **Timestamp:** 2026-12-09 UTC
+- **Task:** Landing black square flashes (recurring)
+- **Iteration:** 1
+- **Attempted approach:** earlier PR #534 turned the glow off on phones on the theory of a lost WebGL context, without reproducing the flash.
+- **Exact error:** owner still saw black square flashes after #534.
+- **Root cause:** NaN pixels (GLSL pow of a slightly negative base in the trail and dome shaders) spread by the bloom's blur levels into black squares; not a context loss.
+- **Retry reason:** reproduced by planting NaN pixels in the tour (whole frame black without the fix); clamped all pow bases, added a clean pass before the bloom and a lint test.
+- **Outcome:** fixed and verified in this container; owner device not checked.
+- **Lesson:** do not ship a guessed rendering fix; reproduce it (plant the suspected bad input) before and after.

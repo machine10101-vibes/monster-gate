@@ -214,7 +214,7 @@ function seaMaterial() {
         float lit = max(dot(n, uSun), 0.0);
         float chop = noise(cell * 0.9 + vec2(uTime * 0.35, -uTime * 0.22));
         vec3 col = mix(uDeep, uShallow, clamp(vH * 1.1 + 0.42 + (chop - 0.5) * 0.35, 0.0, 1.0) * 0.6 + lit * 0.22);
-        col = mix(col, uSky, pow(1.0 - facing, 3.0) * 0.6);
+        col = mix(col, uSky, pow(clamp(1.0 - facing, 0.0, 1.0), 3.0) * 0.6);
         // Sun on the water: hard little glints.
         vec3 Hh = normalize(uSun + V);
         float glint = step(0.992 - 0.02 * hash(cell * 7.0 + floor(uTime * 3.0)), dot(n, Hh));
