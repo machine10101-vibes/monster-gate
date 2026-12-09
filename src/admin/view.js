@@ -173,7 +173,11 @@ function ledgerTab(model, ui) {
   const spawnCard = ui.canPromote
     ? '<button type="button" class="card" data-tab="spawns"><span>Spawns</span><b>Map</b><small>Where World 1 monsters stand</small></button>'
     : '';
+  const trafficCard = ui.canPromote
+    ? '<button type="button" class="card" data-tab="traffic"><span>Traffic</span><b>Visits</b><small>Visitors, new vs returning, sources</small></button>'
+    : '';
   return `${cards(model)}
+    ${trafficCard}
     ${balanceCard}
     ${spawnCard}
     ${subscriptionCards(ui.subscriptions)}

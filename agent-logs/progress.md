@@ -3312,3 +3312,21 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Fix: `public/brand/og-monstergate.jpg` (1200x630, the owner's MONSTERGATE logo on black, fitted whole). index.html and play/index.html point og:image and twitter:image at it (new file name, so X and other crawlers fetch it again) and add og:image width, height and alt. `og-image.jpg` carries the same image for anything still linking it.
 - Verification: npm test 1701/1701; npm run build ok (dist has the file); smoke ok.
 - Not checked: the live link card. X, Facebook and similar sites keep their own saved copy of a page's preview for days, so a link already posted may keep the old card; a fresh post of the link, or a refresh through the platform's own tool, picks up the new one. Not checked from here (live domain blocked).
+
+## 2026-12-09 — Admin Traffic tab: visits, new and returning visitors, sources
+
+- Owner: "We need to make it so the admin dashboard shows all web activity visits new visits revisits all of this analytical data should be displayed on the admin dashboard".
+- Tracking (new): `src/site/visit.js` sends one beacon per page load from the landing page, the game page (/play/, but not the landing's embedded tour frame) and the password reset page. A random visitor id kept in localStorage tells new from returning visitors. A session id kept in sessionStorage ends after 30 idle minutes, which separates visits from page views. It sends the path, the referrer, the utm_source/ref tag, the language and the screen width. It never throws or delays the page, and skips automated browsers (navigator.webdriver).
+- Edge function `track` (new, verify_jwt false, publishable key): `_shared/visits.js` cleans the beacon, reads device/browser/system from the user agent, drops bots and link-preview fetchers, and keeps only the referrer's host. It inserts into `site_visits` with the service role. No IP address and no account id are stored.
+- Migration `20261209160000_site_visits.sql` adds:
+  - the table `site_visits`, with RLS on and no client grants;
+  - `site_analytics(p_days)`, which only service_role can execute. It returns: totals (page views, visits, unique, new, returning, return visits, bounces, active in the last 5 minutes, all-time visitors); new and returning visitors per UTC day; the top 10 pages, referrers, campaigns, devices, browsers, systems and languages; and the latest 50 page loads.
+- Admin: a new `analytics` op in the admin function (guild master only). The "Traffic" tab, with a Traffic card on the Dashboard, shows:
+  - a 1/7/30/90-day selector and seven KPI tiles;
+  - a stacked bar chart of new visitors (orange #e76624) over returning visitors (blue #338ced), with a legend, hover tooltips and a table view. The colours were checked with the dataviz validator on the #0e0d0f surface;
+  - top lists and a recent visits table.
+  It refreshes every minute while open.
+- Verification:
+  - npm test 1714/1714; npm run build ok; node server/scripts/smoke.mjs ok.
+  - Chromium screenshots of the tab with sample data at 1280 and 390 wide: agent-logs/traffic-shots/. Fixed a date label overlap, the chart width, and the phone table, which now scrolls sideways.
+- Not done yet: the migration and the `track` function are not deployed to Supabase, and the admin function is not redeployed (all to be done at publish). The SQL was not run against the database. A dry run inside a rolled-back block was attempted twice, and both times the approval was cut off by a session restart. There is no traffic data until it is deployed; earlier visits were never recorded.

@@ -466,6 +466,13 @@ verify_jwt = false
 import_map = "./functions/membership/deno.json"
 entrypoint = "./functions/membership/index.ts"
 
+[functions.track]
+enabled = true
+# Page-load beacon for the admin Traffic tab. Called with the publishable key; no account.
+verify_jwt = false
+import_map = "./functions/track/deno.json"
+entrypoint = "./functions/track/index.ts"
+
 [functions.support]
 enabled = true
 # The browser sends the publishable key as the bearer, same as membership.
