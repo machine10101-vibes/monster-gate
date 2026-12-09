@@ -1583,3 +1583,20 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: those tests treat every entry in `ROCKS` as a placed rock with its own respawn time. Silver and gold deposits are never placed; World 1 turns a regrown rock into one, and the deposit keeps that rock's time. The forge test pins the category list, which now has Upgrade.
 - Retry reason: the tests' assumption no longer holds, but what they check still matters. Placed rocks are filtered with `!r.precious`. A new assertion checks that silver and gold have no time of their own, and the forge list now includes 'upgrade'.
 - Outcome: the three files pass (20/20); full suite 1730/1730.
+
+## 2026-12-09 UTC — Landing stuck on "Opening the Gate", then the old landing
+- Task: the landing loading screen seems stuck; remove the old landing. Iteration: 1.
+- Attempted approach: load the live site from the container to reproduce. Exact error: monstergate.online is not reachable from the container (proxy), so the published gh-pages build was served locally instead.
+- Exact error (reproduced): with an admin account remembered on the device, the tour frame `/play/?embed=tour` navigated to admin.html (`location.replace(adminHref())` at the top of src/main.js and again in startGame). The frame never sent mg-tour-ready or mg-tour-failed, so the landing's loader sat for TOUR_TIMEOUT_MS (100 s) and then fell back to the old poster/crystal hero.
+- Root cause: (1) the admin ledger redirect also ran inside the landing's tour frame; (2) load errors (`game.load().catch`) and WebGL failures never told the landing page; (3) the landing still had fallbacks to the old hero: the 100 s timeout, reduced motion, low-end devices (Brave can report few cores), saveData/2g, and the inline 8 s timer that lifted `tour-pending`.
+- Retry reason / outcome: fixed all three. The frame never redirects to the ledger and reports any failed start. The old hero (poster, crystal backdrop hero3d.js, gate link, visible copy) is removed. A failed or stalled tour is reloaded twice, then the Gate loader shows Try again / Enter the Gate.
+- Iteration 2 note: Pixel 7 probe `page.screenshot: Timeout 30000ms exceeded` while the tour rendered under swiftshader. Root cause: software WebGL in the container, not the page. Outcome: the desktop and admin runs confirm the live tour; the phone's failure path was confirmed.
+
+## 2026-12-09 UTC — Landing loader bar "still not progressing" after PR #549
+- Task: landing loading bar not progressing. Iteration: 2.
+- Exact observation (throttled 4 Mbit/s Chromium probe on the PR #549 build): the bar sat at 4% for ~15 s while the frame downloaded ~6 MB of game code plus the 1.8 MB intro clip it never shows. It then jumped in big steps with 5–10 s gaps, reached 100% about 8 s before the tour went live, and dropped back to 95%.
+- Root cause: (1) progress was only posted from Game.load(); (2) the tour frame still loaded and waited on the game's own intro clip; (3) the landing shares the frame's thread, so nothing on it moved while the world was being built; (4) world.build reports 1.0, then load() reports 0.95. Also, PR #549's 60 s stall watchdog could restart a slow phone mid-download.
+- Retry reason / outcome:
+  - The frame skips and aborts the intro clip, posts 0.08 as soon as the game code arrives, and sends each phase's text. World build is capped at 90%.
+  - On the landing, the bar creeps between milestones, never goes backwards, and has a compositor shine.
+  - The watchdog allows 120 s before the frame's first word and 90 s between later words.

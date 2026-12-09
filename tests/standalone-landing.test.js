@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ANON_KEY } from '../src/systems/progress.js';
 import { META_KEY } from '../src/systems/roster.js';
@@ -26,7 +26,7 @@ test('root is a standalone landing page; the game lives at /play/', () => {
   assert.doesNotMatch(landing, /src\/main\.js/);
   assert.doesNotMatch(landing, /id="btn-account-signin"/);
   assert.match(landing, /src="\/src\/site\/boot\.js"/);
-  assert.match(landing, /id="hero-gate-link"[^>]*href="\/play\/"/);
+  assert.match(landing, /id="btn-play-hero"[^>]*href="\/play\/"/);
   assert.match(landing, /id="join-signin" href="\/play\/\?signin=1"/);
   assert.doesNotMatch(landing.replace(/<a class="wallet-link" id="join-signin"[^>]*>/, ''), /signin=1/, 'only the Sign in link skips the title card');
   assert.match(landing, />Enter Monster Gate</);
@@ -85,7 +85,7 @@ test('root auth and debug deep links forward to /play/ with query and hash', () 
 
 test('landing never loads the game bundle, sockets, or hunt saves', () => {
   const boot = src('../src/site/boot.js');
-  const hero = src('../src/site/hero3d.js');
+  const hero = src('../src/site/tour.js');
   const wait = src('../src/site/signup.js');
   const landing = src('../index.html');
   assert.doesNotMatch(boot, /from ['"]\.\.\/main\.js['"]|from ['"]\.\.\/net\/mmo\.js['"]/);
@@ -97,15 +97,11 @@ test('landing never loads the game bundle, sockets, or hunt saves', () => {
   assert.match(wait, /\/functions\/v1\/signup/);
 });
 
-test('the giant interactive gate opens the real sign-in form', () => {
+test('the tour\'s Enter button opens the real sign-in form', () => {
   const landing = src('../index.html');
-  const hero = src('../src/site/hero3d.js');
   const game = src('../src/main.js');
-  assert.match(landing, /id="hero-gate-link"/);
-  assert.match(landing, /ENTER THE GATE/);
-  assert.match(hero, /function makeStoneGate\(\)/);
-  assert.match(hero, /ShaderMaterial/);
-  assert.match(hero, /portalMaterial\.uniforms\.uTime\.value = t/);
+  assert.doesNotMatch(landing, /id="hero-gate-link"|hero-poster|id="hero-canvas"/);
+  assert.equal(existsSync(new URL('../src/site/hero3d.js', import.meta.url)), false);
   assert.match(game, /params\.has\('signin'\)/);
   assert.match(game, /this\.openAccount\('signin'\)/);
   assert.match(game, /params\.delete\('signin'\)/);
@@ -218,15 +214,13 @@ test('PWA start_url is the game at /play/', () => {
   assert.match(manifest, /"scope": "\/"/);
 });
 
-test('reduced-motion landing stays on the poster and still exposes Play', () => {
+test('every visitor gets the tour: no poster landing, Play still exposed', () => {
   const boot = src('../src/site/boot.js');
   const landing = src('../index.html');
-  assert.match(boot, /shouldUsePoster/);
-  assert.match(boot, /prefersReducedMotion/);
-  assert.match(landing, /id="hero-stage"/);
-  assert.match(landing, /class="hero-stage is-poster"/);
+  assert.doesNotMatch(boot, /shouldUsePoster|prefersReducedMotion|isLowEndDevice|hero3d|clearPending/);
+  assert.match(landing, /<html lang="en" class="tour-pending">/);
+  assert.match(landing, /class="hero-stage" id="hero-stage"/);
   assert.match(landing, /id="btn-play-hero"[^>]*href="\/play\/"/);
-  assert.match(src('../src/site/hero3d.js'), /from 'three'/);
 });
 
 

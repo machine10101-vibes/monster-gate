@@ -3512,3 +3512,42 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - The forge Upgrade tab listed an iron sword and platebody. Upgrading the sword to +3 spent 3 silver bars and 1 gold bar and shows "+1.5% crit".
   - The smithy lists the silver and gold ores and bars. No page errors.
 - Server changed (server/world.js, content.js, protocol.js), so World 1 needs a Render deploy after merge.
+
+## 2026-12-09 UTC — Publish: admin resource spawn points + Deepwell ore (PR #547)
+- Owner: "Merge and publish".
+- Merged `origin/main` (20 commits) into the branch. Only the agent logs conflicted, and both sides were kept. On the merged code: `npm test` 1734/1734, `cd server && npm test` 206/206, build ok, smoke ok, quest-check exit 0.
+- PR #547 was merged into main as e4cb4f1a. GitHub checks on it: `verify` and `build-and-publish` passed. `Supabase Preview` failed with "Remote migration versions not found in local migrations directory"; it fails the same way on the earlier main commits 522a0f1c, 9f5e83a3 and cd7536ea, so it was already failing and is not from this change.
+- Supabase `admin` edge function redeployed as version 21 (verify_jwt false, as before), from the repo files at e4cb4f1a, through the Supabase connector. Before the deploy, the live version 20 matched the repo except for the new resource code in `_shared/statBounds.js` and one comment in `_shared/subscriptions.js`. After the deploy, all 9 live files were downloaded and compared byte-for-byte with the repo: all match. The function answers its preflight (204) and turns away a request with no key (MISSING_CREDENTIALS), so it boots.
+- World 1: deploy dep-dccmgiom7kps739c7lbg for e4cb4f1a is live: /healthz {"ok":true,"build":"e4cb4f1ac6da"}. This also puts the three new Deepwell rocks (ore_iron_48, ore_coal_49, ore_mithril_50) on World 1.
+
+## 2026-12-09 UTC — Landing: stuck loader fixed, old landing removed
+- Owner: "The landing page loading screen seems to be stuck… fix it then merge if need be and publish it", then "there should only be the new landing as an option" (with a photo of the old hero).
+- Cause: on a device that remembers an admin sign-in, the tour frame was sent to the admin ledger, so the landing waited 100 s and then showed the old hero. Details in failures.md.
+- Changes:
+  - src/main.js: inside the tour frame (`Showcase.embedded()`), skip the ledger redirect. Post `mg-tour-failed` on a load error, a WebGL failure and a dead GL at boot.
+  - src/site/tour.js: no timeout fallback. A stall (60 s without progress or ready) or a failure reloads the frame, at most twice. After that, the Gate loader shows "The Gate is not opening" with Try again and Enter the Gate (/play/). `canShowTour` and `clearPending` are removed.
+  - src/site/boot.js: every visitor gets the tour; the poster, startGate and hero3d paths are removed. src/site/hero3d.js deleted.
+  - index.html: `<html class="tour-pending">` from the first byte; the inline 8 s timer is removed; the poster, canvas, vignette and gate link markup are removed. The hero copy is kept for search engines and screen readers only.
+- Verification:
+  - `npm test` (full run 1734/1735 before the admin-gate test update; the 3 affected files 38/38 after); `cd server && npm test` 206/206; `npm run build` ok; `node server/scripts/smoke.mjs` ok; `node tests/quest-check.mjs` exit 0.
+  - Chromium on the built dist:
+    - desktop: tour live by 25 s, no poster;
+    - admin session seeded: the frame stays on /play/?embed=tour and the tour goes live (before the fix it went to admin.html);
+    - forced failure (/play/ posts mg-tour-failed): try=1 and try=2 reloads, then the stuck loader with both buttons, no poster.
+    - Pixel 7 forced failure: stuck loader with both buttons, no poster (screenshot checked).
+    - Pixel 7 normal run: the screenshot timed out at 30 s while the tour rendered in swiftshader (a known container limit), so the phone's live tour was not confirmed here.
+  - Full `npm test` after the test updates: 1735/1735.
+
+## 2026-12-09 UTC — Landing loader bar keeps moving (follow-up to PR #549)
+- Owner: "The landing page loading bar is still not progressing". Cause in failures.md.
+- Changes:
+  - play/index.html: in the tour frame, the intro clip's source is removed and its download aborted.
+  - src/main.js: in the tour frame the loading screen is skipped (no wait for the clip); the frame posts 0.08 when the code arrives; progress messages carry the phase text; world build is capped at 0.9.
+  - src/site/tour.js: a creeping fill that never goes backwards; the phase text is shown; the watchdog is 120 s for the first word and 90 s after.
+  - src/site/site.css: a compositor shine on the bar; a shorter width transition.
+- Verification:
+  - `npm test` 1737/1737 (after the mg-boot assertion update; the 3 landing/boot files 56/56 after the CSS tweak); `cd server && npm test` 206/206; `npm run build` ok; smoke ok; quest-check exit 0.
+  - Throttled Chromium probe (4 Mbit/s, 150 ms latency) on dist:
+    - bar at 8 → 15% while downloading;
+    - then "Shaping the land" … "Painting the final touches" 85%, "Waking the villagers" 95%, ready at 52 s;
+    - no 100% before ready, never backwards, and the intro clip request was aborted.

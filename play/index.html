@@ -265,6 +265,19 @@
             >
               <source src="../brand/loading.mp4?v=5c1c7f140a3c" type="video/mp4" />
             </video>
+            <script>
+              // In the landing's tour frame this loading screen is never seen: drop the intro clip's download.
+              (function () {
+                if (!/[?&]embed=tour(&|$)/.test(location.search) || window.parent === window) return;
+                var v = document.getElementById('load-video');
+                if (!v) return;
+                v.removeAttribute('autoplay');
+                v.preload = 'none';
+                var src = v.querySelector('source');
+                if (src) src.remove();
+                try { v.load(); } catch (e) { /* nothing to abort */ }
+              })();
+            </script>
             <canvas id="load-key" class="load-key" width="672" height="448" aria-hidden="true"></canvas>
             <canvas id="load-freeze" class="load-freeze" width="672" height="448" aria-hidden="true"></canvas>
           </div>
