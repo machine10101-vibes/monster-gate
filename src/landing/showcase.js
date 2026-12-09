@@ -411,6 +411,8 @@ export class Showcase {
       this.hold = 0;
       this.user.yaw = 0;
       this.user.pitch = 0;
+      this.dodge = 0;
+      this.dodgeWant = 0;
       this.target = to;
       // A cut arrives a little wide and settles in.
       if (far || this.reduced || !this.cam) this.cam = { ...to, dist: to.dist * (this.reduced ? 1 : 1.3) };
@@ -1729,8 +1731,9 @@ export class Showcase {
     c.dist = lerp(c.dist, t.dist, Math.min(1, step * 1.4));
     c.yaw += angDiff(c.yaw, t.yaw) * k;
     const sway = this.reduced ? 0 : Math.sin(this.clock * 0.22) * (s.cam.sway ?? 0.22) + (s.cam.spin ? this.clock * s.cam.spin : 0);
-    const yaw = c.yaw + sway + this.user.yaw;
     const pitch = clamp(c.pitch + this.user.pitch, 0.06, 1.35);
+    // Never look through a tree or a wall: the view swings round whatever comes between it and the scene.
+    const yaw = c.yaw + sway + this.user.yaw + this.dodgeYaw(c, c.yaw + sway + this.user.yaw, pitch, step);
     const cx = c.x + Math.sin(yaw) * Math.cos(pitch) * c.dist;
     const cz = c.z + Math.cos(yaw) * Math.cos(pitch) * c.dist;
     let cy = c.y + Math.sin(pitch) * c.dist;
@@ -1777,6 +1780,48 @@ export class Showcase {
     }
     this.placeBars(step);
     this.placeMarker();
+  }
+
+  /** True when nothing solid (a tree, a rock, a building) stands on the camera's line to the scene. */
+  viewClear(c, yaw, pitch, lift) {
+    const w = this.game.world;
+    const ch = Math.cos(pitch);
+    const sh = Math.sin(pitch);
+    const pan = this.narrow ? 0 : c.dist * 0.16;
+    const ox = c.x - Math.cos(yaw) * pan;
+    const oz = c.z + Math.sin(yaw) * pan;
+    for (let r = 2.5; r <= c.dist + 1.5; r += 1) {
+      // High enough, the line is over the canopies and the roofs.
+      if (lift + sh * r > 9) break;
+      if (!w.free(ox + Math.sin(yaw) * ch * r, oz + Math.cos(yaw) * ch * r, 0.9)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * How far to swing the view aside (radians, eased) so that it does not pass through a tree's leaves or a
+   * building as it sways or follows a fight: from inside one the whole screen goes dark.
+   */
+  dodgeYaw(c, yaw, pitch, dt) {
+    const w = this.game.world;
+    if (this.arenaShown || typeof w.free !== 'function') return 0;
+    const lift = c.y - this.ground(c.x, c.z);
+    let want = this.dodgeWant || 0;
+    if (this.viewClear(c, yaw, pitch, lift)) want = 0;
+    else if (!want || !this.viewClear(c, yaw + want, pitch, lift)) {
+      want = 0;
+      for (let i = 1; i <= 16; i++) {
+        const off = Math.ceil(i / 2) * 0.14 * (i % 2 ? 1 : -1);
+        if (this.viewClear(c, yaw + off, pitch, lift)) {
+          want = off;
+          break;
+        }
+      }
+    }
+    this.dodgeWant = want;
+    const cur = this.dodge || 0;
+    this.dodge = cur + (want - cur) * Math.min(1, dt * (want ? 6 : 1.2));
+    return this.dodge;
   }
 
   /** Health bars over figures that are in a fight. */
