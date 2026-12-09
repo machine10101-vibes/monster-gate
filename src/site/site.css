@@ -467,7 +467,10 @@ html.tour-pending .hero-tour-load { top: 82%; padding: 14px 18px; background: rg
 
 /*
  * The giant Gate behind the loader (index.html .hero-loadgate): a render of the game's own Gate, straight on,
- * with nothing but black around it. It is lit only by its own red pulse: between pulses the screen is black.
+ * with nothing but black around it. The Gate itself holds still. A red light behind it pulses: as it rises the
+ * Gate's outline shows against it and the shadow over the stone lifts, so the Gate is seen at the light's peak
+ * and lost in the dark between. The whirlpool in the opening (the game's rift shader, rendered flat) turns all
+ * the time, two layers against each other as in the game, and is lit with the rest.
  */
 .hero-loadgate { display: none; }
 html.tour-pending .hero-loadgate {
@@ -489,32 +492,61 @@ html.tour-pending .hero.has-tour .hero-loadgate { opacity: 0; }
   width: min(96dvh, 128vw);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  opacity: 0;
-  animation: lg-pulse 3.4s ease-in-out infinite;
+  isolation: isolate;
 }
-.hero-loadgate-art img { display: block; width: 100%; height: 100%; }
-/* The pulse is red: the Gate's own colours are steeped in it, and its light spills a little past the stone. */
-.hero-loadgate-art::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: #ff2412;
-  mix-blend-mode: multiply;
-  opacity: 0.55;
-}
-.hero-loadgate-glow {
-  position: absolute;
+.hero-loadgate-art > * { position: absolute; }
+.hero-loadgate-stone { inset: 0; display: block; width: 100%; height: 100%; }
+/* The light behind the Gate. */
+.hero-loadgate-light {
   left: 50%;
-  top: 54%;
-  width: 124%;
+  top: 48%;
+  width: 150%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  background: radial-gradient(closest-side, rgba(255, 60, 36, 0.6), rgba(200, 20, 16, 0.24) 46%, transparent 72%);
-  mix-blend-mode: screen;
+  background: radial-gradient(closest-side, rgba(255, 70, 40, 0.95), rgba(230, 32, 20, 0.7) 34%, rgba(150, 10, 10, 0.28) 58%, transparent 74%);
+  opacity: 0;
+  animation: lg-light 3.4s ease-in-out infinite;
 }
-@keyframes lg-pulse { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+/* Darkness over the stone (shaped by the Gate image), lifted as the light peaks. */
+.hero-loadgate-shade {
+  inset: 0;
+  background: #000;
+  -webkit-mask: url('/site/gate-shade.png') center / 100% 100% no-repeat;
+  mask: url('/site/gate-shade.png') center / 100% 100% no-repeat;
+  animation: lg-shade 3.4s ease-in-out infinite;
+}
+/* The whirlpool: only inside the arch opening. */
+.hero-loadgate-rift {
+  inset: 0;
+  overflow: hidden;
+  -webkit-mask: url('/site/gate-opening.png') center / 100% 100% no-repeat;
+  mask: url('/site/gate-opening.png') center / 100% 100% no-repeat;
+  opacity: 0;
+  animation: lg-light 3.4s ease-in-out infinite;
+}
+.hero-loadgate-swirl {
+  position: absolute;
+  left: 49.785%;
+  top: 55.763%;
+  width: 84.611%;
+  height: auto;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  animation: lg-spin 7s linear infinite reverse;
+}
+.hero-loadgate-swirl.back {
+  opacity: 0.55;
+  mix-blend-mode: screen;
+  animation: lg-spin 9s linear infinite;
+}
+@keyframes lg-light { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes lg-shade { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
+@keyframes lg-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) {
-  .hero-loadgate-art { animation: none; opacity: 0.8; }
+  .hero-loadgate-light, .hero-loadgate-rift { animation: none; opacity: 0.8; }
+  .hero-loadgate-shade { animation: none; opacity: 0.3; }
+  .hero-loadgate-swirl, .hero-loadgate-swirl.back { animation: none; }
 }
 
 .hero-tour-load {

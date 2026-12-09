@@ -149,23 +149,37 @@ test('the tour camera never looks through a tree or a wall', () => {
   assert.match(tour, /if \(!w\.free\(ox \+ Math\.sin\(yaw\) \* ch \* r, oz \+ Math\.cos\(yaw\) \* ch \* r, 0\.9\)\) return false;/);
 });
 
-test('while the tour loads, the game\'s own Gate shows on black only as its red light pulses', async () => {
+test('while the tour loads, the Gate holds still on black, lit by a red light pulsing behind it, its whirlpool turning', async () => {
   const page = read('index.html');
   const siteCss = read('src/site/site.css');
   const { statSync } = await import('node:fs');
-  assert.match(page, /class="hero-loadgate" aria-hidden="true">\s*<div class="hero-loadgate-art">\s*<img src="\.\/site\/gate-loading\.webp"/);
-  assert.match(page, /<i class="hero-loadgate-glow"><\/i>/);
-  const size = statSync(new URL('../public/site/gate-loading.webp', import.meta.url)).size;
-  assert.ok(size > 60000 && size < 200000, `gate image is ${size} bytes`);
-  assert.match(page, /gate-loading\.webp" width="2000" height="2000"/);
+  const bytes = (f) => statSync(new URL(`../public/site/${f}`, import.meta.url)).size;
+  // Light behind, still stone, a shade over the stone, and the whirlpool in the opening.
+  assert.match(page, /class="hero-loadgate" aria-hidden="true">\s*<div class="hero-loadgate-art">\s*<i class="hero-loadgate-light"><\/i>\s*<img class="hero-loadgate-stone" src="\.\/site\/gate-loading\.webp" width="2000" height="2000"[^>]*>\s*<i class="hero-loadgate-shade"><\/i>\s*<div class="hero-loadgate-rift">\s*<img class="hero-loadgate-swirl" src="\.\/site\/gate-rift-1\.webp"[^>]*>\s*<img class="hero-loadgate-swirl back" src="\.\/site\/gate-rift-2\.webp"/);
+  assert.ok(bytes('gate-loading.webp') > 60000 && bytes('gate-loading.webp') < 200000, `gate image is ${bytes('gate-loading.webp')} bytes`);
+  for (const f of ['gate-rift-1.webp', 'gate-rift-2.webp', 'gate-shade.png', 'gate-opening.png']) {
+    assert.ok(bytes(f) > 2000 && bytes(f) < 60000, `${f} is ${bytes(f)} bytes`);
+  }
   // Hidden unless the tour is pending, from first paint and in the stylesheet.
   assert.match(page, /\.hero-loadgate\{display:none\}/);
   assert.match(siteCss, /\.hero-loadgate \{ display: none; \}\s*html\.tour-pending \.hero-loadgate \{\s*display: block;/);
-  // Black between pulses: the Gate itself fades from nothing and back, under a red wash.
   assert.match(siteCss, /html\.tour-pending \.hero-loadgate \{[\s\S]*?background: #000;/);
-  assert.match(siteCss, /\.hero-loadgate-art \{[\s\S]*?opacity: 0;\s*animation: lg-pulse 3\.4s ease-in-out infinite;/);
-  assert.match(siteCss, /@keyframes lg-pulse \{ 0%, 100% \{ opacity: 0; \} 50% \{ opacity: 1; \} \}/);
-  assert.match(siteCss, /background: #ff2412;\s*mix-blend-mode: multiply;/);
+  // The Gate itself never pulses: no animation on the art or the stone.
+  const rule = (sel) => siteCss.match(new RegExp(`\\n${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`))?.[1] ?? '';
+  assert.doesNotMatch(rule('.hero-loadgate-art'), /animation/);
+  assert.doesNotMatch(rule('.hero-loadgate-stone'), /animation/);
+  assert.doesNotMatch(siteCss, /lg-pulse|hero-loadgate-glow/);
+  // The light pulses; the shade lifts in step, so the Gate shows at the peak and is black at the trough.
+  assert.match(rule('.hero-loadgate-light'), /radial-gradient[\s\S]*animation: lg-light 3\.4s ease-in-out infinite;/);
+  assert.match(rule('.hero-loadgate-shade'), /background: #000;[\s\S]*mask: url\('\/site\/gate-shade\.png'\)[\s\S]*animation: lg-shade 3\.4s ease-in-out infinite;/);
+  assert.match(rule('.hero-loadgate-rift'), /mask: url\('\/site\/gate-opening\.png'\)[\s\S]*animation: lg-light 3\.4s ease-in-out infinite;/);
+  assert.match(siteCss, /@keyframes lg-light \{ 0%, 100% \{ opacity: 0; \} 50% \{ opacity: 1; \} \}/);
+  assert.match(siteCss, /@keyframes lg-shade \{ 0%, 100% \{ opacity: 1; \} 50% \{ opacity: 0\.15; \} \}/);
+  // The whirlpool spins continuously, two layers in opposite directions.
+  assert.match(siteCss, /@keyframes lg-spin \{ from \{ rotate: 0deg; \} to \{ rotate: 360deg; \} \}/);
+  assert.match(rule('.hero-loadgate-swirl'), /animation: lg-spin 7s linear infinite reverse;/);
+  assert.match(rule('.hero-loadgate-swirl.back'), /animation: lg-spin 9s linear infinite;/);
+  assert.match(siteCss, /prefers-reduced-motion: reduce\) \{\s*\.hero-loadgate-light, \.hero-loadgate-rift \{ animation: none;/);
   assert.match(siteCss, /html\.tour-pending \.hero\.has-tour \.hero-loadgate \{ opacity: 0; \}/);
 });
 
