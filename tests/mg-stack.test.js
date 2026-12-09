@@ -5,9 +5,11 @@ import { GOODS_ORDER } from '../src/data/gathering.js';
 import { Progress, BAG_SLOTS, CARVING_XP_PER_SKILL, STORAGE_SLOTS } from '../src/systems/progress.js';
 import {
   MAX_STACK,
+  RESOURCE_STACK,
   bagSlotsFrom,
   roomForCount,
   splitStacks,
+  stackMaxOf,
   stackSlots,
   storageVisual,
   STORAGE_MAX_STACK,
@@ -28,11 +30,22 @@ function hunt(over = {}) {
   return p;
 }
 
-test('45 of one item splits into 20/20/5 and uses three slots', () => {
+test('45 of a stackable good splits into 20/20/5 and uses three slots', () => {
   assert.equal(MAX_STACK, 20);
   assert.deepEqual(splitStacks(45), [20, 20, 5]);
   assert.equal(stackSlots(45), 3);
-  assert.equal(bagSlotsFrom({ goods: { copper_ore: 45 } }), 3);
+  assert.equal(bagSlotsFrom({ goods: { iron_bar: 45 } }), 3);
+});
+
+test('logs, fish and mined ore take one bag slot each', () => {
+  assert.equal(RESOURCE_STACK, 1);
+  for (const id of ['copper_ore', 'coal', 'iron_ore', 'birch_logs', 'shrimp', 'cooked_shrimp', 'burnt_shrimp']) {
+    assert.equal(stackMaxOf(id), 1, id);
+  }
+  assert.equal(stackMaxOf('iron_bar'), MAX_STACK);
+  assert.equal(stackMaxOf('feather'), MAX_STACK);
+  assert.equal(bagSlotsFrom({ goods: { copper_ore: 45, birch_logs: 3, shrimp: 2 } }), 50);
+  assert.deepEqual(splitStacks(4, stackMaxOf('birch_logs')), [1, 1, 1, 1]);
 });
 
 test('slot math is ceil(total/20) per stackable item, plus one per gear', () => {
@@ -41,7 +54,7 @@ test('slot math is ceil(total/20) per stackable item, plus one per gear', () => 
   assert.equal(stackSlots(20), 1);
   assert.equal(stackSlots(21), 2);
   assert.equal(bagSlotsFrom({
-    goods: { copper_ore: 45, tin_ore: 1 },
+    goods: { iron_bar: 45, copper_ore: 1 },
     materials: { budgescale: 20 },
     crafted: { orcblade: true, knife: true },
   }), 3 + 1 + 1 + 1);
@@ -58,12 +71,13 @@ test('room fills the partial stack before taking another slot', () => {
 test('the hunt save keeps one total per item, with no count cap', () => {
   const p = hunt({ goods: { copper_ore: 5000 } });
   assert.equal(p.good('copper_ore'), 5000);
-  assert.equal(p.bagSlotsUsed(), 250);
-  assert.equal(p.addGood('tin_ore', 1), 0);
+  assert.equal(p.bagSlotsUsed(), 5000);
+  assert.equal(p.addGood('shrimp', 1), 0);
   assert.equal(p.addGood('copper_ore', 1), 0);
-  p.data.goods.copper_ore = 4999;
-  assert.equal(p.addGood('copper_ore', 2), 1);
-  assert.equal(p.good('copper_ore'), 5000);
+  const bars = hunt({ goods: { iron_bar: 4999 } });
+  assert.equal(bars.bagSlotsUsed(), 250);
+  assert.equal(bars.addGood('iron_bar', 2), 1);
+  assert.equal(bars.good('iron_bar'), 5000);
 });
 
 test('a full 40-slot bag rejects new stacks and leftover harvest', () => {
@@ -74,12 +88,12 @@ test('a full 40-slot bag rejects new stacks and leftover harvest', () => {
   const p = hunt({ goods });
   assert.equal(p.bagSlotsUsed(), BAG_SLOTS);
   assert.equal(p.addGood(GOODS_ORDER[BAG_SLOTS], 1), 0);
-  assert.equal(p.roomFor('good', ids[0]), 19);
-  assert.equal(p.addGood(ids[0], 100), 19);
-  assert.equal(p.good(ids[0]), 20);
+  assert.equal(p.roomFor('good', ids[0]), 0, 'ore already fills its only bag slot');
+  assert.equal(p.addGood(ids[0], 100), 0);
+  assert.equal(p.good(ids[0]), 1);
   assert.equal(p.grantFound('orcblade'), false);
 
-  const stuffed = hunt({ goods: Object.fromEntries(ids.map((id) => [id, 20])) });
+  const stuffed = hunt({ goods: { feather: 20, iron_bar: 20 * (BAG_SLOTS - 1) } });
   assert.equal(stuffed.bagSlotsUsed(), BAG_SLOTS);
   const drops = stuffed.harvest('chicken');
   assert.equal(drops.got.length, 0);
@@ -113,6 +127,10 @@ test('storage has up to ten 100-slot tabs and 99-item stacks, separate from the 
   const cells = storageVisual(p.data.storage, STORAGE_SLOTS).filter(Boolean);
   assert.deepEqual(cells.map((c) => c.n), [45]);
   assert.equal(p.data.storage.filter(Boolean).length, 1);
+  assert.equal(p.putStorage('good', 'birch_logs', 99), true);
+  assert.equal(p.putStorage('good', 'shrimp', 99), true);
+  assert.equal(p.storageUsed(), 3);
+  assert.deepEqual(p.data.storage.filter(Boolean).map((s) => s.n), [45, 99, 99]);
 
   const larger = hunt();
   assert.equal(larger.putStorage('good', 'copper_ore', 160), true);

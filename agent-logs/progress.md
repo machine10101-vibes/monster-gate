@@ -1,5 +1,12 @@
 # Development loop progress
 
+## 2026-12-09 UTC — Logs, fish and ore: one per bag slot, 99 in the vault
+
+- Chopped logs, fish (raw, cooked and burnt) and mined ore, including coal, take one bag slot each. Arrows stay at 99. Bars, shafts, feathers, bones, potions and monster parts stay at 20 in the bag.
+- The storage vault already stacked every gathered good to 99. Depositing these resources still merges them up to 99 per vault slot. Withdrawing stops at free bag slots, one resource each.
+- Verification: `npm test` **1702/1702**, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move + chat, `/healthz`). Not checked in a signed-in browser session. Not deployed.
+- Critic: the latest failures are test greps that miss copy after it moves to another file. No third repeat of that on this task, so no rule change.
+
 ## 2026-12-09 UTC — Published "Enter the Gate" → title card (#537)
 
 - Owner approved "Publish". PR #537 squash-merged to `main` as `789cec2f` after `test-and-build`, `verify` and `verify-xp-persistence` passed.

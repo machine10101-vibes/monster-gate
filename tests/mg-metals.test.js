@@ -281,35 +281,18 @@ test('smelt and forge respect smithing gates and consume the recipe', () => {
   assert.equal(pr.good('steel_bar'), 11);
 });
 
-test('a full bag still smelts: the ore it uses up frees the slots its bars need (user report: button greyed with ore)', () => {
-  // A full bag: 100 copper bars fill five 20-stacks exactly, 35 copper ore two more, other goods the rest.
-  const goods = { copper_ore: 35, copper_bar: 100, iron_ore: 118 };
-  const pr = freshProgress({ goods, xp: { smithing: xpForLevel(15) } });
-  const fill = ['bones', 'birch_logs', 'shrimp', 'trout', 'tuna', 'feather', 'cooked_shrimp', 'stingray'].filter((id) => GOODS[id]);
-  for (const id of fill) {
-    if (pr.bagSlotsUsed() >= 40) break;
-    pr.data.goods[id] = Math.min(20 * (40 - pr.bagSlotsUsed()), 20);
-  }
-  while (pr.bagSlotsUsed() < 40) pr.data.goods[fill[0]] = (pr.data.goods[fill[0]] || 0) + 20;
+test('a full bag of ore still smelts: each ore is one slot and the bars pack into fewer', () => {
+  const pr = freshProgress({ goods: { copper_ore: 40 }, xp: { smithing: xpForLevel(15) } });
   assert.equal(pr.bagSlotsUsed(), 40);
-  assert.equal(pr.smeltFits('copper', 1), false, 'one bar alone needs a sixth bar slot while the ore keeps its two');
-  assert.equal(pr.smeltCan('copper'), 35, 'the whole stack fits: its ore slots empty as the bars fill new ones');
+  assert.equal(pr.smeltFits('copper', 1), true, 'the ore slot it frees holds the bar');
+  assert.equal(pr.smeltCan('copper'), 40);
   assert.equal(pr.smeltLocked('copper'), '');
-  // A running batch goes bar by bar; nothing is lost on the way and the bag ends no fuller than it started.
   let done = 0;
-  for (let i = 0; i < 35; i++) if (pr.smelt('copper', false, 35 - done)) done += 1;
-  assert.equal(done, 35);
+  for (let i = 0; i < 40; i++) if (pr.smelt('copper', false, 40 - done)) done += 1;
+  assert.equal(done, 40);
   assert.equal(pr.good('copper_ore'), 0);
-  assert.equal(pr.good('copper_bar'), 135);
-  assert.ok(pr.bagSlotsUsed() <= 40);
-  // A single bar with no batch behind it still obeys the bag.
-  pr.data.goods.copper_ore = 5;
-  pr.data.goods.copper_bar = 140;
-  const used = pr.bagSlotsUsed();
-  if (used >= 40) {
-    assert.equal(pr.smelt('copper'), 0);
-    assert.equal(pr.good('copper_ore'), 5, 'a refused smelt uses no ore');
-  }
+  assert.equal(pr.good('copper_bar'), 40);
+  assert.equal(pr.bagSlotsUsed(), 2);
 });
 
 test('the smithy names a full bag instead of asking for ore, and runs Smelt all as one batch', () => {
