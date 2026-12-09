@@ -29,7 +29,6 @@ export const AUTO_ADVANCE_S = 16;
 export const IDLE_RESUME_S = 24;
 const FAR_CUT = 160;
 const SKY_DEFAULT_HOUR = 10.2;
-const SEEN_KEY = 'mg-tour-seen';
 
 const full = (set, extra = {}) => ({ helm: set, chest: set, arms: set, legs: set, boots: set, ...extra });
 
@@ -87,17 +86,17 @@ export class Showcase {
     this.seq = 0;
     this.reduced = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     this.bound = false;
-    // The login card's way back to the tour works whether or not the tour greeted this visit.
-    doc?.getElementById('title-tour')?.addEventListener('click', () => {
-      if (this.game.started || this.game.charSelect?.active || this.game.world?.realm !== 'over') return;
-      safeSession()?.removeItem?.(SEEN_KEY);
-      if (this.open(0)) doc.getElementById('title')?.classList.add('hidden');
-    });
   }
 
-  /** Whether the tour should greet this visit (see shouldShowShowcase). */
-  static wanted(loc = globalThis.location, store = safeSession()) {
-    return shouldShowShowcase({ search: loc?.search || '', hash: loc?.hash || '', seen: store?.getItem?.(SEEN_KEY) === '1' });
+  /** True inside the landing page's frame (/play/?embed=tour): the tour is the site's hero there. */
+  static embedded(loc = globalThis.location, win = globalThis.window) {
+    const q = new URLSearchParams(String(loc?.search || '').replace(/^\?/, ''));
+    return q.get('embed') === 'tour' && !!win && win.parent !== win;
+  }
+
+  /** Whether the tour opens on this load (see shouldShowShowcase). */
+  static wanted(loc = globalThis.location) {
+    return shouldShowShowcase({ search: loc?.search || '', embedded: Showcase.embedded(loc) });
   }
 
   get lite() {
@@ -112,6 +111,15 @@ export class Showcase {
     this.doc.body.classList.add('mg-showcase');
     this.root.hidden = false;
     this.root.classList.remove('hidden');
+    this.embedded = Showcase.embedded();
+    if (this.embedded) {
+      this.doc.body.classList.add('mg-embed');
+      try { window.parent.postMessage({ type: 'mg-tour-ready' }, location.origin); } catch { /* standalone */ }
+      window.addEventListener('message', (e) => {
+        if (e.origin !== location.origin || e.data?.type !== 'mg-tour-visible') return;
+        this.game.embedPaused = !e.data.visible;
+      });
+    }
     this.prevPlayerVisible = this.game.player?.obj?.visible;
     if (this.game.player?.obj) this.game.player.obj.visible = false;
     const fromUrl = sceneIndex(new URLSearchParams(globalThis.location?.search || '').get('scene'));
@@ -121,7 +129,7 @@ export class Showcase {
   }
 
   /** Leave the tour for the login card (or because a hunt or the character screen took over). */
-  close(remember = true) {
+  close() {
     if (!this.active) return;
     this.active = false;
     this.clearStage();
@@ -133,11 +141,19 @@ export class Showcase {
     try {
       this.game.sky?.setHour?.(SKY_DEFAULT_HOUR);
     } catch { /* the sky keeps its hour */ }
-    if (remember) safeSession()?.setItem?.(SEEN_KEY, '1');
   }
 
   enterLogin() {
-    this.close(true);
+    if (this.embedded) {
+      // On the landing page the tour is the hero: Enter leaves for the game's sign-in form.
+      try {
+        window.top.location.assign('/play/?signin=1');
+      } catch {
+        window.location.assign('/play/?signin=1');
+      }
+      return;
+    }
+    this.close();
     const title = this.doc.getElementById('title');
     if (title && !this.game.started && !this.game.charSelect?.active) title.classList.remove('hidden');
     this.doc.getElementById('btn-play')?.focus?.({ preventScroll: true });
@@ -204,7 +220,9 @@ export class Showcase {
 
     // The wheel turns the page: each notch of scroll is the next or the previous scene.
     let wheelAt = 0;
+    // (Not in the landing page's frame: there the wheel scrolls the page.)
     this.root.addEventListener('wheel', (e) => {
+      if (this.embedded) return;
       e.preventDefault();
       e.stopPropagation();
       const now = performance.now();
@@ -1022,10 +1040,3 @@ function arenaSpot(world) {
   return { x: TOWN.x, z: TOWN.z };
 }
 
-function safeSession() {
-  try {
-    return globalThis.sessionStorage || null;
-  } catch {
-    return null;
-  }
-}

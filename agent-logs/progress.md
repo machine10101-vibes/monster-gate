@@ -1,5 +1,14 @@
 # Development loop progress
 
+## 2026-12-08 UTC — Standalone landing at /; game at /play/
+
+- Owner order (Brandon via MG Chief): the live site root must be a whole separate landing page, not a portal ring on the game title screen. Branch `cursor/standalone-landing-1dc7` off `main` (`ad74986a`). Do not touch #500 / `cursor/world-queue-1dc7` (still `1be14426`), `server/`, `mmo.js`, Supabase, saves, inventory, storage keys, auth, or Gate Pass logic.
+- Vite multi-page: `index.html` = landing (`src/site/boot.js` ~7 KB gzip 3 KB). `play/index.html` = existing game (`src/main.js`). `version.json` stays at site root. Asset paths from `/play/` use `../brand/` and `/version.json`.
+- Landing: approved copy (headline A, countdown 12:00 AM PT Jan 1 2027 = `2027-01-01T08:00:00.000Z`), hero three.js portal with poster fallback (`public/site/hellspire.jpg` + reduced-motion / low-end), waitlist client stub with TODO, Play → `/play/`. No game bundle, no WebSocket. Privacy/Terms remain `hidden`. No support email.
+- Root deep links (`#access_token`, `type=recovery`, `?code=`, debug/photo/world/mmo, `#mgimport=`) forward to `/play/` preserving query+hash. `?ref=` stays on `/` and stamps the existing `mg-referral-code` key. `/reset-password/` unchanged (`PASSWORD_RESET_REDIRECT_URL` still `https://monstergate.online/reset-password`). `gameHref()` is `/play/`. Manifest `start_url` is `/play/`.
+- Saves: `ANON_KEY` / `META_KEY` unchanged; same origin so `/` and `/play/` share localStorage. Verified by unit test.
+- Verification: `npm test` **1661/1661**, `env -u VITE_BASE npm run build` ok (`dist/index.html` 11 KB landing, `dist/play/index.html` game, `dist/version.json` present). Owner pre-approved merge; Pages deploy follows.
+
 ## 2026-12-08 UTC — D23 tester extras (poster, fold, no socket)
 
 - Branch `cursor/landing-portal-1dc7` / PR #503. Do not merge.
@@ -3023,3 +3032,53 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Failures this task: none that needed a retry of approach; staging fixes were iterations on screenshots (camera inside a tree, crops and a villager in front of figures, Colosseum hidden until its group is shown, phone caption overflowing).
 - Not checked: frame rate on real hardware (software GL here runs 1.5-4.5 fps, the same order as the title flyover), and landscape phones.
 - Not published. Pushed to `ccr-d039e19a-ie5asf` only.
+
+## 2026-12-08 UTC — HARD STOP #500; landing portal ring + remove preview + Pages HTTPS
+
+- Owner: no further commits or pushes to `cursor/world-queue-1dc7` (PR #500). Leave at current head.
+- #500 head confirmed unchanged: `1be144260d41121d3853b022f585ce96443b1a99`.
+- Portal ring (#508) and remove preview (#509) authorized to merge; do not merge #500, #505, #510.
+
+### 1. Portal ring (#508, merged `beb71c5a`)
+- Root cause: live `#title` starts `.hidden` during hunt boot; canvas sized 1×1 and stretched over the CSS ring. Preview showed `#title` immediately.
+- Fix: wait for `#title` to leave `.hidden`; `sizeCanvas` refuses boxes under 8px.
+
+### 2. Remove public `/landing-portal-preview/` (`cursor/remove-portal-preview-1dc7`)
+- Root cause: Vite extra HTML input emitted `dist/landing-portal-preview/`; Pages copied all of `dist/`.
+- Change: drop the extra rollup input, delete the preview folder, fail the Pages job if that path is present.
+
+### 3. Pages HTTPS (report only; no settings change)
+- `cname=monstergate.online`, `https_enforced=false`, `https_certificate.state=approved`, `protected_domain_state=null`, `build_type=legacy`, `source={branch:gh-pages,path:/}`.
+- Repo `public/CNAME` is `monstergate.online`. Fix is enabling Enforce HTTPS in Pages settings (owner).
+
+## 2026-12-08 — Interactive beta landing page
+
+- Rebased onto the current standalone landing architecture merged in #511. The site root remains the lightweight beta page and the game remains at `/play/`.
+- Upgraded the live three.js hero from a bare portal ring to a giant detailed Monster Gate: segmented stone pillars and arch, glowing runes, horned crown, claws, rubble footing, animated braziers, layered metal trim, and a shader-driven swirling inner portal.
+- The gate keeps the existing pointer, touch, and device-tilt parallax. Mobile still uses the lower particle and pixel-density budgets, and reduced-motion / low-end devices retain the poster fallback.
+- Added a large keyboard- and touch-accessible hit area directly over the inner portal with `ENTER THE GATE` copy.
+- Clicking the inner portal or the hero CTA opens `/play/?signin=1`. The game consumes that one-shot route after loading and opens the existing email sign-in form directly. Signed-in hunters continue through the existing account/character flow.
+- Kept the countdown, approved beta copy, gallery, waitlist, auth deep-link forwarding, save keys, World 1 connection ownership, and game bundle separation unchanged.
+- Verification:
+  - `npm run build` — pass.
+  - `node --test tests/standalone-landing.test.js tests/landing-portal.test.js` — pass, 24/24.
+  - `node server/scripts/smoke.mjs` — pass.
+  - `npm test` — attempted. The isolated checkout cannot materialize required binary brand assets through the available GitHub text connector, so unrelated full-suite tests remain for production CI.
+  - Desktop/mobile screenshot pass — attempted. The installed Chromium payload is missing and the Playwright browser CDN is blocked.
+- Deployment status: pending commit and production workflows.
+
+
+## 2026-12-09 UTC — Beta tour becomes the landing hero (rebased onto the standalone landing, #511)
+- Owner chose: the 3D tour is the landing. Main had meanwhile split the site: `/` standalone landing (never loads the game bundle or sockets), game at `/play/`.
+- Design: `/` frames the tour as a lazy iframe of `/play/?embed=tour` (`src/site/tour.js`, started from `src/site/boot.js` after page load/idle). The landing document itself still loads no game code and opens no socket.
+  - Frame stays invisible until it posts `mg-tour-ready`; then the giant 2D/3D gate behind it stops and the hero copy becomes screen-reader/SEO-only. If it fails or is not ready in 70 s, it is removed and the poster + gate remain exactly as before.
+  - Not offered to reduced-motion, low-end, data-saver or 2G visitors (they keep the poster and gate).
+  - Off screen (IntersectionObserver) the frame is told to stop drawing (`embedPaused`).
+  - In the frame: no `clearSession`, no rotation recovery (a landing visitor is not signed out of anything), page wheel scrolls the page, vertical touch drags scroll the page, "Enter the Gate" navigates the top window to `/play/?signin=1` (the existing sign-in form).
+  - `/play/` itself goes straight to login as on main; the tour only opens there with `?tour=1` / `?scene=N` for review. Removed the in-game "Back to the tour" button and the session "seen" flag.
+- Merge: root `index.html` = main's landing; tour markup moved to `play/index.html`; `src/main.js` keeps main's `?signin=1` handling.
+- Verification:
+  - Full suite 1670 pass, 0 fail (tour tests rewritten for the new design); `npm run build` ok (dist has landing at `/` and game at `/play/`); `node server/scripts/smoke.mjs` ok. Persistence not run (no save/auth/server change).
+  - Browser (Chromium, software GL, vite dev): `/` at 1440x900 and 390x844: frame appears after load, becomes ready, tour visible, Enter -> `/play/?signin=1`; `/play/?signin=1` direct: sign-in panel open, no tour; 0 page errors. Seven scenes were checked earlier at desktop size.
+  - Bug found and fixed in review: a CSS cleanup matched the wrong selector and cut the tour's styles; restored.
+- Not checked: real-GPU frame rate; the iframe on a real phone; Safari/Firefox.

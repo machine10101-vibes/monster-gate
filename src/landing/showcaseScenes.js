@@ -82,18 +82,13 @@ export function sceneIndex(v) {
   return Number.isInteger(n) && n >= 1 && n <= SCENES.length ? n - 1 : null;
 }
 
-/** Links that mean "take me to sign-in": the tour steps aside for them. */
-const DEEP_PARAMS = ['reset', 'handoff', 'code', 'token', 'token_hash', 'type', 'error', 'error_code', 'world', 'tour'];
-
 /**
- * Whether the tour greets this visit. Not after the visitor already entered in this tab, not on #login, and not
- * on a link that carries sign-in or recovery state (a password reset, a wallet handoff, an auth error).
+ * Whether the tour opens on this load. It is the landing page's hero, shown in a frame of the game
+ * (/play/?embed=tour); the game's own page goes straight to the login card. ?tour=1 or ?scene=N open it there
+ * too, for review.
  */
-export function shouldShowShowcase({ search = '', hash = '', seen = false } = {}) {
+export function shouldShowShowcase({ search = '', embedded = false } = {}) {
   const q = new URLSearchParams(String(search).replace(/^\?/, ''));
-  if (q.get('tour') === '1' || q.has('scene')) return true;
-  if (seen) return false;
-  const h = String(hash || '');
-  if (/^#login\b/.test(h) || /access_token=|refresh_token=|error=|type=recovery/.test(h)) return false;
-  return !DEEP_PARAMS.some((k) => q.has(k));
+  if (q.get('tour') === '0') return false;
+  return !!embedded || q.get('tour') === '1' || q.has('scene');
 }

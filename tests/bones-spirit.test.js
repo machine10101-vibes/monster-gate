@@ -53,7 +53,7 @@ test('burying bones runs on the same timed action bar as smithing, one bone per 
 
 test('fainting: the fall plays, then a faded skull-and-crossbones card counts 10 seconds home with a skip', () => {
   const main = src('../src/main.js');
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const css = src('../src/style.css');
   assert.match(main, /const FAINT_FALL_MS = \d+;/);
   assert.match(main, /const FAINT_COUNTDOWN_S = 10;/);

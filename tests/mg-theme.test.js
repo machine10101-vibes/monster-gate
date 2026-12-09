@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 test('MG-UI panels share the journal theme tokens and classes', () => {
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const theme = src('../src/ui/theme.css');
   const helper = src('../src/ui/theme.js');
   const hud = (src('../src/ui/hud.js') + src('../src/ui/options.js'));

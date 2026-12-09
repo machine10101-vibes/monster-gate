@@ -15,6 +15,38 @@ function portalHost(root) {
   return root?.getElementById?.('landing-portal') || root?.querySelector?.('#landing-portal') || null;
 }
 
+/** Live `#title` starts `.hidden` until the hunt boot finishes. Preview does not. */
+export function landingTitleReady(title) {
+  if (!title) return true;
+  if (title.classList?.contains?.('hidden')) return false;
+  if (title.hidden) return false;
+  return true;
+}
+
+/** Run `fn` once the title screen is shown so the canvas is not sized at 0×0. */
+export function whenLandingTitleReady(title, fn, opts = {}) {
+  if (typeof fn !== 'function') return;
+  if (landingTitleReady(title)) {
+    fn();
+    return;
+  }
+  const Mut = opts.MutationObserver || globalThis.MutationObserver;
+  if (typeof Mut !== 'function') {
+    fn();
+    return;
+  }
+  const mo = new Mut(() => {
+    if (!landingTitleReady(title)) return;
+    mo.disconnect();
+    fn();
+  });
+  try {
+    mo.observe(title, { attributes: true, attributeFilter: ['class', 'hidden'] });
+  } catch {
+    fn();
+  }
+}
+
 function paintPoster(host) {
   if (!host) return;
   host.classList.add('is-poster', 'is-static');
@@ -49,32 +81,36 @@ export function bootLandingPortal(root = typeof document !== 'undefined' ? docum
   }
 
   const loadRuntime = deps.loadRuntime || (() => import('./portal.js'));
+  const title = root?.getElementById?.('title') || host.closest?.('#title');
   const pending = new Promise((resolve) => {
-    schedulePortalRuntime(async () => {
-      try {
-        const mod = await loadRuntime();
-        const mount = mod?.mountLandingPortal;
-        if (typeof mount !== 'function') {
+    const startRuntime = () => {
+      schedulePortalRuntime(async () => {
+        try {
+          const mod = await loadRuntime();
+          const mount = mod?.mountLandingPortal;
+          if (typeof mount !== 'function') {
+            paintPoster(host);
+            resolve(null);
+            return;
+          }
+          let mounted = null;
+          mounted = mount(root, {
+            ...deps,
+            matchMedia,
+            onSlow: () => {
+              paintPoster(host);
+              mounted?.destroy?.();
+            },
+          });
+          if (!mounted?.usingCanvas) paintPoster(host);
+          resolve(mounted || null);
+        } catch {
           paintPoster(host);
           resolve(null);
-          return;
         }
-        let mounted = null;
-        mounted = mount(root, {
-          ...deps,
-          matchMedia,
-          onSlow: () => {
-            paintPoster(host);
-            mounted?.destroy?.();
-          },
-        });
-        if (!mounted?.usingCanvas) paintPoster(host);
-        resolve(mounted || null);
-      } catch {
-        paintPoster(host);
-        resolve(null);
-      }
-    }, deps);
+      }, { ...deps, immediate: true });
+    };
+    whenLandingTitleReady(title, startRuntime, deps);
   });
 
   return { host, usingPoster: true, usingCanvas: false, pending };

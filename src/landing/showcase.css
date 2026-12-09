@@ -36,7 +36,7 @@ body.mg-showcase #hud, body.mg-showcase #build-id, body.mg-showcase #nameplates 
 }
 .sc-seal i { width: 0.55rem; height: 0.55rem; background: var(--rs-rune, #ff3b3b); box-shadow: 0 0 10px #ff3b3b; animation: sc-pulse 1.4s ease-in-out infinite; }
 
-.sc-enter, .sc-act, .sc-chip, .sc-arrow, .sc-stop, .title-tour { font-family: inherit; cursor: pointer; color: inherit; }
+.sc-enter, .sc-act, .sc-chip, .sc-arrow, .sc-stop { font-family: inherit; cursor: pointer; color: inherit; }
 .sc-enter {
   padding: 0.7rem 1.05rem; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: #1c0a06;
   background: linear-gradient(180deg, #ffd978, #e2a23a); border: 2px solid #2a1206; box-shadow: 0 3px 0 #6a3a0c, 0 0 22px rgba(255, 190, 80, 0.4);
@@ -90,10 +90,8 @@ body.mg-showcase #hud, body.mg-showcase #build-id, body.mg-showcase #nameplates 
 .sc-marker i { position: absolute; left: -17px; top: -17px; width: 30px; height: 30px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 14px #ff3b3b, inset 0 0 8px #ff3b3b; animation: sc-ring 1.5s ease-out infinite; }
 .sc-marker span { position: absolute; left: 24px; top: -11px; white-space: nowrap; font-size: 0.62rem; padding: 0.28rem 0.5rem; background: rgba(16, 10, 10, 0.86); border: 1px solid #ff6a55; color: #fff; }
 
-.title-tour { position: absolute; left: max(0.8rem, env(safe-area-inset-left)); top: max(0.8rem, env(safe-area-inset-top)); z-index: 3; padding: 0.5rem 0.7rem; font-family: var(--font-px, monospace); font-size: 0.62rem; color: #f4ead2; background: rgba(16, 10, 10, 0.8); border: 2px solid #3a2a22; }
-.title-tour:hover, .title-tour:focus-visible { border-color: var(--rs-gold, #edc874); }
 
-.showcase :focus-visible, .title-tour:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.showcase :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 @keyframes sc-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.7); } }
 @keyframes sc-ring { 0% { transform: scale(0.6); opacity: 1; } 100% { transform: scale(1.7); opacity: 0; } }
@@ -135,3 +133,8 @@ body.mg-showcase #hud, body.mg-showcase #build-id, body.mg-showcase #nameplates 
 @media (prefers-reduced-motion: reduce) {
   .showcase *, .sc-caption.in { animation: none !important; transition: none !important; }
 }
+
+/* In the landing page's frame the tour is the hero: the page scrolls past it, so only sideways drags are ours. */
+body.mg-embed .sc-stage { touch-action: pan-y; }
+body.mg-embed .sc-hint { display: none; }
+body.mg-embed { overflow: hidden; }

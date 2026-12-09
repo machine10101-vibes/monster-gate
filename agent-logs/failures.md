@@ -1466,3 +1466,44 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Iteration 2 — attempted approach:** same probe with the game's stylesheets. **Exact error:** none thrown; the card moved 10px up and down between polls. **Root cause:** the watch message switched between one and two lines in a vertically centred card. **Retry reason:** keep two lines of height for the message. **Outcome:** every box kept one position across polls.
 - **Iteration 3 — attempted approach:** paste the transaction id to claim the first payment. **Exact error:** none run; by reading the code, the id is checked only against the window's current quote, and the window had made a new quote (0.10032681) after its 45-minute memory, so the earlier payment (0.10057747) could not be claimed. **Root cause:** `watchDashPayment` matched a pasted id only to `quoteId`. **Retry reason:** with a pasted id, also match an unused quote of the same account and product with exactly that amount, inside that quote's own window. **Outcome:** code and tests done; deploy needs the user's approval.
 - **Reflection:** this is the fourth miss from testing a page part in isolation (stubbed explorer, no lock state, no global CSS). Proposal (needs approval): browser probes of any game window load `src/style.css` and `src/ui/theme.css`, the same as the game.
+
+## 2026-12-08 — Interactive beta landing page
+
+- Timestamp: 2026-12-08T16:30:00Z
+- Task: Build the first-site landing page with an interactive Monster Gate that opens login.
+- Iteration: 1
+- Attempted approach: Built against an older isolated checkout after syncing only the remote entry files.
+- Exact error: `npm run build` failed with 43 unresolved imports beginning with `./data/pvpRank.js`.
+- Root cause: The isolated checkout predated hundreds of modules already present on the default branch.
+- Retry reason: Verification had to use one coherent default-branch snapshot.
+- Outcome: Synced the current source tree through GitHub, kept only the scoped landing changes, and the production build passed.
+
+- Timestamp: 2026-12-08T16:48:00Z
+- Task: Render-check the landing page at desktop and phone sizes.
+- Iteration: 2
+- Attempted approach: Used the installed Chromium launcher, then Playwright's screenshot command.
+- Exact error: Chromium pointed at a missing `/opt/codex/browsers/chromium` binary. Playwright's browser download was blocked with HTTP 403.
+- Root cause: The execution image advertised a Chromium wrapper without its browser payload, and the browser CDN is outside the allowed network.
+- Retry reason: Continue with build, focused DOM/animation tests, responsive CSS inspection, and production CI. Record the unavailable screenshot check.
+- Outcome: Automated visual screenshots could not run in this environment.
+
+- Timestamp: 2026-12-08T17:05:00Z
+- Task: Run the full repository test suite.
+- Iteration: 3
+- Attempted approach: Ran `npm test` after synchronizing current source, server, tests, migrations, and shared functions.
+- Exact error: The isolated checkout still lacks binary brand assets used by unrelated subscription tests, including `public/brand/klv-logo.png`; earlier runs also mixed stale repository files before the complete text sync.
+- Root cause: GitHub's text-file connector cannot materialize the repository's binary assets into this isolated checkout.
+- Retry reason: Verify the scoped landing tests, production build, and server smoke locally, then rely on the real repository checkout in CI for the full suite.
+- Outcome: Landing tests passed, production build passed, and server smoke passed. Full-suite completion remains delegated to production CI.
+
+Improvement proposal: add a repository snapshot materialization command to the task harness so an isolated agent checkout receives current text and binary files before the first build. This would prevent repeated stale-checkout verification failures.
+
+- Timestamp: 2026-12-08T17:22:00Z
+- Task: Rebase the landing upgrade before publication.
+- Iteration: 4
+- Attempted approach: Prepared an overlay against entry files fetched before the latest main-branch landing merge was visible.
+- Exact error: A fresh branch read showed main at `79e7016` with a standalone root landing page and the game moved to `/play/`.
+- Root cause: Main advanced during the task and the earlier connected-file snapshot was stale.
+- Retry reason: Publishing the overlay would have replaced the newer page architecture.
+- Outcome: Discarded the obsolete overlay, rebased onto #511, upgraded `src/site/hero3d.js`, and kept the standalone root / `/play/` split intact.
+

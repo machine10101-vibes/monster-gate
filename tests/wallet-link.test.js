@@ -291,7 +291,7 @@ test('?mockwallet is session-only and never a signup path', () => {
   const named = parseMockWallet('?mockwallet=klv1fpwjz234gy8aaae3gx0e8q9f52vymzzn3z5q0s5h60pvktzx0n0qwvtux5');
   assert.equal(named.address, 'klv1fpwjz234gy8aaae3gx0e8q9f52vymzzn3z5q0s5h60pvktzx0n0qwvtux5');
   assert.equal(parseMockWallet(''), null);
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const main = src('../src/main.js');
   const hunter = src('../supabase/functions/hunter/index.ts');
   const walletFn = src('../supabase/functions/wallet/index.ts');
