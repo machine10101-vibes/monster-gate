@@ -314,7 +314,8 @@ test('favicon, manifest, and social meta point at the brand drop', () => {
   assert.match(html, /favicon-16\.png/);
   assert.match(html, /apple-touch-icon\.png/);
   assert.match(html, /manifest\.webmanifest/);
-  assert.match(html, /https:\/\/monstergate\.online\/brand\/og-image\.jpg/);
+  assert.match(html, /https:\/\/monstergate\.online\/brand\/og-monstergate\.jpg/);
+  assert.match(html, /og:image:width" content="1200"/);
   assert.match(html, /twitter:card" content="summary_large_image"/);
   assert.match(html, /theme-color" content="#14060a"/);
   assert.doesNotMatch(html, /icon\.svg/);
@@ -375,6 +376,7 @@ test('favicon, manifest, and social meta point at the brand drop', () => {
     'public/brand/loading.mp4',
     'public/brand/loading-poster.jpg',
     'public/brand/og-image.jpg',
+    'public/brand/og-monstergate.jpg',
     'public/brand/icon-192.png',
     'public/brand/icon-512.png',
     'public/favicon.ico',
