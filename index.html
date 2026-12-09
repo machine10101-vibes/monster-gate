@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="tour-pending">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -23,23 +23,7 @@
     <link rel="apple-touch-icon" href="./brand/dragon/apple-touch-icon.png" />
     <link rel="preload" as="image" href="./site/hellspire.jpg" />
     <link rel="preload" as="image" href="./site/gate-loading.webp" />
-    <style>html,body{background:#070308;margin:0}html.tour-pending .hero-poster,html.tour-pending .hero-copy,html.tour-pending .hero-vignette,html.tour-pending .hero-gate-link{visibility:hidden}.hero-loadgate{display:none}</style>
-    <script>
-      // The hero is the 3D tour: where it will run, the still poster and its copy are never painted first.
-      // (src/site/boot.js lifts this again if the tour cannot run; the timer covers a script that never loads.)
-      (function () {
-        try {
-          var c = navigator.connection || {};
-          var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-          if (calm || c.saveData || /(^|-)2g$/.test(String(c.effectiveType || ''))) return;
-          var el = document.documentElement;
-          el.classList.add('tour-pending');
-          setTimeout(function () {
-            if (!document.querySelector('.hero.tour-loading, .hero.has-tour')) el.classList.remove('tour-pending');
-          }, 8000);
-        } catch (e) { /* the poster shows */ }
-      })();
-    </script>
+    <style>html,body{background:#070308;margin:0}.hero-copy{visibility:hidden}.hero-loadgate{display:none}</style>
     <script>
       (function () {
         var path = location.pathname || '/';
@@ -54,22 +38,18 @@
         if (gameHash || gameQuery) location.replace('/play/' + search + hash);
       })();
     </script>
-    <script type="module" crossorigin src="/assets/index-rJSxFm3x.js"></script>
+    <script type="module" crossorigin src="/assets/index-BQKmZuCT.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-4tVxZq34.js">
-    <link rel="modulepreload" crossorigin href="/assets/cloud-B4wEiOeT.js">
-    <link rel="modulepreload" crossorigin href="/assets/capture-BpSYZZvf.js">
-    <link rel="modulepreload" crossorigin href="/assets/visit-DjRyj2EA.js">
+    <link rel="modulepreload" crossorigin href="/assets/cloud-Ci2hSkpL.js">
+    <link rel="modulepreload" crossorigin href="/assets/capture-Dak9MWSz.js">
+    <link rel="modulepreload" crossorigin href="/assets/visit-DXxw09Q7.js">
     <link rel="stylesheet" crossorigin href="/assets/cloud-DPVRlMjo.css">
-    <link rel="stylesheet" crossorigin href="/assets/index-DEufmnTu.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-qva0Fz9v.css">
   </head>
   <body class="site">
     <header class="hero" id="hero">
-      <div class="hero-stage is-poster" id="hero-stage">
-        <picture class="hero-poster">
-          <img src="./site/hellspire.jpg" width="1280" height="720" alt="" decoding="async" fetchpriority="high" />
-        </picture>
-        <canvas id="hero-canvas" class="hero-canvas" hidden aria-hidden="true"></canvas>
-        <!-- Shown only while the 3D tour loads (html.tour-pending): the game's own Gate, giant and straight on, on black.
+      <div class="hero-stage" id="hero-stage">
+        <!-- Shown while the 3D tour loads (html.tour-pending): the game's own Gate, giant and straight on, on black.
              The Gate holds still; a red light behind it pulses and lights it at the peak, and its whirlpool turns. -->
         <div class="hero-loadgate" aria-hidden="true">
           <div class="hero-loadgate-art">
@@ -82,16 +62,13 @@
             </div>
           </div>
         </div>
-        <div class="hero-vignette" aria-hidden="true"></div>
-        <a id="hero-gate-link" class="hero-gate-link" href="/play/" aria-label="Enter the Monster Gate: play or create an account">
-          <span class="gate-enter-copy"><b>ENTER THE GATE</b><small>Play or create an account</small></span>
-        </a>
         <!-- Over the tour (which takes every touch, so the page below it is out of reach on a phone): the two launch offers. -->
         <aside class="hero-promo" aria-label="Launch offers">
           <a class="promo-pass" href="#join"><b>Free 10-day Gate Pass</b><span>with every new account</span></a>
           <a class="promo-crypto" href="#crypto"><b>Crypto integrated</b><span class="promo-coins"><img src="./site/coin-klv.webp" width="48" height="48" alt="Klever" decoding="async" /><img src="./site/coin-cro.webp" width="48" height="48" alt="Cronos" decoding="async" /><img src="./site/coin-sol.webp" width="48" height="48" alt="Solana" decoding="async" /><img src="./site/coin-dash.webp" width="48" height="48" alt="Dash" decoding="async" /></span></a>
         </aside>
       </div>
+      <!-- For search engines and screen readers only: the tour carries its own title and Enter button. -->
       <div class="hero-copy">
         <p class="badge">OPEN BETA · JANUARY 1, 2027</p>
         <h1>Monsters are coming through the Gate.</h1>
