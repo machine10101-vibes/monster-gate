@@ -1,6 +1,6 @@
 /* The landing tour (src/landing/showcase.js): the interface laid over the live 3D world. */
 body.mg-showcase #title { display: none !important; }
-body.mg-showcase #hud, body.mg-showcase #build-id, body.mg-showcase #nameplates { visibility: hidden; }
+body.mg-showcase #hud, body.mg-showcase #nameplates { visibility: hidden; }
 
 .showcase {
   position: fixed; inset: 0; z-index: 60; color: #f4ead2; font-family: var(--font-px, monospace);

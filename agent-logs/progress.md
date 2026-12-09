@@ -1,5 +1,13 @@
 # Development loop progress
 
+## 2026-12-09 UTC — Build number only in the Game Menu
+
+- Owner request: remove the game build number from every screen; keep it only where it shows in the Game Menu window ("Playing as … · <build>").
+- Removed: the corner build tag on every screen (`#build-id` in `play/index.html`, its fill in `src/main.js`, its CSS in `theme.css`, `style.css`, `showcase.css`); the build line on the WebGL error card (`#gl-fail-build` and its fill in `src/ui/glFail.js`, CSS); the "Build" row on Options → Account (`src/ui/options.js`). Kept: `gm-build` in `renderGameMenu`. `BUILD_ID` is still used for the new-version check and save metadata, unchanged.
+- Failure (iteration 1): full `npm test` had 1 fail, `tests/mg-hud-layout.test.js` MG-UI-52 still asserted the phone-landscape position of `.build-id`. Root cause: a test of the removed tag I had not found by grepping `build-id` (it matched the CSS class pattern only). Removed that assertion; re-run green.
+- Verification: `npm test` **1701/1701** (tests updated: Game Menu is the only place, no corner tag, no build on the WebGL card or Account page). `npm run build` ok. `node server/scripts/smoke.mjs` ok. Headless Chromium on `/play/`: the build text appears nowhere on the title screen, `#build-id` is gone, the Game Menu shows "Playing as guest · <build>", Options → Account has no build, and `/play/?nogl=1` shows the WebGL card with no build. No page errors.
+- Not checked: in a signed-in World 1 session and on real phones.
+
 ## 2026-12-09 UTC — Published one-per-slot resources (#540)
 
 - Owner approved "Merge and publish". PR #540 squash-merged to `main` as `f87be420` after `test-and-build` and `verify` passed.

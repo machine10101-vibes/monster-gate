@@ -141,13 +141,8 @@ test('character camp uses a dusk sky, sculpted voxel ground and oak canopy', () 
   assert.doesNotMatch(camp, /CylinderGeometry\(30, 31\.5, 2/);
 });
 
-test('build tag is readable and stays on screen with the HUD', () => {
-  const theme = src('src/ui/theme.css');
-  assert.match(theme, /\.build-id \{[\s\S]*font-size:\s*11px/);
-  assert.match(theme, /rgba\(243, 226, 176, 0\.95\)/);
-  assert.match(theme, /\.build-id \{[\s\S]*border-radius:\s*8px/);
-  assert.match(theme, /\.build-id \{[\s\S]*background:\s*rgba\(8, 10, 16, 0\.72\)/);
-  assert.doesNotMatch(theme, /body:has\(#hud:not\(\.hidden\)\) \.build-id/);
+test('no build tag sits in the corner of the screen (it is in the game menu)', () => {
+  assert.doesNotMatch(src('src/ui/theme.css') + src('src/style.css'), /\.build-id|#build-id/);
 });
 
 test('overhead tile shots raise the camera far plane past the fog clip', () => {

@@ -361,8 +361,6 @@ class Game {
     this.targetFrame = mountTargetFrame(this);
     this.input.onPrimary = (x, y) => { if (this.started && !this.uiBlocking) this.targeting.clickSelect(x, y); };
     this.hud.layoutHud();
-    const buildEl = document.getElementById('build-id');
-    if (buildEl) buildEl.textContent = BUILD_ID;
     this.syncPublishedBuild();
     this.time = 0;
     this.hitstopT = 0;
