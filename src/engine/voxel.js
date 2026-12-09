@@ -97,6 +97,8 @@ export function jitter(color, amount, rnd) {
 
 const SOLID = 1 << 24;
 const GLOW = 1 << 25;
+/** Flag bit of a glowing voxel in `VoxelModel.data`. */
+export const VOXEL_GLOW = GLOW;
 const WIN = 1 << 26;
 
 const FACE_DEFS = [
