@@ -1,0 +1,226 @@
+/**
+ * One detour each, after the Falenstine streets and before the Durnhal measure.
+ * The four classes were all going sewer, then mountain. These send them apart:
+ * a warrior to two flanks, a ranger into side halls, a mage along the drains
+ * the exam skipped, a paladin to flocks the cathedral does not count.
+ */
+
+export const WARRIOR_MID = {
+  id: 'warrior-two-flanks', name: 'Two Flanks', series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
+  points: 3, giver: 'Hagra Steelborn', giverNpc: 'ftr_warrior', requires: ['warrior-under-streets'], minLevel: 46, level: 50, size: 3,
+  blurb: 'Hagra says a line under a street is a start. She wants both flanks: the volcano at home and the canyon across the sea.',
+  opening: 'Hagra let me dry off from the drains and then spoiled it. She said a warrior who has only stood in a tunnel will die in the open, because the open has two sides. One side is Cinderfall, on my continent. The other is Redgorge, on hers. She wants both stood before I am measured against a dwarf.',
+  steps: [
+    { id: 'hagra-flanks', kind: 'talk', npc: 'ftr_warrior', objective: 'Ask Hagra what the two flanks are',
+      lines: [
+        'Cinderfall and the door above it. Drakes. Then the canyon at Redgorge and the pit at Copperbluff. Worms.',
+        'Same job, different ground. If you can only hold one kind of ground, you do not have a line. You have a habit.',
+      ],
+      journal: 'Two flanks. Cinderfall and its door, then Redgorge and the Copperbluff pit. Drakes, then worms. Hagra says one kind of ground is a habit, not a line.' },
+    { id: 'merrow-home', kind: 'talk', npc: 'merrow-shore', objective: 'Ask Captain Merrow for the crossing home',
+      lines: [
+        'Home, then back again. You soldiers do love a return ticket.',
+        'I will put you on the Noreldin side. The volcano is your walk from there. Try not to melt the deck on the way back.',
+      ],
+      journal: 'Merrow will put me on the Noreldin side. The volcano is my walk from there. He would like the deck unmelted on the way back.' },
+    { id: 'cinderfall', kind: 'visit', spot: 'cinderfall', objective: 'Take the lower flank at Cinderfall',
+      journal: 'Cinderfall is ash to the ankle and heat through the boots. The flank here is a slope with no wall. I picked a rock that would not move and called it a wall.' },
+    { id: 'door', kind: 'visit', spot: 'volcano-door', objective: 'Stand the upper flank at the Volcano Den door',
+      journal: 'The door breathes. The flank above the ash is narrower, which is a gift. Narrow ground is the kind I learned in the drains.' },
+    { id: 'drakes', kind: 'kill', types: ['lavabudgedragon'], count: 6, objective: 'Hold the slope: slay 6 Lava Budge Dragons',
+      journal: 'Six drakes on the slope. I did not chase them downhill. Downhill is how a flank becomes a fall. They came up to me.' },
+    { id: 'merrow-back', kind: 'talk', npc: 'merrow-shore', objective: 'Take Captain Merrow back across to the canyon',
+      lines: [
+        'You smell like a forge that lost an argument. On you get.',
+        'Redgorge is a cut in the world. Mind the edge. I have buried customers who admired a view.',
+      ],
+      journal: 'Merrow says I smell like a forge that lost. Redgorge is a cut in the world. He has buried customers who admired the view.' },
+    { id: 'canyon', kind: 'visit', spot: 'redgorge-canyon', objective: 'Take the flank along Redgorge Canyon',
+      journal: 'The canyon flank is a ledge and a long drop and a wind that wants the decision made for me. I stayed a boot-length further in than felt brave.' },
+    { id: 'pit', kind: 'visit', spot: 'copperbluff-pit', objective: 'Stand the pit-head at Copperbluff',
+      journal: 'Copperbluff\'s pit is a mouth with a winch for a tongue. The flank here is the rim. Fall in and the line is a story someone else tells.' },
+    { id: 'worms', kind: 'kill', types: ['sandworm'], count: 5, objective: 'Hold the rim: slay 5 Dune Sandworms',
+      journal: 'Five worms at the rim, coming up where the ledge is thinnest. I fought on the wide part and let them cross to me. Same as the drakes. Different ground. The habit held.' },
+    { id: 'pike', kind: 'talk', npc: 'cas_copperhold_pike', objective: 'Tell Pike at Copperhold which flank was harder',
+      lines: [
+        'Hagra\'s people always come up the rim pretending they meant to. You lived, so I will hear it.',
+        'Which ground tried to take the line off you?',
+      ],
+      choices: [
+        { id: 'ash', label: 'The ash. It moved under me.',
+          reply: 'Then remember the ash. Canyon edges at least stay where you put your foot.',
+          journal: 'I told Pike the ash was harder, because it moved. He says a canyon edge at least stays where you put your foot.' },
+        { id: 'rim', label: 'The rim. The drop does the arguing.',
+          reply: 'Aye. Fire you can hit. A drop you can only refuse. I will tell the next one to refuse it earlier than you did.',
+          journal: 'I told Pike the rim was harder. Fire you can hit. A drop you can only refuse. He will tell the next hunter to refuse it earlier than I did.' },
+      ] },
+    { id: 'hagra-flanks-back', kind: 'talk', npc: 'ftr_warrior', objective: 'Report both flanks to Hagra',
+      lines: [
+        'You held a slope and a rim. Then you have more than a habit.',
+        'Now the dwarves. They have held one gate longer than either of those flanks has had a name. Go and be measured.',
+      ],
+      journal: 'Hagra says a slope and a rim are more than a habit. Next is the dwarves, who have held one gate longer than either flank has had a name.' },
+  ],
+};
+
+export const RANGER_MID = {
+  id: 'ranger-side-halls', name: 'The Side Halls', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
+  points: 3, giver: 'Corin Ashfeather', giverNpc: 'ftr_ranger', requires: ['ranger-sea-wall'], minLevel: 46, level: 50, size: 3,
+  blurb: 'Corin will not teach rock until you have counted what uses the halls beside the main road, and the ice back home.',
+  opening: 'Corin says I track the path and miss the room beside it. He wants a count from Glacier Bay, where the big wolves fish the ice, and a count from three halls under Durnhal that the miners do not use: fungus, glowcaps, and an echo. He says if I cannot count a side hall I will invent a track on bare stone, and he will know.',
+  steps: [
+    { id: 'corin-sides', kind: 'talk', npc: 'ftr_ranger', objective: 'Ask Corin which halls are beside the road',
+      lines: [
+        'Glacier Bay first. The wolves there are not a rumour. Then under the mountain: Fungal Chasm, Glowcap Grotto, Echo Hall.',
+        'Write what uses them. If a hall is empty, write empty. Empty is a count.',
+      ],
+      journal: 'Corin wants Glacier Bay counted, then the Fungal Chasm, Glowcap Grotto and Echo Hall. Empty is a count. I am not to invent a track.' },
+    { id: 'bay', kind: 'visit', spot: 'glacier-bay', objective: 'Read the ice at Glacier Bay',
+      journal: 'The bay ice holds big prints and fish bones. The wolves come down to feed and go back up. The count is a commute, not a den.' },
+    { id: 'wolves', kind: 'kill', types: ['giantsnowwolf'], count: 4, objective: 'Hunt 4 Giant Snow Wolves fishing Glacier Bay',
+      journal: 'Four wolves on the ice, counted as they came down to feed. My companion wanted the fish. I wanted the count. We split the difference badly and I apologised.' },
+    { id: 'merrow', kind: 'talk', npc: 'merrow-shore', objective: 'Ask Captain Merrow for passage back to the mountain',
+      lines: [
+        'Ice, then a mine. You trackers have no sense of laundry.',
+        'I will land you where the dwarves can scowl at you. Try not to count my crew. They dislike being game.',
+      ],
+      journal: 'Merrow will land me where the dwarves can scowl. He does not want his crew counted. They dislike being game.' },
+    { id: 'gate', kind: 'visit', spot: 'durnhal-gate', objective: 'Stand at the Durnhal Gate before you go down',
+      journal: 'The Gate is the main road, cut for dwarves and proud of it. Corin does not want this count. He wants the rooms beside it. I went through.' },
+    { id: 'fungal', kind: 'visit', spot: 'deeps-fungal', objective: 'Count the tracks in the Fungal Chasm',
+      journal: 'Beetle, beetle, a boot, beetle. The boot walked in and did not walk out. I wrote that down and did not follow it yet. Corin wants the count first.' },
+    { id: 'glowcap', kind: 'visit', spot: 'deeps-glowcap', objective: 'See what moves in Glowcap Grotto',
+      journal: 'The grotto is lit and almost empty. One set of dwarf boots, old, and the caps themselves leaning toward the warmth of the lamp. I wrote "empty of hunters, full of supper."' },
+    { id: 'echo', kind: 'visit', spot: 'deeps-echo', objective: 'Listen in the Echo Hall',
+      journal: 'No prints. The floor is swept by the hall\'s own voice. I clapped, and the clap came back with an extra step in it. I wrote "occupied, unseen."' },
+    { id: 'beetles', kind: 'kill', types: ['tuskbeetle'], count: 6, objective: 'Hunt 6 Tusk Beetles in the Fungal Chasm',
+      journal: 'Six beetles, matching the prints and not exceeding them. The boot\'s owner was not among them. The count stays honest.' },
+    { id: 'gunna', kind: 'talk', npc: 'durnhal_gunna', objective: 'Show the counts to Gunna Stonesign',
+      lines: [
+        'A surface ranger who writes "empty" without shame. Corin has sent me worse.',
+        'The echo having an extra step is the one I would keep. What will you tell him the halls are for?',
+      ],
+      choices: [
+        { id: 'larders', label: 'Larders. Things feed beside the road.',
+          reply: 'Then say larders. A road with no larder beside it is a road nothing lives on. He will like the bitterness of that.',
+          journal: 'I told Gunna the side halls are larders. She says a road with no larder is a road nothing lives on, and Corin will like the bitterness.' },
+        { id: 'warnings', label: 'Warnings. The echo is the one to keep.',
+          reply: 'Good. Warnings travel further than suppers. Tell him the echo, and tell him I said the fungus was only beetles.',
+          journal: 'I told Gunna the halls are warnings, and the echo is the one to keep. She says the fungus was only beetles, and to tell Corin she said so.' },
+      ] },
+    { id: 'corin-sides-back', kind: 'talk', npc: 'ftr_ranger', objective: 'Give Corin the side-hall counts',
+      lines: [
+        'A commute on the ice, beetles, supper, and an echo with an extra step. You wrote empty where it was empty.',
+        'Now I will teach you rock. You have earned a surface that does not help.',
+      ],
+      journal: 'Corin took the counts: a commute, beetles, supper, an echo with an extra step. He says I have earned a surface that does not help. Next is rock.' },
+  ],
+};
+
+export const MAGE_MID = {
+  id: 'mage-side-drains', name: 'The Drains the Exam Skipped', series: 'The Arcane Road', kind: 'quest', classId: 'mage',
+  points: 3, giver: 'Maelis Vey', giverNpc: 'ftr_mage', requires: ['mage-exam'], minLevel: 46, level: 50, size: 3,
+  blurb: 'The exam was one cistern. Maelis wants the drains it skipped, and the cave back home that breathes the same cold.',
+  opening: 'Maelis says I passed a test and mistook the test for the subject. The School examined me in the cistern. The city has a kingsdrain, warrens and an outfall the exam never opened. She also says a cave on my own continent breathes the same cold, and a mage who has not compared the two is still sitting the exam.',
+  steps: [
+    { id: 'maelis-drains', kind: 'talk', npc: 'ftr_mage', objective: 'Ask Maelis which drains the exam skipped',
+      lines: [
+        'The Kingsdrain, the Slime Warrens, the Outfall. Then go home and stand at the Darksycle cave mouth. Do not go in.',
+        'Tell me if it is the same cold. Same is a claim. I want the claim tested, not recited.',
+      ],
+      journal: 'The exam skipped the Kingsdrain, the warrens and the outfall. Then the Darksycle mouth at home, not inside it. Maelis wants to know if the cold is the same cold.' },
+    { id: 'kingsdrain', kind: 'visit', spot: 'sewers-kingsdrain', objective: 'Walk the Kingsdrain',
+      journal: 'The Kingsdrain is a worked tunnel with old mana in the mortar. Someone bound the stone to keep the water in. The binding is tired. I can feel it the way you feel a loose tooth.' },
+    { id: 'warrens', kind: 'visit', spot: 'sewers-warrens', objective: 'Enter the Slime Warrens',
+      journal: 'The warrens were not built. They were worried open. The cold here is wet and local. It does not feel like a gate. It feels like a mess that learned to move.' },
+    { id: 'slimes', kind: 'kill', types: ['voidslime', 'wraith'], count: 8, objective: 'Spend the cold: slay 8 Void Slimes or Gate Wraiths',
+      journal: 'Eight. The wraiths are gate-cold. The slimes are not. They only wear it. I can tell them apart now, which is what Maelis wanted and did not say.' },
+    { id: 'outfall', kind: 'visit', spot: 'sewers-outfall', objective: 'Follow the drain to the Outfall',
+      journal: 'At the outfall the cold thins into ordinary sea air. Whatever is in the warrens does not want the light. That is a difference from a gate, which does not care.' },
+    { id: 'pim', kind: 'talk', npc: 'falenstine_pim', objective: 'Ask Pim what the outfall takes',
+      lines: [
+        'It takes what I pour, and what the warrens grow, and it gives both to the tide. The tide has not complained. Yet.',
+        'You are comparing colds. Take a breath of this one in a bottle in your head. Then go and be disappointed or not.',
+      ],
+      choices: [
+        { id: 'local', label: 'This cold was made here.',
+          reply: 'Then the School owes the city an apology and a plumber. I will not be the one to say plumber to Vorn.',
+          journal: 'I told Pim this cold was made here. He says the School owes the city an apology and a plumber, and he will not say plumber to Vorn.' },
+        { id: 'borrowed', label: 'The wraiths borrowed it. The slimes only wear it.',
+          reply: 'A useful distinction. Write it somewhere the exam cannot mark it wrong. Exams hate distinctions.',
+          journal: 'I told Pim the wraiths borrowed the cold and the slimes only wear it. He says to write that where an exam cannot mark it wrong.' },
+      ] },
+    { id: 'merrow', kind: 'talk', npc: 'merrow-shore', objective: 'Sail home with Captain Merrow to test the cave',
+      lines: [
+        'A cave that breathes. My favourite kind of passenger errand.',
+        'I will land you. You will do the unwise part without me. This is the arrangement that keeps me alive.',
+      ],
+      journal: 'Merrow will land me for the cave and will not come to it. That is the arrangement that keeps him alive.' },
+    { id: 'mouth', kind: 'visit', spot: 'darksycle-door', objective: 'Stand at the Darksycle cave mouth and do not enter',
+      journal: 'The mouth breathes a dry cold, older than the drains and less interested in me. It is not the warrens. It is kin to the wraiths. I stayed on the goat path.' },
+    { id: 'drakes', kind: 'kill', types: ['darksycledragon'], count: 4, objective: 'Slay 4 Darksycle Dragons on the path outside the cave',
+      journal: 'Four darksycles on the path, carrying the cave\'s cold on their teeth. The mouth kept breathing as if I were weather. I did not go in.' },
+    { id: 'maelis-cold', kind: 'talk', npc: 'ftr_mage', objective: 'Tell Maelis whether the cold is the same',
+      lines: [
+        'Not the same. Good. A student who says "same" to be finished is still sitting the exam.',
+        'The drains are a mess the city made. The cave is a door older than the city. You can go and watch a dwarf cut runes now. Try not to call that the same either.',
+      ],
+      journal: 'Maelis agrees the cold is not the same. The drains are a mess the city made. The cave is an older door. She is sending me to watch a dwarf cut runes, and I am not to call that the same either.' },
+  ],
+};
+
+export const PALADIN_MID = {
+  id: 'paladin-two-flocks', name: 'Two Flocks', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
+  points: 3, giver: 'Dame Oriel Sunward', giverNpc: 'ftr_paladin', requires: ['paladin-tide'], minLevel: 46, level: 50, size: 3,
+  blurb: 'The cathedral counts its candles. Oriel wants the flocks it does not count: Sunfeather, and the temple in the west wood.',
+  opening: 'Dame Oriel blew out a candle to make a point and then relit it, because she is not wasteful. She said the cathedral keeps forty flames and calls that a watch. Sunfeather keeps a drum. The Temple of the Vine keeps a silence. Neither is on her roll. She wants both seen before I am sent to relieve a dwarf who has never asked.',
+  steps: [
+    { id: 'oriel-flocks', kind: 'talk', npc: 'ftr_paladin', objective: 'Ask Dame Oriel who is missing from the roll',
+      lines: [
+        'Sunfeather, on your continent. A drum for the hunt and a drum for coming home. Then the Temple of the Vine, west of Elandor, and the pool below it.',
+        'Do not arrive to correct them. Arrive to learn what they are already doing. Then tell me if my roll is a watch or a vanity.',
+      ],
+      journal: 'Oriel\'s roll is missing Sunfeather and the Temple of the Vine. I am not to correct them. I am to learn what they already do, and say if her roll is a watch or a vanity.' },
+    { id: 'merrow', kind: 'talk', npc: 'merrow-shore', objective: 'Ask Captain Merrow for passage to Sunfeather\'s coast',
+      lines: [
+        'Sunfeather is a walk after I land you, not a pier I fancy. Jungles eat boots.',
+        'Go and be holy at someone. Try to be quick. The tide I understand. Drums I do not.',
+      ],
+      journal: 'Merrow will land me and will not walk to Sunfeather. Jungles eat boots. He understands tides and does not understand drums.' },
+    { id: 'sunfeather', kind: 'visit', spot: 'sunfeather', objective: 'Come into Sunfeather Village quietly',
+      journal: 'Sunfeather is firelight and a drum skin leaning on a post, not a shrine. People looked at the hammer and then at my face, and decided the face was the relevant part.' },
+    { id: 'maku', kind: 'talk', npc: 'sunfeather-elder', objective: 'Ask Elder Maku what the drum is keeping',
+      lines: [
+        'Ra drums two beats when a hunter leaves and three when a hunter comes back. That is the whole rite. We do not have forty of anything.',
+        'The raptors above the village do not care about the drum. They care about the paths. Clear a few, if your hammer is bored. Then go and see the elves. They are slower than we are, and righter about vines.',
+      ],
+      journal: 'Maku\'s rite is two beats leaving and three coming home. He does not have forty of anything. He wants a few raptors cleared, then the elves, who are slower and righter about vines.' },
+    { id: 'raptors', kind: 'kill', types: ['raptor'], count: 6, objective: 'Slay 6 Battle Raptors on the paths above Sunfeather',
+      journal: 'Six raptors on the paths. The drum did not change. The paths did. That is a watch I can recognise without a candle.' },
+    { id: 'temple', kind: 'visit', spot: 'temple-of-the-vine', objective: 'Cross the sea and stand at the Temple of the Vine',
+      journal: 'The temple is stone eaten politely by vines. No candles. No drum. A quiet so deliberate I apologised to it for my armour.' },
+    { id: 'pool', kind: 'visit', spot: 'emerald-pool', objective: 'Walk down to the Emerald Pool',
+      journal: 'The pool is green and still and watched by no one I could see, which means I was seen. I drank nothing. I was a guest, not a pilgrim, until invited.' },
+    { id: 'miravel', kind: 'talk', npc: 'cas_elandor_miravel', objective: 'Ask Miravel Thornbriar what the temple keeps',
+      lines: [
+        'The vines. Older than the stones. We cut them back just enough that a person can kneel, and not enough that the stones start thinking they won.',
+        'Your cathedral counts flames. What will you tell the woman with the candles?',
+      ],
+      choices: [
+        { id: 'vanity', label: 'Her roll is a vanity. Yours is a watch.',
+          reply: 'Do not say vanity to a woman with forty candles. Say her roll is one watch. There are others. She can survive "others."',
+          journal: 'I was going to call the roll a vanity. Miravel says to say it is one watch among others. A woman with forty candles can survive "others."' },
+        { id: 'both', label: 'Both are watches. They count different things.',
+          reply: 'That is the polite truth. Flames, drums, vines. Write all three. Leave our vines their length.',
+          journal: 'I told Miravel both are watches and they count different things. Flames, drums, vines. She says to write all three and leave the vines their length.' },
+      ] },
+    { id: 'cats', kind: 'kill', types: ['tiger'], count: 4, objective: 'Slay 4 Bengal Tigers padding the temple paths',
+      journal: 'Four tigers on the temple paths. I killed them off the stones. The vines did not need my blood on them, or theirs.' },
+    { id: 'oriel-flocks-back', kind: 'talk', npc: 'ftr_paladin', objective: 'Tell Dame Oriel what the roll is missing',
+      lines: [
+        'A drum, and a vine, and my forty candles. Three watches. I can add two lines to a roll. I cannot add humility as quickly.',
+        'You have looked at people who did not ask for you. Hold onto that. The dwarf at Durnhal did not ask either.',
+      ],
+      journal: 'Oriel will add the drum and the vine to the roll. She says humility will take longer. The dwarf at Durnhal did not ask for me either, and that is the next watch.' },
+  ],
+};

@@ -27,6 +27,13 @@
 - Verification: `npm test` **1702/1702**, `npm run build` ok, `node server/scripts/smoke.mjs` ok (two clients, move + chat, `/healthz`). Not checked in a signed-in browser session. Not deployed.
 - Critic: the latest failures are test greps that miss copy after it moves to another file. No third repeat of that on this task, so no rule change.
 
+## 2026-12-09 UTC — Under the maps, and a mid-level class detour
+
+- Continued the quest lines on `cursor/continent-quest-roads-15cf`.
+- Far Milestones now goes under the charts: the Durnhal side halls (Deep Road, Echo Hall, Fungal Chasm, Glowcap Grotto, Underlake), the Falenstine drains past the quay stair, the Copperhold galleries down to the Motherlode, then back up at Southmead and Cinderfall. Four quests, levels 74–92, with choices. The line is 12 quests.
+- Each class gets a level 50 detour before Durnhal: Two Flanks (warrior), The Side Halls (ranger), The Drains the Exam Skipped (mage), Two Flocks (paladin). Each walks both continents and asks a choice. Class chains are 19 quests.
+- Verification: `npm test` **1715/1715**. `npm run build` ok. `node server/scripts/smoke.mjs` ok. Journal simulation completes the new quests for all four classes. Not walked in the 3D client. Not deployed.
+
 ## 2026-12-09 UTC — Far Milestones and class roads across both continents
 
 - Task: review class quests and general quests so the hunt stays interactive and leads players across Noreldin and Casindora.

@@ -138,7 +138,7 @@ export const WARRIOR_LATE = [
   },
   {
     id: 'warrior-dwarf-measure', name: 'Dwarf Measure', series: "The Warrior's Oath", kind: 'quest', classId: 'warrior',
-    points: 3, giver: 'Hagra Steelborn', giverNpc: 'ftr_warrior', requires: ['warrior-under-streets'], minLevel: 51, level: 55, size: 3,
+    points: 3, giver: 'Hagra Steelborn', giverNpc: 'ftr_warrior', requires: ['warrior-two-flanks'], minLevel: 51, level: 55, size: 3,
     blurb: 'The dwarves of Durnhal have held one gate for longer than Falenstine has had kings. Hagra wants you measured against it.',
     opening: 'Hagra says humans count a stand in hours and dwarves count it in kings. She is sending me up the mountain to the Durnhal Gate to find out which way I count.',
     steps: [
