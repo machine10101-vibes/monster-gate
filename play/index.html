@@ -5,7 +5,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="mg-build" content="e7aadb9" />
+    <meta name="mg-build" content="72afc3d" />
     <style>html,body{background:#070308}</style>
     <script>
       (function () {
@@ -101,9 +101,9 @@
     <link rel="icon" type="image/png" sizes="32x32" href="../brand/dragon/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="../brand/dragon/favicon-16.png" />
     <link rel="apple-touch-icon" href="../brand/dragon/apple-touch-icon.png" />
-    <script type="module" crossorigin src="/assets/index-Cbe9rDI1.js"></script>
+    <script type="module" crossorigin src="/assets/index-CKv2wOhV.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-4tVxZq34.js">
-    <link rel="modulepreload" crossorigin href="/assets/cloud-Ci2hSkpL.js">
+    <link rel="modulepreload" crossorigin href="/assets/cloud-7yYaX9V3.js">
     <link rel="modulepreload" crossorigin href="/assets/terrain-CJI8Q5qv.js">
     <link rel="modulepreload" crossorigin href="/assets/casindoraDens-Dih26iNR.js">
     <link rel="modulepreload" crossorigin href="/assets/casindoraFishing-8dScYb4S.js">
@@ -125,19 +125,19 @@
     <link rel="modulepreload" crossorigin href="/assets/world-Bvvvlfun.js">
     <link rel="modulepreload" crossorigin href="/assets/sky-D9OtWR3E.js">
     <link rel="modulepreload" crossorigin href="/assets/quality-hvyPqdjQ.js">
-    <link rel="modulepreload" crossorigin href="/assets/monsters-B53ntcvm.js">
+    <link rel="modulepreload" crossorigin href="/assets/monsters-DzTddSAK.js">
     <link rel="modulepreload" crossorigin href="/assets/statBounds-beyJy-NP.js">
-    <link rel="modulepreload" crossorigin href="/assets/catalog-CyFTPwe6.js">
+    <link rel="modulepreload" crossorigin href="/assets/catalog-Cpxgglfd.js">
     <link rel="modulepreload" crossorigin href="/assets/pvpLog-noEmZ7k3.js">
     <link rel="modulepreload" crossorigin href="/assets/rotationRecovery-DT2VgjmL.js">
     <link rel="modulepreload" crossorigin href="/assets/mapDetail-DAUQ5s_g.js">
     <link rel="modulepreload" crossorigin href="/assets/hudLayout-rMpUtHPz.js">
-    <link rel="modulepreload" crossorigin href="/assets/account-Cx7WWiR3.js">
+    <link rel="modulepreload" crossorigin href="/assets/account-AghL_lPS.js">
     <link rel="modulepreload" crossorigin href="/assets/mapLabels-CsBonW_f.js">
     <link rel="modulepreload" crossorigin href="/assets/capture-Dak9MWSz.js">
-    <link rel="modulepreload" crossorigin href="/assets/passwordReset-DsutvmQX.js">
+    <link rel="modulepreload" crossorigin href="/assets/passwordReset-CcsMIUST.js">
     <link rel="modulepreload" crossorigin href="/assets/pendingSave-CMHKCVZE.js">
-    <link rel="modulepreload" crossorigin href="/assets/visit-DXxw09Q7.js">
+    <link rel="modulepreload" crossorigin href="/assets/visit-D_Ld4MKe.js">
     <link rel="stylesheet" crossorigin href="/assets/cloud-DPVRlMjo.css">
     <link rel="stylesheet" crossorigin href="/assets/index-BfFJlN6v.css">
     <link rel="stylesheet" crossorigin href="/assets/glass-RCSZUXAZ.css">
@@ -305,6 +305,19 @@
             >
               <source src="../brand/loading.mp4?v=5c1c7f140a3c" type="video/mp4" />
             </video>
+            <script>
+              // In the landing's tour frame this loading screen is never seen: drop the intro clip's download.
+              (function () {
+                if (!/[?&]embed=tour(&|$)/.test(location.search) || window.parent === window) return;
+                var v = document.getElementById('load-video');
+                if (!v) return;
+                v.removeAttribute('autoplay');
+                v.preload = 'none';
+                var src = v.querySelector('source');
+                if (src) src.remove();
+                try { v.load(); } catch (e) { /* nothing to abort */ }
+              })();
+            </script>
             <canvas id="load-key" class="load-key" width="672" height="448" aria-hidden="true"></canvas>
             <canvas id="load-freeze" class="load-freeze" width="672" height="448" aria-hidden="true"></canvas>
           </div>
