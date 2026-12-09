@@ -112,6 +112,9 @@ export const COPY = {
   },
 };
 
-export const PLAY_HREF = '/play/?signin=1';
+/** "Enter the Gate": the game's title card, with Play (which opens the login) and Create an account. */
+export const PLAY_HREF = '/play/';
+/** "Already have an account? Sign in": straight to the login form. */
+export const SIGNIN_HREF = '/play/?signin=1';
 export const HERO_POSTER = '/site/hellspire.jpg';
 

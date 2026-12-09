@@ -1,5 +1,18 @@
 # Development loop progress
 
+## 2026-12-09 UTC — Published "Enter the Gate" → title card (#537)
+
+- Owner approved "Publish". PR #537 squash-merged to `main` as `789cec2f` after `test-and-build`, `verify` and `verify-xp-persistence` passed.
+- "Build and publish GitHub Pages" and "World 1 production verification" both succeeded; gh-pages `version.json` reads `{"build":"789cec2"}` and the published `index.html` has `id="hero-gate-link" … href="/play/"`. No `server/` change, so no Render deploy.
+- Not checked: the live site fetched directly (this container's network returns nothing for monstergate.online) and real phones.
+
+## 2026-12-09 UTC — "Enter the Gate" opens the title card, not the login
+
+- Owner request: "Enter the Gate" was taking visitors straight to the login; it should open the Play / Create an account window, and Play should then open the login.
+- Landing (`index.html`): the hero "ENTER THE GATE" link (caption now "Play or create an account"), "Enter Monster Gate", and the "Enter the Gate" shown after creating an account now go to `/play/` (the title card). Only "Already have an account? Sign in" still uses `/play/?signin=1`. `src/site/copy.js`: `PLAY_HREF = '/play/'`, new `SIGNIN_HREF = '/play/?signin=1'`, used by `src/site/signup.js` for the Sign in link. The landing tour's Enter button (`src/landing/showcase.js`, embedded) now goes to `/play/`. Play on the title card already opens the sign-in form; unchanged.
+- Verification: `npm test` **1701/1701** (landing tests updated for the new targets). `npm run build` ok. `node server/scripts/smoke.mjs` ok. Headless Chromium: clicked the hero link on `/` → `/play/` shows the title card with Play and Create an account and no login form; clicking Play opens the email/password sign-in panel; the tour's Enter button inside the landing frame goes to `/play/`. No page errors.
+- Not checked: real phones.
+
 ## 2026-12-09 UTC — Published the Gate brood resculpt (#533)
 
 - Owner approved "Merge and publish". PR #533 squash-merged to `main` as `27b64618` after `test-and-build` and `verify` passed.

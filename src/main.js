@@ -775,8 +775,8 @@ class Game {
     this.showcase = new Showcase(this);
     if (this.started) document.getElementById('title')?.classList.add('hidden');
     else if (!this.charSelect.active) {
-      // The beta tour greets a plain visit; "Enter the Gate" shows the login card.
-      // A ?signin=1 link (the landing's Enter button) skips straight to the sign-in form.
+      // The beta tour greets a plain visit; "Enter the Gate" lands on the title card (Play, Create an account); Play opens the login.
+      // A ?signin=1 link (the landing's "Already have an account? Sign in") skips straight to the sign-in form.
       const params = new URLSearchParams(location.search);
       const wantsSignin = params.has('signin');
       if (!(Showcase.wanted() && this.world?.realm === 'over' && this.showcase.open())) document.getElementById('title').classList.remove('hidden');
