@@ -58,7 +58,7 @@ test('every quest can be reached: requirements form a chain back to an opening q
 
 test('the story is one hundred quests in ten acts of ten, from Oakhollow to the closing of the Gate', () => {
   assert.equal(STORY_QUESTS.filter((q) => q.act).length, 100);
-  assert.equal(STORY_QUESTS.length, 108);
+  assert.equal(STORY_QUESTS.length, 112);
   for (let act = 1; act <= ACT_NAMES.length; act++) {
     assert.equal(STORY_QUESTS.filter((q) => q.act === act).length, 10, `act ${act} has ten quests`);
   }
@@ -88,7 +88,7 @@ test('the story is one hundred quests in ten acts of ten, from Oakhollow to the 
 
 test('the Far Milestones and the class roads lead hunters across both continents', () => {
   const roads = STORY_QUESTS.filter((q) => q.series === 'The Far Milestones');
-  assert.equal(roads.length, 8);
+  assert.equal(roads.length, 12);
   assert.deepEqual(roads.slice(1).map((q) => q.requires), roads.slice(0, -1).map((q) => [q.id]));
   const spots = new Set(roads.flatMap((q) => q.steps.filter((s) => s.kind === 'visit').map((s) => s.spot)));
   const pinned = [
@@ -97,11 +97,15 @@ test('the Far Milestones and the class roads lead hunters across both continents
     'grimhollow', 'ironhearth', 'glasmere-landing', 'mount-durnhal', 'durnhal-gate', 'elandor', 'thalindel',
     'quagmire-hollow', 'briarheart-clearing', 'copperhold', 'redgorge-mining-camp', 'saltmere', 'tithe-barn-field',
     'wreckers-strand', 'thunderhold-shelf', 'frostmere', 'frostvein-camp', 'frostgaze-camp', 'oneye-mesa',
+    'deeps-gate', 'deeps-echo', 'deeps-fungal', 'deeps-glowcap', 'deeps-underlake',
+    'sewers-stair', 'sewers-kingsdrain', 'sewers-warrens', 'sewers-eastvault', 'sewers-outfall',
+    'deepmine-copper', 'deepmine-iron', 'deepmine-crossing', 'deepmine-mithril', 'deepmine-adamite', 'deepmine-motherlode',
+    'southmead', 'cinderfall',
   ];
   for (const id of pinned) assert.ok(spots.has(id), `the milestones stand in ${id}`);
   assert.ok(roads.filter((q) => q.steps.some((s) => s.choices)).length >= 4, 'the road keeps offering choices');
   const continent = (id) => (QUEST_PLACES[id].x >= 1100 ? 'cas' : 'nor');
-  for (const id of ['warrior-far-posts', 'ranger-unwalked', 'mage-three-heats', 'paladin-far-watches']) {
+  for (const id of ['warrior-far-posts', 'ranger-unwalked', 'mage-three-heats', 'paladin-far-watches', 'warrior-two-flanks', 'ranger-side-halls', 'mage-side-drains', 'paladin-two-flocks']) {
     const q = questById(id);
     assert.ok(q, id);
     const regs = new Set(q.steps.filter((s) => s.kind === 'visit').map((s) => continent(s.spot)));

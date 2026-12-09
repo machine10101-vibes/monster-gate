@@ -137,7 +137,7 @@ export const PALADIN_LATE = [
   },
   {
     id: 'paladin-steps', name: 'Two Hundred Steps', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 3, giver: 'Dame Oriel Sunward', giverNpc: 'ftr_paladin', requires: ['paladin-tide'], minLevel: 51, level: 55, size: 3,
+    points: 3, giver: 'Dame Oriel Sunward', giverNpc: 'ftr_paladin', requires: ['paladin-two-flocks'], minLevel: 51, level: 55, size: 3,
     blurb: 'The Gate Warden of Durnhal Hold has not left his post in longer than anyone will say. Dame Oriel sends you to take one night of it.',
     opening: 'Dame Oriel said there is a dwarf under the mountain at Durnhal who guards a gate at the top of two hundred steps and has never once been late, and that she did not mean it as praise.',
     steps: [
