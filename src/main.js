@@ -172,6 +172,7 @@ import './landing/portal.css';
 import { bootLandingPortal } from './landing/boot.js';
 import './landing/showcase.css';
 import { Showcase } from './landing/showcase.js';
+import { trackVisit } from './site/visit.js';
 
 // Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
 captureReferralFromUrl();
@@ -6871,6 +6872,8 @@ function showBootGlFail() {
 }
 
 async function startGame() {
+  // One traffic beacon per load; the landing's tour frame is part of the landing page, not a visit.
+  if (!Showcase.embedded()) void trackVisit();
   if (isAdminAccount(readAccount())) {
     location.replace(adminHref());
     return;

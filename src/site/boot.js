@@ -12,6 +12,7 @@ import { captureReferralFromUrl } from '../referral/capture.js';
 import { mountCountdown } from './countdown.js';
 import { forwardRootToPlay } from './forward.js';
 import { mountSignup } from './signup.js';
+import { trackVisit } from './visit.js';
 import { canShowTour, clearPending, mountTour } from './tour.js';
 
 function paintPoster(stage) {
@@ -41,6 +42,7 @@ export async function bootLanding(root = typeof document !== 'undefined' ? docum
     if (event?.persisted) (deps.reload || (() => pageWin.location.reload()))();
   });
 
+  if (!deps.skipVisit) void trackVisit(deps.visit);
   mountCountdown(root, { nowFn: deps.nowFn });
   mountSignup(root, { submit: deps.createAccount });
 
