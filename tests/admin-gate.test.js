@@ -11,7 +11,7 @@ test('the guild master is sent to the ledger before a hunt can start', () => {
   const admin = src('../supabase/functions/admin/index.ts');
   const migration = src('../supabase/migrations/20261115230932_admin_ledger.sql');
   const page = src('../admin.html');
-  assert.match(main, /if \(isAdminAccount\(readAccount\(\)\)\)/);
+  assert.match(main, /if \(!inTourFrame && isAdminAccount\(readAccount\(\)\)\)/);
   assert.match(main, /location\.replace\(adminHref\(\)\)/);
   const boot = main.indexOf('function startGame');
   const construct = main.indexOf('new Game(', boot);

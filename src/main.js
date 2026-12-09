@@ -193,7 +193,13 @@ const BODY_TTL_MS = 300000;
 const MAX_BODIES = 20;
 const BODY_RANGE = 6;
 
-const sendingToLedger = typeof location !== 'undefined' && isAdminAccount(readAccount());
+/** Inside the landing page's tour frame: never leave for the ledger, and report a failed start to the page. */
+const inTourFrame = (() => { try { return Showcase.embedded(); } catch { return false; } })();
+function tellTourFailed() {
+  if (!inTourFrame) return;
+  try { window.parent.postMessage({ type: 'mg-tour-failed' }, location.origin); } catch { /* standalone */ }
+}
+const sendingToLedger = typeof location !== 'undefined' && !inTourFrame && isAdminAccount(readAccount());
 if (sendingToLedger) location.replace(adminHref());
 let rotationReload = false;
 try {
@@ -211,6 +217,7 @@ const glDeadAtBoot = !sendingToLedger && typeof document !== 'undefined' && show
   probe: defaultGlProbe,
   onSuccess: resumeAfterGlFail,
 });
+if (glDeadAtBoot) tellTourFailed();
 
 /** Set while a boot is in progress. A reload that finds it still set is the iPad crash-restart. */
 const BOOT_KEY = 'mg-boot-v2';
@@ -774,9 +781,7 @@ class Game {
       const params = new URLSearchParams(location.search);
       const wantsSignin = params.has('signin');
       if (!(Showcase.wanted() && this.world?.realm === 'over' && this.showcase.open())) document.getElementById('title').classList.remove('hidden');
-      if (Showcase.embedded() && !this.showcase.active) {
-        try { window.parent.postMessage({ type: 'mg-tour-failed' }, location.origin); } catch { /* standalone */ }
-      }
+      if (Showcase.embedded() && !this.showcase.active) tellTourFailed();
       if (wantsSignin) {
         this.openAccount('signin');
         params.delete('signin');
@@ -6853,6 +6858,7 @@ function resumeAfterGlFail() {
 }
 
 function showBootGlFail() {
+  tellTourFailed();
   showGlFailPanel({
     probe: defaultGlProbe,
     onSuccess: resumeAfterGlFail,
@@ -6862,7 +6868,7 @@ function showBootGlFail() {
 async function startGame() {
   // One traffic beacon per load; the landing's tour frame is part of the landing page, not a visit.
   if (!Showcase.embedded()) void trackVisit();
-  if (isAdminAccount(readAccount())) {
+  if (!inTourFrame && isAdminAccount(readAccount())) {
     location.replace(adminHref());
     return;
   }
@@ -6942,6 +6948,7 @@ async function startGame() {
       showBootGlFail();
       return;
     }
+    tellTourFailed();
     document.getElementById('load-text').textContent = 'Failed to load: ' + e.message + faultWhere(e);
     sendLoadFault(e);
   });

@@ -39,8 +39,8 @@ test('the landing frames the tour lazily and never loads the game itself', () =>
   const boot = read('src/site/boot.js');
   assert.match(site, /TOUR_SRC = '\/play\/\?embed=tour'/);
   assert.doesNotMatch(site + boot, /from '\.\.\/main\.js'|new WebSocket|landing\/showcase/);
-  assert.match(boot, /canShowTour\(\{ reducedMotion: reduced, lowEnd/);
-  assert.match(read('src/site/site.css'), /\.hero\.has-tour \.hero-gate-link/);
+  assert.match(boot, /mountTour\(root, \{ win \}\)/);
+  assert.doesNotMatch(boot, /canShowTour|startGate|paintPoster/);
 });
 
 test('a hunt or the character screen closes the tour', () => {
@@ -63,13 +63,71 @@ test('only the landing frame (or ?tour=1 / ?scene=N) opens the tour', () => {
   assert.equal(shouldShowShowcase({ search: '?tour=0&scene=3' }), false);
 });
 
-test('slow, data-saving and reduced-motion visitors keep the poster', async () => {
-  const { canShowTour } = await import('../src/site/tour.js');
-  assert.equal(canShowTour({ navigator: {} }), true);
-  assert.equal(canShowTour({ reducedMotion: true, navigator: {} }), false);
-  assert.equal(canShowTour({ lowEnd: true, navigator: {} }), false);
-  assert.equal(canShowTour({ navigator: { connection: { saveData: true } } }), false);
-  assert.equal(canShowTour({ navigator: { connection: { effectiveType: 'slow-2g' } } }), false);
+function fakeTourPage() {
+  const cls = () => { const set = new Set(); return { add: (...c) => c.forEach((x) => set.add(x)), remove: (...c) => c.forEach((x) => set.delete(x)), contains: (c) => set.has(c) }; };
+  const el = (tag) => {
+    const parts = new Map();
+    const node = {
+      tag, classList: cls(), style: {}, attrs: {}, hidden: false, listeners: {}, parentNode: null, children: [],
+      setAttribute(k, v) { this.attrs[k] = v; },
+      addEventListener(t, fn) { this.listeners[t] = fn; },
+      querySelector(sel) { if (!parts.has(sel)) parts.set(sel, el(sel)); return parts.get(sel); },
+      appendChild(c) { c.parentNode = this; this.children.push(c); },
+      insertBefore(c) { c.parentNode = this; this.children.unshift(c); },
+      remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((x) => x !== this); this.parentNode = null; },
+    };
+    if (tag === 'iframe') node.contentWindow = {};
+    return node;
+  };
+  const hero = el('header');
+  const stage = el('div');
+  const root = { documentElement: el('html'), getElementById: (id) => ({ hero, 'hero-stage': stage }[id]), createElement: el };
+  const handlers = [];
+  const win = { location: { origin: 'https://x' }, addEventListener: (t, fn) => handlers.push(fn), removeEventListener() {} };
+  const frames = () => stage.children.filter((c) => c.tag === 'iframe');
+  const say = (type, extra = {}) => { const f = frames()[0]; handlers.forEach((fn) => fn({ origin: 'https://x', source: f.contentWindow, data: { type, ...extra } })); };
+  return { root, hero, stage, win, frames, say };
+}
+
+test('the tour is the only hero: a failed or stalled frame is reloaded, then the loader offers Try again and Enter', async () => {
+  const { mountTour } = await import('../src/site/tour.js');
+  const page = fakeTourPage();
+  let stuck = 0;
+  const tour = mountTour(page.root, { win: page.win, stallMs: 20, retries: 2, onStuck: () => { stuck += 1; } });
+  assert.ok(tour);
+  assert.ok(page.root.documentElement.classList.contains('tour-pending'));
+  assert.equal(page.frames().length, 1);
+  assert.equal(page.frames()[0].src, '/play/?embed=tour');
+  page.say('mg-tour-failed');
+  assert.equal(page.frames().length, 1, 'one frame at a time');
+  assert.equal(page.frames()[0].src, '/play/?embed=tour&try=1');
+  await new Promise((r) => setTimeout(r, 40)); // stalls: second retry
+  assert.equal(page.frames()[0]?.src, '/play/?embed=tour&try=2');
+  page.say('mg-tour-failed');
+  assert.equal(stuck, 1);
+  assert.equal(page.frames().length, 0);
+  assert.ok(page.hero.classList.contains('tour-stuck'));
+  assert.ok(page.root.documentElement.classList.contains('tour-pending'), 'the old hero never comes back');
+  const loader = page.stage.children.find((c) => c.className === 'hero-tour-load');
+  assert.equal(loader.querySelector('.hero-tour-actions').hidden, false);
+  loader.querySelector('.hero-tour-retry').listeners.click();
+  assert.equal(page.frames()[0].src, '/play/?embed=tour');
+  page.say('mg-tour-ready');
+  assert.ok(page.hero.classList.contains('has-tour'));
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(page.frames().length, 1, 'a live tour is never torn down');
+  tour.stop();
+  const site = read('src/site/tour.js');
+  assert.match(site, /href="\/play\/">Enter the Gate</);
+  assert.doesNotMatch(site, /canShowTour|clearPending|onGone/);
+});
+
+test('inside the tour frame the game never leaves for the admin ledger and reports a failed start', () => {
+  assert.match(main, /const sendingToLedger = typeof location !== 'undefined' && !inTourFrame && isAdminAccount\(readAccount\(\)\)/);
+  assert.match(main, /if \(!inTourFrame && isAdminAccount\(readAccount\(\)\)\) \{\s+location\.replace\(adminHref\(\)\);/);
+  assert.match(main, /function showBootGlFail\(\) \{\s+tellTourFailed\(\);/);
+  assert.match(main, /if \(glDeadAtBoot\) tellTourFailed\(\);/);
+  assert.match(main, /game\.load\(\)\.catch\(\(e\) => \{[\s\S]*?tellTourFailed\(\);[\s\S]*?Failed to load/);
 });
 
 test('scene jumps and wrapping', () => {
@@ -114,18 +172,15 @@ test('the glow pass is the tour\'s alone, optional, and not for phones', () => {
   assert.match(tour, /import\('\.\/showcasePost\.js'\)/);
 });
 
-test('the old hero is never painted before the tour: it stays hidden while the tour loads', () => {
+test('the old hero is gone: no poster, crystal backdrop or visible copy, and nothing lifts tour-pending', () => {
   const page = read('index.html');
-  const site = read('src/site/tour.js');
   const boot = read('src/site/boot.js');
   const siteCss = read('src/site/site.css');
-  assert.ok(page.indexOf("el.classList.add('tour-pending')") > 0 && page.indexOf("el.classList.add('tour-pending')") < page.indexOf('</head>'));
-  assert.match(page, /html\.tour-pending \.hero-poster,html\.tour-pending \.hero-copy[^}]*\{visibility:hidden\}/);
-  assert.match(siteCss, /html\.tour-pending \.hero-poster,[\s\S]*?\.hero\.has-tour \.hero-poster \{ visibility: hidden; \}/);
-  // Lifted whenever the tour is not coming, so the poster and copy still serve everyone else.
-  assert.match(site, /hero\.classList\.remove\('has-tour', 'tour-loading'\);\s+clearPending\(root\);/);
-  assert.ok((boot.match(/clearPending\(root\)/g) || []).length >= 3);
-  assert.match(page, /classList\.remove\('tour-pending'\)/);
+  assert.match(page, /<html lang="en" class="tour-pending">/);
+  assert.doesNotMatch(page, /classList\.remove\('tour-pending'\)|hero-poster|hero-canvas|hero-vignette|hero-gate-link/);
+  assert.match(page, /\.hero-copy\{visibility:hidden\}/);
+  assert.match(siteCss, /\n\.hero-copy \{\s+position: absolute;\s+width: 1px;/);
+  assert.doesNotMatch(boot + read('src/site/tour.js'), /remove\([^)]*'tour-pending'/);
 });
 
 test('tour monsters fight with their own AI, for show only', () => {
@@ -255,7 +310,7 @@ test('both launch offers sit over the tour, unboxed, where a phone can see them 
   // All four logos sit under "Crypto integrated", still (the section below is where they flash).
   const coins = page.match(/<span class="promo-coins">([\s\S]*?)<\/span>/)[1];
   for (const [id, name] of [['klv', 'Klever'], ['cro', 'Cronos'], ['sol', 'Solana'], ['dash', 'Dash']]) assert.match(coins, new RegExp(`<img src="\\./site/coin-${id}\\.webp"[^>]*alt="${name}"`));
-  assert.ok(page.indexOf('class="hero-promo"') > page.indexOf('id="hero-gate-link"') && page.indexOf('class="hero-promo"') < page.indexOf('class="hero-copy"'));
+  assert.ok(page.indexOf('class="hero-promo"') > page.indexOf('class="hero-loadgate"') && page.indexOf('class="hero-promo"') < page.indexOf('class="hero-copy"'));
   // Above the tour frame (z-index 3) and its loader; hidden only while the tour is still loading.
   assert.match(siteCss, /\.hero-promo \{\s*position: absolute;\s*z-index: 6;/);
   assert.match(siteCss, /html\.tour-pending \.hero:not\(\.has-tour\) \.hero-promo \{ visibility: hidden; \}/);
