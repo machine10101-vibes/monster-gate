@@ -58,10 +58,13 @@ test('bolt spells are level on the line of fire at the release', () => {
   const cast = src('src/systems/skillcast.js');
   const release = Number(/const RELEASE = ([\d.]+);/.exec(cast)[1]);
   for (const id of ['fireball', 'frostbolt']) {
-    for (const pose of [SKILL_POSES[id], SKILL_POSES[id].staff]) {
-      const { v } = samplePose(pose, release / pose.dur);
-      assert.ok(v.lv > 0.95 && Math.abs(v.wp) < 0.12 && Math.abs(v.wy || 0) < 0.3, `${id}: pitch ${v.wp.toFixed(2)} turn ${(v.wy || 0).toFixed(2)} at the release`);
-    }
+    const wand = SKILL_POSES[id];
+    const { v } = samplePose(wand, release / wand.dur);
+    assert.ok(v.lv > 0.95 && Math.abs(v.wp) < 0.12 && Math.abs(v.wy || 0) < 0.3, `${id}: pitch ${v.wp.toFixed(2)} turn ${(v.wy || 0).toFixed(2)} at the release`);
+    // A staff is not levelled out like a spear: its head is raised and pointed at the target as the bolt leaves it.
+    const staff = SKILL_POSES[id].staff;
+    const { v: s } = samplePose(staff, release / staff.dur);
+    assert.ok(s.lv > 0.95 && s.wp < -0.3 && s.wp > -0.75 && Math.abs(s.wy || 0) < 0.3, `${id} staff: pitch ${s.wp.toFixed(2)} turn ${(s.wy || 0).toFixed(2)} at the release`);
   }
 });
 

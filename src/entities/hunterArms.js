@@ -350,6 +350,44 @@ export function carryScythe(model, sway, weight) {
   }
 }
 
+/**
+ * Where along a staff the staff hand holds it, as a share of the length from its foot: near the middle while
+ * it is carried, lower down (the head well clear of the hands) while a spell is worked through it.
+ */
+export const STAFF_CARRY_GRIP = 0.47;
+export const STAFF_CAST_GRIP = 0.3;
+const STAFF_SIDE = new THREE.Vector3(1, 0, 0);
+const STAFF_FACE = new THREE.Vector3();
+
+/**
+ * Carry a staff in one hand by the middle of its shaft (STAFF_CARRY_GRIP, slid there in player.js): the fist at
+ * the staff-hand hip, the head forward and up at about shoulder height, the foot trailing low behind clear of the
+ * ground. The other hand is free. `weight` eases it in from the keyed pose.
+ */
+export function carryStaff(model, roll, sway, weight) {
+  if (weight < 0.005) return;
+  const { armR, elbowR, hand, upper, heldSlot, torsoBounds } = model;
+  const wristR = hand.parent;
+  CARRY_SHAFT.set(0.07, 0.56 + sway, 0.82).normalize();
+  CARRY_SIDE.copy(STAFF_SIDE).projectOnPlane(CARRY_SHAFT).normalize();
+  SHAFT_ROT.setFromRotationMatrix(CARRY_BASIS.makeBasis(CARRY_SIDE, STAFF_FACE.crossVectors(CARRY_SHAFT, CARRY_SIDE), CARRY_SHAFT))
+    .multiply(HAND_ROT.setFromAxisAngle(LOCAL_FORWARD, roll));
+  GRIP_TARGET.set(Math.max(0.29, torsoBounds.max.x + 0.11), 0.1 + sway, torsoBounds.max.z - 0.02);
+  limitReach(GRIP_TARGET, armR.position, (Math.abs(elbowR.position.y) + armGripOffset(hand).length()) * 0.96);
+  TRAIL_ARM.copy(armR.quaternion);
+  TRAIL_WRIST.copy(wristR.quaternion);
+  TRAIL_SLOT.copy(heldSlot.quaternion);
+  const elbowFrom = elbowR.rotation.x;
+  seatFist(upper, armR, elbowR, hand, GRIP_TARGET, CARRY_SHAFT, 1);
+  mountWeaponRotation(upper, hand, heldSlot);
+  if (weight < 0.995) {
+    armR.quaternion.copy(TRAIL_ARM.slerp(armR.quaternion, weight));
+    wristR.quaternion.copy(TRAIL_WRIST.slerp(wristR.quaternion, weight));
+    elbowR.rotation.x = lerp(elbowFrom, elbowR.rotation.x, weight);
+    heldSlot.quaternion.copy(TRAIL_SLOT.slerp(heldSlot.quaternion, weight));
+  }
+}
+
 export const SUPPORT_FAMILIES = new Set(['heavy', 'spear', 'scythe', 'crossbow', 'staff']);
 
 /** Measure support along the model's +z shaft in its unposed frame. */
