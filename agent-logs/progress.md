@@ -3569,3 +3569,23 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Fix: (1) every GLSL pow() base is now clamped (vfx strip and dome, vfx edge, voyage sea, Quagmaw den sparks, Budge Nest sea, sky); (2) `showcasePost.js` adds a clean pass between the scene and the bloom that turns any NaN/infinite/negative pixel black on its own and caps brightness at 32, so no future shader can make squares; (3) `tests/glow-nan-guard.test.js` fails on any new unguarded GLSL pow() and checks the clean pass sits before the bloom.
 - Verification: npm test 1725/1725; npm run build ok; node server/scripts/smoke.mjs ok; the NaN proof before/after above. `npm run test:shaders` could not run (no puppeteer-core / Chrome in this container); the edited sky and the clean pass compiled and drew in the tour during the proof run.
 - Not checked: the owner's own device. The cause is device-independent (any GPU with the glow on), so desktop browsers were the ones affected; phones already had the glow off.
+
+## 2026-12-10 UTC — Landing: scroll, blank shots, red tour; no auto-login
+- Owner:
+  - "scrolling down to see the information below the opening the gate is stuck";
+  - "blank screenshots that need to be filled in";
+  - "the 3D tour eventually goes blank red and it should just continue or start back over";
+  - "when I hit enter the gate it automatically logs me into the admin account … all accounts should have to punch in the information each time".
+- Changes:
+  - **Red tour:** reproduced. Auto-advancing into a far cut (Gear → Colosseum, Colosseum → Beta) left `hold` full until the cut landed 380 ms later, so `frame()` called `go()` every frame and restarted the cut each time. The red flash never lifted (Playwright: seq 3 → 4 → 5, scene stuck at 4). Fix: `tourTick()` in showcaseScenes.js restarts the hold the moment the tour moves on; `go()` ignores a second request for a cut already under way; the flash is lifted in a `finally`, when the tour closed meanwhile, and by a 3 s watchdog. The last scene wraps to the first, so the tour loops forever.
+  - **Scroll:** inside the tour frame, the wheel (caught ahead of the game's zoom), an upright touch swipe (measured in screen pixels) and Up/Down/PageUp/PageDown/Home/End are handed to the landing page (`mg-tour-scroll` / `mg-tour-key`, checked against origin and the frame), which scrolls itself. Left/Right still turn the tour.
+  - **Blank shots:** four real screenshots from the live tour scenes: public/site/gather.jpg, colosseum.jpg, classes.jpg, boss.jpg (crafting and multiplayer were blank; monsters and combat reused other pictures). The trailer slot plays the game's teaser clip instead of "coming on the launch build". The class heading now names all four classes.
+  - **No auto-login:** every /play/ load drops the saved email session (except the tour frame, and Klever's mid-rotation rebuild seconds after Enter World). The guild ledger takes a saved session only from a hand-off marked within 30 s of a guild-master sign-in in the game; any other visit clears it and shows its own login.
+- Verification:
+  - Tests: full suite 1757/1757; build ok; smoke ok.
+  - Playwright (dev server, SwiftShader):
+    - The auto-advance cut lands once and the flash lifts.
+    - Desktop: the wheel over the tour scrolls to 600; PageDown with the tour focused scrolls to 680; Home goes back to 0; ArrowRight still turns the tour.
+    - Pixel 7: a 400 px swipe scrolls 396 px.
+    - Sign-in: a planted guild-master session is wiped on /play/ with no redirect; admin.html shows its login form.
+    - Landing: no broken images.

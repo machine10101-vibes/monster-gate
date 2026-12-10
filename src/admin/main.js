@@ -5,7 +5,7 @@ import '../ui/theme.css';
 import '../ui/skin.css';
 import '../ui/glass.css';
 import './admin.css';
-import { checkDevice, clearAccount, readAccount, signInAccount } from '../wallet/account.js';
+import { checkDevice, clearAccount, consumeLedgerHandoff, readAccount, signInAccount } from '../wallet/account.js';
 import { adminHref, gameHref, isAdminAccount } from './gate.js';
 import { clearSession } from '../wallet/klever.js';
 import { clearCloudToken } from '../wallet/cloud.js';
@@ -432,14 +432,16 @@ function arm() {
 async function boot() {
   $('back').href = gameHref();
   decorateAllFrames($('gate'));
-  const seated = readAccount();
+  // The ledger never signs anyone in by itself: it takes a saved session only when the game
+  // passed it here moments after the guild master typed their email and password. Any other
+  // visit drops the saved session and asks for the login again.
+  const seated = consumeLedgerHandoff() ? readAccount() : null;
   if (isAdminAccount(seated)) {
     session = seated;
     showApp();
     await refresh();
-  } else if (seated?.kind === 'email') {
-    location.replace(gameHref());
-    return;
+  } else {
+    clearAccount();
   }
   arm();
 }

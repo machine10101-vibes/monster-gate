@@ -24,6 +24,9 @@ export const CLOUD_UNAVAILABLE_RETRY = 'Retry';
 export const SESSION_TAKEN = ACCOUNT_SESSION_TAKEN;
 export const SESSION_EXPIRED = 'Your sign-in ended (perhaps you signed in on another device). Sign in again to keep saving to your account. Your hunt is safe on this device.';
 const TAKEN_KEY = 'monster-gate-taken-notice';
+const LEDGER_HANDOFF_KEY = 'monster-gate-ledger-handoff';
+/** The guild ledger takes a sign-in passed from the game this soon after it, and no later. */
+export const LEDGER_HANDOFF_MS = 30000;
 
 function fail(code, message) {
   const err = new Error(message);
@@ -492,6 +495,29 @@ export function markTakenNotice(message) {
     sessionStorage.setItem(TAKEN_KEY, String(message || SESSION_TAKEN));
   } catch {
     /* private mode */
+  }
+}
+
+/**
+ * The game is handing a sign-in typed moments ago to the guild ledger. The ledger takes the
+ * saved session only with this mark, so opening it later never signs anyone in by itself.
+ */
+export function markLedgerHandoff(now = Date.now()) {
+  try {
+    sessionStorage.setItem(LEDGER_HANDOFF_KEY, String(now));
+  } catch {
+    /* private mode: the ledger asks for the login again */
+  }
+}
+
+/** True once, within LEDGER_HANDOFF_MS of markLedgerHandoff in this tab. */
+export function consumeLedgerHandoff(now = Date.now()) {
+  try {
+    const at = Number(sessionStorage.getItem(LEDGER_HANDOFF_KEY) || 0);
+    sessionStorage.removeItem(LEDGER_HANDOFF_KEY);
+    return at > 0 && now >= at && now - at <= LEDGER_HANDOFF_MS;
+  } catch {
+    return false;
   }
 }
 

@@ -21,6 +21,20 @@ export const TOUR_RETRIES = 2;
  * The frame stays invisible until it says it is ready; meanwhile the hero shows the giant Gate with an
  * "Opening the Gate" loader, fed by the game's own load progress.
  */
+/** How a page key pressed inside the tour scrolls the landing page: pixels, 'start', 'end' or 0. */
+export function tourKeyScroll(key, viewport = 800) {
+  const page = Math.round(viewport * 0.85);
+  switch (key) {
+    case 'ArrowDown': return 80;
+    case 'ArrowUp': return -80;
+    case 'PageDown': return page;
+    case 'PageUp': return -page;
+    case 'Home': return 'start';
+    case 'End': return 'end';
+    default: return 0;
+  }
+}
+
 export function mountTour(root, {
   win = globalThis.window,
   onLive,
@@ -149,6 +163,15 @@ export function mountTour(root, {
       if (!live) arm();
     } else if (type === 'mg-tour-failed') {
       fail();
+    } else if (type === 'mg-tour-scroll') {
+      // The wheel or an upright swipe over the tour: the frame cannot scroll this page, so it asks.
+      const dy = Number(e.data.dy);
+      if (Number.isFinite(dy) && dy) win.scrollBy?.({ top: Math.max(-4000, Math.min(4000, dy)), left: 0, behavior: 'auto' });
+    } else if (type === 'mg-tour-key') {
+      const top = tourKeyScroll(e.data.key, win.innerHeight || 800);
+      if (top === 'start') win.scrollTo?.({ top: 0, behavior: 'smooth' });
+      else if (top === 'end') win.scrollTo?.({ top: root.documentElement?.scrollHeight || 1e6, behavior: 'smooth' });
+      else if (top) win.scrollBy?.({ top, left: 0, behavior: 'smooth' });
     }
   };
   win.addEventListener('message', onMessage);
