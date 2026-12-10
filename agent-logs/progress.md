@@ -3589,3 +3589,23 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - Pixel 7: a 400 px swipe scrolls 396 px.
     - Sign-in: a planted guild-master session is wiped on /play/ with no redirect; admin.html shows its login form.
     - Landing: no broken images.
+
+## 2026-12-10 UTC — Publish: landing scroll, real shots, no red tour, no auto-login (PR #553)
+- Owner: "When you fix these issues merge and publish".
+- CI on #553 passed: `test-and-build`, `verify`, `verify-xp-persistence`.
+- Squash-merged into main as d6810d09.
+- "Build and publish GitHub Pages" and "World 1 production verification" passed. gh-pages version.json reads build d6810d0.
+- No server/ change, so no Render deploy.
+
+## 2026-12-10 UTC — Loading screen: the intro clip starts when the bar is halfway
+- Owner (screenshot of /play/ loading on a phone): "Make it so this loading screen video doesn't start until the loading bar reaches halfway merge then publish".
+- Changes:
+  - play/index.html: the clip no longer autoplays; it only buffers, and its poster shows.
+  - src/ui/boot.js: `INTRO_AT = 0.5`. `setProgress` starts the clip once the bar reaches 50%; `dismiss` starts it if a load never reported halfway. `waitForStart` no longer holds boot for a clip that has not been asked to play.
+- Verification:
+  - Full suite 1757/1757; build ok; smoke ok.
+  - Production-build probe in Chromium (412×915, SwiftShader):
+    - the clip stayed paused at 0:00 at 0%, 10% and 30%;
+    - it was first seen playing at 65% (the bar jumps 30% → 65% while the world builds);
+    - it played to its end (11.04 s), then the screen closed;
+    - no page errors.

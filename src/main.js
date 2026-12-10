@@ -6893,8 +6893,8 @@ async function startGame() {
     showBootGlFail();
     return;
   }
-  // Building the renderer and the world holds the main thread for seconds at a time. Let the
-  // intro clip get its first frames on screen first, or it sits on its poster until that work yields.
+  // The intro clip waits on its poster until the bar is halfway, so this returns at once at boot;
+  // it only waits (briefly) once the clip has been asked to play.
   if (loadingScreen?.waitForStart) await loadingScreen.waitForStart();
   let game;
   try {

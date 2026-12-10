@@ -256,7 +256,6 @@
             <video
               id="load-video"
               muted
-              autoplay
               playsinline
               preload="auto"
               poster="../brand/loading-poster.jpg?v=5c1c7f140a3c"
@@ -271,7 +270,6 @@
                 if (!/[?&]embed=tour(&|$)/.test(location.search) || window.parent === window) return;
                 var v = document.getElementById('load-video');
                 if (!v) return;
-                v.removeAttribute('autoplay');
                 v.preload = 'none';
                 var src = v.querySelector('source');
                 if (src) src.remove();
