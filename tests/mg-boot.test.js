@@ -13,6 +13,7 @@ import {
   emberCount,
   lumaKeyRgba,
   lumaOf,
+  INTRO_AT,
   mountLoading,
   nextTip,
   remainMinDisplay,
@@ -65,7 +66,7 @@ function fakeNode(id) {
 function fakeDoc() {
   const map = {
     loading: fakeNode('loading'),
-    'load-video': fakeNode('load-video'),
+    'load-video': Object.assign(fakeNode('load-video'), { paused: true }),
     'load-freeze': Object.assign(fakeNode('load-freeze'), { getContext() { return { drawImage() { this.drawn = true; } }; } }),
     'load-tip': fakeNode('load-tip'),
     'load-embers': fakeNode('load-embers'),
@@ -107,7 +108,10 @@ test('loading screen mounts, tracks progress, and dismisses', async () => {
   assert.ok(ui);
   assert.equal(doc.map['load-video'].loop, false);
   assert.equal(doc.map['load-video'].muted, true);
-  assert.equal(doc.map.loading.classList.contains('video-playing'), true, 'native video playback starts immediately');
+  assert.equal(doc.map.loading.classList.contains('video-playing'), false, 'the clip waits on its poster at the start');
+  assert.equal(doc.map['load-video'].paused, true);
+  assert.equal(doc.map['load-video'].autoplay, false);
+  assert.equal(await ui.waitForStart({ timeoutMs: 5000 }), true, 'nothing waits on a clip that has not been asked to play');
   assert.equal(doc.map['load-fill'].style.width, '2%', 'progress is visible from the moment the screen mounts');
   assert.ok(doc.map['load-embers'].children.length > 0);
   assert.match(doc.map['load-tip'].textContent, /Monster Gate/);
@@ -115,6 +119,12 @@ test('loading screen mounts, tracks progress, and dismisses', async () => {
   ui.setProgress(0.4, 'carving the gate');
   assert.equal(doc.map['load-fill'].style.width, '40%');
   assert.equal(doc.map['load-text'].textContent, 'carving the gate');
+  ui.setProgress(0.49);
+  assert.equal(doc.map['load-video'].paused, true, 'still on the poster just under halfway');
+  ui.setProgress(INTRO_AT, 'halfway');
+  assert.equal(INTRO_AT, 0.5);
+  assert.equal(doc.map['load-video'].paused, false, 'the clip starts when the bar reaches halfway');
+  assert.equal(doc.map.loading.classList.contains('video-playing'), true);
 
   doc.map['load-video'].currentTime = 3.7;
   assert.equal(doc.map.loading.classList.contains('held'), false, 'the clip keeps playing while progress changes');
@@ -289,7 +299,7 @@ test('index.html loading markup has the clip, no extra title, bar below', () => 
   assert.match(loading, /id="load-key"/);
   assert.match(loading, /brand\/loading\.mp4/);
   assert.match(loading, /muted/);
-  assert.match(loading, /autoplay/);
+  assert.doesNotMatch(loading, /autoplay/, 'the clip starts from boot.js at halfway, not from the markup');
   assert.match(loading, /playsinline/);
   assert.match(loading, /id="load-tip"/);
   assert.match(loading, /id="load-fill"/);

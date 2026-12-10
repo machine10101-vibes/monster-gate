@@ -1,9 +1,11 @@
 /**
- * Brand loading screen. The clip carries the MONSTERGATE .online logo;
- * play it once through its final frame, independently of world-build progress.
+ * Brand loading screen. The clip carries the MONSTERGATE .online logo. Until the bar is halfway the
+ * screen shows the clip's poster; from INTRO_AT the clip plays once through its final frame.
  */
 
 export const LOAD_MIN_MS = 1500;
+/** The intro clip starts once the loading bar reaches this fraction (halfway). */
+export const INTRO_AT = 0.5;
 const BOOT_IN_PROGRESS_KEY = 'mg-load-in-progress';
 export const LOAD_FADE_MS = 420;
 export const LOAD_TIP_MS = 3200;
@@ -211,6 +213,7 @@ export function mountLoading(root = globalThis.document, opts = {}) {
     video.loop = false;
     video.muted = true;
     video.playsInline = true;
+    video.autoplay = false;
     const started = () => {
       el.classList.add('video-playing');
       resolveVideoStarted();
@@ -221,13 +224,18 @@ export function mountLoading(root = globalThis.document, opts = {}) {
     video.addEventListener('ended', () => { resolveVideoStarted(); finish(); });
     video.addEventListener('error', () => { resolveVideoStarted(); failVideo(); });
     video.addEventListener('abort', () => { resolveVideoStarted(); failVideo(); });
-    // The markup autoplays the clip before this bundle runs, so it may already be going
-    // (or already over) by the time these listeners attach.
+    // The clip waits on its poster until the bar is halfway (see setProgress); it only buffers until then.
     if (isMoving()) started();
     if (video.ended) { resolveVideoStarted(); finish(); }
+  } else resolveVideoDone();
+  let introAsked = false;
+  /** Start the intro clip, once. */
+  const startIntro = () => {
+    if (introAsked || reduced || held || !video) return;
+    introAsked = true;
     const play = video.play?.();
     if (play && typeof play.catch === 'function') play.catch(() => { resolveVideoStarted(); failVideo(); });
-  } else resolveVideoDone();
+  };
   if (reduced || !video) resolveVideoStarted();
 
   if (tipEl) {
@@ -243,10 +251,14 @@ export function mountLoading(root = globalThis.document, opts = {}) {
   return {
     el,
     startedAt,
-    setProgress(p, t) { return setLoadProgress(fill, text, p, t); },
-    /** Wait (briefly) for the intro to be visibly playing before starting main-thread-heavy work. */
+    setProgress(p, t) {
+      const pct = setLoadProgress(fill, text, p, t);
+      if (pct >= INTRO_AT) startIntro();
+      return pct;
+    },
+    /** Once the intro has been started, wait (briefly) for it to be visibly playing before main-thread-heavy work. */
     async waitForStart({ timeoutMs = 2500 } = {}) {
-      if (reduced || held || !video) return true;
+      if (reduced || held || !video || !introAsked) return true;
       let timer = 0;
       await Promise.race([videoStarted, new Promise((resolve) => { timer = setTimeout(resolve, Math.max(0, timeoutMs)); })]);
       if (timer) clearTimeout(timer);
@@ -275,6 +287,8 @@ export function mountLoading(root = globalThis.document, opts = {}) {
     async dismiss({ now, wait = remainMinDisplay } = {}) {
       const delay = wait(startedAt, now ?? Date.now());
       if (delay > 0) await new Promise((r) => setTimeout(r, delay));
+      // The bar is full by now; a load that never reported halfway still plays the intro through.
+      startIntro();
       await this.waitForVideo();
       el.classList.add('fading');
       if (fadeMs > 0) await new Promise((r) => setTimeout(r, fadeMs));
