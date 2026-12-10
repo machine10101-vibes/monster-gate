@@ -309,6 +309,42 @@ export function trailGreatsword(model, gripZ, tipZ, profile, hipHeight, sway, we
   else solveArm(armL, elbowL, offhand, TRAIL_GRIP.sub(armL.position), supportWeight, -1);
 }
 
+const CARRY_SHAFT = new THREE.Vector3();
+const CARRY_BLADE = new THREE.Vector3();
+const CARRY_SIDE = new THREE.Vector3();
+const CARRY_BASIS = new THREE.Matrix4();
+const FORWARD = new THREE.Vector3(0, 0, 1);
+
+/**
+ * Carry a scythe in the weapon hand alone: the fist at the weapon-hand side of the belt, the haft standing
+ * nearly upright and leaning a little forward, and the blade at the top reaching forward toward whatever the
+ * hunter faces (the model's blade runs along its -X). The other hand is free; it joins the haft for a swing.
+ * `weight` eases the carry in from the keyed pose after a draw or a swing.
+ */
+export function carryScythe(model, sway, weight) {
+  if (weight < 0.005) return;
+  const { armR, elbowR, hand, upper, heldSlot, torsoBounds } = model;
+  const wristR = hand.parent;
+  CARRY_SHAFT.set(0.1, 0.95, 0.3).normalize();
+  // Blade forward, square to the haft.
+  CARRY_BLADE.copy(FORWARD).addScaledVector(CARRY_SHAFT, -FORWARD.dot(CARRY_SHAFT)).normalize();
+  CARRY_SIDE.copy(CARRY_BLADE).negate();
+  SHAFT_ROT.setFromRotationMatrix(CARRY_BASIS.makeBasis(CARRY_SIDE, TRAIL_FACE.crossVectors(CARRY_SHAFT, CARRY_SIDE), CARRY_SHAFT));
+  GRIP_TARGET.set(Math.max(0.2, torsoBounds.max.x + 0.06), 0.16 + sway, torsoBounds.max.z + 0.07);
+  TRAIL_ARM.copy(armR.quaternion);
+  TRAIL_WRIST.copy(wristR.quaternion);
+  TRAIL_SLOT.copy(heldSlot.quaternion);
+  const elbowFrom = elbowR.rotation.x;
+  seatFist(upper, armR, elbowR, hand, GRIP_TARGET, CARRY_SHAFT, 1);
+  mountWeaponRotation(upper, hand, heldSlot);
+  if (weight < 0.995) {
+    armR.quaternion.copy(TRAIL_ARM.slerp(armR.quaternion, weight));
+    wristR.quaternion.copy(TRAIL_WRIST.slerp(wristR.quaternion, weight));
+    elbowR.rotation.x = lerp(elbowFrom, elbowR.rotation.x, weight);
+    heldSlot.quaternion.copy(TRAIL_SLOT.slerp(heldSlot.quaternion, weight));
+  }
+}
+
 export const SUPPORT_FAMILIES = new Set(['heavy', 'spear', 'scythe', 'crossbow', 'staff']);
 
 /** Measure support along the model's +z shaft in its unposed frame. */

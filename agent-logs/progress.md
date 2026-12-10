@@ -3617,3 +3617,16 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification:
   - `tests/stuck-lines.test.js` (3 tests); `npm test` 1760/1760; `npx vite build` ok; `node server/scripts/smoke.mjs` ok.
   - Real-browser probe: 5 figures removed mid-swing left 5 visible ribbons on the old code and 0 on the new code.
+
+## 2026-12-10 UTC — Scythe carry: one hand, blade toward the opponent
+
+- Owner: "correct the way the hunter holds a scythe the sight blade should be facing the opponent instead of hooked backwards like it currently is and the hunter should be carrying it with one hand until they are swinging it".
+- Found: at rest scythes used the shared two-hand long-weapon guard (`guardLongWeapon`), haft across the body to the off side, both hands on it, and the blade pointing down and back (blade direction in the hunter's frame -0.28, -0.64, -0.72).
+- Change:
+  - `carryScythe` in `src/entities/hunterArms.js`: the weapon fist at the weapon-hand side of the belt, the haft nearly upright and leaning a little forward, the blade at the top square to the haft and reaching forward (now 0.75 forward, 0.66 down). It eases in over about 0.2 s after a draw or a swing.
+  - `armRig` in `src/entities/player.js`: a scythe's support hand only goes on the haft for a melee swing (and for skills keyed two-handed, as before); at rest the off arm hangs and swings with the stride like a one-handed carry.
+  - All 15 scythe models have their blade on the model's -X, so every one points forward.
+  - Other hunters are drawn by the same `Player` code (`RemoteHunter`), so everyone sees the same carry.
+- Tests: `tests/weapon-rig.test.js` checks every scythe for the one-hand carry (support hand off, free hand away from the haft, haft upright, blade forward) and that both hands reach the haft in the swing.
+- Verification: npm test 1760/1760; npm run build ok; node server/scripts/smoke.mjs ok. Rendered in Chromium (front, side, three-quarter) at rest and mid-swing: `agent-logs/scythe-shots/`.
+- Not checked: a signed-in World 1 session with two clients; real devices.
