@@ -3701,3 +3701,39 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Rendered in Chromium: `agent-logs/staff-shots/`.
 - Not changed: wand (one-hand) timelines.
 - Not checked: a signed-in World 1 session with two clients; real devices.
+
+## 2026-12-10 UTC — Hunters: a human head, a closed fist, rounded limbs and torso
+
+- Owner: "make another round of improvements to attempt to make the hunter characters features more realistically human and less boxy".
+- Before: a cube head with a flat painted face, box fists, square-post limbs and a slab torso (`agent-logs/hunter-form-shots/before-warrior.png`).
+- Change (all at the fine resolution, after `refine`; the block layout that armour painters, joints and sockets share is untouched):
+  - New `src/entities/hunterHead.js` (`sculptHead`): the head's bare skin becomes a rounded skull with a jaw that tapers to a chin, a nose that stands off the face, a brow ridge over set-in eyes, lips and ears. Eyes (white, iris, pupil, catch-light, lash line), brows, lips and the beard are painted on that surface. Hair, hats and helms stay where the block head put them; hair is only trimmed at the four upright corners. Nose and ears do not grow through a visor, cheek plate or hair.
+  - New `src/entities/hunterForm.js`:
+    - `roundPart`: every level of an arm, leg or the torso is drawn in to a rounded section fitted to that level's own extent. `ARM_FORM` / `LEG_FORM` narrow the wrist, elbow, knee and ankle and round the shoulder; `TORSO_DEPTH` gives a waist and chest in side view. A voxel left on the new surface takes the colour that was outside it, so straps, rivets and plates survive. Studs and thin lips standing off a face are not shaved.
+    - `sculptFist`: a bare hand is a closed fist with finger partings, knuckles and a thumb, inside the old fist block so weapon grips are unchanged. A gauntlet is only rounded (`fistIsBare`).
+  - `src/entities/humanoid.js`: wires the passes in for `hd` + `style: 'real'` bodies (hunters, including remote hunters and the camp line-up). The head sculpt is for `hero` looks without tusks, elf ears or a single eye. Not changed: townsfolk (not `hd`), catalog previews, monsters.
+- Tests: new `tests/hunter-form.test.js` (head shape and symmetry; hair and worn gear untouched; rounding keeps width, symmetry and surface colour; the fist stays in its block and mirrors; joints, sockets and torso bounds of the built hunter).
+- Verification:
+  - npm test 1797/1797; npm run build ok; node server/scripts/smoke.mjs ok.
+  - `torsoBounds` identical before and after for 4 kits × (no armour, iron, darkcloth, tigerleather): carried weapons sit where they did.
+  - Rendered in Chromium (vite dev): all four kits; bald, short, long and messy hair; beard; three skin tones; iron, steel, dragonite, darkcloth and tigerleather sets; a sword in the hand. Kept: `agent-logs/hunter-form-shots/`.
+  - Landing page loads with hunters on it and no console errors.
+- Cost: building one hunter takes about 180 ms in Node, up from about 140 ms (measured while the test suite was running, so rough). Built once per hunter and on gear change.
+- Not checked: a signed-in World 1 session with two clients; real devices; every one of the 60+ armour sets (five were rendered).
+- Deployment: not deployed. Branch pushed; no pull request opened.
+
+## 2026-12-10 UTC — Hunters: fuller shoulders joined to the torso, slimmer forearms
+
+- Owner: "shoulder seem a little too small and not connected realistically to the torso", "forearm seem a little too big".
+- Root cause of most of it: `splitLimb3` passed each piece's first limb row as `row0`, but a slice keeps its rows where they were in the limb, so the row was counted twice. `ARM_FORM` was read far above the arm: the whole upper arm got the shoulder-cap value (0.74, thin) and the forearm got 1 (not slimmed). `LEG_FORM` was misplaced the same way. Logged in `agent-logs/failures.md`.
+- Change:
+  - `src/entities/humanoid.js`: limb pieces pass `row0` 0, so the curves act at the rows they name.
+  - `src/entities/hunterForm.js`: `ARM_FORM` retuned (wrist 0.76, forearm 0.79–0.86, elbow 0.86, upper arm filling to 1 at the shoulder). New `ARM_FORM_ARMORED` draws arm armour in a little further. New `roundPart` option `core`: the section is fitted to the bulk of each level and fins/spikes past it are left alone, so a finned gauntlet no longer spares its whole level.
+  - `src/entities/hunterReal.js`: a deltoid under whatever is worn, the shoulder carried two voxels in toward the chest, and a torso yoke that slopes from the shoulder to the neck.
+- Tests: `tests/hunter-form.test.js` gains "the arm fills out from the wrist to a shoulder that meets the torso" (all four kits: forearm slimmer than the upper arm, full shoulder, no gap to the torso).
+- Verification:
+  - npm test 1798/1798; npm run build ok; node server/scripts/smoke.mjs ok.
+  - `torsoBounds` identical to main for 4 kits × (no armour, iron, darkcloth, tigerleather).
+  - Rendered in Chromium (vite dev): warrior, mage, paladin in iron, warrior in steel, ranger in tigerleather. Kept: `agent-logs/hunter-form-shots/arms-after-*.png`.
+- Not checked: a signed-in World 1 session with two clients; real devices; the other armour sets; swing and walk animations with the new arm shape (joints and sockets are unchanged).
+- Deployment: not deployed. Branch pushed; no pull request opened.

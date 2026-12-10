@@ -1697,3 +1697,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - **Outcome:** lowest point ≥ 0.00 for every staff and skill; support gap ≤ 0.023.
 - **Iteration 2:** the render harness showed the staff flicking upright at the end of every cast. The harness never returned the 'use' state to idle, as the game loop does. Fixed in the harness; in game, the carry level is also held at -0.6 pitch so the hand-back is smooth.
 - **Iteration 3 — exact error:** `Cannot read properties of undefined (reading '0')` in paladin-casts and mage-casts. **Root cause:** those tests stub `heldSlot` without `children`. **Fix:** optional chaining. **Outcome:** 1792/1792.
+
+## 2026-12-10 UTC — Hunter limb shaping applied at the wrong rows
+
+- Task: hunters more human and less boxy (commit 68852794), found during the shoulder/forearm follow-up.
+- Iteration: 1 of the follow-up.
+- Attempted approach: `splitLimb3` called `form(R, joint|end, tip)` so `roundPart` would read `ARM_FORM` / `LEG_FORM` at `row0 + level / 2`.
+- Exact error: none thrown. Printed per-level factors showed the upper arm at 0.74 on every level and the forearm at 1.00.
+- Root cause: `slice` keeps rows at their place in the limb model, so `row0` double-counted the offset. The first round was judged by eye only; no test compared forearm and upper-arm width.
+- Retry reason: the owner reported small shoulders and large forearms.
+- Outcome: fixed (`row0` 0 for limb pieces) and covered by a width test on all four kits.
