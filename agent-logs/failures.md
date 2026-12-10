@@ -1681,3 +1681,19 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - **Retry reason:** probe rewritten to run in one real game page: `ensureRemote`, a replicated attack act, then `removeRemote` mid-swing. Census narrowed to WeaponTrail meshes.
 - **Outcome:** old code 5/5 ribbons left visible; new code 0. Also added: a ribbon starts afresh across a jump (more than 3 blocks between samples), and a fishing line is not drawn for a hidden figure or past 20 blocks.
 - **Improvement:** two-client harnesses must start from `/play/` and an authenticated (non-guest) session since #553. Update the mmo probe template (proposal; needs approval).
+
+## 2026-12-10 — Mage staff rework, iterations 1–3
+- **Task:** realistic staff handling and casts.
+- **Iteration 1 — attempted approach:** slide the staff to its middle for the carry and to its lower third for casts; retime the staff keys.
+- **Exact error:** across 15 staves × 17 skills, the staff's lowest point reached -0.25 (into the ground), and the support hand peaked at ikW 0.84 (slipping off).
+- **Root cause:**
+  - At the start of a cast the staff swung upright while the grip was still mid-shaft.
+  - Ground-strike keys put the hands low.
+  - `two` was keyed only at u=0, so it faded linearly to the settle's 0 across the whole cast.
+- **Retry reason:**
+  - Faster grip slide during casts (dt×24).
+  - `two: 1` on every staff key before the settle.
+  - A ground guard that slides the shaft up through the hands.
+- **Outcome:** lowest point ≥ 0.00 for every staff and skill; support gap ≤ 0.023.
+- **Iteration 2:** the render harness showed the staff flicking upright at the end of every cast. The harness never returned the 'use' state to idle, as the game loop does. Fixed in the harness; in game, the carry level is also held at -0.6 pitch so the hand-back is smooth.
+- **Iteration 3 — exact error:** `Cannot read properties of undefined (reading '0')` in paladin-casts and mage-casts. **Root cause:** those tests stub `heldSlot` without `children`. **Fix:** optional chaining. **Outcome:** 1792/1792.

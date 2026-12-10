@@ -33,8 +33,8 @@ const TAU = Math.PI * 2;
 /** Ready stance most poses settle through before handing back. */
 const SETTLE = { armR: -0.7, armL: -0.4, eR: 0.5, eL: 0.4, lean: 0.06, yaw: 0, crouch: 0.03, legL: 0.25, legR: -0.25, head: 0, wy: 0 };
 
-/** A war staff brought back to the guard in both hands, head up. */
-const STAFF_SETTLE = { armR: -0.55, eR: 0.95, lean: 0.04, yaw: 0, crouch: 0.02, legL: 0.2, legR: -0.2, head: 0, lv: 1, wp: -1.2, wy: 0, two: 1 };
+/** A war staff let back down to the carry: the head forward and up, the second hand coming off the shaft. */
+const STAFF_SETTLE = { armR: -0.4, eR: 0.7, lean: 0.04, yaw: 0, crouch: 0.02, legL: 0.2, legR: -0.2, head: 0, lv: 1, wp: -0.6, wy: 0, two: 0 };
 /** How far a focus swings to either side in a sweep, and how far apart a volley fans. */
 const SWEEP = 1.1;
 const FAN = 0.16;
@@ -365,11 +365,12 @@ export const SKILL_POSES = {
     ],
     staff: {
       dur: 0.66,
+      // Draw the staff back head-high, then sweep the head down onto the target and hold it there.
       keys: [
-        [0, { armR: -0.5, eR: 1.15, armRz: 0.1, yaw: 0.5, lean: -0.12, legL: 0.3, legR: -0.12, lv: 1, wp: -0.32, two: 1, head: 0.04 }],
-        [0.12, { armR: -1.45, eR: 0.02, yaw: -0.26, lean: 0.26, crouch: 0.05, legL: 0.5, legR: -0.5, wp: 0.03 }],
-        [0.22, { armR: -1.3, eR: 0.4, wp: -0.3, lean: 0.12, yaw: -0.18 }],
-        [0.5, { armR: -1.0, eR: 0.7, wp: -0.7, lean: 0.06, yaw: -0.08, legL: 0.4, legR: -0.4 }],
+        [0, { armR: -0.95, eR: 1.15, armRz: 0.1, yaw: 0.5, lean: -0.1, legL: 0.3, legR: -0.12, lv: 1, wp: -1.35, two: 1, head: 0.02 }],
+        [0.12, { armR: -1.3, eR: 0.42, armRz: 0, yaw: -0.24, lean: 0.22, crouch: 0.05, legL: 0.5, legR: -0.5, wp: -0.45, two: 1 }],
+        [0.24, { armR: -1.22, eR: 0.55, wp: -0.58, lean: 0.14, yaw: -0.16, two: 1 }],
+        [0.5, { armR: -1.0, eR: 0.75, wp: -0.85, lean: 0.06, yaw: -0.08, legL: 0.4, legR: -0.4, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },
@@ -384,10 +385,11 @@ export const SKILL_POSES = {
     ],
     staff: {
       dur: 0.8,
+      // The head sweeps low across the front at waist height, the body turning behind it.
       keys: [
-        [0, { armR: -1.15, eR: 0.5, yaw: 0.8, lean: 0.05, crouch: 0.08, lv: 1, wp: 0.08, wy: SWEEP, two: 1, legL: 0.3, legR: -0.3 }],
-        [0.3, { armR: -1.3, eR: 0.15, yaw: -0.75, lean: 0.26, crouch: 0.14, wy: -SWEEP, wp: 0.1, legL: 0.5, legR: -0.48 }],
-        [0.55, { yaw: -0.6, wy: -SWEEP * 0.8, wp: -0.1, lean: 0.2 }],
+        [0, { armR: -1.0, eR: 0.7, yaw: 0.8, lean: 0.05, crouch: 0.08, lv: 1, wp: -0.5, wy: SWEEP, two: 1, legL: 0.3, legR: -0.3 }],
+        [0.3, { armR: -1.15, eR: 0.45, yaw: -0.75, lean: 0.24, crouch: 0.14, wy: -SWEEP, wp: -0.3, legL: 0.5, legR: -0.48, two: 1 }],
+        [0.55, { yaw: -0.6, wy: -SWEEP * 0.8, wp: -0.5, lean: 0.18, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },
@@ -403,11 +405,12 @@ export const SKILL_POSES = {
     ],
     staff: {
       dur: 1.0,
+      // The staff goes up overhead to call the stone down, then the head is brought down onto where it lands.
       keys: [
-        [0, { armR: -2.3, eR: 0.5, lv: 1, wp: -1.75, two: 1, head: -0.4, lean: -0.2, hop: 0.05 }],
-        [0.38, { armR: -2.45, eR: 0.35, wp: -1.9, head: -0.48, lean: -0.24, hop: 0.08 }],
-        [0.55, { armR: -1.3, eR: 0.1, wp: 0.3, lean: 0.34, crouch: 0.14, head: 0.15, legL: 0.5, legR: -0.45, hop: 0 }],
-        [0.75, { armR: -1.25, eR: 0.15, wp: 0.25, lean: 0.3, crouch: 0.12 }],
+        [0, { armR: -2.3, eR: 0.55, lv: 1, wp: -1.6, two: 1, head: -0.4, lean: -0.18, hop: 0.04 }],
+        [0.38, { armR: -2.45, eR: 0.45, wp: -1.57, head: -0.48, lean: -0.22, hop: 0.06, two: 1 }],
+        [0.55, { armR: -1.25, eR: 0.45, wp: -0.62, lean: 0.3, crouch: 0.14, head: 0.15, legL: 0.5, legR: -0.45, hop: 0, two: 1 }],
+        [0.75, { armR: -1.15, eR: 0.5, wp: -0.7, lean: 0.26, crouch: 0.12, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },
@@ -425,13 +428,15 @@ export const SKILL_POSES = {
     ],
     staff: {
       dur: 1.3,
+      // The head circles overhead gathering the storm, then is driven down at the ground ahead.
       keys: [
-        [0, { armR: -2.6, eR: 0.4, lv: 1, wp: -0.15, wy: 0, two: 1, head: -0.3, lean: -0.15 }],
-        [0.4, { wy: TAU, wp: -0.2, hop: 0.1 }],
-        [0.52, { wy: TAU, armR: -2.4, wp: -1.7, head: -0.45, lean: -0.24 }],
-        [0.66, { wy: TAU, armR: -1.3, eR: 0.1, wp: 0.3, lean: 0.36, crouch: 0.16, head: 0.15, legL: 0.55, legR: -0.5, hop: 0 }],
-        [0.85, { wy: TAU, armR: -1.25, wp: 0.25, lean: 0.3, crouch: 0.14 }],
-        [1, { ...STAFF_SETTLE, wy: TAU }],
+        [0, { armR: -2.4, eR: 0.5, lv: 1, wp: -1.4, wy: 0, two: 1, head: -0.3, lean: -0.15 }],
+        [0.2, { wy: -0.6, wp: -1.2, two: 1 }],
+        [0.4, { wy: 0.6, wp: -1.2, hop: 0.08, two: 1 }],
+        [0.52, { wy: 0, armR: -2.45, eR: 0.45, wp: -1.57, head: -0.45, lean: -0.22, two: 1 }],
+        [0.66, { armR: -1.25, eR: 0.45, wp: -0.62, lean: 0.34, crouch: 0.16, head: 0.15, legL: 0.55, legR: -0.5, hop: 0, two: 1 }],
+        [0.85, { armR: -1.15, eR: 0.5, wp: -0.7, lean: 0.28, crouch: 0.14, two: 1 }],
+        [1, STAFF_SETTLE],
       ],
     },
   },
@@ -447,8 +452,8 @@ export const SKILL_POSES = {
       dur: 0.95,
       keys: [
         [0, { armR: -0.8, eR: 0.6, lv: 1, wp: -1.45, two: 1, crouch: 0.3, lean: 0.3, head: 0.25, legL: 0.5, legR: -0.5 }],
-        [0.14, { armR: -2.3, eR: 0.3, wp: -1.6, crouch: 0, lean: -0.2, head: -0.4, hop: 0.12 }],
-        [0.6, { armR: -2.2, eR: 0.35, wp: -1.6, lean: -0.16, head: -0.35, hop: 0 }],
+        [0.14, { armR: -2.3, eR: 0.3, wp: -1.6, crouch: 0, lean: -0.2, head: -0.4, hop: 0.12, two: 1 }],
+        [0.6, { armR: -2.2, eR: 0.35, wp: -1.6, lean: -0.16, head: -0.35, hop: 0, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },
@@ -464,11 +469,12 @@ export const SKILL_POSES = {
     ],
     staff: {
       dur: 0.66,
+      // Wound across the body, the head flicks out onto the target and the frost leaves it.
       keys: [
-        [0, { armR: -1.0, eR: 0.8, armRz: -0.4, yaw: 0.75, lean: -0.05, lv: 1, wp: -0.15, wy: 0.95, two: 1, legL: 0.25, legR: -0.15 }],
-        [0.13, { armR: -1.38, eR: 0.05, armRz: 0, yaw: -0.3, lean: 0.2, wp: 0.03, wy: 0, legL: 0.42, legR: -0.42 }],
-        [0.3, { yaw: -0.42, wy: -0.25, wp: -0.1, armR: -1.3, eR: 0.2 }],
-        [0.55, { yaw: -0.2, wy: -0.1, wp: -0.6, armR: -1.0, eR: 0.6 }],
+        [0, { armR: -1.05, eR: 0.95, armRz: -0.35, yaw: 0.75, lean: -0.05, lv: 1, wp: -1.1, wy: 0.9, two: 1, legL: 0.25, legR: -0.15 }],
+        [0.13, { armR: -1.28, eR: 0.45, armRz: 0, yaw: -0.28, lean: 0.2, wp: -0.45, wy: 0, legL: 0.42, legR: -0.42, two: 1 }],
+        [0.3, { yaw: -0.38, wy: -0.2, wp: -0.52, armR: -1.22, eR: 0.5, two: 1 }],
+        [0.55, { yaw: -0.2, wy: -0.1, wp: -0.85, armR: -1.0, eR: 0.7, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },
@@ -483,11 +489,12 @@ export const SKILL_POSES = {
     ],
     staff: {
       dur: 0.9,
+      // A turn with the staff swung round at chest height, then the foot struck into the ground to burst the frost.
       keys: [
-        [0, { armR: -1.2, eR: 0.4, lv: 1, wp: 0.05, wy: 0, two: 1, crouch: 0.16, lean: 0.14, spin: 0, legL: 0.35, legR: -0.35 }],
-        [0.32, { spin: TAU, crouch: 0.12, lean: 0.1, wp: 0.1 }],
-        [0.44, { armR: -0.9, eR: 0.6, wp: -1.45, crouch: 0.22, lean: 0.18, spin: TAU, legL: 0.5, legR: -0.45 }],
-        [0.7, { armR: -0.9, eR: 0.6, wp: -1.45, crouch: 0.2, lean: 0.16, spin: TAU }],
+        [0, { armR: -1.15, eR: 0.6, lv: 1, wp: -0.6, wy: 0, two: 1, armRz: 0.3, crouch: 0.12, lean: 0.1, spin: 0, legL: 0.35, legR: -0.35 }],
+        [0.3, { spin: TAU, crouch: 0.1, lean: 0.08, wp: -0.5, armR: -1.6, eR: 0.6, two: 1 }],
+        [0.44, { armR: -0.75, eR: 0.55, wp: -1.55, crouch: 0.24, lean: 0.2, spin: TAU, legL: 0.5, legR: -0.45, two: 1 }],
+        [0.7, { armR: -0.75, eR: 0.55, wp: -1.55, crouch: 0.22, lean: 0.18, spin: TAU, two: 1 }],
         [1, { ...STAFF_SETTLE, spin: TAU }],
       ],
     },
@@ -506,10 +513,10 @@ export const SKILL_POSES = {
       dur: 1.3,
       keys: [
         [0, { armR: -1.2, eR: 0.8, lv: 1, wp: -1.45, two: 1, crouch: 0.2, lean: 0.2, head: 0.2 }],
-        [0.14, { armR: -2.6, eR: 0.3, wp: -1.57, crouch: 0, lean: -0.22, head: -0.45, hop: 0.25 }],
-        [0.5, { armR: -2.65, hop: 0.3, lean: -0.24, head: -0.48 }],
-        [0.68, { hop: 0, armR: -0.85, eR: 0.5, wp: -1.5, crouch: 0.28, lean: 0.28, head: 0.2, legL: 0.55, legR: -0.5 }],
-        [0.85, { crouch: 0.24, lean: 0.24 }],
+        [0.14, { armR: -2.6, eR: 0.3, wp: -1.57, crouch: 0, lean: -0.22, head: -0.45, hop: 0.25, two: 1 }],
+        [0.5, { armR: -2.65, hop: 0.3, lean: -0.24, head: -0.48, two: 1 }],
+        [0.68, { hop: 0, armR: -0.85, eR: 0.5, wp: -1.5, crouch: 0.28, lean: 0.28, head: 0.2, legL: 0.55, legR: -0.5, two: 1 }],
+        [0.85, { crouch: 0.24, lean: 0.24, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },
@@ -527,9 +534,9 @@ export const SKILL_POSES = {
       dur: 1.1,
       keys: [
         [0, { armR: -1.9, eR: 0.4, lv: 1, wp: -1.0, wy: 0.5, two: 1, head: -0.3, lean: -0.12 }],
-        [0.25, { wy: -0.5, wp: -1.2 }],
-        [0.5, { wy: 0.5, wp: -1.0 }],
-        [0.72, { wy: 0, wp: -0.8, armR: -1.7, head: -0.15 }],
+        [0.25, { wy: -0.5, wp: -1.2, two: 1 }],
+        [0.5, { wy: 0.5, wp: -1.0, two: 1 }],
+        [0.72, { wy: 0, wp: -0.8, armR: -1.7, head: -0.15, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },
@@ -544,10 +551,11 @@ export const SKILL_POSES = {
     ],
     staff: {
       dur: 0.85,
+      // The staff lifted upright, then its foot driven into the ground to send the ice out ahead.
       keys: [
-        [0, { armR: -0.7, eR: 0.3, lv: 1, wp: 0.75, two: 1, crouch: 0.24, lean: 0.34, legL: 0.5, legR: -0.5, head: 0.2 }],
-        [0.15, { armR: -1.7, eR: 0.3, wp: -0.95, crouch: 0.04, lean: -0.1, head: -0.1, hop: 0.08 }],
-        [0.5, { armR: -1.6, eR: 0.35, wp: -1.05, lean: -0.06, hop: 0 }],
+        [0, { armR: -1.75, eR: 0.7, lv: 1, wp: -1.55, two: 1, armRz: 0.3, crouch: 0.04, lean: -0.06, head: 0.05, hop: 0.06 }],
+        [0.15, { armR: -0.75, eR: 0.55, wp: -1.5, crouch: 0.26, lean: 0.3, head: 0.2, legL: 0.5, legR: -0.5, hop: 0, two: 1 }],
+        [0.5, { armR: -0.8, eR: 0.55, wp: -1.45, crouch: 0.22, lean: 0.24, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },
@@ -562,10 +570,11 @@ export const SKILL_POSES = {
     ],
     staff: {
       dur: 0.46,
+      // A short flick of the head onto the target.
       keys: [
-        [0, { armR: -0.85, eR: 1.2, lv: 1, wp: -0.7, two: 1, yaw: 0.2 }],
-        [0.13, { armR: -1.4, eR: 0.2, wp: -0.02, lean: 0.1, yaw: -0.14 }],
-        [0.3, { armR: -1.25, eR: 0.5, wp: -0.35 }],
+        [0, { armR: -0.95, eR: 1.05, lv: 1, wp: -1.05, two: 1, yaw: 0.2 }],
+        [0.13, { armR: -1.25, eR: 0.5, wp: -0.45, lean: 0.1, yaw: -0.14, two: 1 }],
+        [0.3, { armR: -1.15, eR: 0.6, wp: -0.6, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },
@@ -584,14 +593,15 @@ export const SKILL_POSES = {
     ],
     staff: {
       dur: 0.75,
+      // The head flicks onto the target once for each missile, fanning a little, the last one leaning in.
       keys: [
-        [0, { armR: -0.9, eR: 1.1, lv: 1, wp: -0.5, two: 1, wy: 0.2, yaw: 0.2 }],
-        [0.09, { armR: -1.42, eR: 0.08, wp: 0, wy: FAN, lean: 0.12, yaw: -0.1 }],
-        [0.165, { armR: -1.05, eR: 0.75, wp: -0.3 }],
-        [0.24, { armR: -1.42, eR: 0.08, wp: 0, wy: -FAN, lean: 0.14 }],
-        [0.315, { armR: -1.05, eR: 0.75, wp: -0.3 }],
-        [0.39, { armR: -1.45, eR: 0.04, wp: 0.02, wy: 0, lean: 0.2, legL: 0.45, legR: -0.45 }],
-        [0.55, { armR: -1.25, eR: 0.45, wp: -0.4, lean: 0.1 }],
+        [0, { armR: -1.0, eR: 1.0, lv: 1, wp: -0.95, two: 1, wy: 0.2, yaw: 0.2 }],
+        [0.09, { armR: -1.28, eR: 0.48, wp: -0.45, wy: FAN, lean: 0.12, yaw: -0.1, two: 1 }],
+        [0.165, { armR: -1.12, eR: 0.7, wp: -0.75, two: 1 }],
+        [0.24, { armR: -1.28, eR: 0.48, wp: -0.45, wy: -FAN, lean: 0.14, two: 1 }],
+        [0.315, { armR: -1.12, eR: 0.7, wp: -0.75, two: 1 }],
+        [0.39, { armR: -1.32, eR: 0.42, wp: -0.42, wy: 0, lean: 0.2, legL: 0.45, legR: -0.45, two: 1 }],
+        [0.55, { armR: -1.15, eR: 0.6, wp: -0.65, lean: 0.1, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },
@@ -606,10 +616,11 @@ export const SKILL_POSES = {
     ],
     staff: {
       dur: 0.8,
+      // The head held on the line and dragged across the targets as the lightning jumps between them.
       keys: [
-        [0, { armR: -1.4, eR: 0.1, lv: 1, wp: 0, wy: 0.55, two: 1, yaw: 0.4, lean: 0.14, legL: 0.4, legR: -0.4, crouch: 0.06 }],
-        [0.45, { wy: -0.5, yaw: -0.4, lean: 0.18 }],
-        [0.65, { wy: -0.4, armR: -1.25, eR: 0.3, wp: -0.3 }],
+        [0, { armR: -1.28, eR: 0.48, lv: 1, wp: -0.45, wy: 0.55, two: 1, yaw: 0.4, lean: 0.14, legL: 0.4, legR: -0.4, crouch: 0.06 }],
+        [0.45, { wy: -0.5, yaw: -0.4, lean: 0.18, two: 1 }],
+        [0.65, { wy: -0.4, armR: -1.15, eR: 0.6, wp: -0.7, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },
@@ -626,8 +637,8 @@ export const SKILL_POSES = {
       dur: 0.85,
       keys: [
         [0, { armR: -1.2, eR: 0.9, lv: 1, wp: -1.3, two: 1, crouch: 0.1 }],
-        [0.12, { armR: -2.5, eR: 0.25, wp: -1.57, head: -0.45, lean: -0.2, hop: 0.06, crouch: 0 }],
-        [0.6, { armR: -2.45, eR: 0.3, head: -0.4, lean: -0.18, hop: 0 }],
+        [0.12, { armR: -2.5, eR: 0.25, wp: -1.57, head: -0.45, lean: -0.2, hop: 0.06, crouch: 0, two: 1 }],
+        [0.6, { armR: -2.45, eR: 0.3, head: -0.4, lean: -0.18, hop: 0, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },
@@ -645,9 +656,9 @@ export const SKILL_POSES = {
       dur: 1.15,
       keys: [
         [0, { armR: -2.5, eR: 0.25, lv: 1, wp: -1.57, two: 1, head: -0.4, lean: -0.18, hop: 0.1, spin: 0 }],
-        [0.45, { spin: TAU, hop: 0.3, armR: -2.6 }],
-        [0.6, { spin: TAU, hop: 0, armR: -0.9, eR: 0.5, wp: -1.5, crouch: 0.26, lean: 0.26, head: 0.15, legL: 0.55, legR: -0.5 }],
-        [0.82, { spin: TAU, crouch: 0.22, lean: 0.22 }],
+        [0.45, { spin: TAU, hop: 0.3, armR: -2.6, two: 1 }],
+        [0.6, { spin: TAU, hop: 0, armR: -0.9, eR: 0.5, wp: -1.5, crouch: 0.26, lean: 0.26, head: 0.15, legL: 0.55, legR: -0.5, two: 1 }],
+        [0.82, { spin: TAU, crouch: 0.22, lean: 0.22, two: 1 }],
         [1, { ...STAFF_SETTLE, spin: TAU }],
       ],
     },
@@ -663,9 +674,9 @@ export const SKILL_POSES = {
     staff: {
       dur: 0.85,
       keys: [
-        [0, { armR: -2.4, eR: 0.4, lv: 1, wp: -1.5, two: 1, hop: 0.22, head: -0.3, lean: -0.14, legL: -0.3, legR: 0.3 }],
-        [0.14, { armR: -0.8, eR: 0.5, wp: -1.5, hop: 0, crouch: 0.28, lean: 0.3, legL: 0.6, legR: -0.55, head: 0.2 }],
-        [0.5, { armR: -0.8, eR: 0.5, crouch: 0.25, lean: 0.27 }],
+        [0, { armR: -2.4, eR: 0.4, lv: 1, wp: -1.5, two: 1, armRz: 0.3, hop: 0.22, head: -0.3, lean: -0.14, legL: -0.3, legR: 0.3 }],
+        [0.14, { armR: -0.8, eR: 0.5, wp: -1.5, hop: 0, crouch: 0.28, lean: 0.3, legL: 0.6, legR: -0.55, head: 0.2, two: 1 }],
+        [0.5, { armR: -0.8, eR: 0.5, crouch: 0.25, lean: 0.27, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },
@@ -681,7 +692,7 @@ export const SKILL_POSES = {
       dur: 0.5,
       keys: [
         [0, { crouch: 0.3, lean: 0.35, armR: -0.6, eR: 1.1, lv: 1, wp: -0.9, two: 1, legL: 0.5, legR: -0.5, head: 0.2 }],
-        [0.35, { crouch: 0.05, lean: 0.02, wp: -1.3, head: 0 }],
+        [0.35, { crouch: 0.05, lean: 0.02, wp: -1.3, head: 0, two: 1 }],
         [1, STAFF_SETTLE],
       ],
     },

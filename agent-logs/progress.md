@@ -3678,3 +3678,26 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Added because #500 (the queue screen) was closed: a "World 1 is full, #N in line · about M min" card with Leave (`syncQueueOverlay`/`queueLine` in `src/net/worldView.js`, styles shared with the wake card), the pill reads "In line", and toasts for the idle warning and idle kick (`src/net/mmo.js`). Test: `tests/world-queue-card.test.js`.
 - Verification: npm test 1789/1789 (before the card test; with it all pass), npm run test:persistence 50/50, npm run build ok, node server/scripts/smoke.mjs ok.
 - Open risk checked after deploy: `clientIp` trusts the first X-Forwarded-For entry, which a client can set itself.
+- Deploy: #558 merged as a merge commit (1553ef3); #498 shows as merged. Pages published build 1553ef3 (version.json); "World 1 production verification" passed; Render deploy dep-dcd79th42hec739ct9i0 live, /healthz reports build 1553ef3bcbcb, maxPlayers 40.
+- X-Forwarded-For check: UNVERIFIED. From this container, 5 plain websocket connections were all accepted (the cap never fired), and 5 with spoofed X-Forwarded-For were also accepted. The plain result means this container's connections probably leave through several outgoing IPs, so the spoof test proves nothing either way. The server logs don't record the client IP. `clientIp` left unchanged: switching to the last entry without seeing Render's real header could put every player behind one proxy IP and cap the whole world at 4.
+
+## 2026-12-10 UTC — Mage: staff carried by the middle, casts point the head instead of thrusting
+
+- Owner: "make the mage hunters movements during skill usage more realistic and their staff handling also more realistic", then "[staffs] also need to be held closer to the middle like [scythes] are when they are just being carried".
+- Before: the staff was gripped at its very foot in both hands like a flagpole, and bolt casts drove it out level like a spear (`agent-logs/staff-shots/before-fireball-spear-thrust.png`).
+- Change:
+  - `carryStaff` (`src/entities/hunterArms.js`): at rest and walking, one hand holds the staff at 0.47 of its length (`STAFF_CARRY_GRIP`), at the hip; the head rides forward and up, the foot trails low behind; the other hand is free.
+  - Casting (`Player.armRig`): the staff slides down to 0.3 of its length (`STAFF_CAST_GRIP`) and both hands hold it. If a pose would push the foot into the ground, the shaft rides up through the hands instead (`STAFF_FOOT_CLEAR`).
+  - `src/entities/skillPoses.js`, staff timelines: fireball, frostbolt, spark, arcane missiles and chain lightning now draw the staff back head-high and sweep the head down to point at the target (about 25–35° up), with bent elbows. Meteor and cataclysm come down to a pointing head, not level. Flame wave sweeps the head at waist height. Glacier, ice nova and thunderclap strike the foot down beside the body. The second hand stays on the shaft until the settle, and the settle hands back to the one-hand carry without a pop.
+  - Bolts still leave the staff head: `Player.muzzle`, `focusPos` and `weaponTip` (`src/systems/skillfx.js`) include the slide.
+  - Remote hunters use the same `Player` rig, so everyone sees the same thing.
+- Tests:
+  - `tests/weapon-rig.test.js` checks the mid-shaft carry for all 15 staves.
+  - New `tests/staff-casts.test.js` covers all 15 staves × 17 mage skills: the head is never levelled (lowest shaft rise 0.30), both hands stay on the shaft (support gap ≤ 0.06), and the staff stays above the ground.
+  - `tests/mage-casts.test.js`: the staff bolt release is now "head raised and pointed" (pitch between -0.75 and -0.3). The wand release is unchanged.
+- Verification:
+  - npm test 1792/1792; npm run build ok; node server/scripts/smoke.mjs ok.
+  - Scratch script: all 60 staff bolt casts (15 staves × 4 bolts) launch from the staff head.
+  - Rendered in Chromium: `agent-logs/staff-shots/`.
+- Not changed: wand (one-hand) timelines.
+- Not checked: a signed-in World 1 session with two clients; real devices.

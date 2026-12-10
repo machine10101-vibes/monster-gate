@@ -658,7 +658,8 @@ function holdsFocus(p) {
 export function focusPos(p) {
   if (!holdsFocus(p)) return handPos(p);
   p.obj.updateMatrixWorld(true);
-  tmpV.set(0, 0, p.heldTipZ * 0.94);
+  // A staff or scythe sits slid along its shaft in the fist; measure from where the model actually is.
+  tmpV.set(0, 0, p.heldTipZ * 0.94 + (p.model.heldSlot.children?.[0]?.position?.z || 0));
   p.model.heldSlot.localToWorld(tmpV);
   return { x: tmpV.x, y: tmpV.y, z: tmpV.z };
 }
@@ -675,7 +676,8 @@ export function spellMuzzle(p, ahead = 0.6, height = 1.2) {
 export function weaponTip(p) {
   if (!(p.heldKind && p.heldTipZ > 0 && p.model?.heldSlot)) return handPos(p);
   p.obj.updateMatrixWorld(true);
-  tmpV.set(0, 0, p.heldTipZ * 0.94);
+  // A staff or scythe sits slid along its shaft in the fist; measure from where the model actually is.
+  tmpV.set(0, 0, p.heldTipZ * 0.94 + (p.model.heldSlot.children?.[0]?.position?.z || 0));
   p.model.heldSlot.localToWorld(tmpV);
   return { x: tmpV.x, y: tmpV.y, z: tmpV.z };
 }

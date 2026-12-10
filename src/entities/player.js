@@ -9,7 +9,7 @@ import { SpringSet, smooth01 } from '../engine/motion.js';
 import { skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
 import { actorEvents } from '../engine/sparkDice.js';
-import { armGripOffset, braceCrossbow, braceSpear, carryScythe, clearAttackGrip, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
+import { armGripOffset, braceCrossbow, braceSpear, carryScythe, carryStaff, clearAttackGrip, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStyle, comboStep, sampleStep, stepLunge } from './attackCombos.js';
@@ -363,6 +363,7 @@ export class Player {
       gripBox.setFromObject(g);
       this.gripZ = supportGripZ(weaponFamily({ kind: 'melee' }, kind), gripBox);
       this.heldTipZ = gripBox.max.z;
+      this.heldFootZ = gripBox.min.z;
       this.heldProfile = comboStyle({}, kind) === 'greatsword' ? bladeProfile(g, gripBox.max.z) : null;
       slot.add(g);
     }
@@ -1243,7 +1244,9 @@ export class Player {
     const m = this.model;
     if (!this.heldKind || !m?.heldSlot) return out;
     this.obj.updateMatrixWorld(true);
-    const p = this.bowStr ? RIG_V1.set(0.03, NOCK_RISE, 0.14) : RIG_V1.set(0, 0, (this.heldTipZ || 0.5) * 0.96);
+    // A staff or scythe can sit slid along its shaft in the fist; the head is where the model puts it.
+    const slid = m.heldSlot.children[0]?.position.z || 0;
+    const p = this.bowStr ? RIG_V1.set(0.03, NOCK_RISE, 0.14) : RIG_V1.set(0, 0, (this.heldTipZ || 0.5) * 0.96 + slid);
     m.heldSlot.localToWorld(p);
     const rx = p.x - this.pos.x;
     const rz = p.z - this.pos.z;
@@ -1378,8 +1381,8 @@ export class Player {
     let want = 0;
     if (free) {
       if (ranged) want = clamp(k.two || 0, 0, 1);
-      // A scythe is carried in one hand; the second hand comes onto the haft only for the swing.
-      else if (fam === 'scythe') want = this.state === 'attack' && this.attackItem?.kind === 'melee' ? 1 : 0;
+      // A scythe or staff is carried in one hand; the second hand comes onto the shaft only for the swing.
+      else if (fam === 'scythe' || fam === 'staff') want = this.state === 'attack' && this.attackItem?.kind === 'melee' ? 1 : 0;
       else if (SUPPORT_FAMILIES.has(fam) && (this.state !== 'attack' || this.attackItem?.kind === 'melee')) want = 1;
     }
     // A skill keyed for two hands keeps the support hand on the staff or two-hander through the cast.
@@ -1404,12 +1407,13 @@ export class Player {
       // A greatsword at rest trails low at the sword-hand side; every other long weapon comes to a guard.
       const trailing = free && this.state === 'idle' && fam === 'heavy' && comboStyle({}, this.heldKind) === 'greatsword';
       this.trailW = trailing ? Math.min(1, (this.trailW || 0) + dt * 4.5) : 0;
-      const carrying = free && this.state === 'idle' && fam === 'scythe';
+      const carrying = free && this.state === 'idle' && (fam === 'scythe' || fam === 'staff');
       this.carryW = carrying ? Math.min(1, (this.carryW || 0) + dt * 4.5) : 0;
       if (carrying) {
         const sway = Math.sin(this.cycle) * this.moveAmt * 0.018;
         this.levelWeapon();
-        carryScythe(m, sway, ease(this.carryW));
+        if (fam === 'staff') carryStaff(m, gripRoll(this.heldKind), sway, ease(this.carryW));
+        else carryScythe(m, sway, ease(this.carryW));
       } else if (trailing) {
         const sway = Math.sin(this.cycle) * this.moveAmt * 0.014;
         this.levelWeapon();
@@ -1437,8 +1441,20 @@ export class Player {
     }
     // A carried scythe slides through the fist to its middle; for a swing the hands go back to the foot of the haft.
     const scythe = fam === 'scythe' ? m.heldSlot.children[0] : null;
-    this.slideW = this.carryW > 0 ? ease(this.carryW) : Math.max(0, (this.slideW || 0) - dt * 8);
+    this.slideW = this.carryW > 0 ? ease(this.carryW) : Math.max(0, (this.slideW || 0) - dt * (this.castT > 0 ? 24 : 8));
     if (scythe) scythe.position.z = -SCYTHE_CARRY_GRIP * (this.heldTipZ || 1.4) * this.slideW;
+    // A staff slides the same way: by the middle while carried, down to its lower third to work a spell.
+    const staff = fam === 'staff' ? m.heldSlot.children[0] : null;
+    if (staff) {
+      const foot = this.heldFootZ ?? 0;
+      staff.position.z = -(foot + ((this.heldTipZ || 1.9) - foot) * lerp(STAFF_CAST_GRIP, STAFF_CARRY_GRIP, this.slideW));
+      // Struck down or held low, the foot meets the ground and the shaft rides up through the hands instead of sinking.
+      m.heldSlot.updateWorldMatrix(true, false);
+      const footAt = m.heldSlot.localToWorld(RIG_V1.set(0, 0, foot + staff.position.z));
+      const rise = RIG_V2.set(0, 0, 1).transformDirection(m.heldSlot.matrixWorld).y;
+      const floor = this.obj.position.y + STAFF_FOOT_CLEAR;
+      if (footAt.y < floor && rise > 0.2) staff.position.z = Math.min(-foot, staff.position.z + (floor - footAt.y) / rise);
+    }
     if (drawW > 0.01) this.placeDrawHand(bowK, bowStep, drawW);
     this.updateBowRig(shot || (ranged ? k : null), bowStep, drawW);
     if (this.stow) reachCarried(m, this.stow.grip, this.stow.w);
@@ -1599,8 +1615,8 @@ export class Player {
     let rate = 22;
 
     const idle = 1 - Math.min(1, mv * 2);
-    // A carried scythe leaves the other arm free until the swing.
-    const oneHandCarry = heldFamily === 'scythe' && this.state !== 'attack';
+    // A carried scythe or staff leaves the other arm free until the swing (or, for a staff, the spell).
+    const oneHandCarry = (heldFamily === 'scythe' || (heldFamily === 'staff' && !(this.castT > 0))) && this.state !== 'attack';
     const supportHeld = SUPPORT_FAMILIES.has(heldFamily) && !oneHandCarry;
     const twoHandHeld = isTwoHandedFamily(heldFamily) && !oneHandCarry;
     const guardingWeapon = this.heldKind && heldFamily !== 'tool' && heldFamily !== 'throw';
@@ -2328,6 +2344,11 @@ export class Player {
     // Bows and crossbows stay upright and level with the body the same way.
     let level = (heldFamily === 'spear' || aimed) && this.state !== 'roll' && this.state !== 'dead' && !this.sipping ? 1 : 0;
     if (level) weaponPitch = heldFamily === 'bow' ? BOW_READY_PITCH : -0.4;
+    // A carried staff rides head forward and up (carryStaff); keep it there while the carry eases back in after a cast.
+    if (heldFamily === 'staff' && this.state === 'idle' && !this.sipping) {
+      level = 1;
+      weaponPitch = -0.6;
+    }
     this.levelRoll = 0;
     this.levelYaw = 0;
     if (this.state === 'attack' && this.attackItem?.kind === 'ranged' && this.attackStep) {
@@ -2504,6 +2525,8 @@ const LV_Q2 = new THREE.Quaternion();
 const LV_Q3 = new THREE.Quaternion();
 const LV_E = new THREE.Euler();
 
+/** A staff's foot stays at least this far above the ground under the hunter's feet. */
+const STAFF_FOOT_CLEAR = 0.02;
 const BLADES = new Set(['rexblade', 'rexgreatsword', 'rexhammer', 'rexspear', 'blade', 'axe', 'pick', 'hammer', 'budgeblade', 'budgemaul', 'darkscythe', 'darksword', 'budgegreatsword', 'darkgreatsword', 'budgedual', 'darkdual', 'darkhammer', 'budgespear', 'darkspear', 'volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'yetisword', 'yetigreatsword', 'yetidual', 'yetihammer', 'yetispear', 'yetiscythe', 'yetikingaxe', 'volcanumwing', 'grandsword', 'grandgreatsword', 'granddual', 'grandhammer', 'grandspear', 'grandscythe', 'varksword', 'varkgreatsword', 'varkdual', 'varkhammer', 'varkarnhammer', 'varkspear', 'varkscythe', 'morrowsword', 'morrowgreatsword', 'morrowdual', 'morrowhammer', 'morrowspear', 'morrowscythe', 'morrowgauntscythe', 'bellsword', 'bellgreatsword', 'belldual', 'bellhammer', 'bellspear', 'bellscythe', 'bellwardenclaw', 'velthsword', 'velthgreatsword', 'velthdual', 'velthhammer', 'velthspear', 'velthscythe', 'velthrascythe', 'skyrsword', 'skyrgreatsword', 'skyrdual', 'skyrhammer', 'skyrspear', 'skyrscythe', 'skyrendglaive', 'quagsword', 'quaggreatsword', 'quagdual', 'quaghammer', 'quagspear', 'quagscythe', 'quagmawspear', 'grimsword', 'grimgreatsword', 'grimdual', 'grimhammer', 'grimspear', 'grimscythe', 'grimthreshscythe', 'demonsword', 'holyhammer', 'tigerclaws', 'tigerspear', 'raptorsaber', 'raptorscythe', 'piratecutlass', 'piratedual', 'piratecleaver', 'cursedblade', ...LEGEND_SWORDS.map((w) => w.id)]);
 
 const TRAIL_SPEC = {
