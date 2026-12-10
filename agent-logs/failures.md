@@ -1628,3 +1628,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - **Root cause:** the frame moves under the finger as the page scrolls, cancelling half of each clientY delta.
 - **Retry reason:** measure the swipe in screenY.
 - **Outcome:** 396 px.
+
+## 2026-12-10 — White line stuck on screen (user screenshot, PvP arena, Whirlwind), iteration 1
+- **Task:** stop white "animation lines" staying on screen.
+- **Attempted approach:** a two-client World 1 browser probe (Bea swings, her tab closes, count ribbons left on Ann's screen).
+- **Exact error:** `ann before {"remotes":[]...}`. Guest sessions no longer mount the World 1 view (#553 landing and no auto-login), so Ann never saw Bea. The census also counted two unrelated world meshes that share the `aEdge` attribute.
+- **Root cause (of the bug):** `WeaponTrail` (the swing ribbon every hunter figure has) had no `dispose()`. `RemoteHunter.dispose()` calls `b.trail?.dispose?.()`, which did nothing, so a figure removed mid-swing (death, leaving view, zone change) left its ribbon in the scene, visible and never updated again.
+- **Retry reason:** probe rewritten to run in one real game page: `ensureRemote`, a replicated attack act, then `removeRemote` mid-swing. Census narrowed to WeaponTrail meshes.
+- **Outcome:** old code 5/5 ribbons left visible; new code 0. Also added: a ribbon starts afresh across a jump (more than 3 blocks between samples), and a fishing line is not drawn for a hidden figure or past 20 blocks.
+- **Improvement:** two-client harnesses must start from `/play/` and an authenticated (non-guest) session since #553. Update the mmo probe template (proposal; needs approval).
