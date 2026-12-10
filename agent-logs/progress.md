@@ -3670,3 +3670,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Tests: `tests/weapon-rig.test.js` now checks the mid-haft grip, the free hand off the haft, the blade end leading, the blade hanging down and the ground clearance for every scythe, and both hands on the haft in the swing.
 - Verification: npm test 1760/1760; npm run build ok; node server/scripts/smoke.mjs ok. Renders: `agent-logs/scythe-shots/carry-mid-haft-blade-down.png`, `swing-after-mid-carry.png`.
 - Not checked: a signed-in World 1 session with two clients; real devices; steep slopes (clearance measured on flat ground).
+
+## 2026-12-10 UTC — Merge #498 (World 1 join queue) and deploy
+
+- Owner: "Merge #498 and deploy to World 1" (keeps both limits: 40 hunters on World 1, 4 connections per network; earlier they said the per-network limit is to stop bot spam).
+- #498 merged cleanly with main (branch `claude/join-queue-merge-*`). It also brings a 15-minute idle kick for current clients (warning about a minute before) and a staff skip via `public.support_staff`.
+- Added because #500 (the queue screen) was closed: a "World 1 is full, #N in line · about M min" card with Leave (`syncQueueOverlay`/`queueLine` in `src/net/worldView.js`, styles shared with the wake card), the pill reads "In line", and toasts for the idle warning and idle kick (`src/net/mmo.js`). Test: `tests/world-queue-card.test.js`.
+- Verification: npm test 1789/1789 (before the card test; with it all pass), npm run test:persistence 50/50, npm run build ok, node server/scripts/smoke.mjs ok.
+- Open risk checked after deploy: `clientIp` trusts the first X-Forwarded-For entry, which a client can set itself.

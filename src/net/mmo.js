@@ -591,10 +591,12 @@ export class MmoClient {
       return;
     }
     if (msg.type === TYPES.idle_warning) {
+      toast(this.game, 'Still there? Move or act within a minute to stay in World 1.', 6000);
       this.emit(TYPES.idle_warning, msg);
       return;
     }
     if (msg.type === TYPES.idle_kick) {
+      toast(this.game, 'Left World 1 after being idle, to free a place for waiting hunters.', 8000);
       this.emit(TYPES.idle_kick, msg);
       return;
     }

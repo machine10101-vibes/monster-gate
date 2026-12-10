@@ -117,6 +117,7 @@ export const STATUS = {
   waking: 'waking',
   online: 'online',
   reconnecting: 'reconnecting',
+  queued: 'queued',
   error: 'error',
 };
 
@@ -126,8 +127,18 @@ export function worldModeLabel(status, auth = false) {
   if (status === STATUS.connecting) return 'Connecting';
   if (status === STATUS.waking) return 'Waking';
   if (status === STATUS.reconnecting) return 'Reconnecting';
+  if (status === STATUS.queued) return 'In line';
   if (status === STATUS.error && auth) return 'Sign in';
   return 'Offline';
+}
+
+/** "#3 in line · about 2 min" from a queue_status detail ({ position, etaMinutes }). */
+export function queueLine(detail) {
+  const pos = Number(detail?.position) || 0;
+  if (!pos) return '';
+  const eta = detail?.etaMinutes == null ? null : Number(detail.etaMinutes);
+  const wait = eta == null || !Number.isFinite(eta) ? '' : eta < 1 ? ' · under a minute' : ` · about ${Math.round(eta)} min`;
+  return `#${pos} in line${wait}`;
 }
 
 export const WAKE_SECONDS = 60;
@@ -879,8 +890,46 @@ export class WorldView {
     }
     this.paintHud();
     this.syncWakeOverlay();
+    this.syncQueueOverlay();
     this.syncNamePrompt();
     this.syncAuthPanel();
+  }
+
+  /** World 1 is full: the hunter waits in line (server join queue) with their place shown, and may leave. */
+  syncQueueOverlay() {
+    if (this.status !== STATUS.queued || typeof document === 'undefined') {
+      this.queueUi?.root?.remove();
+      this.queueUi = null;
+      return;
+    }
+    if (!this.queueUi) {
+      const root = document.createElement('div');
+      root.id = 'world-queue';
+      root.className = 'world-queue';
+      root.innerHTML = `
+        <div class="ww-card mg-frame">
+          <small>World 1</small>
+          <h1>MONSTER <em>GATE</em></h1>
+          <div class="ww-spin" aria-hidden="true"></div>
+          <p class="ww-msg">World 1 is full. You're in line to join.</p>
+          <b class="ww-count"></b>
+          <div class="ww-actions">
+            <button type="button" class="start quiet ww-leave">${AUTH_LEAVE_BTN}</button>
+          </div>
+        </div>`;
+      (document.getElementById('app') || document.body).appendChild(root);
+      root.querySelector('.ww-leave').addEventListener('click', (e) => {
+        e.preventDefault();
+        try { (this.game?.mmo || globalThis.window?.__mmo)?.leaveQueue?.(); } catch { /* socket already gone */ }
+        this.queueUi?.root?.remove();
+        this.queueUi = null;
+        this.leaveHunt();
+      });
+      decorateFrame(root.querySelector('.ww-card'));
+      this.queueUi = { root, count: root.querySelector('.ww-count') };
+      this.unsubs.push(() => { this.queueUi?.root?.remove(); this.queueUi = null; });
+    }
+    this.queueUi.count.textContent = queueLine(this.detail);
   }
 
   latchAuthReject(extra) {

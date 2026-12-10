@@ -5553,7 +5553,7 @@ body.touch #world-chat .wc-log {
   }
 }
 
-#world-wake {
+:is(#world-wake, #world-queue) {
   position: absolute;
   inset: 0;
   z-index: 28;
@@ -5564,7 +5564,7 @@ body.touch #world-chat .wc-log {
   pointer-events: none;
   background: radial-gradient(ellipse at 50% 18%, rgba(14, 18, 28, 0.2), transparent 58%);
 }
-#world-wake .ww-card {
+:is(#world-wake, #world-queue) .ww-card {
   pointer-events: auto;
   width: min(420px, 88vw);
   padding: 22px 24px 18px;
@@ -5574,22 +5574,22 @@ body.touch #world-chat .wc-log {
   border-radius: 6px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
-#world-wake small {
+:is(#world-wake, #world-queue) small {
   font-family: var(--font-px);
   font-size: clamp(7px, 1.4vw, 10px);
   letter-spacing: 2px;
   color: #ffd23f;
 }
-#world-wake h1 {
+:is(#world-wake, #world-queue) h1 {
   margin: 10px 0 14px;
 }
-#world-wake .ww-msg {
+:is(#world-wake, #world-queue) .ww-msg {
   margin: 0 0 10px;
   font-size: 16px;
   line-height: 1.45;
   color: #d5dced;
 }
-#world-wake .ww-count {
+:is(#world-wake, #world-queue) .ww-count {
   display: block;
   margin: 0 0 10px;
   font-family: var(--font-px);
@@ -5599,10 +5599,10 @@ body.touch #world-chat .wc-log {
   text-shadow: 0 3px 0 #1b1d26, 0 0 18px rgba(184, 107, 255, 0.35);
   min-height: 1.2em;
 }
-#world-wake .ww-bar {
+:is(#world-wake, #world-queue) .ww-bar {
   margin: 0 auto 12px;
 }
-#world-wake .ww-spin {
+:is(#world-wake, #world-queue) .ww-spin {
   width: 22px;
   height: 22px;
   margin: 0 auto 12px;
@@ -5612,7 +5612,7 @@ body.touch #world-chat .wc-log {
   animation: ww-spin 0.8s linear infinite;
 }
 #world-wake[data-phase="stuck"] .ww-spin { display: none; }
-#world-wake .ww-actions {
+:is(#world-wake, #world-queue) .ww-actions {
   display: none;
   flex-direction: column;
   align-items: center;
@@ -5620,7 +5620,8 @@ body.touch #world-chat .wc-log {
   margin-top: 8px;
 }
 #world-wake[data-phase="stuck"] .ww-actions { display: flex; }
-#world-wake .ww-actions .start {
+#world-queue .ww-actions { display: flex; }
+:is(#world-wake, #world-queue) .ww-actions .start {
   width: min(280px, 80vw);
   animation: none;
 }

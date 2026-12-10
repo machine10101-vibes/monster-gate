@@ -75,7 +75,7 @@
 #world-chat .wc-body,
 #world-status,
 #world-mode-pill,
-#world-wake .ww-card,
+:is(#world-wake, #world-queue) .ww-card,
 #gl-fail .gl-fail-card,
 #world-name .wn-card,
 #mg-import .mg-import-card,
@@ -1095,11 +1095,11 @@ body.touch #world-status b { font-size: clamp(9px, 2vw, 12px); }
   border-bottom-color: transparent;
 }
 #world-chat .wc-log b { color: var(--mg-gold-text); }
-#world-wake .ww-count {
+:is(#world-wake, #world-queue) .ww-count {
   color: var(--mg-gold-hi);
   text-shadow: 0 3px 0 #3a2a10;
 }
-#world-wake .ww-spin {
+:is(#world-wake, #world-queue) .ww-spin {
   border-color: var(--mg-line);
   border-top-color: var(--mg-gold-hi);
 }
