@@ -3701,3 +3701,23 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Rendered in Chromium: `agent-logs/staff-shots/`.
 - Not changed: wand (one-hand) timelines.
 - Not checked: a signed-in World 1 session with two clients; real devices.
+
+## 2026-12-10 UTC — Hunters: a human head, a closed fist, rounded limbs and torso
+
+- Owner: "make another round of improvements to attempt to make the hunter characters features more realistically human and less boxy".
+- Before: a cube head with a flat painted face, box fists, square-post limbs and a slab torso (`agent-logs/hunter-form-shots/before-warrior.png`).
+- Change (all at the fine resolution, after `refine`; the block layout that armour painters, joints and sockets share is untouched):
+  - New `src/entities/hunterHead.js` (`sculptHead`): the head's bare skin becomes a rounded skull with a jaw that tapers to a chin, a nose that stands off the face, a brow ridge over set-in eyes, lips and ears. Eyes (white, iris, pupil, catch-light, lash line), brows, lips and the beard are painted on that surface. Hair, hats and helms stay where the block head put them; hair is only trimmed at the four upright corners. Nose and ears do not grow through a visor, cheek plate or hair.
+  - New `src/entities/hunterForm.js`:
+    - `roundPart`: every level of an arm, leg or the torso is drawn in to a rounded section fitted to that level's own extent. `ARM_FORM` / `LEG_FORM` narrow the wrist, elbow, knee and ankle and round the shoulder; `TORSO_DEPTH` gives a waist and chest in side view. A voxel left on the new surface takes the colour that was outside it, so straps, rivets and plates survive. Studs and thin lips standing off a face are not shaved.
+    - `sculptFist`: a bare hand is a closed fist with finger partings, knuckles and a thumb, inside the old fist block so weapon grips are unchanged. A gauntlet is only rounded (`fistIsBare`).
+  - `src/entities/humanoid.js`: wires the passes in for `hd` + `style: 'real'` bodies (hunters, including remote hunters and the camp line-up). The head sculpt is for `hero` looks without tusks, elf ears or a single eye. Not changed: townsfolk (not `hd`), catalog previews, monsters.
+- Tests: new `tests/hunter-form.test.js` (head shape and symmetry; hair and worn gear untouched; rounding keeps width, symmetry and surface colour; the fist stays in its block and mirrors; joints, sockets and torso bounds of the built hunter).
+- Verification:
+  - npm test 1797/1797; npm run build ok; node server/scripts/smoke.mjs ok.
+  - `torsoBounds` identical before and after for 4 kits × (no armour, iron, darkcloth, tigerleather): carried weapons sit where they did.
+  - Rendered in Chromium (vite dev): all four kits; bald, short, long and messy hair; beard; three skin tones; iron, steel, dragonite, darkcloth and tigerleather sets; a sword in the hand. Kept: `agent-logs/hunter-form-shots/`.
+  - Landing page loads with hunters on it and no console errors.
+- Cost: building one hunter takes about 180 ms in Node, up from about 140 ms (measured while the test suite was running, so rough). Built once per hunter and on gear change.
+- Not checked: a signed-in World 1 session with two clients; real devices; every one of the 60+ armour sets (five were rendered).
+- Deployment: not deployed. Branch pushed; no pull request opened.

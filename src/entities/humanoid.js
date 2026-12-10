@@ -6,6 +6,8 @@ import { painterFor, PAINTER_SETS } from './armorSets.js';
 import { DARK } from '../data/darksycle.js';
 import { REAL, carryArmor, carryChest, realArm, realLeg, realTorso } from './hunterReal.js';
 import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
+import { CELL, sculptHead } from './hunterHead.js';
+import { ARM_FORM, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist } from './hunterForm.js';
 import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
 import { bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
 
@@ -95,10 +97,11 @@ function meshPart(model, ox, oy, oz, mat, hd, post) {
  * the top, the middle at `joint` (elbow or knee), the end at `end` (wrist or
  * ankle). Each piece overlaps the next by a row so bent joints stay closed.
  */
-function splitLimb3(model, ox, oy, oz, mat, joint, end, hd, tipPost) {
-  const upper = meshPart(slice(model, joint, model.sy), ox, oy, oz, mat, hd);
-  const mid = meshPart(slice(model, end, joint + 1), ox, joint, oz, mat, hd);
-  const tip = meshPart(slice(model, 0, end + 1), ox, end, oz, mat, hd, tipPost);
+function splitLimb3(model, ox, oy, oz, mat, joint, end, hd, tipPost, form) {
+  // `form(R, row0, tip)` shapes each refined piece; `row0` is the limb row its first level came from.
+  const upper = meshPart(slice(model, joint, model.sy), ox, oy, oz, mat, hd, form && ((R) => form(R, joint, false)));
+  const mid = meshPart(slice(model, end, joint + 1), ox, joint, oz, mat, hd, form && ((R) => form(R, end, false)));
+  const tip = meshPart(slice(model, 0, end + 1), ox, end, oz, mat, hd, form || tipPost ? (R) => (form?.(R, 0, true), tipPost?.(R)) : null);
   mid.scale.set(0.975, 1, 0.975);
   tip.scale.set(0.96, 1, 0.96);
   return { upper, lower: mid, tip };
@@ -267,7 +270,7 @@ export function buildHumanoid(o = {}) {
       const nSnap = N.data.slice();
       if (c.armor?.chest) carryChest(T, tSnap, N);
       markGear(N, nSnap);
-      torso = meshPart(N, 13, OY, 9, mat, hd);
+      torso = meshPart(N, 13, OY, 9, mat, hd, (R) => roundPart(R, { power: 2.6, depth: TORSO_DEPTH, row0: -OY }));
     } else {
       markGear(T, tSnap);
       torso = meshPart(T, 13, OY, 9, mat, hd);
@@ -284,15 +287,20 @@ export function buildHumanoid(o = {}) {
       return shade(J(c.skin, x, y, z, seed + 1, 0.05), 1 - cx * cx * 0.12 - (y < 3 ? 0.04 : 0));
     };
     H.box(4, rowY(0), 4, 16, rowY(12), 16, headSkin);
-    H.box(3, rowY(4), 9, 4, rowY(7), 11, (x, y, z) => shade(J(c.skin, x, y, z, 4, 0.05), 0.9));
-    H.box(16, rowY(4), 9, 17, rowY(7), 11, (x, y, z) => shade(J(c.skin, x, y, z, 5, 0.05), 0.9));
+    // Hunters get a sculpted human head (hunterHead.js) in place of the block's bare skin and painted-on face.
+    const sculpt = hd && real && !!c.hero && c.eyes !== 'one' && !c.tusks && c.ears !== 'elf';
+    const skinSnap = sculpt ? H.data.slice() : null;
+    if (!sculpt) {
+      H.box(3, rowY(4), 9, 4, rowY(7), 11, (x, y, z) => shade(J(c.skin, x, y, z, 4, 0.05), 0.9));
+      H.box(16, rowY(4), 9, 17, rowY(7), 11, (x, y, z) => shade(J(c.skin, x, y, z, 5, 0.05), 0.9));
+    }
     const fz = 15;
     const col = (cc) => 4 + cc;
     const eyeWhite = 0xf0ecdf;
     const eyeIris = c.eye ?? 0x2a1c12;
     const lash = shade(c.hair, 0.55);
     // A cyclops has one great eye in the middle of the brow; everyone else has two.
-    const EYES = c.eyes === 'one' ? [] : [2, 7];
+    const EYES = c.eyes === 'one' || sculpt ? [] : [2, 7];
     for (const x0 of EYES) {
       H.set(col(x0), rowY(5), fz, eyeWhite);
       H.set(col(x0 + 1), rowY(5), fz, eyeWhite);
@@ -309,7 +317,9 @@ export function buildHumanoid(o = {}) {
       for (let cc = 3; cc <= 8; cc++) H.set(col(cc), rowY(7), fz, lash);
     }
     const browCol = shade(c.hair, 0.7);
-    if (c.hero) {
+    if (sculpt) {
+      // The sculpt pass draws the face.
+    } else if (c.hero) {
       for (const [cc, r] of [[1, 8], [2, 8], [3, 7], [4, 7], [7, 7], [8, 7], [9, 8], [10, 8]]) {
         H.set(col(cc), rowY(r), fz, browCol);
         H.set(col(cc), rowY(r), fz - 1, browCol);
@@ -321,12 +331,14 @@ export function buildHumanoid(o = {}) {
     } else {
       for (const cc of [2, 3, 4, 7, 8, 9]) H.set(col(cc), rowY(7), fz, browCol);
     }
-    for (let r = 3; r <= 4; r++)
-      for (let cc = 5; cc <= 6; cc++) H.set(col(cc), rowY(r), fz + 1, r === 3 ? shade(c.skin, 0.88) : shade(c.skin, 1.04));
-    H.set(col(5), rowY(2), fz, skinShade);
-    H.set(col(6), rowY(2), fz, skinShade);
     const mouth = c.hero ? 0x7a4630 : 0x8a4a3a;
-    for (let cc = 4; cc <= 7; cc++) H.set(col(cc), rowY(1), fz, mouth);
+    if (!sculpt) {
+      for (let r = 3; r <= 4; r++)
+        for (let cc = 5; cc <= 6; cc++) H.set(col(cc), rowY(r), fz + 1, r === 3 ? shade(c.skin, 0.88) : shade(c.skin, 1.04));
+      H.set(col(5), rowY(2), fz, skinShade);
+      H.set(col(6), rowY(2), fz, skinShade);
+      for (let cc = 4; cc <= 7; cc++) H.set(col(cc), rowY(1), fz, mouth);
+    }
     if (!c.hero) {
       H.set(col(3), rowY(2), fz, mouth);
       H.set(col(8), rowY(2), fz, mouth);
@@ -339,7 +351,7 @@ export function buildHumanoid(o = {}) {
         H.set(col(cc), rowY(3), fz + 1, 0xfaf2dc);
       }
     }
-    if (c.beard) {
+    if (c.beard && !sculpt) {
       for (let r = 0; r <= 3; r++) for (let cc = 2; cc <= 9; cc++) if (!(r === 1 && cc >= 4 && cc <= 7)) H.set(col(cc), rowY(r), fz + (r === 0 ? 0 : 0), J(c.hair, cc, r, 1, seed, 0.1));
     }
 
@@ -472,6 +484,17 @@ export function buildHumanoid(o = {}) {
     const hSnap = H.data.slice();
     painterFor(c.armor?.helm)?.paintHelm(H, rowY);
     relief(H, hSnap);
+    // What each block cell holds, for the sculpt: bare skin, hair, or something worn.
+    let cells = null;
+    if (sculpt) {
+      cells = new Uint8Array(H.data.length);
+      for (let i = 0; i < cells.length; i++) {
+        const v = H.data[i];
+        if (!v) cells[i] = hSnap[i] ? CELL.OTHER : CELL.EMPTY;
+        else if (v === skinSnap[i]) cells[i] = CELL.SKIN;
+        else cells[i] = v === hSnap[i] && !c.hat ? CELL.HAIR : CELL.OTHER;
+      }
+    }
     markGear(H, hSnap);
     const face = (R) => {
       const F = fz * 2 + 1;
@@ -495,7 +518,8 @@ export function buildHumanoid(o = {}) {
       // A touch of warmth on the cheeks.
       for (const cc of [2, 3, 8, 9]) for (let k = 0; k < 2; k++) put(col(cc) * 2 + k, rowY(3) * 2 + 1, F, mix(c.skin, 0xd05a4a, 0.14));
     };
-    head = meshPart(H, HC, rowY(0), HC, mat, hd, c.armor?.helm ? null : face);
+    const sculpted = (R) => sculptHead(R, cells, { skin: c.skin, hair: c.hair, eye: c.eye, beard: c.beard, seed, rowY0: rowY(0) });
+    head = meshPart(H, HC, rowY(0), HC, mat, hd, sculpt ? sculpted : c.armor?.helm ? null : face);
     if (real) head.scale.setScalar(REAL.headScale);
   }
 
@@ -563,7 +587,11 @@ export function buildHumanoid(o = {}) {
         const nSnap = N.data.slice();
         if (c.armor?.arms) carryArmor(A, aSnap, N, 'arm');
         markGear(N, nSnap);
-        return splitLimb3(N, 6.5, armTop, 7, mat, elbowY, WRIST_Y, hd, c.armor?.arms ? null : knuckles);
+        if (!hd) return splitLimb3(N, 6.5, armTop, 7, mat, elbowY, WRIST_Y, hd, null);
+        // A bare hand is sculpted as a closed fist; a gauntlet is only rounded like the rest of the arm.
+        const bare = fistIsBare(N, nSnap, side);
+        const form = (R, row0, tip) => roundPart(R, { form: ARM_FORM, row0, from: tip && bare ? WRIST_Y * 2 : 0 });
+        return splitLimb3(N, 6.5, armTop, 7, mat, elbowY, WRIST_Y, hd, bare ? (R) => sculptFist(R, side, c.skin) : null, form);
       }
       markGear(A, aSnap);
       return splitLimb3(A, 6.5, 22, 7, mat, ELBOW_Y, WRIST_Y, hd, c.armor?.arms ? null : knuckles);
@@ -617,7 +645,7 @@ export function buildHumanoid(o = {}) {
         // Wraps, straps and plates stop short of the inner thigh, so the legs stand apart.
         for (let z = 0; z < N.sz; z++) for (let y = 0; y < N.sy; y++) for (let x = 0; x < REAL.legInner; x++) N.clear(mx(x), y, z);
         markGear(N, nSnap);
-        return splitLimb3(N, 6.5, legTop, 6.5, mat, kneeY, ANKLE_Y, hd);
+        return splitLimb3(N, 6.5, legTop, 6.5, mat, kneeY, ANKLE_Y, hd, null, hd ? (R, row0) => roundPart(R, { form: LEG_FORM, row0 }) : null);
       }
       markGear(L, lSnap);
       return splitLimb3(L, 6.5, 24, 6.5, mat, KNEE_Y, ANKLE_Y, hd);
