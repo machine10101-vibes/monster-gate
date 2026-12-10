@@ -1610,3 +1610,21 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - **Retry reason:** reproduced by planting NaN pixels in the tour (whole frame black without the fix); clamped all pow bases, added a clean pass before the bloom and a lint test.
 - **Outcome:** fixed and verified in this container; owner device not checked.
 - **Lesson:** do not ship a guessed rendering fix; reproduce it (plant the suspected bad input) before and after.
+
+- **Timestamp:** 2026-12-10 UTC
+- **Task:** Landing tour goes blank red
+- **Iteration:** 1
+- **Attempted approach:** a 10-minute unattended tour run in SwiftShader to catch the red screen.
+- **Exact error:** none seen. SwiftShader draws about 1 frame per second, so the tour barely advanced, and vite reloads during edits restarted the frame.
+- **Root cause:** in the code, not the device. The auto-advance asked for the next far cut every frame until the cut landed, restarting it each time, so the red veil never lifted at 60 fps. SwiftShader hid it because its frames are slower than the 380 ms cut delay.
+- **Retry reason:** set `hold` to 15.99 at the armory scene to force the auto-advance into the far Colosseum cut. Reproduced (seq climbing, scene stuck), then fixed and re-checked. A 60 fps simulation test now guards it.
+- **Outcome:** fixed and verified.
+
+- **Timestamp:** 2026-12-10 UTC
+- **Task:** Landing scroll over the tour (phone swipe)
+- **Iteration:** 2
+- **Attempted approach:** forward the touch drag's clientY delta to the page.
+- **Exact error:** a 400 px swipe scrolled only 198 px.
+- **Root cause:** the frame moves under the finger as the page scrolls, cancelling half of each clientY delta.
+- **Retry reason:** measure the swipe in screenY.
+- **Outcome:** 396 px.

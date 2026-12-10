@@ -25,20 +25,18 @@ export const COPY = {
     copy: 'From Gate Slimes to dragons, yetis and demon knights. Bring them down and take their parts.',
   },
   combat: {
-    heading: 'Warrior, Ranger or Mage',
-    copy: 'Pick your class and build a skill tree. Strike, block, roll out of the way, and cast with Spirit Bolt and Fury.',
+    heading: 'Warrior, Ranger, Mage or Paladin',
+    copy: 'Pick your class and build its skill tree. Strike, block and roll out of the way, then bring down Whirlwind, Aimed Shot, Fireball or Smite.',
   },
   crafting: {
     heading: 'Gather it. Forge it. Wear it.',
     copy: 'Mine ore, chop wood and fish. Smelt bars, then forge weapons and armor at the forge in Oakhollow, including gear made from monster parts.',
-    // [CONFIRM] media: reshoot the Oakhollow forge on the launch build.
-    mediaNote: 'Reshoot on the launch build (the forge in Oakhollow).',
+    media: { src: './site/gather.jpg', alt: 'A hunter mining ore beside the Oakhollow mine' },
   },
   multiplayer: {
     heading: 'Hunt together on World 1',
     copy: 'Play online with other hunters. Add friends, form a party, and fight in the Gilantre Colosseum: 1v1, 2v2 or 3v3.',
-    // [CONFIRM] media: reshoot a two-player shot on World 1.
-    mediaNote: 'Reshoot a two-player shot on the launch build.',
+    media: { src: './site/colosseum.jpg', alt: 'Two hunters duelling in the Gilantre Colosseum' },
   },
 
   countdown: {

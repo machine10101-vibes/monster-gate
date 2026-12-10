@@ -129,6 +129,7 @@ import {
   accountAddress,
   checkDevice,
   clearAccount,
+  markLedgerHandoff,
   consumeTakenNotice,
   createAccount,
   legacyUserId,
@@ -203,16 +204,21 @@ function tellTourFailed() {
 if (inTourFrame) {
   try { window.parent.postMessage({ type: 'mg-tour-progress', p: 0.08, t: 'Waking the world' }, location.origin); } catch { /* standalone */ }
 }
-const sendingToLedger = typeof location !== 'undefined' && !inTourFrame && isAdminAccount(readAccount());
-if (sendingToLedger) location.replace(adminHref());
-let rotationReload = false;
+let rotationPending = false;
 try {
-  rotationReload = !sendingToLedger && typeof window !== 'undefined'
+  rotationPending = !inTourFrame && typeof window !== 'undefined'
     && isRotationRecoveryPending(
       globalThis.localStorage,
       screenOrientation(window.innerWidth, window.innerHeight),
     );
 } catch { /* unavailable storage means show the normal launch splash */ }
+// No page load signs anyone in: an email session saved on an earlier visit is dropped here, so
+// every account, the guild master's included, types its email and password again. Kept only when
+// Klever rebuilt the page mid-rotation moments after Enter World, and never touched by the tour frame.
+if (typeof location !== 'undefined' && !inTourFrame && !rotationPending) clearAccount();
+const sendingToLedger = typeof location !== 'undefined' && !inTourFrame && isAdminAccount(readAccount());
+if (sendingToLedger) location.replace(adminHref());
+const rotationReload = !sendingToLedger && rotationPending;
 const loadingScreen = !sendingToLedger && typeof document !== 'undefined'
   ? mountLoading(document, { skip: rotationReload || inTourFrame })
   : null;
@@ -1131,6 +1137,7 @@ class Game {
 
   async applyWallet(session) {
     if (isAdminAccount(session)) {
+      markLedgerHandoff();
       location.replace(adminHref());
       return;
     }
@@ -1915,6 +1922,7 @@ class Game {
         ? await createAccount(email, password, confirm)
         : await signInAccount(email, password);
       if (isAdminAccount(session)) {
+        markLedgerHandoff();
         location.replace(adminHref());
         return;
       }

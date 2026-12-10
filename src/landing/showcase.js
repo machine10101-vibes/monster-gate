@@ -12,7 +12,9 @@ import { playRemoteSkillFx } from '../net/remoteFx.js';
 import { SKILLS } from '../data/skills.js';
 import { METALS } from '../data/metals.js';
 import { GATE, MINE, TOWN } from '../world/terrain.js';
-import { SCENES, sceneIndex, shouldShowShowcase, wrapIndex } from './showcaseScenes.js';
+import { AUTO_ADVANCE_S, SCENES, sceneIndex, shouldShowShowcase, tourTick, wrapIndex } from './showcaseScenes.js';
+
+export { AUTO_ADVANCE_S, IDLE_RESUME_S, VEIL_MAX_S } from './showcaseScenes.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -27,10 +29,9 @@ const angDiff = (a, b) => {
 /** The layout where the caption is a sheet under the world (see showcase.css). */
 const PHONE_QUERY = '(max-width: 760px), (orientation: portrait)';
 
-/** Seconds a scene holds before the tour moves on by itself, and how long a visitor's touch pauses that. */
-export const AUTO_ADVANCE_S = 16;
-export const IDLE_RESUME_S = 24;
 const FAR_CUT = 160;
+/** Keys that scroll the landing page when the tour is its hero (left and right still turn the tour's pages). */
+const PAGE_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End']);
 const SKY_DEFAULT_HOUR = 10.2;
 
 const full = (set, extra = {}) => ({ helm: set, chest: set, arms: set, legs: set, boots: set, ...extra });
@@ -246,7 +247,7 @@ export class Showcase {
     let drag = null;
     stage.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId };
+      drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, sy: e.screenY, sy0: e.screenY, moved: 0, id: e.pointerId, axis: '', touch: e.pointerType !== 'mouse' };
       stage.setPointerCapture?.(e.pointerId);
       this.touched();
     });
@@ -259,6 +260,22 @@ export class Showcase {
       drag.x = e.clientX;
       drag.y = e.clientY;
       drag.moved += Math.abs(dx) + Math.abs(dy);
+      // On the landing page an upright swipe scrolls the page below the tour; a sideways one still looks around.
+      // Measured on the screen: the frame itself moves under the finger as the page scrolls.
+      if (this.embedded && drag.touch) {
+        const sdy = e.screenY - drag.sy;
+        drag.sy = e.screenY;
+        if (!drag.axis && drag.moved >= 8) {
+          drag.axis = Math.abs(e.clientY - drag.y0) > Math.abs(e.clientX - drag.x0) ? 'y' : 'x';
+          // The first few pixels, held back while the direction was unclear.
+          if (drag.axis === 'y') this.scrollPage(-(drag.sy - drag.sy0));
+          if (drag.axis === 'y') return;
+        } else if (drag.axis === 'y') {
+          this.scrollPage(-sdy);
+          return;
+        }
+        if (!drag.axis) return;
+      }
       const model = SCENES[this.index].id === 'armory' ? this.sceneState.model : null;
       if (model) {
         model.yaw += dx * 0.012;
@@ -279,7 +296,15 @@ export class Showcase {
     stage.addEventListener('click', (e) => e.stopPropagation());
 
     // The wheel turns the page: each notch of scroll is the next or the previous scene.
-    // (Not in the landing page's frame: there the wheel scrolls the page.)
+    // (Not in the landing page's frame: there the wheel scrolls the landing page below the tour. It is caught here,
+    // ahead of the game's own wheel zoom, and handed to the page, since a frame cannot scroll its parent itself.)
+    globalThis.addEventListener?.('wheel', (e) => {
+      if (!this.embedded) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? (globalThis.innerHeight || 800) : 1;
+      this.scrollPage(e.deltaY * unit);
+    }, { capture: true, passive: false });
     let wheelAt = 0;
     this.root.addEventListener('wheel', (e) => {
       if (this.embedded) return;
@@ -316,6 +341,13 @@ export class Showcase {
     this.onKey = (e) => {
       if (!this.active || e.target?.closest?.('input, textarea, select')) return;
       const k = e.key;
+      // On the landing page the up and down keys scroll the page, as they would anywhere else on it.
+      if (this.embedded && PAGE_KEYS.has(k)) {
+        this.post2Page({ type: 'mg-tour-key', key: k });
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown') this.step(1);
       else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') this.step(-1);
       else if (k === ' ') this.act();
@@ -329,6 +361,19 @@ export class Showcase {
 
   touched() {
     this.idle = 0;
+  }
+
+  /** Tell the landing page around the frame something (only ever the page this frame was served with). */
+  post2Page(msg) {
+    try {
+      globalThis.parent?.postMessage(msg, globalThis.location.origin);
+    } catch { /* standalone */ }
+  }
+
+  /** Scroll the landing page by dy pixels (embedded only). */
+  scrollPage(dy) {
+    const n = Math.round(Number(dy) || 0);
+    if (this.embedded && n) this.post2Page({ type: 'mg-tour-scroll', dy: n });
   }
 
   step(d) {
@@ -424,6 +469,8 @@ export class Showcase {
   go(i, instant = false) {
     const n = wrapIndex(i, SCENES.length);
     if (!instant && n === this.index && this.cam) return;
+    // Already cutting to this scene: let that cut land rather than start it over.
+    if (!instant && n === this.cutTo && this.el('sc-veil')?.classList.contains('on')) return;
     const s = SCENES[n];
     const to = this.sceneCam(s);
     const far = !this.cam || Math.hypot(to.x - this.cam.x, to.z - this.cam.z) > FAR_CUT;
@@ -447,14 +494,26 @@ export class Showcase {
       }
     };
     if (far && this.cam && !instant) {
-      // Too far to fly: a flash of the Gate covers the cut while the land streams in.
+      // Too far to fly: a flash of the Gate covers the cut while the land streams in. The flash always lifts, even
+      // if the scene throws or the tour closed meanwhile (frame() also lifts one left on too long).
       const veil = this.el('sc-veil');
-      veil.classList.add('on');
+      veil?.classList.add('on');
+      this.veilAt = this.clock;
+      this.cutTo = n;
       const my = ++this.seq;
       setTimeout(() => {
-        if (my !== this.seq || !this.active) return;
-        swap();
-        setTimeout(() => { if (my === this.seq) veil.classList.remove('on'); }, 900);
+        if (my !== this.seq) return;
+        if (!this.active) {
+          veil?.classList.remove('on');
+          return;
+        }
+        try {
+          swap();
+        } catch (err) {
+          console.warn('MG showcase cut', s.id, err);
+        } finally {
+          setTimeout(() => { if (my === this.seq) veil?.classList.remove('on'); }, 900);
+        }
       }, 380);
     } else {
       this.seq++;
@@ -1734,13 +1793,18 @@ export class Showcase {
       this.warned = true;
     }
 
-    // Auto-advance: a visitor who is not touching anything is shown the whole tour.
-    const veiled = this.el('sc-veil')?.classList.contains('on');
-    if (!this.reduced && this.idle > 1.5 && !veiled) this.hold += step;
-    if (this.idle < 1.5 && this.hold > AUTO_ADVANCE_S - 3) this.hold = Math.max(0, AUTO_ADVANCE_S - IDLE_RESUME_S);
+    // Auto-advance: a visitor who is not touching anything is shown the whole tour, and then shown it again
+    // (the last scene wraps to the first). See tourTick: the red flash of a far cut never stays up.
+    const veil = this.el('sc-veil');
+    const veiled = !!veil?.classList.contains('on');
+    const tick = tourTick({
+      hold: this.hold, idle: this.idle, step, reduced: this.reduced, veiled, veilFor: this.clock - (this.veilAt ?? this.clock),
+    });
+    if (tick.liftVeil) veil.classList.remove('on');
     const bar = this.el('sc-rail')?.children[this.index]?.firstElementChild;
-    if (bar) bar.style.transform = `scaleX(${clamp(this.hold / AUTO_ADVANCE_S, 0, 1).toFixed(3)})`;
-    if (this.hold >= AUTO_ADVANCE_S) this.go(this.index + 1);
+    if (bar) bar.style.transform = `scaleX(${clamp((tick.advance ? AUTO_ADVANCE_S : tick.hold) / AUTO_ADVANCE_S, 0, 1).toFixed(3)})`;
+    this.hold = tick.hold;
+    if (tick.advance) this.go(this.index + 1);
 
     // Camera: ease toward the scene, a slow sway, and wherever the visitor dragged it.
     const t = this.target;

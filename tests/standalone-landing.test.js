@@ -277,3 +277,24 @@ test('every new account gets a free 10-day Gate Pass that switches on at launch'
   await sendWelcomeEmail('a@b.co', { apiKey: 'k', pass, fetchFn: async (u, init) => { sent = JSON.parse(init.body); return { ok: true }; } });
   assert.match(sent.text, /free 10-day Gate Pass is already on your account/);
 });
+
+test('the landing has no blank shots or placeholder notes: every figure shows a real picture from the game', () => {
+  const landing = src('../index.html');
+  assert.doesNotMatch(landing, /class="shot placeholder"|Reshoot|coming on the launch build|Trailer placeholder/);
+  for (const m of landing.matchAll(/<figure class="shot">([\s\S]*?)<\/figure>/g)) {
+    const img = m[1].match(/<img src="\.\/site\/([\w-]+\.jpg)"/);
+    assert.ok(img, 'every shot holds an image');
+    assert.ok(existsSync(new URL(`../public/site/${img[1]}`, import.meta.url)), `public/site/${img[1]} exists`);
+  }
+  for (const f of ['gather.jpg', 'colosseum.jpg', 'classes.jpg', 'boss.jpg']) assert.match(landing, new RegExp(`\\./site/${f.replace('.', '\\.')}`));
+  // The trailer slot plays the game's teaser clip.
+  assert.match(landing, /<video controls playsinline preload="none" poster="\.\/brand\/loading-poster\.jpg"[\s\S]*?<source src="\.\/brand\/loading\.mp4" type="video\/mp4" \/>/);
+  assert.ok(existsSync(new URL('../public/brand/loading.mp4', import.meta.url)));
+  // Four classes, as in the game and the tour.
+  assert.match(landing, /<h2>Warrior, Ranger, Mage or Paladin<\/h2>/);
+  assert.equal(COPY.combat.heading, 'Warrior, Ranger, Mage or Paladin');
+  assert.equal(COPY.crafting.mediaNote, undefined);
+  assert.equal(COPY.multiplayer.mediaNote, undefined);
+  assert.equal(COPY.crafting.media.src, './site/gather.jpg');
+  assert.equal(COPY.multiplayer.media.src, './site/colosseum.jpg');
+});
