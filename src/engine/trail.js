@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 
 const MAX = 18;
+/** A weapon base that moves farther than this between two samples has jumped (a waygate, a respawn, a figure
+ * dropped back in): the ribbon starts afresh instead of stretching a streak across the map. */
+const JUMP = 3;
 
 /** Additive ribbon that follows a weapon edge while a swing is active. */
 export class WeaponTrail {
@@ -34,6 +37,7 @@ export class WeaponTrail {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 8;
     this.mesh.visible = false;
+    this.scene = scene;
     scene.add(this.mesh);
     this.samples = [];
     this.life = 0.2;
@@ -46,6 +50,7 @@ export class WeaponTrail {
 
   add(base, tip) {
     const s = this.samples;
+    if (s.length && s[0].b.distanceTo(base) > JUMP) s.length = 0;
     if (s.length >= MAX) s.pop();
     s.unshift({ b: base.clone(), t: tip.clone(), age: 0 });
   }
@@ -78,5 +83,14 @@ export class WeaponTrail {
   clear() {
     this.samples.length = 0;
     this.mesh.visible = false;
+  }
+
+  /** Take the ribbon out of the scene for good (another hunter's figure leaving this screen). Without this a
+   * ribbon caught mid-swing stays drawn where it was, frozen, since nothing updates it any more. */
+  dispose() {
+    this.clear();
+    this.scene?.remove(this.mesh);
+    this.mesh.geometry.dispose();
+    this.mat.dispose();
   }
 }

@@ -36,6 +36,16 @@ export function lineShape(a) {
   return null;
 }
 
+/** No cast reaches farther than this (a dock or bank is a few blocks from its water). */
+export const MAX_LINE = 20;
+
+/** Whether a line from the rod tip to the float at `spot` ([x, y, z]) is one a cast could make. A float left at a
+ * spot the hunter has walked or warped away from would otherwise draw a long white line across the world. */
+export function lineFits(tip, spot) {
+  if (!tip || !Array.isArray(spot) || !spot.every(Number.isFinite)) return false;
+  return Math.hypot(spot[0] - tip.x, spot[2] - tip.z) <= MAX_LINE && Math.abs(spot[1] - tip.y) <= MAX_LINE;
+}
+
 /** A fishing line and its bobber in the scene. */
 export class FishingLine {
   constructor(scene) {
@@ -367,10 +377,11 @@ export function tickRemoteGather(game, remote) {
   const a = b.state === 'gather' && b.gatherReady ? b.gAnim : null;
   const spot = Array.isArray(remote.act?.fl) && remote.act.fl.length === 3 ? remote.act.fl : null;
   // The line, out to the same float.
-  const shape = spot && b.heldKind === 'fishrod' ? lineShape(a) : null;
-  if (shape && b.model?.heldSlot) {
+  const shape = spot && b.heldKind === 'fishrod' && b.obj?.visible !== false ? lineShape(a) : null;
+  const tip = shape && b.model?.heldSlot ? rodTip(b) : null;
+  if (tip && lineFits(tip, spot)) {
     if (!st.line) st.line = new FishingLine(game.scene);
-    st.line.draw(rodTip(b), spot[0], spot[1], spot[2], shape.k, shape.dip, Number.isFinite(game.time) ? game.time : remote.clock || 0);
+    st.line.draw(tip, spot[0], spot[1], spot[2], shape.k, shape.dip, Number.isFinite(game.time) ? game.time : remote.clock || 0);
   } else st.line?.hide();
   // The strokes.
   if (a && st.prev && game.fx) {

@@ -3609,3 +3609,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - it was first seen playing at 65% (the bar jumps 30% → 65% while the world builds);
     - it played to its end (11.04 s), then the screen closed;
     - no page errors.
+
+## 2026-12-10 stuck white lines (swing ribbons) fixed
+- Cause: `WeaponTrail` had no `dispose()`, so another hunter's swing ribbon stayed drawn, frozen, after their figure was removed mid-swing (PvP death, leaving view, zone change).
+- Fix (`src/engine/trail.js`): `dispose()` removes the ribbon from the scene; a ribbon starts afresh when the weapon jumps more than 3 blocks between samples.
+- Fishing lines (`src/systems/gatherFx.js`, `src/systems/gather.js`): not drawn for a hidden figure, or farther than a cast reaches (20 blocks).
+- Verification:
+  - `tests/stuck-lines.test.js` (3 tests); `npm test` 1760/1760; `npx vite build` ok; `node server/scripts/smoke.mjs` ok.
+  - Real-browser probe: 5 figures removed mid-swing left 5 visible ribbons on the old code and 0 on the new code.
