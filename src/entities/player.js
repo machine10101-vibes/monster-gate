@@ -9,7 +9,7 @@ import { SpringSet, smooth01 } from '../engine/motion.js';
 import { skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
 import { actorEvents } from '../engine/sparkDice.js';
-import { armGripOffset, braceCrossbow, braceSpear, clearAttackGrip, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, CROSSBOW_STANCE_YAW, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
+import { armGripOffset, braceCrossbow, braceSpear, carryScythe, clearAttackGrip, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, CROSSBOW_STANCE_YAW, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStyle, comboStep, sampleStep, stepLunge } from './attackCombos.js';
@@ -1378,6 +1378,8 @@ export class Player {
     let want = 0;
     if (free) {
       if (ranged) want = clamp(k.two || 0, 0, 1);
+      // A scythe is carried in one hand; the second hand comes onto the haft only for the swing.
+      else if (fam === 'scythe') want = this.state === 'attack' && this.attackItem?.kind === 'melee' ? 1 : 0;
       else if (SUPPORT_FAMILIES.has(fam) && (this.state !== 'attack' || this.attackItem?.kind === 'melee')) want = 1;
     }
     // A skill keyed for two hands keeps the support hand on the staff or two-hander through the cast.
@@ -1402,7 +1404,13 @@ export class Player {
       // A greatsword at rest trails low at the sword-hand side; every other long weapon comes to a guard.
       const trailing = free && this.state === 'idle' && fam === 'heavy' && comboStyle({}, this.heldKind) === 'greatsword';
       this.trailW = trailing ? Math.min(1, (this.trailW || 0) + dt * 4.5) : 0;
-      if (trailing) {
+      const carrying = free && this.state === 'idle' && fam === 'scythe';
+      this.carryW = carrying ? Math.min(1, (this.carryW || 0) + dt * 4.5) : 0;
+      if (carrying) {
+        const sway = Math.sin(this.cycle) * this.moveAmt * 0.018;
+        this.levelWeapon();
+        carryScythe(m, sway, ease(this.carryW));
+      } else if (trailing) {
         const sway = Math.sin(this.cycle) * this.moveAmt * 0.014;
         this.levelWeapon();
         trailGreatsword(m, this.gripZ ?? -0.18, this.heldTipZ || 1.4, this.heldProfile, m.hipY, sway, ease(this.trailW), this.ikW);
@@ -1568,7 +1576,6 @@ export class Player {
     const armSwing = step.arm * (0.38 + 0.24 * step.run);
     const heldBlade = BLADES.has(this.heldKind);
     const heldFamily = weaponFamily({ kind: 'melee' }, this.heldKind);
-    const twoHandHeld = isTwoHandedFamily(heldFamily);
     let armR = heldBlade ? -1.09 : -0.25;
     let armL = 0;
     let armRz = 0;
@@ -1588,7 +1595,10 @@ export class Player {
     let rate = 22;
 
     const idle = 1 - Math.min(1, mv * 2);
-    const supportHeld = SUPPORT_FAMILIES.has(heldFamily);
+    // A carried scythe leaves the other arm free until the swing.
+    const oneHandCarry = heldFamily === 'scythe' && this.state !== 'attack';
+    const supportHeld = SUPPORT_FAMILIES.has(heldFamily) && !oneHandCarry;
+    const twoHandHeld = isTwoHandedFamily(heldFamily) && !oneHandCarry;
     const guardingWeapon = this.heldKind && heldFamily !== 'tool' && heldFamily !== 'throw';
     // A free arm hangs with a soft bend that breathes; a held weapon is carried with the elbow bent.
     const breath = Math.sin(t * 1.7) * 0.05 * idle;
