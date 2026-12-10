@@ -17,6 +17,8 @@ export const RESUME_MS = 60_000;
 /** Messages allowed before a successful hello. Excess is error `rate` + close 1008. */
 export const PRE_AUTH_PER_SEC = 2;
 export const PRE_AUTH_BURST = 5;
+/** Capabilities a current client advertises on `hello`. Unknown values are ignored. */
+export const HELLO_CAPS = ['queue', 'idle'];
 /** WebSocket close: policy violation (pre-auth rate limit). */
 export const CLOSE_POLICY = 1008;
 /** WebSocket close: message too large (over MAX_PAYLOAD). */
@@ -79,6 +81,11 @@ export const TYPES = {
   party_loot: 'party_loot',
   party_state: 'party_state',
   whisper: 'whisper',
+  queue_status: 'queue_status',
+  queue_admitted: 'queue_admitted',
+  queue_leave: 'queue_leave',
+  idle_warning: 'idle_warning',
+  idle_kick: 'idle_kick',
 };
 
 export class ProtocolError extends Error {
@@ -198,6 +205,16 @@ export function assertNoClientFlags(msg) {
   }
 }
 
+export function readCaps(raw) {
+  const caps = { queue: false, idle: false };
+  if (!Array.isArray(raw)) return caps;
+  for (const item of raw) {
+    const cap = String(item || '').trim().toLowerCase();
+    if (cap === 'queue' || cap === 'idle') caps[cap] = true;
+  }
+  return caps;
+}
+
 export function readHello(msg) {
   if (msg.type !== TYPES.hello) throw new ProtocolError('protocol', 'Expected hello.');
   const token = typeof msg.token === 'string' ? msg.token.trim() : '';
@@ -210,6 +227,7 @@ export function readHello(msg) {
     look: cleanLook(msg.look),
     armor: cleanArmor(msg.armor),
     zone: cleanZone(msg.zone),
+    caps: readCaps(msg.caps),
   };
 }
 

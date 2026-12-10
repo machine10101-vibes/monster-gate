@@ -11,6 +11,7 @@ JSON WebSocket messages for the authoritative World 1 server (`server/`) and the
 | **AOI** | same realm (over / cave) and within **96** world units. Pose broadcasts never go past this radius. |
 | **Deltas** | only changed, quantized fields (`x,z` to 0.1). Clients must merge patches onto the last known player. |
 | **Zone cap** | `ZONE_CAP` (default **150**) hunters per place name. Further joins get `error` `zone_full`. `0` means no cap. |
+| **World cap** | `WORLD_MAX_PLAYERS` (default **40**) concurrent hunters on this process. Further joins are queued, not refused. `0` means no cap. Rows in `public.support_staff` skip the queue and do not occupy a cap slot. |
 | **Auth** | required. A verified Supabase access token on `hello`. Guests are rejected and stay offline / solo. |
 | **Appearance** | `armor`, `held` (from saved `weapon`), and `look` are taken from the character row. Client values are ignored. `debug` / `unlock` flags are rejected (`error` `debug`). |
 
@@ -55,6 +56,66 @@ Guests never get a welcome. The client shows its sign-in window with *"Sign in t
 Local smoke tests may set `ALLOW_DEV_TOKENS=1` and use `dev:<user-uuid>` or `dev:<user-uuid>:Name`. Do not enable this in production.
 
 `userId` is an `auth.users` UUID. One hunter per account for now (the `characters` row is keyed on `user_id`; a slot can be added later without changing this handshake).
+
+Session validity and Gate Pass / membership expiry are checked on `hello` **before** a hunter is queued. An expired or missing membership is `error` `auth` immediately; they never wait in line.
+
+## Join queue
+
+When the world is at `WORLD_MAX_PLAYERS`, an authenticated hunter is placed in a server-owned FIFO queue instead of being refused. One spot per account: a second tab or reconnect reuses that spot and cannot jump ahead or hold two places.
+
+If a queued hunter disconnects, their place is held for `QUEUE_GRACE_MS` (default **120000**). That hold is **one per account**: a second tab, device, or retry attaches to the same row and never creates a second place. Reconnecting inside the window resumes the same position. After it, the place is dropped and everyone behind moves up. A slot opening (logout, disconnect, idle kick) admits the **head** of the queue when that hunter is connected. A grace hold at the head is kept until they reconnect or the window expires (so an old client that closed on `zone_full` and retries does not lose its place).
+
+`hello` may advertise `caps: ["queue", "idle"]`. Unknown caps are ignored. Current `src/net/mmo.js` always sends both.
+
+Staff/support accounts in `public.support_staff` skip the queue and do not count against the cap. World 1 looks the row up on `hello` through the existing Supabase service-role client (`persist.isSupportStaff` → `support_staff.user_id`). Results are cached about **60 seconds**. A lookup error fails closed: the hunter is treated as not staff. `isStaff(userId)` remains the single gate.
+
+In-world hunters who advertise `idle` and send no meaningful input (heartbeats and standing-still `move` frames do not count) for `IDLE_KICK_MS` (default **15 minutes**) are kicked after an `idle_warning` about **60 seconds** before, so a cap slot can free. Clients that do not advertise `idle` are not idle-kicked (`IDLE_KICK_LEGACY_MS`, default **0** = disabled).
+
+Queued sockets count toward `MAX_CONN_PER_IP` (default **4**, `0` disables). While queued, only `ping` / `queue_leave` / `leave` are accepted; anything else is dropped. Floods still hit the pre-auth rate limit and close the socket (the account's queue place is held for the grace window).
+
+The server pushes queue state. Clients must not poll.
+
+### Transitional `zone_full` for old clients
+
+**TODO: remove this once the queue-screen client is live everywhere.**
+
+Merging this server deploys World 1 before that screen ships. Clients that do **not** send `caps` including `queue` still receive the join-time `error` `zone_full` the live client already uses for the "The Gate is full" / retry card (`src/net/mmo.js` `fatalReason = 'zone_full'`, `src/net/worldHold.js`). They then disconnect; the server keeps their one queue place for `QUEUE_GRACE_MS`. A retry `hello` for the same account reattaches to that place (or is admitted if a slot opened). Clients that advertise `queue` stay connected and receive `queue_status` instead of `zone_full`.
+
+### queue_status (server → client)
+
+Pushed when a hunter is queued and whenever their place or estimate changes, at most about once per 5 seconds per client (the first status is immediate). `position` is 1-based. `etaMinutes` is a rolling average of recent slot-open intervals, or `null` when the server cannot estimate yet.
+
+```json
+{ "v": 1, "type": "queue_status", "position": 3, "etaMinutes": 12 }
+{ "v": 1, "type": "queue_status", "position": 1, "etaMinutes": null }
+```
+
+`src/net/mmo.js` emits `queue_status` for UI subscribers and calls `setStatus('queued', { position, etaMinutes })`. It does not draw a queue screen.
+
+### queue_admitted (server → client)
+
+Sent when it is this hunter's turn, immediately before `welcome`.
+
+```json
+{ "v": 1, "type": "queue_admitted" }
+```
+
+### queue_leave (client → server)
+
+Leave the join queue. The socket is then closed. Place is not held.
+
+```json
+{ "v": 1, "type": "queue_leave" }
+```
+
+### idle_warning / idle_kick (server → client)
+
+```json
+{ "v": 1, "type": "idle_warning", "inSeconds": 60 }
+{ "v": 1, "type": "idle_kick", "reason": "idle" }
+```
+
+`GET /healthz` includes `players` (hunters in the world), `queue` (waiting places, including grace holds), and `maxPlayers`. No account ids or names.
 
 ## Reconnect / session resume
 
@@ -135,7 +196,7 @@ gold upgrade step on the armor worn, read from the account save). Shared ready /
 First message. The server closes the socket if it does not arrive within 5 seconds. Messages sent before a successful `hello` are rate-limited (2/s, burst 5). Excess is `error` `rate` and the socket is closed with 1008 (policy).
 
 ```json
-{ "v": 1, "type": "hello", "token": "<supabase access_token>", "resume": "<resumeToken, optional>", "name": "Hunter", "look": {}, "armor": {}, "zone": "Oakhollow" }
+{ "v": 1, "type": "hello", "token": "<supabase access_token>", "resume": "<resumeToken, optional>", "name": "Hunter", "look": {}, "armor": {}, "zone": "Oakhollow", "caps": ["queue", "idle"] }
 ```
 
 `look` is applied only when the server **creates** a new character. On a later join, `look`, `armor`, and `held` (from the saved `weapon` field) come from the loaded row. Client-sent `armor` / `held` / `look` are ignored. A `debug` or `unlock` flag on any frame is rejected (`error` `debug`) and the socket is closed if the hunter has not yet been welcomed.
@@ -389,11 +450,11 @@ Shared XP and loot (`loot_roll` / `loot_result`, 8% bonus per extra member in-zo
 | `name_taken` | the hunter name is already used by another account. `{ "v": 1, "type": "error", "code": "name_taken", "message": "That hunter name is already taken." }` The socket is closed, including when a resume token is present. |
 | `slot_limit` | this account already holds as many World 1 hunters as its free + paid slots allow. `{ "v": 1, "type": "error", "code": "slot_limit", "message": "This account already holds as many hunters as it can." }` The socket is closed, including when a resume token is present. |
 | `name_invalid` | the hunter name fails 2–14 letters plus apostrophe / space / hyphen, or is reserved (`admin`, `support`, `gm`, `moderator`), or the class is unknown. `{ "v": 1, "type": "error", "code": "name_invalid", "message": "That hunter name is not allowed." }` The socket is closed, including when a resume token is present. |
-| `rate` | move, chat, or a social action too fast; or too many messages before a successful `hello` (socket then closes with 1008) |
+| `rate` | move, chat, or a social action too fast; or too many messages before a successful `hello` (socket then closes with 1008); or too many sockets from one IP (`MAX_CONN_PER_IP`) |
 | `teleport` | move jumped further than 40 units |
 | `chat` | empty / invalid channel |
 | `gather` | unknown node, not ready, or too far |
-| `zone_full` | the place already has `ZONE_CAP` hunters (default 150). The socket is closed on hello; a move into a full zone is rejected and the last pose is kept. |
+| `zone_full` | the place already has `ZONE_CAP` hunters (default 150). The socket is closed on hello; a move into a full zone is rejected and the last pose is kept. Also sent (transitional) to clients that do not advertise `caps.queue` when World 1 is at `WORLD_MAX_PLAYERS`, so the existing Gate-is-full retry card can show. |
 | `not_found` | name or id is not a hunter |
 | `self` | friend or invite targeting yourself |
 | `already` | already friends, already in this party, already blocked |
@@ -441,6 +502,12 @@ Storage: apply `supabase/migrations/20261127124717_gilantre_exchange.sql` then `
 | Tick | 15 Hz near (≤ 32 units); ~4 Hz in the 32–96 ring |
 | AOI | 96 world units, same realm; pose broadcasts do not leave this radius |
 | Zone cap | `ZONE_CAP` default 150 per place name; `0` disables the cap |
+| World cap | `WORLD_MAX_PLAYERS` default 40 concurrent hunters; `0` disables the cap. Overflow is a FIFO join queue. |
+| Queue grace | `QUEUE_GRACE_MS` default 120000; reconnecting inside the window keeps the same place (one per account) |
+| Idle kick | `IDLE_KICK_MS` default 900000 (15 min) of no meaningful input; `idle_warning` ~60 s before. Requires `hello.caps` to include `idle`. |
+| Legacy idle | `IDLE_KICK_LEGACY_MS` default 0 (disabled) for clients that do not advertise `idle` |
+| Per-IP sockets | `MAX_CONN_PER_IP` default 4, including queued and pre-hello sockets. `0` disables. |
+| Staff | `public.support_staff` via the service-role client; cached ~60 s; lookup errors are not staff |
 | Frame | max 8 KiB; larger frames close the socket with 1009 |
 | Pre-auth | 2 messages / s, burst 5, before a successful `hello`; excess is `error` `rate` and close 1008 |
 | Move | 12 messages / s; 16 u/s clamp; 40 u teleport reject (unchanged after auth) |

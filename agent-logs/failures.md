@@ -1,5 +1,27 @@
 # Verification failures
 
+## 2026-12-08 UTC — join queue, iteration 4 (rebase #499)
+
+- Timestamp: 2026-12-08T13:10Z
+- Task: rebase #498 onto main after #499; queued resume
+- Iteration: 4
+- Attempted approach: count createCharacter from Bea's first join through Ann's join and Bea's queued resume, and expect the count to stay at 1
+- Exact error: `resume must not create while queued` `2 !== 1`
+- Root cause: Ann's admitted hello creates Ann. The assertion compared against Bea's create count, not the count after Ann.
+- Retry reason: snapshot creates after Ann is admitted, then assert the queued resume does not increment it.
+- Outcome: join-queue + character-rpc tests 21/21 after asserting create counts after Ann is admitted
+
+## 2026-12-08 UTC — join queue, iteration 3 (support_staff)
+
+- Timestamp: 2026-12-08T12:50Z
+- Task: #498 switch isStaff to public.support_staff
+- Iteration: 3
+- Attempted approach: mock supabase client with `maybeSingle` as an arrow function using `this.id` set in `eq`
+- Exact error: `false !== true` in `supabase adapter looks up support_staff by user_id`
+- Root cause: the arrow `maybeSingle` closed over the client `this`, not the query object, so `this.id` was undefined.
+- Retry reason: keep the query on a local `q` object.
+- Outcome: focused tests 39/39 after keeping the query on a local `q` object
+
 ## 2026-12-08 UTC — character create name UI
 
 - Timestamp: 2026-12-08T10:33Z
@@ -10,6 +32,28 @@
 - Root cause: that test greps the UI source for the player-facing sentence. The sentence now lives in the content file.
 - Retry reason: assert `CHARACTER_CREATE_COPY.needClass` in charselect instead of the literal copy.
 - Outcome: `npm test` 1539/1539.
+
+## 2026-12-08 UTC — join queue, iteration 2 (security review)
+
+- Timestamp: 2026-12-08T12:40Z
+- Task: #498 backward compat, per-IP cap, idle caps
+- Iteration: 2
+- Attempted approach: integration test collected IP-cap error after `open()` resolved; unit test added a third socket then removed the first
+- Exact error: `waitUntil timeout` on `error` `rate`; conn-tracker `false !== true`
+- Root cause: the refuse frame is sent on accept, before the test attached `collect`. After add(a)+add(b)+add(c) then remove(a), two sockets remain so the cap of 2 still blocks.
+- Retry reason: collect on the WebSocket before it opens; do not add past the cap in the unit test
+- Outcome: queue tests 24/24 after collecting the refuse frame on socket create and not adding past the cap in the tracker unit test
+
+## 2026-12-08 UTC — join queue, iteration 1
+
+- Timestamp: 2026-12-08T12:30Z
+- Task: World 1 player cap + join queue
+- Iteration: 1
+- Attempted approach: integration test passed `verifyMembership` through `startWorld`; unit test throttled queue_status with `now()` starting at 0
+- Exact error: `timeout waiting for error` (expired membership was not refused); throttle test `2 !== 1` sent frames
+- Root cause: `startWorld` did not forward `verifyMembership`, so identify used `verifyActiveMembership` which returns true without `SUPABASE_URL`. `lastStatusAt: 0` was treated as unset in the throttle guard.
+- Retry reason: pass `verifyMembership` from helpers; store `lastStatusAt` as null until the first push
+- Outcome: `server/tests/queue.test.js` and `server/tests/join-queue.test.js` 17/17 pass after the helper and throttle fixes
 
 ## 2026-12-08 UTC — In-app support merge of #487, iteration 1
 

@@ -17,3 +17,13 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         value: "https://monstergate.online,http://monstergate.online,https://www.monstergate.online,https://machine10101-vibes.github.io"
+      - key: WORLD_MAX_PLAYERS
+        value: "40"
+      - key: QUEUE_GRACE_MS
+        value: "120000"
+      - key: IDLE_KICK_MS
+        value: "900000"
+      - key: MAX_CONN_PER_IP
+        value: "4"
+      - key: IDLE_KICK_LEGACY_MS
+        value: "0"

@@ -152,6 +152,35 @@ Client-only companion to Dev #2 PR #491 (`create_character` RPC, service_role on
 
 Critic (this task's test miss): tests that lock player-facing copy should import `CHARACTER_CREATE_COPY` (or assert the constant key) instead of grepping a source file for the sentence, so MG Social can swap placeholders without a red suite.
 
+## 2026-12-08 UTC — Rebase #498 onto main after #499
+
+- Rebased `mg-servers/join-queue` onto `6eab852c` (character create/list RPCs + resume-name fix).
+- `hello` still identify → caps/staff → queue or `admit`. `admit` holds #499 list/create (`protocolCreateError` closes even with resume; stored name on resume). Queued hunters are not created until admission.
+- Tests: queued first hello does not `createCharacter`; queued resume keeps stored name and does not create.
+- Verification: `npm test` 1651/1651, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `npm run ci:server` ok. Not merged.
+
+## 2026-12-08 UTC — Join queue staff lookup on #498
+
+- Rebased `mg-servers/join-queue` onto latest `main` (`efd3e0b8`, includes #488 / `support_staff`).
+- `isStaff(userId)` looks up `public.support_staff` through `persist.isSupportStaff` (Supabase service-role client). Cached ~60s. Errors fail closed (not staff). `STAFF_USER_IDS` env allowlist removed.
+- Verification: `npm test` 1637/1637, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `npm run ci:server` ok. Not merged.
+
+## 2026-12-08 UTC — Join queue security follow-up on #498
+
+- Old clients (no `hello.caps`) get join-time `error` `zone_full` while queued so the Gate-is-full retry card still shows. One spot per account, including grace. TODO in PROTOCOL.md to drop this once the queue screen is live.
+- Current `mmo.js` sends `caps: ['queue','idle']`. Idle kick / `idle_warning` only for `idle` caps. Clients without `idle` are not kicked unless `IDLE_KICK_LEGACY_MS` is set (default 0 = disabled); even then they are not sent `idle_warning`.
+- `MAX_CONN_PER_IP` default 4 counts queued and pre-hello sockets. Queued sockets only accept ping/leave; floods close but keep the grace place.
+- Verification: `npm test` 1631/1631, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `npm run ci:server` ok. Not merged.
+
+## 2026-12-08 UTC — World 1 join queue (MG Servers)
+
+- Branch `mg-servers/join-queue`. Not merged. Cap is `WORLD_MAX_PLAYERS` (default 40). Overflow is a server-owned FIFO queue in `server/queue.js`, not a refuse.
+- Auth + Gate Pass are checked on `hello` before queueing. One spot per account. Disconnect grace `QUEUE_GRACE_MS` (default 120s). Staff via `isStaff(userId)` / `STAFF_USER_IDS` (TODO: `support_staff` with PR #488). Idle kick `IDLE_KICK_MS` (default 15 min) with `idle_warning` ~60s before.
+- Protocol: `queue_status {position, etaMinutes|null}`, `queue_admitted`, `queue_leave`, `idle_warning`, `idle_kick`. `src/net/mmo.js` emits those for the UI branch; no queue screen here.
+- `/healthz` adds `queue` and `maxPlayers`.
+- Verification: `npm test` 1623/1623, `npm run build` ok, `node server/scripts/smoke.mjs` ok, `npm run ci:server` ok.
+- Not published. Do not merge until MG Developer #1's queue screen is ready if that is a gate.
+
 ## 2026-12-08 UTC — World 1 is full screen
 
 - Join-time `zone_full` paints `error`/`zone_full` instead of a toast + offline dispose, so the hold card can show.
@@ -3641,3 +3670,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Tests: `tests/weapon-rig.test.js` now checks the mid-haft grip, the free hand off the haft, the blade end leading, the blade hanging down and the ground clearance for every scythe, and both hands on the haft in the swing.
 - Verification: npm test 1760/1760; npm run build ok; node server/scripts/smoke.mjs ok. Renders: `agent-logs/scythe-shots/carry-mid-haft-blade-down.png`, `swing-after-mid-carry.png`.
 - Not checked: a signed-in World 1 session with two clients; real devices; steep slopes (clearance measured on flat ground).
+
+## 2026-12-10 UTC — Merge #498 (World 1 join queue) and deploy
+
+- Owner: "Merge #498 and deploy to World 1" (keeps both limits: 40 hunters on World 1, 4 connections per network; earlier they said the per-network limit is to stop bot spam).
+- #498 merged cleanly with main (branch `claude/join-queue-merge-*`). It also brings a 15-minute idle kick for current clients (warning about a minute before) and a staff skip via `public.support_staff`.
+- Added because #500 (the queue screen) was closed: a "World 1 is full, #N in line · about M min" card with Leave (`syncQueueOverlay`/`queueLine` in `src/net/worldView.js`, styles shared with the wake card), the pill reads "In line", and toasts for the idle warning and idle kick (`src/net/mmo.js`). Test: `tests/world-queue-card.test.js`.
+- Verification: npm test 1789/1789 (before the card test; with it all pass), npm run test:persistence 50/50, npm run build ok, node server/scripts/smoke.mjs ok.
+- Open risk checked after deploy: `clientIp` trusts the first X-Forwarded-For entry, which a client can set itself.

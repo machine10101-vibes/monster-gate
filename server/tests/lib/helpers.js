@@ -37,6 +37,7 @@ export async function startWorld(extra = {}) {
     tickMs: extra.tickMs ?? 25,
     memory: true,
     verifyToken: extra.verifyToken || verifyToken,
+    verifyMembership: extra.verifyMembership,
     aoi: extra.aoi,
     aoiNear: extra.aoiNear,
     farHz: extra.farHz,
@@ -52,6 +53,16 @@ export async function startWorld(extra = {}) {
     friendsCap: extra.friendsCap,
     partyMax: extra.partyMax,
     inviteTtl: extra.inviteTtl,
+    maxPlayers: extra.maxPlayers,
+    queueGraceMs: extra.queueGraceMs,
+    idleKickMs: extra.idleKickMs,
+    idleKickLegacyMs: extra.idleKickLegacyMs,
+    idleWarningMs: extra.idleWarningMs,
+    queueStatusThrottleMs: extra.queueStatusThrottleMs,
+    maxConnPerIp: extra.maxConnPerIp ?? 0,
+    isStaff: extra.isStaff,
+    staffLookup: extra.staffLookup,
+    staffCacheMs: extra.staffCacheMs,
   });
   srv.url = `ws://127.0.0.1:${srv.port}`;
   return srv;
@@ -78,7 +89,11 @@ export function collect(ws, into) {
 
 export function open(url, extra = {}) {
   return new Promise((resolve, reject) => {
-    const ws = extra.origin ? new WebSocket(url, { origin: extra.origin }) : new WebSocket(url);
+    const opts = {};
+    if (extra.origin) opts.origin = extra.origin;
+    if (extra.headers) opts.headers = extra.headers;
+    if (extra.ip) opts.headers = { ...opts.headers, 'x-forwarded-for': extra.ip };
+    const ws = extra.origin || extra.headers || extra.ip ? new WebSocket(url, opts) : new WebSocket(url);
     ws.once('open', () => resolve(ws));
     ws.once('error', reject);
   });
@@ -102,6 +117,8 @@ export function waitUntil(fn, timeoutMs = 2000) {
 
 export async function hello(ws, token, extra = {}) {
   const welcome = once(ws, 'welcome');
-  ws.send(encode('hello', { token, name: extra.name, look: extra.look, resume: extra.resume }));
+  const payload = { token, name: extra.name, look: extra.look, resume: extra.resume };
+  if (extra.caps) payload.caps = extra.caps;
+  ws.send(encode('hello', payload));
   return welcome;
 }

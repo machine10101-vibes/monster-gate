@@ -8,8 +8,12 @@ const protocolSrc = readFileSync(new URL('../PROTOCOL.md', import.meta.url), 'ut
 const mmoSrc = readFileSync(new URL('../../src/net/mmo.js', import.meta.url), 'utf8');
 
 test('World 1 hello lists then creates with the account UUID, never a hashed id insert', () => {
-  assert.match(worldSrc, /persist\.listCharacters\(ident\.userId\)/);
-  assert.match(worldSrc, /persist\.createCharacter\(ident\.userId, ident\.name/);
+  const helloFn = worldSrc.slice(worldSrc.indexOf('async hello(session, msg)'), worldSrc.indexOf('async admit(session, hello, ident)'));
+  const admitFn = worldSrc.slice(worldSrc.indexOf('async admit(session, hello, ident)'));
+  assert.doesNotMatch(helloFn, /createCharacter/);
+  assert.match(helloFn, /identify\(/);
+  assert.match(admitFn, /persist\.listCharacters\(ident\.userId\)/);
+  assert.match(admitFn, /persist\.createCharacter\(ident\.userId, ident\.name/);
   assert.doesNotMatch(worldSrc, /persist\.createCharacter\(charId/);
   assert.match(worldSrc, /protocolCreateError/);
   assert.match(adapterSrc, /rpc\('create_character'/);

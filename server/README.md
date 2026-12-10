@@ -14,7 +14,7 @@ npm run start:server
 # or: node server/index.js
 ```
 
-Listens on `PORT` (default **8080**). `GET /healthz` returns `{ ok, protocol, players, tickHz }`.
+Listens on `PORT` (default **8080**). `GET /healthz` returns `{ ok, protocol, players, queue, maxPlayers, tickHz }`.
 
 Local client:
 
@@ -43,6 +43,13 @@ Or run `npm run smoke` from this folder (uses mocked auth, two scripted clients)
 | `ALLOWED_ORIGINS` | no | Comma-separated browser origins. Empty allows all (local dev). |
 | `ALLOW_DEV_TOKENS` | no | `1` accepts `dev:<uuid>` tokens. Do not set in production. |
 | `ZONE_CAP` | no (150) | Max hunters in one place name (Oakhollow, Hellspire, …). Further joins get `error` `zone_full`. `0` disables the cap. |
+| `WORLD_MAX_PLAYERS` | no (40) | Concurrent hunters on this process (Render Starter). Further joins enter a FIFO queue. `0` disables the cap. |
+| `QUEUE_GRACE_MS` | no (120000) | How long a queued hunter's place is held after disconnect. |
+| `IDLE_KICK_MS` | no (900000) | Kick in-world hunters with no meaningful input after this many ms. Warning ~60 s before. |
+| `MAX_CONN_PER_IP` | no (4) | Live sockets per client IP, including queued and pre-hello. `0` disables. |
+| `IDLE_KICK_LEGACY_MS` | no (0) | Idle kick for clients that do not advertise `hello.caps` `idle`. `0` disables. |
+
+Staff skip the join queue when their auth uuid is in `public.support_staff` (looked up with the service-role client, cached ~60 s, fail closed). There is no env allowlist.
 
 Apply PR #60 persistence migrations in this order (characters, then friendships, then the accept/request RPCs):
 
