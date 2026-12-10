@@ -3701,3 +3701,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Rendered in Chromium: `agent-logs/staff-shots/`.
 - Not changed: wand (one-hand) timelines.
 - Not checked: a signed-in World 1 session with two clients; real devices.
+- Deploy: #559 squash-merged as e719687; "Build and publish GitHub Pages" and "World 1 production verification" passed; gh-pages version.json shows build e719687. No World 1 server redeploy: client-only change (the server runs 1553ef3 from #558).
