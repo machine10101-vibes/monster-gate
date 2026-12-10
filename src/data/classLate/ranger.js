@@ -140,7 +140,7 @@ export const RANGER_LATE = [
   },
   {
     id: 'ranger-stone-tracks', name: 'Tracks on Stone', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 3, giver: 'Corin Ashfeather', giverNpc: 'ftr_ranger', requires: ['ranger-sea-wall'], minLevel: 51, level: 55, size: 3,
+    points: 3, giver: 'Corin Ashfeather', giverNpc: 'ftr_ranger', requires: ['ranger-side-halls'], minLevel: 51, level: 55, size: 3,
     blurb: 'Mud is easy. Corin wants to know whether you can follow something across bare rock, and the dwarves have a great deal of bare rock.',
     opening: 'Corin says I have only ever tracked on ground that wanted to help: mud, sand, snow. He asked what I would do on a mountain made of one stone. I said I would look harder. He laughed for some time.',
     steps: [
@@ -232,7 +232,7 @@ export const RANGER_LATE = [
   },
   {
     id: 'ranger-tyrant', name: 'The Tyrant of Southmead', series: "The Ranger's Path", kind: 'quest', classId: 'ranger',
-    points: 3, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-long-patience'], minLevel: 74, level: 78, size: 3,
+    points: 3, giver: 'Sela Thornwick', giverNpc: 'gtr_ranger', requires: ['ranger-unwalked'], minLevel: 74, level: 78, size: 3,
     blurb: 'Something in Southmead leaves a footprint a hunter can lie down in. Sela wants it tracked properly, from the first sign to the last.',
     opening: 'I came home slower than I left, which Sela noticed before I was through the stable door. She said good, because the next track is one a child could follow and only a ranger should.',
     steps: [

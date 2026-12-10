@@ -13,6 +13,7 @@ import {
   emberCount,
   lumaKeyRgba,
   lumaOf,
+  INTRO_AT,
   mountLoading,
   nextTip,
   remainMinDisplay,
@@ -65,7 +66,7 @@ function fakeNode(id) {
 function fakeDoc() {
   const map = {
     loading: fakeNode('loading'),
-    'load-video': fakeNode('load-video'),
+    'load-video': Object.assign(fakeNode('load-video'), { paused: true }),
     'load-freeze': Object.assign(fakeNode('load-freeze'), { getContext() { return { drawImage() { this.drawn = true; } }; } }),
     'load-tip': fakeNode('load-tip'),
     'load-embers': fakeNode('load-embers'),
@@ -107,7 +108,10 @@ test('loading screen mounts, tracks progress, and dismisses', async () => {
   assert.ok(ui);
   assert.equal(doc.map['load-video'].loop, false);
   assert.equal(doc.map['load-video'].muted, true);
-  assert.equal(doc.map.loading.classList.contains('video-playing'), true, 'native video playback starts immediately');
+  assert.equal(doc.map.loading.classList.contains('video-playing'), false, 'the clip waits on its poster at the start');
+  assert.equal(doc.map['load-video'].paused, true);
+  assert.equal(doc.map['load-video'].autoplay, false);
+  assert.equal(await ui.waitForStart({ timeoutMs: 5000 }), true, 'nothing waits on a clip that has not been asked to play');
   assert.equal(doc.map['load-fill'].style.width, '2%', 'progress is visible from the moment the screen mounts');
   assert.ok(doc.map['load-embers'].children.length > 0);
   assert.match(doc.map['load-tip'].textContent, /Monster Gate/);
@@ -115,6 +119,12 @@ test('loading screen mounts, tracks progress, and dismisses', async () => {
   ui.setProgress(0.4, 'carving the gate');
   assert.equal(doc.map['load-fill'].style.width, '40%');
   assert.equal(doc.map['load-text'].textContent, 'carving the gate');
+  ui.setProgress(0.49);
+  assert.equal(doc.map['load-video'].paused, true, 'still on the poster just under halfway');
+  ui.setProgress(INTRO_AT, 'halfway');
+  assert.equal(INTRO_AT, 0.5);
+  assert.equal(doc.map['load-video'].paused, false, 'the clip starts when the bar reaches halfway');
+  assert.equal(doc.map.loading.classList.contains('video-playing'), true);
 
   doc.map['load-video'].currentTime = 3.7;
   assert.equal(doc.map.loading.classList.contains('held'), false, 'the clip keeps playing while progress changes');
@@ -283,13 +293,13 @@ test('luma key punches near-black and keeps logo faces and grout', () => {
 });
 
 test('index.html loading markup has the clip, no extra title, bar below', () => {
-  const html = src('index.html');
+  const html = src('play/index.html');
   const loading = html.slice(html.indexOf('id="loading"'), html.indexOf('id="title"'));
   assert.match(loading, /id="load-video"/);
   assert.match(loading, /id="load-key"/);
   assert.match(loading, /brand\/loading\.mp4/);
   assert.match(loading, /muted/);
-  assert.match(loading, /autoplay/);
+  assert.doesNotMatch(loading, /autoplay/, 'the clip starts from boot.js at halfway, not from the markup');
   assert.match(loading, /playsinline/);
   assert.match(loading, /id="load-tip"/);
   assert.match(loading, /id="load-fill"/);
@@ -304,17 +314,18 @@ test('index.html loading markup has the clip, no extra title, bar below', () => 
 });
 
 test('favicon, manifest, and social meta point at the brand drop', () => {
-  const html = src('index.html');
+  const html = src('play/index.html');
   const manifest = JSON.parse(src('public/manifest.webmanifest'));
   const main = src('src/main.js');
   const theme = src('src/ui/theme.css');
 
-  assert.match(html, /rel="icon" href="\.\/favicon\.ico"/);
+  assert.match(html, /rel="icon" href="\.\.\/brand\/dragon\/favicon\.ico"/);
   assert.match(html, /favicon-32\.png/);
   assert.match(html, /favicon-16\.png/);
   assert.match(html, /apple-touch-icon\.png/);
   assert.match(html, /manifest\.webmanifest/);
-  assert.match(html, /https:\/\/monstergate\.online\/brand\/og-image\.jpg/);
+  assert.match(html, /https:\/\/monstergate\.online\/brand\/og-monstergate\.jpg/);
+  assert.match(html, /og:image:width" content="1200"/);
   assert.match(html, /twitter:card" content="summary_large_image"/);
   assert.match(html, /theme-color" content="#14060a"/);
   assert.doesNotMatch(html, /icon\.svg/);
@@ -331,7 +342,7 @@ test('favicon, manifest, and social meta point at the brand drop', () => {
   assert.match(main, /signedInWorldContinue\([\s\S]*?enterOnlineWorld\(\)/, 'World 1 sign-in keeps the hunter on World 1');
   assert.match(main, /mountLoading/);
   assert.match(main, /isRotationRecoveryPending/);
-  assert.match(main, /mountLoading\(document, \{ skip: rotationReload \}\)/);
+  assert.match(main, /mountLoading\(document, \{ skip: rotationReload \|\| inTourFrame \}\)/);
   assert.doesNotMatch(main, /await loadingScreen\.waitForVideo\(\)/, 'WebGL and world generation must start while the intro is playing');
   assert.match(main, /progress\(1, 'Ready'\);[\s\S]*if \(loadingScreen\) await loadingScreen\.dismiss\(\)/, 'the intro is awaited only after the world reports ready');
   assert.match(src('src/ui/boot.js'), /await this\.waitForVideo\(\)/, 'dismiss keeps the final intro frame visible until the world is ready');
@@ -375,6 +386,7 @@ test('favicon, manifest, and social meta point at the brand drop', () => {
     'public/brand/loading.mp4',
     'public/brand/loading-poster.jpg',
     'public/brand/og-image.jpg',
+    'public/brand/og-monstergate.jpg',
     'public/brand/icon-192.png',
     'public/brand/icon-512.png',
     'public/favicon.ico',
@@ -387,12 +399,34 @@ test('favicon, manifest, and social meta point at the brand drop', () => {
 });
 
 test('loading video is served with a content-versioned poster and streams before its full download', () => {
-  const html = src('index.html');
+  const html = src('play/index.html');
   const video = readFileSync(file('public/brand/loading.mp4'));
   const cacheKey = createHash('sha256').update(video).digest('hex').slice(0, 12);
-  assert.ok(html.includes(`./brand/loading.mp4?v=${cacheKey}`), 'video URL must change when the clip changes');
-  assert.equal(html.split(`./brand/loading-poster.jpg?v=${cacheKey}`).length - 1, 2, 'fallback and video share the poster version');
+  assert.ok(html.includes(`../brand/loading.mp4?v=${cacheKey}`), 'video URL must change when the clip changes');
+  assert.equal(html.split(`../brand/loading-poster.jpg?v=${cacheKey}`).length - 1, 2, 'fallback and video share the poster version');
   const moov = video.indexOf('moov');
   const mdat = video.indexOf('mdat');
   assert.ok(moov > 0 && mdat > moov, 'MP4 metadata precedes the video payload');
+});
+
+test('every page asks for the dragon browser icon under a new file name, so browsers drop the old cached one', () => {
+  for (const page of ['index.html', 'play/index.html', 'admin.html', 'reset-password/index.html']) {
+    const html = src(page);
+    const links = html.match(/<link rel="(?:icon|apple-touch-icon)"[^>]*>/g) || [];
+    assert.ok(links.length > 0, `${page} has an icon`);
+    for (const link of links) assert.match(link, /href="(?:\.\.?\/)brand\/dragon\/[\w-]+\.(?:ico|png)"/, `${page}: ${link}`);
+  }
+  const manifest = JSON.parse(src('public/manifest.webmanifest'));
+  for (const icon of manifest.icons) assert.match(icon.src, /^brand\/dragon\/icon-\d+\.png$/);
+  const png = (file) => readFileSync(new URL(`../${file}`, import.meta.url));
+  for (const [file, size] of [['public/brand/dragon/favicon-16.png', 16], ['public/brand/dragon/favicon-32.png', 32], ['public/brand/dragon/favicon-48.png', 48], ['public/brand/dragon/apple-touch-icon.png', 180], ['public/brand/dragon/icon-192.png', 192], ['public/brand/dragon/icon-512.png', 512], ['public/favicon-32.png', 32], ['public/apple-touch-icon.png', 180]]) {
+    const b = png(file);
+    assert.equal(b.readUInt32BE(16), size, `${file} width`);
+    assert.equal(b.readUInt32BE(20), size, `${file} height`);
+  }
+  // The icons at the old root paths (still fetched by browsers that probe /favicon.ico) are the same dragon.
+  for (const f of ['favicon-16.png', 'favicon-32.png', 'apple-touch-icon.png']) {
+    assert.ok(png(`public/${f}`).equals(png(`public/brand/dragon/${f}`)), f);
+  }
+  assert.ok(existsSync(file('public/brand/dragon/favicon.ico')));
 });

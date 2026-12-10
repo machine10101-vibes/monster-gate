@@ -1485,6 +1485,9 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Iteration 4 (harness) — attempted approach:** spawn the three dragons beside the hunter on local World 1. **Exact error:** `Alpha final {"ws":false,"status":"reconnecting","hold":true}`; dragons stayed `idle`. **Root cause:** the local World 1 server had stopped, so the world was held. **Retry reason:** restart the server. **Outcome:** online, next entry.
 - **Iteration 5 (harness) — attempted approach:** same spawn, online. **Exact error:** none thrown; the dragons were not on screen and their pose values froze after the first frames. **Root cause:** World 1 drops monsters the server did not spawn. Not a game bug. **Retry reason:** walk to the server's own Green Budge Dragon instead. **Outcome:** it chased, wound up, bit and recovered with the new model; no page errors.
 
+## 2026-12-08 UTC — Publish: second merge of main (PR #483)
+- **Task:** merge main (#482 crafting work poses, Budge Dragons) into the branch before merging PR #483.
+- **Iteration 1 (harness) — attempted approach:** re-ran the two-client anvil probe with a 6-batch job. **Exact error:** none thrown; the first read showed `"job":false,"heads":90` (job already done). **Root cause:** the scene is heavier after the double-resolution dragons, so software-renderer screenshots took longer than the 10.8 s job; an instrumented `cancelStationJob` showed no cancel. **Retry reason:** lengthen the job to 20 batches. **Outcome:** passed (7/20, 11/20, 15/20 with the menu closed; Bea saw `smith` + `smithhammer`).
 ## 2026-12-08 UTC — DASH payments from DashPay
 - **Task:** add DASH (paid from the DashPay mobile wallet) as a Gate Pass and character slot payment option beside KLV, CRO and SOL.
 - **Iteration 1 (environment) — attempted approach:** read the Dash Insight, Coinbase, Crypto.com and Kraken APIs from this container and through a web-fetch agent. **Exact error:** empty curl output; web-fetch `getaddrinfo ENOTFOUND` for every host. **Root cause:** this cloud environment's network allowlist has none of those hosts. **Retry reason:** the user approved reading them through the database's `pg_net` (`net.http_get`), which runs from Supabase like the edge function. **Outcome:** real responses: Insight vout values are DASH strings ("0.10000000") with `txlock`; Coinbase DASH-USD and Kraken DASHUSD work; Crypto.com has no DASH_USD ("Invalid instrument_name").
@@ -1510,3 +1513,171 @@ Same theme as round one: parallel builds touching shared numbers. The reserved-t
 - **Iteration 2 — attempted approach:** same probe with the game's stylesheets. **Exact error:** none thrown; the card moved 10px up and down between polls. **Root cause:** the watch message switched between one and two lines in a vertically centred card. **Retry reason:** keep two lines of height for the message. **Outcome:** every box kept one position across polls.
 - **Iteration 3 — attempted approach:** paste the transaction id to claim the first payment. **Exact error:** none run; by reading the code, the id is checked only against the window's current quote, and the window had made a new quote (0.10032681) after its 45-minute memory, so the earlier payment (0.10057747) could not be claimed. **Root cause:** `watchDashPayment` matched a pasted id only to `quoteId`. **Retry reason:** with a pasted id, also match an unused quote of the same account and product with exactly that amount, inside that quote's own window. **Outcome:** code and tests done; deploy needs the user's approval.
 - **Reflection:** this is the fourth miss from testing a page part in isolation (stubbed explorer, no lock state, no global CSS). Proposal (needs approval): browser probes of any game window load `src/style.css` and `src/ui/theme.css`, the same as the game.
+
+## 2026-12-08 — Interactive beta landing page
+
+- Timestamp: 2026-12-08T16:30:00Z
+- Task: Build the first-site landing page with an interactive Monster Gate that opens login.
+- Iteration: 1
+- Attempted approach: Built against an older isolated checkout after syncing only the remote entry files.
+- Exact error: `npm run build` failed with 43 unresolved imports beginning with `./data/pvpRank.js`.
+- Root cause: The isolated checkout predated hundreds of modules already present on the default branch.
+- Retry reason: Verification had to use one coherent default-branch snapshot.
+- Outcome: Synced the current source tree through GitHub, kept only the scoped landing changes, and the production build passed.
+
+- Timestamp: 2026-12-08T16:48:00Z
+- Task: Render-check the landing page at desktop and phone sizes.
+- Iteration: 2
+- Attempted approach: Used the installed Chromium launcher, then Playwright's screenshot command.
+- Exact error: Chromium pointed at a missing `/opt/codex/browsers/chromium` binary. Playwright's browser download was blocked with HTTP 403.
+- Root cause: The execution image advertised a Chromium wrapper without its browser payload, and the browser CDN is outside the allowed network.
+- Retry reason: Continue with build, focused DOM/animation tests, responsive CSS inspection, and production CI. Record the unavailable screenshot check.
+- Outcome: Automated visual screenshots could not run in this environment.
+
+- Timestamp: 2026-12-08T17:05:00Z
+- Task: Run the full repository test suite.
+- Iteration: 3
+- Attempted approach: Ran `npm test` after synchronizing current source, server, tests, migrations, and shared functions.
+- Exact error: The isolated checkout still lacks binary brand assets used by unrelated subscription tests, including `public/brand/klv-logo.png`; earlier runs also mixed stale repository files before the complete text sync.
+- Root cause: GitHub's text-file connector cannot materialize the repository's binary assets into this isolated checkout.
+- Retry reason: Verify the scoped landing tests, production build, and server smoke locally, then rely on the real repository checkout in CI for the full suite.
+- Outcome: Landing tests passed, production build passed, and server smoke passed. Full-suite completion remains delegated to production CI.
+
+Improvement proposal: add a repository snapshot materialization command to the task harness so an isolated agent checkout receives current text and binary files before the first build. This would prevent repeated stale-checkout verification failures.
+
+- Timestamp: 2026-12-08T17:22:00Z
+- Task: Rebase the landing upgrade before publication.
+- Iteration: 4
+- Attempted approach: Prepared an overlay against entry files fetched before the latest main-branch landing merge was visible.
+- Exact error: A fresh branch read showed main at `79e7016` with a standalone root landing page and the game moved to `/play/`.
+- Root cause: Main advanced during the task and the earlier connected-file snapshot was stale.
+- Retry reason: Publishing the overlay would have replaced the newer page architecture.
+- Outcome: Discarded the obsolete overlay, rebased onto #511, upgraded `src/site/hero3d.js`, and kept the standalone root / `/play/` split intact.
+
+
+## 2026-12-09 — Beta tour published but not visible to the owner
+- Task: make the 3D tour the landing hero (#512). Iteration: 1 of this follow-up.
+- Attempted approach: frame `/play/?embed=tour` after page load/idle, only once the old 3D gate had mounted; frame invisible until the game finished loading.
+- Exact error: none; owner report "it's not showing the new landing page".
+- Root cause: unknown for certain. The tour was not reproducible as broken on a local production build; likely a slow first load with no visible sign of the tour (old gate shown meanwhile) and/or Pages CDN caching of the old root page.
+- Retry reason / outcome: tour now starts immediately with a visible loader and replaces the old gate; verified locally only.
+- Also: a CSS cleanup matched the wrong `.title-tour` selector and cut the tour's styles; found by screenshot and restored (earlier same day).
+
+## 2026-12-09 — Live `signup` edge function deployed with a placeholder file (~35 s outage)
+- Task: welcome email on new accounts (landing account form). Iteration: 1.
+- Attempted approach: deploy `signup` to Supabase with its shared files passed inline to the deploy tool.
+- Exact error: `functions/_shared/welcomeEmail.js` was sent with the literal content `PLACEHOLDER` (version 4), so the function's import of `sendWelcomeEmail` could not resolve and account creation was down.
+- Root cause: the deploy call was written by hand and a file body was left as a placeholder instead of the file's text.
+- Retry reason / outcome: redeployed at once with the real file (version 5), about 35 s later; read the deployed files back from Supabase and checked them against the repo; probed the live function with invalid input (no account made) and got the expected 400 answers. Any account signup in that window would have failed with an error and could be retried; none confirmed.
+- Improvement to propose: deploy edge functions from the repo files (build the file list from disk and check that no file body is shorter than its source) rather than typing file bodies into the deploy call.
+
+## 2026-12-09 UTC — Publish note committed with merge-conflict markers
+- Task: log publish of #520; iteration 1.
+- Attempted: `git merge --no-edit origin/main` into `claude/publish-note-515`, then append and `git commit -a` in the same command.
+- Exact error: `CONFLICT (content): Merge conflict in agent-logs/progress.md`; `git commit -a` still committed the file with `<<<<<<<`/`=======`/`>>>>>>>` lines (cba0e0d4) and it was pushed.
+- Root cause: the chained command did not stop on the merge conflict (the merge's exit code was swallowed by the `| tail` pipe).
+- Retry: removed the three marker lines (both sides were wanted) and committed the fix. Outcome: fixed in the next commit; main was never affected.
+- Improvement: run the merge on its own and check its exit status before appending or committing.
+
+## 2026-12-09 UTC — Full test run fails after merging main: greatsword grip test (not from the yeti change)
+- Task: Ravenous Snow Yeti sculpt; iteration 1 of verification.
+- Attempted: `node --test tests/*.js server/tests/*.test.js` on `claude/snow-yeti-sculpt-1796806991` after merging `origin/main` (56129254).
+- Exact error: `not ok - back carry and wrist grips stay aligned across the weapon catalog`; `budgegreatsword: main grip is in front of the chest` (`tests/weapon-rig.test.js:104`). 1693 pass, 1 fail.
+- Root cause: already on `main`. The same test fails in a clean checkout of `origin/main` at 56129254 ("Align both greatsword fists to the hilt through wrist IK"), whose own `verify` check on GitHub is red. That commit touches `src/entities/hunterArms.js` and `src/entities/player.js`; the yeti change touches neither. Before the merge the yeti branch ran 1694 pass, 0 fail.
+- Retry reason / outcome: none; the greatsword work belongs to another session and was left alone. The yeti PR's test check stays red until main is fixed.
+
+## 2026-12-09 UTC — Deepwell: three more ore seams
+- **Iteration 1 — attempted approach:** moved the Deepwell spot list out of `gatherSite.js` into `src/data/deepwellOres.js`. **Exact error:** `not ok 904 - nodes sit in zones that match the difficulty curve` — `The input did not match the regular expression /type: 'coal'/`. **Root cause:** `tests/mg-metals.test.js` reads `gatherSite.js` source text for the ore types. **Retry reason:** point the test at both files. **Outcome:** passed.
+- **Iteration 2 (harness) — attempted approach:** browser probe opening `/?server=…`. **Exact error:** `page.waitForFunction: Timeout 300000ms exceeded`. **Root cause:** main now serves the landing page at `/`; the game lives at `/play/`. **Retry reason:** open `/play/?server=…`. **Outcome:** passed.
+- **Iteration 3 (harness) — attempted approach:** set the hunter's position straight into the pit. **Exact error:** none thrown; the server's node list held no Deepwell nodes. **Root cause:** the server keeps the hunter where it last accepted a move and sends nodes only near them. **Retry reason:** walk in 4 m steps. **Outcome:** all 11 Deepwell nodes streamed.
+
+## 2026-12-09 UTC — Admin resource spawn points + game map
+- **Iteration 1 — attempted approach:** moved the World Map place names from `src/ui/hud.js` to `src/ui/mapLabels.js` so the dashboard can share them. **Exact error:** `not ok 844 - MG-UI-50 map labels nudge apart…` (`/holyKeep/` not matched) and `not ok 1669 - the Oasis name sits on its pool`. **Root cause:** those tests read hud.js source text. **Retry reason:** point them at mapLabels.js. **Outcome:** passed.
+- **Iteration 2 (harness) — attempted approach:** browser probe mounting the Spawn Points tab in a bare page. **Exact error:** `page.waitForSelector: Timeout 120000ms exceeded … resolved to hidden <div class="playmap gm-map">`. **Root cause:** without the dashboard's shell markup the map column was 40 px wide; inside the real `.shell/.main-column/.board/.stage` markup it is 636 px. **Retry reason:** use the real markup. **Outcome:** map visible.
+- **Iteration 3 — attempted approach:** typing X then Z for a fishing spot. **Exact error:** form read "New fishing spot at 56.6, 0". **Root cause:** the change on X redrew the form while Z was still empty, and `Number('')` is 0. **Retry reason:** treat an empty box as missing, wait for both numbers, keep focus across redraws, move the map to the typed point. **Outcome:** "Water at 0.4 … bank at 57.4, 99.9".
+- **Iteration 4 (harness) — attempted approach:** two-client probe adding a `yew` tree. **Exact error:** server node `res_yew1` missing. **Root cause:** there is no `yew` tree type; the sanitizer and server drop unknown types, as designed, and the dashboard offers only real ones. **Retry reason:** use `maple`. **Outcome:** both clients drew it.
+## 2026-12-09 UTC — Build number only in the Game Menu, iteration 1
+
+- Task: remove the build number from every screen except the Game Menu.
+- Attempted approach: removed `#build-id`, `#gl-fail-build` and the Account "Build" row, updated the tests found by `grep build-id`.
+- Exact error: `not ok 827 - MG-UI-52 phone landscape packs the menu into two columns that fit 390px` — `The input did not match the regular expression /\.build-id \{[\s\S]*top:\s*calc\(8px \+ var\(--safe-t\) \+ 78px\)/`.
+- Root cause: `tests/mg-hud-layout.test.js` checked the removed tag's phone-landscape position; my grep only looked at the updated files' neighbours.
+- Retry reason: the assertion tests a removed element, not behaviour that should remain. Removed that one line.
+- Outcome: full suite 1701/1701.
+
+## 2026-12-09 UTC — Deploy traffic functions workflow: no Supabase access token
+- Task: publish the admin Traffic tab. Iteration: 1.
+- Attempted approach: deploy the admin function from repo files with a new GitHub workflow (`supabase functions deploy`), to avoid retyping 80 KB of files into the MCP deploy tool.
+- Exact error: "Access token not provided. Supply an access token by running `supabase login` or setting the SUPABASE_ACCESS_TOKEN environment variable." (run 48303287772).
+- Root cause: the repository has no `SUPABASE_ACCESS_TOKEN` secret; the existing deploy-support workflow has the same gap.
+- Retry reason / outcome: moved the traffic op into its own small `traffic` function (about 5 KB with its shared files), deployed with the MCP tool and read back; the admin function was left as deployed (v20) and its repo copy matches it again.
+- Improvement to propose: add the SUPABASE_ACCESS_TOKEN secret so functions deploy from the repo, not from hand-copied file bodies.
+
+## 2026-12-07 UTC — Casindora instance entrance posts
+- **Task:** instance monster and mob spawning.
+- **Iteration 1 — attempted approach:** place a wraith in Shaft Bottom at turn 4, out 0.58. **Exact error:** `deepmine shaft is not on the landing` (distance to the spawn was 3.81, the test requires more than 4). **Root cause:** that angle pointed back toward the hunter's landing inside a room only 8 cells across. **Retry reason:** the posts should be in the chamber but not standing on the hunter. **Outcome:** the two Shaft Bottom posts sit on the east and west sides, clear of the landing, and the suite passes.
+
+## 2026-12-09 UTC — Silver and gold: older tests assumed every rock is placed
+- Task: silver and gold deposits and upgrades. Iteration: 1.
+- Attempted approach: add `silver` and `gold` to `ROCKS`, so mining, gather yields and rock models read them like any other ore.
+- Exact errors (full suite, 1727 pass / 3 fail):
+  - `tests/casindora-settlements.test.js:190`: "4 silver", expected 4, got 0.
+  - `tests/forge-menu.test.js:35`: the CATEGORIES list did not match.
+  - `tests/mining-world1.test.js:9`: "silver has a wait".
+- Root cause: those tests treat every entry in `ROCKS` as a placed rock with its own respawn time. Silver and gold deposits are never placed; World 1 turns a regrown rock into one, and the deposit keeps that rock's time. The forge test pins the category list, which now has Upgrade.
+- Retry reason: the tests' assumption no longer holds, but what they check still matters. Placed rocks are filtered with `!r.precious`. A new assertion checks that silver and gold have no time of their own, and the forge list now includes 'upgrade'.
+- Outcome: the three files pass (20/20); full suite 1730/1730.
+
+## 2026-12-09 UTC — Landing stuck on "Opening the Gate", then the old landing
+- Task: the landing loading screen seems stuck; remove the old landing. Iteration: 1.
+- Attempted approach: load the live site from the container to reproduce. Exact error: monstergate.online is not reachable from the container (proxy), so the published gh-pages build was served locally instead.
+- Exact error (reproduced): with an admin account remembered on the device, the tour frame `/play/?embed=tour` navigated to admin.html (`location.replace(adminHref())` at the top of src/main.js and again in startGame). The frame never sent mg-tour-ready or mg-tour-failed, so the landing's loader sat for TOUR_TIMEOUT_MS (100 s) and then fell back to the old poster/crystal hero.
+- Root cause: (1) the admin ledger redirect also ran inside the landing's tour frame; (2) load errors (`game.load().catch`) and WebGL failures never told the landing page; (3) the landing still had fallbacks to the old hero: the 100 s timeout, reduced motion, low-end devices (Brave can report few cores), saveData/2g, and the inline 8 s timer that lifted `tour-pending`.
+- Retry reason / outcome: fixed all three. The frame never redirects to the ledger and reports any failed start. The old hero (poster, crystal backdrop hero3d.js, gate link, visible copy) is removed. A failed or stalled tour is reloaded twice, then the Gate loader shows Try again / Enter the Gate.
+- Iteration 2 note: Pixel 7 probe `page.screenshot: Timeout 30000ms exceeded` while the tour rendered under swiftshader. Root cause: software WebGL in the container, not the page. Outcome: the desktop and admin runs confirm the live tour; the phone's failure path was confirmed.
+
+## 2026-12-09 UTC — Landing loader bar "still not progressing" after PR #549
+- Task: landing loading bar not progressing. Iteration: 2.
+- Exact observation (throttled 4 Mbit/s Chromium probe on the PR #549 build): the bar sat at 4% for ~15 s while the frame downloaded ~6 MB of game code plus the 1.8 MB intro clip it never shows. It then jumped in big steps with 5–10 s gaps, reached 100% about 8 s before the tour went live, and dropped back to 95%.
+- Root cause: (1) progress was only posted from Game.load(); (2) the tour frame still loaded and waited on the game's own intro clip; (3) the landing shares the frame's thread, so nothing on it moved while the world was being built; (4) world.build reports 1.0, then load() reports 0.95. Also, PR #549's 60 s stall watchdog could restart a slow phone mid-download.
+- Retry reason / outcome:
+  - The frame skips and aborts the intro clip, posts 0.08 as soon as the game code arrives, and sends each phase's text. World build is capped at 90%.
+  - On the landing, the bar creeps between milestones, never goes backwards, and has a compositor shine.
+  - The watchdog allows 120 s before the frame's first word and 90 s between later words.
+
+- **Timestamp:** 2026-12-09 UTC
+- **Task:** Landing black square flashes (recurring)
+- **Iteration:** 1
+- **Attempted approach:** earlier PR #534 turned the glow off on phones on the theory of a lost WebGL context, without reproducing the flash.
+- **Exact error:** owner still saw black square flashes after #534.
+- **Root cause:** NaN pixels (GLSL pow of a slightly negative base in the trail and dome shaders) spread by the bloom's blur levels into black squares; not a context loss.
+- **Retry reason:** reproduced by planting NaN pixels in the tour (whole frame black without the fix); clamped all pow bases, added a clean pass before the bloom and a lint test.
+- **Outcome:** fixed and verified in this container; owner device not checked.
+- **Lesson:** do not ship a guessed rendering fix; reproduce it (plant the suspected bad input) before and after.
+
+- **Timestamp:** 2026-12-10 UTC
+- **Task:** Landing tour goes blank red
+- **Iteration:** 1
+- **Attempted approach:** a 10-minute unattended tour run in SwiftShader to catch the red screen.
+- **Exact error:** none seen. SwiftShader draws about 1 frame per second, so the tour barely advanced, and vite reloads during edits restarted the frame.
+- **Root cause:** in the code, not the device. The auto-advance asked for the next far cut every frame until the cut landed, restarting it each time, so the red veil never lifted at 60 fps. SwiftShader hid it because its frames are slower than the 380 ms cut delay.
+- **Retry reason:** set `hold` to 15.99 at the armory scene to force the auto-advance into the far Colosseum cut. Reproduced (seq climbing, scene stuck), then fixed and re-checked. A 60 fps simulation test now guards it.
+- **Outcome:** fixed and verified.
+
+- **Timestamp:** 2026-12-10 UTC
+- **Task:** Landing scroll over the tour (phone swipe)
+- **Iteration:** 2
+- **Attempted approach:** forward the touch drag's clientY delta to the page.
+- **Exact error:** a 400 px swipe scrolled only 198 px.
+- **Root cause:** the frame moves under the finger as the page scrolls, cancelling half of each clientY delta.
+- **Retry reason:** measure the swipe in screenY.
+- **Outcome:** 396 px.
+
+## 2026-12-10 — White line stuck on screen (user screenshot, PvP arena, Whirlwind), iteration 1
+- **Task:** stop white "animation lines" staying on screen.
+- **Attempted approach:** a two-client World 1 browser probe (Bea swings, her tab closes, count ribbons left on Ann's screen).
+- **Exact error:** `ann before {"remotes":[]...}`. Guest sessions no longer mount the World 1 view (#553 landing and no auto-login), so Ann never saw Bea. The census also counted two unrelated world meshes that share the `aEdge` attribute.
+- **Root cause (of the bug):** `WeaponTrail` (the swing ribbon every hunter figure has) had no `dispose()`. `RemoteHunter.dispose()` calls `b.trail?.dispose?.()`, which did nothing, so a figure removed mid-swing (death, leaving view, zone change) left its ribbon in the scene, visible and never updated again.
+- **Retry reason:** probe rewritten to run in one real game page: `ensureRemote`, a replicated attack act, then `removeRemote` mid-swing. Census narrowed to WeaponTrail meshes.
+- **Outcome:** old code 5/5 ribbons left visible; new code 0. Also added: a ribbon starts afresh across a jump (more than 3 blocks between samples), and a fishing line is not drawn for a hidden figure or past 20 blocks.
+- **Improvement:** two-client harnesses must start from `/play/` and an authenticated (non-guest) session since #553. Update the mmo probe template (proposal; needs approval).

@@ -93,7 +93,7 @@ export async function changeStaff(session, op, userId) {
 }
 
 
-async function postAdminData(session, body) {
+async function postAdminData(session, body, fn = 'admin') {
   const cfg = await loadCloudConfig();
   if (!cfg.url || !cfg.key) throw fail('unavailable', 'Supabase is not connected to this site yet.');
   if (!session?.accessToken && !session?.refreshToken) throw fail('denied', 'Sign in again to open the ledger.');
@@ -101,7 +101,7 @@ async function postAdminData(session, body) {
   if (!accessToken) throw fail('denied', 'Sign in again to open the ledger.');
   let res;
   try {
-    res = await fetch(`${cfg.url}/functions/v1/admin`, {
+    res = await fetch(`${cfg.url}/functions/v1/${fn}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -163,4 +163,10 @@ export async function loadHunter(session, userId) {
 /** Change one character. `revision` is the one the editor loaded; the player is signed out by the edit. */
 export async function editHunter(session, userId, charId, edit, revision) {
   return postAdminData(session, { op: 'hunter_edit', userId, charId, edit, revision });
+}
+
+/** Web traffic for the Traffic tab: totals, per-day new/returning, top lists, recent visits. */
+export async function loadAnalytics(session, days = 30) {
+  const result = await postAdminData(session, { op: 'analytics', days }, 'traffic');
+  return result.analytics && typeof result.analytics === 'object' ? result.analytics : null;
 }

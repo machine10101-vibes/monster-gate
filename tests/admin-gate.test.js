@@ -11,7 +11,7 @@ test('the guild master is sent to the ledger before a hunt can start', () => {
   const admin = src('../supabase/functions/admin/index.ts');
   const migration = src('../supabase/migrations/20261115230932_admin_ledger.sql');
   const page = src('../admin.html');
-  assert.match(main, /if \(isAdminAccount\(readAccount\(\)\)\)/);
+  assert.match(main, /if \(!inTourFrame && isAdminAccount\(readAccount\(\)\)\)/);
   assert.match(main, /location\.replace\(adminHref\(\)\)/);
   const boot = main.indexOf('function startGame');
   const construct = main.indexOf('new Game(', boot);
@@ -81,7 +81,7 @@ test('the guild master is sent to the ledger before a hunt can start', () => {
   assert.match(src('../src/admin/view.js'), /Make moderator/);
   assert.ok(adminMain.indexOf("import '../ui/theme.css'") < adminMain.indexOf("import './admin.css'"));
   assert.equal(adminHref(), '/admin.html');
-  assert.equal(gameHref(), '/');
+  assert.equal(gameHref(), '/play/');
   assert.equal(isAdminAccount({ kind: 'email', email: 'monstergateonline@gmail.com' }), true);
   assert.equal(isAdminAccount({ kind: 'email', email: 'bram@hunt.test' }), false);
   assert.equal(isAdminAccount({ kind: 'guest', email: 'monstergateonline@gmail.com' }), false);

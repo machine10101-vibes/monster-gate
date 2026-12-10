@@ -173,7 +173,11 @@ function ledgerTab(model, ui) {
   const spawnCard = ui.canPromote
     ? '<button type="button" class="card" data-tab="spawns"><span>Spawns</span><b>Map</b><small>Where World 1 monsters stand</small></button>'
     : '';
+  const trafficCard = ui.canPromote
+    ? '<button type="button" class="card" data-tab="traffic"><span>Traffic</span><b>Visits</b><small>Visitors, new vs returning, sources</small></button>'
+    : '';
   return `${cards(model)}
+    ${trafficCard}
     ${balanceCard}
     ${spawnCard}
     ${subscriptionCards(ui.subscriptions)}
@@ -482,7 +486,7 @@ export function subscriptionsHtml(ui) {
 function tokenTotalsHtml(sub) {
   if (!sub.chains) return '';
   const rows = Object.values(sub.chains).map((c) => `<div><dt>${tokenImg(c.symbol)}${esc(c.symbol)}</dt><dd>${esc(c.total)} ${esc(c.symbol)} total (${esc(usd(c.usd))}) · ${esc(c.month)} this month (${esc(usd(c.usdMonth))}) · ${esc(plural(c.payments, 'payment'))}</dd></div>`).join('');
-  const slots = sub.slots ? `<div><dt>Character slots</dt><dd>${esc(formatCount(sub.slots.sales))} sold ($3 each) · ${esc(formatCount(sub.slots.month))} this month · ${esc(formatCount(sub.slots.accounts))} accounts</dd></div>` : '';
+  const slots = sub.slots ? `<div><dt>Character slots</dt><dd>${esc(formatCount(sub.slots.sales))} sold ($5 each) · ${esc(formatCount(sub.slots.month))} this month · ${esc(formatCount(sub.slots.accounts))} accounts</dd></div>` : '';
   return `<h3>Paid by token</h3><dl class="facts">${rows}${slots}</dl>`;
 }
 

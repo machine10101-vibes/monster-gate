@@ -40,5 +40,5 @@ test('World 1 names are unique, checked live and reserved when a hunter is made'
   assert.match(cs, /await this\.reserveName\(cleanName\(name\)\)/);
   assert.match(cs, /hunterNameRequest\(session, c\.name, 'name-release'\)/);
   assert.match(cs, /is available\./);
-  assert.match(src('../index.html'), /id="cs-name-status"/);
+  assert.match(src('../play/index.html'), /id="cs-name-status"/);
 });

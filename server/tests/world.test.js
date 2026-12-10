@@ -49,7 +49,7 @@ test('all visible World 1 mine seams have stable authoritative node IDs', () => 
   for (const id of [
     'ore_copper_0', 'ore_copper_1', 'ore_copper_2', 'ore_copper_3', 'ore_copper_4', 'ore_iron_5', 'ore_iron_6',
     'ore_iron_40', 'ore_iron_41', 'ore_coal_42', 'ore_coal_43', 'ore_mithril_44', 'ore_mithril_45',
-    'ore_adamite_46', 'ore_adamite_47', 'ore_titanium_80', 'ore_titanium_81', 'ore_titanium_82',
+    'ore_adamite_46', 'ore_adamite_47', 'ore_iron_48', 'ore_coal_49', 'ore_mithril_50', 'ore_titanium_80', 'ore_titanium_81', 'ore_titanium_82',
     'ore_platinum_83', 'ore_platinum_84', 'ore_platinum_85',
   ]) assert.ok(ids.has(id), `server node ${id} must exist`);
   assert.deepEqual(mines.find((entry) => entry.id === 'ore_coal_42') && [

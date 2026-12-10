@@ -754,6 +754,22 @@ export function casHeightAt(X, Z) {
   return composeCell(X, Z, g, featuresAt(X, Z), {}).h;
 }
 
+/**
+ * The water at one point, for placing a fishing spot: { y: surface height, ground: height of the bed or bank, kind:
+ * 'lake' | 'ice' | 'river' | 'sea' }, or null on dry land or lava.
+ */
+export function casWaterAt(X, Z) {
+  casPlan();
+  const g = groundAt(X, Z);
+  const c = composeCell(X, Z, g, featuresAt(X, Z), {});
+  if (c.lava) return null;
+  if (g.lake?.frozen && g.h <= g.lake.level + 0.01) return { y: g.lake.level, ground: c.h, kind: 'ice' };
+  if (c.lake && c.h < c.lake.level - 0.1) return { y: c.lake.level, ground: c.h, kind: 'lake' };
+  if (c.riverWater != null && c.h < c.riverWater - 0.1) return { y: c.riverWater, ground: c.h, kind: 'river' };
+  if (c.h < SEA_LEVEL - 0.1) return { y: SEA_LEVEL, ground: c.h, kind: 'sea' };
+  return null;
+}
+
 /** Fill the road, river and lava fields for a rectangle of cells at once. */
 function rasterFeatures(X0, Z0, w, h) {
   const n = w * h;

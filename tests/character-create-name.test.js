@@ -22,7 +22,7 @@ test('MG Social server error copy is a draft pending Brandon\'s approval', () =>
   assert.equal(CHARACTER_CREATE_COPY_DRAFT, true);
   assert.equal(
     CHARACTER_CREATE_COPY.slot_limit,
-    'All your character slots are full. Buy an extra slot for $3, or delete a character to make room.',
+    'All your character slots are full. Buy an extra slot for $5, or delete a character to make room.',
   );
   assert.equal(CHARACTER_CREATE_COPY.name_taken, "That name's already taken. Try another one.");
   assert.equal(
@@ -84,7 +84,7 @@ test('the create screen validates inline, disables submit, and does not insert i
   const cs = src('../src/ui/charselect.js');
   const roster = src('../src/systems/roster.js');
   const mmo = src('../src/net/mmo.js');
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const css = src('../src/style.css') + src('../src/ui/charselect.css');
   assert.match(cs, /syncCreateButton\(\)/);
   assert.match(cs, /submit\.disabled = !!problem \|\| !!remoteBad \|\| this\.creating/);

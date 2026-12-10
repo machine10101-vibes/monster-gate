@@ -620,8 +620,8 @@ async function setReferralPayout(db:Admin,id:string,b:any):Promise<Response>{
 }
 
 const PLANS:any={"monthly":{days:30,usd:5},"six-month":{days:180,usd:27},"annual":{days:365,usd:48}};
-// Character slots: 1 free, up to 4 more at $3 each (see the character_slots migration).
-const SLOT_PLAN={days:0,usd:3};
+// Character slots: 1 free, up to 4 more at $5 each (see the character_slots and slot_price_5 migrations).
+const SLOT_PLAN={days:0,usd:5};
 async function slotsFor(db:Admin,id:string):Promise<any|null>{
  const {data,error}=await db.rpc("character_slots_for",{p_user_id:id});
  return error||!data?null:data;

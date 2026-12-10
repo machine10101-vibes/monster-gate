@@ -4,6 +4,7 @@
  */
 
 import { SPECIAL_ORE_LIST } from './specialOres.js';
+import { PRECIOUS_LIST } from './preciousMetals.js';
 
 export const METAL_ORDER = ['copper', 'iron', 'steel', 'mithril', 'adamite', 'titanium', 'platinum', 'rune', 'dragonite'];
 
@@ -33,10 +34,20 @@ const WEAPON_KINDS = [
   { kind: 'onehammer', wtype: 'hammer', noun: 'One-Handed Hammer', bars: 'swordBars', smithOff: 3, style: 'swordshield', reach: 2.4, arc: 2.0, dur: 0.5, hit: 0.22, stam: 10, knock: 6 },
   // A pickaxe is a tool first: the best one a hunter owns shortens the interval between strikes. It also swings.
   { kind: 'pickaxe', wtype: 'pickaxe', noun: 'Pickaxe', bars: 'pickBars', smithOff: 1, style: 'swordshield', reach: 2.4, arc: 1.6, dur: 0.48, hit: 0.2, stam: 9, knock: 5 },
+  // A hatchet is the woodcutting tool: a hunter needs one to chop, and a better metal fells trees faster.
+  { kind: 'hatchet', wtype: 'hatchet', noun: 'Hatchet', bars: 'hatchetBars', smithOff: 1, style: 'swordshield', reach: 2.3, arc: 1.8, dur: 0.46, hit: 0.2, stam: 9, knock: 5 },
 ];
+
+/** The gathering tools smithed in every metal, by the gather kind that needs one. */
+export const GATHER_TOOL_KIND = { mine: 'pickaxe', chop: 'hatchet' };
 
 /** How much a pickaxe of this metal speeds mining; swing time is divided by this value. */
 export function pickaxePower(metal) {
+  return 1 + metal.rank * 0.06;
+}
+
+/** How much a hatchet of this metal speeds woodcutting; swing time is divided by this value. */
+export function hatchetPower(metal) {
   return 1 + metal.rank * 0.06;
 }
 
@@ -343,14 +354,15 @@ export function metalArmorPieces(metal) {
 export function metalWeapons(metal) {
   const Name = metal.name;
   const bar = metal.barId;
-  const dmgOf = { pickaxe: Math.round(metal.swordDmg * 0.7), sword: metal.swordDmg, greatsword: metal.greatDmg, spear: metal.spearDmg, hammer: metal.hammerDmg, onehammer: Math.round(metal.hammerDmg * 0.8) };
+  const dmgOf = { pickaxe: Math.round(metal.swordDmg * 0.7), hatchet: Math.round(metal.swordDmg * 0.75), sword: metal.swordDmg, greatsword: metal.greatDmg, spear: metal.spearDmg, hammer: metal.hammerDmg, onehammer: Math.round(metal.hammerDmg * 0.8) };
   const blurbOf = {
     sword: `Sword and shield. Forged ${metal.id}.`,
     greatsword: `Two-handed. Heavy ${metal.id}.`,
     spear: `Two-handed. A long ${metal.id} thrust.`,
     hammer: `Two-handed. Heavy striking hammer.`,
     onehammer: `One-handed. A compact hammer balanced for shield combat.`,
-    pickaxe: `A mining pick. Mines ${Math.round((pickaxePower(metal) - 1) * 100)}% faster than a plain pick, and swings in a pinch.`,
+    pickaxe: metal.rank ? `A mining pick. Mines ${Math.round((pickaxePower(metal) - 1) * 100)}% faster than a copper pick, and swings in a pinch.` : 'A mining pick. Every miner needs one to work the rock, and it swings in a pinch.',
+    hatchet: metal.rank ? `A woodcutting hatchet. Fells trees ${Math.round((hatchetPower(metal) - 1) * 100)}% faster than a copper hatchet, and swings in a pinch.` : 'A woodcutting hatchet. Every woodcutter needs one to chop, and it swings in a pinch.',
   };
   const lookOf = {
     sword: `A plain ${metal.id} blade with a straight crossguard.`,
@@ -359,6 +371,7 @@ export function metalWeapons(metal) {
     hammer: `A heavy block of ${metal.id} on a long haft.`,
     onehammer: `A compact ${metal.id} hammer for use with a shield.`,
     pickaxe: `A ${metal.id} pick head on an ash haft: a spike to bite the rock and a chisel to split it.`,
+    hatchet: `A short ${metal.id} hatchet on an ash haft: a broad bearded head with a bright cutting edge.`,
   };
   return WEAPON_KINDS.map((w) => {
     const bars = metal[w.bars] ?? Math.max(1, Math.round(metal.swordBars * 0.8));
@@ -478,10 +491,13 @@ export function miningUnlocks() {
   }
   rows.push([COAL_ROCK.level, 'Coal']);
   for (const ore of SPECIAL_ORE_LIST) rows.push([ore.level, `${ore.name} ore`]);
+  for (const p of PRECIOUS_LIST) rows.push([p.level, `${p.name} deposits`]);
   rows.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
   return rows;
 }
 
 export function smithingUnlocks() {
-  return METALS.map((m) => [m.smith, `${m.name} bars`]);
+  const rows = METALS.map((m) => [m.smith, `${m.name} bars`]);
+  for (const p of PRECIOUS_LIST) rows.push([p.smith, `${p.name} bars and ${p.id === 'gold' ? '+3' : '+1 and +2'} upgrades`]);
+  return rows.sort((a, b) => a[0] - b[0]);
 }

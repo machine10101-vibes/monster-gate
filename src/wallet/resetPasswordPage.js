@@ -11,6 +11,7 @@ import '../ui/skin.css';
 import '../ui/glass.css';
 import './resetPassword.css';
 import { gameHref } from '../admin/gate.js';
+import { trackVisit } from '../site/visit.js';
 import {
   PASSWORD_RESET_SENT,
   PASSWORD_UPDATED,
@@ -118,7 +119,10 @@ export async function bootResetPasswordPage({
   });
 
   if (!established.ok) {
-    showRequest(established.expired ? RESET_LINK_INVALID : '');
+    const message = established.expired
+      ? RESET_LINK_INVALID
+      : (established.message || '');
+    showRequest(message);
     return { mode: established.expired ? 'expired' : 'request', recoveryEvent };
   }
 
@@ -175,6 +179,7 @@ export async function bootResetPasswordPage({
 }
 
 if (typeof document !== 'undefined' && !document.documentElement.dataset.mgResetTest) {
+  void trackVisit();
   bootResetPasswordPage().catch(() => {
     const status = document.getElementById('reset-status');
     if (status) status.textContent = RESET_LINK_INVALID;

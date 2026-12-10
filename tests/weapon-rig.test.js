@@ -7,13 +7,15 @@ import { weaponFamily } from '../src/entities/weaponCombat.js';
 import { SUPPORT_FAMILIES } from '../src/entities/hunterArms.js';
 import { ITEMS } from '../src/data/items.js';
 import { GEAR } from '../src/data/catalog.js';
-import { comboStep } from '../src/entities/attackCombos.js';
+import { comboStep, comboStyle } from '../src/entities/attackCombos.js';
 import { DUAL_KINDS, HIP_WEAPONS } from '../src/entities/weaponModels.js';
 test('back carry and wrist grips stay aligned across the weapon catalog', () => {
   const player = new Player({ scene: new THREE.Scene(), monsters: [], time: 0 });
   player.setArmor({ chest: 'iron', shield: 'iron' });
   const m = player.model;
   const carried = new Set();
+  const trailed = new Set();
+  const scythes = new Set();
   const catalog = GEAR.filter(gear => gear.type === 'weapon' && gear.item);
   const hotbar = ITEMS.filter(item => ['melee', 'ranged'].includes(item.kind))
     .map(item => ({ held: item.held, item }));
@@ -43,17 +45,26 @@ test('back carry and wrist grips stay aligned across the weapon catalog', () => 
     player.state = 'idle';
     const family = weaponFamily(item, held);
     const spear = family === 'spear';
-    for (let f = 0; f < (SUPPORT_FAMILIES.has(family) ? 35 : 2); f++) {
+    // A greatsword at rest trails low at the sword-hand side and takes a moment longer to settle there.
+    const trailing = family === 'heavy' && comboStyle({}, held) === 'greatsword';
+    for (let f = 0; f < (trailing ? 70 : SUPPORT_FAMILIES.has(family) ? 35 : 2); f++) {
       player.tickStow(1 / 60);
       player.pose(1 / 60);
     }
     if (spear) assertSpearClearsTorso(m, held);
-    if (SUPPORT_FAMILIES.has(family) && !spear) assertForwardGuard(m, held);
+    if (trailing) {
+      assertTrailingGreatsword(player, held);
+      trailed.add(held);
+    } else if (family === 'scythe') {
+      assertScytheCarry(player, held);
+      scythes.add(held);
+    } else if (SUPPORT_FAMILIES.has(family) && !spear) assertForwardGuard(m, held);
     assert.equal(m.hand.parent, m.wristR);
     assert.equal(m.offhand.parent, m.wristL);
     assert.equal(m.heldSlot.children.length > 0, true, held);
     assert.deepEqual(m.heldSlot.children[0].scale.toArray(), [1, 1, 1], held);
     if (DUAL_KINDS.has(held)) assert.deepEqual(m.offhand.children[0].scale.toArray(), [-1, 1, 1], held);
+    let swingIk = 0;
     for (let i = 0; i < 3; i++) {
       const step = comboStep(item, held, i);
       player.state = 'attack';
@@ -72,14 +83,20 @@ test('back carry and wrist grips stay aligned across the weapon catalog', () => 
         for (const joint of [m.armR,m.armL,m.elbowR,m.elbowL,m.wristR,m.wristL]) {
           assert.ok(joint.quaternion.toArray().every(Number.isFinite), held);
         }
+        swingIk = Math.max(swingIk, player.ikW);
         if (player.ikW > .98) {
           const gap = m.heldSlot.localToWorld(new THREE.Vector3(0,0,player.gripZ)).distanceTo(m.offhand.getWorldPosition(new THREE.Vector3()));
           assert.ok(gap < 0.06, `${held} step ${i + 1} support gap ${gap.toFixed(3)}`);
         }
       }
     }
+    // The second hand comes onto a scythe's haft for the swing.
+    if (family === 'scythe') assert.ok(swingIk > 0.9, `${held}: both hands on the haft in the swing (${swingIk.toFixed(2)})`);
   }
   assert.ok(carried.size > 100);
+  assert.ok(scythes.size >= 15, `every scythe is carried in one hand (${scythes.size})`);
+  assert.ok(trailed.size >= 30, `every greatsword trails (${trailed.size})`);
+  for (const held of ['irongreatsword', 'budgegreatsword', 'darkgreatsword', 'ninegates']) assert.ok(trailed.has(held), held);
 });
 
 const upperGrip = (model, hand) => model.upper.worldToLocal(hand.getWorldPosition(new THREE.Vector3()));
@@ -95,6 +112,70 @@ function assertSpearClearsTorso(model, label) {
   assert.ok(!hit || hit.distanceTo(tail) > 6, `${label}: spear passes through the torso`);
   assert.ok(leadGrip.x > torsoBounds.max.x + 0.06, `${label}: right grip is under the arm`);
   assert.ok(leadGrip.y < model.armR.position.y && elbowR.rotation.x < -0.3, label);
+}
+
+/**
+ * A greatsword at rest: both fists closed on the hilt in front of the belt, the blade angled down and back
+ * at the sword-hand side on its edge, the point just off the ground, the torso turned toward the sword.
+ */
+function assertTrailingGreatsword(player, label) {
+  const model = player.model;
+  const { torsoBounds, hand, offhand, heldSlot, wristR, wristL, upper, hip } = model;
+  player.obj.updateMatrixWorld(true);
+  const right = upperGrip(model, hand);
+  const left = upperGrip(model, offhand);
+  for (const [name, grip] of [['sword hand', right], ['second hand', left]]) {
+    assert.ok(grip.z > torsoBounds.max.z + 0.03, `${label}: ${name} is in front of the belt`);
+    assert.ok(grip.y > -0.05 && grip.y < 0.34, `${label}: ${name} is at the belt, not the chest (${grip.y.toFixed(2)})`);
+    assert.ok(!torsoBounds.containsPoint(grip), `${label}: ${name} is outside the body`);
+  }
+  assert.ok(right.x > left.x && right.y < left.y, `${label}: the hilt lies across the belt, pommel toward the far hip`);
+  // Both fists are on the hilt, and the hilt runs through them.
+  const second = heldSlot.localToWorld(new THREE.Vector3(0, 0, player.gripZ));
+  const gap = second.distanceTo(offhand.getWorldPosition(new THREE.Vector3()));
+  assert.ok(gap < 0.02, `${label}: second hand is off the hilt by ${gap.toFixed(3)}`);
+  const axis = new THREE.Vector3(0, 0, 1).applyQuaternion(heldSlot.getWorldQuaternion(new THREE.Quaternion()));
+  for (const [name, wrist] of [['sword', wristR], ['second', wristL]]) {
+    const through = Math.abs(new THREE.Vector3(0, 0, 1).applyQuaternion(wrist.getWorldQuaternion(new THREE.Quaternion())).dot(axis));
+    assert.ok(through > 0.84, `${label}: the hilt runs through the ${name} fist (${through.toFixed(2)})`);
+  }
+  // The test stands the hunter facing +z with the sword arm at +x.
+  assert.ok(axis.z < -0.6, `${label}: the blade trails behind (${axis.z.toFixed(2)})`);
+  assert.ok(axis.x > 0.15, `${label}: on the sword-hand side (${axis.x.toFixed(2)})`);
+  assert.ok(axis.y < -0.18, `${label}: angled down (${axis.y.toFixed(2)})`);
+  const edge = new THREE.Vector3(1, 0, 0).applyQuaternion(heldSlot.getWorldQuaternion(new THREE.Quaternion()));
+  assert.ok(edge.y < -0.8, `${label}: the blade stands on its edge`);
+  const low = new THREE.Box3().setFromObject(heldSlot, true).min.y - player.obj.position.y;
+  assert.ok(low > 0 && low < 0.3, `${label}: the blade drags just off the ground (${low.toFixed(2)})`);
+  assert.ok(upper.rotation.y + hip.rotation.y > 0.6, `${label}: the torso turns toward the sword`);
+}
+
+/**
+ * A scythe at rest: carried in the weapon hand alone round the middle of the haft, the other hand off it,
+ * the haft running forward past the hip with the blade end in front, and the blade hanging toward the
+ * ground without touching it.
+ */
+function assertScytheCarry(player, label) {
+  const model = player.model;
+  const { torsoBounds, hand, offhand, heldSlot } = model;
+  player.obj.updateMatrixWorld(true);
+  assert.ok(player.ikW < 0.05, `${label}: one hand on the haft at rest (${player.ikW.toFixed(2)})`);
+  const scythe = heldSlot.children[0];
+  const held = -scythe.position.z / player.heldTipZ;
+  assert.ok(held > 0.35 && held < 0.5, `${label}: held near the middle of the haft (${held.toFixed(2)})`);
+  const support = scythe.localToWorld(new THREE.Vector3(0, 0, player.gripZ));
+  const gap = support.distanceTo(offhand.getWorldPosition(new THREE.Vector3()));
+  assert.ok(gap > 0.2, `${label}: the free hand is off the haft (${gap.toFixed(2)})`);
+  const right = upperGrip(model, hand);
+  assert.ok(!torsoBounds.containsPoint(right), `${label}: the grip is outside the body`);
+  const toHunter = player.pivot.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const rot = scythe.getWorldQuaternion(new THREE.Quaternion()).premultiply(toHunter);
+  const shaft = new THREE.Vector3(0, 0, 1).applyQuaternion(rot);
+  const blade = new THREE.Vector3(-1, 0, 0).applyQuaternion(rot);
+  assert.ok(shaft.z > 0.8 && shaft.y < 0, `${label}: the blade end leads, a little low (${shaft.z.toFixed(2)}, ${shaft.y.toFixed(2)})`);
+  assert.ok(blade.y < -0.8, `${label}: the blade hangs toward the ground (${blade.y.toFixed(2)})`);
+  const low = new THREE.Box3().setFromObject(scythe, true).min.y - player.obj.position.y;
+  assert.ok(low > 0.03, `${label}: the blade clears the ground (${low.toFixed(2)})`);
 }
 
 function assertForwardGuard(model, label) {

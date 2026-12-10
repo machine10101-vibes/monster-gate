@@ -177,11 +177,17 @@ Balance (from `src/entities/monsters.js`): Darksycle Dragon level 7, 155 HP, 5 d
   "x": 96.3, "y": 1, "z": 62.7,
   "zone": "Oakhollow",
   "ready": true,
-  "respawnAt": 0
+  "respawnAt": 0,
+  "home": "copper"
 }
 ```
 
-`kind` is `mine`, `chop`, `net`, or `rod`. Shared ready / respawn is authoritative. **TODO:** credit the yield on the character (`saveCharacter` already stores `goods`).
+`kind` is `mine`, `chop`, `net`, or `rod`. An ore rock also carries `home`, its own ore. When a mined rock above copper
+grows back, the server rolls once: 1 in 100 its `type` becomes `gold`, 2 in 100 `silver`, otherwise it stays `home`
+(src/data/preciousMetals.js). Clients redraw the rock when `type` changes.
+
+A `monster_hit` with `evaded: true` and `damage: 0` is a blow the hunter's upgraded armor evaded (1% for each silver or
+gold upgrade step on the armor worn, read from the account save). Shared ready / respawn is authoritative. **TODO:** credit the yield on the character (`saveCharacter` already stores `goods`).
 
 ## Client → server
 

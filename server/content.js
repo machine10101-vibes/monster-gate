@@ -14,6 +14,7 @@ import { FISH, ROCKS, TREES } from '../src/data/gathering.js';
 import { FISHING_CHARTER, CHARTER_FISH_SPOTS, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TOWN_RETURN } from '../src/data/portals.js';
 import { SPECIAL_ORE_SITES } from '../src/data/specialOres.js';
+import { DEEPWELL_CENTER, DEEPWELL_ORE_BASE, DEEPWELL_SPOTS } from '../src/data/deepwellOres.js';
 import { monsterHp } from '../src/data/combatStats.js';
 import { VOLCANO_DEN, inVolcanoDen } from '../src/data/volcanoDen.js';
 import { ICE_DEN, inIceDen } from '../src/data/iceDen.js';
@@ -112,7 +113,7 @@ export const NODE_RESPAWN = {
   // Every ore waits as long as its rock says (src/data/metals.js): the higher the ore, the longer, the same on
   // every screen. Copper 11 s up to dragonite 3-5 min (NODE_RESPAWN_MAX).
   tin: 11,
-  ...Object.fromEntries(Object.values(ROCKS).map((r) => [r.id, r.respawn])),
+  ...Object.fromEntries(Object.values(ROCKS).filter((r) => r.respawn).map((r) => [r.id, r.respawn])),
   birch: 9, oak: 15, maple: 24,
   // Every other tree type respawns on its own timer (TREES[type].respawn); see treeRespawn below.
   shrimp: 8, trout: 8, pikeminnow: 10, salmon: 10, pike: 12, tuna: 15,
@@ -452,6 +453,8 @@ function node(id, kind, type, x, z, y, zone, respawn) {
     id, kind, type, x, z, y: y ?? 2, zone,
     ready: true, respawn: respawn ?? NODE_RESPAWN[type] ?? 12, respawnAt: 0,
     ...(NODE_RESPAWN_MAX[type] ? { respawnMax: NODE_RESPAWN_MAX[type] } : {}),
+    // A rock's own ore. Its `type` can turn to silver or gold when it grows back (server/world.js tick).
+    ...(kind === 'mine' ? { home: type } : {}),
   };
 }
 
@@ -469,13 +472,8 @@ function mineRocks() {
   ));
   // Keep every visible mine server-authoritative. IDs use the same stable
   // global indices as addRock() in src/world/gatherSite.js.
-  const deepwell = [
-    { type: 'iron', dx: -6.2, dz: 3.1 }, { type: 'iron', dx: -4.1, dz: 4.4 },
-    { type: 'coal', dx: 5.4, dz: -4.2 }, { type: 'coal', dx: 7.1, dz: -2.3 },
-    { type: 'mithril', dx: -1.8, dz: -8.2 }, { type: 'mithril', dx: 0.4, dz: -9.4 },
-    { type: 'adamite', dx: 9.1, dz: 4.8 }, { type: 'adamite', dx: 11.2, dz: 6.1 },
-  ].map((spot, i) => node(
-    `ore_${spot.type}_${40 + i}`, 'mine', spot.type, -74 + spot.dx, 514 + spot.dz,
+  const deepwell = DEEPWELL_SPOTS.map((spot, i) => node(
+    `ore_${spot.type}_${DEEPWELL_ORE_BASE + i}`, 'mine', spot.type, DEEPWELL_CENTER.x + spot.dx, DEEPWELL_CENTER.z + spot.dz,
     1.2, 'Deepwell', NODE_RESPAWN[spot.type],
   ));
   const specialOrigins = {
@@ -576,6 +574,52 @@ function fishSpots() {
     return spot;
   });
   return [...lake, ...river, ...ice, ...sea, ...charter, ...casindora];
+}
+
+/**
+ * A guild-master gathering point (the balance document's `resources.add`) as a World 1 node, or null when its type
+ * is not a real ore, tree or fish for that tool. Ids start `res_`, so they never meet a built-in node.
+ */
+export function resourceNode(row) {
+  if (!row || typeof row.id !== 'string' || !row.id.startsWith('res_')) return null;
+  const zone = zoneAt(row.x, row.z);
+  if (row.kind === 'ore') {
+    // Silver and gold deposits are never placed: World 1 grows them from a mined rock above copper.
+    if (!ROCKS[row.type]?.ore || ROCKS[row.type].precious) return null;
+    return { ...node(row.id, 'mine', row.type, row.x, row.z, row.y ?? 2, zone, NODE_RESPAWN[row.type]), custom: true };
+  }
+  if (row.kind === 'tree') {
+    if (!TREES[row.type]?.log) return null;
+    return { ...node(row.id, 'chop', row.type, row.x, row.z, row.y ?? 3, zone, NODE_RESPAWN[row.type] ?? TREES[row.type].respawn), custom: true };
+  }
+  if (row.kind === 'fish') {
+    const tool = row.tool === 'net' ? 'net' : row.tool === 'rod' ? 'rod' : '';
+    const catches = (row.catches || []).filter((id) => FISH[id]?.tool === tool);
+    if (!tool || !catches.length) return null;
+    const spot = node(row.id, tool, catches[0], row.x, row.z, row.y ?? 0.35, zone, NODE_RESPAWN[catches[0]] ?? 15);
+    spot.catches = catches;
+    spot.custom = true;
+    return spot;
+  }
+  return null;
+}
+
+/**
+ * The built-in gathering nodes minus `edits.remove`, plus `edits.add` (each made by resourceNode). World 1 rebuilds
+ * its list from this on every balance change (server/world.js reconcileResources).
+ */
+export function applyResourceEdits(base, edits) {
+  const drop = new Set(edits?.remove || []);
+  const out = (base || []).filter((n) => !drop.has(n.id));
+  const ids = new Set(out.map((n) => n.id));
+  for (const row of edits?.add || []) {
+    if (ids.has(row.id)) continue;
+    const made = resourceNode(row);
+    if (!made) continue;
+    ids.add(made.id);
+    out.push(made);
+  }
+  return out;
 }
 
 export function createNodes() {

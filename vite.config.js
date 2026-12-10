@@ -114,8 +114,11 @@ export default defineConfig({
     target: 'es2020',
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
+      // Extra HTML entries are copied to gh-pages and go live on
+      // monstergate.online. Do not add tester preview pages here.
       input: [
         resolve(rootDir, 'index.html'),
+        resolve(rootDir, 'play/index.html'),
         resolve(rootDir, 'admin.html'),
         resolve(rootDir, 'reset-password/index.html'),
       ],

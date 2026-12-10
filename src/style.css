@@ -1813,13 +1813,6 @@ body.map-labels-off .playmap-hint {
   font-size: 14px;
   color: #8ea0b5;
 }
-#gl-fail .gl-fail-build {
-  margin: 12px 0 0;
-  font-family: var(--font-px, monospace);
-  font-size: 8px;
-  letter-spacing: 0.5px;
-  color: rgba(243, 226, 176, 0.55);
-}
 #title {
   /* The world flies by behind the login panel: only a soft vignette at the edges. */
   background: radial-gradient(ellipse at 50% 50%, rgba(8, 10, 16, 0) 45%, rgba(5, 6, 10, 0.45) 100%);
@@ -6749,8 +6742,7 @@ body.voyaging #damage-layer,
 body.voyaging #banner,
 body.voyaging #hunter-frame,
 body.voyaging #party-frame,
-body.voyaging #world-chat,
-body.voyaging #build-id { display: none !important; }
+body.voyaging #world-chat { display: none !important; }
 @media (prefers-reduced-motion: reduce) { #voyage .voy-mark { animation: none; } }
 
 /* ===== Crafting menus: Forge, Fletching, Smithy ===== */

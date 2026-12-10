@@ -603,6 +603,45 @@ function ironPick() {
 }
 
 /**
+ * A smithed hatchet in a metal's colours: a short ash haft with a leather grip and a metal butt cap, a socketed eye,
+ * and a bearded head whose cutting edge flares downward. Higher metals add a band up the haft (Steel up), a riveted
+ * cheek (Mithril up), a bright edge inlay (Titanium up) and a glowing seam (Rune and Dragonite).
+ */
+function metalHatchet(T, rank = 0) {
+  const c = ctx();
+  haft(c, T, -6, 66, 2, T.wood, 0);
+  wrapRod(c, T, -6, 16, 2.2);
+  ringAt(c, 16, 2.3, T.guard, 1);
+  ringAt(c, -6, 2.4, T.guard, 1);
+  if (rank >= 2) ringAt(c, 36, 2.2, T.guard, 1);
+  // The eye the haft passes through.
+  rod(c, 51, 65, 3.4, (x, y, z) => (z === 51 || z === 64 ? J(T.guard, x, y, z, 44, 0.04) : J(T.dark, x, y, z, 41, 0.05)));
+  const glow = rank >= 7;
+  // The head runs out to one side (+y); toward the edge it flares and its beard drops well below the eye.
+  for (let y = 2; y <= 22; y++) {
+    const t = (y - 2) / 20;
+    const top = 62 + Math.round(t * 4);
+    const bottom = 54 - Math.round(Math.pow(t, 1.5) * 15);
+    for (let z = bottom; z <= top; z++) {
+      const edge = y >= 21;
+      for (let x = -1; x <= 0; x++) {
+        let col = edge ? J(T.edge, x, y, z, 38, 0.02) : J(shade(T.blade, x < 0 ? 0.9 : 1.05), x, y, z, 39, 0.04);
+        if (rank >= 5 && y === 20) col = J(T.edge, x, y, z, 45, 0.03);
+        const seam = glow && x === 0 && y >= 6 && y <= 17 && z === Math.round((bottom + top) / 2);
+        if (seam) col = T.glow;
+        c.set(x, y, z, col, seam);
+      }
+    }
+  }
+  // A short poll behind the eye balances the head.
+  for (let y = -5; y <= -2; y++) for (let z = 54; z <= 62; z++) for (let x = -1; x <= 0; x++) c.set(x, y, z, J(T.dark, x, y, z, 40, 0.04));
+  if (rank >= 3) {
+    for (const side of [-2, 1]) for (const [y, z] of [[5, 55], [5, 61], [11, 52], [11, 62]]) c.set(side, y, z, J(T.guard, y, z, side, 46, 0.03));
+  }
+  return c.done();
+}
+
+/**
  * A smithed pickaxe in a metal's colours: an ash haft with a leather grip and metal bands, a socketed collar, and a
  * curved head with a long spike on one side and a flat chisel on the other. The higher metals grow more: Mithril up
  * gets a riveted cheek plate, Titanium up an edge inlay, and Rune and Dragonite a glowing seam down the head.
@@ -1267,6 +1306,7 @@ const BUILDERS = {
       [`${m.id}hammer`, () => metalHammer(T)],
       [`${m.id}onehammer`, () => metalHandHammer(KIT, T)],
       [`${m.id}pickaxe`, () => metalPick(T, m.rank)],
+      [`${m.id}hatchet`, () => metalHatchet(T, m.rank)],
     ];
   })),
   ironsword: () => sword(THEMES.iron, { guardHalf: 8, b: { z1: 86, w0: 9, tip: 0.82 } }),

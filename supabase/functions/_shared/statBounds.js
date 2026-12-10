@@ -9,6 +9,8 @@
  *                          reqSmith } }
  *   drops      { <type>: { <material id>: chance 0..1 } }
  *   gearDrops  { <type>: { <gear id>: chance 0..1 } }
+ *   spawns     { remove, add }: World 1 monster posts taken away or added (cleanSpawns).
+ *   resources  { remove, add }: ore rocks, trees and fishing spots taken away or added (cleanResources).
  *   defaults   { monsters, gear, drops, gearDrops }: the guild master's own defaults, the same shape. A value
  *              here replaces the built-in number as the default; an override above wins over both.
  * reqLevel is the Strength requirement (its name predates the other four). reqSmith is the Smithing level needed
@@ -140,6 +142,62 @@ export function cleanSpawns(raw) {
   return { remove, add };
 }
 
+const CUSTOM_RESOURCE = /^res_[a-z0-9_]{1,40}$/;
+/** A built-in gathering node: an ore rock, a grove tree or a fishing spot (World 1's own ids). */
+const BUILT_RESOURCE = /^(ore|tree|fish)_[a-z0-9_]{1,40}$/;
+export const RESOURCE_KINDS = ['ore', 'tree', 'fish'];
+export const FISH_TOOLS = ['net', 'rod'];
+
+/**
+ * Added and removed gathering points: ore rocks, trees and fishing spots. The same idea as `spawns`:
+ *   resources { remove: [<built-in node id>], add: [{ id: 'res_…', kind: 'ore'|'tree'|'fish', type, x, z, y,
+ *               tool?: 'net'|'rod', catches?: [<fish id>], standX?, standZ?, standY? }] }
+ * `type` is the ore, the tree or the first fish caught. A fishing spot also names its tool, what it catches (up to
+ * four fish) and the bank a hunter stands on to fish it. Unknown shapes are dropped; a custom id cannot hide a
+ * built-in node. Whether a type exists is checked where it is used (World 1 and the game), so this stays pure.
+ */
+export function cleanResources(raw) {
+  const remove = [];
+  const add = [];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { remove, add };
+  const seenR = new Set();
+  for (const id of Array.isArray(raw.remove) ? raw.remove : []) {
+    if (typeof id !== 'string' || !ID_RE.test(id) || !BUILT_RESOURCE.test(id) || seenR.has(id)) continue;
+    seenR.add(id);
+    remove.push(id);
+    if (remove.length >= 800) break;
+  }
+  const seenA = new Set();
+  for (const row of Array.isArray(raw.add) ? raw.add : []) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const id = typeof row.id === 'string' ? row.id : '';
+    const kind = RESOURCE_KINDS.includes(row.kind) ? row.kind : '';
+    const type = typeof row.type === 'string' ? row.type : '';
+    if (!CUSTOM_RESOURCE.test(id) || !kind || !ID_RE.test(type) || seenA.has(id)) continue;
+    const x = spawnCoord(row.x, -800, 4500);
+    const z = spawnCoord(row.z, -800, 4500);
+    const y = row.y == null ? null : spawnCoord(row.y, -20, 60);
+    if (x == null || z == null) continue;
+    const out = { id, kind, type, x, z };
+    if (y != null) out.y = y;
+    if (kind === 'fish') {
+      const tool = FISH_TOOLS.includes(row.tool) ? row.tool : '';
+      const catches = [...new Set((Array.isArray(row.catches) ? row.catches : [type]).filter((c) => typeof c === 'string' && ID_RE.test(c)))].slice(0, 4);
+      const standX = spawnCoord(row.standX, -800, 4500);
+      const standZ = spawnCoord(row.standZ, -800, 4500);
+      const standY = spawnCoord(row.standY, -20, 60);
+      if (!tool || !catches.length || standX == null || standZ == null || standY == null || y == null) continue;
+      if (Math.hypot(standX - x, standZ - z) > 6) continue;
+      out.type = catches[0];
+      Object.assign(out, { tool, catches, standX, standZ, standY });
+    }
+    seenA.add(id);
+    add.push(out);
+    if (add.length >= 300) break;
+  }
+  return { remove, add };
+}
+
 function layer(raw) {
   return {
     monsters: table(raw?.monsters, MONSTER_FIELDS),
@@ -156,6 +214,8 @@ export function sanitizeStatOverrides(raw) {
   const doc = { ...layer(raw), defaults: layer(raw?.defaults) };
   const spawns = cleanSpawns(raw?.spawns);
   if (spawns.remove.length || spawns.add.length) doc.spawns = spawns;
+  const resources = cleanResources(raw?.resources);
+  if (resources.remove.length || resources.add.length) doc.resources = resources;
   if (countStatOverrides(doc) + countLayer(doc.defaults) > MAX_ENTRIES) return { ...emptyLayer(), defaults: emptyLayer() };
   return doc;
 }
@@ -168,7 +228,8 @@ function countLayer(doc) {
 
 /** How many values the overrides change (not counting the guild master's defaults). */
 export function countStatOverrides(doc) {
-  return countLayer(doc) + (doc?.spawns?.remove?.length || 0) + (doc?.spawns?.add?.length || 0);
+  return countLayer(doc) + (doc?.spawns?.remove?.length || 0) + (doc?.spawns?.add?.length || 0)
+    + (doc?.resources?.remove?.length || 0) + (doc?.resources?.add?.length || 0);
 }
 
 /** How many of the guild master's own defaults the document holds. */
@@ -216,5 +277,15 @@ export function describeStatChanges(before, after) {
   const bA = new Map(b.add.map((row) => [row.id, row]));
   for (const [id, row] of bA) if (!aA.has(id)) lines.push(`spawns.add ${id} ${row.type} at ${row.x},${row.z}`);
   for (const id of aA.keys()) if (!bA.has(id)) lines.push(`spawns.drop ${id}`);
+  const ra = cleanResources(before?.resources);
+  const rb = cleanResources(after?.resources);
+  const raR = new Set(ra.remove);
+  const rbR = new Set(rb.remove);
+  for (const id of rb.remove) if (!raR.has(id)) lines.push(`resources.remove ${id}`);
+  for (const id of ra.remove) if (!rbR.has(id)) lines.push(`resources.restore ${id}`);
+  const raA = new Map(ra.add.map((row) => [row.id, row]));
+  const rbA = new Map(rb.add.map((row) => [row.id, row]));
+  for (const [id, row] of rbA) if (!raA.has(id)) lines.push(`resources.add ${id} ${row.kind} ${row.type} at ${row.x},${row.z}`);
+  for (const id of raA.keys()) if (!rbA.has(id)) lines.push(`resources.drop ${id}`);
   return lines.slice(0, 40);
 }

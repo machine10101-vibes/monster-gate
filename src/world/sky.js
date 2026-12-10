@@ -99,7 +99,7 @@ export class Sky {
         void main(){
           vec3 d = normalize(vDir);
           float h = clamp(d.y, 0.0, 1.0);
-          vec3 col = mix(uHor, uTop, pow(h, 0.55));
+          vec3 col = mix(uHor, uTop, pow(max(h, 0.0), 0.55));
           float glow = pow(max(dot(d, uSun), 0.0), 18.0);
           col += uSunCol * glow * 0.32 * (1.0 - uNight);
           float below = smoothstep(0.0, -0.25, d.y);

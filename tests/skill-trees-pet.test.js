@@ -119,7 +119,7 @@ test('pet commands: modes, status and the Pounce skill cooldown', () => {
 });
 
 test('pet command bar sits above the stamina line', () => {
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   assert.ok(html.indexOf('id="pet-bar"') < html.indexOf('id="stamina"'));
   for (const what of ['aggressive', 'defensive', 'skill']) assert.match(html, new RegExp(`data-pet="${what}"`));
 });

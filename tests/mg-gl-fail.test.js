@@ -50,7 +50,6 @@ function fakeNode(id, extras = {}) {
       if (sel === 'ul') return node.children.find((c) => c.id === 'ul' || c.tag === 'ul') || null;
       if (sel === '#gl-fail-retry' || sel === 'button') return node.children.find((c) => c.id === 'gl-fail-retry') || null;
       if (sel === '.gl-fail-status' || sel === '#gl-fail-status') return node.children.find((c) => c.id === 'gl-fail-status') || null;
-      if (sel === '.gl-fail-build' || sel === '#gl-fail-build') return node.children.find((c) => c.id === 'gl-fail-build') || null;
       return null;
     },
     ...extras,
@@ -65,7 +64,6 @@ function fakeDoc() {
   ul.children = GL_FAIL_TIPS.map((t) => fakeNode('', { textContent: t }));
   const status = fakeNode('gl-fail-status', { tag: 'p', className: 'gl-fail-status', hidden: true });
   const btn = fakeNode('gl-fail-retry', { tag: 'button', textContent: GL_FAIL_RETRY });
-  const build = fakeNode('gl-fail-build', { tag: 'p', className: 'gl-fail-build', textContent: '' });
   const card = fakeNode('card');
   const panel = fakeNode('gl-fail', { hidden: true, className: 'gl-fail hidden' });
   panel.classList.add('hidden');
@@ -73,28 +71,23 @@ function fakeDoc() {
   card.appendChild(ul);
   card.appendChild(status);
   card.appendChild(btn);
-  card.appendChild(build);
   panel.appendChild(card);
   panel.querySelector = (sel) => {
     if (sel === '.gl-fail-title' || sel === 'h1') return h1;
     if (sel === 'ul') return ul;
     if (sel === '#gl-fail-retry' || sel === 'button') return btn;
     if (sel === '.gl-fail-status' || sel === '#gl-fail-status') return status;
-    if (sel === '.gl-fail-build' || sel === '#gl-fail-build') return build;
     return null;
   };
   const loading = fakeNode('loading');
-  const pageBuild = fakeNode('build-id', { textContent: '' });
   const map = {
     loading,
     'gl-fail': panel,
     'gl-fail-retry': btn,
     'gl-fail-status': status,
-    'gl-fail-build': build,
-    'build-id': pageBuild,
   };
   return {
-    map, h1, ul, btn, panel, loading, status, build, pageBuild,
+    map, h1, ul, btn, panel, loading, status,
     getElementById(id) { return map[id] || null; },
     createElement(tag) { return fakeNode(tag, { tag }); },
   };
@@ -134,7 +127,6 @@ test('showGlFailPanel accepts an opts-only call without a document arg', () => {
   try {
     const panel = showGlFailPanel({ probe: () => ({ ok: false }), buildId: 'abc1234' });
     assert.equal(panel, doc.panel);
-    assert.equal(doc.build.textContent, 'abc1234');
     assert.equal(doc.loading.classList.contains('gl-failed'), true);
     assert.equal(doc.panel.hidden, false);
   } finally {
@@ -147,22 +139,20 @@ test('showGlFailIfNeeded paints immediately when nogl is on and skips when GL is
   assert.equal(glIsDeadAtBoot({ search: '?nogl=1', probe: () => ({ ok: false }) }), true);
   assert.equal(showGlFailIfNeeded(dead, { search: '?nogl=1', probe: () => ({ ok: false }), buildId: 'dead' }), true);
   assert.equal(dead.panel.hidden, false);
-  assert.equal(dead.build.textContent, 'dead');
   const live = fakeDoc();
   assert.equal(glIsDeadAtBoot({ search: '', win: {}, probe: () => ({ ok: true }) }), false);
   assert.equal(showGlFailIfNeeded(live, { search: '', win: {}, probe: () => ({ ok: true }) }), false);
   assert.equal(live.panel.hidden, true);
 });
 
-test('MG-UI-40: fallback panel shows the HUD build tag', () => {
+test('the fallback panel shows no build number (it is only in the game menu)', () => {
   const doc = fakeDoc();
-  showGlFailPanel(doc, { probe: () => ({ ok: false }) });
-  assert.equal(doc.build.textContent, BUILD_ID);
-  assert.equal(doc.pageBuild.textContent, BUILD_ID);
-  const html = src('../index.html');
-  assert.match(html, /id="gl-fail-build"/);
-  assert.match(src('../src/ui/glFail.js'), /BUILD_ID/);
-  assert.match(src('../src/ui/theme.css'), /gl-fail-build/);
+  const panel = showGlFailPanel(doc, { probe: () => ({ ok: false }) });
+  assert.equal(panel.hidden, false);
+  assert.ok(!JSON.stringify(Object.keys(doc.map)).includes('build'));
+  assert.doesNotMatch(src('../play/index.html'), /gl-fail-build/);
+  assert.doesNotMatch(src('../src/ui/theme.css') + src('../src/style.css'), /gl-fail-build/);
+  assert.equal(typeof BUILD_ID, 'string');
 });
 
 test('showGlFailPanel paints the loading fallback', () => {
@@ -301,13 +291,12 @@ test('context lost waits ~5s and is cancelled if WebGL restores', () => {
 });
 
 test('loading markup, Retry, and Game boot all wire the WebGL fallback', () => {
-  const html = src('../index.html');
+  const html = src('../play/index.html');
   const main = src('../src/main.js');
   const boot = src('../src/ui/boot.js');
   assert.match(html, /Your browser couldn't start 3D graphics/);
   assert.match(html, /id="gl-fail-retry"[^>]*>Retry/);
   assert.match(html, /id="gl-fail-status"/);
-  assert.match(html, /id="gl-fail-build"/);
   const theme = src('../src/ui/theme.css');
   assert.match(theme, /#gl-fail(?:-retry)?[^{]*\{[\s\S]*touch-action:\s*manipulation/);
   assert.match(theme, /#gl-fail \.start[\s\S]*min-height:\s*48px/);

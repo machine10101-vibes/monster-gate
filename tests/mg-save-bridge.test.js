@@ -102,10 +102,10 @@ test('importRaw is the write path a confirmed import uses', () => {
 test('hash parse and return allowlist only accept monstergate.online', () => {
   assert.deepEqual(parseImportHash('#mgimport=none'), { present: true, value: 'none' });
   assert.equal(parseImportHash('#other').present, false);
-  assert.equal(allowedReturn('https://evil.example/'), `${HOME_ORIGIN}/`);
-  assert.equal(allowedReturn('http://monstergate.online/'), `${HOME_ORIGIN}/`);
-  assert.equal(allowedReturn('https://monstergate.online/secret'), `${HOME_ORIGIN}/`);
-  assert.equal(allowedReturn('https://machine10101-vibes.github.io/monster-gate/'), `${HOME_ORIGIN}/`);
+  assert.equal(allowedReturn('https://evil.example/'), `${HOME_ORIGIN}/play/`);
+  assert.equal(allowedReturn('http://monstergate.online/'), `${HOME_ORIGIN}/play/`);
+  assert.equal(allowedReturn('https://monstergate.online/secret'), `${HOME_ORIGIN}/play/`);
+  assert.equal(allowedReturn('https://machine10101-vibes.github.io/monster-gate/'), `${HOME_ORIGIN}/play/`);
 });
 
 test('bridge page is a top-level redirect with no iframe', () => {

@@ -39,7 +39,7 @@ test('class quests are in the journal list with unique ids and a known class', (
 test('each class has one linked chain that starts in Oakhollow and rises in level', () => {
   for (const cls of CLASS_IDS) {
     const qs = chain(cls);
-    assert.equal(qs.length, 17, `${cls} has ${qs.length} quests`);
+    assert.equal(qs.length, 19, `${cls} has ${qs.length} quests`);
     assert.equal(new Set(qs.map((q) => q.series)).size, 1, `${cls} uses one series`);
     assert.deepEqual(qs[0].requires, [], `${cls} opens without requirements`);
     assert.ok(!qs[0].minLevel, `${cls} opens at any level`);

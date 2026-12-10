@@ -137,7 +137,7 @@ export const PALADIN_LATE = [
   },
   {
     id: 'paladin-steps', name: 'Two Hundred Steps', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 3, giver: 'Dame Oriel Sunward', giverNpc: 'ftr_paladin', requires: ['paladin-tide'], minLevel: 51, level: 55, size: 3,
+    points: 3, giver: 'Dame Oriel Sunward', giverNpc: 'ftr_paladin', requires: ['paladin-two-flocks'], minLevel: 51, level: 55, size: 3,
     blurb: 'The Gate Warden of Durnhal Hold has not left his post in longer than anyone will say. Dame Oriel sends you to take one night of it.',
     opening: 'Dame Oriel said there is a dwarf under the mountain at Durnhal who guards a gate at the top of two hundred steps and has never once been late, and that she did not mean it as praise.',
     steps: [
@@ -229,7 +229,7 @@ export const PALADIN_LATE = [
   },
   {
     id: 'paladin-relief', name: 'Stood Down', series: "The Paladin's Vow", kind: 'quest', classId: 'paladin',
-    points: 3, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-bones'], minLevel: 74, level: 78, size: 3,
+    points: 3, giver: 'Ser Aldous Brightmere', giverNpc: 'gtr_paladin', requires: ['paladin-far-watches'], minLevel: 74, level: 78, size: 3,
     blurb: 'Dawnspire was a garrison once. Nobody ever stood it down. Ser Aldous has kept the order for that in a drawer his whole life, waiting for someone fit to deliver it.',
     opening: 'I came home as the Moonwell told me to. Ser Aldous was not at his post. He was sitting on the step with his boots off, which I had never seen, holding a page so old it had gone the colour of tea.',
     steps: [

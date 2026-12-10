@@ -1,6 +1,7 @@
 /** Skill levels, rocks, trees, fishing spots and the goods they yield. */
 import { COAL_ROCK, METALS, metalBarGood, metalOreGood, metalRock, metalSmelt, miningUnlocks, smithingUnlocks } from './metals.js';
 import { SPECIAL_ORE_LIST, specialOreGood, specialRock } from './specialOres.js';
+import { PRECIOUS_LIST, preciousBarGood, preciousOreGood, preciousRock, preciousSmelt } from './preciousMetals.js';
 import { defenseReduction, hitChance } from './combatStats.js';
 import { ARROW_IDS, HEAD_IDS, fletchingGoods, topArrowMetal } from './fletching.js';
 import { ENCHANTS, ESSENCE_GRADES, enchantUnlocks, topEnchant } from './enchanting.js';
@@ -203,6 +204,8 @@ export const ROCKS = {
   ...Object.fromEntries(METALS.map(metalRock).filter(Boolean).map((r) => [r.id, r])),
   coal: COAL_ROCK,
   ...Object.fromEntries(SPECIAL_ORE_LIST.map(specialRock).map((r) => [r.id, r])),
+  // Silver and gold deposits: no rock starts as one; World 1 turns a mined rock above copper into one now and then.
+  ...Object.fromEntries(PRECIOUS_LIST.map(preciousRock).map((r) => [r.id, r])),
 };
 
 export const FISH = {
@@ -555,6 +558,7 @@ Object.assign(GOODS, {
   coal: { id: 'coal', name: 'Coal', desc: 'Black fuel from the Deepwell dig. The smithy burns it to make steel and every metal above iron.', price: 10, kind: 'ore' },
   ...Object.fromEntries(METALS.map(metalOreGood).filter(Boolean).map((g) => [g.id, g])),
   ...Object.fromEntries(METALS.map(metalBarGood).map((g) => [g.id, g])),
+  ...Object.fromEntries(PRECIOUS_LIST.flatMap((p) => [preciousOreGood(p), preciousBarGood(p)]).map((g) => [g.id, g])),
   ...fletchingGoods(),
   feather: { id: 'feather', name: 'Feather', desc: 'Plucked from a chicken. One feather fletches one arrow.', price: 2, kind: 'part' },
   birch_shaft: { id: 'birch_shaft', name: 'Birch arrow shaft', desc: 'Shaved from a birch log with the carving knife. One log makes fifteen. Fletch it with a feather and an arrowhead at the Fletching menu.', price: 1, kind: 'part', wood: 'birch' },
@@ -573,15 +577,15 @@ const FISH_GOODS = Object.keys(FISH).flatMap((id) => [id, `cooked_${id}`, `burnt
 const ORE_IDS = METALS.filter((m) => m.ore).map((m) => m.oreId);
 const BAR_IDS = METALS.map((m) => m.barId);
 export const GOODS_ORDER = [
-  ...ORE_IDS, 'coal',
-  ...BAR_IDS,
+  ...ORE_IDS, 'coal', ...PRECIOUS_LIST.map((p) => p.ore),
+  ...BAR_IDS, ...PRECIOUS_LIST.map((p) => p.bar),
   'feather', 'birch_shaft', 'oak_shaft', 'maple_shaft', ...HEAD_IDS, ...ARROW_IDS,
   ...FISH_GOODS, 'burnt_fish', 'bones', 'potion_medium', 'potion_large', 'potion_great', ...TREE_LIST.map((t) => t.log), 'bloodthorn_sap',
   ...ESSENCE_GRADES.map((e) => e.id),
 ];
 
 /** Named smithy recipes. `ins` is [good, count] pairs. `n` is bars produced. `level` is Smithing. */
-export const SMELTS = Object.fromEntries(METALS.map(metalSmelt).map((r) => [r.id, r]));
+export const SMELTS = Object.fromEntries([...METALS.map(metalSmelt), ...PRECIOUS_LIST.map(preciousSmelt)].sort((a, b) => a.level - b.level).map((r) => [r.id, r]));
 
 /** True for a raw catch, its grilled form, or its burnt form. */
 export function isFishGood(id) {
@@ -612,6 +616,10 @@ export const SHAFT_LOGS = Object.keys(SHAFT_FROM_LOG);
 export const SHAFT_IDS = Object.values(SHAFT_FROM_LOG);
 
 export const FISHING_QUEST_TOOLS = ['fishnet', 'large_net', 'lobster_pot', 'crab_pot', 'large_reel', 'ocean_reel'];
+/** Starting tools a new hunter earns from the Oakhollow kit quests (src/data/kitQuests.js). */
+export const KIT_TOOLS = ['knife', 'fishrod', 'tinderbox'];
+/** Every tool a quest hands out and the journal keeps as owned. */
+export const QUEST_TOOLS = [...FISHING_QUEST_TOOLS, ...KIT_TOOLS];
 
 export const TOOLS = [
   { id: 'pickaxe', held: 'pick', name: 'Iron Pickaxe', desc: 'Mining starter tool. Better pickaxes shorten the time between ore-chance strikes.' },

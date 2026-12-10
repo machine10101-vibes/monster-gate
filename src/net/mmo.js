@@ -741,7 +741,7 @@ export class MmoClient {
       const player = this.game?.player;
       if (player && Number.isFinite(Number(msg.hp))) {
         player.hp = Math.max(0, Number(msg.hp));
-        player.hurtT = Math.max(player.hurtT || 0, 0.35);
+        if (!msg.evaded) player.hurtT = Math.max(player.hurtT || 0, 0.35);
         // The burst of the blow, from the monster that struck, on this screen and every screen nearby.
         const by = (this.game.monsters || []).find((m) => m?.serverId && String(m.serverId) === String(msg.monster_id));
         // A blow that comes from a point of its own (a ceiling spike) bursts and knocks back from there.
@@ -765,7 +765,9 @@ export class MmoClient {
         if (Number(msg.damage) > 0 && player.hp > 0 && !player.dead) onEnchantHurt(this.game, by ? by.x : player.pos.x, by ? by.z : player.pos.z);
         if (player.hp === 0 && !player.dead && !phoenixRebirth(this.game)) player.die();
         const [sx, sy] = this.game.screenOf(player.pos.x, player.pos.y + 1.9, player.pos.z);
-        this.game?.hud?.floatText?.(sx, sy, `-${msg.damage}`, 'hurt');
+        // Upgraded armor turned the blow aside (server/world.js hurtByMonster).
+        if (msg.evaded) this.game?.hud?.floatText?.(sx, sy, 'Evaded', 'gold');
+        else this.game?.hud?.floatText?.(sx, sy, `-${msg.damage}`, 'hurt');
         this.game?.refreshHud?.();
       }
       return;
@@ -863,6 +865,10 @@ export class MmoClient {
       this.game?.gather?.onGathered?.(msg, this.hunterFigure(msg.caster_id));
       return;
     }
+    if (msg.type === 'resources') {
+      this.game?.applyResourceEdits?.(msg);
+      return;
+    }
     if (msg.type === 'gather_fx') {
       const who = this.hunterFigure(msg.caster_id);
       if (who && who !== this.game?.player) this.game?.gather?.onGatherFx?.(msg, who);
@@ -909,6 +915,8 @@ export class MmoClient {
       this.startPing();
       if (this.game?.riftRun?.serverOwned && msg.pose?.zone !== 'rift') this.game.leaveRiftFromServer?.();
       this.syncAuthoritativeMonsters();
+      // The guild master's added and removed rocks, trees and fishing spots (server/world.js reconcileResources).
+      if (msg.resources) this.game?.applyResourceEdits?.(msg.resources);
       if (msg.resumeToken) this.resumeToken = msg.resumeToken;
       this.setStatus('online', { online: msg.online });
       this.view?.applySavedPose?.(msg.pose);
@@ -1047,10 +1055,14 @@ export class MmoClient {
     const world = this.game?.world;
     if (!nodes.length || !world) return;
     for (const local of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || [])]) {
+      // An ore rock matches by its own ore (`home`): while it is a silver or gold deposit its `type` is not its own.
+      const kindOf = (n) => n.home || n.type;
       const remote = nodes.find((entry) => entry.id === local.serverId)
-        || nodes.find((entry) => entry.type === local.type && !String(entry.id).startsWith('wt:') && Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
+        || nodes.find((entry) => kindOf(entry) === kindOf(local) && !String(entry.id).startsWith('wt:') && Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
       if (!remote) continue;
       local.serverId = remote.id;
+      // World 1 grew this rock back as a silver or gold deposit, or back as its own ore: redraw it.
+      if (remote.kind === 'mine' && remote.type && remote.type !== local.type && local.home) world.retypeRock?.(local, remote.type);
       const ready = remote.ready !== false;
       const wasReady = local.ready !== false;
       if (local.respawnT != null) {

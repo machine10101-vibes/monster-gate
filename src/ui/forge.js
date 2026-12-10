@@ -7,6 +7,7 @@ import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
 import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
 import { smithingDurationMs } from './smithingQueue.js';
 import { button, el, esc, goodChip, reqPill } from './craft.js';
+import { MAX_UPGRADE, UPGRADE_CRIT, UPGRADE_EVADE, UPGRADES, upgradeable, upgradedName } from '../data/preciousMetals.js';
 
 /**
  * The blacksmith's forge: one list of everything the hunter's Smithing can make, with filters on top and the chosen
@@ -14,6 +15,9 @@ import { button, el, esc, goodChip, reqPill } from './craft.js';
  * admin Balance tool): every piece at or below the hunter's level shows and can be forged, metal and monster gear
  * alike, whether or not the hunter has met the monster yet. Pieces above it stay hidden; a card at the end of the
  * list counts them and names the level of the next one.
+ *
+ * The Upgrade tab lists the weapons and armor the hunter owns: silver bars take a piece to +1 and +2, a gold bar to
+ * +3. Each step adds 0.5% crit to a weapon, or 1% evade to a piece of armor.
  *
  * Filters: a search box; Category (all, armor, weapons, arrowheads); kind chips once Armor or Weapons is chosen;
  * the source (metal bars, monster gear, one monster, or the legendary swords); a Ready now chip plus Show (everything
@@ -40,9 +44,9 @@ export function forgeGridIndex(index, count, cols, dir) {
 
 /** Forging time of a legendary sword, in the units other pieces count their parts and bars in (36 seconds). */
 const LEGEND_FORGE_UNITS = 20;
-const CATEGORIES = [['all', 'All'], ['armor', 'Armor'], ['weapons', 'Weapons'], ['heads', 'Arrowheads']];
+const CATEGORIES = [['all', 'All'], ['armor', 'Armor'], ['weapons', 'Weapons'], ['heads', 'Arrowheads'], ['upgrade', 'Upgrade']];
 const ARMOR_TYPES = [['helm', 'Helms'], ['chest', 'Chest'], ['arms', 'Gloves'], ['legs', 'Legs'], ['boots', 'Boots'], ['shield', 'Shields'], ['book', 'Spell Books'], ['cape', 'Capes'], ['quiver', 'Quivers']];
-const WEAPON_TYPES = [['onesword', 'One-Hand Swords'], ['twosword', 'Two-Hand Swords'], ['dual', 'Dual Swords'], ['hammer', 'One-Hand Hammers'], ['twohammer', 'Two-Hand Hammers'], ['twoaxe', 'Two-Hand Axes'], ['spear', 'Spears'], ['staff', 'Staves'], ['wand', 'Wands'], ['crossbow', 'Crossbows'], ['scythe', 'Scythes'], ['pickaxe', 'Pickaxes']];
+const WEAPON_TYPES = [['onesword', 'One-Hand Swords'], ['twosword', 'Two-Hand Swords'], ['dual', 'Dual Swords'], ['hammer', 'One-Hand Hammers'], ['twohammer', 'Two-Hand Hammers'], ['twoaxe', 'Two-Hand Axes'], ['spear', 'Spears'], ['staff', 'Staves'], ['wand', 'Wands'], ['crossbow', 'Crossbows'], ['scythe', 'Scythes'], ['pickaxe', 'Pickaxes'], ['hatchet', 'Hatchets']];
 const SOURCES = [['all', 'Any source'], ['metal', 'Metal bars'], ['monster', 'Monster Gear'], ['legend', 'Legendary']];
 const SHOWS = [['can', 'All I can make'], ['ready', 'Ready to forge'], ['new', 'Not forged yet']];
 const SORTS = [['best', 'Ready first'], ['level', 'Level: high to low'], ['levelUp', 'Level: low to high'], ['power', 'Damage / Defense'], ['name', 'Name']];
@@ -61,6 +65,12 @@ function allPieces() {
   }
   for (const m of METALS) out.push({ g: { id: `head:${m.id}`, head: true, metal: m, name: `${m.name} arrowheads` }, cat: 'heads', kind: 'heads', source: 'metal', need: m.smith | 0, power: 0 });
   return out;
+}
+
+/** What an upgrade does to a piece at a given step, e.g. "+1.0% crit" or "+2% evade". */
+export function upgradeBonusText(g, n) {
+  if (!n) return 'None';
+  return g.type === 'weapon' ? `+${(n * UPGRADE_CRIT * 100).toFixed(1)}% crit` : `+${Math.round(n * UPGRADE_EVADE * 100)}% evade`;
 }
 
 const kindLabel = (g) => (g.head ? 'Arrowheads' : g.type === 'weapon' ? WEAPON_LABEL[g.wtype] || g.wtype : SLOT_LABEL[g.slot] || g.slot);
@@ -181,7 +191,9 @@ export function mountForge(body, game) {
     const chips = el('div', 'cf-cats');
     chips.setAttribute('role', 'tablist');
     for (const [id, label] of CATEGORIES) {
-      const n = canAll.filter((p) => (id === 'all' || p.cat === id) && status(p.g).cls === 'ready').length;
+      const n = id === 'upgrade'
+        ? ownedUpgradeable().filter((g) => upgradeStatus(g).cls === 'ready').length
+        : canAll.filter((p) => (id === 'all' || p.cat === id) && status(p.g).cls === 'ready').length;
       const b = el('button', `cf-cat${st.cat === id ? ' on' : ''}`, `${esc(label)}${n ? `<span class="cf-dot">${n}</span>` : ''}`);
       b.type = 'button';
       b.setAttribute('role', 'tab');
@@ -194,9 +206,24 @@ export function mountForge(body, game) {
     readyBtn.type = 'button';
     readyBtn.title = readyOn ? 'Show everything you can make' : 'Show only what you can forge right now';
     readyBtn.setAttribute('aria-pressed', readyOn ? 'true' : 'false');
-    readyBtn.onclick = () => refilter({ show: readyOn ? 'can' : 'ready' });
+    readyBtn.onclick = () => refilter({ show: readyOn ? 'can' : 'ready', ...(st.cat === 'upgrade' ? { cat: 'all' } : {}) });
     chips.appendChild(readyBtn);
     root.appendChild(chips);
+
+    // The Upgrade tab is its own list: the pieces the hunter owns, not the pieces they could forge.
+    if (st.cat === 'upgrade') {
+      root.appendChild(upgradeView());
+      body.appendChild(root);
+      if (restoreScroll) {
+        const col = body.querySelector('.cf-listcol');
+        if (col) {
+          col.scrollTop = savedScroll;
+          revealSelected(col);
+        }
+      }
+      flushThumbs(240);
+      return;
+    }
 
     // Kind is a row of chips once a category is chosen, so the hunter is not scrolling a long dropdown.
     if (st.cat === 'armor' || st.cat === 'weapons') {
@@ -329,6 +356,125 @@ export function mountForge(body, game) {
     flushThumbs(240);
   };
 
+  /** Weapons and armor in the bag (worn or not) that take a silver or gold upgrade. */
+  function ownedUpgradeable() {
+    return GEAR.filter((g) => upgradeable(g) && pr.crafted(g.id) && !pr.storedGear?.(g.id));
+  }
+
+  function upgradeStatus(g) {
+    const n = pr.upgradeOf(g.id);
+    if (n >= MAX_UPGRADE) return { cls: 'done', label: `Fully upgraded` };
+    const block = pr.upgradeBlock(g.id);
+    if (!block) return { cls: 'ready', label: `Ready for +${n + 1}` };
+    if (block.startsWith('Needs Smithing')) return { cls: 'locked', label: block.replace('Needs ', '') };
+    return { cls: '', label: UPGRADES[n + 1].bar === 'gold_bar' ? 'Need a gold bar' : 'Need silver bars' };
+  }
+
+  function upgradeView() {
+    const main = el('div', 'cf-main');
+    const left = el('div', 'cf-listcol');
+    const rank = (g) => (pr.worn(g.id) ? 0 : 1);
+    const list = ownedUpgradeable().sort((a, b) => rank(a) - rank(b)
+      || (upgradeStatus(a).cls === 'ready' ? 0 : 1) - (upgradeStatus(b).cls === 'ready' ? 0 : 1)
+      || (a.type === b.type ? 0 : a.type === 'weapon' ? -1 : 1)
+      || a.name.localeCompare(b.name));
+    let pick = list.find((g) => g.id === st.upPick) || list[0] || null;
+    st.upPick = pick?.id || null;
+    left.appendChild(el('div', 'cf-count', esc(list.length ? `Upgrade · ${list.length} piece${list.length === 1 ? '' : 's'} you own` : 'Upgrade')));
+    const grid = el('div', 'cf-grid');
+    for (const g of list) {
+      const s = upgradeStatus(g);
+      const n = pr.upgradeOf(g.id);
+      const card = el('button', `cf-card ${s.cls}${g.id === pick?.id ? ' sel' : ''}`);
+      card.type = 'button';
+      card.title = upgradedName(g.name, n);
+      const img = el('div', 'cf-card-img');
+      img.appendChild(renderThumb(specOf(g), 96));
+      card.appendChild(img);
+      card.appendChild(el('span', 'cf-card-lvl', n ? `+${n}` : '+0'));
+      card.appendChild(el('b', null, esc(upgradedName(g.name, n))));
+      card.appendChild(el('small', null, `${esc(kindLabel(g))} · ${esc(upgradeBonusText(g, n))}${pr.worn(g.id) ? ' · Worn' : ''}`));
+      card.appendChild(el('span', 'cf-state', esc(s.label)));
+      card.onclick = () => {
+        st.upPick = g.id;
+        game.audio?.select?.();
+        paint();
+      };
+      grid.appendChild(card);
+    }
+    if (!list.length) {
+      const d = el('div', 'cf-empty');
+      d.appendChild(el('p', null, 'You have no weapons or armor to upgrade yet. Forge or find a piece, then bring silver or gold bars.'));
+      left.appendChild(d);
+    }
+    left.appendChild(grid);
+    main.appendChild(left);
+    main.appendChild(pick ? upgradeDetail(pick) : upgradeHelp());
+    return main;
+  }
+
+  function upgradeHelp() {
+    const d = el('div', 'cf-detail');
+    const info = el('div', 'cf-info');
+    info.appendChild(el('h3', null, 'Silver and gold upgrades'));
+    info.appendChild(el('p', 'cf-desc', 'Silver bars take a weapon or a piece of armor to +1 and +2, and a gold bar takes it to +3. Each step adds 0.5% crit to a weapon, or 1% evade to armor. Smelt silver and gold ore at the smithy: an ore rock above copper sometimes grows back as a silver or gold deposit.'));
+    d.appendChild(info);
+    return d;
+  }
+
+  function upgradeDetail(g) {
+    const d = el('div', 'cf-detail');
+    d.appendChild(viewer(g));
+    const info = el('div', 'cf-info');
+    const n = pr.upgradeOf(g.id);
+    const step = n < MAX_UPGRADE ? UPGRADES[n + 1] : null;
+    info.appendChild(el('h3', null, esc(upgradedName(g.name, n))));
+    const tags = el('div', 'cf-tags');
+    tags.appendChild(el('span', 'cf-pill', esc(kindLabel(g))));
+    tags.appendChild(el('span', 'cf-pill', `Upgrade +${n} of ${MAX_UPGRADE}`));
+    if (pr.worn(g.id)) tags.appendChild(el('span', 'cf-pill', g.type === 'weapon' ? 'In hand' : 'Worn'));
+    if (step) tags.appendChild(reqPill(`Smithing ${step.smith}`, pr.level('smithing') >= step.smith));
+    info.appendChild(tags);
+    info.appendChild(el('p', 'cf-desc', g.type === 'weapon'
+      ? 'Each upgrade adds 0.5% crit chance while this weapon is in hand. +1 and +2 take silver bars; +3 takes a gold bar.'
+      : 'Each upgrade adds 1% chance to evade a monster\'s blow while this piece is worn; every upgraded piece you wear adds up. +1 and +2 take silver bars; +3 takes a gold bar.'));
+    const stats = el('div', 'cf-stats');
+    stats.appendChild(el('div', null, `<small>Now</small><b>${esc(upgradeBonusText(g, n))}</b>`));
+    if (step) stats.appendChild(el('div', null, `<small>At +${step.level}</small><b>${esc(upgradeBonusText(g, step.level))}</b>`));
+    if (g.type === 'weapon') stats.appendChild(el('div', null, `<small>Damage</small><b>${esc(g.item?.dmg ?? '')}</b>`));
+    else stats.appendChild(el('div', null, `<small>Defense</small><b>+${g.def}</b>`));
+    info.appendChild(stats);
+    const acts = el('div', 'cf-acts');
+    if (step) {
+      info.appendChild(el('h4', null, `Needs for +${step.level}`));
+      const rec = el('div', 'cf-recipe');
+      rec.appendChild(goodChip(step.bar, { need: step.bars, have: pr.good(step.bar) }));
+      info.appendChild(rec);
+      const block = pr.upgradeBlock(g.id);
+      const b = button(block || `Upgrade to +${step.level}`, { go: !block, disabled: !!block });
+      b.onclick = () => {
+        if (game.stationJob || pr.upgradeBlock(g.id)) return;
+        const before = pr.level('smithing');
+        runQueue(acts, `Upgrading ${g.name} to +${step.level}`, 1, step.bars + 1, [b], () => pr.upgradeGear(g.id), (done) => {
+          if (!done) return;
+          game.audio.quest();
+          game.hud.toast(`${upgradedName(g.name, pr.upgradeOf(g.id))}: ${upgradeBonusText(g, pr.upgradeOf(g.id))}`, 2000);
+          if (pr.level('smithing') > before) game.gather?.levelUp('smithing', pr.level('smithing'));
+          const f = game._forgeSpot || game.world.forge;
+          if (f) game.fx.ring(f.x + 0.6, f.y + 0.6, f.z, step.bar === 'gold_bar' ? 0xffd34a : 0xdfe8f2, 14, 2.5, 0.09, 0.5);
+          game.refreshHud?.();
+          paint();
+        });
+      };
+      acts.appendChild(b);
+    } else {
+      acts.appendChild(button(`Fully upgraded (+${MAX_UPGRADE})`, { disabled: true }));
+    }
+    info.appendChild(acts);
+    d.appendChild(info);
+    return d;
+  }
+
   /** The list is empty because of search or filters, not because Smithing is too low. */
   function filteredDetail() {
     const d = el('div', 'cf-detail');
@@ -397,7 +543,7 @@ export function mountForge(body, game) {
     const info = el('div', 'cf-info');
     const lvl = pr.level('smithing');
     const set = SETS.find((s) => s.id === g.set);
-    info.appendChild(el('h3', null, esc(g.name)));
+    info.appendChild(el('h3', null, esc(upgradedName(g.name, pr.upgradeOf(g.id)))));
     const tags = el('div', 'cf-tags');
     tags.appendChild(el('span', 'cf-pill', esc(kindLabel(g))));
     const src = PIECES.find((p) => p.g === g);
@@ -451,6 +597,13 @@ export function mountForge(body, game) {
         paint();
       };
       acts.appendChild(b);
+      if (upgradeable(g)) {
+        const n = pr.upgradeOf(g.id);
+        acts.appendChild(button(n >= MAX_UPGRADE ? `Upgraded +${n}` : `Upgrade (+${n})`, { onClick: () => {
+          st.upPick = g.id;
+          refilter({ cat: 'upgrade', kind: 'all' });
+        } }));
+      }
     }
     info.appendChild(acts);
     d.appendChild(info);

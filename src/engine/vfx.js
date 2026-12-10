@@ -66,8 +66,8 @@ const STRIP_FRAG = `
   varying float vS; varying float vA;
   void main(){
     float c = 1.0 - abs(vS);
-    float body = pow(c, uPow);
-    float core = pow(c, 4.0) * uWhite;
+    float body = pow(clamp(c, 0.0, 1.0), uPow);
+    float core = pow(clamp(c, 0.0, 1.0), 4.0) * uWhite;
     vec3 col = mix(uCol, vec3(1.0), core);
     float a = body * vA * uGain;
     a = floor(a * 6.0 + 0.5) / 6.0;
@@ -681,7 +681,7 @@ export class VFX {
         void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
       fragmentShader: `uniform vec3 uCol; uniform float uA; uniform float uTime; uniform float uHit; varying vec3 vN; varying vec3 vV; varying vec3 vW;
         void main(){
-          float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
+          float f = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), 2.2);
           float band = step(0.82, fract(vW.y * 2.4 - uTime * 0.9)) * 0.35;
           float a = (f * 0.9 + 0.1 + band * f + uHit * 0.5) * uA;
           a = floor(a * 6.0 + 0.5) / 6.0;
@@ -773,7 +773,7 @@ export class VFX {
         void main(){
           float behind = uHead - vUv.x;
           float tail = clamp(1.0 - behind / uTail, 0.0, 1.0) * step(0.0, behind);
-          float edge = pow(vUv.y, 1.6);
+          float edge = pow(max(vUv.y, 0.0), 1.6);
           float a = tail * (0.25 + edge * 0.9) * uA;
           a = floor(a * 6.0 + 0.5) / 6.0;
           vec3 col = mix(uCol, uHot, edge * tail * 0.9);
