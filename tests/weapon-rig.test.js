@@ -151,25 +151,31 @@ function assertTrailingGreatsword(player, label) {
 }
 
 /**
- * A scythe at rest: carried in the weapon hand alone, the other hand off the haft, the haft standing nearly
- * upright, and the blade at the top reaching forward toward what the hunter faces, not hooked back.
+ * A scythe at rest: carried in the weapon hand alone round the middle of the haft, the other hand off it,
+ * the haft running forward past the hip with the blade end in front, and the blade hanging toward the
+ * ground without touching it.
  */
 function assertScytheCarry(player, label) {
   const model = player.model;
   const { torsoBounds, hand, offhand, heldSlot } = model;
   player.obj.updateMatrixWorld(true);
   assert.ok(player.ikW < 0.05, `${label}: one hand on the haft at rest (${player.ikW.toFixed(2)})`);
-  const support = heldSlot.localToWorld(new THREE.Vector3(0, 0, player.gripZ));
+  const scythe = heldSlot.children[0];
+  const held = -scythe.position.z / player.heldTipZ;
+  assert.ok(held > 0.35 && held < 0.5, `${label}: held near the middle of the haft (${held.toFixed(2)})`);
+  const support = scythe.localToWorld(new THREE.Vector3(0, 0, player.gripZ));
   const gap = support.distanceTo(offhand.getWorldPosition(new THREE.Vector3()));
   assert.ok(gap > 0.2, `${label}: the free hand is off the haft (${gap.toFixed(2)})`);
   const right = upperGrip(model, hand);
   assert.ok(!torsoBounds.containsPoint(right), `${label}: the grip is outside the body`);
   const toHunter = player.pivot.getWorldQuaternion(new THREE.Quaternion()).invert();
-  const slotRot = heldSlot.getWorldQuaternion(new THREE.Quaternion()).premultiply(toHunter);
-  const shaft = new THREE.Vector3(0, 0, 1).applyQuaternion(slotRot);
-  const blade = new THREE.Vector3(-1, 0, 0).applyQuaternion(slotRot);
-  assert.ok(shaft.y > 0.8, `${label}: the haft stands nearly upright (${shaft.y.toFixed(2)})`);
-  assert.ok(blade.z > 0.6, `${label}: the blade reaches forward (${blade.z.toFixed(2)})`);
+  const rot = scythe.getWorldQuaternion(new THREE.Quaternion()).premultiply(toHunter);
+  const shaft = new THREE.Vector3(0, 0, 1).applyQuaternion(rot);
+  const blade = new THREE.Vector3(-1, 0, 0).applyQuaternion(rot);
+  assert.ok(shaft.z > 0.8 && shaft.y < 0, `${label}: the blade end leads, a little low (${shaft.z.toFixed(2)}, ${shaft.y.toFixed(2)})`);
+  assert.ok(blade.y < -0.8, `${label}: the blade hangs toward the ground (${blade.y.toFixed(2)})`);
+  const low = new THREE.Box3().setFromObject(scythe, true).min.y - player.obj.position.y;
+  assert.ok(low > 0.03, `${label}: the blade clears the ground (${low.toFixed(2)})`);
 }
 
 function assertForwardGuard(model, label) {

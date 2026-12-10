@@ -3630,3 +3630,14 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Tests: `tests/weapon-rig.test.js` checks every scythe for the one-hand carry (support hand off, free hand away from the haft, haft upright, blade forward) and that both hands reach the haft in the swing.
 - Verification: npm test 1760/1760; npm run build ok; node server/scripts/smoke.mjs ok. Rendered in Chromium (front, side, three-quarter) at rest and mid-swing: `agent-logs/scythe-shots/`.
 - Not checked: a signed-in World 1 session with two clients; real devices.
+
+## 2026-12-10 UTC — Scythe carry: held at mid-haft, blade toward the ground
+
+- Owner: "When the [scythe] is being held with one hand it should be held closer to the middle of the handle and the [blade] should be facing down towards the ground to look more realistic like it's being carried".
+- Change (`carryScythe` in `src/entities/hunterArms.js`, slide in `Player.armRig`):
+  - The scythe slides through the fist so the hand closes at 0.42 of the haft's length (`SCYTHE_CARRY_GRIP`); for a swing it slides back to the foot of the haft in about 0.12 s.
+  - The arm is low at the weapon-hand side, the haft runs forward and a little down past the hip (direction 0.10, -0.15, 0.98 in the hunter's frame), and the blade at the front hangs toward the ground (blade direction y -0.99).
+  - All 15 scythes clear the ground at rest: lowest point 0.07 to 0.24 above the feet.
+- Tests: `tests/weapon-rig.test.js` now checks the mid-haft grip, the free hand off the haft, the blade end leading, the blade hanging down and the ground clearance for every scythe, and both hands on the haft in the swing.
+- Verification: npm test 1760/1760; npm run build ok; node server/scripts/smoke.mjs ok. Renders: `agent-logs/scythe-shots/carry-mid-haft-blade-down.png`, `swing-after-mid-carry.png`.
+- Not checked: a signed-in World 1 session with two clients; real devices; steep slopes (clearance measured on flat ground).
