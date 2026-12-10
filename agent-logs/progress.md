@@ -3721,3 +3721,19 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Cost: building one hunter takes about 180 ms in Node, up from about 140 ms (measured while the test suite was running, so rough). Built once per hunter and on gear change.
 - Not checked: a signed-in World 1 session with two clients; real devices; every one of the 60+ armour sets (five were rendered).
 - Deployment: not deployed. Branch pushed; no pull request opened.
+
+## 2026-12-10 UTC — Hunters: fuller shoulders joined to the torso, slimmer forearms
+
+- Owner: "shoulder seem a little too small and not connected realistically to the torso", "forearm seem a little too big".
+- Root cause of most of it: `splitLimb3` passed each piece's first limb row as `row0`, but a slice keeps its rows where they were in the limb, so the row was counted twice. `ARM_FORM` was read far above the arm: the whole upper arm got the shoulder-cap value (0.74, thin) and the forearm got 1 (not slimmed). `LEG_FORM` was misplaced the same way. Logged in `agent-logs/failures.md`.
+- Change:
+  - `src/entities/humanoid.js`: limb pieces pass `row0` 0, so the curves act at the rows they name.
+  - `src/entities/hunterForm.js`: `ARM_FORM` retuned (wrist 0.76, forearm 0.79–0.86, elbow 0.86, upper arm filling to 1 at the shoulder). New `ARM_FORM_ARMORED` draws arm armour in a little further. New `roundPart` option `core`: the section is fitted to the bulk of each level and fins/spikes past it are left alone, so a finned gauntlet no longer spares its whole level.
+  - `src/entities/hunterReal.js`: a deltoid under whatever is worn, the shoulder carried two voxels in toward the chest, and a torso yoke that slopes from the shoulder to the neck.
+- Tests: `tests/hunter-form.test.js` gains "the arm fills out from the wrist to a shoulder that meets the torso" (all four kits: forearm slimmer than the upper arm, full shoulder, no gap to the torso).
+- Verification:
+  - npm test 1798/1798; npm run build ok; node server/scripts/smoke.mjs ok.
+  - `torsoBounds` identical to main for 4 kits × (no armour, iron, darkcloth, tigerleather).
+  - Rendered in Chromium (vite dev): warrior, mage, paladin in iron, warrior in steel, ranger in tigerleather. Kept: `agent-logs/hunter-form-shots/arms-after-*.png`.
+- Not checked: a signed-in World 1 session with two clients; real devices; the other armour sets; swing and walk animations with the new arm shape (joints and sockets are unchanged).
+- Deployment: not deployed. Branch pushed; no pull request opened.

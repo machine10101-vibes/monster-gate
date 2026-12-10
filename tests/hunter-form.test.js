@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { VoxelModel } from '../src/engine/voxel.js';
 import { S, buildHumanoid } from '../src/entities/humanoid.js';
 import { CELL, headSolid, sculptHead } from '../src/entities/hunterHead.js';
-import { ARM_FORM, LEG_FORM, fistIsBare, roundPart, sculptFist } from '../src/entities/hunterForm.js';
+import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, fistIsBare, roundPart, sculptFist } from '../src/entities/hunterForm.js';
 import { REAL } from '../src/entities/hunterReal.js';
 
 /** Widest extent of the bare head at one height, in head voxels. */
@@ -188,4 +188,24 @@ test('the built hunter keeps its frame: joints, reach and carry bounds are those
     const f = size(m.wristR.children[0]);
     assert.ok(f.x <= 7.2 * S && f.z <= 8.2 * S, `${kit} hand ${f.x / S} x ${f.z / S}`);
   }
+});
+
+test('the arm fills out from the wrist to a shoulder that meets the torso', () => {
+  // How wide a limb piece's own mesh is, in body voxels.
+  const width = (group) => {
+    const b = new THREE.Box3().setFromObject(group.children[0]);
+    return (b.max.x - b.min.x) / S;
+  };
+  for (const kit of ['warrior', 'ranger', 'mage', 'paladin']) {
+    const h = buildHumanoid({ hd: true, style: 'real', kit, hero: true });
+    // The shaping curve is applied at the limb's own rows: the forearm is the slimmer piece, not the upper arm.
+    assert.ok(width(h.elbowR) < width(h.armR) - 0.5, `${kit}: forearm slimmer than the upper arm`);
+    assert.ok(width(h.armR) >= 7.5, `${kit}: full shoulder`);
+    // The shoulder reaches in to the torso's side, leaving no gap between them.
+    h.root.updateMatrixWorld(true);
+    const arm = new THREE.Box3().setFromObject(h.armR.children[0]);
+    const torso = new THREE.Box3().setFromObject(h.torso);
+    assert.ok(arm.min.x <= torso.max.x + 0.01 * S, `${kit}: shoulder joined to the torso`);
+  }
+  assert.ok(ARM_FORM_ARMORED.every(([, f]) => f > 0.6 && f <= 1));
 });

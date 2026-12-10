@@ -83,7 +83,10 @@ export function realTorso(T, ty, c, seed, armored) {
     if (y < 9) return [5.8 + Math.abs(y - 6) * 0.12, 3.5];
     if (y < 14) return [6 + (y - 9) * 0.16, 3.9];
     if (y < 17) return [6.7, 4];
-    if (y < 18) return [5.6, 3.8];
+    // The slope from the shoulder up to the neck, so the arms hang from a yoke and not from a flat top.
+    if (y < 18) return [6.6, 3.9];
+    if (y < 19) return [5.4, 3.5];
+    if (y < 20) return [4.2, 3.1];
     return null;
   };
   const inside = (x, z, hw, hd) => {
@@ -91,7 +94,7 @@ export function realTorso(T, ty, c, seed, armored) {
     const dz = Math.abs(z + 0.5 - 9);
     return dx <= hw && dz <= hd && !(dx > hw - 1 && dz > hd - 1);
   };
-  for (let y = hem; y < 18; y++) {
+  for (let y = hem; y < 20; y++) {
     const p = prof(y);
     if (!p) continue;
     for (let z = 2; z < 16; z++)
@@ -246,6 +249,11 @@ export function realArm(side, c, seed, armored) {
   box(4, 17, 4, 10, 26, 10, cloth);
   box(4, 16, 4, 10, 17, 10, (x, y, z) => J(shade(sleeve, 0.72), x, y, z, seed, 0.06));
   const kit = c.kit || 'warrior';
+  // The round of the shoulder under whatever is worn on it.
+  if (kit !== 'folk') {
+    box(3, 21, 3, 11, 26, 11, cloth);
+    box(4, 26, 4, 10, 27, 10, cloth);
+  }
   if (!armored && kit === 'folk') {
     // A plain sleeve to the wrist with a turned cuff, or rolled above a leather bracer.
     if (c.bracer) {
@@ -308,6 +316,15 @@ export function realArm(side, c, seed, armored) {
       for (let z = 3; z < 11; z++) set(xo, y, z, z % 3 === 1 ? J(c.metalDark, y, z, 1, seed, 0.05) : J(c.metal, y, z, 2, seed, 0.05));
       for (let x = 6; x <= xo; x++) for (const z of [3, 10]) set(x, y, z, x % 3 === 1 ? J(c.metalDark, x, y, 3, seed, 0.05) : J(c.metal, x, y, 4, seed, 0.05));
     }
+  }
+  if (kit !== 'folk') {
+    // The shoulder runs in to meet the chest: what is worn on it carries two voxels toward the body.
+    for (let y = 22; y < 28; y++)
+      for (let z = 4; z < 10; z++)
+        for (const x of [3, 2]) {
+          const from = A.get(mx(x + 1), y, z);
+          if (from && !A.has(mx(x), y, z)) A.data[A.idx(mx(x), y, z)] = from;
+        }
   }
   return A;
 }

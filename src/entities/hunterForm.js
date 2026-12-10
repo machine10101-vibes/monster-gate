@@ -24,9 +24,15 @@ function curve(points, t) {
   return points[points.length - 1][1];
 }
 
-/** How full each level of the arm is: fist, wrist, the forearm's belly, elbow, biceps, the round of the shoulder. */
-export const ARM_FORM = [[3, 1], [7, 1], [7.5, 0.84], [9, 0.9], [11.5, 1], [13, 0.96], [14.5, 0.88], [16.5, 0.92], [20, 1], [24.5, 1], [26.5, 0.94], [27.5, 0.82], [28.5, 0.66]];
+/**
+ * How full each level of the arm is: fist, wrist, forearm, then the elbow and upper arm as built, up to the round
+ * of the shoulder. The forearm is built a voxel wider than the upper arm to carry bracers and cuffs, so it is
+ * drawn in the most.
+ */
+export const ARM_FORM = [[3, 1], [6.5, 1], [7.5, 0.76], [9, 0.79], [11.5, 0.86], [14, 0.86], [17, 0.92], [20, 0.95], [23, 1], [27, 1], [28, 0.9], [29, 0.74]];
 /** The leg: foot, ankle, calf, under the knee, knee, and a thigh that fills out to the hip. */
+/** Arm armour is painted flared well past the forearm it covers, so a vambrace or gauntlet cuff is drawn in further. */
+export const ARM_FORM_ARMORED = ARM_FORM.map(([row, f]) => [row, row > 6 && row < 14.5 ? f * 0.88 : f]);
 /** The torso front to back, over body rows (0 at the belt): hips, a drawn-in waist, a full chest, the slope to the neck. */
 export const TORSO_DEPTH = [[-8, 1], [1, 1], [4.5, 0.97], [6.5, 0.86], [9, 0.9], [11.5, 1], [14, 1], [16, 0.93], [17.5, 0.9], [18.5, 1]];
 export const LEG_FORM = [[0, 1], [3.5, 1], [4.5, 0.86], [6.5, 0.88], [9.5, 1], [12, 0.98], [14, 0.9], [15.5, 0.94], [18, 0.95], [24, 1], [35, 1]];
@@ -38,9 +44,10 @@ export const LEG_FORM = [[0, 1], [3.5, 1], [4.5, 0.86], [6.5, 0.88], [9.5, 1], [
  * over coarse rows, with `row0` the coarse row of the part's first level) and, front to back only, by `depth`. A
  * voxel left on the new surface takes
  * the colour of what used to be outside it, so surface detail survives the cut.
+ * `core` fits the section to the bulk of each level, leaving fins and spikes that stand out past it untouched.
  * `power` sets how round the section is: 2 is an ellipse, higher values keep more of the box.
  */
-export function roundPart(R, { power = 3, form = null, depth = null, row0 = 0, from = 0, to = R.sy } = {}) {
+export function roundPart(R, { power = 3, form = null, depth = null, row0 = 0, from = 0, to = R.sy, core = false } = {}) {
   const { sx, sz } = R;
   const row = new Uint32Array(sx * sz);
   const keep = new Uint8Array(sx * sz);
@@ -60,6 +67,28 @@ export function roundPart(R, { power = 3, form = null, depth = null, row0 = 0, f
         if (z > z1) z1 = z;
       }
     if (x1 < 0) continue;
+    // `core`: fit the section to the bulk of the level and leave what stands out past it (a fin, a spike) alone,
+    // so one fin does not stretch the fit and spare the whole level.
+    const fullX0 = x0;
+    const fullX1 = x1;
+    const fullZ0 = z0;
+    const fullZ1 = z1;
+    if (core) {
+      const nx = new Uint16Array(sx);
+      const nz = new Uint16Array(sz);
+      let mx = 0;
+      let mz = 0;
+      for (let z = z0; z <= z1; z++)
+        for (let x = x0; x <= x1; x++)
+          if (row[x + sx * z]) {
+            if (++nx[x] > mx) mx = nx[x];
+            if (++nz[z] > mz) mz = nz[z];
+          }
+      while (nx[x0] < mx * 0.5) x0++;
+      while (nx[x1] < mx * 0.5) x1--;
+      while (nz[z0] < mz * 0.5) z0++;
+      while (nz[z1] < mz * 0.5) z1--;
+    }
     const f = form ? curve(form, row0 + (y + 0.5) / 2) : 1;
     const cx = (x0 + x1 + 1) / 2;
     const cz = (z0 + z1 + 1) / 2;
@@ -69,13 +98,14 @@ export function roundPart(R, { power = 3, form = null, depth = null, row0 = 0, f
     // A level only a few voxels across has no corners worth cutting.
     if (hx < 2 || hz < 2) continue;
     let cut = false;
-    for (let z = z0; z <= z1; z++)
-      for (let x = x0; x <= x1; x++) {
+    for (let z = fullZ0; z <= fullZ1; z++)
+      for (let x = fullX0; x <= fullX1; x++) {
         const i = x + sx * z;
         if (!row[i]) continue;
         const u = Math.abs(x + 0.5 - cx) / hx;
         const v = Math.abs(z + 0.5 - cz) / hz;
         keep[i] = 1;
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue;
         if (Math.pow(u, power) + Math.pow(v, power) <= 1) continue;
         keep[i] = 2;
         // Only a corner of the mass is cut: a voxel backed on both its inward sides. A stud or the lip of a thin
@@ -88,15 +118,15 @@ export function roundPart(R, { power = 3, form = null, depth = null, row0 = 0, f
       }
     if (!cut) continue;
     // A spared voxel left with nothing beside it once its neighbours are cut would hang in the air: it goes too.
-    for (let z = z0; z <= z1; z++)
-      for (let x = x0; x <= x1; x++) {
+    for (let z = fullZ0; z <= fullZ1; z++)
+      for (let x = fullX0; x <= fullX1; x++) {
         const i = x + sx * z;
         if (keep[i] !== 2 || !row[i]) continue;
         const held = (x > 0 && row[i - 1] && keep[i - 1]) || (x < sx - 1 && row[i + 1] && keep[i + 1]) || (z > 0 && row[i - sx] && keep[i - sx]) || (z < sz - 1 && row[i + sx] && keep[i + sx]);
         if (!held) keep[i] = 0;
       }
-    for (let z = z0; z <= z1; z++)
-      for (let x = x0; x <= x1; x++) {
+    for (let z = fullZ0; z <= fullZ1; z++)
+      for (let x = fullX0; x <= fullX1; x++) {
         const i = x + sx * z;
         if (!row[i]) continue;
         if (!keep[i]) {

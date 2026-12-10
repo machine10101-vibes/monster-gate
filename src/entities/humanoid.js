@@ -7,7 +7,7 @@ import { DARK } from '../data/darksycle.js';
 import { REAL, carryArmor, carryChest, realArm, realLeg, realTorso } from './hunterReal.js';
 import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
 import { CELL, sculptHead } from './hunterHead.js';
-import { ARM_FORM, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist } from './hunterForm.js';
+import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist } from './hunterForm.js';
 import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
 import { bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
 
@@ -98,9 +98,9 @@ function meshPart(model, ox, oy, oz, mat, hd, post) {
  * ankle). Each piece overlaps the next by a row so bent joints stay closed.
  */
 function splitLimb3(model, ox, oy, oz, mat, joint, end, hd, tipPost, form) {
-  // `form(R, row0, tip)` shapes each refined piece; `row0` is the limb row its first level came from.
-  const upper = meshPart(slice(model, joint, model.sy), ox, oy, oz, mat, hd, form && ((R) => form(R, joint, false)));
-  const mid = meshPart(slice(model, end, joint + 1), ox, joint, oz, mat, hd, form && ((R) => form(R, end, false)));
+  // `form(R, row0, tip)` shapes each refined piece. A slice keeps its rows where they were in the limb, so `row0` is 0.
+  const upper = meshPart(slice(model, joint, model.sy), ox, oy, oz, mat, hd, form && ((R) => form(R, 0, false)));
+  const mid = meshPart(slice(model, end, joint + 1), ox, joint, oz, mat, hd, form && ((R) => form(R, 0, false)));
   const tip = meshPart(slice(model, 0, end + 1), ox, end, oz, mat, hd, form || tipPost ? (R) => (form?.(R, 0, true), tipPost?.(R)) : null);
   mid.scale.set(0.975, 1, 0.975);
   tip.scale.set(0.96, 1, 0.96);
@@ -590,7 +590,7 @@ export function buildHumanoid(o = {}) {
         if (!hd) return splitLimb3(N, 6.5, armTop, 7, mat, elbowY, WRIST_Y, hd, null);
         // A bare hand is sculpted as a closed fist; a gauntlet is only rounded like the rest of the arm.
         const bare = fistIsBare(N, nSnap, side);
-        const form = (R, row0, tip) => roundPart(R, { form: ARM_FORM, row0, from: tip && bare ? WRIST_Y * 2 : 0 });
+        const form = (R, row0, tip) => roundPart(R, { form: c.armor?.arms ? ARM_FORM_ARMORED : ARM_FORM, core: !!c.armor?.arms, row0, from: tip && bare ? WRIST_Y * 2 : 0 });
         return splitLimb3(N, 6.5, armTop, 7, mat, elbowY, WRIST_Y, hd, bare ? (R) => sculptFist(R, side, c.skin) : null, form);
       }
       markGear(A, aSnap);
