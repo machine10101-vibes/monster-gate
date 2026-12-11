@@ -1707,3 +1707,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: `slice` keeps rows at their place in the limb model, so `row0` double-counted the offset. The first round was judged by eye only; no test compared forearm and upper-arm width.
 - Retry reason: the owner reported small shoulders and large forearms.
 - Outcome: fixed (`row0` 0 for limb pieces) and covered by a width test on all four kits.
+
+## 2026-12-11 UTC — Exchange crypto sales, iterations 1–4
+- **Task:** Grand Exchange crypto sales.
+- **Iteration 1 — local Postgres rebuild.** Exact error: `role "anon" already exists`. Root cause: the setup script created the role unconditionally. Retry reason: the scenarios need a fresh database. Outcome: the role line was removed; the migration was applied twice cleanly.
+- **Iteration 1 — SQL scenario.** Exact error: `market_gold` raised by `market_buy_quoted`. Root cause: the fixture character state had no gold. Retry reason: the fixture was wrong, not the SQL. Outcome: gold was added to the fixture state; passed.
+- **Iteration 2 — `coinAmount` unit test.** Exact error: expected `'1.50 KLV'`, got `'1.50'`. Root cause: the test assumed a symbol suffix; the helper returns the number only, by design. Outcome: expectation corrected.
+- **Iteration 3 — server CRO flow test.** Exact error: `cryptoOrders` undefined in the `market_mine` reply. Root cause: the per-player market rate limit (`market_busy`) refused the later request. Retry reason: test pacing, not a server bug. Outcome: the test refills the bucket between calls; 4/4 pass.
+- **Iteration 3 — WorldMarket.** Exact error: crypto requests were queued on a chain client object. Root cause: a new `this.chain` property clashed with the existing serial queue `this.chain`. Outcome: renamed to `pay`.
+- **Iteration 4 — UI check.** Exact error: none thrown. The quote showed "Price held for …" until the first one-second tick. Root cause: the countdown was only written by `setInterval`. Outcome: it is written at render too.

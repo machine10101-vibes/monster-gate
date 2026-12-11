@@ -5888,12 +5888,51 @@ class Game {
     this.applyMarket(() => this.addGold(delta));
   }
 
-  /** A listing this hunter opened just sold on World 1. */
+  /** Exchange news from World 1: a listing sold for gold or crypto, or a crypto purchase settled or closed. */
   marketNotice(msg) {
-    if (msg?.kind !== 'sold') return;
-    this.hud.toast(`${msg.name}${msg.qty > 1 ? ' x' + msg.qty : ''} sold for ${msg.price} gold. Collect ${msg.payout} at the Gilantre Exchange.`, 4200);
+    const what = msg ? `${msg.name}${msg.qty > 1 ? ' x' + msg.qty : ''}` : '';
+    if (msg?.kind === 'sold') {
+      this.hud.toast(`${what} sold for ${msg.price} gold. Collect ${msg.payout} at the Gilantre Exchange.`, 4200);
+    } else if (msg?.kind === 'crypto_sold') {
+      this.hud.toast(`${what} sold to ${msg.buyer || 'a hunter'}. ${msg.amount ? String(msg.amount).replace(/\.?0+$/, '') + ' ' : ''}${msg.symbol} was paid to your wallet.`, 5200);
+    } else if (msg?.kind === 'crypto_bought') {
+      this.deliverCryptoPurchase({ orderId: msg.orderId, itemKind: msg.itemKind, itemId: msg.itemId, qty: msg.qty, name: msg.name });
+    } else if (msg?.kind === 'crypto_unfilled') {
+      this.hud.toast(`Your ${msg.symbol} payment for ${what} arrived after the listing closed. Contact support with order ${msg.orderId}.`, 7000);
+    } else if (msg?.kind === 'crypto_expired') {
+      this.hud.toast(`Your quote for ${what} ran out before a payment arrived. Nothing was taken.`, 4200);
+    } else return;
     this.audio.select?.();
     this.exchangeRefresh?.();
+  }
+
+  /**
+   * A crypto purchase World 1 settled: the item joins the local bag once (World 1 already holds it), then the server
+   * is told it arrived. Order ids already delivered on this device are remembered, so a reload cannot add it twice.
+   */
+  deliverCryptoPurchase(o) {
+    const id = String(o?.orderId || '');
+    if (!id || !o.itemId) return;
+    const KEY = 'mg.exchange.delivered';
+    let done = [];
+    try { done = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { done = []; }
+    if (!Array.isArray(done)) done = [];
+    if (!done.includes(id)) {
+      this.marketGive(o.itemKind, o.itemId, Number(o.qty) || 1);
+      this.progress?.act?.('market-buy', 1, o.itemId);
+      done = [id, ...done].slice(0, 60);
+      try { localStorage.setItem(KEY, JSON.stringify(done)); } catch { /* private mode */ }
+      this.hud.toast(`${o.name || o.itemId}${o.qty > 1 ? ' x' + o.qty : ''} is yours. The crypto payment is confirmed.`, 4800);
+      this.audio.coin?.();
+    }
+    void this.mmo?.marketRequest?.('market_crypto_ack', { orderIds: [id] });
+  }
+
+  /** After joining World 1: hand over crypto purchases that settled while this hunter was away. */
+  async checkCryptoDeliveries() {
+    if (!this.mmo?.canCryptoMarket || !this.mmo.marketReady) return;
+    const r = await this.mmo.marketRequest('market_mine');
+    for (const o of (r?.ok && r.cryptoOrders) || []) if (o.status === 'paid' && !o.delivered) this.deliverCryptoPurchase(o);
   }
 
   openMarket(name = 'Dalla') {
