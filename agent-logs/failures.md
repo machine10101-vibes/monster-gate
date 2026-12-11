@@ -1736,3 +1736,18 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: ArrowRight moved the spot 97.5 → 97.6, then Shift+ArrowDown did nothing; document.activeElement was <body>.
 - Root cause: every nudge redraws the dashboard, which re-attaches the map element and drops its focus; the focus restore only finds elements by id, and the map had none.
 - Retry reason / outcome: the map frame has id "gm-map", and focus is restored with preventScroll. Both nudges applied (97.6, -118.8).
+
+## 2026-12-11 — Monster motion: the client pacing test measured outside the sample buffer
+- Task: more realistic monster movement (server steering + client snapshot interpolation). Iteration 1.
+- Approach: tests/server-motion.test.js pushed 15 Hz samples for 2 s and checked the even pace at t 200..500.
+- Exact error: "even pace" assertion failed. The pose stayed at the oldest kept sample, so the step size was 0 for part of the window.
+- Root cause: the buffer keeps the last 8 samples (≈530 ms). The test read times older than that. The game reads only now − 110 ms, which stays well inside the buffer.
+- Retry reason / outcome: the test reads t 1400..1700, inside the buffer. Passes; the buffer size is unchanged.
+
+## 2026-12-11 — Monster motion browser probe: clients never joined the local World 1
+- Task: same. Iteration 1 (two-client browser check).
+- Approach: the older probe pattern. It set the session token in an init script, called playAsGuest(), entered the world, then called ensureOnlineClient() with &mmo=1.
+- Exact error: no exception. ensureOnlineClient() resolved null; g.mmo was undefined; localStorage 'monster-gate-account-session' was null.
+- Root cause: playAsGuest() clears the account session (no auto sign-in), so shouldMountOnline() found no token.
+- Retry reason / outcome: the probe sets the token again after playAsGuest(). Both clients joined, and both saw the same five Harefield monsters at the same positions.
+- Second hiccup: the clients' local teleport did not move the hunters on the server, so the server kept them at spawn. The probe now sets the server player's x/z too (test-only).

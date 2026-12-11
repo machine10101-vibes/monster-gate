@@ -7,6 +7,8 @@
  */
 
 import { OVERWORLD_POSTS } from './overworld-posts.js';
+import { ROAM_SPOTS } from './roam-spots.js';
+import { roamSpotsFor } from '../src/world/roamSpots.js';
 import { cleanZone, cleanLook } from './protocol.js';
 import { gearById } from '../src/data/catalog.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
@@ -445,7 +447,20 @@ export function createMonsters() {
   for (const den of Object.values(CAS_DENS)) {
     denPosts(den).forEach((p, i) => list.push(monster(`${den.kind}_${p.type}_${i}`, p.type, p.x, p.z, casDenFloor(den, p.x, p.z), 'cave')));
   }
+  for (const m of list) withRoam(m);
   return list;
+}
+
+/**
+ * The spots round its post a monster may amble to when no hunter is near (server/roam-spots.js, sampled clear from
+ * the built world). A post without any only looks about where it stands.
+ */
+export function withRoam(m) {
+  const spots = roamSpotsFor(ROAM_SPOTS, m.id, m.homeX ?? m.x, m.homeZ ?? m.z);
+  if (!spots) return m;
+  m.roam = spots;
+  m.roamR = Math.max(...spots.map(([x, z]) => Math.hypot(x - (m.homeX ?? m.x), z - (m.homeZ ?? m.z))));
+  return m;
 }
 
 function node(id, kind, type, x, z, y, zone, respawn) {

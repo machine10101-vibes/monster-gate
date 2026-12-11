@@ -58,6 +58,7 @@ import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
 import { CEILING_DENS, CEILING_SPIKES, ceilingCooldown, ceilingOf, inCeilingChamber, packVolley, rollVolley, spikeImpactAt, underSpike } from '../src/data/ceilingSpikes.js';
 import { casDenCell, casDenStep } from '../src/data/casindoraDens.js';
+import { FACE_TO_STRIKE, angDiff, brake, idleStep, motionProfile, noticing, spaceApart, steer, turnToward } from './monsterMotion.js';
 
 /** An armor guard is claimed this soon after the blow that fired it (claimGuard), and no more are banked than this. */
 const GUARD_CLAIM_MS = 1500;
@@ -1976,6 +1977,8 @@ export class World {
 
   /** Keep shared monsters alive when their controlling browser pauses or closes. */
   tickUncontrolledMonsters(t) {
+    // Monsters on the move this tick, spaced apart once all have stepped (server/monsterMotion.js).
+    const moving = [];
     for (const monster of this.monsters) {
       if (monster.dead || monster.hp <= 0) continue;
       const controller = this.players.get(monster.controllerId);
@@ -1997,7 +2000,7 @@ export class World {
       const target = [...this.players.values()]
         .filter((player) => !player.gone && player.hp > 0 && inAoi(player, monster, monster.aggro || 12))
         .sort((a, b) => Math.hypot(a.x - monster.x, a.z - monster.z) - Math.hypot(b.x - monster.x, b.z - monster.z))[0];
-      const previous = { x: monster.x, z: monster.z, state: monster.state, hp: monster.hp };
+      const previous = { x: monster.x, z: monster.z, state: monster.state, hp: monster.hp, yaw: monster.yaw || 0 };
       const dx = target ? target.x - monster.x : (monster.homeX ?? monster.x) - monster.x;
       const dz = target ? target.z - monster.z : (monster.homeZ ?? monster.z) - monster.z;
       const distance = Math.hypot(dx, dz);
@@ -2005,52 +2008,62 @@ export class World {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
         if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
+        monster.mv = 0;
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'giantbudgedragon') {
         this.tickGiantBudge(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'varkarn') {
         this.tickVarkarn(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'morrowgaunt') {
         this.tickMorrowgaunt(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'bellwarden') {
         this.tickBellwarden(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.hp !== previous.hp || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'velthra') {
         this.tickVelthra(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'skyrend') {
         this.tickSkyrend(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'quagmaw') {
         this.tickQuagmaw(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       if (monster.type === 'grimthresh') {
         this.tickGrimthresh(monster, target, distance, dx, dz, dt, t);
-        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || monster.yaw !== previous.yaw || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       // Grandiose bites from the water: his jaws reach far past his body's centre, and he never leaves his pool.
       const swimmer = monster.type === 'grandiose';
       const reach = swimmer ? TIDE_DEN.biteReach + 2.6 * TIDE_DEN.scale : 2.5;
+      const motion = motionProfile(monster);
+      const toTarget = target ? Math.atan2(dx, dz) : monster.yaw || 0;
+      // A step lands in the pool for Grandiose, inside its leash for the rest, and on a den's floor; else it stops.
+      const tryStep = (next) => {
+        if (!next) return;
+        const inside = swimmer ? inGrandiosePool(next.x, next.z) : Math.hypot(next.x - (monster.homeX ?? next.x), next.z - (monster.homeZ ?? next.z)) <= 36;
+        if (inside && (stepInstanceMonster(monster, next.x, next.z) || stepInstanceMonster(monster, next.x, monster.z) || stepInstanceMonster(monster, monster.x, next.z))) return;
+        monster.mv = 0;
+      };
       if (monster.state === 'windup' && t >= (monster.attackAt || 0)) {
         monster.state = 'attack';
         monster.recoverAt = t + 350;
@@ -2063,25 +2076,38 @@ export class World {
       } else if (monster.state === 'recover' && t >= (monster.recoverAt || 0)) {
         monster.state = target ? 'chase' : 'idle';
       } else if (!['windup', 'attack', 'recover'].includes(monster.state)) {
-        if (target && distance <= reach) {
-          monster.state = 'windup';
-          monster.attackAt = t + 550;
-        } else if (distance > (target ? reach : 0.5)) {
-          monster.state = target ? 'chase' : 'idle';
+        if (target && noticing(monster, target, t)) {
+          // It has just heard or seen the hunter: it stops and turns to look before it comes on.
+          monster.state = 'idle';
+          brake(monster, dt);
+          turnToward(monster, toTarget, motion.turn * 0.8, dt);
+        } else if (target && distance <= reach) {
+          brake(monster, dt);
+          // It squares up to the hunter before it strikes.
+          if (turnToward(monster, toTarget, motion.turn, dt) <= FACE_TO_STRIKE) {
+            monster.state = 'windup';
+            monster.attackAt = t + 550;
+            monster.mv = 0;
+          } else monster.state = 'chase';
+        } else if (target) {
+          monster.state = 'chase';
           const slowed = t < (monster.slowUntil || 0) ? (monster.slowMul || 1) : 1;
-          const step = Math.min((monster.speed || 2.8) * slowed * dt, distance - (target ? reach - 0.2 : 0));
-          const x = monster.x + dx / distance * step;
-          const z = monster.z + dz / distance * step;
-          if (swimmer ? inGrandiosePool(x, z) : Math.hypot(x - (monster.homeX ?? x), z - (monster.homeZ ?? z)) <= 36) {
-            if (!stepInstanceMonster(monster, x, z)) {
-              if (!stepInstanceMonster(monster, x, monster.z)) stepInstanceMonster(monster, monster.x, z);
-            }
-          }
-        } else monster.state = 'idle';
+          tryStep(steer(monster, target.x, target.z, { maxSpeed: motion.speed * slowed, stop: reach - 0.2 }, dt));
+        } else {
+          noticing(monster, null, t);
+          monster.state = 'idle';
+          tryStep(idleStep(monster, t, dt));
+        }
+      } else if (target) {
+        // Winding up, striking or getting its breath back, it still turns after its hunter, more slowly.
+        turnToward(monster, toTarget, motion.turn * (monster.state === 'windup' ? 0.6 : 0.3), dt);
       }
-      if (target) monster.yaw = Math.atan2(dx, dz);
-      if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+      if ((monster.mv || 0) > 0.05 && monster.zone !== 'cave') moving.push(monster);
+      if (monster.x !== previous.x || monster.z !== previous.z || monster.state !== previous.state || Math.abs(angDiff(previous.yaw, monster.yaw || 0)) > 0.01 || oldControllerId) this.dirtyMonsters.add(monster.id);
     }
+    const before = new Map(moving.map((m) => [m, m.x + ',' + m.z]));
+    spaceApart(moving, this.tickMs / 1000, (m, x, z) => (m.type === 'grandiose' ? inGrandiosePool(x, z) : Math.hypot(x - (m.homeX ?? x), z - (m.homeZ ?? z)) <= 36));
+    for (const [m, at] of before) if (m.x + ',' + m.z !== at) this.dirtyMonsters.add(m.id);
   }
 
   /**
@@ -2310,18 +2336,21 @@ export class World {
     const gz = inNest ? target.z : homeZ;
     const gd = Math.hypot(gx - monster.x, gz - monster.z);
     const stop = inNest ? 3 : 0.5;
+    // It turns, gathers speed and brakes the way the other monsters do (server/monsterMotion.js).
+    const motion = motionProfile({ ...monster, speed: monster.speed || kit.speed });
     if (gd > stop) {
       monster.state = target ? 'chase' : 'idle';
       const slowed = t < (monster.slowUntil || 0) ? (monster.slowMul || 1) : 1;
-      const step = Math.min((monster.speed || kit.speed) * slowed * dt, gd - stop);
-      const x = monster.x + (gx - monster.x) / gd * step;
-      const z = monster.z + (gz - monster.z) / gd * step;
-      if (Math.hypot(x - homeX, z - homeZ) <= kit.ring.r - 2) {
-        monster.x = x;
-        monster.z = z;
-      }
-    } else monster.state = target ? 'chase' : 'idle';
-    if (target) monster.yaw = Math.atan2(dx, dz);
+      const next = steer(monster, gx, gz, { maxSpeed: motion.speed * slowed, stop }, dt);
+      if (next && Math.hypot(next.x - homeX, next.z - homeZ) <= kit.ring.r - 2) {
+        monster.x = next.x;
+        monster.z = next.z;
+      } else if (next) monster.mv = 0;
+    } else {
+      monster.state = target ? 'chase' : 'idle';
+      brake(monster, dt);
+    }
+    if (target && gd <= stop) turnToward(monster, Math.atan2(dx, dz), motion.turn, dt);
   }
 
   /**
