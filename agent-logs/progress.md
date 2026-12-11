@@ -3820,3 +3820,17 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - den floors read correctly: The Antlered Barrow 2.1 against post y 2.
 - Tests: tests/admin-spawn-precision.test.js (5). npm test: 1826 of 1826 passed. npx vite build: ok. node server/scripts/smoke.mjs: ok.
 - Not merged or published yet: waiting for the owner.
+
+## 2026-12-11 — Character select: hunters carry two-handed axes (and scythes, staffs) as they do in the world
+- Owner report: on the character screen, warriors still held the axe the old way (fist at the foot of the haft, raised), while in game it was fixed.
+- Cause: the camp lineup (src/world/camp.js CampFigure) poses hunters with its own idle pose and never called the in-game carry (player.js carryAxe / carryScythe / carryStaff, PR #564).
+- Fix:
+  - new `campCarry(held)` picks the carry, using the same test as player.js (staff, scythe, or a two-handed 'heavy' axe that is not a pickaxe);
+  - setDrawn slides the weapon through the fist by AXE_CARRY_GRIP / SCYTHE_CARRY_GRIP / STAFF_CARRY_GRIP, and stands a head that spreads along X on its edge (the player's heldWideX);
+  - update() applies the same carry pose after the idle pose.
+- Verified in the browser at the character-select camp, with the selected hunter turned side-on:
+  - before: the Woodcutter Axe was held at its foot, raised;
+  - after: the Woodcutter Axe and Frostking's Greataxe are held one-handed at mid-haft, head forward, blade upright; the scythe is carried forward.
+  - Shots: agent-logs/axe-shots/camp-*.png.
+- Tests: tests/camp-carry.test.js. npm test: 1827 of 1827 passed. npx vite build: ok. node server/scripts/smoke.mjs: ok.
+- Not merged or published yet: waiting for the owner, together with the admin spawn map work (36dd29f1).
