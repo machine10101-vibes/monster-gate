@@ -173,6 +173,7 @@ import './landing/portal.css';
 import './landing/showcase.css';
 import { Showcase } from './landing/showcase.js';
 import { trackVisit } from './site/visit.js';
+import { FREE_CAM, clampFreePitch, freeCameraPose, readCameraMode, writeCameraMode, zoomFreeDist } from './engine/cameraMode.js';
 
 // Keep a ?ref= referral code from a shared link before anything else rewrites the address bar.
 captureReferralFromUrl();
@@ -455,7 +456,13 @@ class Game {
     this.staffRole = '';
     this.saveAcc = 0;
     this.accountWatch = false;
-    this.cam = { yaw: Math.PI * 0.08, targetYaw: Math.PI * 0.08, pitch: 0.92, dist: 20, targetDist: 20, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+    this.cam = {
+      yaw: Math.PI * 0.08, targetYaw: Math.PI * 0.08, pitch: 0.92, dist: 20, targetDist: 20, pos: new THREE.Vector3(), look: new THREE.Vector3(),
+      // The free orbit camera (Options -> Controls -> Camera): its own distance and tilt; the yaw is shared.
+      freeDist: FREE_CAM.defaultDist, targetFreeDist: FREE_CAM.defaultDist, freePitch: FREE_CAM.defaultPitch, targetFreePitch: FREE_CAM.defaultPitch,
+    };
+    this.cameraMode = readCameraMode();
+    this.camFirstPerson = false;
     this.uiBlocking = false;
 
     if (!this.initRenderer()) {
@@ -6365,10 +6372,15 @@ class Game {
     inp.rotateDelta = 0;
     if (inp.take('rotateR')) this.cam.targetYaw += Math.PI / 4;
     if (inp.take('rotateL')) this.cam.targetYaw -= Math.PI / 4;
-    if (inp.zoomDelta) {
+    if (this.cameraMode === 'free') {
+      this.cam.targetFreePitch = clampFreePitch(this.cam.targetFreePitch + inp.pitchDelta);
+      if (inp.zoomDelta) this.cam.targetFreeDist = zoomFreeDist(this.cam.targetFreeDist, inp.zoomDelta);
+      inp.zoomDelta = 0;
+    } else if (inp.zoomDelta) {
       this.cam.targetDist = clamp(this.cam.targetDist + inp.zoomDelta * 1.6, 8, 52);
       inp.zoomDelta = 0;
     }
+    inp.pitchDelta = 0;
 
     const blocked = this.uiBlocking;
     this.aimAtMouse();
@@ -6405,10 +6417,61 @@ class Game {
     this.cam.look.set(P.x, P.y + 1.3, P.z);
     this.cam.yaw = this.cam.targetYaw;
     this.cam.dist = this.cam.targetDist;
+    this.cam.freeDist = this.cam.targetFreeDist;
+    this.cam.freePitch = this.cam.targetFreePitch;
     this.positionCamera(0);
   }
 
+  /** Classic (the original follow camera) or free (third-person orbit, zooming in to first person). */
+  setCameraMode(mode) {
+    this.cameraMode = writeCameraMode(mode);
+    if (this.input) this.input.freeCam = this.cameraMode === 'free';
+    this.cam.targetFreeDist = this.cam.freeDist = FREE_CAM.defaultDist;
+    this.cam.targetFreePitch = this.cam.freePitch = FREE_CAM.defaultPitch;
+    this.showOwnModel(true);
+    return this.cameraMode;
+  }
+
+  /** In first person the hunter's own body is not drawn (on this screen only). */
+  showOwnModel(on) {
+    this.camFirstPerson = !on;
+    const root = this.player?.model?.root;
+    if (root && root.visible !== on) root.visible = on;
+  }
+
+  positionFreeCamera(dt) {
+    const c = this.cam;
+    const P = this.player.pos;
+    const k = (rate) => (dt === 0 ? 1 : Math.min(1, dt * rate));
+    c.yaw += (c.targetYaw - c.yaw) * k(12);
+    c.freePitch += (c.targetFreePitch - c.freePitch) * k(12);
+    c.freeDist += (c.targetFreeDist - c.freeDist) * k(9);
+    // Arrive at first person exactly rather than easing past the eyes.
+    if (c.targetFreeDist <= FREE_CAM.firstPerson && c.freeDist < 1.4) c.freeDist = c.targetFreeDist;
+    const pose = freeCameraPose(P, c.yaw, c.freePitch, c.freeDist, (x, z) => this.world.heightAt(x, z));
+    let { x, y, z } = pose.position;
+    if (!pose.firstPerson) {
+      if (this.world.realm === 'cave' && y < 8.2) y = 8.2;
+      if (this.world.realm === 'rift' && y < 6.4) y = 6.4;
+    }
+    c.look.set(pose.target.x, pose.target.y, pose.target.z);
+    this.camera.position.set(x, y, z);
+    if (this.shakeAmt > 0.001) {
+      const s = this.shakeAmt * (pose.firstPerson ? 0.35 : 1);
+      this.camera.position.x += (Math.random() - 0.5) * s * 0.9;
+      this.camera.position.y += (Math.random() - 0.5) * s * 0.9;
+      this.camera.position.z += (Math.random() - 0.5) * s * 0.9;
+      this.shakeAmt *= Math.max(0, 1 - dt * 9);
+    }
+    this.punchAmt = 0;
+    this.showOwnModel(!pose.firstPerson);
+    this.camera.lookAt(c.look);
+    this.camera.updateMatrixWorld();
+  }
+
   positionCamera(dt) {
+    // Only the free camera's first person hides the hunter's body; every other view shows it.
+    if (this.camFirstPerson) this.showOwnModel(true);
     // At sea: the crossing stands the camera round the ship (src/world/voyageStage.js).
     if (this.voyage?.stage) {
       this.voyage.stage.frame(dt, this.camera, this.voyage.progress());
@@ -6425,6 +6488,10 @@ class Game {
     }
     if (!this.started && this.world && this.world.realm === 'over') {
       this.titleFlyover(dt);
+      return;
+    }
+    if (this.cameraMode === 'free' && this.player) {
+      this.positionFreeCamera(dt);
       return;
     }
     const c = this.cam;
@@ -6476,7 +6543,7 @@ class Game {
   }
 
   updateHideUniforms() {
-    if (this.charSelect?.active) {
+    if (this.charSelect?.active || this.camFirstPerson) {
       hideUniforms.uPlayerScreen.value.set(-9999, -9999);
       hideUniforms.uPlayerDepth.value = 0;
       return;

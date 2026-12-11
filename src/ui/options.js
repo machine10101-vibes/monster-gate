@@ -8,6 +8,7 @@
  */
 import { QUALITIES } from '../engine/quality.js';
 import { writeStrafeSetting, writeTabCamera } from '../engine/input.js';
+import { CAMERA_MODES } from '../engine/cameraMode.js';
 import {
   BIND_ACTIONS, RESERVED_CODES, assignKey, bindAction, cloneBindings, defaultBindings, keyLabel, unbindKey, writeBindings,
 } from '../engine/keybinds.js';
@@ -184,10 +185,17 @@ const PAGES = [
   {
     tab: 'game', group: 'Gameplay', id: 'controls', title: 'Controls',
     rows: ({ game }) => [
+      {
+        label: 'Camera',
+        note: game.input?.touch
+          ? 'Free orbit: swipe to turn and tilt, pinch to zoom; zoom all the way in for first person.'
+          : 'Free orbit: right-drag or middle-drag to turn and tilt, wheel to zoom; zoom all the way in for first person.',
+        control: choice('gfx-switch set-camera', CAMERA_MODES.map((m) => ({ id: m.id, label: m.label, className: 'gfx-opt cam-opt' })), game.cameraMode || 'classic', (id) => game.setCameraMode?.(id)),
+      },
       { label: 'Strafing', note: 'Move left and right without turning.', control: checkbox('set-strafe', game.input.strafe, (on) => { game.input.strafe = writeStrafeSetting(on); }) },
       { label: 'Tab camera rotation (R)', note: 'Tab turns the camera like R.', control: checkbox('set-tab-camera', game.input.tabCamera, (on) => { game.input.tabCamera = writeTabCamera(on); }) },
     ],
-    defaults: ({ game }) => { game.input.strafe = writeStrafeSetting(false); game.input.tabCamera = writeTabCamera(true); },
+    defaults: ({ game }) => { game.setCameraMode?.('classic'); game.input.strafe = writeStrafeSetting(false); game.input.tabCamera = writeTabCamera(true); },
   },
   {
     tab: 'game', group: 'Gameplay', id: 'interface', title: 'Interface',

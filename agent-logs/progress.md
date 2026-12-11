@@ -3776,3 +3776,20 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Tests: weapon-rig adds assertAxeCarry (mid-haft, free hand off, head leads, blade upright, clear of the ground; both hands on the haft and slid back in the swing).
 - npm test: 1814 of 1814 passed. npx vite build: ok. node server/scripts/smoke.mjs: ok. Browser shots: agent-logs/axe-shots/.
 - Shipped: PR #564 merged as 20938bb2. PR checks passed: test-and-build, verify and verify-xp-persistence. After the merge, "Build and publish GitHub Pages" and "World 1 production verification" both succeeded.
+
+## 2026-12-11 — Optional free orbit camera (third person, zoom to first person), toggled in Options → Controls
+- New `src/engine/cameraMode.js`: the camera modes are Classic (the existing camera, first option and default) and Free orbit (second). The choice is saved in localStorage `mg-camera-mode`. Pure helpers: zoomFreeDist (distance 0 to 40, steps scale with distance, snaps into first person), clampFreePitch (-0.6 to 1.4 rad), freeClearDist and freeCameraPose (orbit round the head; slides in along the ground instead of sinking; first person at the eyes).
+- main.js: `setCameraMode`; `positionFreeCamera` (yaw shared with classic, own distance and tilt, cave/rift height floors kept in third person). In first person the hunter's own body is hidden on this screen only (`showOwnModel`), and the hide-around-hunter shader is off. Classic is unchanged.
+- input.js, free mode only:
+  - mouse: middle-drag and right-drag turn and tilt. A right click that doesn't drag still loots or evades, on release.
+  - touch: a one-finger swipe turns and tilts; a two-finger pinch zooms.
+  - keyboard: Ctrl+Arrow keys turn and tilt.
+- Options → Controls → Camera: Classic / Free orbit (a gfx-switch choice); Defaults sets Classic.
+- The camera is each player's own view; no world state changes, so all players still see the same world.
+- Verified in the browser (agent-logs/camera-shots/):
+  - Options shows Classic* / Free orbit, and picking Free saves 'free'.
+  - Right-drag changed yaw (+1.2) and pitch (0.38 → -0.10) with no roll; a plain right click rolled.
+  - Wheel goes out to 40 and in to 0: first person with the body hidden.
+  - Switching back to Classic restores the body.
+  - Touch, in a phone viewport: a swipe changes yaw and pitch; pinch apart zooms 10 → 3.8, pinch together → 14.8, with yaw unchanged while pinching.
+- Tests: tests/camera-mode.test.js (7). npm test: 1821 of 1821 passed. npx vite build: ok. smoke: ok.
