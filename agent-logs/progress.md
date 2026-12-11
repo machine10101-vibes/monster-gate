@@ -3834,3 +3834,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Shots: agent-logs/axe-shots/camp-*.png.
 - Tests: tests/camp-carry.test.js. npm test: 1827 of 1827 passed. npx vite build: ok. node server/scripts/smoke.mjs: ok.
 - Not merged or published yet: waiting for the owner, together with the admin spawn map work (36dd29f1).
+
+## 2026-12-11 — Shipped: admin spawn map precision + character-select axe carry (PR #566)
+- PR #566 merged as b4e25c02. PR checks test-and-build and verify passed. verify-xp-persistence did not run for this PR; it appears to run only when persistence files change, and none changed.
+- After the merge, "Build and publish GitHub Pages" and "World 1 production verification" both succeeded.
+- gh-pages: a382126d Publish Monster Gate b4e25c027858112426c2058c8459b261925ef9d7
