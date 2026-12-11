@@ -3760,3 +3760,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Main (9d427b9d) and gh-pages (published 9d427b9d) both hold the latest hunter body update, #561 (afa1cb5c): sculpted head, fists, rounded limbs, fuller shoulders, slimmer forearms. The #561 branch has no content diff against main, and no other remote branch changes humanoid/hunterReal/hunterForm/hunterHead.
 - In-game render probe (/play/?debug=1, fresh warrior, quality high and low): the player is built with hero:true, style 'real', hd. 125,748 tris at both qualities. It matches the #561 "arms-after" look. Shot: agent-logs/hunter-form-shots/ingame-main-9d427b9d.png.
 - No service worker in the repo. No code change made. Asked the owner to hard-refresh and to say which update they mean, if it is newer than #561.
+
+## 2026-12-11 — Character select on phones showed the old blocky hunter
+- Root cause: `Camp.setLineup` built lineup figures with `hd = !this.phone`. On touch devices or low quality, the hunters were drawn without the hd pass, so no sculpted head, fists or rounded limbs (sculpting needs hd). The world draws every hunter hd, so players saw two different models.
+- Fix: lineup figures are always hd (src/world/camp.js).
+- Cost measured in Node: about 170 ms per hd figure build vs 82 ms non-hd. About 125.7k triangles per figure, the same as in the world.
+- Verified with a phone probe (412x820, touch, low quality): camp.phone=true and all 3 lineup figures hd at 125,748 tris. Shot: agent-logs/hunter-form-shots/camp-phone-after.png.
+- npm test: 0 failed. npx vite build: ok. node server/scripts/smoke.mjs: ok.

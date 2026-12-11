@@ -787,8 +787,8 @@ export class CampStage {
     for (const e of entries) {
       let f = this.figures.get(e.char.id);
       if (!f) {
-        // Phones keep the lineup light; the hunter being made is always shown in full detail.
-        f = new CampFigure(e.char.id, e.char.look, e.info.armor, e.info.held, !this.phone, e.info.classId);
+        // Every hunter is shown on the realistic hd body on every device: the same model the world draws them with.
+        f = new CampFigure(e.char.id, e.char.look, e.info.armor, e.info.held, true, e.info.classId);
         this.group.add(f.obj);
         this.figures.set(e.char.id, f);
         fresh.push(f);
