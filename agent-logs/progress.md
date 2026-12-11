@@ -3775,3 +3775,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Remote hunters use the same Player rig, so every player sees the same carry.
 - Tests: weapon-rig adds assertAxeCarry (mid-haft, free hand off, head leads, blade upright, clear of the ground; both hands on the haft and slid back in the swing).
 - npm test: 1814 of 1814 passed. npx vite build: ok. node server/scripts/smoke.mjs: ok. Browser shots: agent-logs/axe-shots/.
+- Shipped: PR #564 merged as 20938bb2. PR checks passed: test-and-build, verify and verify-xp-persistence. After the merge, "Build and publish GitHub Pages" and "World 1 production verification" both succeeded.
