@@ -350,6 +350,40 @@ export function carryScythe(model, sway, weight) {
   }
 }
 
+/** Where the fist closes on a carried two-handed axe's haft, as a share of the haft's length from its foot. */
+export const AXE_CARRY_GRIP = 0.45;
+
+/**
+ * Carry a two-handed axe in the weapon hand alone, as the scythe is carried: the arm low at the weapon-hand
+ * side, the fist about halfway down the haft (the player slides the axe through the hand, AXE_CARRY_GRIP),
+ * the haft running forward and a little down past the hip with the head in front, and the blade standing
+ * upright (`roll` turns a head that spreads along the model's X instead of its Y onto its edge). The other hand is free; it joins the haft for a swing.
+ * `weight` eases the carry in from the keyed pose after a draw or a swing.
+ */
+export function carryAxe(model, roll, sway, weight) {
+  if (weight < 0.005) return;
+  const { armR, elbowR, hand, upper, heldSlot, torsoBounds } = model;
+  const wristR = hand.parent;
+  CARRY_SHAFT.set(0.1, -0.12, 0.98).normalize();
+  CARRY_SIDE.set(1, 0, 0).projectOnPlane(CARRY_SHAFT).normalize();
+  SHAFT_ROT.setFromRotationMatrix(CARRY_BASIS.makeBasis(CARRY_SIDE, TRAIL_FACE.crossVectors(CARRY_SHAFT, CARRY_SIDE), CARRY_SHAFT))
+    .multiply(HAND_ROT.setFromAxisAngle(LOCAL_FORWARD, roll));
+  GRIP_TARGET.set(Math.max(0.27, torsoBounds.max.x + 0.11), 0.07 + sway, torsoBounds.max.z - 0.02);
+  limitReach(GRIP_TARGET, armR.position, (Math.abs(elbowR.position.y) + armGripOffset(hand).length()) * 0.96);
+  TRAIL_ARM.copy(armR.quaternion);
+  TRAIL_WRIST.copy(wristR.quaternion);
+  TRAIL_SLOT.copy(heldSlot.quaternion);
+  const elbowFrom = elbowR.rotation.x;
+  seatFist(upper, armR, elbowR, hand, GRIP_TARGET, CARRY_SHAFT, 1);
+  mountWeaponRotation(upper, hand, heldSlot);
+  if (weight < 0.995) {
+    armR.quaternion.copy(TRAIL_ARM.slerp(armR.quaternion, weight));
+    wristR.quaternion.copy(TRAIL_WRIST.slerp(wristR.quaternion, weight));
+    elbowR.rotation.x = lerp(elbowFrom, elbowR.rotation.x, weight);
+    heldSlot.quaternion.copy(TRAIL_SLOT.slerp(heldSlot.quaternion, weight));
+  }
+}
+
 /**
  * Where along a staff the staff hand holds it, as a share of the length from its foot: near the middle while
  * it is carried, lower down (the head well clear of the hands) while a spell is worked through it.

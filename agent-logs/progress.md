@@ -3767,3 +3767,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Cost measured in Node: about 170 ms per hd figure build vs 82 ms non-hd. About 125.7k triangles per figure, the same as in the world.
 - Verified with a phone probe (412x820, touch, low quality): camp.phone=true and all 3 lineup figures hd at 125,748 tris. Shot: agent-logs/hunter-form-shots/camp-phone-after.png.
 - npm test: 0 failed. npx vite build: ok. node server/scripts/smoke.mjs: ok.
+
+## 2026-12-11 — Remove the old portal ring behind the sign-in card; carry two-handed axes one-handed at mid-haft
+- Ring: /play's #title still mounted the old landing portal (poster plus canvas ring, #landing-portal) behind the Play / Create account card. Removed the markup from play/index.html and the bootLandingPortal() call from main.js; portal.css stays because it also styles the title text. tests/landing-portal.test.js now asserts the portal is gone. Phone check (412x860): no #landing-portal and no ring (agent-logs/axe-shots/signin-no-ring-phone.png).
+- Axe: new carryAxe (hunterArms.js), used when the held weapon is a two-handed axe ('heavy' family, combo style 'axe', not a pickaxe): Woodcutter Axe and Frostking's Greataxe. Same treatment as the scythe and staff: one fist about halfway down the haft (AXE_CARRY_GRIP 0.45 of the haft from its foot), head forward, blade upright, the free hand off the haft. Both hands return to the foot of the haft for swings. The Frostking's head spreads along X, so the carry rolls it upright from the model's shape (heldWideX), not from gripRoll. Iteration note: adding the roll on top of gripRoll cancelled the Frostking axe's own -90° edge roll (test "blade stands upright (0.01)"), so the roll now comes from the model's shape alone.
+- Remote hunters use the same Player rig, so every player sees the same carry.
+- Tests: weapon-rig adds assertAxeCarry (mid-haft, free hand off, head leads, blade upright, clear of the ground; both hands on the haft and slid back in the swing).
+- npm test: 1814 of 1814 passed. npx vite build: ok. node server/scripts/smoke.mjs: ok. Browser shots: agent-logs/axe-shots/.

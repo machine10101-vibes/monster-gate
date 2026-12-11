@@ -17,6 +17,7 @@ test('back carry and wrist grips stay aligned across the weapon catalog', () => 
   const trailed = new Set();
   const scythes = new Set();
   const staves = new Set();
+  const axes = new Set();
   const catalog = GEAR.filter(gear => gear.type === 'weapon' && gear.item);
   const hotbar = ITEMS.filter(item => ['melee', 'ranged'].includes(item.kind))
     .map(item => ({ held: item.held, item }));
@@ -62,6 +63,9 @@ test('back carry and wrist grips stay aligned across the weapon catalog', () => 
     } else if (family === 'staff') {
       assertStaffCarry(player, held);
       staves.add(held);
+    } else if (family === 'heavy' && comboStyle({}, held) === 'axe' && !/pick/.test(held)) {
+      assertAxeCarry(player, held);
+      axes.add(held);
     } else if (SUPPORT_FAMILIES.has(family) && !spear) assertForwardGuard(m, held);
     assert.equal(m.hand.parent, m.wristR);
     assert.equal(m.offhand.parent, m.wristL);
@@ -95,10 +99,15 @@ test('back carry and wrist grips stay aligned across the weapon catalog', () => 
       }
     }
     // The second hand comes onto a scythe's haft for the swing.
+    if (axes.has(held)) {
+      assert.ok(swingIk > 0.9, `${held}: both hands on the haft in the swing (${swingIk.toFixed(2)})`);
+      assert.ok(Math.abs(m.heldSlot.children[0].position.z) < 0.05, `${held}: the hands go back to the foot of the haft for the swing`);
+    }
     if (family === 'scythe') assert.ok(swingIk > 0.9, `${held}: both hands on the haft in the swing (${swingIk.toFixed(2)})`);
   }
   assert.ok(carried.size > 100);
   assert.ok(scythes.size >= 15, `every scythe is carried in one hand (${scythes.size})`);
+  for (const held of ['axe', 'yetikingaxe']) assert.ok(axes.has(held), `${held} is carried in one hand`);
   assert.ok(staves.size >= 15, `every staff is carried in one hand (${staves.size})`);
   assert.ok(trailed.size >= 30, `every greatsword trails (${trailed.size})`);
   for (const held of ['irongreatsword', 'budgegreatsword', 'darkgreatsword', 'ninegates']) assert.ok(trailed.has(held), held);
@@ -160,6 +169,33 @@ function assertTrailingGreatsword(player, label) {
  * the haft running forward past the hip with the blade end in front, and the blade hanging toward the
  * ground without touching it.
  */
+/**
+ * A two-handed axe at rest: carried in the weapon hand alone about halfway down the haft, the other hand off
+ * it, the haft running forward past the hip with the head in front, the blade upright, clear of the ground.
+ */
+function assertAxeCarry(player, label) {
+  const model = player.model;
+  const { torsoBounds, hand, offhand } = model;
+  player.obj.updateMatrixWorld(true);
+  assert.ok(player.ikW < 0.05, `${label}: one hand on the haft at rest (${player.ikW.toFixed(2)})`);
+  const axe = model.heldSlot.children[0];
+  const foot = player.heldFootZ;
+  const held = (-axe.position.z - foot) / (player.heldTipZ - foot);
+  assert.ok(held > 0.38 && held < 0.55, `${label}: held about halfway down the haft (${held.toFixed(2)})`);
+  const support = axe.localToWorld(new THREE.Vector3(0, 0, player.gripZ));
+  const gap = support.distanceTo(offhand.getWorldPosition(new THREE.Vector3()));
+  assert.ok(gap > 0.2, `${label}: the free hand is off the haft (${gap.toFixed(2)})`);
+  assert.ok(!torsoBounds.containsPoint(upperGrip(model, hand)), `${label}: the grip is outside the body`);
+  const toHunter = player.pivot.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const rot = axe.getWorldQuaternion(new THREE.Quaternion()).premultiply(toHunter);
+  const shaft = new THREE.Vector3(0, 0, 1).applyQuaternion(rot);
+  const blade = (player.heldWideX ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).applyQuaternion(rot);
+  assert.ok(shaft.z > 0.8, `${label}: the head leads (${shaft.z.toFixed(2)})`);
+  assert.ok(Math.abs(blade.y) > 0.8, `${label}: the blade stands upright (${blade.y.toFixed(2)})`);
+  const low = new THREE.Box3().setFromObject(axe, true).min.y - player.obj.position.y;
+  assert.ok(low > 0.03, `${label}: the axe clears the ground (${low.toFixed(2)})`);
+}
+
 function assertScytheCarry(player, label) {
   const model = player.model;
   const { torsoBounds, hand, offhand, heldSlot } = model;
