@@ -1723,3 +1723,16 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: weapon-rig test "yetikingaxe: the blade stands upright (0.01)".
 - Root cause: yetikingaxe is in EDGE_HOLD (gripRoll −π/2), so the two rolls cancelled.
 - Retry reason / outcome: the carry roll now comes from the model's shape alone (heldWideX ? π/2 : 0). Test passes.
+
+## 2026-12-11 — Admin spawn map: pins could not be tapped or dragged when zoomed in
+- Task: admin spawn map works like the world map, with precise placement. Iteration 1 (browser check with the harness).
+- Approach: pins as <button>s on a layer inside the scaled .playmap-fit, found with event.target.closest('.gm-pin').
+- Exact error: none thrown. Clicking a built-in pin left the selection empty, and dragging the selected added pin did nothing. document.elementFromPoint at the pin's own centre returned CANVAS.bigmap once the map was zoomed (scale 38.4); unzoomed it returned the pin.
+- Root cause: Chromium's hit test misses elements on a layer scaled tens of times, although they draw in the right place (not fixed by will-change: auto or z-index).
+- Retry reason / outcome: gameMap.js finds the pin or marker under the pointer from each element's getBoundingClientRect (hitAt). Pick, drag and move-built now work at every zoom.
+
+## 2026-12-11 — Admin spawn map: arrow-key nudge worked once, then stopped
+- Task: same. Iteration 1.
+- Exact error: ArrowRight moved the spot 97.5 → 97.6, then Shift+ArrowDown did nothing; document.activeElement was <body>.
+- Root cause: every nudge redraws the dashboard, which re-attaches the map element and drops its focus; the focus restore only finds elements by id, and the map had none.
+- Retry reason / outcome: the map frame has id "gm-map", and focus is restored with preventScroll. Both nudges applied (97.6, -118.8).

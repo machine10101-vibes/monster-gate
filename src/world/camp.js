@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon } from '../entities/humanoid.js';
 import { DUAL_KINDS, gripRoll } from '../entities/weaponModels.js';
 import { IdleLife } from '../entities/hunterIdle.js';
+import { AXE_CARRY_GRIP, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, carryAxe, carryScythe, carryStaff } from '../entities/hunterArms.js';
+import { weaponFamily } from '../entities/weaponCombat.js';
+import { comboStyle } from '../entities/attackCombos.js';
 import { buildTent } from './models.js';
 import { buildCampfire } from './gatherModels.js';
 import { toonMaterial } from '../engine/materials.js';
@@ -204,6 +207,18 @@ function turn(from, to) {
 
 /** One hunter standing in the camp. Holds the model, the weapon on the back or in hand, and an idle pose. */
 const CAM_LOCAL = new THREE.Vector3();
+const CARRY_BOX = new THREE.Box3();
+
+/**
+ * How a weapon in hand is carried, as the hunter carries it in the world (src/entities/player.js): a staff, a
+ * scythe or a two-handed axe (not a pickaxe) rides in one hand by the middle of its haft. Null for the rest.
+ */
+export function campCarry(held) {
+  const fam = weaponFamily({ kind: 'melee' }, held);
+  if (fam === 'staff' || fam === 'scythe') return fam;
+  if (fam === 'heavy' && comboStyle({}, held) === 'axe' && !/pick/.test(held || '')) return 'axe';
+  return null;
+}
 const TONGUE_M = new THREE.Matrix4();
 const TONGUE_C = new THREE.Color();
 
@@ -265,6 +280,18 @@ class CampFigure {
 
     const weapon = buildHeld(this.held);
     weapon.traverse((object) => { object.castShadow = true; });
+    // A staff, scythe or two-handed axe slides through the fist to its middle, as in the world.
+    this.carry = campCarry(this.held);
+    if (this.carry) {
+      CARRY_BOX.setFromObject(weapon);
+      const foot = CARRY_BOX.min.z;
+      const tip = CARRY_BOX.max.z;
+      // A head that spreads along X stands on its edge when carried (the player's heldWideX).
+      this.carryRoll = this.carry === 'staff' ? gripRoll(this.held)
+        : this.carry === 'axe' && CARRY_BOX.max.x - CARRY_BOX.min.x > CARRY_BOX.max.y - CARRY_BOX.min.y ? Math.PI / 2 : 0;
+      weapon.position.z = this.carry === 'scythe' ? -SCYTHE_CARRY_GRIP * tip
+        : -(foot + (tip - foot) * (this.carry === 'axe' ? AXE_CARRY_GRIP : STAFF_CARRY_GRIP));
+    }
     m.heldSlot.rotation.z = gripRoll(this.held);
     m.heldSlot.add(weapon);
     if (DUAL_KINDS.has(this.held)) m.offhand.add(buildOffhand(this.held));
@@ -330,6 +357,14 @@ class CampFigure {
       m.head.rotation.x = p.headPitch;
       m.head.rotation.y = p.headYaw;
       m.head.rotation.z = p.headRoll;
+    }
+    // A carried staff, scythe or two-handed axe: one fist round the middle of the haft at the side, as in the world.
+    if (this.drawn && this.carry) {
+      this.obj.updateMatrixWorld(true);
+      const sway = p.chestX * 0.05;
+      if (this.carry === 'staff') carryStaff(m, this.carryRoll, sway, 1);
+      else if (this.carry === 'axe') carryAxe(m, this.carryRoll, sway, 1);
+      else carryScythe(m, sway, 1);
     }
   }
 

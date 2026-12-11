@@ -3793,3 +3793,44 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Switching back to Classic restores the body.
   - Touch, in a phone viewport: a swipe changes yaw and pitch; pinch apart zooms 10 → 3.8, pinch together → 14.8, with yaw unchanged while pinching.
 - Tests: tests/camera-mode.test.js (7). npm test: 1821 of 1821 passed. npx vite build: ok. smoke: ok.
+- Shipped: PR #565 merged as f406a18f. PR checks passed: test-and-build, verify and verify-xp-persistence. After the merge, "Build and publish GitHub Pages" and "World 1 production verification" both succeeded, and gh-pages holds de67cbb4, "Publish Monster Gate f406a18f".
+
+## 2026-12-11 — Admin spawn map: works like the World Map; precise monster and resource placement
+- Map handling, like the hunter's World Map (src/admin/gameMap.js):
+  - two-finger pinch and move, with a tap slop by pointer type;
+  - double click zooms in, and from the closest zoom resets to the whole world;
+  - the same landmarks (new src/ui/mapMarks.js, now also used by hud.js), the red Monster Gate pins, label leader lines;
+  - Names button or N hides the place names; + and − keys zoom.
+- Precision:
+  - drag the chosen-spot cross; drag the selected point the guild added (its pin is outlined);
+  - with the map focused, arrow keys nudge 0.1 (Shift: 1);
+  - live "Moving to x, z · ground h" readout, and the cursor readout shows the ground height;
+  - pins carry their names from zoom 20, and each monster kind has its own colour.
+- Ground (new groundAt in resourcePlace.js): Noreldin from the built world, dens/halls/arenas from their own floors, Casindora from its terrain module. A monster point's Height now follows the ground. Bug fixed: it defaulted to 3, and World 1 only moves a monster within 3 of its post's height. The form warns on water, unwalkable ground and towns.
+- Editing: added points get X/Z/Height boxes and "Update point". Built-in points get "Move this point", which replaces them with an editable copy (fishing spots find their water and bank again). Typed X/Z move the map in both tabs.
+- Layout: help text folded into "How to place"; the side panel scrolls on its own and stays above the save bar.
+- Verified in the browser (vite + the spawn editor in a local harness page, admin API stubbed):
+  - typed 89.9, -119.7 gives Height 4 and "Noreldin · ground height 4";
+  - dragging the cross gives 97.5; the nudges give 97.6, -118.8;
+  - adding then dragging the pin moved it; typing 95, -118 updated it;
+  - moving a built-in slime saved remove + a custom copy;
+  - pinch zoomed 38.4 → 9.6 without placing anything;
+  - double click cycles up to 48 and resets;
+  - the saved document holds spawns.add with y 4;
+  - den floors read correctly: The Antlered Barrow 2.1 against post y 2.
+- Tests: tests/admin-spawn-precision.test.js (5). npm test: 1826 of 1826 passed. npx vite build: ok. node server/scripts/smoke.mjs: ok.
+- Not merged or published yet: waiting for the owner.
+
+## 2026-12-11 — Character select: hunters carry two-handed axes (and scythes, staffs) as they do in the world
+- Owner report: on the character screen, warriors still held the axe the old way (fist at the foot of the haft, raised), while in game it was fixed.
+- Cause: the camp lineup (src/world/camp.js CampFigure) poses hunters with its own idle pose and never called the in-game carry (player.js carryAxe / carryScythe / carryStaff, PR #564).
+- Fix:
+  - new `campCarry(held)` picks the carry, using the same test as player.js (staff, scythe, or a two-handed 'heavy' axe that is not a pickaxe);
+  - setDrawn slides the weapon through the fist by AXE_CARRY_GRIP / SCYTHE_CARRY_GRIP / STAFF_CARRY_GRIP, and stands a head that spreads along X on its edge (the player's heldWideX);
+  - update() applies the same carry pose after the idle pose.
+- Verified in the browser at the character-select camp, with the selected hunter turned side-on:
+  - before: the Woodcutter Axe was held at its foot, raised;
+  - after: the Woodcutter Axe and Frostking's Greataxe are held one-handed at mid-haft, head forward, blade upright; the scythe is carried forward.
+  - Shots: agent-logs/axe-shots/camp-*.png.
+- Tests: tests/camp-carry.test.js. npm test: 1827 of 1827 passed. npx vite build: ok. node server/scripts/smoke.mjs: ok.
+- Not merged or published yet: waiting for the owner, together with the admin spawn map work (36dd29f1).

@@ -6,7 +6,7 @@
 import { ROCKS, TREES } from '../data/gathering.js';
 import { CAS_WATER_FISH } from '../data/casindoraFishing.js';
 import { CAS_COLS, CAS_ORIGIN, CAS_ROWS, CAS_TILE } from '../data/casindora.js';
-import { WATER_Y } from '../world/terrain.js';
+import { WATER_Y, ZONE } from '../world/terrain.js';
 
 export const RESOURCE_KIND_NAMES = { ore: 'Ore rock', tree: 'Tree', fish: 'Fishing spot' };
 
@@ -40,6 +40,58 @@ let casTerrain = null;
 export async function loadCasWater() {
   casTerrain ||= await import('../world/casindoraTerrain.js');
   return casTerrain;
+}
+
+/** The world's dens, halls and arenas: each has its own floor (src/world/world.js heightAt). */
+const AREA_KEYS = ['colosseum', 'rift', 'cave', 'volcano', 'iceDen', 'budgeNest', 'varkarnDen', 'morrowDen', 'bellwardenDen', 'velthraDen',
+  'skyrendDen', 'quagmawDen', 'grimthreshDen', 'tideDen', 'fishingCharter', 'falenstineKeep'];
+
+/** The highest ground a monster post stands on in solo play (src/entities/monsters.js STAND_MAX_H). */
+export const GROUND_HIGH = 8.5;
+
+/**
+ * The ground under a point, for placing a spawn point exactly: { land, y, water, walkable, town, note }.
+ * `land` is 'noreldin', 'casindora', 'area' (a den, hall or arena: `area` is its name) or '' (off the land: the sea, or ground this page has not loaded).
+ * `y` is the ground's height (the water's surface on water), rounded to 0.1, or NaN off the land. A monster
+ * post needs it: World 1 only moves a monster that stays within 3 of its post's height.
+ * `world` is the built world (src/admin/gameMap.js); `cas` is loadCasWater()'s module, for Casindora.
+ */
+export function groundAt(world, x, z, cas = casTerrain) {
+  const r1 = (v) => Math.round(v * 10) / 10;
+  // A den, hall or arena has its own floor, read before the open land (as World 1's monsters stand on it).
+  const area = world && [...AREA_KEYS.map((key) => world[key]), ...(world.casDens || [])].find((a) => a?.contains?.(x, z));
+  if (area) {
+    const walkable = world.playable ? !!world.playable(x, z) : true;
+    const y = world.heightAt(x, z);
+    return { land: 'area', area: area.name || area.def?.name || '', y: r1(y), water: false, walkable, town: false, note: groundNote({ water: false, walkable, town: false, y: 0 }) };
+  }
+  if (world?.landAt?.(x, z)) {
+    const water = !!world.isWater?.(x, z);
+    const walkable = world.playable ? !!world.playable(x, z) : true;
+    const zone = world.zoneAt?.(x, z);
+    const town = zone === ZONE.TOWN;
+    const y = water ? WATER_Y : world.heightAt(x, z);
+    return { land: inCasindora(x, z) ? 'casindora' : 'noreldin', y: r1(y), water, walkable: walkable && !water, town, note: groundNote({ water, walkable, town, y }) };
+  }
+  if (cas && inCasindora(x, z)) {
+    const lx = x - CAS_ORIGIN.x;
+    const lz = z - CAS_ORIGIN.z;
+    const w = cas.casWaterAt(lx, lz);
+    const ice = w?.kind === 'ice';
+    const water = !!w && !ice;
+    const y = w ? w.y : cas.casHeightAt(lx, lz);
+    return { land: 'casindora', y: r1(y), water, walkable: !water, town: false, note: groundNote({ water, walkable: true, town: false, y, ice }) };
+  }
+  return { land: '', y: NaN, water: false, walkable: false, town: false, note: 'Off the land: the sea, or ground this map has not loaded.' };
+}
+
+function groundNote({ water, walkable, town, y, ice }) {
+  if (water) return 'Water: monsters here stand on nothing. Pick dry ground.';
+  if (!walkable) return 'Not walkable ground (a wall, cliff or building): hunters cannot reach it.';
+  if (town) return 'Inside a town: monsters spawned here walk among the villagers.';
+  if (ice) return 'Frozen water: walkable.';
+  if (y > GROUND_HIGH) return 'High ground: solo hunts do not place monsters this high, but World 1 will.';
+  return '';
 }
 
 /**

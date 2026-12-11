@@ -1200,6 +1200,24 @@ html.ledger body:has(.traffic-root) { overflow: visible; }
 .gm-pin.res-fish { background: #6ab8f0; }
 .gm-pin.added { box-shadow: 0 0 0 2px #8fd6a4; }
 .gm-pin.on { width: 18px; height: 18px; border-color: #fff2c4; z-index: 2; box-shadow: 0 0 0 3px rgba(240,212,138,.6); }
-.gm-place { position: absolute; width: 22px; height: 22px; transform: translate(-50%, -50%) scale(var(--map-marker-scale, 1)); pointer-events: none; z-index: 6;
+.gm-place { position: absolute; width: 22px; height: 22px; transform: translate(-50%, -50%) scale(var(--map-marker-scale, 1)); pointer-events: auto; cursor: move; z-index: 6;
   background: linear-gradient(#ffb4b4, #ffb4b4) center / 2px 100% no-repeat, linear-gradient(#ffb4b4, #ffb4b4) center / 100% 2px no-repeat; }
+/* Each monster kind has its own hue, so a crowded hunting ground still reads at a glance. */
+.gm-pin.mon[style*="--pin-h"] { background: hsl(var(--pin-h) 72% 62%); }
+.gm-pin.movable { cursor: move; outline: 2px dashed #8fd6a4; outline-offset: 2px; }
+.gm-pin-name { display: none; position: absolute; left: 50%; top: calc(100% + 3px); transform: translateX(-50%); white-space: nowrap; padding: 0 4px; border-radius: 3px; background: rgba(12,10,14,.78); color: #fff2c4; font: 600 10px/1.4 var(--font-body); pointer-events: none; }
+.gm-map.pin-names .gm-pin-name { display: block; }
+.gm-map .gm-names { width: auto !important; padding: 0 10px !important; font-size: 13px !important; }
+.gm-map .gm-names[aria-pressed="false"] { opacity: .6; }
+.gm-map.labels-off .playmap-label, .gm-map.labels-off .playmap-leads { display: none; }
+.gm-map:focus-visible { outline: 2px solid #f0d48a; outline-offset: -2px; }
+.gm-map .playmap-gate-pin { position: absolute; z-index: 4; width: 6px; height: 6px; margin: -3px 0 0 -3px; border: 1px solid #ff9aa1; border-radius: 50%; background: #e20f25; box-shadow: 0 0 0 1px rgba(90,0,12,.85), 0 0 3px 1px rgba(255,24,48,.9); transform: scale(var(--map-marker-scale, 1)); pointer-events: none; }
 @media (max-width: 760px) { .sp-gm { height: 56vh; } }
+/* Spawn editor: the side panel scrolls on its own and stays clear of the save bar. */
+.sp-side { position: sticky; top: 8px; align-self: start; max-height: calc(100vh - 230px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 8px; }
+.sp-help summary { cursor: pointer; color: #f0d48a; font-weight: 600; }
+.sp-help p { margin-top: 6px; }
+.sp-ground { margin: 0; padding: 6px 8px; border-radius: 6px; background: rgba(143,214,164,.1); color: #bfe6c9; font-size: 13px; }
+.sp-ground.warn { background: rgba(255,154,110,.12); color: #ffc2a0; }
+.sp-edit { display: grid; gap: 8px; margin: 8px 0; }
+@media (max-width: 899px) { .sp-side { position: static; max-height: none; overflow: visible; } }
