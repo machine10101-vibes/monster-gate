@@ -3839,3 +3839,30 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - PR #566 merged as b4e25c02. PR checks test-and-build and verify passed. verify-xp-persistence did not run for this PR; it appears to run only when persistence files change, and none changed.
 - After the merge, "Build and publish GitHub Pages" and "World 1 production verification" both succeeded.
 - gh-pages: a382126d Publish Monster Gate b4e25c027858112426c2058c8459b261925ef9d7
+
+## 2026-12-11 — More realistic monster movement (World 1, all monsters)
+- Server: new server/monsterMotion.js, used by the generic monster AI and by boss walking in server/world.js. All players see the same result.
+  - Monsters turn at a limited rate: heavy ones turn slowly, light ones quickly.
+  - They accelerate and brake toward a speed that drops while they turn, so paths curve.
+  - They pause briefly when they first notice a hunter.
+  - They strike only once facing the target, and keep turning during wind-up.
+  - Idle monsters look about, rest, and amble to pre-sampled safe spots around their post. They walk home when pulled away.
+  - Monsters on the move are pushed apart so they don't overlap.
+- Roam spots: scripts/gen-roam-spots.mjs builds the real map in a browser and casts rays from each post. It rejects water, steep steps and colliders.
+  - Output: server/roam-spots.js, 355 posts, 2036 spots.
+  - Posts that got no spots only look about. Cave, rift, boss and passive monsters are skipped.
+  - content.js adds roam / roamR to each monster.
+- Client:
+  - src/entities/serverMotion.js keeps a timestamped buffer of server poses. Monster.update draws the pose from 110 ms ago, interpolated, so it moves at an even pace between 15 Hz ticks instead of an exponential blend.
+  - Legs keep stepping while a monster turns on the spot (turnStepSpeed), but not during attacks.
+- Tests: server/tests/monster-motion.test.js (8, including a World 1 integration test) and tests/server-motion.test.js (4).
+- Verification:
+  - npm test: 1839/1839 passed. cd server && npm test: 260/260 passed.
+  - npx vite build: ok. node server/scripts/smoke.mjs: ok (two clients, move + chat in sync).
+  - Server tick with all 603 monsters and 16 engaged hunters: 1.29 ms, up from 0.60 ms, against a 66.7 ms budget.
+- Browser: two signed-in hunters on a local World 1 at 15 Hz, near the Harefield boars.
+  - Both clients saw the same five monsters, with no position gap between them at matching times.
+  - Idle boars and slimes ambled at about 1 m/s and turned at up to 3.8 rad/s.
+  - Trace when Ann stepped in: the boar turned toward her over about 0.3 s (yaw 1.55 → 0.79), paused, then sped up 0 → 2.5 over about 0.33 s. It chased in a straight line, eased to 2.26 at reach, stopped, and wound up while facing her. It struck, recovered and repeated.
+  - Not checked: frame-by-frame smoothness on screen. The headless browsers drew about 2 frames per second. Even pacing is covered by the unit test of sampleAt.
+- Not merged or published yet: waiting for the owner.
