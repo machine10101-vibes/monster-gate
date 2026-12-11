@@ -1716,3 +1716,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - **Iteration 3 — server CRO flow test.** Exact error: `cryptoOrders` undefined in the `market_mine` reply. Root cause: the per-player market rate limit (`market_busy`) refused the later request. Retry reason: test pacing, not a server bug. Outcome: the test refills the bucket between calls; 4/4 pass.
 - **Iteration 3 — WorldMarket.** Exact error: crypto requests were queued on a chain client object. Root cause: a new `this.chain` property clashed with the existing serial queue `this.chain`. Outcome: renamed to `pay`.
 - **Iteration 4 — UI check.** Exact error: none thrown. The quote showed "Price held for …" until the first one-second tick. Root cause: the countdown was only written by `setInterval`. Outcome: it is written at render too.
+
+## 2026-12-11 — Axe carry: Frostking's Greataxe blade lay flat
+- Task: carry two-handed axes one-handed at mid-haft. Iteration 1.
+- Approach: carry roll = gripRoll(kind) + (head wider in X ? π/2 : 0).
+- Exact error: weapon-rig test "yetikingaxe: the blade stands upright (0.01)".
+- Root cause: yetikingaxe is in EDGE_HOLD (gripRoll −π/2), so the two rolls cancelled.
+- Retry reason / outcome: the carry roll now comes from the model's shape alone (heldWideX ? π/2 : 0). Test passes.

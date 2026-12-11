@@ -219,14 +219,9 @@ test('markup and client sources stay off save, auth, inventory, and three.js', (
   const prefs = src('../src/landing/portalPrefs.js');
   const css = src('../src/landing/portal.css');
   const main = src('../src/main.js');
-  assert.match(html, /id="landing-portal"/);
-  assert.match(html, /aria-label="Monster Gate portal"/);
-  assert.match(html, /id="landing-portal-canvas"/);
-  assert.match(html, /class="landing-portal-poster"/);
-  assert.match(html, /type="image\/avif"/);
-  assert.match(html, /type="image\/webp"/);
-  assert.match(html, /class="landing-portal-fallback"/);
-  assert.match(main, /bootLandingPortal\(\)/);
+  // The old portal ring is gone from the sign-in card; nothing on /play mounts it.
+  assert.doesNotMatch(html, /id="landing-portal"|landing-portal-poster|landing-portal-canvas|landing-portal-fallback/);
+  assert.doesNotMatch(main, /bootLandingPortal/);
   assert.doesNotMatch(main, /from ['"]\.\/landing\/portal\.js['"]/);
   assert.match(boot, /import\(['"]\.\/portal\.js['"]\)/);
   assert.doesNotMatch(boot, /from ['"]\.\/portal\.js['"]/);
