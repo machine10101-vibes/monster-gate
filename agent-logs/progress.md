@@ -3755,3 +3755,15 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - UI rendered in Chromium through a throwaway harness (fake World 1 link), desktop and 390 px mobile: sell section, browse cards, coin picker, CRO and DASH quotes, paying status, My listings (purchases, sales, payout wallets). The quote countdown was blank until the first tick; fixed.
 - Not checked: real payments on any chain, since the sandbox cannot reach chain or price hosts. The KLV two-transfer and memo transaction has not been signed by a real Klever extension. Also not checked: a signed-in World 1 session with two clients.
 - Deployment: not deployed. The migration is not applied. Branch `claude/exchange-crypto-1796965784` pushed; no pull request. Waiting for owner approval (payments, DB schema).
+
+## 2026-12-11 — "Hunter in game still looks like the old version" (investigation)
+- Main (9d427b9d) and gh-pages (published 9d427b9d) both hold the latest hunter body update, #561 (afa1cb5c): sculpted head, fists, rounded limbs, fuller shoulders, slimmer forearms. The #561 branch has no content diff against main, and no other remote branch changes humanoid/hunterReal/hunterForm/hunterHead.
+- In-game render probe (/play/?debug=1, fresh warrior, quality high and low): the player is built with hero:true, style 'real', hd. 125,748 tris at both qualities. It matches the #561 "arms-after" look. Shot: agent-logs/hunter-form-shots/ingame-main-9d427b9d.png.
+- No service worker in the repo. No code change made. Asked the owner to hard-refresh and to say which update they mean, if it is newer than #561.
+
+## 2026-12-11 — Character select on phones showed the old blocky hunter
+- Root cause: `Camp.setLineup` built lineup figures with `hd = !this.phone`. On touch devices or low quality, the hunters were drawn without the hd pass, so no sculpted head, fists or rounded limbs (sculpting needs hd). The world draws every hunter hd, so players saw two different models.
+- Fix: lineup figures are always hd (src/world/camp.js).
+- Cost measured in Node: about 170 ms per hd figure build vs 82 ms non-hd. About 125.7k triangles per figure, the same as in the world.
+- Verified with a phone probe (412x820, touch, low quality): camp.phone=true and all 3 lineup figures hd at 125,748 tris. Shot: agent-logs/hunter-form-shots/camp-phone-after.png.
+- npm test: 0 failed. npx vite build: ok. node server/scripts/smoke.mjs: ok.
