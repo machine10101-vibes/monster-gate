@@ -40,6 +40,7 @@ import { canCreateWorld } from '../admin/gate.js';
 import { renderGameMenu, renderOptions } from './options.js';
 import { keyLabel } from '../engine/keybinds.js';
 import { paintMonsterGateMarker, visibleMonsterGates } from './gateMarkers.js';
+import { paintWorldMapMarks } from './mapMarks.js';
 
 import { ITEMS } from '../data/items.js';
 export { ITEMS };
@@ -867,12 +868,8 @@ export class HUD {
       const mapScale = instanced ? 1 : (game.world.minimapScale || 1);
       const mx = (p.pos.x - ox) * mapScale * (c.width / src.width);
       const mz = (p.pos.z - oz) * mapScale * (c.height / src.height);
-      if (!instanced) {
-        ctx.fillStyle = '#c27bff';
-        ctx.fillRect((GATE.x - ox) * mapScale - 3, (GATE.z - oz) * mapScale - 3, 6, 6);
-        ctx.fillStyle = '#ffd23f';
-        ctx.fillRect((GUILD.x - ox) * mapScale - 3, (GUILD.z - oz) * mapScale - 3, 6, 6);
-      }
+      // The landmarks: the same marks the guild master's spawn map shows (src/ui/mapMarks.js).
+      if (!instanced) paintWorldMapMarks(ctx, game.world, ox, oz, mapScale);
       const frame = document.createElement('div');
       frame.className = 'playmap' + (!this.mapLabels ? ' labels-off' : '');
       frame.style.setProperty('--map-w', String(c.width));
@@ -1155,27 +1152,6 @@ export class HUD {
       zoomIn.addEventListener('click', () => zoomMap(view.scale * 1.6));
       applyMapView();
       body.appendChild(frame);
-      if (!instanced) {
-        if (game.world.waygate) {
-          ctx.fillStyle = '#7ef6ff';
-          ctx.fillRect(game.world.waygate.x - ox - 2, game.world.waygate.z - oz - 2, 5, 5);
-        }
-        ctx.fillStyle = '#5aa8d4';
-        for (const p of game.world.teleports || []) {
-          ctx.fillRect(p.x - ox - 1.5, p.z - oz - 1.5, 3, 3);
-          ctx.fillStyle = '#1d4a66';
-          ctx.fillRect(p.x - ox - 0.5, p.z - oz - 0.5, 1, 1);
-          ctx.fillStyle = '#5aa8d4';
-        }
-        if (game.world.smithy) {
-          ctx.fillStyle = '#e07030';
-          ctx.fillRect(game.world.smithy.x - ox - 2, game.world.smithy.z - oz - 2, 5, 4);
-        }
-        ctx.fillStyle = '#ff9a3c';
-        ctx.fillRect(MINE.x - ox - 2, MINE.z - oz - 2, 5, 5);
-        ctx.fillStyle = '#4ec8ff';
-        ctx.fillRect(LAKE.x - ox - 2, LAKE.z - oz - 2, 5, 5);
-      }
       add(inCave
         ? '<p style="margin:10px 0 0;font-size:13px;color:#aab">The Darksycle Den, under the bluff in Southford. Walk back down the tunnel to return to the vale. Green pulse: you.</p>'
         : inRift
