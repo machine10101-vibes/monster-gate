@@ -1,6 +1,7 @@
 import { MARKET, CATEGORIES, FAMILIES, SORTS, feeFor, payoutFor, subsFor, tradeable, marketMessage, listingProblem, TRADEABLE } from '../data/market.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { isWorldOnline } from '../net/worldPlay.js';
+import { createCryptoUi } from './exchangeCrypto.js';
 
 /**
  * The Gilantre Exchange panel. Four tabs:
@@ -128,14 +129,20 @@ export function mountExchange(body, game) {
     paintNote();
   };
   const fail = (r) => say(marketMessage(r?.code), true);
+  const cryptoUi = createCryptoUi({
+    game, state, root, request, say, fail, paint: () => paint(), loadMine: () => loadMine(), search: () => search(), alive: () => alive, at: () => at(),
+  });
 
   async function loadMine() {
     if (!online()) return;
     const epoch = connectionEpoch;
     const r = await request('market_mine');
     if (!alive || epoch !== connectionEpoch) return;
-    if (r.ok) state.mine = r;
-    else fail(r);
+    if (r.ok) {
+      state.mine = r;
+      // Crypto purchases paid while this hunter was away (or whose notice was missed) arrive now.
+      for (const o of r.cryptoOrders || []) if (o.status === 'paid' && !o.delivered) game.deliverCryptoPurchase?.(o);
+    } else fail(r);
     paint();
   }
 
@@ -206,6 +213,7 @@ export function mountExchange(body, game) {
     else if (state.tab === 'sell') paintSell();
     else if (state.tab === 'mine') paintMine();
     else paintCollect();
+    cryptoUi.reattach();
     flushThumbs(60);
   }
 
@@ -380,16 +388,23 @@ export function mountExchange(body, game) {
       const partial = splitPricing() && l.unitPrice != null && l.qty > 1;
       const buyButton = (label, purchase, price) => {
         const b = button(label, purchase === 'one' ? 'quiet' : '', () => confirmBuy(l, t, purchase));
-        b.disabled = l.mine || state.busy || price > gold;
+        b.disabled = l.mine || state.busy || price > gold || held;
         if (!l.mine && price > gold) b.title = 'Not enough World 1 gold';
+        if (held) b.title = marketMessage('market_reserved');
         return b;
       };
+      const held = l.reserved && !l.mine;
       if (partial && !l.mine) {
         buy.append(buyButton(`Buy 1 · ${fmt(l.unitPrice)}g`, 'one', l.unitPrice),
           buyButton(`Buy all ${fmt(l.qty)} · ${fmt(l.price)}g`, 'lot', l.price));
       } else {
         buy.append(el('span', 'ex-price', fmt(l.price)), el('small', null, l.qty > 1 ? 'gold for the lot' : 'gold'),
           buyButton(l.mine ? 'Yours' : l.qty > 1 ? 'Buy lot' : 'Buy', 'lot', l.price));
+      }
+      const cr = cryptoUi.cardBits(l, t);
+      if (cr) {
+        card.classList.add('crypto');
+        buy.appendChild(cr);
       }
       card.append(pic, info, buy);
       grid.appendChild(card);
@@ -527,6 +542,8 @@ export function mountExchange(body, game) {
         const fee = el('div', 'ex-fee');
         fee.dataset.role = 'fee';
         form.appendChild(fee);
+        const cs = cryptoUi.sellSection();
+        if (cs) form.appendChild(cs);
         const go = button('List for sale', 'ex-go', () => listIt(t));
         go.disabled = state.busy || !at();
         form.appendChild(go);
@@ -592,8 +609,10 @@ export function mountExchange(body, game) {
     const unitPrice = splitPricing() && qty > 1 ? state.sellUnitPrice : null;
     const problem = listingProblem({ kind: t.kind, id: t.id, qty, price: state.sellPrice, unitPrice });
     if (problem) { fail({ code: problem }); return; }
+    const terms = cryptoUi.listingTerms();
+    if (terms.problem) { fail({ code: terms.problem }); return; }
     state.busy = true;
-    const r = await request('market_list', { kind: t.kind, itemId: t.id, qty, price: state.sellPrice, unitPrice });
+    const r = await request('market_list', { kind: t.kind, itemId: t.id, qty, price: state.sellPrice, unitPrice, ...(terms.crypto ? { crypto: terms.crypto } : {}) });
     state.busy = false;
     if (!alive) return;
     if (!r.ok) {
@@ -603,7 +622,8 @@ export function mountExchange(body, game) {
     }
     game.marketTake(r.kind, r.itemId, r.qty);
     game.progress?.act?.('market-list', 1, r.itemId);
-    say(`Listed ${t.name}${r.qty > 1 ? ' x' + r.qty : ''} for ${fmt(r.price)} gold.`);
+    say(`Listed ${t.name}${r.qty > 1 ? ' x' + r.qty : ''} for ${fmt(r.price)} gold${r.cryptoUsdCents ? ' or $' + (r.cryptoUsdCents / 100).toFixed(2) + ' in crypto' : ''}.`);
+    if (cryptoUi.enabled()) state.crypto.usd = '';
     state.sellPick = null;
     state.results = null;
     await loadMine();
@@ -614,7 +634,7 @@ export function mountExchange(body, game) {
   function paintMine() {
     const rows = state.mine?.listings || [];
     const wrap = el('div', 'ex-mine');
-    if (!rows.length) {
+    if (!rows.length && !cryptoUi.enabled()) {
       const empty = el('div', 'ex-empty');
       empty.append(el('b', null, 'No listings yet.'), el('p', null, `List up to ${MARKET.maxActive} things at once from the Sell tab.`));
       wrap.appendChild(empty);
@@ -632,6 +652,8 @@ export function mountExchange(body, game) {
         : `${fmt(l.price)} gold`;
       info.append(el('b', null, `${l.name}${l.qty > 1 ? ' x' + l.qty : ''}`), el('small', null, `${pricing} · ${status}`));
       if (l.pendingPayout > 0) info.append(el('small', null, `${fmt(l.pendingPayout)}g from sales ready to collect`));
+      const cn = cryptoUi.listingNote(l);
+      if (cn) info.append(el('small', 'ex-cnote', cn));
       row.append(pic, info);
       if (l.status === 'active' && l.expiresAt > now) {
         const c = button('Cancel', 'quiet', async () => {
@@ -656,6 +678,9 @@ export function mountExchange(body, game) {
       }
       wrap.appendChild(row);
     }
+    if (!rows.length && cryptoUi.enabled()) wrap.appendChild(el('p', 'ex-help', `No listings yet. List up to ${MARKET.maxActive} things at once from the Sell tab.`));
+    const cm = cryptoUi.mineSection();
+    if (cm) wrap.appendChild(cm);
     root.appendChild(wrap);
   }
 
@@ -750,6 +775,7 @@ export function mountExchange(body, game) {
   syncConnection();
   return () => {
     alive = false;
+    cryptoUi.closePay();
     clearTimeout(searchTimer);
     if (game.exchangeConnectionChanged === syncConnection) game.exchangeConnectionChanged = null;
     if (game.exchangeRefresh === refresh) game.exchangeRefresh = null;

@@ -3737,3 +3737,21 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Rendered in Chromium (vite dev): warrior, mage, paladin in iron, warrior in steel, ranger in tigerleather. Kept: `agent-logs/hunter-form-shots/arms-after-*.png`.
 - Not checked: a signed-in World 1 session with two clients; real devices; the other armour sets; swing and walk animations with the new arm shape (joints and sockets are unchanged).
 - Deployment: not deployed. Branch pushed; no pull request opened.
+
+## 2026-12-11 UTC — Grand Exchange: sell items for crypto (KLV, SOL, CRO, DASH)
+
+- Owner: list an item as normal and also accept one or more of the four coins; verify payment on-chain; the seller gets the coin, the buyer gets the item; 5% fee to the same game wallets that take subscriptions.
+- Design (non-custodial split): the buyer pays 95% straight to the seller's payout wallet and 5% to the Gate Pass treasury (the `PAY_CHAINS` receivers, checked equal by test). The game never holds the coin.
+  - KLV and SOL: one transaction with both transfers and the memo `MG-EXCHANGE:<order>`. CRO: two transactions (fee first). DASH: two exact-amount payments; each leg carries a random 1–999 duff tag, unique among pending DASH orders, so payments are matched by amount.
+  - A listing keeps its gold price. Crypto is an optional USD price ($1–$5000) for the whole lot plus the accepted coins. A quote is held 15 min (45 min once tx ids are reported). A late payment counts up to 30 min after expiry.
+  - World 1 watches pending orders every 20 s and on demand, then settles atomically in SQL: the item goes to the buyer and the listing becomes sold/settled. If the buyer paid after the listing closed, the order is "unfilled" and needs an admin.
+- Files:
+  - New: `src/data/cryptoMarket.js`, `server/cryptoPay.js`, `src/wallet/exchangePay.js`, `src/ui/exchangeCrypto.js`, `supabase/migrations/20261211120000_exchange_crypto_sales.sql`.
+  - Changed: `server/market.js`, `server/persistence/market.js`, `server/world.js`, `src/ui/exchange.js`, `src/main.js`, `src/net/mmo.js`, `src/style.css`, both Dockerfiles (copy `payChains.js`).
+- Tests (new): `server/tests/crypto-pay.test.js` (12), `server/tests/market-crypto.test.js` (4: CRO full flow, SOL watcher, DASH tags/drop/watcher, expiry), `server/persistence/tests/market-crypto.test.js` (7, including rpc argument names against the SQL).
+- Verification:
+  - Migration applied twice (idempotent) on local Postgres 16. Every SQL scenario passed: wallets, reserve/replace, gold buy and cancel blocked while reserved, record_tx and hold stretch, settle, double settle refused, tx reuse refused, expiry frees the listing, the unfilled path, DASH amount clash, ack.
+  - npm test 1814/1814; npm run test:persistence 57/57; npm run build ok; node server/scripts/smoke.mjs ok.
+  - UI rendered in Chromium through a throwaway harness (fake World 1 link), desktop and 390 px mobile: sell section, browse cards, coin picker, CRO and DASH quotes, paying status, My listings (purchases, sales, payout wallets). The quote countdown was blank until the first tick; fixed.
+- Not checked: real payments on any chain, since the sandbox cannot reach chain or price hosts. The KLV two-transfer and memo transaction has not been signed by a real Klever extension. Also not checked: a signed-in World 1 session with two clients.
+- Deployment: not deployed. The migration is not applied. Branch `claude/exchange-crypto-1796965784` pushed; no pull request. Waiting for owner approval (payments, DB schema).

@@ -377,7 +377,7 @@ export class World {
       inviteTtl: opts.inviteTtl,
     });
     this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom });
-    this.market = new WorldMarket(this);
+    this.market = new WorldMarket(this, { chain: opts.cryptoChain });
     this.trade = new WorldTrade(this);
     // Items dropped from bags: one list for the whole world (server/ground.js).
     this.ground = new WorldGround(this);
@@ -487,9 +487,11 @@ export class World {
       void this.saveAll().catch((err) => console.warn('periodic save', err?.message || err));
     }, SAVE_MS);
     if (this.saveTimer.unref) this.saveTimer.unref();
+    this.market.startWatcher();
   }
 
   stop() {
+    this.market.stopWatcher();
     if (this.timer) clearInterval(this.timer);
     if (this.saveTimer) clearInterval(this.saveTimer);
     if (this.statTimer) clearInterval(this.statTimer);
@@ -894,6 +896,7 @@ export class World {
       features: ident.guest ? ['party'] : this.social.features,
       logout_position: true,
       market_dual_prices: true,
+      market_crypto: this.market.cryptoReady(),
       world_ms: this.now(),
       resources: this.resourceEdits,
     });
@@ -2639,6 +2642,7 @@ export async function createWorldServer(options = {}) {
   });
   const world = new World({
     persist,
+    cryptoChain: options.cryptoChain,
     env: options.env || process.env,
     now: options.now,
     combatRandom: options.combatRandom,

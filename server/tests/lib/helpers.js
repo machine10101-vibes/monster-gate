@@ -34,6 +34,7 @@ export async function startWorld(extra = {}) {
   const srv = await createWorldServer({
     port: 0,
     persist,
+    cryptoChain: extra.cryptoChain,
     tickMs: extra.tickMs ?? 25,
     memory: true,
     verifyToken: extra.verifyToken || verifyToken,
