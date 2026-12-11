@@ -3767,3 +3767,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Cost measured in Node: about 170 ms per hd figure build vs 82 ms non-hd. About 125.7k triangles per figure, the same as in the world.
 - Verified with a phone probe (412x820, touch, low quality): camp.phone=true and all 3 lineup figures hd at 125,748 tris. Shot: agent-logs/hunter-form-shots/camp-phone-after.png.
 - npm test: 0 failed. npx vite build: ok. node server/scripts/smoke.mjs: ok.
+- Shipped: PR #563 merged as c3f3f02b. PR checks test-and-build and verify passed. After the merge, "Build and publish GitHub Pages" and "World 1 production verification" both succeeded, and gh-pages holds ae5f54e4, "Publish Monster Gate c3f3f02b". The change is client-only; World 1 /healthz still reported build 9d427b9d at that time, with Render auto-deploying from main.
