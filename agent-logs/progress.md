@@ -3793,3 +3793,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Switching back to Classic restores the body.
   - Touch, in a phone viewport: a swipe changes yaw and pitch; pinch apart zooms 10 → 3.8, pinch together → 14.8, with yaw unchanged while pinching.
 - Tests: tests/camera-mode.test.js (7). npm test: 1821 of 1821 passed. npx vite build: ok. smoke: ok.
+- Shipped: PR #565 merged as f406a18f. PR checks passed: test-and-build, verify and verify-xp-persistence. After the merge, "Build and publish GitHub Pages" and "World 1 production verification" both succeeded, and gh-pages holds de67cbb4, "Publish Monster Gate f406a18f".
