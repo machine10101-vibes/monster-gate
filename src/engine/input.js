@@ -1,5 +1,6 @@
 import { SKILL_SLOTS } from '../data/skillSlots.js';
 import { BIND_ACTIONS, KeyMap, readBindings } from './keybinds.js';
+import { readCameraMode } from './cameraMode.js';
 /** Commands read every frame while their key is down, rather than pressed once. */
 const HOLD_ACTIONS = new Set(BIND_ACTIONS.filter((a) => a.hold).map((a) => a.id));
 const SKILL_ACTIONS = new Set(SKILL_SLOTS.map(({ action }) => action));
@@ -7,6 +8,8 @@ const DEFAULT_KEYS = new KeyMap();
 /** 180° of yaw per full-width one-finger swipe on touch / coarse pointers. */
 export const LOOK_SWIPE_RAD = Math.PI;
 export const MOUSE_LOOK_GAIN = 0.006;
+/** A right-button press that moves less than this (px) is a click (evade or loot), not a camera drag. */
+export const RIGHT_DRAG_SLOP = 6;
 export const TAB_CAMERA_KEY = 'mg-tab-camera';
 export function readTabCamera(store = typeof localStorage !== 'undefined' ? localStorage : null) {
   try { return store?.getItem(TAB_CAMERA_KEY) !== '0'; } catch { return true; }
@@ -51,10 +54,15 @@ export class Input {
     this.pressed = new Set();
     this.rotateDelta = 0;
     this.zoomDelta = 0;
+    // Free camera only: tilt from vertical drags, and a right-button drag or two-finger pinch.
+    this.pitchDelta = 0;
+    this.freeCam = readCameraMode() === 'free';
+    this.rdrag = null;
+    this.pinch = null;
     this.aim = { x: 0, y: 0, has: false };
     this.touch = false;
     this.stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
-    this.look = { id: null, x: 0 };
+    this.look = { id: null, x: 0, y: 0 };
     this.btnTouch = {};
     this.slotSelect = -1;
     this.enabled = true;
@@ -99,7 +107,9 @@ export class Input {
     this.stick.x = this.stick.y = 0;
     this.look.id = null;
     this.moveX = this.moveY = 0;
-    this.rotateDelta = this.zoomDelta = 0;
+    this.rotateDelta = this.zoomDelta = this.pitchDelta = 0;
+    this.rdrag = null;
+    this.pinch = null;
     this.slotSelect = -1;
     this.btnTouch = {};
     if (typeof document !== 'undefined') document.querySelectorAll('.tbtn.active').forEach(b => b.classList.remove('active'));
@@ -115,6 +125,14 @@ export class Input {
     const b = Number(buttons) | 0;
     if (this.attackHeld && !(b & 1)) this.attackHeld = false;
     if (this.drag && !(b & 4)) this.drag = false;
+    if (this.rdrag && !(b & 2)) this.rdrag = null;
+  }
+
+  /** Free camera: turn and tilt by a mouse movement in pixels. */
+  orbitMouse(dx, dy) {
+    const gain = lookRadiansPerPixel(window.innerWidth, { touch: false });
+    this.rotateDelta += dx * gain;
+    if (this.freeCam) this.pitchDelta += dy * gain;
   }
 
   bind() {
@@ -164,8 +182,11 @@ export class Input {
         this.aim.x = e.clientX;
         this.aim.y = e.clientY;
         this.aim.has = true;
-        if (this.drag && !this.touch) {
-          this.rotateDelta += e.movementX * lookRadiansPerPixel(window.innerWidth, { touch: false });
+        if (this.drag && !this.touch) this.orbitMouse(e.movementX, e.movementY);
+        if (this.rdrag && !this.touch) {
+          // A right-button drag orbits the free camera once it has moved past a click's slop.
+          this.rdrag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+          if (this.rdrag.moved > RIGHT_DRAG_SLOP) this.orbitMouse(e.movementX, e.movementY);
         }
       }
     });
@@ -180,8 +201,10 @@ export class Input {
         this.attackHeld = true;
         this.press('attack');
       } else if (e.button === 2) {
+        // With the free camera a right-button drag orbits; a right click still loots or evades, on release.
+        if (this.freeCam) this.rdrag = { moved: 0 };
         // The game may claim a right-click (a slain monster's body opens its loot); otherwise it evades.
-        if (!this.onSecondary?.(e.clientX, e.clientY)) this.press('evade');
+        else if (!this.onSecondary?.(e.clientX, e.clientY)) this.press('evade');
       } else if (e.button === 1) {
         this.drag = true;
         e.preventDefault();
@@ -191,6 +214,11 @@ export class Input {
       if (e.pointerType !== 'mouse') return;
       if (e.button === 0) this.attackHeld = false;
       if (e.button === 1) this.drag = false;
+      if (e.button === 2 && this.rdrag) {
+        const click = this.rdrag.moved <= RIGHT_DRAG_SLOP;
+        this.rdrag = null;
+        if (click && this.enabled && !this.touch && e.target === this.canvas && !this.onSecondary?.(e.clientX, e.clientY)) this.press('evade');
+      }
     });
     window.addEventListener('pointercancel', (e) => {
       if (e.pointerType === 'mouse') this.syncMouseButtons(0);
@@ -228,8 +256,13 @@ export class Input {
       } else if (this.look.id === null) {
         this.look.id = e.pointerId;
         this.look.x = e.clientX;
+        this.look.y = e.clientY;
         this.look.moved = 0;
         this.look.startT = performance.now();
+      } else if (this.freeCam && this.pinch === null) {
+        // A second finger on open screen pinches the free camera in and out.
+        this.pinch = { id: e.pointerId, x: e.clientX, y: e.clientY, d: Math.hypot(e.clientX - this.look.x, e.clientY - this.look.y) };
+        this.look.moved += 99;
       }
     }, { passive: false });
     window.addEventListener('pointermove', (e) => {
@@ -248,9 +281,20 @@ export class Input {
         this.showStick(this.stick.ox, this.stick.oy, dx, dy);
       } else if (e.pointerId === this.look.id) {
         const dx = e.clientX - this.look.x;
+        const dy = e.clientY - this.look.y;
         this.look.x = e.clientX;
-        this.look.moved += Math.abs(dx);
-        this.rotateDelta += dx * lookRadiansPerPixel(window.innerWidth, { touch: true });
+        this.look.y = e.clientY;
+        this.look.moved += Math.abs(dx) + (this.freeCam ? Math.abs(dy) : 0);
+        if (this.pinch) this.pinchMoved();
+        else {
+          this.rotateDelta += dx * lookRadiansPerPixel(window.innerWidth, { touch: true });
+          // The free camera also tilts with an up or down swipe.
+          if (this.freeCam) this.pitchDelta += dy * (LOOK_SWIPE_RAD * 0.6) / Math.max(1, window.innerHeight);
+        }
+      } else if (this.pinch && e.pointerId === this.pinch.id) {
+        this.pinch.x = e.clientX;
+        this.pinch.y = e.clientY;
+        this.pinchMoved();
       }
     });
     const end = (e) => {
@@ -260,6 +304,7 @@ export class Input {
         this.stick.y = 0;
         this.resetStick();
       }
+      if (this.pinch && (e.pointerId === this.pinch.id || e.pointerId === this.look.id)) this.pinch = null;
       if (e.pointerId === this.look.id) {
         // A short tap that barely moved targets what is under the finger.
         if (this.look.moved < 10 && performance.now() - this.look.startT < 350) this.onPrimary?.(e.clientX, e.clientY);
@@ -332,6 +377,14 @@ export class Input {
     });
   }
 
+  /** Two fingers apart zoom the free camera in; together, out. */
+  pinchMoved() {
+    const p = this.pinch;
+    const d = Math.hypot(p.x - this.look.x, p.y - this.look.y);
+    this.zoomDelta += (p.d - d) / 28;
+    p.d = d;
+  }
+
   showStick(ox, oy, dx, dy) {
     const s = document.getElementById('stick');
     const knob = document.getElementById('stick-knob');
@@ -380,5 +433,10 @@ export class Input {
     this.moveX = Math.abs(x) < dead && Math.abs(y) < dead ? 0 : x;
     this.moveY = Math.abs(x) < dead && Math.abs(y) < dead ? 0 : y;
     if (k.has('ArrowLeft') && k.has('ControlLeft')) this.rotateDelta -= 0.03;
+    if (this.freeCam && k.has('ControlLeft')) {
+      if (k.has('ArrowRight')) this.rotateDelta += 0.03;
+      if (k.has('ArrowUp')) this.pitchDelta -= 0.02;
+      if (k.has('ArrowDown')) this.pitchDelta += 0.02;
+    }
   }
 }
