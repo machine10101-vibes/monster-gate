@@ -3866,3 +3866,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Trace when Ann stepped in: the boar turned toward her over about 0.3 s (yaw 1.55 → 0.79), paused, then sped up 0 → 2.5 over about 0.33 s. It chased in a straight line, eased to 2.26 at reach, stopped, and wound up while facing her. It struck, recovered and repeated.
   - Not checked: frame-by-frame smoothness on screen. The headless browsers drew about 2 frames per second. Even pacing is covered by the unit test of sampleAt.
 - Not merged or published yet: waiting for the owner.
+
+## 2026-12-11 — Shipped: realistic monster movement (PR #567)
+- PR #567 merged as 98c29209. PR checks test-and-build and verify passed.
+- "Build and publish GitHub Pages" and "World 1 production verification" both succeeded. gh-pages: 18c78472.
+- World 1 server on Render deployed with a manual deploy (dep-dce8rq2f); /healthz now reports build 98c29209fad2.
