@@ -1,9 +1,10 @@
 /**
  * Referral links: monstergate.online/?ref=ABCD2345
  *
- * On page load the code is kept on this device (30 days) and removed from the address bar. The first time
- * the player opens the Gate Pass with a signed-in account, the code is sent to the server, which attaches
- * the account to the referrer (once, and only before its first paid Gate Pass).
+ * On page load the code is kept on this device (30 days) and removed from the address bar. It is sent with
+ * the sign-up request, so a new account is attached to the referrer the moment it is made (on any device it
+ * is played from later), and again when the player enters the world, for accounts made before the link was
+ * opened. The server attaches an account once, and only before its first Gate Pass or slot purchase.
  */
 const KEY = 'mg-referral-code';
 const KEEP_MS = 30 * 86_400_000;

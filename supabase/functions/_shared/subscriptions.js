@@ -266,6 +266,33 @@ export function summarizeSubscriptions({ memberships = [], payments = [], quotes
  * rows: referral_rewards (id, referrer_id, chain, amount_atomic, usd_amount, payout_address, created_at);
  * wallets: Map referrer id → referral_codes row (current payout wallets); names: Map referrer id → hunter name.
  */
+/** Where a pending reward is paid: the referrer's payout wallet for its token now, else the one it was booked to. */
+export function referralPayoutAddress(row, wallets = new Map()) {
+  const chain = PAY_CHAINS[row?.chain] ? row.chain : null;
+  if (!chain) return '';
+  return String(wallets.get?.(String(row.referrer_id))?.[`payout_${chain}_address`] || row.payout_address || '');
+}
+
+/**
+ * Why a "mark paid" for these reward rows must be refused, or '' when it may be recorded. Every row must still
+ * be pending, belong to one referrer and token, and still pay to `address`, the wallet the guild master was
+ * shown and sent to (the referrer may have changed it since the ledger was loaded).
+ */
+export function referralPayoutProblem(rows = [], wallets = new Map(), address = '', expected = 0) {
+  if (!rows.length || rows.length !== expected) return 'Some of these referral payments are no longer owed. Reload the ledger.';
+  if (rows.some((r) => r.status !== 'pending')) return 'Some of these referral payments were already recorded. Reload the ledger.';
+  const first = rows[0];
+  if (rows.some((r) => String(r.referrer_id) !== String(first.referrer_id) || r.chain !== first.chain)) {
+    return 'These referral payments belong to different lines. Reload the ledger.';
+  }
+  const paidTo = String(address || '').trim();
+  if (!paidTo) return 'Reload the ledger, then record the payout again.';
+  if (rows.some((r) => referralPayoutAddress(r, wallets) !== paidTo)) {
+    return 'The referrer changed their payout wallet. Reload the ledger and pay the wallet it shows now.';
+  }
+  return '';
+}
+
 export function groupReferralPayouts(rows = [], wallets = new Map(), names = new Map()) {
   const groups = new Map();
   for (const row of rows) {
@@ -273,10 +300,9 @@ export function groupReferralPayouts(rows = [], wallets = new Map(), names = new
     const amount = toAtomic(row.amount_atomic);
     if (!chain || amount <= 0n) continue;
     const key = `${row.referrer_id}:${chain}`;
-    const current = wallets.get?.(String(row.referrer_id))?.[`payout_${chain}_address`];
     const g = groups.get(key) || {
       referrer: String(names.get?.(String(row.referrer_id)) || '').slice(0, 24) || 'Hunter',
-      chain, symbol: PAY_CHAINS[chain].symbol, address: current || row.payout_address || '',
+      chain, symbol: PAY_CHAINS[chain].symbol, address: referralPayoutAddress(row, wallets),
       atomic: 0n, usd: 0, rewardIds: [], since: row.created_at || null,
     };
     g.atomic += amount;

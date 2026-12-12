@@ -257,7 +257,7 @@ test('the guild ledger lists referral payouts owed and records them as paid', ()
   const view = src('../src/admin/view.js');
   assert.match(view, /Referral payouts owed/);
   assert.match(view, /data-payout-index="\$\{i\}"/);
-  assert.match(src('../src/admin/main.js'), /markReferralPaid\(session, group\.rewardIds, tx\)/);
+  assert.match(src('../src/admin/main.js'), /markReferralPaid\(session, group\.rewardIds, tx, group\.address\)/);
   assert.match(src('../supabase/functions/admin/index.ts'), /if \(body\.op === "referral_paid"\) \{[\s\S]*?user\.role !== "master"/);
 });
 

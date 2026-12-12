@@ -292,14 +292,21 @@ async function recordReferralPayout(index) {
     paint();
     return;
   }
-  if (!window.confirm(`Mark ${group.amount} ${group.symbol} to ${group.referrer} as paid?`)) return;
+  if (!group.address) {
+    state.error = `${group.referrer} has no ${group.symbol} payout wallet. Nothing can be sent for this line yet.`;
+    paint();
+    return;
+  }
+  if (!window.confirm(`Mark ${group.amount} ${group.symbol} to ${group.referrer} (${group.address}) as paid?`)) return;
   state.payoutBusy = true;
   try {
-    await markReferralPaid(session, group.rewardIds, tx);
+    await markReferralPaid(session, group.rewardIds, tx, group.address);
     state.subscriptions = await loadSubscriptions(session);
     state.error = '';
   } catch (err) {
     state.error = err.message || 'The payout could not be recorded.';
+    // A refused payout usually means the line changed (new wallet, already recorded): show the ledger as it is now.
+    try { state.subscriptions = await loadSubscriptions(session); } catch { /* keep the error above */ }
   } finally {
     state.payoutBusy = false;
     paint();

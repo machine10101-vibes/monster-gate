@@ -3,6 +3,7 @@ import { withSupabase } from "@supabase/server";
 import { CORS_HEADERS } from "../_shared/cors.js";
 import { isDbTimeout, withDbTimeout } from "../_shared/dbTimeout.js";
 import { gmailFrom, grantWelcomePass, sendWelcomeEmail } from "../_shared/welcomeEmail.js";
+import { claimSignupReferral } from "../_shared/referrals.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -38,7 +39,7 @@ export default {
   }, async (req) => {
     try {
     if (req.method !== "POST") return json({ error: "Send a POST." }, 405);
-    let body: { email?: unknown; password?: unknown };
+    let body: { email?: unknown; password?: unknown; ref?: unknown };
     try {
       body = await req.json();
     } catch {
@@ -69,6 +70,9 @@ export default {
       // The free 10-day Gate Pass: attached now, switched on at launch by the database.
       const pass = await grantWelcomePass(user.id, { url, serviceKey: key });
       if (!pass) console.warn("welcome pass was not granted");
+      // The referral link the player arrived through, attached to the new account at once (see referrals.js).
+      const referral = await claimSignupReferral(user.id, body.ref, { url, serviceKey: key });
+      if (referral && !referral.ok) console.info("signup referral not attached", referral.reason);
       // Sent from the owner's Gmail when its app password is set, else through Resend when its key is set.
       const gmailUser = (Deno.env.get("GMAIL_USER") || "").trim();
       const gmailPassword = Deno.env.get("GMAIL_APP_PASSWORD") || "";

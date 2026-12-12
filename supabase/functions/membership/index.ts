@@ -567,6 +567,11 @@ async function claimReferral(db:Admin,id:string,raw:any):Promise<Response>{
  if(!code)return out({ok:false,reason:"invalid"});
  const {data,error}=await db.rpc("claim_referral",{p_user_id:id,p_code:code});
  if(error)return out({error:"The referral could not be recorded."},503);
+ // Sent again (sign-up already attached it, or a second device kept the same link): it is applied, not refused.
+ if(data?.reason==="already_referred"){
+  const {data:mine}=await db.from("referrals").select("code").eq("referee_id",id).maybeSingle();
+  if(mine?.code===code)return out({ok:true,reason:null});
+ }
  return out({ok:!!data?.ok,reason:data?.reason||null});
 }
 // A player's own referral code. {code, check:true} only says whether it is free; {code} makes it theirs.
@@ -581,6 +586,11 @@ async function setReferralCode(db:Admin,id:string,b:any):Promise<Response>{
  const {data:other,error:e}=await db.from("referral_codes").select("user_id").eq("code",code).maybeSingle();
  if(e)return out({error:"That code could not be checked. Please try again."},503);
  if(other)return out({ok:false,available:false,reason:"taken",error:"That code is already taken."});
+ // A code another player has used and changed away from stays theirs: links already shared with it must never
+ // start crediting someone else.
+ const {data:used,error:ue}=await db.from("referrals").select("referee_id").eq("code",code).neq("referrer_id",id).limit(1);
+ if(ue)return out({error:"That code could not be checked. Please try again."},503);
+ if(used?.length)return out({ok:false,available:false,reason:"taken",error:"That code is already taken."});
  if(b.check)return out({ok:true,available:true,reason:null,code});
  const {data,error}=await db.from("referral_codes").update({code,updated_at:new Date().toISOString()}).eq("user_id",id).select("code").single();
  if(error){
