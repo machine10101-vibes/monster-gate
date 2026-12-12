@@ -30,6 +30,8 @@
  *   pull     0..1 how far the string is drawn
  *   arw      >0.5 shows a nocked arrow
  *   spin     whole-body turn (radians) for spinning moves
+ *   oL xL tL uL  the free hand opens (oL above a half), its wrist bends back, turns palm down and tips, as in
+ *            skillPoses.js; a caster's off hand gestures with the spell
  *
  * Step fields:
  *   dur     multiplier on the item's base duration
@@ -60,7 +62,9 @@ const EASE = {
   hold: () => 0,
 };
 
-const CHANNELS = ['aR', 'aRz', 'aL', 'aLz', 'eR', 'eL', 'ty', 'ln', 'cr', 'tl', 'lL', 'lR', 'hp', 'rl', 'wp', 'wy', 'wr', 'lv', 'spin', 'aim', 'two', 'dw', 'pull', 'arw', 'hop'];
+const CHANNELS = ['aR', 'aRz', 'aL', 'aLz', 'eR', 'eL', 'ty', 'ln', 'cr', 'tl', 'lL', 'lR', 'hp', 'rl', 'wp', 'wy', 'wr', 'lv', 'spin', 'aim', 'two', 'dw', 'pull', 'arw', 'hop', 'oL', 'xL', 'tL', 'uL'];
+/** The free hand's channels (see skillPoses.js): a step that keys them works the hand as well as the arm. */
+const HAND_CHANNELS = ['oL', 'xL', 'tL', 'uL'];
 
 const ZERO = Object.fromEntries(CHANNELS.map((c) => [c, 0]));
 
@@ -467,10 +471,11 @@ const RANGED = {
       // 1. Cocked flick: wand back by the ear, snapped straight down the line.
       dur: 1, hit: 0.55, side: 1, cancel: 0.78, window: 0.45, aimMode: 'dir',
       keys: [
-        { t: 0.3, e: 'out', aR: -2.1, aRz: 0.2, eR: 1.3, aL: -0.9, ty: 0.42, ln: -0.06, lL: 0.28, lR: -0.12, wp: -0.4 },
+        // The free hand gathers palm-up at the chest and is pushed out beside the wand as the bolt leaves.
+        { t: 0.3, e: 'out', aR: -2.1, aRz: 0.2, eR: 1.3, aL: -0.9, aLz: 0.3, eL: 0.6, ty: 0.42, ln: -0.06, lL: 0.28, lR: -0.12, wp: -0.4, oL: 1, xL: -0.15, tL: -1.1 },
         { t: 0.5, e: 'io', aR: -2.2, eR: 1.4, ty: 0.46 },
-        { t: 0.53, e: 'in', aR: -1.5, aRz: 0, eR: 0.02, ty: -0.22, ln: 0.12, lL: 0.4, lR: -0.36, aim: 1, lv: 1, wp: 0 },
-        { t: 0.7, e: 'out', ty: -0.26 },
+        { t: 0.53, e: 'in', aR: -1.5, aRz: 0, eR: 0.02, aL: -1.5, aLz: 0.12, eL: -0.1, ty: -0.22, ln: 0.12, lL: 0.4, lR: -0.36, aim: 1, lv: 1, wp: 0, xL: 1.25, tL: 1.5 },
+        { t: 0.7, e: 'out', ty: -0.26, aL: -1.4, xL: 1.1 },
         { t: 1, e: 'io', reset: true },
       ],
     },
@@ -478,10 +483,11 @@ const RANGED = {
       // 2. Backhand cut: from across the body out to the target.
       dur: 1, hit: 0.55, side: -1, cancel: 0.78, window: 0.45, aimMode: 'dir',
       keys: [
-        { t: 0.3, e: 'out', aR: -1.15, aRz: -0.95, eR: 0.5, aL: -0.7, ty: -0.62, lL: 0.2, lR: -0.24 },
+        // The free hand opens low across the body and sweeps out the other way as the wand cuts out.
+        { t: 0.3, e: 'out', aR: -1.15, aRz: -0.95, eR: 0.5, aL: -0.9, aLz: 0.35, ty: -0.62, lL: 0.2, lR: -0.24, oL: 1, xL: 0.6, tL: 1.5 },
         { t: 0.5, e: 'io', aRz: -1.02, ty: -0.68 },
-        { t: 0.53, e: 'in', aR: -1.5, aRz: 0.18, eR: 0, ty: 0.18, ln: 0.1, lL: 0.32, lR: -0.38, aim: 1, lv: 1 },
-        { t: 0.7, e: 'out', ty: 0.22 },
+        { t: 0.53, e: 'in', aR: -1.5, aRz: 0.18, eR: 0, aL: -1.35, aLz: -0.55, ty: 0.18, ln: 0.1, lL: 0.32, lR: -0.38, aim: 1, lv: 1, xL: 1.25 },
+        { t: 0.7, e: 'out', ty: 0.22, aLz: -0.6, xL: 1.1 },
         { t: 1, e: 'io', reset: true },
       ],
     },
@@ -489,11 +495,12 @@ const RANGED = {
       // 3. Flourish: a circle overhead, then a full-arm point with a step in.
       dur: 1, hit: 0.55, side: 1, cancel: 0.8, window: 0.4, aimMode: 'dir', lunge: [2.4, 0.45, 0.6],
       keys: [
-        { t: 0.24, e: 'out', aR: -2.65, aRz: 0.32, eR: 0.3, aL: -1.2, ln: -0.12, hp: -0.16, lL: 0.2, lR: -0.1 },
-        { t: 0.4, e: 'io', aR: -2.75, aRz: -0.32, ty: 0.25 },
+        // The free hand rises open with the circle, fingers to the sky, and comes down to push with the point.
+        { t: 0.24, e: 'out', aR: -2.65, aRz: 0.32, eR: 0.3, aL: -2.0, aLz: -0.3, ln: -0.12, hp: -0.16, lL: 0.2, lR: -0.1, oL: 1, xL: 1.3, tL: 1.5 },
+        { t: 0.4, e: 'io', aR: -2.75, aRz: -0.32, ty: 0.25, aLz: -0.45 },
         { t: 0.5, e: 'io', aR: -2.4, aRz: 0.1, ty: 0.32 },
-        { t: 0.53, e: 'in', aR: -1.5, aRz: 0, eR: 0, ty: -0.2, ln: 0.18, cr: 0.05, hp: 0.02, lL: 0.56, lR: -0.54, aim: 1, lv: 1 },
-        { t: 0.72, e: 'out', ln: 0.16 },
+        { t: 0.53, e: 'in', aR: -1.5, aRz: 0, eR: 0, aL: -1.5, aLz: 0.1, eL: -0.1, ty: -0.2, ln: 0.18, cr: 0.05, hp: 0.02, lL: 0.56, lR: -0.54, aim: 1, lv: 1, xL: 1.25 },
+        { t: 0.72, e: 'out', ln: 0.16, aL: -1.4, xL: 1.1 },
         { t: 1, e: 'io', reset: true },
       ],
     },
@@ -557,7 +564,7 @@ function resolve(style, steps) {
     }
     const i = steps.indexOf(step);
     const flair = FLAIR[style]?.[i] || {};
-    const out = { ...step, style, guard, keys };
+    const out = { ...step, style, guard, keys, hands: step.keys.some((k) => HAND_CHANNELS.some((c) => c in k)) };
     if (flair.leap) out.leap = [flair.leap, Math.max(0.04, step.hit - (flair.air || 0.3)), step.hit];
     if (flair.whirl) out.whirl = [Math.max(0.02, step.hit - (flair.turn || 0.34)), step.hit, flair.whirl];
     return out;

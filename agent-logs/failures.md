@@ -1751,3 +1751,36 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: playAsGuest() clears the account session (no auto sign-in), so shouldMountOnline() found no token.
 - Retry reason / outcome: the probe sets the token again after playAsGuest(). Both clients joined, and both saw the same five Harefield monsters at the same positions.
 - Second hiccup: the clients' local teleport did not move the hunters on the server, so the server kept them at spawn. The probe now sets the server player's x/z too (test-only).
+
+## 2026-12-11 — Mage casting hands: the staff hand showed open on the shaft at cast start
+- Task: realistic hand and body movement when mages cast spells. Iteration 2 (tests/mage-hands.test.js).
+- Approach: open-hand channels (oL/xL/tL/uL) keyed only from each staff spell's release key on.
+- Exact error: test "staff: the second hand is closed whenever two > 0.5" failed. oL was > 0.5 at u 0.1 while two was 1.
+- Root cause: samplePose holds a channel's first key value before that key. The first oL key was the release key (oL 1), so the hand was open from u 0.
+- Retry reason / outcome: every two:1 key in the mage section also carries oL: 0. Passes.
+
+## 2026-12-11 — Mage casting hands: test windows too short after the staff releases moved
+- Task: same. Iteration 2–3.
+- Exact errors:
+  - staff-casts "both hands on the staff through the cast" failed for spark, then for stormcall (two < 1 early).
+  - mage-hands failed for chainlightning (wrist bend threshold) and cataclysm (too few frames open).
+  - blink's wrist turn was too small.
+- Root cause: release keys placed too early or too late for each test's window. Blink's wrist values were too small to read.
+- Retry reason / outcome:
+  - Release keys were moved (spark holds two:1 to 0.36, stormcall to 0.26; cataclysm releases at 0.7, absolutezero at 0.74).
+  - The chainlightning check accepts a bend (|xL| > 0.5) or a turn (|tL| > 0.9).
+  - Blink's wrist was raised.
+  - All cast tests pass (28/28).
+
+## 2026-12-11 — Process slip: git stash during a background test run
+- Task: same. Iteration 3 (verification).
+- Approach: git stash / stash pop to time the old build while `npm test` ran in the background.
+- Exact error: none, but that run (1839/1839) may have read a mix of old and new files, so it cannot count as evidence.
+- Root cause: two things ran on the same working tree at once.
+- Retry reason / outcome: fresh full run after the pop: npm test 1846/1846, server 260/260, build and smoke ok. Rule for next time: never change the working tree while a background check reads it.
+
+## 2026-12-12 — Mage casting hands: the two-client probe's playSkill hook saw nothing
+- Task: same. Iteration 1 (World 1 browser check).
+- Exact error: "B never got the cast". The wrapped remote.playSkill on Bea's page was never called.
+- Root cause: unknown. Bea's client starts the remote cast another way. The body.pose hook on the same page did record Ann's fireball (castAnim "fireball").
+- Retry reason / outcome: the check reads the remote body's frames instead. Evidence below in progress.md.

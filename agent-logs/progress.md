@@ -3871,3 +3871,32 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - PR #567 merged as 98c29209. PR checks test-and-build and verify passed.
 - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded. gh-pages: 18c78472.
 - World 1 server on Render deployed with a manual deploy (dep-dce8rq2f); /healthz now reports build 98c29209fad2.
+
+## 2026-12-12 — Mages cast with realistic hand and body movement
+- Request: "Mages should use hand movement and body movement when casting spells to make it look realistic as possible".
+- Open hands (src/entities/hunterForm.js sculptOpenHand, humanoid.js):
+  - Each hunter gets a voxel open hand on each wrist: palm, four curled fingers and a thumb. It is hidden by default and takes the skin or glove colour.
+  - Cost: about 3k extra triangles per hunter; build time unchanged (203 ms vs 203 ms).
+- Hand channels (skillPoses.js):
+  - New channels per hand: oL/oR (open), xL/xR (wrist bend), tL/tR (forearm turn), uL/uR (side tilt).
+  - Presets for the gestures: cupped gather, palm push, claw, raised palm, press down, flare.
+- All 17 mage spells rewritten (fireball … blink):
+  - Wand or bare-handed: the free left hand gathers, then pushes, claws, raises or presses with the cast. The body arcs were kept or extended.
+  - Bare-handed casters use both palms.
+  - Staff: both hands grip the shaft through the wind-up. The support hand lets go after the release to gesture, and is always a fist while on the shaft.
+- player.js poseCastHands:
+  - Applies the wrist channels and swaps fist for open hand by pose weight.
+  - Only on a free hand: not under an offhand book, a staff grip (ikW) or a held item.
+  - The hands close as the pose fades.
+- attackCombos.js: the wand basic-attack chain gestures with the left hand too (hand channels in CHANNELS; steps flag `hands`).
+- Online: remote hunters are drawn by the same Player body, so other players see the same hands.
+- Tests: tests/mage-hands.test.js (7 tests) plus the existing mage, staff, paladin and ranger cast tests: 28/28 passed.
+- Verification:
+  - npm test: 1846/1846 passed.
+  - cd server && npm test: 260/260 passed.
+  - npx vite build: ok.
+  - node server/scripts/smoke.mjs: ok (two clients, move + chat in sync).
+- Browser:
+  - Single-hunter renders: wand fireball palm push, meteor raise-then-press, staff stormcall raised hand, bare-handed fireball with both palms, wand attack chain, staff fireball and cataclysm (fist on the shaft, then an open push or press).
+  - World 1 two-client check (local server, Ann and Bea signed in): Ann, a mage with the Fangtip Wand, cast Fireball. Bea's screen drew Ann's remote body with castAnim "fireball", the left open hand visible from u 0.16 to 0.81 and closed at u 0.89 and later. The right (wand) hand stayed a fist. Screenshot taken on Bea's screen.
+- Not merged or published yet: waiting for the owner.

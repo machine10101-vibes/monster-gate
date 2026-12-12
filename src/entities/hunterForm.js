@@ -243,3 +243,89 @@ export function sculptFist(R, side, skin) {
   }
   return R;
 }
+
+/**
+ * An open hand in place of the fist, for a caster's gestures: a flat palm, four fingers spread a little and
+ * curled only at the tips, and the thumb standing off the palm's front edge. Built on the same refined end piece
+ * as sculptFist, in the fist's own frame: the palm faces in (toward the body at rest), the back of the hand out,
+ * the fingers hang down from the knuckles and the thumb is at the front. A glove or gauntlet keeps its colour:
+ * the hand is drawn in the fist block's own tone. `side` is +1 for the right arm.
+ */
+export function sculptOpenHand(R, side, skin) {
+  const X0 = 8;
+  const X1 = 17;
+  const Y1 = 13;
+  const Z0 = 8;
+  const Z1 = 19;
+  const fx = (x) => (side > 0 ? x : R.sx - 1 - x);
+  const inside = (x, y, z) => R.inside(fx(x), y, z);
+  const get = (x, y, z) => (inside(x, y, z) ? R.data[R.idx(fx(x), y, z)] : 0);
+  const put = (x, y, z, col) => inside(x, y, z) && R.set(fx(x), y, z, col);
+  // The hand's tone: the mean of the fist block (skin, or whatever glove was painted over it).
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let n = 0;
+  for (let z = Z0; z <= Z1; z++)
+    for (let y = 2; y <= Y1 - 2; y++)
+      for (let x = X0; x <= X1; x++) {
+        const v = get(x, y, z) & 0xffffff;
+        if (!v) continue;
+        r += v >> 16;
+        g += (v >> 8) & 0xff;
+        b += v & 0xff;
+        n++;
+      }
+  const tone = n ? (Math.round(r / n) << 16) | (Math.round(g / n) << 8) | Math.round(b / n) : skin;
+  // Clear the fist (and anything under it) up to the wrist, leaving a cuff that hangs round the wrist alone.
+  for (let z = 0; z < R.sz; z++)
+    for (let y = 0; y <= Y1; y++)
+      for (let x = X0 - 1; x <= X1 + 1; x++) {
+        if (y > Y1 - 2 && (x < X0 || x > X1 || z < Z0 || z > Z1)) continue;
+        if (inside(x, y, z)) R.data[R.idx(fx(x), y, z)] = 0;
+      }
+  // Palm: a slab a third of the fist's depth, narrowing into the wrist.
+  const PX0 = 11;
+  const PX1 = 14;
+  for (let y = 6; y <= Y1; y++) {
+    const pull = y >= 12 ? 1 : 0;
+    for (let z = Z0 + pull; z <= Z1 - pull; z++)
+      for (let x = PX0; x <= PX1; x++) {
+        let f = 1;
+        if (x === PX0) f = y % 3 === 1 ? 0.8 : 0.88; // palm side, with its creases
+        else if (x === PX1) f = y === 6 ? 1.08 : 1.02; // back of the hand, the knuckle row lit
+        put(x, y, z, shade(tone, f));
+      }
+  }
+  // Fingers, little finger at the back (low z) to the index finger at the front: [z, length, splay].
+  const fingers = [
+    [Z0, 4, -1],
+    [Z0 + 3, 5, 0],
+    [Z0 + 6, 6, 0],
+    [Z0 + 9, 5, 1],
+  ];
+  for (const [z0, len, splay] of fingers) {
+    for (let k = 0; k < len; k++) {
+      const y = 5 - k;
+      const curl = k >= len - 2 ? 1 : 0;
+      const dz = k >= 2 ? splay : 0;
+      for (let w = 0; w < 2; w++)
+        for (let x = PX0 + curl; x <= PX1 - 1 + curl - (k === len - 1 ? 1 : 0); x++) {
+          const tip = k === len - 1;
+          put(x - curl * 2, y, z0 + w + dz, shade(tone, tip ? 1.06 : x === PX0 ? 0.86 : k === 0 ? 1.04 : 1));
+        }
+    }
+  }
+  // Thumb: off the front edge of the palm on its inner side, angled down and forward.
+  const thumb = [
+    [12, Z1 + 1],
+    [11, Z1 + 1],
+    [10, Z1 + 2],
+    [9, Z1 + 2],
+    [8, Z1 + 3],
+  ];
+  thumb.forEach(([y, z], k) => {
+    for (let x = PX0 - 1; x <= PX0 + 1; x++) put(x, y, z, shade(tone, k === thumb.length - 1 ? 1.06 : x === PX0 - 1 ? 0.86 : 1));
+  });
+  return R;
+}
