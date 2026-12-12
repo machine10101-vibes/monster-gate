@@ -233,7 +233,7 @@ export function unknownLooks(msg) {
   const show = msg?.show;
   if (!show || typeof show !== 'object') return out;
   if (typeof msg.weapon === 'string' && msg.weapon && !gearById(msg.weapon) && LOOK_ID.test(show.held)) out.held = show.held;
-  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'neck', 'cape']) {
+  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'neck', 'cape', 'quiver']) {
     const id = msg.armor?.[slot];
     const look = show.armor?.[slot];
     if (typeof id === 'string' && id && !gearById(id) && LOOK_ID.test(look)) out.armor[slot] = look;

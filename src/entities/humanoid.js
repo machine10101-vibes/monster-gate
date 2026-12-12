@@ -4,11 +4,12 @@ import { toonMaterial } from '../engine/materials.js';
 import { BUDGE } from '../data/budge.js';
 import { painterFor, PAINTER_SETS } from './armorSets.js';
 import { DARK } from '../data/darksycle.js';
-import { REAL, carryArmor, carryChest, realArm, realLeg, realTorso } from './hunterReal.js';
+import { REAL, carryArmor, carryChest, quiverStrap, realArm, realLeg, realTorso } from './hunterReal.js';
+import { quiverLook } from './quivers.js';
 import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
 import { CELL, sculptHead } from './hunterHead.js';
 import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist, sculptOpenHand } from './hunterForm.js';
-import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
+import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
 import { bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
 
 const legFlags = (armor, id) => ({ legs: armor?.legs === id, boots: armor?.boots === id });
@@ -108,6 +109,8 @@ function splitLimb3(model, ox, oy, oz, mat, joint, end, hd, tipPost, form) {
 }
 
 export const ELBOW_Y = 12;
+/** Where a worn quiver's middle sits on the upper body (metres) and how far its mouth leans toward the left shoulder. */
+export const QUIVER_SLING = { x: -0.01, y: 0.33, lean: 0.45 };
 /** Where a worn necklace sits on the upper body (in body voxels) and the size of its own voxels. */
 export const NECKLACE = { y: 12.6, z: 6.4, size: 0.0056 };
 export const KNEE_Y = 12;
@@ -264,14 +267,18 @@ export function buildHumanoid(o = {}) {
     const tSnap = T.data.slice();
     painterFor(c.armor?.chest)?.paintChest(T, ty);
     relief(T, tSnap);
+    // A worn quiver's strap crosses the chest over whatever is worn there.
+    const strap = quiverLook(c.armor?.quiver)?.strap;
     if (real) {
       const N = new VoxelModel(26, 56, 18);
       realTorso(N, ty, c, seed, !!c.armor?.chest);
       const nSnap = N.data.slice();
       if (c.armor?.chest) carryChest(T, tSnap, N);
+      if (strap) quiverStrap(N, ty, strap, seed);
       markGear(N, nSnap);
       torso = meshPart(N, 13, OY, 9, mat, hd, (R) => roundPart(R, { power: 2.6, depth: TORSO_DEPTH, row0: -OY }));
     } else {
+      if (strap) quiverStrap(T, ty, strap, seed);
       markGear(T, tSnap);
       torso = meshPart(T, 13, OY, 9, mat, hd);
     }
@@ -710,6 +717,8 @@ export function buildHumanoid(o = {}) {
   const capeG = new THREE.Group();
   capeG.position.set(0, (real ? 17.4 : 17) * S, backZ + 0.035);
   upper.add(capeG);
+  // How far back anything slung on the back has to sit: off the torso, or over the cape.
+  let backRest = torsoBounds.min.z;
   if (c.armor?.cape) {
     const cm = buildCapeModel(c.armor.cape);
     if (cm) {
@@ -717,6 +726,26 @@ export function buildHumanoid(o = {}) {
       mesh.traverse((o) => (o.castShadow = true));
       capeG.add(mesh);
       backSlot.position.z -= 0.07;
+      backRest = Math.min(backRest, capeG.position.z + new THREE.Box3().setFromObject(mesh).min.z);
+    }
+  }
+  // A quiver is slung across the back, over any cape, with its mouth behind the left shoulder, where the drawing
+  // hand reaches for the next arrow, and its foot by the right hip. A weapon or shield carried on the back rests on it.
+  const quiverG = new THREE.Group();
+  upper.add(quiverG);
+  if (c.armor?.quiver) {
+    const qm = buildQuiverModel(c.armor.quiver);
+    if (qm) {
+      const mesh = meshGear(qm, mat);
+      mesh.traverse((o) => (o.castShadow = true));
+      const depth = new THREE.Box3().setFromObject(mesh);
+      quiverG.add(mesh);
+      // Resting on the back, or just clear of the cape so the cape can still stir under it.
+      const z = backRest - (c.armor?.cape ? 0.012 : 0.006) - depth.max.z;
+      quiverG.rotation.z = QUIVER_SLING.lean;
+      quiverG.position.set(QUIVER_SLING.x, QUIVER_SLING.y, z);
+      // Whatever is carried on the back rests on the quiver.
+      backSlot.position.z = Math.min(backSlot.position.z, z + depth.min.z - 0.006);
     }
   }
   const hipSlot = new THREE.Group();
@@ -802,7 +831,7 @@ export function buildHumanoid(o = {}) {
 
   // Monster trophies: the horns, fins, crystals, fur and claws of the monster each worn piece was made from.
   const backTrophy = new THREE.Group();
-  backTrophy.visible = !c.armor?.shield && !c.armor?.cape;
+  backTrophy.visible = !c.armor?.shield && !c.armor?.cape && !quiverG.children.length;
   upper.add(backTrophy);
   const trophyJoints = {
     head: [[headG, 'head']],
@@ -831,7 +860,7 @@ export function buildHumanoid(o = {}) {
   root.traverse((o) => {
     if (o.isMesh) o.frustumCulled = true;
   });
-  return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, fistL: aL.tip, fistR: aR.tip, openL: aL.open || null, openR: aR.open || null, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, capeG, mat };
+  return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, fistL: aL.tip, fistR: aR.tip, openL: aL.open || null, openR: aR.open || null, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, capeG, quiverG, mat };
 }
 
 export function buildOffhand(kind) {
@@ -848,7 +877,7 @@ export function syncCarriedWeapon(model, kind) {
   const shieldBounds = shieldBack.userData.backBounds;
   if (shieldBounds) shieldBack.position.z = shieldBack.userData.restZ;
   // Back spines and fins make way for anything carried on the back.
-  if (model.backTrophy) model.backTrophy.visible = !shieldBounds && (!kind || HIP_WEAPONS.has(kind));
+  if (model.backTrophy) model.backTrophy.visible = !shieldBounds && !model.quiverG?.children.length && (!kind || HIP_WEAPONS.has(kind));
   if (!kind) return;
 
   const weapon = buildHeld(kind);

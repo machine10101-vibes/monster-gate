@@ -114,8 +114,8 @@ export function mountInspect(body, game, data) {
     const look = {};
     for (const [slot, id] of Object.entries(gear.armor || {})) {
       const g = gearById(id);
-      if (!g || slot === 'quiver' || slot === 'ring') continue;
-      look[slot] = slot === 'neck' || slot === 'cape' ? g.id : g.set;
+      if (!g || slot === 'ring') continue;
+      look[slot] = slot === 'neck' || slot === 'cape' || slot === 'quiver' ? g.id : g.set;
     }
     requestAnimationFrame(() => {
       if (!cv.isConnected) return;
