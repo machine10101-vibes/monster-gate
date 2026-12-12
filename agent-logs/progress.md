@@ -4010,3 +4010,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Fire and light (non-solid): a shader with soft edges, ragged flickering tongues and a hot core, in place of additive glass boxes.
   - Browser checks, each before and after: Earthquake (stone spikes and rubble), Ice Nova (crystals), fire explosion (flame tongues), Judgment (light beam).
   - Full suite 1854/1854 passed. `npm run build` ok.
+- Published (2026-12-12): the owner said "Merge and publish".
+  - PR #574 was squash-merged as 01abd50f after CI passed (test-and-build and verify).
+  - "Build and publish GitHub Pages" succeeded; gh-pages version.json shows build 01abd50.
+  - "World 1 production verification" succeeded.
+  - No Render deploy was needed: the PR changes nothing under server/.
