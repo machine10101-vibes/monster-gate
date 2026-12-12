@@ -89,8 +89,11 @@ function fakeTourPage() {
   return { root, hero, stage, win, frames, say };
 }
 
-test('the tour is the only hero: a failed or stalled frame is reloaded, then the loader offers Try again and Enter', async () => {
+test('the tour is the only hero: a failed or stalled frame is reloaded, then the loader offers Try again and Enter', async (t) => {
   const { mountTour } = await import('../src/site/tour.js');
+  // Mock timers: the stall timers and the test must not race on a slow machine (a real 40 ms sleep against two
+  // 20 ms stalls ended at the very moment the second stall fired, so a busy runner sometimes saw it already stuck).
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   const page = fakeTourPage();
   let stuck = 0;
   const tour = mountTour(page.root, { win: page.win, stallMs: 20, firstWordMs: 20, creepMs: 5, retries: 2, onStuck: () => { stuck += 1; } });
@@ -101,7 +104,9 @@ test('the tour is the only hero: a failed or stalled frame is reloaded, then the
   page.say('mg-tour-failed');
   assert.equal(page.frames().length, 1, 'one frame at a time');
   assert.equal(page.frames()[0].src, '/play/?embed=tour&try=1');
-  await new Promise((r) => setTimeout(r, 40)); // stalls: second retry
+  t.mock.timers.tick(19);
+  assert.equal(page.frames()[0]?.src, '/play/?embed=tour&try=1', 'not stalled yet');
+  t.mock.timers.tick(1); // stalls: second retry
   assert.equal(page.frames()[0]?.src, '/play/?embed=tour&try=2');
   page.say('mg-tour-failed');
   assert.equal(stuck, 1);
@@ -114,7 +119,7 @@ test('the tour is the only hero: a failed or stalled frame is reloaded, then the
   assert.equal(page.frames()[0].src, '/play/?embed=tour');
   page.say('mg-tour-ready');
   assert.ok(page.hero.classList.contains('has-tour'));
-  await new Promise((r) => setTimeout(r, 40));
+  t.mock.timers.tick(100);
   assert.equal(page.frames().length, 1, 'a live tour is never torn down');
   tour.stop();
   const site = read('src/site/tour.js');
