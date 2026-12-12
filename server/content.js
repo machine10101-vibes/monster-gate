@@ -28,7 +28,8 @@ import { VELTHRA_DEN, inVelthraDen } from '../src/data/velthraDen.js';
 import { SKYREND_DEN, inSkyrendDen } from '../src/data/skyrendDen.js';
 import { QUAGMAW_DEN, inQuagmawDen } from '../src/data/quagmawDen.js';
 import { GRIMTHRESH_DEN, inGrimthreshDen } from '../src/data/grimthreshDen.js';
-import { TIDE_DEN, inTideDen } from '../src/data/tideDen.js';
+import { TIDE_DEN, inTideDen, tideGuardPosts } from '../src/data/tideDen.js';
+import { darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
 import { CAS_DENS, inCasDen, casDenFloor, denPosts, deepMineOres } from '../src/data/casindoraDens.js';
 import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
 import { inKeep } from '../src/data/falenstine.js';
@@ -407,6 +408,8 @@ export function createMonsters() {
   const war = tileOrigin(3, 2);
   list.push(monster('keepwarden_0', 'keepwarden', war.x + 72.5, war.z + 72.5, 3.6, 'The Endless Field'));
   list.push(monster('darksycle_0', 'darksycledragon', 820, 810, 3, 'cave'));
+  // The dragon's brood: Gate Wraiths and Void Slimes round the walls of the Darksycle Den.
+  darksycleGuardPosts().forEach(([type, x, z], i) => list.push(monster(`darkbrood_${type}_${i}`, type, x, z, darksycleFloorAt(x, z), 'cave')));
   // Volcanum waits on the far shore of the lava lake; Lava Budge Dragons guard the long cave to him.
   VOLCANO_DEN.dragons.forEach(([x, z], i) => list.push(monster(`lavabudge_${i}`, 'lavabudgedragon', x, z, VOLCANO_DEN.floor, 'cave')));
   list.push(monster('volcanum_0', 'volcanum', VOLCANO_DEN.nest.x, VOLCANO_DEN.nest.z, VOLCANO_DEN.floor, 'cave'));
@@ -438,6 +441,8 @@ export function createMonsters() {
   GRIMTHRESH_DEN.guards.forEach(([x, z], i) => list.push(monster(`strawling_${i}`, 'strawling', x, z, GRIMTHRESH_DEN.floor, 'cave')));
   list.push(monster('grimthresh_0', 'grimthresh', GRIMTHRESH_DEN.nest.x, GRIMTHRESH_DEN.nest.z, GRIMTHRESH_DEN.floor, 'cave'));
   // Grandiose swims the pool at the end of the Drowned Grotto.
+  // Shellscuttlers hold the trail to him.
+  tideGuardPosts().forEach(([x, z], i) => list.push(monster(`tidescuttler_${i}`, 'shellscuttler', x, z, TIDE_DEN.floor, 'cave')));
   list.push(monster('grandiose_0', 'grandiose', TIDE_DEN.lair.x, TIDE_DEN.lair.z, TIDE_DEN.water, 'cave'));
   // The overworld packs of both continents: meadow, jungle, coast, desert, forest and ice (server/overworld-posts.js).
   for (const [region, posts] of Object.entries(OVERWORLD_POSTS)) {

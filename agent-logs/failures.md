@@ -1816,3 +1816,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: none. Ann ended at x 130.25 after 8 × 0.7 s of W, barely past the old line at x 130.
 - Root cause: headless browsers draw about 2 frames a second, so a hunter covers about 0.75 m per second of key hold.
 - Retry reason / outcome: 14 × 1.5 s holds. Ann walked 126 → 141.2, and the server and Bea agree.
+
+## 2026-12-12 — Instance improvement: browser survey cut off by my own edit
+- Task: instance improvement run (decor, air and guards for every instance). Iteration 1 (browser check of instanceLife.js in all 16 dens).
+- Approach: one headless page walks every den (enterCave) and screenshots the entry, the boss hoard and a wall piece.
+- Exact error: "page.evaluate: Execution context was destroyed, most likely because of a navigation." after den 9 of 16 (Antlered Barrow).
+- Root cause: I edited src/data/tideDen.js while the scan ran. Vite's dev server saw the change and reloaded the page. This is the same lesson as before: never change the working tree while a background check reads it.
+- Retry reason / outcome: the first 9 dens are already covered (layer built, no errors). The scan runs again for all dens after the server edits are done, with no edits during the run.
