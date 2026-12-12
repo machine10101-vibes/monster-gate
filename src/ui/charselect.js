@@ -16,7 +16,6 @@ import { CampStage } from '../world/camp.js';
 import { starterLook, starterHeld } from '../data/catalog.js';
 import { shortAddress } from '../wallet/klever.js';
 import { readAccount } from '../wallet/account.js';
-import { linkKleverWallet, linkedWalletStatus } from '../wallet/link.js';
 import { buyCharacterSlot, characterSlots, hunterNameRequest } from '../wallet/membership.js';
 import { CHARACTER_CREATE_COPY, characterCreateServerMessage, nameServiceErrorMessage } from '../content/characterCreate.js';
 
@@ -91,7 +90,6 @@ export class CharacterSelect {
       $('cs-account').textContent = g.wallet?.kind === 'guest'
         ? 'Developer local hunt'
         : (g.wallet?.email || shortAddress(g.wallet?.address || ''));
-      this.paintWalletLink();
       this.loadSlots();
       g.paintCloudStatus?.();
       this.filter = '';
@@ -141,48 +139,6 @@ export class CharacterSelect {
     } finally {
       this.buyingSlot = false;
       if (this.active) this.syncChrome();
-    }
-  }
-
-  paintWalletLink() {
-    const button = $('cs-wallet-connect');
-    const status = $('cs-wallet-status');
-    if (!button || !status) return;
-    const session = readAccount();
-    const eligible = !!(session?.kind === 'email' && session.userId);
-    button.classList.toggle('hidden', !eligible);
-    status.textContent = '';
-    button.disabled = false;
-    button.textContent = session?.kleverAddress ? 'Klever Wallet Connected' : 'Connect Klever Wallet';
-    if (!eligible) return;
-    linkedWalletStatus(session).then((result) => {
-      if (!this.active) return;
-      if (result.address) {
-        session.kleverAddress = result.address;
-        button.textContent = 'Klever Wallet Connected';
-      } else {
-        button.textContent = 'Connect Klever Wallet';
-      }
-    }).catch(() => {});
-  }
-
-  async connectKlever() {
-    const button = $('cs-wallet-connect');
-    const status = $('cs-wallet-status');
-    const session = readAccount();
-    if (!button || !session?.userId) {
-      if (status) status.textContent = 'Please sign in with email first.';
-      return;
-    }
-    button.disabled = true;
-    status.textContent = 'Confirm the connection in Klever Wallet…';
-    try {
-      await linkKleverWallet(session);
-      status.textContent = 'Klever wallet connected.';
-      this.paintWalletLink();
-    } catch (error) {
-      status.textContent = error?.message || 'The wallet could not be connected.';
-      button.disabled = false;
     }
   }
 
@@ -924,7 +880,6 @@ export class CharacterSelect {
     $('cs-worlds')?.addEventListener('click', (e) => {
       if (e.target === $('cs-worlds')) this.hideWorldMenu();
     });
-    $('cs-wallet-connect').addEventListener('click', () => this.connectKlever());
     $('cs-back').addEventListener('click', () => this.back());
     $('cs-create').addEventListener('click', () => this.createOrBuy());
     $('cs-sync-retry')?.addEventListener('click', () => this.retryAccountSync());
