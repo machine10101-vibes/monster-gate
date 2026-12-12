@@ -437,7 +437,7 @@ export function subscribersHtml(sub) {
       <td data-label="Account"><b>${esc(r.hunter || '—')}</b><small>${esc(r.email || r.userId)}</small></td>
       <td data-label="Gate Pass"><b>${esc(status(r))}</b><small>${r.expiresAt ? `${r.status === 'active' ? 'Ends' : 'Ended'} ${esc(when(r.expiresAt))}` : ''}</small></td>
       <td data-label="Kind"><b>${esc(r.kind === 'paid' ? 'Paid' : r.kind === 'free' ? 'Free pass' : '—')}</b></td>
-      <td data-label="Spent"><b>${esc(usd(r.usd))}</b><small>${esc(formatCount(r.gatepassBuys))} Gate Pass · ${esc(plural(r.slotBuys, 'slot'))}${r.tokens.length ? ` · ${esc(r.tokens.join(', '))}` : ''}</small></td>
+      <td data-label="Spent"><b>${esc(usd(r.usd))}</b><small>${esc(formatCount(r.gatepassBuys))} Gate Pass · ${esc(plural(r.slotBuys, 'slot'))}${r.mountBuys ? ` · ${esc(plural(r.mountBuys, 'mount'))}` : ''}${r.tokens.length ? ` · ${esc(r.tokens.join(', '))}` : ''}</small></td>
       <td data-label="Last purchase">${r.lastBuy ? `<b>${esc(r.lastBuy.label)}</b><small>${esc(when(r.lastBuy.at))} · ${esc(r.lastBuy.symbol)}</small>` : '—'}</td>
     </tr>`).join('');
   return `<section class="sheet mg-frame subscriber-sheet">
@@ -468,7 +468,7 @@ export function subscriptionsHtml(ui) {
         <div><dt>Active</dt><dd>${esc(formatCount(sub.active))} (${esc(formatCount(sub.activePaid))} paid, ${esc(formatCount(sub.activeFree))} on a free pass)</dd></div>
         <div><dt>Inactive</dt><dd>${esc(formatCount(sub.inactive))} expired</dd></div>
         <div><dt>Ending within 7 days</dt><dd>${esc(formatCount(sub.expiring7d))}</dd></div>
-        <div><dt>All sales</dt><dd>${esc(usd(sub.usdTotal))} from ${esc(plural(sub.payments, 'purchase'))} (${esc(usd(sub.usdGatePass))} Gate Pass, ${esc(usd(sub.usdSlots))} character slots)</dd></div>
+        <div><dt>All sales</dt><dd>${esc(usd(sub.usdTotal))} from ${esc(plural(sub.payments, 'purchase'))} (${esc(usd(sub.usdGatePass))} Gate Pass, ${esc(usd(sub.usdSlots))} character slots, ${esc(usd(sub.usdMounts || 0))} mounts)</dd></div>
         <div><dt>Sales in ${esc(sub.month)}</dt><dd>${esc(usd(sub.usdMonth))} from ${esc(plural(sub.buysMonth, 'purchase'))}</dd></div>
       </dl>
       <h3>Sales by month (all tokens, USD)</h3>
@@ -487,7 +487,8 @@ function tokenTotalsHtml(sub) {
   if (!sub.chains) return '';
   const rows = Object.values(sub.chains).map((c) => `<div><dt>${tokenImg(c.symbol)}${esc(c.symbol)}</dt><dd>${esc(c.total)} ${esc(c.symbol)} total (${esc(usd(c.usd))}) · ${esc(c.month)} this month (${esc(usd(c.usdMonth))}) · ${esc(plural(c.payments, 'payment'))}</dd></div>`).join('');
   const slots = sub.slots ? `<div><dt>Character slots</dt><dd>${esc(formatCount(sub.slots.sales))} sold ($5 each) · ${esc(formatCount(sub.slots.month))} this month · ${esc(formatCount(sub.slots.accounts))} accounts</dd></div>` : '';
-  return `<h3>Paid by token</h3><dl class="facts">${rows}${slots}</dl>`;
+  const mounts = sub.mounts ? `<div><dt>Mounts</dt><dd>${esc(formatCount(sub.mounts.sales))} sold ($5 horse, $15 alpha) · ${esc(formatCount(sub.mounts.month))} this month · ${esc(formatCount(sub.mounts.accounts))} accounts</dd></div>` : '';
+  return `<h3>Paid by token</h3><dl class="facts">${rows}${slots}${mounts}</dl>`;
 }
 
 /** 5% referral rewards owed, one line per referrer and token, with a field for the payout transaction id. */

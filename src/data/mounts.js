@@ -1,0 +1,84 @@
+/**
+ * Mounts: what the riding stable in Gilantre sells. The stable master saddles a bay riding horse for hunters
+ * of level 50, and the alpha warhorse (bigger, barded in steel plate, twice the horse's pace) for hunters at
+ * the top level there is. A hunter rides the one they have made active: the Mount key puts them in the
+ * saddle and takes them out of it again.
+ *
+ * gold / usd: what the stable master asks in gold, or in dollars paid in crypto (KLV, CRO, SOL or DASH, the way a
+ * character slot is bought: see supabase/functions/membership). The payment products are `mount_horse` and
+ * `mount_alpha`; a paid mount belongs to the account, so every hunter on it owns it.
+ *
+ * speed: metres a second at a full run in the saddle (a hunter runs 4.7 on foot). A mount keeps its own
+ * pace: agility and swiftness enchantments help the hunter on foot only. Both stay under World 1's movement
+ * limit (server/protocol.js SPEED_MAX), so the server never takes a rider for a cheat.
+ */
+import { MAX_LEVEL } from './gathering.js';
+import { hunterLevel } from './combatStats.js';
+
+/** The highest hunter level there is: every combat stat at its cap. */
+export const HUNTER_LEVEL_MAX = hunterLevel(() => MAX_LEVEL);
+
+/** The level at which the stable master first sells a mount. */
+export const RIDING_LEVEL = 50;
+
+export const MOUNTS = {
+  horse: {
+    id: 'horse',
+    name: 'Bay Riding Horse',
+    level: RIDING_LEVEL,
+    gold: 50000,
+    usd: 5,
+    speed: 7.5,
+    blurb: 'A sound, even-tempered bay in a tooled saddle with a green wool blanket, saddlebags and a bedroll. Half as fast again as a hunter on foot.',
+  },
+  alpha: {
+    id: 'alpha',
+    name: 'Alpha Warhorse',
+    level: HUNTER_LEVEL_MAX,
+    gold: 200000,
+    usd: 15,
+    speed: 15,
+    blurb: 'A black stallion a head taller than any horse in the stable, barded in gold-edged steel over crimson. Twice the pace of the bay.',
+  },
+};
+
+export const MOUNT_ORDER = ['horse', 'alpha'];
+
+/** The payment product that buys a mount with crypto, e.g. 'mount_horse'. */
+export const mountProduct = (id) => `mount_${id}`;
+/** The mount a payment product buys ('mount_alpha' -> 'alpha'), or null for any other product. */
+export function productMount(product) {
+  const id = typeof product === 'string' && product.startsWith('mount_') ? product.slice(6) : '';
+  return isMountKind(id) ? id : null;
+}
+
+/** True for a mount kind the game knows. */
+export const isMountKind = (id) => typeof id === 'string' && Object.hasOwn(MOUNTS, id);
+
+/** The hunter's mounts as saved: the kinds they own and the one they ride (null when they own none). */
+export function normalizeMounts(raw) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const list = Array.isArray(src.owned) ? src.owned : [];
+  const owned = MOUNT_ORDER.filter((id) => list.includes(id));
+  const active = owned.includes(src.active) ? src.active : owned[owned.length - 1] || null;
+  return { owned, active };
+}
+
+/**
+ * Why a hunter of this level, purse and stable cannot buy the mount, or null when they can. `crypto`: the sale is
+ * paid in dollars through the pay window, so the purse does not matter (the level and what they own still do).
+ */
+export function mountBlock(id, { level = 1, gold = 0, owned = [], crypto = false } = {}) {
+  if (!isMountKind(id)) return 'No such mount.';
+  const m = MOUNTS[id];
+  if (owned.includes(id)) return 'Already yours.';
+  if ((level || 1) < m.level) return `Requires level ${m.level}.`;
+  if (!crypto && (gold || 0) < m.gold) return `Costs ${m.gold.toLocaleString('en-US')} gold.`;
+  return null;
+}
+
+/** A mount can only be ridden by a hunter of its level, whichever way it came to the account. */
+export function rideLevelBlock(id, level = 1) {
+  const m = MOUNTS[id];
+  return m && (level || 1) < m.level ? `You need level ${m.level} to ride the ${m.name}.` : '';
+}

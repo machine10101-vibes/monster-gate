@@ -1,5 +1,6 @@
 import { inFishingCharter } from '../../src/data/fishingCharter.js';
 import { normalizePvpLog } from '../../src/data/pvpLog.js';
+import { normalizeMounts } from '../../src/data/mounts.js';
 /**
  * Character state for the world server.
  *
@@ -81,6 +82,7 @@ export function blankState(name = 'Hunter', look = DEFAULT_LOOK) {
     quiverLoad: { id: null, n: 0 },
     skills: blankSkills(null),
     pets: normalizePets(null),
+    mounts: normalizeMounts(null),
     seen: {},
     kills: {},
     crafted: { knife: true },
@@ -169,6 +171,7 @@ export function sanitizeState(raw, { importMode = false } = {}) {
     quiverLoad: equipment.quiverLoad,
     skills,
     pets: normalizePets(hunt.pets),
+    mounts: normalizeMounts(hunt.mounts),
     // Which of Strength, Attack and Defense attacking monsters trains (src/data/combatStats.js).
     trainFocus: normalizeFocus(hunt.trainFocus),
     seen: normalizeSeen(hunt.seen, kills),

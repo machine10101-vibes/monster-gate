@@ -107,6 +107,9 @@ import { isWorkAnim, workAnim } from './systems/craftWork.js';
 import { wornEnchantIds } from './net/hunterFx.js';
 import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
+import { MOUNTS, rideLevelBlock } from './data/mounts.js';
+import { horseKind, horseReady } from './world/horseModels.js';
+import { keyLabel } from './engine/keybinds.js';
 import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
 import { tickBuryGraves } from './systems/buryFx.js';
@@ -170,7 +173,7 @@ import { exitGameFullscreen, fullscreenSupported, guardTouchZoom, isFullscreen, 
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
 import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
 import { INVENTORY_FULL } from './systems/stacks.js';
-import { ensureMembership } from './wallet/membership.js';
+import { accountMounts, buyMountWithCrypto, ensureMembership } from './wallet/membership.js';
 import { captureReferralFromUrl } from './referral/capture.js';
 import { healCap, scaleHeal } from './data/healing.js';
 import './landing/portal.css';
@@ -881,6 +884,9 @@ class Game {
   rebindFromProgress() {
     this.journal?.rebind();
     this.bounties?.rebind();
+    // Every hunter comes into the world on foot: a horse ridden by the last one does not carry over.
+    if (this.player?.mountKind) this.player.setMount(null, true);
+    this.horseWarm = null;
     this.gold = this.progress.gold;
     this.baseItems = startingHotbar();
     this.items = this.baseItems.slice();
@@ -1799,6 +1805,7 @@ class Game {
     this.player.lookOpts = lookOptions(char.look);
     this.player.armorKey = null;
     this.rebindFromProgress();
+    this.syncAccountMounts();
     this.net.name = char.name;
     try {
       localStorage.setItem('mg-name', char.name);
@@ -5250,6 +5257,10 @@ class Game {
       this.openTrainer(near);
       return;
     }
+    if (near.def.service === 'stablemaster' && !script) {
+      this.openRidingStable(near);
+      return;
+    }
     if (near.def.service === 'enchanter' && !script) {
       this.openEnchantTrainer(near);
       return;
@@ -5431,6 +5442,183 @@ class Game {
     swapActivePet(this);
     this.hud.toast(`${PETS[id].name} will answer Call Pet.`, 1400);
     return true;
+  }
+
+  /* ------------------------------ riding ------------------------------ */
+  /** The stable master's panel at the Gilantre riding stable: horses for sale, and which one to ride. */
+  openRidingStable(npc) {
+    const def = npc?.def || {};
+    this.stableMaster = { npcName: npc?.name || def.name, x: npc?.x, z: npc?.z };
+    this.hud.openPanel('ridingStable', this, { stable: this.stableMaster });
+    this.audio.select?.();
+  }
+
+  /** Garrow Halden saddles a horse for gold. The new horse is the one the Mount key calls. */
+  buyMount(id) {
+    if (this.player?.dead) return false;
+    const why = this.progress.buyMountBlock(id);
+    if (why) {
+      this.hud.toast(why, 1600);
+      return false;
+    }
+    if (!this.progress.buyMount(id)) return false;
+    this.syncGoldFromProgress();
+    // A horse already under the hunter is swapped for the new one.
+    if (this.player?.mountKind) this.player.setMount(id);
+    this.audio.coin?.();
+    this.hud.toast(`${MOUNTS[id].name} is yours. Press ${this.mountKeyName()} to ride.`, 2400);
+    return true;
+  }
+
+  /**
+   * Pay for a mount in crypto (KLV, CRO, SOL or DASH) in the pay window, the way a character slot is bought: $5 for the
+   * Bay Riding Horse, $15 for the Alpha Warhorse. The hunter's level still decides when the stable sells it. A paid
+   * mount belongs to the account, so the hunter's other characters get it too (see syncAccountMounts).
+   */
+  async buyMountWithCrypto(id) {
+    if (this.player?.dead || this.cryptoMountOpen) return false;
+    const why = this.progress.buyMountBlock(id, { crypto: true });
+    if (why) {
+      this.hud.toast(why, 1600);
+      return false;
+    }
+    const session = readAccount();
+    if (!(session?.kind === 'email' && session.userId) || this.wallet?.kind === 'guest') {
+      this.hud.toast('Sign in with your email account to pay with crypto. Guests can buy with gold.', 3000);
+      return false;
+    }
+    this.cryptoMountOpen = true;
+    const who = this.character?.id;
+    try {
+      const paid = await buyMountWithCrypto(session, this, id);
+      if (!paid) return false;
+      if (this.character?.id !== who) return false;
+      this.claimAccountMounts(Array.isArray(paid) ? paid : [id], id);
+      this.audio.coin?.();
+      this.hud.toast(`${MOUNTS[id].name} is yours. Press ${this.mountKeyName()} to ride.`, 2600);
+      return true;
+    } catch (err) {
+      this.hud.toast(err?.message || 'The mount purchase did not finish. Nothing was lost: open it again to check the payment.', 3200);
+      return false;
+    } finally {
+      this.cryptoMountOpen = false;
+    }
+  }
+
+  /** Give this hunter the mounts the account paid for; the stable's panel repaints if it is open. */
+  claimAccountMounts(ids, activate = null) {
+    if (!this.progress.claimMounts(ids, activate)) return false;
+    if (this.player?.mountKind && activate) this.player.setMount(activate);
+    this.repaintRidingStable?.();
+    return true;
+  }
+
+  /**
+   * Mounts paid for in crypto belong to the account, not to the hunter who was at the stable: ask the server which
+   * ones this email account owns and hand them to the hunter who just entered the world. Quiet when offline,
+   * signed out or a guest, and ignored when the player has already switched to another hunter.
+   */
+  syncAccountMounts() {
+    const session = readAccount();
+    if (!(session?.kind === 'email' && session.userId) || this.wallet?.kind === 'guest') return;
+    const who = this.character?.id;
+    accountMounts(session).then((ids) => {
+      if (!ids?.length || this.character?.id !== who) return;
+      if (this.claimAccountMounts(ids)) this.hud?.toast('Your riding mounts are waiting for you: ' + ids.filter((id) => MOUNTS[id]).map((id) => MOUNTS[id].name).join(', ') + '.', 3600);
+    }).catch(() => {});
+  }
+
+  setActiveMount(id) {
+    if (this.player?.dead) return false;
+    if (!this.progress.setActiveMount(id)) return false;
+    if (this.player?.mountKind) this.player.setMount(id);
+    this.hud.toast(`${MOUNTS[id].name} answers the Mount key now.`, 1600);
+    return true;
+  }
+
+  /** The key bound to Mount, for hints ("Y"); on a touch screen, the horseshoe button. */
+  mountKeyName() {
+    if (this.input?.touch) return 'the horseshoe button';
+    return keyLabel(this.input?.binds?.keysFor?.('mount')?.[0] || 'KeyY');
+  }
+
+  /** Why the hunter cannot get up into the saddle here and now, or '' when they can. */
+  rideBlock() {
+    const P = this.player;
+    if (!P || !this.started) return 'Not now.';
+    if (P.dead) return 'Not while down.';
+    if (this.world?.realm && this.world.realm !== 'over') return 'There is no room to ride here.';
+    if (this.voyage) return 'Not at sea.';
+    if (this.insideWalkIn(P.pos.x, P.pos.z)) return 'Lead your horse outside first.';
+    const tooLow = rideLevelBlock(this.progress?.activeMount, this.progress?.hunterLevel);
+    if (tooLow) return tooLow;
+    if ((P.state !== 'idle' && P.state !== 'use') || P.shielding || P.castT > 0 || this.gather?.active || this.work) return 'Not while your hands are busy.';
+    return '';
+  }
+
+  /** Mount key: up into the saddle of the active mount, or down out of it. */
+  toggleMount() {
+    const P = this.player;
+    if (!P || !this.started) return false;
+    if (P.mountKind) return this.dismount();
+    const kind = this.progress?.activeMount;
+    if (!kind) {
+      this.hud.toast('You have no horse. Garrow Halden sells them at the riding stable outside Gilantre\'s east gate.', 2600);
+      return false;
+    }
+    const why = this.rideBlock();
+    if (why) {
+      this.hud.toast(why, 1400);
+      return false;
+    }
+    P.setMount(kind);
+    this.audio.hoof?.();
+    this.mmo?.sendCombatPose?.();
+    return true;
+  }
+
+  /** Down out of the saddle (the horse goes back to the stable until it is called again). `why` is said aloud. */
+  dismount(why = '') {
+    const P = this.player;
+    if (!P?.mountKind) return false;
+    P.setMount(null);
+    this.audio.hoof?.();
+    if (why) this.hud.toast(why, 1400);
+    this.mmo?.sendCombatPose?.();
+    return true;
+  }
+
+  /** True inside a walk-in hall (the smithy, the riding stable...), where nobody rides. */
+  insideWalkIn(x, z) {
+    for (const hall of this.world?.walkIns || []) {
+      if (Math.abs(x - hall.x) < 24 && Math.abs(z - hall.z) < 24 && hall.inside(x, z)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Every frame: a rider who is carried somewhere a horse cannot go (a den, a rift, the arena, a ship) or walks
+   * into a hall gets down; the stable's panel closes when the hunter walks away from it; and the active horse is
+   * built ahead of time so the first ride has no hitch.
+   */
+  updateRiding() {
+    const P = this.player;
+    if (!P || !this.started) return;
+    if (P.mountKind) {
+      if (P.dead) this.dismount();
+      else if ((this.world?.realm && this.world.realm !== 'over') || this.voyage) this.dismount();
+      else if (this.insideWalkIn(P.pos.x, P.pos.z)) this.dismount('You lead your horse in on foot.');
+    }
+    this.hud.setMountButton?.(!!this.progress?.activeMount, !!P.mountKind);
+    const sm = this.stableMaster;
+    if (sm && this.hud.panelOpen && this.hud.panelId === 'ridingStable' && Number.isFinite(sm.x) && Math.hypot(P.pos.x - sm.x, P.pos.z - sm.z) > 5) this.hud.closePanel();
+    const kind = this.progress?.activeMount;
+    if (kind && !horseReady(kind) && this.horseWarm !== kind) {
+      this.horseWarm = kind;
+      const build = () => horseKind(kind);
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(build, { timeout: 4000 });
+      else setTimeout(build, 200);
+    }
   }
 
   addGold(n) {
@@ -6282,6 +6470,8 @@ class Game {
   /** A walk-in hall's roof lifts off while the hunter is inside it. */
   updateWalkIns() {
     const P = this.player?.pos;
+    // The riding stable shows its interior and display horses only to hunters near enough to see them.
+    if (P && this.started) this.world.ridingStable?.near(P.x, P.z);
     for (const hall of this.world.walkIns || []) {
       if (!hall.roof) continue;
       const show = !(P && this.started && Math.abs(P.x - hall.x) < 24 && Math.abs(P.z - hall.z) < 24 && hall.inside(P.x, P.z));
@@ -6493,6 +6683,7 @@ class Game {
     }
     if (!blocked) tickDebugAutoAttack(this, this.rawDt, typeof performance !== 'undefined' ? performance.now() : 0);
     if (inp.take('evade') && !blocked) this.doEvade();
+    if (inp.take('mount') && !blocked) this.toggleMount();
     SKILL_SLOTS.forEach(({ action }, slot) => {
       if (inp.take(action) && !blocked) this.castSlot(slot);
     });
@@ -6537,7 +6728,10 @@ class Game {
 
   positionFreeCamera(dt) {
     const c = this.cam;
-    const P = this.player.pos;
+    // In the saddle the eyes (and the orbit) ride a horse's height up.
+    const pos = this.player.pos;
+    const lift = this.player.mountLift || 0;
+    const P = lift ? { x: pos.x, y: pos.y + lift, z: pos.z } : pos;
     const k = (rate) => (dt === 0 ? 1 : Math.min(1, dt * rate));
     c.yaw += (c.targetYaw - c.yaw) * k(12);
     c.freePitch += (c.targetFreePitch - c.freePitch) * k(12);
@@ -6598,7 +6792,9 @@ class Game {
     const ahead = Number(c.lookAhead) || 0;
     const face = Number(this.player.yaw) || 0;
     const tx = P.x + Math.sin(face) * ahead;
-    const ty = P.y + 1.3;
+    // In the saddle the camera looks at the rider, a horse's height up, from a little further back.
+    const lift = this.player.mountLift || 0;
+    const ty = P.y + 1.3 + lift;
     const tz = P.z + Math.cos(face) * ahead;
     c.look.x += (tx - c.look.x) * k;
     c.look.y += (ty - c.look.y) * Math.min(1, dt === 0 ? 1 : dt * 5);
@@ -6608,7 +6804,7 @@ class Game {
     const pitch = c.pitch + this.forestAmt * 0.36 + (inTown ? 0.14 : 0);
     const cp = Math.cos(pitch);
     const sp = Math.sin(pitch);
-    const wanted = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0));
+    const wanted = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0) + lift * 0.2);
     const dist = cameraClearDist(c.look, c.yaw, pitch, wanted, (x, z) => this.world.heightAt(x, z));
     const cx = c.look.x + Math.sin(c.yaw) * cp * dist;
     const cz = c.look.z + Math.cos(c.yaw) * cp * dist;
@@ -7042,6 +7238,7 @@ class Game {
     } else this.hud.removePlate('riftchest');
     this.updateForge(dt);
     this.updateSmithy(dt);
+    this.updateRiding();
     this.updateAlchemy(dt);
     this.updateMarket();
     this.updateColosseumBoard();

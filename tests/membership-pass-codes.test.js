@@ -39,7 +39,7 @@ test('the Gate Pass window accepts free codes even without a connected Klever wa
   assert.match(client, /MG-XXXX-XXXX-XXXX-XXXX/);
   assert.match(client, /post\(currentSession, \{ op: 'redeem', code \}\)/);
   assert.match(client, /paymentPanel\.hidden = false/);
-  assert.match(client, /const BUY = isSlot \? 'Buy Slot' : 'Buy Membership';/);
+  assert.match(client, /const BUY = isSlot \? 'Buy Slot' : mount \? 'Buy Mount' : 'Buy Membership';/);
   assert.match(client, /node\('button', 'mg-gatepass-pay', BUY\)/);
   assert.match(client, /estimatedKlvAmount = \(atomic \/ 1_000_000\)\.toFixed\(6\)/);
   assert.match(client, /post\(currentSession, \{ op: 'rate' \}\)/);

@@ -1,4 +1,5 @@
 // What a hunter is doing, as their own screen draws it, so every other screen on World 1 can draw the same.
+import { isMountKind } from '../data/mounts.js';
 //
 // The sender reads it off its own Player (captureAct) and sends it with each pose. The world server checks its
 // shape (cleanAct, shared by both sides) and passes it on. Each receiving screen drives a real Player with it
@@ -83,6 +84,8 @@ export function captureAct(p, extra = {}) {
   if (a.pe && Number.isFinite(extra.pet[10])) a.pe.push(r2(extra.pet[10]));
   // The storage crate this hunter has open: its lid stands open on every screen nearby.
   if (extra.crate) a.sc = 1;
+  // The horse under them (src/data/mounts.js), drawn under them on every screen.
+  if (p.mountKind) a.mt = p.mountKind;
   return a;
 }
 
@@ -135,6 +138,7 @@ export function cleanAct(raw) {
     if (e.length === 11) a.pe.push(num(e[10], 0, Math.PI * 2));
   }
   if (raw.sc) a.sc = 1;
+  if (isMountKind(raw.mt)) a.mt = raw.mt;
   if (raw.wp != null) a.wp = Math.round(num(raw.wp, 0, 99));
   if (raw.wn) a.wn = 1;
   return a;
@@ -173,10 +177,14 @@ const near = (x, y, tol) => Math.abs(x - y) <= tol;
 /**
  * Bring a Player (another hunter's figure) to the act. Timers already running on the figure keep running
  * between acts; a timer is only reset when the act shows something new (a fresh hit, a new cast, a new state)
- * or the figure has drifted from it. `hooks.onStow(on)` is told when the weapon goes away or comes back.
+ * or the figure has drifted from it. `hooks.onStow(on)` is told when the weapon goes away or comes back;
+ * `hooks.mount(kind)` puts the figure on its horse (or takes it off) when it can be drawn without a hitch.
  */
 export function applyAct(p, act, hooks = {}) {
   if (!p || !act) return;
+  // Up into the saddle or down out of it first, so the hands below are dressed for it.
+  if (hooks.mount) hooks.mount(act.mt || null);
+  else p.setMount?.(act.mt || null);
   const owned = hooks.swingOwned?.() || false;
   // A swing told by the world is played whole on its own clock; the pose stream does not start or stop it.
   if (!owned) {
