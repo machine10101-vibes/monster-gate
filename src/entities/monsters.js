@@ -140,6 +140,11 @@ export const LOCAL_ONLY_ONLINE = new Set([
   'oasiscroc', 'timberwolf', 'trex', 'orcscout', 'snowyeti', 'volcanum',
 ]);
 
+/** A monster World 1 does not run: made by this browser alone (not a debug spawn, not one already dying). */
+export function localOnlyMonster(m) {
+  return !!m && !m.serverAuthoritative && !m.dead && !m.remove && !m.debugSpawn && !m.puppet;
+}
+
 export function worldCombatLive(game) {
   return game?.mmo?.ws?.readyState === 1 && game.mmo.you?.guest === false;
 }
@@ -2369,13 +2374,23 @@ export class Spawner {
     }
   }
 
+  /**
+   * On World 1 every monster on screen is one of the world's. On the first live tick of each World 1 session,
+   * every monster this browser made for itself goes: the field brood `populate()` planted (slimes, boars, wraiths,
+   * the Budge Dragon, hens), region packs, and anything the client refilled while the socket was down. The world's
+   * own monsters arrive with its first snapshot. A dying one finishes its fall; debug spawns and puppets stay.
+   */
   cullLocalOnlineMobs() {
     if (this._culledWorld) return;
     this._culledWorld = true;
-    for (const m of this.game.monsters) {
-      if (m.serverAuthoritative || m.remove) continue;
-      if (m.region || LOCAL_ONLY_ONLINE.has(m.type)) m.remove = true;
+    for (const m of this.game.monsters || []) {
+      if (localOnlyMonster(m)) m.remove = true;
     }
+  }
+
+  /** Arm the World 1 cull again, so the next live tick (a reconnect, a new session) clears local monsters anew. */
+  resetOnlineCull() {
+    this._culledWorld = false;
   }
 
   spawn(type, x, z, fx = true) {
@@ -2453,6 +2468,8 @@ export class Spawner {
       this.cullLocalOnlineMobs();
       return;
     }
+    // Not live (socket down, solo, guest): the next World 1 session must cull again.
+    this._culledWorld = false;
     this.fillChickens(dt);
     this.fillKnights(dt);
     if (this.game.world?.realm === 'cave' || this.game.world?.realm === 'rift') return;
