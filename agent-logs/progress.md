@@ -4107,3 +4107,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - The market request queue is global and serial.
   - DASH is matched by amount, not by a memo.
 - Deployment: not deployed. The migration is not applied. Branch `claude/market-audit-1797053897`; no pull request. Waiting for owner approval (payments, DB schema, World 1).
+
+### Shipped: Hunter pet visuals (PR #575)
+- Before merging, main (4 new skill-effect commits) was merged into the branch. Only the agent logs conflicted (both sides added entries; both kept). Re-verified on the merged tree: npm test 1882/1882, server 262/262, vite build ok, smoke ok, and in the browser all three pets still fight.
+- PR #575 CI: test-and-build and verify both passed. Merged by the owner as b393b070.
+- Publish: GitHub Pages and World 1 production verification both succeeded for b393b070. Main then moved on (#576, #577, f22f9886); the pet files are unchanged there, and Pages published f22f9886 (publish commit bcccc35c, monstergate.online).
+- World 1 server not redeployed: this change is client-only. The merge touched no server code, only render.yaml and server/README.md text from another main commit. /healthz still reports build 7cdc48c1dafe, which is expected.
