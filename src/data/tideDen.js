@@ -27,6 +27,11 @@ export const TIDE_DEN = {
   halfWidth: 2.4,
   /** Wider landings along the trail: [x, z, radius] in local cells. */
   landings: [[40, 160, 6], [27, 122, 5], [51, 96, 5], [38, 68, 5]],
+  /**
+   * Shellscuttlers washed in from the sea, holding the trail: one on its first bend, a pair on each landing past
+   * the entry (local cells). Grandiose's platform is left to him.
+   */
+  guards: [[31, 138], [25, 121], [29, 124], [49, 95], [53, 97], [36, 67], [40, 69]],
   /** The round platform at the end of the trail, where the fight happens. World coordinates. */
   platform: { x: 1340, z: 836, r: 9 },
   /** Grandiose's pool beyond the platform, in world coordinates. He keeps to water inside this box. */
@@ -81,6 +86,11 @@ export function onTideGround(x, z) {
   const [lx, lz] = local(x, z);
   for (const [cx, cz, r] of V.landings) if (Math.hypot(lx - cx, lz - cz) <= r) return true;
   return Math.hypot(x - V.platform.x, z - V.platform.z) <= V.platform.r;
+}
+
+/** The trail guards' posts in world coordinates: [x, z]. */
+export function tideGuardPosts() {
+  return TIDE_DEN.guards.map(([lx, lz]) => [TIDE_DEN.ox + lx + 0.5, TIDE_DEN.oz + lz + 0.5]);
 }
 
 /** True for open water inside the grotto (not the trail, landings or platform). */

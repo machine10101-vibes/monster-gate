@@ -1752,6 +1752,39 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Retry reason / outcome: the probe sets the token again after playAsGuest(). Both clients joined, and both saw the same five Harefield monsters at the same positions.
 - Second hiccup: the clients' local teleport did not move the hunters on the server, so the server kept them at spawn. The probe now sets the server player's x/z too (test-only).
 
+## 2026-12-11 — Mage casting hands: the staff hand showed open on the shaft at cast start
+- Task: realistic hand and body movement when mages cast spells. Iteration 2 (tests/mage-hands.test.js).
+- Approach: open-hand channels (oL/xL/tL/uL) keyed only from each staff spell's release key on.
+- Exact error: test "staff: the second hand is closed whenever two > 0.5" failed. oL was > 0.5 at u 0.1 while two was 1.
+- Root cause: samplePose holds a channel's first key value before that key. The first oL key was the release key (oL 1), so the hand was open from u 0.
+- Retry reason / outcome: every two:1 key in the mage section also carries oL: 0. Passes.
+
+## 2026-12-11 — Mage casting hands: test windows too short after the staff releases moved
+- Task: same. Iteration 2–3.
+- Exact errors:
+  - staff-casts "both hands on the staff through the cast" failed for spark, then for stormcall (two < 1 early).
+  - mage-hands failed for chainlightning (wrist bend threshold) and cataclysm (too few frames open).
+  - blink's wrist turn was too small.
+- Root cause: release keys placed too early or too late for each test's window. Blink's wrist values were too small to read.
+- Retry reason / outcome:
+  - Release keys were moved (spark holds two:1 to 0.36, stormcall to 0.26; cataclysm releases at 0.7, absolutezero at 0.74).
+  - The chainlightning check accepts a bend (|xL| > 0.5) or a turn (|tL| > 0.9).
+  - Blink's wrist was raised.
+  - All cast tests pass (28/28).
+
+## 2026-12-11 — Process slip: git stash during a background test run
+- Task: same. Iteration 3 (verification).
+- Approach: git stash / stash pop to time the old build while `npm test` ran in the background.
+- Exact error: none, but that run (1839/1839) may have read a mix of old and new files, so it cannot count as evidence.
+- Root cause: two things ran on the same working tree at once.
+- Retry reason / outcome: fresh full run after the pop: npm test 1846/1846, server 260/260, build and smoke ok. Rule for next time: never change the working tree while a background check reads it.
+
+## 2026-12-12 — Mage casting hands: the two-client probe's playSkill hook saw nothing
+- Task: same. Iteration 1 (World 1 browser check).
+- Exact error: "B never got the cast". The wrapped remote.playSkill on Bea's page was never called.
+- Root cause: unknown. Bea's client starts the remote cast another way. The body.pose hook on the same page did record Ann's fireball (castAnim "fireball").
+- Retry reason / outcome: the check reads the remote body's frames instead. Evidence below in progress.md.
+
 ## 2026-12-12 — Invisible barriers: the collider audit flagged almost every collider
 - Task: remove invisible barriers (Darksycle gate and the rest of the continents). Iteration 1 (browser audit of colliders with nothing drawn).
 - Approach: render every prop top-down (ground and water hidden), 4 px/m, and look under each collider.
@@ -1783,6 +1816,55 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: none. Ann ended at x 130.25 after 8 × 0.7 s of W, barely past the old line at x 130.
 - Root cause: headless browsers draw about 2 frames a second, so a hunter covers about 0.75 m per second of key hold.
 - Retry reason / outcome: 14 × 1.5 s holds. Ann walked 126 → 141.2, and the server and Bea agree.
+
+## 2026-12-12 — Instance improvement: browser survey cut off by my own edit
+- Task: instance improvement run (decor, air and guards for every instance). Iteration 1 (browser check of instanceLife.js in all 16 dens).
+- Approach: one headless page walks every den (enterCave) and screenshots the entry, the boss hoard and a wall piece.
+- Exact error: "page.evaluate: Execution context was destroyed, most likely because of a navigation." after den 9 of 16 (Antlered Barrow).
+- Root cause: I edited src/data/tideDen.js while the scan ran. Vite's dev server saw the change and reloaded the page. This is the same lesson as before: never change the working tree while a background check reads it.
+- Retry reason / outcome: the first 9 dens are already covered (layer built, no errors). The scan runs again for all dens after the server edits are done, with no edits during the run.
+
+## 2026-12-12 — Instance improvement, World 1 probe: script errors on its first run
+- Task: instance improvement run, second pass. Iteration 1 (two-client World 1 check, scratchpad mmo/denprobe.mjs).
+- Approach: two signed-in clients (Ann, Bea) on a local World 1 server enter the Darksycle Den and the Drowned Grotto. The script compares decor, creature paths and server monsters.
+- Exact error: "ann no self id", "bea no self id", then "TypeError: Cannot read properties of undefined (reading 'x')" in the page.
+- Root cause: the probe script, not the game. It waited on a self-id field that does not exist (the id is mmo.you.id), and it read m.pos on client monsters, which keep their position in m.x / m.z.
+- Retry reason / outcome: fixed both field names in the probe and ran it again.
+
+## 2026-12-12 — Instance improvement: the new server guard tests passed without the fix
+- Task: instance improvement run, second pass. Iterations 1–3 (server/tests/instance-guards.test.js).
+- Approach: run the server's own monster steps (tickUncontrolledMonsters) with a hunter across the wall or water. Check each step stays on the den floor, then switch denFloorStep off to confirm the tests catch it.
+- Exact errors, with the check off:
+  - iteration 1: both tests still passed;
+  - iteration 2: still passed;
+  - iteration 3: "the Shellscuttler came for the hunter (0.26 m)", both with the check off and on.
+- Root cause:
+  - The monster stops about 2.3 m short of its target (attack reach), and 40 ticks was too short for the wraith to reach the wall.
+  - The test hunter had 40 hp: the Shellscuttler killed them and walked home, so the distance moved looked like 0.26 m.
+  - The browser probe showed no chase for the same reason the server test was needed: with a browser nearby, that client steers the monster, not the server.
+- Retry reason / outcome: the hunter now stands past the wall or water, the test runs 90 ticks, and the hunter is unkillable. With the check off: "step 145 at 802.80,812.45 is on the cave floor" and "step 113 at 1331.75,923.58 is on the trail" fail. With the check on, 2/2 pass.
+
+## 2026-12-12 — Instance improvement: two existing tests encoded the old layout
+- Task: instance improvement run. Iteration 1 (full npm test).
+- Exact errors:
+  - tests/bellwarden-den.test.js:78: "expected: 15, actual: 22" (Shellscuttler count).
+  - tests/dens.test.js:93: "The input did not match the regular expression /const OX = 800;\s*const OZ = 800;/".
+- Root cause:
+  - The Bellwarden test counted every Shellscuttler in the world as a Belfry guard; the Drowned Grotto now has 7 of its own.
+  - The Darksycle landing test read cave.js source for `const OX = 800`; the layout now lives in src/data/darksycleDen.js, shared with the server.
+- Retry reason / outcome:
+  - The Bellwarden test counts only shellscuttler_<n> ids.
+  - The landing test checks DARKSYCLE_DEN.ox/oz are 800, and that cave.js takes them from there.
+  - 17/17 in those two files.
+
+## 2026-12-12 — Ability visuals: test stand-ins without the new vfx methods
+- Task: hunter ability visuals (smoke, dust, mist, gas, debris). Iteration 1 of the full test run.
+- Approach: new `vfx.plume`/`vfx.debris` calls from existing skill effects.
+- Exact error: `TypeError: game.vfx.plume is not a function` (tests/enchanting.test.js, tests 527 and 528) and `v.plume is not a function` (tests/mg-paladin.test.js, test 1038).
+- Root cause: these two tests hand-write a vfx stand-in that lists every method a skill may call; the new methods were not in it.
+- Retry reason: the tests' stand-ins are incomplete, not the game. Added plume, debris and puff to both stand-ins.
+- Outcome: 1854/1854 passed on the next run.
+- Earlier in the same task, a new test expected Leap's cast to throw earth. Its earth comes on landing (leapImpact), not on the cast, so the test now checks Execute and Thunderclap. Ice Nova's shards come from its spikes' onShatter, which the recorder does not run, so the test checks its mist instead.
 
 ## 2026-12-12 — Exchange audit: test and harness failures on the way
 - Task: Exchange front-end/back-end audit. Iterations 1–3.

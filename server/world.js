@@ -110,7 +110,8 @@ const QUAGMAW_KIT = {
 /** Grimthresh's hurled bale is judged where it comes down; `pyre` is his only once he is enraged. */
 const GRIMTHRESH_KIT = { skills: GRIMTHRESH_SKILLS, cooldown: GRIMTHRESH_COOLDOWN, rage: GRIMTHRESH_RAGE, hits: grimthreshSkillHits, pick: pickGrimthreshSkill, ring: GRIMTHRESH_DEN.ring, speed: 2.5, lunge: GRIMTHRESH_LUNGE };
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
-import { TIDE_DEN, inGrandiosePool } from '../src/data/tideDen.js';
+import { TIDE_DEN, inGrandiosePool, inTideDen, onTideGround } from '../src/data/tideDen.js';
+import { darksycleFloorAt, inDarksycleDen } from '../src/data/darksycleDen.js';
 
 /** World trees: `wt:<type>:<x>:<z>` (positions on the half unit), as src/world/woodland.js names them. */
 const WORLD_TREE_ID = /^wt:([a-z]+):(-?\d+(?:\.5)?):(-?\d+(?:\.5)?)$/;
@@ -254,15 +255,31 @@ function worldCombatItem(player) {
  * Returns false when the step would enter a wall, a lake, lava or another den.
  */
 function stepInstanceMonster(monster, x, z) {
-  const ok = casDenStep(monster.homeX ?? monster.x, monster.homeZ ?? monster.z, x, z);
+  const homeX = monster.homeX ?? monster.x;
+  const homeZ = monster.homeZ ?? monster.z;
+  const floor = denFloorStep(monster.type, homeX, homeZ, x, z);
+  if (floor === null) return false;
+  const ok = casDenStep(homeX, homeZ, x, z);
   if (ok === false) return false;
   monster.x = x;
   monster.z = z;
+  if (floor !== undefined) monster.y = floor;
   if (ok === true) {
     const cell = casDenCell(x, z);
     if (cell) monster.y = cell.floor;
   }
   return true;
+}
+
+/**
+ * The floor under a step by a monster of the Darksycle Den or the Drowned Grotto: its height, null where the step
+ * would go into the cave wall or the grotto's water (Grandiose swims, so his pool is his), undefined for any other
+ * monster (its den does not check).
+ */
+export function denFloorStep(type, homeX, homeZ, x, z) {
+  if (inDarksycleDen(homeX, homeZ)) return darksycleFloorAt(x, z);
+  if (type !== 'grandiose' && inTideDen(homeX, homeZ)) return onTideGround(x, z) ? TIDE_DEN.floor : null;
+  return undefined;
 }
 
 function resumeToken() {
@@ -1299,6 +1316,9 @@ export class World {
     if (monster.rift && (x < 1600 || x >= 1636 || z < 800 || z >= 836)) return;
     // Casindora's instances: a controlled step still has to be open floor, not a wall, lake or lava.
     if (casDenStep(monster.homeX, monster.homeZ, x, z) === false) return;
+    // The Darksycle Den and the Drowned Grotto: no step into the cave wall or the water.
+    const denFloor = denFloorStep(monster.type, monster.homeX, monster.homeZ, x, z);
+    if (denFloor === null) return;
     if (Math.hypot(x - session.x, z - session.z) > (monster.aggro || 12) + 14) {
       if (monster.controllerId === session.id) monster.controllerId = null;
       return;
@@ -1308,7 +1328,7 @@ export class World {
     monster.lastMoveAt = t;
     monster.x = x;
     const stood = casDenCell(x, z);
-    monster.y = stood ? stood.floor : y;
+    monster.y = stood ? stood.floor : denFloor ?? y;
     monster.z = z;
     monster.yaw = ((yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     if (typeof msg.state === 'string' && /^[a-z][a-z0-9_]{0,23}$/.test(msg.state)) monster.state = msg.state;

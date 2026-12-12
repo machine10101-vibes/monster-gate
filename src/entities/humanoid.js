@@ -7,7 +7,7 @@ import { DARK } from '../data/darksycle.js';
 import { REAL, carryArmor, carryChest, realArm, realLeg, realTorso } from './hunterReal.js';
 import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
 import { CELL, sculptHead } from './hunterHead.js';
-import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist } from './hunterForm.js';
+import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist, sculptOpenHand } from './hunterForm.js';
 import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
 import { bottleHeight, paintPotion, potionGlass, potionStyle } from '../world/potionModels.js';
 
@@ -591,7 +591,13 @@ export function buildHumanoid(o = {}) {
         // A bare hand is sculpted as a closed fist; a gauntlet is only rounded like the rest of the arm.
         const bare = fistIsBare(N, nSnap, side);
         const form = (R, row0, tip) => roundPart(R, { form: c.armor?.arms ? ARM_FORM_ARMORED : ARM_FORM, core: !!c.armor?.arms, row0, from: tip && bare ? WRIST_Y * 2 : 0 });
-        return splitLimb3(N, 6.5, armTop, 7, mat, elbowY, WRIST_Y, hd, bare ? (R) => sculptFist(R, side, c.skin) : null, form);
+        const limb = splitLimb3(N, 6.5, armTop, 7, mat, elbowY, WRIST_Y, hd, bare ? (R) => sculptFist(R, side, c.skin) : null, form);
+        // The same hand opened, shown in place of the fist while a caster gestures (Player.poseHandsAndFeet).
+        const openForm = (R) => roundPart(R, { form: c.armor?.arms ? ARM_FORM_ARMORED : ARM_FORM, core: !!c.armor?.arms, row0: 0, from: WRIST_Y * 2 });
+        limb.open = meshPart(slice(N, 0, WRIST_Y + 1), 6.5, WRIST_Y, 7, mat, hd, (R) => (openForm(R), sculptOpenHand(R, side, c.skin)));
+        limb.open.scale.set(0.96, 1, 0.96);
+        limb.open.visible = false;
+        return limb;
       }
       markGear(A, aSnap);
       return splitLimb3(A, 6.5, 22, 7, mat, ELBOW_Y, WRIST_Y, hd, c.armor?.arms ? null : knuckles);
@@ -686,6 +692,8 @@ export function buildHumanoid(o = {}) {
   wristR.position.y = -(elbowY - WRIST_Y) * S;
   wristL.add(aL.tip);
   wristR.add(aR.tip);
+  if (aL.open) wristL.add(aL.open);
+  if (aR.open) wristR.add(aR.open);
   elbowL.add(wristL);
   elbowR.add(wristR);
   upper.add(armL, armR);
@@ -823,7 +831,7 @@ export function buildHumanoid(o = {}) {
   root.traverse((o) => {
     if (o.isMesh) o.frustumCulled = true;
   });
-  return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, capeG, mat };
+  return { hipY: legTop * S, thigh: (legTop - kneeY) * S, shin: kneeY * S, root, torso, torsoBounds, neckG, hip, upper, head: headG, armL, armR, elbowL, elbowR, wristL, wristR, fistL: aL.tip, fistR: aR.tip, openL: aL.open || null, openR: aR.open || null, legL, legR, kneeL, kneeR, ankleL, ankleR, hand, heldSlot, backSlot, hipSlot, shieldBack, shieldG, offhand, bookG, backTrophy, capeG, mat };
 }
 
 export function buildOffhand(kind) {
