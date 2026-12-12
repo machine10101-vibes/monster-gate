@@ -4128,4 +4128,16 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `deno check` on signup, membership and admin: no new type errors (same pre-existing errors as main).
 - Not checked: the Refer & Earn page and Gate Pass box in a browser (copy and one button changed; covered by source tests). No real sign-up or payment was made.
 - Open for the owner (not changed): only direct A↔B referral loops are refused; a second account by the same person can still refer itself. Old links stop working when a player changes their code.
-- Deployment: not deployed. Needs owner approval: deploy the `signup`, `membership` and `admin` edge functions; merge for the Pages client. No migration.
+- Deployment (owner approved "Merge and publish"):
+  - PR #578 merged to main as 5f6c84ed (squash). CI on the PR: test-and-build success, verify success.
+  - Post-merge on 5f6c84ed: "Build and publish GitHub Pages" success; "World 1 production verification" success.
+  - Edge functions (verify_jwt false, as before):
+    - `signup` v10, deployed first. Read back and compared with main by eye (the read-back came inline, so no scripted byte diff).
+    - `membership` v28. Read back; a scripted diff of all 7 files against origin/main showed them byte-identical.
+    - `admin` v22, deployed only after the Pages publish succeeded (the new function needs the `address` that only the new guild page sends). Scripted diff of all 9 files: byte-identical.
+  - Boot checks on all three:
+    - CORS preflight answers 204.
+    - With no key: 401 MISSING_CREDENTIALS.
+    - With the publishable key and no sign-in, each handler answers with its own refusal: signup 400 "Enter the email address for this account.", membership referral-claim 401, admin referral_paid 401.
+  - Not exercised live: a real referred sign-up and a real payout record (needs real accounts; production has 0 referrals).
+  - No migration and no World 1 deploy were needed.
