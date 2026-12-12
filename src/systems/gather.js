@@ -1204,7 +1204,7 @@ export class Gathering {
     const z = Number(local?.z ?? msg.z);
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     // A world tree's node on the server has no height of its own; this screen's world has.
-    const y = Number.isFinite(local?.y) ? local.y : (w?.heightAt?.(x, z) ?? Number(msg.y) ?? 0);
+    const y = Number.isFinite(local?.y) ? local.y : (w?.heightAt?.(x, z) ?? (Number.isFinite(Number(msg.y)) ? Number(msg.y) : 0));
     const kind = ['mine', 'chop', 'rod', 'net'].includes(msg.kind) ? msg.kind : 'mine';
     this.showGot(kind, { x, y, z, type: local?.type || msg.node_type }, actor, msg.id, msg.bonus || null);
   }
