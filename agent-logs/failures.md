@@ -1901,3 +1901,9 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - 5. Harness restart. Error: "listen EADDRINUSE: address already in use 0.0.0.0:8091". Root cause: the kill used `pgrep -f harness/world.mjs`, but the process was started as `node world.mjs`, so the old world kept running. Retry: restart script that kills `node world.mjs` by pid. Outcome: clean restarts.
 - 6. First two-row Browse card cut the price ("4g …"). Root cause: the skin's 6px plate border and pixel font make buttons much wider than the CSS padding suggests. Retry: price on two short lines, buttons shortened to "Buy 1" / "Buy all". Outcome: fits at 1280 and 390.
 - Review (latest failures): no three similar failures in this task. Lesson, again: harness processes must be found by the exact command line they were started with.
+
+## 2026-12-12 — Exchange audit merge: two files corrupted on main
+- Task: merge and publish the Exchange audit (#576). Iteration 1.
+- Exact error: main's merge of #576 (ec93a204, made outside this session) ended `supabase/migrations/20261212120000_exchange_crypto_fixes.sql` and `tests/market-request.test.js` with the line `GitHub API error 404: {"message":"Not Found",...}`. The SQL would fail to apply; the test file is a JS syntax error.
+- Root cause: the tool that merged #576 wrote a failed GitHub contents-API response into the two files that were new in the PR. Not from this branch: the branch head had clean files.
+- Retry reason / outcome: restored both files from the reviewed branch commit (4717bd6c) and merged the fix. No other file on main contained the error text (git grep).

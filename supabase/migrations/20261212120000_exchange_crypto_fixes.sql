@@ -184,4 +184,3 @@ revoke all on function public.market_crypto_lot_cents(integer,integer,integer) f
 revoke all on function public.market_crypto_tx_taken(text,uuid) from public, anon, authenticated;
 grant execute on function public.market_crypto_lot_cents(integer,integer,integer) to service_role;
 grant execute on function public.market_crypto_tx_taken(text,uuid) to service_role;
-GitHub API error 404: {"message":"Not Found","documentation_url":"https://docs.github.com/rest/repos/contents#get-repository-content","status":"404"}
