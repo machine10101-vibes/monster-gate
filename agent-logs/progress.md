@@ -3866,3 +3866,14 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Trace when Ann stepped in: the boar turned toward her over about 0.3 s (yaw 1.55 → 0.79), paused, then sped up 0 → 2.5 over about 0.33 s. It chased in a straight line, eased to 2.26 at reach, stopped, and wound up while facing her. It struck, recovered and repeated.
   - Not checked: frame-by-frame smoothness on screen. The headless browsers drew about 2 frames per second. Even pacing is covered by the unit test of sampleAt.
 - Not merged or published yet: waiting for the owner.
+
+## 2026-12-12 — Account saves: refusals only on the guard's signal, refused hunts kept, fuller refusal print
+
+- Readiness doc (docs/open-beta-readiness.md, Saves) items 1, 2 and 4 (MG-SYS-13). Closed PR #375 was server-side (gather increments, shutdown order, crafted-item guard) and is not reused here.
+- 409 handling: `pushEmailHunt` and `isAccountProgressRegressed` treat a 409 as "refused" only on `protected: true`, `code: account_progress_regressed` or the guard's exact message. A plain 409 (another save landed first) no longer freezes the hunt: `onPushed` merges the stored hunt (`mergeStoredHunt`) and resends, up to `CLOUD_CONFLICT_RETRIES` (2) times. Only after that does it fall back to the old "refused" state, now keeping the device copy.
+- Logout: the final save is always tried (it used to be skipped after any refusal), with the same merge-and-resend on a plain 409. If the account still refuses, the first press explains and the button becomes "Log out anyway"; a second press leaves. No window.confirm here, so a WebView without dialogs cannot trap the player. The `mg-cloud-refused:<user>` copy is no longer deleted on logout or sign-in.
+- Sign-in: after the account sync, if a kept refused copy differs from the roster on the device, the player is asked (window.confirm) whether to load it. OK loads it (stamped now); Cancel deletes it. No dialog available: the copy is kept and nothing changes. An accepted save clears the copy.
+- `huntGuardPrint` now includes gold, goods, stock, materials, storage, armor, weapon, upgrades and enchants. Position is still ignored.
+- Tests: tests/mg-save-queue.test.js (+4), tests/logout-save-order.test.js and tests/mmo-online-vis.test.js updated (they encoded the old behaviour).
+- Verification: npm test 1844/1844 passed; npm run build ok. Not run: server smoke (no server change), browser play-through of a real refused save (needs a staging Supabase).
+- Not in scope: flushCloud keepalive on hide (item 3), forced hide pushes during a conflict (MG-SYS-14).

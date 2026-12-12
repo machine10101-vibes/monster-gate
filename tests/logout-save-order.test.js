@@ -23,10 +23,26 @@ test('logout retains session when final cloud confirmation fails', () => {
   assert.ok(signOut.indexOf('if (!confirmed || this.wallet !== session)') < signOut.indexOf('clearAccount();'));
 });
 
-test('logout finishes when the guild already refused the save (409), keeping the hunt locally', () => {
-  assert.match(signOut, /session\.kind === 'email' && this\.cloudConflict/);
-  assert.match(signOut, /session\.kind === 'email' && this\.saveRegressedTold/);
-  assert.match(signOut, /confirmed = true;/);
+test('logout after a refused save keeps the device copy and asks for a second press', () => {
+  // The final save is always tried; a plain 409 is merged and resent before giving up.
+  assert.match(signOut, /for \(let attempt = 0; attempt <= CLOUD_CONFLICT_RETRIES; attempt\+\+\)/);
+  assert.match(signOut, /this\.mergeStoredHunt\(outcome\.progress\)/);
+  assert.match(signOut, /isAccountProgressRegressed\(outcome\)/);
+  // First press explains, second press leaves.
+  assert.match(signOut, /confirmed = this\.leaveUnsavedArmed === session;/);
+  assert.match(signOut, /Log out anyway/);
+  // The refused copy is never deleted on logout.
+  assert.doesNotMatch(signOut, /resetRefusedSave\(/);
+  assert.match(signOut, /forgetRefusedPrint\(\);/);
+});
+
+test('sign-in offers a hunt the account refused, after the account sync', () => {
+  const apply = source.slice(source.indexOf('  async applyWallet(session) {'), source.indexOf('\n  async ', source.indexOf('  async applyWallet(session) {') + 10));
+  assert.doesNotMatch(apply, /resetRefusedSave\(/);
+  const read = apply.indexOf('readRefusedCopy(session)');
+  const sync = apply.indexOf('syncHunt(session, this.roster, gate)');
+  const offer = apply.indexOf('this.offerRefusedCopy(session, refusedCopy)');
+  assert.ok(read >= 0 && sync > read && offer > sync);
 });
 
 test('World 1 logout confirms the location while World 1 is reachable', () => {
