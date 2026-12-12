@@ -226,18 +226,13 @@ export class World {
     if (this.casindora?.floorAt(x, z) != null) return true;
     const h = this.heightAt(x, z);
     if (Math.hypot(x - CENTER.x, z - CENTER.z) < PLAY_RADIUS) return true;
-    // The Green Budge Dragon roams the open field east of Oakhollow. The old
-    // circular boundary cut across that field even though the ground continues.
-    if (x >= 108 && x < W && z >= 58 && z <= 82 && h > 0.4 && h < 8.6) return true;
     if (z >= 108 && z < SOUTH_Z && x >= 50 && x <= 72) return true;
-    if (z >= 0 && z <= 30 && x >= 58 && x <= 86 && h > 0.4 && h < 8.6) return true;
-    if (x >= 0 && x <= 46 && z >= 48 && z <= 80 && h > 0.4 && h < 8.6) return true;
-    if (x >= 108 && x < W && z >= 82 && z <= 108 && h > 0.4 && h < 8.6) return true;
     if (this.south && z >= SOUTH_Z && z < SOUTH_Z + W && x >= 14 && x <= 130) return h < 8.6;
-    const lz = z - SOUTH_Z;
-    if (this.south && x >= 0 && x <= 22 && lz >= 64 && lz <= 108 && h > 0.4 && h < 8.6) return true;
-    if (this.south && x >= W - 22 && x < W && lz >= 70 && lz <= 114 && h > 0.4 && h < 8.6) return true;
     const land = this.landAt(x, z);
+    // Oakhollow and Southford are open to their edges, as the continents around them are: dry ground under the
+    // mountain line. Fixed rectangles here once left strips of open ground closed with nothing to show for it,
+    // such as the flat ground east of the Darksycle gate and Oakhollow's corners (tests/invisible-barriers.test.js).
+    if (land && (land.role === 'oak' || land.role === 'south')) return h > 0.4 && h < 8.6;
     if (!land || land.role !== 'ring') return false;
     if (h <= 0.45) return false;
     // Casindora's rivers and lakes are deeper than wading.
@@ -291,8 +286,9 @@ export class World {
         this.buckets.get(k).push(c);
       }
   }
-  circle(x, z, r) {
-    this.addCollider({ type: 'c', x, z, r });
+  /** `of`: where the prop this collider belongs to is stamped, when that is not (x, z). Clearing a gate's ground takes the collider out with its prop. */
+  circle(x, z, r, of = null) {
+    this.addCollider(of ? { type: 'c', x, z, r, of: { x: of.x, z: of.z } } : { type: 'c', x, z, r });
   }
   box(x, z, hw, hd) {
     this.addCollider({ type: 'b', x, z, hw, hd });
@@ -476,7 +472,7 @@ export class World {
       const sc = len / n / 1.125;
       this.place(piece, x, this.heightAt(x + dx * 0.5, z + dz * 0.5), z, ang, 1, { scaleY: 1 });
       void sc;
-      this.circle(x + dx * 0.5, z + dz * 0.5, 0.3);
+      this.circle(x + dx * 0.5, z + dz * 0.5, 0.3, { x, z });
     }
     const last = this.models.fence[0];
     this.place(last, x1, this.heightAt(x1, z1), z1, ang, 1);
