@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
 import { buildCave } from '../src/world/cave.js';
-import { CLEAR, INSTANCE_THEMES, buildInstanceLayer, planInstance } from '../src/world/instanceLife.js';
+import { CLEAR, INSTANCE_THEMES, buildInstanceLayer, lifePose, planInstance } from '../src/world/instanceLife.js';
 import { DARKSYCLE_DEN, darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
 import { TIDE_DEN, inGrandiosePool, onTideGround, tideGuardPosts } from '../src/data/tideDen.js';
 import { createMonsters } from '../server/content.js';
@@ -183,4 +183,58 @@ test('the server keeps both dens\' monsters on their floor: no step into the cav
   assert.equal(denFloorStep('shellscuttler', tx, tz, water, tz), null, 'into the water');
   assert.equal(denFloorStep('grandiose', TIDE_DEN.lair.x, TIDE_DEN.lair.z, TIDE_DEN.lair.x + 1, TIDE_DEN.lair.z), undefined, 'Grandiose swims');
   assert.equal(denFloorStep('lavabudgedragon', 1000, 900, 1001, 900), undefined, 'other dens are not checked here');
+});
+
+test('creatures: bats loop over the Darksycle floor, above the hunters, the same at the same world time everywhere', () => {
+  const { world, den } = darksycle();
+  const plan = planInstance(den, INSTANCE_THEMES.darksycle, nearCollider(world, 1));
+  const bats = plan.life.filter((c) => c.kind === 'bat');
+  assert.equal(bats.length, 7);
+  for (const c of bats) {
+    for (const t of [0, 1.3, 17.9, 600, 3599]) {
+      const p = lifePose(c, t);
+      assert.deepEqual(p, lifePose(c, t), 'one pose per moment');
+      assert.ok(den.contains(p.x, p.z), `bat at ${p.x.toFixed(1)},${p.z.toFixed(1)} is in the den`);
+      assert.ok(p.y >= den.heightAt(c.x, c.z) + 1.9, 'over the hunters\' heads');
+      assert.ok(p.flap > 0 && p.flap <= 1);
+    }
+  }
+  // They fly: a bat is somewhere else a second later.
+  const c = bats[0];
+  const a = lifePose(c, 10);
+  const b = lifePose(c, 11);
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.3);
+});
+
+test('creatures: jellyfish and fish keep to the grotto\'s water, never the trail', () => {
+  const plan = planInstance(grotto, INSTANCE_THEMES.tide);
+  const jellies = plan.life.filter((c) => c.kind === 'jelly');
+  const fish = plan.life.filter((c) => c.kind === 'fish');
+  assert.equal(jellies.length, 22);
+  assert.equal(fish.length, 5);
+  for (const c of [...jellies, ...fish]) {
+    assert.equal(onTideGround(c.x, c.z), false, `${c.kind} at ${c.x},${c.z} is in water`);
+    assert.ok(Math.abs(c.y - TIDE_DEN.water) < 0.3, 'at the surface');
+  }
+  // A leaping fish shows only for its leap.
+  const f = fish[0];
+  let shown = 0;
+  for (let t = 0; t < f.period; t += 0.05) if (lifePose(f, t).show) shown++;
+  assert.ok(shown > 0 && shown * 0.05 < 1.5, `in the air ${(shown * 0.05).toFixed(2)} s of every ${f.period.toFixed(1)} s`);
+});
+
+test('every boss floor gets a rune sigil where it is level, and the hoard a lamp', () => {
+  const { world, den } = darksycle();
+  const plan = planInstance(den, INSTANCE_THEMES.darksycle, nearCollider(world, 1));
+  assert.ok(plan.sigil, 'the dragon\'s nest has its sigil');
+  assert.equal(plan.sigil.x, den.nest.x);
+  assert.ok(Math.abs(plan.sigil.y - DARKSYCLE_DEN.nest.h) < 0.1, 'on top of the raised nest');
+  assert.ok(plan.glint, 'the hoard is lit');
+  const hoard = plan.decor.filter((d) => d.role === 'hoard');
+  assert.ok(hoard.some((d) => Math.hypot(d.x - plan.glint.x, d.z - plan.glint.z) < 4), 'the lamp hangs over the hoard');
+  const grottoPlan = planInstance(grotto, INSTANCE_THEMES.tide);
+  assert.ok(grottoPlan.sigil && grottoPlan.sigil.r < TIDE_DEN.platform.r, 'Grandiose\'s platform has its sigil, inside its edge');
+  // The Casindora caves have no one lair: no sigil, no hoard.
+  assert.equal(INSTANCE_THEMES.deeps.sigil, undefined);
+  assert.equal(INSTANCE_THEMES.deeps.hoard, false);
 });

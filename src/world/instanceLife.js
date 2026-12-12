@@ -31,10 +31,12 @@ const DRIFT = 2;
 
 /**
  * Each den's look. `wall` is what grows along the foot of its walls, `clutter` what lies a step or two in,
- * `hoard` whether its boss keeps treasure, `motes` its air (size in metres). Keys are den kinds (den.kind).
+ * `hoard` whether its boss keeps treasure, `motes` its air (size in metres), `life` the creatures that move in it ([kind, count]), `sigil` the rune
+ * ring round the boss's floor. Keys are den kinds (den.kind).
  */
 export const INSTANCE_THEMES = {
   darksycle: {
+    life: [['bat', 7]], sigil: { r: 2.4, color: 0xb86bff },
     rock: [0x221d2c, 0x5e4f74],
     wall: ['stalag', 'stalag', 'crystal:0xb86bff', 'crystal:0x7f4dff', 'pebbles'],
     clutter: ['pebbles', 'bones', 'mush:purple', 'mush:glow'],
@@ -42,6 +44,7 @@ export const INSTANCE_THEMES = {
     motes: { style: DRIFT, color: 0xc690ff, density: 0.5, size: 0.11, span: 3.2, speed: 0.35, additive: true },
   },
   volcano: {
+    sigil: { r: 3.4, color: 0xff7a2a },
     rock: [0x1c1514, 0x4a302a],
     wall: ['stalag', 'magma', 'crystal:0xff7a2a', 'stalag'],
     clutter: ['pebbles', 'magma', 'bones'],
@@ -49,6 +52,7 @@ export const INSTANCE_THEMES = {
     motes: { style: RISE, color: 0xff8c3a, density: 0.35, size: 0.08, span: 7, speed: 0.55, additive: true },
   },
   ice: {
+    sigil: { r: 3.4, color: 0x9fe8ff },
     rock: [0x6f8fae, 0xdff4ff],
     wall: ['crystal:0x9fe8ff', 'stalag', 'crystal:0xd4f6ff', 'stalag'],
     clutter: ['pebbles', 'crystal:0xbff0ff', 'bones'],
@@ -56,6 +60,7 @@ export const INSTANCE_THEMES = {
     motes: { style: FALL, color: 0xf4fbff, density: 0.45, size: 0.1, span: 9, speed: 0.32, additive: false },
   },
   budge: {
+    life: [['gull', 5]], sigil: { r: 3.4, color: 0xffd27a },
     rock: [0x5a4a3e, 0xa08870],
     wall: ['rock', 'stalag', 'crystal:0xffb347'],
     clutter: ['pebbles', 'bones'],
@@ -63,6 +68,7 @@ export const INSTANCE_THEMES = {
     motes: { style: DRIFT, color: 0xfff1d8, density: 0.25, size: 0.11, span: 4, speed: 0.5, additive: true },
   },
   tide: {
+    life: [['jelly', 22], ['fish', 5]], waterY: 0.6, sigil: { r: 7.6, color: 0x4fe8d8 },
     rock: [0x1d3a44, 0x4f8a94],
     wall: ['coral', 'coral', 'crystal:0x4fe8d8', 'mush:glow', 'shells'],
     clutter: ['shells', 'pebbles'],
@@ -70,6 +76,7 @@ export const INSTANCE_THEMES = {
     motes: { style: RISE, color: 0x8ff6ff, density: 0.3, size: 0.07, span: 5, speed: 0.28, additive: true },
   },
   varkarn: {
+    life: [['bat', 7]], sigil: { r: 3.4, color: 0xffa04a },
     rock: [0x3a2c24, 0x8a6a52],
     wall: ['stalag', 'stalag', 'bones', 'crystal:0xffa04a'],
     clutter: ['pebbles', 'bones', 'urn'],
@@ -77,6 +84,7 @@ export const INSTANCE_THEMES = {
     motes: { style: DRIFT, color: 0xffd9a8, density: 0.3, size: 0.11, span: 3.5, speed: 0.3, additive: true },
   },
   morrowgaunt: {
+    life: [['bat', 9]], sigil: { r: 3.4, color: 0x9dffb0 },
     rock: [0x2c3530, 0x6f8274],
     wall: ['stalag', 'candles', 'bones', 'mush:purple'],
     clutter: ['bones', 'candles', 'urn', 'pebbles'],
@@ -84,6 +92,7 @@ export const INSTANCE_THEMES = {
     motes: { style: DRIFT, color: 0x9dffb0, density: 0.35, size: 0.1, span: 3, speed: 0.25, additive: true },
   },
   bellwarden: {
+    life: [['bat', 6]], sigil: { r: 3.4, color: 0x5fd8ff },
     rock: [0x203038, 0x5f7c84],
     wall: ['stalag', 'candles', 'crystal:0x5fd8ff', 'coral'],
     clutter: ['candles', 'shells', 'pebbles'],
@@ -91,6 +100,7 @@ export const INSTANCE_THEMES = {
     motes: { style: RISE, color: 0x9fe4ff, density: 0.3, size: 0.07, span: 5, speed: 0.25, additive: true },
   },
   velthra: {
+    sigil: { r: 3.4, color: 0xc8ff7a },
     rock: [0x2c3a24, 0x6c8a4a],
     wall: ['mush:glow', 'mush:purple', 'mush:red', 'rock', 'stalag'],
     clutter: ['mush:glow', 'mush:brown', 'pebbles'],
@@ -98,6 +108,7 @@ export const INSTANCE_THEMES = {
     motes: { style: DRIFT, color: 0xc8ff7a, density: 0.45, size: 0.11, span: 3.5, speed: 0.3, additive: true },
   },
   skyrend: {
+    life: [['gull', 7]], sigil: { r: 3.4, color: 0x8fd8ff },
     rock: [0x3c4250, 0x9aa4b8],
     wall: ['rock', 'crystal:0x8fd8ff', 'stalag'],
     clutter: ['pebbles', 'bones'],
@@ -105,6 +116,7 @@ export const INSTANCE_THEMES = {
     motes: { style: DRIFT, color: 0xbfe9ff, density: 0.3, size: 0.11, span: 5, speed: 0.6, additive: true },
   },
   quagmaw: {
+    sigil: { r: 3.4, color: 0xeaff6a },
     // The fen is already heavy with reeds and water: a lighter hand here.
     rock: [0x2e3424, 0x6a7350],
     wall: ['mush:brown', 'mush:glow', 'rock'],
@@ -113,6 +125,7 @@ export const INSTANCE_THEMES = {
     motes: { style: DRIFT, color: 0xeaff6a, density: 0.3, size: 0.11, span: 3, speed: 0.35, additive: true },
   },
   grimthresh: {
+    life: [['bat', 7]], sigil: { r: 3.4, color: 0xffb347 },
     rock: [0x34281e, 0x7a6248],
     wall: ['stalag', 'bones', 'candles', 'stalag'],
     clutter: ['bones', 'pebbles', 'urn'],
@@ -120,6 +133,7 @@ export const INSTANCE_THEMES = {
     motes: { style: FALL, color: 0xb9aea2, density: 0.35, size: 0.08, span: 7, speed: 0.22, additive: false },
   },
   deeps: {
+    life: [['bat', 16]],
     rock: [0x2a2a30, 0x6c6c78],
     wall: ['stalag', 'stalag', 'crystal:0x6fb8ff', 'pebbles'],
     clutter: ['pebbles', 'bones'],
@@ -127,6 +141,7 @@ export const INSTANCE_THEMES = {
     motes: { style: DRIFT, color: 0xffe2b8, density: 0.08, size: 0.11, span: 3.5, speed: 0.25, additive: true },
   },
   sewers: {
+    life: [['bat', 10]],
     rock: [0x262c22, 0x5c6a4a],
     wall: ['stalag', 'mush:glow', 'mush:brown', 'pebbles'],
     clutter: ['pebbles', 'bones', 'urn'],
@@ -134,6 +149,7 @@ export const INSTANCE_THEMES = {
     motes: { style: DRIFT, color: 0xb2f08a, density: 0.08, size: 0.11, span: 3, speed: 0.25, additive: true },
   },
   deepmine: {
+    life: [['bat', 12]],
     rock: [0x30261e, 0x7a6450],
     wall: ['stalag', 'stalag', 'crystal:0xffc24a', 'crystal:0x6fe0a0'],
     clutter: ['pebbles', 'urn'],
@@ -145,6 +161,7 @@ export const INSTANCE_THEMES = {
     motes: { style: DRIFT, color: 0xffe6a8, density: 0.12, size: 0.11, span: 3, speed: 0.2, additive: true },
   },
   charter: {
+    life: [['gull', 5], ['fish', 8]], waterY: 0.28,
     motes: { style: DRIFT, color: 0xffffff, density: 0.9, size: 0.11, span: 2.5, speed: 0.7, additive: true },
   },
 };
@@ -264,6 +281,64 @@ function buildShells(seed) {
   return bundle([[M, 0.07, 7, 0, 7]]);
 }
 
+/** A cave bat, wings spread along x, nose to +z, red eyes. */
+function buildBat() {
+  const M = new VoxelModel(15, 5, 8);
+  const fur = (x, y, z) => J(0x2c2432, x, y, z, 5, 0.06);
+  M.box(6, 1, 2, 9, 4, 6, fur);
+  M.box(6, 2, 6, 9, 4, 7, fur);
+  M.set(6, 4, 6, 0x2c2432);
+  M.set(8, 4, 6, 0x2c2432);
+  M.set(6, 3, 7, 0xff3b3b, true);
+  M.set(8, 3, 7, 0xff3b3b, true);
+  for (let i = 0; i < 6; i++) {
+    const z0 = 2 + Math.floor(i / 2);
+    const z1 = 6 - Math.floor(i / 3);
+    for (const x of [5 - i, 9 + i]) for (let z = z0; z < z1; z++) M.set(x, 3, z, i === 5 ? 0x1a141e : J(0x463a4e, x, 3, z, 6, 0.05));
+  }
+  return bundle([[M, 0.05, 7.5, 0, 4]]);
+}
+
+/** A gull gliding, wings along x, beak to +z. */
+function buildGull() {
+  const M = new VoxelModel(21, 4, 10);
+  M.box(9, 1, 1, 12, 3, 8, 0xf4f4f0);
+  M.box(9, 2, 8, 12, 4, 9, 0xf4f4f0);
+  M.set(10, 2, 9, 0xff9a2a);
+  M.set(10, 3, 8, 0x202020);
+  M.box(9, 1, 0, 12, 2, 1, 0xd8d8d8);
+  for (let i = 0; i < 9; i++) {
+    const c = i > 6 ? 0x2a2a2a : 0xb8bec4;
+    for (const x of [8 - i, 12 + i]) for (let z = 3; z < 6 - (i > 5 ? 1 : 0); z++) M.set(x, 2, z, c);
+  }
+  return bundle([[M, 0.06, 10.5, 0, 5]]);
+}
+
+/** A glowing jellyfish: a soft dome and trailing threads. */
+function buildJelly(seed) {
+  const M = new VoxelModel(11, 10, 11);
+  const [lo, hi] = [[0xff6fd8, 0xffc8f0], [0x4fe8d8, 0xc8fff6], [0x8f8bff, 0xd8d6ff]][seed % 3];
+  blob(M, 5.5, 6, 5.5, 4.4, 3.2, 4.4, (x, y) => (y < 6 ? null : mix(lo, hi, (y - 6) / 3)), seed, 0.15, true);
+  for (const [x, z] of [[3, 3], [7, 3], [5, 5], [3, 7], [7, 7], [5, 2], [5, 8]]) {
+    const h = 2 + ((x * 7 + z * 3 + seed) % 3);
+    for (let y = 6 - h; y < 6; y++) M.set(x + ((y + seed) % 2), y, z, mix(lo, 0x202040, 0.35), true);
+  }
+  return bundle([[M, 0.075, 5.5, 6, 5.5]]);
+}
+
+/** A silver fish, nose to +z. */
+function buildFish() {
+  const M = new VoxelModel(3, 3, 10);
+  M.box(0, 0, 2, 3, 3, 8, (x, y, z) => (y === 2 ? 0x4a6f8f : J(0xc8d4dc, x, y, z, 2, 0.05)));
+  M.box(1, 1, 8, 2, 2, 9, 0xc8d4dc);
+  M.set(0, 2, 7, 0x101010);
+  M.set(2, 2, 7, 0x101010);
+  M.box(1, 0, 0, 2, 3, 2, 0x6a8fa8);
+  return bundle([[M, 0.07, 1.5, 1.5, 5]]);
+}
+
+const CREATURES = { bat: () => [buildBat()], gull: () => [buildGull()], jelly: () => [buildJelly(0), buildJelly(1), buildJelly(2)], fish: () => [buildFish()] };
+
 /** Model variants for one decor key, built once per den. */
 function makeModels(key, theme, seed) {
   const [lo, hi] = theme.rock || [0x3a3a40, 0x8a8a94];
@@ -311,7 +386,7 @@ export function lairOf(den) {
  * `blocked(x, z, pad)` says whether something solid already stands there (the den's own props).
  */
 export function planInstance(den, theme, blocked = () => false) {
-  const plan = { decor: [], air: [] };
+  const plan = { decor: [], air: [], life: [], sigil: null, glint: null };
   if (!den?.origin || !den.w || !den.d) return plan;
   const { x: OX, z: OZ } = den.origin;
   const W = Math.ceil(den.w);
@@ -460,7 +535,116 @@ export function planInstance(den, theme, blocked = () => false) {
       plan.air.push({ x, z, y: den.heightAt(OX + i + 0.5, OZ + j + 0.5), phase: rng.next(), speed: 0.6 + rng.next() * 0.8, sway: 0.2 + rng.next() * 0.6, size: 0.6 + rng.next() * 0.8 });
     }
   }
+
+  // The creatures: bats looping under the cave roof, gulls wheeling over open sky, jellyfish drifting in the
+  // grotto's water and fish leaping round the charter boat. Each follows a fixed path on the world clock.
+  plan.life = [];
+  if (theme.life && air.length) {
+    const rng = new RNG(seed + 333);
+    const swims = theme.life.some(([k]) => k === 'jelly' || k === 'fish');
+    // Water: cells off the floor, counted out from its edge (2 to 14 cells), for the swimmers.
+    const water = [];
+    if (swims) {
+      const wd = new Uint8Array(W * D);
+      let ring = [];
+      for (let c = 0; c < W * D; c++) if (dist[c] === 1) ring.push(c);
+      for (let k = 1; k <= 14; k++) {
+        const next = [];
+        for (const c of ring) {
+          const i = c % W;
+          const j = (c / W) | 0;
+          for (const [di, dj] of STEPS) {
+            const a = i + di;
+            const b = j + dj;
+            if (a < 0 || b < 0 || a >= W || b >= D) continue;
+            const n = b * W + a;
+            if (open[n] || wd[n]) continue;
+            wd[n] = k;
+            next.push(n);
+            if (k >= 2) water.push(n);
+          }
+        }
+        ring = next;
+      }
+    }
+    const cellXZ = (c) => [OX + (c % W) + 0.5, OZ + ((c / W) | 0) + 0.5];
+    const spin = () => (rng.next() < 0.5 ? -1 : 1);
+    for (const [kind, count] of theme.life) {
+      for (let k = 0; k < count; k++) {
+        const swimmer = kind === 'jelly' || kind === 'fish';
+        if (swimmer && !water.length) break;
+        const c = swimmer ? water[rng.int(0, water.length - 1)] : air[rng.int(0, air.length - 1)];
+        const [x, z] = cellXZ(c);
+        const floor = swimmer ? theme.waterY ?? 0 : den.heightAt(x, z);
+        const e = { kind, x, z, phase: rng.next() * Math.PI * 2, size: 0.8 + rng.next() * 0.45 };
+        if (kind === 'bat') Object.assign(e, { y: floor + 2.4 + rng.next() * 1.8, r: 1.6 + rng.next() * 2.6, w: (0.9 + rng.next() * 0.9) * spin(), bob: 0.3 });
+        else if (kind === 'gull') Object.assign(e, { y: floor + 9 + rng.next() * 5, r: 5 + rng.next() * 9, w: (0.22 + rng.next() * 0.18) * spin(), bob: 0.6 });
+        else if (kind === 'jelly') Object.assign(e, { y: floor - 0.12, r: 0.5 + rng.next() * 1.4, w: (0.05 + rng.next() * 0.08) * spin(), bob: 0.1 });
+        else if (kind === 'fish') Object.assign(e, { y: floor, period: 5 + rng.next() * 7, heading: rng.next() * Math.PI * 2 });
+        plan.life.push(e);
+      }
+    }
+  }
+
+  // The boss's sigil: a ring of runes on its floor, where that floor is level and open all the way round.
+  plan.sigil = null;
+  if (theme.sigil && lair) {
+    const r = theme.sigil.r;
+    let lo = Infinity;
+    let hi = -Infinity;
+    let ok = true;
+    for (let k = 0; k <= 24 && ok; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const x = k === 24 ? lair.x : lair.x + Math.cos(a) * (r + 0.4);
+      const z = k === 24 ? lair.z : lair.z + Math.sin(a) * (r + 0.4);
+      if (!den.walkable(x, z)) ok = false;
+      const h = den.heightAt(x, z);
+      lo = Math.min(lo, h);
+      hi = Math.max(hi, h);
+    }
+    if (ok && hi - lo <= 0.35) plan.sigil = { x: lair.x, z: lair.z, y: hi + 0.05, r, color: theme.sigil.color };
+  }
+
+  // The hoard catches the light: one warm lamp over it, taken into the den's own torch lights.
+  plan.glint = null;
+  const hoard = plan.decor.filter((d) => d.role === 'hoard');
+  if (hoard.length) {
+    const x = hoard.reduce((t, d) => t + d.x, 0) / hoard.length;
+    const z = hoard.reduce((t, d) => t + d.z, 0) / hoard.length;
+    const y = Math.max(...hoard.map((d) => d.y));
+    plan.glint = { x, y: y + 1.1, z, color: 0xffc456 };
+  }
   return plan;
+}
+
+/**
+ * Where a creature is at world time `t` (seconds): position, heading, wing beat (1 = open) and whether it shows.
+ * The same `t` gives the same pose on every screen.
+ */
+export function lifePose(c, t) {
+  if (c.kind === 'fish') {
+    const u = (((t + c.phase * c.period) % c.period) + c.period) % c.period / 1.1;
+    if (u > 1) return { x: c.x, y: c.y - 1, z: c.z, yaw: c.heading, pitch: 0, flap: 1, show: false };
+    const dx = Math.sin(c.heading);
+    const dz = Math.cos(c.heading);
+    const along = (u - 0.5) * 2.4;
+    return { x: c.x + dx * along, y: c.y - 0.15 + Math.sin(u * Math.PI) * 1.1, z: c.z + dz * along, yaw: c.heading, pitch: -Math.cos(u * Math.PI) * 0.9, flap: 1, show: true };
+  }
+  const a = c.phase + t * c.w;
+  if (c.kind === 'bat') {
+    // A loose figure of eight.
+    const x = c.x + Math.cos(a) * c.r;
+    const z = c.z + Math.sin(2 * a) * c.r * 0.55;
+    const vx = -Math.sin(a) * c.w;
+    const vz = Math.cos(2 * a) * 1.1 * c.w;
+    return { x, y: c.y + Math.sin(t * 2.3 + c.phase) * c.bob, z, yaw: Math.atan2(vx, vz), pitch: 0, flap: 0.3 + 0.7 * Math.abs(Math.sin(t * 13 + c.phase * 3)), show: true };
+  }
+  const x = c.x + Math.cos(a) * c.r;
+  const z = c.z + Math.sin(a) * c.r;
+  const yaw = Math.atan2(-Math.sin(a) * c.w, Math.cos(a) * c.w);
+  if (c.kind === 'gull') return { x, y: c.y + Math.sin(t * 0.7 + c.phase) * c.bob, z, yaw, pitch: 0, flap: 0.8 + 0.2 * Math.abs(Math.sin(t * 3.2 + c.phase)), show: true };
+  // Jellyfish: drift and pulse.
+  return { x, y: c.y + Math.sin(t * 1.1 + c.phase) * c.bob, z, yaw: t * 0.2 + c.phase, pitch: 0, flap: 0.9 + 0.12 * Math.sin(t * 2.2 + c.phase), show: true };
 }
 
 /* ------------------------------------------------------------------ */
@@ -508,6 +692,109 @@ void main() {
   float a = smoothstep(0.5, 0.05, d) * vAlpha;
   gl_FragColor = uAdd > 0.5 ? vec4(uColor * a, a) : vec4(uColor, a * 0.85);
 }`;
+
+const SIGIL_VS = `
+varying vec2 vP;
+void main() {
+  vP = position.xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+const SIGIL_FS = `
+uniform float uTime;
+uniform float uR;
+uniform vec3 uColor;
+varying vec2 vP;
+void main() {
+  float r = length(vP);
+  float a = atan(vP.y, vP.x) / 6.2832 + 0.5;
+  float line = smoothstep(0.07, 0.0, abs(r - uR - 0.32)) + smoothstep(0.07, 0.0, abs(r - uR + 0.32));
+  float cell = floor(a * 18.0);
+  float seg = fract(a * 18.0);
+  float glyph = step(0.2, seg) * step(seg, 0.8) * step(0.35, fract(sin(cell * 91.7) * 4375.5));
+  float bar = step(0.5, fract(sin(cell * 12.9 + floor((r - uR) * 9.0) * 7.3) * 931.7));
+  float rune = glyph * mix(1.0, bar, 0.6) * smoothstep(0.24, 0.18, abs(r - uR));
+  float wave = 0.5 + 0.5 * sin(uTime * 1.4 - a * 12.5664);
+  float alpha = (line * 0.75 + rune * 0.8) * (0.45 + 0.55 * wave);
+  if (alpha < 0.01) discard;
+  gl_FragColor = vec4(uColor * alpha, alpha);
+}`;
+
+function buildSigil(sigil) {
+  const size = (sigil.r + 0.6) * 2;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uR: { value: sigil.r }, uColor: { value: new THREE.Color(sigil.color) } },
+    vertexShader: SIGIL_VS,
+    fragmentShader: SIGIL_FS,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(sigil.x, sigil.y, sigil.z);
+  mesh.name = 'instance-sigil';
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+/** The creatures, one instanced mesh per model part, posed every frame from the world clock. */
+function buildLife(world, plan) {
+  const flocks = [];
+  const byKind = new Map();
+  for (const c of plan.life) {
+    if (!byKind.has(c.kind)) byKind.set(c.kind, []);
+    byKind.get(c.kind).push(c);
+  }
+  const group = new THREE.Group();
+  group.name = 'instance-creatures';
+  for (const [kind, list] of byKind) {
+    const variants = CREATURES[kind]?.() || [];
+    variants.forEach((parts, v) => {
+      const mine = list.filter((_, k) => k % variants.length === v);
+      if (!mine.length) return;
+      const meshes = [];
+      for (const part of parts) {
+        if (!part.geo) continue;
+        const mat = part.kind === 'glow' ? world.mats.glow : part.kind === 'window' ? world.mats.window : world.mats.solid;
+        const mesh = new THREE.InstancedMesh(part.geo, mat, mine.length);
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        mesh.frustumCulled = false;
+        mesh.name = `instance-${kind}`;
+        meshes.push(mesh);
+        group.add(mesh);
+      }
+      flocks.push({ kind, list: mine, meshes });
+    });
+  }
+  return { group, flocks };
+}
+
+const _m4 = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const _p = new THREE.Vector3();
+const _s = new THREE.Vector3();
+
+/** Pose every creature for world time `t`. */
+export function poseLife(flocks, t) {
+  for (const f of flocks) {
+    f.list.forEach((c, k) => {
+      const p = lifePose(c, t);
+      _e.set(p.pitch, p.yaw, 0);
+      _q.setFromEuler(_e);
+      const s = p.show ? c.size : 0;
+      if (f.kind === 'jelly') _s.set(s * p.flap, s / p.flap, s * p.flap);
+      else _s.set(s * p.flap, s, s);
+      _p.set(p.x, p.y, p.z);
+      _m4.compose(_p, _q, _s);
+      for (const mesh of f.meshes) mesh.setMatrixAt(k, _m4);
+    });
+    for (const mesh of f.meshes) mesh.instanceMatrix.needsUpdate = true;
+  }
+}
 
 function buildAir(plan, motes) {
   const n = plan.air.length;
@@ -589,7 +876,14 @@ export function buildInstanceLayer(world, den, theme, plan) {
   }
   const air = theme.motes ? buildAir(plan, theme.motes) : null;
   if (air) group.add(air);
-  return { group, air };
+  const sigil = plan.sigil ? buildSigil(plan.sigil) : null;
+  if (sigil) group.add(sigil);
+  const life = plan.life?.length ? buildLife(world, plan) : null;
+  if (life) {
+    group.add(life.group);
+    poseLife(life.flocks, 0);
+  }
+  return { group, air, sigil, flocks: life?.flocks || [] };
 }
 
 /** The theme key of a den. */
@@ -631,6 +925,7 @@ export function attachInstanceLife(world) {
         const plan = planInstance(den, theme, blocked);
         layer = { ...buildInstanceLayer(world, den, theme, plan), plan };
         den.group.add(layer.group);
+        if (plan.glint && Array.isArray(den.lights)) den.lights.push(plan.glint);
       } catch (e) {
         console.warn('MG instance detail skipped', den.kind, e);
       }
@@ -653,9 +948,13 @@ export function attachInstanceLife(world) {
     tick(now = Date.now()) {
       const den = world.realm === 'cave' ? world.den : null;
       const layer = den && layers.get(den);
-      if (!layer?.air) return;
+      if (!layer) return;
+      const t = worldSeconds(now) % CLOUD_WRAP_S;
+      if (layer.sigil) layer.sigil.material.uniforms.uTime.value = t;
+      if (layer.flocks.length) poseLife(layer.flocks, t);
+      if (!layer.air) return;
       const u = layer.air.material.uniforms;
-      u.uTime.value = worldSeconds(now) % CLOUD_WRAP_S;
+      u.uTime.value = t;
       // Pixels per metre at one metre away, for a camera of about 50° (sizes are in metres).
       if (typeof window !== 'undefined') u.uScale.value = (window.innerHeight || 800) * Math.min(2, window.devicePixelRatio || 1) * 1.07;
     },
