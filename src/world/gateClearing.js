@@ -114,7 +114,8 @@ export function clearGateGrounds(world) {
 
   // Their colliders go too: a collider stamped on the same spot as a removed prop is that prop's.
   const dead = new Set();
-  for (const list of world.buckets?.values() || []) for (const c of list) if (gone.has(key(c.x, c.z))) dead.add(c);
+  // A collider set off its prop (a fence rail's, a doorway's posts) names the prop's stamp in `of`.
+  for (const list of world.buckets?.values() || []) for (const c of list) if (gone.has(key(c.x, c.z)) || (c.of && gone.has(key(c.of.x, c.of.z)))) dead.add(c);
   if (dead.size) for (const [k, list] of world.buckets) world.buckets.set(k, list.filter((c) => !dead.has(c)));
 
   // A tree that is gone cannot be felled.
