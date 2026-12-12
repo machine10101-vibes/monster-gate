@@ -9,7 +9,7 @@ import { SpringSet, smooth01 } from '../engine/motion.js';
 import { skillMods } from '../systems/skillcast.js';
 import { SKILLFX, meleeSwing } from '../systems/skillfx.js';
 import { actorEvents } from '../engine/sparkDice.js';
-import { armGripOffset, braceCrossbow, braceSpear, carryAxe, carryScythe, carryStaff, clearAttackGrip, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, AXE_CARRY_GRIP, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
+import { armGripOffset, bowCarryDip, braceCrossbow, braceSpear, carryAxe, carryBow, carryScythe, carryStaff, clearAttackGrip, guardLongWeapon, pullLeadGrip, reachCarried, seatCarried, settleCarried, solveArm, supportGripZ, bladeProfile, trailGreatsword, AXE_CARRY_GRIP, CROSSBOW_STANCE_YAW, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, STAFF_CAST_GRIP, GREATSWORD_STANCE_YAW, SPEAR_STANCE_YAW, SUPPORT_FAMILIES } from './hunterArms.js';
 import { weaponFamily, isTwoHandedFamily, swingReaches } from './weaponCombat.js';
 import { rollMeleeDamage } from './combatMath.js';
 import { comboStyle, comboStep, sampleStep, stepLunge } from './attackCombos.js';
@@ -366,6 +366,8 @@ export class Player {
       this.heldFootZ = gripBox.min.z;
       // Which way the head spreads across the shaft: a carried axe stands that way up.
       this.heldWideX = gripBox.max.x - gripBox.min.x > gripBox.max.y - gripBox.min.y;
+      // How far a bow's limbs reach from the grip: a carried bow dips its front limb only as far as this clears the ground.
+      this.heldLimbY = Math.max(gripBox.max.y, -gripBox.min.y);
       this.heldProfile = comboStyle({}, kind) === 'greatsword' ? bladeProfile(g, gripBox.max.z) : null;
       slot.add(g);
     }
@@ -1474,6 +1476,7 @@ export class Player {
           }
         }
       }
+      if (fam === 'bow') this.carryBowAtRest(dt, free);
       if (!trailing && this.ikW > 0.01) this.placeSupportHand(this.ikW);
     }
     // A carried scythe slides through the fist to its middle; for a swing the hands go back to the foot of the haft.
@@ -1501,6 +1504,26 @@ export class Player {
     if (drawW > 0.01) this.placeDrawHand(bowK, bowStep, drawW);
     this.updateBowRig(shot || (ranged ? k : null), bowStep, drawW);
     if (this.stow) reachCarried(m, this.stow.grip, this.stow.w);
+  }
+
+  /**
+   * A bow at rest is carried in the bow hand alone, low at that side, string up and facing the ground (carryBow).
+   * It stays up on the line for a moment after a shot, so a run of shots is not lowered between them, then
+   * goes down; it comes straight back up for the next shot or skill.
+   */
+  carryBowAtRest(dt, free) {
+    const rest = free && this.state === 'idle';
+    this.bowRestT = rest ? (this.bowRestT || 0) + dt : 0;
+    const lower = rest && this.bowRestT > BOW_LOWER_AFTER;
+    const w = this.bowCarryW || 0;
+    this.bowCarryW = lower ? Math.min(1, w + dt * BOW_LOWER_RATE) : Math.max(0, w - dt * BOW_RAISE_RATE);
+    if (this.bowCarryW < 0.005) return;
+    const m = this.model;
+    const swing = Math.sin(this.cycle) * this.moveAmt * 0.05;
+    carryBow(m, bowCarryDip(this.heldLimbY, this.bowGripH), swing, ease(this.bowCarryW));
+    // Where the fist hangs above the ground, for the next frame's dip.
+    m.hand.getWorldPosition(RIG_V1);
+    this.bowGripH = RIG_V1.y - this.obj.position.y;
   }
 
   /** Bring the weapon arm onto the line of fire (straight arm), or the grip to a point by the shoulder. */
@@ -1659,7 +1682,9 @@ export class Player {
 
     const idle = 1 - Math.min(1, mv * 2);
     // A carried scythe or staff leaves the other arm free until the swing (or, for a staff, the spell).
-    const oneHandCarry = (heldFamily === 'scythe' || (heldFamily === 'staff' && !(this.castT > 0))) && this.state !== 'attack';
+    // A bow at rest hangs in the bow hand (carryBowAtRest), the other arm swinging free; it is raised in both for a shot.
+    const bowCarried = heldFamily === 'bow' && (this.bowCarryW || 0) > 0.5;
+    const oneHandCarry = (heldFamily === 'scythe' || (heldFamily === 'staff' && !(this.castT > 0)) || bowCarried) && this.state !== 'attack';
     const supportHeld = SUPPORT_FAMILIES.has(heldFamily) && !oneHandCarry;
     const twoHandHeld = isTwoHandedFamily(heldFamily) && !oneHandCarry;
     const guardingWeapon = this.heldKind && heldFamily !== 'tool' && heldFamily !== 'throw';
@@ -2539,6 +2564,10 @@ const RIG_V2 = new THREE.Vector3();
 const RIG_V3 = new THREE.Vector3();
 const RIG_Z = new THREE.Vector3(0, 0, 1);
 const NOCK_RISE = 0.1;
+/** Seconds a bow stays up after a shot before it is lowered to the carry, and how fast it goes down and comes up. */
+const BOW_LOWER_AFTER = 0.4;
+const BOW_LOWER_RATE = 2.6;
+const BOW_RAISE_RATE = 9;
 const MUZZLE = { x: 0, y: 0, z: 0, dx: 0, dz: 1 };
 const RIG_Q1 = new THREE.Quaternion();
 const RIG_Q2 = new THREE.Quaternion();
