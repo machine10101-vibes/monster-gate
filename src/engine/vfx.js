@@ -885,7 +885,7 @@ export class VFX {
             uniform vec3 uBase, uCore; uniform float uTime;
             void main(){
               vec3 n = normalize(N), v = normalize(V);
-              float rim = pow(1. - clamp(dot(n,v),0.,1.), 2.4);
+              float rim = pow(clamp(1. - dot(n,v), 0., 1.), 2.4);
               float face = .5 + .5*dot(n,normalize(vec3(.7,.5,.4)));
               float band = q.y + .13*sin(19.*q.x + 5.*q.y);
               float vein = pow(abs(sin(band*12. + q.x*3.)), 42.);

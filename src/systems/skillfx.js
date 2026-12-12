@@ -123,7 +123,7 @@ function splashSheet(v, x, y, z, size) {
         float lobe = .5 + .25*sin(9.*a+1.) + .25*cos(15.*a);
         float r = .08 + age*(1.45+.24*lobe) + h*h*(.18+.24*age) + .033*sin(19.*a+age*17.+h*5.);
         float lift = max(0.,age*(3.8-4.5*age));
-        vec3 p = vec3(cos(a)*r,h*lift*(.38+.58*lobe+.52*pow(lobe,5.)),sin(a)*r);
+        vec3 p = vec3(cos(a)*r,h*lift*(.38+.58*lobe+.52*pow(clamp(lobe,0.,1.),5.)),sin(a)*r);
         q = vec2(a,h);
         vec4 view = modelViewMatrix*vec4(p,1.);
         P = view.xyz;
