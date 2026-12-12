@@ -4106,4 +4106,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - World 1 gold is effectively client-authoritative through `syncServerRewardState` (max of local and server).
   - The market request queue is global and serial.
   - DASH is matched by amount, not by a memo.
-- Deployment: not deployed. The migration is not applied. Branch `claude/market-audit-1797053897`; no pull request. Waiting for owner approval (payments, DB schema, World 1).
+- Deployment (owner approved with "Merge and publish", then "Yes"): PR #576 merged (two files were corrupted by that merge; fixed in #577) and the site published from main. The Supabase functions from `20261212120000_exchange_crypto_fixes.sql` were already in place on project xkytkzspqyqjpjsuscbb as migration `20261212072318_exchange_crypto_fixes_20261212`; the live `market_crypto_settle` is identical to the file and only service_role can run the functions, so nothing was re-applied. World 1 deployed on Render (dep-dceg40on74is738a94c0, commit f22f9886); /healthz reports build f22f9886448a.
