@@ -4147,6 +4147,39 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Not exercised live: a real referred sign-up and a real payout record (needs real accounts; production has 0 referrals).
   - No migration and no World 1 deploy were needed.
 
+### Shipped: Hunter pet visuals (PR #575)
+- Before merging, main (4 new skill-effect commits) was merged into the branch. Only the agent logs conflicted (both sides added entries; both kept). Re-verified on the merged tree: npm test 1882/1882, server 262/262, vite build ok, smoke ok, and in the browser all three pets still fight.
+- PR #575 CI: test-and-build and verify both passed. Merged by the owner as b393b070.
+- Publish: GitHub Pages and World 1 production verification both succeeded for b393b070. Main then moved on (#576, #577, f22f9886); the pet files are unchanged there, and Pages published f22f9886 (publish commit bcccc35c, monstergate.online).
+- World 1 server not redeployed: this change is client-only. The merge touched no server code, only render.yaml and server/README.md text from another main commit. /healthz still reports build 7cdc48c1dafe, which is expected.
+
+## 2026-12-12 — Pickaxes: bigger, one-handed, spike toward the ore
+- Owner asks:
+  - "make the pickaxes slightly bigger";
+  - "the pickaxe should be facing the ore it is mining and should be held like the other weapons when not being swung with one hand pic facing down".
+- Changes:
+  - `src/entities/weaponModels.js`:
+    - `PICK_SCALE = 1.2`: every smithed pickaxe and the starter `pick` are built at 1.2× voxel size. Axes, hatchets, hammers and swords are unchanged.
+    - `gripRoll` returns π for picks, so the spike hangs down at rest and leads the mining stroke into the rock.
+  - `src/entities/weaponCombat.js`: `weaponFamily` classes any pick as 'hammer' (one-handed). Before, "pickaxe" matched /axe/ and was drawn two-handed ('heavy'), although its gear is sword-and-shield.
+  - Side effects:
+    - Pickaxe combat swings are now one-handed (still the axe combos; the free arm balances, as with the one-hand hammer).
+    - The starter `pick` family is now 'hammer' instead of 'tool'.
+    - Catalog and camp previews use the new roll.
+- Tests: tests/pickaxe-hold.test.js (4, new): scale for every pickaxe; held length vs the hatchet; family 'hammer', one-handed, not shield-blocking; spike points down after the grip roll. Mutation check: removing the family line fails test 3; removing the roll fails test 4.
+- Verification:
+  - npm test 1918/1918; cd server && npm test 263/263; npx vite build ok; node server/scripts/smoke.mjs ok.
+  - Browser (dev server, guest):
+    - held ironpickaxe 1.035 → 1.242 m (×1.2); hatchet 1.005 unchanged;
+    - idle: one-handed, spike down (0.95);
+    - mining stroke: the spike leads toward the ore at u 0.56 (0.85), and the haft aims into the rock at impact (0.95–1.0).
+  - World 1 two clients (local server, ann/bea): Bea sees Ann's pickaxe one-handed (no support arm), spike down (0.98 vs 0.95 on Ann's screen), and the same mining stroke a few frames later.
+  - Core loop (Darksycle Den: attack wraith, evade, walk), stashed baseline vs change:
+    - baseline: hp 36→18 / 36→14, evade 1.90 / 2.45, walk 3.31 / 3.30; holding a pickaxe 36→11, 2.20, 2.85;
+    - change: 36→1 / 36→3, 2.84 / 2.20, 2.87 / 3.04; holding a pickaxe 36→13, 2.45, 3.22.
+    - No regression; the pickaxe still hits in combat.
+- Not checked: quest progress and village interactions (not touched by this change); a live production check (not deployed).
+- Deployment: not merged or published; waiting for the owner.
 ## 2026-12-12 — Bows carried in one hand at rest: string up, facing down
 - Request: "The hunters are still not carrying the bows correctly bow and arrow should be facing down string up carried in one hand when not firing".
 - Before: a bow at rest (standing or walking) was held upright out in front with both arms forward, as if ready to shoot. A tour armory screenshot confirmed it: the bow was levelled for every bow whenever a hunter held one.
@@ -4169,7 +4202,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - Walking frames with the camera alongside.
     - A shot: the bow comes up in about 2 frames, stays up 0.4 s after, then lowers (frame log).
   - Measured at rest: fist 0.79 m above the ground under the shoulder (1.36 m); front tip forward and low (0.56 m); the bow's face points down.
-- Published (2026-12-12): the owner said "Merge and publish". PR #580 was squash-merged as 4efe3bb1.
+- Published (2026-12-12): the owner said "Merge and publish". PR #580 was squash-merged as 4efe3bb1. "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on the merge commit. No Render deploy was needed for this PR alone (only client files), but one followed anyway for #584, below.
+
 ## 2026-12-12 — A worn quiver shows on the hunter's back
 - Request: "The quiver should show on the hunters back when equipped". Branch `claude/back-quiver-1797077853`.
 - Before: a worn quiver showed nowhere. `armorLook()` and the inspect look skipped the slot, the client and server look whitelists had no quiver slot, and there was no worn model.
@@ -4213,4 +4247,19 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `node server/scripts/smoke.mjs` ok: two clients, move and chat in sync, /healthz ok.
   - Persistence is not touched, so `npm run test:persistence` was not run.
   - Not played in-game: movement, attack, evade, quests and the village. They are unchanged; the rig change was exercised walking and shooting in the tour.
-- Deployment: PR #583 is open, not merged; waiting for the owner. After merging, World 1 needs a Render redeploy (server look whitelists). Until then, other hunters do not see the quiver.
+- Deployment (2026-12-12): the owner said "Merge and publish".
+  - PR #580 (bow carry) merged first as 4efe3bb1.
+  - The quiver branch was rebased onto the new main (only agent-logs/progress.md conflicted, both PRs append to it; no code conflict) and re-verified: full suite 1920/1920, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+  - Force-pushing the existing branch was refused again, so the rebased branch was pushed under a new name (`claude/back-quiver-rebase-1797089000`) and opened as PR #584; PR #583 was closed with a comment pointing to it. CI on #584 passed (test-and-build, verify).
+  - PR #584 was squash-merged as a29e0b56.
+  - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on a29e0b56.
+  - Render service srv-dbt3p35g1s2s738mel8g: the last live deploy was at f22f9886, well behind both merges, and every past deploy on this service was manually triggered (no autoDeploy), so a deploy was triggered for a29e0b56 (dep-dcel4gt9el5s73b4cf6g). Confirmed live: production /healthz now reports build a29e0b5655f9.
+
+### 2026-12-12 · Unbreakable Greatsword
+
+- Design and implementation on codex/unbreakable-greatsword from a29e0b5. Resculpted the Varkarn greatsword and added a visibility check for the crest and three amber facets on both faces. No item data, rig, effects or gameplay changes.
+- Exported the original and revised buildHeld meshes under identical studio conditions. The new model has one connected body, 16,341 filled cells including 694 luminous cells, and a tip at 1.92 m. All ten other Varkarn weapon grid hashes match. Six greatsword tests passed.
+- Independent tester, code d51891a. The production build, two-client movement, chat and health smoke, and all 19 focused equipment and rig tests passed. A 256-frame Three.js probe with Varkarn armor kept one held model and finite arm transforms through movement, all three combo poses, evade and recovery. No browser playthrough or device performance test.
+- Both tips reach 1.92 m. The new mesh has 102,574 triangles across two parts compared with 75,650 originally. All ten sibling weapon hashes matched the baseline. Suggested follow-up after reviewing recent failures is a preview check that reports disconnected cells and triangle counts for each changed model. Verify it against this pair, with 49 disconnected cells before and zero after.
+- Full npm test passed 1,921/1,921 with zero skipped. No deployment from the test session.
+- GitHub code commit d51891a. Synced with e3783f1 for the pickaxe change. The production build, two-client smoke and 23 focused checks passed on the combined source. The full suite above ran before the pickaxe sync. Both exported greatsword mesh buffers match the final studio renders byte for byte. Pending owner review, no production deployment.
