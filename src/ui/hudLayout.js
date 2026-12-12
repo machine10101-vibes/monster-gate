@@ -5,7 +5,7 @@
  * beside the minimap on touch.
  */
 
-export const MENU_COUNT = 11;
+export const MENU_COUNT = 9;
 export const QUEST_KEY = 'mg-quest-open';
 export const ACTION_GAP = 8;
 export const MENU_INSET = 4;
