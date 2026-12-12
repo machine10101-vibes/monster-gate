@@ -4147,6 +4147,39 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Not exercised live: a real referred sign-up and a real payout record (needs real accounts; production has 0 referrals).
   - No migration and no World 1 deploy were needed.
 
+### Shipped: Hunter pet visuals (PR #575)
+- Before merging, main (4 new skill-effect commits) was merged into the branch. Only the agent logs conflicted (both sides added entries; both kept). Re-verified on the merged tree: npm test 1882/1882, server 262/262, vite build ok, smoke ok, and in the browser all three pets still fight.
+- PR #575 CI: test-and-build and verify both passed. Merged by the owner as b393b070.
+- Publish: GitHub Pages and World 1 production verification both succeeded for b393b070. Main then moved on (#576, #577, f22f9886); the pet files are unchanged there, and Pages published f22f9886 (publish commit bcccc35c, monstergate.online).
+- World 1 server not redeployed: this change is client-only. The merge touched no server code, only render.yaml and server/README.md text from another main commit. /healthz still reports build 7cdc48c1dafe, which is expected.
+
+## 2026-12-12 — Pickaxes: bigger, one-handed, spike toward the ore
+- Owner asks:
+  - "make the pickaxes slightly bigger";
+  - "the pickaxe should be facing the ore it is mining and should be held like the other weapons when not being swung with one hand pic facing down".
+- Changes:
+  - `src/entities/weaponModels.js`:
+    - `PICK_SCALE = 1.2`: every smithed pickaxe and the starter `pick` are built at 1.2× voxel size. Axes, hatchets, hammers and swords are unchanged.
+    - `gripRoll` returns π for picks, so the spike hangs down at rest and leads the mining stroke into the rock.
+  - `src/entities/weaponCombat.js`: `weaponFamily` classes any pick as 'hammer' (one-handed). Before, "pickaxe" matched /axe/ and was drawn two-handed ('heavy'), although its gear is sword-and-shield.
+  - Side effects:
+    - Pickaxe combat swings are now one-handed (still the axe combos; the free arm balances, as with the one-hand hammer).
+    - The starter `pick` family is now 'hammer' instead of 'tool'.
+    - Catalog and camp previews use the new roll.
+- Tests: tests/pickaxe-hold.test.js (4, new): scale for every pickaxe; held length vs the hatchet; family 'hammer', one-handed, not shield-blocking; spike points down after the grip roll. Mutation check: removing the family line fails test 3; removing the roll fails test 4.
+- Verification:
+  - npm test 1918/1918; cd server && npm test 263/263; npx vite build ok; node server/scripts/smoke.mjs ok.
+  - Browser (dev server, guest):
+    - held ironpickaxe 1.035 → 1.242 m (×1.2); hatchet 1.005 unchanged;
+    - idle: one-handed, spike down (0.95);
+    - mining stroke: the spike leads toward the ore at u 0.56 (0.85), and the haft aims into the rock at impact (0.95–1.0).
+  - World 1 two clients (local server, ann/bea): Bea sees Ann's pickaxe one-handed (no support arm), spike down (0.98 vs 0.95 on Ann's screen), and the same mining stroke a few frames later.
+  - Core loop (Darksycle Den: attack wraith, evade, walk), stashed baseline vs change:
+    - baseline: hp 36→18 / 36→14, evade 1.90 / 2.45, walk 3.31 / 3.30; holding a pickaxe 36→11, 2.20, 2.85;
+    - change: 36→1 / 36→3, 2.84 / 2.20, 2.87 / 3.04; holding a pickaxe 36→13, 2.45, 3.22.
+    - No regression; the pickaxe still hits in combat.
+- Not checked: quest progress and village interactions (not touched by this change); a live production check (not deployed).
+- Deployment: not merged or published; waiting for the owner.
 ## 2026-12-12 — Bows carried in one hand at rest: string up, facing down
 - Request: "The hunters are still not carrying the bows correctly bow and arrow should be facing down string up carried in one hand when not firing".
 - Before: a bow at rest (standing or walking) was held upright out in front with both arms forward, as if ready to shoot. A tour armory screenshot confirmed it: the bow was levelled for every bow whenever a hunter held one.
@@ -4222,17 +4255,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on a29e0b56.
   - Render service srv-dbt3p35g1s2s738mel8g: the last live deploy was at f22f9886, well behind both merges, and every past deploy on this service was manually triggered (no autoDeploy), so a deploy was triggered for a29e0b56 (dep-dcel4gt9el5s73b4cf6g). Confirmed live: production /healthz now reports build a29e0b5655f9.
 
-- Deployment: PR #583 is open, not merged; waiting for the owner. After merging, World 1 needs a Render redeploy (server look whitelists). Until then, other hunters do not see the quiver.
-
-- Not merged or published yet: waiting for the owner.
-
-## 2026-12-12 — Beta loose ends: World Map fix, first-run tutorial, runtime error reports
-
-- Branch `claude/project-thread-vkg841` from main at cf4466a.
-- Fixed: the World Map (M, and the map menu button) threw `ReferenceError: landMapLabels is not defined` and did not open, since 0b5ec4f (2026-12-09) moved the labels to `mapLabels.js` and left only a re-export in `hud.js`. Found by opening every HUD panel in a browser, then confirmed by an ESLint `no-undef` sweep of `src/` and `server/` (this was the only hit). Test: `tests/hud-map-labels.test.js`.
-- Added: first-run tutorial (`src/ui/firstRun.js`), audit item "tutorial" (P1). Five steps (move, attack, evade, open bag, talk) that advance on the real action, a Skip button, shown once per device (`mg-first-run-v1`) to a new hunter only (never on "Welcome back"). Text follows the hunter's key bindings and touch controls. Hidden while a menu is open. Test: `tests/first-run-tutorial.test.js`.
-- Added: in-world error reports (`src/net/runtimeFaults.js`), audit item P1 "No window.onerror". `error` and `unhandledrejection` POST to World 1 `/client-error` with the load-fault shape and caps (300/2500), each message once, max 5 per page, browser/extension noise ignored. No analytics. Test: `tests/runtime-faults.test.js`.
-- Reviewed, not changed: MG-SYS-14. A forced hide save during a conflict/first sync is still skipped, but `checkpointTabClose` writes the pending copy first and a refused hunt is kept by `markSaveRefused`, so nothing on the device is lost; a hunt cannot start while `cloudSyncing`. Keepalive on hide is already in (`flushCloud({ keepalive })`). Default graphics High stays (owner decision, #502).
-- Verification: npm run build ok; npm test 1923/1923. Browser (Playwright, vite dev, guest local hunt, swiftshader): tutorial shown to a new hunter, advanced by real W/J/Space/B/F presses to done; all 15 HUD panels open with no page errors. The software renderer runs the sim at ~5% speed, so the walk step was finished by moving the hunter 5 units in script.
-- Not run: `node server/scripts/smoke.mjs` (no server files changed); real World 1 session (needs an account).
-- Deeper pass (same day): server tests 263/263, `npm run test:persistence` 62/62, `node server/scripts/smoke.mjs` ok (two clients, move + chat, /healthz). ESLint recommended rules over src/server/supabase functions: one hit, fixed (gather.js remote-gather FX height could be NaN: `Number(msg.y) ?? 0`). Dynamic-import names checked against exports in 631 files: none missing. Browser (guest local hunt): spawn-and-kill monster leaves a corpse, roll and attack, buy both potions, market/alchemy/exchange/tome/portal list open, smithy/forge/storage open at their stations, all 12 class trainers open, every Oakhollow villager answers, travel to 6 portals lands in the right zone, death then respawn at full health. No page errors.
+## 2026-12-12 — Menu column: no Skills or Catalog button
+- Request: "We do not need a skills button or catalog button on this menu" (the right-edge menu column, shown in a screenshot). Branch `claude/menu-drop-skills-catalog-1797095000`.
+- Change: removed the Skills (red book, `spellbook` panel) and Catalog (open book) buttons from play/index.html. The column is now bag, gear, stats, quests, map, friends, rotate, settings.
+  - The layout reserves room for `MENU_COUNT` buttons: 11 → 9 (same one spare as before), so the column sits lower and the buttons keep their size.
+  - Nothing else removed: the panels still exist. Skills is still the "Skills" tab in the character tabs; G and C still open Skills and the Catalog by key. The Catalog has no button now.
+- Test: tests/mg-hud-columns.test.js checks the column still runs bag … quest … settings and has no spellbook, catalog or skills button.
+- Verification: `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser (dev server, desktop 1280×720): the column lists the 8 buttons above; no page errors.
+- Not checked: the layout on a real phone (the layout maths is covered by tests/mg-hud-layout.test.js). Not merged: waiting for the owner.
