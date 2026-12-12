@@ -4254,3 +4254,12 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - PR #584 was squash-merged as a29e0b56.
   - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on a29e0b56.
   - Render service srv-dbt3p35g1s2s738mel8g: the last live deploy was at f22f9886, well behind both merges, and every past deploy on this service was manually triggered (no autoDeploy), so a deploy was triggered for a29e0b56 (dep-dcel4gt9el5s73b4cf6g). Confirmed live: production /healthz now reports build a29e0b5655f9.
+
+## 2026-12-12 — Menu column: no Skills or Catalog button
+- Request: "We do not need a skills button or catalog button on this menu" (the right-edge menu column, shown in a screenshot). Branch `claude/menu-drop-skills-catalog-1797095000`.
+- Change: removed the Skills (red book, `spellbook` panel) and Catalog (open book) buttons from play/index.html. The column is now bag, gear, stats, quests, map, friends, rotate, settings.
+  - The layout reserves room for `MENU_COUNT` buttons: 11 → 9 (same one spare as before), so the column sits lower and the buttons keep their size.
+  - Nothing else removed: the panels still exist. Skills is still the "Skills" tab in the character tabs; G and C still open Skills and the Catalog by key. The Catalog has no button now.
+- Test: tests/mg-hud-columns.test.js checks the column still runs bag … quest … settings and has no spellbook, catalog or skills button.
+- Verification: `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser (dev server, desktop 1280×720): the column lists the 8 buttons above; no page errors.
+- Not checked: the layout on a real phone (the layout maths is covered by tests/mg-hud-layout.test.js). Not merged: waiting for the owner.
