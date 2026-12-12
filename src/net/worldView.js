@@ -262,7 +262,7 @@ function cleanLook(raw) {
 function cleanArmor(raw) {
   if (!raw || typeof raw !== 'object') return {};
   const out = {};
-  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'neck', 'cape']) {
+  for (const slot of ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'neck', 'cape', 'quiver']) {
     if (typeof raw[slot] === 'string' && raw[slot]) out[slot] = raw[slot];
   }
   return out;

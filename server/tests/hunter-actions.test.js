@@ -84,6 +84,24 @@ test('a gear report dresses the hunter for everyone at once, and a class skill c
   }
 });
 
+test('a worn quiver shows on the other hunter\'s screen as the quiver itself', async () => {
+  const { srv, a, b, aMsgs, idB } = await two();
+  try {
+    b.send(encode('gear_report', { weapon: 'hunterbow', armor: { chest: 'copperchest', quiver: 'quiver' }, cls: 'ranger' }));
+    const seen = () => aMsgs.flatMap((m) => (m.type === 'delta' ? m.upsert || [] : [])).filter((p) => p.id === idB);
+    await waitUntil(() => seen().some((p) => p.armor?.quiver));
+    const row = seen().reverse().find((p) => p.armor?.quiver);
+    assert.deepEqual(row.armor, { chest: 'copper', quiver: 'quiver' }, 'the quiver names itself; other pieces show their set');
+    // The watching screen keeps it, so its copy of this hunter is drawn wearing the quiver.
+    const { normalizePlayer } = await import('../../src/net/worldView.js');
+    assert.equal(normalizePlayer(row).armor.quiver, 'quiver');
+    a.close();
+    b.close();
+  } finally {
+    await srv.close();
+  }
+});
+
 test('gear newer than the server still shows as the hunter sees it, and each swing is told to those nearby', async () => {
   const { srv, a, b, aMsgs, bMsgs, idB } = await two();
   try {

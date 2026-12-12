@@ -39,7 +39,7 @@ const full = (set, extra = {}) => ({ helm: set, chest: set, arms: set, legs: set
 /** What each class wears and wields on the tour, and the skills a click casts, in order. */
 const CLASS_KIT = {
   warrior: { name: 'Warrior', armor: full('volcanumset'), held: 'volcgreatsword', skills: ['whirlwind', 'earthquake', 'cleave', 'bloodstorm', 'worldsplitter'] },
-  ranger: { name: 'Ranger', armor: full('darkleather'), held: 'darkbow', skills: ['multishot', 'rainofarrows', 'poisonvolley', 'aimedshot', 'blightstorm'] },
+  ranger: { name: 'Ranger', armor: full('darkleather', { quiver: 'quiver' }), held: 'darkbow', skills: ['multishot', 'rainofarrows', 'poisonvolley', 'aimedshot', 'blightstorm'] },
   mage: { name: 'Mage', armor: full('grandiosecloth'), held: 'grandiosestaff', skills: ['fireball', 'meteor', 'chainlightning', 'blizzard', 'icenova', 'cataclysm'] },
   paladin: { name: 'Paladin', armor: full('holyset', { shield: 'dragonite' }), held: 'holyhammer', skills: ['smite', 'holynova', 'consecration', 'divinestorm', 'hammerofwrath'] },
 };

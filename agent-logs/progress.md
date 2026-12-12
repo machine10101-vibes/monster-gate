@@ -4019,6 +4019,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Fire and light (non-solid): a shader with soft edges, ragged flickering tongues and a hot core, in place of additive glass boxes.
   - Browser checks, each before and after: Earthquake (stone spikes and rubble), Ice Nova (crystals), fire explosion (flame tongues), Judgment (light beam).
   - Full suite 1854/1854 passed. `npm run build` ok.
+- Published (2026-12-12): the owner said "Merge and publish".
+  - PR #574 was squash-merged as 01abd50f after CI passed (test-and-build and verify).
+  - "Build and publish GitHub Pages" succeeded; gh-pages version.json shows build 01abd50.
+  - "World 1 production verification" succeeded.
+  - No Render deploy was needed: the PR changes nothing under server/.
 
 ### Shipped: instance improvement run (PR #573)
 - Merged into main as 7cdc48c1 at the owner's request ("Merge and publish").
@@ -4164,6 +4169,52 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - Walking frames with the camera alongside.
     - A shot: the bow comes up in about 2 frames, stays up 0.4 s after, then lowers (frame log).
   - Measured at rest: fist 0.79 m above the ground under the shoulder (1.36 m); front tip forward and low (0.56 m); the bow's face points down.
+- Published (2026-12-12): the owner said "Merge and publish". PR #580 was squash-merged as 4efe3bb1.
+## 2026-12-12 — A worn quiver shows on the hunter's back
+- Request: "The quiver should show on the hunters back when equipped". Branch `claude/back-quiver-1797077853`.
+- Before: a worn quiver showed nowhere. `armorLook()` and the inspect look skipped the slot, the client and server look whitelists had no quiver slot, and there was no worn model.
+- Look pipeline: a quiver now names itself in the look, as a necklace or a cape does.
+  - Client: `Progress.armorLook()`, the inspect look, World 1 `cleanArmor` (src/net/worldView.js).
+  - Server: `cleanArmor` (protocol.js), `gearAppearance` (content.js), `unknownLooks` (world.js). `cleanGear` already kept it.
+  - So it shows on your own hunter, the gear-screen paper doll, character select, inspect and to other hunters in World 1.
+- Model: new src/entities/quivers.js (`buildQuiverModel` in weaponModels.js).
+  - An oval leather tube with a birch foot, a rolled rim, two iron bands and a stitched panel, holding 8 fletched arrows.
+  - About 16k triangles (a cape is about 54k). A hunter build takes at most about 14 ms longer (117 → 131 ms bare; a cape adds about 40 ms).
+- On the hunter (humanoid.js):
+  - Slung diagonally across the back: the mouth behind the drawing hand's shoulder (low x), the foot by the opposite hip; the fletching shows over the shoulder.
+  - It rests on the back, or just over a cape, never inside either.
+  - A weapon or shield carried on the back sits over it. Back spines and fins hide while it is worn.
+  - Its strap is painted across the chest, over any chest armour, on both the real and the block body (`quiverStrap` in hunterReal.js).
+  - The bare ranger's own painted strap is mirrored to the same shoulder, so the two never cross.
+- A cape under a quiver stays strapped down: no running flare; it still stirs (player.js).
+- The landing tour ranger wears a quiver (showcase.js).
+- Not changed: the shot animation. The draw hand ends in front of the chest and never reaches back to the quiver, as before. Offered to the owner as a follow-up.
+- Also carried in this branch: the #574 publish note (cherry-picked from `claude/skill-vfx-log-1797057173`, which had no PR).
+- Tests: tests/quiver.test.js (5 tests).
+  - Every catalog quiver has a look and a model; unknown and prototype ids draw nothing.
+  - The look pipeline end to end.
+  - Placement on both bodies: behind the back, mouth left, foot right, fletching above the shoulders, back slot behind it, strap painted (also over a breastplate).
+  - Clear of a cape.
+  - Mutation check: flipping the sling's lean fails both side tests.
+- Two clients watching each other (memory note on World 1, same view for all): new test in server/tests/hunter-actions.test.js.
+  - Hunter B reports a chest piece and a quiver; hunter A's delta shows `{ chest: 'copper', quiver: 'quiver' }`, and A's `normalizePlayer` keeps it.
+  - Mutation check: without the quiver in the server's `gearAppearance` list, it fails.
+- Browser checks (dev server, armory tour, SwiftShader):
+  - darkleather, the bare ranger, the yeti cape and dragonite plate, from the back, side and front;
+  - a stowed bow crossing over the quiver; a shield on the back covering it with the fletching peeking out;
+  - the gear-screen paper doll (block body) from behind, bare and with the iron set.
+  - Running in a cape: the cape's tilt peaks at 0.014 rad with a quiver and 0.158 rad without one. No page errors.
+  - One early paper-doll capture showed no quiver; a fresh capture showed it. The first was a stale capture, not a bug.
+- Verification:
+  - `npm test` 1919/1919 passed (main's 1914 plus the 5 new tests). This includes server/tests.
+  - After the two-client test was added: server/tests/hunter-actions.test.js 6/6. The full suite was not re-run locally; CI re-runs it.
+  - CI on PR #583 (de040f19): test-and-build success (`npm test`, build); verify success (full suite, persistence tests, build).
+  - `npm run build` ok.
+  - `node server/scripts/smoke.mjs` ok: two clients, move and chat in sync, /healthz ok.
+  - Persistence is not touched, so `npm run test:persistence` was not run.
+  - Not played in-game: movement, attack, evade, quests and the village. They are unchanged; the rig change was exercised walking and shooting in the tour.
+- Deployment: PR #583 is open, not merged; waiting for the owner. After merging, World 1 needs a Render redeploy (server look whitelists). Until then, other hunters do not see the quiver.
+
 - Not merged or published yet: waiting for the owner.
 
 ## 2026-12-12 — Beta loose ends: World Map fix, first-run tutorial, runtime error reports

@@ -176,11 +176,11 @@ export function appearanceFromState(state = {}) {
 /** How a set of worn gear ids ({ weapon, armor }) looks to other hunters: set looks per slot and the held model. */
 export function gearAppearance(gearIds) {
   const armor = {};
-  for (const slot of ['helm','chest','arms','legs','boots','shield','book','neck','cape']) {
+  for (const slot of ['helm','chest','arms','legs','boots','shield','book','neck','cape','quiver']) {
     const gear = gearById(gearIds?.armor?.[slot]);
     if (gear?.type !== 'armor' || gear.slot !== slot) continue;
-    // A necklace shows as itself; other pieces show their set's look.
-    if (slot === 'neck' || slot === 'cape') armor[slot] = gear.id;
+    // A necklace, a cape or a quiver shows as itself; other pieces show their set's look.
+    if (slot === 'neck' || slot === 'cape' || slot === 'quiver') armor[slot] = gear.id;
     else if (gear.set) armor[slot] = gear.set;
   }
   const weapon = gearById(gearIds?.weapon);
