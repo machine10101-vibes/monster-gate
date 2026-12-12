@@ -3971,6 +3971,46 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Not checked by hand: quest progress and the village (not touched by this change).
 - Not merged or published yet: waiting for the owner. The branch also carries the earlier mage-hands work (ba3f3eaf), not yet on main.
 
+## 2026-12-12 — Hunter ability visuals: smoke, dust, mist, gas and debris (built on the existing effects)
+- Request: "Let's continue to work on the hunters abilities visuals making them look as exciting and realistic as possible build off of what we currently have do not remake them".
+- Engine (src/engine/vfx.js): three new layers; nothing existing removed.
+  - Soft pixel puffs (`puff`, `plume`): a lumpy pixel cloud sprite with 6-step alpha. Each puff grows, drags, curls, rises or sinks, stops at the ground, dims at night, and can start lit orange (fire smoke).
+  - Solid debris (`debris`): lit tumbling chunks that bounce up to 3 times, kick dust on a hard landing, come to rest on a face and sink away.
+  - A 3-light flash pool on medium and high quality, so one blast no longer steals the only light from another. `flash` gains a range.
+  - Dice: `plume` and `debris` use the spot's dice (`fixed`), so they are the same on every screen (feedback_online_only_same_view).
+- Skills (src/systems/skillfx.js): new helpers earthBlow, fireSmoke, coldMist, iceShards and gasCloud, called from the existing effects.
+  - Warrior: dust and earth on Shield Bash, Whirlwind, Execute, Leap (start and landing), Earthquake (shattering spikes throw chunks) and War Cry.
+  - Ranger: dirt puffs where Rain of Arrows lands; dust on Disengage; gas on Venom Burst and Blightstorm.
+  - Mage:
+    - Smoke off Flame Wave and fire blasts; charred chunks off big blasts.
+    - Mist and ice shards on Frostbolt, Ice Nova, Glacier, Blizzard and Absolute Zero.
+    - Earth and smoke on Thunderclap; void smoke on void bursts.
+  - Paladin: golden haze on Consecration; dust and chunks along Judgment and Lightbringer; a dust ring on the Divine Ascension landing; earth on hammer impacts.
+  - Projectiles: smoky ones leave a soft wake of smoke (lit for fire). The meteor trails smoke and blasts a crater of earth. Arrows, stones and mud kick dirt.
+- Tests:
+  - New: tests/skill-matter-fx.test.js (4). Every class skill draws without throwing and the same on caster and watcher (≥25 throw matter). Projectile hits are the same on two runs. A plume or debris burst is fixed by its spot.
+  - tests/enchanting.test.js and tests/mg-paladin.test.js: their vfx stand-ins gained plume, debris and puff.
+- Verification:
+  - Full suite: 1854/1854 passed.
+  - The first full run had 3 failures: those two stand-ins lacked `plume` (logged in failures.md).
+  - `npm run build`: ok.
+  - `node server/scripts/smoke.mjs`: ok.
+  - Browser check (dev server, tour hunt scene, SwiftShader), SKILLFX cast in front of the camera:
+    - Earthquake: dust ring and chunks.
+    - Fire explosion: charred chunks and smoke.
+    - Flame Wave: smoke. It was too brown and dense at first; made greyer and thinner, then re-checked.
+    - Ice Nova: mist.
+    - Blightstorm: green gas.
+    - Thunderclap: dust and chunks.
+  - Not checked: frame pacing on a real GPU. Low quality keeps 1 flash light and 55% density.
+- Not merged or published yet: waiting for the owner.
+- Follow-up in the same task: the owner said the skill elements "look like clear cylinders". Prisms (vfx.prism) are now drawn by what they are made of; timing, rise and shatter are unchanged.
+  - Rock (solid, not blue): lit, shaded block by block, craggy, with rubble round the foot. It sinks back into the ground instead of fading to glass.
+  - Ice (solid and pale blue): an opaque faceted crystal, deeper blue at the root and frosted white at the tip, with a specular glint. It also sinks.
+  - Fire and light (non-solid): a shader with soft edges, ragged flickering tongues and a hot core, in place of additive glass boxes.
+  - Browser checks, each before and after: Earthquake (stone spikes and rubble), Ice Nova (crystals), fire explosion (flame tongues), Judgment (light beam).
+  - Full suite 1854/1854 passed. `npm run build` ok.
+
 ### Shipped: instance improvement run (PR #573)
 - Merged into main as 7cdc48c1 at the owner's request ("Merge and publish").
 - GitHub Pages publish: success. "World 1 production verification" workflow: success.

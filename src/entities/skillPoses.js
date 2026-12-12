@@ -1116,26 +1116,44 @@ export function sampleCycle(pose, t, hold) {
   return { v, w, u };
 }
 
+const BODY_CHANNELS = new Set(['lean','yaw','tilt','head','headYaw','crouch','legL','legR','armL','armR','armLz','armRz','eL','eR']);
+
 export function samplePose(pose, u) {
   const keys = pose.keys;
   const out = {};
   const names = new Set();
   for (const [, k] of keys) for (const n of Object.keys(k)) names.add(n);
+  // Match velocity across consecutive body keys travelling in the same direction.
+  // Keep authored stops at reversals and leave release, aim and prop channels exact.
   for (const n of names) {
+    let prev = null, next = null;
     let a = null;
     let b = null;
     for (const key of keys) {
       if (!(n in key[1])) continue;
-      if (key[0] <= u) a = key;
-      if (key[0] >= u && !b) b = key;
+      if (key[0] <= u) { prev = a; a = key; }
+      if (key[0] >= u) {
+        if (!b) b = key;
+        else { next = key; break; }
+      }
     }
     if (!a) a = b;
     if (!b) b = a;
     if (!a) continue;
     if (a === b || b[0] === a[0]) out[n] = a[1][n];
     else {
-      const t = smooth(Math.min(1, Math.max(0, (u - a[0]) / (b[0] - a[0]))));
-      out[n] = a[1][n] + (b[1][n] - a[1][n]) * t;
+      const dt = b[0] - a[0];
+      const t = Math.min(1, Math.max(0, (u - a[0]) / dt));
+      const delta = b[1][n] - a[1][n];
+      out[n] = a[1][n] + delta * smooth(t);
+      if (pose.cycle || !delta || !BODY_CHANNELS.has(n)) continue;
+      const slope = delta / dt;
+      const incoming = prev && a[0] > prev[0] ? (a[1][n]-prev[1][n]) / (a[0]-prev[0]) : 0;
+      const outgoing = next && next[0] > b[0] ? (next[1][n]-b[1][n]) / (next[0]-b[0]) : 0;
+      // Limiting each tangent to the smaller adjacent speed prevents overshoot.
+      const m0 = slope*incoming > 0 ? Math.sign(delta)*Math.min(Math.abs(slope),Math.abs(incoming)) : 0;
+      const m1 = slope*outgoing > 0 ? Math.sign(delta)*Math.min(Math.abs(slope),Math.abs(outgoing)) : 0;
+      out[n] += dt*t*(1-t)*((1-t)*m0 - t*m1);
     }
   }
   const w = u < 0.75 ? 1 : 1 - smooth((u - 0.75) / 0.25);
