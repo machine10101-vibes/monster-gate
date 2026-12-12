@@ -36,7 +36,22 @@ function nums(obj) {
   return out;
 }
 
-/** Monotonic hunt fields the guild rollback guard compares. Position ticks are ignored. */
+function sortedMap(obj) {
+  const out = {};
+  if (!obj || typeof obj !== 'object') return out;
+  for (const k of Object.keys(obj).sort()) {
+    const v = obj[k];
+    if (v === null || v === undefined || v === 0 || v === false) continue;
+    out[k] = v && typeof v === 'object' ? JSON.stringify(v) : v;
+  }
+  return out;
+}
+
+/**
+ * The hunt fields a retry must wait for after a refused save: progression plus what the hunter owns
+ * (gold, inventory, storage and gear). Position and other pose ticks are ignored, so standing around
+ * never resends a refused hunt.
+ */
 export function huntGuardPrint(data) {
   const list = Array.isArray(data?.roster?.chars) ? data.roster.chars : [];
   const rows = list.map((c) => {
@@ -53,18 +68,32 @@ export function huntGuardPrint(data) {
       learned,
       crafted,
       portals,
+      gold: String(h.gold ?? 0),
+      goods: sortedMap(h.goods),
+      stock: sortedMap(h.stock),
+      materials: sortedMap(h.materials),
+      storage: h.storage && typeof h.storage === 'object' ? JSON.stringify(h.storage) : '',
+      armor: sortedMap(h.armor),
+      weapon: h.weapon || '',
+      upgrades: sortedMap(h.upgrades),
+      enchants: sortedMap(h.enchants),
     };
   }).sort((a, b) => String(a.id).localeCompare(String(b.id)));
   return JSON.stringify(rows);
 }
 
-export function isAccountProgressRegressed(result, localData) {
+/** The guard's exact refusal text (supabase/functions/hunter). */
+export const ACCOUNT_REGRESSED_ERROR = 'This hunt would lose progress already stored on the account.';
+
+/**
+ * True only when the guild says the hunt would lose stored progress. A plain 409 (another save landed
+ * first) is not a refusal, whatever the timestamps say: it is merged and sent again.
+ */
+export function isAccountProgressRegressed(result) {
   if (!result) return false;
-  if (result.protected === true || result.code === ACCOUNT_PROGRESS_REGRESSED) return true;
-  if (!result.conflict) return false;
-  const remoteAt = Number(result.savedAt) || 0;
-  const localAt = Number(localData?.savedAt) || 0;
-  return localAt >= remoteAt;
+  return result.protected === true
+    || result.code === ACCOUNT_PROGRESS_REGRESSED
+    || result.error === ACCOUNT_REGRESSED_ERROR;
 }
 
 export function markSaveRefused(session, data) {
@@ -95,18 +124,38 @@ export function saveStillRefused(session, data) {
   return !!refusedPrint && owner === refusedOwner && huntGuardPrint(data) === refusedPrint;
 }
 
+/** Forget the refused hunt print and the copy kept on this device (the account took a newer hunt). */
 export function resetRefusedSave(session) {
   const owner = session?.userId || session?.address || refusedOwner;
-  refusedPrint = '';
-  refusedOwner = '';
+  forgetRefusedPrint();
   if (!owner) return;
   try { localStorage.removeItem(`mg-cloud-refused:${owner}`); } catch { /* ignore */ }
+}
+
+/** Forget only the in-memory print. The refused copy stays on this device for the next sign-in. */
+export function forgetRefusedPrint() {
+  refusedPrint = '';
+  refusedOwner = '';
+}
+
+/** The hunt the account refused, kept on this device, or null. */
+export function readRefusedCopy(session) {
+  const owner = session?.userId || session?.address || '';
+  if (!owner) return null;
+  try {
+    const raw = JSON.parse(localStorage.getItem(refusedStoreKey(session)) || 'null');
+    if (!raw || typeof raw !== 'object' || !raw.data || typeof raw.data !== 'object') return null;
+    return { at: Number(raw.at) || 0, data: raw.data, code: raw.code || '', print: raw.print || '' };
+  } catch {
+    return null;
+  }
 }
 
 /** Logout may finish when the guild stored the hunt, or refused it (keep local). */
 export function logoutCloudFinished(result) {
   if (!result || result.superseded) return false;
-  if (result.conflict || result.protected || result.code === ACCOUNT_PROGRESS_REGRESSED || result.refused) return true;
+  if (result.refused || isAccountProgressRegressed(result)) return true;
+  if (result.conflict) return false;
   if (result.taken) return false;
   return !!(result.revision && !result.error);
 }
@@ -373,23 +422,26 @@ export function flushCloud({ keepalive = false } = {}) {
   pending = null;
   inFlight = Promise.resolve().then(() => pushHunt(job.session, job.data, keepalive === true)).then(result => {
     if (!result || result.error || result.conflict || !result.revision) {
+      const regressed = isAccountProgressRegressed(result);
       if (result?.conflict || result?.taken) failStreak = 0;
       else failStreak += 1;
-      if (isAccountProgressRegressed(result, job.data)) {
+      if (regressed) {
         markSaveRefused(job.session, job.data);
         acknowledge(job);
-      } else if (!result?.taken && !result?.conflict && !pending) pending = job;
+      } else if (result?.conflict) {
+        // Another save landed first. The caller merges the stored hunt and sends again.
+        acknowledge(job);
+      } else if (!result?.taken && !pending) pending = job;
       job.onDone?.({
         ...result,
         error: true,
-        protected: !!(result && isAccountProgressRegressed(result, job.data)),
-        code: result && isAccountProgressRegressed(result, job.data)
-          ? ACCOUNT_PROGRESS_REGRESSED
-          : result?.code,
+        protected: regressed,
+        code: regressed ? ACCOUNT_PROGRESS_REGRESSED : result?.code,
       });
     } else {
       failStreak = 0;
       acknowledge(job);
+      resetRefusedSave(job.session);
       import('./pendingSave.js').then(({ clearPendingIfAccepted }) => {
         clearPendingIfAccepted(job.session, job.data);
       }).catch(() => {});
