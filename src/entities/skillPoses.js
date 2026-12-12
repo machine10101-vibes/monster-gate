@@ -40,6 +40,35 @@ const SWEEP = 1.1;
 const FAN = 0.16;
 
 /*
+ * A caster's free hand (skillPoses keys read by Player.poseCastHands). Left-hand keys, the right-hand twins below
+ * are used only by a bare right hand (one holding a wand or staff keeps its grip):
+ *
+ *   oL     0..1 the hand opens (above a half, at the pose's weight, the fist is swapped for an open hand)
+ *   xL     the wrist bends back (+) or curls in (-)
+ *   tL     the forearm turns the palm down (+) or up (-), with the arm out in front
+ *   uL     the wrist tips to the thumb or the little-finger side
+ *
+ * With the arm out in front, a palm turned down and bent back faces the target with the fingers up. The hand
+ * work fades with the pose's weight as it hands back, so a hand stays open through the follow-through and closes
+ * as the arm comes back down.
+ */
+const PALM = { oL: 1, xL: 1.25, tL: 1.5, uL: 0 };
+const PALM_R = { oR: 1, xR: 1.25, tR: 1.5, uR: 0 };
+/** Cupped, palm up, holding something at the chest. */
+const CUP = { oL: 1, xL: -0.15, tL: -1.1, uL: 0 };
+/** Fingers curled like a claw. */
+const CLAW = { oL: 1, xL: -0.55, tL: 1.4, uL: 0.3 };
+/** Raised, fingers to the sky. */
+const SKY = { oL: 1, xL: 1.3, tL: 1.5, uL: 0 };
+const SKY_R = { oR: 1, xR: 1.3, tR: 1.5, uR: 0 };
+/** Arm down in front, palm pressed flat toward the ground. */
+const PRESS = { oL: 1, xL: 1.3, tL: 1.5, uL: 0 };
+const PRESS_R = { oR: 1, xR: 1.3, tR: 1.5, uR: 0 };
+/** Flung wide, fingers spread. */
+const FLARE = { oL: 1, xL: 1.2, tL: 0.2, uL: 0 };
+const FLARE_R = { oR: 1, xR: 1.2, tR: 0.2, uR: 0 };
+
+/*
  * Bow skills work the bow itself. The bow is in the right hand; the left hand draws the string. On top of the body
  * keys a bow timeline sets:
  *
@@ -356,343 +385,406 @@ export const SKILL_POSES = {
    */
   fireball: {
     dur: 0.62,
+    // The free hand cups the heat at the chest, is driven out palm-first beside the wand as the fire leaves, and
+    // stays out, fingers spread, while the body rides forward onto the front foot.
     keys: [
-      [0, { armR: -2.0, eR: 1.5, armRz: 0.15, yaw: 0.45, lean: -0.1, armL: -0.9, eL: 1.3, lv: 0.6, wp: -1.0 }],
-      [0.13, { armR: -1.6, eR: 0.04, armRz: 0, yaw: -0.3, lean: 0.24, legL: 0.4, legR: -0.4, armL: -0.6, eL: 1.0, lv: 1, wp: 0 }],
-      [0.24, { armR: -1.75, eR: 0.3, wp: -0.35, lean: 0.14 }],
-      [0.48, { armR: -1.5, eR: 0.3, yaw: -0.2, lean: 0.12, wp: -0.2, lv: 0.8 }],
-      [1, SETTLE],
+      [0, { armR: -2.0, eR: 1.5, armRz: 0.15, yaw: 0.45, lean: -0.1, crouch: 0.04, legL: 0.3, legR: -0.1, armL: -0.55, eL: 1.9, armLz: 0.35, ...CUP, lv: 0.6, wp: -1.0, head: 0.06, oR: 1, xR: -0.3, tR: -1.0 }],
+      [0.13, { armR: -1.6, eR: 0.04, armRz: 0, yaw: -0.3, lean: 0.24, crouch: 0.02, legL: 0.4, legR: -0.4, armL: -1.55, eL: 0.15, armLz: 0.15, ...PALM, lv: 1, wp: 0, head: -0.02, ...PALM_R }],
+      [0.24, { armR: -1.75, eR: 0.3, wp: -0.35, lean: 0.14, armL: -1.6, eL: 0.12, xL: 1.4 }],
+      [0.48, { armR: -1.5, eR: 0.3, yaw: -0.2, lean: 0.12, wp: -0.2, lv: 0.8, armL: -1.4, eL: 0.3, armLz: 0.1, xL: 1.1, tL: 1.4, xR: 1.1, tR: 1.4 }],
+      [1, { ...SETTLE }],
     ],
     staff: {
       dur: 0.66,
-      // Draw the staff back head-high, then sweep the head down onto the target and hold it there.
+      // Draw the staff back head-high, sweep the head down onto the target, then the second hand leaves the
+      // shaft and pushes on after the bolt, palm out.
       keys: [
-        [0, { armR: -0.95, eR: 1.15, armRz: 0.1, yaw: 0.5, lean: -0.1, legL: 0.3, legR: -0.12, lv: 1, wp: -1.35, two: 1, head: 0.02 }],
-        [0.12, { armR: -1.3, eR: 0.42, armRz: 0, yaw: -0.24, lean: 0.22, crouch: 0.05, legL: 0.5, legR: -0.5, wp: -0.45, two: 1 }],
-        [0.24, { armR: -1.22, eR: 0.55, wp: -0.58, lean: 0.14, yaw: -0.16, two: 1 }],
-        [0.5, { armR: -1.0, eR: 0.75, wp: -0.85, lean: 0.06, yaw: -0.08, legL: 0.4, legR: -0.4, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -0.95, eR: 1.15, armRz: 0.1, yaw: 0.5, lean: -0.1, legL: 0.3, legR: -0.12, lv: 1, wp: -1.35, two: 1, oL: 0, head: 0.02 }],
+        [0.12, { armR: -1.3, eR: 0.42, armRz: 0, yaw: -0.24, lean: 0.22, crouch: 0.05, legL: 0.5, legR: -0.5, wp: -0.45, two: 1, oL: 0 }],
+        [0.24, { armR: -1.22, eR: 0.55, wp: -0.58, lean: 0.14, yaw: -0.16, two: 1, oL: 0 }],
+        [0.36, { two: 0, armL: -1.6, eL: 0.12, armLz: -0.12, ...PALM, yaw: -0.24, lean: 0.18 }],
+        [0.5, { armR: -1.0, eR: 0.75, wp: -0.85, lean: 0.06, yaw: -0.08, legL: 0.4, legR: -0.4, two: 0, armL: -1.5, eL: 0.2, xL: 1.2 }],
+        [1, { ...STAFF_SETTLE }],
       ],
     },
   },
   flamewave: {
     dur: 0.72,
+    // Both hands start across the body on the wand side and fan out together, the free palm shoving the fire wide.
     keys: [
-      [0, { armR: -1.3, eR: 0.5, armRz: -0.9, armL: -1.1, eL: 1.4, yaw: -0.7, lean: 0.02, crouch: 0.06, lv: 1, wp: 0.05, wy: SWEEP }],
-      [0.3, { armR: -1.45, eR: 0.08, armRz: 0.7, yaw: 0.6, lean: 0.28, crouch: 0.12, legL: 0.5, legR: -0.45, wy: -SWEEP }],
-      [0.55, { armR: -1.3, eR: 0.2, armRz: 0.6, yaw: 0.5, lean: 0.2, crouch: 0.1, wy: -SWEEP * 0.8 }],
-      [1, SETTLE],
+      [0, { armR: -1.3, eR: 0.5, armRz: -0.9, armL: -1.2, eL: 1.0, armLz: 0.5, ...PALM, xL: 1.0, yaw: -0.7, lean: 0.02, crouch: 0.06, lv: 1, wp: 0.05, wy: SWEEP, ...PALM_R }],
+      [0.3, { armR: -1.45, eR: 0.08, armRz: 0.7, yaw: 0.6, lean: 0.28, crouch: 0.12, legL: 0.5, legR: -0.45, wy: -SWEEP, armL: -1.35, eL: 0.15, armLz: -0.7, xL: 1.35 }],
+      [0.55, { armR: -1.3, eR: 0.2, armRz: 0.6, yaw: 0.5, lean: 0.2, crouch: 0.1, wy: -SWEEP * 0.8, armL: -1.35, eL: 0.2, armLz: -0.6, xL: 1.2 }],
+      [1, { ...SETTLE, armLz: 0 }],
     ],
     staff: {
       dur: 0.8,
-      // The head sweeps low across the front at waist height, the body turning behind it.
+      // The head sweeps low across the front at waist height, the body turning behind it; the second hand comes
+      // off the shaft at the end of the sweep and carries on out, palm shoving the fire wide.
       keys: [
-        [0, { armR: -1.0, eR: 0.7, yaw: 0.8, lean: 0.05, crouch: 0.08, lv: 1, wp: -0.5, wy: SWEEP, two: 1, legL: 0.3, legR: -0.3 }],
-        [0.3, { armR: -1.15, eR: 0.45, yaw: -0.75, lean: 0.24, crouch: 0.14, wy: -SWEEP, wp: -0.3, legL: 0.5, legR: -0.48, two: 1 }],
-        [0.55, { yaw: -0.6, wy: -SWEEP * 0.8, wp: -0.5, lean: 0.18, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -1.0, eR: 0.7, yaw: 0.8, lean: 0.05, crouch: 0.08, lv: 1, wp: -0.5, wy: SWEEP, two: 1, oL: 0, legL: 0.3, legR: -0.3 }],
+        [0.3, { armR: -1.15, eR: 0.45, yaw: -0.75, lean: 0.24, crouch: 0.14, wy: -SWEEP, wp: -0.3, legL: 0.5, legR: -0.48, two: 1, oL: 0 }],
+        [0.42, { two: 0, armL: -1.45, eL: 0.15, armLz: -0.8, ...PALM, yaw: -0.68 }],
+        [0.55, { yaw: -0.6, wy: -SWEEP * 0.8, wp: -0.5, lean: 0.18, two: 0, armL: -1.35, eL: 0.2, armLz: -0.7, xL: 1.2 }],
+        [1, { ...STAFF_SETTLE, armLz: 0 }],
       ],
     },
   },
   meteor: {
     dur: 1.0,
+    // Both arms up to call the stone, the free palm open to the sky; then it is pulled down hard, palm pressing at
+    // where the stone falls, the body dropping behind it.
     keys: [
-      [0, { armR: -2.95, eR: 0.2, armL: -1.2, eL: 1.5, head: -0.45, lean: -0.22, hop: 0.06, lv: 1, wp: -1.6 }],
-      [0.38, { armR: -3.0, eR: 0.15, armRz: 0.2, head: -0.5, lean: -0.25, hop: 0.08, wp: -1.75 }],
-      [0.55, { armR: -1.35, eR: 0.06, armRz: 0, armL: -0.7, eL: 1.2, lean: 0.36, crouch: 0.14, head: 0.18, legL: 0.5, legR: -0.4, hop: 0, wp: 0.3 }],
-      [0.75, { armR: -1.3, eR: 0.1, lean: 0.3, crouch: 0.12, wp: 0.25 }],
-      [1, SETTLE],
+      [0, { armR: -2.95, eR: 0.2, armL: -2.6, eL: 0.4, armLz: -0.25, ...SKY, head: -0.45, lean: -0.22, hop: 0.06, lv: 1, wp: -1.6, ...SKY_R }],
+      [0.38, { armR: -3.0, eR: 0.15, armRz: 0.2, armL: -2.8, eL: 0.25, armLz: -0.3, xL: 1.45, head: -0.5, lean: -0.25, hop: 0.08, wp: -1.75 }],
+      [0.55, { armR: -1.35, eR: 0.06, armRz: 0, armL: -1.0, eL: 0.3, armLz: 0, ...PRESS, lean: 0.36, crouch: 0.14, head: 0.18, legL: 0.5, legR: -0.4, hop: 0, wp: 0.3, ...PRESS_R }],
+      [0.75, { armR: -1.3, eR: 0.1, lean: 0.3, crouch: 0.12, wp: 0.25, armL: -0.95, eL: 0.35 }],
+      [1, { ...SETTLE, armLz: 0 }],
     ],
     staff: {
       dur: 1.0,
-      // The staff goes up overhead to call the stone down, then the head is brought down onto where it lands.
+      // The staff goes up overhead to call the stone down and the head is brought down onto where it lands; the
+      // second hand then leaves the shaft and presses down after it.
       keys: [
-        [0, { armR: -2.3, eR: 0.55, lv: 1, wp: -1.6, two: 1, head: -0.4, lean: -0.18, hop: 0.04 }],
-        [0.38, { armR: -2.45, eR: 0.45, wp: -1.57, head: -0.48, lean: -0.22, hop: 0.06, two: 1 }],
-        [0.55, { armR: -1.25, eR: 0.45, wp: -0.62, lean: 0.3, crouch: 0.14, head: 0.15, legL: 0.5, legR: -0.45, hop: 0, two: 1 }],
-        [0.75, { armR: -1.15, eR: 0.5, wp: -0.7, lean: 0.26, crouch: 0.12, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -2.3, eR: 0.55, lv: 1, wp: -1.6, two: 1, oL: 0, head: -0.4, lean: -0.18, hop: 0.04 }],
+        [0.38, { armR: -2.45, eR: 0.45, wp: -1.57, head: -0.48, lean: -0.22, hop: 0.06, two: 1, oL: 0 }],
+        [0.55, { armR: -1.25, eR: 0.45, wp: -0.62, lean: 0.3, crouch: 0.14, head: 0.15, legL: 0.5, legR: -0.45, hop: 0, two: 1, oL: 0 }],
+        [0.66, { two: 0, armL: -0.95, eL: 0.25, armLz: -0.15, ...PRESS }],
+        [0.8, { armR: -1.15, eR: 0.5, wp: -0.7, lean: 0.26, crouch: 0.12, two: 0, armL: -0.9, eL: 0.3 }],
+        [1, { ...STAFF_SETTLE, armLz: 0 }],
       ],
     },
   },
   cataclysm: {
     dur: 1.3,
+    // The free hand opens out to the side and climbs round into the raised wand as the storm gathers, both
+    // overhead; then both drive down, palms pressing at the ground ahead.
     keys: [
-      [0, { armR: -2.8, eR: 0.3, armRz: 0.4, armL: -1.2, eL: 1.5, head: -0.35, lean: -0.15, lv: 1, wp: -1.3, wy: 0 }],
-      [0.2, { armRz: -0.4, wy: -0.5 }],
-      [0.4, { armRz: 0.4, wy: 0.5, hop: 0.1 }],
-      [0.52, { armR: -3.0, armRz: 0, eR: 0.1, armL: -2.9, eL: 0.2, wy: 0, wp: -1.7, head: -0.5, lean: -0.26 }],
-      [0.66, { armR: -1.3, eR: 0.06, armL: -1.3, eL: 0.1, wp: 0.3, lean: 0.38, crouch: 0.16, head: 0.15, legL: 0.55, legR: -0.5, hop: 0 }],
-      [0.85, { armR: -1.25, armL: -1.25, lean: 0.32, crouch: 0.14 }],
-      [1, SETTLE],
+      [0, { armR: -2.8, eR: 0.3, armRz: 0.4, armL: -1.6, eL: 0.3, armLz: -0.9, ...PALM, xL: 0.8, head: -0.35, lean: -0.15, lv: 1, wp: -1.3, wy: 0, ...SKY_R }],
+      [0.2, { armRz: -0.4, wy: -0.5, armL: -2.2, armLz: -0.4, xL: 1.1 }],
+      [0.4, { armRz: 0.4, wy: 0.5, hop: 0.1, armL: -2.6, armLz: 0.15, uL: 0.25 }],
+      [0.52, { armR: -3.0, armRz: 0, eR: 0.1, armL: -2.9, eL: 0.2, armLz: 0, ...SKY, wy: 0, wp: -1.7, head: -0.5, lean: -0.26 }],
+      [0.66, { armR: -1.3, eR: 0.06, armL: -1.2, eL: 0.1, ...PRESS, wp: 0.3, lean: 0.38, crouch: 0.16, head: 0.15, legL: 0.55, legR: -0.5, hop: 0, ...PRESS_R }],
+      [0.85, { armR: -1.25, armL: -1.15, lean: 0.32, crouch: 0.14 }],
+      [1, { ...SETTLE, armLz: 0 }],
     ],
     staff: {
       dur: 1.3,
-      // The head circles overhead gathering the storm, then is driven down at the ground ahead.
+      // The head circles overhead gathering the storm and is driven down at the ground ahead; the second hand
+      // then comes off the shaft and presses the blast into the ground.
       keys: [
-        [0, { armR: -2.4, eR: 0.5, lv: 1, wp: -1.4, wy: 0, two: 1, head: -0.3, lean: -0.15 }],
-        [0.2, { wy: -0.6, wp: -1.2, two: 1 }],
-        [0.4, { wy: 0.6, wp: -1.2, hop: 0.08, two: 1 }],
-        [0.52, { wy: 0, armR: -2.45, eR: 0.45, wp: -1.57, head: -0.45, lean: -0.22, two: 1 }],
-        [0.66, { armR: -1.25, eR: 0.45, wp: -0.62, lean: 0.34, crouch: 0.16, head: 0.15, legL: 0.55, legR: -0.5, hop: 0, two: 1 }],
-        [0.85, { armR: -1.15, eR: 0.5, wp: -0.7, lean: 0.28, crouch: 0.14, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -2.4, eR: 0.5, lv: 1, wp: -1.4, wy: 0, two: 1, oL: 0, head: -0.3, lean: -0.15 }],
+        [0.2, { wy: -0.6, wp: -1.2, two: 1, oL: 0 }],
+        [0.4, { wy: 0.6, wp: -1.2, hop: 0.08, two: 1, oL: 0 }],
+        [0.52, { wy: 0, armR: -2.45, eR: 0.45, wp: -1.57, head: -0.45, lean: -0.22, two: 1, oL: 0 }],
+        [0.66, { armR: -1.25, eR: 0.45, wp: -0.62, lean: 0.34, crouch: 0.16, head: 0.15, legL: 0.55, legR: -0.5, hop: 0, two: 1, oL: 0 }],
+        [0.7, { two: 0, armL: -1.0, eL: 0.25, armLz: -0.2, ...PRESS }],
+        [0.84, { armR: -1.15, eR: 0.5, wp: -0.7, lean: 0.28, crouch: 0.14, two: 0, armL: -0.95, eL: 0.3 }],
+        [1, { ...STAFF_SETTLE, armLz: 0 }],
       ],
     },
   },
   inferno: {
     dur: 0.95,
+    // Crouched, both palms down near the ground drawing the heat up; then thrown up and out, fingers spread wide.
     keys: [
-      [0, { crouch: 0.3, lean: 0.32, head: 0.25, armR: -0.5, eR: 0.9, armL: -0.5, eL: 0.9, legL: 0.5, legR: -0.5, lv: 1, wp: 0.6 }],
-      [0.14, { crouch: 0, lean: -0.22, head: -0.4, hop: 0.12, armR: -2.7, eR: 0.15, armRz: 0.5, armL: -2.7, eL: 0.15, armLz: -0.5, wp: -1.6 }],
-      [0.6, { lean: -0.18, head: -0.35, hop: 0, armR: -2.6, armRz: 0.6, armL: -2.6, armLz: -0.6 }],
-      [1, SETTLE],
+      [0, { crouch: 0.3, lean: 0.32, head: 0.25, armR: -0.5, eR: 0.9, armL: -0.55, eL: 0.6, armLz: -0.15, ...PRESS, legL: 0.5, legR: -0.5, lv: 1, wp: 0.6, ...PRESS_R }],
+      [0.14, { crouch: 0, lean: -0.22, head: -0.4, hop: 0.12, armR: -2.7, eR: 0.15, armRz: 0.5, armL: -2.7, eL: 0.15, armLz: -0.5, ...FLARE, wp: -1.6, ...FLARE_R }],
+      [0.6, { lean: -0.18, head: -0.35, hop: 0, armR: -2.6, armRz: 0.6, armL: -2.6, armLz: -0.6, xL: 1.3 }],
+      [1, { ...SETTLE, armRz: 0, armLz: 0 }],
     ],
     staff: {
       dur: 0.95,
+      // The staff is raised in both hands with the spring up; then the second hand comes off and is flung wide,
+      // fingers spread, as the fire stands up round the caster.
       keys: [
-        [0, { armR: -0.8, eR: 0.6, lv: 1, wp: -1.45, two: 1, crouch: 0.3, lean: 0.3, head: 0.25, legL: 0.5, legR: -0.5 }],
-        [0.14, { armR: -2.3, eR: 0.3, wp: -1.6, crouch: 0, lean: -0.2, head: -0.4, hop: 0.12, two: 1 }],
-        [0.6, { armR: -2.2, eR: 0.35, wp: -1.6, lean: -0.16, head: -0.35, hop: 0, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -0.8, eR: 0.6, lv: 1, wp: -1.45, two: 1, oL: 0, crouch: 0.3, lean: 0.3, head: 0.25, legL: 0.5, legR: -0.5 }],
+        [0.14, { armR: -2.3, eR: 0.3, wp: -1.6, crouch: 0, lean: -0.2, head: -0.4, hop: 0.12, two: 1, oL: 0 }],
+        [0.28, { two: 0, armL: -2.4, eL: 0.2, armLz: -0.65, ...FLARE }],
+        [0.6, { armR: -2.2, eR: 0.35, wp: -1.6, lean: -0.16, head: -0.35, hop: 0, two: 0, armL: -2.35, armLz: -0.7 }],
+        [1, { ...STAFF_SETTLE, armLz: 0 }],
       ],
     },
   },
   frostbolt: {
     dur: 0.62,
+    // The free hand draws the cold in at the chest, fingers curled like a claw, then flings open beside the
+    // flicking wand; the wrist snaps down after it.
     keys: [
-      [0, { armR: -1.15, armRz: -0.95, eR: 0.55, yaw: -0.6, lean: -0.04, armL: -0.9, eL: 1.3, lv: 1, wp: -0.15, wy: 0.9 }],
-      [0.13, { armR: -1.55, armRz: 0.12, eR: 0.02, yaw: 0.22, lean: 0.16, legL: 0.32, legR: -0.38, wp: 0, wy: 0 }],
-      [0.3, { armRz: 0.3, yaw: 0.3, wy: -0.2, wp: -0.15 }],
-      [0.5, { armR: -1.4, armRz: 0.2, eR: 0.25, yaw: 0.2, lean: 0.1, lv: 0.8 }],
-      [1, SETTLE],
+      [0, { armR: -1.15, armRz: -0.95, eR: 0.55, yaw: -0.6, lean: -0.04, armL: -0.9, eL: 1.5, armLz: 0.3, ...CLAW, lv: 1, wp: -0.15, wy: 0.9, oR: 1, xR: -0.5, tR: 0.6 }],
+      [0.13, { armR: -1.55, armRz: 0.12, eR: 0.02, yaw: 0.22, lean: 0.16, legL: 0.32, legR: -0.38, wp: 0, wy: 0, armL: -1.5, eL: 0.15, armLz: -0.25, ...PALM, xL: 1.35, ...PALM_R }],
+      [0.3, { armRz: 0.3, yaw: 0.3, wy: -0.2, wp: -0.15, armL: -1.5, xL: 0.4 }],
+      [0.5, { armR: -1.4, armRz: 0.2, eR: 0.25, yaw: 0.2, lean: 0.1, lv: 0.8, armL: -1.3, eL: 0.35, armLz: -0.1, xL: 0.6, tL: 1.2 }],
+      [1, { ...SETTLE, armRz: 0, armLz: 0 }],
     ],
     staff: {
       dur: 0.66,
-      // Wound across the body, the head flicks out onto the target and the frost leaves it.
+      // Wound across the body, the head flicks out onto the target and the frost leaves it; the second hand then
+      // lets go and flicks open after it.
       keys: [
-        [0, { armR: -1.05, eR: 0.95, armRz: -0.35, yaw: 0.75, lean: -0.05, lv: 1, wp: -1.1, wy: 0.9, two: 1, legL: 0.25, legR: -0.15 }],
-        [0.13, { armR: -1.28, eR: 0.45, armRz: 0, yaw: -0.28, lean: 0.2, wp: -0.45, wy: 0, legL: 0.42, legR: -0.42, two: 1 }],
-        [0.3, { yaw: -0.38, wy: -0.2, wp: -0.52, armR: -1.22, eR: 0.5, two: 1 }],
-        [0.55, { yaw: -0.2, wy: -0.1, wp: -0.85, armR: -1.0, eR: 0.7, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -1.05, eR: 0.95, armRz: -0.35, yaw: 0.75, lean: -0.05, lv: 1, wp: -1.1, wy: 0.9, two: 1, oL: 0, legL: 0.25, legR: -0.15 }],
+        [0.13, { armR: -1.28, eR: 0.45, armRz: 0, yaw: -0.28, lean: 0.2, wp: -0.45, wy: 0, legL: 0.42, legR: -0.42, two: 1, oL: 0 }],
+        [0.3, { yaw: -0.38, wy: -0.2, wp: -0.52, armR: -1.22, eR: 0.5, two: 1, oL: 0 }],
+        [0.42, { two: 0, armL: -1.5, eL: 0.15, armLz: -0.25, ...PALM, xL: 1.3 }],
+        [0.55, { yaw: -0.2, wy: -0.1, wp: -0.85, armR: -1.0, eR: 0.7, two: 0, armL: -1.35, eL: 0.3, xL: 0.7 }],
+        [1, { ...STAFF_SETTLE, armLz: 0 }],
       ],
     },
   },
   icenova: {
     dur: 0.85,
+    // Crouched with both hands crossed at the chest, then thrown wide, palms out, as the frost bursts.
     keys: [
-      [0, { crouch: 0.26, armR: -1.2, eR: 2.1, armL: -1.2, eL: 2.1, lean: 0.32, head: 0.2, lv: 1, wp: -1.2 }],
-      [0.14, { crouch: 0.04, armR: -1.95, eR: 0.08, armRz: 1.1, armL: -1.95, eL: 0.08, armLz: -1.1, lean: -0.16, head: -0.22, hop: 0.12, wp: -1.5 }],
-      [0.55, { crouch: 0.05, armR: -1.85, eR: 0.12, armRz: 1.0, armL: -1.85, eL: 0.12, armLz: -1.0, lean: -0.12, hop: 0 }],
-      [1, SETTLE],
+      [0, { crouch: 0.26, armR: -1.2, eR: 2.1, armL: -1.2, eL: 2.1, armLz: 0.2, ...CLAW, lean: 0.32, head: 0.2, lv: 1, wp: -1.2, oR: 1, xR: -0.5, tR: 1.4 }],
+      [0.14, { crouch: 0.04, armR: -1.95, eR: 0.08, armRz: 1.1, armL: -1.95, eL: 0.08, armLz: -1.1, ...PALM, xL: 1.35, lean: -0.16, head: -0.22, hop: 0.12, wp: -1.5, ...PALM_R }],
+      [0.55, { crouch: 0.05, armR: -1.85, eR: 0.12, armRz: 1.0, armL: -1.85, eL: 0.12, armLz: -1.0, xL: 1.2, lean: -0.12, hop: 0 }],
+      [1, { ...SETTLE, armRz: 0, armLz: 0 }],
     ],
     staff: {
       dur: 0.9,
-      // A turn with the staff swung round at chest height, then the foot struck into the ground to burst the frost.
+      // A turn with the staff swung round at chest height, then the foot struck into the ground to burst the
+      // frost; the second hand leaves the shaft and spreads over the ground as the frost runs out.
       keys: [
-        [0, { armR: -1.15, eR: 0.6, lv: 1, wp: -0.6, wy: 0, two: 1, armRz: 0.3, crouch: 0.12, lean: 0.1, spin: 0, legL: 0.35, legR: -0.35 }],
-        [0.3, { spin: TAU, crouch: 0.1, lean: 0.08, wp: -0.5, armR: -1.6, eR: 0.6, two: 1 }],
-        [0.44, { armR: -0.75, eR: 0.55, wp: -1.55, crouch: 0.24, lean: 0.2, spin: TAU, legL: 0.5, legR: -0.45, two: 1 }],
-        [0.7, { armR: -0.75, eR: 0.55, wp: -1.55, crouch: 0.22, lean: 0.18, spin: TAU, two: 1 }],
-        [1, { ...STAFF_SETTLE, spin: TAU }],
+        [0, { armR: -1.15, eR: 0.6, lv: 1, wp: -0.6, wy: 0, two: 1, oL: 0, armRz: 0.3, crouch: 0.12, lean: 0.1, spin: 0, legL: 0.35, legR: -0.35 }],
+        [0.3, { spin: TAU, crouch: 0.1, lean: 0.08, wp: -0.5, armR: -1.6, eR: 0.6, two: 1, oL: 0 }],
+        [0.44, { armR: -0.75, eR: 0.55, wp: -1.55, crouch: 0.24, lean: 0.2, spin: TAU, legL: 0.5, legR: -0.45, two: 1, oL: 0 }],
+        [0.56, { two: 0, armL: -0.75, eL: 0.2, armLz: -0.55, ...PRESS, spin: TAU }],
+        [0.72, { armR: -0.75, eR: 0.55, wp: -1.55, crouch: 0.22, lean: 0.18, spin: TAU, two: 0, armL: -0.7, armLz: -0.65 }],
+        [1, { ...STAFF_SETTLE, armLz: 0, spin: TAU }],
       ],
     },
   },
   absolutezero: {
     dur: 1.3,
+    // Curled in, fingers clawed at the chest; up into the air with both hands spread; down onto the ground with
+    // both palms pressed flat as the cold goes out.
     keys: [
-      [0, { crouch: 0.22, lean: 0.24, head: 0.25, armR: -1.3, eR: 2.2, armRz: -0.3, armL: -1.3, eL: 2.2, armLz: 0.3, lv: 1, wp: -1.3 }],
-      [0.14, { crouch: 0, lean: -0.24, head: -0.45, hop: 0.25, armR: -2.2, eR: 0.1, armRz: 1.2, armL: -2.2, eL: 0.1, armLz: -1.2, wp: -1.57 }],
-      [0.5, { hop: 0.3, lean: -0.26, armR: -2.3, armRz: 1.25, armL: -2.3, armLz: -1.25 }],
-      [0.68, { hop: 0, crouch: 0.28, lean: 0.28, head: 0.2, armR: -0.6, eR: 0.3, armRz: 0.5, armL: -0.6, eL: 0.3, armLz: -0.5, legL: 0.55, legR: -0.5, wp: -1.2 }],
+      [0, { crouch: 0.22, lean: 0.24, head: 0.25, armR: -1.3, eR: 2.2, armRz: -0.3, armL: -1.3, eL: 2.2, armLz: 0.3, ...CLAW, lv: 1, wp: -1.3, oR: 1, xR: -0.5, tR: 1.4 }],
+      [0.14, { crouch: 0, lean: -0.24, head: -0.45, hop: 0.25, armR: -2.2, eR: 0.1, armRz: 1.2, armL: -2.2, eL: 0.1, armLz: -1.2, ...FLARE, wp: -1.57, ...FLARE_R }],
+      [0.5, { hop: 0.3, lean: -0.26, armR: -2.3, armRz: 1.25, armL: -2.3, armLz: -1.25, xL: 1.3 }],
+      [0.68, { hop: 0, crouch: 0.28, lean: 0.28, head: 0.2, armR: -0.6, eR: 0.3, armRz: 0.5, armL: -0.6, eL: 0.25, armLz: -0.5, ...PRESS, legL: 0.55, legR: -0.5, wp: -1.2, ...PRESS_R }],
       [0.85, { crouch: 0.24, lean: 0.24 }],
-      [1, SETTLE],
+      [1, { ...SETTLE, armRz: 0, armLz: 0 }],
     ],
     staff: {
       dur: 1.3,
+      // Up into the air with the staff raised in both hands, down with the foot struck in; the second hand then
+      // leaves the shaft and presses flat on the ground beside it.
       keys: [
-        [0, { armR: -1.2, eR: 0.8, lv: 1, wp: -1.45, two: 1, crouch: 0.2, lean: 0.2, head: 0.2 }],
-        [0.14, { armR: -2.6, eR: 0.3, wp: -1.57, crouch: 0, lean: -0.22, head: -0.45, hop: 0.25, two: 1 }],
-        [0.5, { armR: -2.65, hop: 0.3, lean: -0.24, head: -0.48, two: 1 }],
-        [0.68, { hop: 0, armR: -0.85, eR: 0.5, wp: -1.5, crouch: 0.28, lean: 0.28, head: 0.2, legL: 0.55, legR: -0.5, two: 1 }],
-        [0.85, { crouch: 0.24, lean: 0.24, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -1.2, eR: 0.8, lv: 1, wp: -1.45, two: 1, oL: 0, crouch: 0.2, lean: 0.2, head: 0.2 }],
+        [0.14, { armR: -2.6, eR: 0.3, wp: -1.57, crouch: 0, lean: -0.22, head: -0.45, hop: 0.25, two: 1, oL: 0 }],
+        [0.5, { armR: -2.65, hop: 0.3, lean: -0.24, head: -0.48, two: 1, oL: 0 }],
+        [0.68, { hop: 0, armR: -0.85, eR: 0.5, wp: -1.5, crouch: 0.28, lean: 0.28, head: 0.2, legL: 0.55, legR: -0.5, two: 1, oL: 0 }],
+        [0.74, { two: 0, armL: -0.6, eL: 0.2, armLz: -0.45, ...PRESS }],
+        [0.88, { crouch: 0.24, lean: 0.24, two: 0, armL: -0.6, armLz: -0.5 }],
+        [1, { ...STAFF_SETTLE, armLz: 0 }],
       ],
     },
   },
   blizzard: {
     dur: 1.1,
+    // The wand stirs the sky overhead while the free hand, raised and open, weaves against it.
     keys: [
-      [0, { armR: -2.7, eR: 0.3, armRz: 0.4, armL: -1.1, eL: 1.5, head: -0.3, lean: -0.12, lv: 1, wp: -1.2, wy: 0.5 }],
-      [0.25, { armRz: -0.4, wy: -0.5, wp: -1.3 }],
-      [0.5, { armRz: 0.4, wy: 0.5, wp: -1.2 }],
-      [0.72, { armR: -2.2, armRz: 0, wy: 0, wp: -0.9, head: -0.15 }],
-      [1, SETTLE],
+      [0, { armR: -2.7, eR: 0.3, armRz: 0.4, armL: -2.0, eL: 0.6, armLz: -0.4, ...FLARE, xL: 1.0, head: -0.3, lean: -0.12, lv: 1, wp: -1.2, wy: 0.5, ...SKY_R }],
+      [0.25, { armRz: -0.4, wy: -0.5, wp: -1.3, armLz: -0.7, xL: 1.3, uL: 0.35, tilt: 0.05 }],
+      [0.5, { armRz: 0.4, wy: 0.5, wp: -1.2, armLz: -0.3, xL: 1.0, uL: -0.35, tilt: -0.05 }],
+      [0.72, { armR: -2.2, armRz: 0, wy: 0, wp: -0.9, head: -0.15, armL: -1.6, armLz: -0.45, uL: 0, tilt: 0 }],
+      [1, { ...SETTLE, armRz: 0, armLz: 0, tilt: 0 }],
     ],
     staff: {
       dur: 1.1,
+      // The staff head stirs the sky in both hands, then the second hand comes off and weaves against it.
       keys: [
-        [0, { armR: -1.9, eR: 0.4, lv: 1, wp: -1.0, wy: 0.5, two: 1, head: -0.3, lean: -0.12 }],
-        [0.25, { wy: -0.5, wp: -1.2, two: 1 }],
-        [0.5, { wy: 0.5, wp: -1.0, two: 1 }],
-        [0.72, { wy: 0, wp: -0.8, armR: -1.7, head: -0.15, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -1.9, eR: 0.4, lv: 1, wp: -1.0, wy: 0.5, two: 1, oL: 0, head: -0.3, lean: -0.12 }],
+        [0.25, { wy: -0.5, wp: -1.2, two: 1, oL: 0 }],
+        [0.38, { two: 0, armL: -2.2, eL: 0.45, armLz: -0.55, ...FLARE, xL: 1.15, uL: 0.35, tilt: 0.05 }],
+        [0.5, { wy: 0.5, wp: -1.0, two: 0, armLz: -0.35, uL: -0.35, tilt: -0.05 }],
+        [0.72, { wy: 0, wp: -0.8, armR: -1.7, head: -0.15, two: 0, armL: -1.6, armLz: -0.45, uL: 0, tilt: 0 }],
+        [1, { ...STAFF_SETTLE, armLz: 0, tilt: 0 }],
       ],
     },
   },
   glacier: {
     dur: 0.85,
+    // Crouched, palms flat to the ground; then lifted up and forward, palms out, raising the ice ahead.
     keys: [
-      [0, { crouch: 0.24, lean: 0.34, head: 0.2, armR: -0.5, eR: 0.3, armL: -0.5, eL: 0.3, legL: 0.5, legR: -0.5, lv: 1, wp: 0.7 }],
-      [0.15, { crouch: 0.04, lean: -0.1, head: -0.1, hop: 0.08, armR: -2.1, eR: 0.5, armL: -2.1, eL: 0.5, wp: -0.9 }],
-      [0.5, { armR: -2.0, eR: 0.55, armL: -2.0, eL: 0.55, lean: -0.06, hop: 0, wp: -1.0 }],
-      [1, SETTLE],
+      [0, { crouch: 0.24, lean: 0.34, head: 0.2, armR: -0.5, eR: 0.3, armL: -0.5, eL: 0.3, ...PRESS, legL: 0.5, legR: -0.5, lv: 1, wp: 0.7, ...PRESS_R }],
+      [0.15, { crouch: 0.04, lean: -0.1, head: -0.1, hop: 0.08, armR: -2.1, eR: 0.5, armL: -2.0, eL: 0.45, ...PALM, xL: 1.35, wp: -0.9, ...PALM_R }],
+      [0.5, { armR: -2.0, eR: 0.55, armL: -1.95, eL: 0.5, lean: -0.06, hop: 0, wp: -1.0, xL: 1.2 }],
+      [1, { ...SETTLE }],
     ],
     staff: {
       dur: 0.85,
-      // The staff lifted upright, then its foot driven into the ground to send the ice out ahead.
+      // The staff lifted upright, then its foot driven into the ground to send the ice out ahead; the second hand
+      // leaves the shaft and pushes on after the ice, palm out.
       keys: [
-        [0, { armR: -1.75, eR: 0.7, lv: 1, wp: -1.55, two: 1, armRz: 0.3, crouch: 0.04, lean: -0.06, head: 0.05, hop: 0.06 }],
-        [0.15, { armR: -0.75, eR: 0.55, wp: -1.5, crouch: 0.26, lean: 0.3, head: 0.2, legL: 0.5, legR: -0.5, hop: 0, two: 1 }],
-        [0.5, { armR: -0.8, eR: 0.55, wp: -1.45, crouch: 0.22, lean: 0.24, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -1.75, eR: 0.7, lv: 1, wp: -1.55, two: 1, oL: 0, armRz: 0.3, crouch: 0.04, lean: -0.06, head: 0.05, hop: 0.06 }],
+        [0.15, { armR: -0.75, eR: 0.55, wp: -1.5, crouch: 0.26, lean: 0.3, head: 0.2, legL: 0.5, legR: -0.5, hop: 0, two: 1, oL: 0 }],
+        [0.3, { two: 0, armL: -1.4, eL: 0.15, armLz: -0.1, ...PALM }],
+        [0.5, { armR: -0.8, eR: 0.55, wp: -1.45, crouch: 0.22, lean: 0.24, two: 0, armL: -1.35, eL: 0.2, xL: 1.2 }],
+        [1, { ...STAFF_SETTLE, armLz: 0 }],
       ],
     },
   },
   spark: {
     dur: 0.5,
+    // A quick snap: the free hand flicks open from the chest as the spark leaves, then drops.
     keys: [
-      [0, { armR: -1.25, eR: 1.3, yaw: 0.3, armL: -0.8, eL: 1.3, lv: 1, wp: -0.7 }],
-      [0.12, { armR: -1.6, eR: 0.04, yaw: -0.22, lean: 0.12, wp: 0 }],
-      [0.4, { armR: -1.55, eR: 0.15, yaw: -0.18, lean: 0.1, wp: -0.2 }],
-      [1, SETTLE],
+      [0, { armR: -1.25, eR: 1.3, yaw: 0.3, armL: -0.9, eL: 1.4, armLz: 0.2, ...CLAW, lv: 1, wp: -0.7, oR: 1, xR: -0.5, tR: 1.2 }],
+      [0.12, { armR: -1.6, eR: 0.04, yaw: -0.22, lean: 0.12, wp: 0, armL: -1.4, eL: 0.45, armLz: 0, ...PALM, xL: 1.1, ...PALM_R }],
+      [0.4, { armR: -1.55, eR: 0.15, yaw: -0.18, lean: 0.1, wp: -0.2, armL: -1.15, eL: 0.55, xL: 0.6, tL: 1.2 }],
+      [1, { ...SETTLE, armLz: 0 }],
     ],
     staff: {
       dur: 0.46,
-      // A short flick of the head onto the target.
+      // A short flick of the head onto the target; the second hand lets go and flicks after it.
       keys: [
-        [0, { armR: -0.95, eR: 1.05, lv: 1, wp: -1.05, two: 1, yaw: 0.2 }],
-        [0.13, { armR: -1.25, eR: 0.5, wp: -0.45, lean: 0.1, yaw: -0.14, two: 1 }],
-        [0.3, { armR: -1.15, eR: 0.6, wp: -0.6, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -0.95, eR: 1.05, lv: 1, wp: -1.05, two: 1, oL: 0, yaw: 0.2 }],
+        [0.13, { armR: -1.25, eR: 0.5, wp: -0.45, lean: 0.1, yaw: -0.14, two: 1, oL: 0 }],
+        [0.36, { armR: -1.15, eR: 0.6, wp: -0.6, two: 1, oL: 0 }],
+        [0.54, { two: 0, armL: -1.35, eL: 0.45, armLz: -0.1, ...PALM, xL: 1.1 }],
+        [1, { ...STAFF_SETTLE, armLz: 0 }],
       ],
     },
   },
   arcanemissiles: {
     dur: 0.75,
+    // The wand flicks once for each missile; the free hand, held out open beside it, beats time with it, the
+    // wrist snapping forward with each one.
     keys: [
-      [0, { armR: -1.3, eR: 1.3, armL: -0.9, eL: 1.3, yaw: 0.2, lv: 1, wp: -0.6, wy: 0.2 }],
-      [0.09, { armR: -1.6, eR: 0.05, wp: 0, wy: FAN, lean: 0.1, yaw: -0.1 }],
-      [0.165, { armR: -1.4, eR: 0.9, wp: -0.4 }],
-      [0.24, { armR: -1.6, eR: 0.05, wp: 0, wy: -FAN, lean: 0.12 }],
-      [0.315, { armR: -1.4, eR: 0.9, wp: -0.4 }],
-      [0.39, { armR: -1.62, eR: 0.02, wp: 0, wy: 0, lean: 0.16, legL: 0.35, legR: -0.35 }],
-      [0.55, { armR: -1.7, eR: 0.3, wp: -0.4, lean: 0.08 }],
-      [1, SETTLE],
+      [0, { armR: -1.3, eR: 1.3, armL: -1.1, eL: 1.1, armLz: 0.15, ...PALM, xL: 0.5, yaw: 0.2, lv: 1, wp: -0.6, wy: 0.2, oR: 1, xR: 0.5, tR: 1.5 }],
+      [0.09, { armR: -1.6, eR: 0.05, wp: 0, wy: FAN, lean: 0.1, yaw: -0.1, armL: -1.5, eL: 0.2, xL: 1.35, uL: 0.2, xR: 1.35 }],
+      [0.165, { armR: -1.4, eR: 0.9, wp: -0.4, armL: -1.4, eL: 0.4, xL: 0.6, xR: 0.6 }],
+      [0.24, { armR: -1.6, eR: 0.05, wp: 0, wy: -FAN, lean: 0.12, armL: -1.5, eL: 0.2, xL: 1.35, uL: -0.2, xR: 1.35 }],
+      [0.315, { armR: -1.4, eR: 0.9, wp: -0.4, armL: -1.4, eL: 0.4, xL: 0.6, xR: 0.6 }],
+      [0.39, { armR: -1.62, eR: 0.02, wp: 0, wy: 0, lean: 0.16, legL: 0.35, legR: -0.35, armL: -1.6, eL: 0.1, xL: 1.4, uL: 0, xR: 1.4 }],
+      [0.55, { armR: -1.7, eR: 0.3, wp: -0.4, lean: 0.08, armL: -1.35, eL: 0.35, xL: 0.9, xR: 0.9 }],
+      [1, { ...SETTLE, armLz: 0 }],
     ],
     staff: {
       dur: 0.75,
-      // The head flicks onto the target once for each missile, fanning a little, the last one leaning in.
+      // The head flicks onto the target once for each missile, fanning a little, the last one leaning in; the
+      // second hand then comes off the shaft and sends the last one on, palm out.
       keys: [
-        [0, { armR: -1.0, eR: 1.0, lv: 1, wp: -0.95, two: 1, wy: 0.2, yaw: 0.2 }],
-        [0.09, { armR: -1.28, eR: 0.48, wp: -0.45, wy: FAN, lean: 0.12, yaw: -0.1, two: 1 }],
-        [0.165, { armR: -1.12, eR: 0.7, wp: -0.75, two: 1 }],
-        [0.24, { armR: -1.28, eR: 0.48, wp: -0.45, wy: -FAN, lean: 0.14, two: 1 }],
-        [0.315, { armR: -1.12, eR: 0.7, wp: -0.75, two: 1 }],
-        [0.39, { armR: -1.32, eR: 0.42, wp: -0.42, wy: 0, lean: 0.2, legL: 0.45, legR: -0.45, two: 1 }],
-        [0.55, { armR: -1.15, eR: 0.6, wp: -0.65, lean: 0.1, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -1.0, eR: 1.0, lv: 1, wp: -0.95, two: 1, oL: 0, wy: 0.2, yaw: 0.2 }],
+        [0.09, { armR: -1.28, eR: 0.48, wp: -0.45, wy: FAN, lean: 0.12, yaw: -0.1, two: 1, oL: 0 }],
+        [0.165, { armR: -1.12, eR: 0.7, wp: -0.75, two: 1, oL: 0 }],
+        [0.24, { armR: -1.28, eR: 0.48, wp: -0.45, wy: -FAN, lean: 0.14, two: 1, oL: 0 }],
+        [0.315, { armR: -1.12, eR: 0.7, wp: -0.75, two: 1, oL: 0 }],
+        [0.39, { armR: -1.32, eR: 0.42, wp: -0.42, wy: 0, lean: 0.2, legL: 0.45, legR: -0.45, two: 1, oL: 0 }],
+        [0.5, { two: 0, armL: -1.6, eL: 0.12, armLz: -0.1, ...PALM, xL: 1.35 }],
+        [0.62, { armR: -1.15, eR: 0.6, wp: -0.65, lean: 0.1, two: 0, armL: -1.4, eL: 0.3, xL: 1.0 }],
+        [1, { ...STAFF_SETTLE, armLz: 0 }],
       ],
     },
   },
   chainlightning: {
     dur: 0.8,
+    // The wand held on the line and dragged across the targets; the free hand, clawed and crackling, drags with it.
     keys: [
-      [0, { armR: -1.62, eR: 0.06, armL: -0.9, eL: 1.3, yaw: 0.62, lean: 0.12, legL: 0.4, legR: -0.3, lv: 1, wp: 0, wy: 0.5 }],
-      [0.45, { armR: -1.62, eR: 0.06, yaw: -0.52, lean: 0.16, legL: 0.4, legR: -0.3, wy: -0.5 }],
-      [0.65, { armR: -1.55, eR: 0.12, yaw: -0.45, lean: 0.12, wy: -0.4 }],
-      [1, SETTLE],
+      [0, { armR: -1.62, eR: 0.06, armL: -1.2, eL: 0.6, armLz: 0.35, ...CLAW, yaw: 0.62, lean: 0.12, legL: 0.4, legR: -0.3, lv: 1, wp: 0, wy: 0.5, oR: 1, xR: -0.5, tR: 1.4 }],
+      [0.2, { uL: -0.25, xL: -0.35 }],
+      [0.45, { armR: -1.62, eR: 0.06, yaw: -0.52, lean: 0.16, legL: 0.4, legR: -0.3, wy: -0.5, armL: -1.5, eL: 0.2, armLz: -0.3, uL: 0.3, xL: -0.6 }],
+      [0.65, { armR: -1.55, eR: 0.12, yaw: -0.45, lean: 0.12, wy: -0.4, armL: -1.45, eL: 0.25, armLz: -0.25, uL: -0.15 }],
+      [1, { ...SETTLE, armLz: 0 }],
     ],
     staff: {
       dur: 0.8,
-      // The head held on the line and dragged across the targets as the lightning jumps between them.
+      // The head held on the line and dragged across the targets as the lightning jumps between them; the second
+      // hand then comes off the shaft, fingers clawed, and drags the last arc on.
       keys: [
-        [0, { armR: -1.28, eR: 0.48, lv: 1, wp: -0.45, wy: 0.55, two: 1, yaw: 0.4, lean: 0.14, legL: 0.4, legR: -0.4, crouch: 0.06 }],
-        [0.45, { wy: -0.5, yaw: -0.4, lean: 0.18, two: 1 }],
-        [0.65, { wy: -0.4, armR: -1.15, eR: 0.6, wp: -0.7, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -1.28, eR: 0.48, lv: 1, wp: -0.45, wy: 0.55, two: 1, oL: 0, yaw: 0.4, lean: 0.14, legL: 0.4, legR: -0.4, crouch: 0.06 }],
+        [0.45, { wy: -0.5, yaw: -0.4, lean: 0.18, two: 1, oL: 0 }],
+        [0.55, { two: 0, armL: -1.5, eL: 0.2, armLz: -0.3, ...CLAW, uL: 0.3 }],
+        [0.68, { wy: -0.4, armR: -1.15, eR: 0.6, wp: -0.7, two: 0, armL: -1.45, eL: 0.25, armLz: -0.35, uL: -0.2 }],
+        [1, { ...STAFF_SETTLE, armLz: 0 }],
       ],
     },
   },
   stormcall: {
     dur: 0.85,
+    // The wand thrust at the sky to call the storm; the free hand presses down at the ground beside the hip,
+    // palm flat, earthing it.
     keys: [
-      [0, { armR: -1.4, eR: 1.4, armL: -0.6, eL: 0.8, crouch: 0.1, lv: 1, wp: -1.2 }],
-      [0.12, { armR: -3.0, eR: 0.05, armL: -0.5, eL: 0.3, armLz: -0.6, head: -0.45, lean: -0.2, hop: 0.06, crouch: 0, wp: -1.57 }],
-      [0.6, { armR: -2.95, eR: 0.08, head: -0.4, lean: -0.18, hop: 0 }],
-      [1, SETTLE],
+      [0, { armR: -1.4, eR: 1.4, armL: -0.6, eL: 0.8, ...CLAW, crouch: 0.1, lv: 1, wp: -1.2, oR: 1, xR: -0.5, tR: 1.4 }],
+      [0.12, { armR: -3.0, eR: 0.05, armL: -0.5, eL: 0.3, armLz: -0.6, ...PRESS, head: -0.45, lean: -0.2, hop: 0.06, crouch: 0, wp: -1.57, ...SKY_R }],
+      [0.6, { armR: -2.95, eR: 0.08, head: -0.4, lean: -0.18, hop: 0, armL: -0.45, armLz: -0.65 }],
+      [1, { ...SETTLE, armLz: 0 }],
     ],
     staff: {
       dur: 0.85,
+      // The staff thrust at the sky in both hands; then the second hand comes off and rises open beside it.
       keys: [
-        [0, { armR: -1.2, eR: 0.9, lv: 1, wp: -1.3, two: 1, crouch: 0.1 }],
-        [0.12, { armR: -2.5, eR: 0.25, wp: -1.57, head: -0.45, lean: -0.2, hop: 0.06, crouch: 0, two: 1 }],
-        [0.6, { armR: -2.45, eR: 0.3, head: -0.4, lean: -0.18, hop: 0, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -1.2, eR: 0.9, lv: 1, wp: -1.3, two: 1, oL: 0, crouch: 0.1 }],
+        [0.12, { armR: -2.5, eR: 0.25, wp: -1.57, head: -0.45, lean: -0.2, hop: 0.06, crouch: 0, two: 1, oL: 0 }],
+        [0.26, { two: 1, oL: 0 }],
+        [0.4, { two: 0, armL: -2.7, eL: 0.3, armLz: -0.4, ...SKY }],
+        [0.6, { armR: -2.45, eR: 0.3, head: -0.4, lean: -0.18, hop: 0, two: 0, armL: -2.65, armLz: -0.45 }],
+        [1, { ...STAFF_SETTLE, armLz: 0 }],
       ],
     },
   },
   tempest: {
     dur: 1.15,
+    // Both hands raised, fingers to the sky, through the turn; arms flung out with it; down with both palms
+    // pressed to the ground as the storm comes down.
     keys: [
-      [0, { armR: -3.0, eR: 0.05, armL: -3.0, eL: 0.05, head: -0.4, lean: -0.18, hop: 0.1, spin: 0, lv: 1, wp: -1.57 }],
-      [0.45, { spin: TAU, hop: 0.3, armRz: 0.5, armLz: -0.5 }],
-      [0.6, { spin: TAU, hop: 0, armR: -0.6, eR: 0.3, armRz: 0.4, armL: -0.6, eL: 0.3, armLz: -0.4, crouch: 0.26, lean: 0.26, head: 0.15, legL: 0.55, legR: -0.5, wp: -1.2 }],
+      [0, { armR: -3.0, eR: 0.05, armL: -3.0, eL: 0.05, ...SKY, head: -0.4, lean: -0.18, hop: 0.1, spin: 0, lv: 1, wp: -1.57, ...SKY_R }],
+      [0.45, { spin: TAU, hop: 0.3, armRz: 0.5, armLz: -0.5, ...FLARE }],
+      [0.6, { spin: TAU, hop: 0, armR: -0.6, eR: 0.3, armRz: 0.4, armL: -0.6, eL: 0.3, armLz: -0.4, ...PRESS, crouch: 0.26, lean: 0.26, head: 0.15, legL: 0.55, legR: -0.5, wp: -1.2, ...PRESS_R }],
       [0.82, { spin: TAU, crouch: 0.22, lean: 0.22 }],
-      [1, { ...SETTLE, spin: TAU }],
+      [1, { ...SETTLE, spin: TAU, armRz: 0, armLz: 0 }],
     ],
     staff: {
       dur: 1.15,
+      // Up and round with the staff in both hands and the foot struck down; the second hand then leaves the
+      // shaft and presses flat on the ground beside it.
       keys: [
-        [0, { armR: -2.5, eR: 0.25, lv: 1, wp: -1.57, two: 1, head: -0.4, lean: -0.18, hop: 0.1, spin: 0 }],
-        [0.45, { spin: TAU, hop: 0.3, armR: -2.6, two: 1 }],
-        [0.6, { spin: TAU, hop: 0, armR: -0.9, eR: 0.5, wp: -1.5, crouch: 0.26, lean: 0.26, head: 0.15, legL: 0.55, legR: -0.5, two: 1 }],
-        [0.82, { spin: TAU, crouch: 0.22, lean: 0.22, two: 1 }],
-        [1, { ...STAFF_SETTLE, spin: TAU }],
+        [0, { armR: -2.5, eR: 0.25, lv: 1, wp: -1.57, two: 1, oL: 0, head: -0.4, lean: -0.18, hop: 0.1, spin: 0 }],
+        [0.45, { spin: TAU, hop: 0.3, armR: -2.6, two: 1, oL: 0 }],
+        [0.6, { spin: TAU, hop: 0, armR: -0.9, eR: 0.5, wp: -1.5, crouch: 0.26, lean: 0.26, head: 0.15, legL: 0.55, legR: -0.5, two: 1, oL: 0 }],
+        [0.7, { spin: TAU, two: 0, armL: -0.6, eL: 0.2, armLz: -0.45, ...PRESS }],
+        [0.84, { spin: TAU, crouch: 0.22, lean: 0.22, two: 0, armL: -0.6, armLz: -0.5 }],
+        [1, { ...STAFF_SETTLE, armLz: 0, spin: TAU }],
       ],
     },
   },
   thunderclap: {
     dur: 0.85,
+    // Both hands high and open, palms facing; then brought down together and struck flat on the ground.
     keys: [
-      [0, { armR: -2.85, eR: 0.5, armRz: -0.25, armL: -2.85, eL: 0.5, armLz: 0.25, head: -0.35, lean: -0.15, hop: 0.1, lv: 1, wp: -1.5 }],
-      [0.13, { armR: -0.55, eR: 0.15, armL: -0.55, eL: 0.15, crouch: 0.26, lean: 0.34, legL: -0.6, legR: 0.55, head: 0.25, hop: 0, wp: 0.9 }],
+      [0, { armR: -2.85, eR: 0.5, armRz: -0.25, armL: -2.85, eL: 0.5, armLz: 0.25, oL: 1, xL: 0.2, tL: 0, head: -0.35, lean: -0.15, hop: 0.1, lv: 1, wp: -1.5, oR: 1, xR: 0.2, tR: 0 }],
+      [0.13, { armR: -0.55, eR: 0.15, armL: -0.55, eL: 0.15, armLz: 0, ...PRESS, crouch: 0.26, lean: 0.34, legL: -0.6, legR: 0.55, head: 0.25, hop: 0, wp: 0.9, ...PRESS_R }],
       [0.5, { armR: -0.5, eR: 0.2, armL: -0.5, eL: 0.2, crouch: 0.24, lean: 0.3, legL: -0.58, legR: 0.52 }],
-      [1, SETTLE],
+      [1, { ...SETTLE, armRz: 0, armLz: 0 }],
     ],
     staff: {
       dur: 0.85,
+      // Up off the ground with the staff high, down onto it with the foot struck in; the second hand then leaves
+      // the shaft and presses flat on the ground beside it.
       keys: [
-        [0, { armR: -2.4, eR: 0.4, lv: 1, wp: -1.5, two: 1, armRz: 0.3, hop: 0.22, head: -0.3, lean: -0.14, legL: -0.3, legR: 0.3 }],
-        [0.14, { armR: -0.8, eR: 0.5, wp: -1.5, hop: 0, crouch: 0.28, lean: 0.3, legL: 0.6, legR: -0.55, head: 0.2, two: 1 }],
-        [0.5, { armR: -0.8, eR: 0.5, crouch: 0.25, lean: 0.27, two: 1 }],
-        [1, STAFF_SETTLE],
+        [0, { armR: -2.4, eR: 0.4, lv: 1, wp: -1.5, two: 1, oL: 0, armRz: 0.3, hop: 0.22, head: -0.3, lean: -0.14, legL: -0.3, legR: 0.3 }],
+        [0.14, { armR: -0.8, eR: 0.5, wp: -1.5, hop: 0, crouch: 0.28, lean: 0.3, legL: 0.6, legR: -0.55, head: 0.2, two: 1, oL: 0 }],
+        [0.28, { two: 0, armL: -0.55, eL: 0.2, armLz: -0.4, ...PRESS }],
+        [0.5, { armR: -0.8, eR: 0.5, crouch: 0.25, lean: 0.27, two: 0, armL: -0.55, armLz: -0.45 }],
+        [1, { ...STAFF_SETTLE, armLz: 0 }],
       ],
     },
   },
   blink: {
     dur: 0.5,
+    // Down and gathered, the hands swept back open behind the hips; up again as the caster reappears, the hands
+    // drifting forward.
     keys: [
-      [0, { crouch: 0.3, lean: 0.36, head: 0.2, armR: 0.5, eR: 0.3, armL: 0.5, eL: 0.3, legL: 0.5, legR: -0.5, lv: 1, wp: -0.6 }],
-      [0.35, { crouch: 0.05, lean: 0.02, head: 0, armR: -0.5, eR: 0.5, armL: -0.3, eL: 0.4, wp: -1.0 }],
-      [1, SETTLE],
+      [0, { crouch: 0.3, lean: 0.36, head: 0.2, armR: 0.5, eR: 0.3, armL: 0.5, eL: 0.3, oL: 1, xL: -0.65, tL: 0, lv: 1, wp: -0.6, oR: 1, xR: -0.65, tR: 0 }],
+      [0.35, { crouch: 0.05, lean: 0.02, head: 0, armR: -0.5, eR: 0.5, armL: -0.3, eL: 0.4, xL: 0.5, tL: 0.5, wp: -1.0, xR: 0.5, tR: 0.5 }],
+      [1, { ...SETTLE }],
     ],
     staff: {
       dur: 0.5,
       keys: [
-        [0, { crouch: 0.3, lean: 0.35, armR: -0.6, eR: 1.1, lv: 1, wp: -0.9, two: 1, legL: 0.5, legR: -0.5, head: 0.2 }],
-        [0.35, { crouch: 0.05, lean: 0.02, wp: -1.3, head: 0, two: 1 }],
+        [0, { crouch: 0.3, lean: 0.35, armR: -0.6, eR: 1.1, lv: 1, wp: -0.9, two: 1, oL: 0, legL: 0.5, legR: -0.5, head: 0.2 }],
+        [0.35, { crouch: 0.05, lean: 0.02, wp: -1.3, head: 0, two: 1, oL: 0 }],
         [1, STAFF_SETTLE],
       ],
     },

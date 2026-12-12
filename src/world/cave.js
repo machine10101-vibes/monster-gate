@@ -3,12 +3,13 @@ import { TILE } from '../engine/materials.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { CAVE_MOUTH, CAVE_OUTSIDE } from './southford.js';
 import { placeRuneGate } from './runeGate.js';
+import { DARKSYCLE_DEN, darksycleGuardPosts, inDarksycleHall } from '../data/darksycleDen.js';
 
-const CW = 40;
-const CD = 32;
-const OX = 800;
-const OZ = 800;
-const FLOOR = 2;
+const CW = DARKSYCLE_DEN.w;
+const CD = DARKSYCLE_DEN.d;
+const OX = DARKSYCLE_DEN.ox;
+const OZ = DARKSYCLE_DEN.oz;
+const FLOOR = DARKSYCLE_DEN.floor;
 /** Just over the hunter's head. The play camera sits above this, so the walls read as walls without covering the character. */
 const WALL = 4.5;
 /**
@@ -16,9 +17,7 @@ const WALL = 4.5;
  * (9.2 wide, x 815.4 to 824.6), so its walls meet the gate's ends. It used to be three cells wider, and
  * invisible circles closed the open floor on either side of the gate.
  */
-const HALL_X0 = 15;
-const HALL_X1 = 24;
-const inHall = (lx, lz) => lx >= HALL_X0 && lx <= HALL_X1 && lz >= 20;
+const inHall = inDarksycleHall;
 
 /**
  * The Darksycle den. A small map of its own, placed far from Oakhollow so it
@@ -37,11 +36,11 @@ export function buildCave(world) {
       const i = z * CW + x;
       const edge = x < 3 || z < 3 || x >= CW - 3 || z >= CD - 3;
       const hall = inHall(x, z);
-      const nest = Math.hypot(x - 20, z - 10) < 4.2;
+      const nest = Math.hypot(x - DARKSYCLE_DEN.nest.x, z - DARKSYCLE_DEN.nest.z) < DARKSYCLE_DEN.nest.r;
       const bump = ((x * 17 + z * 31) % 5) * 0.12;
       let h = FLOOR;
       if (edge && !hall) h = WALL + bump;
-      else if (nest) h = 3;
+      else if (nest) h = DARKSYCLE_DEN.nest.h;
       H[i] = h;
       const wall = h > FLOOR + 1.2;
       top[i] = wall ? TILE.STONE : TILE.DARK_STONE;
@@ -129,7 +128,7 @@ export function buildCave(world) {
     kind: 'darksycle',
     name: 'Darksycle Den',
     banner: ['Dragon Cave', 'Darksycle Den'],
-    enterNote: 'The Darksycle Dragon lairs here. Walk back out to leave.',
+    enterNote: 'The Darksycle Dragon lairs here, and its brood of wraiths and void slimes haunts the walls. Walk back out to leave.',
     group,
     origin: { x: OX, z: OZ },
     w: CW,
@@ -319,10 +318,13 @@ function serverRuns(game) {
   return game.mmo?.ws?.readyState === 1 && game.mmo.you?.guest === false;
 }
 
-/** The monster posts of a den: what stands where. The Darksycle den has one; the gate dens many. */
+/** The monster posts of a den: what stands where. The Darksycle den holds its dragon and the dragon's brood. */
 function denPosts(den) {
   if (den.posts) return den.posts;
-  return [{ type: 'darksycledragon', x: den.nest.x, z: den.nest.z, delay: 40 }];
+  return [
+    { type: 'darksycledragon', x: den.nest.x, z: den.nest.z, delay: 40 },
+    ...darksycleGuardPosts().map(([type, x, z]) => ({ type, x, z, delay: 25 })),
+  ];
 }
 
 /**
@@ -356,7 +358,7 @@ function stockDen(game, den) {
 function denMonster(game, den, i) {
   const key = `${den.kind}:${i}`;
   return game.monsters.find((m) => m.denPost === key && !m.remove && !m.dead)
-    || (den.kind === 'darksycle' && game.monsters.find((m) => m.type === 'darksycledragon' && m.realm === 'cave' && !m.remove && !m.dead));
+    || (den.kind === 'darksycle' && i === 0 && game.monsters.find((m) => m.type === 'darksycledragon' && m.realm === 'cave' && !m.remove && !m.dead));
 }
 
 /** The den keeps its monsters while the hunter is in it (twice a second is plenty). */

@@ -156,7 +156,7 @@ import { clearSession, inKleverHandoff, isMobile, launchKleverApp, markPrompt, p
 import { completeKleverHandoff, loginWithKlever, pollKleverHandoff, startKleverHandoff } from './wallet/link.js';
 import { UNLINKED_CODE, UNLINKED_HINT } from '../supabase/functions/_shared/linkAuth.js';
 import { installMockWallet } from './wallet/mock.js';
-import { clearCloudToken, flushCloud, logoutCloudFinished, resetRefusedSave, SAVE_REFUSED_MSG, SAVE_REGRESSED_MSG, schedulePush, syncHunt } from './wallet/cloud.js';
+import { clearCloudToken, flushCloud, forgetRefusedPrint, huntGuardPrint, isAccountProgressRegressed, logoutCloudFinished, markSaveRefused, readRefusedCopy, resetRefusedSave, SAVE_REFUSED_MSG, SAVE_REGRESSED_MSG, schedulePush, syncHunt } from './wallet/cloud.js';
 import { writePendingSave } from './wallet/pendingSave.js';
 import { clamp, lerp } from './engine/voxel.js';
 import { monsterAudible, shakeFalloff } from './engine/shakeFalloff.js';
@@ -192,6 +192,9 @@ const FAINT_FALL_MAX_MS = 4000;
 const FAINT_COUNTDOWN_S = 10;
 const CLOUD_AUTOSAVE_MS = 30000;
 const CLOUD_PUSH_MIN_MS = 30000;
+/** A plain 409 (another save landed first) is merged and resent this many times before giving up. */
+const CLOUD_CONFLICT_RETRIES = 2;
+const LEAVE_UNSAVED_MSG = 'Your latest progress is not saved to your account. It stays on this device and is offered back when you sign in here again. Press Log out anyway to leave.';
 const DEVICE_CHECK_MS = 60000;
 /** Bodies stay this long, up to this many at once, and can be looted from this close. */
 const BODY_TTL_MS = 300000;
@@ -899,18 +902,29 @@ class Game {
       this.dropExpiredAccount();
       return;
     }
+    // A newer snapshot replaced this one in the queue and reports for itself.
+    if (result.superseded) return;
     if (result.conflict) {
-      const regressed = result.protected || result.code === 'account_progress_regressed';
-      this.cloudReachable = !regressed;
+      const regressed = isAccountProgressRegressed(result);
       if (regressed) {
-        // Keep sending later if XP/kills/rank actually change. Do not retry the same payload.
+        // Keep sending later once the hunt actually changes. Do not retry the same payload.
+        this.cloudReachable = false;
         this.cloudConflict = false;
         if (!result.refused && !this.saveRegressedTold) {
           this.saveRegressedTold = true;
           this.hud?.toast(SAVE_REGRESSED_MSG, 6200);
         }
+      } else if ((Number(result.conflictRetry) || 0) < CLOUD_CONFLICT_RETRIES && this.roster && this.wallet === session) {
+        // Another save landed first (another tab, device or World 1). Fold it in and send again.
+        const tries = (Number(result.conflictRetry) || 0) + 1;
+        this.mergeStoredHunt(result.progress);
+        schedulePush(session, this.roster.data, (next) => this.onPushed({ ...next, conflictRetry: tries }, session));
+        flushCloud();
+        return;
       } else {
+        this.cloudReachable = false;
         this.cloudConflict = true;
+        if (this.roster) markSaveRefused(session, this.roster.data);
         this.hud?.toast(SAVE_REFUSED_MSG, 5200);
       }
       this.paintCloudStatus();
@@ -941,6 +955,58 @@ class Game {
       }
     }
     this.paintCloudStatus();
+  }
+
+  /**
+   * A plain 409: the account holds a save this device has not seen. Each character keeps its newer
+   * hunt, then the roster is stamped now so the merged hunt can be sent again.
+   */
+  mergeStoredHunt(stored) {
+    if (!this.roster) return;
+    if (stored && typeof stored === 'object' && this.roster.mergeFrom) {
+      const outcome = this.roster.mergeFrom(stored);
+      const activeReplaced = !!(this.character && outcome.replacedIds?.includes(this.character.id));
+      if (activeReplaced && this.started) this.adoptActiveHunt();
+      else if (this.charSelect?.active) this.charSelect.refresh();
+    }
+    this.roster.touch(Date.now());
+    this.roster.save();
+  }
+
+  /**
+   * The account refused a hunt from this device earlier and the copy was kept here. Offer it once
+   * after sign-in. Loading it puts it back on this device (the account guard may still refuse it);
+   * declining drops the device copy and keeps the account's hunt.
+   */
+  offerRefusedCopy(session, copy) {
+    if (!copy?.data || !this.roster || this.wallet !== session) return;
+    // The roster on this device already is that hunt: nothing to offer. The copy stays as the refusal mark.
+    if (copy.print && huntGuardPrint(this.roster.data) === copy.print) return;
+    const when = copy.at ? new Date(copy.at).toLocaleString() : 'earlier';
+    const ask = 'This device kept a hunt that your account refused to save (' + when + ').\n\n'
+      + 'OK: load the hunt kept on this device.\n'
+      + 'Cancel: keep the hunt saved to your account and delete the device copy.';
+    let load = null;
+    try {
+      if (typeof window !== 'undefined' && typeof window.confirm === 'function') load = !!window.confirm(ask);
+    } catch { load = null; }
+    // No dialog here: keep the copy for the next sign-in rather than decide for the player.
+    if (load === null) return;
+    if (!load) {
+      resetRefusedSave(session);
+      return;
+    }
+    // Stamp the kept hunts now, so merging with the account's copy does not swap them straight back.
+    const now = Date.now();
+    const data = JSON.parse(JSON.stringify(copy.data));
+    data.savedAt = now;
+    for (const c of Array.isArray(data.roster?.chars) ? data.roster.chars : []) {
+      if (c?.hunt && typeof c.hunt === 'object') c.hunt.savedAt = now;
+    }
+    this.roster.loadRaw(data);
+    this.roster.save();
+    if (this.charSelect?.active) this.charSelect.refresh();
+    this.hud?.toast('Loaded the hunt kept on this device. It is not saved to your account yet.', 6200);
   }
 
   cloudStatusText() {
@@ -1158,7 +1224,10 @@ class Game {
     this.wallet = session;
     this.cloudConflict = false;
     this.saveRegressedTold = false;
-    resetRefusedSave(session);
+    this.leaveUnsavedArmed = null;
+    // A hunt the account refused stays on this device until the player chooses (offered after sync).
+    forgetRefusedPrint();
+    const refusedCopy = session.kind === 'email' ? readRefusedCopy(session) : null;
     this.stopAutosave();
     this.progress.onCloud = null;
     this.character = null;
@@ -1205,6 +1274,7 @@ class Game {
       this.hud.openPanel(this.hud.panelId, this);
     }
     if (result?.replaced) this.walletNote = 'loaded';
+    if (refusedCopy && this.cloudState !== 'off') this.offerRefusedCopy(session, refusedCopy);
     if (this.cloudState === 'on') {
       this.cloudReachable = true;
       this.cloudSavedAt = this.roster?.savedAt || Date.now();
@@ -1961,6 +2031,7 @@ class Game {
       this.progress.onCloud = null;
       let confirmed = false;
       let positionIssue = '';
+      let unsaved = false;
       let deadline;
       try {
         // Drain any older in-flight autosave before capturing the final logout snapshot.
@@ -2000,28 +2071,37 @@ class Game {
           if (button) button.textContent = 'Saving progress…';
         }
         if (session.kind === 'guest') confirmed = true;
-        else if (session.kind === 'email' && this.cloudConflict) {
-          this.hud?.toast(SAVE_REFUSED_MSG, 5200);
-          confirmed = true;
-        } else if (session.kind === 'email' && this.saveRegressedTold) {
-          this.hud?.toast(SAVE_REGRESSED_MSG, 5200);
-          confirmed = true;
-        }
-        else if (session.kind === 'email' && !this.cloudConflict) {
-          const outcome = await Promise.race([
-            new Promise(resolve => {
-              schedulePush(session, this.roster.data, result => {
-                resolve(result || { error: true });
-              });
-              flushCloud();
-            }),
-            new Promise(resolve => { deadline = setTimeout(() => resolve({ timeout: true, error: true }), 15000); }),
-          ]);
-          if (outcome?.conflict) {
-            this.cloudConflict = true;
-            this.hud?.toast(SAVE_REFUSED_MSG, 5200);
+        else if (session.kind === 'email') {
+          // Always try the final save, even after an earlier refusal: the hunt may have changed since.
+          // A plain 409 is merged and resent; only the guard's own refusal counts as "not saved".
+          let outcome = null;
+          for (let attempt = 0; attempt <= CLOUD_CONFLICT_RETRIES; attempt++) {
+            outcome = await Promise.race([
+              new Promise(resolve => {
+                schedulePush(session, this.roster.data, result => {
+                  resolve(result || { error: true });
+                });
+                flushCloud();
+              }),
+              new Promise(resolve => { deadline = setTimeout(() => resolve({ timeout: true, error: true }), 15000); }),
+            ]);
+            clearTimeout(deadline);
+            if (!outcome?.conflict || outcome.refused || isAccountProgressRegressed(outcome)) break;
+            if (attempt < CLOUD_CONFLICT_RETRIES) this.mergeStoredHunt(outcome.progress);
           }
-          confirmed = logoutCloudFinished(outcome);
+          const regressed = !!(outcome?.refused || isAccountProgressRegressed(outcome));
+          const stillConflict = !!(outcome?.conflict && !regressed);
+          if (stillConflict) {
+            // Still conflicting after merging: keep this hunt on the device like a refused one.
+            this.cloudConflict = true;
+            markSaveRefused(session, this.roster.data);
+          }
+          if (regressed || stillConflict) {
+            unsaved = true;
+            // The first press explains; a second press leaves. The hunt stays on this device either way.
+            confirmed = this.leaveUnsavedArmed === session;
+            this.leaveUnsavedArmed = session;
+          } else confirmed = logoutCloudFinished(outcome);
         }
       } catch { /* keep the account open for retry */ }
       finally { clearTimeout(deadline); this.logoutPosePending = false; this.logoutSaving = false; }
@@ -2029,12 +2109,14 @@ class Game {
         if (this.wallet === session) {
           this.progress.onCloud = onCloud;
           if (session.kind !== 'guest') this.startAutosave();
-          if (button) { button.disabled = false; button.textContent = 'Retry save & log out'; }
+          if (button) {
+            button.disabled = false;
+            button.textContent = unsaved && !positionIssue ? 'Log out anyway' : 'Retry save & log out';
+          }
           this.hud?.toast(
-            positionIssue || (this.cloudConflict ? SAVE_REFUSED_MSG
-              : this.saveRegressedTold ? SAVE_REGRESSED_MSG
+            positionIssue || (unsaved ? LEAVE_UNSAVED_MSG
               : 'Save not confirmed. Progress is still on this device.'),
-            5000,
+            unsaved ? 8000 : 5000,
           );
         }
         return;
@@ -2044,7 +2126,9 @@ class Game {
     if (this.cloudGate) this.cloudGate.open = false;
     this.stopAutosave();
     this.stopDeviceWatch();
-    resetRefusedSave(session);
+    // Keep a refused hunt on this device; the next sign-in here offers it back.
+    forgetRefusedPrint();
+    this.leaveUnsavedArmed = null;
     clearSession();
     clearAccount();
     clearCloudToken();

@@ -6,6 +6,7 @@ import { DEN_LANDINGS, isPortalLanding } from '../src/data/portals.js';
 import { FALENSTINE_LANDINGS } from '../src/data/falenstine.js';
 import { planVolcanoDen } from '../src/world/volcanoDen.js';
 import { throughGate } from '../src/world/cave.js';
+import { DARKSYCLE_DEN } from '../src/data/darksycleDen.js';
 import { VOLCANIC_SPECS } from '../src/world/volcanic.js';
 import { CAVE_OUTSIDE } from '../src/world/southford.js';
 import { MONSTERS, DROPS, MATERIALS, dropsOf } from '../src/data/catalog.js';
@@ -93,7 +94,9 @@ test('walking through a gate opening enters; the sides, the front and far behind
 test('World 1 accepts the jump through a den gate, in and out, and nothing else far away', () => {
   assert.deepEqual(DEN_LANDINGS.map((d) => d.id), ['darksycle-in', 'darksycle-out', 'volcano-in', 'volcano-out', 'ice-in', 'ice-out', 'budge-in', 'budge-out', 'varkarn-in', 'varkarn-out', 'morrowgaunt-in', 'morrowgaunt-out', 'belfry-in', 'belfry-out', 'velthra-in', 'velthra-out', 'skyrend-in', 'skyrend-out', 'quagmaw-in', 'quagmaw-out', 'sheaf-in', 'sheaf-out', 'tide-in', 'tide-out', 'ship-out', ...FALENSTINE_LANDINGS.map((d) => d.id), 'deeps-in', 'deeps-out', 'sewers-in', 'sewers-out', 'deepmine-in', 'deepmine-out']);
   assert.deepEqual(DEN_LANDINGS[1], { id: 'darksycle-out', x: CAVE_OUTSIDE.x, z: CAVE_OUTSIDE.z }, 'matches Southford');
-  assert.match(src('../src/world/cave.js'), /const OX = 800;\s*const OZ = 800;/);
+  // The den's layout lives in src/data/darksycleDen.js, shared with the server.
+  assert.match(src('../src/world/cave.js'), /const OX = DARKSYCLE_DEN\.ox;\s*const OZ = DARKSYCLE_DEN\.oz;/);
+  assert.deepEqual([DARKSYCLE_DEN.ox, DARKSYCLE_DEN.oz], [800, 800]);
   assert.match(src('../src/world/cave.js'), /spawn: \{ x: OX \+ 20, z: OZ \+ 24 \}/);
   assert.deepEqual([DEN_LANDINGS[0].x, DEN_LANDINGS[0].z], [820, 824]);
   const now = 5000;
