@@ -4141,3 +4141,27 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - With the publishable key and no sign-in, each handler answers with its own refusal: signup 400 "Enter the email address for this account.", membership referral-claim 401, admin referral_paid 401.
   - Not exercised live: a real referred sign-up and a real payout record (needs real accounts; production has 0 referrals).
   - No migration and no World 1 deploy were needed.
+
+## 2026-12-12 — Bows carried in one hand at rest: string up, facing down
+- Request: "The hunters are still not carrying the bows correctly bow and arrow should be facing down string up carried in one hand when not firing".
+- Before: a bow at rest (standing or walking) was held upright out in front with both arms forward, as if ready to shoot. A tour armory screenshot confirmed it: the bow was levelled for every bow whenever a hunter held one.
+- Change, built on the existing one-handed carry used for scythes, staves and two-handed axes:
+  - `carryBow` in src/entities/hunterArms.js:
+    - The bow hand alone, the arm hanging at that side with a soft elbow.
+    - The limbs run fore and aft, upper limb in front, the front limb dipping 0.3 rad. `bowCarryDip` dips less if a long bow's tip would come within 0.2 m of the ground.
+    - The bow faces the ground, so the string rides on top.
+    - The fist swings forward and back with the stride.
+  - `Player.carryBowAtRest` in src/entities/player.js:
+    - The bow stays up for 0.4 s after a shot, so a run of shots is not lowered between them.
+    - It goes down over about 0.4 s and comes back up in about 0.1 s for the next shot or skill.
+    - While the bow is carried, pose() treats the other arm as free (it swings like an empty arm).
+  - The same Player code draws other hunters (RemoteHunter), so every screen shows the same carry.
+- Test: weapon-rig.test.js checks the carry for every bow in the catalog (27) and that each bow is upright by the release of each shot. On the old code it fails with "budgebow: lowered to the carry (0.00)".
+- Verification:
+  - Full suite: 1914/1914 passed. `npm run build`: ok. `node server/scripts/smoke.mjs`: ok.
+  - Browser check (dev server, tour armory scene, SwiftShader), Duskfang bow, turntable and flourish frozen:
+    - Close-ups from the front, side and front-right.
+    - Walking frames with the camera alongside.
+    - A shot: the bow comes up in about 2 frames, stays up 0.4 s after, then lowers (frame log).
+  - Measured at rest: fist 0.79 m above the ground under the shoulder (1.36 m); front tip forward and low (0.56 m); the bow's face points down.
+- Not merged or published yet: waiting for the owner.
