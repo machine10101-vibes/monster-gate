@@ -45,4 +45,3 @@ test('a request sent while World 1 is not signed in is refused at once as offlin
   assert.deepEqual(await c.marketRequest('market_buy', {}), { ok: false, code: 'market_offline' });
   assert.equal(sent.length, 0);
 });
-GitHub API error 404: {"message":"Not Found","documentation_url":"https://docs.github.com/rest/repos/contents#get-repository-content","status":"404"}
