@@ -3,13 +3,11 @@ import { test } from 'node:test';
 import { SKILLS, TARGET_HOURS_99, audit, calibrate, targetCurve } from '../tools/progression-audit.mjs';
 import { buryXp, paceScale, rollXp, runXp, staminaXp } from '../src/data/skillXp.js';
 
-// Combat (attack, strength, defense) is paced by monster levels and kill times, not a resource table; it is
-// reported by the audit but held to its own review.
-const PACED = Object.keys(SKILLS).filter((id) => !['attack', 'strength', 'defense'].includes(id));
+const PACED = Object.keys(SKILLS);
 const res = audit();
 const target = targetCurve();
 
-test('every non-combat skill takes about the same time to reach 99', () => {
+test('every skill takes about the same time to reach 99', () => {
   for (const id of PACED) {
     const h = res[id][99];
     assert.ok(Math.abs(h - TARGET_HOURS_99) / TARGET_HOURS_99 < 0.1, `${id}: ${h.toFixed(0)} h to 99`);

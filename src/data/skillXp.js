@@ -56,8 +56,11 @@ export function buryXp(spiritLevel) {
   return Math.round(BURY_XP * paceScale(spiritLevel));
 }
 
-/** Combat XP a monster's kill pays on World 1 (server/world.js), split between the stats in training. */
-export const KILL_XP_PER_LEVEL = 18;
+/**
+ * Combat XP a monster's kill pays on World 1 (server/world.js), split between the stats in training. 7.2 a monster
+ * level (was 18) puts Attack, Strength and Defense on the shared pace for a 30 s on-level kill.
+ */
+export const KILL_XP_PER_LEVEL = 7.2;
 export function killXp(monsterLevel) {
   return Math.max(5, Math.round((Number(monsterLevel) || 1) * KILL_XP_PER_LEVEL));
 }

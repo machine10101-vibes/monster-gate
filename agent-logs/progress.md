@@ -4282,6 +4282,6 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Change: one pace (XP/hour grows 3.5% a level, 99 in 200 h) for every non-combat skill.
   - Rock, tree, fish, cook, fire, bar and arrow XP recalibrated (data files); Enchanting scaled by `ENCHANT_XP_SCALE` 0.39; precious ores/bars and silver/gold upgrades halved.
   - `src/data/skillXp.js`: roll/run (Agility), stamina spent (Stamina) and burying (Spirit) now grow with the skill's level. Carving pays 1 XP each to Woodcutting and Fletching per log (was 15, which out-earned chopping).
-  - Combat kill XP unchanged (moved to `killXp`, same 18 per monster level); owner asked whether to slow it.
+  - Combat kill XP 18 → 7.2 per monster level (`killXp`, used by server/world.js); owner chose "Slow combat to match". Owner chose crafting "Ride along with gathering" (no cap on bought-materials crafting).
 - Tests: tests/skill-progression.test.js (every skill within 10% of 200 h at 99, near the target at 30/50/70/90, each ten levels slower than the last, tables on the calibrated pace). Updated world.test.js (copper XP), bones-spirit.test.js, mg-metals ordering (rune bar 1050).
-- Verification: `npm test` 1929/1929; `npm run build` ok; smoke below. Not played in-game: XP numbers only, no flow changed.
+- Verification: `npm test` 1929/1929 (after the combat change: tests/ 1665 + server/tests 264); `npm run build` ok; `node server/scripts/smoke.mjs` ok. Not played in-game: XP numbers only, no flow changed.
