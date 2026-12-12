@@ -4,11 +4,11 @@ import { isWorldOnline } from '../net/worldPlay.js';
 import { createCryptoUi } from './exchangeCrypto.js';
 
 /**
- * The Gilantre Exchange panel. Four tabs:
- *   Browse   search box, category chips, type, monster and level filters, price range, sort, pages
- *   Sell     what both this hunter and World 1 hold, quantity, price with the going rate and fee
- *   Listings open, sold and expired listings with cancel
- *   Collect  gold from sales (less the fee) and expired lots, in one press
+ * The Gilantre Exchange panel. Three tabs:
+ *   Browse       search box, category chips, type, monster and level filters, price range, sort, pages
+ *   Sell         what both this hunter and World 1 hold, quantity, price with the going rate and fee
+ *   My listings  a collect bar for gold from sales (less the fee) and expired lots, then open, sold and
+ *                expired listings with cancel
  *
  * Every trade asks the World 1 server; the local save follows the server's answer.
  */
@@ -17,8 +17,12 @@ const TABS = [
   ['browse', 'Browse'],
   ['sell', 'Sell'],
   ['mine', 'My listings'],
-  ['collect', 'Collect'],
 ];
+
+const blankFilters = () => ({ q: '', category: 'all', sub: '', family: '', minLevel: 0, maxLevel: 0, minPrice: 0, maxPrice: 0, sort: 'price' });
+// Which detailed filters each category shows; a filter the panel hides must not keep narrowing the search.
+const showsFamily = (category) => category !== 'good';
+const showsLevel = (category) => category === 'all' || category === 'weapon' || category === 'armor';
 
 const fmt = (n) => Math.max(0, Math.round(Number(n) || 0)).toLocaleString('en-US');
 const thumbSpec = (t) => (t.kind === 'gear' ? { kind: t.category === 'weapon' ? 'weapon' : 'armor', id: t.id } : { kind: t.kind, id: t.id });
@@ -93,7 +97,7 @@ const OFFLINE_COPY = {
 export function mountExchange(body, game) {
   const state = {
     tab: 'browse',
-    filters: { q: '', category: 'all', sub: '', family: '', minLevel: 0, maxLevel: 0, minPrice: 0, maxPrice: 0, sort: 'price' },
+    filters: blankFilters(),
     page: 0,
     results: null,
     loading: false,
@@ -102,11 +106,13 @@ export function mountExchange(body, game) {
     sellQty: 1,
     sellPrice: 0,
     sellUnitPrice: 0,
+    bulkEdited: false,
     going: null,
     busy: false,
     note: '',
   };
   let alive = true;
+  let asking = null;
   let searchTimer = 0;
   let seq = 0;
 
@@ -155,6 +161,11 @@ export function mountExchange(body, game) {
     const r = await request('market_search', { ...state.filters, page: state.page });
     if (!alive || mySeq !== seq) return;
     state.loading = false;
+    // The last listings on this page sold or expired: show the last page that still has some.
+    if (r.ok && !r.listings.length && state.page > 0) {
+      state.page = r.total ? Math.max(0, Math.ceil(r.total / r.pageSize) - 1) : 0;
+      return search();
+    }
     if (r.ok) state.results = r;
     else fail(r);
     paintResults();
@@ -189,12 +200,25 @@ export function mountExchange(body, game) {
       return;
     }
 
+    if (!TABS.some(([id]) => id === state.tab)) state.tab = 'mine';
     const tabs = el('div', 'ex-tabs');
+    tabs.setAttribute('role', 'tablist');
     for (const [id, label] of TABS) {
       const t = el('button', 'mg-tab' + (state.tab === id ? ' on' : ''), label);
       t.type = 'button';
-      const badge = id === 'collect' ? (state.mine?.due || 0) + (state.mine?.expired || 0) : id === 'mine' ? (state.mine?.listings?.filter((l) => l.status === 'active').length || 0) : 0;
-      if (badge) t.appendChild(el('i', 'ex-badge', id === 'collect' && state.mine?.due ? fmt(state.mine.due) + 'g' : String(badge)));
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-selected', String(state.tab === id));
+      if (id === 'mine') {
+        const open = state.mine?.listings?.filter((l) => l.status === 'active' && l.expiresAt > Date.now()).length || 0;
+        if (open) t.appendChild(el('i', 'ex-badge', String(open)));
+        const due = state.mine?.due || 0;
+        const back = state.mine?.expired || 0;
+        if (due || back) {
+          const b = el('i', 'ex-badge due', due ? fmt(due) + 'g' : `${back} back`);
+          b.title = 'Ready to collect';
+          t.appendChild(b);
+        }
+      }
       t.onclick = () => {
         state.tab = id;
         state.note = '';
@@ -206,14 +230,15 @@ export function mountExchange(body, game) {
     root.appendChild(tabs);
     const note = el('div', 'ex-note');
     note.dataset.role = 'note';
+    note.setAttribute('aria-live', 'polite');
     root.appendChild(note);
     paintNote();
 
     if (state.tab === 'browse') paintBrowse();
     else if (state.tab === 'sell') paintSell();
-    else if (state.tab === 'mine') paintMine();
-    else paintCollect();
+    else paintMine();
     cryptoUi.reattach();
+    if (asking && !asking.isConnected) root.appendChild(asking);
     flushThumbs(60);
   }
 
@@ -255,6 +280,8 @@ export function mountExchange(body, game) {
       b.onclick = () => {
         f.category = c.id;
         f.sub = '';
+        if (!showsFamily(c.id)) f.family = '';
+        if (!showsLevel(c.id)) f.minLevel = f.maxLevel = 0;
         paint();
         search(true);
       };
@@ -296,7 +323,7 @@ export function mountExchange(body, game) {
         search(true);
       }));
     }
-    if (f.category !== 'good') {
+    if (showsFamily(f.category)) {
       field('Monster', select([{ id: '', label: 'Any monster' }, ...FAMILIES], f.family, (v) => {
         f.family = v;
         search(true);
@@ -316,7 +343,7 @@ export function mountExchange(body, game) {
       };
       return i;
     };
-    if (f.category === 'weapon' || f.category === 'armor' || f.category === 'all') {
+    if (showsLevel(f.category)) {
       const lv = el('div', 'ex-range');
       lv.append(num(f.minLevel, (v) => (f.minLevel = v), 'Min'), el('span', null, 'to'), num(f.maxLevel, (v) => (f.maxLevel = v), 'Max'));
       field('Level', lv);
@@ -329,7 +356,7 @@ export function mountExchange(body, game) {
       search(true);
     }));
     side.appendChild(button('Clear filters', 'quiet', () => {
-      state.filters = { q: '', category: 'all', sub: '', family: '', minLevel: 0, maxLevel: 0, minPrice: 0, maxPrice: 0, sort: 'price' };
+      state.filters = blankFilters();
       paint();
       search(true);
     }));
@@ -358,8 +385,8 @@ export function mountExchange(body, game) {
       state.page += 1;
       search();
     });
-    prev.disabled = !r || state.page === 0;
-    next.disabled = !r || (state.page + 1) * r.pageSize >= r.total;
+    prev.disabled = !r || state.loading || state.page === 0;
+    next.disabled = !r || state.loading || (state.page + 1) * r.pageSize >= r.total;
     pager.append(prev, next);
     top.appendChild(pager);
     list.appendChild(top);
@@ -373,44 +400,64 @@ export function mountExchange(body, game) {
     const grid = el('div', 'ex-grid');
     const now = Date.now();
     const gold = state.mine?.vault?.gold ?? 0;
-    for (const l of r.listings) {
-      const t = tradeable(l.kind, l.itemId);
-      const card = el('div', 'ex-card' + (l.mine ? ' mine' : ''));
-      const pic = el('div', 'ex-pic');
-      if (t) pic.appendChild(renderThumb(thumbSpec(t), 64));
-      if (l.qty > 1) pic.appendChild(el('i', 'ex-qty', 'x' + fmt(l.qty)));
-      const info = el('div', 'ex-info');
-      info.append(el('b', null, l.name), el('small', null, t ? [t.subLabel, t.familyLabel, t.kind === 'gear' && t.level > 1 ? 'Lv ' + t.level : ''].filter(Boolean).join(' · ') : ''));
-      const meta = el('div', 'ex-meta');
-      meta.append(el('span', 'ex-seller', l.mine ? 'Your listing' : l.seller), el('span', null, timeLeft(l.expiresAt - now)));
-      info.appendChild(meta);
-      const buy = el('div', 'ex-buy');
-      const partial = splitPricing() && l.unitPrice != null && l.qty > 1;
-      const buyButton = (label, purchase, price) => {
-        const b = button(label, purchase === 'one' ? 'quiet' : '', () => confirmBuy(l, t, purchase));
-        b.disabled = l.mine || state.busy || price > gold || held;
-        if (!l.mine && price > gold) b.title = 'Not enough World 1 gold';
-        if (held) b.title = marketMessage('market_reserved');
-        return b;
-      };
-      const held = l.reserved && !l.mine;
-      if (partial && !l.mine) {
-        buy.append(buyButton(`Buy 1 · ${fmt(l.unitPrice)}g`, 'one', l.unitPrice),
-          buyButton(`Buy all ${fmt(l.qty)} · ${fmt(l.price)}g`, 'lot', l.price));
-      } else {
-        buy.append(el('span', 'ex-price', fmt(l.price)), el('small', null, l.qty > 1 ? 'gold for the lot' : 'gold'),
-          buyButton(l.mine ? 'Yours' : l.qty > 1 ? 'Buy lot' : 'Buy', 'lot', l.price));
-      }
-      const cr = cryptoUi.cardBits(l, t);
-      if (cr) {
-        card.classList.add('crypto');
-        buy.appendChild(cr);
-      }
-      card.append(pic, info, buy);
-      grid.appendChild(card);
-    }
+    for (const l of r.listings) grid.appendChild(card(l, now, gold));
     list.appendChild(grid);
     flushThumbs(60);
+  }
+
+  /**
+   * One listing: picture and name on top, then a full-width strip with the price on the left and the
+   * buy buttons on the right, so a long name or seller never gets squeezed by the buttons.
+   */
+  function card(l, now, gold) {
+    const t = tradeable(l.kind, l.itemId);
+    const c = el('div', 'ex-card' + (l.mine ? ' mine' : ''));
+    const pic = el('div', 'ex-pic');
+    if (t) pic.appendChild(renderThumb(thumbSpec(t), 64));
+    if (l.qty > 1) pic.appendChild(el('i', 'ex-qty', 'x' + fmt(l.qty)));
+    const info = el('div', 'ex-info');
+    const name = el('b', null, l.name);
+    name.title = l.name;
+    info.append(name, el('small', null, t ? [...new Set([t.subLabel, t.familyLabel, t.kind === 'gear' && t.level > 1 ? 'Lv ' + t.level : ''].filter(Boolean))].join(' · ') : ''));
+    const meta = el('div', 'ex-meta');
+    const seller = el('span', 'ex-seller', l.mine ? 'Your listing' : l.seller);
+    seller.title = l.mine ? '' : l.seller;
+    meta.append(seller, el('span', 'ex-left', timeLeft(l.expiresAt - now)));
+    info.appendChild(meta);
+
+    const buy = el('div', 'ex-buy');
+    const split = splitPricing() && l.unitPrice != null && l.qty > 1;
+    // Price on the left in two short lines; the buttons stay short so nothing is cut off on a phone.
+    const price = el('div', 'ex-price');
+    const line = (big, small) => {
+      const row = el('span');
+      row.append(el('b', null, big), el('small', null, small));
+      return row;
+    };
+    if (split) price.append(line(fmt(l.unitPrice) + 'g', ' each'), el('small', null, `${fmt(l.price)}g for all ${fmt(l.qty)}`));
+    else price.append(line(fmt(l.price) + 'g', l.qty > 1 ? ` for all ${fmt(l.qty)}` : ''));
+    buy.appendChild(price);
+    if (!l.mine) {
+      const held = !!l.reserved;
+      const buyButton = (label, purchase, cost) => {
+        const b = button(label, purchase === 'one' ? 'quiet' : '', () => confirmBuy(l, t, purchase));
+        b.disabled = state.busy || cost > gold || held;
+        if (held) b.title = marketMessage('market_reserved');
+        else if (cost > gold) b.title = 'Not enough World 1 gold';
+        return b;
+      };
+      const acts = el('div', 'ex-acts');
+      if (split) acts.append(buyButton('Buy 1', 'one', l.unitPrice), buyButton('Buy all', 'lot', l.price));
+      else acts.append(buyButton(l.qty > 1 ? 'Buy all' : 'Buy', 'lot', l.price));
+      buy.appendChild(acts);
+    }
+    c.append(pic, info, buy);
+    const cr = cryptoUi.cardBits(l, t);
+    if (cr) {
+      c.classList.add('crypto');
+      c.appendChild(cr);
+    }
+    return c;
   }
 
   function confirmBuy(l, t, purchase) {
@@ -424,20 +471,25 @@ export function mountExchange(body, game) {
     ask(`Buy ${fmt(qty)} × ${l.name}?`, `${fmt(price)} gold from ${l.seller}. You will have ${fmt(gold - price)} World 1 gold left.`, 'Buy', async () => {
       if (state.busy) return;
       state.busy = true;
+      paintResults();
       const quote = splitPricing() ? { purchase, expectedQty: qty, expectedPrice: price } : {};
       const r = await request('market_buy', { listingId: l.id, ...quote });
       state.busy = false;
+      // World 1 already moved the gold and the item: the local save follows even if the panel closed meanwhile.
+      if (r.ok) {
+        game.marketGold(-r.price);
+        game.marketGive(r.kind, r.itemId, r.qty);
+        game.progress?.act?.('market-buy', 1, r.itemId);
+        game.audio?.coin?.();
+      }
       if (!alive) return;
       if (!r.ok) {
         fail(r);
+        if (r.code === 'market_unknown') await loadMine();
         search();
         return;
       }
-      game.marketGold(-r.price);
-      game.marketGive(r.kind, r.itemId, r.qty);
-      game.progress?.act?.('market-buy', 1, r.itemId);
       say(`Bought ${t?.name || r.itemId}${r.qty > 1 ? ' x' + r.qty : ''} for ${fmt(r.price)} gold.`);
-      game.audio?.coin?.();
       await loadMine();
       search();
     });
@@ -469,7 +521,10 @@ export function mountExchange(body, game) {
         state.going = null;
         state.sellUnitPrice = Math.max(1, Math.min(MARKET.maxPrice, it.t.value));
         state.sellPrice = Math.min(MARKET.maxPrice, state.sellUnitPrice * state.sellQty);
+        state.bulkEdited = false;
         paint();
+        // On a phone the form sits under the list: bring it into view.
+        if (globalThis.matchMedia?.('(max-width: 720px)').matches) root.querySelector('.ex-form')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
         goingRate(it.t);
       };
       pick.appendChild(row);
@@ -501,8 +556,10 @@ export function mountExchange(body, game) {
           qn.onkeydown = (e) => e.stopPropagation();
           const setQ = (v) => {
             const old = state.sellQty;
-            state.sellQty = Math.max(1, Math.min(maxQty, Math.floor(Number(v) || 1)));
-            if (old > 0) state.sellPrice = Math.min(MARKET.maxPrice, Math.max(1, Math.round((state.sellPrice / old) * state.sellQty)));
+            const qty = Math.max(1, Math.min(maxQty, Math.floor(Number(v) || 1)));
+            if (qty === old) return paint();
+            state.sellQty = qty;
+            setLotPrice(old);
             paint();
           };
           qn.onchange = () => setQ(qn.value);
@@ -517,7 +574,16 @@ export function mountExchange(body, game) {
           unit.max = String(MARKET.maxPrice);
           unit.value = String(state.sellUnitPrice);
           unit.onkeydown = e => e.stopPropagation();
-          unit.oninput = () => { state.sellUnitPrice = Number(unit.value); paintFee(); };
+          unit.oninput = () => {
+            state.sellUnitPrice = priceValue(unit.value);
+            // Until the seller types their own bulk total it follows the per-item price.
+            if (!state.bulkEdited && state.sellUnitPrice > 0) {
+              state.sellPrice = Math.min(MARKET.maxPrice, state.sellUnitPrice * state.sellQty);
+              const bulk = root.querySelector('[data-role="bulk"]');
+              if (bulk) bulk.value = String(state.sellPrice);
+            }
+            paintFee();
+          };
           const unitRow = el('label', 'ex-qtyrow');
           unitRow.append(el('span', null, 'Per item'), unit, el('span', 'ex-coin-s', 'gold'));
           form.append(unitRow);
@@ -528,9 +594,12 @@ export function mountExchange(body, game) {
         pn.min = '1';
         pn.max = String(MARKET.maxPrice);
         pn.value = String(state.sellPrice);
+        pn.dataset.role = 'bulk';
         pn.onkeydown = (e) => e.stopPropagation();
         pn.oninput = () => {
-          state.sellPrice = Math.max(1, Math.min(MARKET.maxPrice, Math.floor(Number(pn.value) || 1)));
+          // A blank or bad price stays as typed and blocks listing; it never quietly becomes 1 gold.
+          state.sellPrice = priceValue(pn.value);
+          if (dual) state.bulkEdited = true;
           paintFee();
         };
         prow.append(el('span', null, t.stack && state.sellQty > 1 ? 'Bulk total' : 'Price'), pn, el('span', 'ex-coin-s', 'gold'));
@@ -545,6 +614,7 @@ export function mountExchange(body, game) {
         const cs = cryptoUi.sellSection();
         if (cs) form.appendChild(cs);
         const go = button('List for sale', 'ex-go', () => listIt(t));
+        go.dataset.role = 'list';
         go.disabled = state.busy || !at();
         form.appendChild(go);
         if (!at()) form.appendChild(el('p', 'ex-help', marketMessage('market_far')));
@@ -556,19 +626,50 @@ export function mountExchange(body, game) {
     paintGoing();
   }
 
+  /** A typed price: whole gold, or 0 when blank or not a number (listingProblem refuses 0). */
+  function priceValue(raw) {
+    const n = Number(raw);
+    return String(raw).trim() === '' || !Number.isFinite(n) ? 0 : Math.floor(n);
+  }
+
+  /** Quantity changed from `old`: keep the bulk total in step with the per-item price. */
+  function setLotPrice(old) {
+    const qty = state.sellQty;
+    const typed = state.sellPrice > 0;
+    // Going from one item to a lot: the price the seller set for one becomes the per-item price.
+    if (old === 1 && typed) state.sellUnitPrice = state.sellPrice;
+    if (qty === 1 || old === 1) state.bulkEdited = false;
+    // A bulk total the seller typed keeps its discount per item; otherwise the total is per-item x quantity.
+    let each = state.sellUnitPrice;
+    if (typed && old > 1 && (!splitPricing() || state.bulkEdited)) each = state.sellPrice / old;
+    if (!(each > 0)) return;
+    let total = Math.round(each * qty);
+    if (splitPricing() && state.sellUnitPrice > 0) total = Math.min(total, state.sellUnitPrice * qty);
+    state.sellPrice = Math.max(1, Math.min(MARKET.maxPrice, total));
+  }
+
+  function sellTerms(t) {
+    const qty = t.stack ? state.sellQty : 1;
+    const unitPrice = splitPricing() && qty > 1 ? state.sellUnitPrice : null;
+    return { qty, unitPrice, problem: listingProblem({ kind: t.kind, id: t.id, qty, price: state.sellPrice, unitPrice }) };
+  }
+
   function paintFee() {
     const f = root.querySelector('[data-role="fee"]');
     if (!f) return;
     f.innerHTML = '';
+    const it = sellable(game, state.mine?.vault).find((x) => x.t.kind + ':' + x.t.id === state.sellPick);
+    const problem = it ? sellTerms(it.t).problem : null;
     if (splitPricing() && state.sellQty > 1) {
       f.append(el('span', null, `You receive ${fmt(payoutFor(state.sellUnitPrice))}g per single sale`),
         el('b', null, `or ${fmt(payoutFor(state.sellPrice))}g if the full lot sells together`));
-      if (!Number.isInteger(state.sellUnitPrice) || state.sellUnitPrice < 1 || state.sellUnitPrice > MARKET.maxPrice
-        || state.sellPrice > state.sellUnitPrice * state.sellQty) f.append(el('span', 'bad', marketMessage('market_unit_price')));
     } else {
       f.append(el('span', null, `Exchange fee ${MARKET.feeBp / 100}%: ${fmt(feeFor(state.sellPrice))}`),
         el('b', null, `You receive ${fmt(payoutFor(state.sellPrice))} gold`));
     }
+    if (problem) f.append(el('span', 'bad', marketMessage(problem)));
+    const go = root.querySelector('[data-role="list"]');
+    if (go) go.disabled = state.busy || !at() || !!problem;
   }
 
   function paintGoing() {
@@ -577,6 +678,10 @@ export function mountExchange(body, game) {
     const r = state.going;
     if (!r) {
       g.textContent = 'Checking the going rate...';
+      return;
+    }
+    if (r.failed) {
+      g.textContent = 'The going rate could not be checked. You can still set a price.';
       return;
     }
     if (!r.total) {
@@ -590,6 +695,7 @@ export function mountExchange(body, game) {
     const match = button('Match rate', 'quiet', () => {
       state.sellUnitPrice = each;
       state.sellPrice = Math.max(1, Math.min(MARKET.maxPrice, each * state.sellQty));
+      state.bulkEdited = false;
       paint();
     });
     g.appendChild(match);
@@ -599,29 +705,38 @@ export function mountExchange(body, game) {
     const epoch = connectionEpoch;
     const r = await request('market_search', { q: t.name, category: t.category, sort: 'unit', page: 0 });
     if (!alive || epoch !== connectionEpoch || state.sellPick !== t.kind + ':' + t.id) return;
-    state.going = r.ok ? { total: r.listings.filter((l) => l.itemId === t.id).length, listings: r.listings.filter((l) => l.itemId === t.id) } : { total: 0, listings: [] };
+    const same = r.ok ? r.listings.filter((l) => l.itemId === t.id && l.kind === t.kind && !l.mine) : [];
+    state.going = r.ok ? { total: same.length, listings: same } : { failed: true, total: 0, listings: [] };
     paintGoing();
   }
 
   async function listIt(t) {
     if (state.busy) return;
-    const qty = t.stack ? state.sellQty : 1;
-    const unitPrice = splitPricing() && qty > 1 ? state.sellUnitPrice : null;
-    const problem = listingProblem({ kind: t.kind, id: t.id, qty, price: state.sellPrice, unitPrice });
+    const { qty, unitPrice, problem } = sellTerms(t);
     if (problem) { fail({ code: problem }); return; }
     const terms = cryptoUi.listingTerms();
     if (terms.problem) { fail({ code: terms.problem }); return; }
     state.busy = true;
+    paintFee();
     const r = await request('market_list', { kind: t.kind, itemId: t.id, qty, price: state.sellPrice, unitPrice, ...(terms.crypto ? { crypto: terms.crypto } : {}) });
     state.busy = false;
+    // The item is already on World 1's Exchange: take it from the local bag even if the panel closed meanwhile.
+    if (r.ok) {
+      game.marketTake(r.kind, r.itemId, r.qty);
+      game.progress?.act?.('market-list', 1, r.itemId);
+    }
     if (!alive) return;
     if (!r.ok) {
       fail(r);
+      if (r.code === 'market_unknown') {
+        state.sellPick = null;
+        state.tab = 'mine';
+        await loadMine();
+        return;
+      }
       paint();
       return;
     }
-    game.marketTake(r.kind, r.itemId, r.qty);
-    game.progress?.act?.('market-list', 1, r.itemId);
     say(`Listed ${t.name}${r.qty > 1 ? ' x' + r.qty : ''} for ${fmt(r.price)} gold${r.cryptoUsdCents ? ' or $' + (r.cryptoUsdCents / 100).toFixed(2) + ' in crypto' : ''}.`);
     if (cryptoUi.enabled()) state.crypto.usd = '';
     state.sellPick = null;
@@ -634,7 +749,8 @@ export function mountExchange(body, game) {
   function paintMine() {
     const rows = state.mine?.listings || [];
     const wrap = el('div', 'ex-mine');
-    if (!rows.length && !cryptoUi.enabled()) {
+    wrap.appendChild(collectBar());
+    if (!rows.length) {
       const empty = el('div', 'ex-empty');
       empty.append(el('b', null, 'No listings yet.'), el('p', null, `List up to ${MARKET.maxActive} things at once from the Sell tab.`));
       wrap.appendChild(empty);
@@ -642,102 +758,130 @@ export function mountExchange(body, game) {
     const now = Date.now();
     for (const l of rows) {
       const t = tradeable(l.kind, l.itemId);
-      const row = el('div', 'ex-mine-row ' + l.status);
+      const expired = l.status === 'active' && l.expiresAt <= now;
+      const row = el('div', 'ex-mine-row ' + (expired ? 'expired' : l.status));
       const pic = el('div', 'ex-pic sm');
       if (t) pic.appendChild(renderThumb(thumbSpec(t), 48));
       const info = el('div', 'ex-info');
-      const status = l.status === 'sold' ? `Sold to ${l.buyer || 'a hunter'}. Collect ${fmt(l.price - l.fee)} gold.` : l.expiresAt <= now ? 'Expired. Collect to get it back.' : timeLeft(l.expiresAt - now);
+      const status = l.status === 'sold'
+        ? (l.settled ? `Sold to ${l.buyer || 'a hunter'}` : `Sold to ${l.buyer || 'a hunter'} · ${fmt(l.price - l.fee)}g to collect`)
+        : l.status === 'cancelled' ? 'Cancelled'
+          : l.status !== 'active' || expired ? 'Expired · collect to get it back' : timeLeft(l.expiresAt - now);
       const pricing = l.unitPrice != null && l.status === 'active' && l.qty > 1
         ? `${fmt(l.unitPrice)}g each · ${fmt(l.price)}g for the rest`
-        : `${fmt(l.price)} gold`;
-      info.append(el('b', null, `${l.name}${l.qty > 1 ? ' x' + l.qty : ''}`), el('small', null, `${pricing} · ${status}`));
-      if (l.pendingPayout > 0) info.append(el('small', null, `${fmt(l.pendingPayout)}g from sales ready to collect`));
+        : `${fmt(l.price)}g`;
+      const name = el('b', null, `${l.name}${l.qty > 1 ? ' x' + l.qty : ''}`);
+      name.title = l.name;
+      info.append(name, el('small', null, `${pricing} · ${status}`));
+      if (l.pendingPayout > 0) info.append(el('small', 'ex-ready', `${fmt(l.pendingPayout)}g from sales ready to collect`));
       const cn = cryptoUi.listingNote(l);
       if (cn) info.append(el('small', 'ex-cnote', cn));
       row.append(pic, info);
-      if (l.status === 'active' && l.expiresAt > now) {
-        const c = button('Cancel', 'quiet', async () => {
-          if (!at()) {
-            say(marketMessage('market_far'), true);
-            return;
-          }
-          state.busy = true;
-          const r = await request('market_cancel', { listingId: l.id });
-          state.busy = false;
-          if (!alive) return;
-          if (!r.ok) {
-            fail(r);
-            return;
-          }
-          game.marketGive(r.kind, r.itemId, r.qty);
-          say(`${l.name} is back in your bag.`);
-          await loadMine();
-        });
-        c.disabled = state.busy;
+      if (l.status === 'active' && !expired) {
+        const c = button('Cancel', 'quiet', () => cancel(l, c));
+        c.disabled = state.busy || !!l.reserved;
+        if (l.reserved) c.title = marketMessage('market_reserved');
         row.appendChild(c);
       }
       wrap.appendChild(row);
     }
-    if (!rows.length && cryptoUi.enabled()) wrap.appendChild(el('p', 'ex-help', `No listings yet. List up to ${MARKET.maxActive} things at once from the Sell tab.`));
     const cm = cryptoUi.mineSection();
     if (cm) wrap.appendChild(cm);
     root.appendChild(wrap);
   }
 
-  /* ------------------------------ collect ------------------------------ */
-
-  function paintCollect() {
+  /** Gold from sales and expired lots, collected in one press. Only shown when there is something to collect. */
+  function collectBar() {
     const due = state.mine?.due || 0;
     const expired = state.mine?.expired || 0;
-    const wrap = el('div', 'ex-collect');
-    const chest = el('div', 'ex-chest');
-    chest.append(el('span', 'ex-coin big', fmt(due)), el('small', null, 'gold from sales, after the fee'));
-    wrap.appendChild(chest);
-    wrap.appendChild(el('p', 'ex-help', expired ? `${expired} expired listing${expired > 1 ? 's' : ''} will come back to your bag.` : 'Expired listings come back here too.'));
-    const go = button(due || expired ? 'Collect everything' : 'Nothing to collect', 'ex-go', async () => {
-      if (!at()) {
-        say(marketMessage('market_far'), true);
-        return;
-      }
-      state.busy = true;
-      const r = await request('market_collect');
-      state.busy = false;
-      if (!alive) return;
-      if (!r.ok) {
-        fail(r);
-        return;
-      }
+    const bar = el('div', 'ex-collect' + (due || expired ? ' on' : ''));
+    if (!due && !expired) {
+      bar.appendChild(el('small', null, 'Gold from sales (less the 5% fee) and expired listings wait here to collect.'));
+      return bar;
+    }
+    const what = el('div', 'ex-collect-what');
+    what.append(el('span', 'ex-coin', fmt(due)), el('small', null,
+      [due ? 'gold from sales, after the fee' : '', expired ? `${expired} expired listing${expired > 1 ? 's' : ''} to take back` : ''].filter(Boolean).join(' · ')));
+    const go = button(due ? `Collect ${fmt(due)}g` : 'Collect', 'ex-go', () => collect(go));
+    go.disabled = state.busy || !at();
+    if (!at()) go.title = marketMessage('market_far');
+    bar.append(what, go);
+    return bar;
+  }
+
+  async function cancel(l, b) {
+    if (state.busy) return;
+    if (!at()) {
+      say(marketMessage('market_far'), true);
+      return;
+    }
+    state.busy = true;
+    b.disabled = true;
+    const r = await request('market_cancel', { listingId: l.id });
+    state.busy = false;
+    if (r.ok) game.marketGive(r.kind, r.itemId, r.qty);
+    if (!alive) return;
+    if (!r.ok) fail(r);
+    else say(`${l.name} is back in your bag.`);
+    await loadMine();
+  }
+
+  async function collect(b) {
+    if (state.busy) return;
+    if (!at()) {
+      say(marketMessage('market_far'), true);
+      return;
+    }
+    const due = state.mine?.due || 0;
+    const expired = state.mine?.expired || 0;
+    state.busy = true;
+    b.disabled = true;
+    const r = await request('market_collect');
+    state.busy = false;
+    if (r.ok) {
       if (r.gold) game.marketGold(r.gold);
       for (const it of r.items || []) game.marketGive(it.kind, it.id, it.qty);
-      if (!r.gold && !r.items?.length && (due || expired)) fail({ code: 'market_collect_full' });
-      else say(r.gold || r.items?.length ? `Collected ${fmt(r.gold)} gold${r.items?.length ? ` and ${r.items.length} returned listing${r.items.length > 1 ? 's' : ''}` : ''}.` : 'Nothing to collect.');
-      game.audio?.coin?.();
-      await loadMine();
-    });
-    go.disabled = state.busy || (!due && !expired);
-    wrap.appendChild(go);
-    if (!at()) wrap.appendChild(el('p', 'ex-help', marketMessage('market_far')));
-    root.appendChild(wrap);
+      if (r.gold || r.items?.length) game.audio?.coin?.();
+    }
+    if (!alive) return;
+    if (!r.ok) fail(r);
+    else if (!r.gold && !r.items?.length && (due || expired)) fail({ code: 'market_collect_full' });
+    else say(r.gold || r.items?.length ? `Collected ${fmt(r.gold)} gold${r.items?.length ? ` and ${r.items.length} returned listing${r.items.length > 1 ? 's' : ''}` : ''}.` : 'Nothing to collect.');
+    await loadMine();
   }
 
   /* ------------------------------ confirm ------------------------------ */
 
   function ask(title, text, verb, run) {
-    root.querySelector('.ex-ask-back')?.remove();
+    asking?.remove();
     const back = el('div', 'ex-ask-back');
+    const close = () => {
+      back.remove();
+      if (asking === back) asking = null;
+    };
     const card = el('div', 'ex-ask');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-label', title);
     card.append(el('b', null, title), el('p', null, text));
     const row = el('div', 'ex-ask-row');
-    row.append(button('Cancel', 'quiet', () => back.remove()), button(verb, '', () => {
-      back.remove();
+    const yes = button(verb, '', () => {
+      close();
       run();
-    }));
+    });
+    row.append(button('Cancel', 'quiet', close), yes);
     card.appendChild(row);
     back.appendChild(card);
     back.onclick = (e) => {
-      if (e.target === back) back.remove();
+      if (e.target === back) close();
     };
+    back.onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') close();
+    };
+    asking = back;
     root.appendChild(back);
+    yes.focus();
   }
 
   // A socket being open is not enough: wait for the authenticated welcome.
@@ -757,6 +901,9 @@ export function mountExchange(body, game) {
     state.loading = false;
     state.note = '';
     state.sellPick = null;
+    // A confirm built from the old connection's listings must not run on the new one.
+    asking?.remove();
+    asking = null;
     paint();
     if (now === 'ready') {
       void loadMine();

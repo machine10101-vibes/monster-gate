@@ -6008,9 +6008,16 @@ class Game {
     const id = String(o?.orderId || '');
     if (!id || !o.itemId) return;
     const KEY = 'mg.exchange.delivered';
+    // Also remembered in memory, for browsers where storage is blocked: one delivery per order on this page.
+    this.deliveredOrders ??= new Set();
+    if (this.deliveredOrders.has(id)) {
+      void this.mmo?.marketRequest?.('market_crypto_ack', { orderIds: [id] });
+      return;
+    }
     let done = [];
     try { done = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { done = []; }
     if (!Array.isArray(done)) done = [];
+    this.deliveredOrders.add(id);
     if (!done.includes(id)) {
       this.marketGive(o.itemKind, o.itemId, Number(o.qty) || 1);
       this.progress?.act?.('market-buy', 1, o.itemId);

@@ -541,6 +541,7 @@ export class MmoClient {
     const onClose = (event) => {
       if (this.ws !== ws) return;
       this.stopPing();
+      this.settleMarket();
       this.you = null;
       this.forgetWorldMonsters();
       console.info('World socket closed', event?.code, event?.reason || '');
@@ -1456,14 +1457,24 @@ export class MmoClient {
       && this.ws?.readyState === 1 && this.you?.guest === false;
   }
 
+  /** Answers every Exchange request still waiting when the socket goes: the outcome is unknown, not refused. */
+  settleMarket() {
+    for (const [id, pending] of this.pendingMarket) {
+      clearTimeout(pending.timer);
+      this.pendingMarket.delete(id);
+      pending.resolve({ ok: false, code: 'market_unknown' });
+    }
+  }
+
   /** One Exchange request; resolves with the server's market_result (ok, code and data). */
   marketRequest(type, body = {}) {
     if (!this.marketReady) return Promise.resolve({ ok: false, code: 'market_offline' });
     const request_id = `market_${++this.marketSeq}`;
     return new Promise((resolve) => {
+      // No answer in time: World 1 may still have made the trade, so say so instead of "try again".
       const timer = setTimeout(() => {
         this.pendingMarket.delete(request_id);
-        resolve({ ok: false, code: 'market_busy' });
+        resolve({ ok: false, code: 'market_unknown' });
       }, 12000);
       this.pendingMarket.set(request_id, { resolve, timer });
       try {
@@ -1645,6 +1656,7 @@ export class MmoClient {
     this.stopPing();
     this.stopTokenWatch();
     clearTimeout(this.timer);
+    this.settleMarket();
     for(const [id,pending] of this.pendingSocial){clearTimeout(pending.timer);pending.resolve({ok:false,code:'offline',message:'World connection closed before the action was confirmed.'});this.pendingSocial.delete(id);}
     if (this.ws) {
       try { this.ws.close(); } catch { /* already closing */ }

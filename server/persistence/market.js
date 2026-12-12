@@ -2,15 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { PersistenceError } from './errors.js';
 import { requireUserId } from './ids.js';
 import { remainingLotPrice } from '../../src/data/market.js';
-import { cryptoOfferProblem, cleanAddress, isTreasury } from '../../src/data/cryptoMarket.js';
+import { cryptoOfferProblem, cleanAddress, isTreasury, lotUsdCents } from '../../src/data/cryptoMarket.js';
 
 /**
  * The Gilantre Exchange store. The Supabase adapter calls the transactional SQL functions in
- * supabase/migrations/20261127180000_gilantre_exchange.sql; the memory adapter below mirrors
+ * supabase/migrations/ (20261127124717_gilantre_exchange.sql, 20261204083000_market_dual_prices.sql and the
+ * crypto migrations 20261211120000 and 20261212120000); the memory adapter below mirrors
  * them step for step so the World 1 server and its tests behave the same without a database.
  */
 
-export const MARKET_CODES = ['market_reserved', 'crypto_not_accepted', 'crypto_reserved', 'crypto_paying', 'crypto_order', 'crypto_amount_busy', 'crypto_tx_used', 'crypto_wallet_bad', 'crypto_price', 'crypto_coins', 'crypto_wallet', 'market_invalid', 'market_limit', 'market_not_owned', 'market_gone', 'market_own', 'market_gold', 'market_have_gear', 'market_full', 'market_unit_price', 'market_quote', 'character_not_found', 'spend_invalid', 'trade_invalid'];
+export const MARKET_CODES = ['market_reserved', 'crypto_not_accepted', 'crypto_reserved', 'crypto_paying', 'crypto_order', 'crypto_amount_busy', 'crypto_tx_used', 'crypto_requote_limit', 'crypto_tx_mismatch', 'crypto_wallet_bad', 'crypto_price', 'crypto_coins', 'crypto_wallet', 'market_invalid', 'market_limit', 'market_not_owned', 'market_gone', 'market_own', 'market_gold', 'market_have_gear', 'market_full', 'market_unit_price', 'market_quote', 'character_not_found', 'spend_invalid', 'trade_invalid'];
 
 export const marketError = (code) => new PersistenceError(code, code);
 
@@ -40,6 +41,7 @@ export function listingView(r) {
     price: r.price,
     fee: r.fee,
     unitPrice: r.unit_price == null ? null : Number(r.unit_price),
+    originalQty: r.original_qty == null ? null : Number(r.original_qty),
     pendingPayout: Number(r.pending_payout) || 0,
     status: r.status,
     createdAt: Date.parse(r.created_at) || 0,
@@ -381,6 +383,13 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
       if (l.seller_id === buyerId) throw marketError('market_own');
       if (!l.crypto_chains?.includes(chain)) throw marketError('crypto_not_accepted');
       if (l.crypto_wallets?.[chain] !== sellerAddress) throw marketError('crypto_not_accepted');
+      const state = stateOf(buyerId);
+      if (l.kind === 'gear' && state.crafted?.[l.item_id] === true) throw marketError('market_have_gear');
+      // Unpaid quotes by this buyer on this listing: a 30-minute window, then a wait until 2 hours after the first.
+      const firstAt = Math.min(...[...orders.values()].filter((o) => o.listing_id === l.id && o.buyer_id === buyerId
+        && ['pending', 'replaced', 'expired'].includes(o.status) && !o.seller_tx && !o.fee_tx
+        && Date.parse(o.created_at) > now() - 2 * 3600_000).map((o) => Date.parse(o.created_at)));
+      if (Number.isFinite(firstAt) && firstAt < now() - 30 * 60_000) throw marketError('crypto_requote_limit');
       if (held(l)) {
         const prior = orders.get(l.reserved_order);
         if (!prior || prior.buyer_id !== buyerId) throw marketError('crypto_reserved');
@@ -388,8 +397,6 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
         prior.status = 'replaced';
         release(l, prior.id);
       }
-      const state = stateOf(buyerId);
-      if (l.kind === 'gear' && state.crafted?.[l.item_id] === true) throw marketError('market_have_gear');
       if (chain === 'dash') {
         const clash = [...orders.values()].some((o) => o.status === 'pending' && o.chain === 'dash'
           && ((o.seller_address === sellerAddress && o.seller_atomic === String(sellerAtomic)) || (o.fee_address === feeAddress && o.fee_atomic === String(feeAtomic))));
@@ -400,7 +407,7 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
       const row = {
         id, listing_id: l.id, buyer_id: buyerId, buyer_account: buyerAccount, buyer_name: buyerName, seller_id: l.seller_id, seller_name: l.seller_name,
         chain, payer_address: payerAddress || null, seller_address: sellerAddress, fee_address: feeAddress,
-        seller_atomic: String(sellerAtomic), fee_atomic: String(feeAtomic), usd_cents: l.crypto_usd_cents, usd_price: Number(usdPrice), price_source: priceSource,
+        seller_atomic: String(sellerAtomic), fee_atomic: String(feeAtomic), usd_cents: lotUsdCents(l.crypto_usd_cents, l.qty, l.original_qty), usd_price: Number(usdPrice), price_source: priceSource,
         kind: l.kind, item_id: l.item_id, qty: l.qty, status: 'pending', created_at: iso(t), quote_expires_at: iso(t + quoteMinutes * 60_000),
         seller_tx: null, fee_tx: null, settled_at: null, delivered_at: null, note: null,
       };
@@ -436,9 +443,10 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
       o.seller_tx = sellerTx;
       o.fee_tx = feeTx;
       const l = listings.get(o.listing_id);
-      const free = l && l.status === 'active' && (l.reserved_order === o.id || !held(l));
+      const free = l && l.status === 'active' && l.qty === o.qty && (l.reserved_order === o.id || !held(l));
       if (!free) {
-        Object.assign(o, { status: 'unfilled', settled_at: iso(now()), note: 'Paid on-chain after the listing closed.' });
+        const shrank = l && l.status === 'active' && l.qty !== o.qty;
+        Object.assign(o, { status: 'unfilled', settled_at: iso(now()), note: shrank ? 'Paid on-chain after part of the lot sold for gold.' : 'Paid on-chain after the listing closed.' });
         return { status: 'unfilled', order: orderView(o) };
       }
       const state = stateOf(o.buyer_id);
@@ -449,7 +457,7 @@ export function createMemoryMarket({ getRow, writeState, now = () => Date.now() 
         state[bag][o.item_id] = Math.min(99999, (Number(state[bag][o.item_id]) || 0) + o.qty);
       }
       const version = writeState(o.buyer_id, state);
-      Object.assign(l, { status: 'sold', buyer_id: o.buyer_id, buyer_name: o.buyer_name, sold_at: iso(now()), settled: true, pending_payout: 0, crypto_order: o.id });
+      Object.assign(l, { status: 'sold', buyer_id: o.buyer_id, buyer_name: o.buyer_name, sold_at: iso(now()), settled: true, crypto_order: o.id });
       release(l, o.id);
       Object.assign(o, { status: 'paid', settled_at: iso(now()) });
       return { status: 'paid', order: orderView(o), version };
