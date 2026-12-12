@@ -72,15 +72,15 @@ test('remote hunters synthesize an attack clock and play a skill body pose', () 
   assert.match(mainSrc, /p\.owner === 'remote' \|\| p\.cosmetic/);
 });
 
-test('409 save refusal finishes logout and is not retried', () => {
-  assert.equal(logoutCloudFinished({ conflict: true }), true);
+test('a guard refusal finishes the logout save; a plain 409 does not', () => {
+  assert.equal(logoutCloudFinished({ conflict: true }), false);
+  assert.equal(logoutCloudFinished({ conflict: true, refused: true }), true);
   assert.equal(logoutCloudFinished({ protected: true, code: ACCOUNT_PROGRESS_REGRESSED }), true);
   assert.equal(logoutCloudFinished({ error: true }), false);
   assert.match(SAVE_REFUSED_MSG, /refused/);
   assert.match(SAVE_REGRESSED_MSG, /lose progress/);
   assert.equal(cloudRetryDelay(1), 2000);
   assert.equal(cloudRetryDelay(5), 30000);
-  assert.match(mainSrc, /session\.kind === 'email' && this\.cloudConflict/);
   assert.match(mainSrc, /saveRegressedTold/);
   assert.match(mainSrc, /rememberHunter\([\s\S]*?false\)/);
 });

@@ -596,9 +596,11 @@ export async function pushEmailHunt(session, data, keepalive = false) {
   const res = await accountOp(session, { op: 'account-save', progress }, keepalive);
   if (res?.state === 'off') return { error: true };
   if (res?.status === 409) {
+    // Only the guard's own signals mean "refused". Timestamps do not: a save from another tab or
+    // device that landed first is a plain conflict, merged and sent again.
     const protectedSave = res.json?.protected === true
       || res.json?.code === 'account_progress_regressed'
-      || (Number(progress.savedAt) || 0) >= (Number(res.json?.savedAt) || 0);
+      || res.json?.error === 'This hunt would lose progress already stored on the account.';
     return {
       conflict: true,
       protected: protectedSave,
