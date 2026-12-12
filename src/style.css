@@ -4472,8 +4472,6 @@ body.selecting #damage-layer { display: none; }
   #charselect.single-character .cs-panel { bottom: 210px; }
   .cs-name { font-size: 12px; min-height: 16px; }
   .cs-save { margin: 0; font-size: 10px; }
-  .cs-wallet-connect { padding: 8px 10px; font-size: 9px; }
-  .cs-wallet-status { font-size: 10px; }
   .cs-btn.big { min-width: 0; width: 188px; font-size: 11px; padding: 10px 8px; }
   .cs-toggle { display: none; }
   .cs-note { bottom: 112px; }
@@ -5736,25 +5734,7 @@ html:has(#panel:not(.hidden)) #debug-badge {
 }
 
 
-/* Keep Klever linking as a single inline action above Enter World. */
-.cs-wallet-connect {
-  pointer-events: auto;
-  min-width: 210px;
-  padding: 8px 14px;
-  font-size: 11px;
-}
-.cs-wallet-status {
-  min-height: 14px;
-  color: #e3d39b;
-  font-size: 10px;
-  text-shadow: 0 2px 3px #000;
-  text-align: center;
-}
-.cs-wallet-status:empty { display: none; }
 .cs-enter { gap: 7px; }
-@media (max-width: 620px) {
-  .cs-wallet-connect { min-width: 190px; padding: 7px 10px; }
-}
 
 
 /* Paid membership gate */
@@ -6283,7 +6263,7 @@ html:has(#panel:not(.hidden)) #debug-badge {
 #charselect .cs-panel { box-sizing: border-box; min-height: 0; }
 #charselect .cs-list { min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
 #charselect .cs-panel-head button, #charselect .cs-form-minimize { min-width: 44px; min-height: 44px; flex-shrink: 0; }
-#charselect .cs-account, #charselect .cs-wallet-status { overflow-wrap: anywhere; }
+#charselect .cs-account { overflow-wrap: anywhere; }
 #charselect .cs-info { min-width: 0; }
 #charselect .cs-info b { overflow: hidden; text-overflow: ellipsis; }
 #charselect form.cs-form.minimized {
