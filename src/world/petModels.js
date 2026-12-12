@@ -205,6 +205,8 @@ function wolfSculpt() {
     // Dark tear line under the eye.
     R.stamp([s * 4.3, 44.8, 42.2], [0.7, 1.3, 1.2], () => C.lip, true);
   }
+  // Where the eyes sit (design units), kept for the night eyeshine in petFx.js.
+  R.eyeAt = [[-4.25, 46.4, 42.3], [4.25, 46.4, 42.3]];
   eyes(R, [3.9, 46.4, 41.4], [1.6, 1.05, 1.4], { rim: C.black, iris: C.eye, irisHi: C.eyeHi, pupil: C.black, pupilH: 0.75 });
 
   for (const s of [-1, 1]) {
@@ -432,7 +434,7 @@ function boarSculpt() {
     // Small upper tusk (whetter) curling out over the big one.
     R.cap([s * 3.8, 27.6, 38.4], [s * 5, 27.2, 40], 0.8, 0.4, () => C.tuskLo);
   }
-  eyesAt(R, [0, 33.4, 30], [0.85, 0.32, 0.45], [1.1, 0.9, 1.1], { rim: C.lip, iris: C.iris, irisHi: 0xb07a3c, pupil: C.eye, pupilH: 0.7 });
+  R.eyeAt = eyesAt(R, [0, 33.4, 30], [0.85, 0.32, 0.45], [1.1, 0.9, 1.1], { rim: C.lip, iris: C.iris, irisHi: 0xb07a3c, pupil: C.eye, pupilH: 0.7 });
   for (const s of [-1, 1]) {
     // Heavy brow ridge over the eye with a few long lashes of bristle.
     const b = surf(R, [0, 35.6, 30], [s * 0.85, 0.25, 0.35]);
@@ -647,7 +649,7 @@ function cheetahSculpt() {
     // Whisker pads: rows of dark dots.
     for (let k = 0; k < 3; k++) for (let j = 0; j < 2; j++) R.stamp([s * 2.4, 48.6 + k * 0.6, 39.6 + j * 0.9], [0.35, 0.3, 0.35], () => C.blackHi, true);
   }
-  const eyeP = eyesAt(R, [0, 52.6, 34], [0.5, 0.15, 0.85], [1.8, 1.3, 1.6], { rim: C.black, rimScale: 1.12, iris: C.eye, irisHi: C.eyeHi, pupil: C.black, pupilH: 0.45, pupilW: 0.22 });
+  const eyeP = (R.eyeAt = eyesAt(R, [0, 52.6, 34], [0.5, 0.15, 0.85], [1.8, 1.3, 1.6], { rim: C.black, rimScale: 1.12, iris: C.eye, irisHi: C.eyeHi, pupil: C.black, pupilH: 0.45, pupilW: 0.22 }));
   // Black tear marks from the inner eye corner down the muzzle to the mouth corner,
   // and a white line under each eye.
   // Both are drawn as a chain of dabs projected onto the face surface, so they stay unbroken
@@ -761,7 +763,11 @@ let sharedMat = null;
 function kindOf(name) {
   const def = DEFS[name];
   if (!def) throw new Error(`unknown pet kind: ${name}`);
-  if (!kinds[name]) kinds[name] = makeKind(def.sculpt(), def.spec, def.S);
+  if (!kinds[name]) {
+    const rig = def.sculpt();
+    kinds[name] = makeKind(rig, def.spec, def.S);
+    kinds[name].eyeAt = rig.eyeAt || [];
+  }
   return kinds[name];
 }
 
@@ -806,7 +812,10 @@ export function buildPetModel(kind, opts = {}) {
     ],
   };
   const rest = { bodyY: g.body.position.y, bodyZ: g.body.position.z, neckX: 0 };
-  return { root, parts, kind, tris: k.tris, rest };
+  // Eye centres in the head joint's own space, for effects that ride on the eyes.
+  const hp = k.spec.find((p) => p.id === 'head').pivot;
+  const eyes = k.eyeAt.map((e) => new THREE.Vector3((e[0] - hp[0]) * k.size, (e[1] - hp[1]) * k.size, (e[2] - hp[2]) * k.size));
+  return { root, parts, kind, tris: k.tris, rest, eyes };
 }
 
 /** How fast a pet's legs cycle (radians a second) at a pace (0 idle .. 1 trot .. 1.6 run). */
