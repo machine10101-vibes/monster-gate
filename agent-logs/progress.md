@@ -4220,4 +4220,4 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Force-pushing the existing branch was refused again, so the rebased branch was pushed under a new name (`claude/back-quiver-rebase-1797089000`) and opened as PR #584; PR #583 was closed with a comment pointing to it. CI on #584 passed (test-and-build, verify).
   - PR #584 was squash-merged as a29e0b56.
   - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on a29e0b56.
-  - Render service srv-dbt3p35g1s2s738mel8g: the last live deploy was at f22f9886, well behind both merges, and every past deploy on this service was manually triggered (no autoDeploy), so a deploy was triggered for a29e0b56 (dep-dcel4gt9el5s73b4cf6g).
+  - Render service srv-dbt3p35g1s2s738mel8g: the last live deploy was at f22f9886, well behind both merges, and every past deploy on this service was manually triggered (no autoDeploy), so a deploy was triggered for a29e0b56 (dep-dcel4gt9el5s73b4cf6g). Confirmed live: production /healthz now reports build a29e0b5655f9.
