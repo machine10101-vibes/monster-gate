@@ -3929,3 +3929,44 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Tests: tests/mg-save-queue.test.js (+4), tests/logout-save-order.test.js and tests/mmo-online-vis.test.js updated (they encoded the old behaviour).
 - Verification: npm test 1844/1844 passed; npm run build ok. Not run: server smoke (no server change), browser play-through of a real refused save (needs a staging Supabase).
 - Not in scope: flushCloud keepalive on hide (item 3), forced hide pushes during a conflict (MG-SYS-14).
+
+## 2026-12-12 — Instance improvement run (two passes): decor, moving air, creatures, boss sigils, hoards, new guards
+
+- Request: "an improvement run on all of the instances adding detail and game content", then "take another pass".
+- One shared layer for all 16 instances (src/world/instanceLife.js). It is worked out from each den's own map and a fixed seed, and built the first time the den is shown (den.prepare). It is themed per den kind (INSTANCE_THEMES).
+  - Pass 1:
+    - wall-foot pieces (stalagmites, crystals, coral, candles, mushrooms, magma rock);
+    - clutter a step or two in (bones, pebbles, shells, urns);
+    - the boss's hoard (coins with gems, a chest, bones) at the wall nearest its lair;
+    - moving air: embers rise, snow and ash fall, motes, spores and wisps drift, bubbles rise. These are GPU points on the shared world clock.
+  - Pass 2:
+    - creatures: bats in the caves, gulls over the Budge Nest, the Aerie and the charter boat, glowing jellyfish in the Drowned Grotto, leaping fish at the Grotto and the Fishing Grounds;
+    - a pulsing rune sigil round each boss's floor (only where that floor is level and open);
+    - a warm lamp over each hoard (taken into the den's torch lights).
+  - Nothing here collides. Spawn (5 m), gate (7 m) and boss floor (8 m) are kept clear. Props that already have colliders and ore nodes are avoided.
+  - Every creature's pose is a pure function of world time (lifePose), so all World 1 screens match.
+- Content:
+  - Darksycle Den: the dragon's brood, 3 Gate Wraiths and 2 Void Slimes (src/data/darksycleDen.js, server/content.js darkbrood_*).
+  - Drowned Grotto: 7 Shellscuttlers on the trail and its landings (TIDE_DEN.guards, tidescuttler_*).
+  - Server: denFloorStep keeps those dens' monsters on their floor, never into the cave wall or the grotto's water (Grandiose excepted). It covers both server steps and client-controlled moves.
+- Fixed on the way: mote sizes were in pixels and washed the screen out (first browser pass). They are now in metres and capped at 28 px. Darksycle's sigil was cut to 2.4 m to sit on the raised nest.
+- Tests:
+  - tests/instance-life.test.js (10): decor clear of spawn, gate and boss floor; no colliders; plans deterministic; creatures in bounds, the same at the same world time; swimmers in water; sigil and lamp placed.
+  - server/tests/instance-guards.test.js (2): the server's own chase keeps the brood off the cave wall and the Shellscuttlers out of the water. With denFloorStep switched off, both fail (step 145 into the wall, step 113 into the water).
+  - Updated: tests/bellwarden-den.test.js counts only the Belfry's Shellscuttlers; tests/dens.test.js reads the Darksycle layout from src/data/darksycleDen.js.
+- Verification:
+  - npm test: 1869/1869.
+  - cd server && npm test: 262/262.
+  - npx vite build: ok.
+  - node server/scripts/smoke.mjs: ok (two clients, move and chat in sync, /healthz ok).
+  - Browser, every instance: all 16 build their layer with no console errors.
+    - The 13 boss dens have wall decor and a hoard. The Casindora caves get wall decor, clutter and bats; Castle Falenstine only air; the Fishing Grounds air, gulls and fish.
+    - 10 dens get a sigil. The Volcano Den and the Frozen Throne are skipped because their boss floor is not level.
+    - Screenshots are in the scratchpad (inst/after, inst/pass2).
+  - World 1, two signed-in clients on a local server, in the Darksycle Den and the Drowned Grotto:
+    - Ann and Bea have the same decor hash, the same creature position at the same world time, and the same server monster ids (5 brood, 7 Shellscuttlers). The server puts the brood at y 2 and the crabs at y 1.6.
+    - Their world clocks differed by 166 ms, the existing sync that already drives water and gates.
+    - No brood step off the floor, no crab step in the water.
+  - Core loop, guest play in the Darksycle Den: a wraith was attacked to death (36 → dead), evade moved 3.0 m, walking moved 7.5 m on the floor.
+  - Not checked by hand: quest progress and the village (not touched by this change).
+- Not merged or published yet: waiting for the owner. The branch also carries the earlier mage-hands work (ba3f3eaf), not yet on main.

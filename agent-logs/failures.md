@@ -1830,3 +1830,29 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: "ann no self id", "bea no self id", then "TypeError: Cannot read properties of undefined (reading 'x')" in the page.
 - Root cause: the probe script, not the game. It waited on a self-id field that does not exist (the id is mmo.you.id), and it read m.pos on client monsters, which keep their position in m.x / m.z.
 - Retry reason / outcome: fixed both field names in the probe and ran it again.
+
+## 2026-12-12 — Instance improvement: the new server guard tests passed without the fix
+- Task: instance improvement run, second pass. Iterations 1–3 (server/tests/instance-guards.test.js).
+- Approach: run the server's own monster steps (tickUncontrolledMonsters) with a hunter across the wall or water. Check each step stays on the den floor, then switch denFloorStep off to confirm the tests catch it.
+- Exact errors, with the check off:
+  - iteration 1: both tests still passed;
+  - iteration 2: still passed;
+  - iteration 3: "the Shellscuttler came for the hunter (0.26 m)", both with the check off and on.
+- Root cause:
+  - The monster stops about 2.3 m short of its target (attack reach), and 40 ticks was too short for the wraith to reach the wall.
+  - The test hunter had 40 hp: the Shellscuttler killed them and walked home, so the distance moved looked like 0.26 m.
+  - The browser probe showed no chase for the same reason the server test was needed: with a browser nearby, that client steers the monster, not the server.
+- Retry reason / outcome: the hunter now stands past the wall or water, the test runs 90 ticks, and the hunter is unkillable. With the check off: "step 145 at 802.80,812.45 is on the cave floor" and "step 113 at 1331.75,923.58 is on the trail" fail. With the check on, 2/2 pass.
+
+## 2026-12-12 — Instance improvement: two existing tests encoded the old layout
+- Task: instance improvement run. Iteration 1 (full npm test).
+- Exact errors:
+  - tests/bellwarden-den.test.js:78: "expected: 15, actual: 22" (Shellscuttler count).
+  - tests/dens.test.js:93: "The input did not match the regular expression /const OX = 800;\s*const OZ = 800;/".
+- Root cause:
+  - The Bellwarden test counted every Shellscuttler in the world as a Belfry guard; the Drowned Grotto now has 7 of its own.
+  - The Darksycle landing test read cave.js source for `const OX = 800`; the layout now lives in src/data/darksycleDen.js, shared with the server.
+- Retry reason / outcome:
+  - The Bellwarden test counts only shellscuttler_<n> ids.
+  - The landing test checks DARKSYCLE_DEN.ox/oz are 800, and that cave.js takes them from there.
+  - 17/17 in those two files.

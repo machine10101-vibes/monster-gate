@@ -82,7 +82,8 @@ test('Shellscuttlers guard the tunnel and Bellwarden stands in the nave, in solo
   assert.match(den, /V\.guards\.map\(\(\[x, z\]\) => \(\{ type: 'shellscuttler', x, z, delay: 30 \}\)\)/);
   assert.match(den, /\{ type: 'bellwarden', x: V\.nest\.x, z: V\.nest\.z, delay: 120 \}/);
   const list = createMonsters();
-  const crabs = list.filter((m) => m.type === 'shellscuttler');
+  // The Drowned Grotto keeps Shellscuttlers of its own (tidescuttler_*); count the belfry's.
+  const crabs = list.filter((m) => m.type === 'shellscuttler' && /^shellscuttler_\d+$/.test(m.id));
   const boss = list.filter((m) => m.type === 'bellwarden');
   assert.equal(crabs.length, V.guards.length);
   assert.equal(boss.length, 1);
