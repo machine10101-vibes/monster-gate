@@ -4270,3 +4270,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - "World 1 production verification" failed on its first attempt: one timing-dependent test in tests/landing-showcase.test.js (a 40 ms real sleep against 20 ms stall timers), unrelated to the menu. It passes locally 10/10, including under CPU load. The failed job was re-run: attempt 2 succeeded (1924/1924). Details in failures.md; a fix for the test is proposed there and needs the owner's approval.
 - No Render deploy was needed: the PR changes nothing under server/.
 - Not checked: the new menu on a real phone.
+
+## 2026-12-12 — Fix: the tour reload test no longer races on a busy machine
+- The "World 1 production verification" workflow failed after the last two merges (#588, #589) on the same test, tests/landing-showcase.test.js "the tour is the only hero…". Both times the Pages publish succeeded and the failed job passed on re-run (first run only; the second run is re-run below).
+- Cause and fix are in failures.md: the test now uses mock timers instead of a real sleep. No game code changed.
+- Verification: the file passes 3/3 here; mutation check fails as it should; `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+- Not merged: waiting for the owner.
