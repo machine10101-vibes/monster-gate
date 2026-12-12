@@ -4169,7 +4169,8 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - Walking frames with the camera alongside.
     - A shot: the bow comes up in about 2 frames, stays up 0.4 s after, then lowers (frame log).
   - Measured at rest: fist 0.79 m above the ground under the shoulder (1.36 m); front tip forward and low (0.56 m); the bow's face points down.
-- Published (2026-12-12): the owner said "Merge and publish". PR #580 was squash-merged as 4efe3bb1.
+- Published (2026-12-12): the owner said "Merge and publish". PR #580 was squash-merged as 4efe3bb1. "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on the merge commit. No Render deploy was needed for this PR alone (only client files), but one followed anyway for #584, below.
+
 ## 2026-12-12 — A worn quiver shows on the hunter's back
 - Request: "The quiver should show on the hunters back when equipped". Branch `claude/back-quiver-1797077853`.
 - Before: a worn quiver showed nowhere. `armorLook()` and the inspect look skipped the slot, the client and server look whitelists had no quiver slot, and there was no worn model.
@@ -4213,4 +4214,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - `node server/scripts/smoke.mjs` ok: two clients, move and chat in sync, /healthz ok.
   - Persistence is not touched, so `npm run test:persistence` was not run.
   - Not played in-game: movement, attack, evade, quests and the village. They are unchanged; the rig change was exercised walking and shooting in the tour.
-- Deployment: PR #583 is open, not merged; waiting for the owner. After merging, World 1 needs a Render redeploy (server look whitelists). Until then, other hunters do not see the quiver.
+- Deployment (2026-12-12): the owner said "Merge and publish".
+  - PR #580 (bow carry) merged first as 4efe3bb1.
+  - The quiver branch was rebased onto the new main (only agent-logs/progress.md conflicted, both PRs append to it; no code conflict) and re-verified: full suite 1920/1920, `npm run build` ok, `node server/scripts/smoke.mjs` ok.
+  - Force-pushing the existing branch was refused again, so the rebased branch was pushed under a new name (`claude/back-quiver-rebase-1797089000`) and opened as PR #584; PR #583 was closed with a comment pointing to it. CI on #584 passed (test-and-build, verify).
+  - PR #584 was squash-merged as a29e0b56.
+  - "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on a29e0b56.
+  - Render service srv-dbt3p35g1s2s738mel8g: the last live deploy was at f22f9886, well behind both merges, and every past deploy on this service was manually triggered (no autoDeploy), so a deploy was triggered for a29e0b56 (dep-dcel4gt9el5s73b4cf6g).
