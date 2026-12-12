@@ -24,6 +24,7 @@ import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStr
 import { ITEMS } from '../src/data/items.js';
 import { METALS } from '../src/data/metals.js';
 import { healCap } from '../src/data/healing.js';
+import { killXp } from '../src/data/skillXp.js';
 import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
 import { isPortalLanding, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
@@ -364,7 +365,7 @@ export class World {
         return item?.kind === 'ranged' ? 24 : Math.max(6, Number(item?.reach) || 2.8);
       },
       // A hen is worth what it is worth in solo play: a coin or two, and a feather (its drops).
-      xpFor: (monster) => (monster.passive ? 3 : Math.max(5, monster.level * 18)),
+      xpFor: (monster) => (monster.passive ? 3 : killXp(monster.level)),
       goldFor: (monster) => (monster.passive ? 1 + Math.floor(Math.random() * 2) : Math.max(2, monster.level * 5)),
       dropsFor: (monster) => dropsOf(monster.type).flatMap((drop) => {
         if (Math.random() >= drop.chance) return [];

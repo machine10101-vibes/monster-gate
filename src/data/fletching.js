@@ -15,8 +15,12 @@ export const arrowIdFor = (metalId) => (metalId === 'iron' ? 'iron_arrow' : `${m
 export const HEAD_IDS = METALS.map((m) => headIdFor(m.id));
 export const ARROW_IDS = METALS.map((m) => arrowIdFor(m.id));
 
-/** Fletching experience for one arrow: higher metals pay more (2 for copper up to 20 for platinum). */
-export const arrowXp = (metal) => 2 + metal.rank * 3;
+/**
+ * Fletching experience for one arrow, by metal: higher metals pay more, on the shared skill pace
+ * (src/data/skillXp.js, tools/progression-audit.mjs). A bar makes fifteen.
+ */
+export const ARROW_XP = { copper: 2, iron: 3, steel: 6.5, mithril: 18, adamite: 37, titanium: 75, platinum: 135, rune: 135, dragonite: 275 };
+export const arrowXp = (metal) => ARROW_XP[metal?.id] ?? 2 + (metal?.rank | 0) * 3;
 
 /** Fletching needs the same level as the metal's smithing, so each metal's arrows unlock with its forge. */
 export const arrowLevel = (metal) => metal.smith;

@@ -4263,3 +4263,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Test: tests/mg-hud-columns.test.js checks the column still runs bag … quest … settings and has no spellbook, catalog or skills button.
 - Verification: `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser (dev server, desktop 1280×720): the column lists the 8 buttons above; no page errors.
 - Not checked: the layout on a real phone (the layout maths is covered by tests/mg-hud-layout.test.js). Not merged: waiting for the owner.
+
+## 2026-12-12 — One leveling pace for every skill
+- Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
+- Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.
+- Change: one pace (XP/hour grows 3.5% a level, 99 in 200 h) for every non-combat skill.
+  - Rock, tree, fish, cook, fire, bar and arrow XP recalibrated (data files); Enchanting scaled by `ENCHANT_XP_SCALE` 0.39; precious ores/bars and silver/gold upgrades halved.
+  - `src/data/skillXp.js`: roll/run (Agility), stamina spent (Stamina) and burying (Spirit) now grow with the skill's level. Carving pays 1 XP each to Woodcutting and Fletching per log (was 15, which out-earned chopping).
+  - Combat kill XP unchanged (moved to `killXp`, same 18 per monster level); owner asked whether to slow it.
+- Tests: tests/skill-progression.test.js (every skill within 10% of 200 h at 99, near the target at 30/50/70/90, each ten levels slower than the last, tables on the calibrated pace). Updated world.test.js (copper XP), bones-spirit.test.js, mg-metals ordering (rune bar 1050).
+- Verification: `npm test` 1929/1929; `npm run build` ok; smoke below. Not played in-game: XP numbers only, no flow changed.

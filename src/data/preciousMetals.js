@@ -14,8 +14,8 @@ export const PRECIOUS_METALS = {
     bar: 'silver_bar',
     level: 20,
     smith: 20,
-    xp: 45,
-    barXp: 30,
+    xp: 21,
+    barXp: 15,
     base: 0.42,
     price: 60,
     barPrice: 100,
@@ -34,8 +34,8 @@ export const PRECIOUS_METALS = {
     bar: 'gold_bar',
     level: 40,
     smith: 40,
-    xp: 75,
-    barXp: 55,
+    xp: 59,
+    barXp: 27,
     base: 0.32,
     price: 150,
     barPrice: 250,
@@ -99,9 +99,9 @@ export const EVADE_CAP = 0.25;
 /** What each step costs and the Smithing it needs: +1 and +2 take silver, +3 takes gold. Index is the step (1..3). */
 export const UPGRADES = [
   null,
-  { level: 1, bar: 'silver_bar', bars: 1, smith: 20, xp: 40 },
-  { level: 2, bar: 'silver_bar', bars: 2, smith: 20, xp: 80 },
-  { level: 3, bar: 'gold_bar', bars: 1, smith: 40, xp: 120 },
+  { level: 1, bar: 'silver_bar', bars: 1, smith: 20, xp: 20 },
+  { level: 2, bar: 'silver_bar', bars: 2, smith: 20, xp: 40 },
+  { level: 3, bar: 'gold_bar', bars: 1, smith: 40, xp: 60 },
 ];
 
 /** Armor slots an upgrade adds evade to. */
