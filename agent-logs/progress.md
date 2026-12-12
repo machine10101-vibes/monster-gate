@@ -4264,6 +4264,18 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser (dev server, desktop 1280×720): the column lists the 8 buttons above; no page errors.
 - Not checked: the layout on a real phone (the layout maths is covered by tests/mg-hud-layout.test.js). Not merged: waiting for the owner.
 
+## 2026-12-12 — Published: menu column without Skills and Catalog (PR #588)
+- Published: the owner said "Merge and publish". PR #588 was squash-merged as d4e0e8f7 after CI passed (test-and-build and verify).
+- "Build and publish GitHub Pages" succeeded.
+- "World 1 production verification" failed on its first attempt: one timing-dependent test in tests/landing-showcase.test.js (a 40 ms real sleep against 20 ms stall timers), unrelated to the menu. It passes locally 10/10, including under CPU load. The failed job was re-run: attempt 2 succeeded (1924/1924). Details in failures.md; a fix for the test is proposed there and needs the owner's approval.
+- No Render deploy was needed: the PR changes nothing under server/.
+- Not checked: the new menu on a real phone.
+
+## 2026-12-12 — Fix: the tour reload test no longer races on a busy machine
+- The "World 1 production verification" workflow failed after the last two merges (#588, #589) on the same test, tests/landing-showcase.test.js "the tour is the only hero…". Both times the Pages publish succeeded and the failed job passed on re-run (first run only; the second run is re-run below).
+- Cause and fix are in failures.md: the test now uses mock timers instead of a real sleep. No game code changed.
+- Verification: the file passes 3/3 here; mutation check fails as it should; `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
+- Not merged: waiting for the owner.
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.
