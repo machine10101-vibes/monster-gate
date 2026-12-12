@@ -1866,6 +1866,32 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Outcome: 1854/1854 passed on the next run.
 - Earlier in the same task, a new test expected Leap's cast to throw earth. Its earth comes on landing (leapImpact), not on the cast, so the test now checks Execute and Thunderclap. Ice Nova's shards come from its spikes' onShatter, which the recorder does not run, so the test checks its mist instead.
 
+## 2026-12-12 — Pet visuals: the browser scripts could not call a pet at first
+- Task: pet visuals run. Iterations 1–3 (scratchpad bar/pets.mjs baseline screenshots).
+- Exact errors:
+  - progress.classId was null: the shared helper always entered the world as a warrior.
+  - castSkill(g, 'callwolf') returned false until data.skills.classId was 'ranger' and trained.callwolf was set.
+  - "Failed to resolve module specifier 'three'": a bare import inside page.evaluate.
+- Root cause: script set-up, not game code. The helper had no class parameter; holdsSkill reads data.skills.trained/learned and data.skills.classId; the page cannot resolve bare module names.
+- Retry reason / outcome: the helper now takes a classId. The script sets skills.classId and trained.callwolf, and does the camera maths with plain numbers. Pets are called and shot.
+
+## 2026-12-12 — Pet visuals: paw prints did not show in screenshots
+- Task: pet visuals run. Iterations 1–5 (browser checks of src/world/petFx.js).
+- Approach: screenshot a walking pet, then probe the print material.
+- Exact errors / findings:
+  - 6–8 prints were stamped, but none were visible. A centre-pixel readback showed almost no change.
+  - The page runs at about 2 fps under SwiftShader, and one screenshot takes seconds. The demo kept running on the real clock, so the prints (7 s life) had faded before capture.
+  - The centre of a paw texture is the gap between pad and toes, so the centre-pixel test was blind.
+  - Also found: at 0.17 m and alpha 0.5 the prints were too faint to read at play distance.
+- Root cause: test-harness timing and a weak probe, plus prints tuned too faint. The material was fine: the plain and fade shaders both render, and 1.2 m forced prints were clearly drawn.
+- Retry reason / outcome: the demo now runs on its own simulated clock and is frozen before capture. Prints are 0.2–0.24 m at alpha 0.72; boar and cheetah eyeshine is brighter and larger. All three kinds read in the screenshots.
+
+## 2026-12-12 — Pet visuals: a 1.2 m leap still left prints
+- Task: pet visuals run. Iteration 1 (tests/pet-fx.test.js "none mid-pounce").
+- Exact error: "8 !== 0" prints for a pet 1.2 m above the ground.
+- Root cause: groundAt treated any height over 0.6 m from the terrain as "standing on something the terrain does not know of" (a deck), so the leap looked like ground.
+- Retry reason / outcome: the deck tolerance is now 2 m, above a pounce's 1.6 m arc, and prints are skipped while the pet's own pounce flag is set. 7/7 pass.
+
 ## 2026-12-12 — Exchange audit: test and harness failures on the way
 - Task: Exchange front-end/back-end audit. Iterations 1–3.
 - 1. server/tests/market-crypto.test.js, new expiry test. Error: "ReferenceError: Cannot access 'market' before initialization". Root cause: a local `const market` shadowed the imported helper. Retry: renamed it `wm`. Outcome: 5/5 pass.

@@ -14,6 +14,7 @@ import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import { showServerRiftChest } from '../world/rift.js';
 import { showCeilingVolley } from '../world/volcanoSpikes.js';
 import { syncWorldClock } from '../world/worldClock.js';
+import { localOnlyMonster } from '../entities/monsters.js';
 import { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resolveWorldUrl } from './worldProtocol.js';
 import { characterCreateServerMessage } from '../content/characterCreate.js';
 
@@ -110,10 +111,7 @@ function localLook(game) {
   return look ? { ...look } : null;
 }
 
-/** A monster World 1 does not run: made by this browser alone (not a debug spawn, not one already dying). */
-export function localOnlyMonster(m) {
-  return !!m && !m.serverAuthoritative && !m.dead && !m.remove && !m.debugSpawn && !m.puppet;
-}
+export { localOnlyMonster };
 
 function toast(game, text, ms = 3200) {
   game?.hud?.toast?.(text, ms);
@@ -516,6 +514,7 @@ export class MmoClient {
       try { prev.close(); } catch { /* already closing */ }
     }
     this.you = null;
+    this.forgetWorldMonsters();
     this.setStatus(this.attempt ? 'reconnecting' : 'connecting');
     let ws;
     try {
@@ -544,6 +543,7 @@ export class MmoClient {
       this.stopPing();
       this.settleMarket();
       this.you = null;
+      this.forgetWorldMonsters();
       console.info('World socket closed', event?.code, event?.reason || '');
       this.ws = null;
       if (!this.closed && !this.fatal && !this.authHold && !this.authRetrying && !this.replacedHold) this.schedule();
@@ -908,6 +908,9 @@ export class MmoClient {
       this.attempt = 0;
       this.queue = null;
       this.you = msg.you || null;
+      // A new session: the monster list is told afresh, and this browser's own monsters are culled again.
+      this.forgetWorldMonsters();
+      this.game?.spawner?.resetOnlineCull?.();
       // A new session: World 1 tells the ground items in view afresh.
       this.game?.clearGroundItems?.();
       this.updatePvpBoard();
@@ -1108,6 +1111,16 @@ export class MmoClient {
     if (!this.rewardSnapshot || !this.game?.player) return;
     this.game.syncServerRewardState?.(this.rewardSnapshot);
     this.rewardSnapshot = null;
+  }
+
+  /**
+   * Between sessions the last session's monster list is stale: matching against it would adopt monsters this
+   * browser refilled while the socket was down, and dropping by it would act before the new world has spoken.
+   * Until the new session's first snapshot, nothing is adopted or dropped by it.
+   */
+  forgetWorldMonsters() {
+    this.entitiesSeen = false;
+    this.entities = { ...this.entities, monsters: [] };
   }
 
   syncAuthoritativeMonsters() {

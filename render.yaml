@@ -2,7 +2,7 @@ services:
   - type: web
     name: monster-gate-world-1
     runtime: node
-    plan: free
+    plan: starter # live since 2026-12-08: paid instances never sleep
     buildCommand: npm run ci:server
     startCommand: npm run start:server
     healthCheckPath: /healthz
