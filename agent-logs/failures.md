@@ -1823,3 +1823,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: "page.evaluate: Execution context was destroyed, most likely because of a navigation." after den 9 of 16 (Antlered Barrow).
 - Root cause: I edited src/data/tideDen.js while the scan ran. Vite's dev server saw the change and reloaded the page. This is the same lesson as before: never change the working tree while a background check reads it.
 - Retry reason / outcome: the first 9 dens are already covered (layer built, no errors). The scan runs again for all dens after the server edits are done, with no edits during the run.
+
+## 2026-12-12 — Instance improvement, World 1 probe: script errors on its first run
+- Task: instance improvement run, second pass. Iteration 1 (two-client World 1 check, scratchpad mmo/denprobe.mjs).
+- Approach: two signed-in clients (Ann, Bea) on a local World 1 server enter the Darksycle Den and the Drowned Grotto. The script compares decor, creature paths and server monsters.
+- Exact error: "ann no self id", "bea no self id", then "TypeError: Cannot read properties of undefined (reading 'x')" in the page.
+- Root cause: the probe script, not the game. It waited on a self-id field that does not exist (the id is mmo.you.id), and it read m.pos on client monsters, which keep their position in m.x / m.z.
+- Retry reason / outcome: fixed both field names in the probe and ran it again.
