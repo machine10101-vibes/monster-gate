@@ -80,7 +80,8 @@ function isPartyRemote(r, partyOf) {
 }
 
 /** Area and city names for the map the player opens (also drawn on the guild master's spawn map). */
-export { landMapLabels } from './mapLabels.js';
+import { landMapLabels } from './mapLabels.js';
+export { landMapLabels };
 
 function caveMapLabels(cave) {
   if (cave.kind === 'falenstine') {

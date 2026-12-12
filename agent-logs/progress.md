@@ -4141,3 +4141,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - With the publishable key and no sign-in, each handler answers with its own refusal: signup 400 "Enter the email address for this account.", membership referral-claim 401, admin referral_paid 401.
   - Not exercised live: a real referred sign-up and a real payout record (needs real accounts; production has 0 referrals).
   - No migration and no World 1 deploy were needed.
+
+## 2026-12-12 — Beta loose ends: World Map fix, first-run tutorial, runtime error reports
+
+- Branch `claude/project-thread-vkg841` from main at cf4466a.
+- Fixed: the World Map (M, and the map menu button) threw `ReferenceError: landMapLabels is not defined` and did not open, since 0b5ec4f (2026-12-09) moved the labels to `mapLabels.js` and left only a re-export in `hud.js`. Found by opening every HUD panel in a browser, then confirmed by an ESLint `no-undef` sweep of `src/` and `server/` (this was the only hit). Test: `tests/hud-map-labels.test.js`.
+- Added: first-run tutorial (`src/ui/firstRun.js`), audit item "tutorial" (P1). Five steps (move, attack, evade, open bag, talk) that advance on the real action, a Skip button, shown once per device (`mg-first-run-v1`) to a new hunter only (never on "Welcome back"). Text follows the hunter's key bindings and touch controls. Hidden while a menu is open. Test: `tests/first-run-tutorial.test.js`.
+- Added: in-world error reports (`src/net/runtimeFaults.js`), audit item P1 "No window.onerror". `error` and `unhandledrejection` POST to World 1 `/client-error` with the load-fault shape and caps (300/2500), each message once, max 5 per page, browser/extension noise ignored. No analytics. Test: `tests/runtime-faults.test.js`.
+- Reviewed, not changed: MG-SYS-14. A forced hide save during a conflict/first sync is still skipped, but `checkpointTabClose` writes the pending copy first and a refused hunt is kept by `markSaveRefused`, so nothing on the device is lost; a hunt cannot start while `cloudSyncing`. Keepalive on hide is already in (`flushCloud({ keepalive })`). Default graphics High stays (owner decision, #502).
+- Verification: npm run build ok; npm test 1923/1923. Browser (Playwright, vite dev, guest local hunt, swiftshader): tutorial shown to a new hunter, advanced by real W/J/Space/B/F presses to done; all 15 HUD panels open with no page errors. The software renderer runs the sim at ~5% speed, so the walk step was finished by moving the hunter 5 units in script.
+- Not run: `node server/scripts/smoke.mjs` (no server files changed); real World 1 session (needs an account).
