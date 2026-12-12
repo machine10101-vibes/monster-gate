@@ -4263,3 +4263,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Test: tests/mg-hud-columns.test.js checks the column still runs bag … quest … settings and has no spellbook, catalog or skills button.
 - Verification: `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok. Browser (dev server, desktop 1280×720): the column lists the 8 buttons above; no page errors.
 - Not checked: the layout on a real phone (the layout maths is covered by tests/mg-hud-layout.test.js). Not merged: waiting for the owner.
+
+## 2026-12-12 — Published: menu column without Skills and Catalog (PR #588)
+- Published: the owner said "Merge and publish". PR #588 was squash-merged as d4e0e8f7 after CI passed (test-and-build and verify).
+- "Build and publish GitHub Pages" succeeded.
+- "World 1 production verification" failed on its first attempt: one timing-dependent test in tests/landing-showcase.test.js (a 40 ms real sleep against 20 ms stall timers), unrelated to the menu. It passes locally 10/10, including under CPU load. The failed job was re-run: attempt 2 succeeded (1924/1924). Details in failures.md; a fix for the test is proposed there and needs the owner's approval.
+- No Render deploy was needed: the PR changes nothing under server/.
+- Not checked: the new menu on a real phone.

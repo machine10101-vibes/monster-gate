@@ -1951,3 +1951,10 @@ Improvement proposal: add a repository snapshot materialization command to the t
   - Root cause: stale captures. A probe showed the viewer's model held the quiver (1 child), and a fresh capture showed it.
   - Outcome: no code change.
 - Review (latest failures): no three similar failures. Lesson: probes outside the repo must import three by its absolute path.
+
+## 2026-12-12 — Menu publish: World 1 production verification failed on a timing test
+- Task: publish PR #588 (menu column without Skills and Catalog). Iteration 1.
+- Exact error (run 48986101664, step "Run client and live server tests", 1923 of 1924 passed): tests/landing-showcase.test.js:105, "the tour is the only hero: a failed or stalled frame is reloaded…", `+ undefined - '/play/?embed=tour&try=2'`.
+- Root cause (likely): the test waits a real 40 ms for a 20 ms stall timer (`stallMs: 20`, `firstWordMs: 20`) and then expects the second retry's frame. On a loaded CI runner the timers fire late and the frame is not there yet. Not caused by #588: the same suite passed on the PR's own CI, and the test passed 6 of 6 runs here and 4 of 4 under CPU load.
+- Retry reason / outcome: re-ran the failed job (test not skipped or changed). Attempt 2 of run 48986101664 passed, so the flake is confirmed; it passed 1924/1924.
+- Proposal (needs the owner's approval, no change made): give the test an injectable clock or wait on the frame instead of a fixed sleep.
