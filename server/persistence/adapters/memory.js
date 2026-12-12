@@ -26,7 +26,8 @@ const REWARD_XP = new Set(['strength', 'agility', 'stamina', 'attack', 'defense'
  * In-memory store for local dev and unit tests. Same contract as the
  * Supabase adapter: optimistic version, unique names, no guest rows.
  */
-export function createMemoryAdapter() {
+/** @param {{ now?: () => number }} [options] `now` drives Exchange holds and expiry in tests. */
+export function createMemoryAdapter(options = {}) {
   const byUser = new Map();
   const names = new Map();
   const friendships = new Map();
@@ -47,6 +48,7 @@ export function createMemoryAdapter() {
   }
 
   const market = createMemoryMarket({
+    now: options.now,
     getRow: rowOf,
     writeState(userId, state) {
       const row = rowOf(userId);

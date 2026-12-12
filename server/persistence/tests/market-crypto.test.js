@@ -185,3 +185,76 @@ test('Supabase adapter calls the crypto SQL functions with their declared parame
     'market_crypto_record_tx', 'market_crypto_settle', 'market_crypto_expire', 'market_crypto_ack']);
   assert.equal(await code(m.setPayoutWallet({ accountId: S, chain: 'cro', address: TREASURY.cro })), 'crypto_wallet_bad');
 });
+
+/* Exchange audit, 2026-12-12: settle, holds and lot prices. */
+async function clocked() {
+  let t = Date.now();
+  const a = createMemoryAdapter({ now: () => t });
+  await a.create(S, 'Seller', { state: { gold: 0, goods: { copper_ore: 10 }, materials: {}, crafted: {} } });
+  await a.create(B, 'Buyer', { state: { gold: 500, goods: {}, materials: {}, crafted: {} } });
+  await a.create(C, 'Other', { state: { gold: 500, goods: {}, materials: {}, crafted: {} } });
+  const { listingId } = await a.market.list({ sellerId: S, sellerName: 'Seller', kind: 'good', itemId: 'copper_ore', qty: 10, price: 900, unitPrice: 100, ...rules,
+    crypto: { usdCents: 1000, chains: ['cro'], wallets: { cro: CRO_SELLER } } });
+  return { a, listingId, later: (ms) => { t += ms; } };
+}
+const buyOne = (a, listingId) => a.market.buy({ listingId, buyerId: C, buyerName: 'Other', purchase: 'one', expectedQty: 1, expectedPrice: 100 });
+
+test('a crypto sale of the rest of a lot keeps the gold owed for earlier single sales', async () => {
+  const { a, listingId } = await clocked();
+  await buyOne(a, listingId);
+  assert.equal((await a.market.summary({ sellerId: S })).due, 95);
+  const o = await reserve(a, listingId);
+  assert.equal(o.qty, 9);
+  assert.equal((await a.market.cryptoSettle({ orderId: o.id, sellerTx: '0x' + '1'.repeat(64), feeTx: '0x' + '2'.repeat(64) })).status, 'paid');
+  assert.equal((await a.market.summary({ sellerId: S })).due, 95, 'the 95 gold from the single sale is still owed');
+  assert.equal((await a.market.collect({ sellerId: S })).gold, 95);
+  assert.equal((await a.load(B)).state.goods.copper_ore, 9);
+});
+
+test('a late crypto payment for a lot that shrank is unfilled, never more items than the listing holds', async () => {
+  const { a, listingId, later } = await clocked();
+  const o = await reserve(a, listingId);
+  assert.equal(o.qty, 10);
+  later(16 * 60_000); // the 15-minute hold lapses unpaid
+  await buyOne(a, listingId);
+  const r = await a.market.cryptoSettle({ orderId: o.id, sellerTx: '0x' + '1'.repeat(64), feeTx: '0x' + '2'.repeat(64) });
+  assert.equal(r.status, 'unfilled');
+  assert.match(r.order.note, /part of the lot/);
+  assert.equal((await a.load(B)).state.goods.copper_ore || 0, 0);
+  assert.equal((await a.load(C)).state.goods.copper_ore, 1);
+  assert.equal((await a.market.listing({ listingId })).qty, 9);
+});
+
+test('one buyer cannot hold a listing forever with fresh quotes', async () => {
+  const { a, listingId, later } = await clocked();
+  // Switching coins or re-quoting inside the first 30 minutes is free.
+  for (let i = 0; i < 4; i++) {
+    await reserve(a, listingId);
+    later(5 * 60_000);
+  }
+  later(11 * 60_000); // 31 minutes after the first quote
+  assert.equal(await code(reserve(a, listingId)), 'crypto_requote_limit');
+  later(16 * 60_000); // the last hold lapses; the seller and gold buyers are free again
+  assert.equal((await buyOne(a, listingId)).qty, 1);
+  assert.equal(await code(reserve(a, listingId)), 'crypto_requote_limit', 'still waiting out the 2 hours');
+  later(2 * 3600_000);
+  assert.equal((await reserve(a, listingId)).qty, 9, 'quotes again after the wait');
+});
+
+test('the dollar price of a lot is prorated after single-item gold sales', async () => {
+  const { a, listingId } = await clocked();
+  await buyOne(a, listingId);
+  await buyOne(a, listingId);
+  const o = await reserve(a, listingId);
+  assert.deepEqual([o.qty, o.usdCents], [8, 800]);
+  assert.equal((await a.market.listing({ listingId })).originalQty, 10);
+});
+
+test('the crypto SQL fixes mirror the memory store', () => {
+  const sql = readFileSync(new URL('../../../supabase/migrations/20261212120000_exchange_crypto_fixes.sql', import.meta.url), 'utf8');
+  const settle = sql.slice(sql.indexOf('function public.market_crypto_settle'));
+  assert.doesNotMatch(settle, /pending_payout\s*=\s*0/, 'settle must not wipe uncollected gold');
+  assert.match(settle, /l\.qty <> o\.qty/);
+  assert.match(sql, /crypto_requote_limit/);
+  assert.match(sql, /market_crypto_lot_cents\(l\.crypto_usd_cents, l\.qty, l\.original_qty\)/);
+});

@@ -2,7 +2,7 @@ import { createBucket } from './limits.js';
 import { MARKET, listingProblem, matchItems, tradeable, CATEGORIES, SORTS } from '../src/data/market.js';
 import { marketCodeOf } from './persistence/market.js';
 import {
-  CRYPTO, TREASURY, cleanAddress, coinById, coinDecimal, cryptoOfferProblem, exchangeMemo, splitAtomic,
+  CRYPTO, TREASURY, cleanAddress, coinById, coinDecimal, cryptoOfferProblem, exchangeMemo, splitAtomic, lotUsdCents,
 } from '../src/data/cryptoMarket.js';
 import { checkOrderPayment, cleanTxId, createChainClient, usdToAtomic } from './cryptoPay.js';
 
@@ -61,7 +61,7 @@ function publicListing(l, userId) {
     settled: l.settled,
     mine: !!userId && l.sellerId === userId,
     // Crypto terms: the dollar price and the coins. Seller wallets leave the server only inside a buyer's quote.
-    cryptoUsdCents: l.cryptoUsdCents || null,
+    cryptoUsdCents: lotUsdCents(l.cryptoUsdCents, l.qty, l.originalQty) || null,
     cryptoChains: l.cryptoUsdCents ? l.cryptoChains || [] : [],
     reserved: !!l.reservedOrder && l.reservedUntil > Date.now(),
     paidCrypto: !!l.cryptoOrder,
@@ -370,10 +370,18 @@ export class WorldMarket {
     if (chain !== 'dash' && !payer) throw new MarketError('crypto_payer');
     const price = await this.pay.price(chain).catch(() => null);
     if (!price?.price) throw new MarketError('crypto_price_feed');
-    const total = usdToAtomic(listing.cryptoUsdCents, price.price, chain);
+    const total = usdToAtomic(lotUsdCents(listing.cryptoUsdCents, listing.qty, listing.originalQty), price.price, chain);
     const split = splitAtomic(total, CRYPTO.feeBp);
     if (split.seller <= 0n || split.fee <= 0n) throw new MarketError('crypto_price');
     const buyerId = session.charId || session.userId;
+    // A DASH payment carries no memo: before a new quote replaces this buyer's earlier one, make sure nothing was sent.
+    if (listing.reservedOrder && listing.reservedUntil > Date.now()) {
+      const prior = await this.store.cryptoOrder({ orderId: listing.reservedOrder });
+      if (prior?.status === 'pending' && prior.buyerId === buyerId && prior.chain === 'dash') {
+        const seen = await checkOrderPayment(this.pay, prior).catch(() => ({ unreachable: true }));
+        if (seen.unreachable || seen.paid || seen.seller?.ok || seen.fee?.ok) throw new MarketError('crypto_paying');
+      }
+    }
     let order = null;
     for (let tries = 0; !order; tries++) {
       // DASH has no memo: a small random tag (1-999 duffs on each leg) makes the amounts this order's own.
@@ -405,6 +413,13 @@ export class WorldMarket {
     if ((msg.sellerTx && !sellerTx) || (msg.feeTx && !feeTx) || (!sellerTx && !feeTx)) throw new MarketError('crypto_tx');
     // One transaction pays both legs on KLV and SOL; on CRO and DASH the legs are separate transactions.
     if (!coin.oneTx && sellerTx && sellerTx === feeTx) throw new MarketError('crypto_tx');
+    // A visible transaction must pay this order (memo, payer, receivers) before it is stored: nobody can park
+    // someone else's transaction id on their own order. One still on its way is stored and checked by the watcher.
+    if (order.chain !== 'dash' && order.status === 'pending') {
+      const probe = await checkOrderPayment(this.pay, { ...order, sellerTx: sellerTx || order.sellerTx, feeTx: feeTx || order.feeTx }).catch(() => ({ unreachable: true }));
+      const wrong = (leg, tx) => tx && probe[leg] && !probe[leg].ok && !probe[leg].pending;
+      if (!probe.unreachable && (wrong('seller', sellerTx) || wrong('fee', feeTx))) throw new MarketError('crypto_tx_mismatch');
+    }
     const saved = await this.serial(() => this.store.cryptoRecordTx({ orderId, buyerId: order.buyerId, sellerTx: sellerTx || null, feeTx: feeTx || null, payingMinutes: CRYPTO.payingMinutes }));
     this.checkedAt.delete(orderId);
     const check = await this.checkSoon(saved);
@@ -477,7 +492,9 @@ export class WorldMarket {
     const lateBy = Date.parse(order.quoteExpiresAt) + CRYPTO.lateMinutes * 60_000;
     // Nothing paid by the end of the late window, or only one leg a day after it: the order closes.
     const nothing = !result.seller?.ok && !result.fee?.ok;
-    if (!result.unreachable && ((nothing && now > lateBy) || now > lateBy + 86_400_000)) {
+    // A reported transfer still confirming is not "nothing": it gets the same day as a half-paid order.
+    const inFlight = (order.sellerTx && result.seller?.pending) || (order.feeTx && result.fee?.pending);
+    if (!result.unreachable && ((nothing && !inFlight && now > lateBy) || now > lateBy + 86_400_000)) {
       const expired = await this.serial(() => this.store.cryptoExpire({ orderId: order.id })).catch(() => null);
       this.checkedAt.delete(order.id);
       const s = this.sessionFor(order.buyerId);
@@ -522,7 +539,7 @@ export class WorldMarket {
     if (this.sweeping) return this.sweeping;
     this.sweeping = (async () => {
       try {
-        const open = await this.store.cryptoOpen({ limit: 50 });
+        const open = await this.store.cryptoOpen({ limit: 200 });
         for (const o of open) await this.checkOrder(o, { force: true });
       } catch (err) {
         if (!this.sweepWarned) console.warn('crypto watcher', err?.message || err);

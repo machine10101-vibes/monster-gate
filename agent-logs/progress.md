@@ -3755,6 +3755,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - UI rendered in Chromium through a throwaway harness (fake World 1 link), desktop and 390 px mobile: sell section, browse cards, coin picker, CRO and DASH quotes, paying status, My listings (purchases, sales, payout wallets). The quote countdown was blank until the first tick; fixed.
 - Not checked: real payments on any chain, since the sandbox cannot reach chain or price hosts. The KLV two-transfer and memo transaction has not been signed by a real Klever extension. Also not checked: a signed-in World 1 session with two clients.
 - Deployment: not deployed. The migration is not applied. Branch `claude/exchange-crypto-1796965784` pushed; no pull request. Waiting for owner approval (payments, DB schema).
+- Update 2026-12-12: owner approved ("Merge publish apply to migration and deploy on world 1"). PR #562 squash-merged as 9d427b9d, migration `exchange_crypto_sales` applied to Supabase, World 1 deployed on Render (deploy dep-dcdpi2d9fdbs73afgdng live; /healthz build 9d427b9dd9f3).
 
 ## 2026-12-11 — "Hunter in game still looks like the old version" (investigation)
 - Main (9d427b9d) and gh-pages (published 9d427b9d) both hold the latest hunter body update, #561 (afa1cb5c): sculpted head, fists, rounded limbs, fuller shoulders, slimmer forearms. The #561 branch has no content diff against main, and no other remote branch changes humanoid/hunterReal/hunterForm/hunterHead.
@@ -3894,3 +3895,38 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Tests: tests/mg-save-queue.test.js (+4), tests/logout-save-order.test.js and tests/mmo-online-vis.test.js updated (they encoded the old behaviour).
 - Verification: npm test 1844/1844 passed; npm run build ok. Not run: server smoke (no server change), browser play-through of a real refused save (needs a staging Supabase).
 - Not in scope: flushCloud keepalive on hide (item 3), forced hide pushes during a conflict (MG-SYS-14).
+
+## 2026-12-12 — Exchange audit: front end, back end and layout
+- Owner: "Beautiful front end and back end Auto of the in-game market system and make sure all of the mechanics are working properly do a audit of the UI and make sure that it is laid out as efficiently as possible".
+- How: two independent reviews (back end, front end). Then a two-player run on a local World 1 (Ann sells, Bea buys) through the real Exchange panel in Chromium, at desktop 1280 and phone 390. Every gold mechanic was checked against both saves: list, buy 1, buy the rest of a lot (prorated), sold notices, collect, gear list and cancel.
+- Back-end fixes (new migration `supabase/migrations/20261212120000_exchange_crypto_fixes.sql`, plus the memory adapter and server/market.js):
+  1. A crypto sale of a lot no longer wipes the gold the seller is owed from earlier single sales (`pending_payout` is kept; collect pays it).
+  2. A crypto payment that lands after part of the lot sold for gold is marked unfilled. It no longer delivers the whole original quantity.
+  3. The crypto price follows the lot: 8 left of 10 quotes 8/10 of the dollar price (min $1). Same rule in SQL, the memory adapter, browse cards and quotes (`lotUsdCents`).
+  4. Re-quoting cannot hold a listing forever. A buyer gets 30 minutes of quotes on one listing, then waits until 2 hours after the first (`crypto_requote_limit`).
+  5. A transaction id already used by another order is refused in both columns (`market_crypto_tx_taken`). A KLV/SOL/CRO tx that is visible on-chain but does not pay this order is refused at once (`crypto_tx_mismatch`).
+  6. A payment still confirming is not expired at the late deadline (24 h backstop). A DASH re-quote checks the chain first, so a sent payment is never orphaned. The watcher now scans 200 orders.
+- Front-end fixes (src/ui/exchange.js, src/ui/exchangeCrypto.js, src/net/mmo.js, src/main.js):
+  - Buy, list, cancel and collect apply to the local save even if the panel closed during the request.
+  - A request that loses its socket or gets no answer in 12 s says "No answer from World 1. Check My listings and your bag before trying again" (`market_unknown`). It no longer says "busy".
+  - Selling: the bulk total follows per-item × quantity until the seller types their own. Going from 1 to many keeps the price they set. A blank or bad price no longer turns into 1 gold; List is disabled and the reason shown.
+  - Filters hidden by a category (monster, level) are cleared. An emptied last page steps back. Prev/Next and buttons are disabled while busy.
+  - Crypto pay window: an expired quote cannot be paid; it offers "Get a new quote". A CRO payment with only the fee sent offers "Send the seller's share". The status poll repaints only when something changed. A failed DashPay chunk shows one error instead of looping. Delivered orders are also remembered in memory, for browsers that block storage.
+  - The buy confirm is a dialog (role, Escape, focus), stays in view when scrolled, survives repaints and is dropped on reconnect. Tabs have tab roles; the note is aria-live.
+- Layout:
+  - Browse cards are two rows: picture, name, seller and time on top; then a full-width strip with the price ("22g each / 100g for all 5") and short buttons (Buy 1, Buy all). Long names and sellers no longer get squeezed. There is no buy button on your own listing.
+  - The Collect tab is gone. A collect bar sits at the top of My listings ("36 gold from sales, after the fee … Collect 36g"); the tab shows a green "36g" badge.
+  - Payout wallets fold into a "Payout wallets · N of 4 set" row. The empty "Crypto sales" heading is gone.
+  - Help and description text back to 12px (the panel's 16px paragraph rule was overriding it). Phone: the three tabs fit on one row, a smaller header and hero, and picking an item scrolls the form into view.
+- Tests: tests/market-request.test.js (3, new); server/tests/market-crypto.test.js (+1, the SOL test updated for the tx check); server/persistence/tests/market-crypto.test.js (+5).
+- Verification:
+  - npm test 1854/1854; cd server && npm test 261/261; npm run test:persistence 62/62; npm run build ok; node server/scripts/smoke.mjs ok.
+  - Migration on local Postgres 16, after the three earlier market migrations: prorated cents (800 for 8 of 10), settle keeps 19g owed and collect pays it once, tx reuse refused across columns, late shrunk lot unfilled with the lot untouched, re-quote window and 2 h wait, another buyer still blocked by the hold, and execute only for service_role.
+  - Two-player browser run at desktop and phone: Ann listed 10 copper (4 each / 36 bulk; a blank bulk disabled List). Bea bought 1 for 4g, then the rest for 33g. Ann got two sold notices and collected 36 from the bar. Budge Scale listed and cancelled. Both saves matched; 0 page errors.
+- Not checked: real coin payments (no chain or price hosts in the sandbox). The crypto pay window was not re-rendered with a live quote after these changes; it is covered by code review and the server tests.
+- Open for the owner (not changed):
+  - The fee rounds down, so sales under 20 gold pay no fee (Bea paid 37, Ann got 36).
+  - World 1 gold is effectively client-authoritative through `syncServerRewardState` (max of local and server).
+  - The market request queue is global and serial.
+  - DASH is matched by amount, not by a memo.
+- Deployment: not deployed. The migration is not applied. Branch `claude/market-audit-1797053897`; no pull request. Waiting for owner approval (payments, DB schema, World 1).

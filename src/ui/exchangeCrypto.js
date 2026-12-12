@@ -252,6 +252,7 @@ export function createCryptoUi(ctx) {
   /* ------------------------------ pay dialog ------------------------------ */
 
   let pay = null;
+  let walletsOpen = null;
 
   function closePay(drop = true) {
     if (!pay) return;
@@ -379,7 +380,15 @@ export function createCryptoUi(ctx) {
     pay.tick = setInterval(showLeft, 1000);
   }
 
+  const quoteOver = () => !!pay?.order && Date.parse(pay.order.expiresAt) <= Date.now();
+
   function showLeft() {
+    // A quote that runs out while it is on screen can no longer be paid from the wallet: repaint once.
+    if (pay?.step === 'quote' && !pay.busy && !pay.over && quoteOver()) {
+      pay.over = true;
+      renderPay();
+      return;
+    }
     const span = pay?.card.querySelector('[data-role="left"]');
     if (!pay?.order || !span) return;
     const ms = Date.parse(pay.order.expiresAt) - Date.now();
@@ -440,15 +449,32 @@ export function createCryptoUi(ctx) {
       card.appendChild(el('p', 'ex-help', c.oneTx
         ? `One approval in ${c.wallet} sends both payments.`
         : `${c.wallet} asks you twice: first the ${CRYPTO.feeBp / 100}% fee, then the seller’s share.`));
-      const go = button(pay.busy ? 'Waiting for your wallet…' : `Pay ${trimAmount(order.totalAmount)} ${c.symbol}`, 'ex-go', () => sendPayment());
-      go.disabled = pay.busy;
-      card.appendChild(go);
+      if (quoteOver() && !pay.busy) {
+        card.appendChild(el('p', 'ex-help bad', 'This quote ran out. Coin prices move, so ask for a new one before paying.'));
+        if (pay.listing) card.appendChild(button('Get a new quote', 'ex-go', () => requote()));
+      } else {
+        const go = button(pay.busy ? 'Waiting for your wallet…' : `Pay ${trimAmount(order.totalAmount)} ${c.symbol}`, 'ex-go', () => sendPayment());
+        go.disabled = pay.busy;
+        card.appendChild(go);
+      }
     }
     const row = el('div', 'ex-ask-row');
     const cancel = button('Cancel', 'quiet', () => closePay());
     cancel.disabled = pay.busy;
     row.appendChild(cancel);
     card.appendChild(row);
+  }
+
+  function requote() {
+    if (!pay?.listing || pay.busy) return;
+    const chain = pay.order?.chain;
+    pay.over = false;
+    pay.order = null;
+    pay.error = '';
+    pay.step = 'pick';
+    clearInterval(pay.tick);
+    if (chain) void quote(chain);
+    else renderPay();
   }
 
   function renderDashLegs() {
@@ -462,6 +488,10 @@ export function createCryptoUi(ctx) {
       box.append(el('small', null, label), el('b', null, `${amount} DASH`), copyable(address));
       const qr = el('div', 'ex-dash-qr');
       box.appendChild(qr);
+      if (pay.dashFailed) {
+        legs.appendChild(box);
+        continue;
+      }
       import('../wallet/exchangePay.js').then(async ({ dashLegUri }) => {
         const uri = dashLegUri(order, leg);
         const open = el('a', 'mg-btn quiet', 'Open DashPay');
@@ -470,7 +500,12 @@ export function createCryptoUi(ctx) {
         const { dashQrImage } = await import('../wallet/dashPay.js');
         const img = await dashQrImage(uri, 132);
         if (img) qr.appendChild(img);
-      }).catch((error) => setError(error.message));
+      }).catch((error) => {
+        // Show the failure once; the repaint then skips the QR codes instead of failing again forever.
+        if (!pay || pay.dashFailed) return;
+        pay.dashFailed = true;
+        setError(error.message || 'The DashPay links could not be loaded. Send to the addresses above.');
+      });
       legs.appendChild(box);
     }
     card.appendChild(legs);
@@ -498,7 +533,7 @@ export function createCryptoUi(ctx) {
           if (r.ok) {
             pay.order = r.order;
             pay.check = r.check;
-          } else if (r.code !== 'market_busy') {
+          } else if (r.code !== 'market_busy' && r.code !== 'market_unknown') {
             pay.error = marketMessage(r.code);
           }
         },
@@ -534,8 +569,11 @@ export function createCryptoUi(ctx) {
     pay.poll = setTimeout(pollStatus, ms);
   }
 
+  const payState = () => JSON.stringify([pay.order?.status, pay.order?.sellerTx, pay.order?.feeTx, pay.check, pay.error]);
+
   async function pollStatus() {
     if (!pay?.order) return;
+    const before = payState();
     const r = await request('market_crypto_status', { orderId: pay.order.orderId });
     if (!pay) return;
     if (r.ok) {
@@ -553,7 +591,8 @@ export function createCryptoUi(ctx) {
         return;
       }
     }
-    if (pay.step === 'paying') renderPay();
+    // Repaint only when something changed, so a half-typed transaction id or an open section survives.
+    if (pay.step === 'paying' && payState() !== before) renderPay();
     schedulePoll(5000);
   }
 
@@ -581,6 +620,16 @@ export function createCryptoUi(ctx) {
       legLine(`To ${order.seller} · ${trimAmount(order.sellerAmount)} ${c.symbol}`, pay.check?.seller, order.sellerTx, order.chain));
     card.appendChild(legs);
     if (order.chain === 'dash' && !(pay.check?.seller?.ok && pay.check?.fee?.ok)) renderDashLegs();
+    // Two-step coins (CRO): the fee went out but the seller's share did not. Let the buyer send the rest.
+    const half = !c.oneTx && order.chain !== 'dash' && order.status === 'pending' && !!order.feeTx !== !!order.sellerTx;
+    if (half) {
+      card.appendChild(el('p', 'ex-help bad', order.feeTx
+        ? `Only the fee was sent. Send ${trimAmount(order.sellerAmount)} ${c.symbol} to ${order.seller} to finish.`
+        : `Only the seller’s share was sent. Send the ${trimAmount(order.feeAmount)} ${c.symbol} fee to finish.`));
+      const go = button(pay.busy ? 'Waiting for your wallet…' : order.feeTx ? 'Send the seller’s share' : 'Send the fee', 'ex-go', () => sendPayment());
+      go.disabled = pay.busy;
+      card.appendChild(go);
+    }
     // A wallet that lost the hash, or a payment sent from another device: paste the transaction id.
     const more = el('details', 'ex-paste');
     more.appendChild(el('summary', null, 'Paid but nothing shows? Add a transaction id'));
@@ -668,8 +717,7 @@ export function createCryptoUi(ctx) {
       }
     }
     const sales = state.mine.cryptoSales || [];
-    wrap.appendChild(el('h4', 'ex-sub', 'Crypto sales'));
-    if (!sales.length) wrap.appendChild(el('p', 'ex-help', 'Crypto sales show here with a link to each payment on-chain.'));
+    if (sales.length) wrap.appendChild(el('h4', 'ex-sub', 'Crypto sales'));
     for (const s of sales) {
       const c = coinById(s.chain);
       const row = el('div', 'ex-mine-row crypto sold');
@@ -687,10 +735,18 @@ export function createCryptoUi(ctx) {
       }
       wrap.appendChild(row);
     }
-    wrap.appendChild(el('h4', 'ex-sub', 'Payout wallets'));
+    // Payout wallets fold away once set up; the panel repaints often, so the open state is kept here.
+    const set = CRYPTO_COINS.filter((coin) => state.mine.wallets?.[coin.id]).length;
+    const box = el('details', 'ex-wallet-box');
+    box.open = walletsOpen ?? false;
+    box.ontoggle = () => { walletsOpen = box.open; };
+    const sum = el('summary', 'ex-sub');
+    sum.append(el('span', null, 'Payout wallets'), el('small', null, `${set} of ${CRYPTO_COINS.length} set`));
+    box.appendChild(sum);
     const wallets = el('div', 'ex-wallets');
     for (const coin of CRYPTO_COINS) wallets.appendChild(walletRow(coin.id, ctx.paint));
-    wrap.appendChild(wallets);
+    box.appendChild(wallets);
+    wrap.appendChild(box);
     return wrap;
   }
 

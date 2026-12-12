@@ -6380,13 +6380,15 @@ html:has(#panel:not(.hidden)) #debug-badge {
 .ex-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--mg-gold-edge); background: linear-gradient(180deg, #1b2a40, var(--mg-navy-3)); }
 .ex-crest b { display: block; color: var(--mg-gold-title); font-size: 15px; letter-spacing: .04em; }
 .ex-crest small, .ex-purse small { color: var(--mg-muted); font-size: 11px; }
-.ex-purse { text-align: right; }
+.ex-purse { flex: none; text-align: right; }
+.ex-purse small { white-space: nowrap; }
 .ex-coin { display: block; color: var(--mg-gold-text); font-weight: 700; font-size: 17px; }
 .ex-coin::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe7a0, #b8862e); vertical-align: 0; }
 .ex-coin.big { font-size: 34px; }
 .ex-coin-s { color: var(--mg-gold-text); font-size: 12px; }
 .ex-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
 .ex-tabs .mg-tab { position: relative; }
+.ex-badge.due { background: #4cc77a; color: #07160d; }
 .ex-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; min-width: 8px; border-radius: 8px; background: var(--mg-gold); color: var(--mg-ink); font: 700 10px/12px system-ui, sans-serif; letter-spacing: 0; vertical-align: 2px; text-align: center; }
 .ex .mg-btn:disabled { opacity: .42; cursor: default; filter: saturate(.4); }
 .ex-filters > .mg-btn { font-size: 11px; padding: 6px 8px; }
@@ -6395,6 +6397,8 @@ html:has(#panel:not(.hidden)) #debug-badge {
 .ex-offline, .ex-empty { padding: 26px 18px; text-align: center; border: 1px dashed var(--mg-line); }
 .ex-offline b, .ex-empty b { display: block; color: var(--mg-gold-title); margin-bottom: 6px; }
 .ex-offline p, .ex-empty p, .ex-help { color: var(--mg-muted); font-size: 12px; line-height: 1.45; margin: 0; }
+/* The panel's own paragraph size is for prose; help lines in the Exchange stay small. */
+#panel .ex p.ex-help, #panel .ex p.ex-desc, #panel .ex .ex-offline p, #panel .ex .ex-empty p, #panel .ex .ex-ask p { font-size: 12px; line-height: 1.45; }
 .ex-help.bad { color: #ffb4a6; }
 .ex-browse { display: grid; grid-template-columns: 220px 1fr; gap: 12px; min-height: 0; }
 .ex-filters { display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--mg-navy-4); border: 1px solid var(--mg-line); align-self: start; }
@@ -6413,7 +6417,9 @@ html:has(#panel:not(.hidden)) #debug-badge {
 .ex-count { color: var(--mg-muted); font-size: 12px; }
 .ex-pager { display: flex; gap: 4px; }
 .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 8px; max-height: 58vh; overflow-y: auto; padding-right: 2px; }
-.ex-card { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; padding: 8px; background: var(--mg-navy-5); border: 1px solid var(--mg-line); transition: border-color .12s, transform .12s; }
+/* A card is two rows: picture and name, then a full-width price strip with the buy buttons. */
+.ex-card { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 6px 10px; align-items: center; padding: 8px; background: var(--mg-navy-5); border: 1px solid var(--mg-line); transition: border-color .12s, transform .12s; }
+.ex-card .ex-pic { width: 56px; height: 56px; }
 .ex-card:hover { border-color: var(--mg-gold-dim); transform: translateY(-1px); }
 .ex-card.mine { border-style: dashed; opacity: .82; }
 .ex-pic { position: relative; width: 64px; height: 64px; display: grid; place-items: center; background: var(--mg-ink); border: 1px solid var(--mg-line-3); }
@@ -6424,12 +6430,15 @@ html:has(#panel:not(.hidden)) #debug-badge {
 .ex-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; }
 .ex-info b { color: var(--mg-gold-bright); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ex-info small { color: var(--mg-muted); font-size: 11px; }
-.ex-meta { display: flex; gap: 8px; font-size: 10px; color: var(--mg-tab); }
-.ex-seller { color: var(--mg-blue-edge); }
-.ex-buy { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
-.ex-buy small { color: var(--mg-muted); font-size: 10px; }
-.ex-price { color: var(--mg-gold-text); font-weight: 700; font-size: 15px; }
-.ex-buy .mg-btn { padding: 5px 14px; }
+.ex-meta { display: flex; gap: 8px; min-width: 0; font-size: 10px; color: var(--mg-tab); }
+.ex-seller { min-width: 0; color: var(--mg-blue-edge); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-left { flex: none; }
+.ex-buy { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid var(--mg-line); }
+.ex-price { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; color: var(--mg-muted); font-size: 11px; }
+.ex-price > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-price b { color: var(--mg-gold-text); font-size: 15px; font-weight: 700; }
+.ex-acts { display: flex; gap: 4px; flex: none; }
+.ex-buy .mg-btn { padding: 4px 8px; font-size: 10px; white-space: nowrap; }
 .ex-sell { display: grid; grid-template-columns: 280px 1fr; gap: 12px; }
 .ex-pick { display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow-y: auto; }
 .ex-pick-row { display: grid; grid-template-columns: 48px 1fr; gap: 8px; align-items: center; padding: 5px; border: 1px solid var(--mg-line); background: var(--mg-navy-5); color: inherit; font: inherit; cursor: pointer; }
@@ -6448,11 +6457,16 @@ html:has(#panel:not(.hidden)) #debug-badge {
 .ex-mine { display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow-y: auto; }
 .ex-mine-row { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; padding: 6px 8px; background: var(--mg-navy-5); border: 1px solid var(--mg-line); }
 .ex-mine-row.sold { border-color: var(--mg-gold-dim); }
-.ex-collect { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 12px; }
-.ex-chest { text-align: center; padding: 18px 30px; border: 1px solid var(--mg-gold-edge); background: radial-gradient(circle at 50% 30%, #2a2414, var(--mg-ink)); }
-.ex-chest small { display: block; color: var(--mg-muted); font-size: 12px; }
-.ex-collect .ex-go { min-width: 240px; align-self: center; }
-.ex-ask-back { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(4, 8, 14, .72); z-index: 5; }
+.ex-mine-row.expired, .ex-mine-row.cancelled { opacity: .8; border-style: dashed; }
+.ex-ready { color: #9fe3b6 !important; }
+.ex-collect { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 1px dashed var(--mg-line); flex: none; }
+.ex-collect > small { color: var(--mg-muted); font-size: 11px; }
+.ex-collect.on { padding: 8px 10px; border: 1px solid var(--mg-gold-edge); background: radial-gradient(circle at 15% 40%, #2a2414, var(--mg-ink)); }
+.ex-collect-what { min-width: 0; display: flex; flex-direction: column; }
+.ex-collect-what small { color: var(--mg-muted); font-size: 11px; }
+.ex-collect .ex-go { flex: none; align-self: center; padding: 8px 16px; font-size: 13px; }
+/* Fixed, so the confirm stays in view however far the panel is scrolled. */
+.ex-ask-back { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(4, 8, 14, .72); z-index: 40; }
 .ex-ask { width: min(360px, 92%); padding: 16px; background: var(--mg-navy-3); border: 1px solid var(--mg-gold); box-shadow: 0 10px 30px rgba(0, 0, 0, .6); }
 .ex-ask b { display: block; color: var(--mg-gold-title); font-size: 15px; margin-bottom: 6px; }
 .ex-ask p { margin: 0 0 14px; color: var(--mg-ink-text); font-size: 13px; line-height: 1.45; }
@@ -6461,8 +6475,9 @@ html:has(#panel:not(.hidden)) #debug-badge {
 .ex-browse > *, .ex-sell > *, .ex-field, .ex-range > * { min-width: 0; }
 @media (max-width: 720px) {
   .ex-browse, .ex-sell { grid-template-columns: minmax(0, 1fr); }
-  .ex-tabs { display: grid; grid-template-columns: 1fr 1fr; }
-  .ex-tabs .mg-tab { padding-left: 4px; padding-right: 4px; }
+  .ex-tabs { display: flex; flex-wrap: nowrap; }
+  .ex-tabs .mg-tab { flex: 1 1 auto; min-width: 0; padding-left: 4px; padding-right: 4px; font-size: 11px; white-space: nowrap; }
+  .ex-tabs .ex-badge { margin-left: 3px; }
   .ex-filters { flex-direction: row; flex-wrap: wrap; padding: 8px; }
   .ex-filters .ex-search, .ex-filters .ex-chips { flex: 1 1 100%; }
   .ex-filters .ex-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
@@ -6471,14 +6486,22 @@ html:has(#panel:not(.hidden)) #debug-badge {
   .ex-filters:not(.open) > .ex-field, .ex-filters:not(.open) > .mg-btn:not(.ex-more) { display: none; }
   .ex-field { flex: 1 1 45%; }
   .ex-grid { grid-template-columns: 1fr; max-height: none; }
-  .ex-card { grid-template-columns: 52px 1fr auto; }
-  .ex-card .ex-pic { width: 52px; height: 52px; }
+  .ex-card { grid-template-columns: 48px minmax(0, 1fr); }
+  .ex-card .ex-pic { width: 48px; height: 48px; }
   .ex-pick { max-height: 32vh; }
-  .ex-head { flex-wrap: wrap; }
+  .ex-head { padding: 8px 10px; }
+  .ex-crest b { font-size: 13px; }
+  .ex-coin { font-size: 15px; }
+  .ex-hero { grid-template-columns: 64px 1fr; }
+  .ex-pic.lg { width: 64px; height: 64px; }
+  .ex-qtyrow > span:first-child { min-width: 64px; }
+  .ex-qtyrow .ex-num { width: 64px; }
+  .ex-qtyrow .ex-price-in { width: 96px; }
+  .ex-qtyrow .mg-btn { padding: 4px 7px; }
 }
 /* Crypto on the Gilantre Exchange (src/ui/exchangeCrypto.js). Each coin brings its own colour as --c. */
 .ex-cdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c, #888); box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), inset 0 1px 1px rgba(255, 255, 255, .35); flex: none; }
-.ex-cbuy { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; margin-top: 3px; padding-top: 4px; border-top: 1px dashed var(--mg-line-2); }
+.ex-cbuy { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 5px; border-top: 1px dashed var(--mg-line-2); }
 .ex-cbadge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #bfe6ff; }
 .ex-cbadge b { color: #d9f1ff; font-weight: 700; }
 .ex-cdots { display: inline-flex; gap: 2px; }
@@ -6557,6 +6580,13 @@ html:has(#panel:not(.hidden)) #debug-badge {
 .ex-pay-done b { display: block; color: var(--mg-gold-title); font-size: 16px; margin-bottom: 6px; }
 .ex-pay-done p { margin: 0; color: var(--mg-ink-text); font-size: 13px; line-height: 1.45; }
 .ex-cmine { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.ex-wallet-box > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; }
+.ex-wallet-box > summary::-webkit-details-marker { display: none; }
+.ex-wallet-box > summary::before { content: '▸'; color: var(--mg-muted); }
+.ex-wallet-box[open] > summary::before { content: '▾'; }
+.ex-wallet-box > summary span { flex: 1; }
+.ex-wallet-box > summary small { color: var(--mg-muted); font-size: 11px; letter-spacing: 0; text-transform: none; }
+.ex-wallet-box .ex-wallets { margin-top: 6px; }
 .ex-sub { margin: 8px 0 2px; color: var(--mg-gold-title); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
 .ex-mine-row.crypto { grid-template-columns: 12px 1fr auto; }
 .ex-mine-row.crypto .ex-cdot { width: 12px; height: 12px; }

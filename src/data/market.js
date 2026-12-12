@@ -155,6 +155,7 @@ export const MARKET_ERRORS = {
   market_far: 'Visit the Gilantre Exchange, outside the city\'s east gate, to trade.',
   market_offline: 'The Exchange trades on World 1. Sign in and go online to buy and sell.',
   market_busy: 'The Exchange is busy. Try again in a moment.',
+  market_unknown: 'No answer from World 1. Check My listings and your bag before trying again.',
   market_unavailable: 'The Exchange is closed right now. Try again later.',
   ...CRYPTO_ERRORS,
 };

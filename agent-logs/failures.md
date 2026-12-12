@@ -1783,3 +1783,13 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: none. Ann ended at x 130.25 after 8 × 0.7 s of W, barely past the old line at x 130.
 - Root cause: headless browsers draw about 2 frames a second, so a hunter covers about 0.75 m per second of key hold.
 - Retry reason / outcome: 14 × 1.5 s holds. Ann walked 126 → 141.2, and the server and Bea agree.
+
+## 2026-12-12 — Exchange audit: test and harness failures on the way
+- Task: Exchange front-end/back-end audit. Iterations 1–3.
+- 1. server/tests/market-crypto.test.js, new expiry test. Error: "ReferenceError: Cannot access 'market' before initialization". Root cause: a local `const market` shadowed the imported helper. Retry: renamed it `wm`. Outcome: 5/5 pass.
+- 2. The SOL watcher test failed after the up-front tx check. Root cause: the old test stored an underpaying tx and then "fixed" the same signature, which is now refused (crypto_tx_mismatch). Retry: rewrote the test for the new behaviour (short-fee and stranger tx refused; an unseen sig stored, then settled). Outcome: pass.
+- 3. First re-quote limit counted quotes. Root cause: design, not code: it would block a buyer switching coins. Retry: a 30-minute window, then a wait until 2 h after the first quote. Outcome: tests pass.
+- 4. Local SQL scenario. Error: "ERROR: market_reserved" from market_listing_hold_guard(). Root cause: the test simulated a gold sale while the crypto hold was live, which the guard rightly blocks. Retry: expire the hold first (the real order of events). Outcome: unfilled as expected.
+- 5. Harness restart. Error: "listen EADDRINUSE: address already in use 0.0.0.0:8091". Root cause: the kill used `pgrep -f harness/world.mjs`, but the process was started as `node world.mjs`, so the old world kept running. Retry: restart script that kills `node world.mjs` by pid. Outcome: clean restarts.
+- 6. First two-row Browse card cut the price ("4g …"). Root cause: the skin's 6px plate border and pixel font make buttons much wider than the CSS padding suggests. Retry: price on two short lines, buttons shortened to "Buy 1" / "Buy all". Outcome: fits at 1280 and 390.
+- Review (latest failures): no three similar failures in this task. Lesson, again: harness processes must be found by the exact command line they were started with.

@@ -150,11 +150,17 @@ test('SOL: one transaction pays both legs; a wrong payer or short fee never sett
       { program: 'spl-memo', programId: 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr', parsed: q.memo },
     ] } },
   }, signature);
+  // A visible transaction that does not pay this order (short fee, someone else's wallet) is refused, not stored.
   m.chain.reads.set(sig('2'), solTx(sig('2'), SOL_BUYER, Number(q.feeAtomic) - 1));
   const short = await m.ask(m.b, m.bm, 'market_crypto_paid', { orderId: q.orderId, sellerTx: sig('2') });
-  assert.deepEqual([short.order.status, short.check.seller.ok, short.check.fee.ok], ['pending', true, false]);
-  // The hunter reports the right transaction later; the watcher settles it.
-  m.chain.reads.set(sig('2'), solTx(sig('2'), SOL_BUYER, Number(q.feeAtomic)));
+  assert.deepEqual([short.ok, short.code], [false, 'crypto_tx_mismatch']);
+  m.chain.reads.set(sig('4'), solTx(sig('4'), SOL_SELLER, Number(q.feeAtomic)));
+  const stranger = await m.ask(m.b, m.bm, 'market_crypto_paid', { orderId: q.orderId, sellerTx: sig('4') });
+  assert.deepEqual([stranger.ok, stranger.code], [false, 'crypto_tx_mismatch']);
+  // A transaction not yet visible is stored, and the watcher settles it once it confirms.
+  const sent = await m.ask(m.b, m.bm, 'market_crypto_paid', { orderId: q.orderId, sellerTx: sig('3') });
+  assert.deepEqual([sent.ok, sent.order.status, sent.order.sellerTx], [true, 'pending', sig('3')]);
+  m.chain.reads.set(sig('3'), solTx(sig('3'), SOL_BUYER, Number(q.feeAtomic)));
   await m.srv.world.market.sweep();
   await waitUntil(() => m.bm.some((x) => x.type === 'market_notice' && x.kind === 'crypto_bought'));
   assert.equal((await m.srv.persist.loadCharacter(BEA)).state.crafted.budgehelm, true);
@@ -207,4 +213,23 @@ test('the watcher expires a quote nobody paid and frees the listing', async (t) 
   await waitUntil(() => m.bm.some((x) => x.type === 'market_notice' && x.kind === 'crypto_expired'));
   const sold = await m.ask(m.b, m.bm, 'market_buy', { listingId: l.listingId });
   assert.equal(sold.ok, true, sold.code);
+});
+
+test('a reported transfer still confirming is not expired at the late deadline; an unpaid quote is', async (t) => {
+  const m = await market();
+  t.after(() => m.close());
+  await m.ask(m.a, m.am, 'market_wallets', { chain: 'cro', address: CRO_SELLER });
+  const l = await m.ask(m.a, m.am, 'market_list', { kind: 'good', itemId: 'copper_ore', qty: 3, price: 90, crypto: { usdCents: 1250, chains: ['cro'] } });
+  const q = (await m.ask(m.b, m.bm, 'market_crypto_quote', { listingId: l.listingId, chain: 'cro', payerAddress: CRO_BUYER })).order;
+  // The fee transfer is sent but not visible yet (the fake chain answers "pending").
+  const paid = await m.ask(m.b, m.bm, 'market_crypto_paid', { orderId: q.orderId, feeTx: '0x' + 'f'.repeat(64) });
+  assert.equal(paid.ok, true, paid.code);
+  const wm = m.srv.world.market;
+  const stored = await m.srv.persist.market.cryptoOrder({ orderId: q.orderId });
+  const past = new Date(Date.now() - 2 * 3600_000).toISOString(); // well past the 30-minute late window
+  const kept = await wm.checkOrder({ ...stored, quoteExpiresAt: past }, { force: true });
+  assert.equal(kept.order.status, 'pending');
+  assert.equal((await m.srv.persist.market.cryptoOrder({ orderId: q.orderId })).status, 'pending');
+  const bare = await wm.checkOrder({ ...stored, sellerTx: null, feeTx: null, quoteExpiresAt: past }, { force: true });
+  assert.equal(bare.order.status, 'expired');
 });

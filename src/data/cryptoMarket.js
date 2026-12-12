@@ -99,6 +99,19 @@ export function splitAtomic(total, feeBp = CRYPTO.feeBp) {
 }
 
 /** "$12.50" for a price in cents. */
+/**
+ * A lot's current dollar price: the listed price, prorated once items sold one at a time for gold (never below $1).
+ * Mirrors market_crypto_lot_cents in supabase/migrations/20261212120000_exchange_crypto_fixes.sql.
+ */
+export function lotUsdCents(usdCents, qty, originalQty) {
+  const u = usdCents == null ? null : Number(usdCents);
+  if (u == null || !Number.isFinite(u)) return u;
+  const q = Number(qty) || 0;
+  const o = Number(originalQty) || 0;
+  if (!(o > q) || q < 1) return u;
+  return Math.max(100, Math.ceil((u * q) / o));
+}
+
 export function usdLabel(cents) {
   const n = Math.max(0, Math.round(Number(cents) || 0));
   return `$${Math.floor(n / 100).toLocaleString('en-US')}.${String(n % 100).padStart(2, '0')}`;
@@ -164,6 +177,8 @@ export const CRYPTO_ERRORS = {
   crypto_tx: 'That is not a transaction id from this chain.',
   crypto_tx_used: 'That transaction already paid for another order.',
   crypto_payer: 'Connect the wallet you will pay from, so the payment can be matched to you.',
+  crypto_requote_limit: 'You have held this listing for a while without paying. Try it again later.',
+  crypto_tx_mismatch: 'That transaction does not pay this order. Check the transaction id.',
   crypto_unavailable: 'Crypto payments are not available right now. Gold still works.',
   market_reserved: 'A hunter is paying for this listing in crypto. It can be bought or cancelled again if their payment does not arrive.',
 };
