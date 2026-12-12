@@ -54,6 +54,38 @@ export function carryArmor(old, before, next, limb) {
   }
 }
 
+/** Where a quiver strap crosses each torso row: from the left shoulder (low x) at row 16 down to the right hip. */
+const strapX = (y) => 13 - 5.5 + ((16 - y) / 12) * 10;
+
+/**
+ * A worn quiver's strap, painted over whatever the torso wears: from the quiver's mouth over the left shoulder (the
+ * drawing arm's), then down across the chest to the right hip. Each voxel it covers is the outermost one of its
+ * column, so the strap lies on cloth and plate alike and never floats off them. Behind, the quiver covers its path.
+ */
+export function quiverStrap(T, ty, color, seed) {
+  const paint = (x, y, z, edge) => T.set(x, y, z, shade(J(color, x, y, z, seed, 0.07), edge ? 0.78 : 1));
+  for (let row = 3; row < 16; row++) {
+    const y = ty(row);
+    for (let k = -1; k <= 1; k++) {
+      const x = Math.round(strapX(row) - 0.5) + k;
+      for (let z = T.sz - 1; z >= 0; z--) {
+        if (!T.has(x, y, z)) continue;
+        paint(x, y, z, k !== 0);
+        break;
+      }
+    }
+  }
+  // Over the shoulder: every voxel of the strap's columns that shows, from the chest round to the back.
+  const x0 = Math.round(strapX(16) - 0.5);
+  for (let x = x0 - 1; x <= x0 + 1; x++)
+    for (let y = ty(16); y < T.sy; y++)
+      for (let z = 0; z < T.sz; z++) {
+        if (!T.has(x, y, z)) continue;
+        if (T.has(x, y + 1, z) && T.has(x, y, z + 1) && T.has(x, y, z - 1)) continue;
+        paint(x, y, z, x !== x0);
+      }
+}
+
 /** Copies painted chest armour onto the narrower torso, drawn in toward the spine. */
 export function carryChest(old, before, next) {
   const k = REAL.chestSqueeze;
@@ -170,17 +202,18 @@ export function realTorso(T, ty, c, seed, armored) {
     for (let x = 11; x < 15; x++) for (let y = 10; y <= 11; y++) T.set(x, ty(y), 13, J(KIT.gold, x, y, 9, seed, 0.05));
   }
   if (!armored && kit === 'ranger') {
-    // One quiver strap across the chest and back, and a pouch on the belt.
+    // One quiver strap across the chest and back, over the left shoulder (low x), where a worn quiver's mouth sits,
+    // and a pouch on the belt.
     for (let y = 4; y <= 16; y++) {
-      const xc = 13 + 5.5 - ((16 - y) / 12) * 10;
+      const xc = strapX(y);
       for (const z of [13, 4])
         for (let k = -1; k <= 1; k++) {
           const x = Math.round(xc - 0.5) + k;
           if (T.has(x, ty(y), z === 13 ? 12 : 5)) T.set(x, ty(y), z, shade(J(c.strap, x, y, z, seed, 0.07), k === 0 ? 1 : 0.78));
         }
     }
-    T.set(15, ty(12), 14, c.metal);
-    T.set(14, ty(11), 14, c.metalDark);
+    T.set(10, ty(12), 14, c.metal);
+    T.set(11, ty(11), 14, c.metalDark);
     for (let y = -1; y < 3; y++) for (let x = 7; x < 10; x++) T.set(x, ty(y), 14, y === 2 ? J(WRAP, x, y, 1, seed, 0.06) : J(LEATHER, x, y, 2, seed, 0.08));
   }
   if (!armored && mage) {
