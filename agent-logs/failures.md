@@ -1783,3 +1783,12 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: none. Ann ended at x 130.25 after 8 × 0.7 s of W, barely past the old line at x 130.
 - Root cause: headless browsers draw about 2 frames a second, so a hunter covers about 0.75 m per second of key hold.
 - Retry reason / outcome: 14 × 1.5 s holds. Ann walked 126 → 141.2, and the server and Bea agree.
+
+## 2026-12-12 — Ability visuals: test stand-ins without the new vfx methods
+- Task: hunter ability visuals (smoke, dust, mist, gas, debris). Iteration 1 of the full test run.
+- Approach: new `vfx.plume`/`vfx.debris` calls from existing skill effects.
+- Exact error: `TypeError: game.vfx.plume is not a function` (tests/enchanting.test.js, tests 527 and 528) and `v.plume is not a function` (tests/mg-paladin.test.js, test 1038).
+- Root cause: these two tests hand-write a vfx stand-in that lists every method a skill may call; the new methods were not in it.
+- Retry reason: the tests' stand-ins are incomplete, not the game. Added plume, debris and puff to both stand-ins.
+- Outcome: 1854/1854 passed on the next run.
+- Earlier in the same task, a new test expected Leap's cast to throw earth. Its earth comes on landing (leapImpact), not on the cast, so the test now checks Execute and Thunderclap. Ice Nova's shards come from its spikes' onShatter, which the recorder does not run, so the test checks its mist instead.

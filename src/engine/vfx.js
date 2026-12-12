@@ -21,6 +21,12 @@ function fixed(x, z, key, salt, fn) {
 const MAX_GLOW = 300;
 const MAX_HOT = 620;
 const MAX_RINGS = 18;
+/** Soft smoke, dust, steam and gas puffs, and solid chunks of debris, alive at once. */
+const MAX_PUFF = 240;
+const MAX_DEBRIS = 150;
+/** Flash lights: a big blast no longer steals the only light from the spell beside it. */
+const FLASH_LIGHTS = 3;
+const GRAVITY = 22;
 
 export const easeOut = (t) => 1 - (1 - t) * (1 - t);
 export const easeOutBack = (t) => {
@@ -56,6 +62,70 @@ function pixelGlowTexture() {
   tex.generateMipmaps = false;
   return tex;
 }
+
+/**
+ * A chunky pixel puff of smoke: a lumpy cloud mask in alpha, and in red how lit each pixel is (lighter up and to the
+ * left, so a puff reads as a ball with volume rather than a flat disc). Built from fixed noise: the same everywhere.
+ */
+function pixelPuffTexture() {
+  const n = 32;
+  const data = new Uint8Array(n * n * 4);
+  const lumps = [[0, 0, 0.62], [-0.32, 0.12, 0.42], [0.3, 0.16, 0.44], [-0.1, -0.3, 0.42], [0.18, -0.26, 0.38], [0.02, 0.36, 0.36]];
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const u = (x + 0.5) / n * 2 - 1;
+      const v = (y + 0.5) / n * 2 - 1;
+      let m = 0;
+      for (const [lx, ly, lr] of lumps) {
+        const d = Math.hypot(u - lx, v - ly) / lr;
+        m = Math.max(m, 1 - d);
+      }
+      const grain = seedHash(x * 7.1, y * 3.7, 91) * 0.3 + 0.85;
+      let a = Math.max(0, Math.min(1, m * 1.6 * grain));
+      a = Math.round(a * 5) / 5;
+      const lit = Math.max(0, Math.min(1, 0.55 + (-u * 0.45 + v * 0.55) * 0.5 + (seedHash(x, y, 17) - 0.5) * 0.15));
+      const i = (y * n + x) * 4;
+      data[i] = Math.round(lit * 255);
+      data[i + 1] = 255;
+      data[i + 2] = 255;
+      data[i + 3] = Math.round(a * 255);
+    }
+  }
+  const tex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Puffs: camera-facing, turned by their own spin, drawn with plain alpha (smoke darkens what is behind it). */
+const PUFF_VERT = `
+  attribute float aA; attribute float aSpin; attribute float aHot;
+  varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vHot;
+  void main(){
+    vUv = uv; vCol = instanceColor; vA = aA; vHot = aHot;
+    vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    float s = length(instanceMatrix[0].xyz);
+    vec4 mv = viewMatrix * wp;
+    float c = cos(aSpin);
+    float n = sin(aSpin);
+    mv.xy += vec2(position.x * c - position.y * n, position.x * n + position.y * c) * s;
+    gl_Position = projectionMatrix * mv;
+  }`;
+const PUFF_FRAG = `
+  uniform sampler2D uMap; uniform vec3 uHotCol;
+  varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vHot;
+  void main(){
+    vec4 t = texture2D(uMap, vUv);
+    float a = t.a * vA;
+    a = floor(a * 6.0 + 0.5) / 6.0;
+    if (a < 0.01) discard;
+    vec3 col = vCol * mix(0.72, 1.12, t.r);
+    // A fire's smoke is lit from below by the fire for its first moments.
+    col = mix(col, uHotCol * (0.6 + 0.6 * (1.0 - t.r)), clamp(vHot, 0.0, 1.0) * (1.0 - t.r * 0.5));
+    gl_FragColor = vec4(col, a);
+  }`;
 
 const STRIP_VERT = `
   attribute float aSide; attribute float aA;
@@ -274,11 +344,21 @@ export class VFX {
     this.initGlowMesh();
     this.initHotMesh();
     this.initRings();
-    this.light = new THREE.PointLight(0xffffff, 0, 14, 1.4);
-    this.scene.add(this.light);
-    this.lightT = 0;
-    this.lightMax = 0.2;
-    this.lightPeak = 0;
+    this.puffs = [];
+    this.chunks = [];
+    this.initPuffMesh();
+    this.initDebrisMesh();
+    // Flash lights: on medium and high quality three, so two spells and a blast each light their own spot. (The number
+    // of lights is fixed here, at intensity 0 when idle: changing it later would rebuild every lit material.)
+    const nLights = this.density >= 0.8 ? FLASH_LIGHTS : 1;
+    this.lights = [];
+    for (let i = 0; i < nLights; i++) {
+      const light = new THREE.PointLight(0xffffff, 0, 14, 1.4);
+      this.scene.add(light);
+      this.lights.push({ light, t: 0, max: 0.2, peak: 0 });
+    }
+    this.light = this.lights[0].light;
+    this.flashAt = new THREE.Vector3();
   }
 
   n(count) {
@@ -441,14 +521,146 @@ export class VFX {
   }
 
   /* ----------------------------- light ----------------------------- */
-  flash(x, y, z, color, intensity = 3, life = 0.25) {
-    this.light.position.set(x, y, z);
-    this.light.color.set(color);
-    if (intensity >= this.lightPeak * (this.lightT / this.lightMax)) {
-      this.lightPeak = intensity;
-      this.lightT = life;
-      this.lightMax = life;
-    }
+  flash(x, y, z, color, intensity = 3, life = 0.25, range = 14) {
+    // A light already over this spot carries on, brighter if need be; else an idle one; else the faintest one, if this
+    // flash is brighter than what it is still giving.
+    const now = (l) => (l.t > 0 ? l.peak * (l.t / l.max) : 0);
+    let slot = this.lights.find((l) => l.t > 0 && l.light.position.distanceToSquared(this.flashAt.set(x, y, z)) < 2.25);
+    if (!slot) slot = this.lights.find((l) => l.t <= 0);
+    if (!slot) slot = this.lights.reduce((a, b) => (now(a) <= now(b) ? a : b));
+    if (intensity < now(slot)) return;
+    slot.light.position.set(x, y, z);
+    slot.light.color.set(color);
+    slot.light.distance = range;
+    slot.peak = intensity;
+    slot.t = life;
+    slot.max = life;
+  }
+
+  /* ----------------------------- smoke, dust, steam and gas ----------------------------- */
+  initPuffMesh() {
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uMap: { value: pixelPuffTexture() }, uHotCol: { value: new THREE.Color(0xff8a2a) } },
+      vertexShader: PUFF_VERT,
+      fragmentShader: PUFF_FRAG,
+    });
+    const geo = this.planeGeo.clone();
+    this.puffA = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFF), 1);
+    this.puffSpin = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFF), 1);
+    this.puffHot = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFF), 1);
+    for (const a of [this.puffA, this.puffSpin, this.puffHot]) a.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aA', this.puffA);
+    geo.setAttribute('aSpin', this.puffSpin);
+    geo.setAttribute('aHot', this.puffHot);
+    this.puffMesh = new THREE.InstancedMesh(geo, mat, MAX_PUFF);
+    this.puffMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.puffMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFF * 3), 3);
+    this.puffMesh.frustumCulled = false;
+    this.puffMesh.renderOrder = 7;
+    this.puffMesh.count = 0;
+    this.scene.add(this.puffMesh);
+  }
+
+  /**
+   * One puff: it swells from size to size * grow, rises with its own lift (or sinks, for heavy dust), slows in the air,
+   * drifts in a slow curl and thins out. hot (0..1) is how long, as a share of its life, the fire under it lights it.
+   */
+  puff(x, y, z, vx, vy, vz, color, size = 0.8, life = 1.4, o = {}) {
+    if (this.puffs.length >= MAX_PUFF) this.puffs.shift();
+    this.c.set(color);
+    // Its turn and curl: the effect's dice while one is being made, else fixed by where it starts (as spark()).
+    const free = dice === loose;
+    const turn = free ? seedHash(x * 64, z * 64, y * 64 + vy * 16) : dice();
+    const phase = free ? seedHash(z * 64, x * 64, vx * 64 + 5) : dice();
+    const twist = free ? seedHash(vx * 64, vz * 64, y * 32 + 9) : dice();
+    this.puffs.push({
+      x, y, z, vx, vy, vz, r: this.c.r, g: this.c.g, b: this.c.b, size, grow: o.grow ?? 2.2, life, max: life,
+      alpha: o.alpha ?? 0.55, lift: o.lift ?? 0.8, drag: o.drag ?? 1.6, curl: o.curl ?? 0.35, hot: o.hot ?? 0,
+      spin: turn * TAU, spinV: (twist - 0.5) * 1.2, phase: phase * TAU, age: -(o.delay || 0), floor: o.floor ?? -Infinity,
+    });
+  }
+
+  /**
+   * A billow of smoke, dust, steam or gas at a spot: count puffs thrown out by spread (around) and out (speed outward),
+   * up (speed upward), each of size growing by grow over life. ring: thrown flat along the ground, as dust before a
+   * shockwave. dir {x, z}: blown that way. The same billow on every screen (the spot's dice).
+   */
+  plume(x, y, z, o = {}) {
+    const color = o.color ?? 0x5a5250;
+    const count = o.count ?? 8;
+    return fixed(x, z, `plume:${color}`, count * 13 + Math.round((o.size ?? 0.8) * 50) + (o.ring ? 7 : 0), () => {
+      const n = this.n(count);
+      const cols = Array.isArray(color) ? color : [color];
+      const spread = o.spread ?? 0.4;
+      const out = o.out ?? 1.2;
+      const up = o.up ?? 1;
+      const size = o.size ?? 0.8;
+      const life = o.life ?? 1.6;
+      const floor = this.game.world?.heightAt ? this.game.world.heightAt(x, z) + 0.15 : -Infinity;
+      for (let i = 0; i < n; i++) {
+        const a = o.ring ? (i / n) * TAU + R(-0.25, 0.25) : R(0, TAU);
+        const d = o.ring ? spread * R(0.85, 1.1) : spread * Math.sqrt(R(0, 1));
+        const sp = out * R(0.55, 1.15);
+        const dx = o.dir ? o.dir.x * R(0.6, 1.2) : 0;
+        const dz = o.dir ? o.dir.z * R(0.6, 1.2) : 0;
+        this.puff(
+          x + Math.cos(a) * d, y + R(-0.1, 0.25) * (o.tall ?? 1), z + Math.sin(a) * d,
+          Math.cos(a) * sp + dx, up * R(0.5, 1.2), Math.sin(a) * sp + dz,
+          cols[(dice() * cols.length) | 0], size * R(0.7, 1.3), life * R(0.75, 1.25),
+          { grow: o.grow, alpha: (o.alpha ?? 0.55) * R(0.8, 1.1), lift: o.lift, drag: o.drag, curl: o.curl, hot: o.hot, delay: (o.stagger || 0) * R(0, 1), floor },
+        );
+      }
+    });
+  }
+
+  /* ----------------------------- debris ----------------------------- */
+  initDebrisMesh() {
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    this.debrisMesh = new THREE.InstancedMesh(this.boxGeo, mat, MAX_DEBRIS);
+    this.debrisMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.debrisMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_DEBRIS * 3), 3);
+    this.debrisMesh.frustumCulled = false;
+    this.debrisMesh.castShadow = false;
+    this.debrisMesh.count = 0;
+    this.scene.add(this.debrisMesh);
+  }
+
+  /**
+   * Solid chunks thrown from a blow: rock, ice, earth, splinters. They fly, tumble, bounce off the ground (kicking up
+   * a little dust on a hard landing), come to rest and sink away. dir {x, z} throws them mostly that way.
+   * The same chunks on every screen (the spot's dice).
+   */
+  debris(x, y, z, o = {}) {
+    const colors = Array.isArray(o.color) ? o.color : [o.color ?? 0x7a6a58];
+    const count = o.count ?? 8;
+    return fixed(x, z, `debris:${colors[0]}`, count * 17 + Math.round((o.speed ?? 5) * 10), () => {
+      const n = this.n(count);
+      const sp = o.speed ?? 5;
+      const size = o.size ?? [0.08, 0.2];
+      for (let i = 0; i < n; i++) {
+        if (this.chunks.length >= MAX_DEBRIS) this.chunks.shift();
+        let a = R(0, TAU);
+        if (o.dir) a = Math.atan2(o.dir.z, o.dir.x) + R(-0.7, 0.7);
+        const v = sp * R(0.4, 1);
+        const r0 = o.spread ? o.spread * Math.sqrt(R(0, 1)) : 0;
+        this.c.set(colors[(dice() * colors.length) | 0]);
+        const shade = R(0.78, 1.08);
+        const sz = R(size[0], size[1]);
+        this.chunks.push({
+          x: x + Math.cos(a) * r0, y, z: z + Math.sin(a) * r0,
+          vx: Math.cos(a) * v, vy: (o.up ?? 5) * R(0.5, 1.2), vz: Math.sin(a) * v,
+          r: this.c.r * shade, g: this.c.g * shade, b: this.c.b * shade,
+          sx: sz * R(0.7, 1.3), sy: sz * R(0.6, 1.1), sz: sz * R(0.7, 1.3),
+          rx: R(0, TAU), ry: R(0, TAU), rvx: R(-9, 9), rvy: R(-9, 9),
+          life: (o.life ?? 2.6) * R(0.8, 1.2), max: 0, age: 0, rest: false, bounces: 0, ground: null,
+          dust: o.dust ?? null, bounce: o.bounce ?? 0.32,
+        });
+        const c = this.chunks[this.chunks.length - 1];
+        c.max = c.life;
+      }
+    });
   }
 
   /* ----------------------------- trails and strips ----------------------------- */
@@ -844,12 +1056,14 @@ export class VFX {
     this.time += dt;
     this.cam.copy(camera.position);
 
-    if (this.lightT > 0) {
-      this.lightT -= dt;
-      const k = Math.max(0, this.lightT / this.lightMax);
-      this.light.intensity = this.lightPeak * k * k;
-      if (this.lightT <= 0) this.lightPeak = 0;
-    } else this.light.intensity = 0;
+    for (const l of this.lights) {
+      if (l.t > 0) {
+        l.t -= dt;
+        const k = Math.max(0, l.t / l.max);
+        l.light.intensity = l.peak * k * k;
+        if (l.t <= 0) l.peak = 0;
+      } else l.light.intensity = 0;
+    }
 
     for (const r of this.rings) {
       if (!r.active) continue;
@@ -989,6 +1203,134 @@ export class VFX {
     hm.count = h;
     hm.instanceMatrix.needsUpdate = true;
     hm.instanceColor.needsUpdate = true;
+
+    this.updatePuffs(dt);
+    this.updateDebris(dt);
+  }
+
+  updatePuffs(dt) {
+    const ps = this.puffs;
+    for (let i = ps.length - 1; i >= 0; i--) {
+      const p = ps[i];
+      p.age += dt;
+      if (p.age >= p.max) {
+        ps[i] = ps[ps.length - 1];
+        ps.pop();
+      }
+    }
+    // Night darkens smoke and dust like everything else lit by the sun; the fire under a smoke still lights it.
+    const night = Math.max(0, Math.min(1, Number(this.game.sky?.night) || 0));
+    const dim = 1 - night * 0.6;
+    const pm = this.puffMesh;
+    const col = pm.instanceColor.array;
+    const al = this.puffA.array;
+    const sp = this.puffSpin.array;
+    const ht = this.puffHot.array;
+    let n = 0;
+    for (const p of ps) {
+      if (p.age < 0) continue;
+      const k = p.age / p.max;
+      const d = Math.max(0, 1 - p.drag * dt);
+      p.vx *= d;
+      p.vz *= d;
+      p.vy = p.vy * d + p.lift * dt;
+      const curl = Math.sin(p.age * 1.3 + p.phase) * p.curl;
+      p.x += (p.vx + curl) * dt;
+      p.y += p.vy * dt;
+      p.z += (p.vz + Math.cos(p.age * 1.1 + p.phase) * p.curl) * dt;
+      if (p.y < p.floor) {
+        p.y = p.floor;
+        p.vy = Math.max(0, p.vy);
+      }
+      p.spin += p.spinV * dt;
+      const sz = p.size * (1 + (p.grow - 1) * easeOut(Math.min(1, k * 1.4)));
+      this.v.set(p.x, p.y, p.z);
+      this.s.set(sz, sz, sz);
+      this.m4.compose(this.v, this.q.identity(), this.s);
+      pm.setMatrixAt(n, this.m4);
+      const hot = p.hot > 0 ? Math.max(0, 1 - k / p.hot) : 0;
+      const lit = dim + (1 - dim) * hot;
+      col[n * 3] = p.r * lit;
+      col[n * 3 + 1] = p.g * lit;
+      col[n * 3 + 2] = p.b * lit;
+      al[n] = p.alpha * Math.min(1, k * 9) * Math.pow(Math.max(0, 1 - k), 1.3);
+      sp[n] = p.spin;
+      ht[n] = hot * hot;
+      n++;
+    }
+    pm.count = n;
+    pm.instanceMatrix.needsUpdate = true;
+    pm.instanceColor.needsUpdate = true;
+    this.puffA.needsUpdate = true;
+    this.puffSpin.needsUpdate = true;
+    this.puffHot.needsUpdate = true;
+  }
+
+  updateDebris(dt) {
+    const cs = this.chunks;
+    for (let i = cs.length - 1; i >= 0; i--) {
+      const c = cs[i];
+      c.age += dt;
+      if (c.age >= c.max) {
+        cs[i] = cs[cs.length - 1];
+        cs.pop();
+      }
+    }
+    const w = this.game.world;
+    const dm = this.debrisMesh;
+    const col = dm.instanceColor.array;
+    let n = 0;
+    for (const c of cs) {
+      if (!c.rest) {
+        c.vy -= GRAVITY * dt;
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.z += c.vz * dt;
+        c.rx += c.rvx * dt;
+        c.ry += c.rvy * dt;
+        // The ground is looked up only near it (the chunks fly well clear of it most of their flight).
+        if (c.ground == null || c.y < c.ground + 1.2) c.ground = w?.heightAt ? w.heightAt(c.x, c.z) : 0;
+        const bottom = c.ground + c.sy * 0.5;
+        if (c.y < bottom) {
+          c.y = bottom;
+          const hit = -c.vy;
+          if (hit > 2.2 && c.bounces < 3) {
+            c.vy = hit * c.bounce;
+            c.vx *= 0.55;
+            c.vz *= 0.55;
+            c.rvx *= 0.5;
+            c.rvy *= 0.5;
+            c.bounces += 1;
+            // A hard landing kicks up a little dust (fixed by where it lands: the same on every screen).
+            if (c.dust != null && c.bounces === 1 && hit > 5) {
+              fixed(c.x, c.z, 'debris:land', c.bounces, () => this.puff(c.x, bottom, c.z, R(-0.3, 0.3), R(0.2, 0.5), R(-0.3, 0.3), c.dust, 0.35, 0.9, { grow: 2.4, alpha: 0.4, lift: 0.1, drag: 2.2, curl: 0.1 }));
+            }
+          } else {
+            // Settled: lie flat on whichever face it fell on.
+            c.rest = true;
+            c.vx = c.vy = c.vz = 0;
+            c.rx = Math.round(c.rx / (Math.PI / 2)) * (Math.PI / 2);
+            c.ry = Math.round(c.ry / (Math.PI / 2)) * (Math.PI / 2);
+          }
+        }
+      }
+      const k = c.age / c.max;
+      // The last quarter of its life it sinks into the ground and shrinks away.
+      const fade = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+      this.e.set(c.rx, c.ry, 0);
+      this.q.setFromEuler(this.e);
+      this.v.set(c.x, c.rest ? c.y - (1 - fade) * c.sy * 0.6 : c.y, c.z);
+      this.s.set(c.sx * fade, c.sy * fade, c.sz * fade);
+      this.m4.compose(this.v, this.q, this.s);
+      dm.setMatrixAt(n, this.m4);
+      col[n * 3] = c.r;
+      col[n * 3 + 1] = c.g;
+      col[n * 3 + 2] = c.b;
+      n++;
+    }
+    dm.count = n;
+    dm.instanceMatrix.needsUpdate = true;
+    dm.instanceColor.needsUpdate = true;
   }
 
   clear() {
@@ -1000,6 +1342,8 @@ export class VFX {
     this.decals.length = 0;
     this.glows.length = 0;
     this.hots.length = 0;
+    this.puffs.length = 0;
+    this.chunks.length = 0;
     for (const r of this.rings) {
       r.active = false;
       r.mesh.visible = false;
