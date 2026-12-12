@@ -4173,6 +4173,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Placement on both bodies: behind the back, mouth left, foot right, fletching above the shoulders, back slot behind it, strap painted (also over a breastplate).
   - Clear of a cape.
   - Mutation check: flipping the sling's lean fails both side tests.
+- Two clients watching each other (memory note on World 1, same view for all): new test in server/tests/hunter-actions.test.js.
+  - Hunter B reports a chest piece and a quiver; hunter A's delta shows `{ chest: 'copper', quiver: 'quiver' }`, and A's `normalizePlayer` keeps it.
+  - Mutation check: without the quiver in the server's `gearAppearance` list, it fails.
 - Browser checks (dev server, armory tour, SwiftShader):
   - darkleather, the bare ranger, the yeti cape and dragonite plate, from the back, side and front;
   - a stowed bow crossing over the quiver; a shield on the back covering it with the fletching peeking out;
@@ -4181,8 +4184,10 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - One early paper-doll capture showed no quiver; a fresh capture showed it. The first was a stale capture, not a bug.
 - Verification:
   - `npm test` 1919/1919 passed (main's 1914 plus the 5 new tests). This includes server/tests.
+  - After the two-client test was added: server/tests/hunter-actions.test.js 6/6. The full suite was not re-run locally; CI re-runs it.
+  - CI on PR #583 (de040f19): test-and-build success (`npm test`, build); verify success (full suite, persistence tests, build).
   - `npm run build` ok.
   - `node server/scripts/smoke.mjs` ok: two clients, move and chat in sync, /healthz ok.
   - Persistence is not touched, so `npm run test:persistence` was not run.
   - Not played in-game: movement, attack, evade, quests and the village. They are unchanged; the rig change was exercised walking and shooting in the tour.
-- Deployment: not merged. Waiting for the owner. After merging, World 1 needs a Render redeploy (server look whitelists). Until then, other hunters do not see the quiver.
+- Deployment: PR #583 is open, not merged; waiting for the owner. After merging, World 1 needs a Render redeploy (server look whitelists). Until then, other hunters do not see the quiver.
