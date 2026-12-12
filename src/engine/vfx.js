@@ -67,6 +67,41 @@ function pixelGlowTexture() {
  * A chunky pixel puff of smoke: a lumpy cloud mask in alpha, and in red how lit each pixel is (lighter up and to the
  * left, so a puff reads as a ball with volume rather than a flat disc). Built from fixed noise: the same everywhere.
  */
+/**
+ * Fire or light standing up out of the ground: bright in the middle of each face and fading to nothing at its edges,
+ * with ragged tongues licking up its top, so a pillar reads as flame or radiance and not as a coloured glass box.
+ * h0..h1: this block's share of the whole pillar's height.
+ */
+function energyMaterial(color, core, h0, h1, alpha, seed) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uCol: { value: color }, uCore: { value: new THREE.Color(core) }, uA: { value: alpha }, uTime: { value: 0 }, uH0: { value: h0 }, uH1: { value: h1 }, uSeed: { value: seed } },
+    vertexShader: `varying vec2 vUv; varying vec3 vN;
+      void main(){ vUv = uv; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 uCol; uniform vec3 uCore; uniform float uA; uniform float uTime; uniform float uH0; uniform float uH1; uniform float uSeed;
+      varying vec2 vUv; varying vec3 vN;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uSeed) * 43758.5453); }
+      void main(){
+        float side = step(abs(vN.y), 0.5);
+        float h = mix(uH0, uH1, mix(0.5, vUv.y, side));
+        float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
+        float edge = mix(0.7, smoothstep(0.0, 0.7, across), side);
+        float cell = floor(vUv.x * 6.0);
+        float t = uTime * 7.0;
+        float lick = hash(vec2(cell, floor(t)));
+        float grain = hash(vec2(cell + 11.0, floor(h * 10.0 - t)));
+        float top = 1.0 - smoothstep(0.4, 0.85, h + (lick - 0.5) * 0.5);
+        float a = edge * top * (0.7 + 0.3 * grain) * uA * 2.2;
+        a = floor(clamp(a, 0.0, 1.0) * 5.0 + 0.5) / 5.0;
+        if (a < 0.05) discard;
+        float hot = clamp(edge * 0.95 - h * 0.55 + grain * 0.2, 0.0, 1.0);
+        gl_FragColor = vec4(mix(uCol, uCore, hot), a);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 function pixelPuffTexture() {
   const n = 32;
   const data = new Uint8Array(n * n * 4);
@@ -804,24 +839,56 @@ export class VFX {
       const meshes = [];
       const base = new THREE.Color(o.color ?? 0xff8a1e);
       const core = new THREE.Color(o.core ?? 0xfff2b0);
+      // What it is made of: a solid spike is rock (lit by the sun, craggy, it sinks back into the ground) or, when it
+      // is pale blue, ice (a glinting crystal); anything else is fire or light, drawn as soft flickering tongues.
+      const kind = o.kind ?? (solid ? (base.b > base.r + 0.15 && base.b > 0.5 ? 'ice' : 'rock') : 'energy');
+      const seed = R(0, 100);
       for (let i = 0; i < segs; i++) {
         const u = i / segs;
         const w = w0 * (1 - u * (1 - taper) - u * u * (1 - taper) * 0.6);
         const sh = h / segs;
-        const col = base.clone().lerp(core, u * 0.85);
-        const mat = solid
-          ? new THREE.MeshBasicMaterial({ color: col })
-          : new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o.alpha ?? 0.7, depthWrite: false, blending: THREE.AdditiveBlending });
+        let mat;
+        if (kind === 'rock') {
+          // Each block of the spike its own shade of the stone, the tip a little paler where the light catches it.
+          const col = base.clone().lerp(core, u * 0.4).multiplyScalar(R(0.82, 1.08));
+          mat = new THREE.MeshLambertMaterial({ color: col });
+        } else if (kind === 'ice') {
+          // Solid crystal: deeper blue at the root, frosted white toward the tip, a hard glint off its faces.
+          const col = base.clone().multiplyScalar(0.9).lerp(core, u * u * 0.8);
+          mat = new THREE.MeshPhongMaterial({ color: col, emissive: col.clone().multiplyScalar(0.34), specular: 0xffffff, shininess: 110, flatShading: true });
+        } else {
+          mat = energyMaterial(base.clone().lerp(core, u * 0.5), core, u, (i + 1) / segs, o.alpha ?? 0.7, seed + i * 7.1);
+        }
         const mesh = new THREE.Mesh(this.boxGeo, mat);
         mesh.scale.set(w, sh * 1.04, w);
         mesh.position.y = sh * (i + 0.5);
-        mesh.rotation.y = R(0, TAU) * (solid ? 0.2 : 1);
+        mesh.rotation.y = R(0, TAU) * (solid ? 0.2 : 1) + (kind === 'ice' && i % 2 ? Math.PI / 4 : 0);
+        // Rock is never a straight column: each block sits a little off the one below.
+        const ox = kind === 'rock' ? R(-0.12, 0.12) * w : 0;
+        const oz = kind === 'rock' ? R(-0.12, 0.12) * w : 0;
+        mesh.position.x = ox;
+        mesh.position.z = oz;
         grp.add(mesh);
         mats.push(mat);
         meshes.push({ mesh, w, sh, u });
       }
-      if (solid) {
-        const inner = new THREE.Mesh(this.boxGeo, new THREE.MeshBasicMaterial({ color: core, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+      if (kind === 'rock') {
+        // Rubble heaved up round its foot.
+        const foot = new THREE.MeshLambertMaterial({ color: base.clone().multiplyScalar(0.85) });
+        mats.push(foot);
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * TAU + R(-0.4, 0.4);
+          const r = w0 * R(0.5, 0.75);
+          const b = new THREE.Mesh(this.boxGeo, foot);
+          const k = w0 * R(0.28, 0.45);
+          b.scale.set(k, k * R(0.6, 1), k);
+          b.position.set(Math.cos(a) * r, k * 0.3, Math.sin(a) * r);
+          b.rotation.set(R(-0.5, 0.5), R(0, TAU), R(-0.5, 0.5));
+          grp.add(b);
+        }
+      }
+      if (kind === 'ice' && o.glow) {
+        const inner = new THREE.Mesh(this.boxGeo, new THREE.MeshBasicMaterial({ color: core, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }));
         inner.scale.set(w0 * 0.35, h * 0.9, w0 * 0.35);
         inner.position.y = h * 0.47;
         grp.add(inner);
@@ -862,14 +929,16 @@ export class VFX {
             m.mesh.position.y = m.sh * (meshes.indexOf(m) + 0.5) * Math.max(0.01, s);
           }
           if (o.flicker) grp.rotation.y += dt * 2;
-          const alpha = solid ? 1 : (o.alpha ?? 0.7) * fade;
-          for (const mat of mats) {
-            if (!solid) mat.opacity = Math.max(0, alpha);
-            else if (mat.transparent) mat.opacity = 0.55 * fade;
-            else if (fade < 1) {
-              mat.transparent = true;
-              mat.opacity = Math.max(0, fade);
+          if (kind === 'energy') {
+            const alpha = Math.max(0, (o.alpha ?? 0.7) * fade);
+            for (const mat of mats) {
+              mat.uniforms.uA.value = alpha;
+              mat.uniforms.uTime.value = self.t;
             }
+          } else {
+            // Stone and ice do not turn to glass as they go: they break, then sink back into the ground.
+            grp.position.y = y - (1 - fade) * (1 - fade) * h * 0.8;
+            if (kind === 'ice') for (const mat of mats) if (mat.blending === THREE.AdditiveBlending) mat.opacity = 0.4 * fade;
           }
           return self.t < total;
         },

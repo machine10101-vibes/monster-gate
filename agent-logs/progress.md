@@ -3928,3 +3928,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - Thunderclap: dust and chunks.
   - Not checked: frame pacing on a real GPU. Low quality keeps 1 flash light and 55% density.
 - Not merged or published yet: waiting for the owner.
+- Follow-up in the same task: the owner said the skill elements "look like clear cylinders". Prisms (vfx.prism) are now drawn by what they are made of; timing, rise and shatter are unchanged.
+  - Rock (solid, not blue): lit, shaded block by block, craggy, with rubble round the foot. It sinks back into the ground instead of fading to glass.
+  - Ice (solid and pale blue): an opaque faceted crystal, deeper blue at the root and frosted white at the tip, with a specular glint. It also sinks.
+  - Fire and light (non-solid): a shader with soft edges, ragged flickering tongues and a hot core, in place of additive glass boxes.
+  - Browser checks, each before and after: Earthquake (stone spikes and rubble), Ice Nova (crystals), fire explosion (flame tongues), Judgment (light beam).
+  - Full suite 1854/1854 passed. `npm run build` ok.
