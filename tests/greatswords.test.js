@@ -68,6 +68,27 @@ test('two-handed swords fit the swing animations and the detailed mesher', () =>
   }
 });
 
+test('the Unbreakable Greatsword exposes its ruby eye and three amber facets on both faces', () => {
+  const { M, ox, oz } = model('varkgreatsword');
+  const limit = Number(/const GEAR_HD_LIMIT = (\d+);/.exec(src('src/entities/humanoid.js'))[1]);
+  assert.ok(M.count() <= limit, 'the detailed mesh counts glowing cells too');
+  for (const side of [-1, 1]) {
+    const lit = (x, z) => {
+      for (let y = side > 0 ? M.sy - 1 : 0; y >= 0 && y < M.sy; y -= side) {
+        const v = M.data[M.idx(x + ox, y, z + oz)];
+        if (v) return !!(v & GLOW);
+      }
+      return false;
+    };
+    const eye = HILT.guard + 7;
+    assert.ok(lit(-2, eye) && !lit(0, eye) && lit(2, eye), 'the pupil separates the two ruby halves');
+    for (const z of [43, 69, 95]) {
+      assert.ok(lit(-4, z) && lit(1, z), 'the amber flares beyond the vein');
+      assert.ok(lit(-2, z - 8) && !lit(-4, z - 8), 'the vein narrows between facets');
+    }
+  }
+});
+
 test('nothing but the grip passes through either fist', () => {
   // The right fist closes on the origin and the left a fist's width under the riser.
   const fists = [[-4, 4], [HILT.riser - 10, HILT.riser - 2]];
