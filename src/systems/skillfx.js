@@ -190,6 +190,10 @@ export function tickProjectile(game, p, dt) {
     D.each(clockEvents((ev.m = ev.m || {}), 22, `proj:${kind}:smoke`, vfx.density), () => {
       game.fx.emit(m.x, m.y, m.z, R(-0.3, 0.3), R(0.4, 1), R(-0.3, 0.3), st.smokeCol || 0x4a4040, R(0.12, 0.2), R(0.4, 0.7), -0.8);
     });
+    // And a soft wake of smoke that hangs in the air behind it and climbs (fire lights its first moments).
+    D.each(clockEvents((ev.w = ev.w || {}), 12, `proj:${kind}:wake`, vfx.density), () => {
+      vfx.puff(m.x + R(-0.1, 0.1), m.y + R(-0.1, 0.1), m.z + R(-0.1, 0.1), -p.vx * 0.04 + R(-0.2, 0.2), R(0.1, 0.4), -p.vz * 0.04 + R(-0.2, 0.2), st.smokeCol || 0x3c3430, R(0.22, 0.32) * (st.size / 2.4 || 1), R(0.8, 1.2), { grow: 2.6, alpha: 0.38, lift: 0.5, drag: 1.6, curl: 0.3, hot: st.sparks === FIRE ? 0.3 : 0 });
+    });
   }
   if (st.zap) {
     D.each(clockEvents((ev.z = ev.z || {}), 14, `proj:${kind}:zap`, vfx.density), () => {
@@ -219,6 +223,8 @@ export function endProjectile(game, p, ground) {
       break;
     case 'iceboulder':
       iceBurst(game, x, y, z, 2.1);
+      iceShards(game, x, y, z, 12, 6);
+      coldMist(game, x, Math.min(y, game.world.heightAt(x, z) + 0.2), z, 1.4);
       break;
     case 'spark':
     case 'bolt':
@@ -258,15 +264,18 @@ export function endProjectile(game, p, ground) {
       holyBurst(game, x, y, z, 1.2);
       vfx.ring(x, y - 0.5, z, { color: 0xffe08a, r0: 0.2, r1: 1.6, life: 0.35, thick: 0.14, fill: 0.2 });
       vfx.ring(x, y + 0.6, z, { color: 0xfffef6, r0: 0.9, r1: 0.3, life: 0.5, thick: 0.08, ease: 'lin' });
+      if (ground) earthBlow(game, x, game.world.heightAt(x, z), z, 0.9, { chunks: 5 });
       break;
     case 'hammerofwrath':
       holyBurst(game, x, y, z, 1.9);
       vfx.ring(x, y, z, { axis: 'cam', color: 0xffb040, r0: 0.2, r1: 2.4, life: 0.34, thick: 0.2 });
       vfx.sparks(x, y, z, [0xfffef6, 0xffb040, 0xff7a2a], 18, 8, 0.08, 0.5, 8);
-      vfx.flash(x, y, z, 0xffb040, 3.4, 0.2);
+      vfx.flash(x, y, z, 0xffb040, 3.4, 0.2, 18);
+      if (ground) earthBlow(game, x, game.world.heightAt(x, z), z, 1.4, { chunks: 9 });
       break;
     case 'stone':
       game.fx.dust(x, y, z, 4, 1, 0xb8b0a0);
+      vfx.plume(x, y + 0.1, z, { color: DUST, count: 3, spread: 0.15, out: 0.7, up: 0.5, size: 0.3, grow: 2.4, life: 0.9, alpha: 0.4, lift: 0.1, drag: 2.4 });
       break;
     case 'waterbolt':
       vfx.glow(x, y, z, 0xd8fdff, 1.2, 0.14, { grow: 0.5 });
@@ -301,6 +310,7 @@ export function endProjectile(game, p, ground) {
     case 'mudspit':
       vfx.sparks(x, y, z, MUD, 10, 4, 0.09, 0.4, 9);
       game.fx.dust(x, Math.max(y, 0), z, 5, 1, 0x3a3020);
+      vfx.debris(x, y, z, { color: [0x3a3020, 0x4a4028, 0x5a4a2c], count: 5, speed: 3, up: 3, size: [0.05, 0.11], life: 1.4, bounce: 0.1 });
       vfx.ring(x, Math.max(y - 0.4, 0.05), z, { color: 0x8ed636, r0: 0.1, r1: 0.9, life: 0.3, thick: 0.14 });
       break;
     case 'lavabolt':
@@ -309,10 +319,60 @@ export function endProjectile(game, p, ground) {
       vfx.sparks(x, y, z, FIRE, 10, 5, 0.08, 0.4, 5);
       vfx.ring(x, y, z, { axis: 'cam', color: 0xff8a24, r0: 0.1, r1: 0.9, life: 0.22, thick: 0.14 });
       if (ground) vfx.scorch(x, z, 0.85, 0x140c08, 0.4, 3);
+      fireSmoke(game, x, y - 0.2, z, 0.7);
       break;
     default:
-      if (ground) vfx.sparks(x, Math.max(y, 0), z, [0xfff2d0, 0xd9c9a0], 3, 2, 0.05, 0.25, 8);
+      if (ground) {
+        vfx.sparks(x, Math.max(y, 0), z, [0xfff2d0, 0xd9c9a0], 3, 2, 0.05, 0.25, 8);
+        // An arrow in the dirt kicks up a little puff of it.
+        vfx.plume(x, Math.max(y, 0), z, { color: DUST, count: 2, spread: 0.1, out: 0.4, up: 0.4, size: 0.22, grow: 2.2, life: 0.8, alpha: 0.35, lift: 0.05, drag: 2.6 });
+      }
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* matter: smoke, dust, mist, gas and debris                           */
+/* ------------------------------------------------------------------ */
+// The real stuff a blow throws about, laid under the light of the effects above: dust rolling out along the ground,
+// chunks of earth and ice that bounce and settle, smoke that climbs off fire, cold mist that creeps, poison gas that
+// hangs. Each comes from game.vfx.plume / debris with the dice of its spot: the same on every screen.
+
+const DUST = [0xc2b294, 0xa89878, 0xd2c4a4];
+const EARTH = [0x6e5a42, 0x7a6248, 0x8a7458, 0x5a4a36];
+const SMOKE = [0x3a3836, 0x4a4644, 0x5c5856];
+const MIST = [0xf2fbff, 0xdcefff, 0xc8e6ff];
+const ICE_CHUNK = [0xeefaff, 0xc6e8ff, 0x9fd4f0];
+const GAS = [0x6dae3a, 0x5a8a30, 0x86c24a, 0x6a4a90];
+const VOID_SMOKE = [0x2a1c44, 0x3a2458, 0x4a2c6a];
+const HALO_DUST = [0xfff0c8, 0xffe6a8, 0xfff8e0];
+
+/** Earth thrown up by a heavy blow of size r: a ring of dust rolling out over the ground, a billow, and chunks. */
+function earthBlow(game, x, y, z, r, o = {}) {
+  const v = game.vfx;
+  const k = Math.max(0.4, r / 2);
+  v.plume(x, y + 0.1, z, { color: o.dust || DUST, count: Math.round(9 + 5 * k), ring: true, spread: r * 0.3, out: r * 2.1, up: 0.45, size: 0.55 + 0.25 * k, grow: 2.6, life: 1.5, alpha: 0.42, lift: 0.12, drag: 2.4, curl: 0.25 });
+  v.plume(x, y + 0.2, z, { color: o.dust || DUST, count: Math.round(4 + 3 * k), spread: r * 0.25, out: 0.6, up: 1.4 + k, size: 0.7 + 0.3 * k, grow: 2.8, life: 1.9, alpha: 0.34, lift: 0.2, drag: 1.4, stagger: 0.12 });
+  if (o.chunks !== 0) v.debris(x, y + 0.15, z, { color: o.chunk || EARTH, count: o.chunks ?? Math.round(6 + 6 * k), speed: 3 + 2.2 * k, up: 4.5 + 2 * k, size: [0.08, 0.14 + 0.08 * k], spread: r * 0.35, dust: (o.dust || DUST)[0], dir: o.dir });
+}
+
+/** Smoke climbing off a fire of size s, lit orange from underneath for its first moments. */
+function fireSmoke(game, x, y, z, s = 1) {
+  game.vfx.plume(x, y + 0.3, z, { color: SMOKE, count: Math.round(5 + 4 * s), spread: 0.35 * s, out: 0.7 * s, up: 1.8 + s * 0.5, size: 0.6 + 0.35 * s, grow: 3, life: 2.2 + 0.4 * s, alpha: 0.46, lift: 0.9, drag: 1.3, curl: 0.4, hot: 0.22, stagger: 0.2 });
+}
+
+/** Cold mist of size s, creeping out low over the ground and thinning. */
+function coldMist(game, x, y, z, s = 1) {
+  game.vfx.plume(x, y + 0.15, z, { color: MIST, count: Math.round(6 + 5 * s), ring: s > 1.2, spread: 0.4 * s, out: 1.3 * s, up: 0.25, size: 0.55 + 0.3 * s, grow: 3.2, life: 2.0 + 0.3 * s, alpha: 0.32, lift: -0.04, drag: 1.8, curl: 0.3 });
+}
+
+/** Shards of ice broken off with speed sp. */
+function iceShards(game, x, y, z, count, sp = 4, dir = null) {
+  game.vfx.debris(x, y, z, { color: ICE_CHUNK, count, speed: sp, up: 4 + sp * 0.4, size: [0.06, 0.16], life: 1.8, bounce: 0.22, dust: MIST[0], dir });
+}
+
+/** Poison gas of size s that hangs and rolls before it thins. */
+function gasCloud(game, x, y, z, s = 1) {
+  game.vfx.plume(x, y + 0.3, z, { color: GAS, count: Math.round(5 + 4 * s), spread: 0.5 * s, out: 0.9 * s, up: 0.5, size: 0.6 + 0.3 * s, grow: 3.2, life: 2.6 + 0.4 * s, alpha: 0.42, lift: 0.12, drag: 2, curl: 0.55, stagger: 0.25 });
 }
 
 /* ------------------------------------------------------------------ */
@@ -339,6 +399,9 @@ function iceBurstAt(game, x, y, z, s = 1) {
     const a = (i / 5) * TAU + R(0, 0.5);
     v.spark(x, y, z, Math.cos(a) * 3.4, R(1.5, 4), Math.sin(a) * 3.4, 0xe8fbff, 0.14, 0.6, 12, 0.8);
   }
+  // Real shards of the bolt break off and fall, and its cold hangs a moment as mist.
+  iceShards(game, x, y, z, Math.round(4 * s), 3 + s);
+  v.plume(x, y, z, { color: MIST, count: Math.round(3 + 2 * s), spread: 0.2 * s, out: 0.8 * s, up: 0.2, size: 0.35 * s + 0.15, grow: 2.6, life: 1.2, alpha: 0.32, lift: -0.1, drag: 2.2, curl: 0.2 });
   v.flash(x, y, z, 0x8fd4ff, 2.4, 0.2);
 }
 
@@ -353,6 +416,8 @@ function zapBurstAt(game, x, y, z, s = 1) {
     v.bolt({ x, y, z }, { x: x + Math.cos(a) * r, y: y + R(-0.5, 0.6), z: z + Math.sin(a) * r }, { seg: 4, width: 0.09, jag: 0.2, life: 0.16, branches: 0, color: 0xb5ecff });
   }
   v.sparks(x, y, z, ZAP, 10 * s, 6, 0.06, 0.35, 5);
+  // A curl of scorched air where it struck.
+  v.plume(x, y, z, { color: [0x8a8f9a, 0x6a6e78], count: 2, spread: 0.1, out: 0.3, up: 0.6, size: 0.25 * s, grow: 2.4, life: 0.9, alpha: 0.28, lift: 0.5, drag: 1.8 });
   v.flash(x, y, z, 0x6fd8ff, 2.4, 0.16);
 }
 
@@ -364,6 +429,7 @@ function voidBurstAt(game, x, y, z, s, color) {
   v.ring(x, y, z, { axis: 'cam', color: 0xe8c8ff, r0: 0.1, r1: 1.5 * s, life: 0.3, thick: 0.14, delay: 0.1 });
   v.sparks(x, y, z, VOID, 12 * s, 4.5, 0.07, 0.6, 3);
   for (let i = 0; i < 4; i++) game.fx.emit(x, y, z, R(-1.2, 1.2), R(0.5, 2), R(-1.2, 1.2), 0x2a1c44, R(0.14, 0.24), R(0.5, 0.8), -1);
+  v.plume(x, y, z, { color: VOID_SMOKE, count: Math.round(3 + 2 * s), spread: 0.2 * s, out: 0.9 * s, up: 0.4, size: 0.35 * s + 0.1, grow: 2.8, life: 1.3, alpha: 0.5, lift: 0.4, drag: 1.8, curl: 0.5 });
   v.flash(x, y, z, 0x8a3ae0, 2, 0.2);
 }
 
@@ -374,6 +440,7 @@ function toxinPuffAt(game, x, y, z, s = 1) {
   }
   v.ring(x, y, z, { axis: 'cam', color: 0x8fe35a, r0: 0.1, r1: 1.1 * s, life: 0.3, thick: 0.16 });
   v.sparks(x, y, z, TOXIN, 10 * s, 3, 0.08, 0.7, -0.5, 1, 0.8);
+  gasCloud(game, x, y - 0.3, z, s * 0.7);
 }
 
 function fireExplosionAt(game, x, y, z, radius) {
@@ -396,7 +463,10 @@ function fireExplosionAt(game, x, y, z, radius) {
     game.fx.emit(x + R(-0.5, 0.5), y, z + R(-0.5, 0.5), R(-1.6, 1.6), R(1.5, 3.2), R(-1.6, 1.6), i % 3 ? 0x4a4040 : 0x2a2626, R(0.16, 0.3), R(0.7, 1.2), -1.2);
   }
   v.scorch(x, z, radius * 0.95, 0x120c08, 0.5, 5);
-  v.flash(x, y + 0.5, z, 0xff8a2a, 3, 0.35);
+  // The blast's smoke climbs off it, and a big one throws scorched earth.
+  fireSmoke(game, x, Math.max(gy, y - 0.6), z, radius / 1.6);
+  if (radius >= 1.8) v.debris(x, gy + 0.2, z, { color: [0x2a1e16, 0x3a2a1e, 0x4a3626, 0x6e5a42], count: Math.round(radius * 3), speed: radius * 2.2, up: 6, size: [0.08, 0.18], spread: radius * 0.3, dust: 0x4a403a });
+  v.flash(x, y + 0.5, z, 0xff8a2a, 3, 0.35, 12 + radius * 3);
 }
 
 /** A burst at a spot, with the dice of that spot, kind and size: the same burst on every screen. */
@@ -947,6 +1017,8 @@ export const SKILLFX = {
       v.spark(cx, y + R(-0.3, 0.3), cz, dx * sp, R(0, 2), dz * sp, i % 2 ? 0xffffff : 0x9fd8ff, 0.08, 0.35, 6, 1);
     }
     if (hits) v.flash(cx, y, cz, 0x9fd8ff, 3, 0.2);
+    // The shield's rush drives a breath of dust off the ground ahead of it.
+    v.plume(cx, game.world.heightAt(cx, cz) + 0.1, cz, { color: DUST, count: 4, spread: 0.3, out: 0.6, up: 0.3, size: 0.4, grow: 2.4, life: 1, alpha: 0.38, lift: 0.08, drag: 2.2, dir: { x: f.x * 2.2, z: f.z * 2.2 } });
   },
 
   bulwark(game, p, dur) {
@@ -1005,6 +1077,8 @@ export const SKILLFX = {
       },
     });
     game.fx.dust(p.pos.x, p.pos.y, p.pos.z, 8, radius * 1.3, 0xd9c9a0);
+    // The spin drags the dust round with it and flings it out low.
+    v.plume(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: DUST, count: 9, ring: true, spread: radius * 0.6, out: radius * 1.4, up: 0.35, size: 0.45, grow: 2.6, life: 1.2, alpha: 0.4, lift: 0.1, drag: 2.2, curl: 0.9 });
     void t0;
   },
 
@@ -1040,6 +1114,8 @@ export const SKILLFX = {
     v.streak({ x: p.pos.x + f.x * 0.8, y: gy + 0.1, z: p.pos.z + f.z * 0.8 }, { x: p.pos.x + f.x * 4, y: gy + 0.1, z: p.pos.z + f.z * 4 }, { color: col, width: 0.35, life: 0.4, flat: true });
     v.scorch(gx, gz, 1.1, 0x1a0a08, 0.45, 4);
     v.sparks(gx, gy + 0.2, gz, [0xff5a3a, 0xffd0b0, 0xffffff], 16, 6, 0.08, 0.5, 8);
+    // The blade bites the ground at the end of the stroke: earth thrown on along the line.
+    earthBlow(game, gx, gy, gz, finisher ? 1.3 : 0.9, { chunks: finisher ? 9 : 5, dir: f });
     if (finisher) {
       v.ring(gx, gy + 1, gz, { axis: 'cam', color: 0xff3a2a, r0: 0.2, r1: 2.4, life: 0.35, thick: 0.14 });
       v.glow(gx, gy + 1, gz, 0xffffff, 3.6, 0.2, { grow: 0.7 });
@@ -1051,6 +1127,7 @@ export const SKILLFX = {
     const v = game.vfx;
     v.ring(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: 0xd9c9a0, r0: 0.3, r1: 1.8, life: 0.35, thick: 0.16, fill: 0.2 });
     game.fx.dust(p.pos.x, p.pos.y, p.pos.z, 8, 1.8);
+    v.plume(p.pos.x, p.pos.y + 0.1, p.pos.z, { color: DUST, count: 7, ring: true, spread: 0.4, out: 1.8, up: 0.4, size: 0.45, grow: 2.6, life: 1.2, alpha: 0.42, lift: 0.1, drag: 2.4 });
     v.sparks(p.pos.x, p.pos.y + 0.3, p.pos.z, [0xffd27a, 0xffffff], 8, 3, 0.07, 0.4, 5);
     const tr = v.trail(0xffe0a0, { width: 0.55, life: 0.4, pts: 24, white: 0.4 });
     v.add({
@@ -1082,8 +1159,10 @@ export const SKILLFX = {
     }
     v.sparks(x, y + 0.2, z, [0xffd27a, 0xffffff, 0xd9c9a0], 20, 7, 0.09, 0.6, 9);
     game.fx.dust(x, y, z, 14, r * 1.2);
+    earthBlow(game, x, y, z, r);
     v.scorch(x, z, r * 0.9, 0x2a1e14, 0.4, 4);
-    v.flash(x, y + 0.5, z, 0xffd27a, 4, 0.3);
+    v.flash(x, y + 0.5, z, 0xffd27a, 4, 0.3, 18);
+    game.shake?.(0.18);
   },
 
   earthquake(game, p, r) {
@@ -1100,7 +1179,10 @@ export const SKILLFX = {
       const d = R(0.7, r * 0.95);
       const px = x + Math.cos(a) * d;
       const pz = z + Math.sin(a) * d;
-      v.prism(px, game.world.heightAt(px, pz) - 0.15, pz, { w: R(0.3, 0.55), h: R(0.9, 2.0), segs: 4, color: 0x6e5a42, core: 0xc9b89a, solid: true, taper: 0.45, tilt: 0.3, delay: (d / r) * 0.15, rise: 0.12, hold: 0.3, fall: 0.35, onShatter: (sx, sy, sz) => game.fx.dust(sx, sy, sz, 2, 1, 0xb8a890) });
+      v.prism(px, game.world.heightAt(px, pz) - 0.15, pz, { w: R(0.3, 0.55), h: R(0.9, 2.0), segs: 4, color: 0x6e5a42, core: 0xc9b89a, solid: true, taper: 0.45, tilt: 0.3, delay: (d / r) * 0.15, rise: 0.12, hold: 0.3, fall: 0.35, onShatter: (sx, sy, sz) => {
+        game.fx.dust(sx, sy, sz, 2, 1, 0xb8a890);
+        v.debris(sx, sy, sz, { color: EARTH, count: 3, speed: 2.5, up: 3, size: [0.07, 0.15], life: 2, dust: DUST[0] });
+      } });
     }
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * TAU + 0.2;
@@ -1108,8 +1190,10 @@ export const SKILLFX = {
     }
     v.sparks(x, y + 0.2, z, [0xffc070, 0xffffff, 0xd9c9a0], 24, 8, 0.09, 0.7, 9);
     game.fx.dust(x, y, z, 16, r * 1.3);
+    earthBlow(game, x, y, z, r * 1.1);
     v.scorch(x, z, r * 1.0, 0x1a120a, 0.5, 6);
-    v.flash(x, y + 0.5, z, 0xe8a850, 4, 0.3);
+    v.flash(x, y + 0.5, z, 0xe8a850, 4, 0.3, 20);
+    game.shake?.(0.22);
   },
 
   warcry(game, p, radius, dur) {
@@ -1127,6 +1211,8 @@ export const SKILLFX = {
     v.sparks(x, y + 0.8, z, [0xffe0c0, 0xff5a3a, 0xff2a1a], 30, 7, 0.1, 0.9, 3, 1, 0.5);
     v.flash(x, y + 1, z, 0xff4a3a, 4, 0.4);
     game.fx.dust(x, y, z, 10, radius * 0.7);
+    // The roar blows the dust flat away from the warrior.
+    v.plume(x, y + 0.1, z, { color: DUST, count: 10, ring: true, spread: 0.6, out: radius * 1.2, up: 0.3, size: 0.45, grow: 2.8, life: 1.3, alpha: 0.38, lift: 0.08, drag: 2.2 });
     aura(game, 'warcry', WARCRY_AURA, () => game.player.warcryT > 0);
     void dur;
   },
@@ -1267,6 +1353,8 @@ export const SKILLFX = {
       const x = at.x + Math.cos(a) * d;
       const z = at.z + Math.sin(a) * d;
       later(game, 0.3 + i * 0.02, () => v.streak({ x: x - f.x * 1.2, y: at.y + 7, z: z - f.z * 1.2 }, { x, y: at.y + 0.15, z }, { color: i % 3 ? 0xfff2c0 : 0xffffff, width: 0.06, life: 0.2 }));
+      // Each shaft punches a puff of dirt where it lands.
+      later(game, 0.4 + i * 0.02, () => v.plume(x, game.world.heightAt(x, z) + 0.05, z, { color: DUST, count: 2, spread: 0.1, out: 0.5, up: 0.5, size: 0.26, grow: 2.4, life: 0.9, alpha: 0.38, lift: 0.05, drag: 2.4 }));
     }
   },
 
@@ -1281,6 +1369,8 @@ export const SKILLFX = {
     v.ring(x, y + 0.12, z, { color: 0xffffff, r0: 0.2, r1: radius * 0.6, life: 0.26, thick: 0.14 });
     for (let i = 0; i < 3; i++) v.ring(x - f.x * (0.5 + i * 0.8), y + 1 + i * 0.25, z - f.z * (0.5 + i * 0.8), { axis: f, color: i ? 0xbfeaff : 0xffffff, r0: 0.9 - i * 0.15, r1: 0.2, life: 0.3, thick: 0.08, delay: i * 0.06 });
     for (let i = 0; i < v.n(12); i++) v.spark(x + R(-0.4, 0.4), y + 0.12, z + R(-0.4, 0.4), f.x * R(1.5, 4) + R(-1.2, 1.2), R(0.5, 2), f.z * R(1.5, 4) + R(-1.2, 1.2), i % 3 ? 0xd9c9a0 : 0xbfeaff, 0.06, 0.5, 3, 0.8);
+    // The spring kicks the dust forward off the ground the ranger left.
+    v.plume(x, y + 0.1, z, { color: DUST, count: 5, spread: 0.3, out: 0.5, up: 0.4, size: 0.4, grow: 2.6, life: 1.2, alpha: 0.4, lift: 0.08, drag: 2.2, dir: { x: f.x * 2.4, z: f.z * 2.4 } });
     v.glow(x, y + 0.5, z, 0xbfeaff, 2.4, 0.3, { grow: 0.6 });
   },
 
@@ -1299,6 +1389,7 @@ export const SKILLFX = {
       v.prism(mon.x, mon.y, mon.z, { w: 0.5, h: 2.2, segs: 5, color: 0x6dce4a, core: 0xd7ffb0, rise: 0.06, hold: 0.08, fall: 0.3, taper: 0.5, alpha: 0.4, flicker: true });
       v.glow(mon.x, my, mon.z, 0x8fe35a, 3, 0.3, { grow: 0.6 });
       v.sparks(mon.x, my, mon.z, [0xd7ffb0, 0x8fe35a, 0x9a5ae0], 18, 5, 0.08, 0.7, 4, 1);
+      gasCloud(game, mon.x, mon.y, mon.z, 0.9);
     }
   },
 
@@ -1317,6 +1408,11 @@ export const SKILLFX = {
       const d = R(0.3, 1) * radius;
       game.fx.emit(at.x + Math.cos(a) * d, at.y + 0.2, at.z + Math.sin(a) * d, R(-0.3, 0.3), R(0.6, 1.4), R(-0.3, 0.3), i % 2 ? 0x4aa83a : 0x2c4a2a, R(0.3, 0.5), R(0.9, 1.5), -0.3);
     }
+    // The blight boils up out of the split ground and hangs over it.
+    later(game, 0.15, () => {
+      gasCloud(game, at.x, at.y, at.z, radius * 0.6);
+      v.plume(at.x, at.y + 0.1, at.z, { color: GAS, count: 10, ring: true, spread: radius * 0.5, out: radius * 0.8, up: 0.3, size: 0.6, grow: 3, life: 3, alpha: 0.38, lift: 0.1, drag: 2, curl: 0.5 });
+    });
   },
 
   /** The rallying cry: the raised bow flares, and a wave runs along the ground from ranger to pet. */
@@ -1398,7 +1494,14 @@ export const SKILLFX = {
     const hx = p.pos.x + f.x * 1.3;
     const hz = p.pos.z + f.z * 1.3;
     v.sparks(hx, p.pos.y + 0.9, hz, FIRE, 22, 6, 0.1, 0.7, 2, 1.5, 0.4);
-    v.flash(hx, p.pos.y + 1, hz, 0xff8a2a, 4, 0.4);
+    v.flash(hx, p.pos.y + 1, hz, 0xff8a2a, 4, 0.4, 18);
+    // Smoke climbs off the burning rows as they die down.
+    for (let i = 1; i < 4; i++) {
+      const d = 0.9 + i * reach * 0.22;
+      const sx = p.pos.x + f.x * d;
+      const sz = p.pos.z + f.z * d;
+      later(game, 0.15 + i * 0.06, () => fireSmoke(game, sx, gh(sx, sz), sz, 0.55 + i * 0.12));
+    }
   },
 
   frostbolt(game, p) {
@@ -1431,12 +1534,16 @@ export const SKILLFX = {
         const a = (i / cnt) * TAU + layer * 0.4 + R(-0.1, 0.1);
         const px = x + Math.cos(a) * rad;
         const pz = z + Math.sin(a) * rad;
-        v.prism(px, game.world.heightAt(px, pz) - 0.1, pz, { w: R(0.3, 0.45), h: h * R(0.8, 1.4), segs: 4, color: 0x8fd4ff, core: 0xffffff, solid: true, taper: 0.1, tilt: 0.35, delay: layer * 0.07 + (i % 3) * 0.02, rise: 0.1, hold: 0.45, fall: 0.35, onShatter: (sx, sy, sz) => v.sparks(sx, sy, sz, ICE, 5, 3, 0.08, 0.5, 9) });
+        v.prism(px, game.world.heightAt(px, pz) - 0.1, pz, { w: R(0.3, 0.45), h: h * R(0.8, 1.4), segs: 4, color: 0x8fd4ff, core: 0xffffff, solid: true, taper: 0.1, tilt: 0.35, delay: layer * 0.07 + (i % 3) * 0.02, rise: 0.1, hold: 0.45, fall: 0.35, onShatter: (sx, sy, sz) => {
+          v.sparks(sx, sy, sz, ICE, 5, 3, 0.08, 0.5, 9);
+          iceShards(game, sx, sy, sz, 3, 2.5);
+        } });
       }
     });
     v.sparks(x, y + 0.5, z, ICE, 24, 7, 0.08, 0.8, 3, 1, 0.6);
+    coldMist(game, x, y, z, radius * 0.7);
     v.scorch(x, z, radius * 0.9, 0xcfeeff, 0.5, 3);
-    v.flash(x, y + 0.7, z, 0x8fd4ff, 4, 0.35);
+    v.flash(x, y + 0.7, z, 0x8fd4ff, 4, 0.35, 18);
   },
 
   glacier(game, p, reach) {
@@ -1454,8 +1561,15 @@ export const SKILLFX = {
         const lat = (k / (cols - 1) - 0.5) * 2 * half + R(-0.15, 0.15);
         const px = p.pos.x + f.x * d + rx * lat;
         const pz = p.pos.z + f.z * d + rz * lat;
-        v.prism(px, game.world.heightAt(px, pz) - 0.1, pz, { w: R(0.4, 0.55), h: R(1.3, 2.1) + i * 0.15, segs: 5, color: 0x7fc8ff, core: 0xffffff, solid: true, taper: 0.08, tilt: 0.28, delay: i * 0.055, rise: 0.11, hold: 0.45, fall: 0.35, onShatter: (sx, sy, sz) => v.sparks(sx, sy, sz, ICE, 5, 3, 0.08, 0.5, 9) });
+        v.prism(px, game.world.heightAt(px, pz) - 0.1, pz, { w: R(0.4, 0.55), h: R(1.3, 2.1) + i * 0.15, segs: 5, color: 0x7fc8ff, core: 0xffffff, solid: true, taper: 0.08, tilt: 0.28, delay: i * 0.055, rise: 0.11, hold: 0.45, fall: 0.35, onShatter: (sx, sy, sz) => {
+          v.sparks(sx, sy, sz, ICE, 5, 3, 0.08, 0.5, 9);
+          iceShards(game, sx, sy, sz, 3, 2.5);
+        } });
       }
+      // Mist pours off the ice along the line.
+      const mx = p.pos.x + f.x * (0.9 + i * reach * 0.17);
+      const mz = p.pos.z + f.z * (0.9 + i * reach * 0.17);
+      later(game, i * 0.055 + 0.1, () => coldMist(game, mx, game.world.heightAt(mx, mz), mz, 0.7));
     }
     v.sparks(p.pos.x + f.x * 1.5, p.pos.y + 0.8, p.pos.z + f.z * 1.5, ICE, 20, 6, 0.08, 0.7, 3, 1, 0.5);
     v.flash(p.pos.x + f.x * 2, p.pos.y + 1, p.pos.z + f.z * 2, 0x8fd4ff, 3.5, 0.35);
@@ -1561,6 +1675,8 @@ export const SKILLFX = {
       const d = radius * R(0, 1);
       v.streak({ x: at.x + Math.cos(a) * d + 1.2, y: at.y + R(6, 9), z: at.z + Math.sin(a) * d - 0.8 }, { x: at.x + Math.cos(a) * d, y: at.y + 0.1, z: at.z + Math.sin(a) * d }, { color: i % 3 ? 0xbfeaff : 0xffffff, width: 0.05, life: R(0.25, 0.45) });
     }
+    // A whiteout settles over the ground it falls on.
+    later(game, 0.2, () => coldMist(game, at.x, at.y, at.z, radius * 0.75));
   },
 
   /** Absolute Zero: the air locks white around the caster, then a field of standing ice breaks out to the rim. */
@@ -1580,7 +1696,10 @@ export const SKILLFX = {
         const a = (i / n) * TAU + layer * 0.5 + R(-0.1, 0.1);
         const px = x + Math.cos(a) * radius * k;
         const pz = z + Math.sin(a) * radius * k;
-        v.prism(px, game.world.heightAt(px, pz) - 0.1, pz, { w: R(0.35, 0.55), h: h * R(0.8, 1.3), segs: 5, color: 0x8fd4ff, core: 0xffffff, solid: true, taper: 0.08, tilt: 0.3, delay: delay + (i % 4) * 0.02, rise: 0.1, hold: 1.4, fall: 0.4, onShatter: (sx, sy, sz) => v.sparks(sx, sy, sz, ICE, 5, 3, 0.08, 0.5, 9) });
+        v.prism(px, game.world.heightAt(px, pz) - 0.1, pz, { w: R(0.35, 0.55), h: h * R(0.8, 1.3), segs: 5, color: 0x8fd4ff, core: 0xffffff, solid: true, taper: 0.08, tilt: 0.3, delay: delay + (i % 4) * 0.02, rise: 0.1, hold: 1.4, fall: 0.4, onShatter: (sx, sy, sz) => {
+          v.sparks(sx, sy, sz, ICE, 5, 3, 0.08, 0.5, 9);
+          iceShards(game, sx, sy, sz, 3, 3);
+        } });
       }
     });
     v.prism(x, y, z, { w: 1.3, h: 6, segs: 6, color: 0xbfeaff, core: 0xffffff, rise: 0.1, hold: 0.5, fall: 0.5, taper: 0.15, alpha: 0.3 });
@@ -1590,7 +1709,8 @@ export const SKILLFX = {
       v.spark(x + Math.cos(a) * d, y + R(0.2, 2.4), z + Math.sin(a) * d, 0, R(-0.3, 0.3), 0, D.pick(ICE), R(0.05, 0.1), R(0.9, 1.6), 0.4, 0.2);
     }
     v.scorch(x, z, radius * 0.95, 0xcfeeff, 0.55, 5);
-    v.flash(x, y + 1.5, z, 0xcfeeff, 8, 0.5);
+    coldMist(game, x, y, z, radius * 0.9);
+    v.flash(x, y + 1.5, z, 0xcfeeff, 8, 0.5, 24);
   },
 
   thunderclap(game, p, radius) {
@@ -1613,7 +1733,10 @@ export const SKILLFX = {
     v.ring(x, y + 1, z, { axis: 'cam', color: 0xb5e3ff, r0: 0.3, r1: radius * 0.9, life: 0.3, thick: 0.12 });
     v.sparks(x, y + 0.5, z, ZAP, 28, 8, 0.08, 0.6, 4, 1, 0.5);
     v.scorch(x, z, radius * 0.8, 0x101018, 0.5, 5);
-    v.flash(x, y + 2, z, 0xaee4ff, 9, 0.4);
+    // The strike blasts the ground: earth thrown out, and scorched smoke curling off the burn.
+    earthBlow(game, x, y, z, radius * 0.7, { chunks: 8 });
+    v.plume(x, y + 0.2, z, { color: [0x4a4a52, 0x5a5a64, 0x3a3a42], count: 6, spread: radius * 0.3, out: 0.6, up: 1.4, size: 0.5, grow: 2.8, life: 1.8, alpha: 0.45, lift: 0.7, drag: 1.4, curl: 0.4 });
+    v.flash(x, y + 2, z, 0xaee4ff, 9, 0.4, 28);
   },
 
   layhands(game, p) {
@@ -1654,6 +1777,8 @@ export const SKILLFX = {
     v.prism(x, y, z, { w: 0.45, h: 2.6, segs: 5, color: 0xffe08a, core: 0xfffef6, rise: 0.14, hold: 0.12, fall: 0.4, taper: 0.45, alpha: 0.4 });
     v.glow(x, y + 0.4, z, 0xffe08a, radius * 1.6, 0.45, { grow: 0.4, gain: 0.7 });
     v.sparks(x, y + 0.2, z, HOLY, 18, 3.5, 0.08, 0.8, -0.2, 2, 0.6);
+    // A sunlit haze lifts off the hallowed ground.
+    v.plume(x, y + 0.1, z, { color: HALO_DUST, count: 8, ring: true, spread: radius * 0.6, out: 0.4, up: 0.5, size: 0.5, grow: 2.6, life: 1.8, alpha: 0.22, lift: 0.35, drag: 1.6, curl: 0.3 });
   },
 
   crusader(game, p, reach, heavy) {
@@ -1683,6 +1808,9 @@ export const SKILLFX = {
       const gy = game.world.heightAt(px, pz);
       v.prism(px, gy, pz, { w: 0.28 + i * 0.03, h: 1.1 + i * 0.18, segs: 4, color: 0xffe08a, core: 0xfffef6, delay: i * 0.035, rise: 0.08, hold: 0.08, fall: 0.28, flicker: true });
       v.glow(px, gy + 0.5, pz, 0xffe08a, 1.4, 0.22, { delay: i * 0.035, grow: 0.4 });
+      // Each blade of light bursts up through the ground and throws it.
+      later(game, i * 0.035, () => v.plume(px, gy + 0.05, pz, { color: DUST, count: 3, spread: 0.15, out: 0.8, up: 0.6, size: 0.32, grow: 2.4, life: 1, alpha: 0.38, lift: 0.1, drag: 2.4 }));
+      if (heavy) later(game, i * 0.035, () => v.debris(px, gy + 0.1, pz, { color: EARTH, count: 2, speed: 2, up: 4, size: [0.06, 0.12], life: 1.6, dust: DUST[0] }));
     }
     v.flash(p.pos.x + f.x * reach * 0.6, y + 1.1, p.pos.z + f.z * reach * 0.6, 0xfff6c4, heavy ? 3.2 : 2.2, 0.18);
   },
@@ -1827,6 +1955,8 @@ export const SKILLFX = {
     later(game, 0.95, () => {
       v.ring(x, y + 0.12, z, { color: 0xffe08a, r0: 0.3, r1: radius, life: 0.45, thick: 0.14, fill: 0.2 });
       v.sparks(x, y + 0.2, z, HOLY, 16, 4, 0.08, 0.6, 3, 1, 0.6);
+      // The landing drives the dust out in a ring.
+      earthBlow(game, x, y, z, radius * 0.6, { chunks: 0 });
     });
   },
 
@@ -1846,12 +1976,14 @@ export const SKILLFX = {
       const pz = p.pos.z + f.z * d;
       const gy = game.world.heightAt(px, pz);
       later(game, i * 0.03, () => v.prism(px, gy, pz, { w: 0.34 + i * 0.05, h: 1.6 + i * 0.32, segs: 4, color: 0xffe08a, core: 0xfffef6, rise: 0.08, hold: 0.1, fall: 0.34, flicker: true }));
+      // The ground splits under the blade: earth thrown out of the cut, all along it.
+      later(game, i * 0.03, () => earthBlow(game, px, gy, pz, 0.5 + i * 0.08, { chunks: 3 }));
       v.glow(px, gy + 0.6, pz, 0xffe08a, 1.8, 0.26, { delay: i * 0.03, grow: 0.4 });
       v.ring(px, gy + 0.1, pz, { color: i % 2 ? 0xfffef6 : 0xffe08a, r0: 0.1, r1: 1.0 + i * 0.12, life: 0.3, thick: 0.1, delay: i * 0.03 });
     }
     v.glow(p.pos.x + f.x * reach * 0.5, y + 1.4, p.pos.z + f.z * reach * 0.5, 0xfff2c0, 4.2, 0.5, { grow: 0.6 });
     v.sparks(ex, y + 0.4, ez, HOLY, 24, 7, 0.08, 0.6, 6);
-    v.flash(p.pos.x + f.x * reach * 0.6, y + 1.2, p.pos.z + f.z * reach * 0.6, 0xfff6c4, 4, 0.22);
+    v.flash(p.pos.x + f.x * reach * 0.6, y + 1.2, p.pos.z + f.z * reach * 0.6, 0xfff6c4, 4, 0.22, 22);
   },
 
   /** The guardian: a tall figure of light stands up behind the paladin and opens its wings over them for `dur`. */
@@ -1952,11 +2084,14 @@ export function summonMeteor(game, tx, tz, onImpact) {
       // Sparks and smoke leave on World 1's clock, keyed by where it falls: the same on every screen.
       D.each(clockEvents((self.sp = self.sp || {}), 60, `meteor:${key}:spark`, v.density), () => v.spark(x, y, z, R(-1, 1), R(-1, 2), R(-1, 1), D.pick(FIRE), R(0.1, 0.2), R(0.4, 0.8), 3, 1));
       D.each(clockEvents((self.sm = self.sm || {}), 40, `meteor:${key}:smoke`), () => game.fx.emit(x, y, z, R(-0.5, 0.5), R(0, 1), R(-0.5, 0.5), 0x3a3030, R(0.2, 0.34), R(0.6, 1), -0.5));
+      // A thick trail of smoke hangs behind the falling rock, lit by its fire.
+      D.each(clockEvents((self.sw = self.sw || {}), 30, `meteor:${key}:wake`), () => v.puff(x + R(-0.3, 0.3), y + R(-0.3, 0.3), z + R(-0.3, 0.3), R(-0.3, 0.3), R(0, 0.4), R(-0.3, 0.3), D.pick(SMOKE), R(0.6, 0.9), R(1.6, 2.2), { grow: 2.6, alpha: 0.55, lift: 0.4, drag: 1.4, curl: 0.4, hot: 0.4 }));
       v.flash(x, y, z, 0xff8a2a, 4, 0.12);
       if (k >= 1 && !done) {
         done = true;
         tr.end();
         fireExplosion(game, tx, gy + 0.7, tz, 3.4);
+        earthBlow(game, tx, gy, tz, 3, { chunks: 16, chunk: [0x2a1e16, 0x3a2a1e, 0x5a4a36, 0x6e5a42] });
         v.ring(tx, gy + 0.9, tz, { axis: 'cam', color: 0xffffff, r0: 0.3, r1: 5, life: 0.3, thick: 0.1 });
         D.use(sparkDice(tx, tz, 'meteor', 14), () => {
           for (let i = 0; i < v.n(14); i++) {
