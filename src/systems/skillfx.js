@@ -15,6 +15,143 @@ const R = D.R;
 /** The place key of a spot, to half a block, for emitters tied to a place. */
 const spotKey = (x, z) => `${Math.round((Number(x) || 0) * 2)}:${Math.round((Number(z) || 0) * 2)}`;
 const tmpV = new THREE.Vector3();
+  
+// Short-lived surface detail. Keep a fixed draw-call ceiling even in crowded fights.
+// All phases derive from position and actor age, leaving the shared dice stream alone.
+const activeDetails = new WeakMap();
+function detail(v, mesh, life, animate) {
+  const n = activeDetails.get(v) || 0;
+  activeDetails.set(v, n + 1);
+  mesh.renderOrder = 5;
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  v.scene.add(mesh);
+  v.add({
+    update(dt, self) {
+      if (self.t >= life) return false;
+      mesh.visible = true;
+      animate(self.t / life);
+      return true;
+    },
+    dispose() {
+      activeDetails.set(v, activeDetails.get(v) - 1);
+      mesh.removeFromParent();
+      mesh.dispose?.();
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    },
+  });
+}
+
+function canDetail(v) {
+  return v.scene?.isScene === true && typeof v.add === 'function' &&
+    (activeDetails.get(v) || 0) < (v.density < 0.8 ? 8 : 20);
+}
+
+// Advect two scales of turbulence upward through a tapered thermal gradient.
+function flame(v, x, y, z, size, follow = null) {
+  if (!canDetail(v)) return;
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
+    uniforms: { age: { value: 0 }, phase: { value: (x + z) % 13 } },
+    vertexShader: `
+      varying vec2 q;
+      void main() {
+        q = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+    fragmentShader: `
+      varying vec2 q;
+      uniform float age, phase;
+      float hash(vec2 p) {
+        vec3 a = fract(p.xyx * vec3(.1031,.103,.0973));
+        a += dot(a,a.yzx+33.33);
+        return fract((a.x+a.y)*a.z);
+      }
+      float noise2d(vec2 p) {
+        vec2 i=floor(p), f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+                   mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+      }
+      void main() {
+        vec2 p=q*vec2(6.,4.)+vec2(phase,-age*7.);
+        float n=noise2d(p)+.48*noise2d(p*2.3)+.22*noise2d(p*5.1);
+        float u=abs(2.*q.x-1.+(noise2d(p*.6)-.5)*q.y*.72);
+        float heat=1.-u-q.y*1.15+(n-.88)*.85;
+        vec3 c=mix(vec3(.76,.024,.002),vec3(1.,.32,.008),smoothstep(.08,.54,heat));
+        c=mix(c,vec3(1.,.96,.62),smoothstep(.48,.88,heat));
+        float edge=smoothstep(0.,.09,q.y)*(1.-smoothstep(.8,1.,max(q.y,abs(q.x*2.-1.))));
+        gl_FragColor=vec4(c,edge*smoothstep(.02,.27,heat)*(1.-smoothstep(.52,1.,age)));
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+  detail(v, mesh, follow ? .38 : .88, t => {
+    mat.uniforms.age.value = t;
+    const h = size * (1.1 + .98 * Math.sin(Math.PI * t));
+    mesh.position.set(x, y, z);
+    if (follow) mesh.position.copy(follow);
+    mesh.position.y += h * .38 + size * t * .38;
+    if (v.cam) mesh.lookAt(v.cam);
+    mesh.scale.set(size * (1.75 - t), h, 1);
+  });
+}
+
+// A single instanced draw for each crown of spray, crystal cluster or gathering cast.
+function fragments(v, kind, point, size, color, life) {
+  if (!canDetail(v)) return;
+  const ice = kind === 'ice', spray = kind === 'water', charge = !ice && !spray;
+  const count = spray ? 38 : ice ? 11 : 9;
+  const geo = spray ? new THREE.SphereGeometry(1, 8, 6) : new THREE.OctahedronGeometry(1);
+  const mat = charge ? new THREE.MeshBasicMaterial({ color, blending: THREE.AdditiveBlending })
+    : new THREE.MeshPhongMaterial({ color, specular: 0xffffff, shininess: ice ? 38 : 80,
+      emissive: ice ? 0x265078 : 0x05365a, flatShading: ice });
+  mat.transparent = true;
+  mat.depthWrite = false;
+  const mesh = new THREE.InstancedMesh(geo, mat, count);
+  const part = new THREE.Object3D();
+  const seed = typeof point === 'function' ? 0 : point.x + point.z;
+  const tint = new THREE.Color();
+  for (let i = 0; i < count; i++) mesh.setColorAt(i, tint.setScalar(.58 + .42 * (i % 4) / 3));
+  detail(v, mesh, life, t => {
+    mesh.position.copy(charge ? point() : point);
+    mat.opacity = .9 * (1 - THREE.MathUtils.smoothstep(t, .64, 1));
+    for (let i = 0; i < count; i++) {
+      const k = (i * .618034) % 1;
+      const a = i * 2.4 + seed + (charge ? t * 3 : 0);
+      const c = Math.cos(a), s = Math.sin(a);
+      if (ice) {
+        const grow = THREE.MathUtils.smoothstep(t, k * .15, .23 + k * .15);
+        const split = Math.max(0, t - .56);
+        const r = .13 + .38 * k + split * split * 3;
+        const h = grow * (.62 - .38 * k);
+        part.position.set(c*r, h*.65 - split*split*2, s*r);
+        part.rotation.set(s*(k+split), 0, -c*(k+split));
+        part.scale.set(.115*grow, h, .14*grow);
+      } else if (spray) {
+        const r = .08 + t * (.7 + k * 1.45);
+        const rise = 2.15 + Math.sin(i*17) * .9;
+        const w = .022 + .047*(1-k);
+        part.position.set(c*r, t*(rise-3.15*t), s*r);
+        const tilt = Math.atan2(.7 + k*1.45, rise-6.3*t);
+        part.rotation.set(s*tilt, 0, -c*tilt);
+        part.scale.set(w, w*(1.2+Math.abs(rise-6.3*t)), w);
+      } else {
+        const r = .48*(1-t);
+        part.position.set(c*r, Math.sin(i*4+t*3)*r*.7, s*r);
+        part.rotation.set(s*1.5, 0, -c*1.5);
+        part.scale.set(.015, .09*(1-t), .015);
+      }
+      part.updateMatrix();
+      mesh.setMatrixAt(i, part.matrix);
+    }
+    mesh.scale.setScalar(size);
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+}
+
+
 
 const FIRE = [0xfff4c0, 0xffd25a, 0xff8a1e, 0xff4a1a];
 const ICE = [0xffffff, 0xd7f4ff, 0x8fd4ff];
@@ -154,6 +291,7 @@ export function buildProjectileMesh(o) {
 export function initProjectile(game, p) {
   const st = styleOf(p);
   p.fxStyle = st;
+  if (st.sparks === FIRE && p.mesh?.position) flame(game.vfx, p.x || 0, 0, p.z || 0, .58, p.mesh.position);
   if (st.trail) {
     const [c, w, life] = st.trail;
     p.trail = game.vfx.trail(c, { width: w, life, pts: 24, white: st.arrow ? 0.5 : 0.7, step: 0.05 });
@@ -278,6 +416,10 @@ export function endProjectile(game, p, ground) {
       vfx.plume(x, y + 0.1, z, { color: DUST, count: 3, spread: 0.15, out: 0.7, up: 0.5, size: 0.3, grow: 2.4, life: 0.9, alpha: 0.4, lift: 0.1, drag: 2.4 });
       break;
     case 'waterbolt':
+      fragments(vfx, 'water', { x, y, z }, 1, 0x83eaff, .68);
+      for (let i = 0; i < 2; i++) {
+        vfx.ring(x, game.world.heightAt(x, z) + .065, z, { color: 0xa3efff, r0: .12, r1: 1.54 - i*.42, life: .62, thick: .045, delay: .18 + i*.14 });
+      }
       vfx.glow(x, y, z, 0xd8fdff, 1.2, 0.14, { grow: 0.5 });
       vfx.glow(x, y, z, 0x18b4e8, 2, 0.28, { grow: 0.45, gain: 0.6 });
       vfx.sparks(x, y, z, WATER, 12, 5, 0.08, 0.45, 9);
@@ -357,11 +499,13 @@ function earthBlow(game, x, y, z, r, o = {}) {
 
 /** Smoke climbing off a fire of size s, lit orange from underneath for its first moments. */
 function fireSmoke(game, x, y, z, s = 1) {
+  flame(game.vfx, x, y, z, Math.min(2.4, s * 1.35));
   game.vfx.plume(x, y + 0.3, z, { color: SMOKE, count: Math.round(5 + 4 * s), spread: 0.35 * s, out: 0.7 * s, up: 1.8 + s * 0.5, size: 0.6 + 0.35 * s, grow: 3, life: 2.2 + 0.4 * s, alpha: 0.46, lift: 0.9, drag: 1.3, curl: 0.4, hot: 0.22, stagger: 0.2 });
 }
 
 /** Cold mist of size s, creeping out low over the ground and thinning. */
 function coldMist(game, x, y, z, s = 1) {
+  fragments(game.vfx, 'ice', { x, y, z }, Math.min(2, s), 0xa0eaff, .84);
   game.vfx.plume(x, y + 0.15, z, { color: MIST, count: Math.round(6 + 5 * s), ring: s > 1.2, spread: 0.4 * s, out: 1.3 * s, up: 0.25, size: 0.55 + 0.3 * s, grow: 3.2, life: 2.0 + 0.3 * s, alpha: 0.32, lift: -0.04, drag: 1.8, curl: 0.3 });
 }
 
@@ -390,6 +534,7 @@ function holyBurstAt(game, x, y, z, s = 1) {
 }
 
 function iceBurstAt(game, x, y, z, s = 1) {
+  fragments(game.vfx, 'ice', { x, y, z }, Math.min(2, s), 0xa0eaff, .84);
   const v = game.vfx;
   v.glow(x, y, z, 0xffffff, 1.6 * s, 0.14, { grow: 0.6 });
   v.glow(x, y, z, 0x7fd0ff, 2.8 * s, 0.3, { grow: 0.8 });
@@ -406,6 +551,8 @@ function iceBurstAt(game, x, y, z, s = 1) {
 }
 
 function zapBurstAt(game, x, y, z, s = 1) {
+  later(game, .092, () => game.vfx.bolt({ x, y, z }, { x: x + .3*s, y: y + .86*s, z: z - .5*s },
+    { seg: 8, width: .055, life: .09, jag: .16, branches: 2, color: 0xeaffff }));
   const v = game.vfx;
   v.glow(x, y, z, 0xffffff, 1.4 * s, 0.1, { grow: 0.5 });
   v.glow(x, y, z, 0x4ad0ff, 2.6 * s, 0.22, { grow: 0.8 });
@@ -971,6 +1118,7 @@ export const SKILLFX = {
     // A staff or wand is the casting hand: the light gathers on its head and follows it through the cast.
     const sides = holdsFocus(p) ? ['F'] : hands === 'B' ? ['R', 'L'] : [hands];
     const at = (side) => (side === 'F' ? focusPos(p) : handWorld(p, side));
+    fragments(v, 'charge', () => at(sides[0]), 1, color, Math.min(.42, dur));
     const trails = sides.map((side) => {
       const h = at(side);
       v.glow(h.x, h.y, h.z, 0xffffff, 0.9, 0.12, { grow: 0.6 });
@@ -2051,6 +2199,11 @@ for (const [name, fn] of Object.entries(SKILLFX)) {
 /* ------------------------------------------------------------------ */
 
 export function lightningArc(game, a, b, o = {}) {
+  // A thin return stroke follows the ionized path after the leader.
+  const start = { x: a.x, y: a.y, z: a.z }, end = { x: b.x, y: b.y, z: b.z };
+  later(game, .085, () => game.vfx.bolt(start, end, {
+    seg: 15, width: (o.width ?? .2) * .39, jag: .21, life: .105, branches: 3, color: 0xe8fcff,
+  }));
   const v = game.vfx;
   v.bolt(a, b, { seg: 9, width: o.width ?? 0.2, jag: 0.45, life: 0.3, branches: 2, color: 0xc5ecff });
   v.glow(b.x, b.y, b.z, 0xffffff, 1.5, 0.12, { grow: 0.5 });
