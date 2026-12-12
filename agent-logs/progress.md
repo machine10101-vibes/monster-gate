@@ -4147,3 +4147,31 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - PR #575 CI: test-and-build and verify both passed. Merged by the owner as b393b070.
 - Publish: GitHub Pages and World 1 production verification both succeeded for b393b070. Main then moved on (#576, #577, f22f9886); the pet files are unchanged there, and Pages published f22f9886 (publish commit bcccc35c, monstergate.online).
 - World 1 server not redeployed: this change is client-only. The merge touched no server code, only render.yaml and server/README.md text from another main commit. /healthz still reports build 7cdc48c1dafe, which is expected.
+
+## 2026-12-12 — Pickaxes: bigger, one-handed, spike toward the ore
+- Owner asks:
+  - "make the pickaxes slightly bigger";
+  - "the pickaxe should be facing the ore it is mining and should be held like the other weapons when not being swung with one hand pic facing down".
+- Changes:
+  - `src/entities/weaponModels.js`:
+    - `PICK_SCALE = 1.2`: every smithed pickaxe and the starter `pick` are built at 1.2× voxel size. Axes, hatchets, hammers and swords are unchanged.
+    - `gripRoll` returns π for picks, so the spike hangs down at rest and leads the mining stroke into the rock.
+  - `src/entities/weaponCombat.js`: `weaponFamily` classes any pick as 'hammer' (one-handed). Before, "pickaxe" matched /axe/ and was drawn two-handed ('heavy'), although its gear is sword-and-shield.
+  - Side effects:
+    - Pickaxe combat swings are now one-handed (still the axe combos; the free arm balances, as with the one-hand hammer).
+    - The starter `pick` family is now 'hammer' instead of 'tool'.
+    - Catalog and camp previews use the new roll.
+- Tests: tests/pickaxe-hold.test.js (4, new): scale for every pickaxe; held length vs the hatchet; family 'hammer', one-handed, not shield-blocking; spike points down after the grip roll. Mutation check: removing the family line fails test 3; removing the roll fails test 4.
+- Verification:
+  - npm test 1918/1918; cd server && npm test 263/263; npx vite build ok; node server/scripts/smoke.mjs ok.
+  - Browser (dev server, guest):
+    - held ironpickaxe 1.035 → 1.242 m (×1.2); hatchet 1.005 unchanged;
+    - idle: one-handed, spike down (0.95);
+    - mining stroke: the spike leads toward the ore at u 0.56 (0.85), and the haft aims into the rock at impact (0.95–1.0).
+  - World 1 two clients (local server, ann/bea): Bea sees Ann's pickaxe one-handed (no support arm), spike down (0.98 vs 0.95 on Ann's screen), and the same mining stroke a few frames later.
+  - Core loop (Darksycle Den: attack wraith, evade, walk), stashed baseline vs change:
+    - baseline: hp 36→18 / 36→14, evade 1.90 / 2.45, walk 3.31 / 3.30; holding a pickaxe 36→11, 2.20, 2.85;
+    - change: 36→1 / 36→3, 2.84 / 2.20, 2.87 / 3.04; holding a pickaxe 36→13, 2.45, 3.22.
+    - No regression; the pickaxe still hits in combat.
+- Not checked: quest progress and village interactions (not touched by this change); a live production check (not deployed).
+- Deployment: not merged or published; waiting for the owner.

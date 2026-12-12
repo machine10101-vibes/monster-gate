@@ -35,6 +35,9 @@ import { grimWeapons, grimthreshLanternVoxels, GRIM_THEME } from './weaponsGrim.
 
 /** Weapons, shields and books are sculpted at half the character voxel size for finer detail. */
 export const WEAPON_SIZE = 0.015;
+/** Pickaxes are drawn a little larger than their voxel sculpt (head, haft and grip alike), so they read in the hand. */
+export const PICK_SCALE = 1.2;
+const bigPick = (v) => ({ ...v, size: WEAPON_SIZE * PICK_SCALE });
 
 const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -83,9 +86,11 @@ const HAMMER_HOLD = new Set([...METALS.map(m => `${m.id}onehammer`),'rexhammer',
 
 /**
  * Resting roll of a weapon in the hand, around the grip.
- * Swords stand on their edge. Mauls stand with the striking bar upright.
+ * Swords stand on their edge. Mauls stand with the striking bar upright. A pick is turned spike-down: at rest the
+ * point hangs toward the ground, and through a mining stroke it leads the swing into the rock.
  */
 export function gripRoll(kind) {
+  if (/pick/.test(kind || '')) return Math.PI;
   return EDGE_HOLD.has(kind) || HAMMER_HOLD.has(kind) ? -Math.PI / 2 : 0;
 }
 
@@ -1305,14 +1310,14 @@ const BUILDERS = {
       [`${m.id}spear`, () => spear(T, false)],
       [`${m.id}hammer`, () => metalHammer(T)],
       [`${m.id}onehammer`, () => metalHandHammer(KIT, T)],
-      [`${m.id}pickaxe`, () => metalPick(T, m.rank)],
+      [`${m.id}pickaxe`, () => bigPick(metalPick(T, m.rank))],
       [`${m.id}hatchet`, () => metalHatchet(T, m.rank)],
     ];
   })),
   ironsword: () => sword(THEMES.iron, { guardHalf: 8, b: { z1: 86, w0: 9, tip: 0.82 } }),
   ironspear: () => spear(THEMES.iron, false),
   ironhammer: ironHammer,
-  pick: ironPick,
+  pick: () => bigPick(ironPick()),
   fishrod: fishingPole,
   fishnet: fishingNet,
   large_net: largeFishingNet,

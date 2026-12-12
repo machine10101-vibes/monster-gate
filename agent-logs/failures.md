@@ -1915,3 +1915,17 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Root cause: Deno infers the options type of a plain-JS function from its defaults; `url` and `serviceKey` have none. The same pattern already errors on `grantWelcomePass`.
 - Retry reason / outcome: added a JSDoc @param type for the options. Error gone; signup, membership and admin now show only the errors main already had.
 - Review (latest failures): no three similar failures. Note: the edge functions have 5 pre-existing type errors that nobody checks (no deno in CI).
+
+## 2026-12-12 — Pickaxe hold: two-handed and upside down (found issues)
+- Task: make pickaxes bigger and held one-handed, spike down, facing the ore. Iteration 1–2.
+- Attempted approach: iteration 1 changed only the size (PICK_SCALE 1.2). The owner then asked about the hold; browser probes of the slot axes showed two problems.
+- Exact error (observed):
+  - `weaponFamily({held:'ironpickaxe'})` returned 'heavy', so the pickaxe was drawn two-handed.
+  - Idle slot spike axis world y +0.955: the spike pointed up.
+  - At impact (mining u 0.62) the spike pointed up and back while the haft aimed into the rock.
+- Root cause:
+  - `/axe/` in weaponFamily matched "pickaxe" before any pick rule.
+  - `gripRoll` gave picks roll 0, so the spike (+y in the voxel sculpt) stood up like a sword's edge.
+- Retry reason / outcome: added a /pick/ → 'hammer' rule and gripRoll π for picks. Probes now show spike down 0.95 at rest and the spike leading the stroke into the ore. Tests guard both lines (mutation-checked).
+- Also: the core loop gave a weaker wraith hit than earlier runs (36→10 vs dead). A stashed-baseline run gave the same range (36→18, 36→14), so it is timing variance on the current main, not this change.
+- Review (latest failures): no three similar failures.
