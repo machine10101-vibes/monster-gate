@@ -77,11 +77,13 @@ function flame(v, x, y, z, size, follow = null) {
       void main() {
         vec2 p=q*vec2(6.,4.)+vec2(phase,-age*7.);
         float n=noise2d(p)+.48*noise2d(p*2.3)+.22*noise2d(p*5.1);
-        float u=abs(2.*q.x-1.+(noise2d(p*.6)-.5)*q.y*.72);
-        float heat=1.-u-q.y*1.15+(n-.88)*.85;
+        float skew = (noise2d(p*.6)-.5)*q.y*.85;
+        float u=abs(2.*q.x-1.+skew);
+        float tongues = .18*sin(q.x*29.+skew*5.+age*5.+phase) + .09*sin(q.x*51.-q.y*5.+age*9.);
+        float heat=1.05-u-q.y*1.12+(n-.88)*.94+tongues;
         vec3 c=mix(vec3(.76,.024,.002),vec3(1.,.32,.008),smoothstep(.08,.54,heat));
         c=mix(c,vec3(1.,.96,.62),smoothstep(.48,.88,heat));
-        float edge=smoothstep(0.,.09,q.y)*(1.-smoothstep(.8,1.,max(q.y,abs(q.x*2.-1.))));
+        float edge=smoothstep(.065,.20,q.y+.04*(n-.8))*(1.-smoothstep(.8,1.,max(q.y,abs(q.x*2.-1.))));
         gl_FragColor=vec4(c,edge*smoothstep(.02,.27,heat)*(1.-smoothstep(.52,1.,age)));
         #include <colorspace_fragment>
       }`,
@@ -89,24 +91,149 @@ function flame(v, x, y, z, size, follow = null) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
   detail(v, mesh, follow ? .38 : .88, t => {
     mat.uniforms.age.value = t;
-    const h = size * (1.1 + .98 * Math.sin(Math.PI * t));
+    const h = size * (1.28 + 1.16 * Math.sin(Math.PI * t));
     mesh.position.set(x, y, z);
     if (follow) mesh.position.copy(follow);
-    mesh.position.y += h * .38 + size * t * .38;
-    if (v.cam) mesh.lookAt(v.cam);
-    mesh.scale.set(size * (1.75 - t), h, 1);
+    mesh.position.y += h * .45 + size * t * .16;
+    if (v.cam) {
+      mesh.rotation.y = Math.atan2(v.cam.x - mesh.position.x, v.cam.z - mesh.position.z);
+      mesh.rotation.x = -Math.min(.66, Math.atan2(v.cam.y - mesh.position.y,
+        Math.hypot(v.cam.x-mesh.position.x, v.cam.z-mesh.position.z))*.5);
+      mesh.rotation.order = 'YXZ';
+    }
+    mesh.scale.set(size * (2.05 - t), h, 1);
+  });
+}
+
+// The rim rises first, stretches into fingers and then folds back under gravity.
+// A bright crest and a translucent base follow the arc of the droplets.
+function splashSheet(v, x, y, z, size) {
+  if (!canDetail(v)) return;
+  const geo = new THREE.PlaneGeometry(1, 1, v.density < .8 ? 48 : 96, 7);
+  const material = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true,
+    uniforms: { age: { value: 0 }, tint: { value: new THREE.Color(0x008adc) },
+      foam: { value: new THREE.Color(0xd9ffff) } },
+    vertexShader: `
+      uniform float age;
+      varying vec3 P;
+      varying vec2 q;
+      void main(){
+        float a = uv.x*6.2831853, h = uv.y;
+        float lobe = .5 + .25*sin(9.*a+1.) + .25*cos(15.*a);
+        float r = .08 + age*(1.45+.24*lobe) + h*h*(.18+.24*age) + .033*sin(19.*a+age*17.+h*5.);
+        float lift = max(0.,age*(3.8-4.5*age));
+        vec3 p = vec3(cos(a)*r,h*lift*(.38+.58*lobe+.52*pow(lobe,5.)),sin(a)*r);
+        q = vec2(a,h);
+        vec4 view = modelViewMatrix*vec4(p,1.);
+        P = view.xyz;
+        gl_Position = projectionMatrix*view;
+      }`,
+    fragmentShader: `
+      uniform float age;
+      uniform vec3 tint, foam;
+      varying vec3 P;
+      varying vec2 q;
+      void main(){
+        vec3 n = normalize(cross(dFdx(P),dFdy(P)));
+        float grazing = 1.-abs(dot(n,normalize(P)));
+        float light = pow(max(0.,dot(n,normalize(vec3(.4,.7,.6)))),12.);
+        float lace = smoothstep(.89,1.,q.y+.04*sin(q.x*27.+age*12.));
+        float holes = smoothstep(.15,.33,.5+.25*sin(21.*q.x+q.y*6.)+.25*sin(32.*q.x-q.y*7.));
+        float breakup = mix(1.,holes,smoothstep(.28,.96,q.y));
+        float shine = clamp(.13 + .45*grazing + light + lace,0.,1.);
+        gl_FragColor = vec4(mix(tint,foam,shine),breakup*(.26+.58*shine)*smoothstep(0.,.09,age)*(1.-smoothstep(.48,.84,age)));
+        #include <colorspace_fragment>
+      }`,
+  });
+  const sheet = new THREE.Mesh(geo, material);
+  sheet.position.set(x,y,z);
+  sheet.scale.setScalar(size);
+  detail(v, sheet, .68, t => { material.uniforms.age.value = t; });
+}
+
+// A single terrain-following mesh for branching cracks. Sample heights once at impact.
+function faultLines(game, x, z, radius) {
+  const v = game.vfx;
+  if (!canDetail(v)) return;
+  const positions = [], indices = [];
+  const rng = sparkDice(x, z, 'fractures', 0);
+  function crack(px, pz, yaw, length, width, count) {
+    for (let i=0; i<=count; i++) {
+      const u = i/count;
+      const n = positions.length/3;
+      const y = game.world.heightAt(px,pz) + .057;
+      const w = width*(1-u);
+      const dx = Math.cos(yaw)*w, dz = -Math.sin(yaw)*w;
+      positions.push(px-dx,y,pz-dz,px+dx,y,pz+dz);
+      if (i) indices.push(n-2,n-1,n,n,n-1,n+1);
+      const a = yaw + (rng()-.5)*1.32;
+      px += Math.sin(a)*length/count;
+      pz += Math.cos(a)*length/count;
+    }
+  }
+  for (let j=0; j<9; j++) {
+    const a = (j+rng()*.45)*TAU/9;
+    const start = positions.length;
+    crack(x,z,a,radius*(.84+rng()*.39),.075,10);
+    const k = start + 6*(4+j%3);
+    crack(positions[k],positions[k+2],a+(j%2 ? .72 : -.72),radius*.36,.037,5);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+  geo.setIndex(indices);
+  const mat = new THREE.MeshBasicMaterial({color:0xffc564,transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
+  const mesh = new THREE.Mesh(geo,mat);
+  const cooled = new THREE.Color(0x170f0e), hot = new THREE.Color(0xffc564);
+  detail(v,mesh,1.7,t => {
+    mat.color.lerpColors(hot,cooled,THREE.MathUtils.smoothstep(t,.08,.46));
+    mat.opacity = .92*(1-THREE.MathUtils.smoothstep(t,.58,1));
+  });
+}
+
+// One instanced group per cast. Staggered movement keeps the hunter visible at the centre.
+function castMotion(v, p, skill, color, duration) {
+  if (!canDetail(v) || !skill) return;
+  const holy = skill.classId === 'paladin', earth = skill.classId === 'warrior';
+  const wind = skill.classId === 'ranger';
+  const n = v.density < .8 ? 12 : 24;
+  const geo = new THREE.OctahedronGeometry(1);
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const rays = new THREE.InstancedMesh(geo, mat, n);
+  const part = new THREE.Object3D();
+  const reach = Math.min(2.35, .65 + (skill.radius || 0)*.45);
+  const yaw = Math.atan2(p.facing?.x || 0, p.facing?.z || 0);
+  detail(v, rays, Math.max(.52, Math.min(.95, duration + .24)), t => {
+    if (p.dead) { rays.visible = false; return; }
+    rays.position.copy(p.pos);
+    mat.opacity = .86*(1-THREE.MathUtils.smoothstep(t,.56,1));
+    for (let i = 0; i < n; i++) {
+      const k = (i*.618034)%1;
+      const u = THREE.MathUtils.clamp((t-.24*k)/.76,0,1);
+      const a = TAU*i/n + yaw + (earth ? 0 : holy ? u*.42 : u*2.8);
+      const pulse = Math.sin(Math.PI*u);
+      const r = reach*(earth ? .18+u*(.7+k) : holy ? .7+.23*k : .2+.62*pulse);
+      const h = holy ? .02 + u*(1.8+k) : earth ? .04 + pulse*(.18+.28*k) : .16+u*1.56+.3*k;
+      part.position.set(Math.sin(a)*r,h,Math.cos(a)*r);
+      part.rotation.set(0,a,holy ? 0 : earth ? u*3 : wind ? 1.3 : .7,'YXZ');
+      const w = (holy ? .032 : .017)*pulse;
+      part.scale.set(w, pulse*(holy ? .31+.69*k : wind ? .22 : .09+.08*k), w);
+      part.updateMatrix();
+      rays.setMatrixAt(i,part.matrix);
+    }
+    rays.instanceMatrix.needsUpdate = true;
   });
 }
 
 // A single instanced draw for each crown of spray, crystal cluster or gathering cast.
 function fragments(v, kind, point, size, color, life) {
   if (!canDetail(v)) return;
-  const ice = kind === 'ice', spray = kind === 'water', charge = !ice && !spray;
+  const ice = kind === 'ice', venom = kind === 'venom', spray = kind === 'water' || venom, charge = kind === 'charge';
   const count = spray ? 38 : ice ? 11 : 9;
   const geo = spray ? new THREE.SphereGeometry(1, 8, 6) : new THREE.OctahedronGeometry(1);
   const mat = charge ? new THREE.MeshBasicMaterial({ color, blending: THREE.AdditiveBlending })
     : new THREE.MeshPhongMaterial({ color, specular: 0xffffff, shininess: ice ? 38 : 80,
-      emissive: ice ? 0x265078 : 0x05365a, flatShading: ice });
+      emissive: venom ? 0x284800 : ice ? 0x265078 : 0x05365a, flatShading: ice });
   mat.transparent = true;
   mat.depthWrite = false;
   const mesh = new THREE.InstancedMesh(geo, mat, count);
@@ -129,6 +256,12 @@ function fragments(v, kind, point, size, color, life) {
         part.position.set(c*r, h*.65 - split*split*2, s*r);
         part.rotation.set(s*(k+split), 0, -c*(k+split));
         part.scale.set(.115*grow, h, .14*grow);
+      } else if (venom) {
+        const u = Math.max(0, t - .35*k);
+        const r = .25 + k*.7 + u*.35;
+        const w = (.035+.048*k)*Math.sin(Math.PI*u);
+        part.position.set(c*r, u*(1.1+k)+.1*Math.sin(i+u*5), s*r);
+        part.scale.set(w,w,w);
       } else if (spray) {
         const r = .08 + t * (.7 + k * 1.45);
         const rise = 2.15 + Math.sin(i*17) * .9;
@@ -416,6 +549,7 @@ export function endProjectile(game, p, ground) {
       vfx.plume(x, y + 0.1, z, { color: DUST, count: 3, spread: 0.15, out: 0.7, up: 0.5, size: 0.3, grow: 2.4, life: 0.9, alpha: 0.4, lift: 0.1, drag: 2.4 });
       break;
     case 'waterbolt':
+      splashSheet(vfx, x, y, z, 1);
       fragments(vfx, 'water', { x, y, z }, 1, 0x83eaff, .68);
       for (let i = 0; i < 2; i++) {
         vfx.ring(x, game.world.heightAt(x, z) + .065, z, { color: 0xa3efff, r0: .12, r1: 1.54 - i*.42, life: .62, thick: .045, delay: .18 + i*.14 });
@@ -516,6 +650,9 @@ function iceShards(game, x, y, z, count, sp = 4, dir = null) {
 
 /** Poison gas of size s that hangs and rolls before it thins. */
 function gasCloud(game, x, y, z, s = 1) {
+  if (canDetail(game.vfx)) game.vfx.plume(x, y+.06, z, { color: GAS, count: 8, ring: true, spread: s*.56,
+    out: s*.52, up: .72, size: .65*s, life: 1.6, alpha: .48, curl: .6, grow: 1.65, stagger: .21 });
+  fragments(game.vfx, 'venom', { x, y, z }, s, 0xb2eb45, 1.45);
   game.vfx.plume(x, y + 0.3, z, { color: GAS, count: Math.round(5 + 4 * s), spread: 0.5 * s, out: 0.9 * s, up: 0.5, size: 0.6 + 0.3 * s, grow: 3.2, life: 2.6 + 0.4 * s, alpha: 0.42, lift: 0.12, drag: 2, curl: 0.55, stagger: 0.25 });
 }
 
@@ -604,7 +741,9 @@ function fireExplosionAt(game, x, y, z, radius) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU + R(-0.3, 0.3);
     const d = radius * R(0.35, 0.8);
-    v.prism(x + Math.cos(a) * d, gy, z + Math.sin(a) * d, { w: R(0.4, 0.6), h: R(1.1, 1.9) * (radius / 2.2), segs: 5, color: 0xe84a10, core: 0xffb040, delay: i * 0.025, rise: 0.12, hold: 0.12, fall: 0.38, flicker: true, tilt: 0.15 });
+    const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+    if (i % 2 === 0 && canDetail(v)) later(game, .025*i, () => flame(v, px, gy, pz, Math.min(1.55,radius*.5)));
+    v.prism(px, gy, pz, { w: R(0.4, 0.6), h: R(1.1, 1.9) * (radius / 2.2), segs: 5, color: 0xe84a10, core: 0xffb040, delay: i * 0.025, rise: 0.12, hold: 0.12, fall: 0.38, flicker: true, tilt: 0.15 });
   }
   for (let i = 0; i < v.n(8); i++) {
     game.fx.emit(x + R(-0.5, 0.5), y, z + R(-0.5, 0.5), R(-1.6, 1.6), R(1.5, 3.2), R(-1.6, 1.6), i % 3 ? 0x4a4040 : 0x2a2626, R(0.16, 0.3), R(0.7, 1.2), -1.2);
@@ -980,6 +1119,7 @@ export function atRelease(game, p, delay, fn) {
  * animation. R right, L left, B both.
  */
 const FLOURISH = {
+  leap: [0xffc070, 'B'], hurlaxe: [0xffb65e, 'R'],
   shieldbash: [0x9fd8ff, 'L'], bulwark: [0x9fd8ff, 'L'], ironcitadel: [0xffd98a, 'B'],
   whirlwind: [0xffb347, 'B'], bloodstorm: [0xff3a3a, 'B'], execute: [0xff5a3a, 'B'],
   earthquake: [0xffc070, 'B'], warcry: [0xffd27a, 'B'],
@@ -1108,13 +1248,16 @@ function legendCast(game, p, id, color, dur) {
 export const SKILLFX = {
   /** Charge burst at the casting hand, then a trail that follows the hand through the skill's body animation. */
   castFlourish(game, p, id) {
-    const spec = FLOURISH[id] || FLOURISH[SKILLS[id]?.look?.[0]];
+    const skill = SKILLS[id];
+    const spec = FLOURISH[id] || FLOURISH[skill?.look?.[0]] ||
+      (skill && skill.kind !== 'passive' ? [new THREE.Color(skill.color || '#ffdf9a').getHex(), 'B'] : null);
     if (!spec || !p?.model) return;
     const [color, hands] = spec;
     const v = game.vfx;
     const dur = Math.max(0.3, (p.castDur || 0.5) * 0.8);
     p.obj?.updateMatrixWorld(true);
     legendCast(game, p, id, color, dur);
+    castMotion(v, p, skill, color, dur);
     // A staff or wand is the casting hand: the light gathers on its head and follows it through the cast.
     const sides = holdsFocus(p) ? ['F'] : hands === 'B' ? ['R', 'L'] : [hands];
     const at = (side) => (side === 'F' ? focusPos(p) : handWorld(p, side));
@@ -1309,6 +1452,7 @@ export const SKILLFX = {
     game.fx.dust(x, y, z, 14, r * 1.2);
     earthBlow(game, x, y, z, r);
     v.scorch(x, z, r * 0.9, 0x2a1e14, 0.4, 4);
+    faultLines(game, x, z, r);
     v.flash(x, y + 0.5, z, 0xffd27a, 4, 0.3, 18);
     game.shake?.(0.18);
   },
@@ -1339,7 +1483,8 @@ export const SKILLFX = {
     v.sparks(x, y + 0.2, z, [0xffc070, 0xffffff, 0xd9c9a0], 24, 8, 0.09, 0.7, 9);
     game.fx.dust(x, y, z, 16, r * 1.3);
     earthBlow(game, x, y, z, r * 1.1);
-    v.scorch(x, z, r * 1.0, 0x1a120a, 0.5, 6);
+    v.scorch(x, z, r, 0x1a120a, 0.33, 6);
+    faultLines(game, x, z, r);
     v.flash(x, y + 0.5, z, 0xe8a850, 4, 0.3, 20);
     game.shake?.(0.22);
   },
@@ -1547,14 +1692,15 @@ export const SKILLFX = {
     const h = handWorld(p, 'L');
     v.glow(h.x, h.y, h.z, 0x8fe35a, 2.6, 0.4, { grow: 0.5 });
     v.streak({ x: h.x, y: h.y, z: h.z }, { x: at.x, y: at.y + 7, z: at.z }, { color: 0x8fe35a, width: 0.14, life: 0.3 });
-    later(game, 0.12, () => v.prism(at.x, at.y, at.z, { w: radius * 0.7, h: 8, segs: 7, color: 0x4aa83a, core: 0xd7ffb0, rise: 0.1, hold: 0.25, fall: 0.5, taper: 0.3, alpha: 0.3, flicker: true }));
+    later(game, .12, () => v.plume(at.x, at.y, at.z, { color: GAS, count: 18, spread: radius*.22,
+      out: .4, up: 2.4, size: 1.2, grow: 1.7, life: 1.8, alpha: .6, lift: 1.3, curl: .8 }));
     for (let i = 0; i < 3; i++) v.ring(at.x, at.y + 0.1 + i * 0.02, at.z, { color: i === 1 ? 0x9a5ae0 : 0x8fe35a, r0: 0.3, r1: radius * (1.25 - i * 0.2), life: 0.6, thick: 0.14, fill: i ? 0 : 0.25, delay: 0.12 + i * 0.1 });
     v.glow(at.x, at.y + 0.8, at.z, 0x8fe35a, radius * 2.8, 0.7, { grow: 0.5, gain: 0.7, delay: 0.12 });
     v.sparks(at.x, at.y + 0.3, at.z, [0xd7ffb0, 0x8fe35a, 0x9a5ae0, 0x4aa83a], 30, 5, 0.09, 1.0, -0.6, 1.5, 1);
     for (let i = 0; i < v.n(10); i++) {
       const a = R(0, Math.PI * 2);
       const d = R(0.3, 1) * radius;
-      game.fx.emit(at.x + Math.cos(a) * d, at.y + 0.2, at.z + Math.sin(a) * d, R(-0.3, 0.3), R(0.6, 1.4), R(-0.3, 0.3), i % 2 ? 0x4aa83a : 0x2c4a2a, R(0.3, 0.5), R(0.9, 1.5), -0.3);
+      game.fx.emit(at.x + Math.cos(a) * d, at.y + 0.2, at.z + Math.sin(a) * d, R(-0.3, 0.3), R(0.6, 1.4), R(-0.3, 0.3), i % 2 ? 0x4aa83a : 0x2c4a2a, R(0.04, 0.085), R(0.9, 1.5), -0.3);
     }
     // The blight boils up out of the split ground and hangs over it.
     later(game, 0.15, () => {
@@ -1635,7 +1781,14 @@ export const SKILLFX = {
         const lat = cols === 1 ? 0 : (k / (cols - 1) - 0.5) * 2 * half;
         const px = p.pos.x + f.x * d + rx * lat;
         const pz = p.pos.z + f.z * d + rz * lat;
-        v.prism(px, gh(px, pz), pz, { w: 0.42 + i * 0.04, h: R(1.0, 1.6) + i * 0.1, segs: 5, color: 0xff6a1a, core: 0xfff2b0, delay: i * 0.05 + R(0, 0.03), rise: 0.12, hold: 0.14, fall: 0.4, flicker: true, tilt: 0.12 });
+        const floor = gh(px,pz);
+        const plumeHeight = R(1.0, 1.6) + i * .1;
+        const delay = i * .05 + R(0,.03);
+        // Swap the stack for a moving tongue when the frame budget allows it.
+        later(game, delay, () => {
+          if (canDetail(v)) flame(v, px, floor, pz, plumeHeight*.61);
+          else v.prism(px, floor, pz, { alpha: .42, w: .42+i*.04, h: plumeHeight, segs: 3, color: 0xff6a1a, core: 0xfff2b0, rise: .12, hold: .14, fall: .4, flicker: true, tilt: .12 });
+        });
         v.glow(px, gh(px, pz) + 0.6, pz, 0xff8a2a, 2.2, 0.4, { delay: i * 0.05, grow: 0.5, gain: 0.7 });
       }
     }
@@ -1866,6 +2019,13 @@ export const SKILLFX = {
     const x = p.pos.x;
     const z = p.pos.z;
     const y = p.pos.y;
+    // Ground discharges arrive just after the primary channel.
+    for (let i = 0; i < 5; i++) {
+      const a = TAU * (i + .33)/5;
+      const px = x + radius*.8*Math.cos(a), pz = z + radius*.8*Math.sin(a);
+      later(game, .12+.016*i, () => v.bolt({x,y:y+.55,z}, {x:px,y:game.world.heightAt(px,pz)+.08,z:pz},
+        {seg: 9, width: .085, jag: .28, life: .22, branches: 1, color: 0x81caff}));
+    }
     v.bolt({ x: x + R(-0.4, 0.4), y: y + 13, z: z + R(-0.4, 0.4) }, { x, y: y + 0.1, z }, { seg: 14, width: 0.42, jag: 0.55, life: 0.34, branches: 3, color: 0xc5ecff });
     v.glow(x, y + 0.6, z, 0xffffff, radius * 1.6, 0.14, { grow: 0.6 });
     v.glow(x, y + 0.6, z, 0x6fd8ff, radius * 2.8, 0.4, { grow: 0.7, gain: 0.8 });

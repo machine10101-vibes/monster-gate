@@ -36,7 +36,7 @@ export const easeOutBack = (t) => {
 };
 
 function pixelGlowTexture() {
-  const n = 32;
+  const n = 96;
   const cv = document.createElement('canvas');
   cv.width = n;
   cv.height = n;
@@ -47,7 +47,7 @@ function pixelGlowTexture() {
       const d = Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2);
       let v = Math.max(0, 1 - d);
       v = v * v * (3 - 2 * v);
-      v = Math.round(v * 6) / 6;
+      v *= v;
       const i = (y * n + x) * 4;
       img.data[i] = 255;
       img.data[i + 1] = 255;
@@ -57,8 +57,8 @@ function pixelGlowTexture() {
   }
   ctx.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(cv);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   return tex;
 }
@@ -86,15 +86,14 @@ function energyMaterial(color, core, h0, h1, alpha, seed) {
         float side = step(abs(vN.y), 0.5);
         float h = mix(uH0, uH1, mix(0.5, vUv.y, side));
         float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
-        float edge = mix(0.7, smoothstep(0.0, 0.7, across), side);
-        float cell = floor(vUv.x * 6.0);
-        float t = uTime * 7.0;
-        float lick = hash(vec2(cell, floor(t)));
-        float grain = hash(vec2(cell + 11.0, floor(h * 10.0 - t)));
-        float top = 1.0 - smoothstep(0.4, 0.85, h + (lick - 0.5) * 0.5);
-        float a = edge * top * (0.7 + 0.3 * grain) * uA * 2.2;
-        a = floor(clamp(a, 0.0, 1.0) * 5.0 + 0.5) / 5.0;
-        if (a < 0.05) discard;
+        float edge = smoothstep(0.0, 0.7, across) * side;
+        float cell = vUv.x * 6.0;
+        float t = uTime * 7.0 + uSeed*.04;
+        float lick = .5 + .24*sin(cell*2.1 - t*2. + h*6.) + .26*sin(cell*4.4 + h*10. - t*3.);
+        float grain = .5 + .5*sin(11.*cell + 34.*h - t*6.);
+        float top = 1. - smoothstep(.34,.98,h + (lick - .5)*.41);
+        float a = edge * top * (.89 + .11*grain) * uA * 1.75;
+        if (a < .01) discard;
         float hot = clamp(edge * 0.95 - h * 0.55 + grain * 0.2, 0.0, 1.0);
         gl_FragColor = vec4(mix(uCol, uCore, hot), a);
         #include <colorspace_fragment>
@@ -117,7 +116,7 @@ function pixelPuffTexture() {
       }
       const grain = seedHash(x * 7.1, y * 3.7, 91) * 0.3 + 0.85;
       let a = Math.max(0, Math.min(1, m * 1.6 * grain));
-      a = Math.round(a * 5) / 5;
+      a = a * a * (3 - 2 * a);
       const lit = Math.max(0, Math.min(1, 0.55 + (-u * 0.45 + v * 0.55) * 0.5 + (seedHash(x, y, 17) - 0.5) * 0.15));
       const i = (y * n + x) * 4;
       data[i] = Math.round(lit * 255);
@@ -127,8 +126,8 @@ function pixelPuffTexture() {
     }
   }
   const tex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   tex.needsUpdate = true;
   return tex;
@@ -154,7 +153,7 @@ const PUFF_FRAG = `
   void main(){
     vec4 t = texture2D(uMap, vUv);
     float a = t.a * vA;
-    a = floor(a * 6.0 + 0.5) / 6.0;
+    a *= .96;
     if (a < 0.01) discard;
     vec3 col = vCol * mix(0.72, 1.12, t.r);
     // A fire's smoke is lit from below by the fire for its first moments.
@@ -175,7 +174,7 @@ const STRIP_FRAG = `
     float core = pow(clamp(c, 0.0, 1.0), 4.0) * uWhite;
     vec3 col = mix(uCol, vec3(1.0), core);
     float a = body * vA * uGain;
-    a = floor(a * 6.0 + 0.5) / 6.0;
+    a *= 0.58 + 0.76 * core;
     gl_FragColor = vec4(col * a, 1.0);
   }`;
 
@@ -343,7 +342,7 @@ const RING_FRAG = `
     float band = inner * outer;
     float fill = uFill * (1.0 - r) * outer;
     float a = (band + fill) * uA;
-    a = floor(a * 5.0 + 0.5) / 5.0;
+    a *= 0.36 + 0.52 * exp(-pow(abs((r - 1.0 + uThick * 0.5) / max(0.012, uThick * 0.19)), 2.0));
     gl_FragColor = vec4(uCol * a, 1.0);
   }`;
 
@@ -374,6 +373,23 @@ export class VFX {
     this.s = new THREE.Vector3();
     this.c = new THREE.Color();
     this.boxGeo = new THREE.BoxGeometry(1, 1, 1);
+    this.crystalGeo = new THREE.CylinderGeometry(.37, .56, 1, 6, 4, false).toNonIndexed();
+    const pos = this.crystalGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const t = pos.getY(i) + .5;
+      const scale = t > .99 ? .015 : 1;
+      pos.setXYZ(i, pos.getX(i) * scale + .16*t*t, t, pos.getZ(i) * scale);
+      this.crystalGeo.attributes.uv.setY(i, t);
+    }
+    this.crystalGeo.computeVertexNormals();
+    this.stoneGeo = new THREE.DodecahedronGeometry(.63);
+    const stone = this.stoneGeo.attributes.position;
+    for (let i = 0; i < stone.count; i++) {
+      const x = stone.getX(i), y = stone.getY(i), z = stone.getZ(i);
+      const chip = .86 + .17*Math.sin(14*x + 19*y + 8*z);
+      stone.setXYZ(i,x*chip+.12*y, y, z*chip);
+    }
+    this.stoneGeo.computeVertexNormals();
     this.planeGeo = new THREE.PlaneGeometry(1, 1);
     this.circleGeo = new THREE.CircleGeometry(1, 10);
     this.initGlowMesh();
@@ -448,7 +464,9 @@ export class VFX {
   /* ----------------------------- hot embers ----------------------------- */
   initHotMesh() {
     const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-    this.hotMesh = new THREE.InstancedMesh(this.boxGeo, mat, MAX_HOT);
+    this.sparkAxis = new THREE.Vector3(0, 1, 0);
+    this.sparkDirection = new THREE.Vector3();
+    this.hotMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.62), mat, MAX_HOT);
     this.hotMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.hotMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_HOT * 3), 3);
     this.hotMesh.frustumCulled = false;
@@ -721,7 +739,7 @@ export class VFX {
   /** Jagged lightning between two points. */
   bolt(a, b, o = {}) {
     const seg = o.seg ?? 9;
-    const main = this.makeStrip(seg + 1, o.color ?? 0xb5e3ff, { white: 1, pow: 1.2, order: 10, gain: 1.15 });
+    const main = this.makeStrip(2 * seg + 1, o.color ?? 0xb5e3ff, { white: 1, pow: 1.85, order: 10, gain: 1.45 });
     const branches = [];
     const nb = o.branches ?? 1;
     for (let i = 0; i < nb; i++) branches.push(this.makeStrip(5, o.color ?? 0xb5e3ff, { white: 0.8, pow: 1.3, order: 10 }));
@@ -735,8 +753,8 @@ export class VFX {
     const ux = dx / len;
     const uy = dy / len;
     const uz = dz / len;
-    let px = uy === 0 && ux === 0 ? 1 : -uz;
-    let pz = uy === 0 && ux === 0 ? 0 : ux;
+    let px = ux === 0 && uz === 0 ? 1 : -uz;
+    let pz = ux;
     const pl = Math.hypot(px, pz) || 1;
     px /= pl;
     pz /= pl;
@@ -750,7 +768,7 @@ export class VFX {
         const k = self.t / life;
         if (k >= 1) return false;
         // Redrawn every 0.04 s of its life, the same shapes at the same moments on every screen.
-        const step = Math.floor(self.t / 0.04);
+        const step = Math.floor(self.t / 0.085);
         if (step !== redraw || !self.pts) {
           redraw = step;
           const was = dice;
@@ -763,7 +781,17 @@ export class VFX {
             const j2 = R(-1, 1) * jag * e * Math.min(1.4, len * 0.18 + 0.4);
             pts.push({ x: a.x + dx * u + px * j1 + p2x * j2, y: a.y + dy * u + p2y * j2 + R(-0.03, 0.03), z: a.z + dz * u + pz * j1 + p2z * j2 });
           }
-          self.pts = pts;
+          // Keep the endpoints pinned. Subdivide the main channel with finer fractures.
+          pts[0] = {x: a.x, y: a.y, z: a.z};
+          pts[seg] = {x: b.x, y: b.y, z: b.z};
+          const channel = [];
+          for (let i = 0; i < seg; i++) {
+            const q = pts[i], r = pts[i + 1];
+            const j = R(-1, 1) * Math.min(jag * 0.31, len / seg * 0.29);
+            channel.push(q, { x: (q.x+r.x)*0.5 + px*j, y: (q.y+r.y)*0.5 + p2y*j, z: (q.z+r.z)*0.5 + pz*j });
+          }
+          channel.push(pts[seg]);
+          self.pts = channel;
           branches.forEach((br) => {
             const s = pts[1 + ((dice() * (seg - 2)) | 0)];
             const bp = [];
@@ -778,12 +806,12 @@ export class VFX {
           });
           dice = was;
         }
-        const fl = 0.65 + 0.35 * Math.sin(self.t * 90);
+        const fl = 0.72 + 0.45 * Math.exp(-Math.abs(k - 0.42) * 18);
         const fade = Math.pow(1 - k, 0.8) * fl;
         const w = [];
         const al = [];
         self.pts.forEach((_, i) => {
-          const e = Math.sin(Math.PI * (i / seg)) * 0.5 + 0.5;
+          const e = Math.sin(Math.PI * (i / (2 * seg))) * 0.5 + 0.5;
           w.push(width * (0.5 + e * 0.7) * (1 - k * 0.5));
           al.push(fade);
         });
@@ -843,7 +871,36 @@ export class VFX {
       // is pale blue, ice (a glinting crystal); anything else is fire or light, drawn as soft flickering tongues.
       const kind = o.kind ?? (solid ? (base.b > base.r + 0.15 && base.b > 0.5 ? 'ice' : 'rock') : 'energy');
       const seed = R(0, 100);
-      for (let i = 0; i < segs; i++) {
+      // One unbroken hexagonal crystal with a pointed crown and a frosted rim.
+      if (kind === 'ice') {
+        const mat = new THREE.ShaderMaterial({
+          uniforms: { uBase: { value: base }, uCore: { value: core }, uTime: { value: 0 } },
+          vertexShader: `varying vec3 N, V; varying vec2 q;
+            void main() {
+              vec4 p = modelViewMatrix * vec4(position, 1.);
+              N = normalMatrix * normal; V = -p.xyz; q = uv;
+              gl_Position = projectionMatrix * p;
+            }`,
+          fragmentShader: `varying vec3 N, V; varying vec2 q;
+            uniform vec3 uBase, uCore; uniform float uTime;
+            void main(){
+              vec3 n = normalize(N), v = normalize(V);
+              float rim = pow(1. - clamp(dot(n,v),0.,1.), 2.4);
+              float face = .5 + .5*dot(n,normalize(vec3(.7,.5,.4)));
+              float band = q.y + .13*sin(19.*q.x + 5.*q.y);
+              float vein = pow(abs(sin(band*12. + q.x*3.)), 42.);
+              float glint = pow(max(0.,1. - abs(band - uTime*1.8)),42.);
+              vec3 body = mix(vec3(.009,.065,.17),uBase,face*.52+q.y*.29);
+              gl_FragColor = vec4(mix(body,uCore,clamp(rim*.9+vein*.13+glint*.62+smoothstep(.67,1.,q.y),0.,1.)),1.);
+              #include <colorspace_fragment>
+            }`
+        });
+        const crystal = new THREE.Mesh(this.crystalGeo, mat);
+        crystal.scale.set(w0, h, w0);
+        grp.add(crystal);
+        mats.push(mat);
+      }
+      for (let i = 0; kind !== 'ice' && i < segs; i++) {
         const u = i / segs;
         const w = w0 * (1 - u * (1 - taper) - u * u * (1 - taper) * 0.6);
         const sh = h / segs;
@@ -852,17 +909,13 @@ export class VFX {
           // Each block of the spike its own shade of the stone, the tip a little paler where the light catches it.
           const col = base.clone().lerp(core, u * 0.4).multiplyScalar(R(0.82, 1.08));
           mat = new THREE.MeshLambertMaterial({ color: col });
-        } else if (kind === 'ice') {
-          // Solid crystal: deeper blue at the root, frosted white toward the tip, a hard glint off its faces.
-          const col = base.clone().multiplyScalar(0.9).lerp(core, u * u * 0.8);
-          mat = new THREE.MeshPhongMaterial({ color: col, emissive: col.clone().multiplyScalar(0.34), specular: 0xffffff, shininess: 110, flatShading: true });
         } else {
           mat = energyMaterial(base.clone().lerp(core, u * 0.5), core, u, (i + 1) / segs, o.alpha ?? 0.7, seed + i * 7.1);
         }
-        const mesh = new THREE.Mesh(this.boxGeo, mat);
+        const mesh = new THREE.Mesh(kind === 'rock' ? this.stoneGeo : this.boxGeo, mat);
         mesh.scale.set(w, sh * 1.04, w);
         mesh.position.y = sh * (i + 0.5);
-        mesh.rotation.y = R(0, TAU) * (solid ? 0.2 : 1) + (kind === 'ice' && i % 2 ? Math.PI / 4 : 0);
+        mesh.rotation.y = R(0, TAU) * (solid ? 0.2 : 1);
         // Rock is never a straight column: each block sits a little off the one below.
         const ox = kind === 'rock' ? R(-0.12, 0.12) * w : 0;
         const oz = kind === 'rock' ? R(-0.12, 0.12) * w : 0;
@@ -879,7 +932,7 @@ export class VFX {
         for (let i = 0; i < 4; i++) {
           const a = (i / 4) * TAU + R(-0.4, 0.4);
           const r = w0 * R(0.5, 0.75);
-          const b = new THREE.Mesh(this.boxGeo, foot);
+          const b = new THREE.Mesh(this.stoneGeo, foot);
           const k = w0 * R(0.28, 0.45);
           b.scale.set(k, k * R(0.6, 1), k);
           b.position.set(Math.cos(a) * r, k * 0.3, Math.sin(a) * r);
@@ -925,8 +978,12 @@ export class VFX {
           }
           const fl = o.flicker ? 1 + Math.sin(self.t * 38 + x * 5) * 0.12 : 1;
           for (const m of meshes) {
-            m.mesh.scale.set(m.w * fl * (solid ? 1 : 1 + Math.sin(self.t * 26 + m.u * 6) * 0.1), m.sh * 1.04 * Math.max(0.01, s) * (o.flicker ? 1 + Math.sin(self.t * 31 + m.u * 4) * 0.08 : 1), m.w * fl);
+            m.mesh.scale.set(m.w * fl * (solid ? 1 : 1 + Math.sin(self.t * 26 + m.u * 6) * 0.1), m.sh * (kind === 'rock' ? 1.38 : 1.04) * Math.max(0.01, s) * (o.flicker ? 1 + Math.sin(self.t * 31 + m.u * 4) * 0.08 : 1), m.w * fl);
             m.mesh.position.y = m.sh * (meshes.indexOf(m) + 0.5) * Math.max(0.01, s);
+          }
+          if (kind === 'ice') {
+            grp.scale.y = Math.max(.01, s);
+            mats[0].uniforms.uTime.value = t;
           }
           if (o.flicker) grp.rotation.y += dt * 2;
           if (kind === 'energy') {
@@ -1257,10 +1314,12 @@ export class VFX {
       p.rx += p.rv * dt;
       const k = p.life / p.max;
       const sc = p.size * (0.35 + k * 0.65);
-      this.e.set(p.rx, p.rx * 0.7, 0);
-      this.q.setFromEuler(this.e);
+      this.sparkDirection.set(p.vx,p.vy,p.vz);
+      const speed = this.sparkDirection.length();
+      if (speed > .001) this.q.setFromUnitVectors(this.sparkAxis, this.sparkDirection.multiplyScalar(1/speed));
+      else this.q.identity();
       this.v.set(p.x, p.y, p.z);
-      this.s.set(sc, sc, sc);
+      this.s.set(sc*.68, sc*(1 + Math.min(2.5,speed*.23)), sc*.68);
       this.m4.compose(this.v, this.q, this.s);
       hm.setMatrixAt(h, this.m4);
       const a = Math.pow(k, 0.7);
