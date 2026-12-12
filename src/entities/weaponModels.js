@@ -19,6 +19,7 @@ import { volcWeapons } from './weaponsVolc.js';
 import { grandWeapons, TIDE_THEME } from './weaponsGrand.js';
 import { grandioseStaffVoxels, GRANDIOSE_SCALE } from './weaponsGrandiose.js';
 import { capeVoxels } from './capes.js';
+import { quiverVoxels } from './quivers.js';
 import { varkWeapons, VARK_THEME } from './weaponsVark.js';
 import { morrowWeapons, MORROW_THEME, gravelightVoxels } from './weaponsMorrow.js';
 import { bellWeapons, BELL_THEME, bellwardenClawVoxels, bellwardenKnellVoxels } from './weaponsBell.js';
@@ -1484,6 +1485,11 @@ export function buildNecklaceModel(id, worn = false) {
 /** A worn cape (see capes.js); null for an unknown id. */
 export function buildCapeModel(id) {
   return capeVoxels(ctx, id);
+}
+
+/** A quiver worn on the back (see quivers.js); null for an unknown id. */
+export function buildQuiverModel(id) {
+  return quiverVoxels(ctx, id);
 }
 
 /** Monster trophies worn on one armour slot of a set (see monsterTrophies.js). */

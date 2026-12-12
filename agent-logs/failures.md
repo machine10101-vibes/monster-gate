@@ -1929,3 +1929,25 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Retry reason / outcome: added a /pick/ → 'hammer' rule and gripRoll π for picks. Probes now show spike down 0.95 at rest and the spike leading the stroke into the ore. Tests guard both lines (mutation-checked).
 - Also: the core loop gave a weaker wraith hit than earlier runs (36→10 vs dead). A stashed-baseline run gave the same range (36→18, 36→14), so it is timing variance on the current main, not this change.
 - Review (latest failures): no three similar failures.
+## 2026-12-12 — Worn quiver: placement and capture retries
+- Task: show a worn quiver on the hunter's back (branch `claude/back-quiver-1797077853`). Iterations 1–6.
+- 1. Node probe run from the scratchpad.
+  - Error: "ERR_MODULE_NOT_FOUND: Cannot find package 'three'".
+  - Root cause: bare imports resolve from the script's folder, which is outside the repo.
+  - Retry / outcome: imported three by its absolute module path; the probes ran.
+- 2. First render: the quiver floated about 5 cm off a bare back.
+  - Root cause: it was placed against `backZ`, which is clamped to −0.18 m, behind the real body's back at −0.15 m.
+  - Retry / outcome: it now rests on the torso's own bounds (or the cape's) minus a small gap. A test checks it.
+- 3. The fletching could not be seen from the front.
+  - Root cause: the tube was short and the arrows stood low beside the head.
+  - Retry / outcome: a longer tube, longer arrows and a higher sling. The fletching now shows over the shoulder.
+- 4. The bare ranger's painted strap crossed the quiver in an X on the back.
+  - Root cause: the old strap ran over the other shoulder.
+  - Retry / outcome: mirrored it, and added a strap painted over any chest. Now there is one strap, from the quiver's shoulder to the opposite hip.
+- 5. Two fitting approaches abandoned, and both removed; the bounding-box rest stays.
+  - A tilt fit (`layQuiver`) lifted the foot about 6 cm to gain about 2 cm at the mouth.
+  - A footprint rest (`quiverRest`) gave the same depth as the bounding box in all 8 cases.
+- 6. Screenshots of the gear-screen paper doll from behind showed no quiver.
+  - Root cause: stale captures. A probe showed the viewer's model held the quiver (1 child), and a fresh capture showed it.
+  - Outcome: no code change.
+- Review (latest failures): no three similar failures. Lesson: probes outside the repo must import three by its absolute path.

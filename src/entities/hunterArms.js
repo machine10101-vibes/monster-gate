@@ -350,6 +350,57 @@ export function carryScythe(model, sway, weight) {
   }
 }
 
+/** How far the front limb of a carried bow dips below level (radians), short of a long bow's tip reaching the ground. */
+export const BOW_CARRY_DIP = 0.3;
+/** A carried bow's front tip stays this far above the ground. */
+const BOW_TIP_CLEAR = 0.2;
+
+/**
+ * How far to dip the front limb of a carried bow: BOW_CARRY_DIP, or less when a bow reaching `limb` from the
+ * grip, held `gripHeight` above the ground, would put its tip nearer the ground than BOW_TIP_CLEAR.
+ */
+export function bowCarryDip(limb, gripHeight) {
+  if (!(limb > 0) || !(gripHeight > 0)) return BOW_CARRY_DIP;
+  const room = (gripHeight - BOW_TIP_CLEAR) / limb;
+  return room >= 1 ? BOW_CARRY_DIP : Math.min(BOW_CARRY_DIP, Math.asin(Math.max(0, room)));
+}
+
+/**
+ * Carry a bow at rest the way an archer walks with one: in the bow hand alone, the arm hanging at that side
+ * with a soft elbow, the fist closed round the riser and the limbs running fore and aft (the model's +Y, the
+ * upper limb, in front), the front of the bow (its +Z, where an arrow flies) turned toward the ground so the
+ * string rides on top, and the front limb dipping `dip` below level. The other hand is free; for a shot or a
+ * skill the bow comes back up onto the line. `swing` carries the fist forward and back with the stride.
+ * `weight` eases the carry in from the keyed pose after a shot and out again as the bow comes up.
+ */
+export function carryBow(model, dip, swing, weight) {
+  if (weight < 0.005) return;
+  const { armR, elbowR, hand, upper, heldSlot, torsoBounds } = model;
+  const wristR = hand.parent;
+  // The riser runs through the fist along the limbs, the front limb dipping toward the ground.
+  CARRY_SHAFT.set(0.03, -Math.sin(dip), Math.cos(dip)).normalize();
+  // The bow faces the ground, square to the limbs: the string is on top.
+  CARRY_BLADE.copy(DOWN).addScaledVector(CARRY_SHAFT, -DOWN.dot(CARRY_SHAFT)).normalize();
+  CARRY_SIDE.crossVectors(CARRY_SHAFT, CARRY_BLADE);
+  SHAFT_ROT.setFromRotationMatrix(CARRY_BASIS.makeBasis(CARRY_SIDE, CARRY_SHAFT, CARRY_BLADE));
+  // The arm hangs almost straight, the fist just off the hip and a little forward of the shoulder.
+  const reach = Math.abs(elbowR.position.y) + armGripOffset(hand).length();
+  GRIP_TARGET.set(Math.max(armR.position.x + 0.03, torsoBounds.max.x + 0.08), armR.position.y - reach * 0.9, armR.position.z + 0.07 + swing);
+  limitReach(GRIP_TARGET, armR.position, reach * 0.96);
+  TRAIL_ARM.copy(armR.quaternion);
+  TRAIL_WRIST.copy(wristR.quaternion);
+  TRAIL_SLOT.copy(heldSlot.quaternion);
+  const elbowFrom = elbowR.rotation.x;
+  seatFist(upper, armR, elbowR, hand, GRIP_TARGET, CARRY_SHAFT, 1);
+  mountWeaponRotation(upper, hand, heldSlot);
+  if (weight < 0.995) {
+    armR.quaternion.copy(TRAIL_ARM.slerp(armR.quaternion, weight));
+    wristR.quaternion.copy(TRAIL_WRIST.slerp(wristR.quaternion, weight));
+    elbowR.rotation.x = lerp(elbowFrom, elbowR.rotation.x, weight);
+    heldSlot.quaternion.copy(TRAIL_SLOT.slerp(heldSlot.quaternion, weight));
+  }
+}
+
 /** Where the fist closes on a carried two-handed axe's haft, as a share of the haft's length from its foot. */
 export const AXE_CARRY_GRIP = 0.45;
 
