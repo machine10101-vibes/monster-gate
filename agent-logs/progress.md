@@ -4018,3 +4018,56 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Fire and light (non-solid): a shader with soft edges, ragged flickering tongues and a hot core, in place of additive glass boxes.
   - Browser checks, each before and after: Earthquake (stone spikes and rubble), Ice Nova (crystals), fire explosion (flame tongues), Judgment (light beam).
   - Full suite 1854/1854 passed. `npm run build` ok.
+
+### Shipped: instance improvement run (PR #573)
+- Merged into main as 7cdc48c1 at the owner's request ("Merge and publish").
+- GitHub Pages publish: success. "World 1 production verification" workflow: success.
+- Render deploy dep-dcedtjifngtc73cp4ac0: live. Production /healthz reports build 7cdc48c1dafe.
+
+## 2026-12-12 — Hunter pet visuals: contact shadow, companion ring, eyeshine, paw prints
+
+- Request: "a run on improving the current pet system visuals for the Hunter, don't actually change anything we have in place, just make improvements".
+- Additive only. The pets' AI, stats, stride, pose sharing and models are untouched.
+  - The three pet meshes were hashed before and after (positions, colours, joint offsets): byte-identical.
+  - A test confirms the layer never moves a joint or the pet.
+- New: src/world/petFx.js, one small layer per pet out in the world:
+  - Contact shadow: a soft oval on the ground under the pet. It shrinks and thins as the pet leaves the ground on a pounce. None over water.
+  - Companion ring: a faint dashed ring in the pet's colour (wolf ice-blue, boar amber, cheetah gold). It turns slowly on the world clock and swells and brightens while the pet bites or the pack howls.
+  - Eyeshine: two soft glows that ride the head joint, at night (World 1's shared night) and in dens. They blink about every 4 s on the world clock.
+  - Paw prints: left where each foot comes down on dry ground, fading after 7 s.
+    - Wolf: four toes with claws. Cheetah: rounder, wider toes with faint claw tips. Boar: cloven hooves with dew claws.
+    - None in water, none mid-pounce, none while standing.
+    - One instanced draw call per pet (a 32-print pool).
+- Same view on every screen:
+  - Everything is driven by the pose every screen already shares (sharePet / posePet: position, yaw, speed, attack, stride) and the world clock.
+  - Another hunter's screen gets the stride only a few times a second, so it sees a footfall late. Each print is placed back along the pet's path to where the foot actually fell (from the shared stride rate and speed), so both screens put it on the same spot.
+  - The owner's screen, whose stride only runs forward, accepts long slow-frame steps, so a slow client still leaves every print.
+- Small hooks only:
+  - src/world/petModels.js records where each sculpt already paints its eyes (data only) and exposes them head-local on the model.
+  - src/systems/skillcast.js creates the layer in animatePetModel, after the pet is posed, and disposes it in dropWolf. A failure there only turns the layer off for that pet; it never stops the pet.
+- Tests: tests/pet-fx.test.js (7):
+  - eyes on the head, mirrored;
+  - one footfall per stride per leg;
+  - prints left while walking and faded after 7 s, none while standing;
+  - none in water or mid-pounce;
+  - a remote screen with the stride at 10 Hz and a 3 fps owner screen both put prints within 3 cm and at the same moment as a 60 fps owner screen;
+  - eyeshine by night and in dens, with blinks;
+  - the pet's joints untouched.
+  - Mutation check: with the back-projection removed, the remote test fails ("same spot and moment (0.250)").
+- Verification:
+  - npm test: 1876/1876.
+  - cd server && npm test: 262/262.
+  - npx vite build: ok.
+  - node server/scripts/smoke.mjs: ok.
+  - Browser (guest, ?debug=1):
+    - a stand-in pet of each kind trotting on open ground by day and night shows prints, ring, shadow and eyeshine (screenshots in the scratchpad: pets/show);
+    - the real called pet attaches the layer with no console errors;
+    - all three pets still fight: a slime went 27 → 19 (wolf), → 9 (boar), → dead (cheetah).
+  - World 1, two signed-in clients on a local server (Ann ranger with the pet, Bea watching), every print polled on both screens through a walk:
+    - cheetah: 16 / 16, all within 0.058 m;
+    - boar: Bea 10, all matching Ann's within 0.02 m; Ann 2 more at a start/stop edge;
+    - wolf: 2 / 2 within 0.005 m. Ann's pet was sent home part-way through by the existing rules; the pet was fighting nearby.
+    - Ring phase and night/eyeshine state are the same on both.
+  - Core loop (guest, Darksycle Den): wraith 36 → dead, evade 3.01 m, walk 8.01 m.
+  - Not checked by hand: quest progress and the village (not touched).
+- Not merged or published yet: waiting for the owner.
