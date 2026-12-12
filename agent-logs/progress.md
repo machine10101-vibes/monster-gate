@@ -3866,3 +3866,11 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Trace when Ann stepped in: the boar turned toward her over about 0.3 s (yaw 1.55 → 0.79), paused, then sped up 0 → 2.5 over about 0.33 s. It chased in a straight line, eased to 2.26 at reach, stopped, and wound up while facing her. It struck, recovered and repeated.
   - Not checked: frame-by-frame smoothness on screen. The headless browsers drew about 2 frames per second. Even pacing is covered by the unit test of sampleAt.
 - Not merged or published yet: waiting for the owner.
+
+## 2026-12-12 — Restore in-game Help & Support (from closed #501) on current main
+- Branch: claude/project-thread-5khhjs. Re-applied #501's client changes (Game Menu → Help & Support panel, /support-admin/ staff desk, src/support/*, src/content/support.js) on main at 98c2920. Applied cleanly; #501's agent-logs entries not carried over.
+- Backend check (read-only): production project has the `support` edge function (ACTIVE) and migration `support_tickets`.
+- Test fix: tests/help-support.test.js assumed index.html was the game and had no FAQ. On main, index.html is the landing page (with a FAQ that points players to Help & Support) and the game is play/index.html. The test now checks the landing FAQ answer matches SUPPORT_COPY.reportBug, and checks Forgot password? on play/index.html.
+- Verification: npm run build ok. npm test 1857/1857. node server/scripts/smoke.mjs ok. Panel rendered in a headless browser (signed-out view, ticket list with mocked API, new-ticket form); no console errors.
+- Not checked: a real ticket against production (no test rows created); full in-game click path from the Game Menu while signed in.
+- Not merged: waiting for the owner.
