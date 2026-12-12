@@ -7,6 +7,7 @@ import { buildVolcanumDragon } from '../src/entities/volcanum.js';
 import { MONSTER_STATS } from '../src/entities/monsters.js';
 import { buildProjectileMesh } from '../src/systems/skillfx.js';
 import { buildShieldModel, buildWeaponVoxels } from '../src/entities/weaponModels.js';
+import { buildHeld } from '../src/entities/humanoid.js';
 import { painterFor } from '../src/entities/armorSets.js';
 
 const HELD = ['volcsword', 'volcgreatsword', 'volcdual', 'volchammer', 'volcspear', 'volcscythe', 'volcstaff', 'volcwand', 'volcshortbow', 'volcbow', 'volccrossbow'];
@@ -48,6 +49,37 @@ test('Volcanum drops forge a full weapon and armor set above dusk', () => {
   for (const id of SET_IDS) assert.ok(SETS.find((s) => s.id === id), id);
 });
 
+test('Volcanum’s Greatsword has no detached spire tips and stays within its original triangle count', () => {
+  const { M, ox, oy, oz } = buildWeaponVoxels('volcgreatsword');
+  // The sculpt is padded with one empty cell on every side, so neighbours cannot wrap across rows.
+  const offsets = [1, -1, M.sx, -M.sx, M.sx * M.sy, -M.sx * M.sy];
+  const connected = new Set([M.idx(ox, oy, oz)]);
+  for (const i of connected) {
+    for (const step of offsets) if (M.data[i + step]) connected.add(i + step);
+  }
+  assert.equal(connected.size, M.count(), 'all cells connect to the grip');
+
+  const parts = buildHeld('volcgreatsword').children;
+  assert.equal(parts.length, 2, 'obsidian and lava');
+  const triangles = parts.reduce((sum, part) => sum + part.geometry.index.count / 3, 0);
+  assert.ok(triangles <= 68278, `${triangles} triangles exceed the original HD mesh`);
+});
+
+test('the hearth core and split lava flow are visible on both faces of the greatsword', () => {
+  const { M, ox, oz } = buildWeaponVoxels('volcgreatsword');
+  for (const side of [-1, 1]) {
+    const lit = (x, z) => {
+      for (let y = side > 0 ? M.sy - 1 : 0; y >= 0 && y < M.sy; y -= side) {
+        const cell = M.data[M.idx(x + ox, y, z + oz)];
+        if (cell) return !!(cell & (1 << 25));
+      }
+      return false;
+    };
+    assert.ok(lit(0, 15), 'exposed hearth core');
+    assert.ok(lit(-5, 64) && !lit(0, 64) && lit(4, 64), 'lava on both sides of the obsidian shard');
+  }
+});
+
 test('Volcanum nests on the walkable south shoulder, not behind a lava wall', () => {
   const spec = VOLCANIC_SPECS.cinderfall;
   const L = spec.lair;
@@ -74,3 +106,4 @@ test('the dragon, his lava, and his forged gear all build', () => {
   for (const id of SET_IDS) assert.ok(painterFor(id), id);
   assert.ok(buildShieldModel('volcanumset'));
 });
+
