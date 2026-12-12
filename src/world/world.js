@@ -26,6 +26,7 @@ import { buildQuagmawDen, placeFenGate } from './quagmawDen.js';
 import { buildGrimthreshDen, placeTitheBarn } from './grimthreshDen.js';
 import { buildTideDen } from './tideDen.js';
 import { buildCasindoraDens } from './casindoraDens.js';
+import { attachInstanceLife } from './instanceLife.js';
 import { buildFishingVillage } from './fishingVillage.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
 import { inFallsLake, buildFallsLake, buildFalls } from './tideFalls.js';
@@ -601,6 +602,8 @@ export class World {
     this.placeBelfryGate();
     this.placeAerieGate();
     this.placeSheafGate();
+    // Every den's decor and moving air, in its own theme (built the first time the den is shown).
+    this.instanceLife = attachInstanceLife(this);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
     this.den = this.cave;
     this.rift = buildRift(this);
@@ -1939,6 +1942,7 @@ export class World {
     this.waygate?.tick(t);
     this.rangerStable?.tick(t);
     for (const g of this.runeGates || []) g.tick(t);
+    this.instanceLife?.tick();
     const gate = this.teleportFx;
     if (gate) {
       gate.curtainMat.uniforms.uTime.value = t;

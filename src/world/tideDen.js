@@ -5,7 +5,7 @@ import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { buildTorch } from './models.js';
 import { noise, vnoise } from './volcanoDen.js';
-import { TIDE_DEN as V, onTideGround, trailDistance } from '../data/tideDen.js';
+import { TIDE_DEN as V, onTideGround, trailDistance, tideGuardPosts } from '../data/tideDen.js';
 
 const W = V.w;
 const D = V.d;
@@ -261,6 +261,8 @@ export function buildTideDen(world) {
     minimap,
     lights,
     spawn: { x: V.spawn.x, z: V.spawn.z },
+    /** The platform where Grandiose is fought: the boss floor the den's decor keeps clear of (instanceLife.js). */
+    lairFloor: { x: V.platform.x, z: V.platform.z },
     exitZ: gateZ,
     gateX,
     outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
@@ -269,7 +271,10 @@ export function buildTideDen(world) {
     areaBanner: ['The Monster Gate', 'Mirrormere Falls'],
     hint: `The Drowned Grotto — Grandiose's lair. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
     enterNote: 'Water on every side. Grandiose waits in the pool at the end of the trail.',
-    posts: [{ type: 'grandiose', x: V.lair.x, z: V.lair.z, delay: 120 }],
+    posts: [
+      ...tideGuardPosts().map(([x, z]) => ({ type: 'shellscuttler', x, z, delay: 30 })),
+      { type: 'grandiose', x: V.lair.x, z: V.lair.z, delay: 120 },
+    ],
     state: [],
     cool: 0,
     respawn: 0,
