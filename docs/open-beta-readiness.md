@@ -405,13 +405,13 @@ What a public browser MMO usually ships on day 1, mapped to Monster Gate:
 | Pacing for a 10-day pass | Unreviewed | Written TTK / first-den targets |
 | Crash log, no analytics | Load only | Runtime `onerror` |
 | ToS / privacy | None | Links + Brandon copy |
-| Queue / capacity | Render free-plan World 1 | **server** — spin-down after 15 min idle is a beta killer |
+| Queue / capacity | Render Starter World 1 (no sleep since 2026-12-08) | Done; watch capacity on Jan 1 |
 | Chat moderation | Block / ignore exist | Report player **server** |
 | Character delete / restore | 14-day restore | OK |
 | Prelaunch waitlist + pass | Gate Pass exists | Landing page + PRELAUNCH flag (next PR) |
 | Age gate | None | Brandon decision |
 
-Render constraint (always-applied): **Free web services spin down after 15 minutes of inactivity.** World 1 already has a keep-awake workflow (`.github/workflows/keep-world-awake.yml`). Confirm it is on for January; otherwise every returning hunter sits on “Waking World 1…”. **P0, server / Brandon**.
+Render constraint: free web services spin down after 15 minutes of inactivity. **Resolved 2026-12-08:** World 1 moved to the paid Starter plan (`0.5c-512mb`), which never sleeps. The GitHub keep-awake workflow was removed because GitHub ran it only every 10 to 17 hours; the Supabase pg_cron ping (every 5 minutes) stays as a health record.
 
 ---
 
@@ -446,7 +446,7 @@ See table above. Landing page is first product P0 after this document.
 
 | Item | Sev | Notes |
 | --- | --- | --- |
-| World 1 sleep / capacity on Render free plan | P0 | Confirm keep-awake + plan for Jan 1 spike |
+| World 1 capacity for the Jan 1 spike | P1 | Sleep fixed (Starter plan since 12-08); watch CPU/RAM at 40 players |
 | Enchant combat authority | P1 | Open PR #459 |
 | Gather increment / SIGTERM order | P1 | Coupled with #375 (persist) |
 | Chat report / mute tools beyond ignore | P1 | Moderation for open beta |
@@ -474,7 +474,7 @@ See table above. Landing page is first product P0 after this document.
 1. **Merge and publish** — no agent merges or publishes gh-pages.
 2. **Legal URLs** for Terms and Privacy (or approval to ship placeholder pages).
 3. **Bug-report destination** — email, Discord, GitHub issues?
-4. **World 1 hosting plan** for 1 Jan (free-tier sleep vs paid instance).
+4. ~~**World 1 hosting plan** for 1 Jan~~ Decided: Starter plan since 2026-12-08.
 5. **Landing copy and trailer** — MG Social will drop final media in Drive; placeholders ship now.
 6. **Gate Pass inventory** — enough 10-day codes for closed testers before 1 Jan; guild master issues them in Admin → Passes (`src/admin/view.js`).
 7. **Open PRs not to rebase onto:** #375, #457, #459, #465 (and `mg-servers/*`). If they merge, rebase client branches on `main`.
