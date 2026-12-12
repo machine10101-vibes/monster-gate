@@ -4141,3 +4141,9 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
     - With the publishable key and no sign-in, each handler answers with its own refusal: signup 400 "Enter the email address for this account.", membership referral-claim 401, admin referral_paid 401.
   - Not exercised live: a real referred sign-up and a real payout record (needs real accounts; production has 0 referrals).
   - No migration and no World 1 deploy were needed.
+
+### Shipped: Hunter pet visuals (PR #575)
+- Before merging, main (4 new skill-effect commits) was merged into the branch. Only the agent logs conflicted (both sides added entries; both kept). Re-verified on the merged tree: npm test 1882/1882, server 262/262, vite build ok, smoke ok, and in the browser all three pets still fight.
+- PR #575 CI: test-and-build and verify both passed. Merged by the owner as b393b070.
+- Publish: GitHub Pages and World 1 production verification both succeeded for b393b070. Main then moved on (#576, #577, f22f9886); the pet files are unchanged there, and Pages published f22f9886 (publish commit bcccc35c, monstergate.online).
+- World 1 server not redeployed: this change is client-only. The merge touched no server code, only render.yaml and server/README.md text from another main commit. /healthz still reports build 7cdc48c1dafe, which is expected.
