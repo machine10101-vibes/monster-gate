@@ -8,6 +8,7 @@
 
 import { readStaffRole } from '../admin/gate.js';
 import { ACCOUNT_SESSION_TAKEN } from '../../supabase/functions/_shared/accountSession.js';
+import { pendingReferralCode } from '../referral/capture.js';
 
 const BOOK_KEY = 'monster-gate-accounts-v1';
 const SESSION_KEY = 'monster-gate-account-session';
@@ -267,7 +268,7 @@ async function createRemote(cfg, email, password) {
     res = await fetch(`${cfg.url}/functions/v1/signup`, {
       method: 'POST',
       headers: authHeaders(cfg),
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ref: pendingReferralCode() || undefined }),
     });
   } catch {
     return null;

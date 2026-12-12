@@ -1907,3 +1907,11 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: main's merge of #576 (ec93a204, made outside this session) ended `supabase/migrations/20261212120000_exchange_crypto_fixes.sql` and `tests/market-request.test.js` with the line `GitHub API error 404: {"message":"Not Found",...}`. The SQL would fail to apply; the test file is a JS syntax error.
 - Root cause: the tool that merged #576 wrote a failed GitHub contents-API response into the two files that were new in the PR. Not from this branch: the branch head had clean files.
 - Retry reason / outcome: restored both files from the reviewed branch commit (4717bd6c) and merged the fix. No other file on main contained the error text (git grep).
+
+## 2026-12-12 — Referral audit: type check of the new sign-up helper
+- Task: referral system audit. Iteration 1.
+- Attempted approach: new `claimSignupReferral(userId, code, { url, serviceKey, fetchFn, timeoutMs } = {})` in supabase/functions/_shared/referrals.js, called from signup/index.ts.
+- Exact error: `deno check` — "TS2353 Object literal may only specify known properties, and 'url' does not exist in type '{ fetchFn?: ...; timeoutMs?: number }'" at signup/index.ts:74.
+- Root cause: Deno infers the options type of a plain-JS function from its defaults; `url` and `serviceKey` have none. The same pattern already errors on `grantWelcomePass`.
+- Retry reason / outcome: added a JSDoc @param type for the options. Error gone; signup, membership and admin now show only the errors main already had.
+- Review (latest failures): no three similar failures. Note: the edge functions have 5 pre-existing type errors that nobody checks (no deno in CI).

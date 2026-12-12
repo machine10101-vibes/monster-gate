@@ -252,7 +252,7 @@ export function referralClaimText(data) {
     case 'self': return 'That is your own referral code. Enter the code of the player who invited you.';
     case 'already_referred': return 'This account is already linked to a referrer. Only one code can be used.';
     case 'circular': return 'You referred that player yourself, so their code cannot be used here.';
-    case 'already_subscribed': return 'Referral codes can only be added before your first paid Gate Pass.';
+    case 'already_subscribed': return 'Referral codes can only be added before your first Gate Pass or character slot purchase.';
     default: return 'That referral code was not found. Check it and try again.';
   }
 }

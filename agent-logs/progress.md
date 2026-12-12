@@ -4107,3 +4107,25 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - The market request queue is global and serial.
   - DASH is matched by amount, not by a memo.
 - Deployment: not deployed. The migration is not applied. Branch `claude/market-audit-1797053897`; no pull request. Waiting for owner approval (payments, DB schema, World 1).
+
+## 2026-12-12 — Referral system audit: front end and back end
+- Task: full audit of the referral system (link capture, attach, 5% reward booking, Refer & Earn page, Gate Pass code box, guild payout ledger). Branch `claude/referral-audit-1797063440`.
+- Checked and found working:
+  - Live database (read-only queries): `claim_referral`, `activate_membership_payment` and `mark_referral_rewards_paid` match the latest migrations (custom 4–16 character codes, DASH payout). Referral tables have RLS on and no anon/authenticated access; the RPCs execute for service_role only. Production has 1 referral code, 0 referrals, 0 rewards, so the flow has never run end to end with real players.
+  - Deployed `membership` edge function (v27) is byte-identical to the repo.
+  - Reward booking: 5% of the quoted amount (not an overpayment) in the paid token, booked in the payment transaction for Gate Pass and slot purchases on all four chains; forfeited when no payout wallet for that token.
+- Fixed:
+  1. A referral was only attached when the new player entered the world in the same browser that opened the link. Signing up on a phone and playing on a desktop lost it. Both sign-up forms now send the kept `?ref=` code, and the `signup` function attaches it right after creating the account (`claimSignupReferral`, best-effort; never blocks sign-up).
+  2. Sending the same code again (sign-up already attached it, a second device kept the link) answered "already linked to a referrer". It now answers "applied", so the Gate Pass box shows the code as applied.
+  3. Changing a custom code freed the old one for anyone. Another player could take it and be credited for links already shared. A code that has referred anyone stays reserved for the player who used it.
+  4. The guild "Mark paid" recorded the wallet connected at that moment, not the one shown and paid. If the referrer changed wallets in between, the record named a wallet that never got the coins. The admin now sends the address it paid; the server refuses (409) when the wallet, referrer, token or pending state changed, and the ledger reloads. Lines with no wallet cannot be marked paid.
+  5. Copy said only Gate Pass purchases pay referrers; character slots do too (page intro and the Gate Pass "already subscribed" message).
+  6. Removing a payout wallet now takes a second tap and says new fees in that token will be missed and pending ones still go to that wallet.
+- Not changed: the list of referred hunters stays off the page (removed on purpose in #447).
+- Tests: tests/referral-audit.test.js (6, new); tests/gatepass-multichain.test.js updated for the payout address.
+- Verification:
+  - npm test 1914/1914; cd server && npm test 263/263; npm run test:persistence 62/62; npm run build ok; node server/scripts/smoke.mjs ok.
+  - `deno check` on signup, membership and admin: no new type errors (same pre-existing errors as main).
+- Not checked: the Refer & Earn page and Gate Pass box in a browser (copy and one button changed; covered by source tests). No real sign-up or payment was made.
+- Open for the owner (not changed): only direct A↔B referral loops are refused; a second account by the same person can still refer itself. Old links stop working when a player changes their code.
+- Deployment: not deployed. Needs owner approval: deploy the `signup`, `membership` and `admin` edge functions; merge for the Pages client. No migration.
