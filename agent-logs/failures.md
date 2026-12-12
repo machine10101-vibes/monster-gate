@@ -1784,3 +1784,35 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Exact error: "B never got the cast". The wrapped remote.playSkill on Bea's page was never called.
 - Root cause: unknown. Bea's client starts the remote cast another way. The body.pose hook on the same page did record Ann's fireball (castAnim "fireball").
 - Retry reason / outcome: the check reads the remote body's frames instead. Evidence below in progress.md.
+
+## 2026-12-12 — Invisible barriers: the collider audit flagged almost every collider
+- Task: remove invisible barriers (Darksycle gate and the rest of the continents). Iteration 1 (browser audit of colliders with nothing drawn).
+- Approach: render every prop top-down (ground and water hidden), 4 px/m, and look under each collider.
+- Exact error: "total 24794 checked 24794 invisible 22030".
+- Root cause: distant land is parked (taken out of the scene), not just hidden, so the render only had Oakhollow's props.
+- Retry reason / outcome: call world.streamAround around each 128 m chunk before rendering. 261 flagged, then 61 after a 24 px/m second look. Screenshots showed most of those were false positives: fence rails seen end-on or from above are thinner than the sampling step.
+
+## 2026-12-12 — Invisible barriers: new tests needed fixes before they passed
+- Task: same. Iteration 1–2 (tests/invisible-barriers.test.js).
+- Exact errors:
+  - import: "does not provide an export named 'generateTile'" (it lives in terrain.js, not tiles.js).
+  - walk test: "reach 124,174 (stopped at 108.6,174.0)", then "reach 124,188 (stopped at 124.0,178.6)". The route climbed the bluff behind the gate.
+  - den test: "ReferenceError: document is not defined" (paintCaveMap draws on a canvas).
+- Root cause: test setup, not the fix. The route went over steep ground (a real hill), and node has no DOM.
+- Retry reason / outcome:
+  - Fixed the import.
+  - The route now goes round the bluff on flat ground (z 172, x 128).
+  - The den test supplies a blank canvas.
+  - 6/6 pass. On the old code 5/6 fail; the walk stops at x 129.5, the reported wall.
+
+## 2026-12-12 — Full test run: landing tour retry test failed under load
+- Task: same. Iteration 1 (verification).
+- Exact error: tests/landing-showcase.test.js "the tour is the only hero…": actual undefined, expected '/play/?embed=tour&try=2'.
+- Root cause: the test waits on 40 ms timers. It ran while a headless browser scan was loading the machine. It does not touch the changed files.
+- Retry reason / outcome: re-ran the file alone 3 times: 27/27 pass each time. Lesson: don't run browser scans alongside `npm test` evidence runs.
+
+## 2026-12-12 — World 1 walk probe: first walk too short to prove much
+- Task: same. Iteration 1 (two-client check).
+- Exact error: none. Ann ended at x 130.25 after 8 × 0.7 s of W, barely past the old line at x 130.
+- Root cause: headless browsers draw about 2 frames a second, so a hunter covers about 0.75 m per second of key hold.
+- Retry reason / outcome: 14 × 1.5 s holds. Ann walked 126 → 141.2, and the server and Bea agree.
