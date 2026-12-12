@@ -3874,3 +3874,21 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Verification: npm run build ok. npm test 1857/1857. node server/scripts/smoke.mjs ok. Panel rendered in a headless browser (signed-out view, ticket list with mocked API, new-ticket form); no console errors.
 - Not checked: a real ticket against production (no test rows created); full in-game click path from the Game Menu while signed in.
 - Not merged: waiting for the owner.
+
+## 2026-12-12 — Invisible barriers removed (Darksycle gate and the continents)
+- Request: "I found another invisible barrier behind the monster gate for darksycle dragon. Fix it and look for any other invisible barriers that will keep the hunter from exploring our continents and get rid of them".
+- How they were found:
+  - A browser scan of the real world (all 66 lands). For every pair of neighbouring 1 m cells, it flagged walkable ground next to dry ground the hunter could step onto (step ≤ 1, under the mountain line) but was refused.
+  - A map of the result (scratchpad bar/map-main.png).
+  - A collider audit: each prop rendered top-down, then every collider with nothing drawn on it was screenshotted in game.
+- Found and fixed:
+  1. Behind the overworld Darksycle gate (Southford): a 14 m strip of flat ground (x 130–144, height 2.5–3.5) was closed. Fixed-rectangle rules in World.playable() also closed Southford's west strip and four corners of Oakhollow (red on the map). Now: Oakhollow and Southford are open to their edges for dry ground under the mountain line, like the continents around them. The deliberate limits stay: mountain peaks with their marked climbs, the volcano crater, deep water, the world edge.
+  2. Inside the Darksycle den: the exit corridor was 3 cells wider than the gate, and invisible circles closed the open floor beside it. Now the corridor is as wide as the gate; its walls are real cave wall, and the only colliders on the gate line sit under the gate's stone.
+  3. Gate clearing (gateClearing.js) removed props crowding a gate, but only the colliders sitting exactly on the prop's spot. Two invisible posts were left where the Barrow gate's doorway was taken out. Colliders can now name their prop (`of`); fences and the Barrow doorway do. Nothing else orphaned found.
+- Not changed (checked): the mountain-top limits, the volcano lava pools and crater, den archway feet (they stand on drawn arch stone or against walls).
+- Tests: tests/invisible-barriers.test.js (6). On the old code 5 fail (the walk stops at x 129.5).
+- Verification:
+  - npm test: 1851/1852. The one failure was the landing tour's timer test while a browser scan ran; it passes 27/27 alone, 3 runs.
+  - cd server && npm test: 260/260. npx vite build: ok. node server/scripts/smoke.mjs: ok.
+- World 1 two-client check (local server, Ann and Bea signed in): Ann held W from behind the Darksycle gate (126,188) and walked east to 141.2. Old code stopped her at about 129.7. Server and Bea's screen put her at 141.27 / 141.28. The map scan after the fix shows no red strips in Oakhollow or Southford.
+- Not merged or published yet: waiting for the owner.
