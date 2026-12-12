@@ -3867,6 +3867,40 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Not checked: frame-by-frame smoothness on screen. The headless browsers drew about 2 frames per second. Even pacing is covered by the unit test of sampleAt.
 - Not merged or published yet: waiting for the owner.
 
+## 2026-12-11 — Shipped: realistic monster movement (PR #567)
+- PR #567 merged as 98c29209. PR checks test-and-build and verify passed.
+- "Build and publish GitHub Pages" and "World 1 production verification" both succeeded. gh-pages: 18c78472.
+- World 1 server on Render deployed with a manual deploy (dep-dce8rq2f); /healthz now reports build 98c29209fad2.
+
+## 2026-12-12 — Mages cast with realistic hand and body movement
+- Request: "Mages should use hand movement and body movement when casting spells to make it look realistic as possible".
+- Open hands (src/entities/hunterForm.js sculptOpenHand, humanoid.js):
+  - Each hunter gets a voxel open hand on each wrist: palm, four curled fingers and a thumb. It is hidden by default and takes the skin or glove colour.
+  - Cost: about 3k extra triangles per hunter; build time unchanged (203 ms vs 203 ms).
+- Hand channels (skillPoses.js):
+  - New channels per hand: oL/oR (open), xL/xR (wrist bend), tL/tR (forearm turn), uL/uR (side tilt).
+  - Presets for the gestures: cupped gather, palm push, claw, raised palm, press down, flare.
+- All 17 mage spells rewritten (fireball … blink):
+  - Wand or bare-handed: the free left hand gathers, then pushes, claws, raises or presses with the cast. The body arcs were kept or extended.
+  - Bare-handed casters use both palms.
+  - Staff: both hands grip the shaft through the wind-up. The support hand lets go after the release to gesture, and is always a fist while on the shaft.
+- player.js poseCastHands:
+  - Applies the wrist channels and swaps fist for open hand by pose weight.
+  - Only on a free hand: not under an offhand book, a staff grip (ikW) or a held item.
+  - The hands close as the pose fades.
+- attackCombos.js: the wand basic-attack chain gestures with the left hand too (hand channels in CHANNELS; steps flag `hands`).
+- Online: remote hunters are drawn by the same Player body, so other players see the same hands.
+- Tests: tests/mage-hands.test.js (7 tests) plus the existing mage, staff, paladin and ranger cast tests: 28/28 passed.
+- Verification:
+  - npm test: 1846/1846 passed.
+  - cd server && npm test: 260/260 passed.
+  - npx vite build: ok.
+  - node server/scripts/smoke.mjs: ok (two clients, move + chat in sync).
+- Browser:
+  - Single-hunter renders: wand fireball palm push, meteor raise-then-press, staff stormcall raised hand, bare-handed fireball with both palms, wand attack chain, staff fireball and cataclysm (fist on the shaft, then an open push or press).
+  - World 1 two-client check (local server, Ann and Bea signed in): Ann, a mage with the Fangtip Wand, cast Fireball. Bea's screen drew Ann's remote body with castAnim "fireball", the left open hand visible from u 0.16 to 0.81 and closed at u 0.89 and later. The right (wand) hand stayed a fist. Screenshot taken on Bea's screen.
+- Not merged or published yet: waiting for the owner.
+
 ## 2026-12-12 — Invisible barriers removed (Darksycle gate and the continents)
 - Request: "I found another invisible barrier behind the monster gate for darksycle dragon. Fix it and look for any other invisible barriers that will keep the hunter from exploring our continents and get rid of them".
 - How they were found:
@@ -3884,6 +3918,7 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - cd server && npm test: 260/260. npx vite build: ok. node server/scripts/smoke.mjs: ok.
 - World 1 two-client check (local server, Ann and Bea signed in): Ann held W from behind the Darksycle gate (126,188) and walked east to 141.2. Old code stopped her at about 129.7. Server and Bea's screen put her at 141.27 / 141.28. The map scan after the fix shows no red strips in Oakhollow or Southford.
 - Not merged or published yet: waiting for the owner.
+
 ## 2026-12-12 — Account saves: refusals only on the guard's signal, refused hunts kept, fuller refusal print
 
 - Readiness doc (docs/open-beta-readiness.md, Saves) items 1, 2 and 4 (MG-SYS-13). Closed PR #375 was server-side (gather increments, shutdown order, crafted-item guard) and is not reused here.
@@ -3894,6 +3929,47 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Tests: tests/mg-save-queue.test.js (+4), tests/logout-save-order.test.js and tests/mmo-online-vis.test.js updated (they encoded the old behaviour).
 - Verification: npm test 1844/1844 passed; npm run build ok. Not run: server smoke (no server change), browser play-through of a real refused save (needs a staging Supabase).
 - Not in scope: flushCloud keepalive on hide (item 3), forced hide pushes during a conflict (MG-SYS-14).
+
+## 2026-12-12 — Instance improvement run (two passes): decor, moving air, creatures, boss sigils, hoards, new guards
+
+- Request: "an improvement run on all of the instances adding detail and game content", then "take another pass".
+- One shared layer for all 16 instances (src/world/instanceLife.js). It is worked out from each den's own map and a fixed seed, and built the first time the den is shown (den.prepare). It is themed per den kind (INSTANCE_THEMES).
+  - Pass 1:
+    - wall-foot pieces (stalagmites, crystals, coral, candles, mushrooms, magma rock);
+    - clutter a step or two in (bones, pebbles, shells, urns);
+    - the boss's hoard (coins with gems, a chest, bones) at the wall nearest its lair;
+    - moving air: embers rise, snow and ash fall, motes, spores and wisps drift, bubbles rise. These are GPU points on the shared world clock.
+  - Pass 2:
+    - creatures: bats in the caves, gulls over the Budge Nest, the Aerie and the charter boat, glowing jellyfish in the Drowned Grotto, leaping fish at the Grotto and the Fishing Grounds;
+    - a pulsing rune sigil round each boss's floor (only where that floor is level and open);
+    - a warm lamp over each hoard (taken into the den's torch lights).
+  - Nothing here collides. Spawn (5 m), gate (7 m) and boss floor (8 m) are kept clear. Props that already have colliders and ore nodes are avoided.
+  - Every creature's pose is a pure function of world time (lifePose), so all World 1 screens match.
+- Content:
+  - Darksycle Den: the dragon's brood, 3 Gate Wraiths and 2 Void Slimes (src/data/darksycleDen.js, server/content.js darkbrood_*).
+  - Drowned Grotto: 7 Shellscuttlers on the trail and its landings (TIDE_DEN.guards, tidescuttler_*).
+  - Server: denFloorStep keeps those dens' monsters on their floor, never into the cave wall or the grotto's water (Grandiose excepted). It covers both server steps and client-controlled moves.
+- Fixed on the way: mote sizes were in pixels and washed the screen out (first browser pass). They are now in metres and capped at 28 px. Darksycle's sigil was cut to 2.4 m to sit on the raised nest.
+- Tests:
+  - tests/instance-life.test.js (10): decor clear of spawn, gate and boss floor; no colliders; plans deterministic; creatures in bounds, the same at the same world time; swimmers in water; sigil and lamp placed.
+  - server/tests/instance-guards.test.js (2): the server's own chase keeps the brood off the cave wall and the Shellscuttlers out of the water. With denFloorStep switched off, both fail (step 145 into the wall, step 113 into the water).
+  - Updated: tests/bellwarden-den.test.js counts only the Belfry's Shellscuttlers; tests/dens.test.js reads the Darksycle layout from src/data/darksycleDen.js.
+- Verification:
+  - npm test: 1869/1869.
+  - cd server && npm test: 262/262.
+  - npx vite build: ok.
+  - node server/scripts/smoke.mjs: ok (two clients, move and chat in sync, /healthz ok).
+  - Browser, every instance: all 16 build their layer with no console errors.
+    - The 13 boss dens have wall decor and a hoard. The Casindora caves get wall decor, clutter and bats; Castle Falenstine only air; the Fishing Grounds air, gulls and fish.
+    - 10 dens get a sigil. The Volcano Den and the Frozen Throne are skipped because their boss floor is not level.
+    - Screenshots are in the scratchpad (inst/after, inst/pass2).
+  - World 1, two signed-in clients on a local server, in the Darksycle Den and the Drowned Grotto:
+    - Ann and Bea have the same decor hash, the same creature position at the same world time, and the same server monster ids (5 brood, 7 Shellscuttlers). The server puts the brood at y 2 and the crabs at y 1.6.
+    - Their world clocks differed by 166 ms, the existing sync that already drives water and gates.
+    - No brood step off the floor, no crab step in the water.
+  - Core loop, guest play in the Darksycle Den: a wraith was attacked to death (36 → dead), evade moved 3.0 m, walking moved 7.5 m on the floor.
+  - Not checked by hand: quest progress and the village (not touched by this change).
+- Not merged or published yet: waiting for the owner. The branch also carries the earlier mage-hands work (ba3f3eaf), not yet on main.
 
 ## 2026-12-12 — Hunter ability visuals: smoke, dust, mist, gas and debris (built on the existing effects)
 - Request: "Let's continue to work on the hunters abilities visuals making them look as exciting and realistic as possible build off of what we currently have do not remake them".

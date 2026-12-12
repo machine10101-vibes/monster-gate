@@ -1370,6 +1370,37 @@ export class Player {
       m.wristL.rotation.x = free(m.armL, m.elbowL, 'wristLx', 1.7);
       m.wristL.rotation.z = sp.step('wristLz', -0.08, dt, 12, 0.8);
     }
+    this.poseCastHands(!m.offhand?.children.length && !offBusy && !(this.ikW > 0.5), !m.heldSlot.children.length);
+  }
+
+  /**
+   * A spell's hand work (skillPoses.js): a free hand opens, turns and bends at the wrist through the cast, then
+   * closes again as the pose hands back. Only a free hand: one on a staff, a shield or a book keeps its grip.
+   */
+  poseCastHands(freeL, freeR) {
+    const m = this.model;
+    // A wand's own chain keys the free hand too (attackCombos.js); a skill's keyed pose otherwise.
+    const ak = this.state === 'attack' && this.attackStep?.hands ? this.atkPose : null;
+    const cp = ak || (this.castT > 0 && this.state !== 'dead' && this.state !== 'roll' && skillPose(this.castAnim, this.heldKind) ? this.castPose : null);
+    const hand = (side, wrist, free, open, fist) => {
+      const L = side < 0;
+      // A chain step opens the hand and lets it go again in its own keys, so the hand work follows the opening.
+      const w = cp && free ? (ak ? clamp((ak[L ? 'oL' : 'oR'] || 0) * 1.6, 0, 1) : cp.w) : 0;
+      const ext = cp?.[L ? 'xL' : 'xR'];
+      const twist = cp?.[L ? 'tL' : 'tR'];
+      const dev = cp?.[L ? 'uL' : 'uR'];
+      // The keys are already eased between (samplePose); the pose weight eases the hand in and back out.
+      // Mirrored arms: bending back and turning the palm down are the opposite rotations on the left.
+      if (w > 0.001 && ext !== undefined) wrist.rotation.z = lerp(wrist.rotation.z, side * ext, w);
+      if (w > 0.001 && twist !== undefined) wrist.rotation.y = lerp(wrist.rotation.y, -side * twist, w);
+      if (w > 0.001 && dev !== undefined) wrist.rotation.x = lerp(wrist.rotation.x, dev, w);
+      if (!open || !fist) return;
+      const shown = (ak ? 1 : w) * (cp?.[L ? 'oL' : 'oR'] || 0) > 0.5 && w > 0;
+      open.visible = shown;
+      fist.visible = !shown;
+    };
+    hand(-1, m.wristL, freeL, m.openL, m.fistL);
+    hand(1, m.wristR, freeR, m.openR, m.fistR);
   }
 
   armRig(dt) {
@@ -2124,7 +2155,7 @@ export class Player {
       legL = mix(legL, v.legL, legW);
       legR = mix(legR, v.legR, legW);
       pivotY += (v.hop || 0) * legW;
-      this.castPose = { eR: v.eR, eL: v.eL, w, spin: v.spin, lv: v.lv, wp: v.wp, wr: v.wr, wy: v.wy, two: v.two, aim: v.aim, dw: v.dw, pull: v.pull, arw: v.arw, dl: v.dl };
+      this.castPose = { eR: v.eR, eL: v.eL, w, spin: v.spin, lv: v.lv, wp: v.wp, wr: v.wr, wy: v.wy, two: v.two, aim: v.aim, dw: v.dw, pull: v.pull, arw: v.arw, dl: v.dl, oL: v.oL, oR: v.oR, xL: v.xL, xR: v.xR, tL: v.tL, tR: v.tR, uL: v.uL, uR: v.uR };
     } else if (this.castT > 0) {
       if (this.castAnim === 'spin') {
         armR = -1.6;
