@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { VoxelModel, VOXEL_GLOW } from '../src/engine/voxel.js';
 import { DROPS, GEAR, MATERIALS, MONSTERS, SETS, gearById, barMetalFor } from '../src/data/catalog.js';
 import { K_LAVA, VOLCANIC_SPECS, volcanicFeature } from '../src/world/volcanic.js';
 import { buildVolcanumDragon } from '../src/entities/volcanum.js';
@@ -77,6 +78,43 @@ test('the hearth core and split lava flow are visible on both faces of the great
     };
     assert.ok(lit(0, 15), 'exposed hearth core');
     assert.ok(lit(-5, 64) && !lit(0, 64) && lit(4, 64), 'lava on both sides of the obsidian shard');
+  }
+});
+
+test('each Volcanum body piece is connected and can be worn alone', () => {
+  for (const id of SET_IDS) {
+    const p = painterFor(id);
+    const helm = new VoxelModel(20, 24, 20), chest = new VoxelModel(26, 56, 18);
+    const arms = new VoxelModel(14, 30, 14), legs = new VoxelModel(14, 30, 16), boots = new VoxelModel(14, 30, 16);
+    p.paintHelm(helm, y => y + 1);
+    p.paintChest(chest, y => y + 16);
+    p.paintArm(arms, arms.set.bind(arms));
+    p.paintLeg(legs.set.bind(legs), { legs: true, boots: false });
+    p.paintLeg(boots.set.bind(boots), { legs: false, boots: true });
+    for (const [slot, model] of Object.entries({ helm, chest, arms, legs, boots })) {
+      const start = model.data.findIndex(Boolean);
+      assert.ok(start >= 0, id + ' ' + slot);
+      const seen = new Set([start]);
+      for (const index of seen) {
+        const x = index % model.sx, y = Math.floor(index / model.sx) % model.sy, z = Math.floor(index / (model.sx * model.sy));
+        if (slot === 'boots') assert.ok(y < 12, id + ' boots cover the greaves');
+        if (slot === 'legs') assert.ok(y >= 12, id + ' greaves cover the boots');
+        for (const step of [-1, 1]) {
+          if (model.has(x + step, y, z)) seen.add(model.idx(x + step, y, z));
+          if (model.has(x, y + step, z)) seen.add(model.idx(x, y + step, z));
+          if (model.has(x, y, z + step)) seen.add(model.idx(x, y, z + step));
+        }
+      }
+      assert.equal(seen.size, model.count(), id + ' detached detail on ' + slot);
+    }
+    // Lit details must be visible on the outside, even after all the detail passes.
+    const lit = (model, x, y) => {
+      for (let z = model.sz - 1; z >= 0; z--) if (model.has(x, y, z)) return !!(model.get(x, y, z) & VOXEL_GLOW);
+      return false;
+    };
+    assert.ok(lit(chest, 12, 16 + (id === 'volcanumset' ? 13 : 14)), id + ' chest');
+    if (id === 'volcanumcloth') assert.ok(lit(helm, 9, 12), 'flame crown');
+    else assert.ok(lit(helm, 7, 6) && lit(helm, 12, 6) && !lit(helm, 9, 6), id + ' twin lenses');
   }
 });
 
