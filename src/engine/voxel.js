@@ -223,8 +223,12 @@ export class VoxelModel {
    * Build geometry. origin (ox,oy,oz) is in voxel units and becomes (0,0,0).
    * Returns { solid, glow } BufferGeometry (either may be null).
    */
-  /** `cullGlow`: opaque glow voxels (not windows) hide the solid faces behind them, for models dense with glowing cracks. */
-  build(size = 1, ox = 0, oy = 0, oz = 0, aoStrength = 1, { cullGlow = false } = {}) {
+  /**
+   * `cullGlow`: opaque glow voxels (not windows) hide the solid faces behind them, for models dense with glowing cracks.
+   * `cullBelow`: skip the downward faces of the bottom layer, for models that stand on the ground and are never seen
+   * from below (floors, plinths, props).
+   */
+  build(size = 1, ox = 0, oy = 0, oz = 0, aoStrength = 1, { cullGlow = false, cullBelow = false } = {}) {
     const out = {
       solid: { p: [], n: [], c: [], i: [] },
       glow: { p: [], n: [], c: [], i: [] },
@@ -248,6 +252,7 @@ export class VoxelModel {
           const target = isGlow ? ((v & WIN) ? out.window : out.glow) : out.solid;
           col.setRGB(((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255, THREE.SRGBColorSpace);
           for (let f = 0; f < 6; f++) {
+            if (cullBelow && f === 3 && y === 0) continue;
             const fd = FACE_DEFS[f];
             const nx = x + fd.n[0];
             const ny = y + fd.n[1];
