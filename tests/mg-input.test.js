@@ -204,3 +204,57 @@ test('a teleportation portal lists the portals this hunter attuned and asks befo
   const main = src('src/main.js');
   assert.match(main, /const fresh = this\.progress\.rememberPortal\(site\.id\);[\s\S]*?this\.openPortalList\(site\);/, 'every hunter attunes, then sees the portal list');
 });
+
+test('the tap that opens a portal list does not pick a portal; every opening starts at a fresh list', () => {
+  const element = (tag) => ({
+    tag, children: [], disabled: false, classList: { add() {} }, setAttribute() {}, listeners: {},
+    addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
+    appendChild(c) { this.children.push(c); }, append(...c) { this.children.push(...c); },
+    replaceChildren(...c) { this.children = [...c]; },
+  });
+  const previous = globalThis.document;
+  globalThis.document = { createElement: element };
+  try {
+    const trips = [];
+    const game = { staffRole: '', progress: { knownPortals: () => ['oasis', 'glimmerfrost', 'gilantre'] }, travelTo: (d) => trips.push(d) };
+    const open = () => {
+      const body = element('div');
+      mountPortalList(body, game, 'gilantre');
+      const root = body.children[0];
+      return {
+        root,
+        list: () => root.children.find((c) => c.className === 'tome-list'),
+        ask: () => root.children.find((c) => c.className === 'portal-confirm'),
+        press: () => root.listeners.pointerdown.forEach((fn) => fn()),
+      };
+    };
+    const pick = (v, name) => v.list().children.find((b) => b.children[0].textContent === name);
+    const yes = (v) => v.ask().children.find((c) => c.className === 'portal-confirm-row').children.find((b) => b.className.includes('portal-yes'));
+
+    // The touch use button fires on release; its click then lands on the new list. It must not ask.
+    let v = open();
+    pick(v, 'Oasis Portal').onclick({ detail: 1 });
+    assert.ok(v.list() && !v.ask(), 'the opening tap leaves the list showing');
+    // A real tap on the list asks, then Yes travels.
+    v.press();
+    pick(v, 'Oasis Portal').onclick({ detail: 1 });
+    assert.ok(v.ask(), 'a tap that started on the list asks');
+    v.press();
+    yes(v).onclick({ detail: 1 });
+    assert.equal(trips.length, 1);
+    assert.equal(trips[0].id, 'oasis');
+
+    // The next visit starts at the list again, and a stray click cannot repeat the last pick.
+    v = open();
+    assert.ok(v.list() && !v.ask(), 'fresh list each time');
+    pick(v, 'Oasis Portal').onclick({ detail: 1 });
+    assert.ok(!v.ask(), 'no confirm for the last place without a real tap');
+    // Keyboard (Enter or Space on a focused button) still works.
+    pick(v, 'Glimmerfrost Portal').onclick({ detail: 0 });
+    assert.match(v.ask().children[0].textContent, /Glimmerfrost Portal/);
+    assert.equal(trips.length, 1);
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});
