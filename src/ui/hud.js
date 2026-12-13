@@ -1,4 +1,5 @@
 import { mountTrainer } from './trainer.js';
+import { mountRidingStable } from './ridingStable.js';
 import { mountMapDetail } from './mapDetail.js';
 import { SKILL_SLOTS } from '../data/skillSlots.js';
 import { paintHunterPortrait, paintMonsterPortrait } from './hunterPortrait.js';
@@ -574,6 +575,17 @@ export class HUD {
     this.el.talk.classList.toggle('hidden', !v);
   }
 
+  /** The horseshoe button on a touch screen: shown once the hunter owns a horse, lit while they ride. */
+  setMountButton(owned, riding) {
+    const b = this.mountBtn || (this.mountBtn = document.getElementById('tb-mount'));
+    if (!b) return;
+    const key = (owned ? 1 : 0) + (riding ? 2 : 0);
+    if (this.mountBtnKey === key) return;
+    this.mountBtnKey = key;
+    b.classList.toggle('hidden', !owned);
+    b.classList.toggle('riding', !!riding);
+  }
+
   plate(id, html, cls = '') {
     let p = this.plates.get(id);
     if (!p) {
@@ -834,7 +846,7 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options' || name === 'support';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'ridingStable' || name === 'enchanting' || name === 'enchantTrainer' || name === 'options' || name === 'support';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
     card?.classList.toggle('game-menu', name === 'settings');
@@ -1233,6 +1245,10 @@ export class HUD {
       const t = options.trainer || game.trainerOpen || {};
       title.textContent = t.stable ? 'Trainer & Stable' : 'Class Trainer';
       this.cleanup = mountTrainer(body, game, t);
+    } else if (name === 'ridingStable') {
+      const st = options.stable || game.stableMaster || {};
+      title.textContent = 'Riding Stable';
+      this.cleanup = mountRidingStable(body, game, st);
     } else if (name === 'pvp') {
       title.textContent = 'PvP · Arena Standing';
       this.cleanup = mountPvp(body, game);

@@ -7,6 +7,7 @@ import { TOKENS, tokenLogoImg } from '../ui/tokenLogos.js';
 import { connectCronosWallet, connectSolanaWallet, sendCronosPayment, sendSolanaPayment } from './chainPay.js';
 import { checkDashQuote, cleanDashTxid, dashOnPhone, dashQrImage } from './dashPay.js';
 import { clearPendingReferral, normalizeCode, pendingReferralCode } from '../referral/capture.js';
+import { MOUNTS, mountProduct, productMount } from '../data/mounts.js';
 
 /** How each payment token is described in the Gate Pass window. */
 const CHAIN_UI = {
@@ -229,6 +230,32 @@ export async function buyCharacterSlot(session, game) {
   return openPayWindow(currentSession, game, status, 'slot');
 }
 
+/**
+ * Buy a riding stable mount with crypto, the way a character slot is bought: $5 for the Bay Riding Horse, $15 for the
+ * Alpha Warhorse, in KLV, CRO, SOL or DASH, in the same pay window. A paid mount belongs to the account. Resolves to
+ * the account's mounts (['horse', 'alpha']) or false when the window is closed without a purchase.
+ */
+export async function buyMountWithCrypto(session, game, mountId) {
+  if (!MOUNTS[mountId]) return false;
+  let currentSession = session;
+  let status;
+  try {
+    const checked = await post(currentSession, { op: 'status' });
+    currentSession = checked.session;
+    status = checked.data;
+  } catch (error) {
+    game?.hud?.toast?.(error.message || 'Could not open the mount purchase.', 2600);
+    return false;
+  }
+  return openPayWindow(currentSession, game, status, mountProduct(mountId));
+}
+
+/** The mounts this account has paid for: ['horse', 'alpha'] in the order they were made, or null if unknown. */
+export async function accountMounts(session) {
+  const result = await post(session, { op: 'mounts' });
+  return Array.isArray(result.data?.mounts) ? result.data.mounts : null;
+}
+
 /** The account's character slots: { limit, base, purchased, max, canBuy }. */
 export async function characterSlots(session) {
   const result = await post(session, { op: 'slots' });
@@ -260,21 +287,29 @@ export function referralClaimText(data) {
 function openPayWindow(session, game, status, product) {
   let currentSession = session;
   const isSlot = product === 'slot';
-  const BUY = isSlot ? 'Buy Slot' : 'Buy Membership';
+  const mountId = productMount(product);
+  const mount = mountId ? MOUNTS[mountId] : null;
+  /** A character slot or a mount: bought once, with no term and no free pass code. */
+  const oneTime = isSlot || !!mount;
+  /** What the window sells, in the sentences it speaks. */
+  const noun = isSlot ? 'character slot' : mount ? mount.name : 'Gate Pass';
+  const shortNoun = isSlot ? 'slot' : mount ? 'mount' : 'Gate Pass';
+  const BUY = isSlot ? 'Buy Slot' : mount ? 'Buy Mount' : 'Buy Membership';
   /** Did this server answer settle the purchase? Returns the line to show, or ''. */
   const activatedText = (data) => {
     if (!data?.ok) return '';
     if (isSlot) return data.product === 'slot' ? `You now have ${data.slots?.limit || 'one more'} character slots.` : '';
+    if (mount) return data.product === product ? `${mount.name} is yours, and waits at the riding stable for every hunter on this account.` : '';
     return data.expiresAt ? `Your membership is active until ${dateLabel(data.expiresAt)}.` : '';
   };
-  const ACTIVATED = isSlot ? 'Character slot unlocked!' : 'Gate Pass activated!';
-  const settledValue = (data) => (isSlot ? (data?.slots || true) : true);
+  const ACTIVATED = isSlot ? 'Character slot unlocked!' : mount ? `${mount.name} unlocked!` : 'Gate Pass activated!';
+  const settledValue = (data) => (isSlot ? (data?.slots || true) : mount ? (data?.mounts || true) : true);
   return new Promise((resolve) => {
     let settled = false;
     let quote = null;
     let estimatedKlvAmount = '';
     let liveKlvUsdPrice = 0;
-    let selectedPlanId = isSlot ? 'slot' : 'monthly';
+    let selectedPlanId = isSlot ? 'slot' : mount ? product : 'monthly';
     let pollTimer = null;
     let pollInFlight = false;
     let quoteLoading = false;
@@ -293,7 +328,7 @@ function openPayWindow(session, game, status, product) {
       payChain = pendingPayment.chain;
       if (pendingPayment.chain === 'dash') {
         quote = pendingPayment.quote;
-        selectedPlanId = isSlot ? 'slot' : ({ 30: 'monthly', 180: 'six-month', 365: 'annual' }[pendingPayment.quote.durationDays] || selectedPlanId);
+        selectedPlanId = oneTime ? selectedPlanId : ({ 30: 'monthly', 180: 'six-month', 365: 'annual' }[pendingPayment.quote.durationDays] || selectedPlanId);
         dashWatching = true;
       } else {
         paymentHash = pendingPayment.txHash;
@@ -301,6 +336,8 @@ function openPayWindow(session, game, status, product) {
     }
     const plans = isSlot ? [
       { id: 'slot', days: 0, total: 5, title: '1 character slot', rate: '$5.00' },
+    ] : mount ? [
+      { id: product, days: 0, total: mount.usd, title: mount.name, rate: `$${mount.usd}.00` },
     ] : [
       { id: 'monthly', days: 30, total: 5, title: '30 days', rate: '$5.00 / month' },
       { id: 'six-month', days: 180, total: 27, title: '6 months', rate: '$4.50 / month' },
@@ -315,21 +352,23 @@ function openPayWindow(session, game, status, product) {
     const card = node('section', 'mg-gatepass-card');
     const close = node('button', 'mg-gatepass-close', '×');
     close.type = 'button';
-    close.setAttribute('aria-label', isSlot ? 'Close character slot purchase' : 'Close Gate Pass');
+    close.setAttribute('aria-label', isSlot ? 'Close character slot purchase' : mount ? 'Close mount purchase' : 'Close Gate Pass');
     const head = node('div', 'mg-gatepass-head');
     const mark = node('div', 'mg-gatepass-mark', 'MG');
     mark.setAttribute('aria-hidden', 'true');
     const brandcopy = node('div');
     brandcopy.append(
-      node('p', 'mg-gatepass-kicker', isSlot ? 'MONSTER GATE' : 'MONSTER GATE MEMBERSHIP'),
-      node('p', 'mg-gatepass-brand', isSlot ? 'EXTRA CHARACTER SLOT' : 'OFFICIAL WORLD ACCESS'),
+      node('p', 'mg-gatepass-kicker', oneTime ? 'MONSTER GATE' : 'MONSTER GATE MEMBERSHIP'),
+      node('p', 'mg-gatepass-brand', isSlot ? 'EXTRA CHARACTER SLOT' : mount ? 'RIDING STABLE · GILANTRE' : 'OFFICIAL WORLD ACCESS'),
     );
     head.append(mark, brandcopy);
-    const title = node('h2', 'mg-gatepass-title', isSlot ? 'Character Slot' : 'The Gate Pass');
+    const title = node('h2', 'mg-gatepass-title', isSlot ? 'Character Slot' : mount ? mount.name : 'The Gate Pass');
     title.id = 'mg-gatepass-title';
     const intro = node('p', 'mg-gatepass-lede', isSlot
       ? 'Unlock room for one more hunter on this account. $5 per slot, up to 5 characters.'
-      : 'Your key to the world beyond the Gate. Choose your access term or redeem a free 10-day pass code.');
+      : mount
+        ? `${mount.name}, from Garrow Halden's riding stable outside Gilantre: $${mount.usd} once, ${mount.speed} m/s in the saddle. It is yours on every hunter of this account.`
+        : 'Your key to the world beyond the Gate. Choose your access term or redeem a free 10-day pass code.');
     // The free pass code box stays folded away until a player opens it.
     const codePanel = node('section', 'mg-gatepass-code-panel');
     const codeHeading = node('button', 'mg-gatepass-sectionlabel mg-gatepass-code-toggle', 'Have a 10-day free pass code?');
@@ -616,7 +655,7 @@ function openPayWindow(session, game, status, product) {
     refresh.type = 'button';
     actions.append(payNow, checkNow, refresh);
 
-    const footnote = node('p', 'mg-gatepass-footnote', isSlot ? 'One-time purchase · The slot is yours to keep · Network fees are paid separately.' : 'Manual renewal · No recurring wallet charge · Network fees are paid separately.');
+    const footnote = node('p', 'mg-gatepass-footnote', isSlot ? 'One-time purchase · The slot is yours to keep · Network fees are paid separately.' : mount ? 'One-time purchase · The mount is yours to keep · Network fees are paid separately.' : 'Manual renewal · No recurring wallet charge · Network fees are paid separately.');
 
     // CRO / SOL: check a transaction by id. Its on-chain memo names the quote, so the id alone is enough.
 
@@ -783,7 +822,7 @@ function openPayWindow(session, game, status, product) {
       livePrice.textContent = 'Fetching live KLV price…';
       quoteExpiry.textContent = 'Swopus live pool · KLV/USDT';
       if (!estimatedKlvAmount) amount.textContent = 'Calculating…';
-      setWatch((isSlot ? 'Preparing your character slot' : 'Preparing your Gate Pass'), 'Getting a fresh KLV/USDT quote before you send anything.');
+      setWatch(`Preparing your ${noun}`, 'Getting a fresh KLV/USDT quote before you send anything.');
       const requestedPlanId = selectedPlanId;
       try {
         const result = await post(currentSession, { op: 'quote', product, plan: requestedPlanId });
@@ -866,7 +905,7 @@ function openPayWindow(session, game, status, product) {
       payNow.textContent = `Preparing ${ui.symbol} quote…`;
       refresh.disabled = true;
       checkNow.disabled = true;
-      setWatch((isSlot ? 'Preparing your character slot' : 'Preparing your Gate Pass'), `Getting a fresh ${ui.symbol}/USD quote before you send anything.`);
+      setWatch(`Preparing your ${noun}`, `Getting a fresh ${ui.symbol}/USD quote before you send anything.`);
       const requestedPlanId = selectedPlanId;
       try {
         const result = await post(currentSession, { op: 'quote', product, chain, plan: requestedPlanId, ...(needsWallet(chain) ? { payerAddress: chainWallets[chain] } : {}) });
@@ -890,7 +929,7 @@ function openPayWindow(session, game, status, product) {
           payNow.disabled = false;
           payNow.textContent = dashOnPhone() ? 'Open DashPay' : 'I’ve sent it in DashPay';
           payNow.title = dashOnPhone() ? 'Open DashPay with the exact amount filled in.' : 'Check the Dash network for your payment.';
-          setWatch('Send DASH from DashPay', `Send exactly ${quote.amount} DASH to the Monster Gate vault. This window activates your ${isSlot ? 'slot' : 'Gate Pass'} by itself once Dash sees the payment, usually within seconds.`);
+          setWatch('Send DASH from DashPay', `Send exactly ${quote.amount} DASH to the Monster Gate vault. This window activates your ${shortNoun} by itself once Dash sees the payment, usually within seconds.`);
           scheduleChainPoll(5000);
           return;
         }
@@ -949,7 +988,7 @@ function openPayWindow(session, game, status, product) {
             result.data?.found ? 'Payment seen — confirming' : 'Waiting for your DASH payment',
             result.data?.found
               ? 'Dash has your payment and is locking it in. This usually takes a few seconds.'
-              : `Send exactly ${watchedQuote.amount} DASH from DashPay. We check the Dash network every few seconds and activate your ${isSlot ? 'slot' : 'Gate Pass'} as soon as it arrives.`,
+              : `Send exactly ${watchedQuote.amount} DASH from DashPay. We check the Dash network every few seconds and activate your ${shortNoun} as soon as it arrives.`,
           );
           if (Date.parse(watchedQuote.expiresAt) < Date.now() && !result.data?.found && !dashTxid) {
             setWatch('Quote expired', `If you already sent DASH for this quote, keep this window open or enter the transaction id below. Otherwise select Refresh quote for a new amount.`, true);
@@ -1006,7 +1045,7 @@ function openPayWindow(session, game, status, product) {
       if (dashOnPhone()) {
         // Opens DashPay with the vault and the exact amount filled in. This page keeps watching when they return.
         window.location.href = checkDashQuote(quote);
-        setWatch('Approve the payment in DashPay', `Check that DashPay shows ${quote.amount} DASH, send it, then come back here. Your ${isSlot ? 'slot' : 'Gate Pass'} activates by itself.`);
+        setWatch('Approve the payment in DashPay', `Check that DashPay shows ${quote.amount} DASH, send it, then come back here. Your ${shortNoun} activates by itself.`);
         scheduleChainPoll(4000);
         return;
       }
@@ -1081,7 +1120,7 @@ function openPayWindow(session, game, status, product) {
         payNow.title = `View the live KLV estimate above, then select ${BUY} to connect your wallet and pay.`;
         checkNow.disabled = true;
         refresh.disabled = false;
-        setWatch(isSlot ? 'Ready to buy a slot' : 'Ready to buy membership', `Your live KLV amount is shown above. Select ${BUY} when you are ready to connect Klever Wallet and approve payment.`);
+        setWatch(isSlot ? 'Ready to buy a slot' : mount ? 'Ready to buy a mount' : 'Ready to buy membership', `Your live KLV amount is shown above. Select ${BUY} when you are ready to connect Klever Wallet and approve payment.`);
       }
     };
     const startChain = () => {
@@ -1221,8 +1260,8 @@ function openPayWindow(session, game, status, product) {
 
     // The DASH panel goes last so the panel's nth-child column rules keep their places; CSS order shows it under the amount.
     paymentPanel.append(priceGrid, tokenLine, amountLabel, amountRow, watch, actions, footnote, payWith, dashPanel);
-    card.append(close, head, title, intro, ...(isSlot ? [] : [codePanel, referPanel]), paymentPanel);
-    if (isSlot) priceGrid.classList.add('single');
+    card.append(close, head, title, intro, ...(oneTime ? [] : [codePanel, referPanel]), paymentPanel);
+    if (oneTime) priceGrid.classList.add('single');
     overlay.append(card);
     document.body.append(overlay);
     document.addEventListener('keydown', onKeyDown);

@@ -1941,6 +1941,7 @@ export class World {
     if (this.lavaHaloMat) this.lavaHaloMat.uniforms.uTime.value = t;
     this.waygate?.tick(t);
     this.rangerStable?.tick(t);
+    this.ridingStable?.tick(t, dt);
     for (const g of this.runeGates || []) g.tick(t);
     this.instanceLife?.tick();
     const gate = this.teleportFx;

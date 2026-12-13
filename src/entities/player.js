@@ -24,8 +24,17 @@ import { chainAttack, landPunch, staminaDeny, swingBufferReady } from '../system
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { BURY_AT, buryStage, tickBury } from '../systems/buryFx.js';
 import { STRIKE_AT, tickStation } from '../systems/stationFx.js';
+import { animateHorse, buildHorseModel, disposeHorseModel, hoofFalls, layReins } from '../world/horseModels.js';
+import { MOUNTS, isMountKind } from '../data/mounts.js';
 
 const R = 0.32;
+/**
+ * In the saddle: the hunter's reach against walls is the horse's chest, the hip joint rides this far above the
+ * saddle's seat, and the top of a stirrup iron's tread is this far above the iron's mark (horseModels.js STIRRUP).
+ */
+const MOUNT_R = 0.55;
+const SEAT_LIFT = 0.075;
+const TREAD_UP = 0.012;
 const TAU = Math.PI * 2;
 
 function angDiff(a, b) {
@@ -170,6 +179,11 @@ export class Player {
     this.faithT = 0;
     this.faithDr = 0;
     this.faithHeal = 0;
+    // The horse ridden (src/data/mounts.js), its model under this.obj, and how much higher the saddle sets the body.
+    this.mountKind = null;
+    this.mountModel = null;
+    this.mountLift = 0;
+    this.rideV = 0;
     this.setHeld('blade');
     this.syncObj();
   }
@@ -349,6 +363,8 @@ export class Player {
   }
 
   showHeld(kind) {
+    // In the saddle both hands are on the reins.
+    if (kind && this.mountKind) kind = null;
     if (this.heldKind === kind) {
       if (!this.sipping) this.syncSheath();
       return;
@@ -386,6 +402,59 @@ export class Player {
       }
     }
     if (!this.sipping) this.syncSheath();
+  }
+
+  /**
+   * Up into the saddle of a mount (src/data/mounts.js), or with null down out of it. Looks only: when a hunter may
+   * ride is Game's call (Game.toggleMount); other hunters on World 1 are put up by their act (hunterAct.js).
+   * `quiet` skips the cloud of dust (a rider just coming into view, a figure being cleared away).
+   */
+  setMount(kind, quiet = false) {
+    kind = isMountKind(kind) ? kind : null;
+    if (kind === this.mountKind) return;
+    const m = this.model;
+    const sp = this.sp;
+    if (this.mountModel) {
+      disposeHorseModel(this.mountModel);
+      this.mountModel = null;
+    }
+    this.mountKind = kind;
+    this.lastHoofPh = null;
+    // The horse is called up and sent off in a cloud of dust.
+    if (!quiet) this.game.fx?.burst?.(this.pos.x, this.pos.y + 0.5, this.pos.z, [0xc9b68e, 0xa8916a, 0xd9c9a0], 16, 2.2, 0.11, 0.6, 1.2, 0.5);
+    if (kind) {
+      const horse = buildHorseModel(kind);
+      horse.root.traverse((o) => {
+        if (o.isMesh) o.castShadow = true;
+      });
+      this.obj.add(horse.root);
+      this.mountModel = horse;
+      // Both hands go to the reins: the weapon goes back on its carry at once, the shield comes down.
+      if (this.stow) this.endStow();
+      this.showHeld(null);
+      this.shielding = false;
+      this.rideV = Math.hypot(this.mv.x, this.mv.z);
+      return;
+    }
+    this.mountLift = 0;
+    this.rideV = 0;
+    // On foot again: the saddle's twist comes out of the legs and feet, the seat's tilt out of the body, and the
+    // joints spring back to standing from where the saddle had them.
+    for (const [leg, knee, ankle, key] of [[m.legL, m.kneeL, m.ankleL, 'L'], [m.legR, m.kneeR, m.ankleR, 'R']]) {
+      const lx = leg.rotation.x;
+      const lz = leg.rotation.z;
+      leg.rotation.set(lx, 0, lz);
+      ankle?.rotation.set(ankle.rotation.x, 0, 0);
+      sp?.get('leg' + key).snap(lx);
+      sp?.get('leg' + key + 'z').snap(lz);
+      sp?.get('k' + key).snap(knee.rotation.x);
+    }
+    this.pivot.position.set(0, 0.55, 0);
+    this.pivot.rotation.set(0, 0, 0);
+    m.hip.position.y = m.hipY;
+    this.torchLight.position.y = 1.6;
+    // A tool or torch comes back to the hand; the weapon stays on its carry until it is wanted.
+    if (this.wantHeld && this.wantHeld !== this.sheathKind) this.showHeld(this.wantHeld);
   }
 
   get facing() {
@@ -820,6 +889,9 @@ export class Player {
       this.cds[k] -= dt;
       if (this.cds[k] <= 0) delete this.cds[k];
     }
+    // A swing, a roll, a cast, gathering, a fall or the shield brings a rider down first (Game.dismount); drinking
+    // from the bag can be done in the saddle.
+    if (this.mountKind && (this.dead || (this.state !== 'idle' && this.state !== 'use') || this.castT > 0 || this.leapArm || this.leapT > 0 || (inp.shieldHeld && !g.uiBlocking))) g.dismount?.();
 
     if (!this.dead) {
       if (this.stamDelay <= 0 && !(this.shielding && this.state === 'idle')) this.stamina = Math.min(this.maxStamina, this.stamina + 34 * dt);
@@ -903,6 +975,7 @@ export class Player {
       case 'use': {
         speed = inputMag * 1.4;
         moveDir.copy(want);
+        if (this.mountKind) speed = this.rideSpeed(want, inputMag, moveDir);
         if (!this.potionDone && this.stateT > 0.3) this.grantDrink();
         if (this.stateT >= this.stateDur) this.setState('idle');
         break;
@@ -930,7 +1003,8 @@ export class Player {
       case 'dead':
         break;
       default: {
-        if (inputMag > 0.05) {
+        if (this.mountKind) speed = this.rideSpeed(want, inputMag, moveDir);
+        else if (inputMag > 0.05) {
           moveDir.copy(want).normalize();
           speed = 4.7 * agi * inputMag * (this.shielding ? 0.5 : 1);
         }
@@ -947,8 +1021,14 @@ export class Player {
 
     const prevAlong = this.vel.x * Math.sin(this.yaw) + this.vel.z * Math.cos(this.yaw);
     const rate = this.state === 'roll' ? 45 : this.state === 'attack' ? 26 : speed > 0 ? 15 : 12;
-    this.mv.x += (moveDir.x * speed - this.mv.x) * Math.min(1, dt * rate);
-    this.mv.z += (moveDir.z * speed - this.mv.z) * Math.min(1, dt * rate);
+    if (this.mountKind) {
+      // A horse gathers pace and pulls up over a second or so, and carries it along its own heading.
+      this.rideV += (speed - this.rideV) * Math.min(1, dt * (speed > this.rideV ? 1.8 : 2.6));
+      this.mv.set(moveDir.x * this.rideV, 0, moveDir.z * this.rideV);
+    } else {
+      this.mv.x += (moveDir.x * speed - this.mv.x) * Math.min(1, dt * rate);
+      this.mv.z += (moveDir.z * speed - this.mv.z) * Math.min(1, dt * rate);
+    }
     this.vel.copy(this.mv).add(this.knock);
     this.knock.multiplyScalar(Math.max(0, 1 - dt * 9));
     this.moveBy(this.vel.x * dt, this.vel.z * dt);
@@ -963,7 +1043,10 @@ export class Player {
 
     if (!this.dead && this.state !== 'roll' && this.state !== 'attack') {
       let target = this.yaw;
-      if (this.state === 'gather') {
+      if (this.mountKind) {
+        // The horse turns to the way wanted, more slowly than a hunter on foot; mouse aim does not swing it about.
+        if (inputMag > 0.1) target = Math.atan2(want.x, want.z);
+      } else if (this.state === 'gather') {
         if (this.gatherReady) target = this.gatherFace;
         else if (speed > 0.2) target = Math.atan2(moveDir.x, moveDir.z);
       } else if (!inp.touch && inp.strafe && !inp.aim?.has) {
@@ -975,13 +1058,13 @@ export class Player {
       } else if (this.shielding || (inp.attackHeld && !inp.touch)) {
         if (this.aimDir) target = Math.atan2(this.aimDir.x, this.aimDir.z);
       } else if (inputMag > 0.1) target = Math.atan2(moveDir.x, moveDir.z);
-      this.yaw += angDiff(this.yaw, target) * Math.min(1, dt * 16);
+      this.yaw += angDiff(this.yaw, target) * Math.min(1, dt * (this.mountKind ? 6 : 16));
     }
     if (dt > 1e-4) this.yawRate += (clamp(angDiff(yawBefore, this.yaw) / dt, -14, 14) - this.yawRate) * Math.min(1, dt * 8);
 
     this.updateGround(dt);
 
-    if (this.state === 'idle' && this.speed > 3.4 && !this.wading) {
+    if (this.state === 'idle' && this.speed > 3.4 && !this.wading && !this.mountKind) {
       this.runAcc = (this.runAcc || 0) + this.speed * dt;
       if (this.runAcc >= 12) {
         this.runAcc -= 12;
@@ -1029,6 +1112,10 @@ export class Player {
     const moving = this.speed > 0.4 && this.state !== 'dead';
     this.moveAmt = lerp(this.moveAmt, moving ? clamp(this.speed / 4.7, 0.3, 1.4) : 0, Math.min(1, dt * 12));
     this.cycle += dt * (this.speed * gaitRate(this.moveAmt) + 0.01);
+    if (this.mountModel) {
+      this.hoofBeats();
+      return;
+    }
     const foot = Math.floor(this.cycle / Math.PI);
     if (foot !== this.footIdx) {
       this.footIdx = foot;
@@ -1051,6 +1138,22 @@ export class Player {
         g.fx.dust(this.pos.x, this.pos.y, this.pos.z, 2, 0.8);
       }
     }
+  }
+
+  /** In the saddle the horse's own stride (posed in poseRider) sets the beat: a knock for each hoof, dust at a run. */
+  hoofBeats() {
+    const h = this.mountModel;
+    const ph = h.phase;
+    const from = this.lastHoofPh ?? ph;
+    this.lastHoofPh = ph;
+    if (this.speed < 0.6 || this.state === 'dead' || !hoofFalls(h, from, ph)) return;
+    const g = this.game;
+    if (this.wading) {
+      g.audio.splash?.();
+      return;
+    }
+    g.audio.hoof?.();
+    if (this.speed > 5) g.fx.dust(this.pos.x - Math.sin(this.yaw) * 0.8, this.pos.y, this.pos.z - Math.cos(this.yaw) * 0.8, 2, 0.9);
   }
 
   /** Draw and sheath, the body pose, the weapon trail, the hurt flush, the blink of a hunter just hit, the torch. */
@@ -1076,15 +1179,28 @@ export class Player {
     this.torchLight.intensity = this.torchOn ? 2.4 + Math.sin(this.game.time * 14) * 0.25 : 0;
   }
 
+  /**
+   * Pace in the saddle for the keys or stick held: the mount's own speed (agility and swiftness help a hunter on
+   * foot only), eased while the horse swings round to a new heading. A horse runs the way it faces: moveDir is set
+   * to that.
+   */
+  rideSpeed(want, inputMag, moveDir) {
+    moveDir.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    if (inputMag <= 0.05) return 0;
+    const off = Math.abs(angDiff(this.yaw, Math.atan2(want.x, want.z)));
+    return (MOUNTS[this.mountKind]?.speed || 0) * inputMag * clamp(1.25 - off * 0.45, 0.35, 1);
+  }
+
   moveBy(dx, dz) {
     const w = this.game.world;
+    const r = this.mountKind ? MOUNT_R : R;
     const tryAxis = (nx, nz) => {
       const pts = [
         [nx, nz],
-        [nx + R, nz],
-        [nx - R, nz],
-        [nx, nz + R],
-        [nx, nz - R],
+        [nx + r, nz],
+        [nx - r, nz],
+        [nx, nz + r],
+        [nx, nz - r],
       ];
       for (const [x, z] of pts) if (!w.canStep(x, z, this.pos.y)) return false;
       return true;
@@ -1096,7 +1212,7 @@ export class Player {
       this.pos.z = nz;
     } else if (tryAxis(nx, this.pos.z)) this.pos.x = nx;
     else if (tryAxis(this.pos.x, nz)) this.pos.z = nz;
-    w.resolve(this.pos, R);
+    w.resolve(this.pos, r);
   }
 
   updateGround(dt) {
@@ -1656,7 +1772,9 @@ export class Player {
   pose(dt) {
     const m = this.model;
     const t = this.game.time;
-    const mv = this.moveAmt;
+    // In the saddle the body is posed as standing at rest, then poseRider seats it and holdReins puts the hands out.
+    const riding = !!this.mountModel;
+    const mv = riding ? 0 : this.moveAmt;
     const run = Math.min(1.1, mv);
     const step = gait(this.cycle, mv);
     const armSwing = step.arm * (0.38 + 0.24 * step.run);
@@ -2552,9 +2670,140 @@ export class Player {
       const flare = strapped ? 0 : Math.min(0.55, Math.max(0, (this.speed || 0) * 0.07)) + (this.state === 'roll' ? 0.3 : 0) + (this.vy > 1 ? 0.2 : 0);
       m.capeG.rotation.x += (flare + Math.sin(t * 2.3) * 0.015 - m.capeG.rotation.x) * Math.min(1, dt * 6);
     }
+    if (riding) this.poseRider(dt);
     this.armRig(dt);
+    if (riding) this.holdReins();
+  }
+
+  /**
+   * The hunter in the saddle. The horse is posed for the pace; the body rides its seat (lifted onto it, pitched and
+   * rolled with the saddle), sits deep at a walk and leans up over the withers at a gallop, and the legs reach down
+   * round the barrel to the stirrup irons.
+   */
+  poseRider(dt) {
+    const m = this.model;
+    const horse = this.mountModel;
+    const sc = horse.scale;
+    const seat = animateHorse(horse, this.game.time, dt, this.speed, { turn: this.yawRate });
+    const p = seat.pitch;
+    const r = seat.roll;
+    // The hip joint SEAT_LIFT above the seat, with the body tilted as the saddle is.
+    const e = SEAT_LIFT - (m.hipY - 0.55);
+    const cr = Math.cos(r);
+    this.pivot.rotation.set(p, 0, r);
+    this.pivot.position.set(-(horse.seatLocal.y * sc + e) * Math.sin(r), seat.y * sc + e * cr * Math.cos(p), seat.z * sc + e * cr * Math.sin(p));
+    this.mountLift = this.pivot.position.y - 0.55;
+    this.torchLight.position.y = 1.6 + this.mountLift;
+    m.hip.position.set(0, m.hipY, 0);
+    m.hip.rotation.set(0, 0, 0);
+    // The back stays level while the horse rocks under it.
+    const pace = clamp(this.speed / 15, 0, 1);
+    const lean = this.sp.step('rideLean', 0.05 + pace * 0.34 - p * 0.8, dt, 7, 0.8);
+    m.upper.rotation.set(lean, 0, -r * 0.6);
+    m.head.rotation.x -= lean * 0.7;
+    this.legToStirrup(m.legL, m.kneeL, m.ankleL, horse);
+    this.legToStirrup(m.legR, m.kneeR, m.ankleR, horse);
+  }
+
+  /** A leg in the saddle: the thigh down and out round the barrel, the knee forward, the foot heel-down in its iron. */
+  legToStirrup(leg, knee, ankle, horse) {
+    const sc = horse.scale;
+    const s = Math.sign(leg.position.x) || 1;
+    const a = Math.abs(knee.position.y);
+    const b = Math.abs(ankle.position.y);
+    const foot = this.footShape || (this.footShape = measureFoot(ankle));
+    const st = horse.stirrups[s > 0 ? 1 : 0];
+    // Where the ankle goes, from the leg's root: the ball of the foot on the tread.
+    const D = RIDE_D.set(
+      (st.x - horse.seat.x) * sc - leg.position.x,
+      (st.y + TREAD_UP - horse.seat.y) * sc - SEAT_LIFT + foot.up - leg.position.y,
+      (st.z - horse.seat.z) * sc - foot.back - leg.position.z,
+    );
+    let d = D.length();
+    const reach = a + b - 0.004;
+    const near = Math.abs(a - b) + 0.02;
+    if (d > reach || d < near) {
+      D.multiplyScalar((d > reach ? reach : near) / d);
+      d = d > reach ? reach : near;
+    }
+    // The knee: on the circle of places a thigh and a shin can meet, the one forward and out round the shoulder.
+    const n = RIDE_N.copy(D).divideScalar(d);
+    const c = (a * a - b * b + d * d) / (2 * d);
+    const rr = Math.sqrt(Math.max(0, a * a - c * c));
+    const pole = RIDE_P.set(s * KNEE_OUT, 0, 1);
+    pole.addScaledVector(n, -pole.dot(n)).normalize();
+    const K = RIDE_K.copy(n).multiplyScalar(c).addScaledVector(pole, rr);
+    const thigh = RIDE_T.copy(K).divideScalar(a);
+    const shin = RIDE_S.copy(D).sub(K).divideScalar(b);
+    const cosk = clamp(thigh.dot(shin), -1, 1);
+    const k = Math.acos(cosk);
+    const sink = Math.sin(k);
+    // The leg's frame: down the thigh, the knee hinging on its x axis so the shin folds back (-z).
+    const ey = RIDE_Y.copy(thigh).negate();
+    const ez = sink > 1e-3 ? RIDE_Z.copy(thigh).multiplyScalar(cosk).sub(shin).divideScalar(sink) : RIDE_Z.copy(pole);
+    const ex = RIDE_X.crossVectors(ey, ez);
+    leg.quaternion.setFromRotationMatrix(RIDE_M.makeBasis(ex, ey, ez));
+    knee.rotation.set(k, 0, 0);
+    // The foot level in the iron, heel down and toe turned out a little.
+    RIDE_Q.copy(leg.quaternion).multiply(knee.quaternion).invert();
+    ankle.quaternion.copy(RIDE_Q).multiply(RIDE_Q2.setFromEuler(RIDE_E.set(-0.18, s * 0.22, 0)));
+  }
+
+  /** Both fists forward over the withers on the reins (the right one comes off them to drink); the reins run to them. */
+  holdReins() {
+    const m = this.model;
+    const lean = this.sp.get('rideLean').x;
+    this.pivot.updateMatrixWorld(true);
+    const hands = this.rideHands || (this.rideHands = [new THREE.Vector3(), new THREE.Vector3()]);
+    const grip = [null, null];
+    for (const [arm, elbow, socket] of [[m.armR, m.elbowR, m.hand], [m.armL, m.elbowL, m.offhand]]) {
+      const s = Math.sign(arm.position.x) || 1;
+      // Reins: the hand on the horse's left (+x) holds the left rein.
+      const i = s > 0 ? 0 : 1;
+      if (this.sipping && arm === m.armR) continue;
+      const t = RIG_V1.set(s * REIN_HAND.x, m.hipY - 0.55 + REIN_HAND.y, REIN_HAND.z + lean * 0.22);
+      this.pivot.localToWorld(t);
+      m.upper.worldToLocal(t).sub(arm.position);
+      solveArm(arm, elbow, socket, t, 1, s);
+      arm.updateMatrixWorld(true);
+      grip[i] = socket.getWorldPosition(hands[i]);
+    }
+    layReins(this.mountModel, grip);
   }
 }
+
+/** The ankle's height above the sole and how far it sits behind the ball of the foot, measured off the model. */
+function measureFoot(ankle) {
+  const box = new THREE.Box3();
+  ankle.updateWorldMatrix(true, true);
+  const inv = RIDE_M.copy(ankle.matrixWorld).invert();
+  const part = new THREE.Box3();
+  ankle.traverse((o) => {
+    if (!o.isMesh || !o.geometry || !o.visible) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    part.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    box.union(part);
+  });
+  if (box.isEmpty()) return { up: 0.12, back: 0.06 };
+  return { up: clamp(-box.min.y, 0.04, 0.2), back: clamp(box.max.z * 0.55, 0, 0.14) };
+}
+
+/** Riding: how far the knees turn out round the horse, and where the fists hold the reins (hip-joint frame). */
+const KNEE_OUT = 0.9;
+const REIN_HAND = { x: 0.1, y: 0.2, z: 0.3 };
+const RIDE_D = new THREE.Vector3();
+const RIDE_N = new THREE.Vector3();
+const RIDE_P = new THREE.Vector3();
+const RIDE_K = new THREE.Vector3();
+const RIDE_T = new THREE.Vector3();
+const RIDE_S = new THREE.Vector3();
+const RIDE_X = new THREE.Vector3();
+const RIDE_Y = new THREE.Vector3();
+const RIDE_Z = new THREE.Vector3();
+const RIDE_M = new THREE.Matrix4();
+const RIDE_Q = new THREE.Quaternion();
+const RIDE_Q2 = new THREE.Quaternion();
+const RIDE_E = new THREE.Euler();
 
 /** Seconds to put a weapon away, the point in that at which it seats, and seconds to draw. */
 const STOW_TIME = 0.85;
