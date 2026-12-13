@@ -1,5 +1,15 @@
 # Development loop progress
 
+### Volcanum armor · design · 2026-12-13 UTC
+
+- The three sets share separate trophy meshes. Keep these in place and distinguish the outfits with silhouettes and color on the underlying body pieces. Match lights, pose, camera and materials across comparison renders. The original HD figures include 118,308, 123,024 and 117,516 triangles respectively.
+- Implemented in 0cae2c68cf57ef8f3bbedaa6d7efe3aa384f0c08. Kept shared trophies, removed the redundant stock metal ornament pass on Cinderscale, and added distinct details to every body slot. Tests for monster armor, trophies and Volcanum passed 15/15. Final HD mesh totals were 125,028 / 111,836 / 120,976 triangles with 42 / 36 / 38 visible meshes, the same mesh counts as before. Net change across the trio was −1,008 triangles.
+- Independent tester on local 328e6f1. The production build and two-client movement, chat and health smoke passed. All 30 focused tests passed. Comparing five armor slots across 60 registered sets showed all 15 Volcanum grids changed and the other 285 unchanged. All nine combinations of Volcanum leggings and boots preserved the original cells of their selected pieces.
+- Six standard rigs and six real HD rigs passed including mixed equipment. Checked 912 HD frames of movement, attack, evade and recovery plus 31 remote frames with finite joint transforms. No live browser playthrough or device performance measurement. A pose-probe retry and a full-suite delay are documented in failures.md.
+- After reviewing recent timing and test setup failures, I suggest moving the server and socket cleanup in world-trees.test.js into a test teardown hook. Verify that the test process exits even if an assertion fails before the final close.
+- Final verification for source 0cae2c6. GitHub Actions run 49074783232, job 150956165443, passed npm test -- --test-force-exit and the production build. Raw logs show 1,949 tests passed, none skipped, cancelled or failed, including the new Volcanum armor check. Local full-suite runs were stopped after output stalled under load. The complete count comes from GitHub.
+- GitHub World 1 verification 49074783261 passed the complete suite without forced exit (1,949 passed) and the production build. PR #595 is for human review. No merge or production deployment.
+
 ## 2026-12-09 UTC — High graphics stays on
 
 - A crashed or refreshed boot no longer drops the preset to Low. The next launch uses the player's saved choice, or High when they have not chosen one.

@@ -1,5 +1,23 @@
 # Verification failures
 
+### 2026-12-13 06:10 UTC · Volcanum armor · review notes
+
+- During the first notes commit, the pre-push check reported “agent-logs/progress.md hash mismatch”. The local assembly inserted entries at the top without removing the drafts at the end. Reassembled both logs from the unchanged source and one copy of the new notes. Verify the blob hashes and additive diff before updating the pull request.
+
+### 2026-12-13 05:54 UTC · Volcanum armor · design iteration 1
+
+- In the first front render the plate visor read as one bright bar. Gold trim sat directly against the hot eye slits. Changed the adjacent row to coal, moved the copper highlight up one row and verified separate eyes in the next matched render and an exposed-cell test.
+- The first HD figures used 142,688 / 126,200 / 140,020 triangles. A part-by-part comparison found extra faces between overlapping shells. Closed gaps behind gauntlet ridges and filled the torso interiors, then measured 125,028 / 111,836 / 120,976 with no additional visible meshes.
+
+### 2026-12-13 06:02 UTC · Volcanum armor · tester iteration 1
+
+- The pose probe reported “AssertionError [ERR_ASSERTION]: 2 !== 1” for the ranger. The bow keeps its nocked arrow as a second held-slot child. The probe now ignores only that arrow and verifies the equipped item ID and a single weapon. All 912 HD frames and 31 remote frames passed without game changes.
+
+### 2026-12-13 06:04 UTC · Volcanum armor · tester iteration 2
+
+- npm test produced no new output for over two minutes after “a purse has no ceiling: gold past the old 1,000,000 limit trades in full”. No error was printed. The cause is unconfirmed. The next file, world-trees.test.js, has timing-sensitive checks and closes its socket only at the end. Its independent run with Node's --test-force-exit passed. Started the remaining files with the same flag to retrieve complete results.
+- 2026-12-13 06:09 UTC, tester iteration 2 outcome. Stopped the original local run after 219 passes and no further output. The separate remainder reached 714 passes before output stopped after “okFetch helper shape matches parseCloudJson”. Neither log printed a test failure. The cause remains unconfirmed. Stopped the redundant local run once GitHub Actions job 150956165443 verified 1,949/1,949 passing on the PR.
+
 ## 2026-12-08 UTC — join queue, iteration 4 (rebase #499)
 
 - Timestamp: 2026-12-08T13:10Z
