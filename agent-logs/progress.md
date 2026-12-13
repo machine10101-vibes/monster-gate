@@ -4307,3 +4307,12 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Cause and fix are in failures.md: the test now uses mock timers instead of a real sleep. No game code changed.
 - Verification: the file passes 3/3 here; mutation check fails as it should; `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
 - Not merged: waiting for the owner.
+
+## 2026-12-13 — Deployed: riding stable and mounts (PR #593)
+- Approval: the owner answered "Yes" to the four steps listed after the stable work (migration, `membership`, Pages publish, `admin`).
+- Step 1, migration `mount_purchases` (supabase/migrations/20261212150000_mount_purchases.sql) applied to project xkytkzspqyqjpjsuscbb with apply_migration. Read back: `account_mounts` exists (0 rows, RLS on, no read for anon/authenticated); `account_mounts_for` returns `[]`; the quote and payment product checks and the term/price check include `mount_horse` ($5) and `mount_alpha` ($15); `activate_membership_payment` contains the mount branch.
+- Step 2, edge function `membership` v28 → v29 (7 files). Read back and byte-compared: all 7 identical to the repo. Boot checks: OPTIONS 204; no key 401 MISSING_CREDENTIALS; publishable key with no sign-in answers 401 "Sign in with your game account first." for `mounts` and for a `mount_horse` quote. (The first deploy call failed on a bundling error because I left two files out of the list; the live function stayed at v28.)
+- Step 3, PR #593 squash-merged as 1baddbf7 after CI passed (test-and-build, verify, verify-xp-persistence). "Build and publish GitHub Pages" and "World 1 production verification" both succeeded on 1baddbf7.
+- Step 4, edge function `admin` v22 → v23 (9 files; only `_shared/subscriptions.js` differed from the live bundle). Read back and byte-compared: all 9 identical to main. Boot checks: OPTIONS 204; no key 401 MISSING_CREDENTIALS; publishable key with no sign-in 401 "Sign in again."; unknown op 400. (Two earlier deploy calls failed on bundling because I left shared modules out of the file list, so nothing changed until the third call.)
+- Not exercised live: a real wallet payment, a real mount purchase or `account_mounts` row, and the guild ledger's mount lines in a browser. The crypto purchase was exercised only against a stubbed DASH `membership` function in a local browser, and the migration against a local Postgres 16.
+- Not fixed: the close button overlaps the title on narrow phones in the stable panel (pre-existing in the shared panel frame).
