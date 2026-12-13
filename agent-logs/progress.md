@@ -4326,3 +4326,16 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Mutation checks: a retired id fails both tests; dropping Lavavein from the vault loader fails the round-trip test.
 - Verification: npm test 1926/1926; cd server && npm test 264/264; npx vite build ok; node server/scripts/smoke.mjs ok.
 - No game code changed; test-only commit. Not merged or published.
+
+## 2026-12-13 — Teleport portals: the tap that opens the list no longer picks a portal; admin spawn map zooms closer
+- Owner report: a teleport portal "automatically asked me to teleport to the last place I selected". Wanted: every click shows a fresh list of attuned portals, then "are you sure?", then Yes teleports.
+- Cause: on touch the use button fires on release (src/engine/input.js), and the browser's click that follows lands on whichever list button now sits under the finger, usually the portal picked last time. So the list jumped straight to the confirm.
+  - Reproduced in Chromium with Pixel 7 touch emulation against the old src/ui/teleport.js: one tap opened the list *and* asked "Are you sure you want to teleport to Oasis Portal?".
+  - With the fix, the same tap leaves the list showing; a second, real tap asks.
+- Fix (src/ui/teleport.js `mountPortalList`): a pointer click counts only after a press started inside the list; keyboard clicks (detail 0) always count. The list was already rebuilt fresh on each opening.
+- The earlier headless-probe finding (a far-away guild master stayed "near") was a probe artifact: the probe never joined its local World 1, so the world hold stopped the game step and nothing refreshed. Not a game bug.
+- Admin spawn map (src/admin/gameMap.js): max zoom 48 → 80, one more ×1.6 step. The hunter's world map is unchanged.
+- Tests: new ghost-tap test in tests/mg-input.test.js (fails on the old code), and a MAX_ZOOM assertion in tests/admin-spawn-precision.test.js.
+- Verification: `npm run build` ok; `npm test` 1952/1952; `node server/scripts/smoke.mjs` ok.
+- Not checked: a real phone; the admin map at zoom 80 in a browser (needs a guild login).
+- Still to do from the same request: the tome bound to one town, set at that town's guild master; the admin dashboard placing portals.
