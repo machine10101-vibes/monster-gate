@@ -4326,6 +4326,13 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Mutation checks: a retired id fails both tests; dropping Lavavein from the vault loader fails the round-trip test.
 - Verification: npm test 1926/1926; cd server && npm test 264/264; npx vite build ok; node server/scripts/smoke.mjs ok.
 - No game code changed; test-only commit. Not merged or published.
+
+### 2026-12-13 · Budge Dragon armor
+- Designed and implemented dragon plate with a vented snout, a leaf-green cowl and hide harness, and a pointed flame hood with a scalloped embroidered hem. Compared matched HD renders against 705ddd05. Body pieces only. No changes to stats, animations or other sets.
+- Final source 20b639d36299c8080e36cb73bad008db4b3e047b (local 68801fa). The plate / leather / cloth HD rigs changed from 111,448 / 109,880 / 117,144 triangles to 102,912 / 101,624 / 112,646. No claim about hardware performance. No deployment. Full suite runs on the review branch through GitHub Actions.
+- Proposal after reviewing the recent failure history. Check connected surfaces after arm rounding as well as before meshing. Test by restoring the outer rim tips and confirming the rounded silhouette check detects the loose pixels seen on the second pass.
+- Independent tester, iteration 4 (68801fa). Production build, two-client smoke and all 9 armor and trophy tests passed. The HD upper arms, forearms and closed fists each form one component per side after rounding. Full HD sets now have 102,912 / 101,624 / 112,646 visible triangles in the player probe. All 285 unrelated slot grids matched the baseline, and all nine combinations of Budge legs and boots matched their expected rows. Six standard and six HD rigs passed the geometry and joint checks. The probe covered 912 local HD and 31 remote animation frames.
+- Suggested regression check from the failure review. Capture each upper-arm voxel grid just before meshing and count face-connected components. Replaying b2f0565 gives three components on each side and 68801fa gives one.
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.
