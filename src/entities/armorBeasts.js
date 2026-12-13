@@ -1,6 +1,6 @@
 import { hash3, jitter, shade, mix } from '../engine/voxel.js';
 import { BUDGE } from '../data/budge.js';
-import { DARK } from '../data/darksycle.js';
+import { duskSignature, duskhide, gloomweave } from './armorDark.js';
 import { volcanumSignature, ashhide, magmaweave } from './armorVolcanum.js';
 import { VOLC } from '../data/volcanum.js';
 import { GRAND } from './armorGrandiose.js';
@@ -19,8 +19,8 @@ import { grimArmor, GRIM_COVER } from './armorGrimthresh.js';
  *
  *   Budgefang   dragonhide ranger with ear frills and belly scutes; wing-silk mage with
  *               swept membrane hood and mantle wings
- *   Dusk        masked shadow stalker in cross-strapped wraps; gloom sorcerer with a tall
- *               leaning cowl, void face and tattered hem
+ *   Dusk        indigo dragon plate, a finned ranger in laced hide and a moon-clasped
+ *               mage with a pointed cowl and embroidered hem (armorDark.js)
  *   Volcanum    forge-walker in cracked, ember-seamed hide with an obsidian crest; magma
  *               sage with a burning crown and floating crystal shards
  *   Yeti        trapper buried in a shaggy eared hood and mantle; frost mystic with a fur
@@ -316,139 +316,6 @@ function budgeCloth() {
         // Curled toes.
         for (let k = 0; k < 4; k++) set(6, 1 + k, 13 + (k < 2 ? k : 1), J(0xf6e6a0, k, 0, 0, 858));
         set(6, 5, 13, ember, true);
-      }
-    },
-  };
-}
-
-/* ============================== Dusk ============================== */
-
-function darkLeather() {
-  const wrap = (x, y, z) => J(((x + (y >> 1)) & 3) === 0 ? 0x251f48 : 0x3b3268, x, y, z, 901, 0.05);
-  const band = (x, y, z) => J(0x1d1736, x, y, z, 902, 0.04);
-  const rune = DARK.glow || 0xff4fb8;
-  return {
-    paintHelm(H, rowY) {
-      const set = (x, y, z, c, g) => H.set(x, y, z, c, g);
-      capShell(set, rowY, (x, y, z, up) => (up && (y + z) % 4 === 0 ? band(x, y, z) : wrap(x, y, z)), { crown: 2.4, low: 2 });
-      // A cloth mask over the mouth and nose, tied at the back with trailing tails.
-      for (let y = rowY(3); y <= rowY(7); y++) for (let x = 4; x <= 15; x++) set(x, y, 16, y === rowY(7) ? band(x, y, 16) : wrap(x, y, 16));
-      for (let k = 0; k < 6; k++) set(9 + (k & 1), rowY(6) - k, 2, band(k, 0, 0)), set(11 - (k & 1), rowY(6) - k - 1, 2, J(0x372d62, k, 1, 0, 903));
-      // Swept violet fin on each temple and a glowing slit across the eyes.
-      for (const s of [-1, 1]) sweep(set, s < 0 ? 3 : 16, rowY(9), 13, 9, [s * 0.2, 0.55, -0.95], (k) => (k < 3 ? 3 : k < 6 ? 2 : 1), (k, a) => J(a ? DARK.bladeDark : DARK.blade, k, a, s, 904, 0.03));
-      for (const x of [5, 14]) set(x, rowY(9), 16, rune, true);
-    },
-    paintChest(T, ty) {
-      const set = (x, y, z, c, g) => T.set(x, ty(y), z, c, g);
-      bodyShell(set, 5, 18, wrap);
-      // Crossed straps front and back with glowing rune studs where they meet.
-      for (let k = 0; k <= 12; k++)
-        for (const x of [6 + k, 19 - k]) {
-          set(x, 6 + k, 15, band(x, k, 15));
-          set(x, 6 + k, 3, band(x, k, 3));
-        }
-      for (const [x, y] of [[12, 12], [13, 12], [12, 13], [13, 13]]) set(x, y, 16, rune, true);
-      // High wrapped collar.
-      for (let x = 7; x <= 18; x++) for (const y of [19, 20]) set(x, y, 14, wrap(x, y, 14)), set(x, y, 5, wrap(x, y, 5));
-      shoulderTop(set, 19, band, 6);
-      // Twin daggers sheathed across the back.
-      for (const s of [-1, 1]) for (let k = 0; k < 10; k++) {
-        const x = 12 + s * (k * 0.5 - 2);
-        set(Math.round(x), 8 + k, 2, k > 6 ? J(0xd8d3ee, k, s, 0, 905) : J(0x14102a, k, s, 0, 906));
-      }
-      // Wrapped sash tails at the hip.
-      for (let y = -6; y <= 5; y++) set(18, y, 14, band(18, y, 14)), set(17, y - 1, 14, wrap(17, y, 14));
-    },
-    paintArm(A, set) {
-      // Spiral wraps up the forearm, a talon bone along the outside.
-      limb(set, 5, 16, (x, y, z) => ((x + z + y * 2) % 6 < 2 ? band(x, y, z) : wrap(x, y, z)));
-      box(set, 3, 3, 3, 10, 5, 11, wrap);
-      hornCurve(set, [11.5, 8, 6.5], [13, 11, 6.5], [12.5, 15, 6.5], 1.1, (t) => (t > 0.6 ? DARK.edge : DARK.blade), 6);
-      // A small curved guard on the shoulder rather than a pauldron.
-      box(set, 2, 21, 2, 11, 24, 12, (x, y, z) => (y === 23 ? band(x, y, z) : wrap(x, y, z)));
-      sweep(set, 11, 24, 4, 6, [0.25, 0.5, 0.9], 2, (k, a) => J(a ? DARK.bladeDark : DARK.blade, k, a, 0, 907));
-      set(6, 12, 12, rune, true);
-    },
-    paintLeg(set, flags) {
-      if (flags.legs) {
-        limb(set, 12, 24, (x, y, z) => (y === 12 || y === 23 ? band(x, y, z) : wrap(x, y, z)));
-        limb(set, 13, 17, (x, y, z) => ((x + z) % 3 === 0 ? band(x, y, z) : null), 1, 12, 1, 12);
-      }
-      if (flags.boots) {
-        // Split-toe wraps bound up the shin.
-        limb(set, 2, 11, (x, y, z) => ((x + z + y * 2) % 6 < 2 ? band(x, y, z) : wrap(x, y, z)));
-        box(set, 2, 0, 3, 11, 2, 13, (x, y, z) => (x === 5 && z > 9 ? null : band(x, y, z)));
-        set(10, 1, 8, rune, true);
-      }
-    },
-  };
-}
-
-function darkCloth() {
-  const robe = (x, y, z) => J(((x + y + (z >> 1)) & 3) === 0 ? 0x33296a : 0x4a3a9c, x, y, z, 951, 0.04);
-  const deep = (x, y, z) => J(0x1a1430, x, y, z, 952, 0.04);
-  const trim = (x, y, z) => J(0x8a7ad0, x, y, z, 953, 0.04);
-  const glow = DARK.glow || 0xff4fb8;
-  const glowHi = DARK.glowHi || 0xffb0e0;
-  return {
-    paintHelm(H, rowY) {
-      const set = (x, y, z, c, g) => H.set(x, y, z, c, g);
-      hoodShell(set, rowY, (x, y, z) => robe(x, y, z), { crown: 3 });
-      // The face is lost in shadow: a dark void with two eyes burning in it.
-      for (let y = rowY(3); y < rowY(10); y++) for (let x = 5; x <= 14; x++) set(x, y, 15, deep(x, y, 15));
-      for (const x of [7, 12]) set(x, rowY(7), 16, glowHi, true), set(x + (x < 10 ? 1 : -1), rowY(7), 16, glow, true);
-      // A tall cowl tip that leans forward over the brow.
-      for (let k = 0; k < 9; k++) {
-        const w = k < 3 ? 3 : k < 6 ? 2 : 1;
-        box(set, 9 - (w >> 1), rowY(15) + k, 9 + Math.round(k * 0.7), 9 - (w >> 1) + w, rowY(15) + k + 1, 9 + Math.round(k * 0.7) + w, (x, y, z) => robe(x, y, z));
-      }
-      // A floating crescent above the brow.
-      for (let a = 0; a < 9; a++) {
-        const ang = Math.PI * (0.15 + a * 0.09);
-        set(Math.round(9.5 + Math.cos(ang) * 3), rowY(13) + Math.round(Math.sin(ang) * 2), 18, a === 4 ? glowHi : glow, true);
-      }
-    },
-    paintChest(T, ty) {
-      const set = (x, y, z, c, g) => T.set(x, ty(y), z, c, g);
-      bodyShell(set, 5, 18, robe);
-      // A long robe with a torn, uneven hem.
-      skirt(set, 4, -11, (x, y, z) => {
-        const tear = -11 + Math.floor(hash3(x, 0, z, 954) * 4);
-        if (y < tear) return null;
-        return y === tear ? deep(x, y, z) : robe(x, y, z);
-      }, 0.22);
-      // Spiked collar of dusk plates.
-      shoulderTop(set, 19, deep);
-      for (let x = 6; x <= 19; x += 2) {
-        set(x, 20, 14, trim(x, 20, 14));
-        set(x, 21, 14, J(DARK.blade, x, 21, 14, 955));
-      }
-      // The gloom core and its rays.
-      for (let y = 10; y <= 15; y++) for (let x = 10; x <= 15; x++) {
-        const d = Math.abs(x - 12.5) + Math.abs(y - 12.5);
-        if (d < 1.6) set(x, y, 16, glowHi, true);
-        else if (d < 3.1) set(x, y, 15, glow, true);
-      }
-      for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let k = 3; k < 6; k++) set(Math.round(12.5 + dx * k), Math.round(12.5 + dy * k), 15, trim(k, dx, dy));
-      for (let x = 6; x <= 19; x += 3) set(x, -8, 15, glow, true);
-    },
-    paintArm(A, set) {
-      limb(set, 10, 21, robe, 3, 10, 3, 10);
-      // Ragged sleeves hanging past the hand.
-      box(set, 1, 3, 1, 12, 11, 12, (x, y, z) => {
-        const tear = 3 + Math.floor(hash3(x, 0, z, 956) * 4);
-        if (y < tear) return null;
-        if (x > 1 && x < 11 && z > 1 && z < 11 && y < 9) return null;
-        return y === tear ? deep(x, y, z) : robe(x, y, z);
-      });
-      box(set, 2, 21, 2, 11, 24, 12, (x, y, z) => (y === 23 ? trim(x, y, z) : robe(x, y, z)));
-      set(11, 22, 6, glow, true);
-    },
-    paintLeg(set, flags) {
-      if (flags.legs) limb(set, 12, 23, robe);
-      if (flags.boots) {
-        box(set, 2, 0, 3, 11, 5, 12, (x, y, z) => (y === 4 ? trim(x, y, z) : deep(x, y, z)));
-        set(6, 2, 12, glow, true);
       }
     },
   };
@@ -838,7 +705,7 @@ function rexPlate() {
 
 /**
  * Silhouettes laid over the four dragon and yeti plate sets so each reads apart from the
- * others at a glance: a dragon snout and wing fins, a tattered dusk cape, a burning
+ * others at a glance: a dragon snout and wing fins, a divided dusk mantle, a burning
  * crystal crown and vent pauldrons, a fur mane and collar.
  */
 export const PLATE_SIGNATURES = {
@@ -866,25 +733,7 @@ export const PLATE_SIGNATURES = {
     },
     leg() {},
   },
-  darksyceset: {
-    helm(H, rowY) {
-      const set = (x, y, z, c, g) => H.set(x, y, z, c, g);
-      // Scythe mandibles curling forward from the cheek guards around the jaw.
-      for (const sd of [-1, 1]) hornCurve(set, [sd < 0 ? 3 : 16, rowY(6), 12], [sd < 0 ? 1 : 18, rowY(3), 16], [sd < 0 ? 5 : 14, rowY(2), 19], 1.2, (t) => (t > 0.7 ? DARK.edge : t > 0.3 ? DARK.blade : DARK.bladeDark), 10);
-    },
-    chest(T, ty) {
-      const set = (x, y, z, c, g) => T.set(x, ty(y), z, c, g);
-      // A long tattered cape of dusk membrane down the back.
-      for (let y = -12; y <= 19; y++)
-        for (let x = 5; x <= 20; x++) {
-          const tear = -12 + Math.floor(hash3(x, 0, 0, 63) * 5);
-          if (y < tear) continue;
-          set(x, y, 1, J(y === tear ? DARK.glow || 0xff4fb8 : ((x + y) & 3) === 0 ? DARK.scaleLo : DARK.belly, x, y, 1, 64), y === tear);
-        }
-    },
-    arm() {},
-    leg() {},
-  },
+  darksyceset: duskSignature,
   volcanumset: volcanumSignature,
   yetiset: {
     helm(H, rowY) {
@@ -1049,8 +898,8 @@ function grandCloth() {
 const BEAST_BUILD = {
   budgeleather: budgeLeather,
   budgecloth: budgeCloth,
-  darkleather: darkLeather,
-  darkcloth: darkCloth,
+  darkleather: () => duskhide({ capShell }),
+  darkcloth: () => gloomweave({ hoodShell }),
   volcanumleather: () => ashhide({ capShell }),
   volcanumcloth: () => magmaweave({ hoodShell }),
   grandioseleather: grandLeather,
@@ -1086,8 +935,6 @@ const guardModel = (M) => ({ set: skipNull((x, y, z, c, g) => M.set(x, y, z, c, 
 const COVER = {
   budgeleather: { skin: (x, y, z) => budgeScale(x, y, z, 90), belt: (x, y, z, b) => (b ? J(BUDGE.claw, x, y, z, 91) : J(0x6b4a2a, x, y, z, 92)) },
   budgecloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x1f8a4c : 0x2fae62, x, y, z, 93), belt: (x, y, z, b) => (b ? J(BUDGE.ember || 0xff8a2a, x, y, z, 94) : J(y % 2 ? 0xe6d27a : 0xc9ab4c, x, y, z, 95)) },
-  darkleather: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x251f48 : 0x3b3268, x, y, z, 96), belt: (x, y, z, b) => (b ? DARK.glow || 0xff4fb8 : J(0x1d1736, x, y, z, 97)) },
-  darkcloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x33296a : 0x4a3a9c, x, y, z, 98), belt: (x, y, z, b) => (b ? J(DARK.blade, x, y, z, 99) : J(0x1a1430, x, y, z, 100)) },
   volcanumleather: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x161214 : 0x2a2428, x, y, z, 101), belt: (x, y, z, b) => (b ? VOLC.glow || 0xff6a12 : J(0x3a2014, x, y, z, 102)) },
   volcanumcloth: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x241448 : 0x3a2068, x, y, z, 103), belt: (x, y, z, b) => (b ? VOLC.glowHi || 0xffe08a : J(0x6a3820, x, y, z, 104)) },
   grandioseleather: { skin: (x, y, z) => J(((x + y) & 3) === 0 ? 0x0a0e18 : 0x141c2a, x, y, z, 1260), belt: (x, y, z, b) => (b ? GRAND.pearl : J(0x0c3a4a, x, y, z, 1261)) },

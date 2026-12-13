@@ -1,6 +1,5 @@
 import { hash3, jitter, shade } from '../engine/voxel.js';
 import { BUDGE } from '../data/budge.js';
-import { DARK } from '../data/darksycle.js';
 import { GRAND } from './armorGrandiose.js';
 import { YETI } from '../data/yeti.js';
 import { SOFT_PALETTES } from './armorSoft.js';
@@ -12,7 +11,6 @@ const METAL = {
   ...Object.fromEntries(METALS.map((m) => [m.setId, m.detailPal])),
   budgeset: { a: BUDGE.horn, b: BUDGE.hornDark, g: BUDGE.belly, gd: BUDGE.bellyDark, glow: null, hot: BUDGE.vein, edge: BUDGE.claw, base: BUDGE.scale },
   yetiset: { a: YETI.iceHi, b: YETI.ice, g: YETI.leather, gd: YETI.leatherLo, glow: YETI.glow, hot: YETI.glowHi, edge: YETI.furWhite, base: 0x95b6d3 },
-  darksyceset: { a: DARK.blade, b: DARK.bladeDark, g: DARK.trim, gd: DARK.bladeDark, glow: DARK.glow, hot: DARK.glowHi, edge: DARK.edge, base: DARK.scale },
   grandioseset: { a: GRAND.scaleHi, b: GRAND.scale, g: GRAND.trim, gd: GRAND.bellyDark, glow: GRAND.glow, hot: GRAND.pearl, edge: GRAND.edge, base: GRAND.scale },
 };
 
