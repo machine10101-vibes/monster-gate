@@ -1,5 +1,15 @@
 # Development loop progress
 
+### Volcanum armor · design · 2026-12-13 UTC
+
+- The three sets share separate trophy meshes. Keep these in place and distinguish the outfits with silhouettes and color on the underlying body pieces. Match lights, pose, camera and materials across comparison renders. The original HD figures include 118,308, 123,024 and 117,516 triangles respectively.
+- Implemented in 0cae2c68cf57ef8f3bbedaa6d7efe3aa384f0c08. Kept shared trophies, removed the redundant stock metal ornament pass on Cinderscale, and added distinct details to every body slot. Tests for monster armor, trophies and Volcanum passed 15/15. Final HD mesh totals were 125,028 / 111,836 / 120,976 triangles with 42 / 36 / 38 visible meshes, the same mesh counts as before. Net change across the trio was −1,008 triangles.
+- Independent tester on local 328e6f1. The production build and two-client movement, chat and health smoke passed. All 30 focused tests passed. Comparing five armor slots across 60 registered sets showed all 15 Volcanum grids changed and the other 285 unchanged. All nine combinations of Volcanum leggings and boots preserved the original cells of their selected pieces.
+- Six standard rigs and six real HD rigs passed including mixed equipment. Checked 912 HD frames of movement, attack, evade and recovery plus 31 remote frames with finite joint transforms. No live browser playthrough or device performance measurement. A pose-probe retry and a full-suite delay are documented in failures.md.
+- After reviewing recent timing and test setup failures, I suggest moving the server and socket cleanup in world-trees.test.js into a test teardown hook. Verify that the test process exits even if an assertion fails before the final close.
+- Final verification for source 0cae2c6. GitHub Actions run 49074783232, job 150956165443, passed npm test -- --test-force-exit and the production build. Raw logs show 1,949 tests passed, none skipped, cancelled or failed, including the new Volcanum armor check. Local full-suite runs were stopped after output stalled under load. The complete count comes from GitHub.
+- GitHub World 1 verification 49074783261 passed the complete suite without forced exit (1,949 passed) and the production build. PR #595 is for human review. No merge or production deployment.
+
 ## 2026-12-09 UTC — High graphics stays on
 
 - A crashed or refreshed boot no longer drops the preset to Low. The next launch uses the player's saved choice, or High when they have not chosen one.
@@ -4147,6 +4157,27 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - Not exercised live: a real referred sign-up and a real payout record (needs real accounts; production has 0 referrals).
   - No migration and no World 1 deploy were needed.
 
+## 2026-12-12 — Riding stable, stable master and mounts (Gilantre)
+- Task: stable and stable master in Gilantre where players level 50+ buy a mount; a horse, and an alpha mount with twice the speed, better armour and a bigger body; walk-in like the smithy with the stable master inside; then 50,000 / 200,000 gold, or $5 / $15 in crypto "the same way as an extra character slot".
+- Branch: `claude/stable-mounts-1797069831` from main cf4466af. Status: committed and pushed to that branch only (see git log for the commit). No PR. NOT deployed. The migration is NOT applied. The edge function is NOT deployed. Pages is NOT published. These need owner approval.
+- What was built:
+  - Walk-in riding stable outside Gilantre's east gate at (493,156): aisle, stalls, office, paddock; the roof lifts off inside like the smithy; stable master Garrow Halden stands inside (NPC at about 499.1, 158.2). The Ranger pet stable (Sela Thornwick) stays.
+  - Bay Riding Horse: level 50, 50,000 gold or $5, 7.5 m/s. Alpha Warhorse: 1.12× scale, steel barding, level 99, 200,000 gold or $15, 15 m/s (twice the horse). Speeds are fixed and under the server's SPEED_MAX of 16.
+  - Rider and mount are seen by other World 1 players (gait, mount and dismount).
+  - Mount key Y, plus a touch horseshoe button (#tb-mount). Riders get down at walk-in halls; mounting inside is refused; attack, roll, cast, gather, shield, stagger or death dismounts. Every character enters the world on foot.
+  - Crypto: Garrow's panel has "Pay $N in crypto" beside the gold button. It opens the existing pay window (KLV, CRO, SOL, DASH) with mount wording; no code or referral boxes (one-time buy like a slot); the 5% referral reward applies as for slots. A paid mount belongs to the account (`account_mounts`) and is given to every hunter on it when they enter the world; riding needs the mount's level. Guests and signed-out players can only pay gold. Quotes for `mount_horse` ($5) and `mount_alpha` ($15) are checked server-side; an account that already owns the mount is refused (409). Mount payments are listed in the admin sales ledger as "Mount · …" and do not count as a Gate Pass or paying member.
+- Decisions to report: level 100 is unreachable (the cap is 99), so the alpha needs 99; "twice" means twice the horse. The crypto purchase keeps the level gate (50, 99).
+- Persistence / database (needs approval, not applied): the hunt save gains an additive `mounts` field (`server/persistence/schema.js` normalisation, no DB migration). `supabase/migrations/20261212150000_mount_purchases.sql` extends the product checks, rewrites the term/price check ($5 horse, $15 alpha, duration 0), adds table `account_mounts` (RLS on, service role only) and `account_mounts_for(uuid)`, and replaces `activate_membership_payment`. Deploy order if approved: migration, then the `membership` edge function, then the Pages publish (same as the slot flow), then `admin`. The `admin` function imports `_shared/subscriptions.js`, which changed, so it must be redeployed after Pages (an old admin would not know the mount products and could count a mount payment as a Gate Pass).
+- Quest spots moved because they sat inside the stable site: Elara's oak (506,156) → (507,149.6); Lyra's reed (486,156) → (475,153).
+- Known, not fixed: the panel's close button covers the panel title on narrow phones — pre-existing on the other panels too.
+- Verification (final tree):
+  - `npm test` 1936/1936 (mounts tests: 22). `npm run build` ok (INEFFECTIVE_DYNAMIC_IMPORT warnings are pre-existing). `npm run test:persistence` 62/62. `node server/scripts/smoke.mjs` ok. `git diff --check` clean.
+  - Browser, core loop (move, attack, roll, quest step via Mira, quest panel, ride, dismount, attack and roll from the saddle): pass, no page errors.
+  - Browser, two clients on World 1: the watcher sees the rider mount, gait and dismount.
+  - Browser, crypto purchase against a STUBBED membership function with DASH: panel shows both prices and buttons, guest is told to sign in, pay window shows mount text and no code box, quote request is `mount_horse`, a found payment gives the mount with gold unchanged (777 → 777), the panel repaints, account sync gives the second hunter both mounts, a level-10 hunter is refused ("You need level 50 to ride the Bay Riding Horse.") and level 60 rides. The same run at phone size (844×390) gave the same results; the panel and the pay window fit and scroll like the other panels.
+  - Local Postgres 16 with all migrations: new migration applies and re-applies; $5 / $15 accepted, wrong prices and terms rejected, reuse, underpay and another account's quote rejected, a mount payment makes no membership or slot, referral reward 5% correct ($0.75 pending for the alpha), `authenticated` role cannot read `account_mounts`. `deno check` on the membership function: the same 5 pre-existing errors as main, none new.
+- Not checked: real KLV, CRO, SOL or DASH wallets and a live payment; the live Supabase project (nothing applied); the admin page in a browser (covered by a unit check of the sales summary).
+
 ### Shipped: Hunter pet visuals (PR #575)
 - Before merging, main (4 new skill-effect commits) was merged into the branch. Only the agent logs conflicted (both sides added entries; both kept). Re-verified on the merged tree: npm test 1882/1882, server 262/262, vite build ok, smoke ok, and in the browser all three pets still fight.
 - PR #575 CI: test-and-build and verify both passed. Merged by the owner as b393b070.
@@ -4276,6 +4307,25 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
 - Cause and fix are in failures.md: the test now uses mock timers instead of a real sleep. No game code changed.
 - Verification: the file passes 3/3 here; mutation check fails as it should; `npm test` 1924/1924; `npm run build` ok; `node server/scripts/smoke.mjs` ok.
 - Not merged: waiting for the owner.
+
+## 2026-12-13 — Missing Volcanum's Greatsword on Machine; inventory and vault display audit
+- Owner report: the character Machine "had the volcanums greatsword", and it is not in the inventory or the vault.
+- Checked live data (read-only SQL on Supabase; nothing changed):
+  - Account save (`hunter_accounts` roster) and all 506 account checkpoints for this account (26 Nov to 12 Dec): `volcgreatsword` never appears. No checkpoint of any player has it.
+  - World 1 reward ledger (`world_reward_claims`) for Machine: Volcanum dropped `volcanumwing` and `volcanumheart` on 2 Dec at 07:58 (the admin had set both drop rates to 1 for testing, `stat_override_log` 14–20). Both have been in every save since. No `volcgreatsword` claim.
+  - The greatsword is smithed (Spirehorn 4, Cinderscale 4, Lavavein 1, Hearthcore 1). Machine has held Hearthcore 1 since 2 Dec without it ever dropping, so it was never crafted.
+  - Market listings and admin edits: none for this item.
+  - Machine's volcanic gear now: Volcanum Wing (worn, two-handed, enchanted with Sharpness), Spire Lance / `volcspear` (hotbar), Volcanum bow (vault), full Cinderscale armour (worn).
+  - Likely explanation: a `?debug=1` session. `grantDebugUnlock` gives every catalog item, the greatsword included, for that session only and never saves it ("Tester session. The hunter save is not written."). Or the owner means the Volcanum Wing.
+  - The World 1 `characters` row is behind the account save (28 vs 49 gear, empty vault). That is expected: the client merges its owned gear into the account save on join and never removes any (`syncServerRewardState`). It is not what the bag shows.
+- Display audit:
+  - Every item id held in any live save resolves in the catalog (gear, goods, parts). `knife` is the starter carving knife, kept with the tools on purpose.
+  - Browser (dev server, debug session, nothing written): loaded a copy of Machine's exact save, opened the bag and the vault, and compared what they show with the save. All 49 gear pieces show (bag, worn, vault or Tools), and all 92 vault item kinds show with full counts.
+- Found risk: loading silently drops an unknown id (`storageEntry`, `normalizeGoods`, `normalizeMaterials`), and the next save deletes it for good. Nothing live is affected today.
+  - Added tests/live-item-ids.test.js (2 tests): every id held in a live save must keep resolving, and a save holding all of them keeps every item through load → save → load.
+  - Mutation checks: a retired id fails both tests; dropping Lavavein from the vault loader fails the round-trip test.
+- Verification: npm test 1926/1926; cd server && npm test 264/264; npx vite build ok; node server/scripts/smoke.mjs ok.
+- No game code changed; test-only commit. Not merged or published.
 ## 2026-12-12 — One leveling pace for every skill
 - Request: "make sure the leveling of skills seems right and are equally challenging to level as well as incrementally increasing leveling difficulty". Branch `claude/project-thread-a65ovn`.
 - Audit: new `tools/progression-audit.mjs` costs every skill from the game's data (XP awards, action times, chances, node respawns, unlocks). Before: hours of efficient play to 99 ranged from 28 h (Fishing) and 42 h (Woodcutting) to 940 h (Smithing), 1,000 h (Agility) and 6,600 h (Spirit). Agility, Stamina and Spirit paid flat XP, so later levels took ~10% longer each, forever; Smithing and Fletching paid no more for high bars than for iron.

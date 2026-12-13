@@ -7,6 +7,7 @@ import { DARK } from '../data/darksycle.js';
 import { REAL, carryArmor, carryChest, quiverStrap, realArm, realLeg, realTorso } from './hunterReal.js';
 import { quiverLook } from './quivers.js';
 import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
+import { greedyMesh } from './greedyMesh.js';
 import { CELL, sculptHead } from './hunterHead.js';
 import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist, sculptOpenHand } from './hunterForm.js';
 import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildTrophies, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
@@ -125,6 +126,8 @@ const GEAR_HD_LIMIT = 20000;
  * double its sculpted resolution, with rounded edges and the fine detail pass.
  */
 export function meshGear(r, mat, size = r.size) {
+  // Dense, opaque lava channels can share faces and hide the solid geometry underneath.
+  const mesh = r.greedy ? greedyMesh : meshFrom;
   let seed = 0;
   let solid = 0;
   for (let i = 0; i < r.M.data.length; i++) {
@@ -133,9 +136,9 @@ export function meshGear(r, mat, size = r.size) {
     if (i % 97 === 0) seed = (seed * 31 + (r.M.data[i] & 0xffff)) | 0;
   }
   // The very largest sculpts are already dense with fine parts; doubling them costs more than it shows.
-  if (solid > GEAR_HD_LIMIT) return meshFrom(r.M, r.ox, r.oy, r.oz, mat, size);
+  if (solid > GEAR_HD_LIMIT) return mesh(r.M, r.ox, r.oy, r.oz, mat, size);
   const R = gearDetail(refine(r.M), { seed: seed & 1023 });
-  return meshFrom(R, r.ox * 2, r.oy * 2, r.oz * 2, mat, size / 2);
+  return mesh(R, r.ox * 2, r.oy * 2, r.oz * 2, mat, size / 2);
 }
 
 export function meshFrom(model, ox, oy, oz, mat, size = S) {

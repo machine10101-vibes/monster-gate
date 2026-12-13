@@ -4,6 +4,7 @@ import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById, isTo
 import { CLASSES, SKILLS, TIER_POINTS, attrDef, weaponDef } from '../data/skills.js';
 import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, talentSpent, tierOpen } from '../data/talents.js';
 import { PETS, normalizePets } from '../data/pets.js';
+import { MOUNTS, MOUNT_ORDER, mountBlock, normalizeMounts, isMountKind } from '../data/mounts.js';
 import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
@@ -137,6 +138,7 @@ export class Progress {
     this.data = { ...blank(), ...(raw || {}) };
     this.data.skills = normalizeSkillState(this.data.skills);
     this.data.pets = normalizePets(this.data.pets);
+    this.data.mounts = normalizeMounts(this.data.mounts);
     this.data.xp = normalizeXp(this.data.xp);
     this.data.goods = normalizeGoods(this.data.goods);
     this.data.materials = normalizeMaterials(this.data.materials);
@@ -743,6 +745,60 @@ export class Progress {
 
   get activePet() {
     return this.classId === 'ranger' ? this.pets.active : null;
+  }
+
+  /* ------------------------------- mounts ------------------------------- */
+  get mounts() {
+    return this.data.mounts || normalizeMounts(null);
+  }
+
+  ownsMount(id) {
+    return this.mounts.owned.includes(id);
+  }
+
+  /** Why the riding stable cannot sell this mount yet, or null when it can. `crypto`: paid in dollars, not gold. */
+  buyMountBlock(id, { crypto = false } = {}) {
+    return mountBlock(id, { level: this.hunterLevel || 1, gold: this.gold, owned: this.mounts.owned, crypto });
+  }
+
+  /**
+   * Mounts the account paid for in crypto belong to every hunter on it. Adds the kinds this hunter does not have
+   * (no gold, no level check: the payment is on the server's record) and, when `activate` is one of them, makes
+   * that one the ride. True when anything was added.
+   */
+  claimMounts(ids, activate = null) {
+    const have = this.mounts;
+    const added = (Array.isArray(ids) ? ids : []).filter((id, i, all) => isMountKind(id) && !have.owned.includes(id) && all.indexOf(id) === i);
+    if (!added.length) return false;
+    const owned = [...have.owned, ...added];
+    // Without a choice, keep the mount already ridden; else the best one this hunter's level lets them ride.
+    const rideable = [...MOUNT_ORDER].reverse().find((id) => owned.includes(id) && (this.hunterLevel || 1) >= MOUNTS[id].level);
+    const active = added.includes(activate) ? activate : have.active || rideable || null;
+    this.data.mounts = normalizeMounts({ owned, active });
+    this.save();
+    return true;
+  }
+
+  buyMount(id) {
+    if (this.buyMountBlock(id)) return false;
+    this.data.gold = this.gold - MOUNTS[id].gold;
+    this.onSpend?.('gold', 'gold', MOUNTS[id].gold);
+    this.data.mounts = normalizeMounts({ owned: [...this.mounts.owned, id], active: id });
+    this.save();
+    this.act('mount', 1, id);
+    return true;
+  }
+
+  setActiveMount(id) {
+    if (!this.ownsMount(id)) return false;
+    this.data.mounts = normalizeMounts({ ...this.mounts, active: id });
+    this.save();
+    return true;
+  }
+
+  /** The mount the ride key calls, or null with none bought. */
+  get activeMount() {
+    return this.mounts.active;
   }
 
   /* ------------------------------- enchanting ------------------------------- */

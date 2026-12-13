@@ -12,6 +12,7 @@ import { WATER_Y } from '../world/terrain.js';
 import { cleanWornEnchants, wornEnchantDefs } from '../net/hunterFx.js';
 import { hunterVoice } from '../net/hunterSound.js';
 import { weaponFamily } from './weaponCombat.js';
+import { horseKind, horseReady } from '../world/horseModels.js';
 
 /*
  * Another hunter on World 1. The figure is a real Player, drawn by the very methods that draw the local hunter
@@ -322,6 +323,29 @@ export class RemoteHunter {
     if (hk !== b.heldKind) b.showHeld(hk);
   }
 
+  /**
+   * Their horse, from their act. A kind of horse not yet built here is built when the browser is idle and the
+   * rider is put up on it then, so another hunter riding into view never stalls this screen.
+   */
+  mount(kind) {
+    const b = this.body;
+    kind = kind || null;
+    if (kind === b.mountKind) return;
+    if (kind && !horseReady(kind)) {
+      if (this.horseWait !== kind) {
+        this.horseWait = kind;
+        const build = () => {
+          horseKind(kind);
+          this.horseWait = null;
+        };
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(build, { timeout: 1500 });
+        else setTimeout(build, 50);
+      }
+      return;
+    }
+    b.setMount(kind, this.clock < 0.5);
+  }
+
   /** Without an act (an older world server): the anim number alone. */
   fallbackAct() {
     const s = ANIM_STATE[this.anim] || 'idle';
@@ -356,7 +380,8 @@ export class RemoteHunter {
     // Speed, turn and fall from how the figure actually moves, as Player.update measures them for the local hunter.
     const sp = Math.hypot(this.x - b.pos.x, this.z - b.pos.z) / step;
     const prevSpeed = b.speed;
-    b.speed += (Math.min(14, sp) - b.speed) * Math.min(1, dt * 10);
+    // Up to the fastest a hunter can go (the alpha warhorse's gallop, under World 1's SPEED_MAX).
+    b.speed += (Math.min(16, sp) - b.speed) * Math.min(1, dt * 10);
     b.accSm += ((b.speed - prevSpeed) / step - b.accSm) * Math.min(1, dt * 9);
     b.yawRate += (Math.max(-14, Math.min(14, angDiff(b.yaw, this.yaw) / step)) - b.yawRate) * Math.min(1, dt * 8);
     const fall = (this.y - b.pos.y) / step;
@@ -391,6 +416,7 @@ export class RemoteHunter {
         b.stateT = a.t;
       },
       hand: (hk, stow) => this.hand(hk, stow),
+      mount: (kind) => this.mount(kind),
       // The arrival flash and the portal hum the traveller hears (Game.travelTo).
       onWarp: () => {
         b.arriveFx();
@@ -425,7 +451,7 @@ export class RemoteHunter {
     // Their fishing line, and the chips, sparks and splashes of each stroke, as their own screen plays them.
     tickRemoteGather(this.game, this);
     if (this.driven) return;
-    const [sx, sy, vis] = this.game.screenOf(this.x, this.y + 2.15, this.z, true);
+    const [sx, sy, vis] = this.game.screenOf(this.x, this.y + 2.15 + (b.mountLift || 0), this.z, true);
     const d = Math.hypot(this.x - this.game.player.pos.x, this.z - this.game.player.pos.z);
     const mate = this.game.social?.isPartyMember?.(this.id, this.name);
     const plate = this.game.hud.plate(this.id, `${this.name}<small>hunter</small>`, mate ? 'hunter party' : 'hunter');
@@ -438,6 +464,8 @@ export class RemoteHunter {
     dropRemoteGather(this);
     dropBury(this.body);
     const b = this.body;
+    // Their horse's geometry is shared by every horse of its kind: only the horse itself is let go.
+    b.setMount(null, true);
     this.game.scene.remove(b.obj);
     b.trail?.dispose?.();
     this.game.hud?.removePlate?.(this.id);

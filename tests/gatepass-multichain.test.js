@@ -263,8 +263,9 @@ test('the guild ledger lists referral payouts owed and records them as paid', ()
 
 test('the Gate Pass window has a referral code box for newcomers, under the free pass code', async () => {
   const gate = src('../src/wallet/membership.js');
-  // Shown for the Gate Pass, not for character slot purchases.
-  assert.match(gate, /\.\.\.\(isSlot \? \[\] : \[codePanel, referPanel\]\)/);
+  // Shown for the Gate Pass, not for character slot or mount purchases (one-time buys).
+  assert.match(gate, /\.\.\.\(oneTime \? \[\] : \[codePanel, referPanel\]\)/);
+  assert.match(gate, /const oneTime = isSlot \|\| !!mount;/);
   assert.match(gate, /Invited by a player\? Enter their referral code/);
   // Typed codes go through the same server claim as ?ref= links, normalised like them.
   assert.match(gate, /const code = normalizeCode\(referInput\.value\);/);
