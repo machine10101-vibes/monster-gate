@@ -4312,3 +4312,19 @@ Each takes parts from every boss it names plus 10 bars (Gatefall 12) of its leve
   - PR #550 (bar keeps moving) merged as 72afc3dc; Pages run succeeded, and gh-pages 1714ec5e contains the new play/index.html.
   - No server code changed, so World 1 was not redeployed.
   - monstergate.online itself cannot be reached from the container, so the live domain was not loaded here.
+
+## 2026-12-13 UTC — Exchange: "my listings are gone" (Gilantre Exchange)
+- Owner: listings in the Exchange show nothing for sale and no listings. Even an expired listing should stay under the hunter's listings so they can collect their goods.
+- Investigation (live Supabase, read-only):
+  - market_listings has 4 rows in total and 0 deletes on record. All 4 are by the character Coinkinng (character id c61bf392…), made Dec 4: budgescale x160, budgemembrane x50 and budgehide x37 are active and expired on Dec 7 (not collected); one budgehide x37 was cancelled. Nothing was lost.
+  - Coinkinng is one of three characters on the owner's account (Machine, Coinkinng, Enforcer).
+  - Today (Dec 13, 19:34–19:54 UTC) World 1 asked for My listings with seller id 07e800c9…, which is the character Machine. Listings belong to the character that made them, so Machine correctly had none. Browse correctly had nothing for sale: the only listings on the Exchange are Coinkinng's three expired ones.
+  - No market_list calls in the last 24 h of API logs, and no market warnings in the World 1 logs.
+  - A local World 1 run confirmed that an expired listing stays in its character's My listings and comes back on Collect.
+- Fix: My listings now names the account's other characters with lots waiting (listed / expired to take back / gold to collect) and says to switch to that character to collect. Collection stays with the character that listed, so goods and gold return to where they came from.
+  - server/market.js: op_mine adds `others` from the account's character list. A failure here is logged and never blocks the hunter's own listings.
+  - src/ui/exchange.js, src/style.css: the "Your other characters" box.
+- Verification:
+  - New server test (an expired lot on Ann is not for sale; Alt on the same account is told "Ann: 1 expired"; back on Ann the lot is listed and Collect returns all 200).
+  - `npm test` 1951/1951; `cd server && npm test` 265/265; `npm run build` ok; smoke ok; quest-check exit 0.
+  - The panel was not opened in a browser against World 1. Persistence tests were not run: no persistence code changed.
