@@ -8,8 +8,9 @@
  * - KLV amounts are stored in atomic units (1 KLV = 1,000,000), summed as BigInt so a large total stays exact.
  * - Payments can also be in CRO (18 decimals) or SOL (9 decimals). The KLV fields count KLV only; `chains`
  *   carries the total and this-month figure for every token.
- * - A payment's `product` is 'gatepass' or 'slot' (a $5 character slot). Token totals count both; only Gate
- *   Pass payments make an account a paid member. `slots` counts character slot sales.
+ * - A payment's `product` is 'gatepass', 'slot' (a $5 character slot), 'mount_horse' ($5) or 'mount_alpha' ($15).
+ *   Token totals count all of them; only Gate Pass payments make an account a paid member. `slots` counts character
+ *   slot sales and `mounts` riding stable mount sales.
  * - Every purchase is also listed one by one (`purchases`) with its dollar price from its quote, and every account
  *   that has or had a Gate Pass or bought anything is listed in `subscribers`. Dollar figures add all three tokens.
  */
@@ -41,9 +42,16 @@ export function formatKlv(atomic) {
   return `${whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${frac}`;
 }
 
-/** What was bought: a character slot, or a Gate Pass named by its term. */
+/** The riding stable mounts that are sold for crypto, by payment product. */
+const MOUNT_LABELS = { mount_horse: 'Mount · Bay Riding Horse', mount_alpha: 'Mount · Alpha Warhorse' };
+const isMount = (product) => typeof product === 'string' && Object.hasOwn(MOUNT_LABELS, product);
+/** A payment's product, whatever the row says: 'slot', a mount, or (the default) 'gatepass'. */
+const productOf = (row) => (row?.product === 'slot' || isMount(row?.product) ? row.product : 'gatepass');
+
+/** What was bought: a character slot, a mount, or a Gate Pass named by its term. */
 export function productLabel(product, days) {
   if (product === 'slot') return 'Character slot';
+  if (isMount(product)) return MOUNT_LABELS[product];
   const d = Number(days) || 0;
   if (d === 30) return 'Gate Pass · 1 month';
   if (d === 180) return 'Gate Pass · 6 months';
@@ -66,8 +74,8 @@ export function purchaseLog(payments = [], quotes = new Map(), people = new Map(
     if (amount <= 0n) continue;
     const chain = PAY_CHAINS[row.chain] ? row.chain : 'klv';
     const q = quotes.get?.(String(row.quote_id)) || null;
-    const product = row.product === 'slot' ? 'slot' : 'gatepass';
-    const days = product === 'slot' ? 0 : Number(q?.duration_days) || 0;
+    const product = productOf(row);
+    const days = product === 'gatepass' ? Number(q?.duration_days) || 0 : 0;
     const usd = q && q.usd_amount != null ? Number(q.usd_amount) : product === 'slot' ? 3 : null;
     const who = people.get?.(String(row.user_id)) || {};
     const tx = String(row.tx_hash || '');
@@ -99,9 +107,10 @@ export function subscriberList(memberships = [], purchases = [], people = new Ma
   const paid = new Map();
   for (const p of purchases) {
     if (!p.userId) continue;
-    const m = paid.get(p.userId) || { usd: 0, gatepass: 0, slots: 0, last: null, tokens: new Set() };
+    const m = paid.get(p.userId) || { usd: 0, gatepass: 0, slots: 0, mounts: 0, last: null, tokens: new Set() };
     m.usd += cents(p.usd);
     if (p.product === 'slot') m.slots += 1;
+    else if (isMount(p.product)) m.mounts += 1;
     else m.gatepass += 1;
     m.tokens.add(p.symbol);
     if (!m.last || (Date.parse(p.at || '') || 0) > (Date.parse(m.last.at || '') || 0)) m.last = p;
@@ -126,6 +135,7 @@ export function subscriberList(memberships = [], purchases = [], people = new Ma
       usd: p ? dollars(p.usd) : 0,
       gatepassBuys: p?.gatepass || 0,
       slotBuys: p?.slots || 0,
+      mountBuys: p?.mounts || 0,
       tokens: p ? [...p.tokens] : [],
       lastBuy: p?.last ? { at: p.last.at, label: p.last.label, symbol: p.last.symbol } : null,
     });
@@ -149,17 +159,19 @@ export function summarizeSubscriptions({ memberships = [], payments = [], quotes
   }
   const paidCounts = new Map();
   const slots = { sales: 0, month: 0, accounts: new Set() };
+  const mounts = { sales: 0, month: 0, accounts: new Set() };
   const chainSums = {};
   for (const id of Object.keys(PAY_CHAINS)) chainSums[id] = { total: 0n, month: 0n, payments: 0 };
   for (const row of payments) {
     const amount = toAtomic(row.amount_atomic);
     if (amount <= 0n) continue;
-    const isSlot = row.product === 'slot';
-    if (isSlot) {
-      slots.sales += 1;
-      if (row.user_id) slots.accounts.add(String(row.user_id));
+    const product = productOf(row);
+    if (product !== 'gatepass') {
+      const sold = product === 'slot' ? slots : mounts;
+      sold.sales += 1;
+      if (row.user_id) sold.accounts.add(String(row.user_id));
       const soldAt = Date.parse(row.created_at || '');
-      if (Number.isFinite(soldAt) && monthKey(soldAt) === nowMonth) slots.month += 1;
+      if (Number.isFinite(soldAt) && monthKey(soldAt) === nowMonth) sold.month += 1;
     } else if (row.user_id) paidBy.add(String(row.user_id));
     const chain = PAY_CHAINS[row.chain] ? row.chain : 'klv';
     const sums = chainSums[chain];
@@ -196,7 +208,7 @@ export function summarizeSubscriptions({ memberships = [], payments = [], quotes
   }
   // Dollars: what every purchase cost when it was bought (its quote), across all three tokens.
   const purchases = purchaseLog(payments, quotes, people, 100000);
-  const usd = { total: 0, month: 0, gatepass: 0, slots: 0, byChain: {}, byProduct: {} };
+  const usd = { total: 0, month: 0, gatepass: 0, slots: 0, mounts: 0, byChain: {}, byProduct: {} };
   for (const id of Object.keys(PAY_CHAINS)) usd.byChain[id] = { total: 0, month: 0 };
   const usdMonths = new Map([...series.keys()].map((k) => [k, { usd: 0, buys: 0, chains: {} }]));
   for (const p of purchases) {
@@ -206,6 +218,7 @@ export function summarizeSubscriptions({ memberships = [], payments = [], quotes
     usd.total += c;
     usd.byChain[p.chain].total += c;
     if (p.product === 'slot') usd.slots += c;
+    else if (isMount(p.product)) usd.mounts += c;
     else usd.gatepass += c;
     const prod = usd.byProduct[p.label] || { label: p.label, buys: 0, usd: 0, month: 0 };
     prod.buys += 1;
@@ -229,6 +242,7 @@ export function summarizeSubscriptions({ memberships = [], payments = [], quotes
     usdMonth: dollars(usd.month),
     usdGatePass: dollars(usd.gatepass),
     usdSlots: dollars(usd.slots),
+    usdMounts: dollars(usd.mounts),
     buysMonth: monthBuys,
     products: Object.values(usd.byProduct).map((p) => ({ ...p, usd: dollars(p.usd) })).sort((a, b) => b.usd - a.usd),
     usdMonths: [...usdMonths].map(([key, m]) => ({ key, usd: dollars(m.usd), buys: m.buys, chains: m.chains })),
@@ -242,6 +256,7 @@ export function summarizeSubscriptions({ memberships = [], payments = [], quotes
     total: active + inactive,
     payments: payments.length,
     slots: { sales: slots.sales, month: slots.month, accounts: slots.accounts.size },
+    mounts: { sales: mounts.sales, month: mounts.month, accounts: mounts.accounts.size },
     payingAccounts: paidBy.size,
     totalKlvAtomic: total.toString(),
     monthKlvAtomic: month.toString(),

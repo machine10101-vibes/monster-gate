@@ -196,6 +196,12 @@ export class Audio8 {
     if (!this.throttle('step', 210)) return;
     this.noise(0.05, 0.05, 500 + Math.random() * 300, 1.2);
   }
+  /** A hoof coming down: a deeper, harder knock than a footfall. */
+  hoof() {
+    if (!this.throttle('hoof', 70)) return;
+    this.noise(0.045, 0.06, 300 + Math.random() * 160, 1.6);
+    this.tone(85 + Math.random() * 25, 0.05, 'triangle', 0.035);
+  }
   /** A softer footfall for wading. Walking in water used to make no sound at all. */
   splash() {
     if (!this.throttle('splash', 280)) return;

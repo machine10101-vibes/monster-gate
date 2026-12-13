@@ -1916,6 +1916,29 @@ Improvement proposal: add a repository snapshot materialization command to the t
 - Retry reason / outcome: added a JSDoc @param type for the options. Error gone; signup, membership and admin now show only the errors main already had.
 - Review (latest failures): no three similar failures. Note: the edge functions have 5 pre-existing type errors that nobody checks (no deno in CI).
 
+## 2026-12-12 — Stable and mounts: build, harness and test failures on the way
+- Task: Gilantre riding stable, stable master, Bay Riding Horse and Alpha Warhorse, then gold prices and crypto purchase. Iterations 1–6 (the loop stayed inside the cap; the failures below are grouped, in the order they happened).
+- Model and building (iterations 1–2). Attempted: voxel horse, barding, walk-in stable built like the smithy. Defects found in screenshots, fixed and re-checked in the browser. Honest note: for these visual defects the exact error text was not recorded at the time, so none is invented here.
+  1. Speckled armour plates and stray face voxels on the alpha. Rein lines pointed the wrong way (fixed with `setFromUnitVectors`). Some boxes had zero voxels (wrong half-widths). `layReins` was given a null hand entry in an array that must not hold null.
+  2. Back collider at z −8.0625 left a gap in the hall; −7.9375 fits. Two quest spots (Elara's oak, Lyra's reed) fell inside the new stable site and were moved: oak (506,156) → (507,149.6), reed (486,156) → (475,153). The first version of the pad test failed with "`${id} is off the stable pad`", a message that read as the wrong way round; it was rewritten.
+  3. Screenshots too dark and the camera too steep to judge the model; lighting and pitch were changed in the harness only.
+- Harness errors (iterations 2–5), all in scratch scripts, none in the game:
+  1. `g.nearestNpc is not a function` — the real method is `nearestTalkNpc()`.
+  2. A script waited for an old button; `ERR_MODULE_NOT_FOUND` for 'three'; `Cannot find module 'playwright'` after NODE_PATH was overridden (the global NODE_PATH has it); a blocked `sleep 60`; a boot timeout because `/` is a landing page and the game is at `/play/`.
+  3. `TypeError: Cannot read properties of null (reading 'kind') at Game.applyWallet`. Root cause: main.js clears the saved account on every load, so the session must be written after boot.
+  4. Two-client check read the wrong structure (`g.remotes` is right) and then hit a World 1 server that was still running old code. Retry: restart it by its exact command line.
+  5. Core loop "mounted again: null". Root cause: Y was pressed while the hunter was mid-roll or mid-swing, and `rideBlock()` correctly says "Not while your hands are busy." Retry: wait for `state === 'idle'`. Outcome: pass.
+  6. Headless fps is 1.3–1.5, so fixed timers misjudge game time. Retry: every wait is on game state.
+  7. Crypto check: switching `g.wallet.kind` to 'email' before the village loop has run froze NPC proximity (Garrow never became the nearest talk NPC) and showed the "World 1 connection" overlay over the HUD. No page errors. Root cause: a test-only artifact of faking an account in a solo game. Retry: run everything that needs frames as a guest, flip to 'email' last, reopen the panel with `openRidingStable`, click through the DOM. Same harness: the stubbed function was routed by host (`localhost:5198`), but the page had already loaded the real project URL, so the call failed with "Failed to fetch". Retry: route `**/functions/v1/membership`. Outcome: pass.
+- Game defects found by the checks:
+  1. Panel class collision `rs-horse rs-horse` → classes are now `rs-kind-*`.
+  2. Alpha pace text overflowed → grid layout. Phone landscape pushed the button below the fold → max-height media rule. Touch button overlapped #tb-fury → moved. The touch wording put a kbd box around "the horseshoe button" → reworded.
+  3. Switching characters kept the hunter mounted → `rebindFromProgress` dismounts.
+  4. After the crypto change: a sync that gave both mounts made the level-99 alpha the active one for a level-60 hunter, so Y answered "You need level 99". Fixed: `claimMounts` keeps the mount already ridden, else the best one the level allows. Test added.
+- Tests that pinned old source text: `tests/gatepass-multichain.test.js` ("referral code box for newcomers") and `tests/membership-pass-codes.test.js` ("accepts free codes even without a connected Klever wallet") failed 2 of 1936 after the pay window learned about mounts: `...(isSlot ? [] : [codePanel, referPanel])` is now `...(oneTime ? [] : [...])` and `BUY` has a mount branch. Retry: updated both patterns to the new, intended code. Outcome: 1936/1936.
+- Local database scenario: the referral insert failed because `referrals.code` is NOT NULL; re-tested with a code. `initdb` was refused in the scratchpad; used a directory owned by the postgres user. A heredoc patch was blocked by the command safety check (it deleted nothing); the patch is now written to a file first.
+- Review (latest failures): the harness pattern repeats (wrong module path, session written too early, fixed waits instead of state waits, fake account in a solo game). Proposed improvement, needs approval and is NOT created: one shared browser-harness helper that resolves playwright, boots /play/, writes the session after boot, stubs functions by path, and offers `until(state)` polling instead of fixed waits.
+
 ## 2026-12-12 — Pickaxe hold: two-handed and upside down (found issues)
 - Task: make pickaxes bigger and held one-handed, spike down, facing the ore. Iteration 1–2.
 - Attempted approach: iteration 1 changed only the size (PICK_SCALE 1.2). The owner then asked about the hold; browser probes of the slot axes showed two problems.
@@ -1951,3 +1974,16 @@ Improvement proposal: add a repository snapshot materialization command to the t
   - Root cause: stale captures. A probe showed the viewer's model held the quiver (1 child), and a fresh capture showed it.
   - Outcome: no code change.
 - Review (latest failures): no three similar failures. Lesson: probes outside the repo must import three by its absolute path.
+
+## 2026-12-12 — Menu publish: World 1 production verification failed on a timing test
+- Task: publish PR #588 (menu column without Skills and Catalog). Iteration 1.
+- Exact error (run 48986101664, step "Run client and live server tests", 1923 of 1924 passed): tests/landing-showcase.test.js:105, "the tour is the only hero: a failed or stalled frame is reloaded…", `+ undefined - '/play/?embed=tour&try=2'`.
+- Root cause (likely): the test waits a real 40 ms for a 20 ms stall timer (`stallMs: 20`, `firstWordMs: 20`) and then expects the second retry's frame. On a loaded CI runner the timers fire late and the frame is not there yet. Not caused by #588: the same suite passed on the PR's own CI, and the test passed 6 of 6 runs here and 4 of 4 under CPU load.
+- Retry reason / outcome: re-ran the failed job (test not skipped or changed). Attempt 2 of run 48986101664 passed, so the flake is confirmed; it passed 1924/1924.
+- Proposal (needs the owner's approval, no change made): give the test an injectable clock or wait on the frame instead of a fixed sleep.
+
+## 2026-12-12 — Landing tour test failed again on the next push run
+- Task: publish PR #589 (log only). Iteration 2 of the same flake.
+- Exact error (run 48987970679): the same `tests/landing-showcase.test.js:105`, `+ undefined - '/play/?embed=tour&try=2'`. So it failed on two of the last two push runs (and passed on a re-run), so it was not a rare flake.
+- Root cause: the test slept a real 40 ms for two chained 20 ms stall timers. The second stall comes due at the moment the sleep ends, so which fires first is a tie that a busy runner decides either way. When the stall wins, the tour is already "stuck" and `frames()[0]` is undefined.
+- Retry reason / outcome: fixed the test, not skipped: it now uses Node's mock timers and checks the boundaries exactly (19 ms: still try 1; 20 ms: try 2). Mutation check: doubling the stall time in tour.js makes it fail. Full suite 1924/1924, build and smoke ok. Replaces the proposal in the entry above.

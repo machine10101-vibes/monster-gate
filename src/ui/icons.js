@@ -528,6 +528,24 @@ const ART = {
     '................',
     '................',
   ],
+  horseshoe: [
+    '................',
+    '.....SSSSSS.....',
+    '....SssssssS....',
+    '...SskssssksS...',
+    '..SsssllllsssS..',
+    '.Ssssl....lsssS.',
+    '.Sskl......lksS.',
+    '.Sssl......lssS.',
+    '.Sssl......lssS.',
+    '.Sssl......lssS.',
+    '.Sksl......lskS.',
+    '.Sssl......lssS.',
+    '.Sssl......lssS.',
+    '.Sksl......lskS.',
+    '.Sssl......lssS.',
+    '................',
+  ],
 };
 
 const recolor = (rows, map) => rows.map((r) => [...r].map((ch) => map[ch] || ch).join(''));

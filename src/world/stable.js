@@ -40,7 +40,7 @@ const IRON = 0x2f3036;
  * A voxel grid addressed in stable units. res = world units per voxel; [x0, y0, z0] is the
  * grid's lowest corner in units. Box bounds are in units; colour callbacks get voxel indices.
  */
-function grid(res, x0, y0, z0, x1, y1, z1) {
+export function grid(res, x0, y0, z0, x1, y1, z1) {
   const ox = Math.round(-x0 / res);
   const oy = Math.round(-y0 / res);
   const oz = Math.round(-z0 / res);

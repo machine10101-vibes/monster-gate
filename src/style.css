@@ -822,6 +822,17 @@ body.touch #cast-buttons {
   border-color: #ffd23f;
   z-index: 5;
 }
+/* Mount: shown once the hunter owns a horse (Hud.setMountButton). */
+#tb-mount {
+  right: 184px;
+  bottom: 76px;
+  width: 42px;
+  height: 42px;
+  border-color: #c9a24a;
+}
+#tb-mount.riding {
+  background: radial-gradient(circle at 35% 30%, rgba(255, 226, 122, 0.55), rgba(60, 40, 14, 0.7) 70%);
+}
 .tbtn .ico {
   position: absolute;
   inset: 22%;
@@ -7085,6 +7096,37 @@ body.ios select {
   .trn-pets{grid-template-columns:1fr}
   .trn-pet{flex-direction:row;flex-wrap:wrap;align-items:center}
   .trn-pet-img{width:96px}
+}
+
+/* The Gilantre riding stable: Garrow Halden's horses */
+.rs-intro kbd{display:inline-block;min-width:18px;padding:0 5px;border:1px solid var(--mg-gold);border-radius:3px;background:rgba(0,0,0,.35);color:#ffe27a;font:11px var(--font-px,monospace);text-align:center}
+.rs-horses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rs-horse{display:flex;flex-direction:column;gap:8px;padding:10px;border:2px solid #3a3226;border-radius:8px;background:radial-gradient(ellipse at 50% 22%,#3a3426 0,#18150f 72%);min-width:0}
+.rs-horse.rs-kind-alpha{border-color:#5a2a2a;background:radial-gradient(ellipse at 50% 22%,#3a2a2a 0,#140e10 72%)}
+.rs-horse.owned{border-color:#4a7a4a}
+.rs-horse.active{border-color:var(--mg-gold-hi);box-shadow:0 0 0 1px var(--mg-gold) inset,0 0 14px rgba(231,197,106,.25)}
+.rs-pic{position:relative;border-radius:6px;background:linear-gradient(180deg,rgba(255,236,190,.1),rgba(0,0,0,0) 70%),repeating-linear-gradient(90deg,rgba(120,90,50,.12) 0 14px,rgba(90,66,36,.12) 14px 28px);overflow:hidden}
+.rs-pic img{display:block;width:100%;aspect-ratio:32/23;object-fit:contain}
+.rs-badge{position:absolute;top:6px;right:6px;padding:2px 6px;border:1px solid #c9a24a;border-radius:3px;background:rgba(60,14,18,.85);color:#ffe27a;font:10px var(--font-px,monospace);letter-spacing:.04em;text-transform:uppercase}
+.rs-text{min-width:0}
+.rs-text b{display:block;font-size:15px;color:#f4ead2}
+/* Both bars of a card share one grid, so their tracks are the same length and the two paces compare. */
+.rs-bars{display:grid;grid-template-columns:auto minmax(40px,1fr) auto;align-items:center;gap:5px 8px;margin-top:7px;font-size:11px;color:#b9c4d4}
+.rs-track{display:block;height:7px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden}
+.rs-track em{display:block;height:100%;min-width:6px;border-radius:4px;background:linear-gradient(90deg,#3ecf6a,#e7c56a)}
+.rs-track.foot em{background:linear-gradient(90deg,#5a6a80,#8a9ab0)}
+.rs-bars small{color:#e7d9b4;font-size:11px;white-space:nowrap}
+.rs-btn{align-self:stretch}
+.rs-crypto{margin-top:-2px}
+.rs-foot{margin:10px 0 0}
+@media (max-width: 720px) {
+  .rs-horses{grid-template-columns:1fr}
+  .rs-pic img{aspect-ratio:2/1}
+}
+/* A phone on its side: a shorter picture, so the price and the button show without scrolling. */
+@media (max-height: 520px) {
+  .rs-pic img{aspect-ratio:3/1}
+  .rs-horse{gap:6px;padding:8px}
 }
 
 /* Talent Tree: partial ranks, the tier gates and the capstone */
